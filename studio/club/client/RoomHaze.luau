@@ -1,48 +1,52 @@
 --!strict
 -- A venue's haze and mist on the show's scenes (brief 41 item 20, family 4 of docs/detail-notes/show-control/
--- eclipse-room.md), for RaveRig (the bus's only writer): each frame it turns the room's atmosphere (Show/Atmosphere,
--- injected) into the bus's haze field, which ClubRig, the haze's single writer, shows in place of its own haze. Pure
--- Luau, no Roblox API and no Kit: the caller passes the venue's Show and Rave values, its Plan, its scores, the
--- generator and the bus (docs/detail-notes/show-control/venues.md); every value is the handle's, none at module level,
--- so two venues run side by side.
+-- eclipse-room.md), for RaveRig (the bus's only writer): each frame it turns the room composer's atmosphere output
+-- (Show/RoomShow, evaluated by the venue's session) into the bus's haze field, which ClubRig, the haze's single writer,
+-- shows in place of its own haze. Pure Luau, no Roblox API and no Kit: the caller passes the venue's Show and Rave
+-- values, its Plan and its bus (docs/detail-notes/show-control/venues.md); every value is the handle's, none at module
+-- level, so two venues run side by side. It compiles nothing: the session compiles the RoomShow with this module's
+-- atmosphere config and rows.
 --   RoomHaze.Zone.Pit, RoomHaze.Zone.Field: the atmosphere zones' ids
 --   RoomHaze.zones(plan, haze) -> ({ AtmosphereZone }, number)
 --     the pit (Plan.DANCE inset by DANCE_STEP, the Build's PitMin..PitMax) at weight haze.Base, and the silhouette
 --     field (RaveHaze.hazeField's columns over the club box, Kit.clubBox's, less the vestibule with its walls,
 --     ClubLifeGeo's, at haze.Cell and haze.Spread) at weight haze.Density - haze.Base, each with bias 0, so a field
 --     density of 1 is today's haze in each; and the field's column count. With no columns the field is left out
---   RoomHaze.spans(score, map, rows, barBeats) -> { AtmosphereSpan }
---     one span per score cue that lasts (BeatMap.timeAt of its beats), its row rows[sceneId] (nil: BASELINE, or a
---     scene with no row), a pulse_clouds span's puffTimes its bar starts (every barBeats beats from its start)
 --   RoomHaze.new(deps, bus) -> Handle
---     the venue's atmosphere rows by SceneId (deps.show.Rooms by ShowNames.SceneId field name; a SceneId other than
---     BASELINE with no row warned once, it keeps today's haze), its calibration (deps.show.Atmosphere) and zones;
---     bus is the venue's bus (RaveBus.of its id), whose haze field (bus.haze, colour roles from bus.ROLE) it alone writes
+--     the venue's atmosphere rows by SceneId (h.rows, deps.show.Rooms by ShowNames.SceneId field name; a SceneId
+--     other than BASELINE with no row warned once, it keeps today's haze) and its zones (h.zones). bus is the venue's
+--     bus (RaveBus.of its id), whose haze field (bus.haze, colour roles from bus.ROLE) it alone writes
+--   RoomHaze.atmosphereConfig(h, trackKey, puffBeats) -> RoomShow.AtmosphereConfig
+--     the composer's atmosphere input for one track: h.zones, the calibration (deps.show.Atmosphere) as
+--     AtmosphereParams with the puffs' seed keyed by the track, and the beats a pulse_clouds puff may land on
 --   RoomHaze.write(h, frame) -> { RoomEvent }
 --     this frame's bus.haze, and the puffs that fire now (a shared empty list when none; read-only). bus.haze is nil
 --     (ClubRig's own haze, and the caller's own puff on a drop) with deps.show.Families.Haze off, under the player's
---     reduce motion or Normal (frame.calm), on a bus with no ROLE (warned once), with no track, before the track's score is ready, and under BASELINE, a
---     gap or after the last span (Atmosphere.sample false). Otherwise, from the atmosphere's pit and field samples:
+--     reduce motion or Normal (frame.calm), on a bus with no ROLE (warned once, with the switch on), with no show
+--     (frame.puffs nil: no track, or its RoomShow not compiled), and while frame.hasAtmosphere is false (BASELINE, a
+--     scene with no row, a gap). The caller copies the frame's fields from its RoomShow, evaluated this frame:
+--     hasAtmosphere and atmosphere from show.output, puffs from show.puffs. Otherwise, from the samples (in h.zones'
+--     order):
 --       pit   the pit zone's density, a multiple of the pit's build rate;
 --       field, patch the field zone's density (of the pit's whole build rate), patch its accent share
 --             (Rave.Mix.Accent / (White + Accent), Kit's RaveHaze_AccentShare) while the room has an accent, else 0;
---       mist  Rave.Haze.MistShare times the sample's mistShare, of the mist's build rate;
+--       mist  Rave.Haze.MistShare times the pit sample's mistShare, of the mist's build rate;
 --       role  the sample's ColourRole as the bus's role: base Wash, accent Accent, impact_white White, ambient Blue;
 --       burst the larger of the sample's lift and the last puff's (its intensity falling to 0 over its duration).
---     The sample's patchPhase stays unused: ClubRig keeps its patches' own drift. Each track's atmosphere compiles
---     once per score (Atmosphere.compile; a refusal warned once, the track keeps today's haze). Puffs come through
---     Show/EventCursor: a seek (frame.jumped), a new score or a backward step fires nothing and clears the last puff's
---     lift (I06, skip_on_seek)
+--     The samples' patchPhase stays unused: ClubRig keeps its patches' own drift. Puffs are frame.puffs played
+--     through Show/EventCursor (RoomEvents.cursorEvents and byId), one cursor per show's list: a seek (frame.jumped), a
+--     new show or a backward step fires nothing and clears the last puff's lift (I06, skip_on_seek)
 --   RoomHaze.isActive(h) -> boolean
 --     whether the last write set bus.haze (the caller's own drop puff stands down while it is)
 --   RoomHaze.isPeak(h, event) -> boolean
 --     whether a puff blows the machines' peak puff: its intensity at least Atmosphere.Puffs.PeakPuff
 --   RoomHaze.off(h): bus.haze nil and the last puff cleared, so nothing carries over a hand-off
--- Allocation per frame: none after a score's first frame. Test: studio/club/tests/show/room_haze.luau.
+-- Allocation per frame: none after a show's first frame. Test: studio/club/tests/show/room_haze.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.RoomHaze. Mirror of studio/club/client/RoomHaze.luau.
-local BeatMap = require("./Show/BeatMap")
 local EventCursor = require("./Show/EventCursor")
+local RoomEvents = require("./Show/RoomEvents")
 local RoomNames = require("./Show/RoomNames")
+local RoomShow = require("./Show/RoomShow")
 local RoomTypes = require("./Show/RoomTypes")
 local ShowNames = require("./Show/ShowNames")
 local ShowTypes = require("./Show/ShowTypes")
@@ -51,7 +55,6 @@ local RaveHaze = require("./RaveHaze")
 
 type AtmosphereRow = RoomTypes.AtmosphereRow
 type AtmosphereZone = RoomTypes.AtmosphereZone
-type AtmosphereSpan = RoomTypes.AtmosphereSpan
 type AtmosphereSample = RoomTypes.AtmosphereSample
 type AtmosphereParams = RoomTypes.AtmosphereParams
 type AtmospherePreset = RoomTypes.AtmospherePreset
@@ -59,9 +62,6 @@ type PresetShape = RoomTypes.PresetShape
 type RoomEvent = RoomTypes.RoomEvent
 type ColourRole = RoomTypes.ColourRole
 type SceneId = ShowTypes.SceneId
-type ShowScore = ShowTypes.ShowScore
-type ShowEvent = ShowTypes.ShowEvent
-type Outcome<T> = ShowTypes.Outcome<T>
 
 local MODULE = "RoomHaze"
 -- an atmosphere zone's bias: none, so a zone's density is the field's times its weight
@@ -91,9 +91,9 @@ export type PlanInput = {
 	VESTIBULE: Rect,
 	VESTIBULE_WALL: number,
 }
--- the venue's Rave.Haze values RoomHaze reads
+-- the venue's Rave values RoomHaze reads
 export type HazeInput = { Density: number, Base: number, Cell: number, Spread: number, MistShare: number }
-export type RaveInput = { BarBeats: number, Mix: { White: number, Accent: number }, Haze: HazeInput }
+export type RaveInput = { Mix: { White: number, Accent: number }, Haze: HazeInput }
 export type ShapeInput = { Target: number, Drift: number, Lift: number, MistShare: number, SourceScale: number? }
 export type AtmosphereInput = {
 	Presets: { [string]: ShapeInput },
@@ -125,44 +125,34 @@ export type ShowInput = {
 	Atmosphere: AtmosphereInput,
 }
 
--- the injected atmosphere generator, Show/Atmosphere's API over its track type T
-export type Generator<T> = {
-	compile: (input: { spans: { AtmosphereSpan }, zones: { AtmosphereZone }, params: AtmosphereParams }) -> Outcome<T>,
-	newSample: () -> AtmosphereSample,
-	sample: (track: T, zoneIndex: number, songTime: number, role: ColourRole, out: AtmosphereSample) -> boolean,
-	puffs: (track: T) -> { RoomEvent },
+export type Deps = { show: ShowInput, rave: RaveInput, plan: PlanInput, warn: (message: string) -> () }
+
+-- this frame's inputs, a caller-owned record refilled each frame: from the track's RoomShow evaluated at songTime this
+-- frame, its puffs (show.puffs; nil: no show), whether it has atmosphere and its samples (show.output's); whether the
+-- music jumped, whether the level is Normal (reduce motion included) and whether the room has an accent
+export type Frame = {
+	puffs: { RoomEvent }?,
+	hasAtmosphere: boolean,
+	atmosphere: { AtmosphereSample },
+	songTime: number,
+	jumped: boolean,
+	calm: boolean,
+	accent: boolean,
 }
 
-export type ScoreOf = (trackKey: string) -> (ShowScore?, BeatMap.BeatMap?)
+-- one show's puff cursor
+type Entry = { cursor: EventCursor.EventCursor?, byId: { [string]: RoomEvent } }
 
-export type Deps<T> = {
-	show: ShowInput,
-	rave: RaveInput,
-	plan: PlanInput,
-	atmosphere: Generator<T>,
-	-- the score the venue's show plays on a track and its beat map (RaveShow's scoreOf); nil while it isn't ready
-	scoreOf: ScoreOf,
-	warn: (message: string) -> (),
-}
-
--- this frame's inputs, a caller-owned record refilled each frame
-export type Frame = { trackKey: string?, songTime: number, jumped: boolean, calm: boolean, accent: boolean }
-
--- one score's compiled atmosphere and its puffs' cursor (track nil: refused)
-type Entry<T> = { track: T?, cursor: EventCursor.EventCursor?, byId: { [string]: RoomEvent } }
-
-export type Handle<T> = {
-	deps: Deps<T>,
+export type Handle = {
+	deps: Deps,
 	bus: HazeBus,
 	rows: { [SceneId]: AtmosphereRow },
 	zones: { AtmosphereZone },
 	accentShare: number,
-	entries: { [ShowScore]: Entry<T> },
-	current: ShowScore?,
+	entries: { [{ RoomEvent }]: Entry },
+	current: { RoomEvent }?,
 	active: boolean,
 	epoch: number,
-	pit: AtmosphereSample,
-	field: AtmosphereSample,
 	out: HazeField,
 	fired: { RoomEvent },
 	puffAt: number?,
@@ -205,40 +195,6 @@ function RoomHaze.zones(plan: PlanInput, haze: HazeInput): ({ AtmosphereZone }, 
 		table.insert(zones, { id = ZONE.Field, weight = haze.Density - haze.Base, bias = NO_BIAS })
 	end
 	return zones, #columns
-end
-
--- a pulse_clouds span's bar starts in song seconds, inside [startTime, endTime)
-local function barTimes(map: BeatMap.BeatMap, startBeat: number, endBeat: number, barBeats: number, endTime: number)
-	local out: { number } = {}
-	local beat = startBeat + barBeats
-	while beat < endBeat do
-		local t = BeatMap.timeAt(map, beat)
-		if t ~= nil and t < endTime then
-			table.insert(out, t)
-		end
-		beat += barBeats
-	end
-	return out
-end
-
-function RoomHaze.spans(
-	score: ShowScore,
-	map: BeatMap.BeatMap,
-	rows: { [SceneId]: AtmosphereRow },
-	barBeats: number
-): { AtmosphereSpan }
-	local spans: { AtmosphereSpan } = {}
-	for _, cue in score.cues do
-		local startTime, endTime = BeatMap.timeAt(map, cue.startBeat), BeatMap.timeAt(map, cue.endBeat)
-		if startTime ~= nil and endTime ~= nil and endTime > startTime then
-			local row: AtmosphereRow? = if cue.sceneId ~= ShowNames.SceneId.Baseline then rows[cue.sceneId] else nil
-			local puffs = if row ~= nil and row.preset == RoomNames.AtmospherePreset.PulseClouds
-				then barTimes(map, cue.startBeat, cue.endBeat, barBeats, endTime)
-				else nil
-			table.insert(spans, { startTime = startTime, endTime = endTime, row = row, puffTimes = puffs })
-		end
-	end
-	return spans
 end
 
 -- the venue's rows by SceneId; a SceneId (not BASELINE) with no row, or a row whose preset isn't one, warned once
@@ -297,7 +253,7 @@ local function paramsOf(a: AtmosphereInput, seedKey: string): AtmosphereParams
 	}
 end
 
-function RoomHaze.new<T>(deps: Deps<T>, bus: HazeBus): Handle<T>
+function RoomHaze.new(deps: Deps, bus: HazeBus): Handle
 	local warnOnce = ClubWarn.new(MODULE, deps.warn)
 	local zones, columns = RoomHaze.zones(deps.plan, deps.rave.Haze)
 	if columns == 0 then
@@ -314,8 +270,6 @@ function RoomHaze.new<T>(deps: Deps<T>, bus: HazeBus): Handle<T>
 		current = nil,
 		active = false,
 		epoch = 0,
-		pit = deps.atmosphere.newSample(),
-		field = deps.atmosphere.newSample(),
 		out = { pit = 0, field = 0, patch = 0, mist = 0, role = "", burst = nil },
 		fired = {},
 		puffAt = nil,
@@ -325,47 +279,33 @@ function RoomHaze.new<T>(deps: Deps<T>, bus: HazeBus): Handle<T>
 	}
 end
 
--- the score's compiled atmosphere, made on its first frame (a refusal warned once and kept)
-local function entryOf<T>(h: Handle<T>, trackKey: string, score: ShowScore, map: BeatMap.BeatMap): Entry<T>
-	local found = h.entries[score]
+function RoomHaze.atmosphereConfig(h: Handle, trackKey: string, puffBeats: { number }): RoomShow.AtmosphereConfig
+	return { zones = h.zones, params = paramsOf(h.deps.show.Atmosphere, trackKey), puffBeats = puffBeats }
+end
+
+-- the show's puff cursor, made on its first frame (a cursor that can't be made warned once)
+local function entryOf(h: Handle, list: { RoomEvent }): Entry
+	local found = h.entries[list]
 	if found ~= nil then
 		return found
 	end
-	local deps = h.deps
-	local spans = RoomHaze.spans(score, map, h.rows, deps.rave.BarBeats)
-	local built = deps.atmosphere.compile({
-		spans = spans,
-		zones = h.zones,
-		params = paramsOf(deps.show.Atmosphere, trackKey),
-	})
-	local entry: Entry<T> = { track = nil, cursor = nil, byId = {} }
-	if built.ok then
-		entry.track = built.value
-		local views: { ShowEvent } = {}
-		for _, e in deps.atmosphere.puffs(built.value) do
-			entry.byId[e.id] = e
-			table.insert(views, { id = e.id, time = e.time, maxLate = e.maxLate, recovery = e.recovery })
-		end
-		local cursor = EventCursor.new(views)
-		entry.cursor = if cursor.ok then cursor.value else nil
-		if not cursor.ok then
-			h.warnOnce("a track's puffs can't run (" .. cursor.reason .. "); its haze has no puffs", trackKey)
-		end
-	else
-		h.warnOnce("a track's atmosphere can't compile (" .. built.reason .. "); it keeps today's haze", trackKey)
+	local made = EventCursor.new(RoomEvents.cursorEvents(list))
+	local entry: Entry = { cursor = if made.ok then made.value else nil, byId = RoomEvents.byId(list) }
+	if not made.ok then
+		h.warnOnce("a show's puffs can't run; its haze has no puffs", made.reason)
 	end
-	h.entries[score] = entry
+	h.entries[list] = entry
 	return entry
 end
 
--- the puffs firing now, through the entry's cursor; a jump or a new score fires none and clears the last puff
-local function puffs<T>(h: Handle<T>, entry: Entry<T>, songTime: number, jumped: boolean): { RoomEvent }
+-- the puffs firing now, through the entry's cursor; a jump or a new show fires none and clears the last puff
+local function puffs(h: Handle, entry: Entry, songTime: number, jumped: boolean): { RoomEvent }
 	local cursor = entry.cursor
-	if cursor == nil then
-		return NONE
-	end
 	if jumped then
 		h.puffAt = nil
+	end
+	if cursor == nil then
+		return NONE
 	end
 	local fired = cursor.advance(h.epoch, songTime, jumped)
 	if fired == nil or #fired == 0 then
@@ -374,14 +314,16 @@ local function puffs<T>(h: Handle<T>, entry: Entry<T>, songTime: number, jumped:
 	table.clear(h.fired)
 	for _, view in fired do
 		local e = entry.byId[view.id]
-		table.insert(h.fired, e)
-		h.puffAt, h.puffLevel, h.puffSeconds = e.time, e.intensity, e.duration
+		if e ~= nil then
+			table.insert(h.fired, e)
+			h.puffAt, h.puffLevel, h.puffSeconds = e.time, e.intensity, e.duration
+		end
 	end
 	return h.fired
 end
 
 -- the last puff's lift now: its intensity falling to 0 over its duration
-local function puffLift<T>(h: Handle<T>, songTime: number): number
+local function puffLift(h: Handle, songTime: number): number
 	local at = h.puffAt
 	if at == nil or h.puffSeconds <= 0 then
 		return 0
@@ -391,30 +333,26 @@ end
 
 -- the bus's role for a ColourRole
 local function roleOf(roles: Roles, role: ColourRole): string
-	local R = COLOUR
-	if role == R.Accent then
+	if role == COLOUR.Accent then
 		return roles.Accent
-	elseif role == R.ImpactWhite then
+	elseif role == COLOUR.ImpactWhite then
 		return roles.White
-	elseif role == R.Ambient then
+	elseif role == COLOUR.Ambient then
 		return roles.Blue
 	end
 	return roles.Wash
 end
 
--- fills h.out from the samples at songTime; false when the atmosphere has no intent there
-local function sampleInto<T>(h: Handle<T>, track: T, roles: Roles, frame: Frame): boolean
-	local gen = h.deps.atmosphere
-	local role: ColourRole = if frame.accent then COLOUR.Accent else COLOUR.Base
-	if not gen.sample(track, PIT, frame.songTime, role, h.pit) then
+-- fills h.out from the frame's samples; false when the composer has no atmosphere this frame
+local function sampleInto(h: Handle, roles: Roles, frame: Frame): boolean
+	local pit = frame.atmosphere[PIT]
+	if not frame.hasAtmosphere or pit == nil then
 		return false
 	end
-	local out, pit = h.out, h.pit
-	local total = 0
-	if #h.zones >= FIELD and gen.sample(track, FIELD, frame.songTime, role, h.field) then
-		total = h.field.density
-	end
+	local field = if #h.zones >= FIELD then frame.atmosphere[FIELD] else nil
+	local total = if field ~= nil then field.density else 0
 	local share = if frame.accent then h.accentShare else 0
+	local out = h.out
 	out.pit = pit.density
 	out.field, out.patch = total * (1 - share), total * share
 	out.mist = h.deps.rave.Haze.MistShare * pit.mistShare
@@ -423,47 +361,35 @@ local function sampleInto<T>(h: Handle<T>, track: T, roles: Roles, frame: Frame)
 	return true
 end
 
-function RoomHaze.write<T>(h: Handle<T>, frame: Frame): { RoomEvent }
-	local bus = h.bus
-	local trackKey, roles = frame.trackKey, bus.ROLE
+function RoomHaze.write(h: Handle, frame: Frame): { RoomEvent }
+	local roles, list = h.bus.ROLE, frame.puffs
 	local on = h.deps.show.Families.Haze
 	if on and roles == nil then
 		h.warnOnce("the bus carries no haze roles (RaveBus without its haze field); the haze keeps its own")
 	end
-	if roles == nil or not on or frame.calm or trackKey == nil then
-		RoomHaze.off(h)
-		return NONE
-	end
-	local score, map = h.deps.scoreOf(trackKey)
-	if score == nil or map == nil then
-		RoomHaze.off(h)
-		return NONE
-	end
-	local entry = entryOf(h, trackKey, score, map)
-	local track = entry.track
-	if track == nil then
+	if roles == nil or not on or frame.calm or list == nil then
 		RoomHaze.off(h)
 		return NONE
 	end
 	local jumped = frame.jumped
-	if score ~= h.current then
-		h.current, h.epoch, jumped = score, h.epoch + 1, true
+	if list ~= h.current then
+		h.current, h.epoch, jumped = list, h.epoch + 1, true
 	end
-	local fired = puffs(h, entry, frame.songTime, jumped)
-	h.active = sampleInto(h, track, roles, frame)
-	bus.haze = if h.active then h.out else nil
+	local fired = puffs(h, entryOf(h, list), frame.songTime, jumped)
+	h.active = sampleInto(h, roles, frame)
+	h.bus.haze = if h.active then h.out else nil
 	return if h.active then fired else NONE
 end
 
-function RoomHaze.isActive<T>(h: Handle<T>): boolean
+function RoomHaze.isActive(h: Handle): boolean
 	return h.active
 end
 
-function RoomHaze.isPeak<T>(h: Handle<T>, event: RoomEvent): boolean
+function RoomHaze.isPeak(h: Handle, event: RoomEvent): boolean
 	return event.intensity >= h.deps.show.Atmosphere.Puffs.PeakPuff
 end
 
-function RoomHaze.off<T>(h: Handle<T>)
+function RoomHaze.off(h: Handle)
 	h.bus.haze = nil
 	h.current, h.puffAt, h.active = nil, nil, false
 end
