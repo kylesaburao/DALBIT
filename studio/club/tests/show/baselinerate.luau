@@ -2,8 +2,10 @@
 -- Offline tests for BASELINE's rate check (studio/club/client/Show/BaselineScan.luau, PathRate.luau and Aim.luau) on
 -- the tests' synthetic rig (rig.luau): the wrapped angular difference, the emitted path sampled at FRAME over several
 -- scan periods at energy 1 and measured by wrapped joint rates against the caps times the speed share, the
--- the analytic rate against the difference measure, the Downgraded flag set exactly where the spread is lowered and the lowered path within the caps, limitSpread false
--- (the wanted spread, never lowered), the spread continuous through the alternate blend, and Aim.worldPointInto (no allocation, the same values as worldPoint). Run from the repo root:
+-- the analytic rate against the difference measure, the default and limitSpread false (the wanted spread, never
+-- lowered), the opt-in limitSpread true (the Downgraded flag set exactly where the spread is lowered, the lowered path
+-- within the caps, the spread continuous through the alternate blend), and Aim.worldPointInto (no allocation, the same
+-- values as worldPoint). Run from the repo root:
 --     luau studio/club/tests/show/baselinerate.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local ShowTypes = require("../../client/Show/ShowTypes")
@@ -20,6 +22,13 @@ type BaselineScanParams = ShowTypes.BaselineScan
 type RestPose = ShowTypes.RestPose
 
 local REASON = ShowNames.Reason
+-- the scan with the opt-in rate check on
+local function limited(scan: BaselineScanParams): BaselineScanParams
+	local copy = table.clone(scan)
+	copy.limitSpread = true
+	return copy
+end
+
 -- the renderer's frame rate the emitted path is sampled at, and how many scan periods are sampled
 local FRAME = 1 / 60
 local PERIODS = 10
@@ -190,11 +199,12 @@ test("BASELINE's emitted path keeps every stock head within the caps outside the
 	end
 end)
 
-test("a slow head's lowered spread is flagged Downgraded and its emitted path fits the caps", function()
+test("limitSpread true: a slow head's lowered spread is flagged Downgraded and its path fits the caps", function()
 	local config = Rig.config({ ShowNames.SceneId.Baseline })
+	local scan = limited(config.baselineScan)
 	local lowered = 0
 	for _, f in config.manifest.fixtures do
-		local m = measure(slowed(f, SLOW_SHARE), config.baselineScan)
+		local m = measure(slowed(f, SLOW_SHARE), scan)
 		print("      " .. report(f.id, m))
 		lowered += m.flaggedFrames
 		assert(m.overFlagged == 0, f.id .. " flagged yet over the caps: " .. report(f.id, m))
@@ -203,36 +213,48 @@ test("a slow head's lowered spread is flagged Downgraded and its emitted path fi
 	assert(lowered > 0, "some spread lowered")
 end)
 
-test("a head that fits is never flagged", function()
+test("limitSpread true: a head that fits is never flagged", function()
 	local config = Rig.config({ ShowNames.SceneId.Baseline })
+	local scan = limited(config.baselineScan)
 	for _, f in config.manifest.fixtures do
 		local fast = slowed(f, 100)
-		local m = measure(fast, config.baselineScan)
+		local m = measure(fast, scan)
 		assert(m.flaggedFrames == 0, f.id .. " flagged with caps to spare: " .. report(f.id, m))
 	end
 end)
 
-test("limitSpread false keeps the wanted spread, never Downgraded, and leaves the path to the renderer", function()
-	local config = Rig.config({ ShowNames.SceneId.Baseline })
-	local scan = table.clone(config.baselineScan)
-	scan.limitSpread = false
-	for _, f in config.manifest.fixtures do
-		local slow = slowed(f, SLOW_SHARE)
-		local prepared = BaselineScan.prepare(slow, slow.rest :: RestPose, scan, zones())
-		for t = 0, 3 * scan.period, 0.5 do
-			local spread, lowered = BaselineScan.appliedSpread(prepared, scan, t, 1, 1)
-			near(spread, BaselineScan.spread(scan, 1), f.id .. " spread at " .. t)
-			assert(not lowered, f.id .. " lowered at " .. t)
+test(
+	"the default and limitSpread false keep the wanted spread, never Downgraded, the path left to the renderer",
+	function()
+		local config = Rig.config({ ShowNames.SceneId.Baseline })
+		local off = table.clone(config.baselineScan)
+		off.limitSpread = false
+		local default = table.clone(config.baselineScan)
+		default.limitSpread = nil
+		for _, scan in { default, off } do
+			local setting = scan.limitSpread
+			for _, f in config.manifest.fixtures do
+				local slow = slowed(f, SLOW_SHARE)
+				local prepared = BaselineScan.prepare(slow, slow.rest :: RestPose, scan, zones())
+				for t = 0, 3 * scan.period, 0.5 do
+					for _, energy in { 0, 0.5, 1 } do
+						local spread, lowered = BaselineScan.appliedSpread(prepared, scan, t, energy, 1)
+						local what = string.format("%s %s spread at %g energy %g", tostring(setting), f.id, t, energy)
+						assert(spread == BaselineScan.spread(scan, energy), what)
+						assert(not lowered, what .. " lowered")
+					end
+				end
+				local m = measure(slow, scan)
+				print("      " .. tostring(setting) .. " " .. report(f.id, m))
+				assert(m.flaggedFrames == 0, f.id .. " flagged with the check off")
+			end
 		end
-		local m = measure(slow, scan)
-		print("      " .. report(f.id, m))
-		assert(m.flaggedFrames == 0, f.id .. " flagged with the check off")
 	end
-end)
+)
 
-test("BASELINE's spread stays continuous through the alternate blend", function()
+test("limitSpread true: BASELINE's spread stays continuous through the alternate blend", function()
 	local config = Rig.config({ ShowNames.SceneId.Baseline })
-	local scan = config.baselineScan
+	local scan = limited(config.baselineScan)
 	local blends = 0
 	for id in scan.alternates do
 		local f: Fixture? = nil
