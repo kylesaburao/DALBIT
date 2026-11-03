@@ -1,0 +1,193 @@
+"""Offline test of the Seoul 2100 stadium's joints (seoul_stadium_joints.py) and the towers' joint records it reads
+(seoul_stadium.tower_joint), on the real plan core's ctx (seoul_plan.Ctx over the archive).
+
+Run from the repo root: python3 studio/context/tests/seoul_stadium_joints_test.py
+
+It checks the half-angle against its derivation from the exits, the wedge (its edges on the outer exits' frame
+edges, the bearing inside, the next exits outside), the six exits the joints hold, the seam (each facet's band from
+the glazing's outer face to the slab's edge split exactly into the cut and the kept pieces), the stand-in joint
+record's fields and its derived values (edges on the seam, the width, the arch spring the end nearer the arrival,
+none for the tower at GalleryA), that which tower stands at which joint follows the records' centres and not their
+names (swapped records swap the joints; two towers nearest one joint raise), the arch springs as angles and the end
+screens' bays covering each terrace end; then builds the
+section and runs the joint checks on its parts, and that a part dropped into a joint's middle lane fails them. Ends
+`ALL PASS` (exit 0) or lists each FAIL (exit 1).
+"""
+from __future__ import annotations
+
+import math
+import os
+import sys
+from typing import Any
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+
+import seoul_plan  # noqa: E402
+import seoul_rows as rows  # noqa: E402
+import seoul_stadium as facade  # noqa: E402
+import seoul_stadium_dims as dims  # noqa: E402
+import seoul_stadium_joints as joints  # noqa: E402
+
+TOL = 1e-6            # metres or studs: two values this close are equal
+NUDGE = 0.01          # metres: a point this far past an edge is on that side of it
+EXITS_PER_JOINT = 2   # answer 91
+BLOCK = 2.0           # studs: the dropped block's side and height
+BLOCK_FINISH = rows.FINISH_PALETTE + "Concrete"   # any finish: the checks read geometry only
+BLOCK_ID, BLOCK_GROUP = "house.test.block.001", "test"   # the dropped block's meta
+
+results: list[tuple[bool, str]] = []
+
+
+def check(passed: bool, msg: str) -> None:
+    results.append((bool(passed), msg))
+    print("%s %s" % ("PASS" if passed else "FAIL", msg))
+
+
+def _ctx() -> Any:
+    objects, constants, _ = seoul_plan.load_archive()
+    return seoul_plan.Ctx(objects, constants)
+
+
+def _inside(region: joints.Region, p: tuple[float, float]) -> bool:
+    return all(a * p[0] + b * p[1] + c >= 0 for a, b, c in region)
+
+
+def _polar(r: float, deg: float) -> tuple[float, float]:
+    return (r * math.cos(math.radians(deg)), r * math.sin(math.radians(deg)))
+
+
+def test_wedge() -> None:
+    half = (dims.EXIT_CLEAR / 2 + dims.OPENING_FRAME) / dims.GLAZING_R
+    check(abs(dims.JOINT_HALF_DEG - dims.JOINT_EXIT_OFFSET - math.degrees(half)) < TOL,
+          "the half-angle %.4f deg: the exits' offset %.1f plus the far frame's arc on the glazing" % (
+              dims.JOINT_HALF_DEG, dims.JOINT_EXIT_OFFSET))
+    ok = True
+    for _, deg, _ in dims.GALLERIES:
+        region = joints.region(deg)
+        hi = math.radians(deg + dims.JOINT_EXIT_OFFSET)
+        u, n = (math.cos(hi), math.sin(hi)), (-math.sin(hi), math.cos(hi))
+        edge = dims.EXIT_CLEAR / 2 + dims.OPENING_FRAME
+        on = (dims.GLAZING_R * u[0] + edge * n[0], dims.GLAZING_R * u[1] + edge * n[1])
+        ok = ok and _inside(region, _polar(dims.GLAZING_R, deg))
+        ok = ok and _inside(region, (on[0] - NUDGE * n[0], on[1] - NUDGE * n[1]))
+        ok = ok and not _inside(region, (on[0] + NUDGE * n[0], on[1] + NUDGE * n[1]))
+        ok = ok and not _inside(region, _polar(dims.GLAZING_R, deg + 2 * dims.JOINT_EXIT_OFFSET + dims.BAY_DEG))
+        ok = ok and len(joints.exits_of(deg)) == EXITS_PER_JOINT
+    held = [e[0] for e in dims.EXITS if joints.host(e[1]) is not None]
+    check(ok and len(held) == EXITS_PER_JOINT * len(dims.GALLERIES), "each wedge ends on its outer exits' frame edges "
+          "and holds two exits: %s" % ", ".join(held))
+
+
+def test_seam() -> None:
+    ok, touched = True, 0
+    for k in range(dims.RING_FACETS):
+        band = joints._area(joints._band(k, dims.FIN_R0, dims.SLAB_R))
+        keep = joints.seam_keep(k)
+        cut = joints.seam_cut(k)
+        if keep is None:
+            ok = ok and len(cut) == 0
+            continue
+        touched += 1
+        ok = ok and abs(joints._area(cut) + sum(joints._area(p) for p in keep) - band) < TOL
+    check(ok and touched > 0, "the seam: %d facets' bands split exactly into the cut and the kept pieces" % touched)
+
+
+def test_records(ctx: Any) -> None:
+    for key, deg, name, _ in facade.joints_at(ctx):
+        j = facade._provisional_joint(ctx, name)
+        missing = [f for f in facade.JOINT_FIELDS if f not in j]
+        edges = j[facade.J_OPENING][facade.O_EDGES]
+        on_seam = all(abs(math.dist(ctx.xy(0.0, 0.0), p) - ctx.studs(facade.ngon_reach(dims.FIN_R0, a))) < TOL
+                      for p, a in zip(edges, (deg - dims.JOINT_HALF_DEG, deg + dims.JOINT_HALF_DEG)))
+        width = abs(j[facade.J_OPENING][facade.O_WIDTH] - math.dist(*edges)) < TOL
+        spring = j[facade.J_ARCH]
+        ends = [e[facade.E_OUTER] for e in j[facade.J_TERRACE][facade.T_ENDS]]
+        near = min(ends, key=lambda p: abs(facade.wrap(facade.archive_angle(ctx, p) - dims.ARRIVAL[1])))
+        arch_ok = spring == near if key in facade_arch_keys() else spring is None
+        check(len(missing) == 0 and on_seam and width and arch_ok, "%s's stand-in: fields %s, edges on the seam, width "
+              "%.2f studs, arch spring %s" % (name, "complete" if len(missing) == 0 else missing,
+                                              j[facade.J_OPENING][facade.O_WIDTH], spring))
+
+
+def test_mapping(ctx: Any) -> None:
+    records = {name: facade._provisional_joint(ctx, name) for name in facade.TOWER_NAMES}
+    at = facade.towers_by_gallery(ctx, records)
+    by_centre = {facade.nearest_gallery(ctx, r[facade.J_CENTRE])[0]: name for name, r in records.items()}
+    check(at == by_centre, "each tower at the joint nearest its centre: %s" % at)
+    a, b = facade.TOWER_NAMES[1], facade.TOWER_NAMES[2]
+    swapped = dict(records)
+    swapped[a], swapped[b] = records[b], records[a]
+    flipped = facade.towers_by_gallery(ctx, swapped)
+    want = {k: (b if n == a else a if n == b else n) for k, n in at.items()}
+    check(flipped == want, "swapping %s's and %s's records swaps their joints: %s" % (a, b, flipped))
+    crowded = dict(records)
+    crowded[b] = records[a]
+    try:
+        facade.towers_by_gallery(ctx, crowded)
+        raised = False
+    except ValueError:
+        raised = True
+    check(raised, "two towers nearest one joint raise")
+
+
+def facade_arch_keys() -> tuple[str, str]:
+    import seoul_stadium_drum as drum
+
+    return (drum.ARCH_FROM, drum.ARCH_TO)
+
+
+def test_springs_and_screens(ctx: Any) -> None:
+    springs = joints.arch_springs(ctx)
+    check(sorted(springs) == sorted(facade_arch_keys()), "arch springs for %s at %s deg" % (
+        ", ".join(sorted(springs)), ", ".join("%.2f" % springs[k] for k in sorted(springs))))
+    ok = True
+    screens = joints.screens(ctx)
+    for (key, deg, _, record), pair in zip(facade.joints_at(ctx), zip(screens[::2], screens[1::2])):
+        ends = record[facade.J_TERRACE][facade.T_ENDS]
+        for screen, end in zip(pair, ends):
+            for p in end.values():
+                a = deg + facade.wrap(facade.archive_angle(ctx, p) - deg)
+                ok = ok and dims.RING_PHASE + screen.k0 * dims.BAY_DEG <= a
+                ok = ok and a <= dims.RING_PHASE + (screen.k1 + 1) * dims.BAY_DEG
+            ok = ok and screen.key == key
+    check(ok and len(screens) == 2 * len(dims.GALLERIES), "%d end screens, each over its terrace end's bays" % len(
+        screens))
+
+
+def test_section(ctx: Any) -> None:
+    tables = facade.section(ctx)
+    read = rows.reader(tables)
+    found = joints.checks(ctx, read, read.decoded())
+    for ok, msg in found:
+        check(ok, "joints: " + msg)
+    key, deg, _ = dims.GALLERIES[0]
+    w = ctx.rows()
+    model = w.model(key)
+    meta = w.meta(BLOCK_ID, BLOCK_GROUP, key, key)
+    x, y = ctx.xy(*_polar(dims.GLAZING_R, deg))
+    w.box(x, y, ctx.z(dims.SLAB_TOP) + BLOCK / 2, BLOCK, BLOCK, BLOCK, ctx.yaw(deg), finish=BLOCK_FINISH, meta=meta,
+          flags=rows.FLAG_STRUCTURAL, model=model)
+    blocked = rows.reader(w.tables())
+    failed = [m for ok, m in joints.checks(ctx, blocked, blocked.decoded()) if not ok]
+    check(any(key in m and "middle" in m for m in failed), "a block dropped in %s's middle lane fails it" % key)
+
+
+def main() -> int:
+    ctx = _ctx()
+    test_wedge()
+    test_seam()
+    test_records(ctx)
+    test_mapping(ctx)
+    test_springs_and_screens(ctx)
+    test_section(ctx)
+    bad = [m for ok, m in results if not ok]
+    if len(bad) > 0:
+        print("%d FAIL" % len(bad))
+        return 1
+    print("ALL PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

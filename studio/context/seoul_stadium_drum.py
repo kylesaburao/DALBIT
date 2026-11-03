@@ -1,4 +1,5 @@
-"""The Seoul 2100 stadium's finned drum and concourse hall (brief 42, s2; answers 14, 15, 18, 55 to 57): their rows on
+"""The Seoul 2100 stadium's finned drum and concourse hall (brief 42, s2; answers 14, 15, 18, 55 to 57, 88, 89, 99 and
+106): their rows on
 a seoul_rows writer, from the archive's stadium.* objects (read through ctx) and the shared values in
 seoul_stadium_dims.
 
@@ -9,19 +10,24 @@ What it owns
     A bay keeps its archive arc's id; a bay in the archive's gaps takes HOUSE_ID % (H_GLAZING, n), n its facet's
     number from 1. Partial bays stop at each opening's glazing edge (opening_spans); a part bay narrower than
     MIN_PANEL_W is one Stainless filler. The arcs the facade omits (seoul_stadium.omitted) are not built.
+  - the end screens (seoul_stadium_joints.screens): over each terrace end's bays, in the glazing line behind the fins,
+    from the terrace's floor to dims.DRUM_TOP: a sill, glass and a head per bay and a Stainless mullion on each bay
+    line, so no player steps between the fins onto the drum.
   - the fins (answer 57): FINS_PER_BAY radial Stainless blades a bay, dims.FIN_R0 to dims.FIN_R1, FIN_T thick, from
     the foot band to the cornice. Over an exit or the arrival a fin starts at the opening's head plus
-    dims.OPENING_FRAME; within a gallery's width (dims.GALLERY_WALL_OUTER either side of its axis) at
-    dims.GALLERY_ROOF_TOP, standing on s4's gallery roof.
+    dims.OPENING_FRAME; over a joint at its tower's ring top (seoul_stadium_joints.fin_bases: answer 89's wrap, rising
+    from s4's double-height lobby in the crescent below).
   - the foot band: a BlackStone plinth under the fins, and in front of them a Glow strip behind a stone lip that
-    hides it, washing the fins upward; it stops at the exits, the arrival and the galleries' widths.
+    hides it, washing the fins upward; it stops at the exits, the arrival and the joints.
   - the cornice: a Stainless ring beam over the fin tops up to dims.DRUM_TOP, with a Glow line on its outer face,
     full round.
   - the arch (answer 55): a lit band in the glazing line (Stainless lips round a recessed Glow line), its underside
-    springing at dims.ARCH_SPRING_Z at GalleryC's and GalleryB's inner glazing edges and crowning at
-    dims.ARCH_CROWN_Z over the arrival: a circular arc in the unrolled elevation, one straight piece per bay meeting
-    its neighbours on the bay lines. Under it, over the concourse roof, the glazing line is glazed up to the band;
-    wherever the band dips below the concourse's clear height, the concourse glazing is cut round it.
+    springing at dims.ARCH_SPRING_Z where the foot rings of the towers at ARCH_FROM and ARCH_TO meet the drum
+    (their joints' arch_spring, answer 99; a spring inside an opening moves out to that opening's edge, clear through
+    the glazing's depth) and crowning at dims.ARCH_CROWN_Z over the arrival: two circular arcs in the unrolled
+    elevation, level at the crown, one straight piece per bay meeting its neighbours on the bay lines. Under it, over
+    the concourse roof, the glazing line is glazed up to the band; wherever the band dips below the concourse's clear
+    height, the concourse glazing is cut round it.
 - Concourse01..ConcourseNN (the same sectors): the concourse roof from dims.INNER_FASCIA_R to the glazing's inner
   face, dims.CONCOURSE_CLEAR to dims.CONCOURSE_ROOF_TOP: a Charcoal slab whose underside is the soffit, with a
   recessed Glow cove ring (a kit LIGHT_KIND light every ROOF_LIGHT_EVERY bays); the inner fascia is the slab's
@@ -38,24 +44,25 @@ mid-facet): the plinth's and cornice's outer faces and the strips outside the fi
 faces are square to its own ray at dims.FIN_R0 and dims.FIN_R1.
 
 API
-- opening_spans(ctx) -> list[dict]: every opening in the glazing line (dims.EXITS, dims.GALLERIES, dims.ARRIVAL),
-  sorted by angle, each {SPAN_KEY, SPAN_KIND (KIND_EXIT, KIND_GALLERY or KIND_ARRIVAL), SPAN_SOURCE (its archive or
-  house id), SPAN_DEG (its axis, archive degrees), SPAN_HALF (clear / 2 + dims.OPENING_FRAME, metres: the glazing's
-  stop measured across the axis, as the archive's portal jambs stand), SPAN_HALF_DEG (asin(SPAN_HALF /
-  dims.GLAZING_R)), SPAN_A0 and SPAN_A1 (the axis -/+ SPAN_HALF_DEG), SPAN_HEAD (the opening's head, metres),
-  SPAN_WIDTH (outside the glazing line, the half width kept clear: dims.GALLERY_WALL_OUTER for a gallery, else
-  SPAN_HALF)}. Pure: dims only (ctx is the section's contract). A span's region is span_region(span): SPAN_HALF
-  either side of its axis, square to it. The glazing line inside it, up to dims.CONCOURSE_CLEAR, is the entrances
+- opening_spans(ctx) -> list[dict]: every opening in the glazing line (the dims.EXITS outside the joints, the
+  joints of dims.GALLERIES, dims.ARRIVAL), sorted by angle, each {SPAN_KEY, SPAN_KIND (KIND_EXIT, KIND_JOINT or
+  KIND_ARRIVAL), SPAN_SOURCE (its archive or house id), SPAN_DEG (its axis, archive degrees), SPAN_HALF (metres: for
+  an exit or the arrival clear / 2 + dims.OPENING_FRAME, the glazing's stop across the axis, as the archive's portal
+  jambs stand; for a joint, its half-width on the glazing line), SPAN_HALF_DEG (asin(SPAN_HALF / dims.GLAZING_R)),
+  SPAN_A0 and SPAN_A1 (the axis -/+ SPAN_HALF_DEG), SPAN_HEAD (the opening's head, metres)}. Pure: dims only (ctx is
+  the section's contract). A span's region is span_region(span): SPAN_HALF either side of its axis, square to it, or a
+  joint's wedge (seoul_stadium_joints.region). The glazing line inside it, up to the span's top, is the entrances
   module's.
-- arch_underside(deg) -> float or None: the arch band's underside (archive metres) where the ray at archive angle
-  deg crosses the glazing's inner face, None outside the arch's span; the entrances' frames and transoms in Exit08's
-  and Exit11's spans stop under it.
+- arch(ctx) -> Arch: the arch over the arrival; Arch.underside(deg) -> float or None: the band's underside (archive
+  metres) where the ray at archive angle deg crosses the glazing's inner face, None off the arch: the entrances'
+  frames and transoms in a span it crosses stop under it. arch_underside(ctx, deg) is arch(ctx).underside(deg).
 - build(ctx, w, openings) -> dict: emits every row through the writer `w` (emit) and returns {RECORD_KEY:
   {RECORD_MODELS: {model name: Models index}}}. `openings` (the facade's peer_openings) cut nothing here: s5's stair
   wells go down from the concourse floor, under the roof.
 - checks(ctx, tables) -> list[(bool, str)]: the entry the facade calls; seoul_stadium_drum_checks holds them.
 - For seoul_stadium_drum_checks: emit(ctx, w) -> (Record, Plan), and the plane helpers polar, theta, facet_of,
   cross, clip, strip and span_region.
+- PLINTH_APOTHEM: the foot band's outer face (dims.outer_apothem()).
 
 Units: sizes are archive metres (named below with their reason or archive id, or from dims) and archive degrees (CCW
 from archive +x); plan studs and plan yaws come only through ctx.xy, ctx.z, ctx.studs and ctx.yaw.
@@ -69,6 +76,7 @@ import seoul_rows as rows
 import seoul_stadium as stadium
 import seoul_stadium_dims as dims
 import seoul_stadium_geom as geom
+import seoul_stadium_joints as joints
 import seoul_stadium_parts as parts
 
 Point = geom.Point
@@ -86,14 +94,14 @@ GEOM, CENTRE, SIZE, START = "geometry", "center", "size", "start_deg"
 ID = "id"
 HOUSE_ID = "house.stadium.%s.%03d"
 H_GLAZING, H_FIN, H_FOOT, H_CORNICE = "glazing", "fin", "foot_band", "cornice"
-H_ROOF, H_ARCH, H_ARCH_GLAZING = "concourse_roof", "arch", "arch_glazing"
+H_ROOF, H_ARCH, H_ARCH_GLAZING, H_SCREEN = "concourse_roof", "arch", "arch_glazing", "end_screen"
 
 # Meta's ComponentType
 C_FASCIA, C_COLUMN, C_FIN = ROLE_FASCIA, ROLE_COLUMN, "fin"
 C_PLINTH, C_FOOT_GLOW, C_FOOT_LIP = "plinth", "foot_glow", "foot_lip"
 C_CORNICE, C_CORNICE_GLOW = "cornice", "cornice_glow"
 C_ROOF, C_SOFFIT, C_COVE, C_BRASS = "roof_slab", "soffit", "cove", "brass_line"
-C_ARCH_BAND, C_ARCH_GLOW, C_ARCH_GLAZING = "arch_band", "arch_glow", "arch_glazing"
+C_ARCH_BAND, C_ARCH_GLOW, C_ARCH_GLAZING, C_SCREEN = "arch_band", "arch_glow", "arch_glazing", "end_screen"
 
 # --- models and the record -----------------------------------------------------------------------------------------
 MODEL_DRUM = "Drum%02d"
@@ -105,10 +113,10 @@ RECORD_MODELS = "models"
 # --- opening_spans' record -----------------------------------------------------------------------------------------
 SPAN_KEY, SPAN_KIND, SPAN_SOURCE, SPAN_DEG = "key", "kind", "sourceId", "deg"
 SPAN_HALF, SPAN_HALF_DEG, SPAN_A0, SPAN_A1 = "half", "halfDeg", "a0", "a1"
-SPAN_HEAD, SPAN_WIDTH = "head", "width"
-KIND_EXIT, KIND_GALLERY, KIND_ARRIVAL = "exit", "gallery", "arrival"
-ARCH_FROM = dims.GALLERIES[2][0]  # GalleryC (210 degrees): the arch springs at its glazing edge toward 270
-ARCH_TO = dims.GALLERIES[1][0]    # GalleryB (330 degrees): and lands at its edge toward 270
+SPAN_HEAD = "head"
+KIND_EXIT, KIND_JOINT, KIND_ARRIVAL = "exit", "joint", "arrival"
+ARCH_FROM = dims.GALLERIES[2][0]  # GalleryC (210 degrees): the arch springs from its tower's foot ring
+ARCH_TO = dims.GALLERIES[1][0]    # GalleryB (330 degrees): and lands on its tower's foot ring
 
 # --- finishes and flags (answers 20 and 57: frozen Palette swatches) -----------------------------------------------
 GLASS = rows.FINISH_PALETTE + "Glass"
@@ -150,11 +158,11 @@ FINS_PER_BAY = 4      # answer 15's ring of slender fins: one on each bay line a
 FIN_STEP = FACET_DEG / FINS_PER_BAY
 FIN_T = 0.12          # a slender blade (0.4 stud)
 PLINTH_H = 0.6        # the foot band's plinth (2 studs)
-FOOT_GLOW_W = 0.12    # the Glow strip in front of the fins' feet
+FOOT_GLOW_W = dims.FOOT_GLOW_W   # the Glow strip in front of the fins' feet
 FOOT_GLOW_H = 0.05    # a thin strip, under the lip's top so the lip hides it from the street
-FOOT_LIP_W = 0.15     # the lip in front of the strip
+FOOT_LIP_W = dims.FOOT_LIP_W     # the lip in front of the strip
 FOOT_LIP_H = 0.15     # half a stud: three times the strip's height
-PLINTH_APOTHEM = dims.FIN_R1 + FOOT_GLOW_W + FOOT_LIP_W  # the plinth's outer face
+PLINTH_APOTHEM = dims.outer_apothem()  # the plinth's outer face
 CORNICE_H = 0.9       # the ring beam over the fin tops (3 studs)
 CORNICE_GLOW_T = 0.05  # the Glow line proud of the beam's outer face
 CORNICE_GLOW_H = 0.15  # half a stud, centred on the beam
@@ -327,72 +335,94 @@ def _cut(poly: list[Point], regions: Sequence[Region]) -> Optional[list[Point]]:
 
 
 # --- the openings --------------------------------------------------------------------------------------------------
-def _span(key: str, kind: str, source: str, deg: float, clear: float, head: float) -> Span:
-    half = clear / 2 + dims.OPENING_FRAME
+def _span(key: str, kind: str, source: str, deg: float, half: float, head: float) -> Span:
     half_deg = math.degrees(math.asin(half / dims.GLAZING_R))
-    width = dims.GALLERY_WALL_OUTER if kind == KIND_GALLERY else half
     return {SPAN_KEY: key, SPAN_KIND: kind, SPAN_SOURCE: source, SPAN_DEG: deg, SPAN_HALF: half,
-            SPAN_HALF_DEG: half_deg, SPAN_A0: deg - half_deg, SPAN_A1: deg + half_deg, SPAN_HEAD: head,
-            SPAN_WIDTH: width}
+            SPAN_HALF_DEG: half_deg, SPAN_A0: deg - half_deg, SPAN_A1: deg + half_deg, SPAN_HEAD: head}
 
 
 def opening_spans(ctx: Any) -> list[Span]:
-    out = [_span(key, KIND_EXIT, sid, deg, dims.EXIT_CLEAR, dims.EXIT_HEAD) for key, deg, sid in dims.EXITS]
-    out += [_span(key, KIND_GALLERY, sid, deg, dims.GRAND_CLEAR, dims.GALLERY_HEAD)
-            for key, deg, sid in dims.GALLERIES]
+    frame = dims.OPENING_FRAME
+    joint_half = dims.GLAZING_R * math.sin(math.radians(dims.JOINT_HALF_DEG))
+    out = [_span(key, KIND_EXIT, sid, deg, dims.EXIT_CLEAR / 2 + frame, dims.EXIT_HEAD) for key, deg, sid in dims.EXITS
+           if joints.host(deg) is None]
+    out += [_span(key, KIND_JOINT, sid, deg, joint_half, dims.JOINT_HEAD) for key, deg, sid in dims.GALLERIES]
     key, deg, sid = dims.ARRIVAL
-    out.append(_span(key, KIND_ARRIVAL, sid, deg, dims.GRAND_CLEAR, dims.ARRIVAL_HEAD))
+    out.append(_span(key, KIND_ARRIVAL, sid, deg, dims.GRAND_CLEAR / 2 + frame, dims.ARRIVAL_HEAD))
     return sorted(out, key=lambda s: s[SPAN_DEG])
 
 
 def span_region(span: Span) -> Region:
-    """What an opening keeps clear in the glazing line: SPAN_HALF either side of its axis, square to it."""
+    """What an opening keeps clear in the glazing line and outside it: SPAN_HALF either side of its axis, square to
+    it, or a joint's wedge."""
+    if span[SPAN_KIND] == KIND_JOINT:
+        return joints.region(span[SPAN_DEG])
     return strip(span[SPAN_DEG], span[SPAN_HALF])
 
 
 def _outside_region(span: Span) -> Region:
-    """What an opening keeps clear outside the glazing line: SPAN_WIDTH either side of its axis."""
-    return strip(span[SPAN_DEG], span[SPAN_WIDTH])
+    """What an opening keeps clear outside the glazing line: its span region, or a joint's arc."""
+    if span[SPAN_KIND] == KIND_JOINT:
+        return joints.outside_region(span[SPAN_DEG])
+    return span_region(span)
 
 
 def _fin_base(span: Span) -> float:
-    if span[SPAN_KIND] == KIND_GALLERY:
-        return dims.GALLERY_ROOF_TOP
     return span[SPAN_HEAD] + dims.OPENING_FRAME
 
 
 # --- the arch ------------------------------------------------------------------------------------------------------
 class Arch:
-    """The band's underside in the unrolled glazing line: u = k * chord + s along facet k's inner chord."""
+    """The band's underside in the unrolled glazing line: u = k * chord + s along facet k's inner chord. Two circular
+    arcs, each from its spring at dims.ARCH_SPRING_Z up to dims.ARCH_CROWN_Z over the arrival, level there."""
 
-    def __init__(self, spans: Sequence[Span]):
-        by_key = {s[SPAN_KEY]: s for s in spans}
+    def __init__(self, spans: Sequence[Span], springs: dict[str, float]):
         self.chord = Frame(0, R_IN).length
-        self.k0, self.u0 = self._spring(by_key[ARCH_FROM], SPAN_A1)
-        self.k1, self.u1 = self._spring(by_key[ARCH_TO], SPAN_A0)
-        crown = facet_of(dims.ARRIVAL[1])
-        self.crown_u = crown * self.chord + Frame(crown, R_IN).ray_s(0.0, dims.ARRIVAL[1])
-        half = (self.u1 - self.u0) / 2
+        self.moved: list[str] = []
+        self.u0 = self._spring(spans, ARCH_FROM, springs[ARCH_FROM], True)
+        self.u1 = self._spring(spans, ARCH_TO, springs[ARCH_TO], False)
+        self.k0, self.k1 = int(self.u0 // self.chord), int(self.u1 // self.chord)
+        self.crown_u = self._u(dims.ARRIVAL[1])
         rise = dims.ARCH_CROWN_Z - dims.ARCH_SPRING_Z
-        self.mid = (self.u0 + self.u1) / 2
-        self.radius = (half * half + rise * rise) / (2 * rise)
+        self.radii = tuple((half * half + rise * rise) / (2 * rise)
+                           for half in (self.crown_u - self.u0, self.u1 - self.crown_u))
+        self.spring_degs = (self._deg(self.u0), self._deg(self.u1))
 
-    def _spring(self, span: Span, edge: str) -> tuple[int, float]:
-        """(facet, u) of the span's edge on the arch's side, clear of the span through the glazing's whole depth."""
+    def _u(self, deg: float) -> float:
+        k = facet_of(deg)
+        return k * self.chord + Frame(k, R_IN).ray_s(0.0, deg)
+
+    def _deg(self, u: float) -> float:
+        k = int(u // self.chord)
+        x, y = Frame(k, R_IN).at(u - k * self.chord, 0.0)
+        return math.degrees(math.atan2(y, x)) % FULL_TURN
+
+    def _spring(self, spans: Sequence[Span], key: str, deg: float, rising_ccw: bool) -> float:
+        """The spring's u: its angle, or the edge toward the crown of an opening it falls in, clear of that opening
+        through the glazing's whole depth."""
+        u = self._u(deg)
+        for span in spans:
+            lo, hi = self._span_u(span, SPAN_A0, False), self._span_u(span, SPAN_A1, True)
+            if lo < u < hi:
+                self.moved.append("%s's from %.2f deg to %s's edge" % (key, deg, span[SPAN_KEY]))
+                u = hi if rising_ccw else lo
+        return u
+
+    def _span_u(self, span: Span, edge: str, upper: bool) -> float:
         k = facet_of(span[edge])
         fr = Frame(k, R_IN)
         cuts = [c for c in (_line_cut(fr, rho, span_region(span)) for rho in (0.0, T_EFF)) if c is not None]
-        s = max(c[1] for c in cuts) if edge == SPAN_A1 else min(c[0] for c in cuts)
-        return k, k * self.chord + s
+        s = max(c[1] for c in cuts) if upper else min(c[0] for c in cuts)
+        return k * self.chord + s
 
     def z(self, u: float) -> float:
-        d = u - self.mid
-        return dims.ARCH_CROWN_Z - (self.radius - math.sqrt(self.radius * self.radius - d * d))
+        d = u - self.crown_u
+        r = self.radii[0] if d < 0 else self.radii[1]
+        return dims.ARCH_CROWN_Z - (r - math.sqrt(max(0.0, r * r - d * d)))
 
     def underside(self, deg: float) -> Optional[float]:
         """The band's underside where the ray at deg crosses the glazing's inner face, or None off the arch."""
-        k = facet_of(deg)
-        u = k * self.chord + Frame(k, R_IN).ray_s(0.0, deg)
+        u = self._u(deg)
         return self.z(u) if self.u0 <= u <= self.u1 else None
 
     def line(self, k: int) -> Optional[tuple[float, float, float, float]]:
@@ -419,10 +449,15 @@ class Arch:
         return self.k0 < j <= self.k1
 
 
-def arch_underside(deg: float) -> Optional[float]:
+def arch(ctx: Any) -> Arch:
+    """The arch over the arrival, springing where the arch towers' joints put it."""
+    return Arch(opening_spans(ctx), joints.arch_springs(ctx))
+
+
+def arch_underside(ctx: Any, deg: float) -> Optional[float]:
     """The arch band's underside (archive metres) at archive angle deg on the glazing's inner face, or None outside
     the arch's span: the entrances' frames and transoms in a span the arch crosses stop under it."""
-    return Arch(opening_spans(None)).underside(deg)
+    return arch(ctx).underside(deg)
 
 
 # --- the plan of the drum ------------------------------------------------------------------------------------------
@@ -431,14 +466,17 @@ class Plan:
 
     def __init__(self, ctx: Any):
         self.spans = opening_spans(ctx)
-        self.omitted = {o[stadium.OMITTED_ID] for o in stadium.omitted()}
+        self.omitted = {o[stadium.OMITTED_ID] for o in stadium.omitted(ctx)}
         self.arcs: dict[int, str] = {}
         for obj in ctx.role(ROLE_FASCIA):
             self.arcs[facet_of(obj[GEOM][START])] = obj[ID]
         self.glazing_keep = [span_region(s) for s in self.spans]
         self.outside_keep = [_outside_region(s) for s in self.spans]
-        self.fin_rules = [(_outside_region(s), _fin_base(s)) for s in self.spans]
-        self.arch = Arch(self.spans)
+        joint_bases = joints.fin_bases(ctx)
+        self.fin_rules = [(_outside_region(s), joint_bases[s[SPAN_KEY]] if s[SPAN_KIND] == KIND_JOINT else
+                           _fin_base(s)) for s in self.spans]
+        self.arch = Arch(self.spans, joints.arch_springs(ctx))
+        self.screens = joints.screens(ctx)
 
     def bay_id(self, k: int) -> str:
         sid = self.arcs.get(k)
@@ -721,6 +759,25 @@ def _mullion(ctx: Any, rec: Record, plan: Plan, j: int) -> None:
         _radial_box(ctx, rec, deg, r0, r1, MULLION_W, z0, z1, st)
 
 
+def _screen(ctx: Any, rec: Record, screen: joints.Screen) -> None:
+    """An end screen: per bay a sill, glass and a head between its mullions, and a mullion on each bay line."""
+    sid = HOUSE_ID % (H_SCREEN, screen.number)
+    top = dims.DRUM_TOP
+    layers = ((screen.z0, screen.z0 + SILL_H, STAINLESS, PLAIN, FULL_RHO),
+              (screen.z0 + SILL_H, top - HEAD_H, GLASS, GLASS_FLAGS, GLASS_RHO),
+              (top - HEAD_H, top, STAINLESS, PLAIN, FULL_RHO))
+    for k in range(screen.k0, screen.k1 + 1):
+        fr = Frame(k % dims.RING_FACETS, R_IN)
+        model = rec.model(MODEL_DRUM, theta(k) + FACET_DEG / 2)
+        for z0, z1, finish, flags, rho in layers:
+            st = rec.style(finish, flags, sid, C_SCREEN, model)
+            _layer(ctx, rec, fr, MULLION_SETBACK, fr.length - MULLION_SETBACK, z0, z1, [], rho, st)
+    for j in range(screen.k0, screen.k1 + 2):
+        model = rec.model(MODEL_DRUM, theta(min(j, screen.k1)) + FACET_DEG / 2)
+        _radial_box(ctx, rec, theta(j), R_IN + MULLION_INSET, R_OUT - MULLION_INSET, MULLION_W, screen.z0, top,
+                    rec.style(STAINLESS, PLAIN, sid, C_SCREEN, model))
+
+
 # --- the fins, the foot band and the cornice -----------------------------------------------------------------------
 def _fins(ctx: Any, rec: Record, plan: Plan) -> None:
     for j in range(dims.RING_FACETS * FINS_PER_BAY):
@@ -822,6 +879,8 @@ def emit(ctx: Any, w: Any) -> tuple[Record, Plan]:
         _foot_facet(ctx, rec, plan, k)
         _cornice_facet(ctx, rec, k)
         _roof_facet(ctx, rec, k)
+    for screen in plan.screens:
+        _screen(ctx, rec, screen)
     for obj in ctx.role(ROLE_COLUMN):
         if obj[ID] not in plan.omitted:
             _column(ctx, rec, obj)
