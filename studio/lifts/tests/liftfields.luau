@@ -1,12 +1,14 @@
 -- Offline tests for the Seoul plan's lift banks: the lifts below the stadium's street (brief 42 answers 44, 59, 60 and
 -- 61: LiftFields, the plan's LiftFields records as Tower records at absolute levels, and their staff teleport chips),
--- the three towers' banks (answers 6, 10, 19, 26 and 49: LiftTowerRows, s4's lift rows as Tower records, both together
+-- the three towers' banks (answers 6, 10, 19, 26, 49 and 104: LiftTowerRows, s4's lift rows as Tower records, the
+-- terrace an optional third stop, both together
 -- through LiftTowerRows.seoul, the runtime's merge with values passed in) and Kit, which reads no SeoulPlan
 -- (Kit.Lifts.Towers and ExtraTeleports stay empty with one beside it). The below fixture is a synthetic SeoulPlan in
 -- lift_fields' shape (studio/context/seoul_below_lifts.py): the stage lift (pit and deck), the goods lift (plant, dock
 -- and yard) and three podium service lifts, every z above the street, a teleport on the pit, dock and plant stops
 -- only. The towers' fixture is s4's rows (studio/context/seoul_towers_lift.py's lifts_row: the lobbies' figures as
--- SeoulPlan holds them, the sky floors' levels s4 gave, their storeys the tests' own) and its names (Towers.Facade).
+-- SeoulPlan holds them, the sky floors' levels s4 gave, their storeys and the terraces' level and storey the tests'
+-- own) and its names (Towers.Facade).
 -- Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as studio/lifts/tests/hud.luau
 -- does). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/lifts/tests/liftfields.luau studio/build/Plan.luau kit
@@ -329,14 +331,24 @@ local function row(t: TowerFix, floorKey: string, z: number): any
 	}
 end
 
--- the Seoul plan with the towers' rows and names (sky: give each tower its SkyFloor row) and the lifts below
-local function towersPlan(sky: boolean): any
+-- the terraces' level above the street and storey (the tests' own)
+local TERRACE_Z, TERRACE_STOREY = 43, 3
+
+-- the Seoul plan with the towers' rows and names (sky: give each tower its SkyFloor row; terrace: its Terrace row too)
+-- and the lifts below
+local function towersPlan(sky: boolean, terrace: boolean?): any
 	local plan = seoulPlan()
 	local lifts, list = {}, {}
 	for _, t in FIX do
 		local skyRow = row(t, "SkyFloor", t.skyZ)
 		skyRow.storey = t.storey
-		lifts[t.key] = { Lobby = row(t, "Lobby", 0), SkyFloor = if sky then skyRow else nil }
+		local terraceRow = row(t, "Terrace", TERRACE_Z)
+		terraceRow.storey = TERRACE_STOREY
+		lifts[t.key] = {
+			Lobby = row(t, "Lobby", 0),
+			Terrace = if terrace == true then terraceRow else nil,
+			SkyFloor = if sky then skyRow else nil,
+		}
 		table.insert(list, { key = t.key, letter = "A", nameKo = t.ko, nameEn = t.en })
 	end
 	plan.Towers = { Lifts = lifts, Facade = { towers = list } }
@@ -746,6 +758,147 @@ test("panelD: a panel the plate cannot clear places it as without, with a proble
 	local none, why = LiftTowerRows.towers(rowsWith("panelD", "0.1"), ROWS_CFG)
 	eq(#none, 0, "not a number: no banks")
 	assert(string.find(why[1], "panelD", 1, true) ~= nil, "the field: " .. why[1])
+end)
+
+-- ---------------------------------------------------------------- LiftTowerRows: the terrace (answer 104)
+test("terrace: the three-stop banks pass LiftTowers.check alongside the five below and Moonlight's names", function()
+	local towers, chips, problems = LiftTowerRows.seoul(towersPlan(true, true), SEOUL_CFG)
+	eq(table.concat(problems, "; "), "", "problems")
+	eq(#towers, #FIX + #IDS, "the towers' banks, then the lifts below")
+	local valid, found = LiftTowers.check(towers, moonTaken(), CHECK)
+	eq(table.concat(found, "; "), "", "check's problems")
+	eq(#valid, #FIX + #IDS, "valid banks")
+	eq(#chips, 3 * #FIX + #TELEPORTS, "chips: three a tower, then the three below")
+end)
+
+test("terrace: its figure and counter are its storey, its names Kit's, its key <tower>_Terrace", function()
+	local towers = LiftTowerRows.towers(towersPlan(true, true), ROWS_CFG)
+	local role = KIT.Lifts.TowerFloors.Terrace
+	eq(role.ko, "테라스", "the terrace's Korean name")
+	eq(role.en, "TERRACE", "the terrace's English name")
+	eq(LiftTowerRows.Key.Terrace, "Terrace", "the row's key")
+	for k, t in FIX do
+		local f = towers[k].floors[t.key .. "_Terrace"]
+		assert(f ~= nil, t.key .. " has a terrace floor")
+		eq(f.label, tostring(TERRACE_STOREY), t.key .. "'s terrace figure")
+		eq(f.n, TERRACE_STOREY, t.key .. "'s terrace counter")
+		eq(f.ko, role.ko, t.key .. "'s terrace Korean name")
+		eq(f.en, role.en, t.key .. "'s terrace English name")
+		near(f.z, ROOT_Z + TERRACE_Z, t.key .. "'s terrace level")
+		eq(f.lobby, "DalbitSeoul.Towers." .. t.key .. ".Terrace.LiftLobby", t.key .. "'s terrace lobby")
+		eq(towers[k].home, t.key .. "_Lobby", t.key .. "'s home")
+	end
+end)
+
+test("terrace: the floors go Lobby, Terrace, SkyFloor, and the directory lists the three", function()
+	local towers = LiftTowerRows.towers(towersPlan(true, true), ROWS_CFG)
+	for k, t in FIX do
+		local keys = LiftTowers.keys(towers[k])
+		eq(
+			table.concat(keys, ","),
+			t.key .. "_Lobby," .. t.key .. "_Terrace," .. t.key .. "_SkyFloor",
+			t.key .. "'s order"
+		)
+		assert(towers[k].directory ~= nil, t.key .. " has a directory")
+		local rows = 0
+		for _ in LiftTowers.served(towers[k], { CarH = L.CarH }).floors do
+			rows += 1
+		end
+		eq(rows, 3, t.key .. "'s directory rows (its served floors)")
+	end
+end)
+
+test("terrace: the chips are L LOBBY, 3 TERRACE and <storey> SKY DECK, tower by tower", function()
+	local _, chips = LiftTowerRows.seoul(towersPlan(true, true), SEOUL_CFG)
+	for k, t in FIX do
+		local lobby, terrace, sky = chips[3 * k - 2], chips[3 * k - 1], chips[3 * k]
+		eq(lobby.label, "L LOBBY", t.key .. "'s lobby chip")
+		eq(terrace.key, t.key .. "_Terrace", t.key .. "'s terrace chip key")
+		eq(terrace.group, TOWERS, t.key .. "'s terrace chip group")
+		eq(terrace.label, TERRACE_STOREY .. " TERRACE", t.key .. "'s terrace chip")
+		near(terrace.z, ROOT_Z + TERRACE_Z, t.key .. "'s terrace landing z")
+		eq(sky.label, t.storey .. " SKY DECK", t.key .. "'s sky chip")
+	end
+end)
+
+test("terrace: a terrace wall apart from the other rows' refuses the bank", function()
+	local plan = towersPlan(true, true)
+	local lifts = plan.Towers.Lifts
+	lifts.Needle.Terrace.door1Y += 1
+	lifts.Gust.Terrace.depth = HOUSE_DEPTH
+	lifts.Gust.SkyFloor.depth = HOUSE_DEPTH + 1e-4
+	local towers, problems = LiftTowerRows.towers(plan, ROWS_CFG)
+	eq(#towers, 1, "SkyGate alone")
+	eq(towers[1].id, "SkyGate", "the bank kept")
+	eq(#problems, 2, "a problem each")
+	for k, key in { "Needle", "Gust" } do
+		assert(string.find(problems[k], key, 1, true) ~= nil, "names " .. key .. ": " .. problems[k])
+		assert(string.find(problems[k], "Terrace", 1, true) ~= nil, "names the Terrace row: " .. problems[k])
+		assert(string.find(problems[k], "walls differ", 1, true) ~= nil, "the walls: " .. problems[k])
+	end
+	local unnumbered = towersPlan(true, true)
+	unnumbered.Towers.Lifts.Needle.Terrace.storey = nil
+	local _, why = LiftTowerRows.towers(unnumbered, ROWS_CFG)
+	assert(string.find(why[1], "Terrace", 1, true) ~= nil and string.find(why[1], "storey", 1, true) ~= nil, why[1])
+end)
+
+test("terrace: a tower with no Terrace row has today's two-stop bank and no problem line", function()
+	local plan = towersPlan(true, true)
+	plan.Towers.Lifts.Gust.Terrace = nil
+	local towers, problems = LiftTowerRows.towers(plan, ROWS_CFG)
+	local plain = LiftTowerRows.towers(towersPlan(true), ROWS_CFG)
+	eq(table.concat(problems, "; "), "", "problems")
+	eq(#towers, #FIX, "banks")
+	eq(#LiftTowers.keys(towers[1]), 3, "Needle's three stops")
+	local gust = LiftTowers.keys(towers[2])
+	eq(table.concat(gust, ","), table.concat(LiftTowers.keys(plain[2]), ","), "Gust's two stops, as without terraces")
+	eq(#gust, 2, "Gust's two stops")
+	for key, f in towers[2].floors do
+		for name, value in f do
+			if type(value) ~= "table" then
+				eq(value, plain[2].floors[key][name], key .. "'s " .. name)
+			end
+		end
+	end
+	eq(towers[2].directory.a1, plain[2].directory.a1, "Gust's plate")
+end)
+
+-- ---------------------------------------------------------------- LiftTowerRows: bayWidth
+test("bayWidth: present, the cladding's face is the last door's far jamb plus it; absent, inferred", function()
+	local panelD = KIT.Detail.LIFT_FRAME_W + 0.5
+	local NEARER = 0.25 -- the given cladding face this much nearer than the inferred one (the tests' own)
+	local plan = rowsWith("panelD", panelD)
+	local widths = {}
+	for _, t in FIX do
+		local inferred = (2 * t.dirY - lastJamb(t) - panelD) - lastJamb(t)
+		widths[t.key] = inferred - NEARER
+		for _, r in plan.Towers.Lifts[t.key] do
+			r.bayWidth = widths[t.key]
+		end
+	end
+	local towers, problems = LiftTowerRows.towers(plan, ROWS_CFG)
+	local without = LiftTowerRows.towers(rowsWith("panelD", panelD), ROWS_CFG)
+	eq(table.concat(problems, "; "), "", "problems")
+	for k, t in FIX do
+		local dir = towers[k].directory
+		near(dir.a1, lastJamb(t) + widths[t.key] - L.Directory.Margin, t.key .. "'s far edge, from bayWidth")
+		near((dir.a0 + dir.a1) / 2, t.dirY, t.key .. "'s plate centred")
+		near(without[k].directory.a1, 2 * t.dirY - lastJamb(t) - panelD - L.Directory.Margin, t.key .. ": inferred")
+		near(without[k].directory.a1 - dir.a1, NEARER, t.key .. ": the given face is nearer")
+	end
+	local valid, found = LiftTowers.check(towers, moonTaken(), CHECK)
+	eq(table.concat(found, "; "), "", "check's problems")
+	eq(#valid, #FIX, "valid banks")
+	for _, bad in { "3", 0 } do
+		local none, why = LiftTowerRows.towers(rowsWith("bayWidth", bad), ROWS_CFG)
+		eq(#none, 0, tostring(bad) .. ": no banks")
+		assert(string.find(why[1], "bayWidth", 1, true) ~= nil, "the field: " .. why[1])
+	end
+	local apart = rowsWith("panelD", panelD)
+	apart.Towers.Lifts.Needle.SkyFloor.bayWidth = 1
+	apart.Towers.Lifts.Needle.Lobby.bayWidth = 2
+	local _, why = LiftTowerRows.towers(apart, ROWS_CFG)
+	assert(string.find(why[1], "walls differ", 1, true) ~= nil, "two bayWidths: " .. why[1])
 end)
 
 test("rows and seoul: absent data gives nothing", function()

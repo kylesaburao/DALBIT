@@ -7942,11 +7942,13 @@ Kit.Lifts.RequestGap = 0.1
 -- are added at server start by the lifts' runtime from SeoulPlan (ServerScriptService.DalbitLifts.SeoulBanks), so Kit
 -- reads no SeoulPlan and requires no runtime module
 Kit.Lifts.Towers = {}
--- The Seoul towers' banks' two floors (brief 42 answers 6, 10 and 19), by the floor keys of the Seoul plan's lift rows
--- (SeoulPlan.Towers.Lifts[tower]; LiftTowerRows): each floor's names on the displays and the directory, and the lobby's
--- figure, the street level's as the levels below label theirs (the sky deck's figure is its real storey, from its row)
+-- The Seoul towers' banks' floors (brief 42 answers 6, 10, 19 and 104): the lobby, the terrace (a tower's optional
+-- third stop) and the sky deck, by the floor keys of the Seoul plan's lift rows (SeoulPlan.Towers.Lifts[tower];
+-- LiftTowerRows): each floor's names on the displays and the directory, and the lobby's figure, the street level's as
+-- the levels below label theirs (the terrace's and the sky deck's figures are their storeys, from their rows)
 Kit.Lifts.TowerFloors = {
 	Lobby = { ko = "로비", en = "LOBBY", label = "L" },
+	Terrace = { ko = "테라스", en = "TERRACE" },
 	SkyFloor = { ko = "전망대", en = "SKY DECK" },
 }
 -- the context plan's names: the DalbitContext folder, its ContextPlan module and ServerStorage, which holds it
