@@ -5101,7 +5101,8 @@ Tower banks     Lift banks in other towers and below the street, declared
                 at server start, from the Seoul plan when
                 ServerStorage.DalbitContext holds it (SeoulBanks): the
                 three towers' banks from SeoulPlan.Towers.Lifts
-                (LiftTowerRows; L LOBBY and the sky deck's storey, names
+                (LiftTowerRows; L LOBBY, an optional terrace stop (its
+                storey, 테라스 TERRACE) and the sky deck's storey, names
                 in Kit.Lifts.TowerFloors) and the five lifts below the
                 street from SeoulPlan.Below.LiftFields (LiftFields). Each bank has floors of
                 its own (each its level, lobby path, Korean and English
