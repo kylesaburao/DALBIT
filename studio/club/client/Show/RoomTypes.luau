@@ -26,6 +26,7 @@ export type RoomAccent = RoomNames.RoomAccent
 export type RoomFamily = RoomNames.RoomFamily
 export type SemanticKind = RoomNames.SemanticKind
 export type DomainTopology = RoomNames.DomainTopology
+export type EventSequence = RoomNames.EventSequence
 
 -- a scene's laser row: its look, how the banks relate, the look's period in beats and the share of rays lit
 export type LaserRow = { look: LaserLook, relationship: Relationship, periodBeats: number, activeShare: number }
@@ -51,6 +52,55 @@ export type LaserRay = { x: number, y: number, intensity: number, role: ColourRo
 -- one projector's frame: rays[i] is its ray i, width the beam width scale and brightness the projector's level
 export type LaserFrame = { projectorId: string, rays: { LaserRay }, width: number, brightness: number }
 
+-- the laser looks' tuning, from the venue's Kit (Lasers.luau and LaserLooks.luau read it). x shares are of the
+-- normalized pan range [-1, 1], y shares of the tilt range [0, 1], beats are musical beats:
+--   fadeBeats: a cue fades in over its first fadeBeats and out over its last (looks change in the dark), > 0;
+--   floor, peak: a pulse's resting and top intensity (0 <= floor <= peak <= 1); a steady look holds peak;
+--   spreadShare: a fan's half-width in x; curtainSpread: a curtain's or a bundle's half-width in x;
+--   scanAmplitude: the sweep of the pendulum, counter-sweep and scissors in x; driftAmplitude: the slow common
+--     translation of the calm looks in x;
+--   baseTilt: the lowest y a look rests at; tiltAmplitude: how far above baseTilt a look rises;
+--   fanClosing: the share of its spread a fan closes by between its stabs, in [0, 1];
+--   latticeCrossing: the tilt difference across the fan between a lattice's two planes;
+--   tunnelRadius, tunnelCenterY: the tunnel's ring radius and centre height in the (x, y) plane (centre x 0);
+--   gateStepBeats: the rhythmic gate's, lattice alternation's and chase's step; gateWidthBeats: a gate or heartbeat
+--     pulse's width, in (0, gateStepBeats] (and at most the heartbeat spacing);
+--   stabAttackBeats, stabDecayBeats: a fan stab's rise and fall, each > 0, together at most the look's period;
+--   heartbeatSpacingBeats: the gap between a heartbeat's two pulses, which with a pulse's width fit in the period;
+--   chaseGroupSize: the rays (an integer >= 1) in one fragmented-chase group;
+--   stackEdge: the softness of a progressive stack's edge, in u, > 0;
+--   bloomStartShare, bloomEndShare: a collapse or bloom's spread in x at the cue's start and end;
+--   calmShare: the motion share under reduced motion (Comfort.motionScale), in (0, 1];
+--   onsetPriority: the priority each laser flash onset carries to the flash guard;
+--   widths: each look's beam width scale, > 0.
+export type LaserParams = {
+	fadeBeats: number,
+	floor: number,
+	peak: number,
+	spreadShare: number,
+	curtainSpread: number,
+	scanAmplitude: number,
+	driftAmplitude: number,
+	baseTilt: number,
+	tiltAmplitude: number,
+	fanClosing: number,
+	latticeCrossing: number,
+	tunnelRadius: number,
+	tunnelCenterY: number,
+	gateStepBeats: number,
+	gateWidthBeats: number,
+	stabAttackBeats: number,
+	stabDecayBeats: number,
+	heartbeatSpacingBeats: number,
+	chaseGroupSize: number,
+	stackEdge: number,
+	bloomStartShare: number,
+	bloomEndShare: number,
+	calmShare: number,
+	onsetPriority: number,
+	widths: { [LaserLook]: number },
+}
+
 -- one architecture domain: origin is u of sample 1, direction (-1 or +1) the way u runs, and radius in [0, 1] its
 -- radial coordinate (for example an inner ring, an outer ring, a corona)
 export type ArchDomain = {
@@ -67,6 +117,78 @@ export type ArchFrame = { domainId: string, levels: { number }, accentShares: { 
 
 -- one wash light's intent: its colour role and mix in [0, 1]
 export type WashSample = { role: ColourRole, mix: number }
+
+-- the architecture fields' tuning (ArchFields), built by the adapter from its venue values and checked once by
+-- ArchFields.checkParams. Widths, shares, edges and coordinates are fractions in [0, 1] of a domain (a ring's cycle or a
+-- path's length) unless named otherwise; *Beats and *Every are beats.
+--   floor: the ambient level every field rests on and fades to (capped at the row's intensity);
+--   accentShare: the accent's share of a fully lit sample's colour (0 white or base, 1 the room's accent);
+--   fadeBeats: the ramp from and to the floor at the cue's edges (0: none);
+--   calmShare: the motion speed factor under reduced motion, Comfort.motionScale's calm share, in (0, 1];
+--   strobe: whether the strobes pulse at all; strobeBeats (> 0): one strobe pulse's length;
+--   lobeWidth (> 0): a moving lobe's width (counter_rotation, clockwork, broken_orbit, hold_release, phase_lock);
+--   cometTrail (> 0): broken_orbit's trail length behind its head;
+--   driftWidth (> 0), driftContrast: lunar_drift's broad lobe width, and the share of the level the lobe carries;
+--   auroraLobes (an integer >= 1), auroraWidth (> 0), auroraSpread: aurora's lobe count, width and the speed step
+--     between lobes;
+--   clockworkSteps (an integer >= 1), clockworkGlide (in (0, 1]), clockworkStrobe: steps a period, the share of a step
+--     spent moving, and whether each step pulses the strobes;
+--   alternateEvery (> 0), alternateWidth (in (0, alternateEvery]), alternateFlashes: beats per bank, a bank pulse's
+--     beats, and whether a bank switch is a flash the guard ranks (high contrast);
+--   gapShare, gapEvery (> 0): broken_orbit's share of samples dark, and the beats between new gap masks;
+--   barfillEdge (> 0): barfill's soft edge;
+--   eclipseWidth (> 0), eclipseDrift: eclipse's lit region width, and its drift in cycles a period;
+--   rippleSpeed (> 0), rippleWidth (> 0): radial_ripple's expansions a period and its ring width in radius;
+--   impactPeriods (> 0), impactDelay, impactDecay (> 0): concentric_impact's field periods between impacts, the beats
+--     the impact takes across the radius (>= 0 outward from radius 0, < 0 inward from radius 1; |impactDelay| below the
+--     impact interval) and its decay in beats;
+--   sparkleDensity, emberEvery (> 0), emberStagger, emberAttack (> 0), emberDecay (> 0): falling_embers' share of
+--     samples lit a slot, the slot length, the share of a slot the start falls along the domain, and each ember's
+--     rise and decay;
+--   lockPhase: phase_lock's phase in cycles from the primary formation, written by the adapter each frame (nil: the
+--     beat grid's own phase, beat / periodBeats);
+--   holdAnchor (>= 0), holdBeats (>= 0): hold_release's freeze, holdAnchor beats after the cue's start, for holdBeats;
+--   washAccentEnergy: the room energy at or above which the wash shows the accent.
+export type ArchParams = {
+	floor: number,
+	accentShare: number,
+	fadeBeats: number,
+	calmShare: number,
+	strobe: boolean,
+	strobeBeats: number,
+	lobeWidth: number,
+	cometTrail: number,
+	driftWidth: number,
+	driftContrast: number,
+	auroraLobes: number,
+	auroraWidth: number,
+	auroraSpread: number,
+	clockworkSteps: number,
+	clockworkGlide: number,
+	clockworkStrobe: boolean,
+	alternateEvery: number,
+	alternateWidth: number,
+	alternateFlashes: boolean,
+	gapShare: number,
+	gapEvery: number,
+	barfillEdge: number,
+	eclipseWidth: number,
+	eclipseDrift: number,
+	rippleSpeed: number,
+	rippleWidth: number,
+	impactPeriods: number,
+	impactDelay: number,
+	impactDecay: number,
+	sparkleDensity: number,
+	emberEvery: number,
+	emberStagger: number,
+	emberAttack: number,
+	emberDecay: number,
+	lockPhase: number?,
+	holdAnchor: number,
+	holdBeats: number,
+	washAccentEnergy: number,
+}
 
 -- one atmosphere zone: its weight in the room's density and its bias on the zone's own density
 export type AtmosphereZone = { id: string, weight: number, bias: number }
@@ -129,8 +251,34 @@ export type RoomEvent = {
 	seed: number,
 }
 
--- a family's intended flash onset at a song time, before the flash guard ranks it
-export type Onset = { id: string, time: number, priority: number }
+-- one peak of the semantic stream, as the composer passes it to RoomEvents: its song time, beat number, energy in
+-- [0, 1], whether its cue marks it a peak (major), and whether it is the track's one selected peak
+export type PeakMark = { time: number, beat: number, energy: number, major: boolean, selected: boolean }
+
+-- each event family's emitter ids, in the venue's left-to-right order (a family absent or empty has no renderer)
+export type EventEmitters = { [EventFamily]: { string } }
+
+-- one event family's scarcity and look: cooldown seconds between two of its bursts, cap bursts per song, the
+-- sequences a burst may take (a keyed choice picks one), stagger seconds between a sequence's steps, each event's
+-- duration in seconds, the intensity floor the peak's energy scales up from (to 1), the seconds an event may still
+-- fire late, whether its events are flashes for the aggregate flash guard, and their onsets' priority
+export type EventFamilyParams = {
+	cooldown: number,
+	cap: number,
+	sequences: { EventSequence },
+	stagger: number,
+	duration: number,
+	minIntensity: number,
+	maxLate: number,
+	flash: boolean,
+	priority: number,
+}
+
+-- every event-row family's params (jets, confetti and sparks each need an entry)
+export type EventParams = { [EventFamily]: EventFamilyParams }
+
+-- a family's intended flash onset at a song time, before the flash guard ranks it (ShowTypes defines it)
+export type Onset = ShowTypes.Onset
 
 -- a flash the guard ranks across families: higher priority wins, ties by id
 export type FlashRequest = { time: number, family: RoomFamily, priority: number, id: string }
@@ -140,6 +288,10 @@ export type FlashRank = { [RoomFamily]: number }
 
 -- the flash guard's policy: maxRate flashes a second over window seconds; onsets within clusterWindow count as one
 export type FlashParams = { maxRate: number, window: number, clusterWindow: number, rank: FlashRank }
+
+-- a family's flash gate: whether the flash guard accepted the family's flash onset at a song time (FlashGuard.gate
+-- builds one; Lasers.evaluate, ArchFields.evaluate and ArchFields.strobe take one)
+export type FlashGate = (time: number) -> boolean
 
 -- a track's compiled flash plan, built only by FlashGuard.compile: acceptedIds the accepted requests' ids,
 -- familyTimes[family] that family's accepted onset times ascending (nil: the family has no accepted onset), and
@@ -174,8 +326,9 @@ export type BeatClock = {
 	beatsPerBar: number,
 }
 
--- the clock at one song time: beat number, its integer index and phase in [0, 1), bar number, beat in bar and bar
--- phase, the local beat period in seconds and the phrase start (a beat number) the time falls in
+-- the clock at one song time (Beat.sample): beat number, its integer index and phase in [0, 1), bar (how many
+-- downbeats are <= beat: the 1-based bar number, 0 before the first downbeat), beat in bar and bar phase, the local beat
+-- period in seconds, and phrase (how many phrase starts are <= beat: the 1-based phrase number, 0 before the first)
 export type BeatSample = {
 	beat: number,
 	beatIndex: number,

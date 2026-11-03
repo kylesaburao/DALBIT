@@ -1,8 +1,9 @@
 --!strict
--- The show core's names (brief 41 item 1): every family, capability, topology, section label, curve, scene, recovery
--- policy, layer operation, outcome reason and cue kind the core compares, in frozen tables, with a string-union type beside each
--- table. Each table is typed by its union, so a value outside the union fails the type check, and a caller that
--- writes ShowNames.Capability.Aim gets the singleton type, not a bare string. ShowTypes re-exports the unions.
+-- The show core's names (brief 41 items 1 and 15): every family, capability, topology, section label, curve, scene,
+-- pattern, grouping, envelope, transition, set, recovery policy, layer operation, outcome reason and cue kind the core
+-- compares, in frozen tables, with a string-union type beside each table. Each table is typed by its union, so a value
+-- outside the union fails the type check, and a caller that writes ShowNames.Capability.Aim gets the singleton type,
+-- not a bare string. ShowTypes re-exports the unions.
 -- Values are the portable contract's own strings (the archive's schemas, docs/detail-notes/show-control/archive/), so a
 -- manifest or score written for the reference reads unchanged. No Roblox API, no Kit and no ECLIPSE names; requires
 -- nothing.
@@ -73,13 +74,195 @@ ShowNames.Curve = table.freeze(CURVE)
 
 -- the heads' scenes; the values are the scene catalogue's preset ids (archive examples/presets.json), Baseline being
 -- the venue's own look carried through
-export type SceneId = "baseline" | "orbit" | "hammer"
-local SCENE_ID: { Baseline: SceneId, Orbit: SceneId, Hammer: SceneId } = {
-	Baseline = "baseline",
-	Orbit = "orbit",
-	Hammer = "hammer",
-}
+export type SceneId =
+	"baseline"
+	| "rest"
+	| "nocturne"
+	| "orbit"
+	| "tidal"
+	| "hypnosis"
+	| "machine"
+	| "hammer"
+	| "fracture"
+	| "convergence"
+	| "void"
+	| "bloom"
+	| "ignition"
+	| "supernova"
+	| "afterglow"
+	| "counterpoint"
+	| "finale"
+local SCENE_ID: {
+	Baseline: SceneId,
+	Rest: SceneId,
+	Nocturne: SceneId,
+	Orbit: SceneId,
+	Tidal: SceneId,
+	Hypnosis: SceneId,
+	Machine: SceneId,
+	Hammer: SceneId,
+	Fracture: SceneId,
+	Convergence: SceneId,
+	Void: SceneId,
+	Bloom: SceneId,
+	Ignition: SceneId,
+	Supernova: SceneId,
+	Afterglow: SceneId,
+	Counterpoint: SceneId,
+	Finale: SceneId,
+} =
+	{
+		Baseline = "baseline",
+		Rest = "rest",
+		Nocturne = "nocturne",
+		Orbit = "orbit",
+		Tidal = "tidal",
+		Hypnosis = "hypnosis",
+		Machine = "machine",
+		Hammer = "hammer",
+		Fracture = "fracture",
+		Convergence = "convergence",
+		Void = "void",
+		Bloom = "bloom",
+		Ignition = "ignition",
+		Supernova = "supernova",
+		Afterglow = "afterglow",
+		Counterpoint = "counterpoint",
+		Finale = "finale",
+	}
 ShowNames.SceneId = table.freeze(SCENE_ID)
+
+-- a scene's head motion pattern (the catalogue's heads "pattern"; archive docs/07 "Cardinality-independent target
+-- patterns"); Scenes maps each to its PatternFamily
+export type Pattern =
+	"hold"
+	| "drifting_arcs"
+	| "orbit"
+	| "tidal"
+	| "pendulum"
+	| "mechanical_march"
+	| "hold_fan"
+	| "converging_spiral"
+	| "breathing_crown"
+	| "radial_crown"
+local PATTERN: {
+	Hold: Pattern,
+	DriftingArcs: Pattern,
+	Orbit: Pattern,
+	Tidal: Pattern,
+	Pendulum: Pattern,
+	MechanicalMarch: Pattern,
+	HoldFan: Pattern,
+	ConvergingSpiral: Pattern,
+	BreathingCrown: Pattern,
+	RadialCrown: Pattern,
+} =
+	{
+		Hold = "hold",
+		DriftingArcs = "drifting_arcs",
+		Orbit = "orbit",
+		Tidal = "tidal",
+		Pendulum = "pendulum",
+		MechanicalMarch = "mechanical_march",
+		HoldFan = "hold_fan",
+		ConvergingSpiral = "converging_spiral",
+		BreathingCrown = "breathing_crown",
+		RadialCrown = "radial_crown",
+	}
+ShowNames.Pattern = table.freeze(PATTERN)
+
+-- how a scene groups the manifest's Aim fixtures (the catalogue's heads "grouping"; Groupings forms them)
+export type Grouping = "all" | "distributed" | "mirror_pairs" | "neighbor_groups" | "spatial_banks" | "radial_sectors"
+local GROUPING: {
+	All: Grouping,
+	Distributed: Grouping,
+	MirrorPairs: Grouping,
+	NeighborGroups: Grouping,
+	SpatialBanks: Grouping,
+	RadialSectors: Grouping,
+} =
+	{
+		All = "all",
+		Distributed = "distributed",
+		MirrorPairs = "mirror_pairs",
+		NeighborGroups = "neighbor_groups",
+		SpatialBanks = "spatial_banks",
+		RadialSectors = "radial_sectors",
+	}
+ShowNames.Grouping = table.freeze(GROUPING)
+
+-- a scene's intensity envelope (the catalogue's heads "intensity_mode", docs/12 "Intensity envelope vocabulary";
+-- Envelopes evaluates them)
+export type Envelope =
+	"steady"
+	| "breathing"
+	| "soft_pulse"
+	| "alternating"
+	| "paired_pulse"
+	| "event_pulse"
+	| "rising"
+	| "impact"
+	| "falling"
+local ENVELOPE: {
+	Steady: Envelope,
+	Breathing: Envelope,
+	SoftPulse: Envelope,
+	Alternating: Envelope,
+	PairedPulse: Envelope,
+	EventPulse: Envelope,
+	Rising: Envelope,
+	Impact: Envelope,
+	Falling: Envelope,
+} =
+	{
+		Steady = "steady",
+		Breathing = "breathing",
+		SoftPulse = "soft_pulse",
+		Alternating = "alternating",
+		PairedPulse = "paired_pulse",
+		EventPulse = "event_pulse",
+		Rising = "rising",
+		Impact = "impact",
+		Falling = "falling",
+	}
+ShowNames.Envelope = table.freeze(ENVELOPE)
+
+-- a scene's entry or exit (every "entry" and "exit" word of the catalogue)
+export type Transition =
+	"crossfade"
+	| "morph"
+	| "dark_travel"
+	| "collapse"
+	| "blackout_reveal"
+	| "layer_removal"
+	| "expansion"
+	| "freeze"
+local TRANSITION: {
+	Crossfade: Transition,
+	Morph: Transition,
+	DarkTravel: Transition,
+	Collapse: Transition,
+	BlackoutReveal: Transition,
+	LayerRemoval: Transition,
+	Expansion: Transition,
+	Freeze: Transition,
+} =
+	{
+		Crossfade = "crossfade",
+		Morph = "morph",
+		DarkTravel = "dark_travel",
+		Collapse = "collapse",
+		BlackoutReveal = "blackout_reveal",
+		LayerRemoval = "layer_removal",
+		Expansion = "expansion",
+		Freeze = "freeze",
+	}
+ShowNames.Transition = table.freeze(TRANSITION)
+
+-- the set a track plays in, which picks its drop scenes (brief 41 answer 12): the hard set or the club set
+export type SetKind = "hard" | "club"
+local SET_KIND: { Hard: SetKind, Club: SetKind } = { Hard = "hard", Club = "club" }
+ShowNames.SetKind = table.freeze(SET_KIND)
 
 -- what a one-shot event does on a join, a seek or a late frame (archive docs/04 "Continuous versus event semantics")
 export type Recovery = "skip_on_join" | "skip_on_seek" | "late_within" | "persistent_state"
