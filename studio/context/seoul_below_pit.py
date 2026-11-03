@@ -8,15 +8,21 @@ stairs' part emitter and the house values are seoul_below_stair's (ring, _Emit, 
 
 Reading a Pit-shaped record (contract "Layout records"): a ring wall t thick between two regular n-gons inscribed in
 r - t/2 and r + t/2 (vertices on the radius, one at vertex_yaw), finished floor z0 to z1; each facet a box on the inner
-chord with right-triangle wedges closing the outer corner at each vertex. Each opening {yaw, width, height, to} is cut
-where the wall's centre line lies within width / 2 of the radial line at yaw, from z0 to z0 + height; the wall over it
-is its lintel; an exit sign over it when the lintel has room.
+chord with right-triangle wedges closing the outer corner at each vertex. Each opening {yaw, width, height, to,
+offset, portal} is cut where the wall's centre line lies within width / 2 of the line at yaw offset (default 0)
+to its left of the centre, from z0 to z0 + height; the wall over it is its lintel; an exit sign over it when the
+lintel has room. The opening is the ring's: with a portal {reach, half, z0, z1} (the corridor meeting it starts,
+open, on the line `reach` out along yaw, its walls' outer faces `half` either side of its axis, its slab's underside
+z0 and roof's top z1), the ring squares the opening off to that line: between its outer face and the line, across
+the corridor's walls a cheek from z0 to z1, across its clear width the floor (slab and finish to the ring's floor)
+and the lintel (over the opening to z1), as boxes and right wedges, so the corridor's layers stop flush on it.
 - The pit (model StagePit): the wall to z1 (s2's slab); the floor (a FINISH_T BlackStone finish over a LANDING_SLAB
   slab, in strips inside the outer face, so the thresholds run through) cut round every stair core inside the pit;
   at each opening whose `to` is a Corridor record with a lower floor, a threshold wedge on that floor from the wall's
-  outer face, the opening's width, rising the step over THRESHOLD_RUN times its height.
+  outer face (the portal's line when it has one), the opening's width, rising the step over THRESHOLD_RUN times its
+  height.
 - The hub (model Hub): z1 is its roof's top: the wall stops under the roof, a LANDING_SLAB slab with the ceiling's
-  FINISH_T lining under it spans the ring; the floor is cut round each Drainage sump inside the ring, and each such
+  FINISH_T lining under it spans the ring, the slab cut round the pit's cores reaching down into it; the floor is cut round each Drainage sump inside the ring, and each such
   sump is built: its bottom slab, CORE_WALL walls up to the floor's finish and a Grate cover flush with the floor.
 Lights: a HwaWalkDown wash under the wall's head on every PIT_WASH_EVERY-th whole facet.
 
@@ -27,6 +33,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from seoul_below_corridor import right_wedge  # noqa: E402 (a plan right triangle as a WedgePart)
 from seoul_below_stair import EPS, LIGHT_DOWN, RISER_TOL, _Emit, _house, _warn, pit_cores, ring  # noqa: E402
 
 PIT_MODEL = "StagePit"
@@ -43,10 +50,11 @@ PIT, HUB, CORRIDORS, DRAINAGE, SUMPS = "Pit", "Hub", "Corridors", "Drainage", "S
 
 
 def _lateral(pit, op, x, y):
-    """A point's (lateral, forward) distance from an opening's radial line."""
+    """A point's (lateral, forward) distance from an opening's centre line (its radial line moved offset to the
+    left)."""
     a = math.radians(op["yaw"])
     dx, dy = x - pit["cx"], y - pit["cy"]
-    return (-dx * math.sin(a) + dy * math.cos(a), dx * math.cos(a) + dy * math.sin(a))
+    return (-dx * math.sin(a) + dy * math.cos(a) - op.get("offset", 0.0), dx * math.cos(a) + dy * math.sin(a))
 
 
 def facet_cuts(pit, rg, i):
@@ -231,17 +239,7 @@ def _pit_signs(em, kit, H, pit, rg, z1):
 
 def _pit_floor(em, kit, H, pit, rg, cores):
     """The floor: strips of BlackStone finish on a slab, cut round each hole (a core or a sump) inside the ring."""
-    yaw = cores[0]["yaw"] if cores else 0.0
-    c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
-    holes = []
-    for core in cores:
-        if abs(((core["yaw"] - yaw) + 45.0) % 90.0 - 45.0) > RISER_TOL:
-            raise ValueError("seoul_below_pit: %s's holes aren't square to each other" % em.placement)
-        dx, dy = core["cx"] - pit["cx"], core["cy"] - pit["cy"]
-        cu, cv = dx * c + dy * s, -dx * s + dy * c
-        turned = abs(((core["yaw"] - yaw) % 180.0) - 90.0) < RISER_TOL
-        hw, hd = (core["d"], core["w"]) if turned else (core["w"], core["d"])
-        holes.append((cu - hw / 2, cv - hd / 2, cu + hw / 2, cv + hd / 2))
+    yaw, holes = _holes(pit, cores)
     strips = floor_strips(pit, rg, holes, yaw, H["LOWER_TILE"] / 2)
     pf = kit.Frame(pit["cx"], pit["cy"], 0.0, yaw)
     ft, slab = H["FINISH_T"], H["LANDING_SLAB"]
@@ -274,8 +272,65 @@ def _thresholds(em, kit, pit, rg, corridors):
             continue
         run = THRESHOLD_RUN * step
         f = kit.Frame(pit["cx"], pit["cy"], 0.0, op["yaw"] - 90.0)  # its v runs out along the opening's radial line
-        em.wedge(f, 0.0, outer_reach(pit, rg, op["yaw"]) + run / 2, cor["z"], op["width"], run, step,
-                 kit.FIN["floor"], "threshold", kit.FLAG_STRUCT)
+        portal = op.get("portal")
+        start = outer_reach(pit, rg, op["yaw"]) if portal is None else portal["reach"]
+        em.wedge(f, -op.get("offset", 0.0), start + run / 2, cor["z"], op["width"], run, step, kit.FIN["floor"],
+                 "threshold", kit.FLAG_STRUCT)
+
+
+def _front(pts, x):
+    """The outer polygon's farthest forward reach at lateral x (pts as (lateral, forward) round the polygon)."""
+    best = None
+    for (la, fa), (lb, fb) in zip(pts, pts[1:] + pts[:1]):
+        if min(la, lb) - EPS <= x <= max(la, lb) + EPS and abs(lb - la) > EPS:
+            f = fa + (fb - fa) * (x - la) / (lb - la)
+            best = f if best is None else max(best, f)
+    return best
+
+
+def _portals(em, kit, H, pit, rg):
+    """Each opening's portal (module docstring): the fill between the ring's outer face and the portal's line, in
+    lateral strips broken at the outer polygon's vertices, the opening's jambs and the corridor's wall faces; each
+    strip a box from its farther reach out to the line and a right wedge filling the facet's slant behind it."""
+    S, FIN = kit.FLAG_STRUCT, kit.FIN
+    for op in pit.get("openings", []):
+        pt = op.get("portal")
+        if pt is None:
+            continue
+        a = math.radians(op["yaw"])
+        fwd, lat = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+        off = op.get("offset", 0.0)
+
+        def plan(f, x):
+            return (pit["cx"] + fwd[0] * f + lat[0] * (x + off), pit["cy"] + fwd[1] * f + lat[1] * (x + off))
+
+        pts = [_lateral(pit, op, *q) for q in rg["outer"]]   # (lateral, forward) round the outer polygon
+        half, jamb, reach = pt["half"], op["width"] / 2, pt["reach"]
+        xs = sorted({-half, -jamb, jamb, half} | {lt for lt, fw in pts if -half < lt < half and fw > 0})
+        ft, top = H["FINISH_T"], pit["z0"] + op["height"]
+        for x0, x1 in zip(xs, xs[1:]):
+            f0, f1 = _front(pts, x0), _front(pts, x1)
+            if f0 is None or f1 is None or x1 - x0 <= EPS:
+                continue
+            mid = (x0 + x1) / 2
+            if abs(mid) < jamb:   # the opening: its floor up to the ring's, its lintel over it
+                layers = [(pt["z0"], pit["z0"] - ft, FIN["slab"], "portal_slab"),
+                          (pit["z0"] - ft, pit["z0"], FIN["floor"], "portal_floor"),
+                          (top, pt["z1"], FIN["wall"], "portal_lintel")]
+            else:                 # a cheek across the corridor's wall
+                layers = [(pt["z0"], pt["z1"], FIN["wall"], "portal_cheek")]
+            far, near_x = max(f0, f1), (x0 if f0 < f1 else x1)
+            for z0, z1, fin, comp in layers:
+                if z1 - z0 <= EPS:
+                    continue
+                if reach - far > EPS:
+                    c0, c1 = plan(far, x0), plan(reach, x1)
+                    em.box(kit.Frame(0.0, 0.0, 0.0, 0.0), (c0[0] + c1[0]) / 2, (c0[1] + c1[1]) / 2, z0, reach - far,
+                           x1 - x0, z1 - z0, fin, comp, S, yaw=op["yaw"])
+                if abs(f1 - f0) > EPS:
+                    far_x = x1 if near_x == x0 else x0
+                    right_wedge(em.w, plan(far, near_x), plan(min(f0, f1), near_x), plan(far, far_x), z0, z1,
+                                finish=fin, meta=em.meta(comp), flags=S, model=em.model)
 
 
 def _sump(em, kit, H, sump, floor_z):
@@ -294,14 +349,33 @@ def _sump(em, kit, H, sump, floor_z):
     em.box(f, 0.0, 0.0, top, 2 * hw, 2 * hd, H["FINISH_T"], FIN["grate"], "sump_cover", S)
 
 
-def _roof(em, kit, H, rec, rg, wall_top):
-    """The roof over the ring: its ceiling lining from wall_top and a LANDING_SLAB slab over it to the record's z1."""
+def _holes(rec, cores):
+    """Cores {cx, cy, yaw, w, d} square to each other as rects (u0, v0, u1, v1) in the frame at the ring's centre
+    turned to the first one's yaw; (that yaw, the rects)."""
+    yaw = cores[0]["yaw"] if cores else 0.0
+    c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    holes = []
+    for core in cores:
+        if abs(((core["yaw"] - yaw) + 45.0) % 90.0 - 45.0) > RISER_TOL:
+            raise ValueError("seoul_below_pit: %s's holes aren't square to each other" % rec.get("name", "a ring"))
+        dx, dy = core["cx"] - rec["cx"], core["cy"] - rec["cy"]
+        cu, cv = dx * c + dy * s, -dx * s + dy * c
+        turned = abs(((core["yaw"] - yaw) % 180.0) - 90.0) < RISER_TOL
+        hw, hd = (core["d"], core["w"]) if turned else (core["w"], core["d"])
+        holes.append((cu - hw / 2, cv - hd / 2, cu + hw / 2, cv + hd / 2))
+    return yaw, holes
+
+
+def _roof(em, kit, H, rec, rg, wall_top, cores):
+    """The roof over the ring: its ceiling lining from wall_top and a LANDING_SLAB slab over it to the record's z1,
+    the slab cut round each core reaching down into it (the stage lift's shaft over the hub)."""
     ft, slab = H["FINISH_T"], H["LANDING_SLAB"]
-    pf = kit.Frame(rec["cx"], rec["cy"], 0.0, 0.0)
-    for u0, v0, u1, v1 in floor_strips(rec, rg, [], 0.0, H["LOWER_TILE"] / 2):
-        um, vm = (u0 + u1) / 2, (v0 + v1) / 2
-        em.box(pf, um, vm, wall_top, u1 - u0, v1 - v0, ft, kit.FIN["ceiling"], "ceiling", kit.FLAG_STRUCT)
-        em.box(pf, um, vm, wall_top + ft, u1 - u0, v1 - v0, slab, kit.FIN["slab"], "slab", kit.FLAG_STRUCT)
+    yaw, holes = _holes(rec, cores)
+    pf = kit.Frame(rec["cx"], rec["cy"], 0.0, yaw)
+    for (z, t, fin, comp), cuts in (((wall_top, ft, kit.FIN["ceiling"], "ceiling"), []),
+                                    ((wall_top + ft, slab, kit.FIN["slab"], "slab"), holes)):
+        for u0, v0, u1, v1 in floor_strips(rec, rg, cuts, yaw, H["LOWER_TILE"] / 2):
+            em.box(pf, (u0 + u1) / 2, (v0 + v1) / 2, z, u1 - u0, v1 - v0, t, fin, comp, kit.FLAG_STRUCT)
 
 
 def _inside(rec, rg, p):
@@ -321,13 +395,15 @@ def build(ctx, layout, w, kit):
     if pit is not None:
         em, rg, _ = _ring_room(w, kit, H, pit, pit_cores(layout), counter, PIT_MODEL, ROLE_PIT, pit["z1"])
         _thresholds(em, kit, pit, rg, corridors)
+        _portals(em, kit, H, pit, rg)
     hub = layout.get(HUB)
     if hub is not None:
         rg = ring(hub)
         sumps = [s for s in (layout.get(DRAINAGE) or {}).get(SUMPS, []) if _inside(hub, rg, s)]
         wall_top = hub["z1"] - H["LANDING_SLAB"] - H["FINISH_T"]
         em, rg, _ = _ring_room(w, kit, H, hub, sumps, counter, HUB_MODEL, ROLE_HUB, wall_top)
-        _roof(em, kit, H, hub, rg, wall_top)
+        _roof(em, kit, H, hub, rg, wall_top, [c for c in pit_cores(layout) if _inside(hub, rg, c)])
         for s in sumps:
             _sump(em, kit, H, s, hub["z0"])
         _thresholds(em, kit, hub, rg, corridors)
+        _portals(em, kit, H, hub, rg)

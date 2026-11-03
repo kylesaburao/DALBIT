@@ -13,11 +13,11 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
-    AISLE, BOH, BRANCH_LEGS, CHOICES, DOOR_H, GRID, GUARD_T, HEAD_MARGIN, JUNCTIONS, L12_STAIRS, LEG1, LEG1_MAX,
-    LIFT_IDS, LIFT_VALUES, PIT_SIDES, PRIMARY, ROOMS, SPIRAL_PER_SIDE, STAIR_RISER, STAIR_T, STAIR_TREAD, SUMP,
-    TURN_MAX, TURN_STEP, VEST, add, angle_gap, at, box_poly, chord_corridors, corridor, cpoly, dirv, grow, heading,
-    inside_convex, ngon, open_corridor, patch, project, rect_poly, room, room_on, rpoly, sat_depth, seg_poly,
-    side_point, side_yaw,
+    AISLE, BOH, BRANCH_LEGS, CHOICES, DOOR_H, GRID, GUARD_T, HEAD_MARGIN, JUNCTIONS, L12_STAIRS, LEAD_IN, LEG1,
+    LEG1_MAX, LIFT_IDS, LIFT_VALUES, PIT_SIDES, PRIMARY, ROOMS, SPIRAL_PER_SIDE, STAIR_RISER, STAIR_T, STAIR_TREAD,
+    SUMP, TURN_MAX, TURN_STEP, VEST, add, angle_gap, at, box_poly, chord_corridors, corridor, cpoly, dirv, grow,
+    heading, inside_convex, level_z, ngon, open_corridor, patch, project, rect_poly, ring_reach, room, room_on, rpoly,
+    sat_depth, seg_poly, side_point, side_yaw,
 )
 
 # ---- the stage pit, its square spiral, the stage lift and the hub --------------------------------------------------
@@ -209,13 +209,12 @@ def galleries(L):
     plant reach; D (spur) to the arrival stair."""
     ctx, O = L.ctx, L.O
     W, pit = L.GW, L.pit
-    r_out = max(math.dist(pit["c"], p) for p in pit["outer"])
     for key, rid in (("A", 1), ("B", 2), ("C", 3)):
         pts = ctx.objects[f"basement.underground_route.00{rid}"]["geometry"]["points_m"]
         yaw = heading(pts[0], pts[1])
         f = min(O["foundations"], key=lambda fd: abs(angle_gap(heading((0, 0), fd["c"]), yaw)))
         face = math.hypot(*f["c"]) - f["w"] / 2
-        s0 = math.sqrt(r_out ** 2 - (W / 2 + L.WT) ** 2)
+        s0 = ring_reach(pit, yaw, 0.0, W / 2 + L.WT)       # on the pit wall's outer face (module docstring)
         g = corridor(L, f"Gallery {key}", at(pit["c"], yaw, s0, 0), at(pit["c"], yaw, face - L.WT, 0), W, "L1",
                      "primary", kind="gallery")
         g["axis"], g["key"], g["o"] = yaw, key, pit["c"]
@@ -227,9 +226,16 @@ def galleries(L):
 
 
 def ring_opening(L, ring, cor, ring_name):
-    """An opening in a round wall (the pit or the hub) where corridor cor meets it, and the floor through it."""
+    """An opening in a round wall (the pit or the hub) where corridor cor meets it, and the floor through it. The
+    corridor starts on the wall's outer face, open (no end wall); the opening is the ring's: its cut, centred on the
+    corridor's axis (offset from the radial line), and its portal, the fill squaring the opening off to the
+    corridor's end line across the corridor's walls, from its slab's underside to its roof's top."""
     yaw = cor["yaw"]
-    ring["openings"].append(dict(yaw=yaw, width=cor["width"], height=DOOR_H, to=cor["name"], c=cor["a"]))
+    off, reach = project(cor["a"], ring["c"], yaw)[::-1]
+    zb, zt = level_z(L, cor["level"])[:2]
+    ring["openings"].append(dict(yaw=yaw, width=cor["width"], height=DOOR_H, to=cor["name"], c=cor["a"], offset=off,
+                                 portal=dict(reach=reach, half=cor["width"] / 2 + L.WT, z0=zb, z1=zt)))
+    open_corridor(cor, cor["a"], cor["width"], ring_name)
     depth = 2 * L.WT + cor["width"] / 4
     L.patches.append((rect_poly(at(cor["a"], yaw, -depth / 2, 0), yaw, depth + 2 * GRID, cor["width"]),
                       cor["level"], cor["name"], ring_name, cor["cls"]))
@@ -247,14 +253,13 @@ def gallery_d(L):
     lo_u = min([min(q[0] for q in poly) for poly in near] + [reach])
     shift = min(0.0, lo_u - reach)
     L.d_shift = shift
-    r_out = max(math.dist(pit["c"], p) for p in pit["outer"])
-    s0 = math.sqrt(r_out ** 2 - (abs(shift) + W / 2 + L.WT) ** 2)
+    s0 = ring_reach(pit, yaw, shift, W / 2 + L.WT)
     rise = O["concourse_top"] - H["L1"]
     n = math.ceil(rise / STAIR_RISER - 1e-9)
     run = (n - 1) * STAIR_TREAD
     top = math.sqrt(O["threshold"] ** 2 - shift ** 2)
     foot = top - run
-    g = corridor(L, "Gallery D", (shift, -s0), (shift, -foot), W, "L1", "primary", kind="gallery")
+    g = corridor(L, "Gallery D", (shift, -s0), (shift, -(foot - L.RWT)), W, "L1", "primary", kind="gallery")
     g["axis"], g["key"], g["o"] = yaw, "D", (shift, 0.0)
     L.gallery["D"] = g
     ring_opening(L, pit, g, "pit")
@@ -265,8 +270,8 @@ def gallery_d(L):
                             risers=n)], landings=[], core=None,
               well=dict(c=c, yaw=yaw, w=run, d=width, z0=H["L1"], z1=O["slab_under"]))
     L.stairs.append(st)
-    open_corridor(g, g["b"], width, st["name"], height=H["H1"])
-    patch(L, g["b"], yaw, width, 2 * GRID, "L1", g["name"], st["name"], "primary")
+    open_corridor(g, g["b"], W, st["name"], height=H["H1"])    # open on the well's outer face; the well's exit
+    patch(L, (shift, -foot), yaw, width, 2 * L.RWT, "L1", g["name"], st["name"], "primary")
     poly = rect_poly(c, yaw, run, width)
     L.solids.append((st["name"], grow(poly, L.RWT), H["L1Slab"], O["slab_under"], "stair"))
     L.heads.append(dict(name="Arrival stair D", owner="s2", poly=straight_head(L, st, O["slab_under"]),
@@ -454,6 +459,13 @@ def switchback(L, name, g, side, s_far, toward, t_in, t_out, rise_from, rise_to,
                     toward * run2, P=P, riser=riser)
 
 
+def beside_corridors(L, st, side, cors):
+    """The stair's well beside corridors (on `side` of their axis, its clear face on their walls' outer face): one wall
+    between them, the corridors' (the well's `beside`, the stair module's)."""
+    st["well"]["beside"] = [dict(side="v-" if side > 0 else "v+", z0=level_z(L, c["level"])[0],
+                                 z1=c.get("top", level_z(L, c["level"])[1]), t=L.WT) for c in cors]
+
+
 def l12_stairs(L):
     """The L1<->L2 switchbacks beside A and C (primary flights): the top at L1 opens into the gallery, the foot at L2
     into the L2 corridor under it, both at the near end."""
@@ -465,6 +477,7 @@ def l12_stairs(L):
                            H["L1"], PRIMARY)
         st["level"] = "L2-L1"
         st["well"]["z1"] = H["L1Ceiling"]
+        beside_corridors(L, st, side, (g, g2))
         near = k["P"](k["s_near"] - PRIMARY / 2, t_in)
         for cor, level, z in ((g, "L1", H["L1"]), (g2, "L2", H["L2"])):
             open_corridor(cor, near, PRIMARY, st["name"])
@@ -533,12 +546,15 @@ def concourse_stairs(L):
         L.solids.append((name, grow(poly, L.RWT), H["L1Slab"], O["slab_under"], "stair"))
         L.heads.append(dict(name=name, owner="s2", poly=straight_head(L, st, O["slab_under"]), z=O["concourse_top"],
                             limit="band"))
-        r_f = math.hypot(*foot)
-        a0 = heading((0, 0), foot)
+        # the arc leaves the well's outer face square, a lead-in chord on the stair's line, then curves at its radius
+        face = at(foot, down, L.RWT, 0)
+        start = at(face, down, LEAD_IN, 0)
+        r_f = math.hypot(*start)
+        a0 = heading((0, 0), start)
         a1 = g["axis"] - math.degrees(math.asin((g["width"] / 2 + L.WT) / r_f))
-        arc = chord_corridors(L, f"Arc {key}", (0, 0), r_f, a0, a1, L.GW, "L1", "primary")
-        open_corridor(arc[0], foot, width, name, height=H["H1"])
-        patch(L, foot, down, width, 2 * L.WT, "L1", name, arc[0]["name"], "primary")
+        arc = chord_corridors(L, f"Arc {key}", (0, 0), r_f, a0, a1, L.GW, "L1", "primary", lead=face)
+        open_corridor(arc[0], face, L.GW, name, height=H["H1"])
+        patch(L, foot, down, width, 2 * L.RWT, "L1", name, arc[0]["name"], "primary")
         end = arc[-1]["b"]
         open_corridor(g, end, L.GW, arc[-1]["name"], height=H["H1"])
         patch(L, end, arc[-1]["yaw"], L.GW, 2 * L.WT + L.GW / 4, "L1", arc[-1]["name"], g["name"], "primary")
