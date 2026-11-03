@@ -5,7 +5,8 @@ What it owns (models at the section's top, parent 0):
 - GalleryA, GalleryB, GalleryC: the three tower galleries' ends (answer 14): the archive's portal jambs
   stadium.portal_jamb.001 to .006 (bronze, brass lines), and in the glazing line a dims.GRAND_CLEAR opening to
   dims.GALLERY_HEAD with its frame, a brass threshold, two glazed sliding pairs parked open at the sides on two tracks,
-  and transom glazing above to dims.CONCOURSE_CLEAR. s4 builds the gallery itself from the glazing's outer face out.
+  and transom glazing above to dims.CONCOURSE_CLEAR (or under the drum's arch band where it dips lower). s4 builds
+  the gallery itself from the glazing's outer face out.
 - Arrival: the fourth grand entrance on archive 270 degrees (answer 14, dims.ARRIVAL): its own jambs (the archive
   jambs' section and offsets), the same opening with its doors at the house door head and glazing above to
   dims.ARRIVAL_HEAD, a flat canopy outside between the jambs (Stainless, a Fin fascia carrying the one-row name sign
@@ -14,15 +15,19 @@ What it owns (models at the section's top, parent 0):
   wayfinding totems (dark stone, brass cap, one-row sign) outside the arrival stair's two walking lanes.
 - Exit01 to Exit12 (dims.EXITS, attribute RouteId the archive's exit_route id): a dims.EXIT_CLEAR opening, its
   frame, threshold and two sliding pairs parked open, the door head at dims.EXIT_HEAD with transom glazing above,
-  and one-row "출구 EXIT n" signs on small dark plates: outside over the door, inside on the inner face of the
-  perimeter column on the exit's axis (it would hide a sign over the door), or over the door where none stands.
+  and a dark sign panel in the transom over the door carrying the one-row "출구 EXIT n" on both faces, out and in.
 - InnerWall01 to InnerWall06 (answer 56): the concourse's inner glazed wall just outside dims.INNER_FASCIA_R, slab to
   soffit, on the 3-degree bay grid (120-gon chords): a mullion on each vertex, a dark kick, a brass sill line and
   glass per bay; cut on each entrance's radial path and wherever a stair well crosses the wall line, each cut framed
-  by posts that stop outside it. Six sectors of 60 degrees from archive 30 degrees, CCW (the ring sectors' edges).
+  by posts that stop outside it. A stair well's cut is the well grown by the floor's head_reach (its nosing and guard)
+  plus WELL_HEAD_GAP. Six sectors of 60 degrees from archive 30 degrees, CCW (the ring sectors' edges).
 
-The drum's glazing stops at clear / 2 + dims.OPENING_FRAME either side of each opening (the drum module's
-opening_spans); this module frames the same span from dims, so the two meet without a shared helper.
+The glazing line inside each opening's span (seoul_stadium_drum.opening_spans: `half` either side of the axis, square to
+it) is this module's from the slab to the span's top: every member there is laid per facet of the drum's
+dims.RING_FACETS-gon between its glazing faces (seoul_stadium_parts.prism), ends on the span's edge lines and meets its
+neighbour on each bay line, so nothing reaches the fins, plinth or glazing beyond. The parked stacks and their head
+tracks stand inside the glazing's inner polygon: each straight stack's outer corners lie on the circle inscribed in it,
+less LEAF_STANDOFF.
 
 API:
 - build(ctx, w, openings) -> {"entrances": records}: writes the rows through the section's writer w and returns the
@@ -33,7 +38,10 @@ API:
   each portal_jamb and exit_threshold id once, the 16 records and that `tables` carries them, each door's clear width,
   each path walkable from the glazing line through the inner wall below the door head (only thresholds there), the
   inner wall cut on all 16 paths and clear of every well, the arrival stair's lanes, parts per model, no coplanar
-  overlap, no middle dot. Without `openings` it reads the facade's peer_openings (the same the facade builds with).
+  overlap or interpenetration, no middle dot. Without `openings` it reads the facade's peer_openings (the same the
+  facade builds with).
+- wall_radius() -> metres: the inner wall's vertex radius (its centre line); WALL_D its depth (the floor reads both).
+- well_heads(ctx, openings) -> list of plan polygons: every well grown by the floor's head reach and WELL_HEAD_GAP.
 - ATTR_ROUTE_ID, the exit models' attribute name (for SeoulNames.Stadium); R_* the records' field names.
 
 Units: archive metres and degrees in the constants (dims for shared values); plan studs only through ctx.xy, ctx.z,
@@ -54,10 +62,13 @@ if HERE not in sys.path:
 import seoul_rows as rows  # noqa: E402
 import seoul_stadium_checks as sc  # noqa: E402
 import seoul_stadium_dims as dims  # noqa: E402
+import seoul_stadium_drum as drum  # noqa: E402
 import seoul_stadium_geom as geom  # noqa: E402
+import seoul_stadium_parts as parts  # noqa: E402
 
 Point = geom.Point
 Polygon = list[Point]
+Line = tuple[float, float, float]   # (nx, ny, d): the archive points p with n . p = d
 Check = tuple[bool, str]
 
 # --- names --------------------------------------------------------------------------------------------------------
@@ -66,7 +77,7 @@ OPEN_WELLS, OPEN_ARRIVAL = "wells", "arrival"            # seoul_stadium.peer_op
 KIND_GRAND, KIND_EXIT = "grand", "exit"
 ATTR_ROUTE_ID = "RouteId"                                 # an exit model's archive exit_route id
 JAMB_ROLE = "portal_jamb"
-EXIT_ROLE, ROUTE_ROLE, COLUMN_ROLE = "exit_threshold", "exit_route", "perimeter_column"
+EXIT_ROLE, ROUTE_ROLE = "exit_threshold", "exit_route"
 HOUSE = "house"                                           # house ids: house.<group>.<role>.<nnn>
 ARRIVAL_JAMB_ID = "house.stadium.portal_jamb.%03d"
 GALLERY_PORTAL_ID = "house.stadium.gallery_portal.%03d"   # the gallery ends' frames and doors (the route ids are
@@ -120,10 +131,18 @@ TRACK_H = 0.12            # the head track the leaves hang from
 THRESHOLD_PROUD = 0.01    # the brass threshold's top over the slab: flush to walk on, its own plane to draw
 DOOR_HEAD_HOUSE = dims.EXIT_HEAD  # the arrival's doors stand at the exits' head, under a transom (answer 14)
 
+# --- the drum's glazing line (its faces, as seoul_stadium_drum lays them) ------------------------------------------
+HALF_FACET = math.radians(dims.BAY_DEG / 2)
+R_IN = dims.GLAZING_R - dims.GLAZING_T / 2      # the glazing's inner face (vertex radius)
+R_OUT = dims.GLAZING_R + dims.GLAZING_T / 2     # its outer face, dims.FIN_R0
+INNER_APOTHEM = R_IN * math.cos(HALF_FACET)     # the inner face mid-facet: the circle the stacks stay inside
+MULLION_INSET = MULLION_W / 2 * math.tan(HALF_FACET)  # a bay-line mullion stops this short of the outer chords
+
 # --- signs ----------------------------------------------------------------------------------------------------------
 SIGN_W, SIGN_H, SIGN_T = 1.6, 0.35, 0.04   # a small dark plate: one row of about 12 letters
 SIGN_STANDOFF = 0.03      # off the face it hangs on
-SIGN_GAP = 0.1            # over the transom bar or head track
+ARCH_CLEAR = 0.01         # the frame's top stops this far under the drum's arch band where the band crosses a span
+SIGN_FIT = 0.005          # an exit's sign panel stops this short of the outer chords beside its bay line
 
 # --- jambs, canopy, lobby -------------------------------------------------------------------------------------------
 ARCHIVE_JAMB = "stadium.portal_jamb.001"   # the arrival jambs copy its section and its offsets from its axis
@@ -145,7 +164,7 @@ TOTEM_W, TOTEM_D, TOTEM_H = 1.2, 0.4, 2.4  # a wayfinding totem: 4 by 1.3 by 8 s
 TOTEM_LANE_GAP = 0.3      # a totem stands this far outside the lane it lines
 TOTEM_SIGN_MARGIN = 0.1   # the sign plate inset from the totem's sides and top
 ROUTE_MIN_STUDS = 12.0    # docs/ops/rules.md: primary routes at least 12 studs (the arrival stair's lanes)
-WELL_GUARD_ALLOW = 0.3    # room for the floor module's guard on the well's edge, beyond the lane
+WELL_HEAD_GAP = 0.05      # the inner wall and the arrival's lanes start this far outside a well's head
 
 # --- the inner wall ---------------------------------------------------------------------------------------------------
 WALL_SETBACK = 0.05       # the wall's inner face this far outside the roof's inner fascia face
@@ -175,6 +194,8 @@ class Spec(NamedTuple):
     door_head: float
     t_lo: float
     t_hi: float
+    half: float      # the drum's span either side of the axis (clear / 2 + dims.OPENING_FRAME)
+    top: float       # the glazing line's top in the span: the concourse's clear height, or under the arch band
 
 
 class Note(NamedTuple):
@@ -215,6 +236,14 @@ class Out:
         self.notes.append(Note(i, self.model_key, self.source, geom.rect(cx, cy, sx, sy, yaw), ctx.z(z0),
                                ctx.z(z1)))
         return i
+
+    def prism(self, quad: Sequence[Point], z0: float, z1: float, finish: str, flags: str) -> None:
+        """A convex archive-metre quad with a parallel pair, z0..z1, as box and wedge rows."""
+        ctx = self.ctx
+        plan = [ctx.xy(*p) for p in quad]
+        for i in parts.prism(self.w, plan, ctx.z(z0), ctx.z(z1), finish=finish, meta=self.meta, flags=flags,
+                             model=self.models[self.model_key]):
+            self.notes.append(Note(i, self.model_key, self.source, plan, ctx.z(z0), ctx.z(z1)))
 
     def sign(self, part: int, theta: float, outward: bool, text: str) -> None:
         want = self.ctx.yaw(theta if outward else theta + HALF_TURN)
@@ -261,62 +290,173 @@ def _extent(ctx: Any, theta: float, poly: Sequence[Point]) -> tuple[float, float
 
 # --- the openings ----------------------------------------------------------------------------------------------------
 def specs(ctx: Any, openings: dict[str, list[Polygon]]) -> list[Spec]:
-    """The 16 openings: galleries, the arrival (its path widened for the stair's lanes), then the exits."""
+    """The 16 openings: galleries, the arrival (its path widened for the stair's lanes), then the exits, each with the
+    drum's span and the glazing line's top there."""
+    spans = {sp[drum.SPAN_KEY]: sp for sp in drum.opening_spans(ctx)}
+
+    def spec(key: str, deg: float, sid: str, kind: str, clear: float, head: float, lo: float, hi: float) -> Spec:
+        sp = spans[key]
+        edge = math.degrees(math.asin(sp[drum.SPAN_HALF] / R_IN))   # the span's edge on the inner face, its lowest
+        under = [drum.arch_underside(deg + side * edge) for side in (-1.0, 1.0)]
+        top = min([dims.CONCOURSE_CLEAR] + [z - ARCH_CLEAR for z in under if z is not None])
+        return Spec(key, deg, sid, kind, clear, head, lo, hi, sp[drum.SPAN_HALF], top)
+
     half = dims.ENTRY_PATH_W / 2
-    out = [Spec(k, deg, sid, KIND_GRAND, dims.GRAND_CLEAR, dims.GALLERY_HEAD, -half, half)
+    out = [spec(k, deg, sid, KIND_GRAND, dims.GRAND_CLEAR, dims.GALLERY_HEAD, -half, half)
            for k, deg, sid in dims.GALLERIES]
     key, deg, sid = dims.ARRIVAL
     lo, hi = arrival_path(ctx, openings)
-    out.append(Spec(key, deg, sid, KIND_GRAND, dims.GRAND_CLEAR, DOOR_HEAD_HOUSE, lo, hi))
+    out.append(spec(key, deg, sid, KIND_GRAND, dims.GRAND_CLEAR, DOOR_HEAD_HOUSE, lo, hi))
     half = dims.EXIT_CLEAR / 2
-    out += [Spec(k, deg, sid, KIND_EXIT, dims.EXIT_CLEAR, dims.EXIT_HEAD, -half, half) for k, deg, sid in dims.EXITS]
+    out += [spec(k, deg, sid, KIND_EXIT, dims.EXIT_CLEAR, dims.EXIT_HEAD, -half, half) for k, deg, sid in dims.EXITS]
     return out
 
 
 def arrival_path(ctx: Any, openings: dict[str, list[Polygon]]) -> tuple[float, float]:
-    """The arrival's path across its axis (metres): the entry path, widened to the well plus a lane each side."""
-    lane = ROUTE_MIN_STUDS / ctx.studs(1.0) + WELL_GUARD_ALLOW
+    """The arrival's path across its axis (metres): the entry path, widened to the arrival well's head plus a lane of
+    ROUTE_MIN_STUDS each side."""
+    lane = ROUTE_MIN_STUDS / ctx.studs(1.0)
     lo, hi = -dims.ENTRY_PATH_W / 2, dims.ENTRY_PATH_W / 2
-    for poly in openings[OPEN_ARRIVAL]:
+    for poly in _grown(ctx, openings[OPEN_ARRIVAL]):
         t0, t1, _, _ = _extent(ctx, dims.ARRIVAL[1], poly)
         lo, hi = min(lo, t0 / ctx.studs(1.0) - lane), max(hi, t1 / ctx.studs(1.0) + lane)
     return lo, hi
 
 
-def _tracks() -> tuple[float, float]:
-    """The two leaf tracks' centre radii, outer then inner."""
-    outer = dims.GLAZING_R - dims.GLAZING_T / 2 - LEAF_STANDOFF - LEAF_T / 2
-    return outer, outer - LEAF_T - LEAF_GAP
+def _signed_area(poly: Sequence[Point]) -> float:
+    return sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(poly, list(poly[1:]) + [poly[0]])) / 2
 
 
-def door_band() -> tuple[float, float]:
-    """The door assembly's radial band: the inner track's inner face to the frame's outer face (metres)."""
-    return _tracks()[1] - LEAF_T / 2, dims.GLAZING_R + dims.GLAZING_T / 2
+def grow(poly: Sequence[Point], d: float) -> Polygon:
+    """A convex polygon with every edge moved d outward (mitred corners)."""
+    pts = list(poly) if _signed_area(poly) > 0 else list(poly)[::-1]
+    lines: list[Line] = []
+    for p, q in zip(pts, pts[1:] + pts[:1]):
+        length = math.dist(p, q)
+        n = ((q[1] - p[1]) / length, (p[0] - q[0]) / length)
+        lines.append((n[0], n[1], n[0] * p[0] + n[1] * p[1] + d))
+    return [_meet(lines[i - 1], lines[i]) for i in range(len(lines))]
+
+
+def _grown(ctx: Any, polys: Sequence[Sequence[Point]]) -> list[Polygon]:
+    import seoul_stadium_floor as floor  # its head reach; loaded here, as the floor imports this module
+
+    reach = floor.head_reach(ctx) + ctx.studs(WELL_HEAD_GAP)
+    return [grow(p, reach) for p in polys]
+
+
+def well_heads(ctx: Any, openings: dict[str, list[Polygon]]) -> list[Polygon]:
+    return _grown(ctx, [p for key in (OPEN_WELLS, OPEN_ARRIVAL) for p in openings[key]])
+
+
+class Stack(NamedTuple):
+    """One side's parked stack, straight, inside the glazing's inner polygon: its axis (archive degrees), its length,
+    and its outer face's distance from the centre along that axis (metres)."""
+    theta: float
+    length: float
+    outer: float
+
+
+STACK_D = LEAVES_PER_SIDE * LEAF_T + (LEAVES_PER_SIDE - 1) * LEAF_GAP   # a stack's depth, outer face to inner
+
+
+def stacks(s: Spec) -> list[Stack]:
+    """The two parked stacks. Their outer faces' corners lie on the circle inscribed in the glazing's inner polygon
+    (less LEAF_STANDOFF), so the straight stacks stay inside it; each starts far enough out that its inner near
+    corner stays outside the clear width."""
+    rc = INNER_APOTHEM - LEAF_STANDOFF
+    h, lw = s.clear / 2, _leaf_width(s)
+    t_near = h + STACK_D * (h + lw + STACK_D) / rc
+    a_near, a_far = math.asin(t_near / rc), math.asin((t_near + lw) / rc)
+    mid, half = math.degrees((a_near + a_far) / 2), (a_far - a_near) / 2
+    return [Stack(s.theta + side * mid, 2 * rc * math.sin(half), rc * math.cos(half)) for side in (-1.0, 1.0)]
+
+
+def door_band(s: Spec) -> tuple[float, float]:
+    """The door assembly's reach along the axis (metres): the stacks' innermost point to the frame's outer face."""
+    st = stacks(s)[0]
+    off = math.radians(st.theta - s.theta)
+    return (st.outer - STACK_D) * math.cos(off) - st.length / 2 * abs(math.sin(off)), R_OUT
 
 
 def _leaf_width(s: Spec) -> float:
     return s.clear / (2 * LEAVES_PER_SIDE) + LEAF_LAP
 
 
+def _across(theta: float, c: float) -> Line:
+    """The line c metres across axis theta, parallel to it."""
+    a = math.radians(theta)
+    return (-math.sin(a), math.cos(a), c)
+
+
+def _chord(k: int, apothem: float) -> Line:
+    """Facet k's chord line at this apothem."""
+    mu = math.radians(dims.RING_PHASE + (k + 0.5) * dims.BAY_DEG)
+    return (math.cos(mu), math.sin(mu), apothem)
+
+
+def _meet(p: Line, q: Line) -> Point:
+    det = p[0] * q[1] - p[1] * q[0]
+    return ((p[2] * q[1] - p[1] * q[2]) / det, (p[0] * q[2] - p[2] * q[0]) / det)
+
+
+class Cut(NamedTuple):
+    """A run's end or a bay line inside it: where it crosses the glazing line (metres across the axis), the line a
+    piece after it starts on, the line a piece before it ends on, and the bay line's angle (None for an end)."""
+    t: float
+    start: Line
+    end: Line
+    deg: Optional[float]
+
+
+def _cuts(theta: float, a: float, b: float, gap: float) -> list[Cut]:
+    """The run a..b across axis theta (on its vertex) cut at every bay line inside it; pieces stop gap short of each."""
+    reach = math.ceil(math.degrees(math.asin(min(1.0, max(abs(a), abs(b)) / dims.GLAZING_R))) / dims.BAY_DEG)
+    out = [Cut(a, _across(theta, a), _across(theta, a), None)]
+    for j in range(-reach, reach + 1):
+        t = dims.GLAZING_R * math.sin(math.radians(j * dims.BAY_DEG))
+        if a + LENGTH_EPS < t < b - LENGTH_EPS:
+            deg = theta + j * dims.BAY_DEG
+            out.append(Cut(t, _across(deg, gap), _across(deg, -gap), deg))
+    return out + [Cut(b, _across(theta, b), _across(theta, b), None)]
+
+
+def _facet(theta: float, t: float) -> int:
+    return math.floor((theta + math.degrees(math.asin(t / dims.GLAZING_R)) - dims.RING_PHASE) / dims.BAY_DEG)
+
+
+def _run(o: Out, theta: float, a: float, b: float, depth: tuple[float, float], z0: float, z1: float, finish: str,
+         flags: str, mullions: bool = False) -> None:
+    """A member a..b across the axis in the glazing line, depth (inner, outer) as vertex radii, per facet; with
+    mullions, glass stops short of each bay line inside the run and a mullion stands on it."""
+    cuts = _cuts(theta, a, b, MULLION_W / 2 if mullions else 0.0)
+    cos_h = math.cos(HALF_FACET)
+    for c0, c1 in zip(cuts, cuts[1:]):
+        k = _facet(theta, (c0.t + c1.t) / 2)
+        lo, hi = _chord(k, depth[0] * cos_h), _chord(k, depth[1] * cos_h)
+        o.prism([_meet(lo, c0.start), _meet(hi, c0.start), _meet(hi, c1.end), _meet(lo, c1.end)], z0, z1, finish,
+                flags)
+    for c in cuts:
+        if mullions and c.deg is not None:
+            o.box(c.deg, -MULLION_W / 2, MULLION_W / 2, R_IN, R_OUT - MULLION_INSET, z0, z1, FIN, SOLID)
+
+
+FULL = (R_IN, R_OUT)
+PANE = (dims.GLAZING_R - PANE_T / 2, dims.GLAZING_R + PANE_T / 2)
+
+
 def _frame(o: Out, s: Spec) -> None:
-    """Posts, transom bar, head bar and the transom glazing between, in the glazing line."""
+    """In the glazing line: posts at the span's edges, the transom bar at the door head, the exits' sign panel, the
+    transom glazing with a mullion on each bay line, and the head bar, all per facet up to the span's top."""
     h, f = s.clear / 2, dims.OPENING_FRAME
-    r0, r1 = dims.GLAZING_R - dims.GLAZING_T / 2, dims.GLAZING_R + dims.GLAZING_T / 2
-    top = dims.CONCOURSE_CLEAR
-    for t0, t1 in ((-h - f, -h), (h, h + f)):
-        o.box(s.theta, t0, t1, r0, r1, dims.SLAB_TOP, top, FIN, SOLID)
-    o.box(s.theta, -h, h, r0, r1, s.door_head, s.door_head + TRANSOM_H, FIN, SOLID)
-    o.box(s.theta, -h, h, r0, r1, top - f, top, FIN, SOLID)
-    panes = math.ceil(s.clear / (2 * dims.GLAZING_R * math.sin(math.radians(dims.BAY_DEG / 2))))
-    z0, z1 = s.door_head + TRANSOM_H, top - f
-    step = s.clear / panes
-    for k in range(panes):
-        a = -h + k * step + (0.0 if k == 0 else MULLION_W / 2)
-        b = -h + (k + 1) * step - (0.0 if k == panes - 1 else MULLION_W / 2)
-        o.box(s.theta, a, b, dims.GLAZING_R - PANE_T / 2, dims.GLAZING_R + PANE_T / 2, z0, z1, GLASS, GLAZED)
-        if k > 0:
-            m = -h + k * step
-            o.box(s.theta, m - MULLION_W / 2, m + MULLION_W / 2, r0, r1, z0, z1, FIN, SOLID)
+    for a, b in ((-s.half, -h), (h, s.half)):
+        _run(o, s.theta, a, b, FULL, dims.SLAB_TOP, s.top, FIN, SOLID)
+    _run(o, s.theta, -h, h, FULL, s.door_head, s.door_head + TRANSOM_H, FIN, SOLID)
+    z0 = s.door_head + TRANSOM_H
+    if s.kind == KIND_EXIT:
+        z0 = _exit_panel(o, s, z0)
+    _run(o, s.theta, -h, h, PANE, z0, s.top - f, GLASS, GLAZED, mullions=True)
+    _run(o, s.theta, -h, h, FULL, s.top - f, s.top, FIN, SOLID)
 
 
 def _leaf(o: Out, theta: float, t0: float, t1: float, r: float, z0: float, z1: float) -> None:
@@ -331,22 +471,15 @@ def _leaf(o: Out, theta: float, t0: float, t1: float, r: float, z0: float, z1: f
 
 
 def _doors(o: Out, s: Spec) -> None:
-    """The two sliding pairs parked open behind the drum's glazing either side, their head track and the threshold."""
-    h, lw = s.clear / 2, _leaf_width(s)
+    """The two sliding pairs parked open in their stacks either side, each stack's head track, and the threshold."""
     z0 = dims.SLAB_TOP + LEAF_SWEEP
-    for r in _tracks():
-        for t0 in (-h - lw, h):
-            _leaf(o, s.theta, t0, t0 + lw, r, z0, s.door_head)
-    band0, _ = door_band()
-    o.box(s.theta, -h - lw, h + lw, band0, dims.GLAZING_R - dims.GLAZING_T / 2, s.door_head, s.door_head + TRACK_H,
-          FIN, SOLID)
-    o.box(s.theta, -h, h, band0, dims.GLAZING_R + dims.GLAZING_T / 2, dims.SLAB_TOP, dims.SLAB_TOP + THRESHOLD_PROUD,
-          BRASS, SOLID)
-
-
-def _sign_z(s: Spec) -> tuple[float, float]:
-    z0 = s.door_head + max(TRANSOM_H, TRACK_H) + SIGN_GAP
-    return z0, z0 + SIGN_H
+    for st in stacks(s):
+        half = st.length / 2
+        for n in range(LEAVES_PER_SIDE):
+            r1 = st.outer - n * (LEAF_T + LEAF_GAP)
+            _leaf(o, st.theta, -half, half, r1 - LEAF_T / 2, z0, s.door_head)
+        o.box(st.theta, -half, half, st.outer - STACK_D, st.outer, s.door_head, s.door_head + TRACK_H, FIN, SOLID)
+    _run(o, s.theta, -s.clear / 2, s.clear / 2, FULL, dims.SLAB_TOP, dims.SLAB_TOP + THRESHOLD_PROUD, BRASS, SOLID)
 
 
 def _plate(o: Out, theta: float, t: float, r_face: float, outward: bool, z0: float, z1: float, w: float,
@@ -357,23 +490,19 @@ def _plate(o: Out, theta: float, t: float, r_face: float, outward: bool, z0: flo
     o.sign(part, theta, outward, text)
 
 
-def _column_face(ctx: Any, theta: float) -> Optional[float]:
-    """The inner face radius (metres) of the archive perimeter column on axis theta, or None."""
-    for obj in ctx.role(COLUMN_ROLE):
-        g = obj[A_GEOMETRY]
-        x, y = g[A_CENTER][0], g[A_CENTER][1]
-        if abs((math.degrees(math.atan2(y, x)) - theta + HALF_TURN) % FULL_TURN - HALF_TURN) < ANGLE_TOL:
-            return math.hypot(x, y) - g[A_SIZE][0] / 2
-    return None
-
-
-def _exit_signs(o: Out, s: Spec, n: int) -> None:
-    z0, z1 = _sign_z(s)
-    text = EXIT_SIGN % n
-    _plate(o, s.theta, 0.0, dims.GLAZING_R + dims.GLAZING_T / 2, True, z0, z1, SIGN_W, text)
-    column = _column_face(o.ctx, s.theta)
-    inner = column if column is not None else door_band()[0]
-    _plate(o, s.theta, 0.0, inner, False, z0, z1, SIGN_W, text)
+def _exit_panel(o: Out, s: Spec, z0: float) -> float:
+    """The exit's sign panel in the transom over the door: a dark plate straddling the axis's bay line inside the
+    glazing's faces, glass beside it, "출구 EXIT n" on both faces. Returns its top."""
+    h, half = s.clear / 2, SIGN_W / 2
+    z1 = z0 + SIGN_H
+    outer = R_OUT - half * math.tan(HALF_FACET) - SIGN_FIT
+    panel = o.box(s.theta, -half, half, R_IN, outer, z0, z1, PLATE, SOLID)
+    text = EXIT_SIGN % ([e[0] for e in dims.EXITS].index(s.key) + 1)
+    o.sign(panel, s.theta, True, text)
+    o.sign(panel, s.theta, False, text)
+    for a, b in ((-h, -half), (half, h)):
+        _run(o, s.theta, a, b, PANE, z0, z1, GLASS, GLAZED)
+    return z1
 
 
 def _opening(o: Out, s: Spec) -> None:
@@ -384,15 +513,23 @@ def _opening(o: Out, s: Spec) -> None:
 # --- jambs ------------------------------------------------------------------------------------------------------------
 def _jamb(o: Out, cx_m: float, cy_m: float, size: Sequence[float], rot: float) -> None:
     """A bronze jamb on the archive point, its box `size` (x, y, z metres) turned rot (its own x along the axis rot),
-    with two brass lines."""
+    with two brass lines round it."""
     theta = rot
     a = math.radians(theta)
     r, t = cx_m * math.cos(a) + cy_m * math.sin(a), -cx_m * math.sin(a) + cy_m * math.cos(a)
     hx, hy = size[1] / 2, size[0] / 2   # across the axis: the box's own y; along it: its own x
     o.box(theta, t - hx, t + hx, r - hy, r + hy, dims.SLAB_TOP, size[2], FIN, SOLID)
     for z0 in (KICK_H, size[2] - KICK_H - BRASS_LINE_H):
-        o.box(theta, t - hx - BRASS_PROUD, t + hx + BRASS_PROUD, r - hy - BRASS_PROUD, r + hy + BRASS_PROUD, z0,
-              z0 + BRASS_LINE_H, BRASS, DECOR)
+        _brass_ring(o, theta, (t - hx, t + hx), (r - hy, r + hy), z0, z0 + BRASS_LINE_H)
+
+
+def _brass_ring(o: Out, theta: float, ts: tuple[float, float], rs: tuple[float, float], z0: float, z1: float) -> None:
+    """A brass line BRASS_PROUD proud round a box's four sides, four strips touching it and each other."""
+    p = BRASS_PROUD
+    o.box(theta, ts[0] - p, ts[1] + p, rs[1], rs[1] + p, z0, z1, BRASS, DECOR)
+    o.box(theta, ts[0] - p, ts[1] + p, rs[0] - p, rs[0], z0, z1, BRASS, DECOR)
+    o.box(theta, ts[1], ts[1] + p, rs[0], rs[1], z0, z1, BRASS, DECOR)
+    o.box(theta, ts[0] - p, ts[0], rs[0], rs[1], z0, z1, BRASS, DECOR)
 
 
 def _gallery_jambs(o: Out, s: Spec) -> None:
@@ -437,7 +574,7 @@ def _canopy(o: Out, s: Spec) -> None:
 
 def _lobby_panel(o: Out, s: Spec) -> None:
     h = s.clear / 2
-    r0, r1 = dims.INNER_FASCIA_R + PANEL_MARGIN, door_band()[0] - PANEL_MARGIN
+    r0, r1 = dims.INNER_FASCIA_R + PANEL_MARGIN, door_band(s)[0] - PANEL_MARGIN
     top = dims.CONCOURSE_CLEAR - PANEL_DROP
     o.use(s.key, LOBBY_PANEL_ID)
     o.box(s.theta, -h, h, r0, r1, top - PANEL_T, top, FIN, DECOR)
@@ -468,15 +605,18 @@ def _totems(o: Out, s: Spec) -> None:
 
 
 # --- the inner wall ---------------------------------------------------------------------------------------------------
-def _wall_radius() -> float:
-    """The wall's vertex radius (its centre line on the 120-gon's vertices)."""
+def wall_radius() -> float:
+    """The inner wall's vertex radius (metres): its centre line on the 120-gon's vertices."""
     return dims.INNER_FASCIA_R + WALL_SETBACK + WALL_D / 2
 
 
+_wall_radius = wall_radius  # the floor's current name for it
+
+
 def _cut_polys(ctx: Any, spec_list: list[Spec], openings: dict[str, list[Polygon]]) -> list[Polygon]:
-    out = [_frame_poly(ctx, s.theta, s.t_lo, s.t_hi, _wall_radius() - CUT_REACH, _wall_radius() + CUT_REACH)
+    out = [_frame_poly(ctx, s.theta, s.t_lo, s.t_hi, wall_radius() - CUT_REACH, wall_radius() + CUT_REACH)
            for s in spec_list]
-    return out + [list(p) for key in (OPEN_WELLS, OPEN_ARRIVAL) for p in openings[key]]
+    return out + well_heads(ctx, openings)
 
 
 def _chord_cuts(ctx: Any, mid: float, half: float, apothem: float, cuts: list[Polygon]) -> list[tuple[float, float]]:
@@ -543,7 +683,7 @@ def _bay(o: Out, mid: float, apothem: float, infill: list[tuple[float, float]],
 
 
 def _inner_wall(o: Out, spec_list: list[Spec], openings: dict[str, list[Polygon]]) -> None:
-    n, step, rw = dims.RING_FACETS, dims.BAY_DEG, _wall_radius()
+    n, step, rw = dims.RING_FACETS, dims.BAY_DEG, wall_radius()
     half, apothem = rw * math.sin(math.radians(step / 2)), rw * math.cos(math.radians(step / 2))
     polys = _cut_polys(o.ctx, spec_list, openings)
     mids = [dims.RING_PHASE + (i + 0.5) * step for i in range(n)]
@@ -582,13 +722,11 @@ def _route_id(ctx: Any, threshold_id: str) -> str:
 def _build(ctx: Any, w: Any, openings: dict[str, list[Polygon]]) -> tuple[Out, list[dict[str, Any]], list[Spec]]:
     o = Out(ctx, w)
     spec_list = specs(ctx, openings)
-    exit_numbers = {e[0]: n for n, e in enumerate(dims.EXITS, start=1)}
     gallery_numbers = {g[0]: n for n, g in enumerate(dims.GALLERIES, start=1)}
     for s in spec_list:
         if s.kind == KIND_EXIT:
             o.use(s.key, s.source_id, {ATTR_ROUTE_ID: _route_id(ctx, s.source_id)})
             _opening(o, s)
-            _exit_signs(o, s, exit_numbers[s.key])
         elif s.key == dims.ARRIVAL[0]:
             o.use(s.key, s.source_id)
             _opening(o, s)
@@ -665,16 +803,16 @@ def _check_records(records: list[dict[str, Any]], tables: dict[str, Any]) -> lis
 
 def _check_paths(ctx: Any, o: Out, spec_list: list[Spec]) -> list[Check]:
     out = []
-    band0, band1 = (ctx.studs(r) for r in door_band())
     top = ctx.z(dims.SLAB_TOP + THRESHOLD_PROUD)
     wall = [n for n in o.notes if n.model.startswith(MODEL_INNER_WALL[:-4])]
     for s in spec_list:
         head, wide = ctx.z(s.door_head), ctx.studs(s.clear) * 2
+        band0, band1 = (ctx.studs(r) for r in door_band(s))
         clear = _gap(_in_band(ctx, s.theta, o.notes, band0, band1, top, head, wide), -wide, wide)
         lo, hi = ctx.studs(s.t_lo), ctx.studs(s.t_hi)
         inside = [n.index for n in o.notes if _blocks(ctx, s, n, lo, hi, top, head)]
         reach = ctx.studs(CUT_REACH)
-        rw = ctx.studs(_wall_radius())
+        rw = ctx.studs(wall_radius())
         cut = _gap(_in_band(ctx, s.theta, wall, rw - reach, rw + reach, top, head, wide), -wide, wide)
         out.append((clear >= ctx.studs(s.clear) - CHECK_EPS and len(inside) == 0 and cut >= hi - lo - CHECK_EPS,
                     "%s: door clear %.2f studs (at least %.2f), path walkable (%d parts in it: %s), inner wall cut "
@@ -686,26 +824,29 @@ def _check_paths(ctx: Any, o: Out, spec_list: list[Spec]) -> list[Check]:
 def _blocks(ctx: Any, s: Spec, n: Note, lo: float, hi: float, z0: float, z1: float) -> bool:
     """The part stands in the opening's path (lo..hi across, glazing line in through the inner wall) below the head."""
     t0, t1, r0, r1, b0, b1 = _aabb(ctx, s.theta, n)
-    r_in = ctx.studs(_wall_radius() - CUT_REACH)
+    r_in = ctx.studs(wall_radius() - CUT_REACH)
     r_out = ctx.studs(dims.GLAZING_R + dims.GLAZING_T / 2)
     return _overlaps(t0, t1, lo, hi) and _overlaps(r0, r1, r_in, r_out) and _overlaps(b0, b1, z0, z1)
 
 
 def _check_wells(ctx: Any, o: Out, openings: dict[str, list[Polygon]]) -> list[Check]:
-    """No part below the house door head over a stair well (the lobby's ceiling panel hangs above the arrival's)."""
+    """The inner wall clear of every well's head (the well grown by the floor's head reach and WELL_HEAD_GAP), and no
+    other part below the house door head over a well (the lobby's ceiling panel hangs above the arrival's)."""
+    heads = well_heads(ctx, openings)
     wells = [p for key in (OPEN_WELLS, OPEN_ARRIVAL) for p in openings[key]]
     low = [n for n in o.notes if n.z0 < ctx.z(DOOR_HEAD_HOUSE)]
-    hits = [n.index for n in low for p in wells
+    hits = [n.index for n in low
+            for p in (heads if n.model.startswith(MODEL_INNER_WALL[:-4]) else wells)
             if len(c := geom.clip_convex(n.foot, p)) >= geom.MIN_POLYGON_SIDES and geom.polygon_area(c) > CHECK_EPS]
-    return [(len(hits) == 0, "nothing of the entrances' below the door head over a stair well (%d wells; %d parts "
-             "in one: %s)" % (len(wells), len(hits), hits[:MAX_LISTED]))]
+    return [(len(hits) == 0, "the inner wall clear of the %d well heads, nothing else below the door head over a well "
+             "(%d parts in one: %s)" % (len(heads), len(hits), hits[:MAX_LISTED]))]
 
 
 def _check_lanes(ctx: Any, o: Out, s: Spec, openings: dict[str, list[Polygon]]) -> list[Check]:
     out = []
     top, head = ctx.z(dims.SLAB_TOP + THRESHOLD_PROUD), ctx.z(s.door_head)
-    lobby0, lobby1 = ctx.studs(_wall_radius() - CUT_REACH), ctx.studs(dims.GLAZING_R + dims.GLAZING_T / 2)
-    for poly in openings[OPEN_ARRIVAL]:
+    lobby0, lobby1 = ctx.studs(wall_radius() - CUT_REACH), ctx.studs(R_OUT)
+    for poly in _grown(ctx, openings[OPEN_ARRIVAL]):
         w0, w1, r0, r1 = _extent(ctx, s.theta, poly)
         spans = [(t0, t1) for t0, t1, a0, a1, b0, b1 in (_aabb(ctx, s.theta, n) for n in o.notes)
                  if _overlaps(a0, a1, max(r0, lobby0), min(r1, lobby1)) and _overlaps(b0, b1, top, head)]
@@ -713,8 +854,8 @@ def _check_lanes(ctx: Any, o: Out, s: Spec, openings: dict[str, list[Polygon]]) 
         right = min([t0 for t0, t1 in spans if t0 >= w1 - CHECK_EPS] + [math.inf]) - w1
         inside = [sp for sp in spans if _overlaps(sp[0], sp[1], w0, w1)]
         out.append((min(left, right) >= ROUTE_MIN_STUDS - CHECK_EPS and len(inside) == 0,
-                    "the arrival stair's lanes %.2f and %.2f studs (at least %g), nothing over the well (%d)" % (
-                        right, left, ROUTE_MIN_STUDS, len(inside))))
+                    "the arrival stair's lanes from its head %.2f and %.2f studs (at least %g), nothing over it "
+                    "(%d)" % (right, left, ROUTE_MIN_STUDS, len(inside))))
     return out
 
 
@@ -725,10 +866,12 @@ def _check_counts(ctx: Any, o: Out) -> list[Check]:
     big = [(k, c) for k, c in counts.items() if c >= MAX_PARTS]
     out: list[Check] = [(len(big) == 0, "every entrances model under %d parts (%d models, %d parts; over: %s)" % (
         MAX_PARTS, len(counts), len(o.notes), big))]
-    parts = [o.w.part(n.index) for n in o.notes]
-    found = sc.coplanar(parts, getattr(ctx, "corners", rows.corners))
-    out.append((len(found["offenders"]) == 0, "no coplanar overlap among the entrances' %d parts (%d pairs: %s)" % (
-        found["checked"], len(found["offenders"]), found["offenders"][:MAX_LISTED])))
+    mine = [o.w.part(n.index) for n in o.notes]
+    corners = getattr(ctx, "corners", rows.corners)
+    for label, fn in (("coplanar overlap", sc.coplanar), ("interpenetration", sc.solids)):
+        found = fn(mine, corners)
+        out.append((len(found["offenders"]) == 0, "no %s among the entrances' %d parts (%d pairs: %s)" % (
+            label, found["checked"], len(found["offenders"]), found["offenders"][:MAX_LISTED])))
     dotted = [t for _, _, t in o.signs if rows.MIDDLE_DOT in t]
     out.append((len(dotted) == 0, "%d signs, no middle dot (%d with one)" % (len(o.signs), len(dotted))))
     return out
