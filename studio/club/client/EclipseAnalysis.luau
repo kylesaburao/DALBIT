@@ -18,18 +18,18 @@
 --     counted from the anchor (negatives too) as RaveRig counts its phrases.
 --   - sections: RaveSection.section's own section, tiling [firstBeat, last knot's beat). It is read between
 --     consecutive boundaries (every cue's time, and RampBeats before each drop, where a build may start), and each
---     run of one section (the same section, drop and peak, and for a build the same ramp) is one Section. So a burst inside a drop starts a new drop section, as it restarts the drop today; a
---     break or a build cue that moves a build's start starts a new build; a second break or a burst RaveSection leaves
---     out (one in a break) continues the section it falls in.
---     drop -> Drop (energy Peak when RaveSection's peak is set, else Drop), build -> Build, break -> Breakdown, main
---     (only before the first drop or break) -> Intro (energy Main). Boundaries sit at the cues' own times, so a
---     section's beats may be fractional.
+--     run of one section (the same section, drop and peak, and for a build the same ramp) is one Section. So a burst
+--     inside a drop starts a new drop section, as it restarts the drop today; a break or a build cue that moves a
+--     build's start starts a new build; a second break or a burst RaveSection leaves out (one in a break) continues
+--     the section it falls in. drop -> Drop (energy Peak when RaveSection's peak is set, else Drop), build -> Build,
+--     break -> Breakdown, main (only before the first drop or break) -> Intro (energy Main). Boundaries sit at the
+--     cues' own times, so a section's beats may be fractional.
 --   - unknowns (I08): curves are all nil with missing[curve] = Reason.Unknown. A track with no map has one Unknown
---     section with nil energy (calm), confidence EclipseAnalysis.NoConfidence and Reason.Unknown, and the analysis's confidence is
---     nil with Reason.Unknown. A track with no tempo has no beats, so no beat numbers either: beats, downbeats,
---     phrases and sections are empty, firstBeat 0 and the reason Unknown (BeatMap.fromAnalysis refuses it). A tempo
---     or duration that isn't a positive finite number is the same with Reason.InvalidInput, and duration 0 when it
---     isn't finite.
+--     section with nil energy (calm), confidence EclipseAnalysis.NoConfidence and Reason.Unknown, and the analysis's
+--     confidence is nil with Reason.Unknown. A track with no tempo has no beats, so no beat numbers either: beats,
+--     downbeats, phrases and sections are empty, firstBeat 0 and the reason Unknown (BeatMap.fromAnalysis refuses
+--     it). A tempo or duration that isn't a positive finite number is the same with Reason.InvalidInput, and
+--     duration 0 when it isn't finite.
 --   EclipseAnalysis.NoConfidence: the confidence an Unknown section carries (Section.confidence is required)
 -- Requires ClubCues, RaveClock, RaveSection and RaveNames (pure) and Show/ShowTypes and Show/ShowNames.
 -- Test: studio/club/tests/show/eclipse_analysis.luau.
