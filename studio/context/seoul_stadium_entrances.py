@@ -43,8 +43,8 @@ API:
   inX, inY (plan unit vector into the stadium), yaw (plan degrees, facing in), width (clear, studs)}, the joints
   (GalleryA to GalleryC), the arrival ("grand"), then the exits (those inside a joint too). `openings` maps "wells"
   and "arrival" to lists of convex plan-stud polygons (the stair wells).
-- checks(ctx, tables, openings=None) -> list[(bool, str)]: the entry the facade calls; it rebuilds into a fresh
-  writer (build is pure) and seoul_stadium_entrances_checks holds the checks. part_counts(o) -> {model: parts}.
+- checks(ctx, tables, openings=None) -> list[(bool, str)]: the entry the facade calls; seoul_stadium_entrances_checks
+  holds them (they rebuild into a fresh writer, as build is pure). part_counts(o) -> {model: parts}.
 - For seoul_stadium_entrances_checks: _build(ctx, w, openings) -> (Out, records, specs), _extent and _grown, the
   Out, Note and Spec types, door_band.
 - wall_radius() -> metres: the inner wall's vertex radius (its centre line); WALL_D its depth (the floor reads both).
