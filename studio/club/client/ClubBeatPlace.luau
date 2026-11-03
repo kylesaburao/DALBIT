@@ -3,12 +3,13 @@
 -- ClubBeat.Source per venue, built on first use from the place's values, so the camera shake, the bounce, DjGear and
 -- players' dances share one per venue instead of each building its own.
 --   ClubBeatPlace.source(venue: string) -> ClubBeat.Source
---       the venue's source (ClubClientNames.Venue: Eclipse only), built once: tracks Show/TrackData; tempo each
+--       the venue's source (a VenueNames id: VenueNames.Default, ECLIPSE, only), built once: tracks Show/TrackData; tempo each
 --       track's published Tempo_<key> (the prefixes are Kit.Emotes', on ReplicatedStorage.DalbitPlayer.Emotes) (absent: ClubBeat takes BeatMap.meanBpm); beatsPerBar BarBeats; params
---       ShowBeatEnergyStep and ShowBeatMaxLate with no accent policy; cues ClubBeat.parseCues of CueMap_<key> (each
+--       ShowBeatEnergyStep and ShowBeatMaxLate with no accent policy (ECLIPSE's Beat values, Kit.ShowVenues.eclipse.Beat, as its
+--       Configuration publishes them, so a client needs no Kit); cues ClubBeat.parseCues of CueMap_<key> (each
 --       unreadable entry warned once), all from the venue's published Configuration (ECLIPSE: ReplicatedStorage.ClubLife,
---       ClubLife's), which the first call waits for. An unknown venue is an error: the venue ids are this module's
---       table.
+--       ClubLife's), which the first call waits for. An unknown venue is an error: the venues with a published
+--       Configuration are this module's table.
 -- State: the built sources by venue, owned here; only source reads or writes it.
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubBeatPlace. Mirror of studio/club/client/ClubBeatPlace.luau in the
 -- project folder.
@@ -18,13 +19,14 @@ local ClubBeat = require("./ClubBeat")
 local ClubClientNames = require("./ClubClientNames")
 local ClubWarn = require("./ClubWarn")
 local TrackData = require("./Show/TrackData")
+local VenueNames = require("./VenueNames")
 
 local N = ClubClientNames
 local C = N.Config
 
 -- each venue's published Configuration under ReplicatedStorage
 local CONFIG_OF: { [string]: string } = table.freeze({
-	[N.Venue.Eclipse] = N.Inst.ClubLife,
+	[VenueNames.Default] = N.Inst.ClubLife,
 })
 
 local warnOnce = ClubWarn.new("ClubBeatPlace", warn)

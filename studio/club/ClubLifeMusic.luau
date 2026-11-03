@@ -14,8 +14,10 @@
 --       -- <TempoAttribute><key> on ReplicatedStorage.ClubLife) when there is one, else nil (B2B takes it from the cue
 --       -- map, or NominalBpm)
 --   The shared beat (the show's beat grid and semantic stream, ClubBeat through ClubLifeDeps.beatSource, brief 41 item
---   20): the Npcs and Djs switches are Kit.ClubLife.ShowBeat's; off, today's timing runs unchanged; on, a track the
---   source has no Track for runs today's timing too, warned once per track.
+--   20): the Npcs and Djs switches are ReplicatedStorage.ClubLife's ShowBeatNpcs and ShowBeatDjs attributes (Kit's
+--   ShowBeat as published, ClubLifeNames.Attr), read at each use on S.config, so flipping one in Studio switches the
+--   server and the clients together; off, today's timing runs unchanged; on, a track the source has no Track for runs
+--   today's timing too, warned once per track.
 --   ClubLifeMusic.swapAt(p) -> (number?, number) -- the playing track's swap after its mix and the mix's end:
 --       -- B2B.swapOn on ClubBeat.phrases with the Npcs switch on, else B2B.swapAt on its cues and beatOf
 --   ClubLifeMusic.trackHandovers(p) -> { number } -- its handovers: B2B.trackHandoversOn on the phrases with the Npcs
@@ -63,7 +65,8 @@ local B = C.B2B
 local SECONDS_A_MINUTE = 60 -- a BPM's minute, for a beat period
 local PLAYER_SEPARATOR = "," -- DjPlayers is a comma-joined list
 local NO_CUES: D.Cues = table.freeze({}) -- the cue clock's cues while the drops come from the semantic stream
-local NPCS, DJS = C.ShowBeat.Npcs, C.ShowBeat.Djs -- the switches: true, the shared beat; false, today's timing
+-- the switches, ReplicatedStorage.ClubLife's attributes: true, the shared beat; false, today's timing
+local NPCS, DJS = N.Attr.ShowBeatNpcs, N.Attr.ShowBeatDjs
 -- the warnings' reasons (with a track key: once per track)
 local WARN = table.freeze({ NoBeat = "ShowBeatNoTrack" })
 
@@ -140,10 +143,10 @@ function ClubLifeMusic.beatOf(key: string): number?
 	return if bpm ~= nil then SECONDS_A_MINUTE / bpm else nil
 end
 
--- track key's shared beat when switch is on; nil for today's timing: the switch off, or the source without a Track for
--- key (warned once per track)
-local function beatTrack(switch: boolean, key: string): BeatTrack?
-	if not switch then
+-- track key's shared beat while the switch (an attribute of S.config) is true; nil for today's timing: the switch off,
+-- or the source without a Track for key (warned once per track)
+local function beatTrack(switch: string, key: string): BeatTrack?
+	if S.config:GetAttribute(switch) ~= true then
 		return nil
 	end
 	local track, reason = D.beatSource:track(key)

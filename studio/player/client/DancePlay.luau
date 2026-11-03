@@ -12,7 +12,10 @@
 -- dance to dance3) has no beat: it plays at the slider's value everywhere, with no beat start and no lock. The bpm
 -- is the playing track's Tempo attribute on ReplicatedStorage.ClubLife, the downbeat the first cue of its CueMap
 -- attribute, and its time DanceTempo.track's (all read when a dance starts, again when the track or the event
--- changes, and at each lock). A track with no tempo plays the move at its authored speed (its one step is 1x), and
+-- changes, and at each lock). With ReplicatedStorage.ClubLife's ShowBeatDancers on and a shared-beat grid for the
+-- track (env.tempo.grid, DanceTempo.grid: the show's beat), the bpm and the downbeat come from the shared beat instead:
+-- the Track's nominal bpm, and the beats since the grid's zero as seconds at that bpm from a downbeat of 0; else from
+-- the Tempo_<key> and CueMap_<key> attributes as above. A track with no tempo plays the move at its authored speed (its one step is 1x), and
 -- with no tempo or no cue map the start stays where it is. A pair's dance also starts at the server time its pair began (sync.startedAt) when
 -- the beat gives no place, and while it is a pair's it ignores the slider and takes the default (the two players'
 -- sliders may differ, and the halves must stay together); a dance continues from a position (sync.position) when it

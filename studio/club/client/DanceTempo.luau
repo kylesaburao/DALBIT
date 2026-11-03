@@ -71,10 +71,11 @@
 -- Transport and SoundNames, and ReplicatedStorage.ClubLife's attributes (Kit.ClubLife.Client, published by ClubLife,
 -- read on first use): TempoFoldMin, TempoFoldMax, HardTracks, HardCycle (name=beats, comma-joined), MaxRate, BarBeats,
 -- SliderSteps (comma-joined), DoubleStep, LockGain, LockClamp, LockTolerance, BounceDepth, BounceAttack, BounceDecay
--- and BounceSkip (comma-joined). Every name it reads is ClubClientNames'. Its grid is built on first use: a ClubBeat
--- Source over Show/TrackData, Kit.ClubLife's Tempo, BarBeats and ShowBeat EnergyStep and MaxLate
--- (ReplicatedStorage.DalbitShared.Kit; the semantic params are not published) and each track's published CueMap_<key>,
--- on while ReplicatedStorage.ClubLife's ShowBeatDancers is true.
+-- and BounceSkip (comma-joined). Every name it reads is ClubClientNames'. Its grid is ECLIPSE's one client source
+-- (ClubBeatPlace.source(VenueNames.Default), shared with the shake and DjGear), on while ReplicatedStorage.ClubLife's
+-- ShowBeatDancers is true. The first grid lookup starts a spawned setup that obtains the source, so no lookup yields
+-- (DanceBounce's is in a per-frame step); until it is ready, grid gives nil (the cue map's grid for those frames), and
+-- a failed setup warns once and leaves the cue map's grid for good.
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceTempo. Mirror of studio/club/client/DanceTempo.luau in the project
 -- folder.
 local N = require("./ClubClientNames")
@@ -175,27 +176,19 @@ function DanceTempo.grids(
 	end
 end
 
--- the place's shared beat for the clients' dances: ClubBeat over Show/TrackData, Kit's tempos, bar and ShowBeat
--- values (ReplicatedStorage.DalbitShared.Kit) and the published cue maps, on while ReplicatedStorage.ClubLife's
--- ShowBeatDancers is true
-local function placeGrid(life: Instance): (key: string?) -> Grid?
-	local ReplicatedStorage = game:GetService("ReplicatedStorage")
-	local Kit = require(ReplicatedStorage.DalbitShared.Kit)
-	local C = Kit.ClubLife
-	local cuePrefix = Kit.Emotes.CueMapPrefix
-	local source = ClubBeat.new({
-		tracks = require("./Show/TrackData"),
-		tempo = if C.Tempo ~= nil then C.Tempo else {},
-		beatsPerBar = C.BarBeats,
-		params = { energyStep = C.ShowBeat.EnergyStep, maxLate = C.ShowBeat.MaxLate },
-		cuesOf = function(key: string): { ClubBeat.Cue }?
-			local map = life:GetAttribute(cuePrefix .. key)
-			return if type(map) == "string" then (ClubBeat.parseCues(map)) else nil
-		end,
-	})
+-- the place's shared beat for the clients' dances, from ECLIPSE's client source (ClubBeatPlace's; it may wait for the
+-- published Configuration, so it runs in its own thread); nil when the source can't be built (warned)
+local function placeGrid(life: Instance, warnOnce: ClubWarn.Warner): ((key: string?) -> Grid?)?
+	local ClubBeatPlace = require("./ClubBeatPlace")
+	local VenueNames = require("./VenueNames")
+	local ok, source = pcall(ClubBeatPlace.source, VenueNames.Default)
+	if not ok then
+		warnOnce("no shared beat source, so the dances keep the cue map's grid", tostring(source))
+		return nil
+	end
 	return DanceTempo.grids(source, function()
 		return life:GetAttribute(N.Config.ShowBeatDancers) == true
-	end, ClubWarn.new(MODULE, warn))
+	end, warnOnce)
 end
 
 -- the values from the place: the modules beside it and DalbitSound's, and ReplicatedStorage.ClubLife's attributes
@@ -212,6 +205,7 @@ local function fromPlace(): Deps
 	-- the generated beats table (studio/anim/build_anims.py), typed as this module reads it
 	local beats: { [string]: Beat } = require("./DanceBeats")
 	local made: ((key: string?) -> Grid?)? = nil
+	local started = false -- the grid's setup has been spawned
 	return {
 		beats = beats,
 		cues = ClubCues,
@@ -236,15 +230,19 @@ local function fromPlace(): Deps
 		now = function()
 			return workspace:GetServerTimeNow()
 		end,
-		-- the shared beat, built on its first use (the clients' dances: DanceBounce, DancePlay)
+		-- the shared beat, its setup spawned on the first use (the clients' dances: DanceBounce, DancePlay)
 		grid = function(key: string?): Grid?
 			local known = made
 			if known ~= nil then
 				return known(key)
 			end
-			local g = placeGrid(life)
-			made = g
-			return g(key)
+			if not started then
+				started = true
+				task.spawn(function()
+					made = placeGrid(life, ClubWarn.new(MODULE, warn))
+				end)
+			end
+			return nil
 		end,
 	}
 end
