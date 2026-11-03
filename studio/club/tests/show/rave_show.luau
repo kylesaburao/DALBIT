@@ -9,7 +9,8 @@
 -- and no aim point kept at Throw; under reduce motion accel nil and speed at most CalmShare; a pit beyond Throw keeps
 -- every point at Throw, counted each frame and warned once a head; a forcing value runs that scene (every scene) on the
 -- track's show, and an unknown one keeps the plan with one warning; a head the reader doesn't know is left alone; a
--- track not yet warmed, a refused track (no tempo) and an interim track whose length isn't known each return a reason
+-- track not yet warmed, a refused track (no data, its length not finite: warned once for its missing data
+-- and once refused) and an interim track whose length isn't known each return a reason
 -- and leave the bus untouched; a fixture key that names no head fails new and baselineSource with one warning; the
 -- heads compile once per track however many frames fill (Kit's Planner read once per compile); a logged track's heads'
 -- cue list is its builder's, made once (a nil answer too), and none without it; through RaveShow.trackCues with
@@ -461,14 +462,13 @@ test("fill: a failing step leaves the bus untouched and returns a reason", funct
 	local before = snapshot(bus)
 	eq(fillAt(show, bus, keys[1], SAMPLES[3], comfort), ShowNames.Reason.Unknown, "unwarmed: reason")
 	eq(snapshot(bus), before, "unwarmed: the bus")
-	-- a track with no tempo: refused, warned once
-	local refused = fillAt(show, bus, NO_TEMPO_KEY, SAMPLES[3], comfort, SHOW.Throw)
-	assert(refused ~= nil, "no tempo: no reason")
-	eq(snapshot(bus), before, "no tempo: the bus")
-	local heard = #warnings
-	assert(heard > 0, "no tempo: no warning")
-	fillAt(show, bus, NO_TEMPO_KEY, SAMPLES[4], comfort, SHOW.Throw)
-	eq(#warnings, heard, "no tempo: warned again")
+	-- a track with no data whose length isn't finite: refused, warned once for its missing data and once refused
+	local refused = fillAt(show, bus, NO_TEMPO_KEY, SAMPLES[3], comfort, math.huge)
+	assert(refused ~= nil, "an infinite length: no reason")
+	eq(snapshot(bus), before, "an infinite length: the bus")
+	eq(#warnings, 2, "an infinite length: warnings: " .. table.concat(warnings, " | "))
+	fillAt(show, bus, NO_TEMPO_KEY, SAMPLES[4], comfort, math.huge)
+	eq(#warnings, 2, "an infinite length: warned again")
 	-- an interim track (a logged one's analysis left out) before its length is known
 	local analyses = table.clone(TrackData)
 	analyses[keys[1]] = nil
