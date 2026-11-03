@@ -7,7 +7,9 @@
 -- the radius falling monotonically from the spread to a floor above zero and holding it after the scene's duration,
 -- the heads spaced round the circle by their slot, and every head aimed whatever their count. Run from the repo root:
 --     luau studio/club/tests/show/spiral.luau
--- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+-- It prints one line per test, each venue's sweep (its worst share and Downgraded frames: ECLIPSE's four inner heads
+-- sit near the floor ring, so its spiral turns slower, explicitly), and ends with the totals; it exits with an error
+-- when a test fails.
 local ShowTypes = require("../../client/Show/ShowTypes")
 local ShowNames = require("../../client/Show/ShowNames")
 local SceneTypes = require("../../client/Show/SceneTypes")
@@ -124,13 +126,26 @@ test("the spiral is deterministic: two compiles, any evaluation order", function
 end)
 
 test("every frame is within the caps times the speed share, on the rig and on ECLIPSE, full and calm", function()
-	for _, v in { RingScenes.rig(), RingScenes.eclipse() } do
+	for name, v in { rig = RingScenes.rig(), eclipse = RingScenes.eclipse() } do
 		for _, key in CUE_KEYS do
 			local cue = phraseCue(key)
 			for _, m in { 1, Rig.CALM } do
 				local sweep = RingScenes.sweep(v, compiled(v, cue, m), cue, m)
 				assert(sweep.worst <= 1 + RATE_SLACK, string.format("worst share %.3f at %s", sweep.worst, key))
 				assert(sweep.unreachable == 0, "every head reaches the spiral")
+				if key == CUE_KEYS[1] then
+					print(
+						string.format(
+							"      %s at motion %.2f: worst share %.3f, Downgraded %d of %d frames, %d near the nadir",
+							name,
+							m,
+							sweep.worst,
+							sweep.downgraded,
+							sweep.frames,
+							sweep.nadir
+						)
+					)
+				end
 			end
 		end
 	end
