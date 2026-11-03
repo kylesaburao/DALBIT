@@ -17,12 +17,19 @@
 --       WRAP_SLACK margin, then the one nearest previous by (dpan^2 + dtilt^2), ties to the smaller (pan, tilt).
 --       Within SINGULAR_HORIZONTAL of straight up or down the pan stays at previous pan clipped to the pan range.
 --       No branch inside the limits is Unreachable: the pose is never clamped to point somewhere else (I12).
+--   Aim.reachable(limits, pan, tilt) -> boolean            whether inverse finds a pose for the direction of
+--                                                           (pan, tilt): a wrap of either branch inside the limits
+--                                                           (valid limits; allocates nothing)
 --   Aim.aimAt(fixture, worldPoint, previous) -> Outcome<RestPose>   localTarget then inverse with the fixture's
 --                                                           limits; MissingCapability without Aim or limits
+--   Aim.wrapAngle(angle) -> number                          the angle wrapped into (-pi, pi]: the turn a pan
+--                                                           difference stands for, since poses may differ by 2 pi
 --   Aim.worldPoint(fixture, pan, tilt, throw) -> Vec3       the point throw units along the beam from the fixture
+--   Aim.worldPointInto(fixture, pan, tilt, throw, out) -> Vec3   the same point written into out, which it returns;
+--                                                           allocates nothing
 --   Aim.reflect(point, planePoint, normal) -> Outcome<Vec3> the mirror image across a plane; InvalidInput for a
 --                                                           zero or non-finite normal
--- Each call allocates only its result record. Pure: no Roblox API, no Kit; requires ShowTypes, ShowNames and Vec.
+-- Each other call allocates only its result record. Pure: no Roblox API, no Kit; requires ShowTypes, ShowNames and Vec.
 -- ModuleScript at ReplicatedStorage.DalbitClub.Show.Aim. Mirror of studio/club/client/Show/Aim.luau.
 local ShowTypes = require("./ShowTypes")
 local ShowNames = require("./ShowNames")
@@ -46,6 +53,11 @@ Aim.WRAP_SLACK = 1e-12
 Aim.SINGULAR_HORIZONTAL = 1e-10
 -- the most 2 pi wraps one axis range may hold; a broader range is invalid input
 Aim.MAX_WRAPS = 10000
+
+function Aim.wrapAngle(angle: number): number
+	local wrapped = angle - TAU * math.floor((angle + math.pi) / TAU)
+	return if wrapped <= -math.pi then wrapped + TAU else wrapped
+end
 
 function Aim.direction(pan: number, tilt: number): Vec3
 	return Vec.new(math.sin(pan) * math.cos(tilt), math.sin(tilt), -math.cos(pan) * math.cos(tilt))
@@ -187,6 +199,17 @@ function Aim.inverse(localDir: Vec3, previous: RestPose, limits: Limits): Outcom
 	return { ok = true, value = best }
 end
 
+-- whether some 2 pi wrap of (pan, tilt) lies inside the limits on both axes
+local function inside(limits: Limits, pan: number, tilt: number): boolean
+	local p0, p1 = wrapRange(pan, limits.panMin, limits.panMax)
+	local t0, t1 = wrapRange(tilt, limits.tiltMin, limits.tiltMax)
+	return p0 ~= nil and t0 ~= nil and p0 <= p1 and t0 <= t1
+end
+
+function Aim.reachable(limits: Limits, pan: number, tilt: number): boolean
+	return inside(limits, pan, tilt) or inside(limits, pan + math.pi, math.pi - tilt)
+end
+
 function Aim.aimAt(fixture: Fixture, worldPoint: Vec3, previous: RestPose): Outcome<RestPose>
 	local limits = fixture.limits
 	if limits == nil or table.find(fixture.capabilities, ShowNames.Capability.Aim) == nil then
@@ -199,8 +222,18 @@ function Aim.aimAt(fixture: Fixture, worldPoint: Vec3, previous: RestPose): Outc
 	return Aim.inverse(dir.value, previous, limits)
 end
 
+function Aim.worldPointInto(fixture: Fixture, pan: number, tilt: number, throw: number, out: Vec3): Vec3
+	local ct = math.cos(tilt)
+	local dx, dy, dz = math.sin(pan) * ct, math.sin(tilt), -math.cos(pan) * ct
+	local r, p = fixture.rotation, fixture.position
+	out.x = p.x + (r.r00 * dx + r.r01 * dy + r.r02 * dz) * throw
+	out.y = p.y + (r.r10 * dx + r.r11 * dy + r.r12 * dz) * throw
+	out.z = p.z + (r.r20 * dx + r.r21 * dy + r.r22 * dz) * throw
+	return out
+end
+
 function Aim.worldPoint(fixture: Fixture, pan: number, tilt: number, throw: number): Vec3
-	return Vec.add(fixture.position, Vec.scale(Aim.toWorld(fixture.rotation, Aim.direction(pan, tilt)), throw))
+	return Aim.worldPointInto(fixture, pan, tilt, throw, Vec.new(0, 0, 0))
 end
 
 function Aim.reflect(point: Vec3, planePoint: Vec3, normal: Vec3): Outcome<Vec3>
