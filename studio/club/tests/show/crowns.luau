@@ -6,8 +6,9 @@
 -- slow rig downgraded and still within its caps (for the breathing crown, whose angle holds, that is the radius
 -- derivative's demand alone); the breathing crown on its sector angle, closed at the cue's start and each period,
 -- open to the spread half a period on, its breath motionScale as deep under comfort; the radial crown on the spread's
--- rim at its sector angle, turning slowly and in order, motionScale as fast under comfort; and every head aimed
--- whatever their count. Run from the repo root:
+-- rim at its sector angle, turning slowly and in order, motionScale as fast under comfort; every head aimed
+-- whatever their count; and the crowns' extras (the breath's inner share, the radial crown's rotation, 0 holding it)
+-- shaping them, out-of-range and foreign ones refused. Run from the repo root:
 --     luau studio/club/tests/show/crowns.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local ShowTypes = require("../../client/Show/ShowTypes")
@@ -17,6 +18,7 @@ local RingPath = require("../../client/Show/RingPath")
 local BreathingCrownFamily = require("../../client/Show/BreathingCrownFamily")
 local RadialCrownFamily = require("../../client/Show/RadialCrownFamily")
 local RingScenes = require("./fixtures/ringscenes")
+local SpecExtras = require("./fixtures/specextras")
 local Rig = require("./rig")
 
 type SceneId = ShowTypes.SceneId
@@ -41,6 +43,10 @@ local STEP = 0.25
 local CUE_KEYS = { "crown-a", "crown-b", "crown-c" }
 local BREATHING: { SceneId } = { BLOOM, FINALE }
 local ALL: { SceneId } = { BLOOM, FINALE, SUPERNOVA }
+-- non-default crowns: a breath closing to most of the spread, and a radial crown turning a sixteenth a period
+local SHAPED_INNER = 0.8
+local SHAPED_ROTATION = 1 / 16
+local EXTRA = ShowNames.Extra
 
 local passed, failed = 0, {}
 
@@ -235,6 +241,56 @@ test("a fixture without Aim gets nil and MissingCapability", function()
 		local cue = phraseCue(scene, CUE_KEYS[1])
 		local pan, tilt, _, reason = compiled(v, scene, cue, 1).aim(2, 0, cue.startBeat, 1)
 		assert(pan == nil and tilt == nil and reason == REASON.MissingCapability, scene .. ": MissingCapability")
+	end
+end)
+
+local function compiledWith(v: Venue, scene: SceneId, spec: SceneSpec, cue: ScoreCue): CompiledCue
+	local family = familyOf(scene)
+	assert(family.valid(spec, v.zones), "the shaped spec is valid")
+	return family.prepare(RingScenes.context(v, scene, spec)).compile(cue, 1)
+end
+
+test("the breathing crown's inner share sets its closed radius; out-of-range ones are refused", function()
+	local v = RingScenes.rig()
+	local base = RingScenes.spec(BLOOM, v.zoneId)
+	local shaped = SpecExtras.with(base, { [EXTRA.BreathingInnerShare] = SHAPED_INNER })
+	local cue = RingScenes.cue(BLOOM, 0, 2 * base.periodBeats, CUE_KEYS[2])
+	local c = compiledWith(v, BLOOM, shaped, cue)
+	for i = 1, #v.fixtures do
+		near(polarAt(v, c, i, 0, 1), base.spreadShare * SHAPED_INNER, "closed at the shaped inner radius")
+		near(polarAt(v, c, i, base.periodBeats / 2, 1), base.spreadShare, "open to the spread half a period on")
+	end
+	local refused: { { [string]: number } } = {
+		{ [EXTRA.BreathingInnerShare] = 0 },
+		{ [EXTRA.BreathingInnerShare] = 1 },
+		{ [EXTRA.RadialRotation] = SHAPED_ROTATION },
+	}
+	for k, extras in refused do
+		assert(not BreathingCrownFamily.valid(SpecExtras.with(base, extras), v.zones), "refused case " .. k)
+	end
+end)
+
+test("the radial crown's rotation sets its turn, 0 holding it; out-of-range ones are refused", function()
+	local v = RingScenes.rig()
+	local base = RingScenes.spec(SUPERNOVA, v.zoneId)
+	local cue = RingScenes.cue(SUPERNOVA, 0, 4 * base.periodBeats, CUE_KEYS[3])
+	for _, rotation in { 0, SHAPED_ROTATION } do
+		local c = compiledWith(v, SUPERNOVA, SpecExtras.with(base, { [EXTRA.RadialRotation] = rotation }), cue)
+		for i = 1, #v.fixtures do
+			local _, a0 = polarAt(v, c, i, 0, 1)
+			local _, a1 = polarAt(v, c, i, base.periodBeats, 1)
+			near(math.abs(turnBetween(a0, a1)), rotation, "turns the shaped rotation a period")
+			local _, _, _, reason = c.aim(i, 0, base.periodBeats, 1)
+			assert(reason == nil, "the shaped crown fits the stock rig")
+		end
+	end
+	local refused: { { [string]: number } } = {
+		{ [EXTRA.RadialRotation] = -SHAPED_ROTATION },
+		{ [EXTRA.RadialRotation] = math.huge },
+		{ [EXTRA.BreathingInnerShare] = SHAPED_INNER },
+	}
+	for k, extras in refused do
+		assert(not RadialCrownFamily.valid(SpecExtras.with(base, extras), v.zones), "refused case " .. k)
 	end
 end)
 

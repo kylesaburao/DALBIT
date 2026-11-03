@@ -6,7 +6,8 @@
 -- stay within the caps times the speed share, a slow head's swing shrunk and flagged Downgraded exactly when lowered;
 -- the pendulum's own properties (p = p0 + A sin(psi + phi) about the centre aim on the floor centre, tilt held at a
 -- reachable pose, opposed banks swinging +sin and -sin, a smooth reversal at rest, comfort scaling the swing); and
--- every Aim head aimed whatever the count. Run from the repo root:
+-- every Aim head aimed whatever the count; and the slot lag extra (none, half a cycle) setting the ripple, out-of-range
+-- and foreign ones refused. Run from the repo root:
 --     luau studio/club/tests/show/pendulum.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local ShowTypes = require("../../client/Show/ShowTypes")
@@ -18,6 +19,7 @@ local Vec = require("../../client/Show/Vec")
 local Pendulum = require("../../client/Show/Pendulum")
 local PendulumFamily = require("../../client/Show/PendulumFamily")
 local WaveScenes = require("./fixtures/wavescenes")
+local SpecExtras = require("./fixtures/specextras")
 local Rig = require("./rig")
 
 type Vec3 = ShowTypes.Vec3
@@ -28,6 +30,7 @@ type Venue = WaveScenes.Venue
 type PendulumFixture = Pendulum.PendulumFixture
 
 local REASON = ShowNames.Reason
+local EXTRA = ShowNames.Extra
 local SCENE = ShowNames.SceneId.Hypnosis
 local runner = WaveScenes.runner()
 local test = runner.test
@@ -45,6 +48,8 @@ local CUE_BEATS = 32
 local CUE_START = 32
 -- a small step in beats for the turning point's rate
 local EPSILON = 1e-4
+-- a non-default lag across the slots: half a cycle
+local SHAPED_LAG = 1 / 2
 
 local function venues(): { Venue }
 	return { WaveScenes.eclipse(), WaveScenes.synthetic(1), WaveScenes.synthetic(2), WaveScenes.synthetic(5) }
@@ -269,6 +274,44 @@ test("every Aim head is aimed at any count, an odd one and a single head include
 				end
 			end
 		end
+	end
+end)
+
+test("the slot lag extra sets the ripple across the slots; out-of-range ones are refused", function()
+	local venue = WaveScenes.synthetic(5)
+	local slowed = WaveScenes.slowed(venue, FAST_SHARE)
+	local base = WaveScenes.spec(SCENE, slowed.zoneId)
+	for _, lag in { 0, SHAPED_LAG } do
+		local spec = SpecExtras.with(base, { [EXTRA.PendulumSlotLag] = lag })
+		assert(PendulumFamily.valid(spec, slowed.zones), "the shaped spec is valid")
+		local context = WaveScenes.context(SCENE, spec, slowed, WaveScenes.map(Rig.BPM))
+		local cue = Pendulum.compile(0, "lag", spec.periodBeats)
+		for i, f in slowed.fixtures do
+			if context.aims[i] then
+				local slot = context.grouped.slots[i]
+				local p = Pendulum.prepare(f, context.rests[i], slot, spec, context.zone, context.shortestBeat)
+				near(p.slotLag, lag, "the prepared lag is the spec's")
+				local a = Pendulum.amplitude(p, 1)
+				for _, beat in { 0, 2.5, 7 } do
+					local pan = Pendulum.aim(p, cue, beat, 1) :: number
+					local phase = beat / spec.periodBeats + lag * p.u
+					near(
+						pan,
+						p.centre.pan + p.side * cue.direction * a * math.sin(2 * math.pi * phase),
+						"the lagged swing"
+					)
+				end
+			end
+		end
+	end
+	local refused: { { [string]: number } } = {
+		{ [EXTRA.PendulumSlotLag] = -SHAPED_LAG },
+		{ [EXTRA.PendulumSlotLag] = 1 + SHAPED_LAG },
+		{ [EXTRA.PendulumSlotLag] = 0 / 0 },
+		{ [EXTRA.TideCycles] = 1 },
+	}
+	for k, extras in refused do
+		assert(not PendulumFamily.valid(SpecExtras.with(base, extras), slowed.zones), "refused case " .. k)
 	end
 end)
 
