@@ -12,6 +12,7 @@ API (s1's seoul_plan.py loads this file with runpy and calls these with its ctx)
     checks(ctx, tables) -> list     (passed, message) pairs, from seoul_production_checks.py
     client(ctx, tables) -> dict     SeoulShowPlan.Production, from seoul_production_client.py
     riser_boxes(ctx) -> list        the eight service riser boxes (s2 cuts its slab at their plan bounding boxes)
+    rig_envelopes(ctx) -> list      the rig's clearance boxes (s4 keeps its towers out of them; answer 90)
 
 ctx gives role(name) (archive objects with that role), xy(x_m, y_m) and z(m) (plan studs), studs(m), yaw(deg) (an
 archive angle to a plan yaw, Kit.yaw's convention), beam(obj) and box(obj). Only _beam and _box know the shape
@@ -32,6 +33,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CP = runpy.run_path(str(HERE / "context_plan.py"), run_name="notmain")  # by path, as seoul_plan.py loads it
+SHOW_RUNS = runpy.run_path(str(HERE / "seoul_show_runs.py"), run_name="notmain")  # the venue's run contract
 KIT_LUAU = HERE.parent / "build" / "Kit.luau"
 PRECISION = 3  # decimals kept on every stud value: a thousandth of a stud
 POST_TOL = 1e-3   # metres: two fence panel ends this close share one post
@@ -117,7 +119,7 @@ SOUND_PREFIX = dict(Pylon="Pylon", Pa="Pa")  # SoundPoints names: Pylon01..Pylon
 WASH_ID = "house.rigging.drum_wash.%03d"
 REVEAL_ID = "house.stage.platform_reveal.%02d"
 GATE_ID = "house.production.compound_gate.%03d"
-LED_ID = "house.rigging.led_strip.%03d"  # an LED strip run: its fixture id, show domain id and run id
+LED_ID = SHOW_RUNS["RIG_RUN_ID"]  # an LED strip run: its fixture id, show domain id and run id
 RISER_ID = "house.production.service_riser.%03d"
 
 COMPOUND_COUNT = 8
@@ -130,11 +132,12 @@ ARRIVAL_AZIMUTH = 270
 QUARTER_TURN = 90
 LEVEL = 0  # a fixture's Tilt when it stands level (an LED strip run)
 
-# The LED strip runs as the stadium Room module's architecture domains (b3's RoomTypes.ArchDomain): ShowSample counts
-# the samples clockwise from each run's start, so u starts at the first sample and rises with it.
-DOMAIN_PATH = "path"  # RoomNames.DomainTopology.Path: an open arc within one sector
-DOMAIN_ORIGIN = 0     # u of sample 1
-DOMAIN_DIRECTION = 1  # u rises with the sample number
+# The LED strip runs as the stadium Room module's architecture domains (b3's RoomTypes.ArchDomain), in the venue's run
+# contract (seoul_show_runs.py): ShowSample counts the samples clockwise from each run's start, so u starts at the first
+# sample and rises with it.
+DOMAIN_PATH = SHOW_RUNS["RIG_TOPOLOGY"]           # an open arc within one sector
+DOMAIN_ORIGIN = SHOW_RUNS["DOMAIN_ORIGIN"]        # u of sample 1
+DOMAIN_DIRECTION = SHOW_RUNS["DOMAIN_DIRECTION"]  # u rises with the sample number
 
 # Finishes (answer 20: existing swatches only), as s1's row prefixes: PALETTE + a Kit.Palette entry, CONTEXT + a
 # Context.Finish entry, KIT + "<Kit table>.<entry>" (Kit[table].Finish[entry]). Keyed by archive material, then by the
@@ -480,6 +483,14 @@ def riser_boxes(ctx):
         cabinets = [o for role in CABINET_KIND for o in _by_compound(ctx, role)[i]]
         out.append(_riser(ctx, i, plinth, fences[i], cabinets))
     return out
+
+
+def rig_envelopes(ctx):
+    """rig_envelopes(ctx) -> list of dicts {Id, Role, C (x, y, z) plan studs, S (x along Yaw, y, z) studs, Yaw plan
+    degrees}, z above the street: a box round each portal footing, column, column foot, collecting beam and radial
+    truss, each enclosing every part built for that member (seoul_production_rig.envelopes, its margins the rig's
+    detail). Computed from ctx and the archive only, so s4's towers section can keep its towers out of them."""
+    return _part("seoul_production_rig")["envelopes"](_rig(ctx))
 
 
 def _members(ctx, i, role, kind):

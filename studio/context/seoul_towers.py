@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""Seoul 2100's three towers (brief 42, s4): the plan core's `Towers` section (seoul_plan.py loads it with runpy).
+
+Answers 4, 6, 10, 16, 22, 26 and 39: 바늘 NEEDLE (A), 바람 GUST (B) and 하늘문 SKY GATE (C) at full scale
+from the archive's lofts; their foundations; the podium galleries from the drum into each tower. Placement only
+through ctx (seoul_plan.py's docstring lists it); no world coordinates here. Rows through ctx.rows() (s1's
+seoul_rows.RowWriter, docs/detail-notes/seoul/rows.md); the towers' geometry helpers are seoul_towers_rows.py.
+
+API (for the towers' modules: seoul_towers_frame, seoul_towers_lobby, seoul_towers_sky)
+    FLOOR, LOBBY_TOP           the house floor step (context_plan OWN_TOWER_FLOOR) and the lobby's top
+                               (OWN lobby_floors floors over the street), studs
+    tower_records(ctx, rows=None) -> [record]: per tower, in TOWERS order, {key, letter, nameKo, nameEn, sourceId,
+        centre (x, y), sides, rings [(z, [(x, y), ...]), ...], top, seed, model}: the loft's rings in plan studs
+        straight from the archive's vertices through ctx (rounded to FACADE_DIGITS, as the generated table holds
+        them); model the tower's Models index when a writer is given (each tower's Persistent model), else 0
+    envelope(record, z) -> [(x, y), ...]: the loft's polygon at z (each vertex a + (b - a) * t between the rings round
+        z, t = (z - za) / (zb - za): the archive's stitching), for lobbyTop <= z <= top or any z in the loft
+    section(ctx) -> dict: the rows (Models, Parts, Meta and the rest), Facade, FacadeCount, Galleries, Lowest and the
+        extra tables of each towers module that exists (`add(ctx, rows, towers) -> dict`, run in MODULES order; a
+        module's `ClearBands` {towerKey: [{z0, z1}]} joins the Facade's clear bands). Each module keeps its own
+        seoul_towers_rows.HouseIds, so its house roles start with its own prefix (frame_, lobby_, sky_; this
+        module's are gallery_) and no two modules number the same role. NESTED_TABLES (Lifts) are merged a
+        tower and floor at a time ({towerKey: {floorKey: row}}); the same tower and floor from two modules raises
+    checks(ctx, tables) -> [(passed, message)], each module's `checks(ctx, tables)` after the section's own
+
+Models: one Persistent model per tower (Needle, Gust, SkyGate; parent 0), holding its foundation and, built by
+SeoulTowers.luau, its facade chunk models (<key>_Shaft_<n>: glass, facet edges and slab edges; <key>_Detail_<n>:
+mullions, spandrels, lit panels and people; at most Facade.detail.chunkCap parts each); one Atomic
+model per gallery (GalleryA, GalleryB, GalleryC: s2's entrance keys; parent 0). Model attrs: SeoulNames.Attr's.
+
+The facade (THE FACADE RULE, its count, people and lit panels) is seoul_towers_facade.py's, the galleries
+seoul_towers_gallery.py's (s5's heads in them seoul_towers_heads.py's), the shared house values, names and the archive's
+towers seoul_towers_values.py's. This module re-exports every name of those three that the towers' modules and tests
+read (ST.<name>, or a runpy namespace's keys), so they reach all of them here.
+
+The foundations (P:Concrete, structural): the archive's raft at its size, footprint and yaw, sunk so its top meets
+the ground slab's bottom (foundation_top, a deviation: the gallery floor and the lobby floors sit on it with no
+coplanar face; the archive puts its top at the street).
+"""
+import math
+import runpy
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import seoul_rows as SR  # noqa: E402
+import seoul_towers_heads as TH  # noqa: E402,F401  (re-exported: ST.TH)
+import seoul_towers_rows as TR  # noqa: E402
+# re-exported for the towers' modules and tests (noqa F401: not all are used here)
+from seoul_towers_values import (  # noqa: E402,F401
+    ATTR_COMPONENT, ATTR_GROUP, ATTR_PLACEMENT, ATTR_SOURCE,
+    BRASS_LINE, BRASS_LINE_D, CHUNK_CAP, CITY, COVE_D, COVE_DROP, COVE_NAMES, COVE_T, CP, DETAIL, DIFFUSER_T,
+    FACADE_DIGITS, FACADE_SEED, FIN_BRASS, FIN_CLEAR, FIN_CONCRETE, FIN_FIN, FIN_GLASS, FIN_GLOW, FIN_HOOD, FIN_SLAB,
+    FIN_STONE, FLOOR, FRAME_IDS, GLOW_W, GROUP, KIT_GLASS_T, LIGHT_COVE, LOBBY_TOP, MAX_SIZE, MIN_SIZE, MULLION_D,
+    MULLION_PITCH, MULLION_W, ROLE_FOUNDATION, ROLE_JAMB, ROLE_LINTEL, ROLE_POST, SEAM_W, SET, TIER, TOWERS,
+    kit_scalar, part_col)
+from seoul_towers_facade import (  # noqa: E402,F401
+    BAY_TIE, HASH_MOD, HASH_MUL, HASH_STRIDE, check_facade,
+    check_panels, check_people, corner_margin, depths, envelope, facade_count, facade_detail, facade_sections,
+    facade_table, floor_lines, glass_cuts, inset, is_lit, lit_band, mix, mullions, panel_span, person_bays,
+    person_grid, person_slots)
+from seoul_towers_gallery import (  # noqa: E402,F401
+    ARCHIVE_ORIGIN_M, CLEAR_PRIMARY, DRUM_SIDES,
+    FIN_BAND_OUT_M, Frame, GALLERY_COMPONENT, GALLERY_GLASS_T, GALLERY_START_M, GUARD_NAMES, HOUSE_ROLE,
+    JOINT_STRIP_W, MIN_BAY, ROOF_SLAB_T, SG, SNAP, add_gallery, check_galleries, check_heads, drum_breaks, drum_fill,
+    drum_start, drum_u, entry_u, free_runs, free_spans, gallery_brass, gallery_cove, gallery_geometry, gallery_joint,
+    gallery_wall, guard_spec, jamb_rects)
+
+MODULES = ("seoul_towers_frame", "seoul_towers_lobby", "seoul_towers_sky")   # the towers' modules, run in this order
+CLEAR_BANDS = "ClearBands"                                                   # a module's clear bands table key
+NESTED_TABLES = ("Lifts",)   # tables the modules share as {towerKey: {floorKey: row}}, merged a floor at a time
+
+# Answer 39 item 2 (the approved landmarks) and the brief's loft tops, quoted for the checks only.
+APPROVED_CENTRES = dict(Needle=(2183, -200), Gust=(1458, -619), SkyGate=(1458, 219))
+CENTRE_TOL = 1
+EXPECTED_TOPS = dict(Needle=3333.3, Gust=3000.0, SkyGate=2333.3)
+SKY_GATE_FRAME_TOP = 2671.7
+TOP_TOL = 0.5
+
+
+# ---------------------------------------------------------------------------------------------------- the towers
+def _round(v):
+    return round(v, FACADE_DIGITS)
+
+
+def tower_records(ctx, rows=None):
+    out = []
+    for ordinal, (key, letter, ko, en, mass, _, _, _) in enumerate(TOWERS, start=1):
+        obj = ctx.objects[mass]
+        rings = []
+        for ring in obj["geometry"]["rings_m"]:
+            z = _round(ctx.z(ring[0][2]))
+            pts = []
+            for x, y, _ in ring:
+                px, py = ctx.xy(x, y)
+                pts.append((_round(px), _round(py)))
+            rings.append((z, pts))
+        base = rings[0][1]
+        centre = (_round(sum(p[0] for p in base) / len(base)), _round(sum(p[1] for p in base) / len(base)))
+        model = 0
+        if rows is not None:
+            model = rows.model(key, 0, SR.STREAM_PERSISTENT, attrs={
+                ATTR_SOURCE: mass, ATTR_GROUP: GROUP, ATTR_COMPONENT: "tower", ATTR_PLACEMENT: key})
+        out.append(dict(key=key, letter=letter, nameKo=ko, nameEn=en, sourceId=mass, centre=centre,
+                        sides=len(base), rings=rings, top=rings[-1][0], seed=FACADE_SEED + ordinal, model=model))
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------- foundations
+def box_parts(ctx, obj):
+    """(centre (x, y, z), size (sx, sy, sz), yaw) of an archive box in plan studs."""
+    g = obj["geometry"]
+    x, y = ctx.xy(g["center"][0], g["center"][1])
+    sx, sy, sz = (ctx.studs(s) for s in g["size"])
+    return (x, y, ctx.z(g["center"][2])), (sx, sy, sz), ctx.yaw(g["rotation_z_deg"])
+
+
+def foundation_top(ctx):
+    return ctx.z(ctx.constants["ground_slab_bottom"])
+
+
+def add_foundation(ctx, rows, record, fid):
+    (x, y, _), (sx, sy, sz), yaw = box_parts(ctx, ctx.objects[fid])
+    m = rows.meta(fid, GROUP, "foundation", record["key"])
+    return rows.box(x, y, foundation_top(ctx) - sz / 2, sx, sy, sz, yaw, finish=FIN_CONCRETE, meta=m,
+                    flags=SR.FLAG_STRUCTURAL, model=record["model"])
+
+
+# ---------------------------------------------------------------------------------------------------- the section
+def load_modules(note=True):
+    """The towers' modules that exist, in MODULES order, as runpy namespaces; a missing one prints a NOTE."""
+    out = []
+    for stem in MODULES:
+        path = HERE / (stem + ".py")
+        if path.exists():
+            out.append((stem, runpy.run_path(str(path), run_name="notmain")))
+        elif note:
+            print(f"NOTE seoul_towers: {stem}.py not yet written")
+    return out
+
+
+def merge_nested(into, value, stem, key):
+    """Merges a module's {towerKey: {floorKey: row}} into the section's; the same tower and floor twice raises."""
+    for tkey, floors in value.items():
+        have = into.setdefault(tkey, {})
+        for fkey, row in floors.items():
+            if fkey in have:
+                raise ValueError(f"seoul_towers: {stem} returns {key}[{tkey}][{fkey}], which another module gave")
+            have[fkey] = row
+
+
+def section(ctx):
+    rows = ctx.rows()
+    ids = TR.HouseIds()
+    towers = tower_records(ctx, rows)
+    galleries = []
+    for record, (_, _, _, _, _, fid, gid, gkey) in zip(towers, TOWERS):
+        add_foundation(ctx, rows, record, fid)
+        galleries.append(add_gallery(ctx, rows, ids, record, gid, gkey))
+    extra = {}
+    bands = {t["key"]: [] for t in towers}
+    for stem, mod in load_modules():
+        got = mod["add"](ctx, rows, towers)
+        for key, value in got.items():
+            if key == CLEAR_BANDS:
+                for tkey, tb in value.items():
+                    bands[tkey].extend(tb)
+            elif key in NESTED_TABLES:
+                merge_nested(extra.setdefault(key, {}), value, stem, key)
+            elif key in extra:
+                raise ValueError(f"seoul_towers: {stem} returns {key}, which another module already gave")
+            else:
+                extra[key] = value
+    out = rows.tables()
+    out.update(extra)
+    out["Facade"] = dict(detail=facade_detail(), towers=[facade_table(t, bands[t["key"]]) for t in towers])
+    out["FacadeCount"] = {t["key"]: facade_count(t, bands[t["key"]])[0] for t in towers}
+    out["Galleries"] = galleries
+    out["Lowest"] = min(c[2] for i in range(1, rows.count() + 1) for c in rows.corners(i))
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------- checks
+def check_ids(ctx):
+    want = [t[4] for t in TOWERS] + [t[5] for t in TOWERS] + [t[6] for t in TOWERS] + list(FRAME_IDS)
+    missing = [i for i in want if i not in ctx.objects]
+    return [(len(missing) == 0, f"archive objects present: {len(want) - len(missing)} of {len(want)} {missing}")]
+
+
+def check_lofts(ctx, towers):
+    out = []
+    for t in towers:
+        sides = {len(pts) for _, pts in t["rings"]}
+        zs = [z for z, _ in t["rings"]]
+        flat = all(len({round(ctx.z(v[2]), FACADE_DIGITS) for v in ring}) == 1
+                   for ring in ctx.objects[t["sourceId"]]["geometry"]["rings_m"])
+        rising = all(b > a for a, b in zip(zs, zs[1:]))
+        out.append((len(sides) == 1 and flat and rising and abs(t["top"] - EXPECTED_TOPS[t["key"]]) <= TOP_TOL,
+                    f"{t['key']} loft: {len(zs)} rings of {sorted(sides)} sides, level and rising, top {t['top']} "
+                    f"(brief {EXPECTED_TOPS[t['key']]})"))
+        cx, cy = APPROVED_CENTRES[t["key"]]
+        d = math.hypot(t["centre"][0] - cx, t["centre"][1] - cy)
+        out.append((d <= CENTRE_TOL, f"{t['key']} centre {t['centre']} is {d:.2f} from answer 39's ({cx}, {cy})"))
+    lintel = ctx.objects[FRAME_IDS[2]]["geometry"]
+    top = ctx.z(lintel["center"][2] + lintel["size"][2] / 2)
+    out.append((abs(top - SKY_GATE_FRAME_TOP) <= TOP_TOL,
+                f"SkyGate's frame top {top:.1f} (brief {SKY_GATE_FRAME_TOP})"))
+    return out
+
+
+def check_rows(tables):
+    parts = tables.get(SR.KEY_PARTS, [])
+    n_meta, n_models = len(tables.get(SR.KEY_META, [])), len(tables.get(SR.KEY_MODELS, []))
+    sizes = [part_col("sx"), part_col("sy"), part_col("sz")]
+    big = [i + 1 for i, r in enumerate(parts) if any(not MIN_SIZE <= r[c] <= MAX_SIZE for c in sizes)]
+    bad_ref = [i + 1 for i, r in enumerate(parts)
+               if not 1 <= r[part_col("meta")] <= n_meta or not 0 <= r[part_col("model")] <= n_models]
+    per_model = {}
+    for r in parts:
+        per_model[r[part_col("model")]] = per_model.get(r[part_col("model")], 0) + 1
+    full = {m: c for m, c in per_model.items() if c > CHUNK_CAP}
+    return [(len(big) == 0, f"part sizes in [{MIN_SIZE}, {MAX_SIZE}]: {len(big)} outside"),
+            (len(bad_ref) == 0, f"every part has a valid meta and model: {len(bad_ref)} without"),
+            (len(full) == 0, f"models within {CHUNK_CAP} parts: {len(full)} over {full}")]
+
+
+def checks(ctx, tables):
+    towers = tower_records(ctx)
+    out = check_ids(ctx) + check_lofts(ctx, towers) + check_rows(tables) + check_galleries(ctx, tables, towers)
+    out += check_facade(towers, tables) + check_people(towers, tables) + check_panels(towers, tables)
+    for stem, mod in load_modules(note=False):
+        if "checks" in mod:
+            out += list(mod["checks"](ctx, tables))
+        else:
+            out.append((False, f"{stem} has no checks(ctx, tables)"))
+    return out
+
