@@ -24,18 +24,37 @@
 --     compiles the track's Show ahead of the frames (EclipseShow's prepare, in pcall); true once it is prepared or
 --     refused (the refusal cached), false when prepare raised (warned once). RaveRig runs it for every Show/TrackData
 --     key at start, off its frame handler.
+--   show.forcedScene() -> SceneId?
+--     the scene deps.forced asks for (the player's Kit.ClubLife.Show.ForceScene attribute at runtime) when it is a
+--     Show/ShowNames.SceneId value; nil without deps.forced, for no value, and for a value that names no scene (warned
+--     once per value: the heads keep the plan)
+--   show.sceneAt(trackKey, songTime) -> SceneId?
+--     the scene the heads play at songTime: the forced scene's show when forcedScene gives one, else the plan's
+--     (EclipseShow's sceneAt; nil before the show is compiled or where no cue covers the beat, BASELINE)
 --   show.fill(target, trackKey, songTime, duration?, comfort) -> Reason?
---     steps the adapter and, for each fixture whose head deps.levels knows (a level that isn't nil), writes
---     target.aim[N] = deps.point of the world point Kit.ClubLife.Show.Throw along its beam at the intent's aim
---     (Show/Aim.worldPointInto, into one record per fixture; nil when the intent has no aim),
+--     steps the adapter (with forcedScene's scene: that scene alone on the track, its show compiled once per track
+--     and scene on its first frame, a look-round aid) and, for each fixture whose head deps.levels knows (a level
+--     that isn't nil), writes
+--     target.aim[N] = deps.point of the point where its beam at the intent's aim meets its target floor (nil when the
+--     intent has no aim): the pit zone's floor, or for a VIP-tagged head under BASELINE the plane its scan target sits
+--     on, the pit's floor blended to its ledge zone's floor by Show/BaselineScan.alternateWeight (so its ledge floor
+--     through its ledge half), and so the core's own target. The beam is Show/Aim.worldPointInto's point at
+--     Kit.ClubLife.Show.Throw (the heads' Range), into one record per fixture; a beam that meets no floor within
+--     Throw (level or rising, or the floor beyond it) keeps that Throw point, counted (show.fallbacks) and warned once
+--     per fixture. A floor point is within Range of the head, so ClubRig's HeadRange floor approach never moves it.
 --     target.heads[N] = the intent's intensity and target.headWhite[N] = whether its colour is WHITE (the reader's own
---     choice where the intent's colour is nil, the venue's own). Then target.blend = 1, target.accel = nil (ClubRig's
---     own ease and caps) and target.speed = the largest speed share any intent asks for (the bus carries one speed for
---     every head, so the fastest head's share caps them all; nil when none asks, ClubRig's own) times deps.capShare:
---     an intent's share is of the manifest's caps, the bus's of ClubRig's own.
---     A TrackData track not yet warmed returns Reason.Unknown (no compile lands in a frame); a step that is refused
---     returns its reason, and one with no intents Reason.Unknown (EclipseShow's step returns its errors, never
---     throws). On any reason the target is left untouched, so RaveRig keeps its own cone maths for that frame.
+--     choice where the intent's colour is nil, the venue's own). Then target.blend = 1, target.speed = the largest
+--     speed share any intent asks for (the bus carries one speed for every head, so the fastest head's share caps them
+--     all; nil when none asks, ClubRig's own) times deps.capShare: an intent's share is of the manifest's caps, the
+--     bus's of ClubRig's own. target.accel = math.rad(Kit.ClubLife.Rave.Cones.MomentAccel), so ClubRig slews like a
+--     fixture with an acceleration limit as in a moment, when the scene (sceneAt) is any but BASELINE, a speed is
+--     set and the player's reduce motion is off; else nil (ClubRig's own ease and caps: its reduce-motion calm cap
+--     holds only there, as moments never run under reduce motion).
+--     A TrackData track not yet warmed returns Reason.Unknown (no planned compile lands in a frame); a step that is
+--     refused returns its reason, and one with no intents Reason.Unknown (EclipseShow's step returns its errors,
+--     never throws). On any reason the target is left untouched, so RaveRig keeps its own cone maths for that frame.
+--   show.fallbacks() -> number
+--     the aim points fill has kept at Throw because the beam met no floor, since new
 -- Allocation per fill: the core's (ShowCore's header) and deps.point's result (a Vector3 value at runtime).
 -- Names from EclipseShowNames and Show/ShowNames. Test: studio/club/tests/show/rave_show.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.RaveShow. Mirror of studio/club/client/RaveShow.luau.
@@ -47,6 +66,7 @@ local Aim = require("./Show/Aim")
 local ClubRave = require("./ClubRave")
 local Names = require("./EclipseShowNames")
 local TrackCues = require("./Show/TrackCues")
+local BaselineScan = require("./Show/BaselineScan")
 
 type Vec3 = ShowTypes.Vec3
 type Reason = ShowTypes.Reason
@@ -55,6 +75,8 @@ type Outcome<T> = ShowTypes.Outcome<T>
 type ComfortPolicy = ShowTypes.ComfortPolicy
 type TrackAnalysis = ShowTypes.TrackAnalysis
 type BaselineLight = ShowTypes.BaselineLight
+type SceneId = ShowTypes.SceneId
+type Zone = ShowTypes.Zone
 
 local MODULE = "RaveShow"
 local REASON = ShowNames.Reason
@@ -63,6 +85,9 @@ local PREPARE_FAILED = "a track's show failed to compile; RaveRig keeps its own 
 -- the warn keys of a track's cue report: no cue list (the heads keep the Kit cue map), no bursts looked for
 local NO_CUES = "a track's analysis made no head cues; the heads keep the Kit cue map"
 local NO_BURSTS = "a track's analysis gave no bursts; the heads take its drops, breaks and builds alone"
+-- the warn keys of a forced scene that names none, and of a beam that meets no floor within Throw
+local NO_SCENE = "the forced scene attribute names no scene; the heads keep the plan"
+local NO_FLOOR = "a head's beam meets no floor within Throw; its aim point stays at Throw"
 -- the full blend: every head's aim is the bus's
 local FULL_BLEND = 1
 -- white light, in the core's linear RGB: a BASELINE head RaveRig lights white
@@ -101,10 +126,16 @@ export type Deps<V> = {
 	cues: CueMaker?,
 	-- prints one warning line (Roblox's warn at runtime)
 	warn: (message: string) -> (),
+	-- the forced scene's raw value (the LocalPlayer's Kit.ClubLife.Show.ForceScene attribute at runtime); nil, or a
+	-- nil value: the plan
+	forced: (() -> unknown)?,
 }
 
 export type RaveShow<V> = {
 	keys: { string },
+	forcedScene: () -> SceneId?,
+	sceneAt: (trackKey: string, songTime: number) -> SceneId?,
+	fallbacks: () -> number,
 	cuesOf: (trackKey: string) -> { ClubRave.Cue }?,
 	warm: (trackKey: string) -> boolean,
 	fill: (
@@ -131,6 +162,46 @@ local function headsOf(manifest: Manifest): ({ number }, { [string]: number }, s
 		byIndex[i], byId[f.id] = n, n
 	end
 	return byIndex, byId, nil
+end
+
+-- a zone's floor height (a floor box's center.y, the box's bottom in general)
+local function floorOf(zone: Zone): number
+	return zone.center.y - zone.halfExtents.y
+end
+
+-- moves p (the beam's point at Throw from origin) along the beam onto the plane y = floorY; false, p unchanged, when
+-- the beam is level or rising or meets the plane beyond p
+local function ontoFloor(origin: Vec3, p: Vec3, floorY: number): boolean
+	local dy = p.y - origin.y
+	if not (dy < 0) then
+		return false
+	end
+	local s = (floorY - origin.y) / dy
+	if not (s > 0 and s <= 1) then
+		return false
+	end
+	p.x = origin.x + (p.x - origin.x) * s
+	p.y = floorY
+	p.z = origin.z + (p.z - origin.z) * s
+	return true
+end
+
+-- each fixture's ledge floor (nil when it has no alternate zone) and the pit's floor
+local function floorsOf(manifest: Manifest, scan: ShowTypes.BaselineScan): ({ [number]: number }, number?)
+	local zones: { [string]: Zone } = {}
+	for _, z in manifest.zones do
+		zones[z.id] = z
+	end
+	local pit = zones[Names.Zone.Pit]
+	local ledges: { [number]: number } = {}
+	for i, f in manifest.fixtures do
+		local zoneId = scan.alternates[f.id]
+		local ledge = if zoneId ~= nil then zones[zoneId] else nil
+		if ledge ~= nil then
+			ledges[i] = floorOf(ledge)
+		end
+	end
+	return ledges, if pit ~= nil then floorOf(pit) else nil
 end
 
 local function isWhite(color: Vec3): boolean
@@ -167,6 +238,15 @@ function RaveShow.new<V>(deps: Deps<V>): Outcome<RaveShow<V>>
 	local adapter: EclipseShow.Adapter = built.value
 	local warnOnce = ClubWarn.new(MODULE, deps.warn)
 	local fixtures, throw = adapter.manifest.fixtures, deps.kit.ClubLife.Show.Throw
+	local scan = EclipseShow.baselineScan(deps.kit, adapter.manifest)
+	local ledges, pitFloor = floorsOf(adapter.manifest, scan)
+	if pitFloor == nil then
+		deps.warn(MODULE .. ": the manifest has no pit zone; RaveRig keeps its own cones")
+		return { ok = false, reason = REASON.InvalidInput }
+	end
+	local pit: number = pitFloor
+	local accel = math.rad(deps.kit.ClubLife.Rave.Cones.MomentAccel)
+	local fallbacks = 0
 	-- each fixture's world aim point, rewritten in place every fill
 	local points: { Vec3 } = table.create(#fixtures)
 	for i in fixtures do
@@ -183,8 +263,48 @@ function RaveShow.new<V>(deps: Deps<V>): Outcome<RaveShow<V>>
 		return ok
 	end
 
+	local function forcedScene(): SceneId?
+		local read = deps.forced
+		local value = if read ~= nil then read() else nil
+		if value == nil then
+			return nil
+		end
+		local scene: SceneId? = EclipseShow.sceneId(value)
+		if scene == nil then
+			warnOnce(NO_SCENE, tostring(value))
+		end
+		return scene
+	end
+
+	-- fixture i's target floor at songTime under BASELINE (baseline true) or another scene
+	local function floorAt(i: number, baseline: boolean, songTime: number): number
+		local ledge = ledges[i]
+		if not baseline or ledge == nil then
+			return pit
+		end
+		return pit + (ledge - pit) * BaselineScan.alternateWeight(scan, songTime)
+	end
+
+	-- fixture i's aim point on its floor, else at Throw (counted, warned once per fixture)
+	local function aimPoint(i: number, pan: number, tilt: number, baseline: boolean, songTime: number): Vec3
+		local fixture = fixtures[i]
+		local p = Aim.worldPointInto(fixture, pan, tilt, throw, points[i])
+		if not ontoFloor(fixture.position, p, floorAt(i, baseline, songTime)) then
+			fallbacks += 1
+			warnOnce(NO_FLOOR, fixture.id)
+		end
+		return p
+	end
+
 	-- the intents on the target, every reason already ruled out
-	local function write(target: Target<V>, out: { ShowTypes.FixtureIntent }, count: number)
+	local function write(
+		target: Target<V>,
+		out: { ShowTypes.FixtureIntent },
+		count: number,
+		songTime: number,
+		baseline: boolean,
+		comfort: ComfortPolicy
+	)
 		local speed: number? = nil
 		for i = 1, count do
 			local n, intent = headOf[i], out[i]
@@ -192,7 +312,7 @@ function RaveShow.new<V>(deps: Deps<V>): Outcome<RaveShow<V>>
 			local pan, tilt = intent.pan, intent.tilt
 			if level ~= nil then
 				if pan ~= nil and tilt ~= nil then
-					local p = Aim.worldPointInto(fixtures[i], pan, tilt, throw, points[i])
+					local p = aimPoint(i, pan, tilt, baseline, songTime)
 					target.aim[n] = deps.point(p.x, p.y, p.z)
 				else
 					target.aim[n] = nil
@@ -207,7 +327,12 @@ function RaveShow.new<V>(deps: Deps<V>): Outcome<RaveShow<V>>
 			end
 		end
 		target.speed = if speed ~= nil then speed * deps.capShare else nil
-		target.accel, target.blend = nil, FULL_BLEND
+		local slews = not baseline and speed ~= nil and not comfort.reduceMotion
+		target.accel, target.blend = if slews then accel else nil, FULL_BLEND
+	end
+
+	local function sceneAt(trackKey: string, songTime: number): SceneId?
+		return adapter:sceneAt(trackKey, songTime, forcedScene())
 	end
 
 	local function fill(
@@ -217,18 +342,21 @@ function RaveShow.new<V>(deps: Deps<V>): Outcome<RaveShow<V>>
 		duration: number?,
 		comfort: ComfortPolicy
 	): Reason?
-		if adapter:sourceOf(trackKey) == EclipseShow.Source.TrackData and warmed[trackKey] ~= true then
+		local forced: SceneId? = forcedScene()
+		local planned = forced == nil and adapter:sourceOf(trackKey) == EclipseShow.Source.TrackData
+		if planned and warmed[trackKey] ~= true then
 			return REASON.Unknown
 		end
 		local out: { ShowTypes.FixtureIntent }, count: number, reason: Reason? =
-			adapter:step(trackKey, songTime, duration, comfort)
+			adapter:step(trackKey, songTime, duration, comfort, forced)
 		if reason ~= nil then
 			return reason
 		end
 		if count == 0 then
 			return REASON.Unknown
 		end
-		write(target, out, count)
+		local scene = adapter:sceneAt(trackKey, songTime, forced)
+		write(target, out, count, songTime, scene == nil or scene == ShowNames.SceneId.Baseline, comfort)
 		return nil
 	end
 
@@ -251,7 +379,20 @@ function RaveShow.new<V>(deps: Deps<V>): Outcome<RaveShow<V>>
 		end
 		return cueLists[trackKey]
 	end
-	return { ok = true, value = { keys = keys, cuesOf = cuesOf, warm = warm, fill = fill } }
+	return {
+		ok = true,
+		value = {
+			keys = keys,
+			forcedScene = forcedScene,
+			sceneAt = sceneAt,
+			fallbacks = function(): number
+				return fallbacks
+			end,
+			cuesOf = cuesOf,
+			warm = warm,
+			fill = fill,
+		},
+	}
 end
 
 function RaveShow.trackCues(cueKit: CueKit, warnOnce: ClubWarn.Warner): CueMaker
