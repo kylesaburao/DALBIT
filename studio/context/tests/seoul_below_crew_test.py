@@ -280,7 +280,8 @@ for rm in ROOMS:
         want_l.add(crew.LIGHT_PANEL)
     check(tag + ": its lights (%s)" % ", ".join(sorted(want_l)), all(lights[k] > 0 for k in want_l), lights)
     lines = glow_lines(w, f, rows)
-    lenses = [i for i in mine if ".crew_downlight." in w.meta_ids[rows[i - 1][11]] and rows[i - 1][10] == kit.FIN["glow"]]
+    lenses = [i for i in mine
+              if ".crew_downlight." in w.meta_ids[rows[i - 1][11]] and rows[i - 1][10] == kit.FIN["glow"]]
     near = []
     for i in lenses:
         b = local_box(w, f, i)
