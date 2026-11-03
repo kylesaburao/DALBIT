@@ -5251,11 +5251,12 @@ G hall          The concourse in HWA's language: walnut panelling with
                 moon on the lift core's south face. G's lift lobby has
                 Circulation.lobby's fittings (Block_DALBIT.CoreG
                 .LobbyFittings) and the floor plate 거리 STREET.
-Signals         Every corner signalled: a 60 s cycle, phases A and B for
-                cars and a scramble P for walkers (walk 12, the green
-                walker flashing 6, all-red); lamps tagged and lit on the
-                clients in Context.Finish's SignalRed, SignalAmber and
-                SignalGreen; dark Water lenses as built.
+Signals         Every corner signalled but Hanmadang-gil's two bends (no
+                stop lines, crossings or signals there): a 60 s cycle,
+                phases A and B for cars and a scramble P for walkers (walk
+                12, the green walker flashing 6, all-red); lamps tagged and
+                lit on the clients in Context.Finish's SignalRed,
+                SignalAmber and SignalGreen; dark Water lenses as built.
 Traffic         40 original 2100 EVs of six types (sedans, two-seaters,
                 pods, robotaxis, vans and a 30-stud maeul bus) in five
                 muted bodies (TaxiBody, CarGraphite, CarSilver,
@@ -5318,8 +5319,8 @@ Street life     (brief 34; ServerScriptService.DalbitStreets: StreetLifeConfig,
                 (id 0) leaves the plain walk or stand, the props still
                 shown.
 Furniture       StreetKit (studio/context/StreetKit.luau) builds every
-                street piece; the plan places them: 361 slim bronze street
-                lamps with a flush hidden-light head and 21 seokdeung
+                street piece; the plan places them: 428 slim bronze street
+                lamps with a flush hidden-light head and 29 seokdeung
                 lanterns on stone pedestals (Hall.seokdeung) on the plaza,
                 the G forecourt and the boulevard, one light each
                 (StreetLamp, on from blue hour: Kit dayNight); slatted
@@ -6515,14 +6516,18 @@ District       district_plan.py takes the Site's district-facing values
                              lane each way with Saebyeok-gil's sidewalks,
                              from a signalled T at x 1253 (east of the Bamboo
                              Prism, west of GUST's foundation): south to y
-                             -791, east to x 2050, north to a dead end at
-                             the loading yard (2000, -420, 2100, -330) and
-                             the truck ramp; two unsignalled bends.
+                             -791, east to x 2010, north to a dead end at
+                             the loading yard (2029, -579.6, 2129, -489.6)
+                             and the truck ramp; two unsignalled bends.
+                             Each site walk's furniture band and joints run
+                             to its ends, cut back only at a built fillet.
                  Edge row    the east edge row is cut only on the boulevard's
                              line (2 lots dropped, 1 trimmed).
                  Plates      the ground plate is cut under the stadium
                              (1450, -450, 1950, 50) and at each section's
-                             PlateOpenings (the tunnels, the ramp).
+                             PlateOpenings (the tunnels, the ramp): 9 tiles,
+                             18 plates with the pit, the moon pool and the
+                             stadium cut out.
                The Site's walks are sidewalk-only blocks along both streets.
                Check I of district_plan.py keeps every lot, sidewalk, edge
                row and site walk off all roadways and every roadway and walk
