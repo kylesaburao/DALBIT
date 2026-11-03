@@ -27,8 +27,10 @@ API
     ROLES, ROLES_SET, WALKABLE (Meta components whose tops a player walks on), SIGNS, KERB_H, the size tables
 
 Record (the contract's): Dock {hall: Room, platform {cx, cy, yaw, w, d, z0, z1}, bays [{cx, cy, yaw, width}], ramp {a,
-b, width, z_top, z_bottom, drain_w}}. The ramp's a is its head, b its foot on the hall's omitted side; its width is the
-whole ramp's, its walls included; drain_w the grated drain across its level foot outside the hall's portal. The platform's z0 is the hall's floor; it runs square to the hall.
+b, width, z_top, z_bottom, drain_w}}. The ramp's a is its head, b its foot on the outer face of the hall's omitted side
+(the portal); its width is the whole ramp's, its walls included; it slopes all the way from a to b; drain_w the grated
+drain across the truck opening inside the hall, at the apron's back against the portal (the ramp's level foot is the
+hall's). The platform's z0 is the hall's floor; it runs square to the hall.
 
 The suite: python3 studio/context/tests/seoul_below_stores_test.py
 """
@@ -39,6 +41,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import seoul_below_structure as structure  # noqa: E402 (the dock sumps it builds in the hall's floor)
 from seoul_below_stores import Fit, Space, check_fin, door_zones, local_xy, plan_xy, rect_hits, warn  # noqa: E402
 
 # The district's street vocabulary (curbs, bollards, lines, guards, the van), read from its plan: one source.
@@ -52,7 +55,9 @@ OVERHANG = _DP["OVERHANG"]
 M_PER_STUD = _DP["M_PER_STUD"]
 KERB_H = -_G["road_z"]  # the district's road sits this far under its paving: the curb's height
 
+EPS = 1e-6   # why: a run shorter than this is none (a level stretch the slope reaches)
 LAYOUT_DOCK = "Dock"  # the layout's Dock record (the contract's step A key)
+LAYOUT_LIFTS = "Lifts"  # the layout's Lift records (a shaft standing in the hall's wall)
 LIGHT_FACE_DOWN = "Bottom"
 WALK_LIGHT = "HwaWalkDown"  # a Kit.Light kind (contract: existing kinds only)
 KIT_LIGHT = "kit:"
@@ -186,7 +191,7 @@ def dock_layout(dock, hs):
             hall["name"], min(lo_free, hi_free), TROLLEY["w"] + STEPS["end_gap"]))
     face_side, s_face, cross = _ramp_face(dock, hs)
     drop = ramp["z_top"] - ramp["z_bottom"]
-    s_slope = s_face - ramp["drain_w"]
+    s_slope = s_face            # the slope runs to the portal: the level foot is inside the hall
     if drop / s_slope > RAMP["slope_max"] + 1e-9:
         raise ValueError("seoul_below_dock: the ramp falls %.2f over %.1f, steeper than 1:8" % (drop, s_slope))
     cr = ramp_cross(ramp["width"])
@@ -209,16 +214,42 @@ def build(ctx, layout, w, kit):
     if dock is None:
         return
     check_fin(OWN_FIN, kit)
-    _dock(w, kit, kit.house(), dock, {})
+    _dock(w, kit, kit.house(), dock, {}, layout)
 
 
-def _dock(w, kit, hs, dock, ids):
+def _drain_cut(hall, ramp, plan, hs):
+    """The ramp's drain (drain_rect, inside the hall) as a hall-local rect: the tiles' cut over it."""
+    a, b = ramp["a"], ramp["b"]
+    L = math.hypot(b[0] - a[0], b[1] - a[1])
+    du, dv = ((b[0] - a[0]) / L, (b[1] - a[1]) / L), (-(b[1] - a[1]) / L, (b[0] - a[0]) / L)
+    u0, u1, v0, v1 = drain_rect(ramp, plan, hs)
+    pts = [local_xy(hall, a[0] + du[0] * u + dv[0] * v, a[1] + du[1] * u + dv[1] * v) for u in (u0, u1)
+           for v in (v0, v1)]
+    return (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
+
+
+def _local_rect(hall, rec):
+    """A record's rect {cx, cy, yaw, w, d} (square to the hall) as a hall-local rect (u0, v0, u1, v1)."""
+    c, s = math.cos(math.radians(rec["yaw"])), math.sin(math.radians(rec["yaw"]))
+    pts = [local_xy(hall, rec["cx"] + a * c - b * s, rec["cy"] + a * s + b * c)
+           for a in (-rec["w"] / 2, rec["w"] / 2) for b in (-rec["d"] / 2, rec["d"] / 2)]
+    return (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
+
+
+def _dock(w, kit, hs, dock, ids, layout):
     hall, pl, ramp = dock["hall"], dock["platform"], dock["ramp"]
     plan = dock_layout(dock, hs)
     sp = Space(w, kit, hs, hall["name"], ids)
-    kit.room_shell(w, hall, model=sp.model, lights=WALK_LIGHT, finishes=dict(floor=kit.FIN["floor_plant"]))
+    # a lift shaft whose door wall stands in the hall's wall (a DOOR_LIFT door) rises through the hall's slabs there
+    shafts = [_local_rect(hall, lf["shaft"]) for lf in layout.get(LAYOUT_LIFTS, ())
+              if any(d.get("to") == lf["id"] and d.get("kind") == kit.DOOR_LIFT for d in hall.get("doors", ()))]
+    kit.room_shell(w, hall, model=sp.model, lights=WALK_LIGHT, finishes=dict(floor=kit.FIN["floor_plant"]),
+                   keep=(plan["face_side"],),   # the portal wall (_hall_wall) stands on the hall's slabs
+                   slab_cuts=[_local_rect(hall, sm) for sm in structure.dock_sumps(layout)] + shafts,
+                   roof_cuts=shafts, floor_cuts=[_drain_cut(hall, dock["ramp"], plan, hs)])
     hfit = Fit(sp, kit.Frame.of(hall))
     _hall_wall(hfit, hall, plan)
+    _ramp_drain(sp, _ramp_frame(kit, ramp), ramp, plan)
     pfit = Fit(Space(w, kit, hs, hall["name"] + " Platform", ids), kit.Frame(pl["cx"], pl["cy"], pl["z0"], pl["yaw"]))
     _platform(pfit, plan)
     for i, bu in enumerate(plan["bay_us"]):
@@ -229,9 +260,20 @@ def _dock(w, kit, hs, dock, ids):
     tfit = Fit(Space(w, kit, hs, hall["name"] + " Truck", ids), pfit.f)
     _truck(tfit, plan)
     rsp = Space(w, kit, hs, hall["name"] + " Ramp", ids)
+    _ramp(Fit(rsp, _ramp_frame(kit, ramp)), ramp, plan)
+
+
+def _ramp_frame(kit, ramp):
+    """The ramp's frame: at its head, u down it to the hall, z the street's at the head."""
     a, b = ramp["a"], ramp["b"]
-    rf = kit.Frame(a[0], a[1], ramp["z_top"], math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])))
-    _ramp(Fit(rsp, rf), ramp, plan)
+    return kit.Frame(a[0], a[1], ramp["z_top"], math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])))
+
+
+def _ramp_drain(sp, rf, ramp, plan):
+    """The grated drain across the truck opening inside the hall (drain_rect), the hall's piece."""
+    u0, u1, v0, v1 = drain_rect(ramp, plan, sp.hs)
+    sp.kit.drain_channel(sp.w, rf, (u0 + u1) / 2, v0, (u0 + u1) / 2, v1, -plan["drop"], u1 - u0, model=sp.model,
+                         meta=sp.piece(ROLES["drain"]))
 
 
 def _hall_wall(fit, hall, plan):
@@ -493,18 +535,22 @@ def _ramp(fit, ramp, plan):
     cw, cc = clear[1] - clear[0], (clear[0] + clear[1]) / 2
     m = fit.sp.piece(ROLES["road"])
     fit.wedge(m, s_slope / 2, cc, -D, cw, s_slope, D, OWN_FIN["road"], "s", yaw=-90.0)
-    fit.rect(m, (s_slope, clear[0], s_face, clear[1]), -D - ft - slab, slab, k["slab"], "s")
+    if s_face - s_slope > EPS:
+        fit.rect(m, (s_slope, clear[0], s_face, clear[1]), -D - ft - slab, slab, k["slab"], "s")
     _footpath(fit, cr, D, s_slope, s_face, ft)
-    md = fit.sp.piece(ROLES["drain"])
-    road = cr["road"]
-    dw = ramp["drain_w"]
-    fit.sp.kit.drain_channel(fit.sp.w, fit.f, s_slope + dw / 2, road[0], s_slope + dw / 2, road[1], -D, dw,
-                             model=fit.sp.model, meta=md)
     _markings(fit, cr, D, s_slope)
     for key in ("wall_l", "wall_r"):
         _retaining(fit, cr[key], D, s_end, s_slope, ft + slab, key == "wall_l")
     _head_wall(fit, cr, D, s_end, plan)
     _height_bar(fit, cr)
+
+
+def drain_rect(ramp, plan, hs):
+    """The grated drain across the truck opening in the ramp's frame (u0, u1, v0, v1): inside the hall, from the
+    portal wall's inner face drain_w in, across the road's width."""
+    road = ramp_cross(ramp["width"])["road"]
+    u0 = plan["s_face"] + hs["WALL_T"]
+    return (u0, u0 + ramp["drain_w"], road[0], road[1])
 
 
 def _slope_z(D, s_slope, u):
@@ -513,17 +559,20 @@ def _slope_z(D, s_slope, u):
 
 
 def _footpath(fit, cr, D, s_slope, s_face, ft):
-    """The raised footpath: a slab KERB_H thick on the slope, then flat over the drain's stretch."""
+    """The raised footpath: a slab KERB_H thick on the slope, then flat to the portal where the slope stops short."""
     m = fit.sp.piece(ROLES["footpath"])
     v0, v1 = cr["foot"]
     th = math.atan2(D, s_slope)
     T = KERB_H * math.cos(th)
-    Ls = math.hypot(s_slope, D)
-    uc, zc = s_slope / 2 + math.sin(th) * T / 2, -D / 2 + math.cos(th) * T / 2
+    trim = T * math.tan(th)     # its far end square to the slope: short of the run's end by this, so its foot stays in
+    Ls = math.hypot(s_slope, D) - trim
+    uc, zc = s_slope / 2 + math.sin(th) * T / 2 - trim * math.cos(th) / 2, -D / 2 + math.cos(th) * T / 2 + \
+        trim * math.sin(th) / 2
     fit.box(m, uc, (v0 + v1) / 2, zc - T / 2, Ls, v1 - v0, T, fit.fin["floor_plant"],
             "s", pitch=-math.degrees(th))
     u0 = s_slope + T * math.sin(th)
-    fit.rect(m, (u0, v0, s_face, v1), -D - ft, ft + KERB_H, fit.fin["floor_plant"], "s")
+    if s_face - u0 > EPS:      # a level stretch before the portal, when the slope stops short of it
+        fit.rect(m, (u0, v0, s_face, v1), -D - ft, ft + KERB_H, fit.fin["floor_plant"], "s")
 
 
 def _on_slope(fit, m, D, s_slope, u0, u1, v, width, fin):

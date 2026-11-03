@@ -22,7 +22,7 @@ API
     wall(w, f, u0, v0, u1, v1, z0, h, t, *, finish, model, openings=(), meta=0, bands=False, face=None) -> [part]
     door(w, f, u, v, z, width, wall_yaw, *, model, double=False, swing=True, wall_t=None, meta=0) -> [part]
     room_shell(w, room, *, finishes=None, model, ceiling_services=True, lights="HwaDown", floor_cuts=(), meta=0,
-               glow=None) -> dict
+               glow=None, keep=(), slab_cuts=(), roof_cuts=()) -> dict
     ceiling_services(w, f, u0, v0, u1, v1, z, *, model, spacing, meta=0, clear_of=()) -> [part]
     glow_line(w, f, u0, v0, u1, v1, z, *, model, light_kind=None, every=None, meta=0) -> [part]
     sign(w, f, u, v, z, face_yaw, ko, en, *, model, style="plate", width=None, off=0, meta=0) -> [part]
@@ -71,6 +71,8 @@ LIGHT_FACE_DOWN = "Bottom"         # a ceiling fitting's light shines down
 SIDES = ("u-", "u+", "v-", "v+")   # a Room record's walls: at u = -w/2, u = +w/2, v = -d/2, v = +d/2
 SERVICE_ORDER = ("sprinkler", "detector", "sprinkler", "speaker", "sprinkler", "diffuser")  # Build/init's HWA_SERVICES
 STYLE_PLATE, STYLE_EXIT = "plate", "exit"
+DOOR_LIFT = "lift"   # a Room door's kind: a lift's landing in that wall, a plain opening the wall's full height that the
+                     # shaft's door wall fills (no leaves, no casing)
 FLAG_DECOR, FLAG_STRUCT, FLAG_NOSHADOW = "d", "s", "n"
 FLAGS_DECOR = FLAG_DECOR + FLAG_NOSHADOW
 
@@ -365,7 +367,8 @@ def wall(w, f, u0, v0, u1, v1, z0, h, t, *, finish, model, openings=(), meta=0, 
         zs.update(z for z in (lo, hi) if 0 < z < h)
         k = 1
         while lo + k * H["BAND"] < hi - H["JOINT"]:
-            zs.add(lo + k * H["BAND"])
+            if 0 < lo + k * H["BAND"] < h:      # a face reaching past the wall (a piece of a taller one) is cut to it
+                zs.add(lo + k * H["BAND"])
             k += 1
     for c in cuts:
         zs.update(z for z in (c[2], c[3]) if 0 < z < h)
@@ -774,20 +777,32 @@ def _rect_minus(rects, cuts):
     return rects
 
 
-def _side_geometry(room, t):
+def _side_geometry(room, t, pad=None):
     """Each side's wall line (start, end, its face toward the room, the inward yaw) in the room's frame: the v walls
-    (v-, v+) run the full outer length past the corners, the u walls (u-, u+) between them."""
+    (v-, v+) run past the corners by pad[u side] (default t: the full outer length), the u walls (u-, u+) between
+    them."""
     hw, hd = room["w"] / 2, room["d"] / 2
+    pad = pad or {side: t for side in SIDES}
     return {
-        "v-": dict(a=(-hw - t, -hd - t / 2), b=(hw + t, -hd - t / 2), face=-hd, inward=90.0, span=(-hw, hw)),
-        "v+": dict(a=(-hw - t, hd + t / 2), b=(hw + t, hd + t / 2), face=hd, inward=-90.0, span=(-hw, hw)),
+        "v-": dict(a=(-hw - pad["u-"], -hd - t / 2), b=(hw + pad["u+"], -hd - t / 2), face=-hd, inward=90.0,
+                   span=(-hw, hw)),
+        "v+": dict(a=(-hw - pad["u-"], hd + t / 2), b=(hw + pad["u+"], hd + t / 2), face=hd, inward=-90.0,
+                   span=(-hw, hw)),
         "u-": dict(a=(-hw - t / 2, -hd), b=(-hw - t / 2, hd), face=-hw, inward=0.0, span=(-hd, hd)),
         "u+": dict(a=(hw + t / 2, -hd), b=(hw + t / 2, hd), face=hw, inward=180.0, span=(-hd, hd)),
     }
 
 
+def shell_pad(room, keep=()):
+    """How far past each clear face a room's shell reaches (its slabs, and its v walls past the corners): a wall's
+    thickness on a built side or one in `keep`; nothing on an omitted side, whose wall (and the slab under it) is
+    another element's."""
+    omit = set(room.get("omit", ()))
+    return {side: (0.0 if side in omit and side not in keep else H["WALL_T"]) for side in SIDES}
+
+
 def room_shell(w, room, *, finishes=None, model, ceiling_services=True, lights="HwaDown", floor_cuts=(), meta=0,
-               glow=None):
+               glow=None, keep=(), slab_cuts=(), roof_cuts=()):
     """A fitted back-of-house room from a Room record (contract "Layout records"): w by d clear between the walls'
     faces, h from the finished floor to the ceiling lining. Sides: "u-" is the wall at u = -w/2 (running along v),
     "v+" the wall at v = +d/2 (running along u); a door's s runs along +v on the u walls and +u on the v walls, from
@@ -799,7 +814,13 @@ def room_shell(w, room, *, finishes=None, model, ceiling_services=True, lights="
     ceiling_services), and the interior zone. glow: the glow lines' positions, None for the default (LOWER_TILE apart
     along the long axis, the services in rows between them), or a list of room-local (u0, v0, u1, v1) lines (as
     walkway_lines makes for a walkway band; [] for none), the services then on a LOWER_TILE grid kept SERVICE_CLEAR
-    from every line. finishes overrides FIN's roles (wall, floor, ceiling, skirting). Returns dict(frame, inside (u0,
+    from every line. finishes overrides FIN's roles (wall, floor, ceiling, skirting). One wall between neighbours: an
+    omitted side is another element's wall, so the slabs stop at its clear face and the v walls at an omitted u side's
+    face (shell_pad); a side in `keep` (omitted, its wall the caller's own, as a lift's landing wall or the dock's
+    portal) keeps the slabs under it and the v walls past its corners. slab_cuts: room-local rects (u0, v0, u1, v1) cut
+    through the floor slab and its tiles (a sump another module builds in the floor); roof_cuts: through the roof slab
+    (a lift shaft rising past it). A door of kind DOOR_LIFT is a lift's landing: a plain opening the wall's full
+    height, no leaves or casings, the shaft's door wall standing in it. Returns dict(frame, inside (u0,
     v0, u1, v1), z 0, h, faces {side: dict(a, b (the face's ends), inward (frame yaw into the room), off (fit-out
     stands this far out from the face), doors [(s0, s1)] spans kept clear)}, glow [(u0, v0, u1, v1)] (the lines
     built, room-local), zone, parts)."""
@@ -811,15 +832,16 @@ def room_shell(w, room, *, finishes=None, model, ceiling_services=True, lights="
     hw, hd, h = room["w"] / 2, room["d"] / 2, room["h"]
     omit = set(room.get("omit", ()))
     parts = []
-    ow, od = 2 * hw + 2 * t, 2 * hd + 2 * t
-    parts.append(f.box(w, 0, 0, -ft - slab, ow, od, slab, finish=FIN["slab"], model=model, flags=FLAG_STRUCT,
-                       meta=ids("slab")))
-    parts += _tiles(w, f, model, ids, -hw, -hd, hw, hd, fin["floor"], floor_cuts)
-    parts.append(f.box(w, 0, 0, h + ft, ow, od, slab, finish=FIN["slab"], model=model, flags=FLAG_STRUCT,
-                       meta=ids("roof")))
+    pad = shell_pad(room, keep)
+    su0, su1, sv0, sv1 = -hw - pad["u-"], hw + pad["u+"], -hd - pad["v-"], hd + pad["v+"]
+    for z_slab, role, cuts in ((-ft - slab, "slab", slab_cuts), (h + ft, "roof", roof_cuts)):
+        for r in _rect_minus([(su0, sv0, su1, sv1)], cuts):
+            parts.append(f.box(w, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2, z_slab, r[2] - r[0], r[3] - r[1], slab,
+                               finish=FIN["slab"], model=model, flags=FLAG_STRUCT, meta=ids(role)))
+    parts += _tiles(w, f, model, ids, -hw, -hd, hw, hd, fin["floor"], tuple(floor_cuts) + tuple(slab_cuts))
     parts.append(f.box(w, 0, 0, h, 2 * hw, 2 * hd, ft, finish=fin["ceiling"], model=model, flags=FLAG_STRUCT,
                        meta=ids("lining")))
-    geo = _side_geometry(room, t)
+    geo = _side_geometry(room, t, pad)
     faces = {}
     for side in SIDES:
         g = geo[side]
@@ -849,11 +871,14 @@ def _room_wall(w, f, model, ids, side, g, doors, h, fin, meta):
     (au, av), (bu, bv) = g["a"], g["b"]
     s0, s1 = g["span"]
     lead = s0 - (au if side[0] == "v" else av)  # the wall's start before its face's span (past the corner)
-    ops = [(lead + (s1 - s0) / 2 + d["s"], d["width"], H["DOOR_OPENING_H"] + ft) for d in doors]
+    ops = [(lead + (s1 - s0) / 2 + d["s"], d["width"], h + 2 * ft if d.get("kind") == DOOR_LIFT else
+            H["DOOR_OPENING_H"] + ft) for d in doors]
     parts = wall(w, f, au, av, bu, bv, -ft, h + 2 * ft, t, finish=fin["wall"], model=model, openings=ops,
                  meta=meta, bands=True, face=(ft, h + ft))
     wall_yaw = f.run(au, av, bu, bv)[1]
     for d, op in zip(doors, ops):
+        if d.get("kind") == DOOR_LIFT:
+            continue
         cu, cv = f.along(au, av, bu, bv, op[0])
         parts += door(w, f, cu, cv, 0, d["width"], wall_yaw, model=model, double=d["width"] > H["DOOR_W_SINGLE"],
                       meta=meta)
@@ -862,7 +887,8 @@ def _room_wall(w, f, model, ids, side, g, doors, h, fin, meta):
     sk, sd = H["SKIRTING_H"], H["SKIRTING_D"]
     spans = [(s0 + sd, s1 - sd)] if side[0] == "u" else [(s0, s1)]
     for d in doors:
-        spans = _cut(spans, d["s"] - d["width"] / 2 - cw, d["s"] + d["width"] / 2 + cw)
+        casing = 0.0 if d.get("kind") == DOOR_LIFT else cw
+        spans = _cut(spans, d["s"] - d["width"] / 2 - casing, d["s"] + d["width"] / 2 + casing)
     into = -math.copysign(1.0, g["face"])  # toward the room's middle
     for a, b in spans:
         if b - a <= H["JOINT"]:

@@ -26,8 +26,9 @@ from seoul_below_layout import (  # noqa: E402
     Exporter, layout, spaces,
 )
 
-from seoul_below_clear import gap, inside, overlap  # noqa: E402
+from seoul_below_clear import gap, inside, overlap, point_in  # noqa: E402
 
+SAMPLE = 1.0           # why: a stud's grid finds any part of an element in a raft outside its slot
 STREET_TOL = 0.01      # why: a street landing's floor and its surroundings' surface agree to a hundredth of a stud
 
 # ---------------------------------------------------------------------------------------------------- the walk check
@@ -232,7 +233,7 @@ def check_others(L):
             if m in slots and all(inside_convex(q, slots[m]) for q in pl):
                 continue
             if m.startswith("raft "):          # a footprint may be concave: the general test
-                if overlap(pl, q):
+                if overlap(pl, q) and _outside_slot(pl, q, slots.get(m)):
                     bad.append(f"{n} / {m}")
                 continue
             d = sat_depth(pl, q)
@@ -245,6 +246,21 @@ def check_others(L):
                 bad.append(f"{n} / perimeter footing at {sg['a0']:.1f} deg")
     return (not bad, f"{len(mine)} of my elements clear of {len(sol)} other sections' solids and the perimeter "
             f"footing's {len(L.footing)} segments" + (f": {len(bad)} hit, {bad[:8]}" if bad else ""))
+
+
+def _outside_slot(pl, raft, slot):
+    """Whether any of convex pl's area inside the raft's footprint lies outside the raft's slot (None: no slot), by a
+    SAMPLE grid over pl shrunk by a hair (the slot's edge and the footprint's may meet pl's walls exactly)."""
+    if slot is None:
+        return True
+    inner = grow(pl, -SAMPLE / 2)
+    xs, ys = [q[0] for q in inner], [q[1] for q in inner]
+    for i in range(int((max(xs) - min(xs)) / SAMPLE) + 1):
+        for j in range(int((max(ys) - min(ys)) / SAMPLE) + 1):
+            p = (min(xs) + i * SAMPLE, min(ys) + j * SAMPLE)
+            if inside_convex(p, inner) and point_in(raft, p) and not inside_convex(p, slot):
+                return True
+    return False
 
 
 def check_rising(L):

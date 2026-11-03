@@ -13,10 +13,13 @@ megacolumn foot zones and rig footings and s2's free perimeter columns. A slot w
 the layout's notes (a FAIL line), naming the tower.
 
 Arrangement (gallery frame: s along the axis from the stadium's centre, t to its left): the stair on
-LOBBY_STAIR_SIDE[key] against the gallery's wall, its mid landing toward the face and its foot and top at the far end;
-the service lift on the other side. On A (whose axis is archive +v) the lift's lobby abuts the gallery's wall; on B
-and C (whose axes cross archive v obliquely) a passage runs from the lobby's far side along archive v to the gallery's
-wall. The search starts at the face (or at `s_min`, an arrival zone's start once s4 sends it) and steps along the axis.
+LOBBY_STAIR_SIDE[key] beside the gallery (one wall between them, the gallery's: beside_corridors), its mid landing
+toward the face and its foot and top at the far end; the service lift on the other side. On A (whose axis is archive
++v) the lift's lobby abuts the gallery's wall. On B and C (whose axes cross archive v obliquely) a passage runs from
+the lobby's far side along archive v to the gallery's wall; where that is too wide for the slot (it would meet a
+megacolumn's foot), the gallery bends at the stair's far end onto archive u (a mitred leg as wide as itself) into a
+lobby square to archive u with the shaft on its v side. The search starts at the face (or at `s_min`, an arrival
+zone's start once s4 sends it) and steps along the axis.
 """
 import math
 import sys
@@ -25,11 +28,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
-    AISLE, BOH, GRID, LIFT_DOOR, LOBBY, LOBBY_STAIR_SIDE, STAIR_RISER, STAIR_TREAD, SVC_SHAFT, add, at, box_poly,
-    corridor, dirv, grow, heading, open_corridor, patch, project, rect_poly, room, side_point, side_yaw,
+    AISLE, BOH, GRID, LIFT_DOOR, LOBBY, LOBBY_STAIR_SIDE, SERVICE_SHAFT, STAIR_RISER, STAIR_TREAD, SVC_SHAFT, add, at,
+    box_poly, corridor, dirv, grow, heading, open_corridor, patch, project, rect_poly, room, side_point, side_yaw,
 )
 from seoul_below_clear import axis_entry, blocks, clear, frame_rect, inside  # noqa: E402
-from seoul_below_routes import add_lift, switchback  # noqa: E402
+from seoul_below_routes import add_lift, beside_corridors, switchback  # noqa: E402
 
 N_LOW = 12          # why: the lobby stair's lower flight (of its 20 risers), so its mid landing has DOOR_H under the
                     # lobby floor and the upper flight's head stays short
@@ -42,7 +45,7 @@ def _stair_fit(L, g, side, s_far, rise):
     """The lobby stair's switchback figures from its mid-landing end s_far (pure): t_in, t_out, s_near, top_s."""
     wall_t = g["width"] / 2 + L.WT
     n = math.ceil(rise / STAIR_RISER - 1e-9)
-    t_in = wall_t + L.RWT
+    t_in = wall_t               # on the gallery's wall: one wall between them, the gallery's (beside_corridors)
     t_out = t_in + 2 * BOH + L.RWT
     s_near = s_far + BOH + (N_LOW - 1) * STAIR_TREAD + BOH
     top_s = s_far + BOH + (n - N_LOW - 1) * STAIR_TREAD
@@ -71,8 +74,8 @@ def _lift_passage(L, g, side, s0, s_last):
     across, deep = SVC_SHAFT
     oa, od = across + 2 * L.RWT, deep + 2 * L.RWT
     wall_t = g["width"] / 2 + L.WT
-    toward = dirv(g["yaw"] - 90 * side)          # from the gallery out to the lift's side
-    door_yaw = -90.0 if toward[1] > 0 else 90.0  # the door faces back toward the gallery
+    toward = dirv(g["yaw"] - 90 * side)          # from the lift's side back to the gallery
+    door_yaw = 90.0 if toward[1] > 0 else -90.0  # the door faces the gallery
     ld = BOH
     pd = dirv(door_yaw)
     rate = pd[0] * dirv(g["yaw"] + 90)[0] + pd[1] * dirv(g["yaw"] + 90)[1]
@@ -212,14 +215,15 @@ def _build(L, key, g, plan, s_face):
     rec, k = switchback(L, f"Lobby stair {key}", g, side, s_far, 1, st["t_in"], st["t_out"], H["L1"], O["lobby_floor"], BOH,
                         n_low=N_LOW)
     rec["well"]["z1"] = O["lobby_floor"]
+    beside_corridors(L, rec, side, (g,))
     head = rect_poly(k["P"]((s_far + k["top_s"]) / 2, (st["t_in"] + st["t_out"]) / 2), g["yaw"], k["top_s"] - s_far,
                      st["t_out"] - st["t_in"])
     L.heads.append(dict(name=f"Lobby stair {key}", owner="s4", poly=head, z=O["lobby_floor"], limit=f"lobby {key}"))
     L.solids.append((rec["name"], grow(box_poly(rec["well"]), L.RWT), H["L1Slab"], O["lobby_floor"], "stair"))
     s_d = k["s_near"] - BOH / 2
     open_corridor(g, k["P"](s_d, st["wall_t"]), BOH, rec["name"])
-    patch(L, k["P"](s_d, (g["width"] / 2 + st["t_in"]) / 2), g["yaw"] + 90 * side, BOH,
-          st["t_in"] - st["wall_t"] + 2 * L.WT, "L1", rec["name"], g["name"])
+    patch(L, k["P"](s_d, g["width"] / 2 + L.WT / 2), g["yaw"] + 90 * side, BOH, 2 * L.WT, "L1", rec["name"],
+          g["name"])
     foot = k["P"](s_d, st["t_in"] + BOH / 2)
     L.floors.append((f"{rec['name']} foot", rect_poly(foot, g["yaw"], BOH, BOH), "L1", "aisle"))
     L.arrivals.append((f"{rec['name']} foot", foot, "L1", "aisle"))
@@ -235,8 +239,8 @@ def _build_lift(L, key, g, lf):
     c, lobby_c, door_yaw, ld, oa, od = lf["c"], lf["lobby_c"], lf["door_yaw"], lf["ld"], lf["oa"], lf["od"]
     omit = ["v-" if door_yaw > 0 else "v+"]
     if lf["kind"] == "along":
-        toward = dirv(g["yaw"] - 90 * lf["side"])
-        omit.append("u+" if toward[0] < 0 else "u-")         # the gallery's wall is its side there
+        toward = dirv(g["yaw"] - 90 * lf["side"])          # from the lift's side back to the gallery
+        omit.append("u+" if toward[0] > 0 else "u-")         # the gallery's wall is its side there
     lob = room(L, f"Service lift lobby {key}", "lobby", "L1", lobby_c, 0.0, lf.get("lw", oa), ld, omit=omit)
     if lf["kind"] == "end":
         k, e, h = lf["k"], lf["e"], lf["h"]
@@ -274,7 +278,6 @@ def _build_lift(L, key, g, lf):
     shaft = rect_poly(c, 0, oa, od)
     L.heads.append(dict(name=f"Service lift {key} landing", owner="s4", poly=rect_poly(lobby_c, 0, oa, ld),
                         z=O["lobby_floor"], limit=f"lobby {key}"))
-    L.heads.append(dict(name=f"Service lift {key} shaft", owner="s4", poly=shaft, z=O["lobby_floor"],
-                        limit=f"lobby {key}"))
-    L.solids.append((f"Service lift {key} shaft", shaft, H["L1Slab"], O["lobby_floor"], "shaft"))
+    L.heads.append(dict(name=SERVICE_SHAFT % key, owner="s4", poly=shaft, z=O["lobby_floor"], limit=f"lobby {key}"))
+    L.solids.append((SERVICE_SHAFT % key, shaft, H["L1Slab"], O["lobby_floor"], "shaft"))
     L.obstacles.append((f"service lift {key} shaft", shaft, "L1"))
