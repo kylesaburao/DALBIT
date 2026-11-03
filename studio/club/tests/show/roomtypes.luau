@@ -67,7 +67,7 @@ local EXPECTED: { [string]: { string } } = {
 		"fade_out",
 	},
 	EventPermission = { "off", "selected_peak", "event_peak" },
-	EventFamily = { "jets", "confetti", "sparks" },
+	EventFamily = { "jets", "confetti", "sparks", "puffs" },
 	ColourRole = { "base", "accent", "impact_white", "ambient" },
 	Accent = { "accent_a", "accent_b" },
 	RoomFamily = { "heads", "lasers", "architecture", "atmosphere", "events" },
