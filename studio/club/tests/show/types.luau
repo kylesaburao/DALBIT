@@ -70,8 +70,10 @@ local function fixture(): Fixture
 			panMax = 1.5 * math.pi,
 			tiltMin = -0.5 * math.pi,
 			tiltMax = 0.5 * math.pi,
-			velocity = 2 * math.pi,
-			acceleration = 10 * math.pi,
+			panVelocity = 2 * math.pi,
+			tiltVelocity = 1.5 * math.pi,
+			panAcceleration = 10 * math.pi,
+			tiltAcceleration = 10 * math.pi,
 		},
 		rest = { pan = 0, tilt = 0 },
 	}

@@ -52,15 +52,17 @@ export type Mat3 = {
 -- the manifest's length unit: its name and how many metres one unit is
 export type Units = { name: string, metersPerUnit: number }
 
--- a head's mechanical limits: ranges in radians, velocity in rad/s, acceleration in rad/s^2, jerk in rad/s^3 (nil:
--- jerk is not constrained)
+-- a head's mechanical limits, per axis: ranges in radians, velocity in rad/s, acceleration in rad/s^2, jerk in rad/s^3
+-- (nil: jerk is not constrained); a multi-axis move takes the longest axis' bound so both axes finish together
 export type Limits = {
 	panMin: number,
 	panMax: number,
 	tiltMin: number,
 	tiltMax: number,
-	velocity: number,
-	acceleration: number,
+	panVelocity: number,
+	tiltVelocity: number,
+	panAcceleration: number,
+	tiltAcceleration: number,
 	jerk: number?,
 }
 
