@@ -22,7 +22,7 @@ None set. Ask the user.
   put new scenes live. Everything merges together after the user's yes.
 - **Rojo (all connected):** 34872 MOONLIGHT (main, auto-pull on); 34874 TestPlace (b1, at 9dce09b1); 34873 TestPlace2
   (b2, 4d3013da); 34875 TestPlace3 (b3, e0ea379d); 34876 TestPlace4 (b4, 0213d974); 34877 TestPlace5 and 34878
-  TestPlace6 (d2's only, d1810dcc and 1738abb5). TestPlace6's worktree and untracked testplace.project.json were made
+  TestPlace6 (d2's only, d1810dcc and 1738abb5); 34879 TestPlace7 (d2's only, its s2 the stadium shell, 4ff44f6a, connected 2026-11-02). TestPlace6's worktree and untracked testplace.project.json were made
   this session.
 - **Builders (agent ids; message by id, names don't resolve):**
   - b1 `a9d018a2706ba73dc` (took over from the old b1 `ad2c467fe777dabc2`, whose hand-off is on main at 1fcbcf1c):
@@ -31,7 +31,7 @@ None set. Ask the user.
     build-turn request (expected diff from `git log b6f4d2de..main -- studio/build studio/context`), the look round.
   - b2 `a4686fa0135080192` (TestPlace2): 41-sc with all 16 scenes and answer 24 (26b20b92); transitions, MACHINE dim
     and head onsets running; then the full suite and gate, then the sha to b1. Held off main.
-  - b3 `aef29e7fed06db084` (TestPlace3): item 19 room generators done (b3-41 6a52caa0, DECISIONS 5b261b7a); now
+  - b3 new `aaaeeb973843f1ab7` ramping up (read only) since the old b3 passed 400k; old b3 `aef29e7fed06db084` (TestPlace3) winding down, then its b3.md sha and the take-over: item 19 room generators done (b3-41 6a52caa0, DECISIONS 5b261b7a); now
     d2's liaison: FALL_Z, three lift banks, 18 stadium tracks (candidates to the user via the director), the stadium
     sound zone, and the STAFF panel's per-venue crowd and music rows.
   - b4 `ae630e7efd9202697` (TestPlace4): item 20 beat consumers green (b4-41-beat 0213d974); one Play run in
