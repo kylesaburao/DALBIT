@@ -73,6 +73,11 @@ ClubClientNames.Config = table.freeze({
 	BounceAttack = "BounceAttack",
 	BounceDecay = "BounceDecay",
 	BounceSkip = "BounceSkip",
+	-- the shared beat's switches (ClubBeat's consumers: Kit.ClubLife.ShowBeat)
+	ShowBeatShake = "ShowBeatShake",
+	ShowBeatDjs = "ShowBeatDjs",
+	ShowBeatDancers = "ShowBeatDancers",
+	ShowBeatNpcs = "ShowBeatNpcs",
 })
 
 ClubClientNames.Geometry = ClubNames.Geometry
