@@ -7,32 +7,44 @@
 --       1 Open; Opening from `from` (the fraction open at t0) to 1, Closing from `from` to 0, linear over duration (at
 --       once with none); 0 otherwise. door: the door state names (LiftNames.Door's)
 --   LiftRead.rideNumber(na, nb, t0, duration, t) -> number   the floor number a ride from floor number na to nb shows
---       at time t: rounded, running linearly over duration
+--       at time t: rounded, running linearly over duration; never -0
 --   LiftRead.listed(list, key, sep) -> boolean   whether key is one of list's keys (joined by sep); false for no key
 --   LiftRead.set(list, sep) -> { [string]: boolean }   list's keys (joined by sep) as a set
 --   LiftRead.pulse(t, period) -> number   0 to 1 and back every period seconds (a cosine, 0 at t = 0)
 --   LiftRead.floorTables(cfg, names) -> FloorTables   the floors' tables from Config's attributes (cfg: one by name;
 --       names: those it reads, LiftNames'): every live key (Moonlight's Floors, lowest first, then each tower bank's
 --       Tower_<bank>, the banks Towers lists), key -> counter number (N_<key>), the keys of each group (Moonlight's,
---       then each tower bank's) and key -> its group's number -> key map
+--       then each tower bank's), key -> its group's number -> key map and the street's counter number (GroundN; nil
+--       when Config has none)
 --   LiftRead.counter(tables, from, to, t0, duration, t) -> (number?, string?)   a ride's counter at time t from floor
---       from to floor to (keys): the number it shows and, where a floor of to's group has it, that floor's key; nil
---       when either floor is unknown or there is no duration. Numbers map within to's group only, so another bank's
---       floor never stands in for one
+--       from to floor to (keys): the number it passes (rideNumber) and the key of the floor whose figure it shows:
+--       the floor of to's group with that number; where none has it and the number is at or below the street's, the
+--       ride's own stop nearer the counter's unrounded position (from or to, a tie to), so a below-street ride shows
+--       only its stops' figures; else nil and the bare number shows (an above-street run). Both nil when either floor
+--       is unknown or there is no duration. Numbers map within to's group only, so another bank's floor never stands in
+--       for one
 -- Types: Doors (the door state names it compares), FloorNames, FloorTables.
 -- ModuleScript at ReplicatedStorage.DalbitLifts.LiftRead. Mirror of studio/lifts/client/LiftRead.luau in the project
 -- folder.
 local LiftRead = {}
 
 export type Doors = { Open: string, Opening: string, Closing: string }
--- the Config attributes and prefixes floorTables reads (LiftNames': Config.Floors, Config.Towers, Prefix.Number,
--- Prefix.Tower) and the list separator
-export type FloorNames = { Floors: string, Towers: string, Number: string, Tower: string, Separator: string }
+-- the Config attributes and prefixes floorTables reads (LiftNames': Config.Floors, Config.Towers, Config.GroundN,
+-- Prefix.Number, Prefix.Tower) and the list separator
+export type FloorNames = {
+	Floors: string,
+	Towers: string,
+	Ground: string,
+	Number: string,
+	Tower: string,
+	Separator: string,
+}
 export type FloorTables = {
 	floors: { string },
 	number: { [string]: number },
 	groups: { { string } },
 	labelIn: { [string]: { [number]: string } },
+	street: number?,
 }
 
 local NO_TEXT = ""
@@ -57,8 +69,14 @@ function LiftRead.doorFrac(
 	return 0
 end
 
+-- the unrounded counter position of a ride from floor number na to nb at time t, linear over duration
+local function position(na: number, nb: number, t0: number, duration: number, t: number): number
+	return na + (nb - na) * math.clamp((t - t0) / duration, 0, 1)
+end
+
 function LiftRead.rideNumber(na: number, nb: number, t0: number, duration: number, t: number): number
-	return math.round(na + (nb - na) * math.clamp((t - t0) / duration, 0, 1))
+	-- math.round of a position just below 0 gives -0, which tostring writes "-0"; adding 0 makes it +0
+	return math.round(position(na, nb, t0, duration, t)) + 0
 end
 
 function LiftRead.listed(list: string, key: string?, sep: string): boolean
@@ -91,7 +109,7 @@ function LiftRead.floorTables(cfg: (string) -> any, names: FloorNames): FloorTab
 	for _, id in keysOf(cfg(names.Towers), sep) do
 		table.insert(groups, keysOf(cfg(names.Tower .. id), sep))
 	end
-	local out: FloorTables = { floors = {}, number = {}, groups = groups, labelIn = {} }
+	local out: FloorTables = { floors = {}, number = {}, groups = groups, labelIn = {}, street = cfg(names.Ground) }
 	for _, keys in groups do
 		local label: { [number]: string } = {}
 		for _, key in keys do
@@ -121,7 +139,13 @@ function LiftRead.counter(
 		return nil, nil
 	end
 	local n = LiftRead.rideNumber(na, nb, t0, duration, t)
-	return n, label[n]
+	local key = label[n]
+	local street = tables.street
+	if key == nil and street ~= nil and n <= street then
+		local at = position(na, nb, t0, duration, t)
+		key = if math.abs(at - na) < math.abs(at - nb) then from else to
+	end
+	return n, key
 end
 
 return table.freeze(LiftRead)
