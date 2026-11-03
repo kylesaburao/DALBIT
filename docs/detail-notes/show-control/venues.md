@@ -1,7 +1,7 @@
 # The venue contract (brief 41 item 21, answer 23)
 
 b1's contract for running the show rig in more than one venue (ECLIPSE first, d2's Seoul 2100 stadium later) with no
-copied scripts. Version 1.2, 2026-11-02 (1.2 adds the optional `Plan` and `Room` fields, an optional `Rave` and the
+copied scripts. Version 1.2.1, 2026-11-02 (1.2.1: a dormant venue's Manifest and Beat are optional; 1.2 adds the optional `Plan` and `Room` fields, an optional `Rave` and the
 dormant venue). Owners: b1 the runner, the venue table and the rig scripts; b2 venue types in
 ShowTypes; b3 the room generators (venue-neutral already); b4 the per-venue server consumers; d2 registers its venue
 through this contract.
@@ -31,7 +31,8 @@ turning one off hands that family back to today's code in that venue only.
 
 ### A dormant venue (a venue whose show isn't designed yet)
 
-The smallest entry: `Id`, `Zone`, `Lists`, `Manifest`, `Plan` if it has one, and
+The smallest entry: `Id`, `Zone`, `Lists`, and `Manifest`, `Plan` and `Beat` once the venue has them (all three are
+optional while the venue is dormant: the runner never builds a dormant venue's manifest), and
 - `Show = { Heads = false, Families = {} }`: an empty or absent `Families` reads as every family off;
 - `Beat` with all six keys: `Shake`, `Djs`, `Dancers` and `Npcs` false, and `EnergyStep` and `MaxLate` taken by
   reference from `Kit.ClubLife.ShowBeat` (b4: its consumers read those two even when every switch is off);
