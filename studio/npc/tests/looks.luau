@@ -12,6 +12,7 @@ local Garments = require("../Garments")
 local ClubLookData = require("../../club/ClubLookData")
 local ClubberLookData = require("../../club/ClubberLookData")
 local SeoulLookData = require("../../club/SeoulLookData")
+local StreetLookData = require("../../streets/StreetLookData")
 local LookRules = require("./lookrules")
 
 -- ---------------------------------------------------------------- harness
@@ -446,6 +447,29 @@ test("the stadium: 7 DJs (the headliner in white leather first), 24 crowd looks,
 		for _, l in pool do
 			check(l.shoes, l.name .. ": no shoes")
 			eq(l.pants, nil, l.name .. "'s classic pants")
+		end
+	end
+end)
+
+test("no stadium look is in a pool ECLIPSE's, the house's or the streets' draws take from", function()
+	local stadium = {}
+	for _, pool in { SeoulLookData.DJ_LOOKS, SeoulLookData.CROWD_LOOKS } do
+		for _, l in pool do
+			stadium[l] = l.name
+		end
+	end
+	local drawn = { ClubLookData.LOOKS, ClubLookData.B2B_LOOKS, ClubLookData.EVENT_LOOKS, ClubberLookData.LOOKS }
+	table.insert(drawn, HouseLookData.CUSTOMERS)
+	for _, pool in HouseLookData.STAFF do
+		table.insert(drawn, pool)
+	end
+	for _, pool in { StreetLookData.PEDESTRIANS, StreetLookData.SHOPKEEPERS, StreetLookData.PERFORMERS } do
+		table.insert(drawn, pool)
+	end
+	for _, pool in drawn do
+		check(stadium[pool] == nil, "a stadium look stands in for a pool")
+		for _, l in pool do
+			check(stadium[l] == nil, `{stadium[l]}, a stadium look, is in a drawn pool`)
 		end
 	end
 end)

@@ -8,10 +8,10 @@
 -- looks, ClubberLookData, HouseLookData, StreetLookData and CelebLookData): no name taken, one name and kind per
 -- catalogue id, and no two looks sharing face picture, hair and skin.
 --
--- It is not a run_suites suite yet: its command line joins this header when SeoulLookData.luau lands, so the default
--- run never counts it as passing or skipped while the module is absent. Until then run it by hand from the repo root
--- with luau on studio/club/tests/seoullooks.luau; without the module it prints a FAIL line saying so and exits with
--- an error. It prints one line per test and ends with the totals; it exits with an error when a test fails.
+-- Run from the repo root:
+--     luau studio/club/tests/seoullooks.luau
+-- Without the module it prints a FAIL line saying so and exits with an error. It prints one line per test and ends with
+-- the totals; it exits with an error when a test fails.
 local LookChecks = require("./LookChecks")
 local LookRules = require("../../npc/tests/lookrules")
 local Garments = require("../../npc/Garments")
