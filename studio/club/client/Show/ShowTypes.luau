@@ -30,6 +30,7 @@ export type SceneId = ShowNames.SceneId
 export type Recovery = ShowNames.Recovery
 export type LayerOp = ShowNames.LayerOp
 export type Reason = ShowNames.Reason
+export type CueKind = ShowNames.CueKind
 
 -- a point or direction in the manifest's frame, or a linear RGB colour in [0, 1] per channel
 export type Vec3 = { x: number, y: number, z: number }
@@ -165,8 +166,9 @@ export type ScoreCue = {
 }
 
 -- a track's show score, fixed per track (I05) and identified by the analysis, venue, preset and compiler versions
--- plus the seed (I09). fallback is nil for a planned score; set, every cue is BASELINE because the plan failed for
--- that reason (A18: the fallback terminates).
+-- plus the seed (I09). Its cues cover the track's beats from the first knot to the last, in order, with no gap or
+-- overlap (ScenePlan.compile). fallback is nil for a planned score; set, every cue is BASELINE because the plan failed
+-- for that reason (A18: the fallback terminates).
 export type ShowScore = {
 	trackKey: string,
 	seed: number,
@@ -222,8 +224,9 @@ export type BaselineSource = (fixtureId: string, songTime: number, beat: number)
 -- [0, 1] comes from the track analysis (its band curve, else its sections' energy); unknown energy is 0, calm (I08).
 -- energySmooth (seconds) smooths the energy so spread and speed never jump. A fixture listed in alternates scans
 -- that zone instead for the first alternateDuty share of each alternatePeriod (seconds), the switch blended over
--- alternateBlend seconds. limitSpread (nil means true) lowers the spread, with reason Downgraded, where the path would
--- pass the head's rate caps at the speed share; false never lowers it and leaves the whole path to the renderer's caps.
+-- alternateBlend seconds. limitSpread (nil means false) false never lowers the spread and leaves the whole path to the
+-- renderer's caps; true lowers it, with reason Downgraded, where the path would pass the head's rate caps at the speed
+-- share.
 -- speedScale (nil means 1) in (0, 1] scales the speed share, a share of the fixture's Limits, when the venue's everyday
 -- scan caps sit below those limits (ECLIPSE: today's head caps over its moment caps).
 export type BaselineScan = {
