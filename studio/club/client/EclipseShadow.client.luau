@@ -12,8 +12,12 @@
 -- the intents with aim, each world aim point that isn't finite or lies beyond Kit.ClubLife.Show.Throw of its head
 -- (badAim), and the largest share of a head's pan or tilt rate cap one frame's step used (maxRate). A seek (the
 -- position more than a beat off its run), a track change or a pause drops the poses steps are measured from.
--- Every Kit.ClubLife.Show.ShadowLogGap seconds of playing it prints one summary line, and it warns a failed step at
--- most once per ShadowLogGap.
+-- At start it compiles every Show/TrackData track's Show (EclipseShow's prepare, in pcall, sorted by key, one track
+-- per task.wait()) off the frame handler, so no compile lands in RenderStepped; until its track is prepared a frame
+-- of a TrackData track steps nothing and counts nothing, and a track whose prepare raised (warned once) counts as
+-- skipped. A track without TrackData compiles on its first frame with a known TimeLength.
+-- Every Kit.ClubLife.Show.ShadowLogGap seconds of playing it prints one summary line, with the track's analysis
+-- source (EclipseShow.Source), and it warns a failed step at most once per ShadowLogGap.
 -- Lifetime: its connections are in one Scope (DalbitShared.Scope), cleaned when the script is destroyed.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitClub.EclipseShadow. Mirror of
 -- studio/club/client/EclipseShadow.client.luau in the project folder.
@@ -29,6 +33,7 @@ end
 local Plan = require("../DalbitShared/Plan")
 local Scope = require("../DalbitShared/Scope")
 local ShowTypes = require("./Show/ShowTypes")
+local TrackData = require("./Show/TrackData")
 local EclipseManifest = require("./EclipseManifest")
 local EclipseShow = require("./EclipseShow")
 local Stats = require("./EclipseShadowStats")
@@ -48,7 +53,8 @@ local SECONDS_PER_MINUTE = 60
 local NO_SCENE = "none"
 -- the warn key of a step that raised
 local STEP_FAILED = "step"
-local LOG_FORMAT = "%s: track=%s t=%.1f frames=%d errors=%d skipped=%d aimed=%d/%d badAim=%d scene=%s maxRate=%.2f"
+local LOG_FORMAT =
+	"%s: track=%s source=%s t=%.1f frames=%d errors=%d skipped=%d aimed=%d/%d badAim=%d scene=%s maxRate=%.2f"
 
 local player = Players.LocalPlayer
 local building = workspace:WaitForChild(N.Place.Root):WaitForChild(N.Place.Building)
@@ -68,6 +74,7 @@ local built = EclipseShow.new({
 	manifest = EclipseManifest.build(Plan, Kit),
 	kit = Kit,
 	baselineSource = dark,
+	tracks = TrackData,
 	warn = warnLine,
 })
 if not built.ok then
@@ -136,6 +143,25 @@ local function tally(out: { FixtureIntent }, count: number, dt: number)
 	end
 end
 
+-- each TrackData track's warm-up: true once prepared (its Show or its refusal cached), false when prepare raised
+local warmed: { [string]: boolean } = {}
+
+local function warmUp()
+	local keys: { string } = {}
+	for key in TrackData do
+		table.insert(keys, key)
+	end
+	table.sort(keys)
+	for _, key in keys do
+		local ok, err = pcall(adapter.prepare, adapter, key)
+		warmed[key] = ok
+		if not ok then
+			warn(MODULE .. ": " .. key .. "'s show failed to compile, its frames are skipped: " .. tostring(err))
+		end
+		task.wait()
+	end
+end
+
 local lastTrack: string? = nil
 local lastPos = 0
 local sinceLog = 0
@@ -146,6 +172,7 @@ local function log(track: string, pos: number)
 		LOG_FORMAT,
 		MODULE,
 		track,
+		adapter:sourceOf(track),
 		pos,
 		stats.frames,
 		stats.errors,
@@ -184,6 +211,12 @@ local function onRender(dt: number)
 		lastTrack = nil
 		return
 	end
+	local ready = if adapter:sourceOf(track) == EclipseShow.Source.TrackData then warmed[track] else true
+	if ready == nil then
+		Stats.forget(stats)
+		lastTrack = nil
+		return
+	end
 	local pos = music.TimePosition
 	local bpm = Kit.ClubLife.Tempo[track]
 	local gap = if bpm ~= nil then SECONDS_PER_MINUTE / bpm else 0
@@ -191,14 +224,18 @@ local function onRender(dt: number)
 		Stats.forget(stats)
 	end
 	lastTrack, lastPos = track, pos
-	local ok, out, count, reason = pcall(adapter.step, adapter, track, pos, music.TimeLength, comfort)
-	if not ok then
-		stats.errors += 1
-		warnEvery(STEP_FAILED, "the core's step failed: " .. tostring(out))
-	elseif reason ~= nil then
-		stats.skipped += 1
+	if ready then
+		local ok, out, count, reason = pcall(adapter.step, adapter, track, pos, music.TimeLength, comfort)
+		if not ok then
+			stats.errors += 1
+			warnEvery(STEP_FAILED, "the core's step failed: " .. tostring(out))
+		elseif reason ~= nil then
+			stats.skipped += 1
+		else
+			tally(out, count, dt)
+		end
 	else
-		tally(out, count, dt)
+		stats.skipped += 1
 	end
 	sinceLog += dt
 	if sinceLog >= Show.ShadowLogGap then
@@ -206,6 +243,7 @@ local function onRender(dt: number)
 		log(track, pos)
 	end
 end
+task.defer(warmUp)
 scope:add(RunService.RenderStepped:Connect(onRender))
 
 -- destroyed (a script sync): its connections off
