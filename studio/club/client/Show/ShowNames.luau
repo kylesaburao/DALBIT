@@ -140,4 +140,7 @@ local REASON: {
 	}
 ShowNames.Reason = table.freeze(REASON)
 
+-- the contract's schema version: a Manifest's schemaVersion must equal it (docs/02: a breaking change raises it)
+ShowNames.SchemaVersion = 1
+
 return table.freeze(ShowNames)
