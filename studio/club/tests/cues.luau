@@ -6,14 +6,19 @@
 -- venues' lists), of b4's measured cue lists, the file names in their folder (the loudness logs, <key>.csv) and the
 -- Roblox stubs' host KitShim loads Kit behind. The playlist, below, is every show venue's tracks: each Kit.ShowVenues
 -- entry's club and hard sets (VenueLists.keys over Kit evaluated, ECLIPSE's first), so a stadium list built in code
--- reads as the place reads it. The test of the real maps fails when a Cues key is not on the
--- playlist, when a Kit string is not its track's "High confidence only (no builds)" string in cues.md, when an entry
--- doesn't read, or when its count is not that track's high-confidence rows other than builds. The test of the real
--- peaks and tempos fails when a map has no peak or over Kit.ClubLife.CuePeaks of them, or a peak off a drop, or when a
--- track's given Kit.ClubLife.Tempo (optional: a track without one uses its analysis's) is not two decimals inside
--- Kit.ClubLife.B2B.TempoRange, or unlike its cues.md section's "Tempo:" line. It warns (and passes) for a playlist
--- track with no map, whose cues come from its analysis (CueMaps) or, without one, the rig's loudness detector, for a
--- track with no log, and for a cues.md section or log of a key off the playlist;
+-- reads as the place reads it. Hand cue maps (Kit.ClubLife.Cues) and hand tempos (Kit.ClubLife.Tempo) are ECLIPSE's
+-- only (brief 41 answer 13): ECLIPSE's own tracks are its Kit.ShowVenues entry's club and hard sets
+-- (VenueNames.Default's venue alone through VenueLists.keys), and other venues' tracks run on their analysis. The test
+-- of the real maps fails when a Cues key is not one of ECLIPSE's tracks, when a Kit string is not its track's "High
+-- confidence only (no builds)" string in cues.md, when an entry doesn't read, or when its count is not that track's
+-- high-confidence rows other than builds. The test of the real peaks and tempos fails when a map has no peak or over
+-- Kit.ClubLife.CuePeaks of them, or a peak off a drop, or when a track's given Kit.ClubLife.Tempo (optional: a track
+-- without one uses its analysis's) is not one of ECLIPSE's tracks, is not two decimals inside
+-- Kit.ClubLife.B2B.TempoRange, or is unlike its cues.md section's "Tempo:" line. A test on synthetic venues checks that
+-- a map or tempo on another venue's track is reported. It warns (and passes) for an ECLIPSE track with no map, whose
+-- cues come from its analysis (CueMaps) or, without one, the rig's loudness detector (another venue's track with no map
+-- is expected and not warned), for a playlist track with no log, and for a cues.md section or log of a key off the
+-- playlist;
 -- each message points to docs/ops/adding-music.md. It prints one line per test, the warnings, and ends with the
 -- totals; it exits with an error when a test fails. The lead, the seek jump and the other maps are the tests' own
 -- (Kit.ClubLife.Client's shape, not its numbers), so the expectations don't move when Kit is tuned.
@@ -341,7 +346,8 @@ local GUIDE = "see docs/ops/adding-music.md"
 local warnings = {}
 
 -- the real data's sources: Kit's maps by key, every track a show venue plays (each venue's club and hard sets, the
--- event mode's, mixed into its normal nights) as one quoted list, and a track's cues.md section (from its heading to the next)
+-- event mode's, mixed into its normal nights) as one quoted list, ECLIPSE's own tracks as a set, and a track's cues.md
+-- section (from its heading to the next)
 -- the parsed cues match want's, each time within half a hundredth (the map's precision), kind and peak exactly
 local function sameCues(got, want, what: string)
 	truthy(#got == #want, what .. ": " .. #got .. " cues, want " .. #want)
@@ -383,27 +389,85 @@ test("encode: a peak flag off a drop is not written; cues parse would skip are l
 	truthy(map2 == "" and left2 == 0, "empty list: '" .. map2 .. "' / " .. left2)
 end)
 
-local function realMaps(): ({ [string]: string }, string)
-	truthy(kitSrc and cuesMd and cueFiles and stubsHostSrc,
-		"pass Kit, cues.md, the eclipse-cues folder's file names and the stubs' host as arguments (see the header)")
+-- ECLIPSE's own tracks as a set: its Kit.ShowVenues entry's club and hard sets (VenueLists.keys over that venue alone).
+-- Hand cue maps and tempos are ECLIPSE's only; other venues' tracks run on their analysis (brief 41 answer 13).
+local function eclipseKeys(venues, playlists, party): { [string]: boolean }
+	local default = VenueNames.Default
+	truthy(venues[default] ~= nil, "no Kit.ShowVenues entry " .. default .. " (VenueNames.Default)")
+	local set = {}
+	for _, key in VenueLists.keys({ [default] = venues[default] }, playlists, party, default) do
+		set[key] = true
+	end
+	return set
+end
+
+-- the problems for hand data off ECLIPSE's lists: each key of `hand` (Kit.ClubLife.Cues or Kit.ClubLife.Tempo, named
+-- by `what`) not in `own` (eclipseKeys), sorted so the message reads the same each run
+local function offEclipse(hand: { [string]: string }, own: { [string]: boolean }, what: string): { string }
+	local problems = {}
+	for key in hand do
+		if own[key] == nil then
+			local why = "%s: in %s but not on %s's lists (hand cue maps and tempos are %s's only; other venues' tracks "
+				.. "run on their analysis)"
+			table.insert(problems, string.format(why, key, what, VenueNames.Default, VenueNames.Default))
+		end
+	end
+	table.sort(problems)
+	return problems
+end
+
+local function realMaps(): ({ [string]: string }, string, { [string]: boolean })
+	truthy(
+		kitSrc and cuesMd and cueFiles and stubsHostSrc,
+		"pass Kit, cues.md, the eclipse-cues folder's file names and the stubs' host as arguments (see the header)"
+	)
 	local block = string.match(kitSrc, "\nKit%.ClubLife%.Cues = {\n(.-)\n}")
 	truthy(block, "no Kit.ClubLife.Cues table in Kit")
 	local kit = {}
-	for key, map in string.gmatch(block, "(%w+) = \"([^\"]*)\"") do
+	for key, map in string.gmatch(block, '(%w+) = "([^"]*)"') do
 		kit[key] = map
 	end
 	local Kit = KitShim(kitSrc, stubsHostSrc)
 	local keys = VenueLists.keys(Kit.ShowVenues, Kit.Sound.Playlists, Kit.Sound.Party, VenueNames.Default)
-	return kit, "\"" .. table.concat(keys, "\", \"") .. "\""
+	return kit,
+		'"' .. table.concat(keys, '", "') .. '"',
+		eclipseKeys(Kit.ShowVenues, Kit.Sound.Playlists, Kit.Sound.Party)
 end
+
+test(
+	"hand data off ECLIPSE's lists: a cue map or tempo on another venue's track is reported, ECLIPSE's are not",
+	function()
+		local default = VenueNames.Default
+		local venues = {
+			[default] = { Id = default, Lists = { Club = "Own", Hard = "OwnHard" } },
+			other = { Id = "other", Lists = { Club = "Other", Hard = "OtherHard" } },
+		}
+		local playlists = { Own = { "e1", "e2" }, Other = { "o1", "e1" } }
+		local party = { OwnHard = { "h1" }, OtherHard = { "o2" } }
+		local own = eclipseKeys(venues, playlists, party)
+		truthy(own.e1 and own.e2 and own.h1 and own.o1 == nil and own.o2 == nil, "ECLIPSE's set is not its two lists")
+		local cues = offEclipse({ e1 = MAP, h1 = MAP, o1 = MAP }, own, "Kit.ClubLife.Cues")
+		truthy(
+			#cues == 1 and string.find(cues[1], "^o1: in Kit%.ClubLife%.Cues but not on ") ~= nil,
+			"cue maps: " .. table.concat(cues, "|")
+		)
+		local tempo = offEclipse({ e2 = "120.00", o2 = "128.00", stray = "100.00" }, own, "Kit.ClubLife.Tempo")
+		truthy(
+			#tempo == 2
+				and string.find(tempo[1], "^o2: in Kit%.ClubLife%.Tempo") ~= nil
+				and string.find(tempo[2], "^stray: in Kit%.ClubLife%.Tempo") ~= nil,
+			"tempos: " .. table.concat(tempo, "|")
+		)
+	end
+)
 
 local function section(key: string): string?
 	return string.match(cuesMd, "\n### " .. key .. "\n(.-)\n##") or string.match(cuesMd, "\n### " .. key .. "\n(.*)$")
 end
 
-test("the real maps: each Kit string is cues.md's high-confidence string, every entry read, every key on the playlist",
+test("the real maps: each Kit string is cues.md's high-confidence string, every entry read, every key ECLIPSE's",
 	function()
-	local kit, playlist = realMaps()
+	local kit, playlist, own = realMaps()
 	local files, onList, problems = {}, {}, {}
 	for name in string.gmatch(cueFiles, "[^\n]+") do
 		files[name] = true
@@ -419,6 +483,9 @@ test("the real maps: each Kit string is cues.md's high-confidence string, every 
 		end
 		local map = kit[key]
 		if not map or map == "" then
+			if own[key] == nil then
+				continue -- another venue's track runs on its analysis: no hand map is expected
+			end
 			table.insert(warnings, key .. ": no cue map in Kit.ClubLife.Cues; its cues come from its analysis, else the "
 				.. "loudness detector, until mapped; " .. GUIDE)
 			continue
@@ -447,11 +514,8 @@ test("the real maps: each Kit string is cues.md's high-confidence string, every 
 		end
 		print(string.format("      %s: %d cues", key, #cues))
 	end
-	for key in kit do
-		if not onList[key] then
-			problem(key .. ": in Kit.ClubLife.Cues but not on any show venue's lists (remove its "
-				.. "map, or add the track to a list)")
-		end
+	for _, text in offEclipse(kit, own, "Kit.ClubLife.Cues") do
+		problem(text)
 	end
 	for key in string.gmatch(cuesMd, "\n### (%w+)\n") do
 		if not onList[key] then
@@ -479,7 +543,7 @@ end)
 
 test("the real peaks and tempos: 1 to CuePeaks peaks a map, each a drop; every track's Tempo in range, as cues.md's",
 	function()
-	local kit, playlist = realMaps()
+	local kit, playlist, own = realMaps()
 	local most = tonumber(string.match(kitSrc, "\nKit%.ClubLife%.CuePeaks = (%d+)"))
 	truthy(most, "no Kit.ClubLife.CuePeaks in Kit")
 	local lo, hi = string.match(kitSrc, "\n%s*TempoRange = { ([%d%.]+), ([%d%.]+) }")
@@ -491,9 +555,8 @@ test("the real peaks and tempos: 1 to CuePeaks peaks a map, each a drop; every t
 	for key, bpm in string.gmatch(block, "(%w+) = ([%d%.]+),") do
 		tempo[key] = bpm
 	end
-	local problems, onList = {}, {}
+	local problems = {}
 	for key in string.gmatch(playlist, "\"(%w+)\"") do
-		onList[key] = true
 		local map = kit[key]
 		if map and map ~= "" then
 			local peaks = 0
@@ -526,10 +589,8 @@ test("the real peaks and tempos: 1 to CuePeaks peaks a map, each a drop; every t
 		end
 		print(string.format("      %s: %s BPM", key, bpm))
 	end
-	for key in tempo do
-		if not onList[key] then
-			table.insert(problems, key .. ": in Kit.ClubLife.Tempo but not on any show venue's lists")
-		end
+	for _, text in offEclipse(tempo, own, "Kit.ClubLife.Tempo") do
+		table.insert(problems, text)
 	end
 	truthy(#problems == 0, table.concat(problems, "; ") .. "; " .. GUIDE)
 end)
