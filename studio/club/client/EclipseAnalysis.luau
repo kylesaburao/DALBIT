@@ -22,7 +22,7 @@
 --     inside a drop starts a new drop section, as it restarts the drop today; a break or a build cue that moves a
 --     build's start starts a new build; a second break or a burst RaveSection leaves out (one in a break) continues
 --     the section it falls in. drop -> Drop (energy Peak when RaveSection's peak is set, else Drop), build -> Build,
---     break -> Breakdown, main (only before the first drop or break) -> Intro (energy Main). Boundaries sit at the
+--     break -> Breakdown, main (only before the first drop or break) -> Main (energy Main). Boundaries sit at the
 --     cues' own times, so a section's beats may be fractional.
 --   - unknowns (I08): curves are all nil with missing[curve] = Reason.Unknown. A track with no map has one Unknown
 --     section with nil energy (calm), confidence EclipseAnalysis.NoConfidence and Reason.Unknown, and the analysis's
@@ -190,7 +190,7 @@ local function asSection(sec: RaveSection.Section, startBeat: number, endBeat: n
 	elseif sec.section == N.BREAK then
 		return known(startBeat, endBeat, ShowNames.SectionLabel.Breakdown, e.Break, cfg)
 	elseif sec.section == N.MAIN then
-		return known(startBeat, endBeat, ShowNames.SectionLabel.Intro, e.Main, cfg)
+		return known(startBeat, endBeat, ShowNames.SectionLabel.Main, e.Main, cfg)
 	end
 	return unknownSection(startBeat, endBeat)
 end

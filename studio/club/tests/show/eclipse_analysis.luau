@@ -108,7 +108,7 @@ local function expected(cues: { ClubRave.Cue }, pos: number, beatLen: number): (
 	elseif sec.section == ClubRave.BREAK then
 		return ShowNames.SectionLabel.Breakdown, e.Break
 	end
-	return ShowNames.SectionLabel.Intro, e.Main
+	return ShowNames.SectionLabel.Main, e.Main
 end
 
 local function checkLabelAt(a: TrackAnalysis, cues: { ClubRave.Cue }, pos: number, beatLen: number, anchor: number)
@@ -294,7 +294,7 @@ test(HARD .. ": the sections' order, labels and energy", function()
 	-- 118.10 break; each drop's build its RampBeats before it, cut short by the break before it (the first restarts
 	-- on the 8.30 break: RaveSection's build runs from the break)
 	local want = {
-		{ L.Intro, E.Main },
+		{ L.Main, E.Main },
 		{ L.Build, E.Build },
 		{ L.Build, E.Build },
 		{ L.Drop, E.Drop },
