@@ -14,8 +14,8 @@ acting on it.
 
 | Place | placeId | Studio id | Rojo | Checkout | Builder |
 |---|---|---|---|---|---|
-| TestPlace5 | 87187194299516 | 0a1a61f2-26f7-40bf-9c1c-1180cac66bc0 | 34877 | ../k-bbq-roblox-testplace5 (detached at old main d1810dcc) | s1 |
-| TestPlace6 | 108603495422362 | bdf2dd81-b003-48cf-8848-e17c777e0f07 | 34878 | ../k-bbq-roblox-testplace6 (detached at main 1738abb5) | s4 |
+| TestPlace5 | 87187194299516 | 0a1a61f2-26f7-40bf-9c1c-1180cac66bc0 | 34877 | ../k-bbq-roblox-testplace5 (detached at seoul-s1 2620bf6c) | s1 |
+| TestPlace6 | 108603495422362 | bdf2dd81-b003-48cf-8848-e17c777e0f07 | 34878 | ../k-bbq-roblox-testplace6 (detached at s4-trial 119edae6) | s4 |
 | TestPlace7 | 111075347620240 | (find by placeId) | 34879 | ../k-bbq-roblox-testplace7 (detached at seoul-s2 b99dbdf9) | s2 |
 
 The main director serves both and alone moves their checkouts: send it the sha, which must descend from the HEAD
@@ -31,7 +31,8 @@ HttpEnabled. TestPlace5 has no skyline (no Workspace.DalbitContext).
   main 0f1f1a82): the stadium shell (floor, finned drum, concourse, entrances and exits, DJ platform).
 - s3 (offline): production compounds and pylons, the rig, the fixtures as data, SeoulManifest, the Kit.ShowVenues
   entry (after b1's venue contract merges), the sound zone's points, and the crowd and DJ data for b4.
-- s4 (TestPlace6): the three towers, megaframes, lobbies, sky floors and bars.
+- s4 (TestPlace6; replaced at 400k tokens, the new s4 is addressed by its agent id, its file main 0604c9e0): the
+  three towers; iteration 2 after the draft image is being designed (brief 42 answers 69 onward), megaframes, lobbies, sky floors and bars.
 - s5 (offline): the two technical levels and the fitted back-of-house.
 
 Each keeps `docs/builders/sN.md`. They may run up to eight subagents each. Their replacement starts at 400k
