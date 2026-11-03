@@ -7252,6 +7252,37 @@ for name, energy in Kit.ClubLife.Show.Energy do
 	assert(energy >= 0 and energy <= 1, "Kit.ClubLife.Show.Energy." .. name .. ": not 0..1")
 end
 assert(Kit.ClubLife.Show.Energy.Peak > Kit.ClubLife.Show.Energy.Drop, "Kit.ClubLife.Show.Energy.Peak: not over Drop")
+-- The club's shared beat (brief 41 item 20; studio/club/client/ClubBeat.luau): each switch true hands its consumer's
+-- musical timing to the show's canonical beat and semantic events, false keeps today's timing at once. Shake: the
+-- camera shake (ClubShake). Djs: DjGear and DjPlan on the clients and the DJs' deck dances on the server. Dancers: the
+-- NPC crowd's dance grid (ClubDance, DanceCrowd), DanceBounce and players' own dances (DancePlay). Npcs: the server's
+-- drop signal (the hype DJ's jumps, the moments, the glowstick throws) and the B2B's phrase grid. No Build constructor
+-- reads these.
+Kit.ClubLife.ShowBeat = table.freeze({
+	Shake = true,
+	Djs = true,
+	Dancers = true,
+	Npcs = true,
+	-- the energy change (0..1) that makes a semantic energy event: about a fifth of the scale, so a track's sections
+	-- (a break, the groove, a drop) each land in their own step and a bar's wobble stays inside one
+	EnergyStep = 0.2,
+	-- seconds a semantic event may fire late and still fire: two of the crowd's ticks, so one late server tick still
+	-- fires its drop
+	MaxLate = 2 * Kit.ClubLife.Tick,
+})
+assert(
+	Kit.ClubLife.ShowBeat.EnergyStep > 0 and Kit.ClubLife.ShowBeat.EnergyStep <= 1,
+	"Kit.ClubLife.ShowBeat.EnergyStep: not in (0, 1]"
+)
+assert(
+	Kit.ClubLife.ShowBeat.MaxLate >= Kit.ClubLife.Tick,
+	"Kit.ClubLife.ShowBeat.MaxLate: under one tick, so a tick may skip an event"
+)
+-- the switches for the clients (ClubLife publishes Client's entries as ReplicatedStorage.ClubLife attributes)
+Kit.ClubLife.Client.ShowBeatShake = Kit.ClubLife.ShowBeat.Shake
+Kit.ClubLife.Client.ShowBeatDjs = Kit.ClubLife.ShowBeat.Djs
+Kit.ClubLife.Client.ShowBeatDancers = Kit.ClubLife.ShowBeat.Dancers
+Kit.ClubLife.Client.ShowBeatNpcs = Kit.ClubLife.ShowBeat.Npcs
 
 -- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
 -- lobbies' doors, one dispatch per bank (studio/lifts/Dispatch.luau), run by ServerScriptService.DalbitLifts (Lifts,
