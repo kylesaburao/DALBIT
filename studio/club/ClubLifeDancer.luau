@@ -1,18 +1,28 @@
 --!strict
 -- The club's dancers (ClubLife): the pit's Dancers' dance -> sit -> dance cycle and the VIP floor's VipDancers' endless
--- dancing, each in its own area (npc.area). State in ClubLifeState (S.eventOn, S.clubDance); spots and seats through
+-- dancing, each in its own area (npc.area). State in the venue's ClubLifeState (S.eventOn, S.clubDance), S first in
+-- every call; spots and seats through
 -- ClubLifeSpots; the stint's per-tick decision is ClubLifeStint's.
 --
---   ClubLifeDancer.dancerLoop(npc, dancing, first)
+--   ClubLifeDancer.dancerLoop(S, npc, dancing, first)
 --       -- a pit dancer for ever (no sitting during the club event): dancing (or seated when not), first the time left
 --       -- in the state it starts in; it dances DanceTime at a free spot, walks to a free seat (goSit) and sits SitTime,
 --       -- then walks back to a free spot (goDance); with no spot to be had it waits BlockedTime where it stands
---   ClubLifeDancer.vipLoop(npc)
+--   ClubLifeDancer.vipLoop(S, npc)
 --       -- a VIP floor dancer dances for ever: stint after stint on its spot, drifting over the floor's spots, never
 --       -- sitting; one with no spot (pushed off and its spot taken) waits where it stands, then walks to another
---   ClubLifeDancer.danceTrack(npc) -> (action, name)
+--   ClubLifeDancer.walkIn(S, npc)       -- a pit dancer just in by the lift front: to a free spot, then dancerLoop's cycle
+--   ClubLifeDancer.extraLoop(S, npc)
+--       -- a crowd level's extra dancer (ClubLifeExtras', on the pit's spots): dances stint after stint like a VIP
+--       -- floor dancer, never sitting, until it is leaving (npc.leaving), then gives up its spot
+--   ClubLifeDancer.staying(S, npc) -> boolean
+--       -- whether npc stays in the club: not leaving (npc.leaving), and, for the fixed cast (npc.castKind, the pit's
+--       -- and the VIP floor's), while the crowd level wants it (S.castOn: not Off). A dancer no longer staying ends its
+--       -- stint or its sit at the next Tick and walks out by the lift front (ClubLifeExit.leave), turning back if it is
+--       -- wanted again before it is gone
+--   ClubLifeDancer.danceTrack(S, npc) -> (action, name)
 --       -- npc's next move from ClubDance, at its tempo, beat and hype (a DJ's too), and the track and name playing
---   ClubLifeDancer.throwOnDrop(payload)
+--   ClubLifeDancer.throwOnDrop(S, payload)
 --       -- the drop signal's listener for the glowstick throw: on a peak, ClubThrowConfig.NpcThrows' draw of the pit's
 --       -- dancers holding sticks (ClubThrowRules.npcCount) each throw one through ClubThrow.throwFrom, toward the pit's
 --       -- centre turned up to NpcSpread either way and rising by NpcLift (ClubThrowRules.aimToward)
@@ -29,13 +39,15 @@
 -- Mirror of studio/club/ClubLifeDancer.luau in the project folder.
 local D = require("./ClubLifeDeps")
 local N = require("./ClubLifeNames")
-local S = require("./ClubLifeState")
+local State = require("./ClubLifeState")
 local Geo = require("./ClubLifeGeo")
 local Spots = require("./ClubLifeSpots")
 local Stint = require("./ClubLifeStint")
 local ClubThrow = require("./ClubThrow")
 local ThrowConfig = require("./ClubThrowConfig")
 local ThrowRules = require("./ClubThrowRules")
+
+local Exit = require("./ClubLifeExit")
 
 local Kit, NpcBody, NpcWalk, Claims, SeatGroups, GlassHold =
 	D.Kit, D.NpcBody, D.NpcWalk, D.Claims, D.SeatGroups, D.GlassHold
@@ -53,18 +65,24 @@ if GLASS_PRIORITY == nil then
 	warn("ClubLifeDancer: Kit.Bars.GlassHold.Priority names no AnimationPriority: the dancers hold no glass up")
 end
 
+type S = State.State
+
 local ClubLifeDancer = {}
 
-function ClubLifeDancer.danceTrack(npc: S.Npc): (AnimationTrack?, string?)
+function ClubLifeDancer.staying(S: S, npc: State.Npc): boolean
+	return npc.leaving ~= true and (npc.castKind == nil or S.castOn)
+end
+local staying = ClubLifeDancer.staying
+
+function ClubLifeDancer.danceTrack(S: S, npc: State.Npc): (AnimationTrack?, string?)
 	S.clubDance:play(npc)
 	return npc.action, if npc.club ~= nil then npc.club.name else nil
 end
-local danceTrack = ClubLifeDancer.danceTrack
 
 -- a drink in hand while dancing (6b2, decision 22; GlassHold, Kit.Bars.GlassHold): npc's glass arm on while `dancing`
 -- with a glass in its hand (its HeldKind Kit.Bars.HeldKind, as the champagne tower's pour gives one), else off; its
 -- holder made the first time
-local function glassArm(npc: S.Npc, dancing: boolean)
+local function glassArm(npc: State.Npc, dancing: boolean)
 	local G = Kit.Bars.GlassHold
 	if npc.glass == nil then
 		npc.glass = GlassHold.new(function()
@@ -78,93 +96,93 @@ local function glassArm(npc: S.Npc, dancing: boolean)
 	npc.glass.sync(GlassHold.wants(dancing, true, held, Kit.Bars.HeldKind), G.Fade)
 end
 
-local function driftGap(): number
+local function driftGap(S: S): number
 	return os.clock() + S.rng:NextNumber(C.DriftGap[1], C.DriftGap[2])
 end
 
-local function moveGap(now: number): number
+local function moveGap(S: S, now: number): number
 	return now + S.rng:NextNumber(C.MoveChange[1], C.MoveChange[2])
 end
 
 -- off its spot further than a shuffle will do: stop dancing, walk back on the navmesh (NpcWalk.walkBack, set onto the
 -- spot only when stuck, the reason warned), dance again
-local function walkBack(npc: S.Npc, goal: Vector3)
+local function walkBack(S: S, npc: State.Npc, goal: Vector3)
 	NpcBody.setAction(npc, nil)
 	local arrived, why = NpcWalk.walkBack(npc, goal, C.SpotReach, npc.align.CFrame.Rotation)
 	if not arrived then
 		warn("ClubLifeDancer: " .. tostring(npc.name) .. " set onto its spot: " .. tostring(why))
 	end
-	danceTrack(npc)
+	ClubLifeDancer.danceTrack(S, npc)
 end
 
 -- a drift falls due: a free spot DriftReach from goal, given up for, faced and walked to; none: a fresh gap
-local function drift(npc: S.Npc, st: Stint.Stint, now: number, goal: Vector3)
+local function drift(S: S, npc: State.Npc, st: Stint.Stint, now: number, goal: Vector3)
 	local spots, key = npc.area.spots, npc.area.key
-	local i = Spots.freeSpot(npc, goal)
+	local i = Spots.freeSpot(S, npc, goal)
 	if i ~= nil then
 		Claims.release(key(npc.spot), npc)
 		npc.spot = i
-		npc.align.CFrame = Spots.danceFacing(spots[i]).Rotation
+		npc.align.CFrame = Spots.danceFacing(S, spots[i]).Rotation
 		Stint.moving(st, now)
 		npc.humanoid:MoveTo(spots[i])
 	else
-		st.nextDrift = driftGap()
+		st.nextDrift = driftGap(S)
 	end
 end
 
 -- what the stint's answer says
-local function act(npc: S.Npc, st: Stint.Stint, action: string, now: number, goal: Vector3)
+local function act(S: S, npc: State.Npc, st: Stint.Stint, action: string, now: number, goal: Vector3)
 	local h: Humanoid = npc.humanoid
 	if action == ACTION.WalkBack or action == ACTION.Timeout then
-		walkBack(npc, goal)
-		st.nextDrift = driftGap()
+		walkBack(S, npc, goal)
+		st.nextDrift = driftGap(S)
 	elseif action == ACTION.Arrive then
 		h:MoveTo(npc.root.Position)
-		st.nextDrift = driftGap()
+		st.nextDrift = driftGap(S)
 	elseif action == ACTION.Steer or action == ACTION.Shuffle then
 		h:MoveTo(goal)
 	elseif action == ACTION.Held then
 		if now >= st.nextDrift then
-			st.nextDrift = driftGap()
+			st.nextDrift = driftGap(S)
 		end
 	elseif action == ACTION.Drift then
-		drift(npc, st, now, goal)
+		drift(S, npc, st, now, goal)
 	end
 end
 
 -- one Tick of a stint
-local function stintTick(npc: S.Npc, st: Stint.Stint)
+local function stintTick(S: S, npc: State.Npc, st: Stint.Stint)
 	local now = os.clock()
 	if Stint.hold(st, S.eventOn) then
 		st.stop = math.max(st.stop, now + S.rng:NextNumber(C.StartMin, C.DanceTime[2]))
 	end
 	if now >= st.nextMove then
-		danceTrack(npc)
-		st.nextMove = moveGap(now)
+		ClubLifeDancer.danceTrack(S, npc)
+		st.nextMove = moveGap(S, now)
 	end
 	local goal = npc.area.spots[npc.spot]
 	local off = (flat(npc.root.Position) - flat(goal)).Magnitude
-	act(npc, st, Stint.step(st, now, off, S.clubDance:held(npc), C), now, goal)
+	act(S, npc, st, Stint.step(st, now, off, S.clubDance:held(npc), C), now, goal)
 	NpcBody.animate(npc)
 	glassArm(npc, true)
 end
 
 -- Dance on npc.spot for duration (the header's "A stint")
-local function dance(npc: S.Npc, duration: number)
+local function dance(S: S, npc: State.Npc, duration: number)
 	local h: Humanoid = npc.humanoid
 	NpcBody.hold(npc, false)
 	h.AutoRotate = false
 	h.WalkSpeed = C.DriftSpeed
-	npc.align.CFrame = Spots.danceFacing(npc.area.spots[npc.spot]).Rotation
+	npc.align.CFrame = Spots.danceFacing(S, npc.area.spots[npc.spot]).Rotation
 	npc.align.Enabled = true
-	danceTrack(npc)
+	ClubLifeDancer.danceTrack(S, npc)
 	S.clubDance:stint(npc)
 	local now = os.clock()
 	local stop = now + duration
-	local st = Stint.new(stop, moveGap(now), driftGap())
-	while Stint.running(st, os.clock(), S.eventOn) and npc.model.Parent ~= nil do
+	local st = Stint.new(stop, moveGap(S, now), driftGap(S))
+	while Stint.running(st, os.clock(), S.eventOn) and npc.model.Parent ~= nil and staying(S, npc) do
 		task.wait(C.Tick)
-		stintTick(npc, st)
+		stintTick(S, npc, st)
 	end
 	glassArm(npc, false)
 	h:MoveTo(npc.root.Position)
@@ -189,7 +207,7 @@ end
 
 -- the warning as goDance sets npc onto a spot: why, the last spot it walked to and where it stood before that walk,
 -- and that walk's step out of a pocket
-local function warnSetOnto(npc: S.Npc, why: string, from: Vector3, to: Vector3, fail: WalkFail?)
+local function warnSetOnto(npc: State.Npc, why: string, from: Vector3, to: Vector3, fail: WalkFail?)
 	warn(
 		string.format(
 			"ClubLifeDancer: %s set onto a dancing spot: %s (walked from %.0f,%.0f,%.0f to %.0f,%.0f,%.0f; %s)",
@@ -211,7 +229,7 @@ end
 -- pocket before its first plan (NpcWalk.walkTo) and walks quiet: the walk-failure line is warned once, after the last
 -- try (NpcWalk.reportFail, with the tries made and whether any stepped out), so a walk a later try recovers warns
 -- nothing.
-local function goDance(npc: S.Npc): boolean
+local function goDance(S: S, npc: State.Npc): boolean
 	if npc.humanoid.SeatPart ~= nil then
 		Spots.standUp(npc)
 	end
@@ -221,7 +239,7 @@ local function goDance(npc: S.Npc): boolean
 	local fail = nil -- the last walk's Fail record (WalkFail.Fail, its type from NpcWalk.walkTo)
 	local tries, stepped = 0, false
 	for _ = 1, C.TargetTries do
-		local i = Spots.freeSpot(npc)
+		local i = Spots.freeSpot(S, npc)
 		if i == nil then
 			break
 		end
@@ -241,7 +259,7 @@ local function goDance(npc: S.Npc): boolean
 	if to ~= nil then
 		NpcWalk.reportFail(npc, to, false, why, fail, tries, stepped)
 	end
-	local i = Spots.freeSpot(npc)
+	local i = Spots.freeSpot(S, npc)
 	if i == nil then
 		return false
 	end
@@ -249,13 +267,13 @@ local function goDance(npc: S.Npc): boolean
 	if why ~= nil and from ~= nil and to ~= nil then
 		warnSetOnto(npc, why, from, to, fail)
 	end
-	NpcWalk.setOnto(npc, spots[i], Spots.danceFacing(spots[i]).Rotation)
+	NpcWalk.setOnto(npc, spots[i], Spots.danceFacing(S, spots[i]).Rotation)
 	return true
 end
 
 -- the seat claimed, walk to its approach points (TargetTries of them; a bench seat's from its open end) and sit: true
 -- when seated; else the seat given up, whether a walk failed or it could not sit, and the last reason
-local function trySeat(npc: S.Npc, seat: Seat): (boolean, boolean, string?)
+local function trySeat(S: S, npc: State.Npc, seat: Seat): (boolean, boolean, string?)
 	Claims.claim(seat, npc)
 	npc.seat, npc.approach = seat, nil
 	local bench = SeatGroups.bench(seat, S.cfg, NpcWalk.approaches)
@@ -298,8 +316,8 @@ end
 -- club) and sit; true when seated. A bench seat with no near place to stand (SeatGroups.bench) is taken from its
 -- bench's open end and slid into (NpcWalk.slide), when no one sits on the way. Every try failing is said once, in plan
 -- coordinates.
-local function goSit(npc: S.Npc): boolean
-	local candidates = Spots.freeSeats()
+local function goSit(S: S, npc: State.Npc): boolean
+	local candidates = Spots.freeSeats(S)
 	local pos = npc.root.Position
 	table.sort(candidates, function(a, b)
 		return (a.Position - pos).Magnitude < (b.Position - pos).Magnitude
@@ -310,7 +328,7 @@ local function goSit(npc: S.Npc): boolean
 		tries += 1
 		local seat = table.remove(candidates, S.rng:NextInteger(1, math.min(C.SeatChoice, #candidates))) :: Seat
 		if Claims.isFree(seat) and seat.Occupant == nil then
-			local seated, failed, why = trySeat(npc, seat)
+			local seated, failed, why = trySeat(S, npc, seat)
 			if seated then
 				return true
 			elseif failed then
@@ -319,8 +337,8 @@ local function goSit(npc: S.Npc): boolean
 		end
 	end
 	if tries > 0 and lastSeat ~= nil then
-		local fx, fy = Geo.planOf(pos)
-		local tx, ty = Geo.planOf(lastSeat.Position)
+		local fx, fy = S.geo.planOf(pos)
+		local tx, ty = S.geo.planOf(lastSeat.Position)
 		warn(
 			string.format(
 				"ClubLifeDancer: %s could not reach a seat: %s (from %.0f, %.0f to %.0f, %.0f)",
@@ -339,9 +357,9 @@ end
 -- sit for duration, or until the club event starts; a bench seat is left the way it was taken: along the bench to its
 -- open end, when no one sits on the way; then it steps off the seat onto the floor, so the next path starts there
 -- (NpcWalk.stepOff)
-local function sit(npc: S.Npc, duration: number)
+local function sit(S: S, npc: State.Npc, duration: number)
 	local stop = os.clock() + duration
-	while os.clock() < stop and npc.humanoid.SeatPart ~= nil and not S.eventOn do
+	while os.clock() < stop and npc.humanoid.SeatPart ~= nil and not S.eventOn and staying(S, npc) do
 		task.wait(C.Tick)
 		NpcBody.animate(npc)
 	end
@@ -361,47 +379,93 @@ local function sit(npc: S.Npc, duration: number)
 	NpcBody.animate(npc)
 end
 
-function ClubLifeDancer.dancerLoop(npc: S.Npc, dancing: boolean, first: number?)
-	if not dancing then
-		sit(npc, first :: number)
-		first = nil
-		dancing = goDance(npc)
-	end
+-- out by the lift front (it is no longer staying): true once it is gone, false when it is back (wanted again), its
+-- seat and spot given up on the way
+local function gone(S: S, npc: State.Npc): boolean
+	return Exit.leave(S, npc, function(): boolean
+		return staying(S, npc)
+	end)
+end
+
+-- the pit dancer's cycle from dancing (on a spot) or not (no spot yet): dance, sit, dance again, while it stays
+local function cycle(S: S, npc: State.Npc, dancing: boolean, first: number?)
 	while npc.model.Parent ~= nil do
-		-- no spot to be had: wait where it stands, then try again
-		while not dancing and npc.model.Parent ~= nil do
-			task.wait(C.BlockedTime)
-			dancing = goDance(npc)
+		if not staying(S, npc) then
+			if gone(S, npc) then
+				return
+			end
+			dancing = false
 		end
-		dance(npc, if first ~= nil then first else S.rng:NextNumber(C.DanceTime[1], C.DanceTime[2]))
+		if not dancing then
+			-- no spot to be had, or back from the way out: wait where it stands, then try again
+			task.wait(C.BlockedTime)
+			dancing = goDance(S, npc)
+			continue
+		end
+		dance(S, npc, if first ~= nil then first else S.rng:NextNumber(C.DanceTime[1], C.DanceTime[2]))
 		first = nil
 		Spots.release(npc)
-		if not S.eventOn and goSit(npc) then
-			sit(npc, S.rng:NextNumber(C.SitTime[1], C.SitTime[2]))
+		if not S.eventOn and staying(S, npc) and goSit(S, npc) then
+			sit(S, npc, S.rng:NextNumber(C.SitTime[1], C.SitTime[2]))
 		end
-		dancing = goDance(npc)
+		dancing = staying(S, npc) and goDance(S, npc)
 	end
 end
 
-function ClubLifeDancer.vipLoop(npc: S.Npc)
+function ClubLifeDancer.dancerLoop(S: S, npc: State.Npc, dancing: boolean, first: number?)
+	if not dancing then
+		sit(S, npc, first :: number)
+		first = nil
+		dancing = staying(S, npc) and goDance(S, npc)
+	end
+	cycle(S, npc, dancing, first)
+end
+
+function ClubLifeDancer.walkIn(S: S, npc: State.Npc)
+	cycle(S, npc, goDance(S, npc), nil)
+end
+
+function ClubLifeDancer.vipLoop(S: S, npc: State.Npc)
 	while npc.model.Parent ~= nil do
+		if not staying(S, npc) then
+			Spots.release(npc)
+			S.vipDancing -= 1
+			if gone(S, npc) then
+				return
+			end
+			S.vipDancing += 1
+		end
 		if npc.spot ~= nil then
-			dance(npc, S.rng:NextNumber(C.DanceTime[1], C.DanceTime[2]))
+			dance(S, npc, S.rng:NextNumber(C.DanceTime[1], C.DanceTime[2]))
 		else
 			task.wait(C.BlockedTime)
-			goDance(npc)
+			goDance(S, npc)
+		end
+	end
+	Spots.release(npc)
+end
+
+function ClubLifeDancer.extraLoop(S: S, npc: State.Npc)
+	while npc.model.Parent ~= nil and staying(S, npc) do
+		if npc.spot ~= nil then
+			dance(S, npc, S.rng:NextNumber(C.DanceTime[1], C.DanceTime[2]))
+		else
+			task.wait(C.BlockedTime)
+			if staying(S, npc) then
+				goDance(S, npc)
+			end
 		end
 	end
 	Spots.release(npc)
 end
 
 -- the pit's dancers holding sticks now
-local function stickHolders(): { S.Npc }
+local function stickHolders(S: S): { State.Npc }
 	local holders = {}
 	for _, npc in S.npcs do
 		local model = npc.model
 		if
-			npc.area == Geo.pitArea
+			npc.area == S.geo.pitArea
 			and model ~= nil
 			and model.Parent ~= nil
 			and model:FindFirstChild(C.StickName) ~= nil
@@ -412,7 +476,7 @@ local function stickHolders(): { S.Npc }
 	return holders
 end
 
-function ClubLifeDancer.throwOnDrop(payload: unknown)
+function ClubLifeDancer.throwOnDrop(S: S, payload: unknown)
 	-- a payload with no cue table is warned by ClubLifeMusic.onDrop, which hears the same signal
 	if type(payload) ~= "table" then
 		return
@@ -421,14 +485,14 @@ function ClubLifeDancer.throwOnDrop(payload: unknown)
 	if cue.peak ~= true then
 		return
 	end
-	local holders = stickHolders()
+	local holders = stickHolders(S)
 	local function draw(min: number, max: number): number
 		return S.rng:NextInteger(min, max)
 	end
 	local n = ThrowRules.npcCount(#holders, ThrowConfig.NpcThrows.min, ThrowConfig.NpcThrows.max, draw)
-	local centre = Geo.pitCenter
+	local centre = S.geo.pitCenter
 	for _ = 1, n do
-		local npc = table.remove(holders, S.rng:NextInteger(1, #holders)) :: S.Npc
+		local npc = table.remove(holders, S.rng:NextInteger(1, #holders)) :: State.Npc
 		local at = npc.root.Position
 		local angle = S.rng:NextNumber(-ThrowConfig.NpcSpread, ThrowConfig.NpcSpread)
 		local x, y, z = ThrowRules.aimToward(at.X, at.Z, centre.X, centre.Z, angle, ThrowConfig.NpcLift)

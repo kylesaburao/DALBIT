@@ -5575,9 +5575,10 @@ Kit.ClubLife = {
 	DjReactGap = { 4, 10 },     -- seconds between Hina's chances to react
 	DjReactChance = 0.3,        -- the chance she reacts at each one
 	-- the club event (phase 5q, brief 18 §5 item 3): ServerStorage.<folder> carries the boolean attribute `event`, set
-	-- by the staff's event mode, and the number attribute `count`, the event-only dancers alive (the Life script's,
-	-- which brings them in by lift as house parties do); agreed with b3. Dancers is a fixed cast at every crowd level
-	-- (the club's share of a level is the house's ECLIPSE parties); EventDancers (set below) doubles it for the event
+	-- by the staff's event mode, and the number attribute `count`, the Life script's event-only dancers alive (it
+	-- brings them in by lift as house parties do); agreed with b3. Dancers is the fixed cast, the Low crowd level's;
+	-- EventDancers (set below) doubles it at Full, and while Kit.ShowVenues.eclipse.Crowd.Runner is on the level's
+	-- event dancers are ClubLife's crowd runner's, not the Life script's
 	Event = { folder = "DalbitClub", event = "Event", count = "EventDancers" },
 	EventGap = { 3, 6 },        -- seconds between their parties' arrivals: a surge, under the house's ArrivalGap
 	EventItinerary = "Eclipse", -- their parties' itinerary (a Kit.Npc.Itineraries form): the club alone
@@ -5646,6 +5647,8 @@ Kit.displaySpacing(Kit.ClubLife.Client)
 Kit.ClubLife.SpotInset = Kit.ClubLife.AgentRadius + Kit.ClubLife.VoxelSize
 -- the event-only dancers while Event is true: as many again as the club's own, a full floor
 Kit.ClubLife.EventDancers = Kit.ClubLife.Dancers
+-- the share of the event dancers in the club at the Night crowd level (the user's answer 50: half)
+Kit.ClubLife.NightShare = 0.5
 -- the moves: Dances is every set's in MoveOrder; Mix.Hype is the hard row without its club share
 do
 	local CL = Kit.ClubLife
@@ -6140,7 +6143,6 @@ Kit.ClubLife.GuestSet = {
 	Ended = "GuestSetEnded",  -- the BindableEvent on ServerStorage.<Event.folder>, fired (starKey, played) as a set ends
 	RailMoves = { "FanCheer", "StarWave" }, -- Kit.Npc.Anim's (Kit.Celeb.Anim): a cheer and a wave to the booth
 	RailGap = Kit.ClubLife.B2B.LoungeGap, -- seconds between them: as often as an early DJ's lounge gestures
-	RailKey = "Rail:",        -- a rail spot's key in Claims: this with the spot's index
 }
 do
 	-- the hand-over point (Front, plan x, y on the lower floor): the B2B DJs' route's last navmesh point (B2B.route's,
@@ -7255,6 +7257,125 @@ for name, energy in Kit.ClubLife.Show.Energy do
 	assert(energy >= 0 and energy <= 1, "Kit.ClubLife.Show.Energy." .. name .. ": not 0..1")
 end
 assert(Kit.ClubLife.Show.Energy.Peak > Kit.ClubLife.Show.Energy.Drop, "Kit.ClubLife.Show.Energy.Peak: not over Drop")
+-- The club's shared beat (brief 41 item 20; studio/club/client/ClubBeat.luau): each switch true hands its consumer's
+-- musical timing to the show's canonical beat and semantic events, false keeps today's timing at once. Shake: the
+-- camera shake (ClubShake). Djs: DjGear and DjPlan on the clients and the DJs' deck dances on the server. Dancers: the
+-- NPC crowd's dance grid (ClubDance, DanceCrowd), DanceBounce and players' own dances (DancePlay). Npcs: the server's
+-- drop signal (the hype DJ's jumps, the moments, the glowstick throws) and the B2B's phrase grid. No Build constructor
+-- reads these.
+Kit.ClubLife.ShowBeat = table.freeze({
+	Shake = true,
+	Djs = true,
+	Dancers = true,
+	Npcs = true,
+	-- the energy change (0..1) that makes a semantic energy event: about a fifth of the scale, so a track's sections
+	-- (a break, the groove, a drop) each land in their own step and a bar's wobble stays inside one
+	EnergyStep = 0.2,
+	-- seconds a semantic event may fire late and still fire: two of the crowd's ticks, so one late server tick still
+	-- fires its drop
+	MaxLate = 2 * Kit.ClubLife.Tick,
+})
+assert(
+	Kit.ClubLife.ShowBeat.EnergyStep > 0 and Kit.ClubLife.ShowBeat.EnergyStep <= 1,
+	"Kit.ClubLife.ShowBeat.EnergyStep: not in (0, 1]"
+)
+assert(
+	Kit.ClubLife.ShowBeat.MaxLate >= Kit.ClubLife.Tick,
+	"Kit.ClubLife.ShowBeat.MaxLate: under one tick, so a tick may skip an event"
+)
+-- the switches for the clients (ClubLife publishes Client's entries as ReplicatedStorage.ClubLife attributes)
+Kit.ClubLife.Client.ShowBeatShake = Kit.ClubLife.ShowBeat.Shake
+Kit.ClubLife.Client.ShowBeatDjs = Kit.ClubLife.ShowBeat.Djs
+Kit.ClubLife.Client.ShowBeatDancers = Kit.ClubLife.ShowBeat.Dancers
+Kit.ClubLife.Client.ShowBeatNpcs = Kit.ClubLife.ShowBeat.Npcs
+-- the semantic params for the clients' sources (ClubBeatPlace)
+Kit.ClubLife.Client.ShowBeatEnergyStep = Kit.ClubLife.ShowBeat.EnergyStep
+Kit.ClubLife.Client.ShowBeatMaxLate = Kit.ClubLife.ShowBeat.MaxLate
+-- The show venues (brief 41 item 21, docs/detail-notes/show-control/venues.md section 1): every venue the show rig runs
+-- in, by venue id (lower case, stable for the venue's life). Each entry: Id (the key again), Zone (its music zone, a
+-- Kit.Sound.Zones and Kit.Sound.Playlists key), Lists (its club set's Kit.Sound.Playlists key and its hard set's
+-- Kit.Sound.Party key), Manifest (the name of its pure manifest builder module in ReplicatedStorage.DalbitClub), Show
+-- and Rave (its show and rig values). ECLIPSE's Show and Rave are the tables Kit.ClubLife.Show and Kit.ClubLife.Rave
+-- (one table, two names), so every reader of those keeps working. Each venue's id is written here once, its single
+-- definition in Kit: Kit can't require studio/club/client/VenueNames.luau, and the venues test
+-- (studio/club/tests/show/venues.luau) checks that VenueNames.Default is ECLIPSE's key. The beat consumers' values
+-- are Beat (ECLIPSE's: the table Kit.ClubLife.ShowBeat, one table, two names). No Build constructor reads this table.
+-- The server crowd's fields (brief 41 item 21, brief 42 answer 39 item 8, b4's venue crowd fields):
+--   Names    -- the venue's own instance and attribute names: Crowd (the Workspace folder of its bodies), Event (its
+--            -- event folder in ServerStorage with its event and count attributes), InVenue (the LocalPlayer attribute
+--            -- true inside it). Its client values' Configuration in ReplicatedStorage is ClubNames.Inst.ClubLife for
+--            -- ECLIPSE (the name every client reads; Kit can't require ClubNames), Config for any other venue
+--   Crowd    -- Runner (true: the venue's crowd follows its level, Kit.ShowCrowd's Level_<id>, through a VenueCrowd
+--            -- runner; false: ECLIPSE's fixed cast at every level), Counts { Low, Night, Full } (the dancers at each
+--            -- level; Off is none), ArriveRate and LeaveRate (dancers a second through its entrances and exits), Looks
+--            -- (its look data module's name, a ClubLifeNames.Looks entry: the dancers wear its CROWD_LOOKS),
+--            -- StartDancing (the share dancing at start), Shake { Club, Pit, Rim } (the camera shake's strengths and
+--            -- falloff)
+--   Djs      -- Count (the booth's DJs in the event), Rotation { Kind (ShowVenueRotation), Every (phrases, or
+--            -- ShowVenueRotation.Track) }, DropMove (the hype DJs' move on each drop, one of Kit.ClubLife.Dances),
+--            -- Runner (true: a VenueDjs runner for the counter kind; false: ECLIPSE's B2B), and for the counter kind
+--            -- Lane and Step (DjRotation's walk round the ring: the lane's offset from the stands' radius, negative
+--            -- toward the centre, and the longest step, studs) and Cast { Headliner, Hype } (look names in its
+--            -- Crowd.Looks module's DJ_LOOKS). ECLIPSE's cast is ClubLooks' (its Dj look and ClubLooks.B2B), so its
+--            -- entry has no Cast
+--   Geometry -- for a venue other than ECLIPSE: its plan's module in ServerStorage.DalbitContext (Plan) and the
+--            -- path to its crowd geometry in it (Path: Counters, Approach, Floor, Entrances, Exits, Zone), and Base
+--            -- (optional: the path to the plan's own height, added to every z; absent when its z are Kit.world's);
+--            -- ECLIPSE's comes from Plan and Kit.ClubLife (ClubLifeGeo)
+--   Vip      -- the VIP floor (optional): Dancers, Max, EventDancers, Preferred
+--   GuestSet -- the visiting DJ's set (optional): Kit.ClubLife.GuestSet
+-- ECLIPSE's levels (the user's answer 50): Off empties the club's dancers, Low is the fixed cast (Dancers), Night the
+-- cast and NightShare of the event dancers (rounded down), Full the cast and every event dancer (EventDancers). While
+-- its Crowd.Runner is on, its event dancers are the runner's (by the lift front, in EventLooks' looks) and the house
+-- life brings none to the pit (Kit.Npc.ClubExtrasRunner).
+Kit.ShowVenueRotation = table.freeze({ Handover = "handover", Counter = "counter", Track = "track" })
+do
+	local CL = Kit.ClubLife
+	Kit.ShowVenues = table.freeze({
+		eclipse = table.freeze({
+			Id = "eclipse",
+			Zone = CL.SoundZone,
+			Lists = table.freeze({ Club = CL.SoundZone, Hard = CL.SoundZone }),
+			Manifest = "EclipseManifest",
+			Show = CL.Show,
+			Rave = CL.Rave,
+			Beat = CL.ShowBeat,
+			Names = table.freeze({ Crowd = CL.CrowdFolder, Event = CL.Event, InVenue = CL.Client.InClubAttribute }),
+			Crowd = table.freeze({
+				Runner = true,
+				Counts = table.freeze({
+					Low = CL.Dancers,
+					Night = CL.Dancers + math.floor(CL.EventDancers * CL.NightShare),
+					Full = CL.Dancers + CL.EventDancers,
+				}),
+				ArriveRate = 0.25, -- slow, out of the one service lift, so they never bunch at its door
+				LeaveRate = 0.5,
+				Looks = "EventLooks",
+				StartDancing = CL.StartDancing,
+				Shake = table.freeze({ Club = CL.Client.ShakeClub, Pit = CL.Client.ShakePit, Rim = CL.Client.ShakeRim }),
+			}),
+			Djs = table.freeze({
+				Count = CL.B2B.Djs,
+				Rotation = table.freeze({ Kind = Kit.ShowVenueRotation.Handover, Every = CL.B2B.HandoverPhrases }),
+				DropMove = CL.B2B.DropMove,
+				Runner = false,
+			}),
+			Vip = table.freeze({
+				Dancers = CL.VipDancers,
+				Max = CL.VipMax,
+				EventDancers = CL.VipEventDancers,
+				Preferred = CL.VipPreferred,
+			}),
+			GuestSet = CL.GuestSet,
+		}),
+	})
+end
+-- the show venue ECLIPSE is (Kit.ShowVenues' key), for the house's NPC scripts, which can't reach VenueNames: the
+-- venue part of the Claims keys of ECLIPSE's dancing spots (ClubSpots.claimKey: "<venue>:<kind>:<index>")
+Kit.ClubLife.Venue = Kit.ShowVenues.eclipse.Id
+-- a rail spot's key in Claims: this with the spot's index, ClubSpots.railKey's prefix for ECLIPSE (the guest test,
+-- studio/club/tests/guest.luau, checks the two agree)
+Kit.ClubLife.GuestSet.RailKey = Kit.ClubLife.Venue .. ":Rail:"
 
 -- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
 -- lobbies' doors, one dispatch per bank (studio/lifts/Dispatch.luau), run by ServerScriptService.DalbitLifts (Lifts,
@@ -9550,6 +9671,9 @@ Kit.Npc.DanceSpeed = Kit.ClubLife.DanceSpeed
 -- the club event: its attributes and its event-only dancers, which the Life script brings in as house parties
 Kit.Npc.Event = Kit.ClubLife.Event
 Kit.Npc.EventDancers = Kit.ClubLife.EventDancers
+-- ECLIPSE's crowd runner brings the pit's event dancers (Kit.ShowVenues.eclipse.Crowd.Runner): while it is on the Life
+-- script brings none (LifeController), the VIP floor's VipEventDancers still its own
+Kit.Npc.ClubExtrasRunner = Kit.ShowVenues.eclipse.Crowd.Runner
 Kit.Npc.EventGap = Kit.ClubLife.EventGap
 Kit.Npc.EventItinerary = Kit.ClubLife.EventItinerary
 Kit.Npc.VipEventDancers = Kit.ClubLife.VipEventDancers
@@ -13210,7 +13334,7 @@ do
 		end
 	end
 	assert(#at > 0, "Kit.Celeb.ClubStands: no standing place on the VIP ledge")
-	Kit.Celeb.ClubStands = { at = at, key = "VipStand:" }
+	Kit.Celeb.ClubStands = { at = at, key = Kit.ClubLife.Venue .. ":VipStand:" }
 end
 -- UNBROKEN's signal red, the one reference the fans' lightsticks, the LIGHTSTICK SODA's stirrer (builder2's) and the
 -- members' accents read (brief 23 answer 9), so one change switches them all
