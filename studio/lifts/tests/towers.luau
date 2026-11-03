@@ -379,7 +379,7 @@ local CONFIG: { [string]: any } = {
 	N_GUST_SKY = 151,
 }
 local NAMES: LiftRead.FloorNames =
-	{ Floors = "Floors", Towers = "Towers", Number = "N_", Tower = "Tower_", Separator = "," }
+	{ Floors = "Floors", Towers = "Towers", Ground = "Ground", Number = "N_", Tower = "Tower_", Separator = "," }
 local function cfg(name: string): any
 	return CONFIG[name]
 end

@@ -139,7 +139,7 @@
 --
 -- To the clients (ReplicatedStorage.DalbitLifts; the cars stream, so their state is not on their models):
 --   Config (Configuration): Floors (Moonlight's live floor keys, lowest first, comma-separated), N_<key>, Ko_<key>,
---     En_<key> per floor; Towers, Tower_<bank> and each tower floor's N_, Ko_, En_ and Fig_ (LiftConfig's); LeafTag, DisplayTag, CallTag, PlayerAttribute, RideFar, HeldAttribute, HeldTag, HeldPulse,
+--     En_<key> per floor; Towers, Tower_<bank> and each tower floor's N_, Ko_, En_ and Fig_ (LiftConfig's); GroundN (the street's counter number); LeafTag, DisplayTag, CallTag, PlayerAttribute, RideFar, HeldAttribute, HeldTag, HeldPulse,
 --     InvertStates, LoadQuiet, LoadQuietMost; every Kit.Lifts.Hud and Kit.Lifts.Rumble entry; HeldOff and HeldLit (the held strips' colours,
 --     Kit.Finish.LiftHeldOff and LiftHeldLit). The HUD's look is the house UI kit's (ReplicatedStorage.DalbitDisplay,
 --     Kit.Display).
