@@ -1,10 +1,13 @@
 --!strict
 -- Offline tests for the show core's head flash onsets (studio/club/client/Show/HeadOnsets.luau) on the tests' synthetic
 -- rig (rig.luau) and the catalogue's heads rows (specs.luau): for every pulsing envelope (soft_pulse, alternating,
--- paired_pulse, event_pulse, impact) and HAMMER without a spec, at a constant and a changing tempo and at the stock and
--- a slowed flash cap, every listed onset starts a pulse in show.evaluate (a hair after brighter than a hair before) and
--- every pulse start a frame scan finds is listed; non-pulsing scenes list none; reduced motion lists none and a lower
--- cap fewer; ids are deterministic, unique and sorted; and inside a cue no group's onsets come faster than the cap.
+-- paired_pulse, event_pulse, impact), HAMMER without a spec and MACHINE, with the default transition windows, at a
+-- constant and a changing tempo and at the stock and a slowed flash cap, every listed onset starts a pulse in
+-- show.evaluate (a fixture's pulse share, its intensity less its intensity with pulses held, larger a hair after than
+-- a hair before) and every pulse start a frame scan of the pulse shares finds is listed; MACHINE's move ceiling, a
+-- dark word and a freeze drop pulses, a crossfade keeps the fading ones, and no windows list at least as many;
+-- non-pulsing scenes list none; reduced motion lists none and a lower cap fewer; ids are deterministic, unique and
+-- sorted; and inside a cue no group's onsets come faster than the cap.
 -- Run from the repo root:
 --     luau studio/club/tests/show/headonsets.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -14,6 +17,8 @@ local ShowCore = require("../../client/Show/ShowCore")
 local BeatMap = require("../../client/Show/BeatMap")
 local HeadOnsets = require("../../client/Show/HeadOnsets")
 local Patterns = require("../../client/Show/Patterns")
+local Transitions = require("../../client/Show/Transitions")
+local Motion = require("../../client/Show/Motion")
 local Rig = require("./rig")
 local Specs = require("./specs")
 
@@ -34,8 +39,10 @@ local SLOW: ComfortPolicy = { flashMaxRate = 1, reduceMotion = false }
 local CALM: ComfortPolicy = { flashMaxRate = 3, reduceMotion = true }
 -- beats either side of an onset the frame is sampled at, well under every pulse width here
 local HAIR = 0.02
--- the least rise across a listed onset that counts as a pulse start
-local RISE = 1e-4
+-- the least rise in pulse share across a listed onset that counts as a pulse start (float error)
+local RISE = 1e-9
+-- the configs' calm share: reduced motion moves as full motion, so it differs from the frame by its pulses alone
+local FULL_MOTION = 1
 -- the frame scan's step in beats (under half the narrowest pulse width) and its rise tolerance
 local SCAN_STEP = 0.05
 local SCAN_TOLERANCE = 1e-9
@@ -48,6 +55,9 @@ local FAST_BEAT = 0.3
 local EVENT_STEP = 0.75
 -- the share of heads a partly lit scene lights
 local PARTIAL_SHARE = 0.25
+local WORD = ShowNames.Transition
+-- MACHINE's slow heads: the share of the rig's caps they move at
+local SLOW_HEADS = 0.2
 
 local passed, failed = 0, {}
 
@@ -95,6 +105,7 @@ end
 
 local function single(scene: SceneId): ShowConfig
 	local config = Rig.config({ scene })
+	config.calmShare = FULL_MOTION
 	config.fits[scene] = { energy = 0.65, fluidity = 0.5, rare = false }
 	if scene ~= SCENE.Hammer then
 		config.specs = { [scene] = Specs.spec(scene, Rig.PIT, Specs.rigMirror()) }
@@ -105,6 +116,7 @@ end
 -- each pulsing kind's config, by name
 local function pulsingConfigs(): { [string]: ShowConfig }
 	local hammerSpec = Rig.config({ SCENE.Hammer })
+	hammerSpec.calmShare = FULL_MOTION
 	hammerSpec.specs = { [SCENE.Hammer] = Specs.spec(SCENE.Hammer, Rig.PIT, Specs.rigMirror()) }
 	local alternating = single(SCENE.Fracture)
 	local specs = alternating.specs
@@ -132,6 +144,7 @@ local function pulsingConfigs(): { [string]: ShowConfig }
 		hammer = single(SCENE.Hammer),
 		alternating = alternating,
 		alternating_partial = partial,
+		machine = single(SCENE.Machine),
 	}
 end
 
@@ -155,16 +168,22 @@ local function cueAt(show: Show, beat: number): ShowTypes.ScoreCue?
 	return nil
 end
 
-local function frame(show: Show, t: number, comfort: ComfortPolicy, out: { FixtureIntent }): { FixtureIntent }
-	show.evaluate(t, comfort, out)
-	return out
+-- each fixture's pulse share at t: its intensity under comfort less its intensity with pulses held at floor (the
+-- configs' calm share is 1, so reduced motion changes nothing else)
+local function shares(show: Show, t: number, comfort: ComfortPolicy, out: { number })
+	local live, held = {}, {}
+	show.evaluate(t, comfort, live)
+	show.evaluate(t, { flashMaxRate = comfort.flashMaxRate, reduceMotion = true }, held)
+	for i, intent in live do
+		out[i] = intent.intensity - held[i].intensity
+	end
 end
 
--- every listed onset starts a pulse: some fixture a hair after is brighter than a hair before. An onset on the first
--- knot has no frame before it (the clock holds there), so it is skipped
+-- every listed onset starts a pulse: some fixture's pulse share a hair after is above its share a hair before. An
+-- onset on the first knot has no frame before it (the clock holds there), so it is skipped
 local function onsetsStartPulses(config: ShowConfig, show: Show, comfort: ComfortPolicy, what: string)
 	local map = mapOf(config)
-	local before, after = {}, {}
+	local before: { number }, after: { number } = {}, {}
 	for _, o in list(config, show, comfort) do
 		local beat = BeatMap.beatAt(map, o.time)
 		assert(beat ~= nil, "finite onset")
@@ -173,17 +192,17 @@ local function onsetsStartPulses(config: ShowConfig, show: Show, comfort: Comfor
 		end
 		local tb, ta = BeatMap.timeAt(map, beat - HAIR), BeatMap.timeAt(map, beat + HAIR)
 		assert(tb ~= nil and ta ~= nil, "hair times")
-		frame(show, tb, comfort, before)
-		frame(show, ta, comfort, after)
+		shares(show, tb, comfort, before)
+		shares(show, ta, comfort, after)
 		local rise = -math.huge
-		for i, intent in after do
-			rise = math.max(rise, intent.intensity - before[i].intensity)
+		for i, share in after do
+			rise = math.max(rise, share - before[i])
 		end
 		assert(rise > RISE, string.format("%s: %s starts a pulse (rise %g)", what, o.id, rise))
 	end
 end
 
--- every pulse start a scan of the frames finds (a rise after a step that didn't rise) is a listed onset
+-- every pulse start a scan of the frames finds (a pulse share that rises after a step that didn't) is listed
 local function pulsesAreListed(config: ShowConfig, show: Show, comfort: ComfortPolicy, what: string)
 	local map = mapOf(config)
 	local onsets = list(config, show, comfort)
@@ -192,18 +211,18 @@ local function pulsesAreListed(config: ShowConfig, show: Show, comfort: ComfortP
 		times[i] = o.time
 	end
 	local last = map.firstBeat + #map.times - 1
-	local prev2, prev1, cur = {}, {}, {}
+	local prev2: { number }, prev1: { number }, cur: { number } = {}, {}, {}
 	local t2, t1 = 0, 0
 	local steps = 0
 	local beat = map.firstBeat
 	while beat < last do
 		local t = BeatMap.timeAt(map, beat)
 		assert(t ~= nil, "scan time")
-		frame(show, t, comfort, cur)
+		shares(show, t, comfort, cur)
 		if steps >= 2 then
-			for i, intent in cur do
-				local rose = intent.intensity > prev1[i].intensity + SCAN_TOLERANCE
-				local flat = prev1[i].intensity <= prev2[i].intensity + SCAN_TOLERANCE
+			for i, share in cur do
+				local rose = share > prev1[i] + SCAN_TOLERANCE
+				local flat = prev1[i] <= prev2[i] + SCAN_TOLERANCE
 				if rose and flat then
 					local k = BeatMap.bisectRight(times, t + SCAN_TOLERANCE)
 					local found = k > 0 and times[k] >= t2 - SCAN_TOLERANCE
@@ -329,6 +348,102 @@ test("priorities rank impact over the pairs over events over soft pulses", funct
 	eq(first("impact_sectors"), p[ENVELOPE.Impact], "SUPERNOVA's onsets")
 	eq(first("hammer"), p[ENVELOPE.PairedPulse], "HAMMER takes paired_pulse's")
 	eq(first("soft_pulse"), p[ENVELOPE.SoftPulse], "BLOOM's onsets")
+end)
+
+-- the onsets' beats
+local function beatsOf(config: ShowConfig, onsets: { Onset }): { number }
+	local map = mapOf(config)
+	local out: { number } = {}
+	for i, o in onsets do
+		local beat = BeatMap.beatAt(map, o.time)
+		assert(beat ~= nil, "finite onset")
+		out[i] = beat
+	end
+	return out
+end
+
+test("MACHINE's move ceiling drops the pulses its moves cover", function()
+	local config = single(SCENE.Machine)
+	config.transitionBeats = 0
+	-- slow heads, so a step's move runs over several beats' pulses
+	for _, fixture in config.manifest.fixtures do
+		local limits = fixture.limits
+		if limits ~= nil then
+			fixture.limits = Motion.scaledLimits(limits, SLOW_HEADS)
+		end
+	end
+	local show = build(config)
+	local beats = beatsOf(config, list(config, show, NORMAL))
+	local listed: { [number]: boolean } = {}
+	for _, beat in beats do
+		listed[beat] = true
+	end
+	-- every head lit in two mirror groups taking turns: every beat of every cue has a group pulsing
+	local dropped = 0
+	for _, cue in show.score.cues do
+		for beat = cue.startBeat, cue.endBeat - 1 do
+			if not listed[beat] then
+				dropped += 1
+			end
+		end
+	end
+	assert(dropped > 0, "some pulses held at floor by a move")
+	assert(#beats > 0, "the rest listed")
+	onsetsStartPulses(config, show, NORMAL, "MACHINE without windows")
+	pulsesAreListed(config, show, NORMAL, "MACHINE without windows")
+end)
+
+-- BLOOM with both words set to word
+local function bloomWith(word: ShowTypes.Transition): ShowConfig
+	local config = single(SCENE.Bloom)
+	local specs = config.specs
+	assert(specs ~= nil, "bloom specs")
+	specs[SCENE.Bloom].entry = word
+	specs[SCENE.Bloom].exit = word
+	return config
+end
+
+-- how many onsets fall in the windows that end each cue but the last
+local function inWindows(config: ShowConfig, show: Show): number
+	local count = 0
+	local cues = show.score.cues
+	for _, beat in beatsOf(config, list(config, show, NORMAL)) do
+		for k = 1, #cues - 1 do
+			if beat >= cues[k].endBeat - Transitions.DEFAULT_BEATS and beat < cues[k].endBeat then
+				count += 1
+			end
+		end
+	end
+	return count
+end
+
+test("a dark window drops the outgoing cue's pulses, a crossfade fades them", function()
+	local dark, fade = bloomWith(WORD.BlackoutReveal), bloomWith(WORD.Crossfade)
+	local darkShow, fadeShow = build(dark), build(fade)
+	eq(inWindows(dark, darkShow), 0, "blackout_reveal lists none in its windows")
+	assert(inWindows(fade, fadeShow) > 0, "crossfade lists the fading pulses")
+	local freeze = bloomWith(WORD.Freeze)
+	eq(inWindows(freeze, build(freeze)), 0, "freeze holds the look")
+	local configs: { [string]: ShowConfig } = { dark = dark, fade = fade, freeze = freeze }
+	for name, config in configs do
+		local show = build(config)
+		onsetsStartPulses(config, show, NORMAL, name)
+		pulsesAreListed(config, show, NORMAL, name)
+	end
+end)
+
+test("no windows list at least as many onsets as the default windows", function()
+	local fewer = 0
+	for name, config in pulsingConfigs() do
+		local windowed = #list(config, build(config), NORMAL)
+		config.transitionBeats = 0
+		local bare = #list(config, build(config), NORMAL)
+		assert(bare >= windowed, string.format("%s: %d without windows, %d with", name, bare, windowed))
+		if bare > windowed then
+			fewer += 1
+		end
+	end
+	assert(fewer > 0, "some windows drop pulses")
 end)
 
 -- the group tags an id covers

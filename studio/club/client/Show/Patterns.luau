@@ -38,6 +38,7 @@
 --     on the odd ones, each a `pulse` of `width` beats between floor and peak. The combined pair flashes once per
 --     `every` beats, so `every` is the subdivision Comfort.subdivision returns.
 --   PairGroup: the frozen names of pairedPulse's two groups, A and B.
+--   PAIR_CYCLE: pairedPulse's cycle in subdivisions, 2: A on the even ones, B on the odd.
 -- Invalid parameters (a non-positive period, interval, every or tau; a width outside (0, every]; intensities outside
 -- 0 <= floor <= peak <= 1) raise an error naming the function, as the reference raises ValueError: they are
 -- configuration errors the adapter rejects when it builds a scene, so the per-frame path allocates no failure record.
@@ -66,6 +67,7 @@ local INTENSITY_MIN = 0
 local INTENSITY_MAX = 1
 -- a pair's two groups share one schedule of twice the subdivision, group B offset by one subdivision
 local PAIR_CYCLE = 2
+Patterns.PAIR_CYCLE = PAIR_CYCLE
 
 local function fail(name: string, what: string): never
 	error("Patterns." .. name .. ": " .. what, 3)
