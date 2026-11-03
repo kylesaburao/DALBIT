@@ -5,7 +5,8 @@
 -- same manifest always groups the same way, and the grouping comes from the whole manifest, never a streamed subset.
 --
 -- form(fixtures, grouping, zone, groups, mirror) -> Grouped. With n Aim fixtures, rank r in a grouping's order:
---   - all: one group, every u 0.5;
+--   - all: one group, u = (r - 0.5) / n in id order, so a slot-reading pattern still spreads the heads (IGNITION's
+--     fan); all and distributed form the same slots and differ only in the grouping they name;
 --   - distributed: one group, u = (r - 0.5) / n in id order;
 --   - mirror_pairs: Mirror.mirrorPairs across mirror (same Fixture.zoneId pairs only), as Hammer.groups does: group 1
 --     the left fixtures and the solos, in id order with u = (r - 0.5) / their count, group 2 the right fixtures with
@@ -112,12 +113,11 @@ local function result(asked: Grouping, formed: Grouping, slots: { GroupSlot }): 
 	return table.freeze({ asked = asked, grouping = formed, reason = reason, slots = table.freeze(slots) })
 end
 
--- one group, u by rank in the members' order (or 0.5 for all)
-local function single(fixtures: { Fixture }, ordered: { Member }, centred: boolean): { GroupSlot }
+-- one group, u by rank in the members' order
+local function single(fixtures: { Fixture }, ordered: { Member }): { GroupSlot }
 	local slots = blank(fixtures)
 	for r, m in ordered do
-		local u = if centred then CENTRE else (r - CENTRE) / #ordered
-		slots[m.index] = table.freeze({ group = 1, groupCount = 1, u = u })
+		slots[m.index] = table.freeze({ group = 1, groupCount = 1, u = (r - CENTRE) / #ordered })
 	end
 	return slots
 end
@@ -206,10 +206,8 @@ local function formed(
 	groups: number,
 	mirror: MirrorPlane?
 ): { GroupSlot }?
-	if grouping == GROUPING.All then
-		return single(fixtures, members(fixtures, noKey), true)
-	elseif grouping == GROUPING.Distributed then
-		return single(fixtures, members(fixtures, noKey), false)
+	if grouping == GROUPING.All or grouping == GROUPING.Distributed then
+		return single(fixtures, members(fixtures, noKey))
 	elseif grouping == GROUPING.MirrorPairs then
 		return if mirror ~= nil then mirrored(fixtures, mirror) else nil
 	elseif grouping == GROUPING.NeighborGroups then
@@ -248,7 +246,7 @@ function Groupings.form(
 		current = FALLBACK[current]
 	end
 	-- distributed always forms, so the chain above always returns
-	return result(grouping, GROUPING.Distributed, single(fixtures, members(fixtures, noKey), false))
+	return result(grouping, GROUPING.Distributed, single(fixtures, members(fixtures, noKey)))
 end
 
 -- how many of each group's members are lit: k dealt round the groups from first, one a round
