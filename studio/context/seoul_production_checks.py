@@ -216,7 +216,19 @@ def _check_risers(prod):
                "every riser's hatch inside its fence"),
         _every(comps, lambda c: not any(_overlap(c["Riser"], cab) for cab in c["Cabinets"]),
                "every riser's hatch clear of its cabinets"),
+        _every(comps, _access_faces_centre,
+               "every riser's access wall, its own -u (s5's ladder), faces its pad's centre"),
+        _every(comps, lambda c: all(_inside(_corners(cab), fences[c["Index"] - 1]) for cab in c["Cabinets"])
+               and not any(_overlap(a, b) for i, a in enumerate(c["Cabinets"]) for b in c["Cabinets"][i + 1:]),
+               "every cabinet inside its fence and clear of the others"),
     ]
+
+
+def _access_faces_centre(c):
+    """The riser's -u (its Yaw turned a half turn) points toward its pad's centre."""
+    r, pad = c["Riser"], c["Pad"]
+    ux, uy = _unit(r["Yaw"])
+    return -ux * (pad["C"][0] - r["C"][0]) - uy * (pad["C"][1] - r["C"][1]) > 0
 
 
 def _check_spots(ctx, prod):
