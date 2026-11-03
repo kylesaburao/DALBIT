@@ -4,7 +4,7 @@
 -- In a cue from beat b0:
 --   - the target is RingPath's ring of the spec's zone at angle u turns, u the fixture's GroupSlot.u (radial_sectors:
 --     its angle round the zone centre; a fallback grouping's rank still spreads the heads round the ring), and radius
---     share r = r0 + g dr (1 - cos psi) / 2 with psi = 2 pi (beat - b0) / periodBeats: r0 = spreadShare * INNER_SHARE,
+--     share r = r0 + g dr (1 - cos psi) / 2 with psi = 2 pi (beat - b0) / periodBeats: r0 = spreadShare * innerShare,
 --     r0 + dr = spreadShare, so the crown starts in, opens to spreadShare half a period later and closes again;
 --   - g is the breath's depth factor, min(motionScale, allowed). The radius derivative is the crown's whole motor
 --     demand (the angle holds): at prepare each Aim fixture's worst share of its caps along its own radial line is
@@ -15,15 +15,18 @@
 --     speed motionScale. Under comfort the breath is motionScale as deep; a breath the caps can't follow is shallower
 --     with reason Downgraded on every frame of the cue (I12). Depth 0 is a still crown at r0, which always fits;
 --   - speed is the frame's motionScale; pan and tilt are RingPath.aim's (Unreachable gives nil, never clamped).
+-- innerShare is the spec's extra breathing_inner_share (SceneExtras), the closed crown's radius as a share of the open
+-- one: default INNER_SHARE, in (0, 1), so the crown never closes onto one point and always breathes; valid checks it.
 -- The light is Envelopes' (soft_pulse, falling), never this module's.
 -- Returns its PatternFamily (SceneTypes), frozen. Pure: no Roblox API, no Kit; requires ShowTypes, ShowNames,
--- SceneTypes, PathRate, RingPath and Vec. ModuleScript at ReplicatedStorage.DalbitClub.Show.BreathingCrownFamily.
--- Mirror of studio/club/client/Show/BreathingCrownFamily.luau.
+-- SceneTypes, PathRate, RingPath, SceneExtras and Vec. ModuleScript at
+-- ReplicatedStorage.DalbitClub.Show.BreathingCrownFamily. Mirror of studio/club/client/Show/BreathingCrownFamily.luau.
 local ShowTypes = require("./ShowTypes")
 local ShowNames = require("./ShowNames")
 local SceneTypes = require("./SceneTypes")
 local PathRate = require("./PathRate")
 local RingPath = require("./RingPath")
+local SceneExtras = require("./SceneExtras")
 local Vec = require("./Vec")
 
 type SceneSpec = ShowTypes.SceneSpec
@@ -36,10 +39,11 @@ type CompiledCue = SceneTypes.CompiledCue
 type PreparedScene = SceneTypes.PreparedScene
 type PatternFamily = SceneTypes.PatternFamily
 type Ring = RingPath.Ring
+type ExtraDef = SceneExtras.ExtraDef
 
 local REASON = ShowNames.Reason
 local TAU = 2 * math.pi
--- the closed crown's radius as a share of the open one (spreadShare)
+-- the default of the closed crown's radius as a share of the open one (spreadShare)
 local INNER_SHARE = 0.5
 -- the rate check: breath depth levels, and points round one breath at each
 local LEVELS = 32
@@ -47,6 +51,16 @@ local SAMPLES = 96
 -- shares are in (0, 1]
 local SHARE_MIN = 0
 local SHARE_MAX = 1
+
+local INNER_SHARE_DEF = SceneExtras.def(
+	ShowNames.Extra.BreathingInnerShare,
+	INNER_SHARE,
+	SHARE_MIN,
+	SHARE_MAX,
+	SceneExtras.OPEN,
+	SceneExtras.OPEN
+)
+local EXTRAS: { ExtraDef } = table.freeze({ INNER_SHARE_DEF })
 
 local function positive(x: number): boolean
 	return Vec.finite(x) and x > 0
@@ -57,6 +71,7 @@ local function valid(spec: SceneSpec, zones: { [string]: Zone }): boolean
 		and positive(spec.periodBeats)
 		and spec.spreadShare > SHARE_MIN
 		and spec.spreadShare <= SHARE_MAX
+		and SceneExtras.valid(spec, EXTRAS)
 end
 
 -- the worst share of fixture f's caps round one breath of depth g along its line at angle turns
@@ -99,7 +114,7 @@ end
 local function prepare(scene: SceneContext): PreparedScene
 	local spec = scene.spec
 	local ring = RingPath.of(scene.zone)
-	local inner = spec.spreadShare * INNER_SHARE
+	local inner = spec.spreadShare * SceneExtras.value(spec, INNER_SHARE_DEF)
 	local depth = spec.spreadShare - inner
 	local shares = measure(scene, ring, inner, depth)
 	local slots = scene.grouped.slots

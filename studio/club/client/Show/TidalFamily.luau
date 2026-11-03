@@ -2,7 +2,8 @@
 -- The tidal pattern's PatternFamily (brief 41 item 15): a thin adapter over Tide, so a scene whose heads row is
 -- pattern tidal (TIDAL on spatial_banks, AFTERGLOW on distributed) runs as a spec. Each Aim fixture is prepared once
 -- per scene at its slot's u (Tide.prepare, its rate check at the beat map's shortest beat); each cue compiles to its
--- keyed direction and reversal interval (Tide.compile) and aims by Tide.aim. Tide shrinks the wave under comfort at
+-- keyed direction and reversal interval (Tide.compile) at the scene's shape (Tide.shape: the spec's extras, Tide's
+-- header) and aims by Tide.aim. valid is Tide.valid, extras included. Tide shrinks the wave under comfort at
 -- run time, so a cue compiles to the same aim at either motion scale.
 -- Returns its PatternFamily (SceneTypes), frozen. Pure: no Roblox API, no Kit; requires ShowTypes, ShowNames,
 -- SceneTypes and Tide. ModuleScript at ReplicatedStorage.DalbitClub.Show.TidalFamily. Mirror of
@@ -24,6 +25,7 @@ local REASON = ShowNames.Reason
 
 local function prepare(scene: SceneContext): PreparedScene
 	local spec = scene.spec
+	local shape = Tide.shape(spec)
 	local prepared: { [number]: TideFixture } = {}
 	for i, f in scene.fixtures do
 		if scene.aims[i] then
@@ -32,7 +34,7 @@ local function prepare(scene: SceneContext): PreparedScene
 		end
 	end
 	local function compile(cue: ScoreCue, _motionScale: number): CompiledCue
-		local tide = Tide.compile(cue.startBeat, cue.variationKey, spec.periodBeats)
+		local tide = Tide.compile(cue.startBeat, cue.variationKey, spec.periodBeats, shape)
 		return table.freeze({
 			aim = function(
 				index: number,
