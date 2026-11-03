@@ -1,11 +1,11 @@
 --!strict
 -- Offline tests for the mechanical_march pattern family (studio/club/client/Show/MechanicalMarchFamily.luau, over
--- StepMoves.luau) as MACHINE's heads row (scenectx.luau) on ECLIPSE's 12 heads (the real Plan and Kit) and on the
--- tests' rig cut to 1, 2 and 5 heads: deterministic and order-free; within the caps at full motion and the calm share
--- or flagged Downgraded; the march holds between steps, each move a tail of its step landing on the step's beat;
--- the targets inside the spread, mirror partners reflected, a small set of poses and every step a real step;
--- a move the caps can't fit downgraded to holding, never squeezed; any cue span (4 beats, the whole track); and
--- every Aim head aimed whatever the count. Prints an INFO line with ECLIPSE's longest move in beats. Run from the
+-- StepMoves.luau) as MACHINE's heads row (fixtures/scenespecs.luau through specs.luau) on ECLIPSE's 12 heads (the real
+-- Plan and Kit) and on the tests' rig cut to 1, 2 and 5 heads: deterministic and order-free; within the caps at full
+-- motion and the calm share or flagged Downgraded; the march holds between steps, each move a tail of its step landing
+-- on the step's beat; the targets inside the spread, mirror partners reflected, a small set of poses and every step a
+-- real step; a move the caps can't fit downgraded to holding, never squeezed; any cue span (4 beats, the whole track);
+-- and every Aim head aimed whatever the count. Prints an INFO line with ECLIPSE's longest move in beats. Run from the
 -- repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/march.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
@@ -17,6 +17,7 @@ local SceneTypes = require("../../client/Show/SceneTypes")
 local Aim = require("../../client/Show/Aim")
 local MechanicalMarchFamily = require("../../client/Show/MechanicalMarchFamily")
 local Ctx = require("./scenectx")
+local Specs = require("./specs")
 local Rig = require("./rig")
 local kitSrc, stubsHostSrc = ...
 local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
@@ -71,7 +72,7 @@ local calm = Kit.ClubLife.Show.CalmShare
 assert(type(calm) == "number", "Kit.ClubLife.Show.CalmShare")
 
 local function contextOf(venue: Venue): SceneContext
-	return Ctx.context(MACHINE, Ctx.spec(MACHINE, venue.zoneId, venue.mirror), venue.manifest, venue.map)
+	return Ctx.context(MACHINE, Specs.spec(MACHINE, venue.zoneId, venue.mirror), venue.manifest, venue.map)
 end
 
 local function compiled(venue: Venue, cue: ScoreCue, scale: number): (CompiledCue, SceneContext)
@@ -84,7 +85,7 @@ local function phrase(key: string): ScoreCue
 end
 
 local function steps(venue: Venue, cue: ScoreCue): ({ number }, { number })
-	return Ctx.steps(venue, cue, Ctx.ROWS[MACHINE].periodBeats)
+	return Ctx.steps(venue, cue, Specs.row(MACHINE).periodBeats)
 end
 
 local function sameFrames(a: { Frame }, b: { Frame }, what: string)
@@ -101,12 +102,12 @@ test("MACHINE forms mirror pairs on ECLIPSE and valid checks its fields", functi
 	local ctx = contextOf(eclipse)
 	eq(ctx.grouped.grouping, GROUPING.MirrorPairs, "grouping")
 	eq(ctx.grouped.reason, nil, "no downgrade")
-	local spec = Ctx.spec(MACHINE, eclipse.zoneId, eclipse.mirror)
+	local spec = Specs.spec(MACHINE, eclipse.zoneId, eclipse.mirror)
 	eq(MechanicalMarchFamily.valid(spec, eclipse.zones), true, "the row")
-	local zeroPeriod = Ctx.spec(MACHINE, eclipse.zoneId, eclipse.mirror)
+	local zeroPeriod = Specs.spec(MACHINE, eclipse.zoneId, eclipse.mirror)
 	zeroPeriod.periodBeats = 0
 	eq(MechanicalMarchFamily.valid(zeroPeriod, eclipse.zones), false, "period 0")
-	eq(MechanicalMarchFamily.valid(Ctx.spec(MACHINE, "nowhere", nil), eclipse.zones), false, "unknown zone")
+	eq(MechanicalMarchFamily.valid(Specs.spec(MACHINE, "nowhere", nil), eclipse.zones), false, "unknown zone")
 end)
 
 test("MACHINE is deterministic: two compiles agree, and the frame order doesn't matter", function()
@@ -157,7 +158,7 @@ test("MACHINE holds between steps; each move is a tail of its step landing on th
 		)
 	)
 	assert(full > 0, "no head moved")
-	assert(full <= Ctx.ROWS[MACHINE].periodBeats, "a move longer than its step")
+	assert(full <= Specs.row(MACHINE).periodBeats, "a move longer than its step")
 end)
 
 -- every aimed fixture's floor point at each step's first beat
@@ -187,7 +188,7 @@ test(
 	function()
 		local whole = Ctx.cue(MACHINE, 0, eclipse.map.firstBeat + #eclipse.map.times - 1, "march-whole")
 		local points, reasons, ctx = stepPoints(eclipse, whole, 1)
-		local z, s = ctx.zone, Ctx.KNOBS.spreadShare
+		local z, s = ctx.zone, Specs.KNOBS.spreadShare
 		local mirroredSteps, downgraded = 0, 0
 		for i, slot in ctx.grouped.slots do
 			local own = points[i]
@@ -271,7 +272,7 @@ test("a 4-beat cue is one held step; a whole-track cue steps throughout", functi
 			eq(#points[i] <= #times, true, "steps")
 		end
 	end
-	assert(#times > PHRASE / Ctx.ROWS[MACHINE].periodBeats, "the whole track has more steps than a phrase")
+	assert(#times > PHRASE / Specs.row(MACHINE).periodBeats, "the whole track has more steps than a phrase")
 end)
 
 test("1, 2 and 5 heads: every Aim head aims at every step, a solo included, and a lone head steps", function()
