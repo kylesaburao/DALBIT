@@ -93,7 +93,7 @@ local plan: SeoulShowPlan = {
 		y = -200,
 		z = -2000,
 		mPerStud = 0.3,
-		version = "6d7420d52c4e",
+		version = "70b64655c6bd",
 	},
 	Production = {
 		Names = {
@@ -586,7 +586,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1700,
 					y = -289.167,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 0,
 				Tilt = -90,
@@ -605,7 +605,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1711.639,
 					y = -288.404,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 7.5,
 				Tilt = -90,
@@ -624,7 +624,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1723.078,
 					y = -286.128,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 15,
 				Tilt = -90,
@@ -643,7 +643,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1734.123,
 					y = -282.379,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 22.5,
 				Tilt = -90,
@@ -662,7 +662,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1744.583,
 					y = -277.221,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 30,
 				Tilt = -90,
@@ -681,7 +681,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1754.281,
 					y = -270.741,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 37.5,
 				Tilt = -90,
@@ -700,7 +700,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1763.05,
 					y = -263.05,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 45,
 				Tilt = -90,
@@ -719,7 +719,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1770.741,
 					y = -254.281,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 52.5,
 				Tilt = -90,
@@ -738,7 +738,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1777.221,
 					y = -244.583,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 60,
 				Tilt = -90,
@@ -757,7 +757,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1782.379,
 					y = -234.123,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 67.5,
 				Tilt = -90,
@@ -776,7 +776,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1786.128,
 					y = -223.078,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 75,
 				Tilt = -90,
@@ -795,7 +795,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1788.404,
 					y = -211.639,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 82.5,
 				Tilt = -90,
@@ -814,7 +814,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1789.167,
 					y = -200,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 90,
 				Tilt = -90,
@@ -833,7 +833,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1788.404,
 					y = -188.361,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 97.5,
 				Tilt = -90,
@@ -852,7 +852,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1786.128,
 					y = -176.922,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 105,
 				Tilt = -90,
@@ -871,7 +871,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1782.379,
 					y = -165.877,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 112.5,
 				Tilt = -90,
@@ -890,7 +890,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1777.221,
 					y = -155.417,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 120,
 				Tilt = -90,
@@ -909,7 +909,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1770.741,
 					y = -145.719,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 127.5,
 				Tilt = -90,
@@ -928,7 +928,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1763.05,
 					y = -136.95,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 135,
 				Tilt = -90,
@@ -947,7 +947,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1754.281,
 					y = -129.259,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 142.5,
 				Tilt = -90,
@@ -966,7 +966,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1744.583,
 					y = -122.779,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 150,
 				Tilt = -90,
@@ -985,7 +985,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1734.123,
 					y = -117.621,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 157.5,
 				Tilt = -90,
@@ -1004,7 +1004,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1723.078,
 					y = -113.872,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 165,
 				Tilt = -90,
@@ -1023,7 +1023,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1711.639,
 					y = -111.596,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 172.5,
 				Tilt = -90,
@@ -1042,7 +1042,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1700,
 					y = -110.833,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 180,
 				Tilt = -90,
@@ -1061,7 +1061,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1688.361,
 					y = -111.596,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 187.5,
 				Tilt = -90,
@@ -1080,7 +1080,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1676.922,
 					y = -113.872,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 195,
 				Tilt = -90,
@@ -1099,7 +1099,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1665.877,
 					y = -117.621,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 202.5,
 				Tilt = -90,
@@ -1118,7 +1118,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1655.417,
 					y = -122.779,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 210,
 				Tilt = -90,
@@ -1137,7 +1137,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1645.719,
 					y = -129.259,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 217.5,
 				Tilt = -90,
@@ -1156,7 +1156,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1636.95,
 					y = -136.95,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 225,
 				Tilt = -90,
@@ -1175,7 +1175,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1629.259,
 					y = -145.719,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 232.5,
 				Tilt = -90,
@@ -1194,7 +1194,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1622.779,
 					y = -155.417,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 240,
 				Tilt = -90,
@@ -1213,7 +1213,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1617.621,
 					y = -165.877,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 247.5,
 				Tilt = -90,
@@ -1232,7 +1232,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1613.872,
 					y = -176.922,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 255,
 				Tilt = -90,
@@ -1251,7 +1251,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1611.596,
 					y = -188.361,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 262.5,
 				Tilt = -90,
@@ -1270,7 +1270,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1610.833,
 					y = -200,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 270,
 				Tilt = -90,
@@ -1289,7 +1289,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1611.596,
 					y = -211.639,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 277.5,
 				Tilt = -90,
@@ -1308,7 +1308,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1613.872,
 					y = -223.078,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 285,
 				Tilt = -90,
@@ -1327,7 +1327,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1617.621,
 					y = -234.123,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 292.5,
 				Tilt = -90,
@@ -1346,7 +1346,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1622.779,
 					y = -244.583,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 300,
 				Tilt = -90,
@@ -1365,7 +1365,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1629.259,
 					y = -254.281,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 307.5,
 				Tilt = -90,
@@ -1384,7 +1384,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1636.95,
 					y = -263.05,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 315,
 				Tilt = -90,
@@ -1403,7 +1403,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1645.719,
 					y = -270.741,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 322.5,
 				Tilt = -90,
@@ -1422,7 +1422,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1655.417,
 					y = -277.221,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 330,
 				Tilt = -90,
@@ -1441,7 +1441,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1665.877,
 					y = -282.379,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 337.5,
 				Tilt = -90,
@@ -1460,7 +1460,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1676.922,
 					y = -286.128,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 345,
 				Tilt = -90,
@@ -1479,7 +1479,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1688.361,
 					y = -288.404,
-					z = 103.167,
+					z = 102.842,
 				},
 				Yaw = 352.5,
 				Tilt = -90,
@@ -1802,7 +1802,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1700,
 					y = -252.75,
-					z = 104.833,
+					z = 104.611,
 				},
 				Yaw = 270,
 				Tilt = 0,
@@ -1821,7 +1821,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1726.375,
 					y = -245.683,
-					z = 104.833,
+					z = 104.611,
 				},
 				Yaw = 300,
 				Tilt = 0,
@@ -1840,7 +1840,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1745.683,
 					y = -226.375,
-					z = 104.833,
+					z = 104.611,
 				},
 				Yaw = 330,
 				Tilt = 0,
@@ -1859,7 +1859,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1752.75,
 					y = -200,
-					z = 104.833,
+					z = 104.611,
 				},
 				Yaw = 0,
 				Tilt = 0,
@@ -1878,7 +1878,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1745.683,
 					y = -173.625,
-					z = 104.833,
+					z = 104.611,
 				},
 				Yaw = 30,
 				Tilt = 0,
@@ -1897,7 +1897,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1726.375,
 					y = -154.317,
-					z = 104.833,
+					z = 104.611,
 				},
 				Yaw = 60,
 				Tilt = 0,
@@ -1916,7 +1916,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1700,
 					y = -147.25,
-					z = 104.833,
+					z = 104.611,
 				},
 				Yaw = 90,
 				Tilt = 0,
@@ -1935,7 +1935,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1673.625,
 					y = -154.317,
-					z = 104.833,
+					z = 104.611,
 				},
 				Yaw = 120,
 				Tilt = 0,
@@ -1954,7 +1954,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1654.317,
 					y = -173.625,
-					z = 104.833,
+					z = 104.611,
 				},
 				Yaw = 150,
 				Tilt = 0,
@@ -1973,7 +1973,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1647.25,
 					y = -200,
-					z = 104.833,
+					z = 104.611,
 				},
 				Yaw = 180,
 				Tilt = 0,
@@ -1992,7 +1992,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1654.317,
 					y = -226.375,
-					z = 104.833,
+					z = 104.611,
 				},
 				Yaw = 210,
 				Tilt = 0,
@@ -2011,7 +2011,7 @@ local plan: SeoulShowPlan = {
 				Position = {
 					x = 1673.625,
 					y = -245.683,
-					z = 104.833,
+					z = 104.611,
 				},
 				Yaw = 240,
 				Tilt = 0,
