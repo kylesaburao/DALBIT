@@ -24,7 +24,9 @@
 --     s^3, so a move takes 1/s as long and may downgrade); speed is the frame's motion scale. Aim is Hammer.aim's.
 -- The light is never the family's: the core runs the spec's envelope.
 -- Returns its PatternFamily (SceneTypes), frozen. Pure: no Roblox API, no Kit; requires ShowTypes, SceneTypes, Aim,
--- BeatMap, Hammer, KeyedRandom, StepMoves and Vec. ModuleScript at ReplicatedStorage.DalbitClub.Show.MechanicalMarchFamily. Mirror of studio/club/client/Show/MechanicalMarchFamily.luau.
+-- BeatMap, Hammer, KeyedRandom, StepMoves and Vec. ModuleScript at
+-- ReplicatedStorage.DalbitClub.Show.MechanicalMarchFamily. Mirror of
+-- studio/club/client/Show/MechanicalMarchFamily.luau.
 local ShowTypes = require("./ShowTypes")
 local SceneTypes = require("./SceneTypes")
 local Aim = require("./Aim")
