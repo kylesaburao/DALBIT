@@ -15,6 +15,7 @@ local PathRate = require("../../client/Show/PathRate")
 local BaselineScan = require("../../client/Show/BaselineScan")
 local Orbit = require("../../client/Show/Orbit")
 local Hammer = require("../../client/Show/Hammer")
+local KeyedRandom = require("../../client/Show/KeyedRandom")
 local Patterns = require("../../client/Show/Patterns")
 local Vec = require("../../client/Show/Vec")
 local Rig = require("./rig")
@@ -327,6 +328,27 @@ test("HAMMER holds fans and moves inside each hold, aimed at the mirrored fan", 
 		end
 	end
 	assert(checked > 0, "some pairs checked")
+	-- an A fixture's beam points at its fan slot within 1e-6
+	local pit = zones()[Rig.PIT]
+	local cue = hammerCue()
+	local aimedA = 0
+	for id, slot in grouped.value.slot do
+		local i = index[id]
+		for k, hold in plan.fixtures[i] do
+			if hold.reason == nil then
+				local a = 2 * math.pi * KeyedRandom.unit({ cue.variationKey, KeyedRandom.fromInt(k - 1) })
+				local s = config.hammer.spreadShare
+				local point = Vec.new(
+					pit.center.x + s * pit.halfExtents.x * slot * math.cos(a),
+					pit.center.y - pit.halfExtents.y,
+					pit.center.z + s * pit.halfExtents.z * slot * math.sin(a)
+				)
+				aimsAt(fixtures[i], hold.pan :: number, hold.tilt :: number, point, id .. " hold " .. k)
+				aimedA += 1
+			end
+		end
+	end
+	assert(aimedA > 0, "some A fixtures checked")
 end)
 
 test("HAMMER downgrades a move that can't fit instead of squeezing it (I12)", function()

@@ -74,19 +74,19 @@ function Rig.fixture(id: string, zoneId: string, radius: number, degrees: number
 	}
 end
 
-local HEADS = {
-	{ Rig.RING_OUTER, 0 },
-	{ Rig.RING_OUTER, 90 },
-	{ Rig.RING_OUTER, 180 },
-	{ Rig.RING_OUTER, 270 },
-	{ Rig.RING_INNER, 45 },
-	{ Rig.RING_INNER, 135 },
-	{ Rig.RING_INNER, 225 },
-	{ Rig.RING_INNER, 315 },
-	{ Rig.RING_OUTER, 22.5 },
-	{ Rig.RING_OUTER, 157.5 },
-	{ Rig.RING_OUTER, 202.5 },
-	{ Rig.RING_OUTER, 337.5 },
+local HEADS: { { ring: string, degrees: number } } = {
+	{ ring = Rig.RING_OUTER, degrees = 0 },
+	{ ring = Rig.RING_OUTER, degrees = 90 },
+	{ ring = Rig.RING_OUTER, degrees = 180 },
+	{ ring = Rig.RING_OUTER, degrees = 270 },
+	{ ring = Rig.RING_INNER, degrees = 45 },
+	{ ring = Rig.RING_INNER, degrees = 135 },
+	{ ring = Rig.RING_INNER, degrees = 225 },
+	{ ring = Rig.RING_INNER, degrees = 315 },
+	{ ring = Rig.RING_OUTER, degrees = 22.5 },
+	{ ring = Rig.RING_OUTER, degrees = 157.5 },
+	{ ring = Rig.RING_OUTER, degrees = 202.5 },
+	{ ring = Rig.RING_OUTER, degrees = 337.5 },
 }
 
 local function zone(id: string, x: number, y: number, z: number, hx: number, hy: number, hz: number): Zone
@@ -101,9 +101,9 @@ end
 function Rig.manifest(): Manifest
 	local fixtures: { Fixture } = {}
 	for i, head in HEADS do
-		local radius = if head[1] == Rig.RING_OUTER then Rig.OUTER else Rig.INNER
+		local radius = if head.ring == Rig.RING_OUTER then Rig.OUTER else Rig.INNER
 		local id = string.format("head-%02d", i)
-		table.insert(fixtures, Rig.fixture(id, head[1], radius, head[2], (i - 1) / #HEADS))
+		table.insert(fixtures, Rig.fixture(id, head.ring, radius, head.degrees, (i - 1) / #HEADS))
 	end
 	return {
 		schemaVersion = ShowNames.SchemaVersion,
