@@ -54,9 +54,8 @@ def recount(d, f):
             count += max(0, math.floor(math.sqrt(dx * dx + dy * dy) / d["mullionPitch"] + 0.5) - 1)
     j, z = 0, lobby
     while z < top:
-        count += n
         if not any(band["z0"] < z < band["z1"] for band in bands):
-            count += n
+            count += 2 * n
         touches = any(z < band["z1"] and z + step > band["z0"] for band in bands)
         if mix(d, f["seed"], j) < d["lit"] * d["hashMod"] and z + step < top and not touches:
             count += n * (1 + d["people"])

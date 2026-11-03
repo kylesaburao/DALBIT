@@ -35,7 +35,8 @@ GROUP = "skyscrapers"            # the archive's parent_group for the towers (Me
 HOUSE_PREFIX = "house"           # rows.md: a house-added object's sourceId is house.<archive group>.<role>.<nnn>
 HOUSE_DIGITS = 3                 # <nnn>: three digits, as the archive's own ids
 MIN_LEG = 1e-2                   # studs: a wedge side shorter than this is degenerate (the tables keep 3 places)
-UNIT_EPS = 1e-9                  # a vector shorter than this has no direction
+UNIT_EPS = 1e-3                  # studs: a vector shorter than this has no direction (survives the exported
+                                 # tables' 3-place rounding, so the Luau reads the same limit)
 UP = (0.0, 0.0, 1.0)             # plan +z, a member's default depth direction
 RIGHT_TOL = 1e-6                 # right_triangle: the legs' unit vectors' dot product at most this (square)
 
