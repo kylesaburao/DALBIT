@@ -503,6 +503,7 @@ function Eat.connect(
 		Grill = Grill,
 		TableItems = TableItems,
 		TableDetail = TableDetail,
+		Players = Players, -- EatHeldModel's LEFT-HANDED hold: the character's player
 	}
 	modules.Hand = require(shared:WaitForChild(MODULE.Hand)) :: HandT
 	local EatWorld = require("./EatWorld")
