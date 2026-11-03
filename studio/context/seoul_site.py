@@ -2,8 +2,16 @@
 """The Seoul 2100 site (brief 42, builder s1's section of seoul_plan.py): the plaza, the grounds and the district's side.
 
 Loaded by seoul_plan.py with runpy (never run on its own). It exposes the section protocol:
-    section(ctx) -> dict            SeoulPlan.Site: {District = district(ctx, profile)}, profile from district_plan.py
-    checks(ctx, tables) -> list     of (passed, message)
+    section(ctx) -> dict            SeoulPlan.Site: the site's design (seoul_landscape.tables: its part rows, Pieces,
+                                    PieceKinds, Lowest) and District = district(ctx, profile), profile from
+                                    district_plan.py
+    checks(ctx, tables) -> list     of (passed, message): the district block's, then seoul_landscape's
+The site's design is seoul_landscape.py (the plaza, the entry plaza, the exits, the grounds, the yard and the service
+heads). It is loaded at a run only, never at this module's top level (it loads district_plan.py, which loads this
+module through seoul_plan.district_interface), and it reads the district-facing values through landscape_district(),
+the adapter below: the District block, the boulevard's sidewalks (district_plan's ST), the truck ramp and s5's other
+openings from ctx.plate_openings() (S5_OPENINGS_FALLBACK, s5's figures, for any name not yet present). Its design and
+checks run once per ctx (landscape(ctx) keeps them on the ctx as LANDSCAPE_CACHE).
 and, for district_plan.py through seoul_plan.district_interface (which runs only load_archive, Ctx and district()):
     district(ctx, profile) -> dict  the district-facing values below, in plan studs
 
@@ -59,6 +67,23 @@ PROFILE_KEYS = ("setback", "half", "sidewalk")
 APPROVED_EXTENSION = 440      # answer 39 item 5's "about 440 studs east from Saebyeok-gil": reproduced by a check, not
 APPROVED_TOLERANCE = 2        # an input
 DISTRICT_KEY = "District"     # SeoulPlan.Site's key of this block's values
+
+# ====================================================================== the site's design (seoul_landscape)
+LANDSCAPE = "seoul_landscape.py"
+LANDSCAPE_CACHE = "_seoul_landscape"   # the ctx attribute holding the design generated for that ctx
+# s5's openings the site builds round, until seoul_below.py is on this branch (s5's figures, 1 stud clear of every
+# gallery); any of these names ctx.plate_openings() gives replaces its fallback
+S5_OPENINGS_FALLBACK = (
+    dict(x0=1991.7, y0=-245.3, x1=2025.7, y1=-230.3, name="GoodsLiftPlaza"),
+    dict(x0=2011.5, y0=-170.6, x1=2044.5, y1=-148.6, name="North-east service stair"),
+)
+YARD_STAIR = "Yard service stair"        # s5's stair beside the yard the yard's service head stands over
+# the doors onto the site, by opening name, and the face each is on: the goods lift's head (s5's) and the yard's
+# service head (mine, over s5's stair)
+OPENING_DOORS = {"GoodsLiftPlaza": "E", YARD_STAIR: "N"}
+YARD_STAIR_SIZE = (8, 20)                # until s5's is present: a stair this wide (plan x) and long (plan y) north of
+                                         # the yard's north-west corner, by the ramp's head (s5's figures)
+HEADS = ("North-east service stair", YARD_STAIR)   # s5's stairs the site builds a service head over
 
 
 def whole(v):
@@ -121,8 +146,50 @@ def district(ctx, profile):
 # ==================================================================================== end of the district-facing block
 
 
+def yard_stair(yd):
+    """The stand-in for s5's stair beside the yard (YARD_STAIR): north of the yard's north-west corner."""
+    return dict(x0=yd[0], y0=yd[3], x1=yd[0] + YARD_STAIR_SIZE[0], y1=yd[3] + YARD_STAIR_SIZE[1], name=YARD_STAIR)
+
+
+def landscape_district(ctx, v):
+    """seoul_landscape's district dict from the District block v (seoul_landscape.py's docstring lists its keys)."""
+    bv = ctx.district()["ST"]["BV"]
+    reach = bv["half"] + bv["sw"][0]
+    yd = as_rect(v["Yard"])
+    opening, _ = ramp(ctx)
+    present = [o for o in ctx.plate_openings() if o.get("name") != RAMP_OPENING]
+    names = {o.get("name") for o in present}
+    stand = [dict(o) for o in S5_OPENINGS_FALLBACK + (yard_stair(yd),) if o["name"] not in names]
+    openings = [dict(o, door=OPENING_DOORS.get(o.get("name"), "")) for o in present + stand]
+    road = v["ServiceRoad"]
+    return dict(
+        boulevard_end_x=v["Boulevard"]["endX"],
+        boulevard=(v["Boulevard"]["y"] - reach, v["Boulevard"]["y"] + reach),
+        service_road=dict(legs=[(q["x"], q["y"]) for q in road["legs"]], half=road["half"], sidewalk=road["sidewalk"]),
+        yard=yd,
+        plate_cuts=[as_rect(c) for c in v["PlateCuts"]],
+        ramp=as_rect(opening),
+        openings=openings,
+        heads=[h for h in HEADS if any(o.get("name") == h for o in openings)],
+    )
+
+
+def landscape(ctx):
+    """(seoul_landscape's namespace, the District block, its district dict, (tables, site, out)), generated once per
+    ctx."""
+    cached = getattr(ctx, LANDSCAPE_CACHE, None)
+    if cached is None:
+        mod = runpy.run_path(str(HERE / LANDSCAPE), run_name="notmain")
+        v = district(ctx, ctx.district()["SITE_PROFILE"])
+        dv = landscape_district(ctx, v)
+        cached = (mod, v, dv, mod["generate"](ctx, dv))
+        setattr(ctx, LANDSCAPE_CACHE, cached)
+    return cached
+
+
 def section(ctx):
-    return {DISTRICT_KEY: district(ctx, ctx.district()["SITE_PROFILE"])}
+    _, v, _, (tables, _, _) = landscape(ctx)
+    return {**tables, DISTRICT_KEY: v}
 
 
 # ---------------------------------------------------------------------------------------------------- checks
@@ -234,4 +301,6 @@ def check_district(ctx, v):
 def checks(ctx, tables):
     v = tables[DISTRICT_KEY]
     profile = ctx.district()["SITE_PROFILE"]
-    return check_road(ctx, v, profile) + check_ramp(ctx, v) + check_yard(ctx, v) + check_district(ctx, v)
+    mod, _, dv, generated = landscape(ctx)
+    site = mod["seoul_landscape_checks"].run(ctx, tables, dv, lambda *_: generated)
+    return check_road(ctx, v, profile) + check_ramp(ctx, v) + check_yard(ctx, v) + check_district(ctx, v) + site
