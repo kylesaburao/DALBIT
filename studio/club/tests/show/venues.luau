@@ -261,6 +261,7 @@ local function venueKit(scenes: { string }): any
 	local life = Kit.ClubLife
 	return {
 		Detail = Kit.Detail,
+		Sound = Kit.Sound,
 		ClubLife = { Tempo = life.Tempo, Cues = life.Cues, Rave = life.Rave, Show = show },
 	}
 end
