@@ -12,13 +12,13 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
-from seoul_below_clear import axis_entry, blocks, clear, l12_reserve, towers_clear  # noqa: E402
+from seoul_below_clear import OTHER_SOLIDS, axis_entry, blocks, clear, l12_reserve, towers_clear  # noqa: E402
 from seoul_below_base import (  # noqa: E402
-    AISLE, BOH, BRANCH_LEGS, CHOICES, DOOR_H, GALLERY_ROUTES, GRID, GUARD_T, HEAD_MARGIN, JUNCTIONS, L12_STAIRS,
-    LEAD_IN, LEG1, LEG1_MAX, LIFT_IDS, LIFT_VALUES, PIT_SIDES, PRIMARY, ROOMS, SPIRAL_PER_SIDE, STAIR_RISER, STAIR_T,
-    STAIR_TREAD, STEP, SUMP, TURN_MAX, TURN_STEP, VEST, add, angle_gap, at, box_poly, chord_corridors, corridor, cpoly,
-    dirv, gallery_yaw, grow, heading, inside_convex, level_z, ngon, open_corridor, patch, project, rect_poly,
-    ring_reach, room, room_on, rpoly, sat_depth, seg_poly, side_point, side_yaw,
+    AISLE, BOH, BRANCH_LEGS, CHOICES, DOOR_H, DOOR_OFF, GALLERY_ROUTES, GRID, GUARD_T, HEAD_MARGIN, JUNCTIONS,
+    L12_STAIRS, LEAD_IN, LEG1, LEG1_MAX, LIFT_IDS, LIFT_VALUES, PIT_SIDES, PRIMARY, RING_SIGNS, ROOMS, SPIRAL_PER_SIDE,
+    STAIR_RISER, STAIR_T, STAIR_TREAD, STEP, SUMP, TURN_MAX, TURN_STEP, VEST, add, angle_gap, at, box_poly,
+    chord_corridors, corridor, cpoly, dirv, gallery_yaw, grow, heading, inside_convex, level_z, ngon, open_corridor,
+    patch, project, rect_poly, ring_reach, room, room_on, rpoly, sat_depth, seg_poly, side_point, side_yaw,
 )
 
 # ---- the stage pit, its square spiral, the stage lift and the hub --------------------------------------------------
@@ -236,7 +236,7 @@ def ring_opening(L, ring, cor, ring_name):
     zb, zt = level_z(L, cor["level"])[:2]
     ring["openings"].append(dict(yaw=yaw, width=cor["width"], height=DOOR_H, to=cor["name"], c=cor["a"], offset=off,
                                  portal=dict(reach=reach, half=cor["width"] / 2 + L.WT, z0=zb, z1=zt)))
-    open_corridor(cor, cor["a"], cor["width"], ring_name)
+    open_corridor(cor, cor["a"], cor["width"], ring_name, sign=RING_SIGNS[ring_name])
     depth = 2 * L.WT + cor["width"] / 4
     L.patches.append((rect_poly(at(cor["a"], yaw, -depth / 2, 0), yaw, depth + 2 * GRID, cor["width"]),
                       cor["level"], cor["name"], ring_name, cor["cls"]))
@@ -434,16 +434,19 @@ def _place_room(L, key, k, row):
     if (k, spot) != (key, (side, s0)):
         L.notes.append(f"room {name} moves from s {s0} ({'left' if side > 0 else 'right'}) of gallery {key} to s "
                        f"{spot[1]:g} ({'left' if spot[0] > 0 else 'right'}) of gallery {k}, clear of its tower")
-    room_on(L, L.gallery[k], spot[0], spot[1], length, depth, name, kind, door_w=door_w)
+    off = DOOR_OFF.get(name)
+    room_on(L, L.gallery[k], spot[0], spot[1], length, depth, name, kind, door_w=door_w,
+            door_s=None if off is None else spot[1] + length / 2 + off)
     return True
 
 
 def _room_spot(L, g, side, s0, length, depth):
-    """(side, s0) where a room of length x depth stands beside g short of its raft slot, clear of every block, the
-    L1<->L2 stairs' envelopes and the towers' footprints, and its walls clear of every space's clear floor (its
-    preferred spot first), or None."""
+    """(side, s0) where a room of length x depth stands beside g short of its raft slot, its walls clear of every
+    block (walls may touch, never overlap), the L1<->L2 stairs' envelopes, the towers' footprints and every space's
+    clear floor (its preferred spot first), or None."""
     blk = [b for b in blocks(L, g["level"], skip=(g["name"],)) + l12_reserve(L)]
-    floors = [(r["name"], rpoly(r)) for r in L.rooms if r["level"] == g["level"]]
+    solid = [b for b in blk if b[0].startswith(OTHER_SOLIDS)]      # the other sections' solids: off its walls too
+    floors = [(r["name"], rpoly(r)) for r in L.rooms if r["level"] == g["level"]] + solid
     floors += [(c["name"], cpoly(c)) for c in L.corridors if c["level"] == g["level"] and c is not g]
     t_face = g["width"] / 2 + L.WT
     slot = getattr(L, "slots", {}).get(g.get("key"))
@@ -456,7 +459,7 @@ def _room_spot(L, g, side, s0, length, depth):
         c = at(g["o"], g["yaw"], s + length / 2, sd * (t_face + depth / 2))
         poly = rect_poly(c, g["yaw"], length, depth)
         walls = grow(poly, L.RWT)
-        return towers_clear(L, walls, 0.0) and not clear(poly, blk) and not clear(walls, floors)
+        return towers_clear(L, walls, 0.0) and not clear(walls, blk) and not clear(walls, floors)
 
     if fits(side, s0):
         return (side, s0)

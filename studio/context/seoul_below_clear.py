@@ -127,6 +127,9 @@ def axis_entry(poly, origin, yaw):
     return best
 
 
+OTHER_SOLIDS = ("pad ", "footing ", "foot zone ")   # the name prefixes blocks gives the other sections' solids
+
+
 def blocks(L, level, skip=()):
     """My elements standing on a level so far, with their walls, as (name, poly): rooms, corridors, stair wells, lift
     shafts, riser wells, the pit (or hub), and the other sections' pads, rig footings and megacolumn foot zones that

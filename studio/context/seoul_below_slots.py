@@ -246,6 +246,8 @@ def _build_lift(L, key, g, lf):
     lobby at the street, its head s4's), the heads s4 opens or keeps clear."""
     O, H = L.O, L.H
     c, lobby_c, door_yaw, ld, oa, od = lf["c"], lf["lobby_c"], lf["door_yaw"], lf["ld"], lf["oa"], lf["od"]
+    tw = O["towers"][key]
+    sign = (tw["ko"], tw["name"]) if tw.get("ko") else None    # the way up to the tower's lobby names the tower
     omit = ["v-" if door_yaw > 0 else "v+"]
     if lf["kind"] == "along":
         toward = dirv(g["yaw"] - 90 * lf["side"])          # from the lift's side back to the gallery
@@ -258,13 +260,13 @@ def _build_lift(L, key, g, lf):
         patch(L, k, h, g["width"], g["width"], "L1", g["name"], leg["name"], g["cls"])
         sname = "u-" if h == 0.0 else "u+"
         lob["doors"].append(dict(side=sname, s=0.0, width=g["width"], to=leg["name"]))
-        open_corridor(leg, e, g["width"], lob["name"])
+        open_corridor(leg, e, g["width"], lob["name"], sign=sign)
         patch(L, at(e, h, L.RWT / 2, 0), h, g["width"], L.RWT, "L1", leg["name"], lob["name"], g["cls"])
     elif lf["kind"] == "along":
         sname = omit[1]
         p = side_point(lob, sname, 0.0)
         lob["doors"].append(dict(side=sname, s=0.0, width=BOH, to=g["name"]))
-        open_corridor(g, p, BOH, lob["name"])
+        open_corridor(g, p, BOH, lob["name"], sign=sign)
         patch(L, at(p, side_yaw(lob, sname), L.WT / 2, 0), side_yaw(lob, sname), BOH, L.WT, "L1", lob["name"], g["name"])
         lob["on"] = g["name"]
     else:
@@ -276,7 +278,7 @@ def _build_lift(L, key, g, lf):
         lob["doors"].append(dict(side=sname, s=0.0, width=BOH, to=pas["name"]))
         open_corridor(pas, start, BOH, lob["name"])
         patch(L, at(start, pd_yaw, -L.RWT / 2, 0), pd_yaw, BOH, L.RWT, "L1", lob["name"], pas["name"])
-        open_corridor(g, end, BOH * slant, pas["name"])
+        open_corridor(g, end, BOH * slant, pas["name"], sign=sign)
         open_corridor(pas, end, BOH, g["name"])
         patch(L, end, pd_yaw, BOH, 2 * L.WT * slant + BOH, "L1", pas["name"], g["name"])
     across, deep = SVC_SHAFT

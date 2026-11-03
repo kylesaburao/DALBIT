@@ -129,6 +129,20 @@ PARTS_RANGE = (25000, 60000)   # answer 39 item 6: the two fitted technical leve
 EST = dict(room_base=60, room_per100=14, corridor_per8=9, corridor_base=12, riser=4, landing=8, stair_base=24,
            lift_base=60, lift_stop=36, footing=2, column=3, sump=6, drain_per8=2, zone=1, ramp_per8=6)
 
+# The plate over a room's door in its corridor's wall, by the room's kind (Korean over English), where the room's name
+# names no wayfinding destination (the corridor module's KEYWORDS)
+ROOM_SIGNS = dict(
+    green_headliner=("헤드라이너 대기실", "HEADLINER SUITE"), wardrobe=("의상 분장실", "WARDROBE AND MAKEUP"),
+    artist_lounge=("아티스트 라운지", "ARTIST LOUNGE"), canteen=("직원 식당", "CANTEEN"),
+    changing=("탈의실", "CHANGING ROOM"), first_aid=("응급 처치실", "FIRST AID"), security=("보안실", "SECURITY"),
+    spares_cage=("예비품 창고", "SPARES CAGE"), substation=("변전실", "SUBSTATION"), comms=("통신실", "COMMS ROOM"),
+    generator=("발전기실", "GENERATOR ROOM"), pump=("펌프실", "PUMP ROOM"), water_tanks=("저수조실", "WATER TANKS"),
+    data=("데이터실", "DATA ROOM"), deep_storage=("심층 창고", "DEEP STORAGE"),
+    hv_switch=("고압 배전실", "HV SWITCH ROOM"), transformer=("변압기실", "TRANSFORMER ROOM"),
+)
+RING_SIGNS = dict(pit=("무대", "STAGE"), hub=("허브", "HUB"))   # a gallery's open end onto the pit or the hub
+SIGN_KO, SIGN_EN = "ko", "en"                                   # an opening's `sign` fields
+NO_SIGN = ("", "")                                              # an opening's sign the corridor's names choose
 # Rooms by gallery: (name, kind, side, s0, length, depth, door width); side +1 left, -1 right walking out from the pit.
 ROOMS = dict(   # the fit-out modules' kinds and least clear sizes (crew, stores)
     A=[("Headliner suite", "green_headliner", 1, 32, 36, 26, BOH), ("DJ green room", "green_dj", 1, 72, 32, 24, BOH),
@@ -142,7 +156,7 @@ ROOMS = dict(   # the fit-out modules' kinds and least clear sizes (crew, stores
        ("Equipment store 2", "store_equipment", -1, 62, 26, 24, WIDE),
        ("Equipment store 3", "store_equipment", -1, 92, 26, 24, WIDE),
        ("Cable and rigging store", "store_cable", 1, 40, 24, 24, WIDE),
-       ("Fixture spares cage", "spares_cage", 1, 220, 30, 30, WIDE), ("Workshop", "workshop", 1, 184, 30, 22, WIDE),
+       ("Fixture spares cage", "spares_cage", 1, 222, 30, 30, WIDE), ("Workshop", "workshop", 1, 184, 34, 22, WIDE),
        ("Electrical substation", "substation", 1, 256, 36, 23, WIDE), ("Comms room", "comms", -1, 291, 24, 28, BOH)],
 )
 PLANT_L2 = [   # (name, kind, L2 corridor, side, s0, length, depth): the plant module's kinds and least sizes
@@ -157,6 +171,10 @@ PLANT_L2 = [   # (name, kind, L2 corridor, side, s0, length, depth): the plant m
 L12_STAIRS = dict(A=(1, 108), C=(1, 92))
 LOBBY_STAIR_SIDE = dict(A=-1, B=-1, C=1)  # A's right (+u); B and C mirror it about the arrival axis
 DOCK_SIDE = -1                             # the dock leaves gallery A on its right: +u, the ramp's direction (plan south)
+# A door off its wall's middle (its centre's offset along the room from the room's middle, by room name): the
+# workshop's welding bay and tool cabinet take one end of its corridor wall and the drill press the other (the stores
+# module's WELD, CABINET and DRILL), so its double door's mouth (2 clear each side) stands between them
+DOOR_OFF = {"Workshop": 6}
 JUNCTIONS = {1: "B", 2: "A", 3: "A", 4: "A", 5: "C", 6: "C", 7: "C", 8: "B"}
 LEG1 = BOH             # why: a branch leaves its vestibule square for one branch width before it turns for its gallery
 TURN_MAX = 60          # the corridor module's sharpest chord turn
@@ -328,7 +346,9 @@ def _others(ctx):
         pads = [_plan_box(ctx, c["Pad"], c["Pad"]["Id"]) for c in comps]
         risers = [_plan_box(ctx, c["Riser"], c["Riser"]["Id"]) for c in comps]
     else:
-        pads = [_archive_box(ctx, o) for o in ctx.role("independent_foundation")]
+        # the archive stores a plinth's size (along y, along x) of its own frame: swapped to (w along x, d along y)
+        boxes = [_archive_box(ctx, o) for o in ctx.role("independent_foundation")]
+        pads = [dict(b, w=b["d"], d=b["w"]) for b in boxes]
         risers = _riser_fallback(ctx, pads)
     foot = (prod.get("Rig") or {}).get("Footings") or []
     footings = ([_plan_box(ctx, f, f["Id"]) for f in foot] if foot
@@ -419,12 +439,20 @@ def _towers(ctx):
         if not hits:
             raise ValueError(f"seoul_below: gallery {key}'s axis meets no tower's footprint ({ctx.footprint_source()})")
         name = hits[0][1]
-        out[key] = dict(name=name, poly=polys[name],
+        out[key] = dict(name=name, poly=polys[name], ko=_tower_ko(ctx, name),
                         galleries=[_ccw(_local(ctx, f[ctx.FP_POINTS])) for f in fps
                                    if f[ctx.FP_NAME] == name and f[ctx.FP_PART] == ctx.PART_GALLERY])
     if len({tw["name"] for tw in out.values()}) != len(out):
         raise ValueError(f"seoul_below: two galleries meet one tower: {[(k, tw['name']) for k, tw in out.items()]}")
     return out
+
+
+def _tower_ko(ctx, name):
+    """A tower's Korean name from s4's Towers table (its Facade's tower records), None until that table is in ctx."""
+    for t in (((ctx.tables.get("Towers") or {}).get("Facade") or {}).get("towers") or []):
+        if t.get("nameEn") == name:
+            return t.get("nameKo")
+    return None
 
 
 def _ccw(poly):
@@ -530,15 +558,18 @@ def side_yaw(r, side):
     return r["yaw"] + {"u-": 180, "u+": 0, "v-": -90, "v+": 90}[side]
 
 
-def open_corridor(cor, p, width, to, height=DOOR_H):
-    """An opening in corridor cor's wall at p: a side wall (L or R) or an end (A at a, B at b)."""
+def open_corridor(cor, p, width, to, height=DOOR_H, sign=None):
+    """An opening in corridor cor's wall at p: a side wall (L or R) or an end (A at a, B at b); sign (ko, en), the
+    plate over it where `to` names no wayfinding destination. Every opening carries a sign, empty strings where the
+    corridor module's names choose the plate (one record shape for the generated plan's typed rows)."""
     s, t = project(p, cor["a"], cor["yaw"])
     length = math.dist(cor["a"], cor["b"])
     if abs(t) < cor["width"] / 2 - 1e-6:
         side = "A" if s < length / 2 else "B"
     else:
         side = "L" if t > 0 else "R"
-    cor["openings"].append(dict(side=side, s=s, width=width, height=height, to=to))
+    ko, en = NO_SIGN if sign is None else sign
+    cor["openings"].append(dict(side=side, s=s, width=width, height=height, to=to, sign={SIGN_KO: ko, SIGN_EN: en}))
 
 
 def patch(L, p, yaw, width, depth, level, a, b, cls="aisle"):
@@ -549,7 +580,7 @@ def patch(L, p, yaw, width, depth, level, a, b, cls="aisle"):
 def door_to_corridor(L, r, side, s, width, cor, depth=None):
     r["doors"].append(dict(side=side, s=s, width=width, to=cor["name"]))
     p = side_point(r, side, s)
-    open_corridor(cor, p, width, r["name"])
+    open_corridor(cor, p, width, r["name"], sign=ROOM_SIGNS.get(r["kind"]))
     L.targets.append((f"{r['name']} door", at(p, side_yaw(r, side), -AISLE / 2 - GRID, 0), r["level"], "aisle"))
     patch(L, p, side_yaw(r, side), width, 2 * L.WT if depth is None else depth, r["level"], r["name"], cor["name"])
 

@@ -473,6 +473,25 @@ def check_slots(L):
     return out
 
 
+def check_tower_signs(L):
+    """Each tower gallery's way to its service lift signs the tower whose footprint its axis meets (seoul_below_base's
+    positional match), once s4's Towers table gives the tower's Korean name."""
+    out = []
+    for key, g in L.gallery.items():
+        tw = L.O["towers"].get(key)
+        if tw is None:
+            continue
+        signs = [o["sign"]["en"] for c in L.corridors for o in c["openings"]
+                 if o["to"] == f"Service lift lobby {key}" or o["to"] == f"Service lift passage {key}"]
+        named = [n for n in signs if n]
+        if not tw.get("ko"):
+            out.append((True, f"gallery {key} meets {tw['name']}: NOTE no Towers table in this run, its sign waits"))
+            continue
+        out.append((bool(named) and all(n == tw["name"] for n in named),
+                    f"gallery {key} meets {tw['name']}; its service lift's way signs {sorted(set(named))}"))
+    return out
+
+
 def check_street_stops(L):
     """Every lift stop at the street flush with what it opens onto: a tower lobby's stop at s4's lobby floor
     (scene.json's LOBBY_FLOOR_KEY), the goods lift's plaza stop at the district's walking level (district_plan's
@@ -517,6 +536,7 @@ def layout_checks(ctx, T):
     out += check_lifts(L, T)
     out += check_slots(L)
     out += check_street_stops(L)
+    out += check_tower_signs(L)
     for lv in ("L1", "L2"):
         res, masks = walk(L, lv)
         out += res
