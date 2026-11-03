@@ -33,7 +33,9 @@ Each: `{ Index, Id (the plinth's), Centre, Yaw, Azimuth (archive azimuth_deg),`
   archive's 1.6 m gap in the fence line, a working swing gate (answer 7; the house's Walls.swing / DoorSwing, reached
   through BuildRoot). Any player opens it.
 - `Cabinets` boxes with `Kind` (Distribution, Network, Haze),
-- `Riser` box: the service riser well notched into the pad's face toward s5's branch corridor (s5's option a; s5 builds
+- `Riser` box: the service riser well (the archive shaft's 1.7 x 1.9 m, the 1.9 along the route) notched into the
+  pad face whose outward normal is nearest its basement.buried_cable_route's direction (T01, T08 toward (41.57, -24) m,
+  T02 to T04 toward (0, 48) m, T05 to T07 toward (-41.57, -24) m) (s5's option a; s5 builds
   the well walls and its ladder through s3's ladder helper and reads this box; s3 builds the pad round it, the plinth
   opening and a hatch inside the fence),
 - `Pylon` `{ Columns (4 beams), Horizontals (44), Diagonals (20), Cap (box), Ladder { Stiles (2), Rungs (57) },
@@ -99,10 +101,24 @@ centre, facing its aim. The Kit.Sound.Zones row is drafted with the Kit entry (O
 
 ### Client data (`SeoulShowPlan`)
 
-`client(ctx, tables) -> dict`: what the show runner and the manifest read, written by s1's generator into
-`studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau` as `Production` (beside `Root`): `Fixtures` (flat
-rows: Id, Family, Group, Sector, Station, Pylon, Position, Yaw, Tilt, Mount, BindingKey), `Zones` (the ring sectors,
-the pylons, the floor) and `Spots`.
+`client(ctx, tables) -> dict`, written by s1's generator into
+`studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau` as `Production` beside s1's `Root = { x, y, z
+(GROUND_Z), mPerStud, version }`. World from plan: X = plan x, Y = Root.z + plan z, Z = -plan y. Shape:
+
+- `Names = { Venue = "hanmadang", Family = { Head, Laser, LedBar, Haze, Speaker, Wash, Reveal }, Group = { Ring, Pylon,
+  Drum, Platform }, Zone = { Floor, Ring, SectorPrefix, PylonPrefix } }`: each value's string, written once in
+  seoul_production.py; Luau readers compare against these, never their own literals.
+- `Fixtures`: rows `{ Id, Family, Group, Sector, Station (or nil), Pylon (or nil), Position {x,y,z}, Yaw, Tilt,
+  Azimuth, Mount, BindingKey, Zone }`. Position plan studs (z above the street); Yaw and Tilt degrees (Tilt -90 =
+  straight down); Azimuth the plan angle about the stadium centre in degrees [0, 360); Zone the fixture's zone id.
+- `Zones`: rows `{ Id, Topology, Center {x,y,z}, HalfExtents {x,y,z}, FocusHeight (or nil), ParentId (or nil) }`
+  (ShowNames.Topology values): `floor` (surface: the audience floor's box, half height 0), `ring` (ring: the
+  production annulus at the ring heads' tilt height; the ring heads' zone, with ringPhase = Azimuth / 360),
+  `sector.<n>` (surface: the floor under ring sector n, parent `floor`), `pylon.<n>` (volume: the floor in front of
+  pylon n that its heads light; pylon n's heads' zone).
+- `HeadLimits`: `{ PanMin, PanMax, TiltMin, TiltMax, PanVelocity, TiltVelocity, PanAcceleration, TiltAcceleration }`
+  in radians, rad/s and rad/s^2 (ShowTypes.Limits), one set for every stadium head; `HeadRest = { Pan, Tilt }`.
+- `Spots`: as above.
 
 ## Built tree (`Workspace.DalbitSeoul.Production`)
 
