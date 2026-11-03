@@ -8,24 +8,27 @@ What it owns
   the stream modes (STREAM_*), the finish prefixes (FINISH_*) and the light, sign and emitter kinds: one definition
   each, imported by the core and the sections.
 - `is_finish(key)`: whether a string is a finish key (FINISH_*).
-- `Rows`, the writer. The plan core hands one out as `ctx.rows()`; it needs no ctx. Every index it returns is 1-based
-  into its own key's list; 0 means none (a part's or a model's model 0 is the section's own model). Numbers are
-  stored as given; the core's emitter rounds. Every method checks its indices refer to rows already written and
-  raises ValueError otherwise.
-- `corners(row)` and `bounds(rows)`: plan-space geometry by the builder's own composition.
+- `RowWriter` (alias `Rows`), the writer. The plan core hands one out as `ctx.rows()`; it needs no ctx. Every index
+  it returns is 1-based into its own key's list; 0 means none (a part's model or a model's parent 0 is the section's
+  own model). Numbers are stored as given; the core's emitter rounds. Every method checks its indices refer to rows
+  already written and raises ValueError otherwise.
+- `corners(row)` and `bounds(rows)`: plan-space geometry by the builder's own composition (a cyl or ball by the
+  corners of its bounding box).
 
-API (Rows)
+API (RowWriter)
     model(name, parent=0, stream=STREAM_ATOMIC, attrs=None, tags=None, pivot_attr="", pivot=None) -> Models index
     meta(source_id, group, component, placement) -> Meta index (the same tuple returns the same index)
-    box / wedge / cyl / ball(cx, cy, cz, sx, sy, sz, yaw=0, pitch=0, roll=0, *, finish, meta=0, flags="", model=0)
+    box / wedge / cyl / ball(cx, cy, cz, sx, sy, sz, yaw=0.0, pitch=0.0, roll=0.0, *, finish, meta=0, flags="", model)
         -> Parts index; sizes positive and finite, finish "P:<Kit.Palette entry>", "F:<Context.Finish entry>" or
         "K:<Kit table>.<entry>" (Kit[table].Finish[entry]), flags letters from FLAGS (no repeats)
     name(part, name); tag(part, tag); attr(part, name, value) -> their row index
-    light(part, cls, face="", range=0, angle=0, brightness=0, colour="", shadows=True, enabled=True)
+    light(part, cls, face, rng, angle, brightness, colour, shadows=False, enabled=True)
+        (a "kit:<Kit.Light kind>" class may give colour "")
     attach(part, name, ox, oy, oz) -> Attachments index (Beams name it)
     beam(part0, att0, part1, att1, width0, width1, emission, segments, face_camera, enabled, colour)
     gate(model, hx, hy, hz, width, cx, cy, open_yaw, carrier, sound)
-    emitter(part, kind=EMITTER_HAZE, enabled=True); sign(part, face, text, font, colour, style=SIGN_PLATE)
+    emitter(part, kind=EMITTER_HAZE, enabled=True)
+    sign(part, face, text, font, colour, style=SIGN_PLATE) (no middle dot in text)
     interior(part, entry); tablet_place(part, place, key, name, tablet=True) -> TabletPlaces index;
     tablet_seat(list_, seat, name) (seat a Parts index flagged FLAG_SEAT)
     count() -> parts written; part(index) -> its Parts row; corners(index); bounds()
@@ -44,13 +47,13 @@ The exact transform (rows.md "The exact transform"; Luau and Python alike)
     core's.
 
 Example (a section)
-    from seoul_rows import Rows, FINISH_PALETTE, FLAG_DECOR, FLAG_STRUCTURAL, STREAM_PERSISTENT
+    from seoul_rows import FINISH_PALETTE, FLAG_DECOR, FLAG_STRUCTURAL, STREAM_PERSISTENT
     rows = ctx.rows()
     deck = rows.model("Deck", stream=STREAM_PERSISTENT)
     m = rows.meta("seoul.deck.slab.001", "deck", "slab", "deck")
     slab = rows.box(0, 0, -2, 40, 30, 4, finish=FINISH_PALETTE + "Concrete", meta=m, flags=FLAG_STRUCTURAL,
                     model=deck)
-    rail = rows.wedge(0, 15, 0.5, 40, 1, 1, yaw=180, finish=FINISH_PALETTE + "Steel", flags=FLAG_DECOR, model=deck)
+    rail = rows.wedge(0, 15, 0.5, 40, 1, 1, 180, finish=FINISH_PALETTE + "Steel", flags=FLAG_DECOR, model=deck)
     rows.tag(rail, "SeoulRail")
     x0, y0, z0, x1, y1, z1 = rows.bounds()
     section = rows.tables()
@@ -134,6 +137,8 @@ SIGN_PLATE = "plate"
 SIGN_EXIT = "exit"
 SIGN_STYLES = (SIGN_PLATE, SIGN_EXIT)
 
+MIDDLE_DOT = "\u00b7"  # never in game text (docs/ops/rules.md)
+
 PIVOT_LEN = 6  # {x, y, z, yaw, pitch, roll}
 
 # Parts row positions, from COLUMNS (one definition).
@@ -208,40 +213,34 @@ def _local_box(hx, hy, hz):
 
 def corners(row):
     """The plan-space corners (x, y, z) of a Parts row: 8 for a box, 6 for a wedge (its four full-height-face corners
-    at local +Z, then the two bottom-edge corners at local -Z). Raises ValueError for a cyl or ball."""
+    at local +Z, then the two bottom-edge corners at local -Z), and for a cyl or ball the 8 corners of the oriented box
+    that bounds it (a cyl sx long and min(sy, sz) across, a ball sx across)."""
     shape = row[_P["shape"]]
     hx, hy, hz = row[_P["sx"]] / 2, row[_P["sz"]] / 2, row[_P["sy"]] / 2
     if shape == SHAPE_BOX:
         local = _local_box(hx, hy, hz)
     elif shape == SHAPE_WEDGE:
         local = [(sx * hx, sy * hy, hz) for sx in (-1, 1) for sy in (-1, 1)] + [(sx * hx, -hy, -hz) for sx in (-1, 1)]
+    elif shape == SHAPE_CYL:
+        r = min(hy, hz)
+        local = _local_box(hx, r, r)
+    elif shape == SHAPE_BALL:
+        local = _local_box(hx, hx, hx)
     else:
-        _fail("corners", "only a %s or %s has corners, got %r" % (SHAPE_BOX, SHAPE_WEDGE, shape))
+        _fail("corners", "unknown shape %r" % (shape,))
     return [_to_plan(row, p) for p in local]
-
-
-def _hull(row):
-    """The corners of the oriented box that bounds a Parts row of any shape."""
-    shape = row[_P["shape"]]
-    if shape == SHAPE_CYL:
-        d = min(row[_P["sy"]], row[_P["sz"]])
-        return [_to_plan(row, p) for p in _local_box(row[_P["sx"]] / 2, d / 2, d / 2)]
-    if shape == SHAPE_BALL:
-        r = row[_P["sx"]] / 2
-        return [_to_plan(row, p) for p in _local_box(r, r, r)]
-    return corners(row)
 
 
 def bounds(rows):
     """(x0, y0, z0, x1, y1, z1) in plan space over Parts rows (a cyl or ball by its bounding box)."""
-    pts = [p for row in rows for p in _hull(row)]
+    pts = [p for row in rows for p in corners(row)]
     if len(pts) == 0:
         _fail("bounds", "no parts")
     return (min(p[0] for p in pts), min(p[1] for p in pts), min(p[2] for p in pts),
             max(p[0] for p in pts), max(p[1] for p in pts), max(p[2] for p in pts))
 
 
-class Rows:
+class RowWriter:
     """One section's row tables (module docstring)."""
 
     def __init__(self):
@@ -313,16 +312,16 @@ class Rows:
         self._ref(what, KEY_MODELS, model, allow_none=True)
         return self._add(KEY_PARTS, [shape, cx, cy, cz, sx, sy, sz, yaw, pitch, roll, finish, meta, flags, model])
 
-    def box(self, cx, cy, cz, sx, sy, sz, yaw=0, pitch=0, roll=0, *, finish, meta=0, flags="", model=0):
+    def box(self, cx, cy, cz, sx, sy, sz, yaw=0.0, pitch=0.0, roll=0.0, *, finish, meta=0, flags="", model):
         return self._part(SHAPE_BOX, cx, cy, cz, sx, sy, sz, yaw, pitch, roll, finish, meta, flags, model)
 
-    def wedge(self, cx, cy, cz, sx, sy, sz, yaw=0, pitch=0, roll=0, *, finish, meta=0, flags="", model=0):
+    def wedge(self, cx, cy, cz, sx, sy, sz, yaw=0.0, pitch=0.0, roll=0.0, *, finish, meta=0, flags="", model):
         return self._part(SHAPE_WEDGE, cx, cy, cz, sx, sy, sz, yaw, pitch, roll, finish, meta, flags, model)
 
-    def cyl(self, cx, cy, cz, sx, sy, sz, yaw=0, pitch=0, roll=0, *, finish, meta=0, flags="", model=0):
+    def cyl(self, cx, cy, cz, sx, sy, sz, yaw=0.0, pitch=0.0, roll=0.0, *, finish, meta=0, flags="", model):
         return self._part(SHAPE_CYL, cx, cy, cz, sx, sy, sz, yaw, pitch, roll, finish, meta, flags, model)
 
-    def ball(self, cx, cy, cz, sx, sy, sz, yaw=0, pitch=0, roll=0, *, finish, meta=0, flags="", model=0):
+    def ball(self, cx, cy, cz, sx, sy, sz, yaw=0.0, pitch=0.0, roll=0.0, *, finish, meta=0, flags="", model):
         return self._part(SHAPE_BALL, cx, cy, cz, sx, sy, sz, yaw, pitch, roll, finish, meta, flags, model)
 
     # Per-part rows
@@ -344,20 +343,20 @@ class Rows:
             _fail(what, "value must be a string, finite number or bool, got %r" % (value,))
         return self._add(KEY_PART_ATTRS, [part, name, value])
 
-    def light(self, part, cls, face="", range=0, angle=0, brightness=0, colour="", shadows=True, enabled=True):
+    def light(self, part, cls, face, rng, angle, brightness, colour, shadows=False, enabled=True):
         what = "light"
         self._ref(what, KEY_PARTS, part)
         is_kit = isinstance(cls, str) and cls.startswith(LIGHT_KIT) and len(cls) > len(LIGHT_KIT)
         if not is_kit and cls not in LIGHT_CLASSES:
             _fail(what, "class must be one of %s or %s<Kit.Light kind>, got %r" % (LIGHT_CLASSES, LIGHT_KIT, cls))
         _text(what, "face", face, allow_empty=True)
-        for field, v in (("range", range), ("angle", angle), ("brightness", brightness)):
+        for field, v in (("rng", rng), ("angle", angle), ("brightness", brightness)):
             _number(what, field, v)
         if not is_kit or colour != "":  # a kit light ignores colour; "" is allowed there
             _finish(what, "colour", colour)
         _flag(what, "shadows", shadows)
         _flag(what, "enabled", enabled)
-        return self._add(KEY_LIGHTS, [part, cls, face, range, angle, brightness, colour, shadows, enabled])
+        return self._add(KEY_LIGHTS, [part, cls, face, rng, angle, brightness, colour, shadows, enabled])
 
     def attach(self, part, name, ox, oy, oz):
         what = "attach"
@@ -410,6 +409,8 @@ class Rows:
         self._ref(what, KEY_PARTS, part)
         _text(what, "face", face)
         _text(what, "text", text)
+        if MIDDLE_DOT in text:
+            _fail(what, "no middle dot in game text: %r" % (text,))
         _text(what, "font", font)
         _finish(what, "colour", colour)
         if style not in SIGN_STYLES:
@@ -460,6 +461,9 @@ class Rows:
             if len(rows) > 0:
                 out[k] = [_copy_row(r) for r in rows]
         return out
+
+
+Rows = RowWriter
 
 
 def _copy_row(row):

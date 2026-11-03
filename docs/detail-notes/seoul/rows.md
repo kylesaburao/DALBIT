@@ -53,13 +53,14 @@ min(sy, sz)); a "ball" uses sx as its diameter. A "wedge" is a WedgePart: its fu
 +Z (plan local -y), the slope falling to the bottom edge at local -Z (plan local +y).
 
 ## Python side (seoul_rows.py, the core's)
-`ctx.rows()` gives a writer (`seoul_rows.Rows`, which needs no ctx): `model(...)`, `meta(...)` (de-duplicated),
-`box/wedge/cyl/ball(...)` returning the row index, `name/tag/attr/light/attach/beam/gate/emitter/sign/interior(...)`,
-`tablet_place(...)` and `tablet_seat(...)` (`attach` and `tablet_place` return the index a beam or seat names), and
-`tables()` for the section's dict (only the non-empty keys). Every method raises ValueError on an index that names no
-row yet, a non-positive or non-finite size, a finish that isn't a finish key or a flag outside "dsnS". The key, column,
-shape, flag, stream, finish-prefix and kind names are the module's constants (`KEY_*`, `COLUMNS`, `SHAPE_*`,
-`FLAG_*`, `STREAM_*`, `FINISH_*`). `corners(row)` (or `Rows.corners(index)`) returns a box's or wedge's plan-space
-corners (8 or 6 points) by the same composition, so a section checks overlaps, coplanar faces and joints against
-what the builder makes; `bounds(rows)` (or `Rows.bounds()`) is the plan box over every part, a cyl or ball by its
-bounding box. The suite: `python3 studio/context/tests/seoul_rows_test.py`.
+`ctx.rows()` gives a writer (`seoul_rows.RowWriter`, alias `Rows`, which needs no ctx): `model(...)`, `meta(...)`
+(de-duplicated), `box/wedge/cyl/ball(...)` returning the row index (finish and model keyword-only and required),
+`name/tag/attr/light/attach/beam/gate/emitter/sign/interior(...)`, `tablet_place(...)` and `tablet_seat(...)` (`attach`
+and `tablet_place` return the index a beam or seat names), and `tables()` for the section's dict (only the non-empty
+keys). Every method raises ValueError on an index that names no row yet, a non-positive or non-finite size, a finish
+that isn't a finish key or a flag outside "dsnS". The key, column, shape, flag, stream, finish-prefix and kind names are
+the module's constants (`KEY_*`, `COLUMNS`, `SHAPE_*`, `FLAG_*`, `STREAM_*`, `FINISH_*`). `corners(row)` (or
+`RowWriter.corners(index)`) returns a box's or wedge's plan-space corners (8 or 6 points) by the same composition (a
+cyl's or ball's are its bounding box's 8), so a section checks overlaps, coplanar faces and joints against what the
+builder makes; `bounds(rows)` (or `RowWriter.bounds()`) is the plan box over every part, a cyl or ball by its bounding
+box. The suite: `python3 studio/context/tests/seoul_rows_test.py`.
