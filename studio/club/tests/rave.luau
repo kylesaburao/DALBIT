@@ -211,6 +211,49 @@ test("levels: the staff's LASER SWEEP forces Rave at least; reduce motion and ot
 	truthy(L("ClubA", P.hard, false, nil, false, false) == "Club", "no sweep")
 end)
 
+test("leases: with a show switch on, Off and Strobe keep the level as leases; Hold, Scan and reduce motion stay Normal", function()
+	-- every (cue, reduce motion, show switch) on a hard track and a club track: the level, the lease and the scope
+	local cues = { "none", "Music", "Off", "Strobe", "Hold", "Scan" }
+	for _, track in { "HardA", "ClubA" } do
+		local byTrack = if track == "HardA" then "Rave" else "Club"
+		for _, name in cues do
+			local cue = if name == "none" then nil else name
+			for _, calm in { false, true } do
+				for _, shows in { false, true } do
+					local what = track .. " cue " .. name .. (if calm then " calm" else "") .. (if shows then " shows" else "")
+					local leased = shows and not calm and (cue == "Off" or cue == "Strobe")
+					local normal = calm or (cue ~= nil and cue ~= "Music" and not leased)
+					local level = ClubRave.level(track, P.hard, false, cue, calm, false, shows)
+					truthy(level == (if normal then "Normal" else byTrack), what .. ": level " .. level)
+					local lease = ClubRave.lease(cue, calm, shows)
+					truthy(lease == (if leased then cue else nil), what .. ": lease " .. tostring(lease))
+					local scope = ClubRave.scope(level, P, lease)
+					local want = if normal
+						then nil
+						elseif byTrack == "Club" or lease == ClubRave.LEASE.OFF then P.OwnLoop
+						else P.OwnAll
+					truthy(scope == want, what .. ": scope " .. tostring(scope))
+				end
+			end
+		end
+	end
+	-- the event mode and the sweep keep their levels under a lease; the Off lease asks the loop alone at every level
+	truthy(ClubRave.level("ClubA", P.hard, true, "Off", false, false, true) == "Event", "Off lease, event")
+	truthy(ClubRave.level("ClubA", P.hard, false, "Strobe", false, true, true) == "Rave", "Strobe lease, sweep")
+	truthy(ClubRave.scope("Event", P, ClubRave.LEASE.OFF) == P.OwnLoop, "Off lease at Event")
+	truthy(ClubRave.scope("Event", P, ClubRave.LEASE.STROBE) == P.OwnAll, "Strobe lease at Event")
+	-- the names: the leases are ClubRig's Off and Strobe
+	truthy(ClubRave.LEASE.OFF == "Off" and ClubRave.LEASE.STROBE == "Strobe", "the lease names")
+end)
+
+test("leases: any show family switch on turns them on", function()
+	truthy(ClubRave.showOn({ Heads = true }, { "Heads" }), "Heads on")
+	truthy(not ClubRave.showOn({ Heads = false }, { "Heads" }), "Heads off")
+	truthy(ClubRave.showOn({ Heads = false, Lasers = true }, { "Heads", "Lasers" }), "a second family on")
+	truthy(not ClubRave.showOn({ Heads = 1 }, { "Heads" }), "a switch that is not true")
+	truthy(not ClubRave.showOn({ Heads = true }, {}), "no switches")
+end)
+
 test("ownership: the scope by level; written only once ClubRig answers it; over it only for the lasers", function()
 	truthy(ClubRave.scope("Normal", P) == nil, "Normal asks nothing")
 	truthy(ClubRave.scope("Club", P) == "Loop", "Club asks the loop")
@@ -1712,6 +1755,10 @@ V3.__index = function(v, k)
 	elseif k == "Unit" then
 		local m = math.sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z)
 		return setmetatable({ X = v.X / m, Y = v.Y / m, Z = v.Z / m }, V3)
+	elseif k == "Lerp" then
+		return function(a, b, t)
+			return setmetatable({ X = a.X + (b.X - a.X) * t, Y = a.Y + (b.Y - a.Y) * t, Z = a.Z + (b.Z - a.Z) * t }, V3)
+		end
 	end
 	return nil
 end
@@ -1740,14 +1787,21 @@ V3.__tostring = function(v)
 	return string.format("(%.17g,%.17g,%.17g)", v.X, v.Y, v.Z)
 end
 local Vector3 = { new = v3, zero = v3(0, 0, 0) }
--- a CFrame with no turn (the mock's lenses face +X): enough for the lasers
+-- a CFrame with no turn (the mock's lenses face +X): enough for the lasers, and for ClubRig's head loop, whose aims
+-- then turn nothing (the tests read the heads' levels and the bus, never their angles)
 local CF = {}
 CF.__index = {
 	VectorToWorldSpace = function(_, v)
 		return v
 	end,
+	VectorToObjectSpace = function(_, v)
+		return v
+	end,
 }
 CF.__mul = function(cf, v)
+	if getmetatable(v) == CF then
+		return setmetatable({ Position = cf.Position + v.Position }, CF)
+	end
 	return cf.Position + v
 end
 CF.__tostring = function(cf)
@@ -2069,7 +2123,12 @@ envFor = function(w, s)
 			end,
 		},
 		Vector3 = Vector3, Color3 = { new = color }, NumberSequence = NumberSequence, ColorSequence = ColorSequence,
-		CFrame = { new = cframe },
+		CFrame = {
+			new = cframe,
+			Angles = function()
+				return cframe(Vector3.zero)
+			end,
+		},
 		NumberSequenceKeypoint = {
 			new = function(_, v)
 				return v
@@ -2237,6 +2296,14 @@ test("the hook: ClubRig without its rave hook lines is today's ClubRig, byte for
 	sameLogs(lines, base, "stripped ClubRig vs today's")
 end)
 
+-- Kit with Kit.ClubLife.Show.Heads set to on (true: the heads through the show core, RaveShow; false: RaveRig's own
+-- cone maths), every other value the repo's
+local function withHeads(on)
+	local show = setmetatable({ Heads = on }, { __index = Kit.ClubLife.Show })
+	local life = setmetatable({ Show = show }, { __index = Kit.ClubLife })
+	return setmetatable({ ClubLife = life }, { __index = Kit })
+end
+
 test("Normal: reduce motion and staff cues write exactly what today's ClubRig writes, with RaveRig running", function()
 	for _, opts in {
 		{ track = TRACK_CLUB, calm = true },
@@ -2245,10 +2312,20 @@ test("Normal: reduce motion and staff cues write exactly what today's ClubRig wr
 		{ track = TRACK_CLUB, event = true, calm = true },
 		{ track = TRACK_CLUB, cue = "Scan" },
 		{ track = TRACK_HARD, cue = "Hold" },
-		{ track = TRACK_HARD, event = true, cue = "Strobe" },
+		-- every show family switch off: Off and Strobe Normal, as Scan and Hold
+		{ track = TRACK_HARD, event = true, cue = "Strobe", kit = withHeads(false) },
+		{ track = TRACK_HARD, cue = "Off", kit = withHeads(false) },
+		{ track = TRACK_CLUB, tempo = 128, cue = "Strobe", kit = withHeads(false) },
+		-- a switch on: reduce motion keeps Normal under the leases
+		{ track = TRACK_HARD, cue = "Strobe", calm = true, kit = withHeads(true) },
+		{ track = TRACK_HARD, cue = "Off", calm = true, kit = withHeads(true) },
+		-- and Scan and Hold (no lease)
+		{ track = TRACK_HARD, cue = "Scan", kit = withHeads(true) },
+		{ track = TRACK_HARD, cue = "Hold", kit = withHeads(true) },
 	} do
 		local what = (opts.track or "-") .. (opts.tempo and " tempo" or "") .. (opts.event and " event" or "")
 			.. (opts.calm and " calm" or "") .. (opts.cue and " " .. opts.cue or "")
+			.. (opts.kit and (if opts.kit.ClubLife.Show.Heads then " shows" else " no shows") or "")
 		local base = baseWrites(opts)
 		truthy(#base > 0, "the base wrote nothing")
 		local lines = writes(opts, { "ClubRig", "RaveRig" })
@@ -2541,14 +2618,6 @@ test("cones on: ClubRig's pars take the bus's levels and colours, the mirrored p
 	end
 end)
 
--- Kit with Kit.ClubLife.Show.Heads set to on (true: the heads through the show core, RaveShow; false: RaveRig's own
--- cone maths), every other value the repo's
-local function withHeads(on)
-	local show = setmetatable({ Heads = on }, { __index = Kit.ClubLife.Show })
-	local life = setmetatable({ Show = show }, { __index = Kit.ClubLife })
-	return setmetatable({ ClubLife = life }, { __index = Kit })
-end
-
 test("cones: RaveRig mirrors the heads and runs them by place round the rig; VipJoin off keeps the VIP ledge sweep", function()
 	-- heads in mirrored pairs about the middle line (z 0), one on it, the first pair VIP
 	local places = { { 10, 0 }, { 8, -10 }, { 8, 10 }, { 0, -14 }, { 0, 14 }, { -8, -10 }, { -8, 10 } }
@@ -2635,6 +2704,123 @@ test("cones: Show.Heads aims every head through the core outside a moment; off, 
 		else
 			truthy(shown == 0 and own > 0, "Show.Heads off: a head aimed on the bus outside a moment")
 		end
+	end
+end)
+
+-- a world under a staff cue with the heads at the test's places, each lit as built (its spotlight, beams and lens), the
+-- hooked ClubRig and RaveRig running
+local LEASE_PLACES = { { 10, 0 }, { 8, -10 }, { 8, 10 }, { 0, -14 }, { 0, 14 }, { -8, -10 }, { -8, 10 } }
+local function leaseWorld(opts)
+	local w = world(opts)
+	put(w.music, "TimeLength", FRAMES * DT)
+	for i, q in LEASE_PLACES do
+		local pan = new("Model", "Pan", new("Model", "Head_" .. i, w.rig.Heads))
+		local tilt = new("Model", "Tilt", pan)
+		data[pan].attrs.Pivot = cframe(v3(q[1], 14, q[2]))
+		data[tilt].attrs.Pivot = cframe(v3(q[1], 13, q[2]))
+		local lens = new("Part", "Lens", tilt, { CFrame = cframe(v3(q[1], 12, q[2])), Transparency = 0 })
+		new("SpotLight", "SpotLight", lens, { Enabled = true, Brightness = 3 })
+		new("Attachment", "Origin", lens, { Position = Vector3.zero })
+		new("Attachment", "End", lens, { Position = Vector3.zero })
+		new("Beam", "Core", lens, { Enabled = true })
+		new("Beam", "Glow", lens, { Enabled = true })
+	end
+	run(w, "ClubRig", rigSrc)
+	run(w, "RaveRig", raveSrc)
+	return w
+end
+
+test("leases: with Show.Heads on, Off keeps the level and darkens the heads (aims kept), the loop and the strobes", function()
+	for _, track in { TRACK_HARD, TRACK_CLUB } do
+		local w = leaseWorld({ track = track, tempo = 120, cue = "Off", kit = withHeads(true) })
+		local glows = {}
+		for _, d in methods.GetDescendants(w.rig) do
+			if d.Name == "Glow" and d.ClassName == "Part" then
+				table.insert(glows, d)
+			end
+		end
+		local bus, driven, aimed = ClubRave.bus, 0, 0
+		play(w, 0, FRAMES, false, function(f)
+			if f < 2 then
+				return -- the first ask and ClubRig's answer
+			end
+			truthy(data[w.rig].attrs[CLIENT.Rave_Own] == CLIENT.Rave_OwnLoop, track .. ": Off asks the loop alone")
+			for _, h in w.rig.Heads:GetChildren() do
+				local lens = h.Pan.Tilt.Lens
+				truthy(lens.SpotLight.Brightness == 0, track .. ": frame " .. f .. " " .. h.Name .. " lit")
+				near(lens.Transparency, RIG_ATTRS.Dim, track .. ": frame " .. f .. " " .. h.Name .. "'s lens")
+			end
+			for _, s in w.rig.Strobes:GetChildren() do
+				truthy(s.Lens.SpotLight.Brightness == 0, track .. ": frame " .. f .. " " .. s.Name .. " lit")
+			end
+			if bus.active then
+				driven += 1
+				local n = 0
+				for i in LEASE_PLACES do
+					truthy(bus.heads[i] == 0, track .. ": head " .. i .. " on the bus at " .. tostring(bus.heads[i]))
+					if bus.aim[i] ~= nil then
+						n += 1
+					end
+				end
+				for lens, v in bus.pars do
+					truthy(v == 0, track .. ": " .. tostring(lens) .. " on the bus at " .. v)
+				end
+				if n == #LEASE_PLACES then
+					aimed += 1
+				end
+				for _, g in glows do
+					near(g.Transparency, RIG_ATTRS.Dim, track .. ": frame " .. f .. " a loop glow lit")
+				end
+			end
+		end)
+		truthy(driven > 0 and aimed > 0, track .. ": the heads never aimed on the bus under Off")
+	end
+end)
+
+test("leases: with Show.Heads on, Strobe keeps the level; ClubRig flashes the heads at most FlashMaxRate", function()
+	local w = leaseWorld({ track = TRACK_HARD, tempo = 120, cue = "Strobe", kit = withHeads(true) })
+	local bus, driven, starts, lit = ClubRave.bus, 0, {}, false
+	play(w, 0, FRAMES, false, function(f)
+		-- the heads' light is followed from the first frame, so a flash already on at frame 2 is no new start
+		local b = w.rig.Heads.Head_1.Pan.Tilt.Lens.SpotLight.Brightness
+		local on, was = b > 0, lit
+		lit = on
+		if f < 2 then
+			return -- the first ask and ClubRig's answer
+		end
+		truthy(data[w.rig].attrs[CLIENT.Rave_Own] == CLIENT.Rave_OwnAll, "Strobe at Rave asks all")
+		if bus.active then
+			driven += 1
+		end
+		for _, h in w.rig.Heads:GetChildren() do
+			truthy(h.Pan.Tilt.Lens.SpotLight.Brightness == b, "frame " .. f .. ": the heads flash apart")
+		end
+		if on and not was then
+			table.insert(starts, f)
+		end
+	end)
+	truthy(driven > 0, "the bus never driven under the Strobe lease")
+	truthy(#starts > FRAMES * DT * RIG_ATTRS.FlashMaxRate / 2, "the heads flashed " .. #starts .. " times")
+	for k = 2, #starts do
+		truthy((starts[k] - starts[k - 1]) * DT >= 1 / RIG_ATTRS.FlashMaxRate - 1e-9,
+			"head flashes at frames " .. starts[k - 1] .. " and " .. starts[k])
+	end
+end)
+
+test("leases: with every show switch off, Off and Strobe ask nothing and leave the bus off", function()
+	for _, cue in { "Off", "Strobe" } do
+		local w = leaseWorld({ track = TRACK_HARD, tempo = 120, cue = cue, kit = withHeads(false) })
+		play(w, 0, 5 * 60, false, function()
+			truthy(data[w.rig].attrs[CLIENT.Rave_Own] ~= CLIENT.Rave_OwnLoop
+				and data[w.rig].attrs[CLIENT.Rave_Own] ~= CLIENT.Rave_OwnAll, cue .. ": asked")
+			truthy(not ClubRave.bus.active, cue .. ": the bus on")
+		end)
+	end
+end)
+
+test("leases: the show switches are Kit.ClubLife.Show's booleans", function()
+	for _, name in ClubRave.SHOW_SWITCHES do
+		truthy(type(Kit.ClubLife.Show[name]) == "boolean", "Kit.ClubLife.Show." .. name)
 	end
 end)
 
