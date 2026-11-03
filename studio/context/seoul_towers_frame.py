@@ -21,9 +21,11 @@ What it builds, all in each tower's Frame chunk models (<Key>_Frame_<n>, Persist
     frame lands on the foundation by inclined legs (the board's panel 10), from each foot node down and out to a
     P:Stainless shoe on the street over the tower's raft; a leg whose footprint, widened by FOOT_CLEAR, meets the
     podium gallery's archive box or a lobby opening is left out (the girdle carries its node) and counted.
-- NEEDLE's point and mast (answer 51): the loft's flat top closes in a faceted point, 16 F:TowerGlass triangles from
-  the top ring to the apex (seoul_towers_rows.triangle), with P:Stainless ridge members on the diagrid's 8 lines
-  (k even) carrying Tower white strips; a P:Stainless crown round the apex; a slim mast in diminishing sections.
+- NEEDLE's point and mast (answer 51): the loft's flat top closes in a short faceted point, its apex POINT_H over
+  the loft: 16 F:TowerGlass facets (two triangles each, seoul_towers_rows.triangle) from the top ring to the crown's
+  foot, CROWN_AT of the way up; P:Stainless ridge members on the diagrid's 8 rising lines (k even), with Tower white
+  strips, from the top ring's nodes to that foot, clear of the glass and of each other; the crown, a P:Stainless cap
+  from its foot to the apex that the ridges end on; and a slim mast in diminishing sections to NEEDLE_TOP.
 - SKY GATE's aperture frame (answer 53): the archive's aperture_post.001/.002 and aperture_lintel.001 at their
   archive size and place (SourceObjectId on each; the posts' faces across plan x set COPLANAR_SET inside the
   lintel's), P:Stainless, Tower white strips on the frame's outer edges, P:Grate panel joints round the posts and
@@ -47,11 +49,12 @@ API
         ShowVenue: the stadium's Kit.ShowVenues id, "hanmadang"
     checks(ctx, tables) -> [(passed, message)]: members per tower, every part within MAX_SIZE, every member's ends
         on a node within NODE_TOL and every collar shared, no member or collar inside the facade's outer line (its
-        least clearance), NEEDLE's mast top, the aperture frame against the archive within APERTURE_TOL, the sky pod's
-        slot clear, the chunks within the cap; the show lines (one ShowLines row and one unique name per strip, every
+        least clearance), NEEDLE's top and its ridges clear of the glass and each other, the aperture frame against
+        the archive within APERTURE_TOL, the sky pod's slot clear, the chunks within the cap; the show lines (one ShowLines row and one unique name per strip, every
         domain's samples 1..sampleCount, ids unique); then the part counts per tower.
-Lobby openings: if seoul_towers_lobby.py exists and defines `openings(ctx, record)` (plan polygons [(x, y), ...] of
-the lobby's entrances), legs keep FOOT_CLEAR off them; until then a NOTE line says the legs clear the gallery only.
+Lobby openings: seoul_towers_lobby's `openings(ctx, record)` (plan polygons [(x, y), ...]: the street entrance with
+its canopy, the gallery junction); the legs keep FOOT_CLEAR off them. Without that module a NOTE line says the legs
+clear the galleries only.
 
 The suite: python3 studio/context/tests/seoul_towers_frame_test.py
 """
@@ -82,7 +85,7 @@ LOBBY_OPENINGS_FN = "openings"            # its openings(ctx, record) -> [[(x, y
 # The show's lit lines (answer 63; agreed by s4 with s3, the rig's shape): each continuous Tower white line is one
 # ArchDomain (RoomTypes.ArchDomain); ShowLines gives each strip part its run and sample, and SeoulTowers.luau tags
 # them (the fixture tag and the run, venue, domain and sample attributes are the Luau side's names).
-VENUE_ID = "hanmadang"                    # the stadium's Kit.ShowVenues id (seoul_rows.VENUE_ID when s1 adds it)
+VENUE_ID = SR.VENUE_ID                    # the stadium's Kit.ShowVenues id
 VENUE_KEY = "ShowVenue"                   # the section's venue id for its lit lines
 DOMAINS_KEY = "ArchDomains"               # the section table of domains
 LINES_KEY = "ShowLines"                   # the section table of {part, run, sample}, one row per strip part
@@ -135,12 +138,14 @@ SPEC = {
     SKY_GATE: dict(column=(9.0, 6.0), brace=(5.0, 4.0), girdle=(4.0, 4.0), girdle_step=1, leg_step=1, column_step=1),
 }
 
-# NEEDLE's top (answer 51; the board: the point about two ring sections tall, the mast about as tall again).
-POINT_SECTIONS = 2       # the point's height, in the loft's top ring sections
-MAST_SECTIONS = 2        # the mast's height above the point's apex, in the same sections
-RIDGE = (3.0, 3.0)       # the point's ridge members (w, d): slimmer than the diagrid, they converge on the apex
-CROWN_LEN = 40.0         # the crown round the apex, its length centred on the apex: the ridges' meeting within it
-CROWN_D = 10.0           # its diameter: past the ridges where they crowd together and the glass tip inside it
+# NEEDLE's top (answer 51, d2's reading: "a short faceted point and a slim mast; the tower ends a little over
+# 1,000 m").
+NEEDLE_TOP = 3500.0      # the mast's top above the street (1,050 m): the tower's height overall
+POINT_H = 100.0          # the faceted point's apex above the loft's top: short beside the loft's 119-stud sections
+RIDGE = (3.0, 3.0)       # the point's ridge members (w, d): slimmer than the diagrid's, on its rising lines
+CROWN_AT = 0.6           # the share of the point's height where the glass and the ridges end on the crown: below it
+                         # every ridge clears the glass and its neighbours (checked), above it they would crowd
+CROWN_LIP = 1.0          # the crown stands this far past the ridges' outer corners and strips where they end on it
 MAST_PIECES = 4          # the mast's sections, each slimmer than the one below
 MAST_D = 6.0             # the lowest section's diameter
 MAST_TAPER = 0.75        # each section's diameter over the one below's
@@ -546,34 +551,45 @@ def _lobby_openings():
 
 # ---------------------------------------------------------------------------------------------------- the needle
 def point_heights(tower):
-    """(apex z, mast top z): POINT_SECTIONS and MAST_SECTIONS of the loft's top ring section above its top."""
-    rings = tower["rings"]
-    step = rings[-1][0] - rings[-2][0]
-    apex = tower["top"] + POINT_SECTIONS * step
-    return apex, apex + MAST_SECTIONS * step
+    """(apex z, crown z, mast top z): the point's apex POINT_H over the loft's top, the crown's foot CROWN_AT of
+    the way up, and NEEDLE_TOP."""
+    apex = tower["top"] + POINT_H
+    return apex, tower["top"] + CROWN_AT * POINT_H, NEEDLE_TOP
+
+
+def _toward(p, q, f):
+    return tuple(a + (b - a) * f for a, b in zip(p, q))
 
 
 def needle_top(frame, sizes):
+    """The point: per facet a glass trapezoid from the top ring to the crown's foot (toward the apex), the ridges on
+    the diagrid's rising lines ending on the crown, the crown (a cap from its foot to the apex) and the mast on it."""
     t, rows = frame.tower, frame.rows
-    apex_z, mast_top = point_heights(t)
+    apex_z, crown_z, mast_top = point_heights(t)
     apex = (t["centre"][0], t["centre"][1], apex_z)
     z, pts = _ring(t, frame.last)
     meta = rows.meta(frame.ids.next(ROLE_PREFIX + C_POINT), ST.GROUP, C_POINT, t["key"])
     inside = (t["centre"][0], t["centre"][1], z)
     for k in range(frame.n):
         a, b = (*pts[k], z), (*pts[(k + 1) % frame.n], z)
-        model = frame.chunks.take(2)
-        TR.triangle(rows, a, b, apex, POINT_GLASS_T, finish=GLASS, meta=meta, flags=STRUCT, model=model,
-                    inside=inside)
-        frame.parts += 2
+        a1, b1 = _toward(a, apex, CROWN_AT), _toward(b, apex, CROWN_AT)
+        for tri in ((a, b, b1), (a, b1, a1)):
+            TR.triangle(rows, *tri, POINT_GLASS_T, finish=GLASS, meta=meta, flags=STRUCT, model=frame.chunks.take(2),
+                        inside=inside)
+            frame.parts += 2
+    reach = 0.0
     for k in range(0, frame.n, 2):
         key = frame.vertex(frame.last, k)
+        p0 = frame.nodes[key][0]
+        end = _toward(p0, apex, (crown_z - p0[2]) / (apex_z - p0[2]))
+        reach = max(reach, math.hypot(end[0] - apex[0], end[1] - apex[1]))
         run = frame.run(RISE, (k - frame.last) % frame.n // 2)   # the rising diagonal ending at this node goes on
         frame.runs[run][1] += 1
-        frame.member(frame.nodes[key][0], apex, RIDGE[0], RIDGE[1], C_RIDGE,
-                     (COLLAR_SPAN * sizes[key][0] / 2, CROWN_D / 2), (run, frame.runs[run][1]))
-    frame.collar(apex, UP, CROWN_LEN, CROWN_D, C_CROWN)
-    mast(frame, apex_z + CROWN_LEN / 2, mast_top)
+        frame.member(p0, end, RIDGE[0], RIDGE[1], C_RIDGE, (COLLAR_SPAN * sizes[key][0] / 2, 0.0),
+                     (run, frame.runs[run][1]))
+    radius = reach + math.hypot(RIDGE[0] / 2 + STRIP / 2, RIDGE[1] / 2 + STRIP / 2) + CROWN_LIP
+    frame.collar((apex[0], apex[1], (crown_z + apex_z) / 2), UP, apex_z - crown_z, 2 * radius, C_CROWN)
+    mast(frame, apex_z, mast_top)
 
 
 def mast(frame, z0, z1):
@@ -715,7 +731,7 @@ def add(ctx, rows, towers):
         top = tower["top"]
         if tower["letter"] == NEEDLE:
             needle_top(frame, sizes)
-            top = point_heights(tower)[1]
+            top = point_heights(tower)[2]
         elif tower["letter"] == SKY_GATE:
             aperture(frame)
         out.append(dict(key=tower["key"], offset=round(frame.off, ROUND), members=frame.members,
@@ -731,14 +747,14 @@ def _col(name):
     return SR.COLUMNS[SR.KEY_PARTS].index(name)
 
 
-def _frame_parts(tables, key):
-    """(parts, model indices) of a tower's Frame chunks, each part as {column: value} with its Meta's component."""
-    models = {i + 1 for i, m in enumerate(tables.get(SR.KEY_MODELS, []))
-              if m[0].startswith(key + CHUNK_MARK)}
-    meta = tables.get(SR.KEY_META, [])
+def _frame_parts(dec, key):
+    """(parts, model indices) of a tower's Frame chunks in a decoded table set (seoul_rows.reader(tables).decoded()),
+    each part as {column: value} with its Meta's source id and component."""
+    models = {i + 1 for i, m in enumerate(dec[SR.KEY_MODELS]) if m[0].startswith(key + CHUNK_MARK)}
+    meta = dec[SR.KEY_META]
     cols = SR.COLUMNS[SR.KEY_PARTS]
     out = []
-    for r in tables.get(SR.KEY_PARTS, []):
+    for r in dec[SR.KEY_PARTS]:
         if r[_col("model")] in models:
             p = dict(zip(cols, r))
             m = meta[p["meta"] - 1] if p["meta"] > 0 else ("", "", "", "")
@@ -750,11 +766,17 @@ def _frame_parts(tables, key):
 def _node_points(parts):
     pts = []
     for p in parts:
-        if p["shape"] == SR.SHAPE_CYL and p["component"] in (C_NODE, C_CROWN):
+        if p["shape"] == SR.SHAPE_CYL and p["component"] == C_NODE:
             pts.append(((p["cx"], p["cy"], p["cz"]), p["component"]))
         elif p["component"] == C_SHOE:
             pts.append(((p["cx"], p["cy"], p["cz"] + p["sz"] / 2), C_SHOE))
     return pts
+
+
+def _on_crown(e, crowns):
+    """Whether a point lies on a crown (a vertical cylinder): within its radius, from its foot to its top."""
+    return any(math.hypot(e[0] - c["cx"], e[1] - c["cy"]) <= c["sy"] / 2
+               and c["cz"] - c["sx"] / 2 - NODE_TOL <= e[2] <= c["cz"] + c["sx"] / 2 for c in crowns)
 
 
 def _check_nodes(parts):
@@ -763,6 +785,7 @@ def _check_nodes(parts):
     grid = {}
     for i, (q, _) in enumerate(nodes):
         grid.setdefault(tuple(round(v) for v in q), []).append(i)
+    crowns = [p for p in parts if p["component"] == C_CROWN]
     used = [0] * len(nodes)
     off = 0
     for p in parts:
@@ -775,7 +798,7 @@ def _check_nodes(parts):
                     if TR.length(TR.sub(nodes[i][0], e)) <= NODE_TOL]
             if near:
                 used[near[0]] += 1
-            else:
+            elif not _on_crown(e, crowns):
                 off += 1
     lonely = sum(1 for (q, kind), n in zip(nodes, used) if kind == C_NODE and n < 2)
     return off, lonely
@@ -839,13 +862,14 @@ def _pod_hits(ctx, parts):
 def checks(ctx, tables):
     out = []
     frames = {f["key"]: f for f in tables.get(FRAME_KEY, [])}
+    dec = SR.reader(tables).decoded()
     total = 0
     for record in ST.tower_records(ctx):
         key, f = record["key"], frames.get(record["key"])
         if f is None:
             out.append((False, "%s frame: no %s entry" % (key, FRAME_KEY)))
             continue
-        parts, models = _frame_parts(tables, key)
+        parts, models = _frame_parts(dec, key)
         total += len(parts)
         members = sum(1 for p in parts if p["finish"] == STEEL and p["component"] in MEMBER_KINDS)
         out.append((members == f["members"] > 0 and len(parts) == f["parts"],
@@ -870,21 +894,21 @@ def checks(ctx, tables):
         out += _tower_checks(ctx, record, f, parts)
         out.append((True, "%s frame: %d parts, %d members, %d nodes, %d legs (%d left out for the gallery or an "
                     "opening)" % (key, len(parts), f["members"], f["nodes"], f["legs"], f["legsLeft"])))
-    out += _check_show(tables)
+    out += _check_show(dec, tables)
     out.append((True, "frames: %d parts over the three towers" % total))
     return out
 
 
-def _check_show(tables):
+def _check_show(dec, tables):
     """Every strip part is named once and on one ShowLines row; every domain's samples run 1..sampleCount; ids
-    unique."""
+    unique. dec: the decoded rows; tables: the section's own tables (ArchDomains, ShowLines, ShowVenue)."""
     domains = tables.get(DOMAINS_KEY, [])
     lines = tables.get(LINES_KEY, [])
     ids = [d["id"] for d in domains]
     count = {d["id"]: d["sampleCount"] for d in domains}
-    strips = {i + 1 for i, r in enumerate(tables.get(SR.KEY_PARTS, [])) if r[_col("finish")] == WHITE}
+    strips = {i + 1 for i, r in enumerate(dec[SR.KEY_PARTS]) if r[_col("finish")] == WHITE}
     names = {}
-    for part, name in tables.get(SR.KEY_PART_NAMES, []):
+    for part, name in dec[SR.KEY_PART_NAMES]:
         if part in strips:
             names.setdefault(part, []).append(name)
     seen = {}
@@ -909,11 +933,14 @@ def _check_show(tables):
 def _tower_checks(ctx, record, f, parts):
     out = []
     if record["letter"] == NEEDLE:
-        want = point_heights(record)[1]
+        want = point_heights(record)[2]
         high = max(q[2] for p in parts for q in SR.corners([p[c] for c in SR.COLUMNS[SR.KEY_PARTS]]))
         out.append((abs(high - want) <= TOP_TOL and abs(f["top"] - want) <= TOP_TOL,
-                    "%s mast top %.2f (point %d and mast %d top sections over %.2f: %.2f)"
-                    % (record["key"], high, POINT_SECTIONS, MAST_SECTIONS, record["top"], want)))
+                    "%s top %.2f (NEEDLE_TOP %s; the point's apex %s over the loft's %.2f)"
+                    % (record["key"], high, NEEDLE_TOP, POINT_H, record["top"])))
+        glass, gap = _ridge_clearance(record, parts)
+        out.append((glass >= 0 and gap > 0, "%s point: the ridges clear the glass by at least %.2f and each other "
+                    "by %.2f where they end on the crown" % (record["key"], glass, gap)))
     elif record["letter"] == SKY_GATE:
         found, worst = _check_aperture(ctx, parts)
         out.append((found == len(ST.FRAME_IDS) and worst <= APERTURE_TOL,
@@ -923,3 +950,24 @@ def _tower_checks(ctx, record, f, parts):
         out.append((hits == 0, "%s aperture slot: %d frame parts in the sky pod's box (z %s to %s)"
                     % (record["key"], hits, POD_Z0, POD_Z1)))
     return out
+
+
+def _ridge_clearance(record, parts):
+    """(the ridges' least clearance outside the point's glass below the crown, the least gap between neighbouring
+    ridges with their strips at the crown's foot)."""
+    apex_z, crown_z, _ = point_heights(record)
+    top, ring = record["rings"][-1]
+    c = record["centre"]
+    ridges = [p for p in parts if p["component"] == C_RIDGE and p["finish"] == STEEL]
+    glass = math.inf
+    for p in ridges:
+        for q in _inner_points(p):
+            if top <= q[2] <= crown_z:
+                f = (q[2] - top) / (apex_z - top)
+                poly = [(c[0] + (v[0] - c[0]) * (1 - f), c[1] + (v[1] - c[1]) * (1 - f)) for v in ring]
+                glass = min(glass, _outside_by(q, poly))
+    ends = sorted((_ends([p[col] for col in SR.COLUMNS[SR.KEY_PARTS]])[1] for p in ridges),
+                  key=lambda e: math.atan2(e[1] - c[1], e[0] - c[0]))
+    half = math.hypot(RIDGE[0] / 2 + STRIP / 2, RIDGE[1] / 2 + STRIP / 2)
+    gap = min(math.hypot(a[0] - b[0], a[1] - b[1]) - 2 * half for a, b in zip(ends, ends[1:] + ends[:1]))
+    return glass, gap

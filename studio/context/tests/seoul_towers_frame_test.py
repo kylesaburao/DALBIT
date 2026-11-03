@@ -62,8 +62,12 @@ def expected_members(t):
     return pattern + girdles
 
 
+def decoded(tables):
+    return SR.reader(tables).decoded()
+
+
 def counts(tables, key):
-    parts, _ = FRAME["_frame_parts"](tables, key)
+    parts, _ = FRAME["_frame_parts"](decoded(tables), key)
     steel = [p for p in parts if p["finish"] == FRAME["STEEL"] and p["component"] in FRAME["MEMBER_KINDS"]]
     legs = sum(1 for p in steel if p["component"] == FRAME["C_LEG"])
     strips = sum(1 for p in parts if p["finish"] == FRAME["WHITE"] and p["component"] in FRAME["MEMBER_KINDS"])
@@ -75,15 +79,17 @@ def fails(ctx, tables, words):
 
 
 def tamper(tables, pick, change):
-    """A copy of the tables with the first Parts row pick() selects changed by change(row dict)."""
+    """A copy of the (encoded) tables with the first Parts row pick(decoded row, decoded meta) selects changed by
+    change(row dict): change touches only number columns, which the encoding keeps as they are."""
     out = dict(tables)
     parts = [list(r) for r in tables[SR.KEY_PARTS]]
-    meta = tables[SR.KEY_META]
-    for r in parts:
-        d = dict(zip(COLS, r))
-        if pick(d, meta[d["meta"] - 1]):
-            change(d)
-            r[:] = [d[c] for c in COLS]
+    dec = decoded(tables)
+    for r, plain in zip(parts, dec[SR.KEY_PARTS]):
+        d = dict(zip(COLS, plain))
+        if pick(d, dec[SR.KEY_META][d["meta"] - 1]):
+            enc = dict(zip(COLS, r))
+            change(enc)
+            r[:] = [enc[c] for c in COLS]
             break
     out[SR.KEY_PARTS] = parts
     return out
@@ -103,7 +109,8 @@ def main():
         check(legs + f["legsLeft"] == t["sides"] // FRAME["SPEC"][t["letter"]]["leg_step"],
               "%s: %d legs and %d left out, one per foot node" % (t["key"], legs, f["legsLeft"]))
         check(strips == 2 * (members + legs), "%s: %d Tower white strips, two a member" % (t["key"], strips))
-        models = [tables[SR.KEY_MODELS][i - 1] for i in sorted(FRAME["_frame_parts"](tables, t["key"])[1])]
+        dec = decoded(tables)
+        models = [dec[SR.KEY_MODELS][i - 1] for i in sorted(FRAME["_frame_parts"](dec, t["key"])[1])]
         check(len(models) == f["chunks"] and all(m[1] == t["model"] and m[2] == SR.STREAM_PERSISTENT for m in models),
               "%s: %d frame chunks, Persistent <Key>_Frame_<n> under the tower's model, %d parts in all"
               % (t["key"], len(models), len(parts)))
