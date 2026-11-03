@@ -25,7 +25,7 @@ through this contract.
 | `Beat` | the venue's beat-consumer switches and values (b4's): the shape of `Kit.ClubLife.ShowBeat` (Shake, Djs, Dancers, Npcs, EnergyStep, MaxLate) |
 | `Crowd` | optional, b4's: the venue's club-NPC crowd, `{ Counts = { Low, Night, Full }, StartDancing, Shake, ArriveRate, LeaveRate, Looks, Runner }` (`Looks` a module name from ClubLifeNames.Looks, `Runner` a boolean). Absent: the venue runs no crowd |
 | `Djs` | optional, b4's: the venue's DJs, `{ Cast = { Headliner, Hype }, Rotation = { Kind, Every }, Lane, Step, DropMove, Runner }` (Cast's values look names in the Looks module's DJ_LOOKS; Rotation's Kind a `Kit.ShowVenueRotation` value: Handover, Counter or Track). Absent: the venue runs no DJs |
-| `Geometry` | optional, b4's: where the venue's crowd and DJ geometry lives, `{ Plan, Path, Base? }`: Plan the plan module under ServerStorage.DalbitContext, Path the path to its Spots table, Base an optional height offset. Absent: the house Plan's club geometry (ECLIPSE) |
+| `Geometry` | optional, b4's: where the venue's crowd and DJ geometry lives, `{ Plan, Path, Base? }`: Plan the plan module under ServerStorage.DalbitContext, Path the path to its Spots table, Base an optional height offset. Absent: the default venue (ECLIPSE) takes the house Plan's club geometry (ClubLifeGeo); any other venue warns once and runs no crowd or DJs (VenueStage) |
 
 ECLIPSE's `Crowd` and `Djs` reference Kit.ClubLife's values: its Crowd.Runner is true (ArriveRate 0.25, LeaveRate 0.5,
 Looks "EventLooks", the Night count Dancers + floor(EventDancers * Kit.ClubLife.NightShare)), mirrored by
