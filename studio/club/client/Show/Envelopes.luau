@@ -138,7 +138,7 @@ local function thinned(events: { number }, pulseEvery: number, span: number): { 
 		table.insert(levels, table.freeze(fired))
 		spacing *= SUBDIVISION_STEP
 	until #fired <= 1 or spacing > span
-	return table.freeze(levels)
+	return levels
 end
 
 function Envelopes.compile(spec: SceneSpec, cue: ScoreCue, eventBeats: { number }?): EnvelopeCue

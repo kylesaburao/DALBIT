@@ -1,15 +1,16 @@
 --!strict
--- The show core's entry point (brief 41 items 5 and 6): ShowCore.new compiles one track's show from the ShowConfig an
--- adapter fills, and the Show it returns fills one FixtureIntent per manifest fixture each frame. Pure: no Roblox
--- API, no Kit, no venue names.
+-- The show core's entry point (brief 41 items 5, 6 and 15): ShowCore.new compiles one track's show from the
+-- ShowConfig an adapter fills, and the Show it returns fills one FixtureIntent per manifest fixture each frame. Pure:
+-- no Roblox API, no Kit, no venue names, and no module-level state: everything a Show reads is in what new returns,
+-- so any number of Shows (venues) run side by side.
 --
 --   ShowCore.new(config: ShowConfig) -> Outcome<Show>
 --       validates the manifest (Manifest.validate; its schemaVersion must be ShowNames.SchemaVersion) and the config
---       (an integer seed, calmShare in (0, 1], a finite non-negative hardMax, BASELINE's scan, and the parameters of
---       every other scene config.scenes lists), each failure InvalidInput (or the manifest check's own reason); builds
---       the BeatMap from the analysis (its failure passes through), the Energy signal, the score (ScenePlan.compile:
---       fixed per track, I05; a plan failure is an all-BASELINE score with ShowScore.fallback set, A18), HAMMER's
---       mirror groups and plans and every fixture's constants, all once.
+--       (ShowCompile.valid: the seed, calmShare, hardMax, BASELINE's scan, eventBeats and every listed scene's spec
+--       or parameters; a listed scene with no registered family or no spec is invalid), each failure InvalidInput (or
+--       the manifest check's own reason); builds the BeatMap from the analysis (its failure passes through), then
+--       ShowCompile.compile: the Energy signal, the score, every fixture's constants, HAMMER's mirror groups, each spec
+--       scene's grouping and prepared family, and every cue's plan, all once.
 --   show.score: ShowScore
 --   show.evaluate(songTime: number, comfort: ComfortPolicy, out: { FixtureIntent }) -> number
 --       fills out[i] for manifest.fixtures[i] and returns the fixture count. It reuses out's records, creating one only
@@ -18,24 +19,30 @@
 --         - beat = BeatMap.beatAt(songTime); a non-finite song time writes every intent dark, valid false, reason
 --           InvalidInput;
 --         - the cue: the last cue starting at or before the beat (binary search) when the beat is before its end,
---           else BASELINE;
---         - BASELINE: intensity and colour from config.baselineSource, aim from BaselineScan; ORBIT and HAMMER: their
---           scene's light (colour nil: the venue's own) and aim;
---         - comfort: Comfort.motionScale lowers motion (BASELINE's speed and spread, ORBIT's circle, HAMMER's plan),
---           and HAMMER's pulses take Hammer.every (the flash cap, or the floor under reduced motion); comfort only
---           lowers (I04: the beat map never changes);
+--           else BASELINE. A cue is whatever span the score gives (a phrase or part of one);
+--         - BASELINE: intensity and colour from config.baselineSource, aim from BaselineScan; a spec scene: its
+--           family's compiled cue for the aim, and Envelopes.light by the spec's envelope for a lit fixture (dark, 0,
+--           for one outside the active share's subset); ORBIT and HAMMER without a spec: their own light and aim.
+--           Scenes write colour nil (the venue's own). A spec aim with no reason of its own carries the grouping's
+--           Downgraded reason when its grouping fell back;
+--         - comfort: Comfort.motionScale lowers motion (BASELINE's speed and spread, ORBIT's circle, HAMMER's and a
+--           spec cue's calm plan), and pulses take Envelopes.every or Hammer.every (the flash cap, or the floor under
+--           reduced motion); comfort only lowers (I04: the beat map never changes);
 --         - intensity = Compositor.composeScalar(light, no layers, hardMax, 1): never above hardMax or the unit
 --           range. A light that isn't finite and non-negative is dark, valid false, reason InvalidInput;
 --         - a fixture without Aim gets pan, tilt and speed nil with reason MissingCapability; an unreachable target
 --           gives pan and tilt nil with reason Unreachable (valid stays true, I12); a lowered path gives Downgraded.
+--   show.evaluateForced(sceneId: SceneId, songTime: number, comfort: ComfortPolicy, out: { FixtureIntent }) -> number
+--       the same frame with sceneId's whole-track forced cue (ScenePlan.forcedCue, compiled at new for every listed
+--       scene) in place of the score's; an unlisted scene writes every intent dark, valid false, reason InvalidInput.
 --       Determinism: an intent is a pure function of (songTime, comfort) and the compiled show, so evaluation order, a
 --       seek and a late join all agree (A04, A11).
 --       Allocation per frame: none in the core itself. The calls it makes allocate: Aim.aimAt's result records (every
 --       aiming fixture), BaselineScan's target record, Patterns.orbit's two records (ORBIT), Compositor.composeScalar's
---       layer copy and id set (every fixture), and whatever config.baselineSource returns (BASELINE). HAMMER's aim and
---       light allocate nothing.
--- Requires ShowTypes, ShowNames, BeatMap, Comfort, Compositor, Energy, Manifest, ScenePlan, BaselineScan, Orbit,
--- Hammer, Patterns and Vec. ModuleScript at ReplicatedStorage.DalbitClub.Show.ShowCore. Mirror of
+--       layer copy and id set (every fixture), whatever a family's aim allocates, and whatever config.baselineSource
+--       returns (BASELINE). HAMMER's aim and light and Envelopes.light allocate nothing.
+-- Requires ShowTypes, ShowNames, BeatMap, Comfort, Compositor, Energy, Manifest, BaselineScan, Orbit, Hammer,
+-- Envelopes, ShowCompile and Vec. ModuleScript at ReplicatedStorage.DalbitClub.Show.ShowCore. Mirror of
 -- studio/club/client/Show/ShowCore.luau.
 local ShowTypes = require("./ShowTypes")
 local ShowNames = require("./ShowNames")
@@ -145,8 +152,11 @@ local function aimOf(
 	local spec = if cue ~= nil then cue.spec else nil
 	if spec ~= nil then
 		local compiled = if motion < FULL_MOTION then spec.calm else spec.full
-		local pan, tilt, speed, reason = compiled.aim(i, songTime, beat, motion)
-		return pan, tilt, speed, if reason ~= nil then reason else spec.reason
+		local pan: number?, tilt: number?, speed: number, reason: Reason? = compiled.aim(i, songTime, beat, motion)
+		if reason == nil then
+			reason = spec.reason
+		end
+		return pan, tilt, speed, reason
 	end
 	local orbit = plan.orbit
 	if cue ~= nil and cue.cue.sceneId == SCENE.Orbit and orbit ~= nil then
