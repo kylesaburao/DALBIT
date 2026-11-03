@@ -3,8 +3,8 @@
 
 Reads the Production table's `Compounds` (docs/detail-notes/seoul/production.md, "Compounds") and writes each compound
 through s1's row writer (seoul_rows.RowWriter, docs/detail-notes/seoul/rows.md) as one Atomic model:
-- Ground: the founded pad and the plinth, each split into boxes round the riser well so the well stays open, a hatch
-  over the plinth's opening and brass lines on the plinth's top edges;
+- Ground: the founded pad and the plinth, each split into boxes round the riser well so the well stays open, the
+  well's hatch propped open beside a kick-plate lip round the opening, and brass lines on the plinth's top edges;
 - Fence: the five panels as posts (structural), rails and mesh bars at FENCE_BAR_PITCH;
 - Gate: the working swing gate in the fence gap, a leaf model of frame and bar rows emitted closed at its absolute
   yaw, and one Gates row (carrier the latch-side stile, sound GATE_SOUND, the open yaw relative to closed, outward);
@@ -57,12 +57,13 @@ GATE_LATCH = (0.3, 0.5, 0.6)  # the latch box: along, across, up
 
 # Ground
 PLINTH_BRASS = (0.12, 0.06)  # the brass line on the plinth's top edges: width, height above the top
-HATCH_GAP = 0.1             # each side between the hatch plate and its opening
+HATCH_GAP = 0.1             # each side between the hatch plate and its opening, and between the lip and the plate
 HATCH_T = 0.2               # the hatch plate's thickness
-HATCH_PROUD = 0.02          # the hatch's top above the plinth top
 HATCH_KNUCKLE = (0.3, 0.8)  # a hatch hinge knuckle: diameter, length
 HATCH_KNUCKLE_AT = (0.25, 0.75)  # the knuckles' places as shares along the hinge edge
-HATCH_HANDLE = (0.8, 0.15, 0.1)  # the lift handle: along the edge, across, up
+HATCH_HANDLE = (0.8, 0.1, 0.15)  # the lift handle on the propped plate: along, proud, tall
+HATCH_HANDLE_DROP = 0.4     # the handle's centre below the propped plate's top edge
+HATCH_STOP = (0.2, 1.5, 0.4)  # the stop the propped plate leans on: thickness, height, width
 
 # Cabinets
 CABINET_HAZE = "Haze"       # the Kind whose top stays clear (the haze nozzle is a fixture)
@@ -110,7 +111,7 @@ MAT = dict(concrete="concrete", structural="structural", steel="steel_light", fe
 D = dict(piece="piece", brass="brass", knuckle="knuckle", handle="handle", post="post", foot="foot",
          rail="rail", bar="bar", stile="stile", latch="latch", base="base", seam="seam", vent="vent", roof="roof",
          plate="plate", bolt="bolt", collar="collar", clamp="clamp", shackle="shackle", grating="grating",
-         kick="kick")
+         kick="kick", stop="stop")
 
 # Components written structural: the pad, plinth, fence posts, pylon frame, landings, guard posts and the ladder.
 STRUCTURAL_COMPONENTS = frozenset((
@@ -348,32 +349,50 @@ def _ground(w, c, model):
 
 
 def _hatch(w, c, hole, model):
-    """The hatch plate in the plinth's opening, hinged on the edge nearest the plinth's centre."""
+    """The riser well's hatch, propped open so the well stays open (players climb down s5's ladder): a kick-plate lip
+    round the opening, and the plate standing up on its knuckles beside the opening's longer side nearest the
+    plinth's centre, against a stop."""
     hid, f = HATCH_ID % c.index, _frame(c.plinth)
+    ptop = _top(c.plinth)
+    _lip(w, c.plinth, hole, hid, model)
     u0, u1, v0, v1 = hole
-    top = _top(c.plinth) + HATCH_PROUD
-    su, sv = u1 - u0 - 2 * HATCH_GAP, v1 - v0 - 2 * HATCH_GAP
     cu, cv = (u0 + u1) / 2, (v0 + v1) / 2
-    w.local(hid, None, MAT["steel"], model, f, cu, cv, top - HATCH_T / 2, (su, sv, HATCH_T))
-    # the hinge runs along the plate's longer side nearest the plinth's centre
-    if su >= sv:
-        sign = -1 if cv > 0 else 1
-        hinge_v, handle_v = cv + sign * sv / 2, cv - sign * sv / 2
-        for share in HATCH_KNUCKLE_AT:
-            u = cu - su / 2 + su * share
-            w.local(hid, D["knuckle"], MAT["steel"], model, f, u, hinge_v, top, (HATCH_KNUCKLE[1], HATCH_KNUCKLE[0],
-                    HATCH_KNUCKLE[0]), decor=True, shape=SHAPE_CYL)
-        w.local(hid, D["handle"], MAT["steel"], model, f, cu, handle_v - sign * HATCH_HANDLE[1], top +
-                HATCH_HANDLE[2] / 2, HATCH_HANDLE, decor=True)
-    else:
-        sign = -1 if cu > 0 else 1
-        hinge_u, handle_u = cu + sign * su / 2, cu - sign * su / 2
-        for share in HATCH_KNUCKLE_AT:
-            v = cv - sv / 2 + sv * share
-            w.local(hid, D["knuckle"], MAT["steel"], model, f, hinge_u, v, top, (HATCH_KNUCKLE[1], HATCH_KNUCKLE[0],
-                    HATCH_KNUCKLE[0]), decor=True, yaw_off=QUARTER, shape=SHAPE_CYL)
-        w.local(hid, D["handle"], MAT["steel"], model, f, handle_u - sign * HATCH_HANDLE[1], cv, top +
-                HATCH_HANDLE[2] / 2, HATCH_HANDLE, decor=True, yaw_off=QUARTER)
+    along_u = u1 - u0 >= v1 - v0
+    length, depth = (u1 - u0, v1 - v0) if along_u else (v1 - v0, u1 - u0)
+    sign = (-1 if cv > 0 else 1) if along_u else (-1 if cu > 0 else 1)  # toward the plinth's centre
+    hinge = _to_plan(f, cu, cv + sign * depth / 2) if along_u else _to_plan(f, cu + sign * depth / 2, cv)
+    edge = (hinge[0], hinge[1], f[2] + (0.0 if along_u else QUARTER))
+    out = sign if along_u else -sign  # the edge frame's v toward the plinth's centre, away from the opening
+    plate_l, plate_h = length - 2 * HATCH_GAP, depth - 2 * HATCH_GAP
+    plate_v = out * (KICK[0] + HATCH_GAP + HATCH_T / 2)
+    knuckle_z = ptop + HATCH_KNUCKLE[0] / 2
+    w.local(hid, None, MAT["steel"], model, edge, 0, plate_v, knuckle_z + plate_h / 2, (plate_l, HATCH_T, plate_h))
+    for share in HATCH_KNUCKLE_AT:
+        w.local(hid, D["knuckle"], MAT["steel"], model, edge, plate_l * (share - 0.5), plate_v, knuckle_z,
+                (HATCH_KNUCKLE[1], HATCH_KNUCKLE[0], HATCH_KNUCKLE[0]), decor=True, shape=SHAPE_CYL)
+    w.local(hid, D["handle"], MAT["steel"], model, edge, 0, plate_v - out * (HATCH_T + HATCH_HANDLE[1]) / 2,
+            knuckle_z + plate_h - HATCH_HANDLE_DROP, HATCH_HANDLE, decor=True)
+    w.local(hid, D["stop"], MAT["steel"], model, edge, 0, plate_v + out * (HATCH_T + HATCH_STOP[0]) / 2,
+            ptop + HATCH_STOP[1] / 2, (HATCH_STOP[2], HATCH_STOP[0], HATCH_STOP[1]))
+
+
+def _lip(w, box, hole, source_id, model):
+    """A kick-plate lip just outside each of the hole's edges that lies inside box, its ends wrapping the corners."""
+    hu, hv = box.s[0] / 2, box.s[1] / 2
+    u0, u1, v0, v1 = hole
+    t, h = KICK
+    z = _top(box) + h / 2
+    sides = ((v0, -hv, -1, True), (v1, hv, 1, True), (u0, -hu, -1, False), (u1, hu, 1, False))
+    for at, edge, n, along_u in sides:
+        if abs(at - edge) <= EPS:
+            continue  # the hole meets the box's own edge here
+        lo, hi = (u0, u1) if along_u else (v0, v1)
+        size = (hi - lo + 2 * t, t, h)
+        mid, off = (lo + hi) / 2, at + n * t / 2
+        if along_u:
+            w.local(source_id, D["kick"], MAT["steel"], model, _frame(box), mid, off, z, size)
+        else:
+            w.local(source_id, D["kick"], MAT["steel"], model, _frame(box), off, mid, z, size, yaw_off=QUARTER)
 
 
 # ---- fence ---------------------------------------------------------------------------------------------------------
@@ -606,7 +625,9 @@ def _in_opening(deck, hole, u, v, half):
 
 
 def _guard(w, g, deck, hole, model):
-    """The archive's top rail, posts where the deck is under them and a mid rail between them."""
+    """The archive's top rail, posts where the deck is under them and a mid rail between neighbouring posts. On the
+    archive's landings the ladder's opening spans nearly the whole guard, so a guard there keeps its rail and two end
+    posts only: a middle post or a mid rail would stand in the climb (s3's decision)."""
     top = _top(deck)
     w.member(g.id, None, MAT["fence"], model, g.a, g.b, g.w, g.h)
     length = math.dist(g.a[:2], g.b[:2])
