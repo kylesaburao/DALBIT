@@ -8,8 +8,8 @@
 -- playlist, when a Kit string is not its track's "High confidence only (no builds)" string in cues.md, when an entry
 -- doesn't read, or when its count is not that track's high-confidence rows other than builds. The test of the real
 -- peaks and tempos fails when a map has no peak or over Kit.ClubLife.CuePeaks of them, or a peak off a drop, or when a
--- track on either list has no Kit.ClubLife.Tempo, one not two decimals inside Kit.ClubLife.B2B.TempoRange, or one
--- unlike its cues.md section's "Tempo:" line. It warns (and passes) for a playlist track with no map, which plays on
+-- track's given Kit.ClubLife.Tempo (optional: a track without one uses its analysis's) is not two decimals inside
+-- Kit.ClubLife.B2B.TempoRange, or unlike its cues.md section's "Tempo:" line. It warns (and passes) for a playlist track with no map, which plays on
 -- the rig's loudness detector, for a track with no log, and for a cues.md section or log of a key off the playlist;
 -- each message points to docs/ops/adding-music.md. It prints one line per test, the warnings, and ends with the
 -- totals; it exits with an error when a test fails. The lead, the seek jump and the other maps are the tests' own
@@ -459,7 +459,6 @@ test("the real peaks and tempos: 1 to CuePeaks peaks a map, each a drop; every t
 		end
 		local bpm = tempo[key]
 		if not bpm then
-			table.insert(problems, key .. ": no Kit.ClubLife.Tempo")
 			continue
 		end
 		local n = tonumber(bpm)
