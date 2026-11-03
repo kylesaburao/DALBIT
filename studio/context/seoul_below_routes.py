@@ -12,8 +12,9 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
+from seoul_below_clear import axis_entry, blocks, clear, l12_reserve, towers_clear  # noqa: E402
 from seoul_below_base import (  # noqa: E402
-    AISLE, BOH, BRANCH_LEGS, CHOICES, DOOR_H, GRID, GUARD_T, HEAD_MARGIN, JUNCTIONS, L12_STAIRS, LEG1, LEG1_MAX,
+    AISLE, BOH, BRANCH_LEGS, CHOICES, GALLERY_ROUTES, STEP, gallery_yaw, DOOR_H, GRID, GUARD_T, HEAD_MARGIN, JUNCTIONS, L12_STAIRS, LEG1, LEG1_MAX,
     LIFT_IDS, LIFT_VALUES, PIT_SIDES, PRIMARY, ROOMS, SPIRAL_PER_SIDE, STAIR_RISER, STAIR_T, STAIR_TREAD, SUMP,
     TURN_MAX, TURN_STEP, VEST, add, angle_gap, at, box_poly, chord_corridors, corridor, cpoly, dirv, grow, heading,
     inside_convex, ngon, open_corridor, patch, project, rect_poly, room, room_on, rpoly, sat_depth, seg_poly,
@@ -205,23 +206,23 @@ def add_lift(L, key, c, void_face, void_deep, door_yaw, stops, players_only=Fals
 
 # ---- galleries ------------------------------------------------------------------------------------------------------
 def galleries(L):
-    """A, B and C from the pit to their tower foundation's stadium-side face less a wall, each with an L2 twin to its
+    """A, B and C from the pit along the archive's routes to where each axis enters its tower's footprint
+    (ctx.footprints(), less a wall; seoul_below_slots runs each on into its raft slot), each with an L2 twin to its
     plant reach; D (spur) to the arrival stair."""
     ctx, O = L.ctx, L.O
     W, pit = L.GW, L.pit
     r_out = max(math.dist(pit["c"], p) for p in pit["outer"])
-    for key, rid in (("A", 1), ("B", 2), ("C", 3)):
-        pts = ctx.objects[f"basement.underground_route.00{rid}"]["geometry"]["points_m"]
-        yaw = heading(pts[0], pts[1])
-        f = min(O["foundations"], key=lambda fd: abs(angle_gap(heading((0, 0), fd["c"]), yaw)))
-        face = math.hypot(*f["c"]) - f["w"] / 2
+    for key in GALLERY_ROUTES:
+        yaw = gallery_yaw(ctx, key)
+        face = axis_entry(O["towers"][key]["poly"], pit["c"], yaw)
+        if face is None:
+            raise ValueError(f"seoul_below: gallery {key}'s axis never meets {O['towers'][key]['name']}'s footprint")
         s0 = math.sqrt(r_out ** 2 - (W / 2 + L.WT) ** 2)
         g = corridor(L, f"Gallery {key}", at(pit["c"], yaw, s0, 0), at(pit["c"], yaw, face - L.WT, 0), W, "L1",
                      "primary", kind="gallery")
-        g["axis"], g["key"], g["o"] = yaw, key, pit["c"]
+        g["axis"], g["key"], g["o"], g["tower"] = yaw, key, pit["c"], O["towers"][key]["name"]
         L.gallery[key] = g
         ring_opening(L, pit, g, "pit")
-        L.targets.append((f"Gallery {key} end", at(g["b"], yaw, -AISLE, 0), "L1", "primary"))
     if CHOICES["spur_d"]:
         gallery_d(L)
 
@@ -399,11 +400,48 @@ def branch(L, i, v, face, normal):
 
 # ---- rooms along the galleries --------------------------------------------------------------------------------------
 def gallery_rooms(L):
-    """ROOMS beside each gallery (the headliner's WC is inside its suite, the crew module's)."""
+    """ROOMS beside each gallery (the headliner's WC is inside its suite, the crew module's), each at its own s0 on its
+    own side when it stands there clear of what is placed and short of its tower's footprint; else at the nearest s0
+    that is, along that side from its own outward, then along the other side (a note names the move)."""
     for key, rows in ROOMS.items():
-        g = L.gallery[key]
         for name, kind, side, s0, length, depth, door_w in rows:
-            room_on(L, g, side, s0, length, depth, name, kind, door_w=door_w)
+            spot = None
+            for k in [key] + [k for k in reversed(list(ROOMS)) if k != key]:   # its own gallery, then the others
+                spot = _room_spot(L, L.gallery[k], side, s0, length, depth)
+                if spot is not None:
+                    break
+            if spot is None:
+                L.notes.append(f"room {name}: no place beside any gallery short of its tower; left out")
+                continue
+            if (k, spot) != (key, (side, s0)):
+                L.notes.append(f"room {name} moves from s {s0} ({'left' if side > 0 else 'right'}) of gallery {key} "
+                               f"to s {spot[1]:g} ({'left' if spot[0] > 0 else 'right'}) of gallery {k}, clear of "
+                               "its tower")
+            room_on(L, L.gallery[k], spot[0], spot[1], length, depth, name, kind, door_w=door_w)
+
+
+def _room_spot(L, g, side, s0, length, depth):
+    """(side, s0) where a room of length x depth stands beside g clear of every block, the L1<->L2 stairs' envelopes
+    and the towers' footprints (its preferred spot first), or None."""
+    blk = [b for b in blocks(L, g["level"], skip=(g["name"],)) + l12_reserve(L)]
+    t_face = g["width"] / 2 + L.WT
+    reach = math.dist(g["o"], g["b"])
+
+    def fits(sd, s):
+        if s < AISLE or s + length + L.RWT > reach:
+            return False
+        c = at(g["o"], g["yaw"], s + length / 2, sd * (t_face + depth / 2))
+        poly = rect_poly(c, g["yaw"], length, depth)
+        return towers_clear(L, grow(poly, L.RWT), 0.0) and not clear(poly, blk)
+
+    if fits(side, s0):
+        return (side, s0)
+    for sd in (side, -side):
+        for k in range(1, int(reach / STEP)):
+            for s in (s0 - k * STEP, s0 + k * STEP):
+                if fits(sd, s):
+                    return (sd, float(s))
+    return None
 
 
 def room_door(L, r, side, s, width, other, other_side, other_s):

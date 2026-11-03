@@ -70,7 +70,17 @@ SVC_SHAFT = (_SVC[3] - _SVC[1], _SVC[2] - _SVC[0])   # (across its door face, de
 ROAD_Z = district_scalar("road_z")           # the district's asphalt top: the yard's and the ramp head's surface
 PLATE_UNDER = ROAD_Z - district_scalar("ground_t")   # the district ground plate's underside
 GALLERY_GAP = district_scalar("curb_w")      # s1's kerb width: each plaza opening of mine stands this clear of a
-                                             # podium gallery's outline
+                                             # tower's gallery footprint, and of the drum's plinth
+SETBACK = float(re.search(r"^SETBACK = (-?[\d.]+)", DISTRICT_TEXT, re.M).group(1))   # the district's tower plaza
+                                             # setback: the dock, the ramp, the goods lift and the plaza stairs keep it
+                                             # off the towers' footprints (answer 78)
+PLAZA_FLOOR = float(re.search(r"^LEVELS = dict\(.*\bstreet=(-?[\d.]+)", DISTRICT_TEXT, re.M).group(1))   # the
+                                             # district's walking level: the plaza's paving top a street landing meets
+LOBBY_FLOOR_KEY = "floor_z"                  # scene.json's constant s4 lays each tower lobby's floor at
+_RIG_PATH = HERE / "seoul_production_rig.py"
+_RIG_MARGIN = re.search(r"^BASE_PLATE_MARGIN = (-?[\d.]+)", _RIG_PATH.read_text(), re.M) if _RIG_PATH.exists() else None
+FOOT_MARGIN = float(_RIG_MARGIN.group(1)) if _RIG_MARGIN else None   # s3's megacolumn base plate's reach past each
+                                             # column face: a megacolumn's foot zone, which a raft slot keeps clear of
 LIFTS = runpy.run_path(str(HERE / "seoul_below_lifts.py"), run_name="notmain")
 # The fit-out kit's house values (seoul_below_kit.house(): the walls and slabs every fit-out module builds), so the
 # layout's spaces sit exactly inside what the kit builds round them.
@@ -139,10 +149,11 @@ PLANT_L2 = [   # (name, kind, L2 corridor, side, s0, length, depth): the plant m
     ("Water tanks", "water_tanks", "B", -1, 86, 50, 36), ("Data room", "data", "C", -1, 32, 60, 40),
     ("Deep storage", "deep_storage", "C", -1, 96, 30, 24),
 ]
-# Where each gallery's fixed pieces sit: the L1<->L2 stair (side, s0), the podium stair's side, the service lift's side,
-# and each riser branch's gallery (the one its archive cable route runs to).
+# Where each gallery's fixed pieces sit: the L1<->L2 stair (side, s0), the lobby stair's side in each raft slot (the
+# service lift on the other), and each riser branch's gallery (the one its archive cable route runs to).
 L12_STAIRS = dict(A=(1, 108), C=(1, 92))
-PODIUM_SIDE = dict(A=-1, B=-1, C=1)       # A: the dock's side (+u) is A's right; B and C mirror it about the arrival axis
+LOBBY_STAIR_SIDE = dict(A=-1, B=-1, C=1)  # A's right (+u); B and C mirror it about the arrival axis
+DOCK_SIDE = -1                             # the dock leaves gallery A on its right: +u, the ramp's direction (plan south)
 JUNCTIONS = {1: "B", 2: "A", 3: "A", 4: "A", 5: "C", 6: "C", 7: "C", 8: "B"}
 LEG1 = BOH             # why: a branch leaves its vestibule square for one branch width before it turns for its gallery
 TURN_MAX = 60          # the corridor module's sharpest chord turn
@@ -150,10 +161,12 @@ TURN_STEP = 15         # why: a branch's middle legs turn in 15 degree steps (a 
 BRANCH_LEGS = (4, 8, 16, 24, 32, 48, 64)   # why: a middle leg's lengths tried (the search grid), shortest route kept
 LEG1_MAX = 120         # why: the farthest leg 1 runs on to clear a pad before it turns (a compound's spacing)
 SHOW_CONTROL = dict(side=1, length=32, depth=48)   # the crew module's 48 x 32, its door on a short wall
-NE_SERVICE = dict(side=1, s0=0)      # A's left, its foot at the first r clear of the -u megacolumn footing
+NE_SERVICE = dict(side=1)            # A's left (archive -u, plan north): its passage leaves A there
+DOCK_LEN = 38          # why: the dock hall's length along its gallery: three bays and the posts between them
+STEP = 1               # why: the placement searches step a stud at a time (the ramp's axis stays on whole studs)
 STOP_NAMES = dict(   # b3 (answers 59 to 61): each stop's names, Korean over English, and its display figure
     STAGE=("무대", "STAGE", "S"), PIT=("피트", "PIT", "B1"), DOCK=("하역장", "DOCK", "B1"), PLAZA=("광장", "PLAZA", "L"),
-    PLANT=("기계층", "PLANT", "B2"), SERVICE=("서비스층", "SERVICE", "B1"), PODIUM=("포디움", "PODIUM", "L"))
+    PLANT=("기계층", "PLANT", "B2"), SERVICE=("서비스층", "SERVICE", "B1"), LOBBY=("로비", "LOBBY", "L"))
 TELEPORT_STOPS = ("PIT", "DOCK", "PLANT")   # answer 61: the staff teleport's three stops
 ENTRANCE_COLUMN = "stadium.perimeter_column.017"   # answer 14: the grand entrance stands in its place
 LIFT_IDS = dict(stage="StageLift", goods="GoodsLift", A="ServiceLiftA", B="ServiceLiftB", C="ServiceLiftC")
@@ -164,10 +177,6 @@ S2_HEAD_R_M = 7.0               # s2: the stage head lies inside r 7.0 m (the DJ
 S2_BAND_M = (64.7, 69.0)        # s2: the tangential stairs' band (its outer guard face at 69.0 m)
 S2_STAIR_ANGLES = dict(A=60.0, C=180.0, B=300.0)   # s2: one 30 deg clockwise of each tower gallery's axis
 S2_ARC_DEG = 24.0               # s2: a tangential stair's arc length at most
-S4_HEAD_R_M = (100.0, 110.0)    # s4: the podium heads and service lift landings lie at r 100 to 110 m
-S4_GALLERY_CEILING = 18.67      # s4: a podium gallery's ceiling underside (studs above the street), until its Towers
-                                # table's Galleries carry it (their `ceiling`)
-CEILING_GAP = 0.02              # why: s4's: a service lift's shaft stops this far under the gallery's ceiling
 S1_ROUTE = ((1253, -200), (1253, -791), (None, -791), (None, None))   # s1's stated service road (answer 62, option
                                                    # a), the ramp's x and head y where None, until DistrictPlan has it
 S1_PLATE_CUT = (1450, -450, 1950, 50)              # s1: the plate is cut under the stadium in this square (plan studs);
@@ -308,13 +317,21 @@ def _others(ctx):
     perim = ctx.objects["site.perimeter_footing.001"]["geometry"]
     stage = ctx.objects["stage.stage_base.001"]["geometry"]
     entrance = ctx.objects[ENTRANCE_COLUMN]["geometry"]
-    podium = [_archive_box(ctx, o) for o in ctx.role("podium_gallery")]
-    for p in podium:
-        p["z0"] = 0.0      # s4: each podium gallery's floor is at the street
+    cols = (prod.get("Rig") or {}).get("Columns") or []
+    megacolumns = ([_plan_box(ctx, c, c["Id"]) for c in cols] if cols
+                   else [_archive_box(ctx, o) for o in ctx.role("portal_column")])
+    omitted = {o["id"] for o in (ctx.tables.get("Stadium") or {}).get("omitted") or []} | {ENTRANCE_COLUMN}
+    columns = [_archive_box(ctx, o) for o in ctx.role("perimeter_column")]
+    raft = [_archive_box(ctx, o) for o in ctx.role("tower_foundation")]
+    stadium = (ctx.tables.get("Stadium") or {}).get("interfaces") or {}
     return dict(
-        pads=pads, risers=risers, footings=footings, podium=podium,
-        foundations=[_archive_box(ctx, o) for o in ctx.role("tower_foundation")],
-        columns=[_archive_box(ctx, o) for o in ctx.role("perimeter_column")],
+        pads=pads, risers=risers, footings=footings, towers=_towers(ctx),
+        raft_z=(min(f["z0"] for f in raft), max(f["z1"] for f in raft)),
+        foot_zones=[(f"foot zone {c['id']}", grow(box_poly(c), FOOT_MARGIN if FOOT_MARGIN is not None else 0.0))
+                    for c in megacolumns],
+        foot_margin_found=FOOT_MARGIN is not None,
+        columns=columns, free_columns=[c for c in columns if c["id"] not in omitted],
+        plaza_r=max(ctx.studs(conc["outer_radius_m"]), stadium.get("finR", 0.0)) + GALLERY_GAP,
         lift=_archive_box(ctx, ctx.objects["stage.access_lift.001"]),
         slab_under=ctx.z(grade["z_min"]), slab_top=ctx.z(grade["z_max"]), disc_r=ctx.studs(conc["outer_radius_m"]),
         concourse_top=ctx.z(conc["z_max"]),
@@ -324,18 +341,75 @@ def _others(ctx):
         head_r=ctx.studs(S2_HEAD_R_M), band=(ctx.studs(S2_BAND_M[0]), ctx.studs(S2_BAND_M[1])),
         stair_angles=S2_STAIR_ANGLES, arc_max=S2_ARC_DEG,
         threshold=ctx.studs(math.hypot(*entrance["center"][:2]) - entrance["size"][0] / 2),
-        podium_r=(ctx.studs(S4_HEAD_R_M[0]), ctx.studs(S4_HEAD_R_M[1])),
-        podium_ceiling=_podium_ceilings(ctx, podium),
-        street=ctx.z(0.0),     # archive grade (0 m) is the street: the yard, the podium floors
+        street=ctx.z(0.0),     # archive grade (0 m) is the street: the yard
+        lobby_floor=ctx.z(ctx.constants[LOBBY_FLOOR_KEY]),   # s4's lobby floor (seoul_towers_gallery's g["floor"])
+        plaza_floor=PLAZA_FLOOR,
     )
 
 
-def _podium_ceilings(ctx, podium):
-    """Each podium gallery's ceiling underside by archive id: s4's Towers table's Galleries (sourceId, ceiling) when it
-    has them, else S4_GALLERY_CEILING."""
-    found = {g.get("sourceId"): g["ceiling"] for g in (ctx.tables.get("Towers") or {}).get("Galleries") or []
-             if "ceiling" in g}
-    return {p["id"]: found.get(p["id"], S4_GALLERY_CEILING) for p in podium}
+GALLERY_ROUTES = dict(A=1, B=2, C=3)   # each tower gallery's archive route (basement.underground_route.00n)
+
+
+def gallery_yaw(ctx, key):
+    """Gallery key's axis (archive degrees): its archive route's first leg."""
+    pts = ctx.objects[f"basement.underground_route.00{GALLERY_ROUTES[key]}"]["geometry"]["points_m"]
+    return heading(pts[0], pts[1])
+
+
+def _local(ctx, pts):
+    """Plan points -> the local frame (the inverse of ctx.xy: plan x east = ROOT x + v, plan y = ROOT y - u)."""
+    return [(ctx.root.y - y, x - ctx.root.x) for x, y in pts]
+
+
+def _ray_entry(poly, yaw):
+    """How far along the ray from the stadium's centre at yaw it first meets the convex polygon (None: it misses)."""
+    d = dirv(yaw)
+    best = None
+    for i in range(len(poly)):
+        a, b = poly[i], poly[(i + 1) % len(poly)]
+        e = (b[0] - a[0], b[1] - a[1])
+        den = d[0] * e[1] - d[1] * e[0]
+        if abs(den) < 1e-9:
+            continue
+        s = (a[0] * e[1] - a[1] * e[0]) / den
+        k = (a[0] * d[1] - a[1] * d[0]) / den
+        if s >= 0 and -1e-9 <= k <= 1 + 1e-9 and (best is None or s < best):
+            best = s
+    return best
+
+
+def _towers(ctx):
+    """Each tower gallery's tower, by position: the tower whose footprint (ctx.footprints(), s4's or the archive's) the
+    gallery's axis meets first, never a fixed mapping. By gallery key: {name, poly (its PART_TOWER polygon in the local
+    frame, counter-clockwise), galleries [its PART_GALLERY polygons]}."""
+    fps = ctx.footprints()
+    names = sorted({f[ctx.FP_NAME] for f in fps})
+    polys = {}
+    for name in names:
+        towers = [f for f in fps if f[ctx.FP_NAME] == name and f[ctx.FP_PART] == ctx.PART_TOWER]
+        if len(towers) != 1:
+            raise ValueError(f"seoul_below: {name} has {len(towers)} tower footprints in ctx.footprints() "
+                             f"({ctx.footprint_source()}); its raft slot needs one")
+        polys[name] = _ccw(_local(ctx, towers[0][ctx.FP_POINTS]))
+    out = {}
+    for key in GALLERY_ROUTES:
+        yaw = gallery_yaw(ctx, key)
+        hits = sorted((s, name) for name, poly in polys.items() for s in [_ray_entry(poly, yaw)] if s is not None)
+        if not hits:
+            raise ValueError(f"seoul_below: gallery {key}'s axis meets no tower's footprint ({ctx.footprint_source()})")
+        name = hits[0][1]
+        out[key] = dict(name=name, poly=polys[name],
+                        galleries=[_ccw(_local(ctx, f[ctx.FP_POINTS])) for f in fps
+                                   if f[ctx.FP_NAME] == name and f[ctx.FP_PART] == ctx.PART_GALLERY])
+    if len({tw["name"] for tw in out.values()}) != len(out):
+        raise ValueError(f"seoul_below: two galleries meet one tower: {[(k, tw['name']) for k, tw in out.items()]}")
+    return out
+
+
+def _ccw(poly):
+    n = len(poly)
+    area = sum(poly[i][0] * poly[(i + 1) % n][1] - poly[(i + 1) % n][0] * poly[i][1] for i in range(n))
+    return poly if area > 0 else poly[::-1]
 
 
 def _riser_fallback(ctx, pads):
@@ -382,7 +456,7 @@ class Layout:
         self.footing, self.lintels, self.columns, self.retaining, self.sumps, self.drains = [], [], [], [], [], []
         self.notes, self.gallery, self.l2, self.lobby_end = [], {}, {}, {}
         self.walk_skip, self.junctions = set(), {}
-        self.pit = self.hub = self.dock = self.spiral = None
+        self.pit = self.hub = self.dock = self.spiral = self.goods = None
 
 
 def level_table(ctx, O):

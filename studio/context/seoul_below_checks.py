@@ -16,15 +16,19 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
     AISLE, CHOICES, DOOR_H, ENTRANCE_COLUMN, FINISH_T, GRID, HEAD_MARGIN, LIFTS, LIFT_IDS, LIFT_VALUES, PARTS_RANGE,
-    PRIMARY, RAMP_SLOPE, RAMP_W, ROAD_MEET_TOL, S1_ROUTE, SLAB_T, STAIR_RISER, STAIR_T, STAIR_TREAD, TRUCK_CLEAR,
+    LOBBY_FLOOR_KEY, PRIMARY, RAMP_SLOPE, RAMP_W, ROAD_MEET_TOL, S1_ROUTE, SETBACK, SLAB_T, STAIR_RISER, STAIR_T, STAIR_TREAD, TRUCK_CLEAR,
     add, angle_gap, box_poly, cpoly, dirv, grow, heading, inside_convex, project, rect_poly, rpoly, sat_depth,
 )
 from seoul_below_routes import (  # noqa: E402
     spiral_fails,
 )
 from seoul_below_layout import (  # noqa: E402
-    Exporter, layout, podium_box, spaces,
+    Exporter, layout, spaces,
 )
+
+from seoul_below_clear import gap, inside, overlap  # noqa: E402
+
+STREET_TOL = 0.01      # why: a street landing's floor and its surroundings' surface agree to a hundredth of a stud
 
 # ---------------------------------------------------------------------------------------------------- the walk check
 def _raster(polys, x0, y0, nx, ny):
@@ -207,11 +211,13 @@ def check_overlaps(L):
 
 def check_others(L):
     """My spaces and structure (with their walls and slabs) against every other section's solid: s3's pads (a riser
-    well only in its own pad's notch) and rig footings, s4's tower foundations; the perimeter footing's segments."""
+    well only in its own pad's notch) and rig footings, s4's tower rafts (each tower's footprint over the raft's
+    depth; inside the tower's raft slot mine fill it); the perimeter footing's segments."""
     O = L.O
     sol = [(f"pad {p['id']}", box_poly(p), p["z0"], p["z1"]) for p in O["pads"]]
     sol += [(f"footing {p['id']}", box_poly(p), p["z0"], p["z1"]) for p in O["footings"]]
-    sol += [(f"foundation {p['id']}", box_poly(p), p["z0"], p["z1"]) for p in O["foundations"]]
+    sol += [(f"raft {key}", tw["poly"], *O["raft_z"]) for key, tw in O["towers"].items()]
+    slots = {f"raft {key}": grow(sl["poly"], 1e-3) for key, sl in getattr(L, "slots", {}).items()}
     mine = [(n, grow(pl, t), z0, z1) for n, pl, t, z0, z1, lv in spaces(L)]
     mine += [(n, pl, z0, z1) for n, pl, z0, z1, k in L.solids if k in ("ramp", "shaft", "stair", "spiral")]
     mine += [(c["name"], rect_poly(c["c"], 0, c["w"], c["w"]), c["z0"], c["z1"]) for c in L.columns]
@@ -222,6 +228,12 @@ def check_others(L):
                 continue
             if n.startswith("Riser well T0") and m.startswith("pad ") and \
                     L.risers[int(n[-1]) - 1]["pad"]["id"] == m[4:]:
+                continue
+            if m in slots and all(inside_convex(q, slots[m]) for q in pl):
+                continue
+            if m.startswith("raft "):          # a footprint may be concave: the general test
+                if overlap(pl, q):
+                    bad.append(f"{n} / {m}")
                 continue
             d = sat_depth(pl, q)
             if d > 1e-3:
@@ -288,8 +300,9 @@ def check_stairs(L):
 
 
 def check_heads(L):
-    """Each head inside its owner's limit: the stage's within s2's radius, a podium's inside its podium gallery at
-    r 100 to 110 m, a concourse stair's inside the band's outer face (its inner face's dip reported)."""
+    """Each head inside its owner's limit: the stage's within s2's radius, a tower lobby's (s4's) inside its tower's
+    footprint and its raft slot, a plaza's (s1's) on the plaza and the SETBACK off every tower's footprint, a
+    concourse stair's inside the band's outer face (its inner face's dip reported)."""
     O = L.O
     out = []
     for h in L.heads:
@@ -298,18 +311,17 @@ def check_heads(L):
         if lim == "stage":
             ok = max(math.dist(L.pit["c"], q) for q in h["poly"]) <= O["head_r"] + 1e-6
             msg = f"r to {max(math.dist(L.pit['c'], q) for q in h['poly']):.2f} (limit {O['head_r']:.2f})"
-        elif lim.startswith("podium footprint"):
-            pod = grow(box_poly(podium_box(L, lim[-1])), -L.RWT + 1e-3)
-            ok = all(inside_convex(q, pod) for q in h["poly"])
-            msg = "inside the podium gallery's footprint"
-        elif lim.startswith("podium"):
-            g = L.gallery[lim[-1]]
-            pod = grow(box_poly(podium_box(L, lim[-1])), -L.RWT + 1e-3)
-            ss = [project(q, g["o"], g["yaw"])[0] for q in h["poly"]]
-            ok = all(inside_convex(q, pod) for q in h["poly"]) and min(ss) >= O["podium_r"][0] - 1e-6 and \
-                max(ss) <= O["podium_r"][1] + 1e-6
-            msg = f"inside the podium gallery, r {min(ss):.1f}..{max(ss):.1f} (s4: {O['podium_r'][0]:.1f}.." \
-                  f"{O['podium_r'][1]:.1f})"
+        elif lim.startswith("lobby"):
+            key = lim[-1]
+            tw, slot = O["towers"][key], getattr(L, "slots", {}).get(key)
+            ok = slot is not None and inside(h["poly"], tw["poly"]) and \
+                all(inside_convex(q, grow(slot["poly"], 1e-3)) for q in h["poly"])
+            msg = f"inside {tw['name']}'s footprint and its raft slot"
+        elif lim == "plaza":
+            gaps = [gap(h["poly"], tw["poly"]) for tw in O["towers"].values()]
+            ok = all(math.hypot(*q) >= O["plaza_r"] - 1e-6 for q in h["poly"]) and min(gaps) >= SETBACK - 1e-6
+            msg = f"on the plaza (r {min(rs):.1f} from {O['plaza_r']:.1f}), {min(gaps):.1f} off the towers' " \
+                  f"footprints (SETBACK {SETBACK:g})"
         elif lim == "band":
             ok = max(rs) <= O["band"][1] + 1e-6
             arc = abs(angle_gap(heading((0, 0), h["poly"][0]), heading((0, 0), h["poly"][1])))
@@ -418,12 +430,58 @@ def check_lifts(L, table):
     return out
 
 
+def check_slots(L):
+    """Each tower's raft slot: present, clear of s3's megacolumn foot zones and rig footings and of s2's free
+    perimeter columns, and holding its stair, lift, lobby and passage."""
+    O = L.O
+    out = []
+    keep = [(n, p) for n, p in O["foot_zones"]] + [(f"footing {f['id']}", box_poly(f)) for f in O["footings"]]
+    keep += [(c["id"], box_poly(c)) for c in O["free_columns"]]
+    for key, tw in O["towers"].items():
+        sl = getattr(L, "slots", {}).get(key)
+        if sl is None:
+            out.append((False, f"raft slot {key} ({tw['name']}): none"))
+            continue
+        hits = [n for n, p in keep if sat_depth(sl["poly"], p) > 1e-3]
+        mine = [n for n, pl, *_ in spaces(L) if n.endswith(f" {key}") and
+                (n.startswith(("Lobby stair", "Service lift")) or n == f"ServiceLift{key}")]
+        out_of = [n for n, pl, *_ in spaces(L) if n in mine and
+                  not all(inside_convex(q, grow(sl["poly"], 1e-3)) for q in pl)]
+        ss = [project(q, L.gallery[key]["o"], L.gallery[key]["yaw"]) for q in sl["poly"]]
+        out.append((not hits and not out_of and bool(mine), f"raft slot {key} ({tw['name']}): s {min(q[0] for q in ss):.1f}"
+                    f"..{max(q[0] for q in ss):.1f} along its axis, t {min(q[1] for q in ss):.1f}.."
+                    f"{max(q[1] for q in ss):.1f}, z {sl['z0']:.2f}..{sl['z1']:.2f}; holds {sorted(mine)}"
+                    + (f"; meets {hits}" if hits else "") + (f"; outside it {out_of}" if out_of else "")
+                    + ("" if O["foot_margin_found"] else "; NOTE s3's BASE_PLATE_MARGIN not found: foot zones are the "
+                       "bare megacolumns")))
+    return out
+
+
+def check_street_stops(L):
+    """Every lift stop at the street flush with what it opens onto: a tower lobby's stop at s4's lobby floor
+    (scene.json's LOBBY_FLOOR_KEY), the goods lift's plaza stop at the district's walking level (district_plan's
+    LEVELS street)."""
+    O = L.O
+    out = []
+    for lf in L.lifts:
+        for key, z, lobby, head, staff in lf["stops"]:
+            if key == "LOBBY":
+                want, src = O["lobby_floor"], f"s4's lobby floor (scene.json {LOBBY_FLOOR_KEY})"
+            elif key == "PLAZA":
+                want, src = O["plaza_floor"], "the plaza (district_plan LEVELS street)"
+            else:
+                continue
+            out.append((abs(z - want) <= STREET_TOL, f"lift {lf['id']} stop {key} at z {z:.3f}: flush with {src} "
+                        f"z {want:.3f}"))
+    return out
+
+
 def layout_checks(ctx, T):
     """Every layout check as (passed, message), T the Below table."""
     L = layout(ctx)
     H = L.H
     out = [(True, f"choices {CHOICES}")]
-    out.append((not [n for n in L.notes if "no layout passes" in n or "no axis-aligned" in n],
+    out.append((not [n for n in L.notes if "no layout passes" in n or "no place" in n],
                 "layout notes: " + "; ".join(L.notes)))
     for lv, key, kind in (("L1", "H1", "corridor"), ("L1", "H1Room", "room"), ("L2", "H2", "corridor"),
                           ("L2", "H2Room", "room")):
@@ -441,6 +499,8 @@ def layout_checks(ctx, T):
     out.append(check_doors(L))
     out += check_footing(L)
     out += check_lifts(L, T)
+    out += check_slots(L)
+    out += check_street_stops(L)
     for lv in ("L1", "L2"):
         res, masks = walk(L, lv)
         out += res
