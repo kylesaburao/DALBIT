@@ -48,6 +48,10 @@ local Attr = table.freeze({
 	ComponentType = "ComponentType",
 	PlacementGroup = "PlacementGroup",
 	BuildVersion = "BuildVersion",
+	-- a lit strip's show data domain (b3's RoomTypes.ArchDomain id, the section's ArchDomains row) and its 1-based
+	-- sample index in that domain (answer 63)
+	ShowDomain = "ShowDomain",
+	ShowSample = "ShowSample",
 })
 
 -- the CollectionService tags the development gives (none in the core)
