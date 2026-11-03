@@ -7497,11 +7497,20 @@ Kit.ShowVenues = table.freeze({
 		Rave = Kit.ClubLife.Rave,
 		Beat = Kit.ClubLife.ShowBeat,
 	}),
-	-- the Seoul 2100 stadium (brief 42), dormant; d2's s3 owns and extends it
+	-- the Seoul 2100 stadium 한마당 CONVERGENCE (brief 42), dormant (venues.md "A dormant venue"); d2's s3 owns it.
+	-- Manifest: its manifest builder module in ReplicatedStorage.DalbitClub; Plan: its generated plan data module in
+	-- ReplicatedStorage.DalbitShared (venues.md v1.2). Beat: every switch off, EnergyStep and MaxLate ShowBeat's.
+	-- Crowd: Counts, the dancers at each crowd level (the user's answers 32 and 36); StartDancing and Shake (the camera
+	-- shake's Club and Pit strengths and Rim falloff) ECLIPSE's. Djs: Cast, the headliner and the six hype DJs by their
+	-- look names in studio/club/SeoulLookData.luau's DJ_LOOKS, placeholder until b4 wires the stadium's cast; Rotation,
+	-- the "counter" kind (DjRotation.KIND.COUNTER) with the headliner moving every track ("track", b4's rotation's
+	-- Track); DropMove, the hype DJs' move on each drop, ECLIPSE's.
 	hanmadang = table.freeze({
 		Id = "hanmadang",
 		Zone = "Hanmadang",
 		Lists = table.freeze({ Club = "Hanmadang", Hard = "Hanmadang" }),
+		Manifest = "SeoulManifest",
+		Plan = "SeoulShowPlan",
 		Show = table.freeze({ Heads = false, Families = table.freeze({}) }),
 		Beat = table.freeze({
 			Shake = false,
@@ -7510,6 +7519,23 @@ Kit.ShowVenues = table.freeze({
 			Npcs = false,
 			EnergyStep = Kit.ClubLife.ShowBeat.EnergyStep,
 			MaxLate = Kit.ClubLife.ShowBeat.MaxLate,
+		}),
+		Crowd = table.freeze({
+			Counts = table.freeze({ Low = 60, Night = 90, Full = 120 }),
+			StartDancing = Kit.ClubLife.StartDancing,
+			Shake = table.freeze({
+				Club = Kit.ClubLife.Client.ShakeClub,
+				Pit = Kit.ClubLife.Client.ShakePit,
+				Rim = Kit.ClubLife.Client.ShakeRim,
+			}),
+		}),
+		Djs = table.freeze({
+			Cast = table.freeze({
+				Headliner = "Dain",
+				Hype = table.freeze({ "Yeseo", "Lumi", "Ahyoung", "Saebom", "Junho", "Kai" }),
+			}),
+			Rotation = table.freeze({ Kind = "counter", Every = "track" }),
+			DropMove = Kit.ClubLife.B2B.DropMove,
 		}),
 	}),
 })
