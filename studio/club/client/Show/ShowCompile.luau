@@ -4,7 +4,7 @@
 --
 --   ShowCompile.valid(config, zones) -> boolean
 --       an integer seed, calmShare in (0, 1], a finite non-negative hardMax, BASELINE's scan, eventBeats (when given)
---       finite and strictly increasing, and every scene config.scenes lists other than BASELINE: a scene with a spec
+--       finite and strictly increasing, transitionBeats (when given) finite and non-negative, and every scene config.scenes lists other than BASELINE: a scene with a spec
 --       in config.specs passes Scenes.valid (its pattern registered, the shared fields, the family's valid); ORBIT and
 --       HAMMER without one pass Orbit.valid and Hammer.valid over config.orbit and config.hammer; any other scene
 --       without a spec fails. BASELINE never reads a spec.
@@ -188,6 +188,10 @@ function ShowCompile.valid(config: ShowConfig, zones: { [string]: Zone }): boole
 		return false
 	end
 	if not BaselineScan.valid(config.baselineScan, zones) or not increasing(config.eventBeats) then
+		return false
+	end
+	local transitionBeats = config.transitionBeats
+	if transitionBeats ~= nil and not (Vec.finite(transitionBeats) and transitionBeats >= 0) then
 		return false
 	end
 	for _, scene: SceneId in config.scenes do

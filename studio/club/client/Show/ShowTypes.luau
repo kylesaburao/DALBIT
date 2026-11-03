@@ -368,7 +368,8 @@ export type Onset = { id: string, time: number, priority: number }
 -- from orbit and hammer, and any other listed scene without one fails ShowCore.new (InvalidInput). eventBeats are the
 -- beat numbers of the track's approved events (onsets and peaks), strictly increasing, the event_pulse envelope's
 -- mask; nil pulses event_pulse on every beat. set is the track's set (answer 12's drop picks); the core doesn't read
--- it yet.
+-- it yet. transitionBeats is each cue boundary's transition window in beats (Transitions), clipped to half of the
+-- shorter neighbouring cue: finite and non-negative, 0 plays no windows, nil plays Transitions.DEFAULT_BEATS.
 export type ShowConfig = {
 	manifest: Manifest,
 	analysis: TrackAnalysis,
@@ -385,6 +386,7 @@ export type ShowConfig = {
 	specs: { [SceneId]: SceneSpec }?,
 	eventBeats: { number }?,
 	set: SetKind?,
+	transitionBeats: number?,
 }
 
 -- one compiled show: the score is fixed per track (I05); evaluate fills out[i] for the manifest's fixtures in order
