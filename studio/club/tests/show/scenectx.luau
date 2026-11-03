@@ -6,7 +6,8 @@
 --   - Ctx.synthetic(n) -> Venue: the first n of the tests' rig heads (rig.luau) over its pit, mirrored across the
 --     rig's HAMMER plane, at Rig.BPM;
 --   - Ctx.eclipse(Kit, Plan) -> Venue: ECLIPSE's 12 heads (EclipseManifest.build) over the pit, HAMMER's mirror plane
---     and the beat map of the first hard-set track TrackData holds (EclipseShow.config);
+--     and the beat map of the first hard-set track TrackData holds, with that track's ShowConfig (EclipseShow.config;
+--     the synthetic venue has none);
 --   - Ctx.cue(sceneId, startBeat, endBeat, key) -> ScoreCue;
 --   - Ctx.frames(compiled, venue, cue, scale) -> { Frame }: every Aim fixture's aim at FRAME steps over the cue;
 --   - Ctx.rateProblems(frames, venue, scale) -> { string }: consecutive aimed frames whose joint speed passes the caps
@@ -45,6 +46,7 @@ type CompiledCue = SceneTypes.CompiledCue
 export type Venue = {
 	manifest: Manifest,
 	hammer: ShowTypes.HammerParams,
+	config: ShowTypes.ShowConfig?,
 	zones: { [string]: Zone },
 	zoneId: string,
 	mirror: MirrorPlane,
@@ -167,6 +169,7 @@ function Ctx.eclipse(kit: any, plan: any): Venue
 	return {
 		manifest = manifest,
 		hammer = h,
+		config = cfg.value,
 		zones = zonesOf(manifest),
 		zoneId = Names.Zone.Pit,
 		mirror = {
