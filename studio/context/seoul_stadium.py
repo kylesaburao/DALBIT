@@ -1,13 +1,13 @@
 """The Seoul 2100 stadium shell's section (brief 42, s2): the facade seoul_plan.py loads as `seoul_stadium`. It owns
-the section's assembly (one rows writer through the four section modules, in order), the openings other builders cut
+the section's assembly (one rows writer through the five section modules, in order), the openings other builders cut
 into s2's floors (`peer_openings`), the numbers peers read (`interfaces`), the archive objects deliberately not built
 (`omitted`), and the section's checks across modules.
 
 API (seoul_plan's section contract):
 - section(ctx) -> dict: w = ctx.rows(); openings = peer_openings(ctx); then seoul_stadium_floor, seoul_stadium_drum,
-  seoul_stadium_entrances and seoul_stadium_stage, each `build(ctx, w, openings) -> dict` of extra tables, in that
-  order. Returns w.tables() plus every module's extra tables (a key two modules return is an error, except OMITTED,
-  whose lists are joined), plus:
+  seoul_stadium_entrances, seoul_stadium_lobby and seoul_stadium_stage, each `build(ctx, w, openings) -> dict` of
+  extra tables, in that order. Returns w.tables() plus every module's extra tables (a key two modules return is an
+  error, except OMITTED, whose lists are joined), plus:
     entrances   the entrances module's records {key, sourceId, kind, x, y, inX, inY, yaw, width} ([] until it exists)
     interfaces  plan studs peers read: washR, washZ0, washZ1 (s3's wash mounts on the concourse roof's inner fascia),
                 drumTop, finR (the fins' outer radius), glazingR (the glazing's outer face), slabBottom, deckTop,
@@ -61,9 +61,9 @@ Log = Callable[[str], None]
 Check = tuple[bool, str]
 
 # The section modules, in build order (each exposes build(ctx, w, openings) and checks(ctx, tables)).
-FLOOR, DRUM, ENTRANCES, STAGE = ("seoul_stadium_floor", "seoul_stadium_drum", "seoul_stadium_entrances",
-                                 "seoul_stadium_stage")
-SIBLINGS = (FLOOR, DRUM, ENTRANCES, STAGE)
+FLOOR, DRUM, ENTRANCES, LOBBY, STAGE = ("seoul_stadium_floor", "seoul_stadium_drum", "seoul_stadium_entrances",
+                                        "seoul_stadium_lobby", "seoul_stadium_stage")
+SIBLINGS = (FLOOR, DRUM, ENTRANCES, LOBBY, STAGE)   # the lobby's ceiling reads the entrances' parts from the writer
 PENDING = "PENDING"
 PROVISIONAL = "PROVISIONAL"
 
@@ -139,7 +139,7 @@ S2_IDS = ("site.grade_slab.001", "site.concourse_slab.001", "site.drainage_chann
 S5_STAGE_IDS = (STAGE_LIFT_ID, "stage.stage_service_pit.001")
 
 # --- answer 39 item 6's part budgets: (label, parts, the modules charged) -----------------------------------------
-BUDGETS = (("drum, concourse and entrances", 6500, (DRUM, ENTRANCES)),
+BUDGETS = (("drum, concourse and entrances", 6500, (DRUM, ENTRANCES, LOBBY)),
            ("floor and DJ platform", 3000, (FLOOR, STAGE)))
 BUDGET_LIMIT = 1.5    # a group fails above this many times its budget
 MAX_LISTED = 5        # offenders listed per failing check

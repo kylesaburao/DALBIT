@@ -6,9 +6,15 @@ corners of a part come from the caller (seoul_rows.corners, the builder's own co
 part exactly where the Luau builder puts it.
 
 API:
-- kit_detail(name, text=None) -> float: Kit.Detail.<name>, resolved from Kit's source (kit_source.kit_text()) through
-  its chain of `Kit.Detail.X` references to plain numbers joined by * and /; each name must be assigned exactly once.
-  Raises ValueError otherwise.
+- kit_number(table, name, text=None) -> float: Kit.<table>.<name>, resolved from Kit's source (kit_source.kit_text())
+  through its chain of references to plain numbers joined by * and /. An entry is assigned in one of three forms:
+  `Kit.<table>.NAME = ...` anywhere; `NAME = ...` inside the `Kit.<table> = {` constructor (to its closing `}` at the
+  line start); or `<alias>.NAME = ...` where a `local <alias> = Kit.<table>` is in scope (from its line to the end of
+  its block, the first later line indented less than it, or to the end of the text at the top level: a `do ... end`
+  block's `local d = Kit.Detail`, the file's `local LH = Kit.LiftHall`). A reference is `Kit.<T>.X`, or `<alias>.X` for
+  an alias in scope at the assignment. Each name must be assigned exactly once in its table. Raises ValueError
+  otherwise.
+- kit_detail(name, text=None) -> float: kit_number(DETAIL, name, text), Kit.Detail.<name>.
 - COPLANAR_TOL: Kit.Detail.COPLANAR_TOL, the house's z-fighting tolerance in studs (two faces facing the same way
   closer than this are one plane). SLIVER_AREA: COPLANAR_TOL squared, the smallest overlap that counts (a square one
   tolerance wide each way, the least overlap the joints gate's both-ways rule counts).
@@ -51,12 +57,21 @@ Vec = tuple[float, float, float]
 Row = Sequence[Any]
 CornersFn = Callable[[Row], Sequence[Vec]]
 
-KIT_DETAIL_PREFIX = "Kit.Detail."
+KIT = "Kit"
+DETAIL = "Detail"         # Kit.Detail, the house's detail sizes
+MAX_DEPTH = 8             # references followed per value before it counts as a loop
 SHAPE_COLUMN = 0          # a Parts row's first column is its shape (seoul_rows COLUMNS["Parts"])
 FACE_SHAPES = ("box", "wedge")  # the shapes whose corners are their own vertices (seoul_rows SHAPE_BOX, SHAPE_WEDGE)
 PLANE_EPS = 1e-9          # a corner this close to a candidate face plane (relative to the solid's size) lies on it
 CELL = 16.0               # the plan hash's cell, studs: about the drum's bay, so a cell holds a few dozen parts
 NORMAL_DOT = 1.0 - 1e-6   # two unit normals with a dot above this face the same way (about 0.08 degrees apart)
+
+_IDENT = r"[A-Za-z_][A-Za-z0-9_]*"
+_ALIAS = re.compile(r"^([ \t]*)local\s+(%s)\s*=\s*%s\.(%s)\s*(?:--[^\n]*)?$" % (_IDENT, KIT, _IDENT), re.M)
+_RHS = r"\s*=\s*([^,\n]+?)\s*,?\s*(?:--[^\n]*)?$"
+_TOKEN = re.compile(r"%s(?:\.%s)+|[0-9.]+|[*/]|\S" % (_IDENT, _IDENT))
+
+Scope = tuple[str, str, int, int]   # (alias, table, start, end): a local alias of Kit.<table> and its span in the text
 
 
 def _number_token(token: str) -> Optional[float]:
@@ -66,36 +81,84 @@ def _number_token(token: str) -> Optional[float]:
         return None
 
 
-def _assignment(name: str, text: str) -> str:
-    """The right-hand side of the one assignment of Kit.Detail.<name> (or of <name> inside Kit.Detail's table)."""
-    pattern = re.compile(r"^\s*(?:Kit\.Detail\.)?%s\s*=\s*([^,\n]+?)\s*,?\s*(?:--[^\n]*)?$" % re.escape(name), re.M)
-    found = pattern.findall(text)
+def _block_end(text: str, start: int, indent: str) -> int:
+    """The offset where a local declared at `start` with this indentation goes out of scope: the first later line
+    (not blank) indented less than it, or the end of the text for a top-level local."""
+    if indent == "":
+        return len(text)
+    pos = text.find("\n", start)
+    while pos != -1:
+        line_end = text.find("\n", pos + 1)
+        line = text[pos + 1:] if line_end == -1 else text[pos + 1:line_end]
+        if line.strip() != "" and not line.startswith(indent):
+            return pos + 1
+        pos = line_end
+    return len(text)
+
+
+def _scopes(text: str) -> list[Scope]:
+    """Every `local <alias> = Kit.<table>` and the span it is in scope over."""
+    return [(m.group(2), m.group(3), m.end(), _block_end(text, m.end(), m.group(1))) for m in _ALIAS.finditer(text)]
+
+
+def _constructor(table: str, text: str) -> Optional[tuple[int, int]]:
+    """The span of `Kit.<table> = {` to its closing `}` at a line start, or None when Kit has no such constructor."""
+    m = re.search(r"^%s\.%s\s*=\s*\{" % (KIT, re.escape(table)), text, re.M)
+    if m is None:
+        return None
+    close = re.compile(r"^\}", re.M).search(text, m.end())
+    return m.end(), len(text) if close is None else close.start()
+
+
+def _assignment(table: str, name: str, text: str, scopes: list[Scope]) -> tuple[str, int]:
+    """The right-hand side of the one assignment of Kit.<table>.<name> and its offset in the text (module
+    docstring's three forms)."""
+    key = re.escape(name)
+    found = [(m.group(1), m.start()) for m in re.finditer(
+        r"^\s*%s\.%s\.%s%s" % (KIT, re.escape(table), key, _RHS), text, re.M)]
+    span = _constructor(table, text)
+    if span is not None:
+        bare = re.compile(r"^\s*%s%s" % (key, _RHS), re.M)
+        found += [(m.group(1), m.start()) for m in bare.finditer(text, span[0], span[1])]
+    for alias, _, start, end in (sc for sc in scopes if sc[1] == table):
+        local = re.compile(r"^\s*%s\.%s%s" % (re.escape(alias), key, _RHS), re.M)
+        found += [(m.group(1), m.start()) for m in local.finditer(text, start, end)]
     if len(found) != 1:
-        raise ValueError("seoul_stadium_checks: Kit assigns %s %d times, expected once" % (name, len(found)))
+        raise ValueError("seoul_stadium_checks: Kit assigns %s.%s %d times, expected once" % (table, name, len(found)))
     return found[0]
 
 
-def kit_detail(name: str, text: Optional[str] = None, _depth: int = 0) -> float:
-    """Kit.Detail.<name> as a number, its references resolved (module docstring)."""
-    if _depth > 8:
-        raise ValueError("seoul_stadium_checks: Kit.Detail.%s refers round in a loop" % name)
+def _reference(token: str, aliases: dict[str, str]) -> Optional[tuple[str, str]]:
+    """(table, name) for a `Kit.<T>.X` token or an in-scope `<alias>.X` token; None for anything else."""
+    pieces = token.split(".")
+    if len(pieces) == 3 and pieces[0] == KIT:
+        return pieces[1], pieces[2]
+    if len(pieces) == 2 and pieces[0] in aliases:
+        return aliases[pieces[0]], pieces[1]
+    return None
+
+
+def kit_number(table: str, name: str, text: Optional[str] = None, _depth: int = 0) -> float:
+    """Kit.<table>.<name> as a number, its references resolved (module docstring)."""
+    label = "%s.%s" % (table, name)
+    if _depth > MAX_DEPTH:
+        raise ValueError("seoul_stadium_checks: Kit.%s refers round in a loop" % label)
     src = kit_text() if text is None else text
-    tokens = re.findall(r"Kit\.Detail\.[A-Za-z_][A-Za-z0-9_]*|[0-9.]+|[*/]|\S", _assignment(name, src))
+    scopes = _scopes(src)
+    rhs, at = _assignment(table, name, src, scopes)
+    aliases = {alias: tbl for alias, tbl, start, end in scopes if start <= at < end}
     value: Optional[float] = None
     op = ""
-    for token in tokens:
+    for token in _TOKEN.findall(rhs):
         if token in ("*", "/"):
             if value is None or op != "":
-                raise ValueError("seoul_stadium_checks: Kit.Detail.%s has an operator out of place" % name)
+                raise ValueError("seoul_stadium_checks: Kit.%s has an operator out of place" % label)
             op = token
             continue
-        if token.startswith(KIT_DETAIL_PREFIX):
-            term: Optional[float] = kit_detail(token[len(KIT_DETAIL_PREFIX):], src, _depth + 1)
-        else:
-            term = _number_token(token)
+        ref = _reference(token, aliases)
+        term = _number_token(token) if ref is None else kit_number(ref[0], ref[1], src, _depth + 1)
         if term is None:
-            raise ValueError("seoul_stadium_checks: Kit.Detail.%s holds %r, not a number, reference, * or /"
-                             % (name, token))
+            raise ValueError("seoul_stadium_checks: Kit.%s holds %r, not a number, reference, * or /" % (label, token))
         if value is None:
             value = term
         elif op == "*":
@@ -103,10 +166,15 @@ def kit_detail(name: str, text: Optional[str] = None, _depth: int = 0) -> float:
         elif op == "/":
             value, op = value / term, ""
         else:
-            raise ValueError("seoul_stadium_checks: Kit.Detail.%s has two terms with no operator" % name)
+            raise ValueError("seoul_stadium_checks: Kit.%s has two terms with no operator" % label)
     if value is None or op != "":
-        raise ValueError("seoul_stadium_checks: Kit.Detail.%s is not a complete expression" % name)
+        raise ValueError("seoul_stadium_checks: Kit.%s is not a complete expression" % label)
     return value
+
+
+def kit_detail(name: str, text: Optional[str] = None) -> float:
+    """Kit.Detail.<name> as a number (kit_number)."""
+    return kit_number(DETAIL, name, text)
 
 
 COPLANAR_TOL = kit_detail("COPLANAR_TOL")
