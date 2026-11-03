@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Offline checks of studio/context/seoul_production_fixtures.py on a mock of the Production tables (one fixture of
-each family, a pylon head beside the ring head, a platform row, a sensor and a monitor): the Rig's attribute and tag,
-the group models, each fixture model's name and attributes, the heads' Pan and Tilt pivots, every light, beam and
-emitter dark, the lasers' beams never under LaserMinZ (by seoul_rows' own transform), the haze emitter, the non-show
-tags, every part's Meta and the per-model part cap, and the rows it refuses. Prints FAIL per failed check and one
+each family, a pylon head beside the ring head, a platform row, a sensor and a monitor, and a mount surface for each):
+the Rig model (no show names: the Luau side applies them), the group models, each fixture model's name and attributes,
+the heads' Pan and Tilt pivots, every light, beam and emitter dark, the beams' Kit transparencies, the lasers' beams
+never under LaserMinZ (by seoul_rows' own transform), the haze emitter, the non-show tags, every part's Meta and the
+per-model part cap, every fixture's mount part touching its mount (a ring head fitted under its band), and the rows it
+refuses. Prints FAIL per failed check and one
 DONE line with the parts per family; exits nonzero on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_production_fixtures_test.py
 """
@@ -20,6 +22,11 @@ import seoul_production_fixtures as spf  # noqa: E402
 TOL = 1e-6
 LASER_MIN_Z = 30
 FLOOR_Z = 2
+RING_HEAD_UNDERSIDE = 92  # 2 studs over Head1's tilt axis: less than its model's full height, so it is fitted
+LASER_UNDERSIDE = 43  # room for the laser's full height
+WASH_R, WASH_AZ = 220, 1.5  # the wash mid-facet on the fascia's 3-degree facets, as the real washes are
+LEDBAR_UNDERSIDE = 97
+FASCIA = {"Kind": spf.MOUNT_FASCIA, "Centre": (0, 0), "R": 223, "Facet": 3}
 failures = []
 
 
@@ -51,12 +58,31 @@ def fixture(i, family, group, pos, yaw, tilt, size, key, source=True):
     return row
 
 
+def box_corners(c, s, yaw=0.0):
+    rs = sr.Rows()
+    return rs.corners(rs.box(c[0], c[1], c[2], s[0], s[1], s[2], yaw, finish="P:Hood", model=0))
+
+
+def mounts():
+    return {
+        "mock.mount.001": {"Kind": spf.MOUNT_UNDERSIDE, "Z": RING_HEAD_UNDERSIDE},
+        "mock.mount.002": {"Kind": spf.MOUNT_BOX, "Corners": box_corners((0.5, 154, 40), (1.6, 1.6, 80))},
+        "mock.mount.003": {"Kind": spf.MOUNT_UNDERSIDE, "Z": LASER_UNDERSIDE},
+        "mock.mount.004": {"Kind": spf.MOUNT_UNDERSIDE, "Z": LEDBAR_UNDERSIDE},
+        "mock.mount.005": {"Kind": spf.MOUNT_BOX, "Corners": box_corners((60, 60, 9 - 7.3 / 2), (4.2, 2.7, 7.3), 225)},
+        # a hanger rod standing through the speaker's cabinet, behind its face
+        "mock.mount.006": {"Kind": spf.MOUNT_BOX, "Corners": box_corners((81.1, 81.1, 72), (0.4, 0.4, 12))},
+        "mock.mount.007": dict(FASCIA),
+    }
+
+
 def mock():
     return {
         "Names": NAMES,
         "Finish": dict(FINISH),
         "Detail": {"LaserMinZ": LASER_MIN_Z},
-        "Spots": {"Floor": {"Centre": xyz(0, 0, FLOOR_Z), "Z": FLOOR_Z}},
+        "Spots": {"Floor": {"Centre": (0, 0, FLOOR_Z), "Z": FLOOR_Z}},
+        "Mounts": mounts(),
         "Fixtures": [
             fixture(1, "Head", "ring", (100, 0, 90), 90, -90, (2.8, 2.7, 3.0), "Head1"),
             fixture(2, "Head", "pylon", (0, 150, 60), 180, -90, (2.8, 2.7, 3.0), "Head2"),
@@ -65,22 +91,24 @@ def mock():
             fixture(4, "LedBar", "ring", (0, -100, 95), 30, -90, (7.3, 0.7, 0.6), "LedBar1"),
             fixture(5, "Haze", "pylon", (60, 60, 9), 225, 10, (4.2, 2.7, 7.3), "Haze1"),
             fixture(6, "Speaker", "pylon", (80, 80, 70), 225, -5, (6.4, 3.3, 2.1), "Speaker1"),
-            fixture(7, "Wash", "drum", (220, 0, 50), 180, -30, (2.5, 1.8, 1.8), "Wash1", source=False),
+            fixture(7, "Wash", "drum", (WASH_R * math.cos(math.radians(WASH_AZ)),
+                                        WASH_R * math.sin(math.radians(WASH_AZ)), 50), WASH_AZ + 180, -30,
+                    (2.5, 1.8, 1.8), "Wash1", source=False),
             fixture(8, "Reveal", "platform", (10, 0, 5), 0, 0, (5, 1, 1), "Reveal1"),
         ],
-        "Sensors": [{"Id": "mock.rig_sensor.001", "Position": xyz(60, 0, 110)}],
-        "Monitors": [{"Id": "mock.perimeter_monitor.001", "Position": xyz(220, 10, 17)}],
+        "Sensors": [{"Id": "mock.rig_sensor.001", "Position": (60, 0, 110)}],
+        "Monitors": [{"Id": "mock.perimeter_monitor.001", "Position": (220, 10, 17)}],
     }
 
 
 def col(key, name):
-    return sr.COLUMNS[key].index(name)
+    return sr.FIELDS[key].index(name)
 
 
 def build(tables):
     rs = sr.Rows()
     out = spf.rows(rs, tables)
-    return rs, out, rs.tables()
+    return rs, out, rs.decoded()
 
 
 def raises(tables):
@@ -112,9 +140,8 @@ def test_rig(t, out):
     rig = t[sr.KEY_MODELS][out["Rig"] - 1]
     check("Rig is named Rig at the section's top", rig[0] == spf.RIG_MODEL and rig[1] == 0, repr(rig[:2]))
     check("Rig is atomic", rig[col(sr.KEY_MODELS, "stream")] == sr.STREAM_ATOMIC)
-    check("Rig carries ShowVenue", rig[col(sr.KEY_MODELS, "attrs")] == {spf.VENUE_ATTR: NAMES["Venue"]},
-          repr(rig[3]))
-    check("Rig is tagged ShowRig", rig[col(sr.KEY_MODELS, "tags")] == [spf.RIG_TAG], repr(rig[4]))
+    check("Rig carries no show attribute or tag (the Luau side applies them)",
+          rig[col(sr.KEY_MODELS, "attrs")] == {} and rig[col(sr.KEY_MODELS, "tags")] == [], repr(rig[3:5]))
     kids = [m[0] for m in t[sr.KEY_MODELS] if m[1] == out["Rig"]]
     want = [NAMES["Group"][k] for k in spf.GROUP_ORDER]
     check("Rig holds one model per built group, in order", kids == want, repr(kids))
@@ -174,8 +201,14 @@ def test_dark(t):
 
 
 def attachment_plan(t, index):
-    a = t[sr.KEY_ATTACHMENTS][index - 1]
-    return sr._to_plan(t[sr.KEY_PARTS][a[0] - 1], (a[2], a[3], a[4]))  # the builder's composition (rows.md)
+    """An attachment's plan point: its offsets are along sx, along sy and up, so its Position is (ox, oz, -oy) in the
+    part's Roblox space (rows.md), placed by the builder's composition."""
+    _, _, ox, oy, oz = t[sr.KEY_ATTACHMENTS][index - 1]
+    return sr._to_plan(t[sr.KEY_PARTS][a_part(t, index) - 1], (ox, oz, -oy))
+
+
+def a_part(t, index):
+    return t[sr.KEY_ATTACHMENTS][index - 1][0]
 
 
 def test_lasers(t, tables):
@@ -205,6 +238,51 @@ def test_head_beams(t):
     o, e = attachment_plan(t, beams[0][1]), attachment_plan(t, beams[0][3])
     check("a head's beam falls straight down from its lens",
           abs(o[0] - e[0]) < TOL and abs(o[1] - e[1]) < TOL and e[2] < o[2], repr((o, e)))
+    kit, tc = spf._kit(), col(sr.KEY_BEAMS, "transparency")
+    check("a head's Core and Glow take Kit's BEAM_T and BEAM_GLOW_T",
+          [b[tc] for b in beams] == [kit["core_t"], kit["glow_t"]], repr([b[tc] for b in beams]))
+    laser = models_named(t, "Laser1")[0]
+    lasers = [b for b in t[sr.KEY_BEAMS] if t[sr.KEY_PARTS][b[0] - 1][col(sr.KEY_PARTS, "model")] == laser]
+    check("a laser's beams take Kit's LASER_T", all(b[tc] == kit["laser_t"] for b in lasers))
+
+
+def test_mounts(t, out, tables):
+    names = {n[0]: n[1] for n in t[sr.KEY_PART_NAMES]}
+    family_key = {v: k for k, v in NAMES["Family"].items()}
+    for f in tables["Fixtures"]:
+        found = models_named(t, f["BindingKey"])
+        if len(found) == 0:
+            continue
+        surface = tables["Mounts"][f["Mount"]]
+        role = spf.MOUNT_PART[(family_key[f["Family"]], surface["Kind"])]
+        sub = subtree(t, found[0])
+        parts = [r for i, r in enumerate(t[sr.KEY_PARTS], 1)
+                 if r[col(sr.KEY_PARTS, "model")] in sub and names.get(i) == role]
+        gaps = [spf.mount_gap(r, surface) for r in parts]
+        check("%s's %s touches its mount" % (f["BindingKey"], role), len(parts) > 0 and max(gaps) < TOL, repr(gaps))
+    k = out["Scale"].get("Head1", 1.0)
+    check("the ring head is fitted under its band", spf.FIT_MIN <= k < 1, repr(out["Scale"]))
+    check("only the ring head is fitted", set(out["Scale"]) == {"Head1"}, repr(out["Scale"]))
+
+
+def test_mount_refusals():
+    lost = mock()
+    del lost["Mounts"]["mock.mount.001"]
+    check("a fixture whose Mount has no surface is refused", raises(lost))
+    low = mock()
+    low["Mounts"]["mock.mount.001"]["Z"] = tables_position(low, 0)[2] + 0.5
+    check("a head with too little room under its band is refused", raises(low))
+    bar = mock()
+    bar["Mounts"]["mock.mount.004"]["Z"] = tables_position(bar, 3)[2]
+    check("an LED bar whose top passes its band is refused", raises(bar))
+    wrong = mock()
+    wrong["Mounts"]["mock.mount.004"] = dict(FASCIA)
+    check("an LED bar on a fascia is refused", raises(wrong))
+
+
+def tables_position(tables, i):
+    p = tables["Fixtures"][i]["Position"]
+    return p["x"], p["y"], p["z"]
 
 
 def test_haze(t):
@@ -232,7 +310,8 @@ def test_non_show(t, out, tables):
           for z in (c[2] for c in sr.corners(r))]
     check("a monitor's mast stands on the floor", abs(min(zs) - FLOOR_Z) < TOL, repr(min(zs)))
     under = copy.deepcopy(mock())
-    under["Monitors"][0]["Position"]["z"] = FLOOR_Z
+    x, y, _ = under["Monitors"][0]["Position"]
+    under["Monitors"][0]["Position"] = (x, y, FLOOR_Z)
     check("a monitor with no room for its mast is refused", raises(under))
 
 
@@ -283,7 +362,9 @@ def main():
     test_haze(t)
     test_non_show(t, out, tables)
     test_parts(rs, t, tables)
+    test_mounts(t, out, tables)
     test_refusals()
+    test_mount_refusals()
     counts = ", ".join("%s %s" % (k, "/".join(str(n) for n in v)) for k, v in out["PartsByFamily"].items())
     print("DONE %s seoul_production_fixtures, %d failed; parts per unit: %s"
           % ("FAIL" if failures else "PASS", len(failures), counts))

@@ -24,17 +24,18 @@ What it builds (house detail per answer 22; every size is a named constant below
 - Radial trusses: every chord, vertical and diagonal as its own part, with a pair of gusset plates where each vertical
   meets a chord.
 - Primary hangers, cross members, PA carriers and PA hangers: the archive members.
-- Rings: Segments straight box pieces whose centre-line ends are the shared corners of a regular polygon on the ring's
-  mid radius, each band stopping short of the corners so neighbours' inner edges meet there without overlapping; a
-  collar sleeve at every corner that encloses the joint; for a section at least RING_CHORD_MIN_DEPTH
-  deep, round chords along the lower inner and outer edges, running between the inner and outer polygons' shared
-  corners; and a lit line under each piece when the Finish table has the lit key.
+- Rings: in the ring's own archive material, Segments straight box pieces whose centre-line ends are the shared
+  corners of a regular polygon on the ring's mid radius, each band stopping short of the corners so neighbours' inner
+  edges meet there without overlapping; a collar sleeve at every corner that encloses the joint; for a section at
+  least RING_CHORD_MIN_DEPTH deep, round chords along the lower inner and outer edges, running between the inner and
+  outer polygons' shared corners; and a lit line under each piece when the Finish table has the lit key.
 Every part carries its member's Meta (archive id, group, role, placement Frame). Steel and concrete are flagged "s";
 lit strips "d" and "n"; nothing else.
 
 The tables it reads (the contract's shapes, plan studs; one adapter, below):
     Rig = { Footings, Columns (boxes), Beams, Hangers, CrossMembers (beams), Trusses ({ Azimuth, Chords, Verticals,
-            Diagonals }), Rings ({ Id, Role, Centre, InnerR, OuterR, ZMin, ZMax, Segments }), Pa ({ Carrier, Hanger,
+            Diagonals }), Rings ({ Id, Role, Material, Centre, InnerR, OuterR, ZMin, ZMax, Segments }), Pa ({ Carrier,
+            Hanger,
             Modules }) }
     beam {Id, A, B, W, H}; box {Id, C, S, Yaw}; a ring's Centre {x, y} (a z, if present, unused); Finish: archive
     material -> a finish key, with the optional house key FINISH_LIT.
@@ -71,9 +72,7 @@ PA_HANGER = "Hanger"
 MATERIAL_CONCRETE = "concrete"
 MATERIAL_STEEL_LIGHT = "steel_light"
 MATERIAL_STRUCTURAL = "structural"
-# The rings wear the house's ring look (Club's halo: dark bronze bands and collars) through the structural key, which
-# the Finish table gives the dark bronze.
-FINISH_RING = MATERIAL_STRUCTURAL
+RING_MATERIAL = "Material"  # a ring row's archive material, a key of the Finish table
 FINISH_LIT = "lit"    # lit edges (answer 16); optional: without it the frame has no lit strips
 
 ID_SEP = "."          # an id is "<group>.<role>.<nnn>"
@@ -481,11 +480,16 @@ def _trusses(chunks, trusses, fin, members):
     return low
 
 
-def _rings(chunks, rings, fin, lit, report):
+def _rings(chunks, rings, finish, lit, report):
+    """Every ring in its own archive material's finish."""
     for ring in rings:
         rid = _ring(ring)[0]
+        material = ring[RING_MATERIAL]
+        if material not in finish:
+            raise ValueError("seoul_production_rig: ring %s's material %s has no finish" % (rid, material))
         pieces = ring_pieces(ring)
         report["pieces"][rid] = pieces
+        fin = finish[material]
         report["rings"][rid] = [chunks.write(CHUNK_RINGS, rid, ring_piece_parts(ring, pieces, k, fin, lit))[0]
                                 for k in range(len(pieces))]
 
@@ -511,7 +515,7 @@ def rows(rs, tables):
         members[beam[0]] = chunks.write(CHUNK_BEAMS, beam[0], beam_parts(beam, structural))[0]
     low = _trusses(chunks, rig[RIG_TRUSSES], structural, members)
     _plain(chunks, CHUNK_HANGERS, [_beam(r) for r in rig[RIG_HANGERS]], light, members)
-    _rings(chunks, rig[RIG_RINGS], finish[FINISH_RING], lit, report)
+    _rings(chunks, rig[RIG_RINGS], finish, lit, report)
     _plain(chunks, CHUNK_CROSS, [_beam(r) for r in rig[RIG_CROSS]], structural, members)
     hangs = [_pa(r) for r in rig[RIG_PA]]
     _plain(chunks, CHUNK_PA, [carrier for carrier, _ in hangs], structural, members)
