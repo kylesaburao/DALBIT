@@ -870,9 +870,9 @@ def _floor(ctx):
     z = ctx.z(stage["z_min"])
     fences = _by_compound(ctx, Role.FENCE)
     exclusions = [_fence_box(ctx, p, fences[p["metadata"]["tower_index"]]) for p in _plinths(ctx)]
-    for o in sorted(ctx.role(Role.MONITOR), key=lambda o: o["id"]):
-        p = _pt(ctx, o["geometry"]["position_m"])
-        exclusions.append(dict(Id=o["id"], C=_v((p[0], p[1], (z + p[2]) / 2)),
+    for m in _monitors(ctx):
+        p = m["Position"]
+        exclusions.append(dict(Id=m["Id"], C=_v((p[0], p[1], (z + p[2]) / 2)),
                                S=_v((MONITOR_CLEAR, MONITOR_CLEAR, p[2] - z)), Yaw=0))
     return dict(Centre=_v((cx, cy, z)), InnerR=_r(ctx.studs(stage["radius_m"])),
                 OuterR=_r(_stadium_value(ctx, "washR") - FLOOR_EDGE_MARGIN), Z=_r(z),
@@ -925,6 +925,13 @@ def _point_rows(ctx, role):
             for o in sorted(ctx.role(role), key=lambda o: o["id"])]
 
 
+def _monitors(ctx):
+    """The perimeter monitors' rows, any in a stair well's keep-out moved along its ring (seoul_production_monitors)."""
+    centre = ctx.xy(*_one(ctx, Role.STAGE)["geometry"]["center_xy"])
+    return _part("seoul_production_monitors")["rows"](ctx, _point_rows(ctx, Role.MONITOR), centre, MONITOR_CLEAR,
+                                                      PRECISION)
+
+
 def fascia(ctx):
     """The washes' mount surface, s2's inner fascia: {Id, Centre (x, y) plan studs, R the facets' apothem in studs,
     Facet the step between its vertices in plan degrees}."""
@@ -941,7 +948,7 @@ def section(ctx):
     keys = {f["Id"]: f["BindingKey"] for f in fixtures}
     table = dict(
         Names=NAMES, Compounds=compounds, Rig=rig, Fixtures=fixtures, Sensors=_point_rows(ctx, Role.SENSOR),
-        Monitors=_point_rows(ctx, Role.MONITOR), SoundPoints=_sound_points(ctx, compounds, rig), Spots=_spots(ctx),
+        Monitors=_monitors(ctx), SoundPoints=_sound_points(ctx, compounds, rig), Spots=_spots(ctx),
         Detail=_detail(ctx), Finish=dict(FINISH), ArchDomains=_arch_domains(rig, runs))
     parts, show = _part("seoul_production_rows")["build"](ctx, table, fascia(ctx),
                                                           [dict(r, BindingKey=keys[r["Id"]]) for r in runs])
