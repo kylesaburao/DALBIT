@@ -1,17 +1,21 @@
--- Offline tests for the lifts below the Seoul stadium's street (brief 42 answers 44, 59, 60 and 61): LiftFields (the
--- Seoul plan's LiftFields records as Kit.Lifts.Towers' Tower records at absolute levels, the staff teleport chips) and
--- Kit's reading of them (Kit.Lifts.Towers, Kit.Lifts.ExtraTeleports and the panel's Teleports, from a SeoulPlan
--- beside it, and none without one). The fixture is a synthetic SeoulPlan in lift_fields' shape
--- (studio/context/seoul_below_lifts.py): the stage lift (pit and deck), the goods lift (plant, dock and yard) and three
--- podium service lifts, every z above the street, a teleport on the pit, dock and plant stops only. Plan.luau and
--- Kit.luau are passed in as source text and loaded in a shim environment (as studio/lifts/tests/hud.luau does).
--- Run from the repo root:
+-- Offline tests for the Seoul plan's lift banks: the lifts below the stadium's street (brief 42 answers 44, 59, 60 and
+-- 61: LiftFields, the plan's LiftFields records as Tower records at absolute levels, and their staff teleport chips),
+-- the three towers' banks (answers 6, 10, 19, 26 and 49: LiftTowerRows, s4's lift rows as Tower records, both together
+-- through LiftTowerRows.seoul, the runtime's merge with values passed in) and Kit, which reads no SeoulPlan
+-- (Kit.Lifts.Towers and ExtraTeleports stay empty with one beside it). The below fixture is a synthetic SeoulPlan in
+-- lift_fields' shape (studio/context/seoul_below_lifts.py): the stage lift (pit and deck), the goods lift (plant, dock
+-- and yard) and three podium service lifts, every z above the street, a teleport on the pit, dock and plant stops
+-- only. The towers' fixture is s4's rows (studio/context/seoul_towers_lobby.py's lifts_row: the lobbies' figures as
+-- SeoulPlan holds them, the sky floors' levels s4 gave, their storeys the tests' own) and its names (Towers.Facade).
+-- Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as studio/lifts/tests/hud.luau
+-- does). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/lifts/tests/liftfields.luau studio/build/Plan.luau kit
--- It prints one line per test and ends with the totals; it exits with an error when a test fails. The fixture's
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. The below fixture's
 -- numbers are the tests' own (not Kit's or the Seoul plan's).
 local LiftFields = require("../LiftFields")
 local LiftGeometry = require("../LiftGeometry")
 local LiftTowers = require("../LiftTowers")
+local LiftTowerRows = require("../LiftTowerRows")
 local ContextPlan = require("../../context/ContextPlan")
 
 local planSrc, kitSrc = ...
@@ -44,14 +48,11 @@ local function near(actual: number, expected: number, what: string)
 end
 
 -- ---------------------------------------------------------------- Kit, offline
--- the instance names Kit looks up (Kit's own CONTEXT table holds the same; the shim answers only these)
+-- the instance names Kit looks up (Kit's own CONTEXT table holds the first two) and the Seoul plan the shim offers it
 local INST = table.freeze({
 	Context = "DalbitContext",
 	ContextPlan = "ContextPlan",
 	Seoul = "SeoulPlan",
-	Scripts = "ServerScriptService",
-	Lifts = "DalbitLifts",
-	Fields = "LiftFields",
 })
 
 local function enumProxy(path: string): any
@@ -99,7 +100,7 @@ local BASE = table.freeze({
 	unpack = unpack,
 })
 
-local modules: { [string]: any } = { ContextPlan = ContextPlan, [INST.Fields] = LiftFields }
+local modules: { [string]: any } = { ContextPlan = ContextPlan }
 
 -- Kit loaded afresh, with seoul as the DalbitContext's SeoulPlan (none when nil); returns Kit and the warnings it gave
 local function loadKit(seoul: any): (any, { string })
@@ -110,7 +111,6 @@ local function loadKit(seoul: any): (any, { string })
 		contextChildren[INST.Seoul] = INST.Seoul
 	end
 	local up = inst({ [INST.Context] = inst(contextChildren) })
-	local services = { [INST.Scripts] = inst({ [INST.Lifts] = inst({ [INST.Fields] = INST.Fields }) }) }
 	local function load(src: string, name: string): any
 		local env = setmetatable({
 			script = { Parent = { Plan = "Plan", Parent = up } },
@@ -118,8 +118,8 @@ local function loadKit(seoul: any): (any, { string })
 				return assert(modules[m], "no module " .. tostring(m))
 			end,
 			game = {
-				GetService = function(_, service: string)
-					return services[service] or inst({})
+				GetService = function(_, _service: string)
+					return inst({})
 				end,
 			},
 			warn = function(...)
@@ -170,9 +170,9 @@ local function moonTaken(): LiftTowers.Taken
 	return LiftTowers.taken(banks, cars, floors)
 end
 
--- ---------------------------------------------------------------- the fixture: a SeoulPlan in lift_fields' shape
+-- ---------------------------------------------------------------- the below fixture: lift_fields' shape
 local ROOT_Z = ContextPlan.GROUND_Z -- the street's level, as SeoulPlan.Root.z
-local B1, B2, DECK = -20, -40, 8.3 -- the upper and plant levels and the stage deck, above the street
+local B1, B2, STAGE = -20, -40, 8.3 -- the upper and plant levels and the stage, above the street
 local SHAFT, WALL, SIZE, DOOR, DOOR_H, CAR_H, PANEL = 14, 1, 11.8, 7, 9, 12, 5.5
 
 type Stop = { key: string, ko: string, en: string, label: string, z: number, n: number, teleport: boolean? }
@@ -220,45 +220,130 @@ end
 
 local function service(id: string, cx: number, cy: number, out: number): any
 	return record(id, cx, cy, out, "PODIUM", {
-		{ key = "L1", ko = "서비스층", en = "SERVICE", label = "B1", z = B1, n = -1 },
+		{ key = "SERVICE", ko = "서비스층", en = "SERVICE", label = "B1", z = B1, n = -1 },
 		{ key = "PODIUM", ko = "포디움", en = "PODIUM", label = "L", z = 0, n = 0 },
 	})
 end
 
-local function seoulPlan(): any
+local function belowFields(): { any }
 	return {
-		Root = { x = 1700, y = -200, z = ROOT_Z },
-		Below = {
-			LiftFields = {
-				record("StageLift", 1700, -200, -1, "DECK", {
-					{
-						key = "PIT",
-						ko = "무대 아래",
-						en = "STAGE PIT",
-						label = "B1",
-						z = B1,
-						n = -1,
-						teleport = true,
-					},
-					{ key = "DECK", ko = "무대", en = "STAGE", label = "S", z = DECK, n = 1 },
-				}),
-				record("GoodsLift", 1900, -400, 1, "YARD", {
-					{ key = "PLANT", ko = "기계층", en = "PLANT", label = "B2", z = B2, n = -2, teleport = true },
-					{ key = "DOCK", ko = "하역장", en = "DOCK", label = "B1", z = B1, n = -1, teleport = true },
-					{ key = "YARD", ko = "하역 마당", en = "YARD", label = "L", z = 0, n = 0 },
-				}),
-				service("ServiceLiftA", 1500, -600, 1),
-				service("ServiceLiftB", 1500, 200, 1),
-				service("ServiceLiftC", 2200, -200, -1),
-			},
-		},
+		record("StageLift", 1700, -200, -1, "STAGE", {
+			{ key = "PIT", ko = "피트", en = "PIT", label = "B1", z = B1, n = -1, teleport = true },
+			{ key = "STAGE", ko = "무대", en = "STAGE", label = "S", z = STAGE, n = 1 },
+		}),
+		service("ServiceLiftA", 1500, -600, 1),
+		service("ServiceLiftB", 1500, 200, 1),
+		service("ServiceLiftC", 2200, -200, -1),
+		record("GoodsLift", 1900, -400, 1, "PLAZA", {
+			{ key = "PLANT", ko = "기계층", en = "PLANT", label = "B2", z = B2, n = -2, teleport = true },
+			{ key = "DOCK", ko = "하역장", en = "DOCK", label = "B1", z = B1, n = -1, teleport = true },
+			{ key = "PLAZA", ko = "광장", en = "PLAZA", label = "L", z = 0, n = 0 },
+		}),
 	}
 end
 
-local IDS = { "StageLift", "GoodsLift", "ServiceLiftA", "ServiceLiftB", "ServiceLiftC" }
+local function seoulPlan(): any
+	return { Root = { x = 1700, y = -200, z = ROOT_Z }, Below = { LiftFields = belowFields() } }
+end
+
+local IDS = { "StageLift", "ServiceLiftA", "ServiceLiftB", "ServiceLiftC", "GoodsLift" }
 local TELEPORTS = { "StageLift_PIT", "GoodsLift_PLANT", "GoodsLift_DOCK" } -- lowest first, tower by tower
 
--- ---------------------------------------------------------------- LiftFields
+-- ---------------------------------------------------------------- the towers' fixture: s4's rows and names
+local PLAN = modules.Plan
+local TOWERS = KIT.Lifts.TeleportGroup.Towers
+local ROWS_CFG = LiftTowerRows.config(KIT.Lifts, PLAN, KIT.Detail.LIFT_FRAME_W)
+local SEOUL_CFG = ROWS_CFG
+local PITCH, CALL_Z, DIR_Z = 10.5, 4, 5 -- the rows' pitch and their panel's and plate's heights over the floor
+
+-- a tower: its key, names, the lift wall's face and inward, door 1's middle, the call panel's and directory's y, the
+-- teleport's x, and the sky floor's level and storey (the tests' own)
+type TowerFix = {
+	key: string,
+	ko: string,
+	en: string,
+	faceX: number,
+	inward: number,
+	door1Y: number,
+	callY: number,
+	dirY: number,
+	tpX: number,
+	skyZ: number,
+	storey: number,
+}
+local FIX: { TowerFix } = {
+	{
+		key = "Needle",
+		ko = "바늘",
+		en = "NEEDLE",
+		faceX = 2185.583,
+		inward = 1,
+		door1Y = -208.0,
+		callY = -202.75,
+		dirY = -191.0,
+		tpX = 2190.333,
+		skyZ = 2660,
+		storey = 270,
+	},
+	{
+		key = "Gust",
+		ko = "바람",
+		en = "GUST",
+		faceX = 1456.083,
+		inward = -1,
+		door1Y = -626.579,
+		callY = -621.329,
+		dirY = -609.579,
+		tpX = 1451.333,
+		skyZ = 2840,
+		storey = 255,
+	},
+	{
+		key = "SkyGate",
+		ko = "하늘문",
+		en = "SKY GATE",
+		faceX = 1456.083,
+		inward = -1,
+		door1Y = 210.579,
+		callY = 215.829,
+		dirY = 227.579,
+		tpX = 1451.333,
+		skyZ = 2500,
+		storey = 225,
+	},
+}
+
+-- one landing's row, as lifts_row writes it
+local function row(t: TowerFix, floorKey: string, z: number): any
+	return {
+		z = z,
+		path = "Workspace.DalbitSeoul.Towers." .. t.key .. "." .. floorKey .. ".LiftLobby",
+		faceX = t.faceX,
+		inward = t.inward,
+		door1Y = t.door1Y,
+		pitch = PITCH,
+		doors = 2,
+		callPanel = { x = t.faceX, y = t.callY, z = z + CALL_Z },
+		directory = { x = t.faceX, y = t.dirY, z = z + DIR_Z },
+		teleport = { x = t.tpX, y = t.dirY, z = z },
+	}
+end
+
+-- the Seoul plan with the towers' rows and names (sky: give each tower its SkyFloor row) and the lifts below
+local function towersPlan(sky: boolean): any
+	local plan = seoulPlan()
+	local lifts, list = {}, {}
+	for _, t in FIX do
+		local skyRow = row(t, "SkyFloor", t.skyZ)
+		skyRow.storey = t.storey
+		lifts[t.key] = { Lobby = row(t, "Lobby", 0), SkyFloor = if sky then skyRow else nil }
+		table.insert(list, { key = t.key, letter = "A", nameKo = t.ko, nameEn = t.en })
+	end
+	plan.Towers = { Lifts = lifts, Facade = { towers = list } }
+	return plan
+end
+
+-- ---------------------------------------------------------------- LiftFields (the lifts below)
 test("towers: the five lifts, in order, each floor Root.z higher", function()
 	local plan = seoulPlan()
 	local towers, problems = LiftFields.towers(plan, BELOW)
@@ -271,8 +356,8 @@ test("towers: the five lifts, in order, each floor Root.z higher", function()
 			near(f.z, plan.Below.LiftFields[k].floors[key].z + ROOT_Z, key .. "'s level")
 		end
 	end
-	near(towers[1].floors.StageLift_DECK.z, ROOT_Z + DECK, "the deck's absolute level")
-	near(towers[2].floors.GoodsLift_PLANT.z, ROOT_Z + B2, "the plant level's absolute level")
+	near(towers[1].floors.StageLift_STAGE.z, ROOT_Z + STAGE, "the stage's absolute level")
+	near(towers[5].floors.GoodsLift_PLANT.z, ROOT_Z + B2, "the plant level's absolute level")
 end)
 
 test("towers: the plan's own records are left unchanged", function()
@@ -292,35 +377,40 @@ end)
 test("towers: figures, counters, home and doors survive", function()
 	local plan = seoulPlan()
 	local towers = LiftFields.towers(plan, BELOW)
-	local stage, goods, a = towers[1], towers[2], towers[3]
+	local stage, a, goods = towers[1], towers[2], towers[5]
 	local figures = {
 		StageLift_PIT = { "B1", -1 },
-		StageLift_DECK = { "S", 1 },
+		StageLift_STAGE = { "S", 1 },
 		GoodsLift_PLANT = { "B2", -2 },
 		GoodsLift_DOCK = { "B1", -1 },
-		GoodsLift_YARD = { "L", 0 },
+		GoodsLift_PLAZA = { "L", 0 },
 	}
 	for key, want in figures do
 		local f = if stage.floors[key] ~= nil then stage.floors[key] else goods.floors[key]
 		eq(f.label, want[1], key .. "'s figure")
 		eq(f.n, want[2], key .. "'s counter")
 	end
-	eq(a.floors.ServiceLiftA_L1.label, "B1", "a service lift's upper level")
+	eq(a.floors.ServiceLiftA_SERVICE.label, "B1", "a service lift's upper level")
 	eq(a.floors.ServiceLiftA_PODIUM.label, "L", "a service lift's podium")
 	eq(a.floors.ServiceLiftA_PODIUM.en, "PODIUM", "the podium's English name")
-	eq(stage.floors.StageLift_PIT.ko, "무대 아래", "the pit's Korean name")
-	eq(stage.home, "StageLift_DECK", "the stage lift's home")
-	eq(goods.home, "GoodsLift_YARD", "the goods lift's home")
+	eq(stage.floors.StageLift_PIT.ko, "피트", "the pit's Korean name")
+	eq(goods.floors.GoodsLift_PLAZA.ko, "광장", "the plaza's Korean name")
+	eq(stage.home, "StageLift_STAGE", "the stage lift's home")
+	eq(goods.home, "GoodsLift_PLAZA", "the goods lift's home")
 	eq(stage.tickets, false, "no tickets")
 	eq(stage.cars.names[1], "StageLift", "the stage car")
-	local d, src = goods.doors, plan.Below.LiftFields[2].doors
+	local d, src = goods.doors, plan.Below.LiftFields[5].doors
 	eq(d, src, "the goods lift's doors, the record's own")
 	eq(d.face, 1900 + SHAFT / 2, "the goods lift's door face")
 	eq(d.inward, 1, "the goods lift's doors face +x")
 	eq(d.panel, -400 + PANEL, "the goods lift's call panel")
 	eq(d.carH, CAR_H, "the goods lift's cab height")
 	local keys = LiftTowers.keys(goods)
-	eq(table.concat(keys, ","), "GoodsLift_PLANT,GoodsLift_DOCK,GoodsLift_YARD", "the goods lift's stops, lowest first")
+	eq(
+		table.concat(keys, ","),
+		"GoodsLift_PLANT,GoodsLift_DOCK,GoodsLift_PLAZA",
+		"the goods lift's stops, lowest first"
+	)
 end)
 
 test("chips: only the pit, the dock and the plant level carry a staff teleport", function()
@@ -331,13 +421,13 @@ test("chips: only the pit, the dock and the plant level carry a staff teleport",
 		eq(chips[k].key, key, "chip " .. k)
 		eq(chips[k].group, BELOW, key .. "'s group")
 	end
-	eq(chips[1].label, "B1 STAGE PIT", "the pit's chip")
+	eq(chips[1].label, "B1 PIT", "the pit's chip")
 	eq(chips[2].label, "B2 PLANT", "the plant level's chip")
 	eq(chips[3].label, "B1 DOCK", "the dock's chip")
 	near(chips[1].z, ROOT_Z + B1, "the pit's landing level")
 	eq(chips[1].x, 1700 - (SHAFT / 2 + 1), "the pit's landing x")
-	eq(#LiftTowers.teleports({ towers[3] }, BELOW), 0, "a service lift's floors have no teleport")
-	eq(towers[1].floors.StageLift_DECK.teleport, nil, "the deck has none")
+	eq(#LiftTowers.teleports({ towers[2] }, BELOW), 0, "a service lift's floors have no teleport")
+	eq(towers[1].floors.StageLift_STAGE.teleport, nil, "the stage has none")
 end)
 
 test("towers: no Below.LiftFields gives no towers and no problems", function()
@@ -353,36 +443,194 @@ test("towers: a bad record is refused with a problem naming it, the rest kept", 
 	local plan = seoulPlan()
 	local fields = plan.Below.LiftFields
 	fields[1].group = "Stadium"
-	fields[2].floors.GoodsLift_DOCK.z = nil
-	fields[3] = 7
+	fields[5].floors.GoodsLift_DOCK.z = nil
+	fields[2] = 7
 	local towers, problems = LiftFields.towers(plan, BELOW)
 	eq(#towers, 2, "the two good records")
 	eq(towers[1].id, "ServiceLiftB", "the first kept")
 	eq(#problems, 3, "a problem each")
 	assert(string.find(problems[1], "StageLift", 1, true) ~= nil, "names the stage lift: " .. problems[1])
-	assert(string.find(problems[2], "GoodsLift", 1, true) ~= nil, "names the goods lift: " .. problems[2])
-	assert(string.find(problems[3], "record 3", 1, true) ~= nil, "names the third record: " .. problems[3])
+	assert(string.find(problems[2], "record 2", 1, true) ~= nil, "names the second record: " .. problems[2])
+	assert(string.find(problems[3], "GoodsLift", 1, true) ~= nil, "names the goods lift: " .. problems[3])
 	plan.Root.z = nil
-	fields[3] = service("ServiceLiftA", 1500, -600, 1)
+	fields[2] = service("ServiceLiftA", 1500, -600, 1)
 	towers, problems = LiftFields.towers(plan, BELOW)
 	eq(#towers, 0, "no level for the street: none")
 	eq(#problems, 1, "one problem")
 end)
 
--- ---------------------------------------------------------------- Kit
-test("Kit: the five lifts below from a SeoulPlan beside it, at absolute levels, and their three teleports", function()
-	local kit, warnings = loadKit(seoulPlan())
-	eq(#warnings, 0, "warnings")
-	eq(#kit.Lifts.Towers, #IDS, "Kit.Lifts.Towers")
-	near(kit.Lifts.Towers[1].floors.StageLift_PIT.z, ROOT_Z + B1, "the pit's level")
-	local extra = kit.Lifts.ExtraTeleports
-	eq(#extra, #TELEPORTS, "ExtraTeleports")
-	for k, key in TELEPORTS do
-		eq(extra[k].key, key, "teleport " .. k)
-		assert(extra[k].teleport ~= nil, key .. " has its world point")
+-- ---------------------------------------------------------------- LiftTowerRows (the towers' banks)
+test("rows: a bank per tower, in the names' order, each L and its storey, at absolute levels", function()
+	local towers, problems = LiftTowerRows.towers(towersPlan(true), ROWS_CFG)
+	eq(table.concat(problems, "; "), "", "problems")
+	eq(#towers, #FIX, "banks")
+	local roles = KIT.Lifts.TowerFloors
+	for k, t in FIX do
+		local bank = towers[k]
+		eq(bank.id, t.key, "bank " .. k)
+		eq(bank.group, TOWERS, t.key .. "'s group")
+		eq(bank.tickets, false, t.key .. " takes no tickets")
+		local lobby, sky = bank.floors[t.key .. "_Lobby"], bank.floors[t.key .. "_SkyFloor"]
+		eq(lobby.label, roles.Lobby.label, t.key .. "'s lobby figure")
+		eq(lobby.ko, roles.Lobby.ko, t.key .. "'s lobby Korean name")
+		eq(lobby.en, roles.Lobby.en, t.key .. "'s lobby English name")
+		eq(lobby.n, KIT.Lifts.GroundN, t.key .. "'s lobby counter")
+		eq(sky.label, tostring(t.storey), t.key .. "'s sky figure")
+		eq(sky.n, t.storey, t.key .. "'s sky counter")
+		eq(sky.ko, roles.SkyFloor.ko, t.key .. "'s sky Korean name")
+		eq(sky.en, roles.SkyFloor.en, t.key .. "'s sky English name")
+		near(lobby.z, ROOT_Z, t.key .. "'s lobby level")
+		near(sky.z, ROOT_Z + t.skyZ, t.key .. "'s sky level")
+		eq(lobby.lobby, "DalbitSeoul.Towers." .. t.key .. ".Lobby.LiftLobby", t.key .. "'s lobby, under Workspace")
+		eq(sky.lobby, "DalbitSeoul.Towers." .. t.key .. ".SkyFloor.LiftLobby", t.key .. "'s sky lobby")
+		eq(bank.home, t.key .. "_Lobby", t.key .. "'s home")
 	end
-	local chips = string.split(kit.Atmosphere.Panel.Teleports, ",")
-	eq(table.concat(chips, ",", #chips - #TELEPORTS + 1), table.concat(TELEPORTS, ","), "the panel's last chips")
+end)
+
+test("rows: two cars, numbered 1 and 2 (1호기, 2호기), and the directory titled with the tower's names", function()
+	local towers = LiftTowerRows.towers(towersPlan(true), ROWS_CFG)
+	local seen = {}
+	for k, t in FIX do
+		local bank = towers[k]
+		eq(#bank.cars.names, 2, t.key .. "'s cars")
+		eq(table.concat(bank.cars.numbers, ","), "1,2", t.key .. "'s numbers")
+		for _, name in bank.cars.names do
+			eq(seen[name], nil, name .. " is one car's")
+			seen[name] = true
+		end
+		local dir = bank.directory
+		assert(dir ~= nil, t.key .. " has a directory")
+		eq(dir.ko, t.ko, t.key .. "'s Korean title")
+		eq(dir.en, t.en, t.key .. "'s English title")
+		near((dir.a0 + dir.a1) / 2, t.dirY, t.key .. "'s plate centred on the row's point")
+		near(dir.clad, 0, t.key .. "'s plate on the wall face")
+	end
+	eq(KIT.Lifts.Display.CarUnit, "호기", "the number's unit")
+end)
+
+test("rows: the doors and the call panel stand where the rows put them; the shaft is the house's", function()
+	local towers = LiftTowerRows.towers(towersPlan(true), ROWS_CFG)
+	for k, t in FIX do
+		local bank = towers[k]
+		local doors = LiftTowers.doors(bank)
+		eq(#doors, 2, t.key .. "'s doors")
+		for i, door in doors do
+			near(door.mid, t.door1Y + (i - 1) * PITCH, t.key .. " door " .. i .. "'s middle")
+			eq(door.face, t.faceX, t.key .. " door " .. i .. "'s face")
+			eq(door.inward, t.inward, t.key .. " door " .. i .. "'s inward")
+			near(door.a1 - door.a0, PLAN.LIFT_DOOR, t.key .. " door " .. i .. "'s width")
+		end
+		near(LiftTowers.panelAt(bank, doors), t.callY, t.key .. "'s call panel")
+		local d = bank.doors
+		eq(d.axis, LiftGeometry.Axis.X, t.key .. "'s wall across plan x")
+		eq(d.size, PLAN.LIFT_SIZE, t.key .. "'s shaft width")
+		eq(d.height, PLAN.LIFT_DOOR_H, t.key .. "'s door height")
+		eq(d.wall, PLAN.LOBBY_WALL, t.key .. "'s wall")
+		eq(d.depth, (PLAN.LOBBY[1] - PLAN.LOBBY_WALL) - (PLAN.CORE[1] + PLAN.CORE_WALL), t.key .. "'s shaft depth")
+		eq(d.carH, nil, t.key .. "'s cab: Kit.Lifts.CarH")
+	end
+end)
+
+test("check: the three banks pass LiftTowers.check alongside the five below and Moonlight's names", function()
+	local towers, chips, problems = LiftTowerRows.seoul(towersPlan(true), SEOUL_CFG)
+	eq(table.concat(problems, "; "), "", "problems")
+	eq(#towers, #FIX + #IDS, "the towers' banks, then the lifts below")
+	local valid, found = LiftTowers.check(towers, moonTaken(), CHECK)
+	eq(table.concat(found, "; "), "", "check's problems")
+	eq(#valid, #FIX + #IDS, "valid banks")
+	eq(#chips, 2 * #FIX + #TELEPORTS, "chips: two a tower, then the three below")
+end)
+
+test(
+	"chips: each tower's lobby and sky deck in the Towers group, figure and English name, then the levels below",
+	function()
+		local _, chips = LiftTowerRows.seoul(towersPlan(true), SEOUL_CFG)
+		for k, t in FIX do
+			local lobby, sky = chips[2 * k - 1], chips[2 * k]
+			eq(lobby.key, t.key .. "_Lobby", t.key .. "'s lobby chip")
+			eq(lobby.group, TOWERS, t.key .. "'s lobby group")
+			eq(lobby.label, "L LOBBY", t.key .. "'s lobby text")
+			eq(sky.key, t.key .. "_SkyFloor", t.key .. "'s sky chip")
+			eq(sky.group, TOWERS, t.key .. "'s sky group")
+			eq(sky.label, t.storey .. " SKY DECK", t.key .. "'s sky text")
+			eq(sky.x, t.tpX, t.key .. "'s sky landing x")
+			eq(sky.y, t.dirY, t.key .. "'s sky landing y")
+			near(sky.z, ROOT_Z + t.skyZ, t.key .. "'s sky landing z")
+		end
+		for k, key in TELEPORTS do
+			eq(chips[2 * #FIX + k].key, key, "below chip " .. k)
+			eq(chips[2 * #FIX + k].group, BELOW, key .. "'s group")
+		end
+	end
+)
+
+test("rows: a tower with no SkyFloor row yet gives no bank and one problem naming it", function()
+	local plan = towersPlan(true)
+	plan.Towers.Lifts.Gust.SkyFloor = nil
+	local towers, problems = LiftTowerRows.towers(plan, ROWS_CFG)
+	eq(#towers, 2, "the other two")
+	eq(#problems, 1, "one problem")
+	assert(string.find(problems[1], "Gust", 1, true) ~= nil, "names Gust: " .. problems[1])
+	local none, all = LiftTowerRows.towers(towersPlan(false), ROWS_CFG)
+	eq(#none, 0, "no sky rows: no banks")
+	eq(#all, #FIX, "a problem a tower")
+end)
+
+test("rows: a wall not across plan x, a pitch not the house's or two walls apart refuse the bank", function()
+	local plan = towersPlan(true)
+	local lifts = plan.Towers.Lifts
+	lifts.Needle.Lobby.callPanel.x += 1
+	lifts.Gust.SkyFloor.pitch = PITCH + 1
+	lifts.Gust.Lobby.pitch = PITCH + 1
+	lifts.SkyGate.SkyFloor.door1Y += 1
+	local towers, problems = LiftTowerRows.towers(plan, ROWS_CFG)
+	eq(#towers, 0, "none")
+	eq(#problems, 3, "a problem each")
+	assert(string.find(problems[1], "plan x", 1, true) ~= nil, "Needle's: " .. problems[1])
+	assert(string.find(problems[2], "pitch", 1, true) ~= nil, "Gust's: " .. problems[2])
+	assert(string.find(problems[3], "walls differ", 1, true) ~= nil, "SkyGate's: " .. problems[3])
+end)
+
+test("rows: a sky row with no storey, a path not under Workspace or no names", function()
+	local plan = towersPlan(true)
+	local lifts = plan.Towers.Lifts
+	lifts.Needle.SkyFloor.storey = nil
+	lifts.Gust.Lobby.path = "DalbitSeoul.Towers.Gust.Lobby.LiftLobby"
+	plan.Towers.Facade = nil
+	local towers, problems = LiftTowerRows.towers(plan, ROWS_CFG)
+	eq(#towers, 1, "SkyGate alone")
+	eq(towers[1].directory, nil, "no names: no plate")
+	eq(#problems, 3, "a problem each")
+	-- with no names the towers go by key: Gust, Needle, SkyGate
+	assert(string.find(problems[1], "Gust", 1, true) ~= nil, "Gust's path: " .. problems[1])
+	assert(string.find(problems[1], "Workspace", 1, true) ~= nil, "the path: " .. problems[1])
+	assert(string.find(problems[2], "Needle", 1, true) ~= nil, "Needle's storey: " .. problems[2])
+	assert(string.find(problems[2], "storey", 1, true) ~= nil, "the storey: " .. problems[2])
+	assert(string.find(problems[3], "SkyGate", 1, true) ~= nil, "SkyGate's names: " .. problems[3])
+	assert(string.find(problems[3], "directory", 1, true) ~= nil, "no plate: " .. problems[3])
+end)
+
+test("rows and seoul: absent data gives nothing", function()
+	local plans: { any } = { false, {}, { Root = { z = ROOT_Z } }, { Root = { z = ROOT_Z }, Towers = {}, Below = {} } }
+	for k, plan in plans do
+		local p = if k == 1 then nil else plan
+		local towers, problems = LiftTowerRows.towers(p, ROWS_CFG)
+		eq(#towers, 0, "towers")
+		eq(#problems, 0, "problems")
+		local all, chips, found = LiftTowerRows.seoul(p, SEOUL_CFG)
+		eq(#all + #chips + #found, 0, "seoul")
+	end
+end)
+
+-- ---------------------------------------------------------------- Kit
+test("Kit: reads no SeoulPlan: no towers, no teleports and no warning with one beside it", function()
+	for _, plan in { towersPlan(true), seoulPlan() } do
+		local kit, warnings = loadKit(plan)
+		eq(#kit.Lifts.Towers, 0, "Kit.Lifts.Towers")
+		eq(#kit.Lifts.ExtraTeleports, 0, "ExtraTeleports")
+		eq(#warnings, 0, "warnings")
+		eq(string.find(kit.Atmosphere.Panel.Teleports, "_", 1, true), nil, "no Seoul chip on the panel")
+	end
 end)
 
 test("Kit: no SeoulPlan gives no towers, no teleports and no warning", function()
@@ -390,21 +638,6 @@ test("Kit: no SeoulPlan gives no towers, no teleports and no warning", function(
 	eq(#kit.Lifts.Towers, 0, "Kit.Lifts.Towers")
 	eq(#kit.Lifts.ExtraTeleports, 0, "ExtraTeleports")
 	eq(#warnings, 0, "warnings")
-end)
-
-test("Kit: a SeoulPlan with no lift records gives none, silently", function()
-	local kit, warnings = loadKit({ Root = { z = ROOT_Z }, Below = {} })
-	eq(#kit.Lifts.Towers, 0, "Kit.Lifts.Towers")
-	eq(#warnings, 0, "warnings")
-end)
-
-test("Kit: a bad record warns, naming it, and is left out", function()
-	local plan = seoulPlan()
-	plan.Below.LiftFields[4].group = "Stadium"
-	local kit, warnings = loadKit(plan)
-	eq(#kit.Lifts.Towers, #IDS - 1, "Kit.Lifts.Towers")
-	eq(#warnings, 1, "warnings")
-	assert(string.find(warnings[1], "ServiceLiftB", 1, true) ~= nil, "names it: " .. warnings[1])
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

@@ -3,7 +3,8 @@
 service lift's round trip, an NPC rider's ticket on it, the riders standing in the car before its doors open, and a
 player's arrival waiting for their client's Loaded). Bundles build_mock_test.py's sources (its bundle() owns
 the list) with the test and the sources of studio/lifts/Lifts.luau and the modules it requires (LiftGeometry,
-LiftBodies, LiftConfig, LiftBuild, LiftParts, ServiceBuild, Dispatch, LiftRules, LiftTypes, LiftTowers, LiftBanks),
+LiftBodies, LiftConfig, LiftBuild, LiftParts, ServiceBuild, Dispatch, LiftRules, LiftTypes, LiftTowers, LiftBanks,
+SeoulBanks, LiftTowerRows, LiftFields),
 ServiceLift.luau and of the client's
 LiftClient.client.luau and its parts (LiftGui, LiftNames, Rumble, LiftRead, LiftWorld, LiftDoors, LiftDisplays, LiftHud,
 LiftRide, LiftPrompts, LiftLoad, and DalbitShared's Scope; Limiter and SayOnce for Lifts), runs the chunk with luau and exits with its
@@ -63,7 +64,8 @@ def main(harness_file="runtime.luau"):
         harness = PROLOGUE + f.read()
     paths = {name: "studio/lifts/" + name + ".luau"
              for name in ("Lifts", "LiftGeometry", "LiftBodies", "LiftConfig", "LiftBuild", "LiftParts", "ServiceBuild", "Dispatch",
-                         "ServiceLift", "LiftRules", "LiftTypes", "LiftTowers", "LiftBanks")}
+                         "ServiceLift", "LiftRules", "LiftTypes", "LiftTowers", "LiftBanks", "SeoulBanks",
+                         "LiftTowerRows", "LiftFields")}
     paths.update({name: "studio/lifts/client/" + name + ".luau"
                   for name in ("LiftGui", "LiftNames", "Rumble", "LiftRead", "LiftWorld", "LiftDoors", "LiftDisplays",
                                "LiftHud", "LiftHudLayout", "LiftRide", "LiftPrompts", "LiftLoad")})
