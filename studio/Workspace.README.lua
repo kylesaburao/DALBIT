@@ -6593,9 +6593,10 @@ Interfaces     Stadium.interfaces (plan studs): washR, washZ0, washZ1 (s3's
                deckBottom, deckOpeningR. Stadium.entrances: GalleryA, B, C,
                Arrival, Exit01..12. Stadium.omitted: column .017 and fascia
                .059 to .062 (the arrival portal), the 12 exit-axis columns.
-               Openings cut from peers: s3's seoul_production.riser_boxes and
-               s5's seoul_below.stadium_heads, each used when present on the
-               branch, else a provisional value printing a PROVISIONAL line.
+               Openings cut from peers: s3's seoul_production.riser_boxes
+               (required: without it the section stops with an error), and
+               s5's seoul_below.stadium_heads, used when present on the
+               branch, else provisional values printing PROVISIONAL lines.
 Checks         seoul_plan.py prints: every s2 archive id built or omitted, the
                part budgets, no coplanar overlap, no interpenetration, the
                lanes round the well heads, the deck's openings inside r 7.0,

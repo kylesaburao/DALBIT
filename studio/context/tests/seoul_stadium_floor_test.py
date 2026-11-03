@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Offline test of studio/context/seoul_stadium_floor.py on the plan core's real ctx and rows writer, with its own
-openings (the facade's are provisional): the three concourse wells (archive 60, 180 and 300 degrees, r 64.7 to 69.0 m,
+openings (fixed here, apart from the facade's): the three concourse wells (archive 60, 180 and 300 degrees, r 64.7 to 69.0 m,
 19.8 m long), the arrival well (archive 270 degrees, r 74.0 to 56.0 m, 4.3 m wide) and the eight risers
 (basement.production_shaft.00n's centres, sizes and turns).
 

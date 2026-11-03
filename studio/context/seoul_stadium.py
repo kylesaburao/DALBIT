@@ -23,7 +23,8 @@ API (seoul_plan's section contract):
   seoul_below.stadium_heads (heads_openings) it also carries the step-offs, each list parallel to its polygons:
   OPEN_WELL_STEPS, OPEN_ARRIVAL_STEPS and OPEN_DECK_STEPS (the spiral's one), as StepOff records; without it those
   keys are absent, and the wells, the arrival well and the deck are the named PROVISIONAL constants here, each
-  printing a PROVISIONAL line through `log` (risers likewise until seoul_production.riser_boxes is here).
+  printing a PROVISIONAL line through `log`. The risers come only from s3's seoul_production.riser_boxes(ctx); an
+  absent seoul_production, or one without riser_boxes, raises ImportError.
 - heads_openings(heads) -> Openings: the wells', arrival's and deck's keys above from a stadium_heads record (s5's
   contract: "concourse" and "arrival" records {name, poly, step_off {x, y, yaw}}, "deck_lift" {name, poly},
   "deck_spiral" {name, poly, step_off, pieces}; the deck is cut by the spiral's pieces, never its non-convex poly).
@@ -111,11 +112,10 @@ OMIT_FASCIA_REASON = "answer 14: the arrival portal replaces the drum's glazing 
 EXIT_COLUMNS = tuple("stadium.perimeter_column.%03d" % n for n in (2, 4, 6, 7, 9, 11, 13, 14, 16, 18, 20, 21))
 OMIT_EXIT_COLUMN_REASON = "answer 64: each exit is one clear 5 m opening; the column on its axis is dropped"
 
-# --- s3's risers (provisional until seoul_production.riser_boxes merges) -------------------------------------------
+# --- s3's risers: seoul_production.riser_boxes(ctx), required ------------------------------------------------------
 PRODUCTION = "seoul_production"
 RISER_BOXES = "riser_boxes"
 RISER_CENTRE, RISER_SIZE, RISER_YAW = "C", "S", "Yaw"  # riser_boxes' record fields: plan studs and plan degrees
-SHAFT_ROLE = "production_shaft"  # basement.production_shaft.00n: the archive's eight risers, the provisional boxes
 
 # --- s5's stair heads: seoul_below.stadium_heads(ctx) when that file has it (docs/builders/s2.md "Interfaces") ------
 BELOW = "seoul_below"
@@ -247,17 +247,14 @@ def section(ctx: Any) -> dict[str, Any]:
 
 
 # --- the peers' openings -------------------------------------------------------------------------------------------
-def _risers(ctx: Any, log: Log) -> list[Polygon]:
+def _risers(ctx: Any) -> list[Polygon]:
+    """s3's riser openings from seoul_production.riser_boxes(ctx); an ImportError when that module or function is
+    absent (the slab is never cut at a stand-in)."""
     mod = sibling(PRODUCTION, log=None)
-    if mod is not None and hasattr(mod, RISER_BOXES):
-        return [geom.rect(b[RISER_CENTRE][0], b[RISER_CENTRE][1], b[RISER_SIZE][0], b[RISER_SIZE][1], b[RISER_YAW])
-                for b in getattr(mod, RISER_BOXES)(ctx)]
-    log("%s risers from basement.%s (%s.%s is not yet here)" % (PROVISIONAL, SHAFT_ROLE, PRODUCTION, RISER_BOXES))
-    out = []
-    for obj in ctx.role(SHAFT_ROLE):
-        (cx, cy, _), (sx, sy, _), yaw = ctx.box(obj)
-        out.append(geom.rect(cx, cy, sx, sy, yaw))
-    return out
+    if mod is None or not hasattr(mod, RISER_BOXES):
+        raise ImportError("seoul_stadium: the risers need %s.%s (s3's), which is not here" % (PRODUCTION, RISER_BOXES))
+    return [geom.rect(b[RISER_CENTRE][0], b[RISER_CENTRE][1], b[RISER_SIZE][0], b[RISER_SIZE][1], b[RISER_YAW])
+            for b in getattr(mod, RISER_BOXES)(ctx)]
 
 
 def _radial_rect(ctx: Any, deg: float, r0: float, r1: float, across: float) -> Polygon:
@@ -320,7 +317,7 @@ def heads_openings(heads: dict[str, Any]) -> Openings:
 
 
 def peer_openings(ctx: Any, log: Log = print) -> Openings:
-    out: Openings = {OPEN_RISERS: _risers(ctx, log)}
+    out: Openings = {OPEN_RISERS: _risers(ctx)}
     below = sibling(BELOW, log=None)
     if below is not None and hasattr(below, STADIUM_HEADS):
         out.update(heads_openings(getattr(below, STADIUM_HEADS)(ctx)))
