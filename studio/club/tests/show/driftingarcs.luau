@@ -198,11 +198,8 @@ test("heads too slow for the drift are shrunk and flagged Downgraded, and stay w
 			end
 		end)
 		assert(downgraded > 0, "a slow head is flagged")
-		-- a downgraded frame is still within the caps: rerun the check counting Downgraded frames too
-		local strict = FamilyRig.ring(5, FamilyRig.slowLimits())
-		local strictScene = sceneOf(strict)
-		local sc = compiled(strictScene, 0, PHRASE, KEY_A, scale)
-		local fault = FamilyRig.rateFault(sc, strict, strictScene.map, 0, PHRASE, scale)
+		-- the shrunk drift fits: every frame, flagged or not, stays within the caps times the speed share
+		local fault = FamilyRig.rateFault(c, venue, scene.map, 0, PHRASE, scale, true)
 		assert(fault == nil, fault)
 	end
 	-- the fast ring is never flagged
