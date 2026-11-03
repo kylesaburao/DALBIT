@@ -132,10 +132,8 @@ test("BASELINE aims at the Lissajous over the pit floor and reports its speed sh
 	for _, t in { 0, 1.7, 12.25, 40 } do
 		local energy = 0.5
 		local pan, tilt, speed, reason = BaselineScan.aim(prepared, scan, t, energy, 1)
-		local spread = BaselineScan.spread(scan, energy)
-		if reason == REASON.Downgraded then
-			spread = prepared.headroom * speed
-		end
+		local spread, lowered = BaselineScan.appliedSpread(prepared, scan, t, energy, 1)
+		eq(lowered, reason == REASON.Downgraded, "flagged exactly when lowered")
 		local pit = z[Rig.PIT]
 		local phi = 2 * math.pi * f.phase
 		local target = Vec.new(
@@ -170,7 +168,7 @@ test("BASELINE lowers its spread explicitly where the caps can't follow, and red
 	local limits = f.limits :: ShowTypes.Limits
 	limits.panVelocity, limits.tiltVelocity = 0.05, 0.05
 	local prepared = BaselineScan.prepare(f, f.rest :: ShowTypes.RestPose, config.baselineScan, zones())
-	assert(prepared.headroom < 1, "slow head has little headroom")
+	assert(prepared.shares[#prepared.shares] > 1, "slow head's full spread passes its caps")
 	local _, _, speed, reason = BaselineScan.aim(prepared, config.baselineScan, 3, 1, 1)
 	eq(reason, REASON.Downgraded, "reason")
 	local _, _, calmSpeed = BaselineScan.aim(prepared, config.baselineScan, 3, 1, Rig.CALM)
