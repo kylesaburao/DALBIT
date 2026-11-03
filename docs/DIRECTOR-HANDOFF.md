@@ -22,6 +22,12 @@ None set. Ask the user.
     fresh b2; the first stopped past 400k);
   - b3 (offline): the core effect generators;
   - b4 (offline): the shake, DJs, dancers and NPCs on the shared beat.
+- **d2** (a second director, peer session `d2`, reporting to this director; the user, 2026-11-02): the Seoul 2100
+  construction project (/Users/kyle/Desktop/Seoul_2100_Complete). TestPlace5 (34877) is d2's only place. d2 reports
+  every merge to main before it lands; MOONLIGHT turns come only from this director. TestPlace5's old untracked
+  `plans/sky-junction-c3.png` was moved to this session's scratchpad (testplace5-untracked/), not deleted.
+- **Rojo:** 34872 MOONLIGHT, 34874 TestPlace, 34873 TestPlace2, 34875 TestPlace3, 34876 TestPlace4, 34877 TestPlace5,
+  all connected.
 - **Live:** the heads run on the new core in MOONLIGHT (main b0f7a11c, `Kit.ClubLife.Show.Heads`); the grip fix
   (4d3013da). The band-logger playtest may toggle HTTP in TestPlace2 (the user).
 
