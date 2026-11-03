@@ -7,14 +7,26 @@
 --       -- Building swap, and where its track is: key, pos (seconds into it: Transport.at, GetServerTimeNow() -
 --       -- TrackStart, or PausedAt while paused), now (the server time), paused, length (0 until loaded), start
 --       -- (TrackStart) and nextStart (NextStart); nil without a track
---   ClubLifeMusic.cuesOf(key) -> { Cue }     -- a track's cues (Kit.ClubLife.Cues, parsed once per key; an unknown or
---                                            -- empty map has none)
+--   ClubLifeMusic.cuesOf(key) -> { Cue }     -- a track's cues (its published map, <CueMapAttribute><key> on
+--                                            -- ReplicatedStorage.ClubLife: its hand map, else its analysis's cues;
+--                                            -- parsed once per key; an unknown or empty map has none)
 --   ClubLifeMusic.beatOf(key) -> number?     -- a track's beat period for B2B: its published tempo (the BPM attribute
 --       -- <TempoAttribute><key> on ReplicatedStorage.ClubLife) when there is one, else nil (B2B takes it from the cue
 --       -- map, or NominalBpm)
+--   The shared beat (the show's beat grid and semantic stream, ClubBeat through ClubLifeDeps.beatSource, brief 41 item
+--   20): the Npcs and Djs switches are ReplicatedStorage.ClubLife's ShowBeatNpcs and ShowBeatDjs attributes (Kit's
+--   ShowBeat as published, ClubLifeNames.Attr), read at each use on S.config, so flipping one in Studio switches the
+--   server and the clients together; off, today's timing runs unchanged; on, a track the source has no Track for runs
+--   today's timing too, warned once per track.
+--   ClubLifeMusic.swapAt(p) -> (number?, number) -- the playing track's swap after its mix and the mix's end:
+--       -- B2B.swapOn on ClubBeat.phrases with the Npcs switch on, else B2B.swapAt on its cues and beatOf
+--   ClubLifeMusic.trackHandovers(p) -> { number } -- its handovers: B2B.trackHandoversOn on the phrases with the Npcs
+--       -- switch on, else B2B.trackHandovers
 --   The DJs' tempo, the rule every dancer plays by (DanceTempo, brief 18 item 33) at the track's BPM (its published
 --   Tempo_<key>, else Kit.ClubLife.Tempo) and DanceTempo.hyped (the event on, or a hard track); ClubDance plays and
---   locks a hype DJ's dances itself, and an animation DanceBeats lacks plays at 1, unlocked:
+--   locks a hype DJ's dances itself, and an animation DanceBeats lacks plays at 1, unlocked. With the Djs switch on the
+--   deck dances run on the shared grid: the Track's bpm and ClubBeat.beats at the song position (DanceTempo.positionAt,
+--   steerAt) in place of the bpm, the seconds and the cue map's first downbeat:
 --   ClubLifeMusic.djRate(moveName) -> number -- DanceTempo.rate, the speed of a one-shot (the DjReacts, the drop's
 --                                            -- DropMove), played from its start
 --   ClubLifeMusic.djStart(track, moveName)   -- plays a DJ's own loop (the DjLoops) at that rate from
@@ -25,7 +37,10 @@
 --       -- the drop signal (Kit.ClubLife.DropSignal), till the ClubLife Script goes: each Tick the cue clock (CueClock)
 --       -- takes the playing track's cues whose time this tick passed, and the signal fires once for each, in time
 --       -- order, with { track = its Kit.Sound.Assets key, kind = "drop" | "break" | "build" | "burst", time = its
---       -- seconds, peak = a drop's peak flag, false for the rest }. A track with an empty map fires nothing. The same
+--       -- seconds, peak = a drop's peak flag, false for the rest }. A track with an empty map fires nothing. With the
+--       -- Npcs switch on the fired cues come from the semantic stream instead (a ClubBeat follower, seek-safe: a join,
+--       -- seek or new track replays nothing): each peak event crossed fires { track, kind = the drop kind, time = its
+--       -- seconds, peak = ClubBeat.isMajor }; the listeners read only drops and the peak flag. The same
 --       -- clock's track changes switch the player on air (DjOnAir, the other one at each new track), in every mode;
 --       -- and each start publishes when its mix completes (DjMixEnd: TrackStart plus Gear.MixPhrases phrases,
 --       -- B2B.swapAt), for the clients' DjGear
@@ -42,13 +57,18 @@ local S = require("./ClubLifeState")
 local Rules = require("./ClubLifeRules")
 local Speech = require("./ClubLifeSpeech")
 
-local Kit, CueClock, B2B, ClubCues, Transport, ClubDance, DanceTempo =
-	D.Kit, D.CueClock, D.B2B, D.ClubCues, D.Transport, D.ClubDance, D.DanceTempo
+local Kit, CueClock, B2B, ClubCues, Transport, ClubDance, DanceTempo, ClubBeat =
+	D.Kit, D.CueClock, D.B2B, D.ClubCues, D.Transport, D.ClubDance, D.DanceTempo, D.ClubBeat
 local C = Kit.ClubLife
 local CL = C.Client
 local B = C.B2B
 local SECONDS_A_MINUTE = 60 -- a BPM's minute, for a beat period
 local PLAYER_SEPARATOR = "," -- DjPlayers is a comma-joined list
+local NO_CUES: D.Cues = table.freeze({}) -- the cue clock's cues while the drops come from the semantic stream
+-- the switches, ReplicatedStorage.ClubLife's attributes: true, the shared beat; false, today's timing
+local NPCS, DJS = N.Attr.ShowBeatNpcs, N.Attr.ShowBeatDjs
+-- the warnings' reasons (with a track key: once per track)
+local WARN = table.freeze({ NoBeat = "ShowBeatNoTrack" })
 
 export type Playing = {
 	key: string,
@@ -62,6 +82,10 @@ export type Playing = {
 
 -- the drop signal's payload (dropLoop)
 type DropCue = { track: string, kind: string, time: number, peak: boolean }
+-- a cue the cue clock passed (CueClock.Cue's shape)
+type ClockCue = { t: number, kind: string, peak: boolean? }
+type BeatTrack = D.BeatTrack
+type Follower = typeof(D.ClubBeat.follow())
 
 local ClubLifeMusic = {}
 
@@ -95,9 +119,15 @@ function ClubLifeMusic.playing(): Playing?
 	}
 end
 
+-- the track's published cue map (<CueMapAttribute><key> on ReplicatedStorage.ClubLife, ClubLifeSetup's), or nil
+local function publishedMap(key: string): string?
+	local map = S.config:GetAttribute(C.CueMapAttribute .. key)
+	return if type(map) == "string" then map else nil
+end
+
 function ClubLifeMusic.cuesOf(key: string): D.Cues
 	if S.cues[key] == nil then
-		S.cues[key] = (ClubCues.parse(C.Cues[key]))
+		S.cues[key] = (ClubCues.parse(publishedMap(key)))
 	end
 	return S.cues[key]
 end
@@ -113,9 +143,44 @@ function ClubLifeMusic.beatOf(key: string): number?
 	return if bpm ~= nil then SECONDS_A_MINUTE / bpm else nil
 end
 
+-- track key's shared beat while the switch (an attribute of S.config) is true; nil for today's timing: the switch off,
+-- or the source without a Track for key (warned once per track)
+local function beatTrack(switch: string, key: string): BeatTrack?
+	if S.config:GetAttribute(switch) ~= true then
+		return nil
+	end
+	local track, reason = D.beatSource:track(key)
+	if track == nil and Rules.firstTime(S.warned, WARN.NoBeat .. key) then
+		warn(
+			string.format(
+				"ClubLifeMusic: no shared beat for track %s (%s): its DJs and drops run on today's timing",
+				key,
+				tostring(reason)
+			)
+		)
+	end
+	return track
+end
+
+function ClubLifeMusic.swapAt(p: Playing): (number?, number)
+	local track = beatTrack(NPCS, p.key)
+	if track ~= nil then
+		return B2B.swapOn(p.length, ClubBeat.phrases(track), B, C.Gear.MixPhrases)
+	end
+	return B2B.swapAt(p.length, ClubLifeMusic.cuesOf(p.key), ClubLifeMusic.beatOf(p.key), B, C.Gear.MixPhrases)
+end
+
+function ClubLifeMusic.trackHandovers(p: Playing): { number }
+	local track = beatTrack(NPCS, p.key)
+	if track ~= nil then
+		return B2B.trackHandoversOn(p.length, ClubBeat.phrases(track), B, C.Gear.MixPhrases)
+	end
+	local cues, beat = ClubLifeMusic.cuesOf(p.key), ClubLifeMusic.beatOf(p.key)
+	return B2B.trackHandovers(p.length, cues, beat, B, C.Gear.MixPhrases)
+end
+
 -- the playing track's bpm, seconds into it, first downbeat (its cue map's first cue, kept per key) and the hype
-local function djBeat(): (number?, number?, number, boolean)
-	local p = ClubLifeMusic.playing()
+local function djBeat(p: Playing?): (number?, number?, number, boolean)
 	if p == nil then
 		return nil, nil, 0, DanceTempo.hyped(S.eventOn, nil)
 	end
@@ -125,18 +190,43 @@ local function djBeat(): (number?, number?, number, boolean)
 		bpm = C.Tempo[key]
 	end
 	if S.djDownbeats[key] == nil then
-		S.djDownbeats[key] = DanceTempo.downbeat(C.Cues[key])
+		S.djDownbeats[key] = DanceTempo.downbeat(publishedMap(key))
 	end
 	return bpm, p.pos, S.djDownbeats[key], DanceTempo.hyped(S.eventOn, key)
 end
 
+-- the playing track's shared grid for the DJs (the Djs switch on and a Track): true, the Track's bpm, the beats since
+-- its zero and the hype; false when they dance on djBeat
+local function djGrid(p: Playing?): (boolean, number?, number?, boolean)
+	local track = if p ~= nil then beatTrack(DJS, p.key) else nil
+	if p == nil or track == nil then
+		return false, nil, nil, false
+	end
+	return true, track.bpm, ClubBeat.beats(track, p.pos), DanceTempo.hyped(S.eventOn, p.key)
+end
+
 function ClubLifeMusic.djRate(moveName: string): number
-	local bpm, _, _, hyped = djBeat()
+	local p = ClubLifeMusic.playing()
+	local onGrid, gridBpm, _, gridHyped = djGrid(p)
+	if onGrid then
+		return DanceTempo.rate(moveName, gridBpm, gridHyped)
+	end
+	local bpm, _, _, hyped = djBeat(p)
 	return DanceTempo.rate(moveName, bpm, hyped)
 end
 
 function ClubLifeMusic.djStart(track: AnimationTrack, moveName: string)
-	local bpm, seconds, downbeat, hyped = djBeat()
+	local p = ClubLifeMusic.playing()
+	local onGrid, gridBpm, beats, gridHyped = djGrid(p)
+	if onGrid then
+		track:AdjustSpeed(DanceTempo.rate(moveName, gridBpm, gridHyped))
+		local at = if beats ~= nil then DanceTempo.positionAt(moveName, gridBpm, beats, gridHyped) else nil
+		if at ~= nil then
+			track.TimePosition = at
+		end
+		return
+	end
+	local bpm, seconds, downbeat, hyped = djBeat(p)
 	track:AdjustSpeed(DanceTempo.rate(moveName, bpm, hyped))
 	local at = if seconds ~= nil then DanceTempo.position(moveName, bpm, seconds, downbeat, hyped) else nil
 	if at ~= nil then
@@ -145,28 +235,50 @@ function ClubLifeMusic.djStart(track: AnimationTrack, moveName: string)
 end
 
 function ClubLifeMusic.djSteer(track: AnimationTrack, moveName: string)
-	local bpm, seconds, downbeat, hyped = djBeat()
+	local p = ClubLifeMusic.playing()
+	local onGrid, gridBpm, beats, gridHyped = djGrid(p)
+	if onGrid then
+		DanceTempo.steerAt(track, moveName, gridBpm, beats, gridHyped)
+		return
+	end
+	local bpm, seconds, downbeat, hyped = djBeat(p)
 	DanceTempo.steer(track, moveName, bpm, seconds, downbeat, hyped)
 end
 
+-- the drops this tick fires: the semantic stream's peaks the follower crossed (track on the shared beat), else the
+-- cue clock's cues
+local function fireDrops(key: string, cues: { ClockCue }, track: BeatTrack?, follower: Follower, p: Playing)
+	local events = follower:step(track, p.pos, p.now, p.paused, CL.SeekJump)
+	if track ~= nil then
+		for _, e in events do
+			if ClubBeat.isPeak(e) then
+				S.dropSignal:Fire({ track = key, kind = ClubCues.KIND.drop, time = e.time, peak = ClubBeat.isMajor(e) })
+			end
+		end
+		return
+	end
+	for _, cue in cues do
+		S.dropSignal:Fire({ track = key, kind = cue.kind, time = cue.t, peak = cue.peak == true })
+	end
+end
+
 -- one tick of the drop signal: the cues passed, the player on air at a new track, the mix's end at a new start
-local function dropTick(clock: D.Clock, mixFor: number?): number?
+local function dropTick(clock: D.Clock, follower: Follower, mixFor: number?): number?
 	local p = ClubLifeMusic.playing()
 	if p == nil then
 		return mixFor
 	end
 	local key = p.key
-	local cues, change = CueClock.step(clock, key, p.pos, p.now, p.paused, ClubLifeMusic.cuesOf(key), CL.SeekJump)
+	local track = beatTrack(NPCS, key)
+	local map = if track ~= nil then NO_CUES else ClubLifeMusic.cuesOf(key)
+	local cues, change = CueClock.step(clock, key, p.pos, p.now, p.paused, map, CL.SeekJump)
 	if change == N.Change.New then
 		S.onAir = Rules.otherPlayer(ClubLifeMusic.PLAYERS, S.onAir)
 		S.config:SetAttribute(CL.DjOnAir, S.onAir)
 	end
-	for _, cue in cues do
-		S.dropSignal:Fire({ track = key, kind = cue.kind, time = cue.t, peak = cue.peak == true })
-	end
+	fireDrops(key, cues, track, follower, p)
 	if not p.paused and p.start ~= mixFor then
-		local _, mixEnd =
-			B2B.swapAt(p.length or 0, ClubLifeMusic.cuesOf(key), ClubLifeMusic.beatOf(key), B, C.Gear.MixPhrases)
+		local _, mixEnd = ClubLifeMusic.swapAt(p)
 		S.config:SetAttribute(CL.DjMixEnd, p.start + mixEnd)
 		return p.start
 	end
@@ -175,10 +287,11 @@ end
 
 function ClubLifeMusic.dropLoop()
 	local clock = CueClock.new()
+	local follower = ClubBeat.follow()
 	local mixFor = nil -- the TrackStart DjMixEnd was published for
 	S.config:SetAttribute(CL.DjOnAir, S.onAir)
 	while S.script.Parent ~= nil do
-		mixFor = dropTick(clock, mixFor)
+		mixFor = dropTick(clock, follower, mixFor)
 		task.wait(C.Tick)
 	end
 end

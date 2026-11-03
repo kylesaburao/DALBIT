@@ -22,6 +22,14 @@
 -- 33's rule) for a name DanceBeats has; else at its authored speed. Paused music: the deck DJ idles. Reduce motion
 -- leaves these alone (they are character animations). A failed preload, or an upcoming DJ whose DjSlot is no side,
 -- warns once.
+-- The shared beat: with ClubLife's ShowBeatDjs true (Kit.ClubLife.ShowBeat.Djs) and a ClubBeat Track for the playing
+-- key (ECLIPSE's one client source, ClubBeatPlace.source(VenueNames.Default), obtained before the Heartbeat starts), the
+-- idle chain and the crate dig take their bars from the track's beat map (DjPlan.idleOn and digOn on DjPlan.gridFrom,
+-- song seconds from TrackStart), the loops play at the Track's bpm from DanceTempo.positionAt and are steered by
+-- DanceTempo.steerAt at ClubBeat.beats of the song seconds, and the upcoming DJ's yield counts the Track's bpm. The mix
+-- and the drop actions stay on NextStart and the cue map (the cues the shared beat's peak events come from). With the
+-- switch false, no source (warned once) or no Track for the key (warned once a key), today's timing: Tempo_<key> and the cue map's first
+-- downbeat.
 -- Values are ReplicatedStorage.ClubLife's attributes (Kit.ClubLife.Client: the Gear* ones from Kit.ClubLife.Gear), read
 -- by the names in LIFE below (those other club files use too are ClubNames'); the music player's attributes are
 -- SoundNames', the Emotes configuration's EmoteNames'.
@@ -32,6 +40,7 @@ local RunService = game:GetService("RunService")
 local ContentProvider = game:GetService("ContentProvider")
 
 local ClubNames = require("./ClubNames")
+local ClientNames = require("./ClubClientNames")
 local Config = ClubNames.Config
 
 -- the folders and modules found outside this script's own folder, and ReplicatedStorage.ClubLife
@@ -72,6 +81,7 @@ local LIFE = table.freeze({
 	Next = "DjNext",
 	Scan = "GearScan",
 	LockTick = Config.LockTick,
+	ShowBeat = ClientNames.Config.ShowBeatDjs,
 })
 -- the Emotes configuration's attributes (Kit.Emotes' keys): the prefixes of a track's tempo and cue map on ClubLife
 local EMOTES = table.freeze({ TempoPrefix = "TempoPrefix", CueMapPrefix = "CueMapPrefix" })
@@ -82,6 +92,10 @@ local ASSET_PREFIX = "rbxassetid://"
 local DanceTempo = require("./DanceTempo")
 local ClubCues = require("./ClubCues")
 local DjPlan = require("./DjPlan")
+local ClubBeat = require("./ClubBeat")
+local ClubBeatPlace = require("./ClubBeatPlace")
+local VenueNames = require("./VenueNames")
+local ClubWarn = require("./ClubWarn")
 local TIMES: DjPlan.Times = require("./DjGearTimes")
 -- the player system's and the sound system's modules, once their folders have replicated
 local playerFolder = ReplicatedStorage:WaitForChild(PLACE.PlayerFolder)
@@ -259,7 +273,7 @@ local function stop(model: Model)
 end
 
 -- the music's place: key, seconds into the track, its TrackStart and NextStart, whether paused, the tempo and the
--- first downbeat
+-- first downbeat; beat, the track's shared beat (ClubBeat's Track) while ShowBeatDjs is on (its bpm the tempo then)
 type Music = {
 	key: string?,
 	seconds: number?,
@@ -269,6 +283,7 @@ type Music = {
 	bpm: number?,
 	downbeat: number,
 	cues: { ClubCues.Cue },
+	beat: ClubBeat.Track?,
 }
 local parsed: { [string]: { ClubCues.Cue } } = {}
 -- a track's cues (ClubCues.parse; ClubRig warns of the entries it can't read)
@@ -281,6 +296,30 @@ local function cuesOf(key: string): { ClubCues.Cue }
 	end
 	return cues
 end
+-- the shared beat: ECLIPSE's client source (ClubBeatPlace's, shared with the shake, the bounce and players' dances);
+-- it waits only on ReplicatedStorage.ClubLife and the Emotes configuration, both already here
+local warnBeat = ClubWarn.new(script.Name, warn)
+local sourceOk, sourceOrError = pcall(ClubBeatPlace.source, VenueNames.Default)
+local beatSource: ClubBeat.Source? = if sourceOk then sourceOrError else nil
+if beatSource == nil then
+	warnBeat("no shared beat source: the DJs keep the cue map's tempo", tostring(sourceOrError))
+end
+local beatless: { [string]: boolean } = {} -- the keys warned of having no Track
+-- the key's shared beat while ShowBeatDjs is on; nil (today's timing) when it is off, with no source, or with no Track
+-- (warned once)
+local function beatOf(key: string): ClubBeat.Track?
+	local source = beatSource
+	if a(LIFE.ShowBeat) ~= true or source == nil then
+		return nil
+	end
+	local track, why = source:track(key)
+	if track == nil and not beatless[key] then
+		beatless[key] = true -- said once a key, so a frame allocates nothing
+		warnBeat("no ClubBeat track: the DJs keep the cue map's tempo", if why ~= nil then key .. ": " .. why else key)
+	end
+	return track
+end
+
 local function readMusic(): Music?
 	local audio = music()
 	if audio == nil then
@@ -294,6 +333,10 @@ local function readMusic(): Music?
 		audio:GetAttribute(SoundNames.Attr.TrackStart), audio:GetAttribute(SoundNames.Attr.NextStart)
 	local bpm = a(TEMPO_PREFIX .. key)
 	local cues = cuesOf(key)
+	local beat = beatOf(key)
+	if beat ~= nil then
+		bpm = beat.bpm
+	end
 	return {
 		key = key,
 		seconds = seconds,
@@ -303,7 +346,14 @@ local function readMusic(): Music?
 		bpm = if type(bpm) == "number" and bpm > 0 then bpm else nil,
 		downbeat = if cues[1] ~= nil then cues[1].t else 0,
 		cues = cues,
+		beat = beat,
 	}
+end
+
+-- the beats since the shared grid's zero at the music's seconds; nil off the shared beat or with no seconds
+local function beatsOf(m: Music): number?
+	local beat, seconds = m.beat, m.seconds
+	return if beat ~= nil and seconds ~= nil then ClubBeat.beats(beat, seconds) else nil
 end
 
 -- play a loop on model: at DanceTempo's rate from its position (on the beat) for a DanceBeats name, else from `into`
@@ -320,9 +370,13 @@ local function showLoop(model: Model, name: string, m: Music?, into: number)
 		local bpm = if m ~= nil then m.bpm else nil
 		local hyped = DanceTempo.hyped(eventOn(), key)
 		track:Play(FADE, 1, DanceTempo.rate(name, bpm, hyped))
-		local at = if m ~= nil and m.seconds ~= nil
-			then DanceTempo.position(name, bpm, m.seconds, m.downbeat, hyped)
-			else nil
+		local at: number? = nil
+		if m ~= nil and m.beat ~= nil then
+			local beats = beatsOf(m)
+			at = if beats ~= nil then DanceTempo.positionAt(name, bpm, beats, hyped) else nil
+		elseif m ~= nil and m.seconds ~= nil then
+			at = DanceTempo.position(name, bpm, m.seconds, m.downbeat, hyped)
+		end
 		track.TimePosition = if at ~= nil then at else into % math.max(track.Length, FADE)
 	end
 end
@@ -389,6 +443,7 @@ local function planInputs(m: Music, onAir: string, into: string, mixEnd: unknown
 		tostring(mixEnd),
 		tostring(hyped),
 		tostring(company),
+		tostring(m.beat ~= nil),
 	}, "|")
 end
 
@@ -407,7 +462,7 @@ local function makePlan(m: Music, onAir: string, into: string, mixEnd: number?, 
 		cfg = cfg,
 	})
 	shown = table.clone(plan)
-	local idle = DjPlan.idle({
+	local state: DjPlan.IdleState = {
 		trackStart = m.start,
 		nextStart = m.nextStart,
 		mixEnd = mixEnd,
@@ -421,7 +476,22 @@ local function makePlan(m: Music, onAir: string, into: string, mixEnd: number?, 
 		company = company,
 		times = TIMES,
 		cfg = cfg,
-	})
+	}
+	-- on the shared beat, the idle's bars are the beat map's (its song seconds from TrackStart)
+	local beat, start = m.beat, m.start
+	local idle
+	if beat ~= nil and start ~= nil then
+		idle = DjPlan.idleOn(
+			state,
+			DjPlan.gridFrom(start, function(seconds: number): number?
+				return ClubBeat.beats(beat, seconds)
+			end, function(beats: number): number?
+				return ClubBeat.timeAt(beat, beats)
+			end)
+		)
+	else
+		idle = DjPlan.idle(state)
+	end
 	for _, x in idle do
 		table.insert(shown, x)
 	end
@@ -537,10 +607,15 @@ local function lock(m: Music?)
 	end
 	nextLock = os.clock() + a(LIFE.LockTick)
 	local hyped = DanceTempo.hyped(eventOn(), m.key)
+	local beats = beatsOf(m)
 	for _, s in pairs(showing) do
 		local track = s.track
 		if s.loop and track ~= nil and s.name ~= nil and track.IsPlaying then
-			DanceTempo.steer(track, s.name, m.bpm, m.seconds, m.downbeat, hyped)
+			if m.beat ~= nil then
+				DanceTempo.steerAt(track, s.name, m.bpm, beats, hyped)
+			else
+				DanceTempo.steer(track, s.name, m.bpm, m.seconds, m.downbeat, hyped)
+			end
 		end
 	end
 end
