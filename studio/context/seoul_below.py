@@ -114,7 +114,8 @@ APRON = 46             # why: 14 m of apron, a 10 m rigid truck plus its swing t
 RAMP_W = 24            # why: two 3.6 m lanes and kerbs (the brief's 24)
 RAMP_SLOPE = 1 / 8     # why: the brief's steepest truck ramp
 TRUCK_CLEAR = 14       # why: 4.2 m, a box truck's height and its clearance under the hall's portal
-TURN = 80              # why: 24 m, a rigid truck's kerb-to-kerb turning circle, kept clear in front of the ramp head
+ROAD_MEET_TOL = 1      # why: s1 sets the service road's centre lines on whole studs
+RAMP_HEAD = "TruckRamp"   # s1 reads the ramp's axis and head from this PlateOpenings entry
 CAR_GAP = 0.5          # why: a lift car's running clearance to its shaft on each side
 LOBBY = 12             # why: a lift lobby's depth in front of the doors (the house's 12 lift lobby door)
 SUMP = dict(w=6, depth=4)   # why: a 1.8 m square drainage sump, 1.2 m deep
@@ -179,7 +180,8 @@ S2_BAND_M = (64.7, 69.0)        # s2: the tangential stairs' band (its outer gua
 S2_STAIR_ANGLES = dict(A=60.0, C=180.0, B=300.0)   # s2: one 30 deg clockwise of each tower gallery's axis
 S2_ARC_DEG = 24.0               # s2: a tangential stair's arc length at most
 S4_HEAD_R_M = (100.0, 110.0)    # s4: the podium heads and service lift landings lie at r 100 to 110 m
-S1_YARD = (2000, -420, 2100, -330)                 # s1's loading yard (plan studs x0, y0, x1, y1)
+S1_ROUTE = ((1253, -200), (1253, -791), (None, -791), (None, None))   # s1's stated service road (answer 62, option
+                                                   # a), the ramp's x and head y where None, until DistrictPlan has it
 S1_PLATE_CUT = (1450, -450, 1950, 50)              # s1: the plate is cut under the stadium in this square (plan studs);
                                                    # an opening inside it is s2's (Heads), outside it s1's plate
 
@@ -321,8 +323,6 @@ def _others(ctx):
     podium = [_archive_box(ctx, o) for o in ctx.role("podium_gallery")]
     for p in podium:
         p["z0"] = 0.0      # s4: each podium gallery's floor is at the street
-    x0, y0, x1, y1 = S1_YARD
-    yard = [(ctx.root.y - y, x - ctx.root.x) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
     return dict(
         pads=pads, risers=risers, footings=footings, podium=podium,
         foundations=[_archive_box(ctx, o) for o in ctx.role("tower_foundation")],
@@ -336,7 +336,7 @@ def _others(ctx):
         head_r=ctx.studs(S2_HEAD_R_M), band=(ctx.studs(S2_BAND_M[0]), ctx.studs(S2_BAND_M[1])),
         stair_angles=S2_STAIR_ANGLES, arc_max=S2_ARC_DEG,
         threshold=ctx.studs(math.hypot(*entrance["center"][:2]) - entrance["size"][0] / 2),
-        podium_r=(ctx.studs(S4_HEAD_R_M[0]), ctx.studs(S4_HEAD_R_M[1])), yard=yard,
+        podium_r=(ctx.studs(S4_HEAD_R_M[0]), ctx.studs(S4_HEAD_R_M[1])),
         street=ctx.z(0.0),     # archive grade (0 m) is the street: the yard, the podium floors
     )
 
@@ -1240,9 +1240,7 @@ def dock(L):
     # the ramp
     rise = O["street"] - (H["L1"] - DOCK_H)
     length = rise / RAMP_SLOPE
-    yard_v0 = min(p[1] for p in O["yard"])
-    s_r = max(s_m, yard_v0 + RAMP_W / 2 + L.RWT) if g["key"] == "A" else s_m
-    s_r = min(s_r, s_hi - RAMP_W / 2)
+    s_r = float(round(s_m))          # the hall's middle on a whole stud (s1's road runs on its axis)
     foot = P(s_r, t0 + depth)
     head = P(s_r, t0 + depth + length)
     hall["omit"].append("v+")        # the ramp meets the hall square on that side: its portal
@@ -1254,7 +1252,7 @@ def dock(L):
                                 b=at(head, heading(foot, head), 0, sgn * (RAMP_W - L.RWT) / 2),
                                 t=L.RWT, z0=H["L1"] - DOCK_H - SLAB_T, z1=O["street"]))
     L.solids.append(("Truck ramp", ramp_poly, H["L1"] - DOCK_H - SLAB_T, O["street"], "ramp"))
-    L.heads.append(dict(name="Truck ramp", owner="s1", poly=ramp_poly, z=O["street"], limit="plaza"))
+    L.heads.append(dict(name=RAMP_HEAD, owner="s1", poly=ramp_poly, z=O["street"], limit="plaza", walls_in=True))
     L.dock = dict(hall=hall, platform=platform, bays=bays, ramp=ramp)
     L.sumps.append(dict(name="Dock sump", c=P(s_r, t0 + depth - SUMP["w"]), level="L1", w=SUMP["w"],
                         z0=H["L1"] - DOCK_H - FINISH_T - SLAB_T - SUMP["depth"], z1=H["L1"] - DOCK_H))
@@ -1665,7 +1663,9 @@ def stadium_heads(ctx):
             xs, ys = [q[0] for q in p[2]], [q[1] for q in p[2]]
             rects.append((min(xs), min(ys), max(xs), max(ys)))
     last = [p[5] for p in L.spiral["pieces"] if p[0] == "flight"][-1]
-    out["deck_spiral"] = dict(name="DeckSpiral", poly=ccw(E.poly(rect_union_outline(rects))), step_off=step_off(E, last))
+    out["deck_spiral"] = dict(name="DeckSpiral", poly=ccw(E.poly(rect_union_outline(rects))), step_off=step_off(E, last),
+                              pieces=[ccw(E.poly([(r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3])]))
+                                      for r in rects])
     lift, core = O["lift"], L.spiral["core"]
     out["deck_lift"] = dict(name="DeckLift", poly=ccw(E.poly(rect_poly(lift["c"], 0, *core))))
     return out
@@ -1680,7 +1680,7 @@ def plate_openings(ctx):
     x0, y0, x1, y1 = S1_PLATE_CUT
     out = []
     for h in L.heads:
-        r = E.aabb(grow(h["poly"], L.RWT), h["name"])
+        r = E.aabb(h["poly"] if h.get("walls_in") else grow(h["poly"], L.RWT), h["name"])
         if not (r["x0"] >= x0 and r["x1"] <= x1 and r["y0"] >= y0 and r["y1"] <= y1):
             out.append(r)
     return out
@@ -2149,18 +2149,41 @@ def check_ramp(L):
     out.append((slope <= RAMP_SLOPE + 1e-9, f"ramp slope 1:{1 / slope:.2f} (at most 1:{1 / RAMP_SLOPE:g}), "
                 f"{math.dist(rp['a'], rp['b']):.1f} long, {rp['width']:g} wide, z {rp['z_bottom']:.2f} to "
                 f"{rp['z_top']:.2f}"))
-    up = heading(rp["b"], rp["a"])
-    yard = L.O["yard"]
-    edge = [at(rp["a"], up, 0, s * rp["width"] / 2) for s in (-1, 1)]
-    turn = rect_poly(at(rp["a"], up, TURN / 2, 0), up, TURN, TURN)
-    in_yard = all(inside_convex(q, yard) for q in edge + turn)
-    dist = min(math.dist(rp["a"], q) for q in yard)
-    out.append((in_yard, f"the ramp's head opens onto s1's yard with a {TURN:g} square (a truck's turn) in front of "
-                f"it inside the yard" + ("" if in_yard else f": the head is {dist:.1f} from the yard's nearest corner")))
+    E = Exporter(L.ctx)
+    head, foot = E.p(rp["a"]), E.p(rp["b"])
+    a, b, width, src = service_road_leg(L.ctx, head)
+    on_axis = abs(a[0] - head[0]) <= ROAD_MEET_TOL and abs(b[0] - head[0]) <= ROAD_MEET_TOL
+    north = b[1] > a[1] and (foot[1] - head[1]) * (b[1] - a[1]) > 0
+    meets = abs(b[1] - head[1]) <= ROAD_MEET_TOL
+    out.append((on_axis and north and meets, f"the service road's last leg ({src}: x {a[0]:g}, y {a[1]:g} to {b[1]:g}) "
+                f"runs on the ramp's axis (x {head[0]:.1f}) into its head (y {head[1]:.1f}), trucks driving straight "
+                "down"))
+    out.append((rp["width"] >= width - 1e-6, f"the ramp's width {rp['width']:g} (its retaining walls inside it) takes "
+                f"the road's carriageway {width:g}"))
     hall = L.dock["hall"]
     clear = L.H["RoofTop"] - SLAB_T - FINISH_T - hall["floor"]
     out.append((clear >= TRUCK_CLEAR, f"dock hall clear {clear:.2f} over the apron (a truck {TRUCK_CLEAR:g})"))
     return out
+
+
+def service_road_leg(ctx, head):
+    """The service road's last leg (a, b, carriageway width, source): s1's Site table when it has run, else
+    DistrictPlan's last Hanmadang-gil street, else s1's stated route (S1_ROUTE) with the ramp's x and head y."""
+    road = ((ctx.tables.get("Site") or {}).get("District") or {}).get("ServiceRoad")
+    if road:
+        a, b = road["legs"][-2], road["legs"][-1]
+        return (a["x"], a["y"]), (b["x"], b["y"]), 2 * road["half"], "Site"
+    text = (HERE / "DistrictPlan.luau").read_text()
+    blocks = re.findall(r'\{\s*id = "(\w+)",\s*name = "Hanmadang-gil",(.*?)\n\t\t\},', text, re.S)
+    if blocks:
+        body = blocks[-1][1]
+        num = r"(-?[\d.]+)"
+        c = float(re.search(r"c = " + num, body).group(1))
+        span = [float(v) for v in re.search(r"span = \{ " + num + ", " + num, body).groups()]
+        rect = [float(v) for v in re.search(r"rect = \{ " + ", ".join([num] * 4), body).groups()]
+        return (c, span[0]), (c, span[1]), rect[2] - rect[0], "DistrictPlan"
+    pts = [(head[0] if x is None else x, head[1] if y is None else y) for x, y in S1_ROUTE]
+    return pts[-2], pts[-1], RAMP_W, "s1's stated route"
 
 
 def check_lifts(L, table):
