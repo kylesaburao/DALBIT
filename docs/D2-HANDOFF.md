@@ -121,6 +121,14 @@ not done. A sync Play with music follows both.
   reach the floor (s2). The walnut ceiling is built in TestPlace7 (cb12280e). Camera from the portal, over real floor:
   world (1458, -1994, 182) looking at (1475, -1974, 200).
 
+- **Look round:** the Korean room and ring sign words below the street (`seoul_below_base.py`, s5) for the user to
+  review.
+- **Questions for the user from s5's fix pass** (options in `docs/builders/s5.md`): the dock hall can't lengthen for
+  its steps and trolley ramp (a rig footing sits in its depth); the Yard service stair has only 7.3 studs east of the
+  ramp. Arrival270's centring waits on s3's pad fix.
+- **Merge order on `seoul`** (from the area files): s3's seoul-s3-main ead077e5 (rerun the full suite first; its result
+  was lost), then s2's seoul-s2-joint e42e63e4; s5's Below once SeoulPlanBelow.luau reaches 0 diagnostics (never
+  rebaseline); s4's v2 after answer 112's slide; s1's seoul-s1-site2 after that.
 - **The stadium show's drop cues** (b3's analysis, via the main director): StadiumCelestialDance, StadiumLegendaryHardstyle,
   StadiumRave and StadiumUndergroundRave have no detected drop section; a stadium show needs a fallback cue for them
   (or a check of the analysis's drop threshold).
