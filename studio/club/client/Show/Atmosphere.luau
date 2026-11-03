@@ -52,8 +52,9 @@
 --   Atmosphere.density(track, songTime) -> number                   the field density (tests and diagnostics); a
 --                                                                   non-finite songTime reads as 0
 --   Atmosphere.puffs(track) -> { RoomEvent }                         the compiled puffs in (time, id) order, frozen
--- Pure: no Roblox API, no Kit, no venue names, no state; every value is passed in. Requires RoomMath, RoomNames,
--- RoomTypes, ShowNames, ShowTypes, BeatMap, KeyedRandom and Motion. ModuleScript at
+-- Pure: no Roblox API, no Kit, no venue names; every value is passed in. No module-level mutable state: two venues
+-- share only frozen constants, and each track holds everything compiled from its own inputs. Requires RoomMath,
+-- RoomNames, RoomTypes, ShowNames, ShowTypes, BeatMap, KeyedRandom and Motion. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Atmosphere. Mirror of studio/club/client/Show/Atmosphere.luau.
 local BeatMap = require("./BeatMap")
 local KeyedRandom = require("./KeyedRandom")
