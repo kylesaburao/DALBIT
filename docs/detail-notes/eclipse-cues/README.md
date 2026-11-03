@@ -10,7 +10,7 @@ chosen fix (per-track cue maps, approved for after the publish). Run the tools f
 - `tools/analyze.py <log.csv>`: drops in a logged run.
 - `tools/recv.py`, `tools/log_relay.server.luau`, `tools/log_tracks.client.luau`: the loudness and band logger (a
   receiver on this machine, then a Server and a Client call in TestPlace2's Play, with HTTP requests allowed in
-  TestPlace2's Game Settings by the user). It samples three tracks at a time, never all ten (the user, 2026-11-02,
+  TestPlace2's Game Settings by the user). It samples three tracks at a time, never more, however many are listed (the user, 2026-11-02,
   after a ten-track run overloaded Studio and lost posts); the relay posts one batch at a time with a bounded retry
   and answers each, and the logger prints a `lost` line for any batch that failed (re-log one track by setting `KEYS`
   to its key). It writes `<key>.csv` with the columns `t,rms,peak,bass,mid,high,wall`: the
