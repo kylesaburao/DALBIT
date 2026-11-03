@@ -370,6 +370,26 @@ for i, r in enumerate(rows):
         bad.append((st["name"], i + 1, r[0], r[P["finish"]], round(top, 2)))
 check("nothing over a well's head but the top treads", not bad, bad[:5])
 
+# every stair part inside its well's envelope: the clear rect grown by its wall, a fit-out stand-off and a plate (the
+# foot's level plate stands on the outer face), from under its floor slab to over its ceiling (the top treads over a
+# head are the check above's)
+bad = []
+grow = H["CORE_WALL"] + H["FIT_OFF"] + H["SIGN_T"] + TOL
+for i, r in enumerate(rows):
+    st = model_of.get(r[P["model"]])
+    if st is None:
+        continue
+    wl = st["well"]
+    wf = kit.Frame(wl["cx"], wl["cy"], 0.0, wl["yaw"])
+    z_lo, z_hi = wl["z0"] - H["FINISH_T"] - SLAB - TOL, wl["z1"] + SLAB + TOL
+    for p in sr.corners(r):
+        u, v = stair._local(wf, p[0], p[1])
+        if abs(u) > wl["w"] / 2 + grow or abs(v) > wl["d"] / 2 + grow or p[2] < z_lo or \
+                (p[2] > z_hi and r[P["finish"]] not in (kit.FIN["wall"], kit.FIN["glow"])):
+            bad.append((st["name"], i + 1, r[0], r[P["finish"]], tuple(round(c, 2) for c in (u, v, p[2]))))
+            break
+check("every stair part inside its well's envelope", not bad, bad[:5])
+
 # the pit wall: between the inscribed 60-gons, its outer vertices on r + t/2
 pit_model = len(STAIRS) + 1
 rg = stair.ring(PIT)
