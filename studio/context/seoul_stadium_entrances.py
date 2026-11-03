@@ -69,6 +69,7 @@ import seoul_stadium_parts as parts  # noqa: E402
 Point = geom.Point
 Polygon = list[Point]
 Line = tuple[float, float, float]   # (nx, ny, d): the archive points p with n . p = d
+PIECE_KIND, PIECE_POINTS = "kind", "points"   # a seoul_stadium_geom piece's fields (its docstring)
 Check = tuple[bool, str]
 
 # --- names --------------------------------------------------------------------------------------------------------
@@ -153,6 +154,7 @@ CANOPY_TOP = dims.GALLERY_ROOF_TOP   # its top on their roof line, under the fin
 CANOPY_SLAB_T = 0.25      # the Stainless slab; the fascia hangs to the underside
 CANOPY_FASCIA_D = 0.2     # the Fin fascia's depth at the street edge
 CANOPY_OVERHANG = 0.9     # the canopy runs past the jambs' outer faces by this
+KIT_STANDOFF = "COPLANAR_SET"   # Kit.Detail's stand-off: the canopy's back stands this far off the outer facets
 CANOPY_RIM = 0.3          # the Glow underside stops this short of each edge
 GLOW_T = 0.05             # a Glow diffuser's thickness
 PANEL_DROP = 0.3          # the lobby panel hangs this far under the soffit
@@ -243,6 +245,16 @@ class Out:
         plan = [ctx.xy(*p) for p in quad]
         for i in parts.prism(self.w, plan, ctx.z(z0), ctx.z(z1), finish=finish, meta=self.meta, flags=flags,
                              model=self.models[self.model_key]):
+            self.notes.append(Note(i, self.model_key, self.source, plan, ctx.z(z0), ctx.z(z1)))
+
+    def triangle(self, corner: Point, a_end: Point, b_end: Point, z0: float, z1: float, finish: str,
+                 flags: str) -> None:
+        """A right-angled archive-metre triangle (right angle at corner), z0..z1, as one wedge row."""
+        ctx = self.ctx
+        plan = [ctx.xy(*p) for p in (corner, a_end, b_end)]
+        piece = {PIECE_KIND: geom.KIND_TRI, PIECE_POINTS: tuple(plan)}
+        for i in parts.slab(self.w, [piece], ctx.z(z0), ctx.z(z1), finish=finish, meta=self.meta, flags=flags,
+                            model=self.models[self.model_key]):
             self.notes.append(Note(i, self.model_key, self.source, plan, ctx.z(z0), ctx.z(z1)))
 
     def sign(self, part: int, theta: float, outward: bool, text: str) -> None:
@@ -558,18 +570,54 @@ def _arrival_jambs(o: Out, s: Spec) -> None:
 
 # --- the arrival's canopy and lobby ---------------------------------------------------------------------------------
 def _canopy(o: Out, s: Spec) -> None:
+    """The canopy between the jambs: a Stainless slab whose back follows the glazing's outer facets (a stand-off off
+    them), the Fin fascia with the name sign, and the Glow underside."""
     _, out, size = jamb_offsets(o.ctx)
     h = s.clear / 2
-    r0 = dims.GLAZING_R + dims.GLAZING_T / 2
+    r0 = canopy_back(o.ctx)
     r2 = out + size[0] / 2 + CANOPY_OVERHANG
     r1 = r2 - CANOPY_FASCIA_D
     slab_under = CANOPY_TOP - CANOPY_SLAB_T
     o.use(s.key, ARRIVAL_CANOPY_ID)
     o.box(s.theta, -h, h, r0, r1, slab_under, CANOPY_TOP, STAINLESS, SOLID)
+    _canopy_back(o, s, r0, slab_under)
     fascia = o.box(s.theta, -h, h, r1, r2, CANOPY_UNDER, CANOPY_TOP, FIN, SOLID)
     o.sign(fascia, s.theta, True, NAME_SIGN)
     o.box(s.theta, -h + CANOPY_RIM, h - CANOPY_RIM, r0 + CANOPY_RIM, r1 - CANOPY_RIM, slab_under - GLOW_T, slab_under,
           GLOW, DECOR)
+
+
+def _standoff(ctx: Any) -> float:
+    """Kit.Detail.COPLANAR_SET, the house's stand-off between faces, in metres."""
+    return sc.kit_detail(KIT_STANDOFF) / ctx.studs(1.0)
+
+
+def canopy_back(ctx: Any) -> float:
+    """The canopy slab's straight back (metres out along the axis): where the glazing's outer facets, stood off by
+    the house's stand-off, meet on the axis's bay line."""
+    return R_OUT + _standoff(ctx) / math.cos(HALF_FACET)
+
+
+def _canopy_back(o: Out, s: Spec, back: float, z0: float) -> None:
+    """The slab between its straight back and the glazing's outer facets, a piece per facet, cut on the lines
+    through the bay lines' outer corners (parallel to the axis), so the canopy meets the drum across its width."""
+    h = s.clear / 2
+    apothem = R_OUT * math.cos(HALF_FACET) + _standoff(o.ctx)
+    reach = math.ceil(math.degrees(math.asin(h / R_OUT)) / dims.BAY_DEG)
+    ts = [R_OUT * math.sin(math.radians(j * dims.BAY_DEG)) for j in range(-reach, reach + 1)]
+    ts = [-h] + [t for t in ts if -h + LENGTH_EPS < t < h - LENGTH_EPS] + [h]
+    a = math.radians(s.theta)
+    line = (math.cos(a), math.sin(a), back)
+    for t0, t1 in zip(ts, ts[1:]):
+        chord = _chord(_facet(s.theta, (t0 + t1) / 2), apothem)
+        quad = [_meet(chord, _across(s.theta, t0)), _meet(line, _across(s.theta, t0)),
+                _meet(line, _across(s.theta, t1)), _meet(chord, _across(s.theta, t1))]
+        if math.dist(quad[0], quad[1]) < LENGTH_EPS:      # meets the back on the axis's bay line: a triangle
+            o.triangle(quad[2], quad[1], quad[3], z0, CANOPY_TOP, STAINLESS, SOLID)
+        elif math.dist(quad[2], quad[3]) < LENGTH_EPS:
+            o.triangle(quad[1], quad[2], quad[0], z0, CANOPY_TOP, STAINLESS, SOLID)
+        else:
+            o.prism(quad, z0, CANOPY_TOP, STAINLESS, SOLID)
 
 
 def _lobby_panel(o: Out, s: Spec) -> None:
