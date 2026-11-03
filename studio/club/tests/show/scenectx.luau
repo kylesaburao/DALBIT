@@ -1,11 +1,6 @@
 --!strict
--- The head pattern family suites' shared venue and sampling (not a suite; march.luau and holdfan.luau require it):
---   - Ctx.ROWS: the catalogue's heads rows for MACHINE, HAMMER, FRACTURE and IGNITION (archive examples/presets.json:
---     pattern, grouping, period, intensity mode, base as floor, peak, entry, exit, duration, rare). activeShare is 1,
---     as the framework's catalogue fixture gives these scenes (answer 17). The framework's fixtures/scenespecs.luau
---     and specs.luau supersede ROWS and spec once they reach this branch;
---   - Ctx.KNOBS: the venue knobs the framework's test specs use (spreadShare, groups, pulseEvery, pulseWidth);
---   - Ctx.spec(sceneId, zoneId, mirror?) -> SceneSpec: a row with the knobs;
+-- The head pattern family suites' shared venue and sampling (not a suite; march.luau and holdfan.luau require it,
+-- with their specs from specs.luau):
 --   - Ctx.context(sceneId, spec, manifest, map) -> SceneContext: as ShowCompile builds it (Groupings.form, each
 --     fixture's rest or the middle of its limits, whether it aims, the beat map's shortest beat);
 --   - Ctx.synthetic(n) -> Venue: the first n of the tests' rig heads (rig.luau) over its pit, mirrored across the
@@ -67,27 +62,7 @@ export type Frame = {
 	reason: Reason?,
 }
 
-export type Row = {
-	pattern: ShowTypes.Pattern,
-	grouping: ShowTypes.Grouping,
-	periodBeats: number,
-	envelope: ShowTypes.Envelope,
-	floor: number,
-	peak: number,
-	entry: ShowTypes.Transition,
-	exit: ShowTypes.Transition,
-	durationBeats: number,
-	rare: boolean,
-}
-
-local SCENE = ShowNames.SceneId
-local PATTERN = ShowNames.Pattern
-local GROUPING = ShowNames.Grouping
-local ENVELOPE = ShowNames.Envelope
-local TRANSITION = ShowNames.Transition
 local REASON = ShowNames.Reason
--- answer 17: these scenes light every head
-local ACTIVE_SHARE = 1
 -- the frames' step in seconds
 local FRAME = 1 / 240
 -- how far a finite-difference joint speed may pass its cap (the frames are finite differences of the quintic)
@@ -96,84 +71,6 @@ local RATE_SLACK = 0.02
 local Ctx = {}
 
 Ctx.FRAME = FRAME
-
-Ctx.KNOBS = table.freeze({ spreadShare = 0.7, groups = 4, pulseEvery = 1, pulseWidth = 0.22 })
-
-local ROWS: { [string]: Row } = {
-	[SCENE.Machine] = table.freeze({
-		pattern = PATTERN.MechanicalMarch,
-		grouping = GROUPING.MirrorPairs,
-		periodBeats = 8,
-		envelope = ENVELOPE.Alternating,
-		floor = 0.12,
-		peak = 0.75,
-		entry = TRANSITION.DarkTravel,
-		exit = TRANSITION.Freeze,
-		durationBeats = 32,
-		rare = false,
-	}),
-	[SCENE.Hammer] = table.freeze({
-		pattern = PATTERN.HoldFan,
-		grouping = GROUPING.MirrorPairs,
-		periodBeats = 8,
-		envelope = ENVELOPE.PairedPulse,
-		floor = 0.12,
-		peak = 0.95,
-		entry = TRANSITION.DarkTravel,
-		exit = TRANSITION.Morph,
-		durationBeats = 32,
-		rare = false,
-	}),
-	[SCENE.Fracture] = table.freeze({
-		pattern = PATTERN.HoldFan,
-		grouping = GROUPING.NeighborGroups,
-		periodBeats = 8,
-		envelope = ENVELOPE.EventPulse,
-		floor = 0.1,
-		peak = 0.8,
-		entry = TRANSITION.Crossfade,
-		exit = TRANSITION.Crossfade,
-		durationBeats = 32,
-		rare = false,
-	}),
-	[SCENE.Ignition] = table.freeze({
-		pattern = PATTERN.HoldFan,
-		grouping = GROUPING.All,
-		periodBeats = 4,
-		envelope = ENVELOPE.Impact,
-		floor = 0.3,
-		peak = 1,
-		entry = TRANSITION.BlackoutReveal,
-		exit = TRANSITION.Crossfade,
-		durationBeats = 4,
-		rare = false,
-	}),
-}
-Ctx.ROWS = table.freeze(ROWS)
-
-function Ctx.spec(sceneId: SceneId, zoneId: string, mirror: MirrorPlane?): SceneSpec
-	local row = Ctx.ROWS[sceneId]
-	assert(row ~= nil, "no row for " .. sceneId)
-	return {
-		pattern = row.pattern,
-		grouping = row.grouping,
-		periodBeats = row.periodBeats,
-		envelope = row.envelope,
-		floor = row.floor,
-		peak = row.peak,
-		activeShare = ACTIVE_SHARE,
-		entry = row.entry,
-		exit = row.exit,
-		durationBeats = row.durationBeats,
-		rare = row.rare,
-		zoneId = zoneId,
-		spreadShare = Ctx.KNOBS.spreadShare,
-		groups = Ctx.KNOBS.groups,
-		pulseEvery = Ctx.KNOBS.pulseEvery,
-		pulseWidth = Ctx.KNOBS.pulseWidth,
-		mirror = mirror,
-	}
-end
 
 local function zonesOf(manifest: Manifest): { [string]: Zone }
 	local out: { [string]: Zone } = {}

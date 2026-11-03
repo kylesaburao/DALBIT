@@ -77,14 +77,14 @@ local function sizes(grouped: Grouped): { number }
 	return out
 end
 
-test("all is one group in unison, distributed one group by id rank", function()
+test("all and distributed are one group by id rank", function()
 	local fixtures = Rig.manifest().fixtures
 	local all = form(fixtures, GROUPING.All, 1)
 	eq(all.grouping, GROUPING.All, "all formed")
 	eq(all.reason, nil, "no reason")
 	for i, slot in all.slots do
 		eq(slot.group, 1, "all group " .. i)
-		eq(slot.u, 0.5, "all u " .. i)
+		near(slot.u, (i - 0.5) / #fixtures, "all u " .. i)
 	end
 	local spread = form(fixtures, GROUPING.Distributed, 1)
 	for i, slot in spread.slots do
