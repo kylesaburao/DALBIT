@@ -79,7 +79,7 @@ local function warm(now: number)
 				if #free >= #p.members then
 					for _, m in p.members do
 						local i = takeSpot(free, m.clubber)
-						Claims.claim(ClubSpots.key(i), p)
+						Claims.claim(ClubSpots.key(Kit.ClubLife.Venue, i), p)
 						m.spot, m.at = i, venue
 						m.enterAt = facing(spots[i], djAt)
 					end

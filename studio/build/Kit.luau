@@ -6140,7 +6140,6 @@ Kit.ClubLife.GuestSet = {
 	Ended = "GuestSetEnded",  -- the BindableEvent on ServerStorage.<Event.folder>, fired (starKey, played) as a set ends
 	RailMoves = { "FanCheer", "StarWave" }, -- Kit.Npc.Anim's (Kit.Celeb.Anim): a cheer and a wave to the booth
 	RailGap = Kit.ClubLife.B2B.LoungeGap, -- seconds between them: as often as an early DJ's lounge gestures
-	RailKey = "Rail:",        -- a rail spot's key in Claims: this with the spot's index
 }
 do
 	-- the hand-over point (Front, plan x, y on the lower floor): the B2B DJs' route's last navmesh point (B2B.route's,
@@ -7298,17 +7297,58 @@ Kit.ClubLife.Client.ShowBeatMaxLate = Kit.ClubLife.ShowBeat.MaxLate
 -- definition in Kit: Kit can't require studio/club/client/VenueNames.luau, and the venues test
 -- (studio/club/tests/show/venues.luau) checks that VenueNames.Default is ECLIPSE's key. The beat consumers' values
 -- are Beat (ECLIPSE's: the table Kit.ClubLife.ShowBeat, one table, two names). No Build constructor reads this table.
-Kit.ShowVenues = table.freeze({
-	eclipse = table.freeze({
-		Id = "eclipse",
-		Zone = Kit.ClubLife.SoundZone,
-		Lists = table.freeze({ Club = Kit.ClubLife.SoundZone, Hard = Kit.ClubLife.SoundZone }),
-		Manifest = "EclipseManifest",
-		Show = Kit.ClubLife.Show,
-		Rave = Kit.ClubLife.Rave,
-		Beat = Kit.ClubLife.ShowBeat,
-	}),
-})
+-- The server crowd's fields (brief 41 item 21, b4's venue crowd fields), each a reference to today's values:
+--   Names    -- the venue's own instance and attribute names: Crowd (the Workspace folder of its bodies), Event (its
+--            -- event folder in ServerStorage with its event and count attributes), InVenue (the LocalPlayer attribute
+--            -- true inside it). Its client values' Configuration in ReplicatedStorage is ClubNames.Inst.ClubLife for
+--            -- ECLIPSE (the name every client reads; Kit can't require ClubNames), Config for any other venue
+--   Crowd    -- Counts { Low, Night, Full } (the bodies at each crowd level), StartDancing (the share dancing at start),
+--            -- Shake { Club, Pit, Rim } (the camera shake's strengths and falloff)
+--   Djs      -- Count (the booth's DJs in the event), Rotation { Kind (ShowVenueRotation), Every (phrases, or
+--            -- ShowVenueRotation.Track) }. ECLIPSE's cast is ClubLooks' (its Dj look and ClubLooks.B2B), which Kit
+--            -- can't hold, so its entry has no Cast
+--   Vip      -- the VIP floor (optional): Dancers, Max, EventDancers, Preferred
+--   GuestSet -- the visiting DJ's set (optional): Kit.ClubLife.GuestSet
+-- ECLIPSE's level mapping (Low the fixed cast, Night the same, Full the cast with the event's dancers) awaits the
+-- user's answer; ClubLife keeps its fixed cast at every level for ECLIPSE whatever Counts says.
+Kit.ShowVenueRotation = table.freeze({ Handover = "handover", Counter = "counter", Track = "track" })
+do
+	local CL = Kit.ClubLife
+	Kit.ShowVenues = table.freeze({
+		eclipse = table.freeze({
+			Id = "eclipse",
+			Zone = CL.SoundZone,
+			Lists = table.freeze({ Club = CL.SoundZone, Hard = CL.SoundZone }),
+			Manifest = "EclipseManifest",
+			Show = CL.Show,
+			Rave = CL.Rave,
+			Beat = CL.ShowBeat,
+			Names = table.freeze({ Crowd = CL.CrowdFolder, Event = CL.Event, InVenue = CL.Client.InClubAttribute }),
+			Crowd = table.freeze({
+				Counts = table.freeze({ Low = CL.Dancers, Night = CL.Dancers, Full = CL.Dancers + CL.EventDancers }),
+				StartDancing = CL.StartDancing,
+				Shake = table.freeze({ Club = CL.Client.ShakeClub, Pit = CL.Client.ShakePit, Rim = CL.Client.ShakeRim }),
+			}),
+			Djs = table.freeze({
+				Count = CL.B2B.Djs,
+				Rotation = table.freeze({ Kind = Kit.ShowVenueRotation.Handover, Every = CL.B2B.HandoverPhrases }),
+			}),
+			Vip = table.freeze({
+				Dancers = CL.VipDancers,
+				Max = CL.VipMax,
+				EventDancers = CL.VipEventDancers,
+				Preferred = CL.VipPreferred,
+			}),
+			GuestSet = CL.GuestSet,
+		}),
+	})
+end
+-- the show venue ECLIPSE is (Kit.ShowVenues' key), for the house's NPC scripts, which can't reach VenueNames: the
+-- venue part of the Claims keys of ECLIPSE's dancing spots (ClubSpots.claimKey: "<venue>:<kind>:<index>")
+Kit.ClubLife.Venue = Kit.ShowVenues.eclipse.Id
+-- a rail spot's key in Claims: this with the spot's index, ClubSpots.railKey's prefix for ECLIPSE (the guest test,
+-- studio/club/tests/guest.luau, checks the two agree)
+Kit.ClubLife.GuestSet.RailKey = Kit.ClubLife.Venue .. ":Rail:"
 
 -- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
 -- lobbies' doors, one dispatch per bank (studio/lifts/Dispatch.luau), run by ServerScriptService.DalbitLifts (Lifts,
