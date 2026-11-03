@@ -90,7 +90,7 @@ export type KitInput = {
 	Light: { ClubHead: { Range: number } },
 	ClubLife: {
 		Rave: { Cones: { MomentSpeed: number, MomentAccel: number } },
-		Show: { SchemaVersion: number, Revision: number, MetersPerStud: number, PanHalfTurns: number },
+		Show: { Revision: number, MetersPerStud: number, PanHalfTurns: number },
 	},
 }
 
@@ -294,7 +294,7 @@ function EclipseManifest.build(plan: PlanInput, kit: KitInput): Manifest
 		end
 	end
 	return {
-		schemaVersion = show.SchemaVersion,
+		schemaVersion = ShowNames.SchemaVersion,
 		venueId = Names.Venue,
 		revision = show.Revision,
 		units = { name = Names.Unit, metersPerUnit = show.MetersPerStud },

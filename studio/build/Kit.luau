@@ -7153,9 +7153,8 @@ end
 -- studio/club/client/EclipseAnalysis.luau) and the scan's alternate blend; the show adapter reads these. No Build
 -- constructor reads them.
 Kit.ClubLife.Show = table.freeze({
-	-- the contract's venue schema version (the archive's schemas/venue.schema.json) and this venue's manifest revision,
-	-- one more on each edit of the rig a manifest describes
-	SchemaVersion = 1,
+	-- this venue's manifest revision, one more on each edit of the rig a manifest describes (the schema version is
+	-- the core's own, Show/ShowNames.SchemaVersion)
 	Revision = 1,
 	-- metres in one stud: the project's scale (studio/context/context_plan.py M_PER_STUD, from an R15 avatar's height)
 	MetersPerStud = 0.3,
@@ -7183,6 +7182,49 @@ Kit.ClubLife.Show = table.freeze({
 	-- seconds the VIP heads' switch between the ledge and the pit blends over: ClubRig's switch is a hard cut its heads
 	-- ease across with time constant HEAD_EASE
 	AlternateBlend = Kit.Detail.HEAD_EASE,
+	-- the share of each HEAD_VIP_PERIOD the VIP heads sweep the VIP ledge (the rest the pit), as ClubRig's VIP heads do
+	AlternateDuty = 0.5,
+	-- the show adapter (studio/club/client/EclipseShow.luau): the scenes the core may pick per phrase, by their
+	-- Show/ShowNames.SceneId field names; Baseline alone carries today's look (brief 41 items 12 and 13), and item 14
+	-- adds Orbit and Hammer
+	Scenes = table.freeze({ "Baseline" }),
+	-- each scene's fit for the per-phrase planner, by ShowNames.SceneId field name: Energy and Fluidity 0..1 (the
+	-- archive's presets.json feature centres for Orbit and Hammer; Baseline, today's scan, sits mid on both so the
+	-- planner falls back to it between the two), Rare limited by the plan's rare budget
+	Fits = table.freeze({
+		Baseline = table.freeze({ Energy = 0.6, Fluidity = 0.6, Rare = false }),
+		Orbit = table.freeze({ Energy = 0.4, Fluidity = 0.95, Rare = false }),
+		Hammer = table.freeze({ Energy = 0.9, Fluidity = 0.12, Rare = false }),
+	}),
+	-- ORBIT over the pit (the archive's docs/12 "ORBIT"): one circle every PeriodBeats, RadiusShare of the pit's
+	-- half size, the light breathing between Floor and Peak once every BreathBeats
+	Orbit = table.freeze({ PeriodBeats = 32, RadiusShare = 0.6, Floor = 0.3, Peak = 0.5, BreathBeats = 16 }),
+	-- HAMMER over the pit (docs/12 "HAMMER"): mirror pairs across the pit's middle line along its length hold a fan
+	-- SpreadShare of the pit's half size for HoldBeats; paired pulses Every beats, Width beats wide, between Floor and
+	-- Peak. The pairing's tolerances are in metres (the archive's topology.py defaults), the adapter turns them into
+	-- studs by MetersPerStud
+	Hammer = table.freeze({
+		HoldBeats = 8,
+		SpreadShare = 0.8,
+		CenterToleranceMeters = 1e-5,
+		MaximumMismatchMeters = 2,
+		Floor = 0.12,
+		Peak = 0.95,
+		Every = 1,
+		Width = 0.22,
+	}),
+	-- the per-phrase planner's policy (the archive's planner.py reference values): at most RareBudget rare scenes per
+	-- track, no scene more than MaxRepeat phrases running, RepetitionPenalty off a phrase's score for repeating the
+	-- scene before it; PresetRevision identifies the scene values above in a score, one more on each change to them
+	Planner = table.freeze({ RareBudget = 1, MaxRepeat = 2, RepetitionPenalty = 0.15, PresetRevision = 1 }),
+	-- the share of the heads' rate caps the core moves at under the player's reduce motion
+	CalmShare = 0.25,
+	-- every intensity the core asks for is at most this
+	HardMax = 1,
+	-- the shadow run (studio/club/client/EclipseShadow.client.luau, brief 41 item 12): on, the core runs on each
+	-- client beside today's rig, writes nothing and prints a summary line every ShadowLogGap seconds
+	Shadow = true,
+	ShadowLogGap = 10,
 })
 for name, energy in Kit.ClubLife.Show.Energy do
 	assert(energy >= 0 and energy <= 1, "Kit.ClubLife.Show.Energy." .. name .. ": not 0..1")
