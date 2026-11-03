@@ -7,7 +7,9 @@ through this contract.
 
 ## 1. Declaring a venue (Kit, data only)
 
-`Kit.Venues` is one table keyed by venue id (a lower-case string, stable for the venue's life). Each entry:
+(`Kit.Venues` is the house directories' table, which Build reads, so the show venues are `Kit.ShowVenues`.)
+
+`Kit.ShowVenues` is one table keyed by venue id (a lower-case string, stable for the venue's life). Each entry:
 
 | Field | Meaning |
 |---|---|
@@ -19,8 +21,8 @@ through this contract.
 | `Rave` | the venue's rig values: the shape of today's `Kit.ClubLife.Rave` |
 | `Beat` | the venue's beat-consumer switches and values (b4's): the shape of `Kit.ClubLife.ShowBeat` (Shake, Djs, Dancers, Npcs, EnergyStep, MaxLate) |
 
-ECLIPSE is `Kit.Venues.eclipse`, whose `Show` and `Rave` are the same tables as `Kit.ClubLife.Show` and
-`Kit.ClubLife.Rave` (and `Beat` the same table as `Kit.ClubLife.ShowBeat`) (one table, two names), so every existing reader keeps working. `Kit.Venues` is additive and no
+ECLIPSE is `Kit.ShowVenues.eclipse`, whose `Show` and `Rave` are the same tables as `Kit.ClubLife.Show` and
+`Kit.ClubLife.Rave` (and `Beat` the same table as `Kit.ClubLife.ShowBeat`) (one table, two names), so every existing reader keeps working. `Kit.ShowVenues` is additive and no
 Build constructor reads its show values. A venue's family switches are its own `Show.Heads` and `Show.Families.*`:
 turning one off hands that family back to today's code in that venue only.
 
@@ -40,13 +42,13 @@ turning one off hands that family back to today's code in that venue only.
 One client runner script finds rigs by tag (`CollectionService:GetInstanceAddedSignal(Tag.Rig)` plus the tagged rigs
 already present, and, until the build turn, the existing Building DescendantAdded path for an untagged ECLIPSE rig).
 It starts one rig session per rig as it streams in and cleans it (Scope) on removal or untag. No WaitForChild chains
-across the place; a rig whose venue id has no `Kit.Venues` entry warns once and runs nothing.
+across the place; a rig whose venue id has no `Kit.ShowVenues` entry warns once and runs nothing.
 
 ## 4. Per venue, per rig
 
 Each rig session holds its own:
 - **manifest:** the venue's `Manifest` builder, validated by `Show/Manifest.validate`;
-- **bus:** `RaveBus.of(venueId)`, one bus table per venue. `RaveBus.of(VenueNames.Default)` is the same table as
+- **bus:** `RaveBuses.of(venueId)`, one bus table per venue. `RaveBuses.of(VenueNames.Default)` is the same table as
   today's `ClubRave.bus`, so a ClubRig built before the build turn keeps reading ECLIPSE's bus;
 - **show adapter:** the venue's ShowCore per track (TrackData by `Kit.Sound.Assets` key, the venue's `Lists` as the
   plan's set, its `Show` values), its scene plan, forced scene and family switches;
