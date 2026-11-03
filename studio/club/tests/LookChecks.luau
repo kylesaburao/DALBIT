@@ -1,7 +1,8 @@
 --!strict
 -- The look data checks the offline looks tests share (brief 42 answers 41 and 42): each rule a pure function over
 -- looks in NpcLooks' Look shape (ClubLookData's), returning its failures as messages (an empty list when the rule
--- holds), never erroring, so a test asserts `#failures == 0` and prints them. Test helper only: Rojo maps no tests/
+-- holds), so a test asserts `#failures == 0` and prints them. The rules past shape read the classic slots (head, face,
+-- hair) and the body's torso: shape reports a look missing one, and the others may raise on it. Test helper only: Rojo maps no tests/
 -- folder, and this file names no suite command (the suites that require it do).
 --
 --   LookChecks.skinKey(rgb)                     -- "r,g,b" in 0..255 channels

@@ -126,8 +126,19 @@ if type(djLooks) == "table" and type(crowdLooks) == "table" then
 	local others = otherLooks()
 	-- the DJs against every other module and the stadium's crowd; the crowd against every other module
 	local withCrowd = LookChecks.entries(crowdLooks, "seoul crowd", table.clone(others))
-	report(LookChecks.checkPool(pool("seoul dj", djLooks, true), withCrowd), "DJ_LOOKS")
-	report(LookChecks.checkPool(pool("seoul crowd", crowdLooks, false), others), "CROWD_LOOKS")
+	-- a look missing a classic slot or its torso can make a rule past shape raise: that pool's check fails as a whole
+	local function run(p: Pool, against: { Entry }, label: string)
+		local ok, results = pcall(LookChecks.checkPool, p, against)
+		if ok then
+			report(results, label)
+		else
+			test(label .. ": the checker ran", function()
+				error(tostring(results))
+			end)
+		end
+	end
+	run(pool("seoul dj", djLooks, true), withCrowd, "DJ_LOOKS")
+	run(pool("seoul crowd", crowdLooks, false), others, "CROWD_LOOKS")
 
 	test("the headliner, the first DJ, wears white leather", function()
 		local headliner = djLooks[1]
