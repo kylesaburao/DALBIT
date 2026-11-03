@@ -29,7 +29,7 @@ HttpEnabled. TestPlace5 has no skyline (no Workspace.DalbitContext).
   build.
 - s2 (TestPlace7, given 2026-11-02; replaced at 400k tokens, the new s2 is addressed by its agent id, its file
   main 0f1f1a82): the stadium shell (floor, finned drum, concourse, entrances and exits, DJ platform).
-- s3 (offline): production compounds and pylons, the rig, the fixtures as data, SeoulManifest, the Kit.ShowVenues
+- s3 (offline; replaced at 400k tokens, the new s3 is addressed by its agent id, its file main 8fbb1a60): production compounds and pylons, the rig, the fixtures as data, SeoulManifest, the Kit.ShowVenues
   entry (after b1's venue contract merges), the sound zone's points, and the crowd and DJ data for b4.
 - s4 (TestPlace6; replaced at 400k tokens, the new s4 is addressed by its agent id, its file main 0604c9e0): the
   three towers; iteration 2 after the draft image is being designed (brief 42 answers 69 onward), megaframes, lobbies, sky floors and bars.
