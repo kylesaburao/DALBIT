@@ -5449,14 +5449,16 @@ Kit.Lifts.Floors, with the displays' and the HUD's names (brief 15 section
                         Lobby: DalbitContext.SkyGarden.Core181.LiftLobby.
 A lobby path resolves under Workspace.Dalbit.Building, else under
 Workspace; Lifts.start serves the floors whose lobbies are built.
-Fall height     Workspace.FallenPartsDestroyHeight is ContextPlan.FALL_Z,
-                -2040: two floor modules under the ground, under the
-                district's lowest part (district_plan.py check F), so a
-                player at the street is never removed (Build5o.settings
-                wrote -2040 in MOONLIGHT). A player in a lift shaft's
-                void is set out on the nearest live floor first (section
-                22, Void net), and one who falls from a fall edge is carried
-                back by the updraft's net long before (section 32).
+Fall height     Workspace.FallenPartsDestroyHeight is ContextPlan.FALL_Z
+                (Build5o.settings sets it), FALL_MARGIN under the ground:
+                under the Seoul 2100 stadium's lower technical level with
+                two floor modules to spare, and under the district's
+                lowest part (district_plan.py check F), so a player at
+                the street or the stadium is never removed. A player in a
+                lift shaft's void is set out on the nearest live floor
+                first (section 22, Void net), and one who falls from a fall
+                edge is carried back by the updraft's net long before
+                (section 32).
 
 
 26. THE REACH BAND (phase 5o)
