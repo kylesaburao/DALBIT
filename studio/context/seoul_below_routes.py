@@ -333,7 +333,9 @@ def branch_route(L, i, start, normal, g, side):
         return (BOH / 2 + L.WT) * math.tan(math.radians(abs(turn) / 2)) + GRID
 
     best = None
-    for lam in [LEG1] + list(np.arange(LEG1 - GRID, 0, -GRID)) + list(np.arange(LEG1 + GRID, LEG1_MAX, GRID)):
+    # plain floats (numpy's would reach the plan's records)
+    for lam in [LEG1] + [float(v) for v in np.arange(LEG1 - GRID, 0, -GRID)] + \
+            [float(v) for v in np.arange(LEG1 + GRID, LEG1_MAX, GRID)]:
         knee = at(start, normal, lam, 0)
         wall, last = tail(knee)
         turn = angle_gap(perp, normal)
