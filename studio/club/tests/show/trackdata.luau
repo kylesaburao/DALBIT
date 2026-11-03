@@ -3,20 +3,36 @@
 -- docs/detail-notes/show-control/tools/track_analysis.py): every key ECLIPSE plays has one, BeatMap takes each, and each
 -- keeps the contract (ShowTypes.TrackAnalysis): beats strictly increasing from firstBeat, downbeats and phrases on whole
 -- bar and phrase steps, sections covering [firstBeat, last knot) without overlap, every energy in [0, 1] or nil with a
--- reason, curves in [0, 1] with sorted gaps inside them, and every absent curve's reason in missing. The keys, bar and
--- phrase come from fixtures/trackkeys.luau, which the generator writes from Kit beside TrackData. Run from the repo
--- root:
---     luau studio/club/tests/show/trackdata.luau
--- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+-- reason, curves in [0, 1] with sorted gaps inside them, and every absent curve's reason in missing. The keys
+-- (Kit.Sound.Playlists.Eclipse, then Kit.Sound.Party.Eclipse), bar and phrase (Kit.ClubLife's BarBeats and PhraseBeats)
+-- come from live Kit, so a song added to ECLIPSE's lists without its data fails here (docs/ops/adding-music.md). Run
+-- from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/club/tests/show/trackdata.luau kit studio/npc/tests/kit.luau
+-- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
+-- Kit behind those stubs. It prints one line per test and ends with the totals; it exits with an error when a test
+-- fails.
 local BeatMap = require("../../client/Show/BeatMap")
 local ShowNames = require("../../client/Show/ShowNames")
 local ShowTypes = require("../../client/Show/ShowTypes")
 local TrackData = require("../../client/Show/TrackData")
-local expected = require("./fixtures/trackkeys")
+local kitSrc, stubsHostSrc = ...
+local Kit = require("../KitShim")(kitSrc, stubsHostSrc)
 
 type TrackAnalysis = ShowTypes.TrackAnalysis
 type Curve = ShowTypes.Curve
 type CurveName = ShowTypes.CurveName
+
+-- the keys ECLIPSE plays, in list order, and Kit's bar and phrase
+local function eclipseKeys(): { string }
+	local keys = table.clone(Kit.Sound.Playlists.Eclipse)
+	table.move(Kit.Sound.Party.Eclipse, 1, #Kit.Sound.Party.Eclipse, #keys + 1, keys)
+	return keys
+end
+local expected: { keys: { string }, barBeats: number, phraseBeats: number } = {
+	keys = eclipseKeys(),
+	barBeats = Kit.ClubLife.BarBeats,
+	phraseBeats = Kit.ClubLife.PhraseBeats,
+}
 
 local passed, failed = 0, {}
 
@@ -53,7 +69,7 @@ local function isLabel(label: ShowTypes.SectionLabel): boolean
 	return false
 end
 
--- each track in the fixture's order, so a failure names the same key every run
+-- each track in Kit's list order, so a failure names the same key every run
 local function eachTrack(fn: (key: string, a: TrackAnalysis) -> ())
 	for _, key in expected.keys do
 		local a = TrackData[key]

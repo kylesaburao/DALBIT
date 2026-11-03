@@ -1,8 +1,9 @@
 -- The loudness and band logger's relay (docs/ops/adding-music.md, "Log it"). Run in TestPlace2 during Play with
--- execute_luau, datamodel Server, after recv.py is listening on this machine and before log_tracks.client.luau;
--- TestPlace2's Rojo worktree must be at the commit with the tracks' Kit entries. HTTP requests must be allowed in
--- TestPlace2's Game Settings, which only the user changes: no code turns HttpEnabled on, and nothing is loaded over
--- HTTP (the relay only posts text to recv.py). It makes ReplicatedStorage.CueRelay, a RemoteEvent that carries:
+-- execute_luau, datamodel Server, after recv.py is listening on this machine (register_songs.py starts it) and before
+-- log_tracks.client.luau; TestPlace2's Rojo worktree must be at the commit with the tracks' Kit entries. HTTP requests
+-- must be allowed in TestPlace2: the playtest that runs the band logger in TestPlace2 may set HttpService.HttpEnabled
+-- true for its run and must set it false before its report; nobody changes it anywhere else, and nothing loads code
+-- over HTTP (the relay only posts text to recv.py). It makes ReplicatedStorage.CueRelay, a RemoteEvent that carries:
 -- - for the client, from Kit (ServerStorage.DalbitBuild.Kit): the attributes Asset_<key> and Volume_<key> of every key
 --   on every list of Kit.Sound.Playlists and Kit.Sound.Party, and Eclipse, the keys ECLIPSE plays (its playlist, then
 --   its party list) joined by commas;
@@ -23,7 +24,7 @@ local Kit = require(game:GetService("ServerStorage"):WaitForChild("DalbitBuild")
 -- land in the order the logger sent them.
 local TRIES = 6
 local RETRY_GAP = 0.5
-local SEQ_HEADER = "X-Cue-Seq" -- the batch's number, for a reader that checks order; recv.py ignores it
+local SEQ_HEADER = "X-Cue-Seq" -- the batch's number: recv.py starts the file afresh at batch 0
 local RELAY_NAME = "CueRelay"
 local ECLIPSE_ATTRIBUTE = "Eclipse"
 local ASSET_PREFIX = "Asset_"
