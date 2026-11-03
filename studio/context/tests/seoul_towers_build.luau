@@ -16,9 +16,12 @@
 --   own parts build as well, and the plan's tables are unchanged.
 -- - The fixture: a small tower with a clear band, on the section's second model: its count and families, and its clear
 --   glass (detail.clearFinish) as the rule counts it.
+-- - The design set (seoul_towers_lines' runs, the driver's): built without a warning; each Show.Runs model carries the
+--   Fixture tag, its Run and the Show's Venue, and its parts their run's ShowDomain with ShowSample 1..n each once;
+--   the tagged models are the runs, one for one.
 -- - Reading and merging: a bad section errors naming SeoulTowers; with no kit.VenueNames the lines warn and build
---   unmarked, their show data still set; a detail without its group errors. SeoulTowers.build itself builds the
---   fixture.
+--   unmarked, their show data still set; a detail without its group errors; a Show run whose Model names no Models row
+--   or whose Run isn't a string errors. SeoulTowers.build itself builds the fixture.
 -- Run from the repo root:
 --     python3 studio/context/tests/seoul_towers_build.py
 -- (the driver bundles Kit, SeoulParts, SeoulRowsRead, SeoulRows, SeoulShow, SeoulTowersFacade, SeoulTowers and its data
@@ -361,6 +364,61 @@ check(built == ownParts + fixture.count, `fixture through SeoulTowers.build: {bu
 local _, fixTables, fixCounts = build(fixed, kit)
 check(fixCounts.parts == ownParts + fixture.count, `fixture build: {fixCounts.parts} parts`)
 check(fixTables.Strings ~= section.Strings, "the merge copies Strings")
+
+-- ---------------------------------------------------------------------------------------------------- the design set
+local N = Towers.Names
+local design = data.design
+local show = design[N.Show]
+Mock.clearWarnings()
+local designModel = build(design, kit)
+check(#Mock.warnings == 0, `design set: the build warns nothing ({#Mock.warnings}: {Mock.warnings[1] or ""})`)
+local runModels: { [string]: any } = {}
+local fixtures = 0
+for _, c in designModel:GetDescendants() do
+	if c:IsA("Model") and c:HasTag(VenueNames.Tag.Fixture) then
+		fixtures += 1
+		runModels[c.Name] = c
+	end
+end
+local runsOk = 0
+for _, r in show[N.Runs] do
+	local m = runModels[r[N.RunId]]
+	local seen: { [number]: boolean } = {}
+	local n, ok = 0, m ~= nil
+	if m ~= nil then
+		ok = m:GetAttribute(VenueNames.Attr.Run) == r[N.RunId]
+			and m:GetAttribute(VenueNames.Attr.Venue) == show[N.Venue]
+		for _, part in m:GetChildren() do
+			local sample = part:GetAttribute(A.ShowSample)
+			n += 1
+			ok = ok and part:GetAttribute(A.ShowDomain) == r[N.RunId] and type(sample) == "number" and not seen[sample]
+			if type(sample) == "number" then
+				seen[sample] = true
+			end
+		end
+		for i = 1, n do
+			ok = ok and seen[i] == true
+		end
+	end
+	if ok and n > 0 then
+		runsOk += 1
+	end
+end
+check(
+	runsOk == #show[N.Runs] and fixtures == #show[N.Runs] and #show[N.Runs] > 0,
+	`design set: {runsOk} of {#show[N.Runs]} runs marked (Fixture, Run, Venue) with ShowDomain and ShowSample 1..n; `
+		.. `{fixtures} fixture models`
+)
+local function badRun(field: string, value: any): boolean
+	local broken = table.clone(design)
+	local run = table.clone(show[N.Runs][1])
+	run[field] = value
+	broken[N.Show] = { [N.Venue] = show[N.Venue], [N.Runs] = { run } }
+	local okRead, why = pcall(Towers.read, broken)
+	return not okRead and string.find(tostring(why), "SeoulTowers", 1, true) ~= nil
+end
+check(badRun(N.RunModel, #design.Models + 1), "a Show run whose Model names no Models row errors naming SeoulTowers")
+check(badRun(N.RunId, 5), "a Show run whose Run isn't a string errors naming SeoulTowers")
 
 -- ---------------------------------------------------------------------------------------------------- reading
 Mock.clearWarnings()
