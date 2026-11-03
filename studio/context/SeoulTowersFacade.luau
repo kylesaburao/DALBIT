@@ -15,7 +15,8 @@
 --   facet edges: a member per vertex, finD deep, its outer face set inside the outline, its depth along the corner's
 --     bisector; mullions: fin2D deep, their inner face set into the glass, at the rule's fractions of each facet;
 --   slab edges (2 edge tall) from set into the glass out to slabOut past the outline; spandrels (spandrel tall, their
---     top set into the slab edge) from set into the glass out spandrelOut;
+--     top set into the slab edge) from set into the glass out spandrelOut; a floor line inside a clear band gets
+--     neither;
 --   lit panels and people stand on the glass's outer face, as the context's (Context.luau floorLine: the tower glass
 --     is opaque): a panel litT out (set into the glass), its ends clear of the facet edges (the rule's "Panel ends"),
 --     its people in front of it out to personD (set into it), each in a bay between mullions (the rule's "People").
@@ -641,18 +642,18 @@ local function addMembers(ctx: Ctx, z0: number, zHi: number)
 	end
 end
 
--- a floor line's slab edges and (outside the clear bands) spandrels
+-- a floor line's slab edges and spandrels; a line inside a clear band (a sky floor's view) gets neither
 local function addFloorEdges(ctx: Ctx, z: number)
 	local f, d = ctx.f, ctx.d
+	if inBand(z, f.clearBands) then
+		return
+	end
 	local slabIn = (d.glassIn + d.set - d.slabOut) / 2
 	local slabDepth = d.glassIn + d.set + d.slabOut
 	local lo, hi = line(f, z - d.edge, slabIn), line(f, z + d.edge, slabIn)
 	local outer = line(f, z, -d.slabOut)
 	for k = 1, f.sides do
 		put(ctx, KIND.SlabEdge, facetBox(lo, hi, k, 0.5, z + d.edge, chord(outer, k), slabDepth, d), d.slabFinish)
-	end
-	if inBand(z, f.clearBands) then
-		return
 	end
 	local zb, zt = z - d.edge - d.spandrel + d.set, z - d.edge + d.set
 	local spandrelIn = d.glassIn + (d.set - d.spandrelOut) / 2
