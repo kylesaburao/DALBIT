@@ -31,6 +31,15 @@
 --                                                 -- position; nil when the track ends first), and the mix's end
 --   B2B.trackHandovers(length, cues, beat, cfg, mixPhrases) -- a track's handovers: the swap, then the handovers
 --                                                 -- after it
+--   The beat-domain siblings (Kit.ClubLife.ShowBeat.Npcs: the show's beat grid, ClubBeat.phrases' phrase start times
+--   in song seconds, instead of the drops and a tempo), with the same rules on that grid:
+--   B2B.phraseGrid(length, starts, cfg)           -- the phrase boundaries inside (0, length), sorted: each start there
+--                                                 -- but one under half a phrase from the track's start (the opening
+--                                                 -- phrase); and the phrase, the starts' median spacing (NominalBpm's
+--                                                 -- with fewer than two starts)
+--   B2B.handoversOn(length, starts, cfg)          -- handovers on that grid, and the phrase used
+--   B2B.swapOn(length, starts, cfg, mixPhrases)   -- swapAt on that grid
+--   B2B.trackHandoversOn(length, starts, cfg, mixPhrases) -- trackHandovers on that grid
 --   B2B.handoverSlots(slots, inc, out, upcoming, free, deck) -- the booth's slots after a handover from DJ out to DJ
 --                                                 -- inc: inc at the deck; the upcoming DJ (the next in the rotation)
 --                                                 -- on the waiting spot of side `free` (beside the player that is
@@ -137,19 +146,23 @@ function B2B.drops(cues: { Cue }?): { number }
 	return out
 end
 
-function B2B.tempo(cues: { Cue }?, cfg: PhraseCfg): number?
-	local d = B2B.drops(cues)
-	if #d < 2 then
+-- the median of a sorted list's consecutive spacings (nil with fewer than two entries)
+local function medianSpacing(sorted: { number }): number?
+	if #sorted < 2 then
 		return nil
 	end
 	local gaps = {}
-	for i = 2, #d do
-		table.insert(gaps, d[i] - d[i - 1])
+	for i = 2, #sorted do
+		table.insert(gaps, sorted[i] - sorted[i - 1])
 	end
 	table.sort(gaps)
 	local mid = (#gaps + 1) / 2
-	local gap = (gaps[math.floor(mid)] + gaps[math.ceil(mid)]) / 2
-	if gap <= 0 then
+	return (gaps[math.floor(mid)] + gaps[math.ceil(mid)]) / 2
+end
+
+function B2B.tempo(cues: { Cue }?, cfg: PhraseCfg): number?
+	local gap = medianSpacing(B2B.drops(cues))
+	if gap == nil or gap <= 0 then
 		return nil
 	end
 	local lo, hi = cfg.TempoRange[1], cfg.TempoRange[2]
@@ -206,17 +219,46 @@ function B2B.boundaries(length: number, drops: { number }, phrase: number): { nu
 	return out
 end
 
-function B2B.handovers(length: number, cues: { Cue }?, beat: number?, cfg: PhraseCfg): ({ number }, number)
-	local bpm = if beat ~= nil and beat > 0 then SECONDS / beat else (B2B.tempo(cues, cfg) or cfg.NominalBpm)
-	local phrase = B2B.phrase(bpm, cfg)
-	local b = B2B.boundaries(length, B2B.drops(cues), phrase)
+-- every HandoverPhrases-th boundary of b, but one with under a phrase of the track left
+local function everyNth(length: number, b: { number }, phrase: number, cfg: PhraseCfg): { number }
 	local out = {}
 	for i = cfg.HandoverPhrases, #b, cfg.HandoverPhrases do
 		if length - b[i] >= phrase then
 			table.insert(out, b[i])
 		end
 	end
-	return out, phrase
+	return out
+end
+
+-- the first boundary of b at or after the mix's end (mixPhrases phrases from the start), and the mix's end
+local function swapOf(length: number, b: { number }, phrase: number, mixPhrases: number): (number?, number)
+	local mixEnd = mixPhrases * phrase
+	for _, t in b do
+		if t >= mixEnd - TIE then
+			return t, mixEnd
+		end
+	end
+	return if mixEnd < length then mixEnd else nil, mixEnd
+end
+
+-- the swap, then the handovers after it
+local function swapThenHandovers(swap: number?, handovers: { number }): { number }
+	local out = {}
+	if swap ~= nil then
+		table.insert(out, swap)
+	end
+	for _, t in handovers do
+		if swap ~= nil and t > swap then
+			table.insert(out, t)
+		end
+	end
+	return out
+end
+
+function B2B.handovers(length: number, cues: { Cue }?, beat: number?, cfg: PhraseCfg): ({ number }, number)
+	local bpm = if beat ~= nil and beat > 0 then SECONDS / beat else (B2B.tempo(cues, cfg) or cfg.NominalBpm)
+	local phrase = B2B.phrase(bpm, cfg)
+	return everyNth(length, B2B.boundaries(length, B2B.drops(cues), phrase), phrase, cfg), phrase
 end
 
 function B2B.swapAt(
@@ -227,13 +269,7 @@ function B2B.swapAt(
 	mixPhrases: number
 ): (number?, number)
 	local _, phrase = B2B.handovers(length, cues, beat, cfg)
-	local mixEnd = mixPhrases * phrase
-	for _, b in B2B.boundaries(length, B2B.drops(cues), phrase) do
-		if b >= mixEnd - TIE then
-			return b, mixEnd
-		end
-	end
-	return if mixEnd < length then mixEnd else nil, mixEnd
+	return swapOf(length, B2B.boundaries(length, B2B.drops(cues), phrase), phrase, mixPhrases)
 end
 
 function B2B.trackHandovers(
@@ -244,16 +280,37 @@ function B2B.trackHandovers(
 	mixPhrases: number
 ): { number }
 	local swap = B2B.swapAt(length, cues, beat, cfg, mixPhrases)
+	return swapThenHandovers(swap, (B2B.handovers(length, cues, beat, cfg)))
+end
+
+function B2B.phraseGrid(length: number, starts: { number }, cfg: PhraseCfg): ({ number }, number)
+	local sorted = table.clone(starts)
+	table.sort(sorted)
+	local spacing = medianSpacing(sorted)
+	local phrase = if spacing ~= nil and spacing > 0 then spacing else B2B.phrase(cfg.NominalBpm, cfg)
+	local half = phrase / 2
 	local out = {}
-	if swap ~= nil then
-		table.insert(out, swap)
-	end
-	for _, t in (B2B.handovers(length, cues, beat, cfg)) do
-		if swap ~= nil and t > swap then
+	for _, t in sorted do
+		if t >= half and t < length then
 			table.insert(out, t)
 		end
 	end
-	return out
+	return out, phrase
+end
+
+function B2B.handoversOn(length: number, starts: { number }, cfg: PhraseCfg): ({ number }, number)
+	local b, phrase = B2B.phraseGrid(length, starts, cfg)
+	return everyNth(length, b, phrase, cfg), phrase
+end
+
+function B2B.swapOn(length: number, starts: { number }, cfg: PhraseCfg, mixPhrases: number): (number?, number)
+	local b, phrase = B2B.phraseGrid(length, starts, cfg)
+	return swapOf(length, b, phrase, mixPhrases)
+end
+
+function B2B.trackHandoversOn(length: number, starts: { number }, cfg: PhraseCfg, mixPhrases: number): { number }
+	local swap = B2B.swapOn(length, starts, cfg, mixPhrases)
+	return swapThenHandovers(swap, (B2B.handoversOn(length, starts, cfg)))
 end
 
 function B2B.handoverSlots<S>(slots: { S }, inc: number, out: number, upcoming: number, free: S, deck: S): { S }
