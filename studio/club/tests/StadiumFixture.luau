@@ -11,6 +11,7 @@
 -- Not a suite: the tests that require it name their own run commands.
 local DjRotation = require("../DjRotation")
 local TrackData = require("../client/Show/TrackData")
+local VenueDjs = require("../VenueDjs")
 
 export type Point = { x: number, y: number, z: number }
 export type Box = { min: Point, max: Point }
@@ -168,7 +169,7 @@ local venue: Venue = table.freeze({
 			Headliner = "Headliner",
 			Hype = table.freeze({ "HypeA", "HypeB", "HypeC", "HypeD", "HypeE", "HypeF" }),
 		}),
-		Rotation = table.freeze({ Kind = DjRotation.KIND.COUNTER, Every = "track" }),
+		Rotation = table.freeze({ Kind = DjRotation.KIND.COUNTER, Every = VenueDjs.EVERY.TRACK }),
 		Lane = -3,
 		Step = 2,
 	}),
