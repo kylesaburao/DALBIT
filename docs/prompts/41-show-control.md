@@ -129,6 +129,12 @@ never run code from inside it.
 20. **Flash priority under the room cap** (the user, 2026-11-02): when the room would pass `FlashMaxRate`, flashes
     are kept in this order: heads, then strobes and halo impacts, then lasers, then jets. Flashes within one short
     window count as one. With reduce motion on, nothing flashes.
+21. **The shake pulses on the beat grid** (the user, 2026-11-02, over keeping the live kick): every beat of the
+    track's beat grid, the same for every player, scaled by the track's energy (calm in breaks), with its jolt on
+    each drop. Same pulse shape, size limit and player settings as today.
+22. **Players' own dances follow the shared beat too** (the user, 2026-11-02). That's one change in
+    `studio/player/client/DancePlay`, made by b4.
+    - Decided by the director: b4 also owns `ClubDance` and `DanceCrowd` (the NPC dancers' timing).
 
 ## Decided by the director from answer 7 (2026-11-02)
 
@@ -329,7 +335,7 @@ Play at a time per place, booked through the director. MOONLIGHT writes stay ser
 | b1 | TestPlace | 13, 14, 16, 18, 20 (lights) | the adapter (`Eclipse*`), `RaveRig*`, `RaveShow`, `RaveHeadCues`, `RaveHaze`, `ClubBlasts*`, `ClubLights*`, `ClubCues`, ClubRig's hook and the build turn, the look round |
 | b2 | TestPlace2 | 15, 17 | the head scenes and `ScenePlan` in `Show/`, the logger and `track_analysis.py`, `docs/ops/adding-music.md` |
 | b3 | TestPlace3 | 19 (core generators) | new `Show/` modules for lasers, architecture, atmosphere, events and the semantic stream |
-| b4 | TestPlace4 | 20 (shake, DJs, dancers, NPCs) | `ClubShake`, `ShakeMath`, `ClubLife*`, `DanceBeats`, `DanceTempo`, `DanceBounce`, `DjGear*`, `DjPlan`, `B2B`, `CueClock` |
+| b4 | TestPlace4 | 20 (shake, DJs, dancers, NPCs) | `ClubShake`, `ShakeMath`, `ClubLife*`, `DanceBeats`, `DanceTempo`, `DanceBounce`, `DjGear*`, `DjPlan`, `B2B`, `CueClock`, `ClubDance`, `DanceCrowd`, and DancePlay's one beat change |
 
 Shared core types (`ShowTypes`, `ShowNames`) stay b2's: others ask b2 for changes.
 
