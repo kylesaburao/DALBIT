@@ -12,9 +12,11 @@
 --   - scene:   at a score cue's start when its scene differs from the previous cue's (the first cue always), scene its
 --              sceneId; none when score is nil. A score's cues are in beat order (ScenePlan.compile);
 --   - peak:    at every drop cue (ShowNames.CueKind.Drop), peak the Energy there (Energy.build/at; unknown is 0, I08),
---              major the cue's peak flag, selected true on one major drop: the largest-energy major drop, ties to the
---              earliest (ShowNames.SceneId has no supernova scene, so no score cue selects it); none with no major
---              drop. None when cues is nil;
+--              major the cue's peak flag, selected true on one major drop: the major drop inside the score's supernova
+--              cue (its beat in [startBeat, endBeat) of a score cue whose sceneId is ShowNames.SceneId.Supernova), the
+--              largest-energy one, ties to the earliest, when several are; with no score, no supernova cue or no major
+--              drop inside one, the largest-energy major drop, ties to the earliest; none with no major drop. None when
+--              cues is nil;
 --   - energy:  sampled at each downbeat; emits when floor(energy / energyStep) differs from the last emitted bucket (the
 --              first downbeat always emits), energy the bucket's value, bucket * energyStep;
 --   - accent:  every change of (accent, allAccent) under params.accent (RoomTypes.AccentPolicy; nil: no accent events
@@ -185,14 +187,32 @@ local function sceneEvents(ctx: Context, score: ShowScore?): boolean
 	return true
 end
 
+-- whether a beat lies in [startBeat, endBeat) of one of the score's supernova cues
+local function inSupernova(score: ShowScore?, beat: number): boolean
+	if score == nil then
+		return false
+	end
+	for _, cue in score.cues do
+		if cue.sceneId == ShowNames.SceneId.Supernova and beat >= cue.startBeat and beat < cue.endBeat then
+			return true
+		end
+	end
+	return false
+end
+
+-- whether a peak of value at time beats the held one: larger energy, ties to the earlier
+local function beats(held: SemanticEvent?, heldValue: number, value: number, time: number): boolean
+	return held == nil or value > heldValue or (value == heldValue and time < held.time)
+end
+
 -- the drop cues' peak events and the drops in time order, or nil when a cue time is non-finite
-local function peakEvents(ctx: Context, cues: { Cue }?, energy: EnergyTrack): { Drop }?
+local function peakEvents(ctx: Context, cues: { Cue }?, score: ShowScore?, energy: EnergyTrack): { Drop }?
 	local drops: { Drop } = {}
 	if cues == nil then
 		return drops
 	end
-	local best: SemanticEvent? = nil
-	local bestValue = -math.huge
+	local best: SemanticEvent?, bestValue = nil, -math.huge
+	local inside: SemanticEvent?, insideValue = nil, -math.huge
 	for _, cue in cues do
 		if not BeatMap.isFinite(cue.t) then
 			return nil
@@ -201,20 +221,19 @@ local function peakEvents(ctx: Context, cues: { Cue }?, energy: EnergyTrack): { 
 			local beat = beatOf(ctx.map, cue.t)
 			local event = add(ctx, Kind.Peak, cue.t, cue.t, beat)
 			local value = Energy.at(energy, cue.t)
-			event.peak = value
-			event.major = cue.peak
-			event.selected = false
+			event.peak, event.major, event.selected = value, cue.peak, false
 			table.insert(drops, { time = cue.t, beat = beat, major = cue.peak })
-			if cue.peak then
-				local held = best
-				if held == nil or value > bestValue or (value == bestValue and cue.t < held.time) then
-					best, bestValue = event, value
-				end
+			if cue.peak and beats(best, bestValue, value, cue.t) then
+				best, bestValue = event, value
+			end
+			if cue.peak and inSupernova(score, beat) and beats(inside, insideValue, value, cue.t) then
+				inside, insideValue = event, value
 			end
 		end
 	end
-	if best ~= nil then
-		best.selected = true
+	local selected = if inside ~= nil then inside else best
+	if selected ~= nil then
+		selected.selected = true
 	end
 	table.sort(drops, function(a: Drop, b: Drop): boolean
 		return a.time < b.time
@@ -428,7 +447,7 @@ local function collect(input: BuildInput): { SemanticEvent }?
 	if not sectionEvents(ctx, input.analysis.sections) or not sceneEvents(ctx, input.score) then
 		return nil
 	end
-	local drops = peakEvents(ctx, input.cues, energy)
+	local drops = peakEvents(ctx, input.cues, input.score, energy)
 	if drops == nil then
 		return nil
 	end

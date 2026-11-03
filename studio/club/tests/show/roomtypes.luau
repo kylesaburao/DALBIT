@@ -68,6 +68,7 @@ local EXPECTED: { [string]: { string } } = {
 	},
 	EventPermission = { "off", "selected_peak", "event_peak" },
 	EventFamily = { "jets", "confetti", "sparks", "puffs" },
+	EventSequence = { "left_right", "mirrored", "all_at_once" },
 	ColourRole = { "base", "accent", "impact_white", "ambient" },
 	Accent = { "accent_a", "accent_b" },
 	RoomFamily = { "heads", "lasers", "architecture", "atmosphere", "events" },

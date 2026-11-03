@@ -5,8 +5,9 @@
 -- atmosphere and specials), checked against the prose catalogue (archive/docs/12) and RoomNames before writing.
 -- BASELINE has no row: it is the venue's own look.
 local RoomTypes = require("../../../client/Show/RoomTypes")
+local ShowTypes = require("../../../client/Show/ShowTypes")
 
-local data: { [string]: RoomTypes.RoomRow } = {
+local data: { [ShowTypes.SceneId]: RoomTypes.RoomRow } = {
 	rest = {
 		laser = { look = "negative_space", relationship = "identical", periodBeats = 64, activeShare = 0 },
 		arch = { field = "breathing_halo", intensity = 0.15, periodBeats = 64 },
