@@ -75,7 +75,7 @@ OPENING_LIFT, OPENING_STAIR = 0, 1  # openings["deck"]'s order
 OPENINGS_KEY = "deck"
 
 # components (Meta's ComponentType)
-C_KICK_LEAF = "inner_leaf"
+C_INNER_LEAF = "inner_leaf"
 C_WALL = "outer_leaf"
 C_JOINT = "joint"
 C_DECK = "deck"
@@ -267,7 +267,7 @@ def _base_and_parapet(ctx: Any, w: Any, model: int) -> None:
     base, par, rev = _geom(ctx, BASE_ID), _geom(ctx, PARAPET_ID), _geom(ctx, REVEAL_ID)
     meta_base = w.meta(BASE_ID, GROUP, C_WALL, MODEL_STAGE)
     _ring(ctx, w, Band(r_in, r_mid, base["z_min"], par["z_max"]), STONE,
-          w.meta(PARAPET_ID, GROUP, C_KICK_LEAF, MODEL_STAGE), LOCKED, model)
+          w.meta(PARAPET_ID, GROUP, C_INNER_LEAF, MODEL_STAGE), LOCKED, model)
     _ring(ctx, w, Band(r_mid, r_out, base["z_min"] + KICK_H, rev["z_min"]), STONE, meta_base, LOCKED, model)
     _ring(ctx, w, Band(r_mid, r_out, rev["z_max"], par["z_max"]), STONE,
           w.meta(PARAPET_ID, GROUP, C_PARAPET, MODEL_STAGE), LOCKED, model)
