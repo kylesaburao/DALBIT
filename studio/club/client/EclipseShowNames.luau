@@ -1,9 +1,11 @@
 --!strict
 -- ECLIPSE's names in the show core's manifest (brief 41 item 11): the venue id, the units' name, the fixture id
 -- prefixes, the zone ids, the tags and the heads' Instance name prefix, each written here once. EclipseManifest builds
--- the manifest from them; the adapter and its tests read them from here. Pure Luau, no Roblox API; requires nothing.
+-- the manifest from them; the adapter and its tests read them from here. Pure Luau, no Roblox API; requires only the
+-- show core's names (Show/ShowNames).
 --   EclipseShowNames.Venue        -- the manifest's venueId
---   EclipseShowNames.Unit         -- the manifest's length unit's name (Kit.ClubLife.Show.MetersPerStud is its size)
+--   EclipseShowNames.Unit         -- the manifest's length unit's name, ShowNames.Unit (every venue's; Kit.ClubLife.Show
+--                                 -- .MetersPerStud is its size)
 --   EclipseShowNames.Fixture.<g>  -- a fixture id's prefix per group: the outer ring's heads, the inner ring's, the
 --                                 -- floods; the id is <prefix><Sep><its angle round its ring, degrees>
 --   EclipseShowNames.Zone.<z>     -- the zones' ids: each halo ring and the pit; a VIP head's ledge zone is
@@ -16,6 +18,7 @@
 --                                 -- RaveRigCones withholds from Show/TrackData at start (EclipseShow.withhold), so
 --                                 -- that track runs as one with no data; clearing it undoes it
 -- ModuleScript at ReplicatedStorage.DalbitClub.EclipseShowNames. Mirror of studio/club/client/EclipseShowNames.luau.
+local ShowNames = require("./Show/ShowNames")
 
 export type EclipseShowNames = {
 	Venue: string,
@@ -30,7 +33,7 @@ export type EclipseShowNames = {
 
 local NAMES: EclipseShowNames = {
 	Venue = "eclipse",
-	Unit = "stud",
+	Unit = ShowNames.Unit,
 	Fixture = table.freeze({ Outer = "outer", Inner = "inner", Flood = "flood" }),
 	Zone = table.freeze({ Outer = "halo_outer", Inner = "halo_inner", Pit = "pit", VipLedge = "vip_ledge" }),
 	Tag = table.freeze({ Vip = "vip" }),
