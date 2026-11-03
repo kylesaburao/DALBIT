@@ -40,7 +40,7 @@ None set. Ask the user.
     read-only review of b1-41-cand. 41-sc at 74b9314e (reach bound), b1-41-fits merged.
   - b3 `aaaeeb973843f1ab7` (took over at 53e39afd): 24 stadium tracks logged (answer 66 keeps the short ones; answer
     68 drops the silent PeakHourVelocity); b3-42-reg final at 6b26cb94 (gate down only, 257 passed), sent to b1;
-    four stadium tracks have no detected drop (told d2). b3-42 77b48922 green (252/0), held for Seoul's turn. The TestPlace6
+    four stadium tracks have no detected drop (told d2). b3-42 56ece0a7 green (252/0, with b3-42-below 39644be5: optional row fields + terrace stop, answer 104), held for Seoul's turn. The TestPlace6
     tower-car Play is running (s4 holds writes until I say it's over); a second Play for the five below-street
     lifts waits for s5's Below built (TestPlace5).
   - b4 `ae630e7efd9202697` (past 400k at 407k; no replacement, since its queue is down to two small follow-ups: the
