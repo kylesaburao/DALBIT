@@ -90,6 +90,7 @@ SEGMENT_TILES = 6               # floor tiles per corridor model: 6 x LOWER_TILE
                                 # model (well under the contract's ~1,000), six light pitches
 BAND_EVERY_TILES = 2            # a paving band in place of every second cross joint: one between each pair of pools
 MITRE_MAX = 60.0                # degrees: chords turning more than this are a junction, not an arc
+MITRE_TOL = 1e-6                # degrees: float noise in a turn the layout makes exactly MITRE_MAX
 JOIN_TOL = 0.01                 # chord ends closer than this are one point
 FILL_MIN = 1e-3                 # a mitre's outer triangle narrower than this (a straight continuation) needs no fill
 DRAIN_W = 1.0                   # the grated channel's width (0.3 m, a slot drain's grate)
@@ -348,7 +349,7 @@ def _mitre(ch, other):
             raise ValueError("%s: chords %s and %s meet end %s to end %s; an arc's chords run one way (b to a)"
                              % (WHO, ch.name, other.name, e1, e2))
         theta = _turn(ch.d, other.d)
-        if abs(theta) > MITRE_MAX:
+        if abs(theta) > MITRE_MAX + MITRE_TOL:
             raise ValueError("%s: chords %s and %s turn %.1f deg, more than MITRE_MAX"
                              % (WHO, ch.name, other.name, theta))
         for k in ("width", "h", "z"):
@@ -804,11 +805,11 @@ def _pair_h(d):
 
 
 def _sign(r, u, v, zc, face_yaw, text, m, style=None):
-    """A bilingual sign whose pair is centred at zc (kit.sign takes its upper row's centre), standing FIT_OFF off
-    the face at (u, v), clear of the skirting."""
+    """A bilingual sign whose pair is centred at zc (kit.sign centres the Korean-over-English pair on its z),
+    standing FIT_OFF off the face at (u, v), clear of the skirting."""
     d = r.d
     kw = {} if style is None else {"style": style}
-    r.kit.sign(r.w, r.f, u, v, zc + d.sign_ph / 2, face_yaw, text[0], text[1], model=m, off=d.fit_off,
+    r.kit.sign(r.w, r.f, u, v, zc, face_yaw, text[0], text[1], model=m, off=d.fit_off,
                meta=r.meta["sign"], **kw)
 
 
@@ -878,7 +879,7 @@ def _blade(r, u, sgn, text):
     r.f.box(r.w, u, vc, zc - height / 2, BLADE_T, proj, height, finish=d.fin["hood"], model=m, flags=FLAG_DECOR,
             meta=r.meta["sign"])
     for du, yaw in ((-BLADE_T / 2, 180.0), (BLADE_T / 2, 0.0)):
-        r.kit.sign(r.w, r.f, u + du, vc, zc + d.sign_ph / 2, yaw, text[0], text[1], model=m, meta=r.meta["sign"])
+        r.kit.sign(r.w, r.f, u + du, vc, zc, yaw, text[0], text[1], model=m, meta=r.meta["sign"])
 
 
 def _fire(r):
@@ -965,8 +966,8 @@ def _zones(r):
 
 def build_corridor(ctx, w, kit, d, ids, names, ch):
     """One corridor's rows; returns its Run (its models and cuts)."""
-    if ch.h - SERVICES_DEPTH - d.door_open_h - d.casing_w < _pair_h(d):
-        raise ValueError("%s: %s is %.2f high, too low for a door, its signs and its services" % (WHO, ch.name, ch.h))
+    if ch.h - SERVICES_DEPTH - d.door_open_h - d.casing_w < 0:
+        raise ValueError("%s: %s is %.2f high, too low for a door and its services" % (WHO, ch.name, ch.h))
     r = Run(ctx, w, kit, d, ids, names, ch)
     _floor(r)
     _walls(r)
@@ -1049,7 +1050,7 @@ def _well(ctx, w, kit, d, ids, riser, m):
         (x, y, _), _, _ = ctx.box(obj)
         if _len(_sub((x, y), (wl["cx"], wl["cy"]))) <= min(hu, hv):
             found = obj["id"]
-    meta = ids.either(found, "riser_well", "riser_well", riser["compound"])
+    meta = ids.either(found, "riser_well", "riser_well", riser["vestibule"]["name"])
     zf = wl["z0"] - d.finish_t
     f.box(w, 0.0, 0.0, zf - d.slab_t, 2 * (hu + d.t), 2 * (hv + d.t), d.slab_t, finish=d.fin["slab"], model=m,
           flags=FLAG_STRUCT, meta=meta)
@@ -1072,7 +1073,7 @@ def _well(ctx, w, kit, d, ids, riser, m):
 def _vestibule(w, kit, d, ids, riser, m):
     """The vestibule's shell (kit.room_shell) and its fit on the freest wall away from the well."""
     room = riser["vestibule"]
-    shell = kit.room_shell(w, room, model=m, meta=ids.house("vestibule", "room", riser["compound"]))
+    shell = kit.room_shell(w, room, model=m, meta=ids.house("vestibule", "room", room["name"]))
     wl = riser["well"]
     p = _rot(_sub((wl["cx"], wl["cy"]), (room["cx"], room["cy"])), -room["yaw"])
     well_side = _facing(p[0], p[1], room["w"], room["d"])
@@ -1095,7 +1096,7 @@ def _vestibule_fit(w, kit, d, ids, riser, shell, side, x):
     two conduits to the ceiling, the compound's sign over the cabinet; all `off` out from the face."""
     room, f, fin = riser["vestibule"], shell["frame"], d.fin
     face = shell["faces"][side]
-    meta = ids.house("riser_fit", "cable_cabinet", riser["compound"])
+    meta = ids.house("riser_fit", "cable_cabinet", room["name"])
     m = w.model("%s%sfit" % (room["name"], MODEL_SEP))
     line = (face["a"][1] if side[0] == "v" else face["a"][0])  # the face's v (v walls) or u (u walls)
     into = math.copysign(1.0, -line)                              # toward the room's middle
@@ -1126,7 +1127,7 @@ def _vestibule_fit(w, kit, d, ids, riser, shell, side, x):
     ref = base - into * face["off"]
     u, v = (x, ref) if side[0] == "v" else (ref, x)
     cpd = riser["compound"]
-    kit.sign(w, f, u, v, CC_H + SIGN_OVER + d.sign_ph / 2, face["inward"], COMPOUND_KO % cpd, COMPOUND_EN % cpd,
+    kit.sign(w, f, u, v, CC_H + SIGN_OVER + d.sign_ph, face["inward"], COMPOUND_KO % cpd, COMPOUND_EN % cpd,
              model=m, off=d.fit_off, meta=meta)
 
 

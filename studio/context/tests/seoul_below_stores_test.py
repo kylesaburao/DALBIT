@@ -59,9 +59,9 @@ DOCK = dict(
     hall=HALL,
     platform=dict(cx=0, cy=422, yaw=0, w=70, d=16, z0=L1, z1=L1 + 4),
     bays=[dict(cx=x, cy=414, yaw=-90, width=10) for x in (-16, 0, 16)],
-    ramp=dict(a=[0, 195], b=[0, 368], width=24, z_top=0.0, z_bottom=L1),
+    ramp=dict(a=[0, 195], b=[0, 368], width=24, z_top=0.0, z_bottom=L1, drain_w=3),
 )
-LAYOUT = dict(rooms=ROOMS, dock=DOCK)
+LAYOUT = {st.LAYOUT_ROOMS: ROOMS, dk.LAYOUT_DOCK: DOCK}
 
 
 # --- reading the rows -----------------------------------------------------------------------------------------------

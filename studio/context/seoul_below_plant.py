@@ -44,7 +44,7 @@ if HERE not in sys.path:
 from seoul_rows import FLAG_DECOR, FLAG_NO_SHADOW  # noqa: E402
 
 # ---------------------------------------------------------------------------------------------------- names
-LAYOUT_ROOMS = "rooms"  # why= the layout dict's list of Room records (step A's tables; to confirm with s5)
+LAYOUT_ROOMS = "Rooms"  # the layout's list of Room records (the contract's step A key)
 LEVEL = "L2"  # why= the plant level (answer 43)
 FIT_SUFFIX = "Fit"  # why= a room's fit models are named <room><FIT_SUFFIX><n>
 ROLE_PREFIX = "plant."  # why= house ids: house.basement.plant.<kind>.<nnn>

@@ -69,6 +69,8 @@ _SVC = plan_list("SVC_LIFT")                 # the house's service lift shaft (x
 SVC_SHAFT = (_SVC[3] - _SVC[1], _SVC[2] - _SVC[0])   # (across its door face, deep): the house's service lift
 ROAD_Z = district_scalar("road_z")           # the district's asphalt top: the yard's and the ramp head's surface
 PLATE_UNDER = ROAD_Z - district_scalar("ground_t")   # the district ground plate's underside
+GALLERY_GAP = district_scalar("curb_w")      # s1's kerb width: each plaza opening of mine stands this clear of a
+                                             # podium gallery's outline
 LIFTS = runpy.run_path(str(HERE / "seoul_below_lifts.py"), run_name="notmain")
 # The fit-out kit's house values (seoul_below_kit.house(): the walls and slabs every fit-out module builds), so the
 # layout's spaces sit exactly inside what the kit builds round them.
@@ -95,6 +97,7 @@ BAYS = 3
 APRON = 46             # why: 14 m of apron, a 10 m rigid truck plus its swing to back onto a bay
 RAMP_W = 24            # why: two 3.6 m lanes and kerbs (the brief's 24)
 RAMP_SLOPE = 1 / 8     # why: the brief's steepest truck ramp
+RAMP_DRAIN_W = 3       # why: a 0.9 m grated drain across the ramp's level foot, outside the hall's portal
 TRUCK_CLEAR = 14       # why: 4.2 m, a box truck's height and its clearance under the hall's portal
 ROAD_MEET_TOL = 1      # why: s1 sets the service road's centre lines on whole studs
 RAMP_HEAD = "TruckRamp"   # s1 reads the ramp's axis and head from this PlateOpenings entry
@@ -126,7 +129,7 @@ ROOMS = dict(   # the fit-out modules' kinds and least clear sizes (crew, stores
        ("Equipment store 2", "store_equipment", -1, 62, 26, 24, WIDE),
        ("Equipment store 3", "store_equipment", -1, 92, 26, 24, WIDE),
        ("Cable and rigging store", "store_cable", 1, 40, 24, 24, WIDE),
-       ("Fixture spares cage", "spares_cage", 1, 68, 20, 20, WIDE), ("Workshop", "workshop", 1, 184, 30, 22, WIDE),
+       ("Fixture spares cage", "spares_cage", 1, 220, 30, 30, WIDE), ("Workshop", "workshop", 1, 184, 30, 22, WIDE),
        ("Electrical substation", "substation", 1, 256, 30, 18, WIDE), ("Comms room", "comms", -1, 256, 20, 16, BOH)],
 )
 PLANT_L2 = [   # (name, kind, L2 corridor, side, s0, length, depth): the plant module's kinds and least sizes
@@ -149,7 +152,7 @@ LEG1_MAX = 120         # why: the farthest leg 1 runs on to clear a pad before i
 SHOW_CONTROL = dict(side=1, length=32, depth=48)   # the crew module's 48 x 32, its door on a short wall
 NE_SERVICE = dict(side=1, s0=0)      # A's left, its foot at the first r clear of the -u megacolumn footing
 STOP_NAMES = dict(   # b3 (answers 59 to 61): each stop's names, Korean over English, and its display figure
-    STAGE=("무대", "STAGE", "S"), PIT=("피트", "PIT", "B1"), DOCK=("하역장", "DOCK", "B1"), YARD=("야적장", "YARD", "L"),
+    STAGE=("무대", "STAGE", "S"), PIT=("피트", "PIT", "B1"), DOCK=("하역장", "DOCK", "B1"), PLAZA=("광장", "PLAZA", "L"),
     PLANT=("기계층", "PLANT", "B2"), SERVICE=("서비스층", "SERVICE", "B1"), PODIUM=("포디움", "PODIUM", "L"))
 TELEPORT_STOPS = ("PIT", "DOCK", "PLANT")   # answer 61: the staff teleport's three stops
 ENTRANCE_COLUMN = "stadium.perimeter_column.017"   # answer 14: the grand entrance stands in its place
@@ -162,6 +165,9 @@ S2_BAND_M = (64.7, 69.0)        # s2: the tangential stairs' band (its outer gua
 S2_STAIR_ANGLES = dict(A=60.0, C=180.0, B=300.0)   # s2: one 30 deg clockwise of each tower gallery's axis
 S2_ARC_DEG = 24.0               # s2: a tangential stair's arc length at most
 S4_HEAD_R_M = (100.0, 110.0)    # s4: the podium heads and service lift landings lie at r 100 to 110 m
+S4_GALLERY_CEILING = 18.67      # s4: a podium gallery's ceiling underside (studs above the street), until its Towers
+                                # table's Galleries carry it (their `ceiling`)
+CEILING_GAP = 0.02              # why: s4's: a service lift's shaft stops this far under the gallery's ceiling
 S1_ROUTE = ((1253, -200), (1253, -791), (None, -791), (None, None))   # s1's stated service road (answer 62, option
                                                    # a), the ramp's x and head y where None, until DistrictPlan has it
 S1_PLATE_CUT = (1450, -450, 1950, 50)              # s1: the plate is cut under the stadium in this square (plan studs);
@@ -319,8 +325,17 @@ def _others(ctx):
         stair_angles=S2_STAIR_ANGLES, arc_max=S2_ARC_DEG,
         threshold=ctx.studs(math.hypot(*entrance["center"][:2]) - entrance["size"][0] / 2),
         podium_r=(ctx.studs(S4_HEAD_R_M[0]), ctx.studs(S4_HEAD_R_M[1])),
+        podium_ceiling=_podium_ceilings(ctx, podium),
         street=ctx.z(0.0),     # archive grade (0 m) is the street: the yard, the podium floors
     )
+
+
+def _podium_ceilings(ctx, podium):
+    """Each podium gallery's ceiling underside by archive id: s4's Towers table's Galleries (sourceId, ceiling) when it
+    has them, else S4_GALLERY_CEILING."""
+    found = {g.get("sourceId"): g["ceiling"] for g in (ctx.tables.get("Towers") or {}).get("Galleries") or []
+             if "ceiling" in g}
+    return {p["id"]: found.get(p["id"], S4_GALLERY_CEILING) for p in podium}
 
 
 def _riser_fallback(ctx, pads):

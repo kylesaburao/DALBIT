@@ -18,15 +18,16 @@ What it owns
   head with its signs, a head wall over the hall opening with the 하역장 DOCK sign. Players may walk all of it.
 
 API
-    build(ctx, layout, w, kit) -> None      the Dock record layout["dock"] into w (nothing when it has none)
+    build(ctx, layout, w, kit) -> None      the Dock record layout["Dock"] into w (nothing when it has none)
+    dock_of(layout) -> Dock or None         the layout's Dock record (the one place the layout's key is read)
     dock_layout(dock, hs) -> dict           the dock's plan: platform rect and edge, bays, steps, trolley ramp, the
                                             ramp's run and slope, the hall opening (pure)
     ramp_cross(width) -> dict               the ramp's strips across its width (pure)
     ROLES, ROLES_SET, WALKABLE (Meta components whose tops a player walks on), SIGNS, KERB_H, the size tables
 
 Record (the contract's): Dock {hall: Room, platform {cx, cy, yaw, w, d, z0, z1}, bays [{cx, cy, yaw, width}], ramp {a,
-b, width, z_top, z_bottom}}. The ramp's a is its head, b its foot on the hall's omitted side; its width is the whole
-ramp's, its walls included. The platform's z0 is the hall's floor; it runs square to the hall.
+b, width, z_top, z_bottom, drain_w}}. The ramp's a is its head, b its foot on the hall's omitted side; its width is the
+whole ramp's, its walls included; drain_w the grated drain across its level foot outside the hall's portal. The platform's z0 is the hall's floor; it runs square to the hall.
 
 The suite: python3 studio/context/tests/seoul_below_stores_test.py
 """
@@ -50,6 +51,7 @@ OVERHANG = _DP["OVERHANG"]
 M_PER_STUD = _DP["M_PER_STUD"]
 KERB_H = -_G["road_z"]  # the district's road sits this far under its paving: the curb's height
 
+LAYOUT_DOCK = "Dock"  # the layout's Dock record (the contract's step A key)
 LIGHT_FACE_DOWN = "Bottom"
 WALK_LIGHT = "HwaWalkDown"  # a Kit.Light kind (contract: existing kinds only)
 KIT_LIGHT = "kit:"
@@ -95,7 +97,7 @@ PROPS = dict(cages=3, jacks=2, why="three roll cages and two pallet jacks parked
 TRUCK = dict(len=30, h=11, box_gap=0.5, seam=0.1, bumper_gap=0.2,
              why="an electric box truck, 9 m (the maeul bus's length, so it takes the bus's corners) and 3.3 m tall; "
                  "the district's van cab and running gear, a box behind")
-RAMP = dict(slope_max=1 / 8, wall_t=1.5, coping_t=0.4, coping_over=0.3, foot_w=5, drain_w=3, head_t=1.5,
+RAMP = dict(slope_max=1 / 8, wall_t=1.5, coping_t=0.4, coping_over=0.3, foot_w=5, head_t=1.5,
             line_w=_G["line_w"], line_t=0.05, line_lift=0.02, line_in=0.5, dash=_G["dash"], gap=_G["gap"],
             guard_post=0.4, guard_step=8, guard_h=_G["guard_h"], rail_h=_G["rail"]["h"], rail_w=_G["rail"]["w"],
             mid_at=0.5, light_step=16, light_z=10, light=(1.2, 0.6, 0.5), lens_t=0.1, bar_post=0.8, bar_t=1.2,
@@ -150,7 +152,8 @@ def _platform_rect(dock, hs):
 def dock_layout(dock, hs):
     """The dock's plan in the platform's frame: its rect (held off the hall's walls), the apron side (+1 or -1 of v),
     its edge and back, the bays' u, the parked bay,
-    the steps (u centre, risers, run), the trolley ramp (u centre, run); and the ramp's run: the hall side it comes
+    the steps (u centre, risers, run) and the trolley ramp (u centre, run), each None when no end has room for it
+    (warned); and the ramp's run: the hall side it comes
     through, s_face (head to the hall's outer face), s_end (to its bands), s_slope, slope, drop, the opening's s and
     clear width, and the truck opening's height."""
     pl, hall, ramp = dock["platform"], dock["hall"], dock["ramp"]
@@ -165,30 +168,43 @@ def dock_layout(dock, hs):
     reach = BAY["door_w"] / 2 + BAY["post"] + 2 * BOLLARD["r"]
     lo_free, hi_free = bay_us[0] - reach - rect[0], rect[2] - bay_us[-1] - reach
     end = -1 if lo_free >= hi_free else 1
-    for need, free in ((STEPS["w"], max(lo_free, hi_free)), (TROLLEY["w"], min(lo_free, hi_free))):
-        if free < need + STEPS["end_gap"]:
-            raise ValueError("seoul_below_dock: %s's platform ends leave %.1f, not %.1f" % (
-                hall["name"], free, need + STEPS["end_gap"]))
+    if min(lo_free, hi_free) < -hs["FIT_OFF"]:
+        raise ValueError("seoul_below_dock: %s's bays reach %.1f past its platform" % (hall["name"], -min(lo_free,
+                                                                                                         hi_free)))
+    ends = {-1: rect[0], 1: rect[2]}
+    steps = trolley = None    # each at a platform end when that end has room for it, else left out with a warning
+    if max(lo_free, hi_free) >= STEPS["w"] + STEPS["end_gap"]:
+        steps = (ends[end] - end * (STEPS["end_gap"] + STEPS["w"] / 2), risers, (risers - 1) * hs["STAIR_TREAD"])
+    else:
+        warn("%s's platform ends leave %.1f, not %.1f, for its steps; left out" % (
+            hall["name"], max(lo_free, hi_free), STEPS["w"] + STEPS["end_gap"]))
+    if min(lo_free, hi_free) >= TROLLEY["w"] + STEPS["end_gap"]:
+        trolley = (ends[-end] + end * (STEPS["end_gap"] + TROLLEY["w"] / 2), rise / TROLLEY["slope"])
+    else:
+        warn("%s's platform ends leave %.1f, not %.1f, for its trolley ramp; left out" % (
+            hall["name"], min(lo_free, hi_free), TROLLEY["w"] + STEPS["end_gap"]))
     face_side, s_face, cross = _ramp_face(dock, hs)
     drop = ramp["z_top"] - ramp["z_bottom"]
-    s_slope = s_face - RAMP["drain_w"]
+    s_slope = s_face - ramp["drain_w"]
     if drop / s_slope > RAMP["slope_max"] + 1e-9:
         raise ValueError("seoul_below_dock: the ramp falls %.2f over %.1f, steeper than 1:8" % (drop, s_slope))
     cr = ramp_cross(ramp["width"])
     open_h = min(TRUCK["h"] + HEADROOM["clear"], hall["h"] - BAY["ceiling_clear"])
-    ends = {-1: rect[0], 1: rect[2]}
     return dict(side=side, rect=rect, edge=rect[3] if side > 0 else rect[1], back=rect[1] if side > 0 else rect[3],
                 bay_us=bay_us, parked=len(bay_us) // 2, rise=rise, risers=risers,
-                steps=(ends[end] - end * (STEPS["end_gap"] + STEPS["w"] / 2), risers, (risers - 1) * hs["STAIR_TREAD"]),
-                trolley=(ends[-end] + end * (STEPS["end_gap"] + TROLLEY["w"] / 2), rise / TROLLEY["slope"]),
+                steps=steps, trolley=trolley,
                 face_side=face_side, s_face=s_face, s_end=s_face - hs["RECESS"], s_slope=s_slope,
                 slope=drop / s_slope, drop=drop, opening_s=cross, opening_w=cr["clear"][1] - cr["clear"][0],
                 open_h=open_h)
 
 # --- the dock -----------------------------------------------------------------------------------------------------
+def dock_of(layout):
+    return layout.get(LAYOUT_DOCK)
+
+
 def build(ctx, layout, w, kit):
     """The Dock record in layout (its hall, platform, bays, truck and ramp), into w."""
-    dock = layout.get("dock")
+    dock = dock_of(layout)
     if dock is None:
         return
     check_fin(OWN_FIN, kit)
@@ -306,6 +322,8 @@ def _bollard(fit, u, v):
 def _steps(fit, plan):
     """Steps up the platform's apron face at one end: STAIR_RISER risers, STAIR_TREAD treads, lit nosings."""
     hs, s, e = fit.sp.hs, plan["side"], plan["edge"]
+    if plan["steps"] is None:
+        return
     su, n, _ = plan["steps"]
     m = fit.sp.piece(ROLES["steps"])
     T, R = hs["STAIR_TREAD"], hs["STAIR_RISER"]
@@ -322,6 +340,8 @@ def _steps(fit, plan):
 def _trolley_ramp(fit, plan):
     """A wedge from the apron up to the platform's top at the other end, its tall face against the platform."""
     s, e = plan["side"], plan["edge"]
+    if plan["trolley"] is None:
+        return
     tu, run = plan["trolley"]
     fit.wedge(fit.sp.piece(ROLES["trolley_ramp"]), tu, e + s * run / 2, 0, TROLLEY["w"], run, plan["rise"],
               fit.fin["slab"], "s", yaw=0.0 if s > 0 else 180.0)
@@ -336,7 +356,10 @@ def _props(fit, dock, plan):
     for z in door_zones(hall, 0.0):
         pts = [local_xy(pl, *plan_xy(hall, u, v)) for u in (z[0], z[2]) for v in (z[1], z[3])]
         zones.append((min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)))
-    for cu, wdt in ((plan["steps"][0], STEPS["w"]), (plan["trolley"][0], TROLLEY["w"])):
+    for item, wdt in ((plan["steps"], STEPS["w"]), (plan["trolley"], TROLLEY["w"])):
+        if item is None:
+            continue
+        cu = item[0]
         land = sorted((plan["edge"], plan["edge"] - s * STEPS["landing"]))
         zones.append((cu - wdt / 2, land[0], cu + wdt / 2, land[1]))
     back = plan["back"] + s * PLATFORM["edge"]
@@ -473,8 +496,9 @@ def _ramp(fit, ramp, plan):
     _footpath(fit, cr, D, s_slope, s_face, ft)
     md = fit.sp.piece(ROLES["drain"])
     road = cr["road"]
-    fit.sp.kit.drain_channel(fit.sp.w, fit.f, s_slope + RAMP["drain_w"] / 2, road[0], s_slope + RAMP["drain_w"] / 2,
-                             road[1], -D, RAMP["drain_w"], model=fit.sp.model, meta=md)
+    dw = ramp["drain_w"]
+    fit.sp.kit.drain_channel(fit.sp.w, fit.f, s_slope + dw / 2, road[0], s_slope + dw / 2, road[1], -D, dw,
+                             model=fit.sp.model, meta=md)
     _markings(fit, cr, D, s_slope)
     for key in ("wall_l", "wall_r"):
         _retaining(fit, cr[key], D, s_end, s_slope, ft + slab, key == "wall_l")
