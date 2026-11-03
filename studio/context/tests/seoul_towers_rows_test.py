@@ -5,7 +5,6 @@ Run from the repo root:
     python3 studio/context/tests/seoul_towers_rows_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
-import math
 import random
 import runpy
 import sys
