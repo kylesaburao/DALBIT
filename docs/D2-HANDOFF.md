@@ -16,6 +16,7 @@ acting on it.
 |---|---|---|---|---|---|
 | TestPlace5 | 87187194299516 | 0a1a61f2-26f7-40bf-9c1c-1180cac66bc0 | 34877 | ../k-bbq-roblox-testplace5 (detached at old main d1810dcc) | s1 |
 | TestPlace6 | 108603495422362 | bdf2dd81-b003-48cf-8848-e17c777e0f07 | 34878 | ../k-bbq-roblox-testplace6 (detached at main 1738abb5) | s4 |
+| TestPlace7 | 111075347620240 | (find by placeId) | 34879 | ../k-bbq-roblox-testplace7 (detached at main 4ff44f6a) | s2 |
 
 The main director serves both and alone moves their checkouts: send it the sha, which must descend from the HEAD
 with no deletes or renames. d2 never touches a serve, MOONLIGHT or TestPlace to TestPlace4, and never changes
@@ -26,7 +27,7 @@ HttpEnabled. TestPlace5 has no skyline (no Workspace.DalbitContext).
 - s1 (TestPlace5): the plan core `seoul_plan.py`, the site, the district side (boulevard, edge-row cut, plate cut),
   the `seoul` integration branch, the `seoul` kind in Build5o (the main director said yes), and every TestPlace5
   build.
-- s2 (offline): the stadium shell (floor, finned drum, concourse, entrances and exits, DJ platform).
+- s2 (TestPlace7, given 2026-11-02): the stadium shell (floor, finned drum, concourse, entrances and exits, DJ platform).
 - s3 (offline): production compounds and pylons, the rig, the fixtures as data, SeoulManifest, the Kit.ShowVenues
   entry (after b1's venue contract merges), the sound zone's points, and the crowd and DJ data for b4.
 - s4 (TestPlace6): the three towers, megaframes, lobbies, sky floors and bars.
@@ -72,6 +73,12 @@ core sha); the others had not reported yet.
   for b4's review. All of it lands with brief 41's set, after the user's look round.
 - Out to the main director (s4's asks): CityLights over Workspace.DalbitSeoul.Towers; DalbitSeoul in Kit.Seats.Roots;
   SkyBar keys in Kit.Food.Menu.Places. Owed through d2: s5's per-lift fields and s4's per-tower door counts for b3.
+
+## Open items for later briefs
+
+- **Sky bars' switch-on** (answer 31, the food and bars area): tag each bar's tablet places and order points from the
+  anchors in SeoulPlan, then add the place's Kit.Food.Menu.PlaceNames words, MenuData's item lists, BarPlaces, one
+  Kit.Bars.Places entry per bar (post, pickup, groups) and bartenders in Kit.Npc.Staff.
 
 ## Next
 
