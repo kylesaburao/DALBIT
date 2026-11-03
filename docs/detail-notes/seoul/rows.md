@@ -55,6 +55,10 @@ min(sy, sz)); a "ball" uses sx as its diameter. A "wedge" is a WedgePart: its fu
 ## Python side (seoul_rows.py, the core's)
 `ctx.rows()` gives a writer (`seoul_rows.RowWriter`, alias `Rows`, which needs no ctx): `model(...)`, `meta(...)`
 (de-duplicated), `box/wedge/cyl/ball(...)` returning the row index (finish and model keyword-only and required),
+`member(ax, ay, az, bx, by, bz, w, h, *, shape="box", finish, meta=0, flags="", model)` (a part from plan point a to b:
+length |b - a| along local +X, w across, h up, yaw and pitch from a -> b by the transform above, roll 0; a plumb member
+yaw 0, pitch +-90; a zero length raises ValueError), `parts_in(model)` (the parts written into that Models index
+itself, the chunk the builder yields after),
 `name/tag/attr/light/attach/beam/gate/emitter/sign/interior(...)`, `tablet_place(...)` and `tablet_seat(...)` (`attach`
 and `tablet_place` return the index a beam or seat names), and `tables()` for the section's dict (only the non-empty
 keys). Every method raises ValueError on an index that names no row yet, a non-positive or non-finite size, a finish
