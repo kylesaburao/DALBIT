@@ -1,0 +1,482 @@
+"""Seoul 2100 (brief 42), s5's Below section: the layout's base (seoul_below.py is the entry).
+
+The house values (Plan.luau's, Kit.luau's and the district plate's text, never retyped), the design choices and s5's
+named constants, the plane geometry every layout step uses, the adapter to the other sections (`_others(ctx)`: the one
+place that reads their tables, else the archive or their agreed figures), the Layout object the steps fill, the level
+table, and the small room, corridor and door builders the steps share.
+
+Frames. The work is done in a local frame of studs on the archive's axes: (u, v) = archive (x, y) / M_PER_STUD, z
+studs above the street, angles in archive degrees CCW from +u. A record's frame: origin (cx, cy), u along yaw, v 90
+degrees to its left, z its finished floor.
+"""
+import math
+import re
+import runpy
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "gates"))
+from kit_source import kit_text  # noqa: E402
+
+CP = runpy.run_path(str(HERE / "context_plan.py"), run_name="notmain")
+M_PER_STUD = CP["M_PER_STUD"]
+PLAN_TEXT = (HERE.parent / "build" / "Plan.luau").read_text()
+KIT_TEXT = kit_text()
+DISTRICT_TEXT = (HERE / "district_plan.py").read_text()
+
+# The design choices (brief 42 answers 43 to 48); each switch is one value here.
+CHOICES = dict(
+    level2="compact",          # answer 43: three corridors and plant rooms off a hub under the pit
+    lifts="working",           # answer 44: every lift a shaft with landings and doors at each stop, for b3
+    stage_stair="square_spiral",   # answer 45: a square spiral round the stage lift
+    spur_d=True,               # answer 46: gallery D from the pit to the grand entrance's arrival stair
+    loading="ramp",            # answer 47: a truck ramp from the yard down to a dock hall at L1
+    interiors="LiftHall",      # answer 48: each space's interior zone takes the LiftHall entry
+)
+IMPLEMENTED = dict(level2=("compact",), lifts=("working",), stage_stair=("square_spiral",), spur_d=(True, False),
+                   loading=("ramp",), interiors=("LiftHall",))
+
+
+# ---------------------------------------------------------------------------------------------------- house values
+def plan_scalar(name):
+    return float(re.search(r"^\t" + name + r" = (-?[\d.]+),", PLAN_TEXT, re.M).group(1))
+
+
+def plan_list(name):
+    return [float(v) for v in re.search(r"^\t" + name + r" = \{([^}]*)\},", PLAN_TEXT, re.M).group(1).split(",")]
+
+
+def kit_scalar(name):
+    return float(re.search(r"^\t" + name + r" = (-?[\d.]+),", KIT_TEXT, re.M).group(1))
+
+
+def district_scalar(name):
+    """A number of district_plan.py's DETAIL_GROUND (the ground plate under the streets), from its text."""
+    block = DISTRICT_TEXT[DISTRICT_TEXT.index("DETAIL_GROUND = dict("):]
+    return float(re.search(r"^\s+" + name + r"=(-?[\d.]+),", block, re.M).group(1))
+
+
+DOOR_H = plan_scalar("DOOR_H")
+STAIR_RISER = plan_scalar("STAIR_RISER")
+STAIR_TREAD = plan_scalar("STAIR_TREAD")
+LIFT_DOOR = plan_scalar("LIFT_DOOR")
+LIFT_DOOR_H = plan_scalar("LIFT_DOOR_H")
+PRIMARY = plan_scalar("CLEAR_PRIMARY")      # README section 4: primary routes
+AISLE = plan_scalar("CLEAR_AISLE")          # README section 4: aisles
+FINISH_T = kit_scalar("FINISH_T")
+_SVC = plan_list("SVC_LIFT")                 # the house's service lift shaft (x0, y0, x1, y1)
+SVC_SHAFT = (_SVC[3] - _SVC[1], _SVC[2] - _SVC[0])   # (across its door face, deep): the house's service lift
+ROAD_Z = district_scalar("road_z")           # the district's asphalt top: the yard's and the ramp head's surface
+PLATE_UNDER = ROAD_Z - district_scalar("ground_t")   # the district ground plate's underside
+LIFTS = runpy.run_path(str(HERE / "seoul_below_lifts.py"), run_name="notmain")
+# The fit-out kit's house values (seoul_below_kit.house(): the walls and slabs every fit-out module builds), so the
+# layout's spaces sit exactly inside what the kit builds round them.
+KIT = runpy.run_path(str(HERE / "seoul_below_kit.py"), run_name="notmain")
+HOUSE = KIT["house"]()
+WALL_T = HOUSE["WALL_T"]                     # a back-of-house wall (the house's partition)
+SLAB_T = HOUSE["SLAB_T"]                     # a room's floor and roof slab (the house's landing slab)
+LIFT_VALUES = LIFTS["lift_values"](HOUSE)    # the lifts module's car walls and running gaps
+
+# ---------------------------------------------------------------------------------------------------- my constants
+L1_M, L2_M = -6.0, -12.0   # answer 11: the board's section, the two levels' finished floors in archive metres
+HEAD_MARGIN = 2        # why: clear height over DOOR_H for door heads, signs and sprinkler heads (60 cm)
+STAIR_T = 1            # why: a flight's waist and tread slab under its treads (30 cm)
+GUARD_T = 0.5          # why: an open stair edge's guard inside its band (the district's brass rail width)
+BOH = 8                # why: a back-of-house branch, stair flight and single door (aisle class, over AISLE)
+WIDE = 12              # why: the double door of docks, stores and plant (the contract's widths)
+VEST = 12              # why: a riser vestibule (3.6 m square): room for a crew of two at the ladder foot
+SLAB_SPAN = 48         # why: 14.4 m, the most a post-tensioned slab under fill spans before it needs a column
+COL = 2                # why: a 60 cm square concrete column of a hall's grid
+DOCK_H = 4             # why: 1.2 m, a truck bed above the apron (the raised dock's height)
+DOCK_D = 44            # why: 13 m of dock behind the bays: pallets, a forklift turn and the goods lift clear of them
+BAY_W = 12             # why: a 3.6 m truck bay
+BAYS = 3
+APRON = 46             # why: 14 m of apron, a 10 m rigid truck plus its swing to back onto a bay
+RAMP_W = 24            # why: two 3.6 m lanes and kerbs (the brief's 24)
+RAMP_SLOPE = 1 / 8     # why: the brief's steepest truck ramp
+TRUCK_CLEAR = 14       # why: 4.2 m, a box truck's height and its clearance under the hall's portal
+ROAD_MEET_TOL = 1      # why: s1 sets the service road's centre lines on whole studs
+RAMP_HEAD = "TruckRamp"   # s1 reads the ramp's axis and head from this PlateOpenings entry
+CAR_GAP = 0.5          # why: a lift car's running clearance to its shaft on each side
+LOBBY = 12             # why: a lift lobby's depth in front of the doors (the house's 12 lift lobby door)
+SUMP = dict(w=6, depth=4)   # why: a 1.8 m square drainage sump, 1.2 m deep
+DRAIN_W = 1            # why: a 30 cm grated trench along one wall of every gallery
+DRAIN_FALL = 1 / 200   # why: a trench's fall toward its sump
+PIT_SIDES = 60         # s2: the pit retaining wall is a 60-gon, a vertex at archive 0 deg
+SPIRAL_PER_SIDE = 4    # why: s5's spiral, four whole risers (three treads) a side round the stage lift's core
+CHORD_DEG = 4          # why: an arc corridor's chords turn at most this much (a wall joint under a stud)
+GRID = 0.5             # why: the walk check's point grid (README section 4)
+PARTS_RANGE = (25000, 60000)   # answer 39 item 6: the two fitted technical levels
+# Rough parts per element for the estimate (Moonlight's lower floor fitted at about these densities): a room's
+# shell and fit-out per 100 sq studs of floor plus a base, a corridor's per 8 studs, a stair's per riser and landing.
+EST = dict(room_base=60, room_per100=14, corridor_per8=9, corridor_base=12, riser=4, landing=8, stair_base=24,
+           lift_base=60, lift_stop=36, footing=2, column=3, sump=6, drain_per8=2, zone=1, ramp_per8=6)
+
+# Rooms by gallery: (name, kind, side, s0, length, depth, door width); side +1 left, -1 right walking out from the pit.
+ROOMS = dict(   # the fit-out modules' kinds and least clear sizes (crew, stores)
+    A=[("Headliner suite", "green_headliner", 1, 32, 36, 26, BOH), ("DJ green room", "green_dj", 1, 72, 32, 24, BOH),
+       ("Wardrobe and makeup", "wardrobe", -1, 32, 26, 22, BOH),
+       ("Artist lounge", "artist_lounge", -1, 62, 36, 26, BOH)],
+    B=[("Staff lounge", "staff_lounge", 1, 32, 40, 28, BOH), ("Canteen", "canteen", 1, 76, 44, 26, WIDE),
+       ("Changing room 1", "changing", 1, 124, 28, 22, BOH), ("First aid", "first_aid", -1, 32, 22, 20, BOH),
+       ("Security office", "security", -1, 58, 24, 20, BOH), ("Crew offices", "crew_office", -1, 86, 34, 22, BOH),
+       ("Changing room 2", "changing", -1, 152, 28, 22, BOH)],
+    C=[("Equipment store 1", "store_equipment", -1, 32, 26, 24, WIDE),
+       ("Equipment store 2", "store_equipment", -1, 62, 26, 24, WIDE),
+       ("Equipment store 3", "store_equipment", -1, 92, 26, 24, WIDE),
+       ("Cable and rigging store", "store_cable", 1, 40, 24, 24, WIDE),
+       ("Fixture spares cage", "spares_cage", 1, 68, 20, 20, WIDE), ("Workshop", "workshop", 1, 184, 30, 22, WIDE),
+       ("Electrical substation", "substation", 1, 256, 30, 18, WIDE), ("Comms room", "comms", -1, 256, 20, 16, BOH)],
+)
+PLANT_L2 = [   # (name, kind, L2 corridor, side, s0, length, depth): the plant module's kinds and least sizes
+    ("HV switch room", "hv_switch", "A", 1, 32, 50, 36), ("Transformer room 1", "transformer", "A", -1, 32, 44, 30),
+    ("Transformer room 2", "transformer", "A", -1, 80, 44, 30), ("Generator room", "generator", "B", 1, 32, 50, 36),
+    ("Chiller plant", "chiller", "B", -1, 32, 50, 36), ("Pump room", "pump", "B", 1, 86, 50, 40),
+    ("Water tanks", "water_tanks", "B", -1, 86, 50, 36), ("Data room", "data", "C", -1, 32, 60, 40),
+    ("Deep storage", "deep_storage", "C", -1, 96, 30, 24),
+]
+# Where each gallery's fixed pieces sit: the L1<->L2 stair (side, s0), the podium stair's side, the service lift's side,
+# and each riser branch's gallery (the one its archive cable route runs to).
+L12_STAIRS = dict(A=(1, 108), C=(1, 92))
+PODIUM_SIDE = dict(A=-1, B=-1, C=1)       # A: the dock's side (+u) is A's right; B and C mirror it about the arrival axis
+JUNCTIONS = {1: "B", 2: "A", 3: "A", 4: "A", 5: "C", 6: "C", 7: "C", 8: "B"}
+LEG1 = BOH             # why: a branch leaves its vestibule square for one branch width before it turns for its gallery
+TURN_MAX = 60          # the corridor module's sharpest chord turn
+TURN_STEP = 15         # why: a branch's middle legs turn in 15 degree steps (a search grid, not a look)
+BRANCH_LEGS = (4, 8, 16, 24, 32, 48, 64)   # why: a middle leg's lengths tried (the search grid), shortest route kept
+LEG1_MAX = 120         # why: the farthest leg 1 runs on to clear a pad before it turns (a compound's spacing)
+SHOW_CONTROL = dict(side=1, length=32, depth=48)   # the crew module's 48 x 32, its door on a short wall
+NE_SERVICE = dict(side=1, s0=0)      # A's left, its foot at the first r clear of the -u megacolumn footing
+STOP_NAMES = dict(   # b3 (answers 59 to 61): each stop's names, Korean over English, and its display figure
+    STAGE=("무대", "STAGE", "S"), PIT=("피트", "PIT", "B1"), DOCK=("하역장", "DOCK", "B1"), YARD=("야적장", "YARD", "L"),
+    PLANT=("기계층", "PLANT", "B2"), SERVICE=("서비스층", "SERVICE", "B1"), PODIUM=("포디움", "PODIUM", "L"))
+TELEPORT_STOPS = ("PIT", "DOCK", "PLANT")   # answer 61: the staff teleport's three stops
+ENTRANCE_COLUMN = "stadium.perimeter_column.017"   # answer 14: the grand entrance stands in its place
+LIFT_IDS = dict(stage="StageLift", goods="GoodsLift", A="ServiceLiftA", B="ServiceLiftB", C="ServiceLiftC")
+
+# The other sections' agreed figures until their tables publish them (s5's messages, 2026-11-02).
+S2_DECK_SLAB_M = 0.3            # s2: the deck slab, top +2.5 m, underside +2.2 m
+S2_HEAD_R_M = 7.0               # s2: the stage head lies inside r 7.0 m (the DJs' walkway is r 7 to 10 m)
+S2_BAND_M = (64.7, 69.0)        # s2: the tangential stairs' band (its outer guard face at 69.0 m)
+S2_STAIR_ANGLES = dict(A=60.0, C=180.0, B=300.0)   # s2: one 30 deg clockwise of each tower gallery's axis
+S2_ARC_DEG = 24.0               # s2: a tangential stair's arc length at most
+S4_HEAD_R_M = (100.0, 110.0)    # s4: the podium heads and service lift landings lie at r 100 to 110 m
+S1_ROUTE = ((1253, -200), (1253, -791), (None, -791), (None, None))   # s1's stated service road (answer 62, option
+                                                   # a), the ramp's x and head y where None, until DistrictPlan has it
+S1_PLATE_CUT = (1450, -450, 1950, 50)              # s1: the plate is cut under the stadium in this square (plan studs);
+                                                   # an opening inside it is s2's (Heads), outside it s1's plate
+
+
+# ---------------------------------------------------------------------------------------------------- geometry
+def dirv(deg):
+    a = math.radians(deg)
+    return (math.cos(a), math.sin(a))
+
+
+def add(p, q, k=1.0):
+    return (p[0] + k * q[0], p[1] + k * q[1])
+
+
+def at(c, yaw, u, v):
+    """The point (u, v) of a frame at c turned by yaw (archive degrees)."""
+    d, n = dirv(yaw), dirv(yaw + 90)
+    return (c[0] + u * d[0] + v * n[0], c[1] + u * d[1] + v * n[1])
+
+
+def rect_poly(c, yaw, w, d):
+    return [at(c, yaw, su * w / 2, sv * d / 2) for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+
+
+def heading(a, b):
+    return math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+
+
+def seg_poly(a, b, width):
+    return rect_poly(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), heading(a, b), math.dist(a, b), width)
+
+
+def ngon(c, r_vertex, sides, start):
+    return [add(c, dirv(start + 360 * k / sides), r_vertex) for k in range(sides)]
+
+
+def project(p, a, yaw):
+    """(s along yaw from a, t to its left) of point p."""
+    d, n = dirv(yaw), dirv(yaw + 90)
+    q = (p[0] - a[0], p[1] - a[1])
+    return (q[0] * d[0] + q[1] * d[1], q[0] * n[0] + q[1] * n[1])
+
+
+def angle_gap(a, b):
+    return (a - b + 180) % 360 - 180
+
+
+def sat_depth(P, Q):
+    """The least overlap depth of two convex polygons along their edge normals (<= 0: apart or touching)."""
+    best = math.inf
+    for poly in (P, Q):
+        for i in range(len(poly)):
+            e = (poly[(i + 1) % len(poly)][0] - poly[i][0], poly[(i + 1) % len(poly)][1] - poly[i][1])
+            n = math.hypot(*e)
+            if n < 1e-12:
+                continue
+            n = (-e[1] / n, e[0] / n)
+            pa = [p[0] * n[0] + p[1] * n[1] for p in P]
+            pb = [p[0] * n[0] + p[1] * n[1] for p in Q]
+            best = min(best, min(max(pa), max(pb)) - max(min(pa), min(pb)))
+    return best
+
+
+def inside_convex(p, poly, eps=1e-6):
+    sign = 0
+    for i in range(len(poly)):
+        a, b = poly[i], poly[(i + 1) % len(poly)]
+        c = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+        if abs(c) <= eps:
+            continue
+        s = 1 if c > 0 else -1
+        if sign == 0:
+            sign = s
+        elif s != sign:
+            return False
+    return True
+
+
+def grow(poly, k):
+    """A convex polygon's outward offset by k (k < 0 shrinks it)."""
+    n = len(poly)
+    area = sum(poly[i][0] * poly[(i + 1) % n][1] - poly[(i + 1) % n][0] * poly[i][1] for i in range(n))
+    sgn = 1 if area > 0 else -1
+    lines = []
+    for i in range(n):
+        a, b = poly[i], poly[(i + 1) % n]
+        L = math.dist(a, b)
+        nx, ny = sgn * (b[1] - a[1]) / L, -sgn * (b[0] - a[0]) / L
+        lines.append(((a[0] + nx * k, a[1] + ny * k), (b[0] - a[0], b[1] - a[1])))
+    out = []
+    for i in range(n):
+        (p, d), (q, e) = lines[i - 1], lines[i]
+        den = d[0] * e[1] - d[1] * e[0]
+        t = ((q[0] - p[0]) * e[1] - (q[1] - p[1]) * e[0]) / den
+        out.append((p[0] + t * d[0], p[1] + t * d[1]))
+    return out
+
+
+def box_poly(b):
+    return rect_poly(b["c"], b["yaw"], b["w"], b["d"])
+
+
+# ---------------------------------------------------------------------------------------------------- the adapter
+def _archive_box(ctx, obj):
+    g = obj["geometry"]
+    sz = g["size"]
+    z0 = ctx.z(g["center"][2] - sz[2] / 2)
+    return dict(id=obj["id"], c=(ctx.studs(g["center"][0]), ctx.studs(g["center"][1])),
+                yaw=g.get("rotation_z_deg", 0.0), w=ctx.studs(sz[0]), d=ctx.studs(sz[1]), z0=z0,
+                z1=z0 + ctx.studs(sz[2]))
+
+
+def _plan_box(ctx, box, ident):
+    """A section's {C, S, Yaw} plan box in the local frame (plan yaw = archive yaw + ctx.yaw(0))."""
+    (x, y, z), (sx, sy, sz), yaw = box["C"], box["S"], box["Yaw"]
+    return dict(id=ident, c=(ctx.studs(ctx.root.y - y) * M_PER_STUD, ctx.studs(x - ctx.root.x) * M_PER_STUD),
+                yaw=yaw - ctx.yaw(0), w=sx, d=sy, z0=z - sz / 2, z1=z + sz / 2)
+
+
+def _others(ctx):
+    """Every other section's solid and datum this section reads, in the local frame: from its table when it has the
+    value, else derived from the archive (or the owner's agreed figure above) the same way. The one place that knows."""
+    prod = ctx.tables.get("Production") or {}
+    comps = prod.get("Compounds") or []
+    if comps:
+        pads = [_plan_box(ctx, c["Pad"], c["Pad"]["Id"]) for c in comps]
+        risers = [_plan_box(ctx, c["Riser"], c["Riser"]["Id"]) for c in comps]
+    else:
+        pads = [_archive_box(ctx, o) for o in ctx.role("independent_foundation")]
+        risers = _riser_fallback(ctx, pads)
+    foot = (prod.get("Rig") or {}).get("Footings") or []
+    footings = ([_plan_box(ctx, f, f["Id"]) for f in foot] if foot
+                else [_archive_box(ctx, o) for o in ctx.role("portal_footing")])
+    grade = ctx.objects["site.grade_slab.001"]["geometry"]
+    conc = ctx.objects["site.concourse_slab.001"]["geometry"]
+    perim = ctx.objects["site.perimeter_footing.001"]["geometry"]
+    stage = ctx.objects["stage.stage_base.001"]["geometry"]
+    entrance = ctx.objects[ENTRANCE_COLUMN]["geometry"]
+    podium = [_archive_box(ctx, o) for o in ctx.role("podium_gallery")]
+    for p in podium:
+        p["z0"] = 0.0      # s4: each podium gallery's floor is at the street
+    return dict(
+        pads=pads, risers=risers, footings=footings, podium=podium,
+        foundations=[_archive_box(ctx, o) for o in ctx.role("tower_foundation")],
+        columns=[_archive_box(ctx, o) for o in ctx.role("perimeter_column")],
+        lift=_archive_box(ctx, ctx.objects["stage.access_lift.001"]),
+        slab_under=ctx.z(grade["z_min"]), slab_top=ctx.z(grade["z_max"]), disc_r=ctx.studs(conc["outer_radius_m"]),
+        concourse_top=ctx.z(conc["z_max"]),
+        perim=dict(r0=ctx.studs(perim["inner_radius_m"]), r1=ctx.studs(perim["outer_radius_m"]),
+                   z0=ctx.z(perim["z_min"]), z1=ctx.z(perim["z_max"])),
+        deck_top=ctx.z(stage["z_max"]), deck_under=ctx.z(stage["z_max"] - S2_DECK_SLAB_M),
+        head_r=ctx.studs(S2_HEAD_R_M), band=(ctx.studs(S2_BAND_M[0]), ctx.studs(S2_BAND_M[1])),
+        stair_angles=S2_STAIR_ANGLES, arc_max=S2_ARC_DEG,
+        threshold=ctx.studs(math.hypot(*entrance["center"][:2]) - entrance["size"][0] / 2),
+        podium_r=(ctx.studs(S4_HEAD_R_M[0]), ctx.studs(S4_HEAD_R_M[1])),
+        street=ctx.z(0.0),     # archive grade (0 m) is the street: the yard, the podium floors
+    )
+
+
+def _riser_fallback(ctx, pads):
+    """s3's riser boxes when its table isn't in ctx: seoul_production.riser_boxes(ctx) when that file is here, else
+    the archive shaft at the middle of the pad face its cable route leaves through (the 1.9 m along the route)."""
+    path = HERE / "seoul_production.py"
+    if path.exists():
+        mod = runpy.run_path(str(path), run_name="notmain")
+        if "riser_boxes" in mod:
+            return [_plan_box(ctx, r, r["Id"]) for r in mod["riser_boxes"](ctx)]
+    out = []
+    for pad, shaft, route in zip(pads, ctx.role("production_shaft"), ctx.role("buried_cable_route")):
+        pts = route["geometry"]["points_m"]
+        head = heading(pts[0], pts[-1])
+        k = max(range(4), key=lambda i: math.cos(math.radians(pad["yaw"] + 90 * i - head)))
+        normal = pad["yaw"] + 90 * k
+        half = (pad["w"] if k % 2 == 0 else pad["d"]) / 2
+        g = shaft["geometry"]
+        depth, across = ctx.studs(g["size"][1]), ctx.studs(g["size"][0])
+        z0 = ctx.z(g["center"][2] - g["size"][2] / 2)
+        out.append(dict(id=shaft["id"], c=at(pad["c"], normal, half - depth / 2, 0), yaw=normal, w=depth, d=across,
+                        z0=z0, z1=z0 + ctx.studs(g["size"][2])))
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------- the layout
+class Layout:
+    """The section's elements in the local frame as they are built up; export() turns them into plan records."""
+
+    def __init__(self, ctx, O, H):
+        self.ctx, self.O, self.H = ctx, O, H
+        tunnel = ctx.objects["basement.service_tunnel_wall.001"]["geometry"]
+        route = ctx.objects["basement.underground_route.001"]["geometry"]
+        # walls: a corridor's are the archive tunnel wall's section (the corridor module builds them so); a room's,
+        # a stair well's and a lift shaft's are the kit's WALL_T
+        self.WT = ctx.studs(tunnel["section_width_m"])
+        self.RWT = WALL_T
+        # a gallery's clear width: the archive's, between its walls centred on the route's edges
+        self.GW = ctx.studs(route["width_m"] - tunnel["section_width_m"])
+        self.rooms, self.corridors, self.stairs, self.lifts, self.risers = [], [], [], [], []
+        self.patches = []      # floor through a wall: (poly, level, space a, space b, class)
+        self.heads, self.solids, self.obstacles, self.floors = [], [], [], []
+        self.arrivals, self.targets, self.spots = [], [], []
+        self.footing, self.lintels, self.columns, self.retaining, self.sumps, self.drains = [], [], [], [], [], []
+        self.notes, self.gallery, self.l2, self.lobby_end = [], {}, {}, {}
+        self.walk_skip, self.junctions = set(), {}
+        self.pit = self.hub = self.dock = self.spiral = None
+
+
+def level_table(ctx, O):
+    """The level stack: L1's and L2's finished floors (answer 11); my roof slab's top at the lower of s2's slab
+    underside and the district plate's; each ceiling lining (FINISH_T) right under its roof slab, as the kit's
+    room_shell builds it (the services hang under the lining on its grid); L2's roof slab under L1's floor slab."""
+    cslab = ctx.studs(ctx.objects["basement.service_tunnel_floor.001"]["geometry"]["section_height_m"])
+    t = dict(L1=ctx.z(L1_M), L2=ctx.z(L2_M), RoofTop=min(O["slab_under"], PLATE_UNDER), CorridorSlab=cslab,
+             RoomSlab=SLAB_T)
+    t["L1Slab"] = t["L1"] - FINISH_T - max(cslab, SLAB_T)       # the lowest L1 floor slab's underside
+    t["L2RoofTop"] = t["L1Slab"]
+    t["L2Slab"] = t["L2"] - FINISH_T - max(cslab, SLAB_T)
+    for lv, top in (("1", t["RoofTop"]), ("2", t["L2RoofTop"])):
+        z = t["L" + lv]
+        t["H" + lv] = top - cslab - FINISH_T - z               # a corridor's floor to lining (its roof the thicker)
+        t["H" + lv + "Room"] = top - SLAB_T - FINISH_T - z     # a room's (the kit's roof slab)
+    t["L1Ceiling"] = t["L1"] + t["H1"]
+    t["L2Ceiling"] = t["L2"] + t["H2"]
+    t["RoofUnder"] = t["RoofTop"] - cslab
+    t["L2RoofUnder"] = t["L2RoofTop"] - cslab
+    return t
+
+
+def level_z(L, level):
+    H = L.H
+    return {"L1": (H["L1Slab"], H["RoofTop"], H["L1"], H["H1"]),
+            "L2": (H["L2Slab"], H["L2RoofTop"], H["L2"], H["H2"])}[level]
+
+
+# ---- rooms, corridors, doors ----------------------------------------------------------------------------------------
+def corridor(L, name, a, b, width, level, cls, kind="corridor"):
+    c = dict(name=name, kind=kind, cls=cls, level=level, a=a, b=b, width=width, openings=[], yaw=heading(a, b))
+    L.corridors.append(c)
+    return c
+
+
+def room(L, name, kind, level, c, yaw, w, d, omit=(), cls="aisle"):
+    r = dict(name=name, kind=kind, level=level, c=c, yaw=yaw, w=w, d=d, doors=[], omit=list(omit), cls=cls)
+    L.rooms.append(r)
+    return r
+
+
+def side_point(r, side, s):
+    w, d = r["w"], r["d"]
+    u, v = {"u-": (-w / 2, s), "u+": (w / 2, s), "v-": (s, -d / 2), "v+": (s, d / 2)}[side]
+    return at(r["c"], r["yaw"], u, v)
+
+
+def side_yaw(r, side):
+    return r["yaw"] + {"u-": 180, "u+": 0, "v-": -90, "v+": 90}[side]
+
+
+def open_corridor(cor, p, width, to, height=DOOR_H):
+    """An opening in corridor cor's wall at p: a side wall (L or R) or an end (A at a, B at b)."""
+    s, t = project(p, cor["a"], cor["yaw"])
+    length = math.dist(cor["a"], cor["b"])
+    if abs(t) < cor["width"] / 2 - 1e-6:
+        side = "A" if s < length / 2 else "B"
+    else:
+        side = "L" if t > 0 else "R"
+    cor["openings"].append(dict(side=side, s=s, width=width, height=height, to=to))
+
+
+def patch(L, p, yaw, width, depth, level, a, b, cls="aisle"):
+    """Floor through a wall: a rect at p, depth along yaw (reaching a grid step into both sides), width across."""
+    L.patches.append((rect_poly(p, yaw, depth + 4 * GRID, width), level, a, b, cls))
+
+
+def door_to_corridor(L, r, side, s, width, cor, depth=None):
+    r["doors"].append(dict(side=side, s=s, width=width, to=cor["name"]))
+    p = side_point(r, side, s)
+    open_corridor(cor, p, width, r["name"])
+    L.targets.append((f"{r['name']} door", at(p, side_yaw(r, side), -AISLE / 2 - GRID, 0), r["level"], "aisle"))
+    patch(L, p, side_yaw(r, side), width, 2 * L.WT if depth is None else depth, r["level"], r["name"], cor["name"])
+
+
+def room_on(L, cor, side, s0, length, depth, name, kind, door_w=BOH, door_s=None, level=None, gap=0.0):
+    """A room beside corridor cor: side +1 left / -1 right of a->b, along s0..s0+length from a, `depth` out from the
+    corridor's wall (and `gap` beyond it). Its corridor side is v-: omitted (the corridor's wall) when gap is 0."""
+    t_face = cor["width"] / 2 + L.WT + gap
+    mid = s0 + length / 2
+    o = cor.get("o", cor["a"])
+    c = at(o, cor["yaw"], mid, side * (t_face + depth / 2))
+    yaw = cor["yaw"] if side > 0 else cor["yaw"] + 180
+    r = room(L, name, kind, level or cor["level"], c, yaw, length, depth, omit=("v-",) if gap == 0 else ())
+    r["on"] = cor["name"]
+    if door_w:
+        off = 0.0 if door_s is None else door_s - mid
+        door_to_corridor(L, r, "v-", off if side > 0 else -off, door_w, cor,
+                         depth=(2 * L.WT + 2 * gap) if gap else None)
+    return r
+
+
+def rpoly(r):
+    return rect_poly(r["c"], r["yaw"], r["w"], r["d"])
+
+
+def cpoly(c):
+    return seg_poly(c["a"], c["b"], c["width"])
+
+
+def chord_corridors(L, name, centre, radius, a0, a1, width, level, cls):
+    """An arc at `radius` from angle a0 to a1 as straight chords whose ends meet (each turning at most CHORD_DEG)."""
+    n = max(1, math.ceil(abs(a1 - a0) / CHORD_DEG))
+    pts = [add(centre, dirv(a0 + (a1 - a0) * k / n), radius) for k in range(n + 1)]
+    out = []
+    for k in range(n):
+        out.append(corridor(L, f"{name} chord {k + 1}", pts[k], pts[k + 1], width, level, cls, kind="arc"))
+        if k:
+            patch(L, pts[k], heading(pts[k - 1], pts[k + 1]), width, width / 4, level, out[-2]["name"],
+                  out[-1]["name"], cls)
+    return out
