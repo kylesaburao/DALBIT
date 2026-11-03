@@ -36,10 +36,12 @@ local TOPOLOGY: { Ring: Topology, Path: Topology, Surface: Topology, Volume: Top
 }
 ShowNames.Topology = table.freeze(TOPOLOGY)
 
--- a track section's label; Unknown is a section whose character the analysis can't tell
-export type SectionLabel = "intro" | "build" | "drop" | "breakdown" | "outro" | "unknown"
+-- a track section's label; Main is the track's ordinary running level between its events; Unknown is a section whose
+-- character the analysis can't tell
+export type SectionLabel = "intro" | "main" | "build" | "drop" | "breakdown" | "outro" | "unknown"
 local SECTION_LABEL: {
 	Intro: SectionLabel,
+	Main: SectionLabel,
 	Build: SectionLabel,
 	Drop: SectionLabel,
 	Breakdown: SectionLabel,
@@ -48,6 +50,7 @@ local SECTION_LABEL: {
 } =
 	{
 		Intro = "intro",
+		Main = "main",
 		Build = "build",
 		Drop = "drop",
 		Breakdown = "breakdown",
@@ -139,5 +142,8 @@ local REASON: {
 		WriterConflict = "writer_conflict",
 	}
 ShowNames.Reason = table.freeze(REASON)
+
+-- the contract's schema version: a Manifest's schemaVersion must equal it (docs/02: a breaking change raises it)
+ShowNames.SchemaVersion = 1
 
 return table.freeze(ShowNames)
