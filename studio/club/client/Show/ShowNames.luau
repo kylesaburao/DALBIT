@@ -1,9 +1,9 @@
 --!strict
 -- The show core's names (brief 41 items 1 and 15): every family, capability, topology, section label, curve, scene,
--- pattern, grouping, envelope, transition, set, recovery policy, layer operation and id, outcome reason and cue kind
--- the core compares, in frozen tables, with a string-union type beside each table. Each table is typed by its union, so
--- a value outside the union fails the type check, and a caller that writes ShowNames.Capability.Aim gets the singleton
--- type, not a bare string. ShowTypes re-exports the unions.
+-- pattern, grouping, envelope, transition, set, recovery policy, layer operation and id, outcome reason, cue kind and
+-- family extra the core compares, in frozen tables, with a string-union type beside each table. Each table is typed by
+-- its union, so a value outside the union fails the type check, and a caller that writes ShowNames.Capability.Aim gets
+-- the singleton type, not a bare string. ShowTypes re-exports the unions but Extra, which SceneExtras reads from here.
 -- Values are the portable contract's own strings (the archive's schemas, docs/detail-notes/show-control/archive/), so a
 -- manifest or score written for the reference reads unchanged. No Roblox API, no Kit and no ECLIPSE names; requires
 -- nothing.
@@ -345,6 +345,48 @@ local CUE_KIND: { Drop: CueKind, Burst: CueKind, Break: CueKind, Build: CueKind 
 	Build = "build",
 }
 ShowNames.CueKind = table.freeze(CUE_KIND)
+
+-- a family's shape value in SceneSpec.extras, the venue's to tune (SceneExtras reads and checks them; each family's
+-- header gives its own with their defaults and ranges). A spec's extras may name only its own pattern's
+export type Extra =
+	"tide_cycles"
+	| "tide_swell_floor"
+	| "tide_swell_periods"
+	| "tide_reversal_share"
+	| "pendulum_slot_lag"
+	| "spiral_floor_share"
+	| "spiral_radial_budget"
+	| "spiral_rotation"
+	| "breathing_inner_share"
+	| "radial_rotation"
+	| "march_shift_share"
+local EXTRA: {
+	TideCycles: Extra,
+	TideSwellFloor: Extra,
+	TideSwellPeriods: Extra,
+	TideReversalShare: Extra,
+	PendulumSlotLag: Extra,
+	SpiralFloorShare: Extra,
+	SpiralRadialBudget: Extra,
+	SpiralRotation: Extra,
+	BreathingInnerShare: Extra,
+	RadialRotation: Extra,
+	MarchShiftShare: Extra,
+} =
+	{
+		TideCycles = "tide_cycles",
+		TideSwellFloor = "tide_swell_floor",
+		TideSwellPeriods = "tide_swell_periods",
+		TideReversalShare = "tide_reversal_share",
+		PendulumSlotLag = "pendulum_slot_lag",
+		SpiralFloorShare = "spiral_floor_share",
+		SpiralRadialBudget = "spiral_radial_budget",
+		SpiralRotation = "spiral_rotation",
+		BreathingInnerShare = "breathing_inner_share",
+		RadialRotation = "radial_rotation",
+		MarchShiftShare = "march_shift_share",
+	}
+ShowNames.Extra = table.freeze(EXTRA)
 
 -- the length unit's name a Roblox venue's manifest states (Manifest.unit): the stud, whose size in metres the venue
 -- gives; shared so every venue's manifest builder names it from here, not from another venue's names
