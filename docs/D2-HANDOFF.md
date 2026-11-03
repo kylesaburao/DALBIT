@@ -16,18 +16,22 @@ TestPlace5 at 81f6bd4a, TestPlace6 at b1a3e0fb, TestPlace7 at c335db96.
 
 | Place | placeId | Rojo | Checkout (detached at) | Builder | Built there |
 |---|---|---|---|---|---|
+| TestPlace2 | 72231162201649 | 34873 | ../k-bbq-roblox-testplace2 (23f8246b, b3's old music logging; HttpEnabled false, no exception) | s5 | nothing yet; Below trials, then b3's below-street lift Play. First candidate merges 23f8246b (not an ancestor of seoul) |
+| TestPlace4 | 132261704591630 | 34876 | ../k-bbq-roblox-testplace4 (006b9152, b4's crowd branch) | s3 | nothing yet; production trials and the ladder re-trial. First candidate merges 006b9152 |
 | TestPlace3 | 115358272845375 | 34875 | ../k-bbq-roblox-testplace3 (e0ea379d, b3's old lifts work) | s4 | nothing yet; towers v2 trials (the user: "Use the new testplace handed to you for expediting tower v2") |
 | TestPlace5 | 87187194299516 | 34877 | ../k-bbq-roblox-testplace5 (seoul-s1 81f6bd4a) | s1 | district rebuilt (boulevard, Hanmadang-gil, plate cut), Site, Stadium, Production: 204,468 parts; build 4 adds the towers |
 | TestPlace6 | 108603495422362 | 34878 | ../k-bbq-roblox-testplace6 (s4-trial 5a91395b, fall height -2085) | s4 | the towers, iteration 1 with sky floors and storey: 41,115 parts |
 | TestPlace7 | 111075347620240 | 34879 | ../k-bbq-roblox-testplace7 (seoul-s3-trial c335db96, trial only) | s2 | Stadium plus Production with the stadium's AudioPlayer: 19,348 parts |
 
-The main director serves all four and alone moves their checkouts. Before asking for a move, d2 checks itself:
+The main director serves all six and alone moves their checkouts. Before asking for a move, d2 checks itself:
 the checkout HEAD is an ancestor of the sha, `git diff --name-status --diff-filter=DR <HEAD> <sha>` is empty over the
 whole tree, and no `*.project.json` changed (this caught s3's first TestPlace7 candidate, which would have deleted
 s2's files). TestPlace7's later moves must descend from c335db96. A trial needs only the seoul suites and
 `seoul_plan.py --check`; the full suite gates merges into `seoul`. Studio caches `require` in Edit, so builds run from
 a fresh clone of DalbitBuild and DalbitContext. d2 never touches a serve, MOONLIGHT or TestPlace to TestPlace4, never
 changes HttpEnabled, never saves. Every Play run is a new Sonnet `playtest`.
+
+**Pipelining (the user, 2026-11-02): "focus on pipelining to at least get implementation not blocked by play testing".** Every builder trials in its own place, runs each Play as a background Sonnet playtest, and never holds an implementer for a Play result. s4 wants a second place for the v2 lobby, terrace and sky-floor strand; the main director has none spare until brief 41 merges and is asking the user.
 
 **In flight at compaction:**
 - TestPlace5 is at 81f6bd4a (towers iteration 1 plus s1's SeoulShow API); s1 runs build 4 (expect about 245,000
