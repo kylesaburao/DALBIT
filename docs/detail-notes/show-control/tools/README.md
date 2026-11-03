@@ -50,3 +50,26 @@ byte-identical files. After a run, check the outputs from the repo root:
     luau studio/club/tests/show/trackdata.luau
     luau studio/club/tests/show/trackcodec.luau
     stylua --check studio/club/client/Show/TrackData.luau studio/club/tests/show/fixtures/trackkeys.luau
+
+## scene_specs.py
+
+Writes the scene catalogue's heads rows (brief 41 item 15) as `studio/club/tests/show/fixtures/scenespecs.luau`, so
+the scene families test against the catalogue's numbers. It reads `archive/examples/presets.json` in place as data
+(it runs none of the archive's code) and writes one row per preset, in the catalogue's order, with the SceneSpec
+fields the catalogue gives (`ShowTypes.SceneSpec`): pattern, grouping, periodBeats, envelope (heads.intensity_mode),
+floor (heads.base), peak, activeShare, entry, exit, durationBeats and rare. activeShare is brief 41 answer 17's: the
+catalogue's for REST, NOCTURNE and VOID, 1 for every other scene. The venue knobs (zoneId, spreadShare, groups,
+pulseEvery, pulseWidth, mirror) are the tests' own, added by `studio/club/tests/show/specs.luau`. The fixture is
+generated, never hand-edited, and two runs write byte-identical files. Run from the repo root:
+
+    python3 -I docs/detail-notes/show-control/tools/scene_specs.py
+    stylua --check studio/club/tests/show/fixtures/scenespecs.luau
+
+## The scene families (SceneSpec and PatternFamily)
+
+A scene's heads row is a `ShowTypes.SceneSpec`; `ShowConfig.specs` gives one per scene, and a listed scene with a spec
+runs its pattern's `PatternFamily` (`studio/club/client/Show/SceneTypes.luau`), registered in `Show/Scenes.luau`.
+ShowCore forms the scene's grouping once (`Show/Groupings.luau`), calls `family.prepare(scene)` once per show, and
+compiles each cue with `prepared.compile(cue, motionScale)` at full motion and at the calm share. The light is always
+`Show/Envelopes.luau`'s, by `spec.envelope`, over the active share's lit subset. Each family lives in its own
+`Show/<Name>Family.luau`, which returns its PatternFamily; `OrbitFamily` and `HoldFanFamily` adapt Orbit and Hammer.

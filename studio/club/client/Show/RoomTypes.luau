@@ -68,6 +68,78 @@ export type ArchFrame = { domainId: string, levels: { number }, accentShares: { 
 -- one wash light's intent: its colour role and mix in [0, 1]
 export type WashSample = { role: ColourRole, mix: number }
 
+-- the architecture fields' tuning (ArchFields), built by the adapter from its venue values and checked once by
+-- ArchFields.checkParams. Widths, shares, edges and coordinates are fractions in [0, 1] of a domain (a ring's cycle or a
+-- path's length) unless named otherwise; *Beats and *Every are beats.
+--   floor: the ambient level every field rests on and fades to (capped at the row's intensity);
+--   accentShare: the accent's share of a fully lit sample's colour (0 white or base, 1 the room's accent);
+--   fadeBeats: the ramp from and to the floor at the cue's edges (0: none);
+--   calmShare: the motion speed factor under reduced motion, Comfort.motionScale's calm share, in (0, 1];
+--   strobe: whether the strobes pulse at all; strobeBeats (> 0): one strobe pulse's length;
+--   lobeWidth (> 0): a moving lobe's width (counter_rotation, clockwork, broken_orbit, hold_release, phase_lock);
+--   cometTrail (> 0): broken_orbit's trail length behind its head;
+--   driftWidth (> 0), driftContrast: lunar_drift's broad lobe width, and the share of the level the lobe carries;
+--   auroraLobes (an integer >= 1), auroraWidth (> 0), auroraSpread: aurora's lobe count, width and the speed step
+--     between lobes;
+--   clockworkSteps (an integer >= 1), clockworkGlide (in (0, 1]), clockworkStrobe: steps a period, the share of a step
+--     spent moving, and whether each step pulses the strobes;
+--   alternateEvery (> 0), alternateWidth (in (0, alternateEvery]), alternateFlashes: beats per bank, a bank pulse's
+--     beats, and whether a bank switch is a flash the guard ranks (high contrast);
+--   gapShare, gapEvery (> 0): broken_orbit's share of samples dark, and the beats between new gap masks;
+--   barfillEdge (> 0): barfill's soft edge;
+--   eclipseWidth (> 0), eclipseDrift: eclipse's lit region width, and its drift in cycles a period;
+--   rippleSpeed (> 0), rippleWidth (> 0): radial_ripple's expansions a period and its ring width in radius;
+--   impactPeriods (> 0), impactDelay, impactDecay (> 0): concentric_impact's field periods between impacts, the beats
+--     the impact takes across the radius (>= 0 outward from radius 0, < 0 inward from radius 1; |impactDelay| below the
+--     impact interval) and its decay in beats;
+--   sparkleDensity, emberEvery (> 0), emberStagger, emberAttack (> 0), emberDecay (> 0): falling_embers' share of
+--     samples lit a slot, the slot length, the share of a slot the start falls along the domain, and each ember's
+--     rise and decay;
+--   lockPhase: phase_lock's phase in cycles from the primary formation, written by the adapter each frame (nil: the
+--     beat grid's own phase, beat / periodBeats);
+--   holdAnchor (>= 0), holdBeats (>= 0): hold_release's freeze, holdAnchor beats after the cue's start, for holdBeats;
+--   washAccentEnergy: the room energy at or above which the wash shows the accent.
+export type ArchParams = {
+	floor: number,
+	accentShare: number,
+	fadeBeats: number,
+	calmShare: number,
+	strobe: boolean,
+	strobeBeats: number,
+	lobeWidth: number,
+	cometTrail: number,
+	driftWidth: number,
+	driftContrast: number,
+	auroraLobes: number,
+	auroraWidth: number,
+	auroraSpread: number,
+	clockworkSteps: number,
+	clockworkGlide: number,
+	clockworkStrobe: boolean,
+	alternateEvery: number,
+	alternateWidth: number,
+	alternateFlashes: boolean,
+	gapShare: number,
+	gapEvery: number,
+	barfillEdge: number,
+	eclipseWidth: number,
+	eclipseDrift: number,
+	rippleSpeed: number,
+	rippleWidth: number,
+	impactPeriods: number,
+	impactDelay: number,
+	impactDecay: number,
+	sparkleDensity: number,
+	emberEvery: number,
+	emberStagger: number,
+	emberAttack: number,
+	emberDecay: number,
+	lockPhase: number?,
+	holdAnchor: number,
+	holdBeats: number,
+	washAccentEnergy: number,
+}
+
 -- one atmosphere zone: its weight in the room's density and its bias on the zone's own density
 export type AtmosphereZone = { id: string, weight: number, bias: number }
 
@@ -128,6 +200,36 @@ export type RoomEvent = {
 	intensity: number,
 	seed: number,
 }
+
+-- one peak of the semantic stream, as the composer passes it to RoomEvents: its song time, beat number, energy in
+-- [0, 1], whether its cue marks it a peak (major), and whether it is the track's one selected peak
+export type PeakMark = { time: number, beat: number, energy: number, major: boolean, selected: boolean }
+
+-- each event family's emitter ids, in the venue's left-to-right order (a family absent or empty has no renderer)
+export type EventEmitters = { [EventFamily]: { string } }
+
+-- how a burst steps over its family's emitters: left to right one at a time, mirrored pairs from both ends inward, or
+-- all at once (the values are RoomEvents.Sequence's)
+export type EventSequence = "left_right" | "mirrored" | "all_at_once"
+
+-- one event family's scarcity and look: cooldown seconds between two of its bursts, cap bursts per song, the
+-- sequences a burst may take (a keyed choice picks one), stagger seconds between a sequence's steps, each event's
+-- duration in seconds, the intensity floor the peak's energy scales up from (to 1), the seconds an event may still
+-- fire late, whether its events are flashes for the aggregate flash guard, and their onsets' priority
+export type EventFamilyParams = {
+	cooldown: number,
+	cap: number,
+	sequences: { EventSequence },
+	stagger: number,
+	duration: number,
+	minIntensity: number,
+	maxLate: number,
+	flash: boolean,
+	priority: number,
+}
+
+-- every event-row family's params (jets, confetti and sparks each need an entry)
+export type EventParams = { [EventFamily]: EventFamilyParams }
 
 -- a family's intended flash onset at a song time, before the flash guard ranks it
 export type Onset = { id: string, time: number, priority: number }
