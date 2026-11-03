@@ -102,7 +102,9 @@ local function depart(b: Body, at: Vector3, mine: number, done: () -> ())
 		return b.busy and npc.model.Parent ~= nil
 	end)
 	Spots.release(npc)
+	b.busy = true
 	NpcWalk.walkTo(npc, at, C.SpotReach)
+	b.busy = false
 	if b.walks == mine and not b.retired then
 		done()
 	end

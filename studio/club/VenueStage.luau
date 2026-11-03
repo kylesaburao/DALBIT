@@ -45,10 +45,12 @@ type Point = VenueRun.Point
 type Look = VenueLooks.Look
 type Npc = { [string]: any } -- NpcBody's record, loose as ClubLifeState's Npc is
 type Warner = VenueSignals.Warner
+-- a venue entry's Djs as the stage reads them
+type DjsEntry = VenueRun.DjsEntry & { Runner: boolean?, Cast: VenueRun.CastNames? }
 -- the parts of a Kit.ShowVenues entry the stage reads (an entry other than ECLIPSE's names all of them)
 export type Entry = Venue.Entry & {
 	Crowd: VenueRun.CrowdEntry & { Runner: boolean?, Looks: string? },
-	Djs: VenueRun.DjsEntry & { Runner: boolean?, Cast: VenueRun.CastNames? },
+	Djs: DjsEntry?,
 	Geometry: { Plan: string, Path: { string }, Base: { string }? }?,
 }
 -- one venue's running parts
@@ -158,9 +160,14 @@ local function crowdAdapter(st: Stage, looks: { Look }): VenueCrowd.Adapter
 			local mine = npc.walks
 			task.spawn(function()
 				waitIn(npc)
+				if npc.retired == true then
+					return
+				end
 				NpcBody.setAction(npc, nil)
+				npc.walking = true
 				NpcWalk.walkTo(npc, world(point), C.SpotReach)
-				if npc.walks ~= mine or npc.model.Parent == nil then
+				npc.walking = false
+				if npc.walks ~= mine or npc.model.Parent == nil or npc.retired == true then
 					return
 				end
 				if mine == 1 then
@@ -170,7 +177,15 @@ local function crowdAdapter(st: Stage, looks: { Look }): VenueCrowd.Adapter
 			end)
 		end,
 		retire = function(body: VenueCrowd.Body)
-			(body :: Npc).model:Destroy()
+			local npc = body :: Npc
+			npc.retired = true
+			task.spawn(function()
+				-- a walk under way ends first: its body is never destroyed under it
+				while npc.walking == true do
+					task.wait(C.Tick)
+				end
+				npc.model:Destroy()
+			end)
 		end,
 		look = function(arrival: number): number
 			return arrival
@@ -326,9 +341,9 @@ local function djAdapters(st: Stage, onTrack, onDrop): VenueDjs.Adapters<Look, N
 	}
 end
 
-local function startDjs(st: Stage, dalbit: Instance, looks: { Look })
+local function startDjs(st: Stage, dalbit: Instance, looks: { Look }, djs: DjsEntry)
 	local entry = st.entry
-	local names = entry.Djs.Cast
+	local names = djs.Cast
 	if names == nil then
 		st.warn(REASON.NoDjs, entry.Id)
 		return
@@ -343,7 +358,7 @@ local function startDjs(st: Stage, dalbit: Instance, looks: { Look })
 	end
 	local data, why = VenueRun.djs({
 		id = entry.Id,
-		djs = entry.Djs,
+		djs = djs,
 		geometry = st.geometry,
 		cast = cast,
 		lists = st.venue.lists,
@@ -455,10 +470,13 @@ function VenueStage.start(owner: Script, entry: Entry)
 			startCrowd(st, looks)
 		end
 	end
-	if entry.Djs.Runner == true then
+	local djs = entry.Djs
+	if djs == nil then
+		warner(REASON.NoDjs, entry.Id)
+	elseif djs.Runner == true then
 		local looks = VenueLooks.list(folder, looksName, N.LookList.Djs, warner)
 		if looks ~= nil then
-			startDjs(st, workspace:WaitForChild(N.Inst.Dalbit), looks)
+			startDjs(st, workspace:WaitForChild(N.Inst.Dalbit), looks, djs)
 		end
 	end
 end
