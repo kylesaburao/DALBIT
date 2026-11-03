@@ -35,6 +35,7 @@ local Plan = require("../DalbitShared/Plan")
 local Scope = require("../DalbitShared/Scope")
 local ShowTypes = require("./Show/ShowTypes")
 local TrackData = require("./Show/TrackData")
+local BeatMap = require("./Show/BeatMap")
 local EclipseManifest = require("./EclipseManifest")
 local EclipseShow = require("./EclipseShow")
 local Stats = require("./EclipseShadowStats")
@@ -219,7 +220,9 @@ local function onRender(dt: number)
 		return
 	end
 	local pos = music.TimePosition
-	local bpm = Kit.ClubLife.Tempo[track]
+	local given = Kit.ClubLife.Tempo[track]
+	local logged = TrackData[track]
+	local bpm = if given ~= nil then given elseif logged ~= nil then BeatMap.meanBpm(logged) else nil
 	local gap = if bpm ~= nil then SECONDS_PER_MINUTE / bpm else 0
 	if track ~= lastTrack or Stats.jumped(pos, lastPos, dt, music.PlaybackSpeed, gap) then
 		Stats.forget(stats)

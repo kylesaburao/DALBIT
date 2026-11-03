@@ -1,0 +1,499 @@
+{
+  "project": "Seoul 2100 — The Convergence",
+  "edition": "whole-conversation-plus-Claude-implementation-v3",
+  "generated_utc": "2026-11-03T02:19:24.967248+00:00",
+  "description": "Complete context preservation: discussion chronology, source prompts, full Claude Roblox implementation brief, authoritative architectural scene and renders, and archived development history.",
+  "file_count_excluding_manifest_and_checksums": 98,
+  "files": [
+    {
+      "path": "CLAUDE_ROBLOX_IMPLEMENTATION.md",
+      "bytes": 37445,
+      "sha256": "b37175c38987fa15912ffcd68f4092bd79a8725beb5fac025f4ff0876e39979a"
+    },
+    {
+      "path": "DISCUSSION.md",
+      "bytes": 14153,
+      "sha256": "4601816e4765856ed051f1eaab054f0625f31d11ecd7a03e77ced67ec02ffd46"
+    },
+    {
+      "path": "MAIN.md",
+      "bytes": 29262,
+      "sha256": "bacc8bdc57c0cd8ebd86f0597342e052dd383f39dee7f37f73ef6eaa2dc99acf"
+    },
+    {
+      "path": "README.md",
+      "bytes": 5283,
+      "sha256": "9dcf4d3bf6cb50d4534a22ee41ae1eb7d15e7c457927547263c09cbfac1dc267"
+    },
+    {
+      "path": "START_HERE.md",
+      "bytes": 2886,
+      "sha256": "defbb6e7fdc6cc7f2b330daf7657ec9e46a51ef7af53dfb61639ceb76705e84b"
+    },
+    {
+      "path": "conversation/DECISION_LOG.md",
+      "bytes": 7106,
+      "sha256": "eb0a683007485f5eea057f6bdf6233db0e80c9ce9eda47465e5fe1442cd28d3a"
+    },
+    {
+      "path": "conversation/DISCUSSION_RECORD.md",
+      "bytes": 14153,
+      "sha256": "4601816e4765856ed051f1eaab054f0625f31d11ecd7a03e77ced67ec02ffd46"
+    },
+    {
+      "path": "conversation/EARLY_CONCEPT_AND_SUPERSEDED_IDEAS.md",
+      "bytes": 3502,
+      "sha256": "65ad4a075e21cad5831545da01c78864817219e7958bffbadee9b54b3f5c0882"
+    },
+    {
+      "path": "docs/LLM_START_HERE.md",
+      "bytes": 1432,
+      "sha256": "5b540c73b4f2dbadba4607461a98568fa7ee363b709a1ff3a49dfdbc683c2a23"
+    },
+    {
+      "path": "docs/ORIGINAL_RENDER_MANIFEST.json",
+      "bytes": 2773,
+      "sha256": "70e5e90c64fb335949a801ed33a4a1640a2c77c3a5d3b2dafdaf934451e96d94"
+    },
+    {
+      "path": "docs/RECONSTRUCTION_FOR_LLM.md",
+      "bytes": 3295,
+      "sha256": "6c8acfcbdd3cd1cd203f570bf629249de153acd95e6e9bd5fc772f6cd764591a"
+    },
+    {
+      "path": "docs/RENDERER_README.md",
+      "bytes": 6281,
+      "sha256": "13079a59be90df4f620f8c6fc69993a95fbc6b48710077e0fe32a10bb701c6e3"
+    },
+    {
+      "path": "geometry/chunks/basement.ndjson",
+      "bytes": 9637,
+      "sha256": "6801e0dfe1cedf0192f3ecf929d5ddda0ea8c74708729d7386f7202aa334e79a"
+    },
+    {
+      "path": "geometry/chunks/experience.ndjson",
+      "bytes": 12933,
+      "sha256": "0cffdd34fc6b71d712304843f82cd7a5c96ea5cd9708be6ca81d449baf4e5000"
+    },
+    {
+      "path": "geometry/chunks/operations.ndjson",
+      "bytes": 10643,
+      "sha256": "8d2bdf2a5b297fc8095cc4d30c3735bc6162c09df3981cc4b94079a365d8c12c"
+    },
+    {
+      "path": "geometry/chunks/production.ndjson",
+      "bytes": 431973,
+      "sha256": "883e3cd9b14a6c149a20dbac0a372eb3f9d9975190ee21f80e7498eb8c033e36"
+    },
+    {
+      "path": "geometry/chunks/rigging.ndjson",
+      "bytes": 92976,
+      "sha256": "031ea31cacd113e1cecc23c7ca4cf6b616ca8ab4dbb268a2e043aa3d0797879c"
+    },
+    {
+      "path": "geometry/chunks/site.ndjson",
+      "bytes": 1214,
+      "sha256": "e914c0c93df9d5f7989d126c13211c20922a40d3fe940dc300d7fc8bea6bee4d"
+    },
+    {
+      "path": "geometry/chunks/skyscrapers.ndjson",
+      "bytes": 46784,
+      "sha256": "48cf6c3f78c920239cf1cfce59372fd7fe0a2a0a67722e85a9eaf4b909fb30c3"
+    },
+    {
+      "path": "geometry/chunks/stadium.ndjson",
+      "bytes": 36090,
+      "sha256": "bf752e5643972631a81d4e34cc7f8ce29f236c8a42cc2862def5b9fb04462a2b"
+    },
+    {
+      "path": "geometry/chunks/stage.ndjson",
+      "bytes": 9160,
+      "sha256": "b9cf216dba248a0f91ae7db8d59aa084119d5eb1a801e062bfe6405805b50064"
+    },
+    {
+      "path": "geometry/scene.glb",
+      "bytes": 691844,
+      "sha256": "8084a6c8068a4656a636488eef4d8a0145bdffbd47431343afbae9a5cab67200"
+    },
+    {
+      "path": "geometry/scene.json",
+      "bytes": 1203848,
+      "sha256": "3ddb76811a4824524e8a8e64ad3924845276939f3961fdc7c0bc379fb67dceb8"
+    },
+    {
+      "path": "geometry/scene.mtl",
+      "bytes": 1353,
+      "sha256": "66ddf423ccc8b123baeec35577aac687f54083457bbf3a822e41deb836565574"
+    },
+    {
+      "path": "geometry/scene.ndjson",
+      "bytes": 651410,
+      "sha256": "29658e74b3eec2aff19534e0f123f049bbac0b8fdfbf9abe30e63b27ea360593"
+    },
+    {
+      "path": "geometry/scene.obj",
+      "bytes": 1166559,
+      "sha256": "d537825672c9d1d4e7dcbd53ca40eb2f702dfe3c05b50afc48928b6e49b99138"
+    },
+    {
+      "path": "geometry/scene.schema.json",
+      "bytes": 13026,
+      "sha256": "2d27327b3d30a89420ed34490aeb3a4b2c211ac228156db3958f0f920a1eb308"
+    },
+    {
+      "path": "geometry/scene_index.json",
+      "bytes": 6075,
+      "sha256": "973fbdfb31e76e9d6aa28f761df2b9ddc520dd4d077cc39f7e42e2e6569e1b85"
+    },
+    {
+      "path": "handoff/CLAUDE_ROBLOX_IMPLEMENTATION.md",
+      "bytes": 37445,
+      "sha256": "b37175c38987fa15912ffcd68f4092bd79a8725beb5fac025f4ff0876e39979a"
+    },
+    {
+      "path": "handoff/START_HERE.md",
+      "bytes": 2886,
+      "sha256": "defbb6e7fdc6cc7f2b330daf7657ec9e46a51ef7af53dfb61639ceb76705e84b"
+    },
+    {
+      "path": "history/README.md",
+      "bytes": 1779,
+      "sha256": "c3ae181eb284794d80be1bbe82292f1cb2016b5f5135d8768a794b0646125a32"
+    },
+    {
+      "path": "history/development_scripts/_assemble_seoul_package.py",
+      "bytes": 10972,
+      "sha256": "9c21dd5a84712ff73254c4fe9ad5c637783e33eb787786e83701aca647a6101e"
+    },
+    {
+      "path": "history/development_scripts/ground_revision.py",
+      "bytes": 46004,
+      "sha256": "ba17e76235ee0522696175fe5d1a21dfeac1d5e778ea678dea018e102999c5aa"
+    },
+    {
+      "path": "history/development_scripts/ground_revision_stages.py",
+      "bytes": 26188,
+      "sha256": "07441efbc316658a9ab7289fae9ee6b5c3e848a61f6b02f1a7575591ed2aa342"
+    },
+    {
+      "path": "history/development_scripts/seoul_2100_render.py",
+      "bytes": 36445,
+      "sha256": "dc296cfb86d71c3e7dec93aa8ed7622cb8b27c99a2b9eb397e2283f5cb2f1e9e"
+    },
+    {
+      "path": "history/development_scripts/seoul_bundle_assemble.py",
+      "bytes": 10791,
+      "sha256": "3bb323ab900a8eafdb7ab0c14de30890b9543136311af16bee42037e49345c4a"
+    },
+    {
+      "path": "history/earlier_prompt_bodies/01.md",
+      "bytes": 6980,
+      "sha256": "9d28382eabbabb745e0e4eaa66dc0010f4818f1e222a827c2e615886e0225afe"
+    },
+    {
+      "path": "history/earlier_prompt_bodies/02.md",
+      "bytes": 5898,
+      "sha256": "76f1c36082400af722b7bc25a709186f5d20875bdd3452de78101e3452aef413"
+    },
+    {
+      "path": "history/earlier_prompt_bodies/03.md",
+      "bytes": 6403,
+      "sha256": "979a147e8db8d42da0f724294e9151e0a01f30c529925289e8bacbaa7b2c8ef4"
+    },
+    {
+      "path": "history/earlier_prompt_bodies/04.md",
+      "bytes": 6797,
+      "sha256": "a4b9dfee1037baf2a38495088414e7925b98f2289bb5ee730a37f4739e2fa9e2"
+    },
+    {
+      "path": "history/earlier_prompt_bodies/05.md",
+      "bytes": 7719,
+      "sha256": "7c8e7ae93ea6ae529b64cb3f222f12f647e84fbeeb8cab01575359f8d544bd62"
+    },
+    {
+      "path": "history/earlier_prompt_bodies/06.md",
+      "bytes": 6765,
+      "sha256": "965353d5ac7a6569b1d2e3b3c0de8ff5ed9fb06ea763c4789bf6a15cb3021f77"
+    },
+    {
+      "path": "history/earlier_prompt_bodies/07.md",
+      "bytes": 7192,
+      "sha256": "506befb25420a1e4126b89d81d5c8d5720cb7ae97be58e672634c7fdbe4699b5"
+    },
+    {
+      "path": "history/earlier_prompt_bodies/08.md",
+      "bytes": 7105,
+      "sha256": "c79e9fb94a5d1132ae1a4215b76094fd19b8a090715e06196f4dcd3ecce4efd5"
+    },
+    {
+      "path": "history/earlier_prompt_bodies/09.md",
+      "bytes": 7540,
+      "sha256": "5d40c7cd20a78b59a08d1075897aaa83981f8be43c15c168d5c8b38980ee0cdf"
+    },
+    {
+      "path": "history/earlier_prompt_bodies/10.md",
+      "bytes": 7916,
+      "sha256": "d5498d6706e15e355e0e75a0841836e461ed13b1d7f022131091c7fec3042723"
+    },
+    {
+      "path": "history/earlier_prompt_bodies/11.md",
+      "bytes": 8440,
+      "sha256": "fad049987aefea327b785b19f7f7f3bcaf3fb66484fbbc9161b596d64d5146af"
+    },
+    {
+      "path": "history/original_technical_manifest.json",
+      "bytes": 10189,
+      "sha256": "9ada2def98cf4b39c3d4972aa0ba62499587e73376cc7d9017887f39aabcc0b7"
+    },
+    {
+      "path": "history/original_technical_sha256.txt",
+      "bytes": 5954,
+      "sha256": "9878b5aaff7163b7538ab10072c761ac55d0579c1811a7fa12e4f5f56c1befb9"
+    },
+    {
+      "path": "history/previous_deliverables/Seoul_2100_All_11_Generated_Images.zip",
+      "bytes": 16907026,
+      "sha256": "30d006b820d2fd1dc17fdc075cadac4f577b8b7e863e3dd4b0da1a764583d7d7"
+    },
+    {
+      "path": "history/previous_deliverables/Seoul_2100_Complete_Technical_Archive_PreConversation.zip",
+      "bytes": 14034910,
+      "sha256": "e54d278840d220fc02c08a059f831c0eca8dc800a93c4cc944ac28ea2815db45"
+    },
+    {
+      "path": "history/previous_deliverables/Seoul_2100_Refined_3D_Reconstruction_Package.zip",
+      "bytes": 5630790,
+      "sha256": "22259d4135b90b346c41a271eebb44aa6bdc1de9aeb8a483762d6808f9693b37"
+    },
+    {
+      "path": "history/previous_deliverables/Seoul_2100_Stadium_Architectural_Image_Prompts.zip",
+      "bytes": 8336611,
+      "sha256": "1a388ea291d1638c7260f9cf9b7caee069af54c16a0fe1ddc4005673b6f2b802"
+    },
+    {
+      "path": "history/raw_image_generation_attempts/a_comprehensive_highly_detailed_architectural_des.png",
+      "bytes": 3207640,
+      "sha256": "7a2f05ed5740e05b642ed2e2b28d90f19d3c15303cc54cd4e11082d8e60b9531"
+    },
+    {
+      "path": "history/raw_image_generation_attempts/a_highly_detailed_cinematic_architectural_design.png",
+      "bytes": 3098843,
+      "sha256": "dea0a3371d4f4324298e539f1cfd8e33804691578bebbfce41f0db1900b8f960"
+    },
+    {
+      "path": "history/raw_image_generation_attempts/a_highly_detailed_cinematic_professional_archite.png",
+      "bytes": 3186344,
+      "sha256": "86e23f9cca3abea1199362b549bbe1e44107ec6e95ec6e43ca3fa8e7d9d5e985"
+    },
+    {
+      "path": "history/raw_image_generation_attempts/a_highly_detailed_professional_architectural_pres.png",
+      "bytes": 3076532,
+      "sha256": "9d4f0738b9149622d89b8d41c5a1adffa3e95c95ca8784fdf211b4f388e25f96"
+    },
+    {
+      "path": "history/raw_image_generation_attempts/a_highly_detailed_ultra_realistic_architectural_d.png",
+      "bytes": 3073099,
+      "sha256": "15812e668d567eb0e24a0f7d4168336797133080b428d1bd52f4e770bb2eb573"
+    },
+    {
+      "path": "history/raw_image_generation_attempts/a_large_ultra_detailed_architectural_presentation.png",
+      "bytes": 2873453,
+      "sha256": "a4b7c465189f2a7a03a9d0d16bd6cc207a5d0d73367c7522f9acbfb6044e85c8"
+    },
+    {
+      "path": "history/raw_image_generation_attempts/a_single_composite_image_board_an_elaborate_ultr.png",
+      "bytes": 3100657,
+      "sha256": "176b26a9219a3ce822a1a70b50a11247539b3a5e7e05f3bfeb9165dd5560b8be"
+    },
+    {
+      "path": "history/raw_image_generation_attempts/a_single_large_composite_architectural_design_boar.png",
+      "bytes": 3162044,
+      "sha256": "03b5295776fd2fc081fa13fca8f594dbdb981df91f683bb609611fcd0f839216"
+    },
+    {
+      "path": "prompts/01_stadium_master_plan.md",
+      "bytes": 36768,
+      "sha256": "aed847d29c86116bf5500f007a88b6f48c4c6501d431ff079072d777eb6569a3"
+    },
+    {
+      "path": "prompts/02_circular_dj_platform.md",
+      "bytes": 36379,
+      "sha256": "3a7acc4b29734c26cfee56c2a8d5b0041bb43118469593048add45983233f109"
+    },
+    {
+      "path": "prompts/03_permanent_production_tower.md",
+      "bytes": 37044,
+      "sha256": "1944e5a03014c1cc321fc5cc73d5d280a14d37f4420c7a99b6fd3a70e8f11847"
+    },
+    {
+      "path": "prompts/04_overhead_rigging_plan.md",
+      "bytes": 37575,
+      "sha256": "0ece4487d47f4827b2ef077c09531ecd2ad251214ee3bd697e9119f400b88b8c"
+    },
+    {
+      "path": "prompts/05_stadium_structural_section.md",
+      "bytes": 38653,
+      "sha256": "0b38fe0d6af3918a23cb7f44d0027e1f9de1d118ec460638bb259d3370e345b0"
+    },
+    {
+      "path": "prompts/06_exploded_engineering_axonometric.md",
+      "bytes": 37866,
+      "sha256": "da8edfe62c7268509dc6def10b0a58986d83fef24fee543551c0828041744dd0"
+    },
+    {
+      "path": "prompts/07_show_systems_coverage.md",
+      "bytes": 38464,
+      "sha256": "9da7bb432458ed2e49edcaa0bc2e47ba2f7e7252e8f5f54fd369a8af4feed6dc"
+    },
+    {
+      "path": "prompts/08_circulation_and_services.md",
+      "bytes": 38538,
+      "sha256": "af861c9495512ec34fed659d282130bcfcac97ec7e87b86e8dbca9e6a12f67bf"
+    },
+    {
+      "path": "prompts/09_three_supertalls_exterior.md",
+      "bytes": 39119,
+      "sha256": "1622005726378934bcc755d889699580a972c4c41858769f488c0cf27b233c4e"
+    },
+    {
+      "path": "prompts/10_immersive_audience_interior.md",
+      "bytes": 39668,
+      "sha256": "e77e654d0e39c172cd86d0d318ed167cefb54c2472b83e8c643b202b5ebfe895"
+    },
+    {
+      "path": "prompts/11_comprehensive_board.md",
+      "bytes": 40347,
+      "sha256": "e31773d476d903129b3f66b528a583cfa8dd11ea2d7dc1cdcbf8c9f7b86110a4"
+    },
+    {
+      "path": "prompts/MAIN.md",
+      "bytes": 29262,
+      "sha256": "bacc8bdc57c0cd8ebd86f0597342e052dd383f39dee7f37f73ef6eaa2dc99acf"
+    },
+    {
+      "path": "prompts/README.md",
+      "bytes": 5794,
+      "sha256": "d751c2e438cfda71cb8d88eada6cc77e58f2fe25d967a7c333adcd89cff176af"
+    },
+    {
+      "path": "prompts/REFERENCES.md",
+      "bytes": 1571,
+      "sha256": "bc25c1f2a9caca5d473cbfe9e80f02c10c481b5f7b9b73fef709bd3b45e417fc"
+    },
+    {
+      "path": "prompts/references/01_restrained_luxury_interior.png",
+      "bytes": 1644339,
+      "sha256": "129253e3f9922fbdbd5bc14945b33b840a8ef615693e081310a769221041d85a"
+    },
+    {
+      "path": "prompts/references/02_exposed_megastructure.png",
+      "bytes": 674905,
+      "sha256": "96db6e796af527bf7858bff030a22f5e61f60378155d90204e232ff4bb7f5fbd"
+    },
+    {
+      "path": "prompts/references/03_linear_urban_minimalism.png",
+      "bytes": 344942,
+      "sha256": "78987465d22ddb6318a23f97c095bc03b8391e77886b3685576a724eba025807"
+    },
+    {
+      "path": "prompts/references/04_monochrome_stadium_spectacle.png",
+      "bytes": 154700,
+      "sha256": "ff02a6bf3b710e0ace42304705a9e54710049b969a8a40f8c01b43a8bfb3e6fe"
+    },
+    {
+      "path": "prompts/references/05_circular_immersive_stage.png",
+      "bytes": 869647,
+      "sha256": "395d5047a19f4a934fa409df03f2809157c60dc92370444479ef3d829ef0d2a9"
+    },
+    {
+      "path": "prompts/references/06_aerial_event_geometry.png",
+      "bytes": 202718,
+      "sha256": "c0a8f52451dc30cfde933ef0037b53eaa038ed52370aec3ab7cff7396366e810"
+    },
+    {
+      "path": "prompts/references/07_suspended_club_production_rig.png",
+      "bytes": 432910,
+      "sha256": "3ed07504eac3bb01fb73dc65374f2a0ecb83936f3605382d701085211ae48003"
+    },
+    {
+      "path": "prompts/references/08_stadium_speaker_truss_tower.png",
+      "bytes": 3833093,
+      "sha256": "329052344d189f2d50a5d0340ea7258003b59ab7d6b99d80e6c094f18ddf36ac"
+    },
+    {
+      "path": "renders/contact_sheet.png",
+      "bytes": 1564585,
+      "sha256": "7b6a14fba318e24283323855f2967d24afb9399ee61af7957dc30064c6037cfd"
+    },
+    {
+      "path": "renders/sheets/01_stadium_master_plan.png",
+      "bytes": 252211,
+      "sha256": "d4e6fe9fb0837de3e0175e2cd4e7615757db9c37a8b11090f0fcfb3fbd4cfdb9"
+    },
+    {
+      "path": "renders/sheets/02_circular_dj_platform.png",
+      "bytes": 196755,
+      "sha256": "900f037d7cb967aa19605aac298b4a8135ac72d362cbf298e96ee983097c2f52"
+    },
+    {
+      "path": "renders/sheets/03_permanent_production_tower.png",
+      "bytes": 177994,
+      "sha256": "8c293a2b2ca18888ef133e594842b79b9968a33a4c7dd3eb9119bc3dc9686c27"
+    },
+    {
+      "path": "renders/sheets/04_overhead_rigging_plan.png",
+      "bytes": 240447,
+      "sha256": "777ff324849307a1591a8a9d0759cd40a681e97f44123df84875fd6e91ed58e4"
+    },
+    {
+      "path": "renders/sheets/05_ground_structural_section.png",
+      "bytes": 159441,
+      "sha256": "17a41a9fbc762059aae022ae70907e37d215a81775894f236e194ee4e4b0896c"
+    },
+    {
+      "path": "renders/sheets/06_exploded_3d_assembly.png",
+      "bytes": 307633,
+      "sha256": "241a6d69504cdcd835b8fe44733245b0b240b01223ce6790953b8884e1a414af"
+    },
+    {
+      "path": "renders/sheets/07_360_production_systems.png",
+      "bytes": 194944,
+      "sha256": "67c72062be448f658712b5fc8dacce66b8bf93b3e2139e91df9a3041b1a88f5c"
+    },
+    {
+      "path": "renders/sheets/08_circulation_and_services.png",
+      "bytes": 157561,
+      "sha256": "a52b744200a7366c915bbabf410e3f744200b92da73cbf2a2319ec411eef6a21"
+    },
+    {
+      "path": "renders/sheets/09_supertalls_exterior.png",
+      "bytes": 255458,
+      "sha256": "65f3da18285bb6a2e782dfc189122e8bc75d0907130fca48ec60f548571f4a42"
+    },
+    {
+      "path": "renders/sheets/10_audience_event_perspective.png",
+      "bytes": 414150,
+      "sha256": "8236b8593640b36928fc6030ee4c8285d618e22bd4e6515b8b084ee82821e5dd"
+    },
+    {
+      "path": "renders/sheets/11_integrated_design_register.png",
+      "bytes": 1355572,
+      "sha256": "61eb1172d067f44cd68aef145404f886e7dda99b446ae53c8e4227f7331762db"
+    },
+    {
+      "path": "requirements-glb.txt",
+      "bytes": 49,
+      "sha256": "b3c89a3debe941df5a85255fd865faadb6bdf13937b69b35def8c7633c371406"
+    },
+    {
+      "path": "requirements.txt",
+      "bytes": 16,
+      "sha256": "d04e560e63cd11f6dc1ecb501e58ff0a564896874d3e26b40c5fd65242fc7e3b"
+    },
+    {
+      "path": "seoul_2100_unified.py",
+      "bytes": 109424,
+      "sha256": "a8096b079811ecbe59909fec51f44812e9d62713acc71f4feeecfa76ea897f83"
+    }
+  ]
+}

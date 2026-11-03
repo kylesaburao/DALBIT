@@ -1,7 +1,9 @@
 -- The loudness and band logger (docs/ops/adding-music.md, "Log it"; the method is cues.md's "How it was measured").
 -- Run in TestPlace2 during Play with execute_luau, datamodel Client, after log_relay.server.luau has returned
--- "true 200". KEYS lists the Kit.Sound.Assets keys to log (one key re-logs that track on its own); empty, it logs every
--- track ECLIPSE plays (its Kit.Sound.Playlists list and its Kit.Sound.Party list, from the relay's Eclipse attribute).
+-- "true 200". KEYS lists the Kit.Sound.Assets keys to log (one key re-logs that track on its own). Empty, it logs every
+-- track ECLIPSE plays (its Kit.Sound.Playlists list, then its Kit.Sound.Party list, from the relay's Eclipse attribute)
+-- that has no analysis yet in Show/TrackData (ReplicatedStorage.DalbitClub.Show.TrackData at TestPlace2's commit); when
+-- every one has data it logs nothing and prints "nothing to log".
 -- Each key's asset id and volume come from Kit through the relay's attributes (the analyzer reads the level after the
 -- player's Volume, so it must be the track's own); every key is checked before the first track plays.
 -- The tracks run in groups of GROUP_SIZE, in KEYS order, three at a time and never all ten (the user, 2026-11-02:
@@ -17,7 +19,9 @@
 -- at least POST_GAP apart across the logger, through the relay to recv.py as <key>.csv. The relay posts one at a time
 -- with a bounded retry and answers each batch (file name, number, ok). A batch that failed after every retry prints
 -- "lost <key> <seq>"; one with no answer within ACK_IDLE of the relay's last answer prints "lost <key> <seq>
--- unanswered". Both count in the track's done line.
+-- unanswered". Both count in the track's done line. A track with a lost batch (its log has gaps) is re-logged on its own
+-- after every group has run, up to RELOG_TRIES times, its file started afresh (recv.py starts a file again at its
+-- batch 0); a track still with gaps after them prints "gaps <key> <lost>".
 -- Bands: GetSpectrum's elements are RMS levels evenly spaced from 0 Hz to SPECTRUM_TOP_HZ, so with n elements a bin is
 -- SPECTRUM_TOP_HZ / n wide and element i (from 1) is read at its centre, (i - 0.5) times the width. A band's level is
 -- the root of the sum of the squares of the bins whose centre falls in [lo, hi). The bins are worked out from the
@@ -27,11 +31,14 @@
 -- A track ends when its TimePosition reaches its length (within BIN), falls back after it has advanced (a player can
 -- reset it to 0 at the end; that row is not logged) or the player stops after it has advanced. A track not ready
 -- within LOAD_WAIT warns and is skipped. Returns "started" at once; the run takes the sum of each group's longest
--- track plus the loads. The output (get_console_output) prints per track "loaded <key> true TimeLength <s>" (cues.md's
--- length), its "bins" line once it plays and "done <key> <reached> <wall> lost <n>" once its group's batches are
--- answered, then "ALL DONE". Stop Play only after "ALL DONE": stopping earlier drops the relay's queued batches.
+-- track plus the loads and any re-logs. The output (get_console_output) prints per track "loaded <key> true TimeLength
+-- <s>" (cues.md's length), its "bins" line once it plays and "done <key> <reached> <wall> lost <n>" once its group's
+-- batches are answered. Last it posts the summary DONE_FILE, one "<key> <lost>" line per track it logged with its last
+-- run's lost batches (-1 for a track that never loaded), which ends register_songs.py's wait, and prints "ALL DONE"
+-- once the relay has answered it. Stop Play only after "ALL DONE": stopping earlier drops the relay's queued batches.
 local KEYS = {}
 local GROUP_SIZE = 3 -- tracks sampled at once (the user, 2026-11-02): ten at once overloaded Studio
+local RELOG_TRIES = 2 -- re-logs of a track with gaps, each on its own (the user, 2026-11-02: retries, no overload)
 local BATCH = 180 -- rows a post: about 3 s at Heartbeat's rate, so each post is small
 local POST_GAP = 0.5 -- seconds: the least time between two posts from this logger, so the relay's queue stays short
 local LOAD_WAIT = 30 -- seconds to wait for a group's tracks to load
@@ -59,14 +66,44 @@ local ECLIPSE_ATTRIBUTE = "Eclipse"
 local ASSET_PREFIX = "Asset_"
 local VOLUME_PREFIX = "Volume_"
 local FILE_SUFFIX = ".csv" -- recv.py writes each post to the file its URL names
+local DONE_FILE = "ALL-DONE.txt" -- the run's summary, register_songs.py's DONE_FILE
+local NOT_LOADED = -1 -- the summary's lost count for a track that never loaded
 local FOLDER_NAME = "CueLog"
+-- Show/TrackData's place in ReplicatedStorage (its header), for the default keys
+local TRACK_DATA_PATH = table.freeze({ "DalbitClub", "Show", "TrackData" })
+local FIND_WAIT = 5 -- seconds to wait for each step of TRACK_DATA_PATH
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local relay = ReplicatedStorage:WaitForChild(RELAY_NAME, 5) :: RemoteEvent
 assert(relay ~= nil, "no CueRelay: run log_relay.server.luau first")
+-- the keys ECLIPSE plays that have no analysis in Show/TrackData
+local function unlogged(): { string }
+	local at: Instance? = ReplicatedStorage
+	for _, name in TRACK_DATA_PATH do
+		at = if at ~= nil then at:WaitForChild(name, FIND_WAIT) else nil
+	end
+	assert(
+		at ~= nil and at:IsA("ModuleScript"),
+		"no " .. table.concat(TRACK_DATA_PATH, ".") .. " in ReplicatedStorage: set KEYS or sync TestPlace2"
+	)
+	local data = require(at) :: { [string]: unknown }
+	local keys = {}
+	for _, key in string.split(relay:GetAttribute(ECLIPSE_ATTRIBUTE) :: string, ",") do
+		if data[key] == nil then
+			table.insert(keys, key)
+		end
+	end
+	return keys
+end
+
 if #KEYS == 0 then
-	KEYS = string.split(relay:GetAttribute(ECLIPSE_ATTRIBUTE) :: string, ",")
+	KEYS = unlogged()
+	print("keys without data", #KEYS, table.concat(KEYS, " "))
+	if #KEYS == 0 then
+		print("nothing to log")
+		return "nothing to log"
+	end
 end
 for _, key in KEYS do
 	local id, volume = relay:GetAttribute(ASSET_PREFIX .. key), relay:GetAttribute(VOLUME_PREFIX .. key)
@@ -284,11 +321,13 @@ local function awaitAnswers(group, lastAnswer: { at: number })
 	end
 end
 
--- logs one group's tracks together, then waits for the relay's answers and destroys their instances
-local function runGroup(keys: { string })
+-- logs one group's tracks together, then waits for the relay's answers and destroys their instances; sets each
+-- key's lost batches in lost (NOT_LOADED for one that didn't load)
+local function runGroup(keys: { string }, lost: { [string]: number })
 	local group = {}
 	for _, key in keys do
 		table.insert(group, makeLog(key))
+		lost[key] = NOT_LOADED
 	end
 	group = loadGroup(group)
 	if #group == 0 then
@@ -329,15 +368,53 @@ local function runGroup(keys: { string })
 	answers:Disconnect()
 	for _, log in group do
 		print("done", log.key, log.reached, log.wall, "lost", log.lost)
+		lost[log.key] = log.lost
 		destroyLog(log)
 	end
 end
 
+-- posts the summary DONE_FILE and waits for the relay's answer (or ACK_IDLE)
+local function postSummary(lost: { [string]: number })
+	local lines = {}
+	for _, key in KEYS do
+		table.insert(lines, string.format("%s %d\n", key, lost[key]))
+	end
+	local answered = false
+	local answer = relay.OnClientEvent:Connect(function(file)
+		if file == DONE_FILE then
+			answered = true
+		end
+	end)
+	relay:FireServer(DONE_FILE, table.concat(lines), 0)
+	local start = os.clock()
+	while not answered and os.clock() - start < ACK_IDLE do
+		task.wait(POLL)
+	end
+	answer:Disconnect()
+	if not answered then
+		warn("log_tracks: the relay didn't answer the summary", DONE_FILE, "within ACK_IDLE", ACK_IDLE, "s")
+	end
+end
+
 task.spawn(function()
+	local lost: { [string]: number } = {}
 	for first = 1, #KEYS, GROUP_SIZE do
-		runGroup(table.move(KEYS, first, math.min(first + GROUP_SIZE - 1, #KEYS), 1, {}))
+		runGroup(table.move(KEYS, first, math.min(first + GROUP_SIZE - 1, #KEYS), 1, {}), lost)
+	end
+	-- each track with gaps again, on its own
+	for _, key in KEYS do
+		local tries = 0
+		while lost[key] > 0 and tries < RELOG_TRIES do
+			tries += 1
+			print("relog", key, "try", tries, "of", RELOG_TRIES)
+			runGroup({ key }, lost)
+		end
+		if lost[key] > 0 then
+			print("gaps", key, lost[key])
+		end
 	end
 	folder:Destroy()
+	postSummary(lost)
 	print("ALL DONE")
 end)
 return "started"

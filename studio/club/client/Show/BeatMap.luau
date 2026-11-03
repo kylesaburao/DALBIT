@@ -10,6 +10,10 @@
 --       non-finite knot or firstBeat, or knots that don't strictly increase
 --   BeatMap.fromAnalysis(analysis: TrackAnalysis) -> Outcome<BeatMap>
 --       the map of analysis.beats and analysis.firstBeat, validated as new
+--   BeatMap.meanBpm(analysis: TrackAnalysis) -> number?
+--       the analysis's own tempo: its beats per minute over the knots, 60 * (#beats - 1) / (last knot - first knot),
+--       the derived BPM track_analysis.py reports; nil with fewer than two knots or a span that isn't positive and
+--       finite. The one formula for a track with no hand tempo (docs/ops/adding-music.md)
 --   BeatMap.beatAt(map: BeatMap, time: number) -> number?
 --       the beat at a song time, held at firstBeat before the first knot and at the last knot's beat after it;
 --       nil when time is non-finite
@@ -30,6 +34,7 @@ type TrackAnalysis = ShowTypes.TrackAnalysis
 
 -- the fewest knots a map needs: one segment
 local MIN_KNOTS = 2
+local SECONDS_PER_MINUTE = 60
 
 export type BeatMap = { times: { number }, firstBeat: number }
 
@@ -73,6 +78,19 @@ end
 
 function BeatMap.fromAnalysis(analysis: TrackAnalysis): Outcome<BeatMap>
 	return BeatMap.new(analysis.beats, analysis.firstBeat)
+end
+
+function BeatMap.meanBpm(analysis: TrackAnalysis): number?
+	local beats = analysis.beats
+	local n = #beats
+	if n < MIN_KNOTS then
+		return nil
+	end
+	local span = beats[n] - beats[1]
+	if not BeatMap.isFinite(span) or span <= 0 then
+		return nil
+	end
+	return SECONDS_PER_MINUTE * (n - 1) / span
 end
 
 function BeatMap.beatAt(map: BeatMap, time: number): number?

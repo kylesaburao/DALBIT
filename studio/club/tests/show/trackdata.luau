@@ -1,22 +1,55 @@
 --!strict
 -- Offline tests for the generated track analyses (studio/club/client/Show/TrackData.luau, written by
--- docs/detail-notes/show-control/tools/track_analysis.py): every key ECLIPSE plays has one, BeatMap takes each, and each
--- keeps the contract (ShowTypes.TrackAnalysis): beats strictly increasing from firstBeat, downbeats and phrases on whole
--- bar and phrase steps, sections covering [firstBeat, last knot) without overlap, every energy in [0, 1] or nil with a
--- reason, curves in [0, 1] with sorted gaps inside them, and every absent curve's reason in missing. The keys, bar and
--- phrase come from fixtures/trackkeys.luau, which the generator writes from Kit beside TrackData. Run from the repo
--- root:
---     luau studio/club/tests/show/trackdata.luau
--- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+-- docs/detail-notes/show-control/tools/track_analysis.py): every key ECLIPSE plays has one, BeatMap takes each, and
+-- each keeps the contract (ShowTypes.TrackAnalysis): beats strictly increasing from firstBeat, downbeats and phrases on
+-- whole bar and phrase steps, sections covering [firstBeat, last knot) without overlap, every energy in [0, 1] or nil
+-- with a reason, curves in [0, 1] with sorted gaps inside them, every absent curve's reason in missing, and each
+-- track's BeatMap.meanBpm inside Kit.ClubLife.B2B.TempoRange and, for the logged tracks, equal to the generator's
+-- report. The keys (Kit.Sound.Playlists.Eclipse, then Kit.Sound.Party.Eclipse), bar and phrase (Kit.ClubLife's BarBeats
+-- and PhraseBeats) come from live Kit, so a song added to ECLIPSE's lists without its data fails here
+-- (docs/ops/adding-music.md). Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/club/tests/show/trackdata.luau kit studio/npc/tests/kit.luau
+-- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
+-- Kit behind those stubs. It prints one line per test and ends with the totals; it exits with an error when a test
+-- fails.
 local BeatMap = require("../../client/Show/BeatMap")
 local ShowNames = require("../../client/Show/ShowNames")
 local ShowTypes = require("../../client/Show/ShowTypes")
 local TrackData = require("../../client/Show/TrackData")
-local expected = require("./fixtures/trackkeys")
+local kitSrc, stubsHostSrc = ...
+local Kit = require("../KitShim")(kitSrc, stubsHostSrc)
 
 type TrackAnalysis = ShowTypes.TrackAnalysis
 type Curve = ShowTypes.Curve
 type CurveName = ShowTypes.CurveName
+
+-- the keys ECLIPSE plays, in list order, and Kit's bar and phrase
+local function eclipseKeys(): { string }
+	local keys = table.clone(Kit.Sound.Playlists.Eclipse)
+	table.move(Kit.Sound.Party.Eclipse, 1, #Kit.Sound.Party.Eclipse, #keys + 1, keys)
+	return keys
+end
+local expected: { keys: { string }, barBeats: number, phraseBeats: number } = {
+	keys = eclipseKeys(),
+	barBeats = Kit.ClubLife.BarBeats,
+	phraseBeats = Kit.ClubLife.PhraseBeats,
+}
+
+-- track_analysis.py's report on the committed logs ("tempo: derived <BPM> BPM (mean over the knots ...)"), as it
+-- prints it (two decimals), per logged track: BeatMap.meanBpm must print the same
+local REPORTED_BPM: { [string]: string } = table.freeze({
+	MusicEclipse = "120.00",
+	EclipseDarkTechno = "121.99",
+	EclipseDarkHouse = "121.98",
+	EclipseTechnoPulse = "126.78",
+	EclipseMinimalTechno = "127.65",
+	EclipseIndustrialHeartbeat = "133.01",
+	EclipseGravityPulse = "144.60",
+	EclipseDarkMatter = "150.00",
+	EclipseAcidWasteland = "138.41",
+	EclipseHardstyle = "150.98",
+})
+local BPM_FORMAT = "%.2f" -- the report's format
 
 local passed, failed = 0, {}
 
@@ -53,7 +86,7 @@ local function isLabel(label: ShowTypes.SectionLabel): boolean
 	return false
 end
 
--- each track in the fixture's order, so a failure names the same key every run
+-- each track in Kit's list order, so a failure names the same key every run
 local function eachTrack(fn: (key: string, a: TrackAnalysis) -> ())
 	for _, key in expected.keys do
 		local a = TrackData[key]
@@ -176,6 +209,35 @@ test("a track's confidence is in [0, 1], or nil with a reason", function()
 			check(a.reason ~= nil, key .. ": confidence nil without a reason")
 		end
 	end)
+end)
+
+test("each track's meanBpm is inside Kit's B2B.TempoRange, and the generator's report for the logged tracks", function()
+	local range = Kit.ClubLife.B2B.TempoRange
+	eachTrack(function(key, a)
+		local bpm = BeatMap.meanBpm(a)
+		check(bpm ~= nil, key .. ": no meanBpm")
+		local value = bpm :: number
+		check(value >= range[1] and value < range[2], string.format("%s: meanBpm %.2f outside TempoRange", key, value))
+		local reported = REPORTED_BPM[key]
+		if reported ~= nil then
+			local printed = string.format(BPM_FORMAT, value)
+			check(printed == reported, key .. ": meanBpm " .. printed .. ", the report's " .. reported)
+		end
+	end)
+end)
+
+test("meanBpm is nil under two knots or for a span that isn't positive", function()
+	local a = TrackData[expected.keys[1]]
+	local function with(beats: { number }): TrackAnalysis
+		local copy = table.clone(a)
+		copy.beats = beats
+		return copy
+	end
+	check(BeatMap.meanBpm(with({})) == nil, "no knots")
+	check(BeatMap.meanBpm(with({ 1 })) == nil, "one knot")
+	check(BeatMap.meanBpm(with({ 2, 2 })) == nil, "a zero span")
+	check(BeatMap.meanBpm(with({ 2, 1 })) == nil, "a negative span")
+	check(BeatMap.meanBpm(with({ 0, 0.5, 1 })) == 120, "two beats a second")
 end)
 
 test("the data is frozen", function()

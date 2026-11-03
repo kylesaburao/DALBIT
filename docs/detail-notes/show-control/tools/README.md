@@ -32,9 +32,9 @@ After regenerating, check the fixtures from the repo root:
 
 Derives each ECLIPSE track's analysis (brief 41 item 9: beats, downbeats, 32-beat phrases, sections, band energy and
 confidence) from its band log and writes `studio/club/client/Show/TrackData.luau`, decoded by
-`studio/club/client/Show/TrackCodec.luau`, plus the test's list of keys from Kit
-(`studio/club/tests/show/fixtures/trackkeys.luau`). Both are generated, never hand-edited. The input is a folder of
-band logs, one `<key>.csv` per track (`docs/detail-notes/eclipse-cues/tools/recv.py`'s output from the band logger).
+`studio/club/client/Show/TrackCodec.luau`, with an analysis for every key on ECLIPSE's two lists that has a log. It is
+generated, never hand-edited. The input is a folder of band logs, one `<key>.csv` per track
+(`docs/detail-notes/eclipse-cues/tools/recv.py`'s output from the band logger).
 The committed TrackData comes from the committed logs in `docs/detail-notes/eclipse-cues/bands`, and its header
 records the folder and command of the run that wrote it. Run from the repo root in Python's isolated mode (standard
 library only):
@@ -42,14 +42,29 @@ library only):
     python3 -I docs/detail-notes/show-control/tools/track_analysis.py docs/detail-notes/eclipse-cues/bands
 
 It prints, per track, its rows and skipped lines, then the comparison report: the derived BPM against
-`Kit.ClubLife.Tempo` with the fold (half, same or double), the band lag, bar phase, phrase offset and confidence, the
-sections, and each cue map drop and break (`Kit.ClubLife.Cues`) against the derived ones, in seconds. It warns for a
-key with no log. The method and every constant's reason are in the script's header. Two runs on the same logs write
-byte-identical files. After a run, check the outputs from the repo root:
+`Kit.ClubLife.Tempo` (where the track has one) with the fold (half, same or double), the band lag, bar phase, phrase
+offset and confidence, the sections, and each cue map drop and break (`Kit.ClubLife.Cues`) against the derived ones, in
+seconds. It warns for a key with no log. The method and every constant's reason are in the script's header. Two runs on
+the same logs write byte-identical files. After a run, check the outputs from the repo root:
 
-    luau studio/club/tests/show/trackdata.luau
+    python3 studio/gates/luau_bundle.py studio/club/tests/show/trackdata.luau kit studio/npc/tests/kit.luau
     luau studio/club/tests/show/trackcodec.luau
-    stylua --check studio/club/client/Show/TrackData.luau studio/club/tests/show/fixtures/trackkeys.luau
+    stylua --check studio/club/client/Show/TrackData.luau
+
+`studio/club/tests/show/fixtures/trackkeys.luau` is retired: nothing writes or reads it, and the trackdata test takes
+the keys from live Kit.
+
+## register_songs.py
+
+The song registration path's one command (brief 41 item 17; the steps are in `docs/ops/adding-music.md`). Run from the
+repo root before the relay starts in TestPlace2:
+
+    python3 -I docs/detail-notes/show-control/tools/register_songs.py [--port N] [--dry-run]
+
+It prints the keys the band logger logs by default (the ECLIPSE keys with no analysis in TrackData), runs `recv.py`
+into a new scratch folder until the logger's summary arrives, copies each log with no lost batch into
+`docs/detail-notes/eclipse-cues/bands` and runs `track_analysis.py` on that folder. A track with lost batches after the
+logger's re-logs is left out with a WARN and selected again next time. `--dry-run` prints the selection and stops.
 
 ## scene_specs.py
 

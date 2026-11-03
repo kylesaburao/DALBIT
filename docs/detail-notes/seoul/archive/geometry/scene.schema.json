@@ -1,0 +1,495 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SEOUL 2100 metric semantic scene",
+  "type": "object",
+  "required": [
+    "schema",
+    "coordinate_reference",
+    "constants",
+    "material_catalog",
+    "groups",
+    "objects"
+  ],
+  "properties": {
+    "schema": {
+      "const": "seoul2100.metric_scene.v2"
+    },
+    "coordinate_reference": {
+      "type": "object"
+    },
+    "constants": {
+      "type": "object"
+    },
+    "material_catalog": {
+      "type": "object"
+    },
+    "groups": {
+      "type": "array"
+    },
+    "objects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "parent_group",
+          "role",
+          "kind",
+          "material",
+          "geometry",
+          "tags",
+          "physical"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parent_group": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "box",
+              "beam",
+              "cylinder",
+              "annulus",
+              "arc_wall",
+              "annular_sector",
+              "polyline",
+              "point",
+              "loft"
+            ]
+          },
+          "material": {
+            "type": "string"
+          },
+          "geometry": {
+            "type": "object"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "physical": {
+            "type": "boolean"
+          },
+          "metadata": {
+            "type": "object"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "box"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "then": {
+              "properties": {
+                "geometry": {
+                  "required": [
+                    "center",
+                    "size",
+                    "rotation_z_deg"
+                  ],
+                  "properties": {
+                    "center": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "size": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "rotation_z_deg": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "beam"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "then": {
+              "properties": {
+                "geometry": {
+                  "required": [
+                    "start",
+                    "end",
+                    "section_width_m",
+                    "section_height_m"
+                  ],
+                  "properties": {
+                    "start": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "end": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "section_width_m": {
+                      "type": "number"
+                    },
+                    "section_height_m": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "cylinder"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "then": {
+              "properties": {
+                "geometry": {
+                  "required": [
+                    "center_xy",
+                    "radius_m",
+                    "z_min",
+                    "z_max"
+                  ],
+                  "properties": {
+                    "center_xy": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "radius_m": {
+                      "type": "number"
+                    },
+                    "z_min": {
+                      "type": "number"
+                    },
+                    "z_max": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "annulus"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "then": {
+              "properties": {
+                "geometry": {
+                  "required": [
+                    "center_xy",
+                    "inner_radius_m",
+                    "outer_radius_m",
+                    "z_min",
+                    "z_max"
+                  ],
+                  "properties": {
+                    "center_xy": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "inner_radius_m": {
+                      "type": "number"
+                    },
+                    "outer_radius_m": {
+                      "type": "number"
+                    },
+                    "z_min": {
+                      "type": "number"
+                    },
+                    "z_max": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "arc_wall"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "then": {
+              "properties": {
+                "geometry": {
+                  "required": [
+                    "center_xy",
+                    "centerline_radius_m",
+                    "thickness_m",
+                    "z_min",
+                    "z_max",
+                    "start_deg",
+                    "sweep_deg"
+                  ],
+                  "properties": {
+                    "center_xy": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "centerline_radius_m": {
+                      "type": "number"
+                    },
+                    "thickness_m": {
+                      "type": "number"
+                    },
+                    "z_min": {
+                      "type": "number"
+                    },
+                    "z_max": {
+                      "type": "number"
+                    },
+                    "start_deg": {
+                      "type": "number"
+                    },
+                    "sweep_deg": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "annular_sector"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "then": {
+              "properties": {
+                "geometry": {
+                  "required": [
+                    "center_xy",
+                    "inner_radius_m",
+                    "outer_radius_m",
+                    "z_min",
+                    "z_max",
+                    "start_deg",
+                    "sweep_deg"
+                  ],
+                  "properties": {
+                    "center_xy": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "inner_radius_m": {
+                      "type": "number"
+                    },
+                    "outer_radius_m": {
+                      "type": "number"
+                    },
+                    "z_min": {
+                      "type": "number"
+                    },
+                    "z_max": {
+                      "type": "number"
+                    },
+                    "start_deg": {
+                      "type": "number"
+                    },
+                    "sweep_deg": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "polyline"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "then": {
+              "properties": {
+                "geometry": {
+                  "required": [
+                    "points_m",
+                    "width_m"
+                  ],
+                  "properties": {
+                    "points_m": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3
+                      },
+                      "minItems": 2
+                    },
+                    "width_m": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "point"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "then": {
+              "properties": {
+                "geometry": {
+                  "required": [
+                    "position_m"
+                  ],
+                  "properties": {
+                    "position_m": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "loft"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "then": {
+              "properties": {
+                "geometry": {
+                  "required": [
+                    "rings_m"
+                  ],
+                  "properties": {
+                    "rings_m": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 3,
+                          "maxItems": 3
+                        },
+                        "minItems": 3
+                      },
+                      "minItems": 2
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -112,6 +112,41 @@ never run code from inside it.
     no step that copies today's look. Each family still has its own Kit off switch, which hands it back to today's
     code. All of it goes into the one look round.
 
+17. **Scene-pick details** (the user, 2026-11-02, from b2's questions on answer 12):
+    - IGNITION fires only when a drop begins: the first phrase of each drop run. Later phrases of that drop go
+      straight to its scene.
+    - SUPERNOVA holds the whole phrase around the track's biggest peak, after IGNITION's 4 beats if that phrase
+      starts a drop. AFTERGLOW takes the next phrase, unless that is the last, which stays FINALE.
+    - Lit heads: REST, NOCTURNE and VOID light only their catalogue share of the heads (a stable subset by grouping).
+      Every other scene lights all twelve.
+    - Decided by the director: within each candidate set, the per-phrase planner picks by the phrase's energy
+      against each scene's catalogue energy, with no back-to-back repeat as a constraint. Every scene spans its
+      phrase; the catalogue's nominal lengths are ignored, except as above.
+18. **TestPlace3 and TestPlace4 added** (the user, 2026-11-02). b3 holds TestPlace3 (34875) and b4 holds TestPlace4
+    (34876).
+19. **BASELINE keeps today's room** (the user, 2026-11-02): during BASELINE phrases the lasers, halo, haze and jets
+    run today's code (the core gives them no intent). Every other scene drives them from its catalogue row.
+20. **Flash priority under the room cap** (the user, 2026-11-02): when the room would pass `FlashMaxRate`, flashes
+    are kept in this order: heads, then strobes and halo impacts, then lasers, then jets. Flashes within one short
+    window count as one. With reduce motion on, nothing flashes.
+21. **The shake pulses on the beat grid** (the user, 2026-11-02, over keeping the live kick): every beat of the
+    track's beat grid, the same for every player, scaled by the track's energy (calm in breaks), with its jolt on
+    each drop. Same pulse shape, size limit and player settings as today.
+22. **Players' own dances follow the shared beat too** (the user, 2026-11-02). That's one change in
+    `studio/player/client/DancePlay`, made by b4.
+    - Decided by the director: b4 also owns `ClubDance` and `DanceCrowd` (the NPC dancers' timing).
+23. **More than one venue** (the user, 2026-11-02, choosing "yes, add it now" over later or no): the club rig
+    runs independently in more than one place, for example ECLIPSE and d2's Seoul 2100 stadium. Each venue has its
+    own rig, music zone, scene plan and off switches, with no copied scripts. ECLIPSE is the first venue.
+24. **Drop scenes picked relative to each track** (the user, 2026-11-02, over absolute energy). Within each
+    track, its drop phrases' energies are rescaled onto the drop set's catalogue range. The hardest drops get
+    HAMMER (hard set) or BLOOM (club set), and the softer ones MACHINE, FRACTURE, ORBIT or TIDAL.
+    - Decided by the director:
+      - A trailing phrase shorter than 16 beats joins the previous phrase's cue, so FINALE covers the last full
+        phrase plus the tail.
+      - A scene break follows TrackCues' rule (the first non-drop section after a drop run), so the heads' breaks
+        match the lights'.
+
 ## Decided by the director from answer 7 (2026-11-02)
 
 - **Fast swings near a head's nadir:** option A. The core emits today's scan spread unchanged
@@ -303,17 +338,37 @@ never run code from inside it.
 ### Maximum practical parallelization (the user, 2026-11-02)
 
 The user: "Implement under maximum practical parallelization". Two offline builders join (the b6 precedent, a
-builder with no test place). Each builder keeps its cap of five subagents. Play runs share the two test places, one
+builder with no test place). Each builder may run up to eight subagents (the user raised the cap from five, 2026-11-02). Play runs share the two test places, one
 Play at a time per place, booked through the director. MOONLIGHT writes stay serial. Each file has one owner:
 
 | Builder | Place | Items | Owns this brief |
 |---|---|---|---|
 | b1 | TestPlace | 13, 14, 16, 18, 20 (lights) | the adapter (`Eclipse*`), `RaveRig*`, `RaveShow`, `RaveHeadCues`, `RaveHaze`, `ClubBlasts*`, `ClubLights*`, `ClubCues`, ClubRig's hook and the build turn, the look round |
 | b2 | TestPlace2 | 15, 17 | the head scenes and `ScenePlan` in `Show/`, the logger and `track_analysis.py`, `docs/ops/adding-music.md` |
-| b3 | offline | 19 (core generators) | new `Show/` modules for lasers, architecture, atmosphere, events and the semantic stream |
-| b4 | offline | 20 (shake, DJs, dancers, NPCs) | `ClubShake`, `ShakeMath`, `ClubLife*`, `DanceBeats`, `DanceTempo`, `DanceBounce`, `DjGear*`, `DjPlan`, `B2B`, `CueClock` |
+| b3 | TestPlace3 | 19 (core generators) | new `Show/` modules for lasers, architecture, atmosphere, events and the semantic stream |
+| b4 | TestPlace4 | 20 (shake, DJs, dancers, NPCs) | `ClubShake`, `ShakeMath`, `ClubLife*`, `DanceBeats`, `DanceTempo`, `DanceBounce`, `DjGear*`, `DjPlan`, `B2B`, `CueClock`, `ClubDance`, `DanceCrowd`, and DancePlay's one beat change |
 
 Shared core types (`ShowTypes`, `ShowNames`) stay b2's: others ask b2 for changes.
+
+### More than one venue (answer 23)
+
+21. **One generic venue runner** instead of ECLIPSE-only wiring.
+    - **Declaring a venue:** each venue is declared once in Kit, in a venues table keyed by venue id. A venue's entry
+      holds its rig model, music zone, values and family switches. ECLIPSE's current `Kit.ClubLife.Show` values
+      become its entry, and the existing names keep reading them.
+    - **Finding rigs:** each rig model carries its venue id (attribute or tag). The client runner finds rigs as they
+      stream in and drops them on removal; there are no WaitForChild chains across the place.
+    - **Per venue:** each venue gets its own manifest (from Plan/Kit build data, as `EclipseManifest` does), bus,
+      ShowCore, scene plan and track source. The core stays venue-neutral.
+    - **The rig scripts:** RaveRig and ClubRig become one copy of each script per rig, reading only their own
+      venue's bus. ClubRig's change goes into the same MOONLIGHT build turn.
+    - **Server systems:** the server-side DJs, dancers and NPCs run per venue on that venue's music.
+    - **Owners:** b1 owns the runner, the venue table and the rig scripts. b4 owns the per-venue server consumers.
+      b2 adds any venue type to ShowTypes. d2's stadium registers through this API and does not copy the scripts.
+    - **Order:** b1 sends the venue contract to all builders and d2 first, and the in-flight family branches adopt
+      it.
+    - **Proof:** an offline test with two synthetic venues at once (different rigs, tracks and scenes, no shared
+      state). One Play check that ECLIPSE runs unchanged as venue one.
 
 ## Rules for this brief
 
