@@ -38,7 +38,9 @@ API
 - build(ctx, w, openings) -> dict: writes the floor's rows through w; returns {} (no extra tables).
 - floor(ctx, w, openings) -> FloorRecord: the same, returning what verify needs.
 - head_specs(openings) -> list[HeadSpec]: the wells it heads, in order (concourse wells, then the arrival well), each
-  with its PROVISIONAL rule and s5's step-off (None until sent).
+  with its PROVISIONAL rule and s5's step-off (None until sent). step_side(ctx, spec) -> int: the index of the edge
+  people step off from (the side without a guard).
+- INLAY_RISE: studs; a part whose top is at most this over the slab lies flush in it (the inlays), walked over.
 - verify(ctx, w, record) -> list[(bool, str)]: the floor's checks on the rows it wrote.
 - head_reach(ctx) -> float: studs from a well's edge to its head's outer extent on every side (nosing and guard): a
   well head occupies the well's rectangle grown by this (for the inner glazed wall's posts).
@@ -111,6 +113,8 @@ SHOE_D = sc.kit_detail("SHOE_D")
 GLASS_T = sc.kit_detail("GLASS_T")
 BAND_LAYER = 2            # the bands lie two steps proud (and deep), over the joints' one
 LINE_LAYER = 1            # joints, brass lines, nosings and trims: one step proud and deep
+INLAY_RISE = max(BAND_LAYER, LINE_LAYER) * STEP + sc.COPLANAR_TOL   # studs: a part whose top is at most this over
+                                                                    # the slab lies flush in it, walked over
 
 # --- finishes (Kit.Palette, frozen) --------------------------------------------------------------------------------
 F_FIELD = rows.FINISH_PALETTE + "BlackStone"
@@ -219,21 +223,7 @@ def _overlap(a: Sequence[Point], b: Sequence[Point]) -> float:
 
 def _hull(points: Sequence[Point]) -> Polygon:
     """The convex hull, CCW (a part's plan footprint from its corners)."""
-    pts = sorted(set(points))
-    if len(pts) < geom.MIN_POLYGON_SIDES:
-        return list(pts)
-
-    def half(seq: list[Point]) -> Polygon:
-        out: Polygon = []
-        for p in seq:
-            while len(out) >= 2 and ((out[-1][0] - out[-2][0]) * (p[1] - out[-2][1])
-                                     - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0])) <= 0:
-                out.pop()
-            out.append(p)
-        return out
-
-    lower, upper = half(pts), half(pts[::-1])
-    return lower[:-1] + upper[:-1]
+    return sc.hull(points)
 
 
 def _rect(poly: Sequence[Point]) -> Rect:
@@ -578,6 +568,11 @@ def _open_side(ctx: Any, spec: HeadSpec, centre: Point) -> int:
     return facade.step_edge(ctx, edges, (spec.step.x, spec.step.y))
 
 
+def step_side(ctx: Any, spec: HeadSpec) -> int:
+    """The index of the well's edge people step off from (module docstring "The step-off side")."""
+    return _open_side(ctx, spec, ctx.xy(0.0, 0.0))
+
+
 def _open_edge(poly: Sequence[Point], centre: Point, rule: str) -> int:
     """The PROVISIONAL step-off side's edge index: one of the rectangle's two short edges, by the rule."""
     lengths = [math.dist(poly[i], poly[(i + 1) % RECT_SIDES]) for i in range(RECT_SIDES)]
@@ -816,7 +811,7 @@ def _check_solids(w: Any, rec: FloorRecord) -> list[Check]:
 
 def _check_lanes(ctx: Any, w: Any, rec: FloorRecord) -> list[Check]:
     """No part standing above the inlays inside a walking lane round a well head."""
-    inlay_top = ctx.z(dims.SLAB_TOP) + max(BAND_LAYER, LINE_LAYER) * STEP + sc.COPLANAR_TOL
+    inlay_top = ctx.z(dims.SLAB_TOP) + INLAY_RISE
     bad: list[str] = []
     for i in range(rec.first, rec.last + 1):
         if max(p[2] for p in w.corners(i)) <= inlay_top:
