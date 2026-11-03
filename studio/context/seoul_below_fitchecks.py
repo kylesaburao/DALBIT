@@ -10,8 +10,8 @@ encoded rows, read back through seoul_rows.reader) and the fit-out's Parts spans
 - every part inside the levels' envelope: nothing under Lowest; nothing over the roof slab's top (Levels.RoofTop)
   but inside a space's interior zone, up to its roof (the zone's top, the lining and Levels.CorridorSlab), or inside a
   declared head, up to that head's top (a lift's: its shaft's; the TruckRamp: the dock's height bar; any other: the
-  head's floor and the house's BALUSTRADE_H over it), a riser well up to its top, or the pit up to the deck's heads
-  (zones and heads grown by a wall, the walls round them);
+  head's floor and the house's BALUSTRADE_H over it), a riser well up to its top, the pit up to the deck's heads
+  (zones and heads grown by a wall, the walls round them), or inside a Structure record's rect up to its own z1;
 - every model at most MODEL_CAP parts (its own parts, as SeoulRows yields after each);
 - the part and light counts per module and in all against answer 39's PARTS_RANGE (under it a WARN, over it a FAIL);
 - each PlateOpenings rect a kerb's width (GALLERY_GAP) clear of every podium gallery's outline, but the declared
@@ -43,6 +43,7 @@ OWNER_S4 = "s4"
 LEVELS, LOWEST, HEADS, LIFTS, PLATE = "Levels", "Lowest", "Heads", "Lifts", "PlateOpenings"
 RISERS, PIT = "Risers", "Pit"
 ROOF_TOP, CORRIDOR_SLAB, ZONES = "RoofTop", "CorridorSlab", "Zones"
+STRUCTURE, STRUCTURE_RECTS = "Structure", ("Footing", "Lintels", "Columns")   # the Structure records with a rect
 _P = {c: i for i, c in enumerate(seoul_rows.FIELDS[seoul_rows.KEY_PARTS])}
 
 
@@ -161,9 +162,20 @@ def _zone_tops(T, kit):
     return [(grow(_box_poly(z), wall), z["z1"] + over) for z in T.get(ZONES, [])]
 
 
+def _structure_tops(T):
+    """[(name, plan poly, top)] for every Structure record with a rect (the footing's segments, the lintels, the
+    columns): its own z1, the record being the source of what the structure module builds there."""
+    out = []
+    for key in STRUCTURE_RECTS:
+        for n, rec in enumerate(T.get(STRUCTURE, {}).get(key, []), 1):
+            out.append((rec.get("name", f"{key} {n}"), _box_poly(rec), rec["z1"]))
+    return out
+
+
 def check_envelope(T, boxes, spans, kit, ramp_top):
     low, roof = T[LOWEST], T[LEVELS][ROOF_TOP]
     heads = _head_tops(T, kit, ramp_top) + [("zone", poly, top) for poly, top in _zone_tops(T, kit)]
+    heads += _structure_tops(T)
     under, over = [], []
     for i, row, lo, hi in boxes:
         if lo[2] < low - TOL:

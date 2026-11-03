@@ -15,6 +15,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
+    DOOR_LIFT, GOODS_PLAZA, LIFT_IDS,
     AISLE, APRON, BAYS, BAY_W, BOH, CEILING_GAP, CHOICES, CHORD_DEG, COL, DOCK_D, DOCK_H, DRAIN_FALL,
     DRAIN_W, EST, FINISH_T, GALLERY_GAP, GRID, IMPLEMENTED, L12_STAIRS, LIFT_DOOR, LOBBY, M_PER_STUD, NE_SERVICE,
     PIT_SIDES, PLANT_L2, PODIUM_SIDE, PRIMARY, RAMP_DRAIN_W, RAMP_HEAD, RAMP_SLOPE, RAMP_W, SERVICE_SHAFT,
@@ -202,8 +203,9 @@ def ne_service(L):
 # ---- the dock, its ramp and the goods lift --------------------------------------------------------------------------
 def dock(L):
     """The dock hall on A's right between the +u megacolumn footing and the podium stair: a raised dock along the
-    gallery (its top at L1) with BAYS bays on its edge, the apron a dock's height down, the goods lift on the dock
-    outside the podium's footprint, and the truck ramp from the hall's portal up to the yard, running +u."""
+    gallery (its top at L1) with BAYS bays on its edge, the apron a dock's height down, the goods lift past the hall's
+    end opening onto the platform, outside the podium's footprint, and the truck ramp from the hall's portal up to the
+    yard, running +u."""
     O, H = L.O, L.H
     g = L.gallery["A"]
     side = PODIUM_SIDE["A"]
@@ -230,19 +232,22 @@ def dock(L):
     edge = t0 + DOCK_D
     bays = [dict(c=P(s_m + (k - (BAYS - 1) / 2) * BAY_W, edge), yaw=g["yaw"] - 90 * side, width=BAY_W)
             for k in range(BAYS)]
-    for k in range(1, BAYS):
-        L.columns.append(dict(name=f"Dock column {k}", c=P(s_m + (k - BAYS / 2) * BAY_W, edge), w=COL,
-                              z0=H["L1"] - DOCK_H, z1=H["RoofUnder"]))
     # the goods lift on the dock, outside the podium's footprint, its door toward plan +x
     across, deep = SVC_SHAFT
     pod_half = min(podium_box(L, "A")["w"], podium_box(L, "A")["d"]) / 2
-    c = P(s_lo + L.RWT + deep / 2, pod_half + 2 * L.RWT + across / 2)
-    door_yaw = 90.0
+    # past the hall's podium-stair end, outside the podium's footprint: its door wall stands in the hall's end wall (a
+    # lift landing there, DOOR_LIFT), its door toward plan -x onto the platform's end
+    c = P(s_hi + L.RWT + deep / 2, pod_half + 2 * L.RWT + across / 2)
+    door_yaw = -90.0
     front = at(c, door_yaw, deep / 2 + L.RWT + LIFT_DOOR, 0)
+    hall_end = "u-" if project(c, hall["c"], hall["yaw"])[0] < 0 else "u+"
+    hall["doors"].append(dict(side=hall_end, s=project(c, hall["c"], hall["yaw"])[1], width=across + 2 * L.RWT,
+                              to=LIFT_IDS["goods"], kind=DOOR_LIFT))
     L.solids.append(("Goods lift shaft", grow(rect_poly(c, 0, across, deep), L.RWT), H["L2Slab"], O["street"],
                      "shaft"))
     L.obstacles.append(("goods lift shaft", grow(rect_poly(c, 0, across, deep), L.RWT), "L1"))
-    L.goods = dict(c=c, door_yaw=door_yaw, across=across, deep=deep)
+    L.goods = dict(c=c, door_yaw=door_yaw, across=across, deep=deep,
+                   lobby_c=at(c, door_yaw, deep / 2 + L.RWT + LOBBY / 2, 0))
     # the ramp
     rise = O["street"] - (H["L1"] - DOCK_H)
     length = rise / RAMP_SLOPE + flat
@@ -274,14 +279,15 @@ def goods_lift(L):
     gl, g2 = L.goods, L.l2["A"]
     c, door_yaw, across, deep = gl["c"], gl["door_yaw"], gl["across"], gl["deep"]
     front = at(c, door_yaw, deep / 2 + L.RWT + LIFT_DOOR, 0)
-    lobby_c = at(c, door_yaw, deep / 2 + L.RWT + LOBBY / 2, 0)
-    lob = room(L, "Goods lift lobby L2", "lobby", "L2", lobby_c, 0.0, across, LOBBY, omit=("v-",))
+    lobby_c = gl["lobby_c"]
+    lob = room(L, "Goods lift lobby L2", "lobby", "L2", lobby_c, 0.0, across, LOBBY,
+               omit=("v-" if door_yaw > 0 else "v+",))      # the shaft's landing wall is that side
     under_dock = L.dock["hall"]["floor"] - FINISH_T - SLAB_T     # the apron's slab underside over it
     lob["top"] = under_dock
     side = 1 if project(lobby_c, g2["a"], g2["yaw"])[1] > 0 else -1
     s_l = project(lobby_c, g2["a"], g2["yaw"])[0]
     a = at(g2["a"], g2["yaw"], s_l, side * (g2["width"] / 2 + L.WT))
-    b = at(lobby_c, g2["yaw"] + 90 * side, -(across / 2), 0)
+    b = at(lobby_c, g2["yaw"] + 90 * side, -(across / 2 + L.RWT), 0)    # the lobby wall's outer face
     b = at(g2["a"], g2["yaw"], s_l, project(b, g2["a"], g2["yaw"])[1])
     pas = corridor(L, "Goods lift passage L2", a, b, BOH, "L2", "aisle")
     pas["top"] = under_dock
@@ -295,10 +301,11 @@ def goods_lift(L):
         ("PLANT", H["L2"], lob["name"], False, at(c, door_yaw, deep / 2 + L.RWT + LIFT_DOOR, 0)),
         ("DOCK", H["L1"], None, False, front), ("PLAZA", L.O["street"], None, True, None)])
     L.arrivals.append(("goods lift L2", at(lobby_c, door_yaw, 0, 0), "L2", "aisle"))
-    L.heads.append(dict(name="Goods lift plaza landing", owner="s1",
-                        poly=rect_poly(lobby_c, 0, across, LOBBY), z=L.O["street"], limit="plaza"))
-    L.heads.append(dict(name="Goods lift shaft", owner="s1", poly=rect_poly(c, 0, across, deep), z=L.O["street"],
-                        limit="plaza"))
+    # one head over the shaft and its plaza landing in front of the door (s1's pavilion over them)
+    reach = deep + L.RWT + LOBBY
+    L.heads.append(dict(name=GOODS_PLAZA, owner="s1", poly=rect_poly(at(c, door_yaw, reach / 2 - deep / 2, 0),
+                                                                      door_yaw, reach, across),
+                        z=L.O["street"], limit="plaza"))
     L.solids.append(("Goods lift lobby L2", grow(rect_poly(lobby_c, 0, across, LOBBY), L.RWT), H["L2Slab"],
                      H["L2RoofTop"], "room"))
 
@@ -318,7 +325,7 @@ def level2(L):
         if key in L12_STAIRS:
             reach.append(L12_STAIRS[key][1] + l12_len)
         if key == "A":
-            reach.append(project(L.goods["c"], g["o"], g["yaw"])[0] + SVC_SHAFT[1] / 2 + L.RWT + LOBBY)
+            reach.append(project(L.goods["lobby_c"], g["o"], g["yaw"])[0] + LOBBY / 2 + L.RWT)
         s1 = max(reach) + AISLE
         c2 = corridor(L, f"Level 2 {key}", at(hub["c"], g["axis"], s0, 0), at(hub["c"], g["axis"], s1, 0), L.GW, "L2",
                       "primary")
@@ -423,16 +430,17 @@ def drainage(L):
 
 
 def columns(L):
-    """A column grid in any room both of whose sides pass SLAB_SPAN (the dock hall's are on its bay lines)."""
+    """A column grid in any room both of whose sides pass SLAB_SPAN (a room under it spans one way, wall to wall)."""
     for r in L.rooms:
-        if r["name"] == "Dock hall" or min(r["w"], r["d"]) <= SLAB_SPAN:
+        if min(r["w"], r["d"]) <= SLAB_SPAN:
             continue
         nu, nv = math.ceil(r["w"] / SLAB_SPAN), math.ceil(r["d"] / SLAB_SPAN)
         for i in range(1, nu):
             for j in range(1, nv):
                 c = at(r["c"], r["yaw"], -r["w"] / 2 + r["w"] * i / nu, -r["d"] / 2 + r["d"] * j / nv)
-                z0, _, zf, h = level_z(L, r["level"])
-                L.columns.append(dict(name=f"{r['name']} column {i}.{j}", c=c, w=COL, z0=zf, z1=zf + h))
+                _, _, zf, h = level_z(L, r["level"])
+                L.columns.append(dict(name=f"{r['name']} column {i}.{j}", c=c, w=COL, z0=r.get("floor", zf),
+                                      z1=zf + h))
     for col in L.columns:
         L.obstacles.append((col["name"], rect_poly(col["c"], 0, col["w"], col["w"]), "L1"))
 
