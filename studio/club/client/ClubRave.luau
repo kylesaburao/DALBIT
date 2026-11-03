@@ -5,19 +5,25 @@
 -- the small modules beside it that own each part (each one's header is the contract for its part).
 --   names (RaveNames): NORMAL, CLUB, RAVE, EVENT, MUSIC, PREFIX, LEVEL_KEYS, SHARED_KEYS, VIOLET, RED, ACCENTS,
 --     CLUB_LASER, FIXTURES, CAP_RIG, CAP_CONE, CAP_MODES, CIRCLE, FAN, EIGHT, MOMENT_SHAPES, LOOK, LASER_LOOKS,
---     CONE_PREFIX, CONE_SHARED, CONE_LEVEL, DROP, BREAK, BUILD, MAIN, CUE, DRIVE
+--     CONE_PREFIX, CONE_SHARED, CONE_LEVEL, DROP, BREAK, BUILD, MAIN, CUE, DRIVE, SHOW_SWITCHES, LEASE, LEASES
 --   ClubRave.bus (RaveBus)      -- the cones' values this frame, from RaveRig to ClubRig's hook on the same client
 --   ClubRave.params(attrs)      -- (RaveParams) the rave's values from ReplicatedStorage.ClubLife's attributes
 --                               -- (Kit.ClubLife.Rave, published as Rave_<Name> and Rave_<Level>_<Name>), or nil until
 --                               -- every one is there
 --   ClubRave.hardSet(list)      -- (RaveParams) the hard tracks' keys (a comma-joined list) as a set
---   ClubRave.level(track, hard, event, cue, calm, forced)
---                               -- (RaveLevel) Normal, Club, Rave or Event: Normal under a cue other than Music or with
---                               -- reduce motion on, Event while the event mode is on, Rave for a hard track or while
---                               -- forced (the staff's LASER SWEEP), else Club
---   ClubRave.scope(level, P)    -- (RaveLevel) what RaveRig asks ClubRig for at a level: nothing at Normal, the loop
---                               -- alone at Club (P.OwnLoop), the loop and the lasers with the beat flashes at Rave and
---                               -- Event (P.OwnAll)
+--   ClubRave.showOn(show, switches)
+--                               -- (RaveLevel) whether any show family switch (RaveNames.SHOW_SWITCHES) is on
+--   ClubRave.level(track, hard, event, cue, calm, forced, shows)
+--                               -- (RaveLevel) Normal, Club, Rave or Event: Normal with reduce motion on or under a cue
+--                               -- other than Music that is not a lease, Event while the event mode is on, Rave for a
+--                               -- hard track or while forced (the staff's LASER SWEEP), else Club
+--   ClubRave.lease(cue, calm, shows)
+--                               -- (RaveLevel) the staff cue run as a scoped override (Off or Strobe with a show switch
+--                               -- on, reduce motion off), or nil
+--   ClubRave.scope(level, P, lease)
+--                               -- (RaveLevel) what RaveRig asks ClubRig for at a level: nothing at Normal, the loop
+--                               -- alone at Club or under the Off lease (P.OwnLoop), the loop and the lasers with the
+--                               -- beat flashes at Rave and Event (P.OwnAll)
 --   ClubRave.drive(scope, answer, asked, hookWait, P)
 --                               -- (RaveLevel) how to write, given what ClubRig answered: "none", "wait", "own" or
 --                               -- "over" (ClubRave.DRIVE)
@@ -125,12 +131,17 @@ local ClubRave = {
 	MAIN = RaveNames.MAIN,
 	CUE = RaveNames.CUE,
 	DRIVE = RaveNames.DRIVE,
+	SHOW_SWITCHES = RaveNames.SHOW_SWITCHES,
+	LEASE = RaveNames.LEASE,
+	LEASES = RaveNames.LEASES,
 	-- the bus (the same table RaveRig writes and ClubRig's hook reads)
 	bus = RaveBus,
 	-- values, level and ownership
 	params = RaveParams.params,
 	hardSet = RaveParams.hardSet,
+	showOn = RaveLevel.showOn,
 	level = RaveLevel.level,
+	lease = RaveLevel.lease,
 	scope = RaveLevel.scope,
 	drive = RaveLevel.drive,
 	-- the clock and the sections

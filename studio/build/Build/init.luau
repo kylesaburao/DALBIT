@@ -3650,7 +3650,11 @@ local function clubRig(f)
 	-- the rig, streamed to a client whole (StreamingEnabled is on), so its script starts with every piece
 	local rig, flushRig = Kit.chunk("Rig")
 	rig.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-	rig:SetAttribute("Cue", "Music")
+	local RN = BuildNames.Rig
+	rig:SetAttribute(RN.Cue, RN.CueDefault)
+	-- the rig's show venue and tag (docs/detail-notes/show-control/venues.md section 2): ECLIPSE's
+	rig:SetAttribute(RN.Venue, Kit.ShowVenues.eclipse.Id)
+	rig:AddTag(RN.Tag)
 	flushRig(f)
 	local rings = {
 		{ oval = Plan.HALO_OUTER, heads = Plan.HALO_OUTER_HEADS, strobes = Plan.HALO_OUTER_STROBES,

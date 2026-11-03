@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Registers ECLIPSE songs (brief 41 item 17, docs/ops/adding-music.md): receives the band logger's logs, keeps each
-complete one in the committed logs folder and regenerates Show/TrackData from it.
+"""Registers show venues' songs (brief 41 item 17, brief 42, docs/ops/adding-music.md): receives the band logger's
+logs, keeps each complete one in the committed logs folder and regenerates Show/TrackData from it.
 
 Run from the repo root in Python's isolated mode (standard library only), before the relay starts in TestPlace2:
 
     python3 -I docs/detail-notes/show-control/tools/register_songs.py [--port N] [--dry-run]
 
-1. It prints the keys the logger logs by default: every key on ECLIPSE's two lists (Kit.Sound.Playlists.Eclipse, then
-   Kit.Sound.Party.Eclipse, read as track_analysis.py reads them) with no analysis in TrackData.luau, in that order,
-   and how many groups of the logger's three that makes. With --dry-run it stops there.
+1. It prints the keys the logger logs by default: every key on every show venue's lists (each Kit.ShowVenues entry's
+   club set and hard set, ECLIPSE's first, each key once: track_analysis.py's venue_keys, VenueLists' order) with no
+   analysis in TrackData.luau, in that order, and how many groups of the logger's three that makes. With --dry-run it
+   stops there.
 2. It runs eclipse-cues/tools/recv.py into a new scratch folder outside the repo, until the logger's summary
    (DONE_FILE, log_tracks.client.luau's) lands. Then run the relay and the logger in TestPlace2 (adding-music.md);
    recv.py ends on its own once the logger has posted its summary, so this command waits for it in the foreground.
@@ -91,7 +92,7 @@ def keep_logs(scratch: str, lost: dict) -> list:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog=TOOL, description="register ECLIPSE songs: logs in, TrackData out")
+    parser = argparse.ArgumentParser(prog=TOOL, description="register show venues' songs: logs in, TrackData out")
     parser.add_argument("--port", type=int, default=None, help="recv.py's port (the relay's PORT)")
     parser.add_argument("--dry-run", action="store_true", help="print the default keys and stop")
     args = parser.parse_args()
