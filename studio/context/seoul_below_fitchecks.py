@@ -14,8 +14,9 @@ encoded rows, read back through seoul_rows.reader) and the fit-out's Parts spans
   (zones and heads grown by a wall, the walls round them);
 - every model at most MODEL_CAP parts (its own parts, as SeoulRows yields after each);
 - the part and light counts per module and in all against answer 39's PARTS_RANGE (under it a WARN, over it a FAIL);
-- each PlateOpenings rect a kerb's width (GALLERY_GAP) clear of every podium gallery's outline, and each head s4
-  owns inside its podium gallery's outline;
+- each PlateOpenings rect a kerb's width (GALLERY_GAP) clear of every podium gallery's outline, but the declared
+  PODIUM_CROSSINGS (seoul_below_base), printed with their reason; and each head s4 owns inside its podium gallery's
+  outline;
 - the TruckRamp at least the district's SETBACK off NEEDLE's foundation.
 """
 import collections
@@ -27,7 +28,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 import seoul_below_fitout as fitout  # noqa: E402
 import seoul_rows  # noqa: E402
-from seoul_below_base import GALLERY_GAP, PARTS_RANGE, RAMP_HEAD, grow, sat_depth  # noqa: E402
+from seoul_below_base import GALLERY_GAP, PARTS_RANGE, PODIUM_CROSSINGS, RAMP_HEAD, grow, sat_depth  # noqa: E402
 from seoul_below_overlap import OVERLAP_TOL, overlaps  # noqa: E402
 
 HASH_CELL = 16.0       # why: a cell about a room bay across, so a wall's parts share few cells and a slab spans several
@@ -197,17 +198,23 @@ def check_counts(r, rows, spans):
 
 
 def check_galleries(ctx, T):
-    """Each plate opening a kerb's width clear of every podium gallery's outline; each of s4's heads inside one."""
+    """Each plate opening a kerb's width clear of every podium gallery's outline (but the declared PODIUM_CROSSINGS,
+    printed with their reason); each of s4's heads inside one."""
     galleries = [(o["id"], [tuple(p) for p in ctx.outline(o)]) for o in ctx.role(ROLE_PODIUM)]
-    hits = []
+    hits, declared = [], []
     for p in T.get(PLATE, []):
         rect = [(p["x0"], p["y0"]), (p["x1"], p["y0"]), (p["x1"], p["y1"]), (p["x0"], p["y1"])]
         for gid, outline in galleries:
             d = sat_depth(grow(rect, GALLERY_GAP - TOL), outline)
             if d > 0:
-                hits.append(f"{p['name']} / {gid} ({d:.2f})")
+                hit = f"{p['name']} / {gid} ({d:.2f})"
+                if p["name"] in PODIUM_CROSSINGS:
+                    declared.append(f"{hit}: {PODIUM_CROSSINGS[p['name']]}")
+                else:
+                    hits.append(hit)
     out = [(not hits, f"every plate opening ({len(T.get(PLATE, []))}) {GALLERY_GAP:g} clear of the podium galleries' "
-            "outlines" + (f": {hits[:SHOW]}" if hits else ""))]
+            "outlines" + (f": {hits[:SHOW]}" if hits else "")
+            + (f"; declared crossings {declared}" if declared else ""))]
     stray = [h["name"] for h in T.get(HEADS, []) if h["owner"] == OWNER_S4
              and not any(all(_inside(outline, q) for q in h["points"]) for _, outline in galleries)]
     out.append((not stray, "every head s4 owns inside its podium gallery's outline"

@@ -15,12 +15,13 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
-    AISLE, APRON, BAYS, BAY_W, BOH, CEILING_GAP, CHOICES, CHORD_DEG, COL, DOCK_D, DOCK_H, DRAIN_FALL, DRAIN_W, EST,
-    FINISH_T, GALLERY_GAP, GRID, IMPLEMENTED, L12_STAIRS, LIFT_DOOR, LOBBY, M_PER_STUD, NE_SERVICE, PIT_SIDES,
-    PLANT_L2, PODIUM_SIDE, PRIMARY, RAMP_DRAIN_W, RAMP_HEAD, RAMP_SLOPE, RAMP_W, SHOW_CONTROL, SLAB_SPAN, SLAB_T,
-    STAIR_RISER, STAIR_TREAD, STOP_NAMES, SUMP, SVC_SHAFT, TELEPORT_STOPS, WIDE, Layout, add, angle_gap, at,
-    box_poly, corridor, cpoly, dirv, door_to_corridor, grow, heading, inside_convex, level_table, level_z,
-    open_corridor, patch, project, rect_poly, room, room_on, rpoly, seg_poly, side_point, side_yaw, _others,
+    AISLE, APRON, BAYS, BAY_W, BOH, CEILING_GAP, CHOICES, CHORD_DEG, COL, DOCK_D, DOCK_H, DRAIN_FALL,
+    DRAIN_W, EST, FINISH_T, GALLERY_GAP, GRID, IMPLEMENTED, L12_STAIRS, LIFT_DOOR, LOBBY, M_PER_STUD, NE_SERVICE,
+    PIT_SIDES, PLANT_L2, PODIUM_SIDE, PRIMARY, RAMP_DRAIN_W, RAMP_HEAD, RAMP_SLOPE, RAMP_W, SERVICE_SHAFT,
+    SHOW_CONTROL, SLAB_SPAN, SLAB_T, STAIR_RISER, STAIR_TREAD, STOP_NAMES, SUMP, SVC_SHAFT, TELEPORT_STOPS, WIDE,
+    Layout, add, angle_gap, at, box_poly, corridor, cpoly, dirv, door_to_corridor, grow, heading, inside_convex,
+    level_table, level_z, open_corridor, patch, project, rect_poly, room, room_on, rpoly, seg_poly, side_point,
+    side_yaw, _others,
 )
 from seoul_below_routes import (  # noqa: E402
     add_lift, concourse_stairs, galleries, gallery_rooms, l12_stairs, ring_opening, risers, stage, switchback,
@@ -136,9 +137,9 @@ def service_lift(L, key, g, side, pod):
     L.heads.append(dict(name=f"Service lift {key} landing", owner="s4", poly=landing, z=L.O["street"],
                         limit=f"podium {key}"))
     in_pod = all(inside_convex(p, inside) for p in shaft)
-    L.heads.append(dict(name=f"Service lift {key} shaft", owner="s4" if in_pod else "s1", poly=shaft, z=L.O["street"],
+    L.heads.append(dict(name=SERVICE_SHAFT % key, owner="s4" if in_pod else "s1", poly=shaft, z=L.O["street"],
                         limit=f"podium footprint {key}" if in_pod else "plaza"))
-    L.solids.append((f"Service lift {key} shaft", shaft, H["L1Slab"], L.O["street"], "shaft"))
+    L.solids.append((SERVICE_SHAFT % key, shaft, H["L1Slab"], L.O["street"], "shaft"))
     L.obstacles.append((f"service lift {key} shaft", shaft, "L1"))
     L.lobby_end[key] = max(project(p, g["o"], g["yaw"])[0] for p in grow(landing, L.RWT) + shaft)
 
