@@ -1,20 +1,30 @@
 #!/usr/bin/env python3
 """The towers' lofts (brief 42, s4): each tower's rings and foundation raft, from the archive or from a parametric
 design spec. seoul_towers reads it (tower_records, add_foundation, check_lofts, footprints); pure Python, no rows.
-Placement only through ctx and the archive's centres; no world coordinates here. The suite:
-python3 studio/context/tests/seoul_towers_loft_test.py.
+Placement only through ctx, the archive's centres and s2's drum (seoul_towers_drum_line); no world coordinates here.
+The suite: python3 studio/context/tests/seoul_towers_loft_test.py.
 
 API
     archive_rings(ctx, mass_id) -> [(z, [(x, y), ...]), ...]: the archive loft's rings in plan studs through ctx,
         each value rounded to FACADE_DIGITS (as the generated table holds them)
     archive_centre(rings) -> (x, y): the base ring's vertex mean, rounded (answer 39's spot)
-    design_rings(ctx, record_base, spec) -> rings: the parametric loft of spec (DESIGN_SPECS' fields, below) about
-        record_base's centre; record_base = {key, centre, rings (the archive's)}
-    loft_rings(ctx, key, source=None) -> rings: SOURCE[key] (or source) dispatched: ARCHIVE or DESIGN
+    design_centre(ctx, record_base, spec) -> (x, y): answer 88's spot: on the archive centre's bearing from ctx.root, at
+        the least distance where the base ring clears the drum's outer line (s2's 120-gon) by SET (bisection to
+        PLACE_TOL), rounded to FACADE_DIGITS
+    design_rings(ctx, record_base, spec, centre=None) -> rings: the parametric loft of spec (DESIGN_SPECS' fields,
+        below) about centre (design_centre's when None); record_base = {key, centre (the archive's), rings (the
+        archive's)}
+    design_top(ctx, record_base, spec) -> z: the loft's top (top_m, top_share or the archive's)
+    profile_fn(record_base, profile, top) -> f(z): a width profile as a function of z
+    loft(ctx, key, source=None) -> (centre, rings): SOURCE[key] (or source) dispatched: ARCHIVE (the archive's centre
+        and rings) or DESIGN (the placed centre and the design loft about it)
+    loft_rings(ctx, key, source=None) -> rings: loft's rings
     reach(rings, centre) -> studs: the widest plan radius from centre of the shaft above the lobby band (the
         envelope at LOBBY_TOP and every ring above it: a radius along a straight member peaks at its ends)
     box_parts(ctx, obj) -> ((x, y, z), (sx, sy, sz), yaw): an archive box in plan studs
-    foundation_box(ctx, key, rings, source=None) -> ((x, y), (sx, sy, sz), yaw): the raft's plan centre, size and yaw
+    foundation_box(ctx, key, rings, source=None) -> ((x, y), (sx, sy, sz), yaw): the raft's plan centre, size and yaw:
+        the archive's; a design loft's on its axes, the base's extent plus the archive raft's own margin on the three
+        outer sides (-u, +v, -v), stopping at the base's drum-side line (+u), the archive's depth
     convex_ccw(poly) -> bool: every corner turns left by more than MIN_TURN (strict: the inset helpers intersect
         neighbouring facets, so no two may be parallel)
     ring_twists(rings) -> [degrees]: per section, the largest turn of any vertex about its ring's vertex mean
@@ -36,17 +46,23 @@ The design spec (a dict per tower, data only; DESIGN_SPECS)
                       stadium)
     width_scale       the base half-extents: width_scale times the archive base's half-extents along the axes
                       (half its extent along each axis)
-    aspect            optional: the half-extents reset to long u / short v = aspect, their product (the plan's size)
-                      kept
+    foot              optional, instead of width_scale: the base's width in studs on both axes
+    aspect            optional: the half-extents reset to u half / v half = aspect, their product (the plan's size)
+                      kept (below 1 the long axis is v)
+    top_m, top_share  optional: the loft's top at ctx.z(top_m), or top_share of the archive's top; else the
+                      archive's top
     ring_step         the target section height in studs (FROM_ARCHIVE: the archive's own mean section height); the
-                      rings run z = 0 to the archive's top (heights kept) in equal steps that divide it
-    width             the width profile: control points (h, scale) on h = z / top, or FROM_ARCHIVE (the archive
-                      rings' linear scale over z: sqrt of each ring's area over the base's, so the archive's taper)
+                      rings run z = 0 to the top in equal steps that divide it
+    width             the width profile: control points (h, scale) on h = z / top; FROM_ARCHIVE (the archive
+                      rings' linear scale at the same z: sqrt of each ring's area over the base's, so the archive's
+                      taper, cut lower on a shorter loft); or {kind: POWER_LAW, drop, power}: 1 - drop (z / top)^power
     faces             optional: {PU, MU, PV, MV: profile} per half-extent (+u, -u, +v, -v), each replacing the width
                       profile for that face, so one face hollows in elevation while another bulges
     twist             total degrees base to top, CCW positive seen from above; twist_profile the share of it at h
                       (default linear)
-    notes (data the loft doesn't read; later crown steps): body_top_m, frame_foot_m, top_step, step_side
+    notes (data the loft doesn't read; later crown steps): frame_foot_m (SKY GATE's open frame from the loft's top);
+                      step_frac, step_line, step_tall (GUST's stepped top: the half on step_tall's side of a line
+                      running along step_line rises step_frac of the archive's height over the loft's top)
 Vertex k is the same parameter point on every ring (a fixed angle or a fixed (segment, fraction)), so the facade's
 stitching (THE FACADE RULE, seoul_towers_facade) stays regular, and every ring is a strictly convex CCW polygon: the
 curves are in elevation only. Profiles interpolate by monotone cubic, so a hollow or a bulge never overshoots its
@@ -55,11 +71,13 @@ control points (Catmull-Rom would lift a hollow face's neighbours past full).
 Decisions
 - SOURCE is ARCHIVE for every tower: the committed plan is the archive's until s4 switches a tower (the generated
   rows stay byte-identical).
-- DESIGN_SPECS are the user's iteration-2 shapes (answers 69, 81, 82, 83; s4's values): twice the archive's width,
-  heights kept. GUST's long axis (PRINCIPAL) is the archive base's long axis: plan +y (yaw 90, north-south),
-  across the arrival axis; NEEDLE's is plan y too (its base is 1.14 times longer north-south).
-- The design raft keeps the archive raft's yaw and depth; its plan size is the design base's extent in the raft's
-  frame plus, per raft axis, the archive raft's own margin over the archive base along that axis (derived).
+- DESIGN_SPECS are the user's iteration-2 shapes (answers 69, 70, 73, 81, 82, 93, 94, 95; s4's values), every axis
+  TO_ROOT. GUST: twice the archive's width at 1.3 to 1 with its long faces toward the stadium, the archive's taper,
+  a quarter turn anticlockwise, the loft to 97% of the archive's top (the stepped top's lower half). NEEDLE: twice
+  the archive's base, 24 sides, answer 95's width law up to the 800 m sky floor. SKY GATE: 24 sides, the foot,
+  waist and crown widths of answer 94 on both axes, the stadium face taking two thirds of the depth's narrowing.
+- Answer 88 places a design tower against the drum (design_centre); its raft is on the design axes, with the archive
+  raft's depth and its margins on the outer sides, none on the drum side.
 """
 import math
 import sys
@@ -67,8 +85,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import seoul_towers_drum_line as DL  # noqa: E402
 from seoul_towers_facade import envelope  # noqa: E402
-from seoul_towers_values import FACADE_DIGITS, LOBBY_TOP, TOWERS  # noqa: E402
+from seoul_towers_values import FACADE_DIGITS, LOBBY_TOP, SET, TOWERS  # noqa: E402
 
 # ---------------------------------------------------------------------------------------------------- names
 ARCHIVE, DESIGN = "archive", "design"                  # a tower's loft source
@@ -77,7 +96,8 @@ PRINCIPAL, TO_ROOT = "principal", "to_root"            # the plan axes' yaw
 FROM_ARCHIVE = "from_archive"                          # a profile or ring step taken from the archive's loft
 PU, MU, PV, MV = "+u", "-u", "+v", "-v"                # the four half-extents' faces
 FACES = (PU, MU, PV, MV)
-PLAN_MINUS_X = "plan -x"                               # a side named by plan direction (the boulevard's, west)
+PLAN_X, PLAN_MINUS_Y = "plan x", "plan -y"             # a line's run and a side, named by plan direction
+POWER_LAW = "power_law"                                # a width profile kind: 1 - drop (z / top)^power
 
 # ---------------------------------------------------------------------------------------------------- decisions
 CAMBER = 0.01          # a broad face's or chamfer's interior vertices bow out by this share of its half length: 1%
@@ -89,6 +109,7 @@ LINEAR = ((0.0, 0.0), (1.0, 1.0))   # the default twist profile: the share of th
 FULL = 1.0             # a profile's untouched scale
 H_FOOT, H_TOP = 0.0, 1.0      # a profile's ends on h = z / top
 HALF_TURN = 180.0      # degrees: an axis and its opposite are one axis
+PLACE_TOL = 1e-6       # studs: the placement's bisection stops this close, far under the tables' FACADE_DIGITS places
 
 
 def _round(v):
@@ -105,31 +126,51 @@ def _row(key):
 # ---------------------------------------------------------------------------------------------------- the specs
 SOURCE = dict(Needle=ARCHIVE, Gust=ARCHIVE, SkyGate=ARCHIVE)
 
-# The user's shapes (s4's values from answers 69 and 81-83): twice the archive's width, heights kept.
-WIDTH_SCALE = 2.0            # answer 69: about twice as wide on each axis
-FOOT_FLARE = 1.15            # answer 83: SKY GATE's foot flares about 15%
-FOOT_H = 0.1                 # answer 83: over the lowest tenth
-SAIL_IN = 0.88               # answer 83: the face toward the stadium hollows about 12% at mid height
-SAIL_H = 0.5                 # answer 83: the hollow's deepest at mid height, full again at the foot and crown
-BULGE = 1.10                 # answer 83: the far face bulges about 10% in its upper third
-BULGE_FROM, BULGE_H = 2 / 3, 5 / 6   # the bulge starts at the upper third's foot and peaks at its middle
+# The user's shapes (answers 69, 70, 73, 81, 82 and 93 to 95; s4's values): heights from the archive or the brief.
+WIDTH_SCALE = 2.0            # answer 69: about twice as wide on each axis (GUST's and NEEDLE's feet)
+GUST_ASPECT = 1.3            # answer 81: the box 1.3 times longer than wide, its long faces toward the stadium
+GUST_CHAMFER = 0.15          # answer 81: each chamfer cuts 15% of the half side
+GUST_TOP_SHARE = 0.97        # answer 93: the loft is the step's lower half, 97% of the archive top (100% less the step)
+GUST_STEP = 1.0 - GUST_TOP_SHARE   # answer 81: the taller half rises 3% of the height higher (a crown step)
+QUARTER_TURN = 90.0          # answer 73: a quarter turn, anticlockwise seen from above
+NEEDLE_SKY_M = 800           # answers 52 and 82: the body ends at the 800 m sky floor; the point above is a crown step
+NEEDLE_DROP, NEEDLE_POWER = 0.55, 1.6   # answer 95: width = foot (1 - 0.55 (z / z800)^1.6)
+SKY_GATE_FOOT = 306.0        # answer 94: the foot about 306 studs across
+SKY_GATE_WAIST = 190.0       # answer 94: the waist about 190 at two thirds of the height
+SKY_GATE_CROWN = 190.0       # answer 94: the crown about 190
+SKY_GATE_WAIST_H = 2 / 3     # answer 94: the waist's height share
+SKY_GATE_HOLLOW = 2 / 3      # answer 94: the stadium side hollows most: its share of the depth's narrowing (the far
+                             # face takes the rest; the v faces narrow symmetrically, half each)
+SKY_GATE_STEP = 60.0         # studs: about half the archive's section, so the sail's curve reads
+SKY_GATE_FRAME_M = 700       # answer 84: the loft ends at the archive top, 700 m, where the open frame starts
+HALF = 0.5                   # a symmetric pair's share each
+
+
+def _narrowing(share, width):
+    """A face's scale when it takes share of the narrowing from SKY_GATE_FOOT to width (both axes' widths)."""
+    return FULL - share * (SKY_GATE_FOOT - width) / (SKY_GATE_FOOT / 2)
+
+
+def _sky_gate_face(share):
+    return ((H_FOOT, FULL), (SKY_GATE_WAIST_H, _narrowing(share, SKY_GATE_WAIST)),
+            (H_TOP, _narrowing(share, SKY_GATE_CROWN)))
+
+
 DESIGN_SPECS = dict(
-    Needle=dict(                       # answer 82: near round, 24 sides, on the archive's taper
-        sides=24, shape=SUPERELLIPSE, exponent=2, axes=PRINCIPAL, width_scale=WIDTH_SCALE,
-        ring_step=FROM_ARCHIVE, width=FROM_ARCHIVE, twist=0.0,
-        body_top_m=800),               # the body ends at the 800 m sky floor's top; the glass point is a crown step
-    Gust=dict(                         # answer 81: a chamfered box 1.3 times longer than wide, a quarter turn
-        sides=32, shape=CHAMFERED_RECT, chamfer=0.15, face_edges=7, chamfer_edges=1, axes=PRINCIPAL,
-        width_scale=WIDTH_SCALE, aspect=1.3, ring_step=FROM_ARCHIVE, width=FROM_ARCHIVE, twist=90.0,
-        top_step=0.03, step_side=PLAN_MINUS_X),   # the stepped top: the boulevard half 3% taller (a crown step)
-    SkyGate=dict(                      # answer 83: 24 vertices, no taper; the sail toward the stadium
+    Needle=dict(                       # answers 82 and 95: near round, 24 sides, the fuller bullet up to the sky floor
         sides=24, shape=SUPERELLIPSE, exponent=2, axes=TO_ROOT, width_scale=WIDTH_SCALE,
-        ring_step=FROM_ARCHIVE, width=((H_FOOT, FOOT_FLARE), (FOOT_H, FULL), (H_TOP, FULL)), twist=0.0,
-        faces={
-            PU: ((H_FOOT, FOOT_FLARE), (FOOT_H, FULL), (SAIL_H, SAIL_IN), (H_TOP, FULL)),
-            MU: ((H_FOOT, FOOT_FLARE), (FOOT_H, FULL), (BULGE_FROM, FULL), (BULGE_H, BULGE), (H_TOP, FULL)),
-        },
-        frame_foot_m=700),             # the open frame (700 m to 800 m) is a crown step on the loft's top
+        ring_step=FROM_ARCHIVE, width=dict(kind=POWER_LAW, drop=NEEDLE_DROP, power=NEEDLE_POWER), twist=0.0,
+        top_m=NEEDLE_SKY_M),
+    Gust=dict(                         # answers 81, 93: a chamfered box, long faces to the stadium, a quarter turn
+        sides=32, shape=CHAMFERED_RECT, chamfer=GUST_CHAMFER, face_edges=7, chamfer_edges=1, axes=TO_ROOT,
+        width_scale=WIDTH_SCALE, aspect=1 / GUST_ASPECT, ring_step=FROM_ARCHIVE, width=FROM_ARCHIVE,
+        twist=QUARTER_TURN, top_share=GUST_TOP_SHARE,
+        step_frac=GUST_STEP, step_line=PLAN_X, step_tall=PLAN_MINUS_Y),   # the stepped top (a crown step, notes)
+    SkyGate=dict(                      # answer 94: 24 vertices, narrowing to a waist, the stadium side hollowing most
+        sides=24, shape=SUPERELLIPSE, exponent=2, axes=TO_ROOT, foot=SKY_GATE_FOOT,
+        ring_step=SKY_GATE_STEP, width=_sky_gate_face(HALF), twist=0.0,
+        faces={PU: _sky_gate_face(SKY_GATE_HOLLOW), MU: _sky_gate_face(FULL - SKY_GATE_HOLLOW)},
+        frame_foot_m=SKY_GATE_FRAME_M),   # the open frame (700 m to 800 m) is a crown step on the loft's top
 )
 
 
@@ -248,10 +289,11 @@ def _extent(poly, yaw, centre):
 
 
 def design_axes(ctx, record_base, spec):
-    """The plan axes' yaw (degrees) of a design spec."""
+    """The plan axes' yaw (degrees) of a design spec, in (-180, 180]. TO_ROOT reads the archive centre's bearing, which
+    the placed centre shares (answer 88)."""
     key, centre, base = record_base["key"], record_base["centre"], record_base["rings"][0][1]
     if spec.get("axes", PRINCIPAL) == TO_ROOT:
-        return math.degrees(math.atan2(ctx.root.y - centre[1], ctx.root.x - centre[0]))
+        return DL.wrap(math.degrees(math.atan2(ctx.root.y - centre[1], ctx.root.x - centre[0])))
     yaw = principal_yaw(base)
     if yaw is None:
         return box_parts(ctx, ctx.objects[_row(key)[5]])[2]
@@ -259,8 +301,11 @@ def design_axes(ctx, record_base, spec):
 
 
 def base_halves(ctx, record_base, spec, yaw):
-    """{face: half-extent} at the base before the profiles: width_scale times the archive base's halves along the
-    axes, then reset to the spec's aspect (long u over short v, their product kept)."""
+    """{face: half-extent} at the base before the profiles: half the spec's foot on both axes when given, else
+    width_scale times the archive base's halves along the axes, reset to the spec's aspect (u half over v half, their
+    product kept; below 1 the long axis is v)."""
+    if spec.get("foot") is not None:
+        return {f: spec["foot"] / 2 for f in FACES}
     u0, u1, v0, v1 = _extent(record_base["rings"][0][1], yaw, record_base["centre"])
     hu, hv = spec["width_scale"] * (u1 - u0) / 2, spec["width_scale"] * (v1 - v0) / 2
     if spec.get("aspect") is not None:
@@ -276,22 +321,43 @@ def archive_taper(record_base):
     return tuple((z / top, math.sqrt(area(pts) / a0)) for z, pts in rings)
 
 
-def design_zs(record_base, spec):
+def design_top(ctx, record_base, spec):
+    """The loft's top: ctx.z(top_m), top_share of the archive's top, or the archive's top."""
+    if spec.get("top_m") is not None:
+        return _round(ctx.z(spec["top_m"]))
+    top = record_base["rings"][-1][0]
+    if spec.get("top_share") is not None:
+        return _round(top * spec["top_share"])
+    return top
+
+
+def design_zs(ctx, record_base, spec):
     rings = record_base["rings"]
-    top = rings[-1][0]
+    top = design_top(ctx, record_base, spec)
     step = spec["ring_step"]
     if step == FROM_ARCHIVE:
-        step = top / (len(rings) - 1)
+        step = rings[-1][0] / (len(rings) - 1)
     n = max(1, round(top / step))
     return [_round(top * i / n) for i in range(n)] + [top]
 
 
-def _profiles(record_base, spec):
-    width = spec["width"]
-    if width == FROM_ARCHIVE:
-        width = archive_taper(record_base)
+def profile_fn(record_base, profile, top):
+    """A width profile as a function of z: control points (h, scale) on h = z / top; FROM_ARCHIVE the archive's scale
+    at the same z (h on the archive's own top, so a shorter loft is the archive's taper cut lower); POWER_LAW
+    1 - drop (z / top)^power."""
+    if profile == FROM_ARCHIVE:
+        taper, archive_top = archive_taper(record_base), record_base["rings"][-1][0]
+        return lambda z: monotone(taper, z / archive_top)
+    if isinstance(profile, dict):
+        if profile.get("kind") != POWER_LAW:
+            raise ValueError(f"seoul_towers_loft: {record_base['key']}'s profile {profile} has no known kind")
+        return lambda z: FULL - profile["drop"] * (z / top) ** profile["power"]
+    return lambda z: monotone(profile, z / top)
+
+
+def _profiles(record_base, spec, top):
     faces = spec.get("faces") or {}
-    return {f: faces.get(f, width) for f in FACES}
+    return {f: profile_fn(record_base, faces.get(f, spec["width"]), top) for f in FACES}
 
 
 def _bow(a, b, t, sag):
@@ -335,25 +401,55 @@ def superellipse_points(spec, h):
 SHAPES = {SUPERELLIPSE: superellipse_points, CHAMFERED_RECT: chamfer_points}
 
 
-def design_rings(ctx, record_base, spec):
+def _design(ctx, record_base, spec):
+    """The loft's fixed parts: its axes' yaw, base halves, face profiles, twist profile, ring heights and top."""
     yaw = design_axes(ctx, record_base, spec)
-    halves = base_halves(ctx, record_base, spec, yaw)
-    profiles = _profiles(record_base, spec)
-    twist = spec.get("twist_profile", LINEAR)
-    cx, cy = record_base["centre"]
-    zs = design_zs(record_base, spec)
-    top = zs[-1]
-    rings = []
-    for z in zs:
-        hz = z / top
-        h = {f: halves[f] * monotone(profiles[f], hz) for f in FACES}
-        local = SHAPES[spec["shape"]](spec, h)
-        if len(local) != spec["sides"]:
-            raise ValueError(f"seoul_towers_loft: {record_base['key']}'s spec gives {len(local)} vertices, "
-                             f"not its {spec['sides']} sides")
-        d, n = _frame(yaw + spec["twist"] * monotone(twist, hz))
-        rings.append((z, [(_round(cx + u * d[0] + v * n[0]), _round(cy + u * d[1] + v * n[1])) for u, v in local]))
-    return rings
+    zs = design_zs(ctx, record_base, spec)
+    return dict(yaw=yaw, halves=base_halves(ctx, record_base, spec, yaw), profiles=_profiles(record_base, spec, zs[-1]),
+                twist=spec.get("twist_profile", LINEAR), zs=zs, top=zs[-1])
+
+
+def _offsets(record_base, spec, design, z):
+    """The ring at z as plan offsets from the centre (unrounded)."""
+    h = {f: design["halves"][f] * design["profiles"][f](z) for f in FACES}
+    local = SHAPES[spec["shape"]](spec, h)
+    if len(local) != spec["sides"]:
+        raise ValueError(f"seoul_towers_loft: {record_base['key']}'s spec gives {len(local)} vertices, "
+                         f"not its {spec['sides']} sides")
+    d, n = _frame(design["yaw"] + spec["twist"] * monotone(design["twist"], z / design["top"]))
+    return [(u * d[0] + v * n[0], u * d[1] + v * n[1]) for u, v in local]
+
+
+def design_centre(ctx, record_base, spec):
+    """Answer 88: the centre on the archive centre's bearing from ctx.root at the least distance where the base ring
+    clears the drum's outer line (seoul_towers_drum_line.outer_line: s2's 120-gon, not a circle) by SET, found by
+    bisection between the drum's centre and the archive's spot; rounded to FACADE_DIGITS."""
+    base = _offsets(record_base, spec, _design(ctx, record_base, spec), 0.0)
+    drum = DL.outer_line(ctx)
+    (cx, cy), root = record_base["centre"], ctx.root
+    far = math.hypot(cx - root.x, cy - root.y)
+    ex, ey = (cx - root.x) / far, (cy - root.y) / far
+
+    def clear(s):
+        x, y = root.x + s * ex, root.y + s * ey
+        return DL.clearance([(x + p[0], y + p[1]) for p in base], drum) >= SET
+
+    if not clear(far):
+        raise ValueError(f"seoul_towers_loft: {record_base['key']}'s design base doesn't clear the drum even at the "
+                         f"archive's spot, {far:.1f} from the root")
+    near = 0.0
+    while far - near > PLACE_TOL:
+        mid = (near + far) / 2
+        near, far = (near, mid) if clear(mid) else (mid, far)
+    return (_round(root.x + far * ex), _round(root.y + far * ey))
+
+
+def design_rings(ctx, record_base, spec, centre=None):
+    """The design loft about centre (default design_centre's)."""
+    design = _design(ctx, record_base, spec)
+    cx, cy = design_centre(ctx, record_base, spec) if centre is None else centre
+    return [(z, [(_round(cx + p[0]), _round(cy + p[1])) for p in _offsets(record_base, spec, design, z)])
+            for z in design["zs"]]
 
 
 # ---------------------------------------------------------------------------------------------------- dispatch
@@ -362,14 +458,21 @@ def record_base(ctx, key):
     return dict(key=key, centre=archive_centre(rings), rings=rings)
 
 
-def loft_rings(ctx, key, source=None):
+def loft(ctx, key, source=None):
+    """(centre, rings) of SOURCE[key] (or source): the archive's centre and rings, or the design's placed centre and
+    its loft about it."""
     source = SOURCE[key] if source is None else source
     base = record_base(ctx, key)
     if source == ARCHIVE:
-        return base["rings"]
+        return base["centre"], base["rings"]
     if source == DESIGN:
-        return design_rings(ctx, base, DESIGN_SPECS[key])
+        centre = design_centre(ctx, base, DESIGN_SPECS[key])
+        return centre, design_rings(ctx, base, DESIGN_SPECS[key], centre)
     raise ValueError(f"seoul_towers_loft: {key}'s source {source} is neither {ARCHIVE} nor {DESIGN}")
+
+
+def loft_rings(ctx, key, source=None):
+    return loft(ctx, key, source)[1]
 
 
 def reach(rings, centre):
@@ -377,16 +480,31 @@ def reach(rings, centre):
     return max(math.hypot(p[0] - centre[0], p[1] - centre[1]) for pts in shaft for p in pts)
 
 
+def _raft_margins(ctx, key, yaw):
+    """The archive raft's own margin past the archive base on each side in the design frame at yaw: {face: studs}."""
+    (x, y, _), (sx, sy, _), ryaw = box_parts(ctx, ctx.objects[_row(key)[5]])
+    d, n = _frame(ryaw)
+    raft = [(x + a * sx / 2 * d[0] + b * sy / 2 * n[0], y + a * sx / 2 * d[1] + b * sy / 2 * n[1])
+            for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    r = _extent(raft, yaw, (x, y))
+    a = _extent(record_base(ctx, key)["rings"][0][1], yaw, (x, y))
+    return {PU: r[1] - a[1], MU: a[0] - r[0], PV: r[3] - a[3], MV: a[2] - r[2]}
+
+
 def foundation_box(ctx, key, rings, source=None):
+    """The raft ((x, y), (sx, sy, sz), yaw): the archive's; or, for a design loft, on the design axes, the base's
+    extent plus the archive raft's own margin on the three outer sides (-u, +v, -v), stopping at the base's drum-side
+    line (+u: nothing under the drum), the archive raft's depth."""
     source = SOURCE[key] if source is None else source
-    (x, y, _), (sx, sy, sz), yaw = box_parts(ctx, ctx.objects[_row(key)[5]])
+    archive = box_parts(ctx, ctx.objects[_row(key)[5]])
+    (x, y, _), (sx, sy, sz), yaw = archive
     if source == ARCHIVE:
         return (x, y), (sx, sy, sz), yaw
-    archive = record_base(ctx, key)["rings"][0][1]
-    a = _extent(archive, yaw, (x, y))
-    margin_u, margin_v = (sx - (a[1] - a[0])) / 2, (sy - (a[3] - a[2])) / 2
-    u0, u1, v0, v1 = _extent(rings[0][1], yaw, (x, y))
+    yaw = design_axes(ctx, record_base(ctx, key), DESIGN_SPECS[key])
+    margin = _raft_margins(ctx, key, yaw)
+    origin = vertex_mean(rings[0][1])
+    u0, u1, v0, v1 = _extent(rings[0][1], yaw, origin)
+    u0, v0, v1 = u0 - margin[MU], v0 - margin[MV], v1 + margin[PV]
     d, n = _frame(yaw)
     mu, mv = (u0 + u1) / 2, (v0 + v1) / 2
-    return ((x + mu * d[0] + mv * n[0], y + mu * d[1] + mv * n[1]),
-            (u1 - u0 + 2 * margin_u, v1 - v0 + 2 * margin_v, sz), yaw)
+    return ((origin[0] + mu * d[0] + mv * n[0], origin[1] + mu * d[1] + mv * n[1]), (u1 - u0, v1 - v0, sz), yaw)
