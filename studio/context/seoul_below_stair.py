@@ -17,14 +17,14 @@ Reading a Stair record (contract "Layout records")
   over n - 1 treads of the record's tread |ab| / (n - 1). The flight is width wide, centred on ab.
 - A landing is a flat rect (cx, cy, yaw, w, d) at z, LANDING_SLAB thick; a landing at the well's floor is the floor.
 - The well (cx, cy, yaw, w, d, z0, z1, beside) is the clear rect inside its walls (CORE_WALL thick, board-formed) from
-  its finished floor z0 to z1, the underside of whatever is above. beside (optional): [{side, z0, z1, t}], a side
-  ("u-" | "u+" | "v-" | "v+", as a Room's) whose wall another element builds from z0 to z1, t thick (a corridor
-  alongside: one wall between them): the stair builds that side's wall only outside those heights and stops its
-  slabs at the clear face there; the other element's wall carries the exits on that side. A well with beside or
-  openings records cuts no foot or head exit of its own (its corridors' openings are its exits). openings (optional):
-  [{side, s, width, z, height}], a plain opening cut in that side's wall (s from the side's middle along +u on a v
-  side, +v on a u side; its sill z absolute) where a corridor ends on the well's outer face. The core (the stage lift's shaft) is another owner's;
-  the flights wrap it, and its faces count as walls.
+  its finished floor z0 to z1, the underside of whatever is above. beside (optional): [{side, z0, z1, t}], a side ("u-"
+  | "u+" | "v-" | "v+", as a Room's) whose wall another element builds from z0 to z1, t thick (a corridor alongside: one
+  wall between them): the stair builds that side's wall only outside those heights and stops its slabs at the clear face
+  there; the other element's wall carries the exits on that side. A well with beside or openings records cuts no foot or
+  head exit of its own (its corridors' openings are its exits). openings (optional): [{side, s, width, z, height}], a
+  plain opening cut in that side's wall (s from the side's middle along +u on a v side, +v on a u side; its sill z
+  absolute) where a corridor ends on the well's outer face. The core (the stage lift's shaft) is another owner's; the
+  flights wrap it, and its faces count as walls.
 - The foot exit is an opening DOOR_H high, a flight wide, where the first flight's walking line runs back into the
   well wall; the head exit is the same where the last flight's line runs on into the wall, when the stair arrives
   inside the well (z1 + DOOR_H <= well z1). Otherwise the stair arrives through the well's head, the upper floor's
@@ -668,9 +668,10 @@ def _level_name(levels, z):
     return best[1], best[2]
 
 
-def _landing_dress(em, s, states, surfs, ceiling_z, levels, kit, H):
-    """A landing's level plate on its first walled run long enough, and its downlight under the flat soffit over it.
-    Returns the lights."""
+def _landing_dress(em, s, states, surfs, ceiling_z, levels, kit, H, core_f=None, core=None):
+    """A landing's level plate on its first walled run long enough (else on the core's face beside the flight arriving
+    at it, as the spiral's round the stage lift), and its downlight under the flat soffit over it. Returns the
+    lights."""
     lit = 0
     cx, cy = s.f.pt((s.u0 + s.u1) / 2, (s.v0 + s.v1) / 2)
     over = [o for o in surfs if o.kind == SURF_LANDING and o is not s and o.contains(cx, cy) and o.z0 > s.z0]
@@ -698,8 +699,33 @@ def _landing_dress(em, s, states, surfs, ceiling_z, levels, kit, H):
             kit.sign(em.w, s.f, p[0], p[1], s.z0 + H["AVATAR_H"], math.degrees(math.atan2(-o[1], -o[0])), ko, en,
                      model=em.model, off=H["FIT_OFF"])
             return lit
+    if _core_plate(em, s, surfs, core_f, core, levels, match, kit, H):
+        return lit
     _warn("%s %s: no wall long enough for its level plate" % (s.stair, s.name))
     return lit
+
+
+def _core_plate(em, s, surfs, core_f, core, levels, match, kit, H):
+    """The landing's level plate on the core's face the flight arriving at it runs along (the flight leaving it at the
+    foot), pulled in from the corner by its half width and FIT_OFF, at AVATAR_H over the landing. Whether there was
+    one to place it on."""
+    flights = [q for q in surfs if q.kind == SURF_FLIGHT]
+    arriving = [q for q in flights if abs(q.fl["z1"] - s.z0) <= RISER_TOL]
+    leaving = [q for q in flights if abs(q.fl["z0"] - s.z0) <= RISER_TOL]
+    below = sorted((q for q in flights if q.fl["z1"] < s.z0), key=lambda q: q.fl["z1"])
+    if core is None or not (arriving or leaving or below):
+        return False
+    # the flight arriving (or the one below, under a top step that is the upper floor's edge), else the one leaving
+    fl, end = (arriving[0], 1.0) if arriving else ((leaving[0], 0.0) if leaving else (below[-1], 1.0))
+    u, v = _local(core_f, *fl.f.pt(end * fl.fl["L"], 0.0))
+    hw, hd, inset = core["w"] / 2, core["d"] / 2, H["SIGN_W"] / 2 + H["FIT_OFF"]
+    if abs(u) - hw >= abs(v) - hd:      # the flight runs along a u face
+        pu, pv, yaw = math.copysign(hw, u), max(-hd + inset, min(hd - inset, v)), 0.0 if u > 0 else 180.0
+    else:
+        pu, pv, yaw = max(-hw + inset, min(hw - inset, u)), math.copysign(hd, v), 90.0 if v > 0 else -90.0
+    ko, en = (match[0][1], match[0][2]) if match else _level_name(levels, s.fl_top)
+    kit.sign(em.w, core_f, pu, pv, s.z0 + H["AVATAR_H"], yaw, ko, en, model=em.model, off=H["FIT_OFF"])
+    return True
 
 
 def _stair(w, kit, H, stair, counter, in_pit, levels):
@@ -735,7 +761,7 @@ def _stair(w, kit, H, stair, counter, in_pit, levels):
             lights += _flight(em, s, kit, H)
         else:
             _landing(em, s, kit, H)
-            lights += _landing_dress(em, s, states, surfs, ceiling_z, levels, kit, H)
+            lights += _landing_dress(em, s, states, surfs, ceiling_z, levels, kit, H, core_f, core)
         _guards(em, s, states, surfs, kit, H, core_f, core)
         _rails(em, s, states, kit, H)
     return model, lights
