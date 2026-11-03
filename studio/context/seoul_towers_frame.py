@@ -1,0 +1,802 @@
+#!/usr/bin/env python3
+"""The towers' megaframes (brief 42, s4; answers 16, 22, 51, 53 and 54): a module of seoul_towers.py's section, which
+loads it with runpy and calls `add(ctx, rows, towers)` then `checks(ctx, tables)`.
+
+What it builds, all in each tower's Frame chunk models (<Key>_Frame_<n>, Persistent, under the tower's model):
+- The megaframe of each tower (answer 16): expressed P:Stainless members standing proud of the glass, each lit along
+  its two outer edges by a slim Tower white strip (K:SeoulTowers.TowerWhite, decor, no shadow, always on). Members
+  run between nodes: ring vertices of the archive's loft pushed straight out from the tower's axis by the tower's
+  offset (clear of the facade's outer line, the slab edges at TIER slab_out past the outline, by FRAME_CLEAR), so
+  every member meeting at a node shares that point exactly. Each node carries a P:Stainless collar (a short cylinder
+  on the node's outward normal) and every member ends flush on its node's centre.
+  - NEEDLE (16 sides): a diamond diagrid. For each pair of facets (k even) and every two ring sections, the crossing
+    diagonals vertex k ring 2j to vertex k + 2 ring 2j + 2 and back, each in two members meeting at the shared
+    crossing node, vertex k + 1 of ring 2j + 1.
+  - GUST (32 sides, the vertex phase turning 110 degrees): 8 helical megacolumns on every 4th vertex line, one member
+    per ring section (the archive's stitched edges), and between neighbouring columns a counter-helix brace every two
+    sections, column k + 4 ring 2j through vertex k + 2 ring 2j + 1 to column k ring 2j + 2.
+  - SKY GATE (8 sides): a megacolumn on each vertex line and an X-brace across each face every two sections, its two
+    diagonals meeting at the face's crossing node (the mean of its four corner nodes), to the shaft's top.
+  - At ring FOOT_RING and the top ring a girdle of members round the tower. Below FOOT_RING (the lobby's band) the
+    frame lands on the foundation by inclined legs (the board's panel 10), from each foot node down and out to a
+    P:Stainless shoe on the street over the tower's raft; a leg whose footprint, widened by FOOT_CLEAR, meets the
+    podium gallery's archive box or a lobby opening is left out (the girdle carries its node) and counted.
+- NEEDLE's point and mast (answer 51): the loft's flat top closes in a faceted point, 16 F:TowerGlass triangles from
+  the top ring to the apex (seoul_towers_rows.triangle), with P:Stainless ridge members on the diagrid's 8 lines
+  (k even) carrying Tower white strips; a P:Stainless crown round the apex; a slim mast in diminishing sections.
+- SKY GATE's aperture frame (answer 53): the archive's aperture_post.001/.002 and aperture_lintel.001 at their
+  archive size and place (SourceObjectId on each; the posts' faces across plan x set COPLANAR_SET inside the
+  lintel's), P:Stainless, Tower white strips on the frame's outer edges, P:Grate panel joints round the posts and
+  P:Stainless node plates at the post heads and feet. Nothing stands in the slot between the posts round the sky
+  pod (POD_*: provisional, the sky implementer confirms its box).
+
+API
+    add(ctx, rows, towers) -> {"Frame": [per tower {key, offset, members, nodes, strips, legs, legsLeft, parts,
+        chunks, top}]} (rows: the section's seoul_rows.RowWriter; towers: seoul_towers.tower_records(ctx, rows))
+    checks(ctx, tables) -> [(passed, message)]: members per tower, every part within MAX_SIZE, every member's ends
+        on a node within NODE_TOL and every collar shared, no member or collar inside the facade's outer line (its
+        least clearance), NEEDLE's mast top, the aperture frame against the archive within APERTURE_TOL, the sky pod's
+        slot clear, the chunks within the cap; then the part counts per tower.
+Lobby openings: if seoul_towers_lobby.py exists and defines `openings(ctx, record)` (plan polygons [(x, y), ...] of
+the lobby's entrances), legs keep FOOT_CLEAR off them; until then a NOTE line says the legs clear the gallery only.
+
+The suite: python3 studio/context/tests/seoul_towers_frame_test.py
+"""
+import math
+import runpy
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import seoul_rows as SR  # noqa: E402
+import seoul_towers as ST  # noqa: E402
+import seoul_towers_rows as TR  # noqa: E402
+
+# ---------------------------------------------------------------------------------------------------- names
+FRAME_KEY = "Frame"                       # the table add() returns (SeoulPlan.Towers.Frame)
+CHUNK_MARK = "_Frame_"                   # a tower's frame chunk model: <Key>_Frame_<n>, n from 1
+STEEL = SR.FINISH_PALETTE + "Stainless"   # the megaframe (s4's settled finishes: the board's titanium)
+JOINT_FINISH = SR.FINISH_PALETTE + "Grate"  # the aperture posts' panel joints: dark metal seams
+GLASS = ST.FIN_GLASS                      # the needle's point: the towers' F:TowerGlass
+WHITE = SR.FINISH_KIT + "SeoulTowers" + SR.FINISH_KIT_SEP + "TowerWhite"   # answer 54's lit edges
+STRUCT = SR.FLAG_STRUCTURAL
+LIT = SR.FLAG_DECOR + SR.FLAG_NO_SHADOW   # the strips: decor, no shadow
+NEEDLE, GUST, SKY_GATE = "A", "B", "C"    # the archive's tower letters (seoul_towers.TOWERS)
+LOBBY_STEM = "seoul_towers_lobby"         # the lobby module, read for its openings
+LOBBY_OPENINGS_FN = "openings"            # its openings(ctx, record) -> [[(x, y), ...], ...]
+
+# Components (Meta.component); a house object's role (house.skyscrapers.<role>.<nnn>) is ROLE_PREFIX + its component
+ROLE_PREFIX = "frame_"                    # keeps this module's house ids apart from the other towers modules'
+C_MEMBER, C_GIRDLE, C_LEG, C_RIDGE = "megaframe_member", "megaframe_girdle", "megaframe_leg", "needle_ridge"
+C_NODE, C_SHOE = "megaframe_node", "megaframe_shoe"
+C_POINT, C_CROWN, C_MAST = "needle_point", "needle_crown", "needle_mast"
+C_APERTURE_DETAIL = "aperture_detail"     # strips, joints and plates of the aperture frame (the parent's id)
+MEMBER_KINDS = (C_MEMBER, C_GIRDLE, C_LEG, C_RIDGE)
+
+# ---------------------------------------------------------------------------------------------------- sources
+SET = ST.SET                              # Kit.Detail.COPLANAR_SET (seoul_towers reads it from Kit)
+FACADE_OUT = ST.TIER["slab_out"]          # the facade's outermost line: slab edges this far past the outline
+CHUNK_CAP = ST.CHUNK_CAP                  # seoul_plan.CHUNK: parts a chunk model holds at most
+MAX_SIZE = ST.MAX_SIZE                    # Roblox's largest part size on any axis
+POINT_GLASS_T = ST.KIT_GLASS_T            # the point's glass: the house glass thickness (Kit.Detail.GLASS_T)
+
+# ---------------------------------------------------------------------------------------------------- decisions
+# The frame (studs). w across the face, d deep off it.
+FRAME_CLEAR = 2.0        # every member's and collar's inner face stands this far past the facade's outer line
+STRIP = 1.0              # a Tower white strip's square section, centred on a member's outer edge: slim beside the
+                         # members yet a lit line from Moonlight's plaza
+COLLAR_SPAN = 1.5        # a node collar's diameter, in the widest member meeting there: past every end's corners
+COLLAR_PROUD = STRIP     # a collar's faces stand this far past the deepest member's: the strips end against it
+FOOT_RING = 2            # the frame's lowest ring of nodes: the first even ring, above the lobby (seoul_towers
+                         # LOBBY_TOP) and the gallery's roof, so the diagrid's diamonds and the braces start whole
+BRACE_SECTIONS = 2       # GUST's braces and SKY GATE's X-braces, and NEEDLE's diamonds, span two ring sections
+FOOT_SPLAY = 16.0        # a leg's foot stands this much further out than its node (the board's leaning rakers),
+                         # less where the raft's edge comes first
+SHOE_SPAN = 2.0          # a leg's shoe, square, in leg widths
+SHOE_H = 3.0             # the shoe's height above the street; it sinks SET into the plaza
+FOOT_CLEAR = 6.0         # a leg and its shoe keep an aisle (README section 4: aisles at least 6) off the gallery
+                         # and the lobby's openings
+# Per tower (letter): the pattern's member sizes, the girdle's vertex step and which ring vertices carry legs.
+SPEC = {
+    NEEDLE: dict(diag=(5.0, 4.0), girdle=(4.0, 4.0), girdle_step=1, leg_step=2),
+    GUST: dict(column=(8.0, 5.0), brace=(5.0, 4.0), girdle=(4.0, 4.0), girdle_step=2, leg_step=4, column_step=4),
+    SKY_GATE: dict(column=(9.0, 6.0), brace=(5.0, 4.0), girdle=(4.0, 4.0), girdle_step=1, leg_step=1, column_step=1),
+}
+
+# NEEDLE's top (answer 51; the board: the point about two ring sections tall, the mast about as tall again).
+POINT_SECTIONS = 2       # the point's height, in the loft's top ring sections
+MAST_SECTIONS = 2        # the mast's height above the point's apex, in the same sections
+RIDGE = (3.0, 3.0)       # the point's ridge members (w, d): slimmer than the diagrid, they converge on the apex
+CROWN_LEN = 40.0         # the crown round the apex, its length centred on the apex: the ridges' meeting within it
+CROWN_D = 10.0           # its diameter: past the ridges where they crowd together and the glass tip inside it
+MAST_PIECES = 4          # the mast's sections, each slimmer than the one below
+MAST_D = 6.0             # the lowest section's diameter
+MAST_TAPER = 0.75        # each section's diameter over the one below's
+MAST_RING_H = 1.5        # the collar where two sections meet: its height
+MAST_RING_OUT = 0.75     # and how far it stands past the lower section
+
+# SKY GATE's aperture frame detail (answer 22's house detail).
+POST_PANELS = 8          # the posts' panels between the shaft's top and the lintel: joints between them
+JOINT_H = 1.0            # a panel joint's height
+JOINT_PROUD = 0.2        # and how far it stands off the post's faces
+PLATE_T = 0.6            # a node plate's thickness, on the lintel's face plane
+PLATE_DROP = 24.0        # a head plate reaches this far below the lintel; a foot plate this far up the post
+PLATE_INSET = 1.0        # plates stop this far inside the post's edges and the lintel's top (clear of the strips)
+# The sky pod's box (answer 53; provisional, the sky implementer confirms): between the posts' inner faces, POD_HALF
+# either way along the lintel's cross axis from its centre, POD_Z0 to POD_Z1 above the street.
+POD_HALF = 48.0
+POD_Z0, POD_Z1 = 2480.0, 2560.0
+POD_MARGIN = 2.0         # aperture detail keeps this far above and below the pod
+
+# Checks
+NODE_TOL = 0.05          # a member's end within this of its node's centre (the tables keep 3 places)
+APERTURE_TOL = 0.1       # the aperture frame against the archive
+TOP_TOL = 0.01           # the mast's top against POINT and MAST sections
+MEMBER_SAMPLES = 9       # points along each inner long edge in the clearance check
+ROUND = 3                # places in the Frame table's numbers (seoul_plan.DIGITS)
+UP = TR.UP
+SIDE = (-1, 1)
+
+
+# ---------------------------------------------------------------------------------------------------- geometry
+def _flat_unit(v):
+    return TR.unit((v[0], v[1], 0.0), "frame radial")
+
+
+def _radial(centre, p):
+    return _flat_unit((p[0] - centre[0], p[1] - centre[1]))
+
+
+def _ring(tower, i):
+    z, pts = tower["rings"][i]
+    return z, pts
+
+
+def _facet_angle(tower):
+    """The largest angle between a vertex's radial and either facet beside it, over every ring (radians)."""
+    worst, c, n = 0.0, tower["centre"], tower["sides"]
+    for _, pts in tower["rings"]:
+        for k in range(n):
+            r = _radial(c, pts[k])
+            for a, b in ((pts[k - 1], pts[k]), (pts[k], pts[(k + 1) % n])):
+                e = _flat_unit((b[0] - a[0], b[1] - a[1]))
+                normal = (e[1], -e[0], 0.0)
+                if TR.dot(normal, r) < 0:
+                    normal = TR.scale(normal, -1)
+                worst = max(worst, math.acos(max(-1.0, min(1.0, TR.dot(normal, r)))))
+    return worst
+
+
+def _offset(tower, spec, span):
+    """The tower's node offset from the loft: the deepest collar and widest member clear the facade's outer line by
+    FRAME_CLEAR at the steepest facet, plus the sag of a straight member over `span` facets."""
+    sizes = [v for v in spec.values() if isinstance(v, tuple)]
+    w = COLLAR_SPAN * max(s[0] for s in sizes)
+    half_d = max(s[1] for s in sizes) / 2 + COLLAR_PROUD
+    theta = _facet_angle(tower)
+    r = max(math.hypot(p[0] - tower["centre"][0], p[1] - tower["centre"][1]) for p in tower["rings"][0][1])
+    sag = r * (1 - math.cos(math.pi * span / tower["sides"])) if span > 1 else 0.0
+    return (FACADE_OUT + FRAME_CLEAR + half_d) / math.cos(theta) + w / 2 * math.tan(theta) + sag
+
+
+def _seg_dist(p, a, b):
+    ab = (b[0] - a[0], b[1] - a[1])
+    L2 = ab[0] * ab[0] + ab[1] * ab[1]
+    t = 0.0 if L2 == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / L2))
+    return math.hypot(p[0] - a[0] - ab[0] * t, p[1] - a[1] - ab[1] * t)
+
+
+def _inside(p, poly):
+    hit = False
+    n = len(poly)
+    for i in range(n):
+        a, b = poly[i], poly[(i + 1) % n]
+        if (a[1] > p[1]) != (b[1] > p[1]):
+            x = a[0] + (p[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1])
+            if p[0] < x:
+                hit = not hit
+    return hit
+
+
+def _outside_by(p, poly):
+    """Signed plan distance of p outside a polygon (negative inside)."""
+    d = min(_seg_dist(p, poly[i], poly[(i + 1) % len(poly)]) for i in range(len(poly)))
+    return -d if _inside(p, poly) else d
+
+
+def _segments_cross(a, b, c, d):
+    def orient(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    return (orient(a, b, c) * orient(a, b, d) < 0) and (orient(c, d, a) * orient(c, d, b) < 0)
+
+
+def _seg_poly_dist(a, b, poly):
+    """Plan distance from segment ab to a polygon (0 when they meet)."""
+    if _inside(a, poly) or _inside(b, poly):
+        return 0.0
+    n = len(poly)
+    best = math.inf
+    for i in range(n):
+        c, d = poly[i], poly[(i + 1) % n]
+        if _segments_cross(a, b, c, d):
+            return 0.0
+        best = min(best, _seg_dist(c, a, b), _seg_dist(d, a, b), _seg_dist(a, c, d), _seg_dist(b, c, d))
+    return best
+
+
+def _ends(row):
+    """A member row's two end centres (along its local X)."""
+    c = SR.COLUMNS[SR.KEY_PARTS]
+    get = dict(zip(c, row))
+    x, _, _ = TR.axes(get["yaw"], get["pitch"], get["roll"])
+    mid = (get["cx"], get["cy"], get["cz"])
+    return TR.add(mid, TR.scale(x, -get["sx"] / 2)), TR.add(mid, TR.scale(x, get["sx"] / 2))
+
+
+# ---------------------------------------------------------------------------------------------------- the writer
+class Chunks:
+    """A tower's Frame chunk models: parts go in the current chunk while it has room for the whole group."""
+
+    def __init__(self, rows, tower):
+        self.rows, self.tower = rows, tower
+        self.models, self.count = [], 0
+
+    def take(self, n):
+        if len(self.models) == 0 or self.count + n > CHUNK_CAP:
+            name = "%s%s%d" % (self.tower["key"], CHUNK_MARK, len(self.models) + 1)
+            self.models.append(self.rows.model(name, self.tower["model"], SR.STREAM_PERSISTENT, attrs={
+                ST.ATTR_SOURCE: self.tower["sourceId"], ST.ATTR_GROUP: ST.GROUP, ST.ATTR_COMPONENT: FRAME_KEY,
+                ST.ATTR_PLACEMENT: self.tower["key"]}))
+            self.count = 0
+        self.count += n
+        return self.models[-1]
+
+
+class Frame:
+    """One tower's frame: nodes (key -> point, outward normal), members planned between node keys, then written."""
+
+    def __init__(self, ctx, rows, ids, tower):
+        self.ctx, self.rows, self.ids, self.tower = ctx, rows, ids, tower
+        self.spec = SPEC[tower["letter"]]
+        self.centre = tower["centre"]
+        self.n = tower["sides"]
+        self.last = len(tower["rings"]) - 1
+        # GUST's brace halves run column_step / 2 facets (through the mid vertex); every other member one facet
+        span = self.spec["column_step"] // 2 if tower["letter"] == GUST else 1
+        self.off = _offset(tower, self.spec, max(span, self.spec["girdle_step"]))
+        self.nodes = {}          # key -> (point, normal)
+        self.plan = []           # (key0, key1, (w, d), component)
+        self.chunks = Chunks(rows, tower)
+        self.parts = 0
+        self.legs, self.legs_left = 0, 0
+        self.members = 0
+
+    # nodes
+    def vertex(self, i, k):
+        key = (i, k % self.n)
+        if key not in self.nodes:
+            z, pts = _ring(self.tower, i)
+            p = pts[k % self.n]
+            r = _radial(self.centre, p)
+            self.nodes[key] = ((p[0] + r[0] * self.off, p[1] + r[1] * self.off, z), r)
+        return key
+
+    def mean(self, key, keys):
+        pts = [self.nodes[k][0] for k in keys]
+        p = tuple(sum(q[j] for q in pts) / len(pts) for j in range(3))
+        self.nodes[key] = (p, _radial(self.centre, p))
+        return key
+
+    def bar(self, a, b, size, comp=C_MEMBER):
+        self.plan.append((a, b, size, comp))
+
+    # patterns
+    def needle(self):
+        for s in range(FOOT_RING, self.last - BRACE_SECTIONS + 1, BRACE_SECTIONS):
+            for k in range(0, self.n, 2):
+                mid = self.vertex(s + 1, k + 1)
+                for a, b in ((k, k + 2), (k + 2, k)):
+                    self.bar(self.vertex(s, a), mid, self.spec["diag"])
+                    self.bar(mid, self.vertex(s + 2, b), self.spec["diag"])
+
+    def columns(self):
+        for i in range(FOOT_RING, self.last):
+            for k in range(0, self.n, self.spec["column_step"]):
+                self.bar(self.vertex(i, k), self.vertex(i + 1, k), self.spec["column"])
+
+    def gust_braces(self):
+        step = self.spec["column_step"]
+        for s in range(FOOT_RING, self.last - BRACE_SECTIONS + 1, BRACE_SECTIONS):
+            for k in range(0, self.n, step):
+                mid = self.vertex(s + 1, k + step // 2)
+                self.bar(self.vertex(s, k + step), mid, self.spec["brace"])
+                self.bar(mid, self.vertex(s + 2, k), self.spec["brace"])
+
+    def x_braces(self):
+        for s in range(FOOT_RING, self.last - BRACE_SECTIONS + 1, BRACE_SECTIONS):
+            for k in range(self.n):
+                corners = [self.vertex(s, k), self.vertex(s, k + 1), self.vertex(s + 2, k), self.vertex(s + 2, k + 1)]
+                x = self.mean(("x", s, k), corners)
+                for c in corners:
+                    if c[0] == s:
+                        self.bar(c, x, self.spec["brace"])
+                    else:
+                        self.bar(x, c, self.spec["brace"])
+
+    def girdle(self, i):
+        step = self.spec["girdle_step"]
+        for k in range(0, self.n, step):
+            self.bar(self.vertex(i, k), self.vertex(i, k + step), self.spec["girdle"], C_GIRDLE)
+
+    # the foot
+    def legs_down(self, keep_off):
+        found = self.ctx.objects[_tower_ids(self.tower)[0]]
+        (fx, fy, _), (fsx, fsy, _), fyaw = ST.box_parts(self.ctx, found)
+        u = (math.cos(math.radians(fyaw)), math.sin(math.radians(fyaw)))
+        v = (-u[1], u[0])
+        size = self.spec.get("column", self.spec.get("diag"))
+        shoe = SHOE_SPAN * size[0]
+        reach = max(size[0] / 2, shoe / math.sqrt(2)) + FOOT_CLEAR
+        _, base = _ring(self.tower, 0)
+        for k in range(0, self.n, self.spec["leg_step"]):
+            top = self.vertex(FOOT_RING, k)
+            r = _radial(self.centre, base[k])
+            t = self._foot_reach(base[k], r, (fx, fy), u, v, fsx / 2, fsy / 2)
+            foot = (base[k][0] + r[0] * t, base[k][1] + r[1] * t, SHOE_H)
+            if any(_seg_poly_dist(self.nodes[top][0], foot, poly) < reach for poly in keep_off):
+                self.legs_left += 1
+                continue
+            self.nodes[("foot", k)] = (foot, r)
+            self.bar(top, ("foot", k), size, C_LEG)
+            self.legs += 1
+
+    def _foot_reach(self, p, r, c, u, v, hu, hv):
+        """How far out along r from p a foot goes: FOOT_SPLAY past the offset, kept over the raft."""
+        t = self.off + FOOT_SPLAY
+        for axis, half in ((u, hu), (v, hv)):
+            pu = (p[0] - c[0]) * axis[0] + (p[1] - c[1]) * axis[1]
+            ru = r[0] * axis[0] + r[1] * axis[1]
+            if abs(ru) > 1e-9:
+                t = min(t, ((half if ru > 0 else -half) - pu) / ru)
+        return t
+
+    # writing
+    def node_sizes(self):
+        size = {}
+        for a, b, (w, d), _ in self.plan:
+            for k in (a, b):
+                w0, d0 = size.get(k, (0.0, 0.0))
+                size[k] = (max(w0, w), max(d0, d))
+        return size
+
+    def write_members(self, sizes):
+        for a, b, (w, d), comp in self.plan:
+            self.member(self.nodes[a][0], self.nodes[b][0], w, d, comp,
+                        COLLAR_SPAN * sizes[a][0] / 2, COLLAR_SPAN * sizes[b][0] / 2)
+
+    def member(self, p0, p1, w, d, comp, trim0, trim1):
+        """A P:Stainless member p0 to p1 (its depth radial off the tower's axis) and its two lit edges."""
+        model = self.chunks.take(1 + len(SIDE))
+        meta = self.rows.meta(self.ids.next(ROLE_PREFIX + comp), ST.GROUP, comp, self.tower["key"])
+        part = TR.member(self.rows, p0, p1, w, d, finish=STEEL, meta=meta, flags=STRUCT, model=model,
+                         centre=self.centre)
+        row = self.rows.part(part)
+        x, y, z = TR.axes(row[7], row[8], row[9])
+        for side in SIDE:
+            off = TR.add(TR.scale(y, d / 2), TR.scale(z, side * w / 2))
+            a = TR.add(TR.add(p0, off), TR.scale(x, trim0))
+            b = TR.add(TR.add(p1, off), TR.scale(x, -trim1))
+            TR.member(self.rows, a, b, STRIP, STRIP, finish=WHITE, meta=meta, flags=LIT, model=model, up=y)
+        self.parts += 1 + len(SIDE)
+        self.members += 1
+
+    def write_nodes(self, sizes):
+        for key, (w, d) in sizes.items():
+            p, normal = self.nodes[key]
+            if key[0] == "foot":
+                self.shoe(p, normal, w)
+                continue
+            length = d + 2 * COLLAR_PROUD
+            self.collar(p, normal, length, COLLAR_SPAN * w, C_NODE)
+
+    def collar(self, p, normal, length, dia, comp):
+        model = self.chunks.take(1)
+        meta = self.rows.meta(self.ids.next(ROLE_PREFIX + comp), ST.GROUP, comp, self.tower["key"])
+        hint = UP if abs(normal[2]) < 1 - 1e-9 else (1.0, 0.0, 0.0)
+        yaw, pitch, roll = TR.angles(normal, hint)
+        self.rows.cyl(p[0], p[1], p[2], length, dia, dia, yaw, pitch, roll, finish=STEEL, meta=meta, flags=STRUCT,
+                      model=model)
+        self.parts += 1
+
+    def shoe(self, p, normal, w):
+        model = self.chunks.take(1)
+        meta = self.rows.meta(self.ids.next(ROLE_PREFIX + C_SHOE), ST.GROUP, C_SHOE, self.tower["key"])
+        s = SHOE_SPAN * w
+        h = SHOE_H + SET
+        yaw = math.degrees(math.atan2(normal[1], normal[0]))
+        self.rows.box(p[0], p[1], SHOE_H - h / 2, s, s, h, yaw, finish=STEEL, meta=meta, flags=STRUCT, model=model)
+        self.parts += 1
+
+    def build(self, keep_off):
+        letter = self.tower["letter"]
+        if letter == NEEDLE:
+            self.needle()
+        else:
+            self.columns()
+            if letter == GUST:
+                self.gust_braces()
+            else:
+                self.x_braces()
+        self.girdle(FOOT_RING)
+        self.girdle(self.last)
+        self.legs_down(keep_off)
+        sizes = self.node_sizes()
+        self.write_members(sizes)
+        self.write_nodes(sizes)
+        return sizes
+
+
+def _tower_ids(tower):
+    """(foundation id, gallery id) of a tower record (seoul_towers.TOWERS)."""
+    for row in ST.TOWERS:
+        if row[0] == tower["key"]:
+            return row[5], row[6]
+    raise ValueError("seoul_towers_frame: %s isn't one of seoul_towers.TOWERS" % tower["key"])
+
+
+def _keep_off(ctx, tower, lobby):
+    """Plan polygons the legs keep FOOT_CLEAR off: the tower's podium gallery and the lobby's openings."""
+    polys = [ctx.outline(ctx.objects[_tower_ids(tower)[1]])]
+    if lobby is not None:
+        polys += [list(p) for p in lobby(ctx, tower)]
+    return polys
+
+
+def _lobby_openings():
+    path = HERE / (LOBBY_STEM + ".py")
+    if not path.exists():
+        print("NOTE seoul_towers_frame: %s.py not yet written; the legs clear the galleries only" % LOBBY_STEM)
+        return None
+    fn = runpy.run_path(str(path), run_name="notmain").get(LOBBY_OPENINGS_FN)
+    if fn is None:
+        print("NOTE seoul_towers_frame: %s has no %s(ctx, record); the legs clear the galleries only"
+              % (LOBBY_STEM, LOBBY_OPENINGS_FN))
+    return fn
+
+
+# ---------------------------------------------------------------------------------------------------- the needle
+def point_heights(tower):
+    """(apex z, mast top z): POINT_SECTIONS and MAST_SECTIONS of the loft's top ring section above its top."""
+    rings = tower["rings"]
+    step = rings[-1][0] - rings[-2][0]
+    apex = tower["top"] + POINT_SECTIONS * step
+    return apex, apex + MAST_SECTIONS * step
+
+
+def needle_top(frame, sizes):
+    t, rows = frame.tower, frame.rows
+    apex_z, mast_top = point_heights(t)
+    apex = (t["centre"][0], t["centre"][1], apex_z)
+    z, pts = _ring(t, frame.last)
+    meta = rows.meta(frame.ids.next(ROLE_PREFIX + C_POINT), ST.GROUP, C_POINT, t["key"])
+    inside = (t["centre"][0], t["centre"][1], z)
+    for k in range(frame.n):
+        a, b = (*pts[k], z), (*pts[(k + 1) % frame.n], z)
+        model = frame.chunks.take(2)
+        TR.triangle(rows, a, b, apex, POINT_GLASS_T, finish=GLASS, meta=meta, flags=STRUCT, model=model,
+                    inside=inside)
+        frame.parts += 2
+    for k in range(0, frame.n, 2):
+        key = frame.vertex(frame.last, k)
+        frame.member(frame.nodes[key][0], apex, RIDGE[0], RIDGE[1], C_RIDGE, COLLAR_SPAN * sizes[key][0] / 2,
+                     CROWN_D / 2)
+    frame.collar(apex, UP, CROWN_LEN, CROWN_D, C_CROWN)
+    mast(frame, apex_z + CROWN_LEN / 2, mast_top)
+
+
+def mast(frame, z0, z1):
+    t, rows = frame.tower, frame.rows
+    meta = rows.meta(frame.ids.next(ROLE_PREFIX + C_MAST), ST.GROUP, C_MAST, t["key"])
+    piece = (z1 - z0) / MAST_PIECES
+    yaw, pitch, roll = TR.angles(UP, (1.0, 0.0, 0.0))
+    x, y = t["centre"]
+    for i in range(MAST_PIECES):
+        d = MAST_D * MAST_TAPER ** i
+        model = frame.chunks.take(2)
+        rows.cyl(x, y, z0 + piece * (i + 0.5), piece, d, d, yaw, pitch, roll, finish=STEEL, meta=meta, flags=STRUCT,
+                 model=model)
+        frame.parts += 1
+        if i > 0:
+            ring = d / MAST_TAPER + 2 * MAST_RING_OUT
+            rows.cyl(x, y, z0 + piece * i, MAST_RING_H, ring, ring, yaw, pitch, roll, finish=STEEL, meta=meta,
+                     flags=STRUCT, model=model)
+            frame.parts += 1
+
+
+# -------------------------------------------------------------------------------------------- SKY GATE's aperture
+def aperture_boxes(ctx):
+    """[(id, role, centre, size, yaw)] of the archive's aperture posts and lintel (seoul_towers.FRAME_IDS)."""
+    out = []
+    for oid in ST.FRAME_IDS:
+        obj = ctx.objects[oid]
+        c, s, yaw = ST.box_parts(ctx, obj)
+        out.append((oid, obj["role"], c, s, yaw))
+    return out
+
+
+def pod_frame(ctx):
+    """The lintel's frame and the slot: (centre, u along the lintel, v across it, (u0, u1) between the posts' inner
+    faces)."""
+    boxes = aperture_boxes(ctx)
+    lintel = next(b for b in boxes if b[1] == ST.ROLE_LINTEL)
+    u, v, _ = TR.axes(lintel[4], 0, 0)
+    c = lintel[2]
+    faces = []
+    for _, role, pc, ps, _ in boxes:
+        if role == ST.ROLE_POST:
+            pu = TR.dot(TR.sub(pc, c), u)
+            faces.append(pu - ps[0] / 2 if pu > 0 else pu + ps[0] / 2)
+    return c, u, v, (min(faces), max(faces))
+
+
+def aperture(frame):
+    ctx, rows, t = frame.ctx, frame.rows, frame.tower
+    boxes = aperture_boxes(ctx)
+    lintel = next(b for b in boxes if b[1] == ST.ROLE_LINTEL)
+    lc, ls = lintel[2], lintel[3]
+    l_bottom, l_top = lc[2] - ls[2] / 2, lc[2] + ls[2] / 2
+    c, u, v, slot = pod_frame(ctx)
+    for oid, role, pc, ps, yaw in boxes:
+        meta = rows.meta(oid, ST.GROUP, role, t["key"])
+        detail = rows.meta(oid, ST.GROUP, C_APERTURE_DETAIL, t["key"])
+        if role == ST.ROLE_LINTEL:
+            model = frame.chunks.take(1)
+            rows.box(*pc, *ps, yaw, finish=STEEL, meta=meta, flags=STRUCT, model=model)
+            frame.parts += 1
+            lintel_strips(frame, pc, ps, u, v, slot, detail)
+            continue
+        model = frame.chunks.take(1)
+        rows.box(*pc, ps[0], ps[1] - 2 * SET, ps[2], yaw, finish=STEEL, meta=meta, flags=STRUCT, model=model)
+        frame.parts += 1
+        post_detail(frame, pc, ps, yaw, u, v, (t["top"], l_bottom, l_top), lc, detail)
+
+
+def _run(frame, a, b, up, detail):
+    """A Tower white strip a to b, its depth along up."""
+    model = frame.chunks.take(1)
+    TR.member(frame.rows, a, b, STRIP, STRIP, finish=WHITE, meta=detail, flags=LIT, model=model, up=up)
+    frame.parts += 1
+
+
+def lintel_strips(frame, c, s, u, v, slot, detail):
+    """Tower white along the lintel's top long edges and, across the slot only, its bottom ones."""
+    for side in SIDE:
+        e = TR.scale(v, side * s[1] / 2)
+        top = TR.add(TR.add(c, e), (0.0, 0.0, s[2] / 2))
+        _run(frame, TR.add(top, TR.scale(u, -s[0] / 2)), TR.add(top, TR.scale(u, s[0] / 2)), UP, detail)
+        bottom = TR.add(TR.add(c, e), (0.0, 0.0, -s[2] / 2))
+        _run(frame, TR.add(bottom, TR.scale(u, slot[0])), TR.add(bottom, TR.scale(u, slot[1])), UP, detail)
+
+
+def _pod_clear_runs(z0, z1):
+    """The parts of z0..z1 clear of the sky pod by POD_MARGIN."""
+    lo, hi = POD_Z0 - POD_MARGIN, POD_Z1 + POD_MARGIN
+    return [(a, b) for a, b in ((z0, min(z1, lo)), (max(z0, hi), z1)) if b > a]
+
+
+def post_detail(frame, pc, ps, yaw, u, v, heights, lc, detail):
+    """A post's lit edges, panel joints and node plates. heights: (shaft top, lintel bottom, lintel top)."""
+    rows = frame.rows
+    shaft, l_bottom, l_top = heights
+    sy = ps[1] - 2 * SET
+    inward = 1 if TR.dot(TR.sub(lc, pc), u) > 0 else -1
+    for face, runs in ((-inward, [(shaft, l_bottom)]), (inward, _pod_clear_runs(shaft, l_bottom))):
+        for side in SIDE:
+            edge = TR.add(TR.add(pc, TR.scale(u, face * ps[0] / 2)), TR.scale(v, side * sy / 2))
+            for z0, z1 in runs:
+                _run(frame, (edge[0], edge[1], z0), (edge[0], edge[1], z1), TR.scale(u, face), detail)
+    step = (l_bottom - shaft) / POST_PANELS
+    for i in range(1, POST_PANELS):
+        z = shaft + i * step
+        if _pod_clear_runs(z - JOINT_H / 2, z + JOINT_H / 2) != [(z - JOINT_H / 2, z + JOINT_H / 2)]:
+            continue
+        model = frame.chunks.take(1)
+        rows.box(pc[0], pc[1], z, ps[0] + 2 * JOINT_PROUD, sy + 2 * JOINT_PROUD, JOINT_H, yaw, finish=JOINT_FINISH,
+                 meta=detail, flags=STRUCT, model=model)
+        frame.parts += 1
+    l_half = ps[1] / 2
+    for z0, z1 in ((l_bottom - PLATE_DROP, l_top - PLATE_INSET), (shaft, shaft + PLATE_DROP)):
+        for side in SIDE:
+            p = TR.add(pc, TR.scale(v, side * (l_half + PLATE_T / 2)))
+            model = frame.chunks.take(1)
+            rows.box(p[0], p[1], (z0 + z1) / 2, ps[0] - 2 * PLATE_INSET, PLATE_T, z1 - z0, yaw, finish=STEEL,
+                     meta=detail, flags=STRUCT, model=model)
+            frame.parts += 1
+
+
+# ---------------------------------------------------------------------------------------------------- add
+def add(ctx, rows, towers):
+    ids = TR.HouseIds()
+    lobby = _lobby_openings()
+    out = []
+    for tower in towers:
+        frame = Frame(ctx, rows, ids, tower)
+        sizes = frame.build(_keep_off(ctx, tower, lobby))
+        top = tower["top"]
+        if tower["letter"] == NEEDLE:
+            needle_top(frame, sizes)
+            top = point_heights(tower)[1]
+        elif tower["letter"] == SKY_GATE:
+            aperture(frame)
+        out.append(dict(key=tower["key"], offset=round(frame.off, ROUND), members=frame.members,
+                        nodes=len(sizes), legs=frame.legs, legsLeft=frame.legs_left, parts=frame.parts,
+                        chunks=len(frame.chunks.models), top=round(top, ROUND)))
+    return {FRAME_KEY: out}
+
+
+# ---------------------------------------------------------------------------------------------------- checks
+def _col(name):
+    return SR.COLUMNS[SR.KEY_PARTS].index(name)
+
+
+def _frame_parts(tables, key):
+    """(parts, model indices) of a tower's Frame chunks, each part as {column: value} with its Meta's component."""
+    models = {i + 1 for i, m in enumerate(tables.get(SR.KEY_MODELS, []))
+              if m[0].startswith(key + CHUNK_MARK)}
+    meta = tables.get(SR.KEY_META, [])
+    cols = SR.COLUMNS[SR.KEY_PARTS]
+    out = []
+    for r in tables.get(SR.KEY_PARTS, []):
+        if r[_col("model")] in models:
+            p = dict(zip(cols, r))
+            m = meta[p["meta"] - 1] if p["meta"] > 0 else ("", "", "", "")
+            p["source"], p["component"] = m[0], m[2]
+            out.append(p)
+    return out, models
+
+
+def _node_points(parts):
+    pts = []
+    for p in parts:
+        if p["shape"] == SR.SHAPE_CYL and p["component"] in (C_NODE, C_CROWN):
+            pts.append(((p["cx"], p["cy"], p["cz"]), p["component"]))
+        elif p["component"] == C_SHOE:
+            pts.append(((p["cx"], p["cy"], p["cz"] + p["sz"] / 2), C_SHOE))
+    return pts
+
+
+def _check_nodes(parts):
+    """(ends off a node, collars shared by fewer than two members)."""
+    nodes = _node_points(parts)
+    grid = {}
+    for i, (q, _) in enumerate(nodes):
+        grid.setdefault(tuple(round(v) for v in q), []).append(i)
+    used = [0] * len(nodes)
+    off = 0
+    for p in parts:
+        if p["finish"] != STEEL or p["component"] not in MEMBER_KINDS:
+            continue
+        for e in _ends([p[c] for c in SR.COLUMNS[SR.KEY_PARTS]]):
+            cell = tuple(round(v) for v in e)
+            near = [i for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1)
+                    for i in grid.get((cell[0] + dx, cell[1] + dy, cell[2] + dz), [])
+                    if TR.length(TR.sub(nodes[i][0], e)) <= NODE_TOL]
+            if near:
+                used[near[0]] += 1
+            else:
+                off += 1
+    lonely = sum(1 for (q, kind), n in zip(nodes, used) if kind == C_NODE and n < 2)
+    return off, lonely
+
+
+def _inner_points(p):
+    """Sample points on the inner side of a member (its two inner long edges) or a collar (its inner end's square)."""
+    x, y, z = TR.axes(p["yaw"], p["pitch"], p["roll"])
+    c = (p["cx"], p["cy"], p["cz"])
+    if p["shape"] == SR.SHAPE_CYL:
+        r = min(p["sy"], p["sz"]) / 2
+        base = TR.add(c, TR.scale(x, -p["sx"] / 2))
+        return [TR.add(base, TR.add(TR.scale(y, a * r), TR.scale(z, b * r))) for a in SIDE for b in SIDE]
+    out = []
+    for side in SIDE:
+        edge = TR.add(c, TR.add(TR.scale(y, -p["sz"] / 2), TR.scale(z, side * p["sy"] / 2)))
+        for i in range(MEMBER_SAMPLES):
+            out.append(TR.add(edge, TR.scale(x, p["sx"] * (i / (MEMBER_SAMPLES - 1) - 0.5))))
+    return out
+
+
+def _clearance(record, parts):
+    """The least clearance of the megaframe's members and collars past the facade's outer line, within the loft."""
+    worst = math.inf
+    for p in parts:
+        if p["component"] not in (C_MEMBER, C_GIRDLE, C_LEG, C_NODE) or p["finish"] != STEEL:
+            continue
+        for q in _inner_points(p):
+            if 0 <= q[2] <= record["top"]:
+                worst = min(worst, _outside_by(q, ST.envelope(record, q[2])) - FACADE_OUT)
+    return worst
+
+
+def _check_aperture(ctx, parts):
+    worst, found = 0.0, 0
+    for oid, role, c, s, yaw in aperture_boxes(ctx):
+        for p in parts:
+            if p["source"] == oid and p["component"] == role:
+                found += 1
+                d = [p["cx"] - c[0], p["cy"] - c[1], p["cz"] - c[2], p["sx"] - s[0], p["sy"] - s[1], p["sz"] - s[2]]
+                turn = (p["yaw"] - yaw + 90) % 180 - 90
+                worst = max([worst, abs(turn)] + [abs(v) for v in d])
+    return found, worst
+
+
+def _pod_hits(ctx, parts):
+    c, u, v, slot = pod_frame(ctx)
+    hits = 0
+    for p in parts:
+        pts = SR.corners([p[col] for col in SR.COLUMNS[SR.KEY_PARTS]])
+        us = [TR.dot(TR.sub(q, c), u) for q in pts]
+        vs = [TR.dot(TR.sub(q, c), v) for q in pts]
+        zs = [q[2] for q in pts]
+        over = (min(max(us), slot[1]) - max(min(us), slot[0]), min(max(vs), POD_HALF) - max(min(vs), -POD_HALF),
+                min(max(zs), POD_Z1) - max(min(zs), POD_Z0))
+        if all(o > NODE_TOL for o in over):
+            hits += 1
+    return hits
+
+
+def checks(ctx, tables):
+    out = []
+    frames = {f["key"]: f for f in tables.get(FRAME_KEY, [])}
+    total = 0
+    for record in ST.tower_records(ctx):
+        key, f = record["key"], frames.get(record["key"])
+        if f is None:
+            out.append((False, "%s frame: no %s entry" % (key, FRAME_KEY)))
+            continue
+        parts, models = _frame_parts(tables, key)
+        total += len(parts)
+        members = sum(1 for p in parts if p["finish"] == STEEL and p["component"] in MEMBER_KINDS)
+        out.append((members == f["members"] > 0 and len(parts) == f["parts"],
+                    "%s frame: %d members (table %d), %d parts (table %d)" % (key, members, f["members"], len(parts),
+                                                                             f["parts"])))
+        big = sum(1 for p in parts if max(p["sx"], p["sy"], p["sz"]) > MAX_SIZE)
+        longest = max(p["sx"] for p in parts if p["component"] in MEMBER_KINDS)
+        out.append((big == 0, "%s frame: every part within %d (longest member %.1f; %d over)"
+                    % (key, MAX_SIZE, longest, big)))
+        off, lonely = _check_nodes(parts)
+        out.append((off == 0 and lonely == 0, "%s frame: every member end on a node within %s (%d off), every "
+                    "collar shared (%d alone)" % (key, NODE_TOL, off, lonely)))
+        clear = _clearance(record, parts)
+        out.append((clear >= FRAME_CLEAR - NODE_TOL, "%s frame: least clearance past the facade's outer line %.2f "
+                    "(at least %s; offset %.2f)" % (key, clear, FRAME_CLEAR, f["offset"])))
+        per = {}
+        for p in parts:
+            per[p["model"]] = per.get(p["model"], 0) + 1
+        out.append((max(per.values()) <= CHUNK_CAP and len(models) == f["chunks"],
+                    "%s frame: %d chunks, the largest %d parts (cap %d)" % (key, len(models), max(per.values()),
+                                                                          CHUNK_CAP)))
+        out += _tower_checks(ctx, record, f, parts)
+        out.append((True, "%s frame: %d parts, %d members, %d nodes, %d legs (%d left out for the gallery or an "
+                    "opening)" % (key, len(parts), f["members"], f["nodes"], f["legs"], f["legsLeft"])))
+    out.append((True, "frames: %d parts over the three towers" % total))
+    return out
+
+
+def _tower_checks(ctx, record, f, parts):
+    out = []
+    if record["letter"] == NEEDLE:
+        want = point_heights(record)[1]
+        high = max(q[2] for p in parts for q in SR.corners([p[c] for c in SR.COLUMNS[SR.KEY_PARTS]]))
+        out.append((abs(high - want) <= TOP_TOL and abs(f["top"] - want) <= TOP_TOL,
+                    "%s mast top %.2f (point %d and mast %d top sections over %.2f: %.2f)"
+                    % (record["key"], high, POINT_SECTIONS, MAST_SECTIONS, record["top"], want)))
+    elif record["letter"] == SKY_GATE:
+        found, worst = _check_aperture(ctx, parts)
+        out.append((found == len(ST.FRAME_IDS) and worst <= APERTURE_TOL,
+                    "%s aperture frame: %d of %d archive boxes, off by at most %.3f (within %s)"
+                    % (record["key"], found, len(ST.FRAME_IDS), worst, APERTURE_TOL)))
+        hits = _pod_hits(ctx, parts)
+        out.append((hits == 0, "%s aperture slot: %d frame parts in the sky pod's box (z %s to %s)"
+                    % (record["key"], hits, POD_Z0, POD_Z1)))
+    return out
