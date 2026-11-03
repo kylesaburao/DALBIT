@@ -32,9 +32,9 @@
 --     the scene the heads play at songTime: the forced scene's show when forcedScene gives one, else the plan's
 --     (EclipseShow's sceneAt; nil before the show is compiled or where no cue covers the beat, BASELINE)
 --   show.fill(target, trackKey, songTime, duration?, comfort) -> Reason?
---     steps the adapter (with forcedScene's scene: that scene alone on the track, its show compiled once per track
---     and scene on its first frame, a look-round aid) and, for each fixture whose head deps.levels knows (a level
---     that isn't nil), writes
+--     steps the adapter (with forcedScene's scene: the track's own show plays that scene over the whole track, its
+--     forced cue compiled by the core on its first frame, a look-round aid; a scene the show doesn't list keeps the
+--     plan, EclipseShow's step) and, for each fixture whose head deps.levels knows (a level that isn't nil), writes
 --     target.aim[N] = deps.point of the point where its beam at the intent's aim meets its target floor (nil when the
 --     intent has no aim): the pit zone's floor, or for a VIP-tagged head under BASELINE the plane its scan target sits
 --     on, the pit's floor blended to its ledge zone's floor by Show/BaselineScan.alternateWeight (so its ledge floor
@@ -50,7 +50,7 @@
 --     fixture with an acceleration limit as in a moment, when the scene (sceneAt) is any but BASELINE, a speed is
 --     set and the player's reduce motion is off; else nil (ClubRig's own ease and caps: its reduce-motion calm cap
 --     holds only there, as moments never run under reduce motion).
---     A TrackData track not yet warmed returns Reason.Unknown (no planned compile lands in a frame); a step that is
+--     A TrackData track not yet warmed returns Reason.Unknown (no track compile lands in a frame); a step that is
 --     refused returns its reason, and one with no intents Reason.Unknown (EclipseShow's step returns its errors,
 --     never throws). On any reason the target is left untouched, so RaveRig keeps its own cone maths for that frame.
 --   show.fallbacks() -> number
@@ -343,8 +343,9 @@ function RaveShow.new<V>(deps: Deps<V>): Outcome<RaveShow<V>>
 		comfort: ComfortPolicy
 	): Reason?
 		local forced: SceneId? = forcedScene()
-		local planned = forced == nil and adapter:sourceOf(trackKey) == EclipseShow.Source.TrackData
-		if planned and warmed[trackKey] ~= true then
+		-- a logged track's show is compiled by warm, never in a frame, forced or not
+		local logged = adapter:sourceOf(trackKey) == EclipseShow.Source.TrackData
+		if logged and warmed[trackKey] ~= true then
 			return REASON.Unknown
 		end
 		local out: { ShowTypes.FixtureIntent }, count: number, reason: Reason? =
