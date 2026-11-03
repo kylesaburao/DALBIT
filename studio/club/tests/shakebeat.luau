@@ -1,8 +1,8 @@
 --!strict
 -- Offline tests for the camera shake's beat on the show's grid (ShakeMath.gridBeat, studio/club/client/ShakeMath.luau):
 -- 1 on a grid beat, the e-fold fall over the decay, nothing before a beat or on a non-finite time, and the same curve
--- as ClubRig's Beat envelope (1 on an onset, times exp(-dt / BeatDecay) each frame) stepped frame by frame. Run from the
--- repo root:
+-- as ClubRig's Beat envelope (1 on an onset, times exp(-dt / BeatDecay) each frame) stepped frame by frame. Run from
+-- the repo root:
 --     luau studio/club/tests/shakebeat.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The decay, frame
 -- step and beat period are the tests' own, so the expectations don't move when Kit is tuned.
