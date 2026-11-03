@@ -1,25 +1,28 @@
 --!strict
 -- Seoul 2100's three towers (brief 42, s4): the Towers section's constructor. It reads SeoulPlan.Towers (written by
 -- studio/context/seoul_towers.py and its modules), derives every tower's facade from the compact Facade table
--- (SeoulTowersFacade, the pure rule), tags the Tower white show lines, and hands the whole row set to s1's shared row
--- builder in one call.
+-- (SeoulTowersFacade, the pure rule), marks the Tower white show lines and runs, and hands the whole row set to s1's
+-- shared row builder in one call.
 --   SeoulTowers.build(parent, plan, kit): SeoulBuild's constructor (SeoulParts.Constructor): SeoulRows.build(parent,
 --     tables(plan, kit), plan, kit), once with the whole set.
 --   SeoulTowers.tables(plan, kit) -> Tables: read(plan.Towers), SeoulTowersFacade.facadeRows(facade), merge, then the
---     show lines marked through SeoulShow's row form: each line's part a fixture run (SeoulShow partRun: the run id,
---     the section's ShowVenue) with kit.VenueNames' names. With show lines but no ShowVenue or no kit.VenueNames it
---     warns once and the lines build unmarked (their show data still set).
+--     show marked through SeoulShow's row form with kit.VenueNames' names: each archive frame's show line's part a
+--     fixture run (partRun: the line's run id, the section's ShowVenue), and each design tower's run model
+--     (seoul_towers_lines' Show.Runs) a fixture run (modelRun: its Run, Show.Venue). Without kit.VenueNames it warns
+--     once and nothing is marked; show lines without a ShowVenue warn once and build unmarked (their show data and the
+--     runs' PartAttrs still set).
 --   SeoulTowers.read(section) -> Section: the section table checked and typed: its encoded row lists and Strings
 --     (docs/detail-notes/seoul/rows.md "Encoding"; each row list a list of number lists), the Facade (its detail's
---     group, limits and counts checked), and the frame's show lines
---     (ShowLines, {part, run, sample} records) and venue id (ShowVenue). It errors, naming SeoulTowers and the field,
---     on a value of the wrong type.
+--     group, limits and counts checked), the frame's show lines (ShowLines, {part, run, sample} records) and venue id
+--     (ShowVenue), and the lines' Show = {Venue, Runs = {{Model, Run}}} (each Model a Models index of the section,
+--     each Run a non-empty run id; NAMES' keys). It errors, naming SeoulTowers and the field, on a value of the wrong
+--     type or a run model that names no Models row.
 --   SeoulTowers.merge(section, rows) -> Tables: a new encoded set (the plan's tables are never written): the
 --     section's rows with the facade rows appended (their model, meta and part indices offset past the section's own,
 --     their strings added to Strings; chunk models stream Persistent, as the tower's model) and each show line's
 --     part's show data (SeoulNames.Attr.ShowDomain, the run id, and ShowSample) as PartAttrs rows.
 --   SeoulTowers.facadeRows: SeoulTowersFacade.facadeRows. SeoulTowers.Names: the section's keys this module reads.
--- Types: Row, Tables, ShowLine, Section.
+-- Types: Row, Tables, ShowLine, RunMark, ShowRuns, Section.
 -- Test: python3 studio/context/tests/seoul_towers_build.py (seoul_towers_build.luau on seoul_mock).
 -- ModuleScript at ServerStorage.DalbitContext.SeoulTowers. Mirror of studio/context/SeoulTowers.luau in the project
 -- folder.
@@ -47,13 +50,22 @@ local KEY = R.Key
 local COL = R.Columns
 
 local NAMES = table.freeze({
-	-- the section's keys besides the row keys (seoul_towers.py's Facade, the frame module's ShowLines and ShowVenue)
+	-- the section's keys besides the row keys (seoul_towers.py's Facade, the frame module's ShowLines and ShowVenue,
+	-- the lines module's Show and its fields)
 	Facade = "Facade",
 	ShowLines = "ShowLines",
 	ShowVenue = "ShowVenue",
+	Show = "Show",
+	Venue = "Venue",
+	Runs = "Runs",
+	RunModel = "Model",
+	RunId = "Run",
 })
 
 export type ShowLine = { part: number, run: string, sample: number }
+-- a lit run's model (its Models index in the section) and run id
+export type RunMark = { model: number, run: string }
+export type ShowRuns = { venue: string, runs: { RunMark } }
 export type Row = { number }
 export type Tables = { [string]: { Row } | { string } }
 export type Section = {
@@ -62,6 +74,7 @@ export type Section = {
 	strings: { string },
 	showLines: { ShowLine }?,
 	venue: string?,
+	show: ShowRuns?,
 }
 
 local SeoulTowers = {}
@@ -156,9 +169,41 @@ local function readFacade(raw: { [unknown]: unknown }): Facade
 	return { detail = detail, towers = towers }
 end
 
+local function isId(v: unknown): boolean
+	return type(v) == "string" and v ~= ""
+end
+
+-- the lines' Show: its venue and each run's model (a Models index of the section's own rows) and run id
+local function readShow(raw: { [unknown]: unknown }, models: number): ShowRuns?
+	local found = raw[NAMES.Show]
+	if found == nil then
+		return nil
+	end
+	local show = asTable(found, NAMES.Show)
+	local venue = show[NAMES.Venue]
+	if not isId(venue) then
+		fail(`{NAMES.Show}.{NAMES.Venue}`, "is not a venue id")
+	end
+	local runs: { RunMark } = {}
+	for i, r in asTable(show[NAMES.Runs], `{NAMES.Show}.{NAMES.Runs}`) do
+		local what = `{NAMES.Show}.{NAMES.Runs}[{i}]`
+		local row = asTable(r, what)
+		local model, run = row[NAMES.RunModel], row[NAMES.RunId]
+		if type(model) ~= "number" or model ~= math.floor(model) or model < 1 or model > models then
+			fail(what, `has a {NAMES.RunModel} that names no Models row (of {models})`)
+		end
+		if not isId(run) then
+			fail(what, `has a {NAMES.RunId} that isn't a run id`)
+		end
+		table.insert(runs, { model = model :: number, run = run :: string })
+	end
+	return { venue = venue :: string, runs = runs }
+end
+
 function SeoulTowers.read(section: unknown): Section
 	local raw = asTable(section, "")
 	local lists, strings = readRows(raw)
+	local models = lists[KEY.Models]
 	local lines = raw[NAMES.ShowLines]
 	local venue = raw[NAMES.ShowVenue]
 	if venue ~= nil and type(venue) ~= "string" then
@@ -170,6 +215,7 @@ function SeoulTowers.read(section: unknown): Section
 		strings = strings,
 		showLines = if lines ~= nil then asTable(lines, NAMES.ShowLines) :: { ShowLine } else nil,
 		venue = venue :: string?,
+		show = readShow(raw, if models ~= nil then #models else 0),
 	}
 end
 
@@ -293,19 +339,33 @@ function SeoulTowers.merge(section: Section, rows: FacadeRows): Tables
 	return out
 end
 
--- each show line's part marked a fixture run of the section's venue (SeoulShow's row form, on the merged set)
+-- each show line's part and each run's model marked a fixture run of its venue (SeoulShow's row form, on the merged
+-- set)
 local function markShow(tables: Tables, section: Section, kit: SeoulKit)
-	local lines, venue = section.showLines, section.venue
-	if lines == nil or #lines == 0 then
+	local lines, venue, show = section.showLines, section.venue, section.show
+	local lineCount = if lines ~= nil then #lines else 0
+	local runCount = if show ~= nil then #show.runs else 0
+	if lineCount + runCount == 0 then
 		return
 	end
-	if venue == nil or kit.VenueNames == nil then
-		warn(`SeoulTowers: {#lines} show lines build unmarked: no {NAMES.ShowVenue} or no kit.VenueNames`)
+	if kit.VenueNames == nil then
+		warn(`SeoulTowers: {lineCount} show lines and {runCount} runs build unmarked: no kit.VenueNames`)
 		return
 	end
 	local marks = SeoulShow.of(kit).rows(tables)
-	for _, l in lines do
-		marks.partRun(l.part, l.run, venue)
+	if lines ~= nil and lineCount > 0 then
+		if venue == nil then
+			warn(`SeoulTowers: {lineCount} show lines build unmarked: no {NAMES.ShowVenue}`)
+		else
+			for _, l in lines do
+				marks.partRun(l.part, l.run, venue)
+			end
+		end
+	end
+	if show ~= nil then
+		for _, r in show.runs do
+			marks.modelRun(r.model, r.run, show.venue)
+		end
 	end
 end
 

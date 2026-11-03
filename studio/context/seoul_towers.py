@@ -26,10 +26,10 @@ API (for the towers' modules: seoul_towers_frame, seoul_towers_lobby, seoul_towe
         envelope and the entrance canopy's box) and part "gallery" (the podium gallery's plan rectangle). From the
         archive and the lofts alone: it never runs section(), ctx.section(), ctx.district() or ctx.plate_openings(),
         so s1's district_plan can read it while it builds its streets
-    archive_towers(towers, stem=None) -> [record]: the archive towers among towers, the ones the towers' modules build
-        (iteration 2: a design tower is built by its v2 module); given a module's stem, one NOTE line naming it and the
-        design towers it skips, when there are any. Each module's add() (with its stem) and checks() filter their
-        towers through it
+    archive_towers(towers, stem=None) -> [record]: the archive towers among towers, the ones the archive modules (frame,
+        lobby, sky) build (iteration 2: a design tower is built by its v2 modules, seoul_towers_lines its lit lines);
+        given a module's stem, one NOTE line naming it and the design towers it skips, when there are any. Each archive
+        module's add() (with its stem) and checks() filter their towers through it
     joint(ctx, name) -> dict: a design tower's joint with the drum (seoul_towers_joint's, re-exported)
     reach(ctx, sources=None) -> {nameEn: studs}: each tower's widest plan radius above the lobby
     box_parts(ctx, obj)         an archive box in plan studs (seoul_towers_loft's)
@@ -105,7 +105,7 @@ from seoul_towers_gallery import (  # noqa: E402,F401
     drum_start, drum_u, entry_u, free_runs, free_spans, gallery_brass, gallery_cove, gallery_geometry, gallery_joint,
     gallery_wall, guard_spec, jamb_rects)
 
-MODULES = ("seoul_towers_frame", "seoul_towers_lobby", "seoul_towers_sky")   # the towers' modules, run in this order
+MODULES = ("seoul_towers_frame", "seoul_towers_lobby", "seoul_towers_sky", "seoul_towers_lines")   # in this order
 SKIP_NOTE = "NOTE %s: iteration 2: built by its v2 module, skipped here: %s"   # archive_towers' line: stem, keys
 CLEAR_BANDS = "ClearBands"                                                   # a module's clear bands table key
 NESTED_TABLES = ("Lifts",)   # tables the modules share as {towerKey: {floorKey: row}}, merged a floor at a time
@@ -141,7 +141,7 @@ def tower_records(ctx, rows=None, sources=None):
 
 
 def archive_towers(towers, stem=None):
-    """The archive towers among towers (the ones the towers' modules build); given stem, a NOTE names the design ones
+    """The archive towers among towers (the ones the archive modules build); given stem, a NOTE names the design ones
     it skips."""
     skipped = [t["key"] for t in towers if t["source"] != TL.ARCHIVE]
     if stem is not None and skipped:
