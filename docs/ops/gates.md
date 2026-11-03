@@ -35,9 +35,10 @@ and exits nonzero on a failure. `--list` names the suites; `--only` and
 reason outside the task goes in the script's `KNOWN` table with the reason
 (printed `KNOWN`, not failing the run) until its fix lands. Suites run in
 parallel on one machine-wide pool of thread slots, `/private/tmp/moonlight-full-suite.lock`
-(`studio/gates/machine_lock.py`): CPU cores minus 2 slots ("What I intended was
+(`studio/gates/machine_lock.py`): 2 slots per core over CPU cores minus 2 ("What I intended was
 MAX_CPU_CORES - 2 parallel "threads" could be happening at the same time", the user,
-2026-11-01), shared by every worktree and taken with `fcntl.flock`, so a killed run frees
+2026-11-01; doubled by "Increase the builder lock limit to 2x what it is now", the luau checkers, the user,
+2026-11-02), shared by every worktree and taken with `fcntl.flock`, so a killed run frees
 its slots. One slot is one running heavy process: each suite process (full and `--only`
 runs alike), the code-quality gate's one-shot sourcemap and each of its luau-lsp
 processes. Every suite builds its own Kit, Plan and temp files (its own `mktemp -d`, never
