@@ -17,7 +17,8 @@
 --       -- (VipPreferred first), carrying its look's place in EventLooks.LOOKS (Kit.ClubLife.VipLookAttribute) for
 --       -- Life's event dancers
 --   ClubLifeSpawn.returning(S)          -- the fixed cast back after Off: each slot of S.castLooks and S.vipLooks with no
---       -- body in the club (S.castBodies) spawned again in its look, appearing unseen at the lift front and walking in
+--       -- body in the club (S.castBodies) spawned again in its look, one at a time (the venue's Crowd.ArriveRate apart,
+--       -- in a thread of its own; it stops if the level turns Off again), appearing unseen at the lift front and walking in
 --       -- (ClubLifeExit.appear; the pit's to a free spot, ClubLifeDancer.walkIn; the VIP floor's to a free VIP spot);
 --       -- one whose level turns Off again before it appears is dropped
 -- At Off when they start (S.castOn false, ClubLifeLevel.bind) dancers and vip draw the looks and spawn no body.
@@ -224,19 +225,30 @@ local function missing(S: S, kind: string, count: number): { number }
 	return out
 end
 
-function ClubLifeSpawn.returning(S: S)
+-- the returning slots one at a time, the venue's ArriveRate apart, while the level still wants the cast
+local function returnAll(S: S)
+	local gap = 1 / Kit.ShowVenues[S.venue.id].Crowd.ArriveRate
+	local slots: { { kind: string, slot: number } } = {}
 	for _, slot in missing(S, KIND.Pit, #S.castLooks) do
-		local npc = pitBody(S, S.castLooks[slot], slot)
-		if npc ~= nil then
-			task.spawn(walkIn, S, npc, KIND.Pit)
-		end
+		table.insert(slots, { kind = KIND.Pit, slot = slot })
 	end
 	for _, slot in missing(S, KIND.Vip, #S.vipLooks) do
-		local npc = vipBody(S, slot)
-		if npc ~= nil then
-			task.spawn(walkIn, S, npc, KIND.Vip)
-		end
+		table.insert(slots, { kind = KIND.Vip, slot = slot })
 	end
+	for _, s in slots do
+		if not S.castOn then
+			return
+		end
+		local npc = if s.kind == KIND.Pit then pitBody(S, S.castLooks[s.slot], s.slot) else vipBody(S, s.slot)
+		if npc ~= nil then
+			task.spawn(walkIn, S, npc, s.kind)
+		end
+		task.wait(gap)
+	end
+end
+
+function ClubLifeSpawn.returning(S: S)
+	task.spawn(returnAll, S)
 end
 
 return table.freeze(ClubLifeSpawn)
