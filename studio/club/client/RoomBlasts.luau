@@ -37,6 +37,7 @@
 -- studio/club/client/RoomBlasts.luau.
 local ClubWarn = require("./ClubWarn")
 local EventCursor = require("./Show/EventCursor")
+local RoomEvents = require("./Show/RoomEvents")
 local RoomNames = require("./Show/RoomNames")
 local RoomTypes = require("./Show/RoomTypes")
 local ShowNames = require("./Show/ShowNames")
@@ -49,8 +50,9 @@ export type FlashRequest = RoomTypes.FlashRequest
 export type EventPermission = RoomTypes.EventPermission
 export type EventRows = { [SceneId]: EventRow }
 
--- the room's event source: the generator's events for a track over the rows (nil: none, today's path), the scene at a
--- song time (nil: none covers it, BASELINE), and the room flash guard's verdict on one flash
+-- the room's event source: the generator's events for a track over the rows (nil: none, today's path; Show/RoomEvents'
+-- compile behind it, the one call site), the scene at a song time (nil: none covers it, BASELINE), and the room flash
+-- guard's verdict on one flash (Show/FlashGuard's gate for the events family, at the request's time)
 export type Source = {
 	events: (trackKey: string, rows: EventRows) -> { RoomEvent }?,
 	sceneAt: (trackKey: string, songTime: number) -> SceneId?,
@@ -169,18 +171,12 @@ local function trackOf(source: Source, trackKey: string, rows: EventRows, warnOn
 	if events == nil or #events == 0 then
 		return NO_EVENTS
 	end
-	local shows: { ShowTypes.ShowEvent } = table.create(#events)
-	local byId: { [string]: RoomEvent } = {}
-	for i, event in events do
-		shows[i] = { id = event.id, time = event.time, maxLate = event.maxLate, recovery = event.recovery }
-		byId[event.id] = event
-	end
-	local made = EventCursor.new(shows)
+	local made = EventCursor.new(RoomEvents.cursorEvents(events))
 	if not made.ok then
 		warnOnce("the track's events make no cursor, today's peaks on this track", trackKey .. ": " .. made.reason)
 		return NO_EVENTS
 	end
-	return { cursor = made.value, byId = byId }
+	return { cursor = made.value, byId = RoomEvents.byId(events) }
 end
 
 -- one crossed event on the show path: jets through the flash guard, confetti on event nights, the rest skipped
