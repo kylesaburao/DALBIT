@@ -70,14 +70,14 @@ from seoul_towers_layout import (  # noqa: E402
     FIN_BLACKSTONE, FIN_BRASS, FIN_CONCRETE, FIN_FIN, FIN_FOLIAGE, FIN_GLASS, FIN_GLOW, FIN_LINEN, FIN_OAK,
     FIN_SIGN_PLATE, FIN_SIGN_TEXT, FIN_STAINLESS, FIN_STONE, FIN_WALNUT, FLOOR, FLOOR_LOBBY, FLOOR_SKY, GLASS_IN,
     GLASS_T, GROUP, KEY_LIFTS, KEY_OPENINGS, KIND_ENTRANCE, KIND_GALLERY, KIND_NORMAL, LIGHT_COVE, LIGHT_DOWN,
-    LOBBY_H, MCOL, MULLION_W, M_CORE, M_FITOUT, M_GLAZING, M_LOBBY, M_SHELL, N_COVE, N_SEAT, PATH_SEP, PCOL, RECESS,
-    ROLE, ROUTE_CELL, RP, S, SEAM_W, SEAT_Z, SET, SIGN_FACE, SIGN_FONT, STADIUM_EN, STADIUM_KO, STAND_Z, TABLE_H,
-    TABLE_HALF, TOP_GLASS, View, WAINSCOT_H, ZC, area, box_at, canopy_box, ccw, cell, clip, crossing, facing,
-    flat_wedge, free_grid, hits, hull, inset, inside, kit_detail, lobby_plan, overlap, plate, poly_dist, reach, vdot,
-    vlen, vlerp, vsub, vunit)
+    LOBBY_H, MCOL, MULLION_W, M_CORE, M_FITOUT, M_GLAZING, M_LIFT, M_LOBBY, M_SHELL, N_COVE, N_SEAT, PATH_ROOT,
+    PATH_SEP, PCOL, RECESS, ROLE, ROUTE_CELL, RP, S, SEAM_W, SEAT_Z, SET, SIGN_FACE, SIGN_FONT, STADIUM_EN,
+    STADIUM_KO, STAND_Z, TABLE_H, TABLE_HALF, TOP_GLASS, View, WAINSCOT_H, ZC, area, box_at, canopy_box, ccw, cell,
+    clip, crossing, facing, flat_wedge, free_grid, hits, hull, inset, inside, kit_detail, lobby_plan, overlap, plate,
+    poly_dist, reach, vdot, vlen, vlerp, vsub, vunit)
 from seoul_towers_lift import (  # noqa: E402
-    LIFTS, check_clear, check_doors, check_wall, front_clear, lift_layout, lift_lobby, local_box, local_rect,
-    shaft_voids)
+    FRONT_CLEAR, LIFTS, check_clear, check_doors, check_wall, front_clear, lift_layout, lift_lobby, local_box,
+    local_rect, shaft_voids)
 from seoul_towers_lobby_checks import (  # noqa: E402
     check_kit, check_routes, checks)
 
@@ -88,11 +88,12 @@ __all__ = [
     "add", "build_lobby", "canopy", "core_skin", "cove", "desk", "entrance_leaves", "facet_splits", "fitout_spots",
     "floor_and_ceiling", "floor_pieces", "gallery_jambs", "glazing", "inlays", "name_sign", "openings", "plates",
     "seating", "stadium_sign", "tree", "AGENT_R", "BACK_T", "BACK_TOP", "CAR_SLAB", "CORE_WALL", "FLOOR_LOBBY",
-    "FLOOR_SKY", "KEY_LIFTS", "KEY_OPENINGS", "LIFTS", "LOBBY_H", "MCOL", "M_CORE", "M_GLAZING", "M_SHELL",
-    "PATH_SEP", "PCOL", "ROUTE_CELL", "RP", "STAND_Z", "TABLE_H", "TABLE_HALF", "View", "area", "box_at", "ccw",
-    "cell", "check_clear", "check_doors", "check_kit", "check_routes", "check_wall", "checks", "clip", "facing",
-    "flat_wedge", "free_grid", "front_clear", "hits", "hull", "inset", "inside", "lift_layout", "lift_lobby",
-    "overlap", "plate", "poly_dist", "reach", "shaft_voids", "_overlap", "_hits", "_free_grid", "_reach", "_cell"]
+    "FLOOR_SKY", "KEY_LIFTS", "KEY_OPENINGS", "LIFTS", "LOBBY_H", "MCOL", "M_CORE", "M_GLAZING", "M_SHELL", "M_LIFT",
+    "PATH_ROOT", "FRONT_CLEAR", "PATH_SEP", "PCOL", "ROUTE_CELL", "RP", "STAND_Z", "TABLE_H", "TABLE_HALF", "View",
+    "area", "box_at", "ccw", "cell", "check_clear", "check_doors", "check_kit", "check_routes", "check_wall",
+    "checks", "clip", "facing", "flat_wedge", "free_grid", "front_clear", "hits", "hull", "inset", "inside",
+    "lift_layout", "lift_lobby", "overlap", "plate", "poly_dist", "reach", "shaft_voids", "_overlap", "_hits",
+    "_free_grid", "_reach", "_cell"]
 
 # ---------------------------------------------------------------------------------------------------- plan values
 DESK_L, DESK_D = 2 * RP["HOST_DESK_W"], RP["HOST_DESK_D"]  # the reception desk: two of the house's host desks long
