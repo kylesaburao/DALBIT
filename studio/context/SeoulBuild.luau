@@ -4,8 +4,8 @@
 -- requires it at server start and nothing runs at require time.
 --   SeoulBuild.build(folder) -> Model: SeoulBuild.buildWith(folder, SeoulBuild.deps()).
 --   SeoulBuild.deps() -> Deps: the runtime's: SeoulPlan; Kit and Build.Walls, from the DalbitBuild beside this
---     DalbitContext (as CityScreens finds Kit, BuildRoot's first choice); Context.Finish; and each section module
---     present beside this one (SeoulNames.Modules).
+--     DalbitContext (as CityScreens finds Kit, BuildRoot's first choice); Context.Finish; VenueNames, from
+--     ReplicatedStorage.DalbitClub; and each section module present beside this one (SeoulNames.Modules).
 --   SeoulBuild.buildWith(folder, deps) -> Model: a Model named SeoulNames.Root, built unparented and parented into
 --     folder when whole, carrying BuildVersion (Root.version). It holds the five section models (SeoulNames.Models) in
 --     SeoulPlan's fixed order: Site, Stadium, Production, Towers, Below. For each, when its module is present and its
@@ -94,6 +94,7 @@ function SeoulBuild.deps(): Deps
 			Kit = require(script.Parent.Parent.DalbitBuild.Kit),
 			Finish = require("./Context").Finish,
 			Walls = require(script.Parent.Parent.DalbitBuild.Build.Walls),
+			VenueNames = require(game:GetService("ReplicatedStorage").DalbitClub.VenueNames),
 		},
 		sections = found,
 	}
