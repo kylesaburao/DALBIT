@@ -3,13 +3,15 @@
 value validation, finish keys (with a tone step), tables()' encoding (all-number rows in COLUMNS order, Strings,
 ModelAttrs, ModelTags, 0/1 booleans), reader() round-tripping it (members too) and refusing bad cells, corners()
 against hand-worked transforms (unrotated, yaw 90, pitch 90, roll 90, yaw with pitch, a wedge's tall face), member()
-(horizontal, plumb and diagonal members whose end faces land at a and b through the same transform) and parts_in().
-Prints PASS or FAIL per check and a final
+(horizontal, plumb and diagonal members whose end faces land at a and b through the same transform), parts_in(), the
+show attribute names against SeoulNames, and VENUE_ID against studio/build/Kit.luau's Kit.ShowVenues keys (an INFO
+line, no check, while Kit has no Kit.ShowVenues). Prints PASS or FAIL per check and a final
 line, and exits nonzero on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_rows_test.py
 """
 import math
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -364,6 +366,44 @@ def test_parts_in():
     check("parts_in rejects an unknown model", raises(lambda: r.parts_in(9)))
 
 
+SHOW_VENUES_OPEN = re.compile(r"^Kit\.ShowVenues\s*=\s*table\.freeze\(\{\s*$")
+SHOW_VENUES_KEY = re.compile(r"^\t([A-Za-z_]\w*)\s*=")
+SHOW_VENUES_CLOSE = re.compile(r"^\}\)\s*$")
+
+
+def show_venue_keys(kit_text):
+    """Kit.ShowVenues' top-level keys in Kit.luau's text (each written `\t<id> = ...` inside the table), or None when
+    Kit has no Kit.ShowVenues table."""
+    lines = kit_text.splitlines()
+    for i, line in enumerate(lines):
+        if SHOW_VENUES_OPEN.match(line):
+            keys = []
+            for body in lines[i + 1:]:
+                if SHOW_VENUES_CLOSE.match(body):
+                    return keys
+                m = SHOW_VENUES_KEY.match(body)
+                if m:
+                    keys.append(m.group(1))
+            return keys
+    return None
+
+
+def test_mirrors():
+    """The show names seoul_rows mirrors from SeoulNames equal their source, and VENUE_ID is a Kit.ShowVenues key."""
+    studio = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    names = open(os.path.join(studio, "context", "SeoulNames.luau"), encoding="utf-8").read()
+    for got, key in ((sr.ATTR_SHOW_DOMAIN, "ShowDomain"), (sr.ATTR_SHOW_SAMPLE, "ShowSample")):
+        m = re.search(r"\b" + key + r'\s*=\s*"([^"]*)"', names)
+        check("%s mirrors SeoulNames.Attr.%s" % (got, key), m is not None and m.group(1) == got)
+    kit = open(os.path.join(studio, "build", "Kit.luau"), encoding="utf-8").read()
+    keys = show_venue_keys(kit)
+    if keys is None:
+        print("INFO VENUE_ID %s against Kit.ShowVenues: pending, Kit.luau has no Kit.ShowVenues yet (s3's entry)"
+              % sr.VENUE_ID)
+    else:
+        check("VENUE_ID %s is a Kit.ShowVenues key" % sr.VENUE_ID, sr.VENUE_ID in keys, "keys %s" % keys)
+
+
 def main():
     test_interface()
     test_meta()
@@ -375,6 +415,7 @@ def main():
     test_bounds()
     test_member()
     test_parts_in()
+    test_mirrors()
     failed = results.count(False)
     print("%s seoul_rows %d checks, %d failed" % ("PASS" if failed == 0 else "FAIL", len(results), failed))
     sys.exit(1 if failed else 0)

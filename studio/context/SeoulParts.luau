@@ -12,10 +12,11 @@
 --     when n would take it past plan.Root.chunk; finish() flushes the last. Chunks are named
 --     <prefix><SeoulNames.ChunkSeparator><n> and stream as model() makes them.
 -- Types: SeoulPlan (the generated module's), SeoulKit (what a constructor receives: Kit; Context.Finish, the
--- finishes besides Kit.Palette, answer 20; and Walls, the house's swing doors (Build.Walls), which SeoulRows' gates
--- need; an offline kit may leave it out), Constructor ((parent, plan, kit) -> ()), SectionModule ({ build }),
--- Swatch, PartOpts (Kit.finish's options), Parts and Chunker. The kit record is passed in, never required here, so
--- offline tests inject theirs.
+-- finishes besides Kit.Palette, answer 20; Walls, the house's swing doors (Build.Walls), which SeoulRows' gates
+-- need; and VenueNames, the show venues' names (ReplicatedStorage.DalbitClub.VenueNames), which SeoulShow applies;
+-- an offline kit may leave Walls and VenueNames out), VenueNamesApi, Constructor ((parent, plan, kit) -> ()),
+-- SectionModule ({ build }), Swatch, PartOpts (Kit.finish's options), Parts and Chunker. The kit record is passed in,
+-- never required here, so offline tests inject theirs.
 -- ModuleScript at ServerStorage.DalbitContext.SeoulParts. Mirror of studio/context/SeoulParts.luau in the project
 -- folder.
 local SeoulNames = require("./SeoulNames")
@@ -24,6 +25,7 @@ local SeoulNames = require("./SeoulNames")
 type KitApi = typeof(require(script.Parent.Parent.DalbitBuild.Kit))
 type ContextFinish = typeof(require("./Context").Finish)
 type WallsApi = typeof(require(script.Parent.Parent.DalbitBuild.Build.Walls))
+export type VenueNamesApi = typeof(require(game:GetService("ReplicatedStorage").DalbitClub.VenueNames))
 
 export type SeoulPlan = typeof(require("./SeoulPlan"))
 
@@ -31,6 +33,7 @@ export type SeoulKit = {
 	Kit: KitApi,
 	Finish: ContextFinish,
 	Walls: WallsApi?,
+	VenueNames: VenueNamesApi?,
 }
 
 export type Constructor = (parent: Model, plan: SeoulPlan, kit: SeoulKit) -> ()

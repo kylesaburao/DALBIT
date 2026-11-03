@@ -6,9 +6,11 @@ section exactly where the Luau builder (SeoulRows.build) puts each part. Pure Py
 What it owns
 - The key names (KEY_*), the encoded column order (COLUMNS) and the decoded one (FIELDS), the shape names (SHAPE_*),
   the part flag letters (FLAG_*), the stream modes (STREAM_*), the finish prefixes (FINISH_*), the light, sign and
-  emitter kinds, the attribute kinds (ATTR_KIND_*) and the show's attribute names and venue id (ATTR_SHOW_DOMAIN,
-  ATTR_SHOW_SAMPLE, ATTR_VENUE, VENUE_ID, mirrors of their Luau sources): one definition each, imported by the core and
-  the sections.
+  emitter kinds, the attribute kinds (ATTR_KIND_*), the lit strips' show attribute names (ATTR_SHOW_DOMAIN,
+  ATTR_SHOW_SAMPLE, mirrors of SeoulNames.Attr) and the stadium's venue id (VENUE_ID, a Kit.ShowVenues key, as data):
+  one definition each, imported by the core and the sections. The show rig's and fixture runs' tags and attributes
+  are VenueNames' alone, applied by each section's Luau constructor through SeoulShow; a plan carries only the run ids
+  and the venue id.
 - `is_finish(key)`: whether a string is a finish key (FINISH_*).
 - `RowWriter` (alias `Rows`), the writer. The plan core hands one out as `ctx.rows()`; it needs no ctx. Every index
   it returns is 1-based into its own key's list; 0 means none (a part's model or a model's parent 0 is the section's
@@ -185,11 +187,11 @@ ATTR_KIND_STRING = 2  # its value a Strings index
 ATTR_KIND_BOOLEAN = 3  # its value 0 or 1
 ATTR_KINDS = (ATTR_KIND_NUMBER, ATTR_KIND_STRING, ATTR_KIND_BOOLEAN)
 
-# The show's names a section's PartAttrs and rows use (answer 63). Python can't import Luau, so each mirrors its source:
+# The lit strips' show names a section's PartAttrs use (answer 63). Python can't import Luau, so each mirrors its source:
 ATTR_SHOW_DOMAIN = "ShowDomain"  # mirrors SeoulNames.Attr.ShowDomain (a lit strip's show domain)
 ATTR_SHOW_SAMPLE = "ShowSample"  # mirrors SeoulNames.Attr.ShowSample (a lit strip's sample)
-ATTR_VENUE = "ShowVenue"  # mirrors VenueNames.Attr.Venue (b1's venues.md v1.3)
-VENUE_ID = "hanmadang"  # mirrors the stadium's Kit.ShowVenues id (s3's entry)
+# The stadium's venue id, data a section hands its Luau constructor (SeoulShow marks the rig and runs with it)
+VENUE_ID = "hanmadang"  # a Kit.ShowVenues key (s3's entry)
 
 SHAPE_BOX = "box"
 SHAPE_WEDGE = "wedge"
