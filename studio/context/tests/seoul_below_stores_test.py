@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Offline checks of studio/context/seoul_below_stores.py and seoul_below_dock.py (brief 42: the stores, the workshop,
-the dock hall and the truck ramp) on synthetic records: a 40 x 30 equipment store, a turned cable store with a door on a
-long wall, a spares cage and a deep store on L2, a 30 x 24 workshop, a dock hall about 70 x 60 with three bays and a
+the dock hall and the truck ramp) on synthetic records: a 40 x 30 equipment store, a turned cable store with a door on
+a long wall, a spares cage and a deep store on L2, a 30 x 24 workshop, a dock hall about 70 x 60 with three bays and a
 24-wide ramp falling 20 studs over 170. Builds them through the shared kit (seoul_below_kit.py) into the shared
-RowWriter (seoul_rows.py) and checks: every finish a basement Palette or Context.Finish entry, every flag known,
-every part with a Meta, no two solid parts overlapping (the kit's overlaps()), every fit-out part inside its
-record's envelope, models under the part cap, the plans' aisles (12 main, 6 cross), the ramp's slope (the plan and the
-built road) at most 1:8, a 12-clear walk from the ramp's head to the platform's steps and a 6-clear walk from a
-store's doors into every rack aisle (grid flood fills round the solid parts a player meets), the truck all decor, the
-signs. Prints PASS or FAIL per check, then the parts and lights per element, and exits nonzero on a failure. Run from the repo root:
+RowWriter (seoul_rows.py) and checks: every finish a basement Palette or Context.Finish entry, every flag known, every
+part with a Meta, no two solid parts overlapping (the kit's overlaps()), every fit-out part inside its record's
+envelope, models under the part cap, the plans' aisles (12 main, 6 cross), the ramp's slope (the plan and the built
+road) at most 1:8, a 12-clear walk from the ramp's head to the platform's steps and a 6-clear walk from a store's
+doors into every rack aisle (grid flood fills round the solid parts a player meets), the truck all decor, the signs.
+Prints PASS or FAIL per check, then the parts and lights per element, and exits nonzero on a failure. Run from the
+repo root:
     python3 studio/context/tests/seoul_below_stores_test.py
 """
 import math
