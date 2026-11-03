@@ -23,8 +23,13 @@ through this contract.
 | `Show` | the venue's show values: the shape of today's `Kit.ClubLife.Show` (Heads and Families switches, Scenes, Rooms rows, Cues, scan values, ForceScene, ...) |
 | `Rave` | optional: the venue's rig values, the shape of today's `Kit.ClubLife.Rave` (RaveParams needs every listed key, so a venue gives all of them or none). Absent: no RaveRig session (a dormant venue, below) |
 | `Beat` | the venue's beat-consumer switches and values (b4's): the shape of `Kit.ClubLife.ShowBeat` (Shake, Djs, Dancers, Npcs, EnergyStep, MaxLate) |
-| `Crowd` | optional: the venue's club-NPC crowd values (b4's per-venue consumers: Counts by level, the dancing and shake values by reference where they are ECLIPSE's own); absent: b4's default |
-| `Djs` | optional: the venue's DJ values (b4's: the cast, the rotation rule and the drop moves by reference); absent: b4's default |
+| `Crowd` | optional, b4's: the venue's club-NPC crowd, `{ Counts = { Low, Night, Full }, StartDancing, Shake = { Club, Pit, Rim }, ArriveRate, LeaveRate, Looks, Runner }` (`Looks` the name of the venue's look-data module, `Runner` a boolean). Absent: the venue runs no crowd |
+| `Djs` | optional, b4's: the venue's DJs, `{ Cast = { Headliner, Hype = { ... } }, Rotation = { Kind, Every }, Lane, Step, DropMove, Runner }` (Cast's values look names, Rotation's Kind a `Kit.ShowVenueRotation` value). Absent: the venue runs no DJs |
+
+ECLIPSE's `Crowd` and `Djs` reference Kit.ClubLife's values (its Rotation Kind is handover, and its `Djs.Runner` is false
+because it keeps B2B), and only ECLIPSE carries `Vip`, `GuestSet` and `Names` (its crowd folder, event folder, in-venue
+attribute and config). A venue's crowd and DJ geometry (Counters in ring order, Approach, Floor, Entrances, Exits, Zone)
+lives in the venue's plan, which the entry references. The exact Kit names are b4's (ClubLifeVenues).
 
 ECLIPSE is `Kit.ShowVenues.eclipse`, whose `Show` and `Rave` are the same tables as `Kit.ClubLife.Show` and
 `Kit.ClubLife.Rave` (and `Beat` the same table as `Kit.ClubLife.ShowBeat`) (one table, two names), so every existing reader keeps working. `Kit.ShowVenues` is additive and no
