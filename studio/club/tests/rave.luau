@@ -35,6 +35,10 @@ local RoomNames = require("../client/Show/RoomNames")
 local ShowNames = require("../client/Show/ShowNames")
 local RoomHaze = require("../client/RoomHaze")
 local BuildNames = require("../../build/BuildNames")
+local VenueNames = require("../client/VenueNames")
+local VenueRigs = require("../client/VenueRigs")
+local RaveBuses = require("../client/RaveBuses")
+local Scope = require("../../services/ReplicatedStorage/DalbitShared/Scope")
 
 -- prevSrc: ClubRig at rave.sh's PREV, the hook before the bus's headDown (the headDown tests run it beside today's)
 local planSrc, kitSrc, rigSrc, baseSrc, raveSrc, prevSrc = ...
@@ -42,8 +46,16 @@ assert(planSrc and kitSrc and rigSrc and baseSrc and raveSrc and prevSrc,
 	"run through studio/club/tests/rave.sh (see the header)")
 -- RaveRig's parts (its strict siblings, rave.sh's sources after PREV's ClubRig, in this order): each runs in the mock's
 -- globals, as RaveRig does, on its first require in a world
-local RAVE_PARTS =
-	{ "RaveRigState", "RaveRigBeat", "RaveRigCones", "RaveRigLasers", "RaveRigLoop", "RaveRigHaze", "RaveRigDj" }
+local RAVE_PARTS = {
+	"RaveRigState",
+	"RaveRigBeat",
+	"RaveRigCones",
+	"RaveRigLasers",
+	"RaveRigLoop",
+	"RaveRigHaze",
+	"RaveRigDj",
+	"RaveRigSession",
+}
 -- ClubRig at rave.sh's SPLIT (the last one-file ClubRig) after them, then ClubRig's parts (its strict ClubRig* modules,
 -- in this order), each run in the mock's globals on its first require, as RaveRig's
 local CLUB_PARTS = {
@@ -1643,6 +1655,8 @@ local function new(class: string, name: string, parent: any?, props: { [string]:
 	data[o].AttributeChanged = signal()
 	data[o].DescendantAdded = signal()
 	data[o].Destroying = signal()
+	data[o].AncestryChanged = signal()
+	data[o].ChildAdded = signal()
 	if parent then
 		o.Parent = parent
 	end
@@ -1667,7 +1681,8 @@ Inst.__index = function(o, k)
 		return d.class
 	elseif k == "Parent" then
 		return d.parent
-	elseif k == "AttributeChanged" or k == "DescendantAdded" or k == "Destroying" then
+	elseif k == "AttributeChanged" or k == "DescendantAdded" or k == "Destroying" or k == "AncestryChanged"
+		or k == "ChildAdded" then
 		return d[k]
 	elseif d.props[k] ~= nil then
 		return d.props[k]
@@ -1962,7 +1977,10 @@ end
 local function withShow(fields: { [string]: any })
 	local show = setmetatable(table.clone(fields), { __index = Kit.ClubLife.Show })
 	local life = setmetatable({ Show = show }, { __index = Kit.ClubLife })
-	return setmetatable({ ClubLife = life }, { __index = Kit })
+	-- the ECLIPSE venue's Show is Kit.ClubLife.Show (one table, two names), so the venue runner reads the same
+	local eclipse = setmetatable({ Show = show }, { __index = Kit.ShowVenues[VenueNames.Default] })
+	local venues = setmetatable({ [VenueNames.Default] = eclipse }, { __index = Kit.ShowVenues })
+	return setmetatable({ ClubLife = life, ShowVenues = venues }, { __index = Kit })
 end
 -- the room's families (brief 41 item 20) off and on: the runs of today's code take them off
 local ROOM_OFF = table.freeze({ Lasers = false, Loop = false })
@@ -1993,7 +2011,23 @@ local function world(opts)
 	local rendered = signal()
 	put(runService, "RenderStepped", rendered)
 	w.rendered = rendered
-	local services = { RunService = runService, ReplicatedStorage = rs, Players = players }
+	-- CollectionService: the instances by tag (w.tagged, which a test fills before RaveRig runs) and one added and one
+	-- removed signal for every tag (the tests use one tag, VenueNames.Tag.Rig)
+	local collection = new("CollectionService", "CollectionService", game)
+	w.tagged, w.tagAdded, w.tagRemoved = {}, signal(), signal()
+	function methods.GetTagged(_, tag)
+		return table.clone(w.tagged[tag] or {})
+	end
+	function methods.GetInstanceAddedSignal()
+		return w.tagAdded
+	end
+	function methods.GetInstanceRemovedSignal()
+		return w.tagRemoved
+	end
+	-- the warnings the scripts give (a list a test reads)
+	w.warns = {}
+	local services =
+		{ RunService = runService, ReplicatedStorage = rs, Players = players, CollectionService = collection }
 	function methods.GetService(_, name)
 		return assert(services[name], "GetService " .. name)
 	end
@@ -2057,6 +2091,9 @@ local function world(opts)
 		RoomLights = RoomLights,
 		RaveNames = RaveNames,
 		RoomHaze = RoomHaze,
+		VenueNames = VenueNames,
+		VenueRigs = VenueRigs,
+		RaveBuses = RaveBuses,
 	} do
 		local ms = new("ModuleScript", name, club)
 		data[ms].module = m
@@ -2084,6 +2121,7 @@ local function world(opts)
 	-- with the room's families off)
 	data[new("ModuleScript", "Kit", shared)].module = opts.kit or KIT_TODAY
 	data[new("ModuleScript", "Plan", shared)].module = Plan
+	data[new("ModuleScript", "Scope", shared)].module = Scope
 	-- the rig
 	local building = new("Folder", "Building", new("Folder", "Dalbit", ws))
 	local rig = new("Model", "Rig", new("Folder", "Eclipse", building))
@@ -2284,7 +2322,9 @@ envFor = function(w, s)
 			-- a yield is no wait offline: the deferred work runs on to its end
 			wait = function() end,
 		},
-		warn = function() end,
+		warn = function(message)
+			table.insert(w.warns, tostring(message))
+		end,
 	}, { __index = _G })
 end
 
@@ -4273,6 +4313,87 @@ test("room: frames fed through the seam reach RaveRigLasers' and RaveRigLoop's w
 		end
 		truthy(asked(lines, CLIENT.Rave_OwnAll), what .. ": Rave_OwnAll never asked")
 	end
+end)
+
+-- ---------------------------------------------------------------- the venue runner (brief 41 item 21)
+-- RaveRig runs one session per show rig (RaveRigSession), each writing only its venue's bus (RaveBuses.of its id)
+test("venues: two rigs of two venues run two sessions on two buses; unknown and dormant venues run none", function()
+	local VENUE_B, VENUE_D, VENUE_NONE = "venue_b", "venue_d", "venue_none"
+	local base = withHeads(false)
+	local venues = setmetatable({
+		[VENUE_B] = { Id = VENUE_B, Show = base.ClubLife.Show, Rave = Kit.ClubLife.Rave },
+		-- the dormant venue's smallest Show (venues.md section 1): no Rave
+		[VENUE_D] = { Id = VENUE_D, Show = { Heads = false, Families = {} } },
+	}, { __index = base.ShowVenues })
+	local w = world({ track = TRACK_HARD, tempo = 120, kit = setmetatable({ ShowVenues = venues }, { __index = base }) })
+	-- a second venue's rig in its own zone, tagged, with its own ClubRig script, the same set and one par; and two
+	-- tagged rigs whose venues run nothing
+	local function rigIn(zoneName: string, venue: string)
+		local rig = new("Model", "Rig", new("Folder", zoneName, w.rig.Parent.Parent))
+		data[rig].attrs[VenueNames.Attr.Venue] = venue
+		local cs = new("Script", "ClubRig", rig)
+		for k, v in RIG_ATTRS do
+			data[cs].attrs[k] = v
+		end
+		new("ObjectValue", "Music", cs, { Value = w.music })
+		new("SpotLight", "SpotLight", new("Part", "Lens", new("Model", "Par_1", new("Model", "Pars", rig))))
+		return rig
+	end
+	local rigB, rigNone, rigD = rigIn("Second", VENUE_B), rigIn("Third", VENUE_NONE), rigIn("Fourth", VENUE_D)
+	w.tagged[VenueNames.Tag.Rig] = { rigB, rigNone, rigD }
+	local busA, busB, busD = RaveBuses.of(VenueNames.Default), RaveBuses.of(VENUE_B), RaveBuses.of(VENUE_D)
+	for _, bus in { busB, busD } do
+		bus.active = false
+		table.clear(bus.pars)
+	end
+	run(w, "RaveRig", raveSrc)
+	-- each rig's ClubRig answers its own ask (as the hook does)
+	local function answer()
+		for _, rig in { w.rig, rigB } do
+			data[rig].attrs[CLIENT.Rave_Yield] = data[rig].attrs[CLIENT.Rave_Own]
+		end
+	end
+	local own = { [w.rig] = {}, [rigB] = {} }
+	for _, rig in { w.rig, rigB } do
+		for _, par in rig.Pars:GetChildren() do
+			own[rig][par.Lens] = true
+		end
+	end
+	local bothActive = 0
+	play(w, 0, 10 * 60, false, function()
+		answer()
+		if busA.active and busB.active then
+			bothActive += 1
+		end
+		for lens in busA.pars do
+			truthy(own[w.rig][lens], "ECLIPSE's bus carries a par of another rig")
+		end
+		for lens in busB.pars do
+			truthy(own[rigB][lens], "venue B's bus carries a par of another rig")
+		end
+	end)
+	truthy(bothActive > 0, "the two venues' buses never both driven")
+	truthy(next(busB.pars) ~= nil, "venue B's bus never carried its par")
+	truthy(not busD.active and next(busD.pars) == nil, "the dormant venue's bus written")
+	truthy(data[rigNone].attrs[CLIENT.Rave_Own] == nil and data[rigD].attrs[CLIENT.Rave_Own] == nil,
+		"a rig whose venue runs nothing asked ClubRig")
+	local unknown, dormant = 0, 0
+	for _, message in w.warns do
+		if string.find(message, VENUE_NONE, 1, true) then
+			unknown += 1
+		elseif string.find(message, VENUE_D, 1, true) then
+			dormant += 1
+		end
+	end
+	truthy(unknown == 1 and dormant == 1, "warnings: unknown " .. unknown .. ", dormant " .. dormant)
+	-- venue B's rig untagged: its session stops and hands back (its bus cleared); ECLIPSE's runs on
+	for _, h in w.tagRemoved.handlers do
+		h.fn(rigB)
+	end
+	truthy(not busB.active and next(busB.pars) == nil, "venue B's bus after its rig's untagging")
+	play(w, 10 * 60, 60, false, answer)
+	truthy(busA.active, "ECLIPSE's bus after venue B's rig left")
+	truthy(not busB.active, "venue B's bus written after its rig left")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

@@ -15,6 +15,10 @@
 --     registry:remove(rig) -> boolean       stops and drops the rig's session; false when the rig has none
 --     registry:session(rig) -> Session?     the rig's session
 --     registry:count() -> number            how many rigs have a session
+--   VenueRigs.idle(venue, switches) -> string?
+--     why a venue's rigs run no RaveRig session, or nil when they run one: a venue with no Rave values runs none
+--     (section 1, "A dormant venue"); the reason says whether it is dormant (no show switch in switches true in its
+--     Show and no Show.Families entry true) or turns a family on with no Rave values
 -- State: each registry holds its own sessions and warned reasons; the module holds none. The runner script that creates
 -- its registry is that registry's one owner.
 -- Test: studio/club/tests/show/venues.luau.
@@ -32,6 +36,9 @@ export type Deps<Rig, Venue, Session> = {
 	-- prints one warning line (the runtime passes Roblox's warn)
 	warn: (message: string) -> (),
 }
+
+-- the venue entry fields idle reads (a Kit.ShowVenues entry)
+export type Entry = { Id: string, Show: { [string]: unknown }?, Rave: unknown? }
 
 export type Registry<Rig, Session> = {
 	add: (self: Registry<Rig, Session>, rig: Rig, attr: unknown) -> Session?,
@@ -111,6 +118,44 @@ function VenueRigs.registry<Rig, Venue, Session>(deps: Deps<Rig, Venue, Session>
 		end,
 	}
 	return registry
+end
+
+-- whether a show table turns any switch in switches, or any Families entry, on
+local function anyOn(show: { [string]: unknown }, switches: { string }): boolean
+	for _, name in switches do
+		if show[name] == true then
+			return true
+		end
+	end
+	local families = show.Families
+	if type(families) ~= "table" then
+		return false
+	end
+	for _, on in families :: { [unknown]: unknown } do
+		if on == true then
+			return true
+		end
+	end
+	return false
+end
+
+function VenueRigs.idle(venue: Entry, switches: { string }): string?
+	if venue.Rave ~= nil then
+		return nil
+	end
+	local show = venue.Show
+	if show ~= nil and anyOn(show, switches) then
+		return string.format(
+			"%s: venue %q turns a show family on but has no Rave values; its rigs run no RaveRig session",
+			MODULE,
+			venue.Id
+		)
+	end
+	return string.format(
+		"%s: venue %q is dormant (no show family on, no Rave values); its rigs run no RaveRig session",
+		MODULE,
+		venue.Id
+	)
 end
 
 return table.freeze(VenueRigs)

@@ -2,8 +2,8 @@
 -- ECLIPSE's rave (README "ECLIPSE rave"; brief 18 items 39 to 42 and 51, brief 41 item 13): the cones on the bus, for
 -- RaveRig on each client: the moving heads' and the pars' levels and colours, the heads' aims, speed, cone opening and
 -- the beams' shaft, through ClubRig's rave hook (RaveBus; RaveRig is its only writer, through this module).
---   RaveRigCones.new(warnOnce) -> Cones
---                               -- the bus, and with Kit.ClubLife.Show.Heads on (read once, here) the heads' show core
+--   RaveRigCones.new(warnOnce, bus) -> Cones
+--                               -- the venue's bus (RaveBuses.of its id, which the rig session passes), and with Kit.ClubLife.Show.Heads on (read once, here) the heads' show core
 --                               -- (RaveShow, built from EclipseManifest, Kit and Show/TrackData; a failed build warned
 --                               -- through warnOnce and left off) with every logged track's show compiled ahead of the
 --                               -- frames, one a frame, off the frame handler
@@ -35,7 +35,7 @@
 -- special moment and its ease, the core's fallback), so ClubRig's own drops and RaveRig's beat flashes flash the heads.
 -- State: the heads' beat flash's last key, drop and end (h.headFlash), written here only.
 -- State: the handle's show, comfort, warner and the heads' own cue State, written here only (comfort.reduceMotion by
--- RaveRig); the bus is RaveBus's table.
+-- RaveRig); the bus is the one the rig session passes (its venue's).
 -- ModuleScript at ReplicatedStorage.DalbitClub.RaveRigCones. Mirror of studio/club/client/RaveRigCones.luau in the
 -- project folder.
 local ClubRave = require("./ClubRave")
@@ -103,8 +103,7 @@ local function warmHeads(show: Show)
 	end
 end
 
-function RaveRigCones.new(warnOnce: RigCache.Warn): Cones
-	local bus = ClubRave.bus
+function RaveRigCones.new(warnOnce: RigCache.Warn, bus: ClubRave.Bus): Cones
 	local warnShow = ClubWarn.new("RaveShow", warn)
 	local show = if Kit.ClubLife.Show.Heads then startHeads(bus, warnOnce, warnShow) else nil
 	if show ~= nil then
