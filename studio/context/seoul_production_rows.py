@@ -5,17 +5,21 @@ seoul_production.py's section(ctx) calls build() with its own table and puts wha
 the encoded row tables (seoul_rows' keys and Strings, docs/detail-notes/seoul/rows.md) and Show.
 
 API
-    build(ctx, table, fascia) -> (row tables, show)
+    build(ctx, table, fascia, runs) -> (row tables, show)
         table the Production table's data (Compounds, Rig, Fixtures, Sensors, Monitors, Spots, Detail, Finish, Names);
-        fascia s2's inner fascia as seoul_production.fascia(ctx) gives it. On one writer (ctx.rows()) it runs the
-        compounds (seoul_production_compounds), the rig's structure (seoul_production_rig), then the fixtures
-        (seoul_production_fixtures) last, handing them the surfaces of the mounts written before them.
-        show is {Venue: Names.Venue, Rig: the fixtures' Rig Models index}.
+        fascia s2's inner fascia as seoul_production.fascia(ctx) gives it; runs the LED strip runs [{Id, Ring, Pieces,
+        BindingKey}]. On one writer (ctx.rows()) it runs the compounds (seoul_production_compounds), the rig's
+        structure (seoul_production_rig), the fixtures (seoul_production_fixtures), handing them the surfaces of the
+        mounts written before them and every Fixtures row but the strips' (STRIP_FAMILY), then the LED strips
+        (seoul_production_strips) last, under the fixtures' Rig.
+        show is {Venue: Names.Venue, Rig: the fixtures' Rig Models index, Runs: [{Model, Run}] each LED strip run's
+        Models index and id}.
     mount_surfaces(table, decoded, fascia) -> {mount id: surface}: the surface each built fixture's Mount offers,
         in seoul_production_fixtures' Mounts shape: a ring's band underside (its ZMin), the drum's fascia, or the box
         of the first part written for the mount's id (a member's own part comes before its detail). decoded is a
         writer's or reader's decoded() rows.
     COMPOUND_NAME, PART_CAP: the compounds' model names and the most parts in one model.
+    STRIP_FAMILY: the Names.Family key of the rows seoul_production_strips builds, not seoul_production_fixtures.
 """
 import os
 import sys
@@ -25,9 +29,11 @@ import seoul_rows as sr  # noqa: E402
 import seoul_production_compounds as compounds  # noqa: E402
 import seoul_production_fixtures as fixtures  # noqa: E402
 import seoul_production_rig as rig  # noqa: E402
+import seoul_production_strips as strips  # noqa: E402
 
 COMPOUND_NAME = compounds.COMPOUND_NAME
 PART_CAP = fixtures.MODEL_PART_CAP  # rows.md: a model is a chunk of at most about 1,000 parts
+STRIP_FAMILY = strips.FAMILY_KEY
 
 _P = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}
 
@@ -65,11 +71,14 @@ def mount_surfaces(table, decoded, fascia):
     return out
 
 
-def build(ctx, table, fascia):
+def build(ctx, table, fascia, runs):
     """The module docstring's build."""
     rs = ctx.rows()
     compounds.rows(rs, table)
     rig.rows(rs, table)
-    mounts = mount_surfaces(table, rs.decoded(), fascia)
-    report = fixtures.rows(rs, dict(table, Mounts=mounts))
-    return rs.tables(), dict(Venue=table["Names"]["Venue"], Rig=report["Rig"])
+    strip = table["Names"]["Family"][STRIP_FAMILY]
+    hung = dict(table, Fixtures=[f for f in table["Fixtures"] if f["Family"] != strip])
+    mounts = mount_surfaces(hung, rs.decoded(), fascia)
+    report = fixtures.rows(rs, dict(hung, Mounts=mounts))
+    show_runs = strips.rows(rs, table, report["Rig"], runs)
+    return rs.tables(), dict(Venue=table["Names"]["Venue"], Rig=report["Rig"], Runs=show_runs)

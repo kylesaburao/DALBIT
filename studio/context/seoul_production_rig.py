@@ -14,12 +14,15 @@ API
             chunks    [(Models index, name, parts)]
             lowestChordZ, lowestChordUnder: the lowest truss chord's centre-line z and its underside z
     ring_pieces(ring) -> [(a, b)]: a ring's band pieces' centre-line ends, the shared corners of its polygon.
+    collar_reach(ring) -> how far a ring's joint collar reaches along a band piece from the piece's corner (the part a
+        strip on the band's face stops short of).
 
 What it builds (house detail per answer 22; every size is a named constant below, in studs)
 - Footings: the archive box, plain concrete, below the street.
 - Columns: the archive box (a 3.2 m square megacolumn), with a base plate at the street (the column is founded at
   grade; its archive foot runs on down into the footing), anchor bolts with nuts round it, two wedge stiffeners on each
-  face, bolted splice bands up the shaft, a cap plate, and lit corner strips when the Finish table has the lit key.
+  face, bolted splice bands up the shaft, a cap plate, and Tower white strips on its four corners, full height, when
+  the Finish table has the lit key.
 - Collecting beams: the archive member with top and bottom flange plates and paired web stiffeners.
 - Radial trusses: every chord, vertical and diagonal as its own part, with a pair of gusset plates where each vertical
   meets a chord.
@@ -28,9 +31,10 @@ What it builds (house detail per answer 22; every size is a named constant below
   corners of a regular polygon on the ring's mid radius, each band stopping short of the corners so neighbours' inner
   edges meet there without overlapping; a collar sleeve at every corner that encloses the joint; for a section at
   least RING_CHORD_MIN_DEPTH deep, round chords along the lower inner and outer edges, running between the inner and
-  outer polygons' shared corners; and a lit line under each piece when the Finish table has the lit key.
+  outer polygons' shared corners; and a Tower white strip along each piece's underside when the Finish table has the
+  lit key.
 Every part carries its member's Meta (archive id, group, role, placement Frame). Steel and concrete are flagged "s";
-lit strips "d" and "n"; nothing else.
+the Tower white strips (architecture, always lit by their Neon finish) "d" and "n"; nothing else.
 
 The tables it reads (the contract's shapes, plan studs; one adapter, below):
     Rig = { Footings, Columns (boxes), Beams, Hangers, CrossMembers (beams), Trusses ({ Azimuth, Chords, Verticals,
@@ -38,7 +42,7 @@ The tables it reads (the contract's shapes, plan studs; one adapter, below):
             Hanger,
             Modules }) }
     beam {Id, A, B, W, H}; box {Id, C, S, Yaw}; a ring's Centre {x, y} (a z, if present, unused); Finish: archive
-    material -> a finish key, with the optional house key FINISH_LIT.
+    material -> a finish key, with the optional house key FINISH_LIT (the Tower white strips' finish).
 
 The suite: python3 studio/context/tests/seoul_production_rig_test.py
 """
@@ -73,7 +77,7 @@ MATERIAL_CONCRETE = "concrete"
 MATERIAL_STEEL_LIGHT = "steel_light"
 MATERIAL_STRUCTURAL = "structural"
 RING_MATERIAL = "Material"  # a ring row's archive material, a key of the Finish table
-FINISH_LIT = "lit"    # lit edges (answer 16); optional: without it the frame has no lit strips
+FINISH_LIT = "tower_white"  # the Tower white strips (answer 63); optional: without it the frame has no strips
 
 ID_SEP = "."          # an id is "<group>.<role>.<nnn>"
 PLACEMENT = "Frame"   # every part's PlacementGroup, the frame's model name
@@ -139,7 +143,7 @@ SPLICE_BOLT_ALONG = 0.5      # bolt offset along the face, a fraction of the fac
 SPLICE_BOLT_UP = 0.25        # bolt offset up and down, a fraction of the band's height
 CAP_OVERHANG = 0.6
 CAP_T = 0.8
-LIT_W = 0.3                  # lit strips' square section (column corners, ring undersides)
+LIT_W = 0.3                  # the Tower white strips' square section (column corners, ring undersides)
 
 FLANGE_OUT = 0.6             # collecting beams: flange plates' reach past each side face, and thickness
 FLANGE_T = 0.5
@@ -276,7 +280,7 @@ def _column_base(c, s, yaw, fin):
 
 
 def _column_shaft(c, s, yaw, fin, lit):
-    """The splice bands with their bolts, the cap plate and the lit corner strips."""
+    """The splice bands with their bolts, the cap plate and the Tower white corner strips."""
     out = []
     plate_top = STREET_Z + BASE_PLATE_T
     top = c[2] + s[2] / 2
@@ -375,8 +379,18 @@ def _collar_length(w, n):
     return max(RING_COLLAR_L, 2 * (gap + RING_COLLAR_COVER))
 
 
+def collar_reach(ring):
+    """How far a ring's joint collar reaches along a band piece from the piece's corner: its half length and its outer
+    wall's half width, turned by the half angle pi / Segments between the collar's axis and the piece."""
+    _, _, ri, ro, _, _, n = _ring(ring)
+    w = ro - ri
+    half = math.pi / n
+    return _collar_length(w, n) / 2 * math.cos(half) + (w / 2 + RING_COLLAR_T) * math.sin(half)
+
+
 def ring_piece_parts(ring, pieces, k, fin, lit):
-    """Ring piece k: its band first, then its collar at its start corner, its edge chords and its lit line."""
+    """Ring piece k: its band first, then its collar at its start corner, its edge chords and its Tower white
+    underside strip."""
     rid, centre, ri, ro, z0, z1, n = _ring(ring)
     w, d = ro - ri, z1 - z0
     a, b = pieces[k]
