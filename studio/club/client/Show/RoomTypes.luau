@@ -51,6 +51,55 @@ export type LaserRay = { x: number, y: number, intensity: number, role: ColourRo
 -- one projector's frame: rays[i] is its ray i, width the beam width scale and brightness the projector's level
 export type LaserFrame = { projectorId: string, rays: { LaserRay }, width: number, brightness: number }
 
+-- the laser looks' tuning, from the venue's Kit (Lasers.luau and LaserLooks.luau read it). x shares are of the
+-- normalized pan range [-1, 1], y shares of the tilt range [0, 1], beats are musical beats:
+--   fadeBeats: a cue fades in over its first fadeBeats and out over its last (looks change in the dark), > 0;
+--   floor, peak: a pulse's resting and top intensity (0 <= floor <= peak <= 1); a steady look holds peak;
+--   spreadShare: a fan's half-width in x; curtainSpread: a curtain's or a bundle's half-width in x;
+--   scanAmplitude: the sweep of the pendulum, counter-sweep and scissors in x; driftAmplitude: the slow common
+--     translation of the calm looks in x;
+--   baseTilt: the lowest y a look rests at; tiltAmplitude: how far above baseTilt a look rises;
+--   fanClosing: the share of its spread a fan closes by between its stabs, in [0, 1];
+--   latticeCrossing: the tilt difference across the fan between a lattice's two planes;
+--   tunnelRadius, tunnelCenterY: the tunnel's ring radius and centre height in the (x, y) plane (centre x 0);
+--   gateStepBeats: the rhythmic gate's, lattice alternation's and chase's step; gateWidthBeats: a gate or heartbeat
+--     pulse's width, in (0, gateStepBeats] (and at most the heartbeat spacing);
+--   stabAttackBeats, stabDecayBeats: a fan stab's rise and fall, each > 0, together at most the look's period;
+--   heartbeatSpacingBeats: the gap between a heartbeat's two pulses, which with a pulse's width fit in the period;
+--   chaseGroupSize: the rays (an integer >= 1) in one fragmented-chase group;
+--   stackEdge: the softness of a progressive stack's edge, in u, > 0;
+--   bloomStartShare, bloomEndShare: a collapse or bloom's spread in x at the cue's start and end;
+--   calmShare: the motion share under reduced motion (Comfort.motionScale), in (0, 1];
+--   onsetPriority: the priority each laser flash onset carries to the flash guard;
+--   widths: each look's beam width scale, > 0.
+export type LaserParams = {
+	fadeBeats: number,
+	floor: number,
+	peak: number,
+	spreadShare: number,
+	curtainSpread: number,
+	scanAmplitude: number,
+	driftAmplitude: number,
+	baseTilt: number,
+	tiltAmplitude: number,
+	fanClosing: number,
+	latticeCrossing: number,
+	tunnelRadius: number,
+	tunnelCenterY: number,
+	gateStepBeats: number,
+	gateWidthBeats: number,
+	stabAttackBeats: number,
+	stabDecayBeats: number,
+	heartbeatSpacingBeats: number,
+	chaseGroupSize: number,
+	stackEdge: number,
+	bloomStartShare: number,
+	bloomEndShare: number,
+	calmShare: number,
+	onsetPriority: number,
+	widths: { [LaserLook]: number },
+}
+
 -- one architecture domain: origin is u of sample 1, direction (-1 or +1) the way u runs, and radius in [0, 1] its
 -- radial coordinate (for example an inner ring, an outer ring, a corona)
 export type ArchDomain = {
