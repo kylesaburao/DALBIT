@@ -23,6 +23,9 @@ local HoldFamily = require("./HoldFamily")
 local DriftingArcsFamily = require("./DriftingArcsFamily")
 local TidalFamily = require("./TidalFamily")
 local PendulumFamily = require("./PendulumFamily")
+local ConvergingSpiralFamily = require("./ConvergingSpiralFamily")
+local BreathingCrownFamily = require("./BreathingCrownFamily")
+local RadialCrownFamily = require("./RadialCrownFamily")
 
 type SceneSpec = ShowTypes.SceneSpec
 type Zone = ShowTypes.Zone
@@ -44,9 +47,9 @@ local function registry(): { [string]: PatternFamily }
 	families[PATTERN.Tidal] = TidalFamily
 	families[PATTERN.Pendulum] = PendulumFamily
 	-- REGISTER mechanical_march: families[PATTERN.MechanicalMarch] = MechanicalMarchFamily
-	-- REGISTER converging_spiral: families[PATTERN.ConvergingSpiral] = ConvergingSpiralFamily
-	-- REGISTER breathing_crown: families[PATTERN.BreathingCrown] = BreathingCrownFamily
-	-- REGISTER radial_crown: families[PATTERN.RadialCrown] = RadialCrownFamily
+	families[PATTERN.ConvergingSpiral] = ConvergingSpiralFamily
+	families[PATTERN.BreathingCrown] = BreathingCrownFamily
+	families[PATTERN.RadialCrown] = RadialCrownFamily
 	return table.freeze(families)
 end
 
