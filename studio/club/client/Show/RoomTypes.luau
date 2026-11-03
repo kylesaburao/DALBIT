@@ -124,24 +124,28 @@ export type BeatSample = {
 	phrase: number,
 }
 
--- the room's accent policy (provisional: it follows b1's ECLIPSE palette rule, one accent at a time room-wide).
--- alternate, when set, steps the accent through its list one phrase each, and drops don't change it; otherwise the
--- accent is base, or drop (when set) from a drop until the first phrase start at least dropMinBeats beats after it.
--- peakAllBeats (nil: never) puts the whole room in accent B, impact white included, through a selected peak drop's
--- first peakAllBeats beats
+-- the room's accent policy (provisional: it follows b1's ECLIPSE palette rule, one accent at a time room-wide,
+-- changing only at a phrase start or a drop). alternate, when set, steps the accent through its list one phrase each
+-- (the first entry before the first phrase), and drops don't change it; otherwise the accent is base, or drop (when
+-- set) from each drop until the first phrase start at least dropMinBeats beats after it. peakAllBeats (nil: never) puts
+-- the whole room in one accent, impact white included, through each major drop's first peakAllBeats beats: the accent
+-- peakAll, or with peakAll nil the accent current just after that drop
 export type AccentPolicy = {
 	alternate: { RoomAccent }?,
 	base: RoomAccent,
 	drop: RoomAccent?,
 	dropMinBeats: number,
 	peakAllBeats: number?,
+	peakAll: RoomAccent?,
 }
 
 -- the semantic stream's policy: the energy change that makes an Energy event, each event's maxLate in seconds, and
--- the accent policy
-export type SemanticParams = { energyStep: number, maxLate: number, accent: AccentPolicy }
+-- the accent policy (nil: the stream has no accent events and its state's accent is nil)
+export type SemanticParams = { energyStep: number, maxLate: number, accent: AccentPolicy? }
 
--- one semantic event: a ShowEvent with its kind, beat number and the fields its kind sets (nil: not this kind's)
+-- one semantic event: a ShowEvent with its kind, beat number and the fields its kind sets (nil: not this kind's).
+-- A peak event is a drop cue: peak its energy, major true when the cue's peak flag is set, selected true on the one
+-- selected peak
 export type SemanticEvent = {
 	id: string,
 	time: number,
@@ -153,20 +157,22 @@ export type SemanticEvent = {
 	section: ShowTypes.SectionLabel?,
 	scene: ShowTypes.SceneId?,
 	peak: number?,
+	major: boolean?,
 	selected: boolean?,
 	energy: number?,
 	accent: RoomAccent?,
 	allAccent: boolean?,
 }
 
--- the room's semantic state at a song time: its section, phrase, energy, scene and accent, whether the whole room is
--- in the accent (impact white included), and the last peak's time and the seconds since it (nil: no peak yet)
+-- the room's semantic state at a song time: its section, phrase, energy, scene and accent (nil: no accent policy),
+-- whether the whole room is in the accent (impact white included), and the last peak's time and the seconds since it
+-- (nil: no peak yet)
 export type SemanticState = {
 	section: ShowTypes.SectionLabel?,
 	phrase: number?,
 	energy: number,
 	scene: ShowTypes.SceneId?,
-	accent: RoomAccent,
+	accent: RoomAccent?,
 	allAccent: boolean,
 	lastPeakTime: number?,
 	sinceLastPeak: number?,
@@ -174,13 +180,16 @@ export type SemanticState = {
 
 -- a track's semantic stream, built only by Semantic.build: events in time order with times[i] = events[i].time, and
 -- states[i] the state just after events[i] (initial the state before the first), so a query bisects times and reads
--- states without walking the events
+-- states without walking the events. cursorEvents[i] is events[i] as a plain ShowEvent (same id, time, maxLate and
+-- recovery) for EventCursor.new, and byId maps an id back to its event
 export type SemanticStream = {
 	events: { SemanticEvent },
 	times: { number },
 	states: { SemanticState },
 	initial: SemanticState,
 	clock: BeatClock,
+	cursorEvents: { ShowTypes.ShowEvent },
+	byId: { [string]: SemanticEvent },
 }
 
 return table.freeze({})
