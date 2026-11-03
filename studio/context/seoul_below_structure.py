@@ -41,7 +41,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from seoul_below_corridor import right_wedge  # noqa: E402
-from seoul_below_plant import FLOAT_BOX, FLOAT_POST, SUMP as PLANT_SUMP  # noqa: E402
+from seoul_below_plant_equipment import FLOAT_BOX, FLOAT_POST, SUMP as PLANT_SUMP  # noqa: E402
 
 # ---------------------------------------------------------------------------------------------------- names
 STRUCTURE, FOOTING, LINTELS, COLUMNS = "Structure", "Footing", "Lintels", "Columns"  # the layout's Structure keys
