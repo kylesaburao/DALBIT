@@ -7,7 +7,85 @@
 -- empty list is typed as a row of numbers. A consumer names it as require(...).SeoulShowPlan.
 -- ModuleScript at ReplicatedStorage.DalbitShared.SeoulShowPlan. Mirror of
 -- studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau in the project folder.
-export type SeoulShowPlan = { Root: { x: number, y: number, z: number, mPerStud: number, version: string } }
+export type SeoulShowPlan = {
+	Root: { x: number, y: number, z: number, mPerStud: number, version: string },
+	Production: {
+		Names: {
+			Venue: string,
+			Family: {
+				Head: string,
+				Laser: string,
+				LedBar: string,
+				Haze: string,
+				Speaker: string,
+				Wash: string,
+				Reveal: string,
+			},
+			Group: { Ring: string, Pylon: string, Drum: string, Platform: string },
+			Zone: { Floor: string, SectorPrefix: string, PylonPrefix: string },
+		},
+		Fixtures: {
+			{
+				Id: string,
+				Family: string,
+				Group: string,
+				Sector: number,
+				Station: number,
+				Pylon: number,
+				Position: { x: number, y: number, z: number },
+				Yaw: number,
+				Tilt: number,
+				Azimuth: number,
+				Mount: string,
+				BindingKey: string,
+				Zone: string,
+			}
+		},
+		Zones: {
+			{
+				Id: string,
+				Topology: string,
+				Center: { x: number, y: number, z: number },
+				HalfExtents: { x: number, y: number, z: number },
+				FocusHeight: number,
+				ParentId: string,
+			}
+		},
+		HeadLimits: {
+			PanMin: number,
+			PanMax: number,
+			TiltMin: number,
+			TiltMax: number,
+			PanVelocity: number,
+			TiltVelocity: number,
+			PanAcceleration: number,
+			TiltAcceleration: number,
+		},
+		HeadRest: { Pan: number, Tilt: number },
+		SoundPoints: { { Name: string, Position: { x: number, y: number, z: number }, Yaw: number } },
+		Spots: {
+			Counters: { { Id: string, Station: number, Stand: { x: number, y: number, z: number } } },
+			Approach: { { Station: number, Points: { { x: number, y: number, z: number } } } },
+			Floor: {
+				Centre: { x: number, y: number, z: number },
+				InnerR: number,
+				OuterR: number,
+				Z: number,
+				Exclusions: {
+					{
+						Id: string,
+						C: { x: number, y: number, z: number },
+						S: { x: number, y: number, z: number },
+						Yaw: number,
+					}
+				},
+			},
+			Entrances: { string },
+			Exits: { string },
+			Zone: { Min: { x: number, y: number, z: number }, Max: { x: number, y: number, z: number } },
+		},
+	},
+}
 
 local plan: SeoulShowPlan = {
 	Root = {
