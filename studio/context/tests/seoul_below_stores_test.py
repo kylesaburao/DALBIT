@@ -6,9 +6,9 @@ long wall, a spares cage and a deep store on L2, a 30 x 24 workshop, a dock hall
 RowWriter (seoul_rows.py) and checks: every finish a basement Palette or Context.Finish entry, every flag known,
 every part with a Meta, no two solid parts overlapping (the kit's overlaps()), every fit-out part inside its
 record's envelope, models under the part cap, the plans' aisles (12 main, 6 cross), the ramp's slope (the plan and the
-built road) at most 1:8, a 12-clear walk from the ramp's head to the platform's steps and a 6-clear walk from a store's doors into every rack aisle (grid flood fills
-round the solid parts a player meets), the truck all decor, the signs. Prints PASS or FAIL per check, then the parts
-and lights per element, and exits nonzero on a failure. Run from the repo root:
+built road) at most 1:8, a 12-clear walk from the ramp's head to the platform's steps and a 6-clear walk from a
+store's doors into every rack aisle (grid flood fills round the solid parts a player meets), the truck all decor, the
+signs. Prints PASS or FAIL per check, then the parts and lights per element, and exits nonzero on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_below_stores_test.py
 """
 import math
