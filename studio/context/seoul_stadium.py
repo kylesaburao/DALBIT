@@ -20,7 +20,9 @@ API (seoul_plan's section contract):
   (s3's eight service risers), OPEN_WELLS (s5's three concourse stair wells), OPEN_ARRIVAL (s5's arrival stair well),
   OPEN_DECK (the deck's two openings: the stage lift's, then the spiral stair's). Every value not yet sent by its owner
   is a named PROVISIONAL constant here and prints a PROVISIONAL line through `log`.
-- checks(ctx, tables) -> list[(bool, str)]: each module's checks(ctx, tables), then the section's (_section_checks).
+- checks(ctx, tables) -> list[(bool, str)]: each module's checks(ctx, tables), then the section's (_section_checks:
+  metas, coverage, models, budgets, signs, no coplanar overlap, no two parts interpenetrating, the deck's openings),
+  which read the encoded row tables only through seoul_rows.reader(tables).
 
 Units: archive metres and degrees in the constants (seoul_stadium_dims for shared ones); plan studs only through
 ctx.xy, ctx.z, ctx.studs and ctx.yaw.
@@ -219,8 +221,18 @@ def peer_openings(ctx: Any, log: Log = print) -> dict[str, list[Polygon]]:
 
 
 # --- checks --------------------------------------------------------------------------------------------------------
+Decoded = dict[str, list[Any]]
+
+
 def _col(key: str, name: str) -> int:
-    return rows.COLUMNS[key].index(name)
+    """A field's position in a decoded row (seoul_rows FIELDS)."""
+    return rows.FIELDS[key].index(name)
+
+
+def _decode(tables: dict[str, Any]) -> tuple[Any, Decoded]:
+    """The section's row tables through seoul_rows.reader: the reader and its decoded rows (read once per checks)."""
+    read = rows.reader(tables)
+    return read, read.decoded()
 
 
 def _sibling_checks(ctx: Any, tables: dict[str, Any]) -> tuple[list[Check], set[str]]:
@@ -238,9 +250,9 @@ def _sibling_checks(ctx: Any, tables: dict[str, Any]) -> tuple[list[Check], set[
     return out, ran
 
 
-def _check_metas(tables: dict[str, Any]) -> list[Check]:
+def _check_metas(d: Decoded) -> list[Check]:
     meta = _col(rows.KEY_PARTS, "meta")
-    bad = [i for i, row in enumerate(tables.get(rows.KEY_PARTS, []), start=1) if row[meta] <= 0]
+    bad = [i for i, row in enumerate(d[rows.KEY_PARTS], start=1) if row[meta] <= 0]
     return [(len(bad) == 0, "every part carries a Meta row (%d without: %s)" % (len(bad), bad[:MAX_LISTED]))]
 
 
@@ -248,9 +260,9 @@ def _s2_ids(ctx: Any) -> set[str]:
     return {k for k in ctx.objects if (k.startswith(S2_PREFIXES) or k in S2_IDS) and k not in S5_STAGE_IDS}
 
 
-def _check_coverage(ctx: Any, tables: dict[str, Any], complete: bool) -> list[Check]:
+def _check_coverage(ctx: Any, tables: dict[str, Any], d: Decoded, complete: bool) -> list[Check]:
     source = _col(rows.KEY_META, "sourceId")
-    used = {m[source] for m in tables.get(rows.KEY_META, [])}
+    used = {m[source] for m in d[rows.KEY_META]}
     left_out = {o[OMITTED_ID] for o in tables.get(OMITTED_KEY, [])}
     mine = _s2_ids(ctx)
     missing = sorted(mine - used - left_out)
@@ -277,14 +289,14 @@ def _model_name(models: list[Any], index: int) -> str:
     return "(section)" if index == 0 else models[index - 1][_col(rows.KEY_MODELS, "name")]
 
 
-def _check_models(tables: dict[str, Any]) -> list[Check]:
+def _check_models(d: Decoded) -> list[Check]:
     import seoul_plan  # the core's chunk size (its CHUNK); loaded here so the section's import stays light
 
-    models, parts = tables.get(rows.KEY_MODELS, []), tables.get(rows.KEY_PARTS, [])
+    models = d[rows.KEY_MODELS]
     col = _col(rows.KEY_PARTS, "model")
     per_model: dict[int, int] = {}
     per_top: dict[int, int] = {}
-    for row in parts:
+    for row in d[rows.KEY_PARTS]:
         per_model[row[col]] = per_model.get(row[col], 0) + 1
         top = _top(models, row[col])
         per_top[top] = per_top.get(top, 0) + 1
@@ -296,45 +308,50 @@ def _check_models(tables: dict[str, Any]) -> list[Check]:
     return out
 
 
-def _check_budgets(tables: dict[str, Any]) -> list[Check]:
+def _check_budgets(tables: dict[str, Any], read: Any) -> list[Check]:
     counts = {b[BUILT_MODULE]: b[BUILT_PARTS] for b in tables.get(BUILT_KEY, [])}
     out: list[Check] = []
     for label, budget, modules in BUDGETS:
         n = sum(counts.get(m, 0) for m in modules)
         out.append((n <= BUDGET_LIMIT * budget, "%s %d parts (answer 39 item 6: about %d, at most %d)" % (
             label, n, budget, BUDGET_LIMIT * budget)))
-    out.append((True, "%d parts in all" % len(tables.get(rows.KEY_PARTS, []))))
+    out.append((True, "%d parts in all" % read.count()))
     return out
 
 
-def _check_signs(tables: dict[str, Any]) -> list[Check]:
+def _check_signs(d: Decoded) -> list[Check]:
     text = _col(rows.KEY_SIGNS, "text")
-    bad = [s[text] for s in tables.get(rows.KEY_SIGNS, []) if rows.MIDDLE_DOT in s[text]]
+    bad = [s[text] for s in d[rows.KEY_SIGNS] if rows.MIDDLE_DOT in s[text]]
     return [(len(bad) == 0, "no sign text with the middle dot (%d: %s)" % (len(bad), bad[:MAX_LISTED]))]
 
 
-def _describe(tables: dict[str, Any], index: int) -> str:
-    models, metas = tables.get(rows.KEY_MODELS, []), tables.get(rows.KEY_META, [])
-    row = tables[rows.KEY_PARTS][index - 1]
-    meta = row[_col(rows.KEY_PARTS, "meta")]
-    source = metas[meta - 1][_col(rows.KEY_META, "sourceId")] if meta > 0 else "(no meta)"
-    return "row %d (%s, %s)" % (index, _model_name(models, row[_col(rows.KEY_PARTS, "model")]), source)
+def _describe(read: Any, index: int) -> str:
+    row = read.part(index)
+    meta, model = row[_col(rows.KEY_PARTS, "meta")], row[_col(rows.KEY_PARTS, "model")]
+    source = read.meta(meta)["source_id"] if meta > 0 else "(no meta)"
+    return "row %d (%s, %s)" % (index, "(section)" if model == 0 else read.model(model)["name"], source)
 
 
-def corners_fn(ctx: Any) -> sc.CornersFn:
-    """The core's corners(row) when its ctx offers one, else seoul_rows' (the builder's composition)."""
-    fn = getattr(ctx, "corners", None)
-    return fn if fn is not None else rows.corners
+def _listed(read: Any, offenders: list[tuple[int, int, float]], unit: str) -> str:
+    listed = ["%s and %s, %.4f %s" % (_describe(read, i), _describe(read, j), v, unit)
+              for i, j, v in offenders[:MAX_LISTED]]
+    return ": " + "; ".join(listed) if len(listed) > 0 else ""
 
 
-def _check_coplanar(ctx: Any, tables: dict[str, Any]) -> list[Check]:
-    found = sc.coplanar(tables.get(rows.KEY_PARTS, []), corners_fn(ctx))
+def _check_coplanar(read: Any, d: Decoded) -> list[Check]:
+    found = sc.coplanar(d[rows.KEY_PARTS], rows.corners)
     offenders = found["offenders"]
-    listed = ["%s and %s, %.4f sq studs" % (_describe(tables, i), _describe(tables, j), a)
-              for i, j, a in offenders[:MAX_LISTED]]
     return [(len(offenders) == 0, "no coplanar overlap (%d parts compared, %d cylinders and balls left out; "
              "%d offenders%s)" % (found["checked"], found["skipped"], len(offenders),
-                                  ": " + "; ".join(listed) if len(listed) > 0 else ""))]
+                                  _listed(read, offenders, "sq studs")))]
+
+
+def _check_solids(read: Any, d: Decoded) -> list[Check]:
+    found = sc.solids(d[rows.KEY_PARTS], rows.corners)
+    offenders = found["offenders"]
+    return [(len(offenders) == 0, "no two parts interpenetrate (%d parts compared, %d cylinders and balls left out; "
+             "%d offenders%s)" % (found["checked"], found["skipped"], len(offenders),
+                                  _listed(read, offenders, "studs deep")))]
 
 
 def _check_deck_openings(ctx: Any) -> list[Check]:
@@ -348,9 +365,10 @@ def _check_deck_openings(ctx: Any) -> list[Check]:
 
 
 def _section_checks(ctx: Any, tables: dict[str, Any], complete: bool) -> list[Check]:
-    return (_check_metas(tables) + _check_coverage(ctx, tables, complete) + _check_models(tables)
-            + _check_budgets(tables) + _check_signs(tables) + _check_coplanar(ctx, tables)
-            + _check_deck_openings(ctx))
+    read, d = _decode(tables)
+    return (_check_metas(d) + _check_coverage(ctx, tables, d, complete) + _check_models(d)
+            + _check_budgets(tables, read) + _check_signs(d) + _check_coplanar(read, d)
+            + _check_solids(read, d) + _check_deck_openings(ctx))
 
 
 def checks(ctx: Any, tables: dict[str, Any]) -> list[Check]:

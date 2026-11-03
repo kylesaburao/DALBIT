@@ -21,6 +21,14 @@ API:
   faces are not surfaces), as Kit.Joint.coplanar skips them. A spatial hash on the plan (CELL studs) keeps the search
   near linear. Returns {"offenders": [(i, j, area)] with 1-based row indices i < j, each pair once; "checked": parts
   compared; "skipped": cylinder and ball rows left out}.
+- PENETRATION_TOL: COPLANAR_TOL, the deepest two solids may overlap and still count as touching.
+- solids(parts, corners, tol=PENETRATION_TOL) -> dict: every pair of box or wedge rows whose volumes overlap by more
+  than `tol`. Each part is the convex solid of its corners; a pair whose bounding boxes overlap by more than `tol` on
+  every plan axis is tested by the separating axis theorem over both parts' face normals and the cross products of
+  their edge directions: a pair is fine when some axis separates them or overlaps them by at most `tol`, and otherwise
+  its depth is the least overlap over those axes (the distance that would part them). Cylinders and balls are skipped
+  and counted, as coplanar skips them, over the same CELL plan hash. Returns {"offenders": [(i, j, depth)] with
+  1-based row indices i < j, each pair once, sorted; "checked": parts compared; "skipped": cylinder and ball rows}.
 """
 from __future__ import annotations
 
@@ -103,6 +111,8 @@ def kit_detail(name: str, text: Optional[str] = None, _depth: int = 0) -> float:
 
 COPLANAR_TOL = kit_detail("COPLANAR_TOL")
 SLIVER_AREA = COPLANAR_TOL * COPLANAR_TOL
+PENETRATION_TOL = COPLANAR_TOL
+AXIS_EPS = 1e-9           # a cross product of two unit edge directions shorter than this: the edges are parallel
 
 
 # --- vectors -------------------------------------------------------------------------------------------------------
@@ -229,13 +239,13 @@ def _pair_overlap(fa: list[Face], fb: list[Face], tol: float, sliver: float) -> 
     return 0.0
 
 
-def coplanar(parts: Sequence[Row], corners: CornersFn, tol: float = COPLANAR_TOL,
-             sliver: float = SLIVER_AREA) -> dict[str, Any]:
-    """Coplanar overlaps among the rows (module docstring)."""
+Solid = tuple[list[Vec], list[tuple[int, ...]]]  # (plan corners, the faces' corner indices in boundary order)
+
+
+def _solids(parts: Sequence[Row], corners: CornersFn) -> tuple[dict[int, Solid], int]:
+    """The box and wedge rows as {1-based row index: (corners, faces)} (one faces() per shape), and the rows skipped."""
     topology: dict[tuple[str, int], list[tuple[int, ...]]] = {}
-    boxes: dict[int, Box3] = {}
-    part_faces: dict[int, list[Face]] = {}
-    grid: dict[tuple[int, int], list[int]] = {}
+    out: dict[int, Solid] = {}
     skipped = 0
     for index, row in enumerate(parts, start=1):
         shape = row[SHAPE_COLUMN]
@@ -246,19 +256,97 @@ def coplanar(parts: Sequence[Row], corners: CornersFn, tol: float = COPLANAR_TOL
         key = (shape, len(points))
         if key not in topology:
             topology[key] = faces(points)
-        part_faces[index] = _part_faces(points, topology[key])
-        boxes[index] = _box3(points)
-        for cell in _cells(boxes[index], tol):
+        out[index] = (points, topology[key])
+    return out, skipped
+
+
+def _pairs(boxes: dict[int, Box3], pad: float) -> list[tuple[int, int]]:
+    """Each pair i < j of boxes that touch within `pad` (overlap by more than -pad when pad is negative), once, through
+    the CELL plan hash."""
+    grid: dict[tuple[int, int], list[int]] = {}
+    for index in sorted(boxes):
+        for cell in _cells(boxes[index], max(pad, 0.0)):
             grid.setdefault(cell, []).append(index)
-    offenders: list[tuple[int, int, float]] = []
+    out: list[tuple[int, int]] = []
     seen: set[tuple[int, int]] = set()
     for members in grid.values():
         for i, j in itertools.combinations(members, 2):
-            if (i, j) in seen or not _touch(boxes[i], boxes[j], tol):
+            if (i, j) in seen or not _touch(boxes[i], boxes[j], pad):
                 continue
             seen.add((i, j))
-            area = _pair_overlap(part_faces[i], part_faces[j], tol, sliver)
-            if area > sliver:
-                offenders.append((i, j, area))
+            out.append((i, j))
+    return out
+
+
+def coplanar(parts: Sequence[Row], corners: CornersFn, tol: float = COPLANAR_TOL,
+             sliver: float = SLIVER_AREA) -> dict[str, Any]:
+    """Coplanar overlaps among the rows (module docstring)."""
+    solids_, skipped = _solids(parts, corners)
+    part_faces = {i: _part_faces(points, topo) for i, (points, topo) in solids_.items()}
+    boxes = {i: _box3(points) for i, (points, _) in solids_.items()}
+    offenders: list[tuple[int, int, float]] = []
+    for i, j in _pairs(boxes, tol):
+        area = _pair_overlap(part_faces[i], part_faces[j], tol, sliver)
+        if area > sliver:
+            offenders.append((i, j, area))
     offenders.sort()
     return {"offenders": offenders, "checked": len(part_faces), "skipped": skipped}
+
+
+# --- interpenetration ----------------------------------------------------------------------------------------------
+Axes = tuple[list[Vec], list[Vec]]  # (unique face normals, unique edge directions), unit vectors up to sign
+
+
+def _add_axis(out: list[Vec], d: Vec) -> None:
+    if all(abs(_dot(d, a)) < NORMAL_DOT for a in out):
+        out.append(d)
+
+
+def _axes(points: list[Vec], topology: list[tuple[int, ...]]) -> Axes:
+    normals: list[Vec] = []
+    for n, _, _ in _part_faces(points, topology):
+        _add_axis(normals, n)
+    edges: list[Vec] = []
+    for idx in topology:
+        for a, b in zip(idx, idx[1:] + idx[:1]):
+            _add_axis(edges, _unit(_sub(points[b], points[a])))
+    return normals, edges
+
+
+def _span(points: list[Vec], axis: Vec) -> tuple[float, float]:
+    d = [_dot(axis, p) for p in points]
+    return min(d), max(d)
+
+
+def _depth(pa: list[Vec], xa: Axes, pb: list[Vec], xb: Axes, tol: float) -> float:
+    """The least overlap of two convex solids over the separating axes, or 0 when some axis overlaps them by at most
+    tol (they are apart or only touch)."""
+    axes = xa[0] + xb[0]
+    for ea in xa[1]:
+        for eb in xb[1]:
+            c = _cross(ea, eb)
+            if math.sqrt(_dot(c, c)) > AXIS_EPS:
+                axes.append(_unit(c))
+    least = math.inf
+    for axis in axes:
+        a0, a1 = _span(pa, axis)
+        b0, b1 = _span(pb, axis)
+        overlap = min(a1, b1) - max(a0, b0)
+        if overlap <= tol:
+            return 0.0
+        least = min(least, overlap)
+    return least
+
+
+def solids(parts: Sequence[Row], corners: CornersFn, tol: float = PENETRATION_TOL) -> dict[str, Any]:
+    """Pairs of parts whose volumes overlap by more than tol (module docstring)."""
+    found, skipped = _solids(parts, corners)
+    axes = {i: _axes(points, topo) for i, (points, topo) in found.items()}
+    boxes = {i: _box3(points) for i, (points, _) in found.items()}
+    offenders: list[tuple[int, int, float]] = []
+    for i, j in _pairs(boxes, -tol):
+        depth = _depth(found[i][0], axes[i], found[j][0], axes[j], tol)
+        if depth > tol:
+            offenders.append((i, j, depth))
+    offenders.sort()
+    return {"offenders": offenders, "checked": len(found), "skipped": skipped}
