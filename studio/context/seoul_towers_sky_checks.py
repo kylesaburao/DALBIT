@@ -8,7 +8,8 @@ Per tower:
   ClearBands row; SKY GATE's over its shaft's top with none;
 - the floor fits: every SkyFloor part inside the facade glass's inner face at its height (the envelope floors), or
   inside the pod's box (the pod), between the floor slab's bottom and the room's top;
-- the pod (SKY GATE): its box inside the frame's (seoul_towers_frame POD_*), between the posts' inner faces, no part
+- the pod (SKY GATE): its parts inside pod_box (the frame's POD_HALF along plan x, the slab's bottom to the room's
+  top, the fascia's coplanar set past each), between the posts' inner faces, no part
   of it in a post;
 - the lift: the LiftLobby and its Lifts row (path, the plan x and y of the ground landing's: faceX, inward, door1Y,
   pitch), the lobby's own checks of its doors, its shaft voids and the clear floor before the doors, its bare wall;
@@ -87,8 +88,9 @@ def check_pod(sky, ctx, view, mine, fl):
     c, _, _, _ = frame["pod_frame"](ctx)
     b, sl = fl.pod, fl.pod["slot"]
     zs = [p[2] for i in mine for p in view.corners(i)]
+    lo, hi = b["z0"] - sky["SET"] - sky["TOL"], b["z1"] + sky["SET"] + sky["TOL"]   # the fascia's set past each
     box_ok = (b["x0"] >= c[0] - frame["POD_HALF"] and b["x1"] <= c[0] + frame["POD_HALF"]
-              and min(zs) >= frame["POD_Z0"] and max(zs) <= frame["POD_Z1"])
+              and min(zs) >= lo and max(zs) <= hi)
     slot_ok = abs(b["y0"] - sl["y0"] - sky["SET"]) < sky["TOL"] and abs(sl["y1"] - b["y1"] - sky["SET"]) < sky["TOL"]
     hits = 0
     for _, _, pc, ps, yaw in [x for x in frame["aperture_boxes"](ctx) if x[1] == ST.ROLE_POST]:
@@ -98,9 +100,9 @@ def check_pod(sky, ctx, view, mine, fl):
         hits += sum(1 for i in mine if sky["LOBBY"]["_hits"](view, i, box, sky["SET"] / 2))
     return [(box_ok and slot_ok and hits == 0,
              "SkyGate pod: x %.2f to %.2f (the frame's %.2f +/- %g), y %.2f to %.2f (the posts' inner faces %.2f, %.2f "
-             "less the set), z %.2f to %.2f (the frame's %g to %g); %d parts in a post"
+             "less the set), z %.2f to %.2f (pod_box's %g to %g); %d parts in a post"
              % (b["x0"], b["x1"], c[0], frame["POD_HALF"], b["y0"], b["y1"], sl["y0"], sl["y1"], min(zs), max(zs),
-                frame["POD_Z0"], frame["POD_Z1"], hits))]
+                b["z0"], b["z1"], hits))]
 
 
 def check_lift(sky, view, sky_model, fl, tower, lifts):
