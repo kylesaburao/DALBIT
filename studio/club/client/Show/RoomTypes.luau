@@ -100,6 +100,15 @@ export type FlashRank = { [RoomFamily]: number }
 -- the flash guard's policy: maxRate flashes a second over window seconds; onsets within clusterWindow count as one
 export type FlashParams = { maxRate: number, window: number, clusterWindow: number, rank: FlashRank }
 
+-- a track's compiled flash plan, built only by FlashGuard.compile: acceptedIds the accepted requests' ids,
+-- familyTimes[family] that family's accepted onset times ascending (nil: the family has no accepted onset), and
+-- starts the accepted clusters' start times ascending
+export type FlashPlan = {
+	acceptedIds: { [string]: boolean },
+	familyTimes: { [RoomFamily]: { number } },
+	starts: { number },
+}
+
 -- the per-frame inputs every family generator reads, filled in place once per frame by the composer
 export type RoomContext = {
 	songTime: number,
