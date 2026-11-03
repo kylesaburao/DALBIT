@@ -1,7 +1,7 @@
 --!strict
 -- Offline tests for the special-effect events (studio/club/client/Show/RoomEvents.luau): each permission, cooldown
 -- and cap, stable ids and seeds, the (time, id) order, keyed staggered sequencing, EventCursor over the events (a seek
--- never replays), and the flash onsets' round trip through accept.
+-- never replays, through cursorEvents and byId), and the flash onsets' round trip through accept.
 -- Run from the repo root:
 --     luau studio/club/tests/show/roomevents.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -270,9 +270,15 @@ end)
 
 test("EventCursor fires each event once forward and never replays after a seek", function()
 	local events = compiled(input(CUES, PEAKS, paramsWith({ Sequence.LeftRight })))
-	local shows: { ShowTypes.ShowEvent } = {}
-	for _, event in events do
-		table.insert(shows, event)
+	local shows = RoomEvents.cursorEvents(events)
+	assert(table.isfrozen(shows) and #shows == #events, "cursorEvents")
+	local lookup = RoomEvents.byId(events)
+	assert(table.isfrozen(lookup), "byId not frozen")
+	for i, event in events do
+		local show = shows[i]
+		assert(table.isfrozen(show), "a cursor event not frozen")
+		assert(show.id == event.id and show.time == event.time and show.maxLate == event.maxLate, "cursor " .. i)
+		assert(show.recovery == event.recovery and lookup[event.id] == event, "cursor " .. i)
 	end
 	local made = EventCursor.new(shows)
 	assert(made.ok, "cursor")
@@ -283,6 +289,7 @@ test("EventCursor fires each event once forward and never replays after a seek",
 		local list = cursor.advance(1, frame / 60, false)
 		assert(list ~= nil, "advance")
 		for _, event in list do
+			assert(lookup[event.id] ~= nil, "a fired event has no RoomEvent")
 			fired[event.id] = (fired[event.id] or 0) + 1
 		end
 	end
