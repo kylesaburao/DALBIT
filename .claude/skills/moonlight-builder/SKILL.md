@@ -42,7 +42,7 @@ Read `docs/HANDOFF.md`, then `docs/BUILDER.md` (its process rules override every
 - Look work: one round, no recapture, nits in one list.
 - Do short steps yourself; lean gates; no performance checks.
 - A rename or delete under a Rojo path crashes the serve: tell the director before merging.
-- Studio briefs: never change `HttpEnabled` or load code over HTTP.
+- Studio briefs: never change `HttpEnabled` or load code over HTTP. Exception (the user, 2026-11-02): the band-logger playtest in TestPlace2 may turn it on for its run and must turn it off before its report.
 - Keep it fun (no player restrictions), seating off walls, detail over low poly, display spacing, no "·".
 
 **Reporting**
