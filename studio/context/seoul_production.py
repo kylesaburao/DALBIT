@@ -191,7 +191,7 @@ STADIUM_KEY = "Stadium"
 INTERFACES_KEY = "interfaces"
 ENTRANCES_KEY = "entrances"
 RECORD = dict(Key="key", Kind="kind")              # an entrance record's fields
-ENTRANCE_KIND = dict(Grand="grand", Exit="exit")   # its kinds
+ENTRANCE_KIND = dict(Grand="grand", Joint="joint", Exit="exit")  # its kinds (a joint: a tower joint's entrance)
 STADIUM_PLACEHOLDER_M = dict(
     washR=67.0,         # the concourse roof's inner fascia: the washes' plane, the floor's edge
     washZ0=8.0,         # the washes' mount band on that fascia: its foot
@@ -201,7 +201,7 @@ STADIUM_PLACEHOLDER_M = dict(
     deckOpeningR=7.0,   # the deck's centre opening (the stair's head; answers 44, 45)
 )
 STADIUM_HEIGHTS = ("washZ0", "washZ1", "drumTop")  # the placeholders that are heights (ctx.z); the rest are lengths
-ENTRANCES_PLACEHOLDER = ("GalleryA", "GalleryB", "GalleryC", "Arrival")  # s2's grand entrance keys
+ENTRANCES_PLACEHOLDER = ("GalleryA", "GalleryB", "GalleryC", "Arrival")  # s2's grand and joint entrance keys
 EXITS_PLACEHOLDER = tuple("Exit%02d" % n for n in range(1, 13))          # s2's exit keys
 REVEAL_MODEL = "Reveal%02d"   # s2's reveal Models under its Stage, by station: the reveal rows' BindingKey
 BINDING_KEY = "%s%03d"        # every other fixture's BindingKey: its family and its count in that family
@@ -248,20 +248,25 @@ def _stadium_value(ctx, key):
     return ctx.z(m) if key in STADIUM_HEIGHTS else ctx.studs(m)
 
 
-def _entrance_keys(ctx, kind, placeholder):
-    """The keys of s2's entrance records of kind, or the placeholder keys while its table hasn't landed."""
+def _entrance_keys(ctx, kinds, placeholder):
+    """The keys of s2's entrance records of each kind in kinds, kind by kind in kinds' order and each kind's in record
+    order, or the placeholder keys while its table holds none of them."""
     stadium = _stadium(ctx)
     records = stadium.get(ENTRANCES_KEY, []) if stadium is not None else []
     if isinstance(records, dict):
         records = list(records.values())
-    keys = [r[RECORD["Key"]] for r in records if r[RECORD["Kind"]] == kind]
-    return keys if keys else list(placeholder)
+    keys = [r[RECORD["Key"]] for kind in kinds for r in records if r[RECORD["Kind"]] == kind]
+    return keys if len(keys) > 0 else list(placeholder)
+
+
+ENTRANCE_KINDS = (ENTRANCE_KIND["Grand"], ENTRANCE_KIND["Joint"])  # Spots.Entrances: grand records, then joints
+EXIT_KINDS = (ENTRANCE_KIND["Exit"],)                               # Spots.Exits
 
 
 def _placeholders_in_use(ctx):
     have = _interfaces(ctx)
     held = [k for k in STADIUM_PLACEHOLDER_M if k not in have]
-    if _entrance_keys(ctx, ENTRANCE_KIND["Grand"], ()) == []:
+    if len(_entrance_keys(ctx, ENTRANCE_KINDS, ())) == 0:
         held.append(ENTRANCES_KEY)
     return held
 
@@ -850,8 +855,8 @@ def _spots(ctx):
     top = _stadium_value(ctx, "drumTop")
     fc = floor["Centre"]
     return dict(Counters=counters, Approach=approach, Floor=floor,
-                Entrances=_entrance_keys(ctx, ENTRANCE_KIND["Grand"], ENTRANCES_PLACEHOLDER),
-                Exits=_entrance_keys(ctx, ENTRANCE_KIND["Exit"], EXITS_PLACEHOLDER),
+                Entrances=_entrance_keys(ctx, ENTRANCE_KINDS, ENTRANCES_PLACEHOLDER),
+                Exits=_entrance_keys(ctx, EXIT_KINDS, EXITS_PLACEHOLDER),
                 Zone=dict(Min=_v((fc[0] - face, fc[1] - face, fc[2])), Max=_v((fc[0] + face, fc[1] + face, top))))
 
 
