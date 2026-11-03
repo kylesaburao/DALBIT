@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Seoul 2100 (brief 42): the production section's client table (SeoulShowPlan.Production), s3's.
+
+client(ctx, tables) -> dict: Names, Fixtures rows, Zones, HeadLimits, HeadRest, SoundPoints and Spots. Every
+point and size here is an {x, y, z} dict (the manifest's PlanVec); the server-side tables keep tuples.
+Loaded by seoul_production.py (its client(ctx, tables) calls this file's), which it loads by path in turn for the
+names it shares: the archive roles, the table names, the sentinels and the geometry helpers.
+"""
+import math
+import runpy
+from pathlib import Path
+
+SP = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production.py"), run_name="notmain")
+# the section's shared names
+(NAMES, FAMILY, GROUP, ZONE, AVATAR_H, ARRIVAL_AZIMUTH, SECTOR_COUNT, _tables, _r, _v, _xyz, _tuple, _mean,
+ _plan_azimuth) = (
+    SP[k] for k in ("NAMES", "FAMILY", "GROUP", "ZONE", "AVATAR_H", "ARRIVAL_AZIMUTH", "SECTOR_COUNT", "_tables", "_r",
+                    "_v", "_xyz", "_tuple", "_mean", "_plan_azimuth"))
+
+TOPOLOGY = dict(Surface="surface", Volume="volume")  # ShowNames.Topology's values used here
+NO_PARENT = ""       # a zone's ParentId when it has no parent
+FOCUS_AT_CENTRE = 0  # a zone's FocusHeight (studs above its Center) when its patterns aim at the centre's height
+HEAD_TILT_MAX_DEG = 30  # the stadium heads tilt up to this far above level (+pi/6), past ECLIPSE's halo limit
+PYLON_ZONE_SPREAD = 1   # a pylon zone's half width per stud of its heads' height: a 45 degree cone's footprint
+# ECLIPSE's head limits (EclipseManifest.limits: pan +-PanHalfTurns half turns, the Rave cones' moment speeds and
+# acceleration); the stadium's heads share them until its Kit.ShowVenues entry names its own.
+PAN_HALF_TURNS = SP["_kit_number"]("PanHalfTurns")
+PAN_SPEED_DEG = SP["_kit_number"]("MomentPanSpeed")
+TILT_SPEED_DEG = SP["_kit_number"]("MomentTiltSpeed")
+ACCEL_DEG = SP["_kit_number"]("MomentAccel")
+
+
+
+def _zone_of(f):
+    if f["Group"] == GROUP["Pylon"]:
+        return "%s%d" % (ZONE["PylonPrefix"], f["Pylon"])
+    return "%s%d" % (ZONE["SectorPrefix"], f["Sector"])
+
+
+def _client_fixtures(prod):
+    fc = prod["Spots"]["Floor"]["Centre"]
+    counts = {}
+    rows = []
+    for f in prod["Fixtures"]:
+        counts[f["Family"]] = counts.get(f["Family"], 0) + 1
+        key = f["BindingKey"] if "BindingKey" in f else "%s%03d" % (f["Family"], counts[f["Family"]])
+        rows.append(dict(Id=f["Id"], Family=f["Family"], Group=f["Group"], Sector=f["Sector"],
+                         Station=f["Station"], Pylon=f["Pylon"], Position=f["Position"], Yaw=_r(f["Yaw"] % 360),
+                         Tilt=f["Tilt"], Azimuth=_r(_plan_azimuth(_tuple(f["Position"]), fc)), Mount=f["Mount"],
+                         BindingKey=key, Zone=_zone_of(f)))
+    return rows
+
+
+def _sector_box(floor, ctx, n):
+    """Sector n's floor annulus as a plan box: its corners and every axis crossing inside its arc."""
+    width = 360 / SECTOR_COUNT
+    hi = ARRIVAL_AZIMUTH - width * (n - 1)
+    lo = hi - width
+    a0, a1 = ctx.yaw(lo), ctx.yaw(hi)
+    angles = [a0, a1] + [q for q in range(-360, 720, 90) if a0 < q < a1]
+    c = floor["Centre"]
+    pts = [(c[0] + r * math.cos(math.radians(a)), c[1] + r * math.sin(math.radians(a)))
+           for a in angles for r in (floor["InnerR"], floor["OuterR"])]
+    xs, ys = zip(*pts)
+    return (_r((min(xs) + max(xs)) / 2), _r((min(ys) + max(ys)) / 2), c[2]), (_r((max(xs) - min(xs)) / 2),
+                                                                              _r((max(ys) - min(ys)) / 2), 0)
+
+
+def _zones(ctx, prod, rows):
+    floor = prod["Spots"]["Floor"]
+    c = floor["Centre"]
+    out = [dict(Id=ZONE["Floor"], Topology=TOPOLOGY["Surface"], Center=_xyz(c),
+                HalfExtents=_xyz((floor["OuterR"], floor["OuterR"], 0)), FocusHeight=FOCUS_AT_CENTRE,
+                ParentId=NO_PARENT)]
+    for n in range(1, SECTOR_COUNT + 1):
+        centre, half = _sector_box(floor, ctx, n)
+        out.append(dict(Id="%s%d" % (ZONE["SectorPrefix"], n), Topology=TOPOLOGY["Surface"], Center=_xyz(centre),
+                        HalfExtents=_xyz(half), FocusHeight=FOCUS_AT_CENTRE, ParentId=ZONE["Floor"]))
+    for comp in prod["Compounds"]:
+        out.append(_pylon_zone(comp["Index"], rows, c))
+    return out
+
+
+def _pylon_zone(index, rows, centre):
+    """Pylon n's zone: the floor in front of it (toward the stage) that its heads light, up to their height."""
+    zone = "%s%d" % (ZONE["PylonPrefix"], index)
+    heads = [f for f in rows if f["Zone"] == zone and f["Family"] == FAMILY["Head"]]
+    hx, hy, hz = _mean([_tuple(f["Position"]) for f in heads])
+    rise = hz - centre[2]
+    half = rise * PYLON_ZONE_SPREAD
+    d = math.hypot(hx - centre[0], hy - centre[1])
+    ix, iy = (centre[0] - hx) / d, (centre[1] - hy) / d
+    mid_z = centre[2] + rise / 2
+    return dict(Id=zone, Topology=TOPOLOGY["Volume"], Center=_xyz(_v((hx + ix * half, hy + iy * half, mid_z))),
+                HalfExtents=_xyz(_v((half, half, rise / 2))), FocusHeight=_r(centre[2] + AVATAR_H - mid_z),
+                ParentId=NO_PARENT)
+
+
+def _client_box(box):
+    return dict(box, C=_xyz(box["C"]), S=_xyz(box["S"]))
+
+
+def _client_spots(spots):
+    """Spots with every point and box as {x, y, z} dicts."""
+    floor = spots["Floor"]
+    return dict(
+        Counters=[dict(c, Stand=_xyz(c["Stand"])) for c in spots["Counters"]],
+        Approach=[dict(a, Points=[_xyz(p) for p in a["Points"]]) for a in spots["Approach"]],
+        Floor=dict(floor, Centre=_xyz(floor["Centre"]), Exclusions=[_client_box(b) for b in floor["Exclusions"]]),
+        Entrances=spots["Entrances"], Exits=spots["Exits"],
+        Zone=dict(Min=_xyz(spots["Zone"]["Min"]), Max=_xyz(spots["Zone"]["Max"])))
+
+
+def client(ctx, tables):
+    """SeoulShowPlan.Production. Every head's Yaw is its mount yaw in Kit.yaw's convention: mount-local -Z faces
+    the stadium centre, so Yaw = Azimuth + 90 (Azimuth the plan angle about the centre, [0, 360)); its rest aim is
+    HeadRest and its Tilt (-90 straight down). Ring heads' ringPhase is Azimuth / 360."""
+    prod = _tables(tables)
+    rows = _client_fixtures(prod)
+    pan = PAN_HALF_TURNS * math.pi
+    quarter = math.pi / 2
+    return dict(
+        Names=NAMES, Fixtures=rows, Zones=_zones(ctx, prod, rows),
+        HeadLimits=dict(PanMin=-pan, PanMax=pan, TiltMin=-quarter, TiltMax=math.radians(HEAD_TILT_MAX_DEG),
+                        PanVelocity=math.radians(PAN_SPEED_DEG), TiltVelocity=math.radians(TILT_SPEED_DEG),
+                        PanAcceleration=math.radians(ACCEL_DEG), TiltAcceleration=math.radians(ACCEL_DEG)),
+        HeadRest=dict(Pan=0, Tilt=-quarter),
+        SoundPoints=[dict(p, Position=_xyz(p["Position"])) for p in prod["SoundPoints"]],
+        Spots=_client_spots(prod["Spots"]))
