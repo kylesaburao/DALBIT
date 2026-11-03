@@ -16,7 +16,9 @@
 --         (the heads' cue list, RaveRigCones');
 --       - hardTracks: Kit.Sound.Party[venue.Lists.Hard] (none, warned, when the venue has no such list);
 --       - the heads' BASELINE light: RaveShow.baselineSource over the bus's head levels;
---       - kit: Kit (ECLIPSE's Show is Kit.ClubLife.Show), tracks: Show/TrackData.
+--       - kit: Kit (ECLIPSE's Show is Kit.ClubLife.Show), tracks: Show/TrackData, less the one track key
+--         Workspace's EclipseShowNames.Attr.NoData names (read once here, EclipseShow.withhold, its line warned), so a
+--         Play check runs that key as a listed track with no data.
 --     Then every logged track compiles ahead of the frames (session.prepare under the handle's comfort), one a frame,
 --     off the frame handler, as the heads' warm-up ran. nil, warned once, with venue.Show.Heads off (the heads keep
 --     today's code and nothing else reads a session yet), a Manifest module that isn't there or a BASELINE source
@@ -24,12 +26,15 @@
 --   handle.session    the venue's VenueShow session
 --   handle.stepper    its VenueStep, over handle.comfort (the rig writes reduceMotion and flashMaxRate each frame)
 --   handle.manifest   the heads' manifest the session compiles
+--   handle.tracks     the logged analyses the session, its stepper and the heads' renderer read (deps' tracks above)
 --   handle.room       the room values the session compiles (nil: none; the rig session then keeps RoomLights)
 --   handle.stop()     the warm-up stops (between tracks)
 -- State: each handle's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.RaveRigVenue. Mirror of
 -- studio/club/client/RaveRigVenue.luau.
 local ClubRave = require("./ClubRave")
 local ClubWarn = require("./ClubWarn")
+local EclipseShow = require("./EclipseShow")
+local EclipseShowNames = require("./EclipseShowNames")
 local RaveShow = require("./RaveShow")
 local ShowTypes = require("./Show/ShowTypes")
 local TrackData = require("./Show/TrackData")
@@ -46,6 +51,7 @@ type ManifestBuilder = typeof(require("./EclipseManifest"))
 type RoomBuilder = typeof(require("./EclipseRoom"))
 -- the plan a venue's manifest builder reads: the house Plan (venues.md: a venue Plan module has the same shape)
 type VenuePlan = typeof(Plan)
+type TrackAnalysis = ShowTypes.TrackAnalysis
 
 local MODULE = "RaveRigVenue"
 
@@ -62,6 +68,7 @@ export type Handle = {
 	session: VenueShow.Session,
 	stepper: VenueStep.Stepper,
 	manifest: ShowTypes.Manifest,
+	tracks: { [string]: TrackAnalysis },
 	room: VenueTrack.RoomVenue?,
 	comfort: ShowTypes.ComfortPolicy,
 	stop: () -> (),
@@ -112,9 +119,14 @@ local function hardOf(venue: Venue, warnOnce: ClubWarn.Warner): { string }
 end
 
 -- every logged track compiled ahead of the frames, one a frame, until stopped
-local function warm(session: VenueShow.Session, comfort: ShowTypes.ComfortPolicy, stopped: { value: boolean })
+local function warm(
+	session: VenueShow.Session,
+	tracks: { [string]: TrackAnalysis },
+	comfort: ShowTypes.ComfortPolicy,
+	stopped: { value: boolean }
+)
 	local keys: { string } = {}
-	for key in TrackData do
+	for key in tracks do
 		table.insert(keys, key)
 	end
 	table.sort(keys)
@@ -150,24 +162,30 @@ function RaveRigVenue.start(deps: Deps): Handle?
 	end
 	local comfort: ShowTypes.ComfortPolicy = { flashMaxRate = 0, reduceMotion = false }
 	local room = roomOf(deps, plan, warnOnce)
+	-- a Play check's one track run as if it had no data (EclipseShowNames.Attr.NoData), warned when set
+	local tracks, withheld = EclipseShow.withhold(TrackData, workspace:GetAttribute(EclipseShowNames.Attr.NoData))
+	if withheld ~= nil then
+		deps.warn(withheld)
+	end
 	local session = VenueShow.new({
 		venueId = deps.venueId,
 		show = venue.Show,
 		kit = Kit,
 		manifest = manifest,
 		hardTracks = hardOf(venue, warnOnce),
-		tracks = TrackData,
+		tracks = tracks,
 		baselineSource = source,
 		room = room,
 		trackCues = RaveShow.showCues(venue.Show.Cues, warnOnce),
 		warn = deps.warn,
 	})
 	local stopped = { value = false }
-	task.defer(warm, session, comfort, stopped)
+	task.defer(warm, session, tracks, comfort, stopped)
 	return {
 		session = session,
-		stepper = VenueStep.new(session, TrackData, comfort),
+		stepper = VenueStep.new(session, tracks, comfort),
 		manifest = manifest,
+		tracks = tracks,
 		room = room,
 		comfort = comfort,
 		stop = function()

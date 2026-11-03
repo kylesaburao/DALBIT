@@ -10,7 +10,8 @@
 --     compiles the track (VenueTrack.compile) ahead of its frames, so no compile lands in a frame; true once compiled
 --     (a family that failed is cached as failed, warned once). A logged track (deps.tracks) compiles once per key, its
 --     duration unused; any other track once per (key, duration), and not at all (false, no warning) while its duration
---     is nil or not positive (an AudioPlayer before its asset loads)
+--     is nil or not positive (an AudioPlayer before its asset loads). A track deps.tracks doesn't hold plays BASELINE
+--     alone on EclipseShow's steady analysis (brief 41 item 18), warned once per key when it first compiles, naming it
 --   session.step(input: Input) -> Frame
 --     this frame's show, into the session's one frame record (the same table every step; read-only to callers):
 --       - the track: input.trackKey's compiled track, compiled here on its first frame when prepare didn't run; no
@@ -273,6 +274,9 @@ function VenueShow.new(deps: Deps): Session
 		end
 		if length == nil or not (length > 0) then
 			return nil
+		end
+		if logged == nil then
+			warnOnce("the track has no Show/TrackData analysis; its heads play BASELINE alone at the default energy", trackKey)
 		end
 		local made = VenueTrack.compile(deps, trackKey, length, comfort, warnOnce)
 		tracks[trackKey] = made
