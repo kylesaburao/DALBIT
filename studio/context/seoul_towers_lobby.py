@@ -144,7 +144,7 @@ RING_H = _detail("RING_H")                     # a brass ring line's height
 SEAT_T = _detail("SEAT_T")
 WAINSCOT_H = _detail("UMBRA_POT_H")            # Kit.LiftHall.WAINSCOT_H = HWA_PLANTER_H = UMBRA_POT_H
 PANEL_D = _detail("PANELLING_D")               # the lift hall's cladding off its wall
-GLOW_SLOTS = 4                                 # Kit.LiftHall.GLOW_SLOTS: the hall ceiling's glowing slots
+GLOW_SLOTS = int(_kit(r"^LH\.GLOW_SLOTS = (\d+)", "Kit.LiftHall.GLOW_SLOTS"))   # the hall ceiling's glowing slots
 TREE_H = _detail("TREE_H")
 TRUNK = _detail("PLANTER_TREE_TRUNK")
 STEMS = int(_detail("PLANTER_TREE_STEMS"))
@@ -156,8 +156,8 @@ AGENT_R = _kit(r"^\tAgentRadius = (-?[\d.]+)", "Kit.House.AgentRadius")
 CALL_W = _kit_after(r"^\tCallPanel = \{", "w")
 CALL_H = _kit_after(r"^\tCallPanel = \{", "h")
 CALL_Z = _kit_after(r"^\tCallPanel = \{", "z")
-DISPLAY_GAP = _kit_after(r"^\tDisplay = \{\n\t\tgap", "gap")
-DISPLAY_H = _kit_after(r"^\tDisplay = \{\n\t\tgap", "h")
+DISPLAY_GAP = _kit_after(r"^\tDisplay = \{", "gap")   # Kit.Lifts.Display (the first tab-indented Display table)
+DISPLAY_H = _kit_after(r"^\tDisplay = \{", "h")
 DISPLAY_Z0 = LIFT_DOOR_H + MULLION_W + DISPLAY_GAP   # Kit.Lifts.Display.z0's rule
 DIRECTORY_Z = _kit_after(r"^\tDirectory = \{", "z")
 HELD_W = _kit_after(r"^\tHeldStrip = \{", "w")
