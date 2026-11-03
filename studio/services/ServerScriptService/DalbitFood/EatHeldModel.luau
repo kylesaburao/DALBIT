@@ -31,10 +31,11 @@
 --       gripModel(char, entry, model, left?) -> boolean (that copy welded at the hand, in the Tool, and the entry held by
 --       the character as hold's copy is: the right hand, or the left for a LEFT-HANDED player (left true; Kit.Food.Eat
 --       GripPartLeft, GripPartLeftR6), seated by ToolGrip from its kind's Kit.Food.Tools.Grip row, its grip box, the
---       hand's and forearm's (Kit.Food.Hand.Arm's Lower) sizes and the hold pose (Kit.Food.Tools.HoldPose, mirrored
---       for the left) when posed: an R15 hand with that hand's hold (Kit.Food.Tools.Anims) uploaded in Kit.Npc.Anim,
---       else the arm hanging. Each grip replaces the last weld and reads only what the build kept, so every equip
---       seats it alike; false, warned, with no hand, PrimaryPart or grip attributes);
+--       hand's fist (its grip attachment, Kit.Food.Eat GripAttachment or GripAttachmentLeft; without one, warned once,
+--       the hand's and forearm's (Kit.Food.Hand.Arm's Lower) boxes instead) and the hold pose (Kit.Food.Tools.HoldPose,
+--       mirrored for the left) when posed: an R15 hand with that hand's hold (Kit.Food.Tools.Anims) uploaded in
+--       Kit.Npc.Anim, else the arm hanging. Each grip replaces the last weld and reads only what the build kept, so
+--       every equip seats it alike; false, warned, with no hand, PrimaryPart or grip attributes);
 --       letGo(char, entry) (the copy off the hand and the entry no longer held, the copy kept for the Tool);
 --       toolLook(model, kind) -> Model? (a model built elsewhere, a given drink's, made ready as toolModel's copy);
 --       toolScale(model, scale) -> boolean (a Tool's copy at that scale of its table size, HeldSize.set: 1 for a dropped
@@ -42,9 +43,12 @@
 --       character, is the one trimHeld trims (heldModel). A utensil's parts carry Kit.Food.Tools.UtensilAttribute, so
 --       the hotbar's picture leaves them out. The copy's pivot stays where its build put it on its parts (scaled with
 --       them), so the hotbar frames it as before. hold and holdFood (a copy in the hand, never shown in the hold pose)
---       keep the right hand and the hanging-arm offset (GripDown, GripOut).
--- Values: Kit.Food.Eat (GripPart, GripPartR6, GripPartLeft, GripPartLeftR6, GripDown, GripOut, HeldName, Piece,
--- Chopsticks, Morsel), Kit.Food.Hand.Tools, Kit.Food.Hand.Arm, Kit.Food.Setting.Pieces.Spoon (the held spoon's bowl),
+--       hold in the right hand, the left for a LEFT-HANDED player (m.Players finds the character's player; without it,
+--       as offline, the right), at the hanging-arm offset (GripDown, GripOut) from the hand's fist (ToolGrip.offset:
+--       its grip attachment, else its centre).
+-- Values: Kit.Food.Eat (GripPart, GripPartR6, GripPartLeft, GripPartLeftR6, GripAttachment, GripAttachmentLeft,
+-- GripDown, GripOut, HeldName, Piece, Chopsticks, Morsel), Kit.Food.Hand.Tools, Kit.Food.Hand.Arm,
+-- Kit.Food.Hand.LeftHandedAttr, Kit.Food.Setting.Pieces.Spoon (the held spoon's bowl),
 -- Kit.Food.Detail.Attr, Kit.Food.Tools (UtensilAttribute, GripAttribute, GripSizeAttribute, GripKindAttribute,
 -- ScaleAttribute, FullSizeAttribute, FullAtAttribute, HeldScale, Grip, HoldPose, Anims), Kit.Npc.Anim, FoodModels.ATTR
 -- (RelCF, FullH), Kit.Finish (Banchan, Stew), Kit.Food.Table.CutKind and Kit.Food.Grill.
@@ -56,7 +60,7 @@ local ToolGrip = require("./ToolGrip")
 local KIND, PART = EatNames.KIND, EatNames.PART
 
 -- Roblox's class names read here
-local CLASS = table.freeze({ Part = "BasePart" })
+local CLASS = table.freeze({ Part = "BasePart", Attachment = "Attachment" })
 
 -- the world's values, as Eat.core's modules name them (EatHold.Diner, EatHold.Entry): Instances, typed as any so the
 -- offline luau-analyze, which has no Roblox type definitions, reports only real problems
@@ -69,7 +73,7 @@ local EatHeldModel = {}
 -- the metatable of a weak-keyed table
 local WEAK = table.freeze({ __mode = "k" })
 -- why a Tool's copy can't be gripped (warned once each)
-local NO_GRIP = table.freeze({ Hand = "gripHand", Attributes = "gripAt" })
+local NO_GRIP = table.freeze({ Hand = "gripHand", Attributes = "gripAt", Fist = "gripFist" })
 
 local weld = HeldSize.weld
 
@@ -158,8 +162,53 @@ function EatHeldModel.install(world: any, m: any)
 		end
 	end
 
-	local function hand(char: Diner): Inst?
-		return char:FindFirstChild(V.GripPart) or char:FindFirstChild(V.GripPartR6)
+	-- a warning, once per reason for this world's life
+	local warned: { [string]: boolean } = {}
+	local function warnOnce(reason: string, message: string)
+		if warned[reason] == nil then
+			warned[reason] = true
+			warn("EatHeldModel: " .. message)
+		end
+	end
+
+	local function listOf(v: Vector3): { number }
+		return { v.X, v.Y, v.Z }
+	end
+	local function vector(l: { number }): Vector3
+		return Vector3.new(l[1], l[2], l[3])
+	end
+
+	-- the hand a held copy is in (the left when left), and whether it is R15's (an R6 arm otherwise)
+	local function handOf(char: Diner, left: boolean): (Inst?, boolean)
+		local found = char:FindFirstChild(if left then V.GripPartLeft else V.GripPart)
+		if found ~= nil then
+			return found, true
+		end
+		return char:FindFirstChild(if left then V.GripPartLeftR6 else V.GripPartR6), false
+	end
+
+	-- the character's player is LEFT-HANDED (Kit.Food.Hand.LeftHandedAttr); an NPC, or a world with no Players (the
+	-- offline tests), holds in the right
+	local Players = m.Players
+	local function isLeft(char: Diner): boolean
+		local player = if Players ~= nil then Players:GetPlayerFromCharacter(char) else nil
+		return player ~= nil and player:GetAttribute(Kit.Food.Hand.LeftHandedAttr) == true
+	end
+
+	-- the fist on the hand: its grip attachment's position in the hand's axes (Kit.Food.Eat GripAttachment,
+	-- GripAttachmentLeft; ToolGrip), nil (warned once) when the hand has none, so the copy is held from its centre
+	local function fistOf(grip: Inst, left: boolean): { number }?
+		local at = grip:FindFirstChild(if left then V.GripAttachmentLeft else V.GripAttachment)
+		if at ~= nil and at:IsA(CLASS.Attachment) then
+			return listOf(at.Position)
+		end
+		warnOnce(NO_GRIP.Fist, "a hand has no grip attachment: its items are held from the hand's centre")
+		return nil
+	end
+
+	-- the pivot `by` (in the hand's axes) from the hand's fist (ToolGrip.offset), as a CFrame on the hand
+	local function fromFist(grip: Inst, left: boolean, by: { number }): any
+		return grip.CFrame * CFrame.new(vector(ToolGrip.offset(fistOf(grip, left), by)))
 	end
 
 	-- welds the model's parts to its PrimaryPart, unanchored and weightless
@@ -190,7 +239,7 @@ function EatHeldModel.install(world: any, m: any)
 	-- PivotOffset), and where it sits on the hand; nil when the recipe builds nothing
 	-- a built model led by its largest part, its pivot kept where it was on it, and where it sits on the hand; a model
 	-- with no part to lead goes
-	local function lead(copy: Inst): (Inst?, Inst?, any)
+	local function lead(copy: Inst): (Inst?, Inst?, { number }?)
 		local primary = largest(copy)
 		if primary == nil then
 			copy:Destroy()
@@ -200,10 +249,10 @@ function EatHeldModel.install(world: any, m: any)
 		copy.PrimaryPart = primary
 		primary.PivotOffset = primary.CFrame:ToObjectSpace(pivot)
 		local height = copy:GetExtentsSize().Y
-		return copy, primary, CFrame.new(0, -height * V.GripDown, -V.GripOut)
+		return copy, primary, { 0, -height * V.GripDown, -V.GripOut }
 	end
 
-	local function copyOf(entry: Entry): (Inst?, Inst?, any)
+	local function copyOf(entry: Entry): (Inst?, Inst?, { number }?)
 		local def = TableDetail.recipe(entry:GetAttribute(A.Recipe))
 		if def == nil then
 			return nil, nil, nil
@@ -215,17 +264,18 @@ function EatHeldModel.install(world: any, m: any)
 		return lead(built)
 	end
 
-	-- a copy of the entry from its recipe's full, in the hand; the entry is Held
+	-- a copy of the entry from its recipe's full, in the hand (the left for a LEFT-HANDED player); the entry is Held
 	function world.hold(char: Diner, entry: Entry): Entry?
-		local grip = hand(char)
+		local left = isLeft(char)
+		local grip = handOf(char, left)
 		if grip == nil then
 			return nil
 		end
 		local copy, primary, at = copyOf(entry)
-		if copy == nil or primary == nil then
+		if copy == nil or primary == nil or at == nil then
 			return nil
 		end
-		copy:PivotTo(grip.CFrame * at)
+		copy:PivotTo(fromFist(grip, left, at))
 		copy:SetAttribute(A.TableKey, world.tableOf(entry))
 		copy:SetAttribute(A.ItemId, entry.Name)
 		attach(char, copy, grip, primary)
@@ -247,15 +297,6 @@ function EatHeldModel.install(world: any, m: any)
 		copy:Destroy()
 		copies[entry], holders[entry] = nil, nil
 		return world.hold(holder, entry) ~= nil
-	end
-
-	-- a warning, once per reason for this world's life
-	local warned: { [string]: boolean } = {}
-	local function warnOnce(reason: string, message: string)
-		if warned[reason] == nil then
-			warned[reason] = true
-			warn("EatHeldModel: " .. message)
-		end
 	end
 
 	-- each trimmed part's full size and its place about its anchor (the held part, or a piece's tip), as first trimmed
@@ -429,13 +470,15 @@ function EatHeldModel.install(world: any, m: any)
 		return model, primary
 	end
 
-	-- the morsel on its utensil (a Hand.UTENSIL; the chopsticks when nil), in the hand
+	-- the morsel on its utensil (a Hand.UTENSIL; the chopsticks when nil), in the hand (the left for a LEFT-HANDED
+	-- player)
 	function world.holdFood(char: Diner, source: Entry, utensil: string?): Entry?
-		local grip = hand(char)
+		local left = isLeft(char)
+		local grip = handOf(char, left)
 		if grip == nil then
 			return nil
 		end
-		local model, primary = utensilModel(source, utensil, grip.CFrame * CFrame.new(0, 0, -V.GripOut))
+		local model, primary = utensilModel(source, utensil, fromFist(grip, left, { 0, 0, -V.GripOut }))
 		attach(char, model, grip, primary)
 		return model
 	end
@@ -488,22 +531,6 @@ function EatHeldModel.install(world: any, m: any)
 		return false
 	end
 
-	-- the hand a Tool's copy is held in, and whether it is R15's (an R6 arm otherwise)
-	local function toolHand(char: Diner, left: boolean): (Inst?, boolean)
-		local found = char:FindFirstChild(if left then V.GripPartLeft else V.GripPart)
-		if found ~= nil then
-			return found, true
-		end
-		return char:FindFirstChild(if left then V.GripPartLeftR6 else V.GripPartR6), false
-	end
-
-	local function list(v: Vector3): { number }
-		return { v.X, v.Y, v.Z }
-	end
-	local function vector(l: { number }): Vector3
-		return Vector3.new(l[1], l[2], l[3])
-	end
-
 	-- where the copy's pivot sits on the hand (ToolGrip.seat), from what its build kept on it; nil and the reason (a
 	-- warnOnce key) without a hand or the grip attributes
 	local function seatOf(char: Diner, model: Inst, left: boolean): (Inst?, any, string?)
@@ -513,7 +540,7 @@ function EatHeldModel.install(world: any, m: any)
 		if rule == nil or typeof(centre) ~= "CFrame" or typeof(size) ~= "Vector3" then
 			return nil, nil, NO_GRIP.Attributes
 		end
-		local grip, r15 = toolHand(char, left)
+		local grip, r15 = handOf(char, left)
 		if grip == nil then
 			return nil, nil, NO_GRIP.Hand
 		end
@@ -524,10 +551,11 @@ function EatHeldModel.install(world: any, m: any)
 		local form: ToolGrip.Form = if HeldSize.isUtensil(model, sizeNames)
 			then ToolGrip.FORM.Utensil
 			else ToolGrip.FORM.Upright
-		local f = ToolGrip.seat(rule, { form = form, centre = list(centre.Position), size = list(size) }, {
-			hand = list(grip.Size),
-			forearm = if forearm ~= nil and forearm:IsA(CLASS.Part) then list(forearm.Size) else nil,
+		local f = ToolGrip.seat(rule, { form = form, centre = listOf(centre.Position), size = listOf(size) }, {
+			hand = listOf(grip.Size),
+			forearm = if forearm ~= nil and forearm:IsA(CLASS.Part) then listOf(forearm.Size) else nil,
 			pose = pose,
+			grip = fistOf(grip, left),
 		})
 		return grip, CFrame.fromMatrix(vector(f.pos), vector(f.right), vector(f.up), vector(f.back)), nil
 	end
