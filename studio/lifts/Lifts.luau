@@ -14,6 +14,12 @@
 -- car meets each of its floors' landings through a door: a passenger car through its one door
 -- (Lifts.doors) on every floor, the service car through the core face's service door its floor's landing names
 -- (Lifts.serviceDoors: 150's north face, 151's and 181's west), a door wall of its own for each face.
+-- The tower banks (Kit.Lifts.Towers, LiftTowers' records; brief 42): banks in other towers and below the street, each
+-- on its own floors (never Kit.Lifts.Floors'), doors, shafts, car names and numbers, home floor and cab size, its
+-- landings, call panels, displays and directory plate on its own floors only, its lobbies' leaves tagged to its own
+-- cars; no NPC tickets ride one. Each starts on its own lobbies (under Workspace, found at start): one with a lobby
+-- missing or bad data warns and stays off, and Moonlight's banks stay off (warned) when Workspace.Dalbit.Building or
+-- two of its lobbies are missing, without stopping the tower banks. The bank records and their start are LiftBanks'.
 --
 -- The contract (agreed with phase 6a):
 --   - floors are strings, the keys of Kit.Lifts.Floors: "151" is the main floor (the spawn floor), "150" the lower
@@ -132,8 +138,8 @@
 -- way as a player's call (Dispatch's Players win: with no car free it takes an arriving party's car).
 --
 -- To the clients (ReplicatedStorage.DalbitLifts; the cars stream, so their state is not on their models):
---   Config (Configuration): Floors (the live floor keys, lowest first, comma-separated), N_<key>, Ko_<key>, En_<key>
---     per floor; LeafTag, DisplayTag, CallTag, PlayerAttribute, RideFar, HeldAttribute, HeldTag, HeldPulse,
+--   Config (Configuration): Floors (Moonlight's live floor keys, lowest first, comma-separated), N_<key>, Ko_<key>,
+--     En_<key> per floor; Towers, Tower_<bank> and each tower floor's N_, Ko_, En_ and Fig_ (LiftConfig's); LeafTag, DisplayTag, CallTag, PlayerAttribute, RideFar, HeldAttribute, HeldTag, HeldPulse,
 --     InvertStates, LoadQuiet, LoadQuietMost; every Kit.Lifts.Hud and Kit.Lifts.Rumble entry; HeldOff and HeldLit (the held strips' colours,
 --     Kit.Finish.LiftHeldOff and LiftHeldLit). The HUD's look is the house UI kit's (ReplicatedStorage.DalbitDisplay,
 --     Kit.Display).

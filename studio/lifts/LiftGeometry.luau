@@ -9,6 +9,9 @@
 -- doorway's middle keeps the path agent's radius (Kit.Npc.AgentRadius, passed in) clear of both jambs.
 --   LiftGeometry.Axis.<a>   -- a door's axis: X ("x", its wall's normal along plan x) or Y ("y")
 --   LiftGeometry.Face.<f>   -- the core's outer faces (Core.floor's names; Kit.Lifts.Service.Landings' face)
+-- Moonlight's doors and shafts (doors, shaft) are one wall's doors (wallDoors) and a shaft between a landing wall and a
+-- back face (shaftAt), which the tower banks (LiftTowers) build from their own data; FloorRec and Served are a bank's
+-- floors and look as its build and runtime read them.
 -- ModuleScript at ServerScriptService.DalbitLifts.LiftGeometry. Mirror of studio/lifts/LiftGeometry.luau in the
 -- project folder.
 local Dispatch = require("./Dispatch")

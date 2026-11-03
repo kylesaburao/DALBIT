@@ -4,7 +4,7 @@ car's checks and the joints gate on Workspace.DalbitLifts.
 
 Bundles build_mock_test.py's sources (its bundle() owns the list) with the test and the sources of studio/lifts/Lifts.luau,
 studio/lifts/LiftBuild.luau and the modules they require (LiftGeometry, Dispatch, LiftParts, ServiceBuild, LiftRules,
-LiftTypes),
+LiftTypes, LiftTowers),
 studio/lifts/client/LiftGui.luau and LiftNames.luau (which LiftBuild requires) and studio/gates/joints.luau,
 runs the chunk with luau and exits with its status. Run from the repo root (a few seconds):
     python3 studio/lifts/tests/liftbuild.py
