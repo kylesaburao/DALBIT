@@ -4,8 +4,9 @@
 -- Plan, Kit and Show/TrackData), one line per score cue:
 --     <start> s - <end> s  phrase <n>  <scene>  energy <e>
 -- the cue's song-time span in seconds, its phrase (lead for the BASELINE cue before the first phrase), its scene and
--- the phrase's energy, the planner's feature (Show/Energy's mean over the span, as Show/ScenePlan reads it), then a line with each scene's count of phrases. A track the score fell back on (ShowScore.fallback) or that has no
--- show says so. Run from the repo root (scene_plan.py hands this file Kit's source and the stubs' host as `...`, as the
+-- the phrase's energy, the planner's feature (Show/Energy's mean over the span, as Show/ScenePlan reads it), then a line with each scene's count of cues (every scene Kit.ClubLife.Show.Scenes names) and one with the track's set
+-- (EclipseShow.setOf). A track the score fell back on (ShowScore.fallback), whose score the scene rule downgraded
+-- somewhere (ShowScore.notes, counted), or that has no config or show says so. Run from the repo root (scene_plan.py hands this file Kit's source and the stubs' host as `...`, as the
 -- club's tests get them, beside a copy of studio/ so the relative requires resolve):
 --     python3 docs/detail-notes/show-control/tools/scene_plan.py
 local EclipseShow = require("../../../../studio/club/client/EclipseShow")
@@ -25,7 +26,12 @@ type BaselineLight = ShowTypes.BaselineLight
 -- a cue line: start and end in seconds, the phrase, the scene, the energy
 local LINE = "  %7.2f s - %7.2f s  phrase %-4s  %-8s  energy %.2f"
 local LEAD = "lead"
-local SCENES = { ShowNames.SceneId.Baseline, ShowNames.SceneId.Orbit, ShowNames.SceneId.Hammer }
+-- every scene, in Kit.ClubLife.Show.Scenes' order, for the count line
+local SCENE_BY_NAME: { [string]: ShowTypes.SceneId } = table.clone(ShowNames.SceneId)
+local SCENES: { string } = {}
+for _, name in Kit.ClubLife.Show.Scenes do
+	table.insert(SCENES, SCENE_BY_NAME[name])
+end
 
 local DARK: BaselineLight = table.freeze({ intensity = 0 })
 local function dark(_id: string, _t: number, _b: number): BaselineLight
@@ -45,6 +51,10 @@ local function report(key: string)
 		return
 	end
 	local config = EclipseShow.config(manifest, Kit, TrackData, key, nil, dark, warn)
+	if not config.ok then
+		print(key .. ": no config (" .. config.reason .. ")")
+		return
+	end
 	local built = if config.ok then ShowCore.new(config.value) else nil
 	local map = BeatMap.fromAnalysis(analysis)
 	if built == nil or not built.ok or not map.ok then
@@ -56,6 +66,10 @@ local function report(key: string)
 	print(string.format("%s (%.2f s, %d cues)", key, analysis.duration, #score.cues))
 	if score.fallback ~= nil then
 		print("  fallback: " .. score.fallback)
+	end
+	local notes = score.notes
+	if notes ~= nil and #notes > 0 then
+		print("  notes: " .. #notes .. " downgraded")
 	end
 	local counts: { [string]: number } = {}
 	for _, cue in score.cues do
@@ -75,5 +89,6 @@ end
 for _, list in { Kit.Sound.Playlists.Eclipse, Kit.Sound.Party.Eclipse } do
 	for _, key in list do
 		report(key)
+		print("  set: " .. EclipseShow.setOf(Kit, key))
 	end
 end

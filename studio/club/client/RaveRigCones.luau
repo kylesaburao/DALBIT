@@ -37,6 +37,7 @@ local RaveShow = require("./RaveShow")
 local RaveHeadCues = require("./RaveHeadCues")
 local RaveRigState = require("./RaveRigState")
 local Kit = require("../DalbitShared/Kit")
+local Players = game:GetService("Players")
 
 type Cache = RigCache.Cache
 type Ctx = RaveRigState.State
@@ -72,6 +73,9 @@ local function startHeads(bus: ClubRave.Bus, warnOnce: RigCache.Warn, warnShow: 
 		capShare = Kit.ClubLife.Rave.Cones.MomentSpeed,
 		cues = RaveShow.trackCues(Kit.ClubLife.Show.Cues, warnShow),
 		warn = warn,
+		forced = function()
+			return Players.LocalPlayer:GetAttribute(Kit.ClubLife.Show.ForceScene)
+		end,
 	})
 	if not built.ok then
 		warnOnce(built.reason, "the heads keep their own cones, the show core failed (" .. built.reason .. ")")

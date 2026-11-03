@@ -7,7 +7,7 @@
 -- times Kit.ClubLife.Rave.Cones.MomentSpeed (the manifest's caps over ClubRig's own), accel MomentAccel in radians in
 -- every phrase but BASELINE and nil there, and no aim point kept at Throw; under reduce motion accel nil and speed at
 -- most CalmShare; a pit beyond Throw keeps every point at Throw, counted each frame and warned once a head; a forcing
--- value runs that scene alone, and an unknown one keeps the plan with one warning; a head the reader doesn't know is
+-- value runs that scene (every scene) on the track's show, and an unknown one keeps the plan with one warning; a head the reader doesn't know is
 -- left alone; a track not yet warmed, a refused track (no tempo) and an interim
 -- track whose length isn't known each return a reason and leave the bus untouched; a fixture key that names no head
 -- fails new with one warning; a logged track's heads' cue list is its builder's, made once (a nil answer too), and none
@@ -336,52 +336,66 @@ test("fill: a beam that meets no floor within Throw keeps the Throw point, count
 	eq(floorWarnings, aimed, "one warning a head")
 end)
 
-test("forced: the forcing value runs that scene alone; none or an unknown value keeps the plan, warned once", function()
-	local key = keys[1]
-	local value: unknown = nil
-	local bus = prefilled()
-	local warnings: { string } = {}
-	local made = RaveShow.new({
-		manifest = manifest,
-		kit = Kit,
-		tracks = TrackData,
-		levels = function(n: number): (number?, boolean)
-			return bus.heads[n], bus.headWhite[n] == true
-		end,
-		point = point,
-		capShare = Kit.ClubLife.Rave.Cones.MomentSpeed,
-		forced = function(): unknown
-			return value
-		end,
-		warn = function(message: string)
-			table.insert(warnings, message)
-		end,
-	})
-	assert(made.ok, "RaveShow.new failed")
-	local show = made.value
-	assert(show.warm(key), "warm failed")
-	eq(show.forcedScene(), nil, "unset")
-	local forcedScenes: { ShowTypes.SceneId } =
-		{ ShowNames.SceneId.Orbit, ShowNames.SceneId.Hammer, ShowNames.SceneId.Baseline }
-	for _, scene in forcedScenes do
-		value = scene
-		eq(show.forcedScene(), scene, scene .. ": forcedScene")
-		for _, t in SAMPLES do
-			eq(show.fill(bus, key, t, nil, comfort), nil, scene .. " at " .. t .. ": reason")
-			if t >= SAMPLES[4] then
-				eq(show.sceneAt(key, t), scene, scene .. " at " .. t .. ": scene")
-				local moving = scene ~= ShowNames.SceneId.Baseline and bus.speed ~= nil
-				eq(bus.accel, if moving then math.rad(Kit.ClubLife.Rave.Cones.MomentAccel) else nil, scene .. ": accel")
+test(
+	"forced: the forcing value runs that scene (every scene) on the track's show; none or an unknown value keeps the plan, warned once",
+	function()
+		local key = keys[1]
+		local value: unknown = nil
+		local bus = prefilled()
+		local warnings: { string } = {}
+		local made = RaveShow.new({
+			manifest = manifest,
+			kit = Kit,
+			tracks = TrackData,
+			levels = function(n: number): (number?, boolean)
+				return bus.heads[n], bus.headWhite[n] == true
+			end,
+			point = point,
+			capShare = Kit.ClubLife.Rave.Cones.MomentSpeed,
+			forced = function(): unknown
+				return value
+			end,
+			warn = function(message: string)
+				table.insert(warnings, message)
+			end,
+		})
+		assert(made.ok, "RaveShow.new failed")
+		local show = made.value
+		assert(show.warm(key), "warm failed")
+		eq(show.forcedScene(), nil, "unset")
+		-- every scene, BASELINE last
+		local forcedScenes: { ShowTypes.SceneId } = {}
+		for _, name in Kit.ClubLife.Show.Scenes do
+			local id: ShowTypes.SceneId = (ShowNames.SceneId :: { [string]: ShowTypes.SceneId })[name]
+			if id ~= ShowNames.SceneId.Baseline then
+				table.insert(forcedScenes, id)
 			end
 		end
+		table.insert(forcedScenes, ShowNames.SceneId.Baseline)
+		for _, scene in forcedScenes do
+			value = scene
+			eq(show.forcedScene(), scene, scene .. ": forcedScene")
+			for _, t in SAMPLES do
+				eq(show.fill(bus, key, t, nil, comfort), nil, scene .. " at " .. t .. ": reason")
+				if t >= SAMPLES[4] then
+					eq(show.sceneAt(key, t), scene, scene .. " at " .. t .. ": scene")
+					local moving = scene ~= ShowNames.SceneId.Baseline and bus.speed ~= nil
+					eq(
+						bus.accel,
+						if moving then math.rad(Kit.ClubLife.Rave.Cones.MomentAccel) else nil,
+						scene .. ": accel"
+					)
+				end
+			end
+		end
+		eq(#warnings, 0, "warnings while forced")
+		value = "NotAScene"
+		eq(show.forcedScene(), nil, "an unknown value")
+		eq(show.fill(bus, key, SAMPLES[4], nil, comfort), nil, "unknown: reason")
+		eq(show.forcedScene(), nil, "an unknown value again")
+		eq(#warnings, 1, "one warning for an unknown value")
 	end
-	eq(#warnings, 0, "warnings while forced")
-	value = "NotAScene"
-	eq(show.forcedScene(), nil, "an unknown value")
-	eq(show.fill(bus, key, SAMPLES[4], nil, comfort), nil, "unknown: reason")
-	eq(show.forcedScene(), nil, "an unknown value again")
-	eq(#warnings, 1, "one warning for an unknown value")
-end)
+)
 
 test("fill: a head the reader doesn't know is left alone", function()
 	local bus = prefilled()
