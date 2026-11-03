@@ -4262,6 +4262,29 @@ test("room: at Club a scene's turn to and from BASELINE moves the lasers between
 	truthy(clubAfter > 0, "ClubRig's fan never back after the scene")
 end)
 
+test("room: at Club a scene with a row but no room intent from the session keeps ClubRig's fan, never held", function()
+	-- the track withheld from Show/TrackData (the Play check's attribute) plays BASELINE alone, so the session's room
+	-- has no row all song while the heads' scene source says ORBIT, as a track does while it still compiles
+	local opts = { track = TRACK_CLUB, kit = withShow({ Families = ROOM_ON }), scene = ShowNames.SceneId.Orbit }
+	local w = world(opts)
+	data[w.ws].attrs[EclipseShowNames.Attr.NoData] = TRACK_CLUB
+	run(w, "ClubRig", rigSrc)
+	run(w, "RaveRig", raveSrc)
+	log = {}
+	play(w, 0, ROOM_FRAMES)
+	local lines = log
+	log = nil
+	local withheld, held = false, false
+	for _, message in w.warns do
+		withheld = withheld or string.find(message, EclipseShowNames.Attr.NoData, 1, true) ~= nil
+		held = held or string.find(message, "the beams hold", 1, true) ~= nil
+	end
+	truthy(withheld, "the track wasn't withheld: the test proves nothing")
+	truthy(not asked(lines, CLIENT.Rave_OwnAll), "Rave_OwnAll asked with no room intent")
+	truthy(asked(lines, CLIENT.Rave_OwnLoop), "Rave_OwnLoop never asked")
+	truthy(not held, "the lasers held")
+end)
+
 -- fake frames for the seam: unit k's odd rays lit (ray 1 the accent's role, the rest base) at the middle of the tilt,
 -- the even ones invalid, the frame's brightness FAKE_BRIGHT; every loop sample at FAKE_LEVEL, white
 local FAKE_BRIGHT, FAKE_LEVEL = 0.5, 0.5

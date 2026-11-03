@@ -4,8 +4,11 @@
 -- track compiles its heads and its room once, a frame gives the heads' intents, the room's output and the semantic
 -- state, events and puffs fire once each on forward play and never replay after a seek, reduce motion plays the calm
 -- events and recompiles the room, a refused heads' onset holds the heads under the held comfort, the venue's hard list
--- sets the heads' set, a room that fails to compile leaves the heads running and warns once, and two venues' sessions
--- stepped interleaved each give exactly their own solo run. Run from the repo root:
+-- sets the heads' set, a room that fails to compile leaves the heads running and warns once, two venues' sessions
+-- stepped interleaved each give exactly their own solo run, a forced scene (ORBIT) gives the room that scene's row
+-- over the whole track on its own flash plan, a forced BASELINE gives no room intent and fires nothing, clearing the
+-- force returns the plan's room and rows, and after a scene's first forced frame no frame compiles a room. Run from
+-- the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/venue_show.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...` (KitShim). It prints
 -- one line per test and ends with the totals; it exits with an error when a test fails.
@@ -18,6 +21,7 @@ local ShowTypes = require("../../client/Show/ShowTypes")
 local TrackData = require("../../client/Show/TrackData")
 local TrackCues = require("../../client/Show/TrackCues")
 local roomVenue = require("./fixtures/roomvenue")
+local RoomTypes = require("../../client/Show/RoomTypes")
 local kitSrc, stubsHostSrc = ...
 local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
 
@@ -27,6 +31,7 @@ type Session = VenueShow.Session
 type Frame = VenueShow.Frame
 
 local FRAME = 1 / 30
+local SCENE = ShowNames.SceneId
 local TOL = 1e-12
 local NORMAL: ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = false }
 local CALM: ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = true }
@@ -343,6 +348,117 @@ test("a step reuses one frame record and its event buffers", function()
 	assert(rawequal(f1, f2) and rawequal(f2.events, events) and rawequal(f2.puffs, puffs), "a step made a new record")
 	eq(VenueTrack.lastAtOrBefore({ 1, 2, 3 }, 2.5), 2, "lastAtOrBefore")
 	eq(VenueTrack.lastAtOrBefore({ 1, 2, 3 }, 0), 0, "lastAtOrBefore before the first")
+end)
+
+-- a session over venue_a whose room values count their compiles (each RoomShow.compile reads its atmosphere once)
+local function countingSession(warnings: { string }): (Session, { n: number })
+	local deps = depsOf("venue_a", false, {}, warnings)
+	local room = deps.room
+	assert(room ~= nil, "no room values")
+	local compiles = { n = 0 }
+	local counted = table.clone(room)
+	counted.atmosphere = function(trackKey: string, clock: RoomTypes.BeatClock): RoomShow.AtmosphereConfig
+		compiles.n += 1
+		return room.atmosphere(trackKey, clock)
+	end
+	deps.room = counted
+	return VenueShow.new(deps), compiles
+end
+
+-- FORCED_SAMPLES song times spread over [first, last) of the track's beat map (its knots)
+local FORCED_SAMPLES = 97
+local function forcedTimes(t: VenueTrack.Track): { number }
+	local beats = t.beats
+	assert(beats ~= nil, "no beat map")
+	local first, last = beats.times[1], beats.times[#beats.times]
+	local times: { number } = {}
+	for i = 0, FORCED_SAMPLES - 1 do
+		table.insert(times, first + (last - first) * i / FORCED_SAMPLES)
+	end
+	return times
+end
+
+local function forcedInput(key: string, t: number, scene: ShowTypes.SceneId?): VenueShow.Input
+	return { trackKey = key, songTime = t, comfort = NORMAL, jumped = false, scene = scene }
+end
+
+test("a forced scene's room plays its row over the whole track, on its own flash plan", function()
+	local session = VenueShow.new(depsOf("venue_a", false, {}, {}))
+	local key = EVENT_KEY
+	assert(session.prepare(key, nil, NORMAL), "prepare failed")
+	local t = session.trackOf(key)
+	assert(t ~= nil and t.room ~= nil, "no room")
+	local orbit = SCENE.Orbit
+	assert(t.scenes[orbit] == true, "the track doesn't list ORBIT: the test proves nothing")
+	local want = roomVenue(false).rows[orbit]
+	assert(want ~= nil, "the fixture has no ORBIT row")
+	local planned = 0
+	for _, songTime in forcedTimes(t) do
+		local f = session.step(forcedInput(key, songTime, orbit))
+		local room = f.room
+		assert(room ~= nil and rawequal(f.row, want), "not ORBIT's row at " .. songTime)
+		eq(session.sceneAt(key, songTime, orbit), orbit, "the heads' scene at " .. songTime)
+		assert(f.roomShow ~= nil and not rawequal(f.roomShow, t.room), "the plan's room at " .. songTime)
+		if room.hasLasers then
+			planned += 1
+		end
+	end
+	assert(planned > 0, "the forced room never gave lasers")
+	local forced = t.forced[orbit]
+	assert(forced ~= nil and forced ~= false, "the forced room isn't cached")
+	assert(not rawequal(forced.room.flash, t.room.flash), "the forced room shares the plan's flash plan")
+	eq(#forced.room.cues.entries, 1, "the forced room's cues")
+end)
+
+test("a forced BASELINE gives no room intent and fires nothing", function()
+	local session = VenueShow.new(depsOf("venue_a", false, {}, {}))
+	local key = EVENT_KEY
+	assert(session.prepare(key, nil, NORMAL), "prepare failed")
+	local t = session.trackOf(key)
+	assert(t ~= nil and t.room ~= nil, "no room")
+	for _, songTime in forcedTimes(t) do
+		local f = session.step(forcedInput(key, songTime, SCENE.Baseline))
+		assert(f.room == nil and f.row == nil and f.roomShow == nil, "room intent at " .. songTime)
+		eq(#f.events + #f.puffs, 0, "events fired at " .. songTime)
+	end
+	eq(t.forced[SCENE.Baseline], nil, "a forced BASELINE compiled a room")
+end)
+
+test("clearing the forced scene returns the room to the plan", function()
+	local session = VenueShow.new(depsOf("venue_a", false, {}, {}))
+	local plain = VenueShow.new(depsOf("venue_b", false, {}, {}))
+	local key = EVENT_KEY
+	assert(session.prepare(key, nil, NORMAL) and plain.prepare(key, nil, NORMAL), "prepare failed")
+	local t = session.trackOf(key)
+	assert(t ~= nil and t.room ~= nil, "no room")
+	local times = forcedTimes(t)
+	for i, songTime in times do
+		session.step(forcedInput(key, songTime, if i % 2 == 0 then SCENE.Orbit else SCENE.Baseline))
+	end
+	for _, songTime in times do
+		local f = session.step(forcedInput(key, songTime, nil))
+		assert(rawequal(f.roomShow, t.room), "not the plan's room at " .. songTime)
+		local row = f.row
+		local p = plain.step(forcedInput(key, songTime, nil))
+		assert(rawequal(row, p.row), "the plan's row differs at " .. songTime)
+	end
+end)
+
+test("nothing compiles inside a frame after a scene's first forced frame", function()
+	local session, compiles = countingSession({})
+	local key = EVENT_KEY
+	assert(session.prepare(key, nil, NORMAL), "prepare failed")
+	local t = session.trackOf(key)
+	assert(t ~= nil and t.room ~= nil, "no room")
+	eq(compiles.n, 1, "the plan's room compiles")
+	local times = forcedTimes(t)
+	session.step(forcedInput(key, times[1], SCENE.Orbit))
+	eq(compiles.n, 2, "the first forced frame's compile")
+	for i, songTime in times do
+		local scene = if i % 3 == 0 then nil elseif i % 3 == 1 then SCENE.Orbit else SCENE.Baseline
+		session.step(forcedInput(key, songTime, scene))
+	end
+	eq(compiles.n, 2, "compiles after the first forced frame")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
