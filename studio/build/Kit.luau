@@ -7481,7 +7481,8 @@ Kit.ClubLife.Client.ShowBeatMaxLate = Kit.ClubLife.ShowBeat.MaxLate
 -- The show venues (brief 41 item 21, docs/detail-notes/show-control/venues.md section 1): every venue the show rig runs
 -- in, by venue id (lower case, stable for the venue's life). Each entry's fields, whose meanings venues.md section 1
 -- gives: Id, Zone, Lists, Manifest (optional while the venue is dormant), Plan (optional), Room (optional), Show, Rave
--- (optional), Beat, Crowd (optional) and Djs (optional). ECLIPSE's Show, Rave and Beat are the tables
+-- (optional), Beat, Crowd (optional) and Djs (optional). Crowd's and Djs' own fields are the ones that table lists; a
+-- venue without Crowd runs no crowd, and one without Djs runs no DJs. ECLIPSE's Show, Rave and Beat are the tables
 -- Kit.ClubLife.Show, Kit.ClubLife.Rave and Kit.ClubLife.ShowBeat (one table, two names), so every reader of those
 -- keeps working. Each venue's id is written here once, its single definition in Kit: Kit can't require
 -- studio/club/client/VenueNames.luau, and the venues test (studio/club/tests/show/venues.luau) checks that
