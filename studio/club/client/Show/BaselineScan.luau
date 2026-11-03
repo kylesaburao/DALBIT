@@ -14,18 +14,18 @@
 --     candidate changes behind the head; the renderer moves by the wrapped difference (Aim.wrapAngle), and every rate
 --     here is measured that way. An unreachable target gives pan and tilt nil with reason Unreachable, never a
 --     clamped pose (I12); another aim failure passes its own reason through;
---   - the rate check, on while scan.limitSpread is nil or true: at prepare, each zone's scan is measured at LEVELS
+--   - the rate check, an opt-in on while scan.limitSpread is true: at prepare, each zone's scan is measured at LEVELS
 --     spreads k / LEVELS, each over a GRID by GRID mesh of the two sine phases with the path's analytic velocity
 --     (PathRate.instantRates; samples inside PathRate.SINGULAR_COSINE's cone round the pan axis are skipped, so those
 --     passes are left to the renderer, and unreachable samples are skipped as aim reports them), and
---     keeps the worst share of the caps per level, made nondecreasing in the spread (the true worst share is: a
---     smaller spread's box lies inside a larger one's, and its velocities are smaller). Per frame the allowed spread
---     is the largest whose share (linear between levels) is at most speed, speed = speed share * the comfort motion
---     scale; the spread is min(wanted, allowed), and reason Downgraded means exactly that the allowed spread is below
---     the wanted one. During the alternate blend the allowed spread is the two zones' allowed spreads blended by w,
---     so the spread stays continuous; the blend's own travel between zones is left to the renderer's caps;
---   - scan.limitSpread false turns the rate check off: the spread is always the wanted spread, never Downgraded, and
---     the renderer's caps carry the whole path.
+--     keeps the worst share of the caps per level, made nondecreasing in the spread (PathRate.levelShares). Per frame
+--     the allowed spread is PathRate.allowedScale: the largest whose share (linear between levels) is at most speed,
+--     speed = speed share * the comfort motion scale; the spread is min(wanted, allowed), and reason Downgraded means
+--     exactly that the allowed spread is below the wanted one. During the alternate blend the allowed spread is the
+--     two zones' allowed spreads blended by w, so the spread stays continuous; the blend's own travel between zones
+--     is left to the renderer's caps;
+--   - scan.limitSpread nil or false (the default) leaves the rate check off: the spread is always the wanted spread,
+--     never Downgraded, and the renderer's caps (the fixture's limits times the speed share) carry the whole path.
 -- The energy (Energy.smoothed over energySmooth seconds) is computed once per frame by the caller.
 --
 -- API:
@@ -136,34 +136,14 @@ local function shareAt(fixture: Fixture, scan: ScanParams, zone: Zone, spread: n
 	return worst
 end
 
--- the zone's shares per spread level, nondecreasing; empty when the rate check is off
+-- the zone's shares per spread level (PathRate.levelShares); empty when the rate check is off
 local function sharesOf(fixture: Fixture, scan: ScanParams, zone: Zone?): { number }
-	local shares: { number } = {}
-	if zone == nil or scan.limitSpread == false then
-		return table.freeze(shares)
+	if zone == nil or scan.limitSpread ~= true then
+		return table.freeze({})
 	end
-	shares[1] = 0
-	for k = 1, BaselineScan.LEVELS do
-		shares[k + 1] = math.max(shares[k], shareAt(fixture, scan, zone, k / BaselineScan.LEVELS))
-	end
-	return table.freeze(shares)
-end
-
--- the largest spread up to wanted whose share is at most speed, linear between levels; wanted with no shares
-local function allowed(shares: { number }, wanted: number, speed: number): number
-	local levels = #shares - 1
-	if levels < 1 then
-		return wanted
-	end
-	for k = levels, 1, -1 do
-		local lo, hi = shares[k], shares[k + 1]
-		local s0 = (k - 1) / levels
-		if s0 < wanted and lo <= speed then
-			local top = if hi > lo then s0 + (math.min(speed, hi) - lo) / (hi - lo) / levels else k / levels
-			return math.min(wanted, top)
-		end
-	end
-	return 0
+	return PathRate.levelShares(BaselineScan.LEVELS, function(spread: number): number
+		return shareAt(fixture, scan, zone, spread)
+	end)
 end
 
 function BaselineScan.prepare(
@@ -222,9 +202,9 @@ function BaselineScan.appliedSpread(
 	local speed = BaselineScan.speedShare(scan, energy) * motionScale
 	local wanted = BaselineScan.spread(scan, energy)
 	local w = if prepared.alternate ~= nil then BaselineScan.alternateWeight(scan, time) else 0
-	local room = allowed(prepared.shares, wanted, speed)
+	local room = PathRate.allowedScale(prepared.shares, wanted, speed)
 	if w > SHARE_MIN then
-		room += (allowed(prepared.alternateShares, wanted, speed) - room) * w
+		room += (PathRate.allowedScale(prepared.alternateShares, wanted, speed) - room) * w
 	end
 	local spread = math.min(wanted, room)
 	return spread, spread < wanted
