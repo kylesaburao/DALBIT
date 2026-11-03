@@ -216,9 +216,9 @@ def dock(L):
     g = L.gallery["A"]
     side = PODIUM_SIDE["A"]
     t0 = g["width"] / 2 + L.WT
-    # the ramp's level foot: the hall's portal wall and the dock module's drain across it, part of the apron's run
-    flat = L.RWT + RAMP_DRAIN_W
-    depth = DOCK_D + APRON - flat
+    # the ramp's level foot is inside the hall: its portal wall, and the dock module's drain across the opening at the
+    # apron's back; the ramp's slope runs from its head to the portal's outer face
+    depth = DOCK_D + APRON - L.RWT
     near = [grow(box_poly(f), L.WT) for f in O["footings"]
             if abs(angle_gap(heading((0, 0), f["c"]), g["axis"])) < 30 and project(f["c"], g["o"], g["yaw"])[1] * side > 0]
     s_lo = max(max(project(p, g["o"], g["yaw"])[0] for p in poly) for poly in near) + L.WT
@@ -256,10 +256,10 @@ def dock(L):
                    lobby_c=at(c, door_yaw, deep / 2 + L.RWT + LOBBY / 2, 0))
     # the ramp
     rise = O["street"] - (H["L1"] - DOCK_H)
-    length = rise / RAMP_SLOPE + flat
+    length = rise / RAMP_SLOPE
     s_r = float(round(s_m))          # the hall's middle on a whole stud (s1's road runs on its axis)
-    foot = P(s_r, t0 + depth)
-    head = P(s_r, t0 + depth + length)
+    foot = P(s_r, t0 + depth + L.RWT)
+    head = P(s_r, t0 + depth + L.RWT + length)
     hall["omit"].append("v+")        # the ramp meets the hall square on that side: its portal
     ramp = dict(a=head, b=foot, width=RAMP_W, z_top=O["street"], z_bottom=H["L1"] - DOCK_H, drain_w=RAMP_DRAIN_W)
     ramp_poly = seg_poly(foot, head, RAMP_W)
@@ -271,7 +271,8 @@ def dock(L):
     L.solids.append(("Truck ramp", ramp_poly, H["L1"] - DOCK_H - SLAB_T, O["street"], "ramp"))
     L.heads.append(dict(name=RAMP_HEAD, owner="s1", poly=ramp_poly, z=O["street"], limit="plaza", walls_in=True))
     L.dock = dict(hall=hall, platform=platform, bays=bays, ramp=ramp)
-    L.sumps.append(dict(name="Dock sump", c=P(s_r, t0 + depth - SUMP["w"]), level="L1", w=SUMP["w"],
+    sump_c = P(s_r, t0 + depth - RAMP_DRAIN_W - SUMP["w"])     # in the apron, clear of the drain at its back
+    L.sumps.append(dict(name="Dock sump", c=sump_c, level="L1", w=SUMP["w"],
                         z0=H["L1"] - DOCK_H - FINISH_T - SLAB_T - SUMP["depth"], z1=H["L1"] - DOCK_H))
     L.arrivals.append(("dock", P(s_m, t0 + AISLE), "L1", "aisle"))
     L.targets.append(("goods lift door", front, "L1", "aisle"))
