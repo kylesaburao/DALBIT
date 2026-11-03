@@ -106,6 +106,7 @@ export type Reason =
 	| "missing_capability"
 	| "invalid_input"
 	| "unbound"
+	| "writer_conflict"
 local REASON: {
 	-- every aim branch is outside the fixture's limits
 	Unreachable: Reason,
@@ -123,6 +124,8 @@ local REASON: {
 	InvalidInput: Reason,
 	-- the fixture has no render handle bound
 	Unbound: Reason,
+	-- a channel already has a different final writer (I03)
+	WriterConflict: Reason,
 } =
 	{
 		Unreachable = "unreachable",
@@ -133,6 +136,7 @@ local REASON: {
 		MissingCapability = "missing_capability",
 		InvalidInput = "invalid_input",
 		Unbound = "unbound",
+		WriterConflict = "writer_conflict",
 	}
 ShowNames.Reason = table.freeze(REASON)
 
