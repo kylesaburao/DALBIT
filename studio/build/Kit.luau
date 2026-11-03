@@ -7255,6 +7255,35 @@ Kit.ClubLife.Show = table.freeze({
 	-- BASELINE's rate check (Show/BaselineScan's limitSpread): false keeps today's spread exactly, and ClubRig's caps
 	-- carry the path; the user is deciding
 	LimitSpread = false,
+	-- each room family's switch (brief 41 item 20, answer 16), by family: true hands the family to the show core's
+	-- generator through its ECLIPSE adapter, false is today's code at once. Blasts: the CO2 jets and confetti
+	-- (studio/club/client/RoomBlasts.luau, wired by ClubBlastsWire); off until the room's event generator, scene
+	-- source and flash guard are wired in, since with none the wire runs today's peaks anyway
+	Families = table.freeze({ Blasts = false }),
+	-- each scene's room rows by Show/ShowNames.SceneId field name (brief 41 items 19 and 20), from the catalogue
+	-- (docs/detail-notes/show-control/archive/docs/12): events is when each event family may fire, as Show/RoomNames
+	-- EventPermission values (never, a selected peak only, or every event peak). BASELINE has no row: its phrases run
+	-- today's code (answer 19)
+	Rooms = table.freeze({
+		Rest = table.freeze({ events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }) }),
+		Nocturne = table.freeze({ events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }) }),
+		Orbit = table.freeze({ events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }) }),
+		Tidal = table.freeze({ events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }) }),
+		Hypnosis = table.freeze({ events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }) }),
+		Machine = table.freeze({ events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }) }),
+		Hammer = table.freeze({ events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }) }),
+		Fracture = table.freeze({ events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }) }),
+		Convergence = table.freeze({ events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }) }),
+		Void = table.freeze({ events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }) }),
+		Bloom = table.freeze({ events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }) }),
+		Ignition = table.freeze({ events = table.freeze({ jets = "selected_peak", confetti = "off", sparks = "off" }) }),
+		Supernova = table.freeze({
+			events = table.freeze({ jets = "selected_peak", confetti = "event_peak", sparks = "selected_peak" }),
+		}),
+		Afterglow = table.freeze({ events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }) }),
+		Counterpoint = table.freeze({ events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }) }),
+		Finale = table.freeze({ events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }) }),
+	}),
 })
 for name, energy in Kit.ClubLife.Show.Energy do
 	assert(energy >= 0 and energy <= 1, "Kit.ClubLife.Show.Energy." .. name .. ": not 0..1")
