@@ -20,13 +20,14 @@ None set. Ask the user.
   registration (31532378). Since then only additive files nothing live reads: Kit.ShowCrowd + VenueCrowdRules
   (91586fc9), VenueNames (aba540f6), the doubled machine lock (ef2e6da0, `SLOTS_PER_CORE = 2`, the user's "builder
   lock limit 2x" = the luau checker pool, 32 slots here).
+- **FALL_Z (b3's 49d853f6, -2085)** rides the ClubRig turn via b1-41-full: the writer runs Build5o.settings and reads back FallenPartsDestroyHeight (director's call 2026-11-03; a revert would make b3-42 re-add it).
 - **Merge rule:** nothing else from brief 41 merges before the user's look-round yes; b1 lands the whole set through
   its integration branch, including b4-42-venue, b3-42-reg and d2's seoul-s3-kit, seoul-s3-mf/-manifest and
   seoul-s3-looks (the hanmadang entry must land with Kit.ShowVenues). b3-42 (lifts, sound zone, CityLights, STAFF
   rows, FALL_Z, Kit) is held for Seoul's MOONLIGHT turn.
 - **Rojo (all connected, moves by the four checks):** 34872 MOONLIGHT main + auto-pull; 34874 TestPlace (b1, 9dce09b1,
   next move = b1-41-cand); 34873 TestPlace2 (handed to d2 at the user's ask 2026-11-03, 23f8246b, HttpEnabled read false; the logging exception does not pass with it); 34875 TestPlace3 (handed to d2 by the user's ask 2026-11-03, e0ea379d, d2's only now);
-  34876 TestPlace4 (handed to d2 at the user's ask 2026-11-03, 006b9152); d2's only: 34877 TestPlace5 (s1, 81f6bd4a: seoul towers iteration 1 + s1 SeoulShow), 34878 TestPlace6 (s4, 5a91395b = b1a3e0fb + b3's 61e52998),
+  34876 TestPlace4 (handed to d2 at the user's ask 2026-11-03, 006b9152); d2's only: 34877 TestPlace5 (s1, 81f6bd4a: seoul towers iteration 1 + s1 SeoulShow), 34878 TestPlace6 (s2 for the tower-joint trials, by the user via d2; 5a91395b = b1a3e0fb + b3's 61e52998),
   34880 TestPlace8 (d2's s4, v2 lobbies/terraces/sky floors; worktree ../k-bbq-roblox-testplace8 made 2026-11-03 at main cabe4e5c, placeId 101926913549033, user connected); 34879 TestPlace7 (s2, 740377ab; worktree ../k-bbq-roblox-testplace7 made this session, placeId 111075347620240).
 - **Builders (message by id):**
   - b1 `a389c446c53e42e2f` (third b1, took over from b1.md at cfa05c57 after the second passed 400k; the old b1's implementers a6d2f054 (cand) and abf1e549 (full) report to it): b1-41-cand (room 666a94e1, nodata, wire-throw, forced scene reaching the room 1728bcfd) is
