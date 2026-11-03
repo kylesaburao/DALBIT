@@ -1837,8 +1837,9 @@ local LED_WHITE = color(1, 1, 1)
 local BUILT_BLUE = ColorSequence.new(color(0.1, 0.25, 1))
 local BUILT_LENS = RIG_ATTRS.LensB
 
--- RaveShow, its show's scene at every time the given one (nil: the plan's), so a run picks the room's scene
-local function sceneShow(scene: string?)
+-- RaveShow, its show's scene the given one (a scene, or a function of the song time; nil: the plan's), so a run picks
+-- the room's scene
+local function sceneShow(scene)
 	if scene == nil then
 		return RaveShow
 	end
@@ -1846,8 +1847,8 @@ local function sceneShow(scene: string?)
 		new = function(deps)
 			local built = RaveShow.new(deps)
 			if built.ok then
-				built.value.sceneAt = function()
-					return scene
+				built.value.sceneAt = function(_, t)
+					return if type(scene) == "function" then scene(t) else scene
 				end
 			end
 			return built
@@ -3283,6 +3284,44 @@ test("room: a scene with a row drives the lasers and the loop; at Club RaveRig a
 			end
 		end
 	end
+end)
+
+test("room: at Club a scene's turn to and from BASELINE moves the lasers between ClubRig and RaveRig, the cones held", function()
+	local function scene(t: number): string
+		return if t >= 6 and t < 14 then ShowNames.SceneId.Orbit else ShowNames.SceneId.Baseline
+	end
+	local opts = { track = TRACK_CLUB, kit = withShow({ Families = ROOM_ON }), scene = scene }
+	local w = world(opts)
+	run(w, "ClubRig", rigSrc)
+	run(w, "RaveRig", raveSrc)
+	log = {}
+	local bus, on, dropped = ClubRave.bus, false, 0
+	play(w, 0, ROOM_FRAMES, false, function()
+		if bus.active then
+			on = true
+		elseif on then
+			dropped += 1
+		end
+	end)
+	local lines = log
+	log = nil
+	truthy(on, "the cones never on the bus")
+	truthy(dropped == 0, "the cones dropped " .. dropped .. " frames at a scene's turn")
+	truthy(asked(lines, CLIENT.Rave_OwnAll), "Rave_OwnAll never asked")
+	local rave, clubAfter = 0, 0
+	for _, line in lines do
+		local f, who, target = string.match(line, "^(%d+) (%S+) ([^=]+)=")
+		if target ~= nil and string.find(target, "%.Lasers%..-%.Beam%.Enabled$") then
+			local t = tonumber(f) * DT
+			if who == "RaveRig" and t >= 6 and t < 14 then
+				rave += 1
+			elseif who == "ClubRig" and t >= 15 then
+				clubAfter += 1
+			end
+		end
+	end
+	truthy(rave > 0, "RaveRig never drove the lasers in the scene")
+	truthy(clubAfter > 0, "ClubRig's fan never back after the scene")
 end)
 
 -- fake frames for the seam: unit k's odd rays lit (ray 1 the accent's role, the rest base) at the middle of the tilt,

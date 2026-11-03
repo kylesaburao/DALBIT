@@ -162,6 +162,9 @@ local flashUntil = -math.huge
 local flashKey: number?, flashDrop: number? = nil, nil
 local flashing: number | false = false
 local washAccent: string? = nil
+-- the level of the last ask, and whether the scope asked last changed for the room alone (RaveRigRoom.scope)
+local askedLevel: string? = nil
+local roomTurn = false
 
 -- the cones' bus, and the heads' show core with Kit.ClubLife.Show.Heads on (RaveRigCones builds it once, here)
 local coneBus = RaveRigCones.new(warnOnce)
@@ -339,9 +342,12 @@ local function ask(
 	local scope = ClubRave.scope(ctx.level, params)
 	scope = if c ~= nil then RaveRigRoom.scope(room, c, ctx.level, scope, params, scene) else scope
 	if scope ~= asking then
+		-- the room's turn at Club (Rave_OwnLoop and Rave_OwnAll, the level kept): the cones hold while ClubRig answers
+		roomTurn = scope ~= nil and asking ~= nil and ctx.level == askedLevel
 		asking, asked = scope, 0
 		r:SetAttribute(params.Own, if scope ~= nil then scope else false)
 	end
+	askedLevel = ctx.level
 	asked += dt
 	local mode = ClubRave.drive(scope, r:GetAttribute(params.Yield), asked, params.HookWait, params)
 	-- what may stay this script's: the scope asked, while ClubRig answers it or the answer is awaited
@@ -399,9 +405,12 @@ local function onRender(dt: number)
 		end
 	end
 	if mode ~= ClubRave.DRIVE.OWN and mode ~= ClubRave.DRIVE.OVER then
-		cones(false)
+		if not (roomTurn and mode == ClubRave.DRIVE.WAIT) then
+			cones(false)
+		end
 		return
 	end
+	roomTurn = false
 	RaveRigBeat.moment(beat, ctx, params, pos, beatLen)
 	if accentDirty then
 		accents(c, params)
