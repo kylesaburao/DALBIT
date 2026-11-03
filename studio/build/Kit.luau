@@ -7518,14 +7518,17 @@ Kit.ClubLife.Show = table.freeze({
 	-- it back to today's code at once. Lasers: both laser units' beams (studio/club/client/RoomLights.luau); Loop: the
 	-- halo's two glow lines and the corona (glow parts and lights); the heads' scene plan picks the scene, so both need
 	-- Heads on. Haze: the haze and mist (studio/club/client/RoomHaze.luau), off until the venue session feeds it its
-	-- RoomShow (with it on and no room show, the drop's own puffs stand down while the live ClubRig ignores the field)
-	Families = table.freeze({ Lasers = true, Loop = true, Haze = false }),
+	-- RoomShow (with it on and no room show, the drop's own puffs stand down while the live ClubRig ignores the field).
+	-- Blasts: the CO2 jets and confetti (studio/club/client/RoomBlasts.luau, wired by ClubBlastsWire), off until the
+	-- room's event generator, scene source and flash guard are wired in, since with none the wire runs today's peaks
+	Families = table.freeze({ Lasers = true, Loop = true, Haze = false, Blasts = false }),
 	-- each scene's room rows by Show/ShowNames.SceneId field name, from the archive's catalogue (docs/12; b3's
 	-- studio/club/tests/show/fixtures/roomspecs.luau, as docs/detail-notes/show-control/tools/room_specs.py reads it),
 	-- the archive's strings (Show/RoomNames' values): laser and arch the lasers' and the loop's rows; atmosphere a
 	-- Show/RoomTypes.AtmosphereRow, its preset a Show/RoomNames.AtmospherePreset value, its multiplier the density on
-	-- the venue's calibration (Atmosphere below), responseSeconds its response target. BASELINE has none: it keeps
-	-- today's room and haze (brief 41 answer 19)
+	-- the venue's calibration (Atmosphere below), responseSeconds its response target; events when each event family
+	-- may fire (brief 41 items 19 and 20), as Show/RoomNames EventPermission values (never, a selected peak only, or
+	-- every event peak). BASELINE has none: its phrases keep today's room, haze and blasts (brief 41 answer 19)
 	Rooms = table.freeze({
 		Rest = table.freeze({
 			laser = table.freeze({
@@ -7536,6 +7539,7 @@ Kit.ClubLife.Show = table.freeze({
 			}),
 			arch = table.freeze({ field = "breathing_halo", intensity = 0.15, periodBeats = 64 }),
 			atmosphere = table.freeze({ preset = "clear", multiplier = 0.5, responseSeconds = 8 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
 		}),
 		Nocturne = table.freeze({
 			laser = table.freeze({
@@ -7546,6 +7550,7 @@ Kit.ClubLife.Show = table.freeze({
 			}),
 			arch = table.freeze({ field = "lunar_drift", intensity = 0.22, periodBeats = 64 }),
 			atmosphere = table.freeze({ preset = "velvet", multiplier = 0.8, responseSeconds = 12 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
 		}),
 		Orbit = table.freeze({
 			laser = table.freeze({
@@ -7556,6 +7561,7 @@ Kit.ClubLife.Show = table.freeze({
 			}),
 			arch = table.freeze({ field = "counter_rotation", intensity = 0.4, periodBeats = 32 }),
 			atmosphere = table.freeze({ preset = "veil", multiplier = 0.95, responseSeconds = 8 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
 		}),
 		Tidal = table.freeze({
 			laser = table.freeze({
@@ -7566,6 +7572,7 @@ Kit.ClubLife.Show = table.freeze({
 			}),
 			arch = table.freeze({ field = "aurora", intensity = 0.45, periodBeats = 32 }),
 			atmosphere = table.freeze({ preset = "velvet", multiplier = 1, responseSeconds = 10 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
 		}),
 		Hypnosis = table.freeze({
 			laser = table.freeze({
@@ -7576,11 +7583,13 @@ Kit.ClubLife.Show = table.freeze({
 			}),
 			arch = table.freeze({ field = "counter_rotation", intensity = 0.4, periodBeats = 16 }),
 			atmosphere = table.freeze({ preset = "veil", multiplier = 0.95, responseSeconds = 8 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
 		}),
 		Machine = table.freeze({
 			laser = table.freeze({ look = "lattice", relationship = "inverted", periodBeats = 8, activeShare = 0.45 }),
 			arch = table.freeze({ field = "clockwork", intensity = 0.55, periodBeats = 8 }),
 			atmosphere = table.freeze({ preset = "veil", multiplier = 1, responseSeconds = 6 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
 		}),
 		Hammer = table.freeze({
 			laser = table.freeze({
@@ -7591,6 +7600,7 @@ Kit.ClubLife.Show = table.freeze({
 			}),
 			arch = table.freeze({ field = "alternate", intensity = 0.6, periodBeats = 8 }),
 			atmosphere = table.freeze({ preset = "veil", multiplier = 1, responseSeconds = 6 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
 		}),
 		Fracture = table.freeze({
 			laser = table.freeze({
@@ -7601,6 +7611,7 @@ Kit.ClubLife.Show = table.freeze({
 			}),
 			arch = table.freeze({ field = "broken_orbit", intensity = 0.5, periodBeats = 8 }),
 			atmosphere = table.freeze({ preset = "pulse_clouds", multiplier = 0.95, responseSeconds = 7 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
 		}),
 		Convergence = table.freeze({
 			laser = table.freeze({
@@ -7611,6 +7622,7 @@ Kit.ClubLife.Show = table.freeze({
 			}),
 			arch = table.freeze({ field = "barfill", intensity = 0.65, periodBeats = 16 }),
 			atmosphere = table.freeze({ preset = "pressure", multiplier = 1.15, responseSeconds = 10 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
 		}),
 		Void = table.freeze({
 			laser = table.freeze({
@@ -7621,6 +7633,7 @@ Kit.ClubLife.Show = table.freeze({
 			}),
 			arch = table.freeze({ field = "eclipse", intensity = 0.08, periodBeats = 16 }),
 			atmosphere = table.freeze({ preset = "residual", multiplier = 1, responseSeconds = 12 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
 		}),
 		Bloom = table.freeze({
 			laser = table.freeze({
@@ -7631,16 +7644,19 @@ Kit.ClubLife.Show = table.freeze({
 			}),
 			arch = table.freeze({ field = "radial_ripple", intensity = 0.8, periodBeats = 16 }),
 			atmosphere = table.freeze({ preset = "veil", multiplier = 1.1, responseSeconds = 8 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
 		}),
 		Ignition = table.freeze({
 			laser = table.freeze({ look = "fan", relationship = "mirrored", periodBeats = 4, activeShare = 0.65 }),
 			arch = table.freeze({ field = "concentric_impact", intensity = 0.9, periodBeats = 4 }),
 			atmosphere = table.freeze({ preset = "impact_plume", multiplier = 1.1, responseSeconds = 6 }),
+			events = table.freeze({ jets = "selected_peak", confetti = "off", sparks = "off" }),
 		}),
 		Supernova = table.freeze({
 			laser = table.freeze({ look = "tunnel", relationship = "mirrored", periodBeats = 8, activeShare = 0.75 }),
 			arch = table.freeze({ field = "concentric_impact", intensity = 1, periodBeats = 4 }),
 			atmosphere = table.freeze({ preset = "impact_plume", multiplier = 1.15, responseSeconds = 8 }),
+			events = table.freeze({ jets = "selected_peak", confetti = "event_peak", sparks = "selected_peak" }),
 		}),
 		Afterglow = table.freeze({
 			laser = table.freeze({
@@ -7651,6 +7667,7 @@ Kit.ClubLife.Show = table.freeze({
 			}),
 			arch = table.freeze({ field = "falling_embers", intensity = 0.35, periodBeats = 32 }),
 			atmosphere = table.freeze({ preset = "residual", multiplier = 0.9, responseSeconds = 12 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
 		}),
 		Counterpoint = table.freeze({
 			laser = table.freeze({
@@ -7661,6 +7678,7 @@ Kit.ClubLife.Show = table.freeze({
 			}),
 			arch = table.freeze({ field = "phase_lock", intensity = 0.4, periodBeats = 32 }),
 			atmosphere = table.freeze({ preset = "veil", multiplier = 0.95, responseSeconds = 8 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
 		}),
 		Finale = table.freeze({
 			laser = table.freeze({
@@ -7671,6 +7689,7 @@ Kit.ClubLife.Show = table.freeze({
 			}),
 			arch = table.freeze({ field = "hold_release", intensity = 0.5, periodBeats = 32 }),
 			atmosphere = table.freeze({ preset = "fade_out", multiplier = 0.7, responseSeconds = 14 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
 		}),
 	}),
 	-- the lasers' tuning for Show/Lasers (Show/RoomTypes.LaserParams gives each field and its range): ECLIPSE's first
