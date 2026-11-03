@@ -1,8 +1,8 @@
 -- The loudness and band logger (docs/ops/adding-music.md, "Log it"; the method is cues.md's "How it was measured").
 -- Run in TestPlace2 during Play with execute_luau, datamodel Client, after log_relay.server.luau has returned
 -- "true 200". KEYS lists the Kit.Sound.Assets keys to log (one key re-logs that track on its own). Empty, it logs every
--- track ECLIPSE plays (its Kit.Sound.Playlists list, then its Kit.Sound.Party list, from the relay's Eclipse attribute)
--- that has no analysis yet in Show/TrackData (ReplicatedStorage.DalbitClub.Show.TrackData at TestPlace2's commit); when
+-- show venue's track (ECLIPSE's Kit.Sound.Playlists and Kit.Sound.Party lists first, then each other venue's club and
+-- hard sets, each key once, from the relay's Listed attribute: VenueLists' order) that has no analysis yet in Show/TrackData (ReplicatedStorage.DalbitClub.Show.TrackData at TestPlace2's commit); when
 -- every one has data it logs nothing and prints "nothing to log".
 -- Each key's asset id and volume come from Kit through the relay's attributes (the analyzer reads the level after the
 -- player's Volume, so it must be the track's own); every key is checked before the first track plays.
@@ -62,7 +62,7 @@ local ROW = "%.3f,%.4f,%.4f,%.4f,%.4f,%.4f,%.3f\n"
 local ROW_NO_BANDS = "%.3f,%.4f,%.4f,,,,%.3f\n" -- an empty spectrum: the band fields stay empty
 -- the relay's names (log_relay.server.luau)
 local RELAY_NAME = "CueRelay"
-local ECLIPSE_ATTRIBUTE = "Eclipse"
+local LISTED_ATTRIBUTE = "Listed"
 local ASSET_PREFIX = "Asset_"
 local VOLUME_PREFIX = "Volume_"
 local FILE_SUFFIX = ".csv" -- recv.py writes each post to the file its URL names
@@ -77,7 +77,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local relay = ReplicatedStorage:WaitForChild(RELAY_NAME, 5) :: RemoteEvent
 assert(relay ~= nil, "no CueRelay: run log_relay.server.luau first")
--- the keys ECLIPSE plays that have no analysis in Show/TrackData
+-- the show venues' keys that have no analysis in Show/TrackData
 local function unlogged(): { string }
 	local at: Instance? = ReplicatedStorage
 	for _, name in TRACK_DATA_PATH do
@@ -89,7 +89,7 @@ local function unlogged(): { string }
 	)
 	local data = require(at) :: { [string]: unknown }
 	local keys = {}
-	for _, key in string.split(relay:GetAttribute(ECLIPSE_ATTRIBUTE) :: string, ",") do
+	for _, key in string.split(relay:GetAttribute(LISTED_ATTRIBUTE) :: string, ",") do
 		if data[key] == nil then
 			table.insert(keys, key)
 		end
