@@ -55,6 +55,7 @@ SkyNames.Module = table.freeze({
 	SkyNames = "SkyNames",
 	SkyRead = "SkyRead",
 	SkyLit = "SkyLit",
+	CityRoots = "CityRoots",
 	RainLevel = "RainLevel",
 	Interior = "Interior",
 	NightCount = "NightCount",
