@@ -46,7 +46,6 @@
 --   RoomEvents.byId(events: { RoomEvent }) -> { [string]: RoomEvent }
 --       a frozen map from each event's id to the event, so a fired ShowEvent finds its RoomEvent; ids are unique in a
 --       compiled list (EventCursor.new fails on a repeat), and a repeated id keeps its first event
---   RoomEvents.Sequence: the EventSequence names (LeftRight, Mirrored, AllAtOnce)
 --   RoomEvents.FAMILIES: the event-row families in compile order
 -- Pure Luau: no Roblox API, no Kit, no venue names; no module-level mutable state (only frozen constants), so two
 -- venues' compiles share nothing; every value is passed in and everything compile builds is in what it returns.
@@ -85,11 +84,7 @@ export type CompileInput = {
 -- a permitted peak and the cue it lies in
 type Candidate = { peak: PeakMark, cue: EventCue, key: string }
 
-local SEQUENCE: { LeftRight: EventSequence, Mirrored: EventSequence, AllAtOnce: EventSequence } = {
-	LeftRight = "left_right",
-	Mirrored = "mirrored",
-	AllAtOnce = "all_at_once",
-}
+local SEQUENCE = RoomNames.EventSequence
 
 local FAMILIES: { EventFamily } =
 	{ RoomNames.EventFamily.Jets, RoomNames.EventFamily.Confetti, RoomNames.EventFamily.Sparks }
@@ -100,7 +95,6 @@ local ID_SEPARATOR = ":"
 local BEAT_KEY_FORMAT = "%.6f"
 
 local RoomEvents = {}
-RoomEvents.Sequence = table.freeze(SEQUENCE)
 RoomEvents.FAMILIES = table.freeze(FAMILIES)
 
 local function invalid<T>(): Outcome<T>

@@ -3,11 +3,11 @@
 -- its span in song seconds and its scene's room row, once per track, then finds the cue at a song time and fills the
 -- frame's RoomContext in place. Pure Luau: no Roblox API, no Kit and no venue names; values passed in.
 --
---   RoomCue.new(score: ShowScore, map: BeatMap, rows: { [string]: RoomRow }) -> Outcome<RoomCues>
+--   RoomCue.new(score: ShowScore, map: BeatMap, rows: { [SceneId]: RoomRow }) -> Outcome<RoomCues>
 --       one RoomCueEntry per score cue, in order: its beats [startBeat, endBeat), the song seconds of both edges
 --       (BeatMap.timeAt, so a beat outside the map holds at its endpoint), its scene, variation and row. The row is
 --       nil for a BASELINE cue (the venue's own look) and for a scene rows has no entry; each such scene other than
---       BASELINE is listed once in missing, for the adapter to warn about. rows is keyed by scene preset id. Fails
+--       BASELINE is listed once in missing, for the adapter to warn about. Fails
 --       with Reason.InvalidInput for a score with no cues, a non-finite beat, a cue whose end isn't after its start,
 --       or a cue that starts before the previous one ends. The result and its arrays are frozen.
 --   RoomCue.find(cues: RoomCues, songTime: number) -> number
@@ -41,7 +41,7 @@ local function invalid(): Outcome<RoomCues>
 end
 
 -- the cue's entry, or nil when its beats are non-finite or out of order
-local function entryOf(cue: ScoreCue, map: BeatMap.BeatMap, rows: { [string]: RoomRow }): RoomCueEntry?
+local function entryOf(cue: ScoreCue, map: BeatMap.BeatMap, rows: { [SceneId]: RoomRow }): RoomCueEntry?
 	if not BeatMap.isFinite(cue.startBeat) or not BeatMap.isFinite(cue.endBeat) or cue.endBeat <= cue.startBeat then
 		return nil
 	end
@@ -66,7 +66,7 @@ local function entryOf(cue: ScoreCue, map: BeatMap.BeatMap, rows: { [string]: Ro
 	})
 end
 
-function RoomCue.new(score: ShowScore, map: BeatMap.BeatMap, rows: { [string]: RoomRow }): Outcome<RoomCues>
+function RoomCue.new(score: ShowScore, map: BeatMap.BeatMap, rows: { [SceneId]: RoomRow }): Outcome<RoomCues>
 	if #score.cues == 0 then
 		return invalid()
 	end

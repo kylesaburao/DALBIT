@@ -33,7 +33,7 @@
 --   allowedAt(plan, family: RoomFamily, time: number, tolerance: number) -> boolean: an accepted onset of that
 --     family lies in [time - tolerance, time + tolerance]; false for a non-finite time. A binary search: it allocates
 --     nothing, so it is safe per frame;
---   gate(plan, family: RoomFamily, tolerance: number) -> (time: number) -> boolean: allowedAt for one family and
+--   gate(plan, family: RoomFamily, tolerance: number) -> RoomTypes.FlashGate: allowedAt for one family and
 --     tolerance, a closure built once per family for the family's evaluate gate argument; it allocates nothing per
 --     call;
 --   count(plan, from: number, to: number) -> number: the accepted cluster starts in (from, to], for tests and
@@ -50,6 +50,7 @@ type FlashRequest = RoomTypes.FlashRequest
 type FlashParams = RoomTypes.FlashParams
 type FlashPlan = RoomTypes.FlashPlan
 type RoomFamily = RoomTypes.RoomFamily
+type FlashGate = RoomTypes.FlashGate
 type Outcome<T> = ShowTypes.Outcome<T>
 
 -- one cluster of requests: its start time, rank, priority, first member's id and its members
@@ -227,7 +228,7 @@ function FlashGuard.allowedAt(plan: FlashPlan, family: RoomFamily, time: number,
 	return k >= 1 and times[k] >= time - tolerance
 end
 
-function FlashGuard.gate(plan: FlashPlan, family: RoomFamily, tolerance: number): (time: number) -> boolean
+function FlashGuard.gate(plan: FlashPlan, family: RoomFamily, tolerance: number): FlashGate
 	return function(time: number): boolean
 		return FlashGuard.allowedAt(plan, family, time, tolerance)
 	end
