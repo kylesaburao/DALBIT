@@ -6,10 +6,11 @@
 -- every one has data it logs nothing and prints "nothing to log".
 -- Each key's asset id and volume come from Kit through the relay's attributes (the analyzer reads the level after the
 -- player's Volume, so it must be the track's own); every key is checked before the first track plays.
--- The tracks run in groups of GROUP_SIZE, in KEYS order, three at a time and never all ten (the user, 2026-11-02:
--- ten at once overloaded Studio and lost posts). A group's tracks play together; the next group starts only after
--- every track of this one has ended, the relay has answered every batch of its rows, and its instances are destroyed,
--- so at most GROUP_SIZE AudioPlayers, AudioAnalyzers and Wires exist at a time.
+-- The tracks run in groups of GROUP_SIZE, in KEYS order, three at a time and never more, however many are listed, the
+-- last group with the rest (the user, 2026-11-02: ten at once overloaded Studio and lost posts). A group's tracks play
+-- together; the next group starts only after every track of this one has ended, the relay has answered every batch of
+-- its rows, and its instances are destroyed, so at most GROUP_SIZE AudioPlayers, AudioAnalyzers and Wires exist at a
+-- time.
 -- Each track gets an AudioPlayer wired to an AudioAnalyzer and to nothing else: no AudioDeviceOutput, so nothing is
 -- heard, yet the analyzer reads the full level (a Volume of 0 would read 0). The analyzer's spectrum is on, at the
 -- largest WindowSize so the bass band spans several bins (GetSpectrum is empty on the server and while the spectrum
