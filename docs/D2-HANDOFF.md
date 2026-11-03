@@ -40,7 +40,8 @@ changes HttpEnabled, never saves. Every Play run is a new Sonnet `playtest`.
 finishing are in their area files; the next director checks each (ancestor, DR-empty, no project.json) and asks the
 main director to move the place.
 - TestPlace2: b3's below-street lift Play PASSED (every stop, both ways). The user's "-0" on StageLift's display is b3's
-  offline fix, landing with b3-42; the user wants no recheck Play. The PODIUM landings sit 0.5 above the district
+  offline fix: b3-42-tp2 9ba186e4 is the next base for TestPlace2, and b3-42 00e2cfd1 is held for Seoul's turn; the
+  user wants no recheck Play. The PODIUM landings sit 0.5 above the district
   Ground (s5 makes them flush in its v2 re-layout).
 - TestPlace3: v2 trial 1 (shells) built with captures in s4's worktree
   (`../k-bbq-roblox-seoul-s4-v2/docs/seoul-v2-captures/`, local); trial 2 (12 lines) built, all 12 runs tagged right.
