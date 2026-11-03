@@ -21,7 +21,7 @@ None set. Ask the user.
   (91586fc9), VenueNames (aba540f6), the doubled machine lock (ef2e6da0, `SLOTS_PER_CORE = 2`, the user's "builder
   lock limit 2x" = the luau checker pool, 32 slots here).
 - **FALL_Z (b3's 49d853f6, -2085)** rides the ClubRig turn via b1-41-full: the writer runs Build5o.settings and reads back FallenPartsDestroyHeight (director's call 2026-11-03; a revert would make b3-42 re-add it).
-- **Brief 41 LANDED (2026-11-03):** the look round approved (answer 26); b1-41-full 53a9b038 merged to main at b954bcd0; ClubRig MOONLIGHT turn done by b2's writer (trial diff empty, rows = building.sums, Rig ShowVenue/ShowRig checked, FALL_Z -2085 read back, locks and joints PASS, backup deleted). The user to save. Open: b1's direct rave.sh on full (running when merged); the close-out list below.
+- **Brief 41 LANDED (2026-11-03):** the look round approved (answer 26); b1-41-full 53a9b038 merged to main at b954bcd0; ClubRig MOONLIGHT turn done by b2's writer (trial diff empty, rows = building.sums, Rig ShowVenue/ShowRig checked, FALL_Z -2085 read back, locks and joints PASS, backup deleted). Saved by the user. Open: b1's direct rave.sh on full (running when merged); the close-out list below.
 - **Merge rule:** nothing else from brief 41 merges before the user's look-round yes; b1 lands the whole set through
   its integration branch, including b4-42-venue, b3-42-reg and d2's seoul-s3-kit, seoul-s3-mf/-manifest and
   seoul-s3-looks (the hanmadang entry must land with Kit.ShowVenues). b3-42 (lifts, sound zone, CityLights, STAFF
