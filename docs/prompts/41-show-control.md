@@ -256,7 +256,9 @@ never run code from inside it.
 - Palette and Lighting are frozen: ask the director before any colour change. Today's cone choices
   (`Kit.ClubLife` Cones `Aim = false`, `Mirror = false`) stay.
 - No deletes or renames of mapped files. To retire code, stop requiring it.
-- Never change `HttpEnabled` (only the user does, in TestPlace2); never load code over HTTP.
+- `HttpEnabled`: the playtest running the band logger in TestPlace2 may turn it on for that run and must turn it off
+  before its report (the user, 2026-11-02: "Permit the agent to turn on/off HTTP"). Nobody changes it anywhere
+  else, and nothing loads code over HTTP.
 - The code-quality gate holds; no gate tampering of any kind (CLAUDE.md).
 - No FPS or frame-time checks. Play only where it adds value, each run on a new `playtest` subagent. No captures
   unless the director asks.

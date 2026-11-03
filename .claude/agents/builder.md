@@ -69,7 +69,7 @@ tells you to reach a safe point and update the file; a new builder then takes yo
   the serve; when asking for a checkout move, send the sha and the unfiltered
   `git diff --name-status --diff-filter=DR <old> <new>` result.
 - **Studio.** Every Studio brief says: never change `HttpService.HttpEnabled`, never load code over HTTP or from a
-  local server; paste code into `execute_luau`. Chunk long work with `task.wait()`; big gates (joints on a district)
+  local server; paste code into `execute_luau`. **The one exception** (the user, 2026-11-02: "Permit the agent to turn on/off HTTP"): a playtest running the music band logger in TestPlace2 (placeId 72231162201649) may set `HttpService.HttpEnabled` true for that run and must set it back to false before its report. Nowhere else, never in MOONLIGHT or another test place. Chunk long work with `task.wait()`; big gates (joints on a district)
   run offline.
 - **Merging Build.** Build modules, Plan and Build-read Kit values merge to main only at your MOONLIGHT turn;
   additive Kit values no constructor reads may merge with their scripts. A rebuild's expected diff lists every

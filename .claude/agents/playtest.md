@@ -18,7 +18,7 @@ Client data models).
   (placeId 104997607967276) only if the brief says this is a turn's one smoke check.
 - Run only the checklist's items. Don't add checks or fixes of your own.
 - Never change `HttpService.HttpEnabled`, and never load code over HTTP or from a local server. Paste code into
-  `execute_luau`.
+  `execute_luau`. **The one exception** (the user, 2026-11-02: "Permit the agent to turn on/off HTTP"): a playtest running the music band logger in TestPlace2 (placeId 72231162201649) may set `HttpService.HttpEnabled` true for that run and must set it back to false before its report. Nowhere else, never in MOONLIGHT or another test place.
 
 **During the run**
 - Every `execute_luau` call stays short, a few seconds at most. Never put a long `task.wait` inside a call.
