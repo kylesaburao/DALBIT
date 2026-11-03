@@ -6,8 +6,10 @@ structural flags on structure only, finishes from the Finish table only, the ris
 its own. The climb, on the mock and on each real compound: the climbing line's box (the ladder's width by
 CLIMB_ROOM inward from its inner face, from the plinth top to the cap's top) meets no collidable part but the ladder's
 own, the rungs stand at the archive's pitch up to the cap's top, and the stiles stand LADDER_HANDHOLD above it. The
-riser guard: every open side of the well but the hatch's is guarded, the hatch's side is clear, and the guard meets
-neither the fence, the gate nor the climbing line. Parts are read through RowWriter.part and corners, the Meta, Models
+riser well (answer 108): the access side (the riser box's -u wall) faces the pad's centre and stays clear, every
+other side is closed (fence, plinth edge, the propped hatch, or a guard and the cabinets beside it), and the guard
+stands the house guard height with nothing across below its top rail, clear of the fence, the gate, the cabinets and
+the climbing line. Parts are read through RowWriter.part and corners, the Meta, Models
 and Gates rows as the writer was given them (tables()' encoding is the builder's). Prints each failure and one DONE
 line; exits nonzero on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_production_compounds_test.py
@@ -35,10 +37,13 @@ PYLON_HALF = 5.0              # the mock pylon's columns stand at (+-PYLON_HALF,
 HORIZONTAL_W = 0.73           # its horizontals' section
 LADDER_V = -PYLON_HALF + HORIZONTAL_W / 2  # the ladder's line: on the inner face of the -v face's horizontals, as the
 #                                           archive's ladders stand
-RISER = ((0.0, 12.135), (5.67, 6.33))  # the mock riser well's centre and size (u, v): against the +v fence's inner face
+RISER = ((0.0, 12.135), (6.33, 5.67))  # the mock riser well's centre (u, v) and its own size (x, y): turned a quarter
+#                                       from the plinth so its +x points out of the +v face, against the +v fence's
+#                                       inner face, as riser_boxes turns each riser to its route face's normal
 ROUND_TOL = 2e-3              # two of the real table's thousandth roundings: its rung heights' scatter
 GUARD_ROOM = spc.KICK[0] + spc.GUARD_POST[0]  # the strip outside a well side where its guard (or the fence) stands
 HOUSE_ROLES = ("ladder_rung", "ladder_stile")  # the house parts the ladder's extension adds
+QUARTER = 90.0                # degrees: a quarter turn
 END_GAP = 1.0                 # the most a guarded well side may stay open at an end (where the guard stops short of the
 #                               fence): half an R15's 2-stud width, too narrow to walk into the well
 FINISH = dict(concrete=("Palette", "Concrete"), structural=("Palette", "Fin"), steel_light=("Palette", "Stainless"),
@@ -120,7 +125,7 @@ def mock_compound():
         cabinets.append(b)
     hinge = at(GAP[0], -FENCE[1], PLINTH_TOP)
     riser = box("service_riser", 1, (RISER[0][0], RISER[0][1], -20), (RISER[1][0], RISER[1][1], 40),
-                prefix="house.production")
+                yaw_off=QUARTER, prefix="house.production")
     riser.update(Index=1, SourceObjectId="basement.production_shaft.001")
     return dict(
         Index=1, Id="production.compound_plinth.001", Centre=at(0, 0, 0.4), Yaw=MOCK_YAW, Azimuth=-4.0,
@@ -360,13 +365,19 @@ def test_openings(prod, t):
         check("%s leaves the riser well open" % key, not any(overlaps(local_aabb(r, c[key]), hole) for r in own))
     hatch = [r for r in parts if meta_of(t, r)[ME["sourceId"]] == spc.HATCH_ID % c["Index"]]
     hole = local_aabb(riser_row, c["Plinth"])
-    check("the riser hatch stands propped open beside the well",
-          len(hatch) > 0 and not any(overlaps(local_aabb(r, c["Plinth"]), hole) for r in hatch))
     plate = [r for r in hatch if meta_of(t, r)[ME["component"]] == "riser_hatch"]
     check("the hatch plate stands up", len(plate) == 1 and plate[0][P["sz"]] > plate[0][P["sy"]])
+    _, hatch_side = access_hatch(c)
+    # inside the opening, its back on the edge or, where the fence closes the side, on the posts' feet
+    band = strip(hatch_side, -spc.HATCH_T - spc.FENCE_FOOT[0] - TOL)
+    check("the hatch plate stands over its hatch side's edge", len(plate) == 1
+          and all(b[0] >= band[0] - TOL and b[1] <= band[1] + TOL and b[2] >= band[2] - TOL and b[3] <= band[3] + TOL
+                  for b in [local_aabb(plate[0], c["Plinth"])]))
     lip = [r for r in hatch if meta_of(t, r)[ME["component"]] == "riser_hatch.kick"]
-    check("a kick-plate lip on each side of the opening", len(lip) == 4
-          and all(sr.FLAG_DECOR not in r[P["flags"]] for r in lip))
+    # the mock's hatch side lies on the +v fence, which closes it, and its access side takes none: two lips
+    check("a kick-plate lip on each side of the opening but the access side and the fence's", len(lip) == 2
+          and all(sr.FLAG_DECOR not in r[P["flags"]] for r in lip)
+          and not any(overlaps(local_aabb(r, c["Plinth"]), hole) for r in lip), "%d" % len(lip))
     for deck in c["Pylon"]["Platforms"] + [c["Pylon"]["Cap"]]:
         role = spc._component(deck["Id"])[1]
         pieces = [r for r in parts if meta_of(t, r)[ME["sourceId"]] == deck["Id"]
@@ -489,57 +500,96 @@ def strip(side, depth):
     return tuple(sorted((at, at + du * depth))) + (lo, hi)
 
 
+def access_hatch(c):
+    """The well's access side and hatch side (well_sides' entries): the riser box's ACCESS_SIDE u wall and the one
+    opposite, matched by their outward directions in the plinth's frame."""
+    d = math.radians(c["Riser"]["Yaw"] - c["Plinth"]["Yaw"])
+    plus = (math.cos(d), math.sin(d))  # the riser's own +u in the plinth's frame
+    sides = well_sides(c)
+
+    def facing(sign):
+        return max(sides, key=lambda s: sign * (s[1][0] * plus[0] + s[1][1] * plus[1]))
+    return facing(spc.ACCESS_SIDE), facing(-spc.ACCESS_SIDE)
+
+
+def covered(spans, lo, hi):
+    """Spans (a, b) cover [lo, hi] leaving no opening wider than END_GAP, at the ends or between them."""
+    reach = lo
+    for a, b in sorted(spans):
+        if a > reach + END_GAP:
+            return False
+        reach = max(reach, b)
+    return reach >= hi - END_GAP
+
+
+CABINET_ROLES = ("distribution_cabinet", "network_cabinet", "haze_cabinet")
+
+
 def test_well_guard(c, t, label):
-    """Each well side is closed by the fence, at the plinth's edge, the hatch's, or guarded; the hatch side clear; the
-    guard clear of the fence, the gate and the climbing line."""
+    """Answer 108: the access side (the riser box's -u wall) faces the pad's centre and stays clear of hatch and guard
+    over the well's width; every other side is closed, by the fence, the plinth's edge, the propped hatch (its side) or
+    a guard with any cabinet beside it; the guard stands the house guard height with nothing across below its top rail,
+    clear of the fence, the gate, the cabinets and the climbing line."""
     parts = own_parts(t, c)
     gid = spc.WELL_GUARD_ID % c["Index"]
     comp = lambda r: meta_of(t, r)[ME["component"]]  # noqa: E731
+    pl = c["Plinth"]
     guard = [r for r in parts if meta_of(t, r)[ME["sourceId"]] == gid]
     rails = [r for r in guard if comp(r) == spc._component(gid)[1]]
+    hatch = [r for r in parts if meta_of(t, r)[ME["sourceId"]] == spc.HATCH_ID % c["Index"]]
+    plate = [r for r in hatch if comp(r) == "riser_hatch"]
     fence = [r for r in parts if comp(r).split(spc.DETAIL_SEP)[0] == "fence_panel"]
-    plate = [r for r in parts if comp(r) == "riser_hatch"]
-    hu, hv = c["Plinth"]["S"][0] / 2, c["Plinth"]["S"][1] / 2
-    hatch_c = spc._to_local((c["Plinth"]["C"][0], c["Plinth"]["C"][1], c["Plinth"]["Yaw"]),
-                            (plate[0][P["cx"]], plate[0][P["cy"]])) if plate else None
-    guarded = 0
+    cabinets = [r for r in parts if comp(r).split(spc.DETAIL_SEP)[0] in CABINET_ROLES]
+    r = c["Riser"]
+    minus_u = (-math.cos(math.radians(r["Yaw"])), -math.sin(math.radians(r["Yaw"])))
+    toward = (pl["C"][0] - r["C"][0], pl["C"][1] - r["C"][1])
+    check("%s: the riser's -u wall faces the pad's centre" % label,
+          spc.ACCESS_SIDE == -1 and minus_u[0] * toward[0] + minus_u[1] * toward[1] > 0)
+    access, hatch_side = access_hatch(c)
+    near = strip(access, 2 * GUARD_ROOM)
+    hit = [comp(q) for q in guard + hatch if overlaps(local_aabb(q, pl), near)]
+    check("%s: the access side (%s) clear of hatch and guard over the well's width" % (label, access[0]),
+          len(hit) == 0, repr(sorted(set(hit))))
+    hu, hv = pl["S"][0] / 2, pl["S"][1] / 2
     for side in well_sides(c):
         name, (du, dv), at, (lo, hi) = side
-        room = strip(side, GUARD_ROOM)
-        if abs(abs(at) - (hv if du == 0 else hu)) <= TOL or any(
-                overlaps(local_aabb(r, c["Plinth"]), room) for r in fence):
-            continue  # at the plinth's edge or closed by the fence
-        near = strip(side, 2 * GUARD_ROOM)
-        if hatch_c is not None and near[0] <= hatch_c[0] <= near[1] and near[2] <= hatch_c[1] <= near[3]:
-            check("%s: the well's hatch side (%s) stays clear of the guard" % (label, name),
-                  not any(overlaps(local_aabb(r, c["Plinth"]), room) for r in guard))
+        if side == access:
             continue
-        cover = sorted((b[0], b[1]) if du == 0 else (b[2], b[3]) for b in
-                       (local_aabb(r, c["Plinth"]) for r in guard) if overlaps(b, room))
-        reach, ok = lo + END_GAP, True
-        for a, b in cover:
-            ok = ok and a <= reach + TOL
-            reach = max(reach, b)
-        guarded += 1
-        check("%s: the well's open side %s is guarded along its length" % (label, name),
-              len(cover) > 0 and ok and reach >= hi - END_GAP, repr(cover))
-    check("%s: the well has a guarded side" % label, guarded > 0)
-    leaf = [r for r in t[sr.KEY_PARTS] if meta_of(t, r)[ME["sourceId"]] == c["Gate"]["Id"]
-            and meta_of(t, r)[ME["placement"]] == spc.PLACEMENT % c["Index"]]
+        room = strip(side, GUARD_ROOM)
+        if abs(abs(at) - (hv if du == 0 else hu)) <= TOL or any(overlaps(local_aabb(q, pl), room) for q in fence):
+            continue  # at the plinth's edge or closed by the fence
+        if side == hatch_side:
+            spans = [local_aabb(q, pl) for q in plate if overlaps(local_aabb(q, pl), strip(side, -spc.HATCH_T))]
+            what = "the hatch"
+        else:
+            spans = [b for b in (local_aabb(q, pl) for q in guard + cabinets) if overlaps(b, room)]
+            what = "its guard and cabinets"
+        spans = [(b[0], b[1]) if du == 0 else (b[2], b[3]) for b in spans]
+        check("%s: the well's side %s closed by %s along its length" % (label, name, what),
+              len(spans) > 0 and covered(spans, lo, hi), repr(sorted(spans)))
+    leaf = [q for q in t[sr.KEY_PARTS] if meta_of(t, q)[ME["sourceId"]] == c["Gate"]["Id"]
+            and meta_of(t, q)[ME["placement"]] == spc.PLACEMENT % c["Index"]]
     box = climb_box(c)
-    hit = [comp(r) for r in guard if intersects(box, sr.corners(r))
-           or any(intersects(sr.corners(r), sr.corners(o)) for o in fence + leaf)]
-    check("%s: the riser guard clear of the fence, the gate and the climbing line" % label, len(hit) == 0,
+    hit = [comp(q) for q in guard if intersects(box, sr.corners(q))
+           or any(intersects(sr.corners(q), sr.corners(o)) for o in fence + leaf + cabinets)]
+    check("%s: the riser guard clear of the fence, the gate, the cabinets and the climbing line" % label,
+          len(hit) == 0, repr(sorted(set(hit))))
+    hit = [comp(q) for q in hatch if any(intersects(sr.corners(q), sr.corners(o)) for o in fence + leaf + cabinets)]
+    check("%s: the hatch and its lip clear of the fence, the gate and the cabinets" % label, len(hit) == 0,
           repr(sorted(set(hit))))
-    posts = [r for r in guard if comp(r) == "riser_guard.post"]
-    check("%s: the riser guard's posts structural, its rails not" % label,
-          len(posts) > 0 and all(sr.FLAG_STRUCTURAL in r[P["flags"]] for r in posts)
-          and all(sr.FLAG_STRUCTURAL not in r[P["flags"]] and sr.FLAG_DECOR not in r[P["flags"]]
-                  for r in guard if r not in posts))
-    tops = [max(q[2] for q in sr.corners(r)) for r in rails]
-    ptop = c["Plinth"]["C"][2] + c["Plinth"]["S"][2] / 2
-    check("%s: the riser guard stands WELL_GUARD_H" % label,
-          len(tops) > 0 and all(math.isclose(z - ptop, spc.WELL_GUARD_H, abs_tol=TOL) for z in tops))
+    posts = [q for q in guard if comp(q) == "riser_guard.post"]
+    check("%s: the riser guard's posts structural, its rails and bars not" % label,
+          len(posts) > 0 and all(sr.FLAG_STRUCTURAL in q[P["flags"]] for q in posts)
+          and all(sr.FLAG_STRUCTURAL not in q[P["flags"]] and sr.FLAG_DECOR not in q[P["flags"]]
+                  for q in guard if q not in posts))
+    ptop = pl["C"][2] + pl["S"][2] / 2
+    house_h = spc.context_plan.P["BALUSTRADE_H"]
+    tops = [max(q[2] for q in sr.corners(x)) for x in rails]
+    check("%s: the riser guard's top rail at the house guard height %.2f" % (label, house_h),
+          len(tops) > 0 and all(math.isclose(z - ptop, house_h, abs_tol=TOL) for z in tops))
+    flat = [comp(q) for q in guard if q not in rails and max(q[P["sx"]], q[P["sy"]]) >= q[P["sz"]]]
+    check("%s: nothing across the riser guard below its top rail (upright posts and bars only)" % label,
+          len(flat) == 0, repr(sorted(set(flat))))
 
 
 def test_real_data():
