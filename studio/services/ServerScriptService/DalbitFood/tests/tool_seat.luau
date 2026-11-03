@@ -6,8 +6,11 @@
 -- the food at the tips in front of the hand; every copy stays its rule's gap clear of the hand and the forearm; an
 -- upright one is pushed out no further than it must go; the left hand's grip is the right's reflected through the
 -- body's midline. The checks work in the character's frame (x right, y up, z back: the character faces -z) from the
--- hand's centre, with their own turn and box maths, not ToolGrip's. Kit comes in as source text with the stubs' host
--- (studio/npc/tests/kitload.luau loads it), Plan straight from studio/build. Run from the repo root:
+-- hand's centre, with their own turn and box maths, not ToolGrip's. With a grip attachment (the fist: block R15's, and a
+-- custom avatar whose hand and forearm boxes are far larger than its fist) an upright copy stands with the fist at its
+-- hold and its back its gap ahead, food has its utensil's foot at the fist, no box moves either, and the left is the
+-- right reflected; without one the seat is the box-clear one (ToolGrip.offset too). Kit comes in as source text with
+-- the stubs' host (studio/npc/tests/kitload.luau loads it), Plan straight from studio/build. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitFood/tests/tool_seat.luau \
 --       kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -294,6 +297,163 @@ test("the hold pose: an R15 hand only, and only with the hold's animation upload
 	check(not ToolGrip.posed(false, id), "R6's arm never takes the hold pose")
 	check(not ToolGrip.posed(true, 0), "an id not uploaded leaves the arm hanging")
 	check(not ToolGrip.posed(true, nil), "no id leaves the arm hanging")
+end)
+
+-- ---------------------------------------------------------------- the fist: a hand's grip attachment
+-- Roblox's block R15 hand with its RightGripAttachment's place (the hand's foot, centred), and a custom avatar whose
+-- hand and forearm boxes are far larger than its visible fist, the fist low and off the box's centre
+local FIST_BODIES = {
+	{ name = "block R15", hand = { 1, 0.3, 1 }, forearm = { 1, 1.05, 1 }, grip = { 0, -0.15, 0 } },
+	{ name = "custom avatar", hand = { 2.6, 2.2, 2.4 }, forearm = { 3, 3.4, 2.8 }, grip = { 0.25, -0.9, 0.3 } },
+}
+
+-- the copy placed from the fist, in the character's frame from the hand's centre; and the fist there
+local function placeFist(kind: string, item: ToolGrip.Item, body: any, grip: Grip, fist: Vec): (Placed, Vec)
+	local rule = T.Grip[kind]
+	local f = ToolGrip.seat(rule, item, { hand = body.hand, forearm = body.forearm, pose = grip.pose, grip = fist })
+	local hand = grip.hand
+	local inHand = { { f.right[1], f.up[1], f.back[1] }, { f.right[2], f.up[2], f.back[2] } }
+	table.insert(inHand, { f.right[3], f.up[3], f.back[3] })
+	local turn = times(hand, inHand)
+	local pivot = apply(hand, f.pos)
+	local box =
+		{ centre = plus(pivot, apply(turn, item.centre), 1), turn = turn, half = plus({ 0, 0, 0 }, item.size, 0.5) }
+	return { pivot = pivot, turn = turn, box = box, arm = {} }, apply(hand, fist)
+end
+
+-- the box's reach from its centre along the unit axis
+local function reach(box: Box, axis: Vec): number
+	local r = 0
+	for i = 1, 3 do
+		r += math.abs(dot(column(box.turn, i), axis)) * box.half[i]
+	end
+	return r
+end
+
+local function eachFist(fn: (kind: string, body: any, grip: Grip, label: string) -> ())
+	for kind in T.Grip do
+		for _, body in FIST_BODIES do
+			for _, grip in GRIPS do
+				fn(kind, body, grip, kind .. ", " .. body.name .. ", " .. grip.name)
+			end
+		end
+	end
+end
+
+test("with a grip attachment an upright copy stands at the fist: the fist at its hold, its back gap ahead", function()
+	eachFist(function(kind, body, grip, label)
+		if not ToolRules.isDrink(kind) then
+			return
+		end
+		local rule = T.Grip[kind]
+		local p, fist = placeFist(kind, VESSEL, body, grip, body.grip)
+		check(dot(column(p.turn, 2), UP) > 1 - TOL, label .. ": upright")
+		local rel = plus(p.box.centre, fist, -1)
+		local back = dot(rel, AHEAD) - reach(p.box, AHEAD)
+		check(math.abs(back - rule.gap) < TOL, string.format("%s: its back %.4f ahead of the fist", label, back))
+		local height = (0.5 - rule.hold) * VESSEL.size[2]
+		check(math.abs(dot(rel, UP) - height) < TOL, label .. ": the fist at its hold of the height")
+		check(math.abs(dot(rel, { 1, 0, 0 })) < TOL, label .. ": in line with the fist")
+	end)
+end)
+
+test("with a grip attachment food on its utensil has its foot at the fist, the food gap clear of it", function()
+	eachFist(function(kind, body, grip, label)
+		if ToolRules.isDrink(kind) then
+			return
+		end
+		local p, fist = placeFist(kind, FOOD, body, grip, body.grip)
+		local d = plus(p.pivot, fist, -1)
+		check(dot(d, d) < TOL, label .. ": the utensil's foot at the fist")
+		local forward = plus({ 0, 0, 0 }, column(p.turn, 3), -1)
+		check(dot(forward, AHEAD) > math.cos(math.rad(T.Grip[kind].pitch)) - TOL, label .. ": pointing ahead")
+		local near = dot(plus(p.box.centre, fist, -1), forward) - reach(p.box, forward)
+		check(near >= T.Grip[kind].gap - TOL, string.format("%s: the food %.4f from the fist", label, near))
+	end)
+end)
+
+test("with a grip attachment the hand's and forearm's boxes never move the copy", function()
+	for kind in T.Grip do
+		local item = itemFor(kind)
+		for _, grip in GRIPS do
+			local fist = FIST_BODIES[2].grip
+			local small = { hand = { 0.2, 0.2, 0.2 }, forearm = { 0.2, 0.2, 0.2 } }
+			local a = placeFist(kind, item, small, grip, fist)
+			local b = placeFist(kind, item, FIST_BODIES[2], grip, fist)
+			for i = 1, 3 do
+				check(math.abs(a.pivot[i] - b.pivot[i]) < TOL, kind .. ", " .. grip.name .. ": the same place " .. i)
+			end
+		end
+	end
+end)
+
+test("a custom avatar's big hand box: the copy at its fist, not pushed out as the box-clear seat is", function()
+	local body = FIST_BODIES[2]
+	for kind in T.Grip do
+		if ToolRules.isDrink(kind) then
+			for _, grip in GRIPS do
+				local label = kind .. ", " .. grip.name
+				local p, fist = placeFist(kind, VESSEL, body, grip, body.grip)
+				local boxed = place(kind, VESSEL, { name = body.name, hand = body.hand, forearm = body.forearm }, grip)
+				local fromFist = dot(plus(p.box.centre, fist, -1), AHEAD) - reach(p.box, AHEAD)
+				local boxedFromFist = dot(plus(boxed.box.centre, fist, -1), AHEAD) - reach(boxed.box, AHEAD)
+				check(math.abs(fromFist - T.Grip[kind].gap) < TOL, label .. ": its back gap from the fist")
+				-- the box-clear seat stands it off the box's front, over half a stud out into the air off this fist
+				check(
+					boxedFromFist > fromFist + 0.5,
+					string.format("%s: the box-clear seat %.3f out", label, boxedFromFist)
+				)
+			end
+		end
+	end
+end)
+
+test("without a grip attachment the seat is the box-clear one (the tests above with no grip)", function()
+	for kind in T.Grip do
+		for _, body in BODIES do
+			for _, grip in GRIPS do
+				local rule, item = T.Grip[kind], itemFor(kind)
+				local a = ToolGrip.seat(rule, item, { hand = body.hand, forearm = body.forearm, pose = grip.pose })
+				local b = ToolGrip.seat(
+					rule,
+					item,
+					{ hand = body.hand, forearm = body.forearm, pose = grip.pose, grip = nil }
+				)
+				for i = 1, 3 do
+					local same = a.pos[i] == b.pos[i] and a.right[i] == b.right[i]
+					check(same and a.up[i] == b.up[i] and a.back[i] == b.back[i], kind .. ", " .. body.name)
+				end
+			end
+		end
+	end
+end)
+
+test("the left hand's fist grip is the right's reflected, its attachment the right's mirror", function()
+	local fist = FIST_BODIES[2].grip
+	local mirrored = { -fist[1], fist[2], fist[3] }
+	for kind in T.Grip do
+		local item = itemFor(kind)
+		local r = placeFist(kind, item, FIST_BODIES[2], GRIPS[1], fist)
+		local l = placeFist(kind, item, FIST_BODIES[2], GRIPS[2], mirrored)
+		local want = apply(FLIP, r.box.centre)
+		for i = 1, 3 do
+			check(math.abs(l.box.centre[i] - want[i]) < 1e-6, kind .. ": place " .. i)
+			check(dot(column(l.turn, i), column(r.turn, i)) > 1 - TOL, kind .. ": axis " .. i)
+		end
+	end
+end)
+
+test("a hand hold's offset (ToolGrip.offset): from the fist, else the offset itself", function()
+	local by = { 0, -0.6, -0.15 }
+	local none = ToolGrip.offset(nil, by)
+	for i = 1, 3 do
+		check(none[i] == by[i], "no fist: the offset from the hand's centre, " .. i)
+	end
+	local at = ToolGrip.offset({ 0.1, -0.15, 0.2 }, by)
+	local want = { 0.1, -0.75, 0.05 }
+	for i = 1, 3 do
+		check(math.abs(at[i] - want[i]) < TOL, "from the fist, " .. i)
+	end
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

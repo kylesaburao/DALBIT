@@ -10,6 +10,8 @@
 -- its Tool, or a part read again for the next bite, is a new wrapper, and what the copy needs later (its grip offset,
 -- each part's full size) has to live on the Instance itself, not in a Luau table keyed by its wrapper. The collection
 -- itself can't happen offline; the new wrapper per read is what it leaves behind, and that is what these tests drive.
+-- A hand's grip attachment (the fist) seats a Tool's copy (ToolGrip.seat's grip) and moves hold's and holdFood's copy by
+-- its place, the left hand's for a LEFT-HANDED player (a stand-in Players); a hand with none is warned once.
 -- The stand-in CFrame is a translation only, so a grip's place is checked here (where ToolGrip.seat puts the pivot,
 -- from what the build kept on the copy) and its turn in tool_seat.luau. The values are the tests' own (not Kit's).
 -- Exits with an error when a test fails.
@@ -58,6 +60,8 @@ local V = {
 	GripPartR6 = "Right Arm",
 	GripPartLeft = "LeftHand",
 	GripPartLeftR6 = "Left Arm",
+	GripAttachment = "TestRightGrip",
+	GripAttachmentLeft = "TestLeftGrip",
 	GripDown = 0.25,
 	GripOut = 0.5,
 	HeldName = "Held",
@@ -99,6 +103,7 @@ local KIT = {
 			Anims = { Hold = HOLD, HoldLeft = "TestHoldLeft" },
 		},
 		Hand = {
+			LeftHandedAttr = "TestLeftHanded",
 			Arm = { Right = { Lower = "RightLowerArm" }, Left = { Lower = "LeftLowerArm" } },
 			Tools = {
 				Spoon = { L = 1.2, W = 0.15, Gap = 0, Finish = SPOON_FINISH },
@@ -112,7 +117,8 @@ local NONE = table.freeze({}) -- TableItems.NONE: the attribute cleared
 local drinkLook, portionLook -- below
 local PORTION_RECIPE = "PortionRecipe" -- the stand-in recipe a carried portion's entry names
 local seen = {} -- each portion recipe build's FoodItem, in order
-local function newWorld()
+-- players: the stand-in Players the LEFT-HANDED hold asks (nil: none, as an offline world)
+local function newWorld(players: any?)
 	local world = {}
 	world.kindOf = function(entry)
 		local kind = entry:GetAttribute(A.FoodKind)
@@ -122,6 +128,7 @@ local function newWorld()
 		return "T1"
 	end
 	EatHeldModel.install(world, {
+		Players = players,
 		V = V,
 		A = A,
 		Kit = KIT,
@@ -184,8 +191,9 @@ end
 local function list(v)
 	return { v.X, v.Y, v.Z }
 end
--- where gripModel should put the copy's pivot from the hand's centre: ToolGrip.seat on what the copy's build kept
-local function seatOf(copy, posed, left, r6)
+-- where gripModel should put the copy's pivot from the hand's centre: ToolGrip.seat on what the copy's build kept, from
+-- the fist (the grip attachment's position as a list) when given
+local function seatOf(copy, posed, left, r6, fist)
 	local T = KIT.Food.Tools
 	local pose = if not posed then nil elseif left then ToolGrip.mirror(T.HoldPose) else T.HoldPose
 	local utensil = false
@@ -196,7 +204,7 @@ local function seatOf(copy, posed, left, r6)
 		form = if utensil then ToolGrip.FORM.Utensil else ToolGrip.FORM.Upright,
 		centre = list(copy:GetAttribute(T.GripAttribute).Position),
 		size = list(copy:GetAttribute(T.GripSizeAttribute)),
-	}, { hand = list(HAND_SIZE), forearm = if r6 then nil else list(FOREARM_SIZE), pose = pose })
+	}, { hand = list(HAND_SIZE), forearm = if r6 then nil else list(FOREARM_SIZE), pose = pose, grip = fist })
 	return CFrame.new(f.pos[1], f.pos[2], f.pos[3])
 end
 -- a drink's look built elsewhere: a glass and its liquid, `height` tall
@@ -615,6 +623,88 @@ test("a dropped copy goes back to its table size, once however often asked", fun
 	eq(world.toolScale(food, 1), true, "the food scaled back")
 	local M = V.Morsel
 	eq(food:FindFirstChild(PART.Morsel).Size, Vector3.new(M.W, M.H, M.L), "the morsel at its table size")
+end)
+
+-- ---------------------------------------------------------------- the fist: the hand's grip attachment
+-- the grip attachments put on a character's hands (each its own place, the left the right's mirror)
+local RIGHT_FIST, LEFT_FIST = Vector3.new(0.1, -0.15, 0.05), Vector3.new(-0.1, -0.15, 0.05)
+local function withFists(char, r6)
+	local names = if r6 then { V.GripPartR6, V.GripPartLeftR6 } else { V.GripPart, V.GripPartLeft }
+	for i, at in { RIGHT_FIST, LEFT_FIST } do
+		local a = Instance.new("Attachment")
+		a.Name = if i == 1 then V.GripAttachment else V.GripAttachmentLeft
+		a.Position = at
+		a.Parent = char:FindFirstChild(names[i])
+	end
+	return char
+end
+-- a stand-in Players whose one player owns every character, LEFT-HANDED when left
+local function playersFor(left: boolean)
+	local player = Instance.new("Player")
+	player:SetAttribute(KIT.Food.Hand.LeftHandedAttr, left)
+	return {
+		GetPlayerFromCharacter = function()
+			return player
+		end,
+	}
+end
+
+test("a Tool's copy is seated from the hand's grip attachment (R15 and R6), the left from its own", function()
+	for _, r6 in { false, true } do
+		for _, left in { false, true } do
+			local world = newWorld()
+			local copy = world.toolLook(sealedLook(2), "Glass")
+			local hand = CFrame.new(1, 2, 3)
+			local char = withFists(character(hand, r6), r6)
+			eq(world.gripModel(char, Instance.new("Folder"), copy, left), true, "gripped")
+			local fist = list(if left then LEFT_FIST else RIGHT_FIST)
+			local at = if left then hand * LEFT_AT else hand
+			eq(copy:GetPivot(), at * seatOf(copy, false, left, r6, fist), "seated from the fist")
+			eq(copy:GetPivot() == at * seatOf(copy, false, left, r6), false, "apart from the box-clear seat")
+		end
+	end
+end)
+
+test("hold and holdFood put the copy at the hanging-arm offset from the fist, not the hand's centre", function()
+	local hand = CFrame.new(4, 1, -2)
+	local bare, fisted = newWorld(), newWorld()
+	local a = Instance.new("Folder")
+	a.Parent = Instance.new("Folder")
+	local b = Instance.new("Folder")
+	b.Parent = Instance.new("Folder")
+	bare.hold(character(hand), a)
+	fisted.hold(withFists(character(hand)), b)
+	eq(fisted.copies[b]:GetPivot(), bare.copies[a]:GetPivot() * CFrame.new(RIGHT_FIST), "hold: moved by the fist")
+	local m1 = bare.holdFood(character(hand), Instance.new("Folder"), nil)
+	local m2 = fisted.holdFood(withFists(character(hand)), Instance.new("Folder"), nil)
+	eq(m2:GetPivot(), m1:GetPivot() * CFrame.new(RIGHT_FIST), "holdFood: the utensil's foot moved by the fist")
+end)
+
+test("a LEFT-HANDED player's hand hold is in the left hand, from its fist; an NPC's in the right", function()
+	local hand = CFrame.new(0, 2, 0)
+	for _, case in { { left = true, part = V.GripPartLeft }, { left = false, part = V.GripPart } } do
+		local world, bare = newWorld(playersFor(case.left)), newWorld(playersFor(case.left))
+		local char = withFists(character(hand))
+		local model = world.holdFood(char, Instance.new("Folder"), nil)
+		local weld = model.PrimaryPart:FindFirstChild(PART.HeldGrip)
+		eq(weld.Part0, char:FindFirstChild(case.part), "welded to " .. case.part)
+		local plain = bare.holdFood(character(hand), Instance.new("Folder"), nil)
+		local fist = if case.left then LEFT_FIST else RIGHT_FIST
+		eq(model:GetPivot(), plain:GetPivot() * CFrame.new(fist), "from that hand's fist")
+	end
+	local npc = newWorld()
+	local char = withFists(character(hand))
+	local model = npc.holdFood(char, Instance.new("Folder"), nil)
+	eq(model.PrimaryPart:FindFirstChild(PART.HeldGrip).Part0, char:FindFirstChild(V.GripPart), "no player: right")
+end)
+
+test("a hand with no grip attachment is warned once, and held from its centre", function()
+	local world = newWorld()
+	local before = #warnings
+	world.holdFood(character(CFrame.identity), Instance.new("Folder"), nil)
+	world.holdFood(character(CFrame.identity), Instance.new("Folder"), nil)
+	eq(#warnings, before + 1, "warned once")
+	assert(string.find(warnings[#warnings], "grip attachment", 1, true) ~= nil, "says why")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
