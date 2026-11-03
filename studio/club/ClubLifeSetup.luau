@@ -9,7 +9,9 @@
 --   ClubLifeSetup.publish(owner)      -- S.script = owner (the ClubLife Script); the old client values and crowd
 --       -- removed; ReplicatedStorage.ClubLife made with one attribute per Kit.ClubLife.Client entry (same name and
 --       -- value) but each ECLIPSE track's CueMap_<key>, which is CueMaps.resolve's: its hand map (Kit.ClubLife.Cues),
---       -- else its analysis's cues (Show/TrackData), else "" (each of CueMaps' warning lines warned once); the club's
+--       -- else its analysis's cues (Show/TrackData), else "" (each of CueMaps' warning lines warned once), and each
+--       -- ECLIPSE track's <TempoAttribute><key> where Kit.ClubLife.Tempo has none, BeatMap.meanBpm of its TrackData
+--       -- (a track with no Kit tempo and no TrackData has none); the club's
 --       -- geometry (ClubMin and ClubMax: the club box; VestibuleMin and VestibuleMax; PitCenter; PitRadii) and one
 --       -- Anim_<Name> per Kit.ClubLife.Anim id; the crowd folder made; the thrown sticks' floor (ClubThrow.start)
 --   ClubLifeSetup.floorExclude()      -- S.cfg: Kit.ClubLife's values, with the floor raycast ignoring the crowd and
@@ -59,6 +61,24 @@ local function publishCueMaps(config: Configuration)
 	end
 end
 
+-- each ECLIPSE track's tempo on config where Kit has none (Kit's are Client entries): its analysis's own, BeatMap.meanBpm
+-- of its TrackData; a track with neither has no tempo attribute, which the B2B reads as none, and is warned
+local function publishTempos(config: Configuration)
+	for _, list in { Kit.Sound.Playlists.Eclipse, Kit.Sound.Party.Eclipse } do
+		for _, key in list do
+			local analysis = D.TrackData[key]
+			if C.Tempo[key] == nil and analysis ~= nil then
+				local bpm = D.BeatMap.meanBpm(analysis)
+				if bpm ~= nil then
+					config:SetAttribute(C.TempoAttribute .. key, bpm)
+				else
+					warn("ClubLifeSetup: " .. key .. " has no Kit tempo and its beat knots give none")
+				end
+			end
+		end
+	end
+end
+
 local function cleanOld(parent: Instance, name: string)
 	local old = parent:FindFirstChild(name)
 	if old ~= nil then
@@ -76,6 +96,7 @@ function ClubLifeSetup.publish(owner: Script)
 	for name, value in C.Client do
 		config:SetAttribute(name, value)
 	end
+	publishTempos(config)
 	publishCueMaps(config)
 	config:SetAttribute(GEOMETRY.ClubMin, Geo.clubMin)
 	config:SetAttribute(GEOMETRY.ClubMax, Geo.clubMax)
