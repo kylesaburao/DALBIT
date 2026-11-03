@@ -13,7 +13,9 @@ relaying it. Rebase right before adding an answer: the main director numbers ans
 natural completion. The next director will pick up"). Brief 42 runs to answer 112; `seoul` 3a8ba67c.
 **The main director absorbs this work** (the user, 2026-11-02, asked whether "the next director" meant the main director:
 "absorb"; the main director confirmed with the user that it absorbs brief 42 in its next session, not this one); no new
-d2 is started, and no place moves until then. No question waits on the user. The builders are finishing their running implementers and writing their area files
+d2 is started, and no place moves until then. All five area files are on main: s1 ce4966ee and 41964701, s2 7b45fe38, s3 30a41b6b, s4 19e7fd94, s5 c6536b49.
+Suite results to rerun before relying on them: s3's seoul-s3-main ead077e5 (full suite) and s4's s4-lobby b55e47ed,
+s4-sky 437bb616 and s4-loft e8e5a928 (`--only seoul --only lifts`). No question waits on the user. The builders are finishing their running implementers and writing their area files
 (`docs/builders/s1.md` to `s5.md`); read those for the latest branches, shas and candidates.
 
 ## Places (d2's only)
