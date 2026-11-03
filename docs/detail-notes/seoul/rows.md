@@ -99,7 +99,9 @@ constants (`KEY_*`, `COLUMNS`, `SHAPE_*`, `FLAG_*`, `STREAM_*`, `FINISH_*`). The
 (the stadium's venue id, data: the suite checks it is a `Kit.ShowVenues` key once Kit has that table, and prints an
 INFO line until then). The show rig's and fixture runs' tag and attribute names are VenueNames' alone (d2's ruling) and
 have no Python copy: a section's plan carries only each run's id and the venue id, and its Luau constructor marks the
-rig and runs through `SeoulShow.of(kit)` (`run(target, runId, venueId)`, `rig(model, venueId)`). `corners(row)` (or
+rig and runs through `SeoulShow.of(kit)`: on built instances `run(target, runId, venueId)` and `rig(model, venueId)`,
+or on the encoded set before `SeoulRows.build` `rows(tables)`'s `partRun(part, runId, venueId)`,
+`modelRun(model, runId, venueId)` and `modelRig(model, venueId)` (PartTags/PartAttrs or ModelTags/ModelAttrs rows). `corners(row)` (or
 `RowWriter.corners(index)`) returns a box's or wedge's plan-space corners (8 or 6 points) by the same composition (a
 cyl's or ball's are its bounding box's 8), so a section checks overlaps, coplanar faces and joints against what the
 builder makes; `bounds(rows)` (or `RowWriter.bounds()`) is the plan box over every part, a cyl or ball by its bounding
