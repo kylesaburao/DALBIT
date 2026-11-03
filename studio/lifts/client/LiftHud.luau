@@ -249,7 +249,7 @@ local function floorButtonsOf(p: Parts)
 		local cell = frame(N.Prefix.FloorButton .. key, p.floors)
 		local _, en = w.names(key) -- screen UI is English only (docs/ops/rules.md "Screen UI")
 		local chip = chips.chip(cell, {
-			text = LiftHudLayout.label(key, en),
+			text = LiftHudLayout.label(w.figure(key), en),
 			kind = ui.names.ChipKind.Footer,
 			state = state.Rest,
 			onActivated = function()
@@ -390,7 +390,7 @@ local function serve(p: Parts, list: string)
 			table.insert(keys, key)
 		end
 	end
-	local labelW, figureW, complete = LiftHudLayout.widths(keys, p.numberOf, p.enOf, p.chipW, p.titleW)
+	local labelW, figureW, complete = LiftHudLayout.widths(keys, p.numberOf, p.enOf, p.chipW, p.titleW, w.figure)
 	if not complete then
 		if list ~= p.waiting then
 			p.waiting = list -- a different list than the last one served or waiting: its texts' tries start afresh
@@ -532,7 +532,7 @@ function LiftHud.new(w: World): Hud
 		local _, en = w.names(key)
 		return en -- screen UI is English only (docs/ops/rules.md "Screen UI")
 	end
-	local chipTexts, titleTexts = LiftHudLayout.texts(w.floors, numberOf, enOf)
+	local chipTexts, titleTexts = LiftHudLayout.groupTexts(w.groups, numberOf, enOf, w.figure)
 	local p: Parts = {
 		w = w,
 		ui = ui,

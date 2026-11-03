@@ -91,6 +91,11 @@
 -- (Kit.Lifts.Floors) and its venues (Kit.Venues.line, none for the street and the garden), all in Kit.Display's label
 -- face and Led; the hall's own floor's row is lit (a backing and a bar in Kit.Display's RingLit) and the other floors'
 -- text dimmer (Directory.Rest). The venues are Kit.Venues', the one source the lobby signs also read.
+-- A tower bank (LiftBuild.tower; LiftTowers' data): its cars as the passenger cars (named and numbered by its data, its
+-- doors' and cab's heights its own), and on each of its floors a landing (Landing_<floor>) with its one call panel, a
+-- display and held strip per door and its directory plate (Kit.Lifts.Directory's look, titled with the tower's names,
+-- listing its own floors by their figures) when it has one. Every bank's displays, panels and LEDs size their text
+-- for that bank's floors and car numbers alone (LiftGeometry.Served).
 -- The pieces (faceplates, buttons, displays, held strips, call panels, a car's panel, cab, moving parts and doorways) are
 -- LiftParts', the service car and its landings ServiceBuild's; LiftBuild re-exports measure, slide, rise, light,
 -- service and serviceLanding. Every part, attribute and GUI name is ReplicatedStorage.DalbitLifts.LiftNames'.
