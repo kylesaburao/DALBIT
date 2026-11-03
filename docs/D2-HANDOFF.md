@@ -78,6 +78,11 @@ core sha); the others had not reported yet.
 
 ## Open items for later briefs
 
+- **The stadium show's drop cues** (b3's analysis, via the main director): StadiumCelestialDance, StadiumLegendaryHardstyle,
+  StadiumRave and StadiumUndergroundRave have no detected drop section; a stadium show needs a fallback cue for them
+  (or a check of the analysis's drop threshold). b3-42-reg is final at 6b26cb94 with the 24 tracks, landing with b1's
+  set.
+
 - **Sky bars' switch-on** (answer 31, the food and bars area): tag each bar's tablet places and order points from the
   anchors in SeoulPlan, then add the place's Kit.Food.Menu.PlaceNames words, MenuData's item lists, BarPlaces, one
   Kit.Bars.Places entry per bar (post, pickup, groups) and bartenders in Kit.Npc.Staff.
