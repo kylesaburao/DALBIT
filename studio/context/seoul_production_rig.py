@@ -1,0 +1,516 @@
+#!/usr/bin/env python3
+"""The stadium's overhead rig structure as Seoul part rows (brief 42, answers 22 and 39; the contract
+docs/detail-notes/seoul/production.md "Rig"): the steel the fixtures hang from. The fixtures and the PA modules are
+seoul_production_fixtures' (implementer G's); this module builds only the frame. Pure Python 3, stdlib only.
+
+API
+    rows(rs, tables) -> report
+        rs is a seoul_rows.RowWriter; tables the Production section's tables (reads "Rig" and "Finish"). Adds the model
+        Frame (stream default, under the section's model) holding Atomic chunk models of at most CHUNK_MAX parts each,
+        and every part of the rig's structure. Returns a dict:
+            members   archive id -> the Parts index of that member's own part (rings excluded)
+            rings     ring id -> its band pieces' Parts indices, in order round the ring (Segments of them)
+            pieces    ring id -> its band pieces' centre-line ends [(a, b)], a and b plan points (x, y, z)
+            chunks    [(Models index, name, parts)]
+            lowestChordZ, lowestChordUnder: the lowest truss chord's centre-line z and its underside z
+    ring_pieces(ring) -> [(a, b)]: a ring's band pieces' centre-line ends, the shared corners of its polygon.
+
+What it builds (house detail per answer 22; every size is a named constant below, in studs)
+- Footings: the archive box, plain concrete, below the street.
+- Columns: the archive box (a 3.2 m square megacolumn), with a base plate at the street (the column is founded at
+  grade; its archive foot runs on down into the footing), anchor bolts with nuts round it, two wedge stiffeners on each
+  face, bolted splice bands up the shaft, a cap plate, and lit corner strips when the Finish table has the lit key.
+- Collecting beams: the archive member with top and bottom flange plates and paired web stiffeners.
+- Radial trusses: every chord, vertical and diagonal as its own part, with a pair of gusset plates where each vertical
+  meets a chord.
+- Primary hangers, cross members, PA carriers and PA hangers: the archive members.
+- Rings: Segments straight box pieces whose centre-line ends are the shared corners of a regular polygon on the ring's
+  mid radius; a collar sleeve at every corner that encloses the joint; for a section at least RING_CHORD_MIN_DEPTH
+  deep, round chords along the lower inner and outer edges, running between the inner and outer polygons' shared
+  corners; and a lit line under each piece when the Finish table has the lit key.
+Every part carries its member's Meta (archive id, group, role, placement Frame). Steel and concrete are flagged "s";
+lit strips "d" and "n"; nothing else.
+
+The tables it reads (the contract's shapes, plan studs; one adapter, below):
+    Rig = { Footings, Columns (boxes), Beams, Hangers, CrossMembers (beams), Trusses ({ Azimuth, Chords, Verticals,
+            Diagonals }), Rings ({ Id, Role, Centre, InnerR, OuterR, ZMin, ZMax, Segments }), Pa ({ Carrier, Hanger,
+            Modules }) }
+    beam {Id, A, B, W, H}; box {Id, C, S, Yaw}; a ring's Centre {x, y} (a z, if present, unused); Finish: archive
+    material -> a finish key, with the optional house key FINISH_LIT.
+
+The suite: python3 studio/context/tests/seoul_production_rig_test.py
+"""
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import seoul_rows as sr  # noqa: E402
+
+# ---------------------------------------------------------------------------------------------------- the adapter
+# Everything that reads the Production tables' shapes is here: the rest of the module works on plain tuples.
+RIG = "Rig"
+FINISH = "Finish"
+RIG_FOOTINGS = "Footings"
+RIG_COLUMNS = "Columns"
+RIG_BEAMS = "Beams"
+RIG_TRUSSES = "Trusses"
+RIG_HANGERS = "Hangers"
+RIG_RINGS = "Rings"
+RIG_CROSS = "CrossMembers"
+RIG_PA = "Pa"
+TRUSS_CHORDS = "Chords"
+TRUSS_VERTICALS = "Verticals"
+TRUSS_DIAGONALS = "Diagonals"
+PA_CARRIER = "Carrier"
+PA_HANGER = "Hanger"
+
+# The archive materials of the rig's roles (rigging.ndjson: one material per role) and the house's keys, each a key of
+# the Finish table.
+MATERIAL_CONCRETE = "concrete"
+MATERIAL_STEEL_LIGHT = "steel_light"
+MATERIAL_STRUCTURAL = "structural"
+# The rings wear the house's ring look (Club's halo: dark bronze bands and collars) through the structural key, which
+# the Finish table gives the dark bronze.
+FINISH_RING = MATERIAL_STRUCTURAL
+FINISH_LIT = "lit"    # lit edges (answer 16); optional: without it the frame has no lit strips
+
+ID_SEP = "."          # an id is "<group>.<role>.<nnn>"
+PLACEMENT = "Frame"   # every part's PlacementGroup, the frame's model name
+
+
+def _beam(row):
+    """A beam row -> (id, a, b, w, h): a and b plan points (x, y, z)."""
+    return row["Id"], tuple(row["A"]), tuple(row["B"]), row["W"], row["H"]
+
+
+def _box(row):
+    """A box row -> (id, centre, size, yaw)."""
+    return row["Id"], tuple(row["C"]), tuple(row["S"]), row["Yaw"]
+
+
+def _ring(row):
+    """A ring row -> (id, (cx, cy), inner r, outer r, z min, z max, segments)."""
+    c = row["Centre"]
+    return row["Id"], (c[0], c[1]), row["InnerR"], row["OuterR"], row["ZMin"], row["ZMax"], row["Segments"]
+
+
+def _truss(row):
+    return [_beam(r) for r in row[TRUSS_CHORDS]], [_beam(r) for r in row[TRUSS_VERTICALS]], \
+        [_beam(r) for r in row[TRUSS_DIAGONALS]]
+
+
+def _pa(row):
+    return _beam(row[PA_CARRIER]), _beam(row[PA_HANGER])
+
+
+def _finishes(tables):
+    """(material -> finish key, lit key or None) from the Finish table; a missing material key raises."""
+    table = tables[FINISH]
+    need = (MATERIAL_CONCRETE, MATERIAL_STEEL_LIGHT, MATERIAL_STRUCTURAL)
+    missing = [k for k in need if k not in table]
+    if len(missing) > 0:
+        raise ValueError("seoul_production_rig: the Finish table has no %s" % ", ".join(missing))
+    return dict(table), table.get(FINISH_LIT)
+
+
+# ---------------------------------------------------------------------------------------------------- the detail
+# Studs throughout. The archive gives every member; these are the house's detail on them.
+CHUNK_MAX = 1000             # parts per Atomic chunk, at most (the brief's "about 1,000")
+STREET_Z = 0.0               # plan z is measured from the street (rows.md), so the street is 0: the columns' grade
+
+BASE_PLATE_MARGIN = 2.4      # the column base plate's reach past each column face
+BASE_PLATE_T = 0.6
+ANCHOR_D = 0.5               # anchor bolts: diameter, height above the base plate
+ANCHOR_PROUD = 1.0
+ANCHOR_NUT_D = 0.9
+ANCHOR_NUT_H = 0.4
+STIFF_T = 0.4                # base stiffeners (wedges): thickness, reach out from the face, height
+STIFF_OUT = 2.0
+STIFF_H = 4.5
+STIFF_SPREAD = 0.5           # the pair's offset from the face's middle, as a fraction of the face's half width
+SPLICE_PITCH = 30.0          # splice bands up the column shaft, from the base plate
+SPLICE_H = 3.0
+SPLICE_T = 0.4               # proud of the face
+SPLICE_TOP_CLEAR = 12.0      # no band within this of the column top (the collecting beam sits there)
+SPLICE_BOLT_D = 0.35
+SPLICE_BOLT_L = 0.3
+SPLICE_BOLT_ALONG = 0.5      # bolt offset along the face, a fraction of the face's half width
+SPLICE_BOLT_UP = 0.25        # bolt offset up and down, a fraction of the band's height
+CAP_OVERHANG = 0.6
+CAP_T = 0.8
+LIT_W = 0.3                  # lit strips' square section (column corners, ring undersides)
+
+FLANGE_OUT = 0.6             # collecting beams: flange plates' reach past each side face, and thickness
+FLANGE_T = 0.5
+WEB_STIFF_PITCH = 12.0       # web stiffener pairs, about this far apart, in an even count (none at the beam's middle,
+WEB_STIFF_T = 0.4            #   where the radial truss lands)
+WEB_STIFF_END_CLEAR = 8.0    # none within this of a beam end (inside the column)
+
+GUSSET_L = 2.4               # truss gusset plates: along the chord, thickness, reach past the chord toward the other
+GUSSET_T = 0.2
+GUSSET_REACH = 1.6
+
+RING_PHASE = 0.0             # the first polygon corner's plan angle about the ring's centre, degrees
+RING_COLLAR_L = 1.2          # the joint collar: length at least, and its wall proud of the band
+RING_COLLAR_T = 0.4
+RING_COLLAR_COVER = 0.2      # the collar's reach past the band's mitre gap at the joint
+RING_CHORD_MIN_DEPTH = 3.0   # rings at least this deep carry round chords on their lower edges
+RING_CHORD_D = 0.6
+RING_JOIN_TOL = 1e-6         # piece ends meet: each piece's end is the next one's start within this
+
+FULL_TURN = 360.0
+QUARTER_TURN = 90.0
+
+# Chunk names under Frame (a full one goes on as <name>_2, _3, ...).
+CHUNK_FOOTINGS = "Footings"
+CHUNK_COLUMNS = "Columns"
+CHUNK_BEAMS = "Beams"
+CHUNK_TRUSSES = "Trusses"
+CHUNK_HANGERS = "Hangers"
+CHUNK_RINGS = "Rings"
+CHUNK_CROSS = "CrossMembers"
+CHUNK_PA = "PaSteel"
+CHUNK_SEP = "_"
+
+FLAGS_STEEL = sr.FLAG_STRUCTURAL
+FLAGS_LIT = sr.FLAG_DECOR + sr.FLAG_NO_SHADOW
+
+
+# ---------------------------------------------------------------------------------------------------- geometry
+def _add(p, q, k=1.0):
+    return (p[0] + k * q[0], p[1] + k * q[1], p[2] + k * q[2])
+
+
+def _axes(a, b):
+    """A member from a to b with a plan run (detail goes only on those): (yaw, pitch, length, along, across, up), the
+    unit vectors of its local x (a to b), plan local y and local up, by rows.md's composition as Rows.member turns it
+    (yaw, then pitch lifting the +x end)."""
+    dx, dy, dz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+    run = math.hypot(dx, dy)
+    if run <= 0:
+        raise ValueError("seoul_production_rig: no detail on a plumb member at %r" % (a,))
+    yaw = math.degrees(math.atan2(dy, dx))
+    pitch = math.degrees(math.atan2(dz, run))
+    y, p = math.radians(yaw), math.radians(pitch)
+    along = (math.cos(p) * math.cos(y), math.cos(p) * math.sin(y), math.sin(p))
+    across = (-math.sin(y), math.cos(y), 0.0)
+    up = (-math.sin(p) * math.cos(y), -math.sin(p) * math.sin(y), math.cos(p))
+    return yaw, pitch, math.sqrt(run * run + dz * dz), along, across, up
+
+
+SPEC_PART = "part"
+SPEC_MEMBER = "member"
+
+
+def _spec(shape, c, s, yaw=0.0, pitch=0.0, *, finish, flags):
+    """One part to write: (SPEC_PART, shape, centre, size, yaw, pitch, finish, flags)."""
+    return (SPEC_PART, shape, c, s, yaw, pitch, finish, flags)
+
+
+def _member_spec(a, b, w, h, *, finish, flags=FLAGS_STEEL, shape=sr.SHAPE_BOX):
+    """A member from a to b, w across and h up: (SPEC_MEMBER, shape, a, b, w, h, finish, flags)."""
+    return (SPEC_MEMBER, shape, a, b, w, h, finish, flags)
+
+
+def _vertical_cyl(c, length, d, finish):
+    """A round part standing upright, centred at c."""
+    return _spec(sr.SHAPE_CYL, c, (length, d, d), 0.0, QUARTER_TURN, finish=finish, flags=FLAGS_STEEL)
+
+
+def ring_pieces(ring):
+    """A ring's band pieces: [(a, b)] centre-line ends, the corners of a regular Segments-gon on its mid radius at the
+    band's mid height, each piece's b the next one's a (the same point)."""
+    _, centre, ri, ro, z0, z1, n = _ring(ring)
+    corners = _polygon(centre, (ri + ro) / 2, (z0 + z1) / 2, n)
+    return [(corners[k], corners[(k + 1) % n]) for k in range(n)]
+
+
+def _polygon(centre, r, z, n):
+    out = []
+    for k in range(n):
+        t = math.radians(RING_PHASE + k * FULL_TURN / n)
+        out.append((centre[0] + r * math.cos(t), centre[1] + r * math.sin(t), z))
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------- columns
+def _column_faces(c, s, yaw):
+    """The four faces of a column box: (outward unit normal, its plan yaw, the face's half width, the column's half
+    depth to that face)."""
+    out = []
+    for k in range(4):
+        t = math.radians(yaw + k * QUARTER_TURN)
+        n = (math.cos(t), math.sin(t), 0.0)
+        half_depth, half_width = (s[0] / 2, s[1] / 2) if k % 2 == 0 else (s[1] / 2, s[0] / 2)
+        out.append((n, yaw + k * QUARTER_TURN, half_width, half_depth))
+    return out
+
+
+def _column_base(c, s, yaw, fin):
+    """The base plate at the street, its anchor bolts and nuts, and the wedge stiffeners."""
+    out = []
+    plate_top = STREET_Z + BASE_PLATE_T
+    out.append(_spec(sr.SHAPE_BOX, (c[0], c[1], STREET_Z + BASE_PLATE_T / 2),
+                     (s[0] + 2 * BASE_PLATE_MARGIN, s[1] + 2 * BASE_PLATE_MARGIN, BASE_PLATE_T), yaw,
+                     finish=fin, flags=FLAGS_STEEL))
+    t = math.radians(yaw)
+    u, v = (math.cos(t), math.sin(t)), (-math.sin(t), math.cos(t))
+    ou, ov = s[0] / 2 + BASE_PLATE_MARGIN / 2, s[1] / 2 + BASE_PLATE_MARGIN / 2
+    for i in (-1, 0, 1):
+        for j in (-1, 0, 1):
+            if i == 0 and j == 0:
+                continue
+            x, y = c[0] + i * ou * u[0] + j * ov * v[0], c[1] + i * ou * u[1] + j * ov * v[1]
+            out.append(_vertical_cyl((x, y, plate_top + ANCHOR_PROUD / 2), ANCHOR_PROUD, ANCHOR_D, fin))
+            out.append(_vertical_cyl((x, y, plate_top + ANCHOR_NUT_H / 2), ANCHOR_NUT_H, ANCHOR_NUT_D, fin))
+    for n, face_yaw, half_w, half_d in _column_faces(c, s, yaw):
+        side = (-n[1], n[0], 0.0)
+        for sgn in (-1, 1):
+            p = _add((c[0], c[1], plate_top + STIFF_H / 2), n, half_d + STIFF_OUT / 2)
+            p = _add(p, side, sgn * STIFF_SPREAD * half_w)
+            # a wedge's full-height face is at local +Z, plan direction yaw - 90: turned to face the column
+            out.append(_spec(sr.SHAPE_WEDGE, p, (STIFF_T, STIFF_OUT, STIFF_H), face_yaw + 3 * QUARTER_TURN,
+                             finish=fin, flags=FLAGS_STEEL))
+    return out
+
+
+def _column_shaft(c, s, yaw, fin, lit):
+    """The splice bands with their bolts, the cap plate and the lit corner strips."""
+    out = []
+    plate_top = STREET_Z + BASE_PLATE_T
+    top = c[2] + s[2] / 2
+    z = plate_top + SPLICE_PITCH
+    while z + SPLICE_H / 2 <= top - SPLICE_TOP_CLEAR:
+        for k, (n, face_yaw, half_w, half_d) in enumerate(_column_faces(c, s, yaw)):
+            # the bands on faces 0 and 2 run past the corners to close over the other two's ends
+            run = 2 * half_w + (2 * SPLICE_T if k % 2 == 0 else 0)
+            p = _add((c[0], c[1], z), n, half_d + SPLICE_T / 2)
+            out.append(_spec(sr.SHAPE_BOX, p, (SPLICE_T, run, SPLICE_H), face_yaw, finish=fin, flags=FLAGS_STEEL))
+            side = (-n[1], n[0], 0.0)
+            for i in (-1, 1):
+                for j in (-1, 1):
+                    q = _add((c[0], c[1], z + j * SPLICE_BOLT_UP * SPLICE_H), n, half_d + SPLICE_T + SPLICE_BOLT_L / 2)
+                    q = _add(q, side, i * SPLICE_BOLT_ALONG * half_w)
+                    out.append(_spec(sr.SHAPE_CYL, q, (SPLICE_BOLT_L, SPLICE_BOLT_D, SPLICE_BOLT_D), face_yaw,
+                                     finish=fin, flags=FLAGS_STEEL))
+        z += SPLICE_PITCH
+    out.append(_spec(sr.SHAPE_BOX, (c[0], c[1], top + CAP_T / 2),
+                     (s[0] + 2 * CAP_OVERHANG, s[1] + 2 * CAP_OVERHANG, CAP_T), yaw, finish=fin, flags=FLAGS_STEEL))
+    if lit is not None:
+        t = math.radians(yaw)
+        u, v = (math.cos(t), math.sin(t)), (-math.sin(t), math.cos(t))
+        for i in (-1, 1):
+            for j in (-1, 1):
+                x = c[0] + i * s[0] / 2 * u[0] + j * s[1] / 2 * v[0]
+                y = c[1] + i * s[0] / 2 * u[1] + j * s[1] / 2 * v[1]
+                out.append(_spec(sr.SHAPE_BOX, (x, y, (plate_top + top) / 2), (LIT_W, LIT_W, top - plate_top), yaw,
+                                 finish=lit, flags=FLAGS_LIT))
+    return out
+
+
+def column_parts(box, fin, lit):
+    """A megacolumn: its own part first, then its detail."""
+    _, c, s, yaw = box
+    return [_spec(sr.SHAPE_BOX, c, s, yaw, finish=fin, flags=FLAGS_STEEL)] + _column_base(c, s, yaw, fin) + \
+        _column_shaft(c, s, yaw, fin, lit)
+
+
+# ---------------------------------------------------------------------------------------------------- beams and trusses
+def beam_parts(beam, fin):
+    """A collecting beam: its own part, flange plates top and bottom, and web stiffener pairs."""
+    _, a, b, w, h = beam
+    yaw, pitch, length, along, across, up = _axes(a, b)
+    mid = tuple((a[i] + b[i]) / 2 for i in range(3))
+    out = [_member_spec(a, b, w, h, finish=fin)]
+    for sgn in (-1, 1):
+        out.append(_spec(sr.SHAPE_BOX, _add(mid, up, sgn * h / 2), (length, w + 2 * FLANGE_OUT, FLANGE_T), yaw, pitch,
+                         finish=fin, flags=FLAGS_STEEL))
+    span = length - 2 * WEB_STIFF_END_CLEAR
+    count = 2 * max(1, round(span / (2 * WEB_STIFF_PITCH)))
+    web_h = h - FLANGE_T
+    for i in range(count if span > 0 else 0):
+        p = _add(a, along, WEB_STIFF_END_CLEAR + (i + 0.5) * span / count)
+        for sgn in (-1, 1):
+            q = _add(p, across, sgn * (w / 2 + FLANGE_OUT / 2))
+            out.append(_spec(sr.SHAPE_BOX, q, (WEB_STIFF_T, FLANGE_OUT, web_h), yaw, pitch, finish=fin,
+                             flags=FLAGS_STEEL))
+    return out
+
+
+def _nearest_on(beam, p):
+    """(distance, parameter along in studs) of point p from the beam's centre line."""
+    _, a, b, _, _ = beam
+    _, _, length, along, _, _ = _axes(a, b)
+    t = sum((p[i] - a[i]) * along[i] for i in range(3))
+    t = min(max(t, 0.0), length)
+    q = _add(a, along, t)
+    return math.dist(p, q), t
+
+
+def gusset_parts(chords, verticals, fin):
+    """{chord id: [parts]}: a pair of gusset plates on the chord's side faces where each vertical's end meets it,
+    reaching toward the other chord."""
+    out = {c[0]: [] for c in chords}
+    for v in verticals:
+        for end in (v[1], v[2]):
+            chord = min(chords, key=lambda c: _nearest_on(c, end)[0])
+            cid, a, b, w, h = chord
+            yaw, pitch, length, along, across, up = _axes(a, b)
+            t = min(max(_nearest_on(chord, end)[1], GUSSET_L / 2), length - GUSSET_L / 2)
+            p = _add(a, along, t)
+            toward = 1.0 if sum((v[1][i] + v[2][i] - 2 * p[i]) * up[i] for i in range(3)) >= 0 else -1.0
+            p = _add(p, up, toward * GUSSET_REACH / 2)
+            for sgn in (-1, 1):
+                q = _add(p, across, sgn * (w / 2 + GUSSET_T / 2))
+                out[cid].append(_spec(sr.SHAPE_BOX, q, (GUSSET_L, GUSSET_T, h + GUSSET_REACH), yaw, pitch,
+                                      finish=fin, flags=FLAGS_STEEL))
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------- rings
+def _collar_length(w, n):
+    """The joint collar's length: RING_COLLAR_L, or longer to enclose the mitre gap and overlap at the joint."""
+    gap = w / 2 * math.tan(math.pi / n)
+    return max(RING_COLLAR_L, 2 * (gap + RING_COLLAR_COVER))
+
+
+def ring_piece_parts(ring, pieces, k, fin, lit):
+    """Ring piece k: its band first, then its collar at its start corner, its edge chords and its lit line."""
+    rid, centre, ri, ro, z0, z1, n = _ring(ring)
+    w, d = ro - ri, z1 - z0
+    a, b = pieces[k]
+    yaw, _, length, _, _, _ = _axes(a, b)
+    collar = _collar_length(w, n)
+    # the band's side faces leave the collar's axis at pi / n: the collar's wall must still clear them at its ends
+    if collar / 2 * math.sin(math.pi / n) >= RING_COLLAR_T:
+        raise ValueError("seoul_production_rig: ring %s's %d pieces are too few for its collar" % (rid, n))
+    zm = (z0 + z1) / 2
+    out = [_member_spec(a, b, w, d, finish=fin)]
+    t = RING_PHASE + k * FULL_TURN / n
+    out.append(_spec(sr.SHAPE_BOX, a, (collar, w + 2 * RING_COLLAR_T, d + 2 * RING_COLLAR_T), t + QUARTER_TURN,
+                     finish=fin, flags=FLAGS_STEEL))
+    if d >= RING_CHORD_MIN_DEPTH:
+        apothem = math.cos(math.pi / n)
+        for r in ((ri + ro) / 2 - w / 2 / apothem, (ri + ro) / 2 + w / 2 / apothem):
+            poly = _polygon(centre, r, z0, n)
+            out.append(_member_spec(poly[k], poly[(k + 1) % n], RING_CHORD_D, RING_CHORD_D, finish=fin,
+                                    shape=sr.SHAPE_CYL))
+    if lit is not None:
+        out.append(_spec(sr.SHAPE_BOX, (a[0] / 2 + b[0] / 2, a[1] / 2 + b[1] / 2, zm - d / 2),
+                         (length, LIT_W, LIT_W), yaw, finish=lit, flags=FLAGS_LIT))
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------- writing
+def _meta(rs, source_id):
+    """The Meta row of an archive member: its group and role from its id."""
+    parts = source_id.split(ID_SEP)
+    if len(parts) < 3:
+        raise ValueError("seoul_production_rig: %r isn't a <group>.<role>.<nnn> id" % (source_id,))
+    return rs.meta(source_id, parts[0], parts[1], PLACEMENT)
+
+
+class _Chunks:
+    """Atomic chunk models under Frame, opened by name as they fill."""
+
+    def __init__(self, rs, frame):
+        self.rs, self.frame = rs, frame
+        self.listed = []
+        self.current = {}
+        self.opened = {}
+
+    def room(self, name, n):
+        """A chunk named for `name` with room for n more parts."""
+        if n > CHUNK_MAX:
+            raise ValueError("seoul_production_rig: %d parts can't share one chunk of %d" % (n, CHUNK_MAX))
+        model = self.current.get(name)
+        if model is None or self.rs.parts_in(model) + n > CHUNK_MAX:
+            count = self.opened.get(name, 0) + 1
+            self.opened[name] = count
+            label = name if count == 1 else "%s%s%d" % (name, CHUNK_SEP, count)
+            model = self.rs.model(label, parent=self.frame, stream=sr.STREAM_ATOMIC)
+            self.listed.append((model, label))
+            self.current[name] = model
+        return model
+
+    def write(self, name, source_id, specs):
+        """Writes one member's specs into one chunk; returns their Parts indices in order."""
+        model = self.room(name, len(specs))
+        meta = _meta(self.rs, source_id)
+        out = []
+        for spec in specs:
+            if spec[0] == SPEC_MEMBER:
+                _, shape, a, b, w, h, finish, flags = spec
+                out.append(self.rs.member(a[0], a[1], a[2], b[0], b[1], b[2], w, h, shape=shape, finish=finish,
+                                          meta=meta, flags=flags, model=model))
+            else:
+                _, shape, c, s, yaw, pitch, finish, flags = spec
+                write = {sr.SHAPE_BOX: self.rs.box, sr.SHAPE_WEDGE: self.rs.wedge, sr.SHAPE_CYL: self.rs.cyl}[shape]
+                out.append(write(c[0], c[1], c[2], s[0], s[1], s[2], yaw, pitch, 0.0, finish=finish, meta=meta,
+                                 flags=flags, model=model))
+        return out
+
+
+def _plain(chunks, name, beams, fin, members):
+    """Members with no detail: one part each."""
+    for beam in beams:
+        members[beam[0]] = chunks.write(name, beam[0], [_member_spec(beam[1], beam[2], beam[3], beam[4],
+                                                                     finish=fin)])[0]
+
+
+def _trusses(chunks, trusses, fin, members):
+    """Every truss member, the chords with their gussets. Returns the lowest chord's (centre z, underside z)."""
+    low = None
+    for truss in trusses:
+        chords, verticals, diagonals = _truss(truss)
+        gussets = gusset_parts(chords, verticals, fin)
+        for cid, a, b, w, h in chords:
+            members[cid] = chunks.write(CHUNK_TRUSSES, cid, [_member_spec(a, b, w, h, finish=fin)] + gussets[cid])[0]
+            z = min(a[2], b[2])
+            _, pitch, _, _, _, _ = _axes(a, b)
+            under = z - h / 2 * math.cos(math.radians(pitch))
+            if low is None or z < low[0]:
+                low = (z, under)
+        _plain(chunks, CHUNK_TRUSSES, verticals + diagonals, fin, members)
+    return low
+
+
+def _rings(chunks, rings, fin, lit, report):
+    for ring in rings:
+        rid = _ring(ring)[0]
+        pieces = ring_pieces(ring)
+        report["pieces"][rid] = pieces
+        report["rings"][rid] = [chunks.write(CHUNK_RINGS, rid, ring_piece_parts(ring, pieces, k, fin, lit))[0]
+                                for k in range(len(pieces))]
+
+
+def rows(rs, tables):
+    """Writes the rig's structure into rs (module docstring) and returns the report."""
+    rig = tables[RIG]
+    finish, lit = _finishes(tables)
+    concrete, light, structural = finish[MATERIAL_CONCRETE], finish[MATERIAL_STEEL_LIGHT], finish[MATERIAL_STRUCTURAL]
+    frame = rs.model(PLACEMENT, stream=sr.STREAM_DEFAULT)
+    chunks = _Chunks(rs, frame)
+    members = {}
+    report = {"members": members, "rings": {}, "pieces": {}}
+    for row in rig[RIG_FOOTINGS]:
+        fid, c, s, yaw = _box(row)
+        members[fid] = chunks.write(CHUNK_FOOTINGS, fid, [_spec(sr.SHAPE_BOX, c, s, yaw, finish=concrete,
+                                                                flags=FLAGS_STEEL)])[0]
+    for row in rig[RIG_COLUMNS]:
+        box = _box(row)
+        members[box[0]] = chunks.write(CHUNK_COLUMNS, box[0], column_parts(box, light, lit))[0]
+    for row in rig[RIG_BEAMS]:
+        beam = _beam(row)
+        members[beam[0]] = chunks.write(CHUNK_BEAMS, beam[0], beam_parts(beam, structural))[0]
+    low = _trusses(chunks, rig[RIG_TRUSSES], structural, members)
+    _plain(chunks, CHUNK_HANGERS, [_beam(r) for r in rig[RIG_HANGERS]], light, members)
+    _rings(chunks, rig[RIG_RINGS], finish[FINISH_RING], lit, report)
+    _plain(chunks, CHUNK_CROSS, [_beam(r) for r in rig[RIG_CROSS]], structural, members)
+    hangs = [_pa(r) for r in rig[RIG_PA]]
+    _plain(chunks, CHUNK_PA, [carrier for carrier, _ in hangs], structural, members)
+    _plain(chunks, CHUNK_PA, [hanger for _, hanger in hangs], light, members)
+    report["chunks"] = [(m, name, rs.parts_in(m)) for m, name in chunks.listed]
+    report["lowestChordZ"], report["lowestChordUnder"] = (None, None) if low is None else low
+    return report
