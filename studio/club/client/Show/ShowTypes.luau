@@ -303,7 +303,8 @@ export type SceneFit = { energy: number, fluidity: number, rare: boolean }
 
 -- the per-phrase planner's policy (the archive's planner.py plan_scenes): at most rareBudget rare scenes per track, no
 -- scene more than maxRepeat phrases running, and repetitionPenalty off a phrase's score for repeating the previous
--- scene. presetRevision identifies the scene parameters in the score (I09).
+-- scene. ScenePlan.planScenes takes these; ScenePlan.compile plans by SceneRules (answer 12) and reads only
+-- presetRevision, which identifies the scene parameters in the score (I09).
 export type PlannerParams = {
 	rareBudget: number,
 	maxRepeat: number,
