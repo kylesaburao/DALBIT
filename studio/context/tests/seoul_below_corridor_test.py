@@ -242,9 +242,12 @@ check("ladder slot on the far wall's inner face, facing into the well",
       abs(abs(lq[0]) - wl["w"] / 2) < TOL or abs(abs(lq[1]) - wl["d"] / 2) < TOL, (lq, slot))
 n = (math.cos(math.radians(slot["yaw"])), math.sin(math.radians(slot["yaw"])))
 al = (-n[1], n[0])
+LADDER = "ladder"  # the ladder's Meta component (seoul_below_corridor.build_riser's, over s3's ladder_rows)
+ladder = [i for i in well_parts if rows[i - 1][11] != 0 and RD.meta(rows[i - 1][11])["component"] == LADDER]
+check("s3's ladder in the slot: two stiles and its rungs", len(ladder) > 2, len(ladder))
 in_slot = []
 for i in well_parts:
-    if sr.FLAG_DECOR in rows[i - 1][12]:
+    if sr.FLAG_DECOR in rows[i - 1][12] or i in ladder:
         continue
     for p in RD.corners(i):
         rel = (p[0] - slot["x"], p[1] - slot["y"])
@@ -253,7 +256,7 @@ for i in well_parts:
         if in_depth and abs(b) < slot["width"] / 2 - TOL and slot["z0"] + TOL < p[2] < slot["z1"] - TOL:
             in_slot.append(i)
             break
-check("the ladder slot is clear of solid parts", not in_slot, in_slot[:5])
+check("the ladder slot is clear of solid parts but the ladder", not in_slot, in_slot[:5])
 lp = sc.ladder_points(ctx, riser, d)
 pitch = ctx.studs(sc.LADDER_PITCH_M)
 check("ladder points: two stiles foot to top, rungs a pitch apart",

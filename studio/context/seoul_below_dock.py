@@ -23,6 +23,7 @@ API
     dock_layout(dock, hs) -> dict           the dock's plan: platform rect and edge, bays, steps, trolley ramp, the
                                             ramp's run and slope, the hall opening (pure)
     ramp_cross(width) -> dict               the ramp's strips across its width (pure)
+    head_top(hs) -> float                   how far over the ramp's head the dock builds at most (its height bar's top)
     ROLES, ROLES_SET, WALKABLE (Meta components whose tops a player walks on), SIGNS, KERB_H, the size tables
 
 Record (the contract's): Dock {hall: Room, platform {cx, cy, yaw, w, d, z0, z1}, bays [{cx, cy, yaw, width}], ramp {a,
@@ -633,14 +634,25 @@ def _walls(cr):
     return (sum(cr["wall_l"]) / 2, sum(cr["wall_r"]) / 2)
 
 
+def _bar(hs):
+    """The height bar's underside over the ramp's head (the truck's height and headroom) and its depth (two plate rows
+    and their margins)."""
+    ph = hs["SIGN_LINE"] * hs["SIGN_LEADING"] + hs["SIGN_MARGIN"]
+    return TRUCK["h"] + HEADROOM["clear"], 2 * ph + 2 * hs["SIGN_MARGIN"]
+
+
+def head_top(hs):
+    """How far over the ramp's head (z_top) the dock builds at most: the height bar's top."""
+    clear_h, bar_h = _bar(hs)
+    return clear_h + bar_h
+
+
 def _height_bar(fit, cr):
     """The height bar at the head: posts on the copings, a bar at the truck's height plus headroom carrying the height
     limit and DOCK plates toward the street."""
     hs = fit.sp.hs
-    ph = hs["SIGN_LINE"] * hs["SIGN_LEADING"] + hs["SIGN_MARGIN"]
     m = fit.sp.piece(ROLES["height_bar"])
-    clear_h = TRUCK["h"] + HEADROOM["clear"]
-    bar_h = 2 * ph + 2 * hs["SIGN_MARGIN"]
+    clear_h, bar_h = _bar(hs)
     wl, wr = _walls(cr)
     u = RAMP["bar_set"] + RAMP["bar_post"] / 2
     bp = RAMP["bar_post"]

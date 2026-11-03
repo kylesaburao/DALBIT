@@ -51,6 +51,9 @@ from seoul_below_layout import (  # noqa: E402
     zones,
 )
 
+OWNER_S4 = "s4"    # a head in a podium gallery's floor: s4's, no plate opening
+
+
 def _fitout():
     """The fit-out run, imported when a section is built: its modules read district_plan.py at import, and
     district_plan.py loads this file for plate_openings(ctx), so a top-level import would load it back."""
@@ -59,7 +62,6 @@ def _fitout():
 
 
 LIFT_FIELDS = "LiftFields"     # the Below table's key for b3's lift records (seoul_below_lifts.lift_fields)
-ROW_KEYS = frozenset(seoul_rows.ENCODED_KEYS) | {seoul_rows.KEY_STRINGS}   # the fit-out's row keys in the table
 
 
 def rect_union_outline(rects):
@@ -155,13 +157,15 @@ def stadium_heads(ctx):
 
 def plate_openings(ctx):
     """Everything of mine piercing the district plate outside s1's cut under the stadium: each head (with my walls
-    round it) that isn't wholly inside S1_PLATE_CUT, as a plan rect {x0, y0, x1, y1, name}. Reads no section table, so
-    district_plan.py can call it before the sections run."""
+    round it) that isn't wholly inside S1_PLATE_CUT and isn't one s4 takes in its podium gallery's floor, as a plan
+    rect {x0, y0, x1, y1, name}. Reads no section table, so district_plan.py can call it before the sections run."""
     L = layout(ctx)
     E = Exporter(ctx)
     x0, y0, x1, y1 = S1_PLATE_CUT
     out = []
     for h in L.heads:
+        if h["owner"] == OWNER_S4:
+            continue
         r = E.aabb(h["poly"] if h.get("walls_in") else grow(h["poly"], L.RWT), h["name"])
         if not (r["x0"] >= x0 and r["x1"] <= x1 and r["y0"] >= y0 and r["y1"] <= y1):
             out.append(r)
@@ -190,7 +194,8 @@ def fit_spans(ctx, table):
     cache = getattr(ctx, "_below_fit", None)
     if cache is not None and cache[0] == id(ctx.tables.get("Production")):
         return cache[1]
-    return _fitout().build(ctx, {k: v for k, v in table.items() if k not in ROW_KEYS}).spans
+    fitout = _fitout()
+    return fitout.build(ctx, {k: v for k, v in table.items() if k not in fitout.ROW_KEYS}).spans
 
 
 def layout_table(ctx):
@@ -261,6 +266,12 @@ def layout_table(ctx):
 
 
 def checks(ctx, tables):
-    """Every check as (passed, message)."""
+    """Every check as (passed, message): the layout's, then the whole section's on the fit-out's rows."""
     T = tables if "Rooms" in tables else tables.get("Below", tables)
-    return layout_checks(ctx, T)
+    out = layout_checks(ctx, T)
+    if seoul_rows.KEY_PARTS in T:
+        fitout = _fitout()
+        import seoul_below_fitchecks   # with the fit-out, for the same reason
+        out += seoul_below_fitchecks.fit_checks(ctx, T, fit_spans(ctx, T), fitout.kit,
+                                                fitout.dock.head_top(fitout.kit.house()))
+    return out
