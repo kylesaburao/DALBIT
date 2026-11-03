@@ -195,7 +195,25 @@ local Rows = table.freeze({
 })
 
 -- ------------------------------------------------------------------ Site (s1's seoul_site; s1 adds its names here)
-local Site = table.freeze({})
+-- The Site table's own keys beside its part rows (seoul_landscape.py's KEY_PIECES, KEY_KINDS); a Pieces row's columns
+-- (all numbers: kind an index into PieceKinds, plan x and y, z above the street, yaw the facing, seed a tree's draw);
+-- the piece kinds, StreetKit's constructors (seoul_landscape.py's PIECE_KINDS); the pieces' chunk models
+-- (<Pieces><ChunkSeparator><n>) and the scratch model a piece is built in before it joins its chunk.
+local Site = table.freeze({
+	Key = table.freeze({ Pieces = "Pieces", PieceKinds = "PieceKinds" }),
+	PieceColumns = table.freeze({ kind = 1, x = 2, y = 3, z = 4, yaw = 5, seed = 6 }),
+	Piece = table.freeze({
+		Tree = "tree",
+		Grate = "grate",
+		Lamp = "lamp",
+		Bench = "bench",
+		Bollard = "bollard",
+		Bin = "bin",
+		Planter = "planter",
+	}),
+	PiecesModel = "Pieces",
+	PieceScratch = "Piece",
+})
 
 -- ------------------------------------------------------------------ Stadium (s2's seoul_stadium; s2 adds its names here)
 local Stadium = table.freeze({})
