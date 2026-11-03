@@ -17,7 +17,9 @@ API (for the towers' modules: seoul_towers_frame, seoul_towers_lobby, seoul_towe
         z, t = (z - za) / (zb - za): the archive's stitching), for lobbyTop <= z <= top or any z in the loft
     section(ctx) -> dict: the rows (Models, Parts, Meta and the rest), Facade, FacadeCount, Galleries, Lowest and the
         extra tables of each towers module that exists (`add(ctx, rows, towers) -> dict`, run in MODULES order; a
-        module's `ClearBands` {towerKey: [{z0, z1}]} joins the Facade's clear bands)
+        module's `ClearBands` {towerKey: [{z0, z1}]} joins the Facade's clear bands). Each module keeps its own
+        seoul_towers_rows.HouseIds, so its house roles start with its own prefix (frame_, lobby_, sky_; this
+        module's are gallery_) and no two modules number the same role
     checks(ctx, tables) -> [(passed, message)], each module's `checks(ctx, tables)` after the section's own
 
 Models: one Persistent model per tower (Needle, Gust, SkyGate; parent 0), holding its foundation and, built by
