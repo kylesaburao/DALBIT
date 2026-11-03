@@ -75,11 +75,13 @@ def service_lift(L, key, g, side, pod):
     wall_t = g["width"] / 2 + L.WT
     ld = LOBBY if along else BOH          # beside B and C a back-of-house door's depth, so it fits the podium's band
     best = None
-    for s_c in np.arange(O["podium_r"][0], O["podium_r"][1], GRID):
+    # plain floats (numpy's would reach the plan's records)
+    for s_c in (float(v) for v in np.arange(O["podium_r"][0], O["podium_r"][1], GRID)):
         if along:
             t_list = [wall_t + oa / 2]
         else:
-            t_list = np.arange(wall_t, min(pod["w"], pod["d"]) / 2 + od + ld, GRID)   # nearest the gallery first
+            # nearest the gallery first
+            t_list = [float(v) for v in np.arange(wall_t, min(pod["w"], pod["d"]) / 2 + od + ld, GRID)]
         for t_c in t_list:
             c = at(g["o"], g["yaw"], s_c, side * t_c)
             lobby_c = at(c, door_yaw, od / 2 + ld / 2, 0)
