@@ -213,6 +213,10 @@ local Production = table.freeze({
 		RunModel = "Model",
 		RunId = "Run",
 	}),
+	-- the stadium's music zone (SeoulProductionSound): the model holding its emitters' carriers and its player
+	Sound = table.freeze({
+		Model = "Sound",
+	}),
 })
 
 -- ------------------------------------------------------------------ Towers (s4's seoul_towers; s4 adds its names here)
