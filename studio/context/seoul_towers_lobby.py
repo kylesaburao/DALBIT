@@ -9,8 +9,9 @@ Rows through s1's writer (seoul_rows.RowWriter, docs/detail-notes/seoul/rows.md)
 tower records (seoul_towers.tower_records), never world coordinates.
 
 API
-    add(ctx, rows, towers) -> {"Lifts": ..., "LobbyOpenings": ...}
-    checks(ctx, tables) -> [(passed, message)]
+    add(ctx, rows, towers) -> {"Lifts": ..., "LobbyOpenings": ...}: the archive towers' lobbies
+        (seoul_towers.archive_towers: a design tower is iteration 2's, a NOTE names it, and it has no rows here)
+    checks(ctx, tables) -> [(passed, message)], per archive tower
     openings(ctx, record) -> [[(x, y), ...], ...]: plan polygons the megaframe's legs keep clear of (the street
         entrance with its canopy, and the gallery junction), from the record alone (seoul_towers_frame reads it)
     lift_layout, lift_lobby: seoul_towers_lift's (importable from here too; the module docstring there has their
@@ -45,6 +46,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+MODULE = Path(__file__).stem   # this module's stem, for seoul_towers.archive_towers' NOTE
 REPO = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "gates"))
@@ -611,7 +613,7 @@ def build_lobby(ctx, rows, tower, ids):
 def add(ctx, rows, towers):
     ids = TR.HouseIds()
     lifts, opens = {}, {}
-    for tower in towers:
+    for tower in ST.archive_towers(towers, MODULE):
         row, ops = build_lobby(ctx, rows, tower, ids)
         lifts[tower["key"]] = {FLOOR_LOBBY: row}
         opens[tower["key"]] = ops

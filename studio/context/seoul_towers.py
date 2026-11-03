@@ -18,14 +18,18 @@ API (for the towers' modules: seoul_towers_frame, seoul_towers_lobby, seoul_towe
         plan radius of the shaft above the lobby; model the tower's Models index when a writer is given (each tower's
         Persistent model), else 0
     footprints(ctx, sources=None) -> [{name, part, points}]: the iteration 2 footprint, published ahead of the build
-        (answers 88-89): every tower from FOOTPRINT_SOURCE (DESIGN) unless sources {key: source} says otherwise, while
-        SOURCE still builds the archive. Per tower (name its nameEn), points the CCW plan polygon in studs. A design
+        (answers 88-89): every tower from FOOTPRINT_SOURCE (DESIGN) unless sources {key: source} says otherwise,
+        whatever SOURCE builds. Per tower (name its nameEn), points the CCW plan polygon in studs. A design
         tower gives one part "tower": the convex hull of its raft, its base ring and its foot ring's horseshoe
         (seoul_towers_joint.foot_ring: the terrace out TERRACE_OUT, answers 105-106); no gallery (answer 88), and no
         canopy (the lobby step places it). An archive tower gives part "tower" (the hull of the raft, the lobby's base
         envelope and the entrance canopy's box) and part "gallery" (the podium gallery's plan rectangle). From the
         archive and the lofts alone: it never runs section(), ctx.section(), ctx.district() or ctx.plate_openings(),
         so s1's district_plan can read it while it builds its streets
+    archive_towers(towers, stem=None) -> [record]: the archive towers among towers, the ones the towers' modules build
+        (iteration 2: a design tower is built by its v2 module); given a module's stem, one NOTE line naming it and the
+        design towers it skips, when there are any. Each module's add() (with its stem) and checks() filter their
+        towers through it
     joint(ctx, name) -> dict: a design tower's joint with the drum (seoul_towers_joint's, re-exported)
     reach(ctx, sources=None) -> {nameEn: studs}: each tower's widest plan radius above the lobby
     box_parts(ctx, obj)         an archive box in plan studs (seoul_towers_loft's)
@@ -102,6 +106,7 @@ from seoul_towers_gallery import (  # noqa: E402,F401
     gallery_wall, guard_spec, jamb_rects)
 
 MODULES = ("seoul_towers_frame", "seoul_towers_lobby", "seoul_towers_sky")   # the towers' modules, run in this order
+SKIP_NOTE = "NOTE %s: iteration 2: built by its v2 module, skipped here: %s"   # archive_towers' line: stem, keys
 CLEAR_BANDS = "ClearBands"                                                   # a module's clear bands table key
 NESTED_TABLES = ("Lifts",)   # tables the modules share as {towerKey: {floorKey: row}}, merged a floor at a time
 
@@ -133,6 +138,15 @@ def tower_records(ctx, rows=None, sources=None):
                         sides=len(rings[0][1]), rings=rings, top=rings[-1][0], reach=TL.reach(rings, centre),
                         seed=FACADE_SEED + ordinal, model=model))
     return out
+
+
+def archive_towers(towers, stem=None):
+    """The archive towers among towers (the ones the towers' modules build); given stem, a NOTE names the design ones
+    it skips."""
+    skipped = [t["key"] for t in towers if t["source"] != TL.ARCHIVE]
+    if stem is not None and skipped:
+        print(SKIP_NOTE % (stem, ", ".join(skipped)))
+    return [t for t in towers if t["source"] == TL.ARCHIVE]
 
 
 # ---------------------------------------------------------------------------------------------------- foundations
@@ -345,12 +359,7 @@ def check_rows(tables):
 
 def checks(ctx, tables):
     towers = tower_records(ctx)
-    out = check_ids(ctx) + check_lofts(ctx, towers) + check_rows(tables)
-    if all(t["source"] == TL.ARCHIVE for t in towers):
-        out += check_galleries(ctx, tables, towers)
-    else:   # check_galleries pairs Galleries with TOWERS by position; a design tower has no gallery (answer 88)
-        out.append((False, "check_galleries reads Galleries by TOWERS position: with a design tower it needs "
-                           "seoul_towers_gallery to pair them by tower key"))
+    out = check_ids(ctx) + check_lofts(ctx, towers) + check_rows(tables) + check_galleries(ctx, tables, towers)
     out += check_facade(towers, tables) + check_people(towers, tables) + check_panels(towers, tables)
     for stem, mod in load_modules(note=False):
         if "checks" in mod:
