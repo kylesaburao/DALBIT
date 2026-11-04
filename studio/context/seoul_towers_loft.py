@@ -49,8 +49,9 @@ API
         the raft's margins measure its own archive base and raft
     design_axes(ctx, record_base, spec) -> degrees: the placed axes, size_axes turned by pad_turn
     axis_side(ctx, key, side) -> (x, y): a unit plan direction named by side, from the arrival axis (dims.ARRIVAL
-        through ctx.root) and the tower's pad (pad_centre; the slide keeps its side): ALONG_AXIS the arrival direction, AWAY_FROM_AXIS the perpendicular to
-        the axis toward the pad's side, TOWARD_AXIS its opposite (a tower on the axis has neither: raises)
+        through ctx.root) and the tower's pad (pad_centre; the slide keeps its side): ALONG_AXIS the arrival
+        direction, AWAY_FROM_AXIS the perpendicular to the axis toward the pad's side, TOWARD_AXIS its opposite (a
+        tower on the axis has neither: raises)
     base_halves, archive_taper, design_zs: design_rings' steps (below)
     principal_yaw(poly) -> degrees or None: the plan direction of a polygon's long axis (None when isotropic)
     monotone(points, h) -> value: the monotone cubic (Fritsch-Carlson) through control points (h, value)
