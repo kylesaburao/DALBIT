@@ -608,6 +608,23 @@ def test_band_xrange():
     check(near(geom.band_xrange(NOTCHED, 10.0, 12.0), (0, 20)), "concave: its extent across the notch")
     check(near(geom.band_xrange(SQ_CW, 2.0, 5.0), (0, 10)), "CW")
     check(near(geom.band_xrange(ARC, 9.0, 9.5), (-10, 10)), "the arc-cut footprint's prongs")
+    check(near(geom.band_xrange(SQ, 0.0, 10.0), (0, 10)), "the band's edges along the square's top and bottom sides")
+    # TRI in band 0..5: its base (0, 0)-(10, 0) lies on the band's lower edge, so the extent is the base, not its sides
+    # at y 5 (x 2.5, 7.5)
+    check(near(geom.band_xrange(TRI, 0.0, 5.0), (0, 10)), "a triangle's base on the band's edge")
+    check(near(geom.band_xrange(TRI, 10.0, 15.0), (5, 5)), "touching at one vertex: the apex (5, 10)")
+    check(near(geom.band_xrange(DIAMOND, 5.0, 8.0), (0, 0)), "touching at one vertex: the top (0, 5)")
+
+
+@helper("band_overlap_xrange")
+def test_band_overlap_xrange():
+    check(near(geom.band_overlap_xrange(SQ, 2.0, 5.0), (0, 10)), "a square across the band")
+    check(near(geom.band_overlap_xrange(TRI, 0.0, 5.0), (0, 10)), "a triangle's base on the band's lower edge, its "
+          "body in the band: band_xrange's extent")
+    check(geom.band_overlap_xrange(SQ, 10.0, 20.0) is None, "the square's top side on the band's lower edge: None")
+    check(geom.band_overlap_xrange(SQ, -5.0, 0.0) is None, "the square's bottom side on the band's upper edge: None")
+    check(geom.band_overlap_xrange(TRI, 10.0, 15.0) is None, "touching at the apex only: None")
+    check(geom.band_overlap_xrange(SQ, 20.0, 30.0) is None, "above it: None")
 
 
 @helper("band_yrange")
