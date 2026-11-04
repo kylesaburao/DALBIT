@@ -17,12 +17,11 @@ counter-clockwise from +x. Plan: studs, x east, y north (as ContextPlan), z in s
 as DistrictPlan's levels; world height = Root.z + z, Root.z = GROUND_Z). The archive's south faces the city (plan west):
 plan (x, y) = (ROOT x + y_m / M_PER_STUD, ROOT y - x_m / M_PER_STUD), a pure rotation, so plan angle = archive angle - 90.
 
-Sections. Each of SECTIONS (seoul_site, seoul_stadium, seoul_production, seoul_towers, seoul_below, beside this file) is
-loaded with runpy when its file exists; a missing one prints "not yet written" and its table is empty; an error inside a
-present one raises. They run in that fixed order, so a later section's section() may read an earlier one's tables
-(ctx.section); every checks() and client() runs after all the sections, so a check sees every section's tables in
-ctx.tables. A
-section script exposes:
+Sections. Each of SECTIONS (seoul_site, seoul_stadium, seoul_production, seoul_towers, seoul_below, seoul_roof, beside
+this file) is loaded with runpy when its file exists; a missing one prints "not yet written" and its table is empty; an
+error inside a present one raises. They run in that fixed order, so a later section's section() may read an earlier
+one's tables (ctx.section); every checks() and client() runs after all the sections, so a check sees every section's
+tables in ctx.tables. A section script exposes:
     section(ctx) -> dict            its plan table, in plan studs (SeoulPlan.<Key>)
     checks(ctx, tables) -> list     of (passed, message), printed after the core's
     client(ctx, tables) -> dict     optional: its client-readable table (fixtures, zones, spots), SeoulShowPlan.<Key>
@@ -89,7 +88,7 @@ own.
 
 Outputs, never hand-edited: studio/context/SeoulPlan.luau (ServerStorage.DalbitContext.SeoulPlan: Root and one
 table per section), each non-empty section's own module beside it, SeoulPlan<Section>.luau (SeoulPlanSite,
-SeoulPlanStadium, SeoulPlanProduction, SeoulPlanTowers, SeoulPlanBelow), which SeoulPlan requires as
+SeoulPlanStadium, SeoulPlanProduction, SeoulPlanTowers, SeoulPlanBelow, SeoulPlanRoof), which SeoulPlan requires as
 `<Section> = require("./SeoulPlan<Section>")` (an empty section is an inline {}), and
 studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau (the clients' part: Root's x, y, z, mPerStud and
 version, and each section's client table). Every module stays under MODULE_CAP bytes: a section whose module would pass
@@ -170,6 +169,7 @@ SECTIONS = (
     ("Production", "seoul_production"),
     ("Towers", "seoul_towers"),
     ("Below", "seoul_below"),
+    ("Roof", "seoul_roof"),
 )
 ROOT_KEY = "Root"
 DISTRICT_PLAN = HERE / "district_plan.py"
@@ -833,8 +833,9 @@ PLAN_HEADER = """--!strict
 -- chunk the parts a chunk model holds at most; bounds x0, y0, x1, y1 over every archive object; landmarks {x, y}: the
 -- grand entrance (the south axis's facade column), GUST (B), SKY GATE (C) and NEEDLE (A); version a hash of the whole
 -- plan (the root's BuildVersion attribute). Then one table per section, from its script: Site, Stadium, Production,
--- Towers, Below; a section's Lowest is its lowest built z. A non-empty section's table is its own generated module,
--- SeoulPlan<Section> beside this one (each under seoul_plan.py's MODULE_CAP bytes); an empty section is {} here.
+-- Towers, Below, Roof; a section's Lowest is its lowest built z. A non-empty section's table is its own generated
+-- module, SeoulPlan<Section> beside this one (each under seoul_plan.py's MODULE_CAP bytes); an empty section is {}
+-- here.
 -- ModuleScript at ServerStorage.DalbitContext.SeoulPlan. Mirror of studio/context/SeoulPlan.luau in the project folder.
 """
 
