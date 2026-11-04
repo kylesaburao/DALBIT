@@ -16,18 +16,21 @@ list given empty, a stop's lobby that is not its Rooms record).
 The written shape (the keys not named here are as the records'):
     Room (Rooms[], Risers[].vestibule, Dock.hall): every door carries `kind` (NO_KIND: a house door) and `height`
         (NO_HEIGHT: its kind's own height, the house door's opening or a lift's landing)
-    Stair: `well` and `core` each a list of none or one record; `head` (the upper floor's underside a stair with no
-        well arrives through) a list of none or one number; `arc` a list (empty: none); the well's `beside`,
-        `openings` and `crown` lists (empty: none)
+    Stair: `well` and `core` each a list of none or one record; `head` (seoul_below_stair's KEY_HEAD) a list of none
+        or one number; `arc` a list (empty: none); the well's `beside`, `openings` and `crown` lists (empty: none)
     Lift: `top_z` a list of none or one number; each stop's `lobby` its Room's name in Rooms (NO_LOBBY: none) and
         `staff` a list (empty: none, else x, y, z)
 """
-from seoul_below_stair import KEY_HEAD as HEAD   # a stair's head without a well (the stair module's key)
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # the sibling seoul_below_* modules
+from seoul_below_stair import CROWN, KEY_HEAD  # noqa: E402 (a well's crown; a Stair record's head without a well)
 
 ROOMS, STAIRS, LIFTS, RISERS, DOCK = "Rooms", "Stairs", "Lifts", "Risers", "Dock"
 VESTIBULE, HALL, NAME, DOORS = "vestibule", "hall", "name", "doors"
 KIND, HEIGHT = "kind", "height"
-WELL, CORE, ARC, BESIDE, OPENINGS, CROWN = "well", "core", "arc", "beside", "openings", "crown"
+WELL, CORE, ARC, BESIDE, OPENINGS = "well", "core", "arc", "beside", "openings"
 TOP_Z, STOPS, LOBBY, STAFF = "top_z", "stops", "lobby", "staff"
 
 NO_KIND = ""       # a door's kind when it has none: a house door (seoul_below_kit's room wall)
@@ -35,7 +38,7 @@ NO_HEIGHT = 0      # a door's height when it gives none: its kind's own (no door
 NO_LOBBY = ""      # a stop's lobby when it has none (no Room is unnamed)
 
 STAIR_OPTIONAL_RECORDS = (WELL, CORE)   # a stair's records written as a list of none or one
-STAIR_OPTIONAL_VALUES = (HEAD,)         # a stair's values written as a list of none or one
+STAIR_OPTIONAL_VALUES = (KEY_HEAD,)     # a stair's values written as a list of none or one
 STAIR_OPTIONAL_LISTS = (ARC,)           # a stair's lists written empty when absent
 WELL_OPTIONAL_LISTS = (BESIDE, OPENINGS, CROWN)
 LIFT_OPTIONAL_VALUES = (TOP_Z,)         # a lift's values written as a list of none or one

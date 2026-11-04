@@ -1,7 +1,7 @@
 --!strict
--- The Seoul 2100 part rows' builder (brief 42): the one place a section's plan rows become instances, so every
--- section constructor (SeoulSite, SeoulStadium, SeoulProduction, SeoulTowers, SeoulBelow) builds its geometry the same
--- way. The schema is docs/detail-notes/seoul/rows.md; the Python writer is studio/context/seoul_rows.py; the names
+-- The Seoul 2100 part rows' builder (brief 42): the one place a section's plan rows become instances, so every section
+-- constructor (SeoulSite, SeoulStadium, SeoulProduction, SeoulTowers, SeoulBelow, SeoulRoof) builds its geometry the
+-- same way. The schema is docs/detail-notes/seoul/rows.md; the Python writer is studio/context/seoul_rows.py; the names
 -- (keys, column positions, shapes, flags, streams, finish prefixes, kinds) are SeoulNames.Rows.
 --   SeoulRows.build(sectionModel, tables, plan, kit) -> Counts { parts, lights, models }: builds every row key of
 --     `tables` (a SeoulPlan section table, or one a constructor built in memory: the same shape, each key a list of

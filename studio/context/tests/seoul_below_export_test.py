@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Offline test of studio/context/seoul_below_export.py (brief 42, s5): synthetic Below records with every optional key
-present and absent (a spiral with a core, stairs with a well with and without beside and openings and with an arc, a
-lift with and without top_z, stops with and without a lobby and a staff point, doors with and without kind and
-height, a riser's vestibule and the dock hall) written by uniform(), and checks:
+present and absent (a spiral with a core and a head, stairs with a well with and without beside and openings and with
+an arc, a lift with and without top_z, stops with and without a lobby and a staff point, doors with and without kind
+and height, a riser's vestibule and the dock hall) written by uniform(), and checks:
 - every list's records carry the same keys with the same value kinds, at every depth (luau-lsp's list typing);
 - records(uniform(t)) == t, with each stop's lobby the Rooms record itself, and uniform never changes its input;
 - a record the inverse could not read back is refused (a sentinel given as a real value, an optional list given empty,
@@ -94,7 +94,7 @@ def table():
     return dict(
         Rooms=[room("Plain room", [door("Gallery A")]), lobby],
         Stairs=[
-            stair("Spiral", core=box()),
+            stair("Spiral", core=box(), **{ex.KEY_HEAD: 8.3}),
             stair("Arrival", well=box(z0=-20, z1=0)),
             stair("Concourse", well=box(z0=-20, z1=0), arc=["Arc A chord 1", "Arc A chord 2"]),
             stair("Podium", well=box(z0=-20, z1=0, beside=[side])),
