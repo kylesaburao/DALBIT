@@ -3,7 +3,8 @@
 seoul_plan.py's footprint protocol): the truck ramp's setback off the east tower (a WARN while the ramp is s1's
 fallback copy of s5's figures, a FAIL once s5's own TruckRamp stands at the same rect), and concave footprints (a tower
 clipped to the drum's line): point in polygon, distances, convex pieces, cuts, the protocol's validation and the walk's
-reflex corners.
+reflex corners; and the towers' Root.landmarks: each tower's at its footprint's area centroid (seoul_towers' footprints)
+or the archive's spot (the fallback), GUST north of the axis, SKY GATE south and NEEDLE east (answers 88 and 109).
 Run from the repo root: python3 studio/context/tests/seoul_site_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -28,6 +29,12 @@ NOTCHED = [(0.0, 0.0), (20.0, 0.0), (20.0, 20.0), (10.0, 8.0), (0.0, 20.0)]
 BOWTIE = [(0.0, 0.0), (10.0, 10.0), (10.0, 0.0), (0.0, 10.0)]
 IN_NOTCH = (10.0, 12.0)          # outside the footprint, inside its hull
 SAMPLE_STEP = 0.5
+# a square whose bottom edge carries a dense run of vertices (as a footprint cut along the drum's arc): its centre is
+# the square's, not the vertex mean, which the run pulls down
+DENSE = [(float(x), 0.0) for x in range(20)] + [(20.0, 0.0), (20.0, 20.0), (0.0, 20.0)]
+SQUARE_CENTRE = (10.0, 10.0)
+SMALL = [(30.0, 0.0), (40.0, 0.0), (40.0, 10.0), (30.0, 10.0)]
+PAIR_CENTRE = (15.0, 9.0)        # (400 * (10, 10) + 100 * (35, 5)) / 500
 
 failures = []
 
@@ -132,7 +139,63 @@ def test_reflex_corner():
     check(run > 0 and lap == 0.0 and not over, "at a right angle a walk runs past the corner, flush with the next")
 
 
+def fan_centroid(polys):
+    """The area centroid by a fan of triangles from each polygon's first vertex (independent of poly_centroid's sum)."""
+    total = sx = sy = 0.0
+    for poly in polys:
+        a = poly[0]
+        for b, c in zip(poly[1:], poly[2:]):
+            w = ((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2
+            total += w
+            sx += w * (a[0] + b[0] + c[0]) / 3
+            sy += w * (a[1] + b[1] + c[1]) / 3
+    return sx / total, sy / total
+
+
+def near(p, q):
+    return math.dist(p, q) < EPS
+
+
+def test_centroid():
+    check(near(geom.poly_centroid([DENSE]), SQUARE_CENTRE) and geom.poly_center(DENSE)[1] < SQUARE_CENTRE[1],
+          f"poly_centroid of a square with a dense run of vertices is its centre {SQUARE_CENTRE} "
+          f"({geom.poly_centroid([DENSE])}), where the vertex mean is pulled to {geom.poly_center(DENSE)}")
+    check(near(geom.poly_centroid([geom.box_poly((0, 0, 20, 20)), SMALL]), PAIR_CENTRE),
+          f"poly_centroid weights two polygons by area: {PAIR_CENTRE}")
+    check(near(geom.poly_centroid([NOTCHED]), fan_centroid([NOTCHED])), "poly_centroid of a concave polygon")
+
+
+def test_landmarks():
+    """Each tower's landmark is its PART_TOWER footprints' area centroid under seoul_towers' footprints, inside its
+    footprint, on its side of the axis (GUST north, SKY GATE south, NEEDLE east, by position), and side_tower agrees;
+    with the archive's footprints, the archive's spot."""
+    objects, constants, _ = SP["load_archive"]()
+    ctx = SP["Ctx"](objects, constants)
+    marks = SP["landmarks"](ctx)
+    check(ctx.footprint_source() == SP["TOWERS_SOURCE"], f"the footprints are seoul_towers' ({ctx.footprint_source()})")
+    for tid, key in SP["TOWER_LANDMARKS"]:
+        polys = [f[SP["FP_POINTS"]] for f in ctx.footprints()
+                 if f[SP["FP_NAME"]] == SP["TOWER_NAMES"][tid] and f[SP["FP_PART"]] == SP["PART_TOWER"]]
+        want = fan_centroid(polys)
+        check(near(marks[key], want), f"landmark {key} {marks[key]} is its footprint's area centroid {want}")
+        check(any(geom.in_poly(marks[key], q) for q in polys), f"landmark {key} lies inside its footprint")
+    root = ctx.root
+    by_key = {key: tid for tid, key in SP["TOWER_LANDMARKS"]}
+    sides = ((SP["SIDE_NORTH"], "gust", lambda p: p[1] > root.y),
+             (SP["SIDE_SOUTH"], "skyGate", lambda p: p[1] < root.y),
+             (SP["SIDE_EAST"], "needle", lambda p: p[0] > root.x and abs(p[1] - root.y) < EPS))
+    for side, key, on_side in sides:
+        check(on_side(marks[key]), f"landmark {key} {marks[key]} stands {side} of the root {tuple(root)}")
+        check(SP["side_tower"](ctx, side) == by_key[key], f"side_tower {side} is {key}'s tower")
+    ctx.footprint_source = lambda: SP["ARCHIVE_SOURCE"]
+    for tid, key in SP["TOWER_LANDMARKS"]:
+        check(near(SP["landmarks"](ctx)[key], SP["tower_point"](ctx, tid)),
+              f"with the archive's footprints, landmark {key} is the archive's spot")
+
+
 def main():
+    test_centroid()
+    test_landmarks()
     test_concave()
     test_protocol()
     test_reflex_corner()

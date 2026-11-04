@@ -72,6 +72,8 @@ The ctx a section receives:
     ctx.tower_footprint(id)   the polygons of the tower with archive id (A, B, C) among ctx.footprints(), every part
     side_tower(ctx, side)     (a module function) the archive id of the tower standing on a side of the stadium, found
                               by position, never by name (answer 109): SIDE_EAST, SIDE_SOUTH or SIDE_NORTH
+    tower_centre(ctx, id)     (a module function) the area centroid of the tower's PART_TOWER footprints: what
+                              side_tower compares and, with seoul_towers' footprints, the tower's Root.landmarks point
     ctx.ground_objects()      the archive's objects but the towers' (foundations, galleries, masses), in id order:
                               with ctx.footprints(), what stands on the ground
     ctx.district()            district_plan.py's namespace (its STREETS, ST, roadways(), SITE_PROFILE and the rest),
@@ -474,16 +476,22 @@ def tower_point(ctx, tower_id):
     return ctx.xy(t["radius_m"] * math.cos(a), t["radius_m"] * math.sin(a))
 
 
+def tower_centre(ctx, tower_id):
+    """The area centroid of the PART_TOWER footprints named for the tower with archive id tower_id (A, B, C): its
+    centre whatever the vertices' spacing (a footprint cut along the drum's arc has a dense run of them there)."""
+    name = TOWER_NAMES[tower_id]
+    polys = [f[FP_POINTS] for f in ctx.footprints() if f[FP_NAME] == name and f[FP_PART] == PART_TOWER]
+    if not polys:
+        raise KeyError(f"seoul_plan: {ctx.footprint_source()} gives no {PART_TOWER} footprint named {name} "
+                       f"(tower {tower_id})")
+    return GEOM["poly_centroid"](polys)
+
+
 def side_tower(ctx, side):
-    """The archive id of the tower on `side` of the stadium, by its PART_TOWER footprint's centre (the vertex mean):
-    SIDE_EAST the one furthest east (on the axis, east of the drum); of the other two, SIDE_SOUTH the one whose centre
-    lies south of the root's y and SIDE_NORTH the one north of it. Raises when the two don't stand one each side."""
-    centres = {}
-    for tid, name in TOWER_NAMES.items():
-        pts = [p for f in ctx.footprints() if f[FP_NAME] == name and f[FP_PART] == PART_TOWER for p in f[FP_POINTS]]
-        if not pts:
-            raise KeyError(f"seoul_plan: no {PART_TOWER} footprint is named {name} (tower {tid})")
-        centres[tid] = GEOM["poly_center"](pts)
+    """The archive id of the tower on `side` of the stadium, by its centre (tower_centre): SIDE_EAST the one furthest
+    east (on the axis, east of the drum); of the other two, SIDE_SOUTH the one whose centre lies south of the root's y
+    and SIDE_NORTH the one north of it. Raises when the two don't stand one each side."""
+    centres = {tid: tower_centre(ctx, tid) for tid in TOWER_NAMES}
     east = max(centres, key=lambda t: centres[t][0])
     if side == SIDE_EAST:
         return east
@@ -499,15 +507,11 @@ def side_tower(ctx, side):
 
 
 def tower_landmark(ctx, tower_id):
-    """A tower's plan point: its PART_TOWER footprint's centre (the polygon's vertex mean) when seoul_towers gives the
-    footprints, else the archive's (scene.json super_towers)."""
+    """A tower's plan point: its footprint's centre (tower_centre) when seoul_towers gives the footprints, else the
+    archive's (scene.json super_towers)."""
     if ctx.footprint_source() == ARCHIVE_SOURCE:
         return tower_point(ctx, tower_id)
-    name = TOWER_NAMES[tower_id]
-    pts = [p for f in ctx.footprints() if f[FP_NAME] == name and f[FP_PART] == PART_TOWER for p in f[FP_POINTS]]
-    if not pts:
-        raise KeyError(f"seoul_plan: {TOWERS_STEM}.{FOOTPRINTS_FN} gives no {PART_TOWER} part named {name}")
-    return GEOM["poly_center"](pts)
+    return tower_centre(ctx, tower_id)
 
 
 def landmarks(ctx):
