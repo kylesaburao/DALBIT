@@ -11,7 +11,8 @@ API (s1's seoul_plan.py loads this file with runpy and calls these with its ctx)
                                     encoded keys, from seoul_production_rows.py)
     checks(ctx, tables) -> list     (passed, message) pairs, from seoul_production_checks.py
     client(ctx, tables) -> dict     SeoulShowPlan.Production, from seoul_production_client.py
-    riser_boxes(ctx) -> list        the eight service riser boxes (s2 cuts its slab at their plan bounding boxes)
+    riser_boxes(ctx) -> list        the eight service riser boxes, each square to its compound (s2 cuts its slab at
+                                    each box as it stands, turned to its Yaw)
     rig_envelopes(ctx) -> list      the rig's clearance boxes (s4 keeps its towers out of them; answer 90)
 
 ctx gives role(name) (archive objects with that role), xy(x_m, y_m) and z(m) (plan studs), studs(m), yaw(deg) (an
@@ -89,6 +90,17 @@ class Role:
     SHAFT = "production_shaft"
     CABLE_ROUTE = "buried_cable_route"
 
+
+# The archive's box size is (x, y, z) in the box's own axes (scene.json's geometry_type_contract), and every box role
+# here keeps that order except the two sized from scene.json's constants.compound_size_m: the compound plinth and its
+# founded pad (the plinth's size plus 1.5 m each way). Their size reads (along y, along x, z). The evidence is each
+# compound's five fence panels, beams with exact end points: they run 9.6 m along the plinth's own x (+-4.8 m) and 8 m
+# along its y (+-4.0 m), identically in all eight compounds. Read in the contract's order the plinth (+-4 by +-5 m)
+# leaves the fence's ends 0.8 m past its x edges; read swapped it holds the fence (the long sides on its y edges, the
+# short sides 0.2 m inside its x edges) and the pad keeps an even 0.75 m round the plinth. The other box roles fit
+# their bounds in the contract's order (the fences, columns, horizontals, guards and ladder), and line_array_module
+# turns rotation + 90 to set its tangential width, the contract's convention.
+SIZE_YX_ROLES = frozenset((Role.PAD, Role.PLINTH))
 
 PRODUCTION_ROLES = (Role.PAD, Role.PLINTH, Role.FENCE, Role.COLUMN, Role.HORIZONTAL, Role.DIAGONAL, Role.CAP,
                     Role.STILE, Role.RUNG, Role.PLATFORM, Role.GUARD, Role.TRAY, Role.ARRAY_HANGER,
@@ -182,7 +194,7 @@ STADIUM_KEY = "Stadium"
 INTERFACES_KEY = "interfaces"
 ENTRANCES_KEY = "entrances"
 RECORD = dict(Key="key", Kind="kind")              # an entrance record's fields
-ENTRANCE_KIND = dict(Grand="grand", Exit="exit")   # its kinds
+ENTRANCE_KIND = dict(Grand="grand", Joint="joint", Exit="exit")  # its kinds (a joint: a tower joint's entrance)
 STADIUM_PLACEHOLDER_M = dict(
     washR=67.0,         # the concourse roof's inner fascia: the washes' plane, the floor's edge
     washZ0=8.0,         # the washes' mount band on that fascia: its foot
@@ -192,7 +204,7 @@ STADIUM_PLACEHOLDER_M = dict(
     deckOpeningR=7.0,   # the deck's centre opening (the stair's head; answers 44, 45)
 )
 STADIUM_HEIGHTS = ("washZ0", "washZ1", "drumTop")  # the placeholders that are heights (ctx.z); the rest are lengths
-ENTRANCES_PLACEHOLDER = ("GalleryA", "GalleryB", "GalleryC", "Arrival")  # s2's grand entrance keys
+ENTRANCES_PLACEHOLDER = ("GalleryA", "GalleryB", "GalleryC", "Arrival")  # s2's grand and joint entrance keys
 EXITS_PLACEHOLDER = tuple("Exit%02d" % n for n in range(1, 13))          # s2's exit keys
 REVEAL_MODEL = "Reveal%02d"   # s2's reveal Models under its Stage, by station: the reveal rows' BindingKey
 BINDING_KEY = "%s%03d"        # every other fixture's BindingKey: its family and its count in that family
@@ -239,20 +251,25 @@ def _stadium_value(ctx, key):
     return ctx.z(m) if key in STADIUM_HEIGHTS else ctx.studs(m)
 
 
-def _entrance_keys(ctx, kind, placeholder):
-    """The keys of s2's entrance records of kind, or the placeholder keys while its table hasn't landed."""
+def _entrance_keys(ctx, kinds, placeholder):
+    """The keys of s2's entrance records of each kind in kinds, kind by kind in kinds' order and each kind's in record
+    order, or the placeholder keys while its table holds none of them."""
     stadium = _stadium(ctx)
     records = stadium.get(ENTRANCES_KEY, []) if stadium is not None else []
     if isinstance(records, dict):
         records = list(records.values())
-    keys = [r[RECORD["Key"]] for r in records if r[RECORD["Kind"]] == kind]
-    return keys if keys else list(placeholder)
+    keys = [r[RECORD["Key"]] for kind in kinds for r in records if r[RECORD["Kind"]] == kind]
+    return keys if len(keys) > 0 else list(placeholder)
+
+
+ENTRANCE_KINDS = (ENTRANCE_KIND["Grand"], ENTRANCE_KIND["Joint"])  # Spots.Entrances: grand records, then joints
+EXIT_KINDS = (ENTRANCE_KIND["Exit"],)                               # Spots.Exits
 
 
 def _placeholders_in_use(ctx):
     have = _interfaces(ctx)
     held = [k for k in STADIUM_PLACEHOLDER_M if k not in have]
-    if _entrance_keys(ctx, ENTRANCE_KIND["Grand"], ()) == []:
+    if len(_entrance_keys(ctx, ENTRANCE_KINDS, ())) == 0:
         held.append(ENTRANCES_KEY)
     return held
 
@@ -281,10 +298,15 @@ def _beam(ctx, obj):
     return dict(Id=obj["id"], A=_v(a), B=_v(e), W=_r(w), H=_r(h))
 
 
+def _own_axes(obj, s):
+    """A box object's size s (archive order, any units) in its own axes (x, y, z): SIZE_YX_ROLES' read swapped."""
+    return (s[1], s[0], s[2]) if obj["role"] in SIZE_YX_ROLES else tuple(s)
+
+
 def _box(ctx, obj):
     b = ctx.box(obj)
     c, s, yaw = (b["C"], b["S"], b["Yaw"]) if isinstance(b, dict) else b
-    return dict(Id=obj["id"], C=_v(c), S=_v(s), Yaw=_r(yaw))
+    return dict(Id=obj["id"], C=_v(c), S=_v(_own_axes(obj, s)), Yaw=_r(yaw))
 
 
 def _pt(ctx, p):
@@ -419,70 +441,13 @@ def _gate(ctx, plinth, fences):
                 ClosedYaw=_r(closed), OpenYaw=_r(closed + swing))
 
 
-def _route_direction(ctx, centre):
-    route = min(ctx.role(Role.CABLE_ROUTE), key=lambda o: math.dist(o["geometry"]["points_m"][0][:2], centre[:2]))
-    pts = route["geometry"]["points_m"]
-    return math.degrees(math.atan2(pts[-1][1] - pts[0][1], pts[-1][0] - pts[0][0]))
-
-
-def _riser_across(blocked, limit):
-    """The riser's offset across its face nearest the face's middle: within +-limit, outside every blocked
-    (lo, hi) interval of offsets (touching allowed)."""
-    candidates = [0.0] + [v for lo, hi in blocked for v in (lo, hi)]
-    ok = [c for c in candidates if abs(c) <= limit + FIT_TOL and not any(lo < c < hi for lo, hi in blocked)]
-    if not ok:
-        return None
-    return min(ok, key=abs)
-
-
-def _riser(ctx, index, plinth, fences, cabinets):
-    """One riser box: the archive shaft's section, its long side along the route, at the plinth face whose outward
-    normal is nearest the compound's buried cable route (the contract; the archive's shaft sits at the plinth's
-    centre). It stands inside the fence and the plinth (its plan bounding box too, where s2 cuts the slab), and
-    slides along that face to clear the cabinets standing over it."""
-    g = plinth["geometry"]
-    centre, rot = g["center"], g["rotation_z_deg"]
-    shaft = _nearest(ctx.role(Role.SHAFT), centre)
-    sg = shaft["geometry"]
-    across, depth = sg["size"][0], sg["size"][1]  # the shaft's x across the face, its longer y along the route
-    route = _route_direction(ctx, centre)
-    k = max(range(4), key=lambda i: math.cos(math.radians(rot + 90 * i - route)))
-    normal = rot + 90 * k
-    plinth_half = (g["size"][0] / 2, g["size"][1] / 2) if k % 2 == 0 else (g["size"][1] / 2, g["size"][0] / 2)
-    _, fence_half, fence_t = _fence_frame(plinth, fences)
-    fence_half = fence_half if k % 2 == 0 else (fence_half[1], fence_half[0])
-    aabb = (_extent((depth, across), normal, 0), _extent((depth, across), normal, 90))
-    ext_n = _extent((2 * aabb[0], 2 * aabb[1]), 0, normal)
-    ext_t = _extent((2 * aabb[0], 2 * aabb[1]), 0, normal + 90)
-    s_n = min(plinth_half[0] - ext_n, fence_half[0] - fence_t / 2 - depth / 2)
-    blocked = []
-    for cab in cabinets:
-        cg = cab["geometry"]
-        cn, ct = _local(centre, normal, cg["center"])
-        if abs(cn - s_n) < _extent(cg["size"], cg["rotation_z_deg"], normal) + depth / 2:
-            reach = _extent(cg["size"], cg["rotation_z_deg"], normal + 90) + across / 2
-            blocked.append((ct - reach, ct + reach))
-    s_t = _riser_across(blocked, min(plinth_half[1] - ext_t, fence_half[1] - fence_t / 2 - across / 2))
-    if s_t is None:
-        raise ValueError("seoul_production: %s has no clear place for its riser on its route face" % plinth["id"])
-    street = _one(ctx, Role.STAGE)["geometry"]["z_min"]  # the riser runs from the street down to s5's L1 floor
-    c = _world(centre, normal, s_n, s_t, (street + L1_FLOOR_M) / 2)
-    return dict(Index=index, Id=RISER_ID % index, SourceObjectId=shaft["id"], C=_pt(ctx, c),
-                S=_size(ctx, (depth, across, street - L1_FLOOR_M)), Yaw=_r(ctx.yaw(normal)))
-
-
 def riser_boxes(ctx):
     """riser_boxes(ctx) -> list of 8 dicts, by compound index 1..8:
         {Index, Id ("house.production.service_riser.NNN"), SourceObjectId (the archive's basement.production_shaft),
          C (x, y, z) plan studs, S (x along Yaw, y, z) studs, Yaw plan degrees}
-    Computed from ctx and the archive only (no Stadium table), so s2's section can cut its slab at the same boxes."""
-    fences = _by_compound(ctx, Role.FENCE)
-    out = []
-    for plinth in _plinths(ctx):
-        i = plinth["metadata"]["tower_index"]
-        cabinets = [o for role in CABINET_KIND for o in _by_compound(ctx, role)[i]]
-        out.append(_riser(ctx, i, plinth, fences[i], cabinets))
-    return out
+    Computed from ctx and the archive only (no Stadium table), so s2's section can cut its slab at the same boxes. The
+    fit is seoul_production_risers.py's."""
+    return _part("seoul_production_risers")["riser_boxes"](ctx)
 
 
 def rig_envelopes(ctx):
@@ -870,9 +835,9 @@ def _floor(ctx):
     z = ctx.z(stage["z_min"])
     fences = _by_compound(ctx, Role.FENCE)
     exclusions = [_fence_box(ctx, p, fences[p["metadata"]["tower_index"]]) for p in _plinths(ctx)]
-    for o in sorted(ctx.role(Role.MONITOR), key=lambda o: o["id"]):
-        p = _pt(ctx, o["geometry"]["position_m"])
-        exclusions.append(dict(Id=o["id"], C=_v((p[0], p[1], (z + p[2]) / 2)),
+    for m in _monitors(ctx):
+        p = m["Position"]
+        exclusions.append(dict(Id=m["Id"], C=_v((p[0], p[1], (z + p[2]) / 2)),
                                S=_v((MONITOR_CLEAR, MONITOR_CLEAR, p[2] - z)), Yaw=0))
     return dict(Centre=_v((cx, cy, z)), InnerR=_r(ctx.studs(stage["radius_m"])),
                 OuterR=_r(_stadium_value(ctx, "washR") - FLOOR_EDGE_MARGIN), Z=_r(z),
@@ -901,8 +866,8 @@ def _spots(ctx):
     top = _stadium_value(ctx, "drumTop")
     fc = floor["Centre"]
     return dict(Counters=counters, Approach=approach, Floor=floor,
-                Entrances=_entrance_keys(ctx, ENTRANCE_KIND["Grand"], ENTRANCES_PLACEHOLDER),
-                Exits=_entrance_keys(ctx, ENTRANCE_KIND["Exit"], EXITS_PLACEHOLDER),
+                Entrances=_entrance_keys(ctx, ENTRANCE_KINDS, ENTRANCES_PLACEHOLDER),
+                Exits=_entrance_keys(ctx, EXIT_KINDS, EXITS_PLACEHOLDER),
                 Zone=dict(Min=_v((fc[0] - face, fc[1] - face, fc[2])), Max=_v((fc[0] + face, fc[1] + face, top))))
 
 
@@ -925,6 +890,13 @@ def _point_rows(ctx, role):
             for o in sorted(ctx.role(role), key=lambda o: o["id"])]
 
 
+def _monitors(ctx):
+    """The perimeter monitors' rows, any in a stair well's keep-out moved along its ring (seoul_production_monitors)."""
+    centre = ctx.xy(*_one(ctx, Role.STAGE)["geometry"]["center_xy"])
+    return _part("seoul_production_monitors")["rows"](ctx, _point_rows(ctx, Role.MONITOR), centre, MONITOR_CLEAR,
+                                                      PRECISION)
+
+
 def fascia(ctx):
     """The washes' mount surface, s2's inner fascia: {Id, Centre (x, y) plan studs, R the facets' apothem in studs,
     Facet the step between its vertices in plan degrees}."""
@@ -941,7 +913,7 @@ def section(ctx):
     keys = {f["Id"]: f["BindingKey"] for f in fixtures}
     table = dict(
         Names=NAMES, Compounds=compounds, Rig=rig, Fixtures=fixtures, Sensors=_point_rows(ctx, Role.SENSOR),
-        Monitors=_point_rows(ctx, Role.MONITOR), SoundPoints=_sound_points(ctx, compounds, rig), Spots=_spots(ctx),
+        Monitors=_monitors(ctx), SoundPoints=_sound_points(ctx, compounds, rig), Spots=_spots(ctx),
         Detail=_detail(ctx), Finish=dict(FINISH), ArchDomains=_arch_domains(rig, runs))
     parts, show = _part("seoul_production_rows")["build"](ctx, table, fascia(ctx),
                                                           [dict(r, BindingKey=keys[r["Id"]]) for r in runs])

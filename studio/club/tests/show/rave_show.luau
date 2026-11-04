@@ -1,14 +1,26 @@
 --!strict
 -- Offline tests for ECLIPSE's heads through the show core (studio/club/client/RaveShow.luau) on the real Plan, Kit and
--- Show/TrackData, filling a plain table shaped as RaveBus: on every logged track, at sampled song times, every head
--- gets a finite world aim within Kit.ClubLife.Show.Throw of its fixture's position, its level equal to the BASELINE
--- source's (the reader's) and its white the reader's, blend 1, accel nil and speed the largest share any intent asks
--- for times Kit.ClubLife.Rave.Cones.MomentSpeed (the manifest's caps over ClubRig's own); a head the reader doesn't know is left alone; a track not yet warmed, a refused track (no tempo) and an interim
--- track whose length isn't known each return a reason and leave the bus untouched; a fixture key that names no head
--- fails new with one warning; a logged track's heads' cue list is its builder's, made once (a nil answer too), and none
--- without it; through RaveShow.trackCues with Kit.ClubLife.Show.Cues (RaveRig's wiring) every logged track gets a list
--- with drops and at least one peak (one line per track gives its drop, peak, break, build and burst counts), and a
--- report with a reason gives nil (the Kit cue map) with one warning naming RaveShow. Run from the repo root:
+-- Show/TrackData, its frames the venue show session's (VenueShow, stepped through VenueStep as RaveRig does), filling a
+-- plain table shaped as RaveBus: on every logged track, at sampled song times and inside every cue of its plan, every
+-- head gets a finite world aim on its target floor (the pit's, or a VIP head's blend to its ledge's under BASELINE)
+-- within Kit.Light.ClubHead.Range of its fixture's position, its level the core's intensity and its white the core's
+-- colour or the reader's, blend 1, speed the largest share any intent asks for times Kit.ClubLife.Rave.Cones.MomentSpeed
+-- (the manifest's caps over ClubRig's own), accel MomentAccel in radians in every phrase but BASELINE and nil there,
+-- and no aim point kept at Throw; under reduce motion accel nil and speed at most CalmShare; a pit beyond Throw keeps
+-- every point at Throw, counted each frame and warned once a head with the Beyond case's warning; ontoFloor gives nil
+-- on a hit (the point on the plane, along the beam) and Rising, Above or Beyond for a miss, p untouched; the session
+-- forced to BASELINE over every logged track (a SWEEP_STEP grid to SWEEP_PAST past each end) keeps a point at Throw
+-- only inside the song and only in the Beyond case; a forcing value runs that scene (every scene) on the track's show,
+-- and an unknown one keeps the plan with one warning; a head the reader doesn't know is left alone; a track not yet
+-- warmed, a refused track (no data, its length not finite: warned once for its missing data and once
+-- refused) and an interim track whose length isn't known each return a reason and leave the
+-- bus untouched; a fixture key that names no head fails new and baselineSource with one warning; the heads compile
+-- once per track however many frames fill (Kit's Planner read once per compile); a logged track's heads' cue list is
+-- its builder's, made once (a nil answer too), and none without it; through RaveShow.trackCues with
+-- Kit.ClubLife.Show.Cues (RaveRig's wiring) every ECLIPSE track (its Kit.ShowVenues entry's club and hard sets,
+-- VenueLists.keys over VenueNames.Default's venue alone) gets a list with drops and at least one peak (one line per
+-- track gives its drop, peak, break, build and burst counts), and a report with a reason gives nil (the Kit cue
+-- map) with one warning naming RaveShow. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/rave_show.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
 -- Kit behind those stubs and gives back studio/build/Plan.luau. It prints one line per test and ends with the totals;
@@ -23,6 +35,12 @@ local TrackData = require("../../client/Show/TrackData")
 local ClubRave = require("../../client/ClubRave")
 local ClubCues = require("../../client/ClubCues")
 local ClubWarn = require("../../client/ClubWarn")
+local BaselineScan = require("../../client/Show/BaselineScan")
+local BeatMap = require("../../client/Show/BeatMap")
+local VenueShow = require("../../client/VenueShow")
+local VenueStep = require("../../client/VenueStep")
+local VenueLists = require("../../client/VenueLists")
+local VenueNames = require("../../client/VenueNames")
 local kitSrc, stubsHostSrc = ...
 local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
 
@@ -40,6 +58,13 @@ local NO_TEMPO_KEY = "RaveShowTestNoTempo"
 local BEFORE_LEVEL = 0.37
 local BEFORE_SPEED = 0.5
 local BEFORE_BLEND = 0.25
+-- the share of each score cue's length at which the fill test samples it
+local CUE_SHARE = 0.4
+-- studs the beam-misses-the-floor test drops the pit by: past Throw below every head
+local FAR_BELOW = 1000
+-- the forced BASELINE sweep's step and how far past each track's end it runs, in seconds
+local SWEEP_STEP = 0.1
+local SWEEP_PAST = 5
 
 local passed, failed = 0, {}
 
@@ -87,6 +112,13 @@ end
 table.sort(keys)
 assert(#keys > 0, "Show/TrackData holds no track")
 
+-- ECLIPSE's own tracks, in list order: its Kit.ShowVenues entry's club and hard sets (the venue the heads' rig wires)
+local eclipseVenue = Kit.ShowVenues[VenueNames.Default]
+assert(eclipseVenue ~= nil, "no Kit.ShowVenues entry " .. VenueNames.Default .. " (VenueNames.Default)")
+local eclipseKeys =
+	VenueLists.keys({ [VenueNames.Default] = eclipseVenue }, Kit.Sound.Playlists, Kit.Sound.Party, VenueNames.Default)
+assert(#eclipseKeys > 0, "ECLIPSE lists no track")
+
 local function newBus(): Bus
 	return { heads = {}, aim = {}, headWhite = {} }
 end
@@ -106,24 +138,91 @@ local function point(x: number, y: number, z: number): Vec3
 	return { x = x, y = y, z = z }
 end
 
--- a RaveShow reading the bus's levels (as RaveRig's reader does), its warnings collected
-local function showOf(bus: Bus, analyses: { [string]: TrackAnalysis }?): (RaveShow.RaveShow<Vec3>, { string })
+-- a scene source with no compiled track, for the tests that never fill
+local NO_SCENES: RaveShow.SceneSource = {
+	sceneAt = function(_key: string, _t: number, _scene: ShowTypes.SceneId?): ShowTypes.SceneId?
+		return nil
+	end,
+}
+
+-- a RaveShow over a venue session (as RaveRig wires them), both reading the bus's levels, its warnings collected
+type Rig = {
+	show: RaveShow.RaveShow<Vec3>,
+	session: VenueShow.Session,
+	stepper: VenueStep.Stepper,
+	warnings: { string },
+}
+type RigOpts = {
+	manifest: ShowTypes.Manifest?,
+	analyses: { [string]: TrackAnalysis }?,
+	forced: (() -> unknown)?,
+	cues: RaveShow.CueMaker?,
+	kit: typeof(Kit)?,
+}
+local function rigOf(bus: Bus, opts: RigOpts?): Rig
+	local o: RigOpts = if opts ~= nil then opts else {}
 	local warnings: { string } = {}
+	local function emit(message: string)
+		table.insert(warnings, message)
+	end
+	local m = if o.manifest ~= nil then o.manifest else manifest
+	local tracks = if o.analyses ~= nil then o.analyses else TrackData
+	local kit = if o.kit ~= nil then o.kit else Kit
+	local function levels(n: number): (number?, boolean)
+		return bus.heads[n], bus.headWhite[n] == true
+	end
+	local source = RaveShow.baselineSource(m, levels, emit)
+	assert(source ~= nil, "RaveShow.baselineSource failed")
+	local session = VenueShow.new({
+		venueId = Names.Venue,
+		show = kit.ClubLife.Show,
+		kit = kit,
+		manifest = m,
+		hardTracks = Kit.Sound.Party.Eclipse,
+		tracks = tracks,
+		baselineSource = source,
+		warn = emit,
+	})
 	local made = RaveShow.new({
-		manifest = manifest,
-		kit = Kit,
-		tracks = if analyses ~= nil then analyses else TrackData,
-		levels = function(n: number): (number?, boolean)
-			return bus.heads[n], bus.headWhite[n] == true
-		end,
+		manifest = m,
+		kit = kit,
+		tracks = tracks,
+		levels = levels,
 		point = point,
 		capShare = Kit.ClubLife.Rave.Cones.MomentSpeed,
-		warn = function(message: string)
-			table.insert(warnings, message)
-		end,
+		cues = o.cues,
+		forced = o.forced,
+		warn = emit,
+		scenes = session,
 	})
 	assert(made.ok, "RaveShow.new failed")
-	return made.value, warnings
+	local stepper = VenueStep.new(session, tracks, { flashMaxRate = comfort.flashMaxRate, reduceMotion = false })
+	return { show = made.value, session = session, stepper = stepper, warnings = warnings }
+end
+
+-- the session's warm-up for a logged track (RaveRigVenue's, ahead of the frames)
+local function warm(r: Rig, key: string): boolean
+	return r.session.prepare(key, nil, comfort)
+end
+
+-- one frame as RaveRig runs it: the session's input, its frame stepped, the heads filled from it
+local function fillAt(
+	r: Rig,
+	bus: Bus,
+	key: string,
+	t: number,
+	c: ShowTypes.ComfortPolicy,
+	duration: number?
+): ShowTypes.Reason?
+	r.stepper.input.comfort = c
+	VenueStep.begin(r.stepper, key, t, duration, false, r.show.forcedScene())
+	return r.show.fill(bus, VenueStep.frame(r.stepper), t, c)
+end
+
+-- a RaveShow over a venue session, its warnings collected
+local function showOf(bus: Bus, analyses: { [string]: TrackAnalysis }?): (Rig, { string })
+	local r = rigOf(bus, { analyses = analyses })
+	return r, r.warnings
 end
 
 -- a copy of the bus's fields, to compare
@@ -146,66 +245,276 @@ local function snapshot(bus: Bus): string
 	return table.concat(parts, ";")
 end
 
-test("fill: every head aimed within Throw, levels and white the reader's, blend 1, accel nil, speed the max", function()
+-- the floor plane head i's aim point sits on at song time t: the pit's, or for a VIP head under BASELINE the pit's
+-- blended to its ledge's by the scan's alternate weight
+local SCAN = EclipseShow.baselineScan(Kit, manifest)
+local ZONES: { [string]: ShowTypes.Zone } = {}
+for _, z in manifest.zones do
+	ZONES[z.id] = z
+end
+local function floorY(z: ShowTypes.Zone): number
+	return z.center.y - z.halfExtents.y
+end
+local PIT_FLOOR = floorY(ZONES[Names.Zone.Pit])
+local function planeOf(i: number, scene: ShowTypes.SceneId?, t: number): number
+	local ledge = SCAN.alternates[manifest.fixtures[i].id]
+	if ledge == nil or (scene ~= nil and scene ~= ShowNames.SceneId.Baseline) then
+		return PIT_FLOOR
+	end
+	return PIT_FLOOR + (floorY(ZONES[ledge]) - PIT_FLOOR) * BaselineScan.alternateWeight(SCAN, t)
+end
+
+-- song times on a track: SAMPLES, and inside each cue of its planned score
+local function timesOf(adapter: EclipseShow.Adapter, key: string): { number }
+	local times = table.clone(SAMPLES)
+	local prepared = adapter:prepare(key)
+	assert(prepared.ok, key .. ": prepare failed")
+	local beats = BeatMap.fromAnalysis(TrackData[key])
+	assert(beats.ok, key .. ": no beat map")
+	for _, cue in prepared.value.score.cues do
+		local t0, t1 = BeatMap.timeAt(beats.value, cue.startBeat), BeatMap.timeAt(beats.value, cue.endBeat)
+		if t0 ~= nil and t1 ~= nil then
+			table.insert(times, t0 + (t1 - t0) * CUE_SHARE)
+		end
+	end
+	return times
+end
+
+local function isWhite(c: Vec3): boolean
+	return c.x == 1 and c.y == 1 and c.z == 1
+end
+
+test(
+	"fill: every head aimed on its floor within Range, levels the core's, blend 1, speed the max, accel by scene",
+	function()
+		for _, key in keys do
+			local bus = prefilled()
+			local show = showOf(bus)
+			assert(warm(show, key), key .. ": warm failed")
+			-- the same intents from an adapter with the reader's light, to read what the fill folds into the bus
+			local light: ShowTypes.BaselineLight = { intensity = 0 }
+			local made = EclipseShow.new({
+				manifest = manifest,
+				kit = Kit,
+				tracks = TrackData,
+				baselineSource = function(id: string, _t: number, _b: number): ShowTypes.BaselineLight
+					for i, f in manifest.fixtures do
+						if f.id == id then
+							light.intensity = bus.heads[headOf[i]]
+						end
+					end
+					return light
+				end,
+				warn = function(_message: string) end,
+			})
+			assert(made.ok, "EclipseShow.new failed")
+			for _, t in timesOf(made.value, key) do
+				local whites: { [number]: boolean } = table.clone(bus.headWhite)
+				local out, count = made.value:step(key, t, nil, comfort)
+				local scene: ShowTypes.SceneId? = made.value:sceneAt(key, t)
+				local reason = fillAt(show, bus, key, t, comfort)
+				eq(reason, nil, key .. " at " .. t .. ": reason")
+				eq(count, #manifest.fixtures, key .. ": intents")
+				eq(show.show.sceneAt(key, t), scene, key .. " at " .. t .. ": scene")
+				local fastest: number? = nil
+				for i, f in manifest.fixtures do
+					local n = headOf[i]
+					local what = key .. " at " .. t .. ", " .. f.bindingKey
+					local a = bus.aim[n]
+					assert(a ~= nil, what .. ": no aim")
+					assert(finite(a.x) and finite(a.y) and finite(a.z), what .. ": aim not finite")
+					local d = math.sqrt((a.x - f.position.x) ^ 2 + (a.y - f.position.y) ^ 2 + (a.z - f.position.z) ^ 2)
+					assert(d <= Kit.Light.ClubHead.Range + TOL, what .. ": aim " .. d .. " from the head, past Range")
+					local plane = planeOf(i, scene, t)
+					assert(math.abs(a.y - plane) <= TOL, what .. ": aim at y " .. a.y .. ", its floor " .. plane)
+					eq(bus.heads[n], out[i].intensity, what .. ": level")
+					local color = out[i].color
+					eq(bus.headWhite[n], if color ~= nil then isWhite(color) else whites[n], what .. ": white")
+					local share = out[i].speed
+					if share ~= nil and (fastest == nil or share > fastest) then
+						fastest = share
+					end
+				end
+				local share = if fastest ~= nil then fastest * Kit.ClubLife.Rave.Cones.MomentSpeed else nil
+				eq(bus.speed, share, key .. " at " .. t .. ": speed")
+				eq(bus.blend, 1, key .. ": blend")
+				local moving = scene ~= nil and scene ~= ShowNames.SceneId.Baseline and share ~= nil
+				eq(bus.accel, if moving then math.rad(Kit.ClubLife.Rave.Cones.MomentAccel) else nil, key .. ": accel")
+			end
+			eq(show.show.fallbacks(), 0, key .. ": aim points kept at Throw")
+		end
+	end
+)
+
+test("fill: under reduce motion no accel, and every speed at most CalmShare of the manifest's caps", function()
+	local calm: ShowTypes.ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = true }
 	for _, key in keys do
 		local bus = prefilled()
 		local show = showOf(bus)
-		assert(show.warm(key), key .. ": warm failed")
-		-- the same intents from an adapter with the reader's light, to read the speeds the fill folds into one
-		local light: ShowTypes.BaselineLight = { intensity = 0 }
-		local made = EclipseShow.new({
+		assert(warm(show, key), key .. ": warm failed")
+		local adapter = EclipseShow.new({
 			manifest = manifest,
 			kit = Kit,
 			tracks = TrackData,
-			baselineSource = function(id: string, _t: number, _b: number): ShowTypes.BaselineLight
-				for i, f in manifest.fixtures do
-					if f.id == id then
-						light.intensity = bus.heads[headOf[i]]
-					end
-				end
-				return light
+			baselineSource = function(_id: string, _t: number, _b: number): ShowTypes.BaselineLight
+				return { intensity = 0 }
 			end,
 			warn = function(_message: string) end,
 		})
-		assert(made.ok, "EclipseShow.new failed")
-		for _, t in SAMPLES do
-			local levels: { [number]: number } = table.clone(bus.heads)
-			local whites: { [number]: boolean } = table.clone(bus.headWhite)
-			local out, count = made.value:step(key, t, nil, comfort)
-			local reason = show.fill(bus, key, t, nil, comfort)
-			eq(reason, nil, key .. " at " .. t .. ": reason")
-			eq(count, #manifest.fixtures, key .. ": intents")
-			local fastest: number? = nil
-			for i, f in manifest.fixtures do
-				local n = headOf[i]
-				local what = key .. " at " .. t .. ", " .. f.bindingKey
-				local a = bus.aim[n]
-				assert(a ~= nil, what .. ": no aim")
-				assert(finite(a.x) and finite(a.y) and finite(a.z), what .. ": aim not finite")
-				local d = math.sqrt((a.x - f.position.x) ^ 2 + (a.y - f.position.y) ^ 2 + (a.z - f.position.z) ^ 2)
-				assert(d <= SHOW.Throw + TOL, what .. ": aim " .. d .. " from the head, past Throw")
-				eq(bus.heads[n], levels[n], what .. ": level")
-				eq(bus.headWhite[n], whites[n], what .. ": white")
-				local share = out[i].speed
-				if share ~= nil and (fastest == nil or share > fastest) then
-					fastest = share
-				end
-			end
-			local share = if fastest ~= nil then fastest * Kit.ClubLife.Rave.Cones.MomentSpeed else nil
-			eq(bus.speed, share, key .. " at " .. t .. ": speed")
-			eq(bus.blend, 1, key .. ": blend")
-			eq(bus.accel, nil, key .. ": accel")
+		assert(adapter.ok, "EclipseShow.new failed")
+		for _, t in timesOf(adapter.value, key) do
+			eq(fillAt(show, bus, key, t, calm), nil, key .. " at " .. t .. ": reason")
+			eq(bus.accel, nil, key .. " at " .. t .. ": accel")
+			local speed = bus.speed
+			local most = SHOW.CalmShare * Kit.ClubLife.Rave.Cones.MomentSpeed
+			assert(speed == nil or speed <= most + TOL, key .. " at " .. t .. ": speed over the calm share")
 		end
 	end
 end)
+
+test("fill: a beam that meets no floor within Throw keeps the Throw point, counted and warned once a head", function()
+	local zones = table.clone(manifest.zones)
+	for k, z in zones do
+		if z.id == Names.Zone.Pit then
+			local deep = table.clone(z)
+			deep.center = { x = z.center.x, y = z.center.y - FAR_BELOW, z = z.center.z }
+			zones[k] = deep
+		end
+	end
+	local deepManifest = table.clone(manifest)
+	deepManifest.zones = zones
+	local bus = prefilled()
+	local show = rigOf(bus, { manifest = deepManifest })
+	local warnings = show.warnings
+	assert(warm(show, keys[1]), "warm failed")
+	for _ = 1, 2 do
+		eq(fillAt(show, bus, keys[1], SAMPLES[4], comfort), nil, "reason")
+	end
+	local aimed = 0
+	for i, f in manifest.fixtures do
+		local a = bus.aim[headOf[i]]
+		if a ~= nil then
+			aimed += 1
+			local d = math.sqrt((a.x - f.position.x) ^ 2 + (a.y - f.position.y) ^ 2 + (a.z - f.position.z) ^ 2)
+			assert(math.abs(d - SHOW.Throw) <= TOL, f.bindingKey .. ": not at Throw")
+		end
+	end
+	assert(aimed > 0, "no head aimed")
+	eq(show.show.fallbacks(), 2 * aimed, "fallbacks counted every frame")
+	local beyond = "RaveShow: " .. RaveShow.MissWarning[RaveShow.Miss.Beyond]
+	local floorWarnings = 0
+	for _, w in warnings do
+		if string.sub(w, 1, #beyond) == beyond then
+			floorWarnings += 1
+		end
+	end
+	eq(floorWarnings, aimed, "one Beyond warning a head")
+end)
+
+test("ontoFloor: a hit lands on the plane along the beam; a miss names its case and leaves the point", function()
+	local origin = point(0, 10, 0)
+	local hit = point(30, -20, 0)
+	eq(RaveShow.ontoFloor(origin, hit, 0), nil, "hit")
+	assert(math.abs(hit.x - 10) <= TOL and hit.y == 0 and hit.z == 0, "hit point on the plane along the beam")
+	local edge = point(30, -20, 0)
+	eq(RaveShow.ontoFloor(origin, edge, -20), nil, "the plane at the Throw point")
+	local cases: { { p: Vec3, floor: number, miss: RaveShow.Miss } } = {
+		{ p = point(30, 10, 0), floor = 0, miss = RaveShow.Miss.Rising },
+		{ p = point(30, 40, 0), floor = 0, miss = RaveShow.Miss.Rising },
+		{ p = point(30, -20, 0), floor = 10, miss = RaveShow.Miss.Above },
+		{ p = point(30, -20, 0), floor = 15, miss = RaveShow.Miss.Above },
+		{ p = point(30, -20, 0), floor = -20.5, miss = RaveShow.Miss.Beyond },
+	}
+	for k, c in cases do
+		local x, y, z = c.p.x, c.p.y, c.p.z
+		eq(RaveShow.ontoFloor(origin, c.p, c.floor), c.miss, "case " .. k)
+		assert(c.p.x == x and c.p.y == y and c.p.z == z, "case " .. k .. ": the point moved")
+		assert(RaveShow.MissWarning[c.miss] ~= nil, "case " .. k .. ": no warning")
+	end
+end)
+
+test("forced BASELINE on every track: a point kept at Throw is the Beyond case and inside the song", function()
+	local beyond = "RaveShow: " .. RaveShow.MissWarning[RaveShow.Miss.Beyond]
+	for _, key in keys do
+		local bus = prefilled()
+		local r = rigOf(bus, {
+			forced = function(): unknown
+				return ShowNames.SceneId.Baseline
+			end,
+		})
+		assert(warm(r, key), key .. ": warm failed")
+		local show = r.show
+		local duration = TrackData[key].duration
+		local steps = math.floor((duration + SWEEP_PAST) / SWEEP_STEP)
+		for k = 0, steps do
+			local t = k * SWEEP_STEP
+			local before = show.fallbacks()
+			eq(fillAt(r, bus, key, t, comfort), nil, key .. " at " .. t .. ": reason")
+			assert(t <= duration or show.fallbacks() == before, key .. " at " .. t .. ": kept at Throw past the end")
+		end
+		for _, w in r.warnings do
+			assert(string.sub(w, 1, #beyond) == beyond, key .. ": a warning not the Beyond case: " .. w)
+		end
+		print(string.format("  %s: %d kept at Throw (Beyond), %d warnings", key, show.fallbacks(), #r.warnings))
+	end
+end)
+
+test(
+	"forced: the forcing value runs that scene (every scene) on the track's show; none or an unknown value keeps the plan, warned once",
+	function()
+		local key = keys[1]
+		local value: unknown = nil
+		local bus = prefilled()
+		local r = rigOf(bus, {
+			forced = function(): unknown
+				return value
+			end,
+		})
+		local warnings = r.warnings
+		local show = r.show
+		assert(warm(r, key), "warm failed")
+		eq(show.forcedScene(), nil, "unset")
+		-- every scene, BASELINE last
+		local forcedScenes: { ShowTypes.SceneId } = {}
+		for _, name in Kit.ClubLife.Show.Scenes do
+			local id: ShowTypes.SceneId = (ShowNames.SceneId :: { [string]: ShowTypes.SceneId })[name]
+			if id ~= ShowNames.SceneId.Baseline then
+				table.insert(forcedScenes, id)
+			end
+		end
+		table.insert(forcedScenes, ShowNames.SceneId.Baseline)
+		for _, scene in forcedScenes do
+			value = scene
+			eq(show.forcedScene(), scene, scene .. ": forcedScene")
+			for _, t in SAMPLES do
+				eq(fillAt(r, bus, key, t, comfort), nil, scene .. " at " .. t .. ": reason")
+				if t >= SAMPLES[4] then
+					eq(show.sceneAt(key, t), scene, scene .. " at " .. t .. ": scene")
+					local moving = scene ~= ShowNames.SceneId.Baseline and bus.speed ~= nil
+					eq(
+						bus.accel,
+						if moving then math.rad(Kit.ClubLife.Rave.Cones.MomentAccel) else nil,
+						scene .. ": accel"
+					)
+				end
+			end
+		end
+		eq(#warnings, 0, "warnings while forced")
+		value = "NotAScene"
+		eq(show.forcedScene(), nil, "an unknown value")
+		eq(fillAt(r, bus, key, SAMPLES[4], comfort), nil, "unknown: reason")
+		eq(show.forcedScene(), nil, "an unknown value again")
+		eq(#warnings, 1, "one warning for an unknown value")
+	end
+)
 
 test("fill: a head the reader doesn't know is left alone", function()
 	local bus = prefilled()
 	local gone = headOf[1]
 	bus.heads[gone], bus.headWhite[gone] = nil, nil
 	local show = showOf(bus)
-	assert(show.warm(keys[1]), "warm failed")
-	eq(show.fill(bus, keys[1], SAMPLES[3], nil, comfort), nil, "reason")
+	assert(warm(show, keys[1]), "warm failed")
+	eq(fillAt(show, bus, keys[1], SAMPLES[3], comfort), nil, "reason")
 	eq(bus.aim[gone], nil, "an unknown head aimed")
 	eq(bus.heads[gone], nil, "an unknown head lit")
 	assert(bus.aim[headOf[2]] ~= nil, "a known head not aimed")
@@ -216,18 +525,20 @@ test("fill: a failing step leaves the bus untouched and returns a reason", funct
 	local bus = prefilled()
 	local show, warnings = showOf(bus)
 	local before = snapshot(bus)
-	eq(show.fill(bus, keys[1], SAMPLES[3], nil, comfort), ShowNames.Reason.Unknown, "unwarmed: reason")
+	eq(fillAt(show, bus, keys[1], SAMPLES[3], comfort), ShowNames.Reason.Unknown, "unwarmed: reason")
 	eq(snapshot(bus), before, "unwarmed: the bus")
-	-- a track with no tempo: refused, warned once
-	local refused = show.fill(bus, NO_TEMPO_KEY, SAMPLES[3], SHOW.Throw, comfort)
-	assert(refused ~= nil, "no tempo: no reason")
-	eq(snapshot(bus), before, "no tempo: the bus")
-	eq(#warnings, 1, "no tempo: warnings")
+	-- a track with no data whose length isn't finite: refused, warned once for its missing data and once refused
+	local refused = fillAt(show, bus, NO_TEMPO_KEY, SAMPLES[3], comfort, math.huge)
+	assert(refused ~= nil, "an infinite length: no reason")
+	eq(snapshot(bus), before, "an infinite length: the bus")
+	eq(#warnings, 2, "an infinite length: warnings: " .. table.concat(warnings, " | "))
+	fillAt(show, bus, NO_TEMPO_KEY, SAMPLES[4], comfort, math.huge)
+	eq(#warnings, 2, "an infinite length: warned again")
 	-- an interim track (a logged one's analysis left out) before its length is known
 	local analyses = table.clone(TrackData)
 	analyses[keys[1]] = nil
 	local interim = showOf(bus, analyses)
-	eq(interim.fill(bus, keys[1], SAMPLES[3], nil, comfort), ShowNames.Reason.Unknown, "no length: reason")
+	eq(fillAt(interim, bus, keys[1], SAMPLES[3], comfort), ShowNames.Reason.Unknown, "no length: reason")
 	eq(snapshot(bus), before, "no length: the bus")
 end)
 
@@ -256,10 +567,58 @@ test("new: a fixture key that names no head fails with one warning", function()
 		warn = function(message: string)
 			table.insert(warnings, message)
 		end,
+		scenes = NO_SCENES,
 	})
 	assert(not made.ok, "new took a key with no head number")
 	eq(made.reason, ShowNames.Reason.InvalidInput, "reason")
 	eq(#warnings, 1, "warnings")
+	local source = RaveShow.baselineSource({
+		schemaVersion = manifest.schemaVersion,
+		venueId = manifest.venueId,
+		revision = manifest.revision,
+		units = manifest.units,
+		fixtures = fixtures,
+		zones = manifest.zones,
+	}, function(_n: number): (number?, boolean)
+		return nil, false
+	end, function(message: string)
+		table.insert(warnings, message)
+	end)
+	eq(source, nil, "a BASELINE source for a key with no head number")
+	eq(#warnings, 2, "warnings with the source")
+end)
+
+test("compile once: the heads compile once per track (the session's), however many frames fill", function()
+	-- Kit's Planner.RareBudget is read once per heads' compile (EclipseShow.config), counted through a Kit view
+	local compiles = 0
+	local planner = setmetatable({}, {
+		__index = function(_: unknown, k: string): unknown
+			if k == "RareBudget" then
+				compiles += 1
+			end
+			return (SHOW.Planner :: { [string]: unknown })[k]
+		end,
+	})
+	local show = setmetatable({ Planner = planner }, { __index = SHOW })
+	local life = setmetatable({ Show = show }, { __index = Kit.ClubLife })
+	local kit = (setmetatable({ ClubLife = life }, { __index = Kit }) :: unknown) :: typeof(Kit)
+	local bus = prefilled()
+	local r = rigOf(bus, { kit = kit })
+	for _, key in keys do
+		assert(warm(r, key), key .. ": warm failed")
+	end
+	eq(compiles, #keys, "compiles at the warm-up")
+	local frames = 0
+	for _, key in keys do
+		for _, t in SAMPLES do
+			eq(fillAt(r, bus, key, t, comfort), nil, key .. " at " .. t .. ": reason")
+			-- a second reader in the same frame takes the same frame, no second step
+			eq(VenueStep.frame(r.stepper), VenueStep.frame(r.stepper), "the frame's record")
+			frames += 1
+		end
+	end
+	assert(frames > #keys, "too few frames")
+	eq(compiles, #keys, "compiles after every frame filled")
 end)
 
 test(
@@ -267,7 +626,7 @@ test(
 	function()
 		local bus = prefilled()
 		local plain = showOf(bus)
-		eq(plain.cuesOf(keys[1]), nil, "a list with no builder")
+		eq(plain.show.cuesOf(keys[1]), nil, "a list with no builder")
 		local calls, emptyCalls = 0, 0
 		local list: { ClubRave.Cue } = { { t = 0, kind = ClubCues.KIND.drop } }
 		local made = RaveShow.new({
@@ -289,6 +648,7 @@ test(
 				return list
 			end,
 			warn = function(_message: string) end,
+			scenes = NO_SCENES,
 		})
 		assert(made.ok, "RaveShow.new failed")
 		eq(made.value.cuesOf(keys[1]), list, "the logged track's list")
@@ -320,14 +680,15 @@ local function wiredOf(cueKit: RaveShow.CueKit): (RaveShow.RaveShow<Vec3>, { str
 		capShare = Kit.ClubLife.Rave.Cones.MomentSpeed,
 		cues = RaveShow.trackCues(cueKit, ClubWarn.new("RaveShow", emit)),
 		warn = emit,
+		scenes = NO_SCENES,
 	})
 	assert(made.ok, "RaveShow.new failed")
 	return made.value, warnings
 end
 
-test("trackCues: every logged track's heads' list through RaveRig's wiring has drops and a peak", function()
+test("trackCues: every ECLIPSE track's heads' list through RaveRig's wiring has drops and a peak", function()
 	local show = wiredOf(SHOW.Cues)
-	for _, key in keys do
+	for _, key in eclipseKeys do
 		local list = show.cuesOf(key)
 		assert(list ~= nil, key .. ": no list")
 		local count: { [string]: number } = {}

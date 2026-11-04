@@ -75,8 +75,19 @@ local spots = ClubSpots.spots(Plan, Kit.world, C)
 -- the dancing spot sets, each { spots, key (a spot's key in Claims) }: the pit's, and the VIP floor's (ClubSpots.vipSpots,
 -- the dance inlay's tile centres, shared with ClubLife's VIP dancers) for a VIP party (the club event's, a visit's);
 -- and the VIP ledge's standing places beside the inlay for a visit's party (Kit.Celeb.ClubStands, LifeCelebParty.clubSeek)
-local PIT: SpotSet = { spots = spots, key = ClubSpots.key }
-local VIP: SpotSet = { spots = ClubSpots.vipSpots(Plan, Kit.world), key = ClubSpots.vipKey }
+local CLUB_VENUE = Kit.ClubLife.Venue -- the show venue whose spots these are: its id prefixes their Claims keys
+local PIT: SpotSet = {
+	spots = spots,
+	key = function(i)
+		return ClubSpots.key(CLUB_VENUE, i)
+	end,
+}
+local VIP: SpotSet = {
+	spots = ClubSpots.vipSpots(Plan, Kit.world),
+	key = function(i)
+		return ClubSpots.vipKey(CLUB_VENUE, i)
+	end,
+}
 local STANDS: SpotSet = {
 	spots = ClubSpots.vipSpots(Plan, Kit.world, CELEB.ClubStands.at),
 	key = function(i)

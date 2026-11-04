@@ -9,6 +9,8 @@
 --                         (HaloShow.params) read from its attributes (RaveRig: refreshLife)
 --   clock                 seconds of frames since start (RaveRig: onRender)
 --   level                 the rave's level this frame, ClubRave's NORMAL, CLUB, RAVE or EVENT (RaveRig: ask)
+--   lease                 the staff cue run as a scoped override this frame (ClubRave.lease: ClubRave.LEASE's OFF or
+--                         STROBE), or nil (RaveRig: ask)
 --   state                 ClubRave's State for the frame, filled in place by ClubRave's functions: frame and unison
 --                         through RaveRig, cones and moment through RaveRigCones, lasers through RaveRigLasers
 --   sec, lsec             the section now and the lasers' (on the half-beat grid) (RaveRigBeat: sections)
@@ -36,6 +38,7 @@ export type State = {
 	halo: HaloShow.Params?,
 	clock: number,
 	level: string,
+	lease: string?,
 	state: ClubRave.State,
 	sec: ClubRave.Section,
 	lsec: ClubRave.Section,
@@ -60,6 +63,7 @@ function RaveRigState.new(): State
 		halo = nil,
 		clock = 0,
 		level = ClubRave.NORMAL,
+		lease = nil,
 		state = {},
 		sec = ClubRave.newSection(),
 		lsec = ClubRave.newSection(),
