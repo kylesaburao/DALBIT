@@ -38,6 +38,8 @@ import seoul_stadium_checks as sc  # noqa: E402
 import seoul_stadium_dims as dims  # noqa: E402
 import seoul_stadium_entrances as ent  # noqa: E402
 import seoul_stadium_geom as geom  # noqa: E402
+import seoul_stadium_innerwall as iw  # noqa: E402
+import seoul_stadium_walk as walk  # noqa: E402
 
 FINISH = rows.FINISH_PALETTE + "Concrete"  # any finish key; the check reads geometry only
 UNIT = 4.0                                 # the hand-made boxes' size, studs
@@ -46,8 +48,8 @@ MIN_DECK = 2                               # the lift's opening and at least one
 DEEP = UNIT / 4                            # the offending boxes' overlap, studs: far past the tolerance
 TURN = 30.0                                # the crossing box's yaw, degrees: off every axis of the other
 P = seoul_plan.CP["P"]
-WALK = P[seoul_stadium.PLAN_CLEAR_AISLE]   # the hand-made head's walkway: the house's aisle minimum, studs
-WALK_H = P[seoul_stadium.PLAN_DOOR_H]      # its walking height
+WALK = P[walk.PLAN_CLEAR_AISLE]   # the hand-made head's walkway: the house's aisle minimum, studs
+WALK_H = P[walk.PLAN_DOOR_H]      # its walking height
 FLUSH = sc.kit_detail("INLAY_STEP")        # its flush height: an inlay's step
 NEAR = WALK / 3                            # a box this far off the head stands inside the walkway
 GUARD = UNIT / 4                           # the hand-made head's guard band: outline to opening
@@ -293,7 +295,7 @@ def test_peer_blockers(ctx: Any) -> None:
     held = ctx.tables
     ctx.tables = {keys[0]: {}, keys[1]: w.tables(), keys[2]: {rows.KEY_STRINGS: []}}   # the last key not run
     try:
-        found, readers, note = seoul_stadium._peer_blockers(ctx)
+        found, readers, note = walk._peer_blockers(ctx)
     finally:
         ctx.tables = held
     check(len(found) == 1 and found[0].owner == keys[1] and found[0].row == 1 and keys[1] in readers,
@@ -307,11 +309,11 @@ def test_walk_wall(ctx: Any) -> None:
     tables = seoul_stadium.section(ctx)
     parts = rows.reader(tables).decoded()[rows.KEY_PARTS]
     ops = seoul_stadium.peer_openings(ctx, log=lambda _line: None)
-    heads = seoul_stadium._floor_heads(ctx, ops)
+    heads = walk._floor_heads(ctx, ops)
     well = ops[seoul_stadium.OPEN_WELLS][0]
-    deg = seoul_stadium._archive_deg(ctx, well)
+    deg = walk._archive_deg(ctx, well)
     a = math.radians(deg)
-    rw = ent.wall_radius()
+    rw = iw.wall_radius()
     cx, cy = ctx.xy(rw * math.cos(a), rw * math.sin(a))
     span = max(math.dist(p, q) for p in well for q in well) + 2 * WALK   # past the head both ways, as the wall ran
     z0, z1 = ctx.z(dims.SLAB_TOP), ctx.z(dims.CONCOURSE_CLEAR)

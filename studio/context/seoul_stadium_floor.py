@@ -66,8 +66,8 @@ import seoul_rows as rows  # noqa: E402
 import seoul_stadium as facade  # noqa: E402
 import seoul_stadium_checks as sc  # noqa: E402
 import seoul_stadium_dims as dims  # noqa: E402
-import seoul_stadium_entrances as ent  # noqa: E402  (the inner glazed wall's line, read at build time)
 import seoul_stadium_geom as geom  # noqa: E402
+import seoul_stadium_innerwall as iw  # noqa: E402  (the inner glazed wall's line, read at build time)
 import seoul_stadium_joints as joints  # noqa: E402
 import seoul_stadium_parts as parts  # noqa: E402
 
@@ -516,10 +516,10 @@ def _joints(out: _Out, keepouts: Sequence[Polygon]) -> None:
 
 def _lines(out: _Out, keepouts: Sequence[Polygon]) -> None:
     """The concourse's brass lines across it, each on a facet's middle, a step clear of the inner glazed wall's kick
-    (seoul_stadium_entrances) and of the drum's glazing."""
+    (seoul_stadium_innerwall) and of the drum's glazing."""
     ctx = out.ctx
     half_bay = math.radians(dims.BAY_DEG / 2)
-    start = ctx.studs(ent.wall_radius() * math.cos(half_bay) + ent.WALL_D / 2) + STEP
+    start = ctx.studs(iw.wall_radius() * math.cos(half_bay) + iw.WALL_D / 2) + STEP
     end = ctx.studs(LINE_END_R * math.cos(half_bay)) - STEP   # the face's chord, at the facet's middle
     for j in range(dims.RING_FACETS // BRASS_LINE_EVERY):
         deg = dims.RING_PHASE + LINE_PHASE + j * BRASS_LINE_EVERY * dims.BAY_DEG

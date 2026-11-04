@@ -5,12 +5,12 @@ Arrival model. All the glass stays.
 What it builds (in the Arrival model, after seoul_stadium_entrances, so it reads that module's parts from the writer):
 - The backing: a dark sheet (BACKING, LiftHallBacking's swatch) Kit.LiftHall.BACK_T thick, Kit.Detail.COPLANAR_SET
   under the soffit (dims.CONCOURSE_CLEAR), across the lobby (dims.GRAND_CLEAR, the portal's width, centred on the
-  arrival's axis) from the inner wall's outer face (the entrances' wall_radius() + WALL_D / 2, so short of the inner
-  fascia's plane, dims.INNER_FASCIA_R, where s3's washes mount) out to the glazing's inner faces (the entrances'
-  R_IN, facet by facet of the dims.RING_FACETS-gon, under the portal's head bar), each COPLANAR_SET off. It leaves
-  a straight band open across the lobby over the concourse cove's slot (cove_band: seoul_stadium_drum's COVE_R and
-  COVE_W, COPLANAR_SET past the slot's edges), so the cove's glow shows between the slats as the G hall's glowing
-  slots do, and stops Kit.LiftHall.REVEAL round each part of the lobby panel (the entrances' LOBBY_PANEL_ID: its
+  arrival's axis) from the inner wall's outer face (seoul_stadium_innerwall's wall_radius() + WALL_D / 2, so short
+  of the inner fascia's plane, dims.INNER_FASCIA_R, where s3's washes mount) out to the glazing's inner faces (the
+  entrances' R_IN, facet by facet of the dims.RING_FACETS-gon, under the portal's head bar), each COPLANAR_SET off.
+  It leaves a straight band open across the lobby over the concourse cove's slot (cove_band: seoul_stadium_drum's
+  COVE_R and COVE_W, COPLANAR_SET past the slot's edges), so the cove's glow shows between the slats as the G hall's
+  glowing slots do, and stops Kit.LiftHall.REVEAL round each part of the lobby panel (the entrances' LOBBY_PANEL_ID: its
   hangers) that rises into the ceiling's depth.
 - The slats (WALNUT, LiftHallWalnut's swatch) under the backing: the G hall's ceiling slats (Build/Core
   slatCeiling), Kit.LiftHall.SLAT_W wide and CEIL_D deep, running along the passage (radially, as the G hall's run
@@ -56,6 +56,7 @@ import seoul_stadium_dims as dims  # noqa: E402
 import seoul_stadium_drum as drum  # noqa: E402
 import seoul_stadium_entrances as ent  # noqa: E402
 import seoul_stadium_geom as geom  # noqa: E402
+import seoul_stadium_innerwall as iw  # noqa: E402
 import seoul_stadium_parts as parts  # noqa: E402
 
 Point = geom.Point
@@ -158,7 +159,7 @@ def _glazing(s: SlatSet) -> list[TR]:
 
 def inner_edge(s: SlatSet) -> float:
     """The ceiling's inner edge (metres along the axis): the inner wall's outer face, COPLANAR_SET off."""
-    return ent.wall_radius() + ent.WALL_D / 2 + s.stand_off
+    return iw.wall_radius() + iw.WALL_D / 2 + s.stand_off
 
 
 def _outline(s: SlatSet) -> list[TR]:

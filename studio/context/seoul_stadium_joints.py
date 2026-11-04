@@ -272,19 +272,20 @@ class Walk(NamedTuple):
 
 def _walk(ctx: Any) -> Walk:
     import seoul_plan  # Plan.DOOR_H through the core's Plan scalars
-    import seoul_stadium_entrances as ent  # the inner wall and the threshold; loaded here (it imports this module)
+    import seoul_stadium_entrances as ent  # the threshold; loaded here (it imports this module)
     import seoul_stadium_floor as floor  # the lane width and the inlays
+    import seoul_stadium_innerwall as iw  # the inner wall; loaded here (it imports the entrances)
 
     inlay = ctx.z(dims.SLAB_TOP) + max(floor.BAND_LAYER, floor.LINE_LAYER) * floor.STEP
     z0 = max(inlay, ctx.z(dims.SLAB_TOP + ent.THRESHOLD_PROUD)) + sc.COPLANAR_TOL
-    return Walk(z0, seoul_plan.CP["P"][PLAN_DOOR_H], floor.LANE_W, ent.wall_radius() - ent.CUT_REACH)
+    return Walk(z0, seoul_plan.CP["P"][PLAN_DOOR_H], floor.LANE_W, iw.wall_radius() - iw.CUT_REACH)
 
 
 def _arc_pieces(ctx: Any, deg: float) -> list[list[Point]]:
     """The joint's clear between the inner wall's outer line and the seam, per facet, plan studs."""
-    import seoul_stadium_entrances as ent  # the inner wall's line
+    import seoul_stadium_innerwall as iw  # the inner wall's line; loaded here (it imports the entrances)
 
-    apothem = ent.wall_radius() * math.cos(HALF_FACET) + ent.WALL_D / 2 + ent.SILL_PROUD
+    apothem = iw.wall_radius() * math.cos(HALF_FACET) + iw.WALL_D / 2 + iw.SILL_PROUD
     reach = math.ceil(dims.JOINT_HALF_DEG / dims.BAY_DEG) + 1
     k_mid = math.floor((deg - dims.RING_PHASE) / dims.BAY_DEG)
     out = []
