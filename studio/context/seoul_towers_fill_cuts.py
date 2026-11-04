@@ -7,13 +7,15 @@ Pure Python on plan polygons; no tower geometry beyond what the caller passes.
 
 API (an edge is one straight run of a closed CCW plan polygon, from point i to i + 1; u a fraction along edge i of
 the polygon's glass line at that z; a hole (u0, u1, z0, z1); a slot the roof edge's line on an edge [(u, z), ...] by
-rising u, its lit band SLOT_H tall centred on it)
+rising u, its lit band SLOT_H tall centred on it; a point whose z is SLOT_GAP breaks the line: no band between its
+neighbours, where the roof edge stands off the glass)
     GLASS, SLOT, HOLE           a cell's kinds
+    SLOT_GAP                    a slot line's break point's z
     SLOT_H, MERGE               the slot band's height; cut points nearer than MERGE studs along an edge merge
     CUT_CLEAR                   a floor-line part or panel cut at a gone span stops this far short of it (the fills')
     u_on(line, i, p) -> u: plan point p's fraction along edge i of line
     merge_spans(spans) -> [(a, b)]: sorted and merged
-    slot_at(slot, u) -> z or None: the roof edge's z at u on its edge
+    slot_at(slot, u) -> z or None: the roof edge's z at u on its edge (None in a break)
     slot_spans(slot, lo, hi) -> [(u0, u1)]: where the slot's band meets heights lo..hi
     gone(holes, slot, lo, hi) -> [(u0, u1)]: the u spans a part between heights lo and hi loses (each hole its heights
         meet, and the slot's band)
@@ -32,9 +34,9 @@ rising u, its lit band SLOT_H tall centred on it)
     slot_lines(lines, n, edge, on=None) -> {i: [(u, z), ...]}: a roof edge [(x, y, z), ...] on the glass line per edge,
         by rising u (lines.at(z, depth) the closed line at z, lines.chord(i, z) its edge's length, n its edge count),
         the edge's z shared out by plan length between its points (a point at each corner passed, the shorter way
-        round); a pair of consecutive points is laid only when on(point) holds for both (every pair without on); edges
-        it crosses for at least MERGE only, and only those keep(i) holds (every edge without keep); a kept edge whose
-        line would span a pair left out raises (one line an edge)
+        round); a pair of consecutive points is laid only when on(point) holds for both (every pair without on), and
+        where a pair left out lies between laid ones on an edge the line breaks there (a SLOT_GAP point: one line an
+        edge, in pieces); pieces at least MERGE long only, on edges keep(i) holds (every edge without keep)
 """
 import math
 import sys
@@ -47,6 +49,7 @@ import seoul_towers_rows as TR  # noqa: E402
 
 # ---------------------------------------------------------------------------------------------------- names
 GLASS, SLOT, HOLE = "glass", "slot", "hole"   # a cell's kind
+SLOT_GAP = None                               # a slot line's break: no lit band between the points either side
 
 # ---------------------------------------------------------------------------------------------------- the facade's
 SET = ST.SET
@@ -82,10 +85,15 @@ def merge_spans(spans):
 
 
 # ---------------------------------------------------------------------------------------------------- the slot
+def _runs(slot):
+    """The slot line's runs between consecutive points, its breaks (SLOT_GAP) left out: [((ua, za), (ub, zb))]."""
+    return [(a, b) for a, b in zip(slot, slot[1:]) if a[1] is not SLOT_GAP and b[1] is not SLOT_GAP]
+
+
 def slot_at(slot, u):
     if len(slot) < 2 or not slot[0][0] <= u <= slot[-1][0]:
         return None
-    for (ua, za), (ub, zb) in zip(slot, slot[1:]):
+    for (ua, za), (ub, zb) in _runs(slot):
         if ua <= u <= ub:
             return za if ub - ua <= 0 else za + (zb - za) * (u - ua) / (ub - ua)
     return None
@@ -93,7 +101,7 @@ def slot_at(slot, u):
 
 def slot_spans(slot, lo, hi):
     out = []
-    for (ua, za), (ub, zb) in zip(slot, slot[1:]):
+    for (ua, za), (ub, zb) in _runs(slot):
         if ub - ua <= 0:
             continue
         # the band meets lo..hi where its line lies strictly between lo - SLOT_H / 2 and hi + SLOT_H / 2
@@ -140,8 +148,8 @@ def _breaks(holes, slot, levels, chord):
     """The cut points along an edge: its ends and the holes' sides (fixed), then the slot's ends and bends and wherever
     its band edges cross a level, each dropped within MERGE of one kept."""
     fixed = {0.0, 1.0} | {min(1.0, max(0.0, u)) for h in holes for u in (h[0], h[1])}
-    more = [u for u, _ in slot]
-    for (ua, za), (ub, zb) in zip(slot, slot[1:]):
+    more = [u for u, z in slot if z is not SLOT_GAP]
+    for (ua, za), (ub, zb) in _runs(slot):
         for off in (-SLOT_H / 2, SLOT_H / 2):
             for lv in levels:
                 if (za + off - lv) * (zb + off - lv) < 0:
@@ -309,17 +317,42 @@ def slot_lines(lines, n, edge, on=None, keep=None):
             continue
         for k, u, z in _walk(lines, n, a, b):
             out.setdefault(k, {})[u] = z
+    gaps = {}
+    for a, b in dropped:
+        for k, us in _spans_by_edge(_walk(lines, n, a, b)).items():
+            gaps.setdefault(k, []).append(us)
     slot = {}
     for k, pts in out.items():
         if keep is not None and not keep(k):
             continue
-        line = sorted(pts.items())
-        if len(line) >= 2 and (line[-1][0] - line[0][0]) * lines.chord(k, line[0][1]) >= MERGE:
+        laid = sorted(pts.items())
+        line = _pieces(laid, merge_spans(gaps.get(k, [])), lines.chord(k, laid[0][1]))
+        if line:
             slot[k] = line
-    for a, b in dropped:
-        line = slot.get(a[0], [])
-        lo, hi = min(a[1], b[1]), max(a[1], b[1])
-        if a[0] == b[0] and line and line[0][0] < lo and line[-1][0] > hi:
-            raise ValueError(f"seoul_towers_fill_cuts: the roof edge leaves the glass between u {lo:.3f} and "
-                             f"{hi:.3f} on edge {a[0]} and returns to it: one slot line can't skip the gap")
     return slot
+
+
+def _spans_by_edge(walk):
+    """{k: (u0, u1)}: a walk's (i, u, z) points' span on each edge."""
+    out = {}
+    for k, u, _ in walk:
+        lo, hi = out.get(k, (u, u))
+        out[k] = (min(lo, u), max(hi, u))
+    return out
+
+
+def _pieces(line, gaps, chord):
+    """An edge's laid points [(u, z)] broken at the gaps (u spans no pair was laid over) between them: the pieces at
+    least MERGE long, a SLOT_GAP point between two; [] when none is."""
+    pieces = [[]]
+    for u, z in line:
+        if pieces[-1] and any(pieces[-1][-1][0] <= lo and hi <= u and hi > lo for lo, hi in gaps):
+            pieces.append([])
+        pieces[-1].append((u, z))
+    out = []
+    for piece in pieces:
+        if len(piece) >= 2 and (piece[-1][0] - piece[0][0]) * chord >= MERGE:
+            if out:
+                out.append(((out[-1][0] + piece[0][0]) / 2, SLOT_GAP))
+            out += piece
+    return out
