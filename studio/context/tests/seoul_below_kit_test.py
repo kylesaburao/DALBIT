@@ -10,7 +10,7 @@ tones, every finish a basement Palette entry (a tone suffix allowed), every flag
 two solid parts overlapping (the kit's overlaps()), every part inside its record's envelope, the room's gates and
 interior zone, the glow option's lines returned and the services clear of them, the racking's slots. Prints PASS or
 FAIL per check, the part and light counts, and exits nonzero on a failure. Run from the repo root:
-    python3 -I studio/context/tests/seoul_below_kit_test.py
+    python3 studio/context/tests/seoul_below_kit_test.py
 """
 import math
 import os
