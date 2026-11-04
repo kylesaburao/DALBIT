@@ -2,8 +2,8 @@
 """Offline test of studio/context/seoul_roof.py (the stadium roof's facade) on the real archive through seoul_plan's
 ctx, with whatever towers the branch has (s4's, or the PROVISIONAL stand-ins): the published functions' shapes
 (roof_springs, roof_edge, roof_envelopes, spine_curves, dry_zone and client), the springs' stable order, the springs
-and spines read without s3's rig functions, the section writing nothing yet, and seoul_roof_fit's checks all passing
-with the Production section's tables.
+and spines read without s3's rig functions, the section's built tables (parts and their Lowest), and the roof's checks
+(seoul_roof_fit's and every module's) all passing on them with the Production section's tables.
 Run from the repo root: python3 studio/context/tests/seoul_roof_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -20,6 +20,7 @@ sys.path.insert(0, CONTEXT)
 import seoul_roof as roof  # noqa: E402
 import seoul_roof_dims as dims  # noqa: E402
 import seoul_roof_geom as geom  # noqa: E402
+import seoul_rows as rows  # noqa: E402
 
 TOWER_KEYS = ("Needle", "Gust", "SkyGate")   # s4's keys, in the shell's order (spine bearings 0, 120, 240 in plan)
 ROLES = (roof.ROLE_SPINE, roof.ROLE_EDGE_L, roof.ROLE_EDGE_R)
@@ -27,6 +28,7 @@ SPRING_KEYS = {roof.K_TOWER, roof.K_ROLE, roof.K_POINT, roof.K_DIR, roof.K_SECTI
 ENVELOPE_KEYS = {roof.E_ID, roof.E_ROLE, roof.E_C, roof.E_S, roof.E_YAW}
 ENVELOPE_ROLES = {roof.ENV_SPINE, roof.ENV_MOUTH, roof.ENV_TOWER_EDGE, roof.ENV_SHELL}
 TOL = 1e-6
+PRODUCTION, ROOF = "Production", "Roof"   # seoul_plan.SECTIONS' keys
 
 failures = []
 
@@ -119,10 +121,13 @@ def test_no_rig_calls(ctx):
 
 
 def test_section_and_checks(ctx):
-    ctx.tables["Production"] = runpy.run_path(os.path.join(CONTEXT, "seoul_production.py"),
+    ctx.tables[PRODUCTION] = runpy.run_path(os.path.join(CONTEXT, "seoul_production.py"),
                                               run_name="notmain")["section"](ctx)
-    check(roof.section(ctx) == {}, "the section writes no part yet")
-    for ok, msg in roof.checks(ctx, {}):
+    tables = roof.section(ctx)
+    check(len(tables.get(rows.KEY_PARTS, [])) > 0, "the section writes parts")
+    check(roof.LOWEST_KEY in tables, "the section's tables carry their Lowest")
+    ctx.tables[ROOF] = tables
+    for ok, msg in roof.checks(ctx, tables):
         check(ok, msg)
 
 

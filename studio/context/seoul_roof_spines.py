@@ -38,8 +38,8 @@ Where peers meet it
 
 API
     build(w, shell, dims, curves=None) -> None: writes the spines through w (seoul_rows.RowWriter) from curves,
-        seoul_roof.spine_curves' records. seoul_roof.section passes none yet (its modules get w, shell and dims), so
-        while curves is None build prints a PENDING line and writes nothing.
+        seoul_roof.spine_curves' records (seoul_roof.section passes them); called without curves it prints a PENDING
+        line and writes nothing.
     build_curves(w, shell, dims, curves) -> Built: writes them and returns the layouts and the rows by piece.
     checks(ctx, tables, shell, dims) -> [(passed, message)]: on the Roof tables' spine rows, or while they hold none on
         a build from seoul_roof.spine_curves(ctx): the centre on the records within Kit.Detail.JOINT_TOL, the end
@@ -596,7 +596,7 @@ def build_curves(w: Any, shell: Any, dims: Any, curves: Sequence[dict[str, Any]]
 
 def build(w: Any, shell: Any, dims: Any, curves: Optional[Sequence[dict[str, Any]]] = None) -> None:
     if curves is None:
-        print("%s seoul_roof_spines: seoul_roof.section passes no spine curves to build; no spine part written"
+        print("%s seoul_roof_spines: build was called without spine curves; no spine part written"
               % stadium.PENDING)
         return None
     build_curves(w, shell, dims, curves)
@@ -860,7 +860,7 @@ def checks(ctx: Any, tables: dict[str, Any], shell: Any, dims: Any) -> list[Chec
         fresh = rowset_of(w.tables())
         n = len(fresh.parts)
         rs = Rowset(fresh.parts + rs.parts, fresh.mine, fresh.key, fresh.model_names)
-        note.append((INFO, "roof spines: the Roof tables hold no spine part (seoul_roof.section passes no spine "
+        note.append((INFO, "roof spines: the Roof tables hold no spine part (a section built without the spine "
                      "curves); checked on a build from spine_curves(ctx), %d parts" % n))
     spines = layouts(shell, dims, curves)
     by = _by_key(rs)

@@ -5,7 +5,7 @@ line reports what it measured (0 rows) and passes; with rows, a violation FAILs.
 The suite: python3 studio/context/tests/seoul_roof_checks_test.py
 
 API (seoul_roof's module contract)
-    build(w, shell, dims) -> None: writes nothing.
+    build(w, shell, dims, curves=None) -> None: writes nothing.
     checks(ctx, tables, shell, dims) -> [(passed, message)], tables the Roof's own (encoded). The lines:
       clearance  every Roof row's least distance (exact, between the parts' convex solids) to the peers' rows:
                    Stadium (the drum's fin crown, cornice and end screens) at least dims.OPEN_BAND_MIN;
@@ -624,7 +624,7 @@ def flag_lines(rows: Sequence[Sequence[Any]], height: Callable[[float, float], f
 
 
 # --------------------------------------------------------------------------------------------- the runtime glue
-def build(w: Any, shell: Any, dims: Any) -> None:
+def build(w: Any, shell: Any, dims: Any, curves: Any = None) -> None:
     return None
 
 
