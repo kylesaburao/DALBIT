@@ -105,8 +105,8 @@ SHELL_TILE = 48.0         # the shell's envelope tiles: squares this wide in pla
 SHELL_TILE_MIN = 1.0      # split in quarters near a tower edge down to this (under the slot's width)
 STREET_Z = 0.0            # the dry zone's floor: the street
 
-# --- the part budget (answer 130) ----------------------------------------------------------------------------------
-BUDGET_MIN, BUDGET_MAX = 30000, 45000
+# --- the part budget (answers 130 and 145: full detail, about 48,000 to 50,000 parts with the oak deck boards) --------
+BUDGET_MIN, BUDGET_MAX = 40000, 52000
 PARTS_PER_NODE = 1 + NODE_BOLTS + 2      # the plate, its bolt caps, two tenon ends
 
 
