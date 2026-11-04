@@ -5,11 +5,11 @@
 --   RaveRigCones.new(warnOnce, bus, venue?) -> Cones
 --                               -- the venue's bus (RaveBuses.of its id, which the rig session passes), and with the
 --                               -- venue's show session (venue: RaveRigVenue's handle, nil when the venue runs none) the
---                               -- heads' renderer (RaveShow over the session's manifest, its scenes the session's; a
---                               -- failed build warned through warnOnce and left off). The session compiles and steps the
---                               -- heads' show (VenueStep: once a frame); h.comfort is the handle's comfort record;
---                               -- the renderer's analyses are the handle's (handle.tracks: a Play check's withheld
---                               -- track left out, RaveRigVenue)
+--                               -- heads' renderer (RaveShow over the session's manifest and Kit view, its scenes the
+--                               -- session's; a failed build warned through warnOnce and left off). The session compiles
+--                               -- and steps the heads' show (VenueStep: once a frame); h.comfort is the handle's comfort
+--                               -- record; the renderer's analyses are the handle's (handle.tracks: a Play check's
+--                               -- withheld track left out, RaveRigVenue)
 --   RaveRigCones.write(h, ctx, c, params, C, music, track)
 --                               -- this frame's cones on the bus, from ctx.state (below); the bus active
 --   RaveRigCones.off(h)         -- the bus cleared, so nothing carries over a hand-off
@@ -84,7 +84,7 @@ local function startHeads(
 ): Show?
 	local built = RaveShow.new({
 		manifest = venue.manifest,
-		kit = Kit,
+		kit = venue.kit,
 		tracks = venue.tracks,
 		levels = function(n: number): (number?, boolean)
 			return bus.heads[n], bus.headWhite[n] == true

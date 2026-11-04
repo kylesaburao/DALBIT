@@ -19,6 +19,8 @@
 --     deps.track    the music player's attribute naming the playing Kit.Sound.Assets key (SoundNames.Attr.Track)
 --     deps.show     the venue's show session (RaveRigVenue's handle), or nil when the venue runs none: the heads
 --                   then keep today's cone maths and the room's families today's code
+--     deps.beams    the venue's beam limits (VenueBeams.of its entry): the lasers' reach is its laserRange, else the
+--                   rig's LaserMax (VenueBeams.laserMax)
 --   RaveRigSession.idle() -> Session
 --     a session that runs nothing (a rig whose venue runs no RaveRig session, VenueRigs.idle): nothing to clean or
 --     hand back
@@ -65,6 +67,7 @@ local RoomHaze = require("./RoomHaze")
 local RaveRigVenue = require("./RaveRigVenue")
 local VenueShows = require("./VenueShows")
 local VenueStep = require("./VenueStep")
+local VenueBeams = require("./VenueBeams")
 local Kit = require("../DalbitShared/Kit")
 local Plan = require("../DalbitShared/Plan")
 local Scope = require("../DalbitShared/Scope")
@@ -84,6 +87,7 @@ export type Deps = {
 	fallback: Instance,
 	track: string,
 	show: RaveRigVenue.Handle?,
+	beams: VenueBeams.Beams,
 }
 export type Session = { scope: Scope.Scope, release: () -> () }
 
@@ -122,11 +126,14 @@ function RaveRigSession.start(deps: Deps): Session
 		ovals = { Plan.HALO_OUTER, Plan.HALO_INNER, Plan.CORONA },
 	}, ClubWarn.new("RaveRigRoom", warn))
 
-	-- the rig's cache (RigCache), with the lasers' rays (characters and the lasers excluded)
+	-- the rig's cache (RigCache), with the lasers' rays (characters and the lasers excluded), its lasers' reach the
+	-- venue's
 	local function build(m: Model, cs: Instance): Cache
 		local rays = RaycastParams.new()
 		rays.FilterType = Enum.RaycastFilterType.Exclude
-		return RigCache.build(m, cs, rays, warnOnce)
+		local cache = RigCache.build(m, cs, rays, warnOnce)
+		cache.laserMax = VenueBeams.laserMax(deps.beams, cache.laserMax)
+		return cache
 	end
 
 	-- the rig (it streams whole, so it arrives with its script); the haze machines' nozzle emitters as they stream in
