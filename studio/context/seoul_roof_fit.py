@@ -28,7 +28,7 @@ API
           seats     each spring's end box and shoe (b3's shoes(ctx), else a box round the spring) at least
                     dims.BEAM_GAP from every rig envelope but the trusses and the dropped beams (SKY GATE's spine
                     bears on its beam)
-          estimate  the lattice's ribs, nodes and shingle cells and the part estimate against answer 130 (INFO)
+          estimate  the lattice's ribs, nodes and shingle cells and the part estimate against answers 130 and 145 (INFO)
     seat_boxes(ctx, ins, springs) -> [(name, (centre, size, yaw), spring)]: each spring's end box and shoe (the seats
         line's boxes; seoul_roof_checks' seat zones).
 """
@@ -335,7 +335,7 @@ def _estimate(ins: Any) -> list[Check]:
     parts = segments + nodes * dims.PARTS_PER_NODE + cells + tiles
     within = dims.BUDGET_MIN <= parts <= dims.BUDGET_MAX
     return [(INFO, "roof lattice estimate: %d ribs, %d nodes, %d rib pieces, %d shingle cells, %d raised tiles: about "
-             "%d parts before the spines and edges (answer 130's %d to %d: %s)"
+             "%d parts before the spines and edges (the budget of answers 130 and 145, %d to %d: %s)"
              % (lines, nodes, segments, cells, tiles, parts, dims.BUDGET_MIN, dims.BUDGET_MAX,
                 "within" if within else "outside"))]
 
