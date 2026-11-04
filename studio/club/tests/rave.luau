@@ -24,6 +24,7 @@ local SoundNames = require("../../sound/client/SoundNames")
 local ClubNames = require("../client/ClubNames")
 local RaveNames = require("../client/RaveNames")
 local ClubWarn = require("../client/ClubWarn")
+local InlayTiles = require("../client/InlayTiles")
 local RaveShow = require("../client/RaveShow")
 local RaveHeadCues = require("../client/RaveHeadCues")
 local EclipseManifest = require("../client/EclipseManifest")
@@ -1998,8 +1999,15 @@ end
 local ROOM_OFF = table.freeze({ Lasers = false, Loop = false })
 local ROOM_ON = table.freeze({ Lasers = true, Loop = true })
 local KIT_TODAY = withShow({ Families = ROOM_OFF })
--- the VIP inlay's tiles in a world with opts.room
+-- the VIP inlay's tiles in a world with opts.room: the Build's tiles 1 to ROOM_TILES, in that child order unless
+-- opts.tiles lists the Build's numbers in child order
 local ROOM_TILES = 3
+-- the Build's VIP tile k's centre (Club.vipDanceFloor's grid: columns outside, rows inside), in world X and Z
+local function tileAt(k: number)
+	local r, s, n = Plan.CLUB_VIP_DANCE, Plan.VIP_DANCE_TILE, Plan.VIP_DANCE_TILES
+	local column, row = (k - 1) // n[2], (k - 1) % n[2]
+	return v3(r[1] + (column + 0.5) * s, 0, -(r[2] + (row + 0.5) * s))
+end
 
 local function world(opts)
 	local w = { handlers = {}, deferred = {}, time = 0 }
@@ -2102,6 +2110,7 @@ local function world(opts)
 		ClubLightsNames = ClubLightsNames,
 		ClubNames = ClubNames,
 		ClubWarn = ClubWarn,
+		InlayTiles = InlayTiles,
 		RaveShow = sceneShow(opts.scene),
 		RaveHeadCues = RaveHeadCues,
 		EclipseManifest = EclipseManifest,
@@ -2260,8 +2269,15 @@ local function world(opts)
 		leak = new("Part", "DoorLeak", rig, { Transparency = 0.85 })
 		new("SurfaceLight", "Light", leak, { Brightness = 0 })
 		local inlay = new("Model", "VipDance", rig)
-		for _ = 1, ROOM_TILES do
-			new("Part", "DanceTile", inlay, { Transparency = 0.85 })
+		local order = opts.tiles
+		if order == nil then
+			order = {}
+			for k = 1, ROOM_TILES do
+				order[k] = k
+			end
+		end
+		for _, k in order do
+			new("Part", "DanceTile", inlay, { Transparency = 0.85, Position = tileAt(k) })
 		end
 		new("ObjectValue", "VipDance", cs, { Value = inlay })
 	end
@@ -3592,6 +3608,18 @@ test("room vip: the inlay's tiles take the bus's levels through its own FlashMax
 	for k = 1, ROOM_TILES do
 		truthy(steady[BUS_ON + 30][k] == fmt(DIM * (1 - 0.5)), "a steady tile level " .. k)
 	end
+end)
+
+test("room vip: each tile takes its Build number's level by position, its children shuffled and one missing", function()
+	-- the Build's tiles 3 and 1 as the inlay's children, in that order (tile 2 not streamed in)
+	local levels = { 0.2, 0.5, 0.8 }
+	local steady = valuesOf(busRun(rigSrc, function(bus)
+		bus.vip = levels
+	end, { tiles = { 3, 1 } }), RIG_AT .. "VipDance%.DanceTile%.Transparency$")
+	local f = BUS_ON + 30
+	truthy(#steady[f] == 2, "two tiles written at frame " .. f)
+	truthy(steady[f][1] == fmt(DIM * (1 - levels[3])), "child 1 (the Build's tile 3): " .. steady[f][1])
+	truthy(steady[f][2] == fmt(DIM * (1 - levels[1])), "child 2 (the Build's tile 1): " .. steady[f][2])
 end)
 
 test("room haze: the pit, the field, the patches and the mist run at the bus's zones' rates in its role's colour", function()
