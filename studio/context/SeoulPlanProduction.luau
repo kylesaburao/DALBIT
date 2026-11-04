@@ -17737,7 +17737,7 @@ return {
 		},
 		{
 			Id = "experience.perimeter_monitor.005",
-			Position = { 1909.71, -266.496, 17 },
+			Position = { 1901.316, -288.724, 17 },
 			Archive = { 1890.526, -310, 17 },
 			Moved = true,
 		},
@@ -17785,7 +17785,7 @@ return {
 		},
 		{
 			Id = "experience.perimeter_monitor.013",
-			Position = { 1653.046, 14.931, 17 },
+			Position = { 1676.546, 18.746, 17 },
 			Archive = { 1700, 20, 17 },
 			Moved = true,
 		},
@@ -17833,7 +17833,7 @@ return {
 		},
 		{
 			Id = "experience.perimeter_monitor.021",
-			Position = { 1490.29, -266.496, 17 },
+			Position = { 1522.505, -329.983, 17 },
 			Archive = { 1509.474, -310, 17 },
 			Moved = true,
 		},
@@ -18153,7 +18153,7 @@ return {
 				},
 				{
 					Id = "experience.perimeter_monitor.005",
-					C = { 1909.71, -266.496, 8.5 },
+					C = { 1901.316, -288.724, 8.5 },
 					S = { 2, 2, 17 },
 					Yaw = 0,
 				},
@@ -18201,7 +18201,7 @@ return {
 				},
 				{
 					Id = "experience.perimeter_monitor.013",
-					C = { 1653.046, 14.931, 8.5 },
+					C = { 1676.546, 18.746, 8.5 },
 					S = { 2, 2, 17 },
 					Yaw = 0,
 				},
@@ -18249,7 +18249,7 @@ return {
 				},
 				{
 					Id = "experience.perimeter_monitor.021",
-					C = { 1490.29, -266.496, 8.5 },
+					C = { 1522.505, -329.983, 8.5 },
 					S = { 2, 2, 17 },
 					Yaw = 0,
 				},

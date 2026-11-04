@@ -105,7 +105,7 @@ local plan: SeoulShowPlan = {
 		y = -200,
 		z = -2000,
 		mPerStud = 0.3,
-		version = "3161bac26640",
+		version = "63e87158edb7",
 	},
 	Production = {
 		Names = {
@@ -6832,8 +6832,8 @@ local plan: SeoulShowPlan = {
 					{
 						Id = "experience.perimeter_monitor.005",
 						C = {
-							x = 1909.71,
-							y = -266.496,
+							x = 1901.316,
+							y = -288.724,
 							z = 8.5,
 						},
 						S = {
@@ -6944,8 +6944,8 @@ local plan: SeoulShowPlan = {
 					{
 						Id = "experience.perimeter_monitor.013",
 						C = {
-							x = 1653.046,
-							y = 14.931,
+							x = 1676.546,
+							y = 18.746,
 							z = 8.5,
 						},
 						S = {
@@ -7056,8 +7056,8 @@ local plan: SeoulShowPlan = {
 					{
 						Id = "experience.perimeter_monitor.021",
 						C = {
-							x = 1490.29,
-							y = -266.496,
+							x = 1522.505,
+							y = -329.983,
 							z = 8.5,
 						},
 						S = {
