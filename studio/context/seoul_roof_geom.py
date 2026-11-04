@@ -44,7 +44,7 @@ API
       spine(i, n) -> n + 1 points on S from tower i's spine start (its edge, or its seat's spine_start) to the root
       spring_points(i) -> {"spine", "right", "left"}: on the face, plan (x, y)
       mouth_dir(i, side) -> the unit plan direction the mouth leaves tower i's edge by on that side
-    slot_edge(root, outlines, a_right, a_left, slot, step) -> the tower edge chain
+    slot_edge(root, outlines, a_right, a_left, slot, step, sag) -> the tower edge chain; chord_clear(outlines, a, b)
     near_chain, nearest_chain, along_chain, ray_point, nearest_hit, polygon_distance, polygon_area, convex_ccw,
     rect_corners, prism_distance
     pencils(shell, d_alpha) -> [Line]; ribs(shell) and courses(shell, div); crossings(lines) -> [Node]
@@ -63,6 +63,7 @@ EPS = 1e-9
 BLEND_STEPS = 2           # K(theta, r) eases from K(theta) into the mean over this many grid steps of w
 NEAR_TOL = 1e-6          # studs: a vertex this close to the ray's nearest crossing faces the root
 SLOT_ITERATIONS = 40      # bisection steps of a tower edge point (a span of 300 studs to under a micro-stud)
+SLOT_REFINE = 24          # passes adding a ray inside each chord that dips under the slot (each quarters its sag)
 TANGENT_STEP = 1e-5       # radians: a mouth's end tangent is its chord over this much bearing
 ROOT_KIND, SPINE_KIND, TOWER_KIND, MOUTH_KIND = "root", "spine", "tower", "mouth"
 RIGHT, LEFT = "right", "left"   # a tower edge's clockwise and counter-clockwise ends, seen from the root
@@ -237,28 +238,59 @@ def _outside(outlines: Sequence[Sequence[Point2]], p: Point2) -> float:
     return min(polygon_distance(poly, p) for poly in outlines)
 
 
+def _slot_point(root: Point2, outlines: Sequence[Sequence[Point2]], a: float, slot: float) -> Point2:
+    """The point on the ray from root at bearing a slot from the nearest of the outlines (bisection between root and
+    the nearest crossing)."""
+    d = (math.cos(a), math.sin(a))
+    lo, hi = 0.0, min(nearest_hit(root, poly, a) for poly in outlines)
+    for _ in range(SLOT_ITERATIONS):
+        mid = (lo + hi) / 2
+        if _outside(outlines, (root[0] + mid * d[0], root[1] + mid * d[1])) > slot:
+            lo = mid
+        else:
+            hi = mid
+    return (root[0] + lo * d[0], root[1] + lo * d[1])
+
+
+def _point_segment(p: Point2, a: Point2, b: Point2) -> float:
+    e = _sub(b, a)
+    ll = e[0] * e[0] + e[1] * e[1]
+    u = 0.0 if ll < EPS else max(0.0, min(1.0, ((p[0] - a[0]) * e[0] + (p[1] - a[1]) * e[1]) / ll))
+    return math.dist(p, (a[0] + u * e[0], a[1] + u * e[1]))
+
+
+def chord_clear(outlines: Sequence[Sequence[Point2]], a: Point2, b: Point2) -> float:
+    """The least distance from the chord ab to the outlines: its midpoint's and its ends' (negative inside one), and
+    every outline vertex's to the chord."""
+    mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    out = min(_outside(outlines, p) for p in (a, mid, b))
+    return min([out] + [_point_segment(v, a, b) for poly in outlines for v in poly])
+
+
 def slot_edge(root: Point2, outlines: Sequence[Sequence[Point2]], a_right: float, a_left: float, slot: float,
-              step: float) -> list[Point2]:
+              step: float, sag: float) -> list[Point2]:
     """The roof's edge along a tower: on each ray from root between a_right and a_left (the ends, a ray every step and
-    one through each vertex of each outline's near chain), the point slot from the nearest of the outlines (bisection
-    between root and the nearest crossing), CCW about root."""
+    one through each vertex of each outline's near chain), the point slot from the nearest of the outlines, CCW about
+    root; then, pass by pass (at most SLOT_REFINE), a ray halfway between the two ends of every chord that comes
+    closer than slot less sag to the outlines (chord_clear), until none does."""
     span = ccw_from(a_right, a_left)
     offs = {0.0, span} | {span * j / math.ceil(span / step) for j in range(1, math.ceil(span / step))}
     for poly in outlines:
         for v in near_chain(root, poly, a_right, a_left)[1:-1]:
             offs.add(ccw_from(a_right, math.atan2(v[1] - root[1], v[0] - root[0])))
+    pts = {off: _slot_point(root, outlines, a_right + off, slot) for off in offs}
+    for _ in range(SLOT_REFINE):
+        order = sorted(pts)
+        dips = [(o0 + o1) / 2 for o0, o1 in zip(order, order[1:])
+                if math.dist(pts[o0], pts[o1]) > NEAR_TOL and chord_clear(outlines, pts[o0], pts[o1]) < slot - sag]
+        if len(dips) == 0:
+            break
+        pts.update({off: _slot_point(root, outlines, a_right + off, slot) for off in dips})
+    else:
+        raise ValueError("seoul_roof_geom: the tower edge still dips under its slot after %d passes" % SLOT_REFINE)
     out: list[Point2] = []
-    for off in sorted(offs):
-        a = a_right + off
-        d = (math.cos(a), math.sin(a))
-        lo, hi = 0.0, min(nearest_hit(root, poly, a) for poly in outlines)
-        for _ in range(SLOT_ITERATIONS):
-            mid = (lo + hi) / 2
-            if _outside(outlines, (root[0] + mid * d[0], root[1] + mid * d[1])) > slot:
-                lo = mid
-            else:
-                hi = mid
-        p = (root[0] + lo * d[0], root[1] + lo * d[1])
+    for off in sorted(pts):
+        p = pts[off]
         if len(out) == 0 or math.dist(out[-1], p) > NEAR_TOL:
             out.append(p)
     return out

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline test of studio/context/seoul_roof_geom.py on three stand-in hexagonal towers round a root: the surface's
 heights (the centre, the tower edges, the mouths' crowns), its continuity and its normals' continuity inside the
-smoothing radius, the springs on the faces, the tower edges slot off the towers, the rib families entering by their own
+smoothing radius, the springs on the faces, the tower edges (their points and chords) slot off the towers, the rib families entering by their own
 towers and crossing, the nodes on both ribs and on the surface, the convex pieces tiling the outline, the boxes, the
 raised tiles' density and the prism distance.
 Run from the repo root: python3 studio/context/tests/seoul_roof_geom_test.py
@@ -23,6 +23,7 @@ TOWER_R, TOWER_SIZE, TOWER_SIDES = 380.0, 130.0, 6   # stand-in towers: hexagons
 BEARINGS = (0.0, 120.0, 240.0)
 HALF_DEG = 17.0           # each face's half-angle about its bearing
 SLOT, DECK = 2.0, 130.0
+SAG = 1e-3                # the most a tower edge's chord may come inside the slot
 STEP_DEG = 0.5
 PARAMS = geom.Params(centre_z=220.0, mouth_crown_z=180.0, mouth_r=282.0, crown_power=2.0, arch_power=0.5,
                      smooth_max=math.pi, smooth_grid=720, normal_step=0.25, focus_back=120.0, rib_pitch=16.0,
@@ -58,7 +59,7 @@ def build():
         poly = hexagon(deg)
         a, h = math.radians(deg), math.radians(HALF_DEG)
         face = geom.near_chain(ROOT, poly, a - h, a + h)
-        edge = geom.slot_edge(ROOT, [poly], a - h, a + h, SLOT, math.radians(STEP_DEG))
+        edge = geom.slot_edge(ROOT, [poly], a - h, a + h, SLOT, math.radians(STEP_DEG), SAG)
         towers.append(poly)
         seats.append(geom.Seat("T%d" % n, face, edge, a, DECK))
     return towers, geom.Shell(ROOT, seats, PARAMS)
@@ -101,6 +102,9 @@ def test_springs_and_edges(towers, s):
             check(abs(geom.polygon_distance(poly, p)) < TOL, "tower %d's %s spring is on its face" % (i, side))
         for p in s.tower_edge(i):
             check(abs(geom.polygon_distance(poly, p) - SLOT) < 1e-5, "tower %d's edge is the slot off it" % i)
+        edge = s.tower_edge(i)
+        least = min(geom.chord_clear([poly], a, b) for a, b in zip(edge, edge[1:]))
+        check(least >= SLOT - SAG, "tower %d's edge chords stay the slot off it (least %.5f)" % (i, least))
         d = s.mouth_dir(i, geom.LEFT)
         check(abs(math.hypot(*d) - 1.0) < TOL, "the mouth direction is a unit vector")
         foot = s.spine_foot(i)
