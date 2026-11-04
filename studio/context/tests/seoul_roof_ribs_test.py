@@ -3,7 +3,7 @@
 seoul_plan's ctx and the roof's facade (seoul_roof.inputs, with whatever towers the branch has): the row transform's
 angles against seoul_rows.corners, the node's tenon ends clear of its bolt caps at every crossing angle, build writing
 nothing without the spine curves and the whole lattice with them (models under the chunk cap, ids stable, every part
-off the crown hub; seoul_roof_ribs_layout's lattice), and the module's own checks all passing on the built rows.
+off the crown hub, every end on what it meets; seoul_roof_ribs_layout's lattice), and the module's own checks all passing on the built rows.
 Run from the repo root: python3 studio/context/tests/seoul_roof_ribs_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -122,6 +122,9 @@ def test_build(ctx):
     per_node = 1 + dims.NODE_BOLTS + layout.NODE_TENONS
     check(lat.counts[layout.N_NODE_PARTS] == per_node * lat.counts[layout.N_NODES] == dims.PARTS_PER_NODE * len(lat.nodes),
           "each node is a plate, its bolt caps and two tenon ends (dims.PARTS_PER_NODE)")
+    for key in (layout.N_NO_STOP, layout.N_OFF_SOLID):
+        check(lat.counts[key] == 0, "no rib end left off what it meets (%s: %d)" % (key, lat.counts[key]))
+    print("INFO roof lattice counts: " + ribs._counts_line(lat.counts))
     tables = w.tables()
     tables[roof.MODULE_ROWS] = {ribs.OWN_MODULE: [1, w.count()]}
     lines = ribs.checks(ctx, tables, ins.shell, dims)
