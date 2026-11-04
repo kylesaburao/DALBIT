@@ -28,7 +28,8 @@
 --           Dim * (1 - level), never a colour: the walls (LED.Wall, LED.Face) by panel (row - 1) * Cols + Col, the north
 --           glass (LED.Glass) by its line's Order, the door's leak (LED.Leak) at 1 (its light follows the level); a
 --           missing group or entry is ClubRig's own, and the walls' backing lights stay ClubRig's
---   vip     the VIP inlay's tiles' levels 0..1, by the tile's place among the inlay's DanceTile children; a missing entry
+--   vip     the VIP inlay's tiles' levels 0..1, by the tile's Build order (InlayTiles.index of its position: plan x
+--           columns, then plan y rows); a missing entry
 --           is the inlay's own glow. Its own FlashMaxRate gate caps them: a rise steeper than a flash gap's ramp is a
 --           flash, at most one a flash gap across the inlay, and a rise it holds back ramps over a flash gap instead
 --   haze    the haze by zone, each a multiple of its build rate: pit (the pit's own emitters), field and patch (the
