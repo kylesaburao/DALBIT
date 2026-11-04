@@ -28,6 +28,7 @@ import seoul_below_pit as pit  # noqa: E402
 import seoul_below_stair as stair  # noqa: E402
 import seoul_rows as sr  # noqa: E402
 import seoul_plan  # noqa: E402
+import seoul_below_fitchecks as fc  # noqa: E402
 
 TOL = 1e-3
 MODEL_CAP = 1000  # the contract's "each at most about 1,000 parts"
@@ -526,12 +527,71 @@ check("no landing built on the deck top (the deck is the upper floor)", not slab
 over = [(i + 1, r[0], fin(r), round(max(p[2] for p in sr.corners(r)), 2)) for i, r in enumerate(rows2)
         if max(p[2] for p in sr.corners(r)) > DECK_TOP + TOL]
 check("nothing of the deck spiral over the deck top (guards, rails, plates)", not over, over[:6])
-# the flight guards clipped at the head: the sloped cap rail's plumb end (CAP_RAIL_H / cos tall) stays under it
+# the flight guards clipped at the head: the sloped cap rail's plumb end (CAP_RAIL_H tall) stays under it
 RD2 = sr.reader(w2.tables())
 clip = [(i + 1, r[0], round(max(p[2] for p in sr.corners(r)), 3)) for i, r in enumerate(rows2)
-        if RD2.meta(r[P["meta"]])["component"] in ("guard", "caprail")
+        if RD2.meta(r[P["meta"]])["component"] in fc.GUARD_COMPONENTS
         and max(p[2] for p in sr.corners(r)) > DECK_UNDER + TOL]
 check("every clipped guard and cap rail at or under its head", not clip, clip[:6])
+
+# ---------------------------------------------------------------- joints, heads and planes (seoul_below_fitchecks)
+
+# every flight's head meets a landing but those arriving on an upper floor this build doesn't hold: the first
+# build's spiral and straight stair arrive through their wells' heads (the deck, the concourse)
+gaps = {(n, k, own) for n, k, _, own in fc.flight_head_gaps(STAIRS, rows, DOOR_H)}
+want = {("StageSpiral", len(STAIRS[0]["flights"]), False), ("StairArrival", 1, False)}
+check("every flight's head meets a landing (but the two arriving on upper floors not built here)", gaps == want,
+      sorted(gaps))
+# a hole at a head the stair owns is its own: the switchback without its top landing
+bare = dict(STAIRS[1], landings=STAIRS[1]["landings"][:1])
+w4 = sr.RowWriter()
+stair.build(None, dict(LAYOUT, Stairs=[bare]), w4, K)
+gaps4 = [(n, k, own) for n, k, _, own in fc.flight_head_gaps([bare], sr.reader(w4.tables()).decoded()[sr.KEY_PARTS],
+                                                              DOOR_H)]
+check("a switchback's missing top landing is its own hole", gaps4 == [("StairL2East", 2, True)], gaps4)
+
+
+def component(r, rd=RD):
+    return rd.meta(r[P["meta"]])["component"] if r[P["meta"]] > 0 else None
+
+
+check("no coplanar overlapping guard or cap rail faces", not fc.coplanar_guards(rows, component),
+      fc.coplanar_guards(rows, component)[:5])
+check("no coplanar overlapping guard or cap rail faces in the deck spiral",
+      not fc.coplanar_guards(rows2, lambda r: component(r, RD2)), fc.coplanar_guards(rows2, lambda r: component(r, RD2)))
+# the check finds a sliver: two glass guards on one plane, overlapping
+w3 = sr.RowWriter()
+m3 = w3.model("Sliver")
+for x in (0.0, 1.0):
+    w3.box(x, 0.0, 2.0, 2.0, H["GLASS_T"], 4.0, finish=kit.FIN["glass"], model=m3,
+           meta=w3.meta("sliver", "test", stair.COMP_GUARD, "Sliver"))
+RD3 = sr.reader(w3.tables())
+check("the coplanar check flags two overlapping guards on one plane",
+      len(fc.coplanar_guards(RD3.decoded()[sr.KEY_PARTS], lambda r: component(r, RD3))) >= 1, "")
+
+# the switchback's eye: the mid landing's cap rail ramps from the arriving flight's cap rail to the leaving one's,
+# each taken at the landing guard's plane (the plane COPLANAR_SET plus half the glass off the landing's edge)
+sb = STAIRS[1]
+z_mid, T_sb = sb["flights"][0]["z1"], H["STAIR_TREAD"]
+plane = H["COPLANAR_SET"] + H["GLASS_T"] / 2
+z_arr = z_mid + H["BALUSTRADE_H"] - plane * R / T_sb
+z_dep = z_mid + R + H["BALUSTRADE_H"] + plane * R / T_sb
+sb_model = 2
+flight_roll = math.degrees(math.atan(R / T_sb))
+ramp = [p[2] for r in rows if r[P["model"]] == sb_model and component(r) == stair.COMP_CAPRAIL
+        and min(abs(abs(r[P["roll"]]) - a) for a in (0.0, flight_roll, 180.0 - flight_roll)) > 1.0
+        for p in sr.corners(r)]   # the ramp's parts: neither level nor within a degree of the flights' slope
+check("the eye's cap rail ramps from the arriving cap rail to the leaving one",
+      bool(ramp) and abs(min(ramp) - z_arr) < 2 * TOL and abs(max(ramp) - (z_dep + H["CAP_RAIL_H"])) < 2 * TOL,
+      (round(min(ramp), 3), round(max(ramp), 3), round(z_arr, 3), round(z_dep + H["CAP_RAIL_H"], 3)) if ramp else 0)
+# a level plate under a low head: AVATAR_H up when there is room, under the wall rail below it, none at the head
+pz = stair.plate_z
+check("a level plate stands AVATAR_H over its landing under a high head", pz(0.0, 100.0, H) == H["AVATAR_H"],
+      pz(0.0, 100.0, H))
+low = pz(0.0, H["BALUSTRADE_H"] + 0.5, H)
+check("under a low head the plate comes under the wall rail",
+      low is not None and low + stair.plate_h(H) < H["BALUSTRADE_H"] - H["CAP_RAIL_H"], low)
+check("a landing at the head has no plate (by rule)", pz(5.0, 5.0, H) is None, pz(5.0, 5.0, H))
 
 ok = all(results)
 print("seoul_below_stair: %s (%d checks)" % ("PASS" if ok else "FAIL", len(results)))

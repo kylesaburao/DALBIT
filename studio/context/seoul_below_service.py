@@ -113,9 +113,13 @@ def _build_ne(L, g, side, s_near, t_in, t_out, run):
     well["z1"] = H["RoofTop"]      # the district plate's underside; the crown fills the head's ring up to the plaza
     s_c = project(well["c"], g["o"], g["yaw"])[0]
     well[CROWN] = well_crown(well, -1, k["top_s"] - s_c, L.RWT, O["plaza_floor"])
-    head = rect_poly(k["P"]((s_far + k["top_s"]) / 2, (t_in + t_out) / 2), g["yaw"], abs(s_far - k["top_s"]),
-                     t_out - t_in)
-    L.heads.append(dict(name="North-east service stair", owner="s1", poly=head, z=O["plaza_floor"], limit="plaza"))
+    # the head holds the well's walls round it but on its arrival edge (the top riser line), where the plaza meets
+    # the stair's top tread (walls_in: plate_openings grows it no further)
+    s_wall = s_far + L.RWT
+    head = rect_poly(k["P"]((s_wall + k["top_s"]) / 2, (t_in + t_out) / 2), g["yaw"], abs(s_wall - k["top_s"]),
+                     t_out - t_in + 2 * L.RWT)
+    L.heads.append(dict(name="North-east service stair", owner="s1", poly=head, z=O["plaza_floor"], limit="plaza",
+                        walls_in=True))
     L.solids.append((st["name"], grow(box_poly(st["well"]), L.RWT), H["L1Slab"], O["plaza_floor"], "stair"))
     s_p = k["s_near"] + BOH / 2
     a = k["P"](s_p, g["width"] / 2 + L.WT)

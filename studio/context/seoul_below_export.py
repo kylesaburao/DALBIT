@@ -16,11 +16,13 @@ list given empty, a stop's lobby that is not its Rooms record).
 The written shape (the keys not named here are as the records'):
     Room (Rooms[], Risers[].vestibule, Dock.hall): every door carries `kind` (NO_KIND: a house door) and `height`
         (NO_HEIGHT: its kind's own height, the house door's opening or a lift's landing)
-    Stair: `well` and `core` each a list of none or one record; `arc` a list (empty: none); the well's `beside`,
+    Stair: `well` and `core` each a list of none or one record; `head` (the upper floor's underside a stair with no
+        well arrives through) a list of none or one number; `arc` a list (empty: none); the well's `beside`,
         `openings` and `crown` lists (empty: none)
     Lift: `top_z` a list of none or one number; each stop's `lobby` its Room's name in Rooms (NO_LOBBY: none) and
         `staff` a list (empty: none, else x, y, z)
 """
+from seoul_below_stair import KEY_HEAD as HEAD   # a stair's head without a well (the stair module's key)
 
 ROOMS, STAIRS, LIFTS, RISERS, DOCK = "Rooms", "Stairs", "Lifts", "Risers", "Dock"
 VESTIBULE, HALL, NAME, DOORS = "vestibule", "hall", "name", "doors"
@@ -33,6 +35,7 @@ NO_HEIGHT = 0      # a door's height when it gives none: its kind's own (no door
 NO_LOBBY = ""      # a stop's lobby when it has none (no Room is unnamed)
 
 STAIR_OPTIONAL_RECORDS = (WELL, CORE)   # a stair's records written as a list of none or one
+STAIR_OPTIONAL_VALUES = (HEAD,)         # a stair's values written as a list of none or one
 STAIR_OPTIONAL_LISTS = (ARC,)           # a stair's lists written empty when absent
 WELL_OPTIONAL_LISTS = (BESIDE, OPENINGS, CROWN)
 LIFT_OPTIONAL_VALUES = (TOP_Z,)         # a lift's values written as a list of none or one
@@ -116,7 +119,7 @@ def _stair(st):
         for key in WELL_OPTIONAL_LISTS:
             well[key] = _present_list(st[WELL], key, what)
         out[WELL] = well
-    for key in STAIR_OPTIONAL_RECORDS:
+    for key in STAIR_OPTIONAL_RECORDS + STAIR_OPTIONAL_VALUES:
         out[key] = _one_or_none(out, key)
     for key in STAIR_OPTIONAL_LISTS:
         out[key] = _present_list(st, key, what)
@@ -128,7 +131,7 @@ def _stair_back(st):
     what = f"stair {st[NAME]}"
     for key in STAIR_OPTIONAL_LISTS:
         _absent_list(out, key)
-    for key in STAIR_OPTIONAL_RECORDS:
+    for key in STAIR_OPTIONAL_RECORDS + STAIR_OPTIONAL_VALUES:
         _back_one(out, key, what)
     if WELL in out:
         well = dict(out[WELL])
