@@ -145,8 +145,8 @@ local function list(t: { string }): string
 	return "[" .. table.concat(t, ", ") .. "]"
 end
 
-test("Kit: Blasts is off and every scene's events row is b3's room_specs fixture's", function()
-	eq(RoomBlasts.enabledOf(Kit.ClubLife.Show), false, "Families.Blasts")
+test("Kit: Blasts is on and every scene's events row is b3's room_specs fixture's", function()
+	eq(RoomBlasts.enabledOf(Kit.ClubLife.Show), true, "Families.Blasts")
 	eq(Kit.ClubLife.Show.Rooms.Baseline, nil, "BASELINE's row")
 	local count, specs = 0, 0
 	for id, spec in RoomSpecs do
