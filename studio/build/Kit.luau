@@ -1055,12 +1055,6 @@ do
 			"Peak-Time Tribal Techno (DistroKid)",
 			"tribal peak-time techno for the stadium's hard set",
 		},
-		{
-			"StadiumPeakHourVelocity",
-			114819383192465,
-			"Peak Hour Velocity (DistroKid)",
-			"fast peak-hour techno for the stadium's hard set",
-		},
 	}
 	-- the keys of `tracks` in order, each added to Kit.Sound.Assets, then `tail`'s
 	local function keys(tracks, tail)
@@ -5776,9 +5770,10 @@ Kit.ClubLife = {
 	DjReactGap = { 4, 10 },     -- seconds between Hina's chances to react
 	DjReactChance = 0.3,        -- the chance she reacts at each one
 	-- the club event (phase 5q, brief 18 §5 item 3): ServerStorage.<folder> carries the boolean attribute `event`, set
-	-- by the staff's event mode, and the number attribute `count`, the event-only dancers alive (the Life script's,
-	-- which brings them in by lift as house parties do); agreed with b3. Dancers is a fixed cast at every crowd level
-	-- (the club's share of a level is the house's ECLIPSE parties); EventDancers (set below) doubles it for the event
+	-- by the staff's event mode, and the number attribute `count`, the Life script's event-only dancers alive (it
+	-- brings them in by lift as house parties do); agreed with b3. Dancers is the fixed cast, the Low crowd level's;
+	-- EventDancers (set below) doubles it at Full, and while Kit.ShowVenues.eclipse.Crowd.Runner is on the level's
+	-- event dancers are ClubLife's crowd runner's, not the Life script's
 	Event = { folder = "DalbitClub", event = "Event", count = "EventDancers" },
 	EventGap = { 3, 6 },        -- seconds between their parties' arrivals: a surge, under the house's ArrivalGap
 	EventItinerary = "Eclipse", -- their parties' itinerary (a Kit.Npc.Itineraries form): the club alone
@@ -5847,6 +5842,12 @@ Kit.displaySpacing(Kit.ClubLife.Client)
 Kit.ClubLife.SpotInset = Kit.ClubLife.AgentRadius + Kit.ClubLife.VoxelSize
 -- the event-only dancers while Event is true: as many again as the club's own, a full floor
 Kit.ClubLife.EventDancers = Kit.ClubLife.Dancers
+-- the share of the event dancers in the club at the Night crowd level (the user's answer 50: half)
+Kit.ClubLife.NightShare = 0.5
+-- the row of points along the lower service lift's door line where the club's dancers appear and wait to leave
+-- (ClubLifeFrontRow, ClubLifeExit): Points of them centred on the lift front, Step apart (a pit spot's spacing), each
+-- taken only while no body stands within the path agent's radius of it
+Kit.ClubLife.LiftFront = { Points = 3, Step = Kit.ClubLife.SpotSpacing }
 -- the moves: Dances is every set's in MoveOrder; Mix.Hype is the hard row without its club share
 do
 	local CL = Kit.ClubLife
@@ -6341,7 +6342,6 @@ Kit.ClubLife.GuestSet = {
 	Ended = "GuestSetEnded",  -- the BindableEvent on ServerStorage.<Event.folder>, fired (starKey, played) as a set ends
 	RailMoves = { "FanCheer", "StarWave" }, -- Kit.Npc.Anim's (Kit.Celeb.Anim): a cheer and a wave to the booth
 	RailGap = Kit.ClubLife.B2B.LoungeGap, -- seconds between them: as often as an early DJ's lounge gestures
-	RailKey = "Rail:",        -- a rail spot's key in Claims: this with the spot's index
 }
 do
 	-- the hand-over point (Front, plan x, y on the lower floor): the B2B DJs' route's last navmesh point (B2B.route's,
@@ -7352,6 +7352,62 @@ do
 	assert(H.PeakHold >= 1, "Kit.ClubLife.Rave.Halo.PeakHold: a peak's flash shorter than a drop's")
 	assert(H.StrobeOn > 0 and H.StrobeOn < 1, "Kit.ClubLife.Rave.Halo.StrobeOn: not a share of a beat")
 end
+-- the room flash guard's cluster window in seconds (brief 41 answer 20: flashes within one short window count as one):
+-- b3's room tests' default (studio/club/tests/show/roomshow.luau CLUSTER), for the look round; Kit.ClubLife.Show.Flash
+local SHOW_FLASH_CLUSTER = 1 / 16
+-- ORBIT's own parameters (the archive's docs/12 "ORBIT"): one circle every PeriodBeats, RadiusShare of the pit's half
+-- size, the light breathing between Floor and Peak once every BreathBeats. Kit.ClubLife.Show.Orbit, and Specs.Orbit
+-- reads its period, levels and radius from it
+local SHOW_ORBIT = table.freeze({ PeriodBeats = 32, RadiusShare = 0.6, Floor = 0.3, Peak = 0.5, BreathBeats = 16 })
+-- HAMMER's own parameters (docs/12 "HAMMER"): mirror pairs across the pit's middle line along its length hold a fan
+-- SpreadShare of the pit's half size for HoldBeats; paired pulses Every beats, Width beats wide, between Floor and
+-- Peak; the mirror plane's tolerances in metres (the archive's topology.py defaults), turned into studs by
+-- MetersPerStud. Kit.ClubLife.Show.Hammer; Specs.Hammer and Specs.Machine read from it, and its pulse is every other
+-- row's unless the row's own envelope needs another (docs/12's paired-pulse example)
+local SHOW_HAMMER = table.freeze({
+	HoldBeats = 8,
+	SpreadShare = 0.8,
+	CenterToleranceMeters = 1e-5,
+	MaximumMismatchMeters = 2,
+	Floor = 0.12,
+	Peak = 0.95,
+	Every = 1,
+	Width = 0.22,
+})
+-- the family extras two spec rows share, by Show/ShowNames.Extra field name, each at its family's default (the
+-- family's header): Tide the Tidal family's wave shape (Show/Tide: wave cycles across the slots, the swell's floor
+-- and its period in geometry periods, the reversal window's share), Crown the BreathingCrown family's closed radius
+-- as a share of the open one
+local SHOW_SHAPES = table.freeze({
+	Tide = table.freeze({ TideCycles = 1, TideSwellFloor = 0.5, TideSwellPeriods = 2, TideReversalShare = 1 / 8 }),
+	Crown = table.freeze({ BreathingInnerShare = 0.5 }),
+})
+-- The club's shared beat (brief 41 item 20; studio/club/client/ClubBeat.luau): each switch true hands its consumer's
+-- musical timing to the show's canonical beat and semantic events, false keeps today's timing at once. Shake: the
+-- camera shake (ClubShake). Djs: DjGear and DjPlan on the clients and the DJs' deck dances on the server. Dancers: the
+-- NPC crowd's dance grid (ClubDance, DanceCrowd), DanceBounce and players' own dances (DancePlay). Npcs: the server's
+-- drop signal (the hype DJ's jumps, the moments, the glowstick throws) and the B2B's phrase grid. No Build constructor
+-- reads these.
+Kit.ClubLife.ShowBeat = table.freeze({
+	Shake = true,
+	Djs = true,
+	Dancers = true,
+	Npcs = true,
+	-- the energy change (0..1) that makes a semantic energy event: about a fifth of the scale, so a track's sections
+	-- (a break, the groove, a drop) each land in their own step and a bar's wobble stays inside one
+	EnergyStep = 0.2,
+	-- seconds a semantic event may fire late and still fire: two of the crowd's ticks, so one late server tick still
+	-- fires its drop
+	MaxLate = 2 * Kit.ClubLife.Tick,
+})
+assert(
+	Kit.ClubLife.ShowBeat.EnergyStep > 0 and Kit.ClubLife.ShowBeat.EnergyStep <= 1,
+	"Kit.ClubLife.ShowBeat.EnergyStep: not in (0, 1]"
+)
+assert(
+	Kit.ClubLife.ShowBeat.MaxLate >= Kit.ClubLife.Tick,
+	"Kit.ClubLife.ShowBeat.MaxLate: under one tick, so a tick may skip an event"
+)
 -- The show core's values for ECLIPSE's moving heads: their manifest (brief 41 item 11; studio/club/client/
 -- EclipseManifest.luau builds it from Plan and Kit.Detail), the interim track analysis (item 14,
 -- studio/club/client/EclipseAnalysis.luau) and the scan's alternate blend; the show adapter reads these. No Build
@@ -7389,38 +7445,367 @@ Kit.ClubLife.Show = table.freeze({
 	-- the share of each HEAD_VIP_PERIOD the VIP heads sweep the VIP ledge (the rest the pit), as ClubRig's VIP heads do
 	AlternateDuty = 0.5,
 	-- the show adapter (studio/club/client/EclipseShow.luau): the scenes the core may pick per phrase, by their
-	-- Show/ShowNames.SceneId field names; Baseline alone carries today's look (brief 41 items 12 and 13), and item 14
-	-- adds Orbit and Hammer
-	Scenes = table.freeze({ "Baseline" }),
-	-- each scene's fit for the per-phrase planner, by ShowNames.SceneId field name: Energy and Fluidity 0..1 (the
-	-- archive's presets.json feature centres for Orbit and Hammer; Baseline, today's scan, sits mid on both so the
-	-- planner falls back to it between the two), Rare limited by the plan's rare budget
+	-- Show/ShowNames.SceneId field names (brief 41 items 14 to 16): every scene, so the core's scene rule (Show/SceneRules,
+	-- answer 12) chooses among them by section and set. The adapter passes on the ones the core can play (EclipseShow's
+	-- header) and warns once naming the rest
+	Scenes = table.freeze({
+		"Baseline",
+		"Rest",
+		"Nocturne",
+		"Orbit",
+		"Tidal",
+		"Hypnosis",
+		"Machine",
+		"Hammer",
+		"Fracture",
+		"Convergence",
+		"Void",
+		"Bloom",
+		"Ignition",
+		"Supernova",
+		"Afterglow",
+		"Counterpoint",
+		"Finale",
+	}),
+	-- each scene's fit for the scene rule's choice inside a phrase's set, by ShowNames.SceneId field name (Show/ScenePlan:
+	-- a phrase scores -(2 (Energy - E)^2 + (Fluidity - F)^2), E the phrase's energy, F unmeasured and read as the
+	-- planner's default): every scene's Energy and Fluidity (0..1) are the archive's presets.json feature centres and
+	-- Rare its rarity, as studio/club/tests/show/scenerules.luau's FITS table has them, Baseline mid on both; each
+	-- SceneSpec's rare reads its Rare. Drop phrases are rescaled per track onto the drop set's Energy range
+	-- (Show/SceneRules, brief 41 answer 24), so a track's hardest drops take HAMMER (hard set) or BLOOM (club set)
+	-- whatever its own level. Breaks and the other phrases read the phrase's absolute energy (answer 25): ECLIPSE's
+	-- break phrases sit well above REST's centre, so REST is rare by design
+	-- (docs/detail-notes/show-control/tools/scene_plan.py prints each track's plan)
 	Fits = table.freeze({
-		Baseline = table.freeze({ Energy = 0.6, Fluidity = 0.6, Rare = false }),
+		Baseline = table.freeze({ Energy = 0.5, Fluidity = 0.5, Rare = false }),
+		Rest = table.freeze({ Energy = 0.08, Fluidity = 0.9, Rare = false }),
+		Nocturne = table.freeze({ Energy = 0.18, Fluidity = 0.95, Rare = false }),
 		Orbit = table.freeze({ Energy = 0.4, Fluidity = 0.95, Rare = false }),
+		Tidal = table.freeze({ Energy = 0.5, Fluidity = 0.9, Rare = false }),
+		Hypnosis = table.freeze({ Energy = 0.55, Fluidity = 0.65, Rare = false }),
+		Machine = table.freeze({ Energy = 0.78, Fluidity = 0.25, Rare = false }),
 		Hammer = table.freeze({ Energy = 0.9, Fluidity = 0.12, Rare = false }),
+		Fracture = table.freeze({ Energy = 0.8, Fluidity = 0.3, Rare = false }),
+		Convergence = table.freeze({ Energy = 0.65, Fluidity = 0.45, Rare = false }),
+		Void = table.freeze({ Energy = 0.08, Fluidity = 0.7, Rare = false }),
+		Bloom = table.freeze({ Energy = 0.92, Fluidity = 0.85, Rare = false }),
+		Ignition = table.freeze({ Energy = 0.98, Fluidity = 0.35, Rare = false }),
+		Supernova = table.freeze({ Energy = 1, Fluidity = 0.5, Rare = true }),
+		Afterglow = table.freeze({ Energy = 0.35, Fluidity = 0.95, Rare = false }),
+		Counterpoint = table.freeze({ Energy = 0.65, Fluidity = 0.7, Rare = false }),
+		Finale = table.freeze({ Energy = 0.55, Fluidity = 0.8, Rare = false }),
 	}),
-	-- ORBIT over the pit (the archive's docs/12 "ORBIT"): one circle every PeriodBeats, RadiusShare of the pit's
-	-- half size, the light breathing between Floor and Peak once every BreathBeats
-	Orbit = table.freeze({ PeriodBeats = 32, RadiusShare = 0.6, Floor = 0.3, Peak = 0.5, BreathBeats = 16 }),
-	-- HAMMER over the pit (docs/12 "HAMMER"): mirror pairs across the pit's middle line along its length hold a fan
-	-- SpreadShare of the pit's half size for HoldBeats; paired pulses Every beats, Width beats wide, between Floor and
-	-- Peak. The pairing's tolerances are in metres (the archive's topology.py defaults), the adapter turns them into
-	-- studs by MetersPerStud
-	Hammer = table.freeze({
-		HoldBeats = 8,
-		SpreadShare = 0.8,
-		CenterToleranceMeters = 1e-5,
-		MaximumMismatchMeters = 2,
-		Floor = 0.12,
-		Peak = 0.95,
-		Every = 1,
-		Width = 0.22,
+	-- each scene's heads row, by ShowNames.SceneId field name: the catalogue's row (archive docs/12 and
+	-- examples/presets.json "heads", with the preset's entry, exit and duration), each name a field name of its
+	-- ShowNames table (Pattern, Grouping, Envelope, Transition); Floor is the catalogue's base and Envelope its
+	-- intensity mode. ActiveShare is the catalogue's for Rest, Nocturne and Void, 1 elsewhere (answer 17).
+	-- ECLIPSE's knobs, each row's reason above it: SpreadShare the share of the pit's half size the pattern spans;
+	-- Groups the groups NeighborGroups, SpatialBanks and RadialSectors cut (the other groupings ignore it, 1 there);
+	-- PulseEvery and PulseWidth the pulsing envelopes' subdivision and width in beats, HAMMER's unless the row sets its
+	-- own (a whole beat is the densest pulse FLASH_MAX_RATE lets play as written at ECLIPSE's 120 to 151 bpm; the other
+	-- envelopes ignore them). Extras: the family's shape (Show/SceneExtras), by Show/ShowNames.Extra field name, only
+	-- the keys the row's own family declares, each at that family's default; a family with none has no Extras. The
+	-- adapter makes each a Show/ShowTypes SceneSpec over the pit, its rare the scene's Fits Rare and, for a MirrorPairs
+	-- grouping, HAMMER's mirror plane. studio/club/tests/show/eclipse_show.luau checks the rows against the catalogue's
+	-- (studio/club/tests/show/fixtures/scenespecs.luau)
+	Specs = table.freeze({
+		-- three held beams resting in the pit's middle half: quiet, short of the rail
+		Rest = table.freeze({
+			Pattern = "Hold",
+			Grouping = "All",
+			PeriodBeats = 64,
+			Envelope = "Steady",
+			Floor = 0.12,
+			Peak = 0.2,
+			ActiveShare = 0.25,
+			Entry = "Crossfade",
+			Exit = "Crossfade",
+			DurationBeats = 32,
+			SpreadShare = 0.5,
+			Groups = 1,
+			PulseEvery = SHOW_HAMMER.Every,
+			PulseWidth = SHOW_HAMMER.Width,
+		}),
+		-- five sparse arcs, wide enough to read as drift across the floor
+		Nocturne = table.freeze({
+			Pattern = "DriftingArcs",
+			Grouping = "Distributed",
+			PeriodBeats = 64,
+			Envelope = "Steady",
+			Floor = 0.1,
+			Peak = 0.25,
+			ActiveShare = 0.4,
+			Entry = "Crossfade",
+			Exit = "Morph",
+			DurationBeats = 32,
+			SpreadShare = 0.7,
+			Groups = 1,
+			PulseEvery = SHOW_HAMMER.Every,
+			PulseWidth = SHOW_HAMMER.Width,
+		}),
+		-- ORBIT's own circle, period, radius and levels
+		Orbit = table.freeze({
+			Pattern = "Orbit",
+			Grouping = "Distributed",
+			PeriodBeats = SHOW_ORBIT.PeriodBeats,
+			Envelope = "Breathing",
+			Floor = SHOW_ORBIT.Floor,
+			Peak = SHOW_ORBIT.Peak,
+			ActiveShare = 1,
+			Entry = "Morph",
+			Exit = "Morph",
+			DurationBeats = 32,
+			SpreadShare = SHOW_ORBIT.RadiusShare,
+			Groups = 1,
+			PulseEvery = SHOW_HAMMER.Every,
+			PulseWidth = SHOW_HAMMER.Width,
+		}),
+		-- a broad wave over almost the whole pit, its two banks the pit's halves along its length (6 and 6)
+		Tidal = table.freeze({
+			Pattern = "Tidal",
+			Grouping = "SpatialBanks",
+			PeriodBeats = 32,
+			Envelope = "Breathing",
+			Floor = 0.35,
+			Peak = 0.6,
+			ActiveShare = 1,
+			Entry = "Morph",
+			Exit = "Collapse",
+			DurationBeats = 32,
+			SpreadShare = 0.85,
+			Groups = 2,
+			PulseEvery = SHOW_HAMMER.Every,
+			PulseWidth = SHOW_HAMMER.Width,
+			Extras = SHOW_SHAPES.Tide,
+		}),
+		-- four banks of 3 along the pit's length, neighbours swinging against each other; a soft half-beat pulse
+		Hypnosis = table.freeze({
+			Pattern = "Pendulum",
+			Grouping = "SpatialBanks",
+			PeriodBeats = 16,
+			Envelope = "SoftPulse",
+			Floor = 0.3,
+			Peak = 0.55,
+			ActiveShare = 1,
+			Entry = "Morph",
+			Exit = "Crossfade",
+			DurationBeats = 32,
+			SpreadShare = 0.6,
+			Groups = 4,
+			PulseWidth = 0.5,
+			PulseEvery = SHOW_HAMMER.Every,
+			Extras = table.freeze({ PendulumSlotLag = 1 / 4 }),
+		}),
+		-- HAMMER's reach, so the two mirror scenes match; a half-beat stab between the moves
+		Machine = table.freeze({
+			Pattern = "MechanicalMarch",
+			Grouping = "MirrorPairs",
+			PeriodBeats = 8,
+			Envelope = "Alternating",
+			Floor = 0.12,
+			Peak = 0.75,
+			ActiveShare = 1,
+			Entry = "DarkTravel",
+			Exit = "Freeze",
+			DurationBeats = 32,
+			SpreadShare = SHOW_HAMMER.SpreadShare,
+			Groups = 1,
+			PulseWidth = 0.5,
+			PulseEvery = SHOW_HAMMER.Every,
+			Extras = table.freeze({ MarchShiftShare = 0.35 }),
+		}),
+		-- HAMMER's own hold, fan, levels and pulse
+		Hammer = table.freeze({
+			Pattern = "HoldFan",
+			Grouping = "MirrorPairs",
+			PeriodBeats = SHOW_HAMMER.HoldBeats,
+			Envelope = "PairedPulse",
+			Floor = SHOW_HAMMER.Floor,
+			Peak = SHOW_HAMMER.Peak,
+			ActiveShare = 1,
+			Entry = "DarkTravel",
+			Exit = "Morph",
+			DurationBeats = 32,
+			SpreadShare = SHOW_HAMMER.SpreadShare,
+			Groups = 1,
+			PulseEvery = SHOW_HAMMER.Every,
+			PulseWidth = SHOW_HAMMER.Width,
+		}),
+		-- four shards of 3 round the pit (pairs would read as HAMMER), a wide broken fan
+		Fracture = table.freeze({
+			Pattern = "HoldFan",
+			Grouping = "NeighborGroups",
+			PeriodBeats = 8,
+			Envelope = "EventPulse",
+			Floor = 0.1,
+			Peak = 0.8,
+			ActiveShare = 1,
+			Entry = "Crossfade",
+			Exit = "Crossfade",
+			DurationBeats = 32,
+			SpreadShare = 0.9,
+			Groups = 4,
+			PulseEvery = SHOW_HAMMER.Every,
+			PulseWidth = SHOW_HAMMER.Width,
+		}),
+		-- the widest start whose spiral the heads follow at 151 bpm unlowered (0.4 is lowered)
+		Convergence = table.freeze({
+			Pattern = "ConvergingSpiral",
+			Grouping = "Distributed",
+			PeriodBeats = 16,
+			Envelope = "Rising",
+			Floor = 0.2,
+			Peak = 0.75,
+			ActiveShare = 1,
+			Entry = "Collapse",
+			Exit = "DarkTravel",
+			DurationBeats = 32,
+			SpreadShare = 0.35,
+			Groups = 1,
+			PulseEvery = SHOW_HAMMER.Every,
+			PulseWidth = SHOW_HAMMER.Width,
+			Extras = table.freeze({ SpiralFloorShare = 0.3, SpiralRadialBudget = 0.5, SpiralRotation = 1 }),
+		}),
+		-- two near-dark beams held close to the pit's centre
+		Void = table.freeze({
+			Pattern = "Hold",
+			Grouping = "All",
+			PeriodBeats = 16,
+			Envelope = "Steady",
+			Floor = 0,
+			Peak = 0.06,
+			ActiveShare = 0.1,
+			Entry = "LayerRemoval",
+			Exit = "BlackoutReveal",
+			DurationBeats = 8,
+			SpreadShare = 0.3,
+			Groups = 1,
+			PulseEvery = SHOW_HAMMER.Every,
+			PulseWidth = SHOW_HAMMER.Width,
+		}),
+		-- four sectors of 3, the crown opening almost to the rim; a soft half-beat pulse
+		Bloom = table.freeze({
+			Pattern = "BreathingCrown",
+			Grouping = "RadialSectors",
+			PeriodBeats = 16,
+			Envelope = "SoftPulse",
+			Floor = 0.65,
+			Peak = 0.95,
+			ActiveShare = 1,
+			Entry = "Expansion",
+			Exit = "Morph",
+			DurationBeats = 32,
+			SpreadShare = 0.95,
+			Groups = 4,
+			PulseWidth = 0.5,
+			PulseEvery = SHOW_HAMMER.Every,
+			Extras = SHOW_SHAPES.Crown,
+		}),
+		-- the widest fan every rim head's beam still lands on the pit floor within Throw (0.95 meets no floor), every
+		-- head thrown out on the drop; a quarter-beat decay, sharp on each beat
+		Ignition = table.freeze({
+			Pattern = "HoldFan",
+			Grouping = "All",
+			PeriodBeats = 4,
+			Envelope = "Impact",
+			Floor = 0.3,
+			Peak = 1,
+			ActiveShare = 1,
+			Entry = "BlackoutReveal",
+			Exit = "Crossfade",
+			DurationBeats = 4,
+			SpreadShare = 0.9,
+			Groups = 1,
+			PulseWidth = 0.25,
+			PulseEvery = SHOW_HAMMER.Every,
+		}),
+		-- the widest crown every rim head's beam still lands on the pit floor within Throw as it turns (0.9 meets no
+		-- floor), over four sectors of 3; a longer decay than IGNITION's, bright between hits
+		Supernova = table.freeze({
+			Pattern = "RadialCrown",
+			Grouping = "RadialSectors",
+			PeriodBeats = 4,
+			Envelope = "Impact",
+			Floor = 0.65,
+			Peak = 1,
+			ActiveShare = 1,
+			Entry = "BlackoutReveal",
+			Exit = "LayerRemoval",
+			DurationBeats = 8,
+			SpreadShare = 0.85,
+			Groups = 4,
+			PulseWidth = 0.35,
+			PulseEvery = SHOW_HAMMER.Every,
+			Extras = table.freeze({ RadialRotation = 1 / 32 }),
+		}),
+		-- TIDAL's wave, narrower, settling after the peak
+		Afterglow = table.freeze({
+			Pattern = "Tidal",
+			Grouping = "Distributed",
+			PeriodBeats = 32,
+			Envelope = "Steady",
+			Floor = 0.25,
+			Peak = 0.45,
+			ActiveShare = 1,
+			Entry = "Morph",
+			Exit = "Crossfade",
+			DurationBeats = 32,
+			SpreadShare = 0.7,
+			Groups = 1,
+			PulseEvery = SHOW_HAMMER.Every,
+			PulseWidth = SHOW_HAMMER.Width,
+			Extras = SHOW_SHAPES.Tide,
+		}),
+		-- wider than ORBIT's circle so the two orbit scenes read apart (0.85 is lowered on half the heads)
+		Counterpoint = table.freeze({
+			Pattern = "Orbit",
+			Grouping = "Distributed",
+			PeriodBeats = 32,
+			Envelope = "Steady",
+			Floor = 0.25,
+			Peak = 0.6,
+			ActiveShare = 1,
+			Entry = "Crossfade",
+			Exit = "Crossfade",
+			DurationBeats = 32,
+			SpreadShare = 0.8,
+			Groups = 1,
+			PulseEvery = SHOW_HAMMER.Every,
+			PulseWidth = SHOW_HAMMER.Width,
+		}),
+		-- BLOOM's four sectors, a little narrower, under the falling light
+		Finale = table.freeze({
+			Pattern = "BreathingCrown",
+			Grouping = "RadialSectors",
+			PeriodBeats = 32,
+			Envelope = "Falling",
+			Floor = 0.2,
+			Peak = 0.8,
+			ActiveShare = 1,
+			Entry = "Expansion",
+			Exit = "LayerRemoval",
+			DurationBeats = 32,
+			SpreadShare = 0.9,
+			Groups = 4,
+			PulseEvery = SHOW_HAMMER.Every,
+			PulseWidth = SHOW_HAMMER.Width,
+			Extras = SHOW_SHAPES.Crown,
+		}),
 	}),
+	-- each cue boundary's transition window in beats (Show/Transitions; the core clips it to half the shorter
+	-- neighbouring cue, so IGNITION's 4 beats keep 2 either side): half the rave's bar, so each change stays on the
+	-- bar's grid and a dark_travel move has time to cross in the dark, where a longer window would blur the club's
+	-- tight changes
+	TransitionBeats = Kit.ClubLife.Rave.BarBeats / 2,
+	-- ORBIT's and HAMMER's own parameters (SHOW_ORBIT and SHOW_HAMMER above), the core's for either scene without a
+	-- spec; with Specs.Orbit and Specs.Hammer (as now) each plays its spec row, and every MirrorPairs spec takes its
+	-- plane's tolerances from Hammer
+	Orbit = SHOW_ORBIT,
+	Hammer = SHOW_HAMMER,
 	-- the per-phrase planner's policy (the archive's planner.py reference values): at most RareBudget rare scenes per
 	-- track, no scene more than MaxRepeat phrases running, RepetitionPenalty off a phrase's score for repeating the
 	-- scene before it; PresetRevision identifies the scene values above in a score, one more on each change to them
-	Planner = table.freeze({ RareBudget = 1, MaxRepeat = 2, RepetitionPenalty = 0.15, PresetRevision = 1 }),
+	Planner = table.freeze({ RareBudget = 1, MaxRepeat = 2, RepetitionPenalty = 0.15, PresetRevision = 3 }),
 	-- the share of the heads' rate caps the core moves at under the player's reduce motion
 	CalmShare = 0.25,
 	-- every intensity the core asks for is at most this
@@ -7448,14 +7833,528 @@ Kit.ClubLife.Show = table.freeze({
 		-- seconds a burst keeps from its drop's start and from the previous burst: the cue reader's peak window
 		BurstGap = Kit.ClubLife.Client.CuePeakWindow,
 	}),
+	-- the player attribute that forces the heads' scene (brief 41 item 16, for the look round): set on the LocalPlayer
+	-- to a Show/ShowNames.SceneId value, the heads run that scene alone on every track, within the heads' limits and the
+	-- comfort filter; unset, the per-phrase plan. RaveRigCones reads it (studio/club/client/RaveRigCones.luau) and passes
+	-- it to RaveShow as deps.forced
+	ForceScene = "ShowScene",
 	-- BASELINE's rate check (Show/BaselineScan's limitSpread): false keeps today's spread exactly, and ClubRig's caps
 	-- carry the path; the user is deciding
 	LimitSpread = false,
+	-- each room family's switch (brief 41 item 20): true runs the family on the show's scenes through RaveRig, from its
+	-- scene's room row below in every scene but BASELINE (answer 19: today's room), at Club, Rave and Event; false hands
+	-- it back to today's code at once. Lasers: both laser units' beams (studio/club/client/RoomLights.luau); Loop: the
+	-- halo's two glow lines and the corona (glow parts and lights); the heads' scene plan picks the scene, so both need
+	-- Heads on. Haze: the haze and mist (studio/club/client/RoomHaze.luau), off until the venue session feeds it its
+	-- RoomShow (with it on and no room show, the drop's own puffs stand down while the live ClubRig ignores the field).
+	-- Blasts: the CO2 jets and confetti (studio/club/client/RoomBlasts.luau, wired by ClubBlastsWire), off until the
+	-- room's event generator, scene source and flash guard are wired in, since with none the wire runs today's peaks
+	Families = table.freeze({ Lasers = true, Loop = true, Haze = false, Blasts = false }),
+	-- each scene's room rows by Show/ShowNames.SceneId field name, from the archive's catalogue (docs/12; b3's
+	-- studio/club/tests/show/fixtures/roomspecs.luau, as docs/detail-notes/show-control/tools/room_specs.py reads it),
+	-- the archive's strings (Show/RoomNames' values): laser and arch the lasers' and the loop's rows; atmosphere a
+	-- Show/RoomTypes.AtmosphereRow, its preset a Show/RoomNames.AtmospherePreset value, its multiplier the density on
+	-- the venue's calibration (Atmosphere below), responseSeconds its response target; events when each event family
+	-- may fire (brief 41 items 19 and 20), as Show/RoomNames EventPermission values (never, a selected peak only, or
+	-- every event peak). BASELINE has none: its phrases keep today's room, haze and blasts (brief 41 answer 19)
+	Rooms = table.freeze({
+		Rest = table.freeze({
+			laser = table.freeze({
+				look = "negative_space",
+				relationship = "identical",
+				periodBeats = 64,
+				activeShare = 0,
+			}),
+			arch = table.freeze({ field = "breathing_halo", intensity = 0.15, periodBeats = 64 }),
+			atmosphere = table.freeze({ preset = "clear", multiplier = 0.5, responseSeconds = 8 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
+		}),
+		Nocturne = table.freeze({
+			laser = table.freeze({
+				look = "negative_space",
+				relationship = "independent",
+				periodBeats = 64,
+				activeShare = 0.08,
+			}),
+			arch = table.freeze({ field = "lunar_drift", intensity = 0.22, periodBeats = 64 }),
+			atmosphere = table.freeze({ preset = "velvet", multiplier = 0.8, responseSeconds = 12 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
+		}),
+		Orbit = table.freeze({
+			laser = table.freeze({
+				look = "curtain",
+				relationship = "counterphase",
+				periodBeats = 32,
+				activeShare = 0.25,
+			}),
+			arch = table.freeze({ field = "counter_rotation", intensity = 0.4, periodBeats = 32 }),
+			atmosphere = table.freeze({ preset = "veil", multiplier = 0.95, responseSeconds = 8 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
+		}),
+		Tidal = table.freeze({
+			laser = table.freeze({
+				look = "pendulum",
+				relationship = "counterphase",
+				periodBeats = 32,
+				activeShare = 0.3,
+			}),
+			arch = table.freeze({ field = "aurora", intensity = 0.45, periodBeats = 32 }),
+			atmosphere = table.freeze({ preset = "velvet", multiplier = 1, responseSeconds = 10 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
+		}),
+		Hypnosis = table.freeze({
+			laser = table.freeze({
+				look = "counter_sweep",
+				relationship = "counterphase",
+				periodBeats = 16,
+				activeShare = 0.35,
+			}),
+			arch = table.freeze({ field = "counter_rotation", intensity = 0.4, periodBeats = 16 }),
+			atmosphere = table.freeze({ preset = "veil", multiplier = 0.95, responseSeconds = 8 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
+		}),
+		Machine = table.freeze({
+			laser = table.freeze({ look = "lattice", relationship = "inverted", periodBeats = 8, activeShare = 0.45 }),
+			arch = table.freeze({ field = "clockwork", intensity = 0.55, periodBeats = 8 }),
+			atmosphere = table.freeze({ preset = "veil", multiplier = 1, responseSeconds = 6 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
+		}),
+		Hammer = table.freeze({
+			laser = table.freeze({
+				look = "scissors",
+				relationship = "counterphase",
+				periodBeats = 8,
+				activeShare = 0.4,
+			}),
+			arch = table.freeze({ field = "alternate", intensity = 0.6, periodBeats = 8 }),
+			atmosphere = table.freeze({ preset = "veil", multiplier = 1, responseSeconds = 6 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
+		}),
+		Fracture = table.freeze({
+			laser = table.freeze({
+				look = "fragmented_chase",
+				relationship = "independent",
+				periodBeats = 8,
+				activeShare = 0.35,
+			}),
+			arch = table.freeze({ field = "broken_orbit", intensity = 0.5, periodBeats = 8 }),
+			atmosphere = table.freeze({ preset = "pulse_clouds", multiplier = 0.95, responseSeconds = 7 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
+		}),
+		Convergence = table.freeze({
+			laser = table.freeze({
+				look = "progressive_stack",
+				relationship = "mirrored",
+				periodBeats = 16,
+				activeShare = 0.5,
+			}),
+			arch = table.freeze({ field = "barfill", intensity = 0.65, periodBeats = 16 }),
+			atmosphere = table.freeze({ preset = "pressure", multiplier = 1.15, responseSeconds = 10 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
+		}),
+		Void = table.freeze({
+			laser = table.freeze({
+				look = "negative_space",
+				relationship = "identical",
+				periodBeats = 16,
+				activeShare = 0.05,
+			}),
+			arch = table.freeze({ field = "eclipse", intensity = 0.08, periodBeats = 16 }),
+			atmosphere = table.freeze({ preset = "residual", multiplier = 1, responseSeconds = 12 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
+		}),
+		Bloom = table.freeze({
+			laser = table.freeze({
+				look = "collapse_bloom",
+				relationship = "mirrored",
+				periodBeats = 16,
+				activeShare = 0.6,
+			}),
+			arch = table.freeze({ field = "radial_ripple", intensity = 0.8, periodBeats = 16 }),
+			atmosphere = table.freeze({ preset = "veil", multiplier = 1.1, responseSeconds = 8 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
+		}),
+		Ignition = table.freeze({
+			laser = table.freeze({ look = "fan", relationship = "mirrored", periodBeats = 4, activeShare = 0.65 }),
+			arch = table.freeze({ field = "concentric_impact", intensity = 0.9, periodBeats = 4 }),
+			atmosphere = table.freeze({ preset = "impact_plume", multiplier = 1.1, responseSeconds = 6 }),
+			events = table.freeze({ jets = "selected_peak", confetti = "off", sparks = "off" }),
+		}),
+		Supernova = table.freeze({
+			laser = table.freeze({ look = "tunnel", relationship = "mirrored", periodBeats = 8, activeShare = 0.75 }),
+			arch = table.freeze({ field = "concentric_impact", intensity = 1, periodBeats = 4 }),
+			atmosphere = table.freeze({ preset = "impact_plume", multiplier = 1.15, responseSeconds = 8 }),
+			events = table.freeze({ jets = "selected_peak", confetti = "event_peak", sparks = "selected_peak" }),
+		}),
+		Afterglow = table.freeze({
+			laser = table.freeze({
+				look = "curtain",
+				relationship = "independent",
+				periodBeats = 32,
+				activeShare = 0.15,
+			}),
+			arch = table.freeze({ field = "falling_embers", intensity = 0.35, periodBeats = 32 }),
+			atmosphere = table.freeze({ preset = "residual", multiplier = 0.9, responseSeconds = 12 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
+		}),
+		Counterpoint = table.freeze({
+			laser = table.freeze({
+				look = "rhythmic_gate",
+				relationship = "independent",
+				periodBeats = 8,
+				activeShare = 0.3,
+			}),
+			arch = table.freeze({ field = "phase_lock", intensity = 0.4, periodBeats = 32 }),
+			atmosphere = table.freeze({ preset = "veil", multiplier = 0.95, responseSeconds = 8 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
+		}),
+		Finale = table.freeze({
+			laser = table.freeze({
+				look = "progressive_stack",
+				relationship = "mirrored",
+				periodBeats = 32,
+				activeShare = 0.35,
+			}),
+			arch = table.freeze({ field = "hold_release", intensity = 0.5, periodBeats = 32 }),
+			atmosphere = table.freeze({ preset = "fade_out", multiplier = 0.7, responseSeconds = 14 }),
+			events = table.freeze({ jets = "off", confetti = "off", sparks = "off" }),
+		}),
+	}),
+	-- the lasers' tuning for Show/Lasers (Show/RoomTypes.LaserParams gives each field and its range): ECLIPSE's first
+	-- values for the look round, the generator's reference ones; calmShare the heads' CalmShare; each look's beam width
+	-- scale 1 (the level's own width)
+	Lasers = table.freeze({
+		fadeBeats = 2,
+		floor = 0.2,
+		peak = 0.9,
+		spreadShare = 0.5,
+		curtainSpread = 0.1,
+		scanAmplitude = 0.3,
+		driftAmplitude = 0.1,
+		baseTilt = 0.2,
+		tiltAmplitude = 0.3,
+		fanClosing = 0.5,
+		latticeCrossing = 0.3,
+		tunnelRadius = 0.3,
+		tunnelCenterY = 0.5,
+		gateStepBeats = 1,
+		gateWidthBeats = 0.5,
+		stabAttackBeats = 0.25,
+		stabDecayBeats = 1,
+		heartbeatSpacingBeats = 0.5,
+		chaseGroupSize = 2,
+		stackEdge = 0.25,
+		bloomStartShare = 0.1,
+		bloomEndShare = 0.6,
+		calmShare = 0.25,
+		onsetPriority = 1,
+		widths = table.freeze({
+			negative_space = 1,
+			curtain = 1,
+			pendulum = 1,
+			counter_sweep = 1,
+			lattice = 1,
+			scissors = 1,
+			fragmented_chase = 1,
+			progressive_stack = 1,
+			collapse_bloom = 1,
+			fan = 1,
+			tunnel = 1,
+			rhythmic_gate = 1,
+		}),
+	}),
+	-- the loop's tuning for Show/ArchFields (Show/RoomTypes.ArchParams gives each field and its range): ECLIPSE's first
+	-- values for the look round, the generator's reference ones; floor the halo's idle glow (HALO_GLOW_MIN) and
+	-- calmShare the heads' CalmShare
+	Arch = table.freeze({
+		floor = Kit.Detail.HALO_GLOW_MIN,
+		accentShare = 0.7,
+		fadeBeats = 2,
+		calmShare = 0.25,
+		strobe = true,
+		strobeBeats = 0.25,
+		lobeWidth = 0.08,
+		cometTrail = 0.1,
+		driftWidth = 0.2,
+		driftContrast = 0.4,
+		auroraLobes = 3,
+		auroraWidth = 0.15,
+		auroraSpread = 0.5,
+		clockworkSteps = 8,
+		clockworkGlide = 0.25,
+		clockworkStrobe = true,
+		alternateEvery = 1,
+		alternateWidth = 0.5,
+		alternateFlashes = true,
+		gapShare = 0.3,
+		gapEvery = 8,
+		barfillEdge = 0.1,
+		eclipseWidth = 0.05,
+		eclipseDrift = 0.1,
+		rippleSpeed = 1,
+		rippleWidth = 0.1,
+		impactPeriods = 1,
+		impactDelay = 0.5,
+		impactDecay = 0.5,
+		sparkleDensity = 0.3,
+		emberEvery = 4,
+		emberStagger = 0.5,
+		emberAttack = 0.1,
+		emberDecay = 1,
+		holdAnchor = 8,
+		holdBeats = 4,
+		washAccentEnergy = 0.7,
+	}),
+	-- the room's flash guard (Show/FlashGuard, brief 41 answer 20; studio/club/client/EclipseRoom.luau reads it): at
+	-- most MaxRate flashes a second (the house cap) over Window seconds room-wide, onsets within ClusterWindow counted as
+	-- one (SHOW_FLASH_CLUSTER above), and each family's gate accepting a frame within Tolerance seconds of an accepted
+	-- onset: half the cluster window, as b3's tests set it, so a gate never reaches into a neighbouring cluster. Rank is
+	-- the user's order by Show/RoomNames.RoomFamily field name, higher kept first: the heads, then the architecture tier
+	-- (strobes, halo impacts, VIP inlay), then the lasers, then the events (the jets); the atmosphere makes no flashes
+	Flash = table.freeze({
+		MaxRate = Kit.Detail.FLASH_MAX_RATE,
+		Window = 1,
+		ClusterWindow = SHOW_FLASH_CLUSTER,
+		Tolerance = SHOW_FLASH_CLUSTER / 2,
+		Rank = table.freeze({ Heads = 4, Architecture = 3, Lasers = 2, Events = 1, Atmosphere = 0 }),
+	}),
+	-- the room's semantic stream (Show/Semantic, studio/club/client/EclipseRoom.luau): the energy change that makes an
+	-- energy event, and the seconds a semantic event may fire late, read from Kit.ClubLife.ShowBeat (the one source b4's
+	-- beat consumers take too), so the room and the shake, DJs and dancers bucket a track alike
+	Semantic = table.freeze({
+		EnergyStep = Kit.ClubLife.ShowBeat.EnergyStep,
+		MaxLate = Kit.ClubLife.ShowBeat.MaxLate,
+	}),
+	-- the room's special-effect events (Show/RoomEvents, studio/club/client/EclipseRoom.luau), per event family by
+	-- Show/RoomNames.EventFamily field name: Cooldown seconds between two of its bursts, at most Cap a track, the
+	-- Sequences (Show/RoomNames.EventSequence values) a burst may step its emitters in, Stagger seconds between steps,
+	-- MinIntensity the burst's intensity on a peak of no energy, MaxLate the seconds a burst may still fire late, Flash
+	-- whether its bursts are flashes the room guard ranks (the jets: answer 20's last tier), Priority its onsets'
+	-- priority. Each burst lasts its renderer's own length (ClubBlastsConfig's Seconds). b3's room tests' family values
+	-- (studio/club/tests/show/roomshow.luau familyParams), for the look round. Sparks have no emitter in ECLIPSE: their
+	-- values only complete the families RoomEvents needs
+	Events = table.freeze({
+		Jets = table.freeze({
+			Cooldown = 4,
+			Cap = 8,
+			Sequences = table.freeze({ "left_right", "mirrored", "all_at_once" }),
+			Stagger = 0.1,
+			MinIntensity = 0.5,
+			MaxLate = 0.25,
+			Flash = true,
+			Priority = 1,
+		}),
+		Confetti = table.freeze({
+			Cooldown = 4,
+			Cap = 8,
+			Sequences = table.freeze({ "all_at_once" }),
+			Stagger = 0.1,
+			MinIntensity = 0.5,
+			MaxLate = 0.25,
+			Flash = false,
+			Priority = 0,
+		}),
+		Sparks = table.freeze({
+			Cooldown = 4,
+			Cap = 8,
+			Sequences = table.freeze({ "all_at_once" }),
+			Stagger = 0.1,
+			MinIntensity = 0.5,
+			MaxLate = 0.25,
+			Flash = false,
+			Priority = 0,
+		}),
+	}),
+	-- the lasers at Club on the room generators (RaveRigLasers: Rave and Event take their level's values): the club
+	-- show's own beam transparency, its full brightness and built width, and its sweep either way of the aim
+	RoomClub = table.freeze({ LaserT = Kit.Detail.LASER_T, LaserBrightness = 1, LaserWidth = 1, SweepScale = 1 }),
+	-- the atmosphere's calibration for ECLIPSE (Show/Atmosphere's AtmosphereParams, studio/club/client/RoomHaze.luau):
+	-- a density of 1 is today's haze (Rave.Haze's Density of the pit's build rate, Base of it in the pit and the rest
+	-- in the field), so a preset's Target 1 at multiplier 1 is today's look.
+	Atmosphere = table.freeze({
+		-- per preset (a RoomNames.AtmospherePreset value): Target the density it settles on, Drift its patch phase in
+		-- cycles a second, Lift the burst's lift it holds (0..1, ClubRig's burst opening), MistShare the white mist's
+		-- share of Rave.Haze.MistShare; SourceScale (absent: 1) the share of the steady source it feeds
+		Presets = table.freeze({
+			clear = table.freeze({ Target = 0.4, Drift = 0.01, Lift = 0, MistShare = 0.6 }),
+			velvet = table.freeze({ Target = 1, Drift = 0.005, Lift = 0, MistShare = 1 }),
+			veil = table.freeze({ Target = 1, Drift = 0.02, Lift = 0.1, MistShare = 1 }),
+			pressure = table.freeze({ Target = 1.2, Drift = 0.02, Lift = 0.2, MistShare = 1 }),
+			pulse_clouds = table.freeze({ Target = 1, Drift = 0.04, Lift = 0.2, MistShare = 1 }),
+			residual = table.freeze({ Target = 0.8, Drift = 0.005, Lift = 0, MistShare = 0.8 }),
+			impact_plume = table.freeze({ Target = 1.2, Drift = 0.04, Lift = 0.4, MistShare = 1 }),
+			fade_out = table.freeze({ Target = 0.6, Drift = 0.005, Lift = 0, MistShare = 0.6 }),
+		}),
+		SourceCap = 2, -- the most source any preset feeds, density a second
+		InitialDensity = 1, -- the density at song time 0: today's haze fills the room as a set starts
+		BaselineResponseSeconds = 12, -- the decay outside every scene (BASELINE, a gap)
+		FadeSteps = 8, -- fade_out's constant-source steps
+		TransitionSeconds = 2, -- the seconds lift and mist cross over between two scenes
+		NoiseInterval = 4, -- the patch noise's knot spacing, seconds
+		NoiseDepth = 0.2, -- the patch noise's depth, cycles
+		-- the puffs: Share the chance an eligible pulse_clouds bar start puffs, at most MaxPerSong a track, Cooldown
+		-- seconds apart, each fired at most MaxLate seconds late and lifting the haze over Duration seconds; Pulse and
+		-- Impact the intensities of a pulse cloud's and an impact plume's puff. A puff at least PeakPuff intense blows
+		-- the machines' peak puff (Rave.Haze.PeakBurst times Burst), a weaker one the plain Burst. Emitter the one id
+		-- every haze machine puffs as (they puff together, as today)
+		Puffs = table.freeze({
+			Enabled = true,
+			Share = 0.5,
+			MaxPerSong = 8,
+			Cooldown = 8,
+			MaxLate = 0.25,
+			Duration = 2,
+			Pulse = 0.5,
+			Impact = 1,
+			PeakPuff = 0.75,
+			Emitter = "HazeMachines",
+		}),
+	}),
 })
+for scene, rows in Kit.ClubLife.Show.Rooms do
+	local row, what = rows.atmosphere, "Kit.ClubLife.Show.Rooms." .. scene
+	assert(Kit.ClubLife.Show.Atmosphere.Presets[row.preset] ~= nil, what .. ": no preset")
+	assert(row.multiplier > 0 and row.responseSeconds > 0, what .. ": not positive")
+end
 for name, energy in Kit.ClubLife.Show.Energy do
 	assert(energy >= 0 and energy <= 1, "Kit.ClubLife.Show.Energy." .. name .. ": not 0..1")
 end
 assert(Kit.ClubLife.Show.Energy.Peak > Kit.ClubLife.Show.Energy.Drop, "Kit.ClubLife.Show.Energy.Peak: not over Drop")
+-- the switches for the clients (ClubLife publishes Client's entries as ReplicatedStorage.ClubLife attributes)
+Kit.ClubLife.Client.ShowBeatShake = Kit.ClubLife.ShowBeat.Shake
+Kit.ClubLife.Client.ShowBeatDjs = Kit.ClubLife.ShowBeat.Djs
+Kit.ClubLife.Client.ShowBeatDancers = Kit.ClubLife.ShowBeat.Dancers
+Kit.ClubLife.Client.ShowBeatNpcs = Kit.ClubLife.ShowBeat.Npcs
+-- the semantic params for the clients' sources (ClubBeatPlace)
+Kit.ClubLife.Client.ShowBeatEnergyStep = Kit.ClubLife.ShowBeat.EnergyStep
+Kit.ClubLife.Client.ShowBeatMaxLate = Kit.ClubLife.ShowBeat.MaxLate
+-- The show venues (brief 41 item 21, docs/detail-notes/show-control/venues.md section 1): every venue the show rig runs
+-- in, by venue id (lower case, stable for the venue's life). Each entry's fields, whose meanings venues.md section 1
+-- gives: Id, Zone, Lists, Manifest (optional while the venue is dormant), Plan (optional), Room (optional), Show, Rave
+-- (optional), Beat, Crowd (optional) and Djs (optional). Crowd's and Djs' own fields are the ones listed below; a
+-- venue without Crowd runs no crowd, and one without Djs runs no DJs. ECLIPSE's Show, Rave and Beat are the tables
+-- Kit.ClubLife.Show, Kit.ClubLife.Rave and Kit.ClubLife.ShowBeat (one table, two names), so every reader of those
+-- keeps working. Each venue's id is written here once, its single definition in Kit: Kit can't require
+-- studio/club/client/VenueNames.luau, and the venues test (studio/club/tests/show/venues.luau) checks that
+-- VenueNames.Default is ECLIPSE's key. No Build constructor reads this table.
+-- The server crowd's fields (brief 41 item 21, brief 42 answer 39 item 8, b4's venue crowd fields):
+--   Names    -- the venue's own instance and attribute names: Crowd (the Workspace folder of its bodies), Event (its
+--            -- event folder in ServerStorage with its event and count attributes), InVenue (the LocalPlayer attribute
+--            -- true inside it). Its client values' Configuration in ReplicatedStorage is ClubNames.Inst.ClubLife for
+--            -- ECLIPSE (the name every client reads; Kit can't require ClubNames), Config for any other venue
+--   Crowd    -- Runner (true: the venue's crowd follows its level, Kit.ShowCrowd's Level_<id>, through a VenueCrowd
+--            -- runner; false: ECLIPSE's fixed cast at every level), Counts { Low, Night, Full } (the dancers at each
+--            -- level; Off is none), ArriveRate and LeaveRate (dancers a second through its entrances and exits), Looks
+--            -- (its look data module's name, a ClubLifeNames.Looks entry: the dancers wear its CROWD_LOOKS),
+--            -- StartDancing (the share dancing at start), Shake { Club, Pit, Rim } (the camera shake's strengths and
+--            -- falloff)
+--   Djs      -- Count (the booth's DJs in the event), Rotation { Kind (ShowVenueRotation), Every (phrases, or
+--            -- ShowVenueRotation.Track) }, DropMove (the hype DJs' move on each drop, one of Kit.ClubLife.Dances),
+--            -- Runner (true: a VenueDjs runner for the counter kind; false: ECLIPSE's B2B), and for the counter kind
+--            -- Lane and Step (DjRotation's walk round the ring: the lane's offset from the stands' radius, negative
+--            -- toward the centre, and the longest step, studs) and Cast { Headliner, Hype } (look names in its
+--            -- Crowd.Looks module's DJ_LOOKS). ECLIPSE's cast is ClubLooks' (its Dj look and ClubLooks.B2B), so its
+--            -- entry has no Cast
+--   Geometry -- for a venue other than ECLIPSE: its plan's module in ServerStorage.DalbitContext (Plan) and the
+--            -- path to its crowd geometry in it (Path: Counters, Approach, Floor, Entrances, Exits, Zone), and Base
+--            -- (optional: the path to the plan's own height, added to every z; absent when its z are Kit.world's);
+--            -- ECLIPSE's comes from Plan and Kit.ClubLife (ClubLifeGeo)
+--   Vip      -- the VIP floor (optional): Dancers, Max, EventDancers, Preferred
+--   GuestSet -- the visiting DJ's set (optional): Kit.ClubLife.GuestSet
+-- ECLIPSE's levels (the user's answer 50): Off empties the club's dancers, Low is the fixed cast (Dancers), Night the
+-- cast and NightShare of the event dancers (rounded down), Full the cast and every event dancer (EventDancers). While
+-- its Crowd.Runner is on, its event dancers are the runner's (by the lift front, in EventLooks' looks) and the house
+-- life brings none to the pit (Kit.Npc.ClubExtrasRunner).
+Kit.ShowVenueRotation = table.freeze({ Handover = "handover", Counter = "counter", Track = "track" })
+do
+	local CL = Kit.ClubLife
+	Kit.ShowVenues = table.freeze({
+		eclipse = table.freeze({
+			Id = "eclipse",
+			Zone = CL.SoundZone,
+			Lists = table.freeze({ Club = CL.SoundZone, Hard = CL.SoundZone }),
+			Manifest = "EclipseManifest",
+			Room = "EclipseRoom",
+			Show = CL.Show,
+			Rave = CL.Rave,
+			Beat = CL.ShowBeat,
+			Names = table.freeze({ Crowd = CL.CrowdFolder, Event = CL.Event, InVenue = CL.Client.InClubAttribute }),
+			Crowd = table.freeze({
+				Runner = true,
+				Counts = table.freeze({
+					Low = CL.Dancers,
+					Night = CL.Dancers + math.floor(CL.EventDancers * CL.NightShare),
+					Full = CL.Dancers + CL.EventDancers,
+				}),
+				ArriveRate = 0.25, -- slow, out of the one service lift, so they never bunch at its door
+				LeaveRate = 0.5,
+				Looks = "EventLooks",
+				StartDancing = CL.StartDancing,
+				Shake = table.freeze({ Club = CL.Client.ShakeClub, Pit = CL.Client.ShakePit, Rim = CL.Client.ShakeRim }),
+			}),
+			Djs = table.freeze({
+				Count = CL.B2B.Djs,
+				Rotation = table.freeze({ Kind = Kit.ShowVenueRotation.Handover, Every = CL.B2B.HandoverPhrases }),
+				DropMove = CL.B2B.DropMove,
+				Runner = false,
+			}),
+			Vip = table.freeze({
+				Dancers = CL.VipDancers,
+				Max = CL.VipMax,
+				EventDancers = CL.VipEventDancers,
+				Preferred = CL.VipPreferred,
+			}),
+			GuestSet = CL.GuestSet,
+		}),
+		-- the Seoul 2100 stadium 한마당 CONVERGENCE (brief 42), dormant (venues.md "A dormant venue"); d2's s3 owns it.
+		-- Manifest: its manifest builder module in ReplicatedStorage.DalbitClub; Plan: its generated plan data module in
+		-- ReplicatedStorage.DalbitShared (venues.md v1.2). Beat: every switch off, EnergyStep and MaxLate ShowBeat's.
+		-- Crowd: Counts, the dancers at each crowd level (the user's answers 32 and 36); StartDancing and Shake (the camera
+		-- shake's Club and Pit strengths and Rim falloff) ECLIPSE's. Djs: Cast, the headliner and the six hype DJs by their
+		-- look names in studio/club/SeoulLookData.luau's DJ_LOOKS, placeholder until b4 wires the stadium's cast; Rotation,
+		-- the "counter" kind (b4's DjRotation.KIND.COUNTER) with the headliner moving every track ("track", b4's
+		-- Kit.ShowVenueRotation.Track); DropMove, the hype DJs' move on each drop, ECLIPSE's.
+		hanmadang = table.freeze({
+			Id = "hanmadang",
+			Zone = "Hanmadang",
+			Lists = table.freeze({ Club = "Hanmadang", Hard = "Hanmadang" }),
+			Manifest = "SeoulManifest",
+			Plan = "SeoulShowPlan",
+			Show = table.freeze({ Heads = false, Families = table.freeze({}) }),
+			Beat = table.freeze({
+				Shake = false,
+				Djs = false,
+				Dancers = false,
+				Npcs = false,
+				EnergyStep = CL.ShowBeat.EnergyStep,
+				MaxLate = CL.ShowBeat.MaxLate,
+			}),
+			Crowd = table.freeze({
+				Counts = table.freeze({ Low = 60, Night = 90, Full = 120 }),
+				StartDancing = CL.StartDancing,
+				Shake = table.freeze({
+					Club = CL.Client.ShakeClub,
+					Pit = CL.Client.ShakePit,
+					Rim = CL.Client.ShakeRim,
+				}),
+			}),
+			Djs = table.freeze({
+				Cast = table.freeze({
+					Headliner = "Dain",
+					Hype = table.freeze({ "Yeseo", "Lumi", "Ahyoung", "Saebom", "Junho", "Kai" }),
+				}),
+				Rotation = table.freeze({ Kind = Kit.ShowVenueRotation.Counter, Every = Kit.ShowVenueRotation.Track }),
+				DropMove = CL.B2B.DropMove,
+			}),
+		}),
+	})
+end
+-- the show venue ECLIPSE is (Kit.ShowVenues' key), for the house's NPC scripts, which can't reach VenueNames: the
+-- venue part of the Claims keys of ECLIPSE's dancing spots (ClubSpots.claimKey: "<venue>:<kind>:<index>")
+Kit.ClubLife.Venue = Kit.ShowVenues.eclipse.Id
+-- a rail spot's key in Claims: this with the spot's index, ClubSpots.railKey's prefix for ECLIPSE (the guest test,
+-- studio/club/tests/guest.luau, checks the two agree)
+Kit.ClubLife.GuestSet.RailKey = Kit.ClubLife.Venue .. ":Rail:"
 
 -- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
 -- lobbies' doors, one dispatch per bank (studio/lifts/Dispatch.luau), run by ServerScriptService.DalbitLifts (Lifts,
@@ -9842,6 +10741,9 @@ Kit.Npc.DanceSpeed = Kit.ClubLife.DanceSpeed
 -- the club event: its attributes and its event-only dancers, which the Life script brings in as house parties
 Kit.Npc.Event = Kit.ClubLife.Event
 Kit.Npc.EventDancers = Kit.ClubLife.EventDancers
+-- ECLIPSE's crowd runner brings the pit's event dancers (Kit.ShowVenues.eclipse.Crowd.Runner): while it is on the Life
+-- script brings none (LifeController), the VIP floor's VipEventDancers still its own
+Kit.Npc.ClubExtrasRunner = Kit.ShowVenues.eclipse.Crowd.Runner
 Kit.Npc.EventGap = Kit.ClubLife.EventGap
 Kit.Npc.EventItinerary = Kit.ClubLife.EventItinerary
 Kit.Npc.VipEventDancers = Kit.ClubLife.VipEventDancers
@@ -13502,7 +14404,7 @@ do
 		end
 	end
 	assert(#at > 0, "Kit.Celeb.ClubStands: no standing place on the VIP ledge")
-	Kit.Celeb.ClubStands = { at = at, key = "VipStand:" }
+	Kit.Celeb.ClubStands = { at = at, key = Kit.ClubLife.Venue .. ":VipStand:" }
 end
 -- UNBROKEN's signal red, the one reference the fans' lightsticks, the LIGHTSTICK SODA's stirrer (builder2's) and the
 -- members' accents read (brief 23 answer 9), so one change switches them all

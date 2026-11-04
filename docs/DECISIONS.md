@@ -2289,3 +2289,26 @@ The user's answers are in `docs/prompts/42-seoul-2100.md` (answers 69 to 113); R
 3. Answer 112's slide direction: GUST and SKY GATE slide about 8 studs (at least 7.7) round the drum away from the
    boulevard, staying mirror images and against the drum. Sliding away from the boulevard widens the front gap
    between GUST and SKY GATE slightly; it doesn't narrow it.
+
+## Brief 41 item 19: the room generators (2026-11-02, b3)
+b3's design calls inside brief 41 item 19, accepted by the director (2026-11-02). The user's own rulings are answers 19,
+20 and 23 in `docs/prompts/41-show-control.md`. The modules are in `studio/club/client/Show/` (b3-41, 6a52caa0).
+
+1. The semantic stream fires a peak event at every drop cue. `major` is the cue's peak flag. `selected` is the major
+   drop inside the score's SUPERNOVA cue, else the largest-energy major drop (ties to the earliest), else none.
+2. The room's one accent follows today's RaveFrame.accent through AccentPolicy. Club alternates one accent per phrase.
+   Otherwise the base accent shows, and a drop's accent holds until the first phrase start strictly after the drop and
+   at least dropMinBeats after it. The whole room goes into the accent (peakAll) for peakAllBeats at every major drop.
+3. Jets, confetti and sparks: the selected peak is placed first under scarcity, so an earlier major peak within its
+   cooldown is dropped. Event ids include the stagger step.
+4. Atmosphere: loss is 1 / responseSeconds, so a steady preset settles on target times multiplier. fade_out returns to
+   its own target. pressure falls back to its own target when the next span is BASELINE or missing. BASELINE spans
+   report no intent while the density decays as residual. Puffs carry an intensity share, which the adapter maps to a
+   count.
+5. The flashing laser looks are lattice (alternate gates), fan (a stab in impact white), tunnel (a doublet),
+   rhythmic_gate and fragmented_chase; the other seven are smooth.
+6. Architecture: concentric_impact has no fade-in (its first impact is at the cue's start); phase_lock follows the
+   heads only when the adapter writes their phase into the params.
+7. The flash ranks, the cluster window and the gate tolerance are per-venue Kit values the adapter fills.
+8. The room's flash plan uses the venue's maxRate. The player's ComfortPolicy.flashMaxRate reaches the context but no
+   room family reads it; both are the user's 3 a second.

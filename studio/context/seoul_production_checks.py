@@ -2,7 +2,8 @@
 """Seoul 2100 (brief 42): the production section's checks, s3's.
 
 checks(ctx, tables) -> list of (passed, message): one for one against the archive, the fixture counts, the
-structure's rules (ring sag, ladder pitch, gates, the rig's clearances, the risers), the spots, and the part rows
+structure's rules (ring sag, ladder pitch, gates, the rig's clearances, the risers), the spots, the perimeter monitors
+against s2's stair wells (seoul_production_monitors), and the part rows
 (read back through seoul_rows.reader: the per-model part cap, every archive object's id in Meta, the part total, the
 gates, every light, beam and emitter dark, the fixture models' names, every fixture touching its mount, the LED strip
 runs with their show attributes and domains, and the Tower white strips), and the LED strip runs against the venue's run
@@ -26,8 +27,11 @@ SP = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production.py")
                     "_local", "_angle_gap"))
 AVATAR_H = SP["AVATAR_H"]
 SHOW_RUNS = SP["SHOW_RUNS"]  # the venue's run contract (seoul_show_runs.py)
+QUARTER_TURN, PRECISION = SP["QUARTER_TURN"], SP["PRECISION"]
 RW = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_rows.py"), run_name="notmain")
 sr, fx, rig = RW["sr"], RW["fixtures"], RW["rig"]
+MON = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_monitors.py"), run_name="notmain")
+MONITOR_CLEAR, _pt = SP["MONITOR_CLEAR"], SP["_pt"]
 
 # Brief 42's acceptance counts (answers 22 and 24, the contract's Counts).
 FIXTURE_COUNTS = dict(Head=72, Laser=28, LedBar=24, Haze=8, Speaker=124, Wash=24, Reveal=10)
@@ -203,22 +207,38 @@ def _every(compounds, test, message):
     return not bad, message + (": compounds " + ", ".join(bad) if bad else "")
 
 
-def _aabb_corners(box):
-    xs, ys = zip(*_corners(box))
-    return [(x, y) for x in (min(xs), max(xs)) for y in (min(ys), max(ys))]
-
-
 def _check_risers(prod):
     comps = prod["Compounds"]
     fences = prod["Spots"]["Floor"]["Exclusions"]
     return [
-        _every(comps, lambda c: _inside(_aabb_corners(c["Riser"]), c["Plinth"]),
-               "every riser's plan bounding box inside its plinth"),
+        _every(comps, lambda c: _square(c["Riser"]["Yaw"], c["Plinth"]["Yaw"]), "every riser square to its compound"),
+        _every(comps, lambda c: _inside(_corners(c["Riser"]), c["Plinth"]),
+               "every riser inside its plinth, in the compound's frame"),
+        _every(comps, lambda c: _inside([f[k][:2] for f in c["Fences"] for k in ("A", "B")], c["Plinth"]),
+               "every fence line stands on its plinth, within its edge"),
         _every(comps, lambda c: _inside(_corners(c["Riser"]), fences[c["Index"] - 1]),
                "every riser's hatch inside its fence"),
         _every(comps, lambda c: not any(_overlap(c["Riser"], cab) for cab in c["Cabinets"]),
                "every riser's hatch clear of its cabinets"),
+        _every(comps, _access_faces_centre,
+               "every riser's access wall, its own -u (s5's ladder), faces its pad's centre"),
+        _every(comps, lambda c: all(_inside(_corners(cab), fences[c["Index"] - 1]) for cab in c["Cabinets"])
+               and not any(_overlap(a, b) for i, a in enumerate(c["Cabinets"]) for b in c["Cabinets"][i + 1:]),
+               "every cabinet inside its fence and clear of the others"),
     ]
+
+
+def _square(a, b):
+    """Two plan yaws a whole number of quarter turns apart, within the table's rounding (PRECISION)."""
+    off = (a - b) % QUARTER_TURN
+    return min(off, QUARTER_TURN - off) <= 10 ** -PRECISION
+
+
+def _access_faces_centre(c):
+    """The riser's -u (its Yaw turned a half turn) points toward its pad's centre."""
+    r, pad = c["Riser"], c["Pad"]
+    ux, uy = _unit(r["Yaw"])
+    return -ux * (pad["C"][0] - r["C"][0]) - uy * (pad["C"][1] - r["C"][1]) > 0
 
 
 def _check_spots(ctx, prod):
@@ -233,6 +253,48 @@ def _check_spots(ctx, prod):
     out.append((angles == sorted(angles), "spots: counters in plan azimuth order"))
     out.append((len(prod["SoundPoints"]) == SOUND_POINT_COUNT, "sound points: %d" % len(prod["SoundPoints"])))
     return out
+
+
+def _listed(ids):
+    return ": " + ", ".join(ids[:5]) if ids else ""
+
+
+def _check_monitors(ctx, prod):
+    """The perimeter monitors against s2's stair wells (seoul_production_monitors' wells and keep): every mast's clear
+    square at least keep from every well; the moved ones exactly those whose archive point is within it, each on its
+    archive ring and height; every other monitor at its archive point; the floor's mast exclusions where the masts
+    stand."""
+    wells, keep = MON["wells"](ctx), MON["keep"](ctx)
+    rows = prod["Monitors"]
+    archive = {o["id"]: _pt(ctx, o["geometry"]["position_m"]) for o in ctx.role(Role.MONITOR)}
+    centre = prod["Spots"]["Floor"]["Centre"]
+
+    def blocked(p):
+        return MON["blocked"](p, MONITOR_CLEAR, wells, keep)
+
+    def ring(p):
+        return math.hypot(p[0] - centre[0], p[1] - centre[1])
+
+    close = [r["Id"] for r in rows if blocked(r["Position"])]
+    should = sorted(i for i, p in archive.items() if blocked(p))
+    moved = sorted(r["Id"] for r in rows if r["Moved"])
+    recorded = [r["Id"] for r in rows if tuple(r["Archive"]) != archive.get(r["Id"])]
+    stayed = [r["Id"] for r in rows if not r["Moved"] and tuple(r["Position"]) != tuple(r["Archive"])]
+    off_ring = [r["Id"] for r in rows if r["Moved"] and (abs(ring(r["Position"]) - ring(r["Archive"])) > FIT_TOL
+                                                         or r["Position"][2] != r["Archive"][2])]
+    masts = {b["Id"]: b["C"] for b in prod["Spots"]["Floor"]["Exclusions"]}
+    unexcluded = [r["Id"] for r in rows
+                  if r["Id"] not in masts or tuple(masts[r["Id"]][:2]) != tuple(r["Position"][:2])]
+    return [
+        (not close, "monitors: every mast's %g-stud clear square at least %.3f studs (a well head's reach and one "
+                    "walking lane) from each of %d stair wells%s" % (MONITOR_CLEAR, keep, len(wells), _listed(close))),
+        (moved == should, "monitors: moved exactly the %d whose archive point is within that of a well (%s)"
+         % (len(should), ", ".join(should) if moved == should else "moved %s" % ", ".join(moved))),
+        (not recorded and not stayed, "monitors: every row's Archive the archive's point, every unmoved monitor at it%s"
+         % _listed(recorded + stayed)),
+        (not off_ring, "monitors: each moved monitor on its archive ring and height%s" % _listed(off_ring)),
+        (not unexcluded, "monitors: the floor's mast exclusions where the masts stand%s" % _listed(unexcluded)),
+    ]
 
 
 def _subtrees(models):
@@ -501,6 +563,7 @@ def checks(ctx, tables):
     out += _check_fixtures(ctx, prod)
     out += _check_structure(ctx, prod)
     out += _check_spots(ctx, prod)
+    out += _check_monitors(ctx, prod)
     out += _check_rows(ctx, prod)
     # the rig's LED strip runs against the venue's run contract (the towers' runs join in s4's checks, which run later)
     out += SHOW_RUNS["validate"](SHOW_RUNS["section_runs"](prod), prod["ArchDomains"])

@@ -1,0 +1,193 @@
+--!strict
+-- ECLIPSE's crowd level extras (brief 42 answer 50): the bodies of the VenueCrowd runner that holds the event dancers
+-- at Night and Full (ClubLifeLevel's), on the pit's spots beside the fixed cast. Each appears unseen at the lift front
+-- (ClubLifeExit.appear), walks to the spot the runner gave it (claimed in Claims under the venue's pit key, so the
+-- fixed cast and the house's guests never take it; set onto it, the reason warned, when the walk fails, so it never
+-- dances at the lift front), and dances there stint after stint, drifting like the cast
+-- (ClubLifeDancer.extraLoop); sent out, it stops dancing, walks to a clear point of the lift front's row
+-- (ClubLifeExit.walkOut) and is removed once no player sees it. State in the venue's ClubLifeState, S first; each
+-- body's own record lives in the adapter's closure.
+--
+--   ClubLifeExtras.points(S) -> { Point }
+--       -- the pit's spots as the runner's points (world x and z as plan x and y, world y as the height), in the pit
+--       -- area's order, so spot i is S.geo.pitArea's spot i
+--   ClubLifeExtras.point(v) -> Point, ClubLifeExtras.world(p) -> Vector3 -- the same mapping for one point and back
+--   ClubLifeExtras.free(S) -> (spot) -> boolean   -- the pit spot no one holds in Claims (VenueCrowd's free)
+--   ClubLifeExtras.adapter(S, looks, points) -> VenueCrowd.Adapter
+--       -- the runner's bodies in looks (the venue's Crowd.Looks list, worn in turn by arrival), on points
+-- Mirror of studio/club/ClubLifeExtras.luau in the project folder.
+local D = require("./ClubLifeDeps")
+local State = require("./ClubLifeState")
+local Spots = require("./ClubLifeSpots")
+local Dancer = require("./ClubLifeDancer")
+local Exit = require("./ClubLifeExit")
+local Sight = require("./ClubLifeSight")
+local VenueCrowd = require("./VenueCrowd")
+local VenueLooks = require("./VenueLooks")
+
+local Kit, NpcWalk, Claims = D.Kit, D.NpcWalk, D.Claims
+local C = Kit.ClubLife
+
+type S = State.State
+type Point = VenueCrowd.Point
+-- one body: its NPC, the walks asked of it (the latest owns it), whether it is in the world, busy (walking in or
+-- dancing) and retired
+type Body = { npc: State.Npc, walks: number, entered: boolean, busy: boolean, retired: boolean }
+
+local ClubLifeExtras = {}
+
+function ClubLifeExtras.point(v: Vector3): Point
+	return table.freeze({ x = v.X, y = v.Z, z = v.Y })
+end
+
+function ClubLifeExtras.world(p: Point): Vector3
+	return Vector3.new(p.x, p.z, p.y)
+end
+
+function ClubLifeExtras.points(S: S): { Point }
+	local out: { Point } = {}
+	for _, v in S.geo.pitArea.spots do
+		table.insert(out, ClubLifeExtras.point(v))
+	end
+	return table.freeze(out)
+end
+
+function ClubLifeExtras.free(S: S): (spot: number) -> boolean
+	return function(spot: number): boolean
+		return Claims.isFree(S.geo.pitArea.key(spot))
+	end
+end
+
+-- waits a Tick at a time while wait() holds
+local function hold(wait: () -> boolean)
+	while wait() do
+		task.wait(C.Tick)
+	end
+end
+
+-- the body in: unseen at the lift front; removed at once when it was retired before it could come
+local function enter(S: S, b: Body)
+	local came = Exit.appear(S, b.npc, function(): boolean
+		return b.retired
+	end)
+	if came and b.retired then
+		Exit.remove(S, b.npc)
+		return
+	end
+	b.entered = came
+end
+
+-- the arrival: to its spot (claimed when still free; set onto it only when truly stuck, the reason warned), then
+-- dancing until it is sent out
+local function arrive(S: S, b: Body, spot: number?, at: Vector3, mine: number, done: () -> ())
+	local npc = b.npc
+	b.busy = true
+	if spot ~= nil and Claims.claim(S.geo.pitArea.key(spot), npc) then
+		npc.spot = spot
+	end
+	local ok, why = NpcWalk.walkTo(npc, at, C.SpotReach)
+	if b.walks ~= mine or b.retired or npc.model.Parent == nil then
+		Spots.release(npc)
+		b.busy = false
+		return
+	end
+	if not ok then
+		warn(
+			"ClubLifeExtras: "
+				.. tostring(npc.name)
+				.. " stuck on the way to its spot ("
+				.. tostring(why)
+				.. "); set onto its spot"
+		)
+		NpcWalk.setOnto(npc, at)
+	end
+	done()
+	Spots.loadDances(npc)
+	Dancer.extraLoop(S, npc)
+	b.busy = false
+end
+
+-- the way out: the dance ended, then to a clear point of the lift front's row (ClubLifeExit.walkOut: set onto one only
+-- when truly stuck, the reason warned), where it waits for the runner to retire it
+local function depart(S: S, b: Body, mine: number, done: () -> ())
+	local npc = b.npc
+	npc.leaving = true
+	hold(function(): boolean
+		return b.busy and npc.model.Parent ~= nil
+	end)
+	Spots.release(npc)
+	b.busy = true
+	Exit.walkOut(S, npc, function(): boolean
+		return b.walks ~= mine or b.retired or npc.model.Parent == nil
+	end)
+	b.busy = false
+	if b.walks == mine and not b.retired then
+		done()
+	end
+end
+
+-- removed out of sight where it stands, once its walks are over
+local function retire(S: S, b: Body)
+	local npc = b.npc
+	npc.leaving = true
+	hold(function(): boolean
+		return b.busy and npc.model.Parent ~= nil
+	end)
+	hold(function(): boolean
+		return npc.model.Parent ~= nil and not Sight.unseen(S, npc.root.Position)
+	end)
+	Exit.remove(S, npc)
+end
+
+function ClubLifeExtras.adapter(S: S, looks: { VenueLooks.Look }, points: { Point }): VenueCrowd.Adapter
+	local spotOf: { [Point]: number } = {}
+	for i, p in points do
+		spotOf[p] = i
+	end
+	return {
+		spawn = function(lookIndex: number, _at: Point): VenueCrowd.Body?
+			local npc = Spots.spawnNpc(S, looks[(lookIndex - 1) % #looks + 1])
+			if npc == nil then
+				return nil
+			end
+			npc.area = S.geo.pitArea
+			local b: Body = { npc = npc, walks = 0, entered = false, busy = false, retired = false }
+			task.spawn(enter, S, b)
+			return b
+		end,
+		walkTo = function(body: VenueCrowd.Body, point: Point, done: () -> ())
+			local b = body :: Body
+			b.walks += 1
+			local mine = b.walks
+			task.spawn(function()
+				hold(function(): boolean
+					return not b.entered and not b.retired
+				end)
+				if b.retired or b.walks ~= mine then
+					return
+				end
+				local spot = spotOf[point]
+				if mine == 1 then
+					arrive(S, b, spot, ClubLifeExtras.world(point), mine, done)
+				else
+					depart(S, b, mine, done)
+				end
+			end)
+		end,
+		retire = function(body: VenueCrowd.Body)
+			local b = body :: Body
+			if b.retired then
+				return
+			end
+			b.retired = true
+			if b.entered then
+				task.spawn(retire, S, b)
+			end
+		end,
+		look = function(arrival: number): number
+			return arrival
+		end,
+	}
+end
+
+return table.freeze(ClubLifeExtras)

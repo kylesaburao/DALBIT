@@ -144,10 +144,11 @@ imported), which both sections code against:
 - Domain rows: `{ id, group, topology, sampleCount, origin 0, direction 1, radius }`. The rig's group is `sector.<n>`,
   its topology `path` and its radius in (0, 1]; a tower's group is its tower key and its radius 1. sampleCount is at
   least 1.
-- `TOWER_RUNS`, the towers' 16 runs (agreed by s4 and s3 through d2), tower -> role -> (topology, count): Needle ribbon
-  (path, 4); Gust corner_line (path, 4), diagonal_line (path, 4), outline (ring, 1); SkyGate frame_edge (ring, 1),
-  curve_line (path, 2). Not runs: the foot rings, NEEDLE's glass band, the node plates (sampled on a ribbon run), the
-  tip lamp and SKY GATE's warm ribs. `tower_run_ids()` lists the 16 ids.
+- `TOWER_RUNS`, the towers' 17 runs (agreed by s4 and s3 through d2), tower -> role -> (topology, count): Needle ribbon
+  (path, 4); Gust corner_line (path, 4), diagonal_line (path, 4), outline (ring, 1); SkyGate frame_edge (ring, 2:
+  .001 the boulevard mouth, .002 the stadium mouth; answer 110), curve_line (path, 2). Not runs: the foot rings,
+  NEEDLE's glass band, the node plates (sampled on a ribbon run), the tip lamp and SKY GATE's warm ribs.
+  `tower_run_ids()` lists the 17 ids.
 - `validate(runs, domains, expected=None)` checks the id formats, ids unique across the runs and across the domains,
   runs and domains one to one, every row's fields complete and in range, sampleCount at least 1, and, given
   `expected` (TOWER_RUNS' shape), the tower runs exactly that table's ids and topologies. Production's checks run it on

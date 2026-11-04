@@ -1,8 +1,8 @@
 --!strict
 -- Offline tests for the show core's pattern primitives (studio/club/client/Show/Patterns.luau): every golden row of
 -- fixtures/patterns.luau (orbit, figure eight, travelling wave, pulse, smooth noise, its negative-zero rows included)
--- within 1e-6, plus decayPulse, the illumination envelopes (steady, breathing, pairedPulse) and the parameter
--- errors. Run from the repo root:
+-- within 1e-6, mixedNoise's spread and determinism, plus decayPulse, the illumination envelopes (steady, breathing,
+-- pairedPulse) and the parameter errors. Run from the repo root:
 --     luau studio/club/tests/show/patterns.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The envelope cases
 -- use the tests' own small parameters, so the expectations don't move when a scene is tuned.
@@ -15,6 +15,11 @@ type PairGroup = Patterns.PairGroup
 
 -- the golden tolerance for replayed target values (archive docs/18-validation-and-acceptance.md)
 local TOLERANCE = 1e-6
+-- mixedNoise's spread check: a few keys, the knots 0..MIXED_KNOTS, and the least mean |difference| between neighbours
+-- (independent uniform knots average 1/3; smoothNoise's average about 0.004)
+local MIXED_KEYS = { "abc", "1234567", "nocturne-x", "" }
+local MIXED_KNOTS = 64
+local MIXED_MIN_SPREAD = 0.2
 
 local passed, failed = 0, {}
 
@@ -86,6 +91,25 @@ test("smoothNoise matches every golden row, negative zero included", function()
 	for i, row in fixtures.smoothNoise do
 		near(Patterns.smoothNoise(row.key, row.time, row.interval), row.value, "noise row " .. i)
 	end
+end)
+
+test("mixedNoise's neighbouring knots land apart, deterministic and inside [0, 1)", function()
+	for _, key in MIXED_KEYS do
+		local total = 0
+		for k = 0, MIXED_KNOTS - 1 do
+			local a, b = Patterns.mixedNoise(key, k, 1), Patterns.mixedNoise(key, k + 1, 1)
+			assert(a >= 0 and a < 1, "knot inside [0, 1)")
+			assert(Patterns.mixedNoise(key, k, 1) == a, "the same knot twice")
+			total += math.abs(b - a)
+		end
+		local mean = total / MIXED_KNOTS
+		assert(mean > MIXED_MIN_SPREAD, string.format("%s: neighbouring knots %.4f apart on average", key, mean))
+		-- between knots it blends, and a seek agrees with an earlier evaluation
+		local mid = Patterns.mixedNoise(key, 2.5, 1)
+		assert(Patterns.mixedNoise(key, 2.5, 1) == mid, "the same mid value twice")
+		near(Patterns.mixedNoise(key, 5, 2), Patterns.mixedNoise(key, 2.5, 1), "time and interval scale together")
+	end
+	assert(Patterns.mixedNoise(MIXED_KEYS[1], 0, 1) ~= Patterns.mixedNoise(MIXED_KEYS[2], 0, 1), "keys differ")
 end)
 
 test("decayPulse decays from 1 and restarts each interval", function()
@@ -167,6 +191,9 @@ test("invalid parameters raise", function()
 	raises(function()
 		Patterns.smoothNoise("k", 0, 0)
 	end, "zero interval")
+	raises(function()
+		Patterns.mixedNoise("k", 0, 0)
+	end, "zero mixed interval")
 	raises(function()
 		Patterns.breathing(0, -1, 0, 0, 1)
 	end, "negative breathing period")

@@ -280,7 +280,11 @@ test(
 -- ---------------------------------------------------------------- Kit's values for the tools
 test("Kit: the staff zones start with the hall, HWA and ECLIPSE, each labelled and published", function()
 	local S = Kit.Sound.Staff
-	eq(table.concat({ S.zones[1], S.zones[2], S.zones[3] }, ","), "Dj,Hwa,Eclipse", "the house's zones (brief 18 §5 item 5)")
+	eq(
+		table.concat({ S.zones[1], S.zones[2], S.zones[3] }, ","),
+		"Dj,Hwa,Eclipse",
+		"the house's zones (brief 18 §5 item 5)"
+	)
 	eq(Kit.Atmosphere.Panel.MusicZones, table.concat(S.zones, ","), "published in Kit.Sound.Staff.zones' order")
 	for _, zone in S.zones do
 		assert(Kit.Sound.Playlists[zone], zone .. ": no playlist")

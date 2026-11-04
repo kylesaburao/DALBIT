@@ -18,26 +18,28 @@
 --     acceleration times s^2, jerk times s^3, so a move takes 1/s as long), and the frame uses the plan for its
 --     motion scale; speed is the motion scale.
 --   - Light: group A pulses on the even subdivisions and group B on the odd (Patterns.pairedPulse from the cue's
---     start, width beats wide, floor to peak), every beats slowed by Comfort.subdivision so the pair never flashes
---     above flashMaxRate; the beat map is unchanged (I04). With Comfort.allowsPulse false the light holds at floor.
+--     start, width beats wide, floor to peak), every beats slowed by Comfort.subdivision (through
+--     Envelopes.subdivision) so the pair never flashes above flashMaxRate; the beat map is unchanged (I04). Under
+--     reduced motion (Comfort.allowsPulse false) the light holds at floor.
 --
 -- API:
 --   Hammer.valid(params, zones) -> boolean
 --   Hammer.groups(fixtures, params) -> Outcome<HammerGroups>
 --   Hammer.compile(fixtures, rests, groups, params, zone, map, cue, scale) -> HammerPlan   (compile time, frozen)
 --   Hammer.aim(plan, index, time, beat, motionScale) -> (pan?, tilt?, speed, reason?)
---   Hammer.every(params, beatSeconds, comfort) -> number?      the frame's pulse subdivision in beats; nil holds the
+--   Hammer.every(params, beatSeconds, comfort) -> number?      the frame's pulse subdivision in beats
+--                                                               (Envelopes.subdivision of params.every); nil holds the
 --                                                               light at floor (reduced motion, or a flash cap or beat
 --                                                               length that isn't finite and positive)
 --   Hammer.light(params, group, startBeat, beat, every) -> number
--- aim, every and light allocate nothing. Pure: no Roblox API, no Kit; requires ShowTypes, ShowNames, Aim, BeatMap, Comfort,
--- KeyedRandom, Mirror, Motion, Patterns and Vec. ModuleScript at ReplicatedStorage.DalbitClub.Show.Hammer. Mirror of
--- studio/club/client/Show/Hammer.luau.
+-- aim, every and light allocate nothing. Pure: no Roblox API, no Kit; requires ShowTypes, ShowNames, Aim, BeatMap,
+-- Envelopes, KeyedRandom, Mirror, Motion, Patterns and Vec. ModuleScript at ReplicatedStorage.DalbitClub.Show.Hammer.
+-- Mirror of studio/club/client/Show/Hammer.luau.
 local ShowTypes = require("./ShowTypes")
 local ShowNames = require("./ShowNames")
 local Aim = require("./Aim")
 local BeatMap = require("./BeatMap")
-local Comfort = require("./Comfort")
+local Envelopes = require("./Envelopes")
 local KeyedRandom = require("./KeyedRandom")
 local Mirror = require("./Mirror")
 local Motion = require("./Motion")
@@ -158,20 +160,6 @@ local function target(params: HammerParams, zone: Zone, groups: HammerGroups, id
 	return if mirrored.ok then mirrored.value else nil
 end
 
-local function scaled(l: Limits, s: number): Limits
-	return {
-		panMin = l.panMin,
-		panMax = l.panMax,
-		tiltMin = l.tiltMin,
-		tiltMax = l.tiltMax,
-		panVelocity = l.panVelocity * s,
-		tiltVelocity = l.tiltVelocity * s,
-		panAcceleration = l.panAcceleration * s * s,
-		tiltAcceleration = l.tiltAcceleration * s * s,
-		jerk = if l.jerk ~= nil then l.jerk * s * s * s else nil,
-	}
-end
-
 -- a hold with no planned move
 local function still(pan: number?, tilt: number?, reason: Reason?, rest: RestPose): HammerHold
 	local from = if pan ~= nil and tilt ~= nil then { pan = pan, tilt = tilt } else rest
@@ -270,7 +258,7 @@ function Hammer.compile(
 			for b, bearing in bearings do
 				targets[b] = target(params, zone, groups, f.id, bearing)
 			end
-			perFixture[i] = fixtureHolds(f, rests[i], targets, times, scaled(limits, scale))
+			perFixture[i] = fixtureHolds(f, rests[i], targets, times, Motion.scaledLimits(limits, scale))
 		end
 	end
 	return table.freeze({ scale = scale, holdStarts = table.freeze(holdStarts), fixtures = table.freeze(perFixture) })
@@ -302,11 +290,7 @@ function Hammer.aim(
 end
 
 function Hammer.every(params: HammerParams, beatSeconds: number, comfort: ComfortPolicy): number?
-	local rate = comfort.flashMaxRate
-	if not Comfort.allowsPulse(comfort) or not positive(rate) or not positive(beatSeconds) then
-		return nil
-	end
-	return Comfort.subdivision(beatSeconds, params.every, rate)
+	return Envelopes.subdivision(params.every, beatSeconds, comfort)
 end
 
 function Hammer.light(params: HammerParams, group: PairGroup, startBeat: number, beat: number, every: number?): number
