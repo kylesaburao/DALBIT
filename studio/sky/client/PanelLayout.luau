@@ -40,7 +40,12 @@
 --   PanelLayout.drones(live, words, on, off) -> Drones   while a show is live STOP asking for off and LIVE in the
 --     heading, else START asking for on (on and off: DroneConfig's request values)
 --   PanelLayout.bannerLeft(at, now, hold, fade) -> number?   seconds the banner sent at `at` still shows, nil if none
--- Types: Scroll, Item, Heading, MusicView, VisitView, Drones, Words.
+--   PanelLayout.musicSlots(zones, venueZones) -> { MusicSlot }
+--     the MUSIC sections and the show venues' CROWD rows in the panel's order: each staff zone (the Panel's MusicZones)
+--     with, right after it, the rows of the venues whose music zone it is (venueZones, in Kit.ShowCrowd.Venues' order);
+--     then the rows of the venues whose zone has no MUSIC section, after the last one, each marked placed false (its
+--     maker warns). A slot names its zone or its venue's index.
+-- Types: Scroll, Item, Heading, MusicView, VisitView, Drones, Words, MusicSlot.
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelLayout. Mirror of studio/sky/client/PanelLayout.luau in the project
 -- folder.
 local VisitRow = require("./VisitRow")
@@ -69,6 +74,8 @@ export type VisitView = {
 	randomLit: boolean,
 }
 export type Drones = { text: string, heading: string, value: string }
+-- a MUSIC section (zone) or a venue's CROWD row (venue: its index), and whether the row stands after its own zone
+export type MusicSlot = { zone: string?, venue: number?, placed: boolean }
 -- the panel's words these states show
 export type Words = {
 	Paused: string,
@@ -245,6 +252,24 @@ function PanelLayout.bannerLeft(at: unknown, now: number, hold: number, fade: nu
 	end
 	local left = at + fade + hold + fade - now
 	return if left > 0 then left else nil
+end
+
+function PanelLayout.musicSlots(zones: { string }, venueZones: { string }): { MusicSlot }
+	local slots: { MusicSlot } = {}
+	for _, zone in zones do
+		table.insert(slots, { zone = zone, venue = nil, placed = true })
+		for i, venueZone in venueZones do
+			if venueZone == zone then
+				table.insert(slots, { zone = nil, venue = i, placed = true })
+			end
+		end
+	end
+	for i, venueZone in venueZones do
+		if table.find(zones, venueZone) == nil then
+			table.insert(slots, { zone = nil, venue = i, placed = false })
+		end
+	end
+	return slots
 end
 
 return table.freeze(PanelLayout)

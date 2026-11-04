@@ -9,6 +9,15 @@
 --     alternatePeriod and d = alternateDuty alternatePeriod, w = smooth5(u / alternateBlend) for u < d, else
 --     1 - smooth5((u - d) / alternateBlend) (Motion.smooth5). w is continuous when alternateBlend <= d and
 --     alternateBlend <= alternatePeriod - d; a duty of 0 never alternates and a duty of 1 always does;
+--   - the reach bound, when scan.reach is set: with o the fixture's position, dy = y - o.y, d the plan distance from o
+--     to the target and r = sqrt(max(reach^2 - dy^2, 0)), a target with d > r moves along the floor plane, toward the
+--     fixture's floor point (o.x, y, o.z) in its own plan direction, to plan distance r, so its beam is exactly reach
+--     long. Where |dy| >= reach no floor point is in reach and the target is the fixture's floor point, the nearest
+--     the floor offers. The bound applies to the final target, after the alternate blend, on every zone; a target
+--     already in reach is untouched. This is ClubRig's HeadRange floor approach (ClubRig.client.luau: a pit target
+--     beyond the head's Range comes in along the floor to sqrt(Range^2 - reach.Y^2) from the point under the head,
+--     same strict comparison, same height kept); ClubRig skips it for a VIP target, which its box keeps in reach, so
+--     the two agree wherever the alternate zone is in reach. scan.reach nil leaves every target as it is;
 --   - pan and tilt are Aim.aimAt's pose nearest the fixture's rest, so the pose is stateless: the same target gives
 --     the same pose whatever came before. Two consecutive poses may differ by 2 pi in pan where the nearest-rest
 --     candidate changes behind the head; the renderer moves by the wrapped difference (Aim.wrapAngle), and every rate
@@ -23,14 +32,18 @@
 --     speed = speed share * the comfort motion scale; the spread is min(wanted, allowed), and reason Downgraded means
 --     exactly that the allowed spread is below the wanted one. During the alternate blend the allowed spread is the
 --     two zones' allowed spreads blended by w, so the spread stays continuous; the blend's own travel between zones
---     is left to the renderer's caps;
+--     is left to the renderer's caps. With scan.reach set the mesh measures the bounded path: a bounded point's
+--     velocity is its plan velocity less the part along its plan direction, scaled by r / d. For a mount whose local
+--     up is world up the bounded target keeps the unbounded one's bearing, so the pan rate is unchanged and the tilt
+--     holds while bounded: the bound never raises a joint rate there (other mounts are measured, not assumed);
 --   - scan.limitSpread nil or false (the default) leaves the rate check off: the spread is always the wanted spread,
 --     never Downgraded, and the renderer's caps (the fixture's limits times the speed share) carry the whole path.
 -- The energy (Energy.smoothed over energySmooth seconds) is computed once per frame by the caller.
 --
 -- API:
 --   BaselineScan.GRID, BaselineScan.LEVELS                     the rate mesh's steps per phase and its spread levels
---   BaselineScan.valid(scan, zones) -> boolean                 every value in range and every zone id known
+--   BaselineScan.valid(scan, zones) -> boolean                 every value in range and every zone id known (reach
+--                                                              nil or positive)
 --   BaselineScan.prepare(fixture, rest, scan, zones) -> ScanFixture   a fixture's constants (after valid)
 --   BaselineScan.spread(scan, energy) -> number / BaselineScan.speedShare(scan, energy) -> number
 --   BaselineScan.alternateWeight(scan, time) -> number         w(t) in [0, 1]
@@ -97,6 +110,7 @@ function BaselineScan.valid(scan: ScanParams, zones: { [string]: Zone }): boolea
 		and inShare(scan.alternateDuty)
 		and Vec.finite(scan.alternateBlend)
 		and scan.alternateBlend >= 0
+		and (scan.reach == nil or positive(scan.reach))
 	if not ranges or zones[scan.zoneId] == nil then
 		return false
 	end
@@ -108,12 +122,59 @@ function BaselineScan.valid(scan: ScanParams, zones: { [string]: Zone }): boolea
 	return true
 end
 
--- the zone's target at the given spread and its velocity, for phases (a, b) of the two sines
-local function meshPoint(scan: ScanParams, zone: Zone, a: number, b: number, spread: number): (Vec3, Vec3)
+-- the plan distance from origin within which a point at height y is at most reach from origin
+local function flatReach(origin: Vec3, y: number, reach: number): number
+	local dy = y - origin.y
+	return math.sqrt(math.max(reach * reach - dy * dy, 0))
+end
+
+-- the target (x, y, z) under the reach bound (the header's rule); reach nil returns it unchanged
+local function bounded(origin: Vec3, x: number, y: number, z: number, reach: number?): (number, number, number)
+	if reach == nil then
+		return x, y, z
+	end
+	local dx, dz = x - origin.x, z - origin.z
+	local d = math.sqrt(dx * dx + dz * dz)
+	local r = flatReach(origin, y, reach)
+	if d <= r then
+		return x, y, z
+	end
+	return origin.x + dx * r / d, y, origin.z + dz * r / d
+end
+
+-- a mesh point and its velocity under the reach bound: the bounded point moves round the fixture's floor point at
+-- plan distance r, at the plan velocity less its part along the plan direction, scaled by r / d
+local function boundedMesh(origin: Vec3, point: Vec3, velocity: Vec3, reach: number?): (Vec3, Vec3)
+	if reach == nil then
+		return point, velocity
+	end
+	local dx, dz = point.x - origin.x, point.z - origin.z
+	local d = math.sqrt(dx * dx + dz * dz)
+	local r = flatReach(origin, point.y, reach)
+	if d <= r then
+		return point, velocity
+	end
+	local ux, uz = dx / d, dz / d
+	local along = velocity.x * ux + velocity.z * uz
+	local k = r / d
+	return Vec.new(origin.x + ux * r, point.y, origin.z + uz * r),
+		Vec.new((velocity.x - along * ux) * k, velocity.y, (velocity.z - along * uz) * k)
+end
+
+-- the zone's target at the given spread and its velocity, for phases (a, b) of the two sines, under the reach bound
+local function meshPoint(
+	fixture: Fixture,
+	scan: ScanParams,
+	zone: Zone,
+	a: number,
+	b: number,
+	spread: number
+): (Vec3, Vec3)
 	local c, h = zone.center, zone.halfExtents
 	local wx, wz = TAU / scan.period, TAU / (scan.period * scan.ratio)
 	local point = Vec.new(c.x + h.x * spread * math.sin(a), c.y - h.y, c.z + h.z * spread * math.sin(b))
-	return point, Vec.new(h.x * spread * wx * math.cos(a), 0, h.z * spread * wz * math.cos(b))
+	local velocity = Vec.new(h.x * spread * wx * math.cos(a), 0, h.z * spread * wz * math.cos(b))
+	return boundedMesh(fixture.position, point, velocity, scan.reach)
 end
 
 -- the worst share of the caps over the mesh at one spread
@@ -126,7 +187,7 @@ local function shareAt(fixture: Fixture, scan: ScanParams, zone: Zone, spread: n
 	for i = 0, BaselineScan.GRID - 1 do
 		for j = 0, BaselineScan.GRID - 1 do
 			local a, b = TAU * i / BaselineScan.GRID, TAU * j / BaselineScan.GRID
-			local point, velocity = meshPoint(scan, zone, a, b, spread)
+			local point, velocity = meshPoint(fixture, scan, zone, a, b, spread)
 			local pan, tilt, cosTilt = PathRate.instantRates(fixture, point, velocity)
 			if pan ~= nil and tilt ~= nil and cosTilt >= PathRate.SINGULAR_COSINE then
 				worst = math.max(worst, PathRate.ratio(limits, pan, tilt))
@@ -232,6 +293,7 @@ function BaselineScan.aim(
 		y += (c.y - h.y - y) * w
 		z += (c.z + h.z * sz - z) * w
 	end
+	x, y, z = bounded(prepared.fixture.position, x, y, z, scan.reach)
 	local pose = Aim.aimAt(prepared.fixture, Vec.new(x, y, z), prepared.rest)
 	if not pose.ok then
 		return nil, nil, speed, pose.reason

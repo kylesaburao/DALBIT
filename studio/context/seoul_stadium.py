@@ -16,19 +16,21 @@ API (seoul_plan's section contract):
     omitted     [{id, reason}]: archive objects deliberately not built (omitted(ctx))
     built       [{module, parts}]: the modules that ran, in order, and the Parts rows each added (rows are appended
                 in that order, so module k owns the rows after the first k - 1 modules' counts)
-  A module whose file is not yet written prints `PENDING <module>` and is skipped.
+  A module whose file is not yet written prints `PENDING <module>` and is skipped. Without s5's heads
+  (peer_openings raises HeadsMissing) it builds no module and returns entrances, interfaces, omitted, built ([]) and
+  MISSING_KEY (the missing interface's name, BELOW.STADIUM_HEADS), printing one line saying so.
 - peer_openings(ctx, log=print) -> Openings: plan-stud convex polygons (CCW vertex lists), a list per POLYGON_KEYS
   key: OPEN_RISERS (s3's eight service risers), OPEN_WELLS (s5's three concourse stair wells, in its records' name
   order), OPEN_ARRIVAL (s5's arrival stair well), OPEN_DECK (the deck's openings: the stage lift head's footprint
-  first, then the spiral stair's opening as convex pieces whose union is the opening, none overlapping). With s5's
-  seoul_below.stadium_heads (heads_openings) it also carries the step-offs, each list parallel to its polygons:
-  OPEN_WELL_STEPS, OPEN_ARRIVAL_STEPS and OPEN_DECK_STEPS (the spiral's one), as StepOff records; without it those
-  keys are absent, and the wells, the arrival well and the deck are the named PROVISIONAL constants here, each
-  printing a PROVISIONAL line through `log`. The risers come only from s3's seoul_production.riser_boxes(ctx); an
-  absent seoul_production, or one without riser_boxes, raises ImportError. OPEN_LOBBIES (always present, not one of
-  POLYGON_KEYS, possibly empty): the concourse slab's pieces under the towers' lobby floors
-  (seoul_stadium_joints.lobby_cuts on tower_lobbies' outlines), [] while s4's lobby module is not here (a PROVISIONAL
-  line through `log`: the seam alone stops the slab).
+  first, then the spiral stair's opening as convex pieces whose union is the opening, none overlapping), and the
+  step-offs, each list parallel to its polygons: OPEN_WELL_STEPS, OPEN_ARRIVAL_STEPS and OPEN_DECK_STEPS (the
+  spiral's one), as StepOff records. The wells, the arrival well and the deck come only from s5's
+  seoul_below.stadium_heads(ctx) (heads_openings); an absent seoul_below, or one without stadium_heads, raises
+  HeadsMissing. The risers come only from s3's seoul_production.riser_boxes(ctx); an absent seoul_production, or one
+  without riser_boxes, raises ImportError. OPEN_LOBBIES (always present, not one of POLYGON_KEYS, possibly empty):
+  the concourse slab's pieces under the towers' lobby floors (seoul_stadium_joints.lobby_cuts on tower_lobbies'
+  outlines), [] while s4's lobby module is not here; `log` prints only LOBBY_PROVISIONAL then (the seam alone stops
+  the slab).
 - heads_openings(heads) -> Openings: the wells', arrival's and deck's keys above from a stadium_heads record (s5's
   contract: "concourse" and "arrival" records {name, poly, step_off {x, y, yaw}}, "deck_lift" {name, poly},
   "deck_spiral" {name, poly, step_off, pieces}; the deck is cut by the spiral's pieces, never its non-convex poly).
@@ -54,15 +56,17 @@ API (seoul_plan's section contract):
   tower standing there and its record. Which tower stands at which bearing follows the data: towers_by_gallery(ctx,
   records) puts each tower at the joint bearing nearest its record's centre (a ValueError unless each joint gets one).
 - radial_rect(ctx, deg, r0, r1, across) -> plan polygon: the rectangle r0..r1 out along archive angle deg, `across`
-  wide (archive metres).
+  wide, centred on the ray (archive metres).
 - step_edge(ctx, edges, step) -> int: the index of the edge (a pair of plan points) nearest a step-off point; a
   ValueError when none lies within STEP_OFF_TOL of it (the floor's and the stage's open side).
-- checks(ctx, tables) -> list[(bool, str)]: each module's checks(ctx, tables), then the section's (_section_checks:
-  metas, coverage, models, budgets, signs, no coplanar overlap, no two parts interpenetrating, the deck's openings,
-  the exit columns, seoul_stadium_joints' checks on every part (the joints' half-angles against s4's, the towers'
-  footprints and foot rings clear, each joint's arc and lanes walkable, no slab under a tower's lobby floor), and
-  seoul_stadium_walk's walkability round
-  every stair and lift head), which read the encoded row tables only through seoul_rows.reader(tables).
+- checks(ctx, tables) -> list[(bool, str)]: when the table carries MISSING_KEY, exactly one FAIL naming the missing
+  interface (seoul_below.stadium_heads) and nothing else; otherwise each module's checks(ctx, tables), then the
+  section's (_section_checks: metas, coverage, models, budgets, signs, no coplanar overlap, no two parts
+  interpenetrating, the deck's openings, the exit columns, seoul_stadium_joints' checks on every part (the joints'
+  half-angles against s4's, the towers' footprints and foot rings clear, each joint's arc and lanes walkable, no slab
+  under a tower's lobby floor), and seoul_stadium_walk's walkability round every stair and lift head, and
+  seoul_stadium_heads' match of each opening to its Heads points and its check that no part stands in a Below stair's
+  treads), which read the encoded row tables only through seoul_rows.reader(tables).
 
 Units: archive metres and degrees in the constants (seoul_stadium_dims for shared ones); plan studs only through
 ctx.xy, ctx.z, ctx.studs and ctx.yaw.
@@ -95,6 +99,7 @@ FLOOR, DRUM, ENTRANCES, LOBBY, STAGE = ("seoul_stadium_floor", "seoul_stadium_dr
                                         "seoul_stadium_lobby", "seoul_stadium_stage")
 JOINTS_MODULE = "seoul_stadium_joints"   # the joints' geometry and checks (not a section module: it writes no rows)
 WALK_MODULE = "seoul_stadium_walk"       # the walkability round every stair and lift head (a check, writes no rows)
+HEADS_MODULE = "seoul_stadium_heads"     # each opening against s5's Heads points, and Below's treads clear (a check)
 SIBLINGS = (FLOOR, DRUM, ENTRANCES, LOBBY, STAGE)   # the lobby's ceiling reads the entrances' parts from the writer
 PENDING = "PENDING"
 PROVISIONAL = "PROVISIONAL"
@@ -145,9 +150,10 @@ PRODUCTION = "seoul_production"
 RISER_BOXES = "riser_boxes"
 RISER_CENTRE, RISER_SIZE, RISER_YAW = "C", "S", "Yaw"  # riser_boxes' record fields: plan studs and plan degrees
 
-# --- s5's stair heads: seoul_below.stadium_heads(ctx) when that file has it (docs/builders/s2.md "Interfaces") ------
+# --- s5's stair heads: seoul_below.stadium_heads(ctx), required (docs/builders/s2.md "Interfaces") -----------------
 BELOW = "seoul_below"
 STADIUM_HEADS = "stadium_heads"
+MISSING_KEY = "missing"   # the section table's key naming the missing interface when section() built nothing
 HEADS_CONCOURSE, HEADS_ARRIVAL, HEADS_DECK_LIFT, HEADS_DECK_SPIRAL = "concourse", "arrival", "deck_lift", "deck_spiral"
 HEAD_NAME, HEAD_POLY, HEAD_STEP_OFF, HEAD_PIECES = "name", "poly", "step_off", "pieces"
 STEP_X, STEP_Y, STEP_YAW = "x", "y", "yaw"
@@ -204,21 +210,8 @@ JOINT_ENDS = {"NEEDLE": (((1955.8, -224.13), (1945.06, -277.22)), ((1955.8, -175
 JOINT_TOP = 40.0          # studs: the foot ring's top and the terrace floor (s4's TERRACE_Z, the lobby's top)
 RING_ARC_STEP = 10.0      # degrees: the stand-in ring's arcs about the tower's centre, a point at least this often
 
-# --- s5's concourse stair wells (PROVISIONAL until stadium_heads is here) -------------------------------------------
-WELL_DEGS = (60.0, 180.0, 300.0)  # three straight tangential wells, centred on these archive angles
-WELL_R0, WELL_R1 = 64.7, 69.0     # their radial band, clear of the perimeter columns' inner faces (73.05)
-WELL_LEN = 19.8                   # 66 studs: 20 risers of tread 3 studs plus a 6-stud landing
-
-# --- s5's arrival stair well (PROVISIONAL until stadium_heads is here; answer 46) ---------------------------------
-ARRIVAL_DEG = dims.ARRIVAL[1]     # on the arrival axis
-ARRIVAL_R0, ARRIVAL_R1 = 56.0, 74.0   # from the drum's inner side in toward corridor D (answer 46)
-ARRIVAL_WELL_W = 4.3              # 12 studs clear plus two 0.35 m walls
-
-# --- the deck's two openings (PROVISIONAL until stadium_heads is here) ----------------------------------------------
+# --- the deck's stage lift (s5's: its working lift below the deck) -------------------------------------------------
 STAGE_LIFT_ID = "stage.access_lift.001"  # the archive's lift footprint
-SPIRAL_CENTRE = (-3.6, -1.0)      # the spiral stair's opening, beside the lift (answer 45), inside OPENINGS_INSIDE_R,
-                                  # a house aisle (Plan.luau CLEAR_AISLE) clear between its guard and the lift's trim
-SPIRAL_SIDE = 3.6                 # its square opening
 
 # --- the omitted list's settled ids and the section's own share of the archive -------------------------------------
 S2_PREFIXES = ("stadium.", "stage.", "operations.exit_threshold.")
@@ -309,9 +302,21 @@ def interfaces(ctx: Any) -> dict[str, float]:
     }
 
 
+def _missing_section(ctx: Any, w: Any, error: HeadsMissing) -> dict[str, Any]:
+    """The section without s5's heads: no module built, the missing interface named (checks fails on it)."""
+    print("%s: %s; no section module built" % (OWN_STEM, error))
+    out: dict[str, Any] = w.tables()
+    out.update({ENTRANCES_KEY: [], INTERFACES_KEY: interfaces(ctx), OMITTED_KEY: omitted(ctx), BUILT_KEY: [],
+                MISSING_KEY: "%s.%s" % (BELOW, STADIUM_HEADS)})
+    return out
+
+
 def section(ctx: Any) -> dict[str, Any]:
     w = ctx.rows()
-    openings = peer_openings(ctx)
+    try:
+        openings = peer_openings(ctx)
+    except HeadsMissing as error:
+        return _missing_section(ctx, w, error)
     joints_at(ctx, log=print)
     extras: dict[str, Any] = {OMITTED_KEY: omitted(ctx)}
     built: list[dict[str, Any]] = []
@@ -345,32 +350,12 @@ def _risers(ctx: Any) -> list[Polygon]:
 
 
 def radial_rect(ctx: Any, deg: float, r0: float, r1: float, across: float) -> Polygon:
-    """A rectangle r0..r1 out along archive angle deg, `across` wide (archive metres), in plan studs."""
+    """A rectangle r0..r1 out along archive angle deg, `across` wide, centred on the ray (archive metres), in plan
+    studs."""
     r = (r0 + r1) / 2
     a = math.radians(deg)
     cx, cy = ctx.xy(r * math.cos(a), r * math.sin(a))
     return geom.rect(cx, cy, ctx.studs(r1 - r0), ctx.studs(across), ctx.yaw(deg))
-
-
-def _deck(ctx: Any) -> list[Polygon]:
-    (lx, ly, _), (sx, sy, _), yaw = ctx.box(ctx.objects[STAGE_LIFT_ID])
-    sx_, sy_ = ctx.xy(*SPIRAL_CENTRE)
-    side = ctx.studs(SPIRAL_SIDE)
-    return [geom.rect(lx, ly, sx, sy, yaw), geom.rect(sx_, sy_, side, side, ctx.yaw(0.0))]
-
-
-def _provisional(ctx: Any, log: Log) -> Openings:
-    """The wells', arrival's and deck's PROVISIONAL openings (no step-offs: each consumer's own rule stands in)."""
-    log("%s wells: s5's concourse stairs at archive %s deg, r %.1f to %.1f m, %.1f m long" % (
-        PROVISIONAL, "/".join("%g" % d for d in WELL_DEGS), WELL_R0, WELL_R1, WELL_LEN))
-    out: Openings = {OPEN_WELLS: [radial_rect(ctx, d, WELL_R0, WELL_R1, WELL_LEN) for d in WELL_DEGS]}
-    log("%s arrival: s5's arrival stair on archive %g deg, r %.1f to %.1f m, %.2f m wide" % (
-        PROVISIONAL, ARRIVAL_DEG, ARRIVAL_R0, ARRIVAL_R1, ARRIVAL_WELL_W))
-    out[OPEN_ARRIVAL] = [radial_rect(ctx, ARRIVAL_DEG, ARRIVAL_R0, ARRIVAL_R1, ARRIVAL_WELL_W)]
-    log("%s deck: the lift at %s's footprint, the spiral %.1f m square at archive %s" % (
-        PROVISIONAL, STAGE_LIFT_ID, SPIRAL_SIDE, SPIRAL_CENTRE))
-    out[OPEN_DECK] = _deck(ctx)
-    return out
 
 
 def _polygon(points: Sequence[Sequence[float]], name: str) -> Polygon:
@@ -403,13 +388,23 @@ def heads_openings(heads: dict[str, Any]) -> Openings:
             OPEN_DECK_STEPS: [_step_off(spiral)]}
 
 
-def peer_openings(ctx: Any, log: Log = print) -> Openings:
-    out: Openings = {OPEN_RISERS: _risers(ctx)}
+class HeadsMissing(ImportError):
+    """s5's seoul_below.stadium_heads is not here: the wells, the arrival well and the deck have no openings."""
+
+
+def _heads(ctx: Any) -> dict[str, Any]:
+    """s5's stadium_heads record; HeadsMissing when seoul_below or its stadium_heads is absent."""
     below = sibling(BELOW, log=None)
-    if below is not None and hasattr(below, STADIUM_HEADS):
-        out.update(heads_openings(getattr(below, STADIUM_HEADS)(ctx)))
-    else:
-        out.update(_provisional(ctx, log))
+    if below is None or not hasattr(below, STADIUM_HEADS):
+        raise HeadsMissing("seoul_stadium: the wells, the arrival well and the deck need %s.%s (s5's), which is not "
+                           "here" % (BELOW, STADIUM_HEADS))
+    return getattr(below, STADIUM_HEADS)(ctx)
+
+
+def peer_openings(ctx: Any, log: Log = print) -> Openings:
+    """The openings in s2's floors (module docstring); `log` prints only LOBBY_PROVISIONAL, while s4's is not here."""
+    out: Openings = {OPEN_RISERS: _risers(ctx)}
+    out.update(heads_openings(_heads(ctx)))
     out[OPEN_LOBBIES] = _lobby_openings(ctx, log)
     return out
 
@@ -735,13 +730,18 @@ def _overlap_area(a: Polygon, b: Polygon) -> float:
 def _section_checks(ctx: Any, tables: dict[str, Any], complete: bool) -> list[Check]:
     joints = importlib.import_module(JOINTS_MODULE)  # loaded here: it imports this module
     walk = importlib.import_module(WALK_MODULE)  # likewise
+    heads = importlib.import_module(HEADS_MODULE)  # likewise
     read, d = _decode(tables)
     return (_check_metas(d) + _check_coverage(ctx, tables, d, complete) + _check_models(d)
             + _check_budgets(tables, read) + _check_signs(d) + _check_coplanar(read, d)
             + _check_solids(read, d) + _check_deck_openings(ctx) + _check_exit_columns(ctx)
-            + joints.checks(ctx, read, d) + walk.checks(ctx, tables, read, d))
+            + joints.checks(ctx, read, d) + walk.checks(ctx, tables, read, d) + heads.checks(ctx, read, d))
 
 
 def checks(ctx: Any, tables: dict[str, Any]) -> list[Check]:
+    missing = tables.get(MISSING_KEY)
+    if missing is not None:
+        return [(False, "the stadium needs %s (s5's stair heads), which is not here: no section module built, no "
+                 "other check run" % missing)]
     out, ran = _sibling_checks(ctx, tables)
     return out + _section_checks(ctx, tables, complete=ran == set(SIBLINGS))

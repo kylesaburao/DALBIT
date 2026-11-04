@@ -81,6 +81,91 @@ test("pulse: 0 at the start, 1 at half the period, back at the period", function
 	near(LiftRead.pulse(2, 2), 0)
 end)
 
+-- the counter over every bank's floors: Moonlight's (G at the street), a tower's lobby to its sky floor, and two banks
+-- below the street numbered from the street's counter (STREET): a stage lift with no stop at it, a goods lift with one
+local STREET = 0
+local CONFIG = {
+	Floors = "G,150,151,181",
+	Towers = "STAGE,GOODS,TOWER",
+	Ground = STREET,
+	Tower_STAGE = "PIT,STAGE",
+	Tower_GOODS = "PLANT,DOCK,PLAZA",
+	Tower_TOWER = "LOBBY,SKY",
+	N_G = STREET,
+	N_150 = 150,
+	N_151 = 151,
+	N_181 = 181,
+	N_PIT = STREET - 1,
+	N_STAGE = STREET + 1,
+	N_PLANT = STREET - 2,
+	N_DOCK = STREET - 1,
+	N_PLAZA = STREET,
+	N_LOBBY = STREET,
+	N_SKY = 200,
+}
+local FIGURE = { PIT = "B1", STAGE = "S", PLANT = "B2", DOCK = "B1", PLAZA = "L", LOBBY = "L", SKY = "200" }
+local NAMES: LiftRead.FloorNames =
+	{ Floors = "Floors", Towers = "Towers", Ground = "Ground", Number = "N_", Tower = "Tower_", Separator = "," }
+local TABLES = LiftRead.floorTables(function(name: string): any
+	return CONFIG[name]
+end, NAMES)
+local STEPS = 1000 -- samples over a ride
+
+-- the texts a ride from floor a to b shows, sampled every 1/STEPS of it, each change once, in order
+local function shownTexts(a: string, b: string): { string }
+	local out = {}
+	for i = 0, STEPS do
+		local n, key = LiftRead.counter(TABLES, a, b, 0, 1, i / STEPS)
+		assert(n ~= nil, "a known ride has a number")
+		local text = if key ~= nil then (if FIGURE[key] ~= nil then FIGURE[key] else key) else tostring(n)
+		if out[#out] ~= text then
+			table.insert(out, text)
+		end
+	end
+	return out
+end
+
+test("rideNumber never gives -0", function()
+	for i = 0, STEPS do
+		local n = LiftRead.rideNumber(STREET + 1, STREET - 1, 0, 1, i / STEPS)
+		eq(1 / n ~= -math.huge, true, "-0 at " .. i .. "/" .. STEPS)
+		n = LiftRead.rideNumber(STREET - 1, STREET + 1, 0, 1, i / STEPS)
+		eq(1 / n ~= -math.huge, true, "-0 rising at " .. i .. "/" .. STEPS)
+	end
+end)
+
+test("counter: STAGE to PIT shows S then B1, never the street's number", function()
+	eq(table.concat(shownTexts("STAGE", "PIT"), ","), "S,B1")
+end)
+
+test("counter: PIT to STAGE shows B1 then S", function()
+	eq(table.concat(shownTexts("PIT", "STAGE"), ","), "B1,S")
+end)
+
+test("counter: PLAZA to PLANT shows each stop it passes, L, B1, B2", function()
+	eq(table.concat(shownTexts("PLAZA", "PLANT"), ","), "L,B1,B2")
+end)
+
+test("counter: a tower's lobby to its sky floor counts the numbers between", function()
+	local texts = shownTexts("LOBBY", "SKY")
+	eq(#texts, CONFIG.N_SKY - CONFIG.N_LOBBY + 1, "every number once")
+	eq(texts[1], "L", "the lobby")
+	eq(texts[2], tostring(CONFIG.N_LOBBY + 1), "the first number above it")
+	eq(texts[#texts - 1], tostring(CONFIG.N_SKY - 1), "the last number below the sky floor")
+	eq(texts[#texts], "200", "the sky floor")
+end)
+
+test("counter: Moonlight's G to 181 counts 1 to 180 bare, and back", function()
+	local up = shownTexts("G", "181")
+	eq(#up, CONFIG.N_181 - CONFIG.N_G + 1, "every number once")
+	eq(up[1], "G", "the street")
+	eq(up[2], tostring(CONFIG.N_G + 1), "the first number above it")
+	eq(up[#up], "181", "the sky garden")
+	local down = shownTexts("181", "G")
+	eq(down[#down - 1], tostring(CONFIG.N_G + 1), "down: the last number above the street")
+	eq(down[#down], "G", "down: the street")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("liftread: " .. #failed .. " failed")

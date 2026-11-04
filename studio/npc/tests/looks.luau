@@ -1,5 +1,6 @@
 -- Offline tests for the house's and ECLIPSE's looks (phases 6a and 5q): HouseLookData's customers and staff,
--- ClubLookData's pit dancers, DJ and event looks and ClubberLookData's experienced clubbers, checked against what NpcLooks can wear, the Kit.Npc.Staff roster,
+-- ClubLookData's pit dancers, DJ and event looks, ClubberLookData's experienced clubbers and SeoulLookData's stadium DJs
+-- and crowd (brief 42), checked against what NpcLooks can wear, the Kit.Npc.Staff roster,
 -- Garments' kinds and the deny-lists in lookrules.luau (ECLIPSE and the house never wear daytime pieces). Run from the
 -- repo root:
 --     luau studio/npc/tests/looks.luau
@@ -10,6 +11,8 @@ local HouseLookData = require("../HouseLookData")
 local Garments = require("../Garments")
 local ClubLookData = require("../../club/ClubLookData")
 local ClubberLookData = require("../../club/ClubberLookData")
+local SeoulLookData = require("../../club/SeoulLookData")
+local StreetLookData = require("../../streets/StreetLookData")
 local LookRules = require("./lookrules")
 
 -- ---------------------------------------------------------------- harness
@@ -81,6 +84,10 @@ local UNIFORM_GARMENTS =
 -- the pools' sizes and their women (two women to each man in ECLIPSE's pools, the 2:1 of 6e's crowd)
 local CUSTOMERS, CUSTOMER_WOMEN = 56, 30
 local PIT, B2B, EVENT = 16, 2, 12
+-- the stadium's pools (brief 42, answers 41 and 42): seven DJs, the headliner first, and 24 crowd looks
+local SEOUL_DJS, SEOUL_CROWD = 7, 24
+-- the DJs' headphones and the headliner's white leather jacket, by catalogue id
+local BLACK_HEADPHONES, WHITE_LEATHER_JACKET = 10467314620, 7192546798
 
 -- the experienced clubbers (brief 18 item 25): the pool's size and the accents' shares the user settled (the chain on
 -- about a third of the looks, the black cap on about a quarter, very long hair on about a third of the women), each
@@ -119,8 +126,8 @@ local function allLooks()
 	return out
 end
 
--- every ECLIPSE look with where it is: { look, where }; the pit dancers and Hina, the B2B DJs, the event's looks, then
--- the clubbers
+-- every ECLIPSE look with where it is: { look, where }; the pit dancers and Hina, the B2B DJs, the event's looks, the
+-- clubbers, then the stadium's DJs and crowd
 local function clubLooks()
 	local out = {}
 	for i, l in ClubLookData.LOOKS do
@@ -134,6 +141,12 @@ local function clubLooks()
 	end
 	for i, l in ClubberLookData.LOOKS do
 		table.insert(out, { look = l, where = "clubber " .. i .. " " .. tostring(l.name) })
+	end
+	for i, l in SeoulLookData.DJ_LOOKS do
+		table.insert(out, { look = l, where = "seoul dj " .. i .. " " .. tostring(l.name) })
+	end
+	for i, l in SeoulLookData.CROWD_LOOKS do
+		table.insert(out, { look = l, where = "seoul crowd " .. i .. " " .. tostring(l.name) })
 	end
 	return out
 end
@@ -280,7 +293,7 @@ test("every name is unique, the club's and the event's included", function()
 	end
 end)
 
-test("no twins: no two looks, house, club, event or clubber, share face picture, hair and skin", function()
+test("no twins: no two looks, house, club, event, clubber or stadium, share face picture, hair and skin", function()
 	local seen = {}
 	for _, e in everyLook() do
 		local l = e.look
@@ -349,8 +362,15 @@ test("ECLIPSE's counts: 16 pit dancers, Hina the solo DJ, 2 B2B DJs, 12 event lo
 	end
 end)
 
-test("ECLIPSE's pools keep two women to each man, one head per presentation", function()
-	for name, pool in { pit = pitDancers(), event = ClubLookData.EVENT_LOOKS, clubbers = ClubberLookData.LOOKS } do
+test("ECLIPSE's and the stadium's pools keep two women to each man, one head per presentation", function()
+	local pools = {
+		pit = pitDancers(),
+		event = ClubLookData.EVENT_LOOKS,
+		clubbers = ClubberLookData.LOOKS,
+		seoulDjs = SeoulLookData.DJ_LOOKS,
+		seoulCrowd = SeoulLookData.CROWD_LOOKS,
+	}
+	for name, pool in pools do
 		local women, men, heads = split(pool)
 		eq(heads, 2, name .. ": heads (the roster's kinds)")
 		eq(women, math.round(2 * #pool / 3), name .. ": women of " .. #pool)
@@ -398,6 +418,70 @@ test("ECLIPSE's garments are Garments' kinds; a harness or a chain is worn with 
 				end
 			end
 		end
+	end
+end)
+
+-- whether a list of items holds the catalogue id
+local function wears(items, id: number): boolean
+	for _, it in items do
+		if it.id == id then
+			return true
+		end
+	end
+	return false
+end
+
+test("the stadium: 7 DJs (the headliner in white leather first), 24 crowd looks, shod, no classic pants", function()
+	eq(#SeoulLookData.DJ_LOOKS, SEOUL_DJS, "stadium DJs")
+	eq(#SeoulLookData.CROWD_LOOKS, SEOUL_CROWD, "stadium crowd")
+	for i, l in SeoulLookData.DJ_LOOKS do
+		eq(l.role, SeoulLookData.DJ, `seoul dj {i} {l.name}'s role`)
+		check(wears(l.accessories, BLACK_HEADPHONES), `seoul dj {i} {l.name}: no headphones`)
+	end
+	local headliner = SeoulLookData.DJ_LOOKS[1]
+	check(wears(headliner.layered, WHITE_LEATHER_JACKET), headliner.name .. ": the headliner wears no white leather")
+	for i, l in SeoulLookData.CROWD_LOOKS do
+		eq(l.role, SeoulLookData.EVENT, `seoul crowd {i} {l.name}'s role`)
+	end
+	for _, pool in { SeoulLookData.DJ_LOOKS, SeoulLookData.CROWD_LOOKS } do
+		for _, l in pool do
+			check(l.shoes, l.name .. ": no shoes")
+			eq(l.pants, nil, l.name .. "'s classic pants")
+		end
+	end
+end)
+
+test("no stadium look is in a pool ECLIPSE's, the house's or the streets' draws take from", function()
+	local stadium = {}
+	for _, pool in { SeoulLookData.DJ_LOOKS, SeoulLookData.CROWD_LOOKS } do
+		for _, l in pool do
+			stadium[l] = l.name
+		end
+	end
+	local drawn = { ClubLookData.LOOKS, ClubLookData.B2B_LOOKS, ClubLookData.EVENT_LOOKS, ClubberLookData.LOOKS }
+	table.insert(drawn, HouseLookData.CUSTOMERS)
+	for _, pool in HouseLookData.STAFF do
+		table.insert(drawn, pool)
+	end
+	for _, pool in { StreetLookData.PEDESTRIANS, StreetLookData.SHOPKEEPERS, StreetLookData.PERFORMERS } do
+		table.insert(drawn, pool)
+	end
+	for _, pool in drawn do
+		check(stadium[pool] == nil, "a stadium look stands in for a pool")
+		for _, l in pool do
+			check(stadium[l] == nil, `{stadium[l]}, a stadium look, is in a drawn pool`)
+		end
+	end
+end)
+
+test("the stadium's DJs wear nothing daytime, off-colour or with a logo; its crowd nothing with a logo", function()
+	for _, l in SeoulLookData.DJ_LOOKS do
+		local hits = denied(l, { LookRules.DAYTIME, LookRules.CLUB_ONLY, LookRules.LOGO })
+		check(#hits == 0, `{l.name} wears {table.concat(hits, ", ")}`)
+	end
+	for _, l in SeoulLookData.CROWD_LOOKS do
+		local hits = denied(l, { LookRules.LOGO })
+		check(#hits == 0, `{l.name} wears {table.concat(hits, ", ")}`)
 	end
 end)
 

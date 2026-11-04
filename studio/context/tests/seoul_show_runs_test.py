@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Offline checks of studio/context/seoul_show_runs.py (brief 42, s3): the venue's run contract. The tower id list from
+TOWER_RUNS, parse on both id formats and on near misses, validate on a rig and tower set that keeps the contract and on
+one fault at a time (each failing its own check and only that one), section_runs from Show.Runs and from ShowLines, and
+venue_checks on a stub ctx (Production alone, with good towers, with towers in the old <Key>.Line.<label> ids, and
+with a run id shared across sections). Prints a FAIL line per failed check and one DONE line, and exits nonzero on a
+failure.
+Run from the repo root: python3 studio/context/tests/seoul_show_runs_test.py
+"""
+import copy
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import seoul_show_runs as runs_mod  # noqa: E402
+
+failures = []
+
+# validate's checks, in the order it returns them
+FORMAT, UNIQUE, ONE_TO_ONE, FIELDS, SAMPLES, EXPECTED = range(6)
+RIG_RUNS = 18          # the production rig's runs: three rings in six sectors
+SECTORS = 6
+RIG_RADII = (1, 0.7, 0.55)   # a ring's mid radius over the production ring's: in (0, 1]
+SAMPLES_PER_RUN = 8
+TOWER_COUNT = 17       # the agreed tower runs (d2's confirmation; answer 110's second SKY GATE frame edge)
+
+
+def check(label, ok, detail=""):
+    if not ok:
+        failures.append(label)
+        print("FAIL %s%s" % (label, ": " + detail if detail else ""))
+
+
+def rig_domains():
+    return [dict(id=runs_mod.RIG_RUN_ID % n, group="sector.%d" % ((n - 1) % SECTORS + 1),
+                 topology=runs_mod.TOPOLOGY_PATH, sampleCount=SAMPLES_PER_RUN, origin=runs_mod.DOMAIN_ORIGIN,
+                 direction=runs_mod.DOMAIN_DIRECTION, radius=RIG_RADII[(n - 1) // SECTORS])
+            for n in range(1, RIG_RUNS + 1)]
+
+
+def tower_domains():
+    out = []
+    for i in runs_mod.tower_run_ids():
+        key, role, _ = runs_mod.parse(i)
+        out.append(dict(id=i, group=key, topology=runs_mod.TOWER_RUNS[key][role][0], sampleCount=SAMPLES_PER_RUN,
+                        origin=runs_mod.DOMAIN_ORIGIN, direction=runs_mod.DOMAIN_DIRECTION,
+                        radius=runs_mod.TOWER_RADIUS))
+    return out
+
+
+def ids(domains):
+    return [d["id"] for d in domains]
+
+
+def failing(results):
+    return [k for k, (ok, _) in enumerate(results) if not ok]
+
+
+def check_ids():
+    want = runs_mod.tower_run_ids()
+    check("17 tower runs", len(want) == TOWER_COUNT, str(len(want)))
+    check("tower ids unique", len(set(want)) == len(want))
+    check("first and last tower ids",
+          want[0] == "house.Needle.ribbon.001" and want[-1] == "house.SkyGate.curve_line.002",
+          "%s .. %s" % (want[0], want[-1]))
+    check("the rig's id format", runs_mod.RIG_RUN_ID % 7 == "house.rigging.led_strip.007")
+    check("parse a rig id", runs_mod.parse("house.rigging.led_strip.018") == ("rigging", "led_strip", 18))
+    check("parse a tower id", runs_mod.parse("house.Gust.diagonal_line.004") == ("Gust", "diagonal_line", 4))
+    for bad in ("Needle.Line.R03", "house.rigging.led_strip.000", "house.Tower.ribbon.001", "house.Needle.ribbon.01",
+                "house.Needle.Ribbon.001", "house.rigging.led_strip.001.x", None, 7):
+        check("parse rejects %r" % (bad,), runs_mod.parse(bad) is None)
+
+
+def check_validate():
+    rig, towers = rig_domains(), tower_domains()
+    good = runs_mod.validate(ids(rig), rig)
+    check("the rig's runs keep the contract", failing(good) == [] and len(good) == EXPECTED, repr(good))
+    both = rig + towers
+    good = runs_mod.validate(ids(both), both, runs_mod.TOWER_RUNS)
+    check("the rig and tower runs keep the contract", failing(good) == [] and len(good) == EXPECTED + 1, repr(good))
+
+    def one_fault(label, run_ids, domains, want):
+        got = failing(runs_mod.validate(run_ids, domains, runs_mod.TOWER_RUNS))
+        check(label + " fails only its check", got == want, "failed %s, expected %s" % (got, want))
+
+    def edited(index, **change):
+        out = copy.deepcopy(both)
+        out[index].update(change)
+        return out
+
+    first_tower = len(rig)
+    one_fault("a duplicated run", ids(both) + [ids(both)[0]], both, [UNIQUE])
+    one_fault("a run without a domain", ids(both)[:-1], both, [ONE_TO_ONE, EXPECTED])
+    one_fault("an origin off 0", ids(both), edited(0, origin=1), [FIELDS])
+    one_fault("a direction off 1", ids(both), edited(0, direction=-1), [FIELDS])
+    one_fault("a rig radius over 1", ids(both), edited(0, radius=1.2), [FIELDS])
+    one_fault("a rig ring topology", ids(both), edited(0, topology=runs_mod.TOPOLOGY_RING), [FIELDS])
+    one_fault("an unknown topology", ids(both), edited(first_tower, topology="loop"), [FIELDS, EXPECTED])
+    one_fault("a tower radius off 1", ids(both), edited(first_tower, radius=0.5), [FIELDS])
+    one_fault("a tower group not its key", ids(both), edited(first_tower, group="Gust"), [FIELDS])
+    one_fault("an empty group", ids(both), edited(0, group=""), [FIELDS])
+    one_fault("a sampleCount of 0", ids(both), edited(0, sampleCount=0), [SAMPLES])
+    one_fault("a boolean sampleCount", ids(both), edited(0, sampleCount=True), [SAMPLES])
+    lacking = copy.deepcopy(both)
+    del lacking[0]["radius"]
+    one_fault("a row missing a field", ids(both), lacking, [FIELDS])
+    ring = runs_mod.TOWER_RUNS["Gust"]["outline"][0]
+    path = next(i for i, d in enumerate(both) if d["topology"] == runs_mod.TOPOLOGY_PATH and i >= first_tower)
+    one_fault("a tower run with another known topology", ids(both), edited(path, topology=ring), [EXPECTED])
+    short = both[:-1]
+    one_fault("a tower run left out", ids(short), short, [EXPECTED])
+    extra = both + [dict(both[first_tower], id="house.Needle.ribbon.005")]
+    one_fault("a tower run past the agreed count", ids(extra), extra, [EXPECTED])
+    old = [dict(d, id="Needle.Line.R%02d" % k) for k, d in enumerate(towers, 1)]
+    got = failing(runs_mod.validate(ids(rig + old), rig + old, runs_mod.TOWER_RUNS))
+    check("the old <Key>.Line.<label> ids fail the format and the agreed set", FORMAT in got and EXPECTED in got,
+          repr(got))
+
+
+class Ctx:
+    """The core's ctx, as far as venue_checks reads it."""
+
+    def __init__(self, tables):
+        self.tables = tables
+
+    def section(self, key):
+        return self.tables[key]
+
+
+def tower_table(domains):
+    lines = [dict(part=k, run=d["id"], sample=s) for k, (d, s) in enumerate(
+        ((d, s) for d in domains for s in range(1, d["sampleCount"] + 1)), 1)]
+    return {runs_mod.DOMAINS_KEY: domains, runs_mod.LINES_KEY: lines}
+
+
+def check_sections():
+    rig, towers = rig_domains(), tower_domains()
+    production = {runs_mod.DOMAINS_KEY: rig, runs_mod.SHOW_KEY: dict(Runs=[dict(Model=k, Run=i)
+                                                                         for k, i in enumerate(ids(rig), 1)])}
+    check("section_runs from Show.Runs", runs_mod.section_runs(production) == ids(rig))
+    check("section_runs from ShowLines, each run once", runs_mod.section_runs(tower_table(towers)) == ids(towers))
+    alone = runs_mod.venue_checks(Ctx({"Production": production, "Towers": {}}))
+    check("venue_checks: Production alone passes, the towers' set unchecked",
+          all(ok for ok, _ in alone) and len(alone) == EXPECTED + 1, repr(alone))
+    full = runs_mod.venue_checks(Ctx({"Production": production, "Towers": tower_table(towers)}))
+    check("venue_checks: the rig and good towers pass", all(ok for ok, _ in full) and len(full) == EXPECTED + 2,
+          repr(full))
+    check("venue_checks: messages carry the venue prefix", all(m.startswith(runs_mod.VENUE_PREFIX) for _, m in full))
+    old = [dict(d, id="SkyGate.Line.G%02d" % k) for k, d in enumerate(towers, 1)]
+    stale = failing(runs_mod.venue_checks(Ctx({"Production": production, "Towers": tower_table(old)})))
+    check("venue_checks: the old tower ids fail the format and the agreed set", stale == [FORMAT, EXPECTED],
+          repr(stale))
+    shared = copy.deepcopy(towers)
+    shared[0]["id"] = rig[0]["id"]
+    clash = failing(runs_mod.venue_checks(Ctx({"Production": production, "Towers": tower_table(shared)})))
+    check("venue_checks: a run id in two sections fails uniqueness", UNIQUE in clash, repr(clash))
+
+
+def main():
+    check_ids()
+    check_validate()
+    check_sections()
+    print("DONE seoul_show_runs: %d failed; %d tower runs agreed" % (len(failures), len(runs_mod.tower_run_ids())))
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

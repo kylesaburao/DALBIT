@@ -1,7 +1,9 @@
 --!strict
--- ECLIPSE's crowd (phase 6e, README section on ECLIPSE): publishes the club's client values and runs the club's
--- NPCs, the pit's Dancers, the VIP floor's VipDancers and Hina, the DJ, in Workspace.DalbitCrowd (outside the
--- Building, so its snapshot is unchanged). Values come from Kit.ClubLife; geometry from Plan, never typed.
+-- The club crowds (phase 6e, README section on ECLIPSE; per show venue, brief 41 item 21): for each Kit.ShowVenues
+-- venue with crowd data, one crowd with its own state (ClubLifeVenues; today ECLIPSE's alone, every name and value
+-- as before). ECLIPSE's publishes the club's client values and runs the club's NPCs, the pit's Dancers, the VIP
+-- floor's VipDancers and Hina, the DJ, in Workspace.DalbitCrowd (outside the Building, so its snapshot is unchanged).
+-- Values come from Kit.ClubLife; geometry from Plan, never typed.
 --
 -- Client values: ReplicatedStorage.ClubLife (a Configuration) carries one attribute per Kit.ClubLife.Client entry
 -- (same name and value), the club's geometry in world space (ClubMin and ClubMax: the club box, Kit.clubBox, from the pit
@@ -43,8 +45,10 @@
 -- and its attributes made here when missing), every dancer dances: a sitter stands and walks to a free spot, a stint
 -- is held till the event ends, and nobody goes to sit; then the cycle resumes, each stint running on part-way through
 -- a new one. The event's extra dancers are the Life script's (by lift, as the club's
--- customers come), which writes their count, EventDancers, on the same folder; this script's dancers are a fixed cast at
--- every crowd level.
+-- customers come), which writes their count, EventDancers, on the same folder; while Kit.ShowVenues.eclipse.Crowd.Runner
+-- is on they are this script's instead, by ECLIPSE's crowd level (ClubLifeLevel: Off sends the fixed cast out, Low is
+-- the fixed cast, Night and Full add NightShare and all of the EventDancers by the lift front), and with it off this
+-- script's dancers are a fixed cast at every crowd level.
 --
 -- The B2B (brief 18 item 14; values Kit.ClubLife.B2B, the schedule ClubLife's B2B module): when the event starts, the
 -- two B2B DJs (ClubLooks.B2B) walk in from the service lift to the booth's waiting spots (trip, below), shoulder to
@@ -97,13 +101,19 @@
 --
 -- Bodies, animation and walking are the shared modules in ServerScriptService.DalbitNpcs (NpcBody, NpcWalk), given
 -- Kit.ClubLife's values; the pit spots are ClubSpots'; seats and pit spots are reserved in its Claims, which every NPC
--- script shares, so the house's NPCs and the dancers never head for the same one.
+-- script shares, so the house's NPCs and the dancers never head for the same one. A spot's Claims key carries its
+-- venue's id (ClubSpots.claimKey: "<venue>:Pit:<i>", "<venue>:Vip:<i>"), so two venues' spots never share a key.
 --
 -- The modules (ServerScriptService.DalbitClub; each one's header is its contract), this Script the wiring alone:
 --   ClubLifeNames      every name the modules use (pure)
 --   ClubLifeDeps       the modules required once, in their fixed order
---   ClubLifeState      the one shared state, owned by these modules
---   ClubLifeGeo        the club's geometry in world space, the dancing areas and the B2B route's points
+--   ClubLifeVenue      a venue's names, music lists and Claims keys, from its Kit.ShowVenues entry (pure)
+--   ClubLifeState      a venue's shared state, owned by these modules, handed to every call (S)
+--   ClubLifeGeo        a venue's geometry in world space, the dancing areas and the B2B route's points
+--   ClubLifeVenues     one state per venue with crowd data, each started in the order below; VenueStage any other
+--                      venue's crowd and DJs (VenueRun, VenueCrowd, VenueDjs, VenueSignals, VenueLooks)
+--   ClubLifeLevel      ECLIPSE's crowd level: the fixed cast in or out, and the extras' runner (ClubLifeExtras)
+--   ClubLifeExit       the lift front's way in and out; ClubLifeSight whether a player sees a spot
 --   ClubLifeRules      the decisions as pure functions (spots, the DJ's loop, a trip's wants and moves, the schedule)
 --   ClubLifeStint      a dancer's stint, one Tick at a time (pure)
 --   ClubLifeCast       the fixed cast's looks (pure)
@@ -117,31 +127,17 @@
 --   ClubLifeGuest      the guest set
 --   ClubLifeB2BLoop    the B2B's controller, the night clock and the stand-aside
 --   ClubLifeSpawn      the cast at start
--- Offline tests: studio/club/tests/clubliferules.luau, clublifestint.luau, clublifecast.luau.
+-- Offline tests: studio/club/tests/clubliferules.luau, clublifestint.luau, clublifecast.luau, clublifevenue.luau.
 --
--- Startup order: the modules required (waiting for each); the client values published and the crowd folder made
--- (ClubLifeSetup.publish); the floor raycast's exclusions (floorExclude); the event's folder, its change and its
--- signals (event); the teardown on this Script's Destroying; the wait for Workspace.Dalbit.Building.Lower.Eclipse
--- (findBuilding: the clients see the values before it); ClubDance (startDance); the drop listener (listenDrops); then
--- the cast (its looks drawn, Hina and the B2B's controller, the drop signal's loop, the pit's dancers, the VIP floor's).
+-- Startup order: the modules required (waiting for each); then per venue (ClubLifeVenues.start, each in its own
+-- thread): the client values published and the crowd folder made (ClubLifeSetup.publish); the floor raycast's
+-- exclusions (floorExclude); the event's folder, its change and its signals (event); the teardown on this Script's
+-- Destroying; the wait for the venue's seat zone (ECLIPSE's Workspace.Dalbit.Building.Lower.Eclipse; findBuilding: the
+-- clients see the values before it); ClubDance (startDance); the drop listener (listenDrops); then the cast (its looks
+-- drawn, Hina and the B2B's controller, the drop signal's loop, the pit's dancers, the VIP floor's).
 -- Mirror of studio/club/ClubLife.server.luau in the project folder.
 local DalbitClub = script.Parent
 require(DalbitClub.ClubLifeDeps)
-local S = require(DalbitClub.ClubLifeState)
-local Setup = require(DalbitClub.ClubLifeSetup)
-local Music = require(DalbitClub.ClubLifeMusic)
-local Spawn = require(DalbitClub.ClubLifeSpawn)
+local Venues = require(DalbitClub.ClubLifeVenues)
 
-Setup.publish(script)
-Setup.floorExclude()
-Setup.event()
-table.insert(S.connections, script.Destroying:Connect(Setup.teardown))
-Setup.findBuilding()
-Setup.startDance()
-Setup.listenDrops()
-
-local dancerLooks, hinaLook = Spawn.cast()
-Spawn.hina(hinaLook)
-task.spawn(Music.dropLoop)
-Spawn.dancers(dancerLooks)
-Spawn.vip()
+Venues.start(script)

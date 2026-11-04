@@ -251,7 +251,9 @@ test("the rail spots (Kit.ClubLife.GuestSet.Rail): one per rail member, behind t
 	end
 	local key = Kit.Celeb.GuestSet.railKey .. 1
 	eq(Kit.Celeb.GuestSet.railKey, G.RailKey, "the house claims the club's rail keys")
-	truthy(key ~= ClubSpots.vipKey(1) and key ~= ClubSpots.key(1), "the rail's Claims keys apart from the VIP inlay's and the pit's")
+	local venue = Kit.ClubLife.Venue
+	eq(key, ClubSpots.railKey(venue, 1), "the house's rail key is ClubSpots.railKey's for ECLIPSE")
+	truthy(key ~= ClubSpots.vipKey(venue, 1) and key ~= ClubSpots.key(venue, 1), "the rail's Claims keys apart from the VIP inlay's and the pit's")
 	for i, spot in Kit.Celeb.GuestSet.rail do
 		eq(spot.at, G.Rail[i], "the house's rail spot " .. i)
 		eq(spot.face, Kit.ClubLife.B2B.Deck, "spot " .. i .. " faces the deck")

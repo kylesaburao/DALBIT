@@ -1,0 +1,479 @@
+--!strict
+-- The lifts' banks at start (phase 5o; the tower banks, brief 42 answers 6, 10, 19, 26 and 49): the records Lifts runs
+-- (Bank, Car), the floors each bank serves and their lobbies, a bank's cars, Dispatch and call panels, and its landing
+-- leaves tagged for the clients. Lifts.start calls it once (Lifts' header has the contract); every bank's own values
+-- (its floors and levels, doors, numbers and home: LiftGeometry.Served) live on its record, none here.
+--   LiftBanks.moonFloors() -> (floors, lobbies)   Moonlight's live floors (Kit.Lifts.Floors whose lobby is built: a
+--       path under Workspace.Dalbit.Building, else under Workspace), lowest first, and their lobbies; none (warned) when
+--       Workspace.Dalbit.Building is missing
+--   LiftBanks.moonlight(specs, built, doors, shafts, service, states, now) -> { Bank }   Moonlight's banks
+--   LiftBanks.tagLandings(lobbies, doors, carOf, levels), LiftBanks.tagServiceLandings(lobbies, spec, car)
+--   LiftBanks.towers() -> { TowerRun }   the tower banks of Kit.Lifts.Towers and the Seoul plan's (SeoulBanks.read:
+--       none where no SeoulPlan is) that are valid (LiftTowers.check) and whose every lobby is in Workspace, each with
+--       its doors, shafts and floors; a bank or record left out warns why
+--   LiftBanks.tower(run, folder, states, now) -> Bank   a tower bank built (LiftBuild.tower), started and its landing
+--       leaves tagged
+-- ModuleScript at ServerScriptService.DalbitLifts.LiftBanks. Mirror of studio/lifts/LiftBanks.luau in the project
+-- folder.
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local N = require(ReplicatedStorage.DalbitLifts.LiftNames)
+-- Kit's type from its static path; the runtime require waits for it by name
+type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
+local Kit = require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.Kit)) :: KitApi
+local Dispatch = require("./Dispatch")
+local LiftBuild = require("./LiftBuild")
+local LiftGeometry = require("./LiftGeometry")
+local LiftParts = require("./LiftParts")
+local LiftRules = require("./LiftRules")
+local LiftTowers = require("./LiftTowers")
+local LiftTypes = require("./LiftTypes")
+local SeoulBanks = require("./SeoulBanks")
+
+local L = Kit.Lifts
+local ATTR = N.Attr
+
+local LiftBanks = {}
+
+type Door = LiftGeometry.Door
+type Served = LiftGeometry.Served
+-- a ride's arrival wait (Lifts' loadRide): its number, the players it waits on (player -> their character then), and
+-- whether it waits on the settle (settling, released at settleAt)
+export type Wait = { ride: number, players: { [Player]: Model }, settling: boolean, settleAt: number? }
+-- the ride's destination focus: the landing part added for each player (focus.players)
+export type Focus = { part: BasePart, players: { [Player]: boolean } }
+-- a call panel at a floor: its faceplate, its buttons by way and which are lit, and whether either is (Lit)
+export type Panel =
+	{ part: BasePart, buttons: { [number]: LiftBuild.Button }, lit: { [number]: boolean }, any: boolean }
+-- a bank: its name, its Dispatch (d), its cars, its panels (floor -> Panel), its live floors (lowest first), serves
+-- (floor -> true for those), levels (floor -> its level, for every z its runtime reads), served (its floors and look),
+-- tickets (arrive and a passenger depart choose among it), service (the service bank), halls (its Halls attributes as
+-- last set), opened (the service bank's BindableEvent: (floor) as its car's doors finish opening)
+export type Bank = {
+	name: string,
+	d: Dispatch.Dispatcher,
+	cars: { Car },
+	panels: { [string]: Panel },
+	floors: { string },
+	serves: { [string]: boolean },
+	levels: { [string]: number },
+	served: Served,
+	tickets: boolean,
+	service: boolean,
+	halls: { [string]: string? },
+	opened: BindableEvent?,
+}
+-- a car: LiftBuild's record's pieces, and its bank, doors (floor -> its landing door), shaft, state (its Cars.<car>
+-- Configuration), shown (the state attributes as last set), at (the floor it stands at), landing (floor -> its
+-- landing's leaves there), lit (its panel's buttons as last lit), fixtures (what LiftBuild built under its model),
+-- loads, arrival and focus (Lifts' loadRide), boarded (RideStart's players), npcs (the Scan's) and doorSince
+-- (Lifts.doorBlocks' memory)
+export type Car = {
+	name: string,
+	model: Model,
+	cab: BasePart,
+	hum: AudioPlayer,
+	chime: AudioPlayer,
+	buttons: LiftBuild.CarButtons,
+	doorways: { LiftBuild.Doorway },
+	slots: { LiftTypes.Slot },
+	bank: Bank,
+	doors: { [string]: Door },
+	shaft: LiftGeometry.Cab,
+	state: Configuration,
+	shown: { [string]: unknown },
+	at: string,
+	landing: { [string]: { BasePart } },
+	lit: { [LiftBuild.Button]: boolean },
+	fixtures: { [Instance]: boolean },
+	loads: number,
+	arrival: Wait?,
+	focus: Focus?,
+	boarded: { [Model]: CFrame }?,
+	npcs: boolean,
+	doorSince: { [Model]: number },
+}
+-- a car for bank: LiftBuild's record, its landing door on each floor and its shaft
+type CarSetup = { record: LiftBuild.CarRecord, doors: { [string]: Door }, shaft: LiftGeometry.Cab }
+-- a tower bank ready to start (LiftBanks.towers): its data, spec, floors and look, doors, shafts and lobbies
+export type TowerRun = {
+	tower: LiftTowers.Tower,
+	spec: LiftGeometry.BankSpec,
+	served: Served,
+	doors: { Door },
+	shafts: { LiftGeometry.Shaft },
+	lobbies: { [string]: Instance },
+}
+
+-- what separates the names in a dotted path (a lobby's)
+local PATH_DOT = "."
+-- an instance under root by a dotted path, or nil
+local function find(root: Instance, path: string): Instance?
+	local node: Instance? = root
+	for _, name in string.split(path, PATH_DOT) do
+		if node == nil then
+			return nil
+		end
+		node = node:FindFirstChild(name)
+	end
+	return node
+end
+
+function LiftBanks.moonFloors(): ({ string }, { [string]: Instance })
+	local lobbies: { [string]: Instance } = {}
+	local floors: { string } = {}
+	local dalbit = workspace:FindFirstChild(N.Inst.Dalbit)
+	local building = if dalbit ~= nil then dalbit:FindFirstChild(N.Inst.Building) else nil
+	if building == nil then
+		warn("LiftBanks: Workspace.Dalbit.Building is missing: Moonlight's lifts stay off")
+		return floors, lobbies
+	end
+	for key, f in L.Floors do
+		local lobby = if f.lobby ~= nil then find(building, f.lobby) or find(workspace, f.lobby) else nil
+		if lobby ~= nil then
+			lobbies[key] = lobby
+			table.insert(floors, key)
+		end
+	end
+	LiftRules.byLevel(floors, function(key: string): number
+		return L.Floors[key].z
+	end)
+	return floors, lobbies
+end
+
+-- a car's record for bank from its setup: its state Configuration (under states: Bank, Number, Floors), at its bank's
+-- home floor
+local function carRecord(setup: CarSetup, bank: Bank, states: Folder): Car
+	local built = setup.record
+	local state = Instance.new("Configuration")
+	state.Name = built.name
+	state:SetAttribute(ATTR.Bank, bank.name)
+	state:SetAttribute(ATTR.Number, bank.served.numbers[built.name])
+	state:SetAttribute(ATTR.Floors, table.concat(bank.floors, N.Separator))
+	state.Parent = states
+	-- what LiftBuild built under the car's model: anything else parented there later is cargo (Lifts' carriesCargo)
+	local fixtures: { [Instance]: boolean } = {}
+	for _, child in built.model:GetChildren() do
+		fixtures[child] = true
+	end
+	return {
+		name = built.name,
+		model = built.model,
+		cab = built.cab,
+		hum = built.hum,
+		chime = built.chime,
+		buttons = built.buttons,
+		doorways = built.doorways,
+		slots = built.slots,
+		bank = bank,
+		doors = setup.doors,
+		shaft = setup.shaft,
+		state = state,
+		shown = {},
+		at = bank.served.home,
+		landing = {},
+		lit = {},
+		fixtures = fixtures,
+		loads = 0,
+		arrival = nil,
+		focus = nil,
+		boarded = nil,
+		npcs = false,
+		doorSince = {},
+	}
+end
+
+-- The bank of spec on served's floors: its Dispatch (the ride times by served's counter numbers), its cars (setups,
+-- in spec's order) and its call panels (floor -> LiftBuild's), whose prompts make a player's hall call (now: the
+-- server clock Lifts hands its dispatches)
+local function bank(
+	spec: LiftGeometry.BankSpec,
+	setups: { CarSetup },
+	panels: { [string]: LiftParts.CallPanel },
+	served: Served,
+	states: Folder,
+	now: () -> number
+): Bank
+	local rideFloors: { [string]: { n: number } } = {}
+	for key, f in served.floors do
+		rideFloors[key] = { n = f.n }
+	end
+	local rideCfg = { Floors = rideFloors, NearFloors = L.NearFloors, RideNear = L.RideNear, RideFar = L.RideFar }
+	local cfg: Dispatch.Cfg = {
+		floors = spec.floors,
+		ride = function(from: string, to: string): number
+			return LiftGeometry.ride(rideCfg, from, to)
+		end,
+		dwell = L.Dwell,
+		doorTime = L.SlideTime,
+		reopenLimit = L.ReopenLimit,
+		strandTimeout = L.StrandTimeout,
+		arrivalLoadMax = L.ArrivalLoadMax,
+	}
+	local homes = {}
+	for _, name in spec.cars do
+		homes[name] = spec.home
+	end
+	local b: Bank = {
+		name = spec.name,
+		d = Dispatch.new(cfg, table.clone(spec.cars), homes),
+		cars = {},
+		panels = {},
+		floors = spec.floors,
+		serves = {},
+		levels = {},
+		served = served,
+		tickets = spec.tickets,
+		service = spec.service,
+		halls = {},
+		opened = nil,
+	}
+	for _, key in spec.floors do
+		b.serves[key] = true
+		b.levels[key] = served.floors[key].z
+	end
+	for k, setup in setups do
+		assert(setup.record.name == spec.cars[k], "LiftBanks: car " .. setup.record.name .. " is not its bank's")
+		table.insert(b.cars, carRecord(setup, b, states))
+	end
+	for _, floor in spec.floors do
+		local panel = panels[floor]
+		b.panels[floor] = { part = panel.part, buttons = panel.buttons, lit = {}, any = false }
+		-- a hall call its way, unless the player is a rider (no calls from inside a car)
+		for way, prompt in panel.prompts do
+			-- the prompt's: it ends with the prompt (a rebuild destroys the panels)
+			prompt.Triggered:Connect(function(player: Player)
+				if player:GetAttribute(L.PlayerAttribute) == nil then
+					Dispatch.hall(b.d, floor, way, now(), true) -- a player's call: it may take a reserved car
+				end
+			end)
+		end
+	end
+	return b
+end
+
+-- the same door on each of floors
+local function everyFloor(floors: { string }, door: Door): { [string]: Door }
+	local out: { [string]: Door } = {}
+	for _, key in floors do
+		out[key] = door
+	end
+	return out
+end
+
+-- Moonlight's banks (Lifts.banks' specs, on built: LiftBuild.build's): a passenger car's one door (doors[i],
+-- Lifts.doors) at every floor in its shaft (shafts[i]), the service car's door on each of its floors (service's), each
+-- bank's call panels
+function LiftBanks.moonlight(
+	specs: { LiftGeometry.BankSpec },
+	built: LiftBuild.Built,
+	doors: { Door },
+	shafts: { LiftGeometry.Shaft },
+	service: LiftBuild.ServiceBuild?,
+	states: Folder,
+	now: () -> number
+): { Bank }
+	local out: { Bank } = {}
+	for b, spec in specs do
+		local setups: { CarSetup } = {}
+		local panels: { [string]: LiftParts.CallPanel } = {}
+		local builtService = built.service
+		if spec.service then
+			-- the service bank is there only with its build
+			assert(service ~= nil and builtService ~= nil, "LiftBanks: the service bank has no service car built")
+			local svcDoors: { [string]: Door } = {}
+			for _, key in spec.floors do
+				svcDoors[key] = service.doors[key]
+				panels[key] = builtService.landings[key].panel
+			end
+			setups[1] = { record = builtService.car, doors = svcDoors, shaft = service.shaft }
+		else
+			for k, i in spec.doors do
+				setups[k] = { record = built.cars[i], doors = everyFloor(spec.floors, doors[i]), shaft = shafts[i] }
+			end
+			for _, key in spec.floors do
+				panels[key] = built.landings[key].panels[b]
+			end
+		end
+		local made = bank(spec, setups, panels, LiftParts.MOONLIGHT, states, now)
+		if spec.service then
+			made.opened = Instance.new("BindableEvent")
+		end
+		out[b] = made
+	end
+	return out
+end
+
+-- The landing leaves and their seam strips: each lobby's DoorName and Seam.name parts (lobbies: floor -> its lobby),
+-- each to the door of doors whose middle is nearest (carOf(i): door i's car), tagged for the clients, each sliding the
+-- half of the door its leaf shuts; the leaves collide while the doors are shut (the strips are decor). levels: floor
+-- -> its level. Only a bank's own lobbies and doors are passed, so a leaf goes to a car of its own bank.
+function LiftBanks.tagLandings(
+	lobbies: { [string]: Instance },
+	doors: { Door },
+	carOf: (number) -> Car,
+	levels: { [string]: number }
+)
+	local axis = Kit.world(0, 1, 0) - Kit.world(0, 0, 0)
+	for floor, lobby in lobbies do
+		local z = levels[floor]
+		for _, leaf in lobby:GetDescendants() do
+			local isLeaf = leaf.Name == L.DoorName
+			if (isLeaf or leaf.Name == L.Seam.name) and leaf:IsA(N.Class.BasePart) then
+				local part = leaf :: BasePart
+				local best, bestD = 1, math.huge
+				for i, door in doors do
+					local d = (part.Position - Kit.world(door.x :: number, door.mid, z)).Magnitude
+					if d < bestD then
+						best, bestD = i, d
+					end
+				end
+				local car, door = carOf(best), doors[best]
+				local leaves = car.landing[floor]
+				if leaves == nil then
+					leaves = {}
+					car.landing[floor] = leaves
+				end
+				if isLeaf then
+					table.insert(leaves, part)
+				end
+				part:SetAttribute(ATTR.LiftCar, car.name)
+				part:SetAttribute(ATTR.LiftFloor, floor)
+				part:SetAttribute(
+					ATTR.LiftSlide,
+					LiftBuild.slide(part, Kit.world(door.x :: number, door.mid, z), axis, (door.a1 - door.a0) / 2)
+				)
+				CollectionService:AddTag(part, L.LeafTag)
+			end
+		end
+	end
+end
+
+-- the service lift's landing leaves on each of its floors (car: its car): the Service.DoorName parts in the Doors model
+-- beside the floor's lobby (Core.floor's), tagged for the clients, rising with the car's gate (LiftBuild.rise) and
+-- colliding while the doors are shut
+function LiftBanks.tagServiceLandings(lobbies: { [string]: Instance }, spec: LiftGeometry.BankSpec, car: Car)
+	local rise = LiftBuild.rise(L.Service.DoorH)
+	for _, floor in spec.floors do
+		local parent = lobbies[floor].Parent
+		local doorsModel = if parent ~= nil then parent:FindFirstChild(N.Inst.Doors) else nil
+		local leaves: { BasePart } = {}
+		local found: { Instance } = if doorsModel ~= nil then doorsModel:GetChildren() else {}
+		for _, leaf in found do
+			if leaf.Name == L.Service.DoorName and leaf:IsA(N.Class.BasePart) then
+				local part = leaf :: BasePart
+				table.insert(leaves, part)
+				part:SetAttribute(ATTR.LiftCar, car.name)
+				part:SetAttribute(ATTR.LiftFloor, floor)
+				part:SetAttribute(ATTR.LiftSlide, rise)
+				CollectionService:AddTag(part, L.LeafTag)
+			end
+		end
+		if #leaves == 0 then
+			warn("LiftBanks: no " .. L.Service.DoorName .. " leaves beside the " .. floor .. " lobby")
+		end
+		car.landing[floor] = leaves
+	end
+end
+
+-- the names Moonlight's lifts hold, which no tower bank may take: its banks', its cars' and its floors' (every key
+-- Kit.Lifts.Floors has or names)
+local function moonTaken(): LiftTowers.Taken
+	local banks = table.clone(L.Banks)
+	table.insert(banks, L.Service.Bank)
+	local cars, floors = {}, { L.MAIN, L.LOWER, L.STREET, L.GARDEN }
+	for name in L.Numbers do
+		table.insert(cars, name)
+	end
+	for key in L.Floors do
+		table.insert(floors, key)
+	end
+	return LiftTowers.taken(banks, cars, floors)
+end
+
+-- Kit's values a tower is checked against (LiftTowers.CheckCfg)
+local function checkCfg(): LiftTowers.CheckCfg
+	return {
+		CarGap = L.CarGap,
+		CarFront = L.CarFront,
+		CarWall = L.CarWall,
+		CarH = L.CarH,
+		CallPanelW = L.CallPanel.w,
+		FrameW = Kit.Detail.LIFT_FRAME_W,
+	}
+end
+
+-- each tower floor's lobby (under Workspace, at once: the place's content is in at server start), or nil with a
+-- warning naming the first missing one: the bank then stays off
+local function towerLobbies(tower: LiftTowers.Tower): { [string]: Instance }?
+	local lobbies: { [string]: Instance } = {}
+	for key, f in tower.floors do
+		local lobby = find(workspace, f.lobby)
+		if lobby == nil then
+			warn("LiftBanks: tower bank " .. tower.id .. "'s lobby " .. f.lobby .. " is missing: the bank stays off")
+			return nil
+		end
+		lobbies[key] = lobby
+	end
+	return lobbies
+end
+
+function LiftBanks.towers(): { TowerRun }
+	local list: { LiftTowers.Tower } = table.clone(L.Towers)
+	local seoul, _, seoulProblems = SeoulBanks.read(Kit)
+	for _, problem in seoulProblems do
+		warn(problem)
+	end
+	table.move(seoul, 1, #seoul, #list + 1, list)
+	local valid, problems = LiftTowers.check(list, moonTaken(), checkCfg())
+	for _, problem in problems do
+		warn(problem .. " (the bank stays off)")
+	end
+	local out: { TowerRun } = {}
+	for _, tower in valid do
+		local lobbies = towerLobbies(tower)
+		if lobbies ~= nil then
+			local doors = LiftTowers.doors(tower)
+			table.insert(out, {
+				tower = tower,
+				spec = LiftTowers.spec(tower),
+				served = LiftTowers.served(tower, L),
+				doors = doors,
+				shafts = LiftTowers.shafts(tower, doors, L),
+				lobbies = lobbies,
+			})
+		end
+	end
+	return out
+end
+
+function LiftBanks.tower(run: TowerRun, folder: Instance, states: Folder, now: () -> number): Bank
+	local spec, tower = run.spec, run.tower
+	local built = LiftBuild.tower(folder, {
+		bank = spec.name,
+		cars = spec.cars,
+		doors = run.doors,
+		shafts = run.shafts,
+		floors = spec.floors,
+		served = run.served,
+		panel = LiftTowers.panelAt(tower, run.doors),
+		directory = tower.directory,
+	})
+	local setups: { CarSetup } = {}
+	for k, record in built.cars do
+		setups[k] = { record = record, doors = everyFloor(spec.floors, run.doors[k]), shaft = run.shafts[k] }
+	end
+	local panels: { [string]: LiftParts.CallPanel } = {}
+	for key, landing in built.landings do
+		panels[key] = landing.panel
+	end
+	local b = bank(spec, setups, panels, run.served, states, now)
+	LiftBanks.tagLandings(run.lobbies, run.doors, function(i: number): Car
+		return b.cars[i]
+	end, b.levels)
+	return b
+end
+
+return table.freeze(LiftBanks)
