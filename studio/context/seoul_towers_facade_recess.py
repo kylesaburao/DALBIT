@@ -16,10 +16,16 @@ API (plan studs; z above the street; s along a facet from its first vertex, dept
     plan_rect(envelope, grow=0) -> 4 plan corners; zrange(envelope) -> (z0, z1); levels(tower, z0, z1, step=None)
     keepout(envelope, top=None) -> {rect, steel, z0, z1}: the envelope grown by REACH all round (steel: its plan
         rectangle as it is; its top raised to top when given)
-    plan(tower, envelopes) -> plan or None: {key, members [{env, rect, z0, z1, depth, hits {k: (s0, s1)}}], rows
-        [{z0, z1, profile}], held (0-based facets), window {facets (1-based), z0, z1}}. A profile is
-        {k: [(a, b, depth)]}: facet k's pieces in order from vertex k to vertex k + 1 (a or b None at a vertex), each
-        piece's outline that depth in from the loft's
+    plan(tower, envelopes, band=()) -> plan or None: {key, members [{env, rect, z0, z1, depth, hits {k: (s0, s1)}}],
+        rows [{z0, z1, profile}], held (0-based facets), window {facets (1-based), z0, z1}}, each member's z1 its head
+        over the roof's spring band (band: the tower's seoul_towers_roof_seat.roof_bands entry, [(plan rect, z0, z1)]).
+        A profile is {k: [(a, b, depth)]}: facet k's pieces in order from vertex k to vertex k + 1 (a or b None at a
+        vertex), each piece's outline that depth in from the loft's
+    plans(ctx, towers, envelopes=None, roof=None) -> {towerKey: plan}: the towers' plans on s3's rig (envelopes when
+        given) with the roof's spring bands (seoul_towers_roof_seat.roof_bands, roof its stand-in when given): every
+        caller with a ctx reads the plans here, so the fill, the roof seat and the checks share one soffit
+    band_meets(rect, z0, z1, element) -> bool; roof_head(tower, rect, z0, z1, band) -> z1 raised over the band
+    depth_at(profile, k, s) -> facet k's depth at s
     outline(tower, profile, z) -> (points, edges): the stepped outline at z (CCW), edges[i] = (k, depth, or None for a
         step across the facet) of the edge from points[i] to points[i + 1]
     profile_at(plan, z) -> profile: the plan's row profile at z ({} outside its window, or plan None)
@@ -32,7 +38,7 @@ API (plan studs; z above the street; s along a facet from its first vertex, dept
         to its row's heights), the tower's clear bands [{z0, z1}] kept as the rule keeps them; the writer's `models`
         and `left` (mullions, people and seat-cut panels left out, degenerate glass triangles)
     add(ctx, rows, towers, envelopes=None, roof=None, bands=None) -> {FacadeWindows: {towerKey: [window]}} (nothing
-        without a recess): each recess filled with the roof seat's cuts that fall in it (seoul_towers_roof_seat.
+        without a recess): each recess (plans) filled with the roof seat's cuts that fall in it (seoul_towers_roof_seat.
         recess_seats, roof its stand-in when given); bands {towerKey: [{z0, z1}]}, the clear bands the modules before it
         gave (seoul_towers.BANDS_PARAM)
     checks(ctx, tables) -> [(passed, message)]: seoul_towers_facade_recess_checks' (its check_recess and rule_hits);
@@ -55,6 +61,12 @@ The recess (s4's decisions within answers 117 and 118)
   and the fin's mitred half width) runs on to the vertex. Pieces of several members take the greatest depth. The
   window's rows are cut at every keep-out's z0 and z1; its z0 is the lowest keep-out's (at least the lobby band's top;
   the band below is the lobby's, so a recess from it is open below), its z1 the highest.
+- The roof's spring band (b1: SKY GATE's spine shoe on beam 002 and the lit slot reach above its recess head): where a
+  band element (a shoe's box or the slot's band along a run of the roof edge, seoul_towers_roof_seat.roof_bands)
+  overlaps a keep-out's plan and reaches its heights or within RECESS_ROOF_GAP over its head, the keep-out's head
+  rises to RECESS_ROOF_GAP over the element's top (REACH: the band is kept out as the steel is), again for each raised
+  head, at most the loft's top; so the step's head and the fill above it clear the roof. The plans follow the roof:
+  without seoul_roof there is no band.
 - The window holds every facet with a recessed piece, and the facet beyond any piece that runs to a vertex.
 - The fill, on every held facet within the window, is the rule's on the stepped outline: glass (two triangles a piece
   between rings and row edges, glassT on the solid side of glassIn), a facet edge member at every point between two
@@ -81,7 +93,8 @@ The recess (s4's decisions within answers 117 and 118)
 Check (checks): no part of the fill, and no part of the rule outside the windows (its shell from SLAB_OUT outside the
 outline to DEEP, sampled every Z_STEP), comes within CLEAR of an exposed member's envelope above the lobby band; no
 other part of the section does (listed by Meta) but the intended penetrations (seoul_towers_facade_recess_checks); every
-window stays on the facade, and the fill keeps the tower's clear bands as the rule does (band_misses).
+window stays on the facade, and the fill keeps the tower's clear bands as the rule does (band_misses);
+wherever the roof's spring band meets a recess, the recess still steps in RECESS_ROOF_GAP over the band's top.
 """
 import functools
 import importlib
@@ -143,6 +156,8 @@ TOUCH_TOL = SET        # the checks: parts meeting by less than this touch (the 
 SLOT_RECESS = GLASS_T  # the roof seat's slot glass a glass thickness behind the facade's (seoul_towers_roof_fill's)
 COLUMN_HEAD = True     # b3 (s3's head block on the portal columns, seoul-s3-rig): an exposed column reaches at least
                        # its tower's exposed beams' top
+RECESS_ROOF_GAP = REACH   # b1 (SKY GATE's spine and slot cut its recess head): a member's head stands this far over
+                          # the roof's spring band where the band meets its keep-out, as it stands over the steel
 SAT_EPS = G.SAT_EPS
 
 
@@ -303,7 +318,25 @@ def _snap(tower, k, lo, hi, zs):
     return (None if lo <= start else lo), (None if hi >= end else hi)
 
 
-def _members(tower, envelopes):
+def band_meets(rect, z0, z1, element):
+    """A spring band element (plan rect, z0, z1) meets a keep-out (rect, heights z0..z1): their plans overlap and the
+    element reaches the keep-out's heights or its head's RECESS_ROOF_GAP."""
+    erect, e0, e1 = element
+    return e0 < z1 + RECESS_ROOF_GAP and e1 > z0 and G.overlap(erect, rect, 0.0)
+
+
+def roof_head(tower, rect, z0, z1, band):
+    """The keep-out's head over the roof's spring band: z1 raised to RECESS_ROOF_GAP over every band element meeting
+    it (band_meets, again at each raised head), at most the loft's top."""
+    while True:
+        tops = [e[2] + RECESS_ROOF_GAP for e in band if band_meets(rect, z0, z1, e)]
+        head = min(max(tops), tower["top"]) if tops else z1
+        if head <= z1:
+            return z1
+        z1 = head
+
+
+def _members(tower, envelopes, band=()):
     out = []
     for env, top in exposed(tower, envelopes):
         ko = keepout(env, top)
@@ -311,9 +344,10 @@ def _members(tower, envelopes):
         if not hits:
             continue
         span = _span(tower, ko)
-        zs = levels(tower, span[0], span[1])
+        z1 = roof_head(tower, ko["rect"], span[0], span[1], band)
+        zs = levels(tower, span[0], z1)
         depth = max(h[2] for h in hits.values())
-        out.append(dict(env=env, rect=ko["rect"], z0=span[0], z1=span[1], depth=depth,
+        out.append(dict(env=env, rect=ko["rect"], z0=span[0], z1=z1, depth=depth,
                         hits={k: _snap(tower, k, h[0], h[1], zs) for k, h in hits.items()}))
     return out
 
@@ -337,8 +371,8 @@ def _profile(pieces):
     return out
 
 
-def plan(tower, envelopes):
-    members = _members(tower, envelopes)
+def plan(tower, envelopes, band=()):
+    members = _members(tower, envelopes, band)
     if not members:
         return None
     n = tower["sides"]
@@ -449,10 +483,15 @@ class _Shape:
         return k in self.held and (not self.front_only or d == 0)
 
     def depth_at(self, k, s):
-        for a, b, d in self.profile.get(k, PLAIN):
-            if (a is None or a <= s) and (b is None or s <= b):
-                return d
-        return 0.0
+        return depth_at(self.profile, k, s)
+
+
+def depth_at(profile, k, s):
+    """Facet k's depth in the profile at s along it (0 where it keeps the loft's outline)."""
+    for a, b, d in profile.get(k, PLAIN):
+        if (a is None or a <= s) and (b is None or s <= b):
+            return d
+    return 0.0
 
 
 # ---------------------------------------------------------------------------------------------------- the writer
@@ -904,16 +943,22 @@ def fill(rows, tower, p, seat=None, bands=()):
     return w
 
 
-def add(ctx, rows, towers, envelopes=None, roof=None, bands=None):
+def plans(ctx, towers, envelopes=None, roof=None):
+    import seoul_towers_roof_seat as RS   # lazily: it imports this module at its top level
     envelopes = rig_envelopes(ctx) if envelopes is None else envelopes
-    plans = {t["key"]: p for t in towers if (p := plan(t, envelopes)) is not None}
-    if not plans:
+    bands = RS.roof_bands(ctx, roof)
+    return {t["key"]: p for t in towers if (p := plan(t, envelopes, bands.get(t["key"], ()))) is not None}
+
+
+def add(ctx, rows, towers, envelopes=None, roof=None, bands=None):
+    by_key = plans(ctx, towers, envelopes, roof)
+    if not by_key:
         return {}
     import seoul_towers_roof_seat as RS   # lazily: it imports this module at its top level
-    seats = RS.recess_seats(ctx, towers, plans, roof)
+    seats = RS.recess_seats(ctx, towers, by_key, roof)
     windows = {}
     for tower in towers:
-        p = plans.get(tower["key"])
+        p = by_key.get(tower["key"])
         if p is None:
             continue
         fill(rows, tower, p, seats.get(tower["key"]), [] if bands is None else bands.get(tower["key"], []))
