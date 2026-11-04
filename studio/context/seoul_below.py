@@ -42,8 +42,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
-    CHOICES, DOOR_H, S1_PLATE_CUT, grow, heading, rect_poly,
+    CHOICES, DOOR_H, S1_PLATE_CUT, grow, heading, rect_poly, DOCK_PASSAGE, RAMP_HEAD, RAMP_HEAD_KEY,
 )
+from seoul_below_yard import HEAD_DOOR  # noqa: E402
 from seoul_below_routes import (  # noqa: E402
     straight_head,
 )
@@ -55,6 +56,7 @@ from seoul_below_layout import (  # noqa: E402
 )
 
 OWNER_S4 = "s4"    # a head in a tower lobby's floor (over its raft slot): s4's, no plate opening
+OPENING_KEYS = ("x0", "y0", "x1", "y1", "name")   # a plate opening's fields in the Below table (the Luau's rows)
 
 
 def _fitout():
@@ -161,7 +163,8 @@ def stadium_heads(ctx):
 def plate_openings(ctx):
     """Everything of mine piercing the district plate outside s1's cut under the stadium: each head (with my walls
     round it) that isn't wholly inside S1_PLATE_CUT and isn't one s4 takes in its tower lobby's floor, as a plan
-    rect {x0, y0, x1, y1, name}. Reads no section table, so district_plan.py can call it before the sections run."""
+    rect {x0, y0, x1, y1, name}; a head with a door (the yard stair's) adds door, and the truck ramp's adds head {x,
+    y}. Reads no section table, so district_plan.py can call it before the sections run."""
     L = layout(ctx)
     E = Exporter(ctx)
     x0, y0, x1, y1 = S1_PLATE_CUT
@@ -171,6 +174,11 @@ def plate_openings(ctx):
             continue
         r = E.aabb(h["poly"] if h.get("walls_in") else grow(h["poly"], L.RWT), h["name"])
         if not (r["x0"] >= x0 and r["x1"] <= x1 and r["y0"] >= y0 and r["y1"] <= y1):
+            if h.get(HEAD_DOOR) is not None:
+                r[HEAD_DOOR] = h[HEAD_DOOR]
+            if h["name"] == RAMP_HEAD and L.dock is not None:
+                x, y = E.p(L.dock["ramp"]["a"])
+                r[RAMP_HEAD_KEY] = dict(x=x, y=y)
             out.append(r)
     return out
 
@@ -208,6 +216,7 @@ def layout_table(ctx):
     rooms = {r["name"]: room_record(E, L, r) for r in L.rooms}
     vest = {rz["vestibule"]["name"] for rz in L.risers}
     hall = L.dock["hall"]["name"] if L.dock is not None else None
+    passage = L.dock[DOCK_PASSAGE]["name"] if L.dock is not None and DOCK_PASSAGE in L.dock else None
     sh = stadium_heads(ctx)
     heads = [dict(name=h["name"], owner="s2", points=h["poly"], z=L.O["concourse_top"])
              for h in sh["concourse"] + [sh["arrival"]]]
@@ -216,13 +225,13 @@ def layout_table(ctx):
     for h in L.heads:
         if h["owner"] != "s2":
             heads.append(dict(name=h["name"], owner=h["owner"], points=E.poly(h["poly"]), z=h["z"]))
-    plate = plate_openings(ctx)
+    plate = [{k: o[k] for k in OPENING_KEYS} for o in plate_openings(ctx)]   # one record shape in the Luau
     f = L.O["perim"]
     table = dict(
         Choices=dict(CHOICES),
         Levels={k: v for k, v in L.H.items()},
         Pit=ring_record(E, L.pit), Hub=ring_record(E, L.hub),
-        Rooms=[rooms[r["name"]] for r in L.rooms if r["name"] not in vest and r["name"] != hall],
+        Rooms=[rooms[r["name"]] for r in L.rooms if r["name"] not in vest and r["name"] not in (hall, passage)],
         Corridors=[corridor_record(E, L, c) for c in L.corridors],
         Galleries=[dict(key=k, name=g["name"], axis=E.y(g["axis"]), level2=L.l2[k]["name"] if k in L.l2 else "",
                         tower=g.get("tower", "")) for k, g in L.gallery.items()],
@@ -264,6 +273,8 @@ def layout_table(ctx):
                              ramp=dict(a=E.p(d["ramp"]["a"]), b=E.p(d["ramp"]["b"]), width=d["ramp"]["width"],
                                        z_top=d["ramp"]["z_top"], z_bottom=d["ramp"]["z_bottom"],
                                        drain_w=d["ramp"]["drain_w"]))
+        if passage is not None:
+            table["Dock"][DOCK_PASSAGE] = rooms[passage]
     for b in table.get("Dock", {}).get("bays", []):
         b.pop("w", None)
         b.pop("d", None)
