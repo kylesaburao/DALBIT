@@ -130,7 +130,8 @@ OAK_FLAGS = rows.FLAG_STRUCTURAL
 TRIM_FLAGS = rows.FLAG_DECOR
 EPS = 1e-9
 META_SOURCE, META_COMPONENT = "source_id", "component"   # RowReader.meta's keys
-META_FIELD, MODEL_FIELD = 11, 13                          # a decoded Parts row's meta and model columns
+META_FIELD = rows.FIELDS[rows.KEY_PARTS].index("meta")     # a decoded Parts row's meta and model columns
+MODEL_FIELD = rows.FIELDS[rows.KEY_PARTS].index("model")
 CURVE_CHECK_SAMPLES = 4   # points checked against the record inside each bay, besides its ends
 
 
