@@ -7,7 +7,7 @@ through ctx (seoul_plan.py's docstring lists it); no world coordinates here. Row
 seoul_rows.RowWriter, docs/detail-notes/seoul/rows.md); the towers' geometry helpers are seoul_towers_rows.py.
 
 API (for the towers' modules: seoul_towers_frame, seoul_towers_lobby, seoul_towers_crown, seoul_towers_sky,
-seoul_towers_lines, seoul_towers_roof_seat)
+seoul_towers_lines, seoul_towers_facade_recess, seoul_towers_roof_seat)
     FLOOR, LOBBY_TOP           the house floor step (context_plan OWN_TOWER_FLOOR) and the lobby's top
                                (OWN lobby_floors floors over the street), studs
     tower_records(ctx, rows=None, sources=None) -> [record]: per tower, in TOWERS order, {key, letter, nameKo,
@@ -134,7 +134,7 @@ from seoul_towers_gallery import (  # noqa: E402,F401
     gallery_wall, guard_spec, jamb_rects)
 
 MODULES = ("seoul_towers_frame", "seoul_towers_lobby", "seoul_towers_crown",   # the towers' modules, run in this order
-           "seoul_towers_sky", "seoul_towers_lines", "seoul_towers_roof_seat")
+           "seoul_towers_sky", "seoul_towers_lines", "seoul_towers_facade_recess", "seoul_towers_roof_seat")
 SKIP_NOTE = "NOTE %s: iteration 2: built by its v2 module, skipped here: %s"   # archive_towers' line: stem, keys
 CLEAR_BANDS = "ClearBands"                                                   # a module's clear bands table key
 FACADE_WINDOWS = "FacadeWindows"   # a module's facade windows table key ({towerKey: [window]}, the rule's "Windows")
