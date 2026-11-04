@@ -753,6 +753,40 @@ def test_edge_hit():
           "concave: the notch is the upper side")
 
 
+@helper("lower_spans")
+def test_lower_spans():
+    ls = geom.lower_spans
+    west, east = ((0.0, -6.0), (4.0, -6.0)), ((6.0, -6.0), (10.0, -6.0))   # under SQ's lower side y 0
+    check(ls(SQ, [west, east], 1.0) == [(0, 4), (6, 10)], "two walks under the square, 2 apart: gap 1 keeps both")
+    check(ls(SQ, [west, east], 2.0) == [(0, 10)], "gap 2: 6 lies within 2 of 4, merged")
+    check(ls(SQ, [east, west], 1.0) == [(0, 4), (6, 10)], "west to east whatever the order given")
+    check(ls(SQ, [((4.0, -6.0), (0.0, -6.0))], 0.0) == [(0, 4)], "a segment drawn east to west: (lo, hi)")
+    check(ls(SQ, [((0.0, -6.0), (6.0, -6.0)), ((4.0, -6.0), (10.0, -6.0))], 0.0) == [(0, 10)], "overlapping: merged")
+    check(ls(SQ, [((0.0, -6.0), (10.0, -6.0)), ((2.0, -6.0), (4.0, -6.0))], 0.0) == [(0, 10)],
+          "one inside another: the outer one")
+    check(ls(SQ, [((0.0, 16.0), (10.0, 16.0))], 1.0) == [], "a walk over the upper side (midpoint y 16 > 0): none")
+    check(ls(SQ, [((2.0, 0.0), (8.0, 0.0))], 1.0) == [], "a midpoint on the lower side (y 0, not south of it): none")
+    check(ls(SQ, [((12.0, -6.0), (18.0, -6.0))], 1.0) == [], "a midpoint beside the square (x 15, no edge_hit): none")
+    # NOTCHED's lower side is y 0 all along; the notch reaches down to (10, 8) from above
+    check(ls(NOTCHED, [((8.0, 12.0), (12.0, 12.0)), ((5.0, -3.0), (15.0, -3.0))], 0.0) == [(5, 15)],
+          "concave: one in the notch (over the lower side) is left out, one under the footprint kept")
+    check(ls(SQ, [], 1.0) == [], "no segments")
+
+
+@helper("nearest_in")
+def test_nearest_in():
+    ni = geom.nearest_in
+    # x 40, inset 2: (0, 10) gives 8 (32 off), (50, 60) gives 52 (12 off)
+    check(ni([(0.0, 10.0), (50.0, 60.0)], 40.0, 2.0) == 52.0, "the nearer span, x moved to its inset end")
+    check(ni([(0.0, 10.0)], 5.0, 1.0) == 5.0, "x inside a span's inset: x itself")
+    check(ni([(0.0, 10.0)], -5.0, 1.0) == 1.0 and ni([(0.0, 10.0)], 15.0, 1.0) == 9.0, "x west, east: the inset ends")
+    check(ni([(0.0, 4.0)], 10.0, 2.0) == 2.0, "a span exactly twice the inset: its middle")
+    check(ni([(0.0, 3.0)], 1.0, 2.0) is None, "a span shorter than twice the inset: None")
+    check(ni([(0.0, 3.0), (20.0, 30.0)], 1.0, 2.0) == 22.0, "a short span skipped for a longer one further off")
+    check(ni([(0.0, 10.0), (20.0, 30.0)], 15.0, 0.0) == 10.0, "a tie (5 off each way): the first span")
+    check(ni([], 5.0, 1.0) is None, "no spans: None")
+
+
 @helper("Index")
 def test_index():
     rects = [(0.0, 0.0, 1.0, 1.0, 0.0), (10.0, 0.0, 1.0, 1.0, 0.0), (5.0, 5.0, 0.5, 0.5, 45.0),
