@@ -12,8 +12,9 @@ inscribed 60-gons with its outer vertices on r + t/2, a threshold wedge at the o
 hub's roof, ceiling and sump cover, nothing but the top treads over a well's head, and part counts per model; it
 prints the parts and lights per stair. A second build, a spiral with no well arriving through the deck (its head the
 deck's underside, its last step a single riser of no run onto the deck top and a landing there, as
-seoul_below_routes lays the stage spiral out), checks that no landing is built at the deck top and that nothing of it
-stands over the deck top. Exits nonzero on a failure. Run from the repo root:
+seoul_below_routes lays the stage spiral out), checks that no landing is built at the deck top, that nothing of it
+stands over the deck top and that the flight guards and cap rails clipped at its head stay at or under it. Exits
+nonzero on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_below_stair_test.py
 """
 import math
@@ -525,6 +526,12 @@ check("no landing built on the deck top (the deck is the upper floor)", not slab
 over = [(i + 1, r[0], fin(r), round(max(p[2] for p in sr.corners(r)), 2)) for i, r in enumerate(rows2)
         if max(p[2] for p in sr.corners(r)) > DECK_TOP + TOL]
 check("nothing of the deck spiral over the deck top (guards, rails, plates)", not over, over[:6])
+# the flight guards clipped at the head: the sloped cap rail's plumb end (CAP_RAIL_H / cos tall) stays under it
+RD2 = sr.reader(w2.tables())
+clip = [(i + 1, r[0], round(max(p[2] for p in sr.corners(r)), 3)) for i, r in enumerate(rows2)
+        if RD2.meta(r[P["meta"]])["component"] in ("guard", "caprail")
+        and max(p[2] for p in sr.corners(r)) > DECK_UNDER + TOL]
+check("every clipped guard and cap rail at or under its head", not clip, clip[:6])
 
 ok = all(results)
 print("seoul_below_stair: %s (%d checks)" % ("PASS" if ok else "FAIL", len(results)))
