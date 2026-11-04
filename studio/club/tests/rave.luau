@@ -3617,7 +3617,7 @@ test("room vip: each tile takes its Build number's level by position, its childr
 		bus.vip = levels
 	end, { tiles = { 3, 1 } }), RIG_AT .. "VipDance%.DanceTile%.Transparency$")
 	local f = BUS_ON + 30
-	truthy(#steady[f] == 2, "two tiles written at frame " .. f)
+	truthy(steady[f] ~= nil and #steady[f] == 2, "two tiles written at frame " .. f)
 	truthy(steady[f][1] == fmt(DIM * (1 - levels[3])), "child 1 (the Build's tile 3): " .. steady[f][1])
 	truthy(steady[f][2] == fmt(DIM * (1 - levels[1])), "child 2 (the Build's tile 1): " .. steady[f][2])
 end)
