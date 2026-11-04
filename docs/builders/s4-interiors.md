@@ -46,29 +46,38 @@ The inside and feet of 바늘 NEEDLE, 바람 GUST and 하늘문 SKY GATE in iter
   is generated before Below.
 - design_lobby(ctx, name) -> {lobby, z} (s4-heads 993b8960) is b1's one entry for the concourse slab cut.
 
-## Branches and shas
-- s4-lobby b55e47ed: the v2 lobby (`--only seoul --only lifts` 42/0, `seoul_plan.py --check` ALL PASS).
-- s4-sky 437bb616: the sky floors for NEEDLE and GUST (46/0, --check ALL PASS).
-- In flight from b3's implementers, mine once b3 sends each sha:
-  - s4-pod (worktree ../k-bbq-roblox-seoul-s4-pod, from 437bb616): SKY GATE's pod (s4.md item 2: the core-offset
-    recursion, the door from the lift hall to the pod through the crown's far face) and its fit-out.
-  - s4-terrace (../k-bbq-roblox-seoul-s4-terrace, from b55e47ed): the terrace step plus the ring foot band fix (SET
-    short of each end run, symmetric, with a check; b1 measured 0.018 at NEEDLE's enter end).
-  - s4-collar (../k-bbq-roblox-seoul-s4-collar, from b55e47ed): collars(ctx), the steel collar plates.
-- b3's integration: s4-v2int (trial 3 58ec4dce + s4-lobby + s4-sky, then the slide d3d1949a, the frame split, README
-  33.4). bda9275e is merges only, not settled; b3 sends the settled sha and new interior branches base on it.
+## Live
+- MOONLIGHT from main aebe847b (b5's one delivery with the roof, answer 141); towers 64,563 parts. The interiors in it
+  come through s4-towers 9a2cd074 (docs/builders/s4.md "The final line").
+
+## Branches and shas (all pushed)
+- s4-lobbyfix fecc0541: the slid placement's lobby fixes: column_holes() cut round every rig column envelope and
+  foot (COLUMN_GAP, Kit JOINT) in each lobby slab, the ring layer split at the end line's bisectors (outside_pieces),
+  site_obstacles standalone, check_rig.
+- s4-heads 993b8960: tests pinning the lobby floor's single source; design_lobby(ctx, name) for b1's slab cut.
+- s4-heads2 7f1da1e3: the below-street heads (answer 100): below_heads/below_heads_named, the BelowHeads table, the
+  floor holes, the stair guards (open on the arrival edge, where the floor meets the top nosing), the service shaft
+  enclosure floor_top to ZC with leaves named from Kit.Lifts.Service.DoorName (8 x 10) in Towers.<Key>.Lobby.Heads,
+  the landing keep-clear, check_heads. The Arrivals rect is now the rect round the heads.
+- s4-skysplit 77715280: seoul_towers_sky.py as a facade over values, geom, pod, floor, shell, bar, lounge
+  (byte-identical output).
+- s4-pod 8af74f19: SKY GATE's pod: the core offset derived from the crown (32.1 north at every level), the far-face
+  door (CLEAR_PRIMARY x DOOR_H), the pod's sky floor (599 parts, 20 Seats: 8 stools, 8 sofa, 4 bench; 9 telescopes;
+  2 sofa groups and 2 benches, the director's call).
+- s4-terrace aba6c9bd: the terrace step (answers 96-98, 104-107, 117): bands 1/4/12/6/1 (walk split accepted by the
+  director: planter 3 behind a 1-stud margin, clear walk 13.6), trees every 35, 6 benches (12 Seats), bollards, beds,
+  the two-flight stair, the terrace hall with the Lifts row Terrace (3층 테라스 TERRACE), the Terraces row's door and
+  holes, seoul_towers_terrace_plan.door(ctx, tower) for the facade's cut, the ring foot band fix, rig keep-outs.
+- s4i-fold 895d5b99: s4-pod + s4-heads2. All of the above are in s4-towers 9a2cd074.
+- Unused: s4-heads3 (7f1da1e3, the cancelled shaft move), s4i-tp4 da213637 (the dropped TestPlace4 candidate),
+  s4-collar (superseded by the roof).
 
 ## Places
-- TestPlace4 (132261704591630, Rojo 34876): checkout ../k-bbq-roblox-testplace4 detached at 32861523 (s3's old trial
-  line, Stadium and Production). A candidate descends from 32861523 (a real merge), DR-empty, no project.json change;
-  the director checks and moves it. Built from a fresh clone with Build5o.settings(), towers and what the interiors
-  need only, nothing saved.
+- TestPlace4 (132261704591630, Rojo 34876): checkout detached at da213637 (bda9275e + 32861523); nothing built, not
+  saved. The interiors' Play run went into b5's combined playtest (delivery mode).
 
-## Open items
-1. Settle the pod, terrace and collar branches; rerun the lobby checks (rig clearances, neck end walls, foot band) on
-   the settled v2int, since the slid towers move the lobbies.
-2. Split seoul_towers_sky.py (919 lines) after the pod lands.
-3. Open the lobby floor over Below.Heads (owner s4) once b2's final values land.
-4. A TestPlace4 candidate with the interiors for one Sonnet playtest: each lobby, the terrace stairs, the sky floors'
-   seats.
-5. Send each branch to b3 to fold into the integration and the seoul merge.
+## Open items (pass two)
+1. seoul_towers_lobby_test: "NEEDLE's slot doesn't meet its raft" (b2's fitted raft slots against the heads).
+2. GUST's facade against GLASS_CLEAR at z 40-60 on the terrace storey is unmeasured.
+3. Below's call panel at the service lift's LOBBY stop: none built; b2 says if the lifts runtime needs one.
+4. The rest of the towers' pass-two list is in docs/builders/s4.md "Pass two".
