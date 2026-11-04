@@ -1,7 +1,7 @@
 --!strict
 -- Offline tests for the STAFF panel's layout and states (the pure module studio/sky/client/PanelLayout.luau): the
 -- content width in the fixed panel, the scrolling list's geometry, the sections' order, the action rows two to a row,
--- the MUSIC zones' rows and headings, a list box's current row kept in view, VISIT's rows, RANDOM and heading, DRONES' START or STOP and BANNER's time left.
+-- the MUSIC zones' rows and headings, the MUSIC sections and the show venues' CROWD rows in order, a list box's current row kept in view, VISIT's rows, RANDOM and heading, DRONES' START or STOP and BANNER's time left.
 -- The widths, keys and words are the tests' own.
 -- Run from the repo root:
 --     luau studio/sky/tests/panellayout.luau
@@ -229,6 +229,38 @@ test("banner: shown over fade, hold and fade from its send, nil before any or af
 	eq(PanelLayout.bannerLeft(100, 101, 8, 1), 9, "a second in")
 	eq(PanelLayout.bannerLeft(100, 110, 8, 1), nil, "gone")
 	eq(PanelLayout.bannerLeft("x", 101, 8, 1), nil, "not a time")
+end)
+
+-- the slots as one key: a zone by its name, a venue's row as "#<index>", one placed after no zone of its own with "!"
+local function slotKey(slots: { PanelLayout.MusicSlot }): string
+	local parts: { string } = {}
+	for _, slot in slots do
+		if slot.zone ~= nil then
+			table.insert(parts, slot.zone)
+		else
+			table.insert(parts, "#" .. tostring(slot.venue) .. (if slot.placed then "" else "!"))
+		end
+	end
+	return table.concat(parts, ",")
+end
+
+test("music slots: each venue's CROWD row right after its zone's MUSIC section", function()
+	local slots = PanelLayout.musicSlots({ "Hall", "Club", "Arena" }, { "Club", "Arena" })
+	eq(slotKey(slots), "Hall,Club,#1,Arena,#2", "each row after its own zone")
+	local first = PanelLayout.musicSlots({ "Arena", "Club" }, { "Club", "Arena" })
+	eq(slotKey(first), "Arena,#2,Club,#1", "in the zones' order, whatever the venues' order")
+end)
+
+test("music slots: a venue whose zone has no MUSIC section stands after the last one, marked", function()
+	local slots = PanelLayout.musicSlots({ "Hall", "Club" }, { "Club", "Arena" })
+	eq(slotKey(slots), "Hall,Club,#1,#2!", "the zone absent: after the last section")
+	eq(slotKey(PanelLayout.musicSlots({ "Hall" }, {})), "Hall", "no venues: the MUSIC sections alone")
+end)
+
+test("music slots: the panel's sections' order is unchanged, the restaurant's CROWD after MUSIC", function()
+	local S, order = PanelLayout.Section, PanelLayout.ORDER
+	eq(table.find(order, S.Crowd), table.find(order, S.Music) :: number + 1, "CROWD right after the MUSIC sections")
+	eq(#order, 9, "nine sections, none added for the venues' rows (they stand inside MUSIC)")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

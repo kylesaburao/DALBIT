@@ -108,7 +108,7 @@ end
 test("the plan values the points are worked from", function()
 	-- INT_X 144, INT_WALL 2 (the club's and UMBRA's west face x 146), PORTAL_X1 200, PLATE 240, PARTITION_Y 80,
 	-- PARTITION_T 2 (UMBRA to y 82), Z_LOWER 0, PIT_DEPTH 2, Z_LOWER_CEIL 16, Z_MAIN 20, Z_DECK_TOP 80, Z_DECK_BOT -12;
-	-- SkyGardenPlan SLAB 692, CEIL 760, GUARD 0..240; ContextPlan GROUND_Z -2000, FALL_Z -2040
+	-- SkyGardenPlan SLAB 692, CEIL 760, GUARD 0..240; ContextPlan GROUND_Z -2000, FALL_Z GROUND_Z - FALL_MARGIN
 	eq(Plan.INT_X + Plan.INT_WALL, 146, "west face")
 	eq(Plan.PORTAL_X1, 200, "portal's east line")
 	eq(Plan.PLATE, 240, "plate")
@@ -122,7 +122,7 @@ test("the plan values the points are worked from", function()
 	eq(SkyGardenPlan.CEIL, 760, "garden ceiling")
 	eq(table.concat(SkyGardenPlan.GUARD.rect, ","), "0,0,240,240", "garden guard line")
 	eq(ContextPlan.GROUND_Z, -2000, "street")
-	eq(ContextPlan.FALL_Z, -2040, "fall height")
+	eq(ContextPlan.FALL_Z, ContextPlan.GROUND_Z - ContextPlan.FALL_MARGIN, "fall height")
 	-- the bookcase door in the bar-lounge wall at y 27..33 and the partition's doorway at x 150..156
 	eq(table.concat(Plan.UMBRA_DOOR, ","), "27,33", "bookcase door")
 	eq(table.concat(Plan.SPEAK_DOOR, ","), "150,156", "partition doorway")
@@ -195,7 +195,8 @@ end)
 test("Street: the ground district under the deck", function()
 	is("Street", 300, -400, -1997, "on the street")
 	is("Street", -900, 1200, -1990, "far across the district")
-	is(nil, 300, -400, -2041, "under the fall height")
+	is("Street", 300, -400, ContextPlan.FALL_Z + 1, "just over the fall height")
+	is(nil, 300, -400, ContextPlan.FALL_Z - 1, "under the fall height")
 	is(nil, 120, 120, -11.5, "in Moonlight's deck")
 end)
 
