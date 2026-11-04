@@ -9,7 +9,8 @@ API
         rig_envelopes(ctx). The lines:
           heights   S at the centre (dims.CENTRE_Z) and at each mouth's crown (dims.MOUTH_CROWN_Z), the arrival mouth's
                     crown on the arrival's bearing; the springs' heights (INFO)
-          springs   each spine's spring on its tower's face at its height, within dims.FIT_TOL; SKY GATE's (answer
+          springs   each spine's end plate on its tower's face (seoul_roof.plate_gap over the plate's height: none of
+                    it inside the outlines, the nearest on them, within dims.FIT_TOL); SKY GATE's (answer
                     142) the roof seat's SHOE_DEPTH out along MF_OUT from beam 002's face (face_band's
                     FB_MEMBER_FACES), between its ends and inside its heights, its dir square to the face; each
                     edge's spring (its beam's end face less slot_w along dir) outside its tower's outline at its height
@@ -61,6 +62,7 @@ X, Y, Z = "x", "y", "z"
 E_ID, E_ROLE, E_C, E_S, E_YAW = "Id", "Role", "C", "S", "Yaw"
 K_TOWER, K_ROLE, K_POINT, K_DIR, K_SECTION, K_POINTS = "tower", "role", "point", "dir", "section", "points"
 ROLE_SPINE = "spine"      # seoul_roof.ROLE_SPINE
+ROOF_MODULE = "seoul_roof"   # its plate_gap and band_outlines, read in the checks (it loads this module lazily)
 ROOF_SEAT, SEAT_SHOES = "seoul_towers_roof_seat", "shoes"
 SEAT_SOFFIT = "FB_SOFFIT"   # the roof seat's name for face_band's published recess soffit z over a seat (b4's raise)
 FILL_CUTS, RECESS = "seoul_towers_fill_cuts", "seoul_towers_facade_recess"   # b4's SLOT_H and Z_STEP
@@ -149,18 +151,28 @@ def _springs_on_faces(ins: Any, springs: list[dict[str, Any]], band: dict[str, A
         if _on_beam(ins, r):
             out.append(_on_member(r, band))
             continue
-        outline = ins.towers[i].outline_at(z)
         if r[K_ROLE] == ROLE_SPINE:
-            d = abs(geom.polygon_distance(outline, p[:2]))
-            out.append((d <= dims.FIT_TOL, "roof spring %s %s on the face: %.4f studs off the outline at z %.2f"
-                        % (r[K_TOWER], r[K_ROLE], d, z)))
+            out.append(_plate_on_face(ins.towers[i], r))
             continue
+        outline = ins.towers[i].outline_at(z)
         d = geom.polygon_distance(outline, p[:2])
         e = geom.polygon_distance(outline, (p[0] + r[K_DIR][0] * ins.slot_w, p[1] + r[K_DIR][1] * ins.slot_w))
         out.append((d >= -dims.FIT_TOL and e >= ins.slot_w - dims.FIT_TOL,
                     "roof spring %s %s: %.3f studs outside the outline at z %.2f, its end face %.3f (at least the "
                     "slot %g)" % (r[K_TOWER], r[K_ROLE], d, z, e, ins.slot_w)))
     return out
+
+
+def _plate_on_face(tower: Any, r: dict[str, Any]) -> Check:
+    """A spine's end plate seated on its tower's face: none of it inside the outlines over its height, the nearest on
+    them (seoul_roof.plate_gap), within dims.FIT_TOL."""
+    roof = importlib.import_module(ROOF_MODULE)
+    p, d, (w, h) = r[K_POINT], r[K_DIR], r[K_SECTION]
+    gap = roof.plate_gap(roof.band_outlines(tower, p[2] - h / 2, p[2] + h / 2), p[:2], d, w)
+    back = geom.polygon_distance(tower.outline_at(p[2]), p[:2])
+    return (abs(gap) <= dims.FIT_TOL, "roof spring %s %s: its end plate %.4f studs outside the face at its nearest "
+            "over z %.2f to %.2f (on it within %g), the spring %.4f off the outline at z %.2f" % (
+                r[K_TOWER], r[K_ROLE], gap, p[2] - h / 2, p[2] + h / 2, dims.FIT_TOL, back, p[2]))
 
 
 def _recessed(band: dict[str, Any], z: float) -> set[int]:
