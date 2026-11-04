@@ -3,14 +3,15 @@
 the section calls): the name tables (room kinds, door plates, Room record fields, sides, models, light kinds, palette
 entries), the house values the crew rooms read (PLAN_KEYS, DETAIL_KEYS), every crew size with its why, a piece's frame
 in the room (Sub) and one room's writer context (Fit: boxes, wedges, rails, posts, lights, and downlights kept clear
-of the shell's glow lines). Python 3, stdlib only; not run by Rojo (.py). Imports seoul_rows only; the other
-seoul_below_crew_* modules import from it.
+of the shell's glow lines). Python 3, stdlib only; not run by Rojo (.py). Imports seoul_rows and seoul_below_signs (the
+plates' words) only; the other seoul_below_crew_* modules import from it.
 
 The suite: python3 studio/context/tests/seoul_below_crew_test.py
 """
 import math
 
 import seoul_rows as SR
+from seoul_below_signs import room_sign
 
 
 # ---------------------------------------------------------------- names (one definition each)
@@ -29,20 +30,13 @@ ROOM_KINDS = (KIND_SHOW, KIND_HEADLINER, KIND_GREEN, KIND_WARDROBE, KIND_ARTIST,
               KIND_CHANGING, KIND_FIRST_AID, KIND_SECURITY, KIND_OFFICE)
 HWA_KINDS = frozenset((KIND_HEADLINER, KIND_GREEN, KIND_WARDROBE, KIND_ARTIST))  # walnut, wool, leather, coves
 
-# Door plates, Korean over English (screen text upper case; never the middle dot).
-SIGNS = {
-    KIND_SHOW: ("쇼 컨트롤", "SHOW CONTROL"),
-    KIND_HEADLINER: ("헤드라이너 스위트", "HEADLINER SUITE"),
-    KIND_GREEN: ("그린룸", "GREEN ROOM"),
-    KIND_WARDROBE: ("의상실", "WARDROBE"),
-    KIND_ARTIST: ("아티스트 라운지", "ARTIST LOUNGE"),
-    KIND_STAFF_LOUNGE: ("직원 휴게실", "STAFF LOUNGE"),
-    KIND_CANTEEN: ("구내식당", "CANTEEN"),
-    KIND_CHANGING: ("탈의실", "CHANGING ROOM"),
-    KIND_FIRST_AID: ("의무실", "FIRST AID"),
-    KIND_SECURITY: ("보안실", "SECURITY"),
-    KIND_OFFICE: ("크루 사무실", "CREW OFFICE"),
-}
+# Door plates, Korean over English (screen text upper case; never the middle dot): a kind seoul_below_signs' ROOM_SIGNS
+# names reads its words there (one name per room, answer 135); the rest are the crew rooms' own.
+SIGNS = {kind: room_sign(kind, own) for kind, own in (
+    (KIND_SHOW, None), (KIND_HEADLINER, None), (KIND_GREEN, None), (KIND_WARDROBE, None), (KIND_ARTIST, None),
+    (KIND_STAFF_LOUNGE, ("직원 휴게실", "STAFF LOUNGE")), (KIND_CANTEEN, None), (KIND_CHANGING, None),
+    (KIND_FIRST_AID, None), (KIND_SECURITY, None), (KIND_OFFICE, ("크루 사무실", "CREW OFFICE")))}
+assert all(v is not None for v in SIGNS.values()), "seoul_below_crew_base: every crew kind has its door plate"
 
 LAYOUT_ROOMS = "Rooms"  # the layout's list of Room records
 # Room record fields (contract "Layout records")

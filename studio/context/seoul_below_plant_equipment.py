@@ -27,7 +27,7 @@ from seoul_below_plant_layout import (  # noqa: E402
 from seoul_rows import FLAG_NO_SHADOW  # noqa: E402
 
 # ---------------------------------------------------------------------------------------------------- names
-WARNING_SIGN = ("위험", "DANGER HIGH VOLTAGE")  # why= the transformer enclosures' warning plates
+WARNING_SIGN = ("고압 위험", "DANGER HIGH VOLTAGE")  # why= the transformer enclosures' warning plates
 
 # ---------------------------------------------------------------------------------------------------- shared detail
 PLINTH_H = 0.6  # why= concrete equipment plinths, a low step
