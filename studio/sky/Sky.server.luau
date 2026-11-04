@@ -80,7 +80,7 @@
 -- (Player:IsInGroupAsync, kept for the session once it answers; a failed call passes no one, asked again Staff.retry
 -- seconds on, at join too), and sets Staff.attribute true on them for their sky panel (DalbitSky.SkyPanel).
 -- Two ways in, both through one `request(player, attribute, value)`: SkySync's RemoteEvent Staff.remote
--- (the panel's ("Cue", a sky cue), ("RainCue", a rain cue), ("Teleport", a floor key of Panel.Teleports) and the rest
+-- (the panel's ("Cue", a sky cue), ("RainCue", a rain cue), ("Teleport", a key of Panel.Teleports) and the rest
 -- below) and the chat commands (TextChatCommands, Staff.commands) "/sky sunrise|noon|golden|sunset|blue|night|cycle",
 -- "/rain auto|on|off|storm" and "/tp g|150|151|181", any case. Its checks, in order, each before any work on the
 -- value: StaffRules.admit (both strings, the attribute a request, the value at most Staff.valueMax bytes, then the
@@ -90,10 +90,11 @@
 -- verb; LIGHTS: FOG and CONFETTI each, the cue kinds together; VISIT: the chip's key; else one setting, not its value)
 -- has its own pace, Staff.gap: a repeat within it waits and is applied when the gap ends (checked again), a newer one
 -- replacing it, so one waits per control at most and only a repeat under requestGap is dropped (StaffRules.press).
--- The teleport (to Kit.Lifts.Floors[key].teleport, on that floor's lift lobby floor just outside the west bank's
--- doors) is refused while the player's Kit.Lifts.PlayerAttribute (LiftCar) is set, while their Humanoid is seated
--- (SeatPart), without a living character, or while their last teleport is still under way. Otherwise the server fires
--- Staff.remote back at the player with ("Fade", "Out"), and their SkyPanel fades the screen to black over
+-- The teleport (to the key's landing: Kit.Lifts.Floors[key].teleport, on that floor's lift lobby floor just outside the
+-- west bank's doors, a Kit.Lifts.ExtraTeleports entry's, or SkyTeleports' Seoul targets) is refused while
+-- the player's Kit.Lifts.PlayerAttribute (LiftCar) is set, while their Humanoid is seated (SeatPart), without a living
+-- character, or while their last teleport is still under way. Otherwise the server fires Staff.remote back at the
+-- player with ("Fade", "Out"), and their SkyPanel fades the screen to black over
 -- Panel.TeleportFadeOut; it waits that long, checks again, streams the spot in (RequestStreamAroundAsync), stands
 -- the character's root on it (PivotTo, facing into the lobby), and fires ("Fade", "In") whatever happened, so the
 -- screen comes back over Panel.TeleportFadeIn. A refusal fires nothing.
@@ -141,16 +142,22 @@
 -- ECLIPSE's LIGHTS cues (b4 features design section 1): ("Lights", kind), the panel's LIGHTS row, and "/lights <kind>"
 -- (LightsRow.Commands; any case), kind one of ReplicatedStorage.DalbitClub.ClubLightsNames.KINDS, go to the club's
 -- ServerScriptService.DalbitClub.ClubLights.request; never locked, so event nights take them too.
+-- The show venues' crowds (SkyVenueCrowd, Kit.ShowCrowd; brief 42 answers 37, 49 and 50): ("VenueCrowd", "<id>
+-- <setting>"), a venue's CROWD row (AUTO OFF LOW NIGHT FULL), sets its Setting_<id> on
+-- ReplicatedStorage.DalbitShow.VenueCrowd, and its Level_<id> follows (VenueCrowdRules.resolve, again on each change of
+-- SkySync's NightDark and Event); ("VenueEvent", "<id> On|Off") is the stadium's own event (Event_<id>, its zone's
+-- party list on, its Rotation list off). Each venue paces on its own (its id is the control); neither is locked on event
+-- nights. The house's event mode and event nights switch only the house's party zones (VenueCrowdRules.houseParty: never
+-- a zone of a venue with its own event). The other staff requests and the chat commands (SkyCommands) are as above.
 -- Nothing the client sends is trusted. Setting Cue or RainCue in Studio's server view does the same for tests.
 -- Destroying this script removes SkySync (its RemoteEvent with it), the commands and the players' Staff.attribute.
 -- The checks and derived values are ServerScriptService.DalbitSky.SkyValues', the carriers SkyCarriers', the staff
--- check and the teleport SkyStaff's, and every name SkyNames' (ReplicatedStorage.DalbitSky.SkyNames).
+-- check and the teleport SkyStaff's, the Seoul teleports SkyTeleports', and every name SkyNames'.
 -- Script at ServerScriptService.DalbitSky.Sky. Mirror of studio/sky/Sky.server.luau in the project folder.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
-local TextChatService = game:GetService("TextChatService")
 local TextService = game:GetService("TextService")
 
 local N = require(ReplicatedStorage.DalbitSky.SkyNames)
@@ -160,13 +167,17 @@ local StaffRules = require("./StaffRules")
 local SkyValues = require("./SkyValues")
 local SkyCarriers = require("./SkyCarriers")
 local SkyStaff = require("./SkyStaff")
+local SkyTeleports = require("./SkyTeleports")
+local SkyVisit = require("./SkyVisit")
+local SkyCommands = require("./SkyCommands")
+local SkyVenueCrowd = require("./SkyVenueCrowd")
+local VenueCrowdRules = require(ReplicatedStorage.DalbitSky.VenueCrowdRules)
 local SkyDrones = require("./SkyDrones")
 local DroneConfig = require(ReplicatedStorage.DalbitSky.DroneConfig)
 local SkyStorm = require("./SkyStorm")
 local SkyClock = require(ReplicatedStorage.DalbitSky.SkyClock)
 local RainFade = require(ReplicatedStorage.DalbitSky.RainFade)
 local WeatherConfig = require(ReplicatedStorage.DalbitSky.WeatherConfig)
-local LightsRow = require(ReplicatedStorage.DalbitSky.LightsRow)
 local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
 local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
 local O, ATTR, REQ = N.Other, N.Attr, N.Request
@@ -177,7 +188,6 @@ type PlanApi = typeof(require(ServerStorage.DalbitBuild.Plan))
 type ContextPlanApi = typeof(require(ServerStorage.DalbitContext.ContextPlan))
 type ContextApi = typeof(require(ServerStorage.DalbitContext.Context))
 type PlaylistsApi = typeof(require(ServerScriptService.DalbitSound.Playlists))
-type CelebApi = typeof(require(ServerScriptService.DalbitCeleb.Celeb))
 type ClubLightsNamesApi = typeof(require(ReplicatedStorage.DalbitClub.ClubLightsNames))
 type ClubLightsApi = typeof(require(ServerScriptService.DalbitClub.ClubLights))
 local Kit = require(DalbitBuild:WaitForChild(O.Kit)) :: KitApi
@@ -230,6 +240,7 @@ fill(config, A.Client)
 -- the RAIN row's chips with the storm's (WeatherConfig.Storm.cue) after Kit's
 local panel: { [string]: any } = table.clone(A.Panel)
 panel.RainCues ..= LIST_SEPARATOR .. WeatherConfig.Storm.cue
+local seoulLandings = SkyTeleports.extend(Kit, panel) -- the Seoul plan's teleport chips after Kit's
 fill(config, {
 	Keys = A.Keys,
 	Segments = A.Segments,
@@ -496,16 +507,12 @@ task.spawn(function()
 	end
 end)
 
-local commands: { Instance } = {} -- the staff's chat commands, below
 connect(script.Destroying:Connect(function()
 	for _, c in connections do
 		c:Disconnect()
 	end
 	storm.stop()
 	config:Destroy()
-	for _, c in commands do
-		c:Destroy()
-	end
 	for _, p in Players:GetPlayers() do
 		p:SetAttribute(A.Staff.attribute, nil)
 	end
@@ -514,7 +521,7 @@ end))
 -- ---------------------------------------------------------------- staff: the check and the teleport (SkyStaff)
 local staff = SkyStaff.start(Kit, remote, function(): boolean
 	return config.Parent ~= nil
-end)
+end, seoulLandings)
 connect(script.Destroying:Connect(staff.stop))
 local mark, teleport, floors = staff.mark, staff.teleport, staff.floors
 -- each player's controls by attribute and control key (StaffRules.Control: next free time in os.clock, and the value
@@ -541,6 +548,8 @@ end))
 local P, M, E, B = A.Panel, Kit.Sound.Staff, A.Event, A.Banner
 local CROWD = Kit.Npc.Crowd
 local CLUB = Kit.Npc.Event
+-- the house event's party lists: Kit.Sound.Party without the zones of the venues with their own event (the stadium's)
+local party = VenueCrowdRules.houseParty(Kit.Sound.Party, Kit.ShowCrowd.Venues)
 local absentWarned: { [string]: true } = {} -- the other systems found absent and warned of, once each
 
 -- a module of another system's folder in ServerScriptService, found on each use; nil (warned of once) where it is
@@ -630,7 +639,7 @@ end
 -- what is in force, for the event mode (StaffRules.event)
 local function inForce(): State
 	local lists: { [string]: { string } } = {}
-	for zone in Kit.Sound.Party do
+	for zone in party do
 		local list = listOf(zone)
 		if list ~= nil then
 			lists[zone] = list
@@ -682,9 +691,21 @@ end
 
 -- The event mode (request's entry point for "Event"): E.on or E.off
 local function event(value: string)
-	step(StaffRules.staffEvent(value == E.on, mode, inForce(), E, Kit.Sound.Party))
+	step(StaffRules.staffEvent(value == E.on, mode, inForce(), E, party))
 end
 step(nil, mode)
+
+-- the show venues' crowd levels and own events (SkyVenueCrowd), resolved again as NightDark and Event change
+local venues = SkyVenueCrowd.start({
+	show = Kit.ShowCrowd,
+	sync = config,
+	darkAttribute = EN.DarkAttribute,
+	eventAttribute = ATTR.Event,
+	party = Kit.Sound.Party,
+	rotation = Kit.Sound.Rotation,
+	playlists = playlists,
+})
+connect(script.Destroying:Connect(venues.stop))
 
 -- the event nights' banner: Kit's own text, fit to show
 local nightBanner: string = EN.Banner
@@ -705,7 +726,7 @@ local function nightStep()
 		return
 	end
 	local night = NightCount.night(nights.count, position(now), period, dusk, dawn, EN.Cadence)
-	local state, new, dusked = StaffRules.nightEvent(night, mode, inForce(), E, Kit.Sound.Party)
+	local state, new, dusked = StaffRules.nightEvent(night, mode, inForce(), E, party)
 	if state ~= nil or new ~= mode then
 		step(state, new)
 	end
@@ -734,51 +755,18 @@ local function crowd(level: string)
 	end
 end
 
--- the celebrity visits' runtime (ServerScriptService.DalbitCeleb.Celeb), required on first use; nil where it is
--- absent or fails to load, and every visit request with it
-local celebModule: CelebApi? = nil -- the runtime once it loaded
-local celebFailed = false -- whether it failed to load (warned once, never asked again)
-local function celeb(): CelebApi?
-	if celebModule == nil and not celebFailed then
-		local module = serverModule(O.DalbitCeleb, O.Celeb)
-		if module == nil then
-			return nil
-		end
-		local ok, m = pcall(function(): CelebApi
-			return require(module :: ModuleScript) :: CelebApi
-		end)
-		if ok then
-			celebModule = m
-		else
-			celebFailed = true
-			warn("Sky: the celebrity visits: " .. tostring(m))
-		end
-	end
-	return celebModule
-end
 local visitKeys = string.split(P.VisitKeys, LIST_SEPARATOR)
 local visitLabels = string.split(P.VisitLabels, LIST_SEPARATOR)
-
--- The VISIT row (request's entry point for "Visit"): RANDOM, a group's key or a star's id, to the runtime's visit;
--- its answer goes back to the asking player's panel (StaffRules.visitAnswer: "" for a press it took, else the
--- refusal's Kit.Celeb.ReasonText), a refusal Kit has no text for warned of once per reason
-local answerWarned: { [string]: true } = {}
-local function visit(key: string, player: Player)
-	local c = celeb()
-	if c == nil then
-		return -- absent or failed to load: celeb() warned of it once
-	end
-	local ok, reason = c.visit(key)
-	local text = StaffRules.visitAnswer(ok, reason, Kit.Celeb.ReasonText)
-	if text == nil then
-		if answerWarned[reason] == nil then
-			answerWarned[reason] = true
-			warn("DalbitSky: no Kit.Celeb.ReasonText." .. reason .. "; the VISIT press's refusal shows no reason")
-		end
-		return
-	end
-	remote:FireClient(player, REQ.VisitAnswer, text)
-end
+-- The VISIT row (request's entry point for "Visit"; SkyVisit): the key to the celebrity runtime's visit, its answer back
+local visit = SkyVisit.new({
+	module = function(): Instance?
+		return serverModule(O.DalbitCeleb, O.Celeb)
+	end,
+	reasons = Kit.Celeb.ReasonText,
+	answer = function(player: Player, text: string)
+		remote:FireClient(player, REQ.VisitAnswer, text)
+	end,
+})
 
 -- The LIGHTS row (request's entry point for "Lights"): one of ClubLightsNames.KINDS (the target's `ok` checked it), to
 -- the club's ClubLights.request (ServerScriptService.DalbitClub), which publishes the cue and warns when it can't (its
@@ -866,6 +854,10 @@ local targets: { [string]: Target } = {
 			return if mode.kept ~= nil then E.off else E.on
 		end,
 	},
+	[REQ.VenueCrowd] = SkyVenueCrowd.target(venues.ids, Kit.ShowCrowd.order, venues.setting),
+	[REQ.VenueEvent] = SkyVenueCrowd.target(venues.eventIds, eventValues, function(id: string, word: string)
+		venues.event(id, word == E.on)
+	end),
 	[REQ.Visit] = {
 		control = function(key: string): string?
 			return key -- each celebrity's chip is its own action
@@ -974,31 +966,12 @@ for _, name in EN.Locks do
 	assert(targets[name] ~= nil, "Kit.Atmosphere.EventNights.Locks: no staff request " .. name)
 end
 
--- a chat command (server side, so Triggered carries the sender's TextSource): its words after the alias, read by
--- `attribute`'s target's `chat`, requested as the sender
-local function command(name: string, attribute: string, alias: string)
-	local c = Instance.new("TextChatCommand")
-	c.Name = N.CommandPrefix .. name
-	c.PrimaryAlias = alias
-	connect(c.Triggered:Connect(function(source: TextSource, text: string)
-		local player = Players:GetPlayerByUserId(source.UserId)
-		local rest = string.match(text, "^%S+%s*(.-)$")
-		local value = targets[attribute].chat(if rest ~= nil then rest else "")
-		if player ~= nil and value ~= nil then
-			request(player, attribute, value)
-		end
-	end))
-	c.Parent = TextChatService
-	table.insert(commands, c)
-end
--- each command's alias: Kit's (Kit.Atmosphere.Staff.commands), or the sky's own (DroneConfig.Commands for the drone
--- show, LightsRow.Commands for the LIGHTS row)
-local ownCommands: { [string]: string } = table.clone(DroneConfig.Commands)
-for name, alias in LightsRow.Commands :: { [string]: string } do
-	ownCommands[name] = alias
-end
-for name, attribute in N.Command :: { [string]: string } do
-	local alias = if A.Staff.commands[name] ~= nil then A.Staff.commands[name] else ownCommands[name]
-	assert(alias ~= nil, "SkyNames.Command: no Kit.Atmosphere.Staff.commands." .. name .. " or a sky config's Commands")
-	command(name, attribute, alias)
-end
+-- the staff's chat commands (SkyCommands), each through `request` as its sender
+local stopCommands = SkyCommands.start({
+	aliases = A.Staff.commands,
+	chat = function(attribute: string, rest: string): string?
+		return targets[attribute].chat(rest)
+	end,
+	request = request,
+})
+connect(script.Destroying:Connect(stopCommands))

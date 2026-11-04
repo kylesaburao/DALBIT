@@ -1,0 +1,333 @@
+--!strict
+-- Offline tests for the staff teleport's groups (brief 42 answers 49 and 61): the targets Kit publishes on the Panel
+-- (Kit.Lifts.TeleportGroups, ExtraTeleports and the Panel's Teleports, TeleportLabels, TeleportGroupOf,
+-- TeleportGroupIds and TeleportGroupLabels), the panel's grouping (studio/sky/client/TeleportTargets.luau) and the
+-- server's acceptance by key (TeleportTargets.landable, then StaffRules.cue and word as Sky's TELEPORT target reads
+-- a request and /tp). Kit is loaded twice in a shim environment (as studio/sky/tests/staff.luau's): as it is, and with
+-- a mock ExtraTeleports table in place of its empty one. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/sky/tests/teleport.luau studio/build/Plan.luau kit
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+local TeleportTargets = require("../client/TeleportTargets")
+local StaffRules = require("../StaffRules")
+local SkyNames = require("../client/SkyNames")
+
+local planSrc: string?, kitSrc: string? = ...
+assert(planSrc ~= nil and kitSrc ~= nil, "pass Plan.luau and Kit.luau source (see the header)")
+
+-- ---------------------------------------------------------------- Kit, offline
+local function enumProxy(path: string): any
+	return setmetatable({ Name = path }, {
+		__index = function(t, k)
+			local v = enumProxy(path .. "." .. tostring(k))
+			rawset(t, k, v)
+			return v
+		end,
+	})
+end
+local function vector(x: number?, y: number?, z: number?)
+	return { X = x or 0, Y = y or 0, Z = z or 0 }
+end
+local modules: { [string]: any } = {}
+-- the warnings a load printed, by text
+local warned: { string } = {}
+local function load(src: string, name: string): any
+	local env = setmetatable({
+		script = { Parent = { Plan = "Plan" } },
+		require = function(m)
+			return assert(modules[m], "no module " .. tostring(m))
+		end,
+		Color3 = {
+			fromRGB = function(r: number, g: number, b: number)
+				return { R = r / 255, G = g / 255, B = b / 255 }
+			end,
+			new = function(r: number, g: number, b: number)
+				return { R = r, G = g, B = b }
+			end,
+		},
+		Enum = enumProxy("Enum"),
+		Vector3 = { new = vector },
+		warn = function(text: string)
+			table.insert(warned, text)
+		end,
+	}, { __index = getfenv(1) })
+	local f = assert(loadstring(src, name))
+	setfenv(f, env)
+	return f()
+end
+modules.Plan = load(planSrc, "Plan")
+local Kit = load(kitSrc, "Kit")
+
+-- Kit's empty extra table, and the mock put in its place: a Below target listed before the Towers ones (the group
+-- order is Kit's, not the table's), two Towers targets in their order, and three Kit must leave out (a key Moonlight's
+-- floors hold, a label with the list separator, a group Kit doesn't name)
+local EMPTY = "Kit.Lifts.ExtraTeleports = {}\n"
+local MOCK = [[Kit.Lifts.ExtraTeleports = {
+	{ key = "PIT", label = "PIT STAGE", group = Kit.Lifts.TeleportGroup.Below, x = 1, y = 2, z = -30 },
+	{ key = "T1L", label = "T1 LOBBY", group = Kit.Lifts.TeleportGroup.Towers, x = 10, y = 20, z = 0 },
+	{ key = "T1D", label = "T1 SKY DECK", group = Kit.Lifts.TeleportGroup.Towers, x = 10, y = 20, z = 400 },
+	{ key = "150", label = "TAKEN", group = Kit.Lifts.TeleportGroup.Towers, x = 0, y = 0, z = 0 },
+	{ key = "BAD", label = "A,B", group = Kit.Lifts.TeleportGroup.Below, x = 0, y = 0, z = 0 },
+	{ key = "NOWHERE", label = "NOWHERE", group = "Elsewhere", x = 0, y = 0, z = 0 },
+}
+]]
+local start = string.find(kitSrc, EMPTY, 1, true)
+assert(start ~= nil, "Kit holds its empty ExtraTeleports line")
+assert(string.find(kitSrc, EMPTY, start + 1, true) == nil, "Kit holds one ExtraTeleports line")
+warned = {}
+local mocked = load(string.sub(kitSrc, 1, start - 1) .. MOCK .. string.sub(kitSrc, start + #EMPTY), "KitMock")
+
+-- ---------------------------------------------------------------- harness
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(actual: any, expected: any, what: string)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what, tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local SEP = SkyNames.ListSeparator
+local function split(list: string): { string }
+	return string.split(list, SEP)
+end
+-- Moonlight's floors lowest first, as the lifts' Floors
+local function floorKeys(kit: any): { string }
+	local keys = {}
+	for key in kit.Lifts.Floors do
+		table.insert(keys, key)
+	end
+	table.sort(keys, function(a, b)
+		return kit.Lifts.Floors[a].z < kit.Lifts.Floors[b].z
+	end)
+	return keys
+end
+-- the landings by key, as SkyStaff reads them: the floors' and the extra targets Kit placed
+local function spotsOf(kit: any): { [string]: any }
+	local spots = {}
+	for key, f in kit.Lifts.Floors do
+		spots[key] = f.teleport
+	end
+	for _, t in kit.Lifts.ExtraTeleports do
+		if t.teleport ~= nil then
+			spots[t.key] = t.teleport
+		end
+	end
+	return spots
+end
+local function groupsOf(panel: any): ({ TeleportTargets.Group }, { string })
+	return TeleportTargets.groups(
+		split(panel.Teleports),
+		split(panel.TeleportLabels),
+		split(panel.TeleportGroupOf),
+		split(panel.TeleportGroupIds),
+		split(panel.TeleportGroupLabels)
+	)
+end
+
+-- ---------------------------------------------------------------- Kit as it is: today's chips
+test("Kit: today's chips are Moonlight's floors lowest first, each its key and English name, all Moonlight", function()
+	local P, G = Kit.Atmosphere.Panel, Kit.Lifts.TeleportGroup
+	local keys = floorKeys(Kit)
+	local labels, groupOf = {}, {}
+	for i, key in keys do
+		labels[i] = key .. " " .. Kit.Lifts.Floors[key].en
+		groupOf[i] = G.Moonlight
+	end
+	eq(P.Teleports, table.concat(keys, SEP), "the keys")
+	eq(P.TeleportLabels, table.concat(labels, SEP), "the labels")
+	eq(P.TeleportGroupOf, table.concat(groupOf, SEP), "every chip in Moonlight")
+	eq(#Kit.Lifts.ExtraTeleports, 0, "no extra target yet")
+end)
+
+test("Kit: the groups in order, Moonlight first, each label in capitals with no middle dot", function()
+	local P, G = Kit.Atmosphere.Panel, Kit.Lifts.TeleportGroup
+	eq(P.TeleportGroupIds, table.concat({ G.Moonlight, G.Towers, G.Below }, SEP), "the order")
+	for _, label in split(P.TeleportGroupLabels) do
+		eq(label, string.upper(label), "in capitals: " .. label)
+		eq(string.find(label, "\u{00B7}", 1, true), nil, "no middle dot: " .. label)
+	end
+	eq(#split(P.TeleportGroupLabels), #split(P.TeleportGroupIds), "a label per group")
+end)
+
+test("the panel: Moonlight alone draws one group with no sub-heading", function()
+	local groups, skipped = groupsOf(Kit.Atmosphere.Panel)
+	eq(#groups, 1, "one group")
+	eq(groups[1].id, Kit.Lifts.TeleportGroup.Moonlight, "Moonlight")
+	eq(#groups[1].chips, #floorKeys(Kit), "a chip per floor")
+	eq(#skipped, 0, "nothing left out")
+	eq(TeleportTargets.headed(groups), false, "no sub-heading")
+end)
+
+-- ---------------------------------------------------------------- Kit with the mock extra table
+test("Kit, mock: the extra targets publish group by group in Kit's order, table order within a group", function()
+	local P, G = mocked.Atmosphere.Panel, mocked.Lifts.TeleportGroup
+	local keys, groupOf = floorKeys(mocked), {}
+	for i in keys do
+		groupOf[i] = G.Moonlight
+	end
+	local floors = #keys
+	table.insert(keys, "T1L")
+	table.insert(keys, "T1D")
+	table.insert(keys, "PIT")
+	table.insert(groupOf, G.Towers)
+	table.insert(groupOf, G.Towers)
+	table.insert(groupOf, G.Below)
+	eq(P.Teleports, table.concat(keys, SEP), "the keys")
+	eq(P.TeleportGroupOf, table.concat(groupOf, SEP), "the groups")
+	local labels = split(P.TeleportLabels)
+	eq(labels[floors + 1], "T1 LOBBY", "the first tower chip's label")
+	eq(labels[floors + 3], "PIT STAGE", "the pit's label")
+	eq(#labels, #keys, "a label per key")
+end)
+
+test("Kit, mock: a taken key, a label with the separator and an unknown group warn and are left out", function()
+	eq(#warned, 3, "three warnings")
+	local keys = split(mocked.Atmosphere.Panel.Teleports)
+	eq(table.find(keys, "BAD"), nil, "the comma label")
+	eq(table.find(keys, "NOWHERE"), nil, "the unknown group")
+	local count = 0
+	for _, key in keys do
+		if key == "150" then
+			count += 1
+		end
+	end
+	eq(count, 1, "the floor's key once")
+	local pit = mocked.Lifts.ExtraTeleports[1]
+	local spot = mocked.world(pit.x, pit.y, pit.z)
+	eq(pit.teleport.X, spot.X, "the landing's world x")
+	eq(pit.teleport.Y, spot.Y, "the landing's world y")
+	eq(pit.teleport.Z, spot.Z, "the landing's world z")
+	eq(mocked.Lifts.ExtraTeleports[5].teleport, nil, "no landing for one left out")
+end)
+
+test("the panel, mock: Moonlight, SEOUL TOWERS and BELOW in order, each its chips, under sub-headings", function()
+	local groups, skipped = groupsOf(mocked.Atmosphere.Panel)
+	local G = mocked.Lifts.TeleportGroup
+	eq(#skipped, 0, "nothing left out")
+	eq(#groups, 3, "three groups")
+	eq(groups[1].id, G.Moonlight, "first")
+	eq(groups[2].id, G.Towers, "second")
+	eq(groups[2].label, "SEOUL TOWERS", "the towers' sub-heading")
+	eq(groups[2].chips[1].key, "T1L", "the towers' first chip")
+	eq(groups[2].chips[2].label, "T1 SKY DECK", "the towers' second chip")
+	eq(groups[3].label, "BELOW", "the third sub-heading")
+	eq(groups[3].chips[1].key, "PIT", "the pit")
+	eq(TeleportTargets.headed(groups), true, "sub-headings")
+end)
+
+test("the server, mock: a teleport to an extra target's key is taken, an unknown key refused", function()
+	local accepted, missing = TeleportTargets.landable(split(mocked.Atmosphere.Panel.Teleports), spotsOf(mocked))
+	eq(#missing, 0, "every published key has a landing")
+	eq(StaffRules.cue(accepted, "T1D"), "T1D", "a tower's key")
+	eq(StaffRules.cue(accepted, "PIT"), "PIT", "the pit's key")
+	eq(StaffRules.cue(accepted, "150"), "150", "a floor's key")
+	eq(StaffRules.word(accepted, " t1l"), "T1L", "/tp, any case")
+	eq(StaffRules.cue(accepted, "NOWHERE"), nil, "a key Kit left out")
+	eq(StaffRules.cue(accepted, "nope"), nil, "an unknown key")
+	eq(StaffRules.cue(accepted, 3), nil, "not a string")
+end)
+
+-- ---------------------------------------------------------------- the pure rules, on their own lists
+test("groups: a group with no chip is hidden; a chip with no label or a group not listed is left out", function()
+	local groups, skipped = TeleportTargets.groups(
+		{ "A", "B", "C", "D" },
+		{ "A ONE", "B TWO", "C THREE" },
+		{ "Home", "Far", "Away", "Far" },
+		{ "Home", "Near", "Far" },
+		{ "HOME", "NEAR", "FAR" }
+	)
+	eq(#groups, 2, "Near has no chip")
+	eq(groups[1].id, "Home", "the first")
+	eq(groups[2].id, "Far", "the second")
+	eq(#groups[2].chips, 1, "D has no label")
+	eq(groups[2].chips[1].label, "B TWO", "B's label")
+	eq(table.concat(skipped, " "), "C D", "C's group isn't listed, D has no label")
+end)
+
+test("groups: a group without a label is left out with its chips", function()
+	local groups, skipped = TeleportTargets.groups({ "A", "B" }, { "A", "B" }, { "One", "Two" }, { "One", "Two" }, {
+		"ONE",
+	})
+	eq(#groups, 1, "one group")
+	eq(table.concat(skipped, " "), "B", "B's group has no label")
+end)
+
+test("landable: the keys with a landing in order, and the keys without one", function()
+	local ok, missing = TeleportTargets.landable({ "A", "B", "C" }, { A = 1, C = 3 })
+	eq(table.concat(ok, " "), "A C", "the landable")
+	eq(table.concat(missing, " "), "B", "the missing")
+end)
+
+-- ---------------------------------------------------------------- the server's extra targets (SkyTeleports' rules)
+test(
+	"extend: the Seoul chips after Kit's, the panel's groups then holding them, Kit's lists left as they are",
+	function()
+		local panel = Kit.Atmosphere.Panel
+		local published = {
+			keys = split(panel.Teleports),
+			labels = split(panel.TeleportLabels),
+			groupOf = split(panel.TeleportGroupOf),
+		}
+		local before = #published.keys
+		local T, B = Kit.Lifts.TeleportGroup.Towers, Kit.Lifts.TeleportGroup.Below
+		local extras: { TeleportTargets.Extra } = {
+			{ key = "Needle_Lobby", label = "L LOBBY", group = T, x = 1, y = 2, z = 0 },
+			{ key = "Needle_SkyFloor", label = "270 SKY DECK", group = T, x = 1, y = 2, z = 2660 },
+			{ key = "StageLift_PIT", label = "B1 STAGE PIT", group = B, x = 3, y = 4, z = -20 },
+		}
+		local out, accepted, refused = TeleportTargets.extend(published, extras, split(panel.TeleportGroupIds), SEP)
+		eq(#refused, 0, "refused")
+		eq(#accepted, 3, "accepted")
+		eq(#published.keys, before, "Kit's lists unchanged")
+		eq(#out.keys, before + 3, "the new keys")
+		eq(out.keys[before + 2], "Needle_SkyFloor", "after Kit's, in order")
+		local groups = TeleportTargets.groups(
+			out.keys,
+			out.labels,
+			out.groupOf,
+			split(panel.TeleportGroupIds),
+			split(panel.TeleportGroupLabels)
+		)
+		eq(#groups, 3, "Moonlight, SEOUL TOWERS and BELOW")
+		eq(groups[2].id, T, "the towers second")
+		eq(groups[2].chips[2].label, "270 SKY DECK", "the sky deck's chip")
+		eq(groups[3].chips[1].key, "StageLift_PIT", "the pit under BELOW")
+	end
+)
+
+test(
+	"extend: a taken key, a key of two words, a label with the separator, no landing and no group are refused",
+	function()
+		local T = Kit.Lifts.TeleportGroup.Towers
+		local published = { keys = { "150" }, labels = { "150 HALL" }, groupOf = { Kit.Lifts.TeleportGroup.Moonlight } }
+		local ids = split(Kit.Atmosphere.Panel.TeleportGroupIds)
+		local extras: { any } = {
+			{ key = "150", label = "TAKEN", group = T, x = 0, y = 0, z = 0 },
+			{ key = "TWO WORDS", label = "TWO", group = T, x = 0, y = 0, z = 0 },
+			{ key = "SEP", label = "A" .. SEP .. "B", group = T, x = 0, y = 0, z = 0 },
+			{ key = "NOWHERE", label = "NOWHERE", group = T, x = 0, y = 0 },
+			{ key = "LOST", label = "LOST", group = "Elsewhere", x = 0, y = 0, z = 0 },
+			{ key = "OK", label = "OK", group = T, x = 0, y = 0, z = 0 },
+			{ key = "OK", label = "TWICE", group = T, x = 0, y = 0, z = 0 },
+		}
+		local out, accepted, refused = TeleportTargets.extend(published, extras, ids, SEP)
+		eq(table.concat(refused, " "), "150 TWO WORDS SEP NOWHERE LOST OK", "refused, in order")
+		eq(#accepted, 1, "one taken")
+		eq(table.concat(out.keys, " "), "150 OK", "the lists")
+	end
+)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("FAILED: " .. table.concat(failed, ", "))
+end
