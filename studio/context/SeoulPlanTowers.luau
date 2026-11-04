@@ -8627,7 +8627,12 @@ return {
 				top = 2666.667,
 				seed = 20261029,
 				model = 1,
-				clearBands = {},
+				clearBands = {
+					{
+						z0 = 40,
+						z1 = 57.6,
+					},
+				},
 				windows = {
 					{
 						facets = { 1, 2, 23, 24 },
@@ -10518,6 +10523,10 @@ return {
 				seed = 20261030,
 				model = 2,
 				clearBands = {
+					{
+						z0 = 40,
+						z1 = 57.6,
+					},
 					{
 						z0 = 2840,
 						z1 = 2880,
@@ -12662,7 +12671,12 @@ return {
 				top = 2333.333,
 				seed = 20261031,
 				model = 3,
-				clearBands = {},
+				clearBands = {
+					{
+						z0 = 40,
+						z1 = 57.6,
+					},
+				},
 				windows = {
 					{
 						facets = { 1, 2, 23, 24 },
@@ -12674,9 +12688,9 @@ return {
 		},
 	},
 	FacadeCount = {
-		Needle = 12793,
-		Gust = 18950,
-		SkyGate = 14748,
+		Needle = 12873,
+		Gust = 18982,
+		SkyGate = 14768,
 	},
 	Galleries = {},
 	Lowest = -55,

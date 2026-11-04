@@ -6,8 +6,8 @@ from the archive's lofts; their foundations; the podium galleries from the drum 
 through ctx (seoul_plan.py's docstring lists it); no world coordinates here. Rows through ctx.rows() (s1's
 seoul_rows.RowWriter, docs/detail-notes/seoul/rows.md); the towers' geometry helpers are seoul_towers_rows.py.
 
-API (for the towers' modules: seoul_towers_frame, seoul_towers_lobby, seoul_towers_crown, seoul_towers_sky,
-seoul_towers_lines, seoul_towers_facade_recess, seoul_towers_roof_seat)
+API (for the towers' modules: seoul_towers_frame, seoul_towers_lobby, seoul_towers_terrace_face, seoul_towers_crown,
+seoul_towers_sky, seoul_towers_lines, seoul_towers_facade_recess, seoul_towers_roof_seat)
     FLOOR, LOBBY_TOP           the house floor step (context_plan OWN_TOWER_FLOOR) and the lobby's top
                                (OWN lobby_floors floors over the street), studs
     tower_records(ctx, rows=None, sources=None) -> [record]: per tower, in TOWERS order, {key, letter, nameKo,
@@ -44,14 +44,14 @@ seoul_towers_lines, seoul_towers_facade_recess, seoul_towers_roof_seat)
         module's `ClearBands` {towerKey: [{z0, z1}]} joins the Facade's clear bands, its `FacadeWindows`
         {towerKey: [{facets, z0, z1}]} the tower's facade windows, where the rule leaves the facade to the rows). Each
         module keeps its own seoul_towers_rows.HouseIds, so its house roles start with its own prefix (frame_, lobby_,
-        sky_; this module's are gallery_ and raft_) and no two modules number the same role. Tables two modules return
-        merge by merge_module: NESTED_TABLES (Lifts) a tower and floor at a time ({towerKey: {floorKey: row}}; the same
-        tower and floor from two modules raises), LIST_TABLES (ArchDomains) concatenated in MODULES order, SHOW_TABLES
-        (Show = {Venue, Runs}) by merge_show (one venue, else it raises; the runs concatenated); any other key from two
-        modules raises
+        terrace_face_, sky_; this module's are gallery_ and raft_) and no two modules number the same role. Tables two
+        modules return merge by merge_module: NESTED_TABLES (Lifts) a tower and floor at a time ({towerKey: {floorKey:
+        row}}; the same tower and floor from two modules raises), LIST_TABLES (ArchDomains) concatenated in MODULES
+        order, SHOW_TABLES (Show = {Venue, Runs}) by merge_show (one venue, else it raises; the runs concatenated); any
+        other key from two modules raises
     merge_module(extra, bands, stem, got, windows=None): one module's add() output into the section's tables, clear
-        bands and facade windows (section() calls it per module; tests that build a few modules on their own writer
-        merge through it too; a module's FacadeWindows with windows None raises)
+        bands and facade windows (section() calls it per module with the towers' windows; tests that build a few
+        modules on their own writer merge through it too; a module's FacadeWindows with windows None raises)
     checks(ctx, tables) -> [(passed, message)], each module's `checks(ctx, tables)` after the section's own, then
         seoul_towers_venue_checks.checks (s3's venue run checks and the towers against the rig's envelopes)
     add_foundation(ctx, rows, record, fid, ids=None, slots=()) -> the first piece's Parts index: the tower's raft less
@@ -133,8 +133,9 @@ from seoul_towers_gallery import (  # noqa: E402,F401
     drum_start, drum_u, entry_u, free_runs, free_spans, gallery_brass, gallery_cove, gallery_geometry, gallery_joint,
     gallery_wall, guard_spec, jamb_rects)
 
-MODULES = ("seoul_towers_frame", "seoul_towers_lobby", "seoul_towers_crown",   # the towers' modules, run in this order
-           "seoul_towers_sky", "seoul_towers_lines", "seoul_towers_facade_recess", "seoul_towers_roof_seat")
+MODULES = ("seoul_towers_frame", "seoul_towers_lobby", "seoul_towers_terrace_face",   # the towers' modules, in order
+           "seoul_towers_crown", "seoul_towers_sky", "seoul_towers_lines", "seoul_towers_facade_recess",
+           "seoul_towers_roof_seat")
 SKIP_NOTE = "NOTE %s: iteration 2: built by its v2 module, skipped here: %s"   # archive_towers' line: stem, keys
 CLEAR_BANDS = "ClearBands"                                                   # a module's clear bands table key
 FACADE_WINDOWS = "FacadeWindows"   # a module's facade windows table key ({towerKey: [window]}, the rule's "Windows")
