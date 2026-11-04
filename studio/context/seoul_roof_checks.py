@@ -1,21 +1,776 @@
-"""The stadium roof's checks module (brief 42; b1's section `Roof`), run by seoul_roof.section in seoul_roof.MODULES'
-order. Not yet built: build writes nothing and checks returns no line.
-
-It will own the built roof's checks: the part budget (answer 130), no coplanar overlap or interpenetration among the
-roof's rows, every part inside its seoul_roof.roof_envelopes box, and the parts clear of the towers' glass, the rig
-and the show's fixtures.
+"""The stadium roof's whole-section checks (brief 42, answers 119 to 131 and 137 to 142; b1's section `Roof`), the last
+of seoul_roof.MODULES: it writes no part and checks every Roof row, whichever of the other modules have built theirs,
+after every section has run (ctx.tables holds Site, Stadium, Production, Towers, Below and Roof). With no Roof row each
+line reports what it measured (0 rows) and passes; with rows, a violation FAILs. Plan studs, z above the street.
+The suite: python3 studio/context/tests/seoul_roof_checks_test.py
 
 API (seoul_roof's module contract)
-    build(w, shell, dims) -> None: writes its rows through w (the section's seoul_rows.RowWriter), reading the geometry
-        from shell (a seoul_roof_geom.Shell) and every value from dims (seoul_roof_dims).
-    checks(ctx, tables, shell, dims) -> [(passed, message)]: its own checks, run by seoul_roof.checks.
+    build(w, shell, dims) -> None: writes nothing.
+    checks(ctx, tables, shell, dims) -> [(passed, message)], tables the Roof's own (encoded). The lines:
+      clearance  every Roof row's least distance (exact, between the parts' convex solids) to the peers' rows:
+                   Stadium (the drum's fin crown, cornice and end screens) at least dims.OPEN_BAND_MIN;
+                   Towers (terraces, end screens, glass) at least the slot (seoul_roof.slot_w); a Roof row and a
+                     Towers row meeting the same seat (a spring's shoe and member end, seat_zones) may touch,
+                     overlapping at most JOINT_TOL;
+                   Production: the rings at least dims.RING_CLEAR and every other row (fixtures, speakers, pylons,
+                     columns, cross members) at least dims.FIXTURE_CLEAR, a Roof row at a seat at least dims.BEAM_GAP
+                     from any; the primary hangers (the spine-hanger contacts) and beam 002 at SKY GATE's seat
+                     (dims.SEAT_BEAM, answer 142) may touch; the radial trusses (the spines replace them) and answer
+                     137's dropped beams (dims.DROPPED_RIG) are left out (INFO);
+                   and every Roof row over a terrace (the hull of its joint's end points) at least
+                     dims.TERRACE_HEADROOM over its floor (the joint's terrace z)
+      towers     no Roof row inside a tower's outline (its outline at heights through the row's own z range,
+                 dims.TOWER_SAMPLES of them) by more than JOINT_TOL, and every Roof row off the seats at least the
+                 slot outside it
+      overlap    no coplanar overlap and no interpenetration past JOINT_TOL among all the Roof rows, whichever module
+                 wrote them (seoul_stadium_checks.coplanar and solids), the offenders counted by module pair
+      budget     the Roof's parts per module and in all; once every module builds, inside dims.BUDGET_MIN to
+                 dims.BUDGET_MAX (answer 130)
+      heights    the built top (the highest Roof row within HEIGHT_PROBE of the point) over the stage's centre and each
+                 mouth's crown between S's design height there (dims.CENTRE_Z, dims.MOUTH_CROWN_Z) and that plus
+                 dims.skin_up(), HEIGHT_TOL either way; the section's Lowest the Roof rows' lowest z, at or over the
+                 dry zone's top (seoul_roof.dry_zone_of's ZMax, the contract's lowest underside)
+      flags      every structural member (a row at least dims.RIB_H deep and dims.NODE_W long whose top face's centre
+                 lies on S within MEMBER_TOL) flagged structural ("s", Kit.structural) and not decor; every glow row
+                 (dims.GLOW) decor and not structural; no brass row (dims.BRASS, the bolt caps) structural; no row
+                 both; every row stamped with a Meta row
+    The pure parts (rows, solids and values passed in, no ctx), for the suite: solid_of, convex_distance,
+    clearance_lines, terrace_lines, tower_lines, overlap_lines, budget_lines, height_lines, lowest_lines, flag_lines.
+
+The modules' rows are told apart by rebuilding each module on a fresh writer in MODULES' order (seoul_roof.section
+builds them in that order on one writer), so section row n belongs to the module whose run holds it; when the rebuilt
+counts don't add up to the section's, every row is named ROOF (an INFO line).
 """
-from typing import Any
+from __future__ import annotations
+
+import importlib
+import importlib.util
+import math
+import os
+from collections import Counter
+from dataclasses import dataclass
+from typing import Any, Callable, NamedTuple, Optional, Sequence
+
+import seoul_roof as roof
+import seoul_roof_geom as geom
+import seoul_rows as sr
+import seoul_stadium as stadium
+import seoul_stadium_checks as sc
+
+Check = tuple[bool, str]
+Vec = tuple[float, float, float]
+Box3 = tuple[float, float, float, float, float, float]
+INFO = True
+
+OWN_MODULE = os.path.splitext(os.path.basename(__file__))[0]   # this module's name in seoul_roof.MODULES
+ROOF = "Roof"                       # a Roof row's owner when the modules can't be told apart
+STADIUM, PRODUCTION, TOWERS = "Stadium", "Production", "Towers"   # seoul_plan.SECTIONS' keys
+JOINT_TOL = sc.kit_detail("JOINT_TOL")   # Kit.Detail.JOINT_TOL: flush contact, the most two parts may overlap
+CELL = 16.0               # studs: the 3-D hash's cell over the Roof rows (about two rib pitches)
+HEIGHT_PROBE = 2.0        # studs: the Roof rows within this of a height probe's plan point give its built top
+HEIGHT_TOL = 1.0          # studs: a built top's slack either way of its band (flat pieces on the curved shell)
+MEMBER_TOL = 0.5          # studs: a member's top-face centre this close to S lies on the deck line (a piece's sag)
+PROBE_SIZE = 1e-6         # studs: a row's plan size shrunk to this leaves its top face's centre (top_centre)
+EPS = 1e-12
+MAX_LISTED = 5
+
+# the Parts rows' fields (seoul_rows.FIELDS["Parts"] names)
+F_SHAPE, F_CX, F_CY, F_CZ, F_SX, F_SY, F_SZ = "shape", "cx", "cy", "cz", "sx", "sy", "sz"
+F_FINISH, F_META, F_FLAGS = "finish", "meta", "flags"
+COL = {name: i for i, name in enumerate(sr.FIELDS[sr.KEY_PARTS])}
+META_SOURCE = 0           # a decoded Meta row's source id column (seoul_rows.FIELDS["Meta"])
+ID, CENTRE, SIZE, YAW = "Id", "C", "S", "Yaw"   # the rig tables' and b3's shoes' fields (rig_envelopes' shape)
+
+# a peer row's class (Solid.tag)
+PEER_DRUM, PEER_TOWER = "drum", "tower"
+PEER_RIG, PEER_RING, PEER_HANGER, PEER_SEAT_BEAM, PEER_TRUSS, PEER_DROPPED = (
+    "rig", "ring", "hanger", "seat_beam", "truss", "dropped")
+EXEMPT = (PEER_TRUSS, PEER_DROPPED)
+EXEMPT_WHY = {PEER_TRUSS: "the radial trusses' rows (the spines replace them; s3's)",
+              PEER_DROPPED: "answer 137's dropped beams' rows (dims.DROPPED_RIG; s3's)"}
+
+# the clearance lines' labels, in the order they print
+LBL_DRUM = "the drum (Stadium rows)"
+LBL_TOWER = "the towers (Towers rows, the slot)"
+LBL_TOWER_SEAT = "the towers at the seats (touching allowed)"
+LBL_HANGER = "the primary hangers (touching allowed)"
+LBL_SEAT_BEAM = "beam 002 at SKY GATE's seat (touching allowed)"
+LBL_SEATS = "the rig from the seats"
+LBL_RING = "the rings"
+LBL_RIG = "the rig, fixtures, speakers and pylons"
+LABELS = (LBL_DRUM, LBL_TOWER, LBL_TOWER_SEAT, LBL_HANGER, LBL_SEAT_BEAM, LBL_SEATS, LBL_RING, LBL_RIG)
 
 
+# --------------------------------------------------------------------------------------------- solids
+class Solid(NamedTuple):
+    """A part as a convex solid: its shape first (seoul_stadium_checks reads a row's shape at [0]; a cyl or ball is
+    the box bounding it), its owner (a section key or a roof module), its 1-based row there, its corners, their box,
+    its peer class (PEER_*; "" for a Roof row) and the seats it meets (indices into the seat zones)."""
+    shape: str
+    owner: str
+    index: int
+    points: tuple[Vec, ...]
+    box: Box3
+    tag: str = ""
+    seats: frozenset = frozenset()
+
+
+def _box3(points: Sequence[Vec]) -> Box3:
+    return (min(p[0] for p in points), min(p[1] for p in points), min(p[2] for p in points),
+            max(p[0] for p in points), max(p[1] for p in points), max(p[2] for p in points))
+
+
+def _touch(a: Box3, b: Box3, pad: float) -> bool:
+    return all(a[k] <= b[k + 3] + pad and b[k] <= a[k + 3] + pad for k in range(3))
+
+
+def box_gap(a: Box3, b: Box3) -> float:
+    """The distance between two boxes (0 when they touch or overlap): a lower bound of their parts' distance."""
+    d = [max(0.0, a[k] - b[k + 3], b[k] - a[k + 3]) for k in range(3)]
+    return math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
+
+
+def seats_met(box: Box3, zones: Sequence[Box3]) -> frozenset:
+    return frozenset(k for k, z in enumerate(zones) if _touch(box, z, JOINT_TOL))
+
+
+def solid_of(row: Sequence[Any], owner: str, index: int, tag: str = "", zones: Sequence[Box3] = ()) -> Solid:
+    """A decoded Parts row as a Solid (its corners by seoul_rows.corners, the builder's own transform)."""
+    points = tuple(sr.corners(row))
+    shape = sr.SHAPE_WEDGE if row[COL[F_SHAPE]] == sr.SHAPE_WEDGE else sr.SHAPE_BOX
+    box = _box3(points)
+    return Solid(shape, owner, index, points, box, tag, seats_met(box, zones))
+
+
+def _corners_of(s: Solid) -> Sequence[Vec]:
+    return s.points
+
+
+def penetration(a: Solid, b: Solid) -> float:
+    """How deep two solids overlap (seoul_stadium_checks.solids' least overlap over the separating axes), 0 when they
+    are apart or only touch."""
+    found = sc.solids([a, b], _corners_of, tol=0.0)["offenders"]
+    return found[0][2] if len(found) > 0 else 0.0
+
+
+# --------------------------------------------------------------------------------------------- exact distance
+def _sub(a: Vec, b: Vec) -> Vec:
+    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+
+def _dot(a: Vec, b: Vec) -> float:
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _cross(a: Vec, b: Vec) -> Vec:
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def _point_segment(p: Vec, a: Vec, b: Vec) -> float:
+    d = _sub(b, a)
+    ll = _dot(d, d)
+    t = 0.0 if ll < EPS else max(0.0, min(1.0, _dot(_sub(p, a), d) / ll))
+    return math.dist(p, (a[0] + t * d[0], a[1] + t * d[1], a[2] + t * d[2]))
+
+
+def segment_distance(p1: Vec, q1: Vec, p2: Vec, q2: Vec) -> float:
+    """The least distance between two 3-D segments (their clamped closest points)."""
+    d1, d2, r = _sub(q1, p1), _sub(q2, p2), _sub(p1, p2)
+    a, e, f = _dot(d1, d1), _dot(d2, d2), _dot(d2, r)
+    if a < EPS or e < EPS:
+        return min(_point_segment(p1, p2, q2), _point_segment(q1, p2, q2), _point_segment(p2, p1, q1))
+    c, b = _dot(d1, r), _dot(d1, d2)
+    denom = a * e - b * b
+    s = max(0.0, min(1.0, (b * f - c * e) / denom)) if denom > EPS else 0.0
+    t = (b * s + f) / e
+    if t < 0.0:
+        t, s = 0.0, max(0.0, min(1.0, -c / a))
+    elif t > 1.0:
+        t, s = 1.0, max(0.0, min(1.0, (b - c) / a))
+    c1 = (p1[0] + d1[0] * s, p1[1] + d1[1] * s, p1[2] + d1[2] * s)
+    c2 = (p2[0] + d2[0] * t, p2[1] + d2[1] * t, p2[2] + d2[2] * t)
+    return math.dist(c1, c2)
+
+
+Face = tuple[Vec, list[Vec]]   # (unit normal, corners in boundary order)
+
+
+def _topology(points: Sequence[Vec]) -> tuple[list[Face], list[tuple[Vec, Vec]]]:
+    """A convex solid's faces (seoul_stadium_checks.faces) with their normals, and its edges once each."""
+    faces, edges = [], set()
+    for idx in sc.faces(points):
+        pts = [points[i] for i in idx]
+        n = _cross(_sub(pts[1], pts[0]), _sub(pts[2], pts[0]))
+        length = math.sqrt(_dot(n, n))
+        faces.append(((n[0] / length, n[1] / length, n[2] / length), pts))
+        for a, b in zip(idx, idx[1:] + idx[:1]):
+            edges.add((min(a, b), max(a, b)))
+    return faces, [(points[a], points[b]) for a, b in sorted(edges)]
+
+
+def _point_face(p: Vec, face: Face) -> float:
+    n, pts = face
+    d = _dot(n, _sub(p, pts[0]))
+    q = (p[0] - d * n[0], p[1] - d * n[1], p[2] - d * n[2])
+    sides = [_dot(_cross(_sub(b, a), _sub(q, a)), n) for a, b in zip(pts, pts[1:] + pts[:1])]
+    if all(s >= -EPS for s in sides) or all(s <= EPS for s in sides):
+        return abs(d)
+    return min(_point_segment(p, a, b) for a, b in zip(pts, pts[1:] + pts[:1]))
+
+
+def convex_distance(a: Solid, b: Solid) -> float:
+    """The exact least distance between two convex solids, 0 when they touch or overlap: the closest features of two
+    apart convex solids are a corner and a face, or two edges."""
+    if penetration(a, b) > 0.0:
+        return 0.0
+    fa, ea = _topology(a.points)
+    fb, eb = _topology(b.points)
+    best = min(min(_point_face(p, f) for f in fb) for p in a.points)
+    best = min(best, min(min(_point_face(p, f) for f in fa) for p in b.points))
+    for p1, q1 in ea:
+        for p2, q2 in eb:
+            best = min(best, segment_distance(p1, q1, p2, q2))
+    return best
+
+
+# --------------------------------------------------------------------------------------------- the hash
+Cell = tuple[int, int, int]
+
+
+def _cells(box: Box3, pad: float) -> list[Cell]:
+    lo = [math.floor((box[k] - pad) / CELL) for k in range(3)]
+    hi = [math.floor((box[k + 3] + pad) / CELL) for k in range(3)]
+    return [(x, y, z) for x in range(lo[0], hi[0] + 1) for y in range(lo[1], hi[1] + 1)
+            for z in range(lo[2], hi[2] + 1)]
+
+
+def grid(solids: Sequence[Solid]) -> dict[Cell, list[int]]:
+    out: dict[Cell, list[int]] = {}
+    for i, s in enumerate(solids):
+        for c in _cells(s.box, 0.0):
+            out.setdefault(c, []).append(i)
+    return out
+
+
+def near(cells: dict[Cell, list[int]], box: Box3, pad: float) -> set[int]:
+    out: set[int] = set()
+    for c in _cells(box, pad):
+        out.update(cells.get(c, ()))
+    return out
+
+
+# --------------------------------------------------------------------------------------------- clearance
+class Rule(NamedTuple):
+    label: str
+    clear: float      # the least distance (0 for a contact rule)
+    contact: bool     # touching allowed, overlapping at most the tolerance
+
+
+class Values(NamedTuple):
+    drum: float       # dims.OPEN_BAND_MIN
+    slot: float       # seoul_roof.slot_w
+    ring: float       # dims.RING_CLEAR
+    fixture: float    # dims.FIXTURE_CLEAR
+    beam_gap: float   # dims.BEAM_GAP
+    tol: float        # JOINT_TOL
+
+
+def rule_of(v: Values, r: Solid, p: Solid) -> Optional[Rule]:
+    """The rule between a Roof row and a peer row (the module docstring's clearance), None for a peer left out."""
+    if p.tag in EXEMPT:
+        return None
+    if p.tag == PEER_DRUM:
+        return Rule(LBL_DRUM, v.drum, False)
+    if p.tag == PEER_TOWER:
+        if len(r.seats & p.seats) > 0:
+            return Rule(LBL_TOWER_SEAT, 0.0, True)
+        return Rule(LBL_TOWER, v.slot, False)
+    if p.tag == PEER_HANGER:
+        return Rule(LBL_HANGER, 0.0, True)
+    seated = len(r.seats) > 0
+    if p.tag == PEER_SEAT_BEAM and seated:
+        return Rule(LBL_SEAT_BEAM, 0.0, True)
+    if seated or p.tag == PEER_SEAT_BEAM:
+        return Rule(LBL_SEATS, v.beam_gap, False)
+    if p.tag == PEER_RING:
+        return Rule(LBL_RING, v.ring, False)
+    return Rule(LBL_RIG, v.fixture, False)
+
+
+def reach(v: Values) -> float:
+    """The farthest any rule looks."""
+    return max(v.drum, v.slot, v.ring, v.fixture, v.beam_gap) + v.tol
+
+
+@dataclass
+class Tally:
+    """One rule's measure: the pairs measured exactly, the least distance (or a contact rule's deepest overlap) and
+    its pair, and the pairs breaking the rule."""
+    clear: float
+    contact: bool
+    pairs: int = 0
+    least: float = math.inf
+    deepest: float = 0.0
+    worst: str = ""
+    bad: int = 0
+
+
+def _pair_name(r: Solid, p: Solid) -> str:
+    return "%s row %d to %s row %d" % (r.owner, r.index, p.owner, p.index)
+
+
+def _measure(t: Tally, r: Solid, p: Solid, tol: float) -> None:
+    if t.contact:
+        if box_gap(r.box, p.box) > 0.0:
+            return
+        t.pairs += 1
+        depth = penetration(r, p)
+        if depth > t.deepest:
+            t.deepest, t.worst = depth, _pair_name(r, p)
+        t.bad += 1 if depth > tol else 0
+        return
+    if box_gap(r.box, p.box) >= t.clear:
+        return
+    t.pairs += 1
+    d = convex_distance(r, p)
+    if d < t.least:
+        t.least, t.worst = d, _pair_name(r, p)
+    t.bad += 1 if d < t.clear - tol else 0
+
+
+def _tally_line(label: str, t: Optional[Tally], counts: tuple[int, int], tol: float) -> Check:
+    if t is None or t.pairs == 0:
+        return (INFO, "roof clear of %s: no pair within reach (%d Roof rows, %d peer rows)" % ((label,) + counts))
+    if t.contact:
+        return (t.bad == 0, "roof clear of %s: %d touching pairs, deepest overlap %.4f studs (%s; at most %g), %d past "
+                "it" % (label, t.pairs, t.deepest, t.worst or "none", tol, t.bad))
+    return (t.bad == 0, "roof clear of %s: least %.3f studs (%s; at least %g), %d pairs closer"
+            % (label, t.least, t.worst, t.clear, t.bad))
+
+
+def clearance_lines(roof_solids: Sequence[Solid], peers: Sequence[Solid], v: Values) -> list[Check]:
+    """The clearance lines (the module docstring): each peer row against the Roof rows near it, a line per rule."""
+    tallies: dict[str, Tally] = {}
+    left_out: Counter = Counter()
+    cells = grid(roof_solids)
+    pad = reach(v)
+    for p in peers:
+        if p.tag in EXEMPT:
+            left_out[p.tag] += 1
+            continue
+        for i in near(cells, p.box, pad):
+            r = roof_solids[i]
+            rule = rule_of(v, r, p)
+            if rule is None:
+                continue
+            t = tallies.setdefault(rule.label, Tally(rule.clear, rule.contact))
+            _measure(t, r, p, v.tol)
+    counts = (len(roof_solids), len(peers))
+    out = [_tally_line(label, tallies.get(label), counts, v.tol) for label in LABELS]
+    for tag, n in sorted(left_out.items()):
+        out.append((INFO, "roof clearance leaves out %d of %s" % (n, EXEMPT_WHY[tag])))
+    return out
+
+
+class Terrace(NamedTuple):
+    key: str
+    region: list[geom.Point2]   # the hull of its joint's terrace end points
+    floor: float                # the joint's terrace z
+
+
+def _plan_hull(s: Solid) -> list[geom.Point2]:
+    return sc.hull([(p[0], p[1]) for p in s.points])
+
+
+def _plan_box_apart(b: Box3, x0: float, y0: float, x1: float, y1: float) -> bool:
+    return b[3] < x0 or b[0] > x1 or b[4] < y0 or b[1] > y1
+
+
+def terrace_lines(roof_solids: Sequence[Solid], terraces: Sequence[Terrace], headroom: float) -> list[Check]:
+    out: list[Check] = []
+    for t in terraces:
+        x0, y0 = min(p[0] for p in t.region), min(p[1] for p in t.region)
+        x1, y1 = max(p[0] for p in t.region), max(p[1] for p in t.region)
+        least, worst, over = math.inf, "", 0
+        for s in roof_solids:
+            if _plan_box_apart(s.box, x0, y0, x1, y1) or sc.polygon_distance(_plan_hull(s), t.region) > 0.0:
+                continue
+            over += 1
+            if s.box[2] - t.floor < least:
+                least, worst = s.box[2] - t.floor, "%s row %d" % (s.owner, s.index)
+        if over == 0:
+            out.append((INFO, "roof over %s's terrace: no Roof row over it (%d Roof rows)" % (t.key, len(roof_solids))))
+            continue
+        out.append((least >= headroom, "roof over %s's terrace: %d Roof rows over it, the lowest %.2f studs over its "
+                    "floor (z %g; %s; at least %g)" % (t.key, over, least, t.floor, worst, headroom)))
+    return out
+
+
+# --------------------------------------------------------------------------------------------- the towers' outlines
+OutlineAt = Callable[[float], list[geom.Point2]]
+
+
+class TowerBand(NamedTuple):
+    key: str
+    outline_at: OutlineAt
+    samples: int                 # heights sampled through a row's z range (dims.TOWER_SAMPLES)
+
+
+def plan_gap(hull: Sequence[geom.Point2], outline: Sequence[geom.Point2]) -> float:
+    """How far a convex footprint stays outside an outline (any simple polygon): negative when it reaches into it,
+    -inf when it passes through (their edges cross with no corner of either inside the other)."""
+    gap = min(geom.polygon_distance(outline, p) for p in hull)
+    gap = min(gap, min(geom.polygon_distance(hull, q) for q in outline))
+    if gap <= 0.0:
+        return gap
+    n, m = len(hull), len(outline)
+    for k in range(n):
+        for j in range(m):
+            if geom.segments_cross(hull[k], hull[(k + 1) % n], outline[j], outline[(j + 1) % m]) is not None:
+                return -math.inf
+    return gap
+
+
+def _row_gap(s: Solid, band: TowerBand) -> float:
+    hull = _plan_hull(s)
+    z0, z1 = s.box[2], s.box[5]
+    return min(plan_gap(hull, band.outline_at(z0 + (z1 - z0) * j / (band.samples - 1))) for j in range(band.samples))
+
+
+def _band_box(band: TowerBand, z0: float, z1: float, pad: float) -> tuple[float, float, float, float]:
+    pts = [p for j in range(band.samples) for p in band.outline_at(z0 + (z1 - z0) * j / (band.samples - 1))]
+    return (min(p[0] for p in pts) - pad, min(p[1] for p in pts) - pad, max(p[0] for p in pts) + pad,
+            max(p[1] for p in pts) + pad)
+
+
+def tower_lines(roof_solids: Sequence[Solid], bands: Sequence[TowerBand], slot: float, tol: float) -> list[Check]:
+    """No Roof row inside a tower's outline; those off the seats at least the slot outside it."""
+    if len(roof_solids) == 0:
+        return [(INFO, "roof outside the towers: 0 Roof rows measured")]
+    out: list[Check] = []
+    z0, z1 = min(s.box[2] for s in roof_solids), max(s.box[5] for s in roof_solids)
+    for band in bands:
+        x0, y0, x1, y1 = _band_box(band, z0, z1, slot)
+        inside, free = (math.inf, ""), (math.inf, "")
+        for s in roof_solids:
+            if _plan_box_apart(s.box, x0, y0, x1, y1):
+                continue
+            here = (_row_gap(s, band), "%s row %d" % (s.owner, s.index))
+            inside = min(inside, here)
+            free = min(free, here) if len(s.seats) == 0 else free
+        if inside[1] == "":
+            out.append((INFO, "roof outside %s: no Roof row within the slot of its outline" % band.key))
+            continue
+        ok = inside[0] >= -tol and (free[1] == "" or free[0] >= slot - tol)
+        off = "none" if free[1] == "" else "%.3f studs (%s)" % free
+        out.append((ok, "roof outside %s: least %.3f studs outside its outline (%s; at most %g in), off the seats "
+                    "least %s (the slot %g)" % (band.key, inside[0], inside[1], tol, off, slot)))
+    return out
+
+
+# --------------------------------------------------------------------------------------------- overlap, budget
+OwnerOf = Callable[[int], str]
+
+
+def _pairs_by_owner(offenders: Sequence[tuple[int, int, float]], owner_of: OwnerOf) -> str:
+    pairs: Counter = Counter()
+    for i, j, _ in offenders:
+        pairs[tuple(sorted((owner_of(i), owner_of(j))))] += 1
+    listed = ", ".join("%s x %s %d" % (a, b, n) for (a, b), n in pairs.most_common(MAX_LISTED))
+    rows = ", ".join("rows %d and %d (%.4f)" % o for o in offenders[:MAX_LISTED])
+    return "%s; e.g. %s" % (listed, rows)
+
+
+def overlap_lines(rows: Sequence[Sequence[Any]], owner_of: OwnerOf, tol: float) -> list[Check]:
+    """No coplanar overlap and no interpenetration past tol among the Roof rows (seoul_stadium_checks)."""
+    if len(rows) == 0:
+        return [(INFO, "roof coplanar faces and interpenetration: 0 Roof rows measured")]
+    flat = sc.coplanar(rows, sr.corners)
+    deep = sc.solids(rows, sr.corners, tol=tol)
+    out: list[Check] = []
+    for word, found, unit in (("coplanar faces", flat, "sq studs"), ("interpenetration", deep, "studs")):
+        offenders = found["offenders"]
+        detail = "" if len(offenders) == 0 else ": %s %s" % (_pairs_by_owner(offenders, owner_of), unit)
+        out.append((len(offenders) == 0, "roof %s: %d offending pairs among %d box and wedge rows (%d cylinders and "
+                    "balls skipped; tolerance %g)%s" % (word, len(offenders), found["checked"], found["skipped"],
+                                                        tol, detail)))
+    return out
+
+
+def budget_lines(counts: Sequence[tuple[str, Optional[int]]], total: int, lo: int, hi: int) -> list[Check]:
+    """The parts per module (None: not written) and the total against answer 130's range once every module builds."""
+    parts = ", ".join("%s %s" % (name, "not written" if n is None else "%d" % n) for name, n in counts)
+    pending = [name for name, n in counts if n is None or n == 0]
+    if len(pending) > 0:
+        return [(INFO, "roof parts: %d (%s); answer 130's %d to %d applies once every module builds (pending: %s)"
+                 % (total, parts, lo, hi, ", ".join(pending)))]
+    within = lo <= total <= hi
+    return [(within, "roof parts: %d (%s): answer 130's %d to %d, %s"
+             % (total, parts, lo, hi, "within" if within else "outside"))]
+
+
+# --------------------------------------------------------------------------------------------- heights
+class Probe(NamedTuple):
+    name: str
+    xy: geom.Point2
+    deck: float        # S's design height there
+
+
+def built_top(roof_solids: Sequence[Solid], xy: geom.Point2, radius: float) -> Optional[float]:
+    """The highest Roof row's top within radius of a plan point, None when no row is."""
+    best: Optional[float] = None
+    for s in roof_solids:
+        if _plan_box_apart(s.box, xy[0] - radius, xy[1] - radius, xy[0] + radius, xy[1] + radius):
+            continue
+        if sc.point_distance(_plan_hull(s), xy) <= radius:
+            best = s.box[5] if best is None else max(best, s.box[5])
+    return best
+
+
+def height_lines(roof_solids: Sequence[Solid], probes: Sequence[Probe], skin: float, tol: float) -> list[Check]:
+    out: list[Check] = []
+    for pr in probes:
+        top = built_top(roof_solids, pr.xy, HEIGHT_PROBE)
+        lo, hi = pr.deck - tol, pr.deck + skin + tol
+        if top is None:
+            out.append((INFO, "roof height at %s: no Roof row within %g studs (%d Roof rows; S %g)"
+                        % (pr.name, HEIGHT_PROBE, len(roof_solids), pr.deck)))
+            continue
+        out.append((lo <= top <= hi, "roof height at %s: built top %.2f (S %g; %.2f to %.2f)"
+                    % (pr.name, top, pr.deck, lo, hi)))
+    return out
+
+
+def lowest_lines(roof_solids: Sequence[Solid], lowest: Optional[float], floor: float, tol: float) -> list[Check]:
+    """The section's Lowest is the rows' lowest z, at or over the contract's lowest underside (floor)."""
+    if len(roof_solids) == 0:
+        return [(lowest is None, "roof lowest: 0 Roof rows, the section's Lowest %s" % lowest)]
+    built = min(s.box[2] for s in roof_solids)
+    ok = lowest is not None and abs(lowest - built) <= tol and built >= floor - tol
+    return [(ok, "roof lowest: built z %.3f, the section's Lowest %s, the dry zone's top %.3f (at or under it)"
+             % (built, lowest, floor))]
+
+
+# --------------------------------------------------------------------------------------------- flags
+class FlagValues(NamedTuple):
+    depth: float       # a member is at least this deep (dims.RIB_H)
+    length: float      # and this long (dims.NODE_W): a tenon end or a bolt cap is shorter
+    glow: str          # the glow rows' finish key (seoul_rows.FINISH_PALETTE + dims.GLOW)
+    brass: str         # the bolt caps' finish key (FINISH_PALETTE + dims.BRASS)
+    tol: float         # MEMBER_TOL
+
+
+MEMBER, GLOW, BRASS = "member", "glow", "brass"   # flag_lines' row kinds
+KINDS = (MEMBER, GLOW, BRASS)
+BAD, BOTH, UNSTAMPED = "bad ", "both", "unstamped"
+
+
+def top_centre(row: Sequence[Any]) -> Vec:
+    """The centre of a row's top face (its local up face) in plan space."""
+    probe = list(row)
+    probe[COL[F_SHAPE]], probe[COL[F_SX]], probe[COL[F_SY]] = sr.SHAPE_BOX, PROBE_SIZE, PROBE_SIZE
+    pts = sorted(sr.corners(probe), key=lambda p: p[2])
+    top = pts[len(pts) // 2:]
+    return (sum(p[0] for p in top) / len(top), sum(p[1] for p in top) / len(top), sum(p[2] for p in top) / len(top))
+
+
+def _finish_key(row: Sequence[Any]) -> str:
+    return str(row[COL[F_FINISH]]).split(sr.FINISH_TONE_SEP)[0]
+
+
+def is_member(row: Sequence[Any], height: Callable[[float, float], float], v: FlagValues) -> bool:
+    if row[COL[F_SZ]] < v.depth - v.tol or row[COL[F_SX]] < v.length:
+        return False
+    top = top_centre(row)
+    return abs(top[2] - height(top[0], top[1])) <= v.tol
+
+
+def _rows_of(found: list[int]) -> str:
+    return "" if len(found) == 0 else " (rows %s)" % ", ".join("%d" % i for i in found[:MAX_LISTED])
+
+
+def flag_lines(rows: Sequence[Sequence[Any]], height: Callable[[float, float], float], v: FlagValues) -> list[Check]:
+    """Structural members flagged "s" and not "d"; glow rows "d" not "s"; brass rows not "s"; none both; every row
+    stamped with Meta."""
+    found: dict[str, list[int]] = {k: [] for k in KINDS + tuple(BAD + k for k in KINDS) + (BOTH, UNSTAMPED)}
+    for i, row in enumerate(rows, start=1):
+        flags, key = str(row[COL[F_FLAGS]]), _finish_key(row)
+        s, d = sr.FLAG_STRUCTURAL in flags, sr.FLAG_DECOR in flags
+        if s and d:
+            found[BOTH].append(i)
+        if row[COL[F_META]] == 0:
+            found[UNSTAMPED].append(i)
+        if key == v.glow:
+            kind, bad = GLOW, s or not d
+        elif key == v.brass:
+            kind, bad = BRASS, s
+        elif is_member(row, height, v):
+            kind, bad = MEMBER, not s or d
+        else:
+            continue
+        found[kind].append(i)
+        if bad:
+            found[BAD + kind].append(i)
+    f = {k: len(x) for k, x in found.items()}
+    return [(f[BAD + MEMBER] == 0, "roof structural flags: %d members on the deck line, %d not flagged structural or "
+             "flagged decor%s" % (f[MEMBER], f[BAD + MEMBER], _rows_of(found[BAD + MEMBER]))),
+            (f[BAD + GLOW] + f[BAD + BRASS] + f[BOTH] == 0,
+             "roof decor flags: %d glow rows, %d not decor or flagged structural%s; %d brass rows, %d flagged "
+             "structural%s; %d rows both structural and decor%s"
+             % (f[GLOW], f[BAD + GLOW], _rows_of(found[BAD + GLOW]), f[BRASS], f[BAD + BRASS],
+                _rows_of(found[BAD + BRASS]), f[BOTH], _rows_of(found[BOTH]))),
+            (f[UNSTAMPED] == 0, "roof meta: %d of %d Roof rows without a Meta row%s"
+             % (f[UNSTAMPED], len(rows), _rows_of(found[UNSTAMPED])))]
+
+
+# --------------------------------------------------------------------------------------------- the runtime glue
 def build(w: Any, shell: Any, dims: Any) -> None:
     return None
 
 
-def checks(ctx: Any, tables: Any, shell: Any, dims: Any) -> list:
-    return []
+def _parts(tables: dict[str, Any]) -> list[list[Any]]:
+    if sr.KEY_PARTS not in tables:
+        return []
+    return sr.reader(tables).decoded()[sr.KEY_PARTS]
+
+
+def module_counts(ctx: Any, shell: Any, dims: Any) -> list[tuple[str, Optional[int]]]:
+    """Each other roof module's parts, rebuilt on a fresh writer in MODULES' order (None: not written)."""
+    out: list[tuple[str, Optional[int]]] = []
+    for name in roof.MODULES:
+        if name == OWN_MODULE:
+            continue
+        mod = stadium.sibling(name, log=None)
+        if mod is None:
+            out.append((name, None))
+            continue
+        w = ctx.rows()
+        mod.build(w, shell, dims)
+        out.append((name, w.count()))
+    return out
+
+
+def owner_fn(counts: Sequence[tuple[str, Optional[int]]], total: int) -> tuple[OwnerOf, bool]:
+    """Row index -> the module that wrote it, and whether the rebuilt counts add up to the section's rows."""
+    ends, run = [], 0
+    for name, n in counts:
+        run += 0 if n is None else n
+        ends.append((run, name))
+    if run != total:
+        return (lambda i: ROOF), False
+
+    def owner(i: int) -> str:
+        return next(name for end, name in ends if i <= end)
+
+    return owner, True
+
+
+def _zone(c: Sequence[float], size: Sequence[float], yaw: float) -> Box3:
+    rect = geom.rect_corners((c[0], c[1]), size[0], size[1], yaw)
+    return (min(q[0] for q in rect), min(q[1] for q in rect), c[2] - size[2] / 2,
+            max(q[0] for q in rect), max(q[1] for q in rect), c[2] + size[2] / 2)
+
+
+def seat_zones(ctx: Any, ins: Any, dims: Any) -> list[Box3]:
+    """Each spring's seat as a box: from dims.SHOE_IN behind the face to the slot and dims.SPRING_BOX_L in front,
+    its section grown by dims.SHOE_RIM each side (seoul_roof_fit's stand-in shoe and member end together), and b3's
+    shoes (seoul_towers_roof_seat.shoes) when published."""
+    out: list[Box3] = []
+    for r in roof.springs_of(ins):
+        p, d, (w, h) = r[roof.K_POINT], r[roof.K_DIR], r[roof.K_SECTION]
+        a, b = -dims.SHOE_IN, ins.slot_w + dims.SPRING_BOX_L
+        c = (p[0] + d[0] * (a + b) / 2, p[1] + d[1] * (a + b) / 2, p[2])
+        size = (b - a, w + 2 * dims.SHOE_RIM, h + 2 * dims.SHOE_RIM)
+        out.append(_zone(c, size, math.degrees(math.atan2(d[1], d[0]))))
+    if importlib.util.find_spec(roof.ROOF_SEAT) is not None:
+        seat = importlib.import_module(roof.ROOF_SEAT)
+        if hasattr(seat, roof.SEAT_SHOES):
+            out += [_zone(e[CENTRE], e[SIZE], e[YAW]) for e in getattr(seat, roof.SEAT_SHOES)(ctx)]
+    return out
+
+
+def production_tags(prod: dict[str, Any], dims: Any) -> dict[str, str]:
+    """Archive id -> peer class for the Production rows the rules tell apart (any other is PEER_RIG). s3's rig module
+    is read here, in the checks only."""
+    rig = importlib.import_module(roof.RIG_MODULE)
+    table = prod.get(rig.RIG, {})
+    tags = {e[ID]: PEER_RING for e in table.get(rig.RIG_RINGS, [])}
+    tags.update({e[ID]: PEER_HANGER for e in table.get(rig.RIG_HANGERS, [])})
+    for t in table.get(rig.RIG_TRUSSES, []):
+        for key in (rig.TRUSS_CHORDS, rig.TRUSS_VERTICALS, rig.TRUSS_DIAGONALS):
+            tags.update({e[ID]: PEER_TRUSS for e in t[key]})
+    tags.update({i: PEER_DROPPED for i in dims.DROPPED_RIG})
+    tags[dims.SEAT_BEAM] = PEER_SEAT_BEAM
+    return tags
+
+
+def peer_solids(tables: dict[str, Any], owner: str, tag_of: Callable[[str], str], region: Box3, pad: float,
+                zones: Sequence[Box3]) -> list[Solid]:
+    """A section's rows within pad of the region (the box round the Roof rows) as Solids, tag_of(archive id) their
+    class; a row is first kept or left by its bounding sphere, before its corners are found."""
+    if sr.KEY_PARTS not in tables:
+        return []
+    decoded = sr.reader(tables).decoded()
+    meta = decoded[sr.KEY_META]
+    out: list[Solid] = []
+    for i, row in enumerate(decoded[sr.KEY_PARTS], start=1):
+        c = (row[COL[F_CX]], row[COL[F_CY]], row[COL[F_CZ]])
+        half = math.sqrt(row[COL[F_SX]] ** 2 + row[COL[F_SY]] ** 2 + row[COL[F_SZ]] ** 2) / 2
+        if not _touch((c[0] - half, c[1] - half, c[2] - half, c[0] + half, c[1] + half, c[2] + half), region, pad):
+            continue
+        source = meta[row[COL[F_META]] - 1][META_SOURCE] if row[COL[F_META]] != 0 else ""
+        out.append(solid_of(row, owner, i, tag_of(source), zones))
+    return out
+
+
+def _terraces(ins: Any) -> list[Terrace]:
+    out = []
+    for t in ins.towers:
+        terrace = t.joint[stadium.J_TERRACE]
+        pts = [p for e in terrace[stadium.T_ENDS] for p in (e[stadium.E_INNER], e[stadium.E_OUTER])]
+        out.append(Terrace(t.key, sc.hull([(p[0], p[1]) for p in pts]), terrace[stadium.T_Z]))
+    return out
+
+
+def _probes(shell: Any, dims: Any) -> list[Probe]:
+    out = [Probe("the stage's centre", shell.root, dims.CENTRE_Z)]
+    n = len(shell.seats)
+    for k in range(len(shell.edges)):
+        c = shell.mouth_crown(k)
+        out.append(Probe("mouth %s-%s's crown" % (shell.seats[k].key, shell.seats[(k + 1) % n].key), (c[0], c[1]),
+                         dims.MOUTH_CROWN_Z))
+    return out
+
+
+def _clearance(ctx: Any, ins: Any, dims: Any, solids: list[Solid], zones: list[Box3]) -> list[Check]:
+    v = Values(dims.OPEN_BAND_MIN, ins.slot_w, dims.RING_CLEAR, dims.FIXTURE_CLEAR, dims.BEAM_GAP, JOINT_TOL)
+    peers: list[Solid] = []
+    if len(solids) > 0:
+        region = (min(s.box[0] for s in solids), min(s.box[1] for s in solids), min(s.box[2] for s in solids),
+                  max(s.box[3] for s in solids), max(s.box[4] for s in solids), max(s.box[5] for s in solids))
+        tags = production_tags(ctx.tables.get(PRODUCTION, {}), dims)
+        for key, tag_of in ((STADIUM, lambda _: PEER_DRUM), (TOWERS, lambda _: PEER_TOWER),
+                            (PRODUCTION, lambda source: tags.get(source, PEER_RIG))):
+            peers += peer_solids(ctx.tables.get(key, {}), key, tag_of, region, reach(v), zones)
+    return clearance_lines(solids, peers, v) + terrace_lines(solids, _terraces(ins), dims.TERRACE_HEADROOM)
+
+
+def checks(ctx: Any, tables: dict[str, Any], shell: Any, dims: Any) -> list[Check]:
+    ins = roof.inputs(ctx)
+    rows = _parts(tables)
+    counts = module_counts(ctx, shell, dims)
+    owner, attributed = owner_fn(counts, len(rows))
+    zones = seat_zones(ctx, ins, dims)
+    solids = [solid_of(row, owner(i), i, "", zones) for i, row in enumerate(rows, start=1)]
+    bands = [TowerBand(t.key, t.outline_at, dims.TOWER_SAMPLES) for t in ins.towers]
+    out = _clearance(ctx, ins, dims, solids, zones)
+    out += tower_lines(solids, bands, ins.slot_w, JOINT_TOL)
+    out += overlap_lines(rows, owner, JOINT_TOL)
+    if not attributed:
+        out.append((INFO, "roof rows by module: the modules' rebuilt parts (%d) don't add up to the section's %d, so "
+                    "every row is named %s" % (sum(n or 0 for _, n in counts), len(rows), ROOF)))
+    out += budget_lines(counts, len(rows), dims.BUDGET_MIN, dims.BUDGET_MAX)
+    out += height_lines(solids, _probes(shell, dims), dims.skin_up(), HEIGHT_TOL)
+    out += lowest_lines(solids, tables.get(roof.LOWEST_KEY), roof.dry_zone_of(ins)[roof.DZ_ZMAX], JOINT_TOL)
+    fv = FlagValues(dims.RIB_H, dims.NODE_W, sr.FINISH_PALETTE + dims.GLOW, sr.FINISH_PALETTE + dims.BRASS, MEMBER_TOL)
+    return out + flag_lines(rows, shell.height, fv)
