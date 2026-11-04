@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""The design lobbies' below-street heads (answer 100; seoul_towers_lobby_design_plan.below_heads, its "The heads"):
-for every design tower (seoul_towers_loft.SOURCE's keys, each with source DESIGN) on a bare ctx (no section run, so the
-heads read no section's rows) the records' shape: three CCW plan polygons, the stair's cut STAIR_CUT_L by STAIR_CUT_W
-along the tower's axis round its STAIR_OPEN_L by STAIR_OPEN_W opening, the arrival a top flight wide on the cut's
-street edge, the shaft SHAFT_X by SHAFT_Y plan-aligned with its door SERVICE_DOOR_W wide on its door face (plan +x or
--x), every z design_plan's floor_top; each inside the arrival zone (arrival_zone, the rect round them), the lobby and
-the room (the base CLEAR_AISLE in); CLEAR_PRIMARY or more from the core, every column's foot zone and envelope and
-every portal jamb (site_obstacles, from the archive), off the axis, and the cut from the shaft and
-the landing; the same records with the sections before Towers run, by name (below_heads_named), and an unknown name
-raising; heads_row as the records. Then the design lobby built (seoul_towers_lobby.add with SOURCE design): its
-BelowHeads rows are heads_row's, the heads' checks (check_heads, the zone, the routes to the stair's arrival and the
-service lift's landing) pass, and they catch a part in the stair's cut and a part on the landing.
+"""The design lobbies' below-street heads (answer 100; seoul_towers_lobby_design_plan.below_heads, its "The heads"): for
+every design tower (seoul_towers_loft.SOURCE's keys, each with source DESIGN) on a bare ctx (no section run, so the
+heads read no section's rows) the records' shape: CCW plan polygons, the stair's cut STAIR_CUT_L by STAIR_CUT_W along
+the tower's axis round its STAIR_OPEN_L by STAIR_OPEN_W opening (no wall on the arrival end: the cut's street edge is
+the opening's), the arrival a top flight wide on that edge, the shaft SHAFT_X by SHAFT_Y plan-aligned with its door
+SERVICE_DOOR_W wide on its door face (plan +x or -x), every z design_plan's floor_top; each inside the arrival zone
+(arrival_zone, the rect round them), the lobby and the room (the base CLEAR_AISLE in); CLEAR_PRIMARY or more from the
+core, every column's foot zone and envelope and every portal jamb (site_obstacles, from the archive), off the axis,
+and the cut from the shaft and the landing; the same records with the sections before Towers run, by name
+(below_heads_named), and an unknown name raising; heads_row as the records. Then the design lobby built
+(seoul_towers_lobby.add with SOURCE design): its BelowHeads rows are heads_row's, the heads' checks (check_heads with
+the floor reaching the arrival edge, the zone, the routes to the stair's arrival and the service lift's landing)
+pass, and they catch a part in the stair's cut and a part on the landing.
 Run from the repo root:
     python3 studio/context/tests/seoul_towers_lobby_heads_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -35,8 +36,8 @@ SOURCES = dict.fromkeys(ST.TL.SOURCE, DESIGN)   # every tower built from its des
 TOWERS_KEY = "Towers"   # seoul_plan.SECTIONS' key of this section: the design lobby needs the ones before it
 EPS, SET, CP, AISLE = LY["EPS"], LY["SET"], LY["CLEAR_PRIMARY"], LY["CLEAR_AISLE"]
 QUAD = 4                # a head's polygon: a rectangle
-HEAD_LINES = ("stair's cut", "the shaft", "stair's guard", "service lift's walls", "landing floored", "BelowHeads row",
-              "arrival zone", DPL.ROUTE_STAIR, DPL.ROUTE_LIFT)   # the check lines of the heads, by what they name
+HEAD_LINES = ("stair's cut", "arrival edge", "the shaft", "stair's guard", "service lift's walls", "landing floored",
+              "BelowHeads row", "arrival zone", DPL.ROUTE_STAIR, DPL.ROUTE_LIFT)   # the heads' check lines, by name
 PROBE = 1.0             # a probe part's side (studs), standing on the floor
 FINISH = LY["FIN_STONE"]
 results = []
@@ -80,7 +81,7 @@ def shape_cases(tower, plan, heads):
     cut, opening = sorted(sides(st["poly"])[:2]), sorted(sides(st["open"])[:2])
     check(abs(cut[0] - DPL.STAIR_CUT_W) <= EPS and abs(cut[1] - DPL.STAIR_CUT_L) <= EPS
           and abs(opening[0] - DPL.STAIR_OPEN_W) <= EPS and abs(opening[1] - DPL.STAIR_OPEN_L) <= EPS
-          and abs(DL.wrap(st["yaw"] - plan["bearing"])) <= EPS and all(DL.inside(st["poly"], p) for p in st["open"]),
+          and abs(DL.wrap(st["yaw"] - plan["bearing"])) <= EPS and all(LY["inside"](st["poly"], p) for p in st["open"]),
           f"{key}: the stair's cut {cut[1]:g} by {cut[0]:g} round its opening {opening[1]:g} by {opening[0]:g} "
           f"(BELOW_FLIGHT_W {DPL.BELOW_FLIGHT_W:g}, BELOW_TOP_RISERS {DPL.BELOW_TOP_RISERS}, BELOW_WALL_T "
           f"{DPL.BELOW_WALL_T:g}), along the axis (yaw {st['yaw']:.3f}, bearing {plan['bearing']:.3f})")
@@ -110,7 +111,7 @@ def place_cases(ctx, tower, plan, heads, site):
     st, sh, la = heads[DPL.HEAD_STAIR], heads[DPL.HEAD_SHAFT], heads[DPL.HEAD_LANDING]
     x0, y0, x1, y1 = DPL.arrival_zone(heads)
     room = LY["ccw"](DL.offset(plan["base"], -AISLE))
-    pts = [p for poly in (st["poly"], sh["poly"], la["poly"]) for p in poly]
+    pts = [p for poly in (st["reach"], sh["poly"], la["poly"]) for p in poly]
     check(all(x0 - EPS <= p[0] <= x1 + EPS and y0 - EPS <= p[1] <= y1 + EPS for p in pts)
           and all(LY["contains"]([plan["lobby"]], p) and LY["inside"](room, p) for p in pts),
           f"{key}: the heads inside the arrival zone, the lobby and the room (the base CLEAR_AISLE in)")
@@ -119,12 +120,12 @@ def place_cases(ctx, tower, plan, heads, site):
     keep = [("core", DPL.core_poly(lay))] + [(j["id"], j["poly"]) for j in mine[DPL.JAMBS]]
     keep += [(c["id"] + " foot", c["foot"]) for c in mine[DPL.COLUMNS]]
     keep += [(c["id"] + " shaft", c["env"]) for c in mine[DPL.COLUMNS]]
-    for name, poly in (("cut", st["poly"]), ("shaft", sh["poly"]), ("landing", la["poly"])):
+    for name, poly in (("cut and its guard", st["reach"]), ("shaft", sh["poly"]), ("landing", la["poly"])):
         least = min((DL.clearance(poly, q), n) for n, q in keep)
         check(least[0] >= CP - EPS and len(mine[DPL.JAMBS]) > 0,
               f"{key}: the {name} {least[0]:.2f} from the nearest of the core, columns and jambs ({least[1]}; "
               f"CLEAR_PRIMARY {CP:g})")
-    gaps = [DL.clearance(st["poly"], q) for q in (sh["poly"], la["poly"])]
+    gaps = [DL.clearance(st["reach"], q) for q in (sh["poly"], la["poly"])]
     axis = min(st["side"] * plan["frame"].uv(p)[1] for p in pts)
     check(min(gaps) >= CP - EPS and axis >= CP - EPS,
           f"{key}: the cut {gaps[0]:.2f} from the shaft and {gaps[1]:.2f} from its landing, the heads {axis:.2f} off "
