@@ -112,6 +112,9 @@ context, or one resumed after compaction. To take it on, read this file and
 - **Commit and push** automatically, only your own files (`git add <paths>`)
   while a builder has uncommitted work; never force-push without asking
   ([`ops/merge-and-record.md`](ops/merge-and-record.md)).
+- **Close up** on the user's word ("close up", "pause", "stop"): follow `PAUSE.md`, and as the last step shut down
+  every `rojo serve` and the main auto-pull (the user, 2026-11-04: "You need to shutdown rojo during closing up").
+  Compacting is not a close-up: Rojo stays on.
 - **Stop or compact** on the user's word: update `DIRECTOR-HANDOFF.md`'s
   live state (phase states, who holds what, the session names, pending
   questions to the user, messages awaited, the next actions, peer
