@@ -8,8 +8,9 @@ side and ends at the end line (the drum's outer line moved PLANTER_W out, answer
 base line out: GLASS_CLEAR, the bays (BAYS_W: shrub beds, trees, benches, bollards), the walk (WALK_W), the planter
 strip (PLANTER_BAND) and the guard (GUARD_W). The walk's clear width is WALK_W and a route cell's diagonal more: the
 bays' pieces stop WALK_KERB short of it and the planter strip's body stands PLANTER_SET into its band. Both ends stop
-TRIM short of the end line: s2's end screen stands in SCREEN_SLOT there, and nothing of the terrace does. Every piece keeps RIG_GAP off s3's rig envelopes that reach the
-terrace (answer 117): the guard and the planter strip break round one, the rest step aside.
+TRIM short of the end line: s2's end screen stands in SCREEN_SLOT there, and nothing of the terrace does. Every piece
+keeps RIG_GAP off s3's rig envelopes that reach the terrace (answer 117): the guard and the planter strip break round
+one, the rest step aside.
 
 The glass door onto the terrace (answer 97) stands in the facade facet the lift hall faces (its plan x side), in the
 terrace hall (seoul_towers_terrace_stair).
@@ -26,8 +27,8 @@ API (plan studs; frames are the lobby's TowerFrame: u along the axis away from t
     trim(plan, poly, depth=TRIM) -> poly or []: poly cut by the nearer end's half-plane (moved depth from the end line)
     chain_runs(plan, o, keep_out, half) -> [[points]]: the open chain o out from the base, trimmed at both ends and
         broken where it passes within half + RIG_GAP of a keep-out polygon; each run a list of plan points
-    keep_outs(plan, site) -> [polygon]: s3's rig envelopes reaching the terrace's storey (TERRACE_Z to TERRACE_TOP), each
-        moved RIG_GAP out
+    keep_outs(plan, site) -> [polygon]: s3's rig envelopes reaching the terrace's storey (TERRACE_Z to TERRACE_TOP),
+        each moved RIG_GAP out
     door(ctx, tower) -> {x, y, tx, ty, nx, ny, width, z0, z1, facet}: the Terraces row's door (door_row of door_spot),
         for the facade's cut, from ctx and the tower record alone
     door_spot(tower, plan, lay) -> {at, t, n, facet, width, z0, z1, lane}: the glass door onto the terrace, centred on
@@ -104,7 +105,7 @@ LANDING = STAIR_W                        # the stair's landing: a flight wide de
 STAIR_STEP = TREAD                       # the stair's placement search step
 HALL_ZC = ZC + FLOOR                     # the hall's ceiling: the lobby's rule one storey up
 HALL_TOP = TOP_GLASS + FLOOR
-DOOR_LEAVES = 2                          # the door's leaves, parked inside the glass beside it (the lobby's street door)
+DOOR_LEAVES = 2                          # the door's leaves, parked inside the glass beside it (the street door's)
 
 # ---------------------------------------------------------------------------------------------------- names
 BAND_BAYS, BAND_WALK, BAND_PLANTER, BAND_GUARD = "bays", "walk", "planter", "guard"
@@ -390,9 +391,34 @@ def _one_segment(chain, s0, s1):
     return all(not s0 < c < s1 for c in chain.cum)
 
 
+def _mitred(plan, k, quad):
+    """quad (over base facet k's bays) cut on the mitre lines at the facet's two ends (each through the base's vertex
+    and the bays' outer offset's), so the beds of two facets meeting at an inside corner don't overlap."""
+    base = plan["base"]
+    n = len(base)
+    off = DL.offset(base, bands()[BAND_BAYS][1])
+    inner = _mid([base[k], base[(k + 1) % n]])
+    for v in (k, (k + 1) % n):
+        e = vsub(off[v], base[v])
+        nrm = vunit((-e[1], e[0]))
+        if vdot(nrm, vsub(inner, base[v])) < 0:
+            nrm = (-nrm[0], -nrm[1])
+        quad = clip(ccw(quad), nrm, vdot(nrm, base[v]))
+        if len(quad) < 3:
+            return []
+    return quad
+
+
+def _plantable(piece):
+    """A bed piece holds its planting: its outline moved PLANTER_RIM in stays inside it (no sliver the end cut left)."""
+    inner = DL.offset(ccw(piece), -PLANTER_RIM)
+    return len(inner) >= 3 and all(inside(ccw(piece), p) for p in inner)
+
+
 def beds(plan, fe, blocks):
-    """Shrub beds over each base facet's bays (b0 to b1 less BOLLARD_STRIP), between its square ends, round the
-    features (FLOAT_GAP clear, the whole depth behind a bench) and the blocks; none shorter than BED_MIN."""
+    """Shrub beds over each base facet's bays (b0 to b1 less BOLLARD_STRIP), between its square ends cut on the facet's
+    mitres, round the features (FLOAT_GAP clear, the whole depth behind a bench) and the blocks; none shorter than
+    BED_MIN or too thin for its rim (_plantable)."""
     b0, b1 = bands()[BAND_BAYS]
     base = plan["base"]
     n = len(base)
@@ -412,10 +438,10 @@ def beds(plan, fe, blocks):
         u = 0.0
         for c0, c1 in sorted(busy) + [(length, length)]:
             if c0 - u >= BED_MIN:
-                quad = _rect(a, t, nrm, u, min(c0, length), b0, b1 - BOLLARD_STRIP)
-                piece = trim(plan, quad, TRIM + END_CLEAR) if not all(DL.inside(plan["end_line"], p)
-                                                                       for p in quad) else []
-                if len(piece) >= 3 and clear_of(piece, blocks):
+                quad = _mitred(plan, k, _rect(a, t, nrm, u, min(c0, length), b0, b1 - BOLLARD_STRIP))
+                piece = trim(plan, quad, TRIM + END_CLEAR) if len(quad) >= 3 and not all(
+                    DL.inside(plan["end_line"], p) for p in quad) else []
+                if len(piece) >= 3 and clear_of(piece, blocks) and _plantable(piece):
                     out.append(ccw(piece))
             u = max(u, c1)
     return out

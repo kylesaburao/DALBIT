@@ -333,14 +333,23 @@ def _mid(poly):
 
 def _past_runs(plan, quad, z0, z1, parts):
     """The quad cut END_GAP clear of the end runs' parts standing within z0..z1: at the least depth from the end line
-    (none, the panes', the mullions') that leaves every such part at least END_GAP away; [] when nothing is left."""
+    (none, the panes', the mullions') that leaves every such part at least END_GAP away, else just past the parts still
+    nearer (a mullion where the run turns away from the cut); [] when nothing is left."""
     near = [ccw(poly) for _, poly, pz0, pz1 in parts if pz0 < z1 and pz1 > z0]
+    piece = quad
     for depth in sorted({0.0, GLASS_T, end_glazing()}):
         piece = clip(quad, *end_cut(plan, quad, depth + END_GAP))
         if len(piece) == 0:
             return []
         if all(DL.clearance(ccw(piece), poly) >= END_GAP - EPS for poly in near):
             return piece
+    nrm, _ = end_cut(plan, quad, 0.0)
+    close = [poly for poly in near if DL.clearance(ccw(piece), poly) < END_GAP - EPS]
+    piece = clip(quad, nrm, max(vdot(nrm, p) for poly in close for p in poly) + END_GAP)
+    if len(piece) == 0:
+        return []
+    if all(DL.clearance(ccw(piece), poly) >= END_GAP - EPS for poly in near):
+        return piece
     raise ValueError(f"seoul_towers_lobby_design_plan: no cut leaves {plan['key']}'s ring layer clear of its end runs")
 
 
