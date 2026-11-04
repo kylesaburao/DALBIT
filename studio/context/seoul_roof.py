@@ -84,7 +84,8 @@ Log = Callable[[str], None]
 PROVISIONAL = stadium.PROVISIONAL
 
 # --- the roof's modules, in build order (each build(w, shell, dims, curves=None) and checks(ctx, tables, shell, dims))
-MODULES = ("seoul_roof_spines", "seoul_roof_edges", "seoul_roof_ribs", "seoul_roof_skin", "seoul_roof_checks")
+MODULES = ("seoul_roof_spines", "seoul_roof_ribs", "seoul_roof_deck", "seoul_roof_skin", "seoul_roof_edges",
+           "seoul_roof_checks")
 FIT_MODULE = "seoul_roof_fit"
 LOWEST_KEY = "Lowest"
 MODULE_ROWS = "ModuleRows"    # the section's {module: [first, last]} Parts rows
