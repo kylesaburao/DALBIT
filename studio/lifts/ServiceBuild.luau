@@ -31,7 +31,7 @@ local Axis, Face = LiftGeometry.Axis, LiftGeometry.Face
 local PART = N.Part
 local rect, onAxis, wallBox, cabin = LiftParts.rect, LiftParts.onAxis, LiftParts.wallBox, LiftParts.cabin
 local tagLeaf, doorway, carPanel = LiftParts.tagLeaf, LiftParts.doorway, LiftParts.carPanel
-local callPanel, waysAt = LiftParts.callPanel, LiftParts.waysAt
+local callPanel, waysAt, MOONLIGHT = LiftParts.callPanel, LiftParts.waysAt, LiftParts.MOONLIGHT
 
 -- the plan rect's edge index of each car side (Lifts.serviceShaft's names: the core faces it stands against)
 local SIDE: { [string]: number } =
@@ -271,8 +271,17 @@ function ServiceBuild.service(
 	local pe, paxis = SIDE[S.Panel.face], SIDE_AXIS[S.Panel.face]
 	local lo, hi = if paxis == Axis.X then n[2] else n[1], if paxis == Axis.X then n[4] else n[3]
 	local pc = if S.Panel.side > 0 then (pf.door.a1 + hi) / 2 else (lo + pf.door.a0) / 2
-	local buttons =
-		carPanel(m, paxis, n[pe], -SIDE_OUT[S.Panel.face], pc, z, floors, { plate = SF.Panel, bezel = SF.Bezel })
+	local buttons = carPanel(
+		m,
+		paxis,
+		n[pe],
+		-SIDE_OUT[S.Panel.face],
+		pc,
+		z,
+		floors,
+		MOONLIGHT,
+		{ plate = SF.Panel, bezel = SF.Bezel }
+	)
 	-- the trolley rack against the east wall's south end, clear of the bumper rail: its slots along the wall
 	local rk = S.Rack
 	local perShelf = S.RackSlots // #rk.z
@@ -381,7 +390,8 @@ function ServiceBuild.serviceLanding(folder: Instance, floor: string, door: Door
 			L.Floors[floor].z,
 			waysAt(floors, floor),
 			S.Bank,
-			floor
+			floor,
+			MOONLIGHT.numbers
 		),
 	}
 	flush(folder)

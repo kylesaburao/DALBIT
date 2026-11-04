@@ -11,11 +11,16 @@
 -- stays, else the box scrolls the least that brings it in; before the box is laid out HudTracks.scrollTo places it
 -- the same way). Each asks the sky server on SkySync's Request for ("Music", "<zone> <verb>"), a row ("Music",
 -- "<zone> Pick <key>"); the sky server hands it to the sound's playlists. A rule stands between two zones' sections.
--- SKIP lights for nothing.
---   PanelMusic.new(ui, parent, titles, changed) -> PanelUi.Section
+-- SKIP lights for nothing. Each show venue's CROWD row (PanelVenueCrowd, made by venues.build) stands right after its
+-- music zone's section, a rule between, and a venue whose zone has no section here (its zone not yet a staff zone)
+-- after the last one, with a warning (PanelLayout.musicSlots).
+--   PanelMusic.new(ui, parent, titles, changed, venues) -> PanelUi.Section
 --     ui: PanelUi's kit; parent: the panel's list; titles: the Panel's TrackTitles Configuration (each track's title by
 --     key); changed: the panel's refresh, called when SoundSync arrives, on each change of its attributes and after a
---     tap. Its connections and its wait for SoundSync are in ui.scope.
+--     tap. Its connections and its wait for SoundSync are in ui.scope. venues: the show venues' music zones in
+--     Kit.ShowCrowd.Venues' order and the maker of a venue's row by its index; the section's refresh refreshes the
+--     rows too.
+-- Types: Venues.
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelMusic. Mirror of studio/sky/client/PanelMusic.luau in the project
 -- folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,6 +32,9 @@ local PanelLayout = require("./PanelLayout")
 type SoundNamesApi = typeof(require(ReplicatedStorage.DalbitSound.SoundNames))
 
 local PanelMusic = {}
+
+-- the show venues' CROWD rows: their music zones, in order, and the maker of the row of the venue at an index
+export type Venues = { zones: { string }, build: (index: number) -> PanelUi.Section }
 
 local WORD_SEPARATOR = " " -- between the words of a music request, and of a zone's heading
 
@@ -74,21 +82,51 @@ local function zoneOf(ui: PanelUi.Ui, parent: Instance, zone: string, label: str
 	return z
 end
 
-function PanelMusic.new(ui: PanelUi.Ui, parent: Instance, titles: Instance, changed: () -> ()): PanelUi.Section
+-- each zone's section and each venue's row, in PanelLayout.musicSlots' order with a rule between
+local function slotsOf(
+	ui: PanelUi.Ui,
+	parent: Instance,
+	venues: Venues,
+	ask: (...string) -> ()
+): ({ [string]: Zone }, { PanelUi.Section })
+	local v = ui.values
+	local zones, labels = PanelUi.split(v.MusicZones), PanelUi.split(v.MusicLabels)
+	local rows: { [string]: Zone }, crowds: { PanelUi.Section } = {}, {}
+	for i, slot in PanelLayout.musicSlots(zones, venues.zones) do
+		if i > 1 then
+			ui.rule(parent)
+		end
+		local zone, venue = slot.zone, slot.venue
+		if zone ~= nil then
+			rows[zone] = zoneOf(ui, parent, zone, labels[table.find(zones, zone) :: number], ask)
+		elseif venue ~= nil then
+			if not slot.placed then
+				warn(
+					"PanelMusic: no MUSIC section for "
+						.. venues.zones[venue]
+						.. "; its CROWD row stands after the last"
+				)
+			end
+			table.insert(crowds, venues.build(venue))
+		end
+	end
+	return rows, crowds
+end
+
+function PanelMusic.new(
+	ui: PanelUi.Ui,
+	parent: Instance,
+	titles: Instance,
+	changed: () -> (),
+	venues: Venues
+): PanelUi.Section
 	local v, hud, tracks = ui.values, ui.hud, ui.hudTracks
 	local zones = PanelUi.split(v.MusicZones)
-	local labels = PanelUi.split(v.MusicLabels)
 	local function ask(...: string)
 		ui.ask(N.Request.Music, table.concat({ ... }, WORD_SEPARATOR))
 		changed()
 	end
-	local rows: { [string]: Zone } = {}
-	for i, zone in zones do
-		if i > 1 then
-			ui.rule(parent)
-		end
-		rows[zone] = zoneOf(ui, parent, zone, labels[i], ask)
-	end
+	local rows, crowds = slotsOf(ui, parent, venues, ask)
 	-- each track's title by key (the Panel's TrackTitles, published once)
 	local titleOf: { [string]: string } = {}
 	for key, title in titles:GetAttributes() do
@@ -164,6 +202,9 @@ function PanelMusic.new(ui: PanelUi.Ui, parent: Instance, titles: Instance, chan
 			ui.hudChips.state(z.hold, if view.holdLit then ui.names.State.Lit else ui.names.State.Rest, ui.fade)
 			local h = view.heading
 			ui.state(z.now, if h.track then h.text else hud.upper(h.text), h.alert)
+		end
+		for _, crowd in crowds do
+			crowd.refresh()
 		end
 	end
 	return { refresh = refresh }

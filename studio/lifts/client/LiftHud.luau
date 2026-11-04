@@ -5,7 +5,7 @@
 -- HudText.plate's Panel look, inset by the plate's RingWidth line, which is drawn outside it), laid out by
 -- LiftHudLayout (its header has the geometry): the title row (the current floor at TitleTextSize, then the arrow; while
 -- the car's Loading, LoadingText at ControlTextSize in the floor's place); a rule (HudLines.rule); a chip per floor the
--- car serves (HudChips, ChipKind.Footer: its number and English name, centred; its state's Floors, the service car's
+-- car serves (HudChips, ChipKind.Footer: its figure and English name, centred; its state's Floors, the service car's
 -- its own; highest first, re-laid when the player is in a car serving other floors), lit (State.Lit) while it is one of
 -- the car's calls; a rule; and two door discs, door open and door close (HudIcons dooropen and doorclose at
 -- IconSize.Default in the Secondary role, a RingWidth ring in the Rest ring role, ButtonSize across).
@@ -249,7 +249,7 @@ local function floorButtonsOf(p: Parts)
 		local cell = frame(N.Prefix.FloorButton .. key, p.floors)
 		local _, en = w.names(key) -- screen UI is English only (docs/ops/rules.md "Screen UI")
 		local chip = chips.chip(cell, {
-			text = LiftHudLayout.label(key, en),
+			text = LiftHudLayout.label(w.figure(key), en),
 			kind = ui.names.ChipKind.Footer,
 			state = state.Rest,
 			onActivated = function()
@@ -390,7 +390,7 @@ local function serve(p: Parts, list: string)
 			table.insert(keys, key)
 		end
 	end
-	local labelW, figureW, complete = LiftHudLayout.widths(keys, p.numberOf, p.enOf, p.chipW, p.titleW)
+	local labelW, figureW, complete = LiftHudLayout.widths(keys, p.numberOf, p.enOf, p.chipW, p.titleW, w.figure)
 	if not complete then
 		if list ~= p.waiting then
 			p.waiting = list -- a different list than the last one served or waiting: its texts' tries start afresh
@@ -532,7 +532,7 @@ function LiftHud.new(w: World): Hud
 		local _, en = w.names(key)
 		return en -- screen UI is English only (docs/ops/rules.md "Screen UI")
 	end
-	local chipTexts, titleTexts = LiftHudLayout.texts(w.floors, numberOf, enOf)
+	local chipTexts, titleTexts = LiftHudLayout.groupTexts(w.groups, numberOf, enOf, w.figure)
 	local p: Parts = {
 		w = w,
 		ui = ui,

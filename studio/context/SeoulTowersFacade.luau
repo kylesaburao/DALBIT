@@ -20,9 +20,12 @@
 --   lit panels and people stand on the glass's outer face, as the context's (Context.luau floorLine: the tower glass
 --     is opaque): a panel litT out (set into the glass), its ends clear of the facet edges (the rule's "Panel ends"),
 --     its people in front of it out to personD (set into it), each in a bay between mullions (the rule's "People").
+--   windows (a tower's optional windows, the rule's "Windows"): on the facets a window holds, between its z0 and z1,
+--     no glass, no facet edge at a vertex inside it, no mullion, and no slab edge, spandrel, panel or person of a floor
+--     line or lit floor overlapping it; the section's rows fill it (seoul_towers_collar).
 --     Both are upright boxes in the facet's plane (local Y up the facet), so a part's bottom is Position.Y - Size.Y
 --     / 2 as CityLights reads it, and a panel and its people share it.
--- Types: Facade, Detail, Limits, RawTower, FacadeTower, Ring, Band, Geo, PartRec, ModelRec, MetaRec, NameRec,
+-- Types: Facade, Detail, Limits, RawTower, FacadeTower, Ring, Band, Window, Geo, PartRec, ModelRec, MetaRec, NameRec,
 -- FacadeRows.
 -- Test: python3 studio/context/tests/seoul_towers_build.py (seoul_towers_build.luau).
 -- ModuleScript at ServerStorage.DalbitContext.SeoulTowersFacade. Mirror of studio/context/SeoulTowersFacade.luau in the
@@ -50,6 +53,8 @@ local NAMES = table.freeze({
 -- ---------------------------------------------------------------------------------------------------- types
 export type Ring = { z: number, v: { number } }
 export type Band = { z0: number, z1: number }
+-- facets (1-based) left to the section's rows between z0 and z1 (the rule's "Windows")
+export type Window = { facets: { number }, z0: number, z1: number }
 export type Detail = {
 	glassFinish: string,
 	clearFinish: string,
@@ -104,6 +109,7 @@ export type RawTower = {
 	seed: number,
 	model: number,
 	clearBands: { Band },
+	windows: { Window }?,
 }
 export type FacadeTower = RawTower
 export type Facade = { detail: Detail, towers: { FacadeTower } }
@@ -435,6 +441,69 @@ local function clearPiece(za: number, zb: number, bands: { Band }): boolean
 	return false
 end
 
+-- the windows holding facet k
+local function windowsOf(f: RawTower, k: number): { Window }
+	local out = {}
+	if f.windows ~= nil then
+		for _, w in f.windows do
+			if table.find(w.facets, k) ~= nil then
+				table.insert(out, w)
+			end
+		end
+	end
+	return out
+end
+
+-- the windows holding both facets of vertex k (k - 1 and k)
+local function windowsAt(f: RawTower, k: number): { Window }
+	local out = {}
+	local prev = (k - 2) % f.sides + 1
+	for _, w in windowsOf(f, k) do
+		if table.find(w.facets, prev) ~= nil then
+			table.insert(out, w)
+		end
+	end
+	return out
+end
+
+-- za..zb less every window's z0..z1: the spans at least minLeg tall, bottom up
+local function windowSpans(za: number, zb: number, ws: { Window }, minLeg: number): { { number } }
+	local spans = { { za, zb } }
+	for _, w in ws do
+		local cut = {}
+		for _, s in spans do
+			table.insert(cut, { s[1], math.min(s[2], w.z0) })
+			table.insert(cut, { math.max(s[1], w.z1), s[2] })
+		end
+		spans = cut
+	end
+	local out = {}
+	for _, s in spans do
+		if s[2] - s[1] >= minLeg then
+			table.insert(out, s)
+		end
+	end
+	return out
+end
+
+local function overlapsWindow(lo: number, hi: number, ws: { Window }): boolean
+	for _, w in ws do
+		if lo < w.z1 and hi > w.z0 then
+			return true
+		end
+	end
+	return false
+end
+
+local function inWindow(za: number, zb: number, ws: { Window }): boolean
+	for _, w in ws do
+		if w.z0 <= za and zb <= w.z1 then
+			return true
+		end
+	end
+	return false
+end
+
 -- the facade's sections: {z0, zHi} per pair of rings rising past lobbyTop
 local function sections(f: RawTower): { { number } }
 	local out = {}
@@ -447,11 +516,18 @@ local function sections(f: RawTower): { { number } }
 	return out
 end
 
--- the section's cut levels: z0, every band edge strictly between, zHi
-local function cutLevels(z0: number, zHi: number, bands: { Band }): { number }
+-- a facet's cut levels in a section: z0, every band and window edge strictly between, zHi
+local function cutLevels(z0: number, zHi: number, bands: { Band }, ws: { Window }): { number }
 	local edges: { number } = {}
+	local spans: { { number } } = {}
 	for _, b in bands do
-		for _, e in { b.z0, b.z1 } do
+		table.insert(spans, { b.z0, b.z1 })
+	end
+	for _, w in ws do
+		table.insert(spans, { w.z0, w.z1 })
+	end
+	for _, b in spans do
+		for _, e in b do
 			if z0 < e and e < zHi and table.find(edges, e) == nil then
 				table.insert(edges, e)
 			end
@@ -601,23 +677,46 @@ local function glassTriangle(ctx: Ctx, a: P3, b: P3, c: P3, inside: P3, finish: 
 	end
 end
 
--- the glass of a section, piece by piece between its cut levels
+-- the glass of a section, piece by piece between each facet's cut levels (none in a window holding the facet)
 local function addGlass(ctx: Ctx, z0: number, zHi: number)
 	local f, d = ctx.f, ctx.d
-	local zs = cutLevels(z0, zHi, f.clearBands)
-	for s = 1, #zs - 1 do
-		local lo, hi = line(f, zs[s], d.glassIn), line(f, zs[s + 1], d.glassIn)
-		local finish = if clearPiece(zs[s], zs[s + 1], f.clearBands) then d.clearFinish else d.glassFinish
-		local inside = centroid(lo)
-		for k = 1, f.sides do
-			local k1 = k % f.sides + 1
-			glassTriangle(ctx, lo[k], lo[k1], hi[k1], inside, finish)
-			glassTriangle(ctx, lo[k], hi[k1], hi[k], inside, finish)
+	local lines: { [number]: Poly } = {}
+	local function at(z: number): Poly
+		local l = lines[z]
+		if l == nil then
+			l = line(f, z, d.glassIn)
+			lines[z] = l
+		end
+		return l
+	end
+	for k = 1, f.sides do
+		local k1 = k % f.sides + 1
+		local ws = windowsOf(f, k)
+		local zs = cutLevels(z0, zHi, f.clearBands, ws)
+		for s = 1, #zs - 1 do
+			if not inWindow(zs[s], zs[s + 1], ws) then
+				local lo, hi = at(zs[s]), at(zs[s + 1])
+				local inside = centroid(lo)
+				local finish = if clearPiece(zs[s], zs[s + 1], f.clearBands) then d.clearFinish else d.glassFinish
+				glassTriangle(ctx, lo[k], lo[k1], hi[k1], inside, finish)
+				glassTriangle(ctx, lo[k], hi[k1], hi[k], inside, finish)
+			end
 		end
 	end
 end
 
--- a section's facet edges (one per vertex) and mullions (the rule's count per facet)
+-- a member from p0 (at z0) to p1 (at zHi), built in its spans outside the windows
+local function putMember(ctx: Ctx, kind: Kind, p0: P3, p1: P3, w: number, depth: number, hint: P3, ws: { Window })
+	local d = ctx.d
+	local z0, zHi = p0.z, p1.z
+	for _, s in windowSpans(z0, zHi, ws, d.minLeg) do
+		local a = if s[1] == z0 then p0 else lerp(p0, p1, (s[1] - z0) / (zHi - z0))
+		local b = if s[2] == zHi then p1 else lerp(p0, p1, (s[2] - z0) / (zHi - z0))
+		put(ctx, kind, member(a, b, w, depth, hint, d), d.edgeFinish)
+	end
+end
+
+-- a section's facet edges (one per vertex) and mullions (the rule's count per facet), outside the windows
 local function addMembers(ctx: Ctx, z0: number, zHi: number)
 	local f, d = ctx.f, ctx.d
 	local loRaw, hiRaw = envelope(f, z0), envelope(f, zHi)
@@ -625,19 +724,28 @@ local function addMembers(ctx: Ctx, z0: number, zHi: number)
 	local edgeIn = d.set + d.finD / 2
 	local lo, hi = inset(loRaw, edgeIn, loNs), inset(hiRaw, edgeIn, hiNs)
 	for k = 1, f.sides do
-		put(ctx, KIND.Edge, member(lo[k], hi[k], d.finW, d.finD, sub(loRaw[k], lo[k]), d), d.edgeFinish)
+		putMember(ctx, KIND.Edge, lo[k], hi[k], d.finW, d.finD, sub(loRaw[k], lo[k]), windowsAt(f, k))
 	end
 	local mullionIn = d.glassIn + d.set - d.fin2D / 2
 	local mlo, mhi = inset(loRaw, mullionIn, loNs), inset(hiRaw, mullionIn, hiNs)
 	for k = 1, f.sides do
 		local k1 = k % f.sides + 1
+		local ws = windowsOf(f, k)
 		local dx, dy = loRaw[k1].x - loRaw[k].x, loRaw[k1].y - loRaw[k].y
 		local w = math.sqrt(dx * dx + dy * dy)
 		local m = mullionCount(w, d)
 		for q = 1, m do
 			local t = q / (m + 1)
-			local g = member(lerp(mlo[k], mlo[k1], t), lerp(mhi[k], mhi[k1], t), d.fin2W, d.fin2D, loNs[k], d)
-			put(ctx, KIND.Mullion, g, d.edgeFinish)
+			putMember(
+				ctx,
+				KIND.Mullion,
+				lerp(mlo[k], mlo[k1], t),
+				lerp(mhi[k], mhi[k1], t),
+				d.fin2W,
+				d.fin2D,
+				loNs[k],
+				ws
+			)
 		end
 	end
 end
@@ -652,16 +760,25 @@ local function addFloorEdges(ctx: Ctx, z: number)
 	local slabDepth = d.glassIn + d.set + d.slabOut
 	local lo, hi = line(f, z - d.edge, slabIn), line(f, z + d.edge, slabIn)
 	local outer = line(f, z, -d.slabOut)
+	local zLow, zHigh = z - d.edge - d.spandrel + d.set, z + d.edge
+	local open: { boolean } = {}
 	for k = 1, f.sides do
-		put(ctx, KIND.SlabEdge, facetBox(lo, hi, k, 0.5, z + d.edge, chord(outer, k), slabDepth, d), d.slabFinish)
+		open[k] = not overlapsWindow(zLow, zHigh, windowsOf(f, k))
+	end
+	for k = 1, f.sides do
+		if open[k] then
+			put(ctx, KIND.SlabEdge, facetBox(lo, hi, k, 0.5, z + d.edge, chord(outer, k), slabDepth, d), d.slabFinish)
+		end
 	end
 	local zb, zt = z - d.edge - d.spandrel + d.set, z - d.edge + d.set
 	local spandrelIn = d.glassIn + (d.set - d.spandrelOut) / 2
 	local slo, shi = line(f, zb, spandrelIn), line(f, zt, spandrelIn)
 	local face = line(f, z, d.glassIn - d.spandrelOut)
 	for k = 1, f.sides do
-		local g = facetBox(slo, shi, k, 0.5, zt, chord(face, k), d.set + d.spandrelOut, d)
-		put(ctx, KIND.Spandrel, g, d.spandrelFinish)
+		if open[k] then
+			local g = facetBox(slo, shi, k, 0.5, zt, chord(face, k), d.set + d.spandrelOut, d)
+			put(ctx, KIND.Spandrel, g, d.spandrelFinish)
+		end
 	end
 end
 
@@ -810,12 +927,14 @@ local function addLit(ctx: Ctx, j: number, z: number)
 	local plo, phi = line(f, zb, ins.person), line(f, zt, ins.person)
 	local personDepth = d.personD - d.litT + d.set
 	for k = 1, f.sides do
-		local frac, width = panelSpan(lo, loNs, hi, hiNs, k, d)
-		local panel = facetBox(lo, hi, k, frac, zt, width, d.set + d.litT, d)
-		putNamed(ctx, KIND.Lit, panel, d.litFinish, d.panelName)
-		for _, s in personSlots(f, d, j, k, zb, zt, chord(plo, k)) do
-			local g = frameBox(facetFrame(plo, phi, k, s.frac, d), s.h, s.w, personDepth)
-			putNamed(ctx, KIND.Person, g, d.personFinish, d.personName)
+		if not overlapsWindow(zb, zt, windowsOf(f, k)) then
+			local frac, width = panelSpan(lo, loNs, hi, hiNs, k, d)
+			local panel = facetBox(lo, hi, k, frac, zt, width, d.set + d.litT, d)
+			putNamed(ctx, KIND.Lit, panel, d.litFinish, d.panelName)
+			for _, s in personSlots(f, d, j, k, zb, zt, chord(plo, k)) do
+				local g = frameBox(facetFrame(plo, phi, k, s.frac, d), s.h, s.w, personDepth)
+				putNamed(ctx, KIND.Person, g, d.personFinish, d.personName)
+			end
 		end
 	end
 end
