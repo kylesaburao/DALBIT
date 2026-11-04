@@ -106,7 +106,7 @@ local plan: SeoulShowPlan = {
 		y = -200,
 		z = -2000,
 		mPerStud = 0.3,
-		version = "20af2dcd2efb",
+		version = "fc968df55ced",
 	},
 	Production = {
 		Names = {
@@ -9060,7 +9060,7 @@ local plan: SeoulShowPlan = {
 				},
 			},
 			ZMin = 0,
-			ZMax = 112.649,
+			ZMax = 112.65,
 		},
 	},
 }
