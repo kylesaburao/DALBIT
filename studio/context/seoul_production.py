@@ -102,6 +102,20 @@ class Role:
 # turns rotation + 90 to set its tangential width, the contract's convention.
 SIZE_YX_ROLES = frozenset((Role.PAD, Role.PLINTH))
 
+# The rig's portal against the towers (answers 117, 118 and 137), by archive id: the rig's group, a role, its number.
+RIG_ID = "rigging.%s.%03d"
+# Answer 137: NEEDLE's and GUST's collecting beams go (the spines end at the towers' shoes, so they hold nothing).
+DROPPED_BEAMS = frozenset(RIG_ID % (Role.COLLECTOR, n) for n in (1, 3))
+# s4's tower keys (seoul_towers_values.TOWERS' first column; the plan test holds them to it).
+TOWER_NEEDLE = "Needle"
+TOWER_SKY_GATE = "SkyGate"
+# The members that stand exposed in front of a tower's glass, which steps behind them: SKY GATE's two columns and its
+# collecting beam (answers 117, 137), NEEDLE's two columns (answer 118). Each id -> that tower's key.
+EXPOSED = {RIG_ID % (Role.MEGACOLUMN, 1): TOWER_NEEDLE, RIG_ID % (Role.MEGACOLUMN, 2): TOWER_NEEDLE,
+           RIG_ID % (Role.MEGACOLUMN, 3): TOWER_SKY_GATE, RIG_ID % (Role.MEGACOLUMN, 4): TOWER_SKY_GATE,
+           RIG_ID % (Role.COLLECTOR, 2): TOWER_SKY_GATE}
+EXPOSED_KEY = "Exposed"   # rig_envelopes' field on an exposed member's envelopes
+
 PRODUCTION_ROLES = (Role.PAD, Role.PLINTH, Role.FENCE, Role.COLUMN, Role.HORIZONTAL, Role.DIAGONAL, Role.CAP,
                     Role.STILE, Role.RUNG, Role.PLATFORM, Role.GUARD, Role.TRAY, Role.ARRAY_HANGER,
                     Role.ARRAY_SUSPENSION, Role.LINE_ARRAY, Role.PYLON_HEAD, Role.PYLON_LASER, Role.DISTRIBUTION,
@@ -454,8 +468,14 @@ def rig_envelopes(ctx):
     """rig_envelopes(ctx) -> list of dicts {Id, Role, C (x, y, z) plan studs, S (x along Yaw, y, z) studs, Yaw plan
     degrees}, z above the street: a box round each portal footing, column, column foot, collecting beam and radial
     truss, each enclosing every part built for that member (seoul_production_rig.envelopes, its margins the rig's
-    detail). Computed from ctx and the archive only, so s4's towers section can keep its towers out of them."""
-    return _part("seoul_production_rig")["envelopes"](_rig(ctx))
+    detail). An exposed member's envelopes (every one with its Id: a column's shaft and foot) also carry EXPOSED_KEY,
+    the key of the tower whose glass steps behind it (EXPOSED); the rest have no such field. Computed from ctx and the
+    archive only, so s4's towers section can keep its towers out of them."""
+    out = _part("seoul_production_rig")["envelopes"](_rig(ctx))
+    for e in out:
+        if e["Id"] in EXPOSED:
+            e[EXPOSED_KEY] = EXPOSED[e["Id"]]
+    return out
 
 
 def _members(ctx, i, role, kind):
@@ -565,8 +585,13 @@ def _rig(ctx):
     def all_of(role, kind):
         return [kind(ctx, o) for o in sorted(ctx.role(role), key=lambda o: o["id"])]
 
-    return dict(Footings=all_of(Role.FOOTING, _box), Columns=all_of(Role.MEGACOLUMN, _box),
-                Beams=all_of(Role.COLLECTOR, _beam), Trusses=_trusses(ctx), Hangers=all_of(Role.PRIMARY_HANGER, _beam),
+    rig = _part("seoul_production_rig")
+    beams = [b for b in all_of(Role.COLLECTOR, _beam) if b["Id"] not in DROPPED_BEAMS]
+    ends = [(b["Id"], b["A"], b["B"], b["W"], b["H"]) for b in beams]
+    columns = [dict(c, Top=_r(rig["column_top"]((c["Id"], c["C"], c["S"], c["Yaw"]), ends)))
+               for c in all_of(Role.MEGACOLUMN, _box)]
+    return dict(Footings=all_of(Role.FOOTING, _box), Columns=columns,
+                Beams=beams, Trusses=_trusses(ctx), Hangers=all_of(Role.PRIMARY_HANGER, _beam),
                 Rings=_rings(ctx), CrossMembers=all_of(Role.CROSS, _beam), Pa=_pa_hangs(ctx))
 
 

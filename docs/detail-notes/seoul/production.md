@@ -46,9 +46,22 @@ walkable and collide.
 
 ### Rig (the overhead rig)
 
-`{ Footings (6 boxes), Columns (6 boxes), Beams (3 collecting beams), Trusses (3: { Azimuth, Chords (2), Verticals
-(10), Diagonals (9) }), Hangers (3), Rings (3: { Id, Role, Centre, InnerR, OuterR, ZMin, ZMax, Segments }),
-CrossMembers (36), Pa (10 hangs: { Carrier, Hanger (beams), Modules (6 boxes) }) }`
+`{ Footings (6 boxes), Columns (6 boxes, each with its built top Top), Beams (1 collecting beam), Trusses (3: {
+Azimuth, Chords (2), Verticals (10), Diagonals (9) }), Hangers (3), Rings (3: { Id, Role, Centre, InnerR, OuterR, ZMin,
+ZMax, Segments }), CrossMembers (36), Pa (10 hangs: { Carrier, Hanger (beams), Modules (6 boxes) }) }`
+
+The portal against the towers (seoul_production.py, by archive id):
+- `DROPPED_BEAMS`: NEEDLE's and GUST's collecting beams (`rigging.portal_collecting_beam.001` and `.003`) are not
+  built (answer 137: the spines end at the towers' shoes, so they hold nothing). The six columns stay; the one-for-one
+  check expects the two beams built nowhere.
+- A column's `Top` is its built top (`seoul_production_rig.column_top`): its shaft's top, or, where the kept beam's end
+  stands on it (SKY GATE's columns 003 and 004 carry beam 002), the beam's top flange's top. There a head block in the
+  column's own section carries the shaft up from its archive top, the cap plate sits on it and the Tower white corner
+  strips run up to it, so the beam frames into the columns' faces. The other four columns keep their cap plate on
+  their own top.
+- `EXPOSED`: the members that stand in front of a tower's glass, which steps behind them, each id -> that tower's key
+  (s4's keys, `seoul_towers_values.TOWERS`): SKY GATE's columns 003 and 004 and beam 002 -> `SkyGate` (answers 117,
+  137), NEEDLE's columns 001 and 002 -> `Needle` (answer 118). `rig_envelopes` marks their envelopes (below).
 
 A ring's `Segments` is its count of straight pieces (the section picks the smallest count whose chord sag stays within
 `Detail.RingSag`). Megacolumns stand founded at grade (archive r 81.6 m column face; answer 39 item 4 says about 12
@@ -178,7 +191,9 @@ top (`column`); each column's foot, the base plate's reach past the faces and th
 as one box round its chords, verticals, diagonals and gussets, from the collecting beam to its inner end, between the
 lower chord's underside and the upper chord's top (`radial_truss`, Id `house.rigging.radial_truss.NNN`). Every margin
 is the rig module's detail constants. The suites check that every footing, column, beam and truss part lies inside
-one of its member's envelopes.
+one of its member's envelopes. Every envelope of an `EXPOSED` member (a column's shaft and its foot, which stands at
+the street below any glass, and SKY GATE's beam) carries `Exposed`, the tower's key (`Needle`, `SkyGate`); no other
+envelope has the field. The column envelope reaches its built top's cap plate.
 
 ## Built tree (`Workspace.DalbitSeoul.Production`)
 

@@ -25,6 +25,7 @@ SP = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production.py")
                     "KIT", "KIT_LUAU", "KIT_PALETTE_LUAU", "WASH_MOUNT_ID", "ARRIVAL_AZIMUTH", "SECTOR_COUNT",
                     "FIT_TOL", "ANGLE_TOL", "_tables", "_stadium_value", "_placeholders_in_use", "_plinths", "_unit",
                     "_local", "_angle_gap"))
+DROPPED_BEAMS = SP["DROPPED_BEAMS"]
 AVATAR_H = SP["AVATAR_H"]
 SHOW_RUNS = SP["SHOW_RUNS"]  # the venue's run contract (seoul_show_runs.py)
 QUARTER_TURN, PRECISION = SP["QUARTER_TURN"], SP["PRECISION"]
@@ -87,9 +88,12 @@ def _check_one_for_one(ctx, prod):
         counts[i] = counts.get(i, 0) + 1
     out = []
     for role in PRODUCTION_ROLES + RIGGING_ROLES + EXPERIENCE_ROLES:
-        ids = [o["id"] for o in ctx.role(role)]
+        ids = [o["id"] for o in ctx.role(role) if o["id"] not in DROPPED_BEAMS]
         once = all(counts.get(i, 0) == 1 for i in ids)
         out.append((once, "one for one: %s, %d archive objects, each built once" % (role, len(ids))))
+    built = sorted(i for i in DROPPED_BEAMS if counts.get(i, 0) > 0)
+    out.append((not built, "answer 137: %d collecting beams dropped, none built%s"
+                % (len(DROPPED_BEAMS), ": built " + ", ".join(built) if built else "")))
     dup = sorted(i for i, n in counts.items() if n > 1)
     out.append((not dup, "every built id once%s" % (": duplicated " + ", ".join(dup[:5]) if dup else "")))
     return out
@@ -328,12 +332,16 @@ def _check_parts(ctx, prod, t):
     sources = {t[sr.KEY_META][row[P["meta"]] - 1][0] for row in parts if row[P["meta"]] > 0}
     spots = {c["Id"] for c in prod["Spots"]["Counters"]}  # point objects that are spots, not geometry (dj_location)
     roles = PRODUCTION_ROLES + RIGGING_ROLES + EXPERIENCE_ROLES
-    objs = [o for r in roles for o in ctx.role(r)]
+    objs = [o for r in roles for o in ctx.role(r) if o["id"] not in DROPPED_BEAMS]
     as_spot = [o["id"] for o in objs if o["id"] not in sources and o["kind"] == POINT_KIND and o["id"] in spots]
     missing = [o["id"] for o in objs if o["id"] not in sources and o["id"] not in as_spot]
-    out.append((not missing, "rows: every archive object of the %d roles (%d) carries its id in Meta, or as a spot in "
-                "Spots.Counters (%d point objects, not geometry)%s"
-                % (len(roles), len(objs), len(as_spot), ": missing " + ", ".join(missing[:5]) if missing else "")))
+    out.append((not missing, "rows: every archive object of the %d roles (%d, less answer 137's %d dropped beams) "
+                "carries its id in Meta, or as a spot in Spots.Counters (%d point objects, not geometry)%s"
+                % (len(roles), len(objs), len(DROPPED_BEAMS), len(as_spot),
+                   ": missing " + ", ".join(missing[:5]) if missing else "")))
+    dropped = sorted(i for i in DROPPED_BEAMS if i in sources)
+    out.append((not dropped, "rows: no part carries a dropped beam's id%s" % (": " + ", ".join(dropped) if dropped
+                                                                               else "")))
     top, _ = _subtrees(models)
     compounds = {RW["COMPOUND_NAME"] % c["Index"] for c in prod["Compounds"]}
     groups = {}
