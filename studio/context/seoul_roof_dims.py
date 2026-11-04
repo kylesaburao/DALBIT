@@ -86,7 +86,8 @@ SEAT_BEAM_TOWER = "SkyGate"
 ARCHIVE_CHORD = "radial_truss_chord"
 SEAT_BEAM = "rigging.portal_collecting_beam.002"
 SHOE_MARGIN = 1.0
-BEAM_GAP = 2.0            # every spring's end and shoe stay this clear of the rig's remaining members (beam 002)
+BEAM_GAP = 2.0            # every spring's end and shoe stay this clear of the rig's remaining members (beam 002),
+                          # and the roof this clear of the exposed members at the towers' glass (s3's Exposed)
 
 # --- the fit's clearances (seoul_roof_fit) -------------------------------------------------------------------------
 OPEN_BAND_MIN = 40.0      # the open band between the drum's fin crown and the roof's underside, at least

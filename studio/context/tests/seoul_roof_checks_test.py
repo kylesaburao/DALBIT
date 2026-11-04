@@ -2,7 +2,7 @@
 """Offline test of studio/context/seoul_roof_checks.py (the stadium roof's whole-section checks): each pure check on
 fake rows written through seoul_rows, a violating and a passing case each (the exact distance, the clearance rules,
 the terraces' headroom, the towers' outlines and slot, coplanar faces and interpenetration, the budget, the heights,
-the Lowest, the flags, the rows' owners), then checks(ctx, ...) on the real archive: with no Roof row every line
+the Lowest, the flags, the rows' owners from the section's MODULE_ROWS), then checks(ctx, ...) on the real archive: with no Roof row every line
 passes, and with one fake member over the stage the lines run against the real Stadium, Production and Towers rows.
 Run from the repo root: python3 studio/context/tests/seoul_roof_checks_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
@@ -108,6 +108,11 @@ def test_clearance():
     check(passes(rc.clearance_lines([seated], [beam], V), rc.LBL_SEAT_BEAM)[0], "SKY GATE's spine bears on beam 002")
     col = box((5, 5, 9.5), (4, 4, 4), owner="Production", tag=rc.PEER_RIG)
     check(not passes(rc.clearance_lines([seated], [col], V), rc.LBL_SEATS)[0], "the rig 1 off a seat fails")
+    exposed = box((50, 0, 12), (4, 4, 4), owner="Production", tag=rc.PEER_EXPOSED)
+    ok, msg = passes(rc.clearance_lines([loose], [exposed], V), rc.LBL_EXPOSED)
+    check(ok, "an exposed member 3 under a Roof row passes the seats' gap: " + msg)
+    exposed_in = box((50, 0, 9.5), (4, 4, 4), owner="Production", tag=rc.PEER_EXPOSED)
+    check(not passes(rc.clearance_lines([loose], [exposed_in], V), rc.LBL_EXPOSED)[0], "an exposed member 0.5 off fails")
     check(all(ok for ok, _ in rc.clearance_lines([], [near_drum], V)), "no Roof row: every clearance line passes")
 
 
@@ -201,6 +206,10 @@ def test_owners():
     check(ok and owner(1) == "a" and owner(2) == "a" and owner(3) == "c" and owner(5) == "c", "rows by module")
     owner, ok = rc.owner_fn([("a", 2)], 5)
     check(not ok and owner(4) == rc.ROOF, "counts that don't add up name every row Roof")
+    counts = rc.module_rows({roof.MODULE_ROWS: {roof.MODULES[0]: [1, 4], roof.MODULES[1]: [5, 4]}})
+    check(counts is not None and counts[0] == (roof.MODULES[0], 4) and counts[1] == (roof.MODULES[1], 0)
+          and all(n is None for _, n in counts[2:]), "the section's MODULE_ROWS give each module's count: %s" % counts)
+    check(rc.module_rows({}) is None, "tables without MODULE_ROWS give no counts")
 
 
 def make_ctx():

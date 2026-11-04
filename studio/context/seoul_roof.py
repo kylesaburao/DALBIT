@@ -7,7 +7,9 @@ API (seoul_plan's section contract; plan studs, z above the street):
 - section(ctx) -> dict: w = ctx.rows(); the inputs (inputs(ctx, log=print), printing a PROVISIONAL line per stand-in)
   and their spine curves (spine_curves_of); then each of MODULES in order, `build(w, shell, dims, curves)`; a module
   whose file is not yet written prints `PENDING`.
-  Returns w.tables() with LOWEST_KEY (the lowest built z) once any part is written, else {} (Roof left empty).
+  Returns w.tables() with LOWEST_KEY (the lowest built z) and MODULE_ROWS ({module: [first, last]}, the 1-based Parts
+  rows each present module wrote, first > last when none; seoul_roof_checks names the rows by it) once any part is
+  written, else {} (Roof left empty).
 - checks(ctx, tables) -> [(bool, str)]: seoul_roof_fit's (the contract's fit against the drum, the terraces, the
   towers, the rings, the rig and the fixtures, and the part estimate), then each module's `checks(ctx, tables, shell,
   dims)`.
@@ -71,6 +73,7 @@ PROVISIONAL = stadium.PROVISIONAL
 MODULES = ("seoul_roof_spines", "seoul_roof_edges", "seoul_roof_ribs", "seoul_roof_skin", "seoul_roof_checks")
 FIT_MODULE = "seoul_roof_fit"
 LOWEST_KEY = "Lowest"
+MODULE_ROWS = "ModuleRows"    # the section's {module: [first, last]} Parts rows
 BOUNDS_Z0 = 2                 # seoul_rows bounds() -> (x0, y0, z0, x1, y1, z1)
 
 # --- the published names ---------------------------------------------------------------------------------------------
@@ -425,14 +428,18 @@ def section(ctx: Any) -> dict[str, Any]:
     w = ctx.rows()
     ins = inputs(ctx, log=print)
     curves = spine_curves_of(ins)
+    ranges: dict[str, list[int]] = {}
     for name in MODULES:
         mod = stadium.sibling(name)
         if mod is not None:
+            first = w.count() + 1
             mod.build(w, ins.shell, dims, curves)
+            ranges[name] = [first, w.count()]
     if w.count() == 0:
         return {}
     tables = w.tables()
     tables[LOWEST_KEY] = w.bounds()[BOUNDS_Z0]
+    tables[MODULE_ROWS] = ranges
     return tables
 
 
