@@ -57,7 +57,9 @@ API (seoul_plan's section contract):
   section's (_section_checks: metas, coverage, models, budgets, signs, no coplanar overlap, no two parts
   interpenetrating, the deck's openings, the exit columns, seoul_stadium_joints' checks on every part (the joints'
   half-angles against s4's, the towers' footprints and foot rings clear, each joint's arc and lanes walkable), and
-  seoul_stadium_walk's walkability round every stair and lift head), which read the encoded row tables only through seoul_rows.reader(tables).
+  seoul_stadium_walk's walkability round every stair and lift head, and seoul_stadium_heads' match of each opening
+  to its Heads points and its check that no part stands in a Below stair's treads), which read the encoded row tables
+  only through seoul_rows.reader(tables).
 
 Units: archive metres and degrees in the constants (seoul_stadium_dims for shared ones); plan studs only through
 ctx.xy, ctx.z, ctx.studs and ctx.yaw.
@@ -90,6 +92,7 @@ FLOOR, DRUM, ENTRANCES, LOBBY, STAGE = ("seoul_stadium_floor", "seoul_stadium_dr
                                         "seoul_stadium_lobby", "seoul_stadium_stage")
 JOINTS_MODULE = "seoul_stadium_joints"   # the joints' geometry and checks (not a section module: it writes no rows)
 WALK_MODULE = "seoul_stadium_walk"       # the walkability round every stair and lift head (a check, writes no rows)
+HEADS_MODULE = "seoul_stadium_heads"     # each opening against s5's Heads points, and Below's treads clear (a check)
 SIBLINGS = (FLOOR, DRUM, ENTRANCES, LOBBY, STAGE)   # the lobby's ceiling reads the entrances' parts from the writer
 PENDING = "PENDING"
 PROVISIONAL = "PROVISIONAL"
@@ -676,11 +679,12 @@ def _overlap_area(a: Polygon, b: Polygon) -> float:
 def _section_checks(ctx: Any, tables: dict[str, Any], complete: bool) -> list[Check]:
     joints = importlib.import_module(JOINTS_MODULE)  # loaded here: it imports this module
     walk = importlib.import_module(WALK_MODULE)  # likewise
+    heads = importlib.import_module(HEADS_MODULE)  # likewise
     read, d = _decode(tables)
     return (_check_metas(d) + _check_coverage(ctx, tables, d, complete) + _check_models(d)
             + _check_budgets(tables, read) + _check_signs(d) + _check_coplanar(read, d)
             + _check_solids(read, d) + _check_deck_openings(ctx) + _check_exit_columns(ctx)
-            + joints.checks(ctx, read, d) + walk.checks(ctx, tables, read, d))
+            + joints.checks(ctx, read, d) + walk.checks(ctx, tables, read, d) + heads.checks(ctx, read, d))
 
 
 def checks(ctx: Any, tables: dict[str, Any]) -> list[Check]:
