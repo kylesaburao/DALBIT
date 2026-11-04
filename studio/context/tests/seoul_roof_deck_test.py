@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Offline test of studio/context/seoul_roof_deck.py (the stadium roof's oak deck boards) on the real archive through
+seoul_plan's ctx and the roof's facade (seoul_roof.inputs, with whatever towers the branch has): a board's box and
+wedges where its frame puts them (seoul_rows.corners), the slicing of a board's region into pieces that fill it and
+stay inside it, build writing nothing without the spine curves and the whole deck with them (models under the chunk
+cap, ids stable, every part off the crown hub, both kinds of part), and the module's own checks all passing.
+Run from the repo root: python3 studio/context/tests/seoul_roof_deck_test.py
+Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
+"""
+from __future__ import annotations
+
+import math
+import os
+import runpy
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CONTEXT = os.path.dirname(HERE)
+sys.path.insert(0, CONTEXT)
+import seoul_roof as roof  # noqa: E402
+import seoul_roof_deck as deck  # noqa: E402
+import seoul_roof_dims as dims  # noqa: E402
+import seoul_roof_geom as geom  # noqa: E402
+import seoul_rows as rows  # noqa: E402
+
+TOL = 1e-6
+INFO_PREFIX = "roof deck"      # the start of the checks' part count line
+# a tilted test frame and a five-sided region (board coordinates s, w), the shapes a board's end meets
+TILT = (0.3, -0.2)            # the test plane's slope in x and y
+REGION = [(0.0, 0.0), (9.0, 0.0), (11.0, 2.5), (8.0, 5.0), (1.5, 5.0)]
+CORNER_PIECE = (rows.SHAPE_WEDGE, 2.0, 1.0, 3.0, 1.5, -1, 1)   # a wedge: right angle (2, 1), s leg back, w leg up
+
+failures = []
+
+
+def check(ok, what):
+    if not ok:
+        failures.append(what)
+        print("FAIL " + what)
+
+
+def make_ctx():
+    plan = runpy.run_path(os.path.join(CONTEXT, "seoul_plan.py"), run_name="notmain")
+    objects, constants, _ = plan["load_archive"]()
+    return plan["Ctx"](objects, constants)
+
+
+def _unit(v):
+    n = math.sqrt(sum(c * c for c in v))
+    return tuple(c / n for c in v)
+
+
+def _cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def test_frame():
+    n = _unit((-TILT[0], -TILT[1], 1.0))
+    t = _unit((1.0, 0.0, TILT[0]))
+    t = _unit(tuple(t[i] - n[i] * sum(t[j] * n[j] for j in range(3)) for i in range(3)))
+    fr = deck.Frame((5.0, 7.0, 100.0), t, _cross(n, t), n)
+    sz = deck.sizes(dims)
+    under = 0.05
+    owner = (deck.C_BOARD, 0, 0)
+    box = deck._part(fr, (rows.SHAPE_BOX, 1.0, -2.0, 4.0, 3.0, 1, 1), under, sz, "", owner)
+    got = rows.corners(deck.ribs.part_row(box))
+    want = [deck._plan(fr, s, w, h) for s in (1.0, 5.0) for w in (-2.0, 1.0) for h in (under, under + sz.t)]
+    worst = max(min(math.dist(p, q) for q in got) for p in want)
+    check(worst < TOL, "a board's box spans its window in its frame (worst %.2g)" % worst)
+    shape, s, w, ls, lw, ks, kw = CORNER_PIECE
+    wedge = deck._part(fr, CORNER_PIECE, under, sz, "", owner)
+    got = rows.corners(deck.ribs.part_row(wedge))
+    tri = [(s, w), (s + ks * ls, w), (s, w + kw * lw)]
+    want = [deck._plan(fr, a, b, h) for a, b in tri for h in (under, under + sz.t)]
+    worst = max(min(math.dist(p, q) for q in got) for p in want)
+    check(worst < TOL and len(got) == len(want), "a board's wedge is the right triangle its piece names (worst %.2g)"
+          % worst)
+
+
+def test_pieces():
+    got, dropped = deck.pieces(REGION)
+    area = 0.0
+    outside = 0.0
+    for shape, s, w, ls, lw, ks, kw in got:
+        if shape == rows.SHAPE_BOX:
+            area += ls * lw
+            pts = [(s, w), (s + ls, w), (s + ls, w + lw), (s, w + lw)]
+        else:
+            area += ls * lw / 2
+            pts = [(s, w), (s + ks * ls, w), (s, w + kw * lw)]
+        for p in pts:
+            outside = max(outside, geom.polygon_distance(REGION, p))   # negative inside, 0 on its edge
+    want = geom.polygon_area(REGION)
+    check(abs(area - want) < TOL and dropped == 0, "a board's pieces fill its region (%.4f of %.4f, %d dropped)"
+          % (area, want, dropped))
+    check(outside < TOL, "a board's pieces stay inside its region (%.2g past it)" % outside)
+
+
+def test_build(ctx):
+    ins = roof.inputs(ctx)
+    w = ctx.rows()
+    deck.build(w, ins.shell, dims)
+    check(w.count() == 0, "build without the spine curves writes nothing (%d parts)" % w.count())
+    curves = roof.spine_curves_of(ins)
+    d = deck.deck(ins.shell, dims, ins.spine_section)
+    w = ctx.rows()
+    deck.build(w, ins.shell, dims, curves)
+    check(w.count() == len(d.parts) > 0, "build writes the whole deck (%d of %d)" % (w.count(), len(d.parts)))
+    again = deck.deck(ins.shell, dims, ins.spine_section)
+    check([p.sid for p in again.parts] == [p.sid for p in d.parts], "the deck's ids come in a stable order")
+    models = w.decoded()[rows.KEY_MODELS]
+    chunk = deck._chunk()
+    check(all(w.parts_in(i + 1) <= chunk for i in range(len(models))), "every Deck model at most %d parts" % chunk)
+    check(all(m[0] == deck.MODEL_DECK % (i + 1) for i, m in enumerate(models)), "the models are DeckNN in order")
+    kinds = {p.component for p in d.parts}
+    check(kinds == {deck.C_BOARD, deck.C_BOARD_CUT}, "both kinds of deck part are built (%s)" % sorted(kinds))
+    check(all(p.finish == rows.FINISH_PALETTE + dims.OAK for p in d.parts), "every deck part is pale oak")
+    root = ins.shell.root
+    near = min(math.dist(c[:2], root) for p in d.parts for c in rows.corners(deck.ribs.part_row(p)))
+    check(near >= deck.ribs.HUB_CLEAR - deck.JOINT_TOL, "every deck part stays HUB_CLEAR off the root (%.3f)" % near)
+    for ok, msg in deck.checks(ctx, {}, ins.shell, dims):
+        check(ok, msg)
+        if ok and (msg.startswith(INFO_PREFIX) or msg.startswith(deck.WARN)):
+            print("INFO " + msg)
+
+
+def main():
+    test_frame()
+    test_pieces()
+    test_build(make_ctx())
+    if failures:
+        sys.exit(1)
+    print("ALL PASS")
+
+
+if __name__ == "__main__":
+    main()
