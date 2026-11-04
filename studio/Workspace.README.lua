@@ -6443,11 +6443,13 @@ Where          The root is the DJ platform's centre at plan (1700, -200) on
 Axis           Arrival runs straight east along the boulevard to the grand
                entrance (the 4th) at (1455, -200): a double-height glazed
                portal in the finned drum, the fins arching over it. 바람 GUST
-               (B, the twisting tower) at (1458, -619) and 하늘문 SKY GATE
-               (C, the open crown) at (1458, 219) frame it; 바늘 NEEDLE (A,
-               the faceted spire) at (2183, -200) stands behind the stadium
-               on the axis. The development spans plan x 1335 to 2273 and y
-               -742 to 342.
+               (B, the twisting tower) on the north at (1512, 142) and 하늘문
+               SKY GATE (C, the open crown) on the south at (1500, -563)
+               frame it (answers 109 and 112); 바늘 NEEDLE (A, the faceted
+               spire) at (2105, -200) stands behind the stadium on the axis.
+               Each tower's spot is its footprint's area centroid
+               (SeoulPlan.Root.landmarks). The archive's objects span plan x
+               1335 to 2273 and y -742 to 342 (Root.bounds).
 Root           Workspace.DalbitSeoul (SeoulNames.Root), a Model carrying
                BuildVersion (SeoulPlan.Root.version), with five section
                models in this order, each built by its module in
@@ -6473,9 +6475,11 @@ Plan           studio/context/seoul_plan.py is the source of truth. It reads
                seoul_stadium, seoul_production, seoul_towers, seoul_below in
                that order (a later one reads the earlier tables through ctx),
                prints its checks (1 the archive's counts, 2 the transform and
-               landmarks, 3 the clearances: 199 to the Bamboo Prism, 433 to the
-               Jade Pagoda, 143 to the plate's east edge, 337 to the east taxi
-               route, 4 its spline; each section's own checks; the fall limit
+               landmarks, 3 the clearances: 125.4 to the Bamboo Prism and
+               360.6 to the Jade Pagoda (each at least 30), 152.2 to the
+               plate's east edge and 252.6 to the district's (each more than
+               0), 297.3 to the east taxi route's waypoints (at least 60), 4
+               its spline; each section's own checks; the fall limit
                against FALL_Z, GATED until a section reports Lowest) and
                writes SeoulPlan.luau (Root and one table per section, split
                per section) and DalbitShared/SeoulShowPlan.luau (Root's x, y,
@@ -6536,8 +6540,9 @@ District       district_plan.py takes the Site's district-facing values
                              of district_plan.py counts the plates left.
                The Site's walks are sidewalk-only blocks along both streets.
                Check I of district_plan.py keeps every lot, sidewalk, edge
-               row and site walk off all roadways and every roadway and walk
-               the setback off each tower's slot.
+               row and site walk off all roadways, every roadway and site walk
+               the setback off each tower's slot and each Seoul footprint, and
+               every roadway and site walk off the plate's cuts and openings.
 Files          Generators: seoul_plan.py, seoul_rows.py, seoul_site.py (and
                the section scripts); constructors and names: SeoulBuild,
                SeoulParts, SeoulNames, SeoulRows, SeoulRowsRead, SeoulShow;
