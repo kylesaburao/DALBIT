@@ -88,6 +88,17 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
        step's end" while a delivery runs). Never echo the director's or the user's words back.
      - Read logs by grepping the FAIL and summary lines, not whole files; don't re-read code a helper already summarized.
      - Stop (TaskStop) your own helpers and runs once their result is no longer needed.
+     - Every message wakes the receiver's whole context, so send one message per event: put everything for one
+       agent into one SendMessage, and message a peer only when it changes that peer's work.
+     - Briefs are short and point at files instead of retyping them; a helper's report is ten lines at most.
+     - Helpers don't open generated pages (`*Plan*.luau`, `SeoulPlan*.luau`) or whole logs or test outputs: grep
+       for what they need.
+     - The candidate's owner merges the current train into its own branch and resolves the conflicts before sending
+       the sha, so the train owner only folds clean merges and nothing is resolved twice.
+     - Generated files are never resolved by hand in a merge: take either side and regenerate once at the end of the
+       integration.
+     - Mechanical runs (a regenerate, a clean fold, one suite with its results grepped) are the builder's own
+       background Bash job, or a Sonnet `general-purpose` helper, not an Opus implementer.
 - **Helpers are not pool runs** (the director, 2026-11-03): the user's "Expedite with as many subagents in builders as
   possible. Maintain the queue saturation constantly" fills helper slots with code in worktrees, docs, surveys,
   studio-readers and playtests, not with suite runs. Every step report opens with `helpers N/8; pool runs: <which>`,
