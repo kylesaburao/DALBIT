@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""The towers' facade recesses' checks (seoul_towers_facade_recess, brief 42, s4; answers 117, 118 and 137).
+
+API
+    rule_hits(tower, windows, env, top=None) -> [(k, z)]: the rule's facade (its shell, SLAB_OUT outside the outline
+        to the glass's inner face) outside the windows within CLEAR of the envelope, every Z_STEP above the lobby band
+    check_recess(towers, tables, envelopes, windows=None) -> [(passed, message)]: per tower with a recess, no part of
+        its fill (its <key>_Recess_<n> chunks) and no rule facet height outside its window within CLEAR of an exposed
+        member's envelope (separating axes, TOUCH_TOL); no other part of the section either (listed by Meta
+        component); the window on the facade and FLOOR clear of every clear band; an INFO line (pieces by member and
+        facet, depths, the fill's parts by component). windows {towerKey: [window]}, the Facade table's when None
+    checks(ctx, tables) -> [(passed, message)]: check_recess on the section, s3's envelope role names against the
+        module's mirrors, and one line when no rig member stands at a facade
+"""
+import math
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import seoul_production_rig as RIG  # noqa: E402
+import seoul_rows as SR  # noqa: E402
+import seoul_towers as ST  # noqa: E402
+import seoul_towers_facade_recess as RC  # noqa: E402
+import seoul_towers_facade_recess_geom as G  # noqa: E402
+import seoul_towers_rows as TR  # noqa: E402
+from seoul_towers_layout import MCOL, PCOL, View  # noqa: E402
+
+
+def _guard(env, top=None):
+    """The envelope's box grown by CLEAR all round (its top raised to top when given): corners and axes."""
+    z0, z1 = RC.zrange(env)
+    z1 = z1 if top is None else top
+    rect = RC.plan_rect(env, RC.CLEAR)
+    zs = (z0 - RC.CLEAR, z1 + RC.CLEAR)
+    yaw = math.radians(env[RC.ENV_YAW])
+    axes = [(math.cos(yaw), math.sin(yaw), 0.0), (-math.sin(yaw), math.cos(yaw), 0.0), (0.0, 0.0, 1.0)]
+    return [(p[0], p[1], z) for p in rect for z in zs], axes
+
+
+def _part_dirs(row, corners):
+    """A part's face normals and edge directions from its corners (seoul_rows.corners' order)."""
+    if row[PCOL["shape"]] == SR.SHAPE_WEDGE:
+        x, y, z = TR.sub(corners[2], corners[0]), TR.sub(corners[1], corners[0]), TR.sub(corners[0], corners[4])
+        slope = TR.sub(corners[1], corners[4])
+        return [x, y, z, TR.cross(x, slope)], [x, y, z, slope]
+    x, y, z = TR.sub(corners[4], corners[0]), TR.sub(corners[2], corners[0]), TR.sub(corners[1], corners[0])
+    return [x, y, z], [x, y, z]
+
+
+def _meets(row, guard, tol=RC.TOUCH_TOL):
+    """A Parts row (box or wedge) and a guard box overlap by more than tol (separating axes)."""
+    pc = SR.corners(row)
+    gc, gaxes = guard
+    for i in range(3):
+        if min(p[i] for p in pc) >= max(p[i] for p in gc) - tol or min(p[i] for p in gc) >= max(p[i] for p in pc) - tol:
+            return False
+    faces, edges = _part_dirs(row, pc)
+    for ax in faces + gaxes + [TR.cross(a, b) for a in edges for b in gaxes]:
+        if TR.length(ax) < RC.SAT_EPS:
+            continue
+        ax = TR.unit(ax)
+        pa, pb = [TR.dot(p, ax) for p in pc], [TR.dot(p, ax) for p in gc]
+        if min(pa) >= max(pb) - tol or min(pb) >= max(pa) - tol:
+            return False
+    return True
+
+
+def _shell(tower, k, z):
+    """The rule's facade on facet k at z: SLAB_OUT outside the outline to DEEP, between the mitres."""
+    poly = ST.envelope(tower, z)
+    out, inn = ST.inset(poly, -RC.SLAB_OUT), ST.inset(poly, RC.DEEP)
+    k1 = (k + 1) % len(poly)
+    return [out[k], out[k1], inn[k1], inn[k]]
+
+
+def rule_hits(tower, windows, env, top=None):
+    """[(k, z)]: the rule's facade outside the windows within CLEAR of the envelope, every Z_STEP above the lobby
+    band."""
+    z0, z1 = RC.zrange(env)
+    z0, z1 = max(z0 - RC.CLEAR, ST.LOBBY_TOP), min((z1 if top is None else top) + RC.CLEAR, tower["top"])
+    if z1 <= z0:
+        return []
+    rect, out = RC.plan_rect(env, RC.CLEAR), []
+    for z in RC.levels(tower, z0, z1, RC.Z_STEP):
+        for k in range(tower["sides"]):
+            if any(w[RC.W_Z0] <= z <= w[RC.W_Z1] for w in ST.window_holds(windows, k)):
+                continue
+            if G.overlap(_shell(tower, k, z), rect, RC.TOUCH_TOL):
+                out.append((k, z))
+    return out
+
+
+def _fill_parts(view, tower):
+    """The decoded rows of the tower's recess chunks, with their Meta components."""
+    comp = SR.FIELDS[SR.KEY_META].index("component")
+    out = []
+    for m, row in enumerate(view.models, start=1):
+        if row[MCOL["name"]].startswith(tower["key"] + RC.RECESS_MARK):
+            out += [(i, view.metas[view.col(i, "meta") - 1][comp]) for i in view.under(m)]
+    return out
+
+
+def _window(tables, key):
+    for f in tables.get("Facade", {}).get("towers", []):
+        if f["key"] == key:
+            return f.get("windows", []), f["clearBands"]
+    return [], []
+
+
+def check_recess(towers, tables, envelopes, windows=None):
+    """windows {towerKey: [window]} (the Facade table's when None)."""
+    view = View(tables)
+    out = []
+    comp = SR.FIELDS[SR.KEY_META].index("component")
+    for t in towers:
+        p = RC.plan(t, envelopes)
+        if p is None:
+            continue
+        mine, bands = _window(tables, t["key"])
+        mine = mine if windows is None else windows.get(t["key"], [])
+        guards = [(e, top, _guard(e, top)) for e, top in RC.exposed(t, envelopes)]
+        fill_parts = _fill_parts(view, t)
+        own = {i for i, _ in fill_parts}
+        fill_hits = sorted({e[RC.ENV_ID] for i, _ in fill_parts for e, _, g in guards if _meets(view.parts[i - 1], g)})
+        rule = {e[RC.ENV_ID]: len(got) for e, top, _ in guards if (got := rule_hits(t, mine, e, top))}
+        others = sorted({(view.metas[view.col(i, "meta") - 1][comp], e[RC.ENV_ID])
+                         for i in range(1, len(view.parts) + 1) if i not in own
+                         for e, _, g in guards if _meets(view.parts[i - 1], g)})
+        crossed = [b for b in bands for w in mine
+                   if w[RC.W_Z0] - ST.FLOOR < b["z1"] and w[RC.W_Z1] + ST.FLOOR > b["z0"]]
+        onto = all(ST.LOBBY_TOP <= w[RC.W_Z0] and w[RC.W_Z1] <= t["top"] for w in mine)
+        roles = {}
+        for _, role in fill_parts:
+            roles[role] = roles.get(role, 0) + 1
+        bays = {m["env"][RC.ENV_ID]: {k: m["hits"][k] for k in sorted(m["hits"])} for m in p["members"]}
+        out += [
+            (p["window"] in mine and not fill_hits and not rule,
+             f"{t['key']}: the glass steps behind {len(guards)} rig members; no fill part ({fill_hits}) and no rule "
+             f"facet height outside the window ({rule}) within CLEAR {RC.CLEAR} of one"),
+            (not others, f"{t['key']}: no other part of the section within CLEAR of an exposed member: {others}"),
+            (onto and not crossed,
+             f"{t['key']}: window {p['window']} on the facade and FLOOR clear of every clear band ({crossed})"),
+            (True, f"INFO {t['key']} recess: pieces (s0, s1; None at a vertex) by member and facet {bays}, depths "
+                   f"{ {m['env'][RC.ENV_ID]: round(m['depth'], 2) for m in p['members']} }, fill {len(fill_parts)} "
+                   f"parts {roles}")]
+    return out
+
+
+def checks(ctx, tables):
+    envelopes = RC.rig_envelopes(ctx)
+    towers = ST.tower_records(ctx)
+    for name, mine in RC.RIG_ROLE_NAMES.items():
+        theirs = getattr(RIG, name, None)
+        if theirs is not None and theirs != mine:
+            return [(False, f"seoul_towers_facade_recess: {name} is {theirs!r} in s3's rig, {mine!r} here")]
+    got = check_recess(towers, tables, envelopes)
+    if not got:
+        return [(True, f"no rig member stands at a tower's facade ({len(envelopes)} rig envelopes): no recess")]
+    return got
