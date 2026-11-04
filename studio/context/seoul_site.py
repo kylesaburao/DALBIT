@@ -101,7 +101,8 @@ S5_OPENINGS_FALLBACK = (
 YARD_STAIR = "Yard service stair"        # s5's stair beside the yard the yard's service head stands over
 # the doors onto the site, by opening name, and the face each is on: the goods lift's head (s5's) and the yard's
 # service head (mine, over s5's stair)
-OPENING_DOORS = {"GoodsLiftPlaza": "E", YARD_STAIR: "N"}
+DOOR_KEY = "door"                        # a plate opening's door face (W, S, E or N), s5's own when it gives one
+OPENING_DOORS = {"GoodsLiftPlaza": "E", YARD_STAIR: "N"}   # the door face of an opening that gives none
 YARD_STAIR_SIZE = (8, 20)                # until s5's is present: a stair this wide (plan x) and long (plan y) north of
                                          # the yard's north-west corner, by the ramp's head (s5's figures)
 HEADS = ("North-east service stair", YARD_STAIR)   # s5's stairs the site builds a service head over
@@ -246,7 +247,7 @@ def landscape_district(ctx, v):
     present = [o for o in ctx.plate_openings() if o.get("name") != RAMP_OPENING]
     names = {o.get("name") for o in present}
     stand = [dict(o) for o in S5_OPENINGS_FALLBACK + (yard_stair(yd),) if o["name"] not in names]
-    openings = [dict(o, door=OPENING_DOORS.get(o.get("name"), "")) for o in present + stand]
+    openings = [dict(o, **{DOOR_KEY: o.get(DOOR_KEY) or OPENING_DOORS.get(o.get("name"), "")}) for o in present + stand]
     road = v["ServiceRoad"]
     return dict(
         boulevard_end_x=v["Boulevard"]["endX"],
