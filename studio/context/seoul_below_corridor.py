@@ -11,8 +11,8 @@ What it builds
   corridor, a stair, a lift or the pit; the roof slab and a Charcoal ceiling lining; skirting; under the lining a cable
   tray along the right wall, three pipe runs along the left (both on hangers), a row of ceiling services between them
   and a recessed Glow line on the axis with a HwaWalkDown light every LOWER_TILE; fire hose cabinets and extinguishers
-  on the left wall; bilingual plates over every opening, blade signs at every junction, exit signs over stair
-  openings; the interior zone (LiftHall, answer 48).
+  on the left wall; bilingual plates over every opening (a junction open to the services line has only its blade),
+  blade signs at every junction, exit signs over stair openings; the interior zone (LiftHall, answer 48).
 - Chords sharing an end point (an arc) meet mitred: each layer of the section (slab, tiles, walls, skirting, lining,
   roof) stops square where its inner edge meets the mitre line, and two right wedges fill the triangle on its outer
   side, so the layers meet flush with no gap and no overlap. The overhead runs (tray, pipes, glow line) stop at the
@@ -632,13 +632,17 @@ def _text(r, o):
 
 
 def _signs(r):
-    """A plate over every opening (the exit sign over a stair's), a blade beside every junction."""
+    """A plate over every opening (the exit sign over a stair's), a blade beside every junction. A side junction
+    whose opening reaches the services line has no wall over it, so its blade is its only sign."""
     ch, d = r.ch, r.d
     for side, sgn in ((SIDE_L, 1), (SIDE_R, -1)):
         for o in ch.side_openings(side):
             text, kind = _text(r, o), r.names.kind(o["to"])
-            _opening_sign(r, o, o["s"], sgn * ch.W / 2, -90.0 * sgn, text, kind)
-            if kind in JUNCTION_KINDS and text is not None:
+            bladed = kind in JUNCTION_KINDS and text is not None
+            z0, z1 = _band(r, o)
+            if not (bladed and z1 <= z0):
+                _opening_sign(r, o, o["s"], sgn * ch.W / 2, -90.0 * sgn, text, kind)
+            if bladed:
                 _blade(r, o["s"] - o["width"] / 2 - BLADE_JAMB - BLADE_T / 2, sgn, text)
     for end in (END_A, END_B):
         o = ch.end_opening[end]

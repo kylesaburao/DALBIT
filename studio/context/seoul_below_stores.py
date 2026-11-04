@@ -21,7 +21,7 @@ API
     fit_frame(room) -> (yaw_add, long, short); door_points(room) -> [door]; door_zones(room, yaw_add) -> [rect]
     Space(w, kit, hs, name, ids): a space's model chunks and piece Metas (.piece(role) -> Meta, .model)
     Fit(space, frame): parts in a frame (box, rect, wedge, cyl, vcyl, sign), each carrying its piece's Meta
-    local_xy(rec, x, y), plan_xy(rec, u, v), rect_hits(a, b), warn(msg)
+    local_xy(rec, x, y), plan_xy(rec, u, v), rect_hits(a, b), warn(msg, who)
     STORE_KINDS, SPARES_KIND, WORKSHOP_KIND, ROLES, ROLES_SET, SIGNS, AISLE
 
 Records (the contract's): Room {name, kind, level, cx, cy, yaw, w, d (clear), z, h, doors [{side, s, width, to}],
@@ -38,6 +38,7 @@ import seoul_below_kit as KIT  # noqa: E402 (the racking's sizes are the kit's; 
 
 _KH = KIT.house()
 
+WHO = "seoul_below_stores"  # the module name its warnings carry
 LAYOUT_ROOMS = "Rooms"  # the layout's list of Room records (the contract's step A key)
 STORE_KINDS = frozenset(("store_equipment", "store_cable", "spares_cage", "deep_storage"))
 SPARES_KIND = "spares_cage"
@@ -100,9 +101,9 @@ WELD = dict(l=10, d=7, table_l=5, table_d=2.6, table_h=3, top_t=0.3, leg=0.3, sc
                 "1.2 m entry")
 
 
-def warn(msg):
-    """A piece the layout leaves no room for: said on stderr, never silently dropped."""
-    print("WARN seoul_below: " + msg, file=sys.stderr)
+def warn(msg, who=WHO):
+    """A piece the layout leaves no room for: said on stderr as "<who>: WARN <msg>", never silently dropped."""
+    print("%s: WARN %s" % (who, msg), file=sys.stderr)
 
 
 # --- pure plans ---------------------------------------------------------------------------------------------------
