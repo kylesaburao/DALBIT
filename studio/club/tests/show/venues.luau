@@ -9,7 +9,10 @@
 -- rig's session starts once and stops on removal, a venue with no Rave values runs no session: VenueRigs.idle; a
 -- venue's plan, VenueRigs.plan: an entry naming a synthetic plan module builds its manifest over that module, ECLIPSE's
 -- over the house Plan, and a name no module answers gives no plan and a reason naming the venue and the module);
--- BuildNames.Rig's venue attribute and rig tag spelled as VenueNames'; and the two-venue proof: two synthetic venues
+-- BuildNames.Rig's venue attribute and rig tag spelled as VenueNames'; the stadium live (its Show and Rave ECLIPSE's own
+-- tables, its Room SeoulRoom, its crowd and DJ runners on, its manifest over SeoulShowPlan), its session as RaveRigVenue
+-- starts it (SeoulManifest and SeoulRoom over SeoulShowPlan, its Show) compiling a hard-list track with no warning and,
+-- in a forced Orbit, aiming and lighting heads and playing the room's lasers; and the two-venue proof: two synthetic venues
 -- (their own manifests through Show/Manifest.validate, every scene Kit lists, one on a club-set Show/TrackData track
 -- and one on a hard-set one) as two EclipseShow adapters stepped interleaved, each one's intents, bus writes, scenes
 -- over its track and warnings exactly its own solo run's, and the two venues' scene sequences different. Run from the
@@ -33,6 +36,12 @@ local ShowTypes = require("../../client/Show/ShowTypes")
 local ShowNames = require("../../client/Show/ShowNames")
 local TrackData = require("../../client/Show/TrackData")
 local BuildNames = require("../../../build/BuildNames")
+local ClubWarn = require("../../client/ClubWarn")
+local RaveShow = require("../../client/RaveShow")
+local SeoulRoom = require("../../client/SeoulRoom")
+local VenueShow = require("../../client/VenueShow")
+local VenueStep = require("../../client/VenueStep")
+local RoomShow = require("../../client/Show/RoomShow")
 local kitSrc, stubsHostSrc = ...
 local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
 
@@ -562,6 +571,94 @@ test("two venues stepped side by side each give exactly their own solo run, each
 	sameList(soloB.scenes, scenesB, b.id .. "'s scenes")
 	assert(a.track ~= b.track, "the venues play one track")
 	assert(table.concat(scenesA, ",") ~= table.concat(scenesB, ","), "the two venues' scene sequences are alike")
+end)
+
+-- the stadium's entry, live on ECLIPSE's settings (brief 42 answers 143 and 144)
+local STADIUM = Kit.ShowVenues.hanmadang
+
+test("the stadium is live: ECLIPSE's Show and Rave, its Room SeoulRoom, its runners on, over SeoulShowPlan", function()
+	assert(rawequal(STADIUM.Show, Kit.ClubLife.Show), "Show is not Kit.ClubLife.Show")
+	assert(rawequal(STADIUM.Rave, Kit.ClubLife.Rave), "Rave is not Kit.ClubLife.Rave")
+	assert(not isDormant(STADIUM), "the stadium is dormant")
+	eq(VenueRigs.idle(STADIUM, ClubRave.SHOW_SWITCHES), nil, "VenueRigs.idle's reason")
+	eq(STADIUM.Room, "SeoulRoom", "Room")
+	eq(STADIUM.Crowd.Runner, true, "Crowd.Runner")
+	eq(STADIUM.Djs.Runner, true, "Djs.Runner")
+	local plan = VenueRigs.plan(STADIUM, Plan :: unknown, findPlan)
+	assert(rawequal(plan, SeoulShowPlan), "the stadium's plan is not SeoulShowPlan")
+	local built = SeoulManifest.build(SeoulShowPlan, Kit)
+	assert(Manifest.validate(built).ok, "the stadium's manifest fails Manifest.validate")
+	eq(built.venueId, STADIUM.Id, "the stadium's manifest's venueId")
+end)
+
+-- the first cue of a room show with a room row, the middle of its span
+local function rowTime(show: RoomShow.RoomShow): number?
+	for _, entry in show.cues.entries do
+		if entry.row ~= nil and entry.endTime > entry.startTime then
+			return (entry.startTime + entry.endTime) / 2
+		end
+	end
+	return nil
+end
+
+test("the stadium's session compiles a stadium track with no warning and plays heads and lasers in a scene", function()
+	-- the session RaveRigVenue starts for the stadium: its manifest and room over SeoulShowPlan, its Show, its hard
+	-- list, the heads' BASELINE over a bus's levels, the room's drops from the Show's cues; its warnings collected
+	local said: { string } = {}
+	local function collect(message: string)
+		table.insert(said, message)
+	end
+	local manifest = SeoulManifest.build(SeoulShowPlan, Kit)
+	local bus = RaveBuses.new()
+	local source = RaveShow.baselineSource(manifest, function(n: number): (number?, boolean)
+		return bus.heads[n], bus.headWhite[n] == true
+	end, collect)
+	assert(source ~= nil, "no BASELINE source")
+	local session = VenueShow.new({
+		venueId = STADIUM.Id,
+		show = STADIUM.Show,
+		kit = { Detail = Kit.Detail, ClubLife = Kit.ClubLife, Sound = Kit.Sound },
+		manifest = manifest,
+		hardTracks = Kit.Sound.Party[STADIUM.Lists.Hard],
+		tracks = TrackData,
+		baselineSource = source,
+		room = SeoulRoom.build(SeoulShowPlan, Kit, collect),
+		trackCues = RaveShow.showCues(STADIUM.Show.Cues, ClubWarn.new("venues", collect)),
+		warn = collect,
+	})
+	local key = Kit.Sound.Party[STADIUM.Lists.Hard][1]
+	assert(TrackData[key] ~= nil, key .. ": no logged analysis")
+	assert(session.prepare(key, nil, comfort), key .. ": the session doesn't compile it")
+	local track = session.trackOf(key)
+	local room = if track ~= nil then track.room else nil
+	assert(room ~= nil, key .. ": no room show")
+	local at = rowTime(room)
+	assert(at ~= nil, key .. ": no cue with a room row")
+	local scene: ShowTypes.SceneId = ShowNames.SceneId.Orbit
+	local frame = session.step({
+		trackKey = key,
+		songTime = at,
+		duration = nil,
+		comfort = comfort,
+		jumped = false,
+		scene = scene,
+	})
+	eq(session.sceneAt(key, at, scene), scene, "the forced scene")
+	eq(frame.headCount, #manifest.fixtures, "the frame's heads")
+	local aimed, lit = 0, 0
+	for i = 1, frame.headCount do
+		local intent = frame.heads[i]
+		if intent.pan ~= nil and intent.tilt ~= nil then
+			aimed += 1
+		end
+		if intent.intensity > 0 then
+			lit += 1
+		end
+	end
+	assert(aimed > 0 and lit > 0, "the scene's heads aim and light (" .. aimed .. " aimed, " .. lit .. " lit)")
+	local lasers = VenueStep.lasers(frame)
+	assert(lasers ~= nil and #lasers > 0, "the room plays its lasers")
+	eq(#said, 0, "warnings (" .. table.concat(said, "; ") .. ")")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

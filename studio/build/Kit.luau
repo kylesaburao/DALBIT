@@ -8318,10 +8318,12 @@ do
 			}),
 			GuestSet = CL.GuestSet,
 		}),
-		-- the Seoul 2100 stadium 한마당 CONVERGENCE (brief 42), its show dormant (venues.md "A dormant venue": Heads off, no
-		-- family on, no Rave) until its rig has a renderer; its server crowd and DJs run on ECLIPSE's settings (answer
-		-- 143) while their Runner switches are on. Manifest: its manifest builder module in ReplicatedStorage.DalbitClub;
-		-- Plan: its generated plan data module in ReplicatedStorage.DalbitShared (venues.md v1.2). Beams (b1's values):
+		-- the Seoul 2100 stadium 한마당 CONVERGENCE (brief 42), live on ECLIPSE's settings (answers 143 and 144): its Show
+		-- and Rave are ECLIPSE's own tables (Kit.ClubLife.Show and Kit.ClubLife.Rave), so its rig's show (the heads and
+		-- the room's lasers, through VenueRigSession on each client) runs ECLIPSE's, and its server crowd and DJs run
+		-- through their Runner switches (VenueStage). Manifest: its manifest builder module in ReplicatedStorage.DalbitClub;
+		-- Room: its room builder module there (SeoulRoom: the laser rows' projectors, no emitters or haze zones); Plan: its
+		-- generated plan data module in ReplicatedStorage.DalbitShared (venues.md v1.2). Beams (b1's values):
 		-- HeadRange a head's light reach, studs, ECLIPSE's ClubHead's; HeadTiltMax the heads' tilt limit, degrees from
 		-- straight down (90 level; 120 = 30 above level); LaserRange a beam's longest reach, studs, ECLIPSE's (the rig's
 		-- LaserMax);
@@ -8342,13 +8344,15 @@ do
 			Zone = "Hanmadang",
 			Lists = table.freeze({ Club = "Hanmadang", Hard = "Hanmadang" }),
 			Manifest = "SeoulManifest",
+			Room = "SeoulRoom",
 			Plan = "SeoulShowPlan",
 			Beams = table.freeze({
 				HeadRange = Kit.Light.ClubHead.Range,
 				HeadTiltMax = 120,
 				LaserRange = Kit.Detail.LASER_MAX_REACH,
 			}),
-			Show = table.freeze({ Heads = false, Families = table.freeze({}) }),
+			Show = CL.Show,
+			Rave = CL.Rave,
 			Beat = table.freeze({
 				Shake = false,
 				Djs = false,
@@ -8358,6 +8362,7 @@ do
 				MaxLate = CL.ShowBeat.MaxLate,
 			}),
 			Crowd = table.freeze({
+				Runner = true,
 				Counts = table.freeze({ Low = 60, Night = 90, Full = 120 }),
 				ArriveRate = ARRIVE_RATE,
 				LeaveRate = LEAVE_RATE,
@@ -8376,6 +8381,7 @@ do
 				DropMove = CL.B2B.DropMove,
 				LaneShare = 0.5,
 				StepShare = 1,
+				Runner = true,
 			}),
 			Names = table.freeze({
 				Crowd = "HanmadangCrowd",
