@@ -6,9 +6,10 @@
 # rest). Run from the repo root: sh studio/club/tests/rave.sh
 # The sources go in through a bundle file (the test wrapped in a function called with them as long strings), not as
 # command-line arguments, which together pass macOS's argument limit. The bundle sits in a temporary club/tests/ folder
-# beside copies of studio/club/client, studio/sound/client, studio/build/BuildNames.luau and the shared Scope helper
-# (studio/services/ReplicatedStorage/DalbitShared/Scope.luau) laid out as in studio/, so the test's relative requires
-# (../client/..., ../../sound/client/..., ../../build/BuildNames, ../../services/.../Scope) resolve as in the repo.
+# beside copies of studio/club/client, studio/sound/client, studio/build/BuildNames.luau, studio/build/PlaceNames.luau
+# and the shared Scope helper (studio/services/ReplicatedStorage/DalbitShared/Scope.luau) laid out as in studio/, so
+# the test's relative requires (../client/..., ../../sound/client/..., ../../build/BuildNames, ../../build/PlaceNames,
+# ../../services/.../Scope) resolve as in the repo.
 set -e
 BASE=946df14e
 PREV=b0f7a11c
@@ -19,6 +20,7 @@ mkdir -p "$TMP/club/tests" "$TMP/sound" "$TMP/build"
 cp -R studio/club/client "$TMP/club/client"
 cp -R studio/sound/client "$TMP/sound/client"
 cp studio/build/BuildNames.luau "$TMP/build/BuildNames.luau"
+cp studio/build/PlaceNames.luau "$TMP/build/PlaceNames.luau"
 mkdir -p "$TMP/services/ReplicatedStorage/DalbitShared"
 cp studio/services/ReplicatedStorage/DalbitShared/Scope.luau "$TMP/services/ReplicatedStorage/DalbitShared/Scope.luau"
 git show $BASE:studio/build/Build/ClubRig.client.luau > "$TMP/base.luau"
