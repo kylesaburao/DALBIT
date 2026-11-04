@@ -411,27 +411,6 @@ def pad(o, x, y, along, across, yaw, name):
           surface=SURF_OVER)
 
 
-def stand_in(ctx):
-    """The district side's values until its real ones arrive (s1's stand-in, answer 62's service road), with the
-    towers' footprints from ctx."""
-    bv, ee = DP["ST"]["BV"], DP["ST"]["EE"]
-    reach = bv["half"] + bv["sw"][0]
-    return dict(
-        boulevard_end_x=1405.0,
-        boulevard=(bv["c"] - reach, bv["c"] + reach),
-        service_road=dict(legs=[(1253, -200), (1253, -791), (2010, -791), (2010, -489.6)], half=ee["half"],
-                          sidewalk=ee["sw"][0]),
-        yard=(2029, -579.6, 2129, -489.6),
-        plate_cuts=[(1450, -450, 1950, 50)],
-        ramp=(1998, -489.6, 2022, -297.6),
-        openings=[dict(x0=1991.7, y0=-245.3, x1=2025.7, y1=-230.3, name="GoodsLiftPlaza", door="E"),
-                  dict(x0=2011.5, y0=-170.6, x1=2044.5, y1=-148.6, name="North-east service stair"),
-                  dict(x0=2029, y0=-489.6, x1=2037, y1=-469.6, name="Yard service stair", door="N")],
-        heads=["North-east service stair", "Yard service stair"],
-        footprints=ctx.footprints(),
-    )
-
-
 FACE_OUT = {"W": (-1, 0), "S": (0, -1), "E": (1, 0), "N": (0, 1)}   # a face's outward direction in plan
 
 
