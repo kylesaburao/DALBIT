@@ -6,7 +6,15 @@ door finish's Kit alias is there; a flat wedge's corners and a plate's pieces co
 writer's own transform, seoul_rows.corners); the Lifts rows carry b3's fields; lift_lobby built again at a sky floor's
 height stacks on the lobby's (the same face, inward and door 1); the openings the megaframe reads are two quads a tower;
 the checks catch a part in a shaft void, a part in front of the doors and a block across the lift hall's mouth; and the
-section's rows are the same on a second run. Run from the repo root:
+section's rows are the same on a second run. Then the design towers (answers 87 to 91, 96 to 100): on a ctx with the
+Site, Stadium and Production sections run, add() given tower_records(ctx, rows, sources={key: "design"}) builds each
+design lobby (seoul_towers_lobby_design) and every lobby check passes on it (the drum's parts across each joint listed
+as INFO); its Lifts rows carry b3's fields and stack at a sky floor; openings() gives the canopy and the joint; the
+Arrivals, Terraces and BelowHeads rows are there for every design tower and absent with none; site_obstacles' portal
+jambs (from the archive, no section read) match the Stadium section's jamb rows; the checks catch a part in a
+megacolumn's envelope, a block across the joint's opening, a part in s5's arrival zone and a part through the ring's
+glass in the middle of a bay (the self-overlap sweep); and the design rows are the same on a second run.
+Run from the repo root:
     python3 studio/context/tests/seoul_towers_lobby_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -21,12 +29,22 @@ sys.path.insert(0, str(CONTEXT))
 PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
 import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
+import seoul_towers_loft as TL  # noqa: E402
+
+# The module builds archive towers only (seoul_towers.archive_towers); the suite exercises that build on every
+# tower, so it sets the loft's shared SOURCE to the archive's before any record is made.
+TL.SOURCE.update(dict.fromkeys(TL.SOURCE, TL.ARCHIVE))
 
 L = runpy.run_path(str(CONTEXT / "seoul_towers_lobby.py"), run_name="notmain")
 LY = runpy.run_path(str(CONTEXT / "seoul_towers_layout.py"), run_name="notmain")
 LF = runpy.run_path(str(CONTEXT / "seoul_towers_lift.py"), run_name="notmain")
 LC = runpy.run_path(str(CONTEXT / "seoul_towers_lobby_checks.py"), run_name="notmain")
+import seoul_towers_lobby_design_plan as DPL  # noqa: E402
+DESIGN = ST.TL.DESIGN
+TOWERS_KEY = "Towers"   # seoul_plan.SECTIONS' key of this section: the design lobby needs the ones before it
+WALL_FIELDS = ("faceX", "inward", "door1Y", "pitch", "depth", "panelD", "bayWidth")   # b3: one wall for the bank
 CORNER_TOL = 1e-5       # studs: a wedge's corners against the triangle's (float error only)
+JAMB_TOL = 1e-3         # studs: a jamb's plan corners and z against s2's rows (the rows' rounding to DIGITS only)
 AREA_TOL = 1e-3         # a plate's area error, a share: levels and pieces closer than the helpers' smallest side
                         # (seoul_towers_rows.MIN_LEG) merge, so a sliver that thin is left out
 CASES = 40              # random convex polygons for the plate
@@ -153,6 +171,124 @@ def negative_cases(ctx):
           f"lift hall's mouth")
 
 
+def site_ctx():
+    """A ctx with the sections before Towers run (the design lobby reads Production's and Stadium's rows)."""
+    ctx = make_ctx()
+    order = [k for k, _ in PLAN["SECTIONS"]]
+    for key, stem in PLAN["SECTIONS"][:order.index(TOWERS_KEY)]:
+        ctx.tables[key] = PLAN["load_section"](stem, lambda _: None)["section"](ctx)
+    return ctx
+
+
+def design_build(ctx):
+    """The design towers' records, rows and tables: foundations and lobbies, as section() would with SOURCE design."""
+    rows = ctx.rows()
+    towers = ST.tower_records(ctx, rows, sources={key: DESIGN for key in ST.TL.SOURCE})
+    for record, row in zip(towers, ST.TOWERS):
+        ST.add_foundation(ctx, rows, record, row[5])
+    extra = L["add"](ctx, rows, towers)
+    return towers, rows, extra
+
+
+def design_tables(rows, extra):
+    tables = rows.tables()
+    tables.update(extra)
+    return tables
+
+
+def jamb_parity(ctx):
+    """site_obstacles' jambs (the archive's boxes as s2 builds them) against the Stadium section's rows of each."""
+    reader = SR.reader(ctx.section(DPL.SECTION_STADIUM))
+    decoded = reader.decoded()
+    built = {}
+    for k, row in enumerate(decoded[SR.KEY_PARTS], start=1):
+        sid = decoded[SR.KEY_META][row[LY["PCOL"]["meta"]] - 1][0]
+        built.setdefault(sid, []).append(reader.corners(k))
+    jambs = DPL.site_obstacles(ctx)[DPL.JAMBS]
+    worst = 0.0
+    for j in jambs:
+        cs = [p for part in built.get(j["id"], []) for p in part]
+        if len(cs) == 0:
+            worst = math.inf
+            continue
+        gaps = []   # per edge of the pure box: (how far the rows reach past it, how far the nearest stops short)
+        n = len(j["poly"])
+        for k in range(n):
+            e0, e1 = j["poly"][k], j["poly"][(k + 1) % n]
+            ln = math.dist(e0, e1)
+            out = [((p[0] - e0[0]) * (e1[1] - e0[1]) - (p[1] - e0[1]) * (e1[0] - e0[0])) / ln for p in cs]
+            gaps += [max(out), -max(out)]
+        worst = max([worst, abs(min(p[2] for p in cs) - j["z0"]), abs(max(p[2] for p in cs) - j["z1"])] + gaps)
+    check(len(jambs) > 0 and worst <= JAMB_TOL,
+          f"site_obstacles' {len(jambs)} portal jambs from the archive are the boxes round the Stadium's jamb rows "
+          f"(every row inside, every side reached, z the same) within {worst:.5f} (JAMB_TOL {JAMB_TOL})")
+
+
+def design_negatives(ctx, towers, rows, extra):
+    """A part in a megacolumn's envelope, a block across the joint's opening, a part in s5's zone, a part through the
+    ring's glass mid-bay: each caught."""
+    tower = towers[0]
+    plan = DPL.design_plan(ctx, tower)
+    site = DPL.near(DPL.site_obstacles(ctx), plan)
+    column = site[DPL.COLUMNS][0]
+    model = LY["View"](design_tables(rows, extra)).model_named(LY["M_LOBBY"], tower["model"])
+    cx = sum(p[0] for p in column["env"]) / len(column["env"])
+    cy = sum(p[1] for p in column["env"]) / len(column["env"])
+    rows.box(cx, cy, column["z1"] / 2, 1.0, 1.0, 1.0, finish=FINISH, model=model)
+    ox, oy = plan["opening"]
+    rows.box(ox, oy, 2.0, 4 * LY["CLEAR_PRIMARY"], 4 * LY["CLEAR_PRIMARY"], 4.0, finish=FINISH, model=model)
+    zone = extra[LY["KEY_ARRIVALS"]][tower["key"]]
+    rows.box((zone["x0"] + zone["x1"]) / 2, (zone["y0"] + zone["y1"]) / 2, 1.0, 1.0, 1.0, 1.0, finish=FINISH,
+             model=model)
+    glass, (e0, e1) = plan["glass"], plan["entrance"]
+    bays = [k for k in range(glass.n) if glass.cum[k + 1] < e0 or glass.cum[k] > e1]   # facets clear of the door
+    a, b, _ = glass.edge(max(bays, key=lambda k: glass.cum[k + 1] - glass.cum[k]))
+    mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    rows.box(mid[0], mid[1], 1.0, 1.0, 1.0, 1.0, finish=FINISH, model=model)
+    got = LC["checks"](ctx, design_tables(rows, extra), towers)
+    key = tower["key"]
+    caught = [any(not ok and key in msg and what in msg for ok, msg in got)
+              for what in (column["id"], "route from the street door to " + DPL.ROUTE_OPENING, "arrival zone open",
+                           "non-decor parts overlap")]
+    check(all(caught), f"{key}: the checks catch a part in {column['id']}'s envelope, a block across the joint's "
+                       f"opening, a part in s5's arrival zone and a part through the ring's glass mid-bay ({caught})")
+
+
+def design_cases():
+    ctx = site_ctx()
+    towers, rows, extra = design_build(ctx)
+    tables = design_tables(rows, extra)
+    for passed, msg in LC["checks"](ctx, tables, towers):
+        check(passed, "design check: " + msg)
+    for tower in towers:
+        key = tower["key"]
+        row = extra[LY["KEY_LIFTS"]][key][LY["FLOOR_LOBBY"]]
+        sky_rows = ctx.rows()
+        sky = ST.tower_records(ctx, sky_rows, sources={key: DESIGN})[[t["key"] for t in towers].index(key)]
+        _, srow = LF["lift_lobby"](sky_rows, sky, SKY_Z, sky["model"], ctx=ctx, ids=ST.TR.HouseIds(),
+                                   floor_key=LY["FLOOR_SKY"])
+        check(set(row) == FIELDS and row["storey"] == STOREYS[0] and all(srow[f] == row[f] for f in WALL_FIELDS),
+              f"{key} (design) Lifts.Lobby: b3's fields, storey {row['storey']}, faceX {row['faceX']:.3f}, door1Y "
+              f"{row['door1Y']:.3f}, inward {row['inward']}; a landing at z {SKY_Z} on the same wall")
+        ops = L["openings"](ctx, tower)
+        zone, terrace = extra[LY["KEY_ARRIVALS"]].get(key), extra[LY["KEY_TERRACES"]].get(key)
+        check(len(ops) == 2 and all(len(p) >= 3 and abs(LY["area"](p)) > 1 for p in ops) and zone is not None
+              and terrace is not None and terrace["z"] == ST.TJ.TERRACE_Z
+              and key in extra[DPL.KEY_BELOW_HEADS],
+              f"{key} (design): openings() gives the canopy and the joint; Arrivals x {zone['x0']:.1f} to "
+              f"{zone['x1']:.1f}, y {zone['y0']:.1f} to {zone['y1']:.1f}; Terraces at z {terrace['z']}, "
+              f"{len(terrace['outline'])} outline points")
+        plan = DPL.design_plan(ctx, tower)
+        check(True, f"INFO {key} (design): lobby floor {LY['area'](plan['lobby']):.0f} square studs (the hall "
+                    f"{LY['area'](plan['hall']):.0f}, the neck {LY['area'](plan['neck']):.0f}), the terrace "
+                    f"{LY['area'](plan['band']):.0f}")
+    jamb_parity(ctx)
+    _, rows2, extra2 = design_build(site_ctx())
+    check(rows2.tables()[SR.KEY_PARTS] == rows.tables()[SR.KEY_PARTS] and extra2 == extra,
+          f"design stable: {rows.count()} rows and the same tables on both runs")
+    design_negatives(ctx, towers, rows, extra)
+
+
 def main():
     ctx = make_ctx()
     tables = ST.section(ctx)
@@ -169,6 +305,9 @@ def main():
     again = ST.section(make_ctx())
     check(again[SR.KEY_PARTS] == tables[SR.KEY_PARTS] and again[LY["KEY_LIFTS"]] == tables[LY["KEY_LIFTS"]],
           f"stable: {len(tables[SR.KEY_PARTS])} section rows and the same Lifts on both runs")
+    check(set(tables) & {LY["KEY_ARRIVALS"], LY["KEY_TERRACES"], DPL.KEY_BELOW_HEADS} == set(),
+          "archive towers only: no Arrivals, Terraces or BelowHeads table (SeoulPlan unchanged)")
+    design_cases()
     failed = results.count(False)
     print("ALL PASS" if failed == 0 else f"{failed} FAILED")
     return 1 if failed else 0

@@ -14,6 +14,12 @@
 -- car meets each of its floors' landings through a door: a passenger car through its one door
 -- (Lifts.doors) on every floor, the service car through the core face's service door its floor's landing names
 -- (Lifts.serviceDoors: 150's north face, 151's and 181's west), a door wall of its own for each face.
+-- The tower banks (Kit.Lifts.Towers, LiftTowers' records; brief 42): banks in other towers and below the street, each
+-- on its own floors (never Kit.Lifts.Floors'), doors, shafts, car names and numbers, home floor and cab size, its
+-- landings, call panels, displays and directory plate on its own floors only, its lobbies' leaves tagged to its own
+-- cars; no NPC tickets ride one. Each starts on its own lobbies (under Workspace, found at start): one with a lobby
+-- missing or bad data warns and stays off, and Moonlight's banks stay off (warned) when Workspace.Dalbit.Building or
+-- two of its lobbies are missing, without stopping the tower banks. The bank records and their start are LiftBanks'.
 --
 -- The contract (agreed with phase 6a):
 --   - floors are strings, the keys of Kit.Lifts.Floors: "151" is the main floor (the spawn floor), "150" the lower
@@ -132,8 +138,8 @@
 -- way as a player's call (Dispatch's Players win: with no car free it takes an arriving party's car).
 --
 -- To the clients (ReplicatedStorage.DalbitLifts; the cars stream, so their state is not on their models):
---   Config (Configuration): Floors (the live floor keys, lowest first, comma-separated), N_<key>, Ko_<key>, En_<key>
---     per floor; LeafTag, DisplayTag, CallTag, PlayerAttribute, RideFar, HeldAttribute, HeldTag, HeldPulse,
+--   Config (Configuration): Floors (Moonlight's live floor keys, lowest first, comma-separated), N_<key>, Ko_<key>,
+--     En_<key> per floor; Towers, Tower_<bank> and each tower floor's N_, Ko_, En_ and Fig_ (LiftConfig's); LeafTag, DisplayTag, CallTag, PlayerAttribute, RideFar, HeldAttribute, HeldTag, HeldPulse,
 --     InvertStates, LoadQuiet, LoadQuietMost; every Kit.Lifts.Hud and Kit.Lifts.Rumble entry; HeldOff and HeldLit (the held strips' colours,
 --     Kit.Finish.LiftHeldOff and LiftHeldLit). The HUD's look is the house UI kit's (ReplicatedStorage.DalbitDisplay,
 --     Kit.Display).
@@ -217,7 +223,6 @@ if not script then
 	return Lifts -- the offline tests: the pure part only
 end
 
-local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -229,6 +234,7 @@ local N = require(ReplicatedStorage.DalbitLifts.LiftNames)
 type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
 local Kit = require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.Kit)) :: KitApi
 local Dispatch = require("./Dispatch")
+local LiftBanks = require("./LiftBanks")
 local LiftBuild = require("./LiftBuild")
 local LiftBodies = require("./LiftBodies")
 local LiftConfig = require("./LiftConfig")
@@ -241,7 +247,6 @@ local SayOnce = require(shared:WaitForChild(N.Module.SayOnce)) :: SayOnceApi
 
 local Plan = Kit.Plan
 local L = Kit.Lifts
-local DOORS = Lifts.doors(Plan)
 local ATTR, ACTION, DOOR = N.Attr, N.Action, Dispatch.Door
 -- LiftRequest's per-player limiter (onRequest), keyed by the action; Lifts.start drops a leaving player's record
 local requests = Limiter.new(LiftRules.requestGaps(ACTION, L.RequestGap), SayOnce.new(warn))
@@ -254,60 +259,11 @@ type Event = Dispatch.Event
 type Door = LiftGeometry.Door
 type Point = LiftGeometry.Point
 type Doorway = LiftBuild.Doorway
--- a ride's arrival wait (loadRide): its number, the players it waits on (player -> their character then), and whether
--- it waits on the settle (settling, released at settleAt)
-type Wait = { ride: number, players: { [Player]: Model }, settling: boolean, settleAt: number? }
--- the ride's destination focus: the landing part added for each player (focus.players)
-type Focus = { part: BasePart, players: { [Player]: boolean } }
--- a call panel at a floor: its faceplate, its buttons by way and which are lit, and whether either is (Lit)
-type Panel = { part: BasePart, buttons: { [number]: LiftBuild.Button }, lit: { [number]: boolean }, any: boolean }
--- a bank: its name, its Dispatch (d), its cars, its panels (floor -> Panel), its live floors (lowest first), serves
--- (floor -> true for those), levels (floor -> its level, for Lifts.void and Lifts.nearest), tickets (arrive and a
--- passenger depart choose among it), service (the service bank), halls (its Halls attributes as last set), opened (the
--- service bank's BindableEvent: (floor) as its car's doors finish opening)
-type Bank = {
-	name: string,
-	d: Dispatcher,
-	cars: { Car },
-	panels: { [string]: Panel },
-	floors: { string },
-	serves: { [string]: boolean },
-	levels: { [string]: number },
-	tickets: boolean,
-	service: boolean,
-	halls: { [string]: string? },
-	opened: BindableEvent?,
-}
--- a car: LiftBuild's record's pieces, and its bank, doors (floor -> its landing door, Lifts.doors' or
--- Lifts.serviceDoors'), shaft, state (its Cars.<car> Configuration), shown (the state attributes as last set), at (the
--- floor it stands at), landing (floor -> its landing's leaves there), lit (its panel's buttons as last lit), fixtures
--- (carriesCargo), loads, arrival and focus (loadRide), boarded (RideStart's players), npcs (the Scan's) and doorSince
--- (Lifts.doorBlocks' memory)
-type Car = {
-	name: string,
-	model: Model,
-	cab: BasePart,
-	hum: AudioPlayer,
-	chime: AudioPlayer,
-	buttons: LiftBuild.CarButtons,
-	doorways: { Doorway },
-	slots: { Slot },
-	bank: Bank,
-	doors: { [string]: Door },
-	shaft: LiftGeometry.Cab,
-	state: Configuration,
-	shown: { [string]: unknown },
-	at: string,
-	landing: { [string]: { BasePart } },
-	lit: { [LiftBuild.Button]: boolean },
-	fixtures: { [Instance]: boolean },
-	loads: number,
-	arrival: Wait?,
-	focus: Focus?,
-	boarded: { [Model]: CFrame }?,
-	npcs: boolean,
-	doorSince: { [Model]: number },
-}
+-- the banks and cars Lifts runs (LiftBanks'), and a ride's arrival wait (loadRide) and destination focus
+type Bank = LiftBanks.Bank
+type Car = LiftBanks.Car
+type Wait = LiftBanks.Wait
+type Focus = LiftBanks.Focus
 -- an NPC ticket's record (tend, overrule, spots): its car and floor, and as it applies: expires (an arrival's
 -- reservation's end), shutUntil (when a car held shut opens) and unshut, hold (a hold on the doors, Dispatch.hold's
 -- key), untilEmpty (held till no NPC is in the cab), spots (the plan points it gave out); finish ends it
@@ -330,7 +286,7 @@ type Call = { key: string, bank: Bank, floor: string, dir: number, car: string?,
 type Carried = { car: Car, floor: string, offset: CFrame }
 
 local started, ready = false, false
-local live: { [string]: boolean } = {} -- floor key -> true for the floors the lifts serve
+local live: { [string]: boolean } = {} -- floor key -> true for Moonlight's floors the lifts serve (the tickets')
 local banks: { Bank } = {}
 local cars: { [string]: Car } = {} -- car name -> its record
 local tickets: { [TicketRec]: boolean } = {} -- NPC ticket record -> true
@@ -354,20 +310,6 @@ local function now(): number
 	return clock
 end
 
--- an instance under root by a dotted path, or nil
--- what separates the names in a dotted path (Kit.Lifts.Floors' lobby)
-local PATH_DOT = "."
-local function find(root: Instance, path: string): Instance?
-	local node: Instance? = root
-	for _, name in string.split(path, PATH_DOT) do
-		if node == nil then
-			return nil
-		end
-		node = node:FindFirstChild(name)
-	end
-	return node
-end
-
 -- waits until done() or the os.clock deadline, polling every Scan; whether done() came true
 local function waitFor(done: () -> boolean, deadline: number): boolean
 	while not done() do
@@ -381,7 +323,7 @@ end
 
 -- everyone aboard car: model -> root (LiftBodies.aboardIn, at the car's floor)
 local function aboardIn(car: Car): { [Model]: BasePart }
-	return aboardInCab(car.cab, car.shaft, L.Floors[car.at].z)
+	return aboardInCab(car.cab, car.shaft, car.bank.levels[car.at])
 end
 
 local function stateOf(car: Car): State
@@ -445,7 +387,8 @@ local function moveTo(car: Car, floor: string)
 	if car.at == floor then
 		return
 	end
-	local rise = Vector3.new(0, L.Floors[floor].z - L.Floors[car.at].z, 0)
+	local levels = car.bank.levels
+	local rise = Vector3.new(0, levels[floor] - levels[car.at], 0)
 	local riders = aboardIn(car)
 	car.model:PivotTo(car.model:GetPivot() + rise)
 	for model in riders do
@@ -474,7 +417,7 @@ end
 
 -- n CFrames on floor in front of car's landing door there (Lifts.front), facing into the hall
 local function exitsAt(car: Car, floor: string, n: number): { CFrame }
-	local z = L.Floors[floor].z
+	local z = car.bank.levels[floor]
 	local door = car.doors[floor]
 	local o = Lifts.outward(door)
 	local out = {}
@@ -528,7 +471,8 @@ end
 -- till RideEnd's move, and a RequestStreamAroundAsync there. A player who leaves, dies or respawns meanwhile is waited
 -- on no more (arrive). A later ride's wait replaces an earlier one's
 local function loadRide(car: Car, to: string, duration: number, riders: { [Model]: BasePart })
-	local destination = car.cab.Position + Vector3.new(0, L.Floors[to].z - L.Floors[car.at].z, 0)
+	local levels = car.bank.levels
+	local destination = car.cab.Position + Vector3.new(0, levels[to] - levels[car.at], 0)
 	car.loads += 1
 	local wait: Wait = { ride = car.loads, players = {}, settling = carriesCargo(car), settleAt = nil }
 	local landing = car.landing[to]
@@ -727,7 +671,7 @@ local function rescue(player: Player)
 	local p, z = planXY(root.Position), planZ(root.Position)
 	for _, car in cars do
 		local levels = car.bank.levels
-		if Lifts.void(car.shaft, p, z, L.Floors[car.at].z, L.AboardReach, levels, L.VoidDepth) then
+		if Lifts.void(car.shaft, p, z, levels[car.at], L.AboardReach, levels, L.VoidDepth) then
 			local rec = carried[player]
 			if rec ~= nil and rec.car.at == rec.floor then
 				local cf = rec.car.cab.CFrame * rec.offset
@@ -835,7 +779,7 @@ local function spots(car: Car, floor: string, n: number, out: boolean): ({ CFram
 			table.move(given, 1, #given, #taken + 1, taken)
 		end
 	end
-	local z = L.Floors[floor].z
+	local z = car.bank.levels[floor]
 	local door = car.doors[floor]
 	local o = Lifts.outward(door)
 	local toward = if out then 1 else -1
@@ -897,230 +841,6 @@ local function onRequest(player: Player, carName: unknown, action: unknown, floo
 	end
 end
 
--- Builds the cars and landings, starts the dispatches and the Heartbeat loop. Called once by LiftServer; later calls do
--- nothing.
--- the live floors (keys, lowest first) and their lobbies: the floors whose lobby (Kit.Lifts.Floors' lobby: a path under
--- Workspace.Dalbit.Building, else under Workspace) is built
-local function liveFloors(): ({ string }, { [string]: Instance })
-	local dalbit = workspace:WaitForChild(N.Inst.Dalbit)
-	local building = dalbit:WaitForChild(N.Inst.Building)
-	local lobbies: { [string]: Instance } = {}
-	local floors: { string } = {}
-	for key, f in L.Floors do
-		local lobby = if f.lobby ~= nil then find(building, f.lobby) or find(workspace, f.lobby) else nil
-		if lobby ~= nil then
-			lobbies[key] = lobby
-			live[key] = true
-			table.insert(floors, key)
-		end
-	end
-	LiftRules.byLevel(floors, function(key: string): number
-		return L.Floors[key].z
-	end)
-	return floors, lobbies
-end
-
--- a car's record for its bank from LiftBuild's: its landing doors (floor -> door), shaft and state Configuration
--- (under states), at its bank's home floor
-local function carRecord(
-	built: LiftBuild.CarRecord,
-	bank: Bank,
-	home: string,
-	doors: { [string]: Door },
-	shaft: LiftGeometry.Cab,
-	states: Folder
-): Car
-	local state = Instance.new("Configuration")
-	state.Name = built.name
-	state:SetAttribute(ATTR.Bank, bank.name)
-	state:SetAttribute(ATTR.Number, L.Numbers[built.name])
-	state:SetAttribute(ATTR.Floors, table.concat(bank.floors, N.Separator))
-	state.Parent = states
-	-- what LiftBuild built under the car's model: anything else parented there later is cargo (carriesCargo)
-	local fixtures: { [Instance]: boolean } = {}
-	for _, child in built.model:GetChildren() do
-		fixtures[child] = true
-	end
-	return {
-		name = built.name,
-		model = built.model,
-		cab = built.cab,
-		hum = built.hum,
-		chime = built.chime,
-		buttons = built.buttons,
-		doorways = built.doorways,
-		slots = built.slots,
-		bank = bank,
-		doors = doors,
-		shaft = shaft,
-		state = state,
-		shown = {},
-		at = home,
-		landing = {},
-		lit = {},
-		fixtures = fixtures,
-		loads = 0,
-		arrival = nil,
-		focus = nil,
-		boarded = nil,
-		npcs = false,
-		doorSince = {},
-	}
-end
-
--- the bank of spec (Lifts.banks') with its Dispatch, its cars (LiftBuild's records in built: a passenger car's one
--- door at every floor, the service car's door on each of its floors) and its call panels, whose prompts call it
-local function startBank(
-	b: number,
-	spec: LiftGeometry.BankSpec,
-	built: LiftBuild.Built,
-	shafts: { LiftGeometry.Shaft },
-	service: LiftBuild.ServiceBuild?,
-	states: Folder
-): Bank
-	local cfg: Dispatch.Cfg = {
-		floors = spec.floors,
-		ride = function(from: string, to: string): number
-			return Lifts.ride(L, from, to)
-		end,
-		dwell = L.Dwell,
-		doorTime = L.SlideTime,
-		reopenLimit = L.ReopenLimit,
-		strandTimeout = L.StrandTimeout,
-		arrivalLoadMax = L.ArrivalLoadMax,
-	}
-	local ids, homes = {}, {}
-	for _, name in spec.cars do
-		table.insert(ids, name)
-		homes[name] = spec.home
-	end
-	local bank: Bank = {
-		name = spec.name,
-		d = Dispatch.new(cfg, ids, homes),
-		cars = {},
-		panels = {},
-		floors = spec.floors,
-		serves = {},
-		levels = {},
-		tickets = spec.tickets,
-		service = spec.service,
-		halls = {},
-		opened = nil,
-	}
-	for _, key in spec.floors do
-		bank.serves[key] = true
-		bank.levels[key] = L.Floors[key].z
-	end
-	local builtService = built.service
-	if spec.service then
-		local svc = service :: LiftBuild.ServiceBuild -- the service bank is there only with its build
-		local doors: { [string]: Door } = {}
-		for _, key in spec.floors do
-			doors[key] = svc.doors[key]
-		end
-		assert(builtService ~= nil, "Lifts: the service bank has no service car built")
-		local record = builtService.car
-		table.insert(bank.cars, carRecord(record, bank, spec.home, doors, svc.shaft, states))
-		bank.opened = Instance.new("BindableEvent")
-	else
-		for k, i in spec.doors do
-			local record = built.cars[i]
-			assert(record.name == spec.cars[k], "Lifts: car " .. record.name .. " is not its bank's " .. spec.cars[k])
-			local doors: { [string]: Door } = {}
-			for _, key in spec.floors do
-				doors[key] = DOORS[i]
-			end
-			table.insert(bank.cars, carRecord(record, bank, spec.home, doors, shafts[i], states))
-		end
-	end
-	for _, car in bank.cars do
-		cars[car.name] = car
-	end
-	for _, floor in spec.floors do
-		local panel = if spec.service
-			then (builtService :: { car: LiftBuild.CarRecord, landings: { [string]: LiftBuild.ServiceLanding } }).landings[floor].panel
-			else built.landings[floor].panels[b]
-		bank.panels[floor] = { part = panel.part, buttons = panel.buttons, lit = {}, any = false }
-		-- a hall call its way, unless the player is a rider (no calls from inside a car)
-		for way, prompt in panel.prompts do
-			-- the prompt's: it ends with the prompt (a rebuild destroys the panels)
-			prompt.Triggered:Connect(function(player: Player)
-				if player:GetAttribute(L.PlayerAttribute) == nil then
-					Dispatch.hall(bank.d, floor, way, now(), true) -- a player's call: it may take a reserved car
-				end
-			end)
-		end
-	end
-	return bank
-end
-
--- the landing leaves and their seam strips: each lobby's DoorName and Seam.name parts, each to the door whose middle is
--- nearest, tagged for the clients, each sliding the half of the door its leaf shuts; the leaves collide while the doors
--- are shut (the strips are decor)
-local function tagLandings(lobbies: { [string]: Instance }, built: LiftBuild.Built)
-	local axis = Kit.world(0, 1, 0) - Kit.world(0, 0, 0)
-	for floor, lobby in lobbies do
-		local z = L.Floors[floor].z
-		for _, leaf in lobby:GetDescendants() do
-			local isLeaf = leaf.Name == L.DoorName
-			if (isLeaf or leaf.Name == L.Seam.name) and leaf:IsA(N.Class.BasePart) then
-				local part = leaf :: BasePart
-				local best, bestD = 1, math.huge
-				for i, door in DOORS do
-					local d = (part.Position - Kit.world(door.x, door.mid, z)).Magnitude
-					if d < bestD then
-						best, bestD = i, d
-					end
-				end
-				local car, door = cars[built.cars[best].name], DOORS[best]
-				local leaves = car.landing[floor]
-				if leaves == nil then
-					leaves = {}
-					car.landing[floor] = leaves
-				end
-				if isLeaf then
-					table.insert(leaves, part)
-				end
-				part:SetAttribute(ATTR.LiftCar, car.name)
-				part:SetAttribute(ATTR.LiftFloor, floor)
-				part:SetAttribute(
-					ATTR.LiftSlide,
-					LiftBuild.slide(part, Kit.world(door.x, door.mid, z), axis, (door.a1 - door.a0) / 2)
-				)
-				CollectionService:AddTag(part, L.LeafTag)
-			end
-		end
-	end
-end
-
--- the service lift's landing leaves on each of its floors: the Service.DoorName parts in the Doors model beside the
--- floor's lobby (Core.floor's), tagged for the clients, rising with the car's gate (LiftBuild.rise) and colliding while
--- the doors are shut
-local function tagServiceLandings(lobbies: { [string]: Instance }, spec: LiftGeometry.BankSpec)
-	local car = cars[spec.cars[1]]
-	local rise = LiftBuild.rise(L.Service.DoorH)
-	for _, floor in spec.floors do
-		local parent = lobbies[floor].Parent
-		local doorsModel = if parent ~= nil then parent:FindFirstChild(N.Inst.Doors) else nil
-		local leaves: { BasePart } = {}
-		local found: { Instance } = if doorsModel ~= nil then doorsModel:GetChildren() else {}
-		for _, leaf in found do
-			if leaf.Name == L.Service.DoorName and leaf:IsA(N.Class.BasePart) then
-				local part = leaf :: BasePart
-				table.insert(leaves, part)
-				part:SetAttribute(ATTR.LiftCar, car.name)
-				part:SetAttribute(ATTR.LiftFloor, floor)
-				part:SetAttribute(ATTR.LiftSlide, rise)
-				CollectionService:AddTag(part, L.LeafTag)
-			end
-		end
-		if #leaves == 0 then
-			warn("Lifts: no " .. L.Service.DoorName .. " leaves beside the " .. floor .. " lobby")
-		end
-		car.landing[floor] = leaves
-	end
-end
-
 -- each Heartbeat: the Scan and the tickets every Scan s, then each bank's arrivals, its dispatch's step and events, its
 -- cars' state and its call panels
 local nextScan = 0
@@ -1157,15 +877,27 @@ function Lifts.start()
 		L.LoadQuiet < L.RideNear,
 		"Lifts: LoadQuiet must stay below RideNear, so a loaded destination reports in a ride"
 	)
-	local floors, lobbies = liveFloors()
-	assert(#floors >= 2, "Lifts: fewer than two lift lobbies are built")
-
+	local floors, lobbies = LiftBanks.moonFloors()
+	local moon = #floors >= 2
+	if not moon then
+		warn("Lifts: fewer than two of Moonlight's lift lobbies are built: its banks stay off")
+		floors = {}
+	end
+	for _, key in floors do
+		live[key] = true
+	end
+	local towers = LiftBanks.towers()
+	if not moon and #towers == 0 then
+		warn("Lifts: no bank has its lobbies built: the lifts stay off")
+		return
+	end
+	-- Moonlight's banks (Lifts.banks): the passenger banks, and the service lift's while two of its floors are live
+	local doors = Lifts.doors(Plan)
 	local shafts: { LiftGeometry.Shaft } = {}
-	for i, door in DOORS do
+	for i, door in doors do
 		shafts[i] = Lifts.shaft(Plan, door, L)
 	end
-	-- the banks (Lifts.banks): the passenger banks, and the service lift's while two of its floors are live
-	local specs = Lifts.banks(Plan, L, floors)
+	local specs: { LiftGeometry.BankSpec } = if moon then Lifts.banks(Plan, L, floors) else {}
 	local serviceSpec: LiftGeometry.BankSpec? = nil
 	for _, spec in specs do
 		if spec.service then
@@ -1175,22 +907,37 @@ function Lifts.start()
 	local service: LiftBuild.ServiceBuild? = if serviceSpec ~= nil
 		then { floors = serviceSpec.floors, doors = Lifts.serviceDoors(Plan, L), shaft = Lifts.serviceShaft(Plan, L) }
 		else nil
-	local old = workspace:FindFirstChild(L.Folder)
-	if old ~= nil then
-		old:Destroy()
+	local built = if moon then LiftBuild.build(workspace, floors, doors, shafts, service) else nil
+	local folder = if built ~= nil then built.folder else LiftBuild.folder(workspace)
+	local groups: { LiftConfig.Group } = {}
+	for _, run in towers do
+		table.insert(groups, { id = run.spec.name, floors = run.spec.floors, served = run.served })
 	end
-	local built = LiftBuild.build(workspace, floors, DOORS, shafts, service)
-	local states, remote, lamps = LiftConfig.make(floors)
+	local states, remote, lamps = LiftConfig.make(floors, groups)
 	halls = lamps
 
-	for b, spec in specs do
-		banks[b] = startBank(b, spec, built, shafts, service, states)
+	if built ~= nil then
+		banks = LiftBanks.moonlight(specs, built, doors, shafts, service, states, now)
+		for _, bank in banks do
+			for _, car in bank.cars do
+				cars[car.name] = car
+			end
+		end
+		LiftBanks.tagLandings(lobbies, doors, function(i: number): Car
+			return cars[built.cars[i].name]
+		end, banks[1].levels)
+		if serviceSpec ~= nil then
+			LiftBanks.tagServiceLandings(lobbies, serviceSpec, cars[serviceSpec.cars[1]])
+		end
 	end
-	tagLandings(lobbies, built)
-	if serviceSpec ~= nil then
-		tagServiceLandings(lobbies, serviceSpec)
+	for _, run in towers do
+		local bank = LiftBanks.tower(run, folder, states, now)
+		table.insert(banks, bank)
+		for _, car in bank.cars do
+			cars[car.name] = car
+		end
 	end
-	LiftBodies.exclude({ built.folder })
+	LiftBodies.exclude({ folder })
 
 	-- the server's for its life: Lifts.start runs once, and the remote is its own
 	remote.OnServerEvent:Connect(onRequest)

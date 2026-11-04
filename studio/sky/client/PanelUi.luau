@@ -5,8 +5,8 @@
 -- docs/detail-notes/36/hud-components.md) and the layout frames its sections stand in: sections, heading rows with the
 -- state in force on the right, and the 1 px rule between sections. Nothing here draws a chip, track, list, field or
 -- rule itself: the components do. SkyPanel requires the components, makes one Ui with new() and hands it to PanelFrame
--- and to each section's module (PanelTime, PanelRain, PanelDrones, PanelMusic, PanelCrowd, PanelLights, PanelBanner,
--- PanelVisit, PanelTeleport).
+-- and to each section's module (PanelTime, PanelRain, PanelDrones, PanelMusic with the show venues' PanelVenueCrowd,
+-- PanelCrowd, PanelLights, PanelBanner, PanelVisit, PanelTeleport).
 --   PanelUi.new(values, look, hud, comps, remote, contentW) -> Ui
 --     values: the Panel Configuration's attributes; look: ReplicatedStorage.DalbitDisplay's; hud: DalbitPlayer.HudText;
 --     comps: the shared components (Comps); remote: SkySync's Request RemoteEvent (the Panel's Remote,
@@ -85,6 +85,9 @@ export type PanelValues = {
 	RainCues: string,
 	Teleports: string,
 	TeleportLabels: string,
+	TeleportGroupOf: string,
+	TeleportGroupIds: string,
+	TeleportGroupLabels: string,
 	Title: string,
 	MusicZones: string,
 	MusicLabels: string,
@@ -97,6 +100,7 @@ export type PanelValues = {
 	CrowdFolder: string,
 	CrowdName: string,
 	EventOn: string,
+	EventOff: string,
 	LockAttribute: string,
 	LockReason: string,
 	BannerMax: number,

@@ -1,0 +1,325 @@
+#!/usr/bin/env python3
+"""Holes and lit bands in a facade fill (brief 42, s4; answer 127): the shared cutting of a fill's glass, members and
+floor-line parts round the roof seat's shoes (holes) and along its lit glass slot (a band), for the two fills that
+build a facade cell where the roof seats: seoul_towers_roof_fill (a seat window on the loft's own facets) and
+seoul_towers_facade_recess (the recess's stepped outline, which takes the seat's cuts where its window holds them).
+Pure Python on plan polygons; no tower geometry beyond what the caller passes.
+
+API (an edge is one straight run of a closed CCW plan polygon, from point i to i + 1; u a fraction along edge i of
+the polygon's glass line at that z; a hole (u0, u1, z0, z1); a slot the roof edge's line on an edge [(u, z), ...] by
+rising u, its lit band SLOT_H tall centred on it)
+    GLASS, SLOT, HOLE           a cell's kinds
+    SLOT_H, MERGE               the slot band's height; cut points nearer than MERGE studs along an edge merge
+    CUT_CLEAR                   a floor-line part or panel cut at a gone span stops this far short of it (the fills')
+    u_on(line, i, p) -> u: plan point p's fraction along edge i of line
+    merge_spans(spans) -> [(a, b)]: sorted and merged
+    slot_at(slot, u) -> z or None: the roof edge's z at u on its edge
+    slot_spans(slot, lo, hi) -> [(u0, u1)]: where the slot's band meets heights lo..hi
+    gone(holes, slot, lo, hi) -> [(u0, u1)]: the u spans a part between heights lo and hi loses (each hole its heights
+        meet, and the slot's band)
+    cells(chord, z0, z1, holes, slot) -> [(kind, u0, u1, lo0, lo1, hi0, hi1)]: an edge chord studs long between z0 and
+        z1 cut into trapezoids: kind GLASS or SLOT (a hole's are left out), from u0 to u1, the bottom line from lo0 (at
+        u0) to lo1 (at u1), the top from hi0 to hi1
+    member_spans(p0, p1, cuts, w, d) -> [(a, b)]: the member p0-p1 (w by d) less each cut (z0, z1), each cut grown by
+        how far the member's square end dips across its section and SET: its pieces' end points, each MIN_LEG tall
+    hole_cuts(line_at, i, p0, p1, half, holes) -> [(z0, z1)]: the holes edge i's upright member p0-p1 (half wide along
+        the edge) meets; line_at(z) the glass line at z
+    corner_margin(poly, v) -> studs: how far along an edge from point v its corner's facet edge member reaches (its
+        half width on the bisector, the shell's depth across the mitre, SET)
+    shell_cut(poly, i, rect, margins) -> plan polygon: a convex plan rectangle's part in edge i's facade shell (SLAB_OUT
+        outside the edge to the glass's inner face DEEP, along the edge grown by margins (m0, m1) at its ends)
+    nearest(line, p) -> (i, u): the edge and fraction of a closed line's point nearest plan point p, u clamped
+    slot_lines(lines, n, edge, on=None) -> {i: [(u, z), ...]}: a roof edge [(x, y, z), ...] on the glass line per edge,
+        by rising u (lines.at(z, depth) the closed line at z, lines.chord(i, z) its edge's length, n its edge count),
+        the edge's z shared out by plan length between its points (a point at each corner passed, the shorter way
+        round); a pair of consecutive points is laid only when on(point) holds for both (every pair without on); edges
+        it crosses for at least MERGE only, and only those keep(i) holds (every edge without keep); a kept edge whose
+        line would span a pair left out raises (one line an edge)
+"""
+import math
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import seoul_towers as ST  # noqa: E402
+import seoul_towers_rows as TR  # noqa: E402
+
+# ---------------------------------------------------------------------------------------------------- names
+GLASS, SLOT, HOLE = "glass", "slot", "hole"   # a cell's kind
+
+# ---------------------------------------------------------------------------------------------------- the facade's
+SET = ST.SET
+GLASS_IN, GLASS_T = ST.TIER["glass_in"], ST.KIT_GLASS_T
+FIN_W = ST.TIER["fin_w"]
+SLAB_OUT = ST.TIER["slab_out"]
+DEEP = GLASS_IN + GLASS_T                    # the glass's inner face, in from the outline
+
+# ---------------------------------------------------------------------------------------------------- decisions
+SLOT_H = 3.0          # answer 127's slot: a lit band a few studs tall, centred on the roof edge's line (s4's decision)
+MERGE = 0.3           # studs: cut points along an edge nearer than this merge, so every glass triangle's halves keep
+                      # a side over MIN_LEG (a pane w wide and h tall needs w * w / h over it)
+FLAT_EPS = 1e-12      # a slot run this level (dz per unit u) is treated as level
+CUT_CLEAR = MERGE     # studs: a floor-line part or panel cut at a hole or the slot stops this far short of it (its
+                      # span is taken on the glass line at one height; the loft's taper and an oblique shoe shift it)
+
+
+# ---------------------------------------------------------------------------------------------------- lines
+def u_on(line, i, p):
+    a, b = line[i], line[(i + 1) % len(line)]
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    return ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy)
+
+
+def merge_spans(spans):
+    out = []
+    for a, b in sorted(spans):
+        if out and a <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], b))
+        else:
+            out.append((a, b))
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------- the slot
+def slot_at(slot, u):
+    if len(slot) < 2 or not slot[0][0] <= u <= slot[-1][0]:
+        return None
+    for (ua, za), (ub, zb) in zip(slot, slot[1:]):
+        if ua <= u <= ub:
+            return za if ub - ua <= 0 else za + (zb - za) * (u - ua) / (ub - ua)
+    return None
+
+
+def slot_spans(slot, lo, hi):
+    out = []
+    for (ua, za), (ub, zb) in zip(slot, slot[1:]):
+        if ub - ua <= 0:
+            continue
+        # the band meets lo..hi where its line lies strictly between lo - SLOT_H / 2 and hi + SLOT_H / 2
+        a, b = lo - SLOT_H / 2, hi + SLOT_H / 2
+        t0, t1 = 0.0, 1.0
+        dz = zb - za
+        for bound, sign in ((a, 1), (b, -1)):     # sign * (z(t) - bound) > 0
+            g0, g = sign * (za - bound), sign * dz
+            if abs(g) < FLAT_EPS:
+                if g0 <= 0:
+                    t0, t1 = 1.0, 0.0
+                continue
+            tc = -g0 / g
+            if g > 0:
+                t0 = max(t0, tc)
+            else:
+                t1 = min(t1, tc)
+        if t1 > t0:
+            out.append((ua + (ub - ua) * t0, ua + (ub - ua) * t1))
+    return merge_spans(out)
+
+
+def gone(holes, slot, lo, hi):
+    return merge_spans([(h[0], h[1]) for h in holes if h[2] < hi and h[3] > lo] + slot_spans(slot, lo, hi))
+
+
+# ---------------------------------------------------------------------------------------------------- the cells
+def _holes_on(holes, chord):
+    """An edge's holes for its cells: a side within MERGE of an edge end runs to it, and holes nearer each other than
+    MERGE (in their heights' overlap) join, so no sliver of glass lies between them."""
+    near = MERGE / chord
+    out = []
+    for u0, u1, z0, z1 in sorted(holes):
+        u0, u1 = (0.0 if u0 < near else u0), (1.0 if u1 > 1 - near else u1)
+        if out and u0 - out[-1][1] < near and z0 < out[-1][3] and z1 > out[-1][2]:
+            a = out.pop()
+            out.append((min(a[0], u0), max(a[1], u1), min(a[2], z0), max(a[3], z1)))
+        else:
+            out.append((u0, u1, z0, z1))
+    return out
+
+
+def _breaks(holes, slot, levels, chord):
+    """The cut points along an edge: its ends and the holes' sides (fixed), then the slot's ends and bends and wherever
+    its band edges cross a level, each dropped within MERGE of one kept."""
+    fixed = {0.0, 1.0} | {min(1.0, max(0.0, u)) for h in holes for u in (h[0], h[1])}
+    more = [u for u, _ in slot]
+    for (ua, za), (ub, zb) in zip(slot, slot[1:]):
+        for off in (-SLOT_H / 2, SLOT_H / 2):
+            for lv in levels:
+                if (za + off - lv) * (zb + off - lv) < 0:
+                    more.append(ua + (ub - ua) * (lv - za - off) / (zb - za))
+    kept = sorted(fixed)
+    for u in sorted(more):
+        if 0 < u < 1 and all(abs(u - k) * chord >= MERGE for k in kept):
+            kept.append(u)
+            kept.sort()
+    return kept
+
+
+def _kind(u, z, holes, e):
+    if any(h[0] <= u <= h[1] and h[2] <= z <= h[3] for h in holes):
+        return HOLE
+    if e is not None and abs(z - e) < SLOT_H / 2:
+        return SLOT
+    return GLASS
+
+
+def cells(chord, z0, z1, holes, slot):
+    holes = _holes_on(holes, chord)
+    hz = sorted({z for h in holes for z in (h[2], h[3]) if z0 < z < z1})
+    us = _breaks(holes, slot, [z0, z1] + hz, chord)
+    out = []
+    for u0, u1 in zip(us, us[1:]):
+        um = (u0 + u1) / 2
+        bounds = [(z0, z0), (z1, z1)]
+        for h in holes:
+            if h[0] <= um <= h[1]:
+                bounds += [(z, z) for z in (h[2], h[3]) if z0 < z < z1]
+        e0, e1, em = slot_at(slot, u0), slot_at(slot, u1), slot_at(slot, um)
+        if em is not None and e0 is not None and e1 is not None:
+            for off in (-SLOT_H / 2, SLOT_H / 2):
+                if z0 < em + off < z1:
+                    bounds.append((min(z1, max(z0, e0 + off)), min(z1, max(z0, e1 + off))))
+        bounds = sorted(set(bounds), key=lambda b: (b[0] + b[1]) / 2)
+        for lo, hi in zip(bounds, bounds[1:]):
+            zm = (lo[0] + lo[1] + hi[0] + hi[1]) / 4
+            kind = _kind(um, zm, holes, em)
+            if kind != HOLE:
+                out.append((kind, u0, u1, lo[0], lo[1], hi[0], hi[1]))
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------- members
+def _lerp3(a, b, t):
+    return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
+
+
+def member_spans(p0, p1, cuts, w, d):
+    axis = TR.unit(TR.sub(p1, p0))
+    dip = math.hypot(w, d) / 2 * math.sqrt(max(0.0, 1 - axis[2] * axis[2])) / max(abs(axis[2]), TR.UNIT_EPS) + SET
+    grown = [dict(z0=c0 - dip, z1=c1 + dip) for c0, c1 in cuts]
+    out = []
+    for za, zb in ST.window_spans(p0[2], p1[2], grown):
+        out.append((_lerp3(p0, p1, (za - p0[2]) / (p1[2] - p0[2])), _lerp3(p0, p1, (zb - p0[2]) / (p1[2] - p0[2]))))
+    return out
+
+
+def hole_cuts(line_at, i, p0, p1, half, holes):
+    out = []
+    for u0, u1, z0, z1 in holes:
+        for z in (z0, z1):
+            t = min(1.0, max(0.0, (z - p0[2]) / (p1[2] - p0[2])))
+            p = _lerp3(p0, p1, t)
+            line = line_at(p[2])
+            a, b = line[i], line[(i + 1) % len(line)]
+            grow = half / math.hypot(b[0] - a[0], b[1] - a[1])
+            if u0 - grow < u_on(line, i, p) < u1 + grow:
+                out.append((z0, z1))
+                break
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------- the shell
+def corner_margin(poly, v):
+    n = len(poly)
+    a, b, c = poly[v - 1], poly[v], poly[(v + 1) % n]
+    u1 = TR.unit((b[0] - a[0], b[1] - a[1], 0.0))
+    u2 = TR.unit((c[0] - b[0], c[1] - b[1], 0.0))
+    half = math.acos(max(-1.0, min(1.0, TR.dot(u1, u2)))) / 2
+    return FIN_W / 2 / math.cos(half) + DEEP * math.tan(half) + SET
+
+
+def _clip(poly, f):
+    """The part of a convex plan polygon where f(p) >= 0 (f linear)."""
+    out = []
+    for i, a in enumerate(poly):
+        b = poly[(i + 1) % len(poly)]
+        fa, fb = f(a), f(b)
+        if fa >= 0:
+            out.append(a)
+        if (fa >= 0) != (fb >= 0):
+            t = fa / (fa - fb)
+            out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+    return out
+
+
+def shell_cut(poly, i, rect, margins):
+    o, b = poly[i], poly[(i + 1) % len(poly)]
+    ln = math.hypot(b[0] - o[0], b[1] - o[1])
+    d = ((b[0] - o[0]) / ln, (b[1] - o[1]) / ln)
+    nin = (-d[1], d[0])
+
+    def s_of(p):
+        return (p[0] - o[0]) * d[0] + (p[1] - o[1]) * d[1]
+
+    def depth_of(p):
+        return (p[0] - o[0]) * nin[0] + (p[1] - o[1]) * nin[1]
+
+    cut = list(rect)
+    for f in (lambda p: depth_of(p) + SLAB_OUT, lambda p: DEEP - depth_of(p),
+              lambda p: s_of(p) + margins[0], lambda p: ln + margins[1] - s_of(p)):
+        cut = _clip(cut, f) if cut else []
+    return cut
+
+
+# ---------------------------------------------------------------------------------------------------- the slot's line
+def nearest(line, p):
+    best = None
+    n = len(line)
+    for i in range(n):
+        u = min(1.0, max(0.0, u_on(line, i, p)))
+        a, b = line[i], line[(i + 1) % n]
+        q = (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u)
+        d = math.hypot(p[0] - q[0], p[1] - q[1])
+        if best is None or d < best[0]:
+            best = (d, i, u)
+    return best[1], best[2]
+
+
+def _walk(lines, n, a, b):
+    """The edge's line from glass-line position a (i, u, z) to b along the edges between (the shorter way round),
+    z shared out by plan length: [(i, u, z)] with a point at each corner passed."""
+    (ka, ua, za), (kb, ub, zb) = a, b
+    if ka == kb:
+        return [a, b]
+    step = 1 if (kb - ka) % n <= n // 2 else -1
+    zm = (za + zb) / 2
+    pts = [(ka, ua)]
+    k = ka
+    while k != kb:
+        end = 1.0 if step == 1 else 0.0
+        pts.append((k, end))
+        k = (k + step) % n
+        pts.append((k, 1.0 - end))
+    pts.append((kb, ub))
+    lens = [0.0]
+    for (k0, u0), (k1, u1) in zip(pts, pts[1:]):
+        lens.append(lens[-1] + (abs(u1 - u0) * lines.chord(k0, zm) if k0 == k1 else 0.0))
+    total = lens[-1]
+    return [(k, u, za + (zb - za) * (s / total if total > 0 else 0.0)) for (k, u), s in zip(pts, lens)]
+
+
+def slot_lines(lines, n, edge, on=None, keep=None):
+    placed = []
+    for x, y, z in edge:
+        k, u = nearest(lines.at(z, GLASS_IN), (x, y))
+        placed.append((k, u, z))
+    out, dropped = {}, []
+    for (pa, a), (pb, b) in zip(zip(edge, placed), zip(edge[1:], placed[1:])):
+        if on is not None and not (on(pa) and on(pb)):
+            dropped.append((a, b))
+            continue
+        for k, u, z in _walk(lines, n, a, b):
+            out.setdefault(k, {})[u] = z
+    slot = {}
+    for k, pts in out.items():
+        if keep is not None and not keep(k):
+            continue
+        line = sorted(pts.items())
+        if len(line) >= 2 and (line[-1][0] - line[0][0]) * lines.chord(k, line[0][1]) >= MERGE:
+            slot[k] = line
+    for a, b in dropped:
+        line = slot.get(a[0], [])
+        lo, hi = min(a[1], b[1]), max(a[1], b[1])
+        if a[0] == b[0] and line and line[0][0] < lo and line[-1][0] > hi:
+            raise ValueError(f"seoul_towers_fill_cuts: the roof edge leaves the glass between u {lo:.3f} and "
+                             f"{hi:.3f} on edge {a[0]} and returns to it: one slot line can't skip the gap")
+    return slot
