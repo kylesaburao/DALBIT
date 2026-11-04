@@ -60,13 +60,15 @@ def stage(L):
 
 
 SPIRAL_CORNERS = ("+-", "++", "-+", "--")   # counter-clockwise: side k runs from corner k to corner k + 1
+EPS_PLAN = 1e-6    # why: plan lengths under this are rounding, not a gap
 
 
 def spiral_layouts(L, sc, core, Hs):
     """Every square spiral round the core: from a foot corner (on the floor), counter-clockwise or clockwise, a first
     flight of m0 risers, then flights as long as each side holds treads, corner landings between, the last flight
     reaching the deck top. Yields (start, turn, m0, pieces); a piece is (kind, side or corner, poly, z_low, z_top,
-    flight) with z_low its lowest tread's top."""
+    flight) with z_low its lowest tread's top. A flight is its band's full width, so its open edge and the corner
+    landings' lie in one plane and its other edge on the core's face."""
     O, H = L.O, L.H
     n = L.spiral_n
     riser = STAIR_RISER
@@ -102,7 +104,7 @@ def spiral_layouts(L, sc, core, Hs):
                     fa = add(a, d, (bv if along_v else bu) / 2)
                     fb = add(fa, d, (m - 1) * STAIR_TREAD)
                     z0 = z_pit + k * riser
-                    fl = dict(a=fa, b=fb, width=(bu if along_v else bv) - GUARD_T, z0=z0, z1=z0 + m * riser, risers=m)
+                    fl = dict(a=fa, b=fb, width=bu if along_v else bv, z0=z0, z1=z0 + m * riser, risers=m)
                     pieces.append(("flight", side, band[side], z0 + riser, z0 + m * riser, fl))
                     k += m
                     ci = cj
@@ -157,7 +159,7 @@ def spiral(L, sc, core, Hs):
     L.spiral = dict(sc=sc, core=core, H=Hs, band=(bu, bv), riser=riser, pieces=pieces, door_side=door_side,
                     door_yaw=door_yaw, start=SPIRAL_CORNERS[start], turn="ccw" if turn > 0 else "cw", m0=m0)
     flights = [p[5] for p in pieces if p[0] == "flight"]
-    landings = [dict(c=add(sc, corner[p[1]]), yaw=0.0, w=bu, d=bv, z=p[4]) for p in pieces if p[0] == "landing"]
+    landings = spiral_landings(sc, pieces, corner, (bu, bv))
     for p in pieces:
         if p[3] - riser - STAIR_T < L.pit["z0"] + DOOR_H and not (p[0] == "landing" and p[4] <= L.pit["z0"] + 1e-6):
             L.obstacles.append((f"spiral {p[0]} {p[1]} at {p[4] - L.pit['z0']:.1f}", p[2], "L1"))
@@ -180,6 +182,30 @@ def spiral(L, sc, core, Hs):
                          width=min(f["width"] for f in flights), cls="aisle", **{KEY_HEAD: O["deck_under"]}))
     L.solids.append(("stage spiral", rect_poly(sc, 0, 2 * Hs, 2 * Hs), H["L1"], O["deck_top"], "spiral"))
     stage_lift(L, core, door_yaw)
+
+
+def spiral_landings(sc, pieces, corner, band):
+    """The spiral's landing records: each corner's square, carried back along the band of the flight arriving at it
+    from that flight's last riser line, at its top, so the flight's head meets the landing (a flight is whole treads,
+    shorter than its band). The pieces keep the corner squares: the flight's band piece already holds the carried part
+    at the flight's top (headroom, s2's deck heads)."""
+    bu, bv = band
+    out, prev = [], None
+    for p in pieces:
+        if p[0] == "flight":
+            prev = p[5]
+            continue
+        c, w, d = add(sc, corner[p[1]]), bu, bv
+        if prev is not None and prev["risers"] > 1:
+            u = dirv(heading(prev["a"], prev["b"]))
+            along_v = abs(u[1]) > abs(u[0])
+            gap = math.dist(prev["b"], c) - (bv if along_v else bu) / 2
+            if gap > EPS_PLAN:
+                c = add(c, u, -gap / 2)
+                w, d = (w, d + gap) if along_v else (w + gap, d)
+        out.append(dict(c=c, yaw=0.0, w=w, d=d, z=p[4]))
+        prev = None
+    return out
 
 
 def stage_lift(L, core, door_yaw):
@@ -538,10 +564,14 @@ def l12_stairs(L):
     for key, (side, s0) in L12_STAIRS.items():
         g, g2 = L.gallery[key], L.l2[key]
         t_in = g["width"] / 2 + L.WT
-        st, k = switchback(L, f"Stair L1-L2 {key}", g, side, s0, 1, t_in, t_in + 2 * PRIMARY + L.RWT, H["L2"],
-                           H["L1"], PRIMARY)
+        t_out = t_in + 2 * PRIMARY + L.RWT
+        st, k = switchback(L, f"Stair L1-L2 {key}", g, side, s0, 1, t_in, t_out, H["L2"], H["L1"], PRIMARY)
         st["level"] = "L2-L1"
         st["well"]["z1"] = H["L1Ceiling"]
+        # the stair arrives inside its well: the top landing across the well from flight 2's head to the near wall
+        # carries L1 to the gallery's opening
+        st["landings"].append(dict(c=k["P"]((k["top_s"] + k["s_near"]) / 2, (t_in + t_out) / 2), yaw=g["yaw"],
+                                   w=abs(k["s_near"] - k["top_s"]), d=t_out - t_in, z=H["L1"]))
         beside_corridors(L, st, side, (g, g2))
         near = k["P"](k["s_near"] - PRIMARY / 2, t_in)
         for cor, level, z in ((g, "L1", H["L1"]), (g2, "L2", H["L2"])):
