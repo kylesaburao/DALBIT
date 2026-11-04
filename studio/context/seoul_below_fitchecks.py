@@ -15,6 +15,9 @@ encoded rows, read back through seoul_rows.reader) and the fit-out's Parts spans
 - nothing rises over s2's deck heads (the Heads wholly inside the Pit's ring) above the head's floor, grown by a wall,
   but the lift module's own parts (the stage lift's landing and glass head): the stage spiral arrives through the deck
   and stops under it;
+- every lift part at a deck stop (a Lift whose footprint, its shaft record's rect, lies inside a deck head, a stop at
+  that head's floor) above the deck's floor inside the footprint grown by s2's deck trim (seoul_stadium_stage's
+  TRIM_W): the deck's opening is the footprint and its trim, so nothing of the lift reaches s2's step-off lane;
 - every model at most MODEL_CAP parts (its own parts, as SeoulRows yields after each);
 - the part and light counts per module and in all against answer 39's PARTS_RANGE (under it a WARN, over it a FAIL);
 - each PlateOpenings rect a kerb's width (GALLERY_GAP) clear of every tower gallery's footprint (ctx.footprints()'
@@ -32,6 +35,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 import seoul_below_fitout as fitout  # noqa: E402
 import seoul_rows  # noqa: E402
+import seoul_stadium_stage  # noqa: E402 (s2's deck: TRIM_W, the trim round each deck opening)
 from seoul_below_base import GALLERY_GAP, PARTS_RANGE, RAMP_HEAD, grow, sat_depth  # noqa: E402
 from seoul_below_clear import inside  # noqa: E402
 from seoul_below_overlap import OVERLAP_TOL, overlaps  # noqa: E402
@@ -233,6 +237,38 @@ def check_deck_heads(T, boxes, spans, kit):
             + (": no deck heads inside the Pit" if lost else ""))
 
 
+def _past(b, p):
+    """How far plan point p lies outside a record's rect {cx, cy, yaw, w, d} (<= 0: inside)."""
+    c, s = math.cos(math.radians(b["yaw"])), math.sin(math.radians(b["yaw"]))
+    du, dv = p[0] - b["cx"], p[1] - b["cy"]
+    return max(abs(du * c + dv * s) - b["w"] / 2, abs(-du * s + dv * c) - b["d"] / 2)
+
+
+def check_deck_lifts(ctx, T, boxes, spans, kit):
+    """Every lift part over a deck stop inside its footprint grown by s2's deck trim (the module docstring)."""
+    heads = _deck_heads(T, kit)
+    trim = ctx.studs(seoul_stadium_stage.TRIM_W)
+    wall = max(kit.house()["WALL_T"], kit.house()["CORE_WALL"])
+    over, seen = [], []
+    for rec in T.get(LIFTS, []):
+        foot = _box_poly(rec["shaft"])
+        floors = [z for _, poly, z in heads if all(_inside(poly, q) for q in foot)
+                  and any(abs(s["z"] - z) <= TOL for s in rec["stops"])]
+        if not floors:
+            continue
+        seen.append(rec["id"])
+        near, allowed = grow(foot, wall), grow(foot, trim)
+        for i, _, lo, hi in boxes:
+            rect = [(lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1])]
+            if (_module_of(spans, i) != LIFTS_MODULE or hi[2] <= min(floors) + TOL or sat_depth(rect, near) <= TOL
+                    or all(_inside(allowed, q) for q in rect)):
+                continue
+            over.append((rec["id"], i, round(max(_past(rec["shaft"], q) for q in rect), 3)))
+    return (not over and (not heads or bool(seen)), f"every lift part over a deck stop ({', '.join(seen)}) inside its "
+            f"footprint grown by s2's deck trim {trim:.2f}" + (f": {len(over)} out, {over[:SHOW]}" if over else "")
+            + (": no lift at a deck stop" if heads and not seen else ""))
+
+
 def check_models(r, rows):
     per = collections.Counter(row[_P["model"]] for row in rows)
     names = r.decoded()[seoul_rows.KEY_MODELS]
@@ -379,7 +415,8 @@ def fit_checks(ctx, T, spans, kit, ramp_top):
     rows = r.decoded()[seoul_rows.KEY_PARTS]
     boxes = _boxes(rows)
     out = [check_rooms(T), check_cross_overlaps(boxes, spans), check_envelope(T, boxes, spans, kit, ramp_top),
-           check_deck_heads(T, boxes, spans, kit), check_models(r, rows), check_counts(r, rows, spans)]
+           check_deck_heads(T, boxes, spans, kit),
+           check_deck_lifts(ctx, T, boxes, spans, kit), check_models(r, rows), check_counts(r, rows, spans)]
     out += check_galleries(ctx, T)
     out.append(check_setback(ctx, T))
     out += check_street_surfaces(ctx, T)

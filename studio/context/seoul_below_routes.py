@@ -15,7 +15,7 @@ sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_clear import OTHER_SOLIDS, axis_entry, blocks, clear, l12_reserve, towers_clear  # noqa: E402
 from seoul_below_stair import KEY_HEAD  # noqa: E402
 from seoul_below_base import (  # noqa: E402
-    AISLE, BOH, BRANCH_LEGS, CHOICES, DOOR_H, DOOR_OFF, GALLERY_ROUTES, GRID, GUARD_T, HEAD_MARGIN, JUNCTIONS,
+    AISLE, BOH, BRANCH_LEGS, CHOICES, DOOR_H, DOOR_OFF, FLUSH, GALLERY_ROUTES, GRID, GUARD_T, HEAD_MARGIN, JUNCTIONS,
     L12_STAIRS, LEAD_IN, LEG1, LEG1_MAX, LIFT_IDS, LIFT_VALUES, PIT_SIDES, PRIMARY, RING_SIGNS, ROOMS, SPIRAL_PER_SIDE,
     STAIR_RISER, STAIR_T, STAIR_TREAD, STEP, SUMP, TURN_MAX, TURN_STEP, VEST, add, angle_gap, at, box_poly,
     chord_corridors, corridor, cpoly, dirv, gallery_yaw, grow, heading, inside_convex, level_z, ngon, open_corridor,
@@ -184,12 +184,15 @@ def spiral(L, sc, core, Hs):
 
 def stage_lift(L, core, door_yaw):
     """The stage lift: the archive's shaft as its void in a core of the kit's walls, its one door toward door_yaw,
-    stops PIT (L1) and STAGE (the deck, its glass head s2's)."""
-    O, H = L.O, L.H
+    stops PIT (L1) and STAGE (the deck, its glass head s2's). STAGE is flush (the lifts module): its door face is the
+    edge of s2's deck opening, the lift's footprint and its trim."""
+    O = L.O
     lift = O["lift"]
     front = at(lift["c"], door_yaw, core[1] / 2 + AISLE / 2 + GRID, 0)
+    deck = "STAGE"
     add_lift(L, "stage", lift["c"], lift["w"], lift["d"], door_yaw, [
-        ("PIT", L.pit["z0"], None, False, front), ("STAGE", O["deck_top"], None, True, None)], players_only=True)
+        ("PIT", L.pit["z0"], None, False, front), (deck, O["deck_top"], None, True, None)], players_only=True)
+    L.lifts[-1][FLUSH] = (deck,)
     L.targets.append(("stage lift door", front, "L1", "aisle"))
     spot = at(L.pit["c"], door_yaw - 90, min(math.dist(L.pit["c"], q) for q in L.pit["inner"]) - AISLE, 0)
     L.spots.append(("L1 stage pit", spot, L.pit["z0"], door_yaw + 90))
