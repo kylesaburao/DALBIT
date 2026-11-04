@@ -67,5 +67,13 @@ All in b5's seoul train (seoul-train-below), proven offline only; the TestPlace5
 - Stadium: lasers aim across the built fan only (ray y unread, Beams.LaserRange unread on the VenueRigSession path);
   no Event level (no client reader of its event flag); no published HanmadangLife cue maps (one warning per track on the
   DJs' beat); HeadRest.Tilt rounds to -1.571 (b5's plan core normalise; 0.01 deg, left).
-- rave.sh takes about 35-56 min on the loaded pool (over run_suites' 1800 s cap); delivery mode 6: one run, on the
-  finished train or candidate.
+- rave.sh on main is still the one-file suite (1,675.9 s CPU). Branch club-test-perf 4f0937be (pushed, not merged)
+  splits it into five suites that run_suites runs side by side, on -O2 --codegen. The 96 tests and their bodies are
+  unchanged, the shared modules are RaveSuite, RaveRoblox and RaveMock, and `rave.sh [<part>...]` runs the whole set.
+  All five parts pass: pure 53/53 at 0.7 s, bus 21/21 at 123 s, room 16/16 at 224 s, hook 5/5 at 225 s and split at
+  275 s, about 846 s CPU in all, with wall time set by the split at about 400 s. Report:
+  scratchpad/perf/rave/report.md, ephemeral. Next: merge club-test-perf to main.
+- Brief 41 answer 28: add a compiled-show cache in VenueShow or VenueTrack, so each track's head show compiles once per
+  process instead of once per world. That's 63% of the CPU, 669 s. Add a cached-equals-fresh unit test and keep no
+  state shared between worlds. Not started: its implementer was stopped at close-up before it changed anything. The
+  local branch b6-cache (155099b6) is only main merged into club-test-perf and wasn't pushed.
