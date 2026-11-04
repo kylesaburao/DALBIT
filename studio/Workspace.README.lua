@@ -6597,4 +6597,216 @@ Spots          Counters (10, in plan azimuth order: Station, Stand) and
 Values         Plan studs from the archive through s1's ctx (answer 39's
                transform); finishes Kit.Palette keys and
                K:SeoulTowers.TowerWhite only.
+
+33.5 BELOW (s5)
+---------------
+The two technical levels under the stadium and its plaza: L1, the stage pit's
+level, at Levels.L1 (ctx.z(-6.0), -20 studs above the street) and L2, the
+compact plant level, at Levels.L2 (ctx.z(-12.0), -40). Below owns every
+corridor, room, stair, lift shaft, ramp and footing under the street, as a
+fully fitted back-of-house in the lower floor's language (sections 6, 7 and
+9). The contract is docs/detail-notes/seoul/below.md.
+Files          studio/context/seoul_below.py, the section entry (section,
+               checks, plate_openings, stadium_heads, layout), over the
+               layout's seoul_below_base (house values, CHOICES, named
+               constants, geometry, the adapter _others(ctx) to the other
+               sections), _routes (pit, galleries, risers, rooms, stairs),
+               _slots (raft slots, lobby stairs, service lifts), _service
+               (show control, the north-east stair, the dock), _clear
+               (clearances on concave footprints), _layout (layout(ctx),
+               level 2, structure, drainage, the Exporter) and _checks; the
+               fit-out's _fitout (the run, MODULES in order: corridor, stair,
+               pit, lifts, crew, stores, dock, plant, structure), _kit (the
+               shared helpers, with _luau and _overlap) and _fitchecks; the
+               modules _corridor, _stair, _pit, _lifts, _crew (+ _crew_base,
+               _crew_pieces, _crew_plan), _stores, _dock, _plant (+
+               _plant_layout, _plant_equipment) and _structure (.py).
+               Generated: SeoulPlanBelow (pages SeoulPlanBelow1 to 3).
+               Constructor: SeoulBelow.luau.
+Tree           Workspace.DalbitSeoul.Below: one Atomic model a space, each
+               at most about 1,000 parts. A corridor's segments are
+               "<record>/<k>" (Gallery A/1, Branch T05 leg 2/1, Arc A chord
+               3/1); rooms, stairs and wells take their record's name; the
+               rings are StagePit and Hub; a lift is <id> holding <id>_Shaft,
+               a landing <id>_<key> a stop (the path b3's lift runtime walks)
+               and the stage lift's StageLift_Head. Every space has an
+               interior zone with the LiftHall entry (answer 48).
+Stage          The stage pit is the archive's retaining wall as s2's 60-gon
+               under the DJ deck, its floor a whole number of risers under
+               the deck's top, a threshold wedge at each gallery's entry.
+               In its core the stage lift (StageLift: players only, answer
+               60) runs from PIT to STAGE on the deck, its door toward A
+               where the spiral allows it, else plan -x, its glass head on
+               the deck. Round the core a square spiral (answer 45,
+               SPIRAL_PER_SIDE risers a side) climbs to the deck: it arrives
+               through s2's deck opening and stops under the deck, its guards
+               and cap rails clipped there and stopped on the lift's shaft
+               and landing faces. Under the pit at L2 the round Hub, with the
+               Hub sump in its floor.
+Galleries      Primary corridors from the pit's outer face along the
+               archive's routes: A (plan east) to NEEDLE, B to GUST, C to SKY
+               GATE (each tower found by where the axis meets its footprint),
+               each on into its tower's raft slot; D, the arrival spur, toward
+               the grand entrance, set off the axis the least that keeps
+               compound 8's pad and riser well a wall's width away, to the
+               arrival stair up to the concourse. Each has a grated trench
+               along its right wall falling to the pit, whose drain runs down
+               to the Hub sump. The rooms (ROOMS, by gallery): on A the
+               headliner suite, the DJ green room, wardrobe and makeup and the
+               artist lounge, with show control; on B the staff lounge,
+               canteen, changing rooms, first aid, security and crew offices;
+               on C the equipment stores, the cable and rigging store, the
+               fixture spares cage, the workshop, the electrical substation
+               and the comms room. Each stands beside its gallery short of the
+               raft slot, clear of every footprint and block; one its gallery
+               can't hold moves beside another (D first), else a FAIL note.
+Risers         Each of the eight compounds' riser wells stands under s3's
+               riser box, notched into the pad, with a vestibule (VEST
+               square) on the pad's face, its door to the well a plain
+               opening; the riser hatch, pad and guards are s3's (33.3). The
+               ladder is on the well's local -u wall, toward the pad's centre
+               (answer 108), s3's ladder_rows from the corridor module's
+               ladder_points. A branch (Branch T0<n>, BOH wide) leaves the
+               vestibule square, then turns (60 degrees at most a turn) square
+               into its gallery's wall (JUNCTIONS: the gallery each archive
+               cable route runs to).
+Stairs         The concourse stairs: s2's three straight tangential stairs,
+               one 30 degrees clockwise of each tower gallery's axis, each
+               joined to its gallery by a 12-wide arc of chords (Arc <key>
+               chord <k>) leading in square off the stair's foot. The arrival
+               stair (Arrival stair D) rises straight from D's end under the
+               grand entrance's threshold. The L1 to L2 switchbacks beside A
+               and C, primary wide, open into the gallery at L1 and the L2
+               corridor under it. The north-east service stair, a BOH
+               switchback reached from A by a passage, rises to its head on
+               the plaza (s1's). The yard service stair, a full BOH wide
+               (answer 134), runs down from the loading yard beside the truck
+               ramp on the yard's side, the ramp's retaining wall one side
+               and one new wall the other, to a passage beside the ramp and a
+               door in the dock hall's portal onto the apron. All flights
+               take Plan's STAIR_RISER and STAIR_TREAD in the house's stair
+               language (sections 5 and 17).
+Lobbies        Each tower gallery (A, B, C) runs through a corridor-sized
+               slot in its tower's raft (answer 100) and ends under the
+               tower's lobby at a lobby stair (a switchback beside the
+               gallery from L1 to the lobby floor) and a service lift
+               (ServiceLiftA to C: SERVICE at L1 with its lobby, LOBBY at the
+               tower's lobby floor). The tower interiors publish, per tower,
+               the stair's cut, the shaft with its door side and the landing
+               (seoul_towers_lobby_design_plan.below_heads(ctx, tower)); Below
+               fits the switchback and the lift under those rects and FAILs
+               where it can't. The LOBBY stop and the stair's top are the
+               lobby floor's top (design_plan(ctx, tower)["z"]["floor_top"]);
+               Below's well and shaft walls stop at its floor_bottom. The
+               tower interiors build the floor's holes, the stair's guards,
+               the shaft's enclosure and the landing door over LOBBY.
+Service        Show control (answer 23) on A's left just outside NEEDLE's
+               footprint beside A's raft slot, its door on a short wall. The
+               dock (answers 47 and 78) on A's right: a hall at the apron's
+               level (DOCK_H under L1) with two truck bays (answer 133) in a
+               hall about 46 long, the raised platform's steps at one end and
+               its trolley ramp at the other, bay levellers, bumpers and
+               roller-door frames, a parked box truck. The truck ramp runs
+               straight from the hall's portal up to the yard at RAMP_SLOPE
+               at most, open to the sky, with Hanmadang-gil's last leg on its
+               axis into its head. The goods lift (GoodsLift) stands past the
+               hall's far end, its door onto the platform in the hall's end
+               wall: PLANT (L2, Goods lift lobby L2 by a passage off Level 2
+               A, both under the apron's slab), DOCK (L1) and PLAZA (the
+               street, its head GoodsLiftPlaza). The hall, the ramp, the goods
+               lift and the plaza stairs keep the district's SETBACK off every
+               tower's footprint: the ramp, yard and road move, never a tower.
+Level 2        Corridors Level 2 A to C from the Hub's outer face under
+               galleries A to C to their plant rooms (PLANT_L2): on A the HV
+               switch room and two transformer rooms, on B the generator
+               room, chiller plant, pump room and water tanks, on C the data
+               room and deep storage. The plant module also fits L1's
+               substation and comms room. Each L2 corridor's trench falls to
+               the Hub; the dock's sump is in the apron. No room spans past
+               SLAB_SPAN both ways, so no room has columns.
+Lifts          Five working lifts (answer 44, LIFT_IDS), each a shaft with a
+               landing and the house's lift door at every stop, its one door
+               face toward plan +x or -x. Stops and figures (STOP_NAMES,
+               Korean over English): STAGE 무대 S, PIT 피트 B1, DOCK 하역장
+               B1, SERVICE 서비스층 B1, PLANT 기계층 B2, PLAZA 광장 L, LOBBY
+               로비 L; a street stop is flush with the lobby floor or the
+               plaza. The house's lift runtime (studio/lifts) runs them from
+               LiftFields as tower banks, as it runs Moonlight's, so a ride
+               is section 22's (The ride): the car and everyone aboard move
+               by PivotTo to the destination's landing. Staff teleports (answer 61, group
+               Below) only at PIT, DOCK and PLANT (TELEPORT_STOPS), a point
+               in front of the door.
+Signs          Bilingual plates, Korean over English, one row a line, never
+               the middle dot. One Korean name per room (answers 116 and
+               135): the plate over a room's door in its corridor's wall and
+               the plate beside the door read the same ROOM_SIGNS words, by
+               the room's kind (지하 창고 DEEP STORAGE for the deep store);
+               RING_SIGNS over a gallery's open end (무대 STAGE, 허브 HUB);
+               on each gallery's way to its service lift the tower's Korean
+               name (the Towers table) over its English one; blade signs at
+               every junction, exit signs over stair openings, a stop plate
+               at every landing, the plant's 고압 위험 DANGER HIGH VOLTAGE.
+Junctions      One owner each (seoul_below_fitout's docstring): a gallery
+               starts open on the ring's outer face (ring_reach) and the ring
+               owns the opening and its portal; a corridor meeting a stair
+               well's end or a lift lobby ends open on its face and the other
+               element's wall carries the opening; a room beside a corridor
+               omits that side, the corridor's wall carrying its door; a well
+               beside corridors takes their walls as its own (beside); the
+               goods lift's door wall stands in the dock hall's end wall; the
+               pit's floor and the Hub's roof are cut round the stage lift's
+               shaft; slabs that meet have one owner per contact.
+Exports        For peers, beside the rows: Heads (where a stair or shaft of
+               Below's opens another section's floor; owner s2: the concourse
+               and arrival stairs, DeckSpiral, DeckLift, from
+               stadium_heads(ctx); s4: each lobby stair, service lift landing
+               and shaft; s1: the north-east stair, the yard service stair,
+               GoodsLiftPlaza, TruckRamp). PlateOpenings, from
+               plate_openings(ctx) (reads no section table, so district_plan
+               calls it first): each head outside s1's plate cut that isn't
+               s4's, as a rect; TruckRamp adds head {x, y}, the ramp's top end
+               on its axis, and the Yard service stair its door's face.
+               RaftSlots, from seoul_below.raft_slots(ctx) (no section table
+               needed): per tower its slot (the head rects grown by Below's
+               wall), z0 Below's L1 slab underside, z1 the lobby floor's top;
+               the Towers section cuts the raft from it. LiftFields: one
+               Kit.Lifts.Towers record a lift (seoul_below_lifts.lift_fields;
+               group Below, floors <id>_<KEY>). StaffSpots: one a level (the
+               stage pit, the dock, L2). Lowest: the deepest underside, which
+               seoul_plan's fall limit check reads. Also Levels, Pit, Hub,
+               Rooms, Corridors, Galleries, Stairs, Lifts, Risers, Dock,
+               Structure, Drainage, Zones, PartEstimate and Choices.
+Checks         seoul_plan.py prints them (--check writes nothing). The
+               layout's: its notes (a placement that found no place is a
+               FAIL), clear heights, corridor widths by class, stairs, the
+               ramp (slope, the road's leg on its axis, its width, the trucks'
+               clearance), no overlaps between spaces, clear of every other
+               section's solids, nothing rising past s2's slab but inside its
+               heads, heads in their owners' limits, every door joining two
+               spaces, the footing, lifts, raft slots, street stops flush,
+               tower signs, a walk flood of each level at the classes' widths,
+               Lowest (GATED) and the part estimate. The fit-out's: every room
+               built by one module, no solids of two modules overlapping,
+               everything inside the levels' envelope, nothing but the lifts'
+               parts over s2's deck heads, models within the cap, part and
+               light counts against answer 39's range (a cap; under it a
+               WARN), openings a kerb off tower galleries and the SETBACK off
+               footprints, street stops flush with their owner's surface.
+Luau           SeoulBelow.build(sectionModel, plan, kit) hands plan.Below to
+               SeoulRows.build, which checks every row first; it adds nothing
+               of its own. The layout records are data for the checks, b3's
+               lifts and peers. SeoulPlanBelow is generated, never
+               hand-edited; its Parts list is paged across SeoulPlanBelow1 to
+               3 and joined in page order, so every row keeps its index.
+Tests          In studio/context/tests/: seoul_below_<clear, corridor, crew,
+               lifts, plant, stair, stores, structure>_test.py (python3,
+               stdlib only; the dock's in the stores suite) and
+               seoul_below.luau (on s1's seoul_mock through luau_bundle.py):
+               python3 studio/gates/run_suites.py --only seoul_below. The
+               kit's seoul_below_kit_test.py runs on its own (python3 -I).
+Values         Plan studs through s1's ctx; house values (DOOR_H, STAIR_RISER,
+               LIFT_DOOR, CLEAR_PRIMARY and the rest) read from Plan.luau,
+               Kit.luau and district_plan.py text, never retyped; every other
+               size a named constant with its reason. Finishes "P:" Kit.Palette
+               and "F:" Context.Finish only, lights existing Kit.Light kinds.
 ]==]
