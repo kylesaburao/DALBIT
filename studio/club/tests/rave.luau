@@ -2119,6 +2119,13 @@ local function world(opts)
 		VenueShow = VenueShow,
 		VenueShows = VenueShows,
 		VenueStep = VenueStep,
+		-- the session for a rig with no ClubRig (the stadium's); every rig here carries ClubRig, so RaveRig never
+		-- starts it, and a start fails the test
+		VenueRigSession = {
+			start = function()
+				error("RaveRig started VenueRigSession for a rig carrying ClubRig")
+			end,
+		},
 	} do
 		local ms = new("ModuleScript", name, club)
 		data[ms].module = m
