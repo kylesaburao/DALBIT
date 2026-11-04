@@ -3,13 +3,15 @@
 with every tower's design loft (as seoul_towers_loft_test switches it on): face_band's outline, facade depths, floor
 lines and drum-side facets for each tower over the roof's band; the separating-axis test on boxes and wedges; with a
 stub roof (STUB: springs on each design tower's drum-side face at STUB_Z on its bearing and its joint's two opening
-edges, an edge line SLOT_W off the outline between them rising STUB_RISE at the bearing, an envelope STUB_REACH out
-from each spring), the shoes (one per spring, ids, sizes, front face on the bearing face; with the edge springs
-STUB_OUT off the outline, Proud, their shoes that much deeper, each front face SLOT_W from its spring's member end),
-the seat's rows built on the design towers and every seat check passing on them (each spring's shoe, nothing meeting
-a shoe or an envelope, the slot following the edge, the shoes' front faces), the facade's count with the seat
-windows, a box on a facet outside the window caught by rule_hits, nothing built for an archive tower; without the
-roof, add builds nothing and prints one NOTE line, and the section's Facade carries no windows. Run from the repo root:
+edges, an edge line SLOT_W off the outline through the spine's depth below it, between them, rising STUB_RISE at the
+bearing, an envelope STUB_REACH out from each spring), the shoes (one per spring, ids, sizes, front face on the
+bearing face; with the edge springs STUB_OUT off the outline, Proud, their shoes that much deeper, each front face
+SLOT_W from its spring's member end, each seated in the facade), slot_gap the least over the roof's band, the slot
+broken where a spine envelope passes (Spined) with check_slot passing, the seat's rows built on the design towers
+and every seat check passing on them (each spring's shoe, nothing meeting a shoe or an envelope, the slot following
+the edge, the shoes' front faces), the facade's count with the seat windows, a box on a facet outside the window
+caught by rule_hits, nothing built for an archive tower; without the roof, add builds nothing and prints one NOTE
+line, and the section's Facade carries no windows. Run from the repo root:
     python3 studio/context/tests/seoul_towers_roof_seat_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -85,9 +87,9 @@ def check_face_band(ctx):
         plain = all(fb[RS.FB_OUTLINE_AT](z) == ST.envelope(t, z) for z in zs if RC.profile_at(recess, z) == {})
         stepped = [z for z in zs if RC.profile_at(recess, z) != {}]
         report(same and plain and all(TL.area(fb[RS.FB_OUTLINE_AT](z)) > 0 for z in zs)
-               and fb[RS.FB_SIDES] == t["sides"],
+               and fb[RS.FB_SIDES] == t["sides"] and callable(fb[RS.FB_SOFFIT]),
                f"{key} face_band: outline_at is the design loft's envelope, stepped in at the recess (z {stepped}), "
-               f"with its edges; CCW, {fb[RS.FB_SIDES]} sides")
+               f"with its edges; CCW, {fb[RS.FB_SIDES]} sides; its soffit read when called")
         faces = sorted(f[RS.MF_ID] for f in fb[RS.FB_MEMBER_FACES])
         want = sorted(e[RC.ENV_ID] for e, _ in RC.exposed(t, envelopes)
                       if RC.zrange(e)[0] < BAND[1] and RC.zrange(e)[1] > BAND[0])
@@ -184,13 +186,18 @@ class Stub:
         return out
 
     def roof_edge(self, ctx, key):
+        """SLOT_W off the tower through the roof's band below the edge (its spine's depth, as b1's roof keeps it): on
+        each ray, off the outline the ray meets first over the band's heights."""
         bearing, half = self._frame(ctx, key)
         n = max(2, math.ceil(2 * half / STUB_STEP))
+        reach = STUB_SECTION[ROLE_SPINE][1]
+        root = (ctx.root.x, ctx.root.y)
         out = []
         for i in range(n + 1):
             off = -half + 2 * half * i / n
             z = STUB_Z + STUB_RISE * (1 - (off / half) ** 2)
-            p, nrm, _ = self._hit(ctx, key, bearing + off, z)
+            hits = [self._hit(ctx, key, bearing + off, zb) for zb in (z - reach, z - reach / 2, z)]
+            p, nrm, _ = min(hits, key=lambda h: math.dist(root, h[0]))
             out.append((p[0] + nrm[0] * RS.SLOT_W, p[1] + nrm[1] * RS.SLOT_W, z))
         return out
 
@@ -223,16 +230,61 @@ def check_proud(ctx, stub):
     proud = Proud(ctx)
     flat = {s[RS.ENV_ID]: s[RS.ENV_S][0] for s in RS.shoes(ctx, stub)}
     deep = {s[RS.ENV_ID]: s[RS.ENV_S][0] for s in RS.shoes(ctx, proud)}
-    roles = {s[RS.ENV_ID]: sp[RS.SP_ROLE] for s, sp in zip(RS.shoes(ctx, proud), proud.roof_springs(ctx))}
+    by_key = {t["key"]: t for t in ST.tower_records(ctx, sources=DESIGN)}
+    springs = {s[RS.ENV_ID]: sp for s, sp in zip(RS.shoes(ctx, proud), proud.roof_springs(ctx))}
+    roles = {i: sp[RS.SP_ROLE] for i, sp in springs.items()}
     edges = [i for i, r in roles.items() if r != ROLE_SPINE]
-    grown = all(abs(deep[i] - flat[i] - STUB_OUT) <= ST.SET for i in edges)
+    offs = {i: RS.spring_proud(by_key[springs[i][RS.SP_TOWER]], springs[i]) for i in edges}
+    grown = all(0 < offs[i] <= STUB_OUT + ST.SET and abs(deep[i] - flat[i] - offs[i]) <= ST.SET for i in edges)
     same = all(deep[i] == flat[i] for i, r in roles.items() if r == ROLE_SPINE)
     report(grown and same and all(abs(flat[i] - RS.SHOE_DEPTH) <= ST.SET for i in edges),
-           f"shoes: an edge spring STUB_OUT {STUB_OUT} off the outline deepens its shoe by that (depths "
+           f"shoes: an edge spring STUB_OUT {STUB_OUT} out along its dir deepens its shoe by its plan offset from the "
+           f"outline ({ {i[-3:]: round(o, 3) for i, o in offs.items()} }; depths "
            f"{ {i[-3:]: round(deep[i], 3) for i in edges} }, on the outline SHOE_DEPTH {RS.SHOE_DEPTH}); the spines' "
            f"stay")
     for ok, msg in RS.check_shoe_fronts(ctx, proud):
         report(ok, "proud " + msg)
+    towers = ST.tower_records(ctx, sources=DESIGN)
+    for ok, msg in RSC.check_seats(ctx, RS.seat_plans(ctx, proud, towers, note=False)):
+        report(ok, "proud seats: " + msg)
+
+
+class Spined(Stub):
+    """The stub with a spine envelope role (ROOF_ENV_SPINE) on its spine envelopes: the slot breaks where they pass."""
+    ENV_SPINE = ROLE_SPINE
+
+
+def check_slot_gap_and_spines(ctx, stub):
+    """slot_gap takes the least distance over the roof's band; the slot breaks where a spine envelope passes."""
+    t = next(x for x in ST.tower_records(ctx, sources=DESIGN) if x["key"] == "Gust")
+    lines = RC.Lines(t, {})
+    edge = stub.roof_edge(ctx, t["key"])
+    q = edge[len(edge) // 2]
+    reach = STUB_SECTION[ROLE_SPINE][1]
+    low = RS.plan_dist(lines.at(q[2] - reach, 0.0), q)
+    at = RS.plan_dist(lines.at(q[2], 0.0), q)
+    got = RS.slot_gap(lines, q, reach)
+    report(abs(got - min(low, at)) <= ST.SET and got <= at,
+           f"slot_gap: {got:.3f} over the band {reach} below the edge (at the edge's height {at:.3f}, the band's "
+           f"bottom {low:.3f})")
+    spined = Spined(ctx)
+    towers = ST.tower_records(ctx, sources=DESIGN)
+    plain = RS.seat_plans(ctx, stub, towers, note=False)
+    broken = RS.seat_plans(ctx, spined, towers, note=False)
+    spines = RS.spine_boxes(ctx, spined)
+    cut = sum(1 for key in RS.TOWER_KEYS for a, b in zip(spined.roof_edge(ctx, key), spined.roof_edge(ctx, key)[1:])
+              if not RS.slot_clear(a, b, spines))
+
+    def lit(plans):
+        return sum(len(line) for p in plans for f in p[RS.P_FILLS] for line in f[RS.P_SLOT].values()) + sum(
+            len(cut_[1]) for p in plans for row in (p[RS.P_RECESS] or {}).values() for cut_ in row.values())
+
+    report(len(spines) == len(RS.TOWER_KEYS) and RS.spine_boxes(ctx, stub) == [] and cut > 0
+           and lit(broken) != lit(plain),
+           f"spine_boxes: {len(spines)} spine envelopes (none on a roof naming no spine role); the slot breaks at "
+           f"{cut} edge runs where they pass ({lit(plain)} slot points without them, {lit(broken)} with)")
+    for ok, msg in RSC.check_slot(ctx, spined, broken):
+        report(ok, "spined " + msg)
 
 
 def check_overlap():
@@ -368,6 +420,7 @@ def main():
     stub = Stub(ctx)
     check_shoes(ctx, stub)
     check_proud(ctx, stub)
+    check_slot_gap_and_spines(ctx, stub)
     check_seat(ctx, stub)
     check_archive_and_absent(ctx, stub)
     print("ALL PASS" if not FAILS else f"{len(FAILS)} FAILED")

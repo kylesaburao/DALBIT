@@ -20,8 +20,10 @@ one NOTE line).
 
 API (plan studs; z above the street; a tower is its key, "Needle", "Gust" or "SkyGate", as roof_springs' SP_TOWER)
     SLOT_W     the lit glass slot's width: the roof's oak edge stops this far out from the tower's outline (face_band's
-               outline_at, stepped where the facade recesses), measured square to the outline; where the edge
-               passes in front of an exposed rig member (farther than SLOT_ON_TOL off that) the slot breaks
+               outline_at, stepped where the facade recesses), measured square to the outline, the least over the
+               roof's band below the edge (slot_gap: wider at the edge's own height on a tapering tower); where the
+               edge passes in front of an exposed rig member (farther than SLOT_ON_TOL off that), or a roof spine
+               passes through it (spine_boxes), the slot breaks
     face_band(ctx, tower, z0, z1) -> dict: the design tower's facade between z0 and z1 (z0 < z1, inside the loft
         above the lobby), whatever SOURCE builds (as seoul_towers_joint.joint). The roof places its edge on it, so it
         never reads the roof: its recess is seoul_towers_facade_recess.plan without the roof's spring band (the heads
@@ -54,6 +56,10 @@ API (plan studs; z above the street; a tower is its key, "Needle", "Gust" or "Sk
                         half angle (joint O_HALF) of the tower's bearing from the root and whose outward normal faces
                         the root, sorted
         FB_CENTRE       the placed design centre (joint J_CENTRE)
+        FB_SOFFIT       soffit() -> z or None: the built recess's soffit over the tower's roof seat (seat_soffit),
+                        read when called: it reads the roof, which reads face_band
+    seat_soffit(ctx, tower, envelopes, roof=None) -> z or None: the lowest head (over the roof's spring band) of the
+        recess members the band meets on the tower record
     load_roof() -> the roof module, or None while ROOF_MODULE doesn't exist
     nearest(line, p) -> (k, u): the edge and fraction of a closed line's point nearest plan point p
         (seoul_towers_fill_cuts')
@@ -65,8 +71,9 @@ API (plan studs; z above the street; a tower is its key, "Needle", "Gust" or "Sk
     spring_proud(tower, spring) -> studs: how far the spring's point stands out from the tower's outline at its height
         (its plan distance; 0 on or inside it), so a shoe reaches back past the outline from a spring off the face
     roof_bands(ctx, roof=None) -> {towerKey: [(plan rect, z0, z1)]}: the roof's spring band at each tower, its shoes'
-        boxes and the slot's lit band along its roof edge (SLOT_W each side of each run, SLOT_H tall over its
-        heights); {} without a roof. seoul_towers_facade_recess raises a recess's head over it (RECESS_ROOF_GAP)
+        boxes, the slot's lit band along its roof edge (SLOT_W each side of each run, SLOT_H tall over its heights)
+        and the roof's envelopes; {} without a roof. seoul_towers_facade_recess raises a recess's head over every
+        element meeting a member's keep-out (RECESS_ROOF_GAP)
     shoes(ctx, roof=None) -> [{ENV_ID, ENV_ROLE, ENV_C, ENV_S, ENV_YAW}]: one per spring in roof_springs' order (each
         shoe_box with its spring_proud on the design tower, none for a shoe whose back seats on an exposed member's
         face, seoul_towers_roof_seat_checks.seat_of), ENV_ID house.skyscrapers.roofseat_shoe.NNN
@@ -86,14 +93,20 @@ API (plan studs; z above the street; a tower is its key, "Needle", "Gust" or "Sk
         window over the facets no recess holds, and one over the held facets' cuts above (or below) the recess window,
         each from WINDOW_PAD under its lowest hole or slot band to WINDOW_PAD over its highest, grown over every floor
         line it cuts (one a recess window shares raises) and rounded out to the tables' places}
-    cuts_on(tower, lines, pairs, edge, zs, keep) -> {edge: (holes, slot)}: the cuts on lines' outline within heights zs,
-        on the edges keep(i) holds
+    cuts_on(tower, lines, pairs, edge, zs, keep, spines=()) -> {edge: (holes, slot)}: the cuts on lines' outline
+        within heights zs, on the edges keep(i) holds, the slot broken where spines pass
     recess_seats(ctx, towers, recess, roof=None) -> {towerKey: P_RECESS}: the cuts each recess fill takes ({} without
         a roof); seoul_towers_facade_recess.add calls it
     recess_plans(ctx, towers, roof=None) -> {towerKey: plan}: the towers' recess plans on s3's rig, with the roof's
         spring bands (seoul_towers_facade_recess.plans)
-    slot_lines(tower, lines, edge, keep=None, zs=None) -> {i: [(u, z)]}: the slot's lines on lines' edges
-    on_glass(lines, q) -> bool: the roof edge's point q stands SLOT_W (within SLOT_ON_TOL) off lines' outline
+    slot_lines(tower, lines, edge, keep=None, zs=None, reach=0.0, spines=()) -> {i: [(u, z)]}: the slot's lines on
+        lines' edges (on_glass over reach; broken at each run whose slot box, slot_box, meets a spine box)
+    slot_box(a, b) -> box or None: the slot's lit band along the roof edge's run a-b; slot_clear(a, b, spines) -> bool:
+        no spine box meets it
+    spine_boxes(ctx, roof) -> [(plan rect, z0, z1)]: the roof's spine envelopes (its ROOF_ENV_SPINE role)
+    slot_gap(lines, q, reach=0.0) -> studs: q's least plan distance from lines' outline over q's z less reach to q's z
+    on_glass(lines, q, reach=0.0) -> bool: slot_gap within SLOT_ON_TOL of SLOT_W: the slot lies under q
+    band_reach(pairs) -> studs: the roof's band below its edge, its deepest spring section (the spine's)
     plan_dist(poly, p) -> studs
     member_face(ctx, env) -> FB_MEMBER_FACES' record for one rig envelope
     add(ctx, rows, towers, roof=None) -> {seoul_towers.FACADE_WINDOWS: {towerKey: [window]}} (nothing without a roof
@@ -137,7 +150,8 @@ SLOT_ON_TOL = 1.0      # studs: a roof edge point this near SLOT_W off the (step
 FB_OUTLINE_AT, FB_SIDES, FB_RINGS, FB_GLASS_IN, FB_GLASS_T = "outline_at", "sides", "rings", "glass_in", "glass_t"
 FB_MULLION_D, FB_FIN_D, FB_SLAB_OUT, FB_SET, FB_SLABS = "mullion_d", "fin_d", "slab_out", "set", "slabs"
 FB_DRUM_SIDE, FB_CENTRE = "drum_side", "centre"
-FB_EDGES_AT, FB_MEMBER_FACES = "edges_at", "member_faces"
+FB_EDGES_AT, FB_MEMBER_FACES, FB_SOFFIT = "edges_at", "member_faces", "soffit"
+ROOF_ENV_SPINE = "ENV_SPINE"   # the roof module's name for its spines' envelope role (roof_envelopes' ENV_ROLE)
 MF_ID, MF_A, MF_B, MF_Z0, MF_Z1, MF_OUT = "id", "a", "b", "z0", "z1", "out"   # a member face's fields
 ROOF_MODULE = "seoul_roof"                               # b1's roof, read lazily
 SP_TOWER, SP_ROLE, SP_POINT, SP_DIR, SP_SECTION = "tower", "role", "point", "dir", "section"   # roof_springs' fields
@@ -219,12 +233,27 @@ def face_band(ctx, tower, z0, z1):
 
     faces = [member_face(ctx, e) for e, _ in RC.exposed(t, envelopes)
              if RC.zrange(e)[0] < z1 and RC.zrange(e)[1] > z0]
-    return {FB_OUTLINE_AT: outline_at, FB_EDGES_AT: edges_at, FB_MEMBER_FACES: faces, FB_SIDES: t["sides"],
+
+    def soffit(ctx=ctx, t=t, envelopes=envelopes):
+        return seat_soffit(ctx, t, envelopes)
+
+    return {FB_OUTLINE_AT: outline_at, FB_EDGES_AT: edges_at, FB_MEMBER_FACES: faces, FB_SOFFIT: soffit,
+            FB_SIDES: t["sides"],
             FB_RINGS: rings,
             FB_GLASS_IN: ST.TIER["glass_in"], FB_GLASS_T: ST.KIT_GLASS_T, FB_MULLION_D: ST.TIER["fin2_d"],
             FB_FIN_D: ST.TIER["fin_d"], FB_SLAB_OUT: ST.TIER["slab_out"], FB_SET: ST.SET,
             FB_SLABS: [z for _, z in ST.floor_lines(t) if z0 <= z <= z1],
             FB_DRUM_SIDE: sorted(facing), FB_CENTRE: j[TJ.J_CENTRE]}
+
+
+def seat_soffit(ctx, tower, envelopes, roof=None):
+    """The recess soffit over the tower's roof seat: the lowest head (seoul_towers_facade_recess.roof_head) of the
+    recess members the roof's spring band meets, or None (no roof, no recess, or none met)."""
+    band = roof_bands(ctx, roof).get(tower["key"], ())
+    p = RC.plan(tower, envelopes, band)
+    heads = [] if p is None else [m["z1"] for m in p["members"]
+                                  if any(RC.band_meets(m["near"], m["z0"], m["z1"], e) for e in band)]
+    return min(heads) if heads else None
 
 
 def member_face(ctx, env):
@@ -288,25 +317,42 @@ def box_z(box):
 
 def roof_bands(ctx, roof=None):
     """{towerKey: [(plan rect, z0, z1)]}: the roof's spring band at each tower with springs: each spring's shoe
-    (shoe_box) and, along each run of the tower's roof edge, the slot's lit band (an upright box on the run, SLOT_W
-    each side of it so it reaches the outline, SLOT_H tall over the run's heights); {} without a roof."""
+    (shoe_box), along each run of the tower's roof edge the slot's lit band (an upright box on the run, SLOT_W each
+    side of it so it reaches the outline, SLOT_H tall over the run's heights), and every roof envelope (roof_envelopes:
+    the members and shell where they come near the tower); {} without a roof."""
     roof = load_roof() if roof is None else roof
     if roof is None:
         return {}
     out = {}
     for box, spring in zip(shoes(ctx, roof), roof.roof_springs(ctx)):
         out.setdefault(spring[SP_TOWER], []).append((box_rect(box), *box_z(box)))
+    envelopes = [(box_rect(env), *box_z(env)) for env in roof.roof_envelopes(ctx)]
+    for band in out.values():
+        band += envelopes
     for key, band in out.items():
         edge = list(roof.roof_edge(ctx, key))
-        for a, b in zip(edge, edge[1:]):
-            run = math.hypot(b[0] - a[0], b[1] - a[1])
-            if run <= 0:
-                continue
-            box = {ENV_C: ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2),
-                   ENV_S: (run, 2 * SLOT_W, abs(b[2] - a[2]) + RF.SLOT_H),
-                   ENV_YAW: math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))}
-            band.append((box_rect(box), *box_z(box)))
+        band += [(box_rect(box), *box_z(box)) for a, b in zip(edge, edge[1:]) if (box := slot_box(a, b)) is not None]
     return out
+
+
+def slot_box(a, b):
+    """The slot's lit band along the roof edge's run a-b: an upright box on the run, SLOT_W each side of it (so it
+    reaches the outline), SLOT_H tall over the run's heights; None for a run of no plan length."""
+    run = math.hypot(b[0] - a[0], b[1] - a[1])
+    if run <= 0:
+        return None
+    return {ENV_C: ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2),
+            ENV_S: (run, 2 * SLOT_W, abs(b[2] - a[2]) + RF.SLOT_H),
+            ENV_YAW: math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))}
+
+
+def spine_boxes(ctx, roof):
+    """[(plan rect, z0, z1)]: the roof's spine envelopes (ENV_ROLE the roof's ROOF_ENV_SPINE; none when the roof
+    names no spine role), where the slot breaks as the spine passes through it."""
+    role = getattr(roof, ROOF_ENV_SPINE, None)
+    if role is None:
+        return []
+    return [(box_rect(env), *box_z(env)) for env in roof.roof_envelopes(ctx) if env[ENV_ROLE] == role]
 
 
 def shoes(ctx, roof=None):
@@ -383,21 +429,43 @@ def shoe_holes(tower, lines, box):
 nearest = FC.nearest   # re-exported (API)
 
 
-def slot_lines(tower, lines, edge, keep=None, zs=None):
+def slot_lines(tower, lines, edge, keep=None, zs=None, reach=0.0, spines=()):
     """roof_edge's line on the glass line per edge of lines: {i: [(u, z), ...]} by rising u, laid only between
     points standing SLOT_W (within SLOT_ON_TOL) off the outline (on_glass: not where the edge passes in front of a
     rig member, where the line breaks: seoul_towers_fill_cuts.SLOT_GAP) whose slot band reaches heights zs (when
     given), edges it crosses for at least MERGE only (and keep(i) holds, when given)."""
     def on(q):
-        reach = zs is None or (q[2] - RF.SLOT_H / 2 < zs[1] and q[2] + RF.SLOT_H / 2 > zs[0])
-        return reach and on_glass(lines, q)
+        meets = zs is None or (q[2] - RF.SLOT_H / 2 < zs[1] and q[2] + RF.SLOT_H / 2 > zs[0])
+        return meets and on_glass(lines, q, reach)
 
-    return FC.slot_lines(lines, len(lines.edges), edge, on=on, keep=keep)
+    return FC.slot_lines(lines, len(lines.edges), edge, on=on, keep=keep, laid=lambda a, b: slot_clear(a, b, spines))
 
 
-def on_glass(lines, q):
-    """The roof edge's point q stands SLOT_W off lines' outline (within SLOT_ON_TOL): the slot lies under it."""
-    return abs(plan_dist(lines.at(q[2], 0.0), q) - SLOT_W) <= SLOT_ON_TOL
+def slot_clear(a, b, spines):
+    """No spine box meets the slot's band along the roof edge's run a-b (slot_box)."""
+    box = slot_box(a, b)
+    if box is None:
+        return True
+    rect, z0, z1 = box_rect(box), *box_z(box)
+    return not any(s0 < z1 and s1 > z0 and G.overlap(rect, srect, 0.0) for srect, s0, s1 in spines)
+
+
+def slot_gap(lines, q, reach=0.0):
+    """The roof edge's point q's least plan distance from lines' outline over heights q's z less reach to q's z (the
+    roof keeps SLOT_W off the tower through its band there; on a tapering tower the gap at q's own height is more)."""
+    zs = RC.levels(lines.tower, q[2] - reach, q[2], RC.Z_STEP) if reach > 0 else [q[2]]
+    return min(plan_dist(lines.at(z, 0.0), q) for z in zs)
+
+
+def on_glass(lines, q, reach=0.0):
+    """The roof edge's point q stands SLOT_W off lines' outline through its band (slot_gap, within SLOT_ON_TOL): the
+    slot lies under it."""
+    return abs(slot_gap(lines, q, reach) - SLOT_W) <= SLOT_ON_TOL
+
+
+def band_reach(pairs):
+    """The roof's band below its edge at a tower: its deepest spring member's section (the spine's)."""
+    return max((spring[SP_SECTION][1] for _, spring in pairs), default=0.0)
 
 
 def plan_dist(poly, p):
@@ -430,7 +498,7 @@ def _clip(h, zs):
     return (h[0], h[1], z0, z1) if z1 > z0 else None
 
 
-def cuts_on(tower, lines, pairs, edge, zs, keep):
+def cuts_on(tower, lines, pairs, edge, zs, keep, spines=()):
     """{edge of lines: (holes, slot)} on the edges keep(i) holds: the shoes' holes (shoe_holes, cut to heights zs) and
     the roof edge's slot line (slot_lines, from the edge's points whose band reaches zs) on lines' outline."""
     holes = {}
@@ -438,24 +506,26 @@ def cuts_on(tower, lines, pairs, edge, zs, keep):
         for i, h in shoe_holes(tower, lines, shoe).items():
             if keep(i) and (got := _clip(h, zs)) is not None:
                 holes.setdefault(i, []).append(got)
-    slot = slot_lines(tower, lines, edge, keep, zs) if len(edge) >= 2 else {}
+    slot = slot_lines(tower, lines, edge, keep, zs, band_reach(pairs), spines) if len(edge) >= 2 else {}
     return {i: (holes.get(i, []), slot.get(i, [])) for i in sorted(set(holes) | set(slot))}
 
 
-def seat_plan(tower, pairs, edge, recess=None):
-    """A tower's seat plan (seat_plans) from its [(shoe, spring)], roof edge and recess plan (or None)."""
+def seat_plan(tower, pairs, edge, recess=None, spines=()):
+    """A tower's seat plan (seat_plans) from its [(shoe, spring)], roof edge, recess plan (or None) and the roof's
+    spine boxes (spine_boxes: the slot breaks where they pass)."""
     held = set() if recess is None else set(recess["held"])
     plain = RC.Lines(tower, {})
     everywhere = (-math.inf, math.inf)
-    parts = [(cuts_on(tower, plain, pairs, edge, everywhere, lambda k: k not in held), everywhere)]
+    parts = [(cuts_on(tower, plain, pairs, edge, everywhere, lambda k: k not in held, spines), everywhere)]
     rec = {}
     if recess is not None:
         w0, w1 = recess["window"][W_Z0], recess["window"][W_Z1]
         for zs in ((-math.inf, w0), (w1, math.inf)):
-            parts.append((cuts_on(tower, plain, pairs, edge, zs, lambda k: k in held), zs))
+            parts.append((cuts_on(tower, plain, pairs, edge, zs, lambda k: k in held, spines), zs))
         for row, r in enumerate(recess["rows"]):
             lines = RC.Lines(tower, r["profile"])
-            got = cuts_on(tower, lines, pairs, edge, (r["z0"], r["z1"]), lambda i, e=lines.edges: e[i][0] in held)
+            got = cuts_on(tower, lines, pairs, edge, (r["z0"], r["z1"]), lambda i, e=lines.edges: e[i][0] in held,
+                          spines)
             if got:
                 rec[row] = got
     fills = [own_fill(tower, cuts, zs) for cuts, zs in parts if cuts]
@@ -491,6 +561,7 @@ def seat_plans(ctx, roof, towers, note=True, recess=None):
     by_key = {}
     for shoe, spring in zip(shoes(ctx, roof), springs):
         by_key.setdefault(spring[SP_TOWER], []).append((shoe, spring))
+    spines = spine_boxes(ctx, roof)
     out = []
     for tower in towers:
         pairs = by_key.get(tower["key"], [])
@@ -501,7 +572,7 @@ def seat_plans(ctx, roof, towers, note=True, recess=None):
                 print(f"NOTE seoul_towers_roof_seat: {tower['key']} builds its {tower['source']} loft: no roof seat "
                       f"(the roof springs from the design towers)")
             continue
-        out.append(seat_plan(tower, pairs, list(roof.roof_edge(ctx, tower["key"])), recess.get(tower["key"])))
+        out.append(seat_plan(tower, pairs, list(roof.roof_edge(ctx, tower["key"])), recess.get(tower["key"]), spines))
     return out
 
 
