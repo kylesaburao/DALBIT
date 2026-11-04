@@ -6907,19 +6907,22 @@ The eight production compounds with their 25 m pylons, the overhead rig and
 every show fixture as data, one for one from the archive. The contract is
 docs/detail-notes/seoul/production.md.
 Files          studio/context/seoul_production.py (section, checks, client,
-               riser_boxes for s2's slab, sector_of) with
+               riser_boxes for s2's slab, rig_envelopes for s4,
+               spine_lines for the roof, sector_of) with
                seoul_production_checks, _client, _rows (the write order),
-               _compounds (ladder_rows, shared with s5's riser well), _rig,
-               _fixtures and _strips (.py). Generated: SeoulPlanProduction
+               _compounds (ladder_rows, shared with s5's riser well),
+               _rigtable (the Rig table), _rig, _spines, _fixtures and
+               _strips (.py). Generated: SeoulPlanProduction
                (pages SeoulPlanProduction1 and 2) and DalbitShared/
                SeoulShowPlan. Constructors: SeoulProduction.luau and its
                music zone SeoulProductionSound.luau. Tests in
                studio/context/tests/: seoul_production_plan.py,
-               seoul_production_<compounds, fixtures, rig, strips>_test.py,
+               seoul_production_<compounds, fixtures, rig, spines,
+               strips>_test.py,
                seoul_production.luau, seoul_production_real.luau,
                seoul_production_sound.luau; and
                studio/club/tests/show/seoul_manifest.luau.
-Tree           Workspace.DalbitSeoul.Production, 9,986 parts:
+Tree           Workspace.DalbitSeoul.Production, 10,717 parts:
                  Compound01..08  Atomic: Ground (pad, plinth, riser hatch),
                                  Fence, Cabinets, Pylon, Ladder, Gate
                  Frame           Atomic Footings, Columns, Beams, Trusses,
@@ -6931,6 +6934,23 @@ Tree           Workspace.DalbitSeoul.Production, 9,986 parts:
                                  (Head001, Wash001, LedStrip001)
                  Sensors         a model per rig_sensor (12) and
                                  perimeter_monitor (24), tagged SeoulNonShow
+Rig            Six portal megacolumns founded at grade. SKY GATE's two
+               (003, 004) carry its collecting beam 002 on head blocks up
+               to the beam's top flange; NEEDLE's and GUST's beams are gone
+               (answer 137). NEEDLE's and SKY GATE's columns and SKY GATE's
+               beam stand exposed in front of the towers' glass (EXPOSED,
+               answers 117, 118; rig_envelopes marks them Exposed). The
+               three radial trusses are the roof's spines: each ends at its
+               seat, a bronze shoe on a tower's drum-side face, SKY GATE's
+               on exposed beam 002 (the roof's spring; PROVISIONAL until
+               the roof: the beam's face, the design tower's outline, else
+               the truss's own end), re-panelled to it with
+               every archive member kept. Nine bronze hangers hang the
+               three rings from the spines at the archive's heights (the
+               production ring plumb from the trusses' inner ends, the
+               inner rings raking from them under level trusses). The PA
+               hangs stay where they are. Contract: production.md
+               "Spines".
 Players        Each compound's gate is a working swing gate any player opens
                (the house's Walls.swing, sound Flush). Each pylon's ladder is
                climbable (a part per rung, 57 rungs, no TrussPart) to two
