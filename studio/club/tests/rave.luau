@@ -38,6 +38,7 @@ local RoomLights = require("../client/RoomLights")
 local RoomNames = require("../client/Show/RoomNames")
 local ShowNames = require("../client/Show/ShowNames")
 local RoomHaze = require("../client/RoomHaze")
+local RoomBus = require("../client/RoomBus")
 local BuildNames = require("../../build/BuildNames")
 local VenueNames = require("../client/VenueNames")
 local VenueRigs = require("../client/VenueRigs")
@@ -2113,6 +2114,7 @@ local function world(opts)
 		RoomLights = RoomLights,
 		RaveNames = RaveNames,
 		RoomHaze = RoomHaze,
+		RoomBus = RoomBus,
 		VenueNames = VenueNames,
 		VenueRigs = VenueRigs,
 		RaveBuses = RaveBuses,

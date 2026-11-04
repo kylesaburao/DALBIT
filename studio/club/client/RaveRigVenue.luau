@@ -32,6 +32,9 @@
 --   handle.kit        the venue's Kit view the session reads (the heads' renderer, RaveRigCones, reads the same)
 --   handle.tracks     the logged analyses the session, its stepper and the heads' renderer read (deps' tracks above)
 --   handle.room       the room values the session compiles (nil: none; the rig session then keeps RoomLights)
+--   handle.fixtures   the venue's LED groups and inlay, its Room builder's fixtures over the same plan, Kit and the
+--                     bus's LED names (EclipseRoom.fixtures for ECLIPSE), which the rig session's RoomBus writes; nil
+--                     with no Room builder (or its module missing), so the LED and VIP writers stay off
 --   handle.stop()     the warm-up stops (between tracks)
 -- State: each handle's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.RaveRigVenue. Mirror of
 -- studio/club/client/RaveRigVenue.luau.
@@ -40,6 +43,7 @@ local ClubWarn = require("./ClubWarn")
 local EclipseShow = require("./EclipseShow")
 local EclipseShowNames = require("./EclipseShowNames")
 local RaveShow = require("./RaveShow")
+local RoomBus = require("./RoomBus")
 local ShowTypes = require("./Show/ShowTypes")
 local TrackData = require("./Show/TrackData")
 local VenueBeams = require("./VenueBeams")
@@ -77,6 +81,7 @@ export type Handle = {
 	kit: EclipseShow.KitInput,
 	tracks: { [string]: TrackAnalysis },
 	room: VenueTrack.RoomVenue?,
+	fixtures: RoomBus.Fixtures?,
 	comfort: ShowTypes.ComfortPolicy,
 	stop: () -> (),
 }
@@ -92,8 +97,13 @@ local function builderOf(deps: Deps): ManifestBuilder?
 	return require(found :: ModuleScript) :: ManifestBuilder
 end
 
--- the venue's room values over plan, or nil (warned once) when it names no Room builder or the module isn't there
-local function roomOf(deps: Deps, plan: VenuePlan, warnOnce: ClubWarn.Warner): VenueTrack.RoomVenue?
+-- the venue's room values and fixtures over plan, or nil (warned once) when it names no Room builder or the module
+-- isn't there
+local function roomOf(
+	deps: Deps,
+	plan: VenuePlan,
+	warnOnce: ClubWarn.Warner
+): (VenueTrack.RoomVenue?, RoomBus.Fixtures?)
 	local name: string? = deps.venue.Room
 	if name == nil then
 		local families: { [string]: boolean } = deps.venue.Show.Families
@@ -103,15 +113,15 @@ local function roomOf(deps: Deps, plan: VenuePlan, warnOnce: ClubWarn.Warner): V
 				break
 			end
 		end
-		return nil
+		return nil, nil
 	end
 	local found = deps.module:FindFirstChild(name)
 	if found == nil or not found:IsA("ModuleScript") then
 		warnOnce("the venue's Room module isn't there; its room keeps today's code", name)
-		return nil
+		return nil, nil
 	end
 	local builder = require(found :: ModuleScript) :: RoomBuilder
-	return builder.build(plan, Kit, deps.warn)
+	return builder.build(plan, Kit, deps.warn), builder.fixtures(plan, Kit, deps.bus.LED)
 end
 
 -- the venue's hard set's track keys (none, warned, when Kit.Sound.Party has no such list)
@@ -169,7 +179,7 @@ function RaveRigVenue.start(deps: Deps): Handle?
 		return nil
 	end
 	local comfort: ShowTypes.ComfortPolicy = { flashMaxRate = 0, reduceMotion = false }
-	local room = roomOf(deps, plan, warnOnce)
+	local room, fixtures = roomOf(deps, plan, warnOnce)
 	-- a Play check's one track run as if it had no data (EclipseShowNames.Attr.NoData), warned when set
 	local tracks, withheld = EclipseShow.withhold(TrackData, workspace:GetAttribute(EclipseShowNames.Attr.NoData))
 	if withheld ~= nil then
@@ -196,6 +206,7 @@ function RaveRigVenue.start(deps: Deps): Handle?
 		kit = kit,
 		tracks = tracks,
 		room = room,
+		fixtures = fixtures,
 		comfort = comfort,
 		stop = function()
 			stopped.value = true

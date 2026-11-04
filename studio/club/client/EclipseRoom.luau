@@ -34,7 +34,7 @@
 --       north), the north glass's lines (a path, one sample per line run in Order), the door leak (one sample) and the
 --       VIP dance inlay (a path, one sample per tile, Plan.VIP_DANCE_TILES' columns then rows), each radius its
 --       middle's plan distance from the halo's centre over the widest ring's mean semi-axis, at most 1. RoomLed and
---       RoomVip write the five to the bus over EclipseRoom.fixtures; the rig session doesn't call them yet
+--       RoomVip write the five to the bus over EclipseRoom.fixtures, each frame through the rig session's RoomBus
 --   EclipseRoom.Domain: the five path domains' ids
 --   EclipseRoom.fixtures(plan, kit, led) -> Fixtures
 --     the map from those domains to the bus's fields, from the same Plan and Kit values (led: the bus's LED names,
