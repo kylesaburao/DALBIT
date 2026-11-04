@@ -13,7 +13,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
-    AISLE, BOH, CHOICES, CHORD_DEG, COL, DRAIN_FALL, DRAIN_W, EST, FINISH_T, GOODS_PLAZA, IMPLEMENTED,
+    AISLE, BOH, CHOICES, CHORD_DEG, COL, DRAIN_FALL, DRAIN_W, EST, FINISH_T, FLUSH, GOODS_PLAZA, IMPLEMENTED,
     L12_STAIRS, LIFT_DOOR, LOBBY, Layout, M_PER_STUD, PIT_SIDES, PLANT_L2, PRIMARY, SLAB_SPAN, SLAB_T, STAIR_RISER,
     STAIR_TREAD, STOP_NAMES, TELEPORT_STOPS, WIDE, add, angle_gap, at, box_poly, corridor, cpoly, dirv, grow, heading,
     level_table, level_z, open_corridor, patch, project, rect_poly, ring_reach, room, room_on, rpoly, _others,
@@ -305,7 +305,7 @@ def lift_record(E, L, lf, rooms):
     stops = []
     for key, z, lobby, head, staff in lf["stops"]:
         ko, en, label = STOP_NAMES[key]
-        stop = dict(key=key, ko=ko, en=en, label=label, z=z, head=head)
+        stop = dict(key=key, ko=ko, en=en, label=label, z=z, head=head, **{FLUSH: key in lf.get(FLUSH, ())})
         if lobby:                      # SeoulPlan holds no None: an absent lobby (or well, core) is None
             stop["lobby"] = rooms[lobby]
         if key in TELEPORT_STOPS and staff is not None:
