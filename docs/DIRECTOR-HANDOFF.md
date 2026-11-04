@@ -27,7 +27,8 @@ None set. Ask the user.
   Ids: b1 `af640a058bb8a04fc`, b2 `acc9b9b0c7494ffcd`, b3 `a8ff11387de4efb4a`, b4 `ab3cbf600c30c0c31`, b5 `aebb8235dbeadfc49`.
   b5 (TestPlace5, 34877, checkout 81f6bd4a, fast-forwards to seoul/site2/s5-v2; opened by the user) takes s1 (plan
   core, Site, district roads, the `seoul` branch) from b2, which keeps s5 (the user, "Core, site and roads").
-  Answers this session: 113 to 117. b3's trial 3 built in TestPlace3, captures shown to the user. First tasks: b1 reruns seoul-s3-main's
+  Answers this session: 113 to 136. The stadium roof (119 to 131, the user's interview) is b1's, started now (136);
+  the user approves its look on one capture set (bowl and above) once built. b3's trial 3 built in TestPlace3, captures shown to the user. First tasks: b1 reruns seoul-s3-main's
   suite and merges it, then seoul-s2-joint; b2 clears SeoulPlanBelow.luau's 31 diagnostics; b3 does answer 112's slide
   and trial 3 in TestPlace3 with the capture set.
 - **Saturation (the user, 2026-11-03):** "Expedite with as many subagents in builders as possible. Maintain the queue
