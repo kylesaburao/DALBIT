@@ -106,6 +106,8 @@ FIT_TOL = 1e-3            # studs
 ENVELOPE_SEG = 24.0       # a member's envelope box spans at most this much of its length
 SHELL_TILE = 48.0         # the shell's envelope tiles: squares this wide in plan
 SHELL_TILE_MIN = 1.0      # split in quarters near a tower edge down to this (under the slot's width)
+RUN_RISE = 0.5            # studs: a spine envelope run near its spring rises at most this much along its centre
+RUN_STEP = 0.25           # studs: the spine's centre line is sampled this often (plan) near its spring
 STREET_Z = 0.0            # the dry zone's floor: the street
 
 # --- the part budget (answers 130 and 145: full detail, about 48,000 to 50,000 parts with the oak deck boards) --------
