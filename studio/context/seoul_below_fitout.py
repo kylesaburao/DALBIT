@@ -100,7 +100,8 @@ def _plant_fits(room):
 
 def claims(layout):
     """{room name: [module keys]} for every Room record in the layout (the Rooms list, the lift lobbies, the riser
-    vestibules and the dock hall): the modules whose build makes that room, by the kinds and records each reads."""
+    vestibules, the dock hall and its passage): the modules whose build makes that room, by the kinds and records each
+    reads."""
     out = {}
 
     def claim(name, key):
@@ -122,4 +123,6 @@ def claims(layout):
         claim(riser["vestibule"]["name"], "corridor")
     if layout.get(DOCK) is not None:
         claim(layout[DOCK]["hall"]["name"], "dock")
+        if layout[DOCK].get(kit.DOCK_PASSAGE) is not None:
+            claim(layout[DOCK][kit.DOCK_PASSAGE]["name"], "dock")
     return out

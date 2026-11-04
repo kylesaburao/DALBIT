@@ -25,6 +25,7 @@ encoded rows, read back through seoul_rows.reader) and the fit-out's Parts spans
 - every plate opening and the dock hall at least the district's SETBACK off every tower's footprint (ctx.footprints());
 - every lift stop at the street flush with the surface its owner builds round the landing (the Towers' lobby floor,
   the Site's plaza): the topmost of the owner's parts under the landing's middle, within STREET_REACH of the stop.
+- the dock's steps and trolley ramp at its platform's ends (seoul_below_dock.end_checks).
 """
 import collections
 import math
@@ -420,4 +421,6 @@ def fit_checks(ctx, T, spans, kit, ramp_top):
     out += check_galleries(ctx, T)
     out.append(check_setback(ctx, T))
     out += check_street_surfaces(ctx, T)
+    if T.get(DOCK) is not None:
+        out += fitout.dock.end_checks(T[DOCK], kit.house())
     return out

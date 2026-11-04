@@ -78,9 +78,10 @@ from seoul_below_corridor_base import (  # noqa: E402
     FLAG_STRUCT, GROUP, HANDLE, HANDLE_L, JOIN_TOL, JUNCTION_KINDS, KEYWORDS, KIND_CORRIDOR, KIND_LIFT, KIND_PIT,
     KIND_ROOM, KIND_STAIR, KIND_UNKNOWN, LIFTS, LIGHT_KIND, MITRE_MAX, MITRE_TOL, MODEL_SEP, OPENING_MARGIN,
     OPENING_SIGN, PIPE_DROP, PIPE_RUNS, REEL_R, REEL_T, RISERS, ROLE_CABLE, ROLE_FLOOR, ROLE_WALL, ROOMS,
-    SERVICES_DEPTH, SIDE_L, SIDE_R, SIGN_EN, SIGN_KO, SIGN_OVER, STAIRS, TRAY_DROP, TRAY_INSET, WAYFINDING, WHO, _add,
+    SERVICES_DEPTH, SIDE_L, SIDE_R, SIGN_EN, SIGN_KO, SIGN_OVER, STAIRS, TRAY_DROP, TRAY_INSET, WHO, _add,
     _blocked, _cross, _len, _nearest_free, _rot, _sub, _turn, _warn, dims, right_wedge,
 )
+from seoul_below_signs import WAYFINDING  # noqa: E402 (the plates' destination words)
 from seoul_below_corridor_risers import (  # noqa: E402
     LADDER_PITCH_M, build_riser, ladder_points, ladder_slot, riser_envelope,
 )
