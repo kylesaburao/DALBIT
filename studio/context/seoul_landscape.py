@@ -2,15 +2,18 @@
 """The stadium's site at street level (brief 42 answers 9, 12, 20, 21, 22 and 39 item 5): the ring plaza round the
 drum, the entry plaza on the arrival axis, the twelve exits' paving, the ring of trees, lamps and benches, the planted
 grounds out to the plate's edge with their paths, the loading yard and the two service entrance heads. A pure module
-(no Roblox): s1's seoul_site.section calls tables() and checks() with the district-facing values.
+(no Roblox): s1's seoul_site.section calls generate() with the district-facing values, and seoul_site.checks runs
+seoul_landscape_checks.run (reached through this module's namespace) on what it generated.
 
 API
-    tables(ctx, district) -> dict     the Site's tables: the encoded part rows (docs/detail-notes/seoul/rows.md, written
-                                      through ctx.rows()), plus Pieces, PieceKinds and Lowest
-    checks(ctx, tables, district) -> list of (passed, message)   (seoul_landscape_checks)
-    stand_in() -> dict                the stand-in district values (until the district side's real ones arrive)
-    python3 studio/context/seoul_landscape.py    runs both on the stand-in and prints PASS/FAIL lines, the counts and
-                                                 ALL PASS or FAILED (exit 1 on a FAIL)
+    generate(ctx, district) -> (tables, site, out)   the Site's tables (the encoded part rows,
+                                      docs/detail-notes/seoul/rows.md, written through ctx.rows(), plus Pieces,
+                                      PieceKinds and Lowest) and the site and writer its checks read
+    seoul_landscape_checks.run(ctx, tables, district, generate) -> list of (passed, message)   the Site's checks
+    python3 studio/context/seoul_landscape.py    runs the Site section (seoul_site.section, on the district values
+                                                 seoul_site builds) and prints its checks (seoul_site.checks: the lines
+                                                 seoul_plan.py --check prints under Site) as PASS/FAIL lines, then ALL
+                                                 PASS or FAILED (exit 1 on a FAIL)
 
 district: the district-facing values, in plan studs
     boulevard_end_x   where Dalbit-daero's roadway and sidewalks end at the entry plaza
@@ -19,8 +22,18 @@ district: the district-facing values, in plan studs
     yard              (x0, y0, x1, y1): the loading yard
     plate_cuts        [(x0, y0, x1, y1), ...]: where the plate is cut: the site paves all of it outside the drum at
                       street level and carries its own underside there, never under the plate's underside
+    footprints        ctx.footprints() (seoul_plan's protocol: {name, part, points}, simple CCW polygons, convex or
+                      not): the towers' PART_TOWER polygons are the foundations: over the plaza every course is cut
+                      against them (their convex pieces, Site.solid_parts) by a joint and ends under a dark-stone kerb
+                      along their faces (face_kerbs), cut clear of the drum where a tower meets it; off the plaza a walk
+                      runs round their free faces (cut where a gallery enters); their PART_GALLERY polygons the
+                      galleries walked beside. Each tower is found by its position, never its name (answer 109): the
+                      north one sets the north promenade's least y (Site.north_walk). An exit whose route lands on a
+                      tower's face is paved up to it (the lobby's entrance); the axis paths north and south step aside
+                      of a tower in their way (axis_x)
 The site runs from the district's east edge (district_plan's g_district_bounds) to the plate's (that plus G.reach), and
-from the service road's south leg's outer walk edge to its mirror about the axis.
+from the service road's south leg's outer walk edge to its mirror about the axis (further north by as much as the
+north promenade moves past its mirror).
 
 Section keys of its own (all-number rows, as the encoding): Pieces {kind, x, y, z, yaw, seed}, kind an index into
 PieceKinds (StreetKit's constructors: tree, grate, lamp, bench, bollard, bin, planter), z above the street, yaw the
@@ -49,19 +62,21 @@ from seoul_landscape_base import (  # noqa: E402
     FACE_BACK, FACE_RIGHT, BAND, BAND_EVERY, BENCH, BIN, BOLLARD, BRASS_W, D, DOOR_H, DOOR_SOUND, FACE_FRONT, FACE_LEFT, FLAG_D, FLAG_N,
     FLAG_S, F_BAND, F_BED, F_BRASS, F_BRONZE, F_DARK, F_GLASS, F_GLOW, F_INK, F_LAWN, F_MARK, F_SLAB, F_YARD,
     F_YARD_BED, GRATE, GRID, JOINT, KEY_KINDS, KEY_LOWEST, KEY_PIECES, L, LAMP, L_BAY, L_COLLAR, L_EXIT, L_FRAME, L_PAD,
-    S5, door_point, L_EXIT_LINE, L_FOOT, L_MARK, L_THRESHOLD, L_THRESHOLD_LINE, L_WALK, MAX_PART, Out,
+    S5, door_point, L_EXIT_LINE, L_FACE, L_FOOT, L_MARK, L_THRESHOLD, L_THRESHOLD_LINE, L_WALK, MAX_PART, Out,
     PAVILION_LIGHT, PIECE_KINDS,
     ROAD_Z, ROWS, SET, SIGN_FONT, SP, STREET, SURF_LAWN, SURF_OVER, SURF_PAVE, Site, TREE, house_meta, pad, path,
-    stand_in,
 )
-import seoul_landscape_checks  # noqa: E402
+import seoul_landscape_checks  # noqa: E402,F401  (seoul_site.checks reaches it through this namespace)
 from seoul_landscape_entry import (  # noqa: E402
     entry,
 )
 from seoul_landscape_geom import (  # noqa: E402
-    Index, band_xrange, box_poly, carve_all, ccw, in_poly, clip_all, convex_hull, dist_pt_poly, edge_hit, frange, free_spans,
-    cut_round, grow_box, overlap, poly_center, rect_pts,
+    Index, band_overlap_xrange, box_poly, carve_all, ccw, in_poly, clip_all, clip_fit, convex_hull, disc_clear,
+    disc_span, dist_pt_poly, edge_hit, frange, free_spans, cut_round, grow_box, lower_spans, nearest_in, overlap,
+    poly_center, rect_pts,
 )
+
+YARD_LINK = "yard_needle"   # the path from the yard to the east tower's walk (yard_link)
 
 
 def ring_pieces(s, r0, r1, arc, gap, outer=False):
@@ -91,11 +106,21 @@ def ring_lines(s):
 
 
 def ring_cut(s, rect, slab_grow):
-    """A ring piece cut clear of the galleries (by half a walk: the walk covers it) and the entry band (the borders
+    """A ring piece cut clear of the galleries (by half a walk: the walk covers it), the towers' footprints (by a
+    joint, fitted so every cut lies under the kerb along the tower's face: tower_cut) and the entry band (the borders
     cover it), and carved round the columns (the collars cover it): a list of rects."""
-    rect = clip_all(rect, s.galleries, D["walk"] / 2)
-    rect = clip_all(rect, [s.entry_band] + s.long_blocks, slab_grow)
-    return [] if rect is None else cut_round(carve_all([rect], s.columns, slab_grow), s.small_blocks, slab_grow)
+    out = []
+    for q in tower_cut(s, clip_all(rect, s.galleries, D["walk"] / 2)):
+        q = clip_all(q, [s.entry_band] + s.long_blocks, slab_grow)
+        if q is not None:
+            out += cut_round(carve_all([q], s.columns, slab_grow), s.small_blocks, slab_grow)
+    return out
+
+
+def tower_cut(s, rect):
+    """rect (or None) clear of the towers' footprints by a joint, in pieces whose cut ends lie within a kerb's width
+    (D frame) of the footprint, so the kerb along its face (face_kerbs) or its walk covers every cut: a list."""
+    return [] if rect is None else clip_fit(rect, s.solid_parts, JOINT, D["frame"])
 
 
 def plaza(s, o):
@@ -136,29 +161,29 @@ def plaza_bed(s, o):
         n = math.ceil(2 * math.pi * r1 / D["bed_arc"])
         sag = r1 * (1 / math.cos(math.pi / n) - 1)
         for rect, _, i in ring_pieces(s, r, min(D["plaza_r"], r1 + sag), D["bed_arc"], 0, outer=True):
-            rect = clip_all(rect, s.galleries + [s.entry_band] + s.long_blocks, JOINT)
             lv = ((k % 2) * 2 + i % 2) * SET   # tops and bottoms both stepped: no shared plane above or below
-            for q in ([] if rect is None else cut_round(carve_all([rect], s.columns, JOINT), s.small_blocks, JOINT)):
-                o.box(q, ROAD_Z - lv, -tt - lv, F_BED, "PlazaBed", meta, base=True)
+            for piece in tower_cut(s, clip_all(rect, s.galleries + [s.entry_band] + s.long_blocks, JOINT)):
+                for q in cut_round(carve_all([piece], s.columns, JOINT), s.small_blocks, JOINT):
+                    o.box(q, ROAD_Z - lv, -tt - lv, F_BED, "PlazaBed", meta, base=True)
         r, k = r1, k + 1
 
 
 def foot_course(s, o):
-    """The dark-stone foot course round the drum's foot (an overlay) and the brass line on its outer edge."""
+    """The dark-stone foot course round the drum's foot (an overlay) and the brass line on its outer edge, each ending
+    under the kerb along a tower's face where a tower meets the drum."""
     meta = house_meta(o, "drum_foot", "plaza")
     r0, r1 = s.drum + JOINT, s.drum + D["foot"]
     for rect, _, _ in ring_pieces(s, r0, r1, D["foot_arc"], JOINT):
-        rect = clip_all(rect, s.galleries + s.columns, JOINT)
-        if rect is not None:
-            o.box(rect, -D["tile_t"], L(L_FOOT), F_DARK, "PlazaFoot", meta, surface=SURF_OVER, base=True)
+        for q in tower_cut(s, clip_all(rect, s.galleries + s.columns, JOINT)):
+            o.box(q, -D["tile_t"], L(L_FOOT), F_DARK, "PlazaFoot", meta, surface=SURF_OVER, base=True)
     for rect, _, _ in ring_pieces(s, r1 - BRASS_W / 2, r1 + BRASS_W / 2, D["foot_arc"], 0):
-        rect = clip_all(rect, s.galleries + s.columns, JOINT)
-        if rect is not None:
-            o.box(rect, 0, L(L_FOOT + 1), F_BRASS, "PlazaFoot", meta, flags=FLAG_S + FLAG_N)
+        for q in tower_cut(s, clip_all(rect, s.galleries + s.columns, JOINT)):
+            o.box(q, 0, L(L_FOOT + 1), F_BRASS, "PlazaFoot", meta, flags=FLAG_S + FLAG_N)
 
 
 def collars(s, o):
-    """A dark-stone collar round each portal column, square to it, over the cut courses (s3 builds the column)."""
+    """A dark-stone collar round each portal column, square to it, over the cut courses (s3 builds the column), each
+    strip cut clear of the towers' footprints."""
     meta = house_meta(o, "column_collar", "plaza")
     w = D["collar"]
     for poly in s.columns:
@@ -170,16 +195,17 @@ def collars(s, o):
         u, v = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
         m = h + w / 2
         for sg in (-1, 1):   # two strips the full width (past the corners), two between them
-            o.box((c[0] + v[0] * sg * m, c[1] + v[1] * sg * m, h + w, w / 2, yaw), -D["tile_t"], L(L_COLLAR), F_DARK,
-                  "PlazaFoot", meta, surface=SURF_OVER, base=True)
-            o.box((c[0] + u[0] * sg * m, c[1] + u[1] * sg * m, w / 2, h, yaw), -D["tile_t"], L(L_COLLAR), F_DARK,
-                  "PlazaFoot", meta, surface=SURF_OVER, base=True)
+            for strip in ((c[0] + v[0] * sg * m, c[1] + v[1] * sg * m, h + w, w / 2, yaw),
+                          (c[0] + u[0] * sg * m, c[1] + u[1] * sg * m, w / 2, h, yaw)):
+                for q in tower_cut(s, strip):
+                    o.box(q, -D["tile_t"], L(L_COLLAR), F_DARK, "PlazaFoot", meta, surface=SURF_OVER, base=True)
 
 
 def exits(s, o):
     """Each exit: a stone threshold slab at the drum's face with a brass line, its route paved across the plaza to the
     edge in a dark-stone band (an overlay) with brass edges and a joint every 8, and two bollards outside the band by
-    the plaza's edge."""
+    the plaza's edge. An exit whose route lands on a tower's face (Site.exit_lands: the lobby's entrance) is paved up
+    to the face, every piece cut clear of the footprint under the kerb along it (tower_cut)."""
     r0, r1 = s.drum + JOINT, D["plaza_r"]
     th, gw = D["threshold"], D["exit_band_out"]
     for thr, route in s.exits:
@@ -191,8 +217,8 @@ def exits(s, o):
 
         def along(ra, rb, off, hw, z0, z1, finish, flags=FLAG_S, surface=None):
             x, y = s.at(ang, (ra + rb) / 2)
-            return o.box((x + nx * off, y + ny * off, (rb - ra) / 2, hw, yaw), z0, z1, finish, "Exits", meta, flags,
-                         surface, base=surface is not None)
+            for q in tower_cut(s, (x + nx * off, y + ny * off, (rb - ra) / 2, hw, yaw)):
+                o.box(q, z0, z1, finish, "Exits", meta, flags, surface, base=surface is not None)
         along(r0, r1, 0, half, -D["tile_t"], L(L_EXIT), F_DARK, surface=SURF_OVER)
         for sg in (-1, 1):
             along(r0 + th, r1, sg * (half - BRASS_W / 2), BRASS_W / 2, L(L_EXIT), L(L_EXIT_LINE), F_BRASS,
@@ -281,12 +307,18 @@ def put(s, o, kind, x, y, z, yaw, seed, reach):
     return True
 
 
+def lose_link(s, name, why):
+    """A link to a tower's walk that can't be placed: a WARN line, and s.lost_links, which fails the Site check."""
+    print(f"WARN seoul_landscape: {name} isn't built: {why}")
+    s.lost_links.append((name, why))
+
+
 def tower_link(s, o, name, x, y_from, found, upper):
     """A path north or south along x from y_from to the middle of the tower's walk on that side, under a pad turned to
     the walk (as long as the crossing, across the walk only, so it stays off the foundation)."""
     hit = edge_hit(found, x, upper)
     if hit is None:
-        print(f"WARN seoul_landscape: {name}'s line x {x:.1f} misses its foundation, so the link isn't built")
+        lose_link(s, name, f"its line x {x:.1f} misses its foundation")
         return
     ye, (ex, ey) = hit
     nrm = (ey, -ex) if (ey > 0) != upper else (-ey, ex)   # the walk's outward normal (away from the foundation)
@@ -301,28 +333,85 @@ def tower_link(s, o, name, x, y_from, found, upper):
     pad(o, x, ty, along, W, math.degrees(math.atan2(ey, ex)), name)
 
 
+def tower_edges(poly):
+    """Each edge of a CCW footprint, convex or not: (index, start point, unit direction, outward normal, length, the
+    turn in radians at its end vertex onto the next edge: positive to the left at a convex corner, negative at a
+    reflex one)."""
+    out = []
+    n = len(poly)
+    for i in range(n):
+        p, q, r = poly[i], poly[(i + 1) % n], poly[(i + 2) % n]
+        ln = math.hypot(q[0] - p[0], q[1] - p[1])
+        u = ((q[0] - p[0]) / ln, (q[1] - p[1]) / ln)
+        w = (r[0] - q[0], r[1] - q[1])
+        out.append((i, p, u, (u[1], -u[0]), ln, math.atan2(u[0] * w[1] - u[1] * w[0], u[0] * w[0] + u[1] * w[1])))
+    return out
+
+
+def corner_reach(width, turn):
+    """How a strip `width` out from a joint off an edge meets the next edge's strip at the edge's end vertex: (run,
+    lap, over). At a convex corner it runs `run` past the vertex to cover the corner's wedge up to the next strip (all
+    of it at a right angle or sharper), over the next strip (a layer up) unless that run stays off it (a right angle or
+    sharper); lap 0. At a reflex corner the two strips cross: it runs no further, and its last `lap` (to the corners'
+    bisector at its outer edge) lies over the next strip, a layer up."""
+    if turn <= 0:
+        return 0.0, (JOINT + width) * math.tan(-turn / 2), True
+    run = (JOINT + width) * math.sin(min(turn, math.pi / 2))
+    return run, 0.0, (JOINT + width) * math.cos(turn) > JOINT
+
+
+def local_rect(p, u, t0, t1, d0, d1):
+    """The rect along an edge from p (direction u, outward n = (u.y, -u.x)) over t0..t1 and d0..d1 out from it."""
+    n = (u[1], -u[0])
+    tm, dm = (t0 + t1) / 2, (d0 + d1) / 2
+    return (p[0] + u[0] * tm + n[0] * dm, p[1] + u[1] * tm + n[1] * dm, (t1 - t0) / 2, (d1 - d0) / 2,
+            math.degrees(math.atan2(u[1], u[0])))
+
+
+def plaza_span(s, p, u, d0, d1):
+    """The (t0, t1) where a strip along an edge, d0..d1 out from it, lies over the plaza (its edge and a joint), or
+    None: a tower's walk runs only outside it, the kerb along the face inside it."""
+    return disc_span((s.cx, s.cy), D["plaza_r"] + JOINT, p, u, d0, d1)
+
+
+def walk_prefix(fi):
+    """The name every path of foundation fi's walk (its faces' walks and corners) starts with."""
+    return f"tower{fi + 1}_"
+
+
 def walks(s, o):
-    """The walk round each tower's foundation, cut where its gallery enters, and the walks along each gallery's flanks
-    from the drum to the foundation (overlays over the plaza, the kerb and the foundation's walk)."""
+    """The walk round each tower's foundation on its free faces (outside the plaza: over the plaza the kerb along its
+    face takes its place), cut where its gallery enters, each running on past its end vertex to cover a convex corner
+    (over the next face's walk, a layer up, where the corner is blunter than a right angle) and lying over the next
+    face's walk at a reflex corner (corner_reach), with a junction pad where it
+    meets the plaza's edge; and the walks along each gallery's flanks from the drum to the foundation (overlays over
+    the plaza, the kerb and the foundation's walk)."""
     W, g = D["walk"], JOINT
     for fi, poly in enumerate(s.foundations):
-        for i in range(len(poly)):
-            p, q = poly[i], poly[(i + 1) % len(poly)]
-            ln = math.hypot(q[0] - p[0], q[1] - p[1])
-            ux, uy = (q[0] - p[0]) / ln, (q[1] - p[1]) / ln
-            nx, ny = uy, -ux                   # outward, the polygon being CCW
-            ext = W + g if i % 2 == 0 else 0.0
-            full = [(p[0] + ux * t + nx * dd, p[1] + uy * t + ny * dd) for t in (-ext, ln + ext) for dd in (g, g + W)]
-            spans = [(-ext, ln + ext)]
+        for i, p, u, n, ln, turn in tower_edges(poly):
+            run, lap, over = corner_reach(W, turn)
+            full = [(p[0] + u[0] * t + n[0] * dd, p[1] + u[1] * t + n[1] * dd) for t in (0, ln + run) for dd in (g, g + W)]
+            spans = [(0.0, ln + run)]
             for gal in s.galleries:
                 if overlap(convex_hull(full), gal, 0):
-                    proj = [(x - p[0]) * ux + (y - p[1]) * uy for x, y in gal]
-                    spans = free_spans(spans[0][0], spans[0][1], [(min(proj) - g, max(proj) + g)])
+                    proj = [(x - p[0]) * u[0] + (y - p[1]) * u[1] for x, y in gal]
+                    spans = [q for a, b in spans for q in free_spans(a, b, [(min(proj) - g, max(proj) + g)])]
+            plaza = plaza_span(s, p, u, g, g + W)
+            if plaza is not None:
+                spans = [q for a, b in spans for q in free_spans(a, b, [plaza])]
             for k, (a, b) in enumerate(spans):
                 off = g + W / 2
-                pa = (p[0] + ux * a + nx * off, p[1] + uy * a + ny * off)
-                pb = (p[0] + ux * b + nx * off, p[1] + uy * b + ny * off)
-                path(o, f"tower{fi + 1}_walk{i + 1}{k + 1}", pa, pb, W, "primary")
+
+                def at(t, off=off, p=p, u=u, n=n):
+                    return p[0] + u[0] * t + n[0] * off, p[1] + u[1] * t + n[1] * off
+                end = max(a, min(b, ln - lap) if over else b)   # flush to here, then over the next face's walk
+                if end > a:
+                    path(o, f"{walk_prefix(fi)}walk{i + 1}{k + 1}", at(a), at(end), W, "primary")
+                if end < b:
+                    path(o, f"{walk_prefix(fi)}corner{i + 1}{k + 1}", at(end), at(b), W, "primary", top=L(L_WALK),
+                         family="Walks")
+                if plaza is not None:
+                    walk_pad(s, o, s.foundation_parts[fi], p, u, (a, b), plaza, f"{walk_prefix(fi)}walk{i + 1}{k + 1}")
     for gi, gal in enumerate(s.galleries):
         c = poly_center(gal)
         ang = s.angle(*c)
@@ -339,15 +428,83 @@ def walks(s, o):
             path(o, f"gallery{gi + 1}_walk{k + 1}", pa, pb, W, "primary", top=L(L_WALK), family="Walks")
 
 
+def walk_pad(s, o, parts, p, u, span, plaza, name):
+    """A junction pad over where a tower's walk (span along the edge from p) meets the plaza's edge (plaza, its
+    plaza_span): from the walk's end back over the wedge of lawn between it and the plaza's curve, cut clear of the
+    footprint."""
+    W, g, pd = D["walk"], JOINT, D["pad"]
+    R = D["plaza_r"] + JOINT
+    centre = (s.cx, s.cy)
+    for end, inward in ((span[1], -1), (span[0], 1)):
+        if abs(end - (plaza[0] if inward < 0 else plaza[1])) > 1e-6:
+            continue
+        reach = [disc_span(centre, R, p, u, d, d) for d in (g, g + W)]
+        ts = [q[0] if inward < 0 else q[1] for q in reach if q is not None]
+        far = max(ts) if inward < 0 else min(ts)
+        a, b = sorted((end, far))
+        rect = clip_all(local_rect(p, u, a - pd, b + pd, g - pd, g + W + pd), parts + s.columns, JOINT)
+        if rect is not None:
+            o.box(rect, -D["tile_t"], L(L_PAD), F_DARK, "Paths", house_meta(o, "path_pad", name), surface=SURF_OVER)
+
+
+def face_kerbs(s, o):
+    """The dark-stone kerb (an overlay, frame wide) along each tower's faces over the plaza, from where its walk stops
+    to the drum, every course cut against the tower ending under it (tower_cut); each face's kerb runs on past its end
+    vertex over the corner (a layer over the next face's where the corner is blunter than a right angle). Near the drum
+    it runs in short lengths, each cut back clear of the drum; each piece cut clear of the other owners."""
+    meta = house_meta(o, "tower_kerb", "plaza")
+    K, g, W = D["frame"], JOINT, D["walk"]
+    centre, drum = (s.cx, s.cy), s.drum + JOINT
+    for fi, poly in enumerate(s.foundations):
+        others = [q for k, parts in enumerate(s.foundation_parts) if k != fi for q in parts]
+        others += s.columns + s.galleries + s.blocks
+        for _, p, u, _, ln, turn in tower_edges(poly):
+            plaza = plaza_span(s, p, u, g, g + W)
+            if plaza is None:
+                continue
+            run, lap, over = corner_reach(K, turn)
+            near = disc_span(centre, drum, p, u, g, K)
+            split = ln - lap if over else ln + run   # its own layer to here, then over the next face's kerb
+            for a, b, level in ((max(plaza[0], 0.0), min(plaza[1], split), L_FACE),
+                                (max(plaza[0], split), min(plaza[1], ln + run), L_FACE + 1)):
+                for t0, t1, d0, d1 in kerb_pieces(centre, drum, p, u, (a, b), (g, K), near):
+                    r = clip_all(local_rect(p, u, t0, t1, d0, d1), others, JOINT)
+                    if r is not None:
+                        o.box(r, -D["tile_t"], L(level), F_DARK, "Kerbs", meta, surface=SURF_OVER, base=True)
+
+
+def kerb_pieces(centre, radius, p, u, span, across, near):
+    """A kerb's pieces (t0, t1, d0, d1) along an edge over span, across d0..d1: whole (at most MAX_PART long) clear of
+    the disc (centre, radius), in kerb_step lengths each cut back clear of it where the disc comes near (near, the
+    edge's disc_span)."""
+    a, b = span
+    if b - a < D["min_piece"]:
+        return []
+    d0, d1 = across
+    runs = [(x, y, False) for x, y in free_spans(a, b, [near] if near is not None else [])]
+    if near is not None and min(b, near[1]) - max(a, near[0]) > 0:
+        runs.append((max(a, near[0]), min(b, near[1]), True))
+    out = []
+    for x, y, close in runs:
+        step = D["kerb_step"] if close else MAX_PART
+        k = max(1, math.ceil((y - x) / step))
+        for j in range(k):
+            t0, t1 = x + (y - x) * j / k, x + (y - x) * (j + 1) / k
+            keep = disc_clear(centre, radius, p, u, t0, t1, d0, d1) if close else [(d0, d1)]
+            out += [(t0, t1, e0, e1) for e0, e1 in keep]
+    return out
+
+
 def footpaths(s, o):
     """The paths: the plaza south to the service road's walk; the boulevard's walks to the plaza west of the stadium (a
-    leg off each walk, then a primary link to the plaza, the south one from the service road's walk), on to GUST's and
-    SKY GATE's walks; the yard to NEEDLE's walk. Junctions under dark-stone pads."""
+    leg off each walk, then a primary link to the plaza, the south one from the service road's walk), on to the south
+    and north towers' walks; the yard to the east tower's walk. Junctions under dark-stone pads."""
     R = D["plaza_r"] + JOINT
     P1, P2, pd = D["primary"], D["path"], D["pad"]
     south_walk = min(y for _, y in s.legs) + s.reach
-    path(o, "south", (s.cx, s.cy - R), (s.cx, south_walk + JOINT), P1, "primary")
-    north(s, o, 2 * s.cy - south_walk)
+    x = axis_x(s, south_walk, s.cy)
+    path(o, "south", (x, s.cy - plaza_reach(s, x)), (x, south_walk + JOINT), P1, "primary")
+    north(s, o, s.north_walk)
     west = [a[0] for a, b in zip(s.legs, s.legs[1:]) if a[0] == b[0] and a[0] < s.cx - R]
     xw = (max(west) + s.reach + JOINT) if west else s.bounds[0] + JOINT
     xl = xw + D["link_in"]
@@ -365,29 +522,68 @@ def footpaths(s, o):
         tx = x_end - P1
         pad(o, tx, yl, P1 + 2 * pd, P1 + 2 * pd, 0, "link")
         tower_link(s, o, f"tower_link{k + 1}", tx, yl, found, upper=sg < 0)
-    yx0, yy0, yx1, yy1 = s.yard
-    needle = max(s.foundations, key=lambda f: poly_center(f)[0])
-    fx0 = min(p[0] for p in needle)
-    tx = min(max((yx0 + yx1) / 2, fx0 + P2 / 2), yx1 - P2 / 2)   # on the yard's edge, in line with NEEDLE's face
-    s.yard_link_x = tx
-    tower_link(s, o, "yard_needle", tx, yy1 + JOINT, needle, upper=False)
+    yard_link(s, o, max(s.foundations, key=lambda f: poly_center(f)[0]))
+
+
+def yard_link(s, o, needle):
+    """The path to the east tower's south walk at the x nearest the yard's middle where its pad lies on that walk
+    (lower_spans): north from the yard's north edge where x lies along it, else (the walk east of it) east from its
+    east edge along its north edge, then north, a pad at the corner; else a lost link (the road's last leg lies west).
+    s.yard_link_x: where the service heads' paths meet it."""
+    yx0, _, yx1, yy1 = s.yard
+    P2, pd = D["path"], D["pad"]
+    s.yard_link_x = (yx0 + yx1) / 2
+    lane = [(a, b) for name, _, _, a, b, _ in o.paths if name.startswith(walk_prefix(s.foundations.index(needle)))]
+    x = nearest_in(lower_spans(needle, lane, JOINT), s.yard_link_x, P2 / 2 + pd)
+    if x is None or x < yx0 + P2 / 2:
+        lose_link(s, YARD_LINK, f"no walk on the east tower's south side east of the yard's west edge x {yx0:.1f}")
+        return
+    s.yard_link_x = x
+    if x <= yx1 - P2 / 2:
+        tower_link(s, o, YARD_LINK, x, yy1 + JOINT, needle, upper=False)
+        return
+    yc = yy1 - P2 / 2
+    path(o, YARD_LINK + "_east", (yx1 + JOINT, yc), (x + P2 / 2, yc), P2, "path")
+    pad(o, x, yc, P2 + 2 * pd, P2 + 2 * pd, 0, YARD_LINK)
+    tower_link(s, o, YARD_LINK, x, yc, needle, upper=False)
+
+
+def axis_x(s, y0, y1):
+    """Where a primary path north or south from the plaza between y0 and y1 runs: on the axis (the root's x), or, where
+    a tower's footprint and its walk stand in the way, beside the walk with a joint, on the side away from the
+    tower's centre."""
+    half, clear = D["primary"] / 2, D["walk"] + 2 * JOINT
+    x = s.cx
+    for poly in s.foundations:
+        span = band_overlap_xrange(poly, y0, y1)
+        if span is None or not (span[0] - clear - half < x < span[1] + clear + half):
+            continue
+        x = span[1] + clear + half if poly_center(poly)[0] < s.cx else span[0] - clear - half
+    return x
+
+
+def plaza_reach(s, x):
+    """How far north or south of the root a primary path along x starts: where both its edges are past the plaza's
+    edge and a joint."""
+    R = D["plaza_r"] + JOINT
+    near = max(0.0, abs(x - s.cx) - D["primary"] / 2)
+    return math.sqrt(max(0.0, R * R - near * near))
 
 
 def north(s, o, yn):
     """The grounds north of the axis, as the south's: a primary path north from the plaza to a promenade at yn (the
-    service road's walk mirrored about the axis), running from over SKY GATE's north-east side to over NEEDLE, with a
-    path down to each tower's walk on that side. Junctions under dark-stone pads."""
-    R = D["plaza_r"] + JOINT
-    P1, P2, pd = D["primary"], D["path"], D["pad"]
-    north_side = [f for f in s.foundations if poly_center(f)[1] > s.cy]
-    sky = min(north_side, key=lambda f: poly_center(f)[0])
-    needle = max(s.foundations, key=lambda f: poly_center(f)[0])
-    top = max(sky, key=lambda p: p[1])
-    xw = top[0] + D["link"] / 4                       # over SKY GATE's north-east face, clear of its top corner
-    xe = poly_center(needle)[0]
-    path(o, "north", (s.cx, s.cy + R), (s.cx, yn - P1 / 2), P1, "primary")
-    path(o, "promenade", (xw - P2 / 2 - pd, yn), (xe + P2 / 2 + pd, yn), P1, "primary")
-    for x in (xw, s.cx, xe):
+    service road's walk mirrored about the axis, or further north to keep the setback off the north tower:
+    Site.north_walk), running over Site.north_run from over the north tower's north side (Site.north_line) to over the
+    east tower, with a path down to
+    each tower's walk on that side. Junctions under dark-stone pads."""
+    P1, pd = D["primary"], D["pad"]
+    sky = s.foundations[s.tower_names.index(s.north_name)]
+    needle = s.foundations[s.tower_names.index(s.east_name)]
+    xw, xe = s.north_link_x, s.east_x
+    xn = axis_x(s, s.cy, yn)
+    path(o, "north", (xn, s.cy + plaza_reach(s, xn)), (xn, yn - P1 / 2), P1, "primary")
+    path(o, "promenade", (s.north_run[0], yn), (s.north_run[1], yn), P1, "primary")
+    for x in (xw, xn, xe):
         pad(o, x, yn, P1 + 2 * pd, P1 + 2 * pd, 0, "promenade")
     tower_link(s, o, "promenade_skygate", xw, yn, sky, upper=True)
     tower_link(s, o, "promenade_needle", xe, yn, needle, upper=True)
@@ -641,7 +837,7 @@ def lawn_keep_out(s):
     """What the lawn keeps off: the other owners' outlines, the ramp, s5's openings and the service heads. It runs on
     under the yard, the paths and the walks, a step under their beds."""
     out = [box_poly(grow_box(b, JOINT)) for b in s.district_boxes + s.block_boxes]
-    return out + [ccw(p) for p in s.foundations + s.galleries]
+    return out + [ccw(p) for p in s.solid_parts + s.galleries]
 
 
 def lawn_rows(s):
@@ -667,7 +863,7 @@ def lawn(s, o):
         a_, b_ = ya, yb
         cuts = []
         for poly in keep:
-            r = band_xrange(poly, a_, b_)
+            r = band_overlap_xrange(poly, a_, b_)
             if r is not None:
                 cuts.append((r[0] - JOINT, r[1] + JOINT))
         dy = 0.0 if a_ <= s.cy <= b_ else min(abs(a_ - s.cy), abs(b_ - s.cy))
@@ -759,6 +955,7 @@ def generate(ctx, district):
     entry(s, o)
     exits(s, o)
     walks(s, o)
+    face_kerbs(s, o)
     footpaths(s, o)
     yard(s, o)
     service_heads(s, o)
@@ -780,23 +977,14 @@ def lowest(t):
     return min(z for i in range(1, rd.count() + 1) for _, _, z in rd.corners(i))
 
 
-def tables(ctx, district):
-    """The Site's tables (module docstring)."""
-    return generate(ctx, district)[0]
-
-
-def checks(ctx, t, district):
-    """(passed, message) per check (seoul_landscape_checks.run)."""
-    return seoul_landscape_checks.run(ctx, t, district, generate)
-
-
 def main():
+    """The Site section and its checks, as seoul_plan.py runs them (Site is first in its SECTIONS, so it reads no
+    other section's tables)."""
     objects, constants, _ = SP["load_archive"]()
     ctx = SP["Ctx"](objects, constants)
-    district = stand_in()
-    t = tables(ctx, district)
+    site = SP["load_section"](dict(SP["SECTIONS"])[SP["SITE_KEY"]], print)
     ok = True
-    for passed, msg in checks(ctx, t, district):
+    for passed, msg in site["checks"](ctx, site["section"](ctx)):
         ok &= bool(passed)
         print(f"{'PASS' if passed else 'FAIL'} {msg}")
     print("ALL PASS" if ok else "FAILED")

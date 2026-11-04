@@ -549,3 +549,323 @@ Across the wrap, from (3.0, 0.2) towards (−3.0, 0.25) with dt 1/60 and speed 1
   RaveRig's own. The core's intents take over again once the ease ends.
 - **The shadow run** (`EclipseShadow.client.luau`) stands down while the flag is on: the heads then run on the core
   itself.
+
+## Item 14: ORBIT and HAMMER on the heads (brief 41 item 14)
+
+- **The scenes.** `Kit.ClubLife.Show.Scenes` lists all 17 of the catalogue's scenes, Baseline first: Baseline, Rest,
+  Nocturne, Orbit, Tidal, Hypnosis, Machine, Hammer, Fracture, Convergence, Void, Bloom, Ignition, Supernova,
+  Afterglow, Counterpoint and Finale. The core's planner (Show/ScenePlan) picks one per 32-beat phrase of each track's
+  logged analysis, fixed per track (I05). Every scene but Baseline plays its `Kit.ClubLife.Show.Specs` row (the
+  catalogue's heads row with ECLIPSE's knobs and the family's extras), and each cue boundary blends over
+  `TransitionBeats` (half a bar). `EclipseShow` maps any `ShowNames.SceneId` field name, so a new scene plugs in with
+  its Kit values alone.
+- **The values** (`Kit.ClubLife.Show`), against docs/12:
+  - ORBIT: one circle every 32 beats (`Orbit.PeriodBeats`), 0.6 of the pit's half size, breathing 0.3 to 0.5 over 16
+    beats. As docs/12.
+  - HAMMER: an 8-beat hold (`Hammer.HoldBeats`), a fan 0.8 of the pit's half size, paired pulses every beat, 0.22 of
+    a beat wide, 0.12 to 0.95, mirror pairs across the pit's middle line along its length. As docs/12.
+  - Both use white and the room's own colour as BASELINE does (an ORBIT or HAMMER intent has no colour, so each head
+    keeps the white or accent RaveRig gives it). No colour changes.
+  - Fits: every scene's Energy and Fluidity are the catalogue's feature centres and Rare its rarity, as
+    `studio/club/tests/show/scenerules.luau`'s `FITS` table has them (answer 25): Orbit 0.4 and 0.95, Hammer 0.9 and
+    0.12, Bloom 0.92 and 0.85, Supernova the one rare scene; Baseline sits mid on both (0.5). Drop phrases are
+    rescaled per track onto the drop set's Energy range (Show/SceneRules, answer 24), so each track's hardest
+    remaining drops take HAMMER on a hard-set track (`Kit.Sound.Party.Eclipse`) and BLOOM on a club-set one, whatever
+    the track's own level. Breaks and the other phrases read the phrase's absolute energy (answer 25): most breaks go
+    to NOCTURNE, and REST or VOID play only in the quietest, so REST stays rare. `Planner.PresetRevision` is 3. The
+    planner's MaxRepeat 2 and RepetitionPenalty 0.15 stay the archive's.
+  - A track with no logged analysis (the interim one) plays BASELINE alone: its energy isn't measured (I08).
+- **The flash cap.** HAMMER's pulse subdivision is slowed by `Comfort.subdivision` so the pair never flashes faster
+  than the policy's `flashMaxRate` (RaveRig passes the rig's own fastest rate; `FLASH_MAX_RATE` is 3/s). Under reduce
+  motion HAMMER holds at its floor and every head moves at `CalmShare` of the caps at most.
+- **Moments stay today's.** A special moment and its ease are RaveRig's own; the core takes over again after.
+- **The bus.** In any phrase but BASELINE, with a speed and with reduce motion off, RaveShow sets `bus.accel` to
+  `rad(Kit.ClubLife.Rave.Cones.MomentAccel)`, so ClubRig slews with an acceleration limit as in a moment, at
+  `bus.speed = intent speed * MomentSpeed`. Under reduce motion `bus.accel` stays nil: ClubRig's slew branch skips its
+  calm cap, so only its ease branch keeps today's reduce-motion cap.
+- **The aim point.** RaveShow writes the point where each beam meets its target floor: the pit's floor, or for a VIP
+  head under BASELINE the pit's floor blended to its ledge zone's floor by the scan's alternate weight (its ledge
+  floor through its ledge half). That is the core's own target, within Range of the head, so ClubRig's HeadRange floor
+  approach never moves it. A beam that meets no floor within Throw keeps the Throw point, counted
+  (`show.fallbacks()`) and warned once per head; the tests see none on any track.
+- **The forced scene** (item 16, for the look round): the player attribute `Kit.ClubLife.Show.ForceScene`
+  ("ShowScene") set to a SceneId runs that scene alone on every track, within the limits and the comfort filter. The
+  adapter compiles one Show per (track, scene) with that scene as its only scene (no plan), on its first forced frame.
+  RaveShow reads it through `deps.forced`, a reader RaveRigCones' `startHeads` passes (the LocalPlayer's attribute);
+  until it does, the attribute has no effect.
+- **Known edges.** A track's last phrase is clipped at its last beat, often to a second or two at energy near 0, and
+  the planner gives it ORBIT on most tracks: a short ORBIT at a track's end. EclipseDarkMatter and EclipseHardstyle
+  have no full ORBIT phrase (no phrase near the breaks' energy; their quietest full phrases are 0.37 and 0.41). Answer
+  12's section-and-set rule (b2's ScenePlan) replaces this energy fit.
+
+### The plan per track
+
+`python3 docs/detail-notes/show-control/tools/scene_plan.py` prints, for every ECLIPSE track, each score cue as
+`start s - end s  phrase n  scene  energy e` from the ShowConfig the game builds (Kit and Show/TrackData), then each
+scene's count. Its output on this commit:
+
+```
+MusicEclipse (227.84 s, 16 cues)
+     0.05 s -    2.05 s  phrase lead  baseline  energy 0.48
+     2.05 s -   18.05 s  phrase 1     baseline  energy 0.45
+    18.05 s -   34.05 s  phrase 2     baseline  energy 0.43
+    34.05 s -   50.05 s  phrase 3     hammer    energy 0.53
+    50.05 s -   66.05 s  phrase 4     baseline  energy 0.50
+    66.05 s -   82.05 s  phrase 5     hammer    energy 0.53
+    82.05 s -   98.05 s  phrase 6     baseline  energy 0.45
+    98.05 s -  114.05 s  phrase 7     hammer    energy 0.53
+   114.05 s -  130.05 s  phrase 8     baseline  energy 0.43
+   130.05 s -  146.05 s  phrase 9     orbit     energy 0.23
+   146.05 s -  162.05 s  phrase 10    baseline  energy 0.24
+   162.05 s -  178.05 s  phrase 11    hammer    energy 0.53
+   178.05 s -  194.05 s  phrase 12    baseline  energy 0.48
+   194.05 s -  210.05 s  phrase 13    hammer    energy 0.51
+   210.05 s -  226.05 s  phrase 14    baseline  energy 0.43
+   226.05 s -  227.55 s  phrase 15    orbit     energy 0.00
+  count: baseline 9, orbit 2, hammer 5
+EclipseDarkTechno (367.64 s, 25 cues)
+     0.49 s -    1.96 s  phrase lead  baseline  energy 0.48
+     1.96 s -   17.70 s  phrase 1     baseline  energy 0.44
+    17.70 s -   33.44 s  phrase 2     hammer    energy 0.45
+    33.44 s -   49.18 s  phrase 3     baseline  energy 0.41
+    49.18 s -   64.92 s  phrase 4     hammer    energy 0.51
+    64.92 s -   80.66 s  phrase 5     baseline  energy 0.44
+    80.66 s -   96.40 s  phrase 6     hammer    energy 0.50
+    96.40 s -  112.14 s  phrase 7     baseline  energy 0.42
+   112.14 s -  127.88 s  phrase 8     hammer    energy 0.50
+   127.88 s -  143.62 s  phrase 9     baseline  energy 0.32
+   143.62 s -  159.36 s  phrase 10    hammer    energy 0.49
+   159.36 s -  175.09 s  phrase 11    baseline  energy 0.35
+   175.09 s -  190.83 s  phrase 12    orbit     energy 0.31
+   190.83 s -  206.57 s  phrase 13    baseline  energy 0.25
+   206.57 s -  222.31 s  phrase 14    orbit     energy 0.23
+   222.31 s -  238.05 s  phrase 15    baseline  energy 0.25
+   238.05 s -  253.79 s  phrase 16    hammer    energy 0.54
+   253.79 s -  269.53 s  phrase 17    baseline  energy 0.47
+   269.53 s -  285.27 s  phrase 18    hammer    energy 0.53
+   285.27 s -  301.01 s  phrase 19    baseline  energy 0.42
+   301.01 s -  316.75 s  phrase 20    hammer    energy 0.53
+   316.75 s -  332.49 s  phrase 21    baseline  energy 0.43
+   332.49 s -  348.23 s  phrase 22    hammer    energy 0.55
+   348.23 s -  363.97 s  phrase 23    baseline  energy 0.45
+   363.97 s -  367.41 s  phrase 24    orbit     energy 0.00
+  count: baseline 13, orbit 3, hammer 9
+EclipseDarkHouse (304.39 s, 21 cues)
+     0.10 s -    4.04 s  phrase lead  baseline  energy 0.23
+     4.04 s -   19.78 s  phrase 1     orbit     energy 0.29
+    19.78 s -   35.52 s  phrase 2     baseline  energy 0.37
+    35.52 s -   51.26 s  phrase 3     hammer    energy 0.55
+    51.26 s -   67.00 s  phrase 4     baseline  energy 0.43
+    67.00 s -   82.74 s  phrase 5     hammer    energy 0.53
+    82.74 s -   98.49 s  phrase 6     baseline  energy 0.45
+    98.49 s -  114.23 s  phrase 7     hammer    energy 0.51
+   114.23 s -  129.97 s  phrase 8     baseline  energy 0.39
+   129.97 s -  145.71 s  phrase 9     hammer    energy 0.51
+   145.71 s -  161.45 s  phrase 10    baseline  energy 0.33
+   161.45 s -  177.19 s  phrase 11    orbit     energy 0.24
+   177.19 s -  192.93 s  phrase 12    baseline  energy 0.24
+   192.93 s -  208.67 s  phrase 13    hammer    energy 0.46
+   208.67 s -  224.41 s  phrase 14    baseline  energy 0.37
+   224.41 s -  240.15 s  phrase 15    hammer    energy 0.49
+   240.15 s -  255.89 s  phrase 16    baseline  energy 0.38
+   255.89 s -  271.63 s  phrase 17    hammer    energy 0.50
+   271.63 s -  287.37 s  phrase 18    baseline  energy 0.37
+   287.37 s -  303.12 s  phrase 19    baseline  energy 0.39
+   303.12 s -  304.10 s  phrase 20    orbit     energy 0.00
+  count: baseline 11, orbit 3, hammer 7
+EclipseTechnoPulse (300.32 s, 21 cues)
+     0.02 s -   11.45 s  phrase lead  baseline  energy 0.44
+    11.45 s -   26.69 s  phrase 1     baseline  energy 0.41
+    26.69 s -   41.91 s  phrase 2     hammer    energy 0.48
+    41.91 s -   57.11 s  phrase 3     baseline  energy 0.40
+    57.11 s -   72.30 s  phrase 4     baseline  energy 0.44
+    72.30 s -   87.49 s  phrase 5     orbit     energy 0.17
+    87.49 s -  102.68 s  phrase 6     baseline  energy 0.39
+   102.68 s -  117.87 s  phrase 7     hammer    energy 0.50
+   117.87 s -  133.06 s  phrase 8     baseline  energy 0.48
+   133.06 s -  148.23 s  phrase 9     orbit     energy 0.26
+   148.23 s -  163.38 s  phrase 10    baseline  energy 0.42
+   163.38 s -  178.52 s  phrase 11    hammer    energy 0.49
+   178.52 s -  193.65 s  phrase 12    baseline  energy 0.49
+   193.65 s -  208.75 s  phrase 13    hammer    energy 0.48
+   208.75 s -  223.85 s  phrase 14    baseline  energy 0.51
+   223.85 s -  238.90 s  phrase 15    orbit     energy 0.32
+   238.90 s -  253.96 s  phrase 16    baseline  energy 0.45
+   253.96 s -  269.02 s  phrase 17    baseline  energy 0.50
+   269.02 s -  284.08 s  phrase 18    hammer    energy 0.51
+   284.08 s -  299.13 s  phrase 19    baseline  energy 0.44
+   299.13 s -  300.07 s  phrase 20    orbit     energy 0.00
+  count: baseline 12, orbit 4, hammer 5
+EclipseMinimalTechno (219.87 s, 16 cues)
+     0.01 s -    7.56 s  phrase lead  baseline  energy 0.41
+     7.56 s -   22.68 s  phrase 1     baseline  energy 0.41
+    22.68 s -   37.79 s  phrase 2     baseline  energy 0.42
+    37.79 s -   52.88 s  phrase 3     hammer    energy 0.56
+    52.88 s -   67.96 s  phrase 4     baseline  energy 0.45
+    67.96 s -   83.02 s  phrase 5     hammer    energy 0.51
+    83.02 s -   98.08 s  phrase 6     baseline  energy 0.36
+    98.08 s -  113.13 s  phrase 7     hammer    energy 0.45
+   113.13 s -  128.17 s  phrase 8     baseline  energy 0.48
+   128.17 s -  143.19 s  phrase 9     orbit     energy 0.28
+   143.19 s -  158.19 s  phrase 10    baseline  energy 0.35
+   158.19 s -  173.18 s  phrase 11    hammer    energy 0.44
+   173.18 s -  188.16 s  phrase 12    baseline  energy 0.41
+   188.16 s -  203.14 s  phrase 13    hammer    energy 0.42
+   203.14 s -  218.11 s  phrase 14    baseline  energy 0.40
+   218.11 s -  219.51 s  phrase 15    orbit     energy 0.00
+  count: baseline 9, orbit 2, hammer 5
+EclipseIndustrialHeartbeat (303.12 s, 22 cues)
+     0.10 s -   10.93 s  phrase lead  baseline  energy 0.20
+    10.93 s -   25.36 s  phrase 1     baseline  energy 0.40
+    25.36 s -   39.80 s  phrase 2     hammer    energy 0.46
+    39.80 s -   54.23 s  phrase 3     baseline  energy 0.45
+    54.23 s -   68.67 s  phrase 4     hammer    energy 0.44
+    68.67 s -   83.10 s  phrase 5     baseline  energy 0.29
+    83.10 s -   97.54 s  phrase 6     orbit     energy 0.30
+    97.54 s -  111.97 s  phrase 7     baseline  energy 0.37
+   111.97 s -  126.41 s  phrase 8     orbit     energy 0.36
+   126.41 s -  140.85 s  phrase 9     baseline  energy 0.45
+   140.85 s -  155.28 s  phrase 10    orbit     energy 0.35
+   155.28 s -  169.72 s  phrase 11    baseline  energy 0.45
+   169.72 s -  184.15 s  phrase 12    hammer    energy 0.45
+   184.15 s -  198.59 s  phrase 13    baseline  energy 0.47
+   198.59 s -  213.02 s  phrase 14    orbit     energy 0.30
+   213.02 s -  227.46 s  phrase 15    baseline  energy 0.31
+   227.46 s -  241.89 s  phrase 16    orbit     energy 0.27
+   241.89 s -  256.33 s  phrase 17    baseline  energy 0.49
+   256.33 s -  270.76 s  phrase 18    baseline  energy 0.48
+   270.76 s -  285.20 s  phrase 19    hammer    energy 0.50
+   285.20 s -  299.63 s  phrase 20    baseline  energy 0.50
+   299.63 s -  302.79 s  phrase 21    orbit     energy 0.01
+  count: baseline 12, orbit 6, hammer 4
+EclipseGravityPulse (173.72 s, 14 cues)
+     0.06 s -   13.22 s  phrase 1     orbit     energy 0.32
+    13.22 s -   26.37 s  phrase 2     baseline  energy 0.40
+    26.37 s -   39.51 s  phrase 3     hammer    energy 0.55
+    39.51 s -   52.76 s  phrase 4     baseline  energy 0.39
+    52.76 s -   66.06 s  phrase 5     hammer    energy 0.55
+    66.06 s -   79.36 s  phrase 6     baseline  energy 0.53
+    79.36 s -   92.68 s  phrase 7     hammer    energy 0.54
+    92.68 s -  105.99 s  phrase 8     baseline  energy 0.55
+   105.99 s -  119.30 s  phrase 9     hammer    energy 0.57
+   119.30 s -  132.63 s  phrase 10    baseline  energy 0.45
+   132.63 s -  145.98 s  phrase 11    hammer    energy 0.56
+   145.98 s -  159.33 s  phrase 12    baseline  energy 0.54
+   159.33 s -  172.68 s  phrase 13    hammer    energy 0.55
+   172.68 s -  173.51 s  phrase 14    orbit     energy 0.15
+  count: baseline 6, orbit 2, hammer 6
+EclipseDarkMatter (250.00 s, 21 cues)
+     0.28 s -    5.09 s  phrase lead  baseline  energy 0.12
+     5.09 s -   17.89 s  phrase 1     baseline  energy 0.37
+    17.89 s -   30.69 s  phrase 2     hammer    energy 0.46
+    30.69 s -   43.48 s  phrase 3     baseline  energy 0.59
+    43.48 s -   56.29 s  phrase 4     hammer    energy 0.56
+    56.29 s -   69.09 s  phrase 5     baseline  energy 0.68
+    69.09 s -   81.89 s  phrase 6     hammer    energy 0.59
+    81.89 s -   94.69 s  phrase 7     baseline  energy 0.68
+    94.69 s -  107.48 s  phrase 8     hammer    energy 0.52
+   107.48 s -  120.29 s  phrase 9     baseline  energy 0.54
+   120.29 s -  133.09 s  phrase 10    hammer    energy 0.68
+   133.09 s -  145.89 s  phrase 11    baseline  energy 0.62
+   145.89 s -  158.69 s  phrase 12    hammer    energy 0.63
+   158.69 s -  171.49 s  phrase 13    baseline  energy 0.55
+   171.49 s -  184.29 s  phrase 14    hammer    energy 0.64
+   184.29 s -  197.09 s  phrase 15    baseline  energy 0.69
+   197.09 s -  209.89 s  phrase 16    hammer    energy 0.66
+   209.89 s -  222.69 s  phrase 17    baseline  energy 0.67
+   222.69 s -  235.49 s  phrase 18    hammer    energy 0.62
+   235.49 s -  248.29 s  phrase 19    baseline  energy 0.65
+   248.29 s -  249.89 s  phrase 20    orbit     energy 0.08
+  count: baseline 11, orbit 1, hammer 9
+EclipseAcidWasteland (193.95 s, 15 cues)
+     0.26 s -    3.32 s  phrase lead  baseline  energy 0.24
+     3.32 s -   17.29 s  phrase 1     baseline  energy 0.26
+    17.29 s -   31.27 s  phrase 2     orbit     energy 0.37
+    31.27 s -   45.24 s  phrase 3     baseline  energy 0.40
+    45.24 s -   59.20 s  phrase 4     orbit     energy 0.39
+    59.20 s -   73.16 s  phrase 5     baseline  energy 0.40
+    73.16 s -   87.12 s  phrase 6     hammer    energy 0.43
+    87.12 s -  101.00 s  phrase 7     baseline  energy 0.45
+   101.00 s -  114.71 s  phrase 8     orbit     energy 0.13
+   114.71 s -  128.41 s  phrase 9     baseline  energy 0.29
+   128.41 s -  142.17 s  phrase 10    orbit     energy 0.35
+   142.17 s -  155.99 s  phrase 11    baseline  energy 0.42
+   155.99 s -  169.83 s  phrase 12    baseline  energy 0.41
+   169.83 s -  183.66 s  phrase 13    hammer    energy 0.45
+   183.66 s -  193.60 s  phrase 14    baseline  energy 0.36
+  count: baseline 9, orbit 4, hammer 2
+EclipseHardstyle (127.52 s, 11 cues)
+     0.38 s -    5.15 s  phrase lead  baseline  energy 0.40
+     5.15 s -   17.86 s  phrase 1     baseline  energy 0.57
+    17.86 s -   30.58 s  phrase 2     hammer    energy 0.58
+    30.58 s -   43.30 s  phrase 3     baseline  energy 0.66
+    43.30 s -   56.01 s  phrase 4     hammer    energy 0.41
+    56.01 s -   68.73 s  phrase 5     baseline  energy 0.68
+    68.73 s -   81.45 s  phrase 6     hammer    energy 0.67
+    81.45 s -   94.16 s  phrase 7     baseline  energy 0.58
+    94.16 s -  106.88 s  phrase 8     hammer    energy 0.68
+   106.88 s -  119.60 s  phrase 9     baseline  energy 0.61
+   119.60 s -  127.15 s  phrase 10    orbit     energy 0.00
+  count: baseline 6, orbit 1, hammer 4
+```
+
+## Item 20: staff cues as leases (brief 41 item 20)
+
+- **The rule** (RaveLevel's header, `studio/club/client/RaveLevel.luau`). With every show family switch off, a staff
+  cue other than Music sends the rave to Normal, ClubRig's own show, as it always has. With any switch on, the cues
+  Off and Strobe no longer do: the level stays Club, Rave or Event by the track, the event mode and the LASER SWEEP,
+  and the cue is handed on as a lease (`RaveLevel.lease`). Reduce motion is Normal under every cue, switch or not.
+- **The switches.** `RaveNames.SHOW_SWITCHES` lists the family switches by their field names in `Kit.ClubLife.Show`
+  (Heads today). RaveRig reads them once at start (`RaveLevel.showOn`). A family that adds a switch adds its name
+  there.
+- **The table** (cue, reduce motion, switch → level, lease, what RaveRig asks):
+
+  | Cue | Reduce motion | Any switch on | Level | Lease | Asks |
+  |---|---|---|---|---|---|
+  | none or Music | off | either | by track | none | the loop (Club), all (Rave, Event) |
+  | Off | off | no | Normal | none | nothing |
+  | Off | off | yes | by track | Off | the loop alone, at every level |
+  | Strobe | off | no | Normal | none | nothing |
+  | Strobe | off | yes | by track | Strobe | the loop (Club), all (Rave, Event) |
+  | Hold or Scan | off | either | Normal | none | nothing |
+  | any | on | either | Normal | none | nothing |
+
+- **Off.** RaveRig asks the loop alone, so ClubRig keeps the lasers, dark under Off, with no beat flashes. RaveRig
+  writes the halo and the corona dark in their built colours (`RaveRigLoop.dark`), puts every head's and par's level at
+  0 on the bus while the core's aims go on, puffs no haze and hands the DJ front light back.
+- **Strobe.** The scope follows the level. ClubRig flashes the heads and the strobes at FlashMaxRate as its own
+  Strobe cue does: it reads the cue, and its flashes win over the bus's levels.
+- **Hold and Scan** have no writer today, so they keep Normal, unchanged.
+
+## Beat consumers (b4, item 20)
+
+The club's consumers take their timing from the show's shared beat (Show/Beat over Show/TrackData) and its semantic
+events (Show/Semantic) through `studio/club/client/ClubBeat.luau`: one Source per venue, on the server through
+ClubLifeDeps and on each client through `ClubBeatPlace.luau`. The switches are `Kit.ClubLife.ShowBeat` (also
+`Kit.ShowVenues.eclipse.Beat`), published as ReplicatedStorage.ClubLife's `ShowBeat*` attributes and read at each
+use. With a switch on but no Track for the playing key, its consumer warns once per track and runs the off path.
+Contract: `b4-consumers-contract.md`.
+
+- **Camera shake** (ClubShake, ShakeMath; `ShowBeatShake`). On: the pulse is `ShakeMath.gridBeat` over the seconds
+  since the last grid beat with BeatDecay's shape, the swell is the semantic stream's energy (`ClubBeat.state`), and
+  the jolt and the primary DJ's drop hands-up come on each peak event the follower crosses. Off: the Rig's Beat,
+  Swell and Drop from ClubRig.
+- **DJs** (DjGear and DjPlan over DjPlanGrid on the clients, ClubLifeMusic's djStart and djSteer on the server;
+  `ShowBeatDjs`). On: the idle chain and the crate dig take their bars from the track's beat map (`DjPlan.idleOn`,
+  `digOn`), and the loops play and steer on its beats (`DanceTempo.positionAt`, `steerAt`); the mix and the drop
+  actions stay on NextStart and the cue map. Off: Tempo_<key> from the cue map's first downbeat.
+- **Dancers** (ClubDance and DanceCrowd for the crowd and the hype DJs' dances, DanceBounce, the players' DancePlay;
+  `ShowBeatDancers`). On: DanceTempo's grid is the shared beat's downbeats (`positionAt`, `steerAt`, `dipAt` at the
+  Track's bpm); a client's grid is the cue map's until its spawned setup is ready. Off: Tempo_<key> from the cue
+  map's first cue.
+- **Club NPCs** (ClubLifeMusic's drop signal and B2B phrases; `ShowBeatNpcs`). On: the drop signal fires once per
+  peak event the server's follower crosses (`kind` drop, `peak` = `ClubBeat.isMajor`), and the B2B swaps and
+  handovers fall on the analysis's phrase starts (`ClubBeat.phrases`, `B2B.swapOn`, `trackHandoversOn`). Off:
+  CueClock over the cue map, and phrases of PhraseBeats from the drops and the track's tempo (`B2B.swapAt`,
+  `trackHandovers`). The track changes (DjOnAir, DjMixEnd) are CueClock's either way.
+
+**The follower's no-replay rule** (`ClubBeat.follow`, `follower:step`). Each event fires at most once, and only while
+no later than its MaxLate (`ShowBeat.MaxLate`). A first step, or a new track (another key, or the same key back by
+more than SeekJump), within SeekJump of the track's start fires the events from 0 to there, as CueClock fires a
+start's cues. Joined further in, a seek (more than SeekJump off where the last step and the server time since put
+it), or a nil track resets the follower and fires nothing, so nothing replays. Paused, nothing fires.

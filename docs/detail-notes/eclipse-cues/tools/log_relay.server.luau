@@ -1,12 +1,14 @@
 -- The loudness and band logger's relay (docs/ops/adding-music.md, "Log it"). Run in TestPlace2 during Play with
 -- execute_luau, datamodel Server, after recv.py is listening on this machine (register_songs.py starts it) and before
--- log_tracks.client.luau; TestPlace2's Rojo worktree must be at the commit with the tracks' Kit entries. HTTP requests
+-- log_tracks.client.luau; TestPlace2's Rojo worktree must be at the commit with the tracks' Kit entries
+-- (and ReplicatedStorage.DalbitClub.VenueLists). HTTP requests
 -- must be allowed in TestPlace2: the playtest that runs the band logger in TestPlace2 may set HttpService.HttpEnabled
 -- true for its run and must set it false before its report; nobody changes it anywhere else, and nothing loads code
 -- over HTTP (the relay only posts text to recv.py). It makes ReplicatedStorage.CueRelay, a RemoteEvent that carries:
 -- - for the client, from Kit (ServerStorage.DalbitBuild.Kit): the attributes Asset_<key> and Volume_<key> of every key
---   on every list of Kit.Sound.Playlists and Kit.Sound.Party, and Eclipse, the keys ECLIPSE plays (its playlist, then
---   its party list) joined by commas;
+--   on every list of Kit.Sound.Playlists and Kit.Sound.Party, and Listed, every show venue's tracks joined by commas
+--   (ReplicatedStorage.DalbitClub.VenueLists.keys over Kit.ShowVenues: ECLIPSE's playlist and party list first, then
+--   each other venue's club and hard sets, each key once);
 -- - from the client, (file name, text, batch number) batches, which it posts to recv.py with HttpService (the client
 --   can't) one at a time through a queue, never two requests in flight, the batch number in the SEQ_HEADER header. It
 --   passes the text through as it is, so it serves any row format the logger writes;
@@ -18,6 +20,9 @@ local PORT = 8791
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(game:GetService("ServerStorage"):WaitForChild("DalbitBuild"):WaitForChild("Kit"))
+local DalbitClub = ReplicatedStorage:WaitForChild("DalbitClub")
+local VenueLists = require(DalbitClub:WaitForChild("VenueLists"))
+local VenueNames = require(DalbitClub:WaitForChild("VenueNames"))
 
 -- A failed post (a busy Studio or listener: ConnectFail) is retried up to TRIES times, RETRY_GAP seconds times the
 -- attempt apart, so a batch is lost only when every try fails. The queue posts in arrival order, so a file's batches
@@ -26,7 +31,7 @@ local TRIES = 6
 local RETRY_GAP = 0.5
 local SEQ_HEADER = "X-Cue-Seq" -- the batch's number: recv.py starts the file afresh at batch 0
 local RELAY_NAME = "CueRelay"
-local ECLIPSE_ATTRIBUTE = "Eclipse"
+local LISTED_ATTRIBUTE = "Listed"
 local ASSET_PREFIX = "Asset_"
 local VOLUME_PREFIX = "Volume_"
 
@@ -62,9 +67,8 @@ for _, lists in { Kit.Sound.Playlists, Kit.Sound.Party } do
 		end
 	end
 end
-local eclipse, party = table.clone(Kit.Sound.Playlists.Eclipse), Kit.Sound.Party.Eclipse or {}
-table.move(party, 1, #party, #eclipse + 1, eclipse)
-relay:SetAttribute(ECLIPSE_ATTRIBUTE, table.concat(eclipse, ","))
+local listed = VenueLists.keys(Kit.ShowVenues, Kit.Sound.Playlists, Kit.Sound.Party, VenueNames.Default)
+relay:SetAttribute(LISTED_ATTRIBUTE, table.concat(listed, ","))
 
 -- the batches waiting to post, oldest first, and whether the worker thread is draining them
 type Job = { player: Player, name: string, body: string, seq: number }
