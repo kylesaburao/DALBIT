@@ -24,6 +24,7 @@ import seoul_stadium_checks as sc
 import seoul_stadium_dims as dims
 import seoul_stadium_entrances as ent
 import seoul_stadium_geom as geom
+import seoul_stadium_innerwall as iw
 
 Polygon = ent.Polygon
 Check = ent.Check
@@ -93,15 +94,15 @@ def _check_records(records: list[dict[str, Any]], tables: dict[str, Any]) -> lis
 def _check_paths(ctx: Any, o: ent.Out, spec_list: list[ent.Spec]) -> list[Check]:
     out = []
     top = ctx.z(dims.SLAB_TOP + ent.THRESHOLD_PROUD)
-    wall = [n for n in o.notes if n.model.startswith(ent.MODEL_INNER_WALL[:-4])]
+    wall = [n for n in o.notes if n.model.startswith(iw.MODEL_INNER_WALL[:-4])]
     for s in spec_list:
         head, wide = ctx.z(s.door_head), ctx.studs(s.clear) * 2
         band0, band1 = (ctx.studs(r) for r in _path_band(s))
         clear = _gap(_in_band(ctx, s.theta, o.notes, band0, band1, top, head, wide), -wide, wide)
         lo, hi = ctx.studs(s.t_lo), ctx.studs(s.t_hi)
         inside = [n.index for n in o.notes if _blocks(ctx, s, n, lo, hi, top, head)]
-        reach = ctx.studs(ent.CUT_REACH)
-        rw = ctx.studs(ent.wall_radius())
+        reach = ctx.studs(iw.CUT_REACH)
+        rw = ctx.studs(iw.wall_radius())
         cut = _gap(_in_band(ctx, s.theta, wall, rw - reach, rw + reach, top, head, wide), -wide, wide)
         out.append((clear >= ctx.studs(s.clear) - CHECK_EPS and len(inside) == 0 and cut >= hi - lo - CHECK_EPS,
                     "%s: door clear %.2f studs (at least %.2f), path walkable (%d parts in it: %s), inner wall cut "
@@ -123,7 +124,7 @@ def _path_band(s: ent.Spec) -> tuple[float, float]:
 def _blocks(ctx: Any, s: ent.Spec, n: ent.Note, lo: float, hi: float, z0: float, z1: float) -> bool:
     """The part stands in the opening's path (lo..hi across, glazing line in through the inner wall) below the head."""
     t0, t1, r0, r1, b0, b1 = _aabb(ctx, s.theta, n)
-    r_in = ctx.studs(ent.wall_radius() - ent.CUT_REACH)
+    r_in = ctx.studs(iw.wall_radius() - iw.CUT_REACH)
     r_out = ctx.studs(dims.GLAZING_R + dims.GLAZING_T / 2)
     return _overlaps(t0, t1, lo, hi) and _overlaps(r0, r1, r_in, r_out) and _overlaps(b0, b1, z0, z1)
 
@@ -135,7 +136,7 @@ def _check_wells(ctx: Any, o: ent.Out, openings: dict[str, list[Polygon]]) -> li
     wells = [p for key in (ent.OPEN_WELLS, ent.OPEN_ARRIVAL) for p in openings[key]]
     low = [n for n in o.notes if n.z0 < ctx.z(ent.DOOR_HEAD_HOUSE)]
     hits = [n.index for n in low
-            for p in (heads if n.model.startswith(ent.MODEL_INNER_WALL[:-4]) else wells)
+            for p in (heads if n.model.startswith(iw.MODEL_INNER_WALL[:-4]) else wells)
             if len(c := geom.clip_convex(n.foot, p)) >= geom.MIN_POLYGON_SIDES and geom.polygon_area(c) > CHECK_EPS]
     return [(len(hits) == 0, "the inner wall clear of the %d well heads, nothing else below the door head over a well "
              "(%d parts in one: %s)" % (len(heads), len(hits), hits[:MAX_LISTED]))]
@@ -144,7 +145,7 @@ def _check_wells(ctx: Any, o: ent.Out, openings: dict[str, list[Polygon]]) -> li
 def _check_lanes(ctx: Any, o: ent.Out, s: ent.Spec, openings: dict[str, list[Polygon]]) -> list[Check]:
     out = []
     top, head = ctx.z(dims.SLAB_TOP + ent.THRESHOLD_PROUD), ctx.z(s.door_head)
-    lobby0, lobby1 = ctx.studs(ent.wall_radius() - ent.CUT_REACH), ctx.studs(ent.R_OUT)
+    lobby0, lobby1 = ctx.studs(iw.wall_radius() - iw.CUT_REACH), ctx.studs(ent.R_OUT)
     for poly in ent._grown(ctx, openings[ent.OPEN_ARRIVAL]):
         w0, w1, r0, r1 = ent._extent(ctx, s.theta, poly)
         spans = [(t0, t1) for t0, t1, a0, a1, b0, b1 in (_aabb(ctx, s.theta, n) for n in o.notes)
@@ -163,7 +164,7 @@ def _check_well_lanes(ctx: Any, o: ent.Out, openings: dict[str, list[Polygon]]) 
     head (the well grown by the floor's head reach) than ROUTE_MIN_STUDS."""
     import seoul_stadium_floor as floor  # its head reach; loaded where it runs, as the entrances' checks are
 
-    wall = [n for n in o.notes if n.model.startswith(ent.MODEL_INNER_WALL[:-4]) and n.z0 < ctx.z(ent.DOOR_HEAD_HOUSE)]
+    wall = [n for n in o.notes if n.model.startswith(iw.MODEL_INNER_WALL[:-4]) and n.z0 < ctx.z(ent.DOOR_HEAD_HOUSE)]
     out = []
     for poly in openings[ent.OPEN_WELLS]:
         head = ent.grow(poly, floor.head_reach(ctx))
