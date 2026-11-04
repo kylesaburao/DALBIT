@@ -45,7 +45,9 @@ What it builds (house detail per answer 22; every size is a named constant below
 - Collecting beams: the archive member with top and bottom flange plates and paired web stiffeners.
 - Radial trusses: every chord, vertical and diagonal as its own part, with a pair of gusset plates where each vertical
   meets a chord.
-- Primary hangers, cross members, PA carriers and PA hangers: the archive members.
+- Ring hangers (Rig.Hangers: the archive's primary hangers and the house's, seoul_production_spines.ring_hangers):
+  one part each, in the structural finish (answer 139: bronze hangers). Cross members, PA carriers and PA hangers: the
+  archive members.
 - Rings: in the ring's own archive material, Segments straight box pieces whose centre-line ends are the shared
   corners of a regular polygon on the ring's mid radius, each band stopping short of the corners so neighbours' inner
   edges meet there without overlapping; a collar sleeve at every corner that encloses the joint; for a section at
@@ -100,7 +102,8 @@ MATERIAL_STRUCTURAL = "structural"
 RING_MATERIAL = "Material"  # a ring row's archive material, a key of the Finish table
 FINISH_LIT = "tower_white"  # the Tower white strips (answer 63); optional: without it the frame has no strips
 
-ID_SEP = "."          # an id is "<group>.<role>.<nnn>"
+ID_SEP = "."          # an id is "<group>.<role>.<nnn>", or a house id "house.<group>.<role>.<nnn>"
+HOUSE = "house"       # a house id's prefix
 PLACEMENT = "Frame"   # every part's PlacementGroup, the frame's model name
 
 
@@ -634,10 +637,12 @@ def envelope_contains(envelope, point, tol=0.0):
 
 # ---------------------------------------------------------------------------------------------------- writing
 def _meta(rs, source_id):
-    """The Meta row of an archive member: its group and role from its id."""
+    """The Meta row of a member: its group and role from its id (after the house prefix on a house id)."""
     parts = source_id.split(ID_SEP)
+    if len(parts) > 0 and parts[0] == HOUSE:
+        parts = parts[1:]
     if len(parts) < 3:
-        raise ValueError("seoul_production_rig: %r isn't a <group>.<role>.<nnn> id" % (source_id,))
+        raise ValueError("seoul_production_rig: %r isn't a [house.]<group>.<role>.<nnn> id" % (source_id,))
     return rs.meta(source_id, parts[0], parts[1], PLACEMENT)
 
 
@@ -740,7 +745,7 @@ def rows(rs, tables):
         beam = _beam(row)
         members[beam[0]] = chunks.write(CHUNK_BEAMS, beam[0], beam_parts(beam, structural))[0]
     low = _trusses(chunks, rig[RIG_TRUSSES], structural, members)
-    _plain(chunks, CHUNK_HANGERS, [_beam(r) for r in rig[RIG_HANGERS]], light, members)
+    _plain(chunks, CHUNK_HANGERS, [_beam(r) for r in rig[RIG_HANGERS]], structural, members)
     _rings(chunks, rig[RIG_RINGS], finish, report)
     _plain(chunks, CHUNK_CROSS, [_beam(r) for r in rig[RIG_CROSS]], structural, members)
     hangs = [_pa(r) for r in rig[RIG_PA]]

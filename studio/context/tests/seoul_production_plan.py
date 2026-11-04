@@ -25,6 +25,7 @@ import seoul_rows as sr  # noqa: E402
 from seoul_towers_values import TOWERS  # noqa: E402
 
 GENERATOR = HERE.parent / "seoul_plan.py"
+RT = runpy.run_path(str(HERE.parent / "seoul_production_rigtable.py"), run_name="notmain")  # the Rig table's module
 KEY = "Production"
 QUARTER = 90  # a head's mount yaw is a quarter turn past its azimuth (SeoulManifest's rule)
 # A part's corners read back from the rows may sit this far past an envelope's face: the rows hold PRECISION decimals
@@ -74,8 +75,8 @@ def test_tables(ctx, prod):
         expect(len(c["Fences"]) == 5, "compound %d: 5 fence panels" % c["Index"])
         expect(len(c["Cabinets"]) == 3, "compound %d: 3 cabinets" % c["Index"])
     rig = prod["Rig"]
-    for key, n in (("Footings", 6), ("Columns", 6), ("Beams", ARCHIVE_BEAMS - len(sp.DROPPED_BEAMS)), ("Trusses", 3),
-                   ("Hangers", 3), ("Rings", 3), ("CrossMembers", 36), ("Pa", 10)):
+    for key, n in (("Footings", 6), ("Columns", 6), ("Beams", ARCHIVE_BEAMS - len(RT["DROPPED_BEAMS"])),
+                   ("Trusses", 3), ("Hangers", 3 * 3), ("Rings", 3), ("CrossMembers", 36), ("Pa", 10)):
         expect(len(rig[key]) == n, "Rig.%s: %d (expected %d)" % (key, len(rig[key]), n))
     expect(len(prod["Sensors"]) == 12, "12 sensors")
     expect(len(prod["Monitors"]) == 24, "24 monitors")
@@ -126,6 +127,17 @@ def test_strips(prod):
            "the LED white finish under the strips' key")
 
 
+def test_spines(ctx, prod):
+    """spine_lines(ctx): one spine per truss, each truss's inner end where the archive put it, the production ring's
+    hangers keeping the archive primary hangers' ids, and the other rings' hangers house ids."""
+    lines = sp.spine_lines(ctx)
+    expect(len(lines) == len(prod["Rig"]["Trusses"]) == 3, "a spine per radial truss")
+    archive = {o["id"] for o in ctx.role(sp.Role.PRIMARY_HANGER)}
+    ids = [h["Id"] for h in prod["Rig"]["Hangers"]]
+    expect(archive <= set(ids) and len(set(ids)) == len(ids), "the archive primary hangers among the ring hangers")
+    expect(all(i in archive or i.startswith(RT["HANGER_ID"].split("%")[0]) for i in ids), "the rest are house ids")
+
+
 def test_envelopes(ctx, prod):
     """rig_envelopes(ctx): the built Rig table's envelopes, changing nothing in the table; every part built for a
     footing, column, collecting beam or truss member (read back from the rows, seoul_rows.corners) inside one of its
@@ -133,12 +145,12 @@ def test_envelopes(ctx, prod):
     before = copy.deepcopy(prod)
     boxes = sp.rig_envelopes(ctx)
     expect(prod == before, "rig_envelopes leaves the Production table as built")
-    plain = [{k: v for k, v in e.items() if k != sp.EXPOSED_KEY} for e in boxes]
+    plain = [{k: v for k, v in e.items() if k != RT["EXPOSED_KEY"]} for e in boxes]
     expect(plain == rig.envelopes(prod["Rig"]), "rig_envelopes(ctx) gives the built Rig table's envelopes")
-    marked = {e["Id"]: e[sp.EXPOSED_KEY] for e in boxes if sp.EXPOSED_KEY in e}
-    every = all(e.get(sp.EXPOSED_KEY) == sp.EXPOSED[e["Id"]] for e in boxes if e["Id"] in sp.EXPOSED)
-    expect(marked == sp.EXPOSED and every, "Exposed on every envelope of the exposed members, absent elsewhere")
-    expect(set(sp.EXPOSED.values()) <= {row[0] for row in TOWERS},
+    marked = {e["Id"]: e[RT["EXPOSED_KEY"]] for e in boxes if RT["EXPOSED_KEY"] in e}
+    every = all(e.get(RT["EXPOSED_KEY"]) == RT["EXPOSED"][e["Id"]] for e in boxes if e["Id"] in RT["EXPOSED"])
+    expect(marked == RT["EXPOSED"] and every, "Exposed on every envelope of the exposed members, absent elsewhere")
+    expect(set(RT["EXPOSED"].values()) <= {row[0] for row in TOWERS},
            "the exposed members' tower keys are s4's (seoul_towers_values.TOWERS)")
     r = prod["Rig"]
     expect(len(boxes) == len(r["Footings"]) + 2 * len(r["Columns"]) + len(r["Beams"]) + len(r["Trusses"]),
@@ -236,6 +248,7 @@ def main():
     test_entrances()
     test_tables(ctx, tables[KEY])
     test_envelopes(ctx, tables[KEY])
+    test_spines(ctx, tables[KEY])
     test_client(clients[KEY])
     print("DONE seoul_production: %d failed" % len(FAILS))
     return 1 if FAILS else 0
