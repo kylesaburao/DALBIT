@@ -13,7 +13,7 @@ API
           ENV_SPINE       each spine along its centre line (spines[i] a SpineLine: from its spring, on the tower's face
                           or SKY GATE's beam, to the stage's centre), from the centre less h / 2 to the centre plus
                           h / 2 or the skin's top over S, whichever is higher; within SPRING_ZONE of the spring a run
-                          rises at most RUN_RISE along its centre, so the boxes follow the spine's curve off the
+                          rises at most dims.RUN_RISE along its centre, so the boxes follow the spine's curve off the
                           tower; beyond it, runs of at most dims.ENVELOPE_SEG
           ENV_MOUTH       each mouth's edge beam and its light line, inside the mouth's edge line (its outer face on
                           it), in runs of at most ENVELOPE_SEG
@@ -45,8 +45,6 @@ E_ID, E_ROLE, E_C, E_S, E_YAW = "Id", "Role", "C", "S", "Yaw"   # seoul_producti
 TILE_SAMPLES = 6          # samples a side across a shell tile
 JOINT_TOL = house.kit_detail("JOINT_TOL")   # a box may lie on a shoe's face within this (Kit.Detail)
 SPRING_ZONE = dims.ENVELOPE_SEG   # the plan length from a spine's spring over which its runs follow its rise
-RUN_RISE = 0.5            # studs: a spine run inside SPRING_ZONE rises at most this much along its centre
-RUN_STEP = 0.25           # studs: the spine's centre line is sampled this often (plan) inside SPRING_ZONE
 
 Station = tuple[float, float, float, float]   # (x, y, underside z, top z) along a member's line
 
@@ -115,13 +113,13 @@ def _densify(points: Sequence[Sequence[float]], step: float) -> list[tuple[float
 
 def _runs(stations: Sequence[Station], near: float) -> list[list[Station]]:
     """The stations cut into runs no longer than ENVELOPE_SEG (each run shares its ends with its neighbours); a run
-    starting within near (plan) of the first station also closes before its centre rises more than RUN_RISE."""
+    starting within near (plan) of the first station also closes before its centre rises more than dims.RUN_RISE."""
     o = stations[0]
     runs, run, length = [], [o], 0.0
     for a, b in zip(stations, stations[1:]):
         step = math.dist(a[:2], b[:2])
         mid = [(s[2] + s[3]) / 2 for s in run + [b]]
-        steep = math.dist(run[0][:2], o[:2]) < near and max(mid) - min(mid) > RUN_RISE
+        steep = math.dist(run[0][:2], o[:2]) < near and max(mid) - min(mid) > dims.RUN_RISE
         if (length + step > dims.ENVELOPE_SEG or steep) and len(run) > 1:
             runs.append(run)
             run, length = [a], 0.0
@@ -177,12 +175,12 @@ def _on_shell(shell: geom.Shell, line: Sequence[geom.Point2], depth: float) -> l
 
 
 def _spine_stations(shell: geom.Shell, sp: SpineLine) -> list[Station]:
-    """The spine's centre line, sampled every RUN_STEP inside SPRING_ZONE and every half ENVELOPE_SEG beyond, each
+    """The spine's centre line, sampled every dims.RUN_STEP inside SPRING_ZONE and every half ENVELOPE_SEG beyond, each
     point from its underside to its top or the skin's top over S (inside the outline), whichever is higher."""
     o = sp.points[0]
     near = [o] + [p for p in sp.points[1:] if math.dist(p[:2], o[:2]) <= SPRING_ZONE]
     far = [p for p in sp.points[1:] if math.dist(p[:2], o[:2]) > SPRING_ZONE]
-    pts = _densify(near, RUN_STEP)
+    pts = _densify(near, dims.RUN_STEP)
     if len(far) > 0:
         pts += _densify([pts[-1]] + far, dims.ENVELOPE_SEG / 2)[1:]
     out = []

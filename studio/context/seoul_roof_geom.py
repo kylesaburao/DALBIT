@@ -656,7 +656,9 @@ def _clip(bounds: Sequence[_Bound], o: Point2, d: Point2) -> Optional[tuple[Poin
 
 
 def pencil(shell: Shell, lobe: int, tower: int, d_alpha: float, bounds: Sequence[_Bound]) -> list[Line]:
-    """The family of lobe `lobe` fanning from tower `tower` (the lobe's first or next tower), d_alpha apart."""
+    """The family of lobe `lobe` fanning from tower `tower` (the lobe's first or next tower), d_alpha apart: every ray
+    from the focus whose first stretch inside the lobe enters by the tower's own edge or, past it, by the mouth (so
+    the family reaches the mouth's crown, answer 121); the fan ends at the first ray entering otherwise."""
     o = focus(shell, tower)
     inward = shell.seats[tower].spine_angle + math.pi
     sign = -1.0 if tower == lobe else 1.0   # the lobe lies counter-clockwise of its first spine, clockwise of the next
@@ -664,7 +666,7 @@ def pencil(shell: Shell, lobe: int, tower: int, d_alpha: float, bounds: Sequence
     for k in range(1, shell.params.fan_max + 1):
         a = inward + sign * k * d_alpha
         got = _clip(bounds, o, (math.cos(a), math.sin(a)))
-        if got is None or got[2].kind != TOWER_KIND or got[2].key != tower:
+        if got is None or (got[2].kind, got[2].key) not in ((TOWER_KIND, tower), (MOUTH_KIND, lobe)):
             break
         p, q, b0, b1 = got
         out.append(Line(lobe, tower, k, p, q, (b0.kind, b0.key), (b1.kind, b1.key)))

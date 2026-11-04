@@ -11,23 +11,27 @@ What it builds (plan studs, z above the street; every size from seoul_roof_dims,
   the rib turns, both ends draw back by the inner corner's depth times the tangent of half the turn, so their inner
   corners meet and nothing overlaps.
 - Crossings: the lobe's first family (FIRST, fanning from the lobe's first tower) runs through; a second family rib
-  stops wherever its section meets a first family rib's (at a crossing, or where the two only come close), at that
-  rib's side faces (its pieces' side planes), each piece ending where its first corner meets the face. An oak wedge
-  fills the triangle between a piece's square end and the face it meets, unless it meets it under FILL_MIN_DEG.
+  stops wherever its section meets a first family rib's (at a crossing, or where the two only come close), on that
+  rib's built pieces and fills: each piece ends where its first corner lands on one (on a piece's side, or its end in
+  a station's reveal), or on any member its section meets first. An oak wedge fills the gap
+  between a piece's square end and what it meets, at whatever angle: its leg across the end's lagging side (a rib met
+  aslant in plan), or up its depth (a rib pitched against a plumb face).
 - Nodes: under each crossing inside both ribs' runs a dark bronze steel plate (dims.NODE_W square, dims.NODE_T thick,
   square to S's normal there, along the first family's rib), its top COPLANAR_SET under the lowest rib underside over
   its corners, dims.NODE_BOLTS brass bolt caps on its underside at its corners (centres one cap's diameter in from its
   sides), and the two ribs' through-tenon ends (oak, NODE_TENON_SHARE of the rib's width square) standing
   dims.TENON_PROUD proud of its underside: the first family's NODE_TENON_AT of the plate's side back along its rib, the
   second's as far forward along its own.
-- Boundary ends: a rib ends flush on the inner face of the member it meets (its first corner on it, the wedge filling
-  to the face), never into it (the spines' and edges' rule, b1 2026-11-03: no part crosses into their oak), so the
+- Boundary ends: a rib ends flush on the inner face of the member it meets (its first corner on the member's stand-in,
+  the wedge filling to the face), never into it (the spines' and edges' rule, b1 2026-11-03: no part crosses into their oak), so the
   through-tenon ends show only at the nodes. A rib whose section reaches into a spine it runs beside ends at that
   spine's face; every end stays dims.HUB_CLEAR off the root (the plane square to the root's ray, tangent to it).
-- Conflicts (the resolve pass over the parts' volumes and faces, the members' stand-ins included): a node whose plate
-  would meet a member or another part is left out (its ribs still cut at the crossing); a fill that would meet another
-  part or lie in one plane with one is left out; failing those, the shorter of two meeting rib pieces. Each is counted
-  and printed (WARN).
+- Conflicts (the resolve pass, seoul_roof_ribs_resolve, over the parts' volumes and faces, the members' stand-ins
+  included): a node whose plate would meet a member or another part is left out (its ribs still cut at the crossing);
+  a fill that would meet another part or lie in one plane with one is shortened clear (its tip drawn back toward its
+  rib's end), left out only when even COPLANAR_SET long it meets; failing those, the shorter of two meeting rib pieces
+  is shortened from its end toward the other until that end lands on it (not at a station), else left out. Each is
+  counted and printed (WARN).
 The members' faces come from the shell and dims alone (members are plumb, as RowWriter.member builds them): a spine is
   its section's w wide about tower i's spine line (the ray at its spine angle from the root); a mouth's edge beam lies
   dims.EDGE_W inside its edge line (Shell.mouth at dims.EDGE_SAMPLES, chord by chord); a tower edge member
@@ -66,7 +70,7 @@ import seoul_rows as rows
 import seoul_stadium_checks as sc
 from seoul_roof_ribs_layout import (
     C_PLATE, C_RIB, COPLANAR_SET, END_CORNERS, END_TOP, GROUP, INFO, JOINT_TOL, MODEL_LATTICE, N_NO_FILL, N_NO_NODE,
-    N_NO_PIECE, N_NO_STOP, N_SHORT, N_UNRESOLVED, NORMAL_DOT, PEN_TOL, PENDING, TOP_CORNERS, WARN, X_AXIS, Y_AXIS,
+    N_NO_PIECE, N_NO_STOP, N_OFF_SOLID, N_SHORT, N_UNRESOLVED, NORMAL_DOT, PEN_TOL, PENDING, TOP_CORNERS, WARN, X_AXIS, Y_AXIS,
     Lattice, Members, Vec, angles, lattice, part_row, sizes)
 
 Check = tuple[bool, str]
@@ -147,7 +151,8 @@ def _counts_line(counts: dict[str, int]) -> str:
 
 
 def _left_out(counts: dict[str, int]) -> int:
-    return sum(counts[k] for k in (N_NO_NODE, N_NO_FILL, N_SHORT, N_UNRESOLVED, N_NO_STOP, N_NO_PIECE))
+    return sum(counts[k] for k in (N_NO_NODE, N_NO_FILL, N_SHORT, N_UNRESOLVED, N_NO_STOP, N_NO_PIECE,
+                                   N_OFF_SOLID))
 
 
 def sections(curves: Sequence[dict[str, Any]]) -> list[tuple[float, float]]:
@@ -345,7 +350,7 @@ def checks(ctx: Any, tables: Any, shell: geom.Shell, dims: Any) -> list[Check]:
     b = Built(tables, span[0], span[1])
     sz = sizes(dims)
     spines = sections(roof.spine_curves_of(roof.inputs(ctx)))
-    members = [part_row(m) for m in Members(shell, dims, spines).boxes(sz)]
+    members = [part_row(m) for m in Members(shell, dims, spines).boxes()]
     solids = [rows.corners(r) for r in members] + b.corners
     lines, ends = _stations(b, shell, sz.w * STATION_REACH_SHARE)
     lines += _ends(b, ends, solids, shell, dims.HUB_CLEAR + sz.w / 2 + sz.h + JOINT_TOL)
