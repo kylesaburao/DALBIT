@@ -10,6 +10,19 @@ user asks the director to stop, or before the session ends or compacts.
 
 None set. Ask the user.
 
+## Live state (2026-11-03, stadium session: the director absorbs brief 42): read this first
+
+- **Scope:** the stadium work, brief 42 (`docs/prompts/42-seoul-2100.md`, answers to 112), from `docs/D2-HANDOFF.md`
+  "Next" and the area files `docs/builders/s1.md` to `s5.md` (the user: "Resume on the stadium work"). Brief 41's
+  leftovers (rave.sh, item 20, Haze/Blasts) are out of scope unless the user asks.
+- **Rojo (all connected by the user):** 34872 MOONLIGHT main + auto-pull (rewrites BuildVersion.txt on HEAD change);
+  34874 TestPlace at 839634a7; 34873 TestPlace2 at 0245cedc; 34875 TestPlace3 at ffcb5ace. TestPlace4 to 8 are closed.
+- **Fast-forward targets (checked 2026-11-03):** TestPlace takes main and seoul-s3-main ead077e5 (so any candidate
+  that merges main); TestPlace2 only candidates that merge b3-42-tp2 9ba186e4; TestPlace3 takes s4-v2t3 58ec4dce.
+- **Builders (the user's split, "By place fit"):** b1 (TestPlace) the stadium shell and production (s2, s3); b2
+  (TestPlace2) the plan core, Site, district and below the street (s1, s5); b3 (TestPlace3) the towers (s4). Each
+  keeps its state in its areas' `s<n>.md` files, not `b<n>.md` (those hold brief 41's club state).
+
 ## Live state (2026-11-03, brief 41 session, before the second compaction): read this first
 
 - **Scope:** brief 41 (`docs/prompts/41-show-control.md`, answers 1 to 25, items 1 to 21): every head scene (16),
