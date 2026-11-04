@@ -33,6 +33,9 @@ LiftNames.Module = table.freeze({
 	Rumble = "Rumble",
 	Build = "DalbitBuild",
 	Kit = "Kit",
+	-- the context folder in ServerStorage and its Seoul plan, which the server reads for the Seoul banks (SeoulBanks)
+	Context = "DalbitContext",
+	SeoulPlan = "SeoulPlan",
 	Player = "DalbitPlayer",
 	HudText = "HudText",
 	HudChips = "HudChips",
@@ -95,6 +98,7 @@ LiftNames.Class = table.freeze({
 	TextButton = "TextButton",
 	SurfaceGui = "SurfaceGui",
 	ProximityPrompt = "ProximityPrompt",
+	ModuleScript = "ModuleScript",
 })
 
 LiftNames.Attr = table.freeze({
@@ -132,6 +136,8 @@ LiftNames.Attr = table.freeze({
 
 LiftNames.Config = table.freeze({
 	Floors = "Floors",
+	Towers = "Towers", -- the tower banks' names (LiftConfig), each with its Tower_<bank> floor list
+	GroundN = "GroundN", -- the street's counter number (LiftRead.counter)
 	LeafTag = "LeafTag",
 	DisplayTag = "DisplayTag",
 	CallTag = "CallTag",
@@ -181,6 +187,7 @@ LiftNames.Config = table.freeze({
 
 local C = LiftNames.Config
 LiftNames.Published = table.freeze({
+	C.GroundN,
 	C.LeafTag,
 	C.DisplayTag,
 	C.CallTag,
@@ -200,6 +207,8 @@ LiftNames.Prefix = table.freeze({
 	Number = "N_", -- Config's floor counter numbers, N_<key>
 	Ko = "Ko_", -- and its names
 	En = "En_",
+	Figure = "Fig_", -- a tower floor's figure, Fig_<key> (its label; Moonlight's floors show their keys)
+	Tower = "Tower_", -- a tower bank's live floor keys, Tower_<bank>
 	Landing = "Landing_", -- a landing's model, Landing_<floor>
 	Prompt = "Prompt_", -- a call panel's prompt attachment, Prompt_<way>
 	Row = "Row_", -- a directory board's row, Row_<key>
