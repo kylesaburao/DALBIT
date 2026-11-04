@@ -13,6 +13,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_clear import OTHER_SOLIDS, axis_entry, blocks, clear, l12_reserve, towers_clear  # noqa: E402
+from seoul_below_stair import KEY_HEAD  # noqa: E402
 from seoul_below_base import (  # noqa: E402
     AISLE, BOH, BRANCH_LEGS, CHOICES, DOOR_H, DOOR_OFF, GALLERY_ROUTES, GRID, GUARD_T, HEAD_MARGIN, JUNCTIONS,
     L12_STAIRS, LEAD_IN, LEG1, LEG1_MAX, LIFT_IDS, LIFT_VALUES, PIT_SIDES, PRIMARY, RING_SIGNS, ROOMS, SPIRAL_PER_SIDE,
@@ -173,9 +174,10 @@ def spiral(L, sc, core, Hs):
                                 z=O["deck_top"], limit="stage"))
     L.heads.append(dict(name="Stage lift deck footprint", owner="s2", poly=rect_poly(lift["c"], 0, *core),
                         z=O["deck_top"], limit="stage"))
+    # no well: the spiral arrives through s2's deck, whose underside is its head (seoul_below_stair's KEY_HEAD)
     L.stairs.append(dict(name="Stage spiral", kind="spiral", level="L1", flights=flights, landings=landings,
                          well=None, core=dict(c=sc, yaw=0.0, w=core[0], d=core[1]),
-                         width=min(f["width"] for f in flights), cls="aisle"))
+                         width=min(f["width"] for f in flights), cls="aisle", **{KEY_HEAD: O["deck_under"]}))
     L.solids.append(("stage spiral", rect_poly(sc, 0, 2 * Hs, 2 * Hs), H["L1"], O["deck_top"], "spiral"))
     stage_lift(L, core, door_yaw)
 
