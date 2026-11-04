@@ -24,7 +24,10 @@ None set. Ask the user.
   keeps its state in its areas' `s<n>.md` files, not `b<n>.md` (those hold brief 41's club state).
   b4 (TestPlace4, 34876, checkout 32861523, opened by the user to expedite) the tower interiors (lobbies, terraces,
   sky floors, SKY GATE's pod), split from b3 (the user, "Tower interiors"); its file `docs/builders/s4-interiors.md`.
-  Ids: b1 `af640a058bb8a04fc`, b2 `acc9b9b0c7494ffcd`, b3 `a8ff11387de4efb4a`, b4 `ab3cbf600c30c0c31`. First tasks: b1 reruns seoul-s3-main's
+  Ids: b1 `af640a058bb8a04fc`, b2 `acc9b9b0c7494ffcd`, b3 `a8ff11387de4efb4a`, b4 `ab3cbf600c30c0c31`, b5 `aebb8235dbeadfc49`.
+  b5 (TestPlace5, 34877, checkout 81f6bd4a, fast-forwards to seoul/site2/s5-v2; opened by the user) takes s1 (plan
+  core, Site, district roads, the `seoul` branch) from b2, which keeps s5 (the user, "Core, site and roads").
+  Answers this session: 113 to 117. b3's trial 3 built in TestPlace3, captures shown to the user. First tasks: b1 reruns seoul-s3-main's
   suite and merges it, then seoul-s2-joint; b2 clears SeoulPlanBelow.luau's 31 diagnostics; b3 does answer 112's slide
   and trial 3 in TestPlace3 with the capture set.
 - **Saturation (the user, 2026-11-03):** "Expedite with as many subagents in builders as possible. Maintain the queue
