@@ -18,7 +18,9 @@ API
     yard_stair(L) -> None        the stair, its passage room (L.dock["passage"]), the joins and the head, into L
     yard_checks(L) -> [(passed, message)]
     plan(ramp, hall_clear_v, apron_z, street_z, rwt) -> dict or None   the stair's figures in the ramp's frame (pure)
-    YARD_SIDE, PASSAGE, PASSAGE_KIND, HEAD_DOOR (a head's door face); the passage is L.dock[DOCK_PASSAGE] (the kit's key)
+    door_face(yaw) -> str        the plan face letter (E, N, W, S) whose outward heading is nearest a plan yaw
+    YARD_SIDE, PASSAGE, PASSAGE_KIND, HEAD_DOOR, HEAD_DOOR_FROM, HEAD_DOOR_TO, HEAD_DOOR_LINE, NO_DOOR (a head's door
+    fields); the passage is L.dock[DOCK_PASSAGE] (the kit's key)
 
 The suite: python3 studio/context/tests/seoul_below_yard_test.py
 """
@@ -37,6 +39,11 @@ YARD_SIDE = -1             # the ramp's right seen from its head (its frame's -v
 PASSAGE = "Yard stair passage"
 PASSAGE_KIND = "passage"
 HEAD_DOOR = "door"         # a head's door face (E, N, W or S), plate_openings' field s1's site reads
+HEAD_DOOR_FROM, HEAD_DOOR_TO = "door_from", "door_to"   # the door's span along that face's edge, absolute plan studs
+                           # (plan y on a W or E edge, x on an N or S edge), door_from < door_to: plate_openings' and
+                           # the Heads records' fields s1's site centres its door on
+HEAD_DOOR_LINE = "door_line"   # a layout head's door span (two local points on its door edge), exported as the above
+NO_DOOR = ""               # the door face of a head with none (its span 0 to 0): one record shape in the Luau
 HEAD_OWNER, HEAD_LIMIT = "s1", "plaza"
 CASING_W = HOUSE["CASING_W"]
 CORE_WALL = HOUSE["CORE_WALL"]   # the stair well's wall (the stair module's)
@@ -93,7 +100,7 @@ def _rect(a, yaw, u0, u1, v0, v1):
     return rect_poly(at(a, yaw, (u0 + u1) / 2, (v0 + v1) / 2), yaw, u1 - u0, v1 - v0)
 
 
-def _door_face(yaw):
+def door_face(yaw):
     """The plan face letter (E, N, W, S) whose outward heading is nearest the local yaw (the Exporter turns it)."""
     return min(FACES, key=lambda f: abs((f[1] - yaw + 180.0) % 360.0 - 180.0))[0]
 
@@ -128,8 +135,11 @@ def yard_stair(L):
     _passage(L, a, yaw, p, vc, width, hall)
     h0, h1 = p["head"]
     wv0, wv1 = _walled(p, L.RWT)
+    # its door on the head's edge the stair arrives at (the last riser's line), across the stair's width
+    line = (at(a, yaw, h0, p["v0"]), at(a, yaw, h0, p["v1"]))
     L.heads.append(dict(name=YARD_STAIR, owner=HEAD_OWNER, poly=_rect(a, yaw, h0, h1, wv0, wv1), z=z1,
-                        limit=HEAD_LIMIT, walls_in=True, **{HEAD_DOOR: _door_face(L.ctx.yaw(yaw + 180.0))}))
+                        limit=HEAD_LIMIT, walls_in=True,
+                        **{HEAD_DOOR: door_face(L.ctx.yaw(yaw + 180.0)), HEAD_DOOR_LINE: line}))
 
 
 def _walled(p, rwt):
