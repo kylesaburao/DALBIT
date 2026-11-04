@@ -64,10 +64,11 @@ order, so Luau and Python count alike:
   zb; height = personH[1] + (personH[2] - personH[1]) * mix(seed, n + 1) / hashMod. So no person meets a mullion
   or a facet edge (checks: check_people). Panels and people go in the tower's model with the context's
   names (context_plan CITY panel, person), so the city's lights client finds them; a panel and its people share
-  their bottom (within [keyStep], CITY key_step). No other part of the towers takes those names or any of
-  [reservedNames] (CITY features, which CityLights switches too).
-- Windows (a tower's optional windows = [{facets = {k, ...}, z0, z1}], facets 1-based; seoul_towers_collar's, where a
-  rig member passes the facade: the rule leaves each window's facets between z0 and z1 to the section's rows). A
+  their bottom (within [keyStep], CITY key_step). No other part of the towers takes those names (but a window's
+  fill: Windows below) or any of [reservedNames] (CITY features, which CityLights switches too).
+- Windows (a tower's optional windows = [{facets = {k, ...}, z0, z1}], facets 1-based; seoul_towers_facade_recess's,
+  where the glass steps in behind the rig: the rule leaves each window's facets between z0 and z1 to the section's
+  rows, which may take the panel and person names there). A
   window holds facet k when k is in its facets; a vertex k is inside a window that holds both facets k - 1 and k. On
   a facet a window holds, the glass's cut levels also take that window's z0 and z1 (strictly between z0 and zHi) and
   a piece with window.z0 <= za and zb <= window.z1 gets no glass. A member (a facet edge at a vertex inside a window,
