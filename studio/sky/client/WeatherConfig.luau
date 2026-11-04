@@ -7,7 +7,8 @@
 --   WeatherConfig.Storm       -- the storm: its cue, how often, the heavier rain, the flash plan and the bolts
 --   WeatherConfig.Flash       -- the sky's flash: its envelope and what a full flash changes
 --   WeatherConfig.Mist        -- the misty dawn: its window, by the sky's keys, and what full fog changes
---   WeatherConfig.Street      -- the rain at the street: where the street begins, its drops and splashes
+--   WeatherConfig.Street      -- the rain at the street: where the street begins, its drops and splashes, and the
+--                             -- fade at the Seoul roof's dry zone
 -- ModuleScript at ReplicatedStorage.DalbitSky.WeatherConfig. Mirror of studio/sky/client/WeatherConfig.luau in the
 -- project folder.
 local WeatherConfig = {}
@@ -78,6 +79,8 @@ WeatherConfig.Street = table.freeze({
 	splashSize = table.freeze({ min = 0.3, max = 0.7 }), -- studs, grown to by the end of its life
 	splashSpeed = 2, -- studs/s up
 	splashLift = 0.1, -- studs above the ground the splashes start
+	dryFade = 8, -- studs past the edge of the Seoul roof's dry zone (DryZone) over which the rain fades back in
+	sharedWait = 10, -- seconds StreetRain waits for ReplicatedStorage.DalbitShared before it rains everywhere
 })
 
 return table.freeze(WeatherConfig)
