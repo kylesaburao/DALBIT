@@ -21,9 +21,10 @@
 --   rest: every part back where built, every light and beam off, every laser end at its built place;
 --   VenueRigSession over a fake show handle: the frame's input from the stadium's placed music player (track,
 --     TimePosition, TimeLength, a seek as a jump at the venue's Rave.NominalBeat), the comfort record from the player's
---     reduce motion and the venue's Show.Flash.MaxRate, the heads lit; the VenueShows entry set and cleared; no music
---     rests the rig dark with one warning; stop disconnects everything and rests the rig; no show handle is idle,
---     warned.
+--     reduce motion and the venue's Show.Flash.MaxRate, the heads lit; the heads' BASELINE levels on the venue's bus
+--     (VenueHeadLevels: every head at the cones' Glow under reduce motion); the VenueShows entry set and cleared; no
+--     music rests the rig dark and clears the bus's heads, with one warning; stop disconnects everything, rests the rig
+--     and clears the bus's heads; no show handle is idle, warned.
 -- The live path also needs Kit's switch-on (hanmadang's Show.Heads and Rave), a separate commit: the session's venue
 -- here is hanmadang's entry with ECLIPSE's Show and Rave, as answer 143 switches it on.
 -- Run from the repo root:
@@ -46,6 +47,11 @@ local VenueNames = require("../client/VenueNames")
 local VenueShow = require("../client/VenueShow")
 local VenueShows = require("../client/VenueShows")
 local VenueStep = require("../client/VenueStep")
+local ClubRave = require("../client/ClubRave")
+local ClubWarn = require("../client/ClubWarn")
+local RaveBuses = require("../client/RaveBuses")
+local RaveShow = require("../client/RaveShow")
+local VenueHeadLevels = require("../client/VenueHeadLevels")
 local RoomNames = require("../client/Show/RoomNames")
 local RoomTypes = require("../client/Show/RoomTypes")
 local ShowTypes = require("../client/Show/ShowTypes")
@@ -564,6 +570,21 @@ local Session: any = {
 }
 modules.RaveRigSession = Session
 modules.RaveRigVenue = {}
+modules.ClubRave = ClubRave
+modules.ClubWarn = ClubWarn
+modules.RaveShow = RaveShow
+modules.VenueHeadLevels = VenueHeadLevels
+local bus = RaveBuses.new()
+local GLOW: number = assert(ClubRave.params(Kit.ClubLife.Client)).cones.Glow
+-- whether every manifest head's bus level is level (nil: none on the bus)
+local function busAt(level: number?): boolean
+	for n = 1, #manifest.fixtures do
+		if bus.heads[n] ~= level then
+			return false
+		end
+	end
+	return true
+end
 local VenueRigSession = Mock.load(sessionSrc, "VenueRigSession", modules)
 local venue: any = table.clone(Kit.ShowVenues.hanmadang)
 venue.Show, venue.Rave = Kit.ClubLife.Show, Kit.ClubLife.Rave
@@ -574,6 +595,7 @@ local idle = VenueRigSession.start({
 	venueId = venue.Id,
 	venue = venue,
 	show = nil,
+	bus = bus,
 	track = SoundNames.Attr.Track,
 	warn = record,
 })
@@ -585,6 +607,7 @@ local s = VenueRigSession.start({
 	venueId = venue.Id,
 	venue = venue,
 	show = handle,
+	bus = bus,
 	track = SoundNames.Attr.Track,
 	warn = record,
 })
@@ -601,6 +624,7 @@ check(
 	"the comfort record is the player's and the venue's"
 )
 check(spotOf(lens1).Enabled == true, "the session lights the heads from the session frame")
+check(busAt(GLOW), "under reduce motion every head's BASELINE level on the bus is the cones' Glow")
 music.TimePosition = 11
 render:Fire(1)
 check(inputs[#inputs].jumped == false, "a frame along the run is no jump")
@@ -615,6 +639,7 @@ render:Fire(1 / 60)
 render:Fire(1 / 60)
 check(#inputs == steps, "no music steps no session")
 check(spotOf(lens1).Enabled == false and allAtBuilt(), "no music rests the rig dark")
+check(next(bus.heads) == nil, "no music clears the bus's heads")
 check(#Mock.warnings == 1, `no music warns once ({#Mock.warnings})`)
 tagAdded:Fire(music)
 render:Fire(1)
@@ -626,6 +651,7 @@ check(live(render) == 0 and live(tagAdded) == 0 and live(tagRemoved) == 0, "stop
 check(live(added) == 0 and live(removing) == 0, "stop disconnects the rig's signals")
 check(VenueShows.of(venue.Id) == nil and stopped == 1, "stop clears the VenueShows entry and stops the warm-up")
 check(allAtBuilt() and spotOf(lens1).Enabled == false, "stop rests the rig as built")
+check(next(bus.heads) == nil and next(bus.headWhite) == nil, "stop clears the bus's heads")
 
 if failures > 0 then
 	error(`{failures} check(s) failed`)
