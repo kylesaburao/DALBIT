@@ -2,16 +2,18 @@
 """The stadium's site at street level (brief 42 answers 9, 12, 20, 21, 22 and 39 item 5): the ring plaza round the
 drum, the entry plaza on the arrival axis, the twelve exits' paving, the ring of trees, lamps and benches, the planted
 grounds out to the plate's edge with their paths, the loading yard and the two service entrance heads. A pure module
-(no Roblox): s1's seoul_site.section calls tables() and checks() with the district-facing values.
+(no Roblox): s1's seoul_site.section calls generate() with the district-facing values, and seoul_site.checks runs
+seoul_landscape_checks.run (reached through this module's namespace) on what it generated.
 
 API
-    tables(ctx, district) -> dict     the Site's tables: the encoded part rows (docs/detail-notes/seoul/rows.md, written
-                                      through ctx.rows()), plus Pieces, PieceKinds and Lowest
-    checks(ctx, tables, district) -> list of (passed, message)   (seoul_landscape_checks)
-    stand_in(ctx) -> dict             the stand-in district values (until the district side's real ones arrive), the
-                                      towers' footprints from ctx
-    python3 studio/context/seoul_landscape.py    runs both on the stand-in and prints PASS/FAIL lines, the counts and
-                                                 ALL PASS or FAILED (exit 1 on a FAIL)
+    generate(ctx, district) -> (tables, site, out)   the Site's tables (the encoded part rows,
+                                      docs/detail-notes/seoul/rows.md, written through ctx.rows(), plus Pieces,
+                                      PieceKinds and Lowest) and the site and writer its checks read
+    seoul_landscape_checks.run(ctx, tables, district, generate) -> list of (passed, message)   the Site's checks
+    python3 studio/context/seoul_landscape.py    runs the Site section (seoul_site.section, on the district values
+                                                 seoul_site builds) and prints its checks (seoul_site.checks: the lines
+                                                 seoul_plan.py --check prints under Site) as PASS/FAIL lines, then ALL
+                                                 PASS or FAILED (exit 1 on a FAIL)
 
 district: the district-facing values, in plan studs
     boulevard_end_x   where Dalbit-daero's roadway and sidewalks end at the entry plaza
@@ -63,9 +65,8 @@ from seoul_landscape_base import (  # noqa: E402
     S5, door_point, L_EXIT_LINE, L_FACE, L_FOOT, L_MARK, L_THRESHOLD, L_THRESHOLD_LINE, L_WALK, MAX_PART, Out,
     PAVILION_LIGHT, PIECE_KINDS,
     ROAD_Z, ROWS, SET, SIGN_FONT, SP, STREET, SURF_LAWN, SURF_OVER, SURF_PAVE, Site, TREE, house_meta, pad, path,
-    stand_in,
 )
-import seoul_landscape_checks  # noqa: E402
+import seoul_landscape_checks  # noqa: E402,F401  (seoul_site.checks reaches it through this namespace)
 from seoul_landscape_entry import (  # noqa: E402
     entry,
 )
@@ -944,23 +945,14 @@ def lowest(t):
     return min(z for i in range(1, rd.count() + 1) for _, _, z in rd.corners(i))
 
 
-def tables(ctx, district):
-    """The Site's tables (module docstring)."""
-    return generate(ctx, district)[0]
-
-
-def checks(ctx, t, district):
-    """(passed, message) per check (seoul_landscape_checks.run)."""
-    return seoul_landscape_checks.run(ctx, t, district, generate)
-
-
 def main():
+    """The Site section and its checks, as seoul_plan.py runs them (Site is first in its SECTIONS, so it reads no
+    other section's tables)."""
     objects, constants, _ = SP["load_archive"]()
     ctx = SP["Ctx"](objects, constants)
-    district = stand_in(ctx)
-    t = tables(ctx, district)
+    site = SP["load_section"](dict(SP["SECTIONS"])[SP["SITE_KEY"]], print)
     ok = True
-    for passed, msg in checks(ctx, t, district):
+    for passed, msg in site["checks"](ctx, site["section"](ctx)):
         ok &= bool(passed)
         print(f"{'PASS' if passed else 'FAIL'} {msg}")
     print("ALL PASS" if ok else "FAILED")
