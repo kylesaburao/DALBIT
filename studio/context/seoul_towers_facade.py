@@ -98,6 +98,7 @@ from seoul_towers_values import (  # noqa: E402
 HASH_MOD = 2147483647        # mix(): the Park-Miller modulus (2^31 - 1), integers stay below 2^53 in Luau
 HASH_MUL = 48271             # mix(): the Park-Miller multiplier
 HASH_STRIDE = 7919           # mix(): spreads consecutive n before the two rounds (a prime)
+ROW_WINDOWS = "windows"      # a Facade tower row's windows (facade_table; the rule's "Windows")
 BAY_TIE = 1e-3               # person_bays: bay widths (facet fractions) this close are equal (an even grid's
                              # q / (m + 1) steps differ in their last bits); 1e-3 survives the export's 3-place rounding
 
@@ -120,7 +121,8 @@ def mix(seed, n):
     return (x * HASH_MUL) % HASH_MOD
 
 
-def _in_band(z, bands):
+def in_band(z, bands):
+    """A floor line at z lies inside a clear band (the rule's Floor lines: z0 < z < z1)."""
     return any(b["z0"] < z < b["z1"] for b in bands)
 
 
@@ -209,7 +211,7 @@ def facade_count(record, bands, windows=()):
             dx, dy = b[0] - a[0], b[1] - a[1]
             fam["mullions"] += mullions(math.sqrt(dx * dx + dy * dy)) * len(window_spans(z0, z_hi, held[k]))
     for j, z in floor_lines(record):
-        if not _in_band(z, bands):
+        if not in_band(z, bands):
             lo, hi = floor_extent(z)
             kept = sum(1 for k in range(n) if not _overlaps(lo, hi, held[k]))
             fam["slabs"] += kept
@@ -376,7 +378,7 @@ def facade_table(record, bands, windows=()):
                 sides=record["sides"], rings=rings, floorStep=FLOOR, lobbyTop=LOBBY_TOP, top=record["top"],
                 seed=record["seed"], model=record["model"], clearBands=[dict(b) for b in bands])
     if len(windows) > 0:
-        out["windows"] = [dict(facets=list(w["facets"]), z0=w["z0"], z1=w["z1"]) for w in windows]
+        out[ROW_WINDOWS] = [dict(facets=list(w["facets"]), z0=w["z0"], z1=w["z1"]) for w in windows]
     return out
 
 
@@ -403,7 +405,7 @@ def check_facade(towers, tables):
                             bad += 1
         sizes = [part_col("sx"), part_col("sy"), part_col("sz")]
         big = sum(1 for r in rows.tables().get(SR.KEY_PARTS, []) if any(r[c] > MAX_SIZE for c in sizes))
-        count, fam = facade_count(t, f["clearBands"], f.get("windows", ()))
+        count, fam = facade_count(t, f["clearBands"], f.get(ROW_WINDOWS, ()))
         total += count
         out.append((bad == 0 and big == 0 and count == tables["FacadeCount"][t["key"]],
                     f"{t['key']} facade: {count} parts {fam}; glass triangles all build ({bad} degenerate, {big} "
