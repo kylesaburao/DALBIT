@@ -48,6 +48,9 @@ lines, the inlay, the gallery walks, the borders) stand whole steps of Kit.Detai
 two tops share a plane where they meet; those are the only overlaps among my own parts. Edges against another owner's
 outline (s2's drum r 250, s3's portal columns, s4's foundations and galleries, the district's roads, the Bamboo
 Prism's slot and setback) keep a joint's gap, and an overlay (a border, collar or walk) covers each cut course's edge.
+A service head keeps off them too: the road's last leg's band beside the roadway ends short of a head it meets, the
+roof overhangs only sides no owner stands in, and the door opens on s5's face where a door's width clears every owner,
+else on the walled face nearest the yard (a WARN), its sign's plates and its path cut clear by a joint.
 The modules: seoul_landscape (this: the plaza, exits, ring furniture, walks and paths, the yard and service heads, the
 lawn and groves, the API), seoul_landscape_base (values, Site, Out, path and pad), seoul_landscape_entry (the entry
 plaza, inlay and totem), seoul_landscape_geom (plan geometry), seoul_landscape_checks (the checks).
@@ -59,7 +62,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # the site's sibling modules
 from seoul_landscape_base import (  # noqa: E402
-    FACE_BACK, FACE_RIGHT, BAND, BAND_EVERY, BENCH, BIN, BOLLARD, BRASS_W, D, DOOR_H, DOOR_SOUND, FACE_FRONT, FACE_LEFT, FLAG_D, FLAG_N,
+    FACE_BACK, FACE_RIGHT, FACE_SIDE, BAND, BAND_EVERY, BENCH, BIN, BOLLARD, BRASS_W, D, DOOR_H, DOOR_SOUND, FACE_FRONT, FACE_LEFT, FLAG_D, FLAG_N,
     FLAG_S, F_BAND, F_BED, F_BRASS, F_BRONZE, F_DARK, F_GLASS, F_GLOW, F_INK, F_LAWN, F_MARK, F_SLAB, F_YARD,
     F_YARD_BED, GRATE, GRID, JOINT, KEY_KINDS, KEY_LOWEST, KEY_PIECES, L, LAMP, L_BAY, L_COLLAR, L_EXIT, L_FRAME, L_PAD,
     S5, door_point, L_EXIT_LINE, L_FACE, L_FOOT, L_MARK, L_THRESHOLD, L_THRESHOLD_LINE, L_WALK, MAX_PART, Out,
@@ -71,9 +74,9 @@ from seoul_landscape_entry import (  # noqa: E402
     entry,
 )
 from seoul_landscape_geom import (  # noqa: E402
-    Index, band_overlap_xrange, box_poly, carve_all, ccw, in_poly, clip_all, clip_fit, convex_hull, disc_clear,
-    disc_span, dist_pt_poly, edge_hit, frange, free_spans, cut_round, grow_box, lower_spans, nearest_in, overlap,
-    poly_center, rect_pts,
+    BAND_EPS, Index, band_overlap_xrange, box_poly, carve_all, ccw, in_poly, clip_all, clip_fit, convex_hull,
+    disc_clear, disc_span, dist_pt_poly, edge_hit, frange, free_spans, cut_round, grow_box, lower_spans, nearest_in,
+    overlap, poly_center, rect_pts,
 )
 
 YARD_LINK = "yard_needle"   # the path from the yard to the east tower's walk (yard_link)
@@ -648,21 +651,47 @@ def booth(o, cx, cy):
 
 def service_heads(s, o):
     """The service entrance heads, each a pavilion over one of s5's stairs (district heads). A head off the plaza gets
-    a path from its door, past its kerb, east or west to the yard's path to NEEDLE (s.yard_link_x), under a pad there;
-    the north-east one opens onto the plaza."""
+    a path from its door, past its kerb: from a north or south door east or west to the yard's path to NEEDLE
+    (s.yard_link_x), under a pad there; from an east or west door south or north along the kerb to the yard's edge.
+    Each path is cut back clear of the other owners (clear_path). The north-east one opens onto the plaza."""
+    owners = [p for _, p in s.owners()]
     for head in s.heads:
         face, edge, g0, g1 = pavilion_over(s, o, head)
-        if face not in ("N", "S") or math.dist(door_point(head["box"], face, 0), (s.cx, s.cy)) < D["plaza_r"]:
+        if math.dist(door_point(head["box"], face, 0), (s.cx, s.cy)) < D["plaza_r"]:
             continue
-        out = 1 if face == "N" else -1
-        y = edge + out * (D["frame"] + D["path"] / 2)
-        xd = (g0 + g1) / 2
-        x = s.yard_link_x
-        path(o, f"{head['name']} path", (xd - D["door"] / 2, y), (x, y), D["path"], "path")
-        pad(o, x, y, D["path"] + 2 * D["pad"], D["path"] + 2 * D["pad"], 0, "head")
+        name = f"{head['name']} path"
+        out = 1 if face in ("N", "E") else -1
+        off = edge + out * (D["frame"] + D["path"] / 2)
+        if face in ("N", "S"):
+            x = s.yard_link_x
+            if clear_path(o, name, (g0, off), (x, off), owners) is not None:
+                pad(o, x, off, D["path"] + 2 * D["pad"], D["path"] + 2 * D["pad"], 0, "head")
+            continue
+        _, yy0, _, yy1 = s.yard
+        if g0 >= yy1:
+            clear_path(o, name, (off, g1), (off, yy1 + JOINT), owners)
+        elif g1 <= yy0:
+            clear_path(o, name, (off, g0), (off, yy0 - JOINT), owners)
+        else:
+            print(f"WARN seoul_landscape: {name} isn't built: {head['name']}'s {face} door lies beside the yard "
+                  f"(y {g0:.1f} to {g1:.1f}), not north or south of it")
 
 
-FACE_SIDE = {"W": 0, "S": 1, "E": 2, "N": 3}   # a door's face to its wall side (Site.closed's numbering)
+def clear_path(o, name, a, b, owners):
+    """A path D path wide from a to b, cut back clear of the other owners by a joint (clip_all, as walls_round's
+    pieces): its rect, with a WARN where it was cut back; None, with a WARN, where nothing a path wide is left."""
+    w, ln = D["path"], math.dist(a, b)
+    yaw = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+    r = clip_all(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, ln / 2, w / 2, yaw), owners, JOINT)
+    if r is None or r[3] < w / 2 - JOINT / 2:
+        print(f"WARN seoul_landscape: {name} isn't built: another owner's outline lies across it")
+        return None
+    if r[2] < ln / 2 - JOINT / 2:
+        print(f"WARN seoul_landscape: {name} is cut back {ln - 2 * r[2]:.2f} clear of another owner's outline")
+    ux, uy = (b[0] - a[0]) / ln, (b[1] - a[1]) / ln
+    return path(o, name, (r[0] - ux * r[2], r[1] - uy * r[2]), (r[0] + ux * r[2], r[1] + uy * r[2]), w, "path")
+
+
 FACE_NORMAL = {"W": FACE_LEFT, "S": FACE_BACK, "E": FACE_RIGHT, "N": FACE_FRONT}   # a yaw-0 plate's face toward it
 
 
@@ -706,7 +735,8 @@ def head_top(o, name, box, opening, door, h, sides, owners, meta):
     """A head's roof with brass lines along its south and north edges, its door (one bronze leaf hinged at the gap's
     low end, swinging out; any player opens it), the lit sign over the door (서비스 출입구 over SERVICE ENTRANCE: dark
     letters on glowing plates) and a glowing ceiling panel with its light over the opening. The roof overhangs the
-    sides (0 west, 1 south, 2 east, 3 north) in `sides` by a wall's thickness and stops at the others."""
+    sides (0 west, 1 south, 2 east, 3 north) in `sides` by a wall's thickness and stops at the others. The roof and
+    the sign's plates are cut clear of the other owners (owners) by a joint."""
     x0, y0, x1, y1 = box
     roof, t = D["roof"], D["wall"]
     over = [t if k in sides else 0.0 for k in range(4)]
@@ -740,8 +770,12 @@ def head_top(o, name, box, opening, door, h, sides, owners, meta):
             r = ((x0 + x1) / 2, edge + out * st / 2, (x1 - x0) / 2 - t, st / 2, 0)
         else:
             r = (edge + out * st / 2, (y0 + y1) / 2, st / 2, (y1 - y0) / 2 - t, 0)
-        plate = o.box(r, z - sh, z, F_GLOW, "Service", meta, flags=FLAG_S + FLAG_N)
-        o.w.sign(plate, FACE_NORMAL[face], text, SIGN_FONT, F_INK)
+        r = clip_all(r, owners, JOINT)
+        if r is None:
+            print(f"WARN seoul_landscape: {name}'s {text} sign isn't built: another owner's outline lies across it")
+        else:
+            plate = o.box(r, z - sh, z, F_GLOW, "Service", meta, flags=FLAG_S + FLAG_N)
+            o.w.sign(plate, FACE_NORMAL[face], text, SIGN_FONT, F_INK)
         z -= sh + gap
     light = o.box(((ox0 + ox1) / 2, (oy0 + oy1) / 2, (ox1 - ox0) / 2, (oy1 - oy0) / 2, 0), h - st, h, F_GLOW,
                   "Service", meta, flags=FLAG_D + FLAG_N)
@@ -842,9 +876,13 @@ def lawn_keep_out(s):
 
 def lawn_rows(s):
     """The lawn strips' y breaks: the lawn_strip grid from the site's south edge, and every axis-aligned keep-out's y
-    edges (so the strips meet them flush)."""
+    edges (so the strips meet them flush), edges within BAND_EPS of each other one break (two keep-outs meeting flush,
+    as a road's band ending short of a service head, give the same line up to rounding)."""
     y0, y1 = s.bounds[1], s.bounds[3]
-    cuts = {y for b in s.district_boxes + s.block_boxes for y in (b[1] - JOINT, b[3] + JOINT) if y0 < y < y1}
+    cuts = set()
+    for y in sorted(y for b in s.district_boxes + s.block_boxes for y in (b[1] - JOINT, b[3] + JOINT) if y0 < y < y1):
+        if not cuts or y - max(cuts) > BAND_EPS:
+            cuts.add(y)
     grid = [y for y in frange(y0, y1, D["lawn_strip"]) if all(abs(y - c) >= D["min_piece"] for c in cuts)]
     ys = sorted(set(grid) | cuts | {y0, y1})
     return list(zip(ys, ys[1:]))
