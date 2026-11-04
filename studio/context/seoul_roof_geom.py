@@ -15,14 +15,20 @@ The parametrisation. S is the deck line (seoul_roof_dims' layers): the top of ev
         next one's start, R = lerp(rA, rB, s) + (mouth_r - lerp(rA, rB, 1/2)) sin(pi s), where rA, rB are the tower
         edges' end radii, so the mouth's plan reaches mouth_r at its middle.
     The edge height Z(theta): a tower's deck_z all along its edge; across a mouth
-      Z = lerp(zA, zB, s) + (mouth_crown_z - lerp(zA, zB, 1/2)) sin(pi s) ** arch_power,
-    so each mouth arches from the springs to mouth_crown_z at its middle.
+      Z = lerp(zA, zB, s) + (mouth_crown_z - lerp(zA, zB, 1/2)) A(s),
+      A(s) = ((sin(pi s) + e) ** q - e ** q) / ((1 + e) ** q - e ** q), q = arch_power and e = arch_ease,
+    so each mouth arches from the springs (A 0) to mouth_crown_z at its middle (A 1), springing steeply but with a
+    finite slope (arch_ease keeps sin's power from turning vertical at the springs).
     The surface: S(r, theta) = centre_z + K(theta, r) r ** p, with p = crown_power and the edge coefficient
       K(theta) = (Z(theta) - centre_z) / R(theta) ** p,
-    smoothed in bearing inside the outline: K(theta, r) is K's mean over theta +- w(r), w = smooth_max (1 - r / R_in)
-    for r < R_in (the outline's least radius) and 0 beyond, eased into K(theta) over the first two grid steps of w. So
-    S = centre_z at the root with a level crown, S = Z exactly on the outline (where w is 0), S is C1 for r < R_in,
-    and creases only along the tower edges' corner rays outside R_in. S is defined everywhere (beyond the outline it
+    smoothed in bearing inside the outline: K(theta, r) is K's triangular-weighted mean over theta +- w(r) (the
+    weight falling linearly from the middle to 0 at the window's ends), w = smooth_max (1 - r / R_in) ** SMOOTH_POWER
+    for r < R_in (the outline's least radius) and 0 beyond, eased into K(theta) (a smoothstep) over the first
+    BLEND_STEPS grid steps of w. The triangular weight leaves the mean's second derivative in bearing on K's values
+    alone (never its slope, which jumps at the tower edges' corners and runs steep at the springs), and the window
+    closing as a power of (1 - r / R_in) keeps S's radial curvature bounded where it closes. So S = centre_z at the root
+    with a level crown, S = Z exactly on the outline (where w is 0), S is C1 for r < R_in, and creases only along the
+    tower edges' corner rays outside R_in. S is defined everywhere (beyond the outline it
     runs on), so a normal by central differences is good at the edge too.
 The spines: per tower, the plan line from the tower edge on its spine bearing (the truss's line) to the root, lifted
     onto S: the spines rise with the shell to the crown (answer 139). A spine's centre is S less half its depth.
@@ -61,6 +67,7 @@ Point3 = tuple[float, float, float]
 TURN = 2.0 * math.pi
 EPS = 1e-9
 BLEND_STEPS = 2           # K(theta, r) eases from K(theta) into the mean over this many grid steps of w
+SMOOTH_POWER = 2.0        # the smoothing window closes as (1 - r / R_in) to this power at the outline's least radius
 NEAR_TOL = 1e-6          # studs: a vertex this close to the ray's nearest crossing faces the root
 SLOT_ITERATIONS = 40      # bisection steps of a tower edge point (a span of 300 studs to under a micro-stud)
 SLOT_REFINE = 24          # passes adding a ray inside each chord that dips under the slot (each quarters its sag)
@@ -76,6 +83,7 @@ class Params(NamedTuple):
     mouth_r: float         # the mouths' plan radius at their middles
     crown_power: float
     arch_power: float
+    arch_ease: float       # A(s)'s offset under sin's power: the arch's slope at its springs stays finite
     smooth_max: float      # radians
     smooth_grid: int
     normal_step: float
@@ -403,7 +411,12 @@ class Shell:
             return self.seats[k].deck_z
         _, _, za, zb = self._mouth_ends(k)
         mid = (za + zb) / 2
-        return za + (zb - za) * s + (self.params.mouth_crown_z - mid) * math.sin(math.pi * s) ** self.params.arch_power
+        return za + (zb - za) * s + (self.params.mouth_crown_z - mid) * self._arch(s)
+
+    def _arch(self, s: float) -> float:
+        """A(s): 0 at the springs, 1 at the crown, steep but finite at the springs (module docstring)."""
+        p, e = self.params.arch_power, self.params.arch_ease
+        return ((max(0.0, math.sin(math.pi * s)) + e) ** p - e ** p) / ((1.0 + e) ** p - e ** p)
 
     def inside(self, x: float, y: float) -> bool:
         return math.hypot(x - self.root[0], y - self.root[1]) <= self.edge_radius(self.bearing((x, y))) + EPS
@@ -418,31 +431,39 @@ class Shell:
                                                                        for e in self.edges for p in e.chain]
 
     def _table(self) -> None:
+        """K's first and second integrals over the grid: I1 by the trapezoid rule (piecewise linear between the grid's
+        points), I2 exactly over that I1."""
         n = self.params.smooth_grid
         self._step = TURN / n
         ks = [self._k(self._step * j) for j in range(n)] + [self._k(0.0)]
-        cum = [0.0]
+        cum, cum2 = [0.0], [0.0]
         for j in range(n):
             cum.append(cum[-1] + (ks[j] + ks[j + 1]) / 2 * self._step)
-        self._cum = cum
+            cum2.append(cum2[-1] + (cum[j] + cum[j + 1]) / 2 * self._step)
+        self._cum, self._cum2 = cum, cum2
 
-    def _integral(self, theta: float) -> float:
+    def _integral2(self, theta: float) -> float:
+        """K's second integral from bearing 0 to theta (any real bearing: the turn repeats)."""
         n = self.params.smooth_grid
         cycles, rest = divmod(theta, TURN)
         q = rest / self._step
         j = min(int(q), n - 1)
         f = q - j
-        return cycles * self._cum[n] + self._cum[j] + (self._cum[j + 1] - self._cum[j]) * f
+        a, b = self._cum[j], self._cum[j + 1]
+        part = self._cum2[j] + self._step * (a * f + (b - a) * f * f / 2)
+        whole = cycles * self._cum2[n] + TURN * self._cum[n] * cycles * (cycles - 1) / 2
+        return whole + rest * cycles * self._cum[n] + part
 
     def _k_smooth(self, theta: float, r: float) -> float:
         exact = self._k(theta)
         if r >= self.r_in:
             return exact
-        w = self.params.smooth_max * (1.0 - r / self.r_in)
+        w = self.params.smooth_max * (1.0 - r / self.r_in) ** SMOOTH_POWER
         blend = BLEND_STEPS * self._step
-        mean = (self._integral(theta + w) - self._integral(theta - w)) / (2.0 * w)
+        mean = (self._integral2(theta + w) - 2.0 * self._integral2(theta) + self._integral2(theta - w)) / (w * w)
         if w < blend:
-            return exact + (mean - exact) * (w / blend)
+            t = w / blend
+            return exact + (mean - exact) * t * t * (3.0 - 2.0 * t)
         return mean
 
     # --- the surface
