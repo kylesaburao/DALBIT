@@ -93,6 +93,7 @@ FLOAT_GAP = SKY.FLOAT_GAP                # floor round a floating piece where no
 SCREEN_SLOT = DP.end_glazing()           # s2's end screen (answer 106): as deep as the end runs' glazing under it
 TRIM = SCREEN_SLOT + DP.END_GAP          # the terrace's pieces stop this far from the end line
 RIG_GAP = GUARD_W                        # answer 117: clear round a rig envelope, too narrow for a player to pass
+NEAR_MARGIN = 1e-6                       # chain_runs measures a sample within half and this of a keep-out's box
 SHRUB_H = GUARD_H - PLANTER_H            # the planting's foliage over its planter: level with the guard's rail
 TREE_STEP = 35.0                         # answer 107: a small tree every 30 to 40 studs (the middle)
 TREE_MIN, TREE_MAX = 30.0, 40.0          # answer 107's range, for the checks
@@ -215,9 +216,15 @@ def _terrace_chain(plan, o):
 def chain_runs(plan, o, keep_out, half):
     """The trimmed chain o out, broken round the keep-outs: [[points]], each run clear of every keep-out by half."""
     chain = Chain(_terrace_chain(plan, o))
+    samples = _samples(chain)
+    points = [chain.point(s)[0] for s in samples]
     blocked = []
+    reach = half + NEAR_MARGIN
     for poly in keep_out:
-        hit = [s for s in _samples(chain) if _dist_poly(chain.point(s)[0], poly) < half]
+        x0, y0 = min(q[0] for q in poly) - reach, min(q[1] for q in poly) - reach
+        x1, y1 = max(q[0] for q in poly) + reach, max(q[1] for q in poly) + reach
+        hit = [s for s, p in zip(samples, points)
+               if x0 <= p[0] <= x1 and y0 <= p[1] <= y1 and _dist_poly(p, poly) < half]
         if hit:
             blocked.append((min(hit), max(hit)))
     runs, s = [], 0.0
