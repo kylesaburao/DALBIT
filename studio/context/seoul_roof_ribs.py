@@ -76,6 +76,7 @@ F_META, F_MODEL = "meta", "model"           # the Parts rows' fields (seoul_rows
 META_SOURCE, META_COMPONENT = 0, 2          # a decoded Meta row's sourceId and component columns
 OWN_MODULE = os.path.splitext(os.path.basename(__file__))[0]   # this module's name in seoul_roof.MODULES
 PARALLEL_SQ = 1e-12         # two unit directions whose cross product's square is under this are parallel
+PROJECT_STEPS = 6           # fixed-point steps of a plate's up line onto S (each shrinks the miss by S's slope)
 CELL = 8.0                  # studs: the contact search's hash cell (over a piece's end and a node's reach)
 
 
@@ -294,22 +295,31 @@ def _ends(b: Built, ends: list[tuple[int, bool]], solids: list[Sequence[Vec]], s
                                                                                     loose[:8]))]
 
 
+def _on_s_along(shell: geom.Shell, top: Vec, up: Vec) -> tuple[Vec, float]:
+    """Where the line from a plate's top centre along its up meets S, and how far along it that is."""
+    t = shell.height(top[0], top[1]) - top[2]
+    for _ in range(PROJECT_STEPS):
+        q = _at(top, (up, t))
+        t += (shell.height(q[0], q[1]) - q[2]) * up[2]
+    return _at(top, (up, t)), t
+
+
 def _check_nodes(b: Built, shell: geom.Shell, depth: float) -> list[Check]:
+    """Every plate square to S's normal where its up line meets S (its crossing), its top at least depth under it."""
     bad, n, sink = [], 0, 0.0
     for i, comp in enumerate(b.component):
         if comp != C_PLATE:
             continue
         c = b.corners[i]
         top = _mul(_sum3([c[x] for x in TOP_CORNERS]), 1 / len(TOP_CORNERS))
-        nrm = shell.normal(top[0], top[1])
         up = _unit(_sub(c[Y_AXIS[1]], c[Y_AXIS[0]]))
-        d = shell.height(top[0], top[1]) - top[2]
+        q, d = _on_s_along(shell, top, up)
         n += 1
-        if _dot(up, nrm) < NORMAL_DOT or d < depth - JOINT_TOL:
+        if _dot(up, shell.normal(q[0], q[1])) < NORMAL_DOT or d < depth - JOINT_TOL:
             bad.append(i + 1)
         sink = max(sink, d - depth)
-    return [(len(bad) == 0, "every node plate square to S's normal, at least RIB_H and COPLANAR_SET under S (%d "
-             "plates, at most %.3f lower; off: %s)" % (n, sink, bad[:8]))]
+    return [(len(bad) == 0, "every node plate square to S's normal at its crossing, at least RIB_H and COPLANAR_SET "
+             "under S (%d plates, at most %.3f lower; off: %s)" % (n, sink, bad[:8]))]
 
 
 def _check_volumes(b: Built, members: list[list[Any]]) -> list[Check]:
