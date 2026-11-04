@@ -11,7 +11,10 @@ towers' Root.landmarks: each tower's at its footprint's area centroid (seoul_tow
 run ending over the east tower's area centroid; the yard's link to the east tower's south walk: straight north, or
 east then north with the yard west of the tower, and a FAIL naming it where it can't be placed; a service head
 opening on the road's last leg's band: the band ends short of it, its door moves off the band to the face toward the
-yard, nothing overlaps another owner and the door is reachable.
+yard, nothing overlaps another owner and the door is reachable; a service head whose stair outline lies on the plaza
+inside the drum's plate cut (s5's walls_in: the opening is the head's whole outline), beside an exit's band: its head
+is built, nothing overlaps another owner, the cut stays closed from below round it, every exit stays paved and its
+door is reachable.
 Run from the repo root: python3 studio/context/tests/seoul_site_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -487,6 +490,68 @@ def test_head_on_road_site():
     check(any(p[0] == f"{SITE['YARD_STAIR']} path" for p in o.paths), "the head's path to the yard is built")
 
 
+
+def plaza_head(ctx, name):
+    """A synthetic s5 opening for the north-east service stair (s1's fallback copy of s5's size, walls_in: no door
+    face given) on the plaza: centred midway across the ring on an exit's bearing, moved off its band by the band's
+    half width, the head's wall, its kerb and a joint past the opening's half extent across the bearing, to the side
+    farther from the towers' footprints. Returns (opening, the exit's route id)."""
+    size = next(o for o in SITE["S5_OPENINGS_FALLBACK"] if o["name"] == name)
+    w, d = size["x1"] - size["x0"], size["y1"] - size["y0"]
+    cx, cy, drum = ctx.root.x, ctx.root.y, SITE["drum_radius"](ctx)
+    cut = next(c for c in SITE["district"](ctx, ctx.district()["SITE_PROFILE"])["PlateCuts"]
+               if c["x0"] <= cx <= c["x1"] and c["y0"] <= cy <= c["y1"])
+    towers = [f[SP["FP_POINTS"]] for f in ctx.footprints() if f[SP["FP_PART"]] == SP["PART_TOWER"]]
+    rr = (drum + base.D["plaza_r"]) / 2
+    best = None
+    for thr, route in zip(ctx.role("exit_threshold"), ctx.role("exit_route")):
+        tx, ty = ctx.outline(thr)[0]
+        ang = math.atan2(ty - cy, tx - cx)
+        n = (-math.sin(ang), math.cos(ang))
+        across = (abs(n[0]) * w + abs(n[1]) * d) / 2 + base.D["wall"] + base.D["frame"] + base.JOINT
+        off = ctx.studs(route["geometry"]["width_m"]) / 2 + base.D["exit_band_out"] + across
+        for sg in (-1, 1):
+            px, py = cx + rr * math.cos(ang) + sg * off * n[0], cy + rr * math.sin(ang) + sg * off * n[1]
+            box = (px - w / 2, py - d / 2, px + w / 2, py + d / 2)
+            inside = cut["x0"] <= box[0] and box[2] <= cut["x1"] and cut["y0"] <= box[1] and box[3] <= cut["y1"]
+            gap = min(geom.dist_pt_poly((px, py), f) for f in towers)
+            if inside and (best is None or gap > best[0]):
+                best = (gap, dict(name=name, x0=box[0], y0=box[1], x1=box[2], y1=box[3]), route["id"])
+    return (None, None) if best is None else best[1:]
+
+
+def test_head_on_plaza_site():
+    """The north-east service stair's opening on the plaza inside the drum's plate cut, beside an exit's band (s5's
+    walls_in outline, plaza_head): its head is built with walls all round, no Site part overlaps another owner, the
+    cut is closed from below (the bed cut round the head under its kerb at any angle, the head's walls on the plate),
+    every exit is paved across the plaza and the head's door is reachable."""
+    objects, constants, _ = SP["load_archive"]()
+    ctx = SP["Ctx"](objects, constants)
+    name = next(h for h in SITE["HEADS"] if h != SITE["YARD_STAIR"])
+    with contextlib.redirect_stdout(io.StringIO()):
+        stair, exit_id = plaza_head(ctx, name)
+    check(stair is not None, "plaza_head: an opening beside an exit fits inside the drum's plate cut")
+    if stair is None:
+        return
+    r = math.dist(((stair["x0"] + stair["x1"]) / 2, (stair["y0"] + stair["y1"]) / 2), (ctx.root.x, ctx.root.y))
+    check(SITE["drum_radius"](ctx) < r < base.D["plaza_r"], f"the opening lies on the plaza (r {r:.1f})")
+    others = [o for o in ctx.plate_openings() if o.get("name") != name]
+    ctx.plate_openings = lambda: [dict(o) for o in others] + [dict(stair)]
+    with contextlib.redirect_stdout(io.StringIO()):
+        mod, _, _, (t, s, o) = SITE["landscape"](ctx)
+    head = next((h for h in s.heads if h["name"] == name), None)
+    check(head is not None and head["walls"] == [0, 1, 2, 3], f"the head beside {exit_id} is built, walled all round")
+    rd = SP["ROWS"]["reader"](t)
+    polys = [(i, geom.convex_hull([(x, y) for x, y, _ in rd.corners(i)])) for i in range(1, rd.count() + 1)]
+    owners = site_checks.check_owners(s, rd, polys, t)[0]
+    check(owners[0], f"no Site part overlaps another owner: {owners[1]}")
+    under = [c for c in site_checks.check_underside(s, o, t) if not c[0]]
+    check(not under, f"every plate cut is closed from below round the head: {under}")
+    routes = [c for c in site_checks.check_routes(s, o) if not c[0]]
+    check(not routes, f"every exit is paved across the plaza beside the head: {routes}")
+    walk = site_checks.check_walk(s, o)[0]
+    check(walk[0], f"the walk reaches the head's door: {walk[1]}")
+
 def main():
     test_centroid()
     test_landmarks()
@@ -501,6 +566,7 @@ def main():
     test_yard_link()
     test_head_on_road()
     test_head_on_road_site()
+    test_head_on_plaza_site()
     if failures:
         print(f"{len(failures)} FAILED")
         return 1
