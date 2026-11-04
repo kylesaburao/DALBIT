@@ -42,7 +42,8 @@
 --                           -- shared HUD components the staff panel draws with (HudNames, HudChips, HudTracks,
 --                           -- HudInputs, HudLines), and the EVENTS tab's words, the sound's playlists, the celebrity
 --                           -- visits, the club's folder with its LIGHTS names, client names, LIGHTS values and blasts'
---                           -- values, and the clients' copies of the build's data and names),
+--                           -- values, the clients' copies of the build's data and names, and the clients' Seoul
+--                           -- plan SeoulShowPlan),
 --                           -- until their owners export them
 -- A script finds this module by its own name, written once in that script.
 -- ModuleScript at ReplicatedStorage.DalbitSky.SkyNames. Mirror of studio/sky/client/SkyNames.luau in the project
@@ -78,6 +79,7 @@ SkyNames.Module = table.freeze({
 	DawnMist = "DawnMist",
 	Outdoors = "Outdoors",
 	RainParts = "RainParts",
+	DryZone = "DryZone",
 	PanelWidth = "PanelWidth",
 	PanelUi = "PanelUi",
 	PanelFrame = "PanelFrame",
@@ -230,6 +232,7 @@ SkyNames.Class = table.freeze({
 	TextButton = "TextButton",
 	TextBox = "TextBox",
 	StringValue = "StringValue",
+	ModuleScript = "ModuleScript",
 })
 
 SkyNames.Role = table.freeze({
@@ -281,6 +284,7 @@ SkyNames.Other = table.freeze({
 	EdgeDisc = "EdgeDisc",
 	HudIcons = "HudIcons",
 	EdgeBox = "EdgeBox",
+	SeoulShowPlan = "SeoulShowPlan",
 })
 
 return table.freeze(SkyNames)
