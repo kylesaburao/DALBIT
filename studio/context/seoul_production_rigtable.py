@@ -9,8 +9,8 @@ API
     rig(ctx) -> dict          the Rig table: Footings, Columns (each with its built top Top), Beams (less
                               DROPPED_BEAMS), Trusses (trimmed to their seats; none while the roof's spine curves carry
                               the rings), Hangers (the ring hangers), Rings, CrossMembers, Pa
-    spines(ctx) -> (source, [spine], [truss])   the seats' source (seoul_production_spines.SEAT_*), each truss's spine
-                              and the trusses as built
+    spines(ctx) -> (sources, [spine], [truss])   the seats' distinct sources (seoul_production_spines.SEAT_*,
+                              comma-joined), each truss's spine and the trusses as built
     spine_lines(ctx) -> [spine]   the spines alone (for the roof to clad and the checks)
     envelopes(ctx) -> [box]   rig_envelopes' boxes, EXPOSED_KEY on the exposed members'
     DROPPED_BEAMS, TOWER_NEEDLE, TOWER_SKY_GATE, EXPOSED, EXPOSED_KEY, HANGER_ID   the decisions' names
@@ -47,6 +47,7 @@ EXPOSED_KEY = "Exposed"   # rig_envelopes' field on an exposed member's envelope
 # The ring hangers beyond the archive's three primary hangers (answer 139: every ring hangs from the spines), "house.
 # <archive group>.<role>.<nnn>", s1's form.
 HANGER_ID = "house.rigging.ring_hanger.%03d"
+SOURCE_SEP = ", "   # spines' sources joined for the checks' note
 
 
 def _segments(radius, sag):
@@ -99,22 +100,27 @@ def _rounded_spine(spine):
     return out
 
 
+def _beams(ctx):
+    """The collecting beams built: the archive's less DROPPED_BEAMS."""
+    return [_beam(ctx, o) for o in sorted(ctx.role(Role.COLLECTOR), key=lambda o: o["id"])
+            if o["id"] not in DROPPED_BEAMS]
+
+
 def spines(ctx):
-    """(source, spines, trusses as built): each archive truss trimmed to its seat (seoul_production_spines.seats) and
-    taken as a level spine; or, when the roof exposes its spine curves, the curves as the spines and no truss built
-    (the roof's spines are the trusses, answer 123)."""
+    """(sources, spines, trusses as built): each archive truss trimmed to its seat (seoul_production_spines.seats) and
+    taken as a level spine, sources the seats' distinct sources, comma-joined; or, when the roof exposes its spine
+    curves, the curves as the spines and no truss built (the roof's spines are the trusses, answer 123)."""
     trusses = _trusses(ctx)
     centre = _rings(ctx)[0]["Centre"]
     curves = SPN["curves"](ctx, trusses, centre)
     if curves is not None:
         return SPN["SEAT_ROOF"], [_rounded_spine(s) for s in curves], []
-    source, seats = SPN["seats"](ctx, trusses, centre)
     built, out = [], []
-    for truss, (s, seat) in zip(trusses, seats):
+    for truss, (s, seat, source) in zip(trusses, SPN["seats"](ctx, trusses, centre, _beams(ctx))):
         cut = _rounded_truss(SPN["trim"](truss, centre, s))
         built.append(cut)
         out.append(_rounded_spine(SPN["level_spine"](cut, centre, source, seat)))
-    return source, out, built
+    return SOURCE_SEP.join(sorted({s[SPN["SPINE_SOURCE"]] for s in out})), out, built
 
 
 def spine_lines(ctx):
@@ -127,7 +133,7 @@ def rig(ctx):
     def all_of(role, kind):
         return [kind(ctx, o) for o in sorted(ctx.role(role), key=lambda o: o["id"])]
 
-    beams = [b for b in all_of(Role.COLLECTOR, _beam) if b["Id"] not in DROPPED_BEAMS]
+    beams = _beams(ctx)
     ends = [(b["Id"], b["A"], b["B"], b["W"], b["H"]) for b in beams]
     columns = [dict(c, Top=_r(RIG["column_top"]((c["Id"], c["C"], c["S"], c["Yaw"]), ends)))
                for c in all_of(Role.MEGACOLUMN, _box)]

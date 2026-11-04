@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Offline checks of studio/context/seoul_production_spines.py on a mock truss and rings (the archive's proportions,
-plan studs): the axis from the inner end, a seat point's distance and offset, the outline seat (the truss's section
-meets a square tower's face; no seat when the face lies past the truss's end), the trim (the outer face at the seat,
-the end vertical inside it by the reach, the inner end, ids, counts and z kept, every point's offset kept), the level
-spine (Line at mid height, Hang on the lower chord, its seat), the ring hangers under a level spine (the production
-ring's plumb from the inner end with the archive id and reach, the inner rings' raking from it, each ending in its
-ring's band) and under a rising curve (all plumb, each top on the curve), and inside / on_line. Prints a FAIL line
-per failed check and one DONE line; exits nonzero on a failure.
+plan studs): the axis from the inner end, a seat point's distance and offset, the beam seat (a beam's drum-facing
+face within its z band), the outline seat (the truss's section meets a square tower's face; no seat when the face
+lies past the truss's end), the trim (the outer face at the seat, the end vertical inside it by the reach, the inner
+end, ids, counts and z kept, every point's offset kept), the level spine (Line at mid height, Hang on the lower
+chord, its seat), the ring hangers under a level spine (the production ring's plumb from the inner end with the
+archive id and reach, the inner rings' raking from it, each ending in its ring's band) and under a rising curve (all
+plumb, each top on the curve), and inside / on_line. Prints a FAIL line per failed check and one DONE line; exits
+nonzero on a failure.
 Run from the repo root: python3 studio/context/tests/seoul_production_spines_test.py
 """
 import math
@@ -87,6 +88,20 @@ def check_axis_and_seats():
           is None)
 
 
+def check_beam_seat():
+    """A beam across the truss whose z band holds its mid height seats it on the beam's drum-facing face (its envelope's
+    near side, flanges included); one above the truss doesn't."""
+    t = mock_truss()
+    x, w, h = 250.0, 8.3, 9.3
+    mid = (LO + HI) / 2
+    across = beam("b.001", (x, -50.0, mid), (x, 50.0, mid), w, h)
+    face = x - (w / 2 + sp.rig.FLANGE_OUT)
+    s = sp.beam_seat(t, CENTRE, [across])
+    check("beam seat on its drum-facing face", s is not None and abs(s - (face - INNER_R)) <= 1e-6, repr(s))
+    high = beam("b.002", (x, -50.0, HI + h), (x, 50.0, HI + h), w, h)
+    check("no beam seat when the beam's band misses the truss's mid height", sp.beam_seat(t, CENTRE, [high]) is None)
+
+
 def check_trim():
     t = mock_truss()
     s = 140.0
@@ -157,6 +172,7 @@ def check_geometry():
 
 def main():
     check_axis_and_seats()
+    check_beam_seat()
     check_trim()
     check_hangers_level()
     check_hangers_curve()
