@@ -15,11 +15,18 @@ reads no section). Per tower:
   rows;
 - no two of the lobby's own non-decor parts overlapping, but the intended contacts, named (ALLOW_CORNER: glazing or
   cove pieces meeting at their run's corner; ALLOW_ASSEMBLY: one planter's, the desk's or the lift lobby's pieces);
-- CLEAR_PRIMARY routes from the street door to the lift hall, the joint's opening and each exit beside the tower,
-  round the columns, the jambs and s5's arrival zone; every seat reachable (Kit.House.AgentRadius);
+- CLEAR_PRIMARY routes from the street door to the lift hall, the joint's opening, each exit beside the tower, the
+  below-street stair's arrival and the service lift's landing, round the columns, the jambs, the stair's cut and the
+  shaft; every seat reachable (Kit.House.AgentRadius);
 - the seating groups floating: CLEAR_AISLE from every other standing part, column, jamb and the arrival zone;
-- s5's arrival zone: inside the base, clear of the core, the columns, the jambs and the axis, nothing standing in it,
-  the floor whole over it;
+- s5's arrival zone: inside the base, clear of the core, the columns, the jambs and the axis, nothing but the heads'
+  own parts standing in it, the floor whole over it outside the heads;
+- the below-street heads (check_heads): the BelowHeads row the same as below_heads(ctx, tower) and every record
+  flush with the floor; for the stair's cut and the shaft, no floor inside, the floor round them, nothing but the
+  guard in the cut and nothing at all inside the shaft's walls; the floor reaching the opening's line along the
+  arrival (no wall there); the guard on every edge of the cut but the arrival, BALUSTRADE_H high, the arrival open;
+  the shaft's walls and its landing door (Kit.Lifts.Service.DoorName leaves) on its door side; the landing floored
+  and clear;
 - the ring's roof flat at TERRACE_Z with nothing on it, and the Terraces row;
 - the chunk caps, the names and signs, the street door facing away from the drum and its approach under the
   canopy.
@@ -31,6 +38,7 @@ API
     section_checks(ctx, tables, towers, names_signs) -> checks() for every design tower, the site and sections read once
     section_parts(ctx, section) -> (parts [(aabb, corners, sourceId, component)], spatial hash) of an earlier section
     hits_poly(view, i, poly, z0, z1, tol=SET) -> part i reaches into the prism (convex CCW poly, z0 to z1)
+    check_heads(view, plan, heads, row, mine) -> [(passed, message)]: the below-street heads (above)
 """
 import math
 import sys
@@ -47,9 +55,9 @@ import seoul_towers_lobby_design_plan as DP  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
 from seoul_towers_layout import (  # noqa: E402
     AGENT_R, AVATAR_H, CHAIR_DEPTH, CLEAR_AISLE, CLEAR_PRIMARY, EPS, FIN2_D, FLOOR_LOBBY, GLASS_T, KEY_ARRIVALS,
-    KEY_LIFTS, KEY_OPENINGS, KEY_TERRACES, KIND_ENTRANCE, LOBBY_H, CANOPY_T, MCOL, M_LIFT, M_LOBBY, PATH_ROOT,
-    PATH_SEP, PCOL, ROLE, SET, STAND_Z, View, ccw, cell, clip, contains, hull, inside, overlap, reach, region_free_grid,
-    vdot, vlen, vsub, vunit)
+    KEY_LIFTS, KEY_OPENINGS, KEY_TERRACES, KIND_ENTRANCE, LOBBY_H, CANOPY_T, MCOL, M_LIFT, M_LOBBY,
+    PATH_ROOT, PATH_SEP, PCOL, ROLE, RP, SET, STAND_Z, View, ccw, cell, clip, contains, hull, inside, overlap, reach,
+    region_free_grid, vdot, vlen, vsub, vunit)
 from seoul_towers_lift import (  # noqa: E402
     check_clear, check_doors, check_wall, lift_layout, lifts_row)
 
@@ -66,7 +74,10 @@ JOINT_R = FIN2_D + GLASS_T     # a corner joint's reach from its run's corner: a
 ALLOW_CORNER, ALLOW_ASSEMBLY = "corner joints", "assembly pieces"
 CORNER_FAMILIES = ((ROLE["glazing"], ROLE["neck_glass"]), (ROLE["cove"],))
 ASSEMBLY_ROLES = (ROLE["planter"], ROLE["desk"], ROLE["lift"])
-ZONE_SAMPLES = 8               # the floor's cover over the zone and the seam, samples a side
+ZONE_SAMPLES = 8               # the floor's cover over the zone, the seam and the heads, samples a side
+BALUSTRADE_H = RP["BALUSTRADE_H"]   # the house guard's least height over the floor
+HEAD_GUARD, HEAD_SHAFT, HEAD_DOOR = (DP.HEAD_ROLES[k] for k in ("guard", "shaft", "shaft_door"))
+HEAD_PARTS = (HEAD_GUARD, HEAD_SHAFT, HEAD_DOOR)   # the heads' own roles: what may stand in the arrival zone
 STADIUM_LIST = 12              # source ids listed in the INFO line, at most
 COLUMN_ROLES = (PR.ENVELOPE_COLUMN, PR.ENVELOPE_COLUMN_FOOT)   # s3's envelopes a lobby part keeps COLUMN_GAP from
 NO_PART = "none"              # check_rig's nearest part when none reaches a column's height
@@ -371,13 +382,14 @@ def _zone_poly(zone):
     return [(zone["x0"], zone["y0"]), (zone["x1"], zone["y0"]), (zone["x1"], zone["y1"]), (zone["x0"], zone["y1"])]
 
 
-def check_routes(ctx, view, plan, lay, site, zone, mine):
-    key = plan["key"]
+def check_routes(ctx, view, plan, lay, site, heads, mine):
+    key, z = plan["key"], plan["z"]
     half = CLEAR_PRIMARY / 2
     step = DP.DESIGN_ROUTE_CELL
-    extra = DP.blocks(site) + [(_zone_poly(zone), plan["z"]["floor_top"], plan["z"]["floor_top"] + AVATAR_H)]
-    grid, x0, y0 = region_free_grid(view, [plan["lobby"]], plan["z"]["floor_top"], half + step, step, extra)
-    points = DP.route_points(plan, lay)
+    extra = DP.blocks(site) + [(heads[h]["poly"], z["floor_bottom"], z["floor_top"] + AVATAR_H)
+                               for h in (DP.HEAD_STAIR, DP.HEAD_SHAFT)]
+    grid, x0, y0 = region_free_grid(view, [plan["lobby"]], z["floor_top"], half + step, step, extra)
+    points = dict(DP.route_points(plan, lay), **DP.head_route_points(plan, heads))
     wide = reach(grid, x0, y0, points[DP.ROUTE_STREET], half, step)
     out = [(cell(x0, y0, p, step) in wide, f"{key}: a {CLEAR_PRIMARY}-wide route from the street door to {name} "
                                            f"({step} grid)")
@@ -435,21 +447,23 @@ def check_aisles(view, plan, site, zone, mine):
              f"column, jamb and s5's zone (CLEAR_AISLE {CLEAR_AISLE})")]
 
 
-def check_zone(ctx, view, plan, lay, site, zone, mine):
+def check_zone(ctx, view, plan, lay, site, zone, heads, mine):
     key = plan["key"]
     poly = _zone_poly(zone)
+    holes = [heads[h]["poly"] for h in (DP.HEAD_STAIR, DP.HEAD_SHAFT)]
     room = ccw(DL.offset(plan["base"], -CLEAR_AISLE))
     keep = [DP.core_poly(lay)] + [b for b, _, _ in DP.blocks(site)]
     least = min(DL.clearance(poly, b) for b in keep)
     f = plan["frame"]
     axis = min(abs(f.uv(p)[1]) for p in poly)
     crosses = min(f.uv(p)[1] for p in poly) < 0 < max(f.uv(p)[1] for p in poly)
-    in_it = [i for i in mine if _role(view, i) != ROLE["floor"]
+    in_it = [i for i in mine if _role(view, i) not in (ROLE["floor"],) + HEAD_PARTS
              and hits_poly(view, i, poly, plan["z"]["floor_top"], plan["z"]["floor_top"] + AVATAR_H)]
     floor = [i for i in mine if _role(view, i) == ROLE["floor"]]
     pts = [(zone["x0"] + (zone["x1"] - zone["x0"]) * (a + 0.5) / ZONE_SAMPLES,
             zone["y0"] + (zone["y1"] - zone["y0"]) * (b + 0.5) / ZONE_SAMPLES)
            for a in range(ZONE_SAMPLES) for b in range(ZONE_SAMPLES)]
+    pts = [p for p in pts if not any(DL.inside(ccw(DL.offset(h, SET)), p) for h in holes)]
     got = _covered(view, floor, pts)
     along = [f.uv(p)[0] for p in poly]
     return [(all(inside(room, p) for p in poly) and least >= CLEAR_PRIMARY - SET and not crosses
@@ -458,8 +472,146 @@ def check_zone(ctx, view, plan, lay, site, zone, mine):
              f"{zone['y1']:.1f}: in the base, {least:.2f} off the core, columns and jambs, {axis:.2f} off the axis, "
              f"along {min(along):.1f} to {max(along):.1f} (the drum side)"),
             (len(in_it) == 0 and got == len(pts),
-             f"{key}: s5's arrival zone open: {len(in_it)} parts standing in it, the floor whole over it ({got} of "
-             f"{len(pts)} points)")]
+             f"{key}: s5's arrival zone open: {len(in_it)} parts but the heads' standing in it, the floor whole over "
+             f"it outside the heads ({got} of {len(pts)} points)")]
+
+
+# ---------------------------------------------------------------------------------------------------- the heads
+def _quad_samples(poly, n=ZONE_SAMPLES):
+    """n by n points over a convex quad, its edges included (bilinear in its corners)."""
+    a, b, c, d = poly
+    out = []
+    for i in range(n):
+        for j in range(n):
+            s, t = i / (n - 1), j / (n - 1)
+            out.append(tuple((1 - s) * (1 - t) * a[k] + s * (1 - t) * b[k] + s * t * c[k] + (1 - s) * t * d[k]
+                             for k in (0, 1)))
+    return out
+
+
+def _edge_samples(p, q, n=ZONE_SAMPLES):
+    """n points along p..q, at the middles of its n equal stretches."""
+    return [(p[0] + (q[0] - p[0]) * (k + 0.5) / n, p[1] + (q[1] - p[1]) * (k + 0.5) / n) for k in range(n)]
+
+
+def _covering(view, parts, p):
+    """The parts whose plan footprint holds p."""
+    out = []
+    for i in parts:
+        a = view.aabb(i)
+        if a[0] <= p[0] <= a[3] and a[1] <= p[1] <= a[4] and inside(_foot(view, i), p):
+            out.append(i)
+    return out
+
+
+def _hole(view, plan, poly, other, floor, mine, allowed, what):
+    """One of the floor's holes: no floor SET inside it, the floor SET outside it (where the lobby has floor and no
+    other hole is), nothing but the allowed roles in its prism from the floor's bottom to AVATAR_H over its top."""
+    z = plan["z"]
+    inner = _quad_samples(ccw(DL.offset(poly, -SET)))
+    holes = [ccw(DL.offset(h, SET)) for h in other]
+    ring = ccw(DL.offset(poly, SET))
+    outer = [p for k in range(len(ring)) for p in _edge_samples(ring[k], ring[(k + 1) % len(ring)])
+             if contains([plan["lobby"]], p) and not any(DL.inside(h, p) for h in holes)]
+    in_floor = _covered(view, floor, inner)
+    round_it = _covered(view, floor, outer)
+    others = [i for i in mine if _role(view, i) not in allowed
+              and hits_poly(view, i, ccw(poly), z["floor_bottom"], z["floor_top"] + AVATAR_H)]
+    return [(in_floor == 0 and round_it == len(outer) and len(others) == 0,
+             f"{plan['key']}: {what}: no floor inside ({in_floor} of {len(inner)} points covered), the floor round it "
+             f"({round_it} of {len(outer)}), {len(others)} other parts in it")]
+
+
+def _guard_runs(stair):
+    """The guard's centre lines (the stair's guard), edge by edge: (guarded, p, q) in the stair's frame: the axis side
+    to the arrival end's line, the outer side to the opening's line, the drum end, the arrival end to the top flight,
+    and the arrival, open."""
+    u1 = stair["rect"][1]
+    ua, ub, va, vb = stair["guard"]
+    v_in, v_out = (va, vb) if stair["side"] > 0 else (vb, va)
+    arrival_v, out_v = stair["arrivalV"]
+    return [(True, (ua, v_in), (ub, v_in)), (True, (ua, v_out), (u1, v_out)), (True, (ua, va), (ua, vb)),
+            (True, (ub, v_in), (ub, arrival_v)), (False, (ub, arrival_v), (ub, out_v))]
+
+
+def _arrival_floor(view, plan, stair, floor):
+    """The floor reaching the opening's line along the arrival: points SET past it covered, so no gap over SET is
+    left behind the top flight's last nosing."""
+    f = plan["frame"]
+    u1 = stair["rect"][1]
+    arrival_v, out_v = stair["arrivalV"]
+    pts = [f.plan(*uv) for uv in _edge_samples((u1 + SET, arrival_v), (u1 + SET, out_v))]
+    got = _covered(view, floor, pts)
+    return [(got == len(pts), f"{plan['key']}: the floor reaches the stair's arrival edge (the opening's line, no wall "
+                              f"there): {got} of {len(pts)} points SET {SET} past it covered")]
+
+
+def _guard_check(view, plan, stair, mine):
+    """A guard part BALUSTRADE_H high over every sample of the wall's centre line but the arrival; nothing standing
+    over the arrival's."""
+    f, z = plan["frame"], stair["z"]
+    guard = [i for i in mine if _role(view, i) == HEAD_GUARD and view.aabb(i)[5] >= z + BALUSTRADE_H - SET]
+    standing = [i for i in mine if view.aabb(i)[5] > z + STAND_Z and view.aabb(i)[2] < z + AVATAR_H]
+    lost, open_hit, n_g, n_o = 0, 0, 0, 0
+    for guarded, p, q in _guard_runs(stair):
+        for uv in _edge_samples(p, q):
+            pt = f.plan(*uv)
+            if guarded:
+                n_g += 1
+                lost += len(_covering(view, guard, pt)) == 0
+            else:
+                n_o += 1
+                open_hit += len(_covering(view, standing, pt)) > 0
+    return [(lost == 0 and open_hit == 0 and n_g > 0 and n_o > 0,
+             f"{plan['key']}: the stair's guard over {n_g - lost} of {n_g} points of its wall but the arrival, at "
+             f"least BALUSTRADE_H {BALUSTRADE_H} high; the arrival open ({open_hit} of {n_o} points under a part)")]
+
+
+def _shaft_check(view, plan, shaft, mine):
+    """The shaft's walls round its centre line to the hall's ceiling, the door's two leaves on its door side (the
+    house's service lift door), nothing at all inside its walls."""
+    z, top = shaft["z"], plan["z"]["ceiling"]
+    walls = [i for i in mine if _role(view, i) == HEAD_SHAFT and view.aabb(i)[5] >= top - SET]
+    leaves = [i for i in mine if _role(view, i) == HEAD_DOOR and view.names.get(i) == DP.SERVICE_DOOR_NAME]
+    mid = ccw(DL.offset(shaft["poly"], -shaft["wallT"] / 2))
+    door = shaft["door"]
+    pts = [p for k in range(len(mid)) for p in _edge_samples(mid[k], mid[(k + 1) % len(mid)])]
+    lost = sum(1 for p in pts if len(_covering(view, walls, p)) == 0)
+    x_face = shaft["face"][0][0]
+    on_side = all(abs((view.aabb(i)[0] + view.aabb(i)[3]) / 2 - (x_face - shaft["doorX"] * shaft["wallT"] / 2))
+                  <= shaft["wallT"] / 2 for i in leaves)
+    span = (max(view.aabb(i)[4] for i in leaves) - min(view.aabb(i)[1] for i in leaves)) if leaves else 0.0
+    high = {round(view.aabb(i)[5] - view.aabb(i)[2], 3) for i in leaves}
+    clear = ccw(DL.offset(shaft["poly"], -shaft["wallT"]))
+    inside_it = [i for i in mine if hits_poly(view, i, clear, z - SET, top)]
+    ok = lost == 0 and len(leaves) == 2 and on_side and abs(span - vlen(vsub(door[1], door[0]))) <= SET \
+        and high == {DP.SERVICE_DOOR_H} and len(inside_it) == 0
+    return [(ok, f"{plan['key']}: the service lift's walls round {len(pts) - lost} of {len(pts)} points of its centre "
+                 f"line to the ceiling; {len(leaves)} {DP.SERVICE_DOOR_NAME} leaves on its door side (plan x "
+                 f"{shaft['doorX']:+d}), "
+                 f"{span:.2f} wide, {sorted(high)} high (SERVICE_DOOR_W {DP.SERVICE_DOOR_W}, SERVICE_DOOR_H "
+                 f"{DP.SERVICE_DOOR_H}); {len(inside_it)} parts inside its walls")]
+
+
+def check_heads(view, plan, heads, row, mine):
+    z = plan["z"]
+    st, sh, la = heads[DP.HEAD_STAIR], heads[DP.HEAD_SHAFT], heads[DP.HEAD_LANDING]
+    flush = [abs(r["z"] - z["floor_top"]) <= EPS for r in (heads, st, sh, la)]
+    out = [(row == DP.heads_row(heads) and all(flush),
+            f"{plan['key']}: the BelowHeads row is below_heads(ctx, tower)'s, every record flush with the floor's "
+            f"top z {z['floor_top']:.3f} ({flush})")]
+    floor = [i for i in mine if _role(view, i) == ROLE["floor"]]
+    out += _hole(view, plan, st["poly"], [sh["poly"]], floor, mine, (HEAD_GUARD,), "the stair's cut")
+    out += _hole(view, plan, sh["poly"], [st["poly"]], floor, mine, (HEAD_SHAFT, HEAD_DOOR), "the shaft")
+    out += _arrival_floor(view, plan, st, floor)
+    out += _guard_check(view, plan, st, mine) + _shaft_check(view, plan, sh, mine)
+    inner = _quad_samples(ccw(DL.offset(la["poly"], -SET)))
+    got = _covered(view, floor, inner)
+    standing = [i for i in mine if hits_poly(view, i, la["poly"], z["floor_top"], z["floor_top"] + AVATAR_H)]
+    out.append((got == len(inner) and len(standing) == 0,
+                f"{plan['key']}: the service lift's landing floored ({got} of {len(inner)} points) and clear "
+                f"({len(standing)} parts in it)"))
+    return out
 
 
 # ---------------------------------------------------------------------------------------------------- the rest
@@ -514,12 +666,14 @@ def checks(ctx, view, tables, tower, site, sections, names_signs):
     model = view.model_named(key, 0)
     lobby = view.model_named(M_LOBBY, model)
     zone = tables.get(KEY_ARRIVALS, {}).get(key)
-    if lobby == 0 or zone is None:
-        return [(False, f"{key}: no design lobby model or Arrivals row")]
+    row = tables.get(DP.KEY_BELOW_HEADS, {}).get(key)
+    if lobby == 0 or zone is None or row is None:
+        return [(False, f"{key}: no design lobby model, Arrivals row or BelowHeads row")]
     plan = DP.design_plan(ctx, tower)
     lay = lift_layout(ctx, tower)
     mine_site = DP.near(site, plan)
     mine = view.under(lobby)
+    heads = DP.below_heads(ctx, tower, site)
     out = check_lifts(ctx, view, tables, tower, lobby)
     out += check_seam(view, plan, mine)
     out += check_rig(view, plan, mine, site)
@@ -529,9 +683,10 @@ def checks(ctx, view, tables, tower, site, sections, names_signs):
     if DP.SECTION_PRODUCTION in sections:
         out += check_production(view, plan, mine, sections[DP.SECTION_PRODUCTION])
     out += check_self(view, plan, mine)
-    out += check_routes(ctx, view, plan, lay, mine_site, zone, mine)
+    out += check_routes(ctx, view, plan, lay, mine_site, heads, mine)
     out += check_aisles(view, plan, mine_site, zone, mine)
-    out += check_zone(ctx, view, plan, lay, mine_site, zone, mine)
+    out += check_zone(ctx, view, plan, lay, mine_site, zone, heads, mine)
+    out += check_heads(view, plan, heads, row, mine)
     out += check_terrace(view, plan, mine, tables)
     out += check_counts(view, lobby, key)
     out += names_signs(view, lobby, key)
