@@ -4,27 +4,14 @@
 -- from, never from loaded Instances (invariant I02), as EclipseManifest does for the heads. Pure Luau, no Roblox API and
 -- no state: the caller passes Plan and Kit in.
 --   EclipseRoom.build(plan, kit, warn?) -> VenueTrack.RoomVenue
---     rows        each scene's room row by Show/ShowNames.SceneId, from Kit.ClubLife.Show.Rooms (keyed by SceneId field
---                 name), every string narrowed through Show/RoomNames; a row naming a value RoomNames lacks, or a key
---                 that is no SceneId field name or is BASELINE (answer 19: today's room), is left out, warned
---     semantic    Show.Semantic's EnergyStep and MaxLate, and the accent policy of the rave's Event level (Rave.Levels
---                 .Event: its Accent the base, its DropAccent from each drop to the first phrase start at least
---                 Rave.DropMinBeats after it, the whole room in DropAccent through a peak drop's first
---                 Rave.PeakRedBeats beats), the accents by EclipseRoom.Accents; the renderers paint the frame's own
---                 RaveFrame accent, so this policy shapes the generators' roles only
---     lasers      the two laser units (Plan.CLUB_LASERS, RoomLights.projectors about the halo's centre, Kit.Detail
---                 .LASER_BEAMS rays each, ids RoomLights.Id.Projector .. their place) and Show.Lasers
---     arch        the domains below and Show.Arch
---     events      the emitters (jets: the CO2 nozzles' ids, ClubBlastsLayout.nozzleIds left to right; confetti: the
---                 one confetti box, ClubBlastsNames.Made.Confetti; sparks: none, ECLIPSE has no sparks) and each event
---                 family's params from Show.Events, each burst as long as its renderer's (ClubBlastsConfig's Co2 and
---                 Confetti Seconds; sparks take the jets')
---     flash, flashTolerance  Show.Flash: MaxRate, Window, ClusterWindow, Rank by RoomNames.RoomFamily field name, and
---                 Tolerance
---     beatsPerBar Rave.BarBeats
---     atmosphere(trackKey, clock)  RoomHaze.zones over the Plan and Rave.Haze (the zones RoomHaze.write reads, in its
---                 order), RoomHaze.params of Show.Atmosphere keyed by the track, the bar starts (clock.downbeats) as
---                 the puff beats (Show.Atmosphere.Puffs: an eligible bar start puffs)
+--     RoomSettings.room over Kit (the rows, semantic, flash, beats a bar, the lasers', architecture's, events' and
+--     atmosphere's params: ECLIPSE's settings, which every venue's room shares) and ECLIPSE's own records:
+--     projectors  the two laser units (Plan.CLUB_LASERS, RoomLights.projectors about the halo's centre, Kit.Detail
+--                 .LASER_BEAMS rays each, ids RoomLights.Id.Projector .. their place)
+--     domains     the domains below
+--     emitters    jets: the CO2 nozzles' ids, ClubBlastsLayout.nozzleIds left to right; confetti: the one confetti box,
+--                 ClubBlastsNames.Made.Confetti; sparks: none, ECLIPSE has no sparks
+--     zones       RoomHaze.zones over the Plan and Rave.Haze (the zones RoomHaze.write reads, in its order)
 --   The domains, in this order:
 --     the halo's two rings and the corona, ids HaloShow.RINGS (Outer, Inner, Corona: RaveRigRoom.feed and RaveRigLoop
 --       read them by ring), each one sample per Glow part as Club.halo and Club.corona cut them
@@ -36,50 +23,27 @@
 --       middle's plan distance from the halo's centre over the widest ring's mean semi-axis, at most 1. No renderer
 --       reads these five yet (ClubRig's hook joins at the build turn)
 --   EclipseRoom.Domain: the five path domains' ids
---   EclipseRoom.Accents: the rave's accent names (ClubRave.VIOLET, RED) as the room's accents (A, B)
+--   EclipseRoom.Accents: RoomSettings.Accents (the rave's accent names as the room's accents)
 -- Test: studio/club/tests/show/eclipse_room.luau. ModuleScript at ReplicatedStorage.DalbitClub.EclipseRoom. Mirror of
 -- studio/club/client/EclipseRoom.luau.
 local ClubBlastsConfig = require("./ClubBlastsConfig")
 local ClubBlastsLayout = require("./ClubBlastsLayout")
 local ClubBlastsNames = require("./ClubBlastsNames")
-local ClubRave = require("./ClubRave")
 local Geometry = require("./EclipseRoomGeometry")
 local HaloShow = require("./HaloShow")
 local RoomHaze = require("./RoomHaze")
 local RoomLights = require("./RoomLights")
 local RoomNames = require("./Show/RoomNames")
-local RoomShow = require("./Show/RoomShow")
+local RoomSettings = require("./RoomSettings")
 local RoomTypes = require("./Show/RoomTypes")
-local ShowNames = require("./Show/ShowNames")
-local ShowTypes = require("./Show/ShowTypes")
 local VenueTrack = require("./VenueTrack")
 
-type SceneId = ShowTypes.SceneId
-type RoomRow = RoomTypes.RoomRow
-type RoomAccent = RoomTypes.RoomAccent
 type ArchDomain = RoomTypes.ArchDomain
-type EventFamily = RoomTypes.EventFamily
-type EventSequence = RoomTypes.EventSequence
 type Rect = { number }
 type Point = { number }
 
--- one scene's rows as Kit writes them (Show/RoomNames' values as strings)
-export type RowInput = {
-	laser: { look: string, relationship: string, periodBeats: number, activeShare: number },
-	arch: { field: string, intensity: number, periodBeats: number },
-	atmosphere: { preset: string, multiplier: number, responseSeconds: number },
-	events: { jets: string, confetti: string, sparks: string },
-}
-export type EventInput = {
-	Cooldown: number,
-	Cap: number,
-	Sequences: { string },
-	Stagger: number,
-	MinIntensity: number,
-	MaxLate: number,
-	Flash: boolean,
-	Priority: number,
-}
+export type RowInput = RoomSettings.RowInput
+export type EventInput = RoomSettings.EventInput
 
 -- the Plan values the room reads
 export type PlanInput = RoomHaze.PlanInput & {
@@ -107,31 +71,10 @@ export type KitInput = {
 		KICK_D: number,
 	},
 	ClubLife: {
-		Show: {
-			Rooms: { [string]: RowInput },
-			Lasers: RoomTypes.LaserParams,
-			Arch: RoomTypes.ArchParams,
-			Atmosphere: RoomHaze.AtmosphereInput,
-			Semantic: { EnergyStep: number, MaxLate: number },
-			Events: { [string]: EventInput },
-			Flash: {
-				MaxRate: number,
-				Window: number,
-				ClusterWindow: number,
-				Tolerance: number,
-				Rank: { [string]: number },
-			},
-		},
-		Rave: RoomHaze.RaveInput & {
-			BarBeats: number,
-			DropMinBeats: number,
-			PeakRedBeats: number,
-			Levels: { Event: { Accent: string, DropAccent: string, DropPhrases: number } },
-		},
+		Show: RoomSettings.ShowInput,
+		Rave: RoomHaze.RaveInput & RoomSettings.RaveInput,
 	},
 }
-
-local MODULE = "EclipseRoom"
 
 local EclipseRoom = {}
 
@@ -143,117 +86,9 @@ EclipseRoom.Domain = table.freeze({
 	Vip = "vip_dance",
 })
 
-local ACCENTS: { [string]: RoomAccent } = {
-	[ClubRave.VIOLET] = RoomNames.Accent.AccentA,
-	[ClubRave.RED] = RoomNames.Accent.AccentB,
-}
-EclipseRoom.Accents = table.freeze(ACCENTS)
+EclipseRoom.Accents = RoomSettings.Accents
 
--- each Show/RoomNames table's values as a map from each value to itself, to narrow Kit's strings (each cloned under its
--- union first: a frozen record's values iterate untyped)
-local LOOKS: { [string]: RoomTypes.LaserLook } = {}
-for _, v: RoomTypes.LaserLook in table.clone(RoomNames.LaserLook) :: { [string]: RoomTypes.LaserLook } do
-	LOOKS[v] = v
-end
-local RELATIONSHIPS: { [string]: RoomTypes.Relationship } = {}
-for _, v: RoomTypes.Relationship in table.clone(RoomNames.Relationship) :: { [string]: RoomTypes.Relationship } do
-	RELATIONSHIPS[v] = v
-end
-local FIELDS: { [string]: RoomTypes.ArchField } = {}
-for _, v: RoomTypes.ArchField in table.clone(RoomNames.ArchField) :: { [string]: RoomTypes.ArchField } do
-	FIELDS[v] = v
-end
-local PRESETS: { [string]: RoomTypes.AtmospherePreset } = {}
-for _, v: RoomTypes.AtmospherePreset in
-	table.clone(RoomNames.AtmospherePreset) :: { [string]: RoomTypes.AtmospherePreset }
-do
-	PRESETS[v] = v
-end
-local PERMISSIONS: { [string]: RoomTypes.EventPermission } = {}
-for _, v: RoomTypes.EventPermission in table.clone(RoomNames.EventPermission) :: { [string]: RoomTypes.EventPermission } do
-	PERMISSIONS[v] = v
-end
-local SEQUENCES: { [string]: EventSequence } = {}
-for _, v: EventSequence in table.clone(RoomNames.EventSequence) :: { [string]: EventSequence } do
-	SEQUENCES[v] = v
-end
-local SCENES: { [string]: SceneId } = table.clone(ShowNames.SceneId)
-local FAMILIES: { [string]: RoomTypes.RoomFamily } = table.clone(RoomNames.RoomFamily)
-local EVENT_FAMILIES: { [string]: EventFamily } = table.clone(RoomNames.EventFamily)
-
-type Warn = (message: string) -> ()
-
--- one Kit row as a RoomRow, nil when it names a value RoomNames lacks
-local function rowOf(r: RowInput): RoomRow?
-	local l, a, at, e = r.laser, r.arch, r.atmosphere, r.events
-	local look: RoomTypes.LaserLook? = LOOKS[l.look]
-	local rel: RoomTypes.Relationship? = RELATIONSHIPS[l.relationship]
-	local field: RoomTypes.ArchField? = FIELDS[a.field]
-	local preset: RoomTypes.AtmospherePreset? = PRESETS[at.preset]
-	local jets: RoomTypes.EventPermission? = PERMISSIONS[e.jets]
-	local confetti: RoomTypes.EventPermission? = PERMISSIONS[e.confetti]
-	local sparks: RoomTypes.EventPermission? = PERMISSIONS[e.sparks]
-	if
-		look == nil
-		or rel == nil
-		or field == nil
-		or preset == nil
-		or jets == nil
-		or confetti == nil
-		or sparks == nil
-	then
-		return nil
-	end
-	return {
-		laser = { look = look, relationship = rel, periodBeats = l.periodBeats, activeShare = l.activeShare },
-		arch = { field = field, intensity = a.intensity, periodBeats = a.periodBeats },
-		atmosphere = { preset = preset, multiplier = at.multiplier, responseSeconds = at.responseSeconds },
-		events = { jets = jets, confetti = confetti, sparks = sparks },
-	}
-end
-
-local function rowsOf(rooms: { [string]: RowInput }, warn: Warn): { [SceneId]: RoomRow }
-	local out: { [SceneId]: RoomRow } = {}
-	for name, r in rooms do
-		local scene: SceneId? = SCENES[name]
-		local row = if scene ~= nil and scene ~= ShowNames.SceneId.Baseline then rowOf(r) else nil
-		if scene ~= nil and row ~= nil then
-			out[scene] = row
-		else
-			warn(
-				MODULE
-					.. ": a room row is no scene's, BASELINE's, or names a value Show/RoomNames lacks; left out: "
-					.. name
-			)
-		end
-	end
-	return out
-end
-
-local function semanticOf(kit: KitInput, warn: Warn): RoomTypes.SemanticParams
-	local rave, s = kit.ClubLife.Rave, kit.ClubLife.Show.Semantic
-	local level = rave.Levels.Event
-	local base: RoomAccent? = ACCENTS[level.Accent]
-	local drop: RoomAccent? = ACCENTS[level.DropAccent]
-	if level.DropPhrases ~= 1 then
-		warn(MODULE .. ": the Event level's DropPhrases isn't 1; the room's drop accent holds one phrase")
-	end
-	if base == nil or drop == nil then
-		warn(MODULE .. ": the Event level's accents aren't the rave's; the room's semantic stream has no accent")
-		return { energyStep = s.EnergyStep, maxLate = s.MaxLate }
-	end
-	return {
-		energyStep = s.EnergyStep,
-		maxLate = s.MaxLate,
-		accent = {
-			base = base,
-			drop = drop,
-			dropMinBeats = rave.DropMinBeats,
-			peakAllBeats = rave.PeakRedBeats,
-			peakAll = drop,
-		},
-	}
-end
+type Warn = RoomSettings.Warn
 
 -- the halo's rings and the corona as ring domains, with the halo's centre and the widest ring's mean semi-axis
 local function ringDomains(plan: PlanInput, kit: KitInput): ({ ArchDomain }, Point, number)
@@ -307,89 +142,21 @@ local function domainsOf(plan: PlanInput, kit: KitInput): { ArchDomain }
 	return out
 end
 
--- one family's params, nil when a sequence names a value RoomNames lacks
-local function familyOf(e: EventInput, duration: number): RoomTypes.EventFamilyParams?
-	local sequences: { EventSequence } = {}
-	for _, name in e.Sequences do
-		local s: EventSequence? = SEQUENCES[name]
-		if s == nil then
-			return nil
-		end
-		table.insert(sequences, s)
-	end
-	return {
-		cooldown = e.Cooldown,
-		cap = e.Cap,
-		sequences = sequences,
-		stagger = e.Stagger,
-		duration = duration,
-		minIntensity = e.MinIntensity,
-		maxLate = e.MaxLate,
-		flash = e.Flash,
-		priority = e.Priority,
-	}
-end
-
-local function eventsOf(kit: KitInput, warn: Warn): RoomShow.EventConfig
-	local F = RoomNames.EventFamily
-	local co2, confetti = ClubBlastsConfig.Co2, ClubBlastsConfig.Confetti
-	local seconds: { [EventFamily]: number } =
-		{ [F.Jets] = co2.Seconds, [F.Confetti] = confetti.Seconds, [F.Sparks] = co2.Seconds }
-	local params: RoomTypes.EventParams = {}
-	for name, e in kit.ClubLife.Show.Events do
-		local family: EventFamily? = EVENT_FAMILIES[name]
-		local duration = if family ~= nil then seconds[family] else nil
-		local p = if duration ~= nil then familyOf(e, duration) else nil
-		if family ~= nil and p ~= nil then
-			params[family] = p
-		else
-			warn(MODULE .. ": an event family's values name no event-row family or sequence; left out: " .. name)
-		end
-	end
-	return {
-		emitters = {
-			[F.Jets] = ClubBlastsLayout.nozzleIds(ClubBlastsNames.Made.NozzlePrefix, co2),
-			[F.Confetti] = { ClubBlastsNames.Made.Confetti },
-		},
-		params = params,
-	}
-end
-
-local function flashOf(kit: KitInput): RoomTypes.FlashParams
-	local f = kit.ClubLife.Show.Flash
-	local rank: RoomTypes.FlashRank = {}
-	for name: string, family: RoomTypes.RoomFamily in FAMILIES do
-		local r = f.Rank[name]
-		if r ~= nil then
-			rank[family] = r
-		end
-	end
-	return { maxRate = f.MaxRate, window = f.Window, clusterWindow = f.ClusterWindow, rank = rank }
-end
-
 local function noWarn(_message: string) end
 
 function EclipseRoom.build(plan: PlanInput, kit: KitInput, warn: Warn?): VenueTrack.RoomVenue
 	local say: Warn = if warn ~= nil then warn else noWarn
-	local show = kit.ClubLife.Show
-	local zones = RoomHaze.zones(plan, kit.ClubLife.Rave.Haze)
-	local atmosphere = show.Atmosphere
-	return {
-		rows = rowsOf(show.Rooms, say),
-		semantic = semanticOf(kit, say),
-		lasers = {
-			projectors = RoomLights.projectors(plan.CLUB_LASERS, plan.HALO_OUTER, kit.Detail.LASER_BEAMS),
-			params = show.Lasers,
+	local co2 = ClubBlastsConfig.Co2
+	local F = RoomNames.EventFamily
+	return RoomSettings.room(kit, say, {
+		projectors = RoomLights.projectors(plan.CLUB_LASERS, plan.HALO_OUTER, kit.Detail.LASER_BEAMS),
+		domains = domainsOf(plan, kit),
+		emitters = {
+			[F.Jets] = ClubBlastsLayout.nozzleIds(ClubBlastsNames.Made.NozzlePrefix, co2),
+			[F.Confetti] = { ClubBlastsNames.Made.Confetti },
 		},
-		arch = { domains = domainsOf(plan, kit), params = show.Arch },
-		events = eventsOf(kit, say),
-		flash = flashOf(kit),
-		flashTolerance = show.Flash.Tolerance,
-		beatsPerBar = kit.ClubLife.Rave.BarBeats,
-		atmosphere = function(trackKey: string, clock: RoomTypes.BeatClock): RoomShow.AtmosphereConfig
-			return { zones = zones, params = RoomHaze.params(atmosphere, trackKey), puffBeats = clock.downbeats }
-		end,
-	}
+		zones = RoomHaze.zones(plan, kit.ClubLife.Rave.Haze),
+	})
 end
 
 return table.freeze(EclipseRoom)

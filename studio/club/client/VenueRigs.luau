@@ -19,6 +19,10 @@
 --     why a venue's rigs run no RaveRig session, or nil when they run one: a venue with no Rave values runs none
 --     (section 1, "A dormant venue"); the reason says whether it is dormant (no show switch in switches true in its
 --     Show and no Show.Families entry true) or turns a family on with no Rave values
+--   VenueRigs.plan(venue, house, find) -> (Plan?, string?)
+--     the plan a venue's Manifest and Room builders read (section 4): house (the house Plan) when the entry names no
+--     Plan, else find(venue.Plan), the module the caller finds by that name (the runtime: ReplicatedStorage.DalbitShared's
+--     child); nil and the reason, naming the venue and the module, with find's detail, when find gives none
 -- State: each registry holds its own sessions and warned reasons; the module holds none. The runner script that creates
 -- its registry is that registry's one owner.
 -- Test: studio/club/tests/show/venues.luau.
@@ -39,6 +43,8 @@ export type Deps<Rig, Venue, Session> = {
 
 -- the venue entry fields idle reads (a Kit.ShowVenues entry)
 export type Entry = { Id: string, Show: { [string]: unknown }?, Rave: unknown? }
+-- the venue entry fields plan reads (a Kit.ShowVenues entry): Plan names its plan data module, absent for the house Plan
+export type PlanEntry = { Id: string, Plan: string? }
 
 export type Registry<Rig, Session> = {
 	add: (self: Registry<Rig, Session>, rig: Rig, attr: unknown) -> Session?,
@@ -156,6 +162,25 @@ function VenueRigs.idle(venue: Entry, switches: { string }): string?
 		MODULE,
 		venue.Id
 	)
+end
+
+function VenueRigs.plan<Plan>(venue: PlanEntry, house: Plan, find: (name: string) -> (Plan?, string?)): (Plan?, string?)
+	local name = venue.Plan
+	if name == nil then
+		return house, nil
+	end
+	local found, detail = find(name)
+	if found == nil then
+		return nil,
+			string.format(
+				"%s: venue %q names the plan module %q, which can't be loaded (%s); its rigs run no RaveRig session",
+				MODULE,
+				venue.Id,
+				name,
+				if detail ~= nil then detail else "not found"
+			)
+	end
+	return found, nil
 end
 
 return table.freeze(VenueRigs)

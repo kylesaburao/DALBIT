@@ -1,0 +1,345 @@
+#!/usr/bin/env python3
+"""Where the stadium roof seats on the towers (studio/context/seoul_towers_roof_seat.py) on the plan core's real ctx,
+with every tower's design loft (as seoul_towers_loft_test switches it on): face_band's outline, facade depths, floor
+lines and drum-side facets for each tower over the roof's band; the separating-axis test on boxes and wedges; with a
+stub roof (STUB: springs on each design tower's drum-side face at STUB_Z on its bearing and its joint's two opening
+edges, an edge line SLOT_W off the outline between them rising STUB_RISE at the bearing, an envelope STUB_REACH out
+from each spring), the shoes (one per spring, ids, sizes, front face on the bearing face), the seat's rows built on
+the design towers and every seat check passing on them (each spring's shoe, nothing meeting a shoe or an envelope,
+the slot following the edge), the facade's count with the seat windows, a box on a facet outside the window caught by
+rule_hits, nothing built for an archive tower; without the roof, add builds nothing and prints one NOTE line, and the
+section's Facade carries no windows. Run from the repo root:
+    python3 studio/context/tests/seoul_towers_roof_seat_test.py
+Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
+"""
+import contextlib
+import io
+import math
+import runpy
+import sys
+from pathlib import Path
+
+CONTEXT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(CONTEXT))
+PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
+import seoul_towers as ST  # noqa: E402
+import seoul_towers_drum_line as DL  # noqa: E402
+import seoul_towers_joint as TJ  # noqa: E402
+import seoul_towers_loft as TL  # noqa: E402
+import seoul_towers_rows as TR  # noqa: E402
+import seoul_towers_facade_recess as RC  # noqa: E402
+import seoul_towers_roof_seat as RS  # noqa: E402
+import seoul_towers_roof_seat_checks as RSC  # noqa: E402
+
+BAND = (100.0, 140.0)    # the roof's band round its springs at about z 120 (answer 123), as b1 reads it
+FAILS = []
+INFO = "INFO"
+SEAT_STEM = Path(RS.__file__).stem   # the seat as seoul_towers.MODULES names it
+DESIGN = {k: TL.DESIGN for k in TL.SOURCE}
+ARCHIVE = {k: TL.ARCHIVE for k in TL.SOURCE}
+
+# The stub roof (b1's seoul_roof isn't written yet): its roles, springs, sections, edge and envelopes.
+ROLE_SPINE, ROLE_EDGE_L, ROLE_EDGE_R = "spine", "edge_l", "edge_r"
+STUB_Z = 120.0                                    # answer 123: the spines spring at about 120
+STUB_SECTION = {ROLE_SPINE: (3.0, 5.0), ROLE_EDGE_L: (2.0, 4.0), ROLE_EDGE_R: (2.0, 4.0)}   # (w, h), studs
+STUB_RISE = 2.0                                   # the stub edge's rise at the bearing (a sloped slot)
+STUB_STEP = 2.0                                   # degrees between the stub edge's points
+STUB_REACH = 40.0                                 # each stub envelope's length out from its spring
+STUB_IN = 0.9                                     # the edge springs stand this share of the opening's half angle out
+RAY_EPS = 1e-12                                   # a ray this near parallel to a segment misses it
+BEAM_002 = "rigging.portal_collecting_beam.002"   # s3's id of SKY GATE's exposed beam (answer 142)
+
+
+def report(ok, msg):
+    print(("PASS " if ok else "FAIL ") + msg)
+    if not ok:
+        FAILS.append(msg)
+
+
+def make_ctx():
+    objects, constants, _ = PLAN["load_archive"]()
+    return PLAN["Ctx"](objects, constants)
+
+
+def raises(fn):
+    try:
+        fn()
+    except ValueError:
+        return True
+    return False
+
+
+def check_face_band(ctx):
+    design = {t["key"]: t for t in ST.tower_records(ctx, sources={k: TL.DESIGN for k in TL.SOURCE})}
+    root = (ctx.root.x, ctx.root.y)
+    envelopes = RC.rig_envelopes(ctx)
+    for key in RS.TOWER_KEYS:
+        fb = RS.face_band(ctx, key, *BAND)
+        t = design[key]
+        recess = RC.plan(t, envelopes)
+        zs = (BAND[0], (BAND[0] + BAND[1]) / 2, BAND[1])
+        same = all(fb[RS.FB_OUTLINE_AT](z) == RC.stepped(t, recess, z)[0]
+                   and fb[RS.FB_EDGES_AT](z) == RC.stepped(t, recess, z)[1] for z in zs)
+        plain = all(fb[RS.FB_OUTLINE_AT](z) == ST.envelope(t, z) for z in zs if RC.profile_at(recess, z) == {})
+        stepped = [z for z in zs if RC.profile_at(recess, z) != {}]
+        report(same and plain and all(TL.area(fb[RS.FB_OUTLINE_AT](z)) > 0 for z in zs)
+               and fb[RS.FB_SIDES] == t["sides"],
+               f"{key} face_band: outline_at is the design loft's envelope, stepped in at the recess (z {stepped}), "
+               f"with its edges; CCW, {fb[RS.FB_SIDES]} sides")
+        faces = sorted(f[RS.MF_ID] for f in fb[RS.FB_MEMBER_FACES])
+        want = sorted(e[RC.ENV_ID] for e, _ in RC.exposed(t, envelopes)
+                      if RC.zrange(e)[0] < BAND[1] and RC.zrange(e)[1] > BAND[0])
+        report(faces == want, f"{key} face_band: the exposed members' faces toward the root {faces}")
+        want_rings = [z for z, _ in t["rings"] if BAND[0] < z < BAND[1]]
+        report(fb[RS.FB_RINGS] == want_rings, f"{key} face_band: rings in the band {fb[RS.FB_RINGS]}")
+        depths = (fb[RS.FB_GLASS_IN], fb[RS.FB_GLASS_T], fb[RS.FB_MULLION_D], fb[RS.FB_FIN_D], fb[RS.FB_SLAB_OUT],
+                  fb[RS.FB_SET])
+        report(depths == (ST.TIER["glass_in"], ST.KIT_GLASS_T, ST.TIER["fin2_d"], ST.TIER["fin_d"],
+                          ST.TIER["slab_out"], ST.SET), f"{key} face_band: the facade's depths {depths}")
+        want_slabs = [z for _, z in ST.floor_lines(t) if BAND[0] <= z <= BAND[1]]
+        report(fb[RS.FB_SLABS] == want_slabs and len(want_slabs) > 0, f"{key} face_band: floor lines "
+                                                                       f"{fb[RS.FB_SLABS]}")
+        j = ST.joint(ctx, RS.NAME_EN[key])
+        bearing = DL.angle_of(ctx, j[TJ.J_CENTRE])
+        poly = ST.envelope(t, sum(BAND) / 2)   # the drum side is the loft's facets
+        near = DL.ray_hits(poly, root, bearing)[0]
+        hit = (root[0] + near * math.cos(math.radians(bearing)), root[1] + near * math.sin(math.radians(bearing)))
+        on = min(range(len(poly)), key=lambda k: _seg_dist(hit, poly[k], poly[(k + 1) % len(poly)]))
+        nrm = RS.facet_normals(poly)
+        facing = all(nrm[k][0] * (root[0] - poly[k][0]) + nrm[k][1] * (root[1] - poly[k][1]) > 0
+                     for k in fb[RS.FB_DRUM_SIDE])
+        report(on in fb[RS.FB_DRUM_SIDE] and facing and fb[RS.FB_CENTRE] == j[TJ.J_CENTRE],
+               f"{key} face_band: drum side {fb[RS.FB_DRUM_SIDE]} holds the facet on the bearing ({on}), each "
+               f"facing the root")
+    report(raises(lambda: RS.face_band(ctx, "Tower", *BAND)) and raises(lambda: RS.face_band(ctx, "Needle", 0, 10))
+           and raises(lambda: RS.face_band(ctx, "Needle", 140, 100)),
+           "face_band raises on an unknown tower, a band in the lobby and a band upside down")
+    report(RS.SLOT_W == 2.0, f"SLOT_W {RS.SLOT_W} (b3's value, answer 127)")
+
+
+def _seg_dist(p, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy)))
+    return math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t)
+
+
+# ---------------------------------------------------------------------------------------------------- the stub roof
+def ray_cross(o, deg, a, b):
+    """Where the ray from o at bearing deg crosses segment a-b: (distance, point) or None."""
+    d = (math.cos(math.radians(deg)), math.sin(math.radians(deg)))
+    ex, ey = b[0] - a[0], b[1] - a[1]
+    den = d[0] * ey - d[1] * ex
+    if abs(den) < RAY_EPS:
+        return None
+    t = ((a[0] - o[0]) * ey - (a[1] - o[1]) * ex) / den
+    u = ((a[0] - o[0]) * d[1] - (a[1] - o[1]) * d[0]) / den
+    return (t, (o[0] + d[0] * t, o[1] + d[1] * t)) if t > 0 and 0 <= u <= 1 else None
+
+
+class Stub:
+    """A stand-in for b1's seoul_roof on the design towers: every spring and edge point on face_band's (stepped)
+    outline, or on an exposed rig member's face where the ray from the root meets that first (answer 142: SKY GATE's
+    spine on beam 002, its point SHOE_DEPTH out from the face)."""
+
+    def __init__(self, ctx):
+        self.towers = {t["key"]: t for t in ST.tower_records(ctx, sources=DESIGN)}
+        self.bands = {key: RS.face_band(ctx, key, *BAND) for key in RS.TOWER_KEYS}
+
+    def _frame(self, ctx, key):
+        j = ST.joint(ctx, RS.NAME_EN[key])
+        return DL.angle_of(ctx, j[TJ.J_CENTRE]), j[TJ.J_OPENING][TJ.O_HALF] * STUB_IN
+
+    def _hit(self, ctx, key, deg, z):
+        """(point, outward normal, member face or None) where the ray from the root first meets the tower at z."""
+        root = (ctx.root.x, ctx.root.y)
+        fb = self.bands[key]
+        poly = fb[RS.FB_OUTLINE_AT](z)
+        best = None
+        for k, nrm in enumerate(RS.facet_normals(poly)):
+            got = ray_cross(root, deg, poly[k], poly[(k + 1) % len(poly)])
+            if got is not None and (best is None or got[0] < best[0]):
+                best = (got[0], got[1], nrm, None)
+        for f in fb[RS.FB_MEMBER_FACES]:
+            got = ray_cross(root, deg, f[RS.MF_A], f[RS.MF_B]) if f[RS.MF_Z0] <= z <= f[RS.MF_Z1] else None
+            if got is not None and (best is None or got[0] < best[0]):
+                best = (got[0], got[1], f[RS.MF_OUT], f)
+        return best[1], best[2], best[3]
+
+    def roof_springs(self, ctx):
+        out = []
+        for key in RS.TOWER_KEYS:
+            bearing, half = self._frame(ctx, key)
+            for role, off in ((ROLE_EDGE_L, -half), (ROLE_SPINE, 0.0), (ROLE_EDGE_R, half)):
+                p, nrm, face = self._hit(ctx, key, bearing + off, STUB_Z)
+                if face is not None:
+                    p = (p[0] + nrm[0] * RS.SHOE_DEPTH, p[1] + nrm[1] * RS.SHOE_DEPTH)
+                    d = nrm
+                else:
+                    r = math.radians(bearing + off)
+                    d = (-math.cos(r), -math.sin(r))
+                out.append({RS.SP_TOWER: key, RS.SP_ROLE: role, RS.SP_POINT: (p[0], p[1], STUB_Z), RS.SP_DIR: d,
+                            RS.SP_SECTION: STUB_SECTION[role]})
+        return out
+
+    def roof_edge(self, ctx, key):
+        bearing, half = self._frame(ctx, key)
+        n = max(2, math.ceil(2 * half / STUB_STEP))
+        out = []
+        for i in range(n + 1):
+            off = -half + 2 * half * i / n
+            z = STUB_Z + STUB_RISE * (1 - (off / half) ** 2)
+            p, nrm, _ = self._hit(ctx, key, bearing + off, z)
+            out.append((p[0] + nrm[0] * RS.SLOT_W, p[1] + nrm[1] * RS.SLOT_W, z))
+        return out
+
+    def roof_envelopes(self, ctx):
+        out = []
+        for sp in self.roof_springs(ctx):
+            (px, py, pz), (dx, dy), (w, h) = sp[RS.SP_POINT], sp[RS.SP_DIR], sp[RS.SP_SECTION]
+            out.append({RS.ENV_ID: f"stub.roof.{sp[RS.SP_TOWER]}.{sp[RS.SP_ROLE]}", RS.ENV_ROLE: sp[RS.SP_ROLE],
+                        RS.ENV_C: (px + dx * STUB_REACH / 2, py + dy * STUB_REACH / 2, pz),
+                        RS.ENV_S: (STUB_REACH, w, h), RS.ENV_YAW: math.degrees(math.atan2(dy, dx))})
+        return out
+
+
+def check_overlap():
+    box = RSC.corners_of({RS.ENV_C: (0, 0, 0), RS.ENV_S: (2, 2, 2), RS.ENV_YAW: 0})
+    near = RSC.corners_of({RS.ENV_C: (1.5, 0, 0), RS.ENV_S: (2, 2, 2), RS.ENV_YAW: 30})
+    touch = RSC.corners_of({RS.ENV_C: (2, 0, 0), RS.ENV_S: (2, 2, 2), RS.ENV_YAW: 0})
+    apart = RSC.corners_of({RS.ENV_C: (2.5, 0, 0), RS.ENV_S: (2, 2, 2), RS.ENV_YAW: 45})
+    rows = PLAN["Ctx"](*PLAN["load_archive"]()[:2]).rows()
+    wedge_model = rows.model("Probe")
+    tri = TR.triangle(rows, (0.5, -1, -1), (0.5, 1, -1), (0.5, 0, 1), 0.3, finish=ST.FIN_GLASS, model=wedge_model)
+    wedge = rows.corners(tri[0])
+    far_wedge = [(x + 10, y, z) for x, y, z in wedge]
+    report(RSC.overlap(box, near, RSC.TOUCH_TOL) and not RSC.overlap(box, touch, RSC.TOUCH_TOL)
+           and not RSC.overlap(box, apart, RSC.TOUCH_TOL) and RSC.overlap(box, wedge, RSC.TOUCH_TOL)
+           and not RSC.overlap(box, far_wedge, RSC.TOUCH_TOL),
+           "overlap: boxes overlapping, touching and apart, and a wedge in and out of a box")
+
+
+def seat_tables(ctx, stub):
+    """The recess's and the seat's rows on the design towers (with their foundations), merged as the section merges
+    them, and the Facade with both modules' windows; the seat's own windows apart."""
+    rows = ctx.rows()
+    towers = ST.tower_records(ctx, rows, sources=DESIGN)
+    for record, row in zip(towers, ST.TOWERS):
+        ST.add_foundation(ctx, rows, record, row[5])
+    extra, owners = {}, {}
+    bands, windows = {t["key"]: [] for t in towers}, {t["key"]: [] for t in towers}
+    ST.merge_module(extra, bands, "seoul_towers_facade_recess", RC.add(ctx, rows, towers, roof=stub), windows, owners)
+    got = RS.add(ctx, rows, towers, roof=stub)
+    ST.merge_module(extra, bands, "seoul_towers_roof_seat", got, windows, owners)
+    tables = rows.tables()
+    tables["Facade"] = dict(detail=ST.facade_detail(),
+                            towers=[ST.facade_table(t, [], windows[t["key"]]) for t in towers])
+    tables["FacadeCount"] = {t["key"]: ST.facade_count(t, [], windows[t["key"]])[0] for t in towers}
+    return towers, got.get(ST.FACADE_WINDOWS, {}), tables
+
+
+def check_shoes(ctx, stub):
+    springs = stub.roof_springs(ctx)
+    shoes = RS.shoes(ctx, stub)
+    ids = [s[RS.ENV_ID] for s in shoes]
+    want_ids = [f"house.skyscrapers.{RS.SHOE_ROLE}.{i:03d}" for i in range(1, len(springs) + 1)]
+    sized = all(s[RS.ENV_S] == (RS.SHOE_DEPTH, sp[RS.SP_SECTION][0] + 2 * RS.SHOE_MARGIN,
+                                sp[RS.SP_SECTION][1] + 2 * RS.SHOE_MARGIN) and s[RS.ENV_ROLE] == RS.SHOE_ROLE
+                for s, sp in zip(shoes, springs))
+    report(len(shoes) == len(springs) == 3 * len(RS.TOWER_KEYS) and ids == want_ids and sized,
+           f"shoes: {len(shoes)} for {len(springs)} springs, ids {ids[0]}..{ids[-1]}, each the section plus "
+           f"SHOE_MARGIN {RS.SHOE_MARGIN} a side, SHOE_DEPTH {RS.SHOE_DEPTH} deep")
+    report(RS.shoes(ctx, None) == [] if RS.load_roof() is None else True,
+           "shoes: none while seoul_roof doesn't exist")
+
+
+def check_seat(ctx, stub):
+    towers, windows, tables = seat_tables(ctx, stub)
+    for ok, msg in RS.checks(ctx, tables, roof=stub, sources=DESIGN):
+        report(ok, msg)
+    for ok, msg in ST.check_facade(towers, tables):
+        report(ok, msg)
+    plans = RS.seat_plans(ctx, stub, towers)
+    held = all(set(f[RS.P_HOLES]) <= {k - 1 for k in f[RS.P_WINDOW][RS.W_FACETS]} for p in plans
+               for f in p[RS.P_FILLS])
+    own = sorted(p[RS.P_TOWER]["key"] for p in plans if p[RS.P_FILLS])
+    report(len(plans) == len(RS.TOWER_KEYS) and held and sorted(windows) == own,
+           f"seat plans: one per design tower, every own hole's facet in its window "
+           f"({[[f[RS.P_WINDOW] for f in p[RS.P_FILLS]] for p in plans]})")
+    for p in plans:
+        t, rec = p[RS.P_TOWER], p[RS.P_RECESS] or {}
+        cells = {(k, row) for row, cuts in rec.items()
+                 for k in {RC.Lines(t, p[RS.P_PLAN]["rows"][row]["profile"]).edges[i][0] for i in cuts}}
+        mine = {(k - 1, f[RS.P_WINDOW][RS.W_Z0], f[RS.P_WINDOW][RS.W_Z1]) for f in p[RS.P_FILLS]
+                for k in f[RS.P_WINDOW][RS.W_FACETS]}
+        rows = {row: (r["z0"], r["z1"]) for row, r in enumerate((p[RS.P_PLAN] or {}).get("rows", []))}
+        both = [(k, row) for k, row in cells for kk, z0, z1 in mine
+                if kk == k and z0 < rows[row][1] and z1 > rows[row][0]]
+        report(not both, f"{t['key']}: one filler per facade cell: the recess fill takes the seat's cuts on (facet, "
+                         f"row) {sorted(cells)}, the seat's windows hold {sorted(mine)}, both {both}")
+    spine = {sp[RS.SP_TOWER]: sp for sp in stub.roof_springs(ctx) if sp[RS.SP_ROLE] == ROLE_SPINE}
+    faces = stub.bands["SkyGate"][RS.FB_MEMBER_FACES]
+    shoe = RS.shoe_box(spine["SkyGate"])
+    seat = RSC.seat_of(shoe, faces)
+    on = None if seat is None else seat[RS.MF_ID]
+    report(on == BEAM_002, f"SkyGate: the spine's shoe seats on {on} (answer 142: on exposed beam 002's drum-facing "
+                           f"face)")
+    p = next(q for q in plans if q[RS.P_FILLS])
+    t, w = p[RS.P_TOWER], p[RS.P_FILLS][0][RS.P_WINDOW]
+    n = t["sides"]
+    free = next(k for k in range(n) if all((k + d) % n + 1 not in w[RS.W_FACETS] for d in (-1, 0, 1)))
+    poly = ST.envelope(t, STUB_Z)
+    a, b = poly[free], poly[(free + 1) % n]
+    nrm = RS.facet_normals(poly)[free]
+    mid = ((a[0] + b[0]) / 2 + nrm[0] * 0.5, (a[1] + b[1]) / 2 + nrm[1] * 0.5)
+    probe = {RS.ENV_C: (mid[0], mid[1], STUB_Z), RS.ENV_S: (2.0, 2.0, 2.0),
+             RS.ENV_YAW: math.degrees(math.atan2(nrm[1], nrm[0]))}
+    report(len(RSC.rule_hits(t, [w], probe)) > 0 and RSC.rule_hits(t, [w], dict(probe, C=(mid[0] + nrm[0] * 20,
+                                                                                         mid[1] + nrm[1] * 20,
+                                                                                         STUB_Z))) == [],
+           f"rule_hits: a box on {t['key']}'s facet {free} outside the window meets the rule's facade, one 20 out "
+           f"doesn't")
+
+
+def check_archive_and_absent(ctx, stub):
+    rows = ctx.rows()
+    towers = ST.tower_records(ctx, rows, sources=ARCHIVE)
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        got = RS.add(ctx, rows, towers, roof=stub)
+    report(got == {} and rows.count() == 0 and out.getvalue().count("NOTE") == len(RS.TOWER_KEYS),
+           "add builds nothing for an archive tower, with a NOTE for each")
+    if RS.load_roof() is not None:
+        report(True, f"{INFO} seoul_roof exists: the absent-roof path isn't run")
+        return
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        got = RS.add(ctx, rows, towers)
+        tables = ST.section(ctx)
+    notes = [line for line in out.getvalue().splitlines() if "seoul_towers_roof_seat" in line]
+    load = ST.load_modules
+    ST.load_modules = lambda note=True: [(stem, ns) for stem, ns in load(note) if stem != SEAT_STEM]
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            without = ST.section(ctx)
+    finally:
+        ST.load_modules = load
+    report(got == {} and len(notes) == 2 and tables["Facade"] == without["Facade"] and SEAT_STEM in ST.MODULES,
+           f"without seoul_roof: add builds nothing with one NOTE line a call ({notes[:1]}; one from add, one from "
+           f"the section, which runs the seat as a towers module), and the section's Facade is the one without the "
+           f"seat (its windows the other modules')")
+
+
+def main():
+    ctx = make_ctx()
+    check_face_band(ctx)
+    check_overlap()
+    stub = Stub(ctx)
+    check_shoes(ctx, stub)
+    check_seat(ctx, stub)
+    check_archive_and_absent(ctx, stub)
+    print("ALL PASS" if not FAILS else f"{len(FAILS)} FAILED")
+    sys.exit(1 if FAILS else 0)
+
+
+if __name__ == "__main__":
+    main()

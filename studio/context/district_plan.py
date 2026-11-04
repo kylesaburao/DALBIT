@@ -4968,8 +4968,16 @@ def rect_of(d):
 
 
 def site_plate_cuts():
-    """The Seoul site's openings in the ground plates: its cut under the stadium and its sections' openings."""
-    return [rect_of(d) for d in SITE["PlateCuts"] + SITE["PlateOpenings"]]
+    """The Seoul site's openings in the ground plates: its cuts (under the stadium and the towers) and its sections'
+    openings, less any opening wholly inside a cut (the cut already leaves it open; s5 lists every named head)."""
+    cuts = [rect_of(d) for d in SITE["PlateCuts"]]
+    openings = [rect_of(d) for d in SITE["PlateOpenings"]]
+    return cuts + [o for o in openings if not any(rect_within(o, c) for c in cuts)]
+
+
+def rect_within(a, b):
+    """True when rect a lies wholly inside rect b (both (x0, y0, x1, y1)), edges included."""
+    return all(contains(b, x, y) for x, y in ((a[0], a[1]), (a[2], a[3])))
 
 
 def g_plate_cuts():
