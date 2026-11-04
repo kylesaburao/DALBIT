@@ -78,6 +78,15 @@ segments (d2: the archive's lighting_reveal only, built by s2 as 10 segments; id
 `Sensors`: the 12 rig_sensor points (small units on the rig). `Monitors`: the 24 perimeter_monitor points (small units
 on short floor masts). Not show fixtures: built one for one, tagged non-show (d2).
 
+Each `Monitors` row is `{ Id, Position, Archive, Moved }` (seoul_production_monitors.place):
+- `Id`: the archive id (`experience.perimeter_monitor.NNN`), kept when the monitor moves.
+- `Archive`: the archive's point, (x, y, z) plan studs.
+- `Moved`: true when the mast's clear square at the archive point lies within the keep-out of one of s2's stair wells
+  (the well head's reach plus one walking lane, `seoul_production_monitors.keep`); false otherwise.
+- `Position`: where the mast is built. It equals `Archive` when `Moved` is false. When `Moved` is true, the monitor
+  slides along its own ring (same radius and height) to the nearest clear angle, counter-clockwise on a tie.
+  `seoul_production_checks` checks every mast against the wells.
+
 ### SoundPoints (the stadium zone's emitter points)
 
 `SoundPoints`: 18 `{ Name, Position, Yaw }`, one per hang, named by the hang (`Pylon01`..`Pylon08`, `Pa01`..`Pa10`), at
@@ -144,10 +153,11 @@ imported), which both sections code against:
 - Domain rows: `{ id, group, topology, sampleCount, origin 0, direction 1, radius }`. The rig's group is `sector.<n>`,
   its topology `path` and its radius in (0, 1]; a tower's group is its tower key and its radius 1. sampleCount is at
   least 1.
-- `TOWER_RUNS`, the towers' 16 runs (agreed by s4 and s3 through d2), tower -> role -> (topology, count): Needle ribbon
-  (path, 4); Gust corner_line (path, 4), diagonal_line (path, 4), outline (ring, 1); SkyGate frame_edge (ring, 1),
-  curve_line (path, 2). Not runs: the foot rings, NEEDLE's glass band, the node plates (sampled on a ribbon run), the
-  tip lamp and SKY GATE's warm ribs. `tower_run_ids()` lists the 16 ids.
+- `TOWER_RUNS`, the towers' 17 runs (agreed by s4 and s3 through d2), tower -> role -> (topology, count): Needle ribbon
+  (path, 4); Gust corner_line (path, 4), diagonal_line (path, 4), outline (ring, 1); SkyGate frame_edge (ring, 2:
+  .001 the boulevard mouth, .002 the stadium mouth; answer 110), curve_line (path, 2). Not runs: the foot rings,
+  NEEDLE's glass band, the node plates (sampled on a ribbon run), the tip lamp and SKY GATE's warm ribs.
+  `tower_run_ids()` lists the 17 ids.
 - `validate(runs, domains, expected=None)` checks the id formats, ids unique across the runs and across the domains,
   runs and domains one to one, every row's fields complete and in range, sampleCount at least 1, and, given
   `expected` (TOWER_RUNS' shape), the tower runs exactly that table's ids and topologies. Production's checks run it on

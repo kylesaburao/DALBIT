@@ -11,10 +11,12 @@
 --   Show.rig(model, venueId): a show rig model: tags it VenueNames.Tag.Rig and sets VenueNames.Attr.Venue = venueId.
 -- The row form, on an encoded table set (SeoulRowsRead.Tables, docs/detail-notes/seoul/rows.md "Encoding") before
 -- SeoulRows.build, for a section that builds its parts through SeoulRows:
---   Show.rows(tables) -> RowShow: the row marks over that set, which must be writable (a set the constructor made in
---     memory, or a clone). It appends to the set's own lists, making PartTags, PartAttrs, ModelTags, ModelAttrs and
---     Strings when absent; each string goes into Strings once (an index of the list, which also takes in strings
---     appended after rows() by anyone else), so marking tens of thousands of parts stays linear.
+--   Show.rows(tables: unknown) -> RowShow: the row marks over that set, which must be writable (a set the constructor
+--     made in memory, or a clone of plan.<Section>, passed as is). It narrows tables itself: anything that isn't a
+--     table, or a frozen table, errors naming SeoulShow, marking nothing. It appends to the set's own lists, making
+--     PartTags, PartAttrs, ModelTags, ModelAttrs and Strings when absent; each string goes into Strings once (an index
+--     of the list, which also takes in strings appended after rows() by anyone else), so marking tens of thousands of
+--     parts stays linear.
 --   RowShow.partRun(part, runId, venueId): Parts row `part` gets a PartTags row (Tag.Fixture) and PartAttrs rows
 --     (Attr.Run = runId, Attr.Venue = venueId, string kind).
 --   RowShow.modelRun(model, runId, venueId): Models row `model` likewise, through ModelTags and ModelAttrs.
@@ -45,7 +47,7 @@ export type RowShow = {
 export type Show = {
 	run: (target: Instance, runId: string, venueId: string) -> (),
 	rig: (model: Model, venueId: string) -> (),
-	rows: (tables: Tables) -> RowShow,
+	rows: (tables: unknown) -> RowShow,
 }
 
 local R = SeoulNames.Rows
@@ -131,6 +133,18 @@ local function append(tables: Tables, key: string, cells: { [number]: number })
 	table.insert(listOf(tables, key), row)
 end
 
+-- the set rows() takes, narrowed: a table that isn't frozen, read as a table set
+local function writableSet(tables: unknown): Tables
+	if type(tables) ~= "table" then
+		error(`SeoulShow: rows() takes a writable table set, got a {typeof(tables)}, so nothing is marked`, CALLER)
+	end
+	local set = tables :: Tables
+	if table.isfrozen(set) then
+		error("SeoulShow: rows() takes a writable table set, got a frozen table, so nothing is marked", CALLER)
+	end
+	return set
+end
+
 local function needRow(tables: Tables, key: string, at: number)
 	local found = tables[key]
 	local count = if found ~= nil then #found else 0
@@ -196,8 +210,8 @@ function SeoulShow.of(kit: SeoulKit): Show
 	return table.freeze({
 		run = run,
 		rig = rig,
-		rows = function(tables: Tables): RowShow
-			return rowMarks(names, tables)
+		rows = function(tables: unknown): RowShow
+			return rowMarks(names, writableSet(tables))
 		end,
 	})
 end

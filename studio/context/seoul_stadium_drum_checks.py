@@ -6,10 +6,11 @@ API
 - checks(ctx, tables) -> list[(bool, str)]: every surviving fascia and column id in one Meta row and the omitted ones
   absent, no surviving arc cut by an opening, nothing inside an opening's span (seoul_stadium_drum.span_region)
   below its head nor, but the arch band, in the glazing line there below dims.CONCOURSE_CLEAR (it lists the spans
-  the band crosses: their transoms stop under it), nothing inside a gallery's width below dims.GALLERY_ROOF_TOP
-  outside the glazing line, the inner fascia face clear and whole, every part clear of the rig's megacolumns by
-  MEGACOLUMN_MARGIN, every fin built, the arch's springs and crown, parts per model at most seoul_plan.CHUNK and the
-  totals against DRUM_BUDGET, and no coplanar overlap (seoul_stadium_checks.coplanar). `tables` is not read.
+  the band crosses: their transoms stop under it; a joint's wedge counts as its span), the inner fascia face clear and
+  whole, every part clear of the rig's megacolumns by MEGACOLUMN_MARGIN, every fin built, the arch's springs and
+  crown (and any spring moved out of an opening), the end screens built, parts per model at most seoul_plan.CHUNK and
+  the totals against DRUM_BUDGET, and no coplanar overlap (seoul_stadium_checks.coplanar). `tables` is not read.
+- hull(points) -> list[Point]: the convex hull, CCW (seoul_stadium_joints' checks use it too).
 
 Units: archive metres and degrees, as seoul_stadium_drum's; plan studs come back to metres through ctx.xy and
 ctx.studs inverted.
@@ -40,7 +41,7 @@ class Solid(NamedTuple):
     z1: float
 
 
-def _hull(points: Sequence[drum.Point]) -> list[drum.Point]:
+def hull(points: Sequence[drum.Point]) -> list[drum.Point]:
     pts = sorted(set(points))
     if len(pts) < geom.MIN_POLYGON_SIDES:
         return list(pts)
@@ -65,7 +66,7 @@ def _solids(ctx: Any, rec: drum.Record) -> list[Solid]:
     for i in rec.parts:
         pts = rec.w.corners(i)
         xy = [((oy - p[1]) / per_m, (p[0] - ox) / per_m) for p in pts]  # ctx.xy inverted
-        out.append(Solid(i, _hull(xy), min(p[2] for p in pts) / per_m, max(p[2] for p in pts) / per_m))
+        out.append(Solid(i, hull(xy), min(p[2] for p in pts) / per_m, max(p[2] for p in pts) / per_m))
     return out
 
 
@@ -153,25 +154,6 @@ def _check_openings(solids: Sequence[Solid], plan: drum.Plan, rec: drum.Record) 
              "transoms stop under it: %s" % over)]
 
 
-def _check_galleries(solids: Sequence[Solid], plan: drum.Plan) -> list[drum.Check]:
-    outside = drum.R_OUT * math.cos(drum.HALF_FACET) + drum.LENGTH_EPS
-    bad = []
-    for span in [s for s in plan.spans if s[drum.SPAN_KIND] == drum.KIND_GALLERY]:
-        region = drum.strip(span[drum.SPAN_DEG], span[drum.SPAN_WIDTH])
-        for s in solids:
-            if s.z0 >= dims.GALLERY_ROOF_TOP - drum.LENGTH_EPS:
-                continue
-            if not _near(s, span[drum.SPAN_DEG], 2 * span[drum.SPAN_HALF_DEG]):
-                continue
-            clipped = drum.clip(s.hull, region)
-            if len(clipped) < geom.MIN_POLYGON_SIDES or geom.polygon_area(clipped) < drum.AREA_EPS:
-                continue
-            if max(_facet_proj(p) for p in clipped) > outside:
-                bad.append((span[drum.SPAN_KEY], s.index))
-    return [(len(bad) == 0, "nothing inside a gallery's width below its roof outside the glazing line (%s)" %
-             _listed(bad))]
-
-
 def _check_fascia(solids: Sequence[Solid], rec: drum.Record) -> list[drum.Check]:
     face = dims.INNER_FASCIA_R * math.cos(drum.HALF_FACET) - drum.LENGTH_EPS
     lo, hi = dims.CONCOURSE_CLEAR + drum.LENGTH_EPS, dims.CONCOURSE_ROOF_TOP - drum.LENGTH_EPS
@@ -196,15 +178,19 @@ def _check_megacolumns(ctx: Any, solids: Sequence[Solid], rec: drum.Record) -> l
             (fins, "every fin built: %d of %d" % (len(rec.fins), dims.RING_FACETS * drum.FINS_PER_BAY))]
 
 
-def _check_arch(plan: drum.Plan) -> list[drum.Check]:
+def _check_arch(plan: drum.Plan, rec: drum.Record) -> list[drum.Check]:
     arch = plan.arch
-    off = abs(arch.mid - arch.crown_u)
     crown = arch.z(arch.crown_u)
     ends = (arch.z(arch.u0), arch.z(arch.u1))
-    ok = off < drum.MIN_PIECE and abs(crown - dims.ARCH_CROWN_Z) < drum.MIN_PIECE and all(
-        abs(z - dims.ARCH_SPRING_Z) < drum.LENGTH_EPS for z in ends)
-    return [(ok, "the arch springs at %.2f and %.2f m and crowns at %.2f m over the arrival (%.4f m off its axis)" % (
-        ends[0], ends[1], crown, off))]
+    ok = abs(crown - dims.ARCH_CROWN_Z) < drum.MIN_PIECE and all(
+        abs(z - dims.ARCH_SPRING_Z) < drum.LENGTH_EPS for z in ends) and arch.u0 < arch.crown_u < arch.u1
+    moved = "; ".join(arch.moved) if len(arch.moved) > 0 else "none"
+    built = [s for s in plan.screens if drum.HOUSE_ID % (drum.H_SCREEN, s.number) in rec.metas]
+    return [(ok, "the arch springs at %.2f and %.2f deg (%.2f and %.2f m) and crowns at %.2f m over the arrival; "
+             "springs moved out of an opening: %s" % (arch.spring_degs[0], arch.spring_degs[1], ends[0], ends[1],
+                                                     crown, moved)),
+            (len(built) == len(plan.screens), "the %d end screens built (%s)" % (len(plan.screens), ", ".join(
+                "%s bays %d to %d from %.1f m" % (s.key, s.k0, s.k1, s.z0) for s in plan.screens)))]
 
 
 def _check_models(rec: drum.Record) -> list[drum.Check]:
@@ -232,6 +218,6 @@ def checks(ctx: Any, tables: dict[str, Any]) -> list[drum.Check]:
     """The drum's checks (module docstring)."""
     rec, plan = drum.emit(ctx, ctx.rows())
     solids = _solids(ctx, rec)
-    return (_check_ids(ctx, rec, plan) + _check_openings(solids, plan, rec) + _check_galleries(solids, plan)
-            + _check_fascia(solids, rec) + _check_megacolumns(ctx, solids, rec) + _check_arch(plan)
+    return (_check_ids(ctx, rec, plan) + _check_openings(solids, plan, rec)
+            + _check_fascia(solids, rec) + _check_megacolumns(ctx, solids, rec) + _check_arch(plan, rec)
             + _check_models(rec) + _check_coplanar(rec))

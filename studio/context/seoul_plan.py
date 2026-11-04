@@ -17,16 +17,23 @@ counter-clockwise from +x. Plan: studs, x east, y north (as ContextPlan), z in s
 as DistrictPlan's levels; world height = Root.z + z, Root.z = GROUND_Z). The archive's south faces the city (plan west):
 plan (x, y) = (ROOT x + y_m / M_PER_STUD, ROOT y - x_m / M_PER_STUD), a pure rotation, so plan angle = archive angle - 90.
 
-Sections. Each of SECTIONS (seoul_site, seoul_stadium, seoul_production, seoul_towers, seoul_below, beside this file) is
-loaded with runpy when its file exists; a missing one prints "not yet written" and its table is empty; an error inside a
-present one raises. They run in that fixed order, so a later section may read an earlier one's tables (ctx.section). A
-section script exposes:
+Sections. Each of SECTIONS (seoul_site, seoul_stadium, seoul_production, seoul_towers, seoul_below, seoul_roof, beside
+this file) is loaded with runpy when its file exists; a missing one prints "not yet written" and its table is empty; an
+error inside a present one raises. They run in that fixed order, so a later section's section() may read an earlier
+one's tables (ctx.section); every checks() and client() runs after all the sections, so a check sees every section's
+tables in ctx.tables. A section script exposes:
     section(ctx) -> dict            its plan table, in plan studs (SeoulPlan.<Key>)
     checks(ctx, tables) -> list     of (passed, message), printed after the core's
     client(ctx, tables) -> dict     optional: its client-readable table (fixtures, zones, spots), SeoulShowPlan.<Key>
     plate_openings(ctx) -> list     optional: rects {x0, y0, x1, y1} the district's ground plate leaves open for it
                                     (wells, the truck ramp), from the archive alone: it never calls ctx.district() or
                                     ctx.section(), since district_interface runs it while district_plan.py is loading
+    footprints(ctx) -> list         optional: {name, part, points} per plan polygon of what it stands on or cuts the
+                                    ground with: points a convex CCW polygon in plan studs; name one of TOWER_NAMES'
+                                    values for a tower's parts; part PART_TOWER (a tower's ground footprint, the default
+                                    when absent) or PART_GALLERY (a podium gallery: the site walks beside it), which
+                                    matters only under a tower's name. Callable without section(), under
+                                    plate_openings' rule (never ctx.district() or ctx.section())
 A section table may carry `Lowest` (LOWEST_KEY): its lowest built z, studs above the street; the core compares the
 lowest of them with context_plan's FALL_Z. Large tables are flat rows of numbers, a string column written as an index
 into a names list (SkyCeilingPlan's ROLES), so luau-lsp's type inference stays inside its complexity limit.
@@ -54,22 +61,34 @@ The ctx a section receives:
     ctx.section(key)          the table of a section already run ("Site", "Stadium", ...); ctx.tables holds them all
     ctx.plate_openings()      every section's plate_openings(ctx) in SECTIONS order (rects {x0, y0, x1, y1, name}),
                               gathered once per ctx; seoul_site reads s5's truck ramp from it
+    ctx.footprints()          every section's footprints(ctx) in SECTIONS order (dicts {name, part, points}), gathered
+                              once per ctx. While seoul_towers.py defines none (or is absent) the towers' are the
+                              archive's (archive_footprints): per tower (TOWER_NAMES, A, B, C) its tower_foundation
+                              outline as PART_TOWER (with its tower_mass loft's points hulled in where any lies
+                              outside it) and its podium_gallery outline as PART_GALLERY; ctx.footprint_source() is
+                              then ARCHIVE_SOURCE and the run prints a NOTE line
+    ctx.tower_footprint(id)   the polygons of the tower with archive id (A, B, C) among ctx.footprints(), every part
+    ctx.ground_objects()      the archive's objects but the towers' (foundations, galleries, masses), in id order:
+                              with ctx.footprints(), what stands on the ground
     ctx.district()            district_plan.py's namespace (its STREETS, ST, roadways(), SITE_PROFILE and the rest),
                               loaded once per ctx; check 3 reads it too
     ctx.root                  Root(x, y, z): the DJ platform's centre and the street's world height (GROUND_Z)
     ctx.M_PER_STUD, ctx.GROUND_Z
+    ctx.FP_NAME, ctx.FP_PART, ctx.FP_POINTS, ctx.PART_TOWER, ctx.PART_GALLERY, ctx.TOWER_NAMES   the footprint
+                              protocol's names (this module's constants of the same names)
 Points are tuples of floats. Tables reach Luau rounded to DIGITS places.
 
 The district's side. district_interface(profile) (no side effects, cached per profile) gives district_plan.py the
-Site's district-facing values (seoul_site.district(ctx, profile): Boulevard, ServiceRoad, Yard, PlateCuts) and
-PlateOpenings (ctx.plate_openings()). It runs only load_archive, Ctx, seoul_site.district and the plate_openings
-functions, never a section's section() or check 3, so district_plan.py, which calls it while it builds its STREETS,
-never loads itself back: this module loads district_plan.py only at a run (ctx.district()), never at its top level, so
-the chain ends there, and both run on their own.
+Site's district-facing values (seoul_site.district(ctx, profile): Boulevard, ServiceRoad, Yard, PlateCuts),
+PlateOpenings (ctx.plate_openings()) and Footprints (ctx.footprints()). It runs only load_archive, Ctx,
+seoul_site.district and the plate_openings and footprints functions, never a section's section() or check 3, so
+district_plan.py, which calls it while it builds its STREETS, never loads itself back: this module loads
+district_plan.py only at a run (ctx.district()), never at its top level, so the chain ends there, and both run on their
+own.
 
 Outputs, never hand-edited: studio/context/SeoulPlan.luau (ServerStorage.DalbitContext.SeoulPlan: Root and one
 table per section), each non-empty section's own module beside it, SeoulPlan<Section>.luau (SeoulPlanSite,
-SeoulPlanStadium, SeoulPlanProduction, SeoulPlanTowers, SeoulPlanBelow), which SeoulPlan requires as
+SeoulPlanStadium, SeoulPlanProduction, SeoulPlanTowers, SeoulPlanBelow, SeoulPlanRoof), which SeoulPlan requires as
 `<Section> = require("./SeoulPlan<Section>")` (an empty section is an inline {}), and
 studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau (the clients' part: Root's x, y, z, mPerStud and
 version, and each section's client table). Every module stays under MODULE_CAP bytes: a section whose module would pass
@@ -108,6 +127,7 @@ M_PER_STUD = CP["M_PER_STUD"]
 ROOT_XY = (1700, -200)
 
 ROWS = runpy.run_path(str(HERE / "seoul_rows.py"), run_name="notmain")   # the shared part-row writer
+GEOM = runpy.run_path(str(HERE / "seoul_landscape_geom.py"), run_name="notmain")   # plan polygons (pure)
 ARCHIVE = REPO / "docs" / "detail-notes" / "seoul" / "archive" / "geometry"
 CHUNKS = ARCHIVE / "chunks"
 CHUNK_GLOB = "*.ndjson"
@@ -149,12 +169,26 @@ SECTIONS = (
     ("Production", "seoul_production"),
     ("Towers", "seoul_towers"),
     ("Below", "seoul_below"),
+    ("Roof", "seoul_roof"),
 )
 ROOT_KEY = "Root"
 DISTRICT_PLAN = HERE / "district_plan.py"
 DISTRICT_FN = "district"               # seoul_site's district-facing function
 OPENINGS_FN = "plate_openings"         # a section's optional ground plate openings
 OPENINGS_KEY = "PlateOpenings"
+# The footprints protocol (the module docstring): a section's function, its entries' keys and parts, the tower names by
+# archive id (scene.json super_towers; s4's names), and where the towers' footprints come from.
+FOOTPRINTS_FN = "footprints"
+FOOTPRINTS_KEY = "Footprints"          # district_interface's key of ctx.footprints()
+FP_NAME, FP_PART, FP_POINTS = "name", "part", "points"
+PART_TOWER, PART_GALLERY = "tower", "gallery"
+FP_PARTS = (PART_TOWER, PART_GALLERY)
+TOWER_NAMES = {"A": "NEEDLE", "B": "GUST", "C": "SKY GATE"}
+TOWERS_STEM = "seoul_towers"
+TOWERS_SOURCE, ARCHIVE_SOURCE = TOWERS_STEM, "archive"
+FOUNDATION_ROLE = "tower_foundation"
+GALLERY_ROLE = "podium_gallery"
+TOWER_META = "tower"                   # a foundation's metadata key: its tower's archive id
 LOWEST_KEY = "Lowest"
 SHOW_ROOT_FIELDS = ("x", "y", "z", "mPerStud", "version")
 
@@ -174,10 +208,11 @@ TOWER_LANDMARKS = (("B", "gust"), ("C", "skyGate"), ("A", "needle"))
 ENTRANCE_LANDMARK = "entrance"
 DJ_COUNTER_ROLE = "dj_counter"
 TOWER_MASS_ROLE = "tower_mass_"
-TOWER_B_FOUNDATION_ID = "skyscrapers.tower_foundation.002"
+GUST_ID = "B"                # the archive id of the tower whose footprint check 3's plate-seam line follows
 
-# The record answer 39 approved (the user, "Approve as written"), reproduced by check 3 within APPROVED_TOLERANCE.
-# These are the approved figures, not inputs: each is measured afresh from the archive and the district.
+# The record answer 39 approved (the user, "Approve as written") for the archive's extents, reproduced by check 3 within
+# APPROVED_TOLERANCE while the footprints stay inside the archive's span, and compared on INFO lines once they pass it
+# (check 3's rules then decide). These are the approved figures, not inputs: each is measured afresh.
 APPROVED_LANDMARKS = dict(entrance=(1455, -200), gust=(1458, -619), skyGate=(1458, 219), needle=(2183, -200))
 APPROVED_SPAN = (1335, -742, 2273, 342)
 APPROVED_CLEARANCE = dict(bamboo=199, jade=433, plate=143, district=319, taxi=337)
@@ -213,6 +248,10 @@ def load_archive():
 class Ctx:
     """What a section script receives (the module docstring lists the API)."""
 
+    FP_NAME, FP_PART, FP_POINTS = FP_NAME, FP_PART, FP_POINTS
+    PART_TOWER, PART_GALLERY = PART_TOWER, PART_GALLERY
+    TOWER_NAMES = TOWER_NAMES
+
     def __init__(self, objects, constants):
         self.objects = objects
         self.constants = constants
@@ -222,6 +261,9 @@ class Ctx:
         self.tables = {}
         self._district = None
         self._openings = None
+        self._footprints = None
+        self._footprint_source = None
+        self._modules = {}
         self._roles = collections.defaultdict(list)
         self._groups = collections.defaultdict(list)
         for o in objects.values():
@@ -242,14 +284,48 @@ class Ctx:
             self._district = runpy.run_path(str(DISTRICT_PLAN), run_name="notmain")
         return self._district
 
+    def _module(self, stem):
+        """A section's namespace (None when its file doesn't exist), loaded once for the protocol's functions."""
+        if stem not in self._modules:
+            self._modules[stem] = load_section(stem, lambda _: None)
+        return self._modules[stem]
+
     def plate_openings(self):
         if self._openings is None:
             self._openings = []
             for _, stem in SECTIONS:
-                mod = load_section(stem, lambda _: None)
+                mod = self._module(stem)
                 if mod is not None and OPENINGS_FN in mod:
                     self._openings += [dict(o) for o in mod[OPENINGS_FN](self)]
         return [dict(o) for o in self._openings]
+
+    def footprints(self):
+        if self._footprints is None:
+            found, source = [], ARCHIVE_SOURCE
+            for _, stem in SECTIONS:
+                mod = self._module(stem)
+                if mod is not None and FOOTPRINTS_FN in mod:
+                    found += [footprint_entry(f, stem) for f in mod[FOOTPRINTS_FN](self)]
+                    source = TOWERS_SOURCE if stem == TOWERS_STEM else source
+            if source == ARCHIVE_SOURCE:
+                found += archive_footprints(self)
+            self._footprints, self._footprint_source = found, source
+        return copy.deepcopy(self._footprints)
+
+    def footprint_source(self):
+        self.footprints()
+        return self._footprint_source
+
+    def ground_objects(self):
+        return [o for o in self.objects.values() if not is_tower_object(o)]
+
+    def tower_footprint(self, tower_id):
+        name = TOWER_NAMES[tower_id]
+        polys = [f[FP_POINTS] for f in self.footprints() if f[FP_NAME] == name]
+        if not polys:
+            raise KeyError(f"seoul_plan: no footprint is named {name} (tower {tower_id}); "
+                           f"{self.footprint_source()} gives {sorted({f[FP_NAME] for f in self.footprints()})}")
+        return polys
 
     def section(self, key):
         if key not in self.tables:
@@ -326,6 +402,53 @@ class Ctx:
                 self.yaw(g.get("rotation_z_deg", 0)))
 
 
+# ---------------------------------------------------------------------------------------------------- footprints
+def footprint_entry(f, stem):
+    """A section's footprint as {name, part, points}, checked: a name, a part of FP_PARTS (PART_TOWER when absent),
+    three or more points."""
+    name, part, pts = f.get(FP_NAME), f.get(FP_PART, PART_TOWER), f.get(FP_POINTS)
+    ok = (isinstance(name, str) and part in FP_PARTS and isinstance(pts, (list, tuple)) and len(pts) >= 3
+          and all(len(q) == 2 and all(isinstance(v, (int, float)) and math.isfinite(v) for v in q) for q in pts))
+    if not ok:
+        raise ValueError(f"seoul_plan: {stem}.{FOOTPRINTS_FN} gave {f!r}: an entry is {{{FP_NAME}: str, "
+                         f"{FP_PART}: one of {FP_PARTS}, {FP_POINTS}: three or more (x, y)}}")
+    return {FP_NAME: name, FP_PART: part, FP_POINTS: [(float(x), float(y)) for x, y in pts]}
+
+
+def is_tower_object(obj):
+    """Whether an archive object is one of the towers' (a foundation, gallery or mass), which ctx.footprints() stands
+    for."""
+    return obj["role"] in (FOUNDATION_ROLE, GALLERY_ROLE) or obj["role"].startswith(TOWER_MASS_ROLE)
+
+
+def archive_footprints(ctx):
+    """The towers' footprints from the archive (ctx.footprints' fallback), per tower in TOWER_NAMES order: its
+    foundation's outline as PART_TOWER (hulled with its mass loft where any of the loft lies outside it), then the
+    gallery nearest the foundation as PART_GALLERY."""
+    centre = {o["metadata"][TOWER_META]: GEOM["poly_center"](ctx.outline(o)) for o in ctx.role(FOUNDATION_ROLE)}
+    out = []
+    for tid, name in TOWER_NAMES.items():
+        base = ctx.outline(next(o for o in ctx.role(FOUNDATION_ROLE) if o["metadata"][TOWER_META] == tid))
+        mass = [p for o in ctx.role(TOWER_MASS_ROLE + tid) for p in ctx.outline(o)]
+        if not all(GEOM["in_poly"](p, base) for p in mass):
+            base = GEOM["ccw"](GEOM["convex_hull"](base + mass))
+        out.append({FP_NAME: name, FP_PART: PART_TOWER, FP_POINTS: base})
+        for g in ctx.role(GALLERY_ROLE):
+            mid = GEOM["poly_center"](ctx.outline(g))
+            if min(centre, key=lambda t, mid=mid: math.dist(centre[t], mid)) == tid:
+                out.append({FP_NAME: name, FP_PART: PART_GALLERY, FP_POINTS: ctx.outline(g)})
+    return out
+
+
+def footprint_points(ctx):
+    return [p for f in ctx.footprints() for p in f[FP_POINTS]]
+
+
+def ground_points(ctx):
+    """The development's outline for checks 3 and 4: every archive object's but the towers', and the footprints'."""
+    return [p for o in ctx.ground_objects() for p in ctx.outline(o)] + footprint_points(ctx)
+
+
 # ---------------------------------------------------------------------------------------------------- Root
 def development_points(ctx):
     return [p for o in ctx.objects.values() for p in ctx.outline(o)]
@@ -341,11 +464,23 @@ def tower_point(ctx, tower_id):
     return ctx.xy(t["radius_m"] * math.cos(a), t["radius_m"] * math.sin(a))
 
 
+def tower_landmark(ctx, tower_id):
+    """A tower's plan point: its PART_TOWER footprint's centre (the polygon's vertex mean) when seoul_towers gives the
+    footprints, else the archive's (scene.json super_towers)."""
+    if ctx.footprint_source() == ARCHIVE_SOURCE:
+        return tower_point(ctx, tower_id)
+    name = TOWER_NAMES[tower_id]
+    pts = [p for f in ctx.footprints() if f[FP_NAME] == name and f[FP_PART] == PART_TOWER for p in f[FP_POINTS]]
+    if not pts:
+        raise KeyError(f"seoul_plan: {TOWERS_STEM}.{FOOTPRINTS_FN} gives no {PART_TOWER} part named {name}")
+    return GEOM["poly_center"](pts)
+
+
 def landmarks(ctx):
     c = ctx.objects[ENTRANCE_ID]["geometry"]["center"]
     out = {ENTRANCE_LANDMARK: ctx.xy(c[0], c[1])}
     for tower_id, name in TOWER_LANDMARKS:
-        out[name] = tower_point(ctx, tower_id)
+        out[name] = tower_landmark(ctx, tower_id)
     return out
 
 
@@ -393,19 +528,26 @@ def check_counts(ctx, index):
 
 
 def check_transform(ctx):
-    """2. The transform and the landmarks."""
-    out = []
+    """2. The transform and the landmarks. Returns (checks, info lines): a tower's landmark against the approved one is
+    an INFO line once seoul_towers gives the footprints (the approval was for the archive's towers)."""
+    out, info = [], []
     marks = landmarks(ctx)
+    moved = ctx.footprint_source() != ARCHIVE_SOURCE
+    towers = {name for _, name in TOWER_LANDMARKS}
     for name, want in APPROVED_LANDMARKS.items():
         got = marks[name]
         d = math.hypot(got[0] - want[0], got[1] - want[1])
-        out.append((d <= LANDMARK_TOLERANCE, f"{name} at ({got[0]:.1f}, {got[1]:.1f}), approved {want}, off {d:.2f}"))
+        msg = f"{name} at ({got[0]:.1f}, {got[1]:.1f}), approved {want}, off {d:.2f}"
+        if moved and name in towers:
+            info.append(msg + f" ({TOWERS_STEM}'s footprint)")
+        else:
+            out.append((d <= LANDMARK_TOLERANCE, msg))
     needle = marks["needle"]
     out.append((needle[0] > ctx.root.x and abs(needle[1] - ctx.root.y) <= LANDMARK_TOLERANCE,
                 "tower A (archive angle 90) lands east of the centre on its axis"))
     counter = ctx.objects[f"stage.{DJ_COUNTER_ROLE}.001"]["metadata"]["facing_azimuth_deg"]
     out.append((ctx.yaw(counter) == 0, f"DJ01's facing azimuth {counter} maps to plan yaw {ctx.yaw(counter)} (expect 0)"))
-    return out
+    return out, info
 
 
 def tower_slot(name):
@@ -423,36 +565,66 @@ def plate_seams(plates, dev):
     return sorted({e for r in under for e in (r[1], r[3]) if dev[1] < e < dev[3]})
 
 
+def poly_clearance(ctx, points, rect):
+    """The least distance from the development (its outline points and every footprint polygon) to a plan rect."""
+    box = GEOM["box_poly"](rect)
+    return min([clearance(points, rect)] + [GEOM["dist_poly_poly"](f[FP_POINTS], box) for f in ctx.footprints()])
+
+
+def route_clearance(ctx, points, route):
+    """The least distance from the development (outline points and footprint polygons) to the route's points."""
+    near = min(math.hypot(x - q[0], y - q[1]) for x, y in points for q in route)
+    return min([near] + [GEOM["dist_pt_poly"](q, f[FP_POINTS]) for f in ctx.footprints() for q in route])
+
+
 def check_clearances(ctx, points):
-    """3. Answer 39 item 3, reproduced. Returns (checks, info lines)."""
+    """3. The development's span and clearances (answer 39 item 3). The rules pass or fail: the plate's east edge and
+    the district's east edge clear (> 0), the Bamboo Prism's and the Jade Pagoda's slots at least the district's
+    SETBACK off, the east taxi route's waypoints at least TAXI_TOWER_MARGIN (check 4 holds its spline to the same).
+    The approved figures are reproduced (pass or fail) while the outline stays inside the archive's span, and become
+    INFO lines once the footprints pass it (the approval was for the archive's extents). Returns (checks, info)."""
     district = ctx.district()
     edge = district["g_district_bounds"]()
     plate_east = edge[2] + district["G"]["reach"]
+    setback, margin = district["SETBACK"], CP["TAXI_TOWER_MARGIN"]
     dev = span(points)
-    out = []
-    names = ("x0", "y0", "x1", "y1")
-    for n, got, want in zip(names, dev, APPROVED_SPAN):
-        out.append((abs(got - want) <= APPROVED_TOLERANCE, f"span {n} {got:.1f} (approved {want})"))
+    beyond = dev != span(development_points(ctx))
+    out, info = [], []
+    for n, got, want in zip(("x0", "y0", "x1", "y1"), dev, APPROVED_SPAN):
+        line = f"span {n} {got:.1f} (approved {want})"
+        if beyond:
+            info.append(line)
+        else:
+            out.append((abs(got - want) <= APPROVED_TOLERANCE, line))
     measured = dict(
-        bamboo=clearance(points, tower_slot(BAMBOO_PRISM)),
-        jade=clearance(points, tower_slot(JADE_PAGODA)),
+        bamboo=poly_clearance(ctx, points, tower_slot(BAMBOO_PRISM)),
+        jade=poly_clearance(ctx, points, tower_slot(JADE_PAGODA)),
         plate=plate_east - dev[2],
         district=dev[0] - edge[2],
-        taxi=min(math.hypot(x - p[0], y - p[1]) for x, y in points for p in east_route()["pts"]),
+        taxi=route_clearance(ctx, points, east_route()["pts"]),
     )
     what = dict(bamboo=f"the Bamboo Prism ({BAMBOO_PRISM} slot)", jade=f"the Jade Pagoda ({JADE_PAGODA} slot)",
                 plate=f"the ground plate's east edge (x {plate_east:.0f})",
                 district=f"the district's east edge (x {edge[2]:.0f})",
                 taxi=f"the {EAST_TAXI} taxi route's waypoints")
+    least = dict(bamboo=setback, jade=setback, plate=0, district=0, taxi=margin)
     for k, want in APPROVED_CLEARANCE.items():
-        out.append((abs(measured[k] - want) <= APPROVED_TOLERANCE,
-                    f"{measured[k]:.1f} to {what[k]} (approved {want})"))
+        line = f"{measured[k]:.1f} to {what[k]} (approved {want})"
+        if beyond:
+            info.append(line)
+        else:
+            out.append((abs(measured[k] - want) <= APPROVED_TOLERANCE, line))
+        strict = k in ("plate", "district")
+        ok = measured[k] > least[k] if strict else measured[k] >= least[k]
+        out.append((ok, f"rule: {measured[k]:.1f} to {what[k]}, {'more than' if strict else 'at least'} {least[k]}"))
+    if beyond:
+        info = [f"the footprints ({ctx.footprint_source()}) pass the archive's span: the approved figures are compared "
+                "here and the rules decide"] + info
     seams = plate_seams(district["g_plate_tiles"](), dev)
-    south = ctx.bounds(ctx.objects[TOWER_B_FOUNDATION_ID])[1]
+    south = min(y for poly in ctx.tower_footprint(GUST_ID) for _, y in poly)
     crossed = [s for s in seams if south < s]
-    info = [f"tower B's foundation ({TOWER_B_FOUNDATION_ID}) reaches plan y {south:.1f}; plate seams under the "
-            f"development at y {[round(s) for s in seams]}; it crosses {[round(s) for s in crossed]} "
-            "(absorbed by the plate cut)"]
+    info.append(f"{TOWER_NAMES[GUST_ID]}'s footprint reaches plan y {south:.1f}; plate seams under the development at "
+                f"y {[round(s) for s in seams]}; it crosses {[round(s) for s in crossed]} (absorbed by the plate cut)")
     return out, info
 
 
@@ -460,13 +632,13 @@ def east_route():
     return next(r for r in CP["TAXI_ROUTES"] if r["name"] == EAST_TAXI)
 
 
-def check_taxi_spline(points):
-    """4. The east taxi route's flown spline (TaxiMotion's Catmull-Rom) to the development's outline."""
+def check_taxi_spline(ctx, points):
+    """4. The east taxi route's flown spline (TaxiMotion's Catmull-Rom) to the development's outline and footprints."""
     pts, samples = east_route()["pts"], CP["TAXI_SAMPLES"]
     n = len(pts)
     spline = [CP["catmull"](pts[(i - 1) % n], pts[i], pts[(i + 1) % n], pts[(i + 2) % n], s / samples)
               for i in range(n) for s in range(samples)]
-    d = min(math.hypot(x - q[0], y - q[1]) for x, y in points for q in spline)
+    d = route_clearance(ctx, points, spline)
     margin = CP["TAXI_TOWER_MARGIN"]
     return [(d >= margin, f"{d:.1f} from the {EAST_TAXI} taxi route's spline to the outline (margin {margin})")]
 
@@ -509,13 +681,15 @@ def district_interface(profile):
         if site is None:
             raise FileNotFoundError(f"seoul_plan: {stems[SITE_KEY]}.py is missing; the district reads its values")
         values = site[DISTRICT_FN](ctx, dict(profile))
-        _INTERFACE[key] = dict(values, **{OPENINGS_KEY: ctx.plate_openings()})
+        _INTERFACE[key] = dict(values, **{OPENINGS_KEY: ctx.plate_openings(), FOOTPRINTS_KEY: ctx.footprints()})
     return copy.deepcopy(_INTERFACE[key])
 
 
 def run_sections(ctx, log):
-    """Runs every section in order: (tables by key, client tables by key, check results as (key, passed, msg))."""
-    clients, results = {}, []
+    """Runs every section's section() in order, then every section's checks() and client() in the same order, so each
+    check sees every section's tables in ctx.tables: (tables by key, client tables by key, check results as (key,
+    passed, msg))."""
+    clients, results, mods = {}, [], []
     for key, stem in SECTIONS:
         mod = load_section(stem, log)
         if mod is None:
@@ -525,6 +699,9 @@ def run_sections(ctx, log):
         if not isinstance(tables, dict):
             raise TypeError(f"seoul_plan: {stem}.section returned {type(tables).__name__}, not a dict")
         ctx.tables[key] = tables
+        mods.append((key, stem, mod))
+    for key, stem, mod in mods:
+        tables = ctx.tables[key]
         for passed, msg in mod["checks"](ctx, tables):
             results.append((key, bool(passed), msg))
         if "client" in mod:
@@ -656,8 +833,9 @@ PLAN_HEADER = """--!strict
 -- chunk the parts a chunk model holds at most; bounds x0, y0, x1, y1 over every archive object; landmarks {x, y}: the
 -- grand entrance (the south axis's facade column), GUST (B), SKY GATE (C) and NEEDLE (A); version a hash of the whole
 -- plan (the root's BuildVersion attribute). Then one table per section, from its script: Site, Stadium, Production,
--- Towers, Below; a section's Lowest is its lowest built z. A non-empty section's table is its own generated module,
--- SeoulPlan<Section> beside this one (each under seoul_plan.py's MODULE_CAP bytes); an empty section is {} here.
+-- Towers, Below, Roof; a section's Lowest is its lowest built z. A non-empty section's table is its own generated
+-- module, SeoulPlan<Section> beside this one (each under seoul_plan.py's MODULE_CAP bytes); an empty section is {}
+-- here.
 -- ModuleScript at ServerStorage.DalbitContext.SeoulPlan. Mirror of studio/context/SeoulPlan.luau in the project folder.
 """
 
@@ -889,7 +1067,7 @@ def generate(log=print):
     """Runs every check, printing each through log. Returns (passed, {path: text})."""
     objects, constants, index = load_archive()
     ctx = Ctx(objects, constants)
-    points = development_points(ctx)
+    points = ground_points(ctx)
     ok = True
 
     def report(num, results):
@@ -898,13 +1076,15 @@ def generate(log=print):
             ok &= passed
             log(f"{'PASS' if passed else 'FAIL'} {num} {msg}")
 
+    if ctx.footprint_source() == ARCHIVE_SOURCE:
+        log(f"NOTE {TOWERS_STEM}.py defines no {FOOTPRINTS_FN}(ctx): the towers' footprints are the archive's "
+            f"{FOUNDATION_ROLE}, {GALLERY_ROLE} and {TOWER_MASS_ROLE}* outlines")
     report("1.", check_counts(ctx, index))
-    report("2.", check_transform(ctx))
-    results, info = check_clearances(ctx, points)
-    report("3.", results)
-    for line in info:
-        log(f"INFO 3. {line}")
-    report("4.", check_taxi_spline(points))
+    for num, (results, info) in (("2.", check_transform(ctx)), ("3.", check_clearances(ctx, points))):
+        report(num, results)
+        for line in info:
+            log(f"INFO {num} {line}")
+    report("4.", check_taxi_spline(ctx, points))
     tables, clients, section_results = run_sections(ctx, log)
     word, msg = fall_line(tables)
     log(f"{word} {msg}")
@@ -912,7 +1092,7 @@ def generate(log=print):
         ok &= passed
         log(f"{'PASS' if passed else 'FAIL'} {key}: {msg}")
     log(f"client tables: {len(clients)} sections")
-    return ok, outputs(root_table(ctx, points), tables, clients, log)
+    return ok, outputs(root_table(ctx, development_points(ctx)), tables, clients, log)
 
 
 def main(argv):

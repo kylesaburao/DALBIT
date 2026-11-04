@@ -128,17 +128,27 @@ L_FOOT, L_EXIT, L_EXIT_LINE, L_THRESHOLD, L_THRESHOLD_LINE, L_WALK, L_BORDER = 1
 L_COLLAR, L_PAD, L_AXIS, L_INLAY, L_LETTER, L_MARK, L_BAY, L_FRAME = 1, 1, 2, 2, 3, 1, 2, 4
 
 
+SKY_GATE = SP["TOWER_NAMES"]["C"]    # scene.json super_towers' C: the north promenade keeps the setback off it
+
+
+def tower_parts(footprints, part):
+    """The towers' polygons of one part (seoul_plan's PART_TOWER or PART_GALLERY), CCW, in TOWER_NAMES order."""
+    return [ccw(f[SP["FP_POINTS"]]) for name in SP["TOWER_NAMES"].values() for f in footprints
+            if f[SP["FP_NAME"]] == name and f[SP["FP_PART"]] == part]
+
+
 class Site:
-    """What the tables and the checks read: the archive's outlines, the district's values and the site's frame."""
+    """What the tables and the checks read: the archive's outlines, the towers' footprints (district["footprints"]),
+    the district's values and the site's frame."""
 
     def __init__(self, ctx, district):
         self.ctx, self.d = ctx, district
         self.cx, self.cy = ctx.root.x, ctx.root.y
         self.drum = ctx.studs(ctx.constants["stadium_outer_radius"])
         role = ctx.role
-        self.galleries = [ccw(ctx.outline(o)) for o in role("podium_gallery")]
+        self.galleries = tower_parts(district["footprints"], SP["PART_GALLERY"])
         self.columns = [ccw(ctx.outline(o)) for o in role("portal_column")]
-        self.foundations = [ccw(ctx.outline(o)) for o in role("tower_foundation")]
+        self.foundations = tower_parts(district["footprints"], SP["PART_TOWER"])
         self.footings = [ctx.box(o) for o in role("portal_footing")]
         self.exits = list(zip(role("exit_threshold"), role("exit_route")))
         self.entries = role("public_entry_route")
@@ -147,7 +157,14 @@ class Site:
         self.reach = sr["half"] + sr["sidewalk"]
         self.legs = [tuple(p) for p in sr["legs"]]
         south = min(y for _, y in self.legs) - self.reach
-        self.bounds = (edge[2], south, edge[2] + G["reach"], 2 * self.cy - south)
+        # the north promenade's line: the service road's north walk mirrored about the axis, further north where SKY
+        # GATE's footprint needs it to keep the setback; the site's north edge mirrors the south's past it
+        south_walk = min(y for _, y in self.legs) + self.reach
+        sky = max(p[1] for f in district["footprints"] if f[SP["FP_NAME"]] == SKY_GATE for p in f[SP["FP_POINTS"]])
+        self.north_extra = max(0.0, sky + DP["SETBACK"] - (2 * self.cy - south_walk))
+        self.north_walk = 2 * self.cy - south_walk + self.north_extra
+        self.sky_clear = self.north_walk - sky
+        self.bounds = (edge[2], south, edge[2] + G["reach"], 2 * self.cy - south + self.north_extra)
         self.walk_w = (bv[1] - bv[0]) / 2 - DP["ST"]["BV"]["half"]   # the boulevard's sidewalk
         self.end_x = district["boulevard_end_x"]
         self.boulevard = (self.bounds[0], bv[0], self.end_x, bv[1])
@@ -179,9 +196,14 @@ class Site:
         # the service heads over s5's stairs (district heads): walls round each opening on the sides no other owner
         # closes, stopping a joint short of one that does (s5's opening may touch it)
         t = D["wall"]
-        self.heads = []
+        self.heads, self.lost_heads = [], []
         for name in district["heads"]:
-            over = next(b for b, n in self.shafts if n == name)
+            over = next((b for b, n in self.shafts if n == name), None)
+            if over is None:   # its opening lies inside another owner's outline (a tower's footprint): no head
+                print(f"WARN seoul_landscape: s5's {name} lies inside another owner's outline, so its service head "
+                      "isn't built")
+                self.lost_heads.append(name)
+                continue
             sides = [k for k in range(4) if not self.closed(over, k)]
             grow = [t if k in sides else 0.0 for k in range(4)]   # west, south, east, north
             box = (over[0] - grow[0], over[1] - grow[1], over[2] + grow[2], over[3] + grow[3])
@@ -326,8 +348,9 @@ def pad(o, x, y, along, across, yaw, name):
           surface=SURF_OVER)
 
 
-def stand_in():
-    """The district side's values until its real ones arrive (s1's stand-in, answer 62's service road)."""
+def stand_in(ctx):
+    """The district side's values until its real ones arrive (s1's stand-in, answer 62's service road), with the
+    towers' footprints from ctx."""
     bv, ee = DP["ST"]["BV"], DP["ST"]["EE"]
     reach = bv["half"] + bv["sw"][0]
     return dict(
@@ -342,6 +365,7 @@ def stand_in():
                   dict(x0=2011.5, y0=-170.6, x1=2044.5, y1=-148.6, name="North-east service stair"),
                   dict(x0=2029, y0=-489.6, x1=2037, y1=-469.6, name="Yard service stair", door="N")],
         heads=["North-east service stair", "Yard service stair"],
+        footprints=ctx.footprints(),
     )
 
 
