@@ -8,7 +8,8 @@ service lifts, one facing plan -x) through the real RowWriter and seoul_below_ki
 - every part inside its lift's envelope (the shaft, its landing apron and its lobbies), every model under the cap;
 - LiftFields against b3's LiftTowers rules (plan-x walls, a door narrower than its shaft, a deep enough shaft, doors
   under the cab's ceiling, a call panel clear of the door, unique labels and counters, the home a floor), its lobby
-  paths naming the built models, its wall face where the leaves stand;
+  paths naming the built models, its wall face where the leaves stand, and its Luau type (LIFT_FIELDS_TYPE) naming
+  exactly the fields it writes;
 - bad records refused (a door off plan x, a lobby that keeps the shaft's side);
 and prints the parts (and lights) per lift and the LiftFields.
 Run from the repo root: python3 studio/context/tests/seoul_below_lifts_test.py
@@ -187,6 +188,20 @@ def check_fields(w, fields, built_paths, leaf_rows):
                    % t["id"])
 
 
+TYPE_FIELD = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)\s*:")   # a field name in Luau type text
+
+
+def check_type(fields):
+    """LIFT_FIELDS_TYPE names every field lift_fields writes, at each depth, and no other."""
+    written = set()
+    for t in fields:
+        written |= set(t) | set(t["cars"]) | set(t["doors"])
+        for f in t["floors"].values():
+            written |= set(f)
+    typed = set(TYPE_FIELD.findall(lifts.LIFT_FIELDS_TYPE))
+    expect(typed == written, "LIFT_FIELDS_TYPE's fields %s are not lift_fields' %s" % (sorted(typed), sorted(written)))
+
+
 def refused(rec):
     try:
         lifts.check(rec, VAL)
@@ -251,6 +266,7 @@ def main():
     for i, j, d in kit.overlaps(w):
         FAILS.append("solid parts %d (%s) and %d (%s) overlap by %.3f" % (i, w.part(i)[0], j, w.part(j)[0], d))
     check_fields(w, fields, set(path_of.values()), leaf_rows)
+    check_type(fields)
     # b3: the group is its own field; floor keys are <id>_<one-word key>; a floor's z is its stop's finished floor
     stop_z = {lifts._landing_name(rec, st): st["z"] for rec in layout[lifts.LAYOUT_KEY] for st in rec["stops"]}
     for t in fields:
