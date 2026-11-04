@@ -27,6 +27,7 @@ from seoul_below_routes import (  # noqa: E402
     add_lift, beside_corridors, concourse_stairs, galleries, gallery_rooms, l12_stairs, ring_opening, risers, stage,
     switchback,
 )
+from seoul_below_stair import KEY_HEAD  # noqa: E402
 
 
 # ---- the podium stairs, service lifts, show control and the north-east service entrance ----------------------------
@@ -541,6 +542,8 @@ def stair_record(E, st):
     if st.get("core") is not None:
         c = st["core"]
         rec["core"] = E.box(c["c"], c["yaw"], c["w"], c["d"])
+    if st.get(KEY_HEAD) is not None:
+        rec[KEY_HEAD] = st[KEY_HEAD]
     if "arc" in st:
         rec["arc"] = list(st["arc"])
     return rec
