@@ -287,8 +287,21 @@ local Towers = table.freeze({})
 local Below = table.freeze({})
 
 -- ------------------------------------------------------------------ Roof (b1's seoul_roof; b1 adds its names here)
--- The stadium roof's names (the section's model is Models.Roof).
-local Roof = table.freeze({})
+-- The stadium roof's names (the section's model is Models.Roof), the same strings as seoul_roof.py's. Client: its
+-- SeoulShowPlan.Roof keys (seoul_roof.client): Section the plan key, DryZone the dry space under the shell (studio/sky's
+-- rain reads it, answer 129): Polygons (convex plan pieces of {x, y} points), ZMin and ZMax (the street and the shell's
+-- lowest underside, studs above the street).
+local Roof = table.freeze({
+	Client = table.freeze({
+		Section = "Roof",
+		DryZone = "DryZone",
+		Polygons = "Polygons",
+		ZMin = "ZMin",
+		ZMax = "ZMax",
+		X = "x",
+		Y = "y",
+	}),
+})
 
 return table.freeze({
 	Root = ROOT,
