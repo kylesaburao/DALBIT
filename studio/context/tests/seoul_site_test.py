@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Offline test of the Seoul site's tower handling (studio/context/seoul_site.py, seoul_landscape_geom.py and
-seoul_plan.py's footprint protocol): the truck ramp's setback off the east tower (a WARN while the ramp is s1's
-fallback copy of s5's figures, a FAIL once s5's own TruckRamp stands at the same rect); the road's last leg and the
+seoul_plan.py's footprint protocol): the truck ramp's setback off the east tower (a WARN on s1's fallback copy of
+s5's figures, driven by plate openings with no TruckRamp whether or not s5's section is present; a synthetic s5
+TruckRamp FAILs at the same rect and PASSes clear of the setback, never the WARN); the road's last leg and the
 yard derived from the ramp (its head point when given, else its long side; the east leg drops so the yard fits between
 its walk and a head too close to the south tower's line); concave footprints (a tower clipped to the drum's line):
 point in polygon, distances, convex pieces, cuts, the protocol's validation and the walk's reflex corners; and the
@@ -55,24 +56,36 @@ def area(poly):
     return sum(poly[i - 1][0] * poly[i][1] - poly[i][0] * poly[i - 1][1] for i in range(len(poly))) / 2
 
 
-def ramp_case(own):
-    """(checks, printed) of check_ramp on a fresh ctx: the fallback ramp (own False), or s5's TruckRamp at the
-    fallback's rect among the plate openings (own True)."""
+def ramp_case(opening):
+    """(checks, printed, ctx) of check_ramp on a fresh ctx. opening None drives the fallback: the sections' plate
+    openings with any TruckRamp taken out, so seoul_site falls back to S5_RAMP_FALLBACK whether or not s5's section
+    is present. Else opening is a synthetic s5 TruckRamp among the plate openings, in place of any real one."""
     objects, constants, _ = SP["load_archive"]()
     ctx = SP["Ctx"](objects, constants)
-    if own:
-        opening = dict(SITE["S5_RAMP_FALLBACK"])
-        ctx.plate_openings = lambda: [dict(opening)]
-    v = SITE["district"](ctx, ctx.district()["SITE_PROFILE"])
+    others = [o for o in ctx.plate_openings() if o.get("name") != SITE["RAMP_OPENING"]]
+    given = [] if opening is None else [dict(opening)]
+    ctx.plate_openings = lambda: [dict(o) for o in others + given]
+    with contextlib.redirect_stdout(io.StringIO()):
+        v = SITE["district"](ctx, ctx.district()["SITE_PROFILE"])
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         results = SITE["check_ramp"](ctx, v)
     return results, out.getvalue(), ctx
 
 
+def setback_line(results):
+    return [r for r in results if SITE["RAMP_OPENING"] in r[1] and "off the east tower" in r[1]]
+
+
+def with_head(opening):
+    """opening with s5's head point (RAMP_HEAD_KEY) given at its south edge's middle."""
+    head = dict(x=(opening["x0"] + opening["x1"]) / 2, y=opening["y0"])
+    return dict(opening, **{SITE["RAMP_HEAD_KEY"]: head})
+
+
 def test_ramp():
-    results, printed, ctx = ramp_case(own=False)
-    setback = [r for r in results if SITE["RAMP_OPENING"] in r[1] and "off the east tower" in r[1]]
+    results, printed, ctx = ramp_case(None)
+    setback = setback_line(results)
     gap = SITE["footprint_gap"](ctx, SITE["east_tower"](ctx), SITE["as_rect"](SITE["S5_RAMP_FALLBACK"]))
     check(gap < ctx.district()["SETBACK"], f"the fallback ramp overlaps the east tower's setback (gap {gap:.1f})")
     check(len(setback) == 1 and setback[0][0], "the fallback ramp's setback check passes")
@@ -80,15 +93,34 @@ def test_ramp():
           "present" in setback[0][1], "the fallback ramp's message says WARN and when it becomes a FAIL")
     check(WARN_LINE in printed, "the fallback ramp prints a WARN line")
     check(all(passed for passed, _ in results), "no ramp check fails on the fallback")
-    results, printed, _ = ramp_case(own=True)
-    setback = [r for r in results if SITE["RAMP_OPENING"] in r[1] and "off the east tower" in r[1]]
+    test_ramp_own(ctx)
+    near = SITE["ramp_setback"](False, (0, 0, 1, 1), 40.0, 30.0, "the east tower (X)")
+    check(near == (True, near[1], False) and "WARN" not in near[1],
+          "a ramp clear of the setback is neither WARN nor FAIL")
+
+
+def test_ramp_own(ctx):
+    """A synthetic s5 TruckRamp (its head point given, RAMP_HEAD_KEY) is judged by the setback alone: at the
+    fallback's rect it FAILs, moved south clear of the east tower's footprint it PASSes; neither is the fallback's
+    WARN."""
+    base = with_head(SITE["S5_RAMP_FALLBACK"])
+    results, printed, _ = ramp_case(base)
+    setback = setback_line(results)
     check(len(setback) == 1 and not setback[0][0], "s5's TruckRamp at the same rect fails the setback check")
     check(len(setback) == 1 and setback[0][1].startswith("s5's TruckRamp") and "FAIL: s5's TruckRamp" in setback[0][1],
           "s5's TruckRamp's message says FAIL")
     check(WARN_LINE not in printed, "s5's TruckRamp prints no WARN line")
-    near = SITE["ramp_setback"](False, (0, 0, 1, 1), 40.0, 30.0, "the east tower (X)")
-    check(near == (True, near[1], False) and "WARN" not in near[1],
-          "a ramp clear of the setback is neither WARN nor FAIL")
+    tower = SP["TOWER_NAMES"][SITE["east_tower"](ctx)]
+    south = min(p[1] for f in ctx.footprints() if f[SP["FP_NAME"]] == tower for p in f[SP["FP_POINTS"]])
+    clear = with_head(shifted(base, 0, south - 2 * ctx.district()["SETBACK"] - base["y1"]))
+    results, printed, ctx = ramp_case(clear)
+    setback = setback_line(results)
+    gap = SITE["footprint_gap"](ctx, SITE["east_tower"](ctx), SITE["as_rect"](clear))
+    check(gap >= ctx.district()["SETBACK"], f"the moved TruckRamp clears the east tower's setback (gap {gap:.1f})")
+    check(len(setback) == 1 and setback[0][0] and setback[0][1].startswith("s5's TruckRamp")
+          and "WARN" not in setback[0][1] and "FAIL" not in setback[0][1],
+          f"s5's TruckRamp clear of the setback passes, neither WARN nor FAIL: {setback}")
+    check(WARN_LINE not in printed, "s5's TruckRamp clear of the setback prints no WARN line")
 
 
 def own_ramp(opening):
