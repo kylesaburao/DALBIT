@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Offline test of studio/context/seoul_stadium_stage.py (the DJ platform) on the plan core's real ctx and rows
 writer, with faked deck openings (the archive lift footprint, stage.access_lift.001's 2.6 x 2.7 m at (1.6, -1.0), and
-a 3.6 m square stair opening at (-2.6, -1.0)), then again with the deck of a fake seoul_below.stadium_heads record
-(seoul_stadium_test.fake_heads: s5's values today, the spiral's opening a U of six rectangles wrapped round the lift
+a 3.6 m square stair opening at (-2.6, -1.0), its step-off the middle of its archive-west side), then again with the
+deck of a fake seoul_below.stadium_heads record (seoul_stadium_test.fake_heads: s5's values today, the spiral's opening a U of six rectangles wrapped round the lift
 head's footprint, its step-off on the U's edge beside the lift): each time the module's own checks all pass; the
 rebuild matches; no two parts interpenetrate; the deck covers the 60-gon less the openings' trimmed union exactly and
 the trims fill the band; the guard stands beside every guarded stretch of the stair opening's outline and beside none
 of the step-off side or the lift's open side, and tops at the parapet's height. Every counter's task strip is named;
 the checks fail on a missing record and on openings outside dims.OPENINGS_INSIDE_R; build refuses a stair opening
-that is not a rectangle, and one in several pieces without a step-off. Prints the parts per model.
+that is not a rectangle, and one without its step-off. Prints the parts per model.
 Run from the repo root: python3 studio/context/tests/seoul_stadium_stage_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -49,7 +49,9 @@ def openings(ctx: Any, shift: float = 0.0) -> dict[str, Any]:
     lift = ctx.outline(ctx.objects[LIFT_ID])
     x, y = ctx.xy(STAIR_CENTRE[0] + shift, STAIR_CENTRE[1])
     side = ctx.studs(STAIR_SIDE)
-    return {stage.OPENINGS_KEY: [lift, geom.rect(x, y, side, side, ctx.yaw(0.0))]}
+    sx, sy = ctx.xy(STAIR_CENTRE[0] + shift - STAIR_SIDE / 2, STAIR_CENTRE[1])   # the west side's middle
+    return {stage.OPENINGS_KEY: [lift, geom.rect(x, y, side, side, ctx.yaw(0.0))],
+            facade.OPEN_DECK_STEPS: [facade.StepOff(sx, sy, ctx.yaw(0.0))]}   # stepping down eastward
 
 
 def heads_openings(ctx: Any) -> dict[str, Any]:
@@ -131,7 +133,7 @@ def test_guard(ctx: Any, r: stage.Recorder, guarded: list[tuple[geom.Point, geom
 
 
 def square_edges(record: dict[str, Any]) -> tuple[list, list]:
-    """The provisional square's edges: guarded, then the step-off side (its outward normal at stepOffYaw)."""
+    """The square opening's edges: guarded, then the step-off side (its outward normal at stepOffYaw)."""
     p = record["openings"]["stair"][0]
     edges = [(p[i], p[(i + 1) % 4]) for i in range(4)]
     yaw = math.radians(record["openings"]["stepOffYaw"])
@@ -185,7 +187,7 @@ def test_failures(ctx: Any) -> None:
     del unstepped[facade.OPEN_DECK_STEPS]
     try:
         stage.build(ctx, ctx.rows(), unstepped)
-        check(False, "build refuses a stair opening in pieces without a step-off")
+        check(False, "build refuses a stair opening without its step-off")
     except ValueError:
         pass
 
@@ -212,8 +214,8 @@ def run(ctx: Any, ops: dict[str, Any], label: str) -> dict[str, Any]:
 def main() -> int:
     objects, constants, _ = seoul_plan.load_archive()
     ctx = seoul_plan.Ctx(objects, constants)
-    record = run(ctx, openings(ctx), "provisional")
-    test_guard(ctx, stage.rebuild(ctx, record), *square_edges(record), "provisional")
+    record = run(ctx, openings(ctx), "square opening")
+    test_guard(ctx, stage.rebuild(ctx, record), *square_edges(record), "square opening")
     test_names(ctx, stage.rebuild(ctx, record))
     heads = run(ctx, heads_openings(ctx), "s5's heads")
     test_guard(ctx, stage.rebuild(ctx, heads), *u_edges(), "s5's heads")

@@ -26,14 +26,15 @@ API (plan studs; z above the street; s along a facet from its first vertex, dept
     stepped(tower, plan, z) -> (points, edges): the tower's outline at z, stepped where plan's window holds it (the
         loft's own, edges (k, 0.0), elsewhere); seoul_towers_roof_seat.face_band publishes it
     Lines(tower, profile): a stepped outline's lines, cached: at(z, depth), chord(i, z), point(i, u, z, depth), edges
-    fill(rows, tower, plan, seat=None) -> writer: writes the plan's fill (below) in chunk models <key>_Recess_<n> under
-        the tower's (at most ST.CHUNK_CAP parts each), with the roof seat's cuts when seat {row index: {edge of that
-        row's stepped outline: (holes, slot)}} is given (seoul_towers_roof_seat's P_RECESS, each cut to its row's
-        heights); the writer's `models` and `left` (mullions, people and seat-cut panels left out, degenerate glass
-        triangles)
-    add(ctx, rows, towers, envelopes=None, roof=None) -> {FacadeWindows: {towerKey: [window]}} (nothing without a
-        recess): each recess filled with the roof seat's cuts that fall in it (seoul_towers_roof_seat.recess_seats,
-        roof its stand-in when given)
+    fill(rows, tower, plan, seat=None, bands=()) -> writer: writes the plan's fill (below) in chunk models
+        <key>_Recess_<n> under the tower's (at most ST.CHUNK_CAP parts each), with the roof seat's cuts when seat {row
+        index: {edge of that row's stepped outline: (holes, slot)}} is given (seoul_towers_roof_seat's P_RECESS, each cut
+        to its row's heights), the tower's clear bands [{z0, z1}] kept as the rule keeps them; the writer's `models`
+        and `left` (mullions, people and seat-cut panels left out, degenerate glass triangles)
+    add(ctx, rows, towers, envelopes=None, roof=None, bands=None) -> {FacadeWindows: {towerKey: [window]}} (nothing
+        without a recess): each recess filled with the roof seat's cuts that fall in it (seoul_towers_roof_seat.
+        recess_seats, roof its stand-in when given); bands {towerKey: [{z0, z1}]}, the clear bands the modules before it
+        gave (seoul_towers.BANDS_PARAM)
     checks(ctx, tables) -> [(passed, message)]: seoul_towers_facade_recess_checks' (its check_recess and rule_hits);
         plan geometry is seoul_towers_facade_recess_geom's
 
@@ -73,10 +74,14 @@ The recess (s4's decisions within answers 117 and 118)
   people meeting a facet edge member's or another edge's glass's plan footprint are left out (counted). Where the
   outline steps between rows, a closure (glass, glassT thick, on the solid side) spans the step, between one row's
   glass line and the other's glass inner face.
+- Clear bands (the rule's): the fill's glass is cut at every clear band edge, clear (ST.FIN_CLEAR) in a band and the
+  tower's glass elsewhere (a closure by its own height); a floor line inside a band (ST.in_band) gets no slab edge or
+  spandrel, and a floor touching a band is not lit (ST.is_lit with the bands), so it gets no panel or people.
 
 Check (checks): no part of the fill, and no part of the rule outside the windows (its shell from SLAB_OUT outside the
 outline to DEEP, sampled every Z_STEP), comes within CLEAR of an exposed member's envelope above the lobby band; no
-other part of the section does (listed by Meta); every window stays on the facade and FLOOR clear of every clear band.
+other part of the section does (listed by Meta) but the intended penetrations (seoul_towers_facade_recess_checks); every
+window stays on the facade, and the fill keeps the tower's clear bands as the rule does (band_misses).
 """
 import functools
 import importlib
@@ -567,7 +572,19 @@ def _frame_box(lo, hi, i, frac, za, zb, width, depth, z_end=None):
     return TR.add(b, TR.scale(y, h / 2)), (width, depth, h), (yaw, pitch, roll)
 
 
-def _glass_row(w, tower, za, zb, shape):
+def _glass_finish(z, bands):
+    """The glass at height z: clear in a clear band, the tower's elsewhere (the rule's Glass)."""
+    return ST.FIN_CLEAR if ST.in_band(z, bands) else ST.FIN_GLASS
+
+
+def _glass_row(w, za, zb, shape, bands):
+    """The row piece's glass, cut at the clear bands' edges between za and zb."""
+    zs = [za] + ST.glass_cuts(za, zb, bands) + [zb]
+    for ga, gb in zip(zs, zs[1:]):
+        _panes(w, ga, gb, shape, _glass_finish((ga + gb) / 2, bands))
+
+
+def _panes(w, za, zb, shape, finish):
     lo, hi = _At(shape, za), _At(shape, zb)
     g0, g1 = lo.line(GLASS_IN), hi.line(GLASS_IN)
     n = len(g0)
@@ -579,12 +596,17 @@ def _glass_row(w, tower, za, zb, shape):
         mid = G.lerp2(g0[i], g0[j], 0.5)
         inside = (mid[0] + nl[0], mid[1] + nl[1], za)
         if i in shape.cuts:
-            _cut_glass(w, lo, hi, i, (za, zb), shape.cuts[i], inside)
+            _cut_glass(w, lo, hi, i, (za, zb), shape.cuts[i], (inside, finish))
             continue
         a, b, c, d = G.p3(g0[i], za), G.p3(g0[j], za), G.p3(g1[j], zb), G.p3(g1[i], zb)
-        w.triangle(ROLE["glass"], a, b, c, inside)
-        w.triangle(ROLE["glass"], a, c, d, inside)
-    for v in range(n):
+        w.triangle(ROLE["glass"], a, b, c, inside, finish)
+        w.triangle(ROLE["glass"], a, c, d, inside, finish)
+
+
+def _edges_row(w, za, zb, shape):
+    """The row piece's facet edge members, one per point between two held edges."""
+    lo, hi = _At(shape, za), _At(shape, zb)
+    for v in range(len(lo.pts)):
         if lo.inside_vertex(v):
             e0, e1 = lo.line(EDGE_IN)[v], hi.line(EDGE_IN)[v]
             up = (lo.pts[v][0] - e0[0], lo.pts[v][1] - e0[1], 0.0)
@@ -592,10 +614,12 @@ def _glass_row(w, tower, za, zb, shape):
                 w.member(ROLE["edge"], p0, p1, FIN_W, FIN_D, up)
 
 
-def _cut_glass(w, lo, hi, i, zs, cut, inside):
+def _cut_glass(w, lo, hi, i, zs, cut, glass):
     """Edge i's glass over zs = (za, zb) round the seat's holes, with its slot let in (seoul_towers_fill_cuts.cells):
-    each cell's corners on the straight line between the edge's lines at za and zb."""
+    each cell's corners on the straight line between the edge's lines at za and zb; glass (inside, finish), the
+    glass's solid side and finish."""
     za, zb = zs
+    inside, glass_finish = glass
     n = len(lo.pts)
     chord = min(math.dist(at.line(GLASS_IN)[i], at.line(GLASS_IN)[(i + 1) % n]) for at in (lo, hi))
     for kind, u0, u1, lo0, lo1, hi0, hi1 in FC.cells(chord, za, zb, *cut):
@@ -607,7 +631,7 @@ def _cut_glass(w, lo, hi, i, zs, cut, inside):
             return G.p3(G.lerp2(a, b, (z - za) / (zb - za)), z)
 
         a, b, c, d = at(u0, lo0), at(u1, lo1), at(u1, hi1), at(u0, hi0)
-        role, finish, flags = (ROLE["glass"], ST.FIN_GLASS, "") if kind == FC.GLASS else \
+        role, finish, flags = (ROLE["glass"], glass_finish, "") if kind == FC.GLASS else \
             (ROLE["slot"], ST.FIN_GLOW, SR.FLAG_DECOR + SR.FLAG_NO_SHADOW)
         if hi1 - lo1 >= TR.MIN_LEG:
             w.triangle(role, a, b, c, inside, finish, flags)
@@ -741,11 +765,11 @@ def _pieces(ref, lo, i, span, cut, band):
     return [(a, b) for a, b in pieces if b - a >= TR.MIN_LEG]
 
 
-def _floors(w, tower, p, regions):
+def _floors(w, tower, p, regions, bands):
     w0, w1 = p["window"][W_Z0], p["window"][W_Z1]
     for _, zf in ST.floor_lines(tower):
         lo, hi = ST.floor_extent(zf)
-        if not (lo < w1 and hi > w0):
+        if not (lo < w1 and hi > w0) or ST.in_band(zf, bands):
             continue
         _floor_band(w, zf, (zf - EDGE, zf + EDGE), SLAB_IN, SLAB_DEPTH, -SLAB_OUT, ST.FIN_SLAB, ROLE["slab"],
                     regions)
@@ -803,11 +827,11 @@ def _runs_on(tower, at, i, frac, top, seg_top, nxt):
     return abs(nxt.depth_at(k, s) - depth) < SAT_EPS
 
 
-def _lit(w, tower, p, regions, grids):
+def _lit(w, tower, p, regions, grids, bands):
     """Each lit floor's panels across the window, and its people on the segment holding the band's bottom."""
     w0, w1 = p["window"][W_Z0], p["window"][W_Z1]
     for j, zf in ST.floor_lines(tower):
-        if not ST.is_lit(tower, j, zf, []):
+        if not ST.is_lit(tower, j, zf, bands):
             continue
         zb, zt = ST.lit_band(zf)
         if not (zb < w1 and zt > w0):
@@ -846,39 +870,41 @@ def _cut_panel(w, lines, i, span, cut, band):
               ST.FIN_GLOW, ST.CITY["panel"])
 
 
-def _closures(w, tower, regions, p):
+def _closures(w, tower, regions, p, bands):
     w0 = p["window"][W_Z0]
     pairs = list(zip(regions, regions[1:]))
     if w0 <= ST.LOBBY_TOP + SAT_EPS:
         pairs = pairs[1:]       # the band below is the lobby's: a recess from it is open below
     for (_, zc, low), (_, _, high) in pairs:
         lo, hi = _At(low, zc), _At(high, zc)
+        finish = _glass_finish(zc, bands)
         for region in G.between(hi.line(DEEP), lo.line(GLASS_IN)):      # soffits: the step's roof
             for a, b, c in G.ears(region):
-                w.triangle(ROLE["closure"], G.p3(a, zc), G.p3(b, zc), G.p3(c, zc), (a[0], a[1], zc + 1))
+                w.triangle(ROLE["closure"], G.p3(a, zc), G.p3(b, zc), G.p3(c, zc), (a[0], a[1], zc + 1), finish)
         for region in G.between(lo.line(DEEP), hi.line(GLASS_IN)):      # sills: the step's floor
             for a, b, c in G.ears(region):
-                w.triangle(ROLE["closure"], G.p3(a, zc), G.p3(b, zc), G.p3(c, zc), (a[0], a[1], zc - 1))
+                w.triangle(ROLE["closure"], G.p3(a, zc), G.p3(b, zc), G.p3(c, zc), (a[0], a[1], zc - 1), finish)
 
 
-def fill(rows, tower, p, seat=None):
+def fill(rows, tower, p, seat=None, bands=()):
     """Writes a plan's fill (module docstring), with the roof seat's cuts when seat {row: {edge: (holes, slot)}} is
-    given; returns the writer (its models and what it left out)."""
+    given and bands the tower's clear bands; returns the writer (its models and what it left out)."""
     w = _Writer(rows, tower)
     regions = _regions(tower, p, seat)
     grids = []      # [(za, zb, {edge: [mullion fraction]})] per row piece, for the people's bays
     for r, (_, _, shape) in zip(p["rows"], regions[1:-1]):
         zs = levels(tower, r["z0"], r["z1"])
         for za, zb in zip(zs, zs[1:]):
-            _glass_row(w, tower, za, zb, shape)
+            _glass_row(w, za, zb, shape, bands)
+            _edges_row(w, za, zb, shape)
             grids.append((za, zb, _mullions_row(w, tower, za, zb, shape)))
-    _floors(w, tower, p, regions)
-    _lit(w, tower, p, regions, grids)
-    _closures(w, tower, regions, p)
+    _floors(w, tower, p, regions, bands)
+    _lit(w, tower, p, regions, grids, bands)
+    _closures(w, tower, regions, p, bands)
     return w
 
 
-def add(ctx, rows, towers, envelopes=None, roof=None):
+def add(ctx, rows, towers, envelopes=None, roof=None, bands=None):
     envelopes = rig_envelopes(ctx) if envelopes is None else envelopes
     plans = {t["key"]: p for t in towers if (p := plan(t, envelopes)) is not None}
     if not plans:
@@ -890,7 +916,7 @@ def add(ctx, rows, towers, envelopes=None, roof=None):
         p = plans.get(tower["key"])
         if p is None:
             continue
-        fill(rows, tower, p, seats.get(tower["key"]))
+        fill(rows, tower, p, seats.get(tower["key"]), [] if bands is None else bands.get(tower["key"], []))
         windows[tower["key"]] = [p["window"]]
     return {KEY_WINDOWS: windows}
 

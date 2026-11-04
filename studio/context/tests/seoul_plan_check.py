@@ -7,11 +7,12 @@ module the generator writes (SeoulPlan.luau, each SeoulPlan<Section>.luau and it
 SeoulShowPlan.luau) with its output (a stale or missing export is a FAIL: re-run seoul_plan.py), checks that every
 `require("./X")` in a generated module names a module the generator writes, beside it, checks that SeoulShowPlan's
 Root agrees with SeoulPlan's on every field it carries (version included), checks that SeoulShowPlan exports its
-type (`export type SeoulShowPlan = `) and returns the local typed with it, and checks that SeoulPlan holds Root and then
-every section of SECTIONS in that order. Then the writer alone (outputs, into a scratch folder) with every section's
-table empty, as an absent section script or a present one whose section() returns {} leaves it: SeoulPlan holds each
-section as {} and requires nothing, and no section module is written. Prints PASS or FAIL per check, then "ALL PASS" or
-the failure count; exits 1 on a failure.
+type (`export type SeoulShowPlan = `) and returns the local typed with it, checks that each type a section module
+exports (a section's luau_types) types the local its return table names for that key, and checks that SeoulPlan holds
+Root and then every section of SECTIONS in that order. Then the writer alone (outputs, into a scratch folder) with
+every section's table empty, as an absent section script or a present one whose section() returns {} leaves it:
+SeoulPlan holds each section as {} and requires nothing, and no section module is written. Prints PASS or FAIL per
+check, then "ALL PASS" or the failure count; exits 1 on a failure.
 """
 import re
 import runpy
@@ -25,6 +26,7 @@ GENERATOR = HERE.parent / "seoul_plan.py"
 TAIL = 5
 ROOT_BLOCK = re.compile(r"^\tRoot = \{\n(.*?)^\t\},$", re.M | re.S)
 REQUIRE = re.compile(r'require\("\./([A-Za-z_][A-Za-z0-9_]*)"\)')
+EXPORTED_TYPE = re.compile(r"^export type ([A-Za-z_][A-Za-z0-9_]*) = ", re.M)
 FIELD = re.compile(r"^\t\t([A-Za-z_][A-Za-z0-9_]*) = (.*),$", re.M)
 TOP_KEY = re.compile(r"^\t([A-Za-z_][A-Za-z0-9_]*) = (.*?),?$", re.M)   # SeoulPlan's top-level fields
 EMPTY_TABLE = "{}"
@@ -42,7 +44,7 @@ def check_empty_sections(plan, keys, check):
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp)
         show_out = out / (plan["SHOW_PLAN_MODULE"] + plan["MODULE_EXT"])
-        texts = plan["outputs"]({}, {k: {} for k in keys}, {}, lambda *_: None, out, show_out)
+        texts = plan["LUAU"]["outputs"]({}, {k: {} for k in keys}, {}, keys, lambda *_: None, out, show_out)
     plan_out = out / (plan["PLAN_MODULE"] + plan["MODULE_EXT"])
     top = dict(TOP_KEY.findall(texts[plan_out]))
     empty = [k for k in keys if top.get(k) == EMPTY_TABLE]
@@ -97,9 +99,19 @@ def main():
                 and show.rstrip().endswith(f"return {local}"))
     check(exported and returned, f"{plan['SHOW_PLAN_MODULE']} exports type {type_name} and returns {local}: {type_name}")
 
+    typed_local = plan["LUAU"]["typed_local"]
+    typed = [(path, key) for path, text in texts.items() if path != plan["SHOW_OUT"]
+             for key in EXPORTED_TYPE.findall(text)]
+    untyped = [f"{path.name} {key}" for path, key in typed
+               if not (re.search(rf"^local {typed_local(key)}: {key} = ", texts[path], re.M)
+                       and re.search(rf"^\t{key} = {typed_local(key)},$", texts[path], re.M))]
+    check(not untyped, f"{len(typed)} typed tables in the section modules are written through their typed local"
+          + (f" (not: {', '.join(untyped)})" if untyped else ""))
+
     keys = [k for k, _ in plan["SECTIONS"]]
     top = [k for k, _ in TOP_KEY.findall(texts[plan["PLAN_OUT"]])]
-    check(top == [plan["ROOT_KEY"]] + keys, f"SeoulPlan holds {plan['ROOT_KEY']}, then the {len(keys)} sections in "
+    root_key = plan["LUAU"]["ROOT_KEY"]
+    check(top == [root_key] + keys, f"SeoulPlan holds {root_key}, then the {len(keys)} sections in "
           f"order: {', '.join(top)}")
     check_empty_sections(plan, keys, check)
 

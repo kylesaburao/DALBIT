@@ -8,8 +8,13 @@ API
         its fill (its <key>_Recess_<n> chunks) and no rule facet height outside its window within CLEAR of an exposed
         member's envelope (separating axes, TOUCH_TOL); no other part of the section either (listed by Meta
         component; the guard from the lobby band's top, LOBBY_TOP, up; a SEATED part, the roof seat's shoes, only off
-        the steel itself, as it seats on a member, answer 142); the window on the facade and FLOOR clear of every
-        clear band; an INFO line (pieces by member and facet, depths, the fill's parts by component). windows {towerKey: [window]}, the Facade table's when None
+        the steel itself, as it seats on a member, answer 142; a COLUMN_HOLED part not against a column, below); the
+        window on the facade and the fill keeping the tower's clear bands (band_misses); an INFO line (pieces by member
+        and facet, depths, the fill's parts by component). windows {towerKey: [window]}, the Facade table's when None
+    band_misses(view, tower, fill_parts, bands) -> {role: count}: the fill's parts that don't keep the clear bands as
+        the rule does, each part at its corners' middle height: glass or a closure in a band but not clear
+        (ST.FIN_CLEAR), or out of every band but not the tower's glass; a slab edge or spandrel of a floor line inside
+        a band (ST.in_band); a lit panel or person on a floor the rule doesn't light (ST.is_lit with the bands)
     check_fills(towers, tables) -> [(passed, message)]: per tower with a fill, no recess fill part overlapping a roof
         seat part by more than CORNER_TOL (one filler per facade cell) and no part of either fill reaching into the
         rule's facade cell on a facet no window holds (its shell short of each corner's margin, where two facets meet;
@@ -17,6 +22,13 @@ API
         loft (_at_corner) are the corner's, as the rule's own facets' are
     checks(ctx, tables) -> [(passed, message)]: check_recess and check_fills on the section, s3's envelope role names
         against the module's mirrors, and one line when no rig member stands at a facade
+
+The intended penetrations, each held by its owner's own check: below the lobby band's top the raft (which hosts the
+footings and the columns' feet, answer 90; seoul_towers_venue_checks' RAFT_HOSTS) and the lobby's plates (which
+seoul_towers_lobby_design_checks.check_rig holds COLUMN_GAP off the columns) are the lobby's and the venue checks', so
+the guard starts at LOBBY_TOP; above it, a plate cut round the columns (Meta component in
+seoul_towers_layout.COLUMN_HOLED) is held off every envelope but a column's (COLUMN_ROLES), which it stands round in a
+COLUMN_GAP hole.
 """
 import math
 import sys
@@ -32,7 +44,8 @@ import seoul_towers_fill_cuts as FC  # noqa: E402
 import seoul_towers_roof_seat as RS  # noqa: E402
 import seoul_towers_roof_seat_checks as RSC  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
-from seoul_towers_layout import MCOL, PCOL, View  # noqa: E402
+from seoul_towers_layout import COLUMN_HOLED, MCOL, PCOL, View  # noqa: E402
+from seoul_towers_lobby_design_checks import COLUMN_ROLES  # noqa: E402
 
 SEATED = (RS.SHOE_ROLE,)   # the Meta components that seat on a rig member (answer 142: the roof's shoes)
 CORNER_TOL = RC.GLASS_T / 2   # two fills' parts overlapping by less than this meet at a corner (two facets' glass
@@ -117,6 +130,40 @@ def _fill_parts(view, tower):
     return out
 
 
+def _floor_of(tower, z, below):
+    """(j, z) of the floor line nearest z, or (below) of the highest at or under z; None under the first."""
+    lines = ST.floor_lines(tower)
+    if below:
+        under = [(j, zf) for j, zf in lines if zf <= z]
+        return under[-1] if under else None
+    return min(lines, key=lambda line: abs(line[1] - z))
+
+
+def band_misses(view, tower, fill_parts, bands):
+    """{role: count} of the fill's parts that don't keep the clear bands (the module docstring's band_misses), each
+    part at its corners' middle height."""
+    glass = (RC.ROLE["glass"], RC.ROLE["closure"])
+    floors = (RC.ROLE["slab"], RC.ROLE["spandrel"])
+    lit = (RC.ROLE["lit"], RC.ROLE["person"])
+    out = {}
+    for i, role in fill_parts:
+        zs = [c[2] for c in SR.corners(view.parts[i - 1])]
+        z = (min(zs) + max(zs)) / 2
+        if role in glass:
+            want = ST.FIN_CLEAR if ST.in_band(z, bands) else ST.FIN_GLASS
+            missed = view.col(i, "finish") != want
+        elif role in floors:
+            missed = ST.in_band(_floor_of(tower, z, False)[1], bands)
+        elif role in lit:
+            at = _floor_of(tower, z, True)
+            missed = at is None or not ST.is_lit(tower, at[0], at[1], bands)
+        else:
+            continue
+        if missed:
+            out[role] = out.get(role, 0) + 1
+    return out
+
+
 def _window(tables, key):
     for f in tables.get("Facade", {}).get("towers", []):
         if f["key"] == key:
@@ -126,9 +173,13 @@ def _window(tables, key):
 
 def _guards_for(view, i, comp, guards, steel):
     """The guards row i is held off: a roof seat shoe (SEATED: it seats on a member, answer 142) only off the steel
-    itself (touching allowed), every other row CLEAR off it."""
-    if view.col(i, "meta") != 0 and view.metas[view.col(i, "meta") - 1][comp] in SEATED:
+    itself (touching allowed), a COLUMN_HOLED plate off every member but a column (it stands round one in its hole),
+    every other row CLEAR off it."""
+    component = view.metas[view.col(i, "meta") - 1][comp] if view.col(i, "meta") != 0 else None
+    if component in SEATED:
         return steel
+    if component in COLUMN_HOLED:
+        return [(e, g) for e, _, g in guards if e[RC.ENV_ROLE] not in COLUMN_ROLES]
     return [(e, g) for e, _, g in guards]
 
 
@@ -152,8 +203,7 @@ def check_recess(towers, tables, envelopes, windows=None):
         others = sorted({(view.metas[view.col(i, "meta") - 1][comp], e[RC.ENV_ID])
                          for i in range(1, len(view.parts) + 1) if i not in own
                          for e, g in _guards_for(view, i, comp, guards, steel) if _meets(view.parts[i - 1], g)})
-        crossed = [b for b in bands for w in mine
-                   if w[RC.W_Z0] - ST.FLOOR < b["z1"] and w[RC.W_Z1] + ST.FLOOR > b["z0"]]
+        missed = band_misses(view, t, fill_parts, bands)
         onto = all(ST.LOBBY_TOP <= w[RC.W_Z0] and w[RC.W_Z1] <= t["top"] for w in mine)
         roles = {}
         for _, role in fill_parts:
@@ -164,8 +214,9 @@ def check_recess(towers, tables, envelopes, windows=None):
              f"{t['key']}: the glass steps behind {len(guards)} rig members; no fill part ({fill_hits}) and no rule "
              f"facet height outside the window ({rule}) within CLEAR {RC.CLEAR} of one"),
             (not others, f"{t['key']}: no other part of the section within CLEAR of an exposed member: {others}"),
-            (onto and not crossed,
-             f"{t['key']}: window {p['window']} on the facade and FLOOR clear of every clear band ({crossed})"),
+            (onto and not missed,
+             f"{t['key']}: window {p['window']} on the facade, the fill keeping the clear bands {bands} as the rule "
+             f"(misses by role {missed})"),
             (True, f"INFO {t['key']} recess: pieces (s0, s1; None at a vertex) by member and facet {bays}, depths "
                    f"{ {m['env'][RC.ENV_ID]: round(m['depth'], 2) for m in p['members']} }, fill {len(fill_parts)} "
                    f"parts {roles}")]

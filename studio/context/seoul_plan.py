@@ -29,11 +29,18 @@ tables in ctx.tables. A section script exposes:
                                     (wells, the truck ramp), from the archive alone: it never calls ctx.district() or
                                     ctx.section(), since district_interface runs it while district_plan.py is loading
     footprints(ctx) -> list         optional: {name, part, points} per plan polygon of what it stands on or cuts the
-                                    ground with: points a convex CCW polygon in plan studs; name one of TOWER_NAMES'
-                                    values for a tower's parts; part PART_TOWER (a tower's ground footprint, the default
-                                    when absent) or PART_GALLERY (a podium gallery: the site walks beside it), which
-                                    matters only under a tower's name. Callable without section(), under
-                                    plate_openings' rule (never ctx.district() or ctx.section())
+                                    ground with: points a simple (non-self-intersecting) CCW polygon in plan studs,
+                                    convex or not (a tower clipped to the drum's line is concave along its arc); name
+                                    one of TOWER_NAMES' values for a tower's parts; part PART_TOWER (a tower's ground
+                                    footprint, the default when absent) or PART_GALLERY (a podium gallery: the site
+                                    walks beside it), which matters only under a tower's name. Callable without
+                                    section(), under plate_openings' rule (never ctx.district() or ctx.section())
+    luau_types(ctx) -> dict         optional, called after its section(): {key: Luau type text} for top-level keys of its
+                                    table that luau-lsp can't type from the literal alone (a list whose records hold
+                                    maps with different keys): its section module exports `type <key> = <text>` and
+                                    writes that table through a local annotated with it (typed_tables), so the literal
+                                    is checked against the type rather than unified element by element. A key must
+                                    name a non-paged entry of its table and be a plain Luau name, as must its local
 A section table may carry `Lowest` (LOWEST_KEY): its lowest built z, studs above the street; the core compares the
 lowest of them with context_plan's FALL_Z. Large tables are flat rows of numbers, a string column written as an index
 into a names list (SkyCeilingPlan's ROLES), so luau-lsp's type inference stays inside its complexity limit.
@@ -68,6 +75,10 @@ The ctx a section receives:
                               outside it) and its podium_gallery outline as PART_GALLERY; ctx.footprint_source() is
                               then ARCHIVE_SOURCE and the run prints a NOTE line
     ctx.tower_footprint(id)   the polygons of the tower with archive id (A, B, C) among ctx.footprints(), every part
+    side_tower(ctx, side)     (a module function) the archive id of the tower standing on a side of the stadium, found
+                              by position, never by name (answer 109): SIDE_EAST, SIDE_SOUTH or SIDE_NORTH
+    tower_centre(ctx, id)     (a module function) the area centroid of the tower's PART_TOWER footprints: what
+                              side_tower compares and, with seoul_towers' footprints, the tower's Root.landmarks point
     ctx.ground_objects()      the archive's objects but the towers' (foundations, galleries, masses), in id order:
                               with ctx.footprints(), what stands on the ground
     ctx.district()            district_plan.py's namespace (its STREETS, ST, roadways(), SITE_PROFILE and the rest),
@@ -87,32 +98,21 @@ district_plan.py only at a run (ctx.district()), never at its top level, so the 
 own.
 
 Outputs, never hand-edited: studio/context/SeoulPlan.luau (ServerStorage.DalbitContext.SeoulPlan: Root and one
-table per section), each non-empty section's own module beside it, SeoulPlan<Section>.luau (SeoulPlanSite,
-SeoulPlanStadium, SeoulPlanProduction, SeoulPlanTowers, SeoulPlanBelow, SeoulPlanRoof), which SeoulPlan requires as
-`<Section> = require("./SeoulPlan<Section>")` (an empty section is an inline {}), and
-studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau (the clients' part: Root's x, y, z, mPerStud and
-version, and each section's client table). Every module stays under MODULE_CAP bytes: a section whose module would pass
-it moves its largest row lists (top-level lists of flat numeric rows: Parts first) to numbered page modules
-(SeoulPlan<Section>1, SeoulPlan<Section>2, ...), each packed under the cap, and the section module joins each list back
-in page order, so `require(SeoulPlan)` returns the same table (plan.Production.Parts is one list, every row at its
-index); Strings and the other lists stay in the section module. The run prints each module's size, with a WARN line
-above the cap. A section or page module an earlier run wrote that this run doesn't need is never deleted (a delete under
-a Rojo-watched path crashes the serve): it is written as an empty table that nothing requires. SeoulShowPlan also
-exports `type SeoulShowPlan`, the full type of the table it returns, derived from the same data (luau_type): numbers,
-strings and booleans as themselves, a dict as a table type of its fields, a list as `{ T }` over the union of its
-elements' types, and an empty list as `{ number }` (EMPTY_LIST_TYPE: the flat numeric row a section writes), so a
-consumer reads it as `require(...).SeoulShowPlan`. All pass through StyLua with the repo's stylua.toml, and SeoulPlan
-and SeoulShowPlan carry the same Root.version, a hash of the whole content of both (every section, paged or not).
+table per section), each non-empty section's module SeoulPlan<Section>.luau beside it (with numbered page modules when
+it would pass MODULE_CAP bytes), and studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau (the clients'
+part).
+seoul_plan_luau.py, the Luau writer beside this file, writes them from this run's tables (its docstring gives the
+modules, the paging, the typed tables and SeoulShowPlan's type); this module passes it the section keys in SECTIONS
+order and each section's luau_types by key (ctx.luau_types, checked by section_types), and re-exports the writer's
+names other scripts read from here (normalise, lua_string, DIGITS, MODULE_CAP, MODULE_EXT, PLAN_MODULE, PLAN_OUT,
+SHOW_OUT, SHOW_ROOT_FIELDS, SHOW_PLAN_MODULE, SHOW_PLAN_TYPE, SHOW_PLAN_LOCAL).
 studio/context/tests/seoul_plan_check.py checks that the committed files are what this script writes now.
 """
 import collections
 import copy
-import hashlib
 import json
 import math
-import re
 import runpy
-import subprocess
 import sys
 from pathlib import Path
 
@@ -134,31 +134,14 @@ CHUNK_GLOB = "*.ndjson"
 SCENE = ARCHIVE / "scene.json"
 SCENE_INDEX = ARCHIVE / "scene_index.json"
 
-MODULE_EXT = ".luau"
-PLAN_MODULE = "SeoulPlan"
-PLAN_OUT = HERE / (PLAN_MODULE + MODULE_EXT)
-# The most a generated plan module may hold, in bytes after StyLua: DistrictPlan's 657 KB is proven through Rojo and
-# Studio, so every SeoulPlan module stays under this. A module above it prints a WARN line.
-MODULE_CAP = 700_000
-# Pages are packed to this share of the cap by a per-row estimate, then measured after StyLua; a page that still comes
-# out above the cap repacks at PAGE_FILL_STEP times the fill, at most PACK_TRIES times.
-PAGE_FILL = 0.9
-PAGE_FILL_STEP = 0.85
-PACK_TRIES = 4
-# The estimate's per-row overhead over lua(row): the row's two leading tabs, its ",\n" and StyLua's spaces inside "{ }".
-ROW_OVERHEAD = 6
-ROW_DEPTH = 2         # a paged row's indent depth in a page module (return { Key = { row } })
-REQUIRE_PREFIX = "./"
-PAGE_LOCAL = "Page"   # a section module's local for its page n is PAGE_LOCAL .. n
-JOIN_FN = "join"
-# The clients' module. s3's Kit.ShowVenues entry for the stadium names it in its Plan field.
-SHOW_PLAN_MODULE = "SeoulShowPlan"
-SHOW_OUT = REPO / "studio" / "services" / "ReplicatedStorage" / "DalbitShared" / (SHOW_PLAN_MODULE + ".luau")
-# The type SeoulShowPlan exports (the full type of its table) and the local it returns, typed with it.
-SHOW_PLAN_TYPE = SHOW_PLAN_MODULE
-SHOW_PLAN_LOCAL = "plan"
-STYLUA = "stylua"
-STYLUA_CONFIG = REPO / "stylua.toml"
+# The Luau writer (seoul_plan_luau.py), which writes the generated modules from this run's tables; the writer's names
+# that other scripts read from the core are re-exported here.
+LUAU = runpy.run_path(str(HERE / "seoul_plan_luau.py"), run_name="notmain")
+normalise, lua_string, lua_key = LUAU["normalise"], LUAU["lua_string"], LUAU["lua_key"]   # lua_key: tests write Luau keys
+DIGITS, MODULE_CAP = LUAU["DIGITS"], LUAU["MODULE_CAP"]
+MODULE_EXT, PLAN_MODULE, PLAN_OUT = LUAU["MODULE_EXT"], LUAU["PLAN_MODULE"], LUAU["PLAN_OUT"]
+SHOW_PLAN_MODULE, SHOW_OUT, SHOW_ROOT_FIELDS = LUAU["SHOW_PLAN_MODULE"], LUAU["SHOW_OUT"], LUAU["SHOW_ROOT_FIELDS"]
+SHOW_PLAN_TYPE, SHOW_PLAN_LOCAL = LUAU["SHOW_PLAN_TYPE"], LUAU["SHOW_PLAN_LOCAL"]
 
 # The sections in build order: (SeoulPlan key, script stem). The order is fixed: a section may read the tables of the
 # ones before it. The keys are SeoulNames.Plan's.
@@ -171,10 +154,10 @@ SECTIONS = (
     ("Below", "seoul_below"),
     ("Roof", "seoul_roof"),
 )
-ROOT_KEY = "Root"
 DISTRICT_PLAN = HERE / "district_plan.py"
 DISTRICT_FN = "district"               # seoul_site's district-facing function
 OPENINGS_FN = "plate_openings"         # a section's optional ground plate openings
+TYPES_FN = "luau_types"                # a section's optional typed tables (typed_tables)
 OPENINGS_KEY = "PlateOpenings"
 # The footprints protocol (the module docstring): a section's function, its entries' keys and parts, the tower names by
 # archive id (scene.json super_towers; s4's names), and where the towers' footprints come from.
@@ -190,12 +173,9 @@ FOUNDATION_ROLE = "tower_foundation"
 GALLERY_ROLE = "podium_gallery"
 TOWER_META = "tower"                   # a foundation's metadata key: its tower's archive id
 LOWEST_KEY = "Lowest"
-SHOW_ROOT_FIELDS = ("x", "y", "z", "mPerStud", "version")
 
 CHUNK = 1000          # parts per chunk model, and per write of a swap, at most (the brief's "about 1,000")
 RIM_SAMPLES = 72      # outline samples per full turn of a round footprint
-DIGITS = 3            # decimal places in the generated tables
-VERSION_LEN = 12      # hex digits of Root.version
 FULL_TURN = 360.0
 HALF_TURN = 180.0
 PLAN_FROM_ARCHIVE = -90.0   # plan angle = archive angle + this (the archive's south faces plan west)
@@ -208,7 +188,9 @@ TOWER_LANDMARKS = (("B", "gust"), ("C", "skyGate"), ("A", "needle"))
 ENTRANCE_LANDMARK = "entrance"
 DJ_COUNTER_ROLE = "dj_counter"
 TOWER_MASS_ROLE = "tower_mass_"
-GUST_ID = "B"                # the archive id of the tower whose footprint check 3's plate-seam line follows
+# The towers' sides of the stadium (side_tower): found by where each footprint stands, so no derivation names a tower
+# for its side (answer 109).
+SIDE_EAST, SIDE_SOUTH, SIDE_NORTH = "east", "south", "north"
 
 # The record answer 39 approved (the user, "Approve as written") for the archive's extents, reproduced by check 3 within
 # APPROVED_TOLERANCE while the footprints stay inside the archive's span, and compared on INFO lines once they pass it
@@ -259,6 +241,7 @@ class Ctx:
         self.M_PER_STUD = M_PER_STUD
         self.GROUND_Z = GROUND_Z
         self.tables = {}
+        self.luau_types = {}                  # section key -> its luau_types(ctx), for the writer
         self._district = None
         self._openings = None
         self._footprints = None
@@ -405,14 +388,19 @@ class Ctx:
 # ---------------------------------------------------------------------------------------------------- footprints
 def footprint_entry(f, stem):
     """A section's footprint as {name, part, points}, checked: a name, a part of FP_PARTS (PART_TOWER when absent),
-    three or more points."""
+    three or more points forming a simple CCW polygon (no edge meeting another but its neighbours at their shared
+    vertex; convex or not)."""
     name, part, pts = f.get(FP_NAME), f.get(FP_PART, PART_TOWER), f.get(FP_POINTS)
     ok = (isinstance(name, str) and part in FP_PARTS and isinstance(pts, (list, tuple)) and len(pts) >= 3
           and all(len(q) == 2 and all(isinstance(v, (int, float)) and math.isfinite(v) for v in q) for q in pts))
     if not ok:
         raise ValueError(f"seoul_plan: {stem}.{FOOTPRINTS_FN} gave {f!r}: an entry is {{{FP_NAME}: str, "
                          f"{FP_PART}: one of {FP_PARTS}, {FP_POINTS}: three or more (x, y)}}")
-    return {FP_NAME: name, FP_PART: part, FP_POINTS: [(float(x), float(y)) for x, y in pts]}
+    points = [(float(x), float(y)) for x, y in pts]
+    if not GEOM["is_simple"](points) or GEOM["ccw"](points) != points:
+        raise ValueError(f"seoul_plan: {stem}.{FOOTPRINTS_FN} gave {name}'s {part} as {points}: not a simple CCW "
+                         "polygon (it crosses itself, has no area or winds clockwise)")
+    return {FP_NAME: name, FP_PART: part, FP_POINTS: points}
 
 
 def is_tower_object(obj):
@@ -464,16 +452,42 @@ def tower_point(ctx, tower_id):
     return ctx.xy(t["radius_m"] * math.cos(a), t["radius_m"] * math.sin(a))
 
 
+def tower_centre(ctx, tower_id):
+    """The area centroid of the PART_TOWER footprints named for the tower with archive id tower_id (A, B, C): its
+    centre whatever the vertices' spacing (a footprint cut along the drum's arc has a dense run of them there)."""
+    name = TOWER_NAMES[tower_id]
+    polys = [f[FP_POINTS] for f in ctx.footprints() if f[FP_NAME] == name and f[FP_PART] == PART_TOWER]
+    if not polys:
+        raise KeyError(f"seoul_plan: {ctx.footprint_source()} gives no {PART_TOWER} footprint named {name} "
+                       f"(tower {tower_id})")
+    return GEOM["poly_centroid"](polys)
+
+
+def side_tower(ctx, side):
+    """The archive id of the tower on `side` of the stadium, by its centre (tower_centre): SIDE_EAST the one furthest
+    east (on the axis, east of the drum); of the other two, SIDE_SOUTH the one whose centre lies south of the root's y
+    and SIDE_NORTH the one north of it. Raises when the two don't stand one each side."""
+    centres = {tid: tower_centre(ctx, tid) for tid in TOWER_NAMES}
+    east = max(centres, key=lambda t: centres[t][0])
+    if side == SIDE_EAST:
+        return east
+    rest = [t for t in centres if t != east]
+    south = [t for t in rest if centres[t][1] < ctx.root.y]
+    north = [t for t in rest if centres[t][1] > ctx.root.y]
+    if len(south) != 1 or len(north) != 1:
+        raise ValueError(f"seoul_plan: the towers but the east one ({TOWER_NAMES[east]}) don't stand one south and one "
+                         f"north of the axis y {ctx.root.y}: centres {centres}")
+    if side not in (SIDE_SOUTH, SIDE_NORTH):
+        raise KeyError(f"seoul_plan: side {side!r} isn't one of {(SIDE_EAST, SIDE_SOUTH, SIDE_NORTH)}")
+    return (south if side == SIDE_SOUTH else north)[0]
+
+
 def tower_landmark(ctx, tower_id):
-    """A tower's plan point: its PART_TOWER footprint's centre (the polygon's vertex mean) when seoul_towers gives the
-    footprints, else the archive's (scene.json super_towers)."""
+    """A tower's plan point: its footprint's centre (tower_centre) when seoul_towers gives the footprints, else the
+    archive's (scene.json super_towers)."""
     if ctx.footprint_source() == ARCHIVE_SOURCE:
         return tower_point(ctx, tower_id)
-    name = TOWER_NAMES[tower_id]
-    pts = [p for f in ctx.footprints() if f[FP_NAME] == name and f[FP_PART] == PART_TOWER for p in f[FP_POINTS]]
-    if not pts:
-        raise KeyError(f"seoul_plan: {TOWERS_STEM}.{FOOTPRINTS_FN} gives no {PART_TOWER} part named {name}")
-    return GEOM["poly_center"](pts)
+    return tower_centre(ctx, tower_id)
 
 
 def landmarks(ctx):
@@ -621,9 +635,11 @@ def check_clearances(ctx, points):
         info = [f"the footprints ({ctx.footprint_source()}) pass the archive's span: the approved figures are compared "
                 "here and the rules decide"] + info
     seams = plate_seams(district["g_plate_tiles"](), dev)
-    south = min(y for poly in ctx.tower_footprint(GUST_ID) for _, y in poly)
+    south_id = side_tower(ctx, SIDE_SOUTH)
+    south = min(y for poly in ctx.tower_footprint(south_id) for _, y in poly)
     crossed = [s for s in seams if south < s]
-    info.append(f"{TOWER_NAMES[GUST_ID]}'s footprint reaches plan y {south:.1f}; plate seams under the development at "
+    info.append(f"the south tower ({TOWER_NAMES[south_id]})'s footprint reaches plan y {south:.1f}; plate seams under "
+                "the development at "
                 f"y {[round(s) for s in seams]}; it crosses {[round(s) for s in crossed]} (absorbed by the plate cut)")
     return out, info
 
@@ -699,6 +715,8 @@ def run_sections(ctx, log):
         if not isinstance(tables, dict):
             raise TypeError(f"seoul_plan: {stem}.section returned {type(tables).__name__}, not a dict")
         ctx.tables[key] = tables
+        if TYPES_FN in mod:
+            ctx.luau_types[key] = section_types(stem, tables, mod[TYPES_FN](ctx))
         mods.append((key, stem, mod))
     for key, stem, mod in mods:
         tables = ctx.tables[key]
@@ -712,354 +730,21 @@ def run_sections(ctx, log):
     return dict(ctx.tables), clients, results
 
 
-# ---------------------------------------------------------------------------------------------------- the Luau writer
-IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-RESERVED = frozenset(("and", "break", "do", "else", "elseif", "end", "false", "for", "function", "if", "in", "local",
-                      "nil", "not", "or", "repeat", "return", "then", "true", "until", "while", "continue", "export",
-                      "type", "typeof"))
-ESCAPES = {"\\": "\\\\", '"': '\\"', "\n": "\\n", "\r": "\\r", "\t": "\\t"}
-CONTROL = 0x20
-# Luau types of the written values (luau_type). An empty list has no element to type: it is the flat numeric row a
-# section writes (no `any`).
-BOOLEAN_TYPE = "boolean"
-NUMBER_TYPE = "number"
-STRING_TYPE = "string"
-EMPTY_LIST_TYPE = "{ " + NUMBER_TYPE + " }"
-
-
-def normalise(v, path="plan"):
-    """The value as it is written: tuples as lists, floats rounded to DIGITS places, -0 as 0, integral floats as ints.
-    None, a non-finite number or another type is an error naming its path."""
-    if isinstance(v, bool):
-        return v
-    if isinstance(v, int):
-        return v
-    if isinstance(v, float):
-        if not math.isfinite(v):
-            raise ValueError(f"seoul_plan: {path} is {v}")
-        r = round(v, DIGITS)
-        return int(r) if r == int(r) else r
-    if isinstance(v, str):
-        return v
-    if isinstance(v, dict):
-        out = {}
-        for k, x in v.items():
-            if not isinstance(k, str):
-                raise TypeError(f"seoul_plan: {path} has the key {k!r}, not a string")
-            out[k] = normalise(x, f"{path}.{k}")
-        return out
-    if isinstance(v, (list, tuple)):
-        return [normalise(x, f"{path}[{i + 1}]") for i, x in enumerate(v)]
-    raise TypeError(f"seoul_plan: {path} is {v!r} ({type(v).__name__}), which SeoulPlan can't hold")
-
-
-def lua_string(s):
-    out = []
-    for ch in s:
-        if ch in ESCAPES:
-            out.append(ESCAPES[ch])
-        elif ord(ch) < CONTROL:
-            out.append(f"\\{ord(ch)}")
-        else:
-            out.append(ch)
-    return '"' + "".join(out) + '"'
-
-
-def lua_key(k):
-    return k if IDENT.fullmatch(k) and k not in RESERVED else f"[{lua_string(k)}]"
-
-
-class Expr(str):
-    """Luau source the writer emits as is (a section's require, a page join), never as a string literal."""
-
-
-def lua(v, ind):
-    """A normalised value as Luau; StyLua then sets the layout (a dict or a list of tables one entry a line)."""
-    if isinstance(v, Expr):
-        return str(v)
-    if isinstance(v, bool):
-        return "true" if v else "false"
-    if isinstance(v, (int, float)):
-        return repr(v)
-    if isinstance(v, str):
-        return lua_string(v)
-    pad = "\t" * (ind + 1)
-    if isinstance(v, dict):
-        if not v:
-            return "{}"
-        body = "".join(f"{pad}{lua_key(k)} = {lua(x, ind + 1)},\n" for k, x in v.items())
-        return "{\n" + body + "\t" * ind + "}"
-    if any(isinstance(x, (dict, list)) for x in v):
-        return "{\n" + "".join(f"{pad}{lua(x, ind + 1)},\n" for x in v) + "\t" * ind + "}"
-    return "{" + ", ".join(lua(x, ind) for x in v) + "}"
-
-
-def luau_type(v):
-    """A normalised value's Luau type, on one line (StyLua then sets the layout): a dict as `{ key: T }` (a key that
-    isn't a plain name as `["key"]: T`), a list as `{ T }` over the union of its elements' distinct types in the order
-    they first appear, an empty list as EMPTY_LIST_TYPE."""
-    if isinstance(v, bool):
-        return BOOLEAN_TYPE
-    if isinstance(v, (int, float)):
-        return NUMBER_TYPE
-    if isinstance(v, str):
-        return STRING_TYPE
-    if isinstance(v, dict):
-        if not v:
-            return "{}"
-        return "{ " + ", ".join(f"{lua_key(k)}: {luau_type(x)}" for k, x in v.items()) + " }"
-    if not v:
-        return EMPTY_LIST_TYPE
-    return "{ " + " | ".join(dict.fromkeys(luau_type(x) for x in v)) + " }"
-
-
-def stylua(text, path):
-    """text formatted by StyLua with the repo's config, as the code-quality gate checks it."""
-    try:
-        done = subprocess.run([STYLUA, "--config-path", str(STYLUA_CONFIG), "--stdin-filepath", str(path), "-"],
-                              input=text, capture_output=True, text=True, check=False)
-    except FileNotFoundError:
-        raise RuntimeError(f"seoul_plan: {STYLUA} isn't on PATH (the code-quality gate needs it too)") from None
-    if done.returncode != 0:
-        raise RuntimeError(f"seoul_plan: {STYLUA} failed on {path.name}: {done.stderr.strip()}")
-    return done.stdout
-
-
-PLAN_HEADER = """--!strict
--- Generated by studio/context/seoul_plan.py (brief 42, Seoul 2100): the development's plan. Never hand-edit: change
--- seoul_plan.py or its section script (seoul_<section>.py) and re-run it from the repo root.
--- Units: studs. Plan x east, y north (as ContextPlan); every z is studs above the street, at world height Root.z + z.
--- Root: x, y the DJ platform's centre; z the street's world height (ContextPlan.GROUND_Z); mPerStud the metres a stud;
--- chunk the parts a chunk model holds at most; bounds x0, y0, x1, y1 over every archive object; landmarks {x, y}: the
--- grand entrance (the south axis's facade column), GUST (B), SKY GATE (C) and NEEDLE (A); version a hash of the whole
--- plan (the root's BuildVersion attribute). Then one table per section, from its script: Site, Stadium, Production,
--- Towers, Below, Roof; a section's Lowest is its lowest built z. A non-empty section's table is its own generated
--- module, SeoulPlan<Section> beside this one (each under seoul_plan.py's MODULE_CAP bytes); an empty section is {}
--- here.
--- ModuleScript at ServerStorage.DalbitContext.SeoulPlan. Mirror of studio/context/SeoulPlan.luau in the project folder.
-"""
-
-# A section's module, its pages and a module nothing requires; formatted with the section key, the module names and the
-# paging line (wrapped to the header's width).
-GENERATED_BY = "-- Generated by studio/context/seoul_plan.py (brief 42, Seoul 2100): "
-HAND_EDIT = ("Never hand-edit: change seoul_plan.py or its section script (seoul_<section>.py) and re-run it from the "
-             "repo root.")
-MIRROR = "ModuleScript at ServerStorage.DalbitContext.{name}. Mirror of studio/context/{name}.luau in the project folder."
-SECTION_SUMMARY = "SeoulPlan.{key}, the {key} section's plan table (SeoulPlan's header gives its units). "
-SECTION_PAGED = ("Its row lists ({lists}) are paged across {first} to {last}, each under MODULE_CAP bytes; join puts each "
-                 "list back together in page order, so every row keeps its index. ")
-PAGE_SUMMARY = "page {n} of SeoulPlan.{key}'s row lists, which {section} joins back in page order: {ranges}. "
-PAGE_RANGE = "{list} rows {first} to {last}"
-UNUSED_SUMMARY = ("nothing requires this module now: SeoulPlan.{key} needs no module of this name, so it returns an "
-                  "empty table. It stays because deleting a file under a Rojo-watched path crashes the serve. ")
-HEADER_WIDTH = 120
-COMMENT = "-- "
-STRICT_LINE = "--!strict\n"
-
-# The section module's helper when it has pages (every paged list is a list of flat numeric rows).
-JOIN_SOURCE = """-- The pages' slices of one row list, in page order, as one list (each row keeps its index).
-local function join(slices: { { { number } } }): { { number } }
-\tlocal out: { { number } } = {}
-\tfor _, slice in slices do
-\t\ttable.move(slice, 1, #slice, #out + 1, out)
-\tend
-\treturn out
-end
-"""
-
-SHOW_HEADER = """--!strict
--- Generated by studio/context/seoul_plan.py (brief 42, Seoul 2100): the clients' part of the Seoul plan. Never
--- hand-edit: change seoul_plan.py or its section script and re-run it from the repo root.
--- Root: x, y, z, mPerStud and version, the same as SeoulPlan.Root's (plan studs; z the street's world height). Then
--- each section's client table (its fixtures, zones and spots, from its script's client()), in plan studs above the
--- street. The exported type SeoulShowPlan is the full type of the returned table, generated from the same data; an
--- empty list is typed as a row of numbers. A consumer names it as require(...).SeoulShowPlan.
--- ModuleScript at ReplicatedStorage.DalbitShared.SeoulShowPlan. Mirror of
--- studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau in the project folder.
-"""
-
-
-def module_text(header, data, path):
-    return stylua(header + "return " + lua(data, 0) + "\n", path)
-
-
-def typed_module_text(header, data, path, type_name, local):
-    """A module that exports type_name (data's full type) and returns data through a local typed with it."""
-    body = (f"export type {type_name} = {luau_type(data)}\n\n"
-            f"local {local}: {type_name} = {lua(data, 0)}\n\nreturn {local}\n")
-    return stylua(header + body, path)
-
-
-def version_of(plan, show):
-    blob = json.dumps([plan, show], sort_keys=True, ensure_ascii=False, separators=(",", ":"))
-    return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:VERSION_LEN]
-
-
-# ---------------------------------------------------------------------------------------------------- the modules
-def section_module(key):
-    return PLAN_MODULE + key
-
-
-def page_module(key, n):
-    return PLAN_MODULE + key + str(n)
-
-
-def module_path(out_dir, name):
-    return out_dir / (name + MODULE_EXT)
-
-
-def require_expr(name):
-    return Expr(f'require("{REQUIRE_PREFIX}{name}")')
-
-
-def byte_size(text):
-    return len(text.encode("utf-8"))
-
-
-def wrapped(first, text):
-    """text as comment lines of at most HEADER_WIDTH, the first starting with first."""
-    lines, line = [], first.rstrip()
-    for w in text.split():
-        if len(line) + 1 + len(w) > HEADER_WIDTH:
-            lines.append(line)
-            line = COMMENT + w
-        else:
-            line += " " + w
-    return lines + [line]
-
-
-def generated_header(summary, name):
-    """--!strict and the comment block: summary and the hand-edit line, then the mirror line, wrapped to HEADER_WIDTH."""
-    lines = wrapped(GENERATED_BY, summary + HAND_EDIT) + wrapped(COMMENT, MIRROR.format(name=name))
-    return STRICT_LINE + "\n".join(lines) + "\n"
-
-
-def is_row(v):
-    return isinstance(v, list) and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v)
-
-
-def row_lists(table):
-    """A section's pageable keys: its top-level non-empty lists whose every entry is a flat numeric row."""
-    return [k for k, v in table.items() if isinstance(v, list) and v and all(is_row(r) for r in v)]
-
-
-def pack(table, budget):
-    """(moved keys in the table's order, pages): the largest row lists move out until the rest's estimate fits budget
-    bytes; their rows fill pages ({key: rows}) in order, each up to budget bytes by estimate."""
-    sizes = {k: len(lua(v, 1)) for k, v in table.items()}
-    rest = sum(sizes.values())
-    moved = set()
-    for k in sorted(row_lists(table), key=lambda k: -sizes[k]):
-        if rest <= budget:
-            break
-        moved.add(k)
-        rest -= sizes[k]
-    pages, page, used = [], {}, 0
-    for k in (k for k in table if k in moved):
-        for row in table[k]:
-            size = len(lua(row, ROW_DEPTH)) + ROW_OVERHEAD
-            if page and used + size > budget:
-                pages.append(page)
-                page, used = {}, 0
-            page.setdefault(k, []).append(row)
-            used += size
-    if page:
-        pages.append(page)
-    return [k for k in table if k in moved], pages
-
-
-def page_ranges(pages):
-    """Per page, its lists' 1-based row ranges in the joined list: [[(key, first, last)]]."""
-    seen, out = collections.Counter(), []
-    for page in pages:
-        out.append([(k, seen[k] + 1, seen[k] + len(rows)) for k, rows in page.items()])
-        for k, rows in page.items():
-            seen[k] += len(rows)
-    return out
-
-
-def paged_texts(key, table, out_dir, fill):
-    """{path: text}: the section module, which requires its pages and joins each moved list, then the pages."""
-    moved, pages = pack(table, MODULE_CAP * fill)
-    name = section_module(key)
-    out = {}
-    for n, (page, ranges) in enumerate(zip(pages, page_ranges(pages)), 1):
-        pname = page_module(key, n)
-        listed = "; ".join(PAGE_RANGE.format(list=k, first=f"{a:,}", last=f"{b:,}") for k, a, b in ranges)
-        summary = PAGE_SUMMARY.format(n=n, key=key, section=name, ranges=listed)
-        out[module_path(out_dir, pname)] = module_text(generated_header(summary, pname), page,
-                                                       module_path(out_dir, pname))
-    joined = dict(table)
-    for k in moved:
-        slices = ", ".join(f"{PAGE_LOCAL}{n}.{k}" for n, page in enumerate(pages, 1) if k in page)
-        joined[k] = Expr(f"{JOIN_FN}({{ {slices} }})")
-    requires = "".join(f"local {PAGE_LOCAL}{n} = {require_expr(page_module(key, n))}\n"
-                       for n in range(1, len(pages) + 1))
-    summary = (SECTION_SUMMARY.format(key=key)
-               + SECTION_PAGED.format(lists=", ".join(moved), first=page_module(key, 1),
-                                      last=page_module(key, len(pages))))
-    path = module_path(out_dir, name)
-    body = requires + "\n" + JOIN_SOURCE + "\nreturn " + lua(joined, 0) + "\n"
-    return {path: stylua(generated_header(summary, name) + body, path), **out}
-
-
-def section_texts(key, table, out_dir):
-    """{path: text} for a non-empty section: its module alone when that fits MODULE_CAP, else the module and its pages,
-    repacked at a smaller fill while a page comes out above the cap (PACK_TRIES at most)."""
-    name = section_module(key)
-    path = module_path(out_dir, name)
-    whole = module_text(generated_header(SECTION_SUMMARY.format(key=key), name), table, path)
-    if byte_size(whole) <= MODULE_CAP:
-        return {path: whole}
-    fill = PAGE_FILL
-    for _ in range(PACK_TRIES):
-        texts = paged_texts(key, table, out_dir, fill)
-        if all(byte_size(t) <= MODULE_CAP for t in texts.values()):
-            break
-        fill *= PAGE_FILL_STEP
-    return texts
-
-
-def unused_texts(out_dir, written):
-    """{path: text} for every earlier-written section or page module in out_dir that this run doesn't write: an empty
-    table, since a file under a Rojo-watched path is never deleted."""
-    keys = "|".join(re.escape(k) for k, _ in SECTIONS)
-    pattern = re.compile(rf"^{re.escape(PLAN_MODULE)}({keys})\d*{re.escape(MODULE_EXT)}$")
-    out = {}
-    for path in sorted(out_dir.glob(PLAN_MODULE + "*" + MODULE_EXT)):
-        m = pattern.match(path.name)
-        if m is not None and path not in written:
-            out[path] = module_text(generated_header(UNUSED_SUMMARY.format(key=m.group(1)), path.stem), {}, path)
-    return out
-
-
-def outputs(root, tables, clients, log=print, out_dir=HERE, show_out=SHOW_OUT):
-    """{path: text} for every generated module, sharing one version (a hash of the whole plan and show content):
-    SeoulPlan (Root, one require per non-empty section), each section's module and pages, any unused module, and
-    SeoulShowPlan. Logs each module's size, with a WARN above MODULE_CAP."""
-    plan = normalise({ROOT_KEY: root, **{k: tables[k] for k, _ in SECTIONS}})
-    show = normalise({ROOT_KEY: {k: root[k] for k in SHOW_ROOT_FIELDS if k in root},
-                      **{k: clients[k] for k, _ in SECTIONS if k in clients}})
-    version = version_of(plan, show)
-    plan[ROOT_KEY]["version"] = version
-    show[ROOT_KEY]["version"] = version
-    top, sections = {ROOT_KEY: plan[ROOT_KEY]}, {}
-    for key, _ in SECTIONS:
-        if plan[key]:
-            top[key] = require_expr(section_module(key))
-            sections.update(section_texts(key, plan[key], out_dir))
-        else:
-            top[key] = {}
-    plan_out = module_path(out_dir, PLAN_MODULE)
-    texts = {plan_out: module_text(PLAN_HEADER, top, plan_out), **sections}
-    texts.update(unused_texts(out_dir, texts))
-    texts[show_out] = typed_module_text(SHOW_HEADER, show, show_out, SHOW_PLAN_TYPE, SHOW_PLAN_LOCAL)
-    for path, text in texts.items():
-        size = byte_size(text)
-        word = "WARN" if size > MODULE_CAP else "SIZE"
-        above = f", above MODULE_CAP {MODULE_CAP:,}" if size > MODULE_CAP else ""
-        log(f"{word} {path.name} {size:,} bytes{above}")
-    return texts
+def section_types(stem, tables, types):
+    """A section's luau_types(ctx), checked: a dict of type text by a plain-name key its table holds, whose typed local
+    (the writer's typed_local) is neither a Luau keyword nor its section module's join."""
+    ident, reserved, local = LUAU["IDENT"], LUAU["RESERVED"], LUAU["typed_local"]
+    if not isinstance(types, dict):
+        raise TypeError(f"seoul_plan: {stem}.{TYPES_FN} returned {type(types).__name__}, not a dict")
+    for k, text in types.items():
+        if not (isinstance(k, str) and ident.fullmatch(k) and k not in reserved and k in tables):
+            raise ValueError(f"seoul_plan: {stem}.{TYPES_FN} types {k!r}, not a plain-name key of its table")
+        if local(k) in reserved or local(k) == LUAU["JOIN_FN"]:
+            raise ValueError(f"seoul_plan: {stem}.{TYPES_FN}'s {k} would be written through {local(k)!r}, "
+                             "a Luau keyword or its section module's join")
+        if not isinstance(text, str) or not text.strip():
+            raise TypeError(f"seoul_plan: {stem}.{TYPES_FN}'s {k} is not Luau type text")
+    return dict(types)
 
 
 # ---------------------------------------------------------------------------------------------------- the run
@@ -1092,7 +777,9 @@ def generate(log=print):
         ok &= passed
         log(f"{'PASS' if passed else 'FAIL'} {key}: {msg}")
     log(f"client tables: {len(clients)} sections")
-    return ok, outputs(root_table(ctx, development_points(ctx)), tables, clients, log)
+    keys = [k for k, _ in SECTIONS]
+    return ok, LUAU["outputs"](root_table(ctx, development_points(ctx)), tables, clients, keys, log,
+                               types=ctx.luau_types)
 
 
 def main(argv):
