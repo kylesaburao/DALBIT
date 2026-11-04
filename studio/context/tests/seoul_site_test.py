@@ -7,7 +7,8 @@ its walk and a head too close to the south tower's line); concave footprints (a 
 point in polygon, distances, convex pieces, cuts, the protocol's validation and the walk's reflex corners; and the
 towers' Root.landmarks: each tower's at its footprint's area centroid (seoul_towers' footprints) or the archive's spot
 (the fallback), GUST north of the axis, SKY GATE south and NEEDLE east (answers 88 and 109), and the north promenade's
-run ending over the east tower's area centroid.
+run ending over the east tower's area centroid; the yard's link to the east tower's south walk: straight north, or
+east then north with the yard west of the tower, and a FAIL naming it where it can't be placed.
 Run from the repo root: python3 studio/context/tests/seoul_site_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -17,10 +18,12 @@ import math
 import os
 import runpy
 import sys
+import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONTEXT = os.path.dirname(HERE)
 sys.path.insert(0, CONTEXT)
+import seoul_landscape_checks as site_checks  # noqa: E402
 import seoul_landscape_geom as geom  # noqa: E402
 
 SP = runpy.run_path(os.path.join(CONTEXT, "seoul_plan.py"), run_name="notmain")
@@ -260,6 +263,66 @@ def test_promenade():
           f"tower's centre a path's half width and a pad on ({end})")
 
 
+def test_yard_link():
+    """The derived ramp moved west until the yard lies west of the east tower's footprint (s5's v2 layout): the yard's
+    link runs east from the yard's east edge, then north onto the tower's south walk, its pad over that walk; the walk
+    reaches the yard and the yard's service stair, and every link check passes."""
+    base = dict(SITE["S5_RAMP_FALLBACK"])
+    v, _, _, _ = own_ramp(base)
+    road = v["ServiceRoad"]
+    line = road["legs"][-2]["y"]
+    lowered = shifted(base, 0, line + road["half"] + road["sidewalk"] + SITE["YARD_SIZE"][1] / 2 - base["y0"])
+    v, _, _, ctx = own_ramp(lowered)
+    needle = SP["side_tower"](ctx, SP["SIDE_EAST"])
+    x0 = min(p[0] for f in ctx.footprints() if f[SP["FP_NAME"]] == SP["TOWER_NAMES"][needle]
+             for p in f[SP["FP_POINTS"]])
+    opening = shifted(lowered, x0 - SITE["as_rect"](v["Yard"])[2] - geom.MIN_PIECE, 0)
+    v, _, _, ctx = own_ramp(opening)
+    with contextlib.redirect_stdout(io.StringIO()):
+        mod, _, _, (_, s, o) = SITE["landscape"](ctx)
+    yd = s.yard
+    check(yd[2] < x0, f"the yard {yd} lies west of the east tower's footprint (x from {x0:.1f})")
+    name = mod["YARD_LINK"]
+    runs = {p[0]: p for p in o.paths}
+    east, north = runs.get(name + "_east"), runs.get(name)
+    check(not s.lost_links and east is not None and north is not None,
+          f"the yard's link is built as an L (lost: {s.lost_links})")
+    if east is None or north is None:
+        return
+    check(abs(east[3][0] - yd[2]) <= mod["JOINT"] + EPS and abs(east[4][0] - north[3][0] - east[1] / 2) < EPS,
+          f"the east leg runs from the yard's east edge {yd[2]:.1f} to the north leg x {north[3][0]:.1f}")
+    found = next(f for f in s.foundations if s.tower_of(f) == SP["TOWER_NAMES"][needle])
+    walks = [(a, b) for n, _, _, a, b, _ in o.paths if n.startswith(mod["walk_prefix"](s.foundations.index(found)))]
+    inset = mod["D"]["path"] / 2 + mod["D"]["pad"]
+    spans = geom.lower_spans(found, walks, mod["JOINT"])
+    check(any(lo + inset - EPS <= north[4][0] <= hi - inset + EPS for lo, hi in spans),
+          f"the north leg lands at x {north[4][0]:.1f} with its pad on the tower's south walk {spans}")
+    check(abs(s.yard_link_x - north[3][0]) < EPS, "the service heads' paths meet the north leg")
+    walk = site_checks.check_walk(s, o)[0]
+    check(walk[0], f"the walk reaches every target: {walk[1]}")
+    links = site_checks.check_links(s)[0]
+    check(links[0], f"the link check passes: {links[1]}")
+
+
+def test_yard_link_lost():
+    """With the tower's south walk west of the yard (beyond the road's last leg) the link isn't placed: recorded,
+    and the link check fails naming it."""
+    land = runpy.run_path(os.path.join(CONTEXT, "seoul_landscape.py"), run_name="notmain")
+    tower = geom.box_poly((0.0, 0.0, 40.0, 40.0))
+    walk = ((0.0, -6.0), (40.0, -6.0))
+    s = types.SimpleNamespace(yard=(100.0, -100.0, 200.0, -10.0), foundations=[tower], lost_links=[])
+    o = types.SimpleNamespace(paths=[(land["walk_prefix"](0) + "walk11", 12, "primary", *walk, 0.0)])
+    with contextlib.redirect_stdout(io.StringIO()) as printed:
+        land["yard_link"](s, o, tower)
+    name = land["YARD_LINK"]
+    check([n for n, _ in s.lost_links] == [name] and len(o.paths) == 1, f"the lost link is recorded ({s.lost_links})")
+    check("WARN" in printed.getvalue() and name in printed.getvalue(), "the lost link prints a WARN line naming it")
+    ok, msg = site_checks.check_links(s)[0]
+    check(not ok and name in msg, f"the link check fails naming it: {msg}")
+    check(geom.nearest_in([(0.0, 10.0), (50.0, 60.0)], 40.0, 2.0) == 52.0, "nearest_in picks the nearer span, inset")
+    check(geom.nearest_in([(0.0, 3.0)], 1.0, 2.0) is None, "nearest_in skips a span shorter than twice the inset")
+
+
 def main():
     test_centroid()
     test_landmarks()
@@ -269,6 +332,8 @@ def main():
     test_reflex_corner()
     test_ramp()
     test_ramp_derived()
+    test_yard_link_lost()
+    test_yard_link()
     if failures:
         print(f"{len(failures)} FAILED")
         return 1

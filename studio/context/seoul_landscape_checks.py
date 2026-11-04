@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The stadium site's checks (seoul_landscape.checks, the brief's item 8): run(tables, site, out, fresh) -> list of
 (passed, message): the owners' outlines, the site's bounds, the exits' and entries' paving, path widths, no holes,
-the plate cut's underside, the walk flood, the chunks and the part count. Pure Python 3.
+the plate cut's underside, the links to the towers' walks, the walk flood, the chunks and the part count. Pure Python 3.
 """
 import math
 import sys
@@ -36,6 +36,7 @@ def run(ctx, t, district, generate):
     out += check_widths(o)
     out += check_coverage(s, o, t)
     out += check_underside(s, o, t)
+    out += check_links(s)
     out += check_walk(s, o)
     out += check_frames(s, o)
     out += check_chunks(t)
@@ -193,6 +194,13 @@ def check_underside(s, o, t):
     out.append((low >= floor, f"the site's underside at z {low:.2f} or higher: never under the plate's underside "
                               f"z {floor:.2f} (road_z {ROAD_Z} - ground_t {G['ground_t']}), where s5's roofs stop"))
     return out
+
+
+def check_links(s):
+    """Every link to a tower's walk is built (the boulevard's links, the promenade's, the yard's): one that can't be
+    placed (s.lost_links) fails, named with why."""
+    return [(not s.lost_links, "every link to a tower's walk is built (off the boulevard's links, the north promenade "
+                               "and the yard)" + (f"; not built: {s.lost_links}" if s.lost_links else ""))]
 
 
 def check_walk(s, o):
