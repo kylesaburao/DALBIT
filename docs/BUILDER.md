@@ -75,7 +75,8 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
      other files (heavy runs item 6). The train owner folds arriving candidates without checking each fold, then
      regenerates and runs `--check`, the full suite, the gate and the club's rave.sh once on the finished train; a
      failure goes to the section whose files fail. No throwaway regenerations or comparison worktrees unless a diff is
-     the question being asked. rave.sh runs only on that final train, and nobody else reruns it.
+     the question being asked. rave.sh runs only on that final train, and nobody else reruns it. It never blocks the
+     MOONLIGHT turn (the user, 2026-11-03, brief 42 answer 147): a later failure becomes a post-delivery fix.
   7. **Spend fewer tokens** (the user, 2026-11-03: "Tell the builders to be more efficient"):
      - One regenerate per builder per round: fix helpers run their unit tests only; the builder's one integrator
        folds the fixes, then regenerates and runs `--check` and the section suites once. No per-fix rebuild or check,
