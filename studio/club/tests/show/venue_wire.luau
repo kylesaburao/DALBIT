@@ -2,12 +2,12 @@
 -- Offline tests for the venue show session's wiring into a rig's parts (brief 41 items 16, 20 and 21): VenueShows (the
 -- per-venue registry: set, read, cleared only by its own session, venues apart), VenueStep (one session step a frame
 -- however many parts read it; a logged track the warm-up hasn't compiled steps as no track; the haze frame and the
--- room's laser and arch frames from a session frame), and each family reading the session path: RaveRigRoom fed a fake
--- session frame's lasers and loop with fromSession (and none without a room row), RoomHaze's bus haze and puffs from a
--- session frame (a fake one, and a real session over the tests' room values), RoomBlasts over a session's
--- blastsSource (a source with no events yet asked again until it has them; a real session's jets fired), and the
--- session's heads' scene with no room (a listed forced scene, an unlisted one keeping the plan with one warning). Run
--- from the repo root:
+-- room's laser and arch frames from a session frame; a seek as a jump), and each family reading the session path:
+-- RaveRigRoom fed a fake session frame's lasers and loop with fromSession (and none without a room row), RoomHaze's
+-- bus haze and puffs from a session frame (a fake one, and a real session over the tests' room values), RoomBlasts
+-- over a session's blastsSource (a source with no events yet asked again until it has them; a real session's jets
+-- fired), and the session's heads' scene with no room (a listed forced scene, an unlisted one keeping the plan with one
+-- warning). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/venue_wire.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...` (KitShim). It prints
 -- one line per test and ends with the totals; it exits with an error when a test fails.
@@ -234,6 +234,16 @@ test("VenueStep: a logged track the warm-up hasn't compiled steps as no track; a
 	eq(VenueStep.frame(warm).trackKey, KEY, "a compiled logged track")
 	eq(warm.input.jumped, true, "the jump")
 	eq(warm.input.scene, ShowNames.SceneId.Orbit, "the forced scene")
+end)
+
+test("VenueStep.jumped: a seek is a jump; the first frame and the run aren't", function()
+	local beat = 0.5
+	eq(VenueStep.jumped(10, nil, 1 / 60, 1, beat), false, "the first frame")
+	eq(VenueStep.jumped(10 + 1 / 60, 10, 1 / 60, 1, beat), false, "along the run")
+	eq(VenueStep.jumped(10 + 2 / 60, 10, 1 / 60, 2, beat), false, "along the run at twice the speed")
+	eq(VenueStep.jumped(10 + 1 / 60 + 0.4, 10, 1 / 60, 1, beat), false, "under a beat off the run")
+	eq(VenueStep.jumped(30, 10, 1 / 60, 1, beat), true, "a seek forward")
+	eq(VenueStep.jumped(2, 10, 1 / 60, 1, beat), true, "a seek back")
 end)
 
 test("VenueStep.haze and lasers: a room frame's puffs, atmosphere and families; none without a room or row", function()

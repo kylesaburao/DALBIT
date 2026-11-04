@@ -97,6 +97,10 @@
 -- ReplicatedStorage's shared folder (PlaceNames.Shared, found by name with no yield and required under pcall), else
 -- the house Plan. A venue whose Plan module isn't there or fails to load warns once, naming the venue and the module,
 -- and its rigs run nothing (RaveRigSession.idle).
+-- A rig with no ClubRig script (RaveRigNames.Rig.Script; the Seoul stadium's) runs VenueRigSession in place of
+-- RaveRigSession: its venue show session alone drives it, with no bus and no ClubRig handshake (VenueRigSession's
+-- header). A rig is told by its ClubRig script at its start: the stadium's rig streams Atomic and ECLIPSE's streams
+-- whole (RaveRigSession's header), arriving with its script.
 -- Nothing it sets replicates. Script (RunContext Client) at ReplicatedStorage.DalbitClub.RaveRig. Mirror of
 -- studio/club/client/RaveRig.client.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
@@ -107,6 +111,7 @@ local N = require("./RaveRigNames")
 local RaveBuses = require("./RaveBuses")
 local RaveRigSession = require("./RaveRigSession")
 local RaveRigVenue = require("./RaveRigVenue")
+local VenueRigSession = require("./VenueRigSession")
 local VenueNames = require("./VenueNames")
 local VenueRigs = require("./VenueRigs")
 local ClubRave = require("./ClubRave")
@@ -172,9 +177,30 @@ local registry = VenueRigs.registry({
 			warnOnce(why, why)
 			return RaveRigSession.idle()
 		end
-		local zone = rig.Parent
 		local bus = RaveBuses.of(venue.Id)
 		local module = script.Parent
+		local show = if module ~= nil
+			then RaveRigVenue.start({
+				venueId = venue.Id,
+				venue = venue,
+				bus = bus,
+				module = module,
+				plan = plan,
+				warn = warn,
+			})
+			else nil
+		if rig:FindFirstChild(N.Rig.Script) == nil then
+			-- a rig with no ClubRig script (the stadium's): its venue's show session alone drives it
+			return VenueRigSession.start({
+				rig = rig,
+				venueId = venue.Id,
+				venue = venue,
+				show = show,
+				track = SoundNames.Attr.Track,
+				warn = warn,
+			})
+		end
+		local zone = rig.Parent
 		return RaveRigSession.start({
 			rig = rig,
 			venueId = venue.Id,
@@ -183,16 +209,7 @@ local registry = VenueRigs.registry({
 			zone = if zone ~= nil then zone else rig,
 			fallback = script,
 			track = SoundNames.Attr.Track,
-			show = if module ~= nil
-				then RaveRigVenue.start({
-					venueId = venue.Id,
-					venue = venue,
-					bus = bus,
-					module = module,
-					plan = plan,
-					warn = warn,
-				})
-				else nil,
+			show = show,
 		})
 	end,
 	stop = RaveRigSession.stop,
