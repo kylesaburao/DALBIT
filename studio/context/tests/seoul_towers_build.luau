@@ -15,8 +15,8 @@
 --   ShowDomain and ShowSample attributes; with Show.Runs alone, each run's model is marked as in the design set below;
 --   with neither, a NOTE says the check is skipped; the section's own parts build as well, and the plan's tables are
 --   unchanged.
--- - The fixture: a small tower with a clear band, on the section's second model: its count and families, and its clear
---   glass (detail.clearFinish) as the rule counts it.
+-- - The fixture: a small tower with a clear band and windows, on the section's second model: its count and families,
+--   and its clear glass (detail.clearFinish) as the rule counts it.
 -- - The design set (seoul_towers_lines' runs, the driver's): built without a warning; each Show.Runs model carries the
 --   Fixture tag, its Run and the Show's Venue, and its parts their run's ShowDomain with ShowSample 1..n each once;
 --   the tagged models are the runs, one for one.
