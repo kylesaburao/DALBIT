@@ -101,6 +101,10 @@
 -- RaveRigSession: its venue show session alone drives it, with no ClubRig handshake, writing only its heads' BASELINE
 -- levels on its venue's bus (VenueRigSession's header). A rig is told by its ClubRig script at its start: the
 -- stadium's rig streams Atomic and ECLIPSE's streams whole (RaveRigSession's header), arriving with its script.
+-- The venue show session and RaveRigSession take the venue's beam limits (VenueBeams.of its entry's Beams, a bad
+-- value warned once per venue): the heads' reach and tilt cap and the lasers' reach, today's where the venue sets none
+-- (ECLIPSE). VenueRigSession's deps take none: its heads get the tilt cap and reach through its venue show session's
+-- manifest and Kit view, and its lasers keep their built reach (StadiumLasers).
 -- Nothing it sets replicates. Script (RunContext Client) at ReplicatedStorage.DalbitClub.RaveRig. Mirror of
 -- studio/club/client/RaveRig.client.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
@@ -114,7 +118,9 @@ local RaveRigVenue = require("./RaveRigVenue")
 local VenueRigSession = require("./VenueRigSession")
 local VenueNames = require("./VenueNames")
 local VenueRigs = require("./VenueRigs")
+local VenueBeams = require("./VenueBeams")
 local ClubRave = require("./ClubRave")
+local ClubWarn = require("./ClubWarn")
 local Kit = require("../DalbitShared/Kit")
 local PlaceNames = require("../DalbitShared/PlaceNames")
 local Plan = require("../DalbitShared/Plan")
@@ -132,6 +138,9 @@ type VenuePlan = RaveRigVenue.VenuePlan
 -- the script's own lifetime, cleaned as it is destroyed; each rig's removal watch, disconnected at its removal
 local scope = Scope.new()
 local watches: { [Instance]: RBXScriptConnection } = {}
+
+-- a venue's bad beam limits, one warning per reason and venue
+local warnBeams = ClubWarn.new("VenueBeams", warn)
 
 -- one warning per reason (venue ids, rig shapes)
 local warned: { [string]: boolean } = {}
@@ -178,6 +187,7 @@ local registry = VenueRigs.registry({
 			return RaveRigSession.idle()
 		end
 		local bus = RaveBuses.of(venue.Id)
+		local beams = VenueBeams.of(venue, warnBeams)
 		local module = script.Parent
 		local show = if module ~= nil
 			then RaveRigVenue.start({
@@ -186,6 +196,7 @@ local registry = VenueRigs.registry({
 				bus = bus,
 				module = module,
 				plan = plan,
+				beams = beams,
 				warn = warn,
 			})
 			else nil
@@ -211,6 +222,7 @@ local registry = VenueRigs.registry({
 			fallback = script,
 			track = SoundNames.Attr.Track,
 			show = show,
+			beams = beams,
 		})
 	end,
 	stop = RaveRigSession.stop,

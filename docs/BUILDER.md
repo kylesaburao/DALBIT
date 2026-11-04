@@ -42,16 +42,54 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
      merge is clean and where main changed no line or entry the candidate itself changed (for example other entries
      in Kit.luau) counts as not shared (the user, 2026-11-01: "Yes, relax it"). A full heavy run again only when the
      merge had conflicts, or main changed a line or entry the candidate also changed.
+  7. **A merge train on a shared integration branch** (the director, 2026-11-03, on the user's "identify optimization or
+     improvement on coordination, and apply it", after five builders' full suites queued on one saturated pool and one
+     was killed after 33 of 335 suites): when several builders feed one integration branch (brief 42's `seoul`), only its
+     owner (the core's builder) runs heavy runs on it. A section owner sends the owner a candidate sha once its own
+     `--only <its suites>`, `--check` and the gate's per-file tools on its changed files pass. The owner folds every
+     ready candidate in the agreed merge order into one train branch, runs one full suite and gate on it, and
+     fast-forwards the integration branch to it; a failure goes back to the section whose files fail. The full suite and
+     gate still run on every sha that reaches the integration branch; several branches reach it as one sha (item 4:
+     a run whose code is inside another is redundant). The owner's whole-merge scratch check is the train's pre-check;
+     section owners run no scratch merges of everyone's branches.
 - **One machine-wide pool of 2 x (cores minus 2) slots** (doubled by the user, 2026-11-02: "Increase the builder
   lock limit to 2x what it is now", the luau checkers; the user, 2026-11-01: "What I intended was MAX_CPU_CORES - 2
   parallel "threads" could be happening at the same time, instead of an insane 1 thread at a given time"): every
   gate luau-lsp worker and every suite process takes one slot from `studio/gates/machine_lock.py`'s pool, shared by
   all worktrees; full runs run their suites in parallel. A branch uses the pool only once it holds main at or after
   09cb4694 (older code holds the whole queue), so merge main into a branch before running its gate or full suite.
+- **Delivery mode: critical path, little ceremony** (the user, 2026-11-03: "I want expedited delivery efficiently with
+  less token usage and ceremony"; "Critical path only"; "One combined trial"). While a delivery is the goal:
+  1. Helpers run only on work the delivery needs (its features, gate and check fixes, merges, the turn's prep);
+     housekeeping (file splits not forced by the gate, README drafts, surveys, tidy-ups) waits until after it. Empty
+     helper slots are fine. This narrows the saturation rule below.
+  2. No per-place builds or playtests: one whole-project build in the delivery owner's place with one combined
+     functional playtest, then the MOONLIGHT turn.
+  3. Report to the director only when it must act or know: a question, a move or release request, a merge to main, a
+     blocker, the delivery's milestones. Five lines at most. Peers get facts that change their work, nothing else.
+  4. Read new brief answers yourself at each step start; the director messages only the owner an answer changes.
+  5. Area files are updated at the close-out, not mid-session.
+  6. **Check once, at the end** (the user, 2026-11-03: "I think the agents are being inefficient constantly rerunning
+     tests"). An implementer runs its section's suites and `--check` once, when its change is done, not after each edit.
+     A builder sends a candidate after one green run and doesn't rerun it after a clean merge of branches that touch
+     other files (heavy runs item 6). The train owner folds arriving candidates without checking each fold, then
+     regenerates and runs `--check`, the full suite, the gate and the club's rave.sh once on the finished train; a
+     failure goes to the section whose files fail. No throwaway regenerations or comparison worktrees unless a diff is
+     the question being asked. rave.sh runs only on that final train, and nobody else reruns it.
+- **Helpers are not pool runs** (the director, 2026-11-03): the user's "Expedite with as many subagents in builders as
+  possible. Maintain the queue saturation constantly" fills helper slots with code in worktrees, docs, surveys,
+  studio-readers and playtests, not with suite runs. Every step report opens with `helpers N/8; pool runs: <which>`,
+  so the director sees idle slots without asking.
 - **At most eight subagents at a time** (the user, 2026-11-02, raising the cap of five to eight to expedite brief 41): a builder has no more than eight of its own subagents (implementers, playtests, readers, writers, helpers) running at once. Queue the rest.
 - **Report every step's end to the director** (the user, 2026-10-31, after a builder went idle without reporting and the user had to prompt it): when a step ends, you're waiting on someone, or you're about to go idle, SendMessage the director with the state, even when nothing is needed. Never go idle silently. Send it to `main` whoever woke you: a hand-back after a peer's message goes to that peer, not to the director. Your helpers' completion reports may reach the director instead of you, so before you hand back with helpers still running, arm your own background wait (Bash `run_in_background`, an `until` loop that exits when the helper's branch commits or its log shows its end) so you wake and carry on without the director.
 - **Code quality** (the user, 2026-10-31): follow `docs/ops/rules.md` "Code quality" in all new and changed code: no magic strings, `--!strict` with typed APIs, small composed modules, no globals. Migrate what you touch, and lower the gate's baseline in the same commit. A review that finds a magic string, an untyped new module or a grown super-file is a finding against you.
 - **Never block on long runs** (the user, 2026-10-31, after a builder's inline suite run and sleeps stalled its session): run long suites and gates in the background with a log, and watch them with Monitor (FAIL lines, a stall after a quiet spell, DONE with counts). The Monitor ends itself on the DONE line or the process's exit (never a bare `tail -f`) and is stopped once its result is read. A wait that wakes you emits only the end line or a FAIL line, never per-test PASS lines: each event wakes you and costs tokens. No inline `sleep`, no `pgrep` wait loops and no foreground `until` loops used to get around the sleep block, in your session or in agent briefs. In Studio, no long `task.wait` inside an `execute_luau` call (a few seconds at most; the user, 2026-10-31, on a `task.wait(100)` call): anything that unfolds over minutes is recorded server-side with timestamps and read back by short calls, with the waiting done outside Studio.
+- **No polling while you wait** (the user, 2026-11-02: "your agent has been wasting tokens like crazy polling 20 times with spam like 'echo w'"): once a run's Monitor is armed, make no call just to pass time or check on it: no `echo`, no status or `ps` checks, no re-reading its log, no second Monitor on the same run, no restarting a run that is still going. The Monitor's FAIL or DONE event wakes you; until then do other work or end your turn. Ending your turn does not end your run: a background job or Monitor that finishes resumes you (an implementer that believed otherwise spent about 80 calls waiting, the user, 2026-11-02). If you doubt that, hand back at once with the run's log path and what to read in it; never keep a turn alive with no-op calls, since each one re-sends the whole conversation. Never edit code a running job will read while you need its result. If a run is still pending when your work is done, hand back with its log path.
+- **Runs that can outlast a Monitor run as background jobs** (the director, 2026-11-03, after a full suite under a
+  Monitor was killed by its 30-minute cap while it waited for pool slots): a Monitor's timeout is at most 30 minutes
+  and ends its job. A full suite, a gate, or any run that may wait on the pool runs as a Bash `run_in_background` job
+  (no cap) writing its log, for example `python3 studio/gates/run_suites.py > <scratchpad>/<name>/full.log 2>&1;
+  echo DONE $?`; its exit wakes you, so it needs no Monitor. Short runs keep the rule below.
 - **A Monitor runs its own job** (director's call, unattended, 2026-11-01, after Monitors waiting on a DONE line from a killed run left orphaned `tail -F` processes and idle helpers): the Monitor's command starts the job and filters it, for example `python3 studio/gates/run_suites.py ... 2>&1 | tee <scratchpad>/<name>/run.log | grep --line-buffered -E 'FAIL|DONE|Traceback|Error'`, so a killed job ends the Monitor too. Never a Monitor that tails a log another process writes. Its timeout is the shortest that covers the run. A Monitor that runs its own job may stay armed across a hand-back (it ends with the job): never stop a run just to hand back; stop only Monitors or tasks whose job has ended or was killed. A held lock, or a run that needs stopping, goes to your parent at once with its pids, before any attempt to kill it.
 - **No captures or look-check rounds unless the user asks** (2026-10-31: "this again is wasting tokens"), and **Play runs only where offline tests can't show the result** ("do not require play tests if they do not provide meaningful value").
 - **No time estimates** (the user, 2026-10-31: "the time estimates provided by Claude look like estimates derived from human works. LLMs are substantially much faster so please stop trying to estimate time"): don't give hours or days in plans, reports or rebalancing requests. Describe scope instead (what's in, how it splits, what it blocks).

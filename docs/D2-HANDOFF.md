@@ -9,8 +9,14 @@ archive is copied to `docs/detail-notes/seoul/archive/`. d2 coordinates and neve
 design question (AskUserQuestion, recommended option first, plain words) and records each answer in brief 42 before
 relaying it. Rebase right before adding an answer: the main director numbers answers in the same list.
 
-**Last updated:** 2026-11-02, after answers 1 to 108 (brief 42); the nine tower questions are answered (93 to 104), plus the terrace (105 to 107). Main 711dfd35; `seoul` 92ed1ed0;
-TestPlace5 at 81f6bd4a, TestPlace6 at b1a3e0fb, TestPlace7 at c335db96.
+**Last updated:** 2026-11-02, at the close-out (the user: "Please start to close up and let work up right now run to
+natural completion. The next director will pick up"). Brief 42 runs to answer 112; `seoul` 3a8ba67c.
+**The main director absorbs this work** (the user, 2026-11-02, asked whether "the next director" meant the main director:
+"absorb"; the main director confirmed with the user that it absorbs brief 42 in its next session, not this one); no new
+d2 is started, and no place moves until then. All five area files are on main: s1 ce4966ee and 41964701, s2 7b45fe38, s3 30a41b6b, s4 19e7fd94, s5 c6536b49.
+Suite results to rerun before relying on them: s3's seoul-s3-main ead077e5 (full suite) and s4's s4-lobby b55e47ed,
+s4-sky 437bb616 and s4-loft e8e5a928 (`--only seoul --only lifts`). No question waits on the user. The builders are finishing their running implementers and writing their area files
+(`docs/builders/s1.md` to `s5.md`); read those for the latest branches, shas and candidates.
 
 ## Places (d2's only)
 
@@ -34,84 +40,67 @@ changes HttpEnabled, never saves. Every Play run is a new Sonnet `playtest`.
 
 **Pipelining (the user, 2026-11-02): "focus on pipelining to at least get implementation not blocked by play testing".** Every builder trials in its own place, runs each Play as a background Sonnet playtest, and never holds an implementer for a Play result. s4's second v2 strand has TestPlace8 (the user opened it).
 
-**In flight at compaction:**
-- TestPlace5 is at 81f6bd4a (towers iteration 1 plus s1's SeoulShow API); s1 runs build 4 (expect about 245,000
-  parts in the place).
-- b3's tower-car Play in TestPlace6 (granted by the main director). s4 holds all TestPlace6 writes until d2 tells it
-  the Play is over (the main director tells d2). The main director's b1 is now a third b1.
-- s2's TestPlace7 playtest: gates 8/8, riser well and the stadium's music PASS; the pylon ladder FAILS (the climb
-  stops under the rest platform or at its guard bar, the top rung ends 6 studs under the cap landing, and the way down
-  drops into the open riser well). s3's ladder fix is on seoul-s3-ladder; answer 92 adds a low guard rail round each
-  riser well; then one climb-only re-trial in TestPlace7 from c335db96. TestPlace7's fall height gets set from ContextPlan.FALL_Z by
-  name in s2's next build (it was the default -500).
+**At the close-out:** no test-place move is pending and no Play is running. Candidates the builders cut while
+finishing are in their area files; the next director checks each (ancestor, DR-empty, no project.json) and asks the
+main director to move the place.
+- TestPlace2: b3's below-street lift Play PASSED (every stop, both ways). The user's "-0" on StageLift's display is b3's
+  offline fix: b3-42-tp2 9ba186e4 is the next base for TestPlace2, and b3-42 00e2cfd1 is held for Seoul's turn; the
+  user wants no recheck Play. The PODIUM landings sit 0.5 above the district
+  Ground (s5 makes them flush in its v2 re-layout).
+- TestPlace3: v2 trial 1 (shells) built with captures in s4's worktree
+  (`../k-bbq-roblox-seoul-s4-v2/docs/seoul-v2-captures/`, local); trial 2 (12 lines) built, all 12 runs tagged right.
+  Trial 3 (crowns, 17 runs, the answer 109 swap) is s4's next candidate, and it gets the capture set against the
+  reference.
+- TestPlace4: ladders PASS; answer 108's open-bar guard FAILED (walk-ins climb it), so answer 111 changed it to a
+  fluted panel. Its re-trial waits on s3's candidate.
+- TestPlace6: s2's tower-joint trial waits on s4's swapped placement (s4-loft e8e5a928) merged into s2's joint branch.
+- TestPlace7: answer 80 (d) stair-head walk PASS; the walnut ceiling built.
+- TestPlace5: holds everything except Below at 81f6bd4a; s1's site-only candidate (site on the v2 swapped footprints)
+  is next.
+- TestPlace8: nothing built; s4's lobby, terrace and sky-floor strand goes there (needs main merged in to descend
+  from cabe4e5c).
 
-## Builders (d2's subagents; the replaced ones are addressed by agent id)
+## Areas and their files (builders are ephemeral; the next director starts its own from these files)
 
-Each keeps `docs/builders/sN.md`, runs up to 3 implementers at once (d2's session caps at 20 subagents), and is
-replaced at 400k subagent_tokens by the overlapped trial (`docs/builders/README.md`): the old one winds down and
-writes its file, a new one ramps up read-only, then d2 says "take over" with the file's sha and tells the others the
-new id.
+Each area's builder ran up to 3 implementers; its state is in its area file, written at the close-out. The overlapped
+400k replacement isn't started at a close-out (`docs/builders/README.md`).
+- **Core, Site and district** (`docs/builders/s1.md`; TestPlace5): `seoul_plan.py` and the per-section split, rows
+  schema v3, SeoulRows/SeoulShow, the Build5o `seoul` kind, the Site, the district roads. Footprints protocol
+  (`ctx.footprints()`): roads, yard and promenade derive from the towers by position; check I. Every section is built
+  before any check runs (3a8ba67c). Open: the site on the swapped footprints (Hanmadang-gil's south leg about y -836,
+  the T with about 8 studs spare), the site-only TestPlace5 candidate; the truck-ramp WARN must turn FAIL again once
+  s5's real ramp data is in.
+- **Stadium shell** (`docs/builders/s2.md`; TestPlace7 and TestPlace6): answer 80 (d) on seoul-s2-bay; the walnut
+  ceiling; the walk check counts every section; the tower joints (seoul-s2-joint: 147-stud openings, the arch from the
+  foot rings, six end screens) being moved onto the swapped placement.
+- **Production and show data** (`docs/builders/s3.md`; TestPlace4): the ladder fix and well guards (answers 92, 108,
+  111), the plinth and pad size-order fix, the perimeter monitors off the stair wells, gallery crowd entrances,
+  `seoul_show_runs.py` (TOWER_RUNS, now 17 runs) and `rig_envelopes(ctx)`. Merges main into `seoul` once b1-41-full
+  (with seoul-s3-kit) is on main; nobody waits for it.
+- **Towers** (`docs/builders/s4.md`; TestPlace3 and TestPlace8): v2 placement and footprints (s4-loft e8e5a928, swapped,
+  clipped to the drum's outer line), lines (s4-v2t2), crowns (s4-v2t3 603b7744), lobby, sky floors; next the
+  terraces (answers 96 to 98, 104 to 107) and the 3층 테라스 TERRACE lift row (b3's interface at 39644be5).
+- **Technical levels below** (`docs/builders/s5.md`; TestPlace2): Below integrated (20,951 parts), the fix pass for
+  junction overlaps, the structure work, and the v2 re-layout on seoul-s5-v2 (raft slots, stairs and service lifts
+  into the lobbies, show control under NEEDLE, the ramp and dock clear of NEEDLE). Its first merge into `seoul` waits
+  on the fix pass.
+- **Towers v2 analysis** (read only): `docs/detail-notes/seoul/towers-v2-analysis.md`, current to answer 104, with
+  the trial checks (16).
 
-- **s1** (name `s1`; TestPlace5): the core (`seoul_plan.py`, rows schema v3, SeoulRows/SeoulRowsRead, SeoulShow, the
-  per-section split under 700 KB pages, the Build5o `seoul` kind), the Site (plaza, grounds, yard, entry plaza with the
-  inlaid wordmark and totem) and the district side (Dalbit-daero extended, the three-way at Saebyeok-gil, the T east of
-  the Bamboo Prism, Hanmadang-gil onto s5's truck ramp, check I). `seoul` is at 92ed1ed0 or later. In progress:
-  `footprints(ctx)` with s4 so roads and paths re-derive round the v2 towers; the SeoulShow API on `seoul` after its
-  full suite.
-- **s2** (agent id `a82f3e0c38b6f1254`; TestPlace7; file main 0f1f1a82): the stadium shell, 9,344 parts on `seoul`.
-  In progress: answer 80 (d), the glass wall opening round the three concourse stair heads, with a walkability check
-  over all six heads (implementer running); the arrival lobby's walnut slat ceiling (seoul_stadium_lobby.py on
-  seoul-s2-lobby, implementer running); then the tower joints (answers 88 to 91: openings
-  spanning to the exits' outer edges, about ±17 degrees, about 147 studs, fins carried over, the rig's columns free
-  inside), waiting on s4's centres.
-- **s3** (agent id `a00a0c8adb6e42d6d`; no place; file main dfc5f563): production and the show data, 9,986 parts on
-  `seoul`; SeoulManifest (in b1-41-int), the hanmadang Kit.ShowVenues entry (seoul-s3-kit fb548592, landing with
-  b1's set), SeoulLookData (seoul-s3-looks 2ebb8df8, with b4 for final review), the sound (seoul-s3-lua 58d36c6a;
-  reaches `seoul` after b3's Kit.Sound.Placed is on main). It has sent s4 the rig envelopes for answer 90. Waiting
-  on: s1's SeoulShow API on `seoul` (to drop a cast and a copied lookup), s4's 15 v2 tower runs
-  ("house.<TowerKey>.<role>.NNN") and s4's collar box.
-- **s4** (agent id `a97a801a3a0352ffd`; TestPlace6; file main 0604c9e0): the towers. Iteration 1 is on `seoul`
-  (92ed1ed0). Iteration 2 is being built behind a per-tower switch: the parametric loft, frame runs, crowns, sky
-  floors, foot rings, the new centres against the drum and `footprints(ctx)`. Its next TestPlace6 candidate merges
-  b3's type fix 61e52998 (s4-trial 5a91395b).
-- **s5** (name `s5`; no place): the two technical levels (corridors A to D, stage pit and spiral, five lifts, crew and
-  show control rooms, stores, dock and truck ramp, plant level). In progress: the integration step (seoul_below.py,
-  SeoulPlan.Below.LiftFields, SeoulBelow.luau) and the kit fix-up; then the merge to `seoul` so s1 builds Below in
-  TestPlace5, where b3's second Play (the lifts below) runs. Then the re-layout round the v2 towers (podium stairs and
-  service lifts into the lobbies, show control under NEEDLE, the dock and ramp clear of NEEDLE's foot).
-- **The towers v2 analyst** (agent id `af49b0dd252493983`, general-purpose, read only): its file is
-  `docs/detail-notes/seoul/towers-v2-analysis.md`, current to answer 91. The user asked that it be kept current with
-  every tower answer ("Make sure you continue to notify the v2 design agent on our discussion").
+## Towers iteration 2
 
-## Towers iteration 2 (the user's current design focus)
+Reference: `docs/detail-notes/seoul/towers-v2-reference.png`. Answers 69 to 110 settle it; none is open. Highlights:
+twice as wide (69); GUST twisting 90 degrees, its step side by side with the outer half taller (81, 93); SKY GATE
+narrowing 306 / 190 / 190 with its frame lit round both mouths (94, 110); NEEDLE fuller (95); against the drum with
+shared lobbies, carrying the rig, exits into the lobbies (88 to 91); walkable planted terraces on the foot rings with a
+stair and a 3층 lift stop (96 to 98, 104 to 107); the arch from the foot rings (99); raft slots (100); lit-line details
+(101 to 103); **GUST and SKY GATE swapped to match the image: GUST north, SKY GATE south (109)**. 17 show runs; the foot
+rings, NEEDLE's 800 m band, node plates, ribs and tip are steady, not runs.
 
-Reference: `docs/detail-notes/seoul/towers-v2-reference.png` (the user's draft image). Answers 69 to 91:
-- same heights, about twice as wide;
-- GUST a 1.3:1 chamfered box twisting 90 degrees anticlockwise with a stepped top;
-- SKY GATE the curved slab, its hollow face toward the stadium, the open frame on the stadium side with a planted
-  ledge, and the pod sky floor at the frame's foot (700 m, storey 175);
-- NEEDLE near-round with 24 sides, the glass point from its 800 m sky floor with 4 or 5 tiers, two broad bands each
-  way and the lit V;
-- few bold lit lines (15 show runs) with the unlit members dropped; lit floors stay about a quarter; warm finned foot
-  rings; fuller sky-floor bars and lounges;
-- the towers stand against the drum (base face at the fins, r 252 studs), lobbies shared with the concourse, the
-  rig's column pairs inside the lobbies with the trusses leaving the towers' drum faces, and the exits beside each
-  tower opening into its lobby.
-
-**Questions still to put to the user**, from the analyst's file (each with its recommendation there):
-1. A planted roof on each foot ring (players can't walk on it).
-2. The entrance arch (answer 55) springs from the two framing towers' foot rings, since the galleries are gone.
-3. A corridor-sized slot through each tower raft so s5's corridors end under the lobbies.
-4. GUST's face diagonals wind the same way as the twist (no crossings).
-5. NEEDLE: a bright node at each top crossing, the 800 m band as a lit ring, a lit tip.
-6. SKY GATE: a third lit line on the sail's long edge; warm ribs under the beam.
-7. GUST's stepped top: in the image the step reads side by side from the boulevard, with the outer half taller.
-   Answer 81's "the half toward the boulevard" runs it front to back. A correction to confirm.
-8. SKY GATE's flare: the image's crown is about 0.6 of the foot (foot about 306 studs, waist and crown about 190),
-   not answer 83's 15% flare on a straight body.
-9. NEEDLE's taper: the image is about 0.79 of the foot at half height against the archive's 0.6. Confirm.
-
-Also from the analyst: the trial checks (12, in the file) and an estimate of about 55,500 parts for the three towers.
+**Tower lines and the music** (the user asked whether they sync): the 17 runs are tagged ShowFixture with ShowVenue
+"hanmadang" and ordered samples, so the show can drive them, but nothing does yet: the hanmadang venue is dormant
+(SeoulManifest isn't in venues.luau's MANIFESTS) and venues.md v1.3's "lit runs outside the rig found by tag" is b1's,
+not done. A sync Play with music follows both.
 
 ## With the main director's builders (through the main director)
 
@@ -134,6 +123,14 @@ Also from the analyst: the trial checks (12, in the file) and an estimate of abo
   reach the floor (s2). The walnut ceiling is built in TestPlace7 (cb12280e). Camera from the portal, over real floor:
   world (1458, -1994, 182) looking at (1475, -1974, 200).
 
+- **Look round:** the Korean room and ring sign words below the street (`seoul_below_base.py`, s5) for the user to
+  review.
+- **Questions for the user from s5's fix pass** (options in `docs/builders/s5.md`): the dock hall can't lengthen for
+  its steps and trolley ramp (a rig footing sits in its depth); the Yard service stair has only 7.3 studs east of the
+  ramp. Arrival270's centring waits on s3's pad fix.
+- **Merge order on `seoul`** (from the area files): s3's seoul-s3-main ead077e5 (rerun the full suite first; its result
+  was lost), then s2's seoul-s2-joint e42e63e4; s5's Below once SeoulPlanBelow.luau reaches 0 diagnostics (never
+  rebaseline); s4's v2 after answer 112's slide; s1's seoul-s1-site2 after that.
 - **The stadium show's drop cues** (b3's analysis, via the main director): StadiumCelestialDance, StadiumLegendaryHardstyle,
   StadiumRave and StadiumUndergroundRave have no detected drop section; a stadium show needs a fallback cue for them
   (or a check of the analysis's drop threshold).
@@ -142,12 +139,13 @@ Also from the analyst: the trial checks (12, in the file) and an estimate of abo
   Kit.Bars.Places entry per bar (post, pickup, groups) and bartenders in Kit.Npc.Staff.
 - SeoulManifest goes into venues.luau's MANIFESTS map before hanmadang goes live.
 
-## Next
+## Next (for the main director, who absorbs d2's work)
 
-1. Relay b3's Play end to s4 (TestPlace6 writes resume); get s1's build 4 report and s3's ladder fix.
-2. Put the nine tower questions above to the user in rounds of up to four, record the answers, and send them to s4 and
-   the analyst.
-3. Keep the builders at their caps (the user: "continue expediting"): s5's Below to `seoul`, then TestPlace5 with the
-   whole project; s4's v2 trial in TestPlace6; s2's (d) fix and joints in TestPlace7.
+1. Read the five area files and start builders by area for these places (TestPlace2 to 8), alongside your own.
+2. Answer 112 first: s4 slides GUST and SKY GATE about 8 studs round the drum (the T conflict s1 found blocks
+   seoul-s1-site2), then s1's site candidate re-derives. Then check and move each candidate the area files list: s4's trial 3 to TestPlace3 (then the capture set against the
+   reference for the user), s3's answer 111 re-trial to TestPlace4, s2's joint trial to TestPlace6, s1's site to
+   TestPlace5, s4's lobby strand to TestPlace8, s5's next Below to TestPlace2.
+3. Keep pipelining (the user: "focus on pipelining to at least get implementation not blocked by play testing").
 4. Before any merge to main other than docs, tell the main director the branch, sha and paths. At the end the user
-   takes one look; then the main director decides on a MOONLIGHT turn.
+   takes one look (the look-round items above); then the main director decides on a MOONLIGHT turn.
