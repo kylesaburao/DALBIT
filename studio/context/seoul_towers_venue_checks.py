@@ -7,7 +7,8 @@ The checks (each a (passed, message) line in seoul_towers.checks' PASS/FAIL styl
 - Runs: s3's seoul_show_runs.venue_checks(ctx) (answer 63), its lines as they come.
 - (a) Rows clear of the rig: no Towers Parts row reaches more than SET into a rig envelope (s3's
   seoul_production.rig_envelopes, answer 90), one line per envelope naming the rows' source ids. RAFT_HOSTS is the one
-  exemption, by design: a tower's raft (its foundation row, TOWERS' foundation id) hosts the portal footings and the
+  exemption, by design: a tower's raft (every raft piece, by its Meta component FOUNDATION_COMPONENT, the archive's
+  first piece and the RAFT_PIECE pieces its slots cut) hosts the portal footings and the
   foot of each column standing in it, so a raft row is tested against a FOOTING envelope not at all and against a
   COLUMN envelope only above the raft's top (seoul_towers.foundation_top).
 - (b) The columns and the tower (answers 90, 117, 118). Each COLUMN, COLUMN_FOOT and collecting BEAM envelope belongs
@@ -64,6 +65,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import seoul_production_rig as PR  # noqa: E402
+import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_facade_recess as RC  # noqa: E402
 import seoul_towers_facade_recess_geom as G  # noqa: E402
@@ -197,10 +199,10 @@ def _ids(view, parts):
 
 # ---------------------------------------------------------------------------------------------------- (a) rows
 def _raft_rows(view):
-    """Parts indices of the towers' rafts (their foundation rows, by TOWERS' foundation ids)."""
-    rafts = {fid for (_, _, _, _, _, fid, _, _) in ST.TOWERS}
+    """Parts indices of the towers' rafts: every piece, by its Meta component (seoul_towers.FOUNDATION_COMPONENT)."""
+    comp = SR.FIELDS[SR.KEY_META].index("component")
     return {i for i in range(1, len(view.parts) + 1)
-            if view.col(i, "meta") != 0 and view.metas[view.col(i, "meta") - 1][0] in rafts}
+            if view.col(i, "meta") != 0 and view.metas[view.col(i, "meta") - 1][comp] == ST.FOUNDATION_COMPONENT}
 
 
 def row_hits(view, env, rafts, raft_top, candidates=None, z_from=None):
