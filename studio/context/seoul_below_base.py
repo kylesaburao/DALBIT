@@ -164,10 +164,9 @@ PLANT_L2 = [   # (name, kind, L2 corridor, side, s0, length, depth): the plant m
     ("Water tanks", "water_tanks", "B", -1, 86, 50, 36), ("Data room", "data", "C", -1, 32, 60, 40),
     ("Deep storage", "deep_storage", "C", -1, 96, 30, 24),
 ]
-# Where each gallery's fixed pieces sit: the L1<->L2 stair (side, s0), the lobby stair's side in each raft slot (the
-# service lift on the other), and each riser branch's gallery (the one its archive cable route runs to).
+# Where each gallery's fixed pieces sit: the L1<->L2 stair (side, s0), and each riser branch's gallery (the one its
+# archive cable route runs to).
 L12_STAIRS = dict(A=(1, 108), C=(1, 92))
-LOBBY_STAIR_SIDE = dict(A=-1, B=-1, C=1)  # A's right (+u); B and C mirror it about the arrival axis
 DOCK_SIDE = -1                             # the dock leaves gallery A on its right: +u, the ramp's direction (plan south)
 # A door off its wall's middle (its centre's offset along the room from the room's middle, by room name): the
 # workshop's welding bay and tool cabinet take one end of its corridor wall and the drill press the other (the stores
@@ -189,6 +188,8 @@ TELEPORT_STOPS = ("PIT", "DOCK", "PLANT")   # answer 61: the staff teleport's th
 ENTRANCE_COLUMN = "stadium.perimeter_column.017"   # answer 14: the grand entrance stands in its place
 LIFT_IDS = dict(stage="StageLift", goods="GoodsLift", A="ServiceLiftA", B="ServiceLiftB", C="ServiceLiftC")
 FLUSH = LIFTS["FLUSH"]   # a Lift record stop's flush flag (the lifts module's), and a layout lift's flush stop keys
+ENCLOSED = LIFTS["ENCLOSED"]   # a Lift record stop's flag that another section builds its landing (the lifts
+                              # module's), and a layout lift's enclosed stop keys
 GOODS_PLAZA = "GoodsLiftPlaza"              # the goods lift's head at the street (shaft and landing), s1's name
 SERVICE_SHAFT = "Service lift %s shaft"     # a service lift's shaft head (s4 opens its lobby floor) by gallery key
 HEADS_ERROR = "error"                       # lobby_heads' key for why a tower's interiors give no heads

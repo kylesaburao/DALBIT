@@ -13,7 +13,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
-    AISLE, BOH, CHOICES, CHORD_DEG, COL, DRAIN_FALL, DRAIN_W, EST, FINISH_T, FLUSH, GOODS_PLAZA, IMPLEMENTED,
+    AISLE, BOH, CHOICES, CHORD_DEG, COL, DRAIN_FALL, DRAIN_W, ENCLOSED, EST, FINISH_T, FLUSH, GOODS_PLAZA, IMPLEMENTED,
     L12_STAIRS, LIFT_DOOR, LOBBY, Layout, M_PER_STUD, PIT_SIDES, PLANT_L2, PRIMARY, SLAB_SPAN, SLAB_T, STAIR_RISER,
     STAIR_TREAD, STOP_NAMES, TELEPORT_STOPS, WIDE, add, angle_gap, at, box_poly, corridor, cpoly, dirv, grow, heading,
     level_table, level_z, open_corridor, patch, project, rect_poly, ring_reach, room, room_on, rpoly, _others,
@@ -23,7 +23,7 @@ from seoul_below_routes import (  # noqa: E402
     add_lift, concourse_stairs, galleries, gallery_rooms, l12_stairs, moved_rooms, ring_opening, risers, stage,
 )
 from seoul_below_service import dock, ne_service, show_control  # noqa: E402
-from seoul_below_slots import tower_slots  # noqa: E402
+from seoul_below_slots import CROWN, tower_slots  # noqa: E402
 from seoul_below_stair import KEY_HEAD  # noqa: E402
 
 
@@ -179,11 +179,14 @@ def drainage(L):
     H = L.H
     for g in list(L.gallery.values()) + list(L.l2.values()):
         z = H["L1"] if g["level"] == "L1" else H["L2"]
-        a = at(g["b"], g["yaw"], 0, -(g["width"] / 2 - DRAIN_W / 2))
-        b = at(g["a"], g["yaw"], 0, -(g["width"] / 2 - DRAIN_W / 2))
-        length = math.dist(a, b)
-        L.drains.append(dict(name=f"Drain {g['name']}", a=a, b=b, width=DRAIN_W, z_high=z - FINISH_T - DRAIN_W,
-                             z_low=z - FINISH_T - DRAIN_W - length * DRAIN_FALL, to="Hub sump"))
+        z_high = z - FINISH_T - DRAIN_W
+        for c in g.get("chain", [])[::-1] + [g]:     # a chained gallery's trenches fall on, chord to chord
+            a = at(c["b"], c["yaw"], 0, -(c["width"] / 2 - DRAIN_W / 2))
+            b = at(c["a"], c["yaw"], 0, -(c["width"] / 2 - DRAIN_W / 2))
+            length = math.dist(a, b)
+            L.drains.append(dict(name=f"Drain {c['name']}", a=a, b=b, width=DRAIN_W, z_high=z_high,
+                                 z_low=z_high - length * DRAIN_FALL, to="Hub sump"))
+            z_high -= length * DRAIN_FALL
 
 
 def columns(L):
@@ -287,7 +290,7 @@ def stair_record(E, st):
     if st.get("well") is not None:
         w = st["well"]
         rec["well"] = E.box(w["c"], w["yaw"], w["w"], w["d"], z0=w["z0"], z1=w["z1"])
-        for key in ("beside", "openings"):     # in the well's own frame: unchanged by the export's turn
+        for key in ("beside", "openings", CROWN):     # in the well's own frame: unchanged by the export's turn
             if w.get(key):
                 rec["well"][key] = [dict(x) for x in w[key]]
     if st.get("core") is not None:
@@ -307,7 +310,8 @@ def lift_record(E, L, lf, rooms):
     stops = []
     for key, z, lobby, head, staff in lf["stops"]:
         ko, en, label = STOP_NAMES[key]
-        stop = dict(key=key, ko=ko, en=en, label=label, z=z, head=head, **{FLUSH: key in lf.get(FLUSH, ())})
+        stop = dict(key=key, ko=ko, en=en, label=label, z=z, head=head, **{FLUSH: key in lf.get(FLUSH, ()),
+                                                                            ENCLOSED: key in lf.get(ENCLOSED, ())})
         if lobby:                      # SeoulPlan holds no None: an absent lobby (or well, core) is None
             stop["lobby"] = rooms[lobby]
         if key in TELEPORT_STOPS and staff is not None:

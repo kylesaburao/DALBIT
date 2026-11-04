@@ -4,7 +4,7 @@ record, the shaft and, at each stop, the landing Moonlight's lift runtime (studi
 the bank record b3 reads (LiftFields). Pure Python 3, stdlib only; build emits rows into the section's writer.
 
 What it builds (per Lift record `{id, shaft {cx, cy, yaw, w, d}, car {w, d, h}, door_yaw, stops: [{key, ko, en,
-label, z, lobby: Room or None, head: bool, flush: bool (optional)}], top_z (optional)}`; top_z, when given, is the shaft's top: its roof (or
+label, z, lobby: Room or None, head: bool, flush: bool (optional), enclosed: bool (optional)}], top_z (optional)}`; top_z, when given, is the shaft's top: its roof (or
 its head's) rises there, over the car's roof and gap; the void and the stops are unchanged):
 - The shaft (model `<id>_Shaft`): concrete walls WALL_T thick (the kit's back-of-house wall) inside the record's w by
   d (its outer envelope), round a clear void from the pit (the car's floor slab and running gap under the lowest stop)
@@ -21,6 +21,10 @@ its head's) rises there, over the car's roof and gap; the void and the stops are
   (attachments, NAMES), a bilingual stop plate opposite the call panel, and the lobby (kit.room_shell) when the stop
   has one. A lobby omits its side facing the shaft (the landing wall is that side) and stands with that side's clear
   face on the shaft's door face, its floor at the stop's z.
+- An enclosed stop (`enclosed` True: the top stop, no lobby, not the head; a tower lobby's, whose interiors build the
+  shaft's enclosure and the landing door over its floor): nothing of this module at it. The shaft's walls stop at its
+  floor (the stop's z), with no roof: the car runs on up into the other section's enclosure. Its LiftFields floor is
+  written as any stop's.
 - The stage lift's deck stop (head True, the top stop, no lobby): its landing wall is a short stainless wall DOOR_H
   high on the deck carrying the leaves, and over the deck the shaft is the glass head s2 asked for (model `<id>_Head`:
   stainless corner posts, glass on the closed sides and over the door wall, a ring beam and a roof). It is a flush
@@ -67,6 +71,7 @@ SEOUL_NAMES_LUAU = os.path.join(HERE, "SeoulNames.luau")
 MODULE = "seoul_below_lifts"
 LAYOUT_KEY = "Lifts"     # the layout's table of Lift records (the contract's step A tables)
 FLUSH = "flush"          # a stop's flag: its door's architrave sits in the landing wall (the module docstring)
+ENCLOSED = "enclosed"    # a stop's flag: another section builds its landing and the shaft over it (the docstring)
 FULL_TURN = 360.0
 QUARTER_TURN = 90.0
 HALF_TURN = 180.0
@@ -220,9 +225,12 @@ def _band(rec, stop, U, V, val):
         _fail(rec, "stop %s: no wall beside the door for the call panel" % stop["key"])
     if -dh - fw - span[0] < val["SIGN_W"] - TOL:
         _fail(rec, "stop %s: no wall beside the door for the stop plate" % stop["key"])
+    enclosed = stop.get(ENCLOSED, False) is True
+    if enclosed:
+        b1, reach = z, (z, z)      # nothing of mine at it: the shaft stops at its floor
     return {"stop": stop, "b0": z - ft, "b1": b1, "v0": span[0], "v1": span[1], "reach": reach, "call_v": call_v,
             "plate_v": (span[0] - dh - fw) / 2, "head": stop.get("head", False) is True,
-            "flush": stop.get(FLUSH, False) is True}
+            "flush": stop.get(FLUSH, False) is True, "enclosed": enclosed}
 
 
 def _check_stops(rec):
@@ -241,6 +249,10 @@ def _check_stops(rec):
     heads = [s for s in stops if s.get("head", False) is True]
     if len(heads) > 1 or (len(heads) == 1 and (heads[0] is not stops[-1] or heads[0].get("lobby") is not None)):
         _fail(rec, "only the top stop may be the head, and it has no lobby")
+    for s in stops:
+        if s.get(ENCLOSED, False) is True and (s is not stops[-1] or s.get("lobby") is not None
+                                               or s.get("head", False) is True):
+            _fail(rec, "only the top stop may be enclosed, with no lobby and not the head")
     return stops
 
 
@@ -285,8 +297,13 @@ def check(rec, val):
         if rec["top_z"] - T < z_top - TOL:
             _fail(rec, "top_z %s is under the car's roof and its gap (%s) and the roof (%s)" % (rec["top_z"], z_top, T))
         roof = rec["top_z"] - T
+    top = roof + T
+    if head is not None:
+        top = head["b0"]
+    elif bands[-1]["enclosed"]:
+        top = bands[-1]["stop"]["z"]
     return {"U": U, "V": V, "T": T, "dh": dh, "void": void, "z_bot": z_bot, "z_top": z_top, "roof": roof,
-            "bands": bands, "head": head, "top": head["b0"] if head is not None else roof + T}
+            "bands": bands, "head": head, "top": top, "open_top": bands[-1]["enclosed"]}
 
 
 def _minus(spans, a, b):
@@ -363,7 +380,7 @@ def _shaft(w, kit, f, rec, g, ids, model, taken):
     void = g["void"]
     su, sv, cu = void[1] - void[0], void[3] - void[2], (void[0] + void[1]) / 2
     f.box(w, cu, 0, z0, su, sv, T, finish=wall, model=model, flags=FLAG_STRUCTURAL, meta=ids("pit_slab", rec["id"]))
-    if g["head"] is None:
+    if g["head"] is None and not g["open_top"]:
         f.box(w, cu, 0, g["roof"], su, sv, T, finish=wall, model=model, flags=FLAG_STRUCTURAL,
               meta=ids("roof_slab", rec["id"]))
 
@@ -472,6 +489,8 @@ def build(ctx, layout, w, kit):
         shaft = w.model(rec["id"] + SEP + SHAFT, parent=lift, stream=STREAM_ATOMIC)
         taken = []  # the landings first: the door wall's pieces fill round what they take
         for b in g["bands"]:
+            if b["enclosed"]:
+                continue
             model = w.model(_landing_name(rec, b["stop"]), parent=lift, stream=STREAM_ATOMIC)
             taken += _landing(w, kit, f, rec, g, b, val, ids, model)
         _shaft(w, kit, f, rec, g, ids, shaft, taken)
