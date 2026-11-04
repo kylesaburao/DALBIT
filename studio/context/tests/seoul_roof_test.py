@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Offline test of studio/context/seoul_roof.py (the stadium roof's facade) on the real archive through seoul_plan's
+ctx, with whatever towers the branch has (s4's, or the PROVISIONAL stand-ins): the published functions' shapes
+(roof_springs, roof_edge, roof_envelopes, spine_curves, dry_zone and client), the springs' stable order, the section
+writing nothing yet, and seoul_roof_fit's checks all passing with the Production section's tables.
+Run from the repo root: python3 studio/context/tests/seoul_roof_test.py
+Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
+"""
+from __future__ import annotations
+
+import math
+import os
+import runpy
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CONTEXT = os.path.dirname(HERE)
+sys.path.insert(0, CONTEXT)
+import seoul_roof as roof  # noqa: E402
+import seoul_roof_dims as dims  # noqa: E402
+import seoul_roof_geom as geom  # noqa: E402
+
+TOWER_KEYS = ("Needle", "Gust", "SkyGate")   # s4's keys, in the shell's order (spine bearings 0, 120, 240 in plan)
+ROLES = (roof.ROLE_SPINE, roof.ROLE_EDGE_L, roof.ROLE_EDGE_R)
+SPRING_KEYS = {roof.K_TOWER, roof.K_ROLE, roof.K_POINT, roof.K_DIR, roof.K_SECTION}
+ENVELOPE_KEYS = {roof.E_ID, roof.E_ROLE, roof.E_C, roof.E_S, roof.E_YAW}
+ENVELOPE_ROLES = {roof.ENV_SPINE, roof.ENV_MOUTH, roof.ENV_TOWER_EDGE, roof.ENV_SHELL}
+TOL = 1e-6
+
+failures = []
+
+
+def check(ok, what):
+    if not ok:
+        failures.append(what)
+        print("FAIL " + what)
+
+
+def make_ctx():
+    plan = runpy.run_path(os.path.join(CONTEXT, "seoul_plan.py"), run_name="notmain")
+    objects, constants, _ = plan["load_archive"]()
+    return plan["Ctx"](objects, constants)
+
+
+def test_springs(ctx):
+    springs = roof.roof_springs(ctx)
+    check(len(springs) == 3 * len(TOWER_KEYS), "nine springs (%d)" % len(springs))
+    order = [(r[roof.K_TOWER], r[roof.K_ROLE]) for r in springs]
+    check(order == [(t, role) for t in TOWER_KEYS for role in ROLES], "the springs' stable order: %s" % order)
+    for r in springs:
+        check(set(r) == SPRING_KEYS, "a spring's keys: %s" % sorted(r))
+        check(len(r[roof.K_POINT]) == 3 and len(r[roof.K_DIR]) == 2 and len(r[roof.K_SECTION]) == 2,
+              "a spring's point, dir and section sizes")
+        check(abs(math.hypot(*r[roof.K_DIR]) - 1.0) < TOL, "a spring's dir is a unit vector")
+        check(min(r[roof.K_SECTION]) > 0, "a spring's section is positive")
+        out = (r[roof.K_POINT][0] - ctx.root.x, r[roof.K_POINT][1] - ctx.root.y)
+        if r[roof.K_ROLE] == roof.ROLE_SPINE:
+            check(r[roof.K_DIR][0] * out[0] + r[roof.K_DIR][1] * out[1] < 0, "a spine's dir points at the stage")
+
+
+def test_edges(ctx):
+    for key in TOWER_KEYS:
+        edge = roof.roof_edge(ctx, key)
+        check(len(edge) >= 2 and all(len(p) == 3 for p in edge), "%s's roof edge is a polyline of points" % key)
+        check(len({p[2] for p in edge}) == 1, "%s's roof edge is level at the deck line" % key)
+        a = [geom.wrap(math.atan2(p[1] - ctx.root.y, p[0] - ctx.root.x)) for p in edge]
+        check(all(geom.ccw_from(a[0], b) <= geom.ccw_from(a[0], c) for b, c in zip(a, a[1:])),
+              "%s's roof edge runs CCW about the stage" % key)
+
+
+def test_envelopes(ctx):
+    envs = roof.roof_envelopes(ctx)
+    check(len(envs) > 0, "roof envelopes exist")
+    check(all(set(e) == ENVELOPE_KEYS for e in envs), "every envelope has rig_envelopes' keys")
+    check(len({e[roof.E_ID] for e in envs}) == len(envs), "envelope ids are unique")
+    check({e[roof.E_ROLE] for e in envs} == ENVELOPE_ROLES, "every envelope role is used")
+    check(all(len(e[roof.E_C]) == 3 and len(e[roof.E_S]) == 3 and min(e[roof.E_S]) > 0 for e in envs),
+          "every envelope has a centre and a positive size")
+
+
+def test_spines_and_dry(ctx):
+    spines = roof.spine_curves(ctx)
+    check([s[roof.K_TOWER] for s in spines] == list(TOWER_KEYS), "a spine per tower in order")
+    for s in spines:
+        pts, (_, h) = s[roof.K_POINTS], s[roof.K_SECTION]
+        check(len(pts) == roof.SPINE_SAMPLES + 1, "a spine's samples")
+        check(all(b[2] > a[2] for a, b in zip(pts, pts[1:])), "%s's spine rises to the crown" % s[roof.K_TOWER])
+        check(abs(pts[-1][2] - (dims.CENTRE_Z - h / 2)) < TOL, "%s's spine ends at the crown" % s[roof.K_TOWER])
+    dz = roof.dry_zone(ctx)
+    check(set(dz) == {roof.DZ_POLYGONS, roof.DZ_ZMIN, roof.DZ_ZMAX}, "the dry zone's keys")
+    check(dz[roof.DZ_ZMIN] < dz[roof.DZ_ZMAX], "the dry zone's z range")
+    for poly in dz[roof.DZ_POLYGONS]:
+        pts = [(p[roof.DZ_X], p[roof.DZ_Y]) for p in poly]
+        check(len(pts) >= 3 and geom.polygon_area(pts) > 0, "a dry piece has area")
+        check(all(math.dist(a, b) > 0 for a, b in zip(pts, pts[1:] + pts[:1])), "no repeated point in a piece")
+        check(geom.convex_ccw(pts), "a dry piece is convex")
+    check(roof.client(ctx, {}) == {roof.DRY_ZONE: dz}, "client carries the dry zone")
+
+
+def test_section_and_checks(ctx):
+    ctx.tables["Production"] = runpy.run_path(os.path.join(CONTEXT, "seoul_production.py"),
+                                              run_name="notmain")["section"](ctx)
+    check(roof.section(ctx) == {}, "the section writes no part yet")
+    for ok, msg in roof.checks(ctx, {}):
+        check(ok, msg)
+
+
+def main():
+    ctx = make_ctx()
+    test_springs(ctx)
+    test_edges(ctx)
+    test_envelopes(ctx)
+    test_spines_and_dry(ctx)
+    test_section_and_checks(ctx)
+    if failures:
+        print("%d FAILED" % len(failures))
+        sys.exit(1)
+    print("ALL PASS")
+
+
+if __name__ == "__main__":
+    main()
