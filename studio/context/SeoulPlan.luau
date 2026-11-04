@@ -23,7 +23,7 @@ return {
 			skyGate = { 1458.333, 218.579 },
 			needle = { 2183.333, -200 },
 		},
-		version = "f61d05cde632",
+		version = "b58a8e684ae9",
 	},
 	Site = require("./SeoulPlanSite"),
 	Stadium = require("./SeoulPlanStadium"),
