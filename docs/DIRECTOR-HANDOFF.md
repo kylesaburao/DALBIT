@@ -4,46 +4,50 @@ The director's live state, so a new or compacted director session can carry
 on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
 
-**Last updated:** 2026-11-03, brief 41 session, closed up: all agents stopped, every Rojo serve and the auto-pull shut down (the user). Next session: start the serves and builders afresh per docs/ops/rojo.md (TestPlace to TestPlace8, ports 34874 to 34880, MOONLIGHT 34872).
+**Last updated:** 2026-11-03, stadium session, before compaction (see its live state). Earlier: brief 41 session, closed up: all agents stopped, every Rojo serve and the auto-pull shut down (the user). Next session: start the serves and builders afresh per docs/ops/rojo.md (TestPlace to TestPlace8, ports 34874 to 34880, MOONLIGHT 34872).
 
 ## Next session's scope
 
 None set. Ask the user.
 
-## Live state (2026-11-03, stadium session: the director absorbs brief 42): read this first
+## Live state (2026-11-03, stadium session, before compaction): read this first
 
-- **Scope:** the stadium work, brief 42 (`docs/prompts/42-seoul-2100.md`, answers to 112), from `docs/D2-HANDOFF.md`
-  "Next" and the area files `docs/builders/s1.md` to `s5.md` (the user: "Resume on the stadium work"). Brief 41's
-  leftovers (rave.sh, item 20, Haze/Blasts) are out of scope unless the user asks.
-- **Rojo (all connected by the user):** 34872 MOONLIGHT main + auto-pull (rewrites BuildVersion.txt on HEAD change);
-  34874 TestPlace at b85a6588 (b1-tp-cand: Stadium + Production, answer 111 guard); 34873 TestPlace2 at 0245cedc; 34875 TestPlace3 at 58ec4dce (s4 trial 3, moved 2026-11-03). TestPlace4 to 8 are closed.
-- **Fast-forward targets (checked 2026-11-03):** TestPlace takes main and seoul-s3-main ead077e5 (so any candidate
-  that merges main); TestPlace2 only candidates that merge b3-42-tp2 9ba186e4; TestPlace3 takes s4-v2t3 58ec4dce.
-- **Builders (the user's split, "By place fit"):** b1 (TestPlace) the stadium shell and production (s2, s3); b2
-  (TestPlace2) the plan core, Site, district and below the street (s1, s5); b3 (TestPlace3) the towers (s4). Each
-  keeps its state in its areas' `s<n>.md` files, not `b<n>.md` (those hold brief 41's club state).
-  b4 (TestPlace4, 34876, checkout da213637 since 2026-11-03, opened by the user to expedite) the tower interiors (lobbies, terraces,
-  sky floors, SKY GATE's pod), split from b3 (the user, "Tower interiors"); its file `docs/builders/s4-interiors.md`.
-  Ids: b1 `af640a058bb8a04fc`, b2 `acc9b9b0c7494ffcd`, b3 `a8ff11387de4efb4a`, b4 `ab3cbf600c30c0c31`, b5 `aebb8235dbeadfc49`.
-  b5 (TestPlace5, 34877, checkout 81f6bd4a, fast-forwards to seoul/site2/s5-v2; opened by the user) takes s1 (plan
-  core, Site, district roads, the `seoul` branch) from b2, which keeps s5 (the user, "Core, site and roads").
-  Answers this session: 113 to 136. The stadium roof (119 to 131, the user's interview) is b1's, started now (136);
-  the user approves its look on one capture set (bowl and above) once built. b3's trial 3 built in TestPlace3, captures shown to the user. First tasks: b1 reruns seoul-s3-main's
-  suite and merges it, then seoul-s2-joint; b2 clears SeoulPlanBelow.luau's 31 diagnostics; b3 does answer 112's slide
-  and trial 3 in TestPlace3 with the capture set.
-- **Delivery (brief 42 answer 141, the user):** no look rounds or capture approvals for anything; one MOONLIGHT turn
-  with everything including the roof, run by b5 (owner of `seoul`) with a moonlight-writer once the train holds it all
-  and the roof passes its checks. The TestPlace5 whole-project build is the trial before it.
-- **Club (brief 41 answer 27, the user: "Finish on ... just do"):** b6 `afcd3b571b1853acc`, no test place, finishes item
-  20's ClubRig writers (strobe, wash, LED walls, glass lines, door leak, VIP) and switches Haze and Blasts on, offline
-  only, no Play; tells me before merging to main (live in MOONLIGHT); the user saves after. State in `b6-club.md`.
-- **Coordination changes (the user, 2026-11-03: "identify optimization or improvement on coordination, and apply it"):**
-  the machine (18 cores, load 19 to 28) was the bottleneck, not helper count. BUILDER.md now has a merge train on `seoul`
-  owned by b5 (one full suite per train, section owners send candidate shas), long runs as background jobs instead of
-  under a 30-minute Monitor, and step reports that open with `helpers N/8; pool runs`.
-- **Saturation (the user, 2026-11-03):** "Expedite with as many subagents in builders as possible. Maintain the queue
-  saturation constantly." Each builder runs its full cap of 8 helpers and refills a slot as soon as it frees; the
-  director checks for idle slots at every step report.
+- **Scope:** brief 42 (Seoul 2100 stadium, `docs/prompts/42-seoul-2100.md`, answers to 145) to ONE MOONLIGHT delivery
+  with the roof (answer 141: no look rounds or capture approvals); brief 41 answer 27 (club item 20 + Haze/Blasts, no Play).
+  Post-delivery bug logged below (duplicated underground door signs; a Sonnet fix joins only if green in time).
+- **Rojo (all connected; auto-pull rewrites BuildVersion.txt):** 34872 MOONLIGHT main; 34874 TestPlace b85a6588 (unused
+  now); 34873 TestPlace2 0245cedc (unused); 34875 TestPlace3 58ec4dce (unused); 34876 TestPlace4 da213637 (unused);
+  34877 TestPlace5 d9a21768 (b5's trial place). Moves only by the four checks. Serves started from the session
+  scratchpad (logs `rojo-<port>.log`, auto-pull `autopull.sh`): gone after this session.
+- **Builders (message by id; peers know each other):**
+  - b1 `af640a058bb8a04fc` (TestPlace): stadium shell + production + the ROOF (critical path). ~400k tokens. Running:
+    roof integration + crease fix, oak deck, and four roof-vs-towers fixes (the face_band/rig_envelopes data cycle,
+    SKY GATE's spine point SHOE_DEPTH out on beam 002 and clear of the recess soffit, edges on outline_at/edges_at, the
+    envelopes vs GUST shoes and spine.023). Then roof + b1-dryroof 360d3dd8 + slab 3fa42952 to b5.
+  - b2 `a08e3230a22fee3b0` (new, replaced at 400k): below the street (s5). Done (s5-int, s5-walk, s5-112 bffef6a1, all
+    in the train). Running: one Sonnet implementer, seoul-s5-signs (duplicate door signs), sha to b5 if green in time.
+  - b4 `ab3cbf600c30c0c31` (TestPlace4): towers, interiors and the towers' final fold (b3 retired at 427k, its file
+    s4.md f6446483). Running: s4-towers fold (terracedoor, terrace aba6c9bd, s4-fold2 16713e9a, origin/seoul) one run
+    then to b5; s4-recessfix (SKY GATE's recess soffit raised for the roof); the RAFT_HOSTS fix (12 rig vs raft FAILs).
+  - b5 `aaab05d02d19c1e51` (new, replaced at 400k; TestPlace5): plan core, site, the `seoul` merge train, the trial,
+    the delivery turn. `seoul` 4e6f2ce6; train seoul-train-below afb61c9e (Below, heads2, rig, b6 drop/render/crowd/
+    switch-on, s5-walk, s5-112, walkcut, cutskip, b3-42). TestPlace5 shake-out build on d9a21768 clean (265,880 parts,
+    locks 0/0). Running: seoul-s1-nehead (NE head + 195 plate-cut points). Turn prep in
+    docs/detail-notes/seoul/s1-handover/ (expected diff, budget ~360-380k of 500k with the 48-50k roof, RUNBOOK).
+  - b6 `afcd3b571b1853acc` (no place): club. Item 20 candidate b6-20i 93ede79c: one rave.sh run (running), then it
+    fast-forwards main (live in MOONLIGHT via Rojo) and sends me the sha: tell the user to save, update ROADMAP 6f row
+    (b6's wording: every ECLIPSE room family runs through the show core behind its own Kit switch, all on). Then it
+    merges main into the train and resolves the club conflicts for b5.
+- **Delivery sequence:** towers (b4) + roof/dryroof/slab (b1) + nehead (b5) + signs if in time + b6's main merge into
+  the train → b5: regenerate, --check, full suite + gate, rave.sh alone, ONCE → I move TestPlace5 to the train sha →
+  whole-project build + ONE combined functional playtest (lifts below, lobbies, sky seats, rain under the roof, stage
+  gates, stadium show, b3-42 CROWD/teleport rows) → b5's release request → I release → b5's moonlight-writer turn →
+  the user saves → close-out (area files, this file).
+- **Rules set this session (in BUILDER.md / memory):** merge train owned by b5 (heavy runs item 7); long runs as
+  run_in_background jobs, not under a 30-min Monitor; delivery mode (helpers only on critical path, one combined trial,
+  reports five lines only when the director must act, area files at close-out, check once at the end, rave.sh only on
+  the final train); no look rounds; 400k replacement only when real work remains (b3's leftover went to b4 instead).
+  I can't kill other agents' processes (permission check); ask the owner to TaskStop.
 
 ## Live state (2026-11-03, brief 41 session, before the second compaction): read this first
 
