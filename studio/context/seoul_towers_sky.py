@@ -1,14 +1,22 @@
 #!/usr/bin/env python3
-"""The towers' sky floors (brief 42, s4; answers 10, 27, 31, 52, 53): seoul_towers.section(ctx) runs this module's
-`add(ctx, rows, towers)` and `checks(ctx, tables)`. Each tower gets a Model `SkyFloor` (stream default) in its
-Persistent model: an observation deck round the tower's lift bank with a small lounge bar.
+"""The towers' sky floors (brief 42, s4; answers 10, 27, 31, 52, 53, 67, 79, 82, 84): seoul_towers.section(ctx) runs
+this module's `add(ctx, rows, towers)` and `checks(ctx, tables)`. Each tower built here (sky_towers) gets a Model
+`SkyFloor` (stream default) in its Persistent model: an observation deck round the tower's lift bank with a lounge bar.
 
-Levels (LEVEL_M, answers 52, 10 and 53): NEEDLE 800 m, GUST 850 m, SKY GATE 750 m (ctx.z), each snapped to the
-facade's floor-line grid (seoul_towers.LOBBY_TOP + j * FLOOR, the nearest j), the finished floor there; the room is
-STOREYS floors tall for the view. NEEDLE's and GUST's floors fill the envelope inside the facade's glass, which turns
-clear over the room (`ClearBands`: the facade builds clear P:Glass and no lit panels there). SKY GATE's level is over
-its shaft's top, in the aperture: a glass pod spans the slot between the posts' inner faces (answer 53, plan y) and
-the frame's pod box along plan x, past the posts both ways (pod_box).
+An archive tower's level (LEVEL_M, answers 52, 10 and 53): NEEDLE 800 m, GUST 850 m, SKY GATE 750 m (ctx.z), each
+snapped to the facade's floor-line grid (seoul_towers.LOBBY_TOP + j * FLOOR, the nearest j), the finished floor there;
+the room is STOREYS floors tall for the view. NEEDLE's and GUST's floors fill the envelope inside the facade's glass,
+which turns clear over the room (`ClearBands`: the facade builds clear P:Glass and no lit panels there). SKY GATE's
+level is over its shaft's top, in the aperture: a glass pod spans the slot between the posts' inner faces (answer 53,
+plan y) and the frame's pod box along plan x, past the posts both ways (pod_box).
+A design tower's (DESIGN_KIND, DESIGN_LEVEL_M): NEEDLE's floor is its crown's clear-glass room (answer 82;
+seoul_towers_crown.needle_room: the finished floor at its level, the floor inside the crown's glass by FLOOR_IN, an oak
+board under the crown's roof; the glass is the crown's, so no ClearBands row); GUST's is an envelope floor at the floor
+line nearest 850 m with its ClearBands row; SKY GATE's pod (answer 84) isn't built: its lift hall would stand in the
+crown's body behind the opening's glazed far face, and the core's offset (seoul_towers_crown.sky_gate_core_offset) is
+measured through seoul_towers_lift.lift_layout, which would read it back, so add() prints POD_NOTE instead.
+The design floors are roomier (answer 79): a bar of DESIGN_STOOLS stools, SOFA_GROUPS lounge sofa groups and
+DESIGN_BENCHES benches, each as many as fit.
 
 Each floor holds (placement only through ctx, the tower records and the lift layout; no world coordinates):
 - the LiftLobby (seoul_towers_lobby.lift_lobby, floor key SkyFloor: the same plan x, y as the ground lobby's, so the
@@ -25,22 +33,32 @@ Each floor holds (placement only through ctx, the tower records and the lift lay
   wall (a cabinet with oak shelves over it, a lit cove under its canopy), a staff lane where the face is deep
   enough (else the counter stands at the back bar: a NOTE line says so), the counter (BlackStone front on a recessed
   kick, a stone CounterTop with a brass edge line, a lit strip under its overhang, a brass foot rail at FOOTREST_Z),
-  up to BAR_STOOLS stools (Seats at BAR_SEAT_Z), as many as leave an aisle behind them over the counter's length;
-- one lounge group (a low oak table, a lounge chair at each end, Seats at SEAT_Z) and BENCHES garden benches facing
-  the view, floating off the glass and the walls.
-The bars are not tagged (the main director, via d2): no TabletPlaces or TabletSeats rows. `BarAnchors` records each
-bar's order point (where Kit.tabletPlace would stand the tablet: the CounterTop's middle, TABLET_INSET in from its
-front, turned as the stools' sitters face) and its seats, and the lounge's, for whoever switches them on later.
+  up to BAR_STOOLS stools (a design floor's DESIGN_STOOLS; Seats at BAR_SEAT_Z), as many as leave an aisle behind
+  them over the counter's length (a design floor's counter may run past the core's corners, its back bar with it);
+- the lounge, floating off the glass and the walls: an archive floor's one group (a low oak table, a lounge chair at
+  each end, Seats at SEAT_Z), a design floor's SOFA_GROUPS sofa groups (Moonlight's lounge group: a low table between
+  two SOFA_SEATS-seat sofas, a Seat per sitter at SEAT_Z), each an aisle off the core, the guards and the rest;
+- BENCHES garden benches facing the view (a design floor's DESIGN_BENCHES), floating as the lounge.
+Every stool, sofa place and bench place is a Seat, one per sitter. The bars are not tagged (the main director, via
+d2): no TabletPlaces or TabletSeats rows. `BarAnchors` records each bar's order point (where Kit.tabletPlace would
+stand the tablet: the CounterTop's middle, TABLET_INSET in from its front, turned as the stools' sitters face) and its
+seats, and the lounge's (a design lounge's: every group's seats, its order point on the first group's table), for
+whoever switches them on later.
 
 API
     add(ctx, rows, towers) -> {"ClearBands": {key: [{z0, z1}]}, "Lifts": {key: {"SkyFloor": Lifts row}},
-        "SkyFloors": [...], "BarAnchors": {...}}
+        "SkyFloors": [...], "BarAnchors": {...}}: the floors of sky_towers(towers) (a design pod has no rows here and
+        POD_NOTE names it); every tower stays in each floor's view
         Lifts: the sky landings' rows in the lobby's Lifts layout (seoul_towers.section merges the nested dicts).
-        SkyFloors: per tower {key, z, top, kind ("envelope" | "pod"), barFace, staffLane, stools, scopes, names
+        SkyFloors: per tower {key, z, top, kind ("envelope" | "pod" | "room"), barFace, staffLane, stools, scopes, names
         [[ko, en], ...], benches, view (towers in view)}.
         BarAnchors: per tower key {key, orderPoint {x, y, z, yaw}, seats [{x, y, z, yaw}], lounge {key, orderPoint,
         seats}}: yaw is Kit.yaw's (the sitter faces (-sin yaw, cos yaw)), z the Seat's or the top's height.
-    level(ctx, key) -> (z, j): a sky floor's finished floor and its floor line.
+    level(ctx, key, levels=LEVEL_M) -> (z, j): the floor line nearest levels[key] and its index.
+    design_level(ctx, tower) -> (z, j): a design tower's finished floor (NEEDLE's the crown room's level) and the floor
+        line nearest it.
+    sky_towers(towers, stem=None) -> [tower]: the towers built here (the archive towers and the design towers whose
+        kind is in DESIGN_BUILT); given stem, POD_NOTE for each design tower left out.
     pod_box(ctx, z) -> dict: the pod's plan box {x0, y0, x1, y1, z0, z1} (outer faces: floor slab's bottom to the roof's
         top) and its slot {y0, y1, xPost0, xPost1} (the posts' inner faces and their plan x span).
     checks(ctx, tables) -> [(passed, message)]: seoul_towers_sky_checks.py's, given this module's namespace.
@@ -56,6 +74,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+MODULE = Path(__file__).stem   # this module's stem, for sky_towers' POD_NOTE
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "gates"))
 import seoul_rows as SR  # noqa: E402
@@ -64,6 +83,7 @@ import seoul_towers_rows as TR  # noqa: E402
 from kit_source import kit_text  # noqa: E402
 import seoul_towers_layout as LY  # noqa: E402
 import seoul_towers_lift as LF  # noqa: E402
+import seoul_towers_loft as TL  # noqa: E402
 import seoul_towers_lobby as LB  # noqa: E402
 import seoul_towers_sky_view as SV  # noqa: E402
 
@@ -119,9 +139,15 @@ GUARD_H = SG["GUARD_H"]                               # Plan.BALUSTRADE_H: the r
 BENCH = SG["BENCH"]
 SCOPE, SCOPE_SPOT, PLATE_SET, PLATE_PANEL = SV.SCOPE, SV.SCOPE_SPOT, SV.PLATE_SET, SV.PLATE_PANEL   # the view's
 SCOPE_GAP, NAME_JOIN = SV.SCOPE_GAP, SV.NAME_JOIN
+# Moonlight's lounge sofa group (Plan LOUNGE_*), read, not retyped: a sofa's depth, its front to the low table and the
+# table's side; a sofa's back top is BACK_TOP_LOUNGE (Plan.LOUNGE_SOFA_H)
+SOFA_D = RP["LOUNGE_SOFA_X"][0][1] - RP["LOUNGE_SOFA_X"][0][0]
+SOFA_GAP = RP["LOUNGE_TABLE_X"][0] - RP["LOUNGE_SOFA_X"][0][1]
+SOFA_TABLE = RP["LOUNGE_TABLE_X"][1] - RP["LOUNGE_TABLE_X"][0]
 
 # ---------------------------------------------------------------------------------------------------- decisions
-LEVEL_M = dict(Needle=800.0, Gust=850.0, SkyGate=750.0)   # answers 52, 10 (d2's settlement) and 53
+LEVEL_M = dict(Needle=800.0, Gust=850.0, SkyGate=750.0)   # archive towers: answers 52, 10 (d2's settlement) and 53
+DESIGN_LEVEL_M = dict(Needle=800.0, Gust=850.0, SkyGate=700.0)   # design towers: answers 52, 10 and 84
 STOREYS = 2                 # the room's height in floors: floor-to-ceiling glass over two storeys, for the view
 BAND_H = STOREYS * FLOOR    # the clear band's height (a single-storey room is STOREYS = 1)
 FLOOR_IN = GLASS_IN + GLASS_T + SET         # the floor and ceiling stop the coplanar set inside the glass's inner face
@@ -134,6 +160,13 @@ STAFF_W = CLEAR_AISLE / 2   # the staff lane behind the counter where the face a
 BACK_TOP = DOOR_H           # the back bar's panel and canopy top: a door's height (as Moonlight's back bars)
 SHELVES = 2                 # oak shelves on the back bar's panel, SHELF_STEP apart from COUNTER_Z + SHELF_STEP
 BENCHES = 2                 # garden benches per floor, facing the view
+# Answer 79, the roomier design floors: a bar of DESIGN_STOOLS (fewest, most), SOFA_GROUPS lounge sofa groups (fewest,
+# most) and DESIGN_BENCHES benches, each as many as fit
+DESIGN_STOOLS = (6, 8)
+SOFA_GROUPS = (2, 3)
+DESIGN_BENCHES = 4
+SOFA_SEATS = 2              # sitters per sofa: a two-seat sofa each side of the group's low table, one Seat each
+SOFA_LEN = SOFA_SEATS * SEAT_PITCH
 FLOAT_GAP = CLEAR_AISLE / 2  # floor round a floating group where no one needs to pass: half an aisle at least
 PLACE_STEP = 0.5            # the furniture search's step along a face
 POD_LEN_SET = SET           # the pod's ends stop the coplanar set inside the frame's box
@@ -161,9 +194,16 @@ N = dict(floor="SkyFloorSlab", ceiling="SkyCeiling", inlay="SkyInlay", shoe="Gua
          rail="GuardRail", bench_leg="BenchLeg", bench_slat="BenchSlat", seat="Seat", back_bar="BackBar",
          shelf="BackBarShelf", canopy="BackBarCanopy", front="BarFront", kick="BarKick", edge="BarEdge",
          under="BarUnderGlow", rail_bar="FootRail", rail_post="FootRailPost", stool="Stool", table="LoungeTable",
-         chair="LoungeChair", pod_wall="PodGlass", mullion="PodMullion",
+         chair="LoungeChair", sofa="LoungeSofa", pod_wall="PodGlass", mullion="PodMullion",
          fascia="PodFascia")
-KIND_ENVELOPE, KIND_POD = "envelope", "pod"
+KIND_ENVELOPE, KIND_POD, KIND_ROOM = "envelope", "pod", "room"
+# A design tower's floor (answers 82, 10, 84): NEEDLE's in its crown's clear-glass room (seoul_towers_crown.needle_room),
+# GUST's in its loft (clear band), SKY GATE's in the frame's pod (seoul_towers_crown.sky_gate_pod)
+DESIGN_KIND = dict(Needle=KIND_ROOM, Gust=KIND_ENVELOPE, SkyGate=KIND_POD)
+DESIGN_BUILT = (KIND_ROOM, KIND_ENVELOPE)   # the design kinds built here; a design pod gets POD_NOTE instead
+POD_NOTE = ("NOTE %s: %s's design pod is not built: its lift hall stands in the crown's body behind the opening's "
+            "glazed far face, which has no door to the deck and pod, and the crown measures the core's offset with "
+            "seoul_towers_lift.lift_layout, which itself reads the offset")
 KEY_CLEAR, KEY_LIFTS, KEY_FLOORS, KEY_ANCHORS = ST.CLEAR_BANDS, LY.KEY_LIFTS, "SkyFloors", "BarAnchors"
 GROUP = TR.GROUP
 ROLE = dict(shell="sky_shell", glazing="sky_glazing", core="sky_core", guard="sky_guard", cove="sky_cove",
@@ -198,9 +238,42 @@ def ray_hit(poly, p, d):
 
 
 # ---------------------------------------------------------------------------------------------------- levels and pod
-def level(ctx, key):
-    j = round((ctx.z(LEVEL_M[key]) - LOBBY_TOP) / FLOOR)
+def level(ctx, key, levels=None):
+    j = round((ctx.z((LEVEL_M if levels is None else levels)[key]) - LOBBY_TOP) / FLOOR)
     return LOBBY_TOP + j * FLOOR, j
+
+
+def crown():
+    """seoul_towers_crown, imported when first asked: it loads this module itself (its BAND_H) as it imports."""
+    import seoul_towers_crown as CR
+    return CR
+
+
+def design_level(ctx, tower):
+    """A design tower's sky floor (z, j): NEEDLE's its crown room's finished floor (needle_room's level, j the floor line
+    nearest it), GUST's the floor line nearest DESIGN_LEVEL_M (as level())."""
+    key = tower["key"]
+    if DESIGN_KIND[key] != KIND_ROOM:
+        return level(ctx, key, DESIGN_LEVEL_M)
+    z = crown().needle_room(ctx, tower)["level"]
+    return z, round((z - LOBBY_TOP) / FLOOR)
+
+
+def is_design(tower):
+    return tower["source"] == TL.DESIGN
+
+
+def sky_towers(towers, stem=None):
+    """The towers built here: the archive towers and the design towers whose kind is in DESIGN_BUILT; given stem, a
+    POD_NOTE line for each design tower left out."""
+    out = []
+    for t in towers:
+        if is_design(t) and DESIGN_KIND[t["key"]] not in DESIGN_BUILT:
+            if stem is not None:
+                print(POD_NOTE % (stem, t["key"]))
+            continue
+        out.append(t)
+    return out
 
 
 def pod_box(ctx, z):
@@ -221,11 +294,23 @@ class Floor:
 
     def __init__(self, ctx, tower):
         self.ctx, self.tower, self.key = ctx, tower, tower["key"]
-        self.z, self.j = level(ctx, self.key)
+        self.design = is_design(tower)
+        if self.design:
+            self.z, self.j = design_level(ctx, tower)
+            self.kind = DESIGN_KIND[self.key]
+            if self.kind not in DESIGN_BUILT:
+                raise ValueError("seoul_towers_sky: %s's design %s floor isn't built here" % (self.key, self.kind))
+        else:
+            self.z, self.j = level(ctx, self.key)
         self.top = self.z + BAND_H
         self.lay = LF.lift_layout(ctx, tower)
-        self.kind = KIND_POD if self.z > tower["top"] else KIND_ENVELOPE
-        if self.kind == KIND_POD:
+        if not self.design:
+            self.kind = KIND_POD if self.z > tower["top"] else KIND_ENVELOPE
+        if self.kind == KIND_ROOM:            # the crown's room: plumb glass, so the ceiling's outline is the floor's
+            self.pod = None
+            self.glass = ccw(inset(ccw(crown().needle_room(ctx, tower)["outline"]), FLOOR_IN))
+            self.ceiling_poly = self.glass
+        elif self.kind == KIND_POD:
             self.pod = pod_box(ctx, self.z)
             b = self.pod
             g = POD_GLASS_IN + GLASS_T / 2
@@ -304,8 +389,8 @@ def floor_pieces(fl):
     """The floor's outline less the lift wall and the shafts (the core from its back to the lift wall's hall face)."""
     L = fl.lay
     x0, y0, x1, y1 = fl.rect(L["ub"], L["uf"], L["vb0"], L["vb1"])
-    env = fl.glass if fl.kind == KIND_ENVELOPE else ccw(_rect_poly((fl.pod["x0"], fl.pod["y0"], fl.pod["x1"],
-                                                                      fl.pod["y1"])))
+    env = fl.glass if fl.kind != KIND_POD else ccw(_rect_poly((fl.pod["x0"], fl.pod["y0"], fl.pod["x1"],
+                                                                  fl.pod["y1"])))
     band = clip(clip(env, (0.0, 1.0), y0), (0.0, -1.0), -y1)
     pieces = [clip(env, (0.0, -1.0), -y0), clip(env, (0.0, 1.0), y1), clip(band, (-1.0, 0.0), -x0),
               clip(band, (1.0, 0.0), x1)]
@@ -313,7 +398,8 @@ def floor_pieces(fl):
 
 
 def shell(rows, fl, kw):
-    """The floor slab, the ceiling, the brass inlay ring round the core."""
+    """The floor slab, the ceiling (the crown's room: an oak board under the crown's roof), the brass inlay ring round
+    the core."""
     for piece in floor_pieces(fl):
         for part in plate(rows, piece, fl.z - SLAB_T, fl.z, finish=FIN_STONE, flags=S, **kw):
             rows.name(part, N["floor"])
@@ -323,6 +409,9 @@ def shell(rows, fl, kw):
                            b["y1"] - b["y0"], SLAB_T, finish=FIN_CONCRETE, flags=S, **kw), N["ceiling"])
         inner = ccw(inset(fl.glass, GLASS_T / 2 + MULLION_D / 2 + SET))
         for part in plate(rows, inner, fl.top - SLAB_T - CEIL_BOARD, fl.top - SLAB_T, finish=FIN_OAK, flags=S, **kw):
+            rows.name(part, N["ceiling"])
+    elif fl.kind == KIND_ROOM:
+        for part in plate(rows, fl.ceiling_poly, _ceiling_z(fl), fl.top - SLAB_T, finish=FIN_OAK, flags=S, **kw):
             rows.name(part, N["ceiling"])
     else:
         for part in plate(rows, fl.ceiling_poly, fl.top - SLAB_T, fl.top, finish=FIN_OAK, flags=S, **kw):
@@ -354,7 +443,7 @@ def guards(rows, fl, kw):
     """The Sky Garden's guard on each run: stone shoe, glass on its centre line, brass top rail."""
     runs = fl.guard_runs()
     z = fl.z
-    closed = fl.kind == KIND_ENVELOPE
+    closed = fl.kind != KIND_POD
     n = len(runs)
     for k, (a, b) in enumerate(runs):
         prev, nxt = runs[k - 1][0], runs[(k + 1) % n][1]
@@ -367,14 +456,16 @@ def guards(rows, fl, kw):
 
 
 def cove_glass(fl):
-    """The glass line the lobby's cove takes (it runs the cove's wall GLASS_T / 2 inside it): the envelope floors' cove
-    stands on the facade glass's inner face less the coplanar set; the pod's on its mullions' inner faces."""
-    wall = fl.ceiling_poly if fl.kind == KIND_ENVELOPE else ccw(inset(fl.glass, GLASS_T / 2 + MULLION_D / 2))
+    """The glass line the lobby's cove takes (it runs the cove's wall GLASS_T / 2 inside it): the envelope floors' and
+    the crown room's cove stands on the glass's inner face less the coplanar set; the pod's on its mullions' inner
+    faces."""
+    wall = fl.ceiling_poly if fl.kind != KIND_POD else ccw(inset(fl.glass, GLASS_T / 2 + MULLION_D / 2))
     return ccw(inset(wall, -GLASS_T / 2))
 
 
 def _ceiling_z(fl):
-    return fl.top - SLAB_T - (CEIL_BOARD if fl.kind == KIND_POD else 0.0)
+    """The ceiling's underside: under the slab, and under the oak board where the roof is the pod's or the crown's."""
+    return fl.top - SLAB_T - (CEIL_BOARD if fl.kind != KIND_ENVELOPE else 0.0)
 
 
 # ---------------------------------------------------------------------------------------------------- the pod
@@ -483,22 +574,22 @@ def bar_half(stools):
     return ((stools - 1) * STOOL_PITCH + 2 * BAR_END) / 2 + BAR_OVERHANG
 
 
-def bar_fit(fl, face, staff):
-    """The most stools (up to BAR_STOOLS) for which the face is deep enough, over the whole counter, for the bar and
-    an aisle behind its stools; 0 when not even MIN_STOOLS fit."""
-    for n in range(BAR_STOOLS, MIN_STOOLS - 1, -1):
+def bar_fit(fl, face, staff, stools=(MIN_STOOLS, BAR_STOOLS)):
+    """The most stools (stools: fewest, most) for which the face is deep enough, over the whole counter, for the bar
+    and an aisle behind its stools; 0 when not even the fewest fit."""
+    for n in range(stools[1], stools[0] - 1, -1):
         h = bar_half(n)
         if min(fl.depth(face, a) for a in (-h, 0.0, h)) >= bar_need(staff) + CLEAR_AISLE:
             return n
     return 0
 
 
-def choose_bar(fl, scopes):
+def choose_bar(fl, scopes, stools=(MIN_STOOLS, BAR_STOOLS)):
     """The bar's face: the non-hall face looking furthest (in bearing) from the telescopes, of those with room for the
-    bar (bar_fit); the staff lane where that face has room for it too; (face, staff, stools)."""
+    bar (bar_fit, stools: fewest, most); the staff lane where that face has room for it too; (face, staff, stools)."""
     best = None
     for face in ("back", "north", "south"):
-        if bar_fit(fl, face, False) == 0:
+        if bar_fit(fl, face, False, stools) == 0:
             continue
         b = _bearing(fl.faces()[face][0])
         gap = min((_angle_gap(b, s["bearing"]) for s in scopes), default=180.0)
@@ -508,8 +599,8 @@ def choose_bar(fl, scopes):
     if best is None:
         raise ValueError("seoul_towers_sky: %s has no core face deep enough for its bar" % fl.key)
     face = best[1]
-    staff = bar_fit(fl, face, True) == bar_fit(fl, face, False)
-    return face, staff, bar_fit(fl, face, staff)
+    staff = bar_fit(fl, face, True, stools) == bar_fit(fl, face, False, stools)
+    return face, staff, bar_fit(fl, face, staff, stools)
 
 
 # ---------------------------------------------------------------------------------------------------- the bar
@@ -627,6 +718,52 @@ def lounge(rows, fl, face, along, d, kw):
     return dict(orderPoint=order, seats=seats)
 
 
+def sofa_frame(fl, face, along, d, radial):
+    """(centre, a, b): a sofa group's centre (d out from the face to its near side), the axis its two sofas face each
+    other along (along the face, or (radial) out from it) and their length axis."""
+    n, c, t, _ = fl.faces()[face]
+    a, b = (n, t) if radial else (t, n)
+    span = 2 * (SOFA_D + SOFA_GAP) + SOFA_TABLE
+    depth = span if radial else SOFA_LEN
+    return _add(_add(c, t, along), n, d + depth / 2), a, b
+
+
+def sofa_foot(fl, face, along, d, radial):
+    o, a, b = sofa_frame(fl, face, along, d, radial)
+    ha, hb = SOFA_TABLE / 2 + SOFA_GAP + SOFA_D, SOFA_LEN / 2
+    return [_add(_add(o, a, sa * ha), b, sb * hb) for sa, sb in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+
+
+def sofa_group(rows, fl, face, along, d, radial, kw):
+    """A lounge sofa group (answer 79; Moonlight's lounge group, two-seat): a low oak table on a stone base and a sofa
+    each side facing it (a walnut base, a linen Seat per sitter at SEAT_Z, a linen back to BACK_TOP_LOUNGE); returns
+    its anchor {orderPoint, seats}."""
+    o, a, b = sofa_frame(fl, face, along, d, radial)
+    z = fl.z
+    body = dict(kw, flags="")
+    rows.name(box_at(rows, o, b, SOFA_TABLE / 2, SOFA_TABLE / 2, z, z + TABLE_H - SEAT_T, finish=FIN_BLACKSTONE,
+                     **body), N["table"])
+    rows.name(box_at(rows, o, b, SOFA_TABLE, SOFA_TABLE, z + TABLE_H - SEAT_T, z + TABLE_H, finish=FIN_OAK, **body),
+              N["table"])
+    seats = []
+    for sgn in (-1, 1):
+        out = (a[0] * sgn, a[1] * sgn)
+        toward = (-out[0], -out[1])
+        p = _add(o, out, SOFA_TABLE / 2 + SOFA_GAP + SOFA_D / 2)
+        rows.name(facing(rows, p, toward, SOFA_LEN, SOFA_D, z, z + SEAT_Z - SEAT_T, finish=FIN_WALNUT, **body),
+                  N["sofa"])
+        for k in range(SOFA_SEATS):
+            sc = _add(_add(p, toward, BACK_T / 2), b, -SOFA_LEN / 2 + (k + 0.5) * SEAT_PITCH)
+            seat = facing(rows, sc, toward, SEAT_PITCH, SOFA_D - BACK_T, z + SEAT_Z - SEAT_T, z + SEAT_Z,
+                          finish=FIN_LINEN, meta=kw["meta"], flags=SEAT, model=kw["model"])
+            rows.name(seat, N["seat"])
+            seats.append(dict(x=sc[0], y=sc[1], z=z + SEAT_Z, yaw=_yaw_facing(toward), part=seat))
+        bc = _add(p, out, (SOFA_D - BACK_T) / 2)
+        rows.name(facing(rows, bc, toward, SOFA_LEN, BACK_T, z + SEAT_Z - SEAT_T, z + BACK_TOP_LOUNGE,
+                         finish=FIN_LINEN, **body), N["sofa"])
+    order = dict(x=o[0], y=o[1], z=z + TABLE_H, yaw=seats[0]["yaw"])
+    return dict(orderPoint=order, seats=seats)
+
 
 def bench_frame(fl, face, along, d, radial):
     """A bench's centre, its length axis and the way its sitters face: along the face facing out (the view), or
@@ -707,20 +844,19 @@ def build_floor(ctx, rows, tower, towers, ids):
         telescope(rows, fl, s, meta("scope", M_DECK))
         names.append(scope_plate(rows, fl, s, meta("plate", M_DECK)))
     layout = Layout(fl, scopes)
-    face, staff, stools = choose_bar(fl, scopes)
+    face, staff, stools = choose_bar(fl, scopes, DESIGN_STOOLS if fl.design else (MIN_STOOLS, BAR_STOOLS))
     anchor, foot = bar(rows, fl, face, staff, stools, meta("bar", M_BAR), meta("stool", M_BAR))
     layout.add(foot, CLEAR_AISLE)
     order_faces = sorted(("back", "north", "south", "hall"), key=lambda f: -fl.depth(f))
     gaps = (CLEAR_AISLE, FLOAT_GAP, CLEAR_AISLE)
-    spot = place(layout, fl, order_faces, lounge_foot, (None,), gaps)
-    if spot is None:
-        raise ValueError("seoul_towers_sky: %s has no room for its lounge group" % fl.key)
-    lounge_anchor = lounge(rows, fl, *spot[:3], meta("lounge", M_LOUNGE))
+    lounge_anchor = (sofas(rows, fl, layout, order_faces, meta) if fl.design
+                     else chairs(rows, fl, layout, order_faces, gaps, meta))
     benches = 0
-    for _ in range(BENCHES):
+    most = DESIGN_BENCHES if fl.design else BENCHES
+    for _ in range(most):
         spot = place(layout, fl, order_faces, bench_foot, (False, True), gaps)
         if spot is None:
-            print("NOTE seoul_towers_sky: %s has room for %d of %d benches" % (fl.key, benches, BENCHES))
+            print("NOTE seoul_towers_sky: %s has room for %d of %d benches" % (fl.key, benches, most))
             break
         bench(rows, fl, *spot, meta("bench", M_DECK))
         benches += 1
@@ -734,6 +870,32 @@ def build_floor(ctx, rows, tower, towers, ids):
     return fl, row, anchors, info
 
 
+def chairs(rows, fl, layout, order_faces, gaps, meta):
+    """An archive floor's lounge: one group of two lounge chairs (lounge()); its anchor."""
+    spot = place(layout, fl, order_faces, lounge_foot, (None,), gaps)
+    if spot is None:
+        raise ValueError("seoul_towers_sky: %s has no room for its lounge group" % fl.key)
+    return lounge(rows, fl, *spot[:3], meta("lounge", M_LOUNGE))
+
+
+def sofas(rows, fl, layout, order_faces, meta):
+    """A design floor's lounge (answer 79): up to SOFA_GROUPS' most sofa groups, an aisle (CLEAR_AISLE) off the core,
+    the guards and each other, so each floats with room to pass behind; at least SOFA_GROUPS' fewest, else it raises.
+    One anchor for the lounge: every group's seats, its order point on the first group's table."""
+    groups = []
+    for _ in range(SOFA_GROUPS[1]):
+        spot = place(layout, fl, order_faces, sofa_foot, (False, True), (CLEAR_AISLE, CLEAR_AISLE, CLEAR_AISLE))
+        if spot is None:
+            break
+        groups.append(sofa_group(rows, fl, *spot, meta("lounge", M_LOUNGE)))
+    if len(groups) < SOFA_GROUPS[0]:
+        raise ValueError("seoul_towers_sky: %s has room for %d sofa groups, short of %d" % (fl.key, len(groups),
+                                                                                           SOFA_GROUPS[0]))
+    if len(groups) < SOFA_GROUPS[1]:
+        print("NOTE seoul_towers_sky: %s has room for %d of %d sofa groups" % (fl.key, len(groups), SOFA_GROUPS[1]))
+    return dict(orderPoint=groups[0]["orderPoint"], seats=[s for g in groups for s in g["seats"]])
+
+
 def _seat(s):
     return dict(x=s["x"], y=s["y"], z=s["z"], yaw=s["yaw"])
 
@@ -741,7 +903,7 @@ def _seat(s):
 def add(ctx, rows, towers):
     ids = TR.HouseIds()
     bands, lifts, floors, anchors = {}, {}, [], {}
-    for tower in towers:
+    for tower in sky_towers(towers, MODULE):   # every tower stays in view (build_floor's towers)
         fl, row, anchor, info = build_floor(ctx, rows, tower, towers, ids)
         bands[tower["key"]] = [dict(z0=fl.z, z1=fl.top)] if fl.kind == KIND_ENVELOPE else []
         lifts[tower["key"]] = {M_SKY: row}
