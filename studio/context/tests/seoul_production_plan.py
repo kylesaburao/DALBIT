@@ -19,6 +19,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import seoul_production as sp  # noqa: E402
+import seoul_production_fixtures as fixtures  # noqa: E402
 import seoul_production_rig as rig  # noqa: E402
 import seoul_production_strips as strips  # noqa: E402
 import seoul_rows as sr  # noqa: E402
@@ -206,8 +207,11 @@ def test_entrances():
 
 
 def test_client(data):
-    for key in ("Names", "Fixtures", "Zones", "HeadLimits", "HeadRest", "SoundPoints", "Spots", "ArchDomains"):
+    for key in ("Names", "Fixtures", "Zones", "HeadLimits", "HeadRest", "SoundPoints", "Spots", "ArchDomains",
+                "LaserBeams"):
         expect(key in data, "client has " + key)
+    expect(data.get("LaserBeams") == fixtures.LASER["BEAMS"],
+           "client LaserBeams is the laser fan's beam count, got %r" % (data.get("LaserBeams"),))
     row_keys = {"Id", "Family", "Group", "Sector", "Station", "Pylon", "Position", "Yaw", "Tilt", "Azimuth", "Mount",
                 "BindingKey", "Zone"}
     expect(all(set(r) == row_keys for r in data["Fixtures"]), "client fixture rows share the contract's keys")
