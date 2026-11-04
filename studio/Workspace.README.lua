@@ -6707,4 +6707,132 @@ Spots          Counters (10, in plan azimuth order: Station, Stand) and
 Values         Plan studs from the archive through s1's ctx (answer 39's
                transform); finishes Kit.Palette keys and
                K:SeoulTowers.TowerWhite only.
+
+33.4 TOWERS (s4)
+----------------
+바늘 NEEDLE (A), 바람 GUST (B) and 하늘문 SKY GATE (C), iteration 2: the
+archive's bearings and heights in the reference image's shapes
+(docs/detail-notes/seoul/towers-v2-reference.png; brief 42 answers 69 to
+113). Iteration 1, the archive's lofts, is on seoul.
+Status         Trial 3 (s4-v2t3: shells, lit lines, crowns, the pad swap) is
+               the place candidate; the joint lobby and foot ring (s4-lobby)
+               and NEEDLE's and GUST's sky floors (s4-sky) integrate on
+               s4-v2int.
+In progress    On s4 branches: answer 112's slide, the terraces, SKY GATE's
+               pod and the steel collar plates.
+Towers         Each about twice the archive's width (WIDTH_SCALE), with the
+               archive's height:
+                 Needle   A, 1,000 m. Near-round, 24 sides, a bullet taper
+                          (foot x (1 - 0.55 (z / 800 m)^1.6)) to the 800 m
+                          sky floor, then a glass point of 5 stepped tiers
+                          (each 0.8 the one below) and the mast.
+                 Gust     B, 900 m. A chamfered box 1.3 times longer than
+                          wide (chamfers 15% of the half side) on the
+                          archive's taper, turning a quarter turn
+                          anticlockwise seen from above round a straight
+                          core; a flat top stepped side by side, the outer
+                          half (away from NEEDLE) about 3% of the height
+                          taller.
+                 SkyGate  C, 800 m. A curved slab, 306 studs at the foot,
+                          about 190 at the waist (two thirds up) and the
+                          crown, its stadium face hollowed like a sail; an
+                          open frame crown, its opening from 700 m to a beam
+                          at about 785 m under a roof slanting to 800 m, a
+                          planted ledge at each mouth.
+Placement      Each tower stands on its pad's archive bearing, moved in until
+               its base meets the drum's outer wall: NEEDLE behind the
+               stadium on the axis, GUST north of the axis and SKY GATE south
+               (answer 109's swap: seoul_towers_loft.PADS stands GUST on
+               tower C's bearing and SKY GATE on B's). Answer 112: both slide
+               about 8 studs (at least 7.7) round the drum away from the
+               boulevard, still mirror images and against the drum, so
+               Hanmadang-gil's T fits between the Bamboo Prism and SKY GATE;
+               the front gap between them widens slightly.
+               seoul_towers_loft.design_centre places each tower; the
+               footprints and joints derive from it.
+Joint          A shared lobby with the concourse: an opening through the
+               drum's wall on the tower's bearing, from exit to exit (the two
+               stadium exits beside each tower open into its lobby). The
+               rig's two megacolumns rise through the lobby, framing the way
+               in; its trusses leave the drum-side face at about 120 studs.
+               Answer 113: the lit end runs framing the opening start where
+               the foot ring's glass meets the opening's end line; s2's foot
+               band (plinth, glow, lip) stops short of them; on NEEDLE and
+               SKY GATE the clerestory starts where the ring glass ends; the
+               concourse slab is cut inside the opening (the plan core's
+               owner), so the lobby's floor is the only floor there.
+Lobby          Model Lobby in each tower's Persistent model: the stone floor
+               at s2's slab from the foot ring to s2's seam, the oak ceiling,
+               the ring's glass, the neck under s2's opening head with its
+               glass end walls and the clerestory, the core and its
+               LiftLobby (the Lobby lift row, L), the bilingual name, the
+               reception desk, floating seating groups, trees and the
+               stadium sign's pylon; the street entrance and its canopy on
+               the side away from the drum. Arrivals reserves s5's podium
+               stair and service lift (answer 100, a slot through the raft).
+Foot ring      Round each base up to LOBBY_TOP (the house lobby's double
+               height): s2's Stainless fins at s2's pitch, a BlackStone
+               plinth, a warm Glow strip and a stone lip. Its roof, at
+               TERRACE_Z, is the terrace's floor.
+Terrace        In progress (answers 96 to 107): a walkable planted horseshoe
+               24 studs out that skips the drum side, behind a waist-high
+               glass rail with a planter strip, closed at each end by a glass
+               screen behind the drum's fins; an open stair from the lobby
+               through a glass door, and the lift stop 3층 테라스 TERRACE
+               (storey 3, Kit.Lifts.TowerFloors.Terrace). The Terraces table
+               holds its plan.
+Sky floors     NEEDLE: the crown's clear-glass room at 800 m (its glass band
+               reads as the lit ring), storey 200. GUST: 850 m, in a clear
+               band of the facade, storey 213. Each has a bar of 6 to 8
+               stools, sofa groups off the glass, telescopes with plates
+               naming the towers they look at, and benches; every sitting
+               place is a Seat. The stop reads <storey>층 전망대 SKY DECK
+               (Kit.Lifts.TowerFloors.SkyFloor). SKY GATE, in progress: the
+               glass pod on the frame's deck at 700 m, storey 175.
+Show runs      17 runs. Each is one model under its tower's model, named by
+               its run id house.<Tower>.<role>.NNN, tagged ShowFixture
+               (VenueNames.Tag.Fixture) with ShowVenue hanmadang and ShowRun
+               its id; each part is a flat Tower white band
+               (K:SeoulTowers.TowerWhite) carrying ShowDomain and ShowSample.
+               SeoulPlan.Towers.Show ({Venue, Runs}) lists them and
+               ArchDomains holds their domains (radius 1). Steadily lit until
+               the stadium's show drives them.
+                 Needle   ribbon.001-004: two bands winding each way, a node
+                          plate at each crossing, the V at the sky deck
+                 Gust     corner_line.001-004 on the twisting chamfers;
+                          diagonal_line.001-004, one per face, winding with
+                          the twist; outline.001 (ring) round the stepped top
+                 SkyGate  frame_edge.001 and .002 (rings) round the
+                          boulevard and stadium mouths; curve_line.001 (the
+                          post's line), .002 (the far face's foot)
+Steady         Outside the show: the foot ring's warm Glow strip, SKY GATE's
+               warm P:Glow ribs under the frame's beam, NEEDLE's MastGlow tip
+               (the house mast lamp, kept on by CityLights) and the lit
+               floors, about a quarter, switched by CityLights.
+Contracts      seoul_towers.footprints(ctx, sources) and reach(ctx, sources),
+               for s1: each tower's concave footprint (base, raft, foot ring)
+               cut along the drum's outer line, and its reach.
+               seoul_towers_joint.joint(ctx, name), for s2 and s3: key, name,
+               centre, face, opening (halfDeg, edges, width), seam, crescent,
+               gaps, ring (outline, topZ), terrace (z, ends), arch_spring.
+               s3's seoul_show_runs.TOWER_RUNS: every tower run by role,
+               topology and count.
+Files          studio/context: seoul_towers.py (the section, footprints,
+               reach, merge_module) with seoul_towers_values, _loft (shapes,
+               DESIGN_SPECS, SOURCE, PADS, design_centre), _drum_line,
+               _joint, _frame, _frame_levels, _facade, _lines (the Runs API),
+               _crown, _crown_band, _crown_gate, _crown_checks, _lift, _lobby,
+               _lobby_checks, _sky, _sky_view, _sky_checks, _gallery, _heads,
+               _rows and _layout (.py); the v2 lobby's
+               seoul_towers_lobby_design, _plan and _checks (.py). Generated:
+               SeoulPlanTowers (pages SeoulPlanTowers1 and 2). Constructors:
+               SeoulTowers.luau (reads SeoulPlan.Towers, marks the runs
+               through SeoulShow) and SeoulTowersFacade.luau (the facade rows
+               from the compact Facade table). Tests:
+               studio/context/tests/seoul_towers_*.
+Values         Finishes Kit.Palette, Context.Finish and Kit.SeoulTowers.Finish
+               (TowerWhite, LiftDoor). Storeys by answer 67's 4 m rule.
+Locks          Structural, locked: shells, slabs, glass, guards, frames,
+               crowns, lit run members. Unlocked: lift leaves, furniture,
+               telescopes, plates, lights (DECISIONS, brief 42).
 ]==]
