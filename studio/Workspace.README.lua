@@ -6764,18 +6764,20 @@ Exports        For peers, beside the rows: Heads (where a stair or shaft of
                GoodsLiftPlaza, TruckRamp). PlateOpenings, from
                plate_openings(ctx) (reads no section table, so district_plan
                calls it first): each head outside s1's plate cut that isn't
-               s4's, as a rect; TruckRamp adds head {x, y}, the ramp's top end
-               on its axis, and the Yard service stair its door's face.
+               s4's, as a rect; on these records TruckRamp adds head {x, y},
+               the ramp's top end on its axis, and the Yard service stair its
+               door's face (the Below table keeps each rect and name).
                RaftSlots, from seoul_below.raft_slots(ctx) (no section table
                needed): per tower its slot (the head rects grown by Below's
                wall), z0 Below's L1 slab underside, z1 the lobby floor's top;
                the Towers section cuts the raft from it. LiftFields: one
                Kit.Lifts.Towers record a lift (seoul_below_lifts.lift_fields;
-               group Below, floors <id>_<KEY>). StaffSpots: one a level (the
-               stage pit, the dock, L2). Lowest: the deepest underside, which
-               seoul_plan's fall limit check reads. Also Levels, Pit, Hub,
-               Rooms, Corridors, Galleries, Stairs, Lifts, Risers, Dock,
-               Structure, Drainage, Zones, PartEstimate and Choices.
+               group Below, floors <id>_<KEY>). StaffSpots: the stage pit
+               and the dock at L1, the Hub at L2. Lowest: the deepest
+               underside, which seoul_plan's fall limit check reads. Also
+               Levels, Pit, Hub, Rooms, Corridors, Galleries, Stairs, Lifts,
+               Risers, Dock, Structure, Drainage, Zones, PartEstimate and
+               Choices.
 Checks         seoul_plan.py prints them (--check writes nothing). The
                layout's: its notes (a placement that found no place is a
                FAIL), clear heights, corridor widths by class, stairs, the
