@@ -3,15 +3,17 @@
 plan +x), polygons (lists of plan points), their overlaps, cuts and distances, and a grid index of rects. Pure Python 3,
 stdlib only; no design values but MIN_PIECE.
 
-Polygons: in_poly, dist_pt_poly, dist_poly_poly, band_xrange, band_yrange, edge_hit, clip_half (a convex window) and
-strip_reach take any simple polygon, convex or concave (a tower's footprint clipped to the drum's line is concave);
-overlap, clip, carve, cut_round and clip_fit take convex ones only (SAT): split a concave one with convex_parts first.
+Polygons: in_poly, dist_pt_poly, dist_poly_poly, band_xrange, band_overlap_xrange, band_yrange, edge_hit, clip_half
+(a convex window) and strip_reach take any simple polygon, convex or concave (a tower's footprint clipped to the drum's
+line is concave); overlap, clip, carve, cut_round and clip_fit take convex ones only (SAT): split a concave one with
+convex_parts first.
 
     convex_parts(poly), is_simple(poly), is_convex(poly)
     rect_pts(r), ccw(pts), convex_hull(pts), edges(poly), overlap(a, b, grow), in_poly(p, poly), box_poly(box),
     grow_box(box, g), poly_center(poly) (the vertex mean), poly_centroid(polys) (the area centroid),
     dist_pt_rect(p, r), dist_pt_poly(p, poly), dist_poly_poly(a, b),
-    band_xrange(poly, y0, y1), band_yrange(poly, x0, x1), edge_hit(poly, x, upper), frange(a, b, step),
+    band_xrange(poly, y0, y1), band_overlap_xrange(poly, y0, y1) (None where poly only touches the band),
+    band_yrange(poly, x0, x1), edge_hit(poly, x, upper), frange(a, b, step),
     free_spans(a, b, cuts), clip_half(poly, n, c), strip_reach(poly, origin, u, half)
     lower_spans(poly, segments, gap): the x-spans of the segments along poly's lower side, merged
     nearest_in(spans, x, inset): x moved into the nearest span, shrunk by inset (or None)
@@ -26,6 +28,7 @@ overlap, clip, carve, cut_round and clip_fit take convex ones only (SAT): split 
 import math
 
 MIN_PIECE = 1.0   # a cut piece narrower than this is left out (the site's overlays cover such cuts)
+BAND_EPS = 1e-6   # how near a band's edge a vertex counts as on it, and the least height a band overlap has
 
 
 def rect_pts(r):
@@ -416,18 +419,28 @@ def convex_parts(poly):
 
 
 def band_xrange(poly, y0, y1):
-    """The x extent of a convex polygon within the band y0..y1, or None."""
+    """The x extent of a convex polygon within the band y0..y1, or None. The band's edges count: a vertex on one, or a
+    side lying along one, is within it."""
     xs = []
     pts = list(poly)
-    e = 1e-6
+    e = BAND_EPS
     for i in range(len(pts)):
         a, b = pts[i - 1], pts[i]
-        if y0 + e < b[1] < y1 - e:
+        if y0 - e <= b[1] <= y1 + e:
             xs.append(b[0])
         for y in (y0, y1):
             if (a[1] - y) * (b[1] - y) < 0 and y0 - e < y < y1 + e:
                 xs.append(a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0]))
     return (min(xs), max(xs)) if xs else None
+
+
+def band_overlap_xrange(poly, y0, y1):
+    """band_xrange where the polygon overlaps the band y0..y1 with some height, else None: a polygon that only touches
+    the band (a vertex or a side on one of its edges) does not overlap it."""
+    ys = [p[1] for p in poly]
+    if min(max(ys), y1) - max(min(ys), y0) <= BAND_EPS:
+        return None
+    return band_xrange(poly, y0, y1)
 
 
 def band_yrange(poly, x0, x1):
