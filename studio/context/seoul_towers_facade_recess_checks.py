@@ -151,7 +151,7 @@ def check_roof_head(tower, p, band):
     short, met, tops = [], set(), []
     for m in p["members"]:
         for e in band:
-            if not RC.band_meets(m["rect"], m["z0"], m["z1"], e):
+            if not RC.band_meets(m["near"], m["z0"], m["z1"], e):
                 continue
             z = e[2] + gap
             tops.append(e[2])
