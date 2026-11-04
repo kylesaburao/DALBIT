@@ -45,6 +45,7 @@ local RaveBuses = require("../client/RaveBuses")
 local VenueShow = require("../client/VenueShow")
 local VenueShows = require("../client/VenueShows")
 local VenueStep = require("../client/VenueStep")
+local VenueBeams = require("../client/VenueBeams")
 local ShowTypes = require("../client/Show/ShowTypes")
 local Scope = require("../../services/ReplicatedStorage/DalbitShared/Scope")
 
@@ -2118,6 +2119,7 @@ local function world(opts)
 		VenueShow = VenueShow,
 		VenueShows = VenueShows,
 		VenueStep = VenueStep,
+		VenueBeams = VenueBeams,
 	} do
 		local ms = new("ModuleScript", name, club)
 		data[ms].module = m

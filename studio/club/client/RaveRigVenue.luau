@@ -5,9 +5,11 @@
 --   RaveRigVenue.start(deps) -> Handle?
 --     deps.venueId, deps.venue: the rig's venue id and its Kit.ShowVenues entry; deps.bus: its venue's bus (the heads'
 --     BASELINE reads the levels the rig puts there); deps.module: the instance whose children are the venue's
---     modules (ReplicatedStorage.DalbitClub); deps.warn: Roblox's warn. The session's values:
+--     modules (ReplicatedStorage.DalbitClub); deps.beams: the venue's beam limits (VenueBeams.of its entry);
+--     deps.warn: Roblox's warn. The session's values:
 --       - manifest: the venue's Manifest builder module (deps.module's child named venue.Manifest, typed as
---         EclipseManifest's) over its plan, the house Plan (venues.md: a venue Plan joins with its own module);
+--         EclipseManifest's) over its plan, the house Plan (venues.md: a venue Plan joins with its own module), its
+--         heads' tilt cap the venue's (VenueBeams.manifest: deps.beams' headTiltMax, else the builder's);
 --       - room: the venue's Room builder module (deps.module's child named venue.Room, typed as EclipseRoom's) over
 --         the same plan (VenueTrack.RoomVenue); nil, warned once, when the module isn't there or when the venue names
 --         none while a Show.Families switch is on:
@@ -16,7 +18,8 @@
 --         (the heads' cue list, RaveRigCones');
 --       - hardTracks: Kit.Sound.Party[venue.Lists.Hard] (none, warned, when the venue has no such list);
 --       - the heads' BASELINE light: RaveShow.baselineSource over the bus's head levels;
---       - kit: Kit (ECLIPSE's Show is Kit.ClubLife.Show), tracks: Show/TrackData, less the one track key
+--       - kit: the venue's Kit view, VenueBeams.kit of Kit (ECLIPSE's Show is Kit.ClubLife.Show; the heads' Throw
+--         deps.beams' headRange where the venue sets one), tracks: Show/TrackData, less the one track key
 --         Workspace's EclipseShowNames.Attr.NoData names (read once here, EclipseShow.withhold, its line warned), so a
 --         Play check runs that key as a listed track with no data.
 --     Then every logged track compiles ahead of the frames (session.prepare under the handle's comfort), one a frame,
@@ -26,6 +29,7 @@
 --   handle.session    the venue's VenueShow session
 --   handle.stepper    its VenueStep, over handle.comfort (the rig writes reduceMotion and flashMaxRate each frame)
 --   handle.manifest   the heads' manifest the session compiles
+--   handle.kit        the venue's Kit view the session reads (the heads' renderer, RaveRigCones, reads the same)
 --   handle.tracks     the logged analyses the session, its stepper and the heads' renderer read (deps' tracks above)
 --   handle.room       the room values the session compiles (nil: none; the rig session then keeps RoomLights)
 --   handle.stop()     the warm-up stops (between tracks)
@@ -38,6 +42,7 @@ local EclipseShowNames = require("./EclipseShowNames")
 local RaveShow = require("./RaveShow")
 local ShowTypes = require("./Show/ShowTypes")
 local TrackData = require("./Show/TrackData")
+local VenueBeams = require("./VenueBeams")
 local VenueShow = require("./VenueShow")
 local VenueStep = require("./VenueStep")
 local VenueTrack = require("./VenueTrack")
@@ -62,12 +67,14 @@ export type Deps = {
 	venue: Venue,
 	bus: ClubRave.Bus,
 	module: Instance,
+	beams: VenueBeams.Beams,
 	warn: (message: string) -> (),
 }
 export type Handle = {
 	session: VenueShow.Session,
 	stepper: VenueStep.Stepper,
 	manifest: ShowTypes.Manifest,
+	kit: EclipseShow.KitInput,
 	tracks: { [string]: TrackAnalysis },
 	room: VenueTrack.RoomVenue?,
 	comfort: ShowTypes.ComfortPolicy,
@@ -152,7 +159,8 @@ function RaveRigVenue.start(deps: Deps): Handle?
 		return nil
 	end
 	local plan: VenuePlan = Plan
-	local manifest = builder.build(plan, Kit)
+	local manifest = VenueBeams.manifest(builder.build(plan, Kit), deps.beams, warnOnce)
+	local kit = VenueBeams.kit(Kit, deps.beams)
 	local bus = deps.bus
 	local source = RaveShow.baselineSource(manifest, function(n: number): (number?, boolean)
 		return bus.heads[n], bus.headWhite[n] == true
@@ -170,7 +178,7 @@ function RaveRigVenue.start(deps: Deps): Handle?
 	local session = VenueShow.new({
 		venueId = deps.venueId,
 		show = venue.Show,
-		kit = Kit,
+		kit = kit,
 		manifest = manifest,
 		hardTracks = hardOf(venue, warnOnce),
 		tracks = tracks,
@@ -185,6 +193,7 @@ function RaveRigVenue.start(deps: Deps): Handle?
 		session = session,
 		stepper = VenueStep.new(session, tracks, comfort),
 		manifest = manifest,
+		kit = kit,
 		tracks = tracks,
 		room = room,
 		comfort = comfort,
