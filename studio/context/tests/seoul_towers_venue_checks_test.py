@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""The towers against the venue (studio/context/seoul_towers_venue_checks.py) on a small made-up site: three square
+towers under their TOWERS keys, a raft each, and rig envelopes placed to pass or fail each check. The geometry helpers
+(depth_into, reach_into, crossings with a crossing through a vertex counted once, heights, tower_of); (a) the raft
+exemption (RAFT_HOSTS: a footing in the raft and a column's foot in it pass, a column envelope reaching above the raft's
+top into another row fails); (b) a RIG_INSIDE column inside the glass's inner face passes and one crossing it fails; for
+NEEDLE and SKY GATE (RIG_FRONT) a column and a beam in front of the glass pass, one crossing it is a NOTE while its flag
+is set (NEEDLE_GLASS_RECESS_PENDING for NEEDLE's, SKY_GATE_GLASS_RECESS_PENDING for SKY GATE's) and a FAIL once it is
+cleared, a row in a front column's envelope above the lobby band fails, a column foot wholly below the band is an INFO
+line, a DROPPED_BEAMS envelope (answer 137) is skipped with one NOTE; (c) a truss ending outside its tower passes, one
+reaching in is a NOTE while RIG_TRUSSES_PENDING is set (in (c) and for a row in its envelope in (a)) and a FAIL once it
+is cleared, its centre line's crossings counted; the venue lines come from s3's venue_checks; and s3's run contract
+gives SKY GATE two frame edge rings (answer 110: this FAILs on a branch still holding the older seoul_show_runs, until
+the seoul merge). Run from the repo root:
+    python3 studio/context/tests/seoul_towers_venue_checks_test.py
+Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
+"""
+import runpy
+import sys
+from pathlib import Path
+
+CONTEXT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(CONTEXT))
+import seoul_production_rig as PR  # noqa: E402
+import seoul_rows as SR  # noqa: E402
+import seoul_towers as ST  # noqa: E402
+import seoul_towers_venue_checks as TV  # noqa: E402
+
+HALF = 50.0            # a made-up tower's half side
+TOP = 500.0            # its loft's top
+RAFT_TOP = -2.0        # the made-up ground slab's bottom: the rafts' top
+RAFT_H = 30.0
+GLASS = TV.GLASS_IN    # the glass's outer face, in from the outline
+SKY_GATE_EDGE, SKY_GATE_EDGES = "frame_edge", 2   # answer 110: SKY GATE's two frame edges, both rings
+FAILS = []
+
+
+def check(ok, msg):
+    print(("PASS " if ok else "FAIL ") + msg)
+    if not ok:
+        FAILS.append(msg)
+
+
+class Ctx:
+    """The ctx the checks read: z(m) and the ground slab's bottom (seoul_towers.foundation_top)."""
+    constants = {"ground_slab_bottom": RAFT_TOP}
+
+    def z(self, m):
+        return m
+
+
+def keys():
+    return {key: (key, fid) for key, _, _, _, _, fid, _, _ in ST.TOWERS}
+
+
+def square(cx, cy, h):
+    return [(cx - h, cy - h), (cx + h, cy - h), (cx + h, cy + h), (cx - h, cy + h)]
+
+
+CENTRES = {TV.NEEDLE: (0.0, 0.0), TV.GUST: (1000.0, 0.0), TV.SKY_GATE: (0.0, 1000.0)}
+
+
+def towers():
+    return [dict(key=k, rings=[(0.0, square(*c, HALF)), (TOP, square(*c, HALF))]) for k, c in CENTRES.items()]
+
+
+def env(eid, role, cx, cy, z0, z1, sx, sy=None, yaw=0.0):
+    sy = sx if sy is None else sy
+    return {"Id": eid, "Role": role, "C": (cx, cy, (z0 + z1) / 2), "S": (sx, sy, z1 - z0), "Yaw": yaw}
+
+
+def tables(extra_rows=()):
+    """The rafts (one per tower, its foundation id's meta) and extra boxes (cx, cy, z0, z1, size)."""
+    rows = SR.RowWriter()
+    model = rows.model("Site", 0, SR.STREAM_PERSISTENT)
+    for key, (cx, cy) in CENTRES.items():
+        m = rows.meta(keys()[key][1], ST.GROUP, "raft", key)
+        rows.box(cx, cy, RAFT_TOP - RAFT_H / 2, 2 * HALF + 40, 2 * HALF + 40, RAFT_H, finish=ST.FIN_CONCRETE, meta=m,
+                 model=model)
+    m = rows.meta("house.test.block.001", ST.GROUP, "block", "Test")
+    for cx, cy, z0, z1, size in extra_rows:
+        rows.box(cx, cy, (z0 + z1) / 2, size, size, z1 - z0, finish=ST.FIN_CONCRETE, meta=m, model=model)
+    return rows.tables()
+
+
+def lines(envelopes, extra_rows=(), **flags):
+    """rig_lines on the made-up site, with the module's pending flags set as flags gives for this call only."""
+    saved = {name: getattr(TV, name) for name in flags}
+    for name, value in flags.items():
+        setattr(TV, name, value)
+    try:
+        return TV.rig_lines(Ctx(), tables(extra_rows), towers(), envelopes)
+    finally:
+        for name, value in saved.items():
+            setattr(TV, name, value)
+
+
+def by(out, eid, start):
+    return [(ok, msg) for ok, msg in out if eid in msg and msg.startswith(start)]
+
+
+# ---------------------------------------------------------------------------------------------------- geometry
+def test_geometry():
+    sq = square(0, 0, 10)
+    check(abs(TV.depth_into(sq, (0, 0)) - 10) < 1e-9 and abs(TV.depth_into(sq, (13, 0)) + 3) < 1e-9,
+          "depth_into: 10 at a square's centre, -3 three outside an edge")
+    check(abs(TV.reach_into([(20, 0), (8, 0)], sq) - 2) < 1e-9, "reach_into: the deepest point's depth")
+    one = TV.crossings((0, 0), (20, 0), sq)
+    two = TV.crossings((-20, 1), (20, 1), sq)
+    check(len(one) == 1 and abs(one[0][0] - 10) < 1e-9 and len(two) == 2, "crossings: once out of a square, twice "
+                                                                         "through it")
+    diamond = [(10, 0), (0, 10), (-10, 0), (0, -10)]
+    check(len(TV.crossings((0, 0), (20, 0), diamond)) == 1, "crossings: out through a vertex counts once")
+    check(TV.heights(40, 100, [0, 50, 120], 25) == [40, 50, 65, 90, 100], "heights: the ends, rings between, steps")
+    check(TV.tower_of((1000, 70), towers())["key"] == TV.GUST, "tower_of: the nearest base ring")
+
+
+# ---------------------------------------------------------------------------------------------------- (a) rows
+def test_rows():
+    footing = env("footing.001", PR.ENVELOPE_FOOTING, 30, 0, -30, -5, 20)
+    column = env("column.001", PR.ENVELOPE_COLUMN, 1000, 30, -5, 120, 10)
+    out = lines([footing, column])
+    check(all(ok for ok, _ in by(out, "footing.001", "(a)")), "(a) a footing in the raft passes (RAFT_HOSTS)")
+    check(all(ok for ok, _ in by(out, "column.001", "(a)")), "(a) a column's foot in the raft passes (RAFT_HOSTS)")
+    out = lines([column], extra_rows=[(1000, 30, 60, 70, 4)])
+    check([ok for ok, _ in by(out, "column.001", "(a)")] == [False], "(a) a row in a column's envelope fails")
+
+
+# ---------------------------------------------------------------------------------------------------- (b) columns
+def test_inside():
+    gx = CENTRES[TV.GUST][0]
+    inner = HALF - TV.GLASS_INNER
+    ok_col = env("column.002", PR.ENVELOPE_COLUMN, gx + inner - 6, 0, -5, 120, 10)
+    bad_col = env("column.003", PR.ENVELOPE_COLUMN, gx + inner - 4, 0, -5, 120, 10)
+    out = lines([ok_col, bad_col])
+    check([ok for ok, _ in by(out, "(b) column.002", "(b)")] == [True], "(b) GUST: a column inside the glass passes")
+    check([ok for ok, _ in by(out, "(b) column.003", "(b)")] == [False], "(b) GUST: a column crossing the glass "
+                                                                         "fails")
+
+
+def test_front():
+    sx, sy = CENTRES[TV.SKY_GATE]
+    clear = env("column.004", PR.ENVELOPE_COLUMN, sx + HALF + 8, sy, -5, 120, 10)
+    beam = env("beam.001", PR.ENVELOPE_BEAM, sx + HALF + 8, sy, 110, 120, 30, 4, 90.0)
+    foot = env("column.004", PR.ENVELOPE_COLUMN_FOOT, sx + HALF + 8, sy, 0, 5, 14)
+    out = lines([clear, beam, foot])
+    check(all(ok for ok, _ in by(out, "(b) column.004 (column,", "(b)")) and len(by(out, "column.004 (column,", "(b)"))
+          == 2, "(b) SKY GATE: a column in front of the glass passes")
+    check([ok for ok, _ in by(out, "(b) beam.001", "(b)")] == [True, True], "(b) SKY GATE: a beam in front of the "
+                                                                             "glass passes")
+    check(len(by(out, "column.004 (column_foot", "INFO (b)")) == 1, "(b) a column foot below the band is INFO")
+    out = lines([clear], extra_rows=[(sx + HALF + 8, sy, 60, 70, 4), (sx + HALF + 8, sy, 10, 20, 4)])
+    check([ok for ok, _ in by(out, "(b) column.004", "(b)")] == [False, True], "(b) SKY GATE: a row in a front "
+                                                                               "column's envelope above the band fails")
+
+
+def front_pending(key, column_flag, beam_flag):
+    """A column and a beam crossing a RIG_FRONT tower's glass: NOTEs while their flags are set, FAILs once cleared."""
+    cx, cy = CENTRES[key]
+    cross = env("column.006", PR.ENVELOPE_COLUMN, cx + HALF - GLASS, cy, -5, 120, 10)
+    beam = env("beam.002", PR.ENVELOPE_BEAM, cx + HALF - GLASS, cy, 110, 120, 30, 4, 90.0)
+    flags = {column_flag: True, beam_flag: True}
+    out = lines([cross, beam], **flags)
+    check(len(by(out, "column.006", "NOTE (b)")) == 1 and len(by(out, "beam.002", "NOTE (b)")) == 1
+          and all(ok for ok, _ in out), f"(b) {key}: a crossing column and beam are NOTEs while {flags} are set")
+    for cleared, other in ((column_flag, beam_flag), (beam_flag, column_flag)):
+        out = lines([cross, beam], **{other: True, cleared: False})
+        column_fails = [ok for ok, _ in by(out, "(b) column.006", "(b)")] == [True, False]
+        beam_fails = [ok for ok, _ in by(out, "(b) beam.002", "(b)")] == [True, False]
+        column_note = len(by(out, "column.006", "NOTE (b)")) == 1
+        beam_note = len(by(out, "beam.002", "NOTE (b)")) == 1
+        want_column = column_fails if column_flag == cleared else column_note
+        want_beam = beam_fails if beam_flag == cleared else beam_note
+        check(want_column and want_beam, f"(b) {key}: what {cleared} covers fails once it is cleared, the rest stays a "
+                                         f"NOTE")
+
+
+def test_pending():
+    front_pending(TV.NEEDLE, "NEEDLE_GLASS_RECESS_PENDING", "NEEDLE_GLASS_RECESS_PENDING")
+
+
+def test_dropped():
+    nx, ny = CENTRES[TV.NEEDLE]
+    gone = sorted(TV.DROPPED_BEAMS)[0]
+    out = lines([env(gone, PR.ENVELOPE_BEAM, nx + HALF - GLASS, ny, 110, 120, 30, 4, 90.0)],
+                NEEDLE_GLASS_RECESS_PENDING=False)
+    note = [msg for ok, msg in out if msg.startswith("NOTE answer 137") and gone in msg]
+    check(len(note) == 1 and all(ok for ok, _ in out) and len(out) == 1, "DROPPED_BEAMS: a dropped beam is skipped "
+                                                                         "with one NOTE")
+    front_pending(TV.SKY_GATE, "SKY_GATE_GLASS_RECESS_PENDING", "SKY_GATE_GLASS_RECESS_PENDING")
+
+
+# ---------------------------------------------------------------------------------------------------- (c) trusses
+def test_trusses():
+    gx, gy = CENTRES[TV.GUST]
+    shoe = env("truss.001", PR.ENVELOPE_TRUSS, gx - HALF - 52, gy, 110, 130, 100, 4)
+    out = lines([shoe])
+    check([ok for ok, _ in by(out, "truss.001", "(c)")] == [True], "(c) a truss ending at its shoe outside passes")
+    into = env("truss.002", PR.ENVELOPE_TRUSS, gx - HALF - 40, gy, 110, 130, 100, 4)
+    out = lines([into], extra_rows=[(gx - HALF - 20, gy, 115, 125, 2)], RIG_TRUSSES_PENDING=True)
+    note = by(out, "truss.002", "NOTE (c)")
+    check(len(note) == 1 and "crosses the outline 1 times" in note[0][1] and all(ok for ok, _ in out),
+          "(c) a truss reaching in is a NOTE while RIG_TRUSSES_PENDING is set, its crossing counted")
+    check(len(by(out, "truss.002", "NOTE (a)")) == 1, "(a) a row in a truss's envelope is a NOTE while pending")
+    out = lines([into], extra_rows=[(gx - HALF - 20, gy, 115, 125, 2)], RIG_TRUSSES_PENDING=False)
+    check([ok for ok, _ in by(out, "truss.002", "(c)")] == [False]
+          and [ok for ok, _ in by(out, "truss.002", "(a)")] == [False], "(a), (c) the same truss fails once cleared")
+
+
+# ---------------------------------------------------------------------------------------------------- the runs
+def test_venue():
+    class Bare:
+        tables = {}
+
+        def section(self, key):
+            return self.tables[key]
+
+    got = TV.venue_lines(Bare())
+    check(len(got) > 0 and all(ok for ok, _ in got), f"venue lines from s3's venue_checks: {len(got)}, all passing")
+    runs = runpy.run_path(str(TV.SHOW_RUNS), run_name=TV.NOT_MAIN)
+    edge = runs["TOWER_RUNS"][TV.SKY_GATE][SKY_GATE_EDGE]
+    check(edge == (runs["TOPOLOGY_RING"], SKY_GATE_EDGES),
+          f"s3's run contract (answer 110): SKY GATE's {SKY_GATE_EDGE} runs {edge}, {SKY_GATE_EDGES} rings (the "
+          f"towers' lines build both; s3's seoul_show_runs from the seoul merge)")
+
+
+def main():
+    test_geometry()
+    test_rows()
+    test_inside()
+    test_front()
+    test_pending()
+    test_dropped()
+    test_trusses()
+    test_venue()
+    print("ALL PASS" if not FAILS else f"{len(FAILS)} FAILED")
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

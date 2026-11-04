@@ -50,7 +50,8 @@ seoul_towers_lines)
         modules raises
     merge_module(extra, bands, stem, got): one module's add() output into the section's tables (section() calls it per
         module; tests that build a few modules on their own writer merge through it too)
-    checks(ctx, tables) -> [(passed, message)], each module's `checks(ctx, tables)` after the section's own
+    checks(ctx, tables) -> [(passed, message)], each module's `checks(ctx, tables)` after the section's own, then
+        seoul_towers_venue_checks.checks (s3's venue run checks and the towers against the rig's envelopes)
     add_foundation(ctx, rows, record, fid, ids=None, slots=()) -> the first piece's Parts index: the tower's raft less
         its slots' openings (seoul_towers_raft.cut), every piece Meta component FOUNDATION_COMPONENT, placement the
         tower's key; the first piece (the whole raft with no slots) under the archive's id fid, each further one under
@@ -496,5 +497,6 @@ def checks(ctx, tables):
             out += list(mod["checks"](ctx, tables))
         else:
             out.append((False, f"{stem} has no checks(ctx, tables)"))
-    return out
+    import seoul_towers_venue_checks as TV   # lazily: it imports this module at its top level
+    return out + TV.checks(ctx, tables, towers)
 
