@@ -336,7 +336,7 @@ def check_placed(ctx, t):
     least = min(DL.clearance(envelope(t, z), drum) for z in zs)
     dist = math.hypot(cx, cy)
     return [(off <= CENTRE_TOL and ahead, f"{t['key']} centre {t['centre']} is {off:.3f} off its pad "
-                                         f"{TL.PADS[t['key']]}'s archive bearing from the root"),
+                                         f"{TL.PADS[t['key']]}'s slid bearing from the root (answers 109 and 112)"),
             (abs(base_gap - SET) <= TOUCH_TOL, f"{t['key']} base clears the drum's outer line by {base_gap:.4f} "
                                                f"(SET {SET}, TOUCH_TOL {TOUCH_TOL})"),
             (least >= SET - TOUCH_TOL, f"{t['key']} envelope at least {least:.4f} off the drum's outer line at "
