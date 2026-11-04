@@ -6607,8 +6607,8 @@ Ramp           The plate opening named TruckRamp among the sections'
                head the opening's south edge. seoul_below.py isn't on this
                branch, so the last leg runs on S5_RAMP_FALLBACK (s5's
                figures). A check holds the ramp the setback off the east
-               tower's footprint: a WARN on the fallback, a FAIL on s5's own
-               TruckRamp (answer 78: s5 moves it).
+               tower's footprint; short of it, a WARN on the fallback, a
+               FAIL on s5's own TruckRamp (answer 78: s5 moves it).
 Yard           The loading yard (answer 47), YARD_SIZE 100 by 90 on the
                road's east side: its west edge at the east sidewalk's back,
                its north edge on the ramp's head. The east sidewalk stops at
