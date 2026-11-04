@@ -53,6 +53,9 @@ API:
   only touch or are apart).
 - inside_convex(poly, point, margin) -> bool: point is at least margin inside every edge of the convex polygon (a
   negative margin allows that far outside).
+- triangulate(points) -> list[list[Point]]: a simple polygon (convex or not, any orientation) cut into triangles that
+  tile it exactly (ear clipping), each CCW; vertices on a straight run (within LENGTH_EPS of the line through their
+  neighbours) are dropped first. Raises ValueError when the polygon is degenerate or no ear is left (not simple).
 """
 from __future__ import annotations
 
@@ -170,6 +173,48 @@ def clip_convex(subject: Sequence[Point], clip: Sequence[Point]) -> list[Point]:
             break
         result = _clip_half_plane(result, p, c[(i + 1) % len(c)])
     return result
+
+
+def _straightened(points: list[Point]) -> list[Point]:
+    """The polygon without its repeated vertices and those on a straight run between their neighbours."""
+    pts = list(points)
+    changed = True
+    while changed and len(pts) >= MIN_POLYGON_SIDES:
+        changed = False
+        for i in range(len(pts)):
+            a, b, c = pts[i - 1], pts[i], pts[(i + 1) % len(pts)]
+            base = math.dist(a, c)
+            if base <= LENGTH_EPS or abs(_cross(a, b, c)) <= LENGTH_EPS * base:
+                del pts[i]
+                changed = True
+                break
+    return pts
+
+
+def _in_triangle(t: Sequence[Point], q: Point) -> bool:
+    """q inside the CCW triangle t or on its boundary."""
+    return all(_cross(t[i], t[(i + 1) % 3], q) >= 0 for i in range(3))
+
+
+def triangulate(points: Sequence[Point]) -> list[list[Point]]:
+    pts = _straightened(_ccw(points))
+    if len(pts) < MIN_POLYGON_SIDES or polygon_area(pts) < AREA_EPS:
+        raise ValueError("seoul_stadium_geom: the polygon to triangulate is degenerate")
+    out: list[list[Point]] = []
+    while len(pts) > MIN_POLYGON_SIDES:
+        for i in range(len(pts)):
+            ear = [pts[i - 1], pts[i], pts[(i + 1) % len(pts)]]
+            if _cross(*ear) <= 0 or any(_in_triangle(ear, q) for q in pts if q not in ear):
+                continue
+            out.append(ear)
+            del pts[i]
+            pts = _straightened(pts)
+            break
+        else:
+            raise ValueError("seoul_stadium_geom: no ear left to clip; the polygon is not simple")
+    if len(pts) == MIN_POLYGON_SIDES:
+        out.append(pts)
+    return out
 
 
 # --- validation ---
