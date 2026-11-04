@@ -14,7 +14,10 @@
 -- Transform) a dancer whose dance still plays has its Root joint's Transform lowered by the dip.
 -- The track's bpm is ClubLife's Tempo_<key> (Kit.Emotes' TempoPrefix), its downbeat the first cue of CueMap_<key>
 -- (CueMapPrefix), its time DanceTempo.track's on the ECLIPSE AudioPlayer (DancePlay.musicOf); the event SkySync's
--- (DancePlay.eventOf). A hyped track with no Tempo attribute has no bounce, and warns once per track. The club test is
+-- (DancePlay.eventOf). A hyped track with no Tempo attribute has no bounce, and warns once per track. With the Dancers
+-- switch on (ClubLife's ShowBeatDancers) the beat is the show's shared one instead (DanceTempo.grid, dipAt), so a
+-- tempo that drifts moves the bounce with it; off, or no shared beat for the track (DanceTempo warns once), the
+-- Tempo and CueMap grid above. The club test is
 -- ClubZone's, every name ClubClientNames'.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitClub.DanceBounce. Mirror of
 -- studio/club/client/DanceBounce.client.luau in the project folder.
@@ -165,6 +168,23 @@ local stepped = RunService.Stepped:Connect(function()
 	end
 	local key, seconds = DanceTempo.track(audio)
 	if key == nil or seconds == nil or not DanceTempo.hyped(eventOn(), key) then
+		return
+	end
+	local grid = DanceTempo.grid(key)
+	if grid ~= nil then
+		local beats = grid.at(seconds)
+		if beats == nil then
+			warnOnce("the shared beat has no beat at the track's time: no bounce", key)
+			return
+		end
+		for _, d in dancers do
+			if d.track.IsPlaying and d.joint.Parent ~= nil then
+				local dip = DanceTempo.dipAt(d.name, beats)
+				if dip > 0 then
+					lower(d, dip)
+				end
+			end
+		end
 		return
 	end
 	local bpm = cfg(TEMPO_PREFIX .. key)

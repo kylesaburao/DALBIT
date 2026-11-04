@@ -5,10 +5,17 @@ GUST's columns and braces, SKY GATE's columns and X-braces, the girdles, the leg
 loft's rings; every member carries two Tower white strips; the show's domains per tower (its lines and two girdle
 rings); the module's own checks catch a member pushed inside the facade, a member end off its node, a frame part in
 the sky pod and a strip without its ShowLines row; a leg's footprint keeps clear of a lobby opening it is given; and
-the rows, domains and names are the same on a second run. Run from the repo root:
+the rows, domains and names are the same on a second run. The frame's levels and vertices
+(seoul_towers_frame_levels.py): with SPEC's levels on the rings and every vertex the levels are the rings and every
+vertex node is its ring vertex pushed out by the offset; a level at a ring's z is that ring (envelope agrees, the last
+is the top ring); with a step on every tower the levels run evenly from the first ring to the top, every vertex node
+lies on the envelope pushed out by the offset within NODE_TOL and the module's checks pass; GUST on every second
+vertex (by a stride or a list) with its steps halved writes the same rows as today; a stride that doesn't divide the
+sides is refused. Run from the repo root:
     python3 studio/context/tests/seoul_towers_frame_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
+import math
 import runpy
 import sys
 from pathlib import Path
@@ -20,10 +27,15 @@ import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 
 FRAME = runpy.run_path(str(CONTEXT / "seoul_towers_frame.py"), run_name="notmain")
+FL = FRAME["FL"]
 COLS = SR.COLUMNS[SR.KEY_PARTS]
 SLOT_STEP = 4.0      # a post moved this far toward the lintel's centre stands in the sky pod's box
 PUSH = 0.2           # a member moved this share of the way to the tower's axis is inside the facade
 STRETCH = 1.0        # a member this much longer has ends off its nodes
+LEVEL_STEP = 75.0    # a frame level step that puts most levels between the loft's rings (none divides it evenly)
+HALF = 2             # GUST on every HALF-th loft vertex, its column, leg and girdle steps divided by HALF
+BAD_STRIDE = 3       # a stride that doesn't divide any tower's sides
+FOOT_ON_RINGS = 2    # the module's docstring: on the rings the foot level is ring 2
 results = []
 
 
@@ -46,11 +58,38 @@ def build(ctx):
     return towers, tables
 
 
+def build_with(ctx, specs):
+    rows = ctx.rows()
+    towers = ST.tower_records(ctx, rows)
+    tables = rows.tables()
+    tables.update(FRAME["add"](ctx, rows, towers, specs))
+    tables.update(rows.tables())
+    return tables
+
+
+def same_rows(a, b):
+    return all(a[k] == b[k] for k in (SR.KEY_PARTS, FRAME["FRAME_KEY"], FRAME["DOMAINS_KEY"], SR.KEY_PART_NAMES))
+
+
+def frame_of(ctx, t, spec=None):
+    """A frame of tower t (by its key) built on its own rows and tower records, without the lobby's openings."""
+    rows = ctx.rows()
+    record = next(r for r in ST.tower_records(ctx, rows) if r["key"] == t["key"])
+    frame = FRAME["Frame"](ctx, rows, FRAME["TR"].HouseIds(), record, spec)
+    frame.build([])
+    return frame
+
+
+def vertex_nodes(frame):
+    return {k: v for k, v in frame.nodes.items() if isinstance(k[0], int) and isinstance(k[1], int)}
+
+
 def expected_members(t):
-    """The pattern's members from the loft's ring count and sides (the module's docstring)."""
+    """The pattern's members from the loft's ring count and sides (the module's docstring; the frame's levels and
+    vertices on the rings and every vertex)."""
     last, n = len(t["rings"]) - 1, t["sides"]
     spec = FRAME["SPEC"][t["letter"]]
-    foot, span = FRAME["FOOT_RING"], FRAME["BRACE_SECTIONS"]
+    foot, span = FOOT_ON_RINGS, FRAME["BRACE_SECTIONS"]
     tiers = (last - foot) // span
     girdles = 2 * n // spec["girdle_step"]
     if t["letter"] == FRAME["NEEDLE"]:
@@ -203,9 +242,74 @@ def main():
           and again[SR.KEY_PART_NAMES] == tables[SR.KEY_PART_NAMES],
           "the same rows, domains and names on a second run")
 
+    levels_checks(ctx, towers, tables)
+
     failed = results.count(False)
     print("ALL PASS" if failed == 0 else "%d FAILED" % failed)
     return 1 if failed else 0
+
+
+def levels_checks(ctx, towers, tables):
+    """The frame's levels and vertices (seoul_towers_frame_levels)."""
+    for t in towers:
+        f = frame_of(ctx, t)
+        rings = f.tower["rings"]
+        same = all(f.polys[i] is pts for i, (_, pts) in enumerate(rings))
+        check(f.levels == [z for z, _ in rings] and same and f.verts == list(range(t["sides"]))
+              and f.foot == FOOT_ON_RINGS,
+              "%s on the rings: %d levels, each the ring's own vertices, %d vertices, foot level %d"
+              % (t["key"], len(f.levels), len(f.verts), f.foot))
+        off_node = 0
+        for (i, k), (p, _) in vertex_nodes(f).items():
+            q = rings[i][1][k]
+            r = FRAME["_radial"](t["centre"], q)
+            off_node += p != (q[0] + r[0] * f.off, q[1] + r[1] * f.off, rings[i][0])
+        check(off_node == 0, "%s on the rings: every vertex node its ring vertex pushed out by the offset %.3f "
+              "(%d off)" % (t["key"], f.off, off_node))
+        own = t["rings"]
+        check(ST.envelope(t, own[0][0]) == own[0][1] and FL.level_polygon(t, t["top"]) is own[-1][1]
+              and all(FL.level_polygon(t, z) is pts for z, pts in own),
+              "%s: the envelope at the first ring is that ring (t = 0); a level at a ring's z is the ring, the top "
+              "the top ring" % t["key"])
+
+    specs = {k: dict(v, **{FL.LEVELS: LEVEL_STEP}) for k, v in FRAME["SPEC"].items()}
+    stepped = build_with(ctx, specs)
+    bad = [m for ok, m in FRAME["checks"](ctx, stepped) if not ok]
+    check(len(bad) == 0, "levels every %s studs on every tower: the module's checks pass (%d failed %s)"
+          % (LEVEL_STEP, len(bad), bad[:2]))
+    for t in towers:
+        f = frame_of(ctx, t, specs[t["letter"]])
+        z0, top = t["rings"][0][0], t["top"]
+        steps = [b - a for a, b in zip(f.levels, f.levels[1:])]
+        even = max(steps) - min(steps) <= FRAME["NODE_TOL"]
+        check(f.levels[0] == z0 and f.levels[-1] == top and len(steps) == math.ceil((top - z0) / LEVEL_STEP)
+              and max(steps) <= LEVEL_STEP and even,
+              "%s levels every %s: %d sections of %.3f from the first ring to the top"
+              % (t["key"], LEVEL_STEP, len(steps), steps[0]))
+        worst = 0.0
+        for (i, k), (p, _) in vertex_nodes(f).items():
+            q = ST.envelope(t, f.levels[i])[f.verts[k]]
+            r = FRAME["_radial"](t["centre"], q)
+            worst = max(worst, math.dist(p, (q[0] + r[0] * f.off, q[1] + r[1] * f.off, f.levels[i])))
+        check(worst <= FRAME["NODE_TOL"], "%s levels every %s: every vertex node on the envelope pushed out by %.3f "
+              "(worst %.4f, within %s)" % (t["key"], LEVEL_STEP, f.off, worst, FRAME["NODE_TOL"]))
+
+    gust = FRAME["GUST"]
+    spec = FRAME["SPEC"][gust]
+    halved = {s: spec[s] // HALF for s in ("column_step", "leg_step", "girdle_step")}
+    sides = next(t["sides"] for t in towers if t["letter"] == gust)
+    for label, choice in (("a stride", HALF), ("a list", tuple(range(0, sides, HALF)))):
+        alt = dict(FRAME["SPEC"])
+        alt[gust] = dict(spec, **halved, **{FL.VERTICES: choice})
+        check(same_rows(build_with(ctx, alt), tables),
+              "GUST on every %d vertices by %s, its steps halved: the same rows, frame table, domains and names"
+              % (HALF, label))
+    try:
+        frame_of(ctx, towers[0], dict(FRAME["SPEC"][towers[0]["letter"]], **{FL.VERTICES: BAD_STRIDE}))
+        refused = False
+    except ValueError:
+        refused = True
+    check(refused, "%s: a vertex stride of %d is refused" % (towers[0]["key"], BAD_STRIDE))
 
 
 if __name__ == "__main__":

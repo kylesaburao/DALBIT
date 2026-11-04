@@ -1,8 +1,10 @@
 -- The ground district's sound (phase 5o; docs/detail-notes/5o-atmos/design.md): Kit.Sound.Outdoor's street zones
 -- and the crossings' walk signal placed from DistrictPlan, and the street's client sound. District.build calls
 -- DistrictSound.build(folder) last, after Traffic.build, when this module is present.
---   Traffic   along every street's centre line (DP.STREETS), at ear height over the road
---   Walla     along every sidewalk (DP.SIDEWALKS), across the plaza's pieces (DP.PLAZAS) and the sunken market
+--   Traffic   along every street's centre line (DP.STREETS), at ear height over the road: a street run on past the
+--             district (its core and extension) over its core, then each extension's points after every street's
+--   Walla     along every sidewalk (DP.SIDEWALKS; one in DP.SIDEWALK_SPREADS over that extent, keeping the points on
+--             the sidewalk), across the plaza's pieces (DP.PLAZAS) and the sunken market
 --             (DP.SUNKEN, at its floor), and at the transit stop (DP.TRANSIT.shelter)
 -- Points sit `far` apart (Kit.Audio.spread), SOUND_Z above their floor. They are grouped by Outdoor.cell: each cell
 -- of a zone is a Model Sound_<zone>_<i>_<j> (Atomic, so a player streams in with the emitters it feeds) holding the
@@ -42,12 +44,32 @@ function DistrictSound.points()
 	local function add(list, pts)
 		table.move(pts, 1, #pts, #list + 1, list)
 	end
+	local road = above(DP.GROUND.road_z + EAR)
 	for _, st in DP.STREETS do
-		add(traffic, Kit.Audio.spread(st.rect, O.Traffic.far, above(DP.GROUND.road_z + EAR)))
+		add(traffic, Kit.Audio.spread(if st.core ~= nil then st.core else st.rect, O.Traffic.far, road))
+	end
+	-- the extensions last, so the district's own points and their order in each cell stay as they are
+	for _, st in DP.STREETS do
+		if st.extension ~= nil then
+			add(traffic, Kit.Audio.spread(st.extension, O.Traffic.far, road))
+		end
 	end
 	local street = above(DP.LEVELS.street + EAR)
-	for _, r in DP.SIDEWALKS do
-		add(walla, Kit.Audio.spread(r, O.Walla.far, street))
+	local spreads = {}
+	for _, row in DP.SIDEWALK_SPREADS do
+		spreads[row[1]] = { row[2], row[3], row[4], row[5] }
+	end
+	for i, r in DP.SIDEWALKS do
+		local whole = spreads[i]
+		if whole == nil then
+			add(walla, Kit.Audio.spread(r, O.Walla.far, street))
+			continue
+		end
+		for _, p in Kit.Audio.spread(whole, O.Walla.far, street) do
+			if p[1] >= r[1] and p[1] <= r[3] and p[2] >= r[2] and p[2] <= r[4] then
+				table.insert(walla, p)
+			end
+		end
 	end
 	for _, name in { "stone", "forecourt", "south", "east", "pocket_park" } do
 		add(walla, Kit.Audio.spread(DP.PLAZAS[name], O.Walla.far, street))

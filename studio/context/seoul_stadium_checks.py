@@ -6,9 +6,15 @@ corners of a part come from the caller (seoul_rows.corners, the builder's own co
 part exactly where the Luau builder puts it.
 
 API:
-- kit_detail(name, text=None) -> float: Kit.Detail.<name>, resolved from Kit's source (kit_source.kit_text()) through
-  its chain of `Kit.Detail.X` references to plain numbers joined by * and /; each name must be assigned exactly once.
-  Raises ValueError otherwise.
+- kit_number(table, name, text=None) -> float: Kit.<table>.<name>, resolved from Kit's source (kit_source.kit_text())
+  through its chain of references to plain numbers joined by * and /. An entry is assigned in one of three forms:
+  `Kit.<table>.NAME = ...` anywhere; `NAME = ...` inside the `Kit.<table> = {` constructor (to its closing `}` at the
+  line start); or `<alias>.NAME = ...` where a `local <alias> = Kit.<table>` is in scope (from its line to the end of
+  its block, the first later line indented less than it, or to the end of the text at the top level: a `do ... end`
+  block's `local d = Kit.Detail`, the file's `local LH = Kit.LiftHall`). A reference is `Kit.<T>.X`, or `<alias>.X` for
+  an alias in scope at the assignment. Each name must be assigned exactly once in its table. Raises ValueError
+  otherwise.
+- kit_detail(name, text=None) -> float: kit_number(DETAIL, name, text), Kit.Detail.<name>.
 - COPLANAR_TOL: Kit.Detail.COPLANAR_TOL, the house's z-fighting tolerance in studs (two faces facing the same way
   closer than this are one plane). SLIVER_AREA: COPLANAR_TOL squared, the smallest overlap that counts (a square one
   tolerance wide each way, the least overlap the joints gate's both-ways rule counts).
@@ -29,6 +35,26 @@ API:
   its depth is the least overlap over those axes (the distance that would part them). Cylinders and balls are skipped
   and counted, as coplanar skips them, over the same CELL plan hash. Returns {"offenders": [(i, j, depth)] with
   1-based row indices i < j, each pair once, sorted; "checked": parts compared; "skipped": cylinder and ball rows}.
+- intrusions(volumes, parts, corners, tol=PENETRATION_TOL) -> list[(volume, row, depth)]: every box or wedge row whose
+  solid overlaps one of the convex volumes (each given by its corner points, a box's eight) by more than `tol`, by the
+  same separating axis test as solids: volume a 0-based index into volumes, row 1-based, sorted. Cylinders and balls
+  are left out, as solids leaves them out.
+- walk_round(head, blockers) -> WalkResult: the walkability round one stair or lift head (WalkHead: its openings and
+  its guard outline as convex plan pieces, the walkway minimum, the step-off lane, the floor's top, the flush height
+  and the walking height, plan studs). Blockers are every part row standing at walking height (its top more than
+  `flush` over the floor, its foot under the walking height), the head's own section's and any other section's alike,
+  and every other opening in the floor, less the head's own parts (rows of its own section, OWN_SECTION, with their
+  footprints inside its outline and over none of its openings; another section's row is the head's own only when
+  the head's peer_inside is set and its footprint lies inside the outline, as s5's lift head on the deck's lift
+  footprint). (1) clearance: the least distance from the outline to a blocker's footprint, at least the walkway
+  minimum, and no blocker in the step-off lane, the lane clipped to outside the outline (lane_pieces(head): convex
+  pieces); (2) ring: samples RING_STEP apart on the closed ring the walkway minimum out from the
+  outline, none on a blocker's footprint. ok when both hold. The result names the nearest blocker and those in the
+  lane as Blockers (their owner and row).
+- blockers(parts, corners, owner=OWN_SECTION) -> list[Blocker]: each row's plan footprint (the hull of its corners)
+  and z range, tagged with the section whose rows they index (OWN_SECTION: the head's own); opening(poly) -> Blocker:
+  an opening, blocking at every height. hull(points), point_distance(poly, p) and polygon_distance(a, b): the convex
+  helpers it uses; ring(pieces, d): the ring's samples.
 """
 from __future__ import annotations
 
@@ -37,7 +63,7 @@ import math
 import os
 import re
 import sys
-from typing import Any, Callable, Optional, Sequence
+from typing import Any, Callable, NamedTuple, Optional, Sequence
 
 import seoul_stadium_geom as geom
 
@@ -51,12 +77,21 @@ Vec = tuple[float, float, float]
 Row = Sequence[Any]
 CornersFn = Callable[[Row], Sequence[Vec]]
 
-KIT_DETAIL_PREFIX = "Kit.Detail."
+KIT = "Kit"
+DETAIL = "Detail"         # Kit.Detail, the house's detail sizes
+MAX_DEPTH = 8             # references followed per value before it counts as a loop
 SHAPE_COLUMN = 0          # a Parts row's first column is its shape (seoul_rows COLUMNS["Parts"])
 FACE_SHAPES = ("box", "wedge")  # the shapes whose corners are their own vertices (seoul_rows SHAPE_BOX, SHAPE_WEDGE)
 PLANE_EPS = 1e-9          # a corner this close to a candidate face plane (relative to the solid's size) lies on it
 CELL = 16.0               # the plan hash's cell, studs: about the drum's bay, so a cell holds a few dozen parts
 NORMAL_DOT = 1.0 - 1e-6   # two unit normals with a dot above this face the same way (about 0.08 degrees apart)
+
+_IDENT = r"[A-Za-z_][A-Za-z0-9_]*"
+_ALIAS = re.compile(r"^([ \t]*)local\s+(%s)\s*=\s*%s\.(%s)\s*(?:--[^\n]*)?$" % (_IDENT, KIT, _IDENT), re.M)
+_RHS = r"\s*=\s*([^,\n]+?)\s*,?\s*(?:--[^\n]*)?$"
+_TOKEN = re.compile(r"%s(?:\.%s)+|[0-9.]+|[*/]|\S" % (_IDENT, _IDENT))
+
+Scope = tuple[str, str, int, int]   # (alias, table, start, end): a local alias of Kit.<table> and its span in the text
 
 
 def _number_token(token: str) -> Optional[float]:
@@ -66,36 +101,84 @@ def _number_token(token: str) -> Optional[float]:
         return None
 
 
-def _assignment(name: str, text: str) -> str:
-    """The right-hand side of the one assignment of Kit.Detail.<name> (or of <name> inside Kit.Detail's table)."""
-    pattern = re.compile(r"^\s*(?:Kit\.Detail\.)?%s\s*=\s*([^,\n]+?)\s*,?\s*(?:--[^\n]*)?$" % re.escape(name), re.M)
-    found = pattern.findall(text)
+def _block_end(text: str, start: int, indent: str) -> int:
+    """The offset where a local declared at `start` with this indentation goes out of scope: the first later line
+    (not blank) indented less than it, or the end of the text for a top-level local."""
+    if indent == "":
+        return len(text)
+    pos = text.find("\n", start)
+    while pos != -1:
+        line_end = text.find("\n", pos + 1)
+        line = text[pos + 1:] if line_end == -1 else text[pos + 1:line_end]
+        if line.strip() != "" and not line.startswith(indent):
+            return pos + 1
+        pos = line_end
+    return len(text)
+
+
+def _scopes(text: str) -> list[Scope]:
+    """Every `local <alias> = Kit.<table>` and the span it is in scope over."""
+    return [(m.group(2), m.group(3), m.end(), _block_end(text, m.end(), m.group(1))) for m in _ALIAS.finditer(text)]
+
+
+def _constructor(table: str, text: str) -> Optional[tuple[int, int]]:
+    """The span of `Kit.<table> = {` to its closing `}` at a line start, or None when Kit has no such constructor."""
+    m = re.search(r"^%s\.%s\s*=\s*\{" % (KIT, re.escape(table)), text, re.M)
+    if m is None:
+        return None
+    close = re.compile(r"^\}", re.M).search(text, m.end())
+    return m.end(), len(text) if close is None else close.start()
+
+
+def _assignment(table: str, name: str, text: str, scopes: list[Scope]) -> tuple[str, int]:
+    """The right-hand side of the one assignment of Kit.<table>.<name> and its offset in the text (module
+    docstring's three forms)."""
+    key = re.escape(name)
+    found = [(m.group(1), m.start()) for m in re.finditer(
+        r"^\s*%s\.%s\.%s%s" % (KIT, re.escape(table), key, _RHS), text, re.M)]
+    span = _constructor(table, text)
+    if span is not None:
+        bare = re.compile(r"^\s*%s%s" % (key, _RHS), re.M)
+        found += [(m.group(1), m.start()) for m in bare.finditer(text, span[0], span[1])]
+    for alias, _, start, end in (sc for sc in scopes if sc[1] == table):
+        local = re.compile(r"^\s*%s\.%s%s" % (re.escape(alias), key, _RHS), re.M)
+        found += [(m.group(1), m.start()) for m in local.finditer(text, start, end)]
     if len(found) != 1:
-        raise ValueError("seoul_stadium_checks: Kit assigns %s %d times, expected once" % (name, len(found)))
+        raise ValueError("seoul_stadium_checks: Kit assigns %s.%s %d times, expected once" % (table, name, len(found)))
     return found[0]
 
 
-def kit_detail(name: str, text: Optional[str] = None, _depth: int = 0) -> float:
-    """Kit.Detail.<name> as a number, its references resolved (module docstring)."""
-    if _depth > 8:
-        raise ValueError("seoul_stadium_checks: Kit.Detail.%s refers round in a loop" % name)
+def _reference(token: str, aliases: dict[str, str]) -> Optional[tuple[str, str]]:
+    """(table, name) for a `Kit.<T>.X` token or an in-scope `<alias>.X` token; None for anything else."""
+    pieces = token.split(".")
+    if len(pieces) == 3 and pieces[0] == KIT:
+        return pieces[1], pieces[2]
+    if len(pieces) == 2 and pieces[0] in aliases:
+        return aliases[pieces[0]], pieces[1]
+    return None
+
+
+def kit_number(table: str, name: str, text: Optional[str] = None, _depth: int = 0) -> float:
+    """Kit.<table>.<name> as a number, its references resolved (module docstring)."""
+    label = "%s.%s" % (table, name)
+    if _depth > MAX_DEPTH:
+        raise ValueError("seoul_stadium_checks: Kit.%s refers round in a loop" % label)
     src = kit_text() if text is None else text
-    tokens = re.findall(r"Kit\.Detail\.[A-Za-z_][A-Za-z0-9_]*|[0-9.]+|[*/]|\S", _assignment(name, src))
+    scopes = _scopes(src)
+    rhs, at = _assignment(table, name, src, scopes)
+    aliases = {alias: tbl for alias, tbl, start, end in scopes if start <= at < end}
     value: Optional[float] = None
     op = ""
-    for token in tokens:
+    for token in _TOKEN.findall(rhs):
         if token in ("*", "/"):
             if value is None or op != "":
-                raise ValueError("seoul_stadium_checks: Kit.Detail.%s has an operator out of place" % name)
+                raise ValueError("seoul_stadium_checks: Kit.%s has an operator out of place" % label)
             op = token
             continue
-        if token.startswith(KIT_DETAIL_PREFIX):
-            term: Optional[float] = kit_detail(token[len(KIT_DETAIL_PREFIX):], src, _depth + 1)
-        else:
-            term = _number_token(token)
+        ref = _reference(token, aliases)
+        term = _number_token(token) if ref is None else kit_number(ref[0], ref[1], src, _depth + 1)
         if term is None:
-            raise ValueError("seoul_stadium_checks: Kit.Detail.%s holds %r, not a number, reference, * or /"
-                             % (name, token))
+            raise ValueError("seoul_stadium_checks: Kit.%s holds %r, not a number, reference, * or /" % (label, token))
         if value is None:
             value = term
         elif op == "*":
@@ -103,10 +186,15 @@ def kit_detail(name: str, text: Optional[str] = None, _depth: int = 0) -> float:
         elif op == "/":
             value, op = value / term, ""
         else:
-            raise ValueError("seoul_stadium_checks: Kit.Detail.%s has two terms with no operator" % name)
+            raise ValueError("seoul_stadium_checks: Kit.%s has two terms with no operator" % label)
     if value is None or op != "":
-        raise ValueError("seoul_stadium_checks: Kit.Detail.%s is not a complete expression" % name)
+        raise ValueError("seoul_stadium_checks: Kit.%s is not a complete expression" % label)
     return value
+
+
+def kit_detail(name: str, text: Optional[str] = None) -> float:
+    """Kit.Detail.<name> as a number (kit_number)."""
+    return kit_number(DETAIL, name, text)
 
 
 COPLANAR_TOL = kit_detail("COPLANAR_TOL")
@@ -350,3 +438,224 @@ def solids(parts: Sequence[Row], corners: CornersFn, tol: float = PENETRATION_TO
             offenders.append((i, j, depth))
     offenders.sort()
     return {"offenders": offenders, "checked": len(found), "skipped": skipped}
+
+
+def intrusions(volumes: Sequence[Sequence[Vec]], parts: Sequence[Row], corners: CornersFn,
+               tol: float = PENETRATION_TOL) -> list[tuple[int, int, float]]:
+    """The rows whose solids overlap one of the volumes by more than tol (module docstring)."""
+    found, _ = _solids(parts, corners)
+    boxes = {i: _box3(points) for i, (points, _) in found.items()}
+    grid: dict[tuple[int, int], list[int]] = {}
+    for index in sorted(boxes):
+        for cell in _cells(boxes[index], 0.0):
+            grid.setdefault(cell, []).append(index)
+    axes: dict[int, Axes] = {}
+    out: list[tuple[int, int, float]] = []
+    for v, volume in enumerate(volumes):
+        points = list(volume)
+        box, own = _box3(points), _axes(points, faces(points))
+        for i in sorted({i for cell in _cells(box, 0.0) for i in grid.get(cell, [])}):
+            if not _touch(box, boxes[i], -tol):
+                continue
+            if i not in axes:
+                axes[i] = _axes(found[i][0], found[i][1])
+            depth = _depth(points, own, found[i][0], axes[i], tol)
+            if depth > tol:
+                out.append((v, i, depth))
+    out.sort()
+    return out
+
+
+# --- walkability round the stair and lift heads ----------------------------------------------------------------------
+Point = geom.Point
+Polygon = list[Point]
+RING_STEP = 0.25          # studs between the ring's samples: finer than any standing member's face in the section
+OWN_TOL = COPLANAR_TOL    # a footprint this far past a head's guard outline still lies inside it (its own parts)
+OWN_SECTION = ""          # a Blocker's owner when its row indexes the head's own section's Parts
+
+
+class WalkHead(NamedTuple):
+    """A stair or lift head the walkability check walks round, in plan studs."""
+    name: str
+    openings: list[Polygon]      # its openings in the floor (convex pieces): a part over one is not the head's own
+    outline: list[Polygon]       # its guard outline: convex pieces whose union it is (its openings grown by the reach)
+    walk: float                  # the walkway minimum round it
+    lane: Optional[Polygon]      # the strip off its step-off side that stays clear (LANE_W deep), or None
+    floor: float                 # the floor's top it stands on
+    flush: float                 # a part whose top is at most this over the floor is walked over (inlays, thresholds)
+    height: float                # the walking height over the floor (the house's door height)
+    peer_inside: bool = False    # another section's row inside the outline is the head's own (a peer's head on it)
+
+
+class Blocker(NamedTuple):
+    """Something walking stops at: a part row's plan footprint and z range, or an opening (row 0, every height)."""
+    row: int
+    foot: Polygon
+    z0: float
+    z1: float
+    owner: str = OWN_SECTION     # the section whose Parts the row indexes (OWN_SECTION: the head's own)
+
+
+class WalkResult(NamedTuple):
+    clearance: float             # the least distance from the outline to a blocker at walking height (inf: none near)
+    nearest: Optional[Blocker]   # that blocker (None when nothing is near)
+    lane_hits: list[Blocker]     # the blockers standing in the step-off lane
+    samples: int                 # the ring's samples
+    ring_hits: int               # the samples standing on a blocker's footprint
+    ok: bool
+
+
+def hull(points: Sequence[Point]) -> Polygon:
+    """The convex hull, CCW (a part's plan footprint from its corners)."""
+    pts = sorted(set(points))
+    if len(pts) < geom.MIN_POLYGON_SIDES:
+        return list(pts)
+
+    def half(seq: list[Point]) -> Polygon:
+        out: Polygon = []
+        for p in seq:
+            while len(out) >= 2 and ((out[-1][0] - out[-2][0]) * (p[1] - out[-2][1])
+                                     - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0])) <= 0:
+                out.pop()
+            out.append(p)
+        return out
+
+    lower, upper = half(pts), half(pts[::-1])
+    return lower[:-1] + upper[:-1]
+
+
+def blockers(parts: Sequence[Row], corners: CornersFn, owner: str = OWN_SECTION) -> list[Blocker]:
+    """Every part row (1-based) as a Blocker of `owner`: the hull of its corners' plan points and their z range."""
+    out: list[Blocker] = []
+    for index, row in enumerate(parts, start=1):
+        points = list(corners(row))
+        out.append(Blocker(index, hull([(p[0], p[1]) for p in points]), min(p[2] for p in points),
+                           max(p[2] for p in points), owner))
+    return out
+
+
+def opening(poly: Sequence[Point]) -> Blocker:
+    """An opening in the floor as a Blocker at every height: nobody walks over a well or a riser."""
+    return Blocker(0, list(poly), -math.inf, math.inf)
+
+
+def _segment_distance(a: Point, b: Point, p: Point) -> float:
+    d = (b[0] - a[0], b[1] - a[1])
+    length2 = d[0] * d[0] + d[1] * d[1]
+    t = 0.0 if length2 == 0.0 else min(1.0, max(0.0, ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / length2))
+    return math.dist(p, (a[0] + t * d[0], a[1] + t * d[1]))
+
+
+def point_distance(poly: Sequence[Point], p: Point) -> float:
+    """The distance from a point to a convex polygon (0 inside it)."""
+    if len(poly) >= geom.MIN_POLYGON_SIDES and geom.inside_convex(poly, p, 0.0):
+        return 0.0
+    n = len(poly)
+    return min(_segment_distance(poly[i], poly[(i + 1) % n], p) for i in range(n))
+
+
+def polygon_distance(a: Sequence[Point], b: Sequence[Point]) -> float:
+    """The distance between two convex polygons (0 when they overlap or touch)."""
+    if len(a) >= geom.MIN_POLYGON_SIDES and len(b) >= geom.MIN_POLYGON_SIDES:
+        shared = geom.clip_convex(a, b)
+        if len(shared) >= geom.MIN_POLYGON_SIDES and geom.polygon_area(shared) > geom.AREA_EPS:
+            return 0.0
+    return min(min(point_distance(b, p) for p in a), min(point_distance(a, p) for p in b))
+
+
+def _union_distance(pieces: Sequence[Polygon], p: Point) -> float:
+    return min(point_distance(piece, p) for piece in pieces)
+
+
+def _own(head: WalkHead, b: Blocker) -> bool:
+    """A part of the head itself (its nosing, guard, sign): a row of its own section, its footprint inside the guard
+    outline and over none of its openings; or, when head.peer_inside, another section's row inside the outline."""
+    if b.row == 0 or any(_union_distance(head.outline, p) > OWN_TOL for p in b.foot):
+        return False
+    if b.owner != OWN_SECTION:
+        return head.peer_inside
+    return all(_shared_area(b.foot, o) <= SLIVER_AREA for o in head.openings)
+
+
+def lane_pieces(head: WalkHead) -> list[Polygon]:
+    """The head's step-off lane less its outline, as convex pieces ([] without a lane)."""
+    if head.lane is None:
+        return []
+    return [geom.piece_polygon(piece) for t in geom.strip_fill(head.lane, holes=head.outline)
+            for piece in geom.trapezoid_pieces(t)]
+
+
+def _shared_area(a: Sequence[Point], b: Sequence[Point]) -> float:
+    if len(a) < geom.MIN_POLYGON_SIDES or len(b) < geom.MIN_POLYGON_SIDES:
+        return 0.0
+    shared = geom.clip_convex(a, b)
+    return geom.polygon_area(shared) if len(shared) >= geom.MIN_POLYGON_SIDES else 0.0
+
+
+def _bounds(polys: Sequence[Sequence[Point]]) -> tuple[float, float, float, float]:
+    xs = [p[0] for poly in polys for p in poly]
+    ys = [p[1] for poly in polys for p in poly]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _near(head: WalkHead, all_blockers: Sequence[Blocker]) -> list[Blocker]:
+    """The blockers standing at walking height within reach of the head's outline and lane (a box test), less its
+    own parts."""
+    reach = [*head.outline] + ([head.lane] if head.lane is not None else [])
+    x0, y0, x1, y1 = _bounds(reach)
+    pad = head.walk + RING_STEP
+    lo, hi = head.floor + head.flush, head.floor + head.height
+    out = []
+    for b in all_blockers:
+        if b.z1 <= lo or b.z0 >= hi or len(b.foot) == 0:
+            continue
+        bx0, by0, bx1, by1 = _bounds([b.foot])
+        if bx1 < x0 - pad or bx0 > x1 + pad or by1 < y0 - pad or by0 > y1 + pad or _own(head, b):
+            continue
+        out.append(b)
+    return out
+
+
+def _arc(c: Point, r: float, a0: float, a1: float) -> list[Point]:
+    """Points on the circle round c from angle a0 CCW to a1 (radians), RING_STEP apart along it."""
+    sweep = (a1 - a0) % (2 * math.pi)
+    n = max(1, math.ceil(r * sweep / RING_STEP))
+    return [(c[0] + r * math.cos(a0 + sweep * k / n), c[1] + r * math.sin(a0 + sweep * k / n)) for k in range(n + 1)]
+
+
+def ring(pieces: Sequence[Polygon], d: float) -> list[Point]:
+    """Samples of the closed ring d out from the union of convex CCW pieces: each piece's offset outline (its edges
+    moved out d, arcs round its corners), keeping the points no nearer than d to any piece."""
+    out: list[Point] = []
+    for poly in pieces:
+        n = len(poly)
+        for i in range(n):
+            a, b, c = poly[i - 1], poly[i], poly[(i + 1) % n]
+            n0 = math.atan2(-(b[0] - a[0]), b[1] - a[1])   # the outward normal's angle of the edge into b
+            n1 = math.atan2(-(c[0] - b[0]), c[1] - b[1])   # and of the edge out of it
+            out += _arc(b, d, n0, n1)
+            steps = max(1, math.ceil(math.dist(b, c) / RING_STEP))
+            off = (d * math.cos(n1), d * math.sin(n1))
+            out += [(b[0] + (c[0] - b[0]) * k / steps + off[0], b[1] + (c[1] - b[1]) * k / steps + off[1])
+                    for k in range(1, steps)]
+    return [p for p in out if _union_distance(pieces, p) >= d - OWN_TOL]
+
+
+def walk_round(head: WalkHead, all_blockers: Sequence[Blocker]) -> WalkResult:
+    """(1) the least clearance from the head's guard outline to anything blocking at walking height, at least the
+    walkway minimum, and nothing in the step-off lane; (2) every sample of the ring the walkway minimum out from the
+    outline clear of every blocker's footprint."""
+    near = _near(head, all_blockers)
+    clearance: float = math.inf
+    nearest: Optional[Blocker] = None
+    for b in near:
+        d = min(polygon_distance(piece, b.foot) for piece in head.outline)
+        if d < clearance:
+            clearance, nearest = d, b
+    lane = lane_pieces(head)
+    lane_hits = [b for b in near if sum(_shared_area(piece, b.foot) for piece in lane) > SLIVER_AREA]
+    samples = ring(head.outline, head.walk)
+    hits = sum(1 for p in samples if any(len(b.foot) >= geom.MIN_POLYGON_SIDES
+                                         and geom.inside_convex(b.foot, p, OWN_TOL) for b in near))
+    ok = clearance >= head.walk - OWN_TOL and len(lane_hits) == 0 and hits == 0
+    return WalkResult(clearance, nearest, lane_hits, len(samples), hits, ok)
