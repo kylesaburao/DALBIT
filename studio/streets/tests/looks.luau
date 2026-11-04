@@ -6,11 +6,13 @@
 -- Roblox at load, so what this checks against it is typed here as the tests' own, by hand from those files: the kinds
 -- NpcLooks.describe takes per slot, Garments' kinds and DistrictPlan's shop kinds. HouseLookData is pure data and is
 -- loaded when the module exists (it reaches this checkout through main); without it the checks against the house's
--- looks are skipped with a printed note. The logo list is the looks tests' shared one (studio/npc/tests/lookrules.luau).
+-- looks are skipped with a printed note. The logo list is the looks tests' shared one (studio/npc/tests/lookrules.luau);
+-- the rules themselves are the looks tests' shared checker's (studio/club/tests/LookChecks.luau).
 local StreetLookData = require("../StreetLookData")
 local ClubLookData = require("../../club/ClubLookData")
 local ClubberLookData = require("../../club/ClubberLookData")
 local LookRules = require("../../npc/tests/lookrules")
+local LookChecks = require("../../club/tests/LookChecks")
 
 local okHouse, HouseLookData = pcall(function()
 	return require("../../npc/HouseLookData")
@@ -47,32 +49,12 @@ local function check(cond: any, what: string)
 end
 
 -- ---------------------------------------------------------------- what the looks are checked against
--- the kinds NpcLooks.describe takes in each slot (its CONSTANTS and the body's properties)
-local SLOT_KINDS = {
-	head = { ClassicHead = true },
-	face = { ClassicFace = true },
-	pants = { ClassicPants = true },
-	hair = { Hair = true },
-	accessories = { Hat = true, Face = true, Back = true },
-	layered = {
-		TShirt = true,
-		Shirt = true,
-		Sweater = true,
-		Jacket = true,
-		Pants = true,
-		Shorts = true,
-		DressSkirt = true,
-	},
-}
-local BODY_PARTS = { "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" } -- each body slot takes its own name's kind
-local SCALES = { "height", "width", "depth", "head", "proportion", "bodyType" }
-
 -- Garments.KINDS (the house's Part garments), typed here because Garments is not in this checkout
 local GARMENT_KINDS = { Apron = true, Chain = true, ChefFront = true, Harness = true, Waistcoat = true }
 
 -- DistrictPlan.SHOPS' kinds: the enterable shops of the ground district, one shopkeeper each
-local SHOP_KINDS = { "flower shop", "phone repair", "convenience store", "noodle bar", "bookshop", "tea shop", "boutique" }
-
+local SHOP_KINDS =
+	{ "flower shop", "phone repair", "convenience store", "noodle bar", "bookshop", "tea shop", "boutique" }
 
 -- the 12 skin tones the club and the house use, as 0..255 channels
 local SKIN_TONES = {
@@ -101,18 +83,10 @@ local CITY_WOMEN, CITY_MEN, NIGHT_WOMEN, NIGHT_MEN = 12, 12, 4, 4
 local SAME_FACE_ART = LookRules.SAME_FACE
 
 -- ECLIPSE's looks (ClubLookData: the pit dancers, Hina, the B2B DJs and the event's looks; ClubberLookData: the
--- experienced clubbers): name, face id, hair id, skin
+-- experienced clubbers), each with where it is
 local CLUB = {}
 for _, pool in { ClubLookData.LOOKS, ClubLookData.B2B_LOOKS, ClubLookData.EVENT_LOOKS, ClubberLookData.LOOKS } do
-	for _, l in pool do
-		local c = l.skin
-		table.insert(CLUB, {
-			l.name,
-			l.face.id,
-			l.hair.id,
-			string.format("%d,%d,%d", math.round(c.R * 255), math.round(c.G * 255), math.round(c.B * 255)),
-		})
-	end
+	LookChecks.entries(pool, "club", CLUB)
 end
 
 -- ---------------------------------------------------------------- helpers
@@ -136,13 +110,7 @@ local function streetLooks()
 	return out
 end
 
-local function skinKey(c): string
-	return string.format("%d,%d,%d", math.round(c.R * 255), math.round(c.G * 255), math.round(c.B * 255))
-end
-
-local function faceArt(id: number): number
-	return SAME_FACE_ART[id] or id
-end
+local skinKey = LookChecks.skinKey
 
 -- every house look with where it is: { look, where }; empty when HouseLookData is not here
 local function houseLooks()
@@ -161,41 +129,22 @@ local function houseLooks()
 	return out
 end
 
--- every item a look wears, with its slot's allowed kinds: { item, kinds, slot }
-local function wornItems(l)
-	local out = {}
-	local function add(it, kinds, slot)
-		table.insert(out, { item = it, kinds = kinds, slot = slot })
-	end
-	add(l.head, SLOT_KINDS.head, "head")
-	add(l.face, SLOT_KINDS.face, "face")
-	if l.pants then
-		add(l.pants, SLOT_KINDS.pants, "pants")
-	end
-	add(l.hair, SLOT_KINDS.hair, "hair")
-	for _, it in l.layered do
-		add(it, SLOT_KINDS.layered, "layered")
-	end
-	for _, it in l.accessories do
-		add(it, SLOT_KINDS.accessories, "accessories")
-	end
-	if l.body then
-		for _, part in BODY_PARTS do
-			add(l.body[part], { [part] = true }, "body." .. part)
-		end
-	end
-	if l.shoes then
-		add(l.shoes.left, { LeftShoe = true }, "shoes.left")
-		add(l.shoes.right, { RightShoe = true }, "shoes.right")
-	end
-	return out
+-- a rule's failures, as one error
+local function none(failures: { string })
+	check(#failures == 0, table.concat(failures, "; "))
 end
 
 -- ---------------------------------------------------------------- tests
 test("there are 32 pedestrians: 12 women, 12 men, then the night out's 4 women and 4 men", function()
 	local order = {}
-	for _, run in { { CITY_WOMEN, "Woman Torso" }, { CITY_MEN, "Man Torso" }, { NIGHT_WOMEN, "Woman Torso" },
-		{ NIGHT_MEN, "Man Torso" } } do
+	for _, run in
+		{
+			{ CITY_WOMEN, "Woman Torso" },
+			{ CITY_MEN, "Man Torso" },
+			{ NIGHT_WOMEN, "Woman Torso" },
+			{ NIGHT_MEN, "Man Torso" },
+		}
+	do
 		for _ = 1, run[1] do
 			table.insert(order, run[2])
 		end
@@ -208,12 +157,11 @@ test("there are 32 pedestrians: 12 women, 12 men, then the night out's 4 women a
 end)
 
 test("the night-out looks wear nothing daytime", function()
+	local night = {}
 	for i = CITY_WOMEN + CITY_MEN + 1, #PEDESTRIANS do
-		local l = PEDESTRIANS[i]
-		for _, x in wornItems(l) do
-			check(not LookRules.DAYTIME[x.item.id], `{i} {l.name} wears {LookRules.DAYTIME[x.item.id]}`)
-		end
+		table.insert(night, { look = PEDESTRIANS[i], where = `{i} {PEDESTRIANS[i].name}` })
 	end
+	none(LookChecks.deny(night, { LookRules.DAYTIME }))
 end)
 
 test("there are seven shopkeepers, one per shop kind, the kinds exactly DistrictPlan's seven", function()
@@ -249,23 +197,8 @@ test("the shopkeepers are four women and three men", function()
 end)
 
 test("every look has every slot NpcLooks needs, shoes and an intent", function()
-	for _, e in streetLooks() do
-		local l, w = e.look, e.where
-		check(type(l.name) == "string" and #l.name > 0, w .. ": no name")
-		check(l.skin and type(l.skin.R) == "number", w .. ": no skin")
-		for _, s in SCALES do
-			check(type(l.scales[s]) == "number" and l.scales[s] > 0, w .. ": no scale " .. s)
-		end
-		check(l.head and l.face and l.hair, w .. ": a classic slot is empty")
-		check(#l.layered > 0, w .. ": no layered clothes")
-		check(type(l.accessories) == "table", w .. ": no accessories list")
-		check(type(l.garments) == "table", w .. ": no garments list")
-		check(l.shoes and l.shoes.left and l.shoes.right, w .. ": no shoes")
-		check(l.shoes.left.id ~= l.shoes.right.id, w .. ": one shoe twice")
-		check(type(l.intent) == "string" and #l.intent > 0, w .. ": no intent")
-		check(not string.find(l.intent, "\n"), w .. ": the intent is more than one line")
-		check(not string.find(l.intent, "\u{00B7}"), w .. ": a middle dot in the intent")
-	end
+	none(LookChecks.shape(streetLooks()))
+	none(LookChecks.shod(streetLooks()))
 end)
 
 test("the pedestrians have no role and no garments; a shopkeeper's garments are Garments' kinds", function()
@@ -281,38 +214,15 @@ test("the pedestrians have no role and no garments; a shopkeeper's garments are 
 end)
 
 test("every item id is a positive integer of a kind its slot takes", function()
-	for _, e in streetLooks() do
-		for _, x in wornItems(e.look) do
-			local it = x.item
-			local w = e.where
-			check(it, `{w}: {x.slot} is empty`)
-			local whole = type(it.id) == "number" and it.id == math.floor(it.id)
-			check(whole and it.id > 0, `{w}: {x.slot} id {it.id}`)
-			check(x.kinds[it.kind], `{w}: {x.slot} {it.name} is {it.kind}`)
-			check(type(it.name) == "string" and #it.name > 0, `{w}: {x.slot} {it.id} has no name`)
-		end
-	end
+	none(LookChecks.items(streetLooks()))
 end)
 
 test("an id has one name and one kind everywhere, the house's included", function()
-	local seen = {}
-	local function visit(l)
-		for _, x in wornItems(l) do
-			local it = x.item
-			local was = seen[it.id]
-			if was then
-				eq(it.name, was.name, `{it.id}'s name`)
-				eq(it.kind, was.kind, `{it.id}'s kind`)
-			end
-			seen[it.id] = it
-		end
-	end
-	for _, e in streetLooks() do
-		visit(e.look)
-	end
+	local every = streetLooks()
 	for _, e in houseLooks() do
-		visit(e.look)
+		table.insert(every, e)
 	end
+	none(LookChecks.oneNamePerId(every))
 end)
 
 test("no look wears classic pants (they paint shoes and cloth under the layered ones), as the house's looks", function()
@@ -337,47 +247,23 @@ test("skin is one of the twelve tones, and the pedestrians use a spread of them"
 end)
 
 test("no look wears an item with a logo or patch", function()
-	for _, e in streetLooks() do
-		for _, x in wornItems(e.look) do
-			check(not LOGO_ITEMS[x.item.id], `{e.where} wears {LOGO_ITEMS[x.item.id]}`)
-		end
-	end
+	none(LookChecks.deny(streetLooks(), { LOGO_ITEMS }))
 end)
 
 test("every name is unique, the club's and the house's included", function()
-	local names = {}
-	for _, c in CLUB do
-		names[c[1]] = "club"
-	end
+	local others = table.clone(CLUB)
 	for _, e in houseLooks() do
-		names[e.look.name] = e.where
+		table.insert(others, e)
 	end
-	for _, e in streetLooks() do
-		check(not names[e.look.name], `{e.where} is taken ({names[e.look.name]})`)
-		names[e.look.name] = e.where
-	end
+	none(LookChecks.uniqueNames(streetLooks(), others))
 end)
 
 test("no twins among the street's looks: no two share face, hair and skin", function()
-	local seen = {}
-	for _, e in streetLooks() do
-		local l = e.look
-		local k = `{l.face.id}|{l.hair.id}|{skinKey(l.skin)}`
-		check(not seen[k], `{e.where} twins {seen[k]}`)
-		seen[k] = e.where
-	end
+	none(LookChecks.twins(streetLooks()))
 end)
 
 test("no street look twins a club look (face, hair and skin)", function()
-	local club = {}
-	for _, c in CLUB do
-		club[`{c[2]}|{c[3]}|{c[4]}`] = c[1]
-	end
-	for _, e in streetLooks() do
-		local l = e.look
-		local k = `{l.face.id}|{l.hair.id}|{skinKey(l.skin)}`
-		check(not club[k], `{e.where} twins club {club[k]}`)
-	end
+	none(LookChecks.twins(streetLooks(), { others = CLUB, within = false }))
 end)
 
 test("no street look twins a house look (face, hair and skin)", function()
@@ -385,34 +271,19 @@ test("no street look twins a house look (face, hair and skin)", function()
 		print("      skipped: HouseLookData is not in this checkout")
 		return
 	end
-	local house = {}
-	for _, e in houseLooks() do
-		local l = e.look
-		house[`{l.face.id}|{l.hair.id}|{skinKey(l.skin)}`] = e.where
-	end
-	for _, e in streetLooks() do
-		local l = e.look
-		local k = `{l.face.id}|{l.hair.id}|{skinKey(l.skin)}`
-		check(not house[k], `{e.where} twins {house[k]}`)
-	end
+	none(LookChecks.twins(streetLooks(), { others = houseLooks(), within = false }))
 end)
 
-test("no street look twins another look by face picture, hair and skin (the club's and the house's included)", function()
-	local seen = {}
-	for _, c in CLUB do
-		seen[`{faceArt(c[2])}|{c[3]}|{c[4]}`] = "club " .. c[1]
+test(
+	"no street look twins another look by face picture, hair and skin (the club's and the house's included)",
+	function()
+		local others = table.clone(CLUB)
+		for _, e in houseLooks() do
+			table.insert(others, e)
+		end
+		none(LookChecks.twins(streetLooks(), { others = others, sameFace = SAME_FACE_ART }))
 	end
-	for _, e in houseLooks() do
-		local l = e.look
-		seen[`{faceArt(l.face.id)}|{l.hair.id}|{skinKey(l.skin)}`] = e.where
-	end
-	for _, e in streetLooks() do
-		local l = e.look
-		local k = `{faceArt(l.face.id)}|{l.hair.id}|{skinKey(l.skin)}`
-		check(not seen[k], `{e.where} twins {seen[k]} (the same face picture)`)
-		seen[k] = e.where
-	end
-end)
+)
 
 -- ---------------------------------------------------------------- totals
 print(string.format("%d passed, %d failed", passed, #failed))

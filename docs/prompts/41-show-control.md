@@ -152,6 +152,10 @@ never run code from inside it.
     NOCTURNE and REST or VOID play only in the very quietest. The 17 Fits move onto the catalogue's feature centres
     (b1's Kit fix, no question needed: answer 24's "the hardest drops get HAMMER" needs it).
 
+26. **The look round is approved** (the user, 2026-11-03, "This is too complex, just approve", when given the
+    command-bar look-round steps for b1-41-cand 839634a7). The 8-item candidate Play passed in TestPlace, so the ClubRig
+    MOONLIGHT build turn and the merge of the whole set go ahead without a user look.
+
 ## Decided by the director from answer 7 (2026-11-02)
 
 - **Fast swings near a head's nadir:** option A. The core emits today's scan spread unchanged

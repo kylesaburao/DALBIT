@@ -46,9 +46,26 @@ walkable and collide.
 
 ### Rig (the overhead rig)
 
-`{ Footings (6 boxes), Columns (6 boxes), Beams (3 collecting beams), Trusses (3: { Azimuth, Chords (2), Verticals
-(10), Diagonals (9) }), Hangers (3), Rings (3: { Id, Role, Centre, InnerR, OuterR, ZMin, ZMax, Segments }),
-CrossMembers (36), Pa (10 hangs: { Carrier, Hanger (beams), Modules (6 boxes) }) }`
+`{ Footings (6 boxes), Columns (6 boxes, each with its built top Top), Beams (1 collecting beam), Trusses (3, trimmed
+to their seats: { Azimuth, Chords (2), Verticals (10), Diagonals (9) }; none while the roof's spine curves stand for
+them), Hangers (9 ring hangers: a ring per spine), Rings (3: { Id, Role, Centre, InnerR, OuterR, ZMin, ZMax, Segments
+}), CrossMembers (36), Pa (10 hangs: { Carrier, Hanger (beams), Modules (6 boxes) }) }`
+
+The Rig table is built by `seoul_production_rigtable.py` (the archive read through ctx, the portal's decisions below
+and the spines); seoul_production.py's `_rig`, `rig_envelopes` and `spine_lines` call it.
+
+The portal against the towers (seoul_production_rigtable.py, by archive id):
+- `DROPPED_BEAMS`: NEEDLE's and GUST's collecting beams (`rigging.portal_collecting_beam.001` and `.003`) are not
+  built (answer 137: the spines end at the towers' shoes, so they hold nothing). The six columns stay; the one-for-one
+  check expects the two beams built nowhere.
+- A column's `Top` is its built top (`seoul_production_rig.column_top`): its shaft's top, or, where the kept beam's end
+  stands on it (SKY GATE's columns 003 and 004 carry beam 002), the beam's top flange's top. There a head block in the
+  column's own section carries the shaft up from its archive top, the cap plate sits on it and the Tower white corner
+  strips run up to it, so the beam frames into the columns' faces. The other four columns keep their cap plate on
+  their own top.
+- `EXPOSED`: the members that stand in front of a tower's glass, which steps behind them, each id -> that tower's key
+  (s4's keys, `seoul_towers_values.TOWERS`): SKY GATE's columns 003 and 004 and beam 002 -> `SkyGate` (answers 117,
+  137), NEEDLE's columns 001 and 002 -> `Needle` (answer 118). `rig_envelopes` marks their envelopes (below).
 
 A ring's `Segments` is its count of straight pieces (the section picks the smallest count whose chord sag stays within
 `Detail.RingSag`). Megacolumns stand founded at grade (archive r 81.6 m column face; answer 39 item 4 says about 12
@@ -78,6 +95,15 @@ segments (d2: the archive's lighting_reveal only, built by s2 as 10 segments; id
 `Sensors`: the 12 rig_sensor points (small units on the rig). `Monitors`: the 24 perimeter_monitor points (small units
 on short floor masts). Not show fixtures: built one for one, tagged non-show (d2).
 
+Each `Monitors` row is `{ Id, Position, Archive, Moved }` (seoul_production_monitors.place):
+- `Id`: the archive id (`experience.perimeter_monitor.NNN`), kept when the monitor moves.
+- `Archive`: the archive's point, (x, y, z) plan studs.
+- `Moved`: true when the mast's clear square at the archive point lies within the keep-out of one of s2's stair wells
+  (the well head's reach plus one walking lane, `seoul_production_monitors.keep`); false otherwise.
+- `Position`: where the mast is built. It equals `Archive` when `Moved` is false. When `Moved` is true, the monitor
+  slides along its own ring (same radius and height) to the nearest clear angle, counter-clockwise on a tie.
+  `seoul_production_checks` checks every mast against the wells.
+
 ### SoundPoints (the stadium zone's emitter points)
 
 `SoundPoints`: 18 `{ Name, Position, Yaw }`, one per hang, named by the hang (`Pylon01`..`Pylon08`, `Pa01`..`Pa10`), at
@@ -87,9 +113,9 @@ Kit.Sound.PlacedZoneAttribute is set; the roll-off comes from the Placed row (b3
 
 ### Spots (for b4's crowd and DJ consumers; b4's shape, 2026-11-02)
 
-- `Counters` (10): `{ Station, Stand, Facing, Wait, Gear }`. Stand and Facing come from experience.dj_location
-  (position, azimuth_deg) and stage.dj_counter (facing_azimuth_deg): the stand point on the deck behind each counter,
-  facing out. `Wait` and `Gear` are nil for the stadium (no waiting spot, no console gear animations).
+- `Counters` (10): `{ Id, Station, Stand }`, in plan azimuth order round the ring (b4's rotation spreads DJs by index):
+  the stand point on the deck behind each counter, from experience.dj_location. No Wait or Gear (absent: no waiting
+  spot, no console gear animations).
 - `Approach` (10, by station): `{ Points }`: each counter's last walked points from the floor to its Stand (up the
   stage's stair head, s2's, to the deck, then to the stand).
 - `Floor`: `{ Centre, InnerR, OuterR, Z, Exclusions }`: an annulus, InnerR the platform's edge, OuterR about 223 (the
@@ -114,18 +140,114 @@ Kit.Sound.PlacedZoneAttribute is set; the roll-off comes from the Placed row (b3
   Azimuth, Mount, BindingKey, Zone }`. Position plan studs (z above the street); Yaw and Tilt degrees (Tilt -90 =
   straight down); Azimuth the plan angle about the stadium centre in degrees [0, 360); Zone the fixture's zone id.
 - `Zones`: rows `{ Id, Topology, Center {x,y,z}, HalfExtents {x,y,z}, FocusHeight (or nil), ParentId (or nil) }`
-  (ShowNames.Topology values): `floor` (surface: the audience floor's box, half height 0), `sector.<n>` (surface: the
-  floor under ring sector n, parent `floor`; ring heads' zone), `pylon.<n>` (volume: the floor in front of pylon n that
-  its heads light; pylon n's heads' zone). Ring heads also carry ringPhase = Azimuth / 360.
-- Heads' `Yaw` is the mount yaw (Kit.yaw): mount-local -Z faces the stadium centre, Yaw = Azimuth + 90. `Root.version`
-  is a number (the manifest's revision).
+  (ShowNames.Topology values): `floor` (surface: the audience floor's box, half height 0), `ring` (ring: the
+  production annulus at the ring heads' tilt height; the ring heads' zone, with ringPhase = Azimuth / 360),
+  `sector.<n>` (surface: the floor under ring sector n, parent `floor`), `pylon.<n>` (volume: the floor in front of
+  pylon n that its heads light; pylon n's heads' zone).
 - `HeadLimits`: `{ PanMin, PanMax, TiltMin, TiltMax, PanVelocity, TiltVelocity, PanAcceleration, TiltAcceleration }`
   in radians, rad/s and rad/s^2 (ShowTypes.Limits), one set for every stadium head; `HeadRest = { Pan, Tilt }`.
 - `Spots`: as above.
 
+### Show and ArchDomains (answer 63; b1's venue contract v1.3)
+
+- `Show = { Venue, Rig, Runs }`: the venue id, the show rig's Models index, and `Runs = { { Model, Run } }`, each LED
+  strip run's Models index and its stable run id. SeoulProduction.luau applies VenueNames' Tag.Rig and Attr.Venue to the
+  rig and Tag.Fixture, Attr.Run and Attr.Venue to each run (SeoulShow's row form); the plan carries no show names.
+- LED white strips (show-driven, steadily lit until the stadium's show runs): one strip per ring piece on each of the
+  three rings' outer faces, 18 runs (one per ring per sector), run id = fixture id `house.rigging.led_strip.NNN` (family
+  LedStrip, by ring then sector), each run a model `LedStripNNN` under the Rig's `led` group; each strip part carries
+  ShowDomain (the run id) and ShowSample (1..n clockwise).
+- `ArchDomains`: 18 rows `{ id, group ("sector.<n>"), topology "path", sampleCount, origin 0, direction 1, radius (ring
+  mid radius over the production ring's) }`, shaped for RoomTypes.ArchDomain; also in SeoulShowPlan.Production. A
+  client maps samples through the ShowDomain/ShowSample attributes (Parts indices are not stable across regenerations).
+- Tower white strips (always lit, architecture): the megacolumns' four corners and a line under each ring piece, broken
+  round hung mounts, finish `K:SeoulTowers.TowerWhite` (s4's Kit.SeoulTowers.Finish).
+
+The venue's run contract is one module, `studio/context/seoul_show_runs.py` (pure Python, loaded with runpy or
+imported), which both sections code against:
+- Run ids: the rig's `house.rigging.led_strip.NNN` (`RIG_RUN_ID`; seoul_production.py's `LED_ID` is this one) and the
+  towers' `house.<TowerKey>.<role>.NNN` (`TOWER_RUN_ID`), NNN from 001 within its tower and role.
+- Domain rows: `{ id, group, topology, sampleCount, origin 0, direction 1, radius }`. The rig's group is `sector.<n>`,
+  its topology `path` and its radius in (0, 1]; a tower's group is its tower key and its radius 1. sampleCount is at
+  least 1.
+- `TOWER_RUNS`, the towers' 17 runs (agreed by s4 and s3 through d2), tower -> role -> (topology, count): Needle ribbon
+  (path, 4); Gust corner_line (path, 4), diagonal_line (path, 4), outline (ring, 1); SkyGate frame_edge (ring, 2:
+  .001 the boulevard mouth, .002 the stadium mouth; answer 110), curve_line (path, 2). Not runs: the foot rings,
+  NEEDLE's glass band, the node plates (sampled on a ribbon run), the tip lamp and SKY GATE's warm ribs.
+  `tower_run_ids()` lists the 17 ids.
+- `validate(runs, domains, expected=None)` checks the id formats, ids unique across the runs and across the domains,
+  runs and domains one to one, every row's fields complete and in range, sampleCount at least 1, and, given
+  `expected` (TOWER_RUNS' shape), the tower runs exactly that table's ids and topologies. Production's checks run it on
+  its 18 runs.
+- `venue_checks(ctx)` validates every venue section that has run (Production's Show.Runs, the Towers' ShowLines runs)
+  together, with the towers' set against TOWER_RUNS. Production runs before Towers, so the towers' checks call it:
+  `out += SHOW_RUNS.venue_checks(ctx)`.
+
+### Rig envelopes (answers 90, 117, 118, 120)
+
+The megacolumns rise in or in front of each tower's base (GUST's inside it; NEEDLE's and SKY GATE's exposed in front of
+the glass) and the trusses end at the towers' shoes (Spines).
+`rig_envelopes(ctx)` (seoul_production.py, from ctx and the archive only; the boxes are
+`seoul_production_rig.envelopes`) gives the clearance boxes s4 keeps its towers out of, `{ Id, Role, C, S, Yaw }` in
+plan studs, z above the street: each footing as built (`footing`); each column grown by the most its detail stands
+proud (splice bands with their bolts, the Tower white corner strips, the cap overhang) from its foot to the cap plate's
+top (`column`); each column's foot, the base plate's reach past the faces and the plate plus stiffeners' height
+(`column_foot`, the column's Id); each collecting beam grown by its flanges (`collecting_beam`); and each radial truss
+as one box round its chords, verticals, diagonals and gussets, from its outer face at its seat to its inner end,
+between the lower chord's underside and the upper chord's top (`radial_truss`, Id `house.rigging.radial_truss.NNN`).
+Every margin is the rig module's detail constants. The suites check that every footing, column, beam and truss part
+lies inside one of its member's envelopes. Every envelope of an `EXPOSED` member (a column's shaft and its foot, which
+stands at the street below any glass, and SKY GATE's beam) carries `Exposed`, the tower's key (`Needle`, `SkyGate`);
+no other envelope has the field. The column envelope reaches its built top's cap plate. `EXPOSED`, `DROPPED_BEAMS`
+and the tower keys are `seoul_production_rigtable.py`'s.
+
+### Spines (answers 120, 123, 127, 131, 137, 139, 142)
+
+The roof closes over the stage and carries the rings: the three radial trusses are the roof's three main spines, each
+ending at a bronze shoe on a tower's drum-side face at about z 120, so nothing of the rig enters a tower; the rings stay
+at the archive's heights and hang from the spines; the PA hangs (the speaker arrays) stay where they are. The pure
+logic is `seoul_production_spines.py` (its suite `tests/seoul_production_spines_test.py`).
+
+- `spine_lines(ctx)` (seoul_production.py): one spine per truss, `{ Azimuth, Source, Seat, Line, Hang, W, H }` in plan
+  studs: `Seat` the seat point, `Line` the centre line from the seat inward, `Hang` the line the ring hangers attach to,
+  `W` and `H` the section. For the roof to clad. The roof's functions and the towers' lofts this reads must not call
+  `spine_lines`, `rig_envelopes` or the section, which read them. Nothing `spine_lines` or `rig_envelopes` calls
+  imports or calls the towers' roof seat (`seoul_towers_roof_seat`), whose `face_band` reads `rig_envelopes`.
+- The seat, in order: the roof's spring (`seoul_roof.roof_springs(ctx)`, the springs whose role is
+  `seoul_roof.ROLE_SPINE`, each truss taking the spring nearest its axis; Source `roof`). Until the roof is here, per
+  truss, PROVISIONAL: where the truss's section (its envelope's half width each side of its axis) first meets the
+  drum-facing face of a kept collecting beam whose z band holds the truss's mid height (Source `beam`: answer 142,
+  SKY GATE's spine ends on exposed beam 002, where b3's bronze shoe sits on the beam, not on the glass); else where it
+  first meets a tower's loft outline at its underside, mid height and top (`seoul_towers_loft.loft(ctx, key)`, the
+  tower's own `SOURCE` as s4 builds it, interpolated by `seoul_towers_facade.envelope`; Source `outline`: NEEDLE's and
+  GUST's on their faces); else the truss's own outer face (Source `end`). The checks print the sources on one line.
+- The trim re-panels each truss along its plan axis so its outer face (its envelope's: the end vertical's half width
+  past the chords) lies on the seat: every member's distance out from the inner end is scaled, its offset and z kept,
+  every archive id and the counts kept. The inner end, where the production ring hangs, doesn't move.
+- When the roof also exposes its spine curves (`seoul_roof.spine_curves(ctx)`: `{ points (from the seat inward),
+  section (w, h) }`), the curves are the spines (each truss taking the curve whose seat lies nearest its axis), hung
+  from the curve itself, and no truss part is built or boxed in `rig_envelopes`: the roof's spines are the trusses
+  (answer 123), so no seat or trim is computed and `rig_envelopes` calls nothing of the roof. The one-for-one checks
+  then take the trusses' archive members as carried by the roof.
+- The roof's contract as read here is one table, `seoul_production_spines.ROOF` (`roof_springs`, `ROLE_SPINE`,
+  `spine_curves`, a spring's `role` and `point`, a curve's `points` and `section`); the towers' lofts' is
+  `seoul_production_spines.LOFT`.
+- Ring hangers (`ring_hangers`): a hanger from every spine to every ring, in the structural finish (P:Fin, answer
+  139's bronze). Plumb where the spine's `Hang` passes over the ring's band (from the `Hang` point nearest the band's
+  mid radius); where it doesn't (a level truss ends over the production ring's outer edge, short of the inner rings),
+  raking from the `Hang`'s inner end down to the band's mid radius under that end's bearing. Each ends inside its ring
+  by the archive primary hanger's own reach into the production ring, in that hanger's section. The production ring's
+  three keep the archive primary hangers' ids and reproduce them exactly under today's level trusses; the others are
+  `house.rigging.ring_hanger.NNN`. The 36 cross members between the secondary and production rings stay.
+- Checks: the seats' source; every truss's outer face at its seat within `SEAT_TOL` (or every curve starting at its
+  seat); no beam or truss envelope inside a tower's loft outline but the exposed members' and the trusses seated on an
+  exposed beam (the columns, their feet and footings are the towers' to host by answer 90 or exposed; a passing
+  PROVISIONAL note while the towers' loft isn't here); the rings at the archive's heights; every hanger's top on a spine's `Hang` and its foot in its
+  ring's band; every ring hung from every spine.
+
 ## Built tree (`Workspace.DalbitSeoul.Production`)
 
-- `Compounds`: one Atomic model per compound (plinth, fence, gate, cabinets, pylon structure).
+- `Compound01`..`Compound08`: one Atomic model per compound, holding Ground, Fence, Cabinets, Pylon, Ladder and Gate.
 - `Frame`: the rig's structure in Atomic chunks (footings and columns, trusses, rings, PA steel).
 - `Rig`: the show rig model, attribute `ShowVenue` = the venue id and tag `ShowRig` (names from VenueNames once on
   main; until then SeoulNames.Production), holding every fixture model in folders by Group. Each fixture model's Name
@@ -150,6 +272,6 @@ inward normal for ring heads, as EclipseManifest). Zones: one per ring sector, o
 Minimal and dormant until the show is designed: Id, Zone, Lists, Manifest = "SeoulManifest", Plan = "SeoulShowPlan",
 Show = { Heads = false, Families = {} }, Beat = { Shake = false, Djs = false, Dancers = false, Npcs = false,
 EnergyStep = Kit.ClubLife.ShowBeat.EnergyStep, MaxLate = Kit.ClubLife.ShowBeat.MaxLate } (by reference), Crowd =
-{ Counts = { Day = 60, Night = 90, Event = 120 }, StartDancing, Shake = { Club, Pit, Rim } }, Djs = { Cast =
+{ Counts = { Low = 60, Night = 90, Full = 120 }, StartDancing, Shake = { Club, Pit, Rim } }, Djs = { Cast =
 { Headliner, Hype (6) } (placeholder looks), Rotation = { Kind = "counter", Every = "track" } }; no Rave, no Room. All
 frozen. The crowd level attribute's name is b3's. Lands only after b1's contract is on main.

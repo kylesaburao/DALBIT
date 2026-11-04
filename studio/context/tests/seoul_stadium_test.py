@@ -8,18 +8,24 @@ touching but facing opposite ways, and a Kit.Detail.COPLANAR_SET stand-off, are 
 by a quarter of their side, or one turned 30 degrees across another, are offenders; boxes touching face to face or
 overlapping by half the tolerance, and a box above a wedge's slope inside its bounding box, are fine; a cylinder is
 left out and counted), then checks peer_openings() (the risers one per seoul_production.riser_boxes record, and an
-ImportError without riser_boxes), heads_openings() on a fake seoul_below.stadium_heads record
-(fake_heads: s5's values today, plan studs; the floor's and the stage's tests build on it too) and step_edge(),
-builds section(ctx) with whichever section modules exist (the others print PENDING), runs checks(ctx, tables), prints
+ImportError without riser_boxes; every key present from s5's stadium_heads, and without it HeadsMissing, a section of
+no module and exactly one FAIL from checks naming seoul_below.stadium_heads), heads_openings() on a fake
+seoul_below.stadium_heads record (fake_heads: s5's values today, plan studs, the arrival read from s5's own
+stadium_heads; the floor's and the stage's tests build on it too) and step_edge(), builds section(ctx) with
+whichever section modules exist (the others print PENDING), runs checks(ctx, tables), prints
 the parts per model and the totals, and ends `ALL PASS` (exit 0) or lists each FAIL (exit 1). The walkability round
 the stair and lift heads (seoul_stadium_checks.walk_round) is tested on hand-made rows (a box inside the walkway, in
-the step-off lane or another opening fails; flush, overhead and the head's own parts don't count, and another
-section's part on the guard band is never the head's own), on other sections' tables in ctx.tables (a section's part
-rows counted, each other section named in the note whether counted or not) and on the section's parts with the inner
-wall's glass laid back across a concourse well's head, the layout before answer 80, which fails.
+the step-off lane or another opening fails; flush, overhead and the head's own parts don't count; another
+section's part on the guard band is not the head's own unless the head has peer_inside, when every other section's
+row inside its outline is; a lane reaching into the outline is clipped to outside it), on other sections' tables
+in ctx.tables (a section's part rows counted, each other section named in the note whether counted or not) and on
+the section's parts with the inner wall's glass laid back across a concourse well's head, the layout before answer
+80, which fails.
 """
 from __future__ import annotations
 
+import copy
+import importlib
 import math
 import os
 import sys
@@ -55,15 +61,14 @@ NEAR = WALK / 3                            # a box this far off the head stands 
 GUARD = UNIT / 4                           # the hand-made head's guard band: outline to opening
 
 # s5's stadium_heads today (plan studs and plan degrees), for fake_heads: the deck's spiral U and the lift head round
-# which it wraps, on the grid SPIRAL_XS by SPIRAL_YS; the arrival well; the 180-degree concourse well (the other two
-# are it turned about the stadium's centre)
+# which it wraps, on the grid SPIRAL_XS by SPIRAL_YS; the 180-degree concourse well (the other two are it turned about
+# the stadium's centre). The arrival well is s5's own record, read from seoul_below.stadium_heads.
 SPIRAL_XS = (1683.2, 1690.2, 1703.2, 1710.2)
 SPIRAL_YS = (-218.8, -211.7, -199.0, -191.8)
 SPIRAL_PIECES = ((1, 0, 2, 1), (2, 0, 3, 1), (2, 1, 3, 2), (2, 2, 3, 3), (1, 2, 2, 3), (0, 2, 1, 3))  # grid x0 y0 x1 y1
 SPIRAL_OUTLINE = ((0, 3), (0, 2), (2, 2), (2, 1), (1, 1), (1, 0), (3, 0), (3, 3))                   # the U, CCW
 LIFT_CELL = (1, 1, 2, 2)
 SPIRAL_STEP = (1686.7, -199.0, -90.0)
-ARRIVAL_BOX, ARRIVAL_STEP = (1456.6, -206.0, 1490.1, -194.0), (1456.6, -200.0, 0.0)
 CONCOURSE_BOX, CONCOURSE_STEP = (1690.5, 13.6, 1733.0, 25.6), (1733.0, 19.6, 180.0)
 CONCOURSE_TURNS = (("Concourse180", 0.0), ("Concourse060", -120.0), ("Concourse300", 120.0))  # plan degrees, unsorted
 FAR = 10.0                                 # studs: a step-off this far from every edge stands on none
@@ -151,6 +156,11 @@ def _step(x: float, y: float, yaw: float) -> dict[str, float]:
     return {seoul_stadium.STEP_X: x, seoul_stadium.STEP_Y: y, seoul_stadium.STEP_YAW: yaw}
 
 
+def _s5_heads(ctx: Any) -> dict[str, Any]:
+    """s5's real stadium_heads record (its module imported where the facade finds it)."""
+    return getattr(importlib.import_module(seoul_stadium.BELOW), seoul_stadium.STADIUM_HEADS)(ctx)
+
+
 def fake_heads(ctx: Any) -> dict[str, Any]:
     """A seoul_below.stadium_heads(ctx) record as s5's contract has it, with today's values."""
     h = seoul_stadium
@@ -162,8 +172,7 @@ def fake_heads(ctx: Any) -> dict[str, Any]:
                           h.HEAD_STEP_OFF: _step(step[0], step[1], CONCOURSE_STEP[2] + deg)})
     return {
         h.HEADS_CONCOURSE: concourse,
-        h.HEADS_ARRIVAL: {h.HEAD_NAME: "Arrival270", h.HEAD_POLY: _corners(*ARRIVAL_BOX),
-                          h.HEAD_STEP_OFF: _step(*ARRIVAL_STEP)},
+        h.HEADS_ARRIVAL: copy.deepcopy(_s5_heads(ctx)[h.HEADS_ARRIVAL]),
         h.HEADS_DECK_LIFT: {h.HEAD_NAME: "DeckLift", h.HEAD_POLY: _cell(LIFT_CELL)},
         h.HEADS_DECK_SPIRAL: {h.HEAD_NAME: "DeckSpiral", h.HEAD_POLY: [[SPIRAL_XS[i], SPIRAL_YS[j]] for i, j in
                                                                         SPIRAL_OUTLINE],
@@ -180,15 +189,17 @@ def test_openings(ctx: Any) -> None:
     boxes = seoul_production.riser_boxes(ctx)
     check(len(openings[seoul_stadium.OPEN_RISERS]) == len(boxes) > 0,
           "openings: one riser per seoul_production.riser_boxes record (%d)" % len(boxes))
-    check(len(openings[seoul_stadium.OPEN_WELLS]) == len(seoul_stadium.WELL_DEGS), "openings: three stair wells")
+    heads = _s5_heads(ctx)
+    check(len(openings[seoul_stadium.OPEN_WELLS]) == len(heads[seoul_stadium.HEADS_CONCOURSE]),
+          "openings: a stair well per s5 concourse head (%d)" % len(openings[seoul_stadium.OPEN_WELLS]))
     check(len(openings[seoul_stadium.OPEN_DECK]) >= MIN_DECK, "openings: the deck's lift and stair openings")
     steps = [(seoul_stadium.OPEN_WELL_STEPS, seoul_stadium.OPEN_WELLS),
              (seoul_stadium.OPEN_ARRIVAL_STEPS, seoul_stadium.OPEN_ARRIVAL)]
     present = [key in openings for key, _ in steps] + [seoul_stadium.OPEN_DECK_STEPS in openings]
-    check(all(present) or not any(present), "openings: the step-offs all sent or all PROVISIONAL (%s)" % present)
-    if all(present):
-        for key, polys in steps:
-            check(len(openings[key]) == len(openings[polys]), "openings: a step-off per polygon of %s" % polys)
+    check(all(present), "openings: the step-offs all present (%s)" % present)
+    for key, polys in steps:
+        check(len(openings.get(key, [])) == len(openings[polys]), "openings: a step-off per polygon of %s" % polys)
+    check(len(openings.get(seoul_stadium.OPEN_DECK_STEPS, [])) == 1, "openings: the spiral's one step-off")
 
 
 def test_risers_required(ctx: Any) -> None:
@@ -206,6 +217,32 @@ def test_risers_required(ctx: Any) -> None:
         sys.modules[seoul_stadium.PRODUCTION] = real
 
 
+def test_heads_required(ctx: Any) -> None:
+    """Without seoul_below.stadium_heads the openings raise HeadsMissing; the section builds no module and names the
+    missing interface; checks gives exactly one FAIL naming it."""
+    real = importlib.import_module(seoul_stadium.BELOW)
+    bare = types.ModuleType(seoul_stadium.BELOW)
+    bare.__spec__ = real.__spec__   # found where the real one is, but without stadium_heads
+    sys.modules[seoul_stadium.BELOW] = bare
+    try:
+        try:
+            seoul_stadium.peer_openings(ctx, log=lambda _line: None)
+            check(False, "openings: a seoul_below without stadium_heads is refused")
+        except seoul_stadium.HeadsMissing:
+            check(True, "openings: a seoul_below without stadium_heads is refused")
+        tables = seoul_stadium.section(ctx)
+        found = seoul_stadium.checks(ctx, tables)
+    finally:
+        sys.modules[seoul_stadium.BELOW] = real
+    name = "%s.%s" % (seoul_stadium.BELOW, seoul_stadium.STADIUM_HEADS)
+    check(tables[seoul_stadium.BUILT_KEY] == [] and tables.get(seoul_stadium.MISSING_KEY) == name
+          and all(k in tables for k in (seoul_stadium.INTERFACES_KEY, seoul_stadium.OMITTED_KEY)),
+          "section: without stadium_heads no module is built and %s is named" % name)
+    seoul_plan.normalise(tables)  # raises on a value SeoulPlan.luau can't hold
+    check(len(found) == 1 and not found[0][0] and name in found[0][1],
+          "checks: without stadium_heads exactly one FAIL naming %s (%s)" % (name, found))
+
+
 def test_heads(ctx: Any) -> None:
     ops = seoul_stadium.heads_openings(fake_heads(ctx))
     yaws = [s.yaw for s in ops[seoul_stadium.OPEN_WELL_STEPS]]
@@ -214,8 +251,11 @@ def test_heads(ctx: Any) -> None:
     deck = ops[seoul_stadium.OPEN_DECK]
     check(len(deck) == 1 + len(SPIRAL_PIECES) and deck[0] == [tuple(p) for p in _cell(LIFT_CELL)],
           "heads: the deck's openings are the lift's, then the spiral's %d pieces" % len(SPIRAL_PIECES))
+    arrival = _s5_heads(ctx)[seoul_stadium.HEADS_ARRIVAL][seoul_stadium.HEAD_STEP_OFF]
+    arrival_step = seoul_stadium.StepOff(*(float(arrival[k]) for k in (seoul_stadium.STEP_X, seoul_stadium.STEP_Y,
+                                                                        seoul_stadium.STEP_YAW)))
     check(ops[seoul_stadium.OPEN_DECK_STEPS] == [seoul_stadium.StepOff(*SPIRAL_STEP)]
-          and ops[seoul_stadium.OPEN_ARRIVAL_STEPS] == [seoul_stadium.StepOff(*ARRIVAL_STEP)],
+          and ops[seoul_stadium.OPEN_ARRIVAL_STEPS] == [arrival_step],
           "heads: the spiral's and the arrival's step-offs carried through")
     check(all(geom._signed_area(p) > 0 for key in seoul_stadium.POLYGON_KEYS[1:] for p in ops[key]),
           "heads: every polygon CCW")
@@ -278,7 +318,37 @@ def test_walk_round() -> None:
     check(not hole.ok, "walk: another opening inside the walkway fails")
     peer = sc.walk_round(head, sc.blockers([guard], rows.corners, owner=_peer_keys()[0]))
     check(not peer.ok and peer.nearest is not None and peer.nearest.owner == _peer_keys()[0],
-          "walk: another section's part on the head's guard band is never its own and fails")
+          "walk: another section's part on the head's guard band is not its own by default and fails")
+    test_walk_peer_inside(head, guard)
+    test_walk_lane_clip(head)
+
+
+def test_walk_peer_inside(head: sc.WalkHead, guard: list[Any]) -> None:
+    """With peer_inside (the deck's heads), another section's rows inside the outline are the head's own, over its
+    opening too (s5's lift head on the lift footprint); one reaching past the outline still blocks."""
+    half, owner = UNIT / 2, _peer_keys()[0]
+    deck = head._replace(peer_inside=True)
+    over = _box(0, 0, UNIT / 2, GUARD, GUARD, UNIT)
+    inside = sc.walk_round(deck, sc.blockers([guard, over], rows.corners, owner=owner))
+    check(inside.ok, "walk: with peer_inside, another section's rows inside the outline are the head's own")
+    past = sc.walk_round(deck, sc.blockers([_box(half, 0, UNIT / 2, GUARD, GUARD, UNIT)], rows.corners, owner=owner))
+    check(not past.ok, "walk: with peer_inside, another section's row reaching past the outline still blocks")
+
+
+def test_walk_lane_clip(head: sc.WalkHead) -> None:
+    """A step-off lane reaching into the head's outline is clipped to outside it: a row in the clipped stretch is no
+    lane hit, one in the kept stretch is."""
+    half, owner = UNIT / 2, _peer_keys()[0]
+    lane = [(-half + GUARD, half), (-half - WALK, half), (-half - WALK, -half), (-half + GUARD, -half)]
+    reaching = head._replace(lane=lane)
+    area = sum(geom.polygon_area(p) for p in sc.lane_pieces(reaching))
+    check(abs(area - WALK * UNIT) < 1e-9, "walk: the lane less the outline, %.4f sq studs (%g)" % (area, WALK * UNIT))
+    band = _box(-half + GUARD / 2, 0, UNIT / 2, GUARD / 2, GUARD / 2, UNIT)   # in the outline, in the lane's reach
+    clipped = sc.walk_round(reaching, sc.blockers([band], rows.corners, owner=owner))
+    check(len(clipped.lane_hits) == 0, "walk: a row where the lane runs over the outline is no lane hit")
+    kept = sc.walk_round(reaching, sc.blockers([_box(-half - WALK + UNIT / 2, 0, UNIT / 2, UNIT / 2, UNIT / 2, UNIT)],
+                                               rows.corners, owner=owner))
+    check(len(kept.lane_hits) == 1, "walk: a row in the clipped lane's kept stretch is a lane hit")
 
 
 def _peer_keys() -> list[str]:
@@ -364,6 +434,7 @@ def main() -> int:
     ctx = seoul_plan.Ctx(objects, constants)
     test_openings(ctx)
     test_risers_required(ctx)
+    test_heads_required(ctx)
     test_heads(ctx)
     test_step_edge(ctx)
     test_peer_blockers(ctx)

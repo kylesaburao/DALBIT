@@ -478,14 +478,14 @@ local function shadePocket(f, m, a0, a1, gd, zh)
 	fbox(f, m, "ShadePocket", a0, MW, zh - XF.reveal.h, a1, gd, zh, F.ShadePocket, true)
 end
 
--- the fronts STREET spills café tables in front of (DP.GROUND.street.cafes: DP.BUILDINGS indices): a tables room
+-- the fronts STREET spills café tables in front of (DP.GROUND.street.cafes: DP.BUILDINGS ids): a tables room
 -- and a café or food name
 local CAFES = {}
 for _, i in (DP.GROUND and DP.GROUND.street and DP.GROUND.street.cafes) or {} do
 	CAFES[i] = true
 end
 
--- the vista faces per building (DistrictPlan.DETAIL_POLISH.vista: {building index, face})
+-- the vista faces per building (DistrictPlan.DETAIL_POLISH.vista: {building id, face})
 local VISTA = {}
 for _, v in X.vista or {} do
 	VISTA[v[1]] = VISTA[v[1]] or {}
@@ -1690,13 +1690,15 @@ function Shophouse.build(parentAt, folder)
 	local function count(family, n)
 		counts[family] = (counts[family] or 0) + n
 	end
-	-- buildings, grouped by their block so each chunk fills from one block
+	-- buildings, grouped by their block so each chunk fills from one block; each is known by its id (BUILDING_FIELDS'
+	-- last: its seed, and the key SHOPS, the cafes and the vista faces name it by)
 	local order = {}
 	allRects = {}
-	for i, row in DP.BUILDINGS do
+	for _, row in DP.BUILDINGS do
 		local r = { row[1], row[2], row[3], row[4] }
-		allRects[i] = r
-		local b = { i = i, rect = r, front = row[5], storeys = row[6], sign = row[7], level = row[8], tag = row[9] }
+		local id = row[10]
+		allRects[id] = r
+		local b = { i = id, rect = r, front = row[5], storeys = row[6], sign = row[7], level = row[8], tag = row[9] }
 		b.parent = parentAt((r[1] + r[3]) / 2, (r[2] + r[4]) / 2)
 		table.insert(order, b)
 	end

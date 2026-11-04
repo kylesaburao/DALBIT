@@ -1,29 +1,36 @@
 --!strict
 -- Offline build of the REAL generated Seoul 2100 Production (brief 42, s3): SeoulProduction.build on SeoulPlan's own
--- Production table (as studio/context/seoul_plan.py wrote it), on seoul_mock with the real Kit, the real VenueNames
+-- Production table (as studio/context/seoul_plan.py wrote it), with the real SeoulProductionSound, on seoul_mock with
+-- the real Kit, the real VenueNames
 -- (injected through the kit record as SeoulBuild.deps() does) and a recording stand-in Walls. The kit's Finish answers
 -- only the names Context.Finish defines (read from studio/context/Context.luau's source), so an F: key the real
 -- Context lacks fails here as it would in Studio, where seoul_mock's own stand-in answers any key. It checks:
 --   the build completes with no error and no warning;
---   the built part count is the plan's Parts row count;
+--   the built part count outside the music zone's model is the plan's Parts row count, and the zone's model holds one
+--     carrier part per Production.SoundPoints entry;
 --   every model the plan names is built under its parent, and none holds more than Root.chunk parts of its own (rows.md,
 --     the generators' parts_in); each Atomic model holding more under it in all is printed as a note;
 --   every gate goes through Walls (park and swing once each, on its leaf model, its carrier part, a Kit.Sound.Doors
 --     kind);
 --   the rig model (Show.Rig) carries VenueNames.Tag.Rig and VenueNames.Attr.Venue = Show.Venue, a
 --     Kit.ShowCrowd.Venues id;
+--   each Show.Runs entry's model (the 18 LED runs) carries VenueNames.Tag.Fixture, VenueNames.Attr.Run = its run id and
+--     VenueNames.Attr.Venue = Show.Venue, and no other model carries the fixture tag;
+--   the music zone: one AudioPlayer, named by its zone's Kit.Sound.Placed sounds[1] (the zone Kit.ShowVenues[venue]
+--     .Zone), carrying Kit.Sound.PlacedZoneAttribute = the zone and the tag Kit.Sound.PlacedTag, and wired to one
+--     emitter per sound point (the 18: 8 pylons and 10 PA hangs), each named by its point;
 --   every light, beam and emitter is built (one per row) and disabled;
 --   every finish key resolves against the real Kit (P:, K:) or Context.Finish (F:), and every part has a material and
 --     a colour;
 --   SeoulPlan's Production lists are left as generated.
 -- It prints the part count and the build's time.
 -- Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_production_real.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulShow.luau studio/context/SeoulProduction.luau studio/context/Context.luau
+--     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_production_real.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulShow.luau studio/context/SeoulProduction.luau studio/context/Context.luau studio/context/SeoulProductionSound.luau
 -- Prints PASS or FAIL per check, then "DONE ALL PASS" or errors on a failure.
-local kitSrc, partsSrc, readSrc, rowsSrc, showSrc, prodSrc, contextSrc = ...
+local kitSrc, partsSrc, readSrc, rowsSrc, showSrc, prodSrc, contextSrc, soundSrc = ...
 assert(
-	kitSrc and partsSrc and readSrc and rowsSrc and showSrc and prodSrc and contextSrc,
-	"pass Kit, SeoulParts, SeoulRowsRead, SeoulRows, SeoulShow, SeoulProduction and Context (see the header)"
+	kitSrc and partsSrc and readSrc and rowsSrc and showSrc and prodSrc and contextSrc and soundSrc,
+	"pass Kit, SeoulParts, SeoulRowsRead, SeoulRows, SeoulShow, SeoulProduction, Context and SeoulProductionSound (see the header)"
 )
 local Mock = require("./seoul_mock")
 local SeoulNames = require("../SeoulNames")
@@ -49,8 +56,14 @@ local SeoulRows = Mock.load(rowsSrc, "SeoulRows", {
 })
 local SeoulShow =
 	Mock.load(showSrc, "SeoulShow", { SeoulNames = SeoulNames, SeoulParts = SeoulParts, SeoulRowsRead = SeoulRowsRead })
+local SeoulProductionSound = Mock.load(
+	soundSrc,
+	"SeoulProductionSound",
+	{ SeoulNames = SeoulNames, SeoulParts = SeoulParts, SeoulRowsRead = SeoulRowsRead }
+)
 local SeoulProduction = Mock.load(prodSrc, SeoulNames.Modules.Production, {
 	SeoulNames = SeoulNames,
+	SeoulProductionSound = SeoulProductionSound,
 	SeoulParts = SeoulParts,
 	SeoulRowsRead = SeoulRowsRead,
 	SeoulRows = SeoulRows,
@@ -70,6 +83,10 @@ local CAP = SeoulPlan.Root.chunk
 local LIGHT_CLASSES = table.freeze({ SpotLight = true, SurfaceLight = true, PointLight = true })
 local BEAM_CLASS, EMITTER_CLASS, MODEL_CLASS = "Beam", "ParticleEmitter", "Model"
 local PART_CLASS = "BasePart" -- IsA's class for any part
+local AUDIO_PLAYER, AUDIO_EMITTER, WIRE = "AudioPlayer", "AudioEmitter", "Wire"
+-- the production's design counts (docs/detail-notes/seoul/production.md): the LED strip runs (answer 63) and the
+-- sound points (8 pylon arrays and 10 central PA hangs)
+local LED_RUNS, SOUND_POINTS = 18, 18
 -- a source's lines, and a time in seconds as printed
 local LINE, SECONDS = "[^\n]*", "%.2f"
 
@@ -163,11 +180,18 @@ check(#Mock.warnings == 0, `no warning ({#Mock.warnings})`)
 
 -- ---------------------------------------------------------------- parts
 local descendants = section:GetDescendants()
-local partCount = 0
+-- the music zone's model (SeoulProductionSound's), whose carrier parts are no Parts rows
+local soundModel = section:FindFirstChild(SeoulNames.Production.Sound.Model)
+local soundPoints: { any } = prod.SoundPoints
+local partCount, carrierCount = 0, 0
 local unfinished = 0
 for _, d in descendants do
 	if d:IsA(PART_CLASS) then
-		partCount += 1
+		if soundModel ~= nil and d:IsDescendantOf(soundModel) then
+			carrierCount += 1
+		else
+			partCount += 1
+		end
 		if d.Material == nil or d.Color == nil then
 			unfinished += 1
 		end
@@ -176,6 +200,10 @@ end
 local planParts = #prod[K.Parts]
 print(`     parts built {partCount}, plan Parts rows {planParts}, build {string.format(SECONDS, took)} s`)
 check(partCount == planParts, `the built part count is the plan's Parts count ({partCount} of {planParts})`)
+check(
+	soundModel ~= nil and carrierCount == #soundPoints,
+	`the music zone's model holds one carrier per sound point ({carrierCount} of {#soundPoints})`
+)
 
 -- ---------------------------------------------------------------- models
 local models: { [string]: { any } } = {}
@@ -287,6 +315,81 @@ local rig = rigs[1]
 check(
 	#rigs == 1 and rig.Name == rigName and rig:GetAttribute(A.Venue) == venue and isVenue,
 	`the rig {rigName} alone carries VenueNames.Tag.Rig and Attr.Venue = {tostring(venue)}, a Kit.ShowCrowd venue`
+)
+
+-- ---------------------------------------------------------------- the LED runs
+local runs: { any } = show[SHOW.Runs]
+local runModels: { [any]: string } = {} -- each run's built model, by its run id
+for _, d in descendants do
+	if d:HasTag(T.Fixture) then
+		runModels[d] = d:GetAttribute(A.Run)
+	end
+end
+local badRuns: { string } = {}
+local tagged = 0
+for _ in runModels do
+	tagged += 1
+end
+for _, r in runs do
+	local name, id = modelName(r[SHOW.RunModel]), r[SHOW.RunId]
+	local found = false
+	for m, runId in runModels do
+		found = found or (m.Name == name and runId == id and m:GetAttribute(A.Venue) == venue)
+	end
+	if not found then
+		table.insert(badRuns, `{name} ({id})`)
+	end
+end
+for _, b in badRuns do
+	print(`     run unmarked: {b}`)
+end
+check(
+	#runs == LED_RUNS and tagged == LED_RUNS and #badRuns == 0,
+	`the {LED_RUNS} LED runs carry VenueNames.Tag.Fixture, Attr.Run and Attr.Venue ({#runs} runs, {tagged} tagged, {#badRuns} unmarked)`
+)
+
+-- ---------------------------------------------------------------- the music zone
+local zone = Kit.ShowVenues[venue].Zone
+local soundKey = Kit.Sound.Placed[zone].sounds[1]
+local players, wires, zoneEmitters = {}, {}, {}
+for _, d in descendants do
+	if d.ClassName == AUDIO_PLAYER then
+		table.insert(players, d)
+	elseif d.ClassName == WIRE then
+		table.insert(wires, d)
+	elseif d.ClassName == AUDIO_EMITTER then
+		zoneEmitters[d.Name] = d
+	end
+end
+local player = players[1]
+check(
+	#players == 1
+		and player.Name == soundKey
+		and player:GetAttribute(Kit.Sound.PlacedZoneAttribute) == zone
+		and player:HasTag(Kit.Sound.PlacedTag),
+	`one AudioPlayer {soundKey} carrying {Kit.Sound.PlacedZoneAttribute} = {zone} and the tag {Kit.Sound.PlacedTag} ({#players} players)`
+)
+-- every emitter reached from the player along the wires (through any filter or fader in its chain)
+local reached, frontier = {}, { player }
+while player ~= nil and #frontier > 0 do
+	local from = table.remove(frontier)
+	for _, w in wires do
+		if w.SourceInstance == from and not reached[w.TargetInstance] then
+			reached[w.TargetInstance] = true
+			table.insert(frontier, w.TargetInstance)
+		end
+	end
+end
+local wired = 0
+for _, p in soundPoints do
+	local e = zoneEmitters[p.Name]
+	if e ~= nil and reached[e] == true then
+		wired += 1
+	end
+end
+check(
+	#soundPoints == SOUND_POINTS and wired == SOUND_POINTS,
+	`the player is wired to an emitter named by each of the {SOUND_POINTS} sound points ({wired} of {#soundPoints})`
 )
 
 -- ---------------------------------------------------------------- lights, beams and emitters

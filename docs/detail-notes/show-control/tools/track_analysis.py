@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Derives each ECLIPSE track's analysis from its band log and writes studio/club/client/Show/TrackData.luau.
+"""Derives each show venue's track analysis from its band log and writes studio/club/client/Show/TrackData.luau.
 
 Run from the repo root in Python's isolated mode, giving the folder of band logs (one <key>.csv per Kit.Sound.Assets
 key, written by docs/detail-notes/eclipse-cues/tools/recv.py from the band logger). The committed TrackData comes
@@ -10,12 +10,16 @@ from the committed logs in docs/detail-notes/eclipse-cues/bands, by exactly this
 TrackData's header records the folder and command of the run that wrote it.
 
 Standard library only. Inputs read from the repo (found from this file's place, not the working directory):
-studio/build/Kit.luau (ECLIPSE's two track lists, Kit.ClubLife.B2B.TempoRange, PhraseBeats, BarBeats, CLUB_QUIET,
+studio/build/Kit.luau (Kit.ClubLife.B2B.TempoRange, PhraseBeats, BarBeats, CLUB_QUIET,
 Kit.ClubLife.Tempo and Kit.ClubLife.Cues), studio/club/client/Show/ShowNames.luau (the label, curve and reason
 names), studio/club/client/Show/TrackCodec.luau (the codec's alphabet and widths) and the cue picker's step ratio
-(docs/detail-notes/eclipse-cues/tools/pick.py's STEP). Outputs: TrackData.luau, with an analysis for every key on
-ECLIPSE's two lists that has a log in the folder, and, on stdout, the comparison report against Kit.ClubLife.Tempo
-(where a track has one) and the cue maps. Two runs on the same logs write byte-identical files.
+(docs/detail-notes/eclipse-cues/tools/pick.py's STEP), and the show venues' track keys: every Kit.ShowVenues
+entry's club set (Kit.Sound.Playlists[Lists.Club]) and hard set (Kit.Sound.Party[Lists.Hard]), ECLIPSE's first, each
+key once (studio/club/client/VenueLists.luau's order), from Kit evaluated as the place evaluates it (VENUE_KEYS,
+studio/club/tests/show/venuekeys.luau, run by studio/gates/luau_bundle.py; needs `luau` on PATH), since a list can be
+built in code. Outputs: TrackData.luau, with an analysis for every listed key that has a log in the folder, and, on
+stdout, the comparison report against Kit.ClubLife.Tempo (where a track has one) and the cue maps. Two runs on the
+same logs write byte-identical files.
 
 A log's rows are `t,rms,peak,bass,mid,high,wall` (t the player's TimePosition, the levels AudioAnalyzer's; an empty band
 field is unknown). Lines that aren't seven fields of numbers (a header, a header missing, a torn line) are skipped;
@@ -44,7 +48,9 @@ The method, one step per function below:
 - labels: high sections (within HIGH_MARGIN_DB of the loudest, and at least DROP_MIN_ENERGY of rms energy) entered by a step up are
   drops; sections BREAK_MARGIN_DB or more under the loudest are breakdowns, or an intro before the first drop and an
   outro after the last; a breakdown that rises by the picker's step into a drop is a build; any other section is main;
-  a section mostly in gaps is unknown;
+  a section mostly in gaps is unknown. TrackData's add then gives a track with no drop its loudest section (by
+  section energy) as the drop (Show/DropFallback, brief 42 answer 143), so this script's report still shows the
+  detected labels;
 - energy: absolute, never stretched per track (I08): energy = clip((dB - (CEIL - SPAN)) / SPAN, 0, 1) of the level in
   dBFS, with one fixed ceiling per curve (CEIL_DB) and one span (ENERGY_SPAN_DB) for every track, so silence is 0, a
   quiet track stays low and only a level near the ceiling reads 1;
@@ -67,6 +73,7 @@ import cmath
 import math
 import os
 import re
+import subprocess
 import sys
 import zlib
 
@@ -78,6 +85,10 @@ NAMES_PATH = os.path.join(REPO, "studio", "club", "client", "Show", "ShowNames.l
 CODEC_PATH = os.path.join(REPO, "studio", "club", "client", "Show", "TrackCodec.luau")
 PICK_PATH = os.path.join(REPO, "docs", "detail-notes", "eclipse-cues", "tools", "pick.py")
 OUT_PATH = os.path.join(REPO, "studio", "club", "client", "Show", "TrackData.luau")
+BUNDLE_PATH = os.path.join(REPO, "studio", "gates", "luau_bundle.py")
+# the venue key printer and its luau_bundle.py sources (its header's): Kit's chunk and the Roblox stubs' host
+VENUE_KEYS = ("studio/club/tests/show/venuekeys.luau", "kit", "studio/npc/tests/kit.luau")
+VENUE_KEY_PREFIX = "key "  # venuekeys.luau's KEY_PREFIX: one line per key
 
 COLUMN_WIDTH = 120  # stylua.toml column_width
 TAB_WIDTH = 4  # stylua.toml indent_width, the width StyLua counts a tab as
@@ -139,17 +150,26 @@ def block(text: str, opener: str) -> str:
     return text[at:text.index("\n}", at)]
 
 
+def venue_keys() -> list:
+    """every show venue's track keys in VenueLists' order, from Kit evaluated by venuekeys.luau"""
+    run = subprocess.run([sys.executable, "-I", BUNDLE_PATH, *VENUE_KEYS], cwd=REPO, capture_output=True, text=True)
+    if run.returncode != 0:
+        sys.exit("track_analysis.py: %s failed: %s" % (VENUE_KEYS[0], (run.stderr or run.stdout).strip()))
+    keys = [line[len(VENUE_KEY_PREFIX):] for line in run.stdout.splitlines() if line.startswith(VENUE_KEY_PREFIX)]
+    if not keys:
+        sys.exit("track_analysis.py: %s listed no keys" % VENUE_KEYS[0])
+    return keys
+
+
 def kit_values() -> dict:
     kit = read(KIT_PATH)
     lo, hi = map(float, re.search(r"\n\s*TempoRange = \{ ([\d.]+), ([\d.]+) \}", kit).groups())
-    playlist = re.search(r"\n\s*Eclipse = \{([^}]*)\}", block(kit, "Kit.Sound.Playlists = {")).group(1)
-    party = re.search(r"\n\s*Eclipse = \{([^}]*)\}", block(kit, "Kit.Sound.Party = {")).group(1)
     return {
         "tempoRange": (lo, hi),
         "phraseBeats": int(re.search(r"\n\s*PhraseBeats = (\d+)", kit).group(1)),
         "barBeats": int(re.search(r"\n\s*BarBeats = (\d+)", kit).group(1)),
         "quiet": float(re.search(r"\n\s*CLUB_QUIET\s*=\s*([\d.]+)", kit).group(1)),
-        "keys": re.findall(r'"(\w+)"', playlist) + re.findall(r'"(\w+)"', party),
+        "keys": venue_keys(),
         "tempo": {k: float(v) for k, v in re.findall(r"\n\t(\w+) = ([\d.]+),", block(kit, "Kit.ClubLife.Tempo = {"))},
         "cues": dict(re.findall(r'\n\t(\w+) = "([^"]*)"', block(kit, "Kit.ClubLife.Cues = {"))),
     }
@@ -849,11 +869,12 @@ HEADER = """--!strict
 -- Generated by {generator}; never hand-edited.
 -- Written from the band logs in {source} by:
 --     python3 -I {generator} {source}
--- Each ECLIPSE track's analysis (brief 41 item 9), keyed by its Kit.Sound.Assets key: a ShowTypes.TrackAnalysis
+-- Each venue track's analysis (brief 41 item 9), keyed by its Kit.Sound.Assets key: a ShowTypes.TrackAnalysis
 -- derived offline from the track's band log (the levels AudioAnalyzer reads while it plays). The generator's header
 -- gives the method. Read it as data: frozen, with every curve and beat list decoded once here by TrackCodec.
 --   beats: the knots' song times; firstBeat 0 at the first knot. downbeats every bar and phrases every phrase, as
---     beat numbers up to the last knot. sections cover beats [0, last knot) without overlap.
+--     beat numbers up to the last knot. sections cover beats [0, last knot) without overlap. A track whose sections
+--     have no drop has its loudest section (by section energy) read as the drop: add applies Show/DropFallback.
 --   curve values: absolute, the same scale for every track, so silence is 0 and a quiet track never reads loud:
 --     clip((level in dBFS - ceiling + span) / span, 0, 1), with one fixed ceiling per curve and one span. rms, bass,
 --     mid and high are the measured levels on that scale. energy is the musical energy, the drive of the beat: the
@@ -865,6 +886,7 @@ HEADER = """--!strict
 --     reader must check gaps before using a value. An absent curve has its reason in missing.
 --   revision: the CRC-32 of the track's analysis text, so each regeneration that changes a track changes it.
 -- ModuleScript at ReplicatedStorage.DalbitClub.Show.TrackData. Mirror of studio/club/client/Show/TrackData.luau.
+local DropFallback = require("./DropFallback")
 local ShowNames = require("./ShowNames")
 local ShowTypes = require("./ShowTypes")
 local TrackCodec = require("./TrackCodec")
@@ -917,6 +939,7 @@ end
 local TrackData: {{ [string]: TrackAnalysis }} = {{}}
 
 local function add(analysis: TrackAnalysis)
+	analysis.sections = DropFallback.apply(analysis.sections)
 	table.freeze(analysis.beats)
 	table.freeze(analysis.downbeats)
 	table.freeze(analysis.phrases)

@@ -22,6 +22,11 @@
 --                                           -- visit: ok, and reason a CelebRules.REASON): "" for a press it took,
 --                                           -- texts[reason] (Kit.Celeb.ReasonText) for one it refused, nil for a
 --                                           -- refusal whose reason texts lacks
+--   StaffRules.venue(value, ids, words, separator) -> (string?, string?)
+--                                           -- a show venue's request ("VenueCrowd" "<id> <setting>" or "VenueEvent"
+--                                           -- "<id> On|Off"; VenueCrowdRules.value): its id, one of ids
+--                                           -- (Kit.ShowCrowd.Venues' ids, or only those with their own event), and its
+--                                           -- word, one of words, exactly two words `separator` apart; else nil
 --   StaffRules.banner(text, max)            -- the banner's text on one line (each run of white space one space, none
 --                                           -- at the ends), if any is left and it is at most max characters
 --   StaffRules.crowd(level, kept)           -- a crowd level asked for: ends the event mode first while it is on
@@ -58,7 +63,8 @@
 --                                           -- place of an older one). Controls by kind: CUE, RAINCUE, TELEPORT,
 --                                           -- CROWD, BANNER, EVENT and DRONES one each (one setting); LIGHTS the
 --                                           -- cue kinds together, FOG and CONFETTI each (own channels); MUSIC
---                                           -- zone and verb; VISIT each chip's key. Control is { free, pending }: free the time the
+--                                           -- zone and verb; VISIT each chip's key; VENUECROWD and VENUEEVENT
+--                                           -- each venue's id. Control is { free, pending }: free the time the
 --                                           -- control's gap ends, pending the one value waiting (nil: none). Returns
 --                                           -- the value to apply now (nil: none), the seconds to wait before
 --                                           -- StaffRules.release (nil: no new wait; a wait is already set or none is
@@ -224,6 +230,18 @@ function StaffRules.visitAnswer(ok: boolean, reason: string, texts: { [string]: 
 		return ""
 	end
 	return texts[reason]
+end
+
+function StaffRules.venue(value: unknown, ids: { string }, words: { string }, separator: string): (string?, string?)
+	if type(value) ~= "string" then
+		return nil, nil
+	end
+	local parts = string.split(value, separator)
+	local id, word = parts[1], parts[2]
+	if #parts ~= 2 or table.find(ids, id) == nil or table.find(words, word) == nil then
+		return nil, nil
+	end
+	return id, word
 end
 
 function StaffRules.banner(text: any, max: number): string?

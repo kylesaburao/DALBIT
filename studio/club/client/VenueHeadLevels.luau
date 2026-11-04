@@ -1,0 +1,175 @@
+--!strict
+-- A show rig's BASELINE head levels for a rig with no ClubRig script (brief 42 answers 143 and 144: the Seoul
+-- stadium's), on each client: VenueRigSession puts them on the venue's bus once a frame, before the venue session steps,
+-- so the heads' BASELINE light (RaveShow.baselineSource over the bus, RaveRigVenue's) reads this frame's. The rule is
+-- ECLIPSE's for its heads under Kit.ClubLife.Show.Heads (RaveRigCones' levels on the heads' own State): RaveHeadCues on
+-- the logged track's cue list, so each head's level is the cones' (ClubRave.cones: the level's looks, flash grid, peak
+-- and Glow, the drop's dark gap and all-cone hit, the special moments' pulse) at head N's place N. Only the parts that
+-- need no ClubRig are taken: the beat grid is the published-tempo one (RaveRigBeat.tick's: anchored on the cue list's
+-- first drop, ClubRave.tempoBeat of the track's tempo at the flash cap, no onset clock), and no staff cue, LASER SWEEP or
+-- forced moment exists, so no lease (no Off) applies. Pure Luau, no Roblox API: every value is passed in.
+--   VenueHeadLevels.new(deps) -> Levels
+--     deps.params        the rave's values (ClubRave.params of the venue's published Rave values)
+--     deps.heads         the heads' count (the manifest's fixtures; head N is fixture N, RaveShow's numbering)
+--     deps.hard          the venue's hard tracks as a set (its Lists.Hard list): Rave on them, else Club
+--     deps.tracks        the logged analyses by track key (the venue session's)
+--     deps.tempo         hand tempos by track key (Kit.ClubLife.Tempo); a track with none takes BeatMap.meanBpm of its
+--                        analysis
+--     deps.cues          the heads' cue list maker (RaveShow.trackCues of the venue's Show.Cues), asked once a track
+--     deps.flashMaxRate  the venue's Show.Flash.MaxRate: the beat is counted half time while faster, and no head
+--                        flashes more often
+--     deps.warn          prints one warning line (Roblox's warn at runtime); each reason warned once per track
+--   VenueHeadLevels.write(h, bus, trackKey, songTime, swell, calm)
+--     this frame's head levels on bus.heads[N] and bus.headWhite[N] for N = 1 .. deps.heads: the cones' level and
+--     white unless the level's fixtures take the wash's accent and the head's group the room's accent (RaveRigCones'
+--     rule). swell, the music's loudness share (0 .. 1; the venue session's last frame energy), is the swell a track
+--     section with no cue (MAIN) scales its flash peak by. Every head holds the cones' Glow, white, steady (nothing
+--     flashing): with calm (the player's reduce motion), with no logged analysis or tempo for the track (warned), and
+--     on a frame the cones give no look. No track: every head 0 (the venue session gives no heads either)
+--   VenueHeadLevels.clear(bus)
+--     the bus's head levels and whites cleared (the rig at rest)
+-- With the cones' Mirror on (ECLIPSE's halo pairs, which a manifest doesn't carry) every head keeps its own place,
+-- warned once. A cue list that can't be made (RaveShow.trackCues gives nil, warned there) runs the track with no cues:
+-- every section MAIN, by the swell.
+-- State: each handle's own (the heads' cue State, the lists made, the warnings given); the module holds none.
+-- Test: studio/club/tests/show/venue_head_levels.luau.
+-- ModuleScript at ReplicatedStorage.DalbitClub.VenueHeadLevels. Mirror of studio/club/client/VenueHeadLevels.luau.
+local BeatMap = require("./Show/BeatMap")
+local ClubRave = require("./ClubRave")
+local ClubWarn = require("./ClubWarn")
+local RaveHeadCues = require("./RaveHeadCues")
+local RaveShow = require("./RaveShow")
+local ShowTypes = require("./Show/ShowTypes")
+
+type Params = ClubRave.Params
+type Cue = ClubRave.Cue
+
+local MODULE = "VenueHeadLevels"
+-- the published-tempo grid's bases (RaveRigBeat.tick's): its beats count from the anchor alone
+local GRID_BASE = 0
+-- a head with no track: dark
+local DARK = 0
+-- the moment's lap factor: the cap's own lap (no ring geometry here; the lap moves aims, never a level)
+local OWN_LAP = 1
+-- a track whose heads' cue list can't be made runs with none
+local NO_CUES: { Cue } = table.freeze({})
+-- the warn keys (each once per track)
+local NO_ANALYSIS = "the track has no logged analysis; the heads hold the cones' Glow"
+local NO_TEMPO = "the track has no tempo (none in Kit, none in its analysis); the heads hold the cones' Glow"
+local NO_LIST = "the heads' cue list can't be made; the heads run the track with no cues"
+local MIRROR = "the cones' Mirror pairs aren't in a manifest; each head keeps its own place"
+
+-- the bus fields write sets (RaveBus.Bus has them)
+export type Target = { heads: { [number]: number }, headWhite: { [number]: boolean } }
+
+export type Deps = {
+	params: Params,
+	heads: number,
+	hard: { [string]: boolean },
+	tracks: { [string]: ShowTypes.TrackAnalysis },
+	tempo: { [string]: number },
+	cues: RaveShow.CueMaker,
+	flashMaxRate: number,
+	warn: (message: string) -> (),
+}
+
+-- a track's grid: its heads' cue list, its anchor and its beat length (nil: no grid, the heads hold the Glow)
+type Grid = { cues: { Cue }, anchor: number, beatLen: number }
+
+export type Levels = {
+	deps: Deps,
+	headCues: RaveHeadCues.HeadCues,
+	grids: { [string]: Grid },
+	-- the tracks with no grid (warned once)
+	gridless: { [string]: boolean },
+	warnOnce: ClubWarn.Warner,
+}
+
+local VenueHeadLevels = {}
+
+function VenueHeadLevels.new(deps: Deps): Levels
+	local warnOnce = ClubWarn.new(MODULE, deps.warn)
+	if deps.params.cones.Mirror == true then
+		warnOnce(MIRROR)
+	end
+	return { deps = deps, headCues = RaveHeadCues.new(), grids = {}, gridless = {}, warnOnce = warnOnce }
+end
+
+function VenueHeadLevels.clear(bus: Target)
+	table.clear(bus.heads)
+	table.clear(bus.headWhite)
+end
+
+-- the track's grid, made once (a track with none kept in gridless, warned once)
+local function gridOf(h: Levels, trackKey: string): Grid?
+	local known = h.grids[trackKey]
+	if known ~= nil or h.gridless[trackKey] ~= nil then
+		return known
+	end
+	local deps = h.deps
+	local analysis = deps.tracks[trackKey]
+	local tempo = deps.tempo[trackKey]
+	local bpm = if tempo ~= nil then tempo elseif analysis ~= nil then BeatMap.meanBpm(analysis) else nil
+	if analysis == nil or bpm == nil then
+		h.warnOnce(if analysis == nil then NO_ANALYSIS else NO_TEMPO, trackKey)
+		h.gridless[trackKey] = true
+		return nil
+	end
+	local made = deps.cues(trackKey, analysis)
+	if made == nil then
+		h.warnOnce(NO_LIST, trackKey)
+	end
+	local cues = if made ~= nil then made else NO_CUES
+	local grid: Grid =
+		{ cues = cues, anchor = ClubRave.anchor(cues), beatLen = ClubRave.tempoBeat(bpm, deps.flashMaxRate) }
+	h.grids[trackKey] = grid
+	return grid
+end
+
+-- every head at level, white
+local function steady(bus: Target, heads: number, level: number)
+	for n = 1, heads do
+		bus.heads[n], bus.headWhite[n] = level, true
+	end
+end
+
+function VenueHeadLevels.write(
+	h: Levels,
+	bus: Target,
+	trackKey: string?,
+	songTime: number,
+	swell: number,
+	calm: boolean
+)
+	local deps = h.deps
+	local P, heads = deps.params, deps.heads
+	if trackKey == nil then
+		steady(bus, heads, DARK)
+		return
+	end
+	local glow: number = P.cones.Glow
+	local grid = if calm then nil else gridOf(h, trackKey)
+	if grid == nil then
+		steady(bus, heads, glow)
+		return
+	end
+	local f = h.headCues.frame
+	f.level = ClubRave.level(trackKey, deps.hard, false, nil, false, nil, nil)
+	f.b, f.beatLen, f.pos = (songTime - grid.anchor) / grid.beatLen, grid.beatLen, songTime
+	f.breath, f.base, f.phraseBase = swell, GRID_BASE, GRID_BASE
+	f.unison, f.forced, f.n, f.fastest, f.factor = nil, nil, heads, 1 / deps.flashMaxRate, OWN_LAP
+	local s = RaveHeadCues.frame(h.headCues, grid.cues, P, f)
+	if s.coneLook == nil and s.momentBlend == nil then
+		steady(bus, heads, glow)
+		return
+	end
+	local L = s.L
+	local fixtures = if L ~= nil and L.fixtures ~= nil then L.fixtures else P.clubFixtures
+	local wash = fixtures.Wash == true
+	for n = 1, heads do
+		bus.heads[n] = s.coneG[n]
+		bus.headWhite[n] = not (wash and s.coneAccent[n])
+	end
+end
+
+return table.freeze(VenueHeadLevels)

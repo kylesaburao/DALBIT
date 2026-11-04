@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Offline checks of studio/context/seoul_production_rig.py on a mock rig (2 footings and columns, a collecting beam, 1
-radial truss, a primary hanger, the 3 rings, a few cross members and a PA hang, in plan studs), run with and without
-the lit key (Tower white): one own part per archive member and one Meta per member, ring piece ends meeting,
-four Tower white corner strips per column and one under every ring piece (split round a mount hung
-across it, LIT_CLEAR each side), neighbouring bands
-sharing their inner corners and Segments pieces per ring, chunks at or under CHUNK_MAX and splitting under a small
-limit, the flags, a tilted member's ends and the base stiffeners' tall faces. Parts are read back through
-RowWriter.part and corners. Prints a FAIL line per failed check and one DONE line (with the truss's lowest chord z),
-and exits nonzero on a failure.
+"""Offline checks of studio/context/seoul_production_rig.py on a mock rig (3 footings and columns, a collecting beam on
+two of them, 1 radial truss, a primary hanger, the 3 rings, a few cross members and a PA hang, in plan studs), run
+with and without the lit key (Tower white): one own part per archive member and one Meta per member, ring piece ends
+meeting, each column built to its Top (a head block up to the beam's top flange where the beam stands on it, the cap
+plate on that top), four Tower white corner strips per column up to it and one under every ring piece (split round a
+mount hung across it, LIT_CLEAR each side), neighbouring bands sharing their inner corners and Segments pieces per
+ring, chunks at or under CHUNK_MAX and splitting under a small limit, the flags, a tilted member's ends and the base
+stiffeners' tall faces, and the clearance envelopes (every footing, column, collecting beam and truss part inside one
+of its member's envelopes, each envelope's faces reached).
+Parts are read back through RowWriter.part and corners. Prints a FAIL line per failed check and one DONE line (with
+the truss's lowest chord z), and exits nonzero on a failure.
 Run from the repo root: python3 studio/context/tests/seoul_production_rig_test.py
 """
 import math
@@ -46,8 +48,13 @@ def box(i, c, s, yaw):
 def mock_rig():
     """A small rig in the archive's proportions (studs: the archive's metres / 0.3), the truss along plan -x."""
     top, chord_lo, chord_hi = 121.7, 117.7, 129.7
+    # columns 1 and 2 carry the collecting beam (a head block each), column 3 none (its cap on its own top)
     columns = [box("rigging.portal_column.%03d" % k, (272, y, 58.3), (10.7, 10.7, 126.7), 0)
-               for k, y in ((1, 0), (2, 100))]
+               for k, y in ((1, 0), (2, 100), (3, 200))]
+    beams = [beam("rigging.portal_collecting_beam.001", (272, 0, top), (272, 100, top), 8.3, 9.3)]
+    ends = [(b["Id"], tuple(b["A"]), tuple(b["B"]), b["W"], b["H"]) for b in beams]
+    for c in columns:
+        c[rig.COLUMN_TOP] = rig.column_top((c["Id"], tuple(c["C"]), tuple(c["S"]), c["Yaw"]), ends)
     truss = {"Azimuth": 0,
              "Chords": [beam("rigging.radial_truss_chord.001", (270, 50, chord_lo), (93, 50, chord_lo), 2.8, 3.2),
                         beam("rigging.radial_truss_chord.002", (270, 50, chord_hi), (93, 50, chord_hi), 2.8, 3.2)],
@@ -66,9 +73,9 @@ def mock_rig():
              for k, t in enumerate((0.0, 1.0, 2.0))]
     return {
         "Footings": [box("rigging.portal_footing.%03d" % k, (c["C"][0], c["C"][1], -19), (29.3, 29.3, 28.7), 0)
-                     for k, c in ((1, columns[0]), (2, columns[1]))],
+                     for k, c in enumerate(columns, 1)],
         "Columns": columns,
-        "Beams": [beam("rigging.portal_collecting_beam.001", (272, 0, top), (272, 100, top), 8.3, 9.3)],
+        "Beams": beams,
         "Trusses": [truss],
         "Hangers": [beam("rigging.primary_hanger.001", (93, 50, chord_lo), (93, 50, 109.0), 1.2, 1.2)],
         "Rings": rings,
@@ -261,14 +268,37 @@ def check_tower_white(rs, tables):
     for column in tables["Rig"]["Columns"]:
         mine = by_source.get(column["Id"], [])
         check("Tower white on every corner " + column["Id"], len(mine) == COLUMN_STRIPS, str(len(mine)))
-        top = column["C"][2] + column["S"][2] / 2
-        check("Tower white to the column top " + column["Id"],
+        top = column[rig.COLUMN_TOP]
+        check("Tower white to the column's built top " + column["Id"],
               all(abs(max(q[2] for q in rs.corners(i)) - top) <= TOL for i in mine))
     for ring in tables["Rig"]["Rings"]:
         mine = by_source.get(ring["Id"], [])
         check("Tower white under every ring piece " + ring["Id"], len(mine) == ring["Segments"], str(len(mine)))
     check("Tower white flags decor and no shadow",
           all(rs.part(i)[COL["flags"]] == sr.FLAG_DECOR + sr.FLAG_NO_SHADOW for i in white))
+
+
+def check_heads(rs, tables, report):
+    """A column a collecting beam's end stands on is built up to the beam's top flange by a head block in its own
+    section from its shaft top, its cap plate on that top; a column with none keeps its cap on its own top."""
+    r = tables["Rig"]
+    beam = r["Beams"][0]
+    flange_top = beam["A"][2] + beam["H"] / 2 + rig.FLANGE_T / 2
+    for column in r["Columns"]:
+        shaft_top = column["C"][2] + column["S"][2] / 2
+        carries = any(math.hypot(e[0] - column["C"][0], e[1] - column["C"][1]) <= TOL for e in (beam["A"], beam["B"]))
+        want = flange_top if carries else shaft_top
+        check("built top " + column["Id"], abs(column[rig.COLUMN_TOP] - want) <= TOL,
+              "%.3f vs %.3f" % (column[rig.COLUMN_TOP], want))
+        meta = rs.part(report["members"][column["Id"]])[COL["meta"]]
+        mine = [rs.corners(i) for i in range(1, rs.count() + 1) if rs.part(i)[COL["meta"]] == meta]
+        heads = [cs for cs in mine if abs(min(q[2] for q in cs) - shaft_top) <= TOL
+                 and abs(max(q[2] for q in cs) - want) <= TOL]
+        check("a head block when it carries the beam " + column["Id"], len(heads) == (1 if carries else 0),
+              str(len(heads)))
+        caps = [cs for cs in mine if abs(min(q[2] for q in cs) - want) <= TOL
+                and abs(max(q[2] for q in cs) - want - rig.CAP_T) <= TOL]
+        check("the cap plate on the built top " + column["Id"], len(caps) == 1, str(len(caps)))
 
 
 def check_split():
@@ -288,6 +318,49 @@ def check_split():
 SPLIT_MAX = 100  # under one mock column pair's parts, over one column's
 
 
+def faces_touched(e, corners):
+    """How many of the envelope's six faces some corner reaches within TOL."""
+    t = math.radians(e["Yaw"])
+    local = []
+    for q in corners:
+        dx, dy = q[0] - e["C"][0], q[1] - e["C"][1]
+        local.append((dx * math.cos(t) + dy * math.sin(t), -dx * math.sin(t) + dy * math.cos(t), q[2] - e["C"][2]))
+    return sum(1 for i in range(3) for sgn in (-1, 1) if any(abs(sgn * p[i] - e["S"][i] / 2) <= TOL for p in local))
+
+
+def check_envelopes(rs, tables, tag):
+    """Every part written for a footing, column, collecting beam or truss member lies inside one of its member's
+    envelopes, and every envelope's six faces are reached by its parts (no margin past the detail's)."""
+    r = tables["Rig"]
+    boxes = rig.envelopes(r)
+    roles = [e["Role"] for e in boxes]
+    want = {rig.ENVELOPE_FOOTING: len(r["Footings"]), rig.ENVELOPE_COLUMN: len(r["Columns"]),
+            rig.ENVELOPE_COLUMN_FOOT: len(r["Columns"]), rig.ENVELOPE_BEAM: len(r["Beams"]),
+            rig.ENVELOPE_TRUSS: len(r["Trusses"])}
+    check(tag + " an envelope per footing, column, foot, beam and truss",
+          all(roles.count(k) == n for k, n in want.items()) and len(roles) == sum(want.values()), repr(roles))
+    members = rig.member_envelopes(r, boxes)
+    inside, outside, reached = 0, [], {id(e): [] for e in boxes}
+    for i in range(1, rs.count() + 1):
+        mine = members.get(rs.source(i))
+        if mine is None:
+            continue
+        corners = rs.corners(i)
+        home = [e for e in mine if all(rig.envelope_contains(e, q, TOL) for q in corners)]
+        if len(home) == 0:
+            outside.append("%s part %d" % (rs.source(i), i))
+        else:
+            inside += 1
+            for e in home:
+                reached[id(e)] += corners
+    check(tag + " every rig part inside its member's envelope", len(outside) == 0 and inside > 0,
+          "%d inside, outside: %s" % (inside, ", ".join(outside[:5])))
+    loose = ["%s %s %d" % (e["Role"], e["Id"], faces_touched(e, reached[id(e)])) for e in boxes
+             if faces_touched(e, reached[id(e)]) != 6]
+    check(tag + " every envelope's faces reached by its parts", len(loose) == 0, ", ".join(loose[:5]))
+    check(tag + " envelopes leave the Rig table as it was", tables["Rig"] == mock_rig())
+
+
 def main():
     rs, tables, report = run(lit=True)
     check_members(rs, tables, report, "lit")
@@ -296,12 +369,15 @@ def main():
     check("lit strips with the lit key", lit_count > 0)
     check_tower_white(rs, tables)
     check_geometry(rs, tables, report)
+    check_heads(rs, tables, report)
     check_bands_meet(rs, tables, report)
     check_split()
     check_underside_breaks()
+    check_envelopes(rs, tables, "lit")
     rs0, tables0, report0 = run(lit=False)
     check_members(rs0, tables0, report0, "unlit")
     dark_count, _ = check_chunks_and_flags(rs0, report0, "unlit")
+    check_envelopes(rs0, tables0, "unlit")
     check("no lit strips without the lit key", dark_count == 0, str(dark_count))
     chords = tables["Rig"]["Trusses"][0]["Chords"]
     want = min(min(c["A"][2], c["B"][2]) for c in chords)
