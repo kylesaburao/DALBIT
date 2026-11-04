@@ -262,6 +262,41 @@ def _outside(outlines: Sequence[Sequence[Point2]], p: Point2) -> float:
 KeepOff = Sequence[tuple[Sequence[Point2], float]]   # (polygon, gap): a tower edge stays gap outside each polygon
 
 
+def _edge_distance(px: float, py: float, a: Point2, b: Point2) -> float:
+    """p's distance to the edge ab, as boundary_distance measures it."""
+    ax, ay = a[0], a[1]
+    ex, ey = b[0] - ax, b[1] - ay
+    ll = ex * ex + ey * ey
+    u = 0.0 if ll < EPS else max(0.0, min(1.0, ((px - ax) * ex + (py - ay) * ey) / ll))
+    return math.hypot(px - (ax + u * ex), py - (ay + u * ey))
+
+
+def _near_edge(px: float, py: float, a: Point2, b: Point2, reach: float) -> bool:
+    """Whether p lies within reach of the edge ab's box (further off, p is more than reach from the edge)."""
+    return (min(a[0], b[0]) - reach <= px <= max(a[0], b[0]) + reach
+            and min(a[1], b[1]) - reach <= py <= max(a[1], b[1]) + reach)
+
+
+def _distance_under(poly: Sequence[Point2], p: Point2, limit: float) -> bool:
+    """Whether polygon_distance(poly, p) < limit, for limit > 0: p inside, or an edge nearer than limit (an edge whose
+    box p lies more than limit and BOX_MARGIN off is further than limit whatever the rounding, so it is skipped)."""
+    px, py = p[0], p[1]
+    reach = limit + BOX_MARGIN
+    n = len(poly)
+    for k in range(n):
+        a, b = poly[k], poly[(k + 1) % n]
+        if _near_edge(px, py, a, b, reach) and _edge_distance(px, py, a, b) < limit:
+            return True
+    return point_in_polygon(poly, p)
+
+
+def _outside_over(outlines: Sequence[Sequence[Point2]], p: Point2, limit: float) -> bool:
+    """Whether _outside(outlines, p) > limit."""
+    if limit < 0:
+        return _outside(outlines, p) > limit
+    return not any(_distance_under(poly, p, math.nextafter(limit, math.inf)) for poly in outlines)
+
+
 def _capsule_entry(root: Point2, d: Point2, a: Point2, b: Point2, gap: float) -> float:
     """How far along the ray from root (unit direction d) it first comes within gap of the segment ab (inf when it
     never does): the nearer of its crossings of the circles round a and b and of the two sides gap off the segment."""
@@ -306,7 +341,7 @@ def _slot_point(root: Point2, outlines: Sequence[Sequence[Point2]], a: float, sl
     lo, hi = 0.0, min([nearest_hit(root, poly, a) for poly in outlines] + [_keep_off_entry(root, d, keep_off)])
     for _ in range(SLOT_ITERATIONS):
         mid = (lo + hi) / 2
-        if _outside(outlines, (root[0] + mid * d[0], root[1] + mid * d[1])) > slot:
+        if _outside_over(outlines, (root[0] + mid * d[0], root[1] + mid * d[1]), slot):
             lo = mid
         else:
             hi = mid
@@ -328,13 +363,26 @@ def chord_clear(outlines: Sequence[Sequence[Point2]], a: Point2, b: Point2) -> f
     return min([out] + [_point_segment(v, a, b) for poly in outlines for v in poly])
 
 
+def _chord_under(outlines: Sequence[Sequence[Point2]], a: Point2, b: Point2, limit: float) -> bool:
+    """Whether chord_clear(outlines, a, b) < limit: an end or the midpoint nearer than limit to an outline (or inside
+    one), or an outline vertex nearer than limit to the chord (a vertex more than limit and BOX_MARGIN off the chord's
+    box is further than limit whatever the rounding, so it is skipped)."""
+    if limit <= 0:
+        return chord_clear(outlines, a, b) < limit
+    mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    if any(_distance_under(poly, p, limit) for p in (a, mid, b) for poly in outlines):
+        return True
+    reach = limit + BOX_MARGIN
+    return any(_near_edge(v[0], v[1], a, b, reach) and _point_segment(v, a, b) < limit for poly in outlines for v in poly)
+
+
 def _dips(outlines: Sequence[Sequence[Point2]], keep_off: KeepOff, a: Point2, b: Point2, slot: float,
           sag: float) -> bool:
     """Whether the chord ab comes closer than slot less sag to the outlines, or than a keep_off polygon's gap less sag
-    to it."""
-    if chord_clear(outlines, a, b) < slot - sag:
+    to it (chord_clear, through _chord_under)."""
+    if _chord_under(outlines, a, b, slot - sag):
         return True
-    return any(chord_clear([poly], a, b) < gap - sag for poly, gap in keep_off)
+    return any(_chord_under([poly], a, b, gap - sag) for poly, gap in keep_off)
 
 
 def slot_edge(root: Point2, outlines: Sequence[Sequence[Point2]], a_right: float, a_left: float, slot: float,
