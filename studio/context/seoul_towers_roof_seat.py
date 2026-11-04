@@ -386,8 +386,8 @@ nearest = FC.nearest   # re-exported (API)
 def slot_lines(tower, lines, edge, keep=None, zs=None):
     """roof_edge's line on the glass line per edge of lines: {i: [(u, z), ...]} by rising u, laid only between
     points standing SLOT_W (within SLOT_ON_TOL) off the outline (on_glass: not where the edge passes in front of a
-    rig member) whose slot band reaches heights zs (when given), edges it crosses for at least MERGE only (and keep(i)
-    holds, when given)."""
+    rig member, where the line breaks: seoul_towers_fill_cuts.SLOT_GAP) whose slot band reaches heights zs (when
+    given), edges it crosses for at least MERGE only (and keep(i) holds, when given)."""
     def on(q):
         reach = zs is None or (q[2] - RF.SLOT_H / 2 < zs[1] and q[2] + RF.SLOT_H / 2 > zs[0])
         return reach and on_glass(lines, q)
@@ -468,7 +468,8 @@ def own_fill(tower, cuts, zs):
     holes = {k: h for k, (h, _) in cuts.items() if h}
     slot = {k: line for k, (_, line) in cuts.items() if line}
     found = [z for hs in holes.values() for h in hs for z in (h[2], h[3])]
-    found += [z + s * RF.SLOT_H / 2 for line in slot.values() for _, z in line for s in (-1, 1)]
+    found += [z + s * RF.SLOT_H / 2 for line in slot.values() for _, z in line if z is not FC.SLOT_GAP
+              for s in (-1, 1)]
     z0, z1 = window_z(tower, max(min(found) - RF.WINDOW_PAD, zs[0]), min(max(found) + RF.WINDOW_PAD, zs[1]))
     if z0 < zs[0] or z1 > zs[1]:
         raise ValueError(f"seoul_towers_roof_seat: {tower['key']}'s seat window {z0}..{z1} would share a floor line "
