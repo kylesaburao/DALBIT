@@ -78,6 +78,15 @@ segments (d2: the archive's lighting_reveal only, built by s2 as 10 segments; id
 `Sensors`: the 12 rig_sensor points (small units on the rig). `Monitors`: the 24 perimeter_monitor points (small units
 on short floor masts). Not show fixtures: built one for one, tagged non-show (d2).
 
+Each `Monitors` row is `{ Id, Position, Archive, Moved }` (seoul_production_monitors.place):
+- `Id`: the archive id (`experience.perimeter_monitor.NNN`), kept when the monitor moves.
+- `Archive`: the archive's point, (x, y, z) plan studs.
+- `Moved`: true when the mast's clear square at the archive point lies within the keep-out of one of s2's stair wells
+  (the well head's reach plus one walking lane, `seoul_production_monitors.keep`); false otherwise.
+- `Position`: where the mast is built. It equals `Archive` when `Moved` is false. When `Moved` is true, the monitor
+  slides along its own ring (same radius and height) to the nearest clear angle, counter-clockwise on a tie.
+  `seoul_production_checks` checks every mast against the wells.
+
 ### SoundPoints (the stadium zone's emitter points)
 
 `SoundPoints`: 18 `{ Name, Position, Yaw }`, one per hang, named by the hang (`Pylon01`..`Pylon08`, `Pa01`..`Pa10`), at

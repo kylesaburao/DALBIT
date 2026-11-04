@@ -6665,10 +6665,12 @@ Files          studio/context/seoul_production.py (section, checks, client,
                _compounds (ladder_rows, shared with s5's riser well), _rig,
                _fixtures and _strips (.py). Generated: SeoulPlanProduction
                (pages SeoulPlanProduction1 and 2) and DalbitShared/
-               SeoulShowPlan. Constructor: SeoulProduction.luau. Tests in
+               SeoulShowPlan. Constructors: SeoulProduction.luau and its
+               music zone SeoulProductionSound.luau. Tests in
                studio/context/tests/: seoul_production_plan.py,
                seoul_production_<compounds, fixtures, rig, strips>_test.py,
-               seoul_production.luau, seoul_production_real.luau; and
+               seoul_production.luau, seoul_production_real.luau,
+               seoul_production_sound.luau; and
                studio/club/tests/show/seoul_manifest.luau.
 Tree           Workspace.DalbitSeoul.Production, 9,986 parts:
                  Compound01..08  Atomic: Ground (pad, plinth, riser hatch),
@@ -6712,9 +6714,17 @@ Spots          Counters (10, in plan azimuth order: Station, Stand) and
                40 to OuterR 221.333, less 32 exclusions: the eight fenced
                compounds and 24 monitor masts); Entrances and Exits (s2's
                keys); Zone (the venue's box). SoundPoints: 18, Pylon01..08
-               and Pa01..10, each hang's centre and aim. The stadium's
-               AudioPlayer (SeoulProductionSound, on seoul-s3-lua) joins when
-               b3's Kit.Sound.Placed is on main.
+               and Pa01..10, each hang's centre and aim.
+Sound          SeoulProduction builds the stadium's music zone last, through
+               SeoulProductionSound: the Atomic model Production.Sound holds
+               one AudioPlayer, named by the Hanmadang zone's
+               Kit.Sound.Placed sound (the zone is Kit.ShowVenues.hanmadang's)
+               and wired to an AudioEmitter on a hidden carrier at each of the
+               18 SoundPoints, named by its point. Each emitter rolls off by
+               the zone's Placed row (its mode, near and far). The player
+               carries Kit.Sound.PlacedZoneAttribute, then the tag
+               Kit.Sound.PlacedTag, so DalbitSound's placed zones play it. A
+               missing input warns and builds no music.
 Values         Plan studs from the archive through s1's ctx (answer 39's
                transform); finishes Kit.Palette keys and
                K:SeoulTowers.TowerWhite only.
