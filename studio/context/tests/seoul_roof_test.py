@@ -152,6 +152,7 @@ def test_no_rig_calls(ctx):
         raise RuntimeError("called s3's rig_envelopes")
 
     prod.rig_envelopes = refuse
+    held_memo = vars(ctx).pop(roof.INPUTS_MEMO, None)   # build the inputs afresh under the refusing stub
     try:
         roof.roof_springs(ctx)
         roof.spine_curves(ctx)
@@ -160,6 +161,8 @@ def test_no_rig_calls(ctx):
         ok = False
     finally:
         prod.rig_envelopes = held
+        if held_memo is not None:
+            setattr(ctx, roof.INPUTS_MEMO, held_memo)
     check(ok, "roof_springs and spine_curves never call s3's rig_envelopes")
 
 

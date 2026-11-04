@@ -45,7 +45,8 @@ API (seoul_plan's section contract; plan studs, z above the street):
   as convex CCW pieces sharing edges (plan studs, Fixtures' frame), the dry space from the street (DZ_ZMIN) up to the
   roof's lowest underside (DZ_ZMAX); studio/sky's rain reads it (b1-dryroof).
 - shell(ctx, log=None) -> seoul_roof_geom.Shell; inputs(ctx, log=None) -> Inputs: the towers, trusses and shell the
-  checks read; roof_band(trusses, beam) -> (z0, z1): the heights the towers' outlines are read through.
+  checks read, built once per ctx (INPUTS_MEMO on the ctx); roof_band(trusses, beam) -> (z0, z1): the heights the
+  towers' outlines are read through.
 
 Peers (each read through its owner, a stand-in printing PROVISIONAL through `log` while it is not on the branch):
   the towers' joints (seoul_stadium.joints_at: s4's seoul_towers.joint, else s2's stand-in), each tower's outline at a
@@ -100,6 +101,7 @@ E_ID, E_ROLE, E_C, E_S, E_YAW = envs.E_ID, envs.E_ROLE, envs.E_C, envs.E_S, envs
 DRY_ZONE, DZ_POLYGONS, DZ_ZMIN, DZ_ZMAX, DZ_X, DZ_Y = "DryZone", "Polygons", "ZMin", "ZMax", "x", "y"
 SPINE_SAMPLES = 32
 FACE_RAY_STEP = 0.5       # degrees between the rays a tower's band face is sampled on, beside its vertices
+INPUTS_MEMO = "_seoul_roof_inputs"   # the ctx attribute holding its Inputs (one plan run per ctx)
 
 # --- the peers' names ------------------------------------------------------------------------------------------------
 PRODUCTION, RIG_ENVELOPES = "seoul_production", "rig_envelopes"
@@ -477,7 +479,20 @@ def roof_band(all_trusses: Sequence[Truss], beam: Beam) -> tuple[float, float]:
 
 def inputs(ctx: Any, log: Optional[Log] = None) -> Inputs:
     """The roof's inputs from the archive and the towers alone: never s3's rig functions or tables, which read the
-    roof's springs and spines."""
+    roof's springs and spines. Built once per ctx (held on it as INPUTS_MEMO, with the PROVISIONAL lines the build
+    printed, which every call's log receives)."""
+    memo = getattr(ctx, INPUTS_MEMO, None)
+    if memo is None:
+        lines: list[str] = []
+        memo = (_build_inputs(ctx, lines.append), lines)
+        setattr(ctx, INPUTS_MEMO, memo)
+    if log is not None:
+        for line in memo[1]:
+            log(line)
+    return memo[0]
+
+
+def _build_inputs(ctx: Any, log: Log) -> Inputs:
     slot, all_trusses, beam = slot_w(log), trusses(ctx), seat_beam(ctx)
     seats = []
     for t in towers(ctx, roof_band(all_trusses, beam), log):
