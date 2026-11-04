@@ -13,7 +13,10 @@ API (s1's seoul_plan.py loads this file with runpy and calls these with its ctx)
     client(ctx, tables) -> dict     SeoulShowPlan.Production, from seoul_production_client.py
     riser_boxes(ctx) -> list        the eight service riser boxes, each square to its compound (s2 cuts its slab at
                                     each box as it stands, turned to its Yaw)
-    rig_envelopes(ctx) -> list      the rig's clearance boxes (s4 keeps its towers out of them; answer 90)
+    rig_envelopes(ctx) -> list      the rig's clearance boxes (s4 keeps its towers out of them; answer 90), Exposed on
+                                    the exposed members'
+    spine_lines(ctx) -> list        the roof's three spines over the rig: the trusses trimmed to their seats on the
+                                    towers' shoes (answers 120, 123, 127, 139), for the roof to clad
 
 ctx gives role(name) (archive objects with that role), xy(x_m, y_m) and z(m) (plan studs), studs(m), yaw(deg) (an
 archive angle to a plan yaw, Kit.yaw's convention), beam(obj) and box(obj). Only _beam and _box know the shape
@@ -102,20 +105,6 @@ class Role:
 # turns rotation + 90 to set its tangential width, the contract's convention.
 SIZE_YX_ROLES = frozenset((Role.PAD, Role.PLINTH))
 
-# The rig's portal against the towers (answers 117, 118 and 137), by archive id: the rig's group, a role, its number.
-RIG_ID = "rigging.%s.%03d"
-# Answer 137: NEEDLE's and GUST's collecting beams go (the spines end at the towers' shoes, so they hold nothing).
-DROPPED_BEAMS = frozenset(RIG_ID % (Role.COLLECTOR, n) for n in (1, 3))
-# s4's tower keys (seoul_towers_values.TOWERS' first column; the plan test holds them to it).
-TOWER_NEEDLE = "Needle"
-TOWER_SKY_GATE = "SkyGate"
-# The members that stand exposed in front of a tower's glass, which steps behind them: SKY GATE's two columns and its
-# collecting beam (answers 117, 137), NEEDLE's two columns (answer 118). Each id -> that tower's key.
-EXPOSED = {RIG_ID % (Role.MEGACOLUMN, 1): TOWER_NEEDLE, RIG_ID % (Role.MEGACOLUMN, 2): TOWER_NEEDLE,
-           RIG_ID % (Role.MEGACOLUMN, 3): TOWER_SKY_GATE, RIG_ID % (Role.MEGACOLUMN, 4): TOWER_SKY_GATE,
-           RIG_ID % (Role.COLLECTOR, 2): TOWER_SKY_GATE}
-EXPOSED_KEY = "Exposed"   # rig_envelopes' field on an exposed member's envelopes
-
 PRODUCTION_ROLES = (Role.PAD, Role.PLINTH, Role.FENCE, Role.COLUMN, Role.HORIZONTAL, Role.DIAGONAL, Role.CAP,
                     Role.STILE, Role.RUNG, Role.PLATFORM, Role.GUARD, Role.TRAY, Role.ARRAY_HANGER,
                     Role.ARRAY_SUSPENSION, Role.LINE_ARRAY, Role.PYLON_HEAD, Role.PYLON_LASER, Role.DISTRIBUTION,
@@ -174,8 +163,8 @@ KIT = "K:"
 KIT_PALETTE_LUAU = KIT_LUAU.parent.parent / "services" / "ReplicatedStorage" / "DalbitShared" / "KitPalette.luau"
 FINISH = dict(
     concrete=PALETTE + "Concrete",      # pads, plinths, footings: board-formed concrete
-    structural=PALETTE + "Fin",         # pylon frames, trusses, collectors, carriers: dark bronze steel
-    steel_light=PALETTE + "Stainless",  # caps, ladders, landings, megacolumns, the light rings, hangers
+    structural=PALETTE + "Fin",         # pylon frames, trusses, collectors, carriers, ring hangers: dark bronze steel
+    steel_light=PALETTE + "Stainless",  # caps, ladders, landings, megacolumns, the light rings, PA hangers
     fence=PALETTE + "Grate",            # fence panels and landing guards: dark metal mesh
     technical=PALETTE + "Hood",         # cabinets, cable trays, sensors, monitors: matte black enclosures
     speakers=PALETTE + "Hood",          # speaker modules: ECLIPSE's fixture black (Kit.Finish.ClubFixture)
@@ -468,14 +457,20 @@ def rig_envelopes(ctx):
     """rig_envelopes(ctx) -> list of dicts {Id, Role, C (x, y, z) plan studs, S (x along Yaw, y, z) studs, Yaw plan
     degrees}, z above the street: a box round each portal footing, column, column foot, collecting beam and radial
     truss, each enclosing every part built for that member (seoul_production_rig.envelopes, its margins the rig's
-    detail). An exposed member's envelopes (every one with its Id: a column's shaft and foot) also carry EXPOSED_KEY,
-    the key of the tower whose glass steps behind it (EXPOSED); the rest have no such field. Computed from ctx and the
-    archive only, so s4's towers section can keep its towers out of them."""
-    out = _part("seoul_production_rig")["envelopes"](_rig(ctx))
-    for e in out:
-        if e["Id"] in EXPOSED:
-            e[EXPOSED_KEY] = EXPOSED[e["Id"]]
-    return out
+    detail). An exposed member's envelopes (every one with its Id: a column's shaft and foot) also carry Exposed, the
+    key of the tower whose glass steps behind it (seoul_production_rigtable.EXPOSED); the rest have no such field.
+    Computed from ctx and the archive only (and the roof's springs or the towers' roof seat when they are here), so
+    s4's towers section can keep its towers out of them."""
+    return _part("seoul_production_rigtable")["envelopes"](ctx)
+
+
+def spine_lines(ctx):
+    """spine_lines(ctx) -> one spine per radial truss {Azimuth, Source, Seat, Line, Hang, W, H} (plan studs; Line its
+    centre line from the seat on the tower's shoe inward, Hang the line the ring hangers attach to, W and H its
+    section): the trusses trimmed to their seats, or the roof's spine curves when the roof exposes them
+    (seoul_production_spines, seoul_production_rigtable). For the roof to clad; the roof's own functions that this
+    reads must not call it."""
+    return _part("seoul_production_rigtable")["spine_lines"](ctx)
 
 
 def _members(ctx, i, role, kind):
@@ -530,39 +525,6 @@ def _sag_limit(ctx):
     return _r(ctx.studs(min(bands)) * RING_SAG_SHARE)
 
 
-def _segments(radius, sag):
-    n = 3
-    while radius * (1 - math.cos(math.pi / n)) > sag:
-        n += 1
-    return n
-
-
-def _rings(ctx):
-    sag = _sag_limit(ctx)
-    out = []
-    for role in RING_ROLES:
-        o = _one(ctx, role)
-        g = o["geometry"]
-        cx, cy = ctx.xy(*g["center_xy"])
-        outer = ctx.studs(g["outer_radius_m"])
-        out.append(dict(Id=o["id"], Role=role, Material=o["material"], Centre=_v((cx, cy)),
-                        InnerR=_r(ctx.studs(g["inner_radius_m"])),
-                        OuterR=_r(outer), ZMin=_r(ctx.z(g["z_min"])), ZMax=_r(ctx.z(g["z_max"])),
-                        Segments=_segments(outer, sag)))
-    return out
-
-
-def _trusses(ctx):
-    azimuths = sorted({round(_azimuth(ctx, _mid(o)), PRECISION) for o in ctx.role(Role.CHORD)})
-    out = [dict(Azimuth=a, Chords=[], Verticals=[], Diagonals=[]) for a in azimuths]
-    for role, key in ((Role.CHORD, "Chords"), (Role.VERTICAL, "Verticals"), (Role.TRUSS_DIAGONAL, "Diagonals")):
-        for o in sorted(ctx.role(role), key=lambda o: o["id"]):
-            a = _azimuth(ctx, _mid(o))
-            truss = min(out, key=lambda t: _angle_gap(t["Azimuth"], a))
-            truss[key].append(_beam(ctx, o))
-    return out
-
-
 def _pa_hangs(ctx):
     """The ten central PA hangs in plan azimuth order: each hanger with its carrier and modules (top first)."""
     hangers = sorted(ctx.role(Role.PA_HANGER), key=lambda o: ctx.yaw(_azimuth(ctx, _mid(o))) % 360)
@@ -582,17 +544,8 @@ def _pa_hangs(ctx):
 
 
 def _rig(ctx):
-    def all_of(role, kind):
-        return [kind(ctx, o) for o in sorted(ctx.role(role), key=lambda o: o["id"])]
-
-    rig = _part("seoul_production_rig")
-    beams = [b for b in all_of(Role.COLLECTOR, _beam) if b["Id"] not in DROPPED_BEAMS]
-    ends = [(b["Id"], b["A"], b["B"], b["W"], b["H"]) for b in beams]
-    columns = [dict(c, Top=_r(rig["column_top"]((c["Id"], c["C"], c["S"], c["Yaw"]), ends)))
-               for c in all_of(Role.MEGACOLUMN, _box)]
-    return dict(Footings=all_of(Role.FOOTING, _box), Columns=columns,
-                Beams=beams, Trusses=_trusses(ctx), Hangers=all_of(Role.PRIMARY_HANGER, _beam),
-                Rings=_rings(ctx), CrossMembers=all_of(Role.CROSS, _beam), Pa=_pa_hangs(ctx))
+    """The Rig table: seoul_production_rigtable.py's."""
+    return _part("seoul_production_rigtable")["rig"](ctx)
 
 
 # ---- fixtures ------------------------------------------------------------------------------------------------------
