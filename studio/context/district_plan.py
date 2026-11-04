@@ -3243,7 +3243,7 @@ def sidewalk_rects():
 # The east edge row's lots are laid from the boulevard's south curb, as before the boulevard ran on east of
 # Saebyeok-gil (the row's own draws then stay as they were), and the lots on the boulevard's line (its roadway and
 # sidewalks: BV_CORRIDOR) are cut back to its north sidewalk's back or dropped (answer 17's cut). The east edge strip's
-# lamps keep that start's phase.
+# lamps and its street sound (sidewalk_spreads) keep that start's phase.
 EDGE_E_ROW_Y0 = curb("BV", -1)
 BV_CORRIDOR = (curb("BV", -1) - sidewalk("BV", -1), curb("BV", +1) + sidewalk("BV", +1))
 
@@ -3260,6 +3260,15 @@ def edge_strips():
         S=(we[0] - sw, se[1] - sw, se[2], se[1]),
     )
     return out
+
+
+def sidewalk_spreads():
+    """The sidewalks whose street sound DistrictSound spreads over a longer extent than their own, keeping the points
+    on the sidewalk: the east edge strip over its length from EDGE_E_ROW_Y0. Rows: the sidewalk's DistrictPlan.SIDEWALKS
+    index (1-based), then the extent's x0, y0, x1, y1."""
+    es = edge_strips()
+    e = es["E"]
+    return [[len(sidewalk_rects()) + list(es).index("E") + 1] + rr((e[0], EDGE_E_ROW_Y0, e[2], e[3]))]
 
 
 def tower_rects():
@@ -6694,6 +6703,7 @@ def export_luau(path_out, bld, furn):
         BLOCKS=[dict(id=b["id"], rect=rr(b["rect"]), sidewalks=b["sw"]) for b in BLOCKS],
         SIDEWALKS=[rr(r) for _, r in sidewalk_rects()] + [rr(r) for r in edge_strips().values()]
         + [rr(r) for r in site_walk_rects()],
+        SIDEWALK_SPREADS=sidewalk_spreads(),
         PLAZAS=dict(stone=rr(STONE_N), forecourt=rr(FORECOURT), south=rr(PLAZA_S), east=rr(PLAZA_E),
                     pool=rr(POOL), pocket_park=rr(POCKET_PARK),
                     lobby_hall=rr(LOBBY_HALL), lobby_doors=list(LOBBY_DOORS), lobby_h=LOBBY_H,
