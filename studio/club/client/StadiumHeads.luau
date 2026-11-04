@@ -15,9 +15,9 @@
 --     at the new pose is appended to parts and frames, for the frame's one BulkMoveTo
 --   StadiumHeads.light(h, intent, values, seq)
 --     the head's light from the intent (FixturePose.light): the SpotLight on while lit, its Brightness
---     values.brightness times the level, its Angle from the intent's beamWidth (the built angle kept without one), and
---     its Color and the beams' the intent's colour (values.venue, the venue's own, for none); the beams on while lit,
---     their Transparency seq(values.coreT or values.glowT, level). Each property is written only when its value
+--     values.brightness times the level, its Angle from the intent's beamWidth (the built angle for an intent without
+--     one), and its Color and the beams' the intent's colour (values.venue, the venue's own, for none); the beams on
+--     while lit, their Transparency seq(values.coreT or values.glowT, level). Each property is written only when its value
 --     changes; a colour is made only then
 --   StadiumHeads.dark(h, values, seq)
 --     the light off (the head's pose kept)
@@ -59,6 +59,8 @@ export type Head = {
 	core: Beam?,
 	glow: Beam?,
 	lit: FixturePose.Light,
+	-- the SpotLight's built Angle, for an intent with no beamWidth
+	builtAngle: number?,
 	-- what was last written: the level, the colour's channels and the angle
 	level: number,
 	r: number,
@@ -142,6 +144,7 @@ function StadiumHeads.bind(model: Model, fixture: Fixture, old: Head?, warn: War
 		spot = spot,
 		core = core,
 		glow = glow,
+		builtAngle = if old ~= nil then old.builtAngle elseif spot ~= nil then spot.Angle else nil,
 		lit = { on = false, level = 0, r = 0, g = 0, b = 0, angle = nil },
 		level = NEVER,
 		r = NEVER,
@@ -228,7 +231,7 @@ function StadiumHeads.light(h: Head, intent: FixtureIntent, values: Values, seq:
 	if lit.on then
 		colour(h, lit)
 	end
-	local angle = lit.angle
+	local angle = if lit.angle ~= nil then lit.angle else h.builtAngle
 	if angle ~= nil and angle ~= h.angle and h.spot ~= nil then
 		h.angle = angle
 		h.spot.Angle = angle
