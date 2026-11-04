@@ -14,8 +14,8 @@ API (plan studs; z above the street)
         base       the base ring (CCW); hall the foot ring's outline (the joint's J_RING: the base and the ring)
         lobby      the floor's outline: the hall and the neck, one polygon from the ring's outer face to s2's seam
         neck       the joint between the hall's drum side and the seam over the opening, roofed at s2's opening head
-        band       the ring's roof (the terrace), from the base line (SET out, clear of the facade's slab edge) to the
-                   ring's outer face, ending at the joint's end lines
+        band       the ring's roof (the terrace), from the facade's outer line at TERRACE_Z (the envelope there out
+                   SLAB_OUT, the slab edge's face) SET out, to the ring's outer face, ending at the joint's end lines
         seam       the seam's chain over the opening, edge to edge; edges the opening's two edge points
         drum_chain the hall's drum side over the neck, end ray to end ray
         clerestory the clerestory's line: the drum chain, starting at the ring glass's end where an end ray meets
@@ -186,6 +186,7 @@ BELOW_WALL_T = RP["PARTITION_T"]   # b2's WALL_T (the house's partition): the we
 GUARD_SHOE = TG.SG["GUARD"]    # the house guard's stone shoe (the Sky Garden's): its depth on the floor at the arrival
 SERVICE_DOOR_NAME = _kit_service_door_name()   # Kit.Lifts.Service.DoorName: the service lift's landing leaves
 QUARTER_TURN = 90.0                                     # s2's jamb box: its own x across its archive axis
+SLAB_OUT = ST.TIER["slab_out"]                          # the facade's slab edge: how far it stands out of the envelope
 
 # ---------------------------------------------------------------------------------------------------- decisions
 DESIGN_ROUTE_CELL = 1.0        # the design lobby's route grid (module docstring)
@@ -320,7 +321,8 @@ def design_plan(ctx, tower):
                         + DL.between(ctx, end_line, b_in[-1], p_leave) + [p_leave])
     lobby = ccw(dedupe(o_out + DL.between(ctx, end_line, o_enter, p_enter) + [p_enter] + seam_chain + [p_leave]
                        + DL.between(ctx, end_line, p_leave, o_leave)))
-    bs_out, bs_in = DL.split(DL.offset(base, SET), end_line)
+    facade_out = DL.offset(ccw(ST.envelope(tower, TJ.TERRACE_Z)), SLAB_OUT + SET)   # the slab edge's face, SET out
+    bs_out, bs_in = DL.split(facade_out, end_line)
     band = ccw(dedupe(o_out + DL.between(ctx, end_line, o_enter, bs_in[0]) + bs_out[::-1]
                       + DL.between(ctx, end_line, bs_in[-1], o_leave)))
     rd = ring_dims(ctx)
