@@ -14,9 +14,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
     AISLE, BOH, CHOICES, CHORD_DEG, COL, DRAIN_FALL, DRAIN_W, ENCLOSED, EST, FINISH_T, FLUSH, GOODS_PLAZA, IMPLEMENTED,
-    L12_STAIRS, LIFT_DOOR, LOBBY, Layout, M_PER_STUD, PIT_SIDES, PLANT_L2, PRIMARY, SLAB_SPAN, SLAB_T, STAIR_RISER,
-    STAIR_TREAD, STOP_NAMES, TELEPORT_STOPS, WIDE, add, angle_gap, at, box_poly, corridor, cpoly, dirv, grow, heading,
-    level_table, level_z, open_corridor, patch, project, rect_poly, ring_reach, room, room_on, rpoly, _others,
+    L12_STAIRS, LANDING, LIFT_DOOR, LOBBY, Layout, M_PER_STUD, PIT_SIDES, PLANT_L2, PRIMARY, SLAB_SPAN, SLAB_T,
+    STAIR_RISER, STAIR_TREAD, STOP_NAMES, TELEPORT_STOPS, WIDE, add, angle_gap, at, box_poly, corridor, cpoly, dirv, grow,
+    heading, level_table, level_z, open_corridor, patch, project, rect_poly, ring_reach, room, room_on, rpoly, _others,
 )
 from seoul_below_yard import yard_stair  # noqa: E402
 from seoul_below_routes import (  # noqa: E402
@@ -312,6 +312,8 @@ def lift_record(E, L, lf, rooms):
         ko, en, label = STOP_NAMES[key]
         stop = dict(key=key, ko=ko, en=en, label=label, z=z, head=head, **{FLUSH: key in lf.get(FLUSH, ()),
                                                                             ENCLOSED: key in lf.get(ENCLOSED, ())})
+        if key in lf.get(LANDING, {}):
+            stop[LANDING] = lf[LANDING][key]
         if lobby:                      # SeoulPlan holds no None: an absent lobby (or well, core) is None
             stop["lobby"] = rooms[lobby]
         if key in TELEPORT_STOPS and staff is not None:

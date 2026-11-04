@@ -190,6 +190,7 @@ LIFT_IDS = dict(stage="StageLift", goods="GoodsLift", A="ServiceLiftA", B="Servi
 FLUSH = LIFTS["FLUSH"]   # a Lift record stop's flush flag (the lifts module's), and a layout lift's flush stop keys
 ENCLOSED = LIFTS["ENCLOSED"]   # a Lift record stop's flag that another section builds its landing (the lifts
                               # module's), and a layout lift's enclosed stop keys
+LANDING = LIFTS["LANDING"]     # an enclosed stop's landing path (the lifts module's), and a layout lift's {key: path}
 GOODS_PLAZA = "GoodsLiftPlaza"              # the goods lift's head at the street (shaft and landing), s1's name
 SERVICE_SHAFT = "Service lift %s shaft"     # a service lift's shaft head (s4 opens its lobby floor) by gallery key
 HEADS_ERROR = "error"                       # lobby_heads' key for why a tower's interiors give no heads
@@ -466,6 +467,20 @@ def lobby_heads(ctx, name):
                            doorX=sh["doorX"], wallT=sh["wallT"]),
                 landing=dict(poly=_ccw(_local(ctx, h[DP.HEAD_LANDING]["poly"]))),
                 z=dict(floor_top=z[FLOOR_TOP], floor_bottom=z[FLOOR_BOTTOM]))
+
+
+def tower_heads_path(name):
+    """The path under Workspace of the tower interiors' heads model in the lobby of the tower named name (an enclosed
+    service lift stop's landing, where they build its door): <SeoulNames ROOT>.<Models.Towers>.<the tower's key in
+    seoul_towers_values.TOWERS>.<seoul_towers_layout.M_LOBBY>.<seoul_towers_lobby_design_plan.M_HEADS>."""
+    import seoul_towers_layout as TL   # here: the towers' modules never load Below at import (as lobby_heads)
+    import seoul_towers_lobby_design_plan as DP
+    from seoul_towers_values import TOWERS
+    keys = [row[0] for row in TOWERS if row[3] == name]
+    if len(keys) != 1:
+        raise ValueError(f"seoul_below: {name!r} is {len(keys)} of seoul_towers_values.TOWERS' towers, not one")
+    names = LIFTS["NAMES"]
+    return LIFTS["PATH_SEP"].join((names["root"], names["towers"], keys[0], TL.M_LOBBY, DP.M_HEADS))
 
 
 def _tower_ko(ctx, name):
