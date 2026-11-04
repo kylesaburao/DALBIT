@@ -19,7 +19,7 @@ Junctions: one owner each (the checks' cross-module overlap test holds every pai
 - A room beside a corridor: exactly one wall between them, the corridor's (carrying the door); the room omits that
   side and kit.room_shell stops its slabs at the omitted face and its v walls at an omitted u face. A side the room's
   own module builds (a lift's landing wall on its lobby, the dock's portal) is in room_shell's `keep`.
-- A stair well beside corridors (the L1 to L2 switchbacks, the lobby stairs) has their walls as its own on that side
+- A stair well beside corridors (the L1 to L2 switchbacks) has their walls as its own on that side
   (the well's `beside`: the stair builds its wall only outside the corridors' heights and stops its slabs at the
   clear face); the corridors' openings are its exits.
 - The spiral's guards and cap rails stop on the stage lift's shaft and landing faces (an edge within a guard's reach

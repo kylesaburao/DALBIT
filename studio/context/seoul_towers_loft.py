@@ -27,7 +27,9 @@ API
     design_rings(ctx, record_base, spec, centre=None) -> rings: the parametric loft of spec (DESIGN_SPECS' fields,
         below) about centre (design_centre's when None); record_base = {key, centre (the archive's), rings (the
         archive's)}
-    design_top(ctx, record_base, spec) -> z: the loft's top (top_m, top_share or the archive's)
+    design_top(ctx, record_base, spec) -> z: the loft's top (top_m, top_share or the archive's), rounded to
+        FACADE_DIGITS: also where the tower's crown stands (seoul_towers_crown.crown_foot reads it, so the loft ends at
+        the crown's foot)
     profile_fn(record_base, profile, top) -> f(z): a width profile as a function of z
     loft(ctx, key, source=None) -> (centre, rings): SOURCE[key] (or source) dispatched: ARCHIVE (the archive's centre
         and rings) or DESIGN (the placed centre and the design loft about it)
@@ -83,18 +85,22 @@ The design spec (a dict per tower, data only; DESIGN_SPECS)
                       profile for that face, so one face hollows in elevation while another bulges
     twist             total degrees base to top, CCW positive seen from above; twist_profile the share of it at h
                       (default linear)
-    notes (data the loft doesn't read; later crown steps, their sides resolved by axis_side): frame_foot_m and
-                      frame_side (SKY GATE's open frame from the loft's top, opening on frame_side); step_frac,
-                      step_line, step_tall (GUST's stepped top: the half on step_tall's side of a line through the
-                      centre running along step_line rises step_frac of the archive's height over the loft's top)
+    notes (crown steps' data, which the loft doesn't read: seoul_towers_crown reads them, their sides resolved by
+                      axis_side): step_line and step_tall (GUST's stepped top: the half on step_tall's side of a line
+                      through the centre running along step_line); frame_side (SKY GATE's open frame, opening on
+                      frame_side)
+The crowns (seoul_towers_crown) stand on each design loft's top (design_top): NEEDLE's room and point from 800 m,
+GUST's stepped top (the half away from the arrival axis, step_tall resolved by axis_side, answers 93 and 109, rising
+from the loft's top at 97% of the archive's to the archive's top), SKY GATE's open frame from the archive's top (700 m),
+opening toward the axis (frame_side resolved by axis_side, answer 76).
 Vertex k is the same parameter point on every ring (a fixed angle or a fixed (segment, fraction)), so the facade's
 stitching (THE FACADE RULE, seoul_towers_facade) stays regular, and every ring is a strictly convex CCW polygon: the
 curves are in elevation only. Profiles interpolate by monotone cubic, so a hollow or a bulge never overshoots its
 control points (Catmull-Rom would lift a hollow face's neighbours past full).
 
 Decisions
-- SOURCE is ARCHIVE for every tower: the committed plan is the archive's until s4 switches a tower (the generated
-  rows stay byte-identical).
+- SOURCE is DESIGN for every tower (iteration 2's shells-only trial): the committed plan builds the design lofts;
+  the towers' modules that build for archive towers only skip them (seoul_towers.archive_towers).
 - DESIGN_SPECS are the user's iteration-2 shapes (answers 69, 70, 73, 81, 82, 93, 94, 95; s4's values), every axis
   TO_ROOT. GUST: twice the archive's width at 1.3 to 1 with its long faces toward the stadium, the archive's taper,
   a quarter turn anticlockwise, the loft to 97% of the archive's top (the stepped top's lower half). NEEDLE: twice
@@ -112,8 +118,9 @@ Decisions
   turns about ctx.root (pad_slide), and the placement (answer 88), the axes (pad_turn) and the raft follow it, so the
   whole tower turns rigidly round the drum and still stands against it. The arc is measured on each tower's own unslid
   radius, so both centres move PAD_SLIDE.
-- The crown's sides are derived from the arrival axis, not plan directions: GUST's taller half is the one away from
-  the axis (answers 93 and 109: outward, away from NEEDLE), SKY GATE's frame opens toward it (answer 76).
+- The crown's sides are named from the arrival axis, not plan directions, and axis_side alone resolves them (the
+  crown reads it): GUST's taller half is the one away from the axis (answers 93 and 109: outward, away from NEEDLE),
+  SKY GATE's frame opens toward it (answer 76).
 """
 import math
 import sys
@@ -165,7 +172,7 @@ def _row(key):
 
 
 # ---------------------------------------------------------------------------------------------------- the specs
-SOURCE = dict(Needle=ARCHIVE, Gust=ARCHIVE, SkyGate=ARCHIVE)
+SOURCE = dict(Needle=DESIGN, Gust=DESIGN, SkyGate=DESIGN)
 
 # Answer 109: GUST and SKY GATE swap sides to match the reference image. Each design tower stands on the archive bearing
 # of the tower named here (GUST on tower C's, north of the axis; SKY GATE on tower B's, south); NEEDLE keeps its own.
@@ -176,7 +183,6 @@ WIDTH_SCALE = 2.0            # answer 69: about twice as wide on each axis (GUST
 GUST_ASPECT = 1.3            # answer 81: the box 1.3 times longer than wide, its long faces toward the stadium
 GUST_CHAMFER = 0.15          # answer 81: each chamfer cuts 15% of the half side
 GUST_TOP_SHARE = 0.97        # answer 93: the loft is the step's lower half, 97% of the archive top (100% less the step)
-GUST_STEP = 1.0 - GUST_TOP_SHARE   # answer 81: the taller half rises 3% of the height higher (a crown step)
 QUARTER_TURN = 90.0          # answer 73: a quarter turn, anticlockwise seen from above
 NEEDLE_SKY_M = 800           # answers 52 and 82: the body ends at the 800 m sky floor; the point above is a crown step
 NEEDLE_DROP, NEEDLE_POWER = 0.55, 1.6   # answer 95: width = foot (1 - 0.55 (z / z800)^1.6)
@@ -187,7 +193,6 @@ SKY_GATE_WAIST_H = 2 / 3     # answer 94: the waist's height share
 SKY_GATE_HOLLOW = 2 / 3      # answer 94: the stadium side hollows most: its share of the depth's narrowing (the far
                              # face takes the rest; the v faces narrow symmetrically, half each)
 SKY_GATE_STEP = 60.0         # studs: about half the archive's section, so the sail's curve reads
-SKY_GATE_FRAME_M = 700       # answer 84: the loft ends at the archive top, 700 m, where the open frame starts
 HALF = 0.5                   # a symmetric pair's share each
 
 
@@ -210,14 +215,15 @@ DESIGN_SPECS = dict(
         sides=32, shape=CHAMFERED_RECT, chamfer=GUST_CHAMFER, face_edges=7, chamfer_edges=1, axes=TO_ROOT,
         width_scale=WIDTH_SCALE, aspect=1 / GUST_ASPECT, ring_step=FROM_ARCHIVE, width=FROM_ARCHIVE,
         twist=QUARTER_TURN, top_share=GUST_TOP_SHARE,
-        step_frac=GUST_STEP, step_line=ALONG_AXIS,   # the stepped top (a crown step, notes): answers 93 and 109,
-        step_tall=AWAY_FROM_AXIS),                   # the taller half outward, away from the axis and NEEDLE
+        step_line=ALONG_AXIS, step_tall=AWAY_FROM_AXIS),   # the stepped top (a crown step, notes): answers 93 and
+                                                           # 109, the taller half outward, away from the axis and NEEDLE
     SkyGate=dict(                      # answer 94: 24 vertices, narrowing to a waist, the stadium side hollowing most
         sides=24, shape=SUPERELLIPSE, exponent=2, axes=TO_ROOT, foot=SKY_GATE_FOOT,
         ring_step=SKY_GATE_STEP, width=_sky_gate_face(HALF), twist=0.0,
         faces={PU: _sky_gate_face(SKY_GATE_HOLLOW), MU: _sky_gate_face(FULL - SKY_GATE_HOLLOW)},
-        frame_foot_m=SKY_GATE_FRAME_M,    # the open frame (700 m to 800 m) is a crown step on the loft's top,
-        frame_side=TOWARD_AXIS),          # opening on the tower's inner side, facing the arrival axis (answer 76)
+        frame_side=TOWARD_AXIS),       # the open frame (a crown step, notes) opens on the tower's inner side, facing
+                                       # the arrival axis (answer 76)
+        # answer 84: the loft ends at the archive's top, 700 m, where the open frame starts
 )
 
 

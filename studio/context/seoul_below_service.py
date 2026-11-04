@@ -33,7 +33,7 @@ from seoul_below_clear import (  # noqa: E402
     blocks, clear, frame_rect, gallery_gap, l12_reserve, l2_reserve, on_plaza, towers_clear,
 )
 from seoul_below_routes import switchback  # noqa: E402
-from seoul_below_slots import N_LOW  # noqa: E402
+from seoul_below_slots import CROWN, N_LOW, well_crown  # noqa: E402
 
 APPROACH = 0.0       # a dock passage's last leg heads archive +u (plan south), square into the hall's near wall
 BEND_STEP = 2        # why: a two-leg passage's start along its gallery is tried every 2 studs (a search grid)
@@ -109,7 +109,10 @@ def _build_ne(L, g, side, s_near, t_in, t_out, run):
     s_far = s_near + run
     st, k = switchback(L, "North-east service stair", g, side, s_far, -1, t_in, t_out, H["L1"], O["plaza_floor"], BOH,
                        n_low=N_LOW)
-    st["well"]["z1"] = O["plaza_floor"]
+    well = st["well"]
+    well["z1"] = H["RoofTop"]      # the district plate's underside; the crown fills the head's ring up to the plaza
+    s_c = project(well["c"], g["o"], g["yaw"])[0]
+    well[CROWN] = well_crown(well, -1, k["top_s"] - s_c, L.RWT, O["plaza_floor"])
     # the head holds the well's walls round it but on its arrival edge (the top riser line), where the plaza meets
     # the stair's top tread (walls_in: plate_openings grows it no further)
     s_wall = s_far + L.RWT
@@ -127,7 +130,6 @@ def _build_ne(L, g, side, s_near, t_in, t_out, run):
     patch(L, a, pas["yaw"], BOH, 2 * L.WT, "L1", g["name"], pas["name"])
     open_corridor(pas, b, BOH, st["name"])
     patch(L, b, pas["yaw"], BOH, 2 * L.RWT, "L1", pas["name"], st["name"])
-    well = st["well"]
     well["openings"] = [dict(side="v-" if side > 0 else "v+", s=project(b, well["c"], well["yaw"])[0], width=BOH,
                              z=H["L1"], height=DOOR_H)]
     L.floors.append((f"{st['name']} foot", rect_poly(k["P"](s_p, t_in + BOH / 2), g["yaw"], BOH, BOH), "L1", "aisle"))

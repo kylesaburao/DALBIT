@@ -17,15 +17,18 @@ The written shape (the keys not named here are as the records'):
     Room (Rooms[], Risers[].vestibule, Dock.hall): every door carries `kind` (NO_KIND: a house door) and `height`
         (NO_HEIGHT: its kind's own height, the house door's opening or a lift's landing)
     Stair: `well` and `core` each a list of none or one record; `head` (seoul_below_stair's KEY_HEAD) a list of none
-        or one number; `arc` a list (empty: none); the well's `beside` and `openings` lists (empty: none)
-    Lift: `top_z` a list of none or one number; each stop's `lobby` its Room's name in Rooms (NO_LOBBY: none) and
-        `staff` a list (empty: none, else x, y, z)
+        or one number; `arc` a list (empty: none); the well's `beside`, `openings`, `crown` and
+        `spine` lists (empty: none)
+    Lift: `top_z` a list of none or one number; each stop's `lobby` its Room's name in Rooms (NO_LOBBY: none),
+        `staff` a list (empty: none, else x, y, z) and `landing` (seoul_below_lifts' LANDING) a list of none or one
+        path
 """
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # the sibling seoul_below_* modules
-from seoul_below_stair import KEY_HEAD  # noqa: E402 (a Stair record's head without a well)
+from seoul_below_lifts import LANDING  # noqa: E402 (an enclosed stop's landing path)
+from seoul_below_stair import CROWN, KEY_HEAD, SPINE  # noqa: E402 (a well's crown and spine; a stair's head)
 
 ROOMS, STAIRS, LIFTS, RISERS, DOCK = "Rooms", "Stairs", "Lifts", "Risers", "Dock"
 VESTIBULE, HALL, NAME, DOORS = "vestibule", "hall", "name", "doors"
@@ -40,9 +43,10 @@ NO_LOBBY = ""      # a stop's lobby when it has none (no Room is unnamed)
 STAIR_OPTIONAL_RECORDS = (WELL, CORE)   # a stair's records written as a list of none or one
 STAIR_OPTIONAL_VALUES = (KEY_HEAD,)     # a stair's values written as a list of none or one
 STAIR_OPTIONAL_LISTS = (ARC,)           # a stair's lists written empty when absent
-WELL_OPTIONAL_LISTS = (BESIDE, OPENINGS)
+WELL_OPTIONAL_LISTS = (BESIDE, OPENINGS, CROWN, SPINE)
 LIFT_OPTIONAL_VALUES = (TOP_Z,)         # a lift's values written as a list of none or one
 STOP_OPTIONAL_LISTS = (STAFF,)
+STOP_OPTIONAL_VALUES = (LANDING,)       # a stop's values written as a list of none or one
 
 
 def _fail(what, why):
@@ -161,6 +165,8 @@ def _lift(lf, rooms):
             stop[LOBBY] = NO_LOBBY
         for key in STOP_OPTIONAL_LISTS:
             stop[key] = _present_list(s, key, what)
+        for key in STOP_OPTIONAL_VALUES:
+            stop[key] = _one_or_none(s, key)
         stops.append(stop)
     out[STOPS] = stops
     return out
@@ -182,6 +188,8 @@ def _lift_back(lf, rooms):
             _fail(what, f"stop {s['key']}'s lobby {stop[LOBBY]!r} is not in {ROOMS}")
         for key in STOP_OPTIONAL_LISTS:
             _absent_list(stop, key)
+        for key in STOP_OPTIONAL_VALUES:
+            _back_one(stop, key, what)
         stops.append(stop)
     out[STOPS] = stops
     return out
