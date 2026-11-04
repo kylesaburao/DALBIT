@@ -67,7 +67,10 @@ local names = {}
 for i, c in first:GetChildren() do
 	names[i] = c.Name
 end
-check(table.concat(names, ",") == table.concat(ORDER, ","), "the root holds the six section models: " .. table.concat(names, ","))
+check(
+	table.concat(names, ",") == table.concat(ORDER, ","),
+	"the root holds the six section models: " .. table.concat(names, ",")
+)
 local swapped = Build5o.swap(SEOUL, folder)
 check(first.Parent == Mock.workspace, "a swap with the folder puts its root in Workspace")
 check(contains(swapped, "Workspace." .. ROOT .. " parts "), "the swap returns the new root's counts: " .. swapped)

@@ -23,11 +23,8 @@ local function check(ok: boolean, what: string)
 end
 
 local SeoulParts = Mock.load(partsSrc, "SeoulParts", { SeoulNames = SeoulNames, SeoulPlan = SeoulPlan })
-local SeoulBuild = Mock.load(
-	buildSrc,
-	"SeoulBuild",
-	{ SeoulNames = SeoulNames, SeoulParts = SeoulParts, SeoulPlan = SeoulPlan }
-)
+local SeoulBuild =
+	Mock.load(buildSrc, "SeoulBuild", { SeoulNames = SeoulNames, SeoulParts = SeoulParts, SeoulPlan = SeoulPlan })
 local kit = Mock.seoulKit(kitSrc)
 local M = SeoulNames.Models
 local ORDER = { M.Site, M.Stadium, M.Production, M.Towers, M.Below, M.Roof }
@@ -42,7 +39,10 @@ local names = {}
 for i, c in kids do
 	names[i] = c.Name
 end
-check(table.concat(names, ",") == table.concat(ORDER, ","), "the six section models in order: " .. table.concat(names, ","))
+check(
+	table.concat(names, ",") == table.concat(ORDER, ","),
+	"the six section models in order: " .. table.concat(names, ",")
+)
 check(root:GetAttribute(SeoulNames.Attr.BuildVersion) == SeoulPlan.Root.version, "BuildVersion is Root.version")
 check(#Mock.warnings == #ORDER, `each skipped section warns once ({#Mock.warnings} warnings)`)
 for i, w in Mock.warnings do
@@ -50,10 +50,26 @@ for i, w in Mock.warnings do
 	check(string.find(w, module, 1, true) ~= nil, "the warning names " .. module)
 end
 
+-- A stand-in plan: the real Root, Site's table, one table for Stadium, Production, Towers and Below, and Roof's (a
+-- section table is non-empty when it holds Lowest).
+type StubTable = { Lowest: number? }
+local LOW: StubTable = { Lowest = 0 }
+local NONE: StubTable = {}
+local function stubPlan(site: StubTable, rest: StubTable, roof: StubTable)
+	return {
+		Root = SeoulPlan.Root,
+		Site = site,
+		Stadium = rest,
+		Production = rest,
+		Towers = rest,
+		Below = rest,
+		Roof = roof,
+	}
+end
+
 -- one stand-in section: Site's table non-empty, its build stamps a part and fills two chunks
 local Z = 5
-local plan = table.clone(SeoulPlan)
-plan.Site = { Lowest = 0 }
+local plan = stubPlan(LOW, NONE, NONE)
 local seen = {}
 local site = {
 	build = function(parent, p, k)
@@ -103,13 +119,7 @@ check(
 local S = SeoulNames.Modules
 local BUT_ROOF = { S.Site, S.Stadium, S.Production, S.Towers, S.Below }
 local EVERY = { S.Site, S.Stadium, S.Production, S.Towers, S.Below, S.Roof }
-local everyPlan = table.clone(SeoulPlan)
-everyPlan.Site = { Lowest = 0 }
-everyPlan.Stadium = { Lowest = 0 }
-everyPlan.Production = { Lowest = 0 }
-everyPlan.Towers = { Lowest = 0 }
-everyPlan.Below = { Lowest = 0 }
-everyPlan.Roof = { Lowest = 0 }
+local everyPlan = stubPlan(LOW, LOW, LOW)
 local order: { string } = {}
 local function standIns(modules: { string })
 	local out = {}
@@ -129,7 +139,10 @@ local noRoof = SeoulBuild.buildWith(Mock.new("Folder"), {
 	sections = standIns(BUT_ROOF),
 })
 local FIVE = { M.Site, M.Stadium, M.Production, M.Towers, M.Below }
-check(table.concat(order, ",") == table.concat(FIVE, ","), "with SeoulRoof absent the five build in order: " .. table.concat(order, ","))
+check(
+	table.concat(order, ",") == table.concat(FIVE, ","),
+	"with SeoulRoof absent the five build in order: " .. table.concat(order, ",")
+)
 check(#noRoof:GetChildren() == #ORDER, "with SeoulRoof absent the root still holds the six section models")
 local roofModel = noRoof:FindFirstChild(M.Roof)
 check(roofModel ~= nil and #roofModel:GetChildren() == 0, "with SeoulRoof absent the Roof model is left empty")
@@ -139,8 +152,7 @@ check(
 )
 
 -- Roof's module present and its table empty: it isn't run, and it warns
-local emptyRoof = table.clone(everyPlan)
-emptyRoof.Roof = {}
+local emptyRoof = stubPlan(LOW, LOW, NONE)
 table.clear(order)
 Mock.clearWarnings()
 SeoulBuild.buildWith(Mock.new("Folder"), { plan = emptyRoof, kit = kit, sections = standIns(EVERY) })
@@ -171,11 +183,14 @@ for _, c in Mock.workspace:GetChildren() do
 	end
 end
 check(roots == 1, "one root in Workspace after the swaps")
-local refused = not pcall(SeoulBuild.swap, SeoulBuild.buildWith(Mock.new("Folder"), {
-	plan = SeoulPlan,
-	kit = kit,
-	sections = {},
-}))
+local refused = not pcall(
+	SeoulBuild.swap,
+	SeoulBuild.buildWith(Mock.new("Folder"), {
+		plan = SeoulPlan,
+		kit = kit,
+		sections = {},
+	})
+)
 check(refused, "a swap with the backup standing is refused")
 
 if failures > 0 then
