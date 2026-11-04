@@ -439,8 +439,7 @@ function RaveRigSession.start(deps: Deps): Session
 		local clockNow, b, beatLen, base, phraseBase, bpm = RaveRigBeat.tick(beat, ctx, c, r, lf, params, track, pos)
 		-- a seek (the set's TimePosition jumping more than a beat off its run): the onset clock starts a phrase there
 		-- (the tempo grid and the sections follow the position by themselves)
-		local lastPos = beat.lastPos
-		local jumped = lastPos ~= nil and math.abs(pos - lastPos - dt * music.PlaybackSpeed) > clockNow.len
+		local jumped = VenueStep.jumped(pos, beat.lastPos, dt, music.PlaybackSpeed, clockNow.len)
 		beat.lastPos = pos
 		RaveRigBeat.sections(beat, ctx, r, params, pos, b, beatLen)
 		-- a drop's start (not a seek into one): the haze machines puff, at Club, Rave and Event only
