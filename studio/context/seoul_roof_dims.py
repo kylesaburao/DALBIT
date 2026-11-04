@@ -81,6 +81,9 @@ DROPPED_RIG = ("rigging.portal_collecting_beam.001", "rigging.portal_collecting_
 # meets the beam's face toward the stadium, at the truss's centre height when the spine's depth plus SHOE_MARGIN each
 # side fits the beam's band, else at the beam's mid-height. SHOE_MARGIN is b3's (seoul_towers_roof_seat).
 SEAT_BEAM_TOWER = "SkyGate"
+# the archive's radial truss chords' role (seoul_production.Role.CHORD), read through ctx so s3's rig, which reads the
+# roof's springs and spines, is never called by them
+ARCHIVE_CHORD = "radial_truss_chord"
 SEAT_BEAM = "rigging.portal_collecting_beam.002"
 SHOE_MARGIN = 1.0
 BEAM_GAP = 2.0            # every spring's end and shoe stay this clear of the rig's remaining members (beam 002)

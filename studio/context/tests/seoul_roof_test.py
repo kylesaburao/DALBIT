@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Offline test of studio/context/seoul_roof.py (the stadium roof's facade) on the real archive through seoul_plan's
 ctx, with whatever towers the branch has (s4's, or the PROVISIONAL stand-ins): the published functions' shapes
-(roof_springs, roof_edge, roof_envelopes, spine_curves, dry_zone and client), the springs' stable order, the section
-writing nothing yet, and seoul_roof_fit's checks all passing with the Production section's tables.
+(roof_springs, roof_edge, roof_envelopes, spine_curves, dry_zone and client), the springs' stable order, the springs
+and spines read without s3's rig functions, the section writing nothing yet, and seoul_roof_fit's checks all passing
+with the Production section's tables.
 Run from the repo root: python3 studio/context/tests/seoul_roof_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -97,6 +98,26 @@ def test_spines_and_dry(ctx):
     check(roof.client(ctx, {}) == {roof.DRY_ZONE: dz}, "client carries the dry zone")
 
 
+def test_no_rig_calls(ctx):
+    """s3's rig reads roof_springs and spine_curves, so neither may call s3's rig functions (no loop)."""
+    import seoul_production as prod
+    held = prod.rig_envelopes
+
+    def refuse(*_):
+        raise RuntimeError("called s3's rig_envelopes")
+
+    prod.rig_envelopes = refuse
+    try:
+        roof.roof_springs(ctx)
+        roof.spine_curves(ctx)
+        ok = True
+    except RuntimeError:
+        ok = False
+    finally:
+        prod.rig_envelopes = held
+    check(ok, "roof_springs and spine_curves never call s3's rig_envelopes")
+
+
 def test_section_and_checks(ctx):
     ctx.tables["Production"] = runpy.run_path(os.path.join(CONTEXT, "seoul_production.py"),
                                               run_name="notmain")["section"](ctx)
@@ -111,6 +132,7 @@ def main():
     test_edges(ctx)
     test_envelopes(ctx)
     test_spines_and_dry(ctx)
+    test_no_rig_calls(ctx)
     test_section_and_checks(ctx)
     if failures:
         print("%d FAILED" % len(failures))
