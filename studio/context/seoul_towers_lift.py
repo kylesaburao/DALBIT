@@ -34,8 +34,9 @@ API
     shaft_voids(lay, z_floor), front_clear(lay, z_floor): b3's clear volumes; lifts_row(lay, tower, z_floor, path)
     check_doors, check_clear, check_wall (view, ...): b3's doors, voids, the clear floor and the bare lift wall
 
-The `Lifts` table (b3's fields; one row per tower and landing): Lifts[towerKey][floorKey] with floorKey "Lobby" (here)
-or "SkyFloor" (the sky floors, through lift_lobby):
+The `Lifts` table (b3's fields; one row per tower and landing): Lifts[towerKey][floorKey] with floorKey "Lobby" (here),
+"Terrace" (a design tower's terrace hall at TERRACE_Z, storey 3: seoul_towers_terrace, answer 104) or "SkyFloor" (the
+sky floors), each through lift_lobby:
     z            the finished floor's z (studs above the street)
     storey       the figure the ride counter runs to: storey(z), round(z * M_PER_STUD * Kit.Lifts.LOWER / ALTITUDE_M)
                  (answer 67); the street lobby (z 0) is 1
