@@ -15,8 +15,8 @@ from seoul_stadium.joints_at, by the towers' data):
   dims.RING_FACETS-gon at vertex dims.FIN_R0), from which s4's lobby floor runs on at z 0. Beyond the glazing's outer
   face the exits' edge lines lie inside those rays, so the two regions never leave a part in between.
 - its lobby's cut (lobby_cuts): the concourse slab also stops at the tower lobby's floor outline (s4's
-  design_plan()["lobby"], through seoul_stadium.tower_lobbies), clipped to what the slab keeps, so the lobby's floor is
-  the only floor inside it (answer 113 item 4). Without s4's design_plan the seam alone stops it (PROVISIONAL).
+  design_lobby()["lobby"], through seoul_stadium.tower_lobbies), clipped to what the slab keeps, so the lobby's floor
+  is the only floor inside it (answer 113 item 4). Without s4's design_lobby the seam alone stops it (PROVISIONAL).
 - the exits inside it (exits_of, host): their records and signs stay, carried in the joint's head.
 - the arch's springs (arch_springs): the two arch towers' arch_spring points, as archive angles.
 - the end screens (screens, answer 106 and Q-T4): each terrace end's arc between its inner and outer points, grown
@@ -39,7 +39,7 @@ API
 - lobby_checks(ctx, read, decoded, lobbies) -> list[(bool, str)]: per joint, no part whose z range overlaps its
   tower's lobby floor's (more than seoul_stadium_checks.COPLANAR_TOL; the slab's rows) overlaps the lobby's outline in
   plan by more than SLIVER_AREA (FAIL names the tower and the rows), printing the overlap and the outline's area
-  inside the slab's edge. `lobbies` is seoul_stadium.tower_lobbies' {tower name: Lobby}; None (s4's design_plan not
+  inside the slab's edge. `lobbies` is seoul_stadium.tower_lobbies' {tower name: Lobby}; None (s4's design_lobby not
   here) gives one PROVISIONAL line.
 - arch_springs(ctx) -> dict[key, degrees]: the arch_spring of each joint that has one.
 - screens(ctx) -> list[Screen]: the end screens, numbered from 1 in dims.GALLERIES' and the ends' order.
@@ -393,13 +393,13 @@ def _lobby_checks(ctx: Any, solids: Sequence[Solid], lobbies: Optional[dict[str,
     if lobbies is None:
         return [(True, "%s lobbies: %s.%s is not here; the concourse slab stops at the seam inside each joint's arc, "
                  "and no lobby outline is checked against it" % (facade.PROVISIONAL, facade.LOBBY_PLAN,
-                                                                  facade.DESIGN_PLAN))]
+                                                                  facade.DESIGN_LOBBY))]
     edge = [ctx.xy(*p) for p in _ngon(dims.SLAB_R)]
     out: list[Check] = []
     for j in facade.joints_at(ctx):
         lobby = lobbies.get(j.name)
         if lobby is None:
-            out.append((False, "%s (at %s): no lobby outline among s4's design plans (%s)" % (
+            out.append((False, "%s (at %s): no lobby outline from s4's design_lobby (%s)" % (
                 j.name, j.key, ", ".join(sorted(lobbies)))))
             continue
         z0, z1 = lobby.z0 + sc.COPLANAR_TOL, lobby.z1 - sc.COPLANAR_TOL
@@ -407,7 +407,7 @@ def _lobby_checks(ctx: Any, solids: Sequence[Solid], lobbies: Optional[dict[str,
         overlap = sum(_area(geom.clip_convex(lobby.outline, s.hull)) for s in found)
         inside = _area(geom.clip_convex(lobby.outline, edge))
         out.append((len(found) == 0, "%s (at %s): no stadium part at its lobby floor's z (%.2f to %.2f studs) "
-                    "overlaps the lobby's outline (s4's design_plan) by more than %g sq studs: overlap %.4f sq studs, "
+                    "overlaps the lobby's outline (s4's design_lobby) by more than %g sq studs: overlap %.4f sq studs, "
                     "rows over it %s; the outline covers %.3f sq studs inside the slab's edge" % (
                         j.name, j.key, lobby.z0, lobby.z1, sc.SLIVER_AREA, overlap, _listed(found), inside)))
     return out
