@@ -58,6 +58,17 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
   gate luau-lsp worker and every suite process takes one slot from `studio/gates/machine_lock.py`'s pool, shared by
   all worktrees; full runs run their suites in parallel. A branch uses the pool only once it holds main at or after
   09cb4694 (older code holds the whole queue), so merge main into a branch before running its gate or full suite.
+- **Delivery mode: critical path, little ceremony** (the user, 2026-11-03: "I want expedited delivery efficiently with
+  less token usage and ceremony"; "Critical path only"; "One combined trial"). While a delivery is the goal:
+  1. Helpers run only on work the delivery needs (its features, gate and check fixes, merges, the turn's prep);
+     housekeeping (file splits not forced by the gate, README drafts, surveys, tidy-ups) waits until after it. Empty
+     helper slots are fine. This narrows the saturation rule below.
+  2. No per-place builds or playtests: one whole-project build in the delivery owner's place with one combined
+     functional playtest, then the MOONLIGHT turn.
+  3. Report to the director only when it must act or know: a question, a move or release request, a merge to main, a
+     blocker, the delivery's milestones. Five lines at most. Peers get facts that change their work, nothing else.
+  4. Read new brief answers yourself at each step start; the director messages only the owner an answer changes.
+  5. Area files are updated at the close-out, not mid-session.
 - **Helpers are not pool runs** (the director, 2026-11-03): the user's "Expedite with as many subagents in builders as
   possible. Maintain the queue saturation constantly" fills helper slots with code in worktrees, docs, surveys,
   studio-readers and playtests, not with suite runs. Every step report opens with `helpers N/8; pool runs: <which>`,
