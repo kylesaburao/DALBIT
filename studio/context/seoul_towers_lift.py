@@ -3,11 +3,13 @@
 (seoul_towers_lobby) and the sky floors (seoul_towers_sky) both call, so the landings stack, and its checks.
 
 API
-    lift_layout(ctx, tower) -> dict: the lift bank's plan geometry (the same for every floor of the tower, so landings
-        stack): s (the hall's side along plan x, +1 or -1), faceX, door spans, shaft voids, the hall, the core, about
-        core_centre(ctx, tower)
+    lift_layout(ctx, tower, centre=None) -> dict: the lift bank's plan geometry (the same for every floor of the
+        tower, so landings stack): s (the hall's side along plan x, +1 or -1), faceX, door spans, shaft voids, the hall,
+        the core, about core_centre(ctx, tower), or about centre (x, y) when given (SKY GATE's crown measures its core
+        offset from the tower's own centre this way, so it never reads the offset back)
     core_centre(ctx, tower) -> (x, y): the core's plan centre: the tower's centre, a design tower's moved by
-        DESIGN_CORE_OFFSET[key] (plan dx, dy studs), so its Lobby, Terrace and SkyFloor landings stack
+        DESIGN_CORE_OFFSET[key] (plan dx, dy studs, or a function (ctx, tower) -> (dx, dy) where the offset is
+        derived), so its Lobby, Terrace and SkyFloor landings stack
     lift_lobby(rows, tower, z_floor, parent_model, *, ctx, ids, floor_key, z_base=None, z_top=None) -> (model, row):
         builds the Model `LiftLobby` under parent_model (a Models index) at finished floor z_floor and returns its
         Models index and its `Lifts` row (below). The sky floors call it with floor_key "SkyFloor" and their own
@@ -110,19 +112,29 @@ M_PER_STUD = CP["M_PER_STUD"]
 LOBBY_STOREY = 1               # the street lobby's figure (b3 shows it as L)
 FRAMED = False                 # the doors open in the lift wall's plain reveal: no brass architrave (Kit.Lifts.Floors'
                                # framed), so b3's held strip runs tight round the opening on the wall's face
-# A design tower's core (and so its every landing) off the tower's placed centre, plan (dx, dy) studs per tower key.
-# NEEDLE's and GUST's sky floors fit round the core where it stands. SKY GATE's is zero while its sky floor (the pod)
-# isn't built (seoul_towers_sky's NOTE names why), so no landing needs its hall's lobby strip.
-DESIGN_CORE_OFFSET = dict(Needle=(0.0, 0.0), Gust=(0.0, 0.0), SkyGate=(0.0, 0.0))
+
+
+def pod_core_offset(ctx, tower):
+    """SKY GATE's core offset (answer 84): seoul_towers_crown.sky_gate_core_offset's, so the hall keeps its lobby strip
+    before the crown's far face at the pod."""
+    import seoul_towers_crown as CR   # here: the crown loads the sky module, which loads this one
+    off = CR.sky_gate_core_offset(ctx, tower)
+    return off["x"], off["y"]
+
+
+# A design tower's core (and so its every landing) off the tower's placed centre, plan (dx, dy) studs per tower key, or
+# the function that derives it. NEEDLE's and GUST's sky floors fit round the core where it stands; SKY GATE's moves away
+# from the axis so its hall stands in the crown's body with a lobby strip before the far face's door to the pod.
+DESIGN_CORE_OFFSET = dict(Needle=(0.0, 0.0), Gust=(0.0, 0.0), SkyGate=pod_core_offset)
 
 
 
 # ---------------------------------------------------------------------------------------------------- the layout
 
 
-def lift_layout(ctx, tower):
+def lift_layout(ctx, tower, centre=None):
     """The bank's plan geometry for the tower (every floor's): see the module docstring."""
-    cx, cy = core_centre(ctx, tower)
+    cx, cy = core_centre(ctx, tower) if centre is None else centre
     s = 1 if cx >= ctx.root.x else -1     # the hall opens toward the street entrance's side along plan x
     l_u = CORE_WALL + SHAFT_D + LOBBY_WALL + HALL_D
     ub = -l_u / 2
@@ -151,7 +163,8 @@ def core_centre(ctx, tower):
     cx, cy = tower["centre"]
     if tower["source"] != TL.DESIGN:
         return cx, cy
-    dx, dy = DESIGN_CORE_OFFSET[tower["key"]]
+    off = DESIGN_CORE_OFFSET[tower["key"]]
+    dx, dy = off(ctx, tower) if callable(off) else off
     return cx + dx, cy + dy
 
 
