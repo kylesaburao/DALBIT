@@ -4,8 +4,9 @@ reports its value.
 The suite: python3 studio/context/tests/seoul_roof_test.py
 
 API
-    checks(ctx, tables, ins, springs, spines, depth) -> [(passed, message)]: ins a seoul_roof.Inputs, springs
-        roof_springs' records, spines spine_curves' records, depth the deepest member under S. The lines:
+    checks(ctx, tables, ins, springs, spines, depth, envelopes) -> [(passed, message)]: ins a seoul_roof.Inputs,
+        springs roof_springs' records, spines spine_curves' records, depth the deepest member under S, envelopes s3's
+        rig_envelopes(ctx). The lines:
           heights   S at the centre (dims.CENTRE_Z) and at each mouth's crown (dims.MOUTH_CROWN_Z), the arrival mouth's
                     crown on the arrival's bearing; the springs' heights (INFO)
           springs   each spring on its tower's face at its height, within dims.FIT_TOL; SKY GATE's spine on beam
@@ -93,16 +94,16 @@ def _springs_on_faces(ins: Any, springs: list[dict[str, Any]]) -> list[Check]:
     """Each spring on its tower's outline at its own height; SKY GATE's spine on beam 002's face, inside its band."""
     out = []
     keys = [t.key for t in ins.towers]
-    beam = next(e for e in ins.envelopes if e[E_ID] == dims.SEAT_BEAM)
+    beam = ins.seat_beam
     for r in springs:
         i, z = keys.index(r[K_TOWER]), r[K_POINT][2]
         if _on_beam(ins, r):
-            d = abs(geom.polygon_distance(_box_corners(beam[E_C], beam[E_S], beam[E_YAW]), r[K_POINT][:2]))
-            band = abs(z - beam[E_C][2]) <= beam[E_S][2] / 2
+            d = abs(geom.polygon_distance(_box_corners(beam.c, beam.s, beam.yaw), r[K_POINT][:2]))
+            band = abs(z - beam.c[2]) <= beam.s[2] / 2
             out.append((d <= dims.FIT_TOL and band, "roof spring %s %s on %s's face toward the stadium (answer 142): "
                         "%.4f studs off it at z %.2f (its band %.2f to %.2f)" % (
-                            r[K_TOWER], r[K_ROLE], dims.SEAT_BEAM, d, z, beam[E_C][2] - beam[E_S][2] / 2,
-                            beam[E_C][2] + beam[E_S][2] / 2)))
+                            r[K_TOWER], r[K_ROLE], dims.SEAT_BEAM, d, z, beam.c[2] - beam.s[2] / 2,
+                            beam.c[2] + beam.s[2] / 2)))
             continue
         d = abs(geom.polygon_distance(ins.towers[i].outline_at(z), r[K_POINT][:2]))
         out.append((d <= dims.FIT_TOL, "roof spring %s %s on the face: %.4f studs off the outline at z %.2f"
@@ -204,13 +205,13 @@ def _truss_role() -> str:
     return importlib.import_module(RIG_MODULE).ENVELOPE_TRUSS
 
 
-def _kept(ins: Any) -> list[dict[str, Any]]:
+def _kept(envelopes: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The rig envelopes but answer 137's dropped members (dims.DROPPED_RIG)."""
-    return [e for e in ins.envelopes if e[E_ID] not in dims.DROPPED_RIG]
+    return [e for e in envelopes if e[E_ID] not in dims.DROPPED_RIG]
 
 
-def _dropped(ins: Any) -> list[Check]:
-    held = [e[E_ID] for e in ins.envelopes if e[E_ID] in dims.DROPPED_RIG]
+def _dropped(envelopes: list[dict[str, Any]]) -> list[Check]:
+    held = [e[E_ID] for e in envelopes if e[E_ID] in dims.DROPPED_RIG]
     if len(held) == 0:
         return []
     return [(INFO, "roof fit leaves out %s: answer 137 drops them with the trusses' tower ends (s3's task)"
@@ -226,10 +227,10 @@ def _under(s: geom.Shell, pts: Sequence[geom.Point2], top: float, depth: float) 
     return min(s.height(*p) - depth for p in pts) - top
 
 
-def _rig_clear(tables: dict[str, Any], ins: Any, depth: float) -> list[Check]:
+def _rig_clear(tables: dict[str, Any], ins: Any, depth: float, envelopes: list[dict[str, Any]]) -> list[Check]:
     s, role = ins.shell, _truss_role()
     worst_env, worst_fx = (math.inf, ""), (math.inf, "")
-    for e in _kept(ins):
+    for e in _kept(envelopes):
         if e[E_ROLE] == role or e[E_ID] == dims.SEAT_BEAM or not s.inside(e[E_C][0], e[E_C][1]):
             continue
         pts = _box_corners(e[E_C], e[E_S], e[E_YAW]) + [(e[E_C][0], e[E_C][1])]
@@ -278,9 +279,9 @@ def _seat_boxes(ctx: Any, ins: Any, springs: list[dict[str, Any]]) -> list[tuple
     return out
 
 
-def _seats(ctx: Any, ins: Any, springs: list[dict[str, Any]]) -> list[Check]:
+def _seats(ctx: Any, ins: Any, springs: list[dict[str, Any]], envelopes: list[dict[str, Any]]) -> list[Check]:
     role = _truss_role()
-    rig = [e for e in _kept(ins) if e[E_ROLE] != role]
+    rig = [e for e in _kept(envelopes) if e[E_ROLE] != role]
     worst = (math.inf, "", "")
     for name, (c, size, yaw), r in _seat_boxes(ctx, ins, springs):
         a = _prism(c, size, yaw)
@@ -312,7 +313,8 @@ def _estimate(ins: Any) -> list[Check]:
 
 
 def checks(ctx: Any, tables: dict[str, Any], ins: Any, springs: list[dict[str, Any]], spines: list[dict[str, Any]],
-           depth: float) -> list[Check]:
+           depth: float, envelopes: list[dict[str, Any]]) -> list[Check]:
     return (_heights(ctx, ins, springs) + _springs_on_faces(ins, springs) + _tower_clear(ins, depth)
             + _fins(ctx, ins, depth) + _terraces(ins, depth) + _rings(tables, ins, spines, depth)
-            + _dropped(ins) + _rig_clear(tables, ins, depth) + _seats(ctx, ins, springs) + _estimate(ins))
+            + _dropped(envelopes) + _rig_clear(tables, ins, depth, envelopes) + _seats(ctx, ins, springs, envelopes)
+            + _estimate(ins))
