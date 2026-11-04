@@ -76,6 +76,15 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
      regenerates and runs `--check`, the full suite, the gate and the club's rave.sh once on the finished train; a
      failure goes to the section whose files fail. No throwaway regenerations or comparison worktrees unless a diff is
      the question being asked. rave.sh runs only on that final train, and nobody else reruns it.
+  7. **Spend fewer tokens** (the user, 2026-11-03: "Tell the builders to be more efficient"):
+     - One regenerate per builder per round: fix helpers run their unit tests only; the builder's one integrator
+       folds the fixes, then regenerates and runs `--check` and the section suites once.
+     - Helpers end with their report in a file (`<scratchpad>/<builder>/<helper>.md`) and its path, so the builder
+       reads it on its own armed wait; the director doesn't forward helper reports.
+     - Waiting with nothing for the director: end the turn with one line, no SendMessage (this overrides "Report every
+       step's end" while a delivery runs). Never echo the director's or the user's words back.
+     - Read logs by grepping the FAIL and summary lines, not whole files; don't re-read code a helper already summarized.
+     - Stop (TaskStop) your own helpers and runs once their result is no longer needed.
 - **Helpers are not pool runs** (the director, 2026-11-03): the user's "Expedite with as many subagents in builders as
   possible. Maintain the queue saturation constantly" fills helper slots with code in worktrees, docs, surveys,
   studio-readers and playtests, not with suite runs. Every step report opens with `helpers N/8; pool runs: <which>`,
