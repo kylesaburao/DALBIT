@@ -41,15 +41,17 @@ seoul_towers_lines)
         z, t = (z - za) / (zb - za): the archive's stitching), for lobbyTop <= z <= top or any z in the loft
     section(ctx) -> dict: the rows (Models, Parts, Meta and the rest), Facade, FacadeCount, Galleries, Lowest and the
         extra tables of each towers module that exists (`add(ctx, rows, towers) -> dict`, run in MODULES order; a
-        module's `ClearBands` {towerKey: [{z0, z1}]} joins the Facade's clear bands). Each module keeps its own
-        seoul_towers_rows.HouseIds, so its house roles start with its own prefix (frame_, lobby_, sky_; this
+        module's `ClearBands` {towerKey: [{z0, z1}]} joins the Facade's clear bands, its `FacadeWindows`
+        {towerKey: [{facets, z0, z1}]} the tower's facade windows, where the rule leaves the facade to the module's
+        rows). Each module keeps its own seoul_towers_rows.HouseIds, so its house roles start with its own prefix (frame_, lobby_, sky_; this
         module's are gallery_ and raft_) and no two modules number the same role. Tables two modules return merge by
         merge_module: NESTED_TABLES (Lifts) a tower and floor at a time ({towerKey: {floorKey: row}}; the same tower
         and floor from two modules raises), LIST_TABLES (ArchDomains) concatenated in MODULES order, SHOW_TABLES (Show
         = {Venue, Runs}) by merge_show (one venue, else it raises; the runs concatenated); any other key from two
         modules raises
-    merge_module(extra, bands, stem, got): one module's add() output into the section's tables (section() calls it per
-        module; tests that build a few modules on their own writer merge through it too)
+    merge_module(extra, bands, stem, got, windows=None): one module's add() output into the section's tables (section()
+        calls it per module with the towers' windows; tests that build a few modules on their own writer merge through
+        it too, and without windows a module's FacadeWindows stays in extra)
     checks(ctx, tables) -> [(passed, message)], each module's `checks(ctx, tables)` after the section's own, then
         seoul_towers_venue_checks.checks (s3's venue run checks and the towers against the rig's envelopes)
     add_foundation(ctx, rows, record, fid, ids=None, slots=()) -> the first piece's Parts index: the tower's raft less
@@ -121,7 +123,8 @@ from seoul_towers_values import (  # noqa: E402,F401
 from seoul_towers_facade import (  # noqa: E402,F401
     BAY_TIE, HASH_MOD, HASH_MUL, HASH_STRIDE, check_facade,
     check_panels, check_people, corner_margin, depths, envelope, facade_count, facade_detail, facade_sections,
-    facade_table, floor_lines, glass_cuts, inset, is_lit, lit_band, mix, mullions, panel_span, person_bays,
+    facade_table, floor_extent, floor_lines, glass_cuts, inset, is_lit, lit_band, mix, mullions, panel_span,
+    person_bays, window_holds, window_spans,
     person_grid, person_slots)
 from seoul_towers_gallery import (  # noqa: E402,F401
     ARCHIVE_ORIGIN_M, CLEAR_PRIMARY, DRUM_SIDES,
@@ -134,6 +137,7 @@ MODULES = ("seoul_towers_frame", "seoul_towers_lobby", "seoul_towers_crown",   #
            "seoul_towers_sky", "seoul_towers_lines")
 SKIP_NOTE = "NOTE %s: iteration 2: built by its v2 module, skipped here: %s"   # archive_towers' line: stem, keys
 CLEAR_BANDS = "ClearBands"                                                   # a module's clear bands table key
+FACADE_WINDOWS = "FacadeWindows"   # a module's facade windows table key ({towerKey: [window]}, the rule's "Windows")
 NESTED_TABLES = ("Lifts",)   # tables the modules share as {towerKey: {floorKey: row}}, merged a floor at a time
 ARCH_DOMAINS = "ArchDomains"                         # the section's show domains: one list, every module's rows
 SHOW, SHOW_VENUE, SHOW_RUNS = "Show", "Venue", "Runs"   # SeoulPlan.Towers.Show = {Venue, Runs}: one venue, every run
@@ -270,14 +274,18 @@ def merge_show(into, value, stem, key):
     into.setdefault(SHOW_RUNS, []).extend(value[SHOW_RUNS])
 
 
-def merge_module(extra, bands, stem, got):
-    """Merges one module's add() output into the section's extra tables and clear bands: ClearBands joined per tower,
-    NESTED_TABLES a tower and floor at a time, LIST_TABLES concatenated, SHOW_TABLES by merge_show; any other key two
-    modules return raises."""
+def merge_module(extra, bands, stem, got, windows=None):
+    """Merges one module's add() output into the section's extra tables, clear bands and facade windows: ClearBands
+    joined per tower, FacadeWindows joined per tower into windows (with windows None, kept in extra like any other
+    table), NESTED_TABLES a tower and floor at a time, LIST_TABLES concatenated, SHOW_TABLES by merge_show; any other
+    key two modules return raises."""
     for key, value in got.items():
         if key == CLEAR_BANDS:
             for tkey, tb in value.items():
                 bands[tkey].extend(tb)
+        elif key == FACADE_WINDOWS and windows is not None:
+            for tkey, tw in value.items():
+                windows[tkey].extend(tw)
         elif key in NESTED_TABLES:
             merge_nested(extra.setdefault(key, {}), value, stem, key)
         elif key in LIST_TABLES:
@@ -302,12 +310,14 @@ def section(ctx):
             galleries.append(add_gallery(ctx, rows, ids, record, gid, gkey))
     extra = {}
     bands = {t["key"]: [] for t in towers}
+    windows = {t["key"]: [] for t in towers}
     for stem, mod in load_modules():
-        merge_module(extra, bands, stem, mod["add"](ctx, rows, towers))
+        merge_module(extra, bands, stem, mod["add"](ctx, rows, towers), windows)
     out = rows.tables()
     out.update(extra)
-    out["Facade"] = dict(detail=facade_detail(), towers=[facade_table(t, bands[t["key"]]) for t in towers])
-    out["FacadeCount"] = {t["key"]: facade_count(t, bands[t["key"]])[0] for t in towers}
+    out["Facade"] = dict(detail=facade_detail(),
+                         towers=[facade_table(t, bands[t["key"]], windows[t["key"]]) for t in towers])
+    out["FacadeCount"] = {t["key"]: facade_count(t, bands[t["key"]], windows[t["key"]])[0] for t in towers}
     out["Galleries"] = galleries
     out["Lowest"] = min(c[2] for i in range(1, rows.count() + 1) for c in rows.corners(i))
     return out
