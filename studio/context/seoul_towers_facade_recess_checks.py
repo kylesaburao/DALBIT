@@ -4,23 +4,30 @@
 API
     rule_hits(tower, windows, env, top=None) -> [(k, z)]: the rule's facade (its shell, SLAB_OUT outside the outline
         to the glass's inner face) outside the windows within CLEAR of the envelope, every Z_STEP above the lobby band
-    check_recess(towers, tables, envelopes, windows=None) -> [(passed, message)]: per tower with a recess, no part of
-        its fill (its <key>_Recess_<n> chunks) and no rule facet height outside its window within CLEAR of an exposed
-        member's envelope (separating axes, TOUCH_TOL); no other part of the section either (listed by Meta
+    check_recess(towers, tables, envelopes, windows=None, springs=None) -> [(passed, message)]: per tower with a
+        recess (its plan on the roof's spring bands, springs {towerKey: band}: seoul_towers_roof_seat.roof_bands), no
+        part of its fill (its <key>_Recess_<n> chunks) and no rule facet height outside its window within CLEAR of an
+        exposed member's envelope (separating axes, TOUCH_TOL); no other part of the section either (listed by Meta
         component; the guard from the lobby band's top, LOBBY_TOP, up; a SEATED part, the roof seat's shoes, only off
         the steel itself, as it seats on a member, answer 142; a COLUMN_HOLED part not against a column, below); the
-        window on the facade and the fill keeping the tower's clear bands (band_misses); an INFO line (pieces by member
-        and facet, depths, the fill's parts by component). windows {towerKey: [window]}, the Facade table's when None
+        window on the facade and the fill keeping the tower's clear bands (band_misses); check_roof_head; an INFO line
+        (pieces by member and facet, depths, the fill's parts by component). windows {towerKey: [window]}, the Facade
+        table's when None
     band_misses(view, tower, fill_parts, bands) -> {role: count}: the fill's parts that don't keep the clear bands as
         the rule does, each part at its corners' middle height: glass or a closure in a band but not clear
         (ST.FIN_CLEAR), or out of every band but not the tower's glass; a slab edge or spandrel of a floor line inside
         a band (ST.in_band); a lit panel or person on a floor the rule doesn't light (ST.is_lit with the bands)
+    check_roof_head(tower, plan, band) -> [(passed, message)]: wherever an element of the roof's spring band meets one
+        of the plan's members (seoul_towers_facade_recess.band_meets), the plan's rows still step in at the member's
+        depth on each facet it steps (at its piece's middle) RECESS_ROOF_GAP over the element's top: the recess's
+        soffit clears the shoes and the slot band; the soffits by facet (0-based) in its message
     check_fills(towers, tables) -> [(passed, message)]: per tower with a fill, no recess fill part overlapping a roof
         seat part by more than CORNER_TOL (one filler per facade cell) and no part of either fill reaching into the
         rule's facade cell on a facet no window holds (its shell short of each corner's margin, where two facets meet;
         the part's plan sections at SLICES heights) by more than TOUCH_TOL; two fills' parts meeting at a corner of the
         loft (_at_corner) are the corner's, as the rule's own facets' are
-    checks(ctx, tables) -> [(passed, message)]: check_recess and check_fills on the section, s3's envelope role names
+    checks(ctx, tables) -> [(passed, message)]: check_recess (on the roof's spring bands) and check_fills on the
+        section, s3's envelope role names
         against the module's mirrors, and one line when no rig member stands at a facade
 
 The intended penetrations, each held by its owner's own check: below the lobby band's top the raft (which hosts the
@@ -183,13 +190,42 @@ def _guards_for(view, i, comp, guards, steel):
     return [(e, g) for e, _, g in guards]
 
 
-def check_recess(towers, tables, envelopes, windows=None):
-    """windows {towerKey: [window]} (the Facade table's when None)."""
+def _middle(tower, k, piece, z):
+    """A piece's middle along facet k at z (its ends None at the facet's vertices)."""
+    poly = ST.envelope(tower, z)
+    a, b = piece
+    return ((0.0 if a is None else a) + (math.dist(poly[k], poly[(k + 1) % len(poly)]) if b is None else b)) / 2
+
+
+def check_roof_head(tower, p, band):
+    gap = RC.RECESS_ROOF_GAP
+    short, met, tops = [], set(), []
+    for m in p["members"]:
+        for e in band:
+            if not RC.band_meets(m["near"], m["z0"], m["z1"], e):
+                continue
+            z = e[2] + gap
+            tops.append(e[2])
+            met |= set(m["hits"])
+            short += [(m["env"][RC.ENV_ID], k, round(z, 3)) for k, piece in sorted(m["hits"].items())
+                      if RC.depth_at(RC.profile_at(p, z), k, _middle(tower, k, piece, z)) < m["depth"] - RC.SAT_EPS]
+    if not tops:
+        return [(True, f"{tower['key']}: the roof's spring band ({len(band)} elements) meets no recess member")]
+    soffits = {k: round(max(r["z1"] for r in p["rows"] if any(d > 0 for _, _, d in r["profile"].get(k, ()))), 3)
+               for k in sorted(met)}
+    return [(not short, f"{tower['key']}: the recess's soffit stands RECESS_ROOF_GAP {gap} over the roof's spring "
+                        f"band wherever the band meets it (band top {max(tops):.3f}; soffit z by facet {soffits}): "
+                        f"{len(short)} short {short[:6]}")]
+
+
+def check_recess(towers, tables, envelopes, windows=None, springs=None):
+    """windows {towerKey: [window]} (the Facade table's when None); springs {towerKey: band} (none when None)."""
     view = View(tables)
     out = []
     comp = SR.FIELDS[SR.KEY_META].index("component")
+    springs = {} if springs is None else springs
     for t in towers:
-        p = RC.plan(t, envelopes)
+        p = RC.plan(t, envelopes, springs.get(t["key"], ()))
         if p is None:
             continue
         mine, bands = _window(tables, t["key"])
@@ -217,6 +253,7 @@ def check_recess(towers, tables, envelopes, windows=None):
             (onto and not missed,
              f"{t['key']}: window {p['window']} on the facade, the fill keeping the clear bands {bands} as the rule "
              f"(misses by role {missed})"),
+            *check_roof_head(t, p, springs.get(t["key"], ())),
             (True, f"INFO {t['key']} recess: pieces (s0, s1; None at a vertex) by member and facet {bays}, depths "
                    f"{ {m['env'][RC.ENV_ID]: round(m['depth'], 2) for m in p['members']} }, fill {len(fill_parts)} "
                    f"parts {roles}")]
@@ -332,7 +369,7 @@ def checks(ctx, tables):
         theirs = getattr(RIG, name, None)
         if theirs is not None and theirs != mine:
             return [(False, f"seoul_towers_facade_recess: {name} is {theirs!r} in s3's rig, {mine!r} here")]
-    got = check_recess(towers, tables, envelopes) + check_fills(towers, tables)
+    got = check_recess(towers, tables, envelopes, springs=RS.roof_bands(ctx)) + check_fills(towers, tables)
     if not got:
         return [(True, f"no rig member stands at a tower's facade ({len(envelopes)} rig envelopes): no recess")]
     return got
