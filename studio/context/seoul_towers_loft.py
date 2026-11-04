@@ -2,8 +2,9 @@
 """The towers' lofts (brief 42, s4): each tower's rings and foundation raft, from the archive or from a parametric
 design spec. seoul_towers reads it (tower_records, add_foundation, check_lofts, footprints); pure Python, no rows.
 Placement only through ctx, the archive's centres and s2's drum (seoul_towers_drum_line); no world coordinates here.
-Each tower stands on its pad (PADS: the archive tower whose bearing it takes, answer 109); its shape is measured on its
-own archive base and bearing, then turned onto the pad's bearing.
+Each tower stands on its pad (PADS: the archive tower whose bearing it takes, answer 109), slid PAD_SLIDE round the drum
+away from the arrival axis (answer 112); its shape is measured on its own archive base and bearing, then turned onto the
+pad's bearing.
 The suite: python3 studio/context/tests/seoul_towers_loft_test.py.
 
 API
@@ -11,7 +12,13 @@ API
         each value rounded to FACADE_DIGITS (as the generated table holds them)
     archive_centre(rings) -> (x, y): the base ring's vertex mean, rounded (answer 39's spot)
     PADS {key: pad key}: the archive tower whose bearing each design tower stands on (answer 109)
-    pad_centre(ctx, key) -> (x, y): the archive centre of PADS[key] (the bearing a design tower is placed on)
+    archive_pad(ctx, key) -> (x, y): the archive centre of PADS[key], before answer 112's slide
+    pad_slide(ctx, key) -> degrees: answer 112's turn about ctx.root, PAD_SLIDE studs of arc on the radius of the
+        unslid placed centre (design_centre with the archive pad), so each front tower's centre moves PAD_SLIDE and
+        the two turn by slightly different angles; the sign takes the pad away from the arrival axis (round the drum
+        toward NEEDLE); 0 for a pad on the axis (NEEDLE)
+    pad_centre(ctx, key) -> (x, y): archive_pad turned by pad_slide about ctx.root, rounded (the bearing a design
+        tower is placed on; archive_pad itself when the slide is 0)
     pad_turn(ctx, record_base) -> degrees: the pad's bearing less the tower's own, the turn that carries the shape
         measured on the tower's own archive base onto its pad
     design_centre(ctx, record_base, spec) -> (x, y): answer 88's spot: on the pad centre's bearing from ctx.root, at the
@@ -20,7 +27,9 @@ API
     design_rings(ctx, record_base, spec, centre=None) -> rings: the parametric loft of spec (DESIGN_SPECS' fields,
         below) about centre (design_centre's when None); record_base = {key, centre (the archive's), rings (the
         archive's)}
-    design_top(ctx, record_base, spec) -> z: the loft's top (top_m, top_share or the archive's)
+    design_top(ctx, record_base, spec) -> z: the loft's top (top_m, top_share or the archive's), rounded to
+        FACADE_DIGITS: also where the tower's crown stands (seoul_towers_crown.crown_foot reads it, so the loft ends at
+        the crown's foot)
     profile_fn(record_base, profile, top) -> f(z): a width profile as a function of z
     loft(ctx, key, source=None) -> (centre, rings): SOURCE[key] (or source) dispatched: ARCHIVE (the archive's centre
         and rings) or DESIGN (the placed centre and the design loft about it)
@@ -30,19 +39,21 @@ API
     box_parts(ctx, obj) -> ((x, y, z), (sx, sy, sz), yaw): an archive box in plan studs
     foundation_box(ctx, key, rings, source=None) -> ((x, y), (sx, sy, sz), yaw): the raft's plan centre, size and yaw:
         the archive's; a design loft's on its axes, the base's extent plus the archive raft's own margin on the three
-        outer sides (-u, +v, -v), stopping at the base's drum-side line (+u), the archive's depth
+        outer sides (-u, +v, -v), stopping at the base's drum-side line (+u) or SET short of the drum's outer line
+        across it, whichever is nearer, the archive's depth
     convex_ccw(poly) -> bool: every corner turns left by more than MIN_TURN (strict: the inset helpers intersect
         neighbouring facets, so no two may be parallel)
     ring_twists(rings) -> [degrees]: per section, the largest turn of any vertex about its ring's vertex mean
     vertex_mean(poly), area(poly)   a polygon's vertex mean and signed area (CCW positive)
-    record_base(ctx, key) -> {key, centre, rings, pad_centre}: the tower's own archive centre and rings and its pad's
-        archive centre
+    record_base(ctx, key) -> {key, centre, rings, pad_centre}: the tower's own archive centre and rings and its
+        pad_centre (the slid pad)
     size_axes(ctx, record_base, spec) -> degrees: the plan axes on the tower's own archive spot, where base_halves and
         the raft's margins measure its own archive base and raft
     design_axes(ctx, record_base, spec) -> degrees: the placed axes, size_axes turned by pad_turn
     axis_side(ctx, key, side) -> (x, y): a unit plan direction named by side, from the arrival axis (dims.ARRIVAL
-        through ctx.root) and the tower's pad: ALONG_AXIS the arrival direction, AWAY_FROM_AXIS the perpendicular to
-        the axis toward the pad's side, TOWARD_AXIS its opposite (a tower on the axis has neither: raises)
+        through ctx.root) and the tower's pad (pad_centre; the slide keeps its side): ALONG_AXIS the arrival
+        direction, AWAY_FROM_AXIS the perpendicular to the axis toward the pad's side, TOWARD_AXIS its opposite (a
+        tower on the axis has neither: raises)
     base_halves, archive_taper, design_zs: design_rings' steps (below)
     principal_yaw(poly) -> degrees or None: the plan direction of a polygon's long axis (None when isotropic)
     monotone(points, h) -> value: the monotone cubic (Fritsch-Carlson) through control points (h, value)
@@ -74,18 +85,22 @@ The design spec (a dict per tower, data only; DESIGN_SPECS)
                       profile for that face, so one face hollows in elevation while another bulges
     twist             total degrees base to top, CCW positive seen from above; twist_profile the share of it at h
                       (default linear)
-    notes (data the loft doesn't read; later crown steps, their sides resolved by axis_side): frame_foot_m and
-                      frame_side (SKY GATE's open frame from the loft's top, opening on frame_side); step_frac,
-                      step_line, step_tall (GUST's stepped top: the half on step_tall's side of a line through the
-                      centre running along step_line rises step_frac of the archive's height over the loft's top)
+    notes (crown steps' data, which the loft doesn't read: seoul_towers_crown reads them, their sides resolved by
+                      axis_side): step_line and step_tall (GUST's stepped top: the half on step_tall's side of a line
+                      through the centre running along step_line); frame_side (SKY GATE's open frame, opening on
+                      frame_side)
+The crowns (seoul_towers_crown) stand on each design loft's top (design_top): NEEDLE's room and point from 800 m,
+GUST's stepped top (the half away from the arrival axis, step_tall resolved by axis_side, answers 93 and 109, rising
+from the loft's top at 97% of the archive's to the archive's top), SKY GATE's open frame from the archive's top (700 m),
+opening toward the axis (frame_side resolved by axis_side, answer 76).
 Vertex k is the same parameter point on every ring (a fixed angle or a fixed (segment, fraction)), so the facade's
 stitching (THE FACADE RULE, seoul_towers_facade) stays regular, and every ring is a strictly convex CCW polygon: the
 curves are in elevation only. Profiles interpolate by monotone cubic, so a hollow or a bulge never overshoots its
 control points (Catmull-Rom would lift a hollow face's neighbours past full).
 
 Decisions
-- SOURCE is ARCHIVE for every tower: the committed plan is the archive's until s4 switches a tower (the generated
-  rows stay byte-identical).
+- SOURCE is DESIGN for every tower (iteration 2's shells-only trial): the committed plan builds the design lofts;
+  the towers' modules that build for archive towers only skip them (seoul_towers.archive_towers).
 - DESIGN_SPECS are the user's iteration-2 shapes (answers 69, 70, 73, 81, 82, 93, 94, 95; s4's values), every axis
   TO_ROOT. GUST: twice the archive's width at 1.3 to 1 with its long faces toward the stadium, the archive's taper,
   a quarter turn anticlockwise, the loft to 97% of the archive's top (the stepped top's lower half). NEEDLE: twice
@@ -99,8 +114,13 @@ Decisions
   GUST still turns anticlockwise). Deviation from the archive: each tower's SourceObjectId and its foundation's
   source stay its own archive mass and foundation (the tower's identity) while it stands on the other's bearing; the
   archive source (SOURCE ARCHIVE) keeps each tower's own archive centre.
-- The crown's sides are derived from the arrival axis, not plan directions: GUST's taller half is the one away from
-  the axis (answers 93 and 109: outward, away from NEEDLE), SKY GATE's frame opens toward it (answer 76).
+- Answer 112 slides GUST and SKY GATE PAD_SLIDE round the drum away from the arrival axis, as mirror images: the pad
+  turns about ctx.root (pad_slide), and the placement (answer 88), the axes (pad_turn) and the raft follow it, so the
+  whole tower turns rigidly round the drum and still stands against it. The arc is measured on each tower's own unslid
+  radius, so both centres move PAD_SLIDE.
+- The crown's sides are named from the arrival axis, not plan directions, and axis_side alone resolves them (the
+  crown reads it): GUST's taller half is the one away from the axis (answers 93 and 109: outward, away from NEEDLE),
+  SKY GATE's frame opens toward it (answer 76).
 """
 import math
 import sys
@@ -136,6 +156,8 @@ H_FOOT, H_TOP = 0.0, 1.0      # a profile's ends on h = z / top
 HALF_TURN = 180.0      # degrees: an axis and its opposite are one axis
 PLACE_TOL = 1e-6       # studs: the placement's bisection stops this close, far under the tables' FACADE_DIGITS places
 ON_AXIS = 1e-6         # studs: a pad centre this close to the arrival axis is on it (it has no side)
+PAD_SLIDE = 8.0        # studs, answer 112: the front towers slide this far round the drum, away from the boulevard,
+                       # so SKY GATE's west edge leaves Hanmadang-gil's T the room it needs (at least 7.7 studs more)
 
 
 def _round(v):
@@ -150,7 +172,7 @@ def _row(key):
 
 
 # ---------------------------------------------------------------------------------------------------- the specs
-SOURCE = dict(Needle=ARCHIVE, Gust=ARCHIVE, SkyGate=ARCHIVE)
+SOURCE = dict(Needle=DESIGN, Gust=DESIGN, SkyGate=DESIGN)
 
 # Answer 109: GUST and SKY GATE swap sides to match the reference image. Each design tower stands on the archive bearing
 # of the tower named here (GUST on tower C's, north of the axis; SKY GATE on tower B's, south); NEEDLE keeps its own.
@@ -161,7 +183,6 @@ WIDTH_SCALE = 2.0            # answer 69: about twice as wide on each axis (GUST
 GUST_ASPECT = 1.3            # answer 81: the box 1.3 times longer than wide, its long faces toward the stadium
 GUST_CHAMFER = 0.15          # answer 81: each chamfer cuts 15% of the half side
 GUST_TOP_SHARE = 0.97        # answer 93: the loft is the step's lower half, 97% of the archive top (100% less the step)
-GUST_STEP = 1.0 - GUST_TOP_SHARE   # answer 81: the taller half rises 3% of the height higher (a crown step)
 QUARTER_TURN = 90.0          # answer 73: a quarter turn, anticlockwise seen from above
 NEEDLE_SKY_M = 800           # answers 52 and 82: the body ends at the 800 m sky floor; the point above is a crown step
 NEEDLE_DROP, NEEDLE_POWER = 0.55, 1.6   # answer 95: width = foot (1 - 0.55 (z / z800)^1.6)
@@ -172,7 +193,6 @@ SKY_GATE_WAIST_H = 2 / 3     # answer 94: the waist's height share
 SKY_GATE_HOLLOW = 2 / 3      # answer 94: the stadium side hollows most: its share of the depth's narrowing (the far
                              # face takes the rest; the v faces narrow symmetrically, half each)
 SKY_GATE_STEP = 60.0         # studs: about half the archive's section, so the sail's curve reads
-SKY_GATE_FRAME_M = 700       # answer 84: the loft ends at the archive top, 700 m, where the open frame starts
 HALF = 0.5                   # a symmetric pair's share each
 
 
@@ -195,14 +215,15 @@ DESIGN_SPECS = dict(
         sides=32, shape=CHAMFERED_RECT, chamfer=GUST_CHAMFER, face_edges=7, chamfer_edges=1, axes=TO_ROOT,
         width_scale=WIDTH_SCALE, aspect=1 / GUST_ASPECT, ring_step=FROM_ARCHIVE, width=FROM_ARCHIVE,
         twist=QUARTER_TURN, top_share=GUST_TOP_SHARE,
-        step_frac=GUST_STEP, step_line=ALONG_AXIS,   # the stepped top (a crown step, notes): answers 93 and 109,
-        step_tall=AWAY_FROM_AXIS),                   # the taller half outward, away from the axis and NEEDLE
+        step_line=ALONG_AXIS, step_tall=AWAY_FROM_AXIS),   # the stepped top (a crown step, notes): answers 93 and
+                                                           # 109, the taller half outward, away from the axis and NEEDLE
     SkyGate=dict(                      # answer 94: 24 vertices, narrowing to a waist, the stadium side hollowing most
         sides=24, shape=SUPERELLIPSE, exponent=2, axes=TO_ROOT, foot=SKY_GATE_FOOT,
         ring_step=SKY_GATE_STEP, width=_sky_gate_face(HALF), twist=0.0,
         faces={PU: _sky_gate_face(SKY_GATE_HOLLOW), MU: _sky_gate_face(FULL - SKY_GATE_HOLLOW)},
-        frame_foot_m=SKY_GATE_FRAME_M,    # the open frame (700 m to 800 m) is a crown step on the loft's top,
-        frame_side=TOWARD_AXIS),          # opening on the tower's inner side, facing the arrival axis (answer 76)
+        frame_side=TOWARD_AXIS),       # the open frame (a crown step, notes) opens on the tower's inner side, facing
+                                       # the arrival axis (answer 76)
+        # answer 84: the loft ends at the archive's top, 700 m, where the open frame starts
 )
 
 
@@ -350,18 +371,27 @@ def design_axes(ctx, record_base, spec):
     return DL.wrap(size_axes(ctx, record_base, spec) + pad_turn(ctx, record_base))
 
 
+def _arrival(ctx):
+    """The arrival direction: a unit plan vector along dims.ARRIVAL."""
+    r = math.radians(DL.archive_dir(ctx, dims.ARRIVAL[1]))
+    return (math.cos(r), math.sin(r))
+
+
+def _off_axis(ctx, point):
+    """(ox, oy, off): point's offset from the arrival axis through ctx.root, perpendicular to it, and its length."""
+    a = _arrival(ctx)
+    cx, cy = point[0] - ctx.root.x, point[1] - ctx.root.y
+    along = cx * a[0] + cy * a[1]
+    ox, oy = cx - along * a[0], cy - along * a[1]
+    return ox, oy, math.hypot(ox, oy)
+
+
 def axis_side(ctx, key, side):
     """A unit plan direction named from the arrival axis (dims.ARRIVAL through ctx.root) and key's pad: ALONG_AXIS the
     arrival direction, AWAY_FROM_AXIS the axis's perpendicular toward the pad's side, TOWARD_AXIS its opposite."""
-    r = math.radians(DL.archive_dir(ctx, dims.ARRIVAL[1]))
-    a = (math.cos(r), math.sin(r))
     if side == ALONG_AXIS:
-        return a
-    px, py = pad_centre(ctx, key)
-    cx, cy = px - ctx.root.x, py - ctx.root.y
-    along = cx * a[0] + cy * a[1]
-    ox, oy = cx - along * a[0], cy - along * a[1]
-    off = math.hypot(ox, oy)
+        return _arrival(ctx)
+    ox, oy, off = _off_axis(ctx, pad_centre(ctx, key))
     if off <= ON_AXIS:
         raise ValueError(f"seoul_towers_loft: {key}'s pad is on the arrival axis, so it has no side {side}")
     if side == AWAY_FROM_AXIS:
@@ -494,9 +524,9 @@ def _offsets(record_base, spec, design, z):
 
 
 def design_centre(ctx, record_base, spec):
-    """Answer 88: the centre on the pad centre's bearing from ctx.root (answer 109) at the least distance where the
-    base ring clears the drum's outer line (seoul_towers_drum_line.outer_line: s2's 120-gon, not a circle) by SET,
-    found by bisection between the drum's centre and the pad's archive spot; rounded to FACADE_DIGITS."""
+    """Answer 88: the centre on the bearing of record_base's pad_centre from ctx.root (answers 109 and 112) at the
+    least distance where the base ring clears the drum's outer line (seoul_towers_drum_line.outer_line: s2's 120-gon,
+    not a circle) by SET, found by bisection between the drum's centre and the pad centre; rounded to FACADE_DIGITS."""
     base = _offsets(record_base, spec, _design(ctx, record_base, spec), 0.0)
     drum = DL.outer_line(ctx)
     (cx, cy), root = record_base["pad_centre"], ctx.root
@@ -526,15 +556,46 @@ def design_rings(ctx, record_base, spec, centre=None):
 
 
 # ---------------------------------------------------------------------------------------------------- dispatch
-def pad_centre(ctx, key):
+def archive_pad(ctx, key):
     return archive_centre(archive_rings(ctx, _row(PADS[key])[4]))
 
 
-def record_base(ctx, key):
+def _archive_base(ctx, key):
+    """record_base on the archive pad, before answer 112's slide."""
     rings = archive_rings(ctx, _row(key)[4])
     centre = archive_centre(rings)
-    pad = centre if PADS[key] == key else pad_centre(ctx, key)
+    pad = centre if PADS[key] == key else archive_pad(ctx, key)
     return dict(key=key, centre=centre, rings=rings, pad_centre=pad)
+
+
+def pad_slide(ctx, key):
+    """Answer 112: the pad's turn about ctx.root (degrees), PAD_SLIDE of arc on the unslid placed centre's radius, the
+    sign moving the pad away from the arrival axis; 0 for a pad on the axis."""
+    pad = archive_pad(ctx, key)
+    ox, oy, off = _off_axis(ctx, pad)
+    if off <= ON_AXIS:
+        return 0.0
+    cx, cy = design_centre(ctx, _archive_base(ctx, key), DESIGN_SPECS[key])
+    radius = math.hypot(cx - ctx.root.x, cy - ctx.root.y)
+    tangent = (-(pad[1] - ctx.root.y), pad[0] - ctx.root.x)     # an anticlockwise turn's direction at the pad
+    sign = 1.0 if tangent[0] * ox + tangent[1] * oy > 0 else -1.0
+    return sign * math.degrees(PAD_SLIDE / radius)
+
+
+def pad_centre(ctx, key):
+    pad, turn = archive_pad(ctx, key), pad_slide(ctx, key)
+    if turn == 0.0:
+        return pad
+    c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+    dx, dy = pad[0] - ctx.root.x, pad[1] - ctx.root.y
+    return (_round(ctx.root.x + dx * c - dy * s), _round(ctx.root.y + dx * s + dy * c))
+
+
+def record_base(ctx, key):
+    base = _archive_base(ctx, key)
+    if PADS[key] != key:
+        base["pad_centre"] = pad_centre(ctx, key)
+    return base
 
 
 def loft(ctx, key, source=None):
@@ -574,7 +635,9 @@ def _raft_margins(ctx, key, yaw):
 def foundation_box(ctx, key, rings, source=None):
     """The raft ((x, y), (sx, sy, sz), yaw): the archive's; or, for a design loft, on the placed design axes, the base's
     extent plus the tower's own archive raft's margin (measured on its own spot) on the three outer sides (-u, +v,
-    -v), stopping at the base's drum-side line (+u: nothing under the drum), the archive raft's depth."""
+    -v), stopping at the base's drum-side line or SET short of the drum's outer line, whichever is nearer (+u:
+    nothing under the drum; off a drum vertex, the 120-gon's vertex beside the bearing reaches past the base's
+    line), the archive raft's depth."""
     source = SOURCE[key] if source is None else source
     archive = box_parts(ctx, ctx.objects[_row(key)[5]])
     (x, y, _), (sx, sy, sz), yaw = archive
@@ -585,6 +648,7 @@ def foundation_box(ctx, key, rings, source=None):
     margin = _raft_margins(ctx, key, size_axes(ctx, base, DESIGN_SPECS[key]))
     origin = vertex_mean(rings[0][1])
     u0, u1, v0, v1 = _extent(rings[0][1], yaw, origin)
+    u1 = min(u1, _extent(DL.outer_line(ctx), yaw, origin)[0] - SET)
     u0, v0, v1 = u0 - margin[MU], v0 - margin[MV], v1 + margin[PV]
     d, n = _frame(yaw)
     mu, mv = (u0 + u1) / 2, (v0 + v1) / 2

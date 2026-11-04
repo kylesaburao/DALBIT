@@ -905,6 +905,199 @@ Kit.Sound.Playlists = {
 	Eclipse = { "MusicEclipse", "EclipseDarkTechno", "EclipseDarkHouse", "EclipseTechnoPulse", "EclipseMinimalTechno" },
 	Umbra = { "MusicUmbra", "UmbraEmptyJazzBar", "UmbraPianoBarJazz", "UmbraSeatNearStage" },
 }
+-- Placed zones (brief 42 answers 25, 30, 35, 40): playlist zones whose music player a context constructor builds outside
+-- the Building, so they are not Kit.Sound.Zones (Build's Systems.Sound never builds them). Per zone, in the shape of a
+-- Zones entry: `sounds`, the player's key (its Kit.Sound.Playlists list's first, which names the player and whose
+-- Assets entry it is built at), and `players`, how many playlist players the constructor builds for it (one). The
+-- constructor sets the zone's name as the player's PlacedZoneAttribute (the same attribute name as the Building's
+-- players' Zone, which DalbitSound's SoundNames owns) and then adds the tag PlacedTag; the server
+-- (ServerScriptService.DalbitSound.PlacedZones) finds it by them, each zone on its own, so a place without it never
+-- holds up the house zones, and warns once when none has appeared PlacedWait seconds after the music starts (it keeps
+-- looking). Hanmadang: the Seoul 2100 stadium (venue hanmadang), its festival list and then ECLIPSE's club set; its
+-- party list, the hard set and then ECLIPSE's, mixed in at its PartyShare. Its tracks are the user's picks (brief 42
+-- answer 40), each at ECLIPSE's club set's volume.
+Kit.Sound.PlacedTag = "DalbitPlacedMusic"
+Kit.Sound.PlacedZoneAttribute = "Zone"
+Kit.Sound.PlacedWait = 60
+local stadiumHard -- the stadium's hard set's keys, for Kit.Sound.Party.Hanmadang below
+do
+	local volume = Kit.Sound.Assets.MusicEclipse.volume
+	-- each track: its Assets key, id, store title (library in brackets) and style line, in list order
+	local festival = {
+		{ "StadiumBigRoomHouseD", 9040443897, "Big Room House D (APM)", "big room for the stadium's festival list" },
+		{
+			"StadiumEuphoriaRide",
+			86517564657735,
+			"Euphoria Ride (EDM / Big Room House) (DistroKid)",
+			"big room EDM for the stadium's festival list",
+		},
+		{
+			"StadiumVoltageEuphoria",
+			101377042421871,
+			"Voltage Euphoria (DistroKid)",
+			"euphoric festival EDM for the stadium's festival list",
+		},
+		{
+			"StadiumReactorSurge",
+			85754762336568,
+			"Reactor Surge (DistroKid)",
+			"a surging festival build for the stadium's festival list",
+		},
+		{
+			"StadiumMelodicProgressive",
+			115767212629752,
+			"Melodic Progressive House (DistroKid)",
+			"melodic progressive house for the stadium's festival list",
+		},
+		{
+			"StadiumUndergroundMelodic",
+			92552089717511,
+			"Underground Melodic Deep Progressive House (DistroKid)",
+			"deep progressive house for the stadium's festival list",
+		},
+		{
+			"StadiumDreamySynthHouse",
+			93804954284783,
+			"Melodic Deep House with Dreamy Synthwave Textures (DistroKid)",
+			"dreamy synthwave deep house for the stadium's festival list",
+		},
+		{
+			"StadiumFrostLine",
+			132785568312489,
+			"Frost Line (DistroKid)",
+			"cool melodic house for the stadium's festival list",
+		},
+		{
+			"StadiumGlassHorizon",
+			137985285316419,
+			"Glass Horizon (DistroKid)",
+			"bright melodic house for the stadium's festival list",
+		},
+		{
+			"StadiumEarthriseTrance",
+			76359440123699,
+			"Uplifting Trance Over Earthrise (DistroKid)",
+			"uplifting trance for the stadium's festival list",
+		},
+		{
+			"StadiumCelestialDance",
+			73090101592233,
+			"Uplifting Trance : Celestial Dance (DistroKid)",
+			"uplifting trance for the stadium's festival list",
+		},
+		{
+			"StadiumIgniteTheHorizon",
+			109889476784286,
+			"Uplifting Trance : Ignite the Horizon (DistroKid)",
+			"uplifting trance for the stadium's festival list",
+		},
+		{
+			"StadiumRisingBeyondTheStars",
+			90927947072890,
+			"Uplifting Trance : Rising Beyond the Stars (DistroKid)",
+			"uplifting trance for the stadium's festival list",
+		},
+	}
+	local hard = {
+		{
+			"StadiumHardstyle",
+			131532099124744,
+			"DJ Music edm-hardstyle (DistroKid)",
+			"hardstyle for the stadium's hard set",
+		},
+		{
+			"StadiumLegendaryHardstyle",
+			124123236103398,
+			"Legendary (Hardstyle) (DistroKid)",
+			"anthem hardstyle for the stadium's hard set",
+		},
+		{
+			"StadiumEtherealHardstyle",
+			112213134510310,
+			"Turn It On (Ethereal Hardstyle) (DistroKid)",
+			"ethereal hardstyle for the stadium's hard set",
+		},
+		{
+			"StadiumPlainHardstyle",
+			128186476216166,
+			"Hardstyle (DistroKid)",
+			"straight hardstyle for the stadium's hard set",
+		},
+		{ "StadiumRave", 1846368080, "Stadium Rave (A) (APM)", "a stadium rave for the stadium's hard set" },
+		{
+			"StadiumUndergroundRave",
+			137205555016181,
+			"Underground Rave (DistroKid)",
+			"an underground rave for the stadium's hard set",
+		},
+		{
+			"StadiumOverdriveRave",
+			130914696507013,
+			"Overdrive (Acid Techno Rave) (DistroKid)",
+			"acid techno rave for the stadium's hard set",
+		},
+		{ "StadiumTechnoRave", 125418384596720, "Techno Rave (DistroKid)", "techno rave for the stadium's hard set" },
+		{
+			"StadiumPeakTimeTechno",
+			112611630145553,
+			"Peak Time Techno (DistroKid)",
+			"peak-time techno for the stadium's hard set",
+		},
+		{
+			"StadiumDrivingTechno",
+			70851901337232,
+			"Peak-Time Driving Techno (DistroKid)",
+			"driving peak-time techno for the stadium's hard set",
+		},
+		{
+			"StadiumTribalTechno",
+			131897447813172,
+			"Peak-Time Tribal Techno (DistroKid)",
+			"tribal peak-time techno for the stadium's hard set",
+		},
+		{
+			"StadiumPeakHourVelocity",
+			114819383192465,
+			"Peak Hour Velocity (DistroKid)",
+			"fast peak-hour techno for the stadium's hard set",
+		},
+	}
+	-- the keys of `tracks` in order, each added to Kit.Sound.Assets, then `tail`'s
+	local function keys(tracks, tail)
+		local out = {}
+		for _, t in tracks do
+			assert(Kit.Sound.Assets[t[1]] == nil, "Kit.Sound: the stadium's " .. t[1] .. " is an asset already")
+			Kit.Sound.Assets[t[1]] = { id = t[2], name = t[3], why = t[4], volume = volume }
+			table.insert(out, t[1])
+		end
+		table.move(tail, 1, #tail, #out + 1, out)
+		return out
+	end
+	Kit.Sound.Playlists.Hanmadang = keys(festival, Kit.Sound.Playlists.Eclipse)
+	stadiumHard = keys(hard, {})
+	Kit.Sound.Placed = {
+		-- the stadium's roll-off for its 18 emitters round the ring (the drum about 250 studs in radius, the floor to
+		-- about 223): linear like the Hall's Dj zone, the other room-filling music; near and far are set so the
+		-- floor's centre, about 230 from every emitter, hears each at about 0.4 and so the whole ring together, while
+		-- outside the drum only the nearest few still reach, fading out across the plaza (gone about 340 past the ring)
+		Hanmadang = {
+			sounds = { Kit.Sound.Playlists.Hanmadang[1] },
+			players = 1,
+			mode = LINEAR,
+			near = 60,
+			far = 340,
+		},
+	}
+end
+for zone, placed in Kit.Sound.Placed do
+	local list = Kit.Sound.Playlists[zone]
+	assert(
+		list and placed.sounds[1] == list[1],
+		"Kit.Sound.Placed." .. zone .. ": its sound isn't its playlist's first"
+	)
+	assert(Kit.Sound.Zones[zone] == nil, "Kit.Sound.Placed." .. zone .. ": a Building zone too")
+	assert(Kit.Sound.Assets[placed.sounds[1]], "Kit.Sound.Placed." .. zone .. ": no asset " .. placed.sounds[1])
+end
 Kit.Sound.Sync = {
 	tag = "DalbitMusic",
 	tolerance = 0.5,   -- a seek is heard as a skip, so only past half a second
@@ -917,12 +1110,12 @@ Kit.Sound.Sync.lead = 2 * Kit.Sound.Sync.loadTimeout
 Kit.Sound.Sync.PressLead = 0.6
 
 -- The staff's music controls (phase 5q, brief 18 §1 item 3; §5 item 5, the director's call: the hall, HWA and ECLIPSE,
--- not the dining rooms or UMBRA): the Kit.Sound.Playlists zones the staff may skip, pause and resume and pick a track
--- on, in the panel's order, each with its label in the STAFF panel and in /music ("/music hall skip"); and the verbs, by
+-- not the dining rooms or UMBRA; brief 42: the stadium, a placed zone): the Kit.Sound.Playlists zones the staff may skip,
+-- pause and resume and pick a track on, in the panel's order, each with its label in the STAFF panel and in /music ("/music hall skip"); and the verbs, by
 -- the Playlists function each calls, as a request names them (README section 14)
 Kit.Sound.Staff = {
-	zones = { "Dj", "Hwa", "Eclipse" },
-	labels = { Dj = "Hall", Hwa = "HWA", Eclipse = "ECLIPSE" },
+	zones = { "Dj", "Hwa", "Eclipse", "Hanmadang" },
+	labels = { Dj = "Hall", Hwa = "HWA", Eclipse = "ECLIPSE", Hanmadang = "STADIUM" },
 	verbs = { skip = "Skip", pause = "Pause", resume = "Resume", pick = "Pick" },
 	-- a Studio and staff test hook (the music Script's watch, server only): a number set on ReplicatedStorage.SoundSync
 	-- as this prefix and the zone ("Seek_Eclipse") seeks that zone's track there (Playlists.seek), then is cleared
@@ -936,6 +1129,10 @@ Kit.Sound.Party = {
 		"EclipseHardstyle" },
 	Dj = { "DjPartyMesmerize", "DjPartyMoon" },
 }
+-- the stadium (brief 42 answer 40): its hard set, then ECLIPSE's; the list its own event mode plays (the sky server's,
+-- apart from the house's event)
+Kit.Sound.Party.Hanmadang = table.clone(stadiumHard)
+table.move(Kit.Sound.Party.Eclipse, 1, #Kit.Sound.Party.Eclipse, #stadiumHard + 1, Kit.Sound.Party.Hanmadang)
 for zone, list in Kit.Sound.Party do
 	assert(Kit.Sound.Playlists[zone], "Kit.Sound.Party." .. zone .. ": not a playlist zone")
 	for _, key in list do
@@ -945,9 +1142,11 @@ end
 -- The party list mixed into a zone's normal nights (brief 18 §5 item 9): per zone, the share of plays its
 -- Kit.Sound.Party list takes while the event is off, never one of its tracks right after another (DalbitSound.Shuffle).
 -- The share is of plays, not of time: it is what the server's draw sets directly, and it holds whatever the tracks'
--- lengths. At most half, since no two run back to back. ECLIPSE: about 70% the club set, 30% the hard set
+-- lengths. At most half, since no two run back to back. ECLIPSE: about 70% the club set, 30% the hard set; the
+-- stadium: 60% its festival list and ECLIPSE's club set, 40% the hard sets (brief 42 answer 49)
 Kit.Sound.PartyShare = {
 	Eclipse = 0.3,
+	Hanmadang = 0.4,
 }
 for zone, share in Kit.Sound.PartyShare do
 	assert(Kit.Sound.Party[zone], "Kit.Sound.PartyShare." .. zone .. ": no party list")
@@ -1263,6 +1462,8 @@ Kit.Atmosphere.Client = {
 	Ease = 20,              -- seconds a staff cue takes to ease from the old look to the new
 	LowerExposure = Kit.Atmosphere.Keys.Golden.Lighting.ExposureCompensation,
 	ContextRoot = "DalbitContext",   -- Workspace's context folder (README section 20)
+	SeoulRoot = "DalbitSeoul", -- Workspace's Seoul district root (brief 42): CityLights lights its towers
+	SeoulTowers = "Towers", -- the Seoul root's towers model, one Model per tower, lit like the context's
 }
 
 -- The staff cue besides the Jumps: Cycle runs the automatic day on the shared clock (the default); from a staff jump
@@ -7733,14 +7934,40 @@ end
 -- seconds between one player's HUD presses of one action (a floor, OPEN, CLOSE); a press closer than this is dropped.
 -- It sits under the shortest gap between a person's deliberate taps, so only scripted spam meets it
 Kit.Lifts.RequestGap = 0.1
--- The street (G) and Sky Garden (181) floors' levels come from the context plan (the ContextPlan of the DalbitContext
--- beside this DalbitBuild: ServerStorage's, or the fresh clone a build tree holds (BuildRoot); generated by
--- studio/context/context_plan.py; plain data that requires nothing). The offline tests that load this module alone
--- have no DataModel; there the two floors are left out (no offline test reads them).
-local okContext, ContextPlan = pcall(function()
+-- The tower banks (brief 42 answers 6, 10, 19, 26 and 49): lift banks in other towers and below the street, each on
+-- floors, doors and cars of its own, run by the lifts' runtime as Moonlight's banks are (Lifts.start: each starts on
+-- its own lobbies alone, no NPC tickets ride it). A list of ServerScriptService.DalbitLifts.LiftTowers' Tower records
+-- (that module's header and types have the shape, and LiftTowers.check the rules); their floors never enter Floors.
+-- These are the static banks; the Seoul plan's banks (the three towers' and the five lifts below the stadium's street)
+-- are added at server start by the lifts' runtime from SeoulPlan (ServerScriptService.DalbitLifts.SeoulBanks), so Kit
+-- reads no SeoulPlan and requires no runtime module
+Kit.Lifts.Towers = {}
+-- The Seoul towers' banks' floors (brief 42 answers 6, 10, 19 and 104): the lobby, the terrace (a tower's optional
+-- third stop) and the sky deck, by the floor keys of the Seoul plan's lift rows (SeoulPlan.Towers.Lifts[tower];
+-- LiftTowerRows): each floor's names on the displays and the directory, and the lobby's figure, the street level's as
+-- the levels below label theirs (the terrace's and the sky deck's figures are their storeys, from their rows)
+Kit.Lifts.TowerFloors = {
+	Lobby = { ko = "로비", en = "LOBBY", label = "L" },
+	Terrace = { ko = "테라스", en = "TERRACE" },
+	SkyFloor = { ko = "전망대", en = "SKY DECK" },
+}
+-- the context plan's names: the DalbitContext folder, its ContextPlan module and ServerStorage, which holds it
+local CONTEXT = table.freeze({ Folder = "DalbitContext", Plan = "ContextPlan", Storage = "ServerStorage" })
+-- the DalbitContext beside this DalbitBuild (ServerStorage's, or the fresh clone a build tree holds: BuildRoot), else
+-- ServerStorage's; nil when neither holds one
+local function contextFolder()
 	local up = script.Parent.Parent
-	local context = up and up:FindFirstChild("DalbitContext") or game:GetService("ServerStorage").DalbitContext
-	return require(context:FindFirstChild("ContextPlan"))
+	local context = if up ~= nil then up:FindFirstChild(CONTEXT.Folder) else nil
+	if context == nil then
+		context = game:GetService(CONTEXT.Storage):FindFirstChild(CONTEXT.Folder)
+	end
+	return context
+end
+-- The street (G) and Sky Garden (181) floors' levels come from the context plan (the ContextPlan of contextFolder's
+-- DalbitContext; generated by studio/context/context_plan.py; plain data that requires nothing). The offline tests that
+-- load this module alone have no DataModel; there the two floors are left out (no offline test reads them).
+local okContext, ContextPlan = pcall(function()
+	return require(contextFolder():FindFirstChild(CONTEXT.Plan))
 end)
 if okContext then
 	-- the street lobby at the ground: the G lift lobby in Dalbit's G hall (Shophouse.hall builds it with Core.floor
@@ -7773,22 +8000,87 @@ Kit.Lifts.Teleport = {
 for _, f in Kit.Lifts.Floors do
 	f.teleport = Kit.world(Kit.Lifts.Teleport.x, Kit.Lifts.Teleport.y, f.z)
 end
--- the sky panel's teleport chips (published on SkySync's Panel): the floors lowest first, as the lifts' Floors, and
--- each chip's label, the floor's key and its English name as the lift HUD shows them (Lifts publishes both)
+-- The TELEPORT section's groups (brief 42 answers 49 and 61), in the panel's order, each its id (what a target names)
+-- and its sub-heading, in capitals as the panel's labels: Moonlight's floors (Kit.Lifts.Floors), then the Seoul towers'
+-- lobby and sky-deck floors, then the stadium's levels below (its stage pit, dock and plant level). A group with no
+-- target draws nothing; while only one group has targets the panel draws no sub-heading at all.
+Kit.Lifts.TeleportGroup = { Moonlight = "Moonlight", Towers = "Towers", Below = "Below" }
+Kit.Lifts.TeleportGroups = {
+	{ id = Kit.Lifts.TeleportGroup.Moonlight, label = "MOONLIGHT" },
+	{ id = Kit.Lifts.TeleportGroup.Towers, label = "SEOUL TOWERS" },
+	{ id = Kit.Lifts.TeleportGroup.Below, label = "BELOW" },
+}
+-- The static teleport targets beyond Moonlight's floors, in each group's chip order (the Seoul plan's, the towers'
+-- lobbies and sky decks and the levels below, are added at server start by DalbitSky's SkyTeleports from the lifts'
+-- SeoulBanks, after these and under the same rules): { key, label, group, x, y, z }. key: one word, unique across every
+-- target and Moonlight's floor keys (what /tp and the request name); label: the chip's text in capitals; group: an id
+-- of TeleportGroup; x, y, z: the landing in plan studs (z the finished floor), whose world point (teleport) the
+-- publish sets. Every landing faces Teleport.toward. No key or label holds the list separator (a comma). An entry
+-- that breaks these warns and is left out of the panel and the server's targets.
+Kit.Lifts.ExtraTeleports = {}
+-- the sky panel's teleport chips (published on SkySync's Panel), group by group in TeleportGroups' order: Moonlight's
+-- floors lowest first, as the lifts' Floors, each labelled by the floor's key and its English name as the lift HUD
+-- shows them (Lifts publishes both), then each group's ExtraTeleports in table order. Teleports, TeleportLabels and
+-- TeleportGroupOf are one entry per chip (its key, its label, its group's id); TeleportGroupIds and
+-- TeleportGroupLabels one per group. The server takes a teleport only to a key of Teleports.
 do
-	local keys = {}
-	for key in Kit.Lifts.Floors do
+	local keys, labels, groupOf = {}, {}, {}
+	local taken = {}
+	local function add(key, label, group)
 		table.insert(keys, key)
+		table.insert(labels, label)
+		table.insert(groupOf, group)
+		taken[key] = true
 	end
-	table.sort(keys, function(a, b)
+	local floorKeys = {}
+	for key in Kit.Lifts.Floors do
+		table.insert(floorKeys, key)
+	end
+	table.sort(floorKeys, function(a, b)
 		return Kit.Lifts.Floors[a].z < Kit.Lifts.Floors[b].z
 	end)
-	local labels = {}
-	for i, key in keys do
-		labels[i] = key .. " " .. Kit.Lifts.Floors[key].en
+	local ids, groupLabels = {}, {}
+	for _, g in Kit.Lifts.TeleportGroups do
+		table.insert(ids, g.id)
+		table.insert(groupLabels, g.label)
+		if g.id == Kit.Lifts.TeleportGroup.Moonlight then
+			for _, key in floorKeys do
+				add(key, key .. " " .. Kit.Lifts.Floors[key].en, g.id)
+			end
+		end
+		for _, t in Kit.Lifts.ExtraTeleports do
+			if t.group ~= g.id then
+				continue
+			end
+			local key, label = t.key, t.label
+			local placed = type(t.x) == "number" and type(t.y) == "number" and type(t.z) == "number"
+			local named = type(key) == "string"
+				and key ~= ""
+				and string.find(key, "[,%s]") == nil
+				and type(label) == "string"
+				and string.find(label, ",", 1, true) == nil
+			if not placed or not named or taken[key] ~= nil then
+				warn(
+					"Kit: the ExtraTeleports entry "
+						.. tostring(key)
+						.. " has a missing, taken or unreadable key, label or landing; it is left out"
+				)
+			else
+				t.teleport = Kit.world(t.x, t.y, t.z)
+				add(key, label, g.id)
+			end
+		end
+	end
+	for _, t in Kit.Lifts.ExtraTeleports do
+		if table.find(ids, t.group) == nil then
+			warn("Kit: the ExtraTeleports entry " .. tostring(t.key) .. " names no TeleportGroup; it is left out")
+		end
 	end
 	Kit.Atmosphere.Panel.Teleports = table.concat(keys, ",")
 	Kit.Atmosphere.Panel.TeleportLabels = table.concat(labels, ",")
+	Kit.Atmosphere.Panel.TeleportGroupOf = table.concat(groupOf, ",")
+	Kit.Atmosphere.Panel.TeleportGroupIds = table.concat(ids, ",")
+	Kit.Atmosphere.Panel.TeleportGroupLabels = table.concat(groupLabels, ",")
 end
 -- the staff signal and the request remote, for the panel's client (Kit.Atmosphere.Staff)
 Kit.Atmosphere.Panel.StaffAttribute = Kit.Atmosphere.Staff.attribute

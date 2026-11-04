@@ -19,7 +19,6 @@ sys.path.insert(0, str(HERE.parent / "gates"))
 import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_lobby_design_checks as DC  # noqa: E402
-import seoul_towers_loft as TL  # noqa: E402
 from seoul_towers_layout import (  # noqa: E402
     AGENT_R, CANOPY_T, CHAIR_DEPTH, CLEAR_AISLE, CLEAR_PRIMARY, CP, FIN_SIGN_PLATE, FLOOR_LOBBY, KEY_LIFTS, LOBBY_H,
     MCOL, M_LIFT, M_LOBBY, PATH_ROOT, PATH_SEP, ROLE, ROUTE_CELL, SET, STAND_Z, View, _KIT, canopy_box, ccw, cell,
@@ -157,9 +156,7 @@ def checks(ctx, tables, towers=None):
     view = View(tables)
     out = []
     lifts = tables.get(KEY_LIFTS, {})
-    for tower in towers:
-        if tower["source"] == TL.DESIGN:
-            continue
+    for tower in ST.archive_towers(towers):
         key = tower["key"]
         model = view.model_named(key, 0)
         lobby = view.model_named(M_LOBBY, model)

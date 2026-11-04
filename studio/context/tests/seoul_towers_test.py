@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """The towers' section (studio/context/seoul_towers.py) on the plan core's real ctx (seoul_plan.py's archive and Ctx):
 every section check passes, the facade count recounted from the exported Facade table alone (as SeoulTowers.luau
-reads it) matches FacadeCount, the counts are positive and the same on a second run, and the section's rounding and
-chunk cap are the core's. Run from the repo root:
+reads it) matches FacadeCount, the counts are positive and the same on a second run, the section's rounding and
+chunk cap are the core's, and a design tower (iteration 2) gets no gallery, frame, Lobby Lifts row or lobby opening
+from the towers' modules (seoul_towers.archive_towers), and a sky floor and SkyFloor Lifts row only where the sky module
+builds its kind (seoul_towers_sky.sky_towers). Run from the repo root:
     python3 studio/context/tests/seoul_towers_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -15,6 +17,11 @@ CONTEXT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(CONTEXT))
 PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
 TOWERS = runpy.run_path(str(CONTEXT / "seoul_towers.py"), run_name="notmain")
+FRAME_KEY = runpy.run_path(str(CONTEXT / "seoul_towers_frame.py"), run_name="notmain")["FRAME_KEY"]
+LOBBY = runpy.run_path(str(CONTEXT / "seoul_towers_lobby.py"), run_name="notmain")
+LIFTS_KEY, OPENINGS_KEY = LOBBY["KEY_LIFTS"], LOBBY["KEY_OPENINGS"]
+SKY = runpy.run_path(str(CONTEXT / "seoul_towers_sky.py"), run_name="notmain")
+SKY_KEY = SKY["KEY_FLOORS"]
 
 
 def make_ctx():
@@ -64,6 +71,24 @@ def recount(d, f):
     return count
 
 
+def skipped_case(ctx, tables):
+    """The modules' tables hold the archive towers alone (a design tower is iteration 2's, archive_towers), but for the
+    sky floors and their Lifts rows, which hold the towers the sky module builds (sky_towers)."""
+    records = TOWERS["tower_records"](ctx)
+    built = sorted(t["key"] for t in TOWERS["archive_towers"](records))
+    sky = sorted(t["key"] for t in SKY["sky_towers"](records))
+    lifts = tables.get(LIFTS_KEY, {})
+    held = dict(galleries=sorted(g["tower"] for g in tables["Galleries"]),
+                frames=sorted(f["key"] for f in tables.get(FRAME_KEY, [])),
+                lobby=sorted(k for k, v in lifts.items() if LOBBY["FLOOR_LOBBY"] in v),
+                openings=sorted(tables.get(OPENINGS_KEY, {})))
+    held_sky = dict(sky=sorted(f["key"] for f in tables.get(SKY_KEY, [])),
+                    skyLifts=sorted(k for k, v in lifts.items() if LOBBY["FLOOR_SKY"] in v))
+    return (all(v == built for v in held.values()) and all(v == sky for v in held_sky.values()),
+            f"the modules build the archive towers {built} and the sky floors {sky} of {[t['key'] for t in records]}: "
+            f"{held} {held_sky}")
+
+
 def main():
     results = []
     ctx = make_ctx()
@@ -83,6 +108,7 @@ def main():
     got, want = recount(detail, banded), TOWERS["facade_count"](record, band)[0]
     results.append((got == want and want != tables["FacadeCount"][record["key"]],
                     f"{record['key']} with a clear band {band}: recount {got}, facade_count {want}"))
+    results.append(skipped_case(ctx, tables))
     again = TOWERS["section"](make_ctx())
     parts = len(tables.get("Parts", []))
     results.append((parts > 0 and again["FacadeCount"] == tables["FacadeCount"] and len(again["Parts"]) == parts,

@@ -12,13 +12,15 @@ API (plan studs; "CCW" about ctx.root for chains, counter-clockwise for polygons
         J_FACE     the tower's drum-side face: the base ring's points facing the drum between the opening's two end
                    rays (the rays' crossings and the vertices between), CCW
         J_OPENING  {O_HALF: the half-angle (degrees): from the bearing (s2's axis for the tower's pad, the gallery of
-                   seoul_towers_loft.PADS[key] in dims.GALLERIES, answer 109; the placed centre's bearing within the
-                   tables' places) to the nearer exit either side (exit_deg) plus
-                   (EXIT_CLEAR / 2 + OPENING_FRAME) / GLAZING_R, answer 91; O_EDGES: its two edge points on the seam,
-                   CCW; O_WIDTH: their distance}
+                   seoul_towers_loft.PADS[key] in dims.GALLERIES, answer 109) to the nearer exit either side
+                   (exit_deg) plus (EXIT_CLEAR / 2 + OPENING_FRAME) / GLAZING_R: the opening runs exit to exit on the
+                   drum's axis (answer 91), while the tower, slid round the drum by seoul_towers_loft.pad_slide
+                   (answer 112), stands off its middle; O_EDGES: its two edge points on the seam, CCW; O_WIDTH: their
+                   distance}
         J_SEAM     s2's seam: the glazing's outer face, the RING_FACETS-gon at vertex radius GLAZING_R + GLAZING_T / 2
         J_CRESCENT the polygon between the seam and the face over the opening's span
-        J_GAPS     the face-to-plinth gap along each end ray (the base ring's crossing less the drum's outer line's)
+        J_GAPS     the face-to-plinth gap along each end ray (the base ring's crossing less the drum's outer line's),
+                   uneven on a slid tower
         J_RING     {R_OUTLINE: the foot ring's outline, the horseshoe (the base ring offset out TERRACE_OUT, but not on
                    the drum side, ending PLANTER_W short of the drum's outer line) with the base's drum face between its
                    ends; R_TOP: TERRACE_Z}
@@ -57,7 +59,7 @@ R_OUTLINE, R_TOP = "outline", "topZ"
 T_Z, T_ENDS, E_INNER, E_OUTER = "z", "ends", "inner", "outer"
 ARCH_GALLERIES = (SD.ARCH_FROM, SD.ARCH_TO)   # s2's arch ran between these galleries' towers (GalleryC, GalleryB)
 
-SYMMETRY_TOL = 1e-6      # degrees: the exits either side of a bearing sit at the same offset (a 30-degree grid)
+SYMMETRY_TOL = 1e-6      # degrees: the exits either side of a gallery's axis sit at the same offset (a 30-degree grid)
 
 
 def _area(poly):
