@@ -11,6 +11,12 @@ From the boulevard the opening is a window through the crown, open along the axi
 - the body: the far side, beyond the opening's far face, glazed as the facade, the far face glazed too. The far face is
   a plane through the axis's direction leaning back as it rises, so the opening is OPEN_FOOT W wide at the foot and
   OPEN_TOP W at the beam (the frame's far diagonal edge);
+- the door (door()): the sky floor's lift hall stands in the body (the core moved by core_offset), so the far face has a
+  door to the pod, DOOR_W (Plan CLEAR_PRIMARY) clear between its jambs and DOOR_H (Plan DOOR_H) from the pod's floor to
+  its head, on the line out of the hall's mouth (CLEAR_PRIMARY / 2 out, square to the axis, so leaving the hall a
+  walker turns straight through it into the pod). Its frame (two jambs and a head, the facade's mullion section,
+  P:Fin) lies in the face's plane; the face's glass is split round it, every piece butting a member or the landing the
+  sky floor lays through the opening (the frame's width less nothing: its jambs stand on the landing);
 - the beam and the slanted top: over the beam (its underside BEAM_M, about 785 m) the whole polygon rises to a roof
   that slopes from a storey over the beam at the post (s_max) up to TOP_M (800 m) at the far side (s_min), glazed as the
   facade; under it, across the opening, a P:Charcoal soffit with warm P:Glow ribs along the axis at the facade's fin
@@ -25,10 +31,12 @@ From the boulevard the opening is a window through the crown, open along the axi
   and house.SkyGate.curve_line.002 (the far face's foot down the loft's surface), at the lines' clearance off the
   facade (seoul_towers_lines.clear_offset on the vertex lines: every run on the loft clears it alike).
 
-API (seoul_towers_crown re-exports pod and core_offset as sky_gate_pod and sky_gate_core_offset)
+API (seoul_towers_crown re-exports pod, core_offset, door and body as sky_gate_pod, sky_gate_core_offset,
+sky_gate_door and sky_gate_body)
     geometry(ctx, record) -> dict: the frame's figures (poly, centre, along, across, s_min, s_max, s_post, s_far0,
         s_far1, foot, deck, beam, low, top, slope (the far face's ds/dz))
-    pod(ctx, record), core_offset(ctx, record): seoul_towers_crown's docstring
+    pod(ctx, record), core_offset(ctx, record), door(ctx, record), body(ctx, record, z): seoul_towers_crown's docstring
+    glass_s(g, z, depth) -> s: the across value at height z of the plane depth studs in from the far face (square to it)
     sky_gate(ctx, w, runs, record) -> dict: builds the crown through the crown's writer and the tower's Runs
         (seoul_towers_lines); returns the figures the Crowns table records
 """
@@ -53,6 +61,7 @@ SG = runpy.run_path(str(HERE / "skygarden_plan.py"), run_name="notmain")   # the
 FRAME_EDGE, CURVE_LINE = LN.FRAME_EDGE, LN.CURVE_LINE   # the show runs' roles (the brief's run ids)
 C_DECK, C_SOFFIT, C_RIB = "crown_deck", "crown_soffit", "crown_rib"
 C_LEDGE, C_LAWN, C_SHRUB = "crown_ledge", "crown_lawn", "crown_shrub"
+C_DOOR = "crown_door"
 P = ST.SR.FINISH_PALETTE
 FIN_DECK, FIN_SOFFIT, FIN_PLANTER = ST.FIN_STONE, P + "Charcoal", ST.FIN_CONCRETE
 FIN_LAWN, FIN_SHRUB = P + "Lawn", P + "Foliage"
@@ -80,6 +89,9 @@ MOUTHS = (1, -1)         # the opening's mouths along the axis: the boulevard's 
 SHRUB = (2.0, 3.0)       # a shrub's side and height: low against the guard-tall planter
 LOBBY_STRIP = CLEAR_PRIMARY + CLEAR_AISLE   # the hall's floor between the core and the opening's far face (the
                                             # analyst's trial check 8: at least 18, a primary route and an aisle)
+DOOR_W, DOOR_H = CLEAR_PRIMARY, LY.DOOR_H   # the far face's door: a primary route wide, a door's height
+DOOR_FRAME = (LY.FIN2_W, LY.FIN2_D)         # its jambs and head: the facade's mullion section (across, deep)
+FLOOR_SET = ST.SET       # a floor stops the coplanar set inside the glass's inner face (the sky floors' FLOOR_IN)
 
 
 def _unit(v):
@@ -172,9 +184,14 @@ def _ledge_cut(g, sign):
     return min(reach) - LEDGE_D
 
 
+def _pod_s(g):
+    """The pod's sides across: an aisle off the far face's foot and off the post."""
+    return g["s_far0"] + CLEAR_AISLE, g["s_post"] - CLEAR_AISLE
+
+
 def pod(ctx, record):
     g = geometry(ctx, record)
-    s0, s1 = g["s_far0"] + CLEAR_AISLE, g["s_post"] - CLEAR_AISLE
+    s0, s1 = _pod_s(g)
     t1, t0 = _ledge_cut(g, 1) - CLEAR_AISLE, -(_ledge_cut(g, -1) - CLEAR_AISLE)
     corners = LY.ccw([plan(g, s, t) for s, t in ((s0, t0), (s1, t0), (s1, t1), (s0, t1))])
     level = g["deck"] + ROOF_T
@@ -187,13 +204,83 @@ def pod(ctx, record):
 def core_offset(ctx, record):
     g = geometry(ctx, record)
     p = pod(ctx, record)
-    lay = LF.lift_layout(ctx, record)
+    lay = LF.lift_layout(ctx, record, centre=record["centre"])   # from the tower's own centre: no offset read back
     rect = LF.local_rect(lay, lay["ub"], lay["um"], lay["vb0"], lay["vb1"])
     core_s = max(s_of(g, (x, y)) for x in (rect[0], rect[2]) for y in (rect[1], rect[3]))
     have = far_s(g, p["z1"]) - GLASS_IN - core_s
     need = max(0.0, LOBBY_STRIP - have)
     away = (-g["across"][0], -g["across"][1])
     return dict(x=away[0] * need, y=away[1] * need, studs=need, need=LOBBY_STRIP, have=have)
+
+
+def glass_s(g, z, depth):
+    return far_s(g, z) - depth * math.sqrt(1 + g["slope"] ** 2)
+
+
+def body(ctx, record, z):
+    g = geometry(ctx, record)
+    depth = GLASS_IN + CB.GLASS_T + FLOOR_SET
+    return LY.ccw(LY.clip(LY.inset(g["poly"], depth), *_halfplane(g, glass_s(g, z, depth), False)))
+
+
+def door(ctx, record):
+    g = geometry(ctx, record)
+    p = pod(ctx, record)
+    lay = LF.lift_layout(ctx, record)
+    out = (lay["x"](lay["um"] + CLEAR_PRIMARY / 2), lay["cy"] + (lay["v0"] + lay["v1"]) / 2)   # out of the hall's mouth
+    t = (out[0] - g["centre"][0]) * g["along"][0] + (out[1] - g["centre"][1]) * g["along"][1]
+    half = DOOR_W / 2 + DOOR_FRAME[0]                  # the frame's half width: the landing's
+    span = t_span(g, _pod_s(g)[0])
+    if span is None or not span[0] < t - half < t + half < span[1]:
+        raise ValueError("seoul_towers_crown_gate: the far face's door (t %.2f) misses the pod's near side %s"
+                         % (t, span))
+    s_floor = glass_s(g, p["level"], GLASS_IN + CB.GLASS_T + FLOOR_SET)
+    s_pod = _pod_s(g)[0]
+    landing = LY.ccw([plan(g, s, tt) for s, tt in ((s_floor, t - half), (s_pod, t - half), (s_pod, t + half),
+                                                   (s_floor, t + half))])
+    return dict(t=t, width=DOOR_W, frame=DOOR_FRAME[0], sill=p["level"], head=p["level"] + DOOR_H,
+                centre=plan(g, glass_s(g, p["level"], GLASS_IN + CB.GLASS_T / 2), t), sFloor=s_floor, sPod=s_pod,
+                landing=landing, along=g["along"], across=g["across"], origin=g["centre"])
+
+
+def far_glass(w, g, d, face, inside, finish):
+    """The far face's glass (face: the glass's outer face, a planar convex 3D polygon) split round the door d, and the
+    door's frame: the glass above the head, beside the frame under the head's top, and under the landing; two jambs
+    from the landing's top to the head and the head over both, centred on the glass, each piece butting the next."""
+    n = far_cut(g)[0]                                  # the face's outward normal
+    h = (g["along"][0], g["along"][1], 0.0)            # along the face, level
+    u = TR.unit(TR.cross(n, h), "far face")            # up the face
+    if u[2] < 0:
+        u = TR.scale(u, -1)
+    o = (*plan(g, glass_s(g, d["sill"], GLASS_IN), d["t"]), d["sill"])   # the door's sill on the glass's outer face
+    hc, ws = TR.dot(h, o), TR.dot(u, o)
+    fw, fd = DOOR_FRAME
+    h0, h1 = hc - d["width"] / 2 - fw, hc + d["width"] / 2 + fw
+    w_deck = ws - (ROOF_T + max(0.0, -n[2]) * CB.GLASS_T) / u[2]   # the landing's underside: the glass under it
+    w_head = ws + DOOR_H / u[2]
+    w_top = w_head + fw
+    neg = (TR.scale(h, -1), TR.scale(u, -1))
+    pieces = [CB.clip3(face, neg[1], -w_top),
+              CB.clip3(CB.clip3(face, u, w_top), h, h0),
+              CB.clip3(CB.clip3(face, u, w_top), neg[0], -h1),
+              CB.clip3(CB.clip3(CB.clip3(face, u, w_deck), neg[0], -h0), h, h1)]
+    count = sum(CB.glass_face(w, q, inside, finish) for q in pieces if len(q) >= 3)
+    mid = TR.scale(n, -CB.GLASS_T / 2)                 # the glass's middle plane off its outer face
+
+    def at(hh, ww):
+        return TR.add(TR.add(TR.add(o, TR.scale(h, hh - hc)), TR.scale(u, ww - ws)), mid)
+
+    w_foot = ws + (fd + CB.GLASS_T) / 2 * abs(n[2]) / u[2]   # a jamb's foot: its lowest edge on the landing's top
+    for hh in (h0 + fw / 2, h1 - fw / 2):
+        count += _door_member(w, at(hh, w_foot), at(hh, w_head), fw, fd, n)
+    count += _door_member(w, at(h0, w_head + fw / 2), at(h1, w_head + fw / 2), fw, fd, n)
+    return count
+
+
+def _door_member(w, a, b, fw, fd, n):
+    model, meta = w.put(C_DOOR, 1)
+    TR.member(w.rows, a, b, fw, fd, finish=CB.FIN_FIN, meta=meta, flags=CB.STRUCT, model=model, up=n)
+    return 1
 
 
 # ---------------------------------------------------------------------------------------------------- building
@@ -203,7 +290,9 @@ def sky_gate(ctx, w, runs, record):
     post = band_poly(g, g["s_post"], g["s_max"] + 1)
     body = band_poly(g, g["s_min"] - 1, g["s_far0"])
     count += CB.band(w, CB.Solid(post, g["foot"], g["beam"]), top=CB.BARE, on_ring=True)
-    count += CB.band(w, CB.Solid(body, g["foot"], g["beam"], [far_cut(g)]), top=CB.BARE, on_ring=True)
+    d = door(ctx, record)
+    count += CB.band(w, CB.Solid(body, g["foot"], g["beam"], [far_cut(g)]), top=CB.BARE, on_ring=True,
+                     cut_glass=lambda w_, _i, face, inside, fin: far_glass(w_, g, d, face, inside, fin))
     count += CB.band(w, CB.Solid(g["poly"], g["beam"], g["top"], [slant_cut(g)]), top=CB.BARE)
     count += soffit(w, g)
     deck = band_poly(g, g["s_far0"], g["s_post"])
@@ -214,7 +303,9 @@ def sky_gate(ctx, w, runs, record):
     return dict(beam=g["beam"], low=g["low"], top=g["top"], width=g["width"],
                 opening=dict(post=g["s_post"], far0=g["s_far0"], far1=g["s_far1"]),
                 pod=dict(x0=p["x0"], y0=p["y0"], x1=p["x1"], y1=p["y1"], z0=p["z0"], level=p["level"], z1=p["z1"]),
-                coreOffset=core_offset(ctx, record), lineSamples=lines, builtParts=count)
+                coreOffset=core_offset(ctx, record),
+                door=dict(t=d["t"], width=d["width"], frame=d["frame"], sill=d["sill"], head=d["head"]),
+                lineSamples=lines, builtParts=count)
 
 
 def soffit(w, g):
