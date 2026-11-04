@@ -4,8 +4,8 @@ record, the shaft and, at each stop, the landing Moonlight's lift runtime (studi
 the bank record b3 reads (LiftFields). Pure Python 3, stdlib only; build emits rows into the section's writer.
 
 What it builds (per Lift record `{id, shaft {cx, cy, yaw, w, d}, car {w, d, h}, door_yaw, stops: [{key, ko, en,
-label, z, lobby: Room or None, head: bool, flush: bool (optional)}], top_z (optional)}`; top_z, when given, is the shaft's top: its roof (or
-its head's) rises there, over the car's roof and gap; the void and the stops are unchanged):
+label, z, lobby: Room or None, head: bool, flush: bool (optional)}], top_z (optional)}`; top_z, when given, is the
+shaft's top: its roof (or its head's) rises there, over the car's roof and gap; the void and the stops are unchanged):
 - The shaft (model `<id>_Shaft`): concrete walls WALL_T thick (the kit's back-of-house wall) inside the record's w by
   d (its outer envelope), round a clear void from the pit (the car's floor slab and running gap under the lowest stop)
   to the car's roof and gap over the top stop, a pit slab and a roof slab over the void. One door face: the wall whose
@@ -17,10 +17,10 @@ its head's) rises there, over the car's roof and gap; the void and the stops are
   first stopped SEAM_W short of the middle with the LiftSeam strip in the gap (decor, the seam's d back from both
   faces), a stainless sill on the slab, the wall's lintel over LIFT_DOOR_H (Moonlight's infill over a lift door), the
   graphite architrave (LIFT_FRAME_W wide, LIFT_FRAME_D proud, decor; on a flush stop it lines a reveal cut round the
-  door in the landing wall, the wall's depth, its face on the door face, so nothing stands out of it), the call panel's and floor display's spots
-  (attachments, NAMES), a bilingual stop plate opposite the call panel, and the lobby (kit.room_shell) when the stop
-  has one. A lobby omits its side facing the shaft (the landing wall is that side) and stands with that side's clear
-  face on the shaft's door face, its floor at the stop's z.
+  door in the landing wall, the wall's depth, its face on the door face, so nothing stands out of it), the call
+  panel's and floor display's spots (attachments, NAMES), a bilingual stop plate opposite the call panel, and the
+  lobby (kit.room_shell) when the stop has one. A lobby omits its side facing the shaft (the landing wall is that side)
+  and stands with that side's clear face on the shaft's door face, its floor at the stop's z.
 - The stage lift's deck stop (head True, the top stop, no lobby): its landing wall is a short stainless wall DOOR_H
   high on the deck carrying the leaves, and over the deck the shaft is the glass head s2 asked for (model `<id>_Head`:
   stainless corner posts, glass on the closed sides and over the door wall, a ring beam and a roof). It is a flush
