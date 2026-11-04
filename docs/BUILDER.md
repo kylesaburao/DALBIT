@@ -99,6 +99,13 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
        integration.
      - Mechanical runs (a regenerate, a clean fold, one suite with its results grepped) are the builder's own
        background Bash job, or a Sonnet `general-purpose` helper, not an Opus implementer.
+  8. **Start what's ready** (the user, 2026-11-03: "ensure work is started, rather than realizing too late"). At
+     each fold and each wait, list the steps left through the MOONLIGHT turn and start every one whose inputs are
+     final. A suite, gate or rave.sh whose input folders no pending sha touches (check with `git diff --name-only
+     <train>...<pending>`) runs now on the current train, and its result stands. The playtest checklist, the release
+     request, the expected diff and the turn's scripts are drafted while the last shas are in flight. A sha a peer
+     needs goes to that peer the moment it's pushed. A step report names what's waiting and on what, so the director
+     can see what's idle (DIRECTOR.md "The loop").
 - **Helpers are not pool runs** (the director, 2026-11-03): the user's "Expedite with as many subagents in builders as
   possible. Maintain the queue saturation constantly" fills helper slots with code in worktrees, docs, surveys,
   studio-readers and playtests, not with suite runs. Every step report opens with `helpers N/8; pool runs: <which>`,
