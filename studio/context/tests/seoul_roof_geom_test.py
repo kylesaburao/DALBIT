@@ -26,7 +26,7 @@ SLOT, DECK = 2.0, 130.0
 SAG = 1e-3                # the most a tower edge's chord may come inside the slot
 STEP_DEG = 0.5
 PARAMS = geom.Params(centre_z=220.0, mouth_crown_z=180.0, mouth_r=282.0, crown_power=2.0, arch_power=0.5,
-                     smooth_max=math.pi, smooth_grid=720, normal_step=0.25, focus_back=120.0, rib_pitch=16.0,
+                     arch_ease=0.01, smooth_max=math.pi, smooth_grid=720, normal_step=0.25, focus_back=120.0, rib_pitch=16.0,
                      fan_ref=360.0, fan_max=400)
 TOL = 1e-6
 SAMPLES = 400

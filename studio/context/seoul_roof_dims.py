@@ -18,7 +18,10 @@ studio/services/ReplicatedStorage/DalbitShared/KitPalette.luau. Light kinds are 
 CENTRE_Z = 220.0          # S over the stage, at the plan root
 MOUTH_CROWN_Z = 180.0     # S at each mouth's crown (its mid bearing between two towers)
 CROWN_POWER = 2.0         # S falls from the centre as (r / edge radius) ** CROWN_POWER: 2 keeps the crown smooth
-MOUTH_ARCH_POWER = 0.5    # each mouth's arch rises as sin(pi s) ** MOUTH_ARCH_POWER: below 1 springs it steeply
+MOUTH_ARCH_POWER = 0.5    # each mouth's arch rises as (sin(pi s) + MOUTH_ARCH_EASE) ** MOUTH_ARCH_POWER, rescaled to
+                          # the crown (seoul_roof_geom's A): below 1 springs it steeply
+MOUTH_ARCH_EASE = 0.01    # the arch's offset under that power: its slope at the springs stays finite (S has no
+                          # crease where the smoothing meets them)
 SPINE_EASE = 24.0         # a spine's centre eases from its spring's height onto S's line over this much plan length
 SPINE_CLAD = 0.6          # the spines' oak cladding round the truss's steel section, each side (answer 123)
 
