@@ -46,6 +46,7 @@ You coordinate; you never build. Read `docs/DIRECTOR.md`, then `docs/DIRECTOR-HA
 
   If the DR check isn't empty, stop the serve, move, restart, and ask the user to reconnect.
 - Never restart a connected serve without a reason.
+- At close-up ("close up", "pause", "stop"), shut down every `rojo serve` and the main auto-pull as the last step; check `ps` shows none (`docs/PAUSE.md` step 3.5). Compacting keeps them on.
 - A rebuild's expected diff lists every `studio/build` and `studio/context` commit on main since that root's last live build (`docs/ops/rules.md`).
 - Review every text capture for one row, margins and padding.
 

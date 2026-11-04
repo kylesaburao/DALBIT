@@ -77,6 +77,10 @@ their current call (the dashboard agent included), then leave them idle.
    half-built, open questions, and **"Save the place in Studio now"**
    (only the user can save it).
 4. While paused, incoming messages are recorded, not acted on.
+5. **Shut Rojo down** (the user, 2026-11-04: "You need to shutdown rojo during closing up. Document this rule."): once every builder has replied and the handoff is pushed, stop every `rojo serve`
+   (MOONLIGHT's and each test place's) and the main auto-pull. They run detached and outlive the session. Check with
+   `ps -ef | grep -E "rojo serve|autopull"`, which must show nothing. Record it in the handoff; the next director starts
+   them again (`docs/ops/rojo.md`).
 
 ### Complete when
 
@@ -97,6 +101,7 @@ director checks them before telling the user it is complete:
 - running subagents are finished or stopped, and the dashboard agent is
   named in the handoff only as historical;
 - the user has been asked to save the place in Studio.
+- no `rojo serve` and no auto-pull is running (step 3.5).
 
 The director then tells the user "Pause complete: ready for a new
 director", with a one-line summary per phase.

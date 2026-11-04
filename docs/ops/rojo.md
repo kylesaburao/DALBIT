@@ -17,6 +17,10 @@ MAIN"). It is the director's only write path into the place.
 Builders work in their own worktree and go live by merging into main. They
 never start, stop or repoint Rojo.
 
+**Shut it down at close-up** (the user, 2026-11-04: "You need to shutdown rojo during closing up. Document this rule."). "Always on" holds while the session runs. When the user asks to close up,
+pause or stop, the director stops every serve and the main auto-pull as the last step (`docs/PAUSE.md` step 3.5). They
+run detached and outlive the session otherwise.
+
 ## How it maps the place
 
 - Modules reach the place through Rojo (7.7.1, installed by Homebrew, with its
