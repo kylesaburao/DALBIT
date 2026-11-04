@@ -16,7 +16,7 @@ None set. Ask the user.
   "Next" and the area files `docs/builders/s1.md` to `s5.md` (the user: "Resume on the stadium work"). Brief 41's
   leftovers (rave.sh, item 20, Haze/Blasts) are out of scope unless the user asks.
 - **Rojo (all connected by the user):** 34872 MOONLIGHT main + auto-pull (rewrites BuildVersion.txt on HEAD change);
-  34874 TestPlace at 839634a7; 34873 TestPlace2 at 0245cedc; 34875 TestPlace3 at 58ec4dce (s4 trial 3, moved 2026-11-03). TestPlace4 to 8 are closed.
+  34874 TestPlace at b85a6588 (b1-tp-cand: Stadium + Production, answer 111 guard); 34873 TestPlace2 at 0245cedc; 34875 TestPlace3 at 58ec4dce (s4 trial 3, moved 2026-11-03). TestPlace4 to 8 are closed.
 - **Fast-forward targets (checked 2026-11-03):** TestPlace takes main and seoul-s3-main ead077e5 (so any candidate
   that merges main); TestPlace2 only candidates that merge b3-42-tp2 9ba186e4; TestPlace3 takes s4-v2t3 58ec4dce.
 - **Builders (the user's split, "By place fit"):** b1 (TestPlace) the stadium shell and production (s2, s3); b2
