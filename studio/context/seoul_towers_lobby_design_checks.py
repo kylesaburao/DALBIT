@@ -12,6 +12,8 @@ the Stadium and Production sections' through ctx.section. Per tower:
   rows;
 - no two of the lobby's own non-decor parts overlapping, but the intended contacts, named (ALLOW_CORNER: glazing or
   cove pieces meeting at their run's corner; ALLOW_ASSEMBLY: one planter's, the desk's or the lift lobby's pieces);
+  the open stair's pieces (STAIR_ROLES) are left to seoul_towers_terrace_checks.check_solids, which sweeps them against
+  the lobby's exactly;
 - CLEAR_PRIMARY routes from the street door to the lift hall, the joint's opening and each exit beside the tower,
   round the columns, the jambs and s5's arrival zone; every seat reachable (Kit.House.AgentRadius);
 - the seating groups floating: CLEAR_AISLE from every other standing part, column, jamb and the arrival zone;
@@ -63,12 +65,13 @@ JOINT_R = FIN2_D + GLASS_T     # a corner joint's reach from its run's corner: a
 # their runs turn a corner, the middle of the region they share within JOINT_R of that corner, over the larger of the
 # sine and cosine of the angle between the two pieces (the reach of two members' inner faces meeting at an angle);
 # and one assembly's own pieces (a planted tree's pot, trunk, limbs and crown; the desk's brass band set in its body;
-# b3's lift lobby's shaft walls on its pit slab; the stair's treads, its spine and its guards, whose sloped pieces' boxes
-# this sweep can't tell apart: seoul_towers_terrace_checks sweeps them exactly), the same sourceId of one of those roles.
+# b3's lift lobby's shaft walls on its pit slab), the same sourceId of one of those roles. The open stair's pieces
+# (STAIR_ROLES: sloped, so their boxes reach past them) are swept exactly against the lobby's by
+# seoul_towers_terrace_checks.check_solids instead.
 ALLOW_CORNER, ALLOW_ASSEMBLY = "corner joints", "assembly pieces"
 CORNER_FAMILIES = ((ROLE["glazing"], ROLE["neck_glass"]), (ROLE["cove"],))
-ASSEMBLY_ROLES = (ROLE["planter"], ROLE["desk"], ROLE["lift"], T.ROLE["tread"], T.ROLE["spine"],
-                  T.ROLE["stair_guard"])
+ASSEMBLY_ROLES = (ROLE["planter"], ROLE["desk"], ROLE["lift"])
+STAIR_ROLES = (T.ROLE["tread"], T.ROLE["spine"], T.ROLE["stair_guard"])
 ZONE_SAMPLES = 8               # the floor's cover over the zone and the seam, samples a side
 STADIUM_LIST = 12              # source ids listed in the INFO line, at most
 GAP_TOL = 1e-3                 # studs: a measured gap against its named value (the tables' places)
@@ -336,6 +339,8 @@ def check_self(view, plan, mine):
     allowed = {ALLOW_CORNER: 0, ALLOW_ASSEMBLY: 0}
     bad = {}
     for i, j in _self_pairs(view, solid):
+        if _role(view, i) in STAIR_ROLES or _role(view, j) in STAIR_ROLES:
+            continue
         kind = _allowed(view, i, j, corners)
         if kind is None:
             what = " / ".join(sorted((_role(view, i) + " " + view.names.get(i, ""),

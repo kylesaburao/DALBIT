@@ -38,6 +38,10 @@ from seoul_towers_lift import local_rect  # noqa: E402
 from seoul_towers_terrace_plan import (  # noqa: E402
     FLOOR_IN, GUARD_H, GUARD_T, GUARD_W, LANDING, RISER, SPINE_W, STAIR_STEP, STAIR_W, TERRACE_Z, TREAD, TREAD_T)
 
+# The foot and head points out from the stair: a route cell past a CLEAR_PRIMARY route's middle, so the route grid's
+# cell there is clear (the stair's CLEAR_PRIMARY approach holds it).
+APPROACH = CLEAR_PRIMARY / 2 + DP.DESIGN_ROUTE_CELL
+
 
 # ---------------------------------------------------------------------------------------------------- the hall
 def hall_poly(tower):
@@ -152,7 +156,7 @@ def stair(plan, lay, zone, site, spots, hall):
     z1), both between the guards' strips (the guards stand beside them, their glass over the nosing line),
     spine (poly, z0, z_box, z_top at uF, the wedge's (corner, a, b) on its centre plane), guards {G_IN, G_END, G_OUT}
     (G_IN and G_OUT: (u, z) nosing chains in their vertical planes at v; G_END: the landing end's plan chain), well
-    (poly), well_guard (plan points), foot and head (plan points CLEAR_PRIMARY / 2 out from the foot and the top), and
+    (poly), well_guard (plan points), foot and head (plan points APPROACH out from the foot and the top), and
     the frame values (uF, uL0, side, v_in, risers per flight)."""
     f = plan["frame"]
     u_f, v_in, side = stair_spot(plan, lay, zone, site, spots, hall)
@@ -192,8 +196,8 @@ def stair(plan, lay, zone, site, spots, hall):
     return dict(frame=f, side=side, v_in=v_in, u_f=u_f, u_l0=u_l0, per=per, z0=z0, z_land=z_land, treads=treads,
                 landing=landing, spine=(spine_poly, z0, box_top, wedge), g_in=(g_in, v_g1), g_out=(g_out, v_g3),
                 g_end=([f.plan(u_g2, v_g1), f.plan(u_g2, v_g3)], z_land), well=well, well_guard=well_guard,
-                foot=f.plan(u_f + CLEAR_PRIMARY / 2, v(sum(lane1) / 2)),
-                head=f.plan(u_f + CLEAR_PRIMARY / 2, v(sum(lane2) / 2)),
+                foot=f.plan(u_f + APPROACH, v(sum(lane1) / 2)),
+                head=f.plan(u_f + APPROACH, v(sum(lane2) / 2)),
                 footprint=rect(u_l0 - LANDING, u_f, lane1[0], lane2[1]))
 
 
