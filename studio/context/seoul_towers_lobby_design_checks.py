@@ -26,7 +26,8 @@ reads no section). Per tower:
 
 API
     checks(ctx, view, tables, tower, site, sections, names_signs) -> [(passed, message)]; site:
-        seoul_towers_lobby_design_plan.site_obstacles; sections: {SECTION_STADIUM, SECTION_PRODUCTION: section_parts}
+        seoul_towers_lobby_design_plan.site_obstacles; sections: {SECTION_STADIUM, SECTION_PRODUCTION: section_parts},
+        a section left out when it has not run (its overlap check skipped)
     section_checks(ctx, tables, towers, names_signs) -> checks() for every design tower, the site and sections read once
     section_parts(ctx, section) -> (parts [(aabb, corners, sourceId, component)], spatial hash) of an earlier section
     hits_poly(view, i, poly, z0, z1, tol=SET) -> part i reaches into the prism (convex CCW poly, z0 to z1)
@@ -523,8 +524,10 @@ def checks(ctx, view, tables, tower, site, sections, names_signs):
     out += check_seam(view, plan, mine)
     out += check_rig(view, plan, mine, site)
     out += check_site(view, plan, mine, mine_site)
-    out += check_stadium(ctx, view, plan, mine, sections[DP.SECTION_STADIUM])
-    out += check_production(view, plan, mine, sections[DP.SECTION_PRODUCTION])
+    if DP.SECTION_STADIUM in sections:
+        out += check_stadium(ctx, view, plan, mine, sections[DP.SECTION_STADIUM])
+    if DP.SECTION_PRODUCTION in sections:
+        out += check_production(view, plan, mine, sections[DP.SECTION_PRODUCTION])
     out += check_self(view, plan, mine)
     out += check_routes(ctx, view, plan, lay, mine_site, zone, mine)
     out += check_aisles(view, plan, mine_site, zone, mine)
@@ -538,14 +541,19 @@ def checks(ctx, view, tables, tower, site, sections, names_signs):
 
 
 def section_checks(ctx, tables, towers, names_signs):
-    """checks() for every design tower among towers; the Stadium's and Production's rows and the site read once."""
+    """checks() for every design tower among towers; the Stadium's and Production's rows and the site read once. A
+    section that has not run (a Towers-only run, such as seoul_towers_test's) is skipped with a NOTE line: that run
+    can't check the lobby against its rows (check_stadium, check_production); the rig and the jambs it still checks
+    (site_obstacles reads no section)."""
     design = [t for t in towers if t["source"] == TL.DESIGN]
     if len(design) == 0:
         return []
     view = View(tables)
     site = DP.site_obstacles(ctx)
-    sections = {key: section_parts(ctx, key) for key in (DP.SECTION_STADIUM, DP.SECTION_PRODUCTION)}
-    out = []
+    keys = (DP.SECTION_STADIUM, DP.SECTION_PRODUCTION)
+    sections = {key: section_parts(ctx, key) for key in keys if key in ctx.tables}
+    out = [(True, f"NOTE the design lobbies: section {key} has not run, so its rows' overlap check is skipped")
+           for key in keys if key not in sections]
     for tower in design:
         out += checks(ctx, view, tables, tower, site, sections, names_signs)
     return out
