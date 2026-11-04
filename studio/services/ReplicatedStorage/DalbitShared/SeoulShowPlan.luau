@@ -96,6 +96,7 @@ export type SeoulShowPlan = {
 				radius: number,
 			}
 		},
+		LaserBeams: number,
 	},
 }
 
@@ -105,7 +106,7 @@ local plan: SeoulShowPlan = {
 		y = -200,
 		z = -2000,
 		mPerStud = 0.3,
-		version = "b8ada6faa5c9",
+		version = "a412e64fa57e",
 	},
 	Production = {
 		Names = {
@@ -7303,6 +7304,7 @@ local plan: SeoulShowPlan = {
 				radius = 0.568,
 			},
 		},
+		LaserBeams = 5,
 	},
 }
 
