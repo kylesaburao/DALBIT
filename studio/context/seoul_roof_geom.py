@@ -41,11 +41,12 @@ API
       edge_radius(theta), edge_height(theta), inside(x, y)
       outline() -> the plan outline, CCW; tower_edge(i) -> its chain, from its clockwise end; spine_foot(i)
       mouth(k, n) -> n + 1 points (x, y, z) of mouth k (from seat k's tower to the next), on S; mouth_crown(k)
-      spine(i, n) -> n + 1 points on S from tower i's edge to the root
+      spine(i, n) -> n + 1 points on S from tower i's spine start (its edge, or its seat's spine_start) to the root
       spring_points(i) -> {"spine", "right", "left"}: on the face, plan (x, y)
       mouth_dir(i, side) -> the unit plan direction the mouth leaves tower i's edge by on that side
     slot_edge(root, outlines, a_right, a_left, slot, step) -> the tower edge chain
-    near_chain, nearest_chain, ray_point, nearest_hit, polygon_distance, polygon_area, rect_corners, prism_distance
+    near_chain, nearest_chain, along_chain, ray_point, nearest_hit, polygon_distance, polygon_area, convex_ccw,
+    rect_corners, prism_distance
     pencils(shell, d_alpha) -> [Line]; ribs(shell) and courses(shell, div); crossings(lines) -> [Node]
     lift(shell, a, b, n), raised(i, j, a, b, m), convex_pieces(root, outline), box_around(points, yaw)
 """
@@ -92,6 +93,7 @@ class Seat(NamedTuple):
     edge: Sequence[Point2]
     spine_angle: float
     deck_z: float
+    spine_start: Optional[Point2] = None   # where the spine starts when it doesn't start at the tower edge (a beam)
 
 
 class Line(NamedTuple):
@@ -260,6 +262,17 @@ def slot_edge(root: Point2, outlines: Sequence[Sequence[Point2]], a_right: float
         if len(out) == 0 or math.dist(out[-1], p) > NEAR_TOL:
             out.append(p)
     return out
+
+
+def along_chain(chain: Sequence[Point2], dist: float) -> Point2:
+    """The point dist along the polyline from its start (its end when the chain is shorter)."""
+    for a, b in zip(chain, chain[1:]):
+        step = math.dist(a, b)
+        if dist <= step and step > 0:
+            f = dist / step
+            return (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
+        dist -= step
+    return (float(chain[-1][0]), float(chain[-1][1]))
 
 
 def point_in_polygon(poly: Sequence[Point2], p: Point2) -> bool:
@@ -457,7 +470,9 @@ class Shell:
         return (self.root[0] + r * math.cos(a), self.root[1] + r * math.sin(a))
 
     def spine(self, i: int, n: int) -> list[Point3]:
-        return lift(self, self.spine_foot(i), self.root, n)
+        """n + 1 points on S from tower i's spine start (its seat's spine_start, else its spine foot) to the root."""
+        start = self.seats[i].spine_start
+        return lift(self, self.spine_foot(i) if start is None else start, self.root, n)
 
     def spring_points(self, i: int) -> dict[str, Point2]:
         """Tower i's three springs on its face (plan): the spine's on its bearing, the edges' at the face's ends."""
@@ -590,7 +605,7 @@ def raised(i: int, j: int, a: int, b: int, m: int) -> bool:
 
 
 # --------------------------------------------------------------------------------------------- pieces and boxes
-def _left_turns(poly: Sequence[Point2]) -> bool:
+def convex_ccw(poly: Sequence[Point2]) -> bool:
     n = len(poly)
     return all(_cross(_sub(poly[(k + 1) % n], poly[k]), _sub(poly[(k + 2) % n], poly[(k + 1) % n])) > -EPS
                for k in range(n))
@@ -604,7 +619,7 @@ def convex_pieces(root: Point2, outline: Sequence[Point2]) -> list[list[Point2]]
     while k < n:
         piece = [root, outline[k], outline[(k + 1) % n]]
         m = k + 1
-        while m < n and _left_turns(piece + [outline[(m + 1) % n]]):
+        while m < n and convex_ccw(piece + [outline[(m + 1) % n]]):
             piece.append(outline[(m + 1) % n])
             m += 1
         out.append(piece)

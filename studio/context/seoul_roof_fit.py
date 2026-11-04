@@ -8,7 +8,8 @@ API
         roof_springs' records, spines spine_curves' records, depth the deepest member under S. The lines:
           heights   S at the centre (dims.CENTRE_Z) and at each mouth's crown (dims.MOUTH_CROWN_Z), the arrival mouth's
                     crown on the arrival's bearing; the springs' heights (INFO)
-          springs   each spring on its tower's face at its height, within dims.FIT_TOL
+          springs   each spring on its tower's face at its height, within dims.FIT_TOL; SKY GATE's spine on beam
+                    002's face toward the stadium within its band (answer 142)
           towers    every roof point near a tower (its edge, the mouths' first and last stretch, the shell just inside)
                     at least slot_w outside the tower's outline at every height of the roof's band there
           fins      the open band from the drum's fin crown (seoul_stadium_dims.DRUM_TOP) to the roof's underside over
@@ -17,10 +18,12 @@ API
           rings     each rig ring's top at least dims.RING_CLEAR under the spines' and the shell's underside (the
                     hangers' length at the spines, INFO)
           rig       every rig envelope inside the outline but the trusses (the spines replace them) and answer 137's
-                    dropped beams (dims.DROPPED_RIG, an INFO line while they are there), and every show fixture, at
+                    dropped beams (dims.DROPPED_RIG, an INFO line while they are there) and the beam SKY GATE's spine
+                    bears on (dims.SEAT_BEAM), and every show fixture, at
                     least dims.FIXTURE_CLEAR under the underside
           seats     each spring's end box and shoe (b3's shoes(ctx), else a box round the spring) at least
-                    dims.BEAM_GAP from every rig envelope but the trusses and the dropped beams
+                    dims.BEAM_GAP from every rig envelope but the trusses and the dropped beams (SKY GATE's spine
+                    bears on its beam)
           estimate  the lattice's ribs, nodes and shingle cells and the part estimate against answer 130 (INFO)
 """
 from __future__ import annotations
@@ -43,6 +46,7 @@ FX_ID, FX_POS, FX_SIZE = "Id", "Position", "Size"
 X, Y, Z = "x", "y", "z"
 E_ID, E_ROLE, E_C, E_S, E_YAW = "Id", "Role", "C", "S", "Yaw"
 K_TOWER, K_ROLE, K_POINT, K_DIR, K_SECTION, K_POINTS = "tower", "role", "point", "dir", "section", "points"
+ROLE_SPINE = "spine"      # seoul_roof.ROLE_SPINE
 ROOF_SEAT, SEAT_SHOES = "seoul_towers_roof_seat", "shoes"
 RIG_MODULE = "seoul_production_rig"
 ANGLE_STEP = 1.0          # degrees between the samples round the fins and the rings
@@ -81,12 +85,25 @@ def _heights(ctx: Any, ins: Any, springs: list[dict[str, Any]]) -> list[Check]:
     return out
 
 
+def _on_beam(ins: Any, r: dict[str, Any]) -> bool:
+    return r[K_TOWER] == dims.SEAT_BEAM_TOWER and r[K_ROLE] == ROLE_SPINE
+
+
 def _springs_on_faces(ins: Any, springs: list[dict[str, Any]]) -> list[Check]:
-    """Each spring on its tower's outline at its own height."""
+    """Each spring on its tower's outline at its own height; SKY GATE's spine on beam 002's face, inside its band."""
     out = []
     keys = [t.key for t in ins.towers]
+    beam = next(e for e in ins.envelopes if e[E_ID] == dims.SEAT_BEAM)
     for r in springs:
         i, z = keys.index(r[K_TOWER]), r[K_POINT][2]
+        if _on_beam(ins, r):
+            d = abs(geom.polygon_distance(_box_corners(beam[E_C], beam[E_S], beam[E_YAW]), r[K_POINT][:2]))
+            band = abs(z - beam[E_C][2]) <= beam[E_S][2] / 2
+            out.append((d <= dims.FIT_TOL and band, "roof spring %s %s on %s's face toward the stadium (answer 142): "
+                        "%.4f studs off it at z %.2f (its band %.2f to %.2f)" % (
+                            r[K_TOWER], r[K_ROLE], dims.SEAT_BEAM, d, z, beam[E_C][2] - beam[E_S][2] / 2,
+                            beam[E_C][2] + beam[E_S][2] / 2)))
+            continue
         d = abs(geom.polygon_distance(ins.towers[i].outline_at(z), r[K_POINT][:2]))
         out.append((d <= dims.FIT_TOL, "roof spring %s %s on the face: %.4f studs off the outline at z %.2f"
                     % (r[K_TOWER], r[K_ROLE], d, z)))
@@ -213,7 +230,7 @@ def _rig_clear(tables: dict[str, Any], ins: Any, depth: float) -> list[Check]:
     s, role = ins.shell, _truss_role()
     worst_env, worst_fx = (math.inf, ""), (math.inf, "")
     for e in _kept(ins):
-        if e[E_ROLE] == role or not s.inside(e[E_C][0], e[E_C][1]):
+        if e[E_ROLE] == role or e[E_ID] == dims.SEAT_BEAM or not s.inside(e[E_C][0], e[E_C][1]):
             continue
         pts = _box_corners(e[E_C], e[E_S], e[E_YAW]) + [(e[E_C][0], e[E_C][1])]
         clear = _under(s, pts, e[E_C][2] + e[E_S][2] / 2, depth)
@@ -252,11 +269,12 @@ def _seat_boxes(ctx: Any, ins: Any, springs: list[dict[str, Any]]) -> list[tuple
         b = (ins.slot_w - dims.SHOE_IN) / 2
         shoe = ((p[0] + d[0] * b, p[1] + d[1] * b, p[2]),
                 (ins.slot_w + dims.SHOE_IN, w + 2 * dims.SHOE_RIM, h + 2 * dims.SHOE_RIM), yaw)
-        out += [("%s %s end" % (r[K_TOWER], r[K_ROLE]), end), ("%s %s shoe" % (r[K_TOWER], r[K_ROLE]), shoe)]
+        out += [("%s %s end" % (r[K_TOWER], r[K_ROLE]), end, r), ("%s %s shoe" % (r[K_TOWER], r[K_ROLE]), shoe, r)]
     seat = importlib.import_module(ROOF_SEAT) if importlib.util.find_spec(ROOF_SEAT) is not None else None
     if seat is not None and hasattr(seat, SEAT_SHOES):
         out = [o for o in out if o[0].endswith("end")]
-        out += [("shoe %s" % e[E_ID], (e[E_C], e[E_S], e[E_YAW])) for e in getattr(seat, SEAT_SHOES)(ctx)]
+        out += [("shoe %s" % e[E_ID], (e[E_C], e[E_S], e[E_YAW]), r)
+                for e, r in zip(getattr(seat, SEAT_SHOES)(ctx), springs)]   # b3's shoes follow the springs' order
     return out
 
 
@@ -264,9 +282,11 @@ def _seats(ctx: Any, ins: Any, springs: list[dict[str, Any]]) -> list[Check]:
     role = _truss_role()
     rig = [e for e in _kept(ins) if e[E_ROLE] != role]
     worst = (math.inf, "", "")
-    for name, (c, size, yaw) in _seat_boxes(ctx, ins, springs):
+    for name, (c, size, yaw), r in _seat_boxes(ctx, ins, springs):
         a = _prism(c, size, yaw)
         for e in rig:
+            if _on_beam(ins, r) and e[E_ID] == dims.SEAT_BEAM:
+                continue   # answer 142: SKY GATE's spine bears on beam 002
             d = geom.prism_distance(a, _prism(e[E_C], e[E_S], e[E_YAW]))
             worst = min(worst, (d, name, e[E_ID]))
     return [(worst[0] >= dims.BEAM_GAP, "roof seats clear of the rig: least %.2f studs, %s to %s (at least %g)"

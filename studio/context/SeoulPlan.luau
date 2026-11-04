@@ -6,8 +6,9 @@
 -- chunk the parts a chunk model holds at most; bounds x0, y0, x1, y1 over every archive object; landmarks {x, y}: the
 -- grand entrance (the south axis's facade column), GUST (B), SKY GATE (C) and NEEDLE (A); version a hash of the whole
 -- plan (the root's BuildVersion attribute). Then one table per section, from its script: Site, Stadium, Production,
--- Towers, Below; a section's Lowest is its lowest built z. A non-empty section's table is its own generated module,
--- SeoulPlan<Section> beside this one (each under seoul_plan.py's MODULE_CAP bytes); an empty section is {} here.
+-- Towers, Below, Roof; a section's Lowest is its lowest built z. A non-empty section's table is its own generated
+-- module, SeoulPlan<Section> beside this one (each under seoul_plan.py's MODULE_CAP bytes); an empty section is {}
+-- here.
 -- ModuleScript at ServerStorage.DalbitContext.SeoulPlan. Mirror of studio/context/SeoulPlan.luau in the project folder.
 return {
 	Root = {
@@ -23,11 +24,12 @@ return {
 			skyGate = { 1458.333, 218.579 },
 			needle = { 2183.333, -200 },
 		},
-		version = "642239b08809",
+		version = "20af2dcd2efb",
 	},
 	Site = require("./SeoulPlanSite"),
 	Stadium = require("./SeoulPlanStadium"),
 	Production = require("./SeoulPlanProduction"),
 	Towers = require("./SeoulPlanTowers"),
 	Below = {},
+	Roof = {},
 }

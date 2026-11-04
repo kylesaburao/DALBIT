@@ -76,6 +76,12 @@ SHOE_IN = 3.0             # and this far into the tower behind the face
 # answer 137: the collecting beams at NEEDLE and GUST go with the trusses' tower ends (s3's task); the fit leaves them
 # out while rig_envelopes still holds them. SKY GATE's beam 002 stays, exposed, and the springs keep BEAM_GAP off it.
 DROPPED_RIG = ("rigging.portal_collecting_beam.001", "rigging.portal_collecting_beam.003")
+# answer 142: SKY GATE's spine bears on exposed beam 002 through its bronze shoe: its spring is where the spine's axis
+# meets the beam's face toward the stadium, at the truss's centre height when the spine's depth plus SHOE_MARGIN each
+# side fits the beam's band, else at the beam's mid-height. SHOE_MARGIN is b3's (seoul_towers_roof_seat).
+SEAT_BEAM_TOWER = "SkyGate"
+SEAT_BEAM = "rigging.portal_collecting_beam.002"
+SHOE_MARGIN = 1.0
 BEAM_GAP = 2.0            # every spring's end and shoe stay this clear of the rig's remaining members (beam 002)
 
 # --- the fit's clearances (seoul_roof_fit) -------------------------------------------------------------------------
@@ -88,8 +94,8 @@ FIT_TOL = 1e-3            # studs
 
 # --- envelopes (roof_envelopes) and the dry zone (dry_zone) --------------------------------------------------------
 ENVELOPE_SEG = 24.0       # a member's envelope box spans at most this much of its length
-SHELL_TILE_R = 48.0       # the shell's envelope tiles: this deep radially
-SHELL_TILE_DEG = 15.0     # and this wide in bearing
+SHELL_TILE = 48.0         # the shell's envelope tiles: squares this wide in plan
+SHELL_TILE_MIN = 1.0      # split in quarters near a tower edge down to this (under the slot's width)
 STREET_Z = 0.0            # the dry zone's floor: the street
 
 # --- the part budget (answer 130) ----------------------------------------------------------------------------------
