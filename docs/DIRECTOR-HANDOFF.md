@@ -10,6 +10,33 @@ user asks the director to stop, or before the session ends or compacts.
 
 None set. Ask the user.
 
+## Live state (2026-11-03, stadium session, after the first-pass publish): read this first
+
+- **Brief 42 first pass is LIVE and PUBLISHED** (the user, "Published"): main aebe847b; DalbitSeoul 176,027 parts
+  (roof 49,896, towers 64,563), Workspace 376,813 of ~500k, locks 0/0, 0 unanchored, 9 LiftLobbies; district swap
+  107,453. Shipped with checks deferred (answers 146-149). The SeoulRowsRead fix builds a non-positive size at the engine's
+  least size with one warning (only Roof row 49458, SeoulPlanRoof8).
+- **Brief 41 item 20 + Haze/Blasts live on main 1cc0c6ce** (ROADMAP 6f).
+- **Pass two (the post-delivery list):**
+  - b1 roof: the 29 FAIL lines in scratchpad/b1/ship/gen.log (skin laps and spine/skin self-overlaps, skin head joints
+    and 25 uncovered samples, Needle-Gust mouth crown 182.36 vs 182.30, roof contact at the tower seats and primary
+    hangers, SKY GATE's spine heel 4.59 in its recess, deck misfits); the generator writing no zero-size row plus a roof
+    check that every row's sizes are above zero; deferred nits: ribs in the crown gaps (visible from below), the deck
+    over member tops, the seoul_roof_ribs_layout.py split; HeadRest.Tilt; Beams values for b6.
+  - b4 towers: SKY GATE and Needle slot/soffit lines, Gust's spine shoe seat, spine envelope .081 vs facade row 16600,
+    one recess/seat cell overlap; roof_bands duplicating roof_keepouts; facade_recess at 963 lines; RIG_TRUSSES_PENDING.
+  - b5: the Site's exit-band constants into a module free of district_plan; the gate and remaining suites' results
+    (running after the swap).
+  - b6: nothing open; rave.sh 96/0 on 65f7dd2b.
+- **Speed-ups in flight (the user: profile, optimize, "use numpy"):** Seoul profiler (Sonnet) and Seoul optimizer
+  (branch plan-perf, owns seoul_*), anim optimizer (branch anim-perf, rig.py solve_arm), district optimizer (branch
+  district-perf, district_plan's own checks). Each must keep its output byte-identical, and none merges to main.
+  Scout report: scratchpad/perf/scout/report.md. The code-quality gate's retokenizing (34 s) is a note for the user only,
+  because the gate script can't be changed.
+- **Rules added this session:** BUILDER.md delivery mode 7 (spend fewer tokens: one regenerate per round, no per-fix
+  checks, reports to files, one message per event, waits that end when the pid is gone) and 8 (start what's ready),
+  DIRECTOR.md "Start every step whose inputs are final"; rave.sh never blocks the MOONLIGHT turn (answer 147).
+
 ## Live state (2026-11-03, stadium session, before compaction): read this first
 
 - **Scope:** brief 42 (Seoul 2100 stadium, `docs/prompts/42-seoul-2100.md`, answers to 145) to ONE MOONLIGHT delivery
