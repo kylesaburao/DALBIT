@@ -140,8 +140,7 @@ def _at(line, k, frac):
 def lit_expect(record, bands, windows=()):
     """Per lit floor and facet, in build order: the panel (width, bottom centre x, y) and each person (width, height,
     bottom centre x, y), by seoul_towers' panel_span and person_slots on the lines at zb; flat, LIT_PANEL then
-    LIT_PERSON numbers per part. A facet a window holds over the floor's band (zb to zt) gets none (the rule's
-    Windows)."""
+    LIT_PERSON numbers per part. A facet a window holds over the floor's band has none (the rule's "Windows")."""
     depth = TOWERS["depths"]()
     out = []
     for j, z in TOWERS["floor_lines"](record):
@@ -198,7 +197,7 @@ def data():
     section = TOWERS["section"](ctx)
     families, lit = {}, {}
     for record, f in zip(TOWERS["tower_records"](ctx), section[FACADE_KEY]["towers"]):
-        held = f.get(TOWERS["ROW_WINDOWS"], [])
+        held = f[TOWERS["ROW_WINDOWS"]]
         families[record["key"]] = TOWERS["facade_count"](record, f["clearBands"], held)[1]
         lit[record["key"]] = lit_expect(record, f["clearBands"], held)
     print(f"NOTE the Towers section's own rows (foundations, galleries, frame and the rest, apart from the facade): "
