@@ -12,7 +12,9 @@ What it owns
     site.concourse_slab.001) and the facet's two side triangles in the concourse's Stone (narrower than a hair where
     they pass the channel and the edge line); a facet an opening or the runner touches is strip-filled per zone in its
     own frame instead; inside a joint's arc (seoul_stadium_joints) the concourse stops at the seam, the glazing's
-    outer face (the RING_FACETS-gon at dims.FIN_R0), and s4's lobby floor runs on from it;
+    outer face (the RING_FACETS-gon at dims.FIN_R0), and s4's lobby floor runs on from it; the concourse also stops
+    at each tower lobby's floor outline (the facade's OPEN_LOBBIES pieces, cut like the other openings), so the
+    lobby's floor is the only floor inside it;
   - the arrival runner on the arrival axis: BlackStone edged in Brass, from the slab's edge in to dims.CONCOURSE_R0,
     either side of the arrival well (Moonlight's G hall runner).
 - Inlays laid on the slab's top, Kit.Detail.INLAY_STEP or two proud (flush to the eye, never sunk into the slab or
@@ -46,8 +48,8 @@ API
   well head occupies the well's rectangle grown by this (for the inner glazed wall's posts).
 - checks(ctx, tables) -> list[(bool, str)]: builds the floor again on a fresh writer with the facade's openings and
   verifies it (the section's tables are only used for the count the facade recorded).
-`openings` is the facade's peer_openings dict: plan-stud convex polygons, CCW, per key (risers, wells, arrival; the
-deck's are the stage's), and the wells' and arrival's step-offs when s5 sent them. Units: archive metres here, plan
+`openings` is the facade's peer_openings dict: plan-stud convex polygons, CCW, per key (risers, wells, arrival, the
+lobbies' pieces; the deck's are the stage's), and the wells' and arrival's step-offs when s5 sent them. Units: archive metres here, plan
 studs only through ctx.xy, ctx.z, ctx.studs and ctx.yaw; Kit's house details (INLAY_STEP, SHOE_H, SHOE_D, GLASS_T)
 are read in studs through seoul_stadium_checks.kit_detail.
 """
@@ -167,7 +169,8 @@ class FloorRecord(NamedTuple):
     last: int                    # its last
     models: dict[int, int]       # Models index -> parts written into it
     tiling: list[int]            # the slab's rows (SLAB_BOTTOM to SLAB_TOP)
-    openings: list[Polygon]      # the risers', wells' and arrival well's polygons and the joints' seam cuts
+    openings: list[Polygon]      # the risers', wells' and arrival well's polygons, the joints' seam cuts and the
+                                 # lobbies' pieces
     signs: int                   # signs written
     wells: int                   # well heads built
     slab_sources: set[str]       # the source ids the slab's rows carry
@@ -731,6 +734,7 @@ def floor(ctx: Any, w: Any, openings: dict[str, Any]) -> FloorRecord:
     wells = list(openings.get(facade.OPEN_WELLS, []))
     arrival = list(openings.get(facade.OPEN_ARRIVAL, []))
     holes = risers + wells + arrival
+    lobbies = list(openings.get(facade.OPEN_LOBBIES, []))
     cuts = [joints.seam_cut(k) for k in range(dims.RING_FACETS)]
     seams = [[ctx.xy(*p) for p in cut] for cut in cuts if len(cut) > 0]
     keep: list[Polygon] = []
@@ -743,13 +747,13 @@ def floor(ctx: Any, w: Any, openings: dict[str, Any]) -> FloorRecord:
     keep += [_riser_trim(out, poly, n) for n, poly in enumerate(risers, start=1)]
     _audience(out, holes)
     runner = _runner(out, arrival)
-    _outer_ring(out, holes, runner)
+    _outer_ring(out, holes + lobbies, runner)
     _bands(out, keep)
     _joints(out, keep)
-    _lines(out, keep + [runner])
+    _lines(out, keep + [runner] + lobbies)
     _slot(out, keep)
-    return FloorRecord(out.first, w.count(), dict(out.counts), list(out.tiling), holes + seams, out.signs, len(heads),
-                       set(out.slab_sources), lanes)
+    return FloorRecord(out.first, w.count(), dict(out.counts), list(out.tiling), holes + seams + lobbies, out.signs,
+                       len(heads), set(out.slab_sources), lanes)
 
 
 def build(ctx: Any, w: Any, openings: dict[str, Any]) -> dict[str, Any]:

@@ -10,8 +10,12 @@ record's fields and its derived values (edges on the seam, the width, the arch s
 none for the tower at GalleryA), that which tower stands at which joint follows the records' centres and not their
 names (swapped records swap the joints; two towers nearest one joint raise), the arch springs as angles and the end
 screens' bays covering each terrace end; then builds the
-section and runs the joint checks on its parts, and that a part dropped into a joint's middle lane fails them. Ends
-`ALL PASS` (exit 0) or lists each FAIL (exit 1).
+section and runs the joint checks on its parts, and that a part dropped into a joint's middle lane fails them. The
+lobby cut: a fake lobby outline per tower (notched, reaching inside the seam and past the slab's edge) cuts the
+concourse slab (lobby_cuts' pieces apart and inside the concourse, covering the outline's part of the kept slab), the
+floor built on them passes its own checks with no slab row left over any outline, lobby_checks passes on those rows
+and fails, naming the tower and the row, on a slab-deep block dropped inside one outline; with no lobbies it prints
+one PROVISIONAL line. Ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
 """
 from __future__ import annotations
 
@@ -26,7 +30,10 @@ sys.path.insert(0, os.path.dirname(HERE))
 import seoul_plan  # noqa: E402
 import seoul_rows as rows  # noqa: E402
 import seoul_stadium as facade  # noqa: E402
+import seoul_stadium_checks as sc  # noqa: E402
 import seoul_stadium_dims as dims  # noqa: E402
+import seoul_stadium_floor as fl  # noqa: E402
+import seoul_stadium_geom as geom  # noqa: E402
 import seoul_stadium_joints as joints  # noqa: E402
 
 TOL = 1e-6            # metres or studs: two values this close are equal
@@ -35,6 +42,10 @@ EXITS_PER_JOINT = 2   # answer 91
 BLOCK = 2.0           # studs: the dropped block's side and height
 BLOCK_FINISH = rows.FINISH_PALETTE + "Concrete"   # any finish: the checks read geometry only
 BLOCK_ID, BLOCK_GROUP = "house.test.block.001", "test"   # the dropped block's meta
+
+# A fake lobby outline about each joint's bearing, (radial, across) archive metres in the bearing's frame: notched,
+# from inside the seam (dims.FIN_R0) out past the slab's edge (dims.SLAB_R), so it cuts kept slab, not only the seam's.
+FAKE_LOBBY = ((73.5, -6.0), (77.0, -6.0), (77.0, 6.0), (74.3, 6.0), (74.3, 0.0), (73.5, 0.0))
 
 results: list[tuple[bool, str]] = []
 
@@ -173,6 +184,65 @@ def test_section(ctx: Any) -> None:
     check(any(key in m and "middle" in m for m in failed), "a block dropped in %s's middle lane fails it" % key)
 
 
+def _fake_lobbies(ctx: Any) -> dict[str, facade.Lobby]:
+    """A fake Lobby per tower at its joint: FAKE_LOBBY about the bearing, at the slab's z."""
+    out = {}
+    for j in facade.joints_at(ctx):
+        a = math.radians(j.deg)
+        radial, across = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+        outline = [ctx.xy(u * radial[0] + v * across[0], u * radial[1] + v * across[1]) for u, v in FAKE_LOBBY]
+        out[j.name] = facade.Lobby(outline, ctx.z(dims.SLAB_BOTTOM), ctx.z(dims.SLAB_TOP))
+    return out
+
+
+def _kept_area(ctx: Any, outline: list[tuple[float, float]]) -> float:
+    """The outline's area over the slab the floor keeps (every facet's concourse regions)."""
+    tris = geom.triangulate(outline)
+    return sum(joints._area(geom.clip_convex(t, [ctx.xy(*p) for p in region]))
+               for k in range(dims.RING_FACETS) for region in joints.concourse_regions(k) for t in tris)
+
+
+def test_lobby_cut(ctx: Any) -> None:
+    lobbies = _fake_lobbies(ctx)
+    pieces = joints.lobby_cuts(ctx, [lobby.outline for lobby in lobbies.values()])
+    want = sum(_kept_area(ctx, lobby.outline) for lobby in lobbies.values())
+    got = sum(joints._area(p) for p in pieces)
+    apart = all(joints._area(geom.clip_convex(a, b)) <= geom.AREA_EPS for i, a in enumerate(pieces)
+                for b in pieces[i + 1:])
+    check(want > sc.SLIVER_AREA and abs(got - want) < TOL * want and apart and all(
+        geom._signed_area(p) > 0 for p in pieces), "lobby cut: %d pieces, %.3f sq studs (the outlines over the kept "
+          "slab %.3f), apart and CCW" % (len(pieces), got, want))
+    ops = facade.peer_openings(ctx, log=lambda _line: None)
+    ops[facade.OPEN_LOBBIES] = pieces
+    w = ctx.rows()
+    rec = fl.floor(ctx, w, ops)
+    for ok, msg in fl.verify(ctx, w, rec):
+        check(ok, "lobby cut: " + msg)
+    read = rows.reader(w.tables())
+    found = joints.lobby_checks(ctx, read, read.decoded(), lobbies)
+    check(len(found) == len(dims.GALLERIES) and all(ok for ok, _ in found), "lobby cut: the slab clear of every "
+          "outline (%s)" % "; ".join(m for _, m in found))
+    j = facade.joints_at(ctx)[0]
+    meta = w.meta(BLOCK_ID, BLOCK_GROUP, j.key, j.key)
+    x, y = _plan_centroid(lobbies[j.name].outline)
+    z0, z1 = ctx.z(dims.SLAB_BOTTOM), ctx.z(dims.SLAB_TOP)
+    row = w.box(x, y, (z0 + z1) / 2, BLOCK, BLOCK, z1 - z0, ctx.yaw(j.deg), finish=BLOCK_FINISH, meta=meta,
+                flags=rows.FLAG_STRUCTURAL, model=w.model(j.key))
+    read = rows.reader(w.tables())
+    failed = [m for ok, m in joints.lobby_checks(ctx, read, read.decoded(), lobbies) if not ok]
+    check(len(failed) == 1 and j.name in failed[0] and ("row %d " % row) in failed[0],
+          "lobby cut: a slab-deep block inside %s's outline fails it, naming the row (%s)" % (j.name, failed))
+    provisional = joints.lobby_checks(ctx, read, read.decoded(), None)
+    check(len(provisional) == 1 and provisional[0][0] and facade.PROVISIONAL in provisional[0][1],
+          "lobby cut: no lobbies give one PROVISIONAL line")
+
+
+def _plan_centroid(poly: list[tuple[float, float]]) -> tuple[float, float]:
+    """The centroid of the outline's first triangle: inside it, wherever its notch is."""
+    t = geom.triangulate(poly)[0]
+    return (sum(p[0] for p in t) / 3, sum(p[1] for p in t) / 3)
+
+
 def main() -> int:
     ctx = _ctx()
     test_wedge()
@@ -181,6 +251,7 @@ def main() -> int:
     test_mapping(ctx)
     test_springs_and_screens(ctx)
     test_section(ctx)
+    test_lobby_cut(ctx)
     bad = [m for ok, m in results if not ok]
     if len(bad) > 0:
         print("%d FAIL" % len(bad))

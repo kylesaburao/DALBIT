@@ -25,7 +25,10 @@ API (seoul_plan's section contract):
   OPEN_WELL_STEPS, OPEN_ARRIVAL_STEPS and OPEN_DECK_STEPS (the spiral's one), as StepOff records; without it those
   keys are absent, and the wells, the arrival well and the deck are the named PROVISIONAL constants here, each
   printing a PROVISIONAL line through `log`. The risers come only from s3's seoul_production.riser_boxes(ctx); an
-  absent seoul_production, or one without riser_boxes, raises ImportError.
+  absent seoul_production, or one without riser_boxes, raises ImportError. OPEN_LOBBIES (always present, not one of
+  POLYGON_KEYS, possibly empty): the concourse slab's pieces under the towers' lobby floors
+  (seoul_stadium_joints.lobby_cuts on tower_lobbies' outlines), [] while s4's design_plan is not here (a PROVISIONAL
+  line through `log`: the seam alone stops the slab).
 - heads_openings(heads) -> Openings: the wells', arrival's and deck's keys above from a stadium_heads record (s5's
   contract: "concourse" and "arrival" records {name, poly, step_off {x, y, yaw}}, "deck_lift" {name, poly},
   "deck_spiral" {name, poly, step_off, pieces}; the deck is cut by the spiral's pieces, never its non-convex poly).
@@ -42,6 +45,11 @@ API (seoul_plan's section contract):
   other). The stand-in's ring outline is an arc about the centre through the terrace ends' outer points, closed by
   the line between their inner points (s4's follows the tower's base), its face the face's two end points; the rest
   is s4's.
+- tower_lobbies(ctx, log=None) -> dict[name, Lobby] or None: each tower's lobby floor from s4's
+  seoul_towers_lobby_design_plan.design_plan(ctx, tower) on its design record (seoul_towers.tower_records with every
+  tower from seoul_towers_loft's DESIGN source, the loft s4's joint() uses), keyed by the record's nameEn (TOWER_NAMES):
+  Lobby(outline: its "lobby" polygon, plan studs; z0, z1: its "z" floor_bottom and floor_top). None, printing a
+  PROVISIONAL line through `log`, while any of those three modules or names is not here.
 - joints_at(ctx, log=None) -> list[Joint]: per dims.GALLERIES row, in its order, Joint(key, deg, name, record): the
   tower standing there and its record. Which tower stands at which bearing follows the data: towers_by_gallery(ctx,
   records) puts each tower at the joint bearing nearest its record's centre (a ValueError unless each joint gets one).
@@ -52,7 +60,8 @@ API (seoul_plan's section contract):
 - checks(ctx, tables) -> list[(bool, str)]: each module's checks(ctx, tables), then the section's (_section_checks:
   metas, coverage, models, budgets, signs, no coplanar overlap, no two parts interpenetrating, the deck's openings,
   the exit columns, seoul_stadium_joints' checks on every part (the joints' half-angles against s4's, the towers'
-  footprints and foot rings clear, each joint's arc and lanes walkable), and seoul_stadium_walk's walkability round
+  footprints and foot rings clear, each joint's arc and lanes walkable, no slab under a tower's lobby floor), and
+  seoul_stadium_walk's walkability round
   every stair and lift head), which read the encoded row tables only through seoul_rows.reader(tables).
 
 Units: archive metres and degrees in the constants (seoul_stadium_dims for shared ones); plan studs only through
@@ -102,6 +111,7 @@ OMITTED_ID, OMITTED_REASON = "id", "reason"
 OPEN_RISERS, OPEN_WELLS, OPEN_ARRIVAL, OPEN_DECK = "risers", "wells", "arrival", "deck"
 POLYGON_KEYS = (OPEN_RISERS, OPEN_WELLS, OPEN_ARRIVAL, OPEN_DECK)
 OPEN_WELL_STEPS, OPEN_ARRIVAL_STEPS, OPEN_DECK_STEPS = "wellSteps", "arrivalSteps", "deckSteps"
+OPEN_LOBBIES = "lobbies"   # the concourse slab's pieces under the towers' lobby floors (answer 113 item 4)
 STEP_OFF_TOL = 0.01   # metres: a step-off this close to an edge of its opening stands on it
 
 
@@ -153,6 +163,24 @@ R_OUTLINE, R_TOP = "outline", "topZ"
 T_Z, T_ENDS, E_INNER, E_OUTER = "z", "ends", "inner", "outer"
 JOINT_FIELDS = (J_CENTRE, J_FACE, J_OPENING, J_SEAM, J_CRESCENT, J_GAPS, J_RING, J_TERRACE, J_ARCH)
 TOWER_NAMES = ("NEEDLE", "GUST", "SKY GATE")   # the towers (seoul_plan.TOWER_NAMES' names), the keys of joint()
+
+
+# --- s4's lobby floors: seoul_towers_lobby_design_plan.design_plan(ctx, tower) on the towers' design records --------
+LOBBY_PLAN = "seoul_towers_lobby_design_plan"
+DESIGN_PLAN = "design_plan"
+TOWER_RECORDS = "tower_records"            # seoul_towers.tower_records(ctx, sources={key: source})
+LOFT = "seoul_towers_loft"
+LOFT_SOURCE, LOFT_DESIGN = "SOURCE", "DESIGN"   # its {key: source} per tower and the design loft's source
+REC_NAME = "nameEn"                        # a tower record's name, TOWER_NAMES'
+P_LOBBY, P_Z = "lobby", "z"                # design_plan's lobby floor outline and its z values
+Z_FLOOR_BOTTOM, Z_FLOOR_TOP = "floor_bottom", "floor_top"
+
+
+class Lobby(NamedTuple):
+    """A tower's lobby floor (s4's design_plan): its outline (plan studs, CCW) and its slab's bottom and top."""
+    outline: Polygon
+    z0: float
+    z1: float
 
 
 class Joint(NamedTuple):
@@ -384,6 +412,37 @@ def peer_openings(ctx: Any, log: Log = print) -> Openings:
         out.update(heads_openings(getattr(below, STADIUM_HEADS)(ctx)))
     else:
         out.update(_provisional(ctx, log))
+    out[OPEN_LOBBIES] = _lobby_openings(ctx, log)
+    return out
+
+
+def _lobby_openings(ctx: Any, log: Log) -> list[Polygon]:
+    lobbies = tower_lobbies(ctx, log)
+    if lobbies is None:
+        return []
+    joints = importlib.import_module(JOINTS_MODULE)  # loaded here: it imports this module
+    return joints.lobby_cuts(ctx, [lobby.outline for lobby in lobbies.values()])
+
+
+def tower_lobbies(ctx: Any, log: Optional[Log] = None) -> Optional[dict[str, Lobby]]:
+    """Each tower's lobby floor from s4's design_plan (module docstring), or None while s4's is not here."""
+    plan = sibling(LOBBY_PLAN, log=None)
+    towers = sibling(TOWERS, log=None)
+    loft = sibling(LOFT, log=None)
+    if (plan is None or towers is None or loft is None or not hasattr(plan, DESIGN_PLAN)
+            or not hasattr(towers, TOWER_RECORDS) or not hasattr(loft, LOFT_SOURCE) or not hasattr(loft, LOFT_DESIGN)):
+        if log is not None:
+            log("%s lobbies: %s.%s is not here; the concourse slab stops at the seam inside each joint's arc, cut by "
+                "no lobby outline" % (PROVISIONAL, LOBBY_PLAN, DESIGN_PLAN))
+        return None
+    design = getattr(loft, LOFT_DESIGN)
+    sources = {key: design for key in getattr(loft, LOFT_SOURCE)}
+    out: dict[str, Lobby] = {}
+    for record in getattr(towers, TOWER_RECORDS)(ctx, sources=sources):
+        lobby = getattr(plan, DESIGN_PLAN)(ctx, record)
+        z = lobby[P_Z]
+        out[record[REC_NAME]] = Lobby([(float(p[0]), float(p[1])) for p in lobby[P_LOBBY]], float(z[Z_FLOOR_BOTTOM]),
+                                      float(z[Z_FLOOR_TOP]))
     return out
 
 

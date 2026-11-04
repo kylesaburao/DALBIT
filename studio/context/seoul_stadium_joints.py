@@ -14,6 +14,9 @@ from seoul_stadium.joints_at, by the towers' data):
   start at the tower's ring top, and the concourse slab stops at the seam (the glazing's outer face, the
   dims.RING_FACETS-gon at vertex dims.FIN_R0), from which s4's lobby floor runs on at z 0. Beyond the glazing's outer
   face the exits' edge lines lie inside those rays, so the two regions never leave a part in between.
+- its lobby's cut (lobby_cuts): the concourse slab also stops at the tower lobby's floor outline (s4's
+  design_plan()["lobby"], through seoul_stadium.tower_lobbies), clipped to what the slab keeps, so the lobby's floor is
+  the only floor inside it (answer 113 item 4). Without s4's design_plan the seam alone stops it (PROVISIONAL).
 - the exits inside it (exits_of, host): their records and signs stay, carried in the joint's head.
 - the arch's springs (arch_springs): the two arch towers' arch_spring points, as archive angles.
 - the end screens (screens, answer 106 and Q-T4): each terrace end's arc between its inner and outer points, grown
@@ -27,6 +30,17 @@ API
 - seam_cut(k) -> list[Point] and seam_keep(k) -> list[list[Point]] or None: facet k's band from the seam to
   dims.SLAB_R inside a joint's arc (empty when outside), and the band less every arc (None when no arc reaches it),
   archive points; the floor tiles the kept pieces and records the cuts as openings.
+- concourse_regions(k) -> list[list[Point]]: facet k's concourse slab as the floor tiles it, archive points, convex
+  and apart: the band dims.CONCOURSE_R0 to dims.SLAB_R, or inside a joint's arc the band to the seam and seam_keep(k).
+- lobby_cuts(ctx, outlines) -> list[Polygon]: plan-stud convex CCW pieces of the concourse_regions covered by the lobby
+  outlines (plan studs, any simple polygon): each outline triangulated, each triangle clipped to each region, pieces
+  of at most seoul_stadium_checks.SLIVER_AREA left out. Apart from each other and from the seam cuts by construction;
+  the floor cuts them as openings.
+- lobby_checks(ctx, read, decoded, lobbies) -> list[(bool, str)]: per joint, no part whose z range overlaps its
+  tower's lobby floor's (more than seoul_stadium_checks.COPLANAR_TOL; the slab's rows) overlaps the lobby's outline in
+  plan by more than SLIVER_AREA (FAIL names the tower and the rows), printing the overlap and the outline's area
+  inside the slab's edge. `lobbies` is seoul_stadium.tower_lobbies' {tower name: Lobby}; None (s4's design_plan not
+  here) gives one PROVISIONAL line.
 - arch_springs(ctx) -> dict[key, degrees]: the arch_spring of each joint that has one.
 - screens(ctx) -> list[Screen]: the end screens, numbered from 1 in dims.GALLERIES' and the ends' order.
 - fin_bases(ctx) -> dict[key, metres]: where the fins over each joint start, its tower's ring top (answer 89's wrap:
@@ -36,7 +50,7 @@ API
   Plan.DOOR_H but for the free-standing jambs and columns, and a LANE_W lane on its bearing from inside the inner wall
   to the tower's face; per exit inside a joint, a LANE_W lane on its axis the same way; per tower, no part but the
   jambs (which stand in its lobby) in its ring's outline (the base and the foot ring) or its crescent (the lobby
-  between the seam and its face) below the ring's top.
+  between the seam and its face) below the ring's top; and lobby_checks on seoul_stadium.tower_lobbies(ctx).
 
 Units: archive metres and degrees here; plan studs only through ctx and the joint records (which are plan studs).
 """
@@ -170,6 +184,40 @@ def seam_keep(k: int) -> Optional[list[list[Point]]]:
         pieces = [clip(band, [(-a, -b, -c)]) for a, b, c in wedge[:2]]
         return [p for p in pieces if _area(p) > AREA_EPS]
     return None
+
+
+def concourse_regions(k: int) -> list[list[Point]]:
+    keep = seam_keep(k)
+    if keep is None:
+        return [_band(k, dims.CONCOURSE_R0, dims.SLAB_R)]
+    return [_band(k, dims.CONCOURSE_R0, dims.FIN_R0)] + keep
+
+
+def _bbox(poly: Sequence[Point]) -> tuple[float, float, float, float]:
+    return (min(p[0] for p in poly), min(p[1] for p in poly), max(p[0] for p in poly), max(p[1] for p in poly))
+
+
+def _bbox_meet(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> bool:
+    return a[0] <= b[2] and b[0] <= a[2] and a[1] <= b[3] and b[1] <= a[3]
+
+
+def lobby_cuts(ctx: Any, outlines: Sequence[Sequence[Point]]) -> list[list[Point]]:
+    """The concourse slab's pieces under the lobby outlines (module docstring), plan studs."""
+    tris = [(t, _bbox(t)) for poly in outlines for t in geom.triangulate(poly)]
+    if len(tris) == 0:
+        return []
+    out: list[list[Point]] = []
+    for k in range(dims.RING_FACETS):
+        for region in concourse_regions(k):
+            plan = [ctx.xy(*p) for p in region]
+            box = _bbox(plan)
+            for t, t_box in tris:
+                if not _bbox_meet(box, t_box):
+                    continue
+                piece = geom.clip_convex(t, plan)
+                if _area(piece) > sc.SLIVER_AREA:
+                    out.append(piece)
+    return out
 
 
 # --- the arch's springs and the end screens -------------------------------------------------------------------------
@@ -341,6 +389,39 @@ def _free_standing() -> tuple[str, str]:
     return tuple("%s.%s." % (drum.GROUP, role) for role in (ent.JAMB_ROLE, drum.ROLE_COLUMN))
 
 
+def _lobby_checks(ctx: Any, solids: Sequence[Solid], lobbies: Optional[dict[str, Any]]) -> list[Check]:
+    if lobbies is None:
+        return [(True, "%s lobbies: %s.%s is not here; the concourse slab stops at the seam inside each joint's arc, "
+                 "and no lobby outline is checked against it" % (facade.PROVISIONAL, facade.LOBBY_PLAN,
+                                                                  facade.DESIGN_PLAN))]
+    edge = [ctx.xy(*p) for p in _ngon(dims.SLAB_R)]
+    out: list[Check] = []
+    for j in facade.joints_at(ctx):
+        lobby = lobbies.get(j.name)
+        if lobby is None:
+            out.append((False, "%s (at %s): no lobby outline among s4's design plans (%s)" % (
+                j.name, j.key, ", ".join(sorted(lobbies)))))
+            continue
+        z0, z1 = lobby.z0 + sc.COPLANAR_TOL, lobby.z1 - sc.COPLANAR_TOL
+        found = _hits(solids, [lobby.outline], z0, z1)
+        overlap = sum(_area(geom.clip_convex(lobby.outline, s.hull)) for s in found)
+        inside = _area(geom.clip_convex(lobby.outline, edge))
+        out.append((len(found) == 0, "%s (at %s): no stadium part at its lobby floor's z (%.2f to %.2f studs) "
+                    "overlaps the lobby's outline (s4's design_plan) by more than %g sq studs: overlap %.4f sq studs, "
+                    "rows over it %s; the outline covers %.3f sq studs inside the slab's edge" % (
+                        j.name, j.key, lobby.z0, lobby.z1, sc.SLIVER_AREA, overlap, _listed(found), inside)))
+    return out
+
+
+def lobby_checks(ctx: Any, read: Any, d: dict[str, list[Any]], lobbies: Optional[dict[str, Any]]) -> list[Check]:
+    return _lobby_checks(ctx, _solids(read, d), lobbies)
+
+
+def _ngon(vertex_r: float) -> list[Point]:
+    """The dims.RING_FACETS-gon at this vertex radius, archive points, CCW."""
+    return [_polar(vertex_r, _bay(k)) for k in range(dims.RING_FACETS)]
+
+
 def checks(ctx: Any, read: Any, d: dict[str, list[Any]]) -> list[Check]:
     solids = _solids(read, d)
     walk = _walk(ctx)
@@ -357,4 +438,4 @@ def checks(ctx: Any, read: Any, d: dict[str, list[Any]]) -> list[Check]:
         out.append(_lane(ctx, solids, walk, j.record, "%s's middle" % j.key, j.deg))
         out += [_lane(ctx, solids, walk, j.record, "%s (in %s)" % (e[0], j.key), e[1]) for e in exits_of(j.deg)]
         out.append(_check_tower(solids, j, free[0]))
-    return out
+    return out + _lobby_checks(ctx, solids, facade.tower_lobbies(ctx))
