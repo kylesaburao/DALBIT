@@ -9,7 +9,14 @@ point in polygon, distances, convex pieces, cuts, the protocol's validation and 
 towers' Root.landmarks: each tower's at its footprint's area centroid (seoul_towers' footprints) or the archive's spot
 (the fallback), GUST north of the axis, SKY GATE south and NEEDLE east (answers 88 and 109), and the north promenade's
 run ending over the east tower's area centroid; the yard's link to the east tower's south walk: straight north, or
-east then north with the yard west of the tower, and a FAIL naming it where it can't be placed.
+east then north with the yard west of the tower, and a FAIL naming it where it can't be placed; a service head
+opening on the road's last leg's band: the band ends short of it, its door moves off the band to the face toward the
+yard, nothing overlaps another owner and the door is reachable; a service head whose stair outline lies on the plaza
+inside the drum's plate cut (s5's walls_in: the opening is the head's whole outline), beside an exit's band: its head
+is built, nothing overlaps another owner, the cut stays closed from below round it, every exit stays paved and its
+door is reachable; s5's door span (door_from, door_to): a head's door on the span where it can stand, centred where
+s5 gives none (absent or both 0), and centred with a WARN naming the span where the span meets an owner or runs past
+the opening's side.
 Run from the repo root: python3 studio/context/tests/seoul_site_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -24,6 +31,7 @@ import types
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONTEXT = os.path.dirname(HERE)
 sys.path.insert(0, CONTEXT)
+import seoul_landscape_base as base  # noqa: E402
 import seoul_landscape_checks as site_checks  # noqa: E402
 import seoul_landscape_geom as geom  # noqa: E402
 
@@ -396,6 +404,207 @@ def test_yard_link_lost():
     check(geom.nearest_in([(0.0, 3.0)], 1.0, 2.0) is None, "nearest_in skips a span shorter than twice the inset")
 
 
+def test_head_on_road():
+    """A service head opening on the road's last leg's band (pure): dead_end_bands ends that band two joints short of
+    the head's box and keeps the rest of the road whole; no head leaves the road one box; a head across the roadway
+    leaves it whole with a WARN. door_face keeps s5's face where its door clears every owner, else takes the walled
+    face toward the yard (E before N here) and names what sent it off; none clear: None."""
+    joint, wall, frame = base.JOINT, base.D["wall"], base.D["frame"]
+    half, side = 11.0, 8.0                                   # a roadway's half width and its band beside it
+    line, start, end = 100.0, 0.0, 200.0                     # the leg along y, north to its dead end
+    road = (line - half - side, start, line + half + side, end)
+    opening = (line + half + 1.0, end, line + half + 11.0, end + 40.0)
+    head = (opening[0] - wall, opening[1] - wall, opening[2] + wall, opening[3] + wall)
+    leg = ((line, start), (line, end))
+    with contextlib.redirect_stdout(io.StringIO()) as printed:
+        boxes = base.dead_end_bands(road, leg, half, [head])
+    want = [(road[0], start, line + half, end), (line + half, start, road[2], head[1] - 2 * joint)]
+    check(len(boxes) == 2 and all(abs(a - b) < EPS for p, q in zip(boxes, want) for a, b in zip(p, q)),
+          f"dead_end_bands: the band beside the head ends two joints short of it, the rest whole ({boxes})")
+    check(not geom.overlap(geom.box_poly(boxes[-1]), geom.box_poly(head), joint)
+          and not geom.overlap(geom.box_poly(boxes[0]), geom.box_poly(head)),
+          "dead_end_bands: the band keeps a joint off the head, the roadway only meets its edge")
+    check(printed.getvalue() == "", "dead_end_bands: a band trimmed prints no WARN")
+    land = runpy.run_path(os.path.join(CONTEXT, "seoul_landscape.py"), run_name="notmain")
+    for shift in (-489.6, -490.6, end):   # the band's grown end and the head's meet up to rounding (s1-site3's figures)
+        dy = shift - head[1]
+        flush = [(b[0], b[1] + dy, b[2], b[3] + dy) for b in boxes]
+        site = types.SimpleNamespace(bounds=(road[0], shift - 100.0, road[2], shift + 100.0), district_boxes=flush,
+                                     block_boxes=[(head[0], head[1] + dy, head[2], head[3] + dy)])
+        rows = land["lawn_rows"](site)
+        check(all(yb - ya > geom.BAND_EPS for ya, yb in rows), f"lawn_rows: the band's and the head's edges give one "
+              f"break, no sliver row (head at y {shift})")
+    check(base.dead_end_bands(road, leg, half, []) == [road], "dead_end_bands: no head leaves the road whole")
+    across = (line, end - side, line + half + side / 2, end + side)   # over the roadway's end and the band
+    with contextlib.redirect_stdout(io.StringIO()) as printed:
+        whole = base.dead_end_bands(road, leg, half, [across])
+    check(whole == [road] and "WARN" in printed.getvalue(), "dead_end_bands: a head on the roadway leaves the road "
+          "whole and WARNs")
+    sides = [0, 1, 2, 3]
+    yard = (line + half + side, start, line + 200.0, end - wall)
+    toward = ((yard[0] + yard[2]) / 2, (yard[1] + yard[3]) / 2)
+    keep_off = [("band", geom.box_poly(b)) for b in boxes]
+    face, blocker = base.door_face(head, opening, sides, "S", keep_off, toward)
+    check(face == "E" and blocker == "band", f"door_face: a south door over the band moves east, toward the yard "
+          f"({face}, {blocker})")
+    face, blocker = base.door_face(head, opening, sides, "S", [], toward)
+    check((face, blocker) == ("S", None), "door_face: s5's face where its door clears every owner")
+    rect = base.door_rect(head, opening, "E")
+    check(abs(rect[2] - head[2] - frame) < EPS and abs(rect[0] - opening[2]) < EPS,
+          f"door_rect: an east door runs from the opening through its wall over the kerb ({rect})")
+    everywhere = [("all", geom.box_poly(geom.grow_box(head, 2 * frame)))]
+    check(base.door_face(head, opening, sides, "S", everywhere, toward) == (None, "all"),
+          "door_face: None when no walled face clears the owners")
+
+
+def test_head_on_road_site():
+    """The yard service stair's opening on the road's last leg's band edge, as s5 places it beside the ramp (its west
+    edge on the ramp's east edge, its south edge on the ramp's head): no Site part overlaps another owner, the
+    head's door moves off the band (a WARN) and is reachable over paving, and no door is lost."""
+    objects, constants, _ = SP["load_archive"]()
+    ctx = SP["Ctx"](objects, constants)
+    ramp, _ = SITE["ramp"](ctx)
+    with contextlib.redirect_stdout(io.StringIO()):
+        v = SITE["district"](ctx, ctx.district()["SITE_PROFILE"])
+    leg = v["ServiceRoad"]["legs"][-1]
+    road = v["ServiceRoad"]
+    w, d = SITE["YARD_STAIR_SIZE"]
+    stair = dict(name=SITE["YARD_STAIR"], x0=ramp["x1"], y0=leg["y"], x1=ramp["x1"] + w, y1=leg["y"] + d,
+                 **{SITE["DOOR_KEY"]: "S"})
+    others = [o for o in ctx.plate_openings() if o.get("name") != SITE["YARD_STAIR"]]
+    ctx.plate_openings = lambda: [dict(o) for o in others] + [dict(stair)]
+    check(stair["x0"] < leg["x"] + road["half"] + road["sidewalk"], "the stair's opening lies over the road's band")
+    with contextlib.redirect_stdout(io.StringIO()) as printed:
+        mod, _, _, (t, s, o) = SITE["landscape"](ctx)
+    head = next((h for h in s.heads if h["name"] == SITE["YARD_STAIR"]), None)
+    check(head is not None, "the yard service stair's head is built")
+    if head is None:
+        return
+    check(head["door"] != "S" and f"{SITE['YARD_STAIR']}'s door opens {head['door']}" in printed.getvalue(),
+          f"the head's door moves off the band with a WARN ({head['door']})")
+    rd = SP["ROWS"]["reader"](t)
+    polys = [(i, geom.convex_hull([(x, y) for x, y, _ in rd.corners(i)])) for i in range(1, rd.count() + 1)]
+    owners = site_checks.check_owners(s, rd, polys, t)[0]
+    check(owners[0], f"no Site part overlaps another owner: {owners[1]}")
+    check(not s.lost_doors, f"no head's door is lost ({s.lost_doors})")
+    walk = site_checks.check_walk(s, o)[0]
+    check(walk[0], f"the walk reaches the head's door: {walk[1]}")
+    check(any(p[0] == f"{SITE['YARD_STAIR']} path" for p in o.paths), "the head's path to the yard is built")
+
+
+
+def plaza_head(ctx, name):
+    """A synthetic s5 opening for the north-east service stair (s1's fallback copy of s5's size, walls_in: no door
+    face given) on the plaza: centred midway across the ring on an exit's bearing, moved off its band by the band's
+    half width, the head's wall, its kerb and a joint past the opening's half extent across the bearing, to the side
+    farther from the towers' footprints. Returns (opening, the exit's route id)."""
+    size = next(o for o in SITE["S5_OPENINGS_FALLBACK"] if o["name"] == name)
+    w, d = size["x1"] - size["x0"], size["y1"] - size["y0"]
+    cx, cy, drum = ctx.root.x, ctx.root.y, SITE["drum_radius"](ctx)
+    cut = next(c for c in SITE["district"](ctx, ctx.district()["SITE_PROFILE"])["PlateCuts"]
+               if c["x0"] <= cx <= c["x1"] and c["y0"] <= cy <= c["y1"])
+    towers = [f[SP["FP_POINTS"]] for f in ctx.footprints() if f[SP["FP_PART"]] == SP["PART_TOWER"]]
+    rr = (drum + base.D["plaza_r"]) / 2
+    best = None
+    for thr, route in zip(ctx.role("exit_threshold"), ctx.role("exit_route")):
+        tx, ty = ctx.outline(thr)[0]
+        ang = math.atan2(ty - cy, tx - cx)
+        n = (-math.sin(ang), math.cos(ang))
+        across = (abs(n[0]) * w + abs(n[1]) * d) / 2 + base.D["wall"] + base.D["frame"] + base.JOINT
+        off = ctx.studs(route["geometry"]["width_m"]) / 2 + base.D["exit_band_out"] + across
+        for sg in (-1, 1):
+            px, py = cx + rr * math.cos(ang) + sg * off * n[0], cy + rr * math.sin(ang) + sg * off * n[1]
+            box = (px - w / 2, py - d / 2, px + w / 2, py + d / 2)
+            inside = cut["x0"] <= box[0] and box[2] <= cut["x1"] and cut["y0"] <= box[1] and box[3] <= cut["y1"]
+            gap = min(geom.dist_pt_poly((px, py), f) for f in towers)
+            if inside and (best is None or gap > best[0]):
+                best = (gap, dict(name=name, x0=box[0], y0=box[1], x1=box[2], y1=box[3]), route["id"])
+    return (None, None) if best is None else best[1:]
+
+
+def test_head_on_plaza_site():
+    """The north-east service stair's opening on the plaza inside the drum's plate cut, beside an exit's band (s5's
+    walls_in outline, plaza_head): its head is built with walls all round, no Site part overlaps another owner, the
+    cut is closed from below (the bed cut round the head under its kerb at any angle, the head's walls on the plate),
+    every exit is paved across the plaza and the head's door is reachable."""
+    objects, constants, _ = SP["load_archive"]()
+    ctx = SP["Ctx"](objects, constants)
+    name = next(h for h in SITE["HEADS"] if h != SITE["YARD_STAIR"])
+    with contextlib.redirect_stdout(io.StringIO()):
+        stair, exit_id = plaza_head(ctx, name)
+    check(stair is not None, "plaza_head: an opening beside an exit fits inside the drum's plate cut")
+    if stair is None:
+        return
+    r = math.dist(((stair["x0"] + stair["x1"]) / 2, (stair["y0"] + stair["y1"]) / 2), (ctx.root.x, ctx.root.y))
+    check(SITE["drum_radius"](ctx) < r < base.D["plaza_r"], f"the opening lies on the plaza (r {r:.1f})")
+    others = [o for o in ctx.plate_openings() if o.get("name") != name]
+    ctx.plate_openings = lambda: [dict(o) for o in others] + [dict(stair)]
+    with contextlib.redirect_stdout(io.StringIO()):
+        mod, _, _, (t, s, o) = SITE["landscape"](ctx)
+    head = next((h for h in s.heads if h["name"] == name), None)
+    check(head is not None and head["walls"] == [0, 1, 2, 3], f"the head beside {exit_id} is built, walled all round")
+    rd = SP["ROWS"]["reader"](t)
+    polys = [(i, geom.convex_hull([(x, y) for x, y, _ in rd.corners(i)])) for i in range(1, rd.count() + 1)]
+    owners = site_checks.check_owners(s, rd, polys, t)[0]
+    check(owners[0], f"no Site part overlaps another owner: {owners[1]}")
+    under = [c for c in site_checks.check_underside(s, o, t) if not c[0]]
+    check(not under, f"every plate cut is closed from below round the head: {under}")
+    routes = [c for c in site_checks.check_routes(s, o) if not c[0]]
+    check(not routes, f"every exit is paved across the plaza beside the head: {routes}")
+    walk = site_checks.check_walk(s, o)[0]
+    check(walk[0], f"the walk reaches the head's door: {walk[1]}")
+
+
+def span_head(span, owners):
+    """(the head after Site.fit_head, what it printed): a head walled all round over a 30 by 20 opening with s5's W
+    door on span (None: none), fitted against owners (name, polygon) with the yard far east."""
+    wall = base.D["wall"]
+    opening = (0.0, 0.0, 30.0, 20.0)
+    box = (opening[0] - wall, opening[1] - wall, opening[2] + wall, opening[3] + wall)
+    head = dict(name="Span head", box=box, opening=opening, walls=[0, 1, 2, 3], eaves=[], door="W", span=span)
+    site = types.SimpleNamespace(owners=lambda: owners, yard=(box[2] + 100.0, -50.0, box[2] + 200.0, 50.0),
+                                 lost_doors=[])
+    with contextlib.redirect_stdout(io.StringIO()) as printed:
+        base.Site.fit_head(site, head)
+    return head, printed.getvalue()
+
+
+def test_door_span():
+    """s5's door span: door_span reads it (None when absent or both 0); a span clear of every owner keeps the door on
+    it (door_rect, walls_round's gap and the walk's target there, no WARN); no span leaves the door centred; a span
+    that meets an owner, or runs past the opening's side, falls back to the centred door with a WARN naming it."""
+    keys = base.OPENING_DOOR_FROM, base.OPENING_DOOR_TO
+    check(base.door_span({}) is None and base.door_span(dict(zip(keys, (0, 0)))) is None,
+          "door_span: no span when absent or both 0")
+    check(base.door_span(dict(zip(keys, (12, 18)))) == (12.0, 18.0), "door_span: s5's span read as (from, to)")
+    land = runpy.run_path(os.path.join(CONTEXT, "seoul_landscape.py"), run_name="notmain")
+    door, frame = base.D["door"], base.D["frame"]
+    span = (12.0, 18.0)                                   # along the opening's 20-long W side, off its middle
+    head, printed = span_head(span, [])
+    check(head["span"] == span and head["door"] == "W" and "WARN" not in printed,
+          f"a span clear of every owner keeps the door on it, no WARN ({head['span']}, {printed!r})")
+    rect = base.door_rect(head["box"], head["opening"], "W", head["span"])
+    check((rect[1], rect[3]) == span and abs(rect[0] - (head["box"][0] - frame)) < EPS,
+          f"door_rect: the door on the span, through the wall over the kerb ({rect})")
+    check(abs(base.head_door_point(head, 0)[1] - sum(span) / 2) < EPS, "the walk's target is the span's middle")
+    out = land["walls_round"](LawnOut(), head["box"], head["opening"], head["walls"], base.D["pavilion_h"], "W", [],
+                              None, head["span"])
+    check(out[2:] == span, f"walls_round: the door's gap is s5's span ({out})")
+    head, printed = span_head(None, [])
+    mid = (head["opening"][1] + head["opening"][3]) / 2
+    out = land["walls_round"](LawnOut(), head["box"], head["opening"], head["walls"], base.D["pavilion_h"], "W", [],
+                              None, head["span"])
+    check(head["door"] == "W" and "WARN" not in printed and out[2:] == (mid - door / 2, mid + door / 2),
+          f"no span: the door centred on s5's face ({out})")
+    blocked = (14.0, 19.5)                                # an owner beside it stands off the centred door
+    owner = geom.box_poly((-10.0, blocked[0] + 1.0, -base.D["wall"] - base.JOINT, 25.0))
+    head, printed = span_head(blocked, [("an owner", owner)])
+    check(head["span"] is None and head["door"] == "W" and "door span W 14.0 to 19.5" in printed
+          and "an owner" in printed, f"a span meeting an owner: the centred door with a WARN naming it ({printed!r})")
+    head, printed = span_head((15.0, 25.0), [])
+    check(head["span"] is None and "door span W 15.0 to 25.0" in printed and "past the opening's side" in printed,
+          f"a span past the opening's side: the centred door with a WARN naming it ({printed!r})")
+
 def main():
     test_centroid()
     test_landmarks()
@@ -408,6 +617,10 @@ def main():
     test_ramp_derived()
     test_yard_link_lost()
     test_yard_link()
+    test_head_on_road()
+    test_head_on_road_site()
+    test_head_on_plaza_site()
+    test_door_span()
     if failures:
         print(f"{len(failures)} FAILED")
         return 1

@@ -1,0 +1,13 @@
+Draft findings (scratch): see junc2.log, coplanar.log, intrude output.
+1 spiral holes F1..F7 head: 7.0, 3.667, 4.0, 3.667, 4.0, 3.667, 4.0 (seoul_below_routes.spiral_layouts l.101-102); landing guards across arrival.
+2 spiral width - GUARD_T (l.104): 0.25 slot at core, 0.25 plane offset flight/landing outer guards, 6 sliver guard+caprail pairs coplanar, brackets 0.25 off shaft.
+3 L1-L2 A/C top landing missing (switchback l.456 / l12_stairs l.491 floors only): 12x26 hole at z -20.
+4 podium A/B/C head slot 1.625 (s4 seoul_towers_heads heads_uv cut grown S5_WALL_T + stale HEADS quote 0.375); riser open.
+5 NE head slot 2.0 (seoul_below.plate_openings grow RWT l.169; s1 pavilion wall u 23..24; door v 2..8 vs flight -4..4).
+6 F2 eye guard clipped at u 9.551 in podium/NE (seoul_below_stair._guards l.417 head = street top 0): unguarded F2 eye edge u 9.55..21.
+7 eye landing guard: glass 0.15 short both flight glass faces (l.442); caprail meets arriving caprail with 0.016 lip, departing 1.0 step; caprail overhang 0.13 past arriving caprail end; flight glass 0.02 past landing glass.
+8 wall rails: arriving flight rail to landing rail 0.016 lip; departing 1.0 step (l.497).
+9 landing guard stops 0.25 short of shaft (spiral L2 west guard), _guards l.437-438 / classify reach.
+10 well walls to z=0 under s4 slab / s1 paving: coplanar tops (41.5 sq podium; NE 15.4+15.1+2.0; kerbs sides 1.77) (_well l.604-608; layout l.53/192 z1=0).
+11 s2 provisional openings: Arrival (v -1.225..13.148, end u 60.26 vs -6..6, 57; runner -0.667 into top tread; well_guard over tread 19 at 1.0; nosing coplanar), Concourse A/B/C (opening v -3.974..10.4 vs -6..6; grade_slab -0.667 into top tread on v -6..-3.95 strip; nosing coplanar 0.123), spiral deck (no DeckSpiral opening: L8 capped, F7 headroom 1.0).
+Clean: concourse/arrival foot thresholds, all mid-landing foot/head gaps 0.000, risers 1.000 everywhere, rail corners on landings flush.

@@ -1,0 +1,269 @@
+--!strict
+-- Offline tests for VenueBeams (brief 42 answer 140), a show venue's beam limits: ECLIPSE's entry (no Beams) gives
+-- back today's values bit for bit, the very Kit, manifest and laser reach; a synthetic venue's Beams sets the heads'
+-- reach (the Kit view's Show.Throw), their tilt cap (every head's tiltMax in the show core's tilt, the manifest still
+-- valid) and the lasers' reach, each field on its own; a bad value is left out and warned once. Run from the repo
+-- root:
+--     python3 studio/gates/luau_bundle.py studio/club/tests/show/venue_beams.luau kit studio/npc/tests/kit.luau
+-- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
+-- Kit behind those stubs and gives back studio/build/Plan.luau. It prints one line per test and ends with the totals;
+-- it exits with an error when a test fails.
+local VenueBeams = require("../../client/VenueBeams")
+local ClubWarn = require("../../client/ClubWarn")
+local EclipseManifest = require("../../client/EclipseManifest")
+local EclipseShow = require("../../client/EclipseShow")
+local SeoulManifest = require("../../client/SeoulManifest")
+local Manifest = require("../../client/Show/Manifest")
+local ShowTypes = require("../../client/Show/ShowTypes")
+local SeoulPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
+local kitSrc, stubsHostSrc = ...
+local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
+
+type Beams = VenueBeams.Beams
+type ManifestT = ShowTypes.Manifest
+type KitInput = EclipseShow.KitInput
+
+local QUARTER = math.pi / 2 -- the core's tilt of a beam straight down is -QUARTER
+local ID = "venue_beams" -- the synthetic venue's id
+-- the synthetic venue's values: a reach, a tilt cap from straight down and a laser reach, none of them today's
+local HEAD_RANGE = 3 * Kit.ClubLife.Show.Throw
+local HEAD_TILT = 150
+local LASER_RANGE = 4 * Kit.ClubLife.Show.Throw
+-- a stand-in for the rig's built LaserMax (Kit's LASER_MAX_REACH is a Vector3's magnitude, which the stubs leave nil)
+local BUILT_LASER = 2 * Kit.ClubLife.Show.Throw
+
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(function(): unknown
+		fn()
+		return nil
+	end)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(a: unknown, b: unknown, what: string)
+	if a ~= b then
+		error(string.format("%s: expected %s, got %s", what, tostring(b), tostring(a)), 2)
+	end
+end
+
+-- a warner that keeps its lines, and the lines
+local function warner(): (ClubWarn.Warner, { string })
+	local lines: { string } = {}
+	return ClubWarn.new("VenueBeams", function(line: string)
+		table.insert(lines, line)
+	end), lines
+end
+
+-- a synthetic venue entry with the given Beams value
+local function venue(beams: unknown): VenueBeams.Entry
+	return { Id = ID, Beams = beams }
+end
+
+-- the beams of a synthetic venue, with no warning
+local function beamsOf(beams: unknown): Beams
+	local warn, lines = warner()
+	local b = VenueBeams.of(venue(beams), warn)
+	eq(#lines, 0, "warnings")
+	return b
+end
+
+local function eclipseManifest(): ManifestT
+	return EclipseManifest.build(Plan, Kit)
+end
+
+test("ECLIPSE's entry has no Beams: NONE, no warning, the very Kit, manifest and laser reach", function()
+	local warn, lines = warner()
+	local b = VenueBeams.of(Kit.ShowVenues.eclipse, warn)
+	assert(rawequal(b, VenueBeams.NONE), "ECLIPSE's beams are not NONE")
+	eq(#lines, 0, "warnings")
+	eq(b.headRange, nil, "headRange")
+	eq(b.headTiltMax, nil, "headTiltMax")
+	eq(b.laserRange, nil, "laserRange")
+	local kit: KitInput = Kit
+	assert(rawequal(VenueBeams.kit(kit, b), kit), "ECLIPSE's Kit view is not Kit itself")
+	local m = eclipseManifest()
+	assert(rawequal(VenueBeams.manifest(m, b, warn), m), "ECLIPSE's manifest is not the builder's own")
+	local built = BUILT_LASER
+	eq(VenueBeams.laserMax(b, built), built, "ECLIPSE's laser reach")
+	eq(#lines, 0, "warnings after applying")
+end)
+
+test("ECLIPSE's values through the appliers are today's bit for bit", function()
+	local b = VenueBeams.of(Kit.ShowVenues.eclipse, (warner()))
+	local today = eclipseManifest()
+	local applied = VenueBeams.manifest(eclipseManifest(), b, (warner()))
+	eq(#applied.fixtures, #today.fixtures, "fixture count")
+	for i, f in applied.fixtures do
+		local l = assert(f.limits, f.id)
+		local t = assert(today.fixtures[i].limits, f.id)
+		eq(l.tiltMax, t.tiltMax, f.id .. " tiltMax")
+		eq(l.tiltMin, t.tiltMin, f.id .. " tiltMin")
+	end
+	eq(VenueBeams.kit(Kit, b).ClubLife.Show.Throw, Kit.ClubLife.Show.Throw, "Throw")
+end)
+
+test("every venue with no Beams gets NONE", function()
+	for id, entry in Kit.ShowVenues do
+		local raw = entry :: VenueBeams.Entry
+		if raw.Beams == nil then
+			assert(rawequal(VenueBeams.of(raw, (warner())), VenueBeams.NONE), id .. ": not NONE")
+		end
+	end
+end)
+
+test("a venue's Beams sets the heads' reach, tilt cap and the lasers' reach", function()
+	local b = beamsOf({ HeadRange = HEAD_RANGE, HeadTiltMax = HEAD_TILT, LaserRange = LASER_RANGE })
+	eq(b.headRange, HEAD_RANGE, "headRange")
+	eq(b.headTiltMax, math.rad(HEAD_TILT) - QUARTER, "headTiltMax")
+	eq(b.laserRange, LASER_RANGE, "laserRange")
+	eq(VenueBeams.laserMax(b, BUILT_LASER), LASER_RANGE, "laser reach")
+end)
+
+test("the Kit view: Show.Throw is HeadRange, every other table Kit's own, Kit untouched", function()
+	local today = Kit.ClubLife.Show.Throw
+	local kit: KitInput = Kit
+	local view = VenueBeams.kit(kit, beamsOf({ HeadRange = HEAD_RANGE }))
+	assert(not rawequal(view, kit), "the view is Kit itself")
+	eq(view.ClubLife.Show.Throw, HEAD_RANGE, "the view's Throw")
+	eq(Kit.ClubLife.Show.Throw, today, "Kit's Throw")
+	assert(rawequal(view.Detail, kit.Detail), "Detail")
+	assert(rawequal(view.Sound, kit.Sound), "Sound")
+	assert(rawequal(view.ClubLife.Tempo, kit.ClubLife.Tempo), "ClubLife.Tempo")
+	assert(rawequal(view.ClubLife.Cues, kit.ClubLife.Cues), "ClubLife.Cues")
+	assert(rawequal(view.ClubLife.Rave, kit.ClubLife.Rave), "ClubLife.Rave")
+	local show: { [string]: unknown } = Kit.ClubLife.Show
+	local viewShow = (view.ClubLife.Show :: unknown) :: { [string]: unknown }
+	for key, value in show do
+		if key ~= "Throw" then
+			assert(rawequal(viewShow[key], value), "Show." .. key)
+		end
+	end
+end)
+
+test("the tilt cap: every head's tiltMax in the core's tilt, other limits as built, the manifest valid", function()
+	local today = eclipseManifest()
+	local m = eclipseManifest()
+	local warn, lines = warner()
+	local capped = VenueBeams.manifest(m, beamsOf({ HeadTiltMax = HEAD_TILT }), warn)
+	eq(#lines, 0, "warnings")
+	assert(not rawequal(capped, m), "the capped manifest is the builder's own")
+	for i, f in capped.fixtures do
+		local l = assert(f.limits, f.id)
+		local t = assert(today.fixtures[i].limits, f.id)
+		eq(l.tiltMax, math.rad(HEAD_TILT) - QUARTER, f.id .. " tiltMax")
+		eq(l.tiltMin, t.tiltMin, f.id .. " tiltMin")
+		eq(l.panMin, t.panMin, f.id .. " panMin")
+		eq(l.tiltVelocity, t.tiltVelocity, f.id .. " tiltVelocity")
+		eq(assert(m.fixtures[i].limits, f.id).tiltMax, t.tiltMax, f.id .. ": the builder's manifest changed")
+	end
+	assert(Manifest.validate(capped).ok, "the capped manifest doesn't validate")
+end)
+
+test("the tilt convention is ClubRig's: HEAD_TILT_MAX gives EclipseManifest's tiltMax, 120 the stadium's", function()
+	local b = beamsOf({ HeadTiltMax = Kit.Detail.HEAD_TILT_MAX })
+	for _, f in eclipseManifest().fixtures do
+		eq(b.headTiltMax, assert(f.limits, f.id).tiltMax, f.id .. " tiltMax")
+	end
+	-- the stadium's heads cap 30 degrees above level (HeadLimits.TiltMax, rounded in the data): 120 from straight down
+	local seoul = SeoulManifest.build(SeoulPlan, Kit)
+	local stadium = beamsOf({ HeadTiltMax = 120 })
+	local cap = assert(stadium.headTiltMax, "the stadium's headTiltMax")
+	assert(math.abs(cap - SeoulPlan.Production.HeadLimits.TiltMax) < 1e-3, "120 is not the stadium's 30 above level")
+	local steeper = VenueBeams.manifest(seoul, beamsOf({ HeadTiltMax = HEAD_TILT }), (warner()))
+	assert(Manifest.validate(steeper).ok, "the stadium's capped manifest doesn't validate")
+end)
+
+test("each field is optional on its own", function()
+	local kit: KitInput = Kit
+	local built = BUILT_LASER
+	local range = beamsOf({ HeadRange = HEAD_RANGE })
+	local m = eclipseManifest()
+	eq(range.headTiltMax, nil, "HeadRange alone: headTiltMax")
+	eq(range.laserRange, nil, "HeadRange alone: laserRange")
+	assert(rawequal(VenueBeams.manifest(m, range, (warner())), m), "HeadRange alone: the manifest")
+	eq(VenueBeams.laserMax(range, built), built, "HeadRange alone: the laser reach")
+	local tilt = beamsOf({ HeadTiltMax = HEAD_TILT })
+	eq(tilt.headRange, nil, "HeadTiltMax alone: headRange")
+	eq(tilt.laserRange, nil, "HeadTiltMax alone: laserRange")
+	assert(rawequal(VenueBeams.kit(kit, tilt), kit), "HeadTiltMax alone: the Kit view")
+	eq(VenueBeams.laserMax(tilt, built), built, "HeadTiltMax alone: the laser reach")
+	local laser = beamsOf({ LaserRange = LASER_RANGE })
+	eq(laser.headRange, nil, "LaserRange alone: headRange")
+	eq(laser.headTiltMax, nil, "LaserRange alone: headTiltMax")
+	assert(rawequal(VenueBeams.kit(kit, laser), kit), "LaserRange alone: the Kit view")
+	assert(rawequal(VenueBeams.manifest(m, laser, (warner())), m), "LaserRange alone: the manifest")
+	local empty = beamsOf({})
+	eq(empty.headRange, nil, "empty: headRange")
+	eq(empty.headTiltMax, nil, "empty: headTiltMax")
+	eq(empty.laserRange, nil, "empty: laserRange")
+end)
+
+test("a bad value is left out and warned once, naming the venue", function()
+	local nan = 0 / 0
+	local cases: { { beams: unknown, what: string } } = {
+		{ beams = 5, what = "a Beams that is no table" },
+		{ beams = { HeadRange = nan }, what = "HeadRange NaN" },
+		{ beams = { HeadRange = math.huge }, what = "HeadRange infinite" },
+		{ beams = { HeadRange = 0 }, what = "HeadRange 0" },
+		{ beams = { HeadRange = -5 }, what = "HeadRange negative" },
+		{ beams = { HeadRange = "60" }, what = "HeadRange a string" },
+		{ beams = { HeadTiltMax = 0 }, what = "HeadTiltMax straight down" },
+		{ beams = { HeadTiltMax = 181 }, what = "HeadTiltMax past straight up" },
+		{ beams = { HeadTiltMax = nan }, what = "HeadTiltMax NaN" },
+		{ beams = { LaserRange = -math.huge }, what = "LaserRange minus infinity" },
+		{ beams = { LaserRange = true }, what = "LaserRange a boolean" },
+	}
+	for _, case in cases do
+		local warn, lines = warner()
+		local b = VenueBeams.of(venue(case.beams), warn)
+		VenueBeams.of(venue(case.beams), warn)
+		eq(b.headRange, nil, case.what .. ": headRange")
+		eq(b.headTiltMax, nil, case.what .. ": headTiltMax")
+		eq(b.laserRange, nil, case.what .. ": laserRange")
+		eq(#lines, 1, case.what .. ": warnings")
+		assert(string.find(lines[1], ID, 1, true) ~= nil, case.what .. ": the warning names no venue")
+	end
+	-- a bad field leaves the good ones
+	local warn, lines = warner()
+	local b = VenueBeams.of(venue({ HeadRange = HEAD_RANGE, HeadTiltMax = -1, LaserRange = LASER_RANGE }), warn)
+	eq(b.headRange, HEAD_RANGE, "the good headRange")
+	eq(b.headTiltMax, nil, "the bad headTiltMax")
+	eq(b.laserRange, LASER_RANGE, "the good laserRange")
+	eq(#lines, 1, "warnings")
+end)
+
+test("a head whose tilt floor lies above the cap keeps its own limits, warned with its id", function()
+	local m = eclipseManifest()
+	local first = m.fixtures[1]
+	local own = assert(first.limits, first.id)
+	local raised = table.clone(own)
+	raised.tiltMin = math.rad(HEAD_TILT) -- above the cap's math.rad(HEAD_TILT) - QUARTER
+	raised.tiltMax = raised.tiltMin + QUARTER
+	local moved = table.clone(first)
+	moved.limits = raised
+	moved.rest = { pan = 0, tilt = raised.tiltMin }
+	m.fixtures[1] = moved
+	local warn, lines = warner()
+	local capped = VenueBeams.manifest(m, beamsOf({ HeadTiltMax = HEAD_TILT }), warn)
+	assert(rawequal(capped.fixtures[1], moved), "the head's own fixture isn't kept")
+	eq(#lines, 1, "warnings")
+	assert(string.find(lines[1], moved.id, 1, true) ~= nil, "the warning names no head")
+	eq(
+		assert(capped.fixtures[2].limits, capped.fixtures[2].id).tiltMax,
+		math.rad(HEAD_TILT) - QUARTER,
+		"the next head's tiltMax"
+	)
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("venue_beams: " .. table.concat(failed, ", "))
+end

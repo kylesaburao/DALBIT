@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # the site's sibling modules
 from seoul_landscape_base import (  # noqa: E402
     BUDGET_TOP, CHUNK, D, DP, G, GRID, JOINT, KEY_LOWEST, KEY_PIECES, PIECE_KINDS, PIECE_PARTS, ROAD_Z, ROWS,
-    SITE_SHARE, STREET, SURF_LAWN, SURF_OVER, TREE, door_point, L, L_FRAME, S5,
+    SITE_SHARE, STREET, SURF_LAWN, SURF_OVER, TREE, door_point, head_door_point, L, L_FRAME, S5,
 )
 from seoul_landscape_geom import (  # noqa: E402
     MIN_PIECE, Index, box_poly, convex_hull, dist_pt_poly, frange, grow_box, in_poly, overlap, poly_center,
@@ -32,6 +32,8 @@ def run(ctx, t, district, generate):
     out += [(True, "every service head's opening lies on the site, outside the other owners"
              + (f"; INFO: {s.lost_heads} lie inside a tower's footprint, so their heads aren't built (a WARN line; s5 "
                 "moves the openings)" if s.lost_heads else ""))]
+    out += [(not s.lost_doors, "every service head's door opens on a face clear of the other owners (s5's face, or "
+             "the walled face nearest the yard)" + (f"; no door: {s.lost_doors}" if s.lost_doors else ""))]
     out += check_routes(s, o)
     out += check_widths(o)
     out += check_coverage(s, o, t)
@@ -235,7 +237,7 @@ def check_walk(s, o):
         targets += [(f"{s.tower_of(poly)}'s lobby side", lobby_point(s, poly)) for poly in s.foundations]
     targets.append(("the yard", ((s.yard[0] + s.yard[2]) / 2, (s.yard[1] + s.yard[3]) / 2)))
     for h in s.heads:
-        targets.append((f"{h['name']}'s door", door_point(h["box"], h["door"], D["frame"] / 2)))
+        targets.append((f"{h['name']}'s door", head_door_point(h, D["frame"] / 2)))
     for box, name, face in s.doors:
         targets.append((f"{name}'s door", door_point(box, face, D["frame"] + D["walk_step"])))
     missed = [name for name, p in targets

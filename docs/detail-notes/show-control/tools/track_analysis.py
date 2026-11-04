@@ -48,7 +48,9 @@ The method, one step per function below:
 - labels: high sections (within HIGH_MARGIN_DB of the loudest, and at least DROP_MIN_ENERGY of rms energy) entered by a step up are
   drops; sections BREAK_MARGIN_DB or more under the loudest are breakdowns, or an intro before the first drop and an
   outro after the last; a breakdown that rises by the picker's step into a drop is a build; any other section is main;
-  a section mostly in gaps is unknown;
+  a section mostly in gaps is unknown. TrackData's add then gives a track with no drop its loudest section (by
+  section energy) as the drop (Show/DropFallback, brief 42 answer 143), so this script's report still shows the
+  detected labels;
 - energy: absolute, never stretched per track (I08): energy = clip((dB - (CEIL - SPAN)) / SPAN, 0, 1) of the level in
   dBFS, with one fixed ceiling per curve (CEIL_DB) and one span (ENERGY_SPAN_DB) for every track, so silence is 0, a
   quiet track stays low and only a level near the ceiling reads 1;
@@ -871,7 +873,8 @@ HEADER = """--!strict
 -- derived offline from the track's band log (the levels AudioAnalyzer reads while it plays). The generator's header
 -- gives the method. Read it as data: frozen, with every curve and beat list decoded once here by TrackCodec.
 --   beats: the knots' song times; firstBeat 0 at the first knot. downbeats every bar and phrases every phrase, as
---     beat numbers up to the last knot. sections cover beats [0, last knot) without overlap.
+--     beat numbers up to the last knot. sections cover beats [0, last knot) without overlap. A track whose sections
+--     have no drop has its loudest section (by section energy) read as the drop: add applies Show/DropFallback.
 --   curve values: absolute, the same scale for every track, so silence is 0 and a quiet track never reads loud:
 --     clip((level in dBFS - ceiling + span) / span, 0, 1), with one fixed ceiling per curve and one span. rms, bass,
 --     mid and high are the measured levels on that scale. energy is the musical energy, the drive of the beat: the
@@ -883,6 +886,7 @@ HEADER = """--!strict
 --     reader must check gaps before using a value. An absent curve has its reason in missing.
 --   revision: the CRC-32 of the track's analysis text, so each regeneration that changes a track changes it.
 -- ModuleScript at ReplicatedStorage.DalbitClub.Show.TrackData. Mirror of studio/club/client/Show/TrackData.luau.
+local DropFallback = require("./DropFallback")
 local ShowNames = require("./ShowNames")
 local ShowTypes = require("./ShowTypes")
 local TrackCodec = require("./TrackCodec")
@@ -935,6 +939,7 @@ end
 local TrackData: {{ [string]: TrackAnalysis }} = {{}}
 
 local function add(analysis: TrackAnalysis)
+	analysis.sections = DropFallback.apply(analysis.sections)
 	table.freeze(analysis.beats)
 	table.freeze(analysis.downbeats)
 	table.freeze(analysis.phrases)

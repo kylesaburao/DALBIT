@@ -4,7 +4,7 @@
 -- its ClubRig* parts in studio/club/client, with its rave hook) and RaveRig (studio/club/client/RaveRig.client.luau, with ClubRave, HaloShow and ClubCues) run frame by frame
 -- against today's ClubRig (the template: ClubRig at BASE without its hook lines), every property and attribute write
 -- logged. The mock's ReplicatedStorage holds the modules ClubRig requires: DalbitClub (ClubNames, ClubRig's parts and
--- the club's) and DalbitShared.BuildNames, as in the place. Run
+-- the club's) and DalbitShared.BuildNames and PlaceNames, as in the place. Run
 -- from the repo root:
 --     sh studio/club/tests/rave.sh
 -- (it passes the sources of Plan, Kit, the ClubRigs, RaveRig and the parts in, as the luau CLI has no file IO).
@@ -24,6 +24,7 @@ local SoundNames = require("../../sound/client/SoundNames")
 local ClubNames = require("../client/ClubNames")
 local RaveNames = require("../client/RaveNames")
 local ClubWarn = require("../client/ClubWarn")
+local InlayTiles = require("../client/InlayTiles")
 local RaveShow = require("../client/RaveShow")
 local RaveHeadCues = require("../client/RaveHeadCues")
 local EclipseManifest = require("../client/EclipseManifest")
@@ -38,13 +39,16 @@ local RoomLights = require("../client/RoomLights")
 local RoomNames = require("../client/Show/RoomNames")
 local ShowNames = require("../client/Show/ShowNames")
 local RoomHaze = require("../client/RoomHaze")
+local RoomBus = require("../client/RoomBus")
 local BuildNames = require("../../build/BuildNames")
+local PlaceNames = require("../../build/PlaceNames")
 local VenueNames = require("../client/VenueNames")
 local VenueRigs = require("../client/VenueRigs")
 local RaveBuses = require("../client/RaveBuses")
 local VenueShow = require("../client/VenueShow")
 local VenueShows = require("../client/VenueShows")
 local VenueStep = require("../client/VenueStep")
+local VenueBeams = require("../client/VenueBeams")
 local ShowTypes = require("../client/Show/ShowTypes")
 local Scope = require("../../services/ReplicatedStorage/DalbitShared/Scope")
 
@@ -1650,11 +1654,18 @@ local function fmt(v): string
 	return tostring(v)
 end
 
+-- a signal: its handlers in connection order; a connection's Disconnect marks its handler off, kept in place so the
+-- handlers' positions hold, and every dispatch (play, the venue test's untagging) skips it, as Roblox's does
 local function signal()
 	local s = { handlers = {} }
 	function s:Connect(fn)
-		table.insert(s.handlers, { fn = fn, writer = writer })
-		return { Disconnect = function() end }
+		local handler = { fn = fn, writer = writer, off = false }
+		table.insert(s.handlers, handler)
+		return {
+			Disconnect = function()
+				handler.off = true
+			end,
+		}
 	end
 	return s
 end
@@ -1997,8 +2008,15 @@ end
 local ROOM_OFF = table.freeze({ Lasers = false, Loop = false })
 local ROOM_ON = table.freeze({ Lasers = true, Loop = true })
 local KIT_TODAY = withShow({ Families = ROOM_OFF })
--- the VIP inlay's tiles in a world with opts.room
+-- the VIP inlay's tiles in a world with opts.room: the Build's tiles 1 to ROOM_TILES, in that child order unless
+-- opts.tiles lists the Build's numbers in child order
 local ROOM_TILES = 3
+-- the Build's VIP tile k's centre (Club.vipDanceFloor's grid: columns outside, rows inside), in world X and Z
+local function tileAt(k: number)
+	local r, s, n = Plan.CLUB_VIP_DANCE, Plan.VIP_DANCE_TILE, Plan.VIP_DANCE_TILES
+	local column, row = (k - 1) // n[2], (k - 1) % n[2]
+	return v3(r[1] + (column + 0.5) * s, 0, -(r[2] + (row + 0.5) * s))
+end
 
 local function world(opts)
 	local w = { handlers = {}, deferred = {}, time = 0 }
@@ -2101,6 +2119,7 @@ local function world(opts)
 		ClubLightsNames = ClubLightsNames,
 		ClubNames = ClubNames,
 		ClubWarn = ClubWarn,
+		InlayTiles = InlayTiles,
 		RaveShow = sceneShow(opts.scene),
 		RaveHeadCues = RaveHeadCues,
 		EclipseManifest = EclipseManifest,
@@ -2112,12 +2131,21 @@ local function world(opts)
 		RoomLights = RoomLights,
 		RaveNames = RaveNames,
 		RoomHaze = RoomHaze,
+		RoomBus = RoomBus,
 		VenueNames = VenueNames,
 		VenueRigs = VenueRigs,
 		RaveBuses = RaveBuses,
 		VenueShow = VenueShow,
 		VenueShows = VenueShows,
 		VenueStep = VenueStep,
+		VenueBeams = VenueBeams,
+		-- the session for a rig with no ClubRig (the stadium's); every rig here carries ClubRig, so RaveRig never
+		-- starts it, and a start fails the test
+		VenueRigSession = {
+			start = function()
+				error("RaveRig started VenueRigSession for a rig carrying ClubRig")
+			end,
+		},
 	} do
 		local ms = new("ModuleScript", name, club)
 		data[ms].module = m
@@ -2143,6 +2171,8 @@ local function world(opts)
 	-- the build's names (ClubRig reads the rig's parts and attributes by BuildNames.Rig)
 	local shared = new("Folder", "DalbitShared", rs)
 	data[new("ModuleScript", "BuildNames", shared)].module = BuildNames
+	-- the place's names (RaveRig finds a venue's Plan module in the shared folder PlaceNames.Shared names)
+	data[new("ModuleScript", "PlaceNames", shared)].module = PlaceNames
 	-- Kit and Plan (RaveRig reads Kit.ClubLife.Show.Heads and .Families; with opts.kit, that Kit in place of the repo's
 	-- with the room's families off)
 	data[new("ModuleScript", "Kit", shared)].module = opts.kit or KIT_TODAY
@@ -2258,8 +2288,15 @@ local function world(opts)
 		leak = new("Part", "DoorLeak", rig, { Transparency = 0.85 })
 		new("SurfaceLight", "Light", leak, { Brightness = 0 })
 		local inlay = new("Model", "VipDance", rig)
-		for _ = 1, ROOM_TILES do
-			new("Part", "DanceTile", inlay, { Transparency = 0.85 })
+		local order = opts.tiles
+		if order == nil then
+			order = {}
+			for k = 1, ROOM_TILES do
+				order[k] = k
+			end
+		end
+		for _, k in order do
+			new("Part", "DanceTile", inlay, { Transparency = 0.85, Position = tileAt(k) })
 		end
 		new("ObjectValue", "VipDance", cs, { Value = inlay })
 	end
@@ -2370,8 +2407,9 @@ local function level(t: number): number
 	return 0.08 + 0.06 * (1 + math.sin(t / 3)) + kick
 end
 
--- plays world w for `seconds` at 60 frames a second from frame `from` (the music's TimePosition with it), the handlers
--- in their connection order (or reversed), then the deferred work; `each(frame)` runs before each frame if given
+-- plays world w for `seconds` at 60 frames a second from frame `from` (the music's TimePosition with it), the connected
+-- handlers in their connection order (or reversed), then the deferred work; `each(frame)` runs before each frame if
+-- given
 local DT = 1 / 60
 local function play(w, from: number, frames: number, reversed: boolean?, each: ((number) -> ())?)
 	for f = from, from + frames - 1 do
@@ -2388,8 +2426,10 @@ local function play(w, from: number, frames: number, reversed: boolean?, each: (
 		local n = #hs
 		for k = 1, n do
 			local h = hs[reversed and n + 1 - k or k]
-			writer = h.writer
-			h.fn(DT)
+			if not h.off then
+				writer = h.writer
+				h.fn(DT)
+			end
 		end
 		local queue = w.deferred
 		w.deferred = {}
@@ -3592,6 +3632,18 @@ test("room vip: the inlay's tiles take the bus's levels through its own FlashMax
 	end
 end)
 
+test("room vip: each tile takes its Build number's level by position, its children shuffled and one missing", function()
+	-- the Build's tiles 3 and 1 as the inlay's children, in that order (tile 2 not streamed in)
+	local levels = { 0.2, 0.5, 0.8 }
+	local steady = valuesOf(busRun(rigSrc, function(bus)
+		bus.vip = levels
+	end, { tiles = { 3, 1 } }), RIG_AT .. "VipDance%.DanceTile%.Transparency$")
+	local f = BUS_ON + 30
+	truthy(steady[f] ~= nil and #steady[f] == 2, "two tiles written at frame " .. f)
+	truthy(steady[f][1] == fmt(DIM * (1 - levels[3])), "child 1 (the Build's tile 3): " .. steady[f][1])
+	truthy(steady[f][2] == fmt(DIM * (1 - levels[1])), "child 2 (the Build's tile 1): " .. steady[f][2])
+end)
+
 test("room haze: the pit, the field, the patches and the mist run at the bus's zones' rates in its role's colour", function()
 	local ROLE = ClubRave.bus.ROLE
 	local PIT, FIELD, MIST = 2, 0.5, 0.25
@@ -4485,7 +4537,9 @@ test("venues: two rigs of two venues run two sessions on two buses; unknown and 
 	truthy(unknown == 1 and dormant == 1, "warnings: unknown " .. unknown .. ", dormant " .. dormant)
 	-- venue B's rig untagged: its session stops and hands back (its bus cleared); ECLIPSE's runs on
 	for _, h in w.tagRemoved.handlers do
-		h.fn(rigB)
+		if not h.off then
+			h.fn(rigB)
+		end
 	end
 	truthy(not busB.active and next(busB.pars) == nil, "venue B's bus after its rig's untagging")
 	play(w, 10 * 60, 60, false, answer)

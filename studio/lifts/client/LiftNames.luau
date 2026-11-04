@@ -137,6 +137,7 @@ LiftNames.Attr = table.freeze({
 LiftNames.Config = table.freeze({
 	Floors = "Floors",
 	Towers = "Towers", -- the tower banks' names (LiftConfig), each with its Tower_<bank> floor list
+	GroundN = "GroundN", -- the street's counter number (LiftRead.counter)
 	LeafTag = "LeafTag",
 	DisplayTag = "DisplayTag",
 	CallTag = "CallTag",
@@ -186,6 +187,7 @@ LiftNames.Config = table.freeze({
 
 local C = LiftNames.Config
 LiftNames.Published = table.freeze({
+	C.GroundN,
 	C.LeafTag,
 	C.DisplayTag,
 	C.CallTag,

@@ -6981,7 +6981,13 @@ Floor          Floor01..06 (60-degree sectors): the slab, top 0 and underside
                Brass). Each stair well head: a brass nosing, a glass guard on
                all but its step-off side, a 계단 STAIRS sign. Inside a joint
                the concourse stops at the seam, the glazing's outer face
-               (r 74.81), where the tower's lobby floor runs on at 0.
+               (r 74.81), where the tower's lobby floor runs on at 0, and
+               it stops at each tower lobby's floor outline (s4's
+               design_lobby, answer 113 item 4), so the lobby's floor is the
+               only floor inside it. A fill's strip lower than
+               Kit.Detail.COPLANAR_SET (where an outline runs nearly along
+               it) is left open, a crack flush to the eye, and counted in
+               the floor's area check.
 Drum           Drum01..06 (answers 15, 57): the glazing line at r 74.6, a bay
                every 3 degrees, 0 to 8.0; 480 pale Stainless fins (four a
                bay, r 74.81 to 75.6) from the lit foot band (a Glow strip
@@ -7072,12 +7078,20 @@ Interfaces     Stadium.interfaces (plan studs): washR, washZ0, washZ1 (s3's
                .047, .048, .073 and .074 (the joints). Openings cut from
                peers: s3's seoul_production.riser_boxes (required: without it
                the section stops with an error), and s5's
-               seoul_below.stadium_heads, used when present on the branch,
-               else provisional values printing PROVISIONAL lines. The
-               towers' side of each joint (face, terrace ends, arch springs)
-               is s4's seoul_towers.joint, used when present, else s4's
-               values (GUST and SKY GATE mirrored by answer 109) in
-               seoul_stadium.py printing PROVISIONAL lines.
+               seoul_below.stadium_heads (required: the wells, the arrival
+               well, the deck's openings and their step-offs; without it no
+               stadium module builds and the checks give one FAIL naming
+               seoul_below.stadium_heads). The towers' side of each joint
+               (face, terrace ends, arch springs) is s4's
+               seoul_towers.joint, used when present, else s4's values
+               (GUST and SKY GATE mirrored by answer 109) in
+               seoul_stadium.py printing PROVISIONAL lines. Each tower's
+               lobby floor outline is s4's
+               seoul_towers_lobby_design_plan.design_lobby(ctx, name) per
+               tower name, used when present (the slab is cut under it);
+               while that module is not here the seam alone stops the slab,
+               printing a PROVISIONAL line, and the module here without
+               design_lobby raises.
 Checks         seoul_plan.py prints: every s2 archive id built or omitted, the
                part budgets, no coplanar overlap, no interpenetration, the
                lanes round the well heads, the deck's openings inside r 7.0;
@@ -7088,7 +7102,10 @@ Checks         seoul_plan.py prints: every s2 archive id built or omitted, the
                and on each of its exits' axes into the lobby, and no part but
                the jambs below the ring's top in the tower's ring outline
                (base and foot ring) or its crescent (s4's lobby between the
-               seam and its face); a walkability line per stair or lift head
+               seam and its face), and no slab row at the lobby floor's z
+               overlapping its outline by more than Kit.Detail.COPLANAR_TOL
+               squared (no result while s4's lobby module is not here); a
+               walkability line per stair or lift head
                (the concourse wells, the arrival well, the deck's lift and
                spiral stair; one head where the two touch) with its least
                clearance: nothing standing from the floor to the door height
@@ -7107,19 +7124,22 @@ The eight production compounds with their 25 m pylons, the overhead rig and
 every show fixture as data, one for one from the archive. The contract is
 docs/detail-notes/seoul/production.md.
 Files          studio/context/seoul_production.py (section, checks, client,
-               riser_boxes for s2's slab, sector_of) with
+               riser_boxes for s2's slab, rig_envelopes for s4,
+               spine_lines for the roof, sector_of) with
                seoul_production_checks, _client, _rows (the write order),
-               _compounds (ladder_rows, shared with s5's riser well), _rig,
-               _fixtures and _strips (.py). Generated: SeoulPlanProduction
+               _compounds (ladder_rows, shared with s5's riser well),
+               _rigtable (the Rig table), _rig, _spines, _fixtures and
+               _strips (.py). Generated: SeoulPlanProduction
                (pages SeoulPlanProduction1 and 2) and DalbitShared/
                SeoulShowPlan. Constructors: SeoulProduction.luau and its
                music zone SeoulProductionSound.luau. Tests in
                studio/context/tests/: seoul_production_plan.py,
-               seoul_production_<compounds, fixtures, rig, strips>_test.py,
+               seoul_production_<compounds, fixtures, rig, spines,
+               strips>_test.py,
                seoul_production.luau, seoul_production_real.luau,
                seoul_production_sound.luau; and
                studio/club/tests/show/seoul_manifest.luau.
-Tree           Workspace.DalbitSeoul.Production, 9,986 parts:
+Tree           Workspace.DalbitSeoul.Production, 10,717 parts:
                  Compound01..08  Atomic: Ground (pad, plinth, riser hatch),
                                  Fence, Cabinets, Pylon, Ladder, Gate
                  Frame           Atomic Footings, Columns, Beams, Trusses,
@@ -7131,6 +7151,23 @@ Tree           Workspace.DalbitSeoul.Production, 9,986 parts:
                                  (Head001, Wash001, LedStrip001)
                  Sensors         a model per rig_sensor (12) and
                                  perimeter_monitor (24), tagged SeoulNonShow
+Rig            Six portal megacolumns founded at grade. SKY GATE's two
+               (003, 004) carry its collecting beam 002 on head blocks up
+               to the beam's top flange; NEEDLE's and GUST's beams are gone
+               (answer 137). NEEDLE's and SKY GATE's columns and SKY GATE's
+               beam stand exposed in front of the towers' glass (EXPOSED,
+               answers 117, 118; rig_envelopes marks them Exposed). The
+               three radial trusses are the roof's spines: each ends at its
+               seat, a bronze shoe on a tower's drum-side face, SKY GATE's
+               on exposed beam 002 (the roof's spring; PROVISIONAL until
+               the roof: the beam's face, the design tower's outline, else
+               the truss's own end), re-panelled to it with
+               every archive member kept. Nine bronze hangers hang the
+               three rings from the spines at the archive's heights (the
+               production ring plumb from the trusses' inner ends, the
+               inner rings raking from them under level trusses). The PA
+               hangs stay where they are. Contract: production.md
+               "Spines".
 Players        Each compound's gate is a working swing gate any player opens
                (the house's Walls.swing, sound Flush). Each pylon's ladder is
                climbable (a part per rung, 57 rungs, no TrussPart) to two
