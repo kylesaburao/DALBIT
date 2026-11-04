@@ -201,7 +201,7 @@ stands at the street below any glass, and SKY GATE's beam) carries `Exposed`, th
 no other envelope has the field. The column envelope reaches its built top's cap plate. `EXPOSED`, `DROPPED_BEAMS`
 and the tower keys are `seoul_production_rigtable.py`'s.
 
-### Spines (answers 120, 123, 127, 131, 137, 139)
+### Spines (answers 120, 123, 127, 131, 137, 139, 142)
 
 The roof closes over the stage and carries the rings: the three radial trusses are the roof's three main spines, each
 ending at a bronze shoe on a tower's drum-side face at about z 120, so nothing of the rig enters a tower; the rings stay
@@ -213,11 +213,14 @@ logic is `seoul_production_spines.py` (its suite `tests/seoul_production_spines_
   `W` and `H` the section. For the roof to clad. The roof's functions this reads must not call `spine_lines`,
   `rig_envelopes` or the section, which read them.
 - The seat, in order: the roof's spring (`seoul_roof.roof_springs(ctx)`, the springs whose role is
-  `seoul_roof.ROLE_SPINE`, each truss taking the spring nearest its axis; Source `roof`); else, PROVISIONAL, where the truss's section (its
-  envelope's half width each side of its axis, at its underside, mid height and top) first meets a design tower's
-  outline (`seoul_towers_roof_seat.face_band(ctx, tower, z0, z1)[FB_OUTLINE_AT](z)`, b3's; Source `outline`; a truss
-  that meets none within its outer face keeps its own end); else, PROVISIONAL, the truss's own outer face (Source
-  `end`). The checks print the source on one line.
+  `seoul_roof.ROLE_SPINE`, each truss taking the spring nearest its axis; Source `roof`). Until the roof is here, per
+  truss, PROVISIONAL: where the truss's section (its envelope's half width each side of its axis) first meets the
+  drum-facing face of a kept collecting beam whose z band holds the truss's mid height (Source `beam`: answer 142,
+  SKY GATE's spine ends on exposed beam 002, where b3's bronze shoe sits on the beam, not on the glass); else where it
+  first meets a design tower's outline at its underside, mid height and top
+  (`seoul_towers_roof_seat.face_band(ctx, tower, z0, z1)[FB_OUTLINE_AT](z)`, b3's; Source `outline`: NEEDLE's on its
+  recessed face between the exposed columns, GUST's on its face); else the truss's own outer face (Source `end`). The
+  checks print the sources on one line.
 - The trim re-panels each truss along its plan axis so its outer face (its envelope's: the end vertical's half width
   past the chords) lies on the seat: every member's distance out from the inner end is scaled, its offset and z kept,
   every archive id and the counts kept. The inner end, where the production ring hangs, doesn't move.
@@ -235,7 +238,8 @@ logic is `seoul_production_spines.py` (its suite `tests/seoul_production_spines_
   three keep the archive primary hangers' ids and reproduce them exactly under today's level trusses; the others are
   `house.rigging.ring_hanger.NNN`. The 36 cross members between the secondary and production rings stay.
 - Checks: the seats' source; every truss's outer face at its seat within `SEAT_TOL` (or every curve starting at its
-  seat); no beam or truss envelope inside a design tower's outline but the exposed members' (the columns, their feet
+  seat); no beam or truss envelope inside a design tower's outline but the exposed members' and the trusses seated on an
+  exposed beam (the columns, their feet
   and footings are the towers' to host by answer 90 or exposed; a passing PROVISIONAL note while the roof seat's
   outline isn't here); the rings at the archive's heights; every hanger's top on a spine's `Hang` and its foot in its
   ring's band; every ring hung from every spine.

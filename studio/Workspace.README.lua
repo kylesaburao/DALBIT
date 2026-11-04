@@ -6831,9 +6831,10 @@ Rig            Six portal megacolumns founded at grade. SKY GATE's two
                beam stand exposed in front of the towers' glass (EXPOSED,
                answers 117, 118; rig_envelopes marks them Exposed). The
                three radial trusses are the roof's spines: each ends at its
-               seat, a bronze shoe on a tower's drum-side face (the roof's
-               spring; PROVISIONAL until the roof: the design tower's
-               outline, else the truss's own end), re-panelled to it with
+               seat, a bronze shoe on a tower's drum-side face, SKY GATE's
+               on exposed beam 002 (the roof's spring; PROVISIONAL until
+               the roof: the beam's face, the design tower's outline, else
+               the truss's own end), re-panelled to it with
                every archive member kept. Nine bronze hangers hang the
                three rings from the spines at the archive's heights (the
                production ring plumb from the trusses' inner ends, the

@@ -27,6 +27,7 @@ API
     collar_reach(ring) -> how far a ring's joint collar reaches along a band piece from the piece's corner (the part a
         strip on the band's face stops short of).
     truss_envelope(n, truss) -> the envelope of a truss row, numbered n (envelopes' radial_truss box).
+    beam_envelope(row) -> the envelope of a collecting beam row (envelopes' collecting_beam box).
     envelopes(rig) -> [{Id, Role, C, S, Yaw}]: the clearance boxes round the footings, columns, column feet,
         collecting beams and radial trusses (the towers keep out of them; seoul_production.rig_envelopes), each
         enclosing every part rows() writes for its member.
@@ -588,6 +589,13 @@ def truss_envelope(n, truss):
     return _box_around(TRUSS_ENVELOPE_ID % n, ENVELOPE_TRUSS, points, yaw)
 
 
+def beam_envelope(row):
+    """A collecting beam row's envelope: the beam grown by its flanges (envelopes' collecting_beam box)."""
+    bid, a, b, w, h = _beam(row)
+    yaw = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+    return _box_around(bid, ENVELOPE_BEAM, _member_corners(a, b, w + 2 * FLANGE_OUT, h + FLANGE_T), yaw)
+
+
 def envelopes(rig):
     """envelopes(rig) -> [{Id, Role, C, S, Yaw}]: the rig's clearance boxes from its Rig table (plan studs, z above the
     street, S in the box's own axes with x along Yaw): each footing as built (ENVELOPE_FOOTING); each column grown by
@@ -603,9 +611,7 @@ def envelopes(rig):
     for row in rig[RIG_COLUMNS]:
         out += _column_envelopes(*_column(row))
     for row in rig[RIG_BEAMS]:
-        bid, a, b, w, h = _beam(row)
-        yaw = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
-        out.append(_box_around(bid, ENVELOPE_BEAM, _member_corners(a, b, w + 2 * FLANGE_OUT, h + FLANGE_T), yaw))
+        out.append(beam_envelope(row))
     for n, truss in enumerate(rig[RIG_TRUSSES], 1):
         out.append(truss_envelope(n, truss))
     return out

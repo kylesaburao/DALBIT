@@ -240,10 +240,27 @@ def _box_corners(e):
 CLEAR_ROLES = (rig.ENVELOPE_BEAM, rig.ENVELOPE_TRUSS)
 
 
+def _seated_on_exposed(ctx, boxes):
+    """The truss envelopes' ids whose spine's seat lies on an exposed beam's envelope (answer 142: SKY GATE's spine
+    ends on beam 002's drum-facing face), which stand in front of the stepped glass with it."""
+    exposed = [SPN["box_polygon"](e) for e in boxes if e["Role"] == rig.ENVELOPE_BEAM and EXPOSED_KEY in e]
+    out = set()
+    for n, spine in enumerate(RT["spine_lines"](ctx), 1):
+        seat = spine[SPN["SPINE_SEAT"]]
+        for poly in exposed:
+            ring = [(x, y, seat[2]) for x, y in poly + poly[:1]]
+            if SPN["on_line"](seat, ring) <= SEAT_TOL:
+                out.add(rig.TRUSS_ENVELOPE_ID % n)
+    return out
+
+
 def _check_outside(ctx):
     """Nothing of the rig's beams and trusses inside a design tower's outline at its height, but the exposed members
-    (EXPOSED); PROVISIONAL (a passing note) while the towers' roof seat isn't here to give the outline."""
-    boxes = [e for e in RT["envelopes"](ctx) if e["Role"] in CLEAR_ROLES and EXPOSED_KEY not in e]
+    (EXPOSED) and the trusses seated on them; PROVISIONAL (a passing note) while the towers' roof seat isn't here to
+    give the outline."""
+    every = RT["envelopes"](ctx)
+    engaged = _seated_on_exposed(ctx, every)
+    boxes = [e for e in every if e["Role"] in CLEAR_ROLES and EXPOSED_KEY not in e and e["Id"] not in engaged]
     points = [p for e in boxes for p in _box_corners(e)]
     if len(points) == 0:
         return [(True, "spines: no beam or truss envelope to keep out of the towers")]
@@ -253,8 +270,9 @@ def _check_outside(ctx):
                  "aren't checked against the towers" % SPN["SEAT_STEM"])]
     inside = [e["Id"] for e in boxes if any(SPN["inside"](p[:2], poly) for p in _box_corners(e)
                                             for poly in outline_at(p[2]))]
-    return [(not inside, "spines: no beam or truss of the rig inside a tower's outline but the exposed members (%d "
-             "envelopes)%s" % (len(boxes), ": inside " + ", ".join(sorted(set(inside))) if inside else ""))]
+    return [(not inside, "spines: no beam or truss of the rig inside a tower's outline but the exposed members and "
+             "the %d trusses seated on them (%d envelopes)%s" % (len(engaged), len(boxes), ": inside "
+                                                                 + ", ".join(sorted(set(inside))) if inside else ""))]
 
 
 def _check_hangers(prod, spines):
