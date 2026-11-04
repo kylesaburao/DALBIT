@@ -156,6 +156,14 @@ never run code from inside it.
     command-bar look-round steps for b1-41-cand 839634a7). The 8-item candidate Play passed in TestPlace, so the ClubRig
     MOONLIGHT build turn and the merge of the whole set go ahead without a user look.
 
+27. **Finish item 20's ClubRig families and switch Haze and Blasts on, with no Play check** (the phase review's
+    findings 1 and 2, explained by the main director; the user, 2026-11-03: "Finish on Six club features still run on the
+    old code, and Haze and Blasts are switched off. Don't bother on play check just do"). The strobes, wash, LED walls,
+    north glass lines, door leak and VIP inlay get their runtime writer from the venue session (RaveBuses' strobe, wash,
+    led and vip fields, following each scene's catalogue row at once, answer 16), each family behind its own switch in
+    Kit.ClubLife.Show.Families; Haze and Blasts turn on there, and the Kit comments state the true reasons. No Play run:
+    offline suites and the gate only, then main (live in MOONLIGHT through Rojo); the user saves.
+
 ## Decided by the director from answer 7 (2026-11-02)
 
 - **Fast swings near a head's nadir:** option A. The core emits today's scan spread unchanged

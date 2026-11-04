@@ -4,11 +4,50 @@ The director's live state, so a new or compacted director session can carry
 on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
 
-**Last updated:** 2026-11-03, brief 41 session, before the second compaction.
+**Last updated:** 2026-11-03, stadium session, before compaction (see its live state). Earlier: brief 41 session, closed up: all agents stopped, every Rojo serve and the auto-pull shut down (the user). Next session: start the serves and builders afresh per docs/ops/rojo.md (TestPlace to TestPlace8, ports 34874 to 34880, MOONLIGHT 34872).
 
 ## Next session's scope
 
 None set. Ask the user.
+
+## Live state (2026-11-03, stadium session, before compaction): read this first
+
+- **Scope:** brief 42 (Seoul 2100 stadium, `docs/prompts/42-seoul-2100.md`, answers to 145) to ONE MOONLIGHT delivery
+  with the roof (answer 141: no look rounds or capture approvals); brief 41 answer 27 (club item 20 + Haze/Blasts, no Play).
+  Post-delivery bug logged below (duplicated underground door signs; a Sonnet fix joins only if green in time).
+- **Rojo (all connected; auto-pull rewrites BuildVersion.txt):** 34872 MOONLIGHT main; 34874 TestPlace b85a6588 (unused
+  now); 34873 TestPlace2 0245cedc (unused); 34875 TestPlace3 58ec4dce (unused); 34876 TestPlace4 da213637 (unused);
+  34877 TestPlace5 d9a21768 (b5's trial place). Moves only by the four checks. Serves started from the session
+  scratchpad (logs `rojo-<port>.log`, auto-pull `autopull.sh`): gone after this session.
+- **Builders (message by id; peers know each other):**
+  - b1 `af640a058bb8a04fc` (TestPlace): stadium shell + production + the ROOF (critical path). ~400k tokens. Running:
+    roof integration + crease fix, oak deck, and four roof-vs-towers fixes (the face_band/rig_envelopes data cycle,
+    SKY GATE's spine point SHOE_DEPTH out on beam 002 and clear of the recess soffit, edges on outline_at/edges_at, the
+    envelopes vs GUST shoes and spine.023). Then roof + b1-dryroof 360d3dd8 + slab 3fa42952 to b5.
+  - b2 `a08e3230a22fee3b0` (new, replaced at 400k): below the street (s5). Done (s5-int, s5-walk, s5-112 bffef6a1, all
+    in the train). Running: one Sonnet implementer, seoul-s5-signs (duplicate door signs), sha to b5 if green in time.
+  - b4 `ab3cbf600c30c0c31` (TestPlace4): towers, interiors and the towers' final fold (b3 retired at 427k, its file
+    s4.md f6446483). Running: s4-towers fold (terracedoor, terrace aba6c9bd, s4-fold2 16713e9a, origin/seoul) one run
+    then to b5; s4-recessfix (SKY GATE's recess soffit raised for the roof); the RAFT_HOSTS fix (12 rig vs raft FAILs).
+  - b5 `aaab05d02d19c1e51` (new, replaced at 400k; TestPlace5): plan core, site, the `seoul` merge train, the trial,
+    the delivery turn. `seoul` 4e6f2ce6; train seoul-train-below afb61c9e (Below, heads2, rig, b6 drop/render/crowd/
+    switch-on, s5-walk, s5-112, walkcut, cutskip, b3-42). TestPlace5 shake-out build on d9a21768 clean (265,880 parts,
+    locks 0/0). Running: seoul-s1-nehead (NE head + 195 plate-cut points). Turn prep in
+    docs/detail-notes/seoul/s1-handover/ (expected diff, budget ~360-380k of 500k with the 48-50k roof, RUNBOOK).
+  - b6 `afcd3b571b1853acc` (no place): club. Item 20 candidate b6-20i 93ede79c: one rave.sh run (running), then it
+    fast-forwards main (live in MOONLIGHT via Rojo) and sends me the sha: tell the user to save, update ROADMAP 6f row
+    (b6's wording: every ECLIPSE room family runs through the show core behind its own Kit switch, all on). Then it
+    merges main into the train and resolves the club conflicts for b5.
+- **Delivery sequence:** towers (b4) + roof/dryroof/slab (b1) + nehead (b5) + signs if in time + b6's main merge into
+  the train → b5: regenerate, --check, full suite + gate, rave.sh alone, ONCE → I move TestPlace5 to the train sha →
+  whole-project build + ONE combined functional playtest (lifts below, lobbies, sky seats, rain under the roof, stage
+  gates, stadium show, b3-42 CROWD/teleport rows) → b5's release request → I release → b5's moonlight-writer turn →
+  the user saves → close-out (area files, this file).
+- **Rules set this session (in BUILDER.md / memory):** merge train owned by b5 (heavy runs item 7); long runs as
+  run_in_background jobs, not under a 30-min Monitor; delivery mode (helpers only on critical path, one combined trial,
+  reports five lines only when the director must act, area files at close-out, check once at the end, rave.sh only on
+  the final train); no look rounds; 400k replacement only when real work remains (b3's leftover went to b4 instead).
+  I can't kill other agents' processes (permission check); ask the owner to TaskStop.
 
 ## Live state (2026-11-03, brief 41 session, before the second compaction): read this first
 
@@ -22,6 +61,9 @@ None set. Ask the user.
   lock limit 2x" = the luau checker pool, 32 slots here).
 - **FALL_Z (b3's 49d853f6, -2085)** rides the ClubRig turn via b1-41-full: the writer runs Build5o.settings and reads back FallenPartsDestroyHeight (director's call 2026-11-03; a revert would make b3-42 re-add it).
 - **Brief 41 LANDED (2026-11-03):** the look round approved (answer 26); b1-41-full 53a9b038 merged to main at b954bcd0; ClubRig MOONLIGHT turn done by b2's writer (trial diff empty, rows = building.sums, Rig ShowVenue/ShowRig checked, FALL_Z -2085 read back, locks and joints PASS, backup deleted). Saved by the user. Open: b1's direct rave.sh on full (running when merged); the phase review (reviewer, docs/reviews/41-show-control-review.md); 73 spent brief 41 worktrees removed with the user's yes (b1-41-full and -cand stay until rave.sh ends); trackkeys.luau NOT deleted: studio/club/tests/show/trackcues.luau:15 still requires it, so it isn't retired.
+- **Brief 41 leftovers for next session (review 453ca47b):** (1) High: item 20's strobe/wash/LED/glass/door/VIP bus fields have no runtime writer, so those six run today's code; ask the user whether that half is still owed. (2) Medium: Kit.Show.Families Haze=false, Blasts=false; the feeds now exist, so the next step is switching them on with one Play, the user's call; fix the stale Kit comments. (3) Lows: stadium warnings in MOONLIGHT (VenueStage Names, PlacedZones, setList Hanmadang, empty STADIUM music row) until Seoul lands; blasts/shake bound to ECLIPSE; Show.Shadow and RaveRig's untagged-rig scan are dead paths; forced ShowScene drops head onsets from the room flash plan. (4) rave.sh is unverified on b954bcd0: it timed out under contention, and b1's direct run on b1-41-full was stopped at the close-up (the user). Run `sh studio/club/tests/rave.sh` alone first thing next session.
+- **Next session: the director absorbs brief 42 (the user, 2026-11-03: "absorb", no new d2; "Next session" to taking it over now).** Start builders for d2's five areas from docs/builders/s1.md-s5.md and follow docs/D2-HANDOFF.md's next steps (s4 towers v2 trial 3 to TestPlace3 with the capture set; s3's answer 111 re-trial to TestPlace4).
+- **d2 closed up (2026-11-03, the user's ask):** no more moves; its places stay at TestPlace2 0245cedc, TestPlace3 ffcb5ace, TestPlace4 32861523, TestPlace5 81f6bd4a, TestPlace6 5a91395b, TestPlace7 cb12280e, TestPlace8 cabe4e5c. Brief 42 runs to answer 111 (d897483c); the next director picks up from docs/D2-HANDOFF.md and the s1-s5 area files. b3-42-tp2 9ba186e4 (the -0 fix) is the next TestPlace2 base.
 - **Merge rule:** nothing else from brief 41 merges before the user's look-round yes; b1 lands the whole set through
   its integration branch, including b4-42-venue, b3-42-reg and d2's seoul-s3-kit, seoul-s3-mf/-manifest and
   seoul-s3-looks (the hanmadang entry must land with Kit.ShowVenues). b3-42 (lifts, sound zone, CityLights, STAFF
@@ -99,6 +141,14 @@ None set. Ask the user.
   descendant of its commit), Play, then merge.
 
 ## Open items for the next session (candidates; ask the user)
+
+- **Bug logged 2026-11-03 (the user), after the Seoul delivery, not in its scope:** "underground door signs are
+  duplicated with one copy sitting in front of the sign that should be there." Below the stadium (brief 42's technical
+  levels, `studio/context/seoul_below*.py`, s5's area), each door's sign plate has a second copy standing in front of the
+  correct one. Likely two writers of the same plate (the room's ROOM_SIGNS plate and the corridor's wayfinding or
+  opening `sign`), not yet investigated. Seen by the user in TestPlace5's build of seoul-train-below d9a21768.
+  Then (the user): "Get a sonnet subagent to try and fix it. If it fixes it in time, it joins the current delivery."
+  b2's Sonnet implementer fixes it; b5 folds it only if it's green before the train's final run.
 
 - **Bug logged 2026-11-02 (the user), unassigned (brief 40's held items are b1's area):** held items such as the
   soju bottle float away from the user's own avatar's hand (screenshot: the bottle hangs in the air off the hand).
