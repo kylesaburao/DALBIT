@@ -31,12 +31,13 @@ neighbours, where the roof edge stands off the glass)
     shell_cut(poly, i, rect, margins) -> plan polygon: a convex plan rectangle's part in edge i's facade shell (SLAB_OUT
         outside the edge to the glass's inner face DEEP, along the edge grown by margins (m0, m1) at its ends)
     nearest(line, p) -> (i, u): the edge and fraction of a closed line's point nearest plan point p, u clamped
-    slot_lines(lines, n, edge, on=None) -> {i: [(u, z), ...]}: a roof edge [(x, y, z), ...] on the glass line per edge,
-        by rising u (lines.at(z, depth) the closed line at z, lines.chord(i, z) its edge's length, n its edge count),
-        the edge's z shared out by plan length between its points (a point at each corner passed, the shorter way
-        round); a pair of consecutive points is laid only when on(point) holds for both (every pair without on), and
-        where a pair left out lies between laid ones on an edge the line breaks there (a SLOT_GAP point: one line an
-        edge, in pieces); pieces at least MERGE long only, on edges keep(i) holds (every edge without keep)
+    slot_lines(lines, n, edge, on=None, keep=None, laid=None) -> {i: [(u, z), ...]}: a roof edge [(x, y, z), ...] on
+        the glass line per edge, by rising u (lines.at(z, depth) the closed line at z, lines.chord(i, z) its edge's
+        length, n its edge count), the edge's z shared out by plan length between its points (a point at each corner
+        passed, the shorter way round); a pair of consecutive points is laid only when on(point) holds for both
+        (every pair without on) and laid(a, b) holds for the pair (every pair without laid), and where a pair left out
+        lies between laid ones on an edge the line breaks there (a SLOT_GAP point: one line an edge, in pieces);
+        pieces at least MERGE long only, on edges keep(i) holds (every edge without keep)
 """
 import math
 import sys
@@ -305,14 +306,14 @@ def _walk(lines, n, a, b):
     return [(k, u, za + (zb - za) * (s / total if total > 0 else 0.0)) for (k, u), s in zip(pts, lens)]
 
 
-def slot_lines(lines, n, edge, on=None, keep=None):
+def slot_lines(lines, n, edge, on=None, keep=None, laid=None):
     placed = []
     for x, y, z in edge:
         k, u = nearest(lines.at(z, GLASS_IN), (x, y))
         placed.append((k, u, z))
     out, dropped = {}, []
     for (pa, a), (pb, b) in zip(zip(edge, placed), zip(edge[1:], placed[1:])):
-        if on is not None and not (on(pa) and on(pb)):
+        if (on is not None and not (on(pa) and on(pb))) or (laid is not None and not laid(pa, pb)):
             dropped.append((a, b))
             continue
         for k, u, z in _walk(lines, n, a, b):

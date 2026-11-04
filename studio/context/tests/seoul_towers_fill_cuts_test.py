@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """The roof seat's slot line where the roof edge leaves the glass inside one edge
-(studio/context/seoul_towers_fill_cuts.py): on a square stand-in outline, a roof edge along edge 0 whose middle points stand off the glass (as where it bows round
-a rig member) gives one line on edge 0 broken there by a SLOT_GAP point into two pieces; slot_at is None in the break
-and the slot's z on either piece; cells hold no SLOT cell in the break and SLOT cells on both pieces; slot_spans skip
-the break; a piece shorter than MERGE is dropped; an edge wholly on the glass gives one unbroken line. Run from the
+(studio/context/seoul_towers_fill_cuts.py): on a square stand-in outline, a roof edge along edge 0 whose middle points
+stand off the glass (as where it bows round a rig member) gives one line on edge 0 broken there by a SLOT_GAP point
+into two pieces; slot_at is None in the break and the slot's z on either piece; cells hold no SLOT cell in the break
+and SLOT cells on both pieces; slot_spans skip the break; a piece shorter than MERGE is dropped; a pair laid refuses
+(laid: where a spine passes) breaks the line the same way; an edge wholly on the glass gives one unbroken line. Run from the
 repo root:
     python3 studio/context/tests/seoul_towers_fill_cuts_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -21,6 +22,7 @@ Z = 120.0             # the roof edge's height
 STEP = 5.0            # the roof edge's points this far apart along edge 0
 OFF = (40.0, 60.0)    # the roof edge's points strictly between these x stand off the glass
 SHORT = (40.0, 98.0)  # a break leaving a piece under MERGE long at edge 0's end
+SPINE_X = 52.5        # a spine passes between the roof edge's points either side of this x
 FAILS = []
 
 
@@ -74,6 +76,10 @@ def main():
     short = FC.slot_lines(lines, 4, edge, on=off_glass(SHORT)).get(0, [])
     report(short != [] and all(z is not FC.SLOT_GAP for _, z in short),
            f"a piece under MERGE ({FC.MERGE}) at the edge's end is dropped: one unbroken line ({len(short)} points)")
+    spine = FC.slot_lines(lines, 4, edge, laid=lambda a, b: not (a[0] < SPINE_X < b[0])).get(0, [])
+    u_spine = (SPINE_X - FC.GLASS_IN) / chord
+    report(sum(1 for _, z in spine if z is FC.SLOT_GAP) == 1 and FC.slot_at(spine, u_spine) is None,
+           f"laid: a pair refused (a spine passing) breaks the line there ({len(spine)} points)")
     whole = FC.slot_lines(lines, 4, edge).get(0, [])
     report(len(whole) >= 2 and all(z is not FC.SLOT_GAP for _, z in whole), "without on: one unbroken line on edge 0")
     print("ALL PASS" if not FAILS else f"{len(FAILS)} FAILED")

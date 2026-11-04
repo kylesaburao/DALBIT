@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """The roof seat's checks (brief 42, s4; answers 127 and 142), for seoul_towers_roof_seat.checks: every spring has its
 shoe in the rows; no shoe meets another Towers row or the facade rule's parts outside every window; each shoe seats on
-an exposed rig member's face (its back on the face, answer 142) or in the facade (its front on face_band's stepped
-outline); every roof envelope clears every Towers row and the rule's facade (touching a face is allowed: that is where
-a member lands on its shoe); where the roof's edge stands SLOT_W off the (stepped) outline, the slot's lit glass
-follows it within SLOT_TOL, in the recess fill's cuts or the seat's own windows. Pure Python on ctx and the section's
-tables.
+an exposed rig member's face (its back on the face, answer 142) or in the facade (its spring on or outside
+face_band's stepped outline, its back inside it); every roof envelope clears every Towers row and the rule's
+facade (touching a face is allowed: that is where a member lands on its shoe); where the roof's edge stands SLOT_W
+off the (stepped) outline through the roof's band below it (seoul_towers_roof_seat.slot_gap) and no spine passes, the
+slot's lit glass follows it within SLOT_TOL, in the recess fill's cuts or the seat's own windows. Pure Python on ctx
+and the section's tables.
 
 API
     corners_of(box) -> 8 plan corners of an upright box {ENV_C, ENV_S, ENV_YAW}, in seoul_rows.corners' box order
@@ -28,6 +29,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_facade_recess as RC  # noqa: E402
+import seoul_towers_facade_recess_geom as G  # noqa: E402
 import seoul_towers_fill_cuts as FC  # noqa: E402
 import seoul_towers_roof_fill as RF  # noqa: E402
 import seoul_towers_roof_seat as RS  # noqa: E402
@@ -168,25 +170,39 @@ def seat_of(shoe, faces):
     return None
 
 
+def _in_facade(shoe, spring, outline):
+    """(seated, off): a shoe off any member seats in the facade when its spring stands on or outside the outline (off
+    studs out: an edge beam's end a slot off it, a spine's end plate set back to stay on an oblique face) and its back
+    face reaches inside it (seoul_towers_roof_seat.spring_proud deepens it by the spring's offset)."""
+    px, py, _ = spring[RS.SP_POINT]
+    yaw = math.radians(shoe[RS.ENV_YAW])
+    half = shoe[RS.ENV_S][0] / 2
+    back = (shoe[RS.ENV_C][0] - math.cos(yaw) * half, shoe[RS.ENV_C][1] - math.sin(yaw) * half)
+    off = plan_dist(outline, (px, py)) * (-1 if G.inside((px, py), outline) else 1)
+    return off >= -FIT_TOL * 10 and G.inside(back, outline), off
+
+
 def check_seats(ctx, plans):
-    """Each shoe seats on a member face (its back on the face) or in the facade (its front on the outline at
-    face_band's stepped outline)."""
+    """Each shoe seats on a member face (its back on the face) or in the facade (_in_facade, on face_band's stepped
+    outline)."""
     out = []
     for p in plans:
         t = p[RS.P_TOWER]
         fb = RS.face_band(ctx, t["key"], ST.LOBBY_TOP, t["top"])
-        seats, loose = {}, []
+        seats, loose, offs = {}, [], {}
         for shoe, spring in p[RS.P_SHOES]:
             face = seat_of(shoe, fb[RS.FB_MEMBER_FACES])
-            px, py, pz = spring[RS.SP_POINT]
+            seated, off = _in_facade(shoe, spring, fb[RS.FB_OUTLINE_AT](spring[RS.SP_POINT][2]))
             if face is not None:
                 seats[spring[RS.SP_ROLE]] = face[RS.MF_ID]
-            elif plan_dist(fb[RS.FB_OUTLINE_AT](pz), (px, py)) > FIT_TOL * 10:
+            elif not seated:
                 loose.append(spring[RS.SP_ROLE])
             else:
                 seats[spring[RS.SP_ROLE]] = "facade"
-        out.append((not loose, f"{t['key']} shoes seat on {seats}; {loose} on neither a member's face nor the "
-                               f"(stepped) outline"))
+                offs[spring[RS.SP_ROLE]] = round(off, 3)
+        out.append((not loose, f"{t['key']} shoes seat on {seats} (springs off the outline by {offs}, each shoe "
+                               f"reaching back inside it); {loose} on neither a member's face nor the (stepped) "
+                               f"facade"))
     return out
 
 
@@ -289,18 +305,23 @@ def _layers(p):
 
 def check_slot(ctx, roof, plans):
     out = []
+    spines = RS.spine_boxes(ctx, roof)
     for p in plans:
         tower = p[RS.P_TOWER]
         layers = _layers(p)
+        reach = RS.band_reach(p[RS.P_SHOES])
         edge = list(roof.roof_edge(ctx, tower["key"]))
-        worst, lost, shod, front, cut = 0.0, 0, 0, 0, 0
+        worst, lost, shod, front, cut, spined = 0.0, 0, 0, 0, 0, 0
         for a, b in zip(edge, edge[1:]):
-            if not (RS.on_glass(_layer(layers, a[2])[0], a) and RS.on_glass(_layer(layers, b[2])[0], b)):
+            if not (RS.on_glass(_layer(layers, a[2])[0], a, reach) and RS.on_glass(_layer(layers, b[2])[0], b, reach)):
                 front += 1
+                continue
+            if not RS.slot_clear(a, b, spines):
+                spined += 1
                 continue
             for q in _samples([a, b]):
                 lines, cells = _layer(layers, q[2])
-                if abs(plan_dist(lines.at(q[2], 0.0), q) - RS.SLOT_W) > SLOT_TOL:
+                if abs(RS.slot_gap(lines, q, reach) - RS.SLOT_W) > SLOT_TOL:
                     cut += 1     # the edge's straight run between its points cuts a corner of the outline here
                     continue
                 i, u = RS.nearest(lines.at(q[2], RF.GLASS_IN), q)
@@ -313,15 +334,16 @@ def check_slot(ctx, roof, plans):
                     lost += 1
                     continue
                 worst = max(worst, abs(e - q[2]))
-        gaps = [plan_dist(_layer(layers, q[2])[0].at(q[2], 0.0), q) for q in edge
-                if RS.on_glass(_layer(layers, q[2])[0], q)]
+        gaps = [RS.slot_gap(_layer(layers, q[2])[0], q, reach) for q in edge
+                if RS.on_glass(_layer(layers, q[2])[0], q, reach)]
         off = max(abs(g - RS.SLOT_W) for g in gaps) if gaps else 0.0
         out.append((lost == 0 and worst <= SLOT_TOL and off <= SLOT_TOL,
                     f"{tower['key']} slot: lit glass under every roof edge sample on the glass ({lost} without, "
                     f"{shod} at a shoe, {cut} where its straight runs cut a corner off SLOT_W; {front} edge spans in "
-                    f"front of a rig member, no slot), its line at most "
+                    f"front of a rig member and {spined} where a spine passes, no slot), its line at most "
                     f"{worst:.3f} off the edge's (SLOT_TOL {SLOT_TOL}); the edge's points on the glass {off:.3f} off "
-                    f"SLOT_W {RS.SLOT_W} from the (stepped) outline"))
+                    f"SLOT_W {RS.SLOT_W} from the (stepped) outline, the least over the roof's band {reach:.2f} below "
+                    f"the edge"))
     return out
 
 
