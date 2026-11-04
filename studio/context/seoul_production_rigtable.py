@@ -12,11 +12,14 @@ API
     spines(ctx) -> (sources, [spine], [truss])   the seats' distinct sources (seoul_production_spines.SEAT_*,
                               comma-joined), each truss's spine and the trusses as built
     spine_lines(ctx) -> [spine]   the spines alone (for the roof to clad and the checks)
-    envelopes(ctx) -> [box]   rig_envelopes' boxes, EXPOSED_KEY on the exposed members'
+    envelopes(ctx) -> [box]   rig_envelopes' boxes, EXPOSED_KEY on the exposed members'; no truss's while the roof
+                              exposes its spine curves (has_curves: the roof isn't called)
     DROPPED_BEAMS, TOWER_NEEDLE, TOWER_SKY_GATE, EXPOSED, EXPOSED_KEY, HANGER_ID   the decisions' names
 
 A spine's points are rounded as the table's (seoul_production.PRECISION). The roof's functions this reads
-(seoul_production_spines.ROOF) must not call spine_lines, rig_envelopes or the section, which read them.
+(seoul_production_spines.ROOF) and the towers' lofts (seoul_production_spines.LOFT) must not call spine_lines,
+rig_envelopes or the section, which read them; nothing here reaches the towers' roof seat (seoul_towers_roof_seat),
+which reads rig_envelopes.
 """
 import math
 import runpy
@@ -128,27 +131,36 @@ def spine_lines(ctx):
     return spines(ctx)[1]
 
 
-def rig(ctx):
-    """The Rig table (module docstring)."""
-    def all_of(role, kind):
-        return [kind(ctx, o) for o in sorted(ctx.role(role), key=lambda o: o["id"])]
+def _all_of(ctx, role, kind):
+    return [kind(ctx, o) for o in sorted(ctx.role(role), key=lambda o: o["id"])]
 
+
+def _portal(ctx):
+    """The Rig table's Footings, Columns (each with its built Top) and Beams."""
     beams = _beams(ctx)
     ends = [(b["Id"], b["A"], b["B"], b["W"], b["H"]) for b in beams]
     columns = [dict(c, Top=_r(RIG["column_top"]((c["Id"], c["C"], c["S"], c["Yaw"]), ends)))
-               for c in all_of(Role.MEGACOLUMN, _box)]
+               for c in _all_of(ctx, Role.MEGACOLUMN, _box)]
+    return dict(Footings=_all_of(ctx, Role.FOOTING, _box), Columns=columns, Beams=beams)
+
+
+def rig(ctx):
+    """The Rig table (module docstring)."""
     rings = _rings(ctx)
     _, lines, built = spines(ctx)
     hangers = [dict(h, A=_v(h["A"]), B=_v(h["B"]))
-               for h in SPN["ring_hangers"](rings, lines, all_of(Role.PRIMARY_HANGER, _beam), Role.PRODUCTION_RING,
-                                            HANGER_ID)]
-    return dict(Footings=all_of(Role.FOOTING, _box), Columns=columns, Beams=beams, Trusses=built, Hangers=hangers,
-                Rings=rings, CrossMembers=all_of(Role.CROSS, _beam), Pa=_pa_hangs(ctx))
+               for h in SPN["ring_hangers"](rings, lines, _all_of(ctx, Role.PRIMARY_HANGER, _beam),
+                                            Role.PRODUCTION_RING, HANGER_ID)]
+    return dict(_portal(ctx), Trusses=built, Hangers=hangers, Rings=rings, CrossMembers=_all_of(ctx, Role.CROSS, _beam),
+                Pa=_pa_hangs(ctx))
 
 
 def envelopes(ctx):
-    """rig_envelopes' boxes (seoul_production.rig_envelopes)."""
-    out = RIG["envelopes"](rig(ctx))
+    """rig_envelopes' boxes (seoul_production.rig_envelopes): the portal's and, while the roof exposes no spine curves,
+    the trusses as built (trimmed to their seats); with the curves no truss is built (answer 123), so none is boxed and
+    the roof isn't called."""
+    built = [] if SPN["has_curves"]() else spines(ctx)[2]
+    out = RIG["envelopes"](dict(_portal(ctx), **{RIG["RIG_TRUSSES"]: built}))
     for e in out:
         if e["Id"] in EXPOSED:
             e[EXPOSED_KEY] = EXPOSED[e["Id"]]
