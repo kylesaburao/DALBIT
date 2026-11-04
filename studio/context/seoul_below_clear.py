@@ -3,7 +3,8 @@
 The searches that place the raft slots, show control, the north-east service stair, the dock and the gallery rooms
 ask the same questions: which of my elements already stand on a level (`blocks`), whether a polygon is clear of them
 (`clear`), how far it stands from the towers' footprints (`gap`, `tower_gap`), whether it lies on the plaza outside the
-drum (`on_plaza`), and where a tower's axis enters its footprint (`axis_entry`). Pure geometry on the Layout
+drum (`on_plaza`), how far it stands from the public exits' paved bands (`exit_bands`, `exit_gap`), and where a tower's
+axis enters its footprint (`axis_entry`). Pure geometry on the Layout
 (seoul_below_base) in the local frame; nothing here places anything.
 """
 import math
@@ -13,7 +14,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
-    L12_STAIRS, PLANT_L2, PRIMARY, STAIR_RISER, STAIR_TREAD, at, box_poly, cpoly, dirv, grow, inside_convex, level_z, rect_poly, rpoly, sat_depth,
+    L12_STAIRS, PLANT_L2, PRIMARY, SITE_PLAZA_R, STAIR_RISER, STAIR_TREAD, at, box_poly, cpoly, dirv, grow, heading,
+    inside_convex, level_z, rect_poly, rpoly, sat_depth, seg_poly,
 )
 
 TOL = 1e-6
@@ -107,6 +109,29 @@ def gallery_gap(L, poly):
 def on_plaza(L, poly):
     """Whether every point of poly lies outside the drum's plaza line (O['plaza_r'] from the stadium's centre)."""
     return all(math.hypot(*q) >= L.O["plaza_r"] - TOL for q in poly)
+
+
+def exit_band(route, reach_r):
+    """An exit route's paved band (an O['exits'] record): from its first point on along its polyline's heading to
+    where its axis reaches radius reach_r from the stadium's centre, 2 * half wide."""
+    a, yaw = route["a"], heading(route["a"], route["b"])
+    d = dirv(yaw)
+    p = a[0] * d[0] + a[1] * d[1]          # |a + k d| = reach_r: the axis's far crossing of that circle
+    disc = p * p - (a[0] ** 2 + a[1] ** 2 - reach_r ** 2)
+    k = -p + math.sqrt(disc) if disc >= 0 else 0.0
+    if k <= TOL:
+        raise ValueError(f"seoul_below_clear: exit route {route['id']} never runs out to r {reach_r:g}")
+    return seg_poly(a, at(a, yaw, k, 0), 2 * route["half"])
+
+
+def exit_bands(L, reach_r=SITE_PLAZA_R):
+    """Every exit route's paved band out to the Site's plaza edge: [(route id, band)]."""
+    return [(r["id"], exit_band(r, reach_r)) for r in L.O["exits"]]
+
+
+def exit_gap(bands, poly):
+    """The least gap from poly to the exit bands (exit_bands'): (gap, route id); (inf, None) with none."""
+    return min([(gap(poly, band), rid) for rid, band in bands] + [(math.inf, None)])
 
 
 def axis_entry(poly, origin, yaw):

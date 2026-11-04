@@ -57,6 +57,26 @@ While this trial runs, the director starts it on its own, without asking:
 | b5 | TestPlace5 (34877) | Lifts, sky, streets and display | `studio/lifts`, `studio/sky`, `studio/streets`, `studio/display` |
 | b6 | none (offline only) | The building code, gate tools and loose service scripts | `studio/build`, `studio/context`, `plans/`, `studio/gates`, `tools/luau`, and the unowned `studio/services` folders (Lighting, SoundService, StarterGui, StarterPack, StarterPlayer, Teams, TextChatService, `DoorWords`) |
 
+The brief 41 session (2026-11-02 to 11-03) split differently. b1 had the club show integration and the venue runner
+(`studio/club`, ClubRig). b2 had the show core (`studio/club/client/Show/`, the scenes and song registration). b3
+had sound and lifts (`studio/sound`, `studio/lifts`, the sky STAFF rows, CityLights). b4 had the club crowd and the
+NPC seating (ClubSpots, LifeClub, `studio/npc` seating). Each one's state is in its own file.
+
+The Seoul 2100 areas (brief 42) have their own files. The director takes them over next session, with no second
+director (the user, 2026-11-03). `docs/D2-HANDOFF.md` maps their places and next steps:
+
+| Builder file | Area |
+|---|---|
+| `s1.md` | Core, Site and district (`seoul_plan.py`, the rows, the Build5o `seoul` kind, the district roads) |
+| `s2.md` | Stadium shell (the drum, the concourse wells, the tower joints) |
+| `s3.md` | Production and show data (the stage, pylons, ladders, well guards, the stadium's show entry) |
+| `s4.md` | Towers (the v2 placement and footprints, the shells, lines and crowns, the lobbies, terraces and sky floors) |
+| `s5.md` | Technical levels below the street (Below, its lifts' lobbies, the service ramps) |
+
+This session's split (the user, 2026-11-03, three test places): b1 (TestPlace) `s2.md` and `s3.md`; b2 (TestPlace2)
+`s5.md`; b5 (TestPlace5) `s1.md`; b3 (TestPlace3) `s4.md` (shells, placement, lines, crowns); b4 (TestPlace4) the tower
+interiors, `s4-interiors.md` (lobbies, terraces, sky floors).
+
 With fewer builders than areas, the builders take the areas between them (one builder takes them all when
 there's no test place); the table shows the split for the current count.
 

@@ -44,8 +44,8 @@ API
     rig_lines(ctx, tables, towers, envelopes) -> [(passed, message)]: (a), (b) and (c) on given envelopes
         (rig_envelopes' shape)
     pending(line, is_pending, flag, why) -> (passed, message): a failing line as a NOTE naming its flag while pending
-    built_recess(tables, towers, envelopes) -> {towerKey: plan}: the recesses the section built (their windows in the
-        Facade table), whose stepped glass (b) tests
+    built_recess(ctx, tables, towers, envelopes) -> {towerKey: plan}: the recesses the section built (their windows in
+        the Facade table), on the roof's spring bands (seoul_towers_facade_recess.plans), whose stepped glass (b) tests
     tower_of(centre, towers) -> record: the tower whose base ring is nearest a plan point (0 inside it)
     heights(z0, z1, ring_zs, step) -> [z]: z0, z1, every ring z between and z0 + k * step below z1, sorted
     signed_depth(poly, p) -> float: how far a plan point lies inside a simple CCW polygon (its least distance to an
@@ -286,16 +286,14 @@ def check_front(view, env, tower, rows_above, recess=None):
     return out
 
 
-def built_recess(tables, towers, envelopes):
+def built_recess(ctx, tables, towers, envelopes):
     """{towerKey: seoul_towers_facade_recess.plan} of the towers whose recess the section built (its window in the
-    Facade table); the rest keep the loft's own glass line."""
+    Facade table), each on the roof's spring band as the section builds it (seoul_towers_facade_recess.plans); the rest
+    keep the loft's own glass line."""
     windows = {f["key"]: f.get("windows", []) for f in tables.get("Facade", {}).get("towers", [])}
-    out = {}
-    for t in towers:
-        p = RC.plan(t, envelopes) if windows.get(t["key"]) else None
-        if p is not None and p["window"] in windows[t["key"]]:
-            out[t["key"]] = p
-    return out
+    built = [t for t in towers if windows.get(t["key"])]
+    plans = RC.plans(ctx, built, envelopes) if built else {}
+    return {key: p for key, p in plans.items() if p["window"] in windows[key]}
 
 
 def check_columns(view, envelopes, towers, rafts, raft_top, hits, recess=None):
@@ -360,7 +358,7 @@ def rig_lines(ctx, tables, towers, envelopes):
     if dropped:
         out.insert(0, (True, f"{NOTE} answer 137: rig_envelopes still returns the dropped beams {dropped}; skipped "
                              f"(DROPPED_BEAMS)"))
-    out += check_columns(view, envelopes, towers, rafts, raft_top, hits, built_recess(tables, towers, envelopes))
+    out += check_columns(view, envelopes, towers, rafts, raft_top, hits, built_recess(ctx, tables, towers, envelopes))
     return out + check_trusses(envelopes, towers)
 
 

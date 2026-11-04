@@ -7,7 +7,9 @@ Each is found by a search on gallery A's frame (s along its axis, t to its side)
 - show control (answer 23, under NEEDLE's lobby side): on A's left just outside NEEDLE's footprint, beside A's raft
   slot, its door on a short wall;
 - the north-east service stair: a back-of-house switchback whose head is on the plaza (s1's), outside the drum, the
-  district's SETBACK off every tower's footprint and a kerb off any tower gallery's, reached from A at L1 by a passage;
+  district's SETBACK off every tower's footprint and a kerb off any tower gallery's, its head with s1's pavilion round
+  it (SITE_HEAD_MARGIN) clear of every public exit's paved band (exit_bands), reached from A at L1 by a passage; its
+  head's door on the edge its top flight arrives at, across that flight;
 - the dock (answer 47, 78): a hall whose truck ramp runs on along A's right normal (+u, plan south) up to the yard,
   the hall, the ramp and the goods lift the SETBACK off every tower's footprint (the ramp, yard and road move, never
   NEEDLE), the ramp and the goods lift's plaza head on the plaza. The hall abuts A when it can; else a WIDE passage
@@ -25,14 +27,15 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
     AISLE, APRON, BAYS, BAY_W, BOH, DOCK_D, DOCK_H, DOCK_LEN, DOCK_SIDE, DOOR_H, DOOR_LIFT, FINISH_T, GALLERY_GAP,
-    LIFT_DOOR, LIFT_IDS, LOBBY, NE_SERVICE, RAMP_DRAIN_W, RAMP_HEAD, RAMP_SLOPE, RAMP_W, SETBACK, SHOW_CONTROL, SLAB_T,
-    STAIR_TREAD, STEP, SUMP, SVC_SHAFT, TURN_MAX, WIDE, angle_gap, at, box_poly, corridor, dirv, door_to_corridor,
-    grow, heading, open_corridor, patch, project, rect_poly, room, seg_poly,
+    LIFT_DOOR, LIFT_IDS, LOBBY, NE_SERVICE, RAMP_DRAIN_W, RAMP_HEAD, RAMP_SLOPE, RAMP_W, SETBACK, SHOW_CONTROL,
+    SITE_HEAD_MARGIN, SLAB_T, STAIR_TREAD, STEP, SUMP, SVC_SHAFT, TURN_MAX, WIDE, angle_gap, at, box_poly, corridor,
+    dirv, door_to_corridor, grow, heading, open_corridor, patch, project, rect_poly, room, seg_poly,
 )
 from seoul_below_clear import (  # noqa: E402
-    blocks, clear, frame_rect, gallery_gap, l12_reserve, l2_reserve, on_plaza, towers_clear,
+    blocks, clear, exit_bands, exit_gap, frame_rect, gallery_gap, l12_reserve, l2_reserve, on_plaza, towers_clear,
 )
-from seoul_below_routes import switchback  # noqa: E402
+from seoul_below_routes import switchback, switchback_runs  # noqa: E402
+from seoul_below_yard import HEAD_DOOR, HEAD_DOOR_LINE, door_face  # noqa: E402
 from seoul_below_slots import CROWN, N_LOW, well_crown  # noqa: E402
 
 APPROACH = 0.0       # a dock passage's last leg heads archive +u (plan south), square into the hall's near wall
@@ -75,13 +78,16 @@ def show_control(L):
 # ---- the north-east service stair -----------------------------------------------------------------------------------
 def ne_service(L):
     """The north-east service stair (the module docstring): the nearest place out from A (then along it) where its
-    head is on the plaza, SETBACK off the towers and GALLERY_GAP off their galleries, and its passage from A is clear."""
+    head is on the plaza, SETBACK off the towers and GALLERY_GAP off their galleries, its head and s1's pavilion round
+    it clear of the exits' bands, and its passage from A is clear."""
     g = L.gallery["A"]
     side = NE_SERVICE["side"]
     wall_t = g["width"] / 2 + L.WT
     run = 2 * BOH + (N_LOW - 1) * STAIR_TREAD
+    run2 = switchback_runs(L.H["L1"], L.O["plaza_floor"], N_LOW)[4]   # the top flight's run (_build_ne's switchback)
     top = _a_limit(L) - BOH
     blk = blocks(L, "L1", skip=(g["name"],)) + l12_reserve(L)
+    bands = exit_bands(L)
     for i in range(int((T_MAX - wall_t) / STEP)):
         t_in = wall_t + L.RWT + i * STEP
         t_out = t_in + 2 * BOH + L.RWT
@@ -95,13 +101,22 @@ def ne_service(L):
             env = frame_rect(g, s_near - L.RWT, s_near + run + L.RWT, side * (t_in - L.RWT), side * (t_out + L.RWT))
             if not on_plaza(L, env) or not towers_clear(L, env, SETBACK) or gallery_gap(L, env) < GALLERY_GAP:
                 continue
+            head = _ne_head(L, g, side, s_near + run, s_near + run - BOH - run2, t_in, t_out)
+            if exit_gap(bands, head)[0] < SITE_HEAD_MARGIN - 1e-6:
+                continue
             pas = frame_rect(g, s_p - BOH / 2 - L.WT, s_p + BOH / 2 + L.WT, side * wall_t, side * (t_in - L.RWT))
             if not towers_clear(L, pas, 0.0) or clear(env, blk) or clear(pas, blk):
                 continue
             _build_ne(L, g, side, s_near, t_in, t_out, run)
             return
-    L.notes.append("north-east service stair: no place on the plaza the SETBACK off the towers with a clear passage "
-                   "from A; left out")
+    L.notes.append("north-east service stair: no place on the plaza the SETBACK off the towers and clear of the exits' "
+                   "bands with a clear passage from A; left out")
+
+
+def _ne_head(L, g, side, s_far, top_s, t_in, t_out):
+    """The north-east stair's head: the well's walls round it but on its arrival edge (top_s, the top riser line),
+    where the plaza meets the stair's top tread (walls_in: plate_openings grows it no further)."""
+    return frame_rect(g, top_s, s_far + L.RWT, side * (t_in - L.RWT), side * (t_out + L.RWT))
 
 
 def _build_ne(L, g, side, s_near, t_in, t_out, run):
@@ -113,13 +128,11 @@ def _build_ne(L, g, side, s_near, t_in, t_out, run):
     well["z1"] = H["RoofTop"]      # the district plate's underside; the crown fills the head's ring up to the plaza
     s_c = project(well["c"], g["o"], g["yaw"])[0]
     well[CROWN] = well_crown(well, -1, k["top_s"] - s_c, L.RWT, O["plaza_floor"])
-    # the head holds the well's walls round it but on its arrival edge (the top riser line), where the plaza meets
-    # the stair's top tread (walls_in: plate_openings grows it no further)
-    s_wall = s_far + L.RWT
-    head = rect_poly(k["P"]((s_wall + k["top_s"]) / 2, (t_in + t_out) / 2), g["yaw"], abs(s_wall - k["top_s"]),
-                     t_out - t_in + 2 * L.RWT)
+    head = _ne_head(L, g, side, s_far, k["top_s"], t_in, t_out)
+    # its door on the arrival edge across the top flight (the outer strip, t_out - BOH..t_out), facing back along A
+    line = (k["P"](k["top_s"], t_out - BOH), k["P"](k["top_s"], t_out))
     L.heads.append(dict(name="North-east service stair", owner="s1", poly=head, z=O["plaza_floor"], limit="plaza",
-                        walls_in=True))
+                        walls_in=True, **{HEAD_DOOR: door_face(L.ctx.yaw(g["yaw"] + 180.0)), HEAD_DOOR_LINE: line}))
     L.solids.append((st["name"], grow(box_poly(st["well"]), L.RWT), H["L1Slab"], O["plaza_floor"], "stair"))
     s_p = k["s_near"] + BOH / 2
     a = k["P"](s_p, g["width"] / 2 + L.WT)

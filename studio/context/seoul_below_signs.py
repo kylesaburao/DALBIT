@@ -7,6 +7,9 @@ on every plate (answers 116 and 135).
     WAYFINDING    a corridor plate's destination key -> (ko, en): where a sign at an opening points
     ROOM_SIGNS    a room kind -> (ko, en): the plate over and beside that room's doors; a kind it lacks is signed by
                   its own module's words (or, on the corridor, by WAYFINDING through the room's name)
+    corridor_plated(corridors, services_depth, hs)
+                  the names a corridor's own plate already signs: a room whose door the corridor's plate over its
+                  opening serves is not signed again by its own module (one plate a door)
 
 The suite: python3 studio/context/tests/seoul_below_signs_test.py
 """
@@ -48,3 +51,21 @@ def room_sign(kind, own):
     """(ko, en) for a plate at a room of `kind`: its ROOM_SIGNS words, else `own` (the calling module's)."""
     found = ROOM_SIGNS.get(kind)
     return own if found is None else found
+
+
+KEY_HEAD_H, KEY_CASING, KEY_LINE, KEY_LEADING, KEY_MARGIN = (
+    "DOOR_OPENING_H", "CASING_W", "SIGN_LINE", "SIGN_LEADING", "SIGN_MARGIN")  # house values the plate band reads
+KEY_Z, KEY_H, KEY_OPENINGS, KEY_TO = "z", "h", "openings", "to"   # a Corridor record's fields
+
+
+def corridor_plated(corridors, services_depth, hs):
+    """The set of names (an opening's `to`) that a corridor in `corridors` signs with its own plate over the opening:
+    the corridor's plate band, from the door's head and casing up to the services line (services_depth under the
+    ceiling), holds a two-row plate pair, as the corridor module's plate rule has it."""
+    pair_h = 2 * (hs[KEY_LINE] * hs[KEY_LEADING] + hs[KEY_MARGIN])
+    plated = set()
+    for cor in corridors:
+        band = cor[KEY_H] - services_depth - hs[KEY_HEAD_H] - hs[KEY_CASING]
+        if band >= pair_h:
+            plated.update(o[KEY_TO] for o in cor.get(KEY_OPENINGS, ()))
+    return plated

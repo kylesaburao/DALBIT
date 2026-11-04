@@ -70,8 +70,9 @@ local function blastsOf(session: VenueShows.Session?): RoomBlasts.RoomBlasts
 		warn = warnLine,
 	})
 end
-local session: VenueShows.Session? = nil
-local blasts = blastsOf(nil)
+-- the session the script starts with (the rig's, when it is already set), so a running show isn't warned as unwired
+local session: VenueShows.Session? = VenueShows.of(VenueNames.Default)
+local blasts = blastsOf(session)
 -- the venue's session this frame: the blasts made again when it changes; none warned once while the switch is on
 local function follow()
 	local now = VenueShows.of(VenueNames.Default)
