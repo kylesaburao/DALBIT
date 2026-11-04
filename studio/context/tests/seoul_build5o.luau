@@ -1,6 +1,7 @@
 --!strict
 -- Offline test of Build5o's seoul kind (brief 42) on seoul_mock: Build5o.seoul builds the Seoul root through SeoulBuild
--- and returns its counts; Build5o.swap("seoul", ...) takes the folder or the root model and hands it to SeoulBuild.swap
+-- and returns its counts, its root holding the six section models in order (SeoulNames.Models, Roof last);
+-- Build5o.swap("seoul", ...) takes the folder or the root model and hands it to SeoulBuild.swap
 -- (the second swap keeps the first root as the backup); Build5o.status reads "no job" before a spawn; spawn and swap
 -- refuse a kind Build5o.Kinds doesn't name. SeoulBuild runs with the real SeoulPlan and Kit and no section modules
 -- (SeoulBuild.deps needs Studio, so the stand-in's build is buildWith with no sections).
@@ -60,6 +61,16 @@ local counts = Build5o.seoul(folder)
 local first = folder:FindFirstChild(ROOT)
 check(first ~= nil, "Build5o.seoul builds the root into the folder")
 check(contains(counts, "." .. ROOT .. " parts "), "Build5o.seoul returns the root's counts: " .. counts)
+local M = SeoulNames.Models
+local ORDER = { M.Site, M.Stadium, M.Production, M.Towers, M.Below, M.Roof }
+local names = {}
+for i, c in first:GetChildren() do
+	names[i] = c.Name
+end
+check(
+	table.concat(names, ",") == table.concat(ORDER, ","),
+	"the root holds the six section models: " .. table.concat(names, ",")
+)
 local swapped = Build5o.swap(SEOUL, folder)
 check(first.Parent == Mock.workspace, "a swap with the folder puts its root in Workspace")
 check(contains(swapped, "Workspace." .. ROOT .. " parts "), "the swap returns the new root's counts: " .. swapped)

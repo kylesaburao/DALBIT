@@ -6572,7 +6572,7 @@ Axis           Arrival runs straight east along the boulevard to the grand
                (SeoulPlan.Root.landmarks). The archive's objects span plan x
                1335 to 2273 and y -742 to 342 (Root.bounds).
 Root           Workspace.DalbitSeoul (SeoulNames.Root), a Model carrying
-               BuildVersion (SeoulPlan.Root.version), with five section
+               BuildVersion (SeoulPlan.Root.version), with six section
                models in this order, each built by its module in
                ServerStorage.DalbitContext (SeoulNames.Models, .Modules):
                  Site        SeoulSite        plaza, grounds, exits' paving,
@@ -6582,6 +6582,7 @@ Root           Workspace.DalbitSeoul (SeoulNames.Root), a Model carrying
                  Towers      SeoulTowers      NEEDLE, GUST, SKY GATE, lobbies,
                                               sky floors
                  Below       SeoulBelow       the technical levels, tunnels
+                 Roof        SeoulRoof        the stadium roof
 Streaming      The towers are Persistent, as the city's. Everything else is
                Atomic chunks streamed near the player, each a model of at
                most Root.chunk (1,000) parts, named <prefix>_<n>.
@@ -6593,8 +6594,9 @@ Attributes     Every built object carries SourceObjectId (its archive id),
                1-based index in that domain). The names are SeoulNames.Attr.
 Plan           studio/context/seoul_plan.py is the source of truth. It reads
                the archive (data only) and runs the sections seoul_site,
-               seoul_stadium, seoul_production, seoul_towers, seoul_below in
-               that order (a later one reads the earlier tables through ctx),
+               seoul_stadium, seoul_production, seoul_towers, seoul_below,
+               seoul_roof in that order (a later one reads the earlier tables
+               through ctx; an absent script leaves its table empty),
                prints its checks (1 the archive's counts, 2 the transform and
                landmarks, 3 the clearances: 125.4 to the Bamboo Prism and
                360.6 to the Jade Pagoda (each at least 30), 152.2 to the

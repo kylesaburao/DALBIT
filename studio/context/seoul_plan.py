@@ -17,12 +17,11 @@ counter-clockwise from +x. Plan: studs, x east, y north (as ContextPlan), z in s
 as DistrictPlan's levels; world height = Root.z + z, Root.z = GROUND_Z). The archive's south faces the city (plan west):
 plan (x, y) = (ROOT x + y_m / M_PER_STUD, ROOT y - x_m / M_PER_STUD), a pure rotation, so plan angle = archive angle - 90.
 
-Sections. Each of SECTIONS (seoul_site, seoul_stadium, seoul_production, seoul_towers, seoul_below, beside this file) is
-loaded with runpy when its file exists; a missing one prints "not yet written" and its table is empty; an error inside a
-present one raises. They run in that fixed order, so a later section's section() may read an earlier one's tables
-(ctx.section); every checks() and client() runs after all the sections, so a check sees every section's tables in
-ctx.tables. A
-section script exposes:
+Sections. Each of SECTIONS (seoul_site, seoul_stadium, seoul_production, seoul_towers, seoul_below, seoul_roof, beside
+this file) is loaded with runpy when its file exists; a missing one prints "not yet written" and its table is empty; an
+error inside a present one raises. They run in that fixed order, so a later section's section() may read an earlier
+one's tables (ctx.section); every checks() and client() runs after all the sections, so a check sees every section's
+tables in ctx.tables. A section script exposes:
     section(ctx) -> dict            its plan table, in plan studs (SeoulPlan.<Key>)
     checks(ctx, tables) -> list     of (passed, message), printed after the core's
     client(ctx, tables) -> dict     optional: its client-readable table (fixtures, zones, spots), SeoulShowPlan.<Key>
@@ -146,6 +145,7 @@ SECTIONS = (
     ("Production", "seoul_production"),
     ("Towers", "seoul_towers"),
     ("Below", "seoul_below"),
+    ("Roof", "seoul_roof"),
 )
 DISTRICT_PLAN = HERE / "district_plan.py"
 DISTRICT_FN = "district"               # seoul_site's district-facing function
