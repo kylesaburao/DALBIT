@@ -33,8 +33,18 @@ The inside and feet of 바늘 NEEDLE, 바람 GUST and 하늘문 SKY GATE in iter
 - I read from b3: footprints(ctx), reach(ctx), joint(ctx, name) (opening fixed on the drum's gallery axis, 147.03 wide,
   exit to exit; face, crescent, seam, ring, terrace, arch_spring follow the slid tower), the loft (design_centre, PADS,
   PAD_SLIDE), crown_gate.core_offset.
-- I read from b2: SeoulPlan.Below RaftSlots and Heads (seoul-s5-v2 fe92b987 for now; final values after b2's v2
-  re-lay on the 112 footprints).
+- The below-street heads (answer 100; agreed by b4 and b2, approved by the main director 2026-11-03, builder-level):
+  s4 publishes, per tower, the lobby stair's cut, the service lift shaft (with its door side) and the landing from a
+  pure function, seoul_towers_lobby_design_plan.below_heads(ctx, tower), reading only the archive and
+  footprints()/joint(), inside the lobby's arrival zone and clear of s2's portal jambs and the CLEAR_PRIMARY routes;
+  the records also go in a Towers table. Below fits its switchback and lift under them and fails if it can't; its
+  well and shaft walls stop at floor_bottom. s4 builds the floor holes, the stair guards (every open side but the
+  arrival), the shaft enclosure and landing door above the LOBBY stop (the house lift-lobby door, on the door side
+  that b3-lifts' LiftFields reads through Below's lift record), and check_heads. b2's seoul_below.raft_slots(ctx)
+  derives the raft slot from these rects grown by Below's wall thickness, and b3 cuts the raft by it. Why: b2's
+  first heads overlapped s2's portal jambs and narrowed the street-to-opening route below CLEAR_PRIMARY, and Towers
+  is generated before Below.
+- design_lobby(ctx, name) -> {lobby, z} (s4-heads 993b8960) is b1's one entry for the concourse slab cut.
 
 ## Branches and shas
 - s4-lobby b55e47ed: the v2 lobby (`--only seoul --only lifts` 42/0, `seoul_plan.py --check` ALL PASS).
