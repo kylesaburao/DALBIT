@@ -6,7 +6,8 @@
 -- derived offline from the track's band log (the levels AudioAnalyzer reads while it plays). The generator's header
 -- gives the method. Read it as data: frozen, with every curve and beat list decoded once here by TrackCodec.
 --   beats: the knots' song times; firstBeat 0 at the first knot. downbeats every bar and phrases every phrase, as
---     beat numbers up to the last knot. sections cover beats [0, last knot) without overlap.
+--     beat numbers up to the last knot. sections cover beats [0, last knot) without overlap. A track whose sections
+--     have no drop has its loudest section (by section energy) read as the drop: add applies Show/DropFallback.
 --   curve values: absolute, the same scale for every track, so silence is 0 and a quiet track never reads loud:
 --     clip((level in dBFS - ceiling + span) / span, 0, 1), with one fixed ceiling per curve and one span. rms, bass,
 --     mid and high are the measured levels on that scale. energy is the musical energy, the drive of the beat: the
@@ -18,6 +19,7 @@
 --     reader must check gaps before using a value. An absent curve has its reason in missing.
 --   revision: the CRC-32 of the track's analysis text, so each regeneration that changes a track changes it.
 -- ModuleScript at ReplicatedStorage.DalbitClub.Show.TrackData. Mirror of studio/club/client/Show/TrackData.luau.
+local DropFallback = require("./DropFallback")
 local ShowNames = require("./ShowNames")
 local ShowTypes = require("./ShowTypes")
 local TrackCodec = require("./TrackCodec")
@@ -70,6 +72,7 @@ end
 local TrackData: { [string]: TrackAnalysis } = {}
 
 local function add(analysis: TrackAnalysis)
+	analysis.sections = DropFallback.apply(analysis.sections)
 	table.freeze(analysis.beats)
 	table.freeze(analysis.downbeats)
 	table.freeze(analysis.phrases)
