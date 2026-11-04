@@ -9,7 +9,9 @@ point in polygon, distances, convex pieces, cuts, the protocol's validation and 
 towers' Root.landmarks: each tower's at its footprint's area centroid (seoul_towers' footprints) or the archive's spot
 (the fallback), GUST north of the axis, SKY GATE south and NEEDLE east (answers 88 and 109), and the north promenade's
 run ending over the east tower's area centroid; the yard's link to the east tower's south walk: straight north, or
-east then north with the yard west of the tower, and a FAIL naming it where it can't be placed.
+east then north with the yard west of the tower, and a FAIL naming it where it can't be placed; a service head
+opening on the road's last leg's band: the band ends short of it, its door moves off the band to the face toward the
+yard, nothing overlaps another owner and the door is reachable.
 Run from the repo root: python3 studio/context/tests/seoul_site_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -24,6 +26,7 @@ import types
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONTEXT = os.path.dirname(HERE)
 sys.path.insert(0, CONTEXT)
+import seoul_landscape_base as base  # noqa: E402
 import seoul_landscape_checks as site_checks  # noqa: E402
 import seoul_landscape_geom as geom  # noqa: E402
 
@@ -396,6 +399,94 @@ def test_yard_link_lost():
     check(geom.nearest_in([(0.0, 3.0)], 1.0, 2.0) is None, "nearest_in skips a span shorter than twice the inset")
 
 
+def test_head_on_road():
+    """A service head opening on the road's last leg's band (pure): dead_end_bands ends that band two joints short of
+    the head's box and keeps the rest of the road whole; no head leaves the road one box; a head across the roadway
+    leaves it whole with a WARN. door_face keeps s5's face where its door clears every owner, else takes the walled
+    face toward the yard (E before N here) and names what sent it off; none clear: None."""
+    joint, wall, frame = base.JOINT, base.D["wall"], base.D["frame"]
+    half, side = 11.0, 8.0                                   # a roadway's half width and its band beside it
+    line, start, end = 100.0, 0.0, 200.0                     # the leg along y, north to its dead end
+    road = (line - half - side, start, line + half + side, end)
+    opening = (line + half + 1.0, end, line + half + 11.0, end + 40.0)
+    head = (opening[0] - wall, opening[1] - wall, opening[2] + wall, opening[3] + wall)
+    leg = ((line, start), (line, end))
+    with contextlib.redirect_stdout(io.StringIO()) as printed:
+        boxes = base.dead_end_bands(road, leg, half, [head])
+    want = [(road[0], start, line + half, end), (line + half, start, road[2], head[1] - 2 * joint)]
+    check(len(boxes) == 2 and all(abs(a - b) < EPS for p, q in zip(boxes, want) for a, b in zip(p, q)),
+          f"dead_end_bands: the band beside the head ends two joints short of it, the rest whole ({boxes})")
+    check(not geom.overlap(geom.box_poly(boxes[-1]), geom.box_poly(head), joint)
+          and not geom.overlap(geom.box_poly(boxes[0]), geom.box_poly(head)),
+          "dead_end_bands: the band keeps a joint off the head, the roadway only meets its edge")
+    check(printed.getvalue() == "", "dead_end_bands: a band trimmed prints no WARN")
+    land = runpy.run_path(os.path.join(CONTEXT, "seoul_landscape.py"), run_name="notmain")
+    for shift in (-489.6, -490.6, end):   # the band's grown end and the head's meet up to rounding (s1-site3's figures)
+        dy = shift - head[1]
+        flush = [(b[0], b[1] + dy, b[2], b[3] + dy) for b in boxes]
+        site = types.SimpleNamespace(bounds=(road[0], shift - 100.0, road[2], shift + 100.0), district_boxes=flush,
+                                     block_boxes=[(head[0], head[1] + dy, head[2], head[3] + dy)])
+        rows = land["lawn_rows"](site)
+        check(all(yb - ya > geom.BAND_EPS for ya, yb in rows), f"lawn_rows: the band's and the head's edges give one "
+              f"break, no sliver row (head at y {shift})")
+    check(base.dead_end_bands(road, leg, half, []) == [road], "dead_end_bands: no head leaves the road whole")
+    across = (line, end - side, line + half + side / 2, end + side)   # over the roadway's end and the band
+    with contextlib.redirect_stdout(io.StringIO()) as printed:
+        whole = base.dead_end_bands(road, leg, half, [across])
+    check(whole == [road] and "WARN" in printed.getvalue(), "dead_end_bands: a head on the roadway leaves the road "
+          "whole and WARNs")
+    sides = [0, 1, 2, 3]
+    yard = (line + half + side, start, line + 200.0, end - wall)
+    toward = ((yard[0] + yard[2]) / 2, (yard[1] + yard[3]) / 2)
+    keep_off = [("band", geom.box_poly(b)) for b in boxes]
+    face, blocker = base.door_face(head, opening, sides, "S", keep_off, toward)
+    check(face == "E" and blocker == "band", f"door_face: a south door over the band moves east, toward the yard "
+          f"({face}, {blocker})")
+    face, blocker = base.door_face(head, opening, sides, "S", [], toward)
+    check((face, blocker) == ("S", None), "door_face: s5's face where its door clears every owner")
+    rect = base.door_rect(head, opening, "E")
+    check(abs(rect[2] - head[2] - frame) < EPS and abs(rect[0] - opening[2]) < EPS,
+          f"door_rect: an east door runs from the opening through its wall over the kerb ({rect})")
+    everywhere = [("all", geom.box_poly(geom.grow_box(head, 2 * frame)))]
+    check(base.door_face(head, opening, sides, "S", everywhere, toward) == (None, "all"),
+          "door_face: None when no walled face clears the owners")
+
+
+def test_head_on_road_site():
+    """The yard service stair's opening on the road's last leg's band edge, as s5 places it beside the ramp (its west
+    edge on the ramp's east edge, its south edge on the ramp's head): no Site part overlaps another owner, the
+    head's door moves off the band (a WARN) and is reachable over paving, and no door is lost."""
+    objects, constants, _ = SP["load_archive"]()
+    ctx = SP["Ctx"](objects, constants)
+    ramp, _ = SITE["ramp"](ctx)
+    with contextlib.redirect_stdout(io.StringIO()):
+        v = SITE["district"](ctx, ctx.district()["SITE_PROFILE"])
+    leg = v["ServiceRoad"]["legs"][-1]
+    road = v["ServiceRoad"]
+    w, d = SITE["YARD_STAIR_SIZE"]
+    stair = dict(name=SITE["YARD_STAIR"], x0=ramp["x1"], y0=leg["y"], x1=ramp["x1"] + w, y1=leg["y"] + d,
+                 **{SITE["DOOR_KEY"]: "S"})
+    others = [o for o in ctx.plate_openings() if o.get("name") != SITE["YARD_STAIR"]]
+    ctx.plate_openings = lambda: [dict(o) for o in others] + [dict(stair)]
+    check(stair["x0"] < leg["x"] + road["half"] + road["sidewalk"], "the stair's opening lies over the road's band")
+    with contextlib.redirect_stdout(io.StringIO()) as printed:
+        mod, _, _, (t, s, o) = SITE["landscape"](ctx)
+    head = next((h for h in s.heads if h["name"] == SITE["YARD_STAIR"]), None)
+    check(head is not None, "the yard service stair's head is built")
+    if head is None:
+        return
+    check(head["door"] != "S" and f"{SITE['YARD_STAIR']}'s door opens {head['door']}" in printed.getvalue(),
+          f"the head's door moves off the band with a WARN ({head['door']})")
+    rd = SP["ROWS"]["reader"](t)
+    polys = [(i, geom.convex_hull([(x, y) for x, y, _ in rd.corners(i)])) for i in range(1, rd.count() + 1)]
+    owners = site_checks.check_owners(s, rd, polys, t)[0]
+    check(owners[0], f"no Site part overlaps another owner: {owners[1]}")
+    check(not s.lost_doors, f"no head's door is lost ({s.lost_doors})")
+    walk = site_checks.check_walk(s, o)[0]
+    check(walk[0], f"the walk reaches the head's door: {walk[1]}")
+    check(any(p[0] == f"{SITE['YARD_STAIR']} path" for p in o.paths), "the head's path to the yard is built")
+
+
 def main():
     test_centroid()
     test_landmarks()
@@ -408,6 +499,8 @@ def main():
     test_ramp_derived()
     test_yard_link_lost()
     test_yard_link()
+    test_head_on_road()
+    test_head_on_road_site()
     if failures:
         print(f"{len(failures)} FAILED")
         return 1
