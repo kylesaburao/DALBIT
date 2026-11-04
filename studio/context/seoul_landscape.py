@@ -545,8 +545,8 @@ def north(s, o, yn):
     each tower's walk on that side. Junctions under dark-stone pads."""
     P1, pd = D["primary"], D["pad"]
     sky = s.foundations[s.tower_names.index(s.north_name)]
-    needle = max(s.foundations, key=lambda f: poly_center(f)[0])
-    xw, xe = s.north_link_x, poly_center(needle)[0]
+    needle = s.foundations[s.tower_names.index(s.east_name)]
+    xw, xe = s.north_link_x, s.east_x
     xn = axis_x(s, s.cy, yn)
     path(o, "north", (xn, s.cy + plaza_reach(s, xn)), (xn, yn - P1 / 2), P1, "primary")
     path(o, "promenade", (s.north_run[0], yn), (s.north_run[1], yn), P1, "primary")
