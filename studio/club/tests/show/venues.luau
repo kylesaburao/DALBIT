@@ -1,8 +1,10 @@
 --!strict
 -- Offline tests for the venue contract's foundations (docs/detail-notes/show-control/venues.md): Kit.ShowVenues'
--- ECLIPSE entry (its id VenueNames.Default's, its Show and Rave the very tables Kit.ClubLife.Show and Kit.ClubLife.Rave,
--- its zone and lists Kit.Sound keys, its manifest builder a module whose manifest validates); RaveBuses (the default
--- venue's bus the very table RaveBus and ClubRave.bus are, any other venue's a bus of its own at the same defaults);
+-- ECLIPSE entry (its id VenueNames.Default's, its Show and Rave the very tables Kit.ClubLife.Show and
+-- Kit.ClubLife.Rave), every venue's zone and lists Kit.Sound keys and the manifest builder it names (ECLIPSE's
+-- EclipseManifest over the house Plan, the stadium's SeoulManifest over the SeoulShowPlan its entry's Plan names) a
+-- module whose manifest validates, dormant or not; RaveBuses (the default venue's bus the very table RaveBus and
+-- ClubRave.bus are, any other venue's a bus of its own at the same defaults);
 -- VenueRigs (a rig with no venue attribute is ECLIPSE's, an unknown or non-string one runs nothing and warns once, a
 -- rig's session starts once and stops on removal, a venue with no Rave values runs no session: VenueRigs.idle);
 -- BuildNames.Rig's venue attribute and rig tag spelled as VenueNames'; and the two-venue proof: two synthetic venues
@@ -21,6 +23,8 @@ local RaveBus = require("../../client/RaveBus")
 local ClubRave = require("../../client/ClubRave")
 local EclipseShow = require("../../client/EclipseShow")
 local EclipseManifest = require("../../client/EclipseManifest")
+local SeoulManifest = require("../../client/SeoulManifest")
+local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local EclipseShowNames = require("../../client/EclipseShowNames")
 local Manifest = require("../../client/Show/Manifest")
 local ShowTypes = require("../../client/Show/ShowTypes")
@@ -43,6 +47,11 @@ type Snapshot = { { [string]: any } }
 -- each venue's manifest builder module by the name Kit.ShowVenues gives it
 local MANIFESTS: { [string]: { build: (plan: any, kit: any) -> ManifestT } } = {
 	EclipseManifest = EclipseManifest,
+	SeoulManifest = SeoulManifest,
+}
+-- each venue's plan data module by the name its entry's Plan gives it (absent: the house Plan)
+local PLANS: { [string]: unknown } = {
+	SeoulShowPlan = SeoulShowPlan,
 }
 -- the synthetic venues' ids, and a venue id no venue has
 local VENUE_A = "venue_a"
@@ -119,15 +128,20 @@ test(
 			if venue.Lists.Hard ~= nil then
 				assert(Kit.Sound.Party[venue.Lists.Hard] ~= nil, id .. ".Lists.Hard: not a Kit.Sound.Party key")
 			end
-			-- a dormant venue (venues.md's "A dormant venue") may name no manifest builder, and one it names is only a
-			-- module name (the runner never builds a dormant venue's manifest); the default venue always names one
+			-- a dormant venue (venues.md's "A dormant venue") may name no manifest builder; the default venue always
+			-- names one, and every builder a venue names, dormant or not, builds over the plan its entry's Plan names
+			-- (absent: the house Plan) into a manifest that validates
 			assert(venue.Manifest ~= nil or id ~= VenueNames.Default, id .. ".Manifest: the default venue names none")
-			if venue.Manifest ~= nil and isDormant(venue) then
-				eq(type(venue.Manifest), "string", id .. ".Manifest's type")
-			elseif venue.Manifest ~= nil then
+			assert(venue.Manifest ~= nil or isDormant(venue), id .. ".Manifest: a live venue names none")
+			if venue.Manifest ~= nil then
 				local builder = MANIFESTS[venue.Manifest]
 				assert(builder ~= nil, id .. ".Manifest: no such builder module " .. tostring(venue.Manifest))
-				local built = builder.build(Plan, Kit)
+				local plan: unknown = Plan
+				if venue.Plan ~= nil then
+					plan = PLANS[venue.Plan]
+					assert(plan ~= nil, id .. ".Plan: no such plan module " .. tostring(venue.Plan))
+				end
+				local built = builder.build(plan, Kit)
 				assert(Manifest.validate(built).ok, id .. ": its manifest fails Manifest.validate")
 				eq(built.venueId, id, id .. ": its manifest's venueId")
 			end
