@@ -6514,20 +6514,26 @@ District       district_plan.py takes the Site's district-facing values
                              plaza 45 studs short of the drum's face.
                  Hanmadang-gil 한마당길, the stadium's service road, one
                              lane each way with Saebyeok-gil's sidewalks,
-                             from a signalled T at x 1253 (east of the Bamboo
-                             Prism, west of GUST's foundation): south to y
-                             -791, east to x 2010, north to a dead end at
-                             the loading yard (2029, -579.6, 2129, -489.6)
-                             and the truck ramp; two unsignalled bends.
+                             from a signalled T (BVxHG) at x 1219, east of
+                             the Bamboo Prism and west of SKY GATE's
+                             footprint: south till its walk clears the south
+                             tower by the setback (further where the yard
+                             needs room; 33.1's South leg), east to the
+                             truck ramp's axis, north on it to a dead end at
+                             the ramp's head, the loading yard beside it on
+                             the east; two unsignalled bends. The east leg's
+                             line, the last leg and the yard follow s5's
+                             TruckRamp (33.1's Ramp and Yard).
                              Each site walk's furniture band and joints run
                              to its ends, cut back only at a built fillet.
                  Edge row    the east edge row is cut only on the boulevard's
                              line (2 lots dropped, 1 trimmed).
-                 Plates      the ground plate is cut under the stadium
-                             (1450, -450, 1950, 50) and at each section's
-                             PlateOpenings (the tunnels, the ramp): 9 tiles,
-                             18 plates with the pit, the moon pool and the
-                             stadium cut out.
+                 Plates      the ground plate's 9 tiles are cut under the
+                             stadium (1450, -450, 1950, 50), under each
+                             tower's footprint's bounding rect, at the pit
+                             and the moon pool, and at each section's
+                             PlateOpenings (the tunnels, the ramp); check 6
+                             of district_plan.py counts the plates left.
                The Site's walks are sidewalk-only blocks along both streets.
                Check I of district_plan.py keeps every lot, sidewalk, edge
                row and site walk off all roadways and every roadway and walk
@@ -6592,8 +6598,11 @@ Hanmadang-gil  한마당길 (answers 62 and 65), the stadium's service road,
                             the same, rounded to a whole stud
                  South leg  to the south tower's footprint's south edge less
                             the setback, the half width and the sidewalk,
-                            rounded down: the north sidewalk's back stands
-                            the setback off it
+                            rounded down, so the north sidewalk's back
+                            stands the setback off it; further south where
+                            the yard needs it (the ramp's head less the
+                            yard's depth, the half width and the sidewalk,
+                            rounded down)
                  East leg   east to the truck ramp's axis
                  Last leg   north on the ramp's axis to its head, a dead end
                             with no kerb across it: the roadway runs on into
