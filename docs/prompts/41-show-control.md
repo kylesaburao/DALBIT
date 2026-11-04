@@ -163,6 +163,12 @@ never run code from inside it.
     led and vip fields, following each scene's catalogue row at once, answer 16), each family behind its own switch in
     Kit.ClubLife.Show.Families; Haze and Blasts turn on there, and the Kit comments state the true reasons. No Play run:
     offline suites and the gate only, then main (live in MOONLIGHT through Rojo); the user saves.
+28. **Speed up the club test script; cache compiled shows** (the user, 2026-11-03: "Profile it in agent, propose
+    improvements, and implement"; of the director's four options, "Cache compiled shows"). The rave tests run as five
+    suites side by side (branch club-test-perf 4f0937be: the same 96 tests and bodies, `-O2 --codegen`). The club's
+    show code keeps a compiled-show cache, so each track's head show compiles once instead of once per world. That's
+    63% of the script's CPU. No check is dropped: the warm-up stays full, SPLIT, PREV and BASE stay, and the stretch
+    stays at 40 s.
 
 ## Decided by the director from answer 7 (2026-11-02)
 
