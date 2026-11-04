@@ -8266,6 +8266,9 @@ Kit.ClubLife.Client.ShowBeatMaxLate = Kit.ClubLife.ShowBeat.MaxLate
 Kit.ShowVenueRotation = table.freeze({ Handover = "handover", Counter = "counter", Track = "track" })
 do
 	local CL = Kit.ClubLife
+	-- a venue crowd's flow, dancers a second through its entrances and exits: slow, so ECLIPSE's arrivals never bunch
+	-- at its one service lift's door; the stadium takes ECLIPSE's (brief 42 answer 143)
+	local ARRIVE_RATE, LEAVE_RATE = 0.25, 0.5
 	Kit.ShowVenues = table.freeze({
 		eclipse = table.freeze({
 			Id = "eclipse",
@@ -8284,8 +8287,8 @@ do
 					Night = CL.Dancers + math.floor(CL.EventDancers * CL.NightShare),
 					Full = CL.Dancers + CL.EventDancers,
 				}),
-				ArriveRate = 0.25, -- slow, out of the one service lift, so they never bunch at its door
-				LeaveRate = 0.5,
+				ArriveRate = ARRIVE_RATE,
+				LeaveRate = LEAVE_RATE,
 				Looks = "EventLooks",
 				StartDancing = CL.StartDancing,
 				Shake = table.freeze({ Club = CL.Client.ShakeClub, Pit = CL.Client.ShakePit, Rim = CL.Client.ShakeRim }),
@@ -8304,20 +8307,30 @@ do
 			}),
 			GuestSet = CL.GuestSet,
 		}),
-		-- the Seoul 2100 stadium 한마당 CONVERGENCE (brief 42), dormant (venues.md "A dormant venue"); d2's s3 owns it.
-		-- Manifest: its manifest builder module in ReplicatedStorage.DalbitClub; Plan: its generated plan data module in
-		-- ReplicatedStorage.DalbitShared (venues.md v1.2). Beat: every switch off, EnergyStep and MaxLate ShowBeat's.
-		-- Crowd: Counts, the dancers at each crowd level (the user's answers 32 and 36); StartDancing and Shake (the camera
-		-- shake's Club and Pit strengths and Rim falloff) ECLIPSE's. Djs: Cast, the headliner and the six hype DJs by their
-		-- look names in studio/club/SeoulLookData.luau's DJ_LOOKS, placeholder until b4 wires the stadium's cast; Rotation,
-		-- the "counter" kind (b4's DjRotation.KIND.COUNTER) with the headliner moving every track ("track", b4's
-		-- Kit.ShowVenueRotation.Track); DropMove, the hype DJs' move on each drop, ECLIPSE's.
+		-- the Seoul 2100 stadium 한마당 CONVERGENCE (brief 42), dormant (venues.md "A dormant venue": Heads off, no family on,
+		-- no Rave) until its rig has a renderer and its crowd geometry reads; answer 143 switches it on, on ECLIPSE's
+		-- settings, once those land. Manifest: its manifest builder module in ReplicatedStorage.DalbitClub; Plan: its
+		-- generated plan data module in ReplicatedStorage.DalbitShared (venues.md v1.2). Beams (b1's values): HeadRange a
+		-- head's light reach, studs, ECLIPSE's ClubHead's; HeadTiltMax the heads' tilt limit, degrees from straight down
+		-- (90 level; 120 = 30 above level); LaserRange a beam's longest reach, studs, ECLIPSE's (the rig's LaserMax);
+		-- placeholders until b1 sends the roof geometry's values. Beat: every switch off, EnergyStep and MaxLate
+		-- ShowBeat's. Crowd: Counts, the dancers at each crowd level (the user's answers 32 and 36); ArriveRate,
+		-- LeaveRate, StartDancing and Shake (the camera shake's Club and Pit strengths and Rim falloff) ECLIPSE's; Looks,
+		-- the stadium's look data (studio/club/SeoulLookData.luau, a ClubLifeNames.Looks entry). Djs: Cast, the headliner
+		-- and the six hype DJs by their look names in SeoulLookData's DJ_LOOKS, placeholder until b4 wires the stadium's
+		-- cast; Rotation, the "counter" kind (b4's DjRotation.KIND.COUNTER) with the headliner moving every track
+		-- ("track", Kit.ShowVenueRotation.Track); DropMove, the hype DJs' move on each drop, ECLIPSE's.
 		hanmadang = table.freeze({
 			Id = "hanmadang",
 			Zone = "Hanmadang",
 			Lists = table.freeze({ Club = "Hanmadang", Hard = "Hanmadang" }),
 			Manifest = "SeoulManifest",
 			Plan = "SeoulShowPlan",
+			Beams = table.freeze({
+				HeadRange = Kit.Light.ClubHead.Range,
+				HeadTiltMax = 120,
+				LaserRange = Kit.Detail.LASER_MAX_REACH,
+			}),
 			Show = table.freeze({ Heads = false, Families = table.freeze({}) }),
 			Beat = table.freeze({
 				Shake = false,
@@ -8329,6 +8342,9 @@ do
 			}),
 			Crowd = table.freeze({
 				Counts = table.freeze({ Low = 60, Night = 90, Full = 120 }),
+				ArriveRate = ARRIVE_RATE,
+				LeaveRate = LEAVE_RATE,
+				Looks = "SeoulLookData",
 				StartDancing = CL.StartDancing,
 				Shake = table.freeze({
 					Club = CL.Client.ShakeClub,
