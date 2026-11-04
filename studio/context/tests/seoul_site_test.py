@@ -224,6 +224,47 @@ def test_reflex_corner():
     check(run > 0 and lap == 0.0 and not over, "at a right angle a walk runs past the corner, flush with the next")
 
 
+class LawnOut:
+    """A stand-in for seoul_landscape's builder: lawn() calls o.w.meta and o.box; it keeps each box's rect."""
+    def __init__(self):
+        self.rects = []
+        self.w = types.SimpleNamespace(meta=lambda *_: None)
+
+    def box(self, rect, *_, **__):
+        self.rects.append(rect)
+
+
+def test_band_touch():
+    """A keep-out or footprint that only touches a band (meets it along an edge) does not overlap it: it neither moves
+    an axis path nor cuts a lawn row; one across the band does both."""
+    land = runpy.run_path(os.path.join(CONTEXT, "seoul_landscape.py"), run_name="notmain")
+    site = types.SimpleNamespace(cx=5.0, foundations=[[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]])
+    check(land["axis_x"](site, 10.0, 20.0) == site.cx, "axis_x: a footprint touching the band's edge leaves the axis")
+    check(land["axis_x"](site, 5.0, 20.0) != site.cx, "axis_x: a footprint across the band moves the path beside it")
+    joint, far = land["JOINT"], 10 * land["D"]["plaza_r"]
+    box, x0, x1 = (40.0, 40.0, 60.0, 60.0), 0.0, 100.0
+    site = types.SimpleNamespace(bounds=(x0, 0.0, x1, 100.0), district_boxes=[box], block_boxes=[], solid_parts=[],
+                                 galleries=[], cx=far, cy=far,
+                                 at=lambda ang, r: (far + r * math.cos(ang), far + r * math.sin(ang)))
+    o = LawnOut()
+    land["lawn"](site, o)
+    rows = {}
+    for cx, cy, hu, hv, _ in o.rects:
+        if not x0 <= cx <= x1:           # the plaza's ring of lawn, round the far plaza
+            continue
+        key = (round(cy - hv, 6), round(cy + hv, 6))
+        rows[key] = rows.get(key, 0.0) + 2 * hu
+    lo, hi = box[1] - joint, box[3] + joint
+    cut = (box[2] - box[0]) + 4 * joint
+    for (ya, yb), width in sorted(rows.items()):
+        inside = ya >= lo - EPS and yb <= hi + EPS
+        want = (x1 - x0) - cut if inside else x1 - x0
+        check(abs(width - want) < EPS, f"lawn row {ya}..{yb}: {width} of lawn ({want}: cut only where the keep-out "
+              "overlaps the row, not where it touches it)")
+    check(any(ya >= lo - EPS and yb <= hi + EPS for ya, yb in rows) and any(yb <= lo + EPS for _, yb in rows),
+          "lawn rows both beside and across the keep-out")
+
+
 def fan_centroid(polys):
     """The area centroid by a fan of triangles from each polygon's first vertex (independent of poly_centroid's sum)."""
     total = sx = sy = 0.0
@@ -362,6 +403,7 @@ def main():
     test_concave()
     test_protocol()
     test_reflex_corner()
+    test_band_touch()
     test_ramp()
     test_ramp_derived()
     test_yard_link_lost()

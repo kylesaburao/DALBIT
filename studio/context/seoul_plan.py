@@ -130,7 +130,7 @@ SCENE_INDEX = ARCHIVE / "scene_index.json"
 # The Luau writer (seoul_plan_luau.py), which writes the generated modules from this run's tables; the writer's names
 # that other scripts read from the core are re-exported here.
 LUAU = runpy.run_path(str(HERE / "seoul_plan_luau.py"), run_name="notmain")
-normalise, lua_string = LUAU["normalise"], LUAU["lua_string"]
+normalise, lua_string, lua_key = LUAU["normalise"], LUAU["lua_string"], LUAU["lua_key"]   # lua_key: tests write Luau keys
 DIGITS, MODULE_CAP = LUAU["DIGITS"], LUAU["MODULE_CAP"]
 MODULE_EXT, PLAN_MODULE, PLAN_OUT = LUAU["MODULE_EXT"], LUAU["PLAN_MODULE"], LUAU["PLAN_OUT"]
 SHOW_PLAN_MODULE, SHOW_OUT, SHOW_ROOT_FIELDS = LUAU["SHOW_PLAN_MODULE"], LUAU["SHOW_OUT"], LUAU["SHOW_ROOT_FIELDS"]
