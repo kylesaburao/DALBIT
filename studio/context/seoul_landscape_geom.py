@@ -1,0 +1,279 @@
+#!/usr/bin/env python3
+"""Plan geometry for the stadium's site (seoul_landscape): oriented rects (cx, cy, hu, hv, yaw in degrees, CCW from
+plan +x), convex polygons (lists of plan points), their overlaps (SAT), cuts and distances, and a grid index of rects.
+Pure Python 3, stdlib only; no design values but MIN_PIECE.
+
+    rect_pts(r), ccw(pts), convex_hull(pts), edges(poly), overlap(a, b, grow), in_poly(p, poly), box_poly(box),
+    grow_box(box, g), poly_center(poly), dist_pt_rect(p, r), dist_pt_poly(p, poly), dist_poly_poly(a, b),
+    band_xrange(poly, y0, y1), edge_hit(poly, x, upper), frange(a, b, step), free_spans(a, b, cuts)
+    clip(r, poly, grow) / clip_all(r, polys, grow): r cut back along one of its own axes to clear poly (or None)
+    carve(r, poly, grow) / carve_all(rects, polys, grow): r less poly's bounding box in r's axes (up to four rects)
+    cut_round(rects, polys, grow): each rect clipped or carved, whichever fits its size against the polygon's
+    Index(rects, cell): .near(p, reach) indices, .covered(p, tol) whether p lies within tol of any rect
+"""
+import math
+
+MIN_PIECE = 1.0   # a cut piece narrower than this is left out (the site's overlays cover such cuts)
+
+
+def rect_pts(r):
+    """An oriented rect (cx, cy, hu, hv, yaw) -> its 4 corners, CCW."""
+    cx, cy, hu, hv, yaw = r
+    a = math.radians(yaw)
+    ux, uy, vx, vy = math.cos(a), math.sin(a), -math.sin(a), math.cos(a)
+    return [(cx + su * hu * ux + sv * hv * vx, cy + su * hu * uy + sv * hv * vy)
+            for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+
+
+def ccw(pts):
+    area = sum(pts[i - 1][0] * pts[i][1] - pts[i][0] * pts[i - 1][1] for i in range(len(pts)))
+    return list(pts) if area > 0 else list(reversed(pts))
+
+
+def convex_hull(pts):
+    pts = sorted(set((round(x, 6), round(y, 6)) for x, y in pts))
+    if len(pts) <= 2:
+        return pts
+
+    def half(seq):
+        h = []
+        for p in seq:
+            while len(h) >= 2 and ((h[-1][0] - h[-2][0]) * (p[1] - h[-2][1])
+                                   - (h[-1][1] - h[-2][1]) * (p[0] - h[-2][0])) <= 0:
+                h.pop()
+            h.append(p)
+        return h
+    lo, hi = half(pts), half(list(reversed(pts)))
+    return lo[:-1] + hi[:-1]
+
+
+def edges(poly):
+    """(outward unit normal, offset) per edge of a CCW convex polygon: outside is n.p > c."""
+    out = []
+    for i in range(len(poly)):
+        (x0, y0), (x1, y1) = poly[i], poly[(i + 1) % len(poly)]
+        ln = math.hypot(x1 - x0, y1 - y0)
+        if ln > 1e-9:
+            n = ((y1 - y0) / ln, -(x1 - x0) / ln)
+            out.append((n, n[0] * x0 + n[1] * y0))
+    return out
+
+
+def overlap(a, b, grow=0.0):
+    """Whether convex polygons a and b overlap by more than -grow on every separating axis (SAT)."""
+    for poly in (a, b):
+        for n, _ in edges(ccw(poly)):
+            pa = [n[0] * x + n[1] * y for x, y in a]
+            pb = [n[0] * x + n[1] * y for x, y in b]
+            if max(pa) + grow <= min(pb) or max(pb) + grow <= min(pa):
+                return False
+    return True
+
+
+def clip(r, poly, grow):
+    """r cut back along one of its own axes so it lies wholly outside the convex polygon poly grown by `grow` (the cut
+    that keeps the most), r itself when they don't meet, or None when less than min_piece is left."""
+    if not overlap(rect_pts(r), poly, grow):
+        return r
+    cx, cy, hu, hv, yaw = r
+    a = math.radians(yaw)
+    axes = ((math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a)))
+    best, best_area = None, 0.0
+    for n, c in edges(ccw(poly)):
+        need = c + grow - (n[0] * cx + n[1] * cy)
+        for k in (0, 1):
+            ax, other = axes[k], axes[1 - k]
+            h, ho = (hu, hv) if k == 0 else (hv, hu)
+            dot = n[0] * ax[0] + n[1] * ax[1]
+            slack = need + ho * abs(n[0] * other[0] + n[1] * other[1])
+            if abs(dot) < 1e-9:
+                lo, hi = (-h, h) if slack <= 0 else (1.0, 0.0)
+            elif dot > 0:
+                lo, hi = max(-h, slack / dot), h
+            else:
+                lo, hi = -h, min(h, slack / dot)
+            if hi - lo >= MIN_PIECE and (hi - lo) * ho > best_area:
+                m = (lo + hi) / 2
+                best_area = (hi - lo) * ho
+                nx, ny = cx + ax[0] * m, cy + ax[1] * m
+                best = (nx, ny, (hi - lo) / 2, hv, yaw) if k == 0 else (nx, ny, hu, (hi - lo) / 2, yaw)
+    return best
+
+
+def carve(r, poly, grow):
+    """r less the bounding box (in r's own axes) of the convex polygon poly grown by `grow`: up to four rects round it
+    (two the full height either side, two between them), each at least min_piece; [r] when they don't meet."""
+    if not overlap(rect_pts(r), poly, grow):
+        return [r]
+    cx, cy, hu, hv, yaw = r
+    a = math.radians(yaw)
+    u, v = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+    pu = [(x - cx) * u[0] + (y - cy) * u[1] for x, y in poly]
+    pv = [(x - cx) * v[0] + (y - cy) * v[1] for x, y in poly]
+    u0, u1 = max(-hu, min(pu) - grow), min(hu, max(pu) + grow)
+    v0, v1 = max(-hv, min(pv) - grow), min(hv, max(pv) + grow)
+    if v0 + hv < MIN_PIECE:   # no strip too thin to keep beside it: the middle pieces run to the edge instead
+        v0 = -hv
+    if hv - v1 < MIN_PIECE:
+        v1 = hv
+    out = []
+
+    def add(ua, ub, va, vb):
+        if ub - ua >= MIN_PIECE and vb - va >= MIN_PIECE:
+            mu, mv = (ua + ub) / 2, (va + vb) / 2
+            out.append((cx + u[0] * mu + v[0] * mv, cy + u[1] * mu + v[1] * mv, (ub - ua) / 2, (vb - va) / 2, yaw))
+    add(-hu, hu, -hv, v0)
+    add(-hu, hu, v1, hv)
+    add(-hu, u0, v0, v1)
+    add(u1, hu, v0, v1)
+    return out
+
+
+def carve_all(rects, polys, grow):
+    for poly in polys:
+        rects = [q for r in rects for q in carve(r, poly, grow)]
+    return rects
+
+
+def cut_round(rects, polys, grow):
+    """rects clear of each convex polygon grown by grow: a rect no longer than the polygon is narrow is cut back along
+    one axis (clip: no gap but on the cut side), a longer one carved round it (carve: the polygon may sit inside it)."""
+    for poly in polys:
+        xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+        small = min(max(xs) - min(xs), max(ys) - min(ys))
+        out = []
+        for r in rects:
+            if 2 * max(r[2], r[3]) <= small:
+                q = clip(r, poly, grow)
+                out += [] if q is None else [q]
+            else:
+                out += carve(r, poly, grow)
+        rects = out
+    return rects
+
+
+def clip_all(r, polys, grow):
+    for poly in polys:
+        if r is None:
+            return None
+        r = clip(r, poly, grow)
+    return r
+
+
+def dist_pt_rect(p, r):
+    cx, cy, hu, hv, yaw = r
+    a = math.radians(yaw)
+    dx, dy = p[0] - cx, p[1] - cy
+    u, v = dx * math.cos(a) + dy * math.sin(a), -dx * math.sin(a) + dy * math.cos(a)
+    return math.hypot(max(abs(u) - hu, 0.0), max(abs(v) - hv, 0.0))
+
+
+def in_poly(p, poly):
+    return all(n[0] * p[0] + n[1] * p[1] <= c for n, c in edges(ccw(poly)))
+
+
+def dist_pt_poly(p, poly):
+    if in_poly(p, poly):
+        return 0.0
+    best = math.inf
+    for i in range(len(poly)):
+        (x0, y0), (x1, y1) = poly[i], poly[(i + 1) % len(poly)]
+        dx, dy = x1 - x0, y1 - y0
+        t = max(0.0, min(1.0, ((p[0] - x0) * dx + (p[1] - y0) * dy) / ((dx * dx + dy * dy) or 1.0)))
+        best = min(best, math.hypot(p[0] - x0 - t * dx, p[1] - y0 - t * dy))
+    return best
+
+
+def dist_poly_poly(a, b):
+    """The least distance between convex polygons a and b (0 where they meet): a vertex of one against the other."""
+    if overlap(a, b):
+        return 0.0
+    return min(min(dist_pt_poly(p, b) for p in a), min(dist_pt_poly(q, a) for q in b))
+
+
+def band_xrange(poly, y0, y1):
+    """The x extent of a convex polygon within the band y0..y1, or None."""
+    xs = []
+    pts = list(poly)
+    e = 1e-6
+    for i in range(len(pts)):
+        a, b = pts[i - 1], pts[i]
+        if y0 + e < b[1] < y1 - e:
+            xs.append(b[0])
+        for y in (y0, y1):
+            if (a[1] - y) * (b[1] - y) < 0 and y0 - e < y < y1 + e:
+                xs.append(a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0]))
+    return (min(xs), max(xs)) if xs else None
+
+
+def box_poly(b):
+    x0, y0, x1, y1 = b
+    return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+
+
+def grow_box(b, g):
+    return (b[0] - g, b[1] - g, b[2] + g, b[3] + g)
+
+
+def poly_center(poly):
+    return sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly)
+
+
+def frange(a, b, step):
+    out, x = [], a
+    while x <= b + 1e-9:
+        out.append(x)
+        x += step
+    return out
+
+
+def free_spans(a, b, cuts):
+    spans = [(a, b)]
+    for c0, c1 in cuts:
+        nxt = []
+        for s0, s1 in spans:
+            if c1 <= s0 or c0 >= s1:
+                nxt.append((s0, s1))
+                continue
+            if c0 > s0:
+                nxt.append((s0, c0))
+            if c1 < s1:
+                nxt.append((c1, s1))
+        spans = nxt
+    return [(s0, s1) for s0, s1 in spans if s1 - s0 >= MIN_PIECE]
+
+
+def edge_hit(poly, x, upper):
+    """Where the vertical line x meets poly's upper (or lower) side: (y, that side's unit direction), or None."""
+    hits = []
+    for i in range(len(poly)):
+        (x0, y0), (x1, y1) = poly[i - 1], poly[i]
+        if x0 != x1 and (x0 - x) * (x1 - x) <= 0:
+            ln = math.hypot(x1 - x0, y1 - y0)
+            hits.append((y0 + (x - x0) / (x1 - x0) * (y1 - y0), ((x1 - x0) / ln, (y1 - y0) / ln)))
+    if not hits:
+        return None
+    return max(hits) if upper else min(hits)
+
+
+class Index:
+    """A grid hash of oriented rects' bounding boxes."""
+
+    def __init__(self, rects, cell):
+        self.cell, self.rects, self.grid = cell, rects, {}
+        for i, r in enumerate(rects):
+            pts = rect_pts(r)
+            xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+            for gx in range(math.floor(min(xs) / cell), math.floor(max(xs) / cell) + 1):
+                for gy in range(math.floor(min(ys) / cell), math.floor(max(ys) / cell) + 1):
+                    self.grid.setdefault((gx, gy), []).append(i)
+
+    def near(self, p, reach):
+        c, out = self.cell, set()
+        for gx in range(math.floor((p[0] - reach) / c), math.floor((p[0] + reach) / c) + 1):
+            for gy in range(math.floor((p[1] - reach) / c), math.floor((p[1] + reach) / c) + 1):
+                out.update(self.grid.get((gx, gy), ()))
+        return out
+
+    def covered(self, p, tol=0.0):
+        return any(dist_pt_rect(p, self.rects[i]) <= tol for i in self.near(p, tol))

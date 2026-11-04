@@ -30,6 +30,12 @@
 --     downbeats, phrases and sections are empty, firstBeat 0 and the reason Unknown (BeatMap.fromAnalysis refuses
 --     it). A tempo or duration that isn't a positive finite number is the same with Reason.InvalidInput, and
 --     duration 0 when it isn't finite.
+--   EclipseAnalysis.steady(key, tempo, duration, cfg) -> TrackAnalysis
+--     the analysis of a track with no logged analysis (brief 41 item 18): fromCues' grid for no cue map (beat 0 at
+--     0) at tempo, under one Unknown section over the whole grid whose energy is cfg.energy.Main (the default
+--     energy), confidence EclipseAnalysis.NoConfidence and Reason.Unknown; the analysis's confidence nil with
+--     Reason.Unknown. A tempo or duration that isn't a positive finite number gives fromCues' beatless analysis with
+--     Reason.InvalidInput.
 --   EclipseAnalysis.NoConfidence: the confidence an Unknown section carries (Section.confidence is required)
 -- Requires ClubCues, RaveClock, RaveSection and RaveNames (pure) and Show/ShowTypes and Show/ShowNames.
 -- Test: studio/club/tests/show/eclipse_analysis.luau.
@@ -153,13 +159,13 @@ local function boundaries(cues: { Cue }, beatLen: number, rampBeats: number, fro
 	return out
 end
 
--- a section the analysis can't tell: no label, no energy (calm) and no confidence
-local function unknownSection(startBeat: number, endBeat: number): Section
+-- a section the analysis can't tell: no label, no confidence, and energy (nil: none, calm)
+local function unknownSection(startBeat: number, endBeat: number, energy: number?): Section
 	local s: Section = {
 		startBeat = startBeat,
 		endBeat = endBeat,
 		label = ShowNames.SectionLabel.Unknown,
-		energy = nil,
+		energy = energy,
 		confidence = NO_CONFIDENCE,
 		reason = ShowNames.Reason.Unknown,
 	}
@@ -192,7 +198,7 @@ local function asSection(sec: RaveSection.Section, startBeat: number, endBeat: n
 	elseif sec.section == N.MAIN then
 		return known(startBeat, endBeat, ShowNames.SectionLabel.Main, e.Main, cfg)
 	end
-	return unknownSection(startBeat, endBeat)
+	return unknownSection(startBeat, endBeat, nil)
 end
 
 -- a and b are one run of a section: the same section, drop and peak, and for a build the same ramp (a build cue or a
@@ -231,20 +237,16 @@ local function mappedSections(cues: { Cue }, anchor: number, beatLen: number, fi
 	return sections
 end
 
-function EclipseAnalysis.fromCues(
+-- the analysis on a tempo grid from the cues (none: one Unknown section at unmapped energy); tempo and duration
+-- positive and finite
+local function gridded(
 	key: string,
-	tempo: number?,
-	cueMap: string?,
+	tempo: number,
+	cues: { Cue },
 	duration: number,
-	cfg: Config
-): (TrackAnalysis, { string })
-	local cues, bad = ClubCues.parse(cueMap)
-	if tempo == nil then
-		return beatless(key, duration, cfg, ShowNames.Reason.Unknown), bad
-	end
-	if not isFinite(tempo) or tempo <= 0 or not isFinite(duration) or duration <= 0 then
-		return beatless(key, duration, cfg, ShowNames.Reason.InvalidInput), bad
-	end
+	cfg: Config,
+	unmapped: number?
+): TrackAnalysis
 	local beatLen = RaveClock.tempoBeat(tempo, NO_RATE_CAP)
 	local anchor = RaveClock.anchor(cues)
 	local first, last = gridSpan(anchor, beatLen, duration)
@@ -257,7 +259,7 @@ function EclipseAnalysis.fromCues(
 	if mapped then
 		sections = mappedSections(cues, anchor, beatLen, first, last, cfg)
 	else
-		sections = { unknownSection(first, last) }
+		sections = { unknownSection(first, last, unmapped) }
 	end
 	local analysis: TrackAnalysis = {
 		key = key,
@@ -273,7 +275,35 @@ function EclipseAnalysis.fromCues(
 		confidence = if mapped then cfg.confidence else nil,
 		reason = if mapped then nil else ShowNames.Reason.Unknown,
 	}
-	return table.freeze(analysis), bad
+	return table.freeze(analysis)
+end
+
+local function positive(x: number): boolean
+	return isFinite(x) and x > 0
+end
+
+function EclipseAnalysis.fromCues(
+	key: string,
+	tempo: number?,
+	cueMap: string?,
+	duration: number,
+	cfg: Config
+): (TrackAnalysis, { string })
+	local cues, bad = ClubCues.parse(cueMap)
+	if tempo == nil then
+		return beatless(key, duration, cfg, ShowNames.Reason.Unknown), bad
+	end
+	if not positive(tempo) or not positive(duration) then
+		return beatless(key, duration, cfg, ShowNames.Reason.InvalidInput), bad
+	end
+	return gridded(key, tempo, cues, duration, cfg, nil), bad
+end
+
+function EclipseAnalysis.steady(key: string, tempo: number, duration: number, cfg: Config): TrackAnalysis
+	if not positive(tempo) or not positive(duration) then
+		return beatless(key, duration, cfg, ShowNames.Reason.InvalidInput)
+	end
+	return gridded(key, tempo, {}, duration, cfg, cfg.energy.Main)
 end
 
 return table.freeze(EclipseAnalysis)

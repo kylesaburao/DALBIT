@@ -4,48 +4,60 @@ The director's live state, so a new or compacted director session can carry
 on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
 
-**Last updated:** 2026-11-02, brief 41 session, before compaction.
+**Last updated:** 2026-11-03, brief 41 session, before the second compaction.
 
 ## Next session's scope
 
 None set. Ask the user.
 
-## Live state (2026-11-02, brief 41 session, before compaction): read this first
+## Live state (2026-11-03, brief 41 session, before the second compaction): read this first
 
-- **Scope:** brief 41 (`docs/prompts/41-show-control.md`, answers 1 to 24, items 1 to 21), widened by the user from
-  the heads-only first increment to every head scene (16), every ECLIPSE effect, the beat consumers, continuous
-  song registration and multiple venues. The source archive is `docs/detail-notes/show-control/archive/`.
-- **Live in MOONLIGHT (main, through Rojo):** the heads on the new core with BASELINE (b0f7a11c,
-  `Kit.ClubLife.Show.Heads = true`, off = today's code); the held-item grip fix (4d3013da); song registration
-  (31532378). The user saves and publishes.
-- **Rule: nothing else from brief 41 merges to main before the user's look round** (item 16): the new ScenePlan would
-  put new scenes live. Everything merges together after the user's yes.
-- **Rojo (all connected):** 34872 MOONLIGHT (main, auto-pull on); 34874 TestPlace (b1, at 9dce09b1); 34873 TestPlace2
-  (b2, 4d3013da); 34875 TestPlace3 (b3, e0ea379d); 34876 TestPlace4 (b4, 0213d974); 34877 TestPlace5 and 34878
-  TestPlace6 (d2's only, d1810dcc and 1738abb5); 34879 TestPlace7 (d2's only, its s2 the stadium shell, 4ff44f6a, connected 2026-11-02). TestPlace6's worktree and untracked testplace.project.json were made
-  this session.
-- **Builders (agent ids; message by id, names don't resolve):**
-  - b1 `a9d018a2706ba73dc` (took over from the old b1 `ad2c467fe777dabc2`, whose hand-off is on main at 1fcbcf1c):
-    venues.md v1.2 on b1-venue 3dc202e8; verifying b1-hook and b1-41-lasers, then the integration branch, the Fits
-    Kit fix (answer 25), the per-venue session, the client runner, item 18 part 2, the suite, a Play run, the ClubRig
-    build-turn request (expected diff from `git log b6f4d2de..main -- studio/build studio/context`), the look round.
-  - b2 `a4686fa0135080192` (TestPlace2): 41-sc with all 16 scenes and answer 24 (26b20b92); transitions, MACHINE dim
-    and head onsets running; then the full suite and gate, then the sha to b1. Held off main.
-  - b3 `aaaeeb973843f1ab7` (TestPlace3; took over from the old b3 `aef29e7fed06db084`, b3.md on main at 53e39afd). Next: the b3-42-reg sound fix, the TestPlace2 move and the band-logging re-run (stopped in group 2 of 9). Earlier state: item 19 room generators done (b3-41 6a52caa0, DECISIONS 5b261b7a); now
-    d2's liaison: FALL_Z, three lift banks, 18 stadium tracks (candidates to the user via the director), the stadium
-    sound zone, and the STAFF panel's per-venue crowd and music rows.
-  - b4 `ae630e7efd9202697` (TestPlace4): item 20 beat consumers green (b4-41-beat 0213d974); one Play run in
-    TestPlace4 next; then the stadium crowd/DJ fields for d2. Held off main. Its sub-worktrees wait for a delete yes.
-- **d2** (peer session `d2`, socket uds:/tmp/cc-socks/77178.sock): the Seoul 2100 project, brief 42
-  (`docs/prompts/42-seoul-2100.md`), placement approved (answer 39). Builders s1 to s5 (s1 TestPlace5 integrates, s4
-  TestPlace6). Owns `district_plan.py`, DistrictPlan, Ground_Streets and new Seoul files in studio/context; may add a
-  seoul kind to Build5o. Tells the director before every merge; studio/context reaches MOONLIGHT only at a released
-  turn. The stadium is the second venue through b1's contract (`venues.md` v1.1: `Kit.ShowVenues`, `RaveBuses.of`).
-- **Rules set this session (the user):** subagent cap 8 per builder; part cap about 500,000 (the "build limit");
-  the band-logger playtest may toggle HTTP in TestPlace2; the restaurant's CROWD row stays.
-- **Waiting on the user later:** the ClubRig build turn's expected diff; the look round of all 16 scenes and the
-  whole room (b1 gives the ForceScene command-bar line); b3's stadium track candidates; deleting the retired
-  `studio/club/tests/show/fixtures/trackkeys.luau` and the spent worktrees at the close-out.
+- **Scope:** brief 41 (`docs/prompts/41-show-control.md`, answers 1 to 25, items 1 to 21): every head scene (16),
+  every ECLIPSE effect through the new core, the beat consumers, continuous song registration (analysis only), more
+  than one venue. Plus managing d2's brief 42 (`docs/prompts/42-seoul-2100.md`, answers to 68 and d2's later ones)
+  and its cross-area asks to b3 and b4.
+- **Live in MOONLIGHT (main):** the heads on the new core with BASELINE (b0f7a11c), the grip fix (4d3013da), song
+  registration (31532378). Since then only additive files nothing live reads: Kit.ShowCrowd + VenueCrowdRules
+  (91586fc9), VenueNames (aba540f6), the doubled machine lock (ef2e6da0, `SLOTS_PER_CORE = 2`, the user's "builder
+  lock limit 2x" = the luau checker pool, 32 slots here).
+- **FALL_Z (b3's 49d853f6, -2085)** rides the ClubRig turn via b1-41-full: the writer runs Build5o.settings and reads back FallenPartsDestroyHeight (director's call 2026-11-03; a revert would make b3-42 re-add it).
+- **Brief 41 LANDED (2026-11-03):** the look round approved (answer 26); b1-41-full 53a9b038 merged to main at b954bcd0; ClubRig MOONLIGHT turn done by b2's writer (trial diff empty, rows = building.sums, Rig ShowVenue/ShowRig checked, FALL_Z -2085 read back, locks and joints PASS, backup deleted). Saved by the user. Open: b1's direct rave.sh on full (running when merged); the phase review (reviewer, docs/reviews/41-show-control-review.md); 73 spent brief 41 worktrees removed with the user's yes (b1-41-full and -cand stay until rave.sh ends); trackkeys.luau NOT deleted: studio/club/tests/show/trackcues.luau:15 still requires it, so it isn't retired.
+- **Merge rule:** nothing else from brief 41 merges before the user's look-round yes; b1 lands the whole set through
+  its integration branch, including b4-42-venue, b3-42-reg and d2's seoul-s3-kit, seoul-s3-mf/-manifest and
+  seoul-s3-looks (the hanmadang entry must land with Kit.ShowVenues). b3-42 (lifts, sound zone, CityLights, STAFF
+  rows, FALL_Z, Kit) is held for Seoul's MOONLIGHT turn.
+- **Rojo (all connected, moves by the four checks):** 34872 MOONLIGHT main + auto-pull; 34874 TestPlace (b1, 839634a7 b1-41-cand, place code final, 8-item Play granted; was
+  next move = b1-41-cand); 34873 TestPlace2 (d2 s5, 0245cedc b3-42-tp2 = s5 06bf26d2 + b3-42-below; b3 below-street Play PASSED (all 5 banks; -0 on StageLift fixed offline), HttpEnabled read false; the logging exception does not pass with it); 34875 TestPlace3 (d2 s4 v2 trials, 61adc66b s4-v2t);
+  34876 TestPlace4 (d2 s3, e2406753 seoul-s3-tp4); d2's only: 34877 TestPlace5 (s1, 81f6bd4a: seoul towers iteration 1 + s1 SeoulShow), 34878 TestPlace6 (s2 for the tower-joint trials, by the user via d2; 5a91395b = b1a3e0fb + b3's 61e52998),
+  34880 TestPlace8 (d2's s4, v2 lobbies/terraces/sky floors; worktree ../k-bbq-roblox-testplace8 made 2026-11-03 at main cabe4e5c, placeId 101926913549033, user connected); 34879 TestPlace7 (s2, cb12280e; worktree ../k-bbq-roblox-testplace7 made this session, placeId 111075347620240).
+- **Builders (message by id):**
+  - b1 `a389c446c53e42e2f` (third b1, took over from b1.md at cfa05c57 after the second passed 400k; the old b1's implementers a6d2f054 (cand) and abf1e549 (full) report to it): b1-41-cand (room 666a94e1, nodata, wire-throw, forced scene reaching the room 1728bcfd) is
+    running show/blasts/rave.sh; when green it sends the sha, I move TestPlace and it runs the 8-item Play
+    (playchecklist.md, look-round steps, standing spot). In parallel b1-41-full folds b4-42-venue, b3-42-reg,
+    seoul-s3-kit (VenueNames = main's superset), Show.Semantic -> ShowBeat, main; full suite + gate. Ready files in the
+    session scratchpad: lookround.md (TestPlace, 17 Client command-bar lines, Seek_Eclipse 12/92), buildturn.md (b2:
+    121-commit expected diff, the rig attribute/tag hand check), playchecklist.md. b4's 8a98181d to fold.
+  - b2 fresh `a4afff713ff058f6b` (started early to prep the build-turn request offline; old b2 `a4686fa0135080192` retired past 400k); b2.md current at df7790c7 (build-turn draft committed as docs/detail-notes/show-control/clubrig-buildturn-draft.md). Start a fresh b2 from b2.md at the user's look-round yes, for the ClubRig build turn. Old notes: idle except a
+    read-only review of b1-41-cand. 41-sc at 74b9314e (reach bound), b1-41-fits merged.
+  - b3 `aaaeeb973843f1ab7` (took over at 53e39afd): 24 stadium tracks logged (answer 66 keeps the short ones; answer
+    68 drops the silent PeakHourVelocity); b3-42-reg final at 6b26cb94 (gate down only, 257 passed), sent to b1;
+    four stadium tracks have no detected drop (told d2). b3-42 56ece0a7 green (252/0, with b3-42-below 39644be5: optional row fields + terrace stop, answer 104), held for Seoul's turn. The TestPlace6
+    tower-car Play is running (s4 holds writes until I say it's over); a second Play for the five below-street
+    lifts waits for s5's Below built (TestPlace5).
+  - b4 `ae630e7efd9202697` (past 400k at 407k; no replacement, since its queue is down to two small follow-ups: the
+    hanmadang Rotation constants and ClubLifeMusic's PlacedTag switch at b1's fold; it writes b4.md at close-out): b4-42-venue 006b9152 (per-venue crowd and DJs, ECLIPSE levels Off/Low/Night/Full =
+    Hina/22/30/38, Play passed); the NoPath was the navmesh not ready early in Play, not its code; Q's robustness fixes
+    done: b4-42-venue 8a98181d sent to b1 to fold (gate down only). At b1's fold it switches the Rotation strings to Kit.ShowVenueRotation.
+- **d2** (socket uds:/tmp/cc-socks/77178.sock): five builders s1-s5 at full parallel, s4 being replaced on its side;
+  the user is redesigning the towers (iteration 2, answers 69+: same heights, about twice as wide). It asks me for
+  every test-place move; I relay builder answers both ways.
+- **Rules set this session (the user):** cap 8 subagents per builder; part cap about 500,000; the band-logger
+  playtest may toggle HTTP in TestPlace2; the CROWD row stays; the session subagent limit is per session
+  (`CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=50` set in ~/.claude/settings.json, likely needs a restart); the luau checker
+  pool doubled.
+- **Waiting on the user later:** the look round on b1's candidate; the ClubRig MOONLIGHT build turn (buildturn.md);
+  deleting `studio/club/tests/show/fixtures/trackkeys.luau` and spent worktrees (b4's -a..-f, -h..-p, b3's many) at the
+  close-out; a session restart for the 50 limit; correcting the area table in docs/builders/README.md at close-out.
 
 ## Live state (2026-11-02, end of the brief 40 session): read this first
 

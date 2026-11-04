@@ -1,6 +1,7 @@
 --!strict
--- The show core's contract (brief 41 item 1): the record types every core module and every venue adapter shares, the
--- moving-heads subset of the portable contract (docs/detail-notes/show-control/archive/docs/02-contracts-and-data.md).
+-- The show core's contract (brief 41 items 1 and 15): the record types every core module and every venue adapter
+-- shares, the moving-heads subset of the portable contract
+-- (docs/detail-notes/show-control/archive/docs/02-contracts-and-data.md).
 -- Types only: the module returns an empty frozen table. The names these records hold (families, capabilities, scenes,
 -- reasons and the rest) come from ShowNames, whose unions are re-exported here, so a caller needs only this module for
 -- types. No Roblox API, no Kit and no ECLIPSE names: an adapter builds these records from its own values.
@@ -31,6 +32,11 @@ export type Recovery = ShowNames.Recovery
 export type LayerOp = ShowNames.LayerOp
 export type Reason = ShowNames.Reason
 export type CueKind = ShowNames.CueKind
+export type Pattern = ShowNames.Pattern
+export type Grouping = ShowNames.Grouping
+export type Envelope = ShowNames.Envelope
+export type Transition = ShowNames.Transition
+export type SetKind = ShowNames.SetKind
 
 -- a point or direction in the manifest's frame, or a linear RGB colour in [0, 1] per channel
 export type Vec3 = { x: number, y: number, z: number }
@@ -165,10 +171,14 @@ export type ScoreCue = {
 	variationKey: string,
 }
 
+-- why a cue (cueId) or, with cueId nil, the whole score plays other than its rule asks
+export type ScoreNote = { cueId: string?, reason: Reason }
+
 -- a track's show score, fixed per track (I05) and identified by the analysis, venue, preset and compiler versions
 -- plus the seed (I09). Its cues cover the track's beats from the first knot to the last, in order, with no gap or
 -- overlap (ScenePlan.compile). fallback is nil for a planned score; set, every cue is BASELINE because the plan failed
--- for that reason (A18: the fallback terminates).
+-- for that reason (A18: the fallback terminates). notes says where a planned score plays other than the scene rule
+-- asks (SceneRules): a note per such cue, and one with cueId nil for the whole score; nil or empty when none.
 export type ShowScore = {
 	trackKey: string,
 	seed: number,
@@ -178,6 +188,7 @@ export type ShowScore = {
 	compilerVersion: number,
 	cues: { ScoreCue },
 	fallback: Reason?,
+	notes: { ScoreNote }?,
 }
 
 -- the authoritative transport: song time = songAnchor + (serverTime - serverAnchor) * rate, or songAnchor while
@@ -229,6 +240,9 @@ export type BaselineSource = (fixtureId: string, songTime: number, beat: number)
 -- share.
 -- speedScale (nil means 1) in (0, 1] scales the speed share, a share of the fixture's Limits, when the venue's everyday
 -- scan caps sit below those limits (ECLIPSE: today's head caps over its moment caps).
+-- reach (nil means no bound), a positive length in manifest units, is the farthest beam length the venue's renderer
+-- draws: a target farther than reach from the fixture comes in along the floor, toward the fixture's floor point in the
+-- target's plan direction, until it is reach away (BaselineScan's header gives the rule).
 export type BaselineScan = {
 	zoneId: string,
 	period: number,
@@ -242,6 +256,7 @@ export type BaselineScan = {
 	alternateBlend: number,
 	limitSpread: boolean?,
 	speedScale: number?,
+	reach: number?,
 }
 
 -- a one-shot event at a song time: it fires on a forward crossing (previous, current] no later than maxLate seconds
@@ -292,7 +307,8 @@ export type SceneFit = { energy: number, fluidity: number, rare: boolean }
 
 -- the per-phrase planner's policy (the archive's planner.py plan_scenes): at most rareBudget rare scenes per track, no
 -- scene more than maxRepeat phrases running, and repetitionPenalty off a phrase's score for repeating the previous
--- scene. presetRevision identifies the scene parameters in the score (I09).
+-- scene. ScenePlan.planScenes takes these; ScenePlan.compile plans by SceneRules (answer 12) and reads only
+-- presetRevision, which identifies the scene parameters in the score (I09).
 export type PlannerParams = {
 	rareBudget: number,
 	maxRepeat: number,
@@ -300,10 +316,71 @@ export type PlannerParams = {
 	presetRevision: number,
 }
 
+-- an authored mirror plane for the mirror_pairs grouping (Mirror.mirrorPairs): the plane through point with normal,
+-- a fixture within centerTolerance of it staying solo, and a pair allowed at most maximumMismatch from an exact mirror
+export type MirrorPlane = { point: Vec3, normal: Vec3, centerTolerance: number, maximumMismatch: number }
+
+-- one scene's heads row (the scene catalogue, archive docs/12 and examples/presets.json "heads", plus the preset's
+-- entry, exit, duration and rarity), with the few geometry and pulse knobs the catalogue leaves to the venue. Scenes
+-- validates it (Scenes.valid) and its pattern's PatternFamily runs it; the light is Envelopes' by envelope.
+--   pattern: the head motion pattern; Scenes maps it to its PatternFamily
+--   grouping: how the Aim fixtures group (Groupings.form); a grouping the rig can't form falls back, reason Downgraded
+--   periodBeats: the geometry period in beats (> 0); breathing's period too
+--   envelope: the intensity envelope (Envelopes)
+--   floor, peak: the envelope's levels, 0 <= floor <= peak <= 1, fractions of the calibrated maximum (the
+--     catalogue's "base" and "peak")
+--   activeShare: in (0, 1], the share of the Aim fixtures lit (Groupings.lit: a stable subset spread across the
+--     groups, keyed per cue); the rest are dark. 1 lights every head
+--   entry, exit: the catalogue's transitions in and out
+--   durationBeats: the catalogue's nominal duration (> 0), data only: a cue spans what the score gives it
+--   rare: the catalogue's rare allocation
+--   zoneId: the zone the pattern plays over (a manifest zone)
+--   spreadShare: in (0, 1], the share of the zone's half extents the pattern spans
+--   groups: an integer >= 1, the groups neighbor_groups, spatial_banks and radial_sectors form (the others ignore it)
+--   pulseEvery: the pulsing envelopes' subdivision in beats (> 0) before comfort slows it (Envelopes.every)
+--   pulseWidth: a pulse's width in beats, in (0, pulseEvery]; impact's decay constant in beats
+--   mirror: the plane mirror_pairs pairs across; nil where the grouping isn't mirror_pairs (mirror_pairs without one
+--     falls back, reason Downgraded)
+--   extras: family-specific numbers, keyed by the names the family's module exports; nil when it needs none
+export type SceneSpec = {
+	pattern: Pattern,
+	grouping: Grouping,
+	periodBeats: number,
+	envelope: Envelope,
+	floor: number,
+	peak: number,
+	activeShare: number,
+	entry: Transition,
+	exit: Transition,
+	durationBeats: number,
+	rare: boolean,
+	zoneId: string,
+	spreadShare: number,
+	groups: number,
+	pulseEvery: number,
+	pulseWidth: number,
+	mirror: MirrorPlane?,
+	extras: { [string]: number }?,
+}
+
+-- a venue's stable lower-case id, chosen by the adapter; the core never reads it
+export type VenueId = string
+
+-- one flash-like onset for the aggregate flash guard: id is a stable keyed id, so the guard's choice is
+-- deterministic; time is in song seconds; a higher priority wins
+export type Onset = { id: string, time: number, priority: number }
+
 -- everything one show needs, all passed in by the adapter: the core reads no Kit and no Instance. scenes lists the
 -- scenes the planner may pick per phrase (BASELINE alone carries today's look); calmShare is the club's reduced-motion
 -- share of the rate caps; hardMax caps every intensity. planner is the planner's policy; nil plays the reference's
--- defaults (ScenePlan.REFERENCE_POLICY).
+-- defaults (ScenePlan.REFERENCE_POLICY). specs gives a scene its heads row: a listed scene with a spec runs its
+-- pattern's PatternFamily (Scenes) and Envelopes' light, ORBIT and HAMMER included; ORBIT and HAMMER without one run
+-- from orbit and hammer, and any other listed scene without one fails ShowCore.new (InvalidInput). eventBeats are the
+-- beat numbers of the track's approved events (onsets and peaks), strictly increasing, the event_pulse envelope's
+-- mask; nil pulses event_pulse on every beat. set is the track's set (answer 12's drop picks, SceneRules); nil plays
+-- the club set with a score note. transitionBeats is each cue boundary's transition window in beats (Transitions),
+-- clipped to half of the shorter neighbouring cue: finite and non-negative, 0 plays no windows, nil plays
+-- Transitions.DEFAULT_BEATS.
 export type ShowConfig = {
 	manifest: Manifest,
 	analysis: TrackAnalysis,
@@ -317,13 +394,21 @@ export type ShowConfig = {
 	calmShare: number,
 	hardMax: number,
 	planner: PlannerParams?,
+	specs: { [SceneId]: SceneSpec }?,
+	eventBeats: { number }?,
+	set: SetKind?,
+	transitionBeats: number?,
 }
 
 -- one compiled show: the score is fixed per track (I05); evaluate fills out[i] for the manifest's fixtures in order
--- at a song time, allocating nothing, and returns how many it wrote
+-- at a song time, allocating nothing, and returns how many it wrote. evaluateForced does the same with sceneId played
+-- over the whole track (a scene config.scenes lists; any other writes every intent with reason InvalidInput). onsets
+-- lists the head flash onsets under a comfort from the show's own compiled state (HeadOnsets)
 export type Show = {
 	score: ShowScore,
 	evaluate: (songTime: number, comfort: ComfortPolicy, out: { FixtureIntent }) -> number,
+	evaluateForced: (sceneId: SceneId, songTime: number, comfort: ComfortPolicy, out: { FixtureIntent }) -> number,
+	onsets: (comfort: ComfortPolicy) -> Outcome<{ Onset }>,
 }
 
 return table.freeze({})
