@@ -89,6 +89,7 @@ KIT = runpy.run_path(str(HERE / "seoul_below_kit.py"), run_name="notmain")
 HOUSE = KIT["house"]()
 DOOR_LIFT = KIT["DOOR_LIFT"]                 # a Room door's kind: a lift's landing in its wall (the kit's)
 DOOR_OPENING = KIT["DOOR_OPENING"]           # a Room door's kind: a plain opening to its ceiling (the kit's)
+DOCK_PASSAGE = KIT["DOCK_PASSAGE"]           # the Dock record's passage Room key (the kit's)
 WALL_T = HOUSE["WALL_T"]                     # a back-of-house wall (the house's partition)
 SLAB_T = HOUSE["SLAB_T"]                     # a room's floor and roof slab (the house's landing slab)
 LIFT_VALUES = LIFTS["lift_values"](HOUSE)    # the lifts module's car walls and running gaps
@@ -106,7 +107,10 @@ COL = 2                # why: a 60 cm square concrete column of a hall's grid
 DOCK_H = 4             # why: 1.2 m, a truck bed above the apron (the raised dock's height)
 DOCK_D = 44            # why: 13 m of dock behind the bays: pallets, a forklift turn and the goods lift clear of them
 BAY_W = 12             # why: a 3.6 m truck bay
-BAYS = 3
+BAYS = 2               # why: answer 133, two truck bays, so the hall's ends take the steps and the trolley ramp
+DOCK_END = 11          # why: past the outer bay to the hall's clear end: the bay door's post and bollard (0.8 past
+                       # the bay), the steps' 8 and a stud to the end wall, held FIT_OFF off it (whole studs)
+DOCK_LEN = BAYS * BAY_W + 2 * DOCK_END   # the dock hall's clear length along its gallery (answer 133: about 46)
 APRON = 46             # why: 14 m of apron, a 10 m rigid truck plus its swing to back onto a bay
 RAMP_W = 24            # why: two 3.6 m lanes and kerbs (the brief's 24)
 RAMP_SLOPE = 1 / 8     # why: the brief's steepest truck ramp
@@ -114,6 +118,8 @@ RAMP_DRAIN_W = 3       # why: a 0.9 m grated drain across the ramp's level foot,
 TRUCK_CLEAR = 14       # why: 4.2 m, a box truck's height and its clearance under the hall's portal
 ROAD_MEET_TOL = 1      # why: s1 sets the service road's centre lines on whole studs
 RAMP_HEAD = "TruckRamp"   # s1 reads the ramp's axis and head from this PlateOpenings entry
+RAMP_HEAD_KEY = "head"    # the TruckRamp entry's head point {x, y}: the ramp's top end, where the road meets it
+YARD_STAIR = "Yard service stair"   # s1's name for the stair down from the yard (seoul_site.YARD_STAIR)
 CAR_GAP = 0.5          # why: a lift car's running clearance to its shaft on each side
 LOBBY = 12             # why: a lift lobby's depth in front of the doors (the house's 12 lift lobby door)
 SUMP = dict(w=6, depth=4)   # why: a 1.8 m square drainage sump, 1.2 m deep
@@ -175,7 +181,6 @@ BRANCH_LEGS = (4, 8, 16, 24, 32, 48, 64)   # why: a middle leg's lengths tried (
 LEG1_MAX = 120         # why: the farthest leg 1 runs on to clear a pad before it turns (a compound's spacing)
 SHOW_CONTROL = dict(side=1, length=32, depth=48)   # the crew module's 48 x 32, its door on a short wall
 NE_SERVICE = dict(side=1)            # A's left (archive -u, plan north): its passage leaves A there
-DOCK_LEN = 38          # why: the dock hall's length along its gallery: three bays and the posts between them
 STEP = 1               # why: the placement searches step a stud at a time (the ramp's axis stays on whole studs)
 STOP_NAMES = dict(   # b3 (answers 59 to 61): each stop's names, Korean over English, and its display figure
     STAGE=("무대", "STAGE", "S"), PIT=("피트", "PIT", "B1"), DOCK=("하역장", "DOCK", "B1"), PLAZA=("광장", "PLAZA", "L"),

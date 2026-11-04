@@ -18,6 +18,7 @@ from seoul_below_base import (  # noqa: E402
     STAIR_TREAD, STOP_NAMES, TELEPORT_STOPS, WIDE, add, angle_gap, at, box_poly, corridor, cpoly, dirv, grow, heading,
     level_table, level_z, open_corridor, patch, project, rect_poly, ring_reach, room, room_on, rpoly, _others,
 )
+from seoul_below_yard import yard_stair  # noqa: E402
 from seoul_below_routes import (  # noqa: E402
     add_lift, concourse_stairs, galleries, gallery_rooms, l12_stairs, moved_rooms, ring_opening, risers, stage,
 )
@@ -222,6 +223,7 @@ def layout(ctx):
     gallery_rooms(L)
     ne_service(L)
     dock(L)
+    yard_stair(L)
     moved_rooms(L)
     level2(L)
     l12_stairs(L)

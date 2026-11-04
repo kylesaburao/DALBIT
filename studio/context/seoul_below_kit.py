@@ -78,6 +78,7 @@ DOOR_LIFT = "lift"
 DOOR_OPENING = "opening"
 DOOR_HEIGHT = "height"        # an opening door's clear height over the room's finished floor (optional)
 PLAIN_DOORS = frozenset((DOOR_LIFT, DOOR_OPENING))   # the kinds with no leaves and no casing
+DOCK_PASSAGE = "passage"   # the Dock record's key for its passage Room (the yard stair's, beside the ramp)
 FLAG_DECOR, FLAG_STRUCT, FLAG_NOSHADOW = "d", "s", "n"
 FLAGS_DECOR = FLAG_DECOR + FLAG_NOSHADOW
 
