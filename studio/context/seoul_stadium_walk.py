@@ -8,10 +8,12 @@ and spiral stair (grown by the stage's trim, and trim and shoe; walkway Plan.lua
 off the edge the stage's step-off stands on; one head when the two touch, as s5's spiral wraps the lift). Every
 other opening on the same floor blocks walking, and so does every part row standing at walking height: the
 section's own, and each other section's in seoul_plan.SECTIONS whose table ctx.tables holds when these checks run
-(Production's compound fences, say), decoded through seoul_rows.reader; another section's part is never a head's
-own. Each line names the other sections counted and those not (not run before these checks, not yet written, or
-without part rows). The joints' seams are not walk heads: each joint checks its own arc and lanes
-(seoul_stadium_joints).
+(Production's compound fences, say), decoded through seoul_rows.reader. Another section's part is never a floor
+head's own; on the deck, one inside the head's outline is (peer_inside: s5's lift head stands on the lift's
+footprint, by the stage contract). Each step-off lane is clipped to outside its head's outline
+(seoul_stadium_checks.lane_pieces). Each line names the other sections counted and those not (not run before these
+checks, not yet written, or without part rows). The joints' seams are not walk heads: each joint checks its own arc
+and lanes (seoul_stadium_joints).
 
 API
 - checks(ctx, tables, read, decoded) -> list[(bool, str)]: a line per head (a PENDING line for the deck while the
@@ -88,7 +90,8 @@ def _floor_heads(ctx: Any, openings: facade.Openings) -> list[WalkSpec]:
 def _deck_heads(ctx: Any, openings: facade.Openings, tables: dict[str, Any]) -> list[WalkSpec]:
     """The deck's heads: the lift's footprint grown by the stage's trim, the spiral stair's pieces by its trim and
     guard shoe; one head when the two touch (one opening, one guard), else two. The walkway is the house's aisle
-    minimum; the spiral's step-off lane LANE_W deep off the edge the stage's step-off stands on."""
+    minimum; the spiral's step-off lane LANE_W deep off the edge the stage's step-off stands on. Another section's
+    row inside a deck head's outline is its own (peer_inside)."""
     import seoul_plan
     import seoul_stadium_entrances as ent
     import seoul_stadium_floor as fl
@@ -106,7 +109,7 @@ def _deck_heads(ctx: Any, openings: facade.Openings, tables: dict[str, Any]) -> 
                                   (step[0], step[1]))]
     lane = _strip(stair[i], j, ctx.studs(fl.LANE_W))
     kw = {"walk": seoul_plan.CP["P"][PLAN_CLEAR_AISLE], "floor": ctx.z(dims.STAGE_TOP), "flush": fl.INLAY_RISE,
-          "height": seoul_plan.CP["P"][PLAN_DOOR_H]}
+          "height": seoul_plan.CP["P"][PLAN_DOOR_H], "peer_inside": True}
     if any(sc.polygon_distance(lift, p) <= sc.OWN_TOL for p in stair):
         return [(sc.WalkHead(DECK_JOINT_NAME, list(deck), [lift] + stair, lane=lane, **kw), [])]
     return [(sc.WalkHead(DECK_LIFT_NAME, [deck[0]], [lift], lane=None, **kw), list(deck[1:])),

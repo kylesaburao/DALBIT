@@ -15,10 +15,12 @@ stadium_heads; the floor's and the stage's tests build on it too) and step_edge(
 whichever section modules exist (the others print PENDING), runs checks(ctx, tables), prints
 the parts per model and the totals, and ends `ALL PASS` (exit 0) or lists each FAIL (exit 1). The walkability round
 the stair and lift heads (seoul_stadium_checks.walk_round) is tested on hand-made rows (a box inside the walkway, in
-the step-off lane or another opening fails; flush, overhead and the head's own parts don't count, and another
-section's part on the guard band is never the head's own), on other sections' tables in ctx.tables (a section's part
-rows counted, each other section named in the note whether counted or not) and on the section's parts with the inner
-wall's glass laid back across a concourse well's head, the layout before answer 80, which fails.
+the step-off lane or another opening fails; flush, overhead and the head's own parts don't count; another
+section's part on the guard band is not the head's own unless the head has peer_inside, when every other section's
+row inside its outline is; a lane reaching into the outline is clipped to outside it), on other sections' tables
+in ctx.tables (a section's part rows counted, each other section named in the note whether counted or not) and on
+the section's parts with the inner wall's glass laid back across a concourse well's head, the layout before answer
+80, which fails.
 """
 from __future__ import annotations
 
@@ -316,7 +318,37 @@ def test_walk_round() -> None:
     check(not hole.ok, "walk: another opening inside the walkway fails")
     peer = sc.walk_round(head, sc.blockers([guard], rows.corners, owner=_peer_keys()[0]))
     check(not peer.ok and peer.nearest is not None and peer.nearest.owner == _peer_keys()[0],
-          "walk: another section's part on the head's guard band is never its own and fails")
+          "walk: another section's part on the head's guard band is not its own by default and fails")
+    test_walk_peer_inside(head, guard)
+    test_walk_lane_clip(head)
+
+
+def test_walk_peer_inside(head: sc.WalkHead, guard: list[Any]) -> None:
+    """With peer_inside (the deck's heads), another section's rows inside the outline are the head's own, over its
+    opening too (s5's lift head on the lift footprint); one reaching past the outline still blocks."""
+    half, owner = UNIT / 2, _peer_keys()[0]
+    deck = head._replace(peer_inside=True)
+    over = _box(0, 0, UNIT / 2, GUARD, GUARD, UNIT)
+    inside = sc.walk_round(deck, sc.blockers([guard, over], rows.corners, owner=owner))
+    check(inside.ok, "walk: with peer_inside, another section's rows inside the outline are the head's own")
+    past = sc.walk_round(deck, sc.blockers([_box(half, 0, UNIT / 2, GUARD, GUARD, UNIT)], rows.corners, owner=owner))
+    check(not past.ok, "walk: with peer_inside, another section's row reaching past the outline still blocks")
+
+
+def test_walk_lane_clip(head: sc.WalkHead) -> None:
+    """A step-off lane reaching into the head's outline is clipped to outside it: a row in the clipped stretch is no
+    lane hit, one in the kept stretch is."""
+    half, owner = UNIT / 2, _peer_keys()[0]
+    lane = [(-half + GUARD, half), (-half - WALK, half), (-half - WALK, -half), (-half + GUARD, -half)]
+    reaching = head._replace(lane=lane)
+    area = sum(geom.polygon_area(p) for p in sc.lane_pieces(reaching))
+    check(abs(area - WALK * UNIT) < 1e-9, "walk: the lane less the outline, %.4f sq studs (%g)" % (area, WALK * UNIT))
+    band = _box(-half + GUARD / 2, 0, UNIT / 2, GUARD / 2, GUARD / 2, UNIT)   # in the outline, in the lane's reach
+    clipped = sc.walk_round(reaching, sc.blockers([band], rows.corners, owner=owner))
+    check(len(clipped.lane_hits) == 0, "walk: a row where the lane runs over the outline is no lane hit")
+    kept = sc.walk_round(reaching, sc.blockers([_box(-half - WALK + UNIT / 2, 0, UNIT / 2, UNIT / 2, UNIT / 2, UNIT)],
+                                               rows.corners, owner=owner))
+    check(len(kept.lane_hits) == 1, "walk: a row in the clipped lane's kept stretch is a lane hit")
 
 
 def _peer_keys() -> list[str]:
