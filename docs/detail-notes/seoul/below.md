@@ -114,7 +114,7 @@ frame (a well's `beside` and `openings`, a door's `s`) is unchanged by the expor
 
 ### Stair
 `{name, kind "spiral"|"switchback"|"straight", level, width, class, flights, landings, well (optional), core
-(optional), arc (optional)}`.
+(optional), arc (optional), head (optional)}`.
 - `level`: "L1", or "L2-L1" for the L1 to L2 switchbacks.
 - `flights`: `[{a [x, y], b [x, y] (walking-line start and end of the run, rising a to b), width, z0, z1, risers}]`;
   `landings`: `[{cx, cy, yaw, w, d, z}]`.
@@ -130,6 +130,8 @@ frame (a well's `beside` and `openings`, a door's `s`) is unchanged by the expor
   - A well with `beside` or `openings` cuts no foot or head exit of its own: its corridors' openings are its exits.
 - `core`: `{cx, cy, yaw, w, d}`, the stage lift's shaft the spiral wraps (another owner's), absent otherwise.
 - `arc`: a concourse stair's arc chord names, foot to gallery.
+- `head`: the underside of the upper floor a stair with no well arrives through (the stage spiral's: s2's deck
+  underside); nothing of the stair stands over it but the top treads. Luau form: a list of none or one number.
 
 ### Lift
 `{id, shaft {cx, cy, yaw, w, d}, car {w, d, h}, door_yaw, players_only, stops, top_z (optional)}`.
@@ -138,9 +140,12 @@ frame (a well's `beside` and `openings`, a door's `s`) is unchanged by the expor
   along the door face).
   door_yaw faces plan +x or -x (b3's banks).
 - `players_only`: true on the stage lift; no fit-out module reads it.
-- `stops`: `[{key, ko, en, label, z, head, lobby (optional), staff (optional)}]`.
+- `stops`: `[{key, ko, en, label, z, head, flush, lobby (optional), staff (optional)}]`.
   - key, ko, en, label from base's STOP_NAMES: STAGE (S), PIT (B1), DOCK (B1), SERVICE (B1), PLANT (B2), PLAZA (L),
     LOBBY (L). z the stop's finished floor; `head` true on a stop at the top whose head another section opens.
+  - `flush`: true on a stop whose door architrave lines a reveal cut in the landing wall, so nothing of the lift but
+    the stop plate stands out of the floor opening (StageLift's STAGE, in s2's deck); false on every other stop, whose
+    architrave stands LIFT_FRAME_D proud.
   - `lobby` (Luau form: uniform records; see SeoulPlanBelow): the stop's lobby Room, built by the lifts module with
     `room_shell(keep=(the landing side,))`; absent where the stop has none. A lobby omits its side facing the shaft.
   - `staff`: `[x, y, z]`, the point in front of the door on the PIT, DOCK and PLANT stops (TELEPORT_STOPS); the
