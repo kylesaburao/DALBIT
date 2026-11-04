@@ -6,14 +6,19 @@ the gallery junction and the street entrance, the stone floor with brass lines, 
 the board-formed concrete core with the lift lobby (`LiftLobby`, b3's lift bank landing), the canopy over the street
 entrance and the fit-out (reception desk, seating groups, planted trees, the tower's name and the way to the stadium).
 Rows through s1's writer (seoul_rows.RowWriter, docs/detail-notes/seoul/rows.md); placement only through ctx and the
-tower records (seoul_towers.tower_records), never world coordinates.
+tower records (seoul_towers.tower_records), never world coordinates. That is an archive tower's lobby (its record's
+source ARCHIVE); a design tower's (answers 87 to 91, 96 to 100) is seoul_towers_lobby_design's, which add() runs for
+every design record, and openings() and checks() dispatch the same way.
 
 API
-    add(ctx, rows, towers) -> {"Lifts": ..., "LobbyOpenings": ...}: the archive towers' lobbies
-        (seoul_towers.archive_towers: a design tower is iteration 2's, a NOTE names it, and it has no rows here)
-    checks(ctx, tables) -> [(passed, message)], per archive tower
+    add(ctx, rows, towers) -> {"Lifts": ..., "LobbyOpenings": ...}, and with a design tower among them also
+        "Arrivals" and "Terraces" (seoul_towers_lobby_design's docstring)
+    checks(ctx, tables, towers=None) -> [(passed, message)]: seoul_towers_lobby_checks'
     openings(ctx, record) -> [[(x, y), ...], ...]: plan polygons the megaframe's legs keep clear of (the street
-        entrance with its canopy, and the gallery junction), from the record alone (seoul_towers_frame reads it)
+        entrance with its canopy, and the gallery junction; a design tower's canopy and joint), from the record alone
+        (seoul_towers_frame reads it)
+    canopy(rows, plan, kw, box=None): the street entrance's canopy in plan["frame"] (box its (u0, u1, half width),
+        default the archive lobby's canopy_box)
     lift_layout, lift_lobby: seoul_towers_lift's (importable from here too; the module docstring there has their
         contract); the shared values, names and helpers are seoul_towers_layout's, the checks
         seoul_towers_lobby_checks', all importable from here
@@ -46,12 +51,13 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-MODULE = Path(__file__).stem   # this module's stem, for seoul_towers.archive_towers' NOTE
 REPO = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "gates"))
 import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
+import seoul_towers_lobby_design_plan as DP  # noqa: E402
+import seoul_towers_loft as TL  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 from seoul_towers_layout import (  # noqa: E402
     AGENT_R, BACK_T, BACK_TOP, CANOPY_T, CANOPY_W, CAR_SLAB, CHAIR_DEPTH, CHAIR_GAP, CHAIR_W, CLEAR_AISLE,
@@ -229,10 +235,12 @@ def _arc_pieces(glass, s0, s1):
     return out
 
 
-def entrance_leaves(rows, plan, kw):
-    """The sliding leaves, parked open behind the glass beside the opening (always walkable)."""
+def entrance_leaves(rows, plan, kw, set_in=None):
+    """The sliding leaves, parked open behind the glass beside the opening (always walkable), their middle set_in in
+    from the glass's centre line (LEAF_SET past its inner face when None)."""
     e0, e1 = plan["entrance"]
-    set_in = GLASS_T / 2 + LEAF_SET
+    if set_in is None:
+        set_in = GLASS_T / 2 + LEAF_SET
     for s0, s1 in ((e0 - ENTRANCE_W / 2, e0), (e1, e1 + ENTRANCE_W / 2)):
         for p0, p1, t in _arc_pieces(plan["glass"], s0, s1):
             n_in = (-_out(t)[0], -_out(t)[1])
@@ -421,10 +429,11 @@ def name_sign(rows, plan, lay, tower, kw):
 # ---------------------------------------------------------------------------------------------------- the entrance
 
 
-def canopy(rows, plan, kw):
-    """A flat thin canopy over the street entrance: oak soffit, dark deck, a stainless edge, downlights under it."""
+def canopy(rows, plan, kw, box=None):
+    """A flat thin canopy over the street entrance: oak soffit, dark deck, a stainless edge, downlights under it. box:
+    its (u0, u1, half width) in plan["frame"] (default canopy_box(plan), the archive lobby's)."""
     frame = plan["frame"]
-    u0, u1, half = canopy_box(plan)
+    u0, u1, half = canopy_box(plan) if box is None else box
     e = CANOPY_EDGE
     z0, z1 = LOBBY_H, LOBBY_H + CANOPY_T
     frame.box(rows, u0, u1 - e, -half + e, half - e, z0, z0 + CANOPY_SOFFIT_T, finish=FIN_OAK, flags=S, **kw)
@@ -442,7 +451,10 @@ def canopy(rows, plan, kw):
 
 
 def openings(ctx, record):
-    """Plan polygons the megaframe's legs keep clear of: the street entrance with its canopy, the gallery junction."""
+    """Plan polygons the megaframe's legs keep clear of: the street entrance with its canopy, the gallery junction (a
+    design tower's: the canopy and the joint, seoul_towers_lobby_design_plan.openings)."""
+    if record["source"] == TL.DESIGN:
+        return [poly for _, poly, _, _ in DP.openings(DP.design_plan(ctx, record))]
     plan = lobby_plan(ctx, record)
     frame, g = plan["frame"], plan["g"]
     u0, u1, half = canopy_box(plan)
@@ -613,8 +625,14 @@ def build_lobby(ctx, rows, tower, ids):
 def add(ctx, rows, towers):
     ids = TR.HouseIds()
     lifts, opens = {}, {}
-    for tower in ST.archive_towers(towers, MODULE):
+    for tower in ST.archive_towers(towers):
         row, ops = build_lobby(ctx, rows, tower, ids)
         lifts[tower["key"]] = {FLOOR_LOBBY: row}
         opens[tower["key"]] = ops
-    return {KEY_LIFTS: lifts, KEY_OPENINGS: opens}
+    out = {KEY_LIFTS: lifts, KEY_OPENINGS: opens}
+    design = [t for t in towers if t["source"] == TL.DESIGN]
+    if len(design) > 0:   # only then: the archive's tables stay as they are, with no empty design tables
+        import seoul_towers_lobby_design as LD   # lazily: it imports this module
+        for key, value in LD.add_design(ctx, rows, design, ids).items():
+            out.setdefault(key, {}).update(value)
+    return out

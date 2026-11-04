@@ -15,18 +15,21 @@ seoul_towers_lines)
         loft's rings in plan studs from seoul_towers_loft.loft (its SOURCE per tower, or sources {key: source}
         given: the archive's vertices through ctx or the tower's design spec, rounded to FACADE_DIGITS as the
         generated table holds them); centre the archive base's (answer 39's spot) for an archive loft, the placed
-        centre against the drum for a design loft (answer 88), which everything downstream follows; reach the widest
+        centre against the drum on its pad's bearing for a design loft (answers 88 and 109, seoul_towers_loft.PADS),
+        which everything downstream follows; sourceId the tower's own archive mass whatever its pad; reach the widest
         plan radius of the shaft above the lobby; model the tower's Models index when a writer is given (each tower's
         Persistent model), else 0
     footprints(ctx, sources=None) -> [{name, part, points}]: the iteration 2 footprint, published ahead of the build
         (answers 88-89): every tower from FOOTPRINT_SOURCE (DESIGN) unless sources {key: source} says otherwise,
-        whatever SOURCE builds. Per tower (name its nameEn), points the CCW plan polygon in studs. A design
-        tower gives one part "tower": the convex hull of its raft, its base ring and its foot ring's horseshoe
-        (seoul_towers_joint.foot_ring: the terrace out TERRACE_OUT, answers 105-106); no gallery (answer 88), and no
-        canopy (the lobby step places it). An archive tower gives part "tower" (the hull of the raft, the lobby's base
-        envelope and the entrance canopy's box) and part "gallery" (the podium gallery's plan rectangle). From the
-        archive and the lofts alone: it never runs section(), ctx.section(), ctx.district() or ctx.plate_openings(),
-        so s1's district_plan can read it while it builds its streets
+        whatever SOURCE builds. Per tower (name its nameEn), points the CCW plan polygon in studs, simple (it needn't
+        be convex). A design tower gives one part "tower": the convex hull of its raft, its base ring and
+        its foot ring's horseshoe (seoul_towers_joint.foot_ring: the terrace out TERRACE_OUT, answers 105-106), cut
+        along the drum's outer line (seoul_towers_drum_line.cut_outside: the hull's chord between the horseshoe's
+        ends dips into the drum, so the footprint follows the drum's outer line there and is concave along it); no
+        gallery (answer 88), and no canopy (the lobby step places it). An archive tower gives part "tower" (the hull
+        of the raft, the lobby's base envelope and the entrance canopy's box) and part "gallery" (the podium
+        gallery's plan rectangle). From the archive and the lofts alone: it never runs section(), ctx.section(),
+        ctx.district() or ctx.plate_openings(), so s1's district_plan can read it while it builds its streets
     archive_towers(towers, stem=None) -> [record]: the archive towers among towers, the ones the archive modules (frame,
         lobby, sky) build (iteration 2: a design tower is built by its v2 modules, seoul_towers_lines its lit lines);
         given a module's stem, one NOTE line naming it and the design towers it skips, when there are any. Each archive
@@ -40,14 +43,21 @@ seoul_towers_lines)
         extra tables of each towers module that exists (`add(ctx, rows, towers) -> dict`, run in MODULES order; a
         module's `ClearBands` {towerKey: [{z0, z1}]} joins the Facade's clear bands). Each module keeps its own
         seoul_towers_rows.HouseIds, so its house roles start with its own prefix (frame_, lobby_, sky_; this
-        module's are gallery_) and no two modules number the same role. Tables two modules return merge by
+        module's are gallery_ and raft_) and no two modules number the same role. Tables two modules return merge by
         merge_module: NESTED_TABLES (Lifts) a tower and floor at a time ({towerKey: {floorKey: row}}; the same tower
         and floor from two modules raises), LIST_TABLES (ArchDomains) concatenated in MODULES order, SHOW_TABLES (Show
         = {Venue, Runs}) by merge_show (one venue, else it raises; the runs concatenated); any other key from two
         modules raises
     merge_module(extra, bands, stem, got): one module's add() output into the section's tables (section() calls it per
         module; tests that build a few modules on their own writer merge through it too)
-    checks(ctx, tables) -> [(passed, message)], each module's `checks(ctx, tables)` after the section's own
+    checks(ctx, tables) -> [(passed, message)], each module's `checks(ctx, tables)` after the section's own, then
+        seoul_towers_venue_checks.checks (s3's venue run checks and the towers against the rig's envelopes)
+    add_foundation(ctx, rows, record, fid, ids=None, slots=()) -> the first piece's Parts index: the tower's raft less
+        its slots' openings (seoul_towers_raft.cut), every piece Meta component FOUNDATION_COMPONENT, placement the
+        tower's key; the first piece (the whole raft with no slots) under the archive's id fid, each further one under
+        ids.next(RAFT_PIECE) (ids a seoul_towers_rows.HouseIds, needed only when a slot cuts the raft)
+    check_rafts(ctx, tables, towers) -> [(passed, message)]: answer 100: each tower's FOUNDATION_COMPONENT parts are its
+        raft less its slots' openings, the slot an intended opening (seoul_towers_raft.check)
     check_lofts(ctx, towers) -> [(passed, message)]: per tower, for either source: every ring the same sides, level,
         strictly rising, strictly convex and CCW; the top within TOP_TOL of the brief's (EXPECTED_TOPS; a design loft's
         top_m through ctx.z, or top_share of it); no section twisting more than MAX_TWIST_STEP; and an INFO line
@@ -55,7 +65,13 @@ seoul_towers_lines)
         answer 39's (APPROVED_CENTRES); a design tower's (answer 88) on the archive centre's bearing within CENTRE_TOL,
         its base ring clearing the drum's outer line by SET within TOUCH_TOL, its envelope never nearer the drum than
         that at DRUM_STEP steps up to the drum's top (dims.DRUM_TOP), and an INFO line with the centre and its distance
-        from the root
+        from the root; the bearing is its pad's (seoul_towers_loft.PADS, answer 109)
+    segments_cross(a, b, c, d) -> bool: the segments cross at a point inside both (a touch at an end isn't one)
+    simple_ccw(poly) -> bool: no two non-adjacent edges cross and the polygon winds counter-clockwise
+    check_drum_clear(ctx, sources=None) -> [(passed, message)]: answers 88, 105 and 106: per design tower, no edge of
+        its footprint, raft, base ring, foot ring or terrace ends reaches more than TOUCH_TOL inside the drum's outer
+        line (every point of every edge, seoul_towers_drum_line.entering_edges), the footprint simple and CCW, and an
+        INFO line with the least distance of the footprint's edges from the root
 
 Models: one Persistent model per tower (Needle, Gust, SkyGate; parent 0), holding its foundation and, built by
 SeoulTowers.luau, its facade chunk models (<key>_Shaft_<n>: glass, facet edges and slab edges; <key>_Detail_<n>:
@@ -73,7 +89,9 @@ The foundations (P:Concrete, structural): seoul_towers_loft.foundation_box (the 
 and yaw; a design loft's raft on its axes, the archive raft's margin round its base on the three outer sides and
 none on the drum side), sunk so its top meets the ground slab's
 bottom (foundation_top, a deviation: the gallery floor and the lobby floors sit on it with no coplanar face; the
-archive puts its top at the street).
+archive puts its top at the street). Answer 100: section() cuts each raft by the Below owner's slots
+(seoul_towers_raft.load_slots: seoul_below.raft_slots(ctx), by tower nameEn), each removing its z0..z1 overlap with the
+raft; until seoul_below exports raft_slots every raft builds whole and section() prints one NOTE line.
 """
 import math
 import runpy
@@ -88,6 +106,7 @@ import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_heads as TH  # noqa: E402,F401  (re-exported: ST.TH)
 import seoul_towers_joint as TJ  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
+import seoul_towers_raft as RF  # noqa: E402
 from seoul_towers_joint import joint  # noqa: E402,F401  (re-exported: ST.joint)
 import seoul_towers_rows as TR  # noqa: E402
 from seoul_towers_loft import box_parts  # noqa: E402,F401  (re-exported: ST.box_parts)
@@ -133,6 +152,9 @@ DRUM_STEP = FLOOR      # studs: the design envelope is checked against the drum 
 FOOTPRINT_SOURCE = TL.DESIGN   # footprints() publishes iteration 2 ahead of the build (answers 88-89)
 MAX_TWIST_STEP = 5.0   # degrees a section may turn at most (s4's decision): GUST's facets stay near-planar quads
 FOOTPRINT_TOWER, FOOTPRINT_GALLERY = "tower", "gallery"   # footprints' parts
+CROSS_TOL = 1e-9       # a cross product this near zero is a touch, not a crossing (the simple-polygon check)
+FOUNDATION_COMPONENT = "foundation"   # every raft piece's Meta component
+RAFT_PIECE = "raft_piece"             # the house role of a raft's pieces after its first (answer 100's slots)
 
 
 # ---------------------------------------------------------------------------------------------------- the towers
@@ -165,11 +187,18 @@ def foundation_top(ctx):
     return ctx.z(ctx.constants["ground_slab_bottom"])
 
 
-def add_foundation(ctx, rows, record, fid):
-    (x, y), (sx, sy, sz), yaw = TL.foundation_box(ctx, record["key"], record["rings"], record["source"])
-    m = rows.meta(fid, GROUP, "foundation", record["key"])
-    return rows.box(x, y, foundation_top(ctx) - sz / 2, sx, sy, sz, yaw, finish=FIN_CONCRETE, meta=m,
-                    flags=SR.FLAG_STRUCTURAL, model=record["model"])
+def add_foundation(ctx, rows, record, fid, ids=None, slots=()):
+    """The raft less its slots' openings (seoul_towers_raft.cut): the first piece under the archive's id fid, the rest
+    under ids' RAFT_PIECE ids; the first piece's Parts index."""
+    raft = TL.foundation_box(ctx, record["key"], record["rings"], record["source"])
+    first = None
+    for k, ((x, y, z), (sx, sy, sz), yaw) in enumerate(RF.cut(raft, foundation_top(ctx), slots)):
+        m = rows.meta(fid if k == 0 else ids.next(RAFT_PIECE), GROUP, FOUNDATION_COMPONENT, record["key"])
+        part = rows.box(x, y, z, sx, sy, sz, yaw, finish=FIN_CONCRETE, meta=m, flags=SR.FLAG_STRUCTURAL,
+                        model=record["model"])
+        if first is None:
+            first = part
+    return first
 
 
 def raft_corners(ctx, record):
@@ -189,8 +218,9 @@ def footprints(ctx, sources=None):
     for record in tower_records(ctx, sources=chosen):
         if record["source"] == TL.DESIGN:
             outline, _ = TJ.foot_ring(ctx, record["rings"][0][1])
-            tower = TLY.hull(raft_corners(ctx, record) + record["rings"][0][1] + outline)
-            out.append(dict(name=record["nameEn"], part=FOOTPRINT_TOWER, points=TLY.ccw(tower)))
+            tower = TLY.ccw(TLY.hull(raft_corners(ctx, record) + record["rings"][0][1] + outline))
+            points = DL.cut_outside(ctx, tower, DL.outer_line(ctx))
+            out.append(dict(name=record["nameEn"], part=FOOTPRINT_TOWER, points=TLY.ccw(points)))
             continue
         plan = TLY.lobby_plan(ctx, record)
         frame, g = plan["frame"], plan["g"]
@@ -264,9 +294,10 @@ def section(ctx):
     rows = ctx.rows()
     ids = TR.HouseIds()
     towers = tower_records(ctx, rows)
+    slots = RF.by_tower(RF.load_slots(ctx) or [], [t["nameEn"] for t in towers])
     galleries = []
     for record, (_, _, _, _, _, fid, gid, gkey) in zip(towers, TOWERS):
-        add_foundation(ctx, rows, record, fid)
+        add_foundation(ctx, rows, record, fid, ids, slots[record["nameEn"]])
         if record["source"] == TL.ARCHIVE:     # answer 88: the galleries go for design towers
             galleries.append(add_gallery(ctx, rows, ids, record, gid, gkey))
     extra = {}
@@ -309,10 +340,10 @@ def expected_top(ctx, t):
 
 
 def check_placed(ctx, t):
-    """Answer 88: a design tower on its archive bearing, its base against the drum's outer line, clear of it to the
-    drum's top."""
+    """Answer 88: a design tower on its pad's archive bearing (answer 109), its base against the drum's outer line,
+    clear of it to the drum's top."""
     root = (ctx.root.x, ctx.root.y)
-    ax, ay = TL.archive_centre(TL.archive_rings(ctx, t["sourceId"]))
+    ax, ay = TL.pad_centre(ctx, t["key"])
     far = math.hypot(ax - root[0], ay - root[1])
     cx, cy = t["centre"][0] - root[0], t["centre"][1] - root[1]
     off = abs(cx * (ay - root[1]) - cy * (ax - root[0])) / far
@@ -324,14 +355,60 @@ def check_placed(ctx, t):
                 | {min(drum_top, k * DRUM_STEP) for k in range(int(drum_top // DRUM_STEP) + 2)})
     least = min(DL.clearance(envelope(t, z), drum) for z in zs)
     dist = math.hypot(cx, cy)
-    return [(off <= CENTRE_TOL and ahead, f"{t['key']} centre {t['centre']} is {off:.3f} off the archive centre's "
-                                         f"bearing from the root"),
+    return [(off <= CENTRE_TOL and ahead, f"{t['key']} centre {t['centre']} is {off:.3f} off its pad "
+                                         f"{TL.PADS[t['key']]}'s slid bearing from the root (answers 109 and 112)"),
             (abs(base_gap - SET) <= TOUCH_TOL, f"{t['key']} base clears the drum's outer line by {base_gap:.4f} "
                                                f"(SET {SET}, TOUCH_TOL {TOUCH_TOL})"),
             (least >= SET - TOUCH_TOL, f"{t['key']} envelope at least {least:.4f} off the drum's outer line at "
                                        f"{len(zs)} heights to the drum's top z {drum_top:.1f}"),
             (True, f"INFO {t['key']} placed: centre ({t['centre'][0]:.3f}, {t['centre'][1]:.3f}), {dist:.3f} from "
                    f"the root (the archive's {far:.3f})")]
+
+
+def segments_cross(a, b, c, d):
+    """Segments a-b and c-d cross at a point inside both (a touch at an end isn't a crossing)."""
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    return (side(a, b, c) * side(a, b, d) < -CROSS_TOL) and (side(c, d, a) * side(c, d, b) < -CROSS_TOL)
+
+
+def simple_ccw(poly):
+    """No two non-adjacent edges cross, and the polygon winds counter-clockwise."""
+    n = len(poly)
+    edges = [(poly[k], poly[(k + 1) % n]) for k in range(n)]
+    for i in range(n):
+        for j in range(i + 2, n):
+            if i == 0 and j == n - 1:
+                continue
+            if segments_cross(*edges[i], *edges[j]):
+                return False
+    return TL.area(poly) > 0
+
+
+def check_drum_clear(ctx, sources=None):
+    import seoul_towers_layout as TLY   # lazily: it imports this module at its top level
+    chosen = {key: FOOTPRINT_SOURCE for key in TL.SOURCE}
+    chosen.update(sources or {})
+    drum = DL.outer_line(ctx)
+    prints = {f["name"]: f["points"] for f in footprints(ctx, chosen) if f["part"] == FOOTPRINT_TOWER}
+    root = (ctx.root.x, ctx.root.y)
+    out = []
+    for t in tower_records(ctx, sources=chosen):
+        if t["source"] != TL.DESIGN:
+            continue
+        outline, ends = TJ.foot_ring(ctx, t["rings"][0][1])
+        fp = prints[t["nameEn"]]
+        parts = dict(footprint=fp, raft=raft_corners(ctx, t), base=t["rings"][0][1], ring=outline)
+        bad = {name: DL.entering_edges(poly, drum, TOUCH_TOL) for name, poly in parts.items()}
+        bad["terrace ends"] = [k for k, e in enumerate(ends)
+                               if DL.entering_edges([e[TJ.E_INNER], e[TJ.E_OUTER]], drum, TOUCH_TOL, closed=False)]
+        bad = {name: ks for name, ks in bad.items() if ks}
+        least = min(TLY.seg_dist(root, fp[k], fp[(k + 1) % len(fp)]) for k in range(len(fp)))
+        out += [(not bad, f"{t['nameEn']} clear of the drum's outer line (TOUCH_TOL {TOUCH_TOL}): edges reaching in "
+                          f"{bad}"),
+                (simple_ccw(fp), f"{t['nameEn']} footprint: {len(fp)} points, simple and CCW"),
+                (True, f"INFO {t['nameEn']} footprint edges at least {least:.3f} from the root")]
+    return out
 
 
 def check_loft(ctx, t):
@@ -371,6 +448,28 @@ def check_lofts(ctx, towers):
     return out
 
 
+def check_rafts(ctx, tables, towers):
+    """Answer 100: each raft in the tables is its foundation box less its slots' openings (seoul_towers_raft.check);
+    the whole raft when seoul_below's slots aren't available."""
+    slots = RF.by_tower(RF.load_slots(ctx, note=None) or [], [t["nameEn"] for t in towers])
+    reader = SR.reader(tables)
+    cols = [part_col(c) for c in ("cx", "cy", "cz", "sx", "sy", "sz", "yaw")]
+    pieces = {t["key"]: [] for t in towers}
+    for i in range(1, reader.count() + 1):
+        row = reader.part(i)
+        if row[part_col("meta")] == 0:
+            continue
+        m = reader.meta(row[part_col("meta")])
+        if m["component"] == FOUNDATION_COMPONENT and m["placement"] in pieces:
+            x, y, z, sx, sy, sz, yaw = (row[c] for c in cols)
+            pieces[m["placement"]].append(((x, y, z), (sx, sy, sz), yaw))
+    out = []
+    for t in towers:
+        raft = TL.foundation_box(ctx, t["key"], t["rings"], t["source"])
+        out += RF.check(raft, foundation_top(ctx), slots[t["nameEn"]], pieces[t["key"]], t["nameEn"])
+    return out
+
+
 def check_rows(tables):
     parts = tables.get(SR.KEY_PARTS, [])
     n_meta, n_models = len(tables.get(SR.KEY_META, [])), len(tables.get(SR.KEY_MODELS, []))
@@ -389,12 +488,15 @@ def check_rows(tables):
 
 def checks(ctx, tables):
     towers = tower_records(ctx)
-    out = check_ids(ctx) + check_lofts(ctx, towers) + check_rows(tables) + check_galleries(ctx, tables, towers)
+    out = check_ids(ctx) + check_lofts(ctx, towers) + check_drum_clear(ctx) + check_rafts(ctx, tables, towers)
+    out += check_rows(tables)
+    out += check_galleries(ctx, tables, towers)
     out += check_facade(towers, tables) + check_people(towers, tables) + check_panels(towers, tables)
     for stem, mod in load_modules(note=False):
         if "checks" in mod:
             out += list(mod["checks"](ctx, tables))
         else:
             out.append((False, f"{stem} has no checks(ctx, tables)"))
-    return out
+    import seoul_towers_venue_checks as TV   # lazily: it imports this module at its top level
+    return out + TV.checks(ctx, tables, towers)
 
