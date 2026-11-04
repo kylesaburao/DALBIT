@@ -14,7 +14,12 @@
 -- and an unknown one keeps the plan with one warning; a head the reader doesn't know is left alone; a track not yet
 -- warmed, a refused track (no data, its length not finite: warned once for its missing data and once
 -- refused) and an interim track whose length isn't known each return a reason and leave the
--- bus untouched; a fixture key that names no head fails new and baselineSource with one warning; the heads compile
+-- bus untouched; two fixtures sharing an id fail new and baselineSource with one warning each, and a manifest with no
+-- floor zone (no root surface) fails new with one; ECLIPSE's BASELINE source reads head N for fixture N, the head its
+-- bindingKey names; EclipseShow.floorZone is ECLIPSE's pit and the stadium's floor, and BASELINE's scan runs over it;
+-- the stadium (SeoulManifest over the real SeoulShowPlan) runs RaveRigVenue.start's pure steps: its BASELINE source and
+-- its venue session on ECLIPSE's Show compile every logged track, and forced BASELINE gives every head a finite aim
+-- within its limits and an intensity in [0, 1], its head's level read, with no warning; the heads compile
 -- once per track however many frames fill (Kit's Planner read once per compile); a logged track's heads' cue list is
 -- its builder's, made once (a nil answer too), and none without it; through RaveShow.trackCues with
 -- Kit.ClubLife.Show.Cues (RaveRig's wiring) every ECLIPSE track (its Kit.ShowVenues entry's club and hard sets,
@@ -28,6 +33,8 @@
 local RaveShow = require("../../client/RaveShow")
 local EclipseShow = require("../../client/EclipseShow")
 local EclipseManifest = require("../../client/EclipseManifest")
+local SeoulManifest = require("../../client/SeoulManifest")
+local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local Names = require("../../client/EclipseShowNames")
 local ShowTypes = require("../../client/Show/ShowTypes")
 local ShowNames = require("../../client/Show/ShowNames")
@@ -93,6 +100,8 @@ local function finite(x: number): boolean
 end
 
 local manifest = EclipseManifest.build(Plan, Kit)
+-- the stadium's heads over its real client data (its Kit.ShowVenues entry's Manifest and Plan)
+local STADIUM = SeoulManifest.build(SeoulShowPlan, Kit)
 local SHOW = Kit.ClubLife.Show
 local comfort: ShowTypes.ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = false }
 
@@ -247,7 +256,11 @@ end
 
 -- the floor plane head i's aim point sits on at song time t: the pit's, or for a VIP head under BASELINE the pit's
 -- blended to its ledge's by the scan's alternate weight
-local SCAN = EclipseShow.baselineScan(Kit, manifest)
+local SCAN = (function(): ShowTypes.BaselineScan
+	local scan = EclipseShow.baselineScan(Kit, manifest)
+	assert(scan ~= nil, "ECLIPSE: no BASELINE scan")
+	return scan
+end)()
 local ZONES: { [string]: ShowTypes.Zone } = {}
 for _, z in manifest.zones do
 	ZONES[z.id] = z
@@ -542,21 +555,22 @@ test("fill: a failing step leaves the bus untouched and returns a reason", funct
 	eq(snapshot(bus), before, "no length: the bus")
 end)
 
-test("new: a fixture key that names no head fails with one warning", function()
-	local fixtures = table.clone(manifest.fixtures)
-	local broken = table.clone(fixtures[1])
-	broken.bindingKey = Names.Venue
-	fixtures[1] = broken
-	local warnings: { string } = {}
-	local made = RaveShow.new({
-		manifest = {
-			schemaVersion = manifest.schemaVersion,
-			venueId = manifest.venueId,
-			revision = manifest.revision,
-			units = manifest.units,
-			fixtures = fixtures,
-			zones = manifest.zones,
-		},
+-- a copy of the ECLIPSE manifest with its own fixtures and zones
+local function manifestWith(fixtures: { ShowTypes.Fixture }, zones: { ShowTypes.Zone }): ShowTypes.Manifest
+	return {
+		schemaVersion = manifest.schemaVersion,
+		venueId = manifest.venueId,
+		revision = manifest.revision,
+		units = manifest.units,
+		fixtures = fixtures,
+		zones = zones,
+	}
+end
+
+-- RaveShow.new over m, its warnings collected
+local function newOver(m: ShowTypes.Manifest, warnings: { string }): ShowTypes.Outcome<RaveShow.RaveShow<Vec3>>
+	return RaveShow.new({
+		manifest = m,
 		kit = Kit,
 		tracks = TrackData,
 		levels = function(_n: number): (number?, boolean)
@@ -569,23 +583,133 @@ test("new: a fixture key that names no head fails with one warning", function()
 		end,
 		scenes = NO_SCENES,
 	})
-	assert(not made.ok, "new took a key with no head number")
+end
+
+test("new and baselineSource: two fixtures sharing an id fail with one warning each", function()
+	local fixtures = table.clone(manifest.fixtures)
+	local twin = table.clone(fixtures[2])
+	twin.id = fixtures[1].id
+	fixtures[2] = twin
+	local shared = manifestWith(fixtures, manifest.zones)
+	local warnings: { string } = {}
+	local made = newOver(shared, warnings)
+	assert(not made.ok, "new took two fixtures with one id")
 	eq(made.reason, ShowNames.Reason.InvalidInput, "reason")
 	eq(#warnings, 1, "warnings")
-	local source = RaveShow.baselineSource({
-		schemaVersion = manifest.schemaVersion,
-		venueId = manifest.venueId,
-		revision = manifest.revision,
-		units = manifest.units,
-		fixtures = fixtures,
-		zones = manifest.zones,
-	}, function(_n: number): (number?, boolean)
+	local source = RaveShow.baselineSource(shared, function(_n: number): (number?, boolean)
 		return nil, false
 	end, function(message: string)
 		table.insert(warnings, message)
 	end)
-	eq(source, nil, "a BASELINE source for a key with no head number")
+	eq(source, nil, "a BASELINE source for two fixtures with one id")
 	eq(#warnings, 2, "warnings with the source")
+end)
+
+test("new: a manifest with no floor zone (no root surface) fails with one warning", function()
+	local zones: { ShowTypes.Zone } = {}
+	for _, z in manifest.zones do
+		if z.topology ~= ShowNames.Topology.Surface then
+			table.insert(zones, z)
+		end
+	end
+	local warnings: { string } = {}
+	local made = newOver(manifestWith(manifest.fixtures, zones), warnings)
+	assert(not made.ok, "new took a manifest with no floor zone")
+	eq(made.reason, ShowNames.Reason.InvalidInput, "reason")
+	eq(#warnings, 1, "warnings")
+end)
+
+test("baselineSource: ECLIPSE's head N is its fixture N, the head its bindingKey names (Head_N)", function()
+	-- a reader whose level names the head it was asked for, white on even heads
+	local function levels(n: number): (number?, boolean)
+		return n / (#manifest.fixtures + 1), n % 2 == 0
+	end
+	local source = RaveShow.baselineSource(manifest, levels, function(message: string)
+		error("warned: " .. message)
+	end)
+	assert(source ~= nil, "no BASELINE source")
+	for i, f in manifest.fixtures do
+		eq(headOf[i], i, f.bindingKey .. ": its head number is not its place")
+		local n = headOf[i]
+		local level, white = levels(n)
+		local light = source(f.id, 0, 0)
+		eq(light.intensity, level, f.bindingKey .. ": intensity")
+		eq(light.color ~= nil, white, f.bindingKey .. ": white")
+	end
+end)
+
+test("floorZone: ECLIPSE's is its pit, the stadium's its floor; the BASELINE scan runs over it", function()
+	local pit = EclipseShow.floorZone(manifest)
+	assert(pit ~= nil, "ECLIPSE: no floor zone")
+	eq(pit.id, Names.Zone.Pit, "ECLIPSE's floor zone")
+	eq(SCAN.zoneId, Names.Zone.Pit, "ECLIPSE's scan zone")
+	local floor = EclipseShow.floorZone(STADIUM)
+	assert(floor ~= nil, "the stadium: no floor zone")
+	eq(floor.id, SeoulShowPlan.Production.Names.Zone.Floor, "the stadium's floor zone")
+	local scan = EclipseShow.baselineScan(Kit, STADIUM)
+	assert(scan ~= nil, "the stadium: no BASELINE scan")
+	eq(scan.zoneId, floor.id, "the stadium's scan zone")
+	eq(EclipseShow.floorZone(manifestWith(manifest.fixtures, {})), nil, "a manifest with no zones")
+end)
+
+test("the stadium: its venue session starts over SeoulShowPlan; every head's BASELINE intent valid", function()
+	-- RaveRigVenue.start's pure steps in its order (its Instances, workspace and task.defer stay out): the
+	-- venue's manifest, the BASELINE source over the bus's head levels, the session on ECLIPSE's Show (answer 143)
+	local fixtures = STADIUM.fixtures
+	local bus = newBus()
+	for i in fixtures do
+		bus.heads[i] = i / (#fixtures + 1)
+		bus.headWhite[i] = i % 2 == 0
+	end
+	local read: { [number]: boolean } = {}
+	local warnings: { string } = {}
+	local source = RaveShow.baselineSource(STADIUM, function(n: number): (number?, boolean)
+		read[n] = true
+		return bus.heads[n], bus.headWhite[n] == true
+	end, function(message: string)
+		table.insert(warnings, message)
+	end)
+	assert(source ~= nil, "no BASELINE source: " .. table.concat(warnings, " | "))
+	local session = VenueShow.new({
+		venueId = STADIUM.venueId,
+		show = SHOW,
+		kit = Kit,
+		manifest = STADIUM,
+		hardTracks = Kit.Sound.Party[Kit.ShowVenues.hanmadang.Lists.Hard],
+		tracks = TrackData,
+		baselineSource = source,
+		warn = function(message: string)
+			table.insert(warnings, message)
+		end,
+	})
+	for _, key in keys do
+		assert(session.prepare(key, nil, comfort), key .. ": prepare failed: " .. table.concat(warnings, " | "))
+		local track = session.trackOf(key)
+		assert(track ~= nil and track.heads ~= nil, key .. ": no heads' show: " .. table.concat(warnings, " | "))
+		for _, t in SAMPLES do
+			table.clear(read)
+			local frame = session.step({
+				trackKey = key,
+				songTime = t,
+				comfort = comfort,
+				jumped = false,
+				scene = ShowNames.SceneId.Baseline,
+			})
+			eq(frame.headCount, #fixtures, key .. " at " .. t .. ": heads")
+			for i, f in fixtures do
+				local what = key .. " at " .. t .. ", " .. f.id
+				local intent, lim = frame.heads[i], f.limits
+				local pan, tilt = intent.pan, intent.tilt
+				assert(pan ~= nil and tilt ~= nil and finite(pan) and finite(tilt), what .. ": no finite aim")
+				assert(pan >= lim.panMin - TOL and pan <= lim.panMax + TOL, what .. ": pan " .. pan .. " past its limits")
+				assert(tilt >= lim.tiltMin - TOL and tilt <= lim.tiltMax + TOL, what .. ": tilt " .. tilt .. " past limits")
+				local level = intent.intensity
+				assert(finite(level) and level >= 0 and level <= 1, what .. ": intensity " .. level)
+				assert(read[i] == true, what .. ": its head's level was never read")
+			end
+		end
+	end
+	eq(#warnings, 0, "warnings: " .. table.concat(warnings, " | "))
 end)
 
 test("compile once: the heads compile once per track (the session's), however many frames fill", function()
