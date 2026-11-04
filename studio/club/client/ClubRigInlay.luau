@@ -2,8 +2,8 @@
 -- ECLIPSE's light rig: the VIP dance inlay, on its own frame handler after ClubRig's.
 --   ClubRigInlay.new(ref) -> Inlay  -- the inlay's state for the ObjectValue ref (the script's VipDance), each field
 --       written by step only: its flash (0..1), its clock, its last flash (its clock), the Drop count and Burst it last
---       saw, when a burst's start is due to flash (nil for none), and the bus's tile levels as last shown with the bus's
---       last flash
+--       saw, when a burst's start is due to flash (nil for none), the bus's tile levels as last shown with the bus's
+--       last flash, and each tile part's number (InlayTiles.index), kept while the part is in the inlay
 --   ClubRigInlay.step(inlay, s, dt)  -- one frame of the inlay
 -- The inlay's tiles (the DanceTile parts of the model ref names; they stream in with the lower floor, so they may not be
 -- here yet) pulse on the club signal ClubRig sets on the rig: each drop's start (Drop counting up) flashes them to
@@ -16,18 +16,23 @@
 -- breath. While the local player has reduce motion on (the player attribute ClubLife's ReduceMotion names) they glow
 -- steady at VipDanceStill instead of pulsing. A glow g shows as Transparency Dim * (1 - g), as the rig's other LED
 -- parts. The values come from ReplicatedStorage.ClubLife (Kit.ClubLife.Client); until they are here the tiles stay as
--- built. The bus's tile levels (RaveBus.vip, ClubRigHook's s.vipLevels, by the tile's place among the inlay's DanceTile
--- children) take a tile's place through the inlay's own FlashMaxRate gate: a rise steeper than a flash gap's ramp is a
--- flash, at most one a flash gap across the inlay; a rise it holds back ramps over a flash gap instead.
+-- built. The bus's tile levels (RaveBus.vip, ClubRigHook's s.vipLevels, by the Build's tile number: InlayTiles.index on
+-- the part's position over Plan.CLUB_VIP_DANCE's grid, worked out once per part, so the parts' child order and the
+-- tiles not streamed in don't matter) take a tile's place through the inlay's own FlashMaxRate gate: a rise steeper than
+-- a flash gap's ramp is a flash, at most one a flash gap across the inlay; a rise it holds back ramps over a flash gap
+-- instead. A tile whose position is off the grid takes no bus level (it keeps the inlay's own glow), warned once.
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubRigInlay. Mirror of studio/club/client/ClubRigInlay.luau in the
 -- project folder.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ClubNames = require("./ClubNames")
+local ClubRigHook = require("./ClubRigHook")
 local ClubRigNames = require("./ClubRigNames")
 local ClubRigState = require("./ClubRigState")
+local InlayTiles = require("./InlayTiles")
 local BuildNames = require("../DalbitShared/BuildNames")
+local Plan = require("../DalbitShared/Plan")
 
 type State = ClubRigState.State
 
@@ -44,6 +49,7 @@ export type Inlay = {
 	pending: number?,
 	shown: { [number]: number },
 	busFlash: number,
+	tiles: { [BasePart]: number | false },
 }
 
 local ClubRigInlay = {}
@@ -64,6 +70,7 @@ function ClubRigInlay.new(ref: ObjectValue?): Inlay
 		pending = nil,
 		shown = {},
 		busFlash = -math.huge,
+		tiles = {},
 	}
 end
 
@@ -90,6 +97,25 @@ local function gate(
 	end
 	inlay.shown[tile] = shown
 	return shown, flashed
+end
+
+-- a tile part's Build number (nil: off the grid, warned once), worked out on its first frame in the inlay
+local function tileOf(inlay: Inlay, s: State, p: BasePart): number?
+	local known = inlay.tiles[p]
+	if type(known) == "number" then
+		return known
+	elseif known == false then
+		return nil
+	end
+	local at = p.Position
+	local tile = InlayTiles.index(Plan, at.X, at.Z)
+	if tile ~= nil then
+		inlay.tiles[p] = tile
+	else
+		inlay.tiles[p] = false
+		ClubRigHook.warnOnce(s, "a VIP DanceTile off Plan.CLUB_VIP_DANCE's grid takes no bus level, its own glow")
+	end
+	return tile
 end
 
 -- the inlay's own flash this frame, from the club signal's drops and bursts
@@ -142,16 +168,16 @@ function ClubRigInlay.step(inlay: Inlay, s: State, dt: number)
 	flashes(inlay, s, life, dt)
 	local ownGlow = glowOf(inlay, s, life)
 	local flashGap, dim, vipLevels = s.cfg.flashGap, s.cfg.dim, s.vipLevels
-	local tile, gateOpen, flashed = 0, inlay.clock - inlay.busFlash >= flashGap, false
+	local gateOpen, flashed = inlay.clock - inlay.busFlash >= flashGap, false
 	if vipLevels == nil and next(inlay.shown) ~= nil then
 		table.clear(inlay.shown)
 	end
 	for _, p in floor:GetChildren() do
 		if p:IsA("BasePart") and p.Name == ClubRigNames.Rig.DanceTile then
-			tile += 1
 			local danceGlow = ownGlow
-			local level = if vipLevels ~= nil then vipLevels[tile] else nil
-			if level ~= nil then
+			local tile = if vipLevels ~= nil then tileOf(inlay, s, p) else nil
+			local level = if vipLevels ~= nil and tile ~= nil then vipLevels[tile] else nil
+			if tile ~= nil and level ~= nil then
 				danceGlow, flashed = gate(inlay, flashGap, tile, level, ownGlow, dt, gateOpen, flashed)
 			end
 			p.Transparency = dim * (1 - danceGlow)
@@ -159,6 +185,12 @@ function ClubRigInlay.step(inlay: Inlay, s: State, dt: number)
 	end
 	if flashed then
 		inlay.busFlash = inlay.clock
+	end
+	-- a part that left the inlay (streamed out, or the inlay itself replaced) drops its number
+	for p in inlay.tiles do
+		if p.Parent ~= floor then
+			inlay.tiles[p] = nil
+		end
 	end
 end
 

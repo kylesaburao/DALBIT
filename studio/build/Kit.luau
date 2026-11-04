@@ -7841,15 +7841,30 @@ Kit.ClubLife.Show = table.freeze({
 	-- BASELINE's rate check (Show/BaselineScan's limitSpread): false keeps today's spread exactly, and ClubRig's caps
 	-- carry the path; the user is deciding
 	LimitSpread = false,
-	-- each room family's switch (brief 41 item 20): true runs the family on the show's scenes through RaveRig, from its
-	-- scene's room row below in every scene but BASELINE (answer 19: today's room), at Club, Rave and Event; false hands
-	-- it back to today's code at once. Lasers: both laser units' beams (studio/club/client/RoomLights.luau); Loop: the
-	-- halo's two glow lines and the corona (glow parts and lights); the heads' scene plan picks the scene, so both need
-	-- Heads on. Haze: the haze and mist (studio/club/client/RoomHaze.luau), off until the venue session feeds it its
-	-- RoomShow (with it on and no room show, the drop's own puffs stand down while the live ClubRig ignores the field).
-	-- Blasts: the CO2 jets and confetti (studio/club/client/RoomBlasts.luau, wired by ClubBlastsWire), off until the
-	-- room's event generator, scene source and flash guard are wired in, since with none the wire runs today's peaks
-	Families = table.freeze({ Lasers = true, Loop = true, Haze = false, Blasts = false }),
+	-- each room family's switch (brief 41 item 20, answer 27): true runs the family on the show's scenes, from its
+	-- scene's room row below in every scene but BASELINE (answer 19: today's room); false hands it back to today's code
+	-- at once. Under the player's reduce motion every family keeps today's code. Lasers: both laser units' beams
+	-- (studio/club/client/RoomLights.luau); Loop: the halo's two glow lines and the corona (glow parts and lights); the
+	-- heads' scene plan picks the scene, so both need Heads on. Haze: the haze and mist; the venue session feeds RoomHaze
+	-- (studio/club/client/RoomHaze.luau) its RoomShow each frame (RaveRigSession builds it and fills it through
+	-- VenueStep.haze), and ClubRig shows bus.haze (ClubRigHaze). Blasts: the CO2 jets and confetti (RoomBlasts, wired by
+	-- ClubBlastsWire), from the session's blastsSource() (its compiled rooms' events, its heads' scenes and the room
+	-- flash guard). Strobes (bus.strobe, ClubRigLook), Wash (bus.wash, ClubRigLook), LedWalls (bus.led's LED wall and
+	-- console LED face, ClubRigLed.walls), Glass (the north glass lines, ClubRigLed.glass), Leak (the door leak,
+	-- ClubRigLed.leak) and Vip (the VIP dance inlay, ClubRigInlay): the venue session writes them each frame from the
+	-- scene's room row (RoomStrobe, RoomWash, RoomLed and RoomVip in studio/club/client)
+	Families = table.freeze({
+		Lasers = true,
+		Loop = true,
+		Haze = true,
+		Blasts = true,
+		Strobes = true,
+		Wash = true,
+		LedWalls = true,
+		Glass = true,
+		Leak = true,
+		Vip = true,
+	}),
 	-- each scene's room rows by Show/ShowNames.SceneId field name, from the archive's catalogue (docs/12; b3's
 	-- studio/club/tests/show/fixtures/roomspecs.luau, as docs/detail-notes/show-control/tools/room_specs.py reads it),
 	-- the archive's strings (Show/RoomNames' values): laser and arch the lasers' and the loop's rows; atmosphere a
