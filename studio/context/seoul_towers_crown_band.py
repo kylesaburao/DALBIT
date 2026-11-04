@@ -17,9 +17,11 @@ API
             (and z1 when top_role is ROOF) ROOF_T down; .under_roofs(top_role) the same with only the roofs moved
     Writer: what the band builder writes through, a protocol: .put(component, n) -> (model, meta) reserving n parts in
         a chunk model, and .rows (the section's seoul_rows.RowWriter).
-    band(w, solid, *, glass=FIN_GLASS, top=ROOF, lines=FLOOR_GRID, on_ring=False) -> parts written: the solid dressed
-        as the facade: glass on every facet and GLAZED cut (a rectangle as one box, else a fan of triangles,
-        seoul_towers_rows.triangle on the inside of the plane); a facet edge on every vertex line and the facade's
+    band(w, solid, *, glass=FIN_GLASS, top=ROOF, lines=FLOOR_GRID, on_ring=False, cut_glass=None) -> parts written:
+        the solid dressed as the facade: glass on every facet and GLAZED cut (a rectangle as one box, else a fan of
+        triangles, seoul_towers_rows.triangle on the inside of the plane; a GLAZED cut's through cut_glass(w, i, face,
+        inside, glass) -> parts when given, for a face with an opening in it); a facet edge on every vertex line and the
+        facade's
         mullions on every facet, both over the glass solid's span (with on_ring from a slab ring's top at z0, so their
         ends stand clear of the facade's members ending at the loft's top); with lines FLOOR_GRID a slab edge (the
         facade's section and reach) on every house floor line strictly inside the band, on every facet with glass
@@ -391,7 +393,7 @@ def _facet_floor(w, solid, k, z):
     return slab_edge(w, pa, pb, outward(poly, k), z, ext)
 
 
-def band(w, solid, *, glass=FIN_GLASS, top=ROOF, lines=FLOOR_GRID, on_ring=False):
+def band(w, solid, *, glass=FIN_GLASS, top=ROOF, lines=FLOOR_GRID, on_ring=False, cut_glass=None):
     """The solid dressed in the facade's look (module docstring). Returns the parts written."""
     g = solid.glass_solid(top)
     lift = EDGE if on_ring else 0.0
@@ -405,7 +407,8 @@ def band(w, solid, *, glass=FIN_GLASS, top=ROOF, lines=FLOOR_GRID, on_ring=False
         if role == GLAZED:
             face = g.cut_face(i)
             if len(face) >= 3:
-                count += glass_face(w, face, inside, glass)
+                count += (glass_face(w, face, inside, glass) if cut_glass is None
+                          else cut_glass(w, i, face, inside, glass))
     count += _members(w, solid, g, solid.z0 + lift)
     if lines == FLOOR_GRID:
         under = solid.under_roofs(top)

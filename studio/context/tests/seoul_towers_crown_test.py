@@ -7,7 +7,10 @@ check of the crowns' passes: the heights (NEEDLE's apex at the archive's top and
 the archive's top, SKY GATE's beam at 785 m and top at 800 m), each loft ending at its crown's foot, part sizes, the
 runs' rows (five: GUST's outline, SKY GATE's two frame edges and two curved lines, through seoul_towers_lines' Runs API),
 the pod inside the opening, no face coplanar with the facade's top, the chunk models. Unit checks cover the solids, the
-Runs API's gaps (GUST's outline) and the exports for the sky and lift steps. Run from the repo root:
+Runs API's gaps (GUST's outline) and the exports for the sky and lift steps: SKY GATE's core offset (the one
+seoul_towers_lift.DESIGN_CORE_OFFSET derives, so lift_layout's core moves by it with no recursion) and the far face's
+door (CLEAR_PRIMARY wide, DOOR_H tall, its two jambs and head, no part in its clear way, on the line out of the hall's
+mouth). Run from the repo root:
     python3 studio/context/tests/seoul_towers_crown_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -23,6 +26,7 @@ import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_crown_band as CB  # noqa: E402
 import seoul_towers_layout as LY  # noqa: E402
+import seoul_towers_lift as LF  # noqa: E402
 import seoul_towers_lines as LN  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
@@ -100,6 +104,37 @@ def check_exports(ctx, towers, report):
            f"gives the hall {off['need']} (has {off['have']:.1f})")
 
 
+def check_door(ctx, report):
+    """SKY GATE's core offset as the lift layout takes it, and the far face's door on the crowns' own writer."""
+    rows = ctx.rows()
+    towers = design_records(ctx, rows)
+    gate = next(t for t in towers if t["key"] == "SkyGate")
+    off = CR["sky_gate_core_offset"](ctx, gate)
+    lay = LF.lift_layout(ctx, gate)
+    want = (gate["centre"][0] + off["x"], gate["centre"][1] + off["y"])
+    report(callable(LF.DESIGN_CORE_OFFSET["SkyGate"]) and abs(lay["cx"] - want[0]) <= TOL
+           and abs(lay["cy"] - want[1]) <= TOL,
+           f"SkyGate's core at the derived offset: ({lay['cx']:.2f}, {lay['cy']:.2f}), {off['studs']:.1f} studs")
+    d = CR["sky_gate_door"](ctx, gate)
+    mouth = lay["x"](lay["um"] + GATE["CLEAR_PRIMARY"] / 2)
+    report(d["width"] == GATE["CLEAR_PRIMARY"] and abs(d["head"] - d["sill"] - LY.DOOR_H) <= TOL
+           and abs(d["centre"][0] - mouth) <= TOL,
+           f"the far face's door: {d['width']} wide, {d['head'] - d['sill']:.1f} tall, at x {d['centre'][0]:.2f} "
+           f"(the line out of the hall's mouth {mouth:.2f})")
+    CR["add"](ctx, rows, towers)
+    view = LY.View(rows.tables())
+    roles = [view.metas[view.col(i, "meta") - 1][0].split(".")[2] for i in range(1, len(view.parts) + 1)
+             if view.col(i, "meta") != 0]
+    report(roles.count(GATE["C_DOOR"]) == 3, f"the door's frame: {roles.count(GATE['C_DOOR'])} members (two jambs and "
+                                             f"a head)")
+    a = [GATE["plan"](GATE["geometry"](ctx, gate), s, d["t"] + e) for s in (d["sFloor"], d["sPod"])
+         for e in (-d["width"] / 2, d["width"] / 2)]
+    box = (min(p[0] for p in a), min(p[1] for p in a), d["sill"] + LY.STAND_Z, max(p[0] for p in a),
+           max(p[1] for p in a), d["head"] - ST.SET)
+    hit = [i for i in range(1, len(view.parts) + 1) if LY.hits(view, i, box)]
+    report(len(hit) == 0, f"the door's clear way from the lobby's floor edge to the pod: {len(hit)} parts in it")
+
+
 def check_solids(report):
     square = [(0.0, 0.0), (UNIT, 0.0), (UNIT, UNIT), (0.0, UNIT)]
     roof = (TR.unit((1.0, 0.0, 1.0)), UNIT / math.sqrt(2), CB.ROOF)   # x + z <= UNIT
@@ -147,6 +182,7 @@ def main():
     check_archive(ctx, report)
     towers = check_design(ctx, report)
     check_exports(ctx, towers, report)
+    check_door(ctx, report)
     check_solids(report)
     check_gaps(ctx, report)
     print("ALL PASS" if not fails else f"{len(fails)} FAILED")
