@@ -35,9 +35,11 @@ Tone         Quiet future. Technology is invisible; the future shows through
              no sci-fi surfaces. One exception (phase 5g, the user): the
              Sky Garden's lit ceiling art, a mosaic in many colours, matte
              by day and Neon at night only (section 27), for that ceiling
-             only. One exception (brief 42 answer 54, the user): the Seoul
-             towers' megaframe edges, Neon in Tower white and always on
-             (sections 7 and 9), for those edges only.
+             only. One exception (brief 42 answers 54 and 63, the user):
+             the Seoul towers' megaframe edges and the stadium rig's
+             strips, Neon in Tower white, the tower lines show fixtures
+             steadily lit until the stadium's show drives them (sections 7
+             and 9), for those lines only.
 Identity    Korean identity is subtle and abstracted: proportion, materials,
              rhythm. No literal motifs.
 Brand        MOONLIGHT (달빛, "moonlight"): one house, three venues, one evening
@@ -1100,10 +1102,16 @@ user's approval; built-in Material, Color3 RGB):
   Seal red           SmoothPlastic  178, 40, 30  the calligraphy scrolls'
                                                 seals (낙관) only
   Tower white        Neon           236,244,255  the Seoul towers' megaframe
-                                                edges only, always on; outside
-                                                the frozen Kit.Palette, in
+                                                edges and the stadium rig's
+                                                strips only, the tower lines
+                                                show fixtures steadily lit
+                                                until the stadium's show
+                                                drives them;
+                                                outside the frozen
+                                                Kit.Palette, in
                                                 Kit.SeoulTowers.Finish (the
-                                                user, brief 42 answer 54)
+                                                user, brief 42 answers 54
+                                                and 63)
 Kit.Finish names the entry each piece uses: grill rims Brass; lift lobby
 LiftHallStone (BlackStone) wainscot under LiftHallWalnut slats on the walls and
 the ceiling, graphite lift doors, a LiftHallFloor floor (the Stone colour in
@@ -1322,8 +1330,9 @@ Neon              The only self-lit material. Use it only recessed and at low
                   (Build/Moon, section 5: the hall's, G's and the lift
                   halls'), Neon at a calibrated scale of their tones
                   (Kit.Moon), a steady soft glow, and the Seoul towers'
-                  megaframe edges in Tower white, always on (section 7). The
-                  stair's
+                  megaframe edges and the stadium rig's strips in Tower
+                  white, the tower lines steadily lit until the stadium's
+                  show drives them (section 7). The stair's
                   Glow nosings, under each tread's nosing, are lit parts
                   without lights.
 Fixtures          Every light is built by Kit.light from its fixture type's
@@ -1696,9 +1705,12 @@ ECLIPSE           The one exception to slow and small, inside the club
                   swell and the bursts; the LED walls, the halo's glow, the
                   corona, the north glass's lines and the door leak follow
                   the level. Drops and peak bursts come from a loudness
-                  detector, except on a track with a cue map (Kit.ClubLife.
-                  Cues, published as ReplicatedStorage.ClubLife's
-                  CueMap_<key>): there ClubCues (ReplicatedStorage.
+                  detector, except on a track with a cue map (published
+                  as ReplicatedStorage.ClubLife's CueMap_<key>: the
+                  track's hand map in Kit.ClubLife.Cues, else the cues of
+                  its analysis in Show/TrackData, through Show/TrackCues
+                  and ClubCues.encode; CueMaps, warned once at start when
+                  a track has neither): there ClubCues (ReplicatedStorage.
                   DalbitClub) fires drop, break and burst looks at the
                   track's own times from the player's Track and
                   TimePosition: the lasers' rise starts CueLead early, a
@@ -1742,7 +1754,19 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   normal night, hands the overhead loop (the halo's two glow
                   lines and the corona) to RaveRig
                   (ReplicatedStorage.DalbitClub, RunContext Client) for
-                  HaloShow's calm show; everything else stays ClubRig's, with
+                  HaloShow's calm show. RaveRig is the venue runner: one
+                  RaveRigSession per show rig (the rig model's CollectionService
+                  tag ShowRig, and until the build turn the untagged ECLIPSE
+                  rig), the rig's ShowVenue attribute (unset: eclipse) naming
+                  its Kit.ShowVenues entry; each session writes only its
+                  venue's bus (RaveBuses), which that rig's ClubRig reads
+                  (ClubRigBus). Each session runs its venue's show session
+                  (VenueShow, made by RaveRigVenue: the heads' show core
+                  compiled once per track, ahead of the frames, stepped once a
+                  frame), the venue's VenueShows entry while it runs, which
+                  ClubBlastsWire's blasts read as their event source. A venue
+                  with no Rave values (a dormant one) runs no session and
+                  warns once; everything else stays ClubRig's, with
                   no beat flashes. Rave, a hard track
                   (Kit.Sound.Party.Eclipse) on a normal night, and Event, the
                   staff's event mode (SkySync's Event), hand it the lasers too
@@ -2418,6 +2442,20 @@ does not build them, so the Building snapshot is unchanged.
         (Buddy's Black Cap) on 4, longHair (very long black hair) on 3
         of the 10 women; every hair is black (no brown or auburn).
         Kit.ClubLife.ClubberShare is their share of the ECLIPSE crowd.
+        The show venues' crowds (brief 42 answer 39 item 8): ClubLifeVenue
+        (a venue's names, lists and Claims keys from its Kit.ShowVenues
+        entry) and ClubLifeVenues (one crowd per venue: ECLIPSE's
+        ClubLife; any other through VenueStage, from its plan's geometry,
+        its look data module and its zone player); VenueCrowd (a venue's
+        dancers held at its crowd level, over CrowdLevel, CrowdFlow and
+        FloorSpots), VenueDjs (a counter venue's DJs, over DjRotation) and
+        VenueRun (their data from the entry and the plan), all pure, with
+        offline tests studio/club/tests/crowdflow.luau, venuecrowd.luau,
+        djrotation.luau, venuedjs.luau, venuerun.luau and stadium_e2e.luau;
+        VenueSignals (the level attribute and the clock), VenueLooks (a
+        venue's look list by name), ClubLifeLevel and ClubLifeExtras
+        (ECLIPSE's level and its extras), ClubLifeExit (the lift front's
+        way in and out) and ClubLifeSight (whether a player sees a spot).
         The looks split in two (Clubbers.partition): ClubLife's clubber
         dancers wear the first Kit.ClubLife.ClubberDancerLooks (one per
         clubber slot, each gender its share), Life's clubber guests and
@@ -2434,16 +2472,27 @@ does not build them, so the Building snapshot is unchanged.
         the tabs CLUB, HARD and MORE, RANDOM, GLOWSTICKS, the SPEED slider
         and, in ECLIPSE, SHAKE) and DjGear (the DJs at their gear):
         Scripts with RunContext Client. DjPlan (ModuleScript, pure): the
-        gear schedule; DjGearTimes (ModuleScript, generated by
+        gear schedule; DjPlanGrid (ModuleScript, pure): its bar lines,
+        on a beat map or a constant tempo from the first downbeat;
+        DjGearTimes (ModuleScript, generated by
         studio/anim/build_anims.py): each gear animation's length,
         contact and loop. ClubCues (ModuleScript): reads the cue maps for ClubRig. DanceTempo
         (ModuleScript): every dance's speed and start for the playing
         track's tempo and beat, and the hype speed, shared by ClubDance and
         the players' DancePlay; DanceBeats (ModuleScript, generated by
         studio/anim/build_anims.py): each animation's period, beats and phase.
+        ClubBeat (ModuleScript, pure; tests studio/club/tests/
+        clubbeat.luau): the shared beat ("Shared beat", below), one
+        Source per venue over the show's beat (Show/Beat over
+        Show/TrackData) and its semantic events (Show/Semantic), on the
+        server (ClubLifeDeps) and on each client. ClubBeatPlace
+        (ModuleScript): the clients' one Source per venue, built once
+        from ReplicatedStorage.ClubLife, shared by ClubShake,
+        DanceBounce, DjGear and the players' DancePlay.
   ReplicatedStorage.ClubLife       Configuration of attributes ClubLife sets:
-        one per Kit.ClubLife.Client entry (CueMap_<key> per ECLIPSE track,
-        CueLead and SeekJump among them), ClubMin/ClubMax (the club box,
+        one per Kit.ClubLife.Client entry (CueMap_<key> per ECLIPSE track:
+        its hand map, else its analysis's cues, CueMaps; CueLead and
+        SeekJump among them), ClubMin/ClubMax (the club box,
         vestibule included) and VestibuleMin/VestibuleMax (in the club =
         inside the first, outside the second), PitCenter, PitRadii (the
         pit's half-size with its step, so the shake's full strength covers
@@ -2453,6 +2502,12 @@ does not build them, so the Building snapshot is unchanged.
         entry beside its CueMap_<key>, is each ECLIPSE track's BPM
         (Kit.ClubLife.Tempo: its main section's, measured from its
         loudness log's kick period, two decimals; cues.md's Tempo line).
+        ShowBeatShake, ShowBeatDjs, ShowBeatDancers and ShowBeatNpcs
+        are the shared beat's four switches and ShowBeatEnergyStep and
+        ShowBeatMaxLate the clients' Sources' semantic values, all
+        Kit.ClubLife.ShowBeat's (also Kit.ShowVenues.eclipse.Beat), each
+        switch read at each use, so a flip in Studio switches the server
+        and the clients together.
   ServerStorage.DalbitAnims        the KeyframeSequences Rojo maps from
         studio/anim/out (generated by studio/anim/build_anims.py), the
         brief 18 item 16 dances in its Hardstyle folder (the Liquid dance
@@ -2477,7 +2532,18 @@ does not build them, so the Building snapshot is unchanged.
         (Primary, Hype, or Leaving for a B2B DJ on its way out), DjSlot
         (deck, the waiting spot's side 1 or 2, or walking) and DjNext
         (the upcoming B2B DJ).
-        The dancers are a fixed cast at every crowd level.
+        The crowd level (brief 42 answer 50): with Kit.ShowVenues
+        .eclipse.Crowd.Runner on, ClubLife follows ECLIPSE's Level_eclipse
+        on ReplicatedStorage.DalbitShow.VenueCrowd (Kit.ShowCrowd, the
+        sky's; unset reads Low). Off sends the fixed cast (the pit's
+        Dancers and the VIP floor's) out to the lift front, removed
+        unseen; Low is the fixed cast; Night adds Kit.ClubLife.NightShare
+        of the EventDancers and Full all of them, in EventLooks' looks,
+        appearing unseen at the lift front and walking to free pit spots
+        (a VenueCrowd runner, ClubLifeLevel and ClubLifeExtras), and the
+        Life script brings no pit event dancers (Kit.Npc.ClubExtrasRunner).
+        Hina and the B2B DJs stay at every level. With Crowd.Runner off
+        the fixed cast dances at every level.
   Clubbers     the experienced clubbers (brief 18 item 25): dark
         underground looks (ClubberLookData, built by ClubLooks), about
         Kit.ClubLife.ClubberShare (a third) of the crowd, mixed with the
@@ -2549,12 +2615,18 @@ does not build them, so the Building snapshot is unchanged.
         while the outgoing one goes along the lane. ReplicatedStorage
         .ClubLife carries DjOnAir (A or B, the other at each track
         change, every mode), DjMixEnd (when the last start's mix
-        completes) and DjHandoverAt (the next swap; none solo). A phrase is 32 beats (8 bars of 4/4)
+        completes) and DjHandoverAt (the next swap; none solo). With
+        ShowBeat.Npcs on the phrases are the track's analysis phrases
+        (ClubBeat.phrases, the shared beat's phrase starts; B2B.swapOn
+        and trackHandoversOn): every start inside the track is a phrase
+        boundary but one under half a phrase from its start, a phrase
+        the starts' median spacing (NominalBpm's with fewer than two).
+        With it off, or no shared beat for the track (warned once), a
+        phrase is 32 beats (8 bars of 4/4)
         at the track's tempo: its published Tempo_<key> (every ECLIPSE
         track has one) when there is one, else
         its cue map's median drop spacing folded into 100-200 BPM, else
-        NominalBpm (140; no beat grid reaches the server: ClubRig's Beat is
-        each client's own). Every drop of the map is a phrase boundary,
+        NominalBpm (140). Every drop of the map is a phrase boundary,
         the grid running a phrase at a time between drops; with no drops
         it runs from the track's start. The track changes are the drop
         signal's clock's (CueClock). A handover with under a
@@ -2635,7 +2707,14 @@ does not build them, so the Building snapshot is unchanged.
         loading is placed at the shared clock's seconds in once loaded,
         and a new plan (track change, skip, seek) fades out a one-shot it
         no longer has. The loops follow DanceTempo
-        for a name DanceBeats has.
+        for a name DanceBeats has. With ShowBeat.Djs on and a shared
+        beat for the track, the idle chain and the crate dig take their
+        bars from the track's beat map (DjPlan.idleOn and digOn on
+        DjPlanGrid) and the loops play and steer on its beats at its
+        bpm (DanceTempo.positionAt, steerAt); the mix and the drop
+        actions stay on NextStart and the cue map. Off, or no shared
+        beat for the track (warned once), the bars and loops count from
+        Tempo_<key> and the cue map's first downbeat.
   DJ speed     The DJs' animations (DjLoops, DjReacts, the
         drop's Jump, a DJ's dances; all three DJs, Hina solo too) play
         by the rule every dancer plays by (DanceTempo, brief 18 item 33):
@@ -2646,8 +2725,12 @@ does not build them, so the Building snapshot is unchanged.
         loop from DanceTempo.position, on the beat, and
         djSteer sets its rate again every LockTick and phase-locks it
         while hyped; djRate is the rate of the one-shots (the reactions,
-        the drop's Jump), played from their start. ClubDance plays and
-        locks a DJ's dances. An animation DanceBeats lacks (the lounge's
+        the drop's Jump), played from their start. With ShowBeat.Djs on
+        and a shared beat for the track, djStart and djSteer run on its
+        beats at its bpm (DanceTempo.positionAt, steerAt); off, on
+        Tempo_<key> and the cue map's first downbeat. ClubDance plays and
+        locks a DJ's dances (on ShowBeat.Dancers' grid, "Dance draw").
+        An animation DanceBeats lacks (the lounge's
         Drink and Toast) plays at 1, unlocked.
   Early DJs    Before an auto event night (brief 18 item 24), each B2B
         DJ comes in early with Kit.ClubLife.B2B.EarlyChance (0.4), at a
@@ -2705,7 +2788,7 @@ does not build them, so the Building snapshot is unchanged.
         and its party staying at its table or in the club, Life walks
         its members on the navmesh, while the club has HEXA, to
         claimed rail spots (Kit.ClubLife.GuestSet.Rail, Claims
-        "Rail:<i>", Kit.Celeb.GuestSet): one between each pair of the
+        "eclipse:Rail:<i>", Kit.Celeb.GuestSet): one between each pair of the
         rail tables' stools, a body's room behind their approaches (y
         116.4; x 170, 174, 178, 182 and 200.5), facing the deck,
         playing FanCheer or StarWave (RailMoves) every LoungeGap
@@ -2719,8 +2802,15 @@ does not build them, so the Building snapshot is unchanged.
         studio/club/tests/cueclock.luau) steps it each Tick at the
         ECLIPSE player's place in its track (GetServerTimeNow() -
         TrackStart, or PausedAt); a track change or a seek resets it. A
-        track with an empty map fires nothing. The hype DJs' drop move
-        listens to it.
+        track with an empty map fires nothing. That is its source with
+        ShowBeat.Npcs off, or with no shared beat for the track (warned
+        once). With it on, the signal fires once for each peak event (a
+        drop cue) a ClubBeat follower crosses on the shared beat, with {
+        track, kind drop, time, peak (ClubBeat.isMajor: its cue's peak
+        flag) }, and no break, build or burst entries; a join, seek or
+        new track replays none ("Shared beat", below). The track changes
+        stay CueClock's either way. The hype DJs' drop move and
+        ClubDance listen to it.
   Dance draw   ClubDance (ServerScriptService.DalbitClub, brief 18 item 16)
         picks every move the pit's and the VIP floor's dancers and the hype
         DJs play, through ClubLife's play, stint, rest and held. The moves
@@ -2749,7 +2839,16 @@ does not build them, so the Building snapshot is unchanged.
         every dancer's root on each beat (DanceTempo.dip; none for an
         airborne move, for the DJs' deck loops DjDecks and DjHeadphone,
         Kit.ClubLife.BounceSkip, so their hands stay on the decks, or with
-        reduce motion on). Crowd moments: on a cue-map peak (the drop signal's peak flag),
+        reduce motion on). With ShowBeat.Dancers on and a shared beat for
+        the track, DanceTempo's beat grid is the shared beat's (its
+        downbeats, beats counted from the first): the crowd's moves and
+        hype DJs' dances (ClubDance, DanceTempo.positionAt and steerAt at
+        the Track's bpm), the bounce (DanceTempo.dipAt) and the players'
+        DancePlay all run on it, so a tempo that drifts moves them with
+        it; a client's grid waits for its spawned setup, the cue map's
+        grid till then. Off, or no shared beat for the track (warned
+        once), the grid is Tempo_<key> from the cue map's first cue.
+        Crowd moments: on a peak (the drop signal's peak flag),
         in the event always, else at Kit.ClubLife.MomentChance, every free
         clubber and MomentShare of the other free dancers play the track
         kind's Moment move (Jump on a hard track, HandsUpWave on a club one)
@@ -2850,9 +2949,37 @@ does not build them, so the Building snapshot is unchanged.
         only.
   Rig signal   ClubRig sets client-local attributes on the Rig model: Swell
         (0..1), Beat (0..1 bass envelope), Burst (boolean) and Drop (+1 per
-        drop); ClubShake reads them, and DanceHud reads Swell for the DANCE
-        disc's breath. The shake is club-only (not the
+        drop); DanceHud reads Swell for the DANCE disc's breath, and
+        ClubShake reads them while ShowBeat.Shake is off or the shared
+        beat gives it no signal (no source, no song position, no Track
+        for the key, each warned once, or no AudioPlayer streamed in).
+        With it on and a playing track, the shake's pulse is the grid
+        beat's envelope (ShakeMath.gridBeat over the seconds since the
+        last grid beat, BeatDecay's shape, as ClubRig's Beat), its swell
+        the semantic stream's energy (ClubBeat.state), and its jolt and
+        the primary DJ's drop hands-up come on each peak event (a drop
+        cue) a ClubBeat follower crosses, so a join or seek replays
+        none; that signal needs no Rig. The shake is club-only (not the
         vestibule), strongest in the pit.
+  Shared beat  ClubBeat (ReplicatedStorage.DalbitClub, brief 41 item 20;
+        docs/detail-notes/show-control/b4-consumers-contract.md) gives
+        the club's consumers the show's beat (Show/Beat over
+        Show/TrackData) and its semantic events (Show/Semantic): one
+        Source per venue on the server (ClubLifeDeps) and one on each
+        client (ClubBeatPlace). A track's bpm is Kit.ClubLife.Tempo's,
+        else its beat map's mean. Its follower fires each event at most
+        once and no later than MaxLate: a first step or new track within
+        SeekJump of the track's start fires the events up to there, as
+        CueClock does; a join further in, a seek, a nil track or paused
+        music fires none. A switch off hands its consumer back to its
+        own timing (ReplicatedStorage.ClubLife's ShowBeat* attributes):
+          ShowBeatShake off: the shake and hands-up on the Rig's signal.
+          ShowBeatDjs off: the DJs' loops and gear bars on Tempo_<key>
+            from the cue map's first downbeat.
+          ShowBeatDancers off: the crowd, the bounce and the players'
+            dances on Tempo_<key> from the cue map's first cue.
+          ShowBeatNpcs off: the drop signal from CueClock over the cue
+            map, the B2B phrases from its drops and the track's tempo.
   Values       Kit.ClubLife holds every tunable (animation ids, timings,
         physics, shake, slider range) with its reason; geometry comes from
         Plan. NPC animation is played on the server except the primary
@@ -3665,7 +3792,8 @@ player attribute Kit.Emotes.SpeedAttribute) steps through the on-beat steps the
 move offers (DanceTempo.scales: Kit.ClubLife.SliderSteps 0.5x, 1x, 1.5x and,
 for a double-time move only (HardCycle under its own beats), DoubleStep 2x, its
 HardCycle; each a multiple of the move's own beats at the playing track's
-Tempo_<key> bpm, DanceTempo.speed, kept within MaxRate where its loop's start
+tempo (the shared beat's with ShowBeatDancers on, else Tempo_<key>),
+DanceTempo.speed, kept within MaxRate where its loop's start
 lands back on the beat grid, in whole bars from a bar up; a slow move offers
 0.5x, 1x and 1.5x, a double-time one all four), on club tracks and hard tracks
 alike, one notch per step, the label showing the step ("1.5×"). Untouched (the
@@ -5467,14 +5595,16 @@ Kit.Lifts.Floors, with the displays' and the HUD's names (brief 15 section
                         Lobby: DalbitContext.SkyGarden.Core181.LiftLobby.
 A lobby path resolves under Workspace.Dalbit.Building, else under
 Workspace; Lifts.start serves the floors whose lobbies are built.
-Fall height     Workspace.FallenPartsDestroyHeight is ContextPlan.FALL_Z,
-                -2040: two floor modules under the ground, under the
-                district's lowest part (district_plan.py check F), so a
-                player at the street is never removed (Build5o.settings
-                wrote -2040 in MOONLIGHT). A player in a lift shaft's
-                void is set out on the nearest live floor first (section
-                22, Void net), and one who falls from a fall edge is carried
-                back by the updraft's net long before (section 32).
+Fall height     Workspace.FallenPartsDestroyHeight is ContextPlan.FALL_Z
+                (Build5o.settings sets it), FALL_MARGIN under the ground:
+                under the Seoul 2100 stadium's lower technical level with
+                two floor modules to spare, and under the district's
+                lowest part (district_plan.py check F), so a player at
+                the street or the stadium is never removed. A player in a
+                lift shaft's void is set out on the nearest live floor
+                first (section 22, Void net), and one who falls from a fall
+                edge is carried back by the updraft's net long before
+                (section 32).
 
 
 26. THE REACH BAND (phase 5o)
@@ -6660,4 +6790,69 @@ Checks         seoul_plan.py prints: every s2 archive id built or omitted, the
                light unobstructed and its headroom.
                Tests: studio/context/tests/seoul_stadium*_test.py and
                tests/seoul_stadium.luau (a mock build).
+
+33.3 PRODUCTION (s3)
+--------------------
+The eight production compounds with their 25 m pylons, the overhead rig and
+every show fixture as data, one for one from the archive. The contract is
+docs/detail-notes/seoul/production.md.
+Files          studio/context/seoul_production.py (section, checks, client,
+               riser_boxes for s2's slab, sector_of) with
+               seoul_production_checks, _client, _rows (the write order),
+               _compounds (ladder_rows, shared with s5's riser well), _rig,
+               _fixtures and _strips (.py). Generated: SeoulPlanProduction
+               (pages SeoulPlanProduction1 and 2) and DalbitShared/
+               SeoulShowPlan. Constructor: SeoulProduction.luau. Tests in
+               studio/context/tests/: seoul_production_plan.py,
+               seoul_production_<compounds, fixtures, rig, strips>_test.py,
+               seoul_production.luau, seoul_production_real.luau; and
+               studio/club/tests/show/seoul_manifest.luau.
+Tree           Workspace.DalbitSeoul.Production, 9,986 parts:
+                 Compound01..08  Atomic: Ground (pad, plinth, riser hatch),
+                                 Fence, Cabinets, Pylon, Ladder, Gate
+                 Frame           Atomic Footings, Columns, Beams, Trusses,
+                                 Hangers, Rings, RingLines, CrossMembers,
+                                 PaSteel
+                 Rig             the Atomic show rig: group models ring,
+                                 pylon, drum and led, each holding one model
+                                 per fixture named by its BindingKey
+                                 (Head001, Wash001, LedStrip001)
+                 Sensors         a model per rig_sensor (12) and
+                                 perimeter_monitor (24), tagged SeoulNonShow
+Players        Each compound's gate is a working swing gate any player opens
+               (the house's Walls.swing, sound Flush). Each pylon's ladder is
+               climbable (a part per rung, 57 rungs, no TrussPart) to two
+               walkable landings. The riser hatch stands propped open inside
+               the fence over the well down to s5's L1 technical level.
+Fixtures       308 rows: 72 heads (24 pylon, 48 ring), 28 lasers, 24 LED
+               bars, 8 haze, 124 speaker modules, 24 drum washes, 10 platform
+               reveal ids (s2 builds them) and 18 LED strip runs. Each has a
+               stable Id, a Group (ring, pylon, drum, platform) and a Sector
+               1..6: 60-degree arcs clockwise from the grand entrance, bounded
+               by the three radial trusses and their mid-lines. Lights, beams
+               and emitters are built dark until the show runs, except the
+               LED strips (steadily lit) and the Tower white strips on the
+               megacolumns and ring undersides (always lit). Fixture models
+               carry FixtureId, FixtureFamily, FixtureGroup and FixtureSector;
+               strip parts ShowDomain and ShowSample. SeoulProduction.luau
+               marks the rig (VenueNames Tag.Rig, Attr.Venue) and each LED run
+               (Tag.Fixture, Attr.Run) through SeoulShow.
+Show data      SeoulShowPlan.Production: Fixtures, Zones (floor, sector.1..6,
+               pylon.1..8), HeadLimits, HeadRest, Spots, SoundPoints and
+               ArchDomains (the 18 LED runs). The manifest builder
+               SeoulManifest (studio/club/client) emits the 72 heads only. The
+               venue id is hanmadang; its Kit.ShowVenues entry is on
+               seoul-s3-kit until b1's venue contract is on main.
+Spots          Counters (10, in plan azimuth order: Station, Stand) and
+               Approach (from the deck's centre opening to each Stand) for
+               the DJs; Floor for the crowd (an annulus round the root, InnerR
+               40 to OuterR 221.333, less 32 exclusions: the eight fenced
+               compounds and 24 monitor masts); Entrances and Exits (s2's
+               keys); Zone (the venue's box). SoundPoints: 18, Pylon01..08
+               and Pa01..10, each hang's centre and aim. The stadium's
+               AudioPlayer (SeoulProductionSound, on seoul-s3-lua) joins when
+               b3's Kit.Sound.Placed is on main.
+Values         Plan studs from the archive through s1's ctx (answer 39's
+               transform); finishes Kit.Palette keys and
+               K:SeoulTowers.TowerWhite only.
 ]==]

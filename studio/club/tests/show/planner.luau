@@ -1,7 +1,8 @@
 --!strict
 -- Offline tests for the show core's scene planner (studio/club/client/Show/ScenePlan.luau): every golden row of
 -- fixtures/planner.luau (the reference's plan_scenes, its exact float ties and the infeasible case as an explicit
--- Infeasible failure), the invalid policies, and the score compiler's binding (one cue per phrase, BASELINE alone,
+-- Infeasible failure), the invalid policies, and the score compiler's binding (one cue per phrase, BASELINE alone, a
+-- drop by the scene rule's set (scenerules.luau covers the rule),
 -- the fallback with its reason, keyed variations, the cues covering the track with BASELINE before the first phrase,
 -- found by ShowCore's lookup). Run from the repo root:
 --     luau studio/club/tests/show/planner.luau
@@ -166,17 +167,27 @@ test("BASELINE alone binds every phrase to BASELINE with no fallback", function(
 	eq(last.endBeat, config.analysis.firstBeat + #config.analysis.beats - 1, "last cue ends at the last knot")
 end)
 
-test("three scenes plan every phrase, high energy to HAMMER and calm to ORBIT", function()
-	local config = Rig.config({ ShowNames.SceneId.Baseline, ShowNames.SceneId.Orbit, ShowNames.SceneId.Hammer })
-	local score = compiled(config)
-	eq(score.fallback, nil, "fallback")
-	local seen: { [string]: boolean } = {}
-	for _, cue in score.cues do
-		seen[cue.sceneId] = true
+-- the loud phrase the scene-rule cases label a drop (Rig.ENERGIES' first full-energy phrase)
+local DROP_PHRASE = 4
+
+test("three scenes plan every phrase by the scene rule: a hard drop to HAMMER, a club drop to ORBIT", function()
+	local cases: { { set: ShowTypes.SetKind, scene: ShowTypes.SceneId } } = {
+		{ set = ShowNames.SetKind.Hard, scene = ShowNames.SceneId.Hammer },
+		{ set = ShowNames.SetKind.Club, scene = ShowNames.SceneId.Orbit },
+	}
+	for _, case in cases do
+		local config = Rig.config({ ShowNames.SceneId.Baseline, ShowNames.SceneId.Orbit, ShowNames.SceneId.Hammer })
+		config.set = case.set
+		config.analysis = table.clone(config.analysis)
+		local sections = table.clone(config.analysis.sections)
+		sections[DROP_PHRASE] = table.clone(sections[DROP_PHRASE])
+		sections[DROP_PHRASE].label = ShowNames.SectionLabel.Drop
+		config.analysis.sections = sections
+		local score = compiled(config)
+		eq(score.fallback, nil, "fallback")
+		eq(score.cues[DROP_PHRASE].sceneId, case.scene, case.set .. " drop")
+		eq(score.compilerVersion, ScenePlan.COMPILER_VERSION, "compiler version")
 	end
-	eq(seen[ShowNames.SceneId.Hammer], true, "hammer chosen")
-	eq(seen[ShowNames.SceneId.Orbit], true, "orbit chosen")
-	eq(score.compilerVersion, ScenePlan.COMPILER_VERSION, "compiler version")
 end)
 
 test("the score and its variation keys are the same on every compile and key on the seed", function()
@@ -200,11 +211,8 @@ test("a plan failure falls back to all-BASELINE with its reason", function()
 	config.fits[ShowNames.SceneId.Orbit] = { energy = 0.4, fluidity = 0.95, rare = true }
 	config.fits[ShowNames.SceneId.Hammer] = { energy = 0.9, fluidity = 0.12, rare = true }
 	local score = compiled(config)
-	eq(score.fallback, ShowNames.Reason.Infeasible, "reason")
+	eq(score.fallback, nil, "the scene rule has no rare budget, so it never fails")
 	eq(score.presetRevision, 3, "preset revision")
-	for i, cue in score.cues do
-		eq(cue.sceneId, ShowNames.SceneId.Baseline, "cue " .. i)
-	end
 	local missing = Rig.config({ ShowNames.SceneId.Orbit, ShowNames.SceneId.Hammer })
 	missing.fits = { [ShowNames.SceneId.Orbit] = missing.fits[ShowNames.SceneId.Orbit] }
 	eq(compiled(missing).fallback, ShowNames.Reason.InvalidInput, "a scene without a fit")

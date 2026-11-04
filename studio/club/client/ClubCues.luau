@@ -7,6 +7,10 @@
 --   ClubCues.KIND              -- the kinds' names (KIND.drop and so on); ClubCues.KINDS is the same kinds as a set
 --   ClubCues.parse(map)        -- the map's cues sorted by time (equal times keep their order), and the entries it
 --                              -- could not read (each trimmed)
+--   ClubCues.encode(cues)      -- the map string parse reads back as cues, in their order: each cue "t kind" (t to
+--                              -- two decimals), a peak drop "t drop peak", joined by ", "; and how many cues it left
+--                              -- out because parse would skip them (a time negative or not finite, a kind not in
+--                              -- KINDS). parse(encode(cues)) gives the cues back, each time within half a hundredth
 --   ClubCues.new(warn)         -- a reader: the track it follows, that track's cues and the next cues due; warn
 --                              -- (ClubRig passes Roblox's warn) takes "ClubCues: <key> entry '<text>' skipped" for
 --                              -- each entry of a track's map that doesn't read, once per track key and map
@@ -47,6 +51,10 @@ local NOT_BLANK = "%S"
 local TRIMMED = "^%s*(.-)%s*$"
 local NO_FLAG = ""
 local WARN_PREFIX = "ClubCues: "
+-- an encoded entry: its time to two decimals (the map's precision) and its kind
+local ENCODE_ENTRY = "%.2f %s"
+local ENCODE_FLAG = " "
+local ENCODE_SEPARATOR = ", "
 
 export type Cue = { t: number, kind: string, peak: boolean }
 export type Reader = {
@@ -79,6 +87,24 @@ function ClubCues.parse(map: string?): ({ Cue }, { string })
 		end
 	end
 	return cues, bad
+end
+
+function ClubCues.encode(cues: { Cue }): (string, number)
+	local entries: { string } = table.create(#cues)
+	local skipped = 0
+	for _, c in cues do
+		local t = c.t
+		if t ~= t or t < 0 or t >= math.huge or ClubCues.KINDS[c.kind] ~= true then
+			skipped += 1
+			continue
+		end
+		local entry = string.format(ENCODE_ENTRY, t, c.kind)
+		if c.peak and c.kind == ClubCues.KIND.drop then
+			entry ..= ENCODE_FLAG .. ClubCues.PEAK
+		end
+		table.insert(entries, entry)
+	end
+	return table.concat(entries, ENCODE_SEPARATOR), skipped
 end
 
 function ClubCues.new(warn: (string) -> ()): Reader

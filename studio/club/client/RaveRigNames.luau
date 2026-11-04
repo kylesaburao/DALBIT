@@ -73,6 +73,7 @@ local RaveRigNames = table.freeze({
 		CoronaBrightness = "CoronaBrightness",
 		FlashOn = "FlashOn",
 		FlashMaxRate = "FlashMaxRate",
+		DropTime = "DropTime",
 		LaserT = "LaserT",
 		LaserFan = "LaserFan",
 		LaserRise = "LaserRise",

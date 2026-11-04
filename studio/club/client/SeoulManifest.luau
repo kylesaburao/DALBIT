@@ -22,18 +22,19 @@
 --       tags        its Group
 --       capabilities intensity, colour, aim and beam width (ShowNames.Capability)
 --     zones: the Production.Zones rows a head names plus their ParentId chains, in the rows' order, in world studs
---     (Center as a position; HalfExtents' plan z is world Y and plan y world Z; FocusHeight unchanged). A head whose
---     Zone names no row is still emitted, so Show/Manifest.validate rejects the manifest (invalid_input).
---     units: EclipseShowNames.Unit (the house's stud) at Root.mPerStud metres; venueId Names.Venue; revision
---     Root.version; schemaVersion ShowNames.SchemaVersion.
+--     (Center as a position; HalfExtents' plan z is world Y and plan y world Z; FocusHeight unchanged). The rows carry
+--     sentinels, never nil: ParentId NO_PARENT is no parent and FocusHeight FOCUS_AT_CENTRE is the centre's height, each
+--     emitted as nil. A head whose Zone names no row is still emitted, so Show/Manifest.validate rejects the manifest
+--     (invalid_input).
+--     units: ShowNames.Unit at Root.mPerStud metres; venueId Names.Venue; revision Root.version (the plan's hex hash)
+--     read as a base-16 number, an error when it isn't one; schemaVersion ShowNames.SchemaVersion.
 --   `kit` is the venue contract's second argument; the stadium's manifest reads no Kit value today.
--- Values: SeoulShowPlan Root (z, mPerStud, version) and Production (Names, Fixtures, Zones, HeadLimits, HeadRest);
--- names from Show/ShowNames, the unit's from EclipseShowNames. An unknown zone Topology is an error.
+-- Values: SeoulShowPlan (its exported type is PlanInput) Root (z, mPerStud, version) and Production (Names, Fixtures, Zones, HeadLimits, HeadRest);
+-- names from Show/ShowNames. An unknown zone Topology is an error.
 -- Test: studio/club/tests/show/seoul_manifest.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.SeoulManifest. Mirror of studio/club/client/SeoulManifest.luau.
 local ShowTypes = require("./Show/ShowTypes")
 local ShowNames = require("./Show/ShowNames")
-local EclipseShowNames = require("./EclipseShowNames")
 
 type Vec3 = ShowTypes.Vec3
 type Mat3 = ShowTypes.Mat3
@@ -44,60 +45,24 @@ type Manifest = ShowTypes.Manifest
 
 local MODULE = "SeoulManifest"
 local TURN_DEG = 360 -- degrees in a turn: Azimuth / TURN_DEG is the ring phase in cycles
+local VERSION_BASE = 16 -- Root.version is a hex digest (seoul_plan.py's version_of)
+-- a Zones row's ParentId when it has no parent; mirrors studio/context/seoul_production_client.py's NO_PARENT
+local NO_PARENT = ""
+-- a Zones row's FocusHeight when its patterns aim at the centre's height; mirrors seoul_production_client.py's
+-- FOCUS_AT_CENTRE
+local FOCUS_AT_CENTRE = 0
 
--- a plan point or size { x, y, z }: z is the height above the street
-export type PlanVec = { x: number, y: number, z: number }
-
--- one Production.Fixtures row, the fields the manifest reads
-export type FixtureRow = {
-	Id: string,
-	Family: string,
-	Group: string,
-	Position: PlanVec,
-	Yaw: number,
-	Azimuth: number,
-	BindingKey: string,
-	Zone: string,
-}
-
--- one Production.Zones row; Topology is a ShowNames.Topology value
-export type ZoneRow = {
-	Id: string,
-	Topology: string,
-	Center: PlanVec,
-	HalfExtents: PlanVec,
-	FocusHeight: number?,
-	ParentId: string?,
-}
-
--- Production.Names, the names the manifest reads
-export type PlanNames = { Venue: string, Family: { Head: string }, Group: { Ring: string } }
-
--- the SeoulShowPlan values the manifest reads
-export type PlanInput = {
-	Root: { z: number, mPerStud: number, version: number },
-	Production: {
-		Names: PlanNames,
-		Fixtures: { FixtureRow },
-		Zones: { ZoneRow },
-		HeadLimits: {
-			PanMin: number,
-			PanMax: number,
-			TiltMin: number,
-			TiltMax: number,
-			PanVelocity: number,
-			TiltVelocity: number,
-			PanAcceleration: number,
-			TiltAcceleration: number,
-		},
-		HeadRest: { Pan: number, Tilt: number },
-	},
-}
+-- the generated data's type (ReplicatedStorage.DalbitShared.SeoulShowPlan's exported SeoulShowPlan, the type of the
+-- table it returns), named through typeof so the type is read and the module is never loaded here
+export type PlanInput = typeof(require("../DalbitShared/SeoulShowPlan"))
+-- one Production.Fixtures row and one Production.Zones row, as the generated type has them
+export type FixtureRow = typeof(require("../DalbitShared/SeoulShowPlan").Production.Fixtures[1])
+export type ZoneRow = typeof(require("../DalbitShared/SeoulShowPlan").Production.Zones[1])
 
 local SeoulManifest = {}
 
 -- a plan point to world studs
-local function world(plan: PlanInput, p: PlanVec): Vec3
+local function world(plan: PlanInput, p: Vec3): Vec3
 	return { x = p.x, y = plan.Root.z + p.z, z = -p.y }
 end
 
@@ -124,15 +89,20 @@ local function topology(row: ZoneRow): ShowTypes.Topology
 	error(string.format("%s: zone %s has an unknown Topology %s", MODULE, row.Id, v))
 end
 
+-- a row's parent zone id, nil for NO_PARENT
+local function parentOf(row: ZoneRow): string?
+	return if row.ParentId == NO_PARENT then nil else row.ParentId
+end
+
 local function zone(plan: PlanInput, row: ZoneRow): Zone
 	local h = row.HalfExtents
 	return {
 		id = row.Id,
-		parentId = row.ParentId,
+		parentId = parentOf(row),
 		center = world(plan, row.Center),
 		halfExtents = { x = h.x, y = h.z, z = h.y },
 		topology = topology(row),
-		focusHeight = row.FocusHeight,
+		focusHeight = if row.FocusHeight == FOCUS_AT_CENTRE then nil else row.FocusHeight,
 	}
 end
 
@@ -222,7 +192,7 @@ local function zones(plan: PlanInput, rows: { FixtureRow }): { Zone }
 		while id ~= nil and wanted[id] == nil do
 			wanted[id] = true
 			local z = byId[id]
-			id = if z ~= nil then z.ParentId else nil
+			id = if z ~= nil then parentOf(z) else nil
 		end
 	end
 	local out: { Zone } = {}
@@ -232,6 +202,15 @@ local function zones(plan: PlanInput, rows: { FixtureRow }): { Zone }
 		end
 	end
 	return out
+end
+
+-- the manifest's revision: Root.version, the generator's hex hash of the plan, as a number
+local function revision(plan: PlanInput): number
+	local n = tonumber(plan.Root.version, VERSION_BASE)
+	if n == nil then
+		error(string.format("%s: Root.version %s is not a base-%d number", MODULE, plan.Root.version, VERSION_BASE))
+	end
+	return n
 end
 
 function SeoulManifest.build(plan: PlanInput, _kit: unknown): Manifest
@@ -245,8 +224,8 @@ function SeoulManifest.build(plan: PlanInput, _kit: unknown): Manifest
 	return {
 		schemaVersion = ShowNames.SchemaVersion,
 		venueId = plan.Production.Names.Venue,
-		revision = plan.Root.version,
-		units = { name = EclipseShowNames.Unit, metersPerUnit = plan.Root.mPerStud },
+		revision = revision(plan),
+		units = { name = ShowNames.Unit, metersPerUnit = plan.Root.mPerStud },
 		fixtures = fixtures,
 		zones = zones(plan, rows),
 	}

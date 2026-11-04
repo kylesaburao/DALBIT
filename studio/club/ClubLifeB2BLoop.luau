@@ -1,15 +1,16 @@
 --!strict
 -- The B2B's controller (ClubLife; brief 18 item 14, values Kit.ClubLife.B2B, the schedule B2B's), each Tick till the
--- ClubLife Script goes. State in ClubLifeState.
+-- ClubLife Script goes. State in the venue's ClubLifeState, S first in every call.
 --
---   ClubLifeB2BLoop.run(b2bLooks)
+--   ClubLifeB2BLoop.run(S, b2bLooks)
 --       -- each B2B DJ (b2bLooks, ClubLooks.B2B) wanted in the club (the event on, or early: EarlyDjs on the night
 --       -- clock) and without a trip starts one (ClubLifeTrip.trip), on its own waiting spot's side when free, else the
 --       -- other (the guest set may hold one), none free while the guest has the booth: it stays out for the set. The
 --       -- guest set steps (ClubLifeGuest.step). While the event is on the primary follows B2B's schedule for the
---       -- playing track (B2B.trackHandovers, on its cue map's drops, or NominalBpm from its start): a new track is
---       -- mixed in by the DJ at the decks, who hands over (to the next DJ in turn) at the first phrase mark after the
---       -- mix completes (Gear.MixPhrases phrases from its start, B2B.swapAt), and then every HandoverPhrases phrases,
+--       -- playing track (ClubLifeMusic.trackHandovers: the show's phrase starts with the Npcs switch on, else its cue
+--       -- map's drops, or NominalBpm from its start): a new track is mixed in by the DJ at the decks, who hands over
+--       -- (to the next DJ in turn) at the first phrase mark after the mix completes (Gear.MixPhrases phrases from its
+--       -- start, ClubLifeMusic.swapAt), and then every HandoverPhrases phrases,
 --       -- counted from where the track was when its schedule was made; the next swap's server time is published as
 --       -- DjHandoverAt, and the upcoming DJ carries DjNext (markNext). While a guest has the booth the rotation holds
 --       -- (its schedule made again from the primary after the set). Off the event: Hina takes the deck back (but from a
@@ -35,9 +36,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local D = require("./ClubLifeDeps")
 local N = require("./ClubLifeNames")
-local S = require("./ClubLifeState")
+local State = require("./ClubLifeState")
 local Rules = require("./ClubLifeRules")
-local Geo = require("./ClubLifeGeo")
 local Music = require("./ClubLifeMusic")
 local Dj = require("./ClubLifeDj")
 local Booth = require("./ClubLifeBooth")
@@ -51,15 +51,8 @@ local C = Kit.ClubLife
 local CL = C.Client
 local B = C.B2B
 local HYPE = CL.DjHype
-local NORTH_SIDE = Geo.NorthSide
 -- DjPlan.aside's cfg: the fields its DjPlan.mix reads (the rest of DjPlan.Cfg is the clients' DjGear's)
 local asideCfg = { stepGap = C.Gear.StepGap, phonesHold = C.Gear.PhonesHold } :: D.DjPlanCfg
--- EarlyDjs.Rng, the one Random's NextNumber: its arguments passed on as given, so the draws are S.rng's own
-local earlyRng: D.EarlyRng = {
-	NextNumber = function(_, ...: number?): number
-		return S.rng:NextNumber(...)
-	end,
-}
 -- the sky's NightCount (ReplicatedStorage.DalbitSky.NightCount), found by name on first use: its type only here
 type NightCount = typeof(require(ReplicatedStorage.DalbitSky.NightCount))
 
@@ -71,26 +64,29 @@ type Loop = {
 	handoverAt: number?,
 	asideFor: number?,
 	early: D.EarlyState,
+	earlyRng: D.EarlyRng,
 }
+
+type S = State.State
 
 local ClubLifeB2BLoop = {}
 
-local function warnNight(reason: string)
+local function warnNight(S: S, reason: string)
 	if Rules.firstTime(S.warned, N.Warn.NightClock) then
 		warn("ClubLifeB2BLoop: no night clock (" .. reason .. "): the B2B DJs come only with the event")
 	end
 end
 
 -- NightCount, required: nil (warned once) when it fails to load or lacks a rule
-local function nightCountModule(module: Instance): NightCount?
+local function nightCountModule(S: S, module: Instance): NightCount?
 	local ok, NightCount = pcall(require, module :: ModuleScript)
 	if not ok or type(NightCount) ~= "table" then
-		warnNight("NightCount failed to load: " .. tostring(NightCount))
+		warnNight(S, "NightCount failed to load: " .. tostring(NightCount))
 		return nil
 	end
 	for _, fn in { NightCount.cycle, NightCount.at, NightCount.onClock, NightCount.untilEvent } do
 		if type(fn) ~= "function" then
-			warnNight("NightCount lacks a rule")
+			warnNight(S, "NightCount lacks a rule")
 			return nil
 		end
 	end
@@ -98,7 +94,7 @@ local function nightCountModule(module: Instance): NightCount?
 end
 
 -- the seconds of running sky to the next event night's dusk, and whether an auto event runs; nil when any is missing
-local function nightClock(): (number?, boolean)
+local function nightClock(S: S): (number?, boolean)
 	local EN = Kit.Atmosphere.EventNights
 	local sky = ReplicatedStorage:FindFirstChild(N.Inst.DalbitSky)
 	local module = if sky ~= nil then sky:FindFirstChild(N.Module.NightCount) else nil
@@ -106,13 +102,13 @@ local function nightClock(): (number?, boolean)
 	if not (EN and EN.CountAttribute and EN.LockAttribute and EN.Cadence and module ~= nil and sync ~= nil) then
 		return nil, false
 	end
-	local NightCount = nightCountModule(module :: Instance)
+	local NightCount = nightCountModule(S, module :: Instance)
 	if NightCount == nil then
 		return nil, false
 	end
 	local okCycle, period, dusk, dawn = pcall(NightCount.cycle, Kit.Atmosphere)
 	if not okCycle then
-		warnNight("NightCount.cycle: " .. tostring(period))
+		warnNight(S, "NightCount.cycle: " .. tostring(period))
 		return nil, false
 	end
 	local count, cycleStart = sync:GetAttribute(EN.CountAttribute), sync:GetAttribute(N.Sky.CycleStart)
@@ -135,17 +131,17 @@ local function nightClock(): (number?, boolean)
 	local at = NightCount.at(held, cycleStart, workspace:GetServerTimeNow(), period)
 	local okLeft, left = pcall(NightCount.untilEvent, count, at, period, dusk, dawn, EN.Cadence)
 	if not okLeft or type(left) ~= "number" then
-		warnNight("NightCount.untilEvent: " .. tostring(left))
+		warnNight(S, "NightCount.untilEvent: " .. tostring(left))
 		return nil, false
 	end
 	return left, sync:GetAttribute(EN.LockAttribute) == true
 end
 
 -- the north waiting DJ hyping at its spot, or nil
-local function northDj(): S.Npc?
+local function northDj(S: S): State.Npc?
 	local d = nil
 	for _, x in S.djs do
-		if x.slot == NORTH_SIDE and not x.moving and x.role == HYPE then
+		if x.slot == S.geo.NorthSide and not x.moving and x.role == HYPE then
 			d = x
 		end
 	end
@@ -153,50 +149,50 @@ local function northDj(): S.Npc?
 end
 
 -- the stand-aside for the load before nextStart (the header's "The stand-aside")
-local function standAside(nextStart: number)
+local function standAside(S: S, nextStart: number)
 	local other = DjPlan.other(Music.PLAYERS, S.onAir)
-	local from, to = DjPlan.aside(nextStart, other, DjGearTimes, asideCfg, Geo.asideWalk)
+	local from, to = DjPlan.aside(nextStart, other, DjGearTimes, asideCfg, S.geo.asideWalk)
 	if from == nil then
 		return
 	end
 	task.wait(math.max(0, from - workspace:GetServerTimeNow()))
-	local gen, d = S.eventGen, northDj()
-	local p = Music.playing()
+	local gen, d = S.eventGen, northDj(S)
+	local p = Music.playing(S)
 	local still = if p ~= nil then p.nextStart else nil
 	if d == nil or still ~= nextStart then
 		return -- nobody there, or the next start moved (a skip): its own plan steps aside
 	end
-	local wait = B.Wait[NORTH_SIDE]
+	local wait = B.Wait[S.geo.NorthSide]
 	local back = { B.Back, wait[2] }
 	d.aside = true
-	Dj.djWalk(d, { Geo.djSpot(wait), Geo.djSpot(back) }, Geo.boothFacing)
+	Dj.djWalk(S, d, { S.geo.djSpot(wait), S.geo.djSpot(back) }, S.geo.boothFacing)
 	task.wait(math.max(0, to - workspace:GetServerTimeNow()))
-	if gen == S.eventGen and d.slot == NORTH_SIDE and not d.moving and d.model.Parent ~= nil then
-		Dj.djWalk(d, { Geo.djSpot(back), Geo.djSpot(wait) }, Geo.boothFacing)
+	if gen == S.eventGen and d.slot == S.geo.NorthSide and not d.moving and d.model.Parent ~= nil then
+		Dj.djWalk(S, d, { S.geo.djSpot(back), S.geo.djSpot(wait) }, S.geo.boothFacing)
 	end
 	d.aside = nil
 	Dj.showSlot(d)
 end
 
 -- a trip for each B2B DJ wanted in the club
-local function startTrips(b2bLooks: { Cast.DancerLook }, wants: { boolean })
+local function startTrips(S: S, b2bLooks: { Cast.DancerLook }, wants: { boolean })
 	for i, look in b2bLooks do
 		S.early[look] = wants[i]
 		if i < B.Djs and (S.eventOn or S.early[look]) and not S.trips[look] and not S.benched[look] then
 			-- its own side when free, else the other (the guest set may hold one); none free while the guest has the
 			-- booth: it stays out for the set
-			local side = GuestSet.freeSide(Guest.heldSides(), (i - 1) % #B.Wait + 1, #B.Wait)
+			local side = GuestSet.freeSide(Guest.heldSides(S), (i - 1) % #B.Wait + 1, #B.Wait)
 			if side ~= nil then
 				S.trips[look], S.tripSide[look] = true, side
-				task.spawn(Trip.trip, look, side)
-			elseif Booth.guestOn() then
+				task.spawn(Trip.trip, S, look, side)
+			elseif Booth.guestOn(S) then
 				S.benched[look] = true
 			end
 		end
 	end
 end
 
-local function publishHandover(l: Loop, at: number?)
+local function publishHandover(S: S, l: Loop, at: number?)
 	if at ~= l.handoverAt then
 		l.handoverAt = at
 		S.config:SetAttribute(CL.DjHandoverAt, at)
@@ -204,13 +200,13 @@ local function publishHandover(l: Loop, at: number?)
 end
 
 -- the event's B2B, with n DJs in the booth: the playing track's schedule, its next swap and the handover due
-local function eventTick(l: Loop, p: Music.Playing?, n: number)
+local function eventTick(S: S, l: Loop, p: Music.Playing?, n: number)
 	local track = l.track
 	if track ~= nil and track.n ~= n then
 		track.times = nil -- a DJ joined: the schedule's base again, for the new count
 	end
 	if p == nil or n <= 1 then
-		publishHandover(l, nil)
+		publishHandover(S, l, nil)
 		return
 	end
 	local _, change = CueClock.step(l.clock, p.key, p.pos, p.now, p.paused, {}, CL.SeekJump)
@@ -220,74 +216,80 @@ local function eventTick(l: Loop, p: Music.Playing?, n: number)
 	end
 	local t = track :: Track
 	if t.times == nil and p.length > 0 then
-		local times = B2B.trackHandovers(p.length, Music.cuesOf(p.key), Music.beatOf(p.key), B, C.Gear.MixPhrases)
+		local times = Music.trackHandovers(S, p)
 		t.times = times
 		-- the primary now is the one at pos: the schedule's base is that many handovers back
 		t.base = Rules.scheduleBase(S.primary, B2B.passed(times, p.pos), n)
 		t.n = n
 	end
 	local times = t.times
-	publishHandover(l, if times ~= nil then Rules.nextHandoverAt(times, p.pos, p.now) else nil)
+	publishHandover(S, l, if times ~= nil then Rules.nextHandoverAt(times, p.pos, p.now) else nil)
 	if times ~= nil then
 		local want = B2B.primaryAt(times, p.pos, t.base, n)
 		if want ~= S.primary then
-			Booth.handover(want)
+			Booth.handover(S, want)
 		end
 	end
 end
 
 -- off the event: nobody but Hina is primary, but a guest at the deck for its set (eventEnded runs on the change; this
 -- catches a start without one)
-local function offTick(l: Loop)
+local function offTick(S: S, l: Loop)
 	l.track = nil
-	publishHandover(l, nil)
+	publishHandover(S, l, nil)
 	l.clock = CueClock.new()
-	local g = Booth.guestIndex()
+	local g = Booth.guestIndex(S)
 	if B2B.primaryFor(false, S.primary, #S.djs, if g == S.primary then g else nil) ~= S.primary then
-		Booth.eventEnded()
+		Booth.eventEnded(S)
 	end
 end
 
 -- one Tick of the controller
-local function tick(l: Loop, b2bLooks: { Cast.DancerLook })
+local function tick(S: S, l: Loop, b2bLooks: { Cast.DancerLook })
 	-- early arrivals before an auto event night (EarlyDjs; a dark event night with no auto event running is
 	-- cancelled); a trip for each DJ wanted in the club
-	local left, locked = nightClock()
-	local wants = EarlyDjs.step(l.early, left, left == 0 and not locked, earlyRng, B, #b2bLooks)
-	Guest.step()
-	startTrips(b2bLooks, wants)
+	local left, locked = nightClock(S)
+	local wants = EarlyDjs.step(l.early, left, left == 0 and not locked, l.earlyRng, B, #b2bLooks)
+	Guest.step(S)
+	startTrips(S, b2bLooks, wants)
 	-- the north waiting DJ's stand-aside for each laptop load, whenever another DJ is in the booth
-	local p = Music.playing()
+	local p = Music.playing(S)
 	local n = #S.djs
 	local nextStart = if p ~= nil then p.nextStart else nil
 	local load = C.Anim.DjgLoad
 	if n > 1 and type(nextStart) == "number" and nextStart ~= l.asideFor and load ~= nil and load ~= 0 then
 		l.asideFor = nextStart
-		task.spawn(standAside, nextStart)
+		task.spawn(standAside, S, nextStart)
 	end
-	if S.eventOn and Booth.guestOn() then
+	if S.eventOn and Booth.guestOn(S) then
 		-- the guest has the booth: the rotation holds (its schedule made again from the primary after the set)
 		l.track = nil
-		publishHandover(l, nil)
+		publishHandover(S, l, nil)
 	elseif S.eventOn then
-		eventTick(l, p, n)
+		eventTick(S, l, p, n)
 	else
-		offTick(l)
+		offTick(S, l)
 	end
-	Booth.markNext()
+	Booth.markNext(S)
 end
 
-function ClubLifeB2BLoop.run(b2bLooks: { Cast.DancerLook })
+function ClubLifeB2BLoop.run(S: S, b2bLooks: { Cast.DancerLook })
 	local l: Loop = {
 		clock = CueClock.new(), -- the drop signal's timing: its track changes are the B2B's
 		track = nil,
 		handoverAt = nil, -- the DjHandoverAt published
 		asideFor = nil, -- the NextStart a stand-aside is scheduled for
 		early = EarlyDjs.new(),
+		-- EarlyDjs.Rng, the venue's Random's NextNumber: its arguments passed on as given, so the draws are S.rng's own
+		earlyRng = {
+			NextNumber = function(_, ...: number?): number
+				return S.rng:NextNumber(...)
+			end,
+		},
 	}
 	-- an error in one tick costs that tick, not the controller: each error warned once, the next tick runs
 	local function once(): unknown
-		tick(l, b2bLooks)
+		tick(S, l, b2bLooks)
 		return nil
 	end
 	while S.script.Parent ~= nil do

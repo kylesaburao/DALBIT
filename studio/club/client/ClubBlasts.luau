@@ -7,13 +7,19 @@
 --                         -- for ReplicatedStorage.ClubLife; a second call does nothing
 --   ClubBlasts.stop()     -- ends any blast, disconnects, destroys what start made
 --   ClubBlasts.co2()      -- one blast from every nozzle, Co2.Seconds long (a blast still running starts again)
+--   ClubBlasts.co2Nozzles(ids) -- one blast, Co2.Seconds long, from each named nozzle only (ids are
+--                         -- ClubBlastsLayout.nozzleIds'): a named nozzle still blasting starts again, every other
+--                         -- nozzle keeps its own blast, so a staggered sequence's later step never cuts off an earlier one.
+--                         -- An id no nozzle has warns once and is skipped; before start() it warns and does nothing
 --   ClubBlasts.confetti() -- one confetti fall over the pit, Confetti.Seconds long; before start() it warns and does
 --                         -- nothing
 -- The confetti falls in two colours: the club's white (Kit.LightColorLed) and the wash colour ClubRig publishes on
 -- ClubLife (the attribute ClubLife's StickWashAttribute names: violet, or red on a red peak), followed as it changes;
 -- until ClubRig has published one, Kit.LightColorUv (the club's violet), with one warning. While the player's reduce
 -- motion is on (the player attribute ClubLife's ReduceMotion names) every rate and the jets' speed run at ReduceShare;
--- nothing here flashes or emits light. Values are ClubBlastsConfig's, names ClubBlastsNames' and ClubClientNames'.
+-- nothing here flashes or emits light. Each nozzle's blast state is ClubBlastsJets' (one per nozzle; co2() blasts them
+-- all), its part named by ClubBlastsLayout.nozzleId. Values are ClubBlastsConfig's, names ClubBlastsNames' and
+-- ClubClientNames'.
 -- State: this module owns its client's one blasts record (state, below): start() makes it, stop() clears it, and every
 -- connection, delayed thread and part it makes belongs to it. Nothing it makes replicates.
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubBlasts. Mirror of studio/club/client/ClubBlasts.luau in the project
@@ -22,6 +28,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require("./ClubBlastsConfig")
+local Jets = require("./ClubBlastsJets")
 local Layout = require("./ClubBlastsLayout")
 local N = require("./ClubBlastsNames")
 local CN = require("./ClubClientNames")
@@ -36,12 +43,12 @@ local warnOnce = ClubWarn.new(MODULE, warn)
 type State = {
 	life: Instance, -- ReplicatedStorage.ClubLife
 	folder: Folder,
-	jets: { ParticleEmitter },
+	jets: { ParticleEmitter }, -- in ClubBlastsLayout.nozzleIds' order (left to right as the pit sees them)
+	blaster: Jets.Jets, -- each nozzle's blast state, over jets
 	white: ParticleEmitter,
 	accent: ParticleEmitter,
 	violet: Color3, -- the accent until ClubRig publishes its wash
 	connections: { RBXScriptConnection },
-	co2Off: thread?,
 	confettiOff: thread?,
 }
 local state: State? = nil
@@ -133,18 +140,9 @@ local function paintAccent(s: State)
 end
 
 -- emitters on for seconds, then off; after: called as they go off. Returns the thread that turns them off
-local function burst(
-	emitters: { ParticleEmitter },
-	rate: number,
-	speed: NumberRange?,
-	seconds: number,
-	after: () -> ()
-): thread
+local function burst(emitters: { ParticleEmitter }, rate: number, seconds: number, after: () -> ()): thread
 	for _, e in emitters do
 		e.Rate = rate
-		if speed ~= nil then
-			e.Speed = speed
-		end
 		e.Enabled = true
 	end
 	return task.delay(seconds, function()
@@ -153,6 +151,19 @@ local function burst(
 		end
 		after()
 	end)
+end
+
+-- the started jets on, at the share of their rate and speed kept now (ClubBlastsJets ends each one)
+local function turnOn(s: State, started: Jets.Started)
+	local C = Config.Co2
+	local k = share(s)
+	local speed = NumberRange.new(C.Speed[1] * k, C.Speed[2] * k)
+	for _, index in started.indices do
+		local e = s.jets[index]
+		e.Rate = C.Rate * k
+		e.Speed = speed
+		e.Enabled = true
+	end
 end
 
 -- a pending burst's end, cancelled (each end clears its own field as it runs, so a field set is still pending)
@@ -169,12 +180,29 @@ local function make(life: Instance): State
 	local folder = Instance.new("Folder")
 	folder.Name = N.Made.Folder
 	local white = Kit.LightColorLed
-	local jets: { ParticleEmitter } = {}
+	local byId: { [string]: ParticleEmitter } = {}
 	local part = Vector3.one * Config.Co2.PartSize
 	for i, p in Layout.nozzles(Plan.DJ_CLUB, Plan.Z_LOWER, Config.Co2) do
-		local nozzle = carrier(N.Made.NozzlePrefix .. i, part, Kit.world(p.x, p.y, p.z), folder)
-		table.insert(jets, jet(nozzle, white, Kit.Detail.HAZE_TEXTURE))
+		local id = Layout.nozzleId(N.Made.NozzlePrefix, i)
+		local nozzle = carrier(id, part, Kit.world(p.x, p.y, p.z), folder)
+		byId[id] = jet(nozzle, white, Kit.Detail.HAZE_TEXTURE)
 	end
+	local ids = Layout.nozzleIds(N.Made.NozzlePrefix, Config.Co2)
+	local jets: { ParticleEmitter } = {}
+	for _, id in ids do
+		table.insert(jets, byId[id])
+	end
+	local blaster = Jets.new(ids, {
+		off = function(index: number)
+			jets[index].Enabled = false
+		end,
+		after = function(seconds: number, fn: () -> ()): thread
+			return task.delay(seconds, fn)
+		end,
+		cancel = function(handle: thread)
+			task.cancel(handle)
+		end,
+	})
 	local box = Layout.confetti(Plan.DANCE, Plan.CLUB_RIG_MIN_Z, Plan.Z_LOWER - Plan.PIT_DEPTH, Config.Confetti)
 	local size = Vector3.new(box.sizeX, box.sizeZ, box.sizeY) -- plan x, z, y in the world's X, Y, Z
 	local fall = carrier(N.Made.Confetti, size, Kit.world(box.x, box.y, box.z), folder)
@@ -182,11 +210,11 @@ local function make(life: Instance): State
 		life = life,
 		folder = folder,
 		jets = jets,
+		blaster = blaster,
 		white = confettiEmitter(N.Made.ConfettiWhite, fall, white, box.life),
 		accent = confettiEmitter(N.Made.ConfettiAccent, fall, Kit.LightColorUv, box.life),
 		violet = Kit.LightColorUv,
 		connections = {},
-		co2Off = nil,
 		confettiOff = nil,
 	}
 	folder.Parent = workspace
@@ -226,7 +254,7 @@ function ClubBlasts.stop()
 	for _, c in s.connections do
 		c:Disconnect()
 	end
-	cancel(s.co2Off)
+	s.blaster.stop()
 	cancel(s.confettiOff)
 	s.folder:Destroy()
 end
@@ -237,12 +265,20 @@ function ClubBlasts.co2()
 		warnOnce("co2 before start", "blast skipped")
 		return
 	end
-	local C = Config.Co2
-	local k = share(s)
-	cancel(s.co2Off)
-	s.co2Off = burst(s.jets, C.Rate * k, NumberRange.new(C.Speed[1] * k, C.Speed[2] * k), C.Seconds, function()
-		s.co2Off = nil
-	end)
+	turnOn(s, s.blaster.all(Config.Co2.Seconds))
+end
+
+function ClubBlasts.co2Nozzles(ids: { string })
+	local s = state
+	if s == nil then
+		warnOnce("co2Nozzles before start", "blast skipped")
+		return
+	end
+	local started = s.blaster.blast(ids, Config.Co2.Seconds)
+	for _, id in started.unknown do
+		warnOnce("no nozzle has this id, its blast skipped", tostring(id))
+	end
+	turnOn(s, started)
 end
 
 function ClubBlasts.confetti()
@@ -254,7 +290,7 @@ function ClubBlasts.confetti()
 	local C = Config.Confetti
 	paintAccent(s)
 	cancel(s.confettiOff)
-	s.confettiOff = burst({ s.white, s.accent }, C.Rate * share(s), nil, C.Seconds, function()
+	s.confettiOff = burst({ s.white, s.accent }, C.Rate * share(s), C.Seconds, function()
 		s.confettiOff = nil
 	end)
 end
