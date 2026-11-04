@@ -2296,3 +2296,19 @@ b3's design calls inside brief 41 item 19, accepted by the director (2026-11-02)
 7. The flash ranks, the cluster window and the gate tolerance are per-venue Kit values the adapter fills.
 8. The room's flash plan uses the venue's maxRate. The player's ComfortPolicy.flashMaxRate reaches the context but no
    room family reads it; both are the user's 3 a second.
+
+## Brief 42: the towers (2026-11-03, s4's area, recorded by b3)
+The user's answers are in `docs/prompts/42-seoul-2100.md` (answers 69 to 113); README section 33.4 describes the towers.
+
+1. Lock cases, the builder's call by the 5s rule (5s-3, 5s-7; the lit run members locked with their architecture, as
+   5s-4's CoveGlow with its cove). Structural and locked: the shells, slabs, glass, guards, frames, crowns and the lit
+   run members (each run's Tower white bands). Not structural, unlocked: the lift leaves, furniture, telescopes,
+   plates and lights.
+2. Answer 113, the tower lobbies keep the four details as built (the user, 2026-11-03: "Keep all four"): (1) the lit
+   end runs framing each joint opening start where the foot ring's glass meets the opening's end line; (2) the
+   stadium's foot band (plinth, glow, lip) stops short of them; (3) on NEEDLE and SKY GATE the lobby clerestory
+   starts where the ring glass ends; (4) the concourse slab is cut inside each opening by the plan core's owner (b2,
+   s1's area), so the tower lobby's floor is the only floor there.
+3. Answer 112's slide direction: GUST and SKY GATE slide about 8 studs (at least 7.7) round the drum away from the
+   boulevard, staying mirror images and against the drum. Sliding away from the boulevard widens the front gap
+   between GUST and SKY GATE slightly; it doesn't narrow it.

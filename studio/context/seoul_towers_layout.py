@@ -11,12 +11,16 @@ What it holds
 - Plan geometry: 2D vectors (vsub, vdot, vlen, vunit, vlerp), area, ccw, inset (a convex polygon moved inward), clip
   (a half-plane), inside, seg_dist, poly_dist, hull.
 - Flat parts through s1's writer: flat_wedge (a horizontal right triangle as one WedgePart), plate (a convex polygon
-  as boxes and wedges), box_at (a box along a direction), facing (a box whose Front face looks along a direction).
-- The lobby's plan: Ring (a closed polygon by arc length), crossing (where a gallery-frame line meets a polygon),
-  gallery_id, lobby_plan(ctx, tower) (the base polygon, the glass line, the gallery's frame and measures, the
-  gallery's open arc and the street entrance's arc), canopy_box(plan).
+  as boxes and wedges), region_plate (any region, holes included, as plate's bands), box_at (a box along a
+  direction), facing (a box whose Front face looks along a direction).
+- Polylines and regions of any shape: contains (even-odd), dedupe, offset_chain (an open polyline moved sideways,
+  mitred).
+- The lobby's plan: Ring (a closed polygon by arc length), Chain (an open one, with part and nearest), crossing
+  (where a gallery-frame line meets a polygon), gallery_id, lobby_plan(ctx, tower) (the base polygon, the glass line,
+  the gallery's frame and measures, the gallery's open arc and the street entrance's arc), canopy_box(plan).
 - Reading the section's rows back for checks: View(tables) (decoded through seoul_rows.reader), overlap and hits
-  (convex footprints against a box), free_grid, reach and cell (the route grid: clearance per cell, flood fill),
+  (convex footprints against a box), free_grid and region_free_grid (the route grid over a convex polygon or any
+  region, with other sections' obstacles: clearance per cell), reach and cell (flood fill on a grid of any step),
   rect_gap.
 """
 import math
@@ -141,7 +145,15 @@ GROUP = TR.GROUP
 ROLE = dict(glazing="lobby_glazing", floor="lobby_floor", ceiling="lobby_ceiling", cove="lobby_cove",
             core="lobby_core", lift="lobby_lift_lobby", door="lobby_lift_door", canopy="lobby_canopy",
             entrance="lobby_entrance", desk="lobby_desk", seating="lobby_seating", planter="lobby_planter",
-            sign="lobby_sign", inlay="lobby_inlay", jamb="lobby_gallery_jamb")
+            sign="lobby_sign", inlay="lobby_inlay", jamb="lobby_gallery_jamb",
+            fin="lobby_ring_fin", foot="lobby_ring_foot", roof="lobby_ring_roof", neck="lobby_joint_roof",
+            neck_glass="lobby_joint_glazing", light="lobby_downlight")
+# a design tower's lobby (seoul_towers_lobby_design): its sub-models beside M_SHELL, M_GLAZING, M_CORE and M_FITOUT,
+# its LobbyOpenings kind, and the tables it exports
+M_RING, M_CEILING = "Ring", "Ceiling"
+COMPONENT_LOBBY = "lobby"      # the Lobby model's ComponentType
+KIND_JOINT = "joint"
+KEY_ARRIVALS, KEY_TERRACES = "Arrivals", "Terraces"
 S, D, DN = SR.FLAG_STRUCTURAL, SR.FLAG_DECOR, SR.FLAG_DECOR + SR.FLAG_NO_SHADOW
 PCOL = {c: i for i, c in enumerate(SR.FIELDS[SR.KEY_PARTS])}     # decoded rows (rows.decoded(), reader().decoded())
 MCOL = {c: i for i, c in enumerate(SR.FIELDS[SR.KEY_MODELS])}
@@ -336,6 +348,70 @@ def _band(rows, frame, left, right, t0, t1, z0, z1, kw, out):
         out.append(flat_wedge(rows, at(s_in, t_in), e_out, w, e_t, t1 - t0, z0, z1, **kw))
 
 
+def region_plate(rows, rings, z0, z1, yaw=0.0, **kw):
+    """A plan region of any shape as a flat plate z0 to z1: rings are closed polygons read even-odd (an outline and
+    the holes in it), swept across levels at every ring's vertices in the frame turned yaw; each band's edge
+    crossings pair left to right, each pair one of plate's bands (a box with a right-triangle wedge at either slanted
+    end). plate() is its convex case."""
+    ax = (math.cos(math.radians(yaw)), math.sin(math.radians(yaw)))
+    ay = (-ax[1], ax[0])
+    locs = [[(vdot(p, ax), vdot(p, ay)) for p in ring] for ring in rings]
+    levels = []
+    for t in sorted(p[1] for loc in locs for p in loc):
+        if len(levels) == 0 or t - levels[-1] > TR.MIN_LEG:
+            levels.append(t)
+    out = []
+    for t0, t1 in zip(levels, levels[1:]):
+        hits = sorted((h for loc in locs for h in _edges_at(loc, (t0 + t1) / 2)), key=lambda h: h[0])
+        if len(hits) % 2 != 0:
+            raise ValueError("seoul_towers_layout: a region's rings cross a level an odd number of times")
+        for a, b in zip(hits[0::2], hits[1::2]):
+            _band(rows, (ax, ay), (a[1], a[2]), (b[1], b[2]), t0, t1, z0, z1, kw, out)
+    return out
+
+
+def contains(rings, p):
+    """p inside a region of closed polygons read even-odd (any shape, holes among the rings)."""
+    within = False
+    for ring in rings:
+        n = len(ring)
+        for k in range(n):
+            a, b = ring[k], ring[(k + 1) % n]
+            if (a[1] > p[1]) != (b[1] > p[1]):
+                if a[0] + (p[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1]) > p[0]:
+                    within = not within
+    return within
+
+
+def dedupe(points):
+    """A polyline without consecutive points closer than seoul_towers_rows.MIN_LEG."""
+    out = []
+    for p in points:
+        if len(out) == 0 or vlen(vsub(p, out[-1])) > TR.MIN_LEG:
+            out.append(p)
+    return out
+
+
+def offset_chain(points, d):
+    """An open polyline moved d to the left of its travel (negative: to the right): each segment's line moved, the
+    neighbours meeting at their mitred corners, the two ends square to their segments."""
+    lines = []
+    for a, b in zip(points, points[1:]):
+        t = vunit(vsub(b, a))
+        lines.append(((a[0] - t[1] * d, a[1] + t[0] * d), (b[0] - t[1] * d, b[1] + t[0] * d), t))
+    out = [lines[0][0]]
+    for (p, _, t), (q, _, s) in zip(lines, lines[1:]):
+        den = t[0] * s[1] - t[1] * s[0]
+        if abs(den) < EPS:
+            out.append(q)
+            continue
+        w = vsub(q, p)
+        f = (w[0] * s[1] - w[1] * s[0]) / den
+        out.append((p[0] + t[0] * f, p[1] + t[1] * f))
+    out.append(lines[-1][1])
+    return out
+
+
 def box_at(rows, centre, along, length, across, z0, z1, **kw):
     """A box centred at plan centre, length along the unit direction `along`, across wide, z0 to z1."""
     yaw = math.degrees(math.atan2(along[1], along[0]))
@@ -406,6 +482,50 @@ class Ring:
     def within(self, s, a, b):
         """s on the arc from a to b (going forward, wrapping)."""
         return (s - a) % self.length <= (b - a) % self.length + EPS
+
+
+class Chain(Ring):
+    """An open polyline by arc length from its first point: Ring's interface (n segments, cum, length, arc, edge,
+    point, within) without the closing segment or the wrap."""
+
+    def __init__(self, points):
+        self.poly = list(points)
+        self.n = len(self.poly) - 1
+        self.cum = [0.0]
+        for k in range(self.n):
+            self.cum.append(self.cum[-1] + vlen(vsub(self.poly[k + 1], self.poly[k])))
+        self.length = self.cum[-1]
+
+    def edge(self, k):
+        a, b = self.poly[k], self.poly[k + 1]
+        return a, b, vunit(vsub(b, a))
+
+    def point(self, s):
+        s = max(0.0, min(self.length, s))
+        for k in range(self.n):
+            if s <= self.cum[k + 1] + EPS:
+                a, b, t = self.edge(k)
+                return vlerp(a, b, (s - self.cum[k]) / max(self.cum[k + 1] - self.cum[k], EPS)), k, t
+        return self.poly[-1], self.n - 1, self.edge(self.n - 1)[2]
+
+    def within(self, s, a, b):
+        return a - EPS <= s <= b + EPS
+
+    def part(self, s0, s1):
+        """The chain's points from arc s0 to s1 (s0 < s1), its vertices between them included."""
+        return dedupe([self.point(s0)[0]] + [q for q, c in zip(self.poly, self.cum) if s0 < c < s1]
+                      + [self.point(s1)[0]])
+
+    def nearest(self, p):
+        """The arc length of the chain's point nearest p."""
+        best = None
+        for k in range(self.n):
+            a, b, t = self.edge(k)
+            f = max(0.0, min(self.cum[k + 1] - self.cum[k], vdot(vsub(p, a), t)))
+            d = vlen(vsub(p, (a[0] + t[0] * f, a[1] + t[1] * f)))
+            if best is None or d < best[0]:
+                best = (d, self.cum[k] + f)
+        return best[1]
 
 
 def lobby_plan(ctx, tower):
@@ -532,34 +652,74 @@ def free_grid(view, env, z_floor, radius_max):
         for i in range(nx):
             if not inside(env, (x0 + i * ROUTE_CELL, y0 + j * ROUTE_CELL)):
                 grid[j][i] = -1.0
-    ex0, ey0, ex1, ey1 = x0, y0, x0 + nx * ROUTE_CELL, y0 + ny * ROUTE_CELL
+    _clearances(grid, x0, y0, ROUTE_CELL, _standing(view, z_floor), radius_max)
+    return grid, x0, y0
+
+
+def _standing(view, z_floor):
+    """(plan footprint, aabb) of every part of the view, not decor, reaching between STAND_Z and AVATAR_H over the
+    floor at z_floor."""
     for k in range(1, len(view.parts) + 1):
         if SR.FLAG_DECOR in view.col(k, "flags"):
             continue
         a = view.aabb(k)
         if a[5] <= z_floor + STAND_Z or a[2] >= z_floor + AVATAR_H:
             continue
+        yield ccw(hull([(p[0], p[1]) for p in view.corners(k)])), a
+
+
+def _clearances(grid, x0, y0, step, obstacles, radius_max):
+    """Lowers each open cell's clearance to its distance from each obstacle (plan footprint, aabb) near it."""
+    ny, nx = len(grid), len(grid[0])
+    ex0, ey0, ex1, ey1 = x0, y0, x0 + nx * step, y0 + ny * step
+    for foot, a in obstacles:
         if a[3] < ex0 - radius_max or a[0] > ex1 + radius_max or a[4] < ey0 - radius_max or a[1] > ey1 + radius_max:
             continue
-        foot = ccw(hull([(p[0], p[1]) for p in view.corners(k)]))
         if len(foot) < 3:
             continue
-        i0 = max(0, int((a[0] - radius_max - x0) / ROUTE_CELL))
-        i1 = min(nx - 1, int((a[3] + radius_max - x0) / ROUTE_CELL) + 1)
-        j0 = max(0, int((a[1] - radius_max - y0) / ROUTE_CELL))
-        j1 = min(ny - 1, int((a[4] + radius_max - y0) / ROUTE_CELL) + 1)
+        i0 = max(0, int((a[0] - radius_max - x0) / step))
+        i1 = min(nx - 1, int((a[3] + radius_max - x0) / step) + 1)
+        j0 = max(0, int((a[1] - radius_max - y0) / step))
+        j1 = min(ny - 1, int((a[4] + radius_max - y0) / step) + 1)
         for j in range(j0, j1 + 1):
             row = grid[j]
             for i in range(i0, i1 + 1):
                 if row[i] > 0:
-                    row[i] = min(row[i], poly_dist(foot, (x0 + i * ROUTE_CELL, y0 + j * ROUTE_CELL)))
+                    row[i] = min(row[i], poly_dist(foot, (x0 + i * step, y0 + j * step)))
+
+
+def region_free_grid(view, rings, z_floor, radius_max, step, extra=()):
+    """free_grid over a region of any shape (rings read even-odd, as contains) at grid step, the view's standing
+    parts and extra obstacles [(convex CCW plan polygon, z0, z1)] (parts of other sections, which the view doesn't
+    hold) lowering the clearance; -1 outside the region."""
+    pts = [p for ring in rings for p in ring]
+    x0, y0 = min(p[0] for p in pts), min(p[1] for p in pts)
+    nx = int((max(p[0] for p in pts) - x0) / step) + 1
+    ny = int((max(p[1] for p in pts) - y0) / step) + 1
+    grid = []
+    for j in range(ny):
+        y = y0 + j * step
+        xs = sorted(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1])
+                    for ring in rings for a, b in zip(ring, ring[1:] + ring[:1]) if (a[1] > y) != (b[1] > y))
+        row = [-1.0] * nx
+        for xa, xb in zip(xs[0::2], xs[1::2]):
+            for i in range(max(0, math.ceil((xa - x0) / step)), min(nx - 1, math.floor((xb - x0) / step)) + 1):
+                row[i] = radius_max
+        grid.append(row)
+    others = []
+    for poly, z0, z1 in extra:
+        if z1 <= z_floor + STAND_Z or z0 >= z_floor + AVATAR_H:
+            continue
+        others.append((poly, (min(p[0] for p in poly), min(p[1] for p in poly), z0, max(p[0] for p in poly),
+                              max(p[1] for p in poly), z1)))
+    _clearances(grid, x0, y0, step, list(_standing(view, z_floor)) + others, radius_max)
     return grid, x0, y0
 
 
-def reach(grid, x0, y0, start, radius):
-    """Cells reachable from start through cells at least radius clear (4-connected)."""
+def reach(grid, x0, y0, start, radius, step=ROUTE_CELL):
+    """Cells reachable from start through cells at least radius clear (4-connected), on a grid of the given step."""
     ny, nx = len(grid), len(grid[0])
-    si, sj = int(round((start[0] - x0) / ROUTE_CELL)), int(round((start[1] - y0) / ROUTE_CELL))
+    si, sj = int(round((start[0] - x0) / step)), int(round((start[1] - y0) / step))
     seen = set()
     if not (0 <= si < nx and 0 <= sj < ny) or grid[sj][si] < radius:
         return seen
@@ -575,8 +735,8 @@ def reach(grid, x0, y0, start, radius):
     return seen
 
 
-def cell(x0, y0, p):
-    return (int(round((p[0] - x0) / ROUTE_CELL)), int(round((p[1] - y0) / ROUTE_CELL)))
+def cell(x0, y0, p, step=ROUTE_CELL):
+    return (int(round((p[0] - x0) / step)), int(round((p[1] - y0) / step)))
 
 
 def rect_gap(a, b):

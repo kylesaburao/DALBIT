@@ -65,8 +65,9 @@ export type WidthModel = {
 }
 -- the widest texts' widths per px of TextSize (rowWidths', displayRow's w)
 export type Widths = { car: number, carUnit: number, figure: number, floorUnit: number, names: number }
--- a floor's record in Kit.Lifts.Floors, as the rows read it
-export type FloorNames = { n: number, ko: string, en: string }
+-- a floor's record in Kit.Lifts.Floors (or a tower bank's), as the rows read it: label is the figure its displays
+-- show, the key where it has none
+export type FloorNames = { n: number, ko: string, en: string, label: string? }
 
 -- ---------------------------------------------------------------- the arrow
 -- The arrow is the Minkowski sum of a sharp triangle and a disc of radius r (ArrowRound of its height): every point
@@ -253,13 +254,19 @@ function LiftGui.estimate(text: string, m: WidthModel): number
 	return w
 end
 
--- Every figure a display may show over floors keys (numberOf: a key's counter number): each counter number from the
--- lowest's to the highest's as a ride passes it, a live floor's key for its own number (LiftClient's readout)
-function LiftGui.figures(keys: { string }, numberOf: (string) -> number): { string }
+-- the figure a floor shows: its label, or its key where it has none (Moonlight's floors show their keys)
+function LiftGui.figureOf(key: string, label: string?): string
+	return if label ~= nil then label else key
+end
+
+-- Every figure a display may show over floors keys (numberOf: a key's counter number; figureOf: a key's figure, the
+-- key itself when nil): each counter number from the lowest's to the highest's as a ride passes it, a live floor's
+-- figure for its own number (LiftClient's readout)
+function LiftGui.figures(keys: { string }, numberOf: (string) -> number, figureOf: ((string) -> string)?): { string }
 	local lo, hi, key = math.huge, -math.huge, {}
 	for _, k in keys do
 		local n = numberOf(k)
-		lo, hi, key[n] = math.min(lo, n), math.max(hi, n), k
+		lo, hi, key[n] = math.min(lo, n), math.max(hi, n), if figureOf ~= nil then figureOf(k) else k
 	end
 	local out = {}
 	for n = lo, hi do
@@ -282,7 +289,8 @@ function LiftGui.figureWidth(text: string, widthOf: (string) -> number): number
 end
 
 -- The texts' widths a display's row is laid out from (displayRow's w), per px of TextSize (widthOf: a text's, in the
--- label face), over keys (the live floor keys) of floors (Kit.Lifts.Floors: each key's ko, en and counter number n):
+-- label face), over keys (a bank's live floor keys) of floors (Kit.Lifts.Floors, or a tower bank's: each key's ko,
+-- en, counter number n and figure label):
 -- the widest car number of numbers (Kit.Lifts.Numbers: every car's), units' CarUnit (Kit.Lifts.Display), the widest
 -- figure a ride passes (figures), units' FloorUnit and the widest names
 function LiftGui.rowWidths(
@@ -299,6 +307,8 @@ function LiftGui.rowWidths(
 	for _, text in
 		LiftGui.figures(keys, function(key)
 			return floors[key].n
+		end, function(key)
+			return LiftGui.figureOf(key, floors[key].label)
 		end)
 	do
 		figure = math.max(figure, LiftGui.figureWidth(text, widthOf))
