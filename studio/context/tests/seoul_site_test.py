@@ -4,7 +4,8 @@ seoul_plan.py's footprint protocol): the truck ramp's setback off the east tower
 fallback copy of s5's figures, a FAIL once s5's own TruckRamp stands at the same rect), and concave footprints (a tower
 clipped to the drum's line): point in polygon, distances, convex pieces, cuts, the protocol's validation and the walk's
 reflex corners; and the towers' Root.landmarks: each tower's at its footprint's area centroid (seoul_towers' footprints)
-or the archive's spot (the fallback), GUST north of the axis, SKY GATE south and NEEDLE east (answers 88 and 109).
+or the archive's spot (the fallback), GUST north of the axis, SKY GATE south and NEEDLE east (answers 88 and 109),
+and the north promenade's run ending over the east tower's area centroid.
 Run from the repo root: python3 studio/context/tests/seoul_site_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -193,9 +194,27 @@ def test_landmarks():
               f"with the archive's footprints, landmark {key} is the archive's spot")
 
 
+def test_promenade():
+    """The north promenade runs to over the east tower's centre: Site.east_x is the east tower's area centroid x and
+    the run's east end lies a path's half width and a pad past it."""
+    objects, constants, _ = SP["load_archive"]()
+    ctx = SP["Ctx"](objects, constants)
+    mod, _, _, (_, site, _) = SITE["landscape"](ctx)
+    east = SP["side_tower"](ctx, SP["SIDE_EAST"])
+    polys = [f[SP["FP_POINTS"]] for f in ctx.footprints()
+             if f[SP["FP_NAME"]] == SP["TOWER_NAMES"][east] and f[SP["FP_PART"]] == SP["PART_TOWER"]]
+    want = fan_centroid(polys)[0]
+    check(site.east_name == SP["TOWER_NAMES"][east], f"Site.east_name is the east tower ({site.east_name})")
+    check(abs(site.east_x - want) < EPS, f"Site.east_x {site.east_x} is the east tower's area centroid x {want}")
+    end = want + mod["D"]["path"] / 2 + mod["D"]["pad"]
+    check(abs(site.north_run[1] - end) < EPS, f"the promenade's run ends at {site.north_run[1]}, over the east "
+          f"tower's centre a path's half width and a pad on ({end})")
+
+
 def main():
     test_centroid()
     test_landmarks()
+    test_promenade()
     test_concave()
     test_protocol()
     test_reflex_corner()

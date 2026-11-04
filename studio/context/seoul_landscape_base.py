@@ -14,7 +14,6 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the site's sibling modules
 from seoul_landscape_geom import (  # noqa: E402
     MIN_PIECE, band_yrange, box_poly, ccw, clip_all, clip_fit, convex_parts, dist_poly_poly, grow_box, in_poly, overlap,
-    poly_center,
     strip_reach,
 )
 
@@ -178,6 +177,11 @@ class Site:
         # the tower north of the axis (seoul_plan.side_tower, by position, answer 109): the north promenade keeps the
         # setback off it and runs from over it
         self.north_name = SP["TOWER_NAMES"][SP["side_tower"](ctx, SP["SIDE_NORTH"])]
+        # the tower east of the drum and its centre's x (seoul_plan.tower_centre, the area centroid): the north
+        # promenade runs to over it
+        east = SP["side_tower"](ctx, SP["SIDE_EAST"])
+        self.east_name = SP["TOWER_NAMES"][east]
+        self.east_x = SP["tower_centre"](ctx, east)[0]
         self.footings = [ctx.box(o) for o in role("portal_footing")]
         self.exits = list(zip(role("exit_threshold"), role("exit_route")))
         # the exits whose route lands on a tower's face (the lobby's entrance, s2's exit and s4's lobby): route id ->
@@ -272,11 +276,10 @@ class Site:
         the promenade's run along x, from over that path to over the east tower's centre, each a path's half width and
         a pad past it."""
         sky = self.foundations[self.tower_names.index(self.north_name)]
-        needle = max(self.foundations, key=lambda f: poly_center(f)[0])
         top = max(sky, key=lambda p: (p[1], p[0]))
         xw = min(top[0] + D["link"] / 4, max(p[0] for p in sky) - D["link"] / 4)
         reach = D["path"] / 2 + D["pad"]
-        return xw, (xw - reach, poly_center(needle)[0] + reach)
+        return xw, (xw - reach, self.east_x + reach)
 
     def tower_of(self, poly):
         """The name of the tower whose footprint poly is."""
