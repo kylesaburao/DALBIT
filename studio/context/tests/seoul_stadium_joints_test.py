@@ -15,14 +15,18 @@ lobby cut: a fake lobby outline per tower (notched, reaching inside the seam and
 concourse slab (lobby_cuts' pieces apart and inside the concourse, covering the outline's part of the kept slab), the
 floor built on them passes its own checks with no slab row left over any outline, lobby_checks passes on those rows
 and fails, naming the tower and the row, on a slab-deep block dropped inside one outline; with no lobbies it prints
-one PROVISIONAL line. Ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
+one PROVISIONAL line. tower_lobbies on a fake s4 module (seoul_stadium.LOBBY_PLAN) whose design_lobby(ctx, name)
+returns those outlines gives them per tower name; a module without design_lobby, or none, gives None and one
+PROVISIONAL line naming design_lobby. Ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
 """
 from __future__ import annotations
 
+import importlib.machinery
 import math
 import os
 import sys
-from typing import Any
+import types
+from typing import Any, Optional
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -237,6 +241,49 @@ def test_lobby_cut(ctx: Any) -> None:
           "lobby cut: no lobbies give one PROVISIONAL line")
 
 
+def _fake_lobby_plan(lobbies: Optional[dict[str, facade.Lobby]]) -> types.ModuleType:
+    """A stand-in for s4's lobby module: design_lobby(ctx, name) returning `lobbies` in its record shape (none with
+    `lobbies` None). A spec, so sibling's find_spec finds it in sys.modules."""
+    mod = types.ModuleType(facade.LOBBY_PLAN)
+    mod.__spec__ = importlib.machinery.ModuleSpec(facade.LOBBY_PLAN, None)
+    if lobbies is not None:
+        def design_lobby(_ctx: Any, name: str) -> dict[str, Any]:
+            if name not in lobbies:
+                raise ValueError("fake design_lobby: %r" % name)
+            lobby = lobbies[name]
+            return {facade.P_LOBBY: list(lobby.outline),
+                    facade.P_Z: {facade.Z_FLOOR_BOTTOM: lobby.z0, facade.Z_FLOOR_TOP: lobby.z1}}
+        setattr(mod, facade.DESIGN_LOBBY, design_lobby)
+    return mod
+
+
+def _lobbies_with(ctx: Any, mod: Optional[types.ModuleType]) -> tuple[Any, list[str]]:
+    """tower_lobbies(ctx) with `mod` as s4's lobby module, and the lines it logged. None stages it absent, whether or
+    not its file is on this branch: a None entry in sys.modules makes find_spec return None."""
+    lines: list[str] = []
+    present = facade.LOBBY_PLAN in sys.modules
+    saved = sys.modules.get(facade.LOBBY_PLAN)
+    sys.modules[facade.LOBBY_PLAN] = mod  # type: ignore[assignment]
+    try:
+        return facade.tower_lobbies(ctx, lines.append), lines
+    finally:
+        if present:
+            sys.modules[facade.LOBBY_PLAN] = saved  # type: ignore[assignment]
+        else:
+            del sys.modules[facade.LOBBY_PLAN]
+
+
+def test_tower_lobbies(ctx: Any) -> None:
+    want = _fake_lobbies(ctx)
+    got, lines = _lobbies_with(ctx, _fake_lobby_plan(want))
+    check(got == want and len(lines) == 0, "tower_lobbies: design_lobby's outline and floor z per tower name (%s)"
+          % ", ".join(sorted(got or {})))
+    for label, mod in (("without design_lobby", _fake_lobby_plan(None)), ("absent", None)):
+        got, lines = _lobbies_with(ctx, mod)
+        check(got is None and len(lines) == 1 and facade.PROVISIONAL in lines[0] and facade.DESIGN_LOBBY in lines[0],
+              "tower_lobbies: s4's module %s gives None and one PROVISIONAL line (%s)" % (label, lines))
+
+
 def _plan_centroid(poly: list[tuple[float, float]]) -> tuple[float, float]:
     """The centroid of the outline's first triangle: inside it, wherever its notch is."""
     t = geom.triangulate(poly)[0]
@@ -252,6 +299,7 @@ def main() -> int:
     test_springs_and_screens(ctx)
     test_section(ctx)
     test_lobby_cut(ctx)
+    test_tower_lobbies(ctx)
     bad = [m for ok, m in results if not ok]
     if len(bad) > 0:
         print("%d FAIL" % len(bad))
