@@ -600,6 +600,7 @@ class Builder:
                                       N_SKIPPED, N_UNRESOLVED, N_GRAZE, N_HUB, N_NO_STOP, N_NO_PIECE, N_OFF_SOLID,
                                       N_FIT_FILL, N_FIT_PIECE)}
         self.quads = [_foot(m) for m in self.members.boxes()]
+        self.quad_boxes = [geom.plan_box(q) for q in self.quads]
         self.slack = self.sz.w + self.sz.h      # past a run's end guess its corners can still reach this far
 
     # --- the rib lines
@@ -841,7 +842,9 @@ class Builder:
         plate = _part(rows.SHAPE_BOX, _at(p, (n, -(top + sz.node_t / 2))), (sz.node_w, sz.node_w, sz.node_t), ta, n,
                       sz.bronze, LOCKED, C_PLATE, sid, owner)
         foot = _foot(plate)
-        if any(geom.plan_distance(foot, q) <= PEN_TOL for q in self.quads):
+        box = geom.plan_box(foot)
+        if any(geom.plan_distance(foot, q) <= PEN_TOL for q, qb in zip(self.quads, self.quad_boxes)
+               if geom.boxes_within(box, qb, PEN_TOL)):
             self.counts[N_NO_NODE] += 1
             return
         group = [plate]
