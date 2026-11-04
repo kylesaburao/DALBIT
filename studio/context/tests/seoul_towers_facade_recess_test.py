@@ -5,12 +5,17 @@ collecting beam as RIG below: NEEDLE's glass steps behind columns 001 and 002, S
 GUST's not at all; the module's check passes (no fill part and no rule facet within CLEAR of the steel, no fill part
 reaching the rule's facade on a facet no window holds) and the rows hold seoul_towers.check_rows; the windows
 take the rule's parts the fill replaces; the Exposed marks pick the members when present; no envelopes, or the
-archive lofts, give no recess and an unchanged Facade table; a column-holed lobby plate is held off every exposed
-member but a column (_guards_for); a clear band across a window is kept by the fill as the rule keeps it. Run from the
-repo root:
+archive lofts, give no recess and an unchanged Facade table (every section on NoRoof unless given a roof); a
+column-holed lobby plate is held off every exposed member but a column (_guards_for); a clear band across a window is
+kept by the fill as the rule keeps it. With a spring roof (SpringRoof: one spine spring on SKY GATE's beam 002, its shoe
+reaching over the recess's head, its envelope rising SPINE_RISE over the spring's top as it leaves), beam 002's head
+rises RECESS_ROOF_GAP over the spine's envelope (seat_soffit there) and the other members' stay, the window with it,
+check_roof_head passes on that plan and fails on the plan without the band, and the section built with it passes the
+module's checks and check_rows. Run from the repo root:
     python3 studio/context/tests/seoul_towers_facade_recess_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
+import math
 import runpy
 import sys
 from pathlib import Path
@@ -24,6 +29,7 @@ import seoul_towers_facade_recess as RC  # noqa: E402
 import seoul_towers_facade_recess_checks as RCC  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
 import seoul_towers_layout as LY  # noqa: E402
+import seoul_towers_roof_seat as RS  # noqa: E402
 from seoul_towers_layout import COLUMN_HOLED, ROLE  # noqa: E402
 from seoul_towers_lobby_design_checks import COLUMN_ROLES  # noqa: E402
 
@@ -40,6 +46,11 @@ RIG = (
      -29.999584536383594),
 )
 NEEDLE, GUST, SKY_GATE = "Needle", "Gust", "SkyGate"
+BEAM_002 = "rigging.portal_collecting_beam.002"
+SPRING_ROLE = "spine"
+SPRING_SECTION = (4.0, 16.0)   # (w, h): a spine as deep as b1's, so its shoe reaches over beam 002's recess head
+SPINE_RUN = 4.0                # the stand-in spine envelope's length out from the spring
+SPINE_RISE = 3.4               # and how far its top rises over the spring's as it eases onto the shell (as b1's)
 WANT = {NEEDLE: ("rigging.portal_column.001", "rigging.portal_column.002"), GUST: (),
         SKY_GATE: ("rigging.portal_column.003", "rigging.portal_column.004", "rigging.portal_collecting_beam.002")}
 
@@ -54,12 +65,50 @@ def envelopes(marks=None):
     return out
 
 
-def section(ctx, envs, source=TL.DESIGN, bands=None):
+class SpringRoof:
+    """A stand-in roof: one spine spring on SKY GATE's beam 002 (answer 142: SHOE_DEPTH out from its face toward the
+    root, at the beam's centre height), no roof edge."""
+
+    def __init__(self, ctx, envs):
+        self.face = RS.member_face(ctx, next(e for e in envs if e[RC.ENV_ID] == BEAM_002))
+        self.z = next(e for e in envs if e[RC.ENV_ID] == BEAM_002)[RC.ENV_C][2]
+
+    def roof_springs(self, ctx):
+        a, b, n = self.face[RS.MF_A], self.face[RS.MF_B], self.face[RS.MF_OUT]
+        p = ((a[0] + b[0]) / 2 + n[0] * RS.SHOE_DEPTH, (a[1] + b[1]) / 2 + n[1] * RS.SHOE_DEPTH, self.z)
+        return [{RS.SP_TOWER: SKY_GATE, RS.SP_ROLE: SPRING_ROLE, RS.SP_POINT: p, RS.SP_DIR: n,
+                 RS.SP_SECTION: SPRING_SECTION}]
+
+    def roof_edge(self, ctx, key):
+        return []
+
+    def roof_envelopes(self, ctx):
+        sp = self.roof_springs(ctx)[0]
+        (px, py, pz), (dx, dy), (w, h) = sp[RS.SP_POINT], sp[RS.SP_DIR], sp[RS.SP_SECTION]
+        return [{RS.ENV_ID: "stub.spine", RS.ENV_ROLE: SPRING_ROLE,
+                 RS.ENV_C: (px + dx * SPINE_RUN / 2, py + dy * SPINE_RUN / 2, pz + SPINE_RISE / 2),
+                 RS.ENV_S: (SPINE_RUN, w, h + SPINE_RISE), RS.ENV_YAW: math.degrees(math.atan2(dy, dx))}]
+
+
+class NoRoof:
+    """A roof with nothing at the towers: the recess's plans without a spring band, whatever seoul_roof holds."""
+
+    def roof_springs(self, ctx):
+        return []
+
+    def roof_edge(self, ctx, key):
+        return []
+
+    def roof_envelopes(self, ctx):
+        return []
+
+
+def section(ctx, envs, source=TL.DESIGN, roof=None, bands=None):
     """The towers on a fresh writer, the module's windows and the Facade table as seoul_towers builds it; bands
     {towerKey: [{z0, z1}]} the clear bands the modules before it gave."""
     rows = SR.RowWriter()
     towers = ST.tower_records(ctx, rows, sources={k: source for k in TL.SOURCE})
-    got = RC.add(ctx, rows, towers, envs, bands=bands)
+    got = RC.add(ctx, rows, towers, envs, NoRoof() if roof is None else roof, bands=bands)
     windows = got.get(RC.KEY_WINDOWS, {})
     tables = rows.tables()
     held = {} if bands is None else bands
@@ -153,12 +202,47 @@ def main():
     report(isinstance(RC.rig_envelopes(ctx), list), "rig_envelopes on this line reads s3's, or none with a NOTE")
     band_case(ctx, envs, windows, report)
     held_case(envs, report)
+    check_spring_band(ctx, envs, report)
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1
         print(("PASS " if passed else "FAIL ") + msg)
     print("ALL PASS" if bad == 0 else f"{bad} FAILED")
     return 1 if bad else 0
+
+
+def check_spring_band(ctx, envs, report):
+    """The recess's head over the roof's spring band (SpringRoof's shoe on beam 002)."""
+    roof = SpringRoof(ctx, envs)
+    band = RS.roof_bands(ctx, roof)[SKY_GATE]
+    top = max(e[2] for e in band)
+    towers, windows, tables = section(ctx, envs, roof=roof)
+    t = next(x for x in towers if x["key"] == SKY_GATE)
+    raised, plain = RC.plan(t, envs, band), RC.plan(t, envs)
+    head = top + RC.RECESS_ROOF_GAP
+    heads = {m["env"][RC.ENV_ID]: round(m["z1"], 3) for m in raised["members"]}
+    before = {m["env"][RC.ENV_ID]: m for m in plain["members"]}
+    met = sorted(i for i, m in before.items() if any(RC.band_meets(m["near"], m["z0"], m["z1"], e) for e in band))
+    moved = all(abs(m["z1"] - (head if i in met else before[i]["z1"])) < RC.SAT_EPS
+                for i, m in ((m["env"][RC.ENV_ID], m) for m in raised["members"]))
+    shoe_top = RS.box_z(RS.shoes(ctx, roof)[0])[1]
+    spine_top = RS.box_z(roof.roof_envelopes(ctx)[0])[1]
+    soffit = RS.seat_soffit(ctx, t, envs, roof)
+    report(top > plain["window"][RC.W_Z1] and met == [BEAM_002] and moved and top == spine_top > shoe_top
+           and raised["window"][RC.W_Z1] >= head and windows[SKY_GATE] == [raised["window"]]
+           and soffit is not None and abs(soffit - head) < RC.SAT_EPS,
+           f"spring band: the spine envelope's top {spine_top:.3f} (over its shoe's {shoe_top:.3f}) over the recess "
+           f"head {plain['window'][RC.W_Z1]} raises the head of the member it meets ({met}) to {head:.3f}, the "
+           f"others' stay ({heads}); the window {raised['window']}; seat_soffit {soffit}")
+    got, bare = RCC.check_roof_head(t, raised, band), RCC.check_roof_head(t, plain, band)
+    report(all(ok for ok, _ in got) and not all(ok for ok, _ in bare),
+           f"spring band: check_roof_head passes on the raised plan ({got[0][1]}) and fails without the band "
+           f"({bare[0][1]})")
+    bands = {SKY_GATE: band}
+    for passed, msg in RCC.check_recess(towers, tables, envs, springs=bands) + RCC.check_fills(towers, tables):
+        report(passed, "spring band check: " + msg)
+    for passed, msg in ST.check_rows(tables):
+        report(passed, "spring band rows: " + msg)
 
 
 if __name__ == "__main__":
