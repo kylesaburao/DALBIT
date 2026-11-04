@@ -9,8 +9,10 @@ API
         rig_envelopes(ctx). The lines:
           heights   S at the centre (dims.CENTRE_Z) and at each mouth's crown (dims.MOUTH_CROWN_Z), the arrival mouth's
                     crown on the arrival's bearing; the springs' heights (INFO)
-          springs   each spring on its tower's face at its height, within dims.FIT_TOL; SKY GATE's spine on beam
-                    002's face toward the stadium within its band (answer 142)
+          springs   each spine's spring on its tower's face at its height, within dims.FIT_TOL, SKY GATE's on beam
+                    002's face toward the stadium within its band (answer 142); each edge's spring (its beam's end face
+                    less slot_w along dir) outside its tower's outline at its height and its end face (the point plus
+                    slot_w along dir) at least slot_w outside it
           towers    every roof point near a tower (its edge, the mouths' first and last stretch, the shell just inside)
                     at least slot_w outside the tower's outline at every height of the roof's band there
           fins      the open band from the drum's fin crown (seoul_stadium_dims.DRUM_TOP) to the roof's underside over
@@ -91,23 +93,32 @@ def _on_beam(ins: Any, r: dict[str, Any]) -> bool:
 
 
 def _springs_on_faces(ins: Any, springs: list[dict[str, Any]]) -> list[Check]:
-    """Each spring on its tower's outline at its own height; SKY GATE's spine on beam 002's face, inside its band."""
+    """Each spine's spring on its tower's outline at its own height, SKY GATE's on beam 002's face inside its band;
+    each edge's spring outside the outline, its end face slot_w outside it."""
     out = []
     keys = [t.key for t in ins.towers]
     beam = ins.seat_beam
     for r in springs:
-        i, z = keys.index(r[K_TOWER]), r[K_POINT][2]
+        i, p, z = keys.index(r[K_TOWER]), r[K_POINT], r[K_POINT][2]
         if _on_beam(ins, r):
-            d = abs(geom.polygon_distance(_box_corners(beam.c, beam.s, beam.yaw), r[K_POINT][:2]))
+            d = abs(geom.polygon_distance(_box_corners(beam.c, beam.s, beam.yaw), p[:2]))
             band = abs(z - beam.c[2]) <= beam.s[2] / 2
             out.append((d <= dims.FIT_TOL and band, "roof spring %s %s on %s's face toward the stadium (answer 142): "
                         "%.4f studs off it at z %.2f (its band %.2f to %.2f)" % (
                             r[K_TOWER], r[K_ROLE], dims.SEAT_BEAM, d, z, beam.c[2] - beam.s[2] / 2,
                             beam.c[2] + beam.s[2] / 2)))
             continue
-        d = abs(geom.polygon_distance(ins.towers[i].outline_at(z), r[K_POINT][:2]))
-        out.append((d <= dims.FIT_TOL, "roof spring %s %s on the face: %.4f studs off the outline at z %.2f"
-                    % (r[K_TOWER], r[K_ROLE], d, z)))
+        outline = ins.towers[i].outline_at(z)
+        if r[K_ROLE] == ROLE_SPINE:
+            d = abs(geom.polygon_distance(outline, p[:2]))
+            out.append((d <= dims.FIT_TOL, "roof spring %s %s on the face: %.4f studs off the outline at z %.2f"
+                        % (r[K_TOWER], r[K_ROLE], d, z)))
+            continue
+        d = geom.polygon_distance(outline, p[:2])
+        e = geom.polygon_distance(outline, (p[0] + r[K_DIR][0] * ins.slot_w, p[1] + r[K_DIR][1] * ins.slot_w))
+        out.append((d >= -dims.FIT_TOL and e >= ins.slot_w - dims.FIT_TOL,
+                    "roof spring %s %s: %.3f studs outside the outline at z %.2f, its end face %.3f (at least the "
+                    "slot %g)" % (r[K_TOWER], r[K_ROLE], d, z, e, ins.slot_w)))
     return out
 
 
