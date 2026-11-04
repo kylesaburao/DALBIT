@@ -71,9 +71,9 @@ from seoul_landscape_entry import (  # noqa: E402
     entry,
 )
 from seoul_landscape_geom import (  # noqa: E402
-    Index, band_xrange, box_poly, carve_all, ccw, in_poly, clip_all, clip_fit, convex_hull, disc_clear, disc_span,
-    dist_pt_poly, edge_hit, frange, free_spans, cut_round, grow_box, lower_spans, nearest_in, overlap, poly_center,
-    rect_pts,
+    Index, band_overlap_xrange, box_poly, carve_all, ccw, in_poly, clip_all, clip_fit, convex_hull, disc_clear,
+    disc_span, dist_pt_poly, edge_hit, frange, free_spans, cut_round, grow_box, lower_spans, nearest_in, overlap,
+    poly_center, rect_pts,
 )
 
 YARD_LINK = "yard_needle"   # the path from the yard to the east tower's walk (yard_link)
@@ -555,7 +555,7 @@ def axis_x(s, y0, y1):
     half, clear = D["primary"] / 2, D["walk"] + 2 * JOINT
     x = s.cx
     for poly in s.foundations:
-        span = band_xrange(poly, y0, y1)
+        span = band_overlap_xrange(poly, y0, y1)
         if span is None or not (span[0] - clear - half < x < span[1] + clear + half):
             continue
         x = span[1] + clear + half if poly_center(poly)[0] < s.cx else span[0] - clear - half
@@ -863,7 +863,7 @@ def lawn(s, o):
         a_, b_ = ya, yb
         cuts = []
         for poly in keep:
-            r = band_xrange(poly, a_, b_)
+            r = band_overlap_xrange(poly, a_, b_)
             if r is not None:
                 cuts.append((r[0] - JOINT, r[1] + JOINT))
         dy = 0.0 if a_ <= s.cy <= b_ else min(abs(a_ - s.cy), abs(b_ - s.cy))
