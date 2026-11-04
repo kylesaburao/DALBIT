@@ -7,12 +7,14 @@ s1's seoul_plan.py loads this file with runpy and calls:
     plate_openings(ctx) -> list     the district plate's openings for this section (reads no section table)
     stadium_heads(ctx) -> dict      s2's slab cuts over my stairs and the stage lift (reads no section table)
     layout(ctx) -> Layout           the layout in the local frame (seoul_below_layout's; the render and the tests)
+    luau_types(ctx) -> dict         LiftFields' Luau type (seoul_below_lifts.LIFT_FIELDS_TYPE), which the module exports
 
 The section is split over siblings, each loaded by import with this folder on sys.path:
     seoul_below_base     house values, choices, constants, geometry, the adapter to the other sections, the Layout
     seoul_below_routes   the circulation steps: the pit and its spiral, galleries, risers, rooms, stairs
     seoul_below_layout   the service steps, layout(ctx), the Exporter and the plan records, spaces(L)
     seoul_below_checks   the layout's checks and the walk check
+    seoul_below_export   the written (uniform) shape of the records and its inverse
 
 Frames. The work is done in a local frame of studs on the archive's axes: (u, v) = archive (x, y) / M_PER_STUD, z
 studs above the street, angles in archive degrees CCW from +u. Exports go through ctx: ctx.xy(u * M, v * M) for a
@@ -30,7 +32,8 @@ Exports: Levels, Pit, Hub, Rooms, Corridors, Galleries, Stairs, Lifts, Risers, D
 RaftSlots, PlateOpenings, StaffSpots, Lowest, PartEstimate, Choices. RaftSlots (answer 100, s4's to cut): per tower
 gallery {tower (its English name), poly (the slot's plan rect, counter-clockwise), z0 (my L1 slab's underside), z1 (the
 lobby floor)}; seoul_below_slots places them. Records as the contract's Room, Corridor, Stair, Lift, Pit,
-Riser and Dock; Hub is a Pit-shaped record (the round L2 hall under the pit). Room door `s` runs along the wall in the
+Riser and Dock, written in seoul_below_export's uniform shape (every record of a list with the same keys and types);
+Hub is a Pit-shaped record (the round L2 hall under the pit). Room door `s` runs along the wall in the
 room's +u (sides v-, v+) or +v (sides u-, u+) direction from the wall's middle. Walls and slabs are built from the
 Room and Corridor records (the kit's room_shell and the corridor module); Structure holds what isn't: the perimeter
 footing's segments and lintels, hall columns, the ramp's retaining walls and the sumps.
@@ -48,6 +51,8 @@ from seoul_below_yard import HEAD_DOOR  # noqa: E402
 from seoul_below_routes import (  # noqa: E402
     straight_head,
 )
+import seoul_below_export as export  # noqa: E402
+import seoul_below_lifts  # noqa: E402 (LIFT_FIELDS_TYPE; its imports load nothing of district_plan.py)
 import seoul_rows  # noqa: E402
 from seoul_below_checks import layout_checks  # noqa: E402
 from seoul_below_layout import (  # noqa: E402
@@ -67,6 +72,12 @@ def _fitout():
 
 
 LIFT_FIELDS = "LiftFields"     # the Below table's key for b3's lift records (seoul_below_lifts.lift_fields)
+
+
+def luau_types(ctx):
+    """{LiftFields: its Luau type}: the lift records' floors are maps keyed by landing name, which luau-lsp can't unify
+    across the list's records from the literal alone (seoul_plan's typed tables)."""
+    return {LIFT_FIELDS: seoul_below_lifts.LIFT_FIELDS_TYPE}
 
 
 def rect_union_outline(rects):
@@ -185,8 +196,9 @@ def plate_openings(ctx):
 
 def section(ctx):
     """The Below table (module docstring): the layout's records, then every fit-out module's rows on them (the row keys
-    of docs/detail-notes/seoul/rows.md beside the records), LiftFields and StaffSpots. The fit-out's Parts spans are
-    cached on ctx for checks()."""
+    of docs/detail-notes/seoul/rows.md beside the records), LiftFields and StaffSpots, written in seoul_below_export's
+    uniform shape (checks() reads it back with export.records). The fit-out's Parts spans are cached on ctx for
+    checks()."""
     table = layout_table(ctx)
     fitout = _fitout()
     fit = fitout.build(ctx, table)
@@ -197,7 +209,10 @@ def section(ctx):
     table[LIFT_FIELDS] = fitout.lift_fields(table)
     table.update(rows)
     ctx._below_fit = (id(ctx.tables.get("Production")), fit.spans)
-    return table
+    out = export.uniform(table)
+    if export.records(out) != table:
+        raise ValueError("seoul_below: the written table does not read back to the layout's records")
+    return out
 
 
 def fit_spans(ctx, table):
@@ -282,8 +297,9 @@ def layout_table(ctx):
 
 
 def checks(ctx, tables):
-    """Every check as (passed, message): the layout's, then the whole section's on the fit-out's rows."""
-    T = tables if "Rooms" in tables else tables.get("Below", tables)
+    """Every check as (passed, message): the layout's, then the whole section's on the fit-out's rows, on the records
+    read back from the written table (seoul_below_export.records)."""
+    T = export.records(tables if "Rooms" in tables else tables.get("Below", tables))
     out = layout_checks(ctx, T)
     if seoul_rows.KEY_PARTS in T:
         fitout = _fitout()

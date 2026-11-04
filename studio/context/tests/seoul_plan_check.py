@@ -6,9 +6,10 @@ It runs `seoul_plan.py --check` (every core and section check; a GATED line does
 module the generator writes (SeoulPlan.luau, each SeoulPlan<Section>.luau and its pages, any unused one, and
 SeoulShowPlan.luau) with its output (a stale or missing export is a FAIL: re-run seoul_plan.py), checks that every
 `require("./X")` in a generated module names a module the generator writes, beside it, checks that SeoulShowPlan's
-Root agrees with SeoulPlan's on every field it carries (version included), and checks that SeoulShowPlan exports its
-type (`export type SeoulShowPlan = `) and returns the local typed with it. Prints PASS or FAIL per check, then "ALL PASS"
-or the failure count; exits 1 on a failure.
+Root agrees with SeoulPlan's on every field it carries (version included), checks that SeoulShowPlan exports its
+type (`export type SeoulShowPlan = `) and returns the local typed with it, and checks that each type a section module
+exports (a section's luau_types) types the local its return table names for that key. Prints PASS or FAIL per check,
+then "ALL PASS" or the failure count; exits 1 on a failure.
 """
 import re
 import runpy
@@ -21,6 +22,7 @@ GENERATOR = HERE.parent / "seoul_plan.py"
 TAIL = 5
 ROOT_BLOCK = re.compile(r"^\tRoot = \{\n(.*?)^\t\},$", re.M | re.S)
 REQUIRE = re.compile(r'require\("\./([A-Za-z_][A-Za-z0-9_]*)"\)')
+EXPORTED_TYPE = re.compile(r"^export type ([A-Za-z_][A-Za-z0-9_]*) = ", re.M)
 FIELD = re.compile(r"^\t\t([A-Za-z_][A-Za-z0-9_]*) = (.*),$", re.M)
 
 
@@ -73,6 +75,14 @@ def main():
     returned = (re.search(rf"^local {local}: {type_name} = \{{$", show, re.M) is not None
                 and show.rstrip().endswith(f"return {local}"))
     check(exported and returned, f"{plan['SHOW_PLAN_MODULE']} exports type {type_name} and returns {local}: {type_name}")
+
+    typed = [(path, key) for path, text in texts.items() if path != plan["SHOW_OUT"]
+             for key in EXPORTED_TYPE.findall(text)]
+    untyped = [f"{path.name} {key}" for path, key in typed
+               if not (re.search(rf"^local {plan['typed_local'](key)}: {key} = ", texts[path], re.M)
+                       and re.search(rf"^\t{key} = {plan['typed_local'](key)},$", texts[path], re.M))]
+    check(not untyped, f"{len(typed)} typed tables in the section modules are written through their typed local"
+          + (f" (not: {', '.join(untyped)})" if untyped else ""))
 
     print("ALL PASS" if not failures else f"{len(failures)} FAILED")
     return 1 if failures else 0

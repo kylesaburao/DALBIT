@@ -38,6 +38,7 @@ Conventions
 API
     build(ctx, layout, w, kit) -> None      every record in layout["Lifts"]
     lift_fields(layout, kit) -> [Tower]     LiftFields: b3's Kit.Lifts.Towers records (LiftTowers' Tower type), pure
+    LIFT_FIELDS_TYPE                        their Luau type text (seoul_below's luau_types)
     check(record, values) -> dict           a record's geometry; raises ValueError naming the lift and the reason
     lift_values(house) -> mapping           the values the lifts use (the kit's house() and the lift's own)
     NAMES                                   every name the lift runtime finds, read from its own tables
@@ -488,6 +489,42 @@ def _counters(stops):
     out.update({s["key"]: i + 1 for i, s in enumerate(above)})
     out.update({s["key"]: 0 for s in stops if abs(s["z"]) <= TOL})
     return out
+
+
+# LiftFields' Luau type (the Below module exports it and writes the records through a local of it, seoul_plan's
+# luau_types): lift_fields' records exactly, LiftTowers' Tower as these records fill it (floors a map by landing name,
+# teleport only on the TELEPORT_KEYS stops, carH and panel always given, no directory).
+LIFT_FIELDS_TYPE = """{ {
+	id: string,
+	group: string,
+	cars: { names: { string }, numbers: { string } },
+	home: string,
+	tickets: boolean,
+	floors: { [string]: {
+		z: number,
+		lobby: string,
+		ko: string,
+		en: string,
+		label: string,
+		n: number,
+		framed: boolean,
+		teleport: { number }?,
+	} },
+	doors: {
+		axis: string,
+		face: number,
+		inward: number,
+		wall: number,
+		a0: number,
+		pitch: number,
+		size: number,
+		depth: number,
+		door: number,
+		height: number,
+		carH: number,
+		panel: number,
+	},
+} }"""
 
 
 def lift_fields(layout, kit):
