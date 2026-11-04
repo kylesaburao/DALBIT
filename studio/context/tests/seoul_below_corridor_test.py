@@ -6,8 +6,9 @@ it down the archive's cable route 003 to a riser vestibule, whose well stands on
 arc turning left then right, with a door, a lift opening and a closed end. Checks every finish a basement Palette
 entry and every flag known, every part with a Meta, archive ids kept, no two solid parts overlapping (kit.overlaps),
 every part inside its record's envelope, the walking space free of solids from the floor to DOOR_H outside the wall
-zone, the mitre fills' corners on the chords' layers, the ladder slot clear and its points, signs and exit signs,
-models at most about 1,000 parts; prints the parts and lights per 100 studs of corridor. Exits nonzero on a failure.
+zone, the mitre fills' corners on the chords' layers, the ladder slot clear and its points, signs (read through an
+arc's chords) and exit signs, models at most about 1,000 parts; prints the parts and lights per 100 studs of corridor.
+Exits nonzero on a failure.
 Run from the repo root:
     python3 studio/context/tests/seoul_below_corridor_test.py
 """
@@ -269,6 +270,13 @@ for want in ("무대", "STAGE", "바늘", "NEEDLE", "T03 구역", "COMPOUND T03"
              "소화전", "FIRE HOSE", "소화기", "EXTINGUISHER"):
     check("a sign reads %s" % want, want in texts)
 check("an exit sign over the stair opening", any(s == kit.STYLE_EXIT for _, _, s in sign_rows))
+arc_sign = sc.Names(layout, chords).sign_for(arc[-1]["name"], gallery["name"])
+check("a sign into an arc's far chord reads through its chords to the nearest named place (ArcN2's goods lift)",
+      arc_sign == sc.WAYFINDING["LIFT"], arc_sign)
+bare = dict(layout, Corridors=[dict(c, openings=[]) if c is arc[1] else c for c in arc])
+arc_sign = sc.Names(bare, sc.chords(bare, d)).sign_for(arc[-1]["name"], gallery["name"])
+check("with no door on the way, it reads through every chord to the concourse stair at the arc's end",
+      arc_sign == sc.WAYFINDING["CONCOURSE"], arc_sign)
 check("no middle dot in any sign", all(sr.MIDDLE_DOT not in t for t in texts))
 counts = {}
 for r in rows:

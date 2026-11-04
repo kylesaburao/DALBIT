@@ -11,7 +11,8 @@ What it builds
   corridor, a stair, a lift or the pit; the roof slab and a Charcoal ceiling lining; skirting; under the lining a cable
   tray along the right wall, three pipe runs along the left (both on hangers), a row of ceiling services between them
   and a recessed Glow line on the axis with a HwaWalkDown light every LOWER_TILE; fire hose cabinets and extinguishers
-  on the left wall; bilingual plates over every opening, blade signs at every junction, exit signs over stair
+  on the left wall; bilingual plates over every opening (a junction open to the services line has only its blade),
+  blade signs at every junction (a junction into an arc names the place its chords lead to), exit signs over stair
   openings; the interior zone (LiftHall, answer 48).
 - Chords sharing an end point (an arc) meet mitred: each layer of the section (slab, tiles, walls, skirting, lining,
   roof) stops square where its inner edge meets the mitre line, and two right wedges fill the triangle on its outer
@@ -54,230 +55,43 @@ Meta. Pieces that are archive objects keep their id: a wall collinear with a ser
 service_tunnel_floor, a corridor's cable tray along a buried_cable_route, a well on a production_shaft. Everything else
 is house.basement.<role>.<nnn>.
 
+Files. This file is the module's facade (the API above, and the corridors: chords and mitres, envelopes, the
+layout's names, ids, each corridor's section, signs and fire points) over two siblings, imported one way only (facade
+-> risers -> base, and facade -> base): seoul_below_corridor_base (the layout keys, the named values and name tables,
+dims, the plan geometry, right_wedge, the wall-slot search) and seoul_below_corridor_risers (the riser wells, their
+ladders and vestibules: build_riser, riser_envelope, ladder_slot, ladder_points). The API names from the siblings are
+re-exported here.
+
 The suite: python3 studio/context/tests/seoul_below_corridor_test.py
 """
 import collections
 import math
 import os
 import re
-import runpy
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from seoul_production_compounds import ladder_rows  # noqa: E402 (s3's ladder: stiles and rungs as rows)
-
-WHO = "seoul_below_corridor"
-
-# ---------------------------------------------------------------------------------------------------- layout keys
-CORRIDORS = "Corridors"
-RISERS = "Risers"
-ROOMS = "Rooms"
-STAIRS = "Stairs"
-LIFTS = "Lifts"
-DOCK = "Dock"
-SIDE_L, SIDE_R, END_A, END_B = "L", "R", "A", "B"
-OPENING_SIGN, SIGN_KO, SIGN_EN = "sign", "ko", "en"   # an opening's plate text {ko, en} (empty: the names choose)
-ROOM_SIDES = ("u-", "u+", "v-", "v+")
-
-# ---------------------------------------------------------------------------------------------------- archive roles
-GROUP = "basement"
-ROLE_WALL = "service_tunnel_wall"
-ROLE_FLOOR = "service_tunnel_floor"
-ROLE_CABLE = "buried_cable_route"
-ROLE_SHAFT = "production_shaft"
-
-# ---------------------------------------------------------------------------------------------------- named values
-# Studs unless said; each says why it is the size it is.
-MODEL_SEP = "/"                 # model names "<record>/<k>", so a model names its record (model_record)
-SEGMENT_TILES = 6               # floor tiles per corridor model: 6 x LOWER_TILE = 96 studs, a few hundred parts a
-                                # model (well under the contract's ~1,000), six light pitches
-BAND_EVERY_TILES = 2            # a paving band in place of every second cross joint: one between each pair of pools
-MITRE_MAX = 60.0                # degrees: chords turning more than this are a junction, not an arc
-MITRE_TOL = 1e-6                # degrees: float noise in a turn the layout makes exactly MITRE_MAX
-JOIN_TOL = 0.01                 # chord ends closer than this are one point
-FILL_MIN = 1e-3                 # a mitre's outer triangle narrower than this (a straight continuation) needs no fill
-DRAIN_W = 1.0                   # the grated channel's width (0.3 m, a slot drain's grate)
-TRAY_INSET = 1.5                # the tray's centreline off the right wall face: half the kit's tray and its stand-off
-TRAY_DROP = 1.0                 # the tray's underside under the lining: room to lay cables in from below
-PIPE_DROP = 1.2                 # the pipes' axis under the lining: their hangers' drop
-PIPE_RUNS = (                   # (inset of the axis off the left wall face, radius, FIN role)
-    (1.0, 0.4, "steel"),        # the fire main (0.24 m), nearest the wall: the hose cabinets' feed
-    (2.2, 0.3, "hood"),         # chilled water, insulated in matte black (0.18 m)
-    (3.2, 0.25, "steel"),       # the drainage rising main (0.15 m)
+from seoul_below_corridor_base import (  # noqa: E402
+    BAND_EVERY_TILES, BLADE_JAMB, BLADE_T, CAB_D, CAB_DOOR_T, CAB_FRAME, CAB_H, CAB_SKIN, CAB_W, CAB_Z, COMPOUND_EN,
+    COMPOUND_KO, COMPOUND_RE, CORRIDORS, DOCK, DRAIN_W, Dims, END_A, END_B, END_MARGIN, END_MITRE, END_OPEN, END_WALL,
+    EXT_BESIDE, EXT_H, EXT_HEAD, EXT_R, EXT_STANDOFF, EXT_Z, EXTINGUISHER, FILL_MIN, FIRE_HOSE, FLAG_DECOR, FLAG_JOINT,
+    FLAG_STRUCT, GROUP, HANDLE, HANDLE_L, JOIN_TOL, JUNCTION_KINDS, KEYWORDS, KIND_CORRIDOR, KIND_LIFT, KIND_PIT,
+    KIND_ROOM, KIND_STAIR, KIND_UNKNOWN, LIFTS, LIGHT_KIND, MITRE_MAX, MITRE_TOL, MODEL_SEP, OPENING_MARGIN,
+    OPENING_SIGN, PIPE_DROP, PIPE_RUNS, REEL_R, REEL_T, RISERS, ROLE_CABLE, ROLE_FLOOR, ROLE_WALL, ROOMS,
+    SERVICES_DEPTH, SIDE_L, SIDE_R, SIGN_EN, SIGN_KO, SIGN_OVER, STAIRS, TRAY_DROP, TRAY_INSET, WHO, _add,
+    _blocked, _cross, _len, _nearest_free, _rot, _sub, _turn, _warn, dims, right_wedge,
 )
-SERVICES_DEPTH = 2.0            # every overhead service hangs within this under the lining; signs stay below it
-OPENING_MARGIN = 1.5            # wall fixtures and segment cuts keep this far from an opening's jamb (a casing and a
-                                # hand's room)
-END_MARGIN = 2.0                # and this far from a corridor's end or mitre
-FIRE_STEP = 0.5                 # the step a wall fixture's slot search moves by
-# fire hose cabinet: a surface-mounted steel box, glazed door, the reel inside
-CAB_W, CAB_H, CAB_D = 2.6, 2.6, 0.7     # 0.78 m square, 0.21 m deep: a hose-reel cabinet
-CAB_Z = 2.8                     # its bottom over the floor (0.84 m): the reel at a standing hand's height
-CAB_SKIN = 0.1                  # its sheet steel (back, sides, top and bottom)
-CAB_FRAME = 0.15                # its door frame's face width
-CAB_DOOR_T = 0.1                # its door's thickness, proud of the body
-REEL_R, REEL_T = 1.0, 0.4       # the hose reel inside it: radius and width
-HANDLE = 0.15                   # a handle's section (cabinets' leaves)
-HANDLE_L = 0.8                  # and its length
-HOSE_EVERY_M = 45.0             # metres between hose cabinets: a 30 m hose reaches 22.5 m either way with slack
-# extinguisher: on a wall bracket, one beside each cabinet and one midway between
-EXT_R, EXT_H = 0.3, 1.8         # body radius and height (a 6 kg extinguisher, 0.18 x 0.54 m)
-EXT_HEAD = 0.35                 # its valve head's height, part of EXT_H
-EXT_Z = 1.2                     # its foot over the floor, on its bracket
-EXT_STANDOFF = 0.15             # the bracket's plate and arm between the wall's fit-out line and the body
-EXT_BESIDE = 2.0                # its axis past the cabinet's edge when it stands beside one
-# blade sign: a fin projecting from the wall at a junction, a plate on each face
-BLADE_T = 0.2                   # the fin's thickness
-BLADE_JAMB = 1.0                # its face off the opening's upstream jamb, past the door casing
-# riser well and vestibule
-LADDER_SLOT_D_M = 0.75          # metres: the ladder slot's depth off the far wall (a ladder's stand-off and a climber)
-LADDER_W_M = 0.45               # metres: the ladder's width between its stiles' centres (a fixed steel ladder)
-LADDER_OFF_M = 0.2              # metres: its rungs' axis off the wall face (a toe's room behind each rung)
-LADDER_STILE_W_M = 0.06         # metres: a stile's flat bar, across the ladder
-LADDER_STILE_H_M = 0.06         # metres: and out from the wall
-LADDER_PITCH_M = 0.4            # metres: the archive's rung pitch (s3's ladder_rows)
-CC_W, CC_D, CC_H = 3.0, 1.6, 7.0        # the cable cabinet (0.9 x 0.48 x 2.1 m), on a plinth
-CC_PLINTH = 0.3                 # its plinth's height
-CC_KICK = 0.15                  # the plinth's set-back under the body
-CC_LEAF_GAP = 0.05              # the joint between its two door leaves
-CC_VENT_H = 0.8                 # the vent grille's height at the top of each leaf
-JB_W, JB_H, JB_D = 1.6, 2.0, 0.6        # the junction box (0.48 x 0.6 x 0.18 m)
-JB_Z = 4.0                      # its bottom over the floor
-JB_GAP = 1.0                    # between the cabinet and the junction box
-CONDUIT_D = 0.3                 # the conduits from the junction box up to the ceiling
-SIGN_OVER = 1.0                 # a fixture's sign: its pair's centre this far over the fixture's top
-
-FIN_ROLES = ("wall", "slab", "wall_dark", "floor", "ceiling", "skirting", "trim", "steel", "grate", "hood", "glass",
-             "black")
-FLAG_STRUCT, FLAG_DECOR, FLAG_JOINT = "s", "d", "dn"
-
-WAYFINDING = {                  # destination key -> (Korean, English): one plate, Korean over English
-    "STAGE": ("무대", "STAGE"),
-    "NEEDLE": ("바늘", "NEEDLE"),
-    "GUST": ("바람", "GUST"),
-    "SKY_GATE": ("하늘문", "SKY GATE"),
-    "DOCK": ("하역장", "DOCK"),
-    "PLANT": ("기계층", "PLANT"),
-    "EXIT": ("출구", "EXIT"),
-    "ENTRANCE": ("정문", "MAIN ENTRANCE"),
-    "CONCOURSE": ("콘코스", "CONCOURSE"),
-    "CONTROL": ("공연제어실", "SHOW CONTROL"),
-    "STORES": ("창고", "STORES"),
-    "WORKSHOP": ("작업장", "WORKSHOP"),
-    "CREW": ("직원실", "CREW"),
-    "GREEN": ("대기실", "GREEN ROOM"),
-    "LIFT": ("승강기", "LIFT"),
-    "STAIR": ("계단", "STAIRS"),
-}
-COMPOUND_KO, COMPOUND_EN = "%s 구역", "COMPOUND %s"
-FIRE_HOSE = ("소화전", "FIRE HOSE")
-EXTINGUISHER = ("소화기", "EXTINGUISHER")
-# A `to` name's words -> its destination key, most specific first (a "ConcourseStair" signs the CONCOURSE).
-KEYWORDS = (
-    (("stage",), "STAGE"), (("needle",), "NEEDLE"), (("gust",), "GUST"), (("sky", "gate"), "SKY_GATE"),
-    (("skygate",), "SKY_GATE"), (("dock",), "DOCK"), (("loading",), "DOCK"), (("plant",), "PLANT"),
-    (("entrance",), "ENTRANCE"), (("concourse",), "CONCOURSE"), (("control",), "CONTROL"), (("store",), "STORES"),
-    (("stores",), "STORES"), (("workshop",), "WORKSHOP"), (("crew",), "CREW"), (("staff",), "CREW"),
-    (("green",), "GREEN"), (("exit",), "EXIT"), (("street",), "EXIT"), (("lift",), "LIFT"), (("stair",), "STAIR"),
-    (("stairs",), "STAIR"),
+from seoul_below_signs import WAYFINDING  # noqa: E402 (the plates' destination words)
+from seoul_below_corridor_risers import (  # noqa: E402
+    LADDER_PITCH_M, build_riser, ladder_points, ladder_slot, riser_envelope,
 )
-COMPOUND_RE = re.compile(r"^t0[1-8]$")
-KIND_CORRIDOR, KIND_ROOM, KIND_STAIR, KIND_LIFT, KIND_PIT, KIND_UNKNOWN = (
-    "corridor", "room", "stair", "lift", "pit", "unknown")
-JUNCTION_KINDS = (KIND_CORRIDOR, KIND_STAIR, KIND_PIT, KIND_LIFT)
-END_OPEN, END_WALL, END_MITRE = "open", "wall", "mitre"
-LIGHT_KIND = "HwaWalkDown"
 
-
-def _warn(msg):
-    print("%s: %s" % (WHO, msg), file=sys.stderr)
-
-
-# ---------------------------------------------------------------------------------------------------- dims
-Dims = collections.namedtuple("Dims", (
-    "t slab_t roof_t lining_t door_h door_open_h door_single finish_t skirting_h skirting_d fit_off casing_w "
-    "casing_d tile joint set band_w tray_w glow_half ceiling_clear sign_w sign_ph sign_margin segment_len light_every "
-    "hose_every wall_zone studs fin"))
-
-
-def _archive_section(ctx, role, field):
-    objs = ctx.role(role)
-    if len(objs) == 0:
-        raise ValueError("%s: the archive has no %s, whose section the corridors use" % (WHO, role))
-    return ctx.studs(objs[0]["geometry"][field])
-
-
-def dims(ctx, kit):
-    """The sizes this module builds with (module docstring)."""
-    h = kit.house()
-    district = runpy.run_path(os.path.join(HERE, "district_plan.py"), run_name="notmain")
-    for role in FIN_ROLES:
-        if role not in kit.FIN:
-            raise ValueError("%s: kit.FIN has no %r role" % (WHO, role))
-    slab_t = _archive_section(ctx, ROLE_FLOOR, "section_height_m")
-    tile = h["LOWER_TILE"]
-    fit = h["FIT_OFF"]
-    return Dims(
-        t=_archive_section(ctx, ROLE_WALL, "section_width_m"), slab_t=slab_t,
-        roof_t=slab_t,               # the buried roof as thick as the floor slab the archive gives
-        lining_t=h["FINISH_T"],      # the ceiling lining: a finish layer, as the kit's room lining
-        door_h=h["DOOR_H"], door_open_h=h["DOOR_OPENING_H"], door_single=h["DOOR_W_SINGLE"],
-        finish_t=h["FINISH_T"], skirting_h=h["SKIRTING_H"], skirting_d=h["SKIRTING_D"],
-        fit_off=fit, casing_w=h["CASING_W"], casing_d=h["CASING_D"], tile=tile, joint=h["JOINT"],
-        set=h["COPLANAR_SET"], band_w=district["DETAIL_PLACES"]["band_w"], tray_w=h["TRAY_W"],
-        glow_half=h["GLOW_W"] / 2 + h["DOWNLIGHT_RING"],  # kit.glow_line's channel: the strip and a lip each side
-        ceiling_clear=h["HWA_CEILING_CLEAR"], sign_w=h["SIGN_W"],
-        sign_ph=h["SIGN_LINE"] * h["SIGN_LEADING"] + h["SIGN_MARGIN"],  # one row's plate, as kit.sign makes it
-        sign_margin=h["SIGN_MARGIN"],
-        segment_len=SEGMENT_TILES * tile,
-        light_every=tile,            # HwaWalkDown's 60 deg cone from a ceiling about 14 up lights a pool about 16
-                                     # across, so a light every tile makes the pools meet along the walk
-        hose_every=ctx.studs(HOSE_EVERY_M),
-        wall_zone=fit + max(CAB_D + CAB_DOOR_T + HANDLE, EXT_STANDOFF + 2 * EXT_R),
-        studs=ctx.studs, fin=kit.FIN)
-
-
-# ---------------------------------------------------------------------------------------------------- plan geometry
-def _sub(p, q):
-    return (p[0] - q[0], p[1] - q[1])
-
-
-def _add(p, q, k=1.0):
-    return (p[0] + k * q[0], p[1] + k * q[1])
-
-
-def _len(p):
-    return math.hypot(p[0], p[1])
-
-
-def _rot(p, deg):
-    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
-    return (p[0] * c - p[1] * s, p[0] * s + p[1] * c)
-
-
-def _cross(p, q):
-    return p[0] * q[1] - p[1] * q[0]
-
-
-def _turn(d1, d2):
-    """The signed angle (degrees, CCW positive) from direction d1 to d2."""
-    return math.degrees(math.atan2(_cross(d1, d2), d1[0] * d2[0] + d1[1] * d2[1]))
-
-
-def right_wedge(w, r, a, b, z0, z1, *, finish, meta, flags, model):
-    """A WedgePart filling the plan right triangle r, a, b (r the right angle) from z0 to z1. Pitch 90 stands the
-    wedge's extrusion axis up, so its right-triangle section lies in plan: by rows.md's transform its local Y then
-    reads plan -x and local Z plan -y before yaw, the right angle at local (-Y, +Z)."""
-    la, lb = _len(_sub(a, r)), _len(_sub(b, r))
-    ea, eb = _sub(a, r), _sub(b, r)
-    ea, eb = (ea[0] / la, ea[1] / la), (eb[0] / lb, eb[1] / lb)
-    if _cross(ea, eb) > 0:  # the local-Y leg must turn clockwise to the local-Z leg
-        ea, eb, la, lb = eb, ea, lb, la
-    yaw = math.degrees(math.atan2(-ea[1], -ea[0]))
-    c = _add(_add(r, ea, la / 2), eb, lb / 2)
-    return w.wedge(c[0], c[1], (z0 + z1) / 2, z1 - z0, lb, la, yaw, 90.0, 0.0, finish=finish, meta=meta,
-                   flags=flags, model=model)
+__all__ = (  # the module's API (the header): its own, and the siblings' names its callers read
+    "Dims", "END_MITRE", "GROUP", "JOIN_TOL", "LADDER_PITCH_M", "LIGHT_KIND", "MODEL_SEP", "build", "build_riser",
+    "chords", "clear_box", "contains", "dims", "envelope", "ladder_points", "ladder_slot", "model_record",
+    "right_wedge", "riser_envelope",
+)
 
 
 # ---------------------------------------------------------------------------------------------------- chords
@@ -301,6 +115,7 @@ class Chord:
         self.theta = {END_A: 0.0, END_B: 0.0}
         self.end = {END_A: END_WALL, END_B: END_WALL}
         self.end_opening = {END_A: None, END_B: None}
+        self.joined = {END_A: None, END_B: None}   # the chord mitred at each end (an arc's neighbour), by name
 
     def pt(self, u, v):
         return _add(_add(self.a, self.d, u), self.n, v)
@@ -359,8 +174,8 @@ def _mitre(ch, other):
         for k in ("width", "h", "z"):
             if abs(float(ch.rec[k]) - float(other.rec[k])) > JOIN_TOL:
                 raise ValueError("%s: chords %s and %s differ in %s" % (WHO, ch.name, other.name, k))
-        ch.end[END_B], ch.theta[END_B] = END_MITRE, theta
-        other.end[END_A], other.theta[END_A] = END_MITRE, theta
+        ch.end[END_B], ch.theta[END_B], ch.joined[END_B] = END_MITRE, theta, other.name
+        other.end[END_A], other.theta[END_A], other.joined[END_A] = END_MITRE, theta, ch.name
 
 
 def _tan_half(ch, end):
@@ -437,10 +252,11 @@ def _words(name):
 
 
 class Names:
-    """The layout's element names: what kind each is and what a sign at an opening to it says."""
+    """The layout's element names: what kind each is and what a sign at an opening to it says. `chs` is chords()'s
+    map, whose mitres join an arc's chords into one walk."""
 
-    def __init__(self, layout):
-        self.kinds, self.compounds, self.corridors = {}, {}, {}
+    def __init__(self, layout, chs):
+        self.kinds, self.compounds, self.corridors, self.chords = {}, {}, {}, chs
         for rec in layout.get(CORRIDORS, ()):
             self.kinds[rec["name"]] = KIND_CORRIDOR
             self.corridors[rec["name"]] = rec
@@ -488,7 +304,8 @@ class Names:
         return None
 
     def sign_for(self, to, came_from):
-        """(ko, en) for a sign at an opening to `to`, following corridors (ends first) to the first named place."""
+        """(ko, en) for a sign at an opening to `to`, following corridors (ends first, then the chords mitred to it,
+        then its side openings) to the first named place: an arc's chords lead on to the places at its ends."""
         seen, queue = {came_from}, [to]
         while len(queue) > 0:
             name = queue.pop(0)
@@ -500,8 +317,12 @@ class Names:
                 return text
             rec = self.corridors.get(name)
             if rec is not None:
-                ops = sorted(rec.get("openings", ()), key=lambda o: o["side"] not in (END_A, END_B))
-                queue.extend(o["to"] for o in ops)
+                ops = rec.get("openings", ())
+                queue.extend(o["to"] for o in ops if o["side"] in (END_A, END_B))
+                ch = self.chords.get(name)
+                if ch is not None:
+                    queue.extend(n for n in ch.joined.values() if n is not None)
+                queue.extend(o["to"] for o in ops if o["side"] not in (END_A, END_B))
         return None
 
 
@@ -579,19 +400,6 @@ class Run:
             if u1 - u0 > JOIN_TOL:
                 out.append((u0, u1, m))
         return out
-
-
-def _blocked(ch, side, margin):
-    return [(o["s"] - o["width"] / 2 - margin, o["s"] + o["width"] / 2 + margin) for o in ch.side_openings(side)]
-
-
-def _nearest_free(target, blocked, lo, hi, half):
-    """The point nearest target within lo..hi whose span target +/- half misses every blocked interval, or None."""
-    for i in range(int((hi - lo) / FIRE_STEP) + 2):
-        for x in (target + i * FIRE_STEP, target - i * FIRE_STEP):
-            if lo + half <= x <= hi - half and all(x + half <= b0 or x - half >= b1 for b0, b1 in blocked):
-                return x
-    return None
 
 
 def _cuts(ch, d):
@@ -833,13 +641,17 @@ def _text(r, o):
 
 
 def _signs(r):
-    """A plate over every opening (the exit sign over a stair's), a blade beside every junction."""
+    """A plate over every opening (the exit sign over a stair's), a blade beside every junction. A side junction
+    whose opening reaches the services line has no wall over it, so its blade is its only sign."""
     ch, d = r.ch, r.d
     for side, sgn in ((SIDE_L, 1), (SIDE_R, -1)):
         for o in ch.side_openings(side):
             text, kind = _text(r, o), r.names.kind(o["to"])
-            _opening_sign(r, o, o["s"], sgn * ch.W / 2, -90.0 * sgn, text, kind)
-            if kind in JUNCTION_KINDS and text is not None:
+            bladed = kind in JUNCTION_KINDS and text is not None
+            z0, z1 = _band(r, o)
+            if not (bladed and z1 <= z0):
+                _opening_sign(r, o, o["s"], sgn * ch.W / 2, -90.0 * sgn, text, kind)
+            if bladed:
                 _blade(r, o["s"] - o["width"] / 2 - BLADE_JAMB - BLADE_T / 2, sgn, text)
     for end in (END_A, END_B):
         o = ch.end_opening[end]
@@ -991,177 +803,14 @@ def build_corridor(ctx, w, kit, d, ids, names, ch):
     return r
 
 
-# ---------------------------------------------------------------------------------------------------- risers
-def _facing(dx, dy, w, d):
-    """The side ("u+", "u-", "v+", "v-") of a w x d rect facing the direction (dx, dy) in its frame."""
-    if abs(dx) / w >= abs(dy) / d:
-        return "u+" if dx > 0 else "u-"
-    return "v+" if dy > 0 else "v-"
-
-
-def _well_open_side(riser):
-    wl, room = riser["well"], riser["vestibule"]
-    p = _rot(_sub((room["cx"], room["cy"]), (wl["cx"], wl["cy"])), -wl["yaw"])
-    return _facing(p[0], p[1], wl["w"], wl["d"])
-
-
-def riser_envelope(riser, d):
-    """(u0, u1, v0, v1, z0, z1) of the well's parts in its frame: its walls, its slab."""
-    wl = riser["well"]
-    hu, hv = wl["w"] / 2 + d.t, wl["d"] / 2 + d.t
-    return (-hu, hu, -hv, hv, wl["z0"] - d.finish_t - d.slab_t, wl["z1"])
-
-
-def ladder_slot(riser, d):
-    """Where the well's ladder stands: the far wall's inner face (opposite the open side), at its middle."""
-    wl = riser["well"]
-    side = _well_open_side(riser)
-    sgn = 1 if side[1] == "+" else -1
-    if side[0] == "u":
-        face, normal, width = (-sgn * wl["w"] / 2, 0.0), (sgn, 0.0), wl["d"]
-    else:
-        face, normal, width = (0.0, -sgn * wl["d"] / 2), (0.0, sgn), wl["w"]
-    p = _add((wl["cx"], wl["cy"]), _rot(face, wl["yaw"]))
-    n = _rot(normal, wl["yaw"])
-    return {"x": p[0], "y": p[1], "yaw": math.degrees(math.atan2(n[1], n[0])), "width": width,
-            "depth": d.studs(LADDER_SLOT_D_M), "z0": wl["z0"], "z1": wl["z1"]}
-
-
-def ladder_points(ctx, riser, d):
-    """s3's ladder_rows arguments for the riser's ladder: two stiles (a, b, w, h) on the slot's face from the
-    well's foot to its top, and a rung every LADDER_PITCH_M between them, LADDER_OFF_M off the wall face."""
-    slot = ladder_slot(riser, d)
-    n = (math.cos(math.radians(slot["yaw"])), math.sin(math.radians(slot["yaw"])))
-    along = (-n[1], n[0])
-    off, half = ctx.studs(LADDER_OFF_M), ctx.studs(LADDER_W_M) / 2
-    base = _add((slot["x"], slot["y"]), n, off)
-    sw, sh = ctx.studs(LADDER_STILE_W_M), ctx.studs(LADDER_STILE_H_M)
-    z0, z1 = slot["z0"], slot["z1"]
-    stiles = []
-    for k in (-1, 1):
-        p = _add(base, along, k * half)
-        stiles.append(((p[0], p[1], z0), (p[0], p[1], z1), sw, sh))
-    pitch = ctx.studs(LADDER_PITCH_M)
-    a, b = _add(base, along, -half + sw / 2), _add(base, along, half - sw / 2)
-    rungs = []
-    z = z0 + pitch
-    while z < z1 - pitch / 2:
-        rungs.append(((a[0], a[1], z), (b[0], b[1], z)))
-        z += pitch
-    return {"stile_a": stiles[0], "stile_b": stiles[1], "rungs": rungs}
-
-
-def _well(ctx, w, kit, d, ids, riser, m):
-    """The well: its slab and floor, four board-formed walls round its clear w x d (the v walls past the corners,
-    the u walls between them), open at its foot toward the vestibule as high as the vestibule's ceiling; its zone."""
-    wl, room = riser["well"], riser["vestibule"]
-    f = kit.Frame(wl["cx"], wl["cy"], 0.0, wl["yaw"])
-    hu, hv = wl["w"] / 2, wl["d"] / 2
-    found = None
-    for obj in ctx.role(ROLE_SHAFT):
-        (x, y, _), _, _ = ctx.box(obj)
-        if _len(_sub((x, y), (wl["cx"], wl["cy"]))) <= min(hu, hv):
-            found = obj["id"]
-    meta = ids.either(found, "riser_well", "riser_well", riser["vestibule"]["name"])
-    zf = wl["z0"] - d.finish_t
-    f.box(w, 0.0, 0.0, zf - d.slab_t, 2 * (hu + d.t), 2 * (hv + d.t), d.slab_t, finish=d.fin["slab"], model=m,
-          flags=FLAG_STRUCT, meta=meta)
-    f.box(w, 0.0, 0.0, zf, 2 * hu, 2 * hv, d.finish_t, finish=d.fin["slab"], model=m, flags=FLAG_STRUCT, meta=meta)
-    side = _well_open_side(riser)
-    walls = {
-        "v+": (-hu - d.t, hv + d.t / 2, hu + d.t, hv + d.t / 2, 2 * hu),
-        "v-": (-hu - d.t, -hv - d.t / 2, hu + d.t, -hv - d.t / 2, 2 * hu),
-        "u+": (hu + d.t / 2, -hv, hu + d.t / 2, hv, 2 * hv),
-        "u-": (-hu - d.t / 2, -hv, -hu - d.t / 2, hv, 2 * hv),
-    }
-    for s, (u0, v0, u1, v1, clear) in walls.items():
-        length = _len((u1 - u0, v1 - v0))
-        ops = [(length / 2, clear, room["h"] + d.finish_t)] if s == side else []
-        kit.wall(w, f, u0, v0, u1, v1, zf, wl["z1"] - zf, d.t, finish=d.fin["wall"], model=m, openings=ops,
-                 meta=meta, bands=True, face=(d.finish_t, wl["z1"] - zf))
-    kit.interior_zone(w, f, -hu, -hv, hu, hv, wl["z0"], wl["z1"], model=m, meta=meta)
-
-
-def _vestibule(w, kit, d, ids, riser, m):
-    """The vestibule's shell (kit.room_shell) and its fit on the freest wall away from the well."""
-    room = riser["vestibule"]
-    shell = kit.room_shell(w, room, model=m, meta=ids.house("vestibule", "room", room["name"]))
-    wl = riser["well"]
-    p = _rot(_sub((wl["cx"], wl["cy"]), (room["cx"], room["cy"])), -room["yaw"])
-    well_side = _facing(p[0], p[1], room["w"], room["d"])
-    need = CC_W + JB_GAP + JB_W
-    for side in ROOM_SIDES:
-        if side == well_side or side in room.get("omit", ()):
-            continue
-        face = shell["faces"][side]
-        lo, hi = sorted((face["a"][0], face["b"][0]) if side[0] == "v" else (face["a"][1], face["b"][1]))
-        blocked = [(s0 - OPENING_MARGIN, s1 + OPENING_MARGIN) for s0, s1 in face["doors"]]
-        x = _nearest_free((lo + hi) / 2, blocked, lo + OPENING_MARGIN, hi - OPENING_MARGIN, need / 2)
-        if x is not None:
-            _vestibule_fit(w, kit, d, ids, riser, shell, side, x)
-            return
-    _warn("vestibule %s: no free wall for its cable cabinet; none built" % room["name"])
-
-
-def _vestibule_fit(w, kit, d, ids, riser, shell, side, x):
-    """A floor-standing cable cabinet (plinth, body, two leaves with vents and handles), a junction box beside it with
-    two conduits to the ceiling, the compound's sign over the cabinet; all `off` out from the face."""
-    room, f, fin = riser["vestibule"], shell["frame"], d.fin
-    face = shell["faces"][side]
-    meta = ids.house("riser_fit", "cable_cabinet", room["name"])
-    m = w.model("%s%sfit" % (room["name"], MODEL_SEP))
-    line = (face["a"][1] if side[0] == "v" else face["a"][0])  # the face's v (v walls) or u (u walls)
-    into = math.copysign(1.0, -line)                              # toward the room's middle
-    base = line + into * face["off"]
-
-    def box(s, depth0, depth, z0, along, sz, finish, flags=""):
-        c = base + into * (depth0 + depth / 2)
-        u, v = (s, c) if side[0] == "v" else (c, s)
-        su, sv = (along, depth) if side[0] == "v" else (depth, along)
-        f.box(w, u, v, z0, su, sv, sz, finish=finish, model=m, flags=flags, meta=meta)
-
-    cc = x - (JB_GAP + JB_W) / 2
-    box(cc, CC_KICK, CC_D - 2 * CC_KICK - CAB_DOOR_T, 0.0, CC_W - 2 * CC_KICK, CC_PLINTH, fin["black"])
-    box(cc, 0.0, CC_D - CAB_DOOR_T, CC_PLINTH, CC_W, CC_H - CC_PLINTH, fin["hood"])
-    leaf = (CC_W - CC_LEAF_GAP) / 2
-    for k in (-1, 1):
-        s = cc + k * (leaf + CC_LEAF_GAP) / 2
-        box(s, CC_D - CAB_DOOR_T, CAB_DOOR_T, CC_PLINTH, leaf, CC_H - CC_PLINTH - CC_VENT_H, fin["hood"], FLAG_DECOR)
-        box(s, CC_D - CAB_DOOR_T, CAB_DOOR_T, CC_H - CC_VENT_H, leaf, CC_VENT_H, fin["grate"], FLAG_DECOR)
-        box(cc + k * (CC_LEAF_GAP / 2 + HANDLE), CC_D, HANDLE, (CC_H - HANDLE_L) / 2, HANDLE, HANDLE_L, fin["steel"],
-            FLAG_DECOR)
-    jb = x + (CC_W + JB_GAP) / 2
-    box(jb, 0.0, JB_D, JB_Z, JB_W, JB_H, fin["steel"])
-    c = base + into * JB_D / 2
-    for k in (-1, 1):
-        u, v = (jb + k * JB_W / 4, c) if side[0] == "v" else (c, jb + k * JB_W / 4)
-        f.vcyl(w, u, v, JB_Z + JB_H, room["h"], CONDUIT_D, finish=fin["steel"], model=m, flags=FLAG_DECOR, meta=meta)
-    ref = base - into * face["off"]
-    u, v = (x, ref) if side[0] == "v" else (ref, x)
-    cpd = riser["compound"]
-    kit.sign(w, f, u, v, CC_H + SIGN_OVER + d.sign_ph, face["inward"], COMPOUND_KO % cpd, COMPOUND_EN % cpd,
-             model=m, off=d.fit_off, meta=meta)
-
-
-def build_riser(ctx, w, kit, d, ids, riser):
-    """The riser's well (its own model, with s3's ladder in its slot) and its vestibule (the room's model, its fit in a
-    third)."""
-    m_well = w.model("%s%swell" % (riser["vestibule"]["name"], MODEL_SEP))
-    _well(ctx, w, kit, d, ids, riser, m_well)
-    pts = ladder_points(ctx, riser, d)   # s3's ladder (seoul_production_compounds) in the slot on the far wall
-    ladder_rows(w, pts["stile_a"], pts["stile_b"], pts["rungs"], finish=d.fin["steel"], model=m_well,
-                meta=ids.house("riser_ladder", "ladder", riser["vestibule"]["name"]))
-    m_room = w.model(riser["vestibule"]["name"])
-    _vestibule(w, kit, d, ids, riser, m_room)
-
-
 # ---------------------------------------------------------------------------------------------------- entry
 def build(ctx, layout, w, kit):
     """Every Corridor and Riser record's rows into w (module docstring)."""
     d = dims(ctx, kit)
     ids = Ids(w, kit)
-    names = Names(layout)
-    for ch in chords(layout, d).values():
+    chs = chords(layout, d)
+    names = Names(layout, chs)
+    for ch in chs.values():
         build_corridor(ctx, w, kit, d, ids, names, ch)
     for riser in layout.get(RISERS, ()):
         build_riser(ctx, w, kit, d, ids, riser)

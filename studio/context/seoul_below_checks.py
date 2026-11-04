@@ -1,7 +1,7 @@
 """Seoul 2100 (brief 42), s5's Below section: the layout's checks (seoul_below.py is the entry).
 
 `layout_checks(ctx, T)` returns (passed, message) pairs over the Layout and the Below table T: clear heights, widths,
-stairs, the ramp and the service road, space overlaps, the other sections' solids, the disc's slab, heads, doors, the
+stairs, the ramp and the service road, the yard stair, space overlaps, the other sections' solids, the disc's slab, heads, doors, the
 perimeter footing, the lifts, and the walk check (`walk(L, level)`: every arrival reaches every target on a level's
 point grid, README section 4).
 """
@@ -25,6 +25,7 @@ from seoul_below_routes import (  # noqa: E402
 from seoul_below_layout import (  # noqa: E402
     Exporter, layout, spaces,
 )
+from seoul_below_yard import yard_checks  # noqa: E402
 
 from seoul_below_clear import gap, inside, overlap, point_in  # noqa: E402
 
@@ -527,6 +528,7 @@ def layout_checks(ctx, T):
         out.append((c["width"] >= need - 1e-6, f"width {c['name']} ({c['cls']}) {c['width']:.2f} (>= {need:g})"))
     out += check_stairs(L)
     out += check_ramp(L)
+    out += yard_checks(L)
     out.append(check_overlaps(L))
     out.append(check_others(L))
     out.append(check_rising(L))

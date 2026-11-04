@@ -22,15 +22,18 @@ API
     dock_of(layout) -> Dock or None         the layout's Dock record (the one place the layout's key is read)
     dock_layout(dock, hs) -> dict           the dock's plan: platform rect and edge, bays, steps, trolley ramp, the
                                             ramp's run and slope, the hall opening (pure)
+    end_checks(dock, hs) -> [(passed, msg)] the steps and the trolley ramp at the platform's ends (answer 133; pure)
     ramp_cross(width) -> dict               the ramp's strips across its width (pure)
     head_top(hs) -> float                   how far over the ramp's head the dock builds at most (its height bar's top)
     ROLES, ROLES_SET, WALKABLE (Meta components whose tops a player walks on), SIGNS, KERB_H, the size tables
 
 Record (the contract's): Dock {hall: Room, platform {cx, cy, yaw, w, d, z0, z1}, bays [{cx, cy, yaw, width}], ramp {a,
-b, width, z_top, z_bottom, drain_w}}. The ramp's a is its head, b its foot on the outer face of the hall's omitted side
-(the portal); its width is the whole ramp's, its walls included; it slopes all the way from a to b; drain_w the grated
-drain across the truck opening inside the hall, at the apron's back against the portal (the ramp's level foot is the
-hall's). The platform's z0 is the hall's floor; it runs square to the hall.
+b, width, z_top, z_bottom, drain_w}, passage: Room (optional, kit.DOCK_PASSAGE: the yard stair's passage beside the ramp,
+built here with kit.room_shell; its door in the hall's portal wall is the hall's door on that side)}. The ramp's a is
+its head, b its foot on the outer face of the hall's omitted side (the portal); its width is the whole ramp's, its walls
+included; it slopes all the way from a to b; drain_w the grated drain across the truck opening inside the hall, at the
+apron's back against the portal (the ramp's level foot is the hall's). The platform's z0 is the hall's floor; it runs
+square to the hall.
 
 The suite: python3 studio/context/tests/seoul_below_stores_test.py
 """
@@ -43,6 +46,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import seoul_below_structure as structure  # noqa: E402 (the dock sumps it builds in the hall's floor)
 from seoul_below_stores import Fit, Space, check_fin, door_zones, local_xy, plan_xy, rect_hits, warn  # noqa: E402
+
+WHO = "seoul_below_dock"  # the module name its warnings carry
 
 # The district's street vocabulary (curbs, bollards, lines, guards, the van), read from its plan: one source.
 _DP = runpy.run_path(os.path.join(HERE, "district_plan.py"), run_name="notmain")
@@ -183,12 +188,12 @@ def dock_layout(dock, hs):
         steps = (ends[end] - end * (STEPS["end_gap"] + STEPS["w"] / 2), risers, (risers - 1) * hs["STAIR_TREAD"])
     else:
         warn("%s's platform ends leave %.1f, not %.1f, for its steps; left out" % (
-            hall["name"], max(lo_free, hi_free), STEPS["w"] + STEPS["end_gap"]))
+            hall["name"], max(lo_free, hi_free), STEPS["w"] + STEPS["end_gap"]), WHO)
     if min(lo_free, hi_free) >= TROLLEY["w"] + STEPS["end_gap"]:
         trolley = (ends[-end] + end * (STEPS["end_gap"] + TROLLEY["w"] / 2), rise / TROLLEY["slope"])
     else:
         warn("%s's platform ends leave %.1f, not %.1f, for its trolley ramp; left out" % (
-            hall["name"], min(lo_free, hi_free), TROLLEY["w"] + STEPS["end_gap"]))
+            hall["name"], min(lo_free, hi_free), TROLLEY["w"] + STEPS["end_gap"]), WHO)
     face_side, s_face, cross = _ramp_face(dock, hs)
     drop = ramp["z_top"] - ramp["z_bottom"]
     s_slope = s_face            # the slope runs to the portal: the level foot is inside the hall
@@ -197,11 +202,31 @@ def dock_layout(dock, hs):
     cr = ramp_cross(ramp["width"])
     open_h = min(TRUCK["h"] + HEADROOM["clear"], hall["h"] - BAY["ceiling_clear"])
     return dict(side=side, rect=rect, edge=rect[3] if side > 0 else rect[1], back=rect[1] if side > 0 else rect[3],
-                bay_us=bay_us, parked=len(bay_us) // 2, rise=rise, risers=risers,
+                bay_us=bay_us, parked=len(bay_us) // 2, rise=rise, risers=risers, reach=reach,
                 steps=steps, trolley=trolley,
                 face_side=face_side, s_face=s_face, s_end=s_face - hs["RECESS"], s_slope=s_slope,
                 slope=drop / s_slope, drop=drop, opening_s=cross, opening_w=cr["clear"][1] - cr["clear"][0],
                 open_h=open_h)
+
+def end_checks(dock, hs):
+    """(passed, message) for the steps and the trolley ramp (answer 133): each present at a platform end on its front
+    edge, at least STEPS' end_gap off the hall's end wall and clear of the outer bay's door post and bollards."""
+    plan = dock_layout(dock, hs)
+    u0, _, u1, _ = plan["rect"]
+    out = []
+    for name, item, wdt in (("steps", plan["steps"], STEPS["w"]), ("trolley ramp", plan["trolley"], TROLLEY["w"])):
+        if item is None:
+            out.append((False, "dock %s: none, the platform's ends have no room beside the bays" % name))
+            continue
+        lo, hi = item[0] - wdt / 2, item[0] + wdt / 2
+        wall = min(lo - u0, u1 - hi)
+        bay = min(abs(u - item[0]) for u in plan["bay_us"]) - plan["reach"] - wdt / 2
+        out.append((wall >= STEPS["end_gap"] - EPS and bay >= -EPS,
+                    "dock %s: %g wide on the platform's front edge at u %.1f, %.2f off the end wall, %.2f clear of "
+                    "the outer bay's door post and bollards, %g kept clear at its head" % (
+                        name, wdt, item[0], wall, bay, STEPS["landing"])))
+    return out
+
 
 # --- the dock -----------------------------------------------------------------------------------------------------
 def dock_of(layout):
@@ -209,12 +234,17 @@ def dock_of(layout):
 
 
 def build(ctx, layout, w, kit):
-    """The Dock record in layout (its hall, platform, bays, truck and ramp), into w."""
+    """The Dock record in layout (its hall, platform, bays, truck and ramp, and its passage room when it has one), into
+    w."""
     dock = dock_of(layout)
     if dock is None:
         return
     check_fin(OWN_FIN, kit)
     _dock(w, kit, kit.house(), dock, {}, layout)
+    passage = dock.get(kit.DOCK_PASSAGE)
+    if passage is not None:
+        kit.room_shell(w, passage, model=w.model(passage["name"]), lights=WALK_LIGHT,
+                       finishes=dict(floor=kit.FIN["floor_plant"]))
 
 
 def _drain_cut(hall, ramp, plan, hs):
@@ -277,7 +307,8 @@ def _ramp_drain(sp, rf, ramp, plan):
 
 
 def _hall_wall(fit, hall, plan):
-    """The hall's omitted side the ramp comes through: banded as the kit's walls, the truck opening its clear width."""
+    """The hall's omitted side the ramp comes through: banded as the kit's walls, the truck opening its clear width,
+    and a house door for each of the hall's doors on that side (the yard stair's passage)."""
     hs, kit = fit.sp.hs, fit.sp.kit
     t, ft = hs["WALL_T"], hs["FINISH_T"]
     hw, hd, h = hall["w"] / 2, hall["d"] / 2, hall["h"]
@@ -287,10 +318,18 @@ def _hall_wall(fit, hall, plan):
         a, b = (-hw - t, sgn * (hd + t / 2)), (hw + t, sgn * (hd + t / 2))
     else:
         a, b = (sgn * (hw + t / 2), -hd), (sgn * (hw + t / 2), hd)
+    lead = hw + t if side[0] == "v" else hd      # a door's s (from the wall's middle) to the wall's start
     m = fit.sp.piece(ROLES["hall_wall"])
-    opening = (plan["opening_s"], plan["opening_w"], ft + plan["open_h"], ft)
+    doors = [d for d in hall.get("doors", ()) if d["side"] == side]
+    openings = [(plan["opening_s"], plan["opening_w"], ft + plan["open_h"], ft)]
+    openings += [(lead + d["s"], d["width"], hs["DOOR_OPENING_H"] + ft) for d in doors]
     kit.wall(fit.sp.w, fit.f, a[0], a[1], b[0], b[1], -ft, h + 2 * ft, t, finish=kit.FIN["wall_dark"],
-             model=fit.sp.model, openings=(opening,), meta=m, bands=True, face=(ft, h + ft))
+             model=fit.sp.model, openings=openings, meta=m, bands=True, face=(ft, h + ft))
+    wall_yaw = fit.f.run(a[0], a[1], b[0], b[1])[1]
+    for d in doors:
+        u, v = (d["s"], a[1]) if side[0] == "v" else (a[0], d["s"])
+        kit.door(fit.sp.w, fit.f, u, v, 0, d["width"], wall_yaw, model=fit.sp.model,
+                 double=d["width"] > hs["DOOR_W_SINGLE"], meta=m)
 
 
 def _platform(fit, plan):
@@ -424,7 +463,7 @@ def _props(fit, dock, plan):
             _jack(fit, u + rc["l"] / 2, back, s, plan["rise"])
         u += rc["l"] + rc["gap"]
     if len(queue) > 0:
-        warn("%s's platform has no room for %d of its props" % (hall["name"], len(queue)))
+        warn("%s's platform has no room for %d of its props" % (hall["name"], len(queue)), WHO)
 
 
 
