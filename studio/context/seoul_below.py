@@ -7,6 +7,7 @@ s1's seoul_plan.py loads this file with runpy and calls:
     plate_openings(ctx) -> list     the district plate's openings for this section (reads no section table)
     stadium_heads(ctx) -> dict      s2's slab cuts over my stairs and the stage lift (reads no section table)
     layout(ctx) -> Layout           the layout in the local frame (seoul_below_layout's; the render and the tests)
+    luau_types(ctx) -> dict         LiftFields' Luau type (seoul_below_lifts.LIFT_FIELDS_TYPE), which the module exports
 
 The section is split over siblings, each loaded by import with this folder on sys.path:
     seoul_below_base     house values, choices, constants, geometry, the adapter to the other sections, the Layout
@@ -46,6 +47,7 @@ from seoul_below_routes import (  # noqa: E402
     straight_head,
 )
 import seoul_below_export as export  # noqa: E402
+import seoul_below_lifts  # noqa: E402 (LIFT_FIELDS_TYPE; its imports load nothing of district_plan.py)
 import seoul_rows  # noqa: E402
 from seoul_below_checks import layout_checks  # noqa: E402
 from seoul_below_layout import (  # noqa: E402
@@ -64,6 +66,12 @@ def _fitout():
 
 
 LIFT_FIELDS = "LiftFields"     # the Below table's key for b3's lift records (seoul_below_lifts.lift_fields)
+
+
+def luau_types(ctx):
+    """{LiftFields: its Luau type}: the lift records' floors are maps keyed by landing name, which luau-lsp can't unify
+    across the list's records from the literal alone (seoul_plan's typed tables)."""
+    return {LIFT_FIELDS: seoul_below_lifts.LIFT_FIELDS_TYPE}
 
 
 def rect_union_outline(rects):
