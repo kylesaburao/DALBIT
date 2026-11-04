@@ -7103,4 +7103,89 @@ Values         Finishes Kit.Palette, Context.Finish and Kit.SeoulTowers.Finish
 Locks          Structural, locked: shells, slabs, glass, guards, frames,
                crowns, lit run members. Unlocked: lift leaves, furniture,
                telescopes, plates, lights (DECISIONS, brief 42).
+
+33.6 ROOF (b1)
+--------------
+The stadium roof: a three-lobed timber shell over the stage, springing from
+the three towers, generated offline into SeoulPlan.Roof (plan key Roof, run
+last). Brief 42's answers:
+  119  a three-lobed shell, three arched mouths, one over the arrival
+       between GUST and SKY GATE
+  120  closed over the stage; the roof carries the rig's rings
+  121  pale oak ribs in a crossing lattice, dark bronze nodes with brass
+       bolt caps and through-tenon ends
+  122  a pale metal shingle skin, seams over the ribs (finish: 138)
+  123  the three rig trusses become the three oak-clad bronze spines
+  124  S about 180 at each mouth's crown, 220 over the stage
+  125  each mouth's deep oak edge beam with a steady warm light line
+  126  steady warm uplights on the oak underside; the show plays on it
+  127  bronze shoes at each tower and a lit glass slot (b3, b4)
+  128  raised tiles scattered evenly
+  129  dry under the roof (the rain hook below)
+  130  full detail (budget with 145)
+  131  the speaker arrays stay where they are
+  137  NEEDLE's and GUST's collecting beams 001 and 003 go (s3)
+  138  shingles and raised tiles in Palette Stainless
+  139  the spines rise with the shell; the rings hang on long hangers
+  140  the stadium's fixtures reach the roof (s3, per venue)
+  141  no look round; one delivery with the roof
+  142  SKY GATE's spine lands on exposed beam 002's stadium face
+  145  full detail with the oak deck boards, 40,000 to 52,000 parts
+Files          studio/context/: seoul_roof.py (the facade: section, checks,
+               client and the published functions), seoul_roof_geom.py (the
+               pure shell: surface S, outline, tower edges, pencils, ribs,
+               courses, crossings), seoul_roof_dims.py (every shared value),
+               seoul_roof_fit.py (the contract's fit checks and
+               seat_boxes), seoul_roof_envelopes.py (roof_envelopes'
+               boxes), and the modules in build order (seoul_roof.MODULES):
+               seoul_roof_spines, seoul_roof_edges, seoul_roof_ribs (with
+               seoul_roof_ribs_layout, the pure lattice), seoul_roof_skin
+               (with seoul_roof_skin_checks) and seoul_roof_checks (the
+               whole-section checks; writes nothing). Generated:
+               SeoulPlanRoof (paged, SeoulPlanRoof1..n) and
+               SeoulShowPlan.Roof. Tests: studio/context/tests/
+               seoul_roof_test.py and seoul_roof_<geom, spines, edges, ribs,
+               skin, checks>_test.py (run_suites --only seoul_roof).
+Published      seoul_roof.roof_springs(ctx): nine springs {tower, role,
+               point, dir, section}, per tower in the shell's order (Needle,
+               Gust, SkyGate) spine, edge_l, edge_r; b3's and b4's shoe ids
+               follow that order. A spine's point is on the tower's face (SKY
+               GATE's the roof seat's SHOE_DEPTH out from beam 002's stadium
+               face, its shoe's back on the beam); an edge's point is its
+               beam's end face centre less SLOT_W along dir
+               (seoul_roof_edges.end_frames), so the end face is point +
+               SLOT_W dir. roof_edge(ctx, tower): the oak edge's line SLOT_W
+               off the tower, at the deck line. roof_envelopes(ctx): the
+               roof's boxes (spine, mouth, tower edge runs and shell tiles,
+               rig_envelopes' shape). spine_curves(ctx): each spine's
+               centre curve, spring and section (s3 hangs the rings from
+               them). dry_zone(ctx) and client: SeoulShowPlan.Roof.DryZone
+               {Polygons, ZMin, ZMax}. The section's tables carry Lowest and
+               ModuleRows (each module's first and last Parts row).
+Parts          by module (each module's own run): spines 3,786, edges 813,
+               ribs about 17,070, skin about 24,040: about 45,700 before the
+               deck boards (answer 145's 40,000 to 52,000).
+Heights        S 220 over the stage and 180 at each mouth's crown. Deck lines
+               at the towers 131.85 (NEEDLE, GUST) and 129.02 (SKY GATE).
+               Spine springs at z 123.67 (NEEDLE, GUST, the trusses' centre)
+               and 120.83 (SKY GATE, beam 002's mid-height); edge springs at
+               125.85 and 123.02. The lowest underside (the dry zone's top
+               and the section's Lowest) is z 112.65. Members: spines 4.03 by
+               16.37, mouth edge beams 4 by 12, tower edges 3 by 8, ribs 1.6
+               by 3.2; the skin to S + 1.3.
+Towers (b4)    The roof reads s4's lofts (seoul_towers_loft.loft through
+               seoul_towers_facade.envelope) and b3's seat
+               (seoul_towers_roof_seat: SLOT_W, shoes(ctx), face_band), each
+               through a PROVISIONAL stand-in while it isn't on the branch.
+               The shoes read roof_springs; the slot runs along roof_edge.
+               The tower edges are SLOT_W off every outline through the
+               roof's band, chords included.
+Rig (s3)       The roof reads the trusses and beam 002 from the archive
+               (never s3's rig functions, which read roof_springs and
+               spine_curves); the spines replace the trusses and the rings
+               hang from spine_curves. The checks read s3's rig_envelopes:
+               an exposed member (its Exposed field) keeps dims.BEAM_GAP
+               from the roof, every other member dims.FIXTURE_CLEAR.
+Rain           studio/sky's DryZone reads SeoulShowPlan.Roof.DryZone and
+               StreetRain scales its rate to zero under it (b1-dryroof).
 ]==]
