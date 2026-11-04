@@ -8,7 +8,7 @@
 --     PartAttrs, each value by its AttrKind; other keys are left alone) decoded into the Set's lists, with the swatches
 --     its finish keys name and the Enum.NormalId of each face it names. It errors, naming SeoulRows, the key and the
 --     row, on: a cell that isn't a finite number; a Strings index that names no string (or 0 where the string is
---     required); a boolean that isn't 0 or 1; an attribute kind that isn't an AttrKind; a size or width that isn't
+--     required); a boolean that isn't 0 or 1; an attribute kind that isn't an AttrKind; a gate width that isn't
 --     positive; an index that names no row (1-based; 0 for none only in Parts' meta and model and Models' parent,
 --     which must name an earlier row); an unknown shape, stream, flag (or a repeated one), emitter kind or sign
 --     style; a finish key that names no swatch (P:<Kit.Palette entry>, F:<Context.Finish entry>, K:<Kit
@@ -18,7 +18,10 @@
 --     an Enum.NormalId name; a wedge flagged a Seat; a beam whose att0 or att1 isn't on its part0 or part1, or whose transparency is outside 0..1; a sign
 --     font that is neither a Kit.Display font family (LabelFont) nor an Enum.Font, or a face too short for its
 --     style's margins; an interior entry that isn't Kit.Atmosphere.Interiors'; a tablet seat that isn't flagged a
---     Seat; a gate whose sound isn't a Kit.Sound.Doors kind, or any gate when the kit has no Walls.
+--     Seat; a gate whose sound isn't a Kit.Sound.Doors kind, or any gate when the kit has no Walls. A Parts row whose
+--     sx, sy or sz isn't positive (still finite) keeps its row and index, that size read as PartSize.Least, and the
+--     read warns once, naming SeoulRows, how many Parts rows had one and the first.
+--   SeoulRowsRead.PartSize: { Least }, the engine's least part size in studs.
 --   SeoulRowsRead.sizeOf(part) -> Vector3: a Parts row's Size: (sx, sz, sy), a cyl's (sx, d, d) with d = min(sy, sz),
 --     a ball's (sx, sx, sx).
 --   SeoulRowsRead.faceSize(size, face) -> (width, height): a face's size in studs.
@@ -149,10 +152,13 @@ local R = SeoulNames.Rows
 local K, C, S, F, L = R.Key, R.Columns, R.Shape, R.Flag, R.Light
 -- the engine's Transparency range, not tuned values: 0 opaque, 1 clear
 local TRANSPARENCY = table.freeze({ Opaque = 0, Clear = 1 })
+-- the engine's minimum part size, not a tuned value: Roblox's floor for BasePart.Size (0.001 studs)
+local PART_SIZE = table.freeze({ Least = 0.001 })
 -- a tone step after ToneSeparator: a signed integer (a Lua pattern)
 local TONE_STEP = "^%-?%d+$"
 
 local SeoulRowsRead = {}
+SeoulRowsRead.PartSize = PART_SIZE
 
 function SeoulRowsRead.fail(where: string, why: string): never
 	error(`{MODULE}: {where}: {why}`, 0)
@@ -194,6 +200,16 @@ local function positive(c: Cell, pos: number): number
 		return v
 	end
 	return fail(c.where, `{columnName(c.key, pos)} must be positive, got {v}`)
+end
+
+-- a part's size cell and whether it was positive: a positive value as is, a non-positive one the engine's least
+-- part size
+local function partSize(c: Cell, pos: number): (number, boolean)
+	local v = num(c, pos)
+	if v > 0 then
+		return v, true
+	end
+	return PART_SIZE.Least, false
 end
 
 -- the string a Strings index names; NoString is "" where allowEmpty
@@ -443,15 +459,23 @@ local function readParts(set: Set, tables: { [string]: unknown }, kit: SeoulKit)
 			placement = str(c, M.placement, false),
 		})
 	end
+	-- the Parts rows with a non-positive size, and the first of them
+	local undersized, first = 0, 0
 	for i, c in rowsOf(tables, K.Parts, set.strings) do
+		-- read in column order: a bad row errors on its first bad column
+		local shape = oneOf(c, P.shape, S)
+		local cx, cy, cz = num(c, P.cx), num(c, P.cy), num(c, P.cz)
+		local sx, okX = partSize(c, P.sx)
+		local sy, okY = partSize(c, P.sy)
+		local sz, okZ = partSize(c, P.sz)
 		local row: PartRow = {
-			shape = oneOf(c, P.shape, S),
-			cx = num(c, P.cx),
-			cy = num(c, P.cy),
-			cz = num(c, P.cz),
-			sx = positive(c, P.sx),
-			sy = positive(c, P.sy),
-			sz = positive(c, P.sz),
+			shape = shape,
+			cx = cx,
+			cy = cy,
+			cz = cz,
+			sx = sx,
+			sy = sy,
+			sz = sz,
 			yaw = num(c, P.yaw),
 			pitch = num(c, P.pitch),
 			roll = num(c, P.roll),
@@ -463,7 +487,18 @@ local function readParts(set: Set, tables: { [string]: unknown }, kit: SeoulKit)
 		if row.shape == S.Wedge and hasFlag(row.flags, F.Seat) then
 			fail(c.where, `a {S.Wedge} can't be a Seat ({F.Seat})`)
 		end
+		if not (okX and okY and okZ) then
+			undersized += 1
+			if first == 0 then
+				first = i
+			end
+		end
 		set.parts[i] = row
+	end
+	if undersized > 0 then
+		warn(
+			`{MODULE}: {undersized} Parts rows have a non-positive size; built at the engine's least size (first: row {first})`
+		)
 	end
 end
 
