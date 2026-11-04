@@ -45,8 +45,8 @@ API (seoul_plan's section contract):
 - joints_at(ctx, log=None) -> list[Joint]: per dims.GALLERIES row, in its order, Joint(key, deg, name, record): the
   tower standing there and its record. Which tower stands at which bearing follows the data: towers_by_gallery(ctx,
   records) puts each tower at the joint bearing nearest its record's centre (a ValueError unless each joint gets one).
-- radial_rect(ctx, deg, r0, r1, across) -> plan polygon: the rectangle r0..r1 out along archive angle deg, `across`
-  wide (archive metres).
+- radial_rect(ctx, deg, r0, r1, across, side=0.0) -> plan polygon: the rectangle r0..r1 out along archive angle deg,
+  `across` wide, its centre line `side` off the ray toward increasing archive angle (archive metres).
 - step_edge(ctx, edges, step) -> int: the index of the edge (a pair of plan points) nearest a step-off point; a
   ValueError when none lies within STEP_OFF_TOL of it (the floor's and the stage's open side).
 - checks(ctx, tables) -> list[(bool, str)]: each module's checks(ctx, tables), then the section's (_section_checks:
@@ -184,9 +184,13 @@ WELL_R0, WELL_R1 = 64.7, 69.0     # their radial band, clear of the perimeter co
 WELL_LEN = 19.8                   # 66 studs: 20 risers of tread 3 studs plus a 6-stud landing
 
 # --- s5's arrival stair well (PROVISIONAL until stadium_heads is here; answer 46) ---------------------------------
+# A copy of s5's real arrival head, seoul_below.stadium_heads(ctx)["arrival"] on seoul-s5-v2 fe92b987 with this
+# branch's Production (plan x 1456.52..1490.02, y -202.875..-190.875 studs), in archive metres; it goes when s5's
+# heads reach seoul.
 ARRIVAL_DEG = dims.ARRIVAL[1]     # on the arrival axis
-ARRIVAL_R0, ARRIVAL_R1 = 56.0, 74.0   # from the drum's inner side in toward corridor D (answer 46)
-ARRIVAL_WELL_W = 4.3              # 12 studs clear plus two 0.35 m walls
+ARRIVAL_R0, ARRIVAL_R1 = 62.994, 73.044   # the head's inner end to its portal end (the stair's top step-off)
+ARRIVAL_WELL_W = 3.6              # s5's primary stair width, 12 studs
+ARRIVAL_SIDE = -0.9375            # s5's gallery D shift off T08's pad and riser well: 3.125 studs clockwise
 
 # --- the deck's two openings (PROVISIONAL until stadium_heads is here) ----------------------------------------------
 STAGE_LIFT_ID = "stage.access_lift.001"  # the archive's lift footprint
@@ -318,11 +322,12 @@ def _risers(ctx: Any) -> list[Polygon]:
             for b in getattr(mod, RISER_BOXES)(ctx)]
 
 
-def radial_rect(ctx: Any, deg: float, r0: float, r1: float, across: float) -> Polygon:
-    """A rectangle r0..r1 out along archive angle deg, `across` wide (archive metres), in plan studs."""
+def radial_rect(ctx: Any, deg: float, r0: float, r1: float, across: float, side: float = 0.0) -> Polygon:
+    """A rectangle r0..r1 out along archive angle deg, `across` wide, its centre line `side` off the ray toward
+    increasing archive angle (archive metres), in plan studs."""
     r = (r0 + r1) / 2
     a = math.radians(deg)
-    cx, cy = ctx.xy(r * math.cos(a), r * math.sin(a))
+    cx, cy = ctx.xy(r * math.cos(a) - side * math.sin(a), r * math.sin(a) + side * math.cos(a))
     return geom.rect(cx, cy, ctx.studs(r1 - r0), ctx.studs(across), ctx.yaw(deg))
 
 
@@ -338,9 +343,9 @@ def _provisional(ctx: Any, log: Log) -> Openings:
     log("%s wells: s5's concourse stairs at archive %s deg, r %.1f to %.1f m, %.1f m long" % (
         PROVISIONAL, "/".join("%g" % d for d in WELL_DEGS), WELL_R0, WELL_R1, WELL_LEN))
     out: Openings = {OPEN_WELLS: [radial_rect(ctx, d, WELL_R0, WELL_R1, WELL_LEN) for d in WELL_DEGS]}
-    log("%s arrival: s5's arrival stair on archive %g deg, r %.1f to %.1f m, %.2f m wide" % (
-        PROVISIONAL, ARRIVAL_DEG, ARRIVAL_R0, ARRIVAL_R1, ARRIVAL_WELL_W))
-    out[OPEN_ARRIVAL] = [radial_rect(ctx, ARRIVAL_DEG, ARRIVAL_R0, ARRIVAL_R1, ARRIVAL_WELL_W)]
+    log("%s arrival: s5's arrival stair on archive %g deg, r %.3f to %.3f m, %.2f m wide, %.4f m to the side" % (
+        PROVISIONAL, ARRIVAL_DEG, ARRIVAL_R0, ARRIVAL_R1, ARRIVAL_WELL_W, ARRIVAL_SIDE))
+    out[OPEN_ARRIVAL] = [radial_rect(ctx, ARRIVAL_DEG, ARRIVAL_R0, ARRIVAL_R1, ARRIVAL_WELL_W, ARRIVAL_SIDE)]
     log("%s deck: the lift at %s's footprint, the spiral %.1f m square at archive %s" % (
         PROVISIONAL, STAGE_LIFT_ID, SPIRAL_SIDE, SPIRAL_CENTRE))
     out[OPEN_DECK] = _deck(ctx)
