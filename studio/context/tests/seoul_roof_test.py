@@ -73,6 +73,19 @@ def test_springs(ctx):
         end = (p[0] + d[0] * ins.slot_w, p[1] + d[1] * ins.slot_w, p[2])
         check(math.dist(end, f.face) < TOL and math.dist(d, f.dir) < TOL,
               "%s %s's spring plus slot_w along dir is its edge beam's end face" % (r[roof.K_TOWER], r[roof.K_ROLE]))
+    test_seat_spring(springs, roof.seat_face(ctx, ins.seat_beam))
+
+
+def test_seat_spring(springs, face):
+    """SKY GATE's spine spring (answer 142): the roof seat's SHOE_DEPTH out along beam 002's face's outward normal,
+    its dir that normal."""
+    seat = roof.roof_seat()
+    r = next(r for r in springs if r[roof.K_TOWER] == dims.SEAT_BEAM_TOWER and r[roof.K_ROLE] == roof.ROLE_SPINE)
+    p, n, a = r[roof.K_POINT], face[seat.MF_OUT], face[seat.MF_A]
+    out = (p[0] - a[0]) * n[0] + (p[1] - a[1]) * n[1]
+    check(abs(out - seat.SHOE_DEPTH) < TOL, "SKY GATE's spine spring %.6f out from %s's face (SHOE_DEPTH %g)"
+          % (out, dims.SEAT_BEAM, seat.SHOE_DEPTH))
+    check(math.dist(r[roof.K_DIR], n) < dims.FIT_TOL, "SKY GATE's spine spring's dir is the face's normal")
 
 
 def test_edges(ctx):

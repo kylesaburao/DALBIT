@@ -7170,7 +7170,8 @@ Published      seoul_roof.roof_springs(ctx): nine springs {tower, role,
                point, dir, section}, per tower in the shell's order (Needle,
                Gust, SkyGate) spine, edge_l, edge_r; b3's and b4's shoe ids
                follow that order. A spine's point is on the tower's face (SKY
-               GATE's on beam 002's stadium face); an edge's point is its
+               GATE's the roof seat's SHOE_DEPTH out from beam 002's stadium
+               face, its shoe's back on the beam); an edge's point is its
                beam's end face centre less SLOT_W along dir
                (seoul_roof_edges.end_frames), so the end face is point +
                SLOT_W dir. roof_edge(ctx, tower): the oak edge's line SLOT_W

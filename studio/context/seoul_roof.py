@@ -18,14 +18,19 @@ API (seoul_plan's section contract; plan studs, z above the street):
   tower key (s4's, seoul_towers_values.TOWERS: Needle, Gust, SkyGate); role ROLE_SPINE, ROLE_EDGE_L or ROLE_EDGE_R
   (the mouth edge at the face's counter-clockwise or clockwise end, seen from the stage looking at the tower); point
   (x, y, z) where the member's shoe bears: the spine's on the tower's drum-side face at the truss's centre height, s3's,
-  on its bearing, but SKY GATE's on exposed beam 002's face toward the stadium (answer 142, spine_spring); an edge's
-  slot_w back along -dir from its beam's end face centre (seoul_roof_edges.end_frames: the end plate's outer face, its
-  outer edge on the roof's edge line at the tower edge's end, z the deck line less half EDGE_H), so the end face is
-  point + slot_w dir; dir the unit plan direction away from the tower along the member; section (w, h) of the member's
-  end. The order is stable (per tower in the shell's order, then spine, edge_l, edge_r): b3's shoe ids follow it.
+  on its bearing, set back along the truss's line where the face is oblique or turns so its end plate's corners stay on
+  or outside the face over the plate's height (seat_on_face, plate_gap), but SKY GATE's on the truss's line
+  seoul_towers_roof_seat.SHOE_DEPTH out along the outward normal (MF_OUT) of exposed beam 002's face toward the stadium
+  (b4's member_face), so its shoe's back face sits on the beam (answer 142, spine_spring); a spine's top is the point's
+  z plus half its section's h; an edge's slot_w back along -dir from its beam's end face centre
+  (seoul_roof_edges.end_frames: the end plate's outer face, its outer edge on the roof's edge line at the tower edge's
+  end, z the deck line less half EDGE_H), so the end face is point + slot_w dir; dir the unit plan direction away from
+  the tower along the member; section (w, h) of the member's end. The order is stable (per tower in the shell's order,
+  then spine, edge_l, edge_r): b3's shoe ids follow it.
 - roof_edge(ctx, tower) -> [(x, y, z)]: where the roof's oak edge stops at that tower, CCW about the stage between
   its face's two end rays: on each ray, slot_w off the nearest of the tower's outlines through the roof's band there
-  (from the deck line less the spine's depth to the skin's top), z the deck line S.
+  (from the deck line less the spine's depth to the skin's top), z the deck line S: the centre of the slot's lit band
+  (seoul_towers_fill_cuts.SLOT_H tall about it), whose top a recess soffit over a seat clears (seoul_roof_fit).
 - roof_envelopes(ctx) -> [{Id, Role, C, S, Yaw}] (seoul_production.rig_envelopes' shape): boxes holding the roof's
   members and shell from their underside to the skin's top: ENV_SPINE, ENV_MOUTH, ENV_TOWER_EDGE runs of at most
   dims.ENVELOPE_SEG, and ENV_SHELL square tiles of dims.SHELL_TILE, finer near the towers (seoul_roof_envelopes).
@@ -42,7 +47,8 @@ Peers (each read through its owner, a stand-in printing PROVISIONAL through `log
   the towers' joints (seoul_stadium.joints_at: s4's seoul_towers.joint, else s2's stand-in), each tower's outline at a
   height (s4's seoul_towers_loft.loft(ctx, key, DESIGN) through seoul_towers_facade.envelope, else STANDIN_FACE closed
   through STANDIN_CENTRE, the same at every height), the slot (seoul_towers_roof_seat.SLOT_W, else
-  dims.SLOT_W) and b3's shoes (seoul_towers_roof_seat.shoes(ctx), else boxes round each spring, checks only); the
+  dims.SLOT_W) and b3's shoes (seoul_towers_roof_seat.shoes(ctx), else boxes round each spring, checks only); SKY
+  GATE's seat on beam 002 through the roof seat's member_face, SHOE_DEPTH and SHOE_MARGIN (required); the
   trusses' lines, height and section and SKY GATE's beam 002 from the archive through ctx (trusses, seat_beam), never
   through s3's rig functions or tables, as s3's rig reads roof_springs and spine_curves (seoul_production_spines);
   s3's rig_envelopes and Production tables only in checks; the fins' radius (seoul_stadium_dims.FIN_R1).
@@ -97,6 +103,7 @@ LOFT, LOFT_FN, LOFT_DESIGN = "seoul_towers_loft", "loft", "DESIGN"
 FACADE, ENVELOPE_FN = "seoul_towers_facade", "envelope"
 RING_KEY, RINGS_KEY = "key", "rings"       # the record seoul_towers_facade.envelope reads
 ROOF_SEAT, SEAT_SLOT, SEAT_SHOES = "seoul_towers_roof_seat", "SLOT_W", "shoes"
+SEAT_FACE_FN = "member_face"               # the roof seat's exposed member's face toward the stadium (answer 142)
 EDGES_MODULE = "seoul_roof_edges"         # the edge beams' end frames (loaded lazily: its checks read this facade)
 
 # --- the towers' stand-in (PROVISIONAL until s4's seoul_towers_loft is here): s4's design towers' drum-side faces at
@@ -147,7 +154,7 @@ class Inputs(NamedTuple):
     shell: geom.Shell
     spine_section: list[tuple[float, float]]
     slot_w: float
-    spine_springs: list[geom.Point2]      # each spine's spring (spine_spring): on its face, or SKY GATE's beam
+    spine_springs: list[geom.Point2]      # each spine's spring (spine_spring): on its face, or off SKY GATE's beam
 
 
 # --------------------------------------------------------------------------------------------- the peers
@@ -288,17 +295,85 @@ def _params(ctx: Any) -> geom.Params:
         rib_pitch=dims.RIB_PITCH, fan_ref=dims.FAN_REF_DIST, fan_max=dims.FAN_MAX_RIBS)
 
 
-def spine_spring(ctx: Any, tower: Tower, truss: Truss, h: float, beam: Beam) -> tuple[geom.Point2, float]:
-    """A spine's spring (plan point, centre z): on the tower's face on the truss's line at the truss's centre height;
-    at SKY GATE (answer 142) on beam 002's face toward the stadium, at the truss's height when the spine's depth plus
-    the shoe's margins fits the beam's band, else at the beam's mid-height."""
+def roof_seat() -> Any:
+    """b4's roof seat module (seoul_towers_roof_seat), which SKY GATE's spine spring reads (answer 142)."""
+    seat = _module(ROOF_SEAT)
+    if seat is None or not hasattr(seat, SEAT_FACE_FN):
+        raise ImportError("seoul_roof: %s.%s is missing; SKY GATE's spine spring sits its SHOE_DEPTH out from %s's "
+                          "face (answer 142)" % (ROOF_SEAT, SEAT_FACE_FN, dims.SEAT_BEAM))
+    return seat
+
+
+def seat_face(ctx: Any, beam: Beam) -> dict[str, Any]:
+    """Beam 002's face toward the stadium as the roof seat gives it (member_face on the beam's box): its record's
+    plan ends, heights and outward unit normal under the seat's MF_ names."""
+    seat = roof_seat()
+    env = {seat.ENV_ID: dims.SEAT_BEAM, seat.ENV_C: beam.c, seat.ENV_S: beam.s, seat.ENV_YAW: beam.yaw}
+    return getattr(seat, SEAT_FACE_FN)(ctx, env)
+
+
+def plate_gap(outlines: Sequence[Sequence[geom.Point2]], point: geom.Point2, u: geom.Point2, w: float) -> float:
+    """The least signed distance (negative inside) from a spring end's plate to the tower's outlines: its outer face,
+    w wide square to the spine's plan direction u through the point, sampled at dims.TOWER_SAMPLES points across on
+    each outline (band_outlines over the plate's height)."""
+    left = (-u[1], u[0])
+    n = dims.TOWER_SAMPLES - 1
+    across = [w * (j / n - 0.5) for j in range(n + 1)]
+    return min(geom.polygon_distance(poly, (point[0] + left[0] * a, point[1] + left[1] * a))
+               for poly in outlines for a in across)
+
+
+def seat_on_face(tower: Tower, point: geom.Point2, u: geom.Point2, section: tuple[float, float],
+                 z: float) -> geom.Point2:
+    """The spring moved from its face point along the spine's direction u toward the stage until its end plate's outer
+    face (plate_gap over the plate's height, z less to plus half h) lies on or outside the tower's outlines: unmoved
+    when the plate already does within dims.FIT_TOL, else set back to within dims.FIT_TOL of touching."""
+    w, h = section
+    outlines = band_outlines(tower, z - h / 2, z + h / 2)
+
+    def at(d: float) -> geom.Point2:
+        return (point[0] + u[0] * d, point[1] + u[1] * d)
+
+    if plate_gap(outlines, point, u, w) >= -dims.FIT_TOL:
+        return point
+    lo, hi = 0.0, w   # a plate set back by its own width clears any face it can seat on
+    if plate_gap(outlines, at(hi), u, w) < 0.0:
+        raise ValueError("seoul_roof: %s's spine end plate stays inside its outline set back %g" % (tower.key, hi))
+    while hi - lo > dims.FIT_TOL:
+        mid = (lo + hi) / 2
+        lo, hi = (lo, mid) if plate_gap(outlines, at(mid), u, w) >= 0.0 else (mid, hi)
+    return at(hi)
+
+
+def spine_spring(ctx: Any, tower: Tower, truss: Truss, section: tuple[float, float],
+                 beam: Beam) -> tuple[geom.Point2, float]:
+    """A spine's spring (plan point, centre z): on the tower's face on the truss's line at the truss's centre height,
+    set back along the line toward the stage until its end plate's corners stay on or outside the face over the
+    plate's height (seat_on_face); at SKY GATE (answer 142) where the truss's line meets beam 002's face toward the
+    stadium, then the roof seat's SHOE_DEPTH out along the face's outward normal (its shoe's back face on the beam), at
+    the truss's height when the spine's depth plus the seat's SHOE_MARGIN each side fits the beam's band, else at the
+    beam's mid-height."""
     root = (ctx.root.x, ctx.root.y)
+    h = section[1]
     if tower.key != dims.SEAT_BEAM_TOWER:
-        return geom.ray_point(root, face_at(ctx, tower, truss.z), truss.angle), truss.z
-    r = geom.nearest_hit(root, geom.rect_corners(beam.c[:2], beam.s[0], beam.s[1], beam.yaw), truss.angle)
-    half = h / 2 + dims.SHOE_MARGIN
+        face = geom.ray_point(root, face_at(ctx, tower, truss.z), truss.angle)
+        u = (-math.cos(truss.angle), -math.sin(truss.angle))
+        return seat_on_face(tower, face, u, section, truss.z), truss.z
+    seat, face = roof_seat(), seat_face(ctx, beam)
+    a, b, n = face[seat.MF_A], face[seat.MF_B], face[seat.MF_OUT]
+    u = (math.cos(truss.angle), math.sin(truss.angle))
+    across = u[0] * n[0] + u[1] * n[1]
+    if abs(across) < geom.EPS:
+        raise ValueError("seoul_roof: SKY GATE's truss line runs along %s's face" % dims.SEAT_BEAM)
+    r = ((a[0] - root[0]) * n[0] + (a[1] - root[1]) * n[1]) / across
+    hit = (root[0] + r * u[0], root[1] + r * u[1])
+    along = ((hit[0] - a[0]) * (b[0] - a[0]) + (hit[1] - a[1]) * (b[1] - a[1])) / math.dist(a, b) ** 2
+    if r <= 0 or not 0.0 <= along <= 1.0:
+        raise ValueError("seoul_roof: SKY GATE's truss line misses %s's face toward the stadium (at %.3f of it)"
+                         % (dims.SEAT_BEAM, along))
+    half = h / 2 + seat.SHOE_MARGIN
     z = truss.z if beam.c[2] - beam.s[2] / 2 + half <= truss.z <= beam.c[2] + beam.s[2] / 2 - half else beam.c[2]
-    return (root[0] + r * math.cos(truss.angle), root[1] + r * math.sin(truss.angle)), z
+    return (hit[0] + seat.SHOE_DEPTH * n[0], hit[1] + seat.SHOE_DEPTH * n[1]), z
 
 
 def spine_section(truss: Truss) -> tuple[float, float]:
@@ -314,7 +389,7 @@ def inputs(ctx: Any, log: Optional[Log] = None) -> Inputs:
     for t in towers(ctx, log):
         truss = _truss_for(ctx, all_trusses, t)
         w_h = spine_section(truss)
-        spring, z = spine_spring(ctx, t, truss, w_h[1], beam)
+        spring, z = spine_spring(ctx, t, truss, w_h, beam)
         deck = z + w_h[1] / 2
         edge = tower_edge(ctx, t, deck - w_h[1], deck + dims.skin_up(), slot)
         start = spring if t.key == dims.SEAT_BEAM_TOWER else None
