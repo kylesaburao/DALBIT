@@ -12,7 +12,8 @@ What it builds
   tray along the right wall, three pipe runs along the left (both on hangers), a row of ceiling services between them
   and a recessed Glow line on the axis with a HwaWalkDown light every LOWER_TILE; fire hose cabinets and extinguishers
   on the left wall; bilingual plates over every opening (a junction open to the services line has only its blade),
-  blade signs at every junction, exit signs over stair openings; the interior zone (LiftHall, answer 48).
+  blade signs at every junction (a junction into an arc names the place its chords lead to), exit signs over stair
+  openings; the interior zone (LiftHall, answer 48).
 - Chords sharing an end point (an arc) meet mitred: each layer of the section (slab, tiles, walls, skirting, lining,
   roof) stops square where its inner edge meets the mitre line, and two right wedges fill the triangle on its outer
   side, so the layers meet flush with no gap and no overlap. The overhead runs (tray, pipes, glow line) stop at the
@@ -114,6 +115,7 @@ class Chord:
         self.theta = {END_A: 0.0, END_B: 0.0}
         self.end = {END_A: END_WALL, END_B: END_WALL}
         self.end_opening = {END_A: None, END_B: None}
+        self.joined = {END_A: None, END_B: None}   # the chord mitred at each end (an arc's neighbour), by name
 
     def pt(self, u, v):
         return _add(_add(self.a, self.d, u), self.n, v)
@@ -172,8 +174,8 @@ def _mitre(ch, other):
         for k in ("width", "h", "z"):
             if abs(float(ch.rec[k]) - float(other.rec[k])) > JOIN_TOL:
                 raise ValueError("%s: chords %s and %s differ in %s" % (WHO, ch.name, other.name, k))
-        ch.end[END_B], ch.theta[END_B] = END_MITRE, theta
-        other.end[END_A], other.theta[END_A] = END_MITRE, theta
+        ch.end[END_B], ch.theta[END_B], ch.joined[END_B] = END_MITRE, theta, other.name
+        other.end[END_A], other.theta[END_A], other.joined[END_A] = END_MITRE, theta, ch.name
 
 
 def _tan_half(ch, end):
@@ -250,10 +252,11 @@ def _words(name):
 
 
 class Names:
-    """The layout's element names: what kind each is and what a sign at an opening to it says."""
+    """The layout's element names: what kind each is and what a sign at an opening to it says. `chs` is chords()'s
+    map, whose mitres join an arc's chords into one walk."""
 
-    def __init__(self, layout):
-        self.kinds, self.compounds, self.corridors = {}, {}, {}
+    def __init__(self, layout, chs):
+        self.kinds, self.compounds, self.corridors, self.chords = {}, {}, {}, chs
         for rec in layout.get(CORRIDORS, ()):
             self.kinds[rec["name"]] = KIND_CORRIDOR
             self.corridors[rec["name"]] = rec
@@ -301,7 +304,8 @@ class Names:
         return None
 
     def sign_for(self, to, came_from):
-        """(ko, en) for a sign at an opening to `to`, following corridors (ends first) to the first named place."""
+        """(ko, en) for a sign at an opening to `to`, following corridors (ends first, then the chords mitred to it,
+        then its side openings) to the first named place: an arc's chords lead on to the places at its ends."""
         seen, queue = {came_from}, [to]
         while len(queue) > 0:
             name = queue.pop(0)
@@ -313,8 +317,12 @@ class Names:
                 return text
             rec = self.corridors.get(name)
             if rec is not None:
-                ops = sorted(rec.get("openings", ()), key=lambda o: o["side"] not in (END_A, END_B))
-                queue.extend(o["to"] for o in ops)
+                ops = rec.get("openings", ())
+                queue.extend(o["to"] for o in ops if o["side"] in (END_A, END_B))
+                ch = self.chords.get(name)
+                if ch is not None:
+                    queue.extend(n for n in ch.joined.values() if n is not None)
+                queue.extend(o["to"] for o in ops if o["side"] not in (END_A, END_B))
         return None
 
 
@@ -800,8 +808,9 @@ def build(ctx, layout, w, kit):
     """Every Corridor and Riser record's rows into w (module docstring)."""
     d = dims(ctx, kit)
     ids = Ids(w, kit)
-    names = Names(layout)
-    for ch in chords(layout, d).values():
+    chs = chords(layout, d)
+    names = Names(layout, chs)
+    for ch in chs.values():
         build_corridor(ctx, w, kit, d, ids, names, ch)
     for riser in layout.get(RISERS, ()):
         build_riser(ctx, w, kit, d, ids, riser)
