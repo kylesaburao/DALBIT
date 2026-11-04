@@ -60,13 +60,14 @@ TOWER_RADIUS = 1               # every tower run's radius share
 RADIUS_MAX = 1                 # a radius is a share of the venue's widest run (the production ring's): in (0, 1]
 SAMPLE_MIN = 1                 # every run has a sample
 
-# The towers' runs (brief 42 answer 63, s4's v2 frame, confirmed by d2). Not runs: the foot rings, NEEDLE's glass
+# The towers' 17 runs (brief 42 answer 63, s4's v2 frame, confirmed by d2; answer 110: SKY GATE's two frame edges,
+# frame_edge.001 the boulevard mouth and .002 the stadium mouth, both rings). Not runs: the foot rings, NEEDLE's glass
 # band, the node plates (sampled on a ribbon run), the tip lamp and SKY GATE's warm ribs.
 TOWER_RUNS = MappingProxyType({
     "Needle": MappingProxyType({"ribbon": (TOPOLOGY_PATH, 4)}),
     "Gust": MappingProxyType({"corner_line": (TOPOLOGY_PATH, 4), "diagonal_line": (TOPOLOGY_PATH, 4),
                               "outline": (TOPOLOGY_RING, 1)}),
-    "SkyGate": MappingProxyType({"frame_edge": (TOPOLOGY_RING, 1), "curve_line": (TOPOLOGY_PATH, 2)}),
+    "SkyGate": MappingProxyType({"frame_edge": (TOPOLOGY_RING, 2), "curve_line": (TOPOLOGY_PATH, 2)}),
 })
 
 _RIG_PATTERN = re.compile(r"^%s\.%s\.%s\.(\d{%d})$" % (HOUSE, RIG_GROUP, RIG_ROLE, NUMBER_DIGITS))

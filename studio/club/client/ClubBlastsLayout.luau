@@ -5,7 +5,14 @@
 --   ClubBlastsLayout.nozzles(console, zFloor, co2) -> { Point }
 --       the nozzles in front of the console's pit face (console = Plan.DJ_CLUB {x0, y0, x1, y1}, its west face x0
 --       facing the pit): co2.Nozzles of them evenly from co2.EndInset in from each end, co2.FrontGap out from the
---       face toward the pit, co2.Height above zFloor (one nozzle stands at the face's middle)
+--       face toward the pit, co2.Height above zFloor (one nozzle stands at the face's middle), from the face's south
+--       end (y0) to its north end (y1)
+--   ClubBlastsLayout.nozzleId(prefix, i) -> string
+--       the i-th nozzle's id (of nozzles' order): prefix then i; ClubBlasts names each nozzle's part by it
+--   ClubBlastsLayout.nozzleIds(prefix, co2) -> { string }
+--       every nozzle's id left to right as the pit sees them (facing the console's west face, north on the left: from
+--       the last of nozzles to the first). This list is the jets' emitters RoomEvents steps over (its left_right and
+--       mirrored sequences) and the ids ClubBlasts.co2Nozzles takes
 --   ClubBlastsLayout.confetti(pit, zTop, zFloor, confetti) -> Box
 --       the confetti's emit box over the pit (pit = Plan.DANCE {x0, y0, x1, y1}) less confetti.Inset each side,
 --       confetti.Depth thick, its underside confetti.BelowRig under zTop (the rig's underside); life is the seconds a
@@ -29,6 +36,18 @@ function ClubBlastsLayout.nozzles(console: Rect, zFloor: number, co2: Co2): { Po
 	for i = 1, co2.Nozzles do
 		local share = if co2.Nozzles > 1 then (i - 1) / (co2.Nozzles - 1) else 1 / 2
 		table.insert(out, { x = x, y = y0 + (y1 - y0) * share, z = z })
+	end
+	return out
+end
+
+function ClubBlastsLayout.nozzleId(prefix: string, i: number): string
+	return prefix .. i
+end
+
+function ClubBlastsLayout.nozzleIds(prefix: string, co2: Co2): { string }
+	local out: { string } = {}
+	for i = co2.Nozzles, 1, -1 do
+		table.insert(out, ClubBlastsLayout.nozzleId(prefix, i))
 	end
 	return out
 end

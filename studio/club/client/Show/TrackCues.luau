@@ -31,6 +31,13 @@
 --   - Otherwise an intro, main or unknown section gives no cue of its own (I08: unknown stays unknown).
 --   Bursts are rare by design: the analysis already labels a track's strong rises as drop sections, so they arrive
 --   as drops; a burst is only a rise left inside one.
+--
+--   TrackCues.sectionStarts(sections: { Section }, map: BeatMap) -> ({ SectionStart }, number)
+--       the rules' walk over the sections in beats, before any cue is timed: each section that starts a cue, ordered by
+--       start beat, with the kinds it starts in the order fromAnalysis makes them (Break before the section's own Drop
+--       or Build) and its place among the drop sections (dropIndex, counting every drop section ordered by start beat;
+--       0 before the first), and how many sections were left out for a non-finite beat or a beat the map can't time.
+--       fromAnalysis makes its cues from it, so a reader of the sections' kinds (the scene rule) and the cues agree.
 -- An analysis whose beats make no valid beat map gives no cues, report.reason Reason.InvalidInput; so do params that
 -- are non-finite, a negative peakMargin, burstRise, burstGap or peakMax, or a burstWindow of 0 or less.
 -- Pure Luau: no Roblox API, no Kit and no venue names; every value comes in through CueParams. Allocates per call,
@@ -72,6 +79,9 @@ export type CueParams = {
 -- what a cue list lacks: reason when no cue could be made, bursts when no burst could be looked for, skipped how many
 -- sections were left out for a non-finite beat
 export type CueReport = { reason: Reason?, bursts: Reason?, skipped: number }
+
+-- a section that starts cues: the kinds it starts, in order, and its place among the drop sections
+export type SectionStart = { section: Section, kinds: { CueKind }, dropIndex: number }
 
 -- a cue with the order it was made in, for the stable sort
 type Made = { cue: Cue, seq: number }
@@ -269,6 +279,39 @@ local function sortMade(made: { Made }): { Cue }
 	return cues
 end
 
+function TrackCues.sectionStarts(sections: { Section }, map: BeatMap): ({ SectionStart }, number)
+	local sorted, skipped = sortedSections(sections)
+	local out: { SectionStart } = {}
+	-- running: a drop has started since the last break; dropIndex: the section's place among the drops
+	local running, dropIndex = false, 0
+	for _, s in sorted do
+		local isDrop = s.label == Label.Drop
+		dropIndex += if isDrop then 1 else 0
+		local kind: CueKind? = ownKind(s.label)
+		local ends = running and not isDrop
+		if kind == nil and not ends then
+			continue
+		end
+		if spanOf(map, s) == nil then
+			skipped += 1
+			continue
+		end
+		local kinds: { CueKind } = {}
+		if ends then
+			table.insert(kinds, Kind.Break)
+			running = false
+		end
+		if kind ~= nil then
+			table.insert(kinds, kind)
+		end
+		if isDrop then
+			running = true
+		end
+		table.insert(out, { section = s, kinds = kinds, dropIndex = dropIndex })
+	end
+	return out, skipped
+end
+
 function TrackCues.fromAnalysis(analysis: TrackAnalysis, params: CueParams): ({ Cue }, CueReport)
 	local mapped = BeatMap.fromAnalysis(analysis)
 	if not mapped.ok or mapped.value == nil or not validParams(params) then
@@ -276,7 +319,7 @@ function TrackCues.fromAnalysis(analysis: TrackAnalysis, params: CueParams): ({ 
 	end
 	local map = mapped.value
 	local samples = samplesOf(analysis.curves[ShowNames.Curve.Energy])
-	local sections, skipped = sortedSections(analysis.sections)
+	local sections = sortedSections(analysis.sections)
 	local drops: { Section } = {}
 	for _, s in sections do
 		if s.label == Label.Drop then
@@ -285,44 +328,26 @@ function TrackCues.fromAnalysis(analysis: TrackAnalysis, params: CueParams): ({ 
 	end
 	local peaks = peakDrops(drops, params)
 	local made: { Made } = {}
-	-- running: a drop has started since the last break; dropIndex: the section's place among the drops
-	local running, dropIndex = false, 0
 	local function add(t: number, kind: CueKind, peak: boolean)
 		table.insert(made, { cue = { t = t, kind = kind, peak = peak }, seq = #made + 1 })
 	end
-	local function addBursts(curve: Samples?, span: Span)
-		if curve == nil then
-			return
-		end
-		local times: { number } = {}
-		sectionBursts(curve, span, params, times)
-		for _, t in times do
-			add(t, Kind.Burst, false)
-		end
-	end
-	for _, s in sections do
-		local isDrop = s.label == Label.Drop
-		dropIndex += if isDrop then 1 else 0
-		local kind: CueKind? = ownKind(s.label)
-		local ends = running and not isDrop
-		if kind == nil and not ends then
-			continue
-		end
+	local starts, skipped = TrackCues.sectionStarts(analysis.sections, map)
+	for _, start in starts do
+		local s = start.section
+		-- sectionStarts keeps only the sections the map times, so this is never nil
 		local span = spanOf(map, s)
 		if span == nil then
-			skipped += 1
 			continue
 		end
-		if ends then
-			add(span.t0, Kind.Break, false)
-			running = false
+		for _, kind: CueKind in start.kinds do
+			add(span.t0, kind, kind == Kind.Drop and peaks[start.dropIndex] == true)
 		end
-		if kind ~= nil then
-			add(span.t0, kind, isDrop and peaks[dropIndex] == true)
-		end
-		if isDrop then
-			running = true
-			addBursts(samples, span)
+		if s.label == Label.Drop and samples ~= nil then
+			local times: { number } = {}
+			sectionBursts(samples, span, params, times)
+			for _, t in times do
+				add(t, Kind.Burst, false)
+			end
 		end
 	end
 	local report: CueReport =

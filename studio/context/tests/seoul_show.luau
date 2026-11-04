@@ -7,7 +7,9 @@
 -- errors naming SeoulShow and marks nothing. The row form: on an encoded set (rows.md "Encoding") a part run, a model
 -- run and a rig, built by SeoulRows.build, carry the same tags and attributes as the instance form gives; each string
 -- goes into Strings once (one already there, or appended after rows(), is reused); absent tag and attribute lists are
--- made; a part or model index outside the set, or an empty id, errors naming SeoulShow and appends nothing.
+-- made; a part or model index outside the set, or an empty id, errors naming SeoulShow and appends nothing. rows()
+-- takes a plain table literal as is (it narrows the set itself), and a set that isn't a table, or a frozen one, errors
+-- naming SeoulShow.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_show.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulShow.luau
 -- Prints PASS or FAIL per check, then "ALL PASS" or the failures; errors on a failure.
@@ -250,6 +252,27 @@ for _, case in
 do
 	check(errsNaming(case[2]) and rowsCount(bad) == before, `{case[1]} errors naming SeoulShow, appending nothing`)
 end
+
+-- rows() takes a plain table literal as is, and narrows it itself (one part row; the marks read no cell of it)
+local literal = { [K.Parts] = { row(K.Parts, {}) } }
+show.rows(literal).partRun(1, RUN_PART, VENUE)
+check(
+	literal[K.Strings] ~= nil and #literal[K.PartTags] == 1 and #literal[K.PartAttrs] == 2,
+	"a plain table literal passed to rows() is marked"
+)
+check(
+	errsNaming(function()
+		show.rows(RUN_PART)
+	end),
+	"a set that isn't a table errors naming SeoulShow"
+)
+local frozen = table.freeze({ [K.Strings] = {} })
+check(
+	errsNaming(function()
+		show.rows(frozen)
+	end),
+	"a frozen set errors naming SeoulShow"
+)
 
 if failures > 0 then
 	error(`seoul_show: {failures} check(s) failed`)

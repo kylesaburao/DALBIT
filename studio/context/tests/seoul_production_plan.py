@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Offline test of studio/context/seoul_production.py (brief 42, s3): its section, checks and client run by s1's plan
-core, every check passing, the contract's counts and client shape, and the rig's clearance envelopes (rig_envelopes:
-every footing, column, collecting beam and truss part inside its member's envelope). Prints a FAIL line
-per failure and one DONE line at the end; exits nonzero on a failure. Run from the repo root:
+core, every check passing, the contract's counts and client shape, the rig's clearance envelopes (rig_envelopes:
+every footing, column, collecting beam and truss part inside its member's envelope), and Spots' entrance kinds
+read from a mock Stadium (grand records, then joints). Prints a FAIL line per failure and one DONE line at the end;
+exits nonzero on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_production_plan.py
 
 Runs s1's plan core (seoul_plan.py's archive, ctx and section protocol, the sections before this one included) and
@@ -75,6 +76,9 @@ def test_tables(ctx, prod):
         expect(len(rig[key]) == n, "Rig.%s: %d (expected %d)" % (key, len(rig[key]), n))
     expect(len(prod["Sensors"]) == 12, "12 sensors")
     expect(len(prod["Monitors"]) == 24, "24 monitors")
+    expect(all(set(m) == {"Id", "Position", "Archive", "Moved"} and isinstance(m["Position"], tuple)
+               and isinstance(m["Moved"], bool) for m in prod["Monitors"]),
+           "monitor rows {Id, Position, Archive, Moved}, Position a tuple, Moved a bool")
     expect(len(prod["Spots"]["Floor"]["Exclusions"]) == 32, "32 floor exclusions (8 compounds, 24 masts)")
     names = [p["Name"] for p in prod["SoundPoints"]]
     expect(names[:2] == ["Pylon01", "Pylon02"] and names[8] == "Pa01" and names[-1] == "Pa10", "sound point names")
@@ -150,6 +154,36 @@ def test_envelopes(ctx, prod):
     expect(sp.LED_ID == sp.SHOW_RUNS["RIG_RUN_ID"], "the LED strip ids are the run contract's format")
 
 
+class MockStadium:
+    """A ctx carrying only s2's Stadium table, its entrances the given (key, kind) records."""
+
+    def __init__(self, records):
+        rows = [{sp.RECORD["Key"]: key, sp.RECORD["Kind"]: kind} for key, kind in records]
+        self.tables = {sp.STADIUM_KEY: {sp.ENTRANCES_KEY: rows}}
+
+
+def test_entrances():
+    """Spots.Entrances reads grand records, then joint records, each in record order; exits apart; the placeholders
+    only while the table holds neither kind."""
+    kind = sp.ENTRANCE_KIND
+    ctx = MockStadium([("JointA", kind["Joint"]), ("Grand1", kind["Grand"]), ("Exit01", kind["Exit"]),
+                       ("JointB", kind["Joint"]), ("Grand2", kind["Grand"])])
+    got = sp._entrance_keys(ctx, sp.ENTRANCE_KINDS, sp.ENTRANCES_PLACEHOLDER)
+    expect(got == ["Grand1", "Grand2", "JointA", "JointB"], "entrances: grand then joint, each in record order, got %r"
+           % (got,))
+    got = sp._entrance_keys(ctx, sp.EXIT_KINDS, sp.EXITS_PLACEHOLDER)
+    expect(got == ["Exit01"], "exits: the exit records only, got %r" % (got,))
+    expect(sp.ENTRANCES_KEY not in sp._placeholders_in_use(ctx), "entrances held by grand and joint records")
+    joints = MockStadium([("JointA", kind["Joint"])])
+    expect(sp._entrance_keys(joints, sp.ENTRANCE_KINDS, sp.ENTRANCES_PLACEHOLDER) == ["JointA"],
+           "entrances: joint records alone")
+    expect(sp.ENTRANCES_KEY not in sp._placeholders_in_use(joints), "entrances held by joint records alone")
+    exits = MockStadium([("Exit01", kind["Exit"])])
+    expect(sp._entrance_keys(exits, sp.ENTRANCE_KINDS, sp.ENTRANCES_PLACEHOLDER) == list(sp.ENTRANCES_PLACEHOLDER),
+           "entrances: the placeholders while no grand or joint record lands")
+    expect(sp.ENTRANCES_KEY in sp._placeholders_in_use(exits), "entrances placeholder in use without grand or joint")
+
+
 def test_client(data):
     for key in ("Names", "Fixtures", "Zones", "HeadLimits", "HeadRest", "SoundPoints", "Spots", "ArchDomains"):
         expect(key in data, "client has " + key)
@@ -190,6 +224,7 @@ def main():
     tables, clients, results = plan["run_sections"](ctx, lambda *_: None)
     test_checks(results)
     test_sectors()
+    test_entrances()
     test_tables(ctx, tables[KEY])
     test_envelopes(ctx, tables[KEY])
     test_client(clients[KEY])

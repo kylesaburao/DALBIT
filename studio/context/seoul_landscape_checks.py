@@ -9,8 +9,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # the site's sibling modules
 from seoul_landscape_base import (  # noqa: E402
-    BUDGET_TOP, CHUNK, D, G, GRID, JOINT, KEY_LOWEST, KEY_PIECES, PIECE_KINDS, PIECE_PARTS, ROAD_Z, ROWS,
-    SITE_SHARE, STREET, SURF_LAWN, SURF_OVER, TREE, door_point, L, L_FRAME, S5,
+    BUDGET_TOP, CHUNK, D, DP, G, GRID, JOINT, KEY_LOWEST, KEY_PIECES, PIECE_KINDS, PIECE_PARTS, ROAD_Z, ROWS,
+    SITE_SHARE, SKY_GATE, STREET, SURF_LAWN, SURF_OVER, TREE, door_point, L, L_FRAME, S5,
 )
 from seoul_landscape_geom import (  # noqa: E402
     Index, box_poly, convex_hull, dist_pt_poly, frange, grow_box, in_poly, overlap, poly_center,
@@ -28,6 +28,9 @@ def run(ctx, t, district, generate):
     polys = [(i, convex_hull([(x, y) for x, y, _ in rd.corners(i)])) for i in range(1, rd.count() + 1)]
     out += check_owners(s, rd, polys, t)
     out += check_bounds(s, polys, t)
+    out += check_promenade(s)
+    out += [(not s.lost_heads, "every service head's opening lies on the site, outside the other owners"
+             + (f": {s.lost_heads} don't (s5 moves the opening)" if s.lost_heads else ""))]
     out += check_routes(s, o)
     out += check_widths(o)
     out += check_coverage(s, o, t)
@@ -240,6 +243,15 @@ def check_frames(s, o):
                          f"{len(s.heads)} heads "
                          f"({len(want) - len(inner)} sides; {len(inner)} more lie inside another owner: {inner})"
              + (f"; missing {missed}" if missed else ""))]
+
+
+def check_promenade(s):
+    """The north promenade's line keeps the setback off SKY GATE's footprint (Site.north_walk)."""
+    setback = DP["SETBACK"]
+    moved = f", {s.north_extra:.1f} north of the service road's walk mirrored" if s.north_extra > 0 else \
+        ", the service road's walk mirrored about the axis"
+    return [(s.sky_clear >= setback, f"the north promenade at y {s.north_walk:.1f}{moved}: {s.sky_clear:.1f} off "
+             f"{SKY_GATE}'s footprint (at least the setback {setback})")]
 
 
 def check_chunks(t):

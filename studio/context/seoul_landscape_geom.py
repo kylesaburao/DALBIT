@@ -4,8 +4,8 @@ plan +x), convex polygons (lists of plan points), their overlaps (SAT), cuts and
 Pure Python 3, stdlib only; no design values but MIN_PIECE.
 
     rect_pts(r), ccw(pts), convex_hull(pts), edges(poly), overlap(a, b, grow), in_poly(p, poly), box_poly(box),
-    grow_box(box, g), poly_center(poly), dist_pt_rect(p, r), dist_pt_poly(p, poly), band_xrange(poly, y0, y1),
-    edge_hit(poly, x, upper), frange(a, b, step), free_spans(a, b, cuts)
+    grow_box(box, g), poly_center(poly), dist_pt_rect(p, r), dist_pt_poly(p, poly), dist_poly_poly(a, b),
+    band_xrange(poly, y0, y1), edge_hit(poly, x, upper), frange(a, b, step), free_spans(a, b, cuts)
     clip(r, poly, grow) / clip_all(r, polys, grow): r cut back along one of its own axes to clear poly (or None)
     carve(r, poly, grow) / carve_all(rects, polys, grow): r less poly's bounding box in r's axes (up to four rects)
     cut_round(rects, polys, grow): each rect clipped or carved, whichever fits its size against the polygon's
@@ -182,6 +182,13 @@ def dist_pt_poly(p, poly):
         t = max(0.0, min(1.0, ((p[0] - x0) * dx + (p[1] - y0) * dy) / ((dx * dx + dy * dy) or 1.0)))
         best = min(best, math.hypot(p[0] - x0 - t * dx, p[1] - y0 - t * dy))
     return best
+
+
+def dist_poly_poly(a, b):
+    """The least distance between convex polygons a and b (0 where they meet): a vertex of one against the other."""
+    if overlap(a, b):
+        return 0.0
+    return min(min(dist_pt_poly(p, b) for p in a), min(dist_pt_poly(q, a) for q in b))
 
 
 def band_xrange(poly, y0, y1):

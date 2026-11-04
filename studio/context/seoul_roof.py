@@ -1,0 +1,553 @@
+"""The stadium roof's section (brief 42, answers 119 to 131 and 137 to 139; b1's): the facade seoul_plan.py loads as
+`seoul_roof` (plan key Roof, run last). It owns the roof's contract with its peers: the inputs it reads from the towers,
+the rig and the drum, the shell it builds from them (seoul_roof_geom.Shell), the functions peers read, the section's
+assembly through the roof's modules and its checks.
+
+API (seoul_plan's section contract; plan studs, z above the street):
+- section(ctx) -> dict: w = ctx.rows(); the inputs (inputs(ctx, log=print), printing a PROVISIONAL line per stand-in)
+  and their spine curves (spine_curves_of); then each of MODULES in order, `build(w, shell, dims, curves)`; a module
+  whose file is not yet written prints `PENDING`.
+  Returns w.tables() with LOWEST_KEY (the lowest built z) and MODULE_ROWS ({module: [first, last]}, the 1-based Parts
+  rows each present module wrote, first > last when none; seoul_roof_checks names the rows by it) once any part is
+  written, else {} (Roof left empty).
+- checks(ctx, tables) -> [(bool, str)]: seoul_roof_fit's (the contract's fit against the drum, the terraces, the
+  towers, the rings, the rig and the fixtures, and the part estimate), then each module's `checks(ctx, tables, shell,
+  dims)`.
+- client(ctx, tables) -> {DRY_ZONE: dry_zone(ctx)}: SeoulShowPlan.Roof (studio/sky's rain reads it, answer 129).
+- roof_springs(ctx) -> [{tower, role, point, dir, section}], three per tower (b3 builds the shoes there): tower a
+  tower key (s4's, seoul_towers_values.TOWERS: Needle, Gust, SkyGate); role ROLE_SPINE, ROLE_EDGE_L or ROLE_EDGE_R
+  (the mouth edge at the face's counter-clockwise or clockwise end, seen from the stage looking at the tower); point
+  (x, y, z) where the member's shoe bears: the spine's on the tower's drum-side face at the truss's centre height, s3's,
+  on its bearing, but SKY GATE's on exposed beam 002's face toward the stadium (answer 142, spine_spring); an edge's
+  slot_w back along -dir from its beam's end face centre (seoul_roof_edges.end_frames: the end plate's outer face, its
+  outer edge on the roof's edge line at the tower edge's end, z the deck line less half EDGE_H), so the end face is
+  point + slot_w dir; dir the unit plan direction away from the tower along the member; section (w, h) of the member's
+  end. The order is stable (per tower in the shell's order, then spine, edge_l, edge_r): b3's shoe ids follow it.
+- roof_edge(ctx, tower) -> [(x, y, z)]: where the roof's oak edge stops at that tower, CCW about the stage between
+  its face's two end rays: on each ray, slot_w off the nearest of the tower's outlines through the roof's band there
+  (from the deck line less the spine's depth to the skin's top; the outlines sampled either side of each recess step)
+  and dims.BEAM_GAP off each exposed rig member standing in that band (member_keep_off), z the deck line S.
+- roof_envelopes(ctx) -> [{Id, Role, C, S, Yaw}] (seoul_production.rig_envelopes' shape): boxes holding the roof's
+  members and shell from their underside to the skin's top: ENV_SPINE, ENV_MOUTH, ENV_TOWER_EDGE runs of at most
+  dims.ENVELOPE_SEG, and ENV_SHELL square tiles of dims.SHELL_TILE, finer near the towers (seoul_roof_envelopes).
+- spine_curves(ctx, n=SPINE_SAMPLES) -> [{tower, spring, points, section}]: per tower its spine's centre curve (n + 1
+  points from the roof's edge to the stage's centre, on S less half the spine's depth: it rises with the shell, answer
+  139), its spring on the face and its section (w, h); s3 hangs the rings from these.
+- dry_zone(ctx) -> {DZ_POLYGONS: [[{x, y}, ...], ...], DZ_ZMIN, DZ_ZMAX}: the roof's plan footprint inside the mouths
+  as convex CCW pieces sharing edges (plan studs, Fixtures' frame), the dry space from the street (DZ_ZMIN) up to the
+  roof's lowest underside (DZ_ZMAX); studio/sky's rain reads it (b1-dryroof).
+- shell(ctx, log=None) -> seoul_roof_geom.Shell; inputs(ctx, log=None) -> Inputs: the towers, trusses and shell the
+  checks read; roof_band(trusses, beam) -> (z0, z1): the heights the towers' outlines are read through.
+
+Peers (each read through its owner, a stand-in printing PROVISIONAL through `log` while it is not on the branch):
+  the towers' joints (seoul_stadium.joints_at: s4's seoul_towers.joint, else s2's stand-in), each tower's outline at a
+  height (s4's seoul_towers_roof_seat.face_band(ctx, key, z0, z1)'s FB_OUTLINE_AT, the facade stepped in where it
+  recesses behind an exposed rig member (answers 117, 118, 137), with FB_EDGES_AT and the exposed members'
+  FB_MEMBER_FACES, one call per tower over roof_band's heights (face_band reads s3's rig_envelopes itself); else
+  seoul_towers_loft.loft(ctx, key, DESIGN) through seoul_towers_facade.envelope, without the recesses or members; else
+  STANDIN_FACE closed through STANDIN_CENTRE, the same at every height), the slot (seoul_towers_roof_seat.SLOT_W, else
+  dims.SLOT_W) and b3's shoes (seoul_towers_roof_seat.shoes(ctx), else boxes round each spring, checks only); the
+  trusses' lines, height and section and SKY GATE's beam 002 from the archive through ctx (trusses, seat_beam), never
+  through s3's rig functions or tables, as s3's rig reads roof_springs and spine_curves (seoul_production_spines);
+  s3's rig_envelopes and Production tables only in checks; the fins' radius (seoul_stadium_dims.FIN_R1).
+"""
+from __future__ import annotations
+
+import importlib
+import importlib.util
+import math
+import os
+import sys
+from typing import Any, Callable, NamedTuple, Optional, Sequence
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+import seoul_roof_dims as dims  # noqa: E402
+import seoul_roof_envelopes as envs  # noqa: E402
+import seoul_roof_geom as geom  # noqa: E402
+import seoul_stadium as stadium  # noqa: E402
+import seoul_stadium_dims as sdims  # noqa: E402
+
+Log = Callable[[str], None]
+PROVISIONAL = stadium.PROVISIONAL
+
+# --- the roof's modules, in build order (each build(w, shell, dims, curves=None) and checks(ctx, tables, shell, dims))
+MODULES = ("seoul_roof_spines", "seoul_roof_edges", "seoul_roof_ribs", "seoul_roof_skin", "seoul_roof_checks")
+FIT_MODULE = "seoul_roof_fit"
+LOWEST_KEY = "Lowest"
+MODULE_ROWS = "ModuleRows"    # the section's {module: [first, last]} Parts rows
+BOUNDS_Z0 = 2                 # seoul_rows bounds() -> (x0, y0, z0, x1, y1, z1)
+
+# --- the published names ---------------------------------------------------------------------------------------------
+ROLE_SPINE, ROLE_EDGE_L, ROLE_EDGE_R = "spine", "edge_l", "edge_r"
+SIDE_ROLE = {geom.SPINE: ROLE_SPINE, geom.LEFT: ROLE_EDGE_L, geom.RIGHT: ROLE_EDGE_R}
+K_TOWER, K_ROLE, K_POINT, K_DIR, K_SECTION, K_SPRING, K_POINTS = (
+    "tower", "role", "point", "dir", "section", "spring", "points")
+ENV_SPINE, ENV_MOUTH, ENV_TOWER_EDGE, ENV_SHELL = envs.ENV_SPINE, envs.ENV_MOUTH, envs.ENV_TOWER_EDGE, envs.ENV_SHELL
+E_ID, E_ROLE, E_C, E_S, E_YAW = envs.E_ID, envs.E_ROLE, envs.E_C, envs.E_S, envs.E_YAW  # rig_envelopes' fields
+# the dry zone's keys: the same strings as SeoulNames.Roof's
+DRY_ZONE, DZ_POLYGONS, DZ_ZMIN, DZ_ZMAX, DZ_X, DZ_Y = "DryZone", "Polygons", "ZMin", "ZMax", "x", "y"
+SPINE_SAMPLES = 32
+FACE_RAY_STEP = 0.5       # degrees between the rays a tower's band face is sampled on, beside its vertices
+
+# --- the peers' names ------------------------------------------------------------------------------------------------
+PRODUCTION, RIG_ENVELOPES = "seoul_production", "rig_envelopes"
+RIG_MODULE = "seoul_production_rig"        # s3's rig values (its flange plates); never its functions
+TOWER_VALUES = "seoul_towers_values"       # s4's TOWERS rows: (key, letter, nameKo, nameEn, ...)
+TOWER_KEY_COL, TOWER_NAME_COL = 0, 3
+LOFT, LOFT_FN, LOFT_DESIGN = "seoul_towers_loft", "loft", "DESIGN"
+FACADE, ENVELOPE_FN = "seoul_towers_facade", "envelope"
+RING_KEY, RINGS_KEY = "key", "rings"       # the record seoul_towers_facade.envelope reads
+ROOF_SEAT, SEAT_SLOT, SEAT_SHOES = "seoul_towers_roof_seat", "SLOT_W", "shoes"
+# face_band(ctx, key, z0, z1)'s fields, each read by its name in the seat module (seat.FB_OUTLINE_AT, ...)
+SEAT_BAND, SEAT_OUTLINE_KEY = "face_band", "FB_OUTLINE_AT"
+SEAT_EDGES_KEY, SEAT_MEMBERS_KEY = "FB_EDGES_AT", "FB_MEMBER_FACES"
+SEAT_MEMBER_FIELDS = ("MF_A", "MF_B", "MF_OUT", "MF_Z0", "MF_Z1")   # a member face's fields, in Member's order
+EDGES_MODULE = "seoul_roof_edges"         # the edge beams' end frames (loaded lazily: its checks read this facade)
+
+# --- the towers' stand-in (PROVISIONAL while neither s4's face_band nor its loft is here): s4's design towers'
+# drum-side faces at the roof's lowest band height (z 115.48), their near chains between the face's end rays widened 2
+# degrees, and the lofts' centres, from seoul_towers_loft.loft(ctx, key, DESIGN) on s4-loft 058d1bc7 (plan studs)
+STANDIN_SOURCE = "s4-loft 058d1bc7 at z 115.48"
+STANDIN_CENTRE = {"Needle": (2096.34, -200.0), "Gust": (1514.021, 138.122), "SkyGate": (1504.003, -555.472)}
+STANDIN_FACE = {
+    "Needle": ((1984.39, -298.76), (1972.67, -281.36), (1958.41, -242.12), (1953.54, -200.0), (1958.41, -157.88),
+               (1972.67, -118.64), (1984.39, -101.24)),
+    "Gust": ((1648.35, 69.5), (1635.23, 60.97), (1600.99, 38.98), (1566.62, 17.19), (1532.13, -4.41),
+             (1498.12, -25.44)),
+    "SkyGate": ((1443.1, -422.13), (1462.25, -413.87), (1500.44, -408.27), (1538.86, -412.7), (1574.91, -426.87),
+                (1606.13, -449.79), (1630.39, -479.92), (1641.53, -505.06)),
+}
+
+
+class Member(NamedTuple):
+    """An exposed rig member standing at a tower's facade (face_band's FB_MEMBER_FACES): its face toward the stage
+    (plan ends a, b and outward unit normal out) and its heights."""
+    a: geom.Point2
+    b: geom.Point2
+    out: geom.Point2
+    z0: float
+    z1: float
+
+
+class Tower(NamedTuple):
+    """A tower as the roof reads it: s4's key and English name, its joint's bearing (archive degrees), its joint
+    record, its outline at a height (plan points, CCW), the outline's facets at a height (face_band's FB_EDGES_AT: they
+    change where the facade steps in at a recess; None when the outline doesn't step) and its exposed rig members."""
+    key: str
+    name: str
+    bearing: float
+    joint: dict[str, Any]
+    outline_at: Callable[[float], list[geom.Point2]]
+    edges_at: Optional[Callable[[float], list]] = None
+    members: tuple[Member, ...] = ()
+
+
+OutlineSource = tuple[Callable[[float], list[geom.Point2]], Optional[Callable[[float], list]], tuple[Member, ...]]
+
+
+class Truss(NamedTuple):
+    """A radial truss as the archive draws it (its chords): its line's plan bearing about the stage (radians), its
+    centre height, and its width and depth over the chords."""
+    angle: float
+    z: float
+    w: float
+    h: float
+
+
+class Beam(NamedTuple):
+    """A collecting beam from the archive: its plan centre, size (along, across, up) and plan yaw (degrees)."""
+    c: geom.Point3
+    s: geom.Point3
+    yaw: float
+
+
+class Inputs(NamedTuple):
+    towers: list[Tower]          # in the shell's seat order (by spine bearing, CCW)
+    trusses: list[Truss]         # one per tower in the same order
+    seat_beam: Beam              # the beam SKY GATE's spine bears on (answer 142)
+    shell: geom.Shell
+    spine_section: list[tuple[float, float]]
+    slot_w: float
+    spine_springs: list[geom.Point2]      # each spine's spring (spine_spring): on its face, or SKY GATE's beam
+
+
+# --------------------------------------------------------------------------------------------- the peers
+def _module(name: str) -> Optional[Any]:
+    if importlib.util.find_spec(name) is None:
+        return None
+    return importlib.import_module(name)
+
+
+def _tower_keys() -> dict[str, str]:
+    """s4's English tower names -> their keys."""
+    values = _module(TOWER_VALUES)
+    if values is None:
+        raise ImportError("seoul_roof: %s is missing; the towers' keys come from its TOWERS" % TOWER_VALUES)
+    return {row[TOWER_NAME_COL]: row[TOWER_KEY_COL] for row in values.TOWERS}
+
+
+def _face_band(seat: Any, ctx: Any, key: str, band: tuple[float, float]) -> OutlineSource:
+    """s4's face_band over band: the stepped outline, its facets and the exposed members standing in band."""
+    fb = getattr(seat, SEAT_BAND)(ctx, key, band[0], band[1])
+    fields = [getattr(seat, f) for f in SEAT_MEMBER_FIELDS]
+    members = tuple(Member(*(m[f] for f in fields)) for m in fb[getattr(seat, SEAT_MEMBERS_KEY)])
+    return fb[getattr(seat, SEAT_OUTLINE_KEY)], fb[getattr(seat, SEAT_EDGES_KEY)], members
+
+
+def _outline_source(ctx: Any, key: str, band: tuple[float, float], log: Optional[Log]) -> OutlineSource:
+    """The tower's outline at a height (for any z in band), its facets and its exposed members: s4's face_band (one
+    call over band), else its design loft's envelope without the recesses or members, else the stand-in, each fallback
+    a PROVISIONAL line."""
+    seat = _module(ROOF_SEAT)
+    if seat is not None and all(hasattr(seat, n) for n in (SEAT_BAND, SEAT_OUTLINE_KEY, SEAT_EDGES_KEY,
+                                                            SEAT_MEMBERS_KEY) + SEAT_MEMBER_FIELDS):
+        return _face_band(seat, ctx, key, band)
+    loft, facade = _module(LOFT), _module(FACADE)
+    if loft is not None and hasattr(loft, LOFT_FN) and facade is not None:
+        if log is not None:
+            log("%s roof: %s.%s is not here; %s's outline is its design loft's (%s.%s), not stepped at the facade's "
+                "recesses" % (PROVISIONAL, ROOF_SEAT, SEAT_BAND, key, LOFT, LOFT_FN))
+        _, rings = getattr(loft, LOFT_FN)(ctx, key, getattr(loft, LOFT_DESIGN))
+        ring_record = {RING_KEY: key, RINGS_KEY: rings}
+        return (lambda z: getattr(facade, ENVELOPE_FN)(ring_record, z)), None, ()
+    if log is not None:
+        log("%s roof: neither %s.%s nor %s.%s is here; %s's outline is its face from %s, closed through its centre, "
+            "the same at every height" % (PROVISIONAL, ROOF_SEAT, SEAT_BAND, LOFT, LOFT_FN, key, STANDIN_SOURCE))
+    c = STANDIN_CENTRE[key]
+    face = list(STANDIN_FACE[key])
+    poly = face + [(2 * c[0] - p[0], 2 * c[1] - p[1]) for p in face]
+    if geom.polygon_area(poly) < 0:
+        poly.reverse()
+    return (lambda z: list(poly)), None, ()
+
+
+def towers(ctx: Any, band: tuple[float, float], log: Optional[Log] = None) -> list[Tower]:
+    """The towers, each outline_at good for any z in band (roof_band)."""
+    keys = _tower_keys()
+    out = []
+    for j in stadium.joints_at(ctx, log):
+        key = keys[j.name]
+        outline_at, edges_at, members = _outline_source(ctx, key, band, log)
+        out.append(Tower(key, j.name, j.deg, j.record, outline_at, edges_at, members))
+    return out
+
+
+def slot_w(log: Optional[Log] = None) -> float:
+    seat = _module(ROOF_SEAT)
+    if seat is not None and hasattr(seat, SEAT_SLOT):
+        return float(getattr(seat, SEAT_SLOT))
+    if log is not None:
+        log("%s roof: %s.%s is not here; the slot is dims.SLOT_W, %g studs (b3's value)"
+            % (PROVISIONAL, ROOF_SEAT, SEAT_SLOT, dims.SLOT_W))
+    return dims.SLOT_W
+
+
+def rig_envelopes(ctx: Any) -> list[dict[str, Any]]:
+    """s3's rig boxes, for the checks only: the published functions never call it, as s3's rig reads them."""
+    prod = _module(PRODUCTION)
+    if prod is None or not hasattr(prod, RIG_ENVELOPES):
+        raise ImportError("seoul_roof: %s.%s is missing; the checks read its boxes" % (PRODUCTION, RIG_ENVELOPES))
+    return getattr(prod, RIG_ENVELOPES)(ctx)
+
+
+def _plan_angle(ctx: Any, archive_deg: float) -> float:
+    return math.radians(ctx.yaw(archive_deg))
+
+
+def _bearing(ctx: Any, p: Sequence[float]) -> float:
+    return math.atan2(p[1] - ctx.root.y, p[0] - ctx.root.x)
+
+
+def trusses(ctx: Any) -> list[Truss]:
+    """The radial trusses from the archive's chords (dims.ARCHIVE_CHORD), grouped by their lines' bearings: each line
+    from the stage's centre through its chords, its centre height and its width and depth over them."""
+    groups: dict[int, list[tuple[Any, ...]]] = {}
+    for obj in ctx.role(dims.ARCHIVE_CHORD):
+        a, b, w, h = ctx.beam(obj)
+        key = round(math.degrees(_bearing(ctx, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)))) % 360
+        groups.setdefault(key, []).append((a, b, w, h))
+    out = []
+    for chords in groups.values():
+        z0 = min(min(a[2], b[2]) - h / 2 for a, b, _, h in chords)
+        z1 = max(max(a[2], b[2]) + h / 2 for a, b, _, h in chords)
+        far = max((p for a, b, _, _ in chords for p in (a, b)), key=lambda p: math.hypot(p[0] - ctx.root.x,
+                                                                                         p[1] - ctx.root.y))
+        out.append(Truss(_bearing(ctx, far), (z0 + z1) / 2, max(c[2] for c in chords), z1 - z0))
+    return out
+
+
+def seat_beam(ctx: Any) -> Beam:
+    """The archive's beam SKY GATE's spine bears on (dims.SEAT_BEAM), as a box grown by s3's flange plates
+    (seoul_production_rig.FLANGE_OUT each side, FLANGE_T in height), the box rig_envelopes gives it."""
+    rig = _module(RIG_MODULE)
+    if rig is None:
+        raise ImportError("seoul_roof: %s is missing; its flange plates size SKY GATE's beam" % RIG_MODULE)
+    a, b, w, h = ctx.beam(ctx.objects[dims.SEAT_BEAM])
+    c = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)
+    size = (math.dist(a[:2], b[:2]), w + 2 * rig.FLANGE_OUT, h + rig.FLANGE_T)
+    return Beam(c, size, math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])))
+
+
+def _truss_for(ctx: Any, all_trusses: list[Truss], tower: Tower) -> Truss:
+    want = _plan_angle(ctx, tower.bearing)
+    return min(all_trusses, key=lambda t: abs(math.remainder(t.angle - want, geom.TURN)))
+
+
+def _face_rays(ctx: Any, tower: Tower) -> tuple[float, float]:
+    half = math.radians(tower.joint[stadium.J_OPENING][stadium.O_HALF])
+    a = _plan_angle(ctx, tower.bearing)
+    return a - half, a + half
+
+
+def face_at(ctx: Any, tower: Tower, z: float) -> list[geom.Point2]:
+    """The tower's drum-side face at height z between its joint's two end rays, CCW about the stage."""
+    a0, a1 = _face_rays(ctx, tower)
+    return geom.near_chain((ctx.root.x, ctx.root.y), tower.outline_at(z), a0, a1)
+
+
+def _steps(tower: Tower, lo: float, hi: float) -> list[float]:
+    """Both sides (dims.FIT_TOL apart) of where the outline's facets change between heights lo and hi (bisection;
+    none when they are the same at both)."""
+    if tower.edges_at is None or tower.edges_at(lo) == tower.edges_at(hi):
+        return []
+    below = tower.edges_at(lo)
+    while hi - lo > dims.FIT_TOL:
+        mid = (lo + hi) / 2
+        if tower.edges_at(mid) == below:
+            lo = mid
+        else:
+            hi = mid
+    return [lo, hi]
+
+
+def band_outlines(tower: Tower, z0: float, z1: float) -> list[list[geom.Point2]]:
+    """The tower's outlines at dims.TOWER_SAMPLES heights from z0 to z1 (the roof's band at its edge) and either side
+    of each step between them (where the facade steps in at a recess, _steps)."""
+    zs = [z0 + (z1 - z0) * j / (dims.TOWER_SAMPLES - 1) for j in range(dims.TOWER_SAMPLES)]
+    zs += [z for lo, hi in zip(zs, zs[1:]) for z in _steps(tower, lo, hi)]
+    return [tower.outline_at(z) for z in sorted(zs)]
+
+
+def member_keep_off(tower: Tower, outlines: Sequence[Sequence[geom.Point2]], z0: float,
+                    z1: float) -> list[tuple[list[geom.Point2], float]]:
+    """[(polygon, dims.BEAM_GAP)] for seoul_roof_geom.slot_edge: per exposed member standing in z0..z1, its face toward
+    the stage swept back (against its outward normal) past the outlines' farthest vertex, so the tower edge stays
+    BEAM_GAP in front of the member and off its sides."""
+    out = []
+    for m in tower.members:
+        if m.z0 >= z1 or m.z1 <= z0:
+            continue
+        back = max(0.0, max((m.a[0] - v[0]) * m.out[0] + (m.a[1] - v[1]) * m.out[1] for poly in outlines for v in poly))
+        a2 = (m.a[0] - m.out[0] * back, m.a[1] - m.out[1] * back)
+        b2 = (m.b[0] - m.out[0] * back, m.b[1] - m.out[1] * back)
+        poly = [m.a, m.b, b2, a2]
+        if geom.polygon_area(poly) < 0:
+            poly.reverse()
+        out.append((poly, dims.BEAM_GAP))
+    return out
+
+
+def tower_edge(ctx: Any, tower: Tower, z0: float, z1: float, slot: float) -> list[geom.Point2]:
+    """The roof's edge along the tower: slot off its outlines anywhere from z0 to z1 and dims.BEAM_GAP off each
+    exposed member standing there (member_keep_off), between its face's end rays, on rays FACE_RAY_STEP apart and
+    through the faces' and members' vertices, with rays added until no chord comes closer than the slot (the gap at a
+    member) less dims.FIT_TOL (seoul_roof_geom.slot_edge)."""
+    a0, a1 = _face_rays(ctx, tower)
+    outlines = band_outlines(tower, z0, z1)
+    return geom.slot_edge((ctx.root.x, ctx.root.y), outlines, a0, a1, slot, math.radians(FACE_RAY_STEP),
+                          dims.FIT_TOL, member_keep_off(tower, outlines, z0, z1))
+
+
+# --------------------------------------------------------------------------------------------- the shell
+def _params(ctx: Any) -> geom.Params:
+    return geom.Params(
+        centre_z=dims.CENTRE_Z, mouth_crown_z=dims.MOUTH_CROWN_Z,
+        mouth_r=ctx.studs(sdims.FIN_R1) + dims.MOUTH_SWELL, crown_power=dims.CROWN_POWER,
+        arch_power=dims.MOUTH_ARCH_POWER, arch_ease=dims.MOUTH_ARCH_EASE, smooth_max=math.radians(dims.SMOOTH_MAX_DEG),
+        smooth_grid=dims.SMOOTH_GRID, normal_step=dims.NORMAL_STEP, focus_back=dims.FAN_FOCUS_BACK,
+        rib_pitch=dims.RIB_PITCH, fan_ref=dims.FAN_REF_DIST, fan_max=dims.FAN_MAX_RIBS)
+
+
+def spine_spring(ctx: Any, tower: Tower, truss: Truss, h: float, beam: Beam) -> tuple[geom.Point2, float]:
+    """A spine's spring (plan point, centre z): on the tower's face on the truss's line at the truss's centre height;
+    at SKY GATE (answer 142) on beam 002's face toward the stadium, at the truss's height when the spine's depth plus
+    the shoe's margins fits the beam's band, else at the beam's mid-height."""
+    root = (ctx.root.x, ctx.root.y)
+    if tower.key != dims.SEAT_BEAM_TOWER:
+        return geom.ray_point(root, face_at(ctx, tower, truss.z), truss.angle), truss.z
+    r = geom.nearest_hit(root, geom.rect_corners(beam.c[:2], beam.s[0], beam.s[1], beam.yaw), truss.angle)
+    half = h / 2 + dims.SHOE_MARGIN
+    z = truss.z if beam.c[2] - beam.s[2] / 2 + half <= truss.z <= beam.c[2] + beam.s[2] / 2 - half else beam.c[2]
+    return (root[0] + r * math.cos(truss.angle), root[1] + r * math.sin(truss.angle)), z
+
+
+def spine_section(truss: Truss) -> tuple[float, float]:
+    """A spine's (w, h): the truss's chords' width and depth, clad in oak each side."""
+    return truss.w + 2 * dims.SPINE_CLAD, truss.h + 2 * dims.SPINE_CLAD
+
+
+def roof_band(all_trusses: Sequence[Truss], beam: Beam) -> tuple[float, float]:
+    """The heights the roof reads the towers' outlines through: from the lowest spring height (a truss's centre, or
+    SKY GATE's beam's mid-height) less the deepest member under S, to S's top (dims.CENTRE_Z, S's crown) plus the
+    skin."""
+    deepest = _deepest([spine_section(t) for t in all_trusses])
+    return min([t.z for t in all_trusses] + [beam.c[2]]) - deepest, dims.CENTRE_Z + dims.skin_up()
+
+
+def inputs(ctx: Any, log: Optional[Log] = None) -> Inputs:
+    """The roof's inputs from the archive and the towers alone: never s3's rig functions or tables, which read the
+    roof's springs and spines."""
+    slot, all_trusses, beam = slot_w(log), trusses(ctx), seat_beam(ctx)
+    seats = []
+    for t in towers(ctx, roof_band(all_trusses, beam), log):
+        truss = _truss_for(ctx, all_trusses, t)
+        w_h = spine_section(truss)
+        spring, z = spine_spring(ctx, t, truss, w_h[1], beam)
+        deck = z + w_h[1] / 2
+        edge = tower_edge(ctx, t, deck - w_h[1], deck + dims.skin_up(), slot)
+        start = spring if t.key == dims.SEAT_BEAM_TOWER else None
+        seat = geom.Seat(t.key, face_at(ctx, t, z), edge, truss.angle, deck, start)
+        seats.append((t, truss, w_h, seat, spring))
+    seats.sort(key=lambda s: geom.wrap(s[3].spine_angle))
+    shell_ = geom.Shell((ctx.root.x, ctx.root.y), [s[3] for s in seats], _params(ctx))
+    return Inputs([s[0] for s in seats], [s[1] for s in seats], beam, shell_, [s[2] for s in seats], slot,
+                  [s[4] for s in seats])
+
+
+def shell(ctx: Any, log: Optional[Log] = None) -> geom.Shell:
+    return inputs(ctx, log).shell
+
+
+# --------------------------------------------------------------------------------------------- published
+def _spine_spring(ins: Inputs, i: int) -> dict[str, Any]:
+    s, xy = ins.shell, ins.spine_springs[i]
+    w, h = ins.spine_section[i]
+    d = geom.unit2((s.root[0] - xy[0], s.root[1] - xy[1]))
+    return {K_TOWER: s.seats[i].key, K_ROLE: ROLE_SPINE, K_POINT: (xy[0], xy[1], s.seats[i].deck_z - h / 2), K_DIR: d,
+            K_SECTION: (w, h)}
+
+
+def _edge_spring(ins: Inputs, frame: Any) -> dict[str, Any]:
+    """An edge's spring: its end face's centre (seoul_roof_edges.EndFrame.face) less slot_w along its dir."""
+    f, d = frame.face, frame.dir
+    point = (f[0] - ins.slot_w * d[0], f[1] - ins.slot_w * d[1], f[2])
+    return {K_TOWER: frame.tower, K_ROLE: frame.role, K_POINT: point, K_DIR: (d[0], d[1]),
+            K_SECTION: (dims.EDGE_W, dims.EDGE_H)}
+
+
+def springs_of(ins: Inputs) -> list[dict[str, Any]]:
+    edges = _module(EDGES_MODULE)
+    if edges is None:
+        raise ImportError("seoul_roof: %s is missing; the edge springs are its beams' ends" % EDGES_MODULE)
+    frames = {(f.tower, f.role): f for f in edges.end_frames(ins.shell, dims)}
+    out = []
+    for i, seat in enumerate(ins.shell.seats):
+        out.append(_spine_spring(ins, i))
+        out += [_edge_spring(ins, frames[(seat.key, role)]) for role in (ROLE_EDGE_L, ROLE_EDGE_R)]
+    return out
+
+
+def roof_springs(ctx: Any) -> list[dict[str, Any]]:
+    return springs_of(inputs(ctx))
+
+
+def _index(ins: Inputs, tower: str) -> int:
+    for i, t in enumerate(ins.towers):
+        if t.key == tower:
+            return i
+    raise KeyError("seoul_roof: no tower %r (the keys are %s)" % (tower, [t.key for t in ins.towers]))
+
+
+def roof_edge(ctx: Any, tower: str) -> list[geom.Point3]:
+    ins = inputs(ctx)
+    i = _index(ins, tower)
+    z = ins.shell.seats[i].deck_z
+    return [(p[0], p[1], z) for p in ins.shell.tower_edge(i)]
+
+
+def spine_curves_of(ins: Inputs, n: int = SPINE_SAMPLES) -> list[dict[str, Any]]:
+    """Each spine's centre: S less half its depth, eased over dims.SPINE_EASE from its spring's height where the two
+    differ (SKY GATE's spring on beam 002 sits off S's line until the towers' recessed faces are here)."""
+    out = []
+    for i in range(len(ins.towers)):
+        w, h = ins.spine_section[i]
+        sp, z = ins.spine_springs[i], ins.shell.seats[i].deck_z - h / 2
+        line = ins.shell.spine(i, n)
+        off = z - (line[0][2] - h / 2)
+        pts = [(p[0], p[1], p[2] - h / 2 + off * max(0.0, 1.0 - math.dist(p[:2], line[0][:2]) / dims.SPINE_EASE))
+               for p in line]
+        out.append({K_TOWER: ins.shell.seats[i].key, K_SPRING: (sp[0], sp[1], z), K_POINTS: pts, K_SECTION: (w, h)})
+    return out
+
+
+def spine_curves(ctx: Any, n: int = SPINE_SAMPLES) -> list[dict[str, Any]]:
+    return spine_curves_of(inputs(ctx), n)
+
+
+def _deepest(spine_sections: Sequence[tuple[float, float]]) -> float:
+    return max([h for _, h in spine_sections] + [dims.EDGE_H + dims.EDGE_LIGHT_T, dims.TOWER_EDGE_H, dims.RIB_H])
+
+
+def depth_max(ins: Inputs) -> float:
+    """The deepest member under S (the roof's underside is S less this, at worst)."""
+    return _deepest(ins.spine_section)
+
+
+def dry_zone_of(ins: Inputs) -> dict[str, Any]:
+    s = ins.shell
+    outline = s.outline(dims.EDGE_SAMPLES)
+    pieces = geom.convex_pieces(s.root, outline)
+    under = min(s.height(*p) for p in outline) - depth_max(ins)
+    return {DZ_POLYGONS: [[{DZ_X: p[0], DZ_Y: p[1]} for p in piece] for piece in pieces],
+            DZ_ZMIN: dims.STREET_Z, DZ_ZMAX: under}
+
+
+def dry_zone(ctx: Any) -> dict[str, Any]:
+    return dry_zone_of(inputs(ctx))
+
+
+def roof_envelopes(ctx: Any) -> list[dict[str, Any]]:
+    """The roof's boxes; the shell's tiles split near the towers' outlines through the shell's height near them."""
+    ins = inputs(ctx)
+    z0 = min(s.deck_z for s in ins.shell.seats) - depth_max(ins)
+    z1 = dims.MOUTH_CROWN_Z + dims.skin_up()
+    keep = [poly for t in ins.towers for poly in band_outlines(t, z0, z1)]
+    return envs.envelopes(ins.shell, ins.spine_section, keep, ins.slot_w)
+
+
+# --------------------------------------------------------------------------------------------- the section
+def section(ctx: Any) -> dict[str, Any]:
+    w = ctx.rows()
+    ins = inputs(ctx, log=print)
+    curves = spine_curves_of(ins)
+    ranges: dict[str, list[int]] = {}
+    for name in MODULES:
+        mod = stadium.sibling(name)
+        if mod is not None:
+            first = w.count() + 1
+            mod.build(w, ins.shell, dims, curves)
+            ranges[name] = [first, w.count()]
+    if w.count() == 0:
+        return {}
+    tables = w.tables()
+    tables[LOWEST_KEY] = w.bounds()[BOUNDS_Z0]
+    tables[MODULE_ROWS] = ranges
+    return tables
+
+
+def checks(ctx: Any, tables: dict[str, Any]) -> list[tuple[bool, str]]:
+    fit = importlib.import_module(FIT_MODULE)
+    ins = inputs(ctx)
+    out = fit.checks(ctx, ctx.tables, ins, springs_of(ins), spine_curves_of(ins), depth_max(ins), rig_envelopes(ctx))
+    for name in MODULES:
+        mod = stadium.sibling(name, log=None)
+        if mod is not None:
+            out += mod.checks(ctx, tables, ins.shell, dims)
+    return out
+
+
+def client(ctx: Any, tables: dict[str, Any]) -> dict[str, Any]:
+    return {DRY_ZONE: dry_zone(ctx)}
