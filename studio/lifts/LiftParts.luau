@@ -60,6 +60,16 @@ export type CallPanel = {
 export type Finish = { [number]: Enum.Material | Color3, Transparency: number?, Reflectance: number? }
 -- a faceplate's own look: its plate's finish and its bezel's
 export type PanelLook = { plate: Finish, bezel: Finish }
+-- Moonlight's banks' floors and look (the passenger banks' and the service lift's: LiftGeometry.Served): Kit.Lifts'
+-- floors and every car's number, the lobbies' lift door height, the cab's height and the main floor
+LiftParts.MOONLIGHT = table.freeze({
+	floors = L.Floors,
+	numbers = L.Numbers,
+	doorH = Plan.LIFT_DOOR_H,
+	carH = L.CarH,
+	home = L.MAIN,
+}) :: LiftGeometry.Served
+
 -- the options Kit.box passes to Kit.finish that the lifts use
 type BoxOpts = { decor: boolean? }
 
@@ -393,10 +403,19 @@ local function rowText(
 	return t
 end
 
+-- served's floors as the display rows read them (LiftGui.FloorNames)
+local function namesOf(served: LiftGeometry.Served): { [string]: LiftGui.FloorNames }
+	local out: { [string]: LiftGui.FloorNames } = {}
+	for key, f in served.floors do
+		out[key] = { n = f.n, ko = f.ko, en = f.en, label = f.label }
+	end
+	return out
+end
+
 -- An LED floor display showing car carName on the wall plane at plan x = face, facing out (+1 or -1 along plan x), as
 -- wide as span (a door's { a0, a1 }) and Display.h tall from z0, showing floor until LiftClient fills it; its row
--- (LiftGui.displayRow) laid out for floors (the live floor keys), so every display of a build is the same. Returns the
--- screen.
+-- (LiftGui.displayRow) laid out for floors (its bank's live floor keys) of served (its bank's floors and car numbers:
+-- LiftGeometry.Served), so every display of a bank is the same. Returns the screen.
 local function display(
 	m: Instance,
 	prefix: string,
@@ -406,7 +425,8 @@ local function display(
 	z0: number,
 	carName: string,
 	floor: string,
-	floors: { string }
+	floors: { string },
+	served: LiftGeometry.Served
 ): BasePart
 	local dp = L.Display
 	local y, w, zc = (span[1] + span[2]) / 2, span[2] - span[1], z0 + dp.h / 2
@@ -434,12 +454,12 @@ local function display(
 	field.ZIndex = 0
 	-- the screen in its SurfaceGui's px, and its row
 	local W, H = (w - 2 * e) * dp.pps, (dp.h - 2 * e) * dp.pps
-	local widths = LiftGui.rowWidths(floors, L.Floors, L.Numbers, dp, function(text)
+	local widths = LiftGui.rowWidths(floors, namesOf(served), served.numbers, dp, function(text)
 		return LiftParts.measure(text, FACE)
 	end)
 	local row = LiftGui.displayRow(widths, W, H, dp.ruleW * dp.pps, UI, dp)
 	-- the car's section: its number, CarUnit after it
-	rowText(gui, PART.Car, row.car, W, H, FACE, L.Numbers[carName])
+	rowText(gui, PART.Car, row.car, W, H, FACE, served.numbers[carName])
 	rowText(gui, PART.CarUnit, row.carUnit, W, H, FACE, dp.CarUnit)
 	-- the rule between the car's section and the floor's
 	local rb = row.rule
@@ -458,17 +478,17 @@ local function display(
 		LiftGui.draw(arrow, LiftGui.triangle(row.arrow, dir, UI), UI.Led)
 	end
 	-- the floor's section: its figure, its unit after a numeral, its names, every text on the row's baseline
-	local figure, unit = LiftGui.floor(floor, dp.FloorUnit)
+	local f = served.floors[floor]
+	local figure, unit = LiftGui.floor(LiftGui.figureOf(floor, f.label), dp.FloorUnit)
 	rowText(gui, PART.Number, row.number, W, H, FACE, figure)
 	rowText(gui, PART.Unit, row.unit, W, H, FACE, unit)
-	local f = L.Floors[floor]
 	rowText(gui, PART.Name, row.name, W, H, FACE, LiftGui.names(f.ko, f.en))
 	return screen
 end
 
 -- The held strip round a door's opening span (a door's { a0, a1 }) on the wall plane at plan x = face, facing out (+1
--- or -1 along plan x), from the floor z to the door head, its centreline set back from the opening's edges by set, for
--- car carName (and at a landing, floor). Returns its members.
+-- or -1 along plan x), from the floor z to the door head (doorH over it), its centreline set back from the opening's
+-- edges by set, for car carName (and at a landing, floor). Returns its members.
 local function heldStrip(
 	m: Instance,
 	face: number,
@@ -476,11 +496,12 @@ local function heldStrip(
 	span: { number },
 	z: number,
 	set: number,
+	doorH: number,
 	carName: string,
 	floor: string?
 ): { BasePart }
 	local hs = L.HeldStrip
-	local x, zh = face + out * hs.t / 2, z + Plan.LIFT_DOOR_H + set
+	local x, zh = face + out * hs.t / 2, z + doorH + set
 	local members: { BasePart } = Kit.trimRun(m, PART.HeldStrip, {
 		{ x, span[1] - set, z },
 		{ x, span[1] - set, zh },
@@ -499,7 +520,8 @@ end
 
 -- The car's operating panel on its door wall's inner face (the plane u = plane across axis, facing out into the cab),
 -- centred at v = c along the wall and CarPanel.z over the floor z: a faceplate (look's plate and bezel, else the lifts'
--- black glass in brass) with a button per floor in floors (the bank's live floor keys, lowest first) in a grid of
+-- black glass in brass) with a button per floor in floors (the bank's live floor keys, lowest first), marked with its
+-- figure (served's: LiftGui.figureOf), in a grid of
 -- CarPanel.columns a Button.pitch apart, the highest floor first, filled row by row from the rider's left (a part row at
 -- the bottom, from the left), over the door row (open in the first column, close in the last). Returns the buttons:
 -- { floors = { [key] = button }, open, close } (each button { ring, marks }, as button() returns).
@@ -511,6 +533,7 @@ local function carPanel(
 	c: number,
 	z: number,
 	floors: { string },
+	served: LiftGeometry.Served,
 	look: PanelLook?
 ): CarButtons
 	local cp, pitch = L.CarPanel, L.Button.pitch
@@ -530,7 +553,8 @@ local function carPanel(
 	local byFloor: { [string]: Button } = {}
 	for k, key in floors do
 		local slot = #floors - k -- from 0, the highest floor first (floors is lowest first)
-		byFloor[key] = button(m, front, out, column(slot % cols), top - (slot // cols) * pitch, key, FACE, axis)
+		local mark = LiftGui.figureOf(key, served.floors[key].label)
+		byFloor[key] = button(m, front, out, column(slot % cols), top - (slot // cols) * pitch, mark, FACE, axis)
 	end
 	local zDoors = top - rows * pitch
 	return {
@@ -618,7 +642,8 @@ end
 
 -- Bank's call panel on floor (callPanel in the header; Kit.Lifts.CallPanel) on a landing wall's face (the plane u =
 -- face across axis, facing out into the hall), centred at v = y, its buttons at CallPanel.z over the floor z, a button
--- per way in ways (top to bottom, waysAt's). Returns { part (the faceplate), buttons = { [way] = button }, prompts =
+-- per way in ways (top to bottom, waysAt's), its LED sized for every car number of numbers (its bank's: the served
+-- numbers). Returns { part (the faceplate), buttons = { [way] = button }, prompts =
 -- { [way] = ProximityPrompt }, led (the LED window's screen) }.
 local function callPanel(
 	m: Instance,
@@ -629,7 +654,8 @@ local function callPanel(
 	z: number,
 	ways: { number },
 	bank: string,
-	floor: string
+	floor: string,
+	numbers: { [string]: string }
 ): CallPanel
 	local cp, led, b = L.CallPanel, L.CallPanel.led, L.Button
 	local zc = z + cp.z -- the buttons' centre
@@ -692,7 +718,7 @@ local function callPanel(
 	-- LiftClient moves the arrow and the number to as it shows a number
 	local W, H = ledW * led.pps, led.h * led.pps -- the window in its SurfaceGui's px
 	local widths: { [string]: number }, numberW = { [""] = 0 }, 0
-	for _, number in L.Numbers do
+	for _, number in numbers do
 		widths[number] = LiftParts.measure(number, LED_FACE)
 		numberW = math.max(numberW, widths[number])
 	end

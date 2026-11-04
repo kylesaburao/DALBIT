@@ -11,14 +11,20 @@
 -- The World's fields:
 --   config, cars, request, player, own       the published folders, the remote, the local player, the cleanup
 --   cfg(name), attr(o, name), kit(name)      Config's attribute, an instance's attribute, Kit.Display's entry by name
---   floors, number, label                    the live floor keys (lowest first), key -> counter number, number -> key
+--   floors, number                           every live floor key (Moonlight's lowest first, then each tower bank's,
+--                                            lowest first), key -> counter number
+--   groups                                   the floor keys of each bank group (Moonlight's, then each tower bank's),
+--                                            each lowest first: a ride's counter maps its numbers within its group
+--   figure(key)                              the figure a floor shows: a tower floor's label (Config's Fig_), else
+--                                            its key
 --   names(key) -> (ko, en)                   a floor's Korean and English names, empty for none
 --   listed(list, key)                        whether key is one of list's keys (LiftNames.Separator)
 --   carOf(part), standsAt(s, floor)          a tagged part's car state (its LiftCar); whether car state s stands (not
 --                                            riding) at floor
 --   doorFrac(s, t), shown(s, t)              how far car state s's doors are open at server time t; what its counter
 --                                            shows then (the floor label, and the floor whose names go with it: during
---                                            a ride the number runs from the start floor's to the destination's)
+--                                            a ride the number runs from the start floor's to the destination's, and
+--                                            below the street only the ride's stops show: LiftRead.counter)
 --   halls()                                  the Halls Configuration (the lit hall calls), or nil while none is published
 --   aboardName(), aboard(), riding()         the car the player's PlayerAttribute names, its state; that state while it
 --                                            rides and the character is alive with a root
@@ -63,7 +69,8 @@ export type World = {
 	kit: (string) -> any,
 	floors: { string },
 	number: { [string]: number },
-	label: { [number]: string },
+	groups: { { string } },
+	figure: (string) -> string,
 	names: (string?) -> (string, string),
 	listed: (string, string?) -> boolean,
 	carOf: (Instance) -> Instance?,
@@ -171,15 +178,20 @@ local function watchAll(w: World, hooks: { [PartSet]: { Hook } })
 	end
 end
 
--- the floors' tables from Config: the live keys (lowest first), key -> counter number, number -> the key shown for it
-local function floorsOf(cfg: (string) -> any): ({ string }, { [string]: number }, { [number]: string })
-	local floors = string.split(cfg(CONFIG.Floors), N.Separator)
-	local number: { [string]: number }, label: { [number]: string } = {}, {}
-	for _, key in floors do
-		number[key] = cfg(N.Prefix.Number .. key)
-		label[number[key]] = key
-	end
-	return floors, number, label
+-- the Config names LiftRead.floorTables reads
+local FLOOR_NAMES: LiftRead.FloorNames = table.freeze({
+	Floors = CONFIG.Floors,
+	Towers = CONFIG.Towers,
+	Ground = CONFIG.GroundN,
+	Number = N.Prefix.Number,
+	Tower = N.Prefix.Tower,
+	Separator = N.Separator,
+})
+
+-- the figure floor key shows: its Fig_ (a tower floor's label), else the key
+local function figureOf(cfg: (string) -> any, key: string): string
+	local figure = cfg(N.Prefix.Figure .. key)
+	return if figure ~= nil then figure else key
 end
 
 -- an instance's attribute (a car state's, ReplicatedStorage.DalbitLifts.Cars.<car>, or a tagged part's), as read
@@ -217,25 +229,24 @@ local function doorFrac(s: Instance, t: number): number
 	)
 end
 
--- what car state s's counter shows at time t, by the floors' numbers (number) and the keys shown for them (label)
+-- what car state s's counter shows at time t, by the floors' tables (LiftRead.counter: a ride's numbers within its
+-- destination's group, a below-street ride's own stops for the numbers no stop has) and the floors' figures (figure)
 local function shownOf(
-	number: { [string]: number },
-	label: { [number]: string },
+	tables: LiftRead.FloorTables,
+	figure: (string) -> string,
 	s: Instance,
 	t: number
 ): (string, string?)
 	if attr(s, ATTR.Riding) then
-		local a, b = attr(s, ATTR.RideFrom), attr(s, ATTR.RideTo)
-		local na, nb = number[a], number[b]
-		local t0, d = attr(s, ATTR.RideT0), attr(s, ATTR.RideDuration)
-		if na ~= nil and nb ~= nil and t0 ~= nil and d ~= nil and d > 0 then
-			local n = LiftRead.rideNumber(na, nb, t0, d, t)
-			local text = label[n]
-			return if text ~= nil then text else tostring(n), b
+		local b = attr(s, ATTR.RideTo)
+		local n, key =
+			LiftRead.counter(tables, attr(s, ATTR.RideFrom), b, attr(s, ATTR.RideT0), attr(s, ATTR.RideDuration), t)
+		if n ~= nil then
+			return if key ~= nil then figure(key) else tostring(n), b
 		end
 	end
 	local floor = attr(s, ATTR.Floor)
-	return if floor ~= nil then floor else NO_TEXT, floor
+	return if floor ~= nil then figure(floor) else NO_TEXT, floor
 end
 
 -- car state s while it rides and player's character is alive with a root, else nil
@@ -279,7 +290,13 @@ function LiftWorld.new(folder: Instance, player: Player, own: Own): World
 	local function kit(name: string): any
 		return display:GetAttribute(name)
 	end
-	local floors, number, label = floorsOf(cfg)
+	local tables = LiftRead.floorTables(cfg, FLOOR_NAMES)
+	if tables.street == nil then
+		warn("LiftWorld: Config has no " .. CONFIG.GroundN .. "; a below-street ride's counter shows its bare numbers")
+	end
+	local function figure(key: string): string
+		return figureOf(cfg, key)
+	end
 	local hallsName = cfg(CONFIG.HallsName) -- Lifts' Config publishes it (Kit.Lifts)
 	local function aboardName(): string?
 		return attr(player, cfg(CONFIG.PlayerAttribute))
@@ -306,9 +323,10 @@ function LiftWorld.new(folder: Instance, player: Player, own: Own): World
 		cfg = cfg,
 		attr = attr,
 		kit = kit,
-		floors = floors,
-		number = number,
-		label = label,
+		floors = tables.floors,
+		number = tables.number,
+		groups = tables.groups,
+		figure = figure,
 		names = function(key: string?): (string, string)
 			return namesOf(cfg, key)
 		end,
@@ -321,7 +339,7 @@ function LiftWorld.new(folder: Instance, player: Player, own: Own): World
 		standsAt = standsAt,
 		doorFrac = doorFrac,
 		shown = function(s: Instance, t: number): (string, string?)
-			return shownOf(number, label, s, t)
+			return shownOf(tables, figure, s, t)
 		end,
 		halls = function(): Instance?
 			return if hallsName ~= nil then folder:FindFirstChild(hallsName) else nil
