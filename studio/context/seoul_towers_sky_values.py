@@ -127,15 +127,16 @@ N = dict(floor="SkyFloorSlab", ceiling="SkyCeiling", inlay="SkyInlay", shoe="Gua
          shelf="BackBarShelf", canopy="BackBarCanopy", front="BarFront", kick="BarKick", edge="BarEdge",
          under="BarUnderGlow", rail_bar="FootRail", rail_post="FootRailPost", stool="Stool", table="LoungeTable",
          chair="LoungeChair", sofa="LoungeSofa", pod_wall="PodGlass", mullion="PodMullion",
-         fascia="PodFascia")
+         fascia="PodFascia", landing="PodLanding", door_head="PodDoorHead")
 KIND_ENVELOPE, KIND_POD, KIND_ROOM = "envelope", "pod", "room"
 # A design tower's floor (answers 82, 10, 84): NEEDLE's in its crown's clear-glass room (seoul_towers_crown.needle_room),
-# GUST's in its loft (clear band), SKY GATE's in the frame's pod (seoul_towers_crown.sky_gate_pod)
+# GUST's in its loft (clear band), SKY GATE's in the crown's glass pod on the opening's deck (seoul_towers_crown.
+# sky_gate_pod) with its lift lobby in the crown's body, through the far face's door (sky_gate_door)
 DESIGN_KIND = dict(Needle=KIND_ROOM, Gust=KIND_ENVELOPE, SkyGate=KIND_POD)
-DESIGN_BUILT = (KIND_ROOM, KIND_ENVELOPE)   # the design kinds built here; a design pod gets POD_NOTE instead
-POD_NOTE = ("NOTE %s: %s's design pod is not built: its lift hall stands in the crown's body behind the opening's "
-            "glazed far face, which has no door to the deck and pod, and the crown measures the core's offset with "
-            "seoul_towers_lift.lift_layout, which itself reads the offset")
+DESIGN_BUILT = (KIND_ROOM, KIND_ENVELOPE, KIND_POD)   # the design kinds built here
+SKIP_NOTE = "NOTE %s: %s's design %s floor is not built (its kind isn't in DESIGN_BUILT)"
+# a design pod's walls by name: each wall's inward normal (the wall on the pod's north side faces south, and so on)
+WALL_NORMALS = dict(north=(0.0, -1.0), south=(0.0, 1.0), east=(-1.0, 0.0), west=(1.0, 0.0))
 KEY_CLEAR, KEY_LIFTS, KEY_FLOORS, KEY_ANCHORS = ST.CLEAR_BANDS, LY.KEY_LIFTS, "SkyFloors", "BarAnchors"
 GROUP = TR.GROUP
 ROLE = dict(shell="sky_shell", glazing="sky_glazing", core="sky_core", guard="sky_guard", cove="sky_cove",

@@ -12,9 +12,15 @@ plan y) and the frame's pod box along plan x, past the posts both ways (pod_box)
 A design tower's (DESIGN_KIND, DESIGN_LEVEL_M): NEEDLE's floor is its crown's clear-glass room (answer 82;
 seoul_towers_crown.needle_room: the finished floor at its level, the floor inside the crown's glass by FLOOR_IN, an oak
 board under the crown's roof; the glass is the crown's, so no ClearBands row); GUST's is an envelope floor at the floor
-line nearest 850 m with its ClearBands row; SKY GATE's pod (answer 84) isn't built: its lift hall would stand in the
-crown's body behind the opening's glazed far face, and the core's offset (seoul_towers_crown.sky_gate_core_offset) is
-measured through seoul_towers_lift.lift_layout, which would read it back, so add() prints POD_NOTE instead.
+line nearest 850 m with its ClearBands row; SKY GATE's is the crown's glass pod on the opening's deck (answer 84;
+seoul_towers_crown.sky_gate_pod: its finished floor the pod's level, the room to its roof, no ClearBands row) with its
+lift lobby in the crown's body behind the opening's far face (the core moved by seoul_towers_lift.DESIGN_CORE_OFFSET
+so the hall keeps a lobby strip before the face): the lobby's floor (the body's section inside its glass, cut round the
+shafts), its ceiling, guards and cove; the landing through the far face's door (sky_gate_door: CLEAR_PRIMARY clear,
+DOOR_H tall) to the pod's slab, one level throughout; the pod's walls glazed between mullions with the door in the wall
+facing the far face (two jambs the door's width apart, a stainless head, glass over it), its guards open across the
+door. Its bar, lounge and benches stand off the pod's walls as the others' stand off the core's faces (the bar on the
+wall across from the door, the benches facing the frame's mouths), its telescopes on the end walls.
 The design floors are roomier (answer 79): a bar of DESIGN_STOOLS stools, SOFA_GROUPS lounge sofa groups and
 DESIGN_BENCHES benches, each as many as fit.
 
@@ -47,8 +53,8 @@ whoever switches them on later.
 
 API
     add(ctx, rows, towers) -> {"ClearBands": {key: [{z0, z1}]}, "Lifts": {key: {"SkyFloor": Lifts row}},
-        "SkyFloors": [...], "BarAnchors": {...}}: the floors of sky_towers(towers) (a design pod has no rows here and
-        POD_NOTE names it); every tower stays in each floor's view
+        "SkyFloors": [...], "BarAnchors": {...}}: the floors of sky_towers(towers); every tower stays in each floor's
+        view
         Lifts: the sky landings' rows in the lobby's Lifts layout (seoul_towers.section merges the nested dicts).
         SkyFloors: per tower {key, z, top, kind ("envelope" | "pod" | "room"), barFace, staffLane, stools, scopes, names
         [[ko, en], ...], benches, view (towers in view)}.
@@ -58,15 +64,16 @@ API
     design_level(ctx, tower) -> (z, j): a design tower's finished floor (NEEDLE's the crown room's level) and the floor
         line nearest it.
     sky_towers(towers, stem=None) -> [tower]: the towers built here (the archive towers and the design towers whose
-        kind is in DESIGN_BUILT); given stem, POD_NOTE for each design tower left out.
-    pod_box(ctx, z) -> dict: the pod's plan box {x0, y0, x1, y1, z0, z1} (outer faces: floor slab's bottom to the roof's
-        top) and its slot {y0, y1, xPost0, xPost1} (the posts' inner faces and their plan x span).
+        kind is in DESIGN_BUILT); given stem, SKIP_NOTE for each design tower left out.
+    pod_box(ctx, z) -> dict: the archive pod's plan box {x0, y0, x1, y1, z0, z1} (outer faces: floor slab's bottom to
+        the roof's top) and its slot {y0, y1, xPost0, xPost1} (the posts' inner faces and their plan x span).
+    gate_box(ctx, tower) -> (pod, door): the design pod's box and the far face's door (seoul_towers_sky_pod's).
     checks(ctx, tables) -> [(passed, message)]: seoul_towers_sky_checks.py's, given this module's namespace.
 
 Modules. This file is the facade, build_floor and add()'s wiring and checks; its parts are sibling modules, each name
 re-exported here (SKY.<name>), so checks() hands seoul_towers_sky_checks.py every name: seoul_towers_sky_values (the
 sources, house values, decisions and names), seoul_towers_sky_geom (plan geometry), seoul_towers_sky_pod (SKY GATE's
-pod), seoul_towers_sky_floor (levels, Floor), seoul_towers_sky_shell (slab, ceiling, guards, cove line),
+pods), seoul_towers_sky_floor (levels, Floor), seoul_towers_sky_shell (slab, ceiling, guards, cove line),
 seoul_towers_sky_bar (the bar and stools), seoul_towers_sky_lounge (the lounge, sofas, benches and their layout),
 seoul_towers_sky_view.py (the view and the observatory) and seoul_towers_sky_checks.py (the checks).
 
@@ -79,7 +86,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-MODULE = Path(__file__).stem   # this module's stem, for sky_towers' POD_NOTE
+MODULE = Path(__file__).stem   # this module's stem, for sky_towers' SKIP_NOTE
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "gates"))
 import seoul_rows as SR  # noqa: E402,F401  (re-exported: SKY.SR)
@@ -103,19 +110,19 @@ from seoul_towers_sky_values import (  # noqa: E402,F401
     KEY_LIFTS, KICK_D, KICK_H, KIND_ENVELOPE, KIND_POD, KIND_ROOM, _KIT, _kit_line, LEVEL_M, LIGHT_BACK_BAR, LIGHT_LED,
     LOBBY_TOP, LOUNGE_KEY, M_BAR, M_CORE, M_DECK, M_GLAZING, M_LOUNGE, M_SHELL, M_SKY, MIN_STOOLS, MULLION_D,
     MULLION_PITCH, MULLION_W, N, N_COUNTER_TOP, NAME_JOIN, P, PLACE_STEP, PLATE_PANEL, PLATE_SET, POD_GLASS_IN,
-    POD_LEN_SET, POD_NOTE, POST_FOOT_R, RECESS, ROD, ROLE, RP, S, SCOPE, SCOPE_GAP, SCOPE_SPOT, SEAT, SEAT_PITCH,
-    SEAT_T, SEAT_Z, SET, SG, SHELF_D, SHELF_STEP, SHELF_T, SHELVES, SHOE, SHOE_H, SKY_BUDGET, SLAB_T, SOFA_D, SOFA_GAP,
-    SOFA_GROUPS, SOFA_LEN, SOFA_SEATS, SOFA_TABLE, STAFF_W, STAND_Z, STOOL_HALF, STOOL_PITCH, STOREYS, SWIVEL_R,
-    SWIVEL_T, TABLE_H, TABLE_HALF, TABLET_INSET, TOL)
+    POD_LEN_SET, POST_FOOT_R, RECESS, ROD, ROLE, RP, S, SCOPE, SCOPE_GAP, SCOPE_SPOT, SEAT, SEAT_PITCH,
+    SEAT_T, SEAT_Z, SET, SG, SHELF_D, SHELF_STEP, SHELF_T, SHELVES, SHOE, SHOE_H, SKIP_NOTE, SKY_BUDGET, SLAB_T, SOFA_D,
+    SOFA_GAP, SOFA_GROUPS, SOFA_LEN, SOFA_SEATS, SOFA_TABLE, STAFF_W, STAND_Z, STOOL_HALF, STOOL_PITCH, STOREYS,
+    SWIVEL_R, SWIVEL_T, TABLE_H, TABLE_HALF, TABLET_INSET, TOL, WALL_NORMALS)
 from seoul_towers_sky_geom import (  # noqa: E402,F401
     _add, _angle_gap, _bearing, box_at, ccw, clip, _corner_extend, _cyl, _dot, facing, hull, inset, inside, _len, plate,
     poly_dist, _poly_gap, ray_hit, _rect_poly, _ring_member, _strip_poly, _sub, _unit, _yaw_facing)
 from seoul_towers_sky_pod import (  # noqa: E402,F401
-    pod_box, pod_glazing, _wall)
+    crown, gate_box, gate_glazing, pod_box, pod_glazing, _wall)
 from seoul_towers_sky_floor import (  # noqa: E402,F401
-    crown, design_level, Floor, is_design, level, sky_towers)
+    BAR_FACES, CORE_FACES, design_level, Floor, is_design, level, sky_towers)
 from seoul_towers_sky_shell import (  # noqa: E402,F401
-    _ceiling_z, cove_glass, floor_pieces, guards, _models, shell)
+    _ceiling_z, cove_glass, floor_pieces, guard_line, guards, lobby_glass, _models, shell)
 from seoul_towers_sky_bar import (  # noqa: E402,F401
     bar, bar_fit, bar_half, bar_need, choose_bar, counter_back, stool)
 from seoul_towers_sky_lounge import (  # noqa: E402,F401
@@ -132,7 +139,10 @@ def build_floor(ctx, rows, tower, towers, ids):
     shell(rows, fl, meta("shell", M_SHELL))
     guards(rows, fl, meta("guard", M_SHELL))
     LB.cove(rows, cove_glass(fl), meta("cove", M_SHELL), z_ceiling=_ceiling_z(fl))
-    if fl.kind == KIND_POD:
+    if fl.gate:
+        LB.cove(rows, lobby_glass(fl), meta("cove", M_SHELL), z_ceiling=_ceiling_z(fl))
+        gate_glazing(rows, fl, meta("pod", M_GLAZING))
+    elif fl.kind == KIND_POD:
         pod_glazing(rows, fl, meta("pod", M_GLAZING))
     _, row = LF.lift_lobby(rows, tower, fl.z, sky, ctx=ctx, ids=ids, floor_key=M_SKY, z_top=_ceiling_z(fl))
     LB.core_skin(rows, fl.lay, meta("core", M_CORE), z_floor=fl.z, z_ceiling=_ceiling_z(fl))
@@ -143,17 +153,17 @@ def build_floor(ctx, rows, tower, towers, ids):
         telescope(rows, fl, s, meta("scope", M_DECK))
         names.append(scope_plate(rows, fl, s, meta("plate", M_DECK)))
     layout = Layout(fl, scopes)
-    face, staff, stools = choose_bar(fl, scopes, DESIGN_STOOLS if fl.design else (MIN_STOOLS, BAR_STOOLS))
+    bar_faces, order_faces, bench_faces, bench_variants = fl.plan_faces()
+    face, staff, stools = choose_bar(fl, scopes, DESIGN_STOOLS if fl.design else (MIN_STOOLS, BAR_STOOLS), bar_faces)
     anchor, foot = bar(rows, fl, face, staff, stools, meta("bar", M_BAR), meta("stool", M_BAR))
     layout.add(foot, CLEAR_AISLE)
-    order_faces = sorted(("back", "north", "south", "hall"), key=lambda f: -fl.depth(f))
     gaps = (CLEAR_AISLE, FLOAT_GAP, CLEAR_AISLE)
     lounge_anchor = (sofas(rows, fl, layout, order_faces, meta) if fl.design
                      else chairs(rows, fl, layout, order_faces, gaps, meta))
     benches = 0
     most = DESIGN_BENCHES if fl.design else BENCHES
     for _ in range(most):
-        spot = place(layout, fl, order_faces, bench_foot, (False, True), gaps)
+        spot = place(layout, fl, bench_faces, bench_foot, bench_variants, gaps)
         if spot is None:
             print("NOTE seoul_towers_sky: %s has room for %d of %d benches" % (fl.key, benches, most))
             break

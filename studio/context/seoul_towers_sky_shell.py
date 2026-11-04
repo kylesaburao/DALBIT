@@ -2,9 +2,12 @@
 """The towers' sky floors' shell (brief 42, s4), as seoul_towers_sky.py's header describes.
 
     _models(rows, tower, ids) -> (sky, sub, meta): the SkyFloor model, its sub-models and a meta(role, model) maker
-    floor_pieces(fl), shell(rows, fl, kw): the slab round the shafts, the ceiling, the brass inlay ring
-    guards(rows, fl, kw): the guards on the floor's runs
-    cove_glass(fl), _ceiling_z(fl): the glass line the lobby's cove takes, the ceiling's underside
+    floor_pieces(fl), shell(rows, fl, kw): the slab round the shafts, the ceiling, the brass inlay ring; a design
+        pod's: the lobby's slab round the shafts, the landing (PodLanding) and the pod's slab, the lobby's ceiling
+    guards(rows, fl, kw): the guards on the floor's runs (a design pod's lobby's too); guard_line(rows, runs, closed,
+        z, kw): the Sky Garden's guard on runs
+    cove_glass(fl), lobby_glass(fl), _ceiling_z(fl): the glass line the cove takes (a design pod's lobby's), the
+        ceiling's underside
 The suite: python3 studio/context/tests/seoul_towers_sky_test.py
 """
 import sys
@@ -40,11 +43,19 @@ def _models(rows, tower, ids):
 
 
 def floor_pieces(fl):
-    """The floor's outline less the lift wall and the shafts (the core from its back to the lift wall's hall face)."""
-    L = fl.lay
-    x0, y0, x1, y1 = fl.rect(L["ub"], L["uf"], L["vb0"], L["vb1"])
+    """The floor's outline less the lift wall and the shafts (the core from its back to the lift wall's hall face); a
+    design pod's: its lobby's so, then the pod's box whole (the core stands in the lobby)."""
+    if fl.gate:
+        return _cut_core(fl, fl.lobby["floor"]) + [ccw(_rect_poly((fl.pod["x0"], fl.pod["y0"], fl.pod["x1"],
+                                                                   fl.pod["y1"])))]
     env = fl.glass if fl.kind != KIND_POD else ccw(_rect_poly((fl.pod["x0"], fl.pod["y0"], fl.pod["x1"],
                                                                   fl.pod["y1"])))
+    return _cut_core(fl, env)
+
+
+def _cut_core(fl, env):
+    L = fl.lay
+    x0, y0, x1, y1 = fl.rect(L["ub"], L["uf"], L["vb0"], L["vb1"])
     band = clip(clip(env, (0.0, 1.0), y0), (0.0, -1.0), -y1)
     pieces = [clip(env, (0.0, -1.0), -y0), clip(env, (0.0, 1.0), y1), clip(band, (-1.0, 0.0), -x0),
               clip(band, (1.0, 0.0), x1)]
@@ -57,6 +68,8 @@ def shell(rows, fl, kw):
     for piece in floor_pieces(fl):
         for part in plate(rows, piece, fl.z - SLAB_T, fl.z, finish=FIN_STONE, flags=S, **kw):
             rows.name(part, N["floor"])
+    if fl.gate:
+        _gate_shell(rows, fl, kw)
     if fl.kind == KIND_POD:
         b = fl.pod
         rows.name(rows.box((b["x0"] + b["x1"]) / 2, (b["y0"] + b["y1"]) / 2, fl.top - SLAB_T / 2, b["x1"] - b["x0"],
@@ -79,11 +92,28 @@ def shell(rows, fl, kw):
                          finish=FIN_BRASS, flags=D, **kw), N["inlay"])
 
 
+def _gate_shell(rows, fl, kw):
+    """A design pod's landing (the lobby's floor through the far face's door to the pod's slab, its top the floor's)
+    and its lobby's ceiling (concrete, an oak board under it, as the pod's roof)."""
+    for part in plate(rows, ccw(fl.door["landing"]), fl.z - SLAB_T, fl.z, finish=FIN_STONE, flags=S, **kw):
+        rows.name(part, N["landing"])
+    board = fl.top - SLAB_T - CEIL_BOARD
+    for z0, z1, finish in ((fl.top - SLAB_T, fl.top, FIN_CONCRETE), (board, fl.top - SLAB_T, FIN_OAK)):
+        for part in plate(rows, fl.lobby["ceiling"], z0, z1, finish=finish, flags=S, **kw):
+            rows.name(part, N["ceiling"])
+
+
 def guards(rows, fl, kw):
-    """The Sky Garden's guard on each run: stone shoe, glass on its centre line, brass top rail."""
-    runs = fl.guard_runs()
-    z = fl.z
-    closed = fl.kind != KIND_POD
+    """The Sky Garden's guard on each run: stone shoe, glass on its centre line, brass top rail (a design pod's lobby's
+    too)."""
+    guard_line(rows, fl.guard_runs(), fl.kind != KIND_POD, fl.z, kw)
+    if fl.gate:
+        guard_line(rows, fl.lobby_runs(), False, fl.z, kw)
+
+
+def guard_line(rows, runs, closed, z, kw):
+    """The guard on runs at floor z: closed, a ring mitred at every corner; else mitred only where a run meets the
+    next."""
     n = len(runs)
     for k, (a, b) in enumerate(runs):
         prev, nxt = runs[k - 1][0], runs[(k + 1) % n][1]
@@ -101,6 +131,12 @@ def cove_glass(fl):
     faces."""
     wall = fl.ceiling_poly if fl.kind != KIND_POD else ccw(inset(fl.glass, GLASS_T / 2 + MULLION_D / 2))
     return ccw(inset(wall, -GLASS_T / 2))
+
+
+def lobby_glass(fl):
+    """The glass line a design pod's lobby's cove takes: its ceiling's outline (the coplanar set inside the body's
+    glass) less half the glass."""
+    return ccw(inset(fl.lobby["ceiling"], -GLASS_T / 2))
 
 
 def _ceiling_z(fl):

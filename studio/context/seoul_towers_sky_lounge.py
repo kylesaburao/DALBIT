@@ -29,11 +29,7 @@ class Layout:
     def __init__(self, fl, scopes):
         self.fl = fl
         self.keep = []                     # (poly, gap to keep from it)
-        L = fl.lay
-        hall_v = CLEAR_PRIMARY / 2
-        u_end = L["um"] + fl.depth("hall")
-        self.route = ccw(_rect_poly(fl.rect(L["uf"], u_end, (L["v0"] + L["v1"]) / 2 - hall_v,
-                                            (L["v0"] + L["v1"]) / 2 + hall_v)))
+        self.route = fl.route if fl.gate else _hall_route(fl)   # the way in: out of the hall's mouth, or the pod's door
         for s in scopes:
             reach = _add(s["at"], s["inward"], SCOPE_SPOT)
             far = PLATE_SET + PLATE_PANEL["w"] / 2
@@ -53,6 +49,14 @@ class Layout:
 
     def add(self, poly, gap):
         self.keep.append((ccw(poly), gap))
+
+
+def _hall_route(fl):
+    """The primary route out of the lift hall's mouth across the floor to the deck's edge."""
+    L = fl.lay
+    hall_v = CLEAR_PRIMARY / 2
+    u_end = L["um"] + fl.depth("hall")
+    return ccw(_rect_poly(fl.rect(L["uf"], u_end, (L["v0"] + L["v1"]) / 2 - hall_v, (L["v0"] + L["v1"]) / 2 + hall_v)))
 
 
 # ---------------------------------------------------------------------------------------------------- lounge, benches
