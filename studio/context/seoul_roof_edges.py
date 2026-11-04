@@ -51,6 +51,8 @@ API (seoul_roof's module contract)
       lights     per mouth the line lights' count and spacing along the beam, the uplights' count per beam, tower
                  edge and spine; no tag on any part (steady architecture light)
       towers     every corner of every part at least slot_w outside each tower's outline at its height
+      under ribs every uplight housing's top at least dims.RIB_H and COPLANAR_SET under S over it (clear of the
+                 ribs' ends on the members' faces)
       overlaps   no coplanar face overlap and no interpenetration (seoul_stadium_checks.coplanar / solids) between
                  this module's parts or with any other part of the section
       spines     each tower edge's gap either side of its spine's line covers the spine's half-width (seoul_roof's
@@ -529,7 +531,8 @@ def _tower(shell: geom.Shell, i: int, mouths: Sequence[Mouth], dims: Any, gap: f
 def _spine_lights(i: int, curve: dict[str, Any], dims: Any) -> SpineLights:
     """Uplights along a spine (answer 126): at (q + 1/2) L / n along its centre curve, n = L / UPLIGHT_PITCH rounded,
     a housing each side, its inner face on the spine's oak side (the vertical plane half the spine's width off its
-    line), UPLIGHT_LIFT over the spine's underside, along the curve's chord there."""
+    line), UPLIGHT_LIFT over the spine's underside, along the curve's chord there; its top stays under the ribs' ends
+    on the spine's sides (dims.RIB_H and COPLANAR_SET under the spine's top)."""
     pts = [tuple(p) for p in curve[K_POINTS]]
     sw, sh = curve[K_SECTION]
     run = [0.0]
@@ -543,6 +546,9 @@ def _spine_lights(i: int, curve: dict[str, Any], dims: Any) -> SpineLights:
         u = _unit(_sub(pts[j + 1], pts[j]))
         c = _add(pts[j], _mul(u, target - run[j]))
         across = _flat(_left(geom.unit2((u[0], u[1]))))
+        if -sh / 2 + UPLIGHT_LIFT + UPLIGHT_H > sh / 2 - dims.RIB_H - COPLANAR_SET:
+            raise ValueError("seoul_roof_edges: %s's spine (%.2f deep) is too shallow for its uplights under the ribs"
+                             % (curve[K_TOWER], sh))
         low = _add(c, _mul(_up_of(u), -sh / 2 + UPLIGHT_LIFT + UPLIGHT_H / 2))
         for side in SPINE_SIDES:
             h = _add(low, _mul(across, side * (sw / 2 + UPLIGHT_D / 2)))
@@ -830,6 +836,18 @@ def _tower_checks(parts: Sequence[Any], rec: Record, ins: Any) -> Check:
             "%.1f); slot %g)" % (worst[0], worst[1], worst[2][0], worst[2][1], worst[2][2], ins.slot_w))
 
 
+def _under_ribs(parts: Sequence[Any], rec: Record, shell: geom.Shell, dims: Any) -> Check:
+    """Every uplight housing's top at least dims.RIB_H and COPLANAR_SET under S over each of its corners."""
+    worst = (-math.inf, "")
+    for name, comps in rec.parts.items():
+        for i in comps.get(C_UPLIGHT, []):
+            for c in rows.corners(parts[i - 1]):
+                over = c[2] - shell.height(c[0], c[1]) + dims.RIB_H + COPLANAR_SET
+                worst = max(worst, (over, "%s part %d" % (name, i)))
+    return (worst[0] <= FIT_TOL, "roof edges: the uplight housings stay under the ribs' ends, at most %.3f over S less "
+            "RIB_H and COPLANAR_SET (%s)" % (worst[0], worst[1]))
+
+
 def _overlap_checks(all_parts: Sequence[Any], n_mine: int) -> list[Check]:
     """all_parts holds this module's parts first (1 to n_mine), then the section's others."""
     co = [o for o in schecks.coplanar(all_parts, rows.corners)["offenders"] if o[0] <= n_mine]
@@ -889,6 +907,7 @@ def checks(ctx: Any, tables: Any, shell: Any, dims: Any) -> list[Check]:
     out += _end_checks(p, roof.springs_of(ins), ins.slot_w, dims)
     out += _light_checks(sdec, rec, p, dims)
     out.append(_tower_checks(parts, rec, ins))
+    out.append(_under_ribs(parts, rec, shell, dims))
     out += _overlap_checks(list(parts) + others, len(parts))
     out.append(_spine_check(ins, p))
     return out

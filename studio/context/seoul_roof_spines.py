@@ -43,9 +43,9 @@ API
     build_curves(w, shell, dims, curves) -> Built: writes them and returns the layouts and the rows by piece.
     checks(ctx, tables, shell, dims) -> [(passed, message)]: on the Roof tables' spine rows, or while they hold none on
         a build from seoul_roof.spine_curves(ctx): the centre on the records within Kit.Detail.JOINT_TOL, the end
-        plates on the springs, the members flush at every panel point and on the hub, no coplanar overlap or
-        interpenetration among the spines' parts or against the roof's other parts, every model within the core's
-        CHUNK, and the clearance over the rig's rings, its members and the show's fixtures.
+        plates on the springs, the members flush at every panel point and on the hub, the hub inside dims.HUB_CLEAR,
+        no coplanar overlap or interpenetration among the spines' parts or against the roof's other parts, every model
+        within the core's CHUNK, and the clearance over the rig's rings, its members and the show's fixtures.
     hang_point(curve, s) -> (x, y, z); layout(curve, root, clad) -> Spine: the pure layout (centre line and bays);
     bay_pieces(sp, bay), piece_solids(sp, piece): a bay's plumb-cut pieces and their boxes and wedges.
 """
@@ -767,6 +767,13 @@ def _hub_checks(spines: list[Spine], rs: Rowset, by: dict[tuple[str, int, str], 
     return out
 
 
+def _hub_clear_check(dims: Any) -> Check:
+    """The crown hub (its hexagon's corners and its boss) inside dims.HUB_CLEAR, the ribs' clearance round the root."""
+    reach = max(HUB_R / math.cos(math.pi / HUB_FACES), HUB_BOSS_D / 2)
+    return (reach <= dims.HUB_CLEAR, "roof spines: the crown hub reaches %.3f studs from the root, inside the ribs' "
+            "clearance dims.HUB_CLEAR %g" % (reach, dims.HUB_CLEAR))
+
+
 def _overlap_checks(rs: Rowset) -> list[Check]:
     mine = set(rs.mine)
     pick = list(rs.mine) + [i for i in range(len(rs.parts)) if i not in mine]
@@ -865,5 +872,6 @@ def checks(ctx: Any, tables: dict[str, Any], shell: Any, dims: Any) -> list[Chec
     spines = layouts(shell, dims, curves)
     by = _by_key(rs)
     return (note + _centre_checks(curves, spines, rs, by) + _end_checks(spines, rs, by)
-            + _flush_checks(spines, rs, by) + _hub_checks(spines, rs, by) + _chunk_checks(rs) + _overlap_checks(rs)
+            + _flush_checks(spines, rs, by) + _hub_checks(spines, rs, by) + [_hub_clear_check(dims)]
+            + _chunk_checks(rs) + _overlap_checks(rs)
             + _clear_checks(ctx, rs, dims, shell))

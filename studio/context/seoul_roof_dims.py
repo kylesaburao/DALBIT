@@ -51,6 +51,8 @@ NODE_W, NODE_T = 2.6, 0.5         # the bronze node plate: square side, thicknes
 NODE_BOLTS = 4                    # brass bolt caps per node
 BOLT_CAP_D, BOLT_CAP_H = 0.4, 0.2
 TENON_PROUD = 0.6                 # a rib's through-tenon end stands this far past the member it passes
+HUB_CLEAR = 6.0                   # every rib end stays this far (plan) off the root, outside the spines' crown
+                                  # hub (seoul_roof_spines checks its hub fits inside it)
 
 # --- the skin (answers 122, 128, 138) --------------------------------------------------------------------------------
 DECK_T = 0.4              # the boards on the ribs
