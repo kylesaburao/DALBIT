@@ -50,7 +50,8 @@ API
       spine(i, n) -> n + 1 points on S from tower i's spine start (its edge, or its seat's spine_start) to the root
       spring_points(i) -> {"spine", "right", "left"}: on the face, plan (x, y)
       mouth_dir(i, side) -> the unit plan direction the mouth leaves tower i's edge by on that side
-    slot_edge(root, outlines, a_right, a_left, slot, step, sag) -> the tower edge chain; chord_clear(outlines, a, b)
+    slot_edge(root, outlines, a_right, a_left, slot, step, sag, keep_off=()) -> the tower edge chain (keep_off
+      [(polygon, gap)]: each polygon the chain also stays gap outside); chord_clear(outlines, a, b)
     near_chain, nearest_chain, along_chain, ray_point, nearest_hit, polygon_distance, polygon_area, convex_ccw,
     rect_corners, prism_distance
     pencils(shell, d_alpha) -> [Line]; ribs(shell) and courses(shell, div); crossings(lines) -> [Node]
@@ -246,11 +247,51 @@ def _outside(outlines: Sequence[Sequence[Point2]], p: Point2) -> float:
     return min(polygon_distance(poly, p) for poly in outlines)
 
 
-def _slot_point(root: Point2, outlines: Sequence[Sequence[Point2]], a: float, slot: float) -> Point2:
-    """The point on the ray from root at bearing a slot from the nearest of the outlines (bisection between root and
-    the nearest crossing)."""
+KeepOff = Sequence[tuple[Sequence[Point2], float]]   # (polygon, gap): a tower edge stays gap outside each polygon
+
+
+def _capsule_entry(root: Point2, d: Point2, a: Point2, b: Point2, gap: float) -> float:
+    """How far along the ray from root (unit direction d) it first comes within gap of the segment ab (inf when it
+    never does): the nearer of its crossings of the circles round a and b and of the two sides gap off the segment."""
+    if _point_segment(root, a, b) <= gap:
+        return 0.0
+    best = math.inf
+    for c in (a, b):
+        w = _sub(c, root)
+        along = w[0] * d[0] + w[1] * d[1]
+        disc = along * along - (w[0] * w[0] + w[1] * w[1] - gap * gap)
+        if disc >= 0.0 and along - math.sqrt(disc) >= 0.0:
+            best = min(best, along - math.sqrt(disc))
+    e = _sub(b, a)
+    ln = math.hypot(e[0], e[1])
+    if ln < EPS:
+        return best
+    n = (-e[1] / ln, e[0] / ln)
+    dn = d[0] * n[0] + d[1] * n[1]
+    if abs(dn) < EPS:
+        return best
+    for side in (-gap, gap):
+        t = ((a[0] + side * n[0] - root[0]) * n[0] + (a[1] + side * n[1] - root[1]) * n[1]) / dn
+        q = (root[0] + t * d[0], root[1] + t * d[1])
+        u = ((q[0] - a[0]) * e[0] + (q[1] - a[1]) * e[1]) / (ln * ln)
+        if t >= 0.0 and 0.0 <= u <= 1.0:
+            best = min(best, t)
+    return best
+
+
+def _keep_off_entry(root: Point2, d: Point2, keep_off: KeepOff) -> float:
+    """How far along the ray from root (unit direction d) it first comes within a keep_off polygon's gap of it."""
+    return min([math.inf] + [_capsule_entry(root, d, poly[k], poly[(k + 1) % len(poly)], gap)
+                             for poly, gap in keep_off for k in range(len(poly))])
+
+
+def _slot_point(root: Point2, outlines: Sequence[Sequence[Point2]], a: float, slot: float,
+                keep_off: KeepOff = ()) -> Point2:
+    """The point on the ray from root at bearing a slot from the nearest of the outlines, short of where the ray first
+    comes within a keep_off polygon's gap of it (bisection between root and the nearer of the outlines' nearest
+    crossing and that entry)."""
     d = (math.cos(a), math.sin(a))
-    lo, hi = 0.0, min(nearest_hit(root, poly, a) for poly in outlines)
+    lo, hi = 0.0, min([nearest_hit(root, poly, a) for poly in outlines] + [_keep_off_entry(root, d, keep_off)])
     for _ in range(SLOT_ITERATIONS):
         mid = (lo + hi) / 2
         if _outside(outlines, (root[0] + mid * d[0], root[1] + mid * d[1])) > slot:
@@ -275,25 +316,37 @@ def chord_clear(outlines: Sequence[Sequence[Point2]], a: Point2, b: Point2) -> f
     return min([out] + [_point_segment(v, a, b) for poly in outlines for v in poly])
 
 
+def _dips(outlines: Sequence[Sequence[Point2]], keep_off: KeepOff, a: Point2, b: Point2, slot: float,
+          sag: float) -> bool:
+    """Whether the chord ab comes closer than slot less sag to the outlines, or than a keep_off polygon's gap less sag
+    to it."""
+    if chord_clear(outlines, a, b) < slot - sag:
+        return True
+    return any(chord_clear([poly], a, b) < gap - sag for poly, gap in keep_off)
+
+
 def slot_edge(root: Point2, outlines: Sequence[Sequence[Point2]], a_right: float, a_left: float, slot: float,
-              step: float, sag: float) -> list[Point2]:
+              step: float, sag: float, keep_off: KeepOff = ()) -> list[Point2]:
     """The roof's edge along a tower: on each ray from root between a_right and a_left (the ends, a ray every step and
-    one through each vertex of each outline's near chain), the point slot from the nearest of the outlines, CCW about
-    root; then, pass by pass (at most SLOT_REFINE), a ray halfway between the two ends of every chord that comes
-    closer than slot less sag to the outlines (chord_clear), until none does."""
+    one through each vertex of each outline's near chain and of each keep_off polygon inside the span), the point slot
+    from the nearest of the outlines and each keep_off polygon's gap outside it, CCW about root; then, pass by pass (at
+    most SLOT_REFINE), a ray halfway between the two ends of every chord that comes closer than slot less sag to the
+    outlines or than a keep_off polygon's gap less sag to it (chord_clear), until none does."""
     span = ccw_from(a_right, a_left)
     offs = {0.0, span} | {span * j / math.ceil(span / step) for j in range(1, math.ceil(span / step))}
     for poly in outlines:
         for v in near_chain(root, poly, a_right, a_left)[1:-1]:
             offs.add(ccw_from(a_right, math.atan2(v[1] - root[1], v[0] - root[0])))
-    pts = {off: _slot_point(root, outlines, a_right + off, slot) for off in offs}
+    for poly, _ in keep_off:
+        offs |= {o for o in (ccw_from(a_right, math.atan2(v[1] - root[1], v[0] - root[0])) for v in poly) if o < span}
+    pts = {off: _slot_point(root, outlines, a_right + off, slot, keep_off) for off in offs}
     for _ in range(SLOT_REFINE):
         order = sorted(pts)
         dips = [(o0 + o1) / 2 for o0, o1 in zip(order, order[1:])
-                if math.dist(pts[o0], pts[o1]) > NEAR_TOL and chord_clear(outlines, pts[o0], pts[o1]) < slot - sag]
+                if math.dist(pts[o0], pts[o1]) > NEAR_TOL and _dips(outlines, keep_off, pts[o0], pts[o1], slot, sag)]
         if len(dips) == 0:
             break
-        pts.update({off: _slot_point(root, outlines, a_right + off, slot) for off in dips})
+        pts.update({off: _slot_point(root, outlines, a_right + off, slot, keep_off) for off in dips})
     else:
         raise ValueError("seoul_roof_geom: the tower edge still dips under its slot after %d passes" % SLOT_REFINE)
     out: list[Point2] = []
