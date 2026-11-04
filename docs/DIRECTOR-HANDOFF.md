@@ -143,6 +143,8 @@ None set. Ask the user.
   levels, `studio/context/seoul_below*.py`, s5's area), each door's sign plate has a second copy standing in front of the
   correct one. Likely two writers of the same plate (the room's ROOM_SIGNS plate and the corridor's wayfinding or
   opening `sign`), not yet investigated. Seen by the user in TestPlace5's build of seoul-train-below d9a21768.
+  Then (the user): "Get a sonnet subagent to try and fix it. If it fixes it in time, it joins the current delivery."
+  b2's Sonnet implementer fixes it; b5 folds it only if it's green before the train's final run.
 
 - **Bug logged 2026-11-02 (the user), unassigned (brief 40's held items are b1's area):** held items such as the
   soju bottle float away from the user's own avatar's hand (screenshot: the bottle hangs in the air off the hand).
