@@ -6544,7 +6544,10 @@ Floor          Floor01..06 (60-degree sectors): the slab, top 0 and underside
                (r 74.81), where the tower's lobby floor runs on at 0, and
                it stops at each tower lobby's floor outline (s4's
                design_lobby, answer 113 item 4), so the lobby's floor is the
-               only floor inside it.
+               only floor inside it. A fill's strip lower than
+               Kit.Detail.COPLANAR_SET (where an outline runs nearly along
+               it) is left open, a crack flush to the eye, and counted in
+               the floor's area check.
 Drum           Drum01..06 (answers 15, 57): the glazing line at r 74.6, a bay
                every 3 degrees, 0 to 8.0; 480 pale Stainless fins (four a
                bay, r 74.81 to 75.6) from the lit foot band (a Glow strip
@@ -6643,9 +6646,10 @@ Interfaces     Stadium.interfaces (plan studs): washR, washZ0, washZ1 (s3's
                seoul_stadium.py printing PROVISIONAL lines. Each tower's
                lobby floor outline is s4's
                seoul_towers_lobby_design_plan.design_lobby(ctx, name) per
-               tower name, used when present (the slab is cut under it),
-               else the seam alone stops the slab, printing a PROVISIONAL
-               line.
+               tower name, used when present (the slab is cut under it);
+               while that module is not here the seam alone stops the slab,
+               printing a PROVISIONAL line, and the module here without
+               design_lobby raises.
 Checks         seoul_plan.py prints: every s2 archive id built or omitted, the
                part budgets, no coplanar overlap, no interpenetration, the
                lanes round the well heads, the deck's openings inside r 7.0;
@@ -6658,7 +6662,7 @@ Checks         seoul_plan.py prints: every s2 archive id built or omitted, the
                (base and foot ring) or its crescent (s4's lobby between the
                seam and its face), and no slab row at the lobby floor's z
                overlapping its outline by more than Kit.Detail.COPLANAR_TOL
-               squared (one PROVISIONAL line without s4's design_lobby); a
+               squared (no result while s4's lobby module is not here); a
                walkability line per stair or lift head
                (the concourse wells, the arrival well, the deck's lift and
                spiral stair; one head where the two touch) with its least

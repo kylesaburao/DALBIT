@@ -3,7 +3,10 @@
 region, across its edges, overlapping, inside the inner polygon and outside it all), that no two pieces overlap and
 every piece stays in its region, the validation errors, oblique pieces for leaning spans, vertical sides,
 ring_trapezoids and chord rings, and triangulate (a convex, a notched and a clockwise polygon with straight runs:
-the triangles CCW, their areas summing to the polygon's, none overlapping; a polygon that crosses itself refused).
+the triangles CCW, their areas summing to the polygon's, none overlapping; a polygon that crosses itself refused),
+strip_fill_parts (a hole whose lower edge rises THIN_RISE across the region: that strip dropped, the kept and dropped
+trapezoids' areas the region's less the hole's, every kept strip at least min_height high; with no min_height it is
+strip_fill), trapezoid_polygon and bbox / bbox_meet.
 Run from the repo root: python3 studio/context/tests/seoul_stadium_geom_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -27,6 +30,8 @@ STADIUM_SIDES = 120
 THIN_SIDES = 48
 THIN_OUTER_R = 30.0
 THIN_INNER_R = 29.0  # close enough to the outer radius that annulus spans lean past their width
+THIN_RISE = 0.005    # a hole edge's rise across the square: lower than MIN_STRIP
+MIN_STRIP = 0.02     # the strip_fill_parts test's min_height
 
 failures: list[str] = []
 
@@ -267,8 +272,28 @@ def test_chord_ring() -> None:
         check(abs(chord[0] * math.sin(axis) - chord[1] * math.cos(axis)) < POINT_EPS, "chord box: yaw along chord")
 
 
+def test_strip_fill_parts() -> None:
+    square = geom.rect(0, 0, 20, 20, 0)
+    hole = [(-6.0, 2.0), (6.0, 2.0 + THIN_RISE), (6.0, 8.0), (-6.0, 8.0)]
+    fill = geom.strip_fill_parts(square, None, [hole], MIN_STRIP)
+    total = sum(trap_area(t) for t in fill.kept + fill.dropped)
+    check(close(total, geom.polygon_area(square) - geom.polygon_area(hole)), "strip_fill_parts: kept and dropped "
+          "cover the square less the hole")
+    check(len(fill.dropped) > 0 and all(t[1] - t[0] < MIN_STRIP for t in fill.dropped)
+          and all(t[1] - t[0] >= MIN_STRIP for t in fill.kept), "strip_fill_parts: the strip under the hole's rising "
+          "edge dropped, every kept strip at least min_height high")
+    check(geom.strip_fill_parts(square, None, [hole]).kept == geom.strip_fill(square, None, [hole]),
+          "strip_fill_parts: without min_height, strip_fill")
+    t = fill.dropped[0]
+    check(close(geom.polygon_area(geom.trapezoid_polygon(t)), trap_area(t))
+          and geom._signed_area(geom.trapezoid_polygon(t)) > 0, "trapezoid_polygon: CCW, the trapezoid's area")
+    check(geom.bbox(hole) == (-6.0, 2.0, 6.0, 8.0) and geom.bbox_meet(geom.bbox(hole), geom.bbox(square))
+          and not geom.bbox_meet(geom.bbox(hole), (7.0, 0.0, 9.0, 1.0)), "bbox and bbox_meet")
+
+
 def main() -> None:
     test_stadium_annulus()
+    test_strip_fill_parts()
     test_errors()
     test_disc_and_thin_ring()
     test_vertical_sides_and_triangles()

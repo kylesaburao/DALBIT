@@ -3,7 +3,10 @@ the audience floor's pattern (answer 58), the drainage channel, the concourse fl
 arrival runner, the heads of the stair wells (guards, nosings, signs) and the risers' edge trims. No lights.
 
 What it owns
-- The slab, dims.SLAB_BOTTOM to dims.SLAB_TOP, flags "s", an exact tiling with every opening cut:
+- The slab, dims.SLAB_BOTTOM to dims.SLAB_TOP, flags "s", a tiling with every opening cut, exact but for the strips
+  of a fill lower than STRIP_MIN (Kit.Detail.COPLANAR_SET, where a lobby outline's edge runs nearly along a fill's
+  strips): their parts would be thinner than the coplanar check's tolerance, so each is left open, a crack flush to
+  the eye, and its area counted (FloorRecord.dropped, the area check's "left open"):
   - the audience floor (site.grade_slab.001), BlackStone, from the pit's edge (a dims.STAGE_FACETS-gon at
     dims.PIT_EDGE_R) to dims.AUDIENCE_R (the dims.RING_FACETS-gon), strip-filled per model sector with the pit and the
     openings as holes;
@@ -117,6 +120,8 @@ BAND_LAYER = 2            # the bands lie two steps proud (and deep), over the j
 LINE_LAYER = 1            # joints, brass lines, nosings and trims: one step proud and deep
 INLAY_RISE = max(BAND_LAYER, LINE_LAYER) * STEP + sc.COPLANAR_TOL   # studs: a part whose top is at most this over
                                                                     # the slab lies flush in it, walked over
+STRIP_MIN = sc.kit_detail("COPLANAR_SET")   # a fill's strip lower than this is left open: its parts would lie within
+                                            # the coplanar tolerance of their neighbours' faces
 
 # --- finishes (Kit.Palette, frozen) --------------------------------------------------------------------------------
 F_FIELD = rows.FINISH_PALETTE + "BlackStone"
@@ -175,6 +180,7 @@ class FloorRecord(NamedTuple):
     wells: int                   # well heads built
     slab_sources: set[str]       # the source ids the slab's rows carry
     lanes: list[Polygon]         # the walking lanes round the well heads (no part above the inlays in them)
+    dropped: list[Polygon]       # the fills' strips lower than STRIP_MIN, left open (plan studs)
 
 
 class HeadSpec(NamedTuple):
@@ -261,6 +267,7 @@ class _Out:
         self.signs = 0
         self.sources: dict[int, str] = {}
         self.slab_sources: set[str] = set()
+        self.dropped: list[Polygon] = []
 
     def meta(self, source: str, role: str, placement: str) -> int:
         index = self.w.meta(source, GROUP, role, placement)
@@ -324,8 +331,10 @@ def _fill(out: _Out, region: Sequence[Point], holes: Sequence[Sequence[Point]], 
         return [_turn(_sub(q, origin), -yaw) for q in poly]
 
     touching = [local(h) for h in holes if _overlap(region, h) > geom.AREA_EPS]
-    pieces = [pc for t in geom.strip_fill(local(region), None, touching) for pc in geom.trapezoid_pieces(t)]
+    fill = geom.strip_fill_parts(local(region), None, touching, STRIP_MIN)
+    pieces = [pc for t in fill.kept for pc in geom.trapezoid_pieces(t)]
     _emit(out, pieces, origin, yaw, _slab_z(out.ctx), style, tiling=True)
+    out.dropped += [[_add(origin, _turn(q, yaw)) for q in geom.trapezoid_polygon(t)] for t in fill.dropped]
 
 
 def _slab_z(ctx: Any) -> tuple[float, float]:
@@ -355,9 +364,9 @@ def _cut(a: Point, b: Point, width: float, keepouts: Sequence[Sequence[Point]]) 
     u = _unit(_sub(b, a))
     strip = geom.rect((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, length, width, _heading(u))
     runs = [(0.0, length)]
-    box = _bbox(strip)
+    box = geom.bbox(strip)
     for k in keepouts:
-        if not _bbox_meet(box, _bbox(k)):
+        if not geom.bbox_meet(box, geom.bbox(k)):
             continue
         clip = geom.clip_convex(k, strip)
         if len(clip) < geom.MIN_POLYGON_SIDES or geom.polygon_area(clip) <= geom.AREA_EPS:
@@ -366,14 +375,6 @@ def _cut(a: Point, b: Point, width: float, keepouts: Sequence[Sequence[Point]]) 
         lo, hi = min(ts), max(ts)
         runs = [r for s, e in runs for r in ((s, min(e, lo)), (max(s, hi), e)) if r[1] - r[0] > STEP]
     return [(_add(a, u, s), _add(a, u, e)) for s, e in runs]
-
-
-def _bbox(poly: Sequence[Point]) -> tuple[float, float, float, float]:
-    return (min(p[0] for p in poly), min(p[1] for p in poly), max(p[0] for p in poly), max(p[1] for p in poly))
-
-
-def _bbox_meet(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> bool:
-    return a[0] <= b[2] and b[0] <= a[2] and a[1] <= b[3] and b[1] <= a[3]
 
 
 def _inlay(out: _Out, a: Point, b: Point, width: float, layer: int, style: Style,
@@ -438,16 +439,16 @@ def _outer_ring(out: _Out, holes: Sequence[Polygon], runner: Polygon) -> None:
     for k, seg in enumerate(segs):
         plan = [seg["inner_start"], seg["outer_start"], seg["outer_end"], seg["inner_end"]]
         hit = [h for h in list(holes) + [runner] if _overlap(plan, h) > geom.AREA_EPS]
-        keep = joints.seam_keep(k)
-        if len(hit) == 0 and keep is None:
+        span = joints.concourse_span(k)
+        if len(hit) == 0 and not span.in_arc:
             _column(out, seg, zones)
             continue
         for i, (ra, rb, style) in enumerate(zones):
             last = i == len(zones) - 1
             zone_holes = list(holes) + ([runner] if last else [])
-            if last and keep is not None:
-                rb = dims.FIN_R0
-                for piece in keep:
+            if last:
+                rb = span.r1
+                for piece in span.keep:
                     _fill(out, [ctx.xy(*p) for p in piece], zone_holes, seg["centre"], seg["yaw"], style)
             quad = [_add(seg["centre"], _turn(q, seg["yaw"])) for q in _zone_quad(ctx, seg, dims.DRAIN_R0, ra, rb)]
             _fill(out, quad, zone_holes, seg["centre"], seg["yaw"], style)
@@ -753,7 +754,7 @@ def floor(ctx: Any, w: Any, openings: dict[str, Any]) -> FloorRecord:
     _lines(out, keep + [runner] + lobbies)
     _slot(out, keep)
     return FloorRecord(out.first, w.count(), dict(out.counts), list(out.tiling), holes + seams + lobbies, out.signs,
-                       len(heads), set(out.slab_sources), lanes)
+                       len(heads), set(out.slab_sources), lanes, list(out.dropped))
 
 
 def build(ctx: Any, w: Any, openings: dict[str, Any]) -> dict[str, Any]:
@@ -774,11 +775,13 @@ def _footprint(w: Any, i: int) -> Polygon:
 
 def _check_area(ctx: Any, w: Any, rec: FloorRecord) -> list[Check]:
     got = sum(geom.polygon_area(_footprint(w, i)) for i in rec.tiling)
+    left = sum(geom.polygon_area(p) for p in rec.dropped)
     want = _expected_area(ctx, rec.openings)
     apart = all(_overlap(a, b) <= geom.AREA_EPS for i, a in enumerate(rec.openings) for b in rec.openings[i + 1:])
     return [(apart, "floor: the %d openings cut here are apart" % len(rec.openings)),
-            (abs(got - want) <= AREA_TOL * want, "floor: the slab's plan area %.3f sq studs equals the rings' less "
-             "the openings, %.3f" % (got, want))]
+            (abs(got + left - want) <= AREA_TOL * want, "floor: the slab's plan area %.3f sq studs and the %d strips "
+             "lower than %g studs left open (%.4f) equal the rings' less the openings, %.3f" % (
+                 got, len(rec.dropped), STRIP_MIN, left, want))]
 
 
 def _check_openings(w: Any, rec: FloorRecord) -> list[Check]:
