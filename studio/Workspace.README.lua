@@ -6538,6 +6538,187 @@ Files          Generators: seoul_plan.py, seoul_rows.py, seoul_site.py (and
                suites in studio/context/tests/ (seoul_core, seoul_plan_check,
                seoul_rows_test, seoul_show).
 
+33.1 SITE (s1)
+--------------
+The development at street level outside the drum: the ring plaza, the entry
+plaza, the twelve exits' paving, the grounds with their lawn, groves, paths
+and walks, the loading yard and the service entrance heads; and the
+district-facing values district_plan.py lays Dalbit-daero's extension and
+Hanmadang-gil from. The design's contract is seoul_landscape.py's docstring.
+Files          studio/context/seoul_site.py (the district-facing block, the
+               landscape adapter landscape_district, the Site's checks) and
+               seoul_landscape.py (the design, its API and a stand-in run)
+               with seoul_landscape_base (the values D, Site, the Out
+               writer, paths and pads), _entry (the entry plaza), _geom
+               (plan geometry) and _checks (.py). Generated: SeoulPlanSite.
+               Names: SeoulNames.Site. Constructor: SeoulSite.luau. The
+               district's side: district_plan.py (SITE_PROFILE,
+               service_streets, site_walks, corridor_cut, site_plate_cuts,
+               check I), which reads the block through
+               seoul_plan.district_interface.
+Tree           Workspace.DalbitSeoul.Site: Atomic chunk models of at most
+               Root.chunk parts, named by family and number (PlazaSlabs1,
+               Entry1, Lawn1; the families PlazaSlabs, PlazaBands, PlazaBed,
+               PlazaFoot, PlazaKerb, Entry, Exits, Walks, Kerbs, Paths,
+               Yard, Service, Lawn), and the street pieces' chunks
+               (SeoulNames.Site.PiecesModel).
+Derivation     Every value comes from the root (ctx.root), the archive (the
+               drum's outer radius, the exits, the portal columns and
+               footings), the towers' footprints and context_plan.py's tower
+               slots. ctx.footprints() gives seoul_towers' footprints when
+               its section defines them, else the archive's outlines
+               (ctx.footprint_source()); a footprint may be concave and is
+               split into convex pieces for cuts. Each tower is found by its
+               position (seoul_plan.side_tower, answer 109), never named for
+               its side: the east tower has the furthest-east footprint
+               centre; of the other two, the south tower's centre lies south
+               of the root's y and the north tower's north of it.
+Profile        district_plan.py's SITE_PROFILE: setback 30 (SETBACK, a
+               tower's least distance from any curb), half width 11 and
+               sidewalks 8 (Saebyeok-gil's, ST["EE"]): a 22-stud road, one
+               lane each way.
+Boulevard      Dalbit-daero's centre line is the root's y. Its paving ends
+               ENTRY_PLAZA_DEPTH (45) short of the drum's west face (the
+               root's x less the drum's outer radius), where the entry plaza
+               starts, in a dead end with a sidewalk across it; a check holds
+               that end about 440 east of Saebyeok-gil's centre line (answer
+               39 item 5). Saebyeok-gil meets it at a 3-way (BVxEE).
+Hanmadang-gil  한마당길 (answers 62 and 65), the stadium's service road,
+               centre line points from the boulevard (legs HG, HE, HY):
+                 T          a signalled T (BVxHG). The south leg's x is
+                            midway between the Bamboo Prism's slot
+                            (ESE-mid) plus the setback and the half width
+                            and the south tower's footprint's west edge less
+                            the same, rounded to a whole stud
+                 South leg  to the south tower's footprint's south edge less
+                            the setback, the half width and the sidewalk,
+                            rounded down: the north sidewalk's back stands
+                            the setback off it
+                 East leg   east to the truck ramp's axis
+                 Last leg   north on the ramp's axis to its head, a dead end
+                            with no kerb across it: the roadway runs on into
+                            s5's ramp, so a truck drives straight down
+               The two bends are unsignalled (both streets the service
+               road's). The site's walks are sidewalk-only blocks
+               (SITE_BLOCKS: no lots, no buildings) along both streets, the
+               curb turning on a fillet pad at each corner.
+Ramp           The plate opening named TruckRamp among the sections'
+               (ctx.plate_openings()): its axis the opening's middle x, its
+               head the opening's south edge. seoul_below.py isn't on this
+               branch, so the last leg runs on S5_RAMP_FALLBACK (s5's
+               figures). A check holds the ramp the setback off the east
+               tower's footprint; short of it, a WARN on the fallback, a
+               FAIL on s5's own TruckRamp (answer 78: s5 moves it).
+Yard           The loading yard (answer 47), YARD_SIZE 100 by 90 on the
+               road's east side: its west edge at the east sidewalk's back,
+               its north edge on the ramp's head. The east sidewalk stops at
+               its south edge, so its whole frontage is a driveway. Where it
+               comes within the setback of the east tower's footprint it
+               moves south a stud at a time (its south edge staying north of
+               the east leg's sidewalk), then east up to its own width; where
+               nothing fits it stays, a WARN line prints and a check fails.
+               Concrete pour panels on a Charcoal bed, Ceramic edge lines,
+               three truck bays along its north edge with bollards either
+               side, lamps at its corners and the guard booth (경비실
+               SECURITY) in its south-west corner by the road.
+Plaza          The ring plaza to r 340 (D.plaza_r): Stone slabs in polar
+               courses on the house's 8 grid, a Paving band every second
+               line, a BlackStone kerb at its edge, a dark foot course with a
+               brass line round the drum, collars round the portal columns.
+               Each exit's route is paved in a dark band with brass edges to
+               the plaza's edge, or up to a tower's face where it lands on
+               one (the lobby's entrance). Trees in grates ring it at r 325,
+               lamps, benches and bins between them. Over the plaza a
+               BlackStone kerb along each tower's faces covers every course
+               cut against its footprint.
+Entry          The entry plaza on the axis from the boulevard's end to the
+               drum, as wide as the boulevard and its sidewalks: tiles on the
+               8 grid with Paving bands, borders, the brass axis line, the
+               한마당 CONVERGENCE inlay in brass, bollards across the
+               boulevard's end and the wayfinding totem.
+Grounds        From the district's east edge to the plate's (that plus
+               G.reach), and from the south leg's outer walk edge to its
+               mirror about the axis (further north as the promenade moves):
+               a 12-stud walk round each tower's free faces outside the
+               plaza (cut where a gallery enters), primary paths 12 wide and
+               others 8, junctions under dark pads. The paths join the plaza
+               to the boulevard's walks, the service road's walk, each
+               tower's walk and the yard; a primary path north or south from
+               the plaza steps aside of a tower in its way (axis_x). The
+               north promenade lies on the service road's walk mirrored
+               about the axis, or further north to keep the setback off the
+               north tower (Site.north_walk), and runs from over the north
+               tower to over the east one. Lawn strips 8 deep fill the rest,
+               a step under the paving, with seeded groves, and lamps every
+               40 along the paths and walks.
+Service heads  A BlackStone pavilion over each of s5's stairs the site heads
+               (the north-east service stair and the yard's): walls where no
+               other owner closes it, a bronze door any player opens (sound
+               Flush), the lit sign 서비스 출입구 SERVICE ENTRANCE and a
+               ceiling light. A head whose opening lies inside a tower's
+               footprint isn't built (a WARN line). Kerbs frame the ramp's
+               trench (with a guard rail), s5's openings and the heads; a
+               paved landing stands before each door s5's heads open onto
+               the site.
+Levels         Every paved top at z 0, as the district's sidewalks, on a bed
+               down to the plate's top; overlays stand whole
+               Kit.Detail.COPLANAR_SET steps over it. Inside the plate's cuts
+               the site closes the street from below, never under the
+               plate's underside.
+Plate cuts     PlateCuts: the drum's bounding square about the root and,
+               when the footprints are seoul_towers', each tower's
+               footprint's bounding rect (the towers build their own floors
+               at grade). The site paves and closes all of them but the
+               drum's disc and the footprints. district_plan.py cuts the
+               ground plate at these and every section's PlateOpenings
+               (site_plate_cuts).
+District       The east edge row's lots on the boulevard's line
+               (BV_CORRIDOR) are cut back to its north sidewalk's back or
+               dropped (corridor_cut, answer 17). Check I of
+               district_plan.py keeps every lot, sidewalk, edge row and site
+               walk off all roadways, every roadway and site walk the
+               setback off each tower's slot and each Seoul footprint, and
+               every roadway and site walk off the plate's cuts and openings.
+Checks         seoul_site.checks: the road (each leg's sidewalks' backs at
+               least the setback off the development, the west curb the
+               setback off the Bamboo Prism's slot, the T's room between the
+               slot and the south tower, each less the setback, the half
+               width and the sidewalk, not negative); the ramp (the
+               carriageway inside it, its setback, the last leg on its axis
+               to its head once s5's ramp is present); the yard (outside the
+               drum, nothing inside it, off the rig's footings, the setback
+               off the east tower, on the plate, beside the ramp); the
+               district (the paving meets the entry plaza, the centre line,
+               the extension, the cuts leave every roadway and walk on the
+               plate). Then seoul_landscape_checks: no part over another
+               owner's outline, the bounds, the north promenade's setback,
+               every exit and entry paved, path widths, no holes, the cuts
+               closed from below, a walk flood over paving from the entry
+               plaza to every exit, tower walk, the yard and every door, the
+               kerbs, the chunks and the part count against the site's aim
+               (12,000 to 25,000; the budget's top 35,000).
+Build          SeoulSite.build(sectionModel, plan, kit), SeoulBuild's Site
+               constructor: SeoulRows.build over plan.Site's part rows, then
+               each Pieces row (SeoulNames.Site.PieceColumns: kind, x, y, z,
+               yaw, seed) through its StreetKit constructor (tree, grate,
+               lamp, bench, bollard, bin, planter) at Root.z + z into a
+               scratch model, moved whole into the Pieces chunks
+               (SeoulParts.chunker). Every Pieces row is checked first: a
+               bad one errors naming SeoulSite before any piece is built.
+Tests          studio/context/tests/seoul_site_test.py (the ramp's setback
+               WARN and FAIL, concave footprints, the footprint protocol,
+               the walks' reflex corners) and seoul_site.luau (SeoulSite.
+               build on seoul_mock with the real Kit, SeoulRows and
+               StreetKit; its bundle command is in its header).
+               python3 studio/context/seoul_landscape.py runs the design and
+               its checks on stand-in district values.
+Values         Finishes Kit.Palette keys only (Stone, Paving, Concrete,
+               BlackStone, Brass, Lawn, Charcoal, Ceramic, Glass, Fin, Glow,
+               Hood); levels, joints and the grid from DistrictPlan (G,
+               DETAIL_PLACES); the street pieces StreetKit's; the design's
+               dimensions seoul_landscape_base's D, the district-facing
+               ones seoul_site.py's (ENTRY_PLAZA_DEPTH, YARD_SIZE).
+
 33.3 PRODUCTION (s3)
 --------------------
 The eight production compounds with their 25 m pylons, the overhead rig and
