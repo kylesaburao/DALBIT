@@ -66,6 +66,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from seoul_production_compounds import ladder_rows  # noqa: E402 (s3's ladder: stiles and rungs as rows)
+from seoul_below_signs import WAYFINDING  # noqa: E402 (the plates' destination words)
 
 WHO = "seoul_below_corridor"
 
@@ -152,24 +153,7 @@ FIN_ROLES = ("wall", "slab", "wall_dark", "floor", "ceiling", "skirting", "trim"
              "black")
 FLAG_STRUCT, FLAG_DECOR, FLAG_JOINT = "s", "d", "dn"
 
-WAYFINDING = {                  # destination key -> (Korean, English): one plate, Korean over English
-    "STAGE": ("무대", "STAGE"),
-    "NEEDLE": ("바늘", "NEEDLE"),
-    "GUST": ("바람", "GUST"),
-    "SKY_GATE": ("하늘문", "SKY GATE"),
-    "DOCK": ("하역장", "DOCK"),
-    "PLANT": ("기계층", "PLANT"),
-    "EXIT": ("출구", "EXIT"),
-    "ENTRANCE": ("정문", "MAIN ENTRANCE"),
-    "CONCOURSE": ("콘코스", "CONCOURSE"),
-    "CONTROL": ("공연제어실", "SHOW CONTROL"),
-    "STORES": ("창고", "STORES"),
-    "WORKSHOP": ("작업장", "WORKSHOP"),
-    "CREW": ("직원실", "CREW"),
-    "GREEN": ("대기실", "GREEN ROOM"),
-    "LIFT": ("승강기", "LIFT"),
-    "STAIR": ("계단", "STAIRS"),
-}
+# WAYFINDING (a destination key -> its plate words) is seoul_below_signs': one table with the rooms' words.
 COMPOUND_KO, COMPOUND_EN = "%s 구역", "COMPOUND %s"
 FIRE_HOSE = ("소화전", "FIRE HOSE")
 EXTINGUISHER = ("소화기", "EXTINGUISHER")
