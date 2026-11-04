@@ -3,8 +3,8 @@
 ctx, the tower record (seoul_towers.tower_records, source DESIGN) and its joint with the drum
 (seoul_towers_joint.joint), with no rows of its own. seoul_towers_lobby_design builds from it and
 seoul_towers_lobby_checks checks against it. The rig's clearance boxes come from s3's seoul_production.rig_envelopes
-(ctx and the archive only) and the archive's portal jambs from the Stadium section's rows through ctx.section (run
-before Towers); nothing else here reads another section.
+and the archive's portal jambs from their archive boxes as s2's seoul_stadium_entrances builds them (ctx and the
+archive only), so the plan runs before or without any other section.
 
 API (plan studs; z above the street)
     design_plan(ctx, tower) -> dict, the lobby's plan:
@@ -35,9 +35,10 @@ API (plan studs; z above the street)
         FIN_R0), bay_fins, plinth_h, glow_w, glow_h, lip_w, lip_h, and skin (the glass's outer face to the ring's
         outer face, as the drum's FIN_R0 to its plinth face)
     ring_layer(plan, out_from, out_to, inset=0.0, z0=None, z1=None) -> [quad]: the ring's band between out_from and
-        out_to (studs in from its outer face), a convex quad per base facet, those inside the end line left out, those
-        across it cut on the end line's crossing segment: inset toward the hall, or, given z0..z1, END_GAP clear of the
-        end runs' parts standing in that range (the foot band, b3)
+        out_to (studs in from its outer face), convex pieces per base facet, those across an end line (moved inset
+        toward the hall) cut to the part outside it (outside_pieces, so the cut follows the end line's bends), those
+        inside it left out; given z0..z1, each piece near an end also END_GAP clear of the end runs' parts standing in
+        that range (the foot band, b3)
     end_cut(plan, poly, depth) -> (nrm, c): the half-plane depth toward the hall from the end line's segment across poly
     hall_side(plan, points, d), hall_normal(plan, p, q): an open chain moved d toward the hall (away from the drum's
         centre); a segment's direction and its normal toward the hall
@@ -49,16 +50,24 @@ API (plan studs; z above the street)
         RIG: [{id, role, poly, z0, z1}]}: s3's rig envelopes (seoul_production.rig_envelopes, every margin s3's) as
         plan polygons with their z ranges (RIG: the footings, columns, column feet, collecting beams and radial
         trusses), each megacolumn's foot zone (foot, foot_z0 to foot_top) and shaft (env, z0 to z1) paired from them,
-        and the archive's portal jambs (s2's rows, read back from ctx.section)
+        and the archive's portal jambs (jamb_block)
     envelope_block(envelope) -> (plan polygon, z0, z1): one of rig_envelopes' boxes
-    near(site, plan) -> the same, only the columns and jambs standing in the lobby (RIG whole)
+    jamb_block(ctx, obj) -> (plan polygon, z0, z1): an archive portal jamb as s2 builds it (seoul_stadium_entrances:
+        its archive box from s2's slab top to the box's height, its brass lines BRASS_PROUD proud of it)
+    meets(plan, poly) -> whether a convex plan polygon reaches into the lobby's floor outline (or it into the polygon)
+    near(site, plan) -> the same, only the columns and jambs meeting the lobby (RIG whole)
+    column_holes(region, site, field) -> [polygon]: each column's FIELD ("foot" or "env") grown by COLUMN_GAP and
+        clipped to the region, the holes region_plate reads after the region (even-odd) so every slab leaves the gap
+    outside_pieces(quad, poly) -> [quad]: the parts of a convex quad outside a convex CCW polygon, as convex pieces
+        meeting flush on the polygon's vertex bisectors
     arrival_zone(plan, lay, site) -> (x0, y0, x1, y1): s5's arrival zone (answer 100), axis-aligned: ARRIVAL_DEPTH
         along plan x, ARRIVAL_STAIR_W + ARRIVAL_LIFT_W along plan y; inside the base CLEAR_AISLE in from its line,
         CLEAR_PRIMARY off the axis, the core and every column and jamb; the nearest the axis, then the nearest the
         drum, on the drum side of the centre
     route_points(plan, lay) -> {name: (x, y)}: the routes' ends: ROUTE_OPENING, ROUTE_EXIT % n, ROUTE_HALL, ROUTE_STREET
     fitout_spots(plan, lay, zone, site) -> {desk, groups, planters, pylon}: (along, across) about the centre
-    terrace_plan(plan) -> the Terraces table's row: {z, outline, outerEdge, ends}
+    terrace_plan(plan, site) -> the Terraces table's row: {z, outline, outerEdge, ends, holes}: holes the rig columns'
+        cuts in the walkable outline (column_holes of the ring's roof, read even-odd with it)
     core_poly(lay), rect_poly((x0, y0, x1, y1)), xy_row(p): the core's plan footprint, a rect's polygon, a point's row
     glass_in() -> how far the glazing stands in from the ring glass's centre line (half the glass, a mullion's depth)
     leaf_set_in() -> the street door's parked leaves' middle, in from that line: SET inward of the mullions
@@ -72,6 +81,10 @@ Decisions
   start that far over an opening's head, stand on it.
 - The ring's outer face takes s2's drum section (answers 57 and 87, d2's warm foot ring): glass at its inner face,
   Stainless fins at s2's pitch outside it, a BlackStone plinth under them with a Glow strip behind a stone lip.
+- Every rig megacolumn the lobby meets (s3's ENVELOPE_COLUMN and ENVELOPE_COLUMN_FOOT, answers 117 and 137: the rig
+  does not move) stands in a clear gap, COLUMN_GAP (a stone joint's width, Kit.Detail.JOINT): the floor is cut round
+  its foot zone and the hall's ceiling, the ring's roof and the neck's roof round its shaft's envelope, each grown by
+  the gap. seoul_towers_lobby_design_checks holds every lobby part that far from it.
 - The routes run on a coarser grid than the archive lobby's (DESIGN_ROUTE_CELL): the design lobby has about ten times
   its floor, and both radii checked (CLEAR_PRIMARY / 2 and AgentRadius) span at least two cells.
 """
@@ -84,22 +97,23 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "gates"))
 import seoul_production as PRODUCTION  # noqa: E402
 import seoul_production_rig as PR  # noqa: E402
-import seoul_rows as SR  # noqa: E402
 import seoul_stadium_dims as dims  # noqa: E402
 import seoul_stadium_drum as SD  # noqa: E402
+import seoul_stadium_entrances as SE  # noqa: E402
 import seoul_stadium_geom as SG  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_joint as TJ  # noqa: E402
 from seoul_towers_layout import (  # noqa: E402
     CANOPY_D, CANOPY_T, CANOPY_W, CHAIR_DEPTH, CHAIR_GAP, CLEAR_AISLE, CLEAR_PRIMARY, ENTRANCE_W, EPS, FIN2_D,
-    FIN2_W, FLOOR, GLASS_T, KIND_ENTRANCE, KIND_JOINT, LOBBY_H, PCOL, RP, SET, TABLE_HALF, TOP_GLASS, ZC, Chain, ccw,
-    clip, contains, dedupe, hull, inside, kit_detail, offset_chain, seg_dist, vdot, vlen, vsub, vunit)
+    FIN2_W, FLOOR, GLASS_T, KIND_ENTRANCE, KIND_JOINT, LOBBY_H, RP, SET, TABLE_HALF, TOP_GLASS, ZC, Chain, area,
+    ccw, clip, contains, dedupe, hull, inside, kit_detail, offset_chain, seg_dist, vdot, vlen, vsub, vunit)
 from seoul_towers_lift import local_rect  # noqa: E402
 
 # ---------------------------------------------------------------------------------------------------- names
 SECTION_STADIUM, SECTION_PRODUCTION = "Stadium", "Production"   # seoul_plan.SECTIONS' keys (SeoulNames.Plan's)
 COLUMNS, JAMBS, RIG = "columns", "jambs", "rig"                 # site_obstacles' keys
+FOOT, ENV = "foot", "env"                                       # a column's foot zone and shaft (COLUMNS')
 ENV_ID, ENV_ROLE, ENV_C, ENV_S, ENV_YAW = "Id", "Role", "C", "S", "Yaw"   # s3's rig_envelopes record fields
 ROUTE_OPENING, ROUTE_HALL, ROUTE_STREET = "opening", "liftHall", "street"
 ROUTE_EXIT = "exit%d"                                           # route_points' exits, numbered CCW from 1
@@ -107,9 +121,11 @@ END_PANE, END_MULLION, END_TRANSOM = "pane", "mullion", "transom"   # end_run_pa
 
 # ---------------------------------------------------------------------------------------------------- others' values
 BAND = kit_detail("BAND")                               # board-formed concrete's band (seoul_towers_lobby's)
+QUARTER_TURN = 90.0                                     # s2's jamb box: its own x across its archive axis
 
 # ---------------------------------------------------------------------------------------------------- decisions
 DESIGN_ROUTE_CELL = 1.0        # the design lobby's route grid (module docstring)
+COLUMN_GAP = kit_detail("JOINT")   # the clear gap round each rig column the lobby meets: a stone joint (docstring)
 ARRIVAL_STAIR_W = 24.0         # answer 100: s5's podium stair, a 20-riser switchback about 24 wide
 ARRIVAL_LIFT_W = 20.0          # s5's service lift, about 15 by 20: its longer side, so it fits either way round
 ARRIVAL_DEPTH = 60.0           # the zone about 60 deep, along plan x (the lift's door faces plan +x or -x)
@@ -331,6 +347,35 @@ def _mid(poly):
     return (sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly))
 
 
+def _outward(a, b):
+    """The outward unit normal of a CCW polygon's edge a to b."""
+    t = vunit(vsub(b, a))
+    return (t[1], -t[0])
+
+
+def outside_pieces(quad, poly):
+    """The parts of a convex quad outside a convex CCW polygon: the plane outside it split on each vertex's outward
+    bisector, so each piece lies beyond one edge and the pieces meet flush."""
+    pts = [p for k, p in enumerate(poly) if vlen(vsub(poly[(k + 1) % len(poly)], p)) > EPS]
+    n = len(pts)
+    nrms = [_outward(pts[k], pts[(k + 1) % n]) for k in range(n)]
+    out = []
+    for k in range(n):
+        a, b = pts[k], pts[(k + 1) % n]
+        piece = clip(quad, nrms[k], vdot(nrms[k], a))
+        for v, n0, n1, toward in ((a, nrms[k - 1], nrms[k], b), (b, nrms[k], nrms[(k + 1) % n], a)):
+            if len(piece) == 0:
+                break
+            bis = vunit((n0[0] + n1[0], n0[1] + n1[1]))
+            m = (-bis[1], bis[0])
+            if vdot(m, vsub(toward, v)) < 0:
+                m = (-m[0], -m[1])
+            piece = clip(piece, m, vdot(m, v))
+        if len(piece) >= 3 and abs(area(piece)) > EPS:
+            out.append(ccw(piece))
+    return out
+
+
 def _past_runs(plan, quad, z0, z1, parts):
     """The quad cut END_GAP clear of the end runs' parts standing within z0..z1: at the least depth from the end line
     (none, the panes', the mullions') that leaves every such part at least END_GAP away, else just past the parts still
@@ -354,27 +399,27 @@ def _past_runs(plan, quad, z0, z1, parts):
 
 
 def ring_layer(plan, out_from, out_to, inset=0.0, z0=None, z1=None):
-    """The ring's band between out_from and out_to (studs in from its outer face) as a convex quad per base facet,
-    those inside the end line left out and those across it cut on the end line's crossing segment (end_cut): inset
-    toward the hall, or, given a z range, END_GAP clear of the end runs' parts that stand in it (end_run_parts)."""
+    """The ring's band between out_from and out_to (studs in from its outer face) as convex pieces per base facet:
+    those inside the end line (moved inset toward the hall) left out, those across it cut to the part outside it
+    (outside_pieces); given a z range, every piece within the end runs' reach cut END_GAP clear of the end runs' parts
+    standing in it (_past_runs on end_run_parts)."""
     base = plan["base"]
+    end_line = DL.offset(plan["end_line"], inset) if inset > 0 else plan["end_line"]
     parts = None if z0 is None else [p for run in end_run_parts(plan) for p in run]
-    reach = inset if parts is None else end_glazing() + END_GAP
-    near_line = DL.offset(plan["end_line"], reach) if reach > 0 else plan["end_line"]
+    reach = end_line if parts is None else DL.offset(plan["end_line"], end_glazing() + END_GAP)
     a = DL.offset(base, TJ.TERRACE_OUT - out_to)
     b = DL.offset(base, TJ.TERRACE_OUT - out_from)
     out = []
     n = len(base)
     for k in range(n):
-        quad = ccw([a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]])
-        flags = [DL.inside(near_line, p) for p in quad]
-        if all(flags) and all(DL.inside(plan["end_line"], p) for p in quad):
+        quad = [a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]]
+        flags = [DL.inside(end_line, p) for p in quad]
+        if all(flags):
             continue
-        if any(flags):
-            quad = clip(quad, *end_cut(plan, quad, inset)) if parts is None else _past_runs(plan, quad, z0, z1, parts)
-            if len(quad) == 0:
-                continue
-        out.append(ccw(quad))
+        pieces = outside_pieces(quad, end_line) if any(flags) else [ccw(quad)]
+        if parts is not None and any(DL.inside(reach, p) for p in quad):
+            pieces = [ccw(q) for q in (_past_runs(plan, piece, z0, z1, parts) for piece in pieces) if len(q) >= 3]
+        out += pieces
     return out
 
 
@@ -392,22 +437,6 @@ def entrance_poly(plan, u0, u1, half):
 
 
 # ---------------------------------------------------------------------------------------------------- the site
-def _corners_by_source(tables, ids):
-    reader = SR.reader(tables)
-    decoded = reader.decoded()
-    out = {i: [] for i in ids}
-    meta = decoded[SR.KEY_META]
-    for k, row in enumerate(decoded[SR.KEY_PARTS], start=1):
-        sid = meta[row[PCOL["meta"]] - 1][0]
-        if sid in out:
-            out[sid].append(reader.corners(k))
-    return out
-
-
-def _hull_of(parts):
-    return ccw(hull([(p[0], p[1]) for cs in parts for p in cs]))
-
-
 def envelope_block(envelope):
     """One of s3's rig envelopes as (its plan polygon, CCW; z0; z1)."""
     c, size = envelope[ENV_C], envelope[ENV_S]
@@ -431,24 +460,62 @@ def _columns(rig):
     return out
 
 
+def jamb_block(ctx, obj):
+    """An archive portal jamb as s2 builds it (seoul_stadium_entrances._jamb): its archive box, turned on its axis,
+    from s2's slab top to the box's height, its brass lines BRASS_PROUD proud of it; (plan polygon, z0, z1)."""
+    g = obj[SE.A_GEOMETRY]
+    size = g[SE.A_SIZE]
+    c = ctx.xy(g[SE.A_CENTER][0], g[SE.A_CENTER][1])
+    grow = 2 * SE.BRASS_PROUD
+    poly = SG.rect(c[0], c[1], ctx.studs(size[1] + grow), ctx.studs(size[0] + grow),
+                   ctx.yaw(g.get(SE.A_ROTATION, 0.0) + QUARTER_TURN))
+    return ccw(poly), ctx.z(dims.SLAB_TOP), ctx.z(size[2])
+
+
 def site_obstacles(ctx):
     rig = []
     for e in PRODUCTION.rig_envelopes(ctx):
         poly, z0, z1 = envelope_block(e)
         rig.append(dict(id=e[ENV_ID], role=e[ENV_ROLE], poly=poly, z0=z0, z1=z1))
-    jamb_ids = [obj["id"] for obj in ctx.role(ST.ROLE_JAMB)]
     jambs = []
-    for jid, parts in _corners_by_source(ctx.section(SECTION_STADIUM), jamb_ids).items():
-        if len(parts) > 0:
-            jambs.append(dict(id=jid, poly=_hull_of(parts), z0=min(p[2] for cs in parts for p in cs),
-                              z1=max(p[2] for cs in parts for p in cs)))
+    for obj in ctx.role(ST.ROLE_JAMB):
+        poly, z0, z1 = jamb_block(ctx, obj)
+        jambs.append(dict(id=obj[SE.A_ID], poly=poly, z0=z0, z1=z1))
     return {COLUMNS: _columns(rig), JAMBS: jambs, RIG: rig}
 
 
-def near(site, plan):
+def meets(plan, poly):
     rings = [plan["lobby"]]
-    return {COLUMNS: [c for c in site[COLUMNS] if any(contains(rings, p) for p in c["foot"])],
-            JAMBS: [j for j in site[JAMBS] if any(contains(rings, p) for p in j["poly"])], RIG: site[RIG]}
+    return any(contains(rings, p) for p in poly) or any(inside(poly, p) for p in plan["lobby"])
+
+
+def near(site, plan):
+    return {COLUMNS: [c for c in site[COLUMNS] if meets(plan, c["foot"]) or meets(plan, c["env"])],
+            JAMBS: [j for j in site[JAMBS] if meets(plan, j["poly"])], RIG: site[RIG]}
+
+
+def _within(region, hole):
+    """The part of a region (a simple polygon) inside a convex CCW hole, clipped edge by edge."""
+    out = list(region)
+    n = len(hole)
+    for k in range(n):
+        a, b = hole[k], hole[(k + 1) % n]
+        if vlen(vsub(b, a)) < EPS:
+            continue
+        nrm = _outward(a, b)
+        out = clip(out, (-nrm[0], -nrm[1]), -vdot(nrm, a))
+        if len(out) == 0:
+            return []
+    return out
+
+
+def column_holes(region, site, field):
+    out = []
+    for c in site[COLUMNS]:
+        piece = dedupe(_within(region, ccw(DL.offset(c[field], COLUMN_GAP))))
+        if len(piece) >= 3 and abs(area(piece)) > EPS:
+            out.append(piece)
+    return out
 
 
 def blocks(site):
@@ -584,9 +651,10 @@ def xy_row(p):
     return dict(x=p[0], y=p[1])
 
 
-def terrace_plan(plan):
+def terrace_plan(plan, site):
     ends = plan["joint"][TJ.J_TERRACE][TJ.T_ENDS]
     return dict(z=plan["z"]["terrace"], outline=[xy_row(p) for p in plan["band"]],
+                holes=[[xy_row(p) for p in hole] for hole in column_holes(plan["band"], site, ENV)],
                 outerEdge=[xy_row(p) for p in plan["outer"]],
                 ends=[{TJ.E_INNER: xy_row(e[TJ.E_INNER]), TJ.E_OUTER: xy_row(e[TJ.E_OUTER])} for e in ends])
 

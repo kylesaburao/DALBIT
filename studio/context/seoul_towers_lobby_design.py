@@ -10,12 +10,13 @@ What it builds, in the Model `Lobby` (stream default) of the tower's Persistent 
   opening, cut round the core's shafts and each megacolumn's foot zone (s3's base plate and stiffeners, which stand on
   it); the neck's roof at s2's opening head; the cove along the ring's glass; downlights under the neck's roof; a
   brass ring round the core.
-- Ceiling: the hall's oak ceiling slab (ZC to TOP_GLASS) over the base and the ring, cut round each megacolumn's
-  envelope.
+- Ceiling: the hall's oak ceiling slab (ZC to TOP_GLASS) over the base and the ring.
 - Ring: the ring's roof layer from TOP_GLASS to TERRACE_Z (flat: the terrace's floor, answer 96, built on next) and its
   outer face's fins and foot band (s2's section and finishes, answers 57 and 87): Stainless fins at s2's pitch from the
   plinth to the ceiling (over the canopy's width from the canopy's top), a BlackStone plinth, a Glow strip and a stone
-  lip, the foot band stopping at the street door.
+  lip, the foot band stopping at the street door and SET short of the end lines' glazing, following its bends.
+- The ceiling, the ring's roof and the neck's roof are cut round each megacolumn's envelope they meet, the floor round
+  its foot zone, each COLUMN_GAP clear of it (seoul_towers_lobby_design_plan.column_holes).
 - Glazing: the ring's glass (bays of s2's FINS_PER_BAY fins, mullions stopping under the cove's ledge and a storey
   transom inside the glass, the street entrance's head and its leaves parked inward of the mullions, no bay mullion
   where they park), the end lines' glass from the ring's glass to the end rays, the neck's two glass end walls (floor
@@ -38,9 +39,10 @@ The `Arrivals` table (answer 100, for s5): per tower key {x0, y0, x1, y1, z, sta
 reserved for s5's podium stair and service lift side by side (the floor stays whole there until s5 sends its rects),
 z the floor's top.
 The `Lifts` rows: per tower key {Lobby, Terrace} (seoul_towers_terrace.FLOOR_TERRACE, answer 104).
-The `Terraces` table (answers 96 to 98): per tower key {z, outline, outerEdge, ends, door}: the ring roof's walkable
-polygon at z TERRACE_Z, its outer edge (the glass rail's line), the joint's two ends ({inner, outer} points, CCW about
-the drum), and the glass door the facade cuts for (seoul_towers_terrace_plan.door: {x, y, tx, ty, nx, ny, width, z0,
+The `Terraces` table (answers 96 to 98): per tower key {z, outline, outerEdge, ends, holes, door}: the ring roof's
+walkable polygon at z TERRACE_Z, its outer edge (the glass rail's line), the joint's two ends ({inner, outer} points, CCW
+about the drum), the rig columns' holes in the outline (DP.column_holes, read even-odd with it), and the glass door
+the facade cuts for (seoul_towers_terrace_plan.door: {x, y, tx, ty, nx, ny, width, z0,
 z1, facet}).
 """
 import math
@@ -90,19 +92,19 @@ def _models(rows, tower, ids):
 
 # ---------------------------------------------------------------------------------------------------- slabs
 def slabs(rows, plan, lay, site, well, kw):
-    """The floor (cut round the core's shafts and the columns' foot zones), the hall's ceiling (cut round the
-    columns' envelopes, the core's shafts, which run on to the terrace's landing, and the stair's well), the ring's
-    roof layer and the neck's roof. kw: {floor, ceiling, roof, neck} -> row kwargs."""
+    """The floor (cut round the core's shafts and the columns' foot zones), the hall's ceiling (cut round the core's
+    shafts, which run on to the terrace's landing, and the stair's well), the ring's roof layer and the neck's roof
+    (each cut round the columns' envelopes), every column cut COLUMN_GAP clear (DP.column_holes). kw: {floor,
+    ceiling, roof, neck} -> row kwargs."""
     z, yaw = plan["z"], plan["bearing"]
     core = DP.rect_poly(local_rect(lay, lay["ub"], lay["uf"], lay["vb0"], lay["vb1"]))
-    feet = [c["foot"] for c in site[DP.COLUMNS]]
-    envs = [ccw(DL.offset(c["env"], SET)) for c in site[DP.COLUMNS]]
-    region_plate(rows, [plan["lobby"], core] + feet, z["floor_bottom"], z["floor_top"], yaw, finish=FIN_STONE,
-                 flags=S, **kw["floor"])
-    region_plate(rows, [plan["hall"], core, well] + envs, z["ceiling"], z["top_glass"], yaw, finish=FIN_OAK, flags=S,
-                 **kw["ceiling"])
-    region_plate(rows, [plan["band"]], z["top_glass"], z["terrace"], yaw, finish=FIN_CONCRETE, flags=S, **kw["roof"])
-    region_plate(rows, [plan["neck"]], z["head"], z["neck_top"], yaw, finish=FIN_CONCRETE, flags=S, **kw["neck"])
+    for region, holes, field, z0, z1, finish, row_kw in (
+            (plan["lobby"], [core], DP.FOOT, z["floor_bottom"], z["floor_top"], FIN_STONE, kw["floor"]),
+            (plan["hall"], [core, well], DP.ENV, z["ceiling"], z["top_glass"], FIN_OAK, kw["ceiling"]),
+            (plan["band"], [], DP.ENV, z["top_glass"], z["terrace"], FIN_CONCRETE, kw["roof"]),
+            (plan["neck"], [], DP.ENV, z["head"], z["neck_top"], FIN_CONCRETE, kw["neck"])):
+        region_plate(rows, [region] + holes + DP.column_holes(region, site, field), z0, z1, yaw, finish=finish,
+                     flags=S, **row_kw)
 
 
 def core_inlay(rows, lay, kw):
@@ -422,7 +424,7 @@ def build_design_lobby(ctx, rows, tower, ids, site):
     x0, y0, x1, y1 = zone
     arrival = dict(x0=x0, y0=y0, x1=x1, y1=y1, z=plan["z"]["floor_top"], stairW=DP.ARRIVAL_STAIR_W,
                    liftW=DP.ARRIVAL_LIFT_W, depth=DP.ARRIVAL_DEPTH)
-    return row, terrace_row, opens, arrival, dict(DP.terrace_plan(plan), door=door)
+    return row, terrace_row, opens, arrival, dict(DP.terrace_plan(plan, mine), door=door)
 
 
 def add_design(ctx, rows, towers, ids):
