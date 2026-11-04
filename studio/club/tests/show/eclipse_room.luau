@@ -3,8 +3,11 @@
 -- real Plan and Kit: the halo's two rings and the corona cut into exactly Club.luau's pieces (its own ovalPieces, loaded
 -- from Build/Club.luau's source), each ring domain's sample i the Glow part RigCache sorts i-th on the built rig, the
 -- glass lines Club.glassLineRuns' runs with Build's arguments, the LED walls Club.ledWall's columns, the leak and the
--- VIP tiles; the rows, the flash params and the events against Kit; and the venue's RoomShow compiling on every logged
--- track through the venue session (VenueTrack) with no warning. Run from the repo root:
+-- VIP tiles; the fixtures map (EclipseRoom.fixtures) against the Build's own Club.ledWall (its Cols, Rows and each
+-- panel's Col running south to north, so sample i is Col i), Club.glassLineRuns (sample i is Order i, west to east) and
+-- Club.vipDanceFloor (sample i the i-th DanceTile made, columns then rows), its keys the bus's LED names; the rows, the
+-- flash params and the events against Kit; and the venue's RoomShow compiling on every logged track through the venue
+-- session (VenueTrack) with no warning. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/eclipse_room.luau kit studio/npc/tests/kit.luau studio/build/Build/Club.luau
 -- The runner passes Kit's source, studio/npc/tests/kit.luau (the Roblox stubs' host, KitShim) and Club.luau's source in
 -- as `...`. It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -21,6 +24,9 @@ local TrackData = require("../../client/Show/TrackData")
 local VenueTrack = require("../../client/VenueTrack")
 local ClubWarn = require("../../client/ClubWarn")
 local ClubBlastsConfig = require("../../client/ClubBlastsConfig")
+local ClubRigNames = require("../../client/ClubRigNames")
+local RaveBuses = require("../../client/RaveBuses")
+local BuildNames = require("../../../services/ReplicatedStorage/DalbitShared/BuildNames")
 local kitSrc, stubsHostSrc, clubSrc = ...
 local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
 assert(type(clubSrc) == "string", "eclipse_room: pass studio/build/Build/Club.luau's source (see the header)")
@@ -55,9 +61,9 @@ local function near(a: number, b: number, what: string)
 end
 
 -- Club.luau, loaded under the shims its module level needs (joints_club_test's), its local ovalPieces exposed to this
--- test by one line before its return
+-- test by one line before its return; and its Fitout shim, which a test fills with the parts' recorder
 local EXPOSE = "\nClub.ovalPiecesForTest = ovalPieces\nreturn Club"
-local function loadClub(): any
+local function loadClub(): (any, any)
 	local body, n = string.gsub(clubSrc, "\nreturn Club%s*$", EXPOSE)
 	assert(n == 1, "eclipse_room: Club.luau doesn't end with `return Club`")
 	local enum: any
@@ -85,9 +91,9 @@ local function loadClub(): any
 	local chunk, err = loadstring(body, "Club")
 	assert(chunk ~= nil, "eclipse_room: Club.luau does not compile: " .. tostring(err))
 	setfenv(chunk, env)
-	return chunk()
+	return chunk(), modules[fitout]
 end
-local Club = loadClub()
+local Club, Fitout = loadClub()
 local D = Kit.Detail
 
 local warnings: { string } = {}
@@ -231,8 +237,144 @@ test("the paths rank outside the halo's rings", function()
 	for _, name in HaloShow.RINGS do
 		ringMax = math.max(ringMax, DOMAINS[name].radius)
 	end
-	for _, id in EclipseRoom.Domain do
+	local Dm = EclipseRoom.Domain
+	for _, id in { Dm.LedWall, Dm.LedFace, Dm.Glass, Dm.Leak, Dm.Vip } do
 		assert(DOMAINS[id].radius >= ringMax, id .. ": inside a ring, so the rings' rotation senses would change")
+	end
+end)
+
+-- a recorded part or model: its attributes, its plan span along the wall (a) and its middle height (z)
+type Rec = { attrs: { [string]: number }, a: number, z: number }
+local function record(a: number, z: number): any
+	local rec = { attrs = {}, a = a, z = z }
+	function rec.SetAttribute(self: Rec, name: string, value: number)
+		self.attrs[name] = value
+	end
+	return rec
+end
+
+-- Club.ledWall run with Build/init.luau's arguments for a wall, its panels recorded through the Fitout shim (no light)
+local function builtWall(a0: number, a1: number, c: number, z0: number, z1: number, pitch: number): (Rec, { Rec })
+	local panels: { Rec } = {}
+	Fitout.offFace = function(_m: any, name: string, _axis: string, b0: number, b1: number, ...): any
+		local args = { ... }
+		local part = record((b0 + b1) / 2, (args[5] + args[6]) / 2)
+		if name == "Panel" then
+			table.insert(panels, part)
+		end
+		return part
+	end
+	local m = record(0, 0)
+	Club.ledWall(m, "y", a0, a1, c, -1, z0, z1, pitch, nil, D.LED_BACK_T)
+	Fitout.offFace = nil
+	return m, panels
+end
+
+-- the wall's Cols and Rows are the fixture's, and its panel at Col c is sample c: Col rising south to north
+local function checkWall(fx: any, m: Rec, panels: { Rec }, what: string)
+	local R = BuildNames.Rig
+	eq(m.attrs[R.Cols], fx.cols, what .. " Cols")
+	eq(m.attrs[R.Rows], fx.rows, what .. " Rows")
+	eq(#panels, fx.cols * fx.rows, what .. " panels")
+	local seen: { [number]: boolean } = {}
+	local south: { [number]: number } = {}
+	for _, p in panels do
+		local col, row = p.attrs[R.Col], p.attrs[R.Row]
+		local entry = (row - 1) * fx.cols + col
+		assert(seen[entry] == nil, what .. ": two panels at bus entry " .. entry)
+		seen[entry] = true
+		south[col] = p.a
+	end
+	for col = 2, fx.cols do
+		assert(south[col] > south[col - 1], what .. ": Col " .. col .. " isn't north of Col " .. (col - 1))
+	end
+end
+
+local FIX = EclipseRoom.fixtures(Plan, Kit, RaveBuses.new().LED)
+
+test("the fixtures' LED walls are Club.ledWall's: Cols, Rows, and sample i the panels at Col i", function()
+	local Dm, led, LED = EclipseRoom.Domain, FIX.led, RaveBuses.new().LED
+	eq(#led.LedWalls, 2, "LED walls")
+	local wall, face = led.LedWalls[1], led.LedWalls[2]
+	eq(wall.domainId, Dm.LedWall, "wall domain")
+	eq(face.domainId, Dm.LedFace, "face domain")
+	eq(wall.key, LED.Wall, "wall key")
+	eq(face.key, LED.Face, "face key")
+	eq(wall.key, ClubRigNames.Rig.LedWall, "wall key is the rig model's name")
+	eq(face.key, ClubRigNames.Rig.LedFace, "face key is the rig model's name")
+	eq(wall.cols, DOMAINS[Dm.LedWall].sampleCount, "wall columns are the domain's samples")
+	eq(face.cols, DOMAINS[Dm.LedFace].sampleCount, "face columns are the domain's samples")
+	-- Build/init.luau's LedWall and LedFace calls
+	local lw, console = Plan.CLUB_LED_WALL, Plan.DJ_CLUB
+	local zP = Plan.Z_LOWER + Plan.DJ_PLINTH
+	local zConsole = zP + Plan.COUNTER_Z
+	local m, panels = builtWall(lw[2], lw[4], lw[3] - D.MULLION_D / 2, zP, zP + Plan.SPEAKER_H, D.LED_PANEL)
+	checkWall(wall, m, panels, "LED wall")
+	local fm, fpanels = builtWall(
+		console[2] + D.KICK_D,
+		console[4] - D.KICK_D,
+		console[1],
+		zP + D.KICK_H,
+		zConsole - D.GLOW_W - D.LED_GAP,
+		D.LED_FACE_PANEL
+	)
+	checkWall(face, fm, fpanels, "LED face")
+end)
+
+test("the fixtures' glass is one row of a column per line, sample i line Order i; the leak one entry", function()
+	local Dm, LED = EclipseRoom.Domain, RaveBuses.new().LED
+	local G, mullionIn = Plan.GLASS_IN, Plan.GLASS_IN + D.MULLION_D / 2
+	local runs = Club.glassLineRuns(
+		"x",
+		Plan.PLATE - G,
+		-1,
+		Plan.INT_X + Plan.INT_WALL,
+		Plan.PLATE - mullionIn,
+		G,
+		Plan.FIN_STEP,
+		0,
+		1
+	)
+	eq(#FIX.led.Glass, 1, "glass fixtures")
+	local glass = FIX.led.Glass[1]
+	eq(glass.domainId, Dm.Glass, "glass domain")
+	eq(glass.key, LED.Glass, "glass key")
+	eq(glass.cols, #runs, "glass columns")
+	eq(glass.rows, 1, "glass rows")
+	for i, r in runs do
+		eq(r.order, i, "run " .. i .. "'s Order")
+		if i > 1 then
+			assert(r.points[1][1] > runs[i - 1].points[1][1], "run " .. i .. " isn't east of run " .. (i - 1))
+		end
+	end
+	eq(#FIX.led.Leak, 1, "leak fixtures")
+	local leak = FIX.led.Leak[1]
+	eq(leak.domainId, Dm.Leak, "leak domain")
+	eq(leak.key, LED.Leak, "leak key")
+	eq(leak.cols * leak.rows, 1, "leak entries")
+end)
+
+test("the fixtures' inlay is Club.vipDanceFloor's tiles, sample i the i-th tile made (columns then rows)", function()
+	local tiles: { { number } } = {}
+	local box = Kit.box
+	Kit.box = function(_m: any, name: string, x0: number, y0: number, _z0: number, x1: number, y1: number): any
+		if name == ClubRigNames.Rig.DanceTile then
+			table.insert(tiles, { (x0 + x1) / 2, (y0 + y1) / 2 })
+		end
+		return record(0, 0)
+	end
+	local ok, err = pcall(Club.vipDanceFloor, record(0, 0), Plan.CLUB_VIP_DANCE, 0, 1)
+	Kit.box = box
+	assert(ok, "Club.vipDanceFloor: " .. tostring(err))
+	local vip, n = FIX.vip, Plan.VIP_DANCE_TILES
+	eq(vip.domainId, EclipseRoom.Domain.Vip, "inlay domain")
+	eq(vip.count, #tiles, "tiles")
+	eq(vip.count, DOMAINS[EclipseRoom.Domain.Vip].sampleCount, "tiles are the domain's samples")
+	local r, s = Plan.CLUB_VIP_DANCE, Plan.VIP_DANCE_TILE
+	for k, q in tiles do
+		local i, j = (k - 1) // n[2], (k - 1) % n[2]
+		near(q[1], r[1] + (i + 0.5) * s, "tile " .. k .. " x (column " .. i .. ")")
+		near(q[2], r[2] + (j + 0.5) * s, "tile " .. k .. " y (row " .. j .. ")")
 	end
 end)
 
