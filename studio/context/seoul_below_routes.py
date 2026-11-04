@@ -535,17 +535,23 @@ def room_door(L, r, side, s, width, other, other_side, other_s):
 
 
 # ---- switchback stairs ----------------------------------------------------------------------------------------------
+def switchback_runs(rise_from, rise_to, n_low=None):
+    """A switchback's flights (switchback's): (risers in flight 1, in flight 2, the riser, flight 1's run, flight 2's
+    run), flight 1 taking n_low risers when given, else the larger half."""
+    n = math.ceil((rise_to - rise_from) / STAIR_RISER - 1e-9)
+    riser = (rise_to - rise_from) / n
+    n1 = n_low if n_low is not None else n - n // 2
+    n2 = n - n1
+    return n1, n2, riser, (n1 - 1) * STAIR_TREAD, (n2 - 1) * STAIR_TREAD
+
+
 def switchback(L, name, g, side, s_far, toward, t_in, t_out, rise_from, rise_to, width, n_low=None):
     """A switchback beside corridor g: its two flights side by side across t_in..t_out (t measured outward on `side`),
     along the axis from its far end (the mid landing) at s_far running `toward` (+1 or -1 in s) to its near end, where
     its foot and top both are. Flight 1 (the inner strip, from the foot) rises to the mid landing; flight 2 (the outer
     strip) rises back to the top. Returns the stair record (local) and its key points."""
-    n = math.ceil((rise_to - rise_from) / STAIR_RISER - 1e-9)
-    riser = (rise_to - rise_from) / n
-    n1 = n_low if n_low is not None else n - n // 2
-    n2 = n - n1
+    n1, n2, riser, run1, run2 = switchback_runs(rise_from, rise_to, n_low)
     land = width       # a landing as deep as its flights are wide
-    run1, run2 = (n1 - 1) * STAIR_TREAD, (n2 - 1) * STAIR_TREAD
     ax, yaw = g.get("o", g["a"]), g["yaw"]
 
     def P(s, t):

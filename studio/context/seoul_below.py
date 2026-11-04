@@ -49,7 +49,7 @@ sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
     CHOICES, DOOR_H, S1_PLATE_CUT, grow, heading, rect_poly, DOCK_PASSAGE, RAMP_HEAD, RAMP_HEAD_KEY,
 )
-from seoul_below_yard import HEAD_DOOR  # noqa: E402
+from seoul_below_yard import HEAD_DOOR, HEAD_DOOR_FROM, HEAD_DOOR_LINE, HEAD_DOOR_TO, NO_DOOR  # noqa: E402
 from seoul_below_routes import (  # noqa: E402
     straight_head,
 )
@@ -65,7 +65,11 @@ from seoul_below_layout import (  # noqa: E402
 
 OWNER_S4 = "s4"    # a head in a tower lobby's floor (over its raft slot): s4's, no plate opening
 OWNER_S1 = "s1"    # a head in the district's plate (the plaza): s1's
-OPENING_KEYS = ("x0", "y0", "x1", "y1", "name")   # a plate opening's fields in the Below table (the Luau's rows)
+RECT_KEYS = ("x0", "y0", "x1", "y1")   # a plate opening's rect
+DOOR_KEYS = (HEAD_DOOR, HEAD_DOOR_FROM, HEAD_DOOR_TO)   # a head's door: its face and its span along that edge
+OPENING_KEYS = RECT_KEYS + ("name",) + DOOR_KEYS   # a plate opening's fields in the Below table (the Luau's rows)
+EDGE_KEY = {"W": "x0", "E": "x1", "S": "y0", "N": "y1"}   # the rect key of a door face's edge
+DOOR_TOL = 1e-3    # why: a door span's ends lie on their edge to well under a joint (rows round to 3 places)
 RAMP_TOL = 1e-6    # why: the same layout gives the same rect; any move at all is a different ramp
 
 
@@ -181,7 +185,9 @@ def plate_openings(ctx):
     stair, the yard service stair, TruckRamp, GoodsLiftPlaza), even inside S1_PLATE_CUT (the Site's one source of
     plate openings; its district cut skips one already inside the cut), and each other head outside that cut but one
     s4 takes in its tower lobby's floor, with my walls round it, as a plan rect {x0, y0, x1, y1, name}; a head with a
-    door (the yard stair's) adds door, and the truck ramp's adds head {x, y}. Reads no section table, so
+    door (the north-east and yard stairs') gives its face (door: W, S, E or N) and its span along that edge (door_from <
+    door_to, plan y on a W or E edge, x on an N or S edge; a head without one door NO_DOOR, 0 to 0), and the truck
+    ramp's adds head {x, y}. Reads no section table, so
     district_plan.py can call it before the sections run."""
     L = layout(ctx)
     E = Exporter(ctx)
@@ -193,8 +199,7 @@ def plate_openings(ctx):
         r = E.aabb(h["poly"] if h.get("walls_in") else grow(h["poly"], L.RWT), h["name"])
         inside = r["x0"] >= x0 and r["x1"] <= x1 and r["y0"] >= y0 and r["y1"] <= y1
         if h["owner"] == OWNER_S1 or not inside:
-            if h.get(HEAD_DOOR) is not None:
-                r[HEAD_DOOR] = h[HEAD_DOOR]
+            r.update(door_fields(E, h))
             if h["name"] == RAMP_HEAD and L.dock is not None:
                 x, y = E.p(L.dock["ramp"]["a"])
                 r[RAMP_HEAD_KEY] = dict(x=x, y=y)
@@ -202,6 +207,34 @@ def plate_openings(ctx):
                     ctx._below_ramp_first = dict(r)    # what the district read first (check_ramp_stable)
             out.append(r)
     return out
+
+
+def door_fields(E, h):
+    """A head's door in plan: {door: its face, door_from, door_to: its span along that edge} from its layout record
+    (HEAD_DOOR and HEAD_DOOR_LINE); NO_DOOR and 0 to 0 when it has none."""
+    if h.get(HEAD_DOOR) is None:
+        return {HEAD_DOOR: NO_DOOR, HEAD_DOOR_FROM: 0.0, HEAD_DOOR_TO: 0.0}
+    a, b = (E.p(q) for q in h[HEAD_DOOR_LINE])
+    along = 1 if h[HEAD_DOOR] in ("W", "E") else 0       # plan y along a W or E edge, x along an N or S edge
+    lo, hi = sorted((a[along], b[along]))
+    return {HEAD_DOOR: h[HEAD_DOOR], HEAD_DOOR_FROM: lo, HEAD_DOOR_TO: hi}
+
+
+def check_head_doors(T):
+    """Every head door in PlateOpenings on its face's edge: the span a positive length inside that edge."""
+    bad, n = [], 0
+    for o in T.get("PlateOpenings", []):
+        if o[HEAD_DOOR] == NO_DOOR:
+            continue
+        n += 1
+        lo, hi = (o["y0"], o["y1"]) if o[HEAD_DOOR] in ("W", "E") else (o["x0"], o["x1"])
+        if not (lo - DOOR_TOL <= o[HEAD_DOOR_FROM] < o[HEAD_DOOR_TO] <= hi + DOOR_TOL):
+            bad.append(f"{o['name']} {o[HEAD_DOOR]} {o[HEAD_DOOR_FROM]:.1f}..{o[HEAD_DOOR_TO]:.1f} outside {lo:.1f}.."
+                       f"{hi:.1f}")
+    spans = "; ".join(f"{o['name']} {o[HEAD_DOOR]} edge ({EDGE_KEY[o[HEAD_DOOR]]} {o[EDGE_KEY[o[HEAD_DOOR]]]:.1f}) "
+                      f"{o[HEAD_DOOR_FROM]:.1f}..{o[HEAD_DOOR_TO]:.1f}"
+                      for o in T.get("PlateOpenings", []) if o[HEAD_DOOR] != NO_DOOR)
+    return (not bad and n > 0, f"{n} head doors on their faces' edges: {spans}" + (f"; bad {bad}" if bad else ""))
 
 
 def check_ramp_stable(ctx, T):
@@ -213,7 +246,7 @@ def check_ramp_stable(ctx, T):
     if now is None or first is None:
         return (False, f"no {RAMP_HEAD} plate opening to compare (table {now is not None}, first run "
                 f"{first is not None})")
-    keys = [k for k in OPENING_KEYS if k != "name"]
+    keys = RECT_KEYS
     moved = {k: (round(first[k], 3), round(now[k], 3)) for k in keys if abs(first[k] - now[k]) > RAMP_TOL}
     return (not moved, f"{RAMP_HEAD}'s plate opening the same before and after the sections: x {now['x0']:.1f}.."
             f"{now['x1']:.1f}, y {now['y0']:.1f}..{now['y1']:.1f}" + (f"; moved {moved}" if moved else ""))
@@ -284,13 +317,15 @@ def layout_table(ctx):
     hall = L.dock["hall"]["name"] if L.dock is not None else None
     passage = L.dock[DOCK_PASSAGE]["name"] if L.dock is not None and DOCK_PASSAGE in L.dock else None
     sh = stadium_heads(ctx)
-    heads = [dict(name=h["name"], owner="s2", points=h["poly"], z=L.O["concourse_top"])
+    none = door_fields(E, {})      # s2's heads have no door: one record shape
+    heads = [dict(name=h["name"], owner="s2", points=h["poly"], z=L.O["concourse_top"], **none)
              for h in sh["concourse"] + [sh["arrival"]]]
-    heads += [dict(name=sh[k]["name"], owner="s2", points=sh[k]["poly"], z=L.O["deck_top"])
+    heads += [dict(name=sh[k]["name"], owner="s2", points=sh[k]["poly"], z=L.O["deck_top"], **none)
               for k in ("deck_spiral", "deck_lift")]
     for h in L.heads:
         if h["owner"] != "s2":
-            heads.append(dict(name=h["name"], owner=h["owner"], points=E.poly(h["poly"]), z=h["z"]))
+            heads.append(dict(name=h["name"], owner=h["owner"], points=E.poly(h["poly"]), z=h["z"],
+                              **door_fields(E, h)))
     plate = [{k: o[k] for k in OPENING_KEYS} for o in plate_openings(ctx)]   # one record shape in the Luau
     f = L.O["perim"]
     table = dict(
@@ -353,6 +388,7 @@ def checks(ctx, tables):
     out = layout_checks(ctx, T)
     out.append(check_ramp_stable(ctx, T))
     out.append(check_s1_heads_off_towers(ctx, T))
+    out.append(check_head_doors(T))
     if seoul_rows.KEY_PARTS in T:
         fitout = _fitout()
         import seoul_below_fitchecks   # with the fit-out, for the same reason

@@ -30,9 +30,12 @@ encoded rows, read back through seoul_rows.reader) and the fit-out's Parts spans
   flight's top) at HEAD_GAP past its last riser line, at HEAD_SAMPLES points across its width (flight_head_gaps): a
   FAIL where the stair owns what it arrives on (a landing of its own at that height, or it arrives inside its well or
   under its head), a NOTE naming the flight where it arrives through its head on another section's floor;
+- no two sign plates of one facing overlap, or stand within SIGN_GAP in front of each other (crowded_plates): a door
+  has one plate;
 - no two of the stairs' glass guards and cap rails show a face on the same plane that overlaps the other's
   (coplanar_guards: faces within PLANE_TOL of one plane, facing the same way, overlapping more than AREA_TOL).
-Both last two are pure (rows and records in), so the stair test drives them on its own build.
+The last three are pure (rows and records in), so the stair test drives the flights' and guards' on its own build and
+the signs test the plates'.
 """
 import collections
 import math
@@ -74,6 +77,8 @@ HEAD_SAMPLES = 5       # why: points across a flight's width, its edges and midd
 HEAD_INSET = 0.05      # why: the edge samples sit this far inside the flight, off its guards' and walls' faces
 FLUSH_TOL = 0.01       # why: flush walking surfaces agree to a hundredth of a stud (as STREET_TOL)
 PLANE_TOL = 0.005      # why: faces closer than this to one plane z-fight
+SIGN_GAP = 1.0         # why: a plate this near in front of another is a door's plate shown twice
+SIGN_FACING_TOL = 1.0  # why: plates whose yaw differs by less than this (degrees) face the same way
 AREA_TOL = 1e-3        # why: overlaps under a thousandth of a square stud are corners touching, not shown faces
 GUARD_COMPONENTS = (COMP_GUARD, COMP_CAPRAIL)
 _P = {c: i for i, c in enumerate(seoul_rows.FIELDS[seoul_rows.KEY_PARTS])}
@@ -611,6 +616,43 @@ def coplanar_guards(rows, component_of):
     return out
 
 
+def _depth_gap(a, b):
+    """How far apart (in the first's frame: x along, y out, z up) two parts' boxes stand out of the face, when their
+    faces overlap in x and z (one plate shown in front of the other); None when the faces don't overlap. The boxes are
+    taken as aligned, which holds for plates of one facing."""
+    c, s = math.cos(math.radians(a[_P["yaw"]])), math.sin(math.radians(a[_P["yaw"]]))
+    dx, dy, dz = b[_P["cx"]] - a[_P["cx"]], b[_P["cy"]] - a[_P["cy"]], b[_P["cz"]] - a[_P["cz"]]
+    along, out = abs(dx * c + dy * s), abs(dy * c - dx * s)
+    if along >= (a[_P["sx"]] + b[_P["sx"]]) / 2 or abs(dz) >= (a[_P["sz"]] + b[_P["sz"]]) / 2:
+        return None
+    return max(0.0, out - (a[_P["sy"]] + b[_P["sy"]]) / 2)
+
+
+def crowded_plates(rows, signs):
+    """[(plate i, plate j, gap)] for sign plates (a Signs row's part; a plate is a consecutive pair of rows, Korean
+    over English) of one facing (SIGN_FACING_TOL) that overlap along the wall and in height with one
+    standing within SIGN_GAP of the other out of the wall, apart from one plate's own two lines. Plates are numbered
+    from 0 in Signs order."""
+    parts = [rows[sg[0] - 1] for sg in signs]
+    out = {}
+    for i, a in enumerate(parts):
+        for j in range(i + 1, len(parts)):
+            b = parts[j]
+            if i // 2 == j // 2 or abs(((a[_P["yaw"]] - b[_P["yaw"]] + 180.0) % 360.0) - 180.0) >= SIGN_FACING_TOL:
+                continue
+            gap = _depth_gap(a, b)
+            if gap is not None and gap < SIGN_GAP:
+                key = (i // 2, j // 2)
+                out[key] = min(gap, out.get(key, gap))
+    return [(i, j, round(g, 2)) for (i, j), g in sorted(out.items())]
+
+
+def check_plates(r, rows):
+    bad = crowded_plates(rows, r.decoded()[seoul_rows.KEY_SIGNS])
+    return (not bad, "no two sign plates of one facing overlap or stand within %s studs in front of each other"
+            % SIGN_GAP + (": %d pairs (plates, gap) %s" % (len(bad), bad[:SHOW]) if bad else ""))
+
+
 def check_coplanar_guards(r, rows):
     def component(row):
         return r.meta(row[_P["meta"]])["component"] if row[_P["meta"]] > 0 else None
@@ -641,6 +683,7 @@ def fit_checks(ctx, T, spans, kit, ramp_top):
     out += check_street_surfaces(ctx, T)
     out += check_flight_heads(T, _all_rows(ctx, rows), kit)
     out.append(check_coplanar_guards(r, rows))
+    out.append(check_plates(r, rows))
     if T.get(DOCK) is not None:
         out += fitout.dock.end_checks(T[DOCK], kit.house())
     return out
