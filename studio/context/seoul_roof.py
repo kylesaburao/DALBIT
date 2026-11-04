@@ -296,7 +296,7 @@ def _params(ctx: Any) -> geom.Params:
     return geom.Params(
         centre_z=dims.CENTRE_Z, mouth_crown_z=dims.MOUTH_CROWN_Z,
         mouth_r=ctx.studs(sdims.FIN_R1) + dims.MOUTH_SWELL, crown_power=dims.CROWN_POWER,
-        arch_power=dims.MOUTH_ARCH_POWER, smooth_max=math.radians(dims.SMOOTH_MAX_DEG),
+        arch_power=dims.MOUTH_ARCH_POWER, arch_ease=dims.MOUTH_ARCH_EASE, smooth_max=math.radians(dims.SMOOTH_MAX_DEG),
         smooth_grid=dims.SMOOTH_GRID, normal_step=dims.NORMAL_STEP, focus_back=dims.FAN_FOCUS_BACK,
         rib_pitch=dims.RIB_PITCH, fan_ref=dims.FAN_REF_DIST, fan_max=dims.FAN_MAX_RIBS)
 
