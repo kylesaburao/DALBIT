@@ -35,14 +35,20 @@ API:
   its depth is the least overlap over those axes (the distance that would part them). Cylinders and balls are skipped
   and counted, as coplanar skips them, over the same CELL plan hash. Returns {"offenders": [(i, j, depth)] with
   1-based row indices i < j, each pair once, sorted; "checked": parts compared; "skipped": cylinder and ball rows}.
+- intrusions(volumes, parts, corners, tol=PENETRATION_TOL) -> list[(volume, row, depth)]: every box or wedge row whose
+  solid overlaps one of the convex volumes (each given by its corner points, a box's eight) by more than `tol`, by the
+  same separating axis test as solids: volume a 0-based index into volumes, row 1-based, sorted. Cylinders and balls
+  are left out, as solids leaves them out.
 - walk_round(head, blockers) -> WalkResult: the walkability round one stair or lift head (WalkHead: its openings and
   its guard outline as convex plan pieces, the walkway minimum, the step-off lane, the floor's top, the flush height
   and the walking height, plan studs). Blockers are every part row standing at walking height (its top more than
   `flush` over the floor, its foot under the walking height), the head's own section's and any other section's alike,
   and every other opening in the floor, less the head's own parts (rows of its own section, OWN_SECTION, with their
-  footprints inside its outline and over none of its openings; another section's part is never the head's own).
-  (1) clearance: the least distance from the outline to a blocker's footprint, at least the walkway minimum, and no
-  blocker in the step-off lane; (2) ring: samples RING_STEP apart on the closed ring the walkway minimum out from the
+  footprints inside its outline and over none of its openings; another section's row is the head's own only when
+  the head's peer_inside is set and its footprint lies inside the outline, as s5's lift head on the deck's lift
+  footprint). (1) clearance: the least distance from the outline to a blocker's footprint, at least the walkway
+  minimum, and no blocker in the step-off lane, the lane clipped to outside the outline (lane_pieces(head): convex
+  pieces); (2) ring: samples RING_STEP apart on the closed ring the walkway minimum out from the
   outline, none on a blocker's footprint. ok when both hold. The result names the nearest blocker and those in the
   lane as Blockers (their owner and row).
 - blockers(parts, corners, owner=OWN_SECTION) -> list[Blocker]: each row's plan footprint (the hull of its corners)
@@ -434,6 +440,32 @@ def solids(parts: Sequence[Row], corners: CornersFn, tol: float = PENETRATION_TO
     return {"offenders": offenders, "checked": len(found), "skipped": skipped}
 
 
+def intrusions(volumes: Sequence[Sequence[Vec]], parts: Sequence[Row], corners: CornersFn,
+               tol: float = PENETRATION_TOL) -> list[tuple[int, int, float]]:
+    """The rows whose solids overlap one of the volumes by more than tol (module docstring)."""
+    found, _ = _solids(parts, corners)
+    boxes = {i: _box3(points) for i, (points, _) in found.items()}
+    grid: dict[tuple[int, int], list[int]] = {}
+    for index in sorted(boxes):
+        for cell in _cells(boxes[index], 0.0):
+            grid.setdefault(cell, []).append(index)
+    axes: dict[int, Axes] = {}
+    out: list[tuple[int, int, float]] = []
+    for v, volume in enumerate(volumes):
+        points = list(volume)
+        box, own = _box3(points), _axes(points, faces(points))
+        for i in sorted({i for cell in _cells(box, 0.0) for i in grid.get(cell, [])}):
+            if not _touch(box, boxes[i], -tol):
+                continue
+            if i not in axes:
+                axes[i] = _axes(found[i][0], found[i][1])
+            depth = _depth(points, own, found[i][0], axes[i], tol)
+            if depth > tol:
+                out.append((v, i, depth))
+    out.sort()
+    return out
+
+
 # --- walkability round the stair and lift heads ----------------------------------------------------------------------
 Point = geom.Point
 Polygon = list[Point]
@@ -452,6 +484,7 @@ class WalkHead(NamedTuple):
     floor: float                 # the floor's top it stands on
     flush: float                 # a part whose top is at most this over the floor is walked over (inlays, thresholds)
     height: float                # the walking height over the floor (the house's door height)
+    peer_inside: bool = False    # another section's row inside the outline is the head's own (a peer's head on it)
 
 
 class Blocker(NamedTuple):
@@ -536,10 +569,20 @@ def _union_distance(pieces: Sequence[Polygon], p: Point) -> float:
 
 def _own(head: WalkHead, b: Blocker) -> bool:
     """A part of the head itself (its nosing, guard, sign): a row of its own section, its footprint inside the guard
-    outline and over none of its openings."""
-    if b.row == 0 or b.owner != OWN_SECTION or any(_union_distance(head.outline, p) > OWN_TOL for p in b.foot):
+    outline and over none of its openings; or, when head.peer_inside, another section's row inside the outline."""
+    if b.row == 0 or any(_union_distance(head.outline, p) > OWN_TOL for p in b.foot):
         return False
+    if b.owner != OWN_SECTION:
+        return head.peer_inside
     return all(_shared_area(b.foot, o) <= SLIVER_AREA for o in head.openings)
+
+
+def lane_pieces(head: WalkHead) -> list[Polygon]:
+    """The head's step-off lane less its outline, as convex pieces ([] without a lane)."""
+    if head.lane is None:
+        return []
+    return [geom.piece_polygon(piece) for t in geom.strip_fill(head.lane, holes=head.outline)
+            for piece in geom.trapezoid_pieces(t)]
 
 
 def _shared_area(a: Sequence[Point], b: Sequence[Point]) -> float:
@@ -609,8 +652,8 @@ def walk_round(head: WalkHead, all_blockers: Sequence[Blocker]) -> WalkResult:
         d = min(polygon_distance(piece, b.foot) for piece in head.outline)
         if d < clearance:
             clearance, nearest = d, b
-    lane = head.lane
-    lane_hits = [] if lane is None else [b for b in near if _shared_area(lane, b.foot) > SLIVER_AREA]
+    lane = lane_pieces(head)
+    lane_hits = [b for b in near if sum(_shared_area(piece, b.foot) for piece in lane) > SLIVER_AREA]
     samples = ring(head.outline, head.walk)
     hits = sum(1 for p in samples if any(len(b.foot) >= geom.MIN_POLYGON_SIDES
                                          and geom.inside_convex(b.foot, p, OWN_TOL) for b in near))
