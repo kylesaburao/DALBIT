@@ -7,7 +7,7 @@
 -- (deps.venue, a Kit.ShowVenues entry). What a session does each frame is RaveRig's header ("The level", "Ownership",
 -- "The clock", the lasers, the lenses, the heads through the show core and the room generators); the parts are its
 -- strict siblings (RaveRigState, RaveRigBeat, RaveRigCones, RaveRigLasers, RaveRigLoop, RaveRigRoom, RaveRigHaze,
--- RoomHaze, RaveRigDj), each handed the one frame record.
+-- RoomHaze, RoomBus, RaveRigDj), each handed the one frame record.
 --   RaveRigSession.start(deps) -> Session
 --     deps.rig      the rig model (Build's Rig, carrying its ClubRig script; it streams whole)
 --     deps.venueId  the rig's venue id (a Kit.ShowVenues key)
@@ -40,6 +40,10 @@
 --     RoomLights;
 --   - the haze: the haze frame from frame.roomShow's puffs and frame.room's atmosphere (VenueStep.haze), nil with
 --     no room, so RoomHaze keeps today's haze;
+--   - the strobes, the wash, the LED walls, glass and leak, and the VIP inlay: RoomBus.write of the frame into the bus's
+--     strobe, wash, led and vip (the LED groups and inlay deps.show.fixtures, the venue's Room builder's), calm at the
+--     Normal level or under the staff's Off lease so the Off cue's darkness wins; all four nil with no frame, and off
+--     wherever the haze is (the cones handed back, the session released);
 --   - the blasts: ClubBlastsWire reads the session through VenueShows (its blastsSource).
 -- State: each session's own, made at start and dropped at stop; the module holds none.
 -- Nothing it sets replicates. ModuleScript at ReplicatedStorage.DalbitClub.RaveRigSession. Mirror of
@@ -64,6 +68,7 @@ local RaveRigDj = require("./RaveRigDj")
 local RaveRigRoom = require("./RaveRigRoom")
 local ClubWarn = require("./ClubWarn")
 local RoomHaze = require("./RoomHaze")
+local RoomBus = require("./RoomBus")
 local RaveRigVenue = require("./RaveRigVenue")
 local VenueShows = require("./VenueShows")
 local VenueStep = require("./VenueStep")
@@ -206,6 +211,13 @@ function RaveRigSession.start(deps: Deps): Session
 		calm = false,
 		accent = false,
 	}
+	-- the strobes, wash, LED and inlay on the show's scenes, the venue's fixtures from its show session (none: the LED
+	-- and inlay writers stay off)
+	local roomBus = RoomBus.new({
+		show = venue.Show,
+		fixtures = if venueShow ~= nil then venueShow.fixtures else nil,
+		warn = warn,
+	}, bus)
 
 	-- the beat flash off (the rig attribute Rave_Flash names false) and its window ended, so ClubRig stops flashing at
 	-- the cap and nothing resumes it
@@ -258,6 +270,7 @@ function RaveRigSession.start(deps: Deps): Session
 		end
 		if not on then
 			RoomHaze.off(roomHaze)
+			RoomBus.off(roomBus)
 		end
 		if on and not off and cache ~= nil and params ~= nil and C ~= nil then
 			RaveRigDj.drive(djLight, ctx, cache, params, C)
@@ -536,6 +549,9 @@ function RaveRigSession.start(deps: Deps): Session
 			VenueStep.haze(frame, hazeFrame)
 		end
 		hazeStep(mode, newDrop)
+		if mode == ClubRave.DRIVE.OWN then
+			RoomBus.write(roomBus, frame, ctx.level, ctx.lease)
+		end
 		if writeAll and ctx.state.L == nil then
 			-- the lasers held at a level with no beat flashes (Club, the room's scene): a flash on when the level
 			-- dropped never ends through flash(), so it ends here
