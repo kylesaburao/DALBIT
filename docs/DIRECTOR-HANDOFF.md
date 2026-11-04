@@ -4,11 +4,30 @@ The director's live state, so a new or compacted director session can carry
 on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
 
-**Last updated:** 2026-11-03, brief 41 session, before the second compaction.
+**Last updated:** 2026-11-03, brief 41 session, closed up: all agents stopped, every Rojo serve and the auto-pull shut down (the user). Next session: start the serves and builders afresh per docs/ops/rojo.md (TestPlace to TestPlace8, ports 34874 to 34880, MOONLIGHT 34872).
 
 ## Next session's scope
 
 None set. Ask the user.
+
+## Live state (2026-11-03, stadium session: the director absorbs brief 42): read this first
+
+- **Scope:** the stadium work, brief 42 (`docs/prompts/42-seoul-2100.md`, answers to 112), from `docs/D2-HANDOFF.md`
+  "Next" and the area files `docs/builders/s1.md` to `s5.md` (the user: "Resume on the stadium work"). Brief 41's
+  leftovers (rave.sh, item 20, Haze/Blasts) are out of scope unless the user asks.
+- **Rojo (all connected by the user):** 34872 MOONLIGHT main + auto-pull (rewrites BuildVersion.txt on HEAD change);
+  34874 TestPlace at 839634a7; 34873 TestPlace2 at 0245cedc; 34875 TestPlace3 at ffcb5ace. TestPlace4 to 8 are closed.
+- **Fast-forward targets (checked 2026-11-03):** TestPlace takes main and seoul-s3-main ead077e5 (so any candidate
+  that merges main); TestPlace2 only candidates that merge b3-42-tp2 9ba186e4; TestPlace3 takes s4-v2t3 58ec4dce.
+- **Builders (the user's split, "By place fit"):** b1 (TestPlace) the stadium shell and production (s2, s3); b2
+  (TestPlace2) the plan core, Site, district and below the street (s1, s5); b3 (TestPlace3) the towers (s4). Each
+  keeps its state in its areas' `s<n>.md` files, not `b<n>.md` (those hold brief 41's club state).
+  Ids: b1 `af640a058bb8a04fc`, b2 `acc9b9b0c7494ffcd`, b3 `a8ff11387de4efb4a`. First tasks: b1 reruns seoul-s3-main's
+  suite and merges it, then seoul-s2-joint; b2 clears SeoulPlanBelow.luau's 31 diagnostics; b3 does answer 112's slide
+  and trial 3 in TestPlace3 with the capture set.
+- **Saturation (the user, 2026-11-03):** "Expedite with as many subagents in builders as possible. Maintain the queue
+  saturation constantly." Each builder runs its full cap of 8 helpers and refills a slot as soon as it frees; the
+  director checks for idle slots at every step report.
 
 ## Live state (2026-11-03, brief 41 session, before the second compaction): read this first
 
@@ -22,6 +41,9 @@ None set. Ask the user.
   lock limit 2x" = the luau checker pool, 32 slots here).
 - **FALL_Z (b3's 49d853f6, -2085)** rides the ClubRig turn via b1-41-full: the writer runs Build5o.settings and reads back FallenPartsDestroyHeight (director's call 2026-11-03; a revert would make b3-42 re-add it).
 - **Brief 41 LANDED (2026-11-03):** the look round approved (answer 26); b1-41-full 53a9b038 merged to main at b954bcd0; ClubRig MOONLIGHT turn done by b2's writer (trial diff empty, rows = building.sums, Rig ShowVenue/ShowRig checked, FALL_Z -2085 read back, locks and joints PASS, backup deleted). Saved by the user. Open: b1's direct rave.sh on full (running when merged); the phase review (reviewer, docs/reviews/41-show-control-review.md); 73 spent brief 41 worktrees removed with the user's yes (b1-41-full and -cand stay until rave.sh ends); trackkeys.luau NOT deleted: studio/club/tests/show/trackcues.luau:15 still requires it, so it isn't retired.
+- **Brief 41 leftovers for next session (review 453ca47b):** (1) High: item 20's strobe/wash/LED/glass/door/VIP bus fields have no runtime writer, so those six run today's code; ask the user whether that half is still owed. (2) Medium: Kit.Show.Families Haze=false, Blasts=false; the feeds now exist, so the next step is switching them on with one Play, the user's call; fix the stale Kit comments. (3) Lows: stadium warnings in MOONLIGHT (VenueStage Names, PlacedZones, setList Hanmadang, empty STADIUM music row) until Seoul lands; blasts/shake bound to ECLIPSE; Show.Shadow and RaveRig's untagged-rig scan are dead paths; forced ShowScene drops head onsets from the room flash plan. (4) rave.sh is unverified on b954bcd0: it timed out under contention, and b1's direct run on b1-41-full was stopped at the close-up (the user). Run `sh studio/club/tests/rave.sh` alone first thing next session.
+- **Next session: the director absorbs brief 42 (the user, 2026-11-03: "absorb", no new d2; "Next session" to taking it over now).** Start builders for d2's five areas from docs/builders/s1.md-s5.md and follow docs/D2-HANDOFF.md's next steps (s4 towers v2 trial 3 to TestPlace3 with the capture set; s3's answer 111 re-trial to TestPlace4).
+- **d2 closed up (2026-11-03, the user's ask):** no more moves; its places stay at TestPlace2 0245cedc, TestPlace3 ffcb5ace, TestPlace4 32861523, TestPlace5 81f6bd4a, TestPlace6 5a91395b, TestPlace7 cb12280e, TestPlace8 cabe4e5c. Brief 42 runs to answer 111 (d897483c); the next director picks up from docs/D2-HANDOFF.md and the s1-s5 area files. b3-42-tp2 9ba186e4 (the -0 fix) is the next TestPlace2 base.
 - **Merge rule:** nothing else from brief 41 merges before the user's look-round yes; b1 lands the whole set through
   its integration branch, including b4-42-venue, b3-42-reg and d2's seoul-s3-kit, seoul-s3-mf/-manifest and
   seoul-s3-looks (the hanmadang entry must land with Kit.ShowVenues). b3-42 (lifts, sound zone, CityLights, STAFF
