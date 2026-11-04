@@ -32,6 +32,8 @@ def run(ctx, t, district, generate):
     out += [(True, "every service head's opening lies on the site, outside the other owners"
              + (f"; INFO: {s.lost_heads} lie inside a tower's footprint, so their heads aren't built (a WARN line; s5 "
                 "moves the openings)" if s.lost_heads else ""))]
+    out += [(not s.lost_doors, "every service head's door opens on a face clear of the other owners (s5's face, or "
+             "the walled face nearest the yard)" + (f"; no door: {s.lost_doors}" if s.lost_doors else ""))]
     out += check_routes(s, o)
     out += check_widths(o)
     out += check_coverage(s, o, t)

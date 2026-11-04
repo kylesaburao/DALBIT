@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """The stadium site's shared frame (seoul_landscape): the district's and the house's values it reads, the design
 values (D), the finishes, layers and piece kinds, the Site (the archive's outlines and the district-facing values),
-the Out writer (chunked part rows, the tops and solids the checks read, the pieces, openings and paths), and the
-shared path and pad builders. Pure Python 3. The design and its levels are seoul_landscape.py's docstring.
+the Out writer (chunked part rows, the tops and solids the checks read, the pieces, openings and paths), the
+shared path and pad builders, and the service heads' fit to the other owners: the road's last leg's band ending short
+of a head (dead_end_bands), the roof's overhangs (eave_strip) and the door's face (door_face, door_rect). Pure
+Python 3. The design and its levels are seoul_landscape.py's docstring.
 """
 import math
 import re
@@ -14,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the site's sibling modules
 from seoul_landscape_geom import (  # noqa: E402
     MIN_PIECE, band_yrange, box_poly, ccw, clip_all, clip_fit, convex_parts, dist_poly_poly, grow_box, in_poly, overlap,
-    strip_reach,
+    poly_center, strip_reach,
 )
 
 SP = runpy.run_path(str(HERE / "seoul_plan.py"), run_name="notmain")     # the plan core (ctx, CHUNK, the landmarks)
@@ -270,6 +272,33 @@ class Site:
         self.small_blocks = [box_poly(grow_box(b, JOINT)) for b in [b for b, _ in self.shafts] + self.head_boxes]
         self.blocks = self.long_blocks + self.small_blocks
         self.block_boxes = [self.ramp] + [b for b, _ in self.shafts] + self.head_boxes
+        # the road's last leg: its band beside the roadway ends short of a service head it meets (dead_end_bands), so
+        # the head's walls stand on the site
+        self.roads[-1:] = dead_end_bands(self.roads[-1], self.legs[-2:], sr["half"], self.head_boxes)
+        self.district_boxes = [self.boulevard, *self.roads, self.slot]
+        self.lost_doors = []   # (name, why): each head with no face its door clears the other owners on (a FAIL)
+        for h in self.heads:
+            self.fit_head(h)
+
+    def fit_head(self, head):
+        """Head's eaves and door face against the other owners (the roads as dead_end_bands leaves them): the roof
+        overhangs only the sides where no owner stands in its overhang (eave_strip); the door (door_face) on s5's
+        face when its door clears them, else on the walled face nearest the yard that does (a WARN naming the move);
+        on s5's, with a WARN and s.lost_doors (a Site FAIL), when none does."""
+        keep_off = [(n, p) for n, p in self.owners() if not in_poly(poly_center(p), box_poly(head["opening"]))]
+        head["eaves"] = [k for k in head["eaves"] if not any(
+            overlap(box_poly(eave_strip(head["box"], head["opening"], k)), p) for _, p in keep_off)]
+        toward = ((self.yard[0] + self.yard[2]) / 2, (self.yard[1] + self.yard[3]) / 2)
+        given = head["door"]
+        face, blocker = door_face(head["box"], head["opening"], head["walls"], given, keep_off, toward)
+        if face is None:
+            why = f"no walled face clears the other owners for a {D['door']}-wide door ({given}: {blocker})"
+            print(f"WARN seoul_landscape: {head['name']}'s door: {why}")
+            self.lost_doors.append((head["name"], why))
+        elif face != given:
+            print(f"WARN seoul_landscape: {head['name']}'s door opens {face}, not {given}: a {D['door']}-wide door on "
+                  f"its {given} face meets {blocker}")
+            head["door"] = face
 
     def north_line(self):
         """(x, (x0, x1)): where the north promenade's path down to the north tower runs (over its north side, a
@@ -422,3 +451,89 @@ def door_point(box, face, out):
     cx = x1 + out if dx > 0 else x0 - out if dx < 0 else (x0 + x1) / 2
     cy = y1 + out if dy > 0 else y0 - out if dy < 0 else (y0 + y1) / 2
     return cx, cy
+
+
+FACE_SIDE = {"W": 0, "S": 1, "E": 2, "N": 3}   # a door's face to its wall side (Site.closed's numbering)
+
+
+def eave_strip(box, opening, side):
+    """(x0, y0, x1, y1): the roof's overhang past box on side (FACE_SIDE's numbering), a wall's thickness out, along
+    the opening (the overhang's corners are the roof's clip's, against an owner beside the next side)."""
+    x0, y0, x1, y1 = box
+    ox0, oy0, ox1, oy1 = opening
+    t = D["wall"]
+    return ((x0 - t, oy0, x0, oy1), (ox0, y0 - t, ox1, y0), (x1, oy0, x1 + t, oy1), (ox0, y1, ox1, y1 + t))[side]
+
+
+def door_rect(box, opening, face):
+    """(x0, y0, x1, y1): a head's door on `face` (as walls_round lays it: D door wide, centred on the opening along
+    the face) through its wall from the opening out over the kerb round the head (D frame past the head's box)."""
+    x0, y0, x1, y1 = box
+    ox0, oy0, ox1, oy1 = opening
+    f, h = D["frame"], D["door"] / 2
+    mx, my = (ox0 + ox1) / 2, (oy0 + oy1) / 2
+    return {"W": (x0 - f, my - h, ox0, my + h), "S": (mx - h, y0 - f, mx + h, oy0),
+            "E": (ox1, my - h, x1 + f, my + h), "N": (mx - h, oy1, mx + h, y1 + f)}[face]
+
+
+def door_face(box, opening, sides, given, keep_off, toward):
+    """(face, the owner that sent the door off `given`, or None): the face (W, S, E or N) a head's door opens on.
+    `given` (s5's) when its door_rect keeps a joint off every (name, polygon) in keep_off, else the first walled side
+    (sides, FACE_SIDE's numbering) whose door does, the one facing `toward` (the yard's middle) most first; face None
+    when none does."""
+    centre = ((opening[0] + opening[2]) / 2, (opening[1] + opening[3]) / 2)
+    to = (toward[0] - centre[0], toward[1] - centre[1])
+    others = sorted((f for f in FACE_SIDE if f != given and FACE_SIDE[f] in sides),
+                    key=lambda f: -(FACE_OUT[f][0] * to[0] + FACE_OUT[f][1] * to[1]))
+    blocker = None
+    for face in [given] + others:
+        hit = next((name for name, p in keep_off if overlap(box_poly(door_rect(box, opening, face)), p, JOINT)), None)
+        if hit is None:
+            return face, blocker
+        if face == given:
+            blocker = hit
+    return None, blocker
+
+
+def dead_end_bands(road, leg, half, heads):
+    """The road's last leg's box `road` (its line over leg (a, b), its dead end at b, the roadway `half` wide about the
+    line) as boxes: [road], or, where a service head's box (heads) comes within a joint of the band outside the
+    roadway on one side, that band on its own, ending two joints short of the head (a joint off its box, which the
+    lawn's keep-outs grow by a joint, so their rows meet flush), and the rest of the road whole. A head that meets
+    the roadway itself, or would leave less than a min_piece of the band, is left to the cuts, with a WARN."""
+    a, b = leg
+    k = 0 if a[1] == b[1] else 1                 # the coordinate along the leg, j across it
+    j = 1 - k
+    sign = 1 if b[k] > a[k] else -1
+    line = a[j]
+    rest = list(road)
+    roadway = list(road)
+    roadway[j], roadway[j + 2] = line - half, line + half
+    bands = []
+    for side in (-1, 1):
+        band = list(road)
+        if side > 0:
+            band[j] = line + half
+        else:
+            band[j + 2] = line - half
+        near = [h for h in heads if overlap(box_poly(band), box_poly(h), JOINT)]
+        if not near:
+            continue
+        if any(overlap(box_poly(roadway), box_poly(h), 0.0) for h in near):
+            print(f"WARN seoul_landscape: a service head {near} meets the service road's roadway {roadway}, so the "
+                  "road's band stays whole and the head is cut against it")
+            continue
+        end = min(h[k] for h in near) if sign > 0 else max(h[k + 2] for h in near)
+        end -= sign * 2 * JOINT
+        start = band[k] if sign > 0 else band[k + 2]
+        if (end - start) * sign < MIN_PIECE:
+            print(f"WARN seoul_landscape: a service head {near} lies across the service road's band {band}, so the "
+                  "band stays whole and the head is cut against it")
+            continue
+        band[k + 2 if sign > 0 else k] = end
+        bands.append(tuple(band))
+        if side > 0:
+            rest[j + 2] = line + half
+        else:
+            rest[j] = line - half
+    return [tuple(rest), *bands] if bands else [road]
