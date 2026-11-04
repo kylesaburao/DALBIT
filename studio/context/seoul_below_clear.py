@@ -20,6 +20,7 @@ from seoul_below_base import (  # noqa: E402
 
 TOL = 1e-6
 EDGE = 1e-3     # why: polygons closer than this to touching count as touching (rows round to 3 decimals)
+NEAR_MARGIN = 1e-6   # gap_under measures a vertex-edge pair within the limit and this of the edge's box
 
 
 def _seg_dist(p, a, b):
@@ -71,16 +72,39 @@ def gap(P, Q):
     return best
 
 
+def gap_under(P, Q, limit):
+    """Whether gap(P, Q) < limit, stopping at the first vertex-edge pair nearer than limit. A pair is measured only
+    where the vertex lies within limit (and NEAR_MARGIN) of the edge's box: further off, the pair's distance passes
+    limit whatever its rounding, so leaving it out never changes the answer."""
+    if overlap(P, Q):
+        return 0.0 < limit
+    reach = limit + NEAR_MARGIN
+    for A, B in ((P, Q), (Q, P)):
+        near = _bbox(A)
+        n = len(B)
+        for i in range(n):
+            a, b = B[i], B[(i + 1) % n]
+            x0, x1 = (a[0], b[0]) if a[0] <= b[0] else (b[0], a[0])
+            y0, y1 = (a[1], b[1]) if a[1] <= b[1] else (b[1], a[1])
+            if x0 - reach > near[2] or near[0] > x1 + reach or y0 - reach > near[3] or near[1] > y1 + reach:
+                continue
+            for p in A:
+                if (x0 - reach <= p[0] <= x1 + reach and y0 - reach <= p[1] <= y1 + reach
+                        and _seg_dist(p, a, b) < limit):
+                    return True
+    return math.inf < limit
+
+
 def towers_clear(L, poly, need):
     """Whether poly stands at least `need` off every tower's footprint (need 0: merely outside them). Footprints may
-    be concave (s4's are cut along the drum's outer line): the test is the true gap, bounding boxes first."""
+    be concave (s4's are cut along the drum's outer line): the test is the true gap (gap_under), bounding boxes
+    first."""
     a = _bbox(poly)
     for tw in L.O["towers"].values():
         b = tw.get("bbox") or _bbox(tw["poly"])
         if a[0] - b[2] >= need or b[0] - a[2] >= need or a[1] - b[3] >= need or b[1] - a[3] >= need:
             continue
-        g = gap(poly, tw["poly"])
-        if g < need - TOL or (need <= 0 and g <= 0 and overlap(poly, tw["poly"])):
+        if overlap(poly, tw["poly"]) if need <= 0 else gap_under(poly, tw["poly"], need - TOL):
             return False
     return True
 
