@@ -4,8 +4,9 @@ the rig and the drum, the shell it builds from them (seoul_roof_geom.Shell), the
 assembly through the roof's modules and its checks.
 
 API (seoul_plan's section contract; plan studs, z above the street):
-- section(ctx) -> dict: w = ctx.rows(); the shell (shell(ctx, log=print), printing a PROVISIONAL line per stand-in);
-  then each of MODULES in order, `build(w, shell, dims)`; a module whose file is not yet written prints `PENDING`.
+- section(ctx) -> dict: w = ctx.rows(); the inputs (inputs(ctx, log=print), printing a PROVISIONAL line per stand-in)
+  and their spine curves (spine_curves_of); then each of MODULES in order, `build(w, shell, dims, curves)`; a module
+  whose file is not yet written prints `PENDING`.
   Returns w.tables() with LOWEST_KEY (the lowest built z) once any part is written, else {} (Roof left empty).
 - checks(ctx, tables) -> [(bool, str)]: seoul_roof_fit's (the contract's fit against the drum, the terraces, the
   towers, the rings, the rig and the fixtures, and the part estimate), then each module's `checks(ctx, tables, shell,
@@ -66,7 +67,7 @@ import seoul_stadium_dims as sdims  # noqa: E402
 Log = Callable[[str], None]
 PROVISIONAL = stadium.PROVISIONAL
 
-# --- the roof's modules, in build order (each build(w, shell, dims) and checks(ctx, tables, shell, dims)) -----------
+# --- the roof's modules, in build order (each build(w, shell, dims, curves=None) and checks(ctx, tables, shell, dims))
 MODULES = ("seoul_roof_spines", "seoul_roof_edges", "seoul_roof_ribs", "seoul_roof_skin", "seoul_roof_checks")
 FIT_MODULE = "seoul_roof_fit"
 LOWEST_KEY = "Lowest"
@@ -416,11 +417,12 @@ def roof_envelopes(ctx: Any) -> list[dict[str, Any]]:
 # --------------------------------------------------------------------------------------------- the section
 def section(ctx: Any) -> dict[str, Any]:
     w = ctx.rows()
-    sh = shell(ctx, log=print)
+    ins = inputs(ctx, log=print)
+    curves = spine_curves_of(ins)
     for name in MODULES:
         mod = stadium.sibling(name)
         if mod is not None:
-            mod.build(w, sh, dims)
+            mod.build(w, ins.shell, dims, curves)
     if w.count() == 0:
         return {}
     tables = w.tables()

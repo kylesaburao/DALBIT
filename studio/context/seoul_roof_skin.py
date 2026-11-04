@@ -6,14 +6,15 @@ seoul_roof_geom.courses (seams over the ribs, each course lapping the one below)
 seoul_roof_geom.raised.
 
 API (seoul_roof's module contract)
-    build(w, shell, dims) -> None: writes its rows through w (the section's seoul_rows.RowWriter), reading the geometry
-        from shell (a seoul_roof_geom.Shell) and every value from dims (seoul_roof_dims).
+    build(w, shell, dims, curves=None) -> None: writes its rows through w (the section's seoul_rows.RowWriter), reading the geometry
+        from shell (a seoul_roof_geom.Shell), the spines from curves (seoul_roof.spine_curves_of' records) and
+        every value from dims (seoul_roof_dims).
     checks(ctx, tables, shell, dims) -> [(passed, message)]: its own checks, run by seoul_roof.checks.
 """
 from typing import Any
 
 
-def build(w: Any, shell: Any, dims: Any) -> None:
+def build(w: Any, shell: Any, dims: Any, curves: Any = None) -> None:
     return None
 
 

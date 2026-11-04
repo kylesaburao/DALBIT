@@ -683,7 +683,7 @@ def emit(w: Any, shell: geom.Shell, dims: Any, curves: Optional[Sequence[dict[st
 
 def build(w: Any, shell: Any, dims: Any, curves: Optional[Sequence[dict[str, Any]]] = None) -> None:
     if curves is None:
-        print("%s roof edges: the facade passes no spine curves, so the spines' uplights are not built"
+        print("%s roof edges: build was called without spine curves, so the spines' uplights are not built"
               % stadium.PENDING)
     emit(w, shell, dims, curves)
 
