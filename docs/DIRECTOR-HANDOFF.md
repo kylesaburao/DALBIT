@@ -31,6 +31,10 @@ None set. Ask the user.
   the user approves its look on one capture set (bowl and above) once built. b3's trial 3 built in TestPlace3, captures shown to the user. First tasks: b1 reruns seoul-s3-main's
   suite and merges it, then seoul-s2-joint; b2 clears SeoulPlanBelow.luau's 31 diagnostics; b3 does answer 112's slide
   and trial 3 in TestPlace3 with the capture set.
+- **Coordination changes (the user, 2026-11-03: "identify optimization or improvement on coordination, and apply it"):**
+  the machine (18 cores, load 19 to 28) was the bottleneck, not helper count. BUILDER.md now has a merge train on `seoul`
+  owned by b5 (one full suite per train, section owners send candidate shas), long runs as background jobs instead of
+  under a 30-minute Monitor, and step reports that open with `helpers N/8; pool runs`.
 - **Saturation (the user, 2026-11-03):** "Expedite with as many subagents in builders as possible. Maintain the queue
   saturation constantly." Each builder runs its full cap of 8 helpers and refills a slot as soon as it frees; the
   director checks for idle slots at every step report.
