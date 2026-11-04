@@ -84,7 +84,7 @@ def oracle_raft(ctx, fid):
 
 def check_archive(ctx, report):
     oracle = oracle_records(ctx)
-    for t, row in zip(ST.tower_records(ctx), ST.TOWERS):
+    for t, row in zip(ST.tower_records(ctx, sources=dict.fromkeys(TL.SOURCE, TL.ARCHIVE)), ST.TOWERS):
         rings, centre = oracle[t["key"]]
         report(repr(t["rings"]) == repr(rings) and repr(TL.archive_rings(ctx, row[4])) == repr(rings),
                f"{t['key']}: archive rings equal the oracle's byte for byte ({len(rings)} rings)")

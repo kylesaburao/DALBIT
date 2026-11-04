@@ -5,20 +5,26 @@
 --   rule's own (the driver's, unrounded).
 -- - Geometry: SeoulTowersFacade.Geometry's triangle and member give seoul_towers_rows.py's rows (centre, size,
 --   angles); mix gives seoul_towers.py's values.
--- - The real section: SeoulTowers.tables on the whole Towers section (its encoded rows, Facade, ShowLines and
---   ShowVenue) built by SeoulRows.build. Per tower the facade parts (the chunk models' parts) equal FacadeCount, and
---   each family (by Meta component) the rule's count; each lit panel's width and bottom centre and each person's width,
---   height and bottom centre equal seoul_towers' panel_span and person_slots (the rule's "Panel ends" and "People");
---   no part is left out; every chunk is within detail.chunkCap; every
---   facade part's size is in (0, 2048]; the Lit and Person parts carry exactly the CITY names, a person's bottom
+-- - The real section: SeoulTowers.tables on the whole Towers section (its encoded rows, Facade, and ShowLines and
+--   ShowVenue or Show) built by SeoulRows.build. Per tower the facade parts (the chunk models' parts) equal
+--   FacadeCount, and each family (by Meta component) the rule's count; each lit panel's width and bottom centre and
+--   each person's width, height and bottom centre equal seoul_towers' panel_span and person_slots (the rule's "Panel
+--   ends" and "People"); no part is left out; every chunk is within detail.chunkCap; every facade part's size is in (0, 2048]; the Lit and Person parts carry exactly the CITY names, a person's bottom
 --   (Position.Y - Size.Y / 2, as CityLights reads it) is within keyStep of a panel's; no part takes a reserved name;
---   every show line's part has the Fixture tag and its Run, Venue, ShowDomain and ShowSample attributes; the section's
---   own parts build as well, and the plan's tables are unchanged.
+--   the section's show as it holds it: with ShowLines, every show line's part has the Fixture tag and its Run, Venue,
+--   ShowDomain and ShowSample attributes; with Show.Runs alone, each run's model is marked as in the design set below;
+--   with neither, a NOTE says the check is skipped; the section's own parts build as well, and the plan's tables are
+--   unchanged.
 -- - The fixture: a small tower with a clear band, on the section's second model: its count and families, and its clear
 --   glass (detail.clearFinish) as the rule counts it.
--- - Reading and merging: a bad section errors naming SeoulTowers; with no kit.VenueNames the lines warn and build
---   unmarked, their show data still set; a detail without its group errors. SeoulTowers.build itself builds the
---   fixture.
+-- - The design set (seoul_towers_lines' runs, the driver's): built without a warning; each Show.Runs model carries the
+--   Fixture tag, its Run and the Show's Venue, and its parts their run's ShowDomain with ShowSample 1..n each once;
+--   the tagged models are the runs, one for one.
+-- - Reading and merging: a bad section errors naming SeoulTowers; with no kit.VenueNames the build warns once and
+--   marks nothing, on the plan's show as it is: the ShowLines parts untagged with their show data set, else the
+--   Show.Runs models untagged with their parts' ShowDomain and ShowSample set, else a NOTE skips the case; a detail
+--   without its group errors; a Show run whose Model names no Models row
+--   or whose Run isn't a string errors. SeoulTowers.build itself builds the fixture.
 -- Run from the repo root:
 --     python3 studio/context/tests/seoul_towers_build.py
 -- (the driver bundles Kit, SeoulParts, SeoulRowsRead, SeoulRows, SeoulShow, SeoulTowersFacade, SeoulTowers and its data
@@ -314,23 +320,100 @@ for key, want in data.counts do
 	check(misnamed == 0, `{key}: no part takes a reserved CITY name ({misnamed})`)
 end
 
--- the show lines: a tag and four attributes on each line's part
-local lines, venue = section[Towers.Names.ShowLines], section[Towers.Names.ShowVenue]
-local tagged = 0
-for _, c in model:GetDescendants() do
-	if c:IsA("BasePart") and c:HasTag(VenueNames.Tag.Fixture) then
-		local run = c:GetAttribute(VenueNames.Attr.Run)
-		if
-			type(run) == "string"
-			and c:GetAttribute(A.ShowDomain) == run
-			and c:GetAttribute(VenueNames.Attr.Venue) == venue
-			and type(c:GetAttribute(A.ShowSample)) == "number"
-		then
-			tagged += 1
+-- ---------------------------------------------------------------------------------------------------- the show
+local N = Towers.Names
+-- what a section's show holds: the archive frame's ShowLines (per part), else the design lines' Show.Runs (per run
+-- model), else nothing
+local SHOW_LINES, SHOW_RUNS, SHOW_NONE = "lines", "runs", "none"
+local function showOf(sec: any): string
+	local secLines = sec[N.ShowLines]
+	if secLines ~= nil and #secLines > 0 then
+		return SHOW_LINES
+	end
+	local secShow = sec[N.Show]
+	if secShow ~= nil and #secShow[N.Runs] > 0 then
+		return SHOW_RUNS
+	end
+	return SHOW_NONE
+end
+
+-- a run's model: its parts carry the run's ShowDomain and ShowSample 1..n once each; marked, the model has the
+-- Fixture tag, its Run and the venue, else no Fixture tag
+local function runOk(m: any, run: string, runVenue: string, marked: boolean): boolean
+	if m == nil then
+		return false
+	end
+	local ok = if marked
+		then m:HasTag(VenueNames.Tag.Fixture) and m:GetAttribute(VenueNames.Attr.Run) == run and m:GetAttribute(
+			VenueNames.Attr.Venue
+		) == runVenue
+		else not m:HasTag(VenueNames.Tag.Fixture)
+	local seen: { [number]: boolean } = {}
+	local n = 0
+	for _, part in m:GetChildren() do
+		local sample = part:GetAttribute(A.ShowSample)
+		n += 1
+		ok = ok and part:GetAttribute(A.ShowDomain) == run and type(sample) == "number" and not seen[sample]
+		if type(sample) == "number" then
+			seen[sample] = true
 		end
 	end
+	for i = 1, n do
+		ok = ok and seen[i] == true
+	end
+	return ok and n > 0
 end
-check(lines ~= nil and tagged == #lines, `{tagged} of {if lines ~= nil then #lines else 0} show lines tagged`)
+
+-- a built set's Show.Runs: (the runs whose model, found by its run id, is as runOk says; the Fixture-tagged models)
+local function runsChecked(built: any, runShow: any, marked: boolean): (number, number)
+	local byName: { [string]: any } = {}
+	local fixtures = 0
+	for _, c in built:GetDescendants() do
+		if c:IsA("Model") then
+			byName[c.Name] = c
+			if c:HasTag(VenueNames.Tag.Fixture) then
+				fixtures += 1
+			end
+		end
+	end
+	local good = 0
+	for _, r in runShow[N.Runs] do
+		if runOk(byName[r[N.RunId]], r[N.RunId], runShow[N.Venue], marked) then
+			good += 1
+		end
+	end
+	return good, fixtures
+end
+
+-- the real section's show: a tag and four attributes on each frame line's part, or each run's model marked
+local lines, venue, sectionShow = section[N.ShowLines], section[N.ShowVenue], section[N.Show]
+local sectionMode = showOf(section)
+if sectionMode == SHOW_LINES then
+	local tagged = 0
+	for _, c in model:GetDescendants() do
+		if c:IsA("BasePart") and c:HasTag(VenueNames.Tag.Fixture) then
+			local run = c:GetAttribute(VenueNames.Attr.Run)
+			if
+				type(run) == "string"
+				and c:GetAttribute(A.ShowDomain) == run
+				and c:GetAttribute(VenueNames.Attr.Venue) == venue
+				and type(c:GetAttribute(A.ShowSample)) == "number"
+			then
+				tagged += 1
+			end
+		end
+	end
+	check(tagged == #lines, `{tagged} of {#lines} show lines tagged`)
+elseif sectionMode == SHOW_RUNS then
+	local good, fixtures = runsChecked(model, sectionShow, true)
+	local runCount = #sectionShow[N.Runs]
+	check(
+		good == runCount and fixtures == runCount,
+		`{good} of {runCount} Show.Runs models marked with ShowDomain and ShowSample 1..n; {fixtures} fixture models`
+	)
+else
+	print("NOTE the plan's Towers section has neither ShowLines nor Show.Runs: no show to check on the real build")
+end
 
 -- ---------------------------------------------------------------------------------------------------- the fixture
 local fixture = data.fixture
@@ -362,21 +445,60 @@ local _, fixTables, fixCounts = build(fixed, kit)
 check(fixCounts.parts == ownParts + fixture.count, `fixture build: {fixCounts.parts} parts`)
 check(fixTables.Strings ~= section.Strings, "the merge copies Strings")
 
--- ---------------------------------------------------------------------------------------------------- reading
+-- ---------------------------------------------------------------------------------------------------- the design set
+local design = data.design
+local show = design[N.Show]
 Mock.clearWarnings()
+local designModel = build(design, kit)
+check(#Mock.warnings == 0, `design set: the build warns nothing ({#Mock.warnings}: {Mock.warnings[1] or ""})`)
+local runsOk, fixtures = runsChecked(designModel, show, true)
+check(
+	runsOk == #show[N.Runs] and fixtures == #show[N.Runs] and #show[N.Runs] > 0,
+	`design set: {runsOk} of {#show[N.Runs]} runs marked (Fixture, Run, Venue) with ShowDomain and ShowSample 1..n; `
+		.. `{fixtures} fixture models`
+)
+local function badRun(field: string, value: any): boolean
+	local broken = table.clone(design)
+	local run = table.clone(show[N.Runs][1])
+	run[field] = value
+	broken[N.Show] = { [N.Venue] = show[N.Venue], [N.Runs] = { run } }
+	local okRead, why = pcall(Towers.read, broken)
+	return not okRead and string.find(tostring(why), "SeoulTowers", 1, true) ~= nil
+end
+check(badRun(N.RunModel, #design.Models + 1), "a Show run whose Model names no Models row errors naming SeoulTowers")
+check(badRun(N.RunId, 5), "a Show run whose Run isn't a string errors naming SeoulTowers")
+
+-- ---------------------------------------------------------------------------------------------------- reading
+-- no kit.VenueNames, on the plan's show as it is: the frame's lines per part, else the design runs per run model
 local bare = table.clone(kit)
 bare.VenueNames = nil
-local unmarkedModel, unmarked = build(fixed, bare)
-local withData = 0
-for _, c in unmarkedModel:GetDescendants() do
-	if c:IsA("BasePart") and c:GetAttribute(A.ShowDomain) ~= nil and not c:HasTag(VenueNames.Tag.Fixture) then
-		withData += 1
+if sectionMode == SHOW_NONE then
+	print("NOTE the plan's Towers section has neither ShowLines nor Show.Runs: the no kit.VenueNames case is skipped")
+else
+	Mock.clearWarnings()
+	local unmarkedModel, unmarked = build(fixed, bare)
+	local untagged = #(unmarked.PartTags or {}) == #(section.PartTags or {})
+	if sectionMode == SHOW_LINES then
+		local withData = 0
+		for _, c in unmarkedModel:GetDescendants() do
+			if c:IsA("BasePart") and c:GetAttribute(A.ShowDomain) ~= nil and not c:HasTag(VenueNames.Tag.Fixture) then
+				withData += 1
+			end
+		end
+		check(
+			#Mock.warnings == 1 and untagged and withData == #lines,
+			`no kit.VenueNames: one warning, the lines unmarked, their show data set ({withData})`
+		)
+	else
+		local good, tagged = runsChecked(unmarkedModel, sectionShow, false)
+		local runCount = #sectionShow[N.Runs]
+		check(
+			#Mock.warnings == 1 and untagged and good == runCount and tagged == 0,
+			`no kit.VenueNames: one warning, the run models unmarked ({tagged} fixture models), their parts' show `
+				.. `data set ({good} of {runCount} runs)`
+		)
 	end
 end
-check(
-	#Mock.warnings == 1 and #(unmarked.PartTags or {}) == #(section.PartTags or {}) and withData == #lines,
-	`no kit.VenueNames: one warning, the lines unmarked, their show data set ({withData})`
-)
 check(not pcall(Towers.read, 5), "a section that isn't a table errors")
 local noGroup = table.clone(detail)
 noGroup.group = nil

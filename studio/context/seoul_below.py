@@ -5,6 +5,7 @@ s1's seoul_plan.py loads this file with runpy and calls:
     section(ctx) -> dict            the Below table: plan studs (x east, y north), z studs above the street
     checks(ctx, tables) -> list     (passed, message) pairs
     plate_openings(ctx) -> list     the district plate's openings for this section (reads no section table)
+    raft_slots(ctx) -> list         the towers' raft slots, the Below table's RaftSlots (reads no section table)
     stadium_heads(ctx) -> dict      s2's slab cuts over my stairs and the stage lift (reads no section table)
     layout(ctx) -> Layout           the layout in the local frame (seoul_below_layout's; the render and the tests)
     luau_types(ctx) -> dict         LiftFields' Luau type (seoul_below_lifts.LIFT_FIELDS_TYPE), which the module exports
@@ -29,9 +30,10 @@ their agreed figures. House values come from Plan.luau's and Kit.luau's text and
 district_plan.py's DETAIL_GROUND text; none is retyped.
 
 Exports: Levels, Pit, Hub, Rooms, Corridors, Galleries, Stairs, Lifts, Risers, Dock, Structure, Drainage, Zones, Heads,
-RaftSlots, PlateOpenings, StaffSpots, Lowest, PartEstimate, Choices. RaftSlots (answer 100, s4's to cut): per tower
-gallery {tower (its English name), poly (the slot's plan rect, counter-clockwise), z0 (my L1 slab's underside), z1 (the
-lobby floor)}; seoul_below_slots places them. Records as the contract's Room, Corridor, Stair, Lift, Pit,
+RaftSlots, PlateOpenings, StaffSpots, Lowest, PartEstimate, Choices. RaftSlots (answer 100, the towers' owner cuts the
+raft from it): raft_slots(ctx), per tower gallery its slot's rects {tower (its English name), poly (a plan rect,
+counter-clockwise), z0 (my L1 slab's underside), z1 (the lobby floor's top, the tower interiors' design_plan
+floor_top)}; seoul_below_slots places them. Records as the contract's Room, Corridor, Stair, Lift, Pit,
 Riser and Dock, written in seoul_below_export's uniform shape (every record of a list with the same keys and types);
 Hub is a Pit-shaped record (the round L2 hall under the pit). Room door `s` runs along the wall in the
 room's +u (sides v-, v+) or +v (sides u-, u+) direction from the wall's middle. Walls and slabs are built from the
@@ -54,6 +56,7 @@ from seoul_below_routes import (  # noqa: E402
 import seoul_below_export as export  # noqa: E402
 import seoul_below_lifts  # noqa: E402 (LIFT_FIELDS_TYPE; its imports load nothing of district_plan.py)
 import seoul_rows  # noqa: E402
+from seoul_below_clear import gap  # noqa: E402
 from seoul_below_checks import layout_checks  # noqa: E402
 from seoul_below_layout import (  # noqa: E402
     Exporter, corridor_record, layout, lift_record, lowest, part_estimate, ring_record, room_record, stair_record,
@@ -61,7 +64,9 @@ from seoul_below_layout import (  # noqa: E402
 )
 
 OWNER_S4 = "s4"    # a head in a tower lobby's floor (over its raft slot): s4's, no plate opening
+OWNER_S1 = "s1"    # a head in the district's plate (the plaza): s1's
 OPENING_KEYS = ("x0", "y0", "x1", "y1", "name")   # a plate opening's fields in the Below table (the Luau's rows)
+RAMP_TOL = 1e-6    # why: the same layout gives the same rect; any move at all is a different ramp
 
 
 def _fitout():
@@ -172,10 +177,12 @@ def stadium_heads(ctx):
 
 
 def plate_openings(ctx):
-    """Everything of mine piercing the district plate outside s1's cut under the stadium: each head (with my walls
-    round it) that isn't wholly inside S1_PLATE_CUT and isn't one s4 takes in its tower lobby's floor, as a plan
-    rect {x0, y0, x1, y1, name}; a head with a door (the yard stair's) adds door, and the truck ramp's adds head {x,
-    y}. Reads no section table, so district_plan.py can call it before the sections run."""
+    """Everything of mine piercing the district plate: each service head in the plate (s1's: the north-east service
+    stair, the yard service stair, TruckRamp, GoodsLiftPlaza), even inside S1_PLATE_CUT (the Site's one source of
+    plate openings; its district cut skips one already inside the cut), and each other head outside that cut but one
+    s4 takes in its tower lobby's floor, with my walls round it, as a plan rect {x0, y0, x1, y1, name}; a head with a
+    door (the yard stair's) adds door, and the truck ramp's adds head {x, y}. Reads no section table, so
+    district_plan.py can call it before the sections run."""
     L = layout(ctx)
     E = Exporter(ctx)
     x0, y0, x1, y1 = S1_PLATE_CUT
@@ -184,14 +191,58 @@ def plate_openings(ctx):
         if h["owner"] == OWNER_S4:
             continue
         r = E.aabb(h["poly"] if h.get("walls_in") else grow(h["poly"], L.RWT), h["name"])
-        if not (r["x0"] >= x0 and r["x1"] <= x1 and r["y0"] >= y0 and r["y1"] <= y1):
+        inside = r["x0"] >= x0 and r["x1"] <= x1 and r["y0"] >= y0 and r["y1"] <= y1
+        if h["owner"] == OWNER_S1 or not inside:
             if h.get(HEAD_DOOR) is not None:
                 r[HEAD_DOOR] = h[HEAD_DOOR]
             if h["name"] == RAMP_HEAD and L.dock is not None:
                 x, y = E.p(L.dock["ramp"]["a"])
                 r[RAMP_HEAD_KEY] = dict(x=x, y=y)
+                if getattr(ctx, "_below_ramp_first", None) is None:
+                    ctx._below_ramp_first = dict(r)    # what the district read first (check_ramp_stable)
             out.append(r)
     return out
+
+
+def check_ramp_stable(ctx, T):
+    """TruckRamp's plate opening the same in the Below table as when plate_openings(ctx) first ran (district_plan
+    reads it before the sections, on the archive's shapes; the table after them, on s3's), so s1's road and the
+    ramp meet."""
+    now = next((p for p in T.get("PlateOpenings", []) if p["name"] == RAMP_HEAD), None)
+    first = getattr(ctx, "_below_ramp_first", None)
+    if now is None or first is None:
+        return (False, f"no {RAMP_HEAD} plate opening to compare (table {now is not None}, first run "
+                f"{first is not None})")
+    keys = [k for k in OPENING_KEYS if k != "name"]
+    moved = {k: (round(first[k], 3), round(now[k], 3)) for k in keys if abs(first[k] - now[k]) > RAMP_TOL}
+    return (not moved, f"{RAMP_HEAD}'s plate opening the same before and after the sections: x {now['x0']:.1f}.."
+            f"{now['x1']:.1f}, y {now['y0']:.1f}..{now['y1']:.1f}" + (f"; moved {moved}" if moved else ""))
+
+
+def check_s1_heads_off_towers(ctx, T):
+    """Every head in the district's plate (s1's: the north-east service stair, GoodsLiftPlaza, TruckRamp), with my
+    walls round it, outside every footprint in ctx.footprints() (towers and their galleries), so the site builds its
+    service head."""
+    fps = [(f[ctx.FP_NAME], f[ctx.FP_PART], [tuple(q) for q in f[ctx.FP_POINTS]]) for f in ctx.footprints()]
+    rwt = layout(ctx).RWT
+    bad = []
+    for h in T.get("Heads", []):
+        if h["owner"] != OWNER_S1:
+            continue
+        poly = grow(ccw([tuple(q) for q in h["points"]]), rwt)
+        bad += [f"{h['name']} / {n} {part}" for n, part, q in fps if gap(poly, ccw(q)) <= 0]
+    return (not bad, f"every s1 head outside the {len(fps)} footprints in ctx.footprints()" +
+            (f": {bad}" if bad else ""))
+
+
+def raft_slots(ctx):
+    """The towers' raft slots (answer 100; the module docstring's RaftSlots), plan studs: per tower gallery its rects
+    {tower, poly (CCW), z0, z1}, in gallery key order (seoul_towers_raft cuts a raft by every rect naming its tower). Reads no section table, so the towers' owner calls it from its own
+    section (seoul_towers_raft.load_slots)."""
+    L = layout(ctx)
+    E = Exporter(ctx)
+    return [dict(tower=sl["tower"], poly=ccw(E.poly(r)), z0=sl["z0"], z1=sl["z1"])
+            for _, sl in sorted(getattr(L, "slots", {}).items()) for r in sl["polys"]]
 
 
 def section(ctx):
@@ -274,8 +325,7 @@ def layout_table(ctx):
                                   z0=sm["z0"], z1=sm["z1"]) for sm in L.sumps]),
         Zones=zones(E, L),
         Heads=heads, PlateOpenings=plate,
-        RaftSlots=[dict(tower=sl["tower"], poly=ccw(E.poly(sl["poly"])), z0=sl["z0"], z1=sl["z1"])
-                   for _, sl in sorted(getattr(L, "slots", {}).items())],
+        RaftSlots=raft_slots(ctx),
         StaffSpots=[dict(name=n, x=E.p(p)[0], y=E.p(p)[1], z=z, yaw=E.y(a)) for n, p, z, a in L.spots],
         Lowest=lowest(L), PartEstimate=part_estimate(L),
     )
@@ -301,6 +351,8 @@ def checks(ctx, tables):
     read back from the written table (seoul_below_export.records)."""
     T = export.records(tables if "Rooms" in tables else tables.get("Below", tables))
     out = layout_checks(ctx, T)
+    out.append(check_ramp_stable(ctx, T))
+    out.append(check_s1_heads_off_towers(ctx, T))
     if seoul_rows.KEY_PARTS in T:
         fitout = _fitout()
         import seoul_below_fitchecks   # with the fit-out, for the same reason

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Offline test of studio/context/seoul_below_export.py (brief 42, s5): synthetic Below records with every optional key
-present and absent (a spiral with a core and a head, stairs with a well with and without beside and openings and with
-an arc, a lift with and without top_z, stops with and without a lobby and a staff point, doors with and without kind
-and height, a riser's vestibule and the dock hall) written by uniform(), and checks:
+present and absent (a spiral with a core and a head, stairs with a well with and without beside, openings, a crown and
+a spine and with an arc, a lift with and without top_z, stops with and without a lobby, a staff point and a landing
+path, doors with and without kind and height, a riser's vestibule and the dock hall) written by uniform(), and checks:
 - every list's records carry the same keys with the same value kinds, at every depth (luau-lsp's list typing);
 - records(uniform(t)) == t, with each stop's lobby the Rooms record itself, and uniform never changes its input;
 - a record the inverse could not read back is refused (a sentinel given as a real value, an optional list given empty,
@@ -91,6 +91,8 @@ def table():
     vest = room("Riser vestibule T01", [door("Riser vestibule T01", kind="opening", height=5), door("Branch T01")])
     side = dict(side="u-", z0=-20, z1=0, t=1)
     opening = dict(side="v+", s=0, width=8, z=-20, height=9)
+    crown = dict(side="u-", s0=-1, s1=1, z=0)
+    spine = dict(v=0.5, s0=-2, s1=1, z=0)
     return dict(
         Rooms=[room("Plain room", [door("Gallery A")]), lobby],
         Stairs=[
@@ -99,10 +101,13 @@ def table():
             stair("Concourse", well=box(z0=-20, z1=0), arc=["Arc A chord 1", "Arc A chord 2"]),
             stair("Podium", well=box(z0=-20, z1=0, beside=[side])),
             stair("Service", well=box(z0=-20, z1=0, openings=[opening])),
+            stair("Lobby", well=box(z0=-20, z1=-2, **{ex.CROWN: [crown], ex.SPINE: [spine]})),
         ],
         Lifts=[
             dict(id="LiftA", shaft=box(), stops=[stop("PIT", staff=[1.0, 2.0, -20]), stop("STAGE", head=True)]),
             dict(id="LiftB", shaft=box(), top_z=12.5, stops=[stop("SERVICE", lobby=lobby), stop("PODIUM")]),
+            dict(id="LiftC", shaft=box(),
+                 stops=[stop("SERVICE"), stop("LOBBY", **{ex.LANDING: "Root.Towers.T.Heads"})]),
         ],
         Risers=[dict(compound=1, riser="r1", well=box(z0=-20, z1=0), vestibule=vest, branch=["Branch T01"])],
         Dock=dict(hall=hall, bays=[]),

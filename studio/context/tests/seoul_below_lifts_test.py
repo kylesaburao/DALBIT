@@ -11,7 +11,10 @@ service lifts, one facing plan -x) through the real RowWriter and seoul_below_ki
   under the cab's ceiling, a call panel clear of the door, unique labels and counters, the home a floor), its lobby
   paths naming the built models, its wall face where the leaves stand, and its Luau type (LIFT_FIELDS_TYPE) naming
   exactly the fields it writes;
-- bad records refused (a door off plan x, a lobby that keeps the shaft's side);
+- an enclosed top stop (a tower lobby's, whose interiors build above it): no landing model, no roof, the shaft's
+  walls topping out at its floor, and its LiftFields floor's lobby the landing path it names (the interiors' model);
+- bad records refused (a door off plan x, a lobby that keeps the shaft's side, an enclosed stop not at the top, an
+  enclosed stop naming no landing path, a landing path on a stop that isn't enclosed);
 and prints the parts (and lights) per lift and the LiftFields.
 Run from the repo root: python3 studio/context/tests/seoul_below_lifts_test.py
 """
@@ -25,6 +28,9 @@ CONTEXT = os.path.dirname(HERE)
 sys.path.insert(0, CONTEXT)
 import seoul_below_kit as kit  # noqa: E402
 import seoul_below_lifts as lifts  # noqa: E402
+import seoul_towers_layout as TL  # noqa: E402 (M_LOBBY: a tower's lobby model)
+import seoul_towers_lobby_design_plan as DP  # noqa: E402 (M_HEADS: the lobby's heads model)
+from seoul_towers_values import TOWERS  # noqa: E402
 from seoul_rows import FINISH_CONTEXT, FINISH_PALETTE, FINISH_TONE_SEP, FLAGS, KEY_ATTACHMENTS, KEY_LIGHTS  # noqa: E402
 from seoul_rows import KEY_MODELS, KEY_PART_NAMES, RowWriter, corners, is_finish, reader  # noqa: E402
 
@@ -32,6 +38,8 @@ H = kit.house()
 VAL = lifts.lift_values(H)
 TOL = 1e-3          # why: the kit's overlap tolerance (rows round to 3 decimals in SeoulPlan)
 MODEL_CAP = 1000    # why: the contract's "each at most about 1,000 parts" a model
+TOWER_KEY = TOWERS[0][0]      # a tower's key (seoul_towers_values.TOWERS), the interiors' Lobby.Heads under it
+TOWER_LOBBY, TOWER_HEADS = TL.M_LOBBY, DP.M_HEADS
 TOP_EXTRA = 5.0     # why: a shaft top well over the car's roof, as s4's gallery ceiling is over the podium stop
 with open(os.path.join(CONTEXT, "Context.luau"), encoding="utf-8") as _fh:
     CONTEXT_FINISHES = set(re.findall(r"^\t(\w+) = \{", _fh.read(), re.M))  # Context.Finish's entries
@@ -309,6 +317,32 @@ def main():
            "top_z %s: the shaft tops out at %s" % (tall["top_z"], top))
     tall["top_z"] = g0["z_top"]
     expect(refused(tall), "a top_z under the car's roof was built")
+    # an enclosed top stop: nothing of the module at it, the shaft's walls stop at its floor
+    enc = records()[3]
+    enc["stops"][-1][lifts.ENCLOSED] = True
+    path = lifts.PATH_SEP.join((lifts.NAMES["root"], lifts.NAMES["towers"], TOWER_KEY, TOWER_LOBBY, TOWER_HEADS))
+    enc["stops"][-1][lifts.LANDING] = path
+    ge = lifts.check(enc, VAL)
+    ew = RowWriter()
+    lifts.build(None, {lifts.LAYOUT_KEY: [enc]}, ew, kit)
+    er = Read(ew)
+    top = max(p[2] for i in range(1, er.count() + 1) for p in corners(er.part(i)))
+    names = set(er.models.values())
+    expect(abs(top - enc["stops"][-1]["z"]) < TOL and ge["top"] == enc["stops"][-1]["z"],
+           "an enclosed stop: the shaft tops out at %s, not its floor %s" % (top, enc["stops"][-1]["z"]))
+    expect(lifts._landing_name(enc, enc["stops"][-1]) not in names, "an enclosed stop got a landing model")
+    floor = lifts.lift_fields({lifts.LAYOUT_KEY: [enc]}, kit)[0]["floors"][lifts._landing_name(enc, enc["stops"][-1])]
+    expect(floor["lobby"] == path, "an enclosed stop's floor lobby is %r, not its landing %r" % (floor["lobby"], path))
+    bad = records()[3]
+    bad["stops"][0][lifts.ENCLOSED] = True
+    bad["stops"][0][lifts.LANDING] = path
+    expect(refused(bad), "an enclosed stop under the top was built")
+    bad = records()[3]
+    bad["stops"][-1][lifts.ENCLOSED] = True
+    expect(refused(bad), "an enclosed stop naming no landing path was built")
+    bad = records()[3]
+    bad["stops"][-1][lifts.LANDING] = path
+    expect(refused(bad), "a landing path on a stop that isn't enclosed was built")
     # bad records
     bad = records()[3]
     bad["door_yaw"], bad["shaft"]["yaw"] = 90.0, 90.0

@@ -3,25 +3,30 @@
 with its own namespace as `sky`, so the build module stays within the house's file size. Pure Python; it reads the
 section's tables back through seoul_rows.reader (the lobby's View).
 
-Per tower:
-- the level: the floor line nearest LEVEL_M, STOREYS storeys tall; NEEDLE's and GUST's room inside the loft with its
-  ClearBands row; SKY GATE's over its shaft's top with none;
+Per tower the sky module builds (sky_towers: the archive towers, and the design towers whose kind is in DESIGN_BUILT):
+- the level: the floor line nearest LEVEL_M (an archive tower's) or DESIGN_LEVEL_M (a design tower's), STOREYS
+  storeys tall; an envelope floor inside the loft with its ClearBands row; SKY GATE's archive pod over its shaft's top
+  with none; NEEDLE's design floor in its crown's room (needle_room: its finished floor, the room's top under the
+  crown's roof) with none (the crown's glass is clear);
 - the floor fits: every SkyFloor part inside the facade glass's inner face at its height (the envelope floors), or
   inside the pod's box (the pod), between the floor slab's bottom and the room's top;
 - the pod (SKY GATE): its parts inside pod_box (the frame's POD_HALF along plan x, the slab's bottom to the room's
   top, the fascia's coplanar set past each), between the posts' inner faces, no part
   of it in a post;
-- the lift: the LiftLobby and its Lifts row (path, the plan x and y of the ground landing's: faceX, inward, door1Y,
-  pitch), the lobby's own checks of its doors, its shaft voids and the clear floor before the doors, its bare wall;
+- the lift: the LiftLobby and its Lifts row (path, z, storey) on the ground landing's lift wall (WALL_FIELDS: the
+  built Lobby row's, else the one lifts_row gives at the street for the same layout), the lobby's own checks of its
+  doors, its shaft voids and the clear floor before the doors, its bare wall;
 - routes on a ROUTE_CELL grid over the floor (every section part standing between STAND_Z and AVATAR_H): a
   CLEAR_PRIMARY-wide route out of the hall's mouth; an aisle (CLEAR_AISLE) round the core to all four faces; every
   seat and every telescope's viewer spot reachable by one avatar (Kit.House.AgentRadius, as the lobby's seats); the
   widest agent that goes round (INFO);
 - seating off the glass and the walls: each lounge group and bench CLEAR_AISLE off the core, FLOAT_GAP inside the
   guards; telescopes SCOPE_GAP apart;
-- the bar: one CounterTop, its stool Seats (MIN_STOOLS to BAR_STOOLS) at BAR_SEAT_Z, its BarAnchors order point on
-  the CounterTop's top,
-  and a NOTE when the face has no room for the staff lane;
+- the bar: one CounterTop, its stool Seats (an archive floor's MIN_STOOLS to BAR_STOOLS, a design floor's
+  DESIGN_STOOLS) at BAR_SEAT_Z, its BarAnchors order point on the CounterTop's top, and a NOTE when the face has no
+  room for the staff lane;
+- the seats: every Seat-flagged part one sitter's (its longer plan side under two SEAT_PITCH), as many as the bar's,
+  the lounge's and the benches' sitters, and every one a Seat (flag S); a design floor's lounge SOFA_GROUPS sofa groups;
 - the plates name every tower in view, Korean then English, no middle dot; no part takes a CITY name;
 - parts per floor within SKY_BUDGET, and per model within the chunk cap.
 
@@ -34,6 +39,7 @@ import seoul_rows as SR
 import seoul_towers as ST
 
 HANGUL = "[가-힣]"          # a Korean row has Hangul in it
+WALL_FIELDS = ("faceX", "inward", "door1Y", "pitch", "depth", "panelD", "bayWidth")   # a Lifts row's lift wall
 
 
 def _info(sky, ctx, tables):
@@ -45,9 +51,14 @@ def _info(sky, ctx, tables):
 
 def check_level(sky, ctx, fl, tower, bands):
     key = tower["key"]
-    m = sky["LEVEL_M"][key]
+    m = sky["DESIGN_LEVEL_M" if fl.design else "LEVEL_M"][key]
     near = abs(fl.z - ctx.z(m)) <= sky["FLOOR"] / 2 and fl.j >= 0
-    if fl.kind == sky["KIND_ENVELOPE"]:
+    if fl.kind == sky["KIND_ROOM"]:
+        room = sky["crown"]().needle_room(ctx, tower)
+        ok = (near and abs(fl.z - room["level"]) < sky["TOL"] and abs(fl.top - sky["SLAB_T"] - room["z1"]) < sky["TOL"]
+              and (bands is None or bands.get(key) == []))
+        what = "the crown's room (its floor %g, its roof's underside %g), no clear band" % (room["level"], room["z1"])
+    elif fl.kind == sky["KIND_ENVELOPE"]:
         want = [dict(z0=fl.z, z1=fl.top)]
         ok = near and fl.top <= tower["top"] and (bands is None or bands.get(key) == want)
         what = "clear band %s to %s inside the loft (top %s)" % (fl.z, fl.top, tower["top"])
@@ -115,10 +126,14 @@ def check_lift(sky, view, sky_model, fl, tower, lifts):
     out = [(ok, "%s: %s and its Lifts row at z %g" % (key, path, fl.z))]
     if not ok:
         return out
-    if ground is not None:
-        same = all(abs(row[f] - ground[f]) < sky["TOL"] for f in ("faceX", "inward", "door1Y", "pitch"))
-        out.append((same, "%s: the sky landing over the ground's (faceX %.3f, inward %d, door1Y %.3f, pitch %g)"
-                    % (key, row["faceX"], row["inward"], row["door1Y"], row["pitch"])))
+    built = ground is not None
+    if not built:
+        ground = LF.lifts_row(fl.lay, tower, 0.0, "")
+    same = all(abs(row[f] - ground[f]) < sky["TOL"] for f in WALL_FIELDS) and row["storey"] == LF.storey(fl.z)
+    out.append((same, "%s: the sky landing (storey %d) on the %s ground landing's lift wall (faceX %.3f, inward %d, "
+                "door1Y %.3f, pitch %g, depth %g, panelD %g, bayWidth %g)"
+                % (key, row["storey"], "built" if built else "computed", row["faceX"], row["inward"], row["door1Y"],
+                   row["pitch"], row["depth"], row["panelD"], row["bayWidth"])))
     out += LF.check_doors(view, lift, fl.lay, fl.z, key + " sky")
     out += LF.check_clear(view, fl.lay, fl.z, key + " sky")
     out += LF.check_wall(view, lift, fl.lay, fl.z, key + " sky")
@@ -253,8 +268,9 @@ def check_bar(sky, view, mine, fl, tower, info, anchors):
         o = a["orderPoint"]
         on_top = box[0] <= o["x"] <= box[3] and box[1] <= o["y"] <= box[4] and abs(o["z"] - box[5]) < sky["TOL"]
     n = info.get("stools", sky["BAR_STOOLS"])
+    lo, hi = sky["DESIGN_STOOLS"] if fl.design else (sky["MIN_STOOLS"], sky["BAR_STOOLS"])
     seats_ok = a is not None and len(a["seats"]) == n and len(a["lounge"]["seats"]) > 0
-    out = [(len(tops) == 1 and len(stools) == n and sky["MIN_STOOLS"] <= n <= sky["BAR_STOOLS"] and on_top and seats_ok,
+    out = [(len(tops) == 1 and len(stools) == n and lo <= n <= hi and on_top and seats_ok,
             "%s sky bar on the core's %s face: one %s, %d stool Seats at BAR_SEAT_Z %g, the order point on its top, "
             "%s's anchors" % (key, info.get("barFace"), sky["N_COUNTER_TOP"], len(stools), sky["BAR_SEAT_Z"],
                               a["key"] if a is not None else "no"))]
@@ -264,6 +280,31 @@ def check_bar(sky, view, mine, fl, tower, info, anchors):
                     "at the back bar (a wall bar)" % (key, info.get("barFace"), fl.depth(info.get("barFace")),
                                                        sky["bar_need"](True) + sky["CLEAR_AISLE"])))
     return out
+
+
+def check_seats(sky, view, mine, fl, tower, info, anchors):
+    """Every Seat one sitter's; as many as the bar's, the lounge's and the benches' sitters; a design lounge's groups."""
+    key, R = tower["key"], sky["ROLE"]
+    seats = [i for i in mine if SR.FLAG_SEAT in view.col(i, "flags")]
+    wide = sum(1 for i in seats if max(view.col(i, "sx"), view.col(i, "sy")) >= 2 * sky["SEAT_PITCH"])
+    bench_seats = sum(1 for i in mine if SR.FLAG_SEAT in view.col(i, "flags") and _role(view, i) == R["bench"])
+    a = anchors.get(key)
+    want = (len(a["seats"]) + len(a["lounge"]["seats"]) if a is not None else 0) + bench_seats
+    named = [i for i in mine if view.names.get(i) == sky["N"]["seat"]]
+    out = [(len(seats) > 0 and wide == 0 and len(seats) == want and sorted(named) == sorted(seats),
+            "%s sky: %d Seats (flag %s), one sitter each (%d too wide): %d bar, %d lounge, %d bench"
+            % (key, len(seats), SR.FLAG_SEAT, wide, len(a["seats"]) if a is not None else 0,
+               len(a["lounge"]["seats"]) if a is not None else 0, bench_seats))]
+    if fl.design:
+        groups = len(_groups(sky, view, mine, (R["lounge"],)))
+        lo, hi = sky["SOFA_GROUPS"]
+        out.append((lo <= groups <= hi, "%s sky: %d lounge sofa groups (%d to %d)" % (key, groups, lo, hi)))
+    return out
+
+
+def _role(view, i):
+    m = view.col(i, "meta")
+    return "" if m == 0 else view.metas[m - 1][0].split(".")[2]
 
 
 def check_names(sky, ctx, view, mine, fl, tower, towers):
@@ -299,7 +340,7 @@ def checks(ctx, tables, sky):
     anchors = tables.get(sky["KEY_ANCHORS"], {})
     towers = ST.tower_records(ctx)
     out = []
-    for tower in towers:
+    for tower in sky["sky_towers"](towers):   # every tower stays in view (towers_in_view's towers)
         key = tower["key"]
         fl = sky["Floor"](ctx, tower)
         sky_model = view.model_named(sky["M_SKY"], view.model_named(key, 0))
@@ -316,6 +357,7 @@ def checks(ctx, tables, sky):
         out += check_routes(sky, view, mine, fl, tower, scopes)
         out += check_floating(sky, view, mine, fl, tower, scopes)
         out += check_bar(sky, view, mine, fl, tower, floors.get(key, {}), anchors)
+        out += check_seats(sky, view, mine, fl, tower, floors.get(key, {}), anchors)
         out += check_names(sky, ctx, view, mine, fl, tower, towers)
         out += check_counts(sky, view, mine, tower)
     return out

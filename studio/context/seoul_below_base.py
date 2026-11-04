@@ -164,10 +164,9 @@ PLANT_L2 = [   # (name, kind, L2 corridor, side, s0, length, depth): the plant m
     ("Water tanks", "water_tanks", "B", -1, 86, 50, 36), ("Data room", "data", "C", -1, 32, 60, 40),
     ("Deep storage", "deep_storage", "C", -1, 96, 30, 24),
 ]
-# Where each gallery's fixed pieces sit: the L1<->L2 stair (side, s0), the lobby stair's side in each raft slot (the
-# service lift on the other), and each riser branch's gallery (the one its archive cable route runs to).
+# Where each gallery's fixed pieces sit: the L1<->L2 stair (side, s0), and each riser branch's gallery (the one its
+# archive cable route runs to).
 L12_STAIRS = dict(A=(1, 108), C=(1, 92))
-LOBBY_STAIR_SIDE = dict(A=-1, B=-1, C=1)  # A's right (+u); B and C mirror it about the arrival axis
 DOCK_SIDE = -1                             # the dock leaves gallery A on its right: +u, the ramp's direction (plan south)
 # A door off its wall's middle (its centre's offset along the room from the room's middle, by room name): the
 # workshop's welding bay and tool cabinet take one end of its corridor wall and the drill press the other (the stores
@@ -189,8 +188,13 @@ TELEPORT_STOPS = ("PIT", "DOCK", "PLANT")   # answer 61: the staff teleport's th
 ENTRANCE_COLUMN = "stadium.perimeter_column.017"   # answer 14: the grand entrance stands in its place
 LIFT_IDS = dict(stage="StageLift", goods="GoodsLift", A="ServiceLiftA", B="ServiceLiftB", C="ServiceLiftC")
 FLUSH = LIFTS["FLUSH"]   # a Lift record stop's flush flag (the lifts module's), and a layout lift's flush stop keys
+ENCLOSED = LIFTS["ENCLOSED"]   # a Lift record stop's flag that another section builds its landing (the lifts
+                              # module's), and a layout lift's enclosed stop keys
+LANDING = LIFTS["LANDING"]     # an enclosed stop's landing path (the lifts module's), and a layout lift's {key: path}
 GOODS_PLAZA = "GoodsLiftPlaza"              # the goods lift's head at the street (shaft and landing), s1's name
 SERVICE_SHAFT = "Service lift %s shaft"     # a service lift's shaft head (s4 opens its lobby floor) by gallery key
+HEADS_ERROR = "error"                       # lobby_heads' key for why a tower's interiors give no heads
+LOBBY_Z, FLOOR_TOP, FLOOR_BOTTOM = "z", "floor_top", "floor_bottom"   # design_lobby's z and its lobby floor's faces
 
 # The other sections' agreed figures until their tables publish them (s5's messages, 2026-11-02).
 S2_DECK_SLAB_M = 0.3            # s2: the deck slab, top +2.5 m, underside +2.2 m
@@ -437,12 +441,46 @@ def _towers(ctx):
         if not hits:
             raise ValueError(f"seoul_below: gallery {key}'s axis meets no tower's footprint ({ctx.footprint_source()})")
         name = hits[0][1]
-        out[key] = dict(name=name, poly=polys[name], ko=_tower_ko(ctx, name),
+        out[key] = dict(name=name, poly=polys[name], ko=_tower_ko(ctx, name), lobby=lobby_heads(ctx, name),
                         galleries=[_ccw(_local(ctx, f[ctx.FP_POINTS])) for f in fps
                                    if f[ctx.FP_NAME] == name and f[ctx.FP_PART] == ctx.PART_GALLERY])
     if len({tw["name"] for tw in out.values()}) != len(out):
         raise ValueError(f"seoul_below: two galleries meet one tower: {[(k, tw['name']) for k, tw in out.items()]}")
     return out
+
+
+def lobby_heads(ctx, name):
+    """The tower interiors' below-street heads for the tower named name (seoul_towers_lobby_design_plan's
+    below_heads_named, which reads only ctx and the archive), in the local frame: {stair {poly (the floor's cut, CCW),
+    open, arrival [a, b], wallT}, shaft {poly, centre, doorX (+1 or -1: plan +x or -x), wallT}, landing {poly}, z
+    {floor_top, floor_bottom}}; or {error: why} when the interiors' plan has no room for them."""
+    import seoul_towers_lobby_design_plan as DP   # here: it loads the towers' modules, which never load Below at import
+    try:
+        h = DP.below_heads_named(ctx, name)
+        z = DP.design_lobby(ctx, name)[LOBBY_Z]
+    except ValueError as e:
+        return {HEADS_ERROR: str(e)}
+    st, sh = h[DP.HEAD_STAIR], h[DP.HEAD_SHAFT]
+    return dict(stair=dict(poly=_ccw(_local(ctx, st["poly"])), open=_ccw(_local(ctx, st["open"])),
+                           arrival=_local(ctx, st["arrival"]), wallT=st["wallT"]),
+                shaft=dict(poly=_ccw(_local(ctx, sh["poly"])), centre=_local(ctx, [sh["centre"]])[0],
+                           doorX=sh["doorX"], wallT=sh["wallT"]),
+                landing=dict(poly=_ccw(_local(ctx, h[DP.HEAD_LANDING]["poly"]))),
+                z=dict(floor_top=z[FLOOR_TOP], floor_bottom=z[FLOOR_BOTTOM]))
+
+
+def tower_heads_path(name):
+    """The path under Workspace of the tower interiors' heads model in the lobby of the tower named name (an enclosed
+    service lift stop's landing, where they build its door): <SeoulNames ROOT>.<Models.Towers>.<the tower's key in
+    seoul_towers_values.TOWERS>.<seoul_towers_layout.M_LOBBY>.<seoul_towers_lobby_design_plan.M_HEADS>."""
+    import seoul_towers_layout as TL   # here: the towers' modules never load Below at import (as lobby_heads)
+    import seoul_towers_lobby_design_plan as DP
+    from seoul_towers_values import TOWERS
+    keys = [row[0] for row in TOWERS if row[3] == name]
+    if len(keys) != 1:
+        raise ValueError(f"seoul_below: {name!r} is {len(keys)} of seoul_towers_values.TOWERS' towers, not one")
+    names = LIFTS["NAMES"]
+    return LIFTS["PATH_SEP"].join((names["root"], names["towers"], keys[0], TL.M_LOBBY, DP.M_HEADS))
 
 
 def _tower_ko(ctx, name):
