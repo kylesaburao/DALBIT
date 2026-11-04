@@ -19,16 +19,10 @@ What it owns (models at the section's top, parent 0):
   and a dark sign panel in the transom over the door carrying the one-row "출구 EXIT n" on both faces, out and in.
   The two exits inside each joint (answer 91) keep only their sign panel, hung under the joint's head bar on their
   axis, signed both faces.
-- InnerWall01 to InnerWall06 (answer 56): the concourse's inner glazed wall just outside dims.INNER_FASCIA_R, slab to
-  soffit, on the 3-degree bay grid (120-gon chords): a mullion on each vertex, a dark kick, a brass sill line and
-  glass per bay; cut on each entrance's radial path and wherever a stair well crosses the wall line, each cut framed
-  by posts (its jambs, END_POST_W, Fin, slab to the concourse's clear height) that stop outside it. A well's head is
-  the well grown by the floor's head_reach (its nosing and guard) plus WELL_HEAD_GAP. The arrival's path is widened
-  to its well's head plus a ROUTE_MIN_STUDS lane each side; at each concourse well (answer 80) the wall opens over the
-  head's arc plus a ROUTE_MIN_STUDS lane at each end, from the head to the wall's band, between two radial lines (an
-  end its post would bring onto a bay vertex moves on past that vertex). The wells and their heads stay across the
-  wall's line, the audience floor open on one side and the concourse on the other. Six sectors of 60 degrees from
-  archive 30 degrees, CCW (the ring sectors' edges).
+- InnerWall01 to InnerWall06 (answer 56): the concourse's inner glazed wall, cut on each entrance's radial path (the
+  arrival's widened to its well's head plus a ROUTE_MIN_STUDS lane each side) and round every well's head (the well
+  grown by the floor's head_reach plus WELL_HEAD_GAP), built after the openings by seoul_stadium_innerwall (its
+  docstring) through this module's writer.
 
 The glazing line inside each opening's span (seoul_stadium_drum.opening_spans: `half` either side of the axis, square to
 it) is this module's from the slab to the span's top: every member there is laid per facet of the drum's
@@ -45,11 +39,10 @@ API:
   and "arrival" to lists of convex plan-stud polygons (the stair wells).
 - checks(ctx, tables, openings=None) -> list[(bool, str)]: the entry the facade calls; seoul_stadium_entrances_checks
   holds them (they rebuild into a fresh writer, as build is pure). part_counts(o) -> {model: parts}.
-- For seoul_stadium_entrances_checks: _build(ctx, w, openings) -> (Out, records, specs), _extent and _grown, the
-  Out, Note and Spec types, door_band.
-- wall_radius() -> metres: the inner wall's vertex radius (its centre line); WALL_D its depth (the floor reads both).
+- For seoul_stadium_entrances_checks and seoul_stadium_innerwall: _build(ctx, w, openings) -> (Out, records, specs),
+  _extent, _grown, _archive, _frame_poly and local, the Out, Note and Spec types, door_band, and the shared members
+  (MULLION_W, PANE_T, KICK_H) and finishes.
 - well_heads(ctx, openings) -> list of plan polygons: every well grown by the floor's head reach and WELL_HEAD_GAP.
-- well_cuts(ctx, openings) -> list of plan polygons: the inner wall's opening at each concourse well (convex quads).
 - grow(poly, d) -> plan polygon: a convex polygon grown by d (studs) on every side.
 - ATTR_ROUTE_ID, the exit models' attribute name (for SeoulNames.Stadium); R_* the records' field names.
 
@@ -96,8 +89,6 @@ JOINT_PORTAL_ID = "house.stadium.joint_portal.%03d"   # a joint's posts, head an
 ARRIVAL_CANOPY_ID = "house.stadium.arrival_canopy.001"
 LOBBY_PANEL_ID = "house.stadium.lobby_ceiling.001"
 TOTEM_ID = "house.stadium.wayfinding_totem.%03d"
-INNER_WALL_ID = "house.stadium.inner_glazing.%03d"
-MODEL_INNER_WALL = "InnerWall%02d"
 LABEL_FONT = "LabelFont"
 LOBBY_LIGHT = rows.LIGHT_KIT + "LobbyCeiling"             # Kit.Light.LobbyCeiling: a lit lobby ceiling
 # the archive objects' fields (docs/detail-notes/seoul/archive)
@@ -158,6 +149,7 @@ SIGN_FIT = 0.005          # an exit's sign panel stops this short of the outer c
 # --- jambs, canopy, lobby -------------------------------------------------------------------------------------------
 ARCHIVE_JAMB = "stadium.portal_jamb.001"   # the arrival jambs copy its section and its offsets from its axis
 BRASS_LINE_H = 0.06       # a brass line round a jamb
+KICK_H = 0.3              # a jamb's lower brass line, and the inner wall's dark kick (seoul_stadium_innerwall)
 BRASS_PROUD = 0.015       # brass lines and caps stand this proud of the stone or bronze
 CANOPY_UNDER = dims.ARRIVAL_CANOPY_UNDER
 CANOPY_TOP = dims.ARRIVAL_CANOPY_TOP  # under the fins' start (dims.ARRIVAL_HEAD)
@@ -177,19 +169,6 @@ TOTEM_LANE_GAP = 0.3      # a totem stands this far outside the lane it lines
 TOTEM_SIGN_MARGIN = 0.1   # the sign plate inset from the totem's sides and top
 ROUTE_MIN_STUDS = 12.0    # docs/ops/rules.md: primary routes at least 12 studs (the arrival stair's lanes)
 WELL_HEAD_GAP = 0.05      # the inner wall and the arrival's lanes start this far outside a well's head
-CUT_HALVINGS = 40         # halvings finding a concourse well's opening end: far finer than a part's precision
-
-# --- the inner wall ---------------------------------------------------------------------------------------------------
-WALL_SETBACK = 0.05       # the wall's inner face this far outside the roof's inner fascia face
-WALL_D = 0.12             # mullions, posts and kick
-KICK_H = 0.3              # the dark kick (also the jambs' lower brass line)
-SILL_H = 0.05             # the brass sill line on the kick
-SILL_PROUD = 0.02         # the sill stands proud of the kick each side
-END_POST_W = 0.12         # a cut's framing post
-JOINT_GAP = 0.005         # bay infill stops short of a vertex mullion turned half a bay off its chord
-CUT_REACH = 1.0           # a path's cut polygon reaches this far either side of the wall line
-INNER_WALL_SECTORS = 6
-SECTOR_START = 30.0       # sector edges on d2's ring sectors (the truss lines 90, 210, 330 and their mid-lines)
 
 LENGTH_EPS = 1e-6
 
@@ -400,63 +379,6 @@ def _grown(ctx: Any, polys: Sequence[Sequence[Point]]) -> list[Polygon]:
 
 def well_heads(ctx: Any, openings: dict[str, list[Polygon]]) -> list[Polygon]:
     return _grown(ctx, [p for key in (OPEN_WELLS, OPEN_ARRIVAL) for p in openings[key]])
-
-
-def _band_clear(ctx: Any, head: Polygon, deg: float) -> float:
-    """Studs from the inner wall's band (its sill's depth either side of the chords) on the radial line at archive
-    angle deg to a well's head."""
-    d, apothem = WALL_D / 2 + SILL_PROUD, wall_radius() * math.cos(HALF_FACET)
-    return sc.polygon_distance([ctx.xy(*_archive(deg, 0.0, r)) for r in (apothem - d, apothem + d)], head)
-
-
-def _cut_end(ctx: Any, head: Polygon, extreme: float, side: float) -> float:
-    """The archive angle past the head's extreme angle (side +1 counter-clockwise, -1 clockwise) where the inner
-    wall's band stands ROUTE_MIN_STUDS clear of the head: found by halving from the angle where the band's inner
-    edge alone stands that far off the head's angular sweep."""
-    lane = ROUTE_MIN_STUDS / ctx.studs(1.0)
-    inner = wall_radius() * math.cos(HALF_FACET) - WALL_D / 2 - SILL_PROUD
-    lo, hi = 0.0, math.degrees(math.asin(lane / inner))
-    for _ in range(CUT_HALVINGS):
-        mid = (lo + hi) / 2
-        if _band_clear(ctx, head, extreme + side * mid) >= ROUTE_MIN_STUDS:
-            hi = mid
-        else:
-            lo = mid
-    return extreme + side * hi
-
-
-def _off_vertex(end: float, side: float) -> float:
-    """A cut end moved out past the bay vertex its framing post (or the post's joint) would reach: the cut then runs
-    through that vertex and stops a joint's width onto the next chord, so the post never meets a neighbour's infill
-    across a vertex without its mullion."""
-    zone = math.degrees((MULLION_W / 2 + JOINT_GAP) / wall_radius())
-    post = math.degrees(END_POST_W / wall_radius())
-    k = (end - dims.RING_PHASE) / dims.BAY_DEG
-    vertex = dims.RING_PHASE + dims.BAY_DEG * (math.floor(k) + 1 if side > 0 else math.ceil(k) - 1)
-    return vertex + side * zone if (vertex - end) * side <= post + zone else end
-
-
-def _sector(ctx: Any, a0: float, a1: float) -> Polygon:
-    """The convex plan quad between the radial lines at archive angles a0 and a1 (a0 < a1) holding the inner wall's
-    band: its inner corners CUT_REACH inside the wall's line, its outer chord CUT_REACH outside it."""
-    r_in = wall_radius() - CUT_REACH
-    r_out = (wall_radius() + CUT_REACH) / math.cos(math.radians((a1 - a0) / 2))
-    return [ctx.xy(*_archive(a, 0.0, r)) for a, r in ((a0, r_in), (a0, r_out), (a1, r_out), (a1, r_in))]
-
-
-def well_cuts(ctx: Any, openings: dict[str, list[Polygon]]) -> list[Polygon]:
-    """The inner wall's opening at each concourse well (answer 80): over the arc of the well's head (the well grown
-    by the floor's head reach and WELL_HEAD_GAP) plus a lane of ROUTE_MIN_STUDS at each end, from the head to the
-    wall's band, as a quad between two radial lines."""
-    out = []
-    for head in _grown(ctx, openings[OPEN_WELLS]):
-        t, r = local(ctx, 0.0, (sum(p[0] for p in head) / len(head), sum(p[1] for p in head) / len(head)))
-        centre = math.degrees(math.atan2(t, r))
-        rel = [(math.degrees(math.atan2(*local(ctx, 0.0, p))) - centre + HALF_TURN) % FULL_TURN - HALF_TURN
-               for p in head]
-        out.append(_sector(ctx, _off_vertex(_cut_end(ctx, head, centre + min(rel), -1.0), -1.0),
-                           _off_vertex(_cut_end(ctx, head, centre + max(rel), 1.0), 1.0)))
-    return out
 
 
 class Stack(NamedTuple):
@@ -776,105 +698,6 @@ def _totems(o: Out, s: Spec) -> None:
         _totem(o, s.theta, t, r, text)
 
 
-# --- the inner wall ---------------------------------------------------------------------------------------------------
-def wall_radius() -> float:
-    """The inner wall's vertex radius (metres): its centre line on the 120-gon's vertices."""
-    return dims.INNER_FASCIA_R + WALL_SETBACK + WALL_D / 2
-
-
-_wall_radius = wall_radius  # the floor's current name for it
-
-
-def _cut_polys(ctx: Any, spec_list: list[Spec], openings: dict[str, list[Polygon]]) -> list[Polygon]:
-    out = [_frame_poly(ctx, s.theta, s.t_lo, s.t_hi, wall_radius() - CUT_REACH, wall_radius() + CUT_REACH)
-           for s in spec_list]
-    return out + well_heads(ctx, openings) + well_cuts(ctx, openings)
-
-
-def _chord_cuts(ctx: Any, mid: float, half: float, apothem: float, cuts: list[Polygon]) -> list[tuple[float, float]]:
-    """The merged cut intervals (metres along the chord, -half..half) of the cut polygons over the chord's band."""
-    d = WALL_D / 2 + SILL_PROUD
-    band = _frame_poly(ctx, mid, -half, half, apothem - d, apothem + d)
-    spans = []
-    for poly in cuts:
-        clip = geom.clip_convex(band, poly)
-        if len(clip) >= geom.MIN_POLYGON_SIDES and geom.polygon_area(clip) > LENGTH_EPS:
-            ts = [local(ctx, mid, p)[0] / ctx.studs(1.0) for p in clip]
-            spans.append((max(-half, min(ts)), min(half, max(ts))))
-    merged: list[tuple[float, float]] = []
-    for a, b in sorted(spans):
-        if len(merged) > 0 and a <= merged[-1][1]:
-            merged[-1] = (merged[-1][0], max(merged[-1][1], b))
-        else:
-            merged.append((a, b))
-    return merged
-
-
-def _solid(half: float, cuts: list[tuple[float, float]], start_mullion: bool, end_mullion: bool
-           ) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
-    """The chord's infill intervals and its cut posts' intervals."""
-    posts = []
-    for a, b in cuts:
-        if a > -half + LENGTH_EPS:
-            posts.append((max(-half, a - END_POST_W), a))
-        if b < half - LENGTH_EPS:
-            posts.append((b, min(half, b + END_POST_W)))
-    lo = -half + (MULLION_W / 2 + JOINT_GAP if start_mullion else 0.0)
-    hi = half - (MULLION_W / 2 + JOINT_GAP if end_mullion else 0.0)
-    blocked = sorted(posts + cuts)
-    infill, cursor = [], lo
-    for a, b in blocked:
-        if a - cursor > MULLION_W:
-            infill.append((cursor, min(a, hi)))
-        cursor = max(cursor, b)
-    if hi - cursor > MULLION_W:
-        infill.append((cursor, hi))
-    return [(a, b) for a, b in infill if b - a > MULLION_W], posts
-
-
-def _clear_of(cuts: list[tuple[float, float]], a: float, b: float) -> bool:
-    return all(cb + END_POST_W <= a or ca - END_POST_W >= b for ca, cb in cuts)
-
-
-def _use_sector(o: Out, angle: float) -> None:
-    """The inner wall's sector model for a member at this archive angle: 1 from SECTOR_START, CCW."""
-    k = int(((angle - SECTOR_START) % FULL_TURN) // (FULL_TURN / INNER_WALL_SECTORS)) + 1
-    o.use(MODEL_INNER_WALL % k, INNER_WALL_ID % k)
-
-
-def _bay(o: Out, mid: float, apothem: float, infill: list[tuple[float, float]],
-         posts: list[tuple[float, float]]) -> None:
-    r0, r1 = apothem - WALL_D / 2, apothem + WALL_D / 2
-    sill0 = KICK_H + SILL_H
-    for a, b in infill:
-        o.box(mid, a, b, r0, r1, dims.SLAB_TOP, KICK_H, DARK_STONE, SOLID)
-        o.box(mid, a, b, r0 - SILL_PROUD, r1 + SILL_PROUD, KICK_H, sill0, BRASS, SOLID)
-        o.box(mid, a, b, apothem - PANE_T / 2, apothem + PANE_T / 2, sill0, dims.CONCOURSE_CLEAR, GLASS, GLAZED)
-    for a, b in posts:
-        o.box(mid, a, b, r0, r1, dims.SLAB_TOP, dims.CONCOURSE_CLEAR, FIN, SOLID)
-
-
-def _inner_wall(o: Out, spec_list: list[Spec], openings: dict[str, list[Polygon]]) -> None:
-    n, step, rw = dims.RING_FACETS, dims.BAY_DEG, wall_radius()
-    half, apothem = rw * math.sin(math.radians(step / 2)), rw * math.cos(math.radians(step / 2))
-    polys = _cut_polys(o.ctx, spec_list, openings)
-    mids = [dims.RING_PHASE + (i + 0.5) * step for i in range(n)]
-    cuts = [_chord_cuts(o.ctx, m, half, apothem, polys) for m in mids]
-    zone = MULLION_W / 2 + JOINT_GAP
-    mullion = [_clear_of(cuts[i - 1], half - zone, half) and _clear_of(cuts[i], -half, -half + zone)
-               for i in range(n)]   # vertex i, between chord i - 1 and chord i
-    for i, mid in enumerate(mids):
-        _use_sector(o, mid)
-        infill, posts = _solid(half, cuts[i], mullion[i], mullion[(i + 1) % n])
-        _bay(o, mid, apothem, infill, posts)
-    for i in range(n):
-        if mullion[i]:
-            angle = dims.RING_PHASE + i * step
-            _use_sector(o, angle)
-            o.box(angle, -MULLION_W / 2, MULLION_W / 2, rw - WALL_D / 2, rw + WALL_D / 2, dims.SLAB_TOP,
-                  dims.CONCOURSE_CLEAR, FIN, SOLID)
-
-
 # --- records and build -----------------------------------------------------------------------------------------------
 def _record(ctx: Any, s: Spec) -> dict[str, Any]:
     x, y = ctx.xy(*_archive(s.theta, 0.0, dims.GLAZING_R))
@@ -913,7 +736,9 @@ def _build(ctx: Any, w: Any, openings: dict[str, list[Polygon]]) -> tuple[Out, l
             _canopy(o, s)
             _lobby_panel(o, s)
             _totems(o, s)
-    _inner_wall(o, spec_list, openings)
+    import seoul_stadium_innerwall as iw  # it imports this module, so it loads where it runs
+
+    iw.build(o, spec_list, openings)
     return o, [_record(ctx, s) for s in spec_list], spec_list
 
 

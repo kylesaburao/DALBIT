@@ -34,6 +34,7 @@ import seoul_stadium_entrances as ent  # noqa: E402
 import seoul_stadium_entrances_checks as entc  # noqa: E402
 import seoul_stadium_floor as fl  # noqa: E402
 import seoul_stadium_geom as geom  # noqa: E402
+import seoul_stadium_innerwall as iw  # noqa: E402
 import seoul_stadium_test as facade_test  # noqa: E402  (fake_heads)
 
 # The brief's fake wells (archive metres and degrees).
@@ -128,8 +129,8 @@ def test_well_cuts(ctx: Any, o: ent.Out, openings: dict[str, Any], label: str) -
     outline) with a lane each end: on each side the nearest wall part below the door head stands at least
     ROUTE_MIN_STUDS off the head, and not over-wide: at most the cut's WELL_HEAD_GAP, a post and its joint (an end moved
     off a bay vertex) and a member's depth past that."""
-    wall = [n for n in o.notes if n.model.startswith(ent.MODEL_INNER_WALL[:-4]) and n.z0 < ctx.z(ent.DOOR_HEAD_HOUSE)]
-    slack = ctx.studs(ent.WELL_HEAD_GAP + ent.END_POST_W + ent.MULLION_W / 2 + ent.JOINT_GAP + ent.WALL_D)
+    wall = [n for n in o.notes if n.model.startswith(iw.MODEL_INNER_WALL[:-4]) and n.z0 < ctx.z(ent.DOOR_HEAD_HOUSE)]
+    slack = ctx.studs(ent.WELL_HEAD_GAP + iw.END_POST_W + ent.MULLION_W / 2 + iw.JOINT_GAP + iw.WALL_D)
     for poly in openings[ent.OPEN_WELLS]:
         head = ent.grow(poly, fl.head_reach(ctx))
         centre = _archive_deg(ctx, (sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly)))
