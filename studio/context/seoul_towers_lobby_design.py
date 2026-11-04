@@ -137,19 +137,22 @@ def _guard_layers(z):
 
 
 def stair_guard(rows, plan, stair, kw, trim_kw):
-    """The house guard on the centre line of the well's wall round the stair's cut, in the stair's frame: both long
-    sides corner to corner, the drum end between them, the arrival end from the axis side to the top flight (the
-    arrival open); and a brass line flush in the floor along the arrival, SET off the cut."""
+    """The house guard round the stair's cut, in the stair's frame, on its centre lines (the stair's guard): on the
+    well's wall along both long sides and the drum end, and at the arrival end on the floor past the opening's line
+    (no wall there) from the axis side to the top flight; the axis side's run corner to corner, the drum end and the
+    arrival end butting into it and the outer side, which stops on the opening's line beside the arrival (open). A
+    brass line flush in the floor along the arrival, SET off the opening's line."""
     f, z = plan["frame"], stair["z"]
-    u0, u1, v0, v1 = stair["rect"]
-    side, t = stair["side"], stair["wallT"]
-    ua, ub, va, vb = u0 + t / 2, u1 - t / 2, v0 + t / 2, v1 - t / 2
-    v_in = va if side > 0 else vb
+    u1 = stair["rect"][1]
+    ua, ub, va, vb = stair["guard"]
+    side = stair["side"]
+    v_in, v_out = (va, vb) if side > 0 else (vb, va)
     arrival_v, out_v = stair["arrivalV"]
     for w, za, zb, finish, name in _guard_layers(z):
         h = w / 2
         lo, hi = sorted((v_in + side * h, arrival_v))
-        for r in ((ua - h, ub + h, va - h, va + h), (ua - h, ub + h, vb - h, vb + h), (ua - h, ua + h, va + h, vb - h),
+        a0, a1 = sorted((v_in + side * h, v_out - side * h))
+        for r in ((ua - h, ub + h, v_in - h, v_in + h), (ua - h, u1, v_out - h, v_out + h), (ua - h, ua + h, a0, a1),
                   (ub - h, ub + h, lo, hi)):
             rows.name(f.box(rows, *r, za, zb, finish=finish, flags=S, **kw), name)
     lo, hi = sorted((arrival_v, out_v))
@@ -160,7 +163,8 @@ def stair_guard(rows, plan, stair, kw, trim_kw):
 def service_shaft(rows, plan, shaft, kw, door_kw):
     """The service lift's enclosure over the floor, from its top to the hall's ceiling: walls the shaft's wallT thick
     on the floor's cut edge (the back and the ends ShaftWall, the door side LobbyWall), the landing door on the door
-    side (seoul_towers_lift.door_leaves: SERVICE_DOOR_W wide, SERVICE_DOOR_H high) and the wall over it."""
+    side (seoul_towers_lift.door_leaves: SERVICE_DOOR_W wide, SERVICE_DOOR_H high, its leaves SERVICE_DOOR_NAME, the
+    house service lift's Kit.Lifts.Service.DoorName) and the wall over it."""
     (cx, cy), dx, t = shaft["centre"], shaft["doorX"], shaft["wallT"]
     lay = dict(x=lambda u: cx + dx * u, cy=cy)      # u toward the door, along plan x; v along plan y
     z0, z1 = shaft["z"], plan["z"]["ceiling"]
@@ -170,7 +174,7 @@ def service_shaft(rows, plan, shaft, kw, door_kw):
         rows.name(local_box(rows, lay, *r, z0, z1, **wall), N_SHAFT)
     for r in ((hu - t, hu, -hv, -a, z0), (hu - t, hu, a, hv, z0), (hu - t, hu, -a, a, z0 + DP.SERVICE_DOOR_H)):
         rows.name(local_box(rows, lay, *r, z1, **wall), N_WALL)
-    door_leaves(rows, lay, hu - t / 2, -a, a, z0, DP.SERVICE_DOOR_H, door_kw)
+    door_leaves(rows, lay, hu - t / 2, -a, a, z0, DP.SERVICE_DOOR_H, door_kw, name=DP.SERVICE_DOOR_NAME)
 
 
 # ---------------------------------------------------------------------------------------------------- the ring's face

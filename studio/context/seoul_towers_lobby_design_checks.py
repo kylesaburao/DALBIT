@@ -23,8 +23,9 @@ reads no section). Per tower:
   own parts standing in it, the floor whole over it outside the heads;
 - the below-street heads (check_heads): the BelowHeads row the same as below_heads(ctx, tower) and every record
   flush with the floor; for the stair's cut and the shaft, no floor inside, the floor round them, nothing but the
-  guard in the cut and nothing at all inside the shaft's walls; the guard on every edge of the cut but the arrival,
-  BALUSTRADE_H high, the arrival open; the shaft's walls and its landing door on its door side; the landing floored
+  guard in the cut and nothing at all inside the shaft's walls; the floor reaching the opening's line along the
+  arrival (no wall there); the guard on every edge of the cut but the arrival, BALUSTRADE_H high, the arrival open;
+  the shaft's walls and its landing door (Kit.Lifts.Service.DoorName leaves) on its door side; the landing floored
   and clear;
 - the ring's roof flat at TERRACE_Z with nothing on it, and the Terraces row;
 - the chunk caps, the names and signs, the street door facing away from the drum and its approach under the
@@ -54,7 +55,7 @@ import seoul_towers_lobby_design_plan as DP  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
 from seoul_towers_layout import (  # noqa: E402
     AGENT_R, AVATAR_H, CHAIR_DEPTH, CLEAR_AISLE, CLEAR_PRIMARY, EPS, FIN2_D, FLOOR_LOBBY, GLASS_T, KEY_ARRIVALS,
-    KEY_LIFTS, KEY_OPENINGS, KEY_TERRACES, KIND_ENTRANCE, LOBBY_H, CANOPY_T, MCOL, M_LIFT, M_LOBBY, N_DOOR,
+    KEY_LIFTS, KEY_OPENINGS, KEY_TERRACES, KIND_ENTRANCE, LOBBY_H, CANOPY_T, MCOL, M_LIFT, M_LOBBY,
     PATH_ROOT, PATH_SEP, PCOL, ROLE, RP, SET, STAND_Z, View, ccw, cell, clip, contains, hull, inside, overlap, reach,
     region_free_grid, vdot, vlen, vsub, vunit)
 from seoul_towers_lift import (  # noqa: E402
@@ -522,14 +523,27 @@ def _hole(view, plan, poly, other, floor, mine, allowed, what):
 
 
 def _guard_runs(stair):
-    """The stair's wall centre line, edge by edge: (guarded, p, q) in the stair's frame, the arrival open."""
-    u0, u1, v0, v1 = stair["rect"]
-    t, side = stair["wallT"], stair["side"]
-    ua, ub, va, vb = u0 + t / 2, u1 - t / 2, v0 + t / 2, v1 - t / 2
-    v_in = va if side > 0 else vb
+    """The guard's centre lines (the stair's guard), edge by edge: (guarded, p, q) in the stair's frame: the axis side
+    to the arrival end's line, the outer side to the opening's line, the drum end, the arrival end to the top flight,
+    and the arrival, open."""
+    u1 = stair["rect"][1]
+    ua, ub, va, vb = stair["guard"]
+    v_in, v_out = (va, vb) if stair["side"] > 0 else (vb, va)
     arrival_v, out_v = stair["arrivalV"]
-    return [(True, (ua, va), (ub, va)), (True, (ua, vb), (ub, vb)), (True, (ua, va), (ua, vb)),
+    return [(True, (ua, v_in), (ub, v_in)), (True, (ua, v_out), (u1, v_out)), (True, (ua, va), (ua, vb)),
             (True, (ub, v_in), (ub, arrival_v)), (False, (ub, arrival_v), (ub, out_v))]
+
+
+def _arrival_floor(view, plan, stair, floor):
+    """The floor reaching the opening's line along the arrival: points SET past it covered, so no gap over SET is
+    left behind the top flight's last nosing."""
+    f = plan["frame"]
+    u1 = stair["rect"][1]
+    arrival_v, out_v = stair["arrivalV"]
+    pts = [f.plan(*uv) for uv in _edge_samples((u1 + SET, arrival_v), (u1 + SET, out_v))]
+    got = _covered(view, floor, pts)
+    return [(got == len(pts), f"{plan['key']}: the floor reaches the stair's arrival edge (the opening's line, no wall "
+                              f"there): {got} of {len(pts)} points SET {SET} past it covered")]
 
 
 def _guard_check(view, plan, stair, mine):
@@ -558,7 +572,7 @@ def _shaft_check(view, plan, shaft, mine):
     house's service lift door), nothing at all inside its walls."""
     z, top = shaft["z"], plan["z"]["ceiling"]
     walls = [i for i in mine if _role(view, i) == HEAD_SHAFT and view.aabb(i)[5] >= top - SET]
-    leaves = [i for i in mine if _role(view, i) == HEAD_DOOR and view.names.get(i) == N_DOOR]
+    leaves = [i for i in mine if _role(view, i) == HEAD_DOOR and view.names.get(i) == DP.SERVICE_DOOR_NAME]
     mid = ccw(DL.offset(shaft["poly"], -shaft["wallT"] / 2))
     door = shaft["door"]
     pts = [p for k in range(len(mid)) for p in _edge_samples(mid[k], mid[(k + 1) % len(mid)])]
@@ -573,7 +587,8 @@ def _shaft_check(view, plan, shaft, mine):
     ok = lost == 0 and len(leaves) == 2 and on_side and abs(span - vlen(vsub(door[1], door[0]))) <= SET \
         and high == {DP.SERVICE_DOOR_H} and len(inside_it) == 0
     return [(ok, f"{plan['key']}: the service lift's walls round {len(pts) - lost} of {len(pts)} points of its centre "
-                 f"line to the ceiling; {len(leaves)} door leaves on its door side (plan x {shaft['doorX']:+d}), "
+                 f"line to the ceiling; {len(leaves)} {DP.SERVICE_DOOR_NAME} leaves on its door side (plan x "
+                 f"{shaft['doorX']:+d}), "
                  f"{span:.2f} wide, {sorted(high)} high (SERVICE_DOOR_W {DP.SERVICE_DOOR_W}, SERVICE_DOOR_H "
                  f"{DP.SERVICE_DOOR_H}); {len(inside_it)} parts inside its walls")]
 
@@ -588,6 +603,7 @@ def check_heads(view, plan, heads, row, mine):
     floor = [i for i in mine if _role(view, i) == ROLE["floor"]]
     out += _hole(view, plan, st["poly"], [sh["poly"]], floor, mine, (HEAD_GUARD,), "the stair's cut")
     out += _hole(view, plan, sh["poly"], [st["poly"]], floor, mine, (HEAD_SHAFT, HEAD_DOOR), "the shaft")
+    out += _arrival_floor(view, plan, st, floor)
     out += _guard_check(view, plan, st, mine) + _shaft_check(view, plan, sh, mine)
     inner = _quad_samples(ccw(DL.offset(la["poly"], -SET)))
     got = _covered(view, floor, inner)

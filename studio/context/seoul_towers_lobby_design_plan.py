@@ -78,15 +78,17 @@ API (plan studs; z above the street)
 
 The heads (answer 100; s4 publishes them, b2's Below fits under them). Plan studs, z above the street; every
 polygon CCW in plan; each record's z is design_plan's z floor_top. below_heads returns {key, z, stair, shaft, landing}:
-    stair    poly: the floor's cut, STAIR_CUT_L along the axis by STAIR_CUT_W, the clear opening and BELOW_WALL_T of
-             the well's wall round it (b2 brings its walls, or a header where its well runs on under the floor, up to
-             the floor's top round all four sides: the guard stands on their centre line); open: the clear opening,
-             STAIR_OPEN_L by STAIR_OPEN_W (the mid landing and the top flight's run; two flights and the wall between);
-             yaw: plan degrees of the axis away from the drum, the way one walks off the top flight; wallT; arrival:
-             [a, b], the stretch of the cut's edge on the street side where the top flight lands (the strip away from
-             the axis, BELOW_FLIGHT_W wide), in CCW order: the one edge the guard leaves open; rect (u0, u1, v0, v1) and
-             side (+1 or -1, the axis side of plan["frame"] it stands on) and arrivalV (the top flight's inner and
-             outer v): the same in the tower's frame
+    stair    poly: the floor's cut, STAIR_CUT_L along the axis by STAIR_CUT_W: the clear opening and BELOW_WALL_T of the
+             well's wall round it on the drum end and both long sides (b2 brings those walls up to the floor's top: the
+             guard stands on their centre line), none on the arrival end, where the cut's edge is the opening's line and
+             the lobby floor meets the top flight's last nosing; open: the clear opening, STAIR_OPEN_L by STAIR_OPEN_W
+             (the mid landing and the top flight's run; two flights and the wall between); yaw: plan degrees of the axis
+             away from the drum, the way one walks off the top flight; wallT; arrival: [a, b], the stretch of that edge
+             where the top flight lands (the strip away from the axis, BELOW_FLIGHT_W wide), in CCW order: the one edge
+             the guard leaves open. Frame values (plan["frame"]): rect (u0, u1, v0, v1) the cut, side (+1 or -1, the
+             axis side it stands on), arrivalV (the top flight's inner and outer v), guard (ua, ub, va, vb) the guard's
+             centre lines (the walls'; the arrival end's GUARD_SHOE / 2 past the opening's line, on the floor); reach:
+             the cut and that guard run (plan, CCW), what the arrival zone and the heads' clearances count
     shaft    poly: the service lift's shaft and its walls, plan-aligned, SHAFT_X along plan x by SHAFT_Y (b3's rule:
              its door faces plan +x or -x); doorX: +1 or -1, the plan x direction the door faces; face: [a, b] its door
              side's edge, door: [a, b] the door's opening on it (SERVICE_DOOR_W, centred), both in CCW order; wallT;
@@ -117,6 +119,7 @@ Decisions
   its floor, and both radii checked (CLEAR_PRIMARY / 2 and AgentRadius) span at least two cells.
 """
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -131,12 +134,24 @@ import seoul_stadium_entrances as SE  # noqa: E402
 import seoul_stadium_geom as SG  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
+import seoul_towers_gallery as TG  # noqa: E402
 import seoul_towers_joint as TJ  # noqa: E402
 from seoul_towers_layout import (  # noqa: E402
     CANOPY_D, CANOPY_T, CANOPY_W, CHAIR_DEPTH, CHAIR_GAP, CLEAR_AISLE, CLEAR_PRIMARY, DOOR_H, ENTRANCE_W, EPS, FIN2_D,
     GLASS_T, KIND_ENTRANCE, KIND_JOINT, LOBBY_H, RP, SET, TABLE_HALF, TOP_GLASS, ZC, Chain, area, ccw, clip,
     contains, dedupe, hull, inside, kit_detail, seg_dist, vdot, vlen, vsub, vunit)
 from seoul_towers_lift import lift_layout, local_rect  # noqa: E402
+from kit_source import kit_text  # noqa: E402
+
+def _kit_service_door_name():
+    """Kit.Lifts.Service.DoorName, from Kit's text (Python can't run Kit)."""
+    text = kit_text()
+    start = re.search(r"^Kit\.Lifts\.Service = \{", text, re.M)
+    m = None if start is None else re.compile(r'\bDoorName = "([^"]+)"').search(text, start.end())
+    if m is None:
+        raise ValueError("seoul_towers_lobby_design_plan: Kit has no Lifts.Service.DoorName")
+    return m.group(1)
+
 
 # ---------------------------------------------------------------------------------------------------- names
 SECTION_STADIUM, SECTION_PRODUCTION = "Stadium", "Production"   # seoul_plan.SECTIONS' keys (SeoulNames.Plan's)
@@ -161,6 +176,8 @@ SVC_DOOR = RP["SVC_DOOR_MAIN"]                          # the house's service li
 BELOW_FLIGHT_W = 8.0           # b2's BOH: a flight's width; b2's must stay <= this
 BELOW_TOP_RISERS = 8           # b2's top flight: its 20 risers less N_LOW (12); b2's must stay <= this
 BELOW_WALL_T = RP["PARTITION_T"]   # b2's WALL_T (the house's partition): the well's and the shaft's walls, = b2's
+GUARD_SHOE = TG.SG["GUARD"]    # the house guard's stone shoe (the Sky Garden's): its depth on the floor at the arrival
+SERVICE_DOOR_NAME = _kit_service_door_name()   # Kit.Lifts.Service.DoorName: the service lift's landing leaves
 QUARTER_TURN = 90.0                                     # s2's jamb box: its own x across its archive axis
 
 # ---------------------------------------------------------------------------------------------------- decisions
@@ -171,8 +188,10 @@ ARRIVAL_STEP = 1.0             # the heads' search step, across and along the ax
 # and the wall between them across
 STAIR_OPEN_L = BELOW_FLIGHT_W + (BELOW_TOP_RISERS - 1) * STAIR_TREAD
 STAIR_OPEN_W = 2 * BELOW_FLIGHT_W + BELOW_WALL_T
-STAIR_CUT_L, STAIR_CUT_W = STAIR_OPEN_L + 2 * BELOW_WALL_T, STAIR_OPEN_W + 2 * BELOW_WALL_T   # the floor's cut: the
-                                                                                             # opening and its walls
+# the floor's cut: the opening and its walls on the drum end and the long sides; none on the arrival end, where the
+# floor's edge meets the top flight's last nosing on the opening's line
+STAIR_CUT_L, STAIR_CUT_W = STAIR_OPEN_L + BELOW_WALL_T, STAIR_OPEN_W + 2 * BELOW_WALL_T
+STAIR_REACH_L = STAIR_CUT_L + GUARD_SHOE   # the cut and the guard's arrival end, which stands on the floor past it
 SHAFT_X = SVC_LIFT[2] - SVC_LIFT[0] + 2 * BELOW_WALL_T   # the shaft and its walls along plan x (its door faces +-x)
 SHAFT_Y = SVC_LIFT[3] - SVC_LIFT[1] + 2 * BELOW_WALL_T   # and along plan y: the door's face
 SERVICE_DOOR_W = SVC_DOOR[1] - SVC_DOOR[0]   # the shaft's landing door: the house's service lift door, as wide
@@ -502,8 +521,8 @@ def bounds(polys):
 
 
 def arrival_zone(heads):
-    """s5's arrival zone: the plan rect round the heads (the stair's cut, the shaft and its landing)."""
-    return bounds([heads[HEAD_STAIR]["poly"], heads[HEAD_SHAFT]["poly"], heads[HEAD_LANDING]["poly"]])
+    """s5's arrival zone: the plan rect round the heads (the stair's cut and its guard, the shaft and its landing)."""
+    return bounds([heads[HEAD_STAIR]["reach"], heads[HEAD_SHAFT]["poly"], heads[HEAD_LANDING]["poly"]])
 
 
 # ---------------------------------------------------------------------------------------------------- the heads
@@ -547,12 +566,12 @@ def _unit(cx, cy, door_x):
 
 
 def _arrangement(f, side):
-    """The stair's cut (tower frame, along the axis, its inner side on v 0) and the shaft with its landing beside it,
-    each CLEAR_PRIMARY or more from the cut (so a primary route passes between): the least zone round the three, then
-    the stair nearest the zone's axis side, then the door facing the street most. (stair rect, shaft centre, door_x,
-    zone)."""
+    """The stair's cut (tower frame, along the axis, its inner side on v 0; with the guard's arrival end past it) and
+    the shaft with its landing beside it, each CLEAR_PRIMARY or more from it (so a primary route passes between): the
+    least zone round the three, then the stair nearest the zone's axis side, then the door facing the street most.
+    (stair rect, shaft centre, door_x, zone)."""
     v0, v1 = sorted((0.0, side * STAIR_CUT_W))
-    stair = _frame_poly(f, 0.0, STAIR_CUT_L, v0, v1)
+    stair = _frame_poly(f, 0.0, STAIR_REACH_L, v0, v1)
     spans = [(axis, _span(stair, axis)) for axis in (f.d, f.n, (1.0, 0.0), (0.0, 1.0))]
     sb = bounds([stair])
     reach = CLEAR_PRIMARY + SHAFT_X + LANDING_D
@@ -614,19 +633,22 @@ def place_heads(plan, lay, site):
 
 def _records(plan, stair, c, door_x):
     f, z = plan["frame"], plan["z"]["floor_top"]
-    u0, u1, v0, v1, side, poly = stair
+    u0, u1, v0, v1, side, _ = stair                     # u1: the arrival end, the opening's line (no wall there)
     t = BELOW_WALL_T
     out_v = v1 - t if side > 0 else v0 + t              # the clear opening's edge away from the axis
     arrival_v = out_v - side * BELOW_FLIGHT_W           # the top flight's inner edge
     arrival = sorted((f.plan(u1, arrival_v), f.plan(u1, out_v)), key=lambda p: f.uv(p)[1])
+    guard = (u0 + t / 2, u1 + GUARD_SHOE / 2, v0 + t / 2, v1 - t / 2)   # its centre lines: the walls', the arrival's
     shaft, landing = _unit(c[0], c[1], door_x)
     x_face = c[0] + door_x * SHAFT_X / 2
     face = sorted(((x_face, c[1] - SHAFT_Y / 2), (x_face, c[1] + SHAFT_Y / 2)), key=lambda p: door_x * p[1])
     door = [(x_face, c[1] - door_x * SERVICE_DOOR_W / 2), (x_face, c[1] + door_x * SERVICE_DOOR_W / 2)]
     return {"key": plan["key"], "z": z,
-            HEAD_STAIR: dict(poly=ccw(poly), open=ccw(_frame_poly(f, u0 + t, u1 - t, v0 + t, v1 - t)),
-                             yaw=plan["bearing"], wallT=t, arrival=arrival, z=z, rect=(u0, u1, v0, v1), side=side,
-                             arrivalV=(arrival_v, out_v)),
+            HEAD_STAIR: dict(poly=ccw(_frame_poly(f, u0, u1, v0, v1)),
+                             open=ccw(_frame_poly(f, u0 + t, u1, v0 + t, v1 - t)),
+                             reach=ccw(_frame_poly(f, u0, u0 + STAIR_REACH_L, v0, v1)), yaw=plan["bearing"], wallT=t,
+                             arrival=arrival, z=z, rect=(u0, u1, v0, v1), side=side, arrivalV=(arrival_v, out_v),
+                             guard=guard),
             HEAD_SHAFT: dict(poly=ccw(shaft), doorX=door_x, face=face, door=door, wallT=t, centre=c, z=z),
             HEAD_LANDING: dict(poly=ccw(landing), z=z)}
 
