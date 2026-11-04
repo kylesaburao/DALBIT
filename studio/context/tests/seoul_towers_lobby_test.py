@@ -10,9 +10,9 @@ section's rows are the same on a second run. Then the design towers (answers 87 
 Site, Stadium and Production sections run, add() given tower_records(ctx, rows, sources={key: "design"}) builds each
 design lobby (seoul_towers_lobby_design) and every lobby check passes on it (the drum's parts across each joint listed
 as INFO); its Lifts rows carry b3's fields and stack at a sky floor; openings() gives the canopy and the joint; the
-Arrivals and Terraces rows are there for every design tower and absent with none; the checks catch a part in a
-megacolumn's envelope, a block across the joint's opening, a part in s5's arrival zone and a part through the ring's
-glass in the middle of a bay (the self-overlap sweep); and the design rows are the same on a second run.
+Arrivals, Terraces and BelowHeads rows are there for every design tower and absent with none; the checks catch a part
+in a megacolumn's envelope, a block across the joint's opening, a part in s5's arrival zone and a part through the
+ring's glass in the middle of a bay (the self-overlap sweep); and the design rows are the same on a second run.
 Run from the repo root:
     python3 studio/context/tests/seoul_towers_lobby_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -243,7 +243,8 @@ def design_cases():
         ops = L["openings"](ctx, tower)
         zone, terrace = extra[LY["KEY_ARRIVALS"]].get(key), extra[LY["KEY_TERRACES"]].get(key)
         check(len(ops) == 2 and all(len(p) >= 3 and abs(LY["area"](p)) > 1 for p in ops) and zone is not None
-              and terrace is not None and terrace["z"] == ST.TJ.TERRACE_Z,
+              and terrace is not None and terrace["z"] == ST.TJ.TERRACE_Z
+              and key in extra[DPL.KEY_BELOW_HEADS],
               f"{key} (design): openings() gives the canopy and the joint; Arrivals x {zone['x0']:.1f} to "
               f"{zone['x1']:.1f}, y {zone['y0']:.1f} to {zone['y1']:.1f}; Terraces at z {terrace['z']}, "
               f"{len(terrace['outline'])} outline points")
@@ -273,8 +274,8 @@ def main():
     again = ST.section(make_ctx())
     check(again[SR.KEY_PARTS] == tables[SR.KEY_PARTS] and again[LY["KEY_LIFTS"]] == tables[LY["KEY_LIFTS"]],
           f"stable: {len(tables[SR.KEY_PARTS])} section rows and the same Lifts on both runs")
-    check(set(tables) & {LY["KEY_ARRIVALS"], LY["KEY_TERRACES"]} == set(),
-          "archive towers only: no Arrivals or Terraces table (SeoulPlan unchanged)")
+    check(set(tables) & {LY["KEY_ARRIVALS"], LY["KEY_TERRACES"], DPL.KEY_BELOW_HEADS} == set(),
+          "archive towers only: no Arrivals, Terraces or BelowHeads table (SeoulPlan unchanged)")
     design_cases()
     failed = results.count(False)
     print("ALL PASS" if failed == 0 else f"{failed} FAILED")
