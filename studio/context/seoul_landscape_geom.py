@@ -9,7 +9,8 @@ overlap, clip, carve, cut_round and clip_fit take convex ones only (SAT): split 
 
     convex_parts(poly), is_simple(poly), is_convex(poly)
     rect_pts(r), ccw(pts), convex_hull(pts), edges(poly), overlap(a, b, grow), in_poly(p, poly), box_poly(box),
-    grow_box(box, g), poly_center(poly), dist_pt_rect(p, r), dist_pt_poly(p, poly), dist_poly_poly(a, b),
+    grow_box(box, g), poly_center(poly) (the vertex mean), poly_centroid(polys) (the area centroid),
+    dist_pt_rect(p, r), dist_pt_poly(p, poly), dist_poly_poly(a, b),
     band_xrange(poly, y0, y1), band_yrange(poly, x0, x1), edge_hit(poly, x, upper), frange(a, b, step),
     free_spans(a, b, cuts), clip_half(poly, n, c), strip_reach(poly, origin, u, half)
     clip(r, poly, grow) / clip_all(r, polys, grow): r cut back along one of its own axes to clear poly (or None)
@@ -466,7 +467,25 @@ def grow_box(b, g):
 
 
 def poly_center(poly):
+    """The vertex mean: a sort key for which polygon stands where, not its centre (a dense run of vertices, as a
+    footprint cut along the drum's arc, pulls it that way); poly_centroid gives the centre."""
     return sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly)
+
+
+def poly_centroid(polys):
+    """The area centroid of one or more simple polygons with area (each convex or not), weighted by area: where the
+    shape's centre is, whatever its vertices' spacing. Raises when they enclose no area."""
+    total = sx = sy = 0.0
+    for poly in polys:
+        for i in range(len(poly)):
+            (x0, y0), (x1, y1) = poly[i - 1], poly[i]
+            c = x0 * y1 - x1 * y0
+            total += c / 2
+            sx += (x0 + x1) * c / 6
+            sy += (y0 + y1) * c / 6
+    if abs(total) < 1e-12:
+        raise ValueError(f"seoul_landscape_geom: poly_centroid of polygons with no area: {polys}")
+    return sx / total, sy / total
 
 
 def frange(a, b, step):
