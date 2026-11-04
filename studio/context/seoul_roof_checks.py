@@ -28,7 +28,7 @@ API (seoul_roof's module contract)
       overlap    no coplanar overlap and no interpenetration past JOINT_TOL among all the Roof rows, whichever module
                  wrote them (seoul_stadium_checks.coplanar and solids), the offenders counted by module pair
       budget     the Roof's parts per module and in all; once every module builds, inside dims.BUDGET_MIN to
-                 dims.BUDGET_MAX (answer 130)
+                 dims.BUDGET_MAX (answers 130 and 145)
       heights    the built top (the highest Roof row within HEIGHT_PROBE of the point) over the stage's centre and each
                  mouth's crown between S's design height there (dims.CENTRE_Z, dims.MOUTH_CROWN_Z) and that plus
                  dims.skin_up(), HEIGHT_TOL either way; the section's Lowest the Roof rows' lowest z, at or over the
@@ -505,14 +505,16 @@ def overlap_lines(rows: Sequence[Sequence[Any]], owner_of: OwnerOf, tol: float) 
 
 
 def budget_lines(counts: Sequence[tuple[str, Optional[int]]], total: int, lo: int, hi: int) -> list[Check]:
-    """The parts per module (None: not written) and the total against answer 130's range once every module builds."""
+    """The parts per module (None: not written) and the total against the budget (answers 130 and 145) once every
+    module builds."""
     parts = ", ".join("%s %s" % (name, "not written" if n is None else "%d" % n) for name, n in counts)
     pending = [name for name, n in counts if n is None or n == 0]
     if len(pending) > 0:
-        return [(INFO, "roof parts: %d (%s); answer 130's %d to %d applies once every module builds (pending: %s)"
+        return [(INFO, "roof parts: %d (%s); the budget of answers 130 and 145, %d to %d, applies once every module "
+                 "builds (pending: %s)"
                  % (total, parts, lo, hi, ", ".join(pending)))]
     within = lo <= total <= hi
-    return [(within, "roof parts: %d (%s): answer 130's %d to %d, %s"
+    return [(within, "roof parts: %d (%s): the budget of answers 130 and 145, %d to %d, %s"
              % (total, parts, lo, hi, "within" if within else "outside"))]
 
 
