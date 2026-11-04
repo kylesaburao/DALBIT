@@ -24,12 +24,15 @@ through this contract.
 | `Rave` | optional: the venue's rig values, the shape of today's `Kit.ClubLife.Rave` (RaveParams needs every listed key, so a venue gives all of them or none). Absent: no RaveRig session (a dormant venue, below) |
 | `Beat` | the venue's beat-consumer switches and values (b4's): the shape of `Kit.ClubLife.ShowBeat` (Shake, Djs, Dancers, Npcs, EnergyStep, MaxLate) |
 | `Crowd` | optional, b4's: the venue's club-NPC crowd, `{ Counts = { Low, Night, Full }, StartDancing, Shake = { Club, Pit, Rim }, ArriveRate, LeaveRate, Looks, Runner }` (`Looks` the name of the venue's look-data module, `Runner` a boolean). Absent: the venue runs no crowd |
-| `Djs` | optional, b4's: the venue's DJs, `{ Cast = { Headliner, Hype = { ... } }, Rotation = { Kind, Every }, Lane, Step, DropMove, Runner }` (Cast's values look names, Rotation's Kind a `Kit.ShowVenueRotation` value). Absent: the venue runs no DJs |
+| `Djs` | optional, b4's: the venue's DJs, `{ Cast = { Headliner, Hype = { ... } }, Rotation = { Kind, Every }, Lane, Step, DropMove, Runner }` (Cast's values look names, Rotation's Kind a `Kit.ShowVenueRotation` value). In place of `Lane` and `Step`, `LaneShare` and `StepShare` derive the two from the venue's geometry (`VenueGeometry.walk`; the formula is in Kit's comment). Absent: the venue runs no DJs |
 
 ECLIPSE's `Crowd` and `Djs` reference Kit.ClubLife's values (its Rotation Kind is handover, and its `Djs.Runner` is false
-because it keeps B2B), and only ECLIPSE carries `Vip`, `GuestSet` and `Names` (its crowd folder, event folder, in-venue
-attribute and config). A venue's crowd and DJ geometry (Counters in ring order, Approach, Floor, Entrances, Exits, Zone)
-lives in the venue's plan, which the entry references. The exact Kit names are b4's (ClubLifeVenues).
+because it keeps B2B), and only ECLIPSE carries `Vip` and `GuestSet`. Every venue with a `Crowd` carries `Names`: its
+crowd folder, event folder and in-venue attribute, and, for a venue other than ECLIPSE, its config (ECLIPSE's is the
+`ClubLife` Configuration every client reads). A venue's crowd and DJ geometry (Counters in ring order, Approach, Floor,
+Entrances, Exits, Zone) lives in the venue's plan, which the entry's `Geometry` references (`Plan`, `Path`, `Base`); with
+`Gates`, the geometry is in the plan's own shape (the stadium's `Production.Spots`) and `VenueGeometry.fromPlan` turns it
+into VenueRun's. The exact Kit names are b4's (ClubLifeVenues).
 
 ECLIPSE is `Kit.ShowVenues.eclipse`, whose `Show` and `Rave` are the same tables as `Kit.ClubLife.Show` and
 `Kit.ClubLife.Rave` (and `Beat` the same table as `Kit.ClubLife.ShowBeat`) (one table, two names), so every existing reader keeps working. `Kit.ShowVenues` is additive and no

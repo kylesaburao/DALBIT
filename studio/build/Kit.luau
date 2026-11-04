@@ -8236,10 +8236,11 @@ Kit.ClubLife.Client.ShowBeatMaxLate = Kit.ClubLife.ShowBeat.MaxLate
 -- studio/club/client/VenueNames.luau, and the venues test (studio/club/tests/show/venues.luau) checks that
 -- VenueNames.Default is ECLIPSE's key. No Build constructor reads this table.
 -- The server crowd's fields (brief 41 item 21, brief 42 answer 39 item 8, b4's venue crowd fields):
---   Names    -- the venue's own instance and attribute names: Crowd (the Workspace folder of its bodies), Event (its
---            -- event folder in ServerStorage with its event and count attributes), InVenue (the LocalPlayer attribute
---            -- true inside it). Its client values' Configuration in ReplicatedStorage is ClubNames.Inst.ClubLife for
---            -- ECLIPSE (the name every client reads; Kit can't require ClubNames), Config for any other venue
+--   Names    -- every crowd venue's own instance and attribute names: Crowd (the Workspace folder of its bodies), Event
+--            -- (its event folder in ServerStorage with its event and count attributes), InVenue (the LocalPlayer
+--            -- attribute true inside it). Its client values' Configuration in ReplicatedStorage is
+--            -- ClubNames.Inst.ClubLife for ECLIPSE (the name every client reads; Kit can't require ClubNames), Config
+--            -- for any other venue
 --   Crowd    -- Runner (true: the venue's crowd follows its level, Kit.ShowCrowd's Level_<id>, through a VenueCrowd
 --            -- runner; false: ECLIPSE's fixed cast at every level), Counts { Low, Night, Full } (the dancers at each
 --            -- level; Off is none), ArriveRate and LeaveRate (dancers a second through its entrances and exits), Looks
@@ -8249,13 +8250,18 @@ Kit.ClubLife.Client.ShowBeatMaxLate = Kit.ClubLife.ShowBeat.MaxLate
 --   Djs      -- Count (the booth's DJs in the event), Rotation { Kind (ShowVenueRotation), Every (phrases, or
 --            -- ShowVenueRotation.Track) }, DropMove (the hype DJs' move on each drop, one of Kit.ClubLife.Dances),
 --            -- Runner (true: a VenueDjs runner for the counter kind; false: ECLIPSE's B2B), and for the counter kind
---            -- Lane and Step (DjRotation's walk round the ring: the lane's offset from the stands' radius, negative
---            -- toward the centre, and the longest step, studs) and Cast { Headliner, Hype } (look names in its
---            -- Crowd.Looks module's DJ_LOOKS). ECLIPSE's cast is ClubLooks' (its Dj look and ClubLooks.B2B), so its
---            -- entry has no Cast
+--            -- Cast { Headliner, Hype } (look names in its Crowd.Looks module's DJ_LOOKS) and DjRotation's walk round
+--            -- the ring: Lane and Step (the lane's offset from the stands' radius, negative toward the centre, and the
+--            -- longest step, studs), or LaneShare and StepShare, the rule that derives the two from the venue's
+--            -- geometry (VenueGeometry.walk): Lane = LaneShare times (the approaches' start radius minus the stands'
+--            -- radius, both about the floor's centre), Step = StepShare times the counters' spacing round the lane
+--            -- (2 pi (the stands' radius + Lane) / the counters). ECLIPSE's cast is ClubLooks' (its Dj look and
+--            -- ClubLooks.B2B), so its entry has no Cast
 --   Geometry -- for a venue other than ECLIPSE: its plan's module in ServerStorage.DalbitContext (Plan) and the
---            -- path to its crowd geometry in it (Path: Counters, Approach, Floor, Entrances, Exits, Zone), and Base
---            -- (optional: the path to the plan's own height, added to every z; absent when its z are Kit.world's);
+--            -- path to its crowd geometry in it (Path: Counters, Approach, Floor, Entrances, Exits, Zone), Base
+--            -- (optional: the path to the plan's own height, added to every z; absent when its z are Kit.world's),
+--            -- and Gates (optional: the path to the plan's gate records, { key, x, y } each; with it, the geometry is
+--            -- in the plan's own shape, its Entrances and Exits gate keys, and VenueGeometry.fromPlan reads it);
 --            -- ECLIPSE's comes from Plan and Kit.ClubLife (ClubLifeGeo)
 --   Vip      -- the VIP floor (optional): Dancers, Max, EventDancers, Preferred
 --   GuestSet -- the visiting DJ's set (optional): Kit.ClubLife.GuestSet
@@ -8269,6 +8275,11 @@ do
 	-- a venue crowd's flow, dancers a second through its entrances and exits: slow, so ECLIPSE's arrivals never bunch
 	-- at its one service lift's door; the stadium takes ECLIPSE's (brief 42 answer 143)
 	local ARRIVE_RATE, LEAVE_RATE = 0.25, 0.5
+	-- the stadium's DJs: the headliner and the six hype DJs, by their look names in SeoulLookData's DJ_LOOKS
+	local STADIUM_CAST = table.freeze({
+		Headliner = "Dain",
+		Hype = table.freeze({ "Yeseo", "Lumi", "Ahyoung", "Saebom", "Junho", "Kai" }),
+	})
 	Kit.ShowVenues = table.freeze({
 		eclipse = table.freeze({
 			Id = "eclipse",
@@ -8307,19 +8318,25 @@ do
 			}),
 			GuestSet = CL.GuestSet,
 		}),
-		-- the Seoul 2100 stadium 한마당 CONVERGENCE (brief 42), dormant (venues.md "A dormant venue": Heads off, no family on,
-		-- no Rave) until its rig has a renderer and its crowd geometry reads; answer 143 switches it on, on ECLIPSE's
-		-- settings, once those land. Manifest: its manifest builder module in ReplicatedStorage.DalbitClub; Plan: its
-		-- generated plan data module in ReplicatedStorage.DalbitShared (venues.md v1.2). Beams (b1's values): HeadRange a
-		-- head's light reach, studs, ECLIPSE's ClubHead's; HeadTiltMax the heads' tilt limit, degrees from straight down
-		-- (90 level; 120 = 30 above level); LaserRange a beam's longest reach, studs, ECLIPSE's (the rig's LaserMax);
+		-- the Seoul 2100 stadium 한마당 CONVERGENCE (brief 42), its show dormant (venues.md "A dormant venue": Heads off, no
+		-- family on, no Rave) until its rig has a renderer; its server crowd and DJs run on ECLIPSE's settings (answer
+		-- 143) while their Runner switches are on. Manifest: its manifest builder module in ReplicatedStorage.DalbitClub;
+		-- Plan: its generated plan data module in ReplicatedStorage.DalbitShared (venues.md v1.2). Beams (b1's values):
+		-- HeadRange a head's light reach, studs, ECLIPSE's ClubHead's; HeadTiltMax the heads' tilt limit, degrees from
+		-- straight down (90 level; 120 = 30 above level); LaserRange a beam's longest reach, studs, ECLIPSE's (the rig's
+		-- LaserMax);
 		-- placeholders until b1 sends the roof geometry's values. Beat: every switch off, EnergyStep and MaxLate
 		-- ShowBeat's. Crowd: Counts, the dancers at each crowd level (the user's answers 32 and 36); ArriveRate,
 		-- LeaveRate, StartDancing and Shake (the camera shake's Club and Pit strengths and Rim falloff) ECLIPSE's; Looks,
 		-- the stadium's look data (studio/club/SeoulLookData.luau, a ClubLifeNames.Looks entry). Djs: Cast, the headliner
 		-- and the six hype DJs by their look names in SeoulLookData's DJ_LOOKS, placeholder until b4 wires the stadium's
 		-- cast; Rotation, the "counter" kind (b4's DjRotation.KIND.COUNTER) with the headliner moving every track
-		-- ("track", Kit.ShowVenueRotation.Track); DropMove, the hype DJs' move on each drop, ECLIPSE's.
+		-- ("track", Kit.ShowVenueRotation.Track); DropMove, the hype DJs' move on each drop, ECLIPSE's; Count, the cast's
+		-- size; the walk's rule (answer 144: from the stage's geometry), LaneShare a half (the lane midway across the deck
+		-- from the stands back to the stair's head, where each counter's approach starts) and StepShare one (a step for
+		-- each counter the headliner passes, so it walks behind each one). Names: the stadium's own, its event's attribute
+		-- names ECLIPSE's. Geometry: SeoulPlan's Production.Spots (b4's spots, studio/context/seoul_production.py), its z
+		-- raised by the plan's Root.z, its gate keys the Stadium section's entrance records.
 		hanmadang = table.freeze({
 			Id = "hanmadang",
 			Zone = "Hanmadang",
@@ -8353,12 +8370,24 @@ do
 				}),
 			}),
 			Djs = table.freeze({
-				Cast = table.freeze({
-					Headliner = "Dain",
-					Hype = table.freeze({ "Yeseo", "Lumi", "Ahyoung", "Saebom", "Junho", "Kai" }),
-				}),
+				Count = 1 + #STADIUM_CAST.Hype,
+				Cast = STADIUM_CAST,
 				Rotation = table.freeze({ Kind = Kit.ShowVenueRotation.Counter, Every = Kit.ShowVenueRotation.Track }),
 				DropMove = CL.B2B.DropMove,
+				LaneShare = 0.5,
+				StepShare = 1,
+			}),
+			Names = table.freeze({
+				Crowd = "HanmadangCrowd",
+				Event = table.freeze({ folder = "HanmadangShow", event = CL.Event.event, count = CL.Event.count }),
+				InVenue = "InHanmadang",
+				Config = "HanmadangLife",
+			}),
+			Geometry = table.freeze({
+				Plan = "SeoulPlan",
+				Path = table.freeze({ "Production", "Spots" }),
+				Base = table.freeze({ "Root", "z" }),
+				Gates = table.freeze({ "Stadium", "entrances" }),
 			}),
 		}),
 	})
