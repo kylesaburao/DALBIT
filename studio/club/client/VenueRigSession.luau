@@ -1,12 +1,14 @@
 --!strict
 -- A show rig's session for a rig with no ClubRig script (brief 42 answers 143 and 144: the Seoul stadium's), on each
 -- client: RaveRig's runner starts it in place of RaveRigSession for such a rig, with the same start, idle and stop
--- shape (RaveRigSession.Session). There is no bus and no ClubRig handshake: the venue's show session alone drives the
--- rig, rendered by StadiumRig.
+-- shape (RaveRigSession.Session). There is no ClubRig handshake: the venue's show session alone drives the rig, rendered
+-- by StadiumRig, and the session's one bus write is the heads' BASELINE levels (VenueHeadLevels).
 --   VenueRigSession.start(deps) -> RaveRigSession.Session
 --     deps.rig      the rig model (tagged VenueNames.Tag.Rig; its fixture models stream in with it)
 --     deps.venueId  the rig's venue id (a Kit.ShowVenues key); deps.venue its entry
 --     deps.show     the venue's show session (RaveRigVenue.start's handle: its manifest, session, stepper and comfort)
+--     deps.bus      the venue's bus (RaveBuses.of its id), the one RaveRigVenue's heads' BASELINE light reads: this
+--                   session writes its head levels and whites alone (no ClubRig reads it, so it stays inactive)
 --     deps.track    the music player's attribute naming the playing Kit.Sound.Assets key (SoundNames.Attr.Track)
 --     deps.warn     Roblox's warn
 --     The session is the venue's VenueShows entry while it runs (set at start, cleared at stop). The music is the
@@ -15,14 +17,20 @@
 --     comfort record (deps.show.comfort) takes the local player's reduce motion (Kit.House.ReduceMotion) and the
 --     venue's Show.Flash.MaxRate; the frame's input is set (VenueStep.begin: the player's track, its TimePosition and
 --     TimeLength, whether it jumped by VenueStep.jumped at the venue's Rave.NominalBeat, the venue having no beat
---     clock, and no forced scene); the session steps once (VenueStep.frame) and StadiumRig renders it. With no music
---     player the rig rests dark, warned once. Values: the heads' light Kit.Light.ClubHead's Brightness and Color (the
+--     clock, and no forced scene); the heads' BASELINE levels go on the bus (VenueHeadLevels.write: the track, its
+--     TimePosition, the last session frame's energy as the swell, the player's reduce motion as calm); the session
+--     steps once (VenueStep.frame) and StadiumRig renders it. With no music player the rig rests dark, its head levels
+--     cleared, warned once. The head levels run on ECLIPSE's published rave values (ClubRave.params of
+--     Kit.ClubLife.Client, Kit's publishing of Kit.ClubLife.Rave), the venue's hard list (Kit.Sound.Party of its
+--     Lists.Hard), Kit.ClubLife.Tempo, the heads' cue list of the venue's Show.Cues (RaveShow.trackCues) and its
+--     Show.Flash.MaxRate; a venue whose Rave isn't Kit.ClubLife.Rave (published values of its own don't exist) or
+--     whose values don't parse warns once and its heads' BASELINE stays dark. Values: the heads' light Kit.Light.ClubHead's Brightness and Color (the
 --     venue's own colour), its beams' Kit.Detail.BEAM_T and BEAM_GLOW_T; the lasers' the venue's Show.RoomClub
 --     (LaserT, LaserBrightness, LaserWidth) in Kit.LightColorLed; every level in Kit.Detail.BEAM_FADE_STEPS steps.
 --     With no show session (deps.show nil: the venue's heads off or its manifest missing) it warns and runs nothing
 --     (RaveRigSession.idle)
---   RaveRigSession.stop(session) stops it: its connections off (its Scope cleaned) and the rig back as built
---     (StadiumRig.rest)
+--   RaveRigSession.stop(session) stops it: its connections off (its Scope cleaned), the rig back as built
+--     (StadiumRig.rest) and the bus's head levels cleared
 -- State: each session's own; the module holds none. Nothing it sets replicates. ModuleScript at
 -- ReplicatedStorage.DalbitClub.VenueRigSession. Mirror of studio/club/client/VenueRigSession.luau.
 -- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau (its header has the sources).
@@ -30,13 +38,17 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local ClubRave = require("./ClubRave")
 local RaveRigSession = require("./RaveRigSession")
+local RaveShow = require("./RaveShow")
 local RaveRigVenue = require("./RaveRigVenue")
 local StadiumHeads = require("./StadiumHeads")
 local StadiumLasers = require("./StadiumLasers")
 local StadiumRig = require("./StadiumRig")
+local VenueHeadLevels = require("./VenueHeadLevels")
 local VenueShows = require("./VenueShows")
 local VenueStep = require("./VenueStep")
+local ClubWarn = require("./ClubWarn")
 local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
 
@@ -49,6 +61,7 @@ export type Deps = {
 	venueId: string,
 	venue: Venue,
 	show: RaveRigVenue.Handle?,
+	bus: ClubRave.Bus,
 	track: string,
 	warn: (message: string) -> (),
 }
@@ -72,6 +85,42 @@ local function values(venue: Venue): (StadiumHeads.Values, StadiumLasers.Values)
 		colour = Kit.LightColorLed,
 		steps = D.BEAM_FADE_STEPS,
 	}
+end
+
+-- the heads' BASELINE levels on ECLIPSE's published rave values (the header's), or nil, warned, when the venue's Rave
+-- isn't ECLIPSE's or the values don't parse
+local function levelsOf(deps: Deps, show: RaveRigVenue.Handle): VenueHeadLevels.Levels?
+	local venue = deps.venue
+	local P = if venue.Rave == Kit.ClubLife.Rave then ClubRave.params(Kit.ClubLife.Client) else nil
+	if P == nil then
+		deps.warn(
+			MODULE
+				.. " ("
+				.. deps.venueId
+				.. "): the venue's Rave has no published values (it isn't Kit.ClubLife.Rave, or they don't parse); "
+				.. "its heads' BASELINE stays dark"
+		)
+		return nil
+	end
+	-- the venue's hard set (a Lists.Hard naming no Kit.Sound.Party list: none, which RaveRigVenue's hard list warns)
+	local lists: { [string]: { string } } = Kit.Sound.Party
+	local list = lists[venue.Lists.Hard]
+	local hard: { [string]: boolean } = {}
+	if list ~= nil then
+		for _, key in list do
+			hard[key] = true
+		end
+	end
+	return VenueHeadLevels.new({
+		params = P,
+		heads = #show.manifest.fixtures,
+		hard = hard,
+		tracks = show.tracks,
+		tempo = Kit.ClubLife.Tempo,
+		cues = RaveShow.trackCues(venue.Show.Cues, ClubWarn.new(MODULE, deps.warn)),
+		flashMaxRate = venue.Show.Flash.MaxRate,
+		warn = deps.warn,
+	})
 end
 
 -- the venue's placed music player, kept current as players are tagged and untagged: a reader of it
@@ -98,10 +147,18 @@ local function musicOf(scope: Scope.Scope, zone: string): () -> AudioPlayer?
 end
 
 -- the frame handler over the rig, the show and the music
-local function renderer(deps: Deps, show: RaveRigVenue.Handle, rig: StadiumRig.Rig, music: () -> AudioPlayer?)
+local function renderer(
+	deps: Deps,
+	show: RaveRigVenue.Handle,
+	rig: StadiumRig.Rig,
+	music: () -> AudioPlayer?,
+	levels: VenueHeadLevels.Levels?
+)
 	local player = Players.LocalPlayer
 	local venue, comfort, stepper = deps.venue, show.comfort, show.stepper
 	local lastPos: number? = nil
+	-- the last session frame's energy: the heads' swell
+	local energy = 0
 	local lit, warned = false, false
 	return function(dt: number)
 		local m = music()
@@ -109,6 +166,7 @@ local function renderer(deps: Deps, show: RaveRigVenue.Handle, rig: StadiumRig.R
 			if lit then
 				lit = false
 				StadiumRig.rest(rig)
+				VenueHeadLevels.clear(deps.bus)
 			end
 			if not warned then
 				warned = true
@@ -128,10 +186,17 @@ local function renderer(deps: Deps, show: RaveRigVenue.Handle, rig: StadiumRig.R
 		local pos = m.TimePosition
 		local jumped = VenueStep.jumped(pos, lastPos, dt, m.PlaybackSpeed, venue.Rave.NominalBeat)
 		lastPos = pos
-		comfort.reduceMotion = player ~= nil and player:GetAttribute(Kit.House.ReduceMotion) == true
+		local calm = player ~= nil and player:GetAttribute(Kit.House.ReduceMotion) == true
+		local track = if type(value) == "string" then value else nil
+		comfort.reduceMotion = calm
 		comfort.flashMaxRate = venue.Show.Flash.MaxRate
-		VenueStep.begin(stepper, if type(value) == "string" then value else nil, pos, m.TimeLength, jumped, nil)
-		StadiumRig.render(rig, VenueStep.frame(stepper), dt)
+		VenueStep.begin(stepper, track, pos, m.TimeLength, jumped, nil)
+		if levels ~= nil then
+			VenueHeadLevels.write(levels, deps.bus, track, pos, energy, calm)
+		end
+		local frame = VenueStep.frame(stepper)
+		energy = frame.energy
+		StadiumRig.render(rig, frame, dt)
 		lit = true
 	end
 end
@@ -153,11 +218,13 @@ function VenueRigSession.start(deps: Deps): Session
 		show.stop()
 	end)
 	local music = musicOf(scope, deps.venue.Zone)
-	scope:add(RunService.RenderStepped:Connect(renderer(deps, show, rig, music)))
+	local levels = levelsOf(deps, show)
+	scope:add(RunService.RenderStepped:Connect(renderer(deps, show, rig, music, levels)))
 	return {
 		scope = scope,
 		release = function()
 			StadiumRig.rest(rig)
+			VenueHeadLevels.clear(deps.bus)
 		end,
 	}
 end
