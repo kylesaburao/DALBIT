@@ -34,6 +34,8 @@ their planted feet can slide by a few hundredths of a stud on the deepest dips.
 import math
 import operator
 
+from .clearance import BoxTests
+
 FPS = 60  # Animation Editor frame rate; every keyframe time sits on a frame.
 
 # ---------------------------------------------------------------- rig model (studs)
@@ -556,10 +558,13 @@ def elbow_place(world, name, side):
     return (top[1] - pe[1]) / UPPER_ARM, side * app(tr(Rw), sub(pe, top))[0]
 
 
+ARM_POINT_STEPS = tuple(k / 4 for k in range(5))   # the forearm points' fractions from elbow to wrist
+
+
 def arm_points(pe, pwr, ph):
-    """The forearm's centreline from elbow to wrist, and the hand centre: the points the
+    """The forearm's centreline from elbow to wrist (at ARM_POINT_STEPS), and the hand centre: the points the
     clearance checks hold off the body and the furniture."""
-    return [add(pe, scale(sub(pwr, pe), k / 4)) for k in range(5)] + [ph]
+    return [add(pe, scale(sub(pwr, pe), u)) for u in ARM_POINT_STEPS] + [ph]
 
 
 def fingertip(pwr, ph):
@@ -588,11 +593,11 @@ def solve_arm(side, target, pose, hint, wrist, obstacles, pole, tip=False, weigh
 
 
 def arm_residual(side, target, pose, hint, wrist, obstacles, pole, tip, weight, gear, pull):
-    """solve_arm's residual: a function of the four arm angles (flex, out, ext, elbow) giving the list of weighted
-    misses the solve drives down, in this order: the hand (or fingertip) from its target, the angles from the hint,
-    the elbow from its pole, the upper arm's top above the shoulder, then for each forearm and hand point its
-    intrusion into each body and furniture box and each gear box. The trunk is fixed, so only the arm's chain is
-    computed per call."""
+    """solve_arm's residual, as a function of a list of trial arms (each the four angles flex, out, ext, elbow)
+    giving each trial's list of weighted misses the solve drives down, in this order: the hand (or fingertip) from
+    its target, the angles from the hint, the elbow from its pole, the upper arm's top above the shoulder, then for
+    each forearm and hand point its intrusion into each body and furniture box and each gear box (BoxTests). The
+    trunk is fixed, so only the arm's chain is computed per trial."""
     name = "Right" if side > 0 else "Left"
     s_fk = 1 if side > 0 else -1          # fk's SIDES sign for this arm
     world = fk(pose)
@@ -607,12 +612,14 @@ def arm_residual(side, target, pose, hint, wrist, obstacles, pole, tip, weight, 
     hand_rot = rx(wrist)
     elbow_pull = ELBOW_PULL if pull is None else pull
     clear = ARM_RADIUS + REST_MARGIN
-    tests = [(clear, tr(world[fr][0]), world[fr][1], c, h)
-             for fr, c, h in list(BODY_BOXES) + [o[1:] for o in obstacles]]
-    gear_tests = [(GEAR_CLEAR, tr(world[fr][0]), world[fr][1], c, h) for fr, c, h in gear]
+    boxes = BoxTests([(clear, tr(world[fr][0]), world[fr][1], c, h)
+                      for fr, c, h in list(BODY_BOXES) + [o[1:] for o in obstacles]] +
+                     [(GEAR_CLEAR, tr(world[fr][0]), world[fr][1], c, h) for fr, c, h in gear], CLEAR_WEIGHT)
     scaled = tip or weight != 1.0
+    points_per_arm = len(ARM_POINT_STEPS) + 1
 
-    def residual(q):
+    def head(q):
+        """One trial's misses before the clearance terms, and its forearm and hand points."""
         flex, out, ext, elbow = q
         Rs = mul(Rw, mul(mul(rx(flex), rz(side * out)), ry(-side * ext)))
         Re = mul(Rs, rx(elbow))
@@ -626,14 +633,15 @@ def arm_residual(side, target, pose, hint, wrist, obstacles, pole, tip, weight, 
         r += [REACH_REG * (a - b) for a, b in zip(q, hint)]
         r += [elbow_pull * x for x in sub(pe, elbow_goal)]
         r.append(TOP_PULL * max(0.0, dot(sub(add(pivot, app(Rs, top_off)), top_rest), up)))
-        for pt in arm_points(pe, pwr, ph):
-            for limit, Rt, p, c, h in tests:
-                r.append(CLEAR_WEIGHT * max(0.0, limit - box_distance_in(pt, Rt, p, c, h)))
-            for limit, Rt, p, c, h in gear_tests:
-                r.append(CLEAR_WEIGHT * max(0.0, limit - box_distance_in(pt, Rt, p, c, h)))
-        return r
+        return r, arm_points(pe, pwr, ph)
 
-    return residual
+    def residuals(qs):
+        heads = [head(q) for q in qs]
+        rows = boxes.intrusions([pt for _, pts in heads for pt in pts])
+        rows = rows.reshape(len(qs), points_per_arm * boxes.count).tolist()
+        return [r + row for (r, _), row in zip(heads, rows)]
+
+    return residuals
 
 
 def cost(r):
@@ -642,20 +650,23 @@ def cost(r):
 
 
 def solve_arm_once(side, target, pose, hint, wrist, obstacles, pole, tip, weight, gear, pull):
-    """solve_arm's damped least squares, uncached."""
-    residual = arm_residual(side, target, pose, hint, wrist, obstacles, pole, tip, weight, gear, pull)
+    """solve_arm's damped least squares, uncached. Each step solves the normal equations of the residual's
+    finite-difference Jacobian (its four columns evaluated as one batch); the matrix is symmetric, so each
+    off-diagonal sum is taken once."""
+    residuals = arm_residual(side, target, pose, hint, wrist, obstacles, pole, tip, weight, gear, pull)
     q = list(hint[:4])
-    r = residual(q)
+    r = residuals([q])[0]
     cr = cost(r)
     damping = 1e-4
     for _ in range(150):
-        jac = []
+        steps = []
         for k in range(4):
             qk = list(q)
             qk[k] += 1e-4
-            jac.append([(a - b) * 1e4 for a, b in zip(residual(qk), r)])   # d r / d q[k], per degree
-        a = [[sum(map(operator.mul, jac[i], jac[j])) + (damping if i == j else 0.0) for j in range(4)]
-             for i in range(4)]
+            steps.append(qk)
+        jac = [[(a - b) * 1e4 for a, b in zip(rk, r)] for rk in residuals(steps)]   # d r / d q[k], per degree
+        dots = {(i, j): sum(map(operator.mul, jac[i], jac[j])) for i in range(4) for j in range(i, 4)}
+        a = [[dots[min(i, j), max(i, j)] + (damping if i == j else 0.0) for j in range(4)] for i in range(4)]
         b = [-sum(map(operator.mul, jac[i], r)) for i in range(4)]
         dq = solve_linear(a, b)
         big = max(abs(x) for x in dq)
@@ -663,7 +674,7 @@ def solve_arm_once(side, target, pose, hint, wrist, obstacles, pole, tip, weight
             dq = [x * 20 / big for x in dq]
         trial = [x + d for x, d in zip(q, dq)]
         trial[3] = max(0.0, min(JOINT_LIMIT["LowerArm"], trial[3]))
-        rt = residual(trial)
+        rt = residuals([trial])[0]
         ct = cost(rt)
         if ct < cr:
             q, r, cr, damping = trial, rt, ct, damping / 3
