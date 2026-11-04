@@ -1,8 +1,9 @@
 --!strict
 -- The zone playlists (phase 5d, README section 14), on the server: for each zone in Kit.Sound.Playlists, its music
--- player in Workspace.Dalbit.Building.Sound.Sound_<zone> (the AudioPlayer named by the list's first key) plays the
--- tracks of its list in force (from the start its Kit.Sound.Rotation list) in turn, one at a time, so the emitters it
--- is wired to, and anything reading it (ClubRig's analyzer), keep working. The order between tracks is
+-- player (the AudioPlayer named by the list's first key: a house zone's in Workspace.Dalbit.Building.Sound.Sound_<zone>,
+-- a placed zone's found by its tag, below) plays the tracks of its list in force (from the start its Kit.Sound.Rotation
+-- list) in turn, one at a time, so the emitters it is wired to, and anything reading it (ClubRig's analyzer), keep
+-- working. The order between tracks is
 -- DalbitSound.Shuffle's draw: a shuffle, every track once before any repeats and a new round never starting with the
 -- track that just played; where the zone has a Kit.Sound.PartyShare, its party tracks on the list take that share of
 -- the plays, never two running (ECLIPSE's hard set on a normal night); a staff SKIP plays the list's next instead. A
@@ -23,6 +24,16 @@
 -- (ReplicatedStorage.DalbitSound.MusicState); ReplicatedStorage.SoundSync (a Configuration) carries Tag and Tolerance
 -- for the clients. The transport's decisions (what a start, pause, resume, seek or list change does) are
 -- DalbitSound.PlaylistRules', pure; this module applies them to the player.
+-- The placed zones (Kit.Sound.Placed; brief 42): a zone whose player a context constructor builds outside the Building
+-- (the stadium's Hanmadang) is found, not waited for: DalbitSound.PlacedZones watches for the AudioPlayer tagged
+-- Kit.Sound.PlacedTag whose Kit.Sound.PlacedZoneAttribute is the zone's name, from the start and before the house
+-- zones' waits, and starts it like a house zone once it appears (warning once if it hasn't after Kit.Sound.PlacedWait
+-- seconds), so a place without it starts the house zones as before. From then on it is a zone like the others: the
+-- playlist tag and Zone attribute (so MusicState and MusicSync find it), SoundSync's Track_, Paused_ and List_, the
+-- staff's verbs, seek and setList. The house event mode's lists never reach a placed zone from here; the stadium's own
+-- event (the sky server's) calls setList(zone, Kit.Sound.Party[zone]) and back setList(zone, Kit.Sound.Rotation[zone]),
+-- as the house event does for its zones. placed(zone) returns whether a placed zone's player has appeared (nil for a
+-- zone that isn't placed).
 -- The staff's controls (phase 5q, the STAFF panel's MUSIC and /music, through ServerScriptService.DalbitSky.Sky; README
 -- section 14) and the phase 6 DJ: skip(zone) starts the track after the one playing in the zone's list as the STAFF
 -- panel shows it (Shuffle.after; wrapping at the end, and after the track a SKIP is still loading, so presses in a row
@@ -85,10 +96,15 @@ local Transport =
 	require(ReplicatedStorage:WaitForChild(N.Module.Folder):WaitForChild(N.Module.Transport)) :: TransportT
 local Shuffle = require((script.Parent :: Instance):WaitForChild(N.Module.Shuffle)) :: ShuffleT
 local PlaylistRules = require("./PlaylistRules")
+local PlacedZones = require("./PlacedZones")
 local S = Kit.Sound
 local rules = PlaylistRules.new(Transport)
 local Act = PlaylistRules.Act
 local ASSET_URI = "rbxassetid://" -- an uploaded asset's content URI, before its id
+-- a placed player carries its zone under Kit's name for the attribute the Building's players carry as SoundNames'
+if S.PlacedZoneAttribute ~= N.Attr.Zone then
+	warn("DalbitSound.Playlists: Kit.Sound.PlacedZoneAttribute isn't SoundNames' Zone; MusicState reads the latter")
+end
 
 -- one zone's playlist: its name, its player, the built track (asset and volume as built), this server's copy of its
 -- list, its bags (Shuffle), the key playing (now), its TrackStart (start), its length (nil while the built track
@@ -315,6 +331,66 @@ local function advance(z: Zone, key: string?)
 	end
 end
 
+-- the zone's playlist on its player: it stops looping on its own, carries its zone and the playlist tag, and starts its
+-- list (Kit.Sound.Rotation) on the zone's own bags
+local function begin(name: string, player: AudioPlayer)
+	local built = { asset = player.Asset, volume = player.Volume }
+	player.Looping = false
+	-- the zone first, so a reader that finds the player by its tag (MusicState) knows its zone at once
+	player:SetAttribute(N.Attr.Zone, name)
+	CollectionService:AddTag(player, S.Sync.tag)
+	local z: Zone = {
+		name = name,
+		player = player,
+		built = built,
+		list = table.clone(S.Rotation[name]),
+		bags = Shuffle.bags(),
+		now = nil,
+		start = nil,
+		length = nil,
+		paused = nil,
+		token = 0,
+		cued = nil,
+		cuedToken = 0,
+	}
+	zones[name] = z
+	publish(z)
+	task.spawn(advance, z)
+end
+
+-- a placed zone's finding (PlacedZones): the AudioPlayers tagged Kit.Sound.PlacedTag, by their
+-- Kit.Sound.PlacedZoneAttribute
+local function placedSource(): PlacedZones.Source<Instance>
+	return {
+		tagged = function(): { Instance }
+			return CollectionService:GetTagged(S.PlacedTag)
+		end,
+		added = function(callback: (Instance) -> ()): () -> ()
+			local connection = CollectionService:GetInstanceAddedSignal(S.PlacedTag):Connect(callback)
+			return function()
+				connection:Disconnect()
+			end
+		end,
+		zoneOf = function(instance: Instance): string?
+			local zone = instance:GetAttribute(S.PlacedZoneAttribute)
+			return if type(zone) == "string" then zone else nil
+		end,
+		isPlayer = function(instance: Instance): boolean
+			return instance:IsA(N.Class.AudioPlayer)
+		end,
+		delay = function(seconds: number, callback: () -> ())
+			task.delay(seconds, callback)
+		end,
+		warn = function(message: string)
+			warn(message)
+		end,
+		wait = S.PlacedWait,
+	}
+end
+
+-- each placed zone's watch, kept for the server's life (the zone's): it disconnects itself once its player is found
+local placedWatches: { [string]: PlacedZones.Watch } = {}
+
 function Playlists.start()
 	local sync = Instance.new("Configuration")
 	sync.Name = N.Inst.SoundSync
@@ -322,36 +398,35 @@ function Playlists.start()
 	sync:SetAttribute(N.Attr.Tolerance, S.Sync.tolerance)
 	sync.Parent = ReplicatedStorage
 	config = sync
-	local sound = workspace:WaitForChild(P.Root):WaitForChild(P.Building):WaitForChild(B.Sound.Folder)
-	for name, list in S.Playlists do
-		assert(
-			table.find(S.Zones[name].sounds, list[1]),
-			"Kit.Sound.Playlists." .. name .. ": its first key names no player"
-		)
-		local player = sound:WaitForChild(P.SoundPrefix .. name):WaitForChild(list[1]) :: AudioPlayer
-		local built = { asset = player.Asset, volume = player.Volume }
-		player.Looping = false
-		-- the zone first, so a reader that finds the player by its tag (MusicState) knows its zone at once
-		player:SetAttribute(N.Attr.Zone, name)
-		CollectionService:AddTag(player, S.Sync.tag)
-		local z: Zone = {
-			name = name,
-			player = player,
-			built = built,
-			list = table.clone(S.Rotation[name]),
-			bags = Shuffle.bags(),
-			now = nil,
-			start = nil,
-			length = nil,
-			paused = nil,
-			token = 0,
-			cued = nil,
-			cuedToken = 0,
-		}
-		zones[name] = z
-		publish(z)
-		task.spawn(advance, z)
-	end
+	local sound: Instance? = nil
+	placedWatches = PlacedZones.start(S.Playlists, S.Placed, {
+		source = function(): PlacedZones.Source<Instance>
+			return placedSource()
+		end,
+		placed = function(name: string, player: Instance)
+			local list = S.Playlists[name]
+			assert(
+				table.find(S.Placed[name].sounds, list[1]),
+				"Kit.Sound.Playlists." .. name .. ": its first key names no placed player"
+			)
+			begin(name, player :: AudioPlayer)
+		end,
+		-- the Building's players, in turn as they replicate
+		house = function(name: string)
+			local list = S.Playlists[name]
+			assert(
+				table.find(S.Zones[name].sounds, list[1]),
+				"Kit.Sound.Playlists." .. name .. ": its first key names no player"
+			)
+			if sound == nil then
+				sound = workspace:WaitForChild(P.Root):WaitForChild(P.Building):WaitForChild(B.Sound.Folder)
+			end
+			begin(name, (sound :: Instance):WaitForChild(P.SoundPrefix .. name):WaitForChild(list[1]) :: AudioPlayer)
+		end,
+		warn = function(message: string)
+			warn(message)
+		end,
+	})
 end
 
 function Playlists.skip(zone: string)
@@ -522,6 +597,11 @@ end
 function Playlists.paused(zone: string): boolean?
 	local z = zones[zone]
 	return if z ~= nil then z.paused ~= nil else nil
+end
+
+function Playlists.placed(zone: string): boolean?
+	local watch = placedWatches[zone]
+	return if watch ~= nil then watch.found() else nil
 end
 
 function Playlists.list(zone: string): { string }?

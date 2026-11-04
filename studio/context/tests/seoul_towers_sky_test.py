@@ -5,6 +5,11 @@ them: every module check passes; each floor's level is the floor line nearest it
 (NEEDLE, GUST) or none (SKY GATE's pod); its Lifts row sits over the ground landing's; its BarAnchors hold the bar's
 order point and stools and the lounge's seats; the plates name every tower in view; the checks catch a part outside
 the glass, a part before the lift doors and a part in an aperture post; and the rows are the same on a second run.
+Then on the design records (every tower switched to the design source, built with the crowns as the section runs
+them): NEEDLE's floor in its crown's room and GUST's at the floor line nearest 850 m with its clear band, SKY GATE's pod
+left out (POD_NOTE); each built floor's checks pass, its bar holds DESIGN_STOOLS stools, its lounge SOFA_GROUPS sofa
+groups, every seat a one-sitter Seat; its SkyFloor Lifts row has answer 67's storey and the lift wall lifts_row gives
+the ground landing (the Lobby row, computed: the design lobby isn't built here); a two-sitter Seat fails the seat check.
 Run from the repo root:
     python3 studio/context/tests/seoul_towers_sky_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -18,9 +23,15 @@ sys.path.insert(0, str(CONTEXT))
 PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
 import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
+import seoul_towers_loft as TL  # noqa: E402
+
+# The suite exercises the archive build on every tower first, so it sets the loft's shared SOURCE to the archive's
+# before any record is made; main() then sets it to the design's for the design floors.
+TL.SOURCE.update(dict.fromkeys(TL.SOURCE, TL.ARCHIVE))
 
 SKY = runpy.run_path(str(CONTEXT / "seoul_towers_sky.py"), run_name="notmain")
 LOBBY = runpy.run_path(str(CONTEXT / "seoul_towers_lobby.py"), run_name="notmain")
+CROWN = runpy.run_path(str(CONTEXT / "seoul_towers_crown.py"), run_name="notmain")
 FRAME = SKY["FRAME"]
 PROBE = 1.0          # a probe part's side
 OUT = 50.0           # a probe this far outside the floor's outline
@@ -47,13 +58,13 @@ def merge(extra, got):
             extra[key] = value
 
 
-def build(ctx, probe=None):
-    """The frame, the lobbies and the sky floors on one writer; probe(rows, towers, sky) adds parts before the
+def build(ctx, probe=None, mods=(FRAME, LOBBY, SKY)):
+    """The frame, the lobbies and the sky floors (mods) on one writer; probe(rows, towers, sky) adds parts before the
     tables are read."""
     rows = ctx.rows()
     towers = ST.tower_records(ctx, rows)
     extra = {}
-    for mod in (FRAME, LOBBY, SKY):
+    for mod in mods:
         merge(extra, mod["add"](ctx, rows, towers))
     if probe is not None:
         probe(rows, towers, extra)
@@ -145,9 +156,64 @@ def main():
     _, again = build(ctx)
     check(again == tables, "the rows and tables are the same on a second run")
 
+    TL.SOURCE.update(dict.fromkeys(TL.SOURCE, TL.DESIGN))
+    design(ctx)
+
     failed = results.count(False)
     print("ALL PASS" if failed == 0 else "%d FAILED" % failed)
     return failed == 0
+
+
+def design(ctx):
+    """The design floors (the module docstring's second paragraph)."""
+    mods = (FRAME, LOBBY, CROWN, SKY)
+    towers, tables = build(ctx, mods=mods)
+    out = SKY["checks"](ctx, tables)
+    bad = [m for ok, m in out if not ok]
+    built = [t for t in towers if SKY["DESIGN_KIND"][t["key"]] in SKY["DESIGN_BUILT"]]
+    check(len(out) > 0 and not bad and len(built) > 0,
+          "design: the sky floors' %d checks pass on %s%s" % (len(out), [t["key"] for t in built],
+                                                              "" if not bad else ": " + "; ".join(bad)))
+    floors = {f["key"]: f for f in tables[SKY["KEY_FLOORS"]]}
+    LF = SKY["LF"]
+    for t in towers:
+        key = t["key"]
+        kind = SKY["DESIGN_KIND"][key]
+        if kind not in SKY["DESIGN_BUILT"]:
+            check(key not in floors and key not in tables[SKY["KEY_ANCHORS"]] and SKY["M_SKY"] not in
+                  tables[SKY["KEY_LIFTS"]].get(key, {}), "design %s: its %s floor left out (POD_NOTE)" % (key, kind))
+            continue
+        f = floors[key]
+        if kind == SKY["KIND_ROOM"]:
+            room = CROWN["needle_room"](ctx, t)
+            z, top, want = room["level"], room["z1"] + ST.ROOF_SLAB_T, []
+        else:
+            z = ST.LOBBY_TOP + round((ctx.z(SKY["DESIGN_LEVEL_M"][key]) - ST.LOBBY_TOP) / ST.FLOOR) * ST.FLOOR
+            top = z + SKY["BAND_H"]
+            want = [dict(z0=z, z1=top)]
+        check(f["kind"] == kind and f["z"] == z and f["top"] == top and tables[ST.CLEAR_BANDS][key] == want,
+              "design %s: %s floor at %g to %g, clear bands %s" % (key, kind, f["z"], f["top"], want))
+        row = tables[SKY["KEY_LIFTS"]][key][SKY["M_SKY"]]
+        lobby = LF.lifts_row(LF.lift_layout(ctx, t), t, 0.0, "")
+        fields = ("faceX", "inward", "door1Y", "pitch", "depth", "panelD", "bayWidth")
+        check(row["z"] == z and row["storey"] == LF.storey(z) and all(row[k] == lobby[k] for k in fields),
+              "design %s: SkyFloor storey %d, the Lobby row's lift wall %s" % (key, row["storey"],
+                                                                             {k: row[k] for k in fields}))
+        a = tables[SKY["KEY_ANCHORS"]][key]
+        lo, hi = SKY["DESIGN_STOOLS"]
+        check(lo <= f["stools"] <= hi and len(a["seats"]) == f["stools"] and len(a["lounge"]["seats"]) >=
+              SKY["SOFA_GROUPS"][0] * 2 * SKY["SOFA_SEATS"],
+              "design %s: %d stools, %d lounge seats, %d benches, %d telescopes" % (key, f["stools"],
+                                                                                 len(a["lounge"]["seats"]),
+                                                                                 f["benches"], f["scopes"]))
+
+    def wide_seat(rows, towers_, extra):
+        fl = SKY["Floor"](ctx, built[0])
+        rows.box(fl.centre[0], fl.centre[1], fl.z + PROBE, 2 * SKY["SEAT_PITCH"], PROBE, PROBE,
+                 finish=SKY["FIN_STONE"], flags=SR.FLAG_SEAT, model=sky_model(rows, built[0]["key"]))
+
+    _, t4 = build(ctx, wide_seat, mods)
+    check(len(fails(ctx, t4, "too wide")) == 1, "design: a two-sitter Seat fails the seat check")
 
 
 if __name__ == "__main__":

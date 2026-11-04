@@ -4,6 +4,8 @@ section's tables (decoded through seoul_rows.reader): per tower, the LiftLobby's
 voids, clear floor and bare lift wall (seoul_towers_lift), the primary routes from the street entrance to the lift
 hall and the gallery, every seat reachable, the seating groups' aisles, the part counts, the names and signs, and the
 entrance's approach under the canopy; check_kit() (the lobby suite's) that Kit has the lift door finish's alias.
+Those are an archive tower's (its record's source ARCHIVE); checks(ctx, tables, towers=None) hands each design tower
+to seoul_towers_lobby_design_checks.
 """
 import math
 import re
@@ -16,6 +18,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "gates"))
 import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
+import seoul_towers_lobby_design_checks as DC  # noqa: E402
 from seoul_towers_layout import (  # noqa: E402
     AGENT_R, CANOPY_T, CHAIR_DEPTH, CLEAR_AISLE, CLEAR_PRIMARY, CP, FIN_SIGN_PLATE, FLOOR_LOBBY, KEY_LIFTS, LOBBY_H,
     MCOL, M_LIFT, M_LOBBY, PATH_ROOT, PATH_SEP, ROLE, ROUTE_CELL, SET, STAND_Z, View, _KIT, canopy_box, ccw, cell,
@@ -146,11 +149,14 @@ def check_kit():
     return [(has, "Kit.SeoulTowers.Finish.LiftDoor (Kit.Finish.LiftDoorDark, the lift door leaves' finish) is in Kit")]
 
 
-def checks(ctx, tables):
+def checks(ctx, tables, towers=None):
+    """Every tower's lobby checks: towers (default seoul_towers.tower_records(ctx), SOURCE's) say each one's source;
+    a design tower's are seoul_towers_lobby_design_checks'."""
+    towers = ST.tower_records(ctx) if towers is None else towers
     view = View(tables)
     out = []
     lifts = tables.get(KEY_LIFTS, {})
-    for tower in ST.tower_records(ctx):
+    for tower in ST.archive_towers(towers):
         key = tower["key"]
         model = view.model_named(key, 0)
         lobby = view.model_named(M_LOBBY, model)
@@ -171,4 +177,4 @@ def checks(ctx, tables):
         out += check_counts(view, lobby, key)
         out += check_names_signs(view, lobby, key)
         out += check_approach(ctx, view, tower, lobby)
-    return out
+    return out + DC.section_checks(ctx, tables, towers, check_names_signs)
