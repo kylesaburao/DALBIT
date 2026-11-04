@@ -72,21 +72,24 @@ def recount(d, f):
 
 
 def skipped_case(ctx, tables):
-    """The modules' tables hold the archive towers alone (a design tower is iteration 2's, archive_towers), but for the
-    sky floors and their Lifts rows, which hold the towers the sky module builds (sky_towers)."""
+    """The galleries and frames hold the archive towers alone (a design tower is iteration 2's, archive_towers); the
+    lobby's Lifts rows and openings hold every tower (the lobby builds archive and design towers alike); the sky floors
+    and their Lifts rows hold the towers the sky module builds (sky_towers)."""
     records = TOWERS["tower_records"](ctx)
     built = sorted(t["key"] for t in TOWERS["archive_towers"](records))
+    every = sorted(t["key"] for t in records)
     sky = sorted(t["key"] for t in SKY["sky_towers"](records))
     lifts = tables.get(LIFTS_KEY, {})
     held = dict(galleries=sorted(g["tower"] for g in tables["Galleries"]),
-                frames=sorted(f["key"] for f in tables.get(FRAME_KEY, [])),
-                lobby=sorted(k for k, v in lifts.items() if LOBBY["FLOOR_LOBBY"] in v),
-                openings=sorted(tables.get(OPENINGS_KEY, {})))
+                frames=sorted(f["key"] for f in tables.get(FRAME_KEY, [])))
+    held_lobby = dict(lobby=sorted(k for k, v in lifts.items() if LOBBY["FLOOR_LOBBY"] in v),
+                      openings=sorted(tables.get(OPENINGS_KEY, {})))
     held_sky = dict(sky=sorted(f["key"] for f in tables.get(SKY_KEY, [])),
                     skyLifts=sorted(k for k, v in lifts.items() if LOBBY["FLOOR_SKY"] in v))
-    return (all(v == built for v in held.values()) and all(v == sky for v in held_sky.values()),
-            f"the modules build the archive towers {built} and the sky floors {sky} of {[t['key'] for t in records]}: "
-            f"{held} {held_sky}")
+    return (all(v == built for v in held.values()) and all(v == every for v in held_lobby.values())
+            and all(v == sky for v in held_sky.values()),
+            f"the modules build the archive towers {built}, the lobbies {every} and the sky floors {sky}: "
+            f"{held} {held_lobby} {held_sky}")
 
 
 def main():
