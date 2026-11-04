@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Offline test of the Seoul site's tower handling (studio/context/seoul_site.py, seoul_landscape_geom.py and
 seoul_plan.py's footprint protocol): the truck ramp's setback off the east tower (a WARN while the ramp is s1's
-fallback copy of s5's figures, a FAIL once s5's own TruckRamp stands at the same rect), and concave footprints (a tower
-clipped to the drum's line): point in polygon, distances, convex pieces, cuts, the protocol's validation and the walk's
-reflex corners; and the towers' Root.landmarks: each tower's at its footprint's area centroid (seoul_towers' footprints)
-or the archive's spot (the fallback), GUST north of the axis, SKY GATE south and NEEDLE east (answers 88 and 109),
-and the north promenade's run ending over the east tower's area centroid.
+fallback copy of s5's figures, a FAIL once s5's own TruckRamp stands at the same rect); the road's last leg and the
+yard derived from the ramp (its head point when given, else its long side; the east leg drops so the yard fits between
+its walk and a head too close to the south tower's line); concave footprints (a tower clipped to the drum's line):
+point in polygon, distances, convex pieces, cuts, the protocol's validation and the walk's reflex corners; and the
+towers' Root.landmarks: each tower's at its footprint's area centroid (seoul_towers' footprints) or the archive's spot
+(the fallback), GUST north of the axis, SKY GATE south and NEEDLE east (answers 88 and 109), and the north promenade's
+run ending over the east tower's area centroid.
 Run from the repo root: python3 studio/context/tests/seoul_site_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -84,6 +86,53 @@ def test_ramp():
     near = SITE["ramp_setback"](False, (0, 0, 1, 1), 40.0, 30.0, "the east tower (X)")
     check(near == (True, near[1], False) and "WARN" not in near[1],
           "a ramp clear of the setback is neither WARN nor FAIL")
+
+
+def own_ramp(opening):
+    """(District values, check_ramp's and check_yard's results) on a fresh ctx with s5's TruckRamp at opening."""
+    objects, constants, _ = SP["load_archive"]()
+    ctx = SP["Ctx"](objects, constants)
+    ctx.plate_openings = lambda: [dict(opening)]
+    with contextlib.redirect_stdout(io.StringIO()):
+        v = SITE["district"](ctx, ctx.district()["SITE_PROFILE"])
+        return v, SITE["check_ramp"](ctx, v), SITE["check_yard"](ctx, v), ctx
+
+
+def shifted(opening, dx, dy):
+    return dict(opening, x0=opening["x0"] + dx, x1=opening["x1"] + dx, y0=opening["y0"] + dy, y1=opening["y1"] + dy)
+
+
+def test_ramp_derived():
+    """A ramp whose head stands less than the yard's depth north of the south tower's line (s5's v2 re-layout): the
+    east leg drops to fit the yard, the last leg runs north on the ramp's axis into its head, the yard clears the
+    walk."""
+    base = dict(SITE["S5_RAMP_FALLBACK"])
+    v, _, _, _ = own_ramp(base)
+    road = v["ServiceRoad"]
+    walk = road["half"] + road["sidewalk"]
+    line = road["legs"][-2]["y"]                   # the south tower's line (the fallback's head leaves room above it)
+    opening = shifted(base, -SITE["YARD_SIZE"][0], line + walk + SITE["YARD_SIZE"][1] / 2 - base["y0"])
+    v, ramp_checks, yard_checks, _ = own_ramp(opening)
+    legs, yd = v["ServiceRoad"]["legs"], SITE["as_rect"](v["Yard"])
+    axis, head = (opening["x0"] + opening["x1"]) / 2, opening["y0"]
+    check(legs[-2]["y"] == math.floor(head - SITE["YARD_SIZE"][1] - walk) and legs[-2]["y"] < line,
+          f"the east leg drops below the south tower's line {line:g} to fit the yard (y {legs[-2]['y']:g})")
+    check(abs(legs[-1]["x"] - axis) < EPS and abs(legs[-1]["y"] - head) < EPS and legs[-2]["x"] == legs[-1]["x"],
+          f"the last leg runs north on the axis x {axis:g} to the head y {head:g}")
+    check(yd[1] >= legs[-2]["y"] + walk and yd[3] <= head + EPS,
+          f"the yard {yd} lies between the east leg's walk and the ramp's head")
+    failed = [m for ok, m in ramp_checks + yard_checks if not ok]
+    check(not failed, f"check_ramp and check_yard pass on the moved ramp: {failed}")
+    inside = opening["x0"] + SITE["YARD_STEP"]    # a head point off the middle, still on the south edge
+    v, _, _, _ = own_ramp(dict(opening, **{SITE["RAMP_HEAD_KEY"]: dict(x=inside, y=head)}))
+    check(abs(v["ServiceRoad"]["legs"][-1]["x"] - inside) < EPS, "a given head point is read before the long side")
+    north = dict(opening, **{SITE["RAMP_HEAD_KEY"]: dict(x=axis, y=opening["y1"])})
+    _, ramp_checks, _, _ = own_ramp(north)
+    check(any(not ok and "isn't on its south edge" in m for ok, m in ramp_checks), "a head at the north end fails")
+    wide = dict(opening, x1=opening["x0"] + (opening["y1"] - opening["y0"]),
+                y1=opening["y0"] + (opening["x1"] - opening["x0"]))
+    _, ramp_checks, _, _ = own_ramp(wide)
+    check(any(not ok and "runs east-west" in m for ok, m in ramp_checks), "an east-west ramp fails")
 
 
 def test_concave():
@@ -219,6 +268,7 @@ def main():
     test_protocol()
     test_reflex_corner()
     test_ramp()
+    test_ramp_derived()
     if failures:
         print(f"{len(failures)} FAILED")
         return 1
