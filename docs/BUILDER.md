@@ -69,6 +69,13 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
      blocker, the delivery's milestones. Five lines at most. Peers get facts that change their work, nothing else.
   4. Read new brief answers yourself at each step start; the director messages only the owner an answer changes.
   5. Area files are updated at the close-out, not mid-session.
+  6. **Check once, at the end** (the user, 2026-11-03: "I think the agents are being inefficient constantly rerunning
+     tests"). An implementer runs its section's suites and `--check` once, when its change is done, not after each edit.
+     A builder sends a candidate after one green run and doesn't rerun it after a clean merge of branches that touch
+     other files (heavy runs item 6). The train owner folds arriving candidates without checking each fold, then
+     regenerates and runs `--check`, the full suite, the gate and the club's rave.sh once on the finished train; a
+     failure goes to the section whose files fail. No throwaway regenerations or comparison worktrees unless a diff is
+     the question being asked. rave.sh runs only on that final train, and nobody else reruns it.
 - **Helpers are not pool runs** (the director, 2026-11-03): the user's "Expedite with as many subagents in builders as
   possible. Maintain the queue saturation constantly" fills helper slots with code in worktrees, docs, surveys,
   studio-readers and playtests, not with suite runs. Every step report opens with `helpers N/8; pool runs: <which>`,
