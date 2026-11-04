@@ -32,8 +32,10 @@ API (plan studs; frames are the lobby's TowerFrame: u along the axis away from t
     door(ctx, tower) -> {x, y, tx, ty, nx, ny, width, z0, z1, facet}: the Terraces row's door (door_row of door_spot),
         for the facade's cut, from ctx and the tower record alone
     door_spot(tower, plan, lay) -> {at, t, n, facet, width, z0, z1, lane}: the glass door onto the terrace, centred on
-        the facade facet (the glass line at TERRACE_Z) the lift hall's mouth faces; lane its CLEAR_PRIMARY wide path
-        across the bays to the walk
+        the facade facet (the glass line at TERRACE_Z) the lift hall's mouth faces, facet its 0-based index in
+        seoul_towers.envelope's order (envelope_facet); lane its CLEAR_PRIMARY wide path across the bays to the walk
+    glass_line(tower), envelope_facet(tower, k): the facade's glass line at TERRACE_Z (CCW) and its facet k's index in
+        the envelope's own order
     door_row(spot) -> the Terraces row's door of a door_spot
     features(plan, spot, keep, glass) -> {trees, benches, bollards, beds}: trees [(p, t)] every TREE_STEP along the
         bays' middle with the door (spot: door_spot's) midway between two; benches [(p, t, n)] (their front's middle,
@@ -59,7 +61,7 @@ import seoul_towers_lobby_design_plan as DP  # noqa: E402
 import seoul_towers_sky as SKY  # noqa: E402
 from seoul_towers_layout import (  # noqa: E402
     CLEAR_AISLE, CLEAR_PRIMARY, DOOR_H, ENTRANCE_W, EPS, FLOOR, GLASS_IN, SET, TOP_GLASS, WAINSCOT_H, ZC,
-    Chain, ccw, clip, inside, seg_dist, vdot, vlen, vsub, vunit)
+    Chain, area, ccw, clip, inside, seg_dist, vdot, vlen, vsub, vunit)
 from seoul_towers_lift import lift_layout  # noqa: E402
 
 SG = SKY.SG                    # the Sky Garden's plan values (skygarden_plan.py), as the sky floors read them
@@ -250,8 +252,15 @@ def clear_of(poly, keep):
 
 # ---------------------------------------------------------------------------------------------------- the door
 def glass_line(tower):
-    """The facade's glass line at TERRACE_Z: the envelope there GLASS_IN in."""
+    """The facade's glass line at TERRACE_Z: the envelope there GLASS_IN in (CCW; envelope_facet maps its facets)."""
     return ccw(DL.offset(ccw(ST.envelope(tower, TERRACE_Z)), -GLASS_IN))
+
+
+def envelope_facet(tower, k):
+    """glass_line's facet k as the 0-based facet of seoul_towers.envelope at TERRACE_Z in its own order (the
+    facade's): the same when the envelope runs CCW, else its reversed order's."""
+    env = ST.envelope(tower, TERRACE_Z)
+    return k if area(env) > 0 else (len(env) - 2 - k) % len(env)
 
 
 def door(ctx, tower):
@@ -264,6 +273,13 @@ def door_row(spot):
     of the glass line at TERRACE_Z."""
     return dict(x=spot["at"][0], y=spot["at"][1], tx=spot["t"][0], ty=spot["t"][1], nx=spot["n"][0],
                 ny=spot["n"][1], width=spot["width"], z0=spot["z0"], z1=spot["z1"], facet=spot["facet"])
+
+
+def _base_offset(plan, p):
+    """p's signed distance out from the base line (negative inside it)."""
+    base = ccw(plan["base"])
+    d = min(seg_dist(p, base[k], base[(k + 1) % len(base)]) for k in range(len(base)))
+    return -d if inside(base, p) else d
 
 
 def door_spot(tower, plan, lay):
@@ -281,10 +297,10 @@ def door_spot(tower, plan, lay):
         raise ValueError(f"seoul_towers_terrace_plan: {plan['key']}'s door facet is too short for the door")
     at = _mid([a, b])
     out_n = (t[1], -t[0])
-    reach = GLASS_IN + bands()[BAND_WALK][0]
+    reach = bands()[BAND_WALK][0] - _base_offset(plan, at)       # to the walk, whatever the glass's depth there
     lane = ccw([(at[0] + t[0] * s * CLEAR_PRIMARY / 2 + out_n[0] * r, at[1] + t[1] * s * CLEAR_PRIMARY / 2
                  + out_n[1] * r) for s, r in ((-1, 0.0), (1, 0.0), (1, reach), (-1, reach))])
-    return dict(at=at, t=t, n=out_n, facet=k, width=ENTRANCE_W, z0=TERRACE_Z, z1=TERRACE_Z + DOOR_H, lane=lane)
+    return dict(at=at, t=t, n=out_n, facet=envelope_facet(tower, k), width=ENTRANCE_W, z0=TERRACE_Z, z1=TERRACE_Z + DOOR_H, lane=lane)
 
 
 # ---------------------------------------------------------------------------------------------------- the bays

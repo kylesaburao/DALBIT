@@ -7,7 +7,9 @@ overlap: seoul_stadium_checks.solids), and a run's outer faces meet at the offse
 SOURCE design switched on as the lobby test does (the Site, Stadium and Production sections run first): every terrace
 check passes for each design tower; the Terrace Lifts row is one LiftTowerRows reads (its fields' types, inward +1 or
 -1, the call panel on the wall's face, a whole storey 3) on the Lobby row's wall; the Terraces row carries the door,
-the one seoul_towers_terrace_plan.door(ctx, tower) gives;
+the one seoul_towers_terrace_plan.door(ctx, tower) gives, which meets b3's facade cut (facet in the envelope's order,
+on its glass line, its width, the jambs SET clear of its frame, the hall floor's edge at FLOOR_IN), and the rig
+columns' holes;
 answer 105's bands make TERRACE_OUT; a synthetic rig envelope across the terrace breaks the guard and keeps every
 feature RIG_GAP off it (answer 117); the checks catch a part in an end screen's slot, a block on the walk and a part
 in a rig envelope; the rows are the same on a second run.
@@ -34,6 +36,7 @@ import seoul_towers_terrace as T  # noqa: E402
 import seoul_towers_terrace_checks as TC  # noqa: E402
 import seoul_towers_terrace_joint as J  # noqa: E402
 import seoul_towers_terrace_plan as TP  # noqa: E402
+import seoul_towers_terrace_stair as TS  # noqa: E402
 
 L = runpy.run_path(str(CONTEXT / "seoul_towers_lobby.py"), run_name="notmain")
 DESIGN = ST.TL.DESIGN
@@ -141,7 +144,7 @@ def _context(ctx, tower, site):
     return plan, lay, mine, st
 
 
-def row_cases(ctx, towers, extra):
+def row_cases(ctx, towers, extra, site):
     for tower in towers:
         key = tower["key"]
         rows = extra[LY.KEY_LIFTS][key]
@@ -161,6 +164,39 @@ def row_cases(ctx, towers, extra):
         check(door is not None and set(door) == set(TC.DOOR_KEYS), f"{key}: the Terraces row's door {door}")
         check(door == TP.door(ctx, tower), f"{key}: seoul_towers_terrace_plan.door(ctx, tower) is the Terraces row's "
                                            f"door (the facade's cut reads it from ctx and the record alone)")
+        door_contract(tower, door)
+        holes = extra[LY.KEY_TERRACES][key].get("holes")
+        want = DP.column_holes(DP.design_plan(ctx, tower)["band"], DP.near(site, DP.design_plan(ctx, tower)), DP.ENV)
+        check(holes is not None and len(holes) == len(want),
+              f"{key}: the Terraces row's {len(holes or [])} holes, one per rig column through the ring's roof "
+              f"({len(want)})")
+
+
+def door_contract(tower, door):
+    """b3's facade cut (seoul_towers_terrace_face) reads the door: facet in seoul_towers.envelope's order, the point on
+    the facade's glass line, the row's width ENTRANCE_W, the inner jambs SET clear of its frame (which stops SET short
+    of the glass's inner face, D glassT from the glass line), the hall's floor edge at its sill's FLOOR_IN."""
+    key = tower["key"]
+    det = ST.facade_detail()
+    env = ST.envelope(tower, door["z0"])
+    line = ST.inset(env, det["glassIn"])
+    n = len(line)
+    k = door["facet"]
+    p = (door["x"], door["y"])
+    on = LY.seg_dist(p, line[k], line[(k + 1) % n])
+    nearest = min(range(n), key=lambda i: LY.seg_dist(p, line[i], line[(i + 1) % n]))
+    a, b = env[k], env[(k + 1) % n]
+    t = ((b[0] - a[0]) / math.dist(a, b), (b[1] - a[1]) / math.dist(a, b))
+    f = ((p[0] - a[0]) * t[0] + (p[1] - a[1]) * t[1]) / math.dist(a, b)
+    frame_in = det["glassT"] - det["set"]          # b3's frame's inner end, in from the glass line
+    jamb_gap = LY.GLASS_T - frame_in                # the terrace's jambs start on the glass's inner face
+    hall = TS.hall_poly(tower)
+    floor_in = min(LY.seg_dist(q, a, b) for q in hall)
+    check(on <= det["glassT"] / 2 and nearest == k and 0.0 < f < 1.0 and door["width"] == LY.ENTRANCE_W
+          and jamb_gap >= det["set"] - LY.EPS and abs(floor_in - T.SKY.FLOOR_IN) <= LY.SET,
+          f"{key}: the door meets the facade cut: facet {k} of the envelope's order holds it (at {f:.3f} of its "
+          f"length, the nearest {nearest}), {on:.4f} off the facade's glass line, width {door['width']}, the jambs "
+          f"{jamb_gap:.3f} clear of the frame, the hall floor's edge {floor_in:.3f} in (FLOOR_IN {T.SKY.FLOOR_IN})")
 
 
 def rig_case(ctx, tower, site):
@@ -238,7 +274,7 @@ def design_cases():
                     f"{len(fe[TP.TREES])} trees, {len(fe[TP.BENCHES])} benches, {len(fe[TP.BOLLARDS])} bollards, "
                     f"{len(fe[TP.BEDS])} beds; the stair's foot at u {st['u_f']:.0f}, |v| {st['v_in']:.0f} on side "
                     f"{st['side']}")
-    row_cases(ctx, towers, extra)
+    row_cases(ctx, towers, extra, site)
     rig_case(ctx, towers[0], site)
     _, rows2, extra2, _ = design_build(site_ctx())
     check(rows2.tables()[SR.KEY_PARTS] == rows.tables()[SR.KEY_PARTS] and extra2 == extra,

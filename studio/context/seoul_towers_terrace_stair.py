@@ -13,7 +13,7 @@ ceiling and the hall's floor.
 API (plan studs; frames are the lobby's TowerFrame: u along the axis away from the drum, v across)
     hall_poly(tower) -> polygon: the hall's floor outline (the envelope at TERRACE_Z, FLOOR_IN in)
     hall_rings(tower, plan, lay, site, well) -> [polygon]: the hall's floor read even-odd: its outline (notched round a
-        megacolumn's envelope across it), the shafts, the well and the envelopes inside it
+        megacolumn's envelope across it), the shafts, the well and the envelopes inside it, each COLUMN_GAP grown
     notch(outline, hole) -> polygon: a simple polygon less a convex hole across its boundary
     stair(plan, lay, zone, site, spots, hall) -> dict: the stair placed by a search like arrival_zone's (keys below)
     STAIR_KEYS: frame u0..uF along, its v span, flights' treads, landing, spine, guards' chains, the well and its guard
@@ -57,7 +57,7 @@ def hall_rings(tower, plan, lay, site, well):
     for c in site[DP.COLUMNS]:
         if c["z1"] <= TOP_GLASS or c["z0"] >= TERRACE_Z:
             continue
-        env = ccw(DL.offset(c["env"], SET))
+        env = ccw(DL.offset(c["env"], DP.COLUMN_GAP))
         n_in = sum(1 for q in env if contains([outline], q))
         if n_in == len(env):
             holes.append(env)
