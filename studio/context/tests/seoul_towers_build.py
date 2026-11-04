@@ -3,13 +3,16 @@
 seoul_towers.py. It runs the Towers section on the plan core's real ctx (seoul_plan.py's archive and Ctx) and hands the
 Luau test, as one data chunk: the whole section table (normalised as SeoulPlan writes it: its encoded rows, Facade,
 ShowLines, ShowVenue and the rest), FacadeCount and the rule's count per family per tower; a small fixture tower with
-a clear band (its Facade table, count, families and clear glass); each lit panel's and person's width, height and
+a clear band and three windows (its Facade table, count, families and clear glass); each lit panel's and person's width, height and
 bottom centre by seoul_towers' panel_span and person_slots (taken in the same run as the section, so the two agree);
 reference rows of seoul_towers_rows.triangle and member; reference values of seoul_towers.mix; and the facade's
-limits as the rule holds them (minLeg, unitEps, bayTie, before the export rounds them). The data chunk goes to a
-temporary file outside the repo (removed on exit), passed to the test through studio/gates/luau_bundle.py after Kit,
-SeoulParts, SeoulRowsRead, SeoulRows, SeoulShow, SeoulTowersFacade and SeoulTowers. Prints the section's own part
-count (the frame and the rest, counted apart from the facade), then the test's PASS and FAIL lines. Run from the repo root:
+limits as the rule holds them (minLeg, unitEps, bayTie, before the export rounds them); and a design set (every
+tower switched to its design loft in this driver only): the tower models and seoul_towers_lines' runs (their rows,
+ArchDomains and Show), with the fixture tower as its Facade, so the test builds a set with Show.Runs. The data chunk
+goes to a temporary file outside the repo (removed on exit), passed to the test through studio/gates/luau_bundle.py
+after Kit, SeoulParts, SeoulRowsRead, SeoulRows, SeoulShow, SeoulTowersFacade and SeoulTowers. Prints the section's
+own part count (the frame and the rest, counted apart from the facade) and the design set's, then the test's PASS and
+FAIL lines. Run from the repo root:
     python3 studio/context/tests/seoul_towers_build.py
 """
 import math
@@ -25,10 +28,12 @@ sys.path.insert(0, str(CONTEXT))
 sys.path.insert(0, str(GATES))
 import luau_bundle  # noqa: E402
 import seoul_rows as SR  # noqa: E402
+import seoul_towers_loft as TL  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 
 PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
 TOWERS = runpy.run_path(str(CONTEXT / "seoul_towers.py"), run_name="notmain")
+LINES = runpy.run_path(str(CONTEXT / "seoul_towers_lines.py"), run_name="notmain")
 
 TEST = "studio/context/tests/seoul_towers_build.luau"
 KIT_SOURCE = "kit"   # luau_bundle's token for Kit's source
@@ -36,6 +41,7 @@ MODULES = ("studio/context/SeoulParts.luau", "studio/context/SeoulRowsRead.luau"
            "studio/context/SeoulShow.luau", "studio/context/SeoulTowersFacade.luau", "studio/context/SeoulTowers.luau")
 TEMP_PREFIX = "seoul_towers_build-"
 TEMP_SUFFIX = ".luau"
+FACADE_KEY = "Facade"   # the section's Facade table (SeoulTowers.Names.Facade)
 
 # The fixture: an octagonal loft that narrows and turns as it rises, with a clear band that cuts a section and spans
 # floor lines (its spandrels and lit floors suppressed), on the section's second model.
@@ -44,9 +50,13 @@ FIXTURE_SOURCE = "house.skyscrapers.fixture_mass.001"
 FIXTURE_SIDES = 8
 FIXTURE_RINGS = ((0, 60, 0), (120, 54, 4), (200, 50, 8))   # (z, radius, turn in degrees) per ring
 FIXTURE_CENTRE = (1000.0, -300.0)
-FIXTURE_SEED_OFFSET = 9
+FIXTURE_SEED_OFFSET = 11   # lights floors 60 (across the first window) and 160
 FIXTURE_MODEL = 2
 FIXTURE_BANDS = ({"z0": 100.0, "z1": 130.0},)
+# The rule's "Windows": across a floor line with an inside vertex (facets 1 and 2), across a floor line in the upper
+# section (facet 5), and across the ring at 120 inside the clear band with the wrapping vertex 1 inside (facets 8 and 1).
+FIXTURE_WINDOWS = ({"facets": [1, 2], "z0": 60.0, "z1": 75.0}, {"facets": [5], "z0": 135.0, "z1": 150.0},
+                   {"facets": [8, 1], "z0": 115.0, "z1": 125.0})
 
 # Reference geometry: triangles (a, b, c, inside) and members (p0, p1, w, d, up), plan studs.
 THICK = 0.3
@@ -93,14 +103,18 @@ def fixture_record():
                 seed=TOWERS["FACADE_SEED"] + FIXTURE_SEED_OFFSET, model=FIXTURE_MODEL)
 
 
-def clear_glass(record, bands):
-    """The rule's glass parts in clear bands (4 a piece per facet)."""
+def clear_glass(record, bands, windows):
+    """The rule's glass parts in clear bands (4 a piece per facet, none in a window holding the facet)."""
     n = 0
     for z0, z_hi, _ in TOWERS["facade_sections"](record):
-        zs = [z0] + TOWERS["glass_cuts"](z0, z_hi, bands) + [z_hi]
-        for za, zb in zip(zs, zs[1:]):
-            if any(b["z0"] <= za and zb <= b["z1"] for b in bands):
-                n += 4 * record["sides"]
+        for k in range(record["sides"]):
+            held = TOWERS["window_holds"](windows, k)
+            edges = {e for w in held for e in (w["z0"], w["z1"]) if z0 < e < z_hi}
+            zs = [z0] + sorted(set(TOWERS["glass_cuts"](z0, z_hi, bands)) | edges) + [z_hi]
+            for za, zb in zip(zs, zs[1:]):
+                if (any(b["z0"] <= za and zb <= b["z1"] for b in bands)
+                        and not any(w["z0"] <= za and zb <= w["z1"] for w in held)):
+                    n += 4
     return n
 
 
@@ -123,10 +137,10 @@ def _at(line, k, frac):
     return a[0] + (b[0] - a[0]) * frac, a[1] + (b[1] - a[1]) * frac
 
 
-def lit_expect(record, bands):
+def lit_expect(record, bands, windows=()):
     """Per lit floor and facet, in build order: the panel (width, bottom centre x, y) and each person (width, height,
     bottom centre x, y), by seoul_towers' panel_span and person_slots on the lines at zb; flat, LIT_PANEL then
-    LIT_PERSON numbers per part."""
+    LIT_PERSON numbers per part. A facet a window holds over the floor's band has none (the rule's "Windows")."""
     depth = TOWERS["depths"]()
     out = []
     for j, z in TOWERS["floor_lines"](record):
@@ -137,6 +151,8 @@ def lit_expect(record, bands):
         hi = TOWERS["inset"](TOWERS["envelope"](record, zt), depth["panel"])
         people = TOWERS["inset"](TOWERS["envelope"](record, zb), depth["person"])
         for k in range(record["sides"]):
+            if any(w["z0"] < zt and w["z1"] > zb for w in TOWERS["window_holds"](windows, k)):
+                continue
             frac, width = TOWERS["panel_span"](lo, hi, k)
             out += [width, *_at(lo, k, frac)]
             for f, w, h in TOWERS["person_slots"](record, j, z, k):
@@ -163,24 +179,40 @@ def lua(v, ind=0):
     return "{" + ", ".join(lua(x, ind) for x in v) + "}"
 
 
+def design_set(ctx, detail):
+    """The design towers' lines as a section: the tower models and the lines' rows and tables, the fixture tower as
+    its Facade (on the tower models' second)."""
+    rows = ctx.rows()
+    towers = TOWERS["tower_records"](ctx, rows, sources={key: TL.DESIGN for key in TL.SOURCE})
+    out = LINES["add"](ctx, rows, towers)
+    out.update(rows.tables())
+    out[FACADE_KEY] = dict(
+        detail=detail, towers=[TOWERS["facade_table"](fixture_record(), [dict(b) for b in FIXTURE_BANDS])])
+    return PLAN["normalise"](out)
+
+
 def data():
     objects, constants, _ = PLAN["load_archive"]()
     ctx = PLAN["Ctx"](objects, constants)
     section = TOWERS["section"](ctx)
     families, lit = {}, {}
-    for record, f in zip(TOWERS["tower_records"](ctx), section["Facade"]["towers"]):
-        families[record["key"]] = TOWERS["facade_count"](record, f["clearBands"])[1]
-        lit[record["key"]] = lit_expect(record, f["clearBands"])
+    for record, f in zip(TOWERS["tower_records"](ctx), section[FACADE_KEY]["towers"]):
+        families[record["key"]] = TOWERS["facade_count"](record, f["clearBands"], f["windows"])[1]
+        lit[record["key"]] = lit_expect(record, f["clearBands"], f["windows"])
     print(f"NOTE the Towers section's own rows (foundations, galleries, frame and the rest, apart from the facade): "
           f"{len(section.get(SR.KEY_PARTS, []))} parts")
     record = fixture_record()
     bands = [dict(b) for b in FIXTURE_BANDS]
-    count, fam = TOWERS["facade_count"](record, bands)
-    fixture = dict(tower=PLAN["normalise"](TOWERS["facade_table"](record, bands)), count=count, families=fam,
-                   clearGlass=clear_glass(record, bands))
+    windows = [dict(w) for w in FIXTURE_WINDOWS]
+    count, fam = TOWERS["facade_count"](record, bands, windows)
+    fixture = dict(tower=PLAN["normalise"](TOWERS["facade_table"](record, bands, windows)), count=count, families=fam,
+                   clearGlass=clear_glass(record, bands, windows))
     mixes = [dict(seed=s, n=n, value=TOWERS["mix"](s, n)) for s, n in MIX_SAMPLES]
+    design = design_set(ctx, section[FACADE_KEY]["detail"])
+    print(f"NOTE the design set: {len(design[LINES['SHOW_KEY']][LINES['SHOW_RUNS']])} runs, "
+          f"{len(design[SR.KEY_PARTS])} parts")
     return dict(section=PLAN["normalise"](section), counts=section["FacadeCount"], families=families, fixture=fixture,
-                geometry=geometry(), mixes=mixes, lit=lit, limits=limits())
+                geometry=geometry(), mixes=mixes, lit=lit, limits=limits(), design=design)
 
 
 def main():

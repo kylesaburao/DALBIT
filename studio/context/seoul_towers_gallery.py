@@ -38,6 +38,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "gates"))
 import seoul_rows as SR  # noqa: E402
 import seoul_towers_heads as TH  # noqa: E402
+import seoul_towers_loft as TL  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 from seoul_towers_values import (  # noqa: E402
     ATTR_COMPONENT, ATTR_GROUP, ATTR_PLACEMENT, ATTR_SOURCE, BRASS_LINE, BRASS_LINE_D, COVE_D, COVE_DROP, COVE_NAMES,
@@ -319,16 +320,23 @@ def gallery_brass(rows, frame, side, a, b, g, meta):
 
 
 def check_galleries(ctx, tables, records):
-    """Each gallery (records: seoul_towers.tower_records): on the drum's vertex grid, starting SET off the drum's face
-    on the axis, round both jambs, no part inside the drum's face; with the widest gap left between the wall runs'
-    square ends and the facet."""
-    out = []
+    """Each gallery (records: seoul_towers.tower_records), paired with its tower by the tower's key: one per archive
+    tower and none for a design tower (answer 88); on the drum's vertex grid, starting SET off the drum's face on the
+    axis, round both jambs, no part inside the drum's face; with the widest gap left between the wall runs' square
+    ends and the facet."""
     towers = {t["key"]: t for t in records}
+    gids = {row[0]: row[6] for row in TOWERS}
+    by_tower = {gal["tower"]: gal for gal in tables["Galleries"]}
+    want = sorted(t["key"] for t in records if t["source"] == TL.ARCHIVE)
+    out = [(sorted(by_tower) == want and len(by_tower) == len(tables["Galleries"]),
+            f"galleries: one per archive tower {want}, none for a design tower (answer 88): {sorted(by_tower)}")]
     decoded = SR.reader(tables).decoded()
     models = [m[0] for m in decoded[SR.KEY_MODELS]]
     grid = 360 / DRUM_SIDES
-    for gal, spec in zip(tables["Galleries"], TOWERS):
-        frame, g = gallery_geometry(ctx, towers[gal["tower"]], spec[6])
+    for gal in tables["Galleries"]:
+        if gal["tower"] not in towers or towers[gal["tower"]]["source"] != TL.ARCHIVE:
+            continue   # the count line above fails it
+        frame, g = gallery_geometry(ctx, towers[gal["tower"]], gids[gal["tower"]])
         on_grid = abs(gal["axisDeg"] / grid - round(gal["axisDeg"] / grid)) < 1e-9
         start = g["drum_r"] + SET / math.cos(math.pi / DRUM_SIDES)
         mi = models.index(gal["key"]) + 1
