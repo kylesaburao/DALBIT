@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""The roof seat's checks (brief 42, s4; answer 127), for seoul_towers_roof_seat.checks: every spring has its shoe in
-the rows; no shoe meets another Towers row or the facade rule's parts; every roof envelope clears every Towers row and
-the rule's facade (touching a face is allowed: that is where a member lands on its shoe); the slot's lit glass follows
-the roof's edge within SLOT_TOL, and the edge stands SLOT_W off the outline. Pure Python on ctx and the section's
+"""The roof seat's checks (brief 42, s4; answers 127 and 142), for seoul_towers_roof_seat.checks: every spring has its
+shoe in the rows; no shoe meets another Towers row or the facade rule's parts outside every window; each shoe seats on
+an exposed rig member's face (its back on the face, answer 142) or in the facade (its front on face_band's stepped
+outline); every roof envelope clears every Towers row and the rule's facade (touching a face is allowed: that is where
+a member lands on its shoe); where the roof's edge stands SLOT_W off the (stepped) outline, the slot's lit glass
+follows it within SLOT_TOL, in the recess fill's cuts or the seat's own windows. Pure Python on ctx and the section's
 tables.
 
 API
     corners_of(box) -> 8 plan corners of an upright box {ENV_C, ENV_S, ENV_YAW}, in seoul_rows.corners' box order
     overlap(a, b, tol) -> bool: two convex solids (a part's seoul_rows.corners: 8 for a box, 6 for a wedge) overlap by
         more than tol on every separating axis (the pattern of seoul_production_fixtures._separation, for wedges too)
-    rule_hits(tower, window, box) -> [(k, z)]: the facets whose facade shell (seoul_towers_roof_seat.shell_cut) the
-        box meets at a height the rule builds there (outside the window where it holds k), sampled every Z_STEP and at
-        each ring
-    plan_dist(poly, p) -> studs: plan point p's distance from the closed polygon's edges
+    aabb(corners) -> (lo, hi); aabbs_meet(a, b, tol) -> bool: two such boxes overlap by more than tol on each axis
+    rule_hits(tower, windows, box) -> [(k, z)]: the facets whose facade shell (seoul_towers_roof_seat.shell_cut) the
+        box meets at a height the rule builds there (outside every window of windows holding k: the tower's, the
+        recess's and the seat's), sampled every Z_STEP and at each ring
+    plan_dist(poly, p) -> studs: plan point p's distance from the closed polygon's edges (seoul_towers_roof_seat's)
+    tower_windows(tables, key) -> [window]: the tower's facade windows in the Facade table
+    seat_of(shoe, faces) -> member face or None: the exposed member face the shoe's back sits on
     checks(ctx, tables, roof, sources) -> [(passed, message)]
 """
 import math
@@ -22,6 +27,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import seoul_towers as ST  # noqa: E402
+import seoul_towers_facade_recess as RC  # noqa: E402
+import seoul_towers_fill_cuts as FC  # noqa: E402
 import seoul_towers_roof_fill as RF  # noqa: E402
 import seoul_towers_roof_seat as RS  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
@@ -34,6 +41,7 @@ SLOT_TOL = 0.1       # studs: the slot's line off the roof edge's, along the fac
 SLOT_STEP = 1.0      # studs: the roof edge is sampled this often along its length
 Z_STEP = 1.0         # rule_hits' height step (a stud: finer than any facade part's height)
 FIT_TOL = 1e-3       # studs: a shoe's row against its box (the tables' places)
+SQUARE_TOL = 1e-6    # a shoe seated on a member faces square to it within this (1 - cosine)
 AXIS_EPS = 1e-9      # an axis this short (squared) gives no separating direction
 BOX_CORNERS, WEDGE_CORNERS = 8, 6
 META_SOURCE = 0      # a decoded Meta row's sourceId column
@@ -76,29 +84,29 @@ def overlap(a, b, tol):
     return True
 
 
-def _aabb(c):
+def aabb(c):
     return [min(p[i] for p in c) for i in range(3)], [max(p[i] for p in c) for i in range(3)]
 
 
-def _near(a, b, tol):
+def aabbs_meet(a, b, tol):
     return all(a[0][i] < b[1][i] - tol and b[0][i] < a[1][i] - tol for i in range(3))
 
 
 def hits_rows(view, box_corners, skip=()):
     """The Parts indices (not in skip) the solid overlaps by more than TOUCH_TOL."""
-    box = _aabb(box_corners)
+    box = aabb(box_corners)
     out = []
     for i in range(1, len(view.parts) + 1):
         if i in skip:
             continue
         c = view.corners(i)
-        if _near(box, _aabb(c), TOUCH_TOL) and overlap(box_corners, c, TOUCH_TOL):
+        if aabbs_meet(box, aabb(c), TOUCH_TOL) and overlap(box_corners, c, TOUCH_TOL):
             out.append(i)
     return out
 
 
 # ---------------------------------------------------------------------------------------------------- the rule
-def rule_hits(tower, window, box):
+def rule_hits(tower, windows, box):
     z0, z1 = RS.box_z(box)
     z0, z1 = max(z0, ST.LOBBY_TOP), min(z1, tower["top"])
     if z1 <= z0:
@@ -106,11 +114,11 @@ def rule_hits(tower, window, box):
     zs = sorted(set(RS.levels(tower, z0, z1)) | {z0 + i * Z_STEP for i in range(1, int((z1 - z0) / Z_STEP) + 1)
                                                 if z0 + i * Z_STEP < z1})
     rect = RS.box_rect(box)
-    held = set() if window is None else {k - 1 for k in window[RS.W_FACETS]}
     out = []
     for k in range(tower["sides"]):
+        held = ST.window_holds(windows, k)
         for z in zs:
-            if k in held and window[RS.W_Z0] <= z <= window[RS.W_Z1]:
+            if any(w[RS.W_Z0] <= z <= w[RS.W_Z1] for w in held):
                 continue
             cut = RS.shell_cut(tower, k, z, rect)
             if len(cut) >= 3 and abs(_area(cut)) > TOUCH_TOL * TOUCH_TOL:
@@ -139,7 +147,50 @@ def _same_box(row_corners, box):
     return len(want) == len(got) and all(math.dist(a, b) <= FIT_TOL * 10 for a, b in zip(want, got))
 
 
-def check_shoes(ctx, roof, view, plans):
+def tower_windows(tables, key):
+    """The tower's facade windows in the section's Facade table (every module's)."""
+    return next((f.get("windows", []) for f in tables.get("Facade", {}).get("towers", []) if f["key"] == key), [])
+
+
+def seat_of(shoe, faces):
+    """The member face (seoul_towers_roof_seat.member_face) the shoe's back face sits on (answer 142: square to it,
+    within FIT_TOL of its plane and between its ends), or None: the shoe sits in the facade."""
+    yaw = math.radians(shoe[RS.ENV_YAW])
+    d = (math.cos(yaw), math.sin(yaw))
+    back = (shoe[RS.ENV_C][0] - d[0] * shoe[RS.ENV_S][0] / 2, shoe[RS.ENV_C][1] - d[1] * shoe[RS.ENV_S][0] / 2)
+    for f in faces:
+        a, b, n = f[RS.MF_A], f[RS.MF_B], f[RS.MF_OUT]
+        ln = math.dist(a, b)
+        t = ((back[0] - a[0]) * (b[0] - a[0]) + (back[1] - a[1]) * (b[1] - a[1])) / (ln * ln)
+        on = abs((back[0] - a[0]) * n[0] + (back[1] - a[1]) * n[1]) <= FIT_TOL * 10
+        if on and 0 <= t <= 1 and d[0] * n[0] + d[1] * n[1] >= 1 - SQUARE_TOL:
+            return f
+    return None
+
+
+def check_seats(ctx, plans):
+    """Each shoe seats on a member face (its back on the face) or in the facade (its front on the outline at
+    face_band's stepped outline)."""
+    out = []
+    for p in plans:
+        t = p[RS.P_TOWER]
+        fb = RS.face_band(ctx, t["key"], ST.LOBBY_TOP, t["top"])
+        seats, loose = {}, []
+        for shoe, spring in p[RS.P_SHOES]:
+            face = seat_of(shoe, fb[RS.FB_MEMBER_FACES])
+            px, py, pz = spring[RS.SP_POINT]
+            if face is not None:
+                seats[spring[RS.SP_ROLE]] = face[RS.MF_ID]
+            elif plan_dist(fb[RS.FB_OUTLINE_AT](pz), (px, py)) > FIT_TOL * 10:
+                loose.append(spring[RS.SP_ROLE])
+            else:
+                seats[spring[RS.SP_ROLE]] = "facade"
+        out.append((not loose, f"{t['key']} shoes seat on {seats}; {loose} on neither a member's face nor the "
+                               f"(stepped) outline"))
+    return out
+
+
+def check_shoes(ctx, roof, view, plans, tables):
     out = []
     springs = list(roof.roof_springs(ctx))
     built = {s[RS.ENV_ID]: (s, sp, p) for p in plans for s, sp in p[RS.P_SHOES]}
@@ -164,21 +215,20 @@ def check_shoes(ctx, roof, view, plans):
         tower = p[RS.P_TOWER]
         for shoe, spring in p[RS.P_SHOES]:
             rows = hits_rows(view, corners_of(shoe), skip=set(by_source.get(shoe[RS.ENV_ID], [])))
-            rule = rule_hits(tower, p[RS.P_WINDOW], shoe)
+            rule = rule_hits(tower, tower_windows(tables, tower["key"]), shoe)
             out.append((not rows and not rule, f"{tower['key']} {spring[RS.SP_ROLE]} shoe {shoe[RS.ENV_ID]}: meets "
                                                f"{len(rows)} Towers rows {rows[:5]} and the facade rule at "
                                                f"{len(rule)} facet heights {rule[:3]}"))
     return out
 
 
-def check_envelopes(ctx, roof, view, plans, towers):
+def check_envelopes(ctx, roof, view, tables, towers):
     out = []
-    windows = {p[RS.P_TOWER]["key"]: p[RS.P_WINDOW] for p in plans}
     for env in roof.roof_envelopes(ctx):
         rows = hits_rows(view, corners_of(env))
         rule = []
         for t in towers:
-            rule += [(t["key"], k, z) for k, z in rule_hits(t, windows.get(t["key"]), env)]
+            rule += [(t["key"], k, z) for k, z in rule_hits(t, tower_windows(tables, t["key"]), env)]
         out.append((not rows and not rule, f"roof envelope {env[RS.ENV_ID]} ({env[RS.ENV_ROLE]}): meets {len(rows)} "
                                            f"Towers rows {rows[:5]} and the facade rule at {len(rule)} facet "
                                            f"heights {rule[:3]} (touching allowed)"))
@@ -193,42 +243,118 @@ def _samples(edge):
     yield tuple(edge[-1])
 
 
-def plan_dist(poly, p):
-    best = math.inf
-    for k in range(len(poly)):
-        a, b = poly[k], poly[(k + 1) % len(poly)]
-        dx, dy = b[0] - a[0], b[1] - a[1]
-        t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy)))
-        best = min(best, math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t))
-    return best
+plan_dist = RS.plan_dist   # re-exported (API)
+
+
+def _fill_cells(tower, plain, fills, k):
+    """The seat's own windows' cells on facet k: (cells, holes, slot) over every window holding it."""
+    cells, holes, slot = [], [], []
+    for f in fills:
+        w = f[RS.P_WINDOW]
+        if k + 1 in w[RS.W_FACETS]:
+            hs, line = f[RS.P_HOLES].get(k, []), f[RS.P_SLOT].get(k, [])
+            cells += RF.cells(tower, plain, k, w[RS.W_Z0], w[RS.W_Z1], hs, line)
+            holes, slot = holes + hs, slot or line
+    return cells, holes, slot
+
+
+def _layers(p):
+    """[(z0, z1, lines, {edge: (cells, holes, slot)})]: the facade the seat's cuts lie on, by heights: each recess
+    row's stepped outline (its held edges the recess fill's cuts, cells over the row's heights; the rest the seat's
+    own windows'), and the loft's own outline outside the recess window (the seat's own windows')."""
+    tower, rec, plan = p[RS.P_TOWER], p[RS.P_RECESS] or {}, p[RS.P_PLAN]
+    plain = RC.Lines(tower, {})
+    own = {}
+    for f in p[RS.P_FILLS]:
+        for k in f[RS.P_WINDOW][RS.W_FACETS]:
+            own[k - 1] = _fill_cells(tower, plain, p[RS.P_FILLS], k - 1)
+    if plan is None:
+        return [(-math.inf, math.inf, plain, own)]
+    w0, w1 = plan["window"][RS.W_Z0], plan["window"][RS.W_Z1]
+    out = [(-math.inf, w0, plain, own), (w1, math.inf, plain, own)]
+    held = set(plan["held"])
+    for row, r in enumerate(plan["rows"]):
+        lines = RC.Lines(tower, r["profile"])
+        cells = {}
+        for i, (k, depth) in enumerate(lines.edges):
+            if k in held and i in rec.get(row, {}):
+                holes, slot = rec[row][i]
+                chord = min(lines.chord(i, z) for z in (r["z0"], r["z1"]))
+                cells[i] = (FC.cells(chord, r["z0"], r["z1"], holes, slot), holes, slot)
+            elif k not in held and depth == 0.0 and k in own:
+                cells[i] = own[k]
+        out.append((r["z0"], r["z1"], lines, cells))
+    return out
 
 
 def check_slot(ctx, roof, plans):
     out = []
     for p in plans:
-        tower, w = p[RS.P_TOWER], p[RS.P_WINDOW]
-        lines = RF.Lines(tower)
+        tower = p[RS.P_TOWER]
+        layers = _layers(p)
         edge = list(roof.roof_edge(ctx, tower["key"]))
-        cells = {k: RF.cells(tower, lines, k, w[RS.W_Z0], w[RS.W_Z1], p[RS.P_HOLES].get(k, []),
-                             p[RS.P_SLOT].get(k, []))
-                 for k in p[RS.P_SLOT]}
-        worst, lost, shod = 0.0, 0, 0
-        for q in _samples(edge):
-            k, u = RS.nearest(lines.at(q[2], RF.GLASS_IN), q)
-            if any(h[0] <= u <= h[1] and h[2] <= q[2] <= h[3] for h in p[RS.P_HOLES].get(k, [])):
-                shod += 1
+        worst, lost, shod, front, cut = 0.0, 0, 0, 0, 0
+        for a, b in zip(edge, edge[1:]):
+            if not (RS.on_glass(_layer(layers, a[2])[0], a) and RS.on_glass(_layer(layers, b[2])[0], b)):
+                front += 1
                 continue
-            e = RF.slot_at(p[RS.P_SLOT].get(k, []), u)
-            if e is None or not _in_slot_cell(cells.get(k, []), u, q[2]):
-                lost += 1
-                continue
-            worst = max(worst, abs(e - q[2]))
-        gaps = [plan_dist(ST.envelope(tower, q[2]), q) for q in edge]
+            for q in _samples([a, b]):
+                lines, cells = _layer(layers, q[2])
+                if abs(plan_dist(lines.at(q[2], 0.0), q) - RS.SLOT_W) > SLOT_TOL:
+                    cut += 1     # the edge's straight run between its points cuts a corner of the outline here
+                    continue
+                i, u = RS.nearest(lines.at(q[2], RF.GLASS_IN), q)
+                spots = _spots(i, u, len(lines.edges))
+                if _at_shoe(cells, spots, q[2]):
+                    shod += 1
+                    continue
+                e = _slot_z(cells, spots, q[2])
+                if e is None:
+                    lost += 1
+                    continue
+                worst = max(worst, abs(e - q[2]))
+        gaps = [plan_dist(_layer(layers, q[2])[0].at(q[2], 0.0), q) for q in edge
+                if RS.on_glass(_layer(layers, q[2])[0], q)]
         off = max(abs(g - RS.SLOT_W) for g in gaps) if gaps else 0.0
         out.append((lost == 0 and worst <= SLOT_TOL and off <= SLOT_TOL,
-                    f"{tower['key']} slot: lit glass under every roof edge sample ({lost} without, {shod} at a shoe), "
-                    f"its line at most {worst:.3f} off the edge's (SLOT_TOL {SLOT_TOL}); the edge's points "
-                    f"{off:.3f} off SLOT_W {RS.SLOT_W} from the outline"))
+                    f"{tower['key']} slot: lit glass under every roof edge sample on the glass ({lost} without, "
+                    f"{shod} at a shoe, {cut} where its straight runs cut a corner off SLOT_W; {front} edge spans in "
+                    f"front of a rig member, no slot), its line at most "
+                    f"{worst:.3f} off the edge's (SLOT_TOL {SLOT_TOL}); the edge's points on the glass {off:.3f} off "
+                    f"SLOT_W {RS.SLOT_W} from the (stepped) outline"))
+    return out
+
+
+NO_CELLS = ((), (), ())   # an edge without the seat's cuts: no cells, holes or slot
+
+
+def _at_shoe(cells, spots, z):
+    """Whether a glass-line point (its spots) at z lies in a shoe's hole."""
+    return any(h[0] <= u <= h[1] and h[2] <= z <= h[3] for i, u in spots for h in cells.get(i, NO_CELLS)[1])
+
+
+def _slot_z(cells, spots, z):
+    """The slot's line z where a glass-line point (its spots) at z lies in a lit slot cell, or None."""
+    for i, u in spots:
+        got = cells.get(i, NO_CELLS)
+        e = FC.slot_at(got[2], u)
+        if e is not None and _in_slot_cell(got[0], u, z):
+            return e
+    return None
+
+
+def _layer(layers, z):
+    """(lines, cells) of the layer (_layers) holding height z."""
+    return next((lines, cells) for z0, z1, lines, cells in layers if z0 <= z <= z1)
+
+
+def _spots(i, u, n):
+    """Where a glass-line point (edge i, u) lies: the edge, and at a corner the next edge's end there too."""
+    out = [(i, u)]
+    if u <= 0:
+        out.append(((i - 1) % n, 1.0))
+    if u >= 1:
+        out.append(((i + 1) % n, 0.0))
     return out
 
 
@@ -244,8 +370,8 @@ def _in_slot_cell(cells, u, z):
 def check_windows(tables, plans):
     out = []
     facade = {f["key"]: f for f in tables["Facade"]["towers"]}
-    for p in plans:
-        key, w = p[RS.P_TOWER]["key"], p[RS.P_WINDOW]
+    for p, w in [(p, fill[RS.P_WINDOW]) for p in plans for fill in p[RS.P_FILLS]]:
+        key = p[RS.P_TOWER]["key"]
         f = facade.get(key, {})
         bands = [b for b in f.get("clearBands", []) if b["z0"] < w[RS.W_Z1] and b["z1"] > w[RS.W_Z0]]
         bend = RF.kink(p[RS.P_TOWER], w[RS.W_Z0], w[RS.W_Z1])
@@ -262,10 +388,14 @@ def check_counts(view, plans):
         model = view.model_named(RS.M_SEAT, view.model_named(t["key"], 0))
         parts = view.under(model) if model else []
         fins = sum(1 for i in parts if view.col(i, "finish") == ST.FIN_GLOW)
-        out.append((model != 0 and fins > 0, f"INFO {t['key']} roof seat: {len(parts)} parts ({len(p[RS.P_SHOES])} "
-                                             f"shoes, {fins} lit slot wedges) on facets "
-                                             f"{p[RS.P_WINDOW][RS.W_FACETS]}, z {p[RS.P_WINDOW][RS.W_Z0]} to "
-                                             f"{p[RS.P_WINDOW][RS.W_Z1]}"))
+        ws, rec = [f[RS.P_WINDOW] for f in p[RS.P_FILLS]], p[RS.P_RECESS] or {}
+        where = "no window of its own" if not ws else "windows " + ", ".join(
+            f"facets {w[RS.W_FACETS]} z {w[RS.W_Z0]} to {w[RS.W_Z1]}" for w in ws)
+        cut = {row: {i: (len(h), len(sl)) for i, (h, sl) in cuts.items()} for row, cuts in rec.items()}
+        out.append((model != 0 and (fins > 0 or not ws or len(rec) > 0),
+                    f"INFO {t['key']} roof seat: {len(parts)} parts ({len(p[RS.P_SHOES])} shoes, {fins} lit slot "
+                    f"wedges) on {where}; the recess fill takes its cuts {{row: {{edge: (holes, slot points)}}}} "
+                    f"{cut}"))
     return out
 
 
@@ -276,5 +406,6 @@ def checks(ctx, tables, roof, sources):
     towers = ST.tower_records(ctx, sources=sources)
     plans = RS.seat_plans(ctx, roof, towers, note=False)
     view = View(tables)
-    return (check_shoes(ctx, roof, view, plans) + check_envelopes(ctx, roof, view, plans, towers)
-            + check_slot(ctx, roof, plans) + check_windows(tables, plans) + check_counts(view, plans))
+    return (check_shoes(ctx, roof, view, plans, tables) + check_seats(ctx, plans)
+            + check_envelopes(ctx, roof, view, tables, towers) + check_slot(ctx, roof, plans)
+            + check_windows(tables, plans) + check_counts(view, plans))

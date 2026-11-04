@@ -21,7 +21,9 @@ The checks (each a (passed, message) line in seoul_towers.checks' PASS/FAIL styl
   - RIG_FRONT towers (NEEDLE answer 118, SKY GATE answer 117): the steel stands in front of the glass, so the envelope
     clears every Towers row and the glass itself. The facade's glass is built by SeoulTowers.luau from the Facade
     table, not as Parts rows, so it is tested geometrically: the envelope's plan polygon overlaps the outline inset by
-    GLASS_IN (the glass's outer face) by no more than SET. While a tower's glass recess is pending
+    GLASS_IN (the glass's outer face; stepped in behind the exposed members by seoul_towers_facade_recess, answers 117,
+    118 and 137, so tested on the stepped outline's triangles) by no more than SET. While a tower's glass recess is
+    pending
     (NEEDLE_GLASS_RECESS_PENDING for NEEDLE's columns, SKY_GATE_GLASS_RECESS_PENDING for SKY GATE's columns and
     beam), that glass line is a NOTE giving how far the envelope reaches inside the glass's outer face, how far it
     stands outside it and over which heights.
@@ -41,8 +43,12 @@ API
     rig_lines(ctx, tables, towers, envelopes) -> [(passed, message)]: (a), (b) and (c) on given envelopes
         (rig_envelopes' shape)
     pending(line, is_pending, flag, why) -> (passed, message): a failing line as a NOTE naming its flag while pending
+    built_recess(tables, towers, envelopes) -> {towerKey: plan}: the recesses the section built (their windows in the
+        Facade table), whose stepped glass (b) tests
     tower_of(centre, towers) -> record: the tower whose base ring is nearest a plan point (0 inside it)
     heights(z0, z1, ring_zs, step) -> [z]: z0, z1, every ring z between and z0 + k * step below z1, sorted
+    signed_depth(poly, p) -> float: how far a plan point lies inside a simple CCW polygon (its least distance to an
+        edge; negative outside)
     depth_into(poly, p) -> float: how far a plan point lies inside a convex CCW polygon (its least distance to an edge
         line; negative outside)
     reach_into(points, poly) -> float: the most any of points lies inside poly (depth_into's largest)
@@ -59,6 +65,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import seoul_production_rig as PR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
+import seoul_towers_facade_recess as RC  # noqa: E402
+import seoul_towers_facade_recess_geom as G  # noqa: E402
 import seoul_towers_layout as LY  # noqa: E402
 from seoul_towers_lobby_design_checks import hits_poly  # noqa: E402
 from seoul_towers_lobby_design_plan import ENV_C, ENV_ID, ENV_ROLE, ENV_S, ENV_YAW, envelope_block  # noqa: E402
@@ -72,15 +80,13 @@ NEEDLE, GUST, SKY_GATE = "Needle", "Gust", "SkyGate"   # seoul_towers.TOWERS' ke
 # Answers 90, 117 and 118: GUST's columns stand inside its tower; NEEDLE's and SKY GATE's stand in front of the glass.
 RIG_INSIDE = (GUST,)
 RIG_FRONT = (NEEDLE, SKY_GATE)
-# Answer 118: NEEDLE's glass steps in behind each column from about the lobby's top up. The recess is its own commit;
-# until it folds in, NEEDLE's columns' glass lines are NOTEs with the measured reach. Cleared at that fold.
-NEEDLE_GLASS_RECESS_PENDING = True
+# Answer 118: NEEDLE's glass steps in behind each column from about the lobby's top up (seoul_towers_facade_recess).
+NEEDLE_GLASS_RECESS_PENDING = False
 # Answer 137: NEEDLE's and GUST's collecting beams are dropped from the rig, removed by s3. Until rig_envelopes stops
 # returning them they are skipped here, with one NOTE; delete this set once it no longer returns them.
 DROPPED_BEAMS = frozenset(("rigging.portal_collecting_beam.001", "rigging.portal_collecting_beam.003"))
-# Answers 117 and 118: SKY GATE's glass steps in behind its columns and beam the same way (the recess on s4-recess).
-# Cleared when the recess folds in.
-SKY_GATE_GLASS_RECESS_PENDING = True
+# Answers 117 and 118: SKY GATE's glass steps in behind its columns and beam the same way (seoul_towers_facade_recess).
+SKY_GATE_GLASS_RECESS_PENDING = False
 # Answers 123 and 127: the radial trusses become roof spines ending at bronze shoes on the facade, so none enters a
 # tower. Until s3's spines end at the shoes (seoul-roof), a truss reaching into its tower is a NOTE. Cleared then.
 RIG_TRUSSES_PENDING = True
@@ -241,37 +247,58 @@ def check_inside(env, tower):
                               f"{least:.3f}")
 
 
-def _glass_reach(env, tower):
+def signed_depth(poly, p):
+    """How far plan point p lies inside a simple CCW polygon (its distance from the nearest edge; negative outside)."""
+    d = min(LY.seg_dist(p, poly[k], poly[(k + 1) % len(poly)]) for k in range(len(poly)))
+    return d if G.inside(p, poly) else -d
+
+
+def _glass_reach(env, tower, recess):
     """(heights the envelope meets the glass at, the most it reaches inside the glass's outer face, the most it stands
-    outside it, heights tested)."""
+    outside it, heights tested). The glass is the tower's outline inset GLASS_IN, stepped in where the facade
+    recesses (recess: the tower's seoul_towers_facade_recess.plan or None), so a concave polygon: tested triangle by
+    triangle (its ears)."""
     poly, _, z1, lo = _band(env)
     zs = heights(lo, z1, [z for z, _ in tower["rings"]], ST.FLOOR)
     met, most, proud = [], -math.inf, -math.inf
     for z in zs:
-        glass = LY.inset(outline(tower, z), GLASS_IN)
-        most = max(most, reach_into(poly, glass))
-        proud = max(proud, -min(depth_into(glass, p) for p in poly))
-        if LY.overlap(poly, glass, ST.SET):
+        glass = ST.inset(RC.stepped(tower, recess, z)[0], GLASS_IN)
+        most = max(most, max(signed_depth(glass, p) for p in poly))
+        proud = max(proud, -min(signed_depth(glass, p) for p in poly))
+        if any(LY.overlap(poly, list(tri), ST.SET) for tri in G.ears(glass)):
             met.append(z)
     return met, most, proud, zs
 
 
-def check_front(view, env, tower, rows_above):
-    """A RIG_FRONT tower's envelope clear of every Towers row and of the glass above the lobby band."""
+def check_front(view, env, tower, rows_above, recess=None):
+    """A RIG_FRONT tower's envelope clear of every Towers row and of the (stepped) glass above the lobby band."""
     _, _, z1, lo = _band(env)
-    met, most, proud, zs = _glass_reach(env, tower)
+    met, most, proud, zs = _glass_reach(env, tower, recess)
     span = f"z {met[0]:.1f} to {met[-1]:.1f}" if met else "none"
     glass = f"reaches {most:.3f} inside the glass's outer face (GLASS_IN {GLASS_IN} in) and stands {proud:.3f} " \
             f"outside it at most, meeting the glass at {len(met)} of {len(zs)} heights z {lo:.1f} to {z1:.1f} ({span})"
     out = [(len(rows_above) == 0, f"(b) {_name(env, tower)} clear of every Towers row above the lobby band (z from "
                                   f"{ST.LOBBY_TOP}): {len(rows_above)} reach in {_ids(view, rows_above)}")]
-    line = (len(met) == 0, f"(b) {_name(env, tower)} in front of the glass (answers 117, 118): {glass}")
+    line = (len(met) == 0, f"(b) {_name(env, tower)} in front of the (stepped) glass (answers 117, 118): {glass}")
     out.append(pending(line, *_front_pending(tower["key"])))
     return out
 
 
-def check_columns(view, envelopes, towers, rafts, raft_top, hits):
+def built_recess(tables, towers, envelopes):
+    """{towerKey: seoul_towers_facade_recess.plan} of the towers whose recess the section built (its window in the
+    Facade table); the rest keep the loft's own glass line."""
+    windows = {f["key"]: f.get("windows", []) for f in tables.get("Facade", {}).get("towers", [])}
+    out = {}
+    for t in towers:
+        p = RC.plan(t, envelopes) if windows.get(t["key"]) else None
+        if p is not None and p["window"] in windows[t["key"]]:
+            out[t["key"]] = p
+    return out
+
+
+def check_columns(view, envelopes, towers, rafts, raft_top, hits, recess=None):
     out = []
+    recess = {} if recess is None else recess
     for env, found in zip(envelopes, hits):
         if env[ENV_ROLE] not in TOWER_ROLES:
             continue
@@ -284,7 +311,7 @@ def check_columns(view, envelopes, towers, rafts, raft_top, hits):
             out.append(check_inside(env, tower))
         else:
             above = row_hits(view, env, rafts, raft_top, found, ST.LOBBY_TOP)
-            out += check_front(view, env, tower, above)
+            out += check_front(view, env, tower, above, recess.get(tower["key"]))
     return out
 
 
@@ -331,7 +358,7 @@ def rig_lines(ctx, tables, towers, envelopes):
     if dropped:
         out.insert(0, (True, f"{NOTE} answer 137: rig_envelopes still returns the dropped beams {dropped}; skipped "
                              f"(DROPPED_BEAMS)"))
-    out += check_columns(view, envelopes, towers, rafts, raft_top, hits)
+    out += check_columns(view, envelopes, towers, rafts, raft_top, hits, built_recess(tables, towers, envelopes))
     return out + check_trusses(envelopes, towers)
 
 

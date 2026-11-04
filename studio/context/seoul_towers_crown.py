@@ -332,7 +332,7 @@ def add(ctx, rows, towers):
     out, domains, show = [], [], []
     for t in design:
         w = CrownWriter(rows, ids, t)
-        runs = LN.Runs(rows, ids, t)
+        runs = LN.Runs(rows, ids, t, LN.roof_keepouts(ctx, t["key"]))
         before = rows.count()
         if t["letter"] == NEEDLE:
             info = needle(ctx, w, t)
