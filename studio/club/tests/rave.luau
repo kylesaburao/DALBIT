@@ -1653,11 +1653,18 @@ local function fmt(v): string
 	return tostring(v)
 end
 
+-- a signal: its handlers in connection order; a connection's Disconnect marks its handler off, kept in place so the
+-- handlers' positions hold, and every dispatch (play, the venue test's untagging) skips it, as Roblox's does
 local function signal()
 	local s = { handlers = {} }
 	function s:Connect(fn)
-		table.insert(s.handlers, { fn = fn, writer = writer })
-		return { Disconnect = function() end }
+		local handler = { fn = fn, writer = writer, off = false }
+		table.insert(s.handlers, handler)
+		return {
+			Disconnect = function()
+				handler.off = true
+			end,
+		}
 	end
 	return s
 end
@@ -2390,8 +2397,9 @@ local function level(t: number): number
 	return 0.08 + 0.06 * (1 + math.sin(t / 3)) + kick
 end
 
--- plays world w for `seconds` at 60 frames a second from frame `from` (the music's TimePosition with it), the handlers
--- in their connection order (or reversed), then the deferred work; `each(frame)` runs before each frame if given
+-- plays world w for `seconds` at 60 frames a second from frame `from` (the music's TimePosition with it), the connected
+-- handlers in their connection order (or reversed), then the deferred work; `each(frame)` runs before each frame if
+-- given
 local DT = 1 / 60
 local function play(w, from: number, frames: number, reversed: boolean?, each: ((number) -> ())?)
 	for f = from, from + frames - 1 do
@@ -2408,8 +2416,10 @@ local function play(w, from: number, frames: number, reversed: boolean?, each: (
 		local n = #hs
 		for k = 1, n do
 			local h = hs[reversed and n + 1 - k or k]
-			writer = h.writer
-			h.fn(DT)
+			if not h.off then
+				writer = h.writer
+				h.fn(DT)
+			end
 		end
 		local queue = w.deferred
 		w.deferred = {}
@@ -4517,7 +4527,9 @@ test("venues: two rigs of two venues run two sessions on two buses; unknown and 
 	truthy(unknown == 1 and dormant == 1, "warnings: unknown " .. unknown .. ", dormant " .. dormant)
 	-- venue B's rig untagged: its session stops and hands back (its bus cleared); ECLIPSE's runs on
 	for _, h in w.tagRemoved.handlers do
-		h.fn(rigB)
+		if not h.off then
+			h.fn(rigB)
+		end
 	end
 	truthy(not busB.active and next(busB.pars) == nil, "venue B's bus after its rig's untagging")
 	play(w, 10 * 60, 60, false, answer)
