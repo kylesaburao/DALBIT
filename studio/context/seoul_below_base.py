@@ -18,6 +18,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "gates"))
 from kit_source import kit_text  # noqa: E402
+from seoul_below_signs import ROOM_SIGNS  # noqa: E402 (the door plates' words)
 
 CP = runpy.run_path(str(HERE / "context_plan.py"), run_name="notmain")
 M_PER_STUD = CP["M_PER_STUD"]
@@ -87,6 +88,7 @@ LIFTS = runpy.run_path(str(HERE / "seoul_below_lifts.py"), run_name="notmain")
 KIT = runpy.run_path(str(HERE / "seoul_below_kit.py"), run_name="notmain")
 HOUSE = KIT["house"]()
 DOOR_LIFT = KIT["DOOR_LIFT"]                 # a Room door's kind: a lift's landing in its wall (the kit's)
+DOOR_OPENING = KIT["DOOR_OPENING"]           # a Room door's kind: a plain opening to its ceiling (the kit's)
 WALL_T = HOUSE["WALL_T"]                     # a back-of-house wall (the house's partition)
 SLAB_T = HOUSE["SLAB_T"]                     # a room's floor and roof slab (the house's landing slab)
 LIFT_VALUES = LIFTS["lift_values"](HOUSE)    # the lifts module's car walls and running gaps
@@ -129,17 +131,7 @@ PARTS_RANGE = (25000, 60000)   # answer 39 item 6: the two fitted technical leve
 EST = dict(room_base=60, room_per100=14, corridor_per8=9, corridor_base=12, riser=4, landing=8, stair_base=24,
            lift_base=60, lift_stop=36, footing=2, column=3, sump=6, drain_per8=2, zone=1, ramp_per8=6)
 
-# The plate over a room's door in its corridor's wall, by the room's kind (Korean over English), where the room's name
-# names no wayfinding destination (the corridor module's KEYWORDS)
-ROOM_SIGNS = dict(
-    green_headliner=("헤드라이너 대기실", "HEADLINER SUITE"), wardrobe=("의상 분장실", "WARDROBE AND MAKEUP"),
-    artist_lounge=("아티스트 라운지", "ARTIST LOUNGE"), canteen=("직원 식당", "CANTEEN"),
-    changing=("탈의실", "CHANGING ROOM"), first_aid=("응급 처치실", "FIRST AID"), security=("보안실", "SECURITY"),
-    spares_cage=("예비품 창고", "SPARES CAGE"), substation=("변전실", "SUBSTATION"), comms=("통신실", "COMMS ROOM"),
-    generator=("발전기실", "GENERATOR ROOM"), pump=("펌프실", "PUMP ROOM"), water_tanks=("저수조실", "WATER TANKS"),
-    data=("데이터실", "DATA ROOM"), deep_storage=("심층 창고", "DEEP STORAGE"),
-    hv_switch=("고압 배전실", "HV SWITCH ROOM"), transformer=("변압기실", "TRANSFORMER ROOM"),
-)
+# ROOM_SIGNS (a room kind's plate words) is seoul_below_signs': one table for the layout and the fit-out.
 RING_SIGNS = dict(pit=("무대", "STAGE"), hub=("허브", "HUB"))   # a gallery's open end onto the pit or the hub
 SIGN_KO, SIGN_EN = "ko", "en"                                   # an opening's `sign` fields
 NO_SIGN = ("", "")                                              # an opening's sign the corridor's names choose
