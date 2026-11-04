@@ -12,7 +12,7 @@ The checks (each a (passed, message) line in seoul_towers.checks' PASS/FAIL styl
   COLUMN envelope only above the raft's top (seoul_towers.foundation_top).
 - (b) The columns and the tower (answers 90, 117, 118). Each COLUMN, COLUMN_FOOT and collecting BEAM envelope belongs
   to the tower whose base ring is nearest its plan centre (tower_of), and is checked above the lobby band only (z from
-  LOBBY_TOP up: below it the lobby's seoul_towers_lobby_design_checks.check_site keeps its rows off the columns, so an
+  LOBBY_TOP up: below it the lobby's seoul_towers_lobby_design_checks.check_rig keeps its rows off the columns, so an
   envelope wholly below gets an INFO line). At the heights of heights() (the band's ends, the loft's rings between
   and every house storey):
   - RIG_INSIDE towers (GUST, answer 90): the envelope's plan corners inside the tower's outline inset by the glass's
@@ -279,7 +279,7 @@ def check_columns(view, envelopes, towers, rafts, raft_top, hits):
         _, _, z1, lo = _band(env)
         if lo >= z1:
             out.append((True, f"INFO (b) {_name(env, tower)} wholly below the lobby band (z to {z1:.1f}): the "
-                              f"lobby's (seoul_towers_lobby_design_checks.check_site)"))
+                              f"lobby's (seoul_towers_lobby_design_checks.check_rig)"))
         elif tower["key"] in RIG_INSIDE:
             out.append(check_inside(env, tower))
         else:
