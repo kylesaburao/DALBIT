@@ -8,8 +8,8 @@
 --     warn(key, message) is called once per part it has to leave out (a laser with no lens part, a head with no tilt
 --     pivot or number, a par with no lens, a wash with no haze emitter)
 --   Cache: the rig's values (ClubRig's: Dim, GlowMin, CoronaGlow, CoronaBrightness, FlashOn, 1 / FlashMaxRate as
---     fastest, LaserT, the laser angles in radians, LaserMax, LaserMinY, BeamFadeSteps, the white and violet light and
---     lens colours, the pit's box and VipPeriod), and its parts:
+--     fastest, DropTime (a drop's flash time, in seconds) as dropTime, LaserT, the laser angles in radians, LaserMax,
+--     LaserMinY, BeamFadeSteps, the white and violet light and lens colours, the pit's box and VipPeriod), and its parts:
 --       loop     the halo's and the corona's Glow parts, ring by ring in HaloShow.RINGS' order, each ring by its plan
 --                angle u (0..1, counter-clockwise from plan +x about the halo's centre), with its index i in its ring
 --                and its glow scale (the corona's CoronaGlow, else 1)
@@ -88,6 +88,7 @@ export type Cache = {
 	coronaBright: number,
 	flashOn: number,
 	fastest: number,
+	dropTime: number,
 	laserT: number,
 	laserFan: number,
 	laserRise: number,
@@ -136,6 +137,7 @@ local function readRig(cs: Instance, rays: RaycastParams): Cache
 		coronaBright = a(R.CoronaBrightness),
 		flashOn = a(R.FlashOn),
 		fastest = 1 / a(R.FlashMaxRate),
+		dropTime = a(R.DropTime),
 		laserT = a(R.LaserT),
 		laserFan = math.rad(a(R.LaserFan)),
 		laserRise = math.rad(a(R.LaserRise)),

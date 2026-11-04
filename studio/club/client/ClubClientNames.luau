@@ -73,6 +73,15 @@ ClubClientNames.Config = table.freeze({
 	BounceAttack = "BounceAttack",
 	BounceDecay = "BounceDecay",
 	BounceSkip = "BounceSkip",
+	-- the shared beat's switches (ClubBeat's consumers: Kit.ClubLife.ShowBeat)
+	ShowBeatShake = "ShowBeatShake",
+	ShowBeatDjs = "ShowBeatDjs",
+	ShowBeatDancers = "ShowBeatDancers",
+	ShowBeatNpcs = "ShowBeatNpcs",
+	ShowBeatEnergyStep = "ShowBeatEnergyStep",
+	ShowBeatMaxLate = "ShowBeatMaxLate",
+	-- the rig's beat pulse fade (ClubRig's live attribute of the same name)
+	BeatDecay = "BeatDecay",
 })
 
 ClubClientNames.Geometry = ClubNames.Geometry

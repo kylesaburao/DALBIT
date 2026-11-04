@@ -19,7 +19,7 @@ local SoundNames = require("../client/SoundNames")
 local S = Kit.Sound
 local ZONE = "Hanmadang"
 local CLUB = "Eclipse"
-local FESTIVAL, HARD = 13, 12 -- the user's picks (brief 42 answer 40): the festival list's and the hard set's counts
+local FESTIVAL, HARD = 13, 11 -- the user's picks (brief 42 answers 40, 68): the festival list's and hard set's counts
 local SEED, DRAWS, TOLERANCE = 42, 20000, 0.02
 
 local passed, failed = 0, {}

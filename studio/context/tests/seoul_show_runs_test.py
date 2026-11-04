@@ -23,7 +23,7 @@ RIG_RUNS = 18          # the production rig's runs: three rings in six sectors
 SECTORS = 6
 RIG_RADII = (1, 0.7, 0.55)   # a ring's mid radius over the production ring's: in (0, 1]
 SAMPLES_PER_RUN = 8
-TOWER_COUNT = 16       # the agreed tower runs (d2's confirmation)
+TOWER_COUNT = 17       # the agreed tower runs (d2's confirmation; answer 110's second SKY GATE frame edge)
 
 
 def check(label, ok, detail=""):
@@ -59,7 +59,7 @@ def failing(results):
 
 def check_ids():
     want = runs_mod.tower_run_ids()
-    check("16 tower runs", len(want) == TOWER_COUNT, str(len(want)))
+    check("17 tower runs", len(want) == TOWER_COUNT, str(len(want)))
     check("tower ids unique", len(set(want)) == len(want))
     check("first and last tower ids",
           want[0] == "house.Needle.ribbon.001" and want[-1] == "house.SkyGate.curve_line.002",

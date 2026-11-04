@@ -10,7 +10,7 @@ chosen fix (per-track cue maps, approved for after the publish). Run the tools f
 - `tools/analyze.py <log.csv>`: drops in a logged run.
 - `tools/recv.py`, `tools/log_relay.server.luau`, `tools/log_tracks.client.luau`: the loudness and band logger (a
   receiver on this machine, then a Server and a Client call in TestPlace2's Play, with HTTP requests allowed in
-  TestPlace2's Game Settings by the user). It samples three tracks at a time, never all ten (the user, 2026-11-02,
+  TestPlace2's Game Settings by the user). It samples three tracks at a time, never more, however many are listed (the user, 2026-11-02,
   after a ten-track run overloaded Studio and lost posts); the relay posts one batch at a time with a bounded retry
   and answers each, and the logger prints a `lost` line for any batch that failed (re-log one track by setting `KEYS`
   to its key). It writes `<key>.csv` with the columns `t,rms,peak,bass,mid,high,wall`: the
@@ -31,9 +31,9 @@ chosen fix (per-track cue maps, approved for after the publish). Run the tools f
 ## Cue maps: the data format
 
 The fix is built: `studio/club/client/ClubCues.luau` (ReplicatedStorage.DalbitClub.ClubCues) reads the maps for ClubRig;
-`studio/club/tests/cues.luau` tests it offline (the run line, with its three arguments, is in its header), checks
-Kit's strings against `cues.md` and is the release check's gate on the maps. Adding or removing a track:
-`docs/ops/adding-music.md`.
+`studio/club/tests/cues.luau` tests it offline (the run line, with its four sources (Kit, cues.md, the folder's file
+names and the Kit shim, studio/npc/tests/kit.luau), is in its header), checks Kit's strings against `cues.md` and is the
+release check's gate on the maps. Adding or removing a track: `docs/ops/adding-music.md`.
 
 - **Where:** `Kit.ClubLife.Cues` in `studio/build/Kit.luau`, one string per track ECLIPSE plays: the club's playlist
   (`Kit.Sound.Playlists.Eclipse`) and its party set (`Kit.Sound.Party.Eclipse`), keyed by its `Kit.Sound.Assets` key. ClubLife publishes each as the attribute `CueMap_<key>` of
