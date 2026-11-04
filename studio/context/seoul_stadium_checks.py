@@ -35,6 +35,10 @@ API:
   its depth is the least overlap over those axes (the distance that would part them). Cylinders and balls are skipped
   and counted, as coplanar skips them, over the same CELL plan hash. Returns {"offenders": [(i, j, depth)] with
   1-based row indices i < j, each pair once, sorted; "checked": parts compared; "skipped": cylinder and ball rows}.
+- intrusions(volumes, parts, corners, tol=PENETRATION_TOL) -> list[(volume, row, depth)]: every box or wedge row whose
+  solid overlaps one of the convex volumes (each given by its corner points, a box's eight) by more than `tol`, by the
+  same separating axis test as solids: volume a 0-based index into volumes, row 1-based, sorted. Cylinders and balls
+  are left out, as solids leaves them out.
 - walk_round(head, blockers) -> WalkResult: the walkability round one stair or lift head (WalkHead: its openings and
   its guard outline as convex plan pieces, the walkway minimum, the step-off lane, the floor's top, the flush height
   and the walking height, plan studs). Blockers are every part row standing at walking height (its top more than
@@ -434,6 +438,32 @@ def solids(parts: Sequence[Row], corners: CornersFn, tol: float = PENETRATION_TO
             offenders.append((i, j, depth))
     offenders.sort()
     return {"offenders": offenders, "checked": len(found), "skipped": skipped}
+
+
+def intrusions(volumes: Sequence[Sequence[Vec]], parts: Sequence[Row], corners: CornersFn,
+               tol: float = PENETRATION_TOL) -> list[tuple[int, int, float]]:
+    """The rows whose solids overlap one of the volumes by more than tol (module docstring)."""
+    found, _ = _solids(parts, corners)
+    boxes = {i: _box3(points) for i, (points, _) in found.items()}
+    grid: dict[tuple[int, int], list[int]] = {}
+    for index in sorted(boxes):
+        for cell in _cells(boxes[index], 0.0):
+            grid.setdefault(cell, []).append(index)
+    axes: dict[int, Axes] = {}
+    out: list[tuple[int, int, float]] = []
+    for v, volume in enumerate(volumes):
+        points = list(volume)
+        box, own = _box3(points), _axes(points, faces(points))
+        for i in sorted({i for cell in _cells(box, 0.0) for i in grid.get(cell, [])}):
+            if not _touch(box, boxes[i], -tol):
+                continue
+            if i not in axes:
+                axes[i] = _axes(found[i][0], found[i][1])
+            depth = _depth(points, own, found[i][0], axes[i], tol)
+            if depth > tol:
+                out.append((v, i, depth))
+    out.sort()
+    return out
 
 
 # --- walkability round the stair and lift heads ----------------------------------------------------------------------
