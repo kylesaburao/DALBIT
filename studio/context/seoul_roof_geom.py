@@ -155,6 +155,12 @@ def _unit(v: Sequence[float]) -> tuple[float, ...]:
     return tuple(c / n for c in v)
 
 
+def _normal_of(gx: float, gy: float) -> Point3:
+    """S's unit normal from its gradient."""
+    n = _unit((-gx, -gy, 1.0))
+    return (n[0], n[1], n[2])
+
+
 def ray_hit(o: Point2, d: Point2, a: Point2, b: Point2) -> Optional[tuple[float, float]]:
     """(t, u): the ray o + t d meets the segment a + u (b - a), u in [0, 1]; None when parallel or off the segment."""
     e = _sub(b, a)
@@ -519,15 +525,23 @@ class Shell:
         return ra, rb, za, zb
 
     def edge_radius(self, theta: float) -> float:
-        kind, k, s = self.sector(wrap(theta))
+        return self._radius_in(self.sector(wrap(theta)), wrap(theta))
+
+    def _radius_in(self, sector: tuple[str, int, float], theta: float) -> float:
+        """R at bearing theta (wrapped) in its sector (sector(theta)'s)."""
+        kind, k, s = sector
         if kind == TOWER_KIND:
-            return self._chain_radius(self.edges[k].chain, wrap(theta))
+            return self._chain_radius(self.edges[k].chain, theta)
         ra, rb, _, _ = self._mouth_ends(k)
         mid = (ra + rb) / 2
         return ra + (rb - ra) * s + (self.params.mouth_r - mid) * math.sin(math.pi * s)
 
     def edge_height(self, theta: float) -> float:
-        kind, k, s = self.sector(wrap(theta))
+        return self._height_in(self.sector(wrap(theta)))
+
+    def _height_in(self, sector: tuple[str, int, float]) -> float:
+        """Z in a sector (sector(theta)'s)."""
+        kind, k, s = sector
         if kind == TOWER_KIND:
             return self.seats[k].deck_z
         _, _, za, zb = self._mouth_ends(k)
@@ -544,7 +558,9 @@ class Shell:
 
     # --- the smoothed coefficient
     def _k(self, theta: float) -> float:
-        return (self.edge_height(theta) - self.params.centre_z) / self.edge_radius(theta) ** self.params.crown_power
+        t = wrap(theta)
+        sector = self.sector(t)
+        return (self._height_in(sector) - self.params.centre_z) / self._radius_in(sector, t) ** self.params.crown_power
 
     def _grid_radii(self) -> list[float]:
         n = self.params.smooth_grid
@@ -604,13 +620,13 @@ class Shell:
 
     def normal(self, x: float, y: float) -> Point3:
         gx, gy = self.gradient(x, y)
-        n = _unit((-gx, -gy, 1.0))
-        return (n[0], n[1], n[2])
+        return _normal_of(gx, gy)
 
     def frame(self, x: float, y: float, along: Point2) -> tuple[Point3, Point3, Point3]:
-        """(normal, tangent, binormal) at a plan point: the tangent the plan direction `along` lifted onto S."""
+        """(normal, tangent, binormal) at a plan point: the tangent the plan direction `along` lifted onto S (one
+        gradient for both)."""
         gx, gy = self.gradient(x, y)
-        n = self.normal(x, y)
+        n = _normal_of(gx, gy)
         t = _unit((along[0], along[1], gx * along[0] + gy * along[1]))
         b = _unit((n[1] * t[2] - n[2] * t[1], n[2] * t[0] - n[0] * t[2], n[0] * t[1] - n[1] * t[0]))
         return n, (t[0], t[1], t[2]), (b[0], b[1], b[2])
