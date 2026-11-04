@@ -57,7 +57,15 @@ API
         polygon (the opening's floor between the post and the body)
     sky_gate_core_offset(ctx, record) -> {x, y, studs, need, have}: the plan offset (studs) the lift core takes at both
         landings so the hall keeps LOBBY_STRIP of floor between the core and the opening's far face at the sky floor:
-        need LOBBY_STRIP, have the strip without the offset
+        need LOBBY_STRIP, have the strip without the offset (seoul_towers_lift.DESIGN_CORE_OFFSET derives SKY GATE's
+        from it)
+    sky_gate_door(ctx, record) -> {t, width, frame, sill, head, centre, sFloor, sPod, landing, along, across, origin}:
+        the far face's door to the pod: t its middle along the axis (from origin, the crown's centre), width its clear
+        width between the jambs (frame wide each), sill the pod's floor and head DOOR_H over it, centre its plan middle
+        on the glass, sFloor the body's floor edge at the sill and sPod the pod's near side (across from origin), landing
+        the plan quad (CCW) between them as wide as the frame, along and across the crown's units
+    sky_gate_body(ctx, record, z) -> [(x, y)]: the crown body's plan polygon at height z (CCW), the coplanar set inside
+        its glass's inner face on the facets and the far face: a floor or a ceiling there
 The module is four files under the house's size: this one (the API, the writer, NEEDLE and GUST),
 seoul_towers_crown_band.py (the solids and the glazed bands), seoul_towers_crown_gate.py (SKY GATE) and
 seoul_towers_crown_checks.py (the checks).
@@ -332,7 +340,7 @@ def add(ctx, rows, towers):
     out, domains, show = [], [], []
     for t in design:
         w = CrownWriter(rows, ids, t)
-        runs = LN.Runs(rows, ids, t)
+        runs = LN.Runs(rows, ids, t, LN.roof_keepouts(ctx, t["key"]))
         before = rows.count()
         if t["letter"] == NEEDLE:
             info = needle(ctx, w, t)
@@ -371,12 +379,26 @@ def figure(entry, name):
 
 
 # ---------------------------------------------------------------------------------------------------- the sky step
+def _gate():
+    """seoul_towers_crown_gate, imported when first asked (the lift layout asks for SKY GATE's core offset often)."""
+    import seoul_towers_crown_gate as GATE
+    return GATE
+
+
 def sky_gate_pod(ctx, record):
-    return runpy.run_path(str(HERE / "seoul_towers_crown_gate.py"), run_name="notmain")["pod"](ctx, record)
+    return _gate().pod(ctx, record)
 
 
 def sky_gate_core_offset(ctx, record):
-    return runpy.run_path(str(HERE / "seoul_towers_crown_gate.py"), run_name="notmain")["core_offset"](ctx, record)
+    return _gate().core_offset(ctx, record)
+
+
+def sky_gate_door(ctx, record):
+    return _gate().door(ctx, record)
+
+
+def sky_gate_body(ctx, record, z):
+    return _gate().body(ctx, record, z)
 
 
 # ---------------------------------------------------------------------------------------------------- checks

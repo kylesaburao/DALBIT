@@ -53,8 +53,15 @@ API (for this module and the crown steps)
         by role (EXPECTED: this module's and the crown step's), this module's count against the entry's, each run's
         model, domain and Show.Runs row one for one, every part of it Tower white and carrying
         its run's ShowDomain with samples 1..sampleCount, ids unique and in the house form, every part within MAX_SIZE
-        and clear of the facade's outer line by LINE_CLEAR (sampled on the envelope), the venue; then parts per tower
-    Runs(rows, ids, tower): a tower's runs. Its tables go into add's output by the caller (domains, show).
+        and clear of the facade's outer line by LINE_CLEAR (sampled on the envelope), the venue; then parts per tower,
+        and every run's parts clear of the tower's roof keep-outs (roof_hits)
+    roof_keepouts(ctx, key, roof=None) -> [corners]: the solids a lit line on the tower keeps ROOF_GAP clear of
+        (answer 127): each roof envelope (seoul_roof, read lazily through seoul_towers_roof_seat.load_roof) grown by
+        ROOF_GAP, and along the tower's roof edge the slot's lit band out past the edge by ROOF_GAP; [] without a roof
+    roof_hits(tables, key, keepouts) -> {run id: parts}: the tower's runs whose parts meet a keep-out
+    Runs(rows, ids, tower, keepouts=()): a tower's runs. Its tables go into add's output by the caller (domains, show).
+        A part (segment or plate) meeting one of keepouts isn't built: the run breaks there and its ShowSample order
+        stays gapless 1..sampleCount (one NOTE line per run that breaks; .dropped {run id: parts left out}).
         path(role, nodes, width, trims=None, plates=None, gaps=None) -> run id: one band segment between each pair
             of consecutive nodes [(point, normal)] (plan studs, normal a unit vector out of the surface; the segment
             stands along the mean of its two nodes' normals); trims {node index: studs} shortens the segments meeting
@@ -93,6 +100,9 @@ import seoul_towers_frame as FR  # noqa: E402
 import seoul_towers_frame_levels as FL  # noqa: E402
 import seoul_towers_layout as TLY  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
+import seoul_towers_roof_fill as RFL  # noqa: E402
+import seoul_towers_roof_seat as RS  # noqa: E402
+import seoul_towers_roof_seat_checks as RSC  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 
 # ---------------------------------------------------------------------------------------------------- names
@@ -116,6 +126,7 @@ TOPOLOGY_PATH, TOPOLOGY_RING = FR.TOPOLOGY_PATH, FR.TOPOLOGY_RING
 EXPECTED = {NEEDLE: {RIBBON: 4}, GUST: {CORNER: 4, DIAGONAL: 4, OUTLINE: 1},
             SKY_GATE: {FRAME_EDGE: 2, CURVE_LINE: 2}}
 HAND_R, HAND_L = 1, -1                    # rising counter-clockwise, rising clockwise
+PROBE_MODEL = "Probe"                     # Runs' scratch writer's model (a part is tried there against the keep-outs)
 
 # ---------------------------------------------------------------------------------------------------- decisions
 FACADE_OUT = FR.FACADE_OUT                # the facade's outer line past the outline
@@ -139,6 +150,9 @@ QUARTERS = 4                              # NEEDLE: the hands meet every quarter
 HALF = 0.5                                # a facet's middle, as a fraction along it
 MEET_TOL = 1e-6                           # two bands' nodes this close are one meeting (they are computed alike)
 DIGITS = FR.ROUND                         # places in the Lines table
+ROOF_GAP = 2.0                            # answer 127: a lit line breaks this far clear of the roof's members (its
+                                          # envelopes) and of the slot's lit band, so it never runs under the roof
+                                          # or across the slot (s4's)
 
 
 # ---------------------------------------------------------------------------------------------------- geometry
@@ -270,15 +284,70 @@ def crossing(node, bands, width):
     return trim, dict(centre=centre, x=e1, up=normal, size=(hi_u - lo_u, hi_v - lo_v))
 
 
+# ---------------------------------------------------------------------------------------------------- the roof
+def roof_keepouts(ctx, key, roof=None):
+    """The solids (corners) a lit line on the tower keeps ROOF_GAP clear of: every roof envelope grown by ROOF_GAP
+    all round, and along each run of the tower's roof edge the slot's band, an upright box from the outline out past
+    the edge by ROOF_GAP, SLOT_H tall over the run's heights and ROOF_GAP more each way; none without a roof."""
+    roof = RS.load_roof() if roof is None else roof
+    if roof is None:
+        return []
+    out = []
+    for env in roof.roof_envelopes(ctx):
+        (sa, sb, sc) = env[RS.ENV_S]
+        out.append(RSC.corners_of(dict(env, **{RS.ENV_S: (sa + 2 * ROOF_GAP, sb + 2 * ROOF_GAP, sc + 2 * ROOF_GAP)})))
+    edge = list(roof.roof_edge(ctx, key))
+    for a, b in zip(edge, edge[1:]):
+        run = math.hypot(b[0] - a[0], b[1] - a[1])
+        if run <= 0:
+            continue
+        mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)
+        out.append(RSC.corners_of({RS.ENV_C: mid, RS.ENV_YAW: math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])),
+                                   RS.ENV_S: (run + 2 * ROOF_GAP, 2 * (RS.SLOT_W + ROOF_GAP),
+                                              abs(b[2] - a[2]) + RFL.SLOT_H + 2 * ROOF_GAP)}))
+    return out
+
+
+def roof_hits(tables, key, keepouts):
+    """{run id: parts} of the tower's lit runs (house.<key>.*, this module's and the crown step's) whose parts meet a
+    keep-out (roof_keepouts)."""
+    dec = SR.reader(tables).decoded()
+    parts, out = _parts_by_model(dec), {}
+    solids = [(c, RSC.aabb(c)) for c in keepouts]
+    head = "%s.%s." % (TR.HOUSE_PREFIX, key)
+    for row in tables.get(SHOW_KEY, {}).get(SHOW_RUNS, []):
+        if not row[RUN_ID].startswith(head):
+            continue
+        for p in parts.get(row[RUN_MODEL], []):
+            c = SR.corners(dec[SR.KEY_PARTS][p["index"] - 1])
+            box = RSC.aabb(c)
+            if any(RSC.aabbs_meet(box, kb, RSC.TOUCH_TOL) and RSC.overlap(c, kc, RSC.TOUCH_TOL) for kc, kb in solids):
+                out[row[RUN_ID]] = out.get(row[RUN_ID], 0) + 1
+    return out
+
+
 # ---------------------------------------------------------------------------------------------------- the writer
 class Runs:
-    """A tower's lit runs: each a model with its band parts, an ArchDomains row and a Show.Runs row."""
+    """A tower's lit runs: each a model with its band parts, an ArchDomains row and a Show.Runs row; a part meeting
+    one of keepouts (roof_keepouts: solids' corners) isn't built, and its run's samples close up over the gap."""
 
-    def __init__(self, rows, ids, tower):
+    def __init__(self, rows, ids, tower, keepouts=()):
         self.rows, self.ids, self.tower = rows, ids, tower
         self.domains, self.show = [], []
         self.parts = 0
+        self.dropped = {}     # {run id: parts left out at the keep-outs}
         self._count = {}
+        self.keepouts = [(c, RSC.aabb(c)) for c in keepouts]
+        self._probe = SR.RowWriter()
+        self._probe_model = self._probe.model(PROBE_MODEL)
+
+    def _clear(self, build):
+        """Whether the part build(rows, model) makes stays clear of every keep-out (tried on a scratch writer)."""
+        if not self.keepouts:
+            return True
+        c = self._probe.corners(build(self._probe, self._probe_model))
+        box = RSC.aabb(c)
+        return not any(RSC.aabbs_meet(box, kb, 0.0) and RSC.overlap(c, kc, 0.0) for kc, kb in self.keepouts)
 
     def _open(self, role):
         n = self._count.get(role, 0) + 1
@@ -295,22 +364,33 @@ class Runs:
         self.rows.attr(part, SR.ATTR_SHOW_SAMPLE, sample)
         self.parts += 1
 
-    def _segment(self, a, b, width, trims, model, meta):
+    def _segment(self, a, b, width, trims):
+        """The segment's builder (rows, model, meta) -> part."""
         (pa, na), (pb, nb) = a, b
         x = _unit(TR.sub(pb, pa))
         pa, pb = TR.add(pa, TR.scale(x, trims[0])), TR.sub(pb, TR.scale(x, trims[1]))
         if TR.dot(TR.sub(pb, pa), x) <= 0:
             raise ValueError("seoul_towers_lines: %s's segment is shorter than its trims" % self.tower["key"])
-        return TR.member(self.rows, pa, pb, width, BAND_D, finish=WHITE, meta=meta, flags=LIT, model=model,
-                         up=_mid_normal(na, nb))
+        return lambda rows, model, meta=0: TR.member(rows, pa, pb, width, BAND_D, finish=WHITE, meta=meta, flags=LIT,
+                                                     model=model, up=_mid_normal(na, nb))
 
-    def _plate(self, plate, model):
-        meta = self.rows.meta(self.ids.next(ROLE_PREFIX + PLATE), ST.GROUP, PLATE, self.tower["key"])
+    def _plate(self, plate):
+        """The plate's builder (rows, model, meta) -> part."""
         yaw, pitch, roll = TR.angles(plate["x"], plate["up"])
         c = plate["centre"]
         su, sv = plate["size"]
-        return self.rows.box(c[0], c[1], c[2], su, sv, BAND_D, yaw, pitch, roll, finish=WHITE, meta=meta, flags=LIT,
-                             model=model)
+        return lambda rows, model, meta=0: rows.box(c[0], c[1], c[2], su, sv, BAND_D, yaw, pitch, roll, finish=WHITE,
+                                                    meta=meta, flags=LIT, model=model)
+
+    def _put(self, build, rid, sample, model, meta):
+        """Builds the part and marks it the run's next sample, or leaves it out at a keep-out; the sample count."""
+        if not self._clear(build):
+            self.dropped[rid] = self.dropped.get(rid, 0) + 1
+            return sample
+        if meta is None:
+            meta = self.rows.meta(self.ids.next(ROLE_PREFIX + PLATE), ST.GROUP, PLATE, self.tower["key"])
+        self._mark(build(self.rows, model, meta), rid, sample + 1)
+        return sample + 1
 
     def _write(self, role, nodes, width, topology, trims, plates, gaps):
         rid, model, meta = self._open(role)
@@ -323,15 +403,15 @@ class Runs:
             if i in gaps:
                 continue
             if i in plates:
-                sample += 1
-                self._mark(self._plate(plates[i], model), rid, sample)
-            sample += 1
-            part = self._segment(nodes[i], nodes[j], width, (trims.get(i, 0.0), trims.get(j, 0.0)), model, meta)
-            self._mark(part, rid, sample)
+                sample = self._put(self._plate(plates[i]), rid, sample, model, None)
+            build = self._segment(nodes[i], nodes[j], width, (trims.get(i, 0.0), trims.get(j, 0.0)))
+            sample = self._put(build, rid, sample, model, meta)
         last = len(nodes) - 1
         if topology == TOPOLOGY_PATH and last in plates:
-            sample += 1
-            self._mark(self._plate(plates[last], model), rid, sample)
+            sample = self._put(self._plate(plates[last]), rid, sample, model, None)
+        if rid in self.dropped:
+            print(f"NOTE seoul_towers_lines: {rid} breaks at the roof: {self.dropped[rid]} parts left out "
+                  f"(ROOF_GAP {ROOF_GAP} clear of its members and slot band), its samples 1..{sample}")
         self.domains.append(dict(id=rid, group=self.tower["key"], topology=topology, sampleCount=sample,
                                  origin=FR.DOMAIN_ORIGIN, direction=FR.DOMAIN_DIRECTION, radius=FR.DOMAIN_RADIUS))
         self.show.append({RUN_MODEL: model, RUN_ID: rid})
@@ -500,7 +580,7 @@ def add(ctx, rows, towers):
     ids = TR.HouseIds()
     summary, domains, show = [], [], []
     for tower in design:
-        runs = Runs(rows, ids, tower)
+        runs = Runs(rows, ids, tower, roof_keepouts(ctx, tower["key"]))
         offsets = BUILDERS[tower["letter"]](ctx, runs, tower)
         summary.append(dict(key=tower["key"], source=tower["source"], runs=len(runs.show), parts=runs.parts,
                             offsets=[{OFFSET_ROLE: k, OFFSET_STUDS: round(v, DIGITS)} for k, v in offsets.items()]))
@@ -601,4 +681,8 @@ def checks(ctx, tables):
                     "(at least %s)" % (key, clear, LINE_CLEAR)))
         out.append((size <= ST.MAX_SIZE and count == entry["parts"], "%s lines: %d parts here (table %d), the "
                     "largest %.1f (at most %s)" % (key, count, entry["parts"], size, ST.MAX_SIZE)))
+        keep = roof_keepouts(ctx, key)
+        hits = roof_hits(tables, key, keep) if keep else {}
+        out.append((not hits, "%s lines: every run ROOF_GAP %s clear of the roof's members and slot band (%d "
+                    "keep-outs): %d runs meet them %s" % (key, ROOF_GAP, len(keep), len(hits), hits)))
     return out

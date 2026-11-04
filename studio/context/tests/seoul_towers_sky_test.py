@@ -6,10 +6,12 @@ them: every module check passes; each floor's level is the floor line nearest it
 order point and stools and the lounge's seats; the plates name every tower in view; the checks catch a part outside
 the glass, a part before the lift doors and a part in an aperture post; and the rows are the same on a second run.
 Then on the design records (every tower switched to the design source, built with the crowns as the section runs
-them): NEEDLE's floor in its crown's room and GUST's at the floor line nearest 850 m with its clear band, SKY GATE's pod
-left out (POD_NOTE); each built floor's checks pass, its bar holds DESIGN_STOOLS stools, its lounge SOFA_GROUPS sofa
+them): NEEDLE's floor in its crown's room, GUST's at the floor line nearest 850 m with its clear band and SKY GATE's in
+the crown's pod at its level, its lobby in the crown's body; each floor's checks pass (the pod's: the landing flush,
+the door's clear way and width, the walk through it), its bar holds DESIGN_STOOLS stools, its lounge SOFA_GROUPS sofa
 groups, every seat a one-sitter Seat; its SkyFloor Lifts row has answer 67's storey and the lift wall lifts_row gives
-the ground landing (the Lobby row, computed: the design lobby isn't built here); a two-sitter Seat fails the seat check.
+the ground landing (the Lobby row, computed: the design lobby isn't built here); a two-sitter Seat fails the seat check
+and a part in the pod's door fails the door's check.
 Run from the repo root:
     python3 studio/context/tests/seoul_towers_sky_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -171,7 +173,7 @@ def design(ctx):
     out = SKY["checks"](ctx, tables)
     bad = [m for ok, m in out if not ok]
     built = [t for t in towers if SKY["DESIGN_KIND"][t["key"]] in SKY["DESIGN_BUILT"]]
-    check(len(out) > 0 and not bad and len(built) > 0,
+    check(len(out) > 0 and not bad and len(built) == len(towers),
           "design: the sky floors' %d checks pass on %s%s" % (len(out), [t["key"] for t in built],
                                                               "" if not bad else ": " + "; ".join(bad)))
     floors = {f["key"]: f for f in tables[SKY["KEY_FLOORS"]]}
@@ -179,14 +181,13 @@ def design(ctx):
     for t in towers:
         key = t["key"]
         kind = SKY["DESIGN_KIND"][key]
-        if kind not in SKY["DESIGN_BUILT"]:
-            check(key not in floors and key not in tables[SKY["KEY_ANCHORS"]] and SKY["M_SKY"] not in
-                  tables[SKY["KEY_LIFTS"]].get(key, {}), "design %s: its %s floor left out (POD_NOTE)" % (key, kind))
-            continue
         f = floors[key]
         if kind == SKY["KIND_ROOM"]:
             room = CROWN["needle_room"](ctx, t)
             z, top, want = room["level"], room["z1"] + ST.ROOF_SLAB_T, []
+        elif kind == SKY["KIND_POD"]:
+            pod = CROWN["sky_gate_pod"](ctx, t)
+            z, top, want = pod["level"], pod["z1"], []
         else:
             z = ST.LOBBY_TOP + round((ctx.z(SKY["DESIGN_LEVEL_M"][key]) - ST.LOBBY_TOP) / ST.FLOOR) * ST.FLOOR
             top = z + SKY["BAND_H"]
@@ -214,6 +215,18 @@ def design(ctx):
 
     _, t4 = build(ctx, wide_seat, mods)
     check(len(fails(ctx, t4, "too wide")) == 1, "design: a two-sitter Seat fails the seat check")
+
+    gate = next(t for t in towers if SKY["DESIGN_KIND"][t["key"]] == SKY["KIND_POD"])
+
+    def in_door(rows, towers_, extra):
+        fl = SKY["Floor"](ctx, gate)
+        x0, y0, z0, x1, y1, _ = fl.passage()
+        rows.box((x0 + x1) / 2, (y0 + y1) / 2, z0 + PROBE, PROBE, PROBE, PROBE, finish=SKY["FIN_STONE"],
+                 model=sky_model(rows, gate["key"]))
+
+    _, t5 = build(ctx, in_door, mods)
+    check(len(fails(ctx, t5, "the door's clear way")) == 1,
+          "design: a part in SKY GATE's pod door fails the door check")
 
 
 if __name__ == "__main__":

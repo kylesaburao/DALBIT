@@ -6981,7 +6981,13 @@ Floor          Floor01..06 (60-degree sectors): the slab, top 0 and underside
                Brass). Each stair well head: a brass nosing, a glass guard on
                all but its step-off side, a 계단 STAIRS sign. Inside a joint
                the concourse stops at the seam, the glazing's outer face
-               (r 74.81), where the tower's lobby floor runs on at 0.
+               (r 74.81), where the tower's lobby floor runs on at 0, and
+               it stops at each tower lobby's floor outline (s4's
+               design_lobby, answer 113 item 4), so the lobby's floor is the
+               only floor inside it. A fill's strip lower than
+               Kit.Detail.COPLANAR_SET (where an outline runs nearly along
+               it) is left open, a crack flush to the eye, and counted in
+               the floor's area check.
 Drum           Drum01..06 (answers 15, 57): the glazing line at r 74.6, a bay
                every 3 degrees, 0 to 8.0; 480 pale Stainless fins (four a
                bay, r 74.81 to 75.6) from the lit foot band (a Glow strip
@@ -7079,7 +7085,13 @@ Interfaces     Stadium.interfaces (plan studs): washR, washZ0, washZ1 (s3's
                (face, terrace ends, arch springs) is s4's
                seoul_towers.joint, used when present, else s4's values
                (GUST and SKY GATE mirrored by answer 109) in
-               seoul_stadium.py printing PROVISIONAL lines.
+               seoul_stadium.py printing PROVISIONAL lines. Each tower's
+               lobby floor outline is s4's
+               seoul_towers_lobby_design_plan.design_lobby(ctx, name) per
+               tower name, used when present (the slab is cut under it);
+               while that module is not here the seam alone stops the slab,
+               printing a PROVISIONAL line, and the module here without
+               design_lobby raises.
 Checks         seoul_plan.py prints: every s2 archive id built or omitted, the
                part budgets, no coplanar overlap, no interpenetration, the
                lanes round the well heads, the deck's openings inside r 7.0;
@@ -7090,7 +7102,10 @@ Checks         seoul_plan.py prints: every s2 archive id built or omitted, the
                and on each of its exits' axes into the lobby, and no part but
                the jambs below the ring's top in the tower's ring outline
                (base and foot ring) or its crescent (s4's lobby between the
-               seam and its face); a walkability line per stair or lift head
+               seam and its face), and no slab row at the lobby floor's z
+               overlapping its outline by more than Kit.Detail.COPLANAR_TOL
+               squared (no result while s4's lobby module is not here); a
+               walkability line per stair or lift head
                (the concourse wells, the arrival well, the deck's lift and
                spiral stair; one head where the two touch) with its least
                clearance: nothing standing from the floor to the door height

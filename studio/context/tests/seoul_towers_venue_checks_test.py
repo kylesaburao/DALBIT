@@ -2,8 +2,8 @@
 """The towers against the venue (studio/context/seoul_towers_venue_checks.py) on a small made-up site: three square
 towers under their TOWERS keys, a raft each, and rig envelopes placed to pass or fail each check. The geometry helpers
 (depth_into, reach_into, crossings with a crossing through a vertex counted once, heights, tower_of); (a) the raft
-exemption (RAFT_HOSTS: a footing in the raft and a column's foot in it pass, a column envelope reaching above the raft's
-top into another row fails); (b) a RIG_INSIDE column inside the glass's inner face passes and one crossing it fails; for
+exemption (RAFT_HOSTS: a footing in the raft and a column's foot in it pass, also in a raft split into RAFT_PIECE
+pieces, a column envelope reaching above the raft's top into another row fails); (b) a RIG_INSIDE column inside the glass's inner face passes and one crossing it fails; for
 NEEDLE and SKY GATE (RIG_FRONT) a column and a beam in front of the glass pass, one crossing it is a NOTE while its flag
 is set (NEEDLE_GLASS_RECESS_PENDING for NEEDLE's, SKY_GATE_GLASS_RECESS_PENDING for SKY GATE's) and a FAIL once it is
 cleared, a row in a front column's envelope above the lobby band fails, a column foot wholly below the band is an INFO
@@ -24,6 +24,7 @@ sys.path.insert(0, str(CONTEXT))
 import seoul_production_rig as PR  # noqa: E402
 import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
+import seoul_towers_rows as TR  # noqa: E402
 import seoul_towers_venue_checks as TV  # noqa: E402
 
 HALF = 50.0            # a made-up tower's half side
@@ -69,27 +70,36 @@ def env(eid, role, cx, cy, z0, z1, sx, sy=None, yaw=0.0):
     return {"Id": eid, "Role": role, "C": (cx, cy, (z0 + z1) / 2), "S": (sx, sy, z1 - z0), "Yaw": yaw}
 
 
-def tables(extra_rows=()):
-    """The rafts (one per tower, its foundation id's meta) and extra boxes (cx, cy, z0, z1, size)."""
+def tables(extra_rows=(), pieces=False):
+    """The rafts (one per tower, its foundation id's meta; with pieces, each split in two halves along x, the second
+    under a RAFT_PIECE id, as a raft slot cuts it) and extra boxes (cx, cy, z0, z1, size)."""
     rows = SR.RowWriter()
     model = rows.model("Site", 0, SR.STREAM_PERSISTENT)
+    ids = TR.HouseIds()
+    side = 2 * HALF + 40
     for key, (cx, cy) in CENTRES.items():
-        m = rows.meta(keys()[key][1], ST.GROUP, "raft", key)
-        rows.box(cx, cy, RAFT_TOP - RAFT_H / 2, 2 * HALF + 40, 2 * HALF + 40, RAFT_H, finish=ST.FIN_CONCRETE, meta=m,
-                 model=model)
+        m = rows.meta(keys()[key][1], ST.GROUP, ST.FOUNDATION_COMPONENT, key)
+        if not pieces:
+            rows.box(cx, cy, RAFT_TOP - RAFT_H / 2, side, side, RAFT_H, finish=ST.FIN_CONCRETE, meta=m, model=model)
+            continue
+        rest = rows.meta(ids.next(ST.RAFT_PIECE), ST.GROUP, ST.FOUNDATION_COMPONENT, key)
+        for dx, meta in ((-side / 4, m), (side / 4, rest)):
+            rows.box(cx + dx, cy, RAFT_TOP - RAFT_H / 2, side / 2, side, RAFT_H, finish=ST.FIN_CONCRETE, meta=meta,
+                     model=model)
     m = rows.meta("house.test.block.001", ST.GROUP, "block", "Test")
     for cx, cy, z0, z1, size in extra_rows:
         rows.box(cx, cy, (z0 + z1) / 2, size, size, z1 - z0, finish=ST.FIN_CONCRETE, meta=m, model=model)
     return rows.tables()
 
 
-def lines(envelopes, extra_rows=(), **flags):
-    """rig_lines on the made-up site, with the module's pending flags set as flags gives for this call only."""
+def lines(envelopes, extra_rows=(), pieces=False, **flags):
+    """rig_lines on the made-up site (pieces: the rafts split, tables), with the module's pending flags set as flags
+    gives for this call only."""
     saved = {name: getattr(TV, name) for name in flags}
     for name, value in flags.items():
         setattr(TV, name, value)
     try:
-        return TV.rig_lines(Ctx(), tables(extra_rows), towers(), envelopes)
+        return TV.rig_lines(Ctx(), tables(extra_rows, pieces), towers(), envelopes)
     finally:
         for name, value in saved.items():
             setattr(TV, name, value)
@@ -122,6 +132,9 @@ def test_rows():
     out = lines([footing, column])
     check(all(ok for ok, _ in by(out, "footing.001", "(a)")), "(a) a footing in the raft passes (RAFT_HOSTS)")
     check(all(ok for ok, _ in by(out, "column.001", "(a)")), "(a) a column's foot in the raft passes (RAFT_HOSTS)")
+    out = lines([footing, column], pieces=True)
+    check(all(ok for ok, _ in by(out, "footing.001", "(a)") + by(out, "column.001", "(a)")),
+          "(a) a raft split into pieces: a footing and a column's foot in its RAFT_PIECE piece pass (RAFT_HOSTS)")
     out = lines([column], extra_rows=[(1000, 30, 60, 70, 4)])
     check([ok for ok, _ in by(out, "column.001", "(a)")] == [False], "(a) a row in a column's envelope fails")
 
