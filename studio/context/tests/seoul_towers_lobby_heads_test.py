@@ -6,7 +6,7 @@ along the tower's axis round its STAIR_OPEN_L by STAIR_OPEN_W opening, the arriv
 street edge, the shaft SHAFT_X by SHAFT_Y plan-aligned with its door SERVICE_DOOR_W wide on its door face (plan +x or
 -x), every z design_plan's floor_top; each inside the arrival zone (arrival_zone, the rect round them), the lobby and
 the room (the base CLEAR_AISLE in); CLEAR_PRIMARY or more from the core, every column's foot zone and envelope and
-every portal jamb (the Stadium section's rows and the archive's boxes), off the axis, and the cut from the shaft and
+every portal jamb (site_obstacles, from the archive), off the axis, and the cut from the shaft and
 the landing; the same records with the sections before Towers run, by name (below_heads_named), and an unknown name
 raising; heads_row as the records. Then the design lobby built (seoul_towers_lobby.add with SOURCE design): its
 BelowHeads rows are heads_row's, the heads' checks (check_heads, the zone, the routes to the stair's arrival and the
@@ -201,13 +201,7 @@ def main():
           f"design towers {[t['key'] for t in towers]} on a ctx with no section run")
     ctx = site_ctx()
     heads = record_cases(bare, ctx, towers, DPL.site_obstacles(ctx))
-    built = {j["id"]: j for j in DPL.site_obstacles(ctx)[DPL.JAMBS]}
-    archive = DPL.archive_site(bare)[DPL.JAMBS]
-    off = max(abs(a - b) for j in archive
-              for a, b in zip(DPL.bounds([j["poly"]]), DPL.bounds([built[j["id"]]["poly"]])))
-    check(len(bare.tables) == 0 and sorted(j["id"] for j in archive) == sorted(built) and off <= SET,
-          f"below_heads read no section's rows; archive_site's {len(archive)} jambs are the Stadium's built ones "
-          f"(their rects off by at most {off:.4f}, SET {SET})")
+    check(len(bare.tables) == 0, "below_heads ran on a ctx with no section run (it reads no section's rows)")
     build_cases(ctx, heads)
     failed = results.count(False)
     print("ALL PASS" if failed == 0 else f"{failed} FAILED")

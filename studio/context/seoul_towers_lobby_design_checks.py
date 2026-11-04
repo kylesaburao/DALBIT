@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """A design tower's ground lobby, its checks (brief 42, s4): seoul_towers_lobby_checks.checks runs checks() here for
 every tower whose record's source is DESIGN, over the Towers section's tables (decoded through seoul_rows.reader) and
-the Stadium and Production sections' through ctx.section. Per tower:
+the Stadium and Production sections' through ctx.section (the site, seoul_towers_lobby_design_plan.site_obstacles,
+reads no section). Per tower:
 - the LiftLobby's path and Lifts row, b3's doors, voids, clear floor and bare lift wall (seoul_towers_lift), and the
   row's wall values the same as every other landing of the tower would get (b3: one wall for the whole bank);
 - the floor flush with s2's seam: its top at s2's SLAB_TOP, its edge on the seam over the opening within SET;
-- every lobby part clear of s3's rig envelopes (seoul_production.rig_envelopes): the megacolumns' shafts, all but
-  the floor of their feet, and the footings, collecting beams and radial trusses; and of the archive's portal jambs;
+- every one of s3's rig envelopes (seoul_production.rig_envelopes) that meets the lobby's plan, named: no lobby part
+  in a footing, collecting beam or radial truss, and every lobby part reaching a megacolumn's shaft or foot zone's
+  height at least COLUMN_GAP (less SET) clear of it in plan, with the least clearance listed; and every part clear of
+  the archive's portal jambs;
 - no lobby part overlapping the Stadium's rows outside the opening's span, and an INFO line listing those reaching
   into it (the drum's parts that s2's joint opening replaces or stops at its edge); none overlapping the Production
   rows;
@@ -29,7 +32,8 @@ the Stadium and Production sections' through ctx.section. Per tower:
 
 API
     checks(ctx, view, tables, tower, site, sections, names_signs) -> [(passed, message)]; site:
-        seoul_towers_lobby_design_plan.site_obstacles; sections: {SECTION_STADIUM, SECTION_PRODUCTION: section_parts}
+        seoul_towers_lobby_design_plan.site_obstacles; sections: {SECTION_STADIUM, SECTION_PRODUCTION: section_parts},
+        a section left out when it has not run (its overlap check skipped)
     section_checks(ctx, tables, towers, names_signs) -> checks() for every design tower, the site and sections read once
     section_parts(ctx, section) -> (parts [(aabb, corners, sourceId, component)], spatial hash) of an earlier section
     hits_poly(view, i, poly, z0, z1, tol=SET) -> part i reaches into the prism (convex CCW poly, z0 to z1)
@@ -50,9 +54,9 @@ import seoul_towers_lobby_design_plan as DP  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
 from seoul_towers_layout import (  # noqa: E402
     AGENT_R, AVATAR_H, CHAIR_DEPTH, CLEAR_AISLE, CLEAR_PRIMARY, EPS, FIN2_D, FLOOR_LOBBY, GLASS_T, KEY_ARRIVALS,
-    KEY_LIFTS, KEY_OPENINGS, KEY_TERRACES, KIND_ENTRANCE, LOBBY_H, CANOPY_T, MCOL, M_LIFT, M_LOBBY, N_DOOR, PATH_ROOT,
-    PATH_SEP, ROLE, RP, SET, STAND_Z, View, ccw, cell, clip, contains, hull, inside, overlap, reach, region_free_grid,
-    vdot, vlen, vsub, vunit)
+    KEY_LIFTS, KEY_OPENINGS, KEY_TERRACES, KIND_ENTRANCE, LOBBY_H, CANOPY_T, MCOL, M_LIFT, M_LOBBY, N_DOOR,
+    PATH_ROOT, PATH_SEP, PCOL, ROLE, RP, SET, STAND_Z, View, ccw, cell, clip, contains, hull, inside, overlap, reach,
+    region_free_grid, vdot, vlen, vsub, vunit)
 from seoul_towers_lift import (  # noqa: E402
     check_clear, check_doors, check_wall, lift_layout, lifts_row)
 
@@ -74,6 +78,8 @@ BALUSTRADE_H = RP["BALUSTRADE_H"]   # the house guard's least height over the fl
 HEAD_GUARD, HEAD_SHAFT, HEAD_DOOR = (DP.HEAD_ROLES[k] for k in ("guard", "shaft", "shaft_door"))
 HEAD_PARTS = (HEAD_GUARD, HEAD_SHAFT, HEAD_DOOR)   # the heads' own roles: what may stand in the arrival zone
 STADIUM_LIST = 12              # source ids listed in the INFO line, at most
+COLUMN_ROLES = (PR.ENVELOPE_COLUMN, PR.ENVELOPE_COLUMN_FOOT)   # s3's envelopes a lobby part keeps COLUMN_GAP from
+NO_PART = "none"              # check_rig's nearest part when none reaches a column's height
 
 
 def hits_poly(view, i, poly, z0, z1, tol=SET):
@@ -166,21 +172,42 @@ def _depth(poly, p):
 
 
 # ---------------------------------------------------------------------------------------------------- the site
+def _aabb_gap(a, poly):
+    """The plan distance between a part's box and a polygon's bounding box (0 where they overlap)."""
+    dx = max(min(p[0] for p in poly) - a[3], a[0] - max(p[0] for p in poly), 0.0)
+    dy = max(min(p[1] for p in poly) - a[4], a[1] - max(p[1] for p in poly), 0.0)
+    return math.hypot(dx, dy)
+
+
+def check_rig(view, plan, mine, site):
+    """Every rig envelope meeting the lobby's plan, named: a column's shaft or foot zone COLUMN_GAP clear (less SET) of
+    every lobby part reaching its height, any other envelope with no lobby part in it."""
+    key = plan["key"]
+    met = [e for e in site[DP.RIG] if DP.meets(plan, ccw(DL.offset(e["poly"], DP.COLUMN_GAP)))]
+    out = [(len(site[DP.RIG]) > 0, f"{key}: s3's {len(site[DP.RIG])} rig envelopes read "
+                                   f"(seoul_production.rig_envelopes), {len(met)} meeting the lobby's plan")]
+    for e in met:
+        if e["role"] not in COLUMN_ROLES:
+            hit = [i for i in mine if hits_poly(view, i, e["poly"], e["z0"], e["z1"])]
+            out.append((len(hit) == 0, f"{key}: {e['id']} ({e['role']}) clear: {len(hit)} lobby parts in it"))
+            continue
+        least, worst = math.inf, ""
+        for i in mine:
+            a = view.aabb(i)
+            if min(a[5], e["z1"]) - max(a[2], e["z0"]) <= SET or _aabb_gap(a, e["poly"]) > least:
+                continue
+            d = DL.clearance(e["poly"], _foot(view, i))
+            if d < least:
+                least, worst = d, _role(view, i)
+        nearest = worst if worst != "" else NO_PART
+        out.append((least >= DP.COLUMN_GAP - SET, f"{key}: {e['id']} ({e['role']}) clear: the nearest lobby part "
+                                                  f"({nearest}) {least:.3f} from it, COLUMN_GAP {DP.COLUMN_GAP}"))
+    return out
+
+
 def check_site(view, plan, mine, site):
     key = plan["key"]
     out = []
-    for c in site[DP.COLUMNS]:
-        env = [i for i in mine if hits_poly(view, i, c["env"], c["z0"], c["z1"])]
-        foot = [i for i in mine if _role(view, i) != ROLE["floor"]
-                and hits_poly(view, i, c["foot"], c["foot_z0"], c["foot_top"])]
-        out.append((len(env) == 0 and len(foot) == 0,
-                    f"{key}: {c['id']} clear: {len(env)} lobby parts in its envelope, {len(foot)} but the floor in "
-                    f"its foot zone (to z {c['foot_top']:.2f})"))
-    rest = [e for e in site[DP.RIG] if e["role"] not in (PR.ENVELOPE_COLUMN, PR.ENVELOPE_COLUMN_FOOT)]
-    hit = sorted({e["id"] for e in rest for i in mine if hits_poly(view, i, e["poly"], e["z0"], e["z1"])})
-    out.append((len(rest) > 0 and len(hit) == 0,
-                f"{key}: clear of s3's {len(rest)} other rig envelopes (footings, collecting beams, radial trusses; "
-                f"seoul_production.rig_envelopes): {len(hit)} reached {hit[:STADIUM_LIST]}"))
     for j in site[DP.JAMBS]:
         hit = [i for i in mine if hits_poly(view, i, j["poly"], j["z0"], j["z1"])]
         out.append((len(hit) == 0, f"{key}: {j['id']} clear ({len(hit)} lobby parts in it)"))
@@ -198,7 +225,7 @@ def section_parts(ctx, section):
         cs = reader.corners(k)
         a = (min(p[0] for p in cs), min(p[1] for p in cs), min(p[2] for p in cs), max(p[0] for p in cs),
              max(p[1] for p in cs), max(p[2] for p in cs))
-        meta = decoded[SR.KEY_META][row[DP.PCOL["meta"]] - 1]
+        meta = decoded[SR.KEY_META][row[PCOL["meta"]] - 1]
         out.append((a, cs, meta[0], meta[2]))
         for gx in range(int(a[0] // HASH_CELL), int(a[3] // HASH_CELL) + 1):
             for gy in range(int(a[1] // HASH_CELL), int(a[4] // HASH_CELL) + 1):
@@ -618,7 +645,7 @@ def check_approach(view, plan, lobby, tables):
                                                 f"of other parts ({len(hit)} there)")]
 
 
-def checks(ctx, view, tables, tower, site, sections, names_signs, heads_site=None):
+def checks(ctx, view, tables, tower, site, sections, names_signs):
     key = tower["key"]
     model = view.model_named(key, 0)
     lobby = view.model_named(M_LOBBY, model)
@@ -630,12 +657,15 @@ def checks(ctx, view, tables, tower, site, sections, names_signs, heads_site=Non
     lay = lift_layout(ctx, tower)
     mine_site = DP.near(site, plan)
     mine = view.under(lobby)
-    heads = DP.below_heads(ctx, tower, heads_site)
+    heads = DP.below_heads(ctx, tower, site)
     out = check_lifts(ctx, view, tables, tower, lobby)
     out += check_seam(view, plan, mine)
+    out += check_rig(view, plan, mine, site)
     out += check_site(view, plan, mine, mine_site)
-    out += check_stadium(ctx, view, plan, mine, sections[DP.SECTION_STADIUM])
-    out += check_production(view, plan, mine, sections[DP.SECTION_PRODUCTION])
+    if DP.SECTION_STADIUM in sections:
+        out += check_stadium(ctx, view, plan, mine, sections[DP.SECTION_STADIUM])
+    if DP.SECTION_PRODUCTION in sections:
+        out += check_production(view, plan, mine, sections[DP.SECTION_PRODUCTION])
     out += check_self(view, plan, mine)
     out += check_routes(ctx, view, plan, lay, mine_site, heads, mine)
     out += check_aisles(view, plan, mine_site, zone, mine)
@@ -650,14 +680,19 @@ def checks(ctx, view, tables, tower, site, sections, names_signs, heads_site=Non
 
 
 def section_checks(ctx, tables, towers, names_signs):
-    """checks() for every design tower among towers; the Stadium's and Production's rows and the site read once."""
+    """checks() for every design tower among towers; the Stadium's and Production's rows and the site read once. A
+    section that has not run (a Towers-only run, such as seoul_towers_test's) is skipped with a NOTE line: that run
+    can't check the lobby against its rows (check_stadium, check_production); the rig and the jambs it still checks
+    (site_obstacles reads no section)."""
     design = [t for t in towers if t["source"] == TL.DESIGN]
     if len(design) == 0:
         return []
     view = View(tables)
-    site, heads_site = DP.site_obstacles(ctx), DP.archive_site(ctx)
-    sections = {key: section_parts(ctx, key) for key in (DP.SECTION_STADIUM, DP.SECTION_PRODUCTION)}
-    out = []
+    site = DP.site_obstacles(ctx)
+    keys = (DP.SECTION_STADIUM, DP.SECTION_PRODUCTION)
+    sections = {key: section_parts(ctx, key) for key in keys if key in ctx.tables}
+    out = [(True, f"NOTE the design lobbies: section {key} has not run, so its rows' overlap check is skipped")
+           for key in keys if key not in sections]
     for tower in design:
-        out += checks(ctx, view, tables, tower, site, sections, names_signs, heads_site)
+        out += checks(ctx, view, tables, tower, site, sections, names_signs)
     return out
