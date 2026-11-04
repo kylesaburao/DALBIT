@@ -24,9 +24,14 @@ The data and code live in the anims package beside this file (not Rojo-mapped; o
   anims/sources.py  the plan and Kit values the data reads (Kit through studio/gates/kit_source.py)
   anims/sets/*.py   one module per set: eclipse, hardstyle, shop and dances (the club tables), restaurant, food,
                     dj, celeb, dining, features34, portraits, tools
-This file runs them in order and keeps the cross-set checks. render_sheets.py imports it for the names it re-exports.
+This file runs them (in parallel process groups, BUILDS; their output prints in BUILDS order) and keeps the
+cross-set checks. render_sheets.py imports it for the names it re-exports.
 """
 
+import concurrent.futures
+import contextlib
+import io
+import multiprocessing
 import os
 import sys
 
@@ -81,26 +86,61 @@ def set_name_checks():
     return failed
 
 
+# The sets' builds, in the order their output prints: (name, build(periods) -> whether a check failed, process group).
+# Each group runs in its own forked process (build_groups); a group keeps the sets that share arm solves together
+# (rig.SOLVED_ARMS is per process) and the groups are about even in time. A set writes only its own files, and the
+# builds read no state another set writes, so the outputs do not depend on the groups.
+BUILDS = (
+    ("dances", build_dances, 2),
+    ("shop emotes", lambda periods: build_shop_emotes(), 2),
+    ("dj", build_dj, 0),
+    ("npc", lambda periods: build_upper_set(NPC_ANIMATIONS, OUT_DIR), 1),
+    ("food", lambda periods: build_upper_set(FOOD_ANIMATIONS, FOOD_DIR), 1),
+    ("celeb", lambda periods: build_celeb(), 3),
+    ("dining", lambda periods: build_dining(), 3),
+    ("features34", lambda periods: build_features34(), 2),
+    ("portraits", lambda periods: build_portraits(), 3),
+    ("tools", lambda periods: build_tools(), 2),
+)
+GROUPS = sorted({group for _, _, group in BUILDS})
+
+
+def build_group(group):
+    """Runs one group's builds in BUILDS order. Returns {build index: (its printed output, whether a check failed,
+    the loop periods it recorded)}."""
+    results = {}
+    for i, (_, build, g) in enumerate(BUILDS):
+        if g == group:
+            text, periods = io.StringIO(), {}
+            with contextlib.redirect_stdout(text):
+                failed = build(periods)
+            results[i] = (text.getvalue(), failed, periods)
+    return results
+
+
+def build_groups():
+    """Every build in BUILDS, the groups in parallel (forked, so each starts from this process's loaded sets). Returns
+    each build's (output, failed, periods) in BUILDS order."""
+    with concurrent.futures.ProcessPoolExecutor(len(GROUPS), mp_context=multiprocessing.get_context("fork")) as pool:
+        results = {i: r for group_results in pool.map(build_group, GROUPS) for i, r in group_results.items()}
+    return [results[i] for i in range(len(BUILDS))]
+
+
 def main():
     self_test()
     os.makedirs(HARDSTYLE_DIR, exist_ok=True)
     os.makedirs(FOOD_DIR, exist_ok=True)
     os.makedirs(SHOP_DIR, exist_ok=True)
     failed = set_name_checks()
+    sys.stdout.flush()
     periods = {}
-    failed |= build_dances(periods)
-    failed |= build_shop_emotes()
-    failed |= build_dj(periods)
+    for text, build_failed, build_periods in build_groups():
+        sys.stdout.write(text)
+        failed |= build_failed
+        periods.update(build_periods)
     if all(name in BEATS for name in ANIMATIONS):
         with open(DANCE_BEATS, "w", encoding="utf-8") as fh:
             fh.write(dance_beats_luau(periods, DJ_BEATS))
-    failed |= build_upper_set(NPC_ANIMATIONS, OUT_DIR)
-    failed |= build_upper_set(FOOD_ANIMATIONS, FOOD_DIR)
-    failed |= build_celeb()
-    failed |= build_dining()
-    failed |= build_features34()
-    failed |= build_portraits()
-    failed |= build_tools()
     if failed:
         sys.exit(1)
 
