@@ -6,14 +6,18 @@ It runs `seoul_plan.py --check` (every core and section check; a GATED line does
 module the generator writes (SeoulPlan.luau, each SeoulPlan<Section>.luau and its pages, any unused one, and
 SeoulShowPlan.luau) with its output (a stale or missing export is a FAIL: re-run seoul_plan.py), checks that every
 `require("./X")` in a generated module names a module the generator writes, beside it, checks that SeoulShowPlan's
-Root agrees with SeoulPlan's on every field it carries (version included), and checks that SeoulShowPlan exports its
-type (`export type SeoulShowPlan = `) and returns the local typed with it. Prints PASS or FAIL per check, then "ALL PASS"
-or the failure count; exits 1 on a failure.
+Root agrees with SeoulPlan's on every field it carries (version included), checks that SeoulShowPlan exports its
+type (`export type SeoulShowPlan = `) and returns the local typed with it, and checks that SeoulPlan holds Root and then
+every section of SECTIONS in that order. Then the writer alone (outputs, into a scratch folder) with every section's
+table empty, as an absent section script or a present one whose section() returns {} leaves it: SeoulPlan holds each
+section as {} and requires nothing, and no section module is written. Prints PASS or FAIL per check, then "ALL PASS" or
+the failure count; exits 1 on a failure.
 """
 import re
 import runpy
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -22,12 +26,31 @@ TAIL = 5
 ROOT_BLOCK = re.compile(r"^\tRoot = \{\n(.*?)^\t\},$", re.M | re.S)
 REQUIRE = re.compile(r'require\("\./([A-Za-z_][A-Za-z0-9_]*)"\)')
 FIELD = re.compile(r"^\t\t([A-Za-z_][A-Za-z0-9_]*) = (.*),$", re.M)
+TOP_KEY = re.compile(r"^\t([A-Za-z_][A-Za-z0-9_]*) = (.*?),?$", re.M)   # SeoulPlan's top-level fields
+EMPTY_TABLE = "{}"
 
 
 def root_fields(text):
     """Root's scalar fields (one line each) in a generated module's text."""
     m = ROOT_BLOCK.search(text)
     return dict(FIELD.findall(m.group(1))) if m else {}
+
+
+def check_empty_sections(plan, keys, check):
+    """The writer with every section's table empty (and an empty Root), into a scratch folder: SeoulPlan holds each
+    section as {} and requires nothing, and only SeoulPlan and SeoulShowPlan are written."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp)
+        show_out = out / (plan["SHOW_PLAN_MODULE"] + plan["MODULE_EXT"])
+        texts = plan["LUAU"]["outputs"]({}, {k: {} for k in keys}, {}, keys, lambda *_: None, out, show_out)
+    plan_out = out / (plan["PLAN_MODULE"] + plan["MODULE_EXT"])
+    top = dict(TOP_KEY.findall(texts[plan_out]))
+    empty = [k for k in keys if top.get(k) == EMPTY_TABLE]
+    check(empty == keys, f"with every section empty SeoulPlan holds each as {EMPTY_TABLE}: {', '.join(empty)}")
+    requires = REQUIRE.findall(texts[plan_out])
+    written = sorted(p.name for p in texts)
+    check(not requires and set(texts) == {plan_out, show_out},
+          f"with every section empty SeoulPlan requires nothing and only it and SeoulShowPlan are written: {written}")
 
 
 def main():
@@ -73,6 +96,13 @@ def main():
     returned = (re.search(rf"^local {local}: {type_name} = \{{$", show, re.M) is not None
                 and show.rstrip().endswith(f"return {local}"))
     check(exported and returned, f"{plan['SHOW_PLAN_MODULE']} exports type {type_name} and returns {local}: {type_name}")
+
+    keys = [k for k, _ in plan["SECTIONS"]]
+    top = [k for k, _ in TOP_KEY.findall(texts[plan["PLAN_OUT"]])]
+    root_key = plan["LUAU"]["ROOT_KEY"]
+    check(top == [root_key] + keys, f"SeoulPlan holds {root_key}, then the {len(keys)} sections in "
+          f"order: {', '.join(top)}")
+    check_empty_sections(plan, keys, check)
 
     print("ALL PASS" if not failures else f"{len(failures)} FAILED")
     return 1 if failures else 0
