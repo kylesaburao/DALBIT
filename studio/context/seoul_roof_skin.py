@@ -8,24 +8,34 @@ What it owns
 - The shingle courses, per lobe: the strips between neighbouring rays of seoul_roof_geom's course pencil (the lobe's
   first tower's family at d_alpha / dims.COURSE_DIV, so every COURSE_DIV-th seam lies over a rib), continued over the
   whole lobe (every ray from the focus that crosses it, also those entering by the mouth or the next tower's edge).
-  Each strip is cut into shingles where the next tower's course rays (the lobe's second family at the same density)
-  cross its centre line, so the head joints follow the second rib family; a piece longer than PIECE_MAX is split.
+  Each strip is cut into shingles where the second family's rays cross its centre line, on every HEAD_STRIDE-th ray
+  of that family's course pencil (still on every rib), so the head joints follow the second rib family. A shingle is
+  at most PIECE_MAX_OF_PITCH rib pitches long and is halved (down to SAG_MIN_PIECE) while S's sagitta along it passes
+  SAG_MAX. A strip with a stretch where an edge is never inside its lobe (a sliver along the boundary) is laid as its
+  two halves, at most SPLIT_DEPTH times.
+- The plates: each shingle is a flat plate on the plane through S's mean over its footprint (its ends, centre and edge
+  midpoints), turned by the secants along and across it, raised along that plane's normal to its level, its x-axis
+  over its strip's centre line. Each head joint is opened by what its two plates (turned a little apart on the curved
+  shell) need to stop JOINT_GAP short of each other at their nearest corners, and at least JOINT_GAP past the turn
+  of their thickness, so their side faces (in one plane) never overlap; a joint's widest opening is a hairline
+  (Layout.joint_max, reported).
 - The laps (dims' layers): courses alternate between two levels over the boards' line S + dims.DECK_T, even courses
   low (their underside on that line) and odd courses high (high_lift more), and each high course is dims.SHINGLE_LAP
-  wider each side than its strip, so it laps both low neighbours. A high course's underside clears a low course's top
-  by high_lift - SHINGLE_T, so no two shingles share a face plane or meet in volume.
-- The ends: every strip runs to its lobe's boundary (the spines' lines, the tower edges, the mouth), so the skin stops
-  on the tower edges' and edge beams' tops at the outline. Where the boundary crosses a strip at a slant the shingle
-  stops square where both its edges are still inside and a wedge of the same plate fills the triangle to the boundary,
-  so the skin closes (answer 120: no opening over the stage).
+  wider each side than its strip, so it laps both low neighbours; a high course's underside clears a low course's top
+  by high_lift - SHINGLE_T.
+- The ends: every strip runs to its lobe's boundary (the tower edges, the mouth, and spine_setback short of each
+  spine's line, under its cap), so the skin stops on the tower edges' and edge beams' tops at the outline. Where the
+  boundary crosses a strip at a slant the shingle stops square where both its edges are still inside and a wedge of
+  the same plate fills the triangle to the boundary (a triangle longer than END_MAX_OF_PITCH rib pitches tapers in
+  plates of that length, each on its own frame), so the skin closes (answer 120: no opening over the stage).
 - The spine caps: a CAP_W cap along each spine's plan line over the seam where two lobes meet, cap_lift over the
-  boards' line (clear of both course levels), from the crown cap to the tower edge in pieces of at most
-  CAP_SEG_OF_PITCH rib pitches; and the crown cap, a disc over the three caps' meeting at the root, up to the skin's
-  top.
-- The raised tiles (answer 128): on each whole shingle (both its ends head joints on neighbouring rays) whose cell
-  (course i, head ray j) is seoul_roof_geom.raised(i, j, TILE_A, TILE_B, TILE_MOD), a plate dims.RAISED_PROUD thick on
-  the shingle's top, inset RAISED_LIP from its edges (and SHINGLE_LAP more on a low course, clear of the high courses'
-  laps), so the shingle shows as a lip round it; none under a cap.
+  boards' line (clear of both course levels and their plates' sag), from the crown cap to the tower edge in pieces of
+  at most CAP_SEG_OF_PITCH rib pitches; and the crown cap, a disc over the three caps' meeting at the root, crown_t
+  thick up to the skin's top. The spines' top flange (on S along each spine's line) closes the setback under the caps.
+- The raised tiles (answer 128): on each whole cell (a course's stretch between head joints on neighbouring rays)
+  whose cell (course i, head ray j) is seoul_roof_geom.raised(i, j, TILE_A, TILE_B, TILE_MOD), on its longest plate, a
+  plate dims.RAISED_PROUD thick on the shingle's top, inset RAISED_LIP from its edges (and SHINGLE_LAP more on a low
+  course, clear of the high courses' laps), so the shingle shows as a lip round it; none under a cap or the crown.
 - Every part is P:<dims.SKIN> (Stainless, answer 138). Shingles, their ends and the caps are structural (locked,
   walkable); raised tiles are trim (FLAG_DECOR). Every part lies on S: its underside DECK_T over S or more, its top
   dims.skin_up() at most.
@@ -36,13 +46,17 @@ What it owns
 API (seoul_roof's module contract)
     build(w, shell, dims, curves=None) -> None: writes the rows through w (the section's seoul_rows.RowWriter);
         curves (seoul_roof.spine_curves_of) is accepted and not read.
-    checks(ctx, tables, shell, dims) -> [(passed, message)]: the skin's checks on the Roof section's tables
-        (seoul_roof_skin_checks.checks: the parts match the layout, all on S, the outline covered, no coplanar overlap
-        or interpenetration, the raised tiles' count and spread, the chunks' size, the part count).
+    checks(ctx, tables, shell, dims) -> [(passed, message)]: the skin's checks on the Roof section's tables: the parts
+        match the layout, every corner on S (square to its plate, ON_S_TOL), the outline covered (samples COVER_STEP
+        apart, more than COVER_EDGE_TOL inside it), no coplanar overlap or interpenetration among the skin's parts
+        (seoul_stadium_checks.coplanar and solids; the offenders' distances from the mouth springs reported), the
+        raised tiles' count (COUNT_TOL of one in TILE_MOD) and spread (SPREAD_TOL per lobe and SPREAD_BAND radial
+        band), every strip laid, the chunks at most seoul_plan.CHUNK, and the part count (INFO).
     layout(shell, dims) -> Layout: the pure plan of every part (SkinPart, in build order) and its cells.
+    skin_rows(tables) -> the skin's decoded Parts rows, their kinds and parts per chunk.
     angles(x_axis, y_axis) -> (yaw, pitch, roll): the row angles (degrees) that turn a part's local X and its local Y
         (up) to these plan directions, by seoul_rows' exact transform.
-    high_lift(dims), cap_lift(dims), crown_t(dims): the levels (module text above).
+    high_lift(dims), cap_lift(dims), crown_t(dims), spine_setback(dims): the levels and the setback (above).
 """
 from __future__ import annotations
 
@@ -79,9 +93,8 @@ HEAD_STRIDE = 2          # the head joints lie on every second ray of the second
                           # COURSE_DIV is a multiple of it), so the skin keeps answer 130's part count
 PIECE_MAX_OF_PITCH = 1.5  # a shingle is at most this many rib pitches long (plan), so it stays on the curved shell
 SAG_MAX = 4 * COPLANAR_SET   # a plate is halved while S's sagitta along it passes this (it strays half of it)
-SAG_MIN_PIECE = 0.5       # but not below this long (where S creases, by the tower edges' corners, it stays off more)
+SAG_MIN_PIECE = 2.0       # but not below this long (where S creases, by the tower edges' corners, it stays off more)
 JOINT_GAP = sc.COPLANAR_TOL  # every head joint opens at least this much (flush to the eye), so no two plates share a face
-JOINT_ALLOW = sc.PENETRATION_TOL / 2  # and the plates either side of it meet no deeper than this
 END_MAX_OF_PITCH = 0.5    # an end triangle longer than this many rib pitches tapers in plates of at most that length
 SPLIT_DEPTH = 2           # a strip with an edge never inside the lobe (a sliver at the boundary) halves this often
 RAISED_LIP = 0.15         # the shingle's margin left showing round a raised tile (half a stud): its lip
@@ -98,6 +111,8 @@ COVER_STEP = 1.0          # the coverage check's sample spacing, studs
 COVER_EDGE_TOL = 0.5      # samples this close to the outline are not counted: the tower edges and edge beams (the
                           # narrowest dims.TOWER_EDGE_W) close the roof under the skin's last half stud
 COVER_HASH = 4.0          # the coverage check's footprint hash, studs
+COVER_JOINT_TOL = 0.05    # a sample this close to a part counts as under it: a head joint's hairline (its widest
+                          # opening, reported, at most twice this) is a seam, not an opening
 ON_S_TOL = SAG_MAX        # a part's corners may sit this far off the skin's band (S strays half of it from a plate)
 SPREAD_BAND = 48.0        # the raised tiles' spread is judged in radial bands this wide, per lobe
 SPREAD_MIN_CELLS = 140    # a band with fewer whole cells than this (twenty times TILE_MOD) is too small to judge
@@ -138,6 +153,7 @@ class Layout(NamedTuple):
     cells: list[Cell]
     dropped: list[str]         # strip stretches left without a part (each named), reported by the checks
     hub_r: float               # the crown cap's radius
+    joint_max: float           # the widest head joint opening (at a joint's farther corners)
 
 
 # --------------------------------------------------------------------------------------------- vectors
@@ -429,6 +445,7 @@ class _Lay(NamedTuple):
     out: list[SkinPart]
     cells: list[Cell]
     dropped: list[str]
+    gaps: list[float]
 
 
 Ends = tuple[tuple[Point2, Point2], tuple[Point2, Point2]]   # each edge's (entry, exit), plan
@@ -496,33 +513,38 @@ def _lay(lay: _Lay, strip: _Strip, poly: Sequence[Point2]) -> None:
         last = len(cuts) - 2
         specs = [_piece(lay, strip, ends, (ta, tb), (n == 0 and t0 > strip.t_min, n == last), cell)
                  for n, ((ta, _, _), (tb, _, cell)) in enumerate(zip(cuts, cuts[1:]))]
-        specs = [sp._replace(hz=sp.hz - COPLANAR_SET * (n % 2)) for n, sp in enumerate(_joints(lay, specs))]
+        specs = _joints(lay, specs)
         for sp in specs:
             _box(lay.out, strip.kind, sp.pl, (sp.x0, sp.x1), (-sp.hz, sp.hz), lay.d.SHINGLE_T, 0.0, strip.tag)
         if strip.whole and lay.pick is not None:
             _cells(lay, strip, specs)
 
 
-def _overlap(a: _Spec, b: _Spec, t: float) -> float:
-    """How far a's end corners reach past b's start face, or b's start corners back past a's end face, at most."""
+def _reaches(a: _Spec, b: _Spec, t: float) -> list[float]:
+    """How far each of a's end corners reaches past b's start face and each of b's start corners back past a's end
+    face (negative: short of it)."""
     sa, sb = a.pl.at(a.x1, 0.0), b.pl.at(b.x0, 0.0)
-    out = -math.inf
+    out = []
     for zs in (-1.0, 1.0):
         for ys in (-t / 2, t / 2):
             pa = _add(a.pl.at(a.x1, zs * a.hz), a.pl.y, ys)
             pb = _add(b.pl.at(b.x0, zs * b.hz), b.pl.y, ys)
-            out = max(out, _dot(_add(pa, sb, -1.0), b.pl.x), -_dot(_add(pb, sa, -1.0), a.pl.x))
+            out += [_dot(_add(pa, sb, -1.0), b.pl.x), -_dot(_add(pb, sa, -1.0), a.pl.x)]
     return out
 
 
 def _joints(lay: _Lay, specs: list[_Spec]) -> list[_Spec]:
-    """Each head joint opened so its two plates (on frames turned a little apart on the curved shell) meet no deeper
-    than JOINT_ALLOW and leave at least JOINT_GAP between them; the opening is shared between the two ends."""
+    """Each head joint opened so its two plates (on frames turned a little apart on the curved shell) stop JOINT_GAP
+    short of each other at their nearest corners, and at least JOINT_GAP past the turn of their thickness (so their
+    side faces, in one plane, never overlap); the opening is shared between the two ends and its widest is recorded."""
     out = list(specs)
+    t = lay.d.SHINGLE_T
     for k in range(len(out) - 1):
         a, b = out[k], out[k + 1]
-        s = max(JOINT_GAP, _overlap(a, b, lay.d.SHINGLE_T) - JOINT_ALLOW) / 2
+        turn = math.sqrt(max(0.0, 1.0 - _dot(a.pl.x, b.pl.x) ** 2))      # the sine of the angle between them
+        s = max(JOINT_GAP + t * turn, max(_reaches(a, b, t)) + JOINT_GAP) / 2
         out[k], out[k + 1] = a._replace(x1=a.x1 - s), b._replace(x0=b.x0 + s)
+        lay.gaps.append(-min(_reaches(out[k], out[k + 1], t)))
     return out
 
 
@@ -585,12 +607,16 @@ def _piece(lay: _Lay, strip: _Strip, ends: Ends, ts: tuple[float, float], at_end
 def _taper(lay: _Lay, strip: _Strip, pl: _Plate, xs: tuple[float, float], zs: tuple[float, float]) -> None:
     """A long end triangle (in pl's coordinates: the right angle at (xs[0], zs[1]), the square end's far corner at
     (xs[0], zs[0]), the tip at (xs[1], zs[1])) in plates of at most END_MAX_OF_PITCH rib pitches, each on its own frame
-    on S: a box along the far edge and a wedge to the boundary."""
+    on S: a box along the far edge and a wedge to the boundary, each plate JOINT_GAP clear of the last and of the
+    shingle it continues."""
     n = math.ceil(abs(xs[1] - xs[0]) / (END_MAX_OF_PITCH * lay.d.RIB_PITCH))
     lift = _mid(lay.d, strip.lift)
+    gap = math.copysign(JOINT_GAP, xs[1] - xs[0])
     for m in range(n):
-        xa, xb = xs[0] + (xs[1] - xs[0]) * m / n, xs[0] + (xs[1] - xs[0]) * (m + 1) / n
+        xa, xb = xs[0] + (xs[1] - xs[0]) * m / n + gap, xs[0] + (xs[1] - xs[0]) * (m + 1) / n
         za, zb = zs[1] + (zs[0] - zs[1]) * (1 - m / n), zs[1] + (zs[0] - zs[1]) * (1 - (m + 1) / n)
+        if m < n - 1:
+            xb -= gap
         zc = (zs[1] + za) / 2
         lo, hi = (xa, xb) if xa < xb else (xb, xa)
         sub = _plate(lay.shell, pl.plan(lo, zc), pl.plan(hi, zc), lift, abs(za - zs[1]) / 2)
@@ -631,7 +657,8 @@ def _cells(lay: _Lay, strip: _Strip, specs: Sequence[_Spec]) -> None:
 def _course_strip(pen: _Pencil, lo: float, hi: float, laps: tuple[float, float], lift: float, tag: Tag,
                   depth: int) -> _Strip:
     """The strip between rays lo and hi of the pencil, laps[0] wider past ray lo and laps[1] past ray hi; halved at
-    most SPLIT_DEPTH times, the halves keeping the outer laps (they make no cells)."""
+    most SPLIT_DEPTH times, the halves keeping the outer laps (they make no cells), each second half COPLANAR_SET off
+    its first (up on a low course, down on a high one, the other way at the next depth) so no two share a plane."""
     edges = []
     for b, side, lap in ((lo, -1.0, laps[0]), (hi, 1.0, laps[1])):
         e = _dir(pen.bearing(b))
@@ -640,8 +667,9 @@ def _course_strip(pen: _Pencil, lo: float, hi: float, laps: tuple[float, float],
 
     def halves() -> tuple[_Strip, _Strip]:
         mid = (lo + hi) / 2
+        step = COPLANAR_SET * (1.0 if tag[2] % 2 == 0 else -1.0) * (1.0 if depth % 2 == 0 else -1.0)
         return (_course_strip(pen, lo, mid, (laps[0], -JOINT_GAP / 2), lift, tag, depth + 1),
-                _course_strip(pen, mid, hi, (-JOINT_GAP / 2, laps[1]), lift, tag, depth + 1))
+                _course_strip(pen, mid, hi, (-JOINT_GAP / 2, laps[1]), lift + step, tag, depth + 1))
 
     return _Strip((edges[0], edges[1]), lift, 0.0, tag, K_SHINGLE, depth == 0, halves if depth < SPLIT_DEPTH else None)
 
@@ -738,12 +766,12 @@ def layout(shell: geom.Shell, d: Any) -> Layout:
     def pick(course: int, cell: int) -> bool:
         return geom.raised(course, cell, d.TILE_A, d.TILE_B, d.TILE_MOD)
 
-    lay = _Lay(shell, d, [], pick, crown.clear, [], [], [])
+    lay = _Lay(shell, d, [], pick, crown.clear, [], [], [], [])
     count = [0]
     for k in range(len(shell.seats)):
         _lobe(lay, k, count)
     _caps(lay, crown)
-    return Layout(lay.out, lay.cells, lay.dropped, crown.hub_r)
+    return Layout(lay.out, lay.cells, lay.dropped, crown.hub_r, max(lay.gaps, default=0.0))
 
 
 # --------------------------------------------------------------------------------------------- build
@@ -808,10 +836,31 @@ def _matches(lay: Layout, got: _Rows) -> list[Check]:
              % ", ".join("%s %d of %d" % (k, g, w_) for k, (w_, g) in counts.items()))]
 
 
+def _springs(shell: geom.Shell) -> list[Point2]:
+    """The mouths' springs: each tower edge's two ends."""
+    return [q for i in range(len(shell.seats)) for q in (shell.tower_edge(i)[0], shell.tower_edge(i)[-1])]
+
+
+def _where(shell: geom.Shell, pts: Sequence[Point2]) -> str:
+    """How far the points lie from the nearest mouth spring (least, median, most) and from the root (least)."""
+    if len(pts) == 0:
+        return ""
+    springs = _springs(shell)
+    ds = sorted(min(math.dist(p, q) for q in springs) for p in pts)
+    r = min(math.dist(p, shell.root) for p in pts)
+    return "; %.1f, %.1f and %.1f studs from the nearest mouth spring, at least %.1f from the root" % (
+        ds[0], ds[len(ds) // 2], ds[-1], r)
+
+
+def _centre(row: Sequence[Any]) -> Point2:
+    f = rows.FIELDS[rows.KEY_PARTS]
+    return (row[f.index("cx")], row[f.index("cy")])
+
+
 def _on_s(shell: geom.Shell, d: Any, got: _Rows) -> list[Check]:
     """Every corner's height over S, square to the part's own plate, between the boards' line and the skin's top."""
     lo, hi, worst = d.DECK_T - ON_S_TOL, d.skin_up() + ON_S_TOL, (math.inf, -math.inf)
-    bad = 0
+    bad: list[Point2] = []
     shape = rows.FIELDS[rows.KEY_PARTS].index("shape")
     for row in got.parts:
         if row[shape] == rows.SHAPE_CYL:
@@ -820,13 +869,16 @@ def _on_s(shell: geom.Shell, d: Any, got: _Rows) -> list[Check]:
         nz = abs(_unit(_add(cs[UP_CORNER], cs[0], -1.0))[2])
         offs = [(p[2] - shell.height(p[0], p[1])) * nz for p in cs]
         worst = (min(worst[0], min(offs)), max(worst[1], max(offs)))
-        bad += min(offs) < lo or max(offs) > hi
-    return [(bad == 0, "roof skin on S: every part between %.2f and %.2f over S (the boards' line and skin_up, %g "
-             "tolerance): %d off, the least %.3f, the most %.3f" % (d.DECK_T, d.skin_up(), ON_S_TOL, bad, *worst))]
+        if min(offs) < lo or max(offs) > hi:
+            bad.append(_centre(row))
+    return [(len(bad) == 0, "roof skin on S: every part between %.2f and %.2f over S (the boards' line and skin_up, %g "
+             "tolerance): %d off, the least %.3f, the most %.3f%s"
+             % (d.DECK_T, d.skin_up(), ON_S_TOL, len(bad), worst[0], worst[1], _where(shell, bad)))]
 
 
 class _Cover:
-    """The skin's plan footprints (each part's corners' hull; the crown its disc) hashed COVER_HASH apart."""
+    """The skin's plan footprints (each part's corners' hull; the crown its disc) hashed COVER_HASH apart; a point within
+    COVER_JOINT_TOL of a hull is under it."""
 
     def __init__(self, got: _Rows):
         self.cells: dict[tuple[int, int], list[list[Point2]]] = {}
@@ -848,13 +900,15 @@ class _Cover:
         for hull in self.cells.get((math.floor(p[0] / COVER_HASH), math.floor(p[1] / COVER_HASH)), []):
             n = len(hull)
             if all((hull[(k + 1) % n][0] - hull[k][0]) * (p[1] - hull[k][1])
-                   - (hull[(k + 1) % n][1] - hull[k][1]) * (p[0] - hull[k][0]) >= -EPS for k in range(n)):
+                   - (hull[(k + 1) % n][1] - hull[k][1]) * (p[0] - hull[k][0])
+                   >= -COVER_JOINT_TOL * math.dist(hull[k], hull[(k + 1) % n]) for k in range(n)):
                 return True
         return False
 
 
-def _coverage(shell: geom.Shell, d: Any, got: _Rows) -> list[Check]:
-    """Samples COVER_STEP apart over the outline (more than COVER_EDGE_TOL inside it), each under a part."""
+def _coverage(shell: geom.Shell, d: Any, got: _Rows, lay: Layout) -> list[Check]:
+    """Samples COVER_STEP apart over the outline (more than COVER_EDGE_TOL inside it), each under a part (within
+    COVER_JOINT_TOL), and the head joints' widest opening at most twice that."""
     cover = _Cover(got)
     outline = shell.outline(d.EDGE_SAMPLES)
     x0, x1 = min(p[0] for p in outline), max(p[0] for p in outline)
@@ -872,16 +926,22 @@ def _coverage(shell: geom.Shell, d: Any, got: _Rows) -> list[Check]:
                 holes.append(p)
     where = ", ".join("(%.1f, %.1f)" % p for p in holes[:HOLES_LISTED])
     return [(len(holes) == 0, "roof skin closes the outline: %d of %d samples %g apart uncovered (more than %g inside "
-             "the outline)%s" % (len(holes), n, COVER_STEP, COVER_EDGE_TOL, "" if where == "" else ": " + where))]
+             "the outline, %g from a part)%s" % (len(holes), n, COVER_STEP, COVER_EDGE_TOL, COVER_JOINT_TOL,
+                                                "" if where == "" else ": " + where)),
+            (lay.joint_max <= 2 * COVER_JOINT_TOL, "roof skin head joints: the widest opens %.3f studs (at most %g)"
+             % (lay.joint_max, 2 * COVER_JOINT_TOL))]
 
 
-def _faces(got: _Rows) -> list[Check]:
+def _faces(shell: geom.Shell, got: _Rows) -> list[Check]:
     flat = sc.coplanar(got.parts, rows.corners)
     deep = sc.solids(got.parts, rows.corners)
+    at = [_centre(got.parts[i - 1]) for i, _, _ in deep["offenders"]]
+    most = max([dd for _, _, dd in deep["offenders"]], default=0.0)
     return [(len(flat["offenders"]) == 0, "roof skin: no coplanar overlap among its %d parts (%d pairs, the first %s)"
              % (flat["checked"], len(flat["offenders"]), flat["offenders"][:HOLES_LISTED])),
-            (len(deep["offenders"]) == 0, "roof skin: no part in another past %g studs (%d pairs, the first %s)"
-             % (sc.PENETRATION_TOL, len(deep["offenders"]), deep["offenders"][:HOLES_LISTED]))]
+            (len(deep["offenders"]) == 0, "roof skin: no part in another past %g studs (%d pairs, the deepest %.3f, the "
+             "first %s%s)" % (sc.PENETRATION_TOL, len(deep["offenders"]), most, deep["offenders"][:HOLES_LISTED],
+                              _where(shell, at)))]
 
 
 def _tiles(d: Any, lay: Layout, got: _Rows) -> list[Check]:
@@ -916,7 +976,7 @@ def checks(ctx: Any, tables: Any, shell: Any, dims: Any) -> list:
     cap = chunk_cap()
     big = max(got.chunks.values())
     counts = ", ".join("%d %s" % (got.kinds.count(k), k) for k in KINDS)
-    return (_matches(lay, got) + _on_s(shell, dims, got) + _coverage(shell, dims, got) + _faces(got)
+    return (_matches(lay, got) + _on_s(shell, dims, got) + _coverage(shell, dims, got, lay) + _faces(shell, got)
             + _tiles(dims, lay, got)
             + [(len(lay.dropped) == 0, "roof skin: every strip stretch laid (%d left: %s)"
                 % (len(lay.dropped), "; ".join(lay.dropped[:HOLES_LISTED]))),
