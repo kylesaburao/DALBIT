@@ -7,9 +7,14 @@ API
     check_recess(towers, tables, envelopes, windows=None, raft_top=None) -> [(passed, message)]: per tower with a
         recess, no part of its fill (its <key>_Recess_<n> chunks) and no rule facet height outside its window within
         CLEAR of an exposed member's envelope (separating axes, TOUCH_TOL); no other part of the section either
-        (listed by Meta component) but the intended penetrations (hosted, below); the window on the facade and FLOOR
-        clear of every clear band; an INFO line (pieces by member and facet, depths, the fill's parts by component).
-        windows {towerKey: [window]}, the Facade table's when None; raft_top the rafts' top (seoul_towers.foundation_top)
+        (listed by Meta component) but the intended penetrations (hosted, below); the window on the facade and the
+        fill keeping the tower's clear bands (band_misses); an INFO line (pieces by member and facet, depths, the
+        fill's parts by component). windows {towerKey: [window]}, the Facade table's when None; raft_top the rafts'
+        top (seoul_towers.foundation_top)
+    band_misses(view, tower, fill_parts, bands) -> {role: count}: the fill's parts that don't keep the clear bands as
+        the rule does, each part at its corners' middle height: glass or a closure in a band but not clear
+        (ST.FIN_CLEAR), or out of every band but not the tower's glass; a slab edge or spandrel of a floor line inside
+        a band (ST.in_band); a lit panel or person on a floor the rule doesn't light (ST.is_lit with the bands)
     checks(ctx, tables) -> [(passed, message)]: check_recess on the section, s3's envelope role names against the
         module's mirrors, and one line when no rig member stands at a facade
 
@@ -144,6 +149,40 @@ def _others(view, own, guards, raft_top):
     return sorted(out, key=str)
 
 
+def _floor_of(tower, z, below):
+    """(j, z) of the floor line nearest z, or (below) of the highest at or under z; None under the first."""
+    lines = ST.floor_lines(tower)
+    if below:
+        under = [(j, zf) for j, zf in lines if zf <= z]
+        return under[-1] if under else None
+    return min(lines, key=lambda line: abs(line[1] - z))
+
+
+def band_misses(view, tower, fill_parts, bands):
+    """{role: count} of the fill's parts that don't keep the clear bands (the module docstring's band_misses), each
+    part at its corners' middle height."""
+    glass = (RC.ROLE["glass"], RC.ROLE["closure"])
+    floors = (RC.ROLE["slab"], RC.ROLE["spandrel"])
+    lit = (RC.ROLE["lit"], RC.ROLE["person"])
+    out = {}
+    for i, role in fill_parts:
+        zs = [c[2] for c in SR.corners(view.parts[i - 1])]
+        z = (min(zs) + max(zs)) / 2
+        if role in glass:
+            want = ST.FIN_CLEAR if ST.in_band(z, bands) else ST.FIN_GLASS
+            missed = view.col(i, "finish") != want
+        elif role in floors:
+            missed = ST.in_band(_floor_of(tower, z, False)[1], bands)
+        elif role in lit:
+            at = _floor_of(tower, z, True)
+            missed = at is None or not ST.is_lit(tower, at[0], at[1], bands)
+        else:
+            continue
+        if missed:
+            out[role] = out.get(role, 0) + 1
+    return out
+
+
 def _window(tables, key):
     for f in tables.get("Facade", {}).get("towers", []):
         if f["key"] == key:
@@ -167,8 +206,7 @@ def check_recess(towers, tables, envelopes, windows=None, raft_top=None):
         fill_hits = sorted({e[RC.ENV_ID] for i, _ in fill_parts for e, _, g in guards if _meets(view.parts[i - 1], g)})
         rule = {e[RC.ENV_ID]: len(got) for e, top, _ in guards if (got := rule_hits(t, mine, e, top))}
         others = _others(view, own, guards, raft_top)
-        crossed = [b for b in bands for w in mine
-                   if w[RC.W_Z0] - ST.FLOOR < b["z1"] and w[RC.W_Z1] + ST.FLOOR > b["z0"]]
+        missed = band_misses(view, t, fill_parts, bands)
         onto = all(ST.LOBBY_TOP <= w[RC.W_Z0] and w[RC.W_Z1] <= t["top"] for w in mine)
         roles = {}
         for _, role in fill_parts:
@@ -179,8 +217,9 @@ def check_recess(towers, tables, envelopes, windows=None, raft_top=None):
              f"{t['key']}: the glass steps behind {len(guards)} rig members; no fill part ({fill_hits}) and no rule "
              f"facet height outside the window ({rule}) within CLEAR {RC.CLEAR} of one"),
             (not others, f"{t['key']}: no other part of the section within CLEAR of an exposed member: {others}"),
-            (onto and not crossed,
-             f"{t['key']}: window {p['window']} on the facade and FLOOR clear of every clear band ({crossed})"),
+            (onto and not missed,
+             f"{t['key']}: window {p['window']} on the facade, the fill keeping the clear bands {bands} as the rule "
+             f"(misses by role {missed})"),
             (True, f"INFO {t['key']} recess: pieces (s0, s1; None at a vertex) by member and facet {bays}, depths "
                    f"{ {m['env'][RC.ENV_ID]: round(m['depth'], 2) for m in p['members']} }, fill {len(fill_parts)} "
                    f"parts {roles}")]

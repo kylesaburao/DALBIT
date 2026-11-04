@@ -40,7 +40,8 @@ seoul_towers_sky, seoul_towers_lines, seoul_towers_facade_recess, seoul_towers_r
     envelope(record, z) -> [(x, y), ...]: the loft's polygon at z (each vertex a + (b - a) * t between the rings round
         z, t = (z - za) / (zb - za): the archive's stitching), for lobbyTop <= z <= top or any z in the loft
     section(ctx) -> dict: the rows (Models, Parts, Meta and the rest), Facade, FacadeCount, Galleries, Lowest and the
-        extra tables of each towers module that exists (`add(ctx, rows, towers) -> dict`, run in MODULES order; a
+        extra tables of each towers module that exists (`add(ctx, rows, towers) -> dict`, run in MODULES order; an add
+        with a BANDS_PARAM parameter also gets the clear bands the modules before it gave, a copy; a
         module's `ClearBands` {towerKey: [{z0, z1}]} joins the Facade's clear bands, its `FacadeWindows`
         {towerKey: [{facets, z0, z1}]} the tower's facade windows, where the rule leaves the facade to the rows). Each
         module keeps its own seoul_towers_rows.HouseIds, so its house roles start with its own prefix (frame_, lobby_,
@@ -95,6 +96,7 @@ archive puts its top at the street). Answer 100: section() cuts each raft by the
 (seoul_towers_raft.load_slots: seoul_below.raft_slots(ctx), by tower nameEn), each removing its z0..z1 overlap with the
 raft; until seoul_below exports raft_slots every raft builds whole and section() prints one NOTE line.
 """
+import inspect
 import math
 import runpy
 import sys
@@ -123,8 +125,8 @@ from seoul_towers_values import (  # noqa: E402,F401
 from seoul_towers_facade import (  # noqa: E402,F401
     BAY_TIE, HASH_MOD, HASH_MUL, HASH_STRIDE, check_facade,
     check_panels, check_people, corner_margin, depths, envelope, facade_count, facade_detail, facade_sections,
-    facade_table, floor_extent, floor_lines, glass_cuts, inset, is_lit, lit_band, mix, mullions, panel_span,
-    person_bays, window_holds, window_spans,
+    facade_table, floor_extent, floor_lines, glass_cuts, in_band, inset, is_lit, lit_band, mix, mullions, panel_span,
+    person_bays, window_holds, window_spans, ROW_WINDOWS,
     person_grid, person_slots)
 from seoul_towers_gallery import (  # noqa: E402,F401
     ARCHIVE_ORIGIN_M, CLEAR_PRIMARY, DRUM_SIDES,
@@ -139,6 +141,7 @@ MODULES = ("seoul_towers_frame", "seoul_towers_lobby", "seoul_towers_terrace_fac
 SKIP_NOTE = "NOTE %s: iteration 2: built by its v2 module, skipped here: %s"   # archive_towers' line: stem, keys
 CLEAR_BANDS = "ClearBands"                                                   # a module's clear bands table key
 FACADE_WINDOWS = "FacadeWindows"   # a module's facade windows table key ({towerKey: [window]}, the rule's "Windows")
+BANDS_PARAM = "bands"              # a module add()'s parameter taking the clear bands so far ({towerKey: [{z0, z1}]})
 NESTED_TABLES = ("Lifts",)   # tables the modules share as {towerKey: {floorKey: row}}, merged a floor at a time
 ARCH_DOMAINS = "ArchDomains"                         # the section's show domains: one list, every module's rows
 SHOW, SHOW_VENUE, SHOW_RUNS = "Show", "Venue", "Runs"   # SeoulPlan.Towers.Show = {Venue, Runs}: one venue, every run
@@ -315,7 +318,11 @@ def section(ctx):
     bands = {t["key"]: [] for t in towers}
     windows = {t["key"]: [] for t in towers}
     for stem, mod in load_modules():
-        merge_module(extra, bands, stem, mod["add"](ctx, rows, towers), windows)
+        add = mod["add"]
+        kw = {}
+        if BANDS_PARAM in inspect.signature(add).parameters:
+            kw[BANDS_PARAM] = {key: [dict(b) for b in got] for key, got in bands.items()}
+        merge_module(extra, bands, stem, add(ctx, rows, towers, **kw), windows)
     out = rows.tables()
     out.update(extra)
     out["Facade"] = dict(detail=facade_detail(),
