@@ -5,14 +5,18 @@
 -- frame's intents into the bus's head fields and gives the BASELINE light source the session's heads read. Pure Luau,
 -- no Roblox API: the caller passes the manifest, Kit, the logged analyses, a reader of its own head levels, the point
 -- maker, the session's scene source and a warn function in, and the bus is passed to each fill.
+--   The heads' numbers: head N is the manifest's fixture N, its place in manifest.fixtures (any venue's; ECLIPSE's
+--   fixture N is its built Head_N, EclipseManifest's build order). The bus's head fields (Target's heads, aim and
+--   headWhite) and levels read and write head N for fixture N; no fixture's bindingKey is parsed.
 --   RaveShow.baselineSource(manifest, levels, warn) -> BaselineSource?
---     the heads' BASELINE light source, backed by levels: for a fixture it reads the head numbered by its bindingKey
---     (EclipseShowNames.HeadPrefix .. N) and gives that level as the intensity and white (WHITE) or the venue's own
---     colour (nil). It fills one record, reused on every call (ShowCore copies its fields at once). nil, warned, when a
---     fixture's bindingKey names no head number. RaveRig passes it to the venue session (VenueShow's deps)
+--     the heads' BASELINE light source, backed by levels: for a fixture it reads its head number's level and gives it
+--     as the intensity and white (WHITE) or the venue's own colour (nil). It fills one record, reused on every call
+--     (ShowCore copies its fields at once). nil, warned, when two fixtures share an id (the source can't tell them
+--     apart). RaveRig passes it to the venue session (VenueShow's deps)
 --   RaveShow.new(deps) -> Outcome<RaveShow<V>>
---     the heads' renderer over deps.manifest; Reason.InvalidInput (warned) when a bindingKey names no head or the
---     manifest has no pit zone. It builds no show: deps.scenes (the venue session) owns every compile
+--     the heads' renderer over deps.manifest; Reason.InvalidInput (warned) when two fixtures share an id, the manifest
+--     has no floor zone (EclipseShow.baselineScan's) or no pit zone. It builds no show: deps.scenes (the venue
+--     session) owns every compile
 --   show.keys: every logged track's key (deps.tracks), sorted: the tracks the session warms
 --   show.cuesOf(trackKey) -> { ClubRave.Cue }?
 --     the heads' cue list for a logged track, deps.cues of its key and analysis, made once per track (a nil result
@@ -171,17 +175,14 @@ local MISS_WARNING: { [Miss]: string } = {
 RaveShow.Miss = table.freeze(MISS)
 RaveShow.MissWarning = table.freeze(MISS_WARNING)
 
--- each fixture's head number from its bindingKey, or the first key that names none
+-- each fixture's head number (its place in manifest.fixtures) by index and by id, or the first id two fixtures share
 local function headsOf(manifest: Manifest): ({ number }, { [string]: number }, string?)
-	local prefix = Names.HeadPrefix
 	local byIndex: { number }, byId: { [string]: number } = {}, {}
 	for i, f in manifest.fixtures do
-		local key = f.bindingKey
-		local n = if string.sub(key, 1, #prefix) == prefix then tonumber(string.sub(key, #prefix + 1)) else nil
-		if n == nil then
-			return byIndex, byId, key
+		if byId[f.id] ~= nil then
+			return byIndex, byId, f.id
 		end
-		byIndex[i], byId[f.id] = n, n
+		byIndex[i], byId[f.id] = i, i
 	end
 	return byIndex, byId, nil
 end
@@ -238,7 +239,7 @@ function RaveShow.baselineSource(
 ): BaselineSource?
 	local _, headById, bad = headsOf(manifest)
 	if bad ~= nil then
-		warn(MODULE .. ": the fixture key " .. bad .. " names no head; the heads' BASELINE has no light source")
+		warn(MODULE .. ": two fixtures share the id " .. bad .. "; the heads' BASELINE has no light source")
 		return nil
 	end
 	local light: BaselineLight = { intensity = 0 }
@@ -257,13 +258,18 @@ end
 function RaveShow.new<V>(deps: Deps<V>): Outcome<RaveShow<V>>
 	local headOf, _, bad = headsOf(deps.manifest)
 	if bad ~= nil then
-		deps.warn(MODULE .. ": the fixture key " .. bad .. " names no head; RaveRig keeps its own cones")
+		deps.warn(MODULE .. ": two fixtures share the id " .. bad .. "; RaveRig keeps its own cones")
 		return { ok = false, reason = REASON.InvalidInput }
 	end
 	local manifest = deps.manifest
 	local warnOnce = ClubWarn.new(MODULE, deps.warn)
 	local fixtures, throw = manifest.fixtures, deps.kit.ClubLife.Show.Throw
-	local scan = EclipseShow.baselineScan(deps.kit, manifest)
+	local scanned = EclipseShow.baselineScan(deps.kit, manifest)
+	if scanned == nil then
+		deps.warn(MODULE .. ": the manifest has no floor zone; RaveRig keeps its own cones")
+		return { ok = false, reason = REASON.InvalidInput }
+	end
+	local scan: ShowTypes.BaselineScan = scanned
 	local ledges, pitFloor = floorsOf(manifest, scan)
 	if pitFloor == nil then
 		deps.warn(MODULE .. ": the manifest has no pit zone; RaveRig keeps its own cones")
