@@ -20,6 +20,8 @@ sys.path.insert(0, CONTEXT)
 import seoul_roof as roof  # noqa: E402
 import seoul_roof_dims as dims  # noqa: E402
 import seoul_roof_edges as edges  # noqa: E402
+import seoul_roof_envelopes as envelopes  # noqa: E402
+import seoul_roof_fit as fit  # noqa: E402
 import seoul_roof_geom as geom  # noqa: E402
 import seoul_rows as rows  # noqa: E402
 
@@ -93,6 +95,20 @@ def test_envelopes(ctx):
     check({e[roof.E_ROLE] for e in envs} == ENVELOPE_ROLES, "every envelope role is used")
     check(all(len(e[roof.E_C]) == 3 and len(e[roof.E_S]) == 3 and min(e[roof.E_S]) > 0 for e in envs),
           "every envelope has a centre and a positive size")
+    ins = roof.inputs(ctx)
+    seats = [envelopes.Box(*box) for name, box, _ in fit.seat_boxes(ctx, ins, roof.springs_of(ins))
+             if not name.endswith(fit.END_SUFFIX)]
+    boxes = [envelopes.Box(e[roof.E_C], e[roof.E_S], e[roof.E_YAW]) for e in envs]
+    inside = [e[roof.E_ID] for e, b in zip(envs, boxes) if any(envelopes.meets(b, s, envelopes.JOINT_TOL)
+                                                              for s in seats)]
+    check(len(inside) == 0, "no roof envelope reaches into a shoe by more than JOINT_TOL: %s" % inside[:5])
+    for c in roof.spine_curves_of(ins):
+        spring, (_, h) = c[roof.K_SPRING], c[roof.K_SECTION]
+        first = min((b for e, b in zip(envs, boxes) if e[roof.E_ROLE] == roof.ENV_SPINE),
+                    key=lambda b: math.dist(b.c[:2], spring[:2]))
+        check(first.s[2] <= h + dims.skin_up() + envelopes.RUN_RISE + TOL,
+              "%s's spine box at its spring is its section and skin within RUN_RISE (%.3f tall)"
+              % (c[roof.K_TOWER], first.s[2]))
 
 
 def test_spines_and_dry(ctx):
