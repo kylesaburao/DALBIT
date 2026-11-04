@@ -75,7 +75,41 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
      other files (heavy runs item 6). The train owner folds arriving candidates without checking each fold, then
      regenerates and runs `--check`, the full suite, the gate and the club's rave.sh once on the finished train; a
      failure goes to the section whose files fail. No throwaway regenerations or comparison worktrees unless a diff is
-     the question being asked. rave.sh runs only on that final train, and nobody else reruns it.
+     the question being asked. rave.sh runs only on that final train, and nobody else reruns it. It never blocks the
+     MOONLIGHT turn (the user, 2026-11-03, brief 42 answer 147): a later failure becomes a post-delivery fix.
+  7. **Spend fewer tokens** (the user, 2026-11-03: "Tell the builders to be more efficient"):
+     - One regenerate per builder per round: fix helpers run their unit tests only; the builder's one integrator
+       folds the fixes, then regenerates and runs `--check` and the section suites once. No per-fix rebuild or check,
+       even when fixes land one after another (the user: "If each fix requires a rebuild and fixes are serial, we
+       shouldn't be doing expensive checks literally every single time"): fixes queue on the integrator, and whatever
+       the one check still fails goes back as one more batched round. Stop any per-fix rebuild already running.
+     - Helpers end with their report in a file (`<scratchpad>/<builder>/<helper>.md`) and its path, so the builder
+       reads it on its own armed wait; the director doesn't forward helper reports.
+     - Waiting with nothing for the director: end the turn with one line, no SendMessage (this overrides "Report every
+       step's end" while a delivery runs). Never echo the director's or the user's words back.
+     - Read logs by grepping the FAIL and summary lines, not whole files; don't re-read code a helper already summarized.
+     - Stop (TaskStop) your own helpers and runs once their result is no longer needed.
+     - Every message wakes the receiver's whole context, so send one message per event: put everything for one
+       agent into one SendMessage, and message a peer only when it changes that peer's work.
+     - Briefs are short and point at files instead of retyping them; a helper's report is ten lines at most.
+     - Helpers don't open generated pages (`*Plan*.luau`, `SeoulPlan*.luau`) or whole logs or test outputs: grep
+       for what they need.
+     - The candidate's owner merges the current train into its own branch and resolves the conflicts before sending
+       the sha, so the train owner only folds clean merges and nothing is resolved twice.
+     - Generated files are never resolved by hand in a merge: take either side and regenerate once at the end of the
+       integration.
+     - Mechanical runs (a regenerate, a clean fold, one suite with its results grepped) are the builder's own
+       background Bash job, or a Sonnet `general-purpose` helper, not an Opus implementer.
+     - A wait on a run ends on its DONE line or when the run's process is gone, whichever comes first (`kill -0
+       <pid>` in the `until` loop). A wait keyed only on DONE hangs when the run dies before writing it (b4's merge
+       helper, 2026-11-03: its tests had passed but the wait never woke).
+  8. **Start what's ready** (the user, 2026-11-03: "ensure work is started, rather than realizing too late"). At
+     each fold and each wait, list the steps left through the MOONLIGHT turn and start every one whose inputs are
+     final. A suite, gate or rave.sh whose input folders no pending sha touches (check with `git diff --name-only
+     <train>...<pending>`) runs now on the current train, and its result stands. The playtest checklist, the release
+     request, the expected diff and the turn's scripts are drafted while the last shas are in flight. A sha a peer
+     needs goes to that peer the moment it's pushed. A step report names what's waiting and on what, so the director
+     can see what's idle (DIRECTOR.md "The loop").
 - **Helpers are not pool runs** (the director, 2026-11-03): the user's "Expedite with as many subagents in builders as
   possible. Maintain the queue saturation constantly" fills helper slots with code in worktrees, docs, surveys,
   studio-readers and playtests, not with suite runs. Every step report opens with `helpers N/8; pool runs: <which>`,

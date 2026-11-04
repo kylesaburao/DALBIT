@@ -13,6 +13,9 @@ b6's durable state for the club-show area (`docs/builders/README.md`). Started 2
 
 ## Brief 41 answer 27 (item 20's ClubRig families, Haze and Blasts on; no Play run)
 
+**Live:** on main 1cc0c6ce (2026-11-03), in MOONLIGHT through Rojo. rave.sh 96/0 on 93ede79c; full suite and gate
+green (8 new files recorded at 0).
+
 Spec: `docs/prompts/41-show-control.md` answers 16, 19, 27 and item 20; `docs/reviews/41-show-control-review.md`
 findings 1 and 2.
 
@@ -31,7 +34,7 @@ venue's Room module (`EclipseRoom.fixtures`, through RaveRigVenue's handle); a v
 VIP writers. ClubRigInlay indexes tiles by position (`InlayTiles.index`, the Build's order), not child order.
 ClubBlastsWire starts from the existing session. `Families.Haze = true`, `Blasts = true`.
 
-Branches (worktrees `../k-bbq-roblox-<branch>`), all folded into **b6-20i** (the merge candidate): b6-20-kit (Kit),
+Branches (worktrees `../k-bbq-roblox-<branch>`), all folded into **b6-20i** (merged to main): b6-20-kit (Kit),
 b6-20-sw (RoomRoles, RoomStrobe, RoomWash), b6-20-led (RoomLed, RoomVip, EclipseRoom.fixtures), b6-20-wire (RoomBus and
 the session wiring), b6-20-fix (InlayTiles, the wire's start), b6-reach (below). Every touched suite passed on its
 branch. rave.sh hits run_suites' 1800 s suite limit on the loaded pool, so it runs pooled with no limit
@@ -45,11 +48,24 @@ entry edit (answer 143) with placeholders equal to today's; b1 sends the three r
 (RaveRig, RaveRigVenue, RaveRigCones, RaveRigSession), ECLIPSE unchanged. ClubRig's own limits stay rig attributes;
 the stadium rig has no ClubRig.
 
-## Brief 42 answer 143 (the stadium's show live at delivery)
+## Brief 42 answers 143-144 (the stadium's show live at delivery; "Build it, don't wait")
 
-On origin/seoul for b5's merge train, not main: b6-143 (SeoulManifest in the venues test, hanmadang's entry filled from
-ECLIPSE's values by reference, Beams placeholders) and b6-143-drop (a track with no detected drop takes its loudest
-section as the drop).
+All in b5's seoul train (seoul-train-below), proven offline only; the TestPlace5 combined playtest is its Play run:
+- b6-143-drop e7c6b4be: a track with no detected drop takes its loudest section as the drop (Show/DropFallback in
+  TrackData's add); only the 4 named stadium tracks change (2 of them drop from beat 0 for most of the song).
+- b6-144-render efb42f4e (contains b6-143, -run, -crowd, -base, -room): the runner builds over the venue's own Plan
+  (VenueRigs.plan); venue-neutral BASELINE (heads by manifest order, EclipseShow.floorZone, speedScale from the
+  manifest builder); RoomSettings + SeoulRoom (28 laser projectors, Production.LaserBeams from b1); VenueGeometry
+  (SeoulPlan's crowd shape to VenueRun's; Djs.Lane -3.75 = half the deck between stand ring 30.83 and stair heads
+  23.33, Step 17.02 = one counter's arc on the lane ring) with hanmadang's Names; the renderer for a rig with no ClubRig
+  (VenueRigSession, StadiumRig/Heads/Lasers, FixturePose).
+- b6-144-on 6dac2620 (BASELINE head levels, VenueHeadLevels) and 9304fe7a, THE SWITCH-ON as its own commit (hanmadang
+  Show/Rave = ECLIPSE's tables, Room = SeoulRoom, Crowd/Djs Runners on).
+- b6-seoul-main b031d2b2: main 1cc0c6ce merged into the train, club conflicts resolved (16 club suites green).
 
 ## Open items
-- ROADMAP 6f row: corrected only if the director asks.
+- Stadium: lasers aim across the built fan only (ray y unread, Beams.LaserRange unread on the VenueRigSession path);
+  no Event level (no client reader of its event flag); no published HanmadangLife cue maps (one warning per track on the
+  DJs' beat); HeadRest.Tilt rounds to -1.571 (b5's plan core normalise; 0.01 deg, left).
+- rave.sh takes about 35-56 min on the loaded pool (over run_suites' 1800 s cap); delivery mode 6: one run, on the
+  finished train or candidate.
