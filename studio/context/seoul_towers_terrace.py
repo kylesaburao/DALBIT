@@ -201,14 +201,18 @@ def hall_lights(lay, st, door):
     return pts + [st["head"]]
 
 
-def door_set(rows, door, kw):
-    """The door's jambs and head inside the facade's glass (its outer face on the glass line) and its leaves parked
-    beside the opening, set in as the lobby's street door's (seoul_towers_lobby_design_plan.leaf_set_in)."""
+def door_set(rows, tower, door, kw):
+    """The door's jambs and head inside the facade's glass (its outer face on the glass line, moved in by the facet's
+    lean over the door's height, TP.door_lean, so a facet leaning in keeps them behind the glass and the facade's
+    frame) and its leaves parked beside the opening, set in as the lobby's street door's
+    (seoul_towers_lobby_design_plan.leaf_set_in)."""
     at, t, n = door["at"], door["t"], door["n"]
     inward = (-n[0], -n[1])
     z0, half = door["z0"], door["width"] / 2
+    lean = TP.door_lean(tower, door, z0 + TP.DOOR_H + L.HEAD_H, half + FIN2_W + half)
 
     def at_depth(along, depth):
+        depth += lean
         return (at[0] + t[0] * along + inward[0] * depth, at[1] + t[1] * along + inward[1] * depth)
 
     d_jamb = GLASS_T + FIN2_D / 2
@@ -280,7 +284,7 @@ def build_terrace(ctx, rows, tower, ids, plan, lay, site, lobby, st):
     bays(rows, plan, TP.features(plan, door, keep, TP.glass_line(tower)), meta)
     hall(rows, plan, lay, site, st, door, tower, meta)
     well_guard(rows, st, meta(ROLE["well_guard"], M_GUARD))
-    door_set(rows, door, meta(ROLE["door"], M_DOOR))
+    door_set(rows, tower, door, meta(ROLE["door"], M_DOOR))
     stair = rows.model(M_STAIR, lobby, SR.STREAM_DEFAULT)
     placement = tower["key"] + PATH_SEP + M_STAIR
 

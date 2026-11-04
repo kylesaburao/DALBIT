@@ -100,8 +100,10 @@ def check_tables(ctx, towers, face, doors):
                         TF.W_Z1: doors[t["key"]][TF.D_Z1] + TF.HEAD_H}] for t in towers}
     check(face[ST.FACADE_WINDOWS] == want, f"FacadeWindows: each door's facet from z0 to the head's top: {want}")
     out = io.StringIO()
+    rows = ctx.rows()
+    own = ST.tower_records(ctx, rows, sources=DESIGN)   # the towers' models on this writer, for the face's models
     with contextlib.redirect_stdout(out):
-        bare = TF.add(ctx, ctx.rows(), towers)
+        bare = TF.add(ctx, rows, own)
     if TF.door_source()[0] is None:
         notes = out.getvalue().count("terrace door not available")
         check(bare == {ST.CLEAR_BANDS: face[ST.CLEAR_BANDS]} and notes == 1,

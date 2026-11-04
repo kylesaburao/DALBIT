@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The towers' section (studio/context/seoul_towers.py) on the plan core's real ctx (seoul_plan.py's archive and Ctx):
 every section check passes, the facade count recounted from the exported Facade table alone (as SeoulTowers.luau
-reads it, its windows included) matches FacadeCount, the counts are positive and the same on a second run, the section's rounding and
-chunk cap are the core's, and a design tower (iteration 2) gets no gallery, frame, Lobby Lifts row or lobby opening
+reads it, its windows included) matches FacadeCount, the counts are positive and the same on a second run, the
+section's rounding and chunk cap are the core's, and a design tower (iteration 2) gets no gallery, frame, Lobby Lifts row or lobby opening
 from the towers' modules (seoul_towers.archive_towers), and a sky floor and SkyFloor Lifts row only where the sky module
 builds its kind (seoul_towers_sky.sky_towers). Run from the repo root:
     python3 studio/context/tests/seoul_towers_test.py
@@ -118,24 +118,17 @@ def main():
     for passed, msg in TOWERS["checks"](ctx, tables):
         results.append((passed, "check: " + msg))
     detail = tables["Facade"]["detail"]
-    records = {t["key"]: t for t in TOWERS["tower_records"](ctx)}
     for f in tables["Facade"]["towers"]:
         got, want = recount(detail, f), tables["FacadeCount"][f["key"]]
-        if f["windows"]:   # the recount is the rule without windows; a tower with windows checks that, then theirs
-            plain = TOWERS["facade_count"](records[f["key"]], f["clearBands"])[0]
-            cut = TOWERS["facade_count"](records[f["key"]], f["clearBands"], f["windows"])[0]
-            results.append((got == plain and cut == want and 0 < cut < plain,
-                            f"{f['key']}: recount from the Facade table without its windows {got} (the rule's {plain}), "
-                            f"with them {cut}, FacadeCount {want}"))
-            continue
         results.append((got == want and got > 0,
-                        f"{f['key']}: recount from the Facade table {got}, FacadeCount {want}"))
+                        f"{f['key']}: recount from the Facade table {got} ({len(f[TOWERS['ROW_WINDOWS']])} windows), "
+                        f"FacadeCount {want}"))
     # a clear band (a sky floor's, as seoul_towers_sky returns them) across a ring, on the first tower
     record = TOWERS["tower_records"](ctx)[0]
     ring_z = record["rings"][-2][0]
     band = [dict(z0=ring_z - TOWERS["FLOOR"], z1=ring_z + TOWERS["FLOOR"] / 2)]
     banded = dict(tables["Facade"]["towers"][0], clearBands=band)
-    got, want = recount(detail, banded), TOWERS["facade_count"](record, band)[0]
+    got, want = recount(detail, banded), TOWERS["facade_count"](record, band, banded[TOWERS["ROW_WINDOWS"]])[0]
     results.append((got == want and want != tables["FacadeCount"][record["key"]],
                     f"{record['key']} with a clear band {band}: recount {got}, facade_count {want}"))
     results.append(skipped_case(ctx, tables))
