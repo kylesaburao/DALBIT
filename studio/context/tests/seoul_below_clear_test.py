@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Offline test for seoul_below_clear (s5's placement clearances): gap, axis_entry, towers_clear, on_plaza, clear and
-frame_rect on synthetic shapes and a minimal Layout stand-in.
+frame_rect, exit_band, exit_bands and exit_gap on synthetic shapes and a minimal Layout stand-in.
 
 Run from the repo root: python3 studio/context/tests/seoul_below_clear_test.py
 """
@@ -51,7 +51,23 @@ def main():
     r = C.frame_rect(g, 10, 20, -3, 5)      # s along +y, t to its left (-x)
     xs, ys = sorted(q[0] for q in r), sorted(q[1] for q in r)
     assert abs(xs[0] + 5) < TOL and abs(xs[-1] - 3) < TOL and abs(ys[0] - 10) < TOL and abs(ys[-1] - 20) < TOL
-    print("PASS seoul_below_clear: gap, axis_entry, towers_clear, on_plaza, clear, frame_rect")
+    # an exit band: from the route's first point out along it to the reach radius, 2 * half wide
+    route = dict(id="exit", a=(10.0, 0.0), b=(20.0, 0.0), half=3.0)
+    band = C.exit_band(route, 50.0)
+    xs, ys = sorted(q[0] for q in band), sorted(q[1] for q in band)
+    assert abs(xs[0] - 10) < TOL and abs(xs[-1] - 50) < TOL and abs(ys[0] + 3) < TOL and abs(ys[-1] - 3) < TOL, band
+    try:
+        C.exit_band(dict(route, a=(60.0, 0.0), b=(70.0, 0.0)), 50.0)
+        raise AssertionError("a route starting past the reach radius has no band")
+    except ValueError:
+        pass
+    L.O["exits"] = [route]
+    bands = C.exit_bands(L, 50.0)
+    assert abs(C.exit_gap(bands, square(30, 10, 2))[0] - 6.0) < TOL     # its edge y 9, the band's 3
+    assert C.exit_gap(bands, square(30, 0, 2)) == (0.0, "exit")
+    assert abs(C.exit_gap(bands, square(55, 0, 2))[0] - 4.0) < TOL      # past the band's end at x 50
+    assert C.exit_gap([], square(0, 0, 2)) == (math.inf, None)
+    print("PASS seoul_below_clear: gap, axis_entry, towers_clear, on_plaza, clear, frame_rect, exit_band, exit_gap")
 
 
 if __name__ == "__main__":
