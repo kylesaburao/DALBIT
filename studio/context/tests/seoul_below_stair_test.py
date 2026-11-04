@@ -9,7 +9,12 @@ every finish a basement Palette entry and every flag known, every part with a Me
 (kit.overlaps), each tread exactly a house riser above the last, DOOR_H clear over every tread and landing, every
 open edge over a drop guarded, the sloped guards inside their plumb-ended bands, the pit wall between its two
 inscribed 60-gons with its outer vertices on r + t/2, a threshold wedge at the opening onto a lower gallery, the
-hub's roof, ceiling and sump cover, nothing but the top treads over a well's head, and part counts per model; it prints the parts and lights per stair. Exits nonzero on a failure. Run from the repo root:
+hub's roof, ceiling and sump cover, nothing but the top treads over a well's head, and part counts per model; it
+prints the parts and lights per stair. A second build, a spiral with no well arriving through the deck (its head the
+deck's underside, its last step a single riser of no run onto the deck top and a landing there, as
+seoul_below_routes lays the stage spiral out), checks that no landing is built at the deck top, that nothing of it
+stands over the deck top and that the flight guards and cap rails clipped at its head stay at or under it. Exits
+nonzero on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_below_stair_test.py
 """
 import math
@@ -46,7 +51,7 @@ M = seoul_plan.M_PER_STUD  # metres a stud, for the archive's metre figures belo
 PIT_C = (100.0, 50.0)
 CORE_W, CORE_D, FLIGHT_W = 8.7, 9.0, 8.0     # the brief's shaft and 8-wide flights (answer 45 corrected)
 CORE_YAW = 15.0                               # turned, so frames are exercised
-Z_L1, Z_L2, DECK_UNDER = -20.0, -40.0, 2.2 / M
+Z_L1, Z_L2, DECK_UNDER, DECK_TOP = -20.0, -40.0, 2.2 / M, 2.5 / M
 
 
 def spiral():
@@ -451,6 +456,82 @@ check("the hub's sump has a grate cover flush with the floor", len(covers) == 1 
 check("the hub has a ceiling", any(fin(r) == kit.FIN["ceiling"] for r in hub_rows), "")
 check("no threshold at the hub's level opening", not any(r[0] == "wedge" and fin(r) == kit.FIN["floor"]
                                                          for r in hub_rows), "")
+
+# ---------------------------------------------------------------- a spiral through the deck (no well, a head)
+
+
+def deck_spiral():
+    """The stage spiral as the layout records it: no well, its head the deck's underside; flights of four risers round
+    the core from a whole number of risers under the deck top, the last arriving at a corner landing a riser under it,
+    then a single riser of no run onto the deck top and a landing at the next corner on the deck top itself."""
+    hw, hd = CORE_W / 2, CORE_D / 2
+    ow, od = hw + FLIGHT_W / 2, hd + FLIGHT_W / 2
+    f = kit.Frame(DECK_C[0], DECK_C[1], 0.0, CORE_YAW)
+    corners = [(-ow, -od), (ow, -od), (ow, od), (-ow, od)]
+    sides = [((-hw, -od), (hw, -od)), ((ow, -hd), (ow, hd)), ((hw, od), (-hw, od)), ((-ow, hd), (-ow, -hd))]
+    plan = [4, 4, 4, 4, 4, 4, 3]
+    z = DECK_TOP - (sum(plan) + 1) * R
+    flights, landings = [], []
+    for i, n in enumerate(plan):
+        c = corners[i % 4]
+        landings.append(dict(cx=f.pt(*c)[0], cy=f.pt(*c)[1], yaw=CORE_YAW, w=FLIGHT_W, d=FLIGHT_W, z=z))
+        a, b = sides[i % 4]
+        if n < 4:  # a shorter last flight: n - 1 treads of the house's tread from a
+            L = math.hypot(b[0] - a[0], b[1] - a[1])
+            t = (n - 1) * H["STAIR_TREAD"] / L
+            b = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+        flights.append(dict(a=list(f.pt(*a)), b=list(f.pt(*b)), width=FLIGHT_W, z0=z, z1=z + n * R, risers=n))
+        z += n * R
+    k = len(plan)
+    c = corners[k % 4]
+    landings.append(dict(cx=f.pt(*c)[0], cy=f.pt(*c)[1], yaw=CORE_YAW, w=FLIGHT_W, d=FLIGHT_W, z=z))
+    edge = list(f.pt(*sides[k % 4][0]))
+    flights.append(dict(a=edge, b=list(edge), width=FLIGHT_W, z0=z, z1=z + R, risers=1))
+    c = corners[(k + 1) % 4]
+    landings.append(dict(cx=f.pt(*c)[0], cy=f.pt(*c)[1], yaw=CORE_YAW, w=FLIGHT_W, d=FLIGHT_W, z=z + R))
+    core = dict(cx=DECK_C[0], cy=DECK_C[1], yaw=CORE_YAW, w=CORE_W, d=CORE_D)
+    return {"name": "DeckSpiral", "kind": "spiral", "flights": flights, "landings": landings, "core": core,
+            stair.KEY_HEAD: DECK_UNDER}
+
+
+DECK_C = (100.0, -300.0)   # far from the first build's stairs: its own writer
+DS = deck_spiral()
+check("the deck spiral's last flight arrives a riser under the deck top, at its head",
+      abs(DS["flights"][-2]["z1"] - DECK_UNDER) < TOL and abs(DS["flights"][-1]["z1"] - DECK_TOP) < TOL,
+      (DS["flights"][-2]["z1"], DS["flights"][-1]["z1"]))
+kept = stair._without_edge_steps(DS)
+check("the edge step and the landing at its top (the deck itself) dropped, the top landing kept",
+      len(kept["flights"]) == len(DS["flights"]) - 1 and len(kept["landings"]) == len(DS["landings"]) - 1
+      and not any(abs(ld["z"] - DECK_TOP) < TOL for ld in kept["landings"])
+      and any(abs(ld["z"] - DECK_UNDER) < TOL for ld in kept["landings"]),
+      ([round(ld["z"], 3) for ld in kept["landings"]]))
+w2 = sr.RowWriter()
+stair.build(None, dict(Stairs=[DS], Lifts=LIFTS), w2, K)
+rows2 = sr.reader(w2.tables()).decoded()[sr.KEY_PARTS]
+check("the deck spiral builds", len(rows2) > 0, len(rows2))
+ov2 = kit.overlaps(w2)
+check("no overlapping solid parts in the deck spiral", not ov2, ov2[:5])
+# A: no slab under the landing on the deck top (a landing slab's top at the deck top inside that landing's rect)
+top_ld = DS["landings"][-1]
+lf = kit.Frame(top_ld["cx"], top_ld["cy"], 0.0, top_ld["yaw"])
+slabs = []
+for i, r in enumerate(rows2):
+    u, v = stair._local(lf, r[P["cx"]], r[P["cy"]])
+    top = max(p[2] for p in sr.corners(r))
+    if fin(r) == kit.FIN["wall"] and abs(top - DECK_TOP) < TOL and abs(u) < FLIGHT_W / 2 and abs(v) < FLIGHT_W / 2:
+        slabs.append((i + 1, r[0], round(top, 3)))
+check("no landing built on the deck top (the deck is the upper floor)", not slabs, slabs[:5])
+# B: the head stands for a well's z1, so the upper floor's opening guards its own edges: nothing over the deck top
+# (the top flight ends a riser under it, so not even a tread)
+over = [(i + 1, r[0], fin(r), round(max(p[2] for p in sr.corners(r)), 2)) for i, r in enumerate(rows2)
+        if max(p[2] for p in sr.corners(r)) > DECK_TOP + TOL]
+check("nothing of the deck spiral over the deck top (guards, rails, plates)", not over, over[:6])
+# the flight guards clipped at the head: the sloped cap rail's plumb end (CAP_RAIL_H / cos tall) stays under it
+RD2 = sr.reader(w2.tables())
+clip = [(i + 1, r[0], round(max(p[2] for p in sr.corners(r)), 3)) for i, r in enumerate(rows2)
+        if RD2.meta(r[P["meta"]])["component"] in ("guard", "caprail")
+        and max(p[2] for p in sr.corners(r)) > DECK_UNDER + TOL]
+check("every clipped guard and cap rail at or under its head", not clip, clip[:6])
 
 ok = all(results)
 print("seoul_below_stair: %s (%d checks)" % ("PASS" if ok else "FAIL", len(results)))

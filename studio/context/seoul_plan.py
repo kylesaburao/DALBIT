@@ -35,6 +35,12 @@ section script exposes:
                                     when absent) or PART_GALLERY (a podium gallery: the site walks beside it), which
                                     matters only under a tower's name. Callable without section(), under
                                     plate_openings' rule (never ctx.district() or ctx.section())
+    luau_types(ctx) -> dict         optional, called after its section(): {key: Luau type text} for top-level keys of its
+                                    table that luau-lsp can't type from the literal alone (a list whose records hold
+                                    maps with different keys): its section module exports `type <key> = <text>` and
+                                    writes that table through a local annotated with it (typed_tables), so the literal
+                                    is checked against the type rather than unified element by element. A key must
+                                    name a non-paged entry of its table and be a plain Luau name, as must its local
 A section table may carry `Lowest` (LOWEST_KEY): its lowest built z, studs above the street; the core compares the
 lowest of them with context_plan's FALL_Z. Large tables are flat rows of numbers, a string column written as an index
 into a names list (SkyCeilingPlan's ROLES), so luau-lsp's type inference stays inside its complexity limit.
@@ -90,7 +96,8 @@ own.
 Outputs, never hand-edited: studio/context/SeoulPlan.luau (ServerStorage.DalbitContext.SeoulPlan: Root and one
 table per section), each non-empty section's own module beside it, SeoulPlan<Section>.luau (SeoulPlanSite,
 SeoulPlanStadium, SeoulPlanProduction, SeoulPlanTowers, SeoulPlanBelow), which SeoulPlan requires as
-`<Section> = require("./SeoulPlan<Section>")` (an empty section is an inline {}), and
+`<Section> = require("./SeoulPlan<Section>")` (an empty section is an inline {}; a table its script types through
+luau_types is written through a local of its exported type), and
 studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau (the clients' part: Root's x, y, z, mPerStud and
 version, and each section's client table). Every module stays under MODULE_CAP bytes: a section whose module would pass
 it moves its largest row lists (top-level lists of flat numeric rows: Parts first) to numbered page modules
@@ -175,6 +182,7 @@ ROOT_KEY = "Root"
 DISTRICT_PLAN = HERE / "district_plan.py"
 DISTRICT_FN = "district"               # seoul_site's district-facing function
 OPENINGS_FN = "plate_openings"         # a section's optional ground plate openings
+TYPES_FN = "luau_types"                # a section's optional typed tables (typed_tables)
 OPENINGS_KEY = "PlateOpenings"
 # The footprints protocol (the module docstring): a section's function, its entries' keys and parts, the tower names by
 # archive id (scene.json super_towers; s4's names), and where the towers' footprints come from.
@@ -259,6 +267,7 @@ class Ctx:
         self.M_PER_STUD = M_PER_STUD
         self.GROUND_Z = GROUND_Z
         self.tables = {}
+        self.luau_types = {}                  # section key -> its luau_types(ctx), for the writer
         self._district = None
         self._openings = None
         self._footprints = None
@@ -699,6 +708,8 @@ def run_sections(ctx, log):
         if not isinstance(tables, dict):
             raise TypeError(f"seoul_plan: {stem}.section returned {type(tables).__name__}, not a dict")
         ctx.tables[key] = tables
+        if TYPES_FN in mod:
+            ctx.luau_types[key] = section_types(stem, tables, mod[TYPES_FN](ctx))
         mods.append((key, stem, mod))
     for key, stem, mod in mods:
         tables = ctx.tables[key]
@@ -710,6 +721,21 @@ def run_sections(ctx, log):
                 raise TypeError(f"seoul_plan: {stem}.client returned {type(client).__name__}, not a dict")
             clients[key] = client
     return dict(ctx.tables), clients, results
+
+
+def section_types(stem, tables, types):
+    """A section's luau_types(ctx), checked: a dict of type text by a plain-name key its table holds."""
+    if not isinstance(types, dict):
+        raise TypeError(f"seoul_plan: {stem}.{TYPES_FN} returned {type(types).__name__}, not a dict")
+    for k, text in types.items():
+        if not (isinstance(k, str) and IDENT.fullmatch(k) and k not in RESERVED and k in tables):
+            raise ValueError(f"seoul_plan: {stem}.{TYPES_FN} types {k!r}, not a plain-name key of its table")
+        if typed_local(k) in RESERVED or typed_local(k) == JOIN_FN:
+            raise ValueError(f"seoul_plan: {stem}.{TYPES_FN}'s {k} would be written through {typed_local(k)!r}, "
+                             "a Luau keyword or its section module's join")
+        if not isinstance(text, str) or not text.strip():
+            raise TypeError(f"seoul_plan: {stem}.{TYPES_FN}'s {k} is not Luau type text")
+    return dict(types)
 
 
 # ---------------------------------------------------------------------------------------------------- the Luau writer
@@ -882,6 +908,23 @@ def module_text(header, data, path):
     return stylua(header + "return " + lua(data, 0) + "\n", path)
 
 
+def typed_local(key):
+    """The local a typed table is written through: its key with a lower-case first letter."""
+    return key[0].lower() + key[1:]
+
+
+def typed_tables(table, types):
+    """(prelude, table): for each key of types, `export type <key> = <text>` and `local <typed_local(key)>: <key> =` its
+    table, which the returned table names in its place (luau-lsp checks the literal against the type)."""
+    if not types:
+        return "", table
+    out, parts = dict(table), []
+    for k, text in types.items():
+        parts.append(f"export type {k} = {text}\n\nlocal {typed_local(k)}: {k} = {lua(table[k], 0)}\n\n")
+        out[k] = Expr(typed_local(k))
+    return "".join(parts), out
+
+
 def typed_module_text(header, data, path, type_name, local):
     """A module that exports type_name (data's full type) and returns data through a local typed with it."""
     body = (f"export type {type_name} = {luau_type(data)}\n\n"
@@ -977,9 +1020,13 @@ def page_ranges(pages):
     return out
 
 
-def paged_texts(key, table, out_dir, fill):
-    """{path: text}: the section module, which requires its pages and joins each moved list, then the pages."""
+def paged_texts(key, table, out_dir, fill, types=None):
+    """{path: text}: the section module, which requires its pages and joins each moved list (and writes its typed
+    tables, typed_tables), then the pages."""
     moved, pages = pack(table, MODULE_CAP * fill)
+    paged_typed = sorted(set(moved) & set(types or ()))
+    if paged_typed:
+        raise ValueError(f"seoul_plan: {key}'s typed tables {paged_typed} are paged row lists")
     name = section_module(key)
     out = {}
     for n, (page, ranges) in enumerate(zip(pages, page_ranges(pages)), 1):
@@ -998,21 +1045,25 @@ def paged_texts(key, table, out_dir, fill):
                + SECTION_PAGED.format(lists=", ".join(moved), first=page_module(key, 1),
                                       last=page_module(key, len(pages))))
     path = module_path(out_dir, name)
-    body = requires + "\n" + JOIN_SOURCE + "\nreturn " + lua(joined, 0) + "\n"
+    prelude, joined = typed_tables(joined, types)
+    body = requires + "\n" + JOIN_SOURCE + "\n" + prelude + "return " + lua(joined, 0) + "\n"
     return {path: stylua(generated_header(summary, name) + body, path), **out}
 
 
-def section_texts(key, table, out_dir):
+def section_texts(key, table, out_dir, types=None):
     """{path: text} for a non-empty section: its module alone when that fits MODULE_CAP, else the module and its pages,
-    repacked at a smaller fill while a page comes out above the cap (PACK_TRIES at most)."""
+    repacked at a smaller fill while a page comes out above the cap (PACK_TRIES at most). types: its luau_types, the
+    tables written through a typed local (typed_tables)."""
     name = section_module(key)
     path = module_path(out_dir, name)
-    whole = module_text(generated_header(SECTION_SUMMARY.format(key=key), name), table, path)
+    prelude, typed = typed_tables(table, types)
+    whole = stylua(generated_header(SECTION_SUMMARY.format(key=key), name) + prelude + "return " + lua(typed, 0) + "\n",
+                   path)
     if byte_size(whole) <= MODULE_CAP:
         return {path: whole}
     fill = PAGE_FILL
     for _ in range(PACK_TRIES):
-        texts = paged_texts(key, table, out_dir, fill)
+        texts = paged_texts(key, table, out_dir, fill, types)
         if all(byte_size(t) <= MODULE_CAP for t in texts.values()):
             break
         fill *= PAGE_FILL_STEP
@@ -1032,10 +1083,10 @@ def unused_texts(out_dir, written):
     return out
 
 
-def outputs(root, tables, clients, log=print, out_dir=HERE, show_out=SHOW_OUT):
+def outputs(root, tables, clients, log=print, out_dir=HERE, show_out=SHOW_OUT, types=None):
     """{path: text} for every generated module, sharing one version (a hash of the whole plan and show content):
-    SeoulPlan (Root, one require per non-empty section), each section's module and pages, any unused module, and
-    SeoulShowPlan. Logs each module's size, with a WARN above MODULE_CAP."""
+    SeoulPlan (Root, one require per non-empty section), each section's module and pages (types: each section's
+    luau_types by key), any unused module, and SeoulShowPlan. Logs each module's size, with a WARN above MODULE_CAP."""
     plan = normalise({ROOT_KEY: root, **{k: tables[k] for k, _ in SECTIONS}})
     show = normalise({ROOT_KEY: {k: root[k] for k in SHOW_ROOT_FIELDS if k in root},
                       **{k: clients[k] for k, _ in SECTIONS if k in clients}})
@@ -1046,7 +1097,7 @@ def outputs(root, tables, clients, log=print, out_dir=HERE, show_out=SHOW_OUT):
     for key, _ in SECTIONS:
         if plan[key]:
             top[key] = require_expr(section_module(key))
-            sections.update(section_texts(key, plan[key], out_dir))
+            sections.update(section_texts(key, plan[key], out_dir, (types or {}).get(key)))
         else:
             top[key] = {}
     plan_out = module_path(out_dir, PLAN_MODULE)
@@ -1091,7 +1142,7 @@ def generate(log=print):
         ok &= passed
         log(f"{'PASS' if passed else 'FAIL'} {key}: {msg}")
     log(f"client tables: {len(clients)} sections")
-    return ok, outputs(root_table(ctx, development_points(ctx)), tables, clients, log)
+    return ok, outputs(root_table(ctx, development_points(ctx)), tables, clients, log, types=ctx.luau_types)
 
 
 def main(argv):

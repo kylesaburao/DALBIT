@@ -4,8 +4,8 @@ record, the shaft and, at each stop, the landing Moonlight's lift runtime (studi
 the bank record b3 reads (LiftFields). Pure Python 3, stdlib only; build emits rows into the section's writer.
 
 What it builds (per Lift record `{id, shaft {cx, cy, yaw, w, d}, car {w, d, h}, door_yaw, stops: [{key, ko, en,
-label, z, lobby: Room or None, head: bool}], top_z (optional)}`; top_z, when given, is the shaft's top: its roof (or
-its head's) rises there, over the car's roof and gap; the void and the stops are unchanged):
+label, z, lobby: Room or None, head: bool, flush: bool (optional)}], top_z (optional)}`; top_z, when given, is the
+shaft's top: its roof (or its head's) rises there, over the car's roof and gap; the void and the stops are unchanged):
 - The shaft (model `<id>_Shaft`): concrete walls WALL_T thick (the kit's back-of-house wall) inside the record's w by
   d (its outer envelope), round a clear void from the pit (the car's floor slab and running gap under the lowest stop)
   to the car's roof and gap over the top stop, a pit slab and a roof slab over the void. One door face: the wall whose
@@ -16,13 +16,16 @@ its head's) rises there, over the car's roof and gap; the void and the stops are
   lift door in it: two LiftDoor leaves (DOOR_LEAF_T, unlocked, unflagged: the runtime switches their collision), the
   first stopped SEAM_W short of the middle with the LiftSeam strip in the gap (decor, the seam's d back from both
   faces), a stainless sill on the slab, the wall's lintel over LIFT_DOOR_H (Moonlight's infill over a lift door), the
-  graphite architrave (LIFT_FRAME_W wide, LIFT_FRAME_D proud, decor), the call panel's and floor display's spots
-  (attachments, NAMES), a bilingual stop plate opposite the call panel, and the lobby (kit.room_shell) when the stop
-  has one. A lobby omits its side facing the shaft (the landing wall is that side) and stands with that side's clear
-  face on the shaft's door face, its floor at the stop's z.
+  graphite architrave (LIFT_FRAME_W wide, LIFT_FRAME_D proud, decor; on a flush stop it lines a reveal cut round the
+  door in the landing wall, the wall's depth, its face on the door face, so nothing stands out of it), the call
+  panel's and floor display's spots (attachments, NAMES), a bilingual stop plate opposite the call panel, and the
+  lobby (kit.room_shell) when the stop has one. A lobby omits its side facing the shaft (the landing wall is that side)
+  and stands with that side's clear face on the shaft's door face, its floor at the stop's z.
 - The stage lift's deck stop (head True, the top stop, no lobby): its landing wall is a short stainless wall DOOR_H
   high on the deck carrying the leaves, and over the deck the shaft is the glass head s2 asked for (model `<id>_Head`:
-  stainless corner posts, glass on the closed sides and over the door wall, a ring beam and a roof).
+  stainless corner posts, glass on the closed sides and over the door wall, a ring beam and a roof). It is a flush
+  stop: the door face is the edge of s2's deck opening, so only the stop plate (SIGN_T) stands out of it, inside the
+  trim round that opening.
 
 Conventions
 - door_yaw: the plan direction out of the car through its door into the landing. The working frame of a lift is the
@@ -35,6 +38,7 @@ Conventions
 API
     build(ctx, layout, w, kit) -> None      every record in layout["Lifts"]
     lift_fields(layout, kit) -> [Tower]     LiftFields: b3's Kit.Lifts.Towers records (LiftTowers' Tower type), pure
+    LIFT_FIELDS_TYPE                        their Luau type text (seoul_below's luau_types)
     check(record, values) -> dict           a record's geometry; raises ValueError naming the lift and the reason
     lift_values(house) -> mapping           the values the lifts use (the kit's house() and the lift's own)
     NAMES                                   every name the lift runtime finds, read from its own tables
@@ -62,6 +66,7 @@ SEOUL_NAMES_LUAU = os.path.join(HERE, "SeoulNames.luau")
 
 MODULE = "seoul_below_lifts"
 LAYOUT_KEY = "Lifts"     # the layout's table of Lift records (the contract's step A tables)
+FLUSH = "flush"          # a stop's flag: its door's architrave sits in the landing wall (the module docstring)
 FULL_TURN = 360.0
 QUARTER_TURN = 90.0
 HALF_TURN = 180.0
@@ -216,7 +221,8 @@ def _band(rec, stop, U, V, val):
     if -dh - fw - span[0] < val["SIGN_W"] - TOL:
         _fail(rec, "stop %s: no wall beside the door for the stop plate" % stop["key"])
     return {"stop": stop, "b0": z - ft, "b1": b1, "v0": span[0], "v1": span[1], "reach": reach, "call_v": call_v,
-            "plate_v": (span[0] - dh - fw) / 2, "head": stop.get("head", False) is True}
+            "plate_v": (span[0] - dh - fw) / 2, "head": stop.get("head", False) is True,
+            "flush": stop.get(FLUSH, False) is True}
 
 
 def _check_stops(rec):
@@ -376,17 +382,19 @@ def _door(w, kit, f, g, b, val, ids, model, place):
     seam = f.box(w, u, -seam_w / 2, z, val["LEAF_T"] - 2 * val["SEAM_D"], seam_w, val["LIFT_DOOR_H"],
                  finish=SEAM_FINISH, model=model, flags=FLAG_DECOR, meta=ids("door_seam", place))
     w.name(seam, NAMES["seam"])
-    fw, fd, hz = val["FRAME_W"], val["FRAME_D"], z + val["LIFT_DOOR_H"]
+    fw, hz = val["FRAME_W"], z + val["LIFT_DOOR_H"]
+    # the architrave FRAME_D proud of the face, or on a flush stop the wall's depth in its reveal (_landing's cut)
+    fd = T if b["flush"] else val["FRAME_D"]
+    fu = face - fd / 2 if b["flush"] else face + fd / 2
     fm = ids("door_frame", place)
     for side in (1, -1):
-        f.box(w, face + fd / 2, side * (dh + fw / 2), z, fd, fw, val["LIFT_DOOR_H"], finish=LEAF_FINISH,
-              model=model, flags=FLAG_DECOR, meta=fm)
-    head = f.box(w, face + fd / 2, 0, hz, fd, 2 * (dh + fw), fw, finish=LEAF_FINISH, model=model, flags=FLAG_DECOR,
-                 meta=fm)
+        f.box(w, fu, side * (dh + fw / 2), z, fd, fw, val["LIFT_DOOR_H"], finish=LEAF_FINISH, model=model,
+              flags=FLAG_DECOR, meta=fm)
+    head = f.box(w, fu, 0, hz, fd, 2 * (dh + fw), fw, finish=LEAF_FINISH, model=model, flags=FLAG_DECOR, meta=fm)
     # the spots on the wall's face (part-local: x along u, y up, z along -v): the display's foot over the architrave
     # (Kit.Lifts.Display.gap goes over it), the call panel's centre beside the door at CallPanel.z
-    w.attach(head, NAMES["display_spot"], -fd / 2, fw / 2, 0)
-    w.attach(head, NAMES["call_spot"], -fd / 2, z + val["CALL_Z"] - hz - fw / 2, -b["call_v"])
+    w.attach(head, NAMES["display_spot"], face - fu, fw / 2, 0)
+    w.attach(head, NAMES["call_spot"], face - fu, z + val["CALL_Z"] - hz - fw / 2, -b["call_v"])
 
 
 def _landing(w, kit, f, rec, g, b, val, ids, model):
@@ -408,6 +416,9 @@ def _landing(w, kit, f, rec, g, b, val, ids, model):
     u, ft = g["U"] / 2 - g["T"] / 2, val["FINISH_T"]
     # the door, centred, from the slab to its head; then a cut for each lobby piece in the wall's span and height
     openings = [(-b["v0"], 2 * g["dh"], ft + val["LIFT_DOOR_H"])]
+    if b["flush"]:   # the architrave's reveal: the frame's width round the door, over the floor's finish (_door)
+        fw = val["FRAME_W"]
+        openings.append((-b["v0"], 2 * (g["dh"] + fw), ft + val["LIFT_DOOR_H"] + fw, ft))
     for v0, v1, z0, z1 in taken:
         v0, v1, z0, z1 = max(v0, b["v0"]), min(v1, b["v1"]), max(z0, b["b0"]), min(z1, b["b1"])
         if v1 - v0 > TOL and z1 - z0 > TOL:
@@ -478,6 +489,42 @@ def _counters(stops):
     out.update({s["key"]: i + 1 for i, s in enumerate(above)})
     out.update({s["key"]: 0 for s in stops if abs(s["z"]) <= TOL})
     return out
+
+
+# LiftFields' Luau type (the Below module exports it and writes the records through a local of it, seoul_plan's
+# luau_types): lift_fields' records exactly, LiftTowers' Tower as these records fill it (floors a map by landing name,
+# teleport only on the TELEPORT_KEYS stops, carH and panel always given, no directory).
+LIFT_FIELDS_TYPE = """{ {
+	id: string,
+	group: string,
+	cars: { names: { string }, numbers: { string } },
+	home: string,
+	tickets: boolean,
+	floors: { [string]: {
+		z: number,
+		lobby: string,
+		ko: string,
+		en: string,
+		label: string,
+		n: number,
+		framed: boolean,
+		teleport: { number }?,
+	} },
+	doors: {
+		axis: string,
+		face: number,
+		inward: number,
+		wall: number,
+		a0: number,
+		pitch: number,
+		size: number,
+		depth: number,
+		door: number,
+		height: number,
+		carH: number,
+		panel: number,
+	},
+} }"""
 
 
 def lift_fields(layout, kit):

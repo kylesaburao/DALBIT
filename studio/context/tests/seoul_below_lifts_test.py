@@ -6,9 +6,11 @@ service lifts, one facing plan -x) through the real RowWriter and seoul_below_ki
 - each landing has two LiftDoor leaves, unflagged (never structural, never decor), and one decor LiftSeam strip;
 - the shaft's void clear of every solid part from the pit to the roof, and no two solid parts overlapping;
 - every part inside its lift's envelope (the shaft, its landing apron and its lobbies), every model under the cap;
+- a flush stop's architrave in its landing wall, no deeper than the door face; any other stop's FRAME_D proud of it;
 - LiftFields against b3's LiftTowers rules (plan-x walls, a door narrower than its shaft, a deep enough shaft, doors
   under the cab's ceiling, a call panel clear of the door, unique labels and counters, the home a floor), its lobby
-  paths naming the built models, its wall face where the leaves stand;
+  paths naming the built models, its wall face where the leaves stand, and its Luau type (LIFT_FIELDS_TYPE) naming
+  exactly the fields it writes;
 - bad records refused (a door off plan x, a lobby that keeps the shaft's side);
 and prints the parts (and lights) per lift and the LiftFields.
 Run from the repo root: python3 studio/context/tests/seoul_below_lifts_test.py
@@ -63,8 +65,8 @@ def room(name, cx, cy, yaw, w, d, z, h, omit, doors=()):
                 doors=list(doors))
 
 
-def stop(key, ko, en, label, z, lobby=None, head=False):
-    return dict(key=key, ko=ko, en=en, label=label, z=z, lobby=lobby, head=head)
+def stop(key, ko, en, label, z, lobby=None, head=False, flush=False):
+    return dict(key=key, ko=ko, en=en, label=label, z=z, lobby=lobby, head=head, **{lifts.FLUSH: flush})
 
 
 SHAFT = 14   # why: a synthetic shaft's outer size, room for a car, the leaves' parking and the plate beside the door
@@ -79,7 +81,7 @@ def records():
         dict(id="StageLift", shaft=dict(cx=1700.0, cy=-200.0, yaw=0.0, w=SHAFT, d=SHAFT),
              car=dict(w=8, d=7, h=12), door_yaw=180.0,
              stops=[stop("PIT", "무대 아래", "STAGE PIT", "B1", L1),
-                    stop("DECK", "무대", "STAGE", "S", DECK, head=True)]),
+                    stop("DECK", "무대", "STAGE", "S", DECK, head=True, flush=True)]),
         dict(id="GoodsLift", shaft=dict(cx=gx, cy=gy, yaw=90.0, w=16.0, d=goods_u),
              car=dict(w=10, d=10, h=12), door_yaw=0.0,
              stops=[
@@ -187,6 +189,20 @@ def check_fields(w, fields, built_paths, leaf_rows):
                    % t["id"])
 
 
+TYPE_FIELD = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)\s*:")   # a field name in Luau type text
+
+
+def check_type(fields):
+    """LIFT_FIELDS_TYPE names every field lift_fields writes, at each depth, and no other."""
+    written = set()
+    for t in fields:
+        written |= set(t) | set(t["cars"]) | set(t["doors"])
+        for f in t["floors"].values():
+            written |= set(f)
+    typed = set(TYPE_FIELD.findall(lifts.LIFT_FIELDS_TYPE))
+    expect(typed == written, "LIFT_FIELDS_TYPE's fields %s are not lift_fields' %s" % (sorted(typed), sorted(written)))
+
+
 def refused(rec):
     try:
         lifts.check(rec, VAL)
@@ -243,6 +259,12 @@ def main():
             expect(all("d" in w.part(i)[12] for i in seams), "%s %s: a seam isn't decor" % (rec["id"],
                                                                                           b["stop"]["key"]))
             leaf_rows[rec["id"]] += [w.part(i) for i in leaves]
+            # the architrave (the decor parts in the leaves' finish): in the wall on a flush stop, else FRAME_D proud
+            frame = [frame_box(rec, g, w.part(i))[0][1] for i in parts
+                     if w.part(i)[10] == lifts.LEAF_FINISH and "d" in w.part(i)[12]]
+            reach = g["U"] / 2 + (0.0 if b["flush"] else VAL["FRAME_D"])
+            expect(len(frame) > 0 and all(abs(u - reach) < TOL for u in frame), "%s %s: the architrave reaches %s, not "
+                   "%s" % (rec["id"], b["stop"]["key"], sorted(set(round(u, 3) for u in frame)), round(reach, 3)))
             spots = {a[1] for a in w.atts if w.part(a[0])[13] == m}
             expect(spots == {lifts.NAMES["call_spot"], lifts.NAMES["display_spot"]}, "%s %s: spots %s" % (
                 rec["id"], b["stop"]["key"], spots))
@@ -251,6 +273,7 @@ def main():
     for i, j, d in kit.overlaps(w):
         FAILS.append("solid parts %d (%s) and %d (%s) overlap by %.3f" % (i, w.part(i)[0], j, w.part(j)[0], d))
     check_fields(w, fields, set(path_of.values()), leaf_rows)
+    check_type(fields)
     # b3: the group is its own field; floor keys are <id>_<one-word key>; a floor's z is its stop's finished floor
     stop_z = {lifts._landing_name(rec, st): st["z"] for rec in layout[lifts.LAYOUT_KEY] for st in rec["stops"]}
     for t in fields:

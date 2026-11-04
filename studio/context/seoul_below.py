@@ -7,12 +7,14 @@ s1's seoul_plan.py loads this file with runpy and calls:
     plate_openings(ctx) -> list     the district plate's openings for this section (reads no section table)
     stadium_heads(ctx) -> dict      s2's slab cuts over my stairs and the stage lift (reads no section table)
     layout(ctx) -> Layout           the layout in the local frame (seoul_below_layout's; the render and the tests)
+    luau_types(ctx) -> dict         LiftFields' Luau type (seoul_below_lifts.LIFT_FIELDS_TYPE), which the module exports
 
 The section is split over siblings, each loaded by import with this folder on sys.path:
     seoul_below_base     house values, choices, constants, geometry, the adapter to the other sections, the Layout
     seoul_below_routes   the circulation steps: the pit and its spiral, galleries, risers, rooms, stairs
     seoul_below_layout   the service steps, layout(ctx), the Exporter and the plan records, spaces(L)
     seoul_below_checks   the layout's checks and the walk check
+    seoul_below_export   the written (uniform) shape of the records and its inverse
 
 Frames. The work is done in a local frame of studs on the archive's axes: (u, v) = archive (x, y) / M_PER_STUD, z
 studs above the street, angles in archive degrees CCW from +u. Exports go through ctx: ctx.xy(u * M, v * M) for a
@@ -30,7 +32,8 @@ Exports: Levels, Pit, Hub, Rooms, Corridors, Galleries, Stairs, Lifts, Risers, D
 RaftSlots, PlateOpenings, StaffSpots, Lowest, PartEstimate, Choices. RaftSlots (answer 100, s4's to cut): per tower
 gallery {tower (its English name), poly (the slot's plan rect, counter-clockwise), z0 (my L1 slab's underside), z1 (the
 lobby floor)}; seoul_below_slots places them. Records as the contract's Room, Corridor, Stair, Lift, Pit,
-Riser and Dock; Hub is a Pit-shaped record (the round L2 hall under the pit). Room door `s` runs along the wall in the
+Riser and Dock, written in seoul_below_export's uniform shape (every record of a list with the same keys and types);
+Hub is a Pit-shaped record (the round L2 hall under the pit). Room door `s` runs along the wall in the
 room's +u (sides v-, v+) or +v (sides u-, u+) direction from the wall's middle. Walls and slabs are built from the
 Room and Corridor records (the kit's room_shell and the corridor module); Structure holds what isn't: the perimeter
 footing's segments and lintels, hall columns, the ramp's retaining walls and the sumps.
@@ -42,11 +45,14 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
-    CHOICES, DOOR_H, S1_PLATE_CUT, grow, heading, rect_poly,
+    CHOICES, DOOR_H, S1_PLATE_CUT, grow, heading, rect_poly, DOCK_PASSAGE, RAMP_HEAD, RAMP_HEAD_KEY,
 )
+from seoul_below_yard import HEAD_DOOR  # noqa: E402
 from seoul_below_routes import (  # noqa: E402
     straight_head,
 )
+import seoul_below_export as export  # noqa: E402
+import seoul_below_lifts  # noqa: E402 (LIFT_FIELDS_TYPE; its imports load nothing of district_plan.py)
 import seoul_rows  # noqa: E402
 from seoul_below_checks import layout_checks  # noqa: E402
 from seoul_below_layout import (  # noqa: E402
@@ -55,6 +61,7 @@ from seoul_below_layout import (  # noqa: E402
 )
 
 OWNER_S4 = "s4"    # a head in a tower lobby's floor (over its raft slot): s4's, no plate opening
+OPENING_KEYS = ("x0", "y0", "x1", "y1", "name")   # a plate opening's fields in the Below table (the Luau's rows)
 
 
 def _fitout():
@@ -65,6 +72,12 @@ def _fitout():
 
 
 LIFT_FIELDS = "LiftFields"     # the Below table's key for b3's lift records (seoul_below_lifts.lift_fields)
+
+
+def luau_types(ctx):
+    """{LiftFields: its Luau type}: the lift records' floors are maps keyed by landing name, which luau-lsp can't unify
+    across the list's records from the literal alone (seoul_plan's typed tables)."""
+    return {LIFT_FIELDS: seoul_below_lifts.LIFT_FIELDS_TYPE}
 
 
 def rect_union_outline(rects):
@@ -161,7 +174,8 @@ def stadium_heads(ctx):
 def plate_openings(ctx):
     """Everything of mine piercing the district plate outside s1's cut under the stadium: each head (with my walls
     round it) that isn't wholly inside S1_PLATE_CUT and isn't one s4 takes in its tower lobby's floor, as a plan
-    rect {x0, y0, x1, y1, name}. Reads no section table, so district_plan.py can call it before the sections run."""
+    rect {x0, y0, x1, y1, name}; a head with a door (the yard stair's) adds door, and the truck ramp's adds head {x,
+    y}. Reads no section table, so district_plan.py can call it before the sections run."""
     L = layout(ctx)
     E = Exporter(ctx)
     x0, y0, x1, y1 = S1_PLATE_CUT
@@ -171,14 +185,20 @@ def plate_openings(ctx):
             continue
         r = E.aabb(h["poly"] if h.get("walls_in") else grow(h["poly"], L.RWT), h["name"])
         if not (r["x0"] >= x0 and r["x1"] <= x1 and r["y0"] >= y0 and r["y1"] <= y1):
+            if h.get(HEAD_DOOR) is not None:
+                r[HEAD_DOOR] = h[HEAD_DOOR]
+            if h["name"] == RAMP_HEAD and L.dock is not None:
+                x, y = E.p(L.dock["ramp"]["a"])
+                r[RAMP_HEAD_KEY] = dict(x=x, y=y)
             out.append(r)
     return out
 
 
 def section(ctx):
     """The Below table (module docstring): the layout's records, then every fit-out module's rows on them (the row keys
-    of docs/detail-notes/seoul/rows.md beside the records), LiftFields and StaffSpots. The fit-out's Parts spans are
-    cached on ctx for checks()."""
+    of docs/detail-notes/seoul/rows.md beside the records), LiftFields and StaffSpots, written in seoul_below_export's
+    uniform shape (checks() reads it back with export.records). The fit-out's Parts spans are cached on ctx for
+    checks()."""
     table = layout_table(ctx)
     fitout = _fitout()
     fit = fitout.build(ctx, table)
@@ -189,7 +209,10 @@ def section(ctx):
     table[LIFT_FIELDS] = fitout.lift_fields(table)
     table.update(rows)
     ctx._below_fit = (id(ctx.tables.get("Production")), fit.spans)
-    return table
+    out = export.uniform(table)
+    if export.records(out) != table:
+        raise ValueError("seoul_below: the written table does not read back to the layout's records")
+    return out
 
 
 def fit_spans(ctx, table):
@@ -208,6 +231,7 @@ def layout_table(ctx):
     rooms = {r["name"]: room_record(E, L, r) for r in L.rooms}
     vest = {rz["vestibule"]["name"] for rz in L.risers}
     hall = L.dock["hall"]["name"] if L.dock is not None else None
+    passage = L.dock[DOCK_PASSAGE]["name"] if L.dock is not None and DOCK_PASSAGE in L.dock else None
     sh = stadium_heads(ctx)
     heads = [dict(name=h["name"], owner="s2", points=h["poly"], z=L.O["concourse_top"])
              for h in sh["concourse"] + [sh["arrival"]]]
@@ -216,13 +240,13 @@ def layout_table(ctx):
     for h in L.heads:
         if h["owner"] != "s2":
             heads.append(dict(name=h["name"], owner=h["owner"], points=E.poly(h["poly"]), z=h["z"]))
-    plate = plate_openings(ctx)
+    plate = [{k: o[k] for k in OPENING_KEYS} for o in plate_openings(ctx)]   # one record shape in the Luau
     f = L.O["perim"]
     table = dict(
         Choices=dict(CHOICES),
         Levels={k: v for k, v in L.H.items()},
         Pit=ring_record(E, L.pit), Hub=ring_record(E, L.hub),
-        Rooms=[rooms[r["name"]] for r in L.rooms if r["name"] not in vest and r["name"] != hall],
+        Rooms=[rooms[r["name"]] for r in L.rooms if r["name"] not in vest and r["name"] not in (hall, passage)],
         Corridors=[corridor_record(E, L, c) for c in L.corridors],
         Galleries=[dict(key=k, name=g["name"], axis=E.y(g["axis"]), level2=L.l2[k]["name"] if k in L.l2 else "",
                         tower=g.get("tower", "")) for k, g in L.gallery.items()],
@@ -264,6 +288,8 @@ def layout_table(ctx):
                              ramp=dict(a=E.p(d["ramp"]["a"]), b=E.p(d["ramp"]["b"]), width=d["ramp"]["width"],
                                        z_top=d["ramp"]["z_top"], z_bottom=d["ramp"]["z_bottom"],
                                        drain_w=d["ramp"]["drain_w"]))
+        if passage is not None:
+            table["Dock"][DOCK_PASSAGE] = rooms[passage]
     for b in table.get("Dock", {}).get("bays", []):
         b.pop("w", None)
         b.pop("d", None)
@@ -271,8 +297,9 @@ def layout_table(ctx):
 
 
 def checks(ctx, tables):
-    """Every check as (passed, message): the layout's, then the whole section's on the fit-out's rows."""
-    T = tables if "Rooms" in tables else tables.get("Below", tables)
+    """Every check as (passed, message): the layout's, then the whole section's on the fit-out's rows, on the records
+    read back from the written table (seoul_below_export.records)."""
+    T = export.records(tables if "Rooms" in tables else tables.get("Below", tables))
     out = layout_checks(ctx, T)
     if seoul_rows.KEY_PARTS in T:
         fitout = _fitout()

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The plant rooms' room planner (brief 42 answer 43; seoul_below_plant.py is the module's facade): the names, the
 clearances and the shared detail sizes, and the door frame every piece is placed in. Python 3, stdlib only; not run by
-Rojo (.py). It imports no other plant module; seoul_below_plant_equipment and seoul_below_plant import it.
+Rojo (.py). It imports no other plant module (the door signs' words are seoul_below_signs'); seoul_below_plant_equipment
+and seoul_below_plant import it.
 
 API
     KINDS, KIND_LEVEL, LAYOUT_ROOMS, LEVEL, L1, ROLE_PREFIX, FIT_SUFFIX, DOOR_ROT, DECOR; the clearances (AISLE,
@@ -23,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from seoul_rows import FLAG_DECOR, FLAG_NO_SHADOW  # noqa: E402
+from seoul_below_signs import room_sign  # noqa: E402 (the door signs' words)
 
 # ---------------------------------------------------------------------------------------------------- names
 LAYOUT_ROOMS = "Rooms"  # the layout's list of Room records (the contract's step A key)
@@ -33,17 +35,12 @@ DECOR = FLAG_DECOR + FLAG_NO_SHADOW  # why= small surface details: no collision,
 
 DOOR_ROT = {"u-": 0.0, "u+": 180.0, "v-": 90.0, "v+": -90.0}  # why= the turn from the room frame so a runs in from it
 
-KINDS = {  # why= answer 43's rooms and the brief's bilingual door signs (Korean over English)
-    "hv_switch": ("고압", "HV SWITCH"),
-    "transformer": ("변압기", "TRANSFORMER"),
-    "generator": ("발전기", "GENERATOR"),
-    "chiller": ("냉동기", "CHILLER"),
-    "pump": ("펌프실", "PUMP ROOM"),
-    "water_tanks": ("물탱크", "WATER TANKS"),
-    "data": ("데이터실", "DATA ROOM"),
-    "substation": ("변전실", "SUBSTATION"),
-    "comms": ("통신실", "COMMS ROOM"),
-}
+# answer 43's rooms and their bilingual door signs (Korean over English): a kind seoul_below_signs' ROOM_SIGNS names reads
+# its words there (one name per room, answer 135); the chiller plant's are its own
+KINDS = {kind: room_sign(kind, own) for kind, own in (
+    ("hv_switch", None), ("transformer", None), ("generator", None), ("chiller", ("냉동기", "CHILLER")),
+    ("pump", None), ("water_tanks", None), ("data", None), ("substation", None), ("comms", None))}
+assert all(v is not None for v in KINDS.values()), "seoul_below_plant_layout: every plant kind has its door sign"
 L1 = "L1"  # why= the service level: the substation's and the comms room's (step A's gallery C rooms)
 KIND_LEVEL = {  # why= each kind's level: the plant rooms on LEVEL, the L1 electrical and comms rooms on L1
     kind: (L1 if kind in ("substation", "comms") else LEVEL) for kind in KINDS
@@ -297,4 +294,5 @@ def door_centre(room, door):
 
 
 def no_room(fit, what):
-    print("seoul_below_plant: %s: no room for %s; left out" % (fit.room["name"], what))
+    """A piece a room has no room for: on stderr as "seoul_below_plant: WARN ...", never silently dropped."""
+    print("seoul_below_plant: WARN %s: no room for %s; left out" % (fit.room["name"], what), file=sys.stderr)

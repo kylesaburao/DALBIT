@@ -18,6 +18,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "gates"))
 from kit_source import kit_text  # noqa: E402
+from seoul_below_signs import ROOM_SIGNS  # noqa: E402 (the door plates' words)
 
 CP = runpy.run_path(str(HERE / "context_plan.py"), run_name="notmain")
 M_PER_STUD = CP["M_PER_STUD"]
@@ -87,6 +88,8 @@ LIFTS = runpy.run_path(str(HERE / "seoul_below_lifts.py"), run_name="notmain")
 KIT = runpy.run_path(str(HERE / "seoul_below_kit.py"), run_name="notmain")
 HOUSE = KIT["house"]()
 DOOR_LIFT = KIT["DOOR_LIFT"]                 # a Room door's kind: a lift's landing in its wall (the kit's)
+DOOR_OPENING = KIT["DOOR_OPENING"]           # a Room door's kind: a plain opening to its ceiling (the kit's)
+DOCK_PASSAGE = KIT["DOCK_PASSAGE"]           # the Dock record's passage Room key (the kit's)
 WALL_T = HOUSE["WALL_T"]                     # a back-of-house wall (the house's partition)
 SLAB_T = HOUSE["SLAB_T"]                     # a room's floor and roof slab (the house's landing slab)
 LIFT_VALUES = LIFTS["lift_values"](HOUSE)    # the lifts module's car walls and running gaps
@@ -104,7 +107,10 @@ COL = 2                # why: a 60 cm square concrete column of a hall's grid
 DOCK_H = 4             # why: 1.2 m, a truck bed above the apron (the raised dock's height)
 DOCK_D = 44            # why: 13 m of dock behind the bays: pallets, a forklift turn and the goods lift clear of them
 BAY_W = 12             # why: a 3.6 m truck bay
-BAYS = 3
+BAYS = 2               # why: answer 133, two truck bays, so the hall's ends take the steps and the trolley ramp
+DOCK_END = 11          # why: past the outer bay to the hall's clear end: the bay door's post and bollard (0.8 past
+                       # the bay), the steps' 8 and a stud to the end wall, held FIT_OFF off it (whole studs)
+DOCK_LEN = BAYS * BAY_W + 2 * DOCK_END   # the dock hall's clear length along its gallery (answer 133: about 46)
 APRON = 46             # why: 14 m of apron, a 10 m rigid truck plus its swing to back onto a bay
 RAMP_W = 24            # why: two 3.6 m lanes and kerbs (the brief's 24)
 RAMP_SLOPE = 1 / 8     # why: the brief's steepest truck ramp
@@ -112,6 +118,8 @@ RAMP_DRAIN_W = 3       # why: a 0.9 m grated drain across the ramp's level foot,
 TRUCK_CLEAR = 14       # why: 4.2 m, a box truck's height and its clearance under the hall's portal
 ROAD_MEET_TOL = 1      # why: s1 sets the service road's centre lines on whole studs
 RAMP_HEAD = "TruckRamp"   # s1 reads the ramp's axis and head from this PlateOpenings entry
+RAMP_HEAD_KEY = "head"    # the TruckRamp entry's head point {x, y}: the ramp's top end, where the road meets it
+YARD_STAIR = "Yard service stair"   # s1's name for the stair down from the yard (seoul_site.YARD_STAIR)
 CAR_GAP = 0.5          # why: a lift car's running clearance to its shaft on each side
 LOBBY = 12             # why: a lift lobby's depth in front of the doors (the house's 12 lift lobby door)
 SUMP = dict(w=6, depth=4)   # why: a 1.8 m square drainage sump, 1.2 m deep
@@ -129,17 +137,7 @@ PARTS_RANGE = (25000, 60000)   # answer 39 item 6: the two fitted technical leve
 EST = dict(room_base=60, room_per100=14, corridor_per8=9, corridor_base=12, riser=4, landing=8, stair_base=24,
            lift_base=60, lift_stop=36, footing=2, column=3, sump=6, drain_per8=2, zone=1, ramp_per8=6)
 
-# The plate over a room's door in its corridor's wall, by the room's kind (Korean over English), where the room's name
-# names no wayfinding destination (the corridor module's KEYWORDS)
-ROOM_SIGNS = dict(
-    green_headliner=("헤드라이너 대기실", "HEADLINER SUITE"), wardrobe=("의상 분장실", "WARDROBE AND MAKEUP"),
-    artist_lounge=("아티스트 라운지", "ARTIST LOUNGE"), canteen=("직원 식당", "CANTEEN"),
-    changing=("탈의실", "CHANGING ROOM"), first_aid=("응급 처치실", "FIRST AID"), security=("보안실", "SECURITY"),
-    spares_cage=("예비품 창고", "SPARES CAGE"), substation=("변전실", "SUBSTATION"), comms=("통신실", "COMMS ROOM"),
-    generator=("발전기실", "GENERATOR ROOM"), pump=("펌프실", "PUMP ROOM"), water_tanks=("저수조실", "WATER TANKS"),
-    data=("데이터실", "DATA ROOM"), deep_storage=("심층 창고", "DEEP STORAGE"),
-    hv_switch=("고압 배전실", "HV SWITCH ROOM"), transformer=("변압기실", "TRANSFORMER ROOM"),
-)
+# ROOM_SIGNS (a room kind's plate words) is seoul_below_signs': one table for the layout and the fit-out.
 RING_SIGNS = dict(pit=("무대", "STAGE"), hub=("허브", "HUB"))   # a gallery's open end onto the pit or the hub
 SIGN_KO, SIGN_EN = "ko", "en"                                   # an opening's `sign` fields
 NO_SIGN = ("", "")                                              # an opening's sign the corridor's names choose
@@ -183,7 +181,6 @@ BRANCH_LEGS = (4, 8, 16, 24, 32, 48, 64)   # why: a middle leg's lengths tried (
 LEG1_MAX = 120         # why: the farthest leg 1 runs on to clear a pad before it turns (a compound's spacing)
 SHOW_CONTROL = dict(side=1, length=32, depth=48)   # the crew module's 48 x 32, its door on a short wall
 NE_SERVICE = dict(side=1)            # A's left (archive -u, plan north): its passage leaves A there
-DOCK_LEN = 38          # why: the dock hall's length along its gallery: three bays and the posts between them
 STEP = 1               # why: the placement searches step a stud at a time (the ramp's axis stays on whole studs)
 STOP_NAMES = dict(   # b3 (answers 59 to 61): each stop's names, Korean over English, and its display figure
     STAGE=("무대", "STAGE", "S"), PIT=("피트", "PIT", "B1"), DOCK=("하역장", "DOCK", "B1"), PLAZA=("광장", "PLAZA", "L"),
@@ -191,6 +188,7 @@ STOP_NAMES = dict(   # b3 (answers 59 to 61): each stop's names, Korean over Eng
 TELEPORT_STOPS = ("PIT", "DOCK", "PLANT")   # answer 61: the staff teleport's three stops
 ENTRANCE_COLUMN = "stadium.perimeter_column.017"   # answer 14: the grand entrance stands in its place
 LIFT_IDS = dict(stage="StageLift", goods="GoodsLift", A="ServiceLiftA", B="ServiceLiftB", C="ServiceLiftC")
+FLUSH = LIFTS["FLUSH"]   # a Lift record stop's flush flag (the lifts module's), and a layout lift's flush stop keys
 GOODS_PLAZA = "GoodsLiftPlaza"              # the goods lift's head at the street (shaft and landing), s1's name
 SERVICE_SHAFT = "Service lift %s shaft"     # a service lift's shaft head (s4 opens its lobby floor) by gallery key
 

@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Offline checks of studio/context/seoul_below_kit.py (brief 42, s5's below-street helpers): builds a sample room
-shell (doors single and double, an omitted side, a drain in a floor cut), a banded wall with openings, a plain wall, a
-free door, plate and exit signs and each run helper (glow line, ceiling services, cable tray, pipe run, drain, column,
-interior zone, pallet racking) and a room lit over a walkway band into the shared RowWriter (seoul_rows.py), each in
+shell (doors single and double, an omitted side, a drain in a floor cut), a room with a plain opening door (no leaves,
+open to its ceiling), a banded wall with openings, a plain wall, a free door, plate and exit signs and each run helper
+(glow line, ceiling services, cable tray, pipe run, drain, column, interior zone, pallet racking) and a room lit over a
+walkway band into the shared RowWriter (seoul_rows.py), each in
 a turned frame, reads every row back only through seoul_rows.reader, and checks: the house constants read (the crew's,
 the stair's and the lifts' included), the exit words read from Circulation, board-formed courses flush in alternate
 tones, every finish a basement Palette entry (a tone suffix allowed), every flag known, every part with a Meta, no
 two solid parts overlapping (the kit's overlaps()), every part inside its record's envelope, the room's gates and
 interior zone, the glow option's lines returned and the services clear of them, the racking's slots. Prints PASS or
 FAIL per check, the part and light counts, and exits nonzero on a failure. Run from the repo root:
-    python3 -I studio/context/tests/seoul_below_kit_test.py
+    python3 studio/context/tests/seoul_below_kit_test.py
 """
 import math
 import os
@@ -127,6 +128,34 @@ skirting = [i for i in room_parts if rd(w).part(i)[10] == kit.FIN["skirting"]]
 check("room: skirting stands on the three built walls", len(skirting) >= 3, len(skirting))
 check("room: the default glow lines returned", len(shell["glow"]) == 2, shell["glow"])
 print("room: %d parts, %d lights" % (len(room_parts), lights_room))
+
+# ---------------------------------------------------------------- a plain opening door (a riser well's foot)
+ow = sr.RowWriter()
+vest = dict(name="Vestibule1", kind="vestibule", level="L1", cx=40.0, cy=12.0, yaw=-24.0, w=12.0, d=12.0, z=-20.0,
+            h=14.0, doors=[dict(side="v-", s=0.0, width=4.5, to="Well1", kind=kit.DOOR_OPENING),
+                           dict(side="v+", s=0.0, width=8.0, to="Branch1")], omit=[])
+om = ow.model(vest["name"])
+vf = kit.room_shell(ow, vest, model=om)["frame"]
+check("opening door: no leaves (one gate, the house door's)", len(rd(ow).decoded()["Gates"]) == 1,
+      rd(ow).decoded()["Gates"])
+# nothing solid stands in the opening, from the floor to the ceiling lining, through the wall's thickness
+hole = (-4.5 / 2 + TOL, -vest["d"] / 2 - t + TOL, TOL, 4.5 / 2 - TOL, -vest["d"] / 2 - TOL, vest["h"] - TOL)
+in_hole = []
+for i in model_parts(ow, om):
+    q = [local(vf, p) for p in rd(ow).corners(i)]
+    lo = [min(c[k] for c in q) for k in range(3)]
+    hi = [max(c[k] for c in q) for k in range(3)]
+    if all(lo[k] < hole[k + 3] and hi[k] > hole[k] for k in range(3)):
+        in_hole.append((i, rd(ow).part(i)[0]))
+check("opening door: open its width up to the ceiling lining, no casing or skirting in it", not in_hole, in_hole[:5])
+ew = sr.RowWriter()
+try:
+    tall = dict(vest, doors=[dict(side="v-", s=0.0, width=4.5, to="Well1", kind=kit.DOOR_OPENING,
+                                  **{kit.DOOR_HEIGHT: vest["h"] + 1})])
+    kit.room_shell(ew, tall, model=ew.model(tall["name"]))
+    check("opening door: a height over the room's raises", False)
+except ValueError:
+    check("opening door: a height over the room's raises", True)
 
 # ---------------------------------------------------------------- a room lit over a walkway band
 walk = dict(name="PlantRoom1", kind="pump", level="L2", cx=-300.0, cy=80.0, yaw=-20.0, w=48.0, d=36.0, z=-40.0,

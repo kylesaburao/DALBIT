@@ -12,6 +12,12 @@ encoded rows, read back through seoul_rows.reader) and the fit-out's Parts spans
   declared head, up to that head's top (a lift's: its shaft's; the TruckRamp: the dock's height bar; any other: the
   head's floor and the house's BALUSTRADE_H over it), a riser well up to its top, the pit up to the deck's heads
   (zones and heads grown by a wall, the walls round them), or inside a Structure record's rect up to its own z1;
+- nothing rises over s2's deck heads (the Heads wholly inside the Pit's ring) above the head's floor, grown by a wall,
+  but the lift module's own parts (the stage lift's landing and glass head): the stage spiral arrives through the deck
+  and stops under it;
+- every lift part at a deck stop (a Lift whose footprint, its shaft record's rect, lies inside a deck head, a stop at
+  that head's floor) above the deck's floor inside the footprint grown by s2's deck trim (seoul_stadium_stage's
+  TRIM_W): the deck's opening is the footprint and its trim, so nothing of the lift reaches s2's step-off lane;
 - every model at most MODEL_CAP parts (its own parts, as SeoulRows yields after each);
 - the part and light counts per module and in all against answer 39's PARTS_RANGE (under it a WARN, over it a FAIL);
 - each PlateOpenings rect a kerb's width (GALLERY_GAP) clear of every tower gallery's footprint (ctx.footprints()'
@@ -19,6 +25,7 @@ encoded rows, read back through seoul_rows.reader) and the fit-out's Parts spans
 - every plate opening and the dock hall at least the district's SETBACK off every tower's footprint (ctx.footprints());
 - every lift stop at the street flush with the surface its owner builds round the landing (the Towers' lobby floor,
   the Site's plaza): the topmost of the owner's parts under the landing's middle, within STREET_REACH of the stop.
+- the dock's steps and trolley ramp at its platform's ends (seoul_below_dock.end_checks).
 """
 import collections
 import math
@@ -29,6 +36,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 import seoul_below_fitout as fitout  # noqa: E402
 import seoul_rows  # noqa: E402
+import seoul_stadium_stage  # noqa: E402 (s2's deck: TRIM_W, the trim round each deck opening)
 from seoul_below_base import GALLERY_GAP, PARTS_RANGE, RAMP_HEAD, grow, sat_depth  # noqa: E402
 from seoul_below_clear import inside  # noqa: E402
 from seoul_below_overlap import OVERLAP_TOL, overlaps  # noqa: E402
@@ -50,6 +58,7 @@ RISERS, PIT, DOCK = "Risers", "Pit", "Dock"
 ROOF_TOP, CORRIDOR_SLAB, ZONES = "RoofTop", "CorridorSlab", "Zones"
 STRUCTURE, STRUCTURE_RECTS = "Structure", ("Footing", "Lintels", "Columns")   # the Structure records with a rect
 _P = {c: i for i, c in enumerate(seoul_rows.FIELDS[seoul_rows.KEY_PARTS])}
+LIFTS_MODULE = next(key for key, mod in fitout.MODULES if mod is fitout.lifts)   # the lift module's spans key
 
 
 def _module_of(spans, part):
@@ -195,6 +204,70 @@ def check_envelope(T, boxes, spans, kit, ramp_top):
             f"a space's zone or a declared head under its top ({len(heads)} zones and heads)"
             + (f": {len(under)} under, {len(over)} over, by module {dict(by)}; {(under + over)[:SHOW]}"
                if under or over else ""))
+
+
+def _deck_heads(T, kit):
+    """[(name, plan poly grown by a wall, floor z)] for s2's deck heads: the Heads wholly inside the Pit's outer ring."""
+    pit = T.get(PIT)
+    if pit is None:
+        return []
+    ro = pit["r"] + pit["t"] / 2
+    ring = _box_poly(dict(cx=pit["cx"], cy=pit["cy"], yaw=0.0, w=2 * ro, d=2 * ro))
+    hs = kit.house()
+    wall = max(hs["WALL_T"], hs["CORE_WALL"])
+    return [(h["name"], grow([tuple(p) for p in h["points"]], wall), h["z"]) for h in T.get(HEADS, [])
+            if all(_inside(ring, tuple(q)) for q in h["points"])]
+
+
+def check_deck_heads(T, boxes, spans, kit):
+    heads = _deck_heads(T, kit)
+    over = []
+    for i, row, lo, hi in boxes:
+        module = _module_of(spans, i)
+        if module == LIFTS_MODULE:
+            continue
+        rect = [(lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1])]
+        for name, poly, floor in heads:
+            if hi[2] > floor + TOL and sat_depth(rect, poly) > TOL:
+                over.append((i, module, name, round(hi[2], 2)))
+                break
+    by = collections.Counter(m for _, m, _, _ in over)
+    lost = T.get(PIT) is not None and not heads   # a pit with no deck heads: s2's cut never reached the table
+    return (not over and not lost, f"nothing but the lifts' parts over s2's {len(heads)} deck heads above their "
+            f"floor" + (f": {len(over)} over, by module {dict(by)}; {over[:SHOW]}" if over else "")
+            + (": no deck heads inside the Pit" if lost else ""))
+
+
+def _past(b, p):
+    """How far plan point p lies outside a record's rect {cx, cy, yaw, w, d} (<= 0: inside)."""
+    c, s = math.cos(math.radians(b["yaw"])), math.sin(math.radians(b["yaw"]))
+    du, dv = p[0] - b["cx"], p[1] - b["cy"]
+    return max(abs(du * c + dv * s) - b["w"] / 2, abs(-du * s + dv * c) - b["d"] / 2)
+
+
+def check_deck_lifts(ctx, T, boxes, spans, kit):
+    """Every lift part over a deck stop inside its footprint grown by s2's deck trim (the module docstring)."""
+    heads = _deck_heads(T, kit)
+    trim = ctx.studs(seoul_stadium_stage.TRIM_W)
+    wall = max(kit.house()["WALL_T"], kit.house()["CORE_WALL"])
+    over, seen = [], []
+    for rec in T.get(LIFTS, []):
+        foot = _box_poly(rec["shaft"])
+        floors = [z for _, poly, z in heads if all(_inside(poly, q) for q in foot)
+                  and any(abs(s["z"] - z) <= TOL for s in rec["stops"])]
+        if not floors:
+            continue
+        seen.append(rec["id"])
+        near, allowed = grow(foot, wall), grow(foot, trim)
+        for i, _, lo, hi in boxes:
+            rect = [(lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1])]
+            if (_module_of(spans, i) != LIFTS_MODULE or hi[2] <= min(floors) + TOL or sat_depth(rect, near) <= TOL
+                    or all(_inside(allowed, q) for q in rect)):
+                continue
+            over.append((rec["id"], i, round(max(_past(rec["shaft"], q) for q in rect), 3)))
+    return (not over and (not heads or bool(seen)), f"every lift part over a deck stop ({', '.join(seen)}) inside its "
+            f"footprint grown by s2's deck trim {trim:.2f}" + (f": {len(over)} out, {over[:SHOW]}" if over else "")
+            + (": no lift at a deck stop" if heads and not seen else ""))
 
 
 def check_models(r, rows):
@@ -343,8 +416,11 @@ def fit_checks(ctx, T, spans, kit, ramp_top):
     rows = r.decoded()[seoul_rows.KEY_PARTS]
     boxes = _boxes(rows)
     out = [check_rooms(T), check_cross_overlaps(boxes, spans), check_envelope(T, boxes, spans, kit, ramp_top),
-           check_models(r, rows), check_counts(r, rows, spans)]
+           check_deck_heads(T, boxes, spans, kit),
+           check_deck_lifts(ctx, T, boxes, spans, kit), check_models(r, rows), check_counts(r, rows, spans)]
     out += check_galleries(ctx, T)
     out.append(check_setback(ctx, T))
     out += check_street_surfaces(ctx, T)
+    if T.get(DOCK) is not None:
+        out += fitout.dock.end_checks(T[DOCK], kit.house())
     return out
