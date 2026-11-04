@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Seoul 2100 (brief 42): the production section's Rig table, s3's. The archive's overhead rig read through ctx into
+the contract's rows (docs/detail-notes/seoul/production.md "Rig"), with the portal's decisions against the towers
+(answers 117, 118 and 137) and the roof's spines (answers 120, 123, 127 and 139; seoul_production_spines). Loaded by
+seoul_production.py (its _rig, rig_envelopes and spine_lines call this file's), which it loads by path in turn for the
+shared roles, shapes and helpers.
+
+API
+    rig(ctx) -> dict          the Rig table: Footings, Columns (each with its built top Top), Beams (less
+                              DROPPED_BEAMS), Trusses (trimmed to their seats; none while the roof's spine curves carry
+                              the rings), Hangers (the ring hangers), Rings, CrossMembers, Pa
+    spines(ctx) -> (sources, [spine], [truss])   the seats' distinct sources (seoul_production_spines.SEAT_*,
+                              comma-joined), each truss's spine and the trusses as built
+    spine_lines(ctx) -> [spine]   the spines alone (for the roof to clad and the checks)
+    envelopes(ctx) -> [box]   rig_envelopes' boxes, EXPOSED_KEY on the exposed members'
+    DROPPED_BEAMS, TOWER_NEEDLE, TOWER_SKY_GATE, EXPOSED, EXPOSED_KEY, HANGER_ID   the decisions' names
+
+A spine's points are rounded as the table's (seoul_production.PRECISION). The roof's functions this reads
+(seoul_production_spines.ROOF) must not call spine_lines, rig_envelopes or the section, which read them.
+"""
+import math
+import runpy
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SP = runpy.run_path(str(HERE / "seoul_production.py"), run_name="notmain")
+RIG = runpy.run_path(str(HERE / "seoul_production_rig.py"), run_name="notmain")
+SPN = runpy.run_path(str(HERE / "seoul_production_spines.py"), run_name="notmain")
+Role, RING_ROLES, PRECISION = SP["Role"], SP["RING_ROLES"], SP["PRECISION"]
+_beam, _box, _one, _r, _v = SP["_beam"], SP["_box"], SP["_one"], SP["_r"], SP["_v"]
+_azimuth, _mid, _angle_gap, _sag_limit, _pa_hangs = (SP[k] for k in ("_azimuth", "_mid", "_angle_gap", "_sag_limit",
+                                                                     "_pa_hangs"))
+
+# The rig's portal against the towers (answers 117, 118 and 137), by archive id: the rig's group, a role, its number.
+RIG_ID = "rigging.%s.%03d"
+# Answer 137: NEEDLE's and GUST's collecting beams go (the spines end at the towers' shoes, so they hold nothing).
+DROPPED_BEAMS = frozenset(RIG_ID % (Role.COLLECTOR, n) for n in (1, 3))
+# s4's tower keys (seoul_towers_values.TOWERS' first column; the plan test holds them to it).
+TOWER_NEEDLE = "Needle"
+TOWER_SKY_GATE = "SkyGate"
+# The members that stand exposed in front of a tower's glass, which steps behind them: SKY GATE's two columns and its
+# collecting beam (answers 117, 137), NEEDLE's two columns (answer 118). Each id -> that tower's key.
+EXPOSED = {RIG_ID % (Role.MEGACOLUMN, 1): TOWER_NEEDLE, RIG_ID % (Role.MEGACOLUMN, 2): TOWER_NEEDLE,
+           RIG_ID % (Role.MEGACOLUMN, 3): TOWER_SKY_GATE, RIG_ID % (Role.MEGACOLUMN, 4): TOWER_SKY_GATE,
+           RIG_ID % (Role.COLLECTOR, 2): TOWER_SKY_GATE}
+EXPOSED_KEY = "Exposed"   # rig_envelopes' field on an exposed member's envelopes
+# The ring hangers beyond the archive's three primary hangers (answer 139: every ring hangs from the spines), "house.
+# <archive group>.<role>.<nnn>", s1's form.
+HANGER_ID = "house.rigging.ring_hanger.%03d"
+SOURCE_SEP = ", "   # spines' sources joined for the checks' note
+
+
+def _segments(radius, sag):
+    n = 3
+    while radius * (1 - math.cos(math.pi / n)) > sag:
+        n += 1
+    return n
+
+
+def _rings(ctx):
+    sag = _sag_limit(ctx)
+    out = []
+    for role in RING_ROLES:
+        o = _one(ctx, role)
+        g = o["geometry"]
+        cx, cy = ctx.xy(*g["center_xy"])
+        outer = ctx.studs(g["outer_radius_m"])
+        out.append(dict(Id=o["id"], Role=role, Material=o["material"], Centre=_v((cx, cy)),
+                        InnerR=_r(ctx.studs(g["inner_radius_m"])),
+                        OuterR=_r(outer), ZMin=_r(ctx.z(g["z_min"])), ZMax=_r(ctx.z(g["z_max"])),
+                        Segments=_segments(outer, sag)))
+    return out
+
+
+def _trusses(ctx):
+    """The archive's radial trusses as they stand (before the trim)."""
+    azimuths = sorted({round(_azimuth(ctx, _mid(o)), PRECISION) for o in ctx.role(Role.CHORD)})
+    out = [dict(Azimuth=a, Chords=[], Verticals=[], Diagonals=[]) for a in azimuths]
+    for role, key in ((Role.CHORD, "Chords"), (Role.VERTICAL, "Verticals"), (Role.TRUSS_DIAGONAL, "Diagonals")):
+        for o in sorted(ctx.role(role), key=lambda o: o["id"]):
+            a = _azimuth(ctx, _mid(o))
+            truss = min(out, key=lambda t: _angle_gap(t["Azimuth"], a))
+            truss[key].append(_beam(ctx, o))
+    return out
+
+
+def _rounded_truss(truss):
+    out = dict(truss)
+    for key in SPN["TRUSS_KEYS"]:
+        out[key] = [dict(m, A=_v(m["A"]), B=_v(m["B"])) for m in truss[key]]
+    return out
+
+
+def _rounded_spine(spine):
+    out = dict(spine)
+    for key in (SPN["SPINE_LINE"], SPN["SPINE_HANG"]):
+        out[key] = [_v(p) for p in spine[key]]
+    out[SPN["SPINE_SEAT"]] = _v(spine[SPN["SPINE_SEAT"]])
+    out[SPN["SPINE_W"]], out[SPN["SPINE_H"]] = _r(spine[SPN["SPINE_W"]]), _r(spine[SPN["SPINE_H"]])
+    return out
+
+
+def _beams(ctx):
+    """The collecting beams built: the archive's less DROPPED_BEAMS."""
+    return [_beam(ctx, o) for o in sorted(ctx.role(Role.COLLECTOR), key=lambda o: o["id"])
+            if o["id"] not in DROPPED_BEAMS]
+
+
+def spines(ctx):
+    """(sources, spines, trusses as built): each archive truss trimmed to its seat (seoul_production_spines.seats) and
+    taken as a level spine, sources the seats' distinct sources, comma-joined; or, when the roof exposes its spine
+    curves, the curves as the spines and no truss built (the roof's spines are the trusses, answer 123)."""
+    trusses = _trusses(ctx)
+    centre = _rings(ctx)[0]["Centre"]
+    curves = SPN["curves"](ctx, trusses, centre)
+    if curves is not None:
+        return SPN["SEAT_ROOF"], [_rounded_spine(s) for s in curves], []
+    built, out = [], []
+    for truss, (s, seat, source) in zip(trusses, SPN["seats"](ctx, trusses, centre, _beams(ctx))):
+        cut = _rounded_truss(SPN["trim"](truss, centre, s))
+        built.append(cut)
+        out.append(_rounded_spine(SPN["level_spine"](cut, centre, source, seat)))
+    return SOURCE_SEP.join(sorted({s[SPN["SPINE_SOURCE"]] for s in out})), out, built
+
+
+def spine_lines(ctx):
+    """The spines (module docstring), one per truss in the Rig table's truss order."""
+    return spines(ctx)[1]
+
+
+def rig(ctx):
+    """The Rig table (module docstring)."""
+    def all_of(role, kind):
+        return [kind(ctx, o) for o in sorted(ctx.role(role), key=lambda o: o["id"])]
+
+    beams = _beams(ctx)
+    ends = [(b["Id"], b["A"], b["B"], b["W"], b["H"]) for b in beams]
+    columns = [dict(c, Top=_r(RIG["column_top"]((c["Id"], c["C"], c["S"], c["Yaw"]), ends)))
+               for c in all_of(Role.MEGACOLUMN, _box)]
+    rings = _rings(ctx)
+    _, lines, built = spines(ctx)
+    hangers = [dict(h, A=_v(h["A"]), B=_v(h["B"]))
+               for h in SPN["ring_hangers"](rings, lines, all_of(Role.PRIMARY_HANGER, _beam), Role.PRODUCTION_RING,
+                                            HANGER_ID)]
+    return dict(Footings=all_of(Role.FOOTING, _box), Columns=columns, Beams=beams, Trusses=built, Hangers=hangers,
+                Rings=rings, CrossMembers=all_of(Role.CROSS, _beam), Pa=_pa_hangs(ctx))
+
+
+def envelopes(ctx):
+    """rig_envelopes' boxes (seoul_production.rig_envelopes)."""
+    out = RIG["envelopes"](rig(ctx))
+    for e in out:
+        if e["Id"] in EXPOSED:
+            e[EXPOSED_KEY] = EXPOSED[e["Id"]]
+    return out
