@@ -160,11 +160,10 @@ def check_shoes(ctx, roof, view, plans):
     out.append((len(shoes) == len(springs) and not missing and not misfit and not off,
                 f"roof seat: {len(springs)} springs, each with its shoe in the rows ({missing} without, {misfit} "
                 f"not as shoe_box, {off} off the bearing face)"))
-    shoe_parts = {i for p in plans for s, _ in p[RS.P_SHOES] for i in by_source.get(s[RS.ENV_ID], [])}
     for p in plans:
         tower = p[RS.P_TOWER]
         for shoe, spring in p[RS.P_SHOES]:
-            rows = hits_rows(view, corners_of(shoe), skip=shoe_parts)
+            rows = hits_rows(view, corners_of(shoe), skip=set(by_source.get(shoe[RS.ENV_ID], [])))
             rule = rule_hits(tower, p[RS.P_WINDOW], shoe)
             out.append((not rows and not rule, f"{tower['key']} {spring[RS.SP_ROLE]} shoe {shoe[RS.ENV_ID]}: meets "
                                                f"{len(rows)} Towers rows {rows[:5]} and the facade rule at "
