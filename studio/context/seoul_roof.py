@@ -34,8 +34,10 @@ API (seoul_plan's section contract; plan studs, z above the street):
   of the slot's lit band (seoul_towers_fill_cuts.SLOT_H tall about it), whose top a recess soffit over a seat clears
   (seoul_roof_fit).
 - roof_envelopes(ctx) -> [{Id, Role, C, S, Yaw}] (seoul_production.rig_envelopes' shape): boxes holding the roof's
-  members and shell from their underside to the skin's top: ENV_SPINE, ENV_MOUTH, ENV_TOWER_EDGE runs of at most
-  dims.ENVELOPE_SEG, and ENV_SHELL square tiles of dims.SHELL_TILE, finer near the towers (seoul_roof_envelopes).
+  members and shell from their underside to the skin's top: ENV_SPINE runs along spine_curves from each spring
+  (short near it, following the spine's rise), ENV_MOUTH and ENV_TOWER_EDGE runs of at most dims.ENVELOPE_SEG, and
+  ENV_SHELL square tiles of dims.SHELL_TILE, finer near the towers and the shoes; no box reaches into a shoe (b3's
+  shoes, else the fit's stand-ins) by more than Kit.Detail.JOINT_TOL (seoul_roof_envelopes).
 - spine_curves(ctx, n=SPINE_SAMPLES) -> [{tower, spring, points, section}]: per tower its spine's centre curve (n + 1
   points from the roof's edge to the stage's centre, on S less half the spine's depth: it rises with the shell, answer
   139), its spring on the face and its section (w, h); s3 hangs the rings from these.
@@ -586,12 +588,19 @@ def dry_zone(ctx: Any) -> dict[str, Any]:
 
 
 def roof_envelopes(ctx: Any) -> list[dict[str, Any]]:
-    """The roof's boxes; the shell's tiles split near the towers' outlines through the shell's height near them."""
+    """The roof's boxes: the spines along spine_curves_of from their springs; the shell's tiles split near the towers'
+    outlines through the shell's height near them; none reaches into a shoe (seoul_roof_fit.seat_boxes' shoes: b3's,
+    else the stand-in boxes round the springs)."""
     ins = inputs(ctx)
     z0 = min(s.deck_z for s in ins.shell.seats) - depth_max(ins)
     z1 = dims.MOUTH_CROWN_Z + dims.skin_up()
-    keep = [poly for t in ins.towers for poly in band_outlines(t, z0, z1)]
-    return envs.envelopes(ins.shell, ins.spine_section, keep, ins.slot_w)
+    keep = envs.Keep([poly for t in ins.towers for poly in band_outlines(t, z0, z1)], ins.slot_w)
+    spines = [envs.SpineLine([c[K_SPRING]] + list(c[K_POINTS]), c[K_SECTION][0], c[K_SECTION][1])
+              for c in spine_curves_of(ins)]
+    fit = importlib.import_module(FIT_MODULE)
+    seats = [envs.Box(*box) for name, box, _ in fit.seat_boxes(ctx, ins, springs_of(ins))
+             if not name.endswith(fit.END_SUFFIX)]
+    return envs.envelopes(ins.shell, spines, keep, seats)
 
 
 # --------------------------------------------------------------------------------------------- the section
