@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Offline test of studio/context/seoul_roof_geom.py on three stand-in hexagonal towers round a root: the surface's
 heights (the centre, the tower edges, the mouths' crowns), its continuity and its normals' continuity inside the
-smoothing radius, the springs on the faces, the tower edges (their points and chords) slot off the towers, the rib families entering by their own
-towers and crossing, the nodes on both ribs and on the surface, the convex pieces tiling the outline, the boxes, the
+smoothing radius, the springs on the faces, the tower edges (their points and chords) slot off the towers and a tower
+edge kept a gap off a member standing in front of its tower (slot_edge's keep_off), the rib families entering by their
+own towers and crossing, the nodes on both ribs and on the surface, the convex pieces tiling the outline, the boxes, the
 raised tiles' density and the prism distance.
 Run from the repo root: python3 studio/context/tests/seoul_roof_geom_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
@@ -36,6 +37,8 @@ NORMAL_DELTA = 0.05       # a step for the normals' continuity
 NORMAL_TURN = 1e-2        # radians the normal may turn over NORMAL_DELTA inside the smoothing radius
 PER_MOUTH = 48
 SEED = 7
+MEMBER_BACK, MEMBER_DEPTH, MEMBER_WIDTH = 6.0, 4.0, 10.0   # a member box this far in front of tower 0's nearest point
+MEMBER_GAP = 2.5          # the tower edge keeps this off the member
 
 failures = []
 
@@ -114,6 +117,26 @@ def test_springs_and_edges(towers, s):
         check(all(b[2] > a[2] for a, b in zip(sp, sp[1:])), "tower %d's spine rises to the crown" % i)
 
 
+def test_keep_off(towers):
+    """A member box in front of tower 0's nearest point: the tower edge stays MEMBER_GAP off it (its points and
+    chords), touches that gap, and stays the slot off the tower everywhere."""
+    poly, a, h = towers[0], math.radians(BEARINGS[0]), math.radians(HALF_DEG)
+    near = geom.nearest_hit(ROOT, poly, a) - MEMBER_BACK
+    box = geom.rect_corners((ROOT[0] + near * math.cos(a), ROOT[1] + near * math.sin(a)), MEMBER_DEPTH, MEMBER_WIDTH,
+                            math.degrees(a))
+    edge = geom.slot_edge(ROOT, [poly], a - h, a + h, SLOT, math.radians(STEP_DEG), SAG, [(box, MEMBER_GAP)])
+    to_box = [geom.polygon_distance(box, p) for p in edge]
+    check(min(to_box) >= MEMBER_GAP - 1e-5 and abs(min(to_box) - MEMBER_GAP) < 1e-5,
+          "keep_off: the tower edge's points stay at least the member's gap off it and touch it (least %.5f)"
+          % min(to_box))
+    least = min(geom.chord_clear([box], p, q) for p, q in zip(edge, edge[1:]))
+    check(least >= MEMBER_GAP - SAG, "keep_off: the chords stay the member's gap off it (least %.5f)" % least)
+    to_tower = [geom.polygon_distance(poly, p) for p in edge]
+    check(min(to_tower) >= SLOT - 1e-5, "keep_off: the edge stays the slot off the tower (least %.5f)" % min(to_tower))
+    check(sum(1 for d in to_tower if abs(d - SLOT) < 1e-5) > 0, "keep_off: away from the member the edge is the slot "
+          "off the tower")
+
+
 def test_lattice(s):
     lobes = geom.ribs(s, PER_MOUTH)
     for k, (first, second) in enumerate(lobes):
@@ -161,6 +184,7 @@ def main():
     test_heights(towers, s)
     test_continuity(s)
     test_springs_and_edges(towers, s)
+    test_keep_off(towers)
     test_lattice(s)
     test_pieces_and_boxes(s)
     if failures:
