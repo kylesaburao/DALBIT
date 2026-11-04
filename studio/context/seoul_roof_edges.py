@@ -27,8 +27,10 @@ What it owns
   edge, slot_w off the tower: b3 builds the lit glass slot and the shoes there, not this module), level, its top on S
   (the seat's deck line), dims.TOWER_EDGE_W in from the edge and dims.TOWER_EDGE_H deep: a mitred quad per chord
   of the collinear-merged edge, clipped by the run's cut planes, each extruded as seoul_stadium_geom's exact strip
-  fill (a box and its wedges), so neighbours share their mitre line. It runs from the mouths' end plates (cut on each plate's outer face plane) to SPINE_GAP either side of
-  the spine's line, where the spine passes; uplights along its inner face as the mouths'.
+  fill (a box and its wedges), so neighbours share their mitre line. It runs from the mouths' end plates (cut on each
+  plate's outer face plane) to the spine's oak sides less JOINT_REVEAL (half the curve's section width plus
+  JOINT_REVEAL either side of the spine's line; SPINE_GAP without the curves), where the spine passes; uplights along
+  its inner face as the mouths'.
 - RoofSpineLights<T> (one model per spine, when the facade passes the spine curves): the uplights along each spine
   (answer 126; the spines module builds none), at (q + 1/2) L / n along its centre curve (seoul_roof.spine_curves),
   n = L / dims.UPLIGHT_PITCH rounded, a housing each side (SPINE_SIDES), its inner face on the spine's oak side (the
@@ -51,7 +53,8 @@ API (seoul_roof's module contract)
       towers     every corner of every part at least slot_w outside each tower's outline at its height
       overlaps   no coplanar face overlap and no interpenetration (seoul_stadium_checks.coplanar / solids) between
                  this module's parts or with any other part of the section
-      spines     SPINE_GAP covers each spine's half-width (seoul_roof's spine sections)
+      spines     each tower edge's gap either side of its spine's line covers the spine's half-width (seoul_roof's
+                 spine sections) by JOINT_REVEAL
     plan(shell, dims, curves=None) -> Plan: the pure plan the build emits (mouths, tower edges, spine lights);
       emit(w, shell, dims, curves=None) -> (Record, Plan); end_frames(shell, dims) -> [EndFrame] per mouth end, per tower in the shell's order (edge_l,
       edge_r: the springs' order); angles(x, y) -> the rows' (yaw, pitch, roll) for a part's local X and Y axes.
@@ -106,8 +109,8 @@ END_PLATE_T = 0.6         # the bronze end plate at each spring, along the beam
 LIGHT_PITCH = 36.0        # a real line light about this often along a mouth (Kit.Light.Soffit's range overlaps it)
 UPLIGHT_W, UPLIGHT_D, UPLIGHT_H = 1.2, 0.8, 1.0   # an uplight's bronze housing: along the beam, out from it, up
 UPLIGHT_LIFT = 0.4        # the housing's foot over the beam's underside
-SPINE_GAP = 3.0           # PROVISIONAL (the Shell carries no spine section): the tower edge stops this far either side
-                          # of the spine's line; the spines check proves it covers each spine's half-width
+SPINE_GAP = 3.0           # without the spine curves (end_frames' plan, a build without them) the tower edge stops this
+                          # far either side of the spine's line; with them, half the curve's width plus JOINT_REVEAL
 SOLVE_STEPS = 12          # fixed-point steps of a springing length's direction (converges far under JOINT_TOL)
 CENTRE_STEPS = 4          # passes of the stations' heights over their lengths' pitches
 COPLANAR_SET = schecks.kit_detail(DETAIL_COPLANAR_SET)
@@ -226,6 +229,7 @@ class TowerEdge(NamedTuple):
     z0: float
     z1: float
     runs: list[EdgeRun]
+    gap: float                       # the run stops this far either side of the spine's line
 
 
 class SpineLights(NamedTuple):
@@ -505,7 +509,7 @@ def _edge_uplights(inner: Sequence[tuple[Vec2, Vec2]], dims: Any) -> list[tuple[
     return out
 
 
-def _tower(shell: geom.Shell, i: int, mouths: Sequence[Mouth], dims: Any) -> TowerEdge:
+def _tower(shell: geom.Shell, i: int, mouths: Sequence[Mouth], dims: Any, gap: float) -> TowerEdge:
     seat = shell.seats[i]
     n_seats = len(shell.seats)
     right = mouths[(i - 1) % n_seats].ends[1]    # the mouth arriving at this tower's right end
@@ -514,12 +518,12 @@ def _tower(shell: geom.Shell, i: int, mouths: Sequence[Mouth], dims: Any) -> Tow
     quads, sides = _band(chain, dims.TOWER_EDGE_W)
     foot = shell.spine_foot(i)
     ccw = _left(geom.unit2((foot[0] - shell.root[0], foot[1] - shell.root[1])))
-    gap_r = (foot[0] - ccw[0] * SPINE_GAP, foot[1] - ccw[1] * SPINE_GAP)
-    gap_l = (foot[0] + ccw[0] * SPINE_GAP, foot[1] + ccw[1] * SPINE_GAP)
+    gap_r = (foot[0] - ccw[0] * gap, foot[1] - ccw[1] * gap)
+    gap_l = (foot[0] + ccw[0] * gap, foot[1] + ccw[1] * gap)
     plate_r, plate_l = (right.face[0], right.face[1]), (left.face[0], left.face[1])
     runs = [_run(quads, sides, [(plate_r, (-right.dir[0], -right.dir[1])), (gap_r, (-ccw[0], -ccw[1]))], dims),
             _run(quads, sides, [(gap_l, ccw), (plate_l, (-left.dir[0], -left.dir[1]))], dims)]
-    return TowerEdge(i, MODEL_TOWER % seat.key, seat.deck_z - dims.TOWER_EDGE_H, seat.deck_z, runs)
+    return TowerEdge(i, MODEL_TOWER % seat.key, seat.deck_z - dims.TOWER_EDGE_H, seat.deck_z, runs, gap)
 
 
 def _spine_lights(i: int, curve: dict[str, Any], dims: Any) -> SpineLights:
@@ -549,7 +553,20 @@ def _spine_lights(i: int, curve: dict[str, Any], dims: Any) -> SpineLights:
 def plan(shell: geom.Shell, dims: Any, curves: Optional[Sequence[dict[str, Any]]] = None) -> Plan:
     mouths = [_mouth(shell, k, dims) for k in range(len(shell.seats))]
     spines = [] if curves is None else [_spine_lights(i, c, dims) for i, c in enumerate(curves)]
-    return Plan(mouths, [_tower(shell, i, mouths, dims) for i in range(len(shell.seats))], spines)
+    return Plan(mouths, [_tower(shell, i, mouths, dims, _spine_gap(shell, i, curves))
+                         for i in range(len(shell.seats))], spines)
+
+
+def _spine_gap(shell: geom.Shell, i: int, curves: Optional[Sequence[dict[str, Any]]]) -> float:
+    """How far tower i's edge stops either side of its spine's line: the spine's oak side (half its curve's section
+    width) plus JOINT_REVEAL, or SPINE_GAP without the curves."""
+    if curves is None:
+        return SPINE_GAP
+    key = shell.seats[i].key
+    curve = next((c for c in curves if c[K_TOWER] == key), None)
+    if curve is None:
+        raise ValueError("seoul_roof_edges: the spine curves hold no %s spine" % key)
+    return curve[K_SECTION][0] / 2 + JOINT_REVEAL
 
 
 def end_frames(shell: geom.Shell, dims: Any) -> list[EndFrame]:
@@ -849,10 +866,11 @@ def _rows_check(got: dict[str, list[Any]], want: dict[str, list[Any]], rec: Reco
         len(rec.models), total, "" if len(bad) == 0 else " (differs: %s)" % ", ".join(bad)))] + pending
 
 
-def _spine_check(ins: Any) -> Check:
-    half = max(w for w, _ in ins.spine_section) / 2
-    return (SPINE_GAP >= half + FIT_TOL, "roof edges: the tower edges stop %g from each spine's line, over its "
-            "half-width %.3f" % (SPINE_GAP, half))
+def _spine_check(ins: Any, p: Plan) -> Check:
+    """Each tower edge's gap covers its spine's half-width (seoul_roof's spine sections) by JOINT_REVEAL."""
+    least = min((t.gap - ins.spine_section[t.i][0] / 2, t.name) for t in p.towers)
+    return (least[0] >= JOINT_REVEAL - FIT_TOL, "roof edges: the tower edges stop at least %.3f studs off each spine's "
+            "oak side (%s; at least the reveal %g)" % (least[0], least[1], JOINT_REVEAL))
 
 
 def checks(ctx: Any, tables: Any, shell: Any, dims: Any) -> list[Check]:
@@ -872,5 +890,5 @@ def checks(ctx: Any, tables: Any, shell: Any, dims: Any) -> list[Check]:
     out += _light_checks(sdec, rec, p, dims)
     out.append(_tower_checks(parts, rec, ins))
     out += _overlap_checks(list(parts) + others, len(parts))
-    out.append(_spine_check(ins))
+    out.append(_spine_check(ins, p))
     return out
