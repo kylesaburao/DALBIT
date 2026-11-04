@@ -73,6 +73,9 @@ director (the user, 2026-11-03). `docs/D2-HANDOFF.md` maps their places and next
 | `s4.md` | Towers (the v2 placement and footprints, the shells, lines and crowns, the lobbies, terraces and sky floors) |
 | `s5.md` | Technical levels below the street (Below, its lifts' lobbies, the service ramps) |
 
+This session's split (the user, 2026-11-03, three test places): b1 (TestPlace) `s2.md` and `s3.md`; b2 (TestPlace2)
+`s1.md` and `s5.md`; b3 (TestPlace3) `s4.md`.
+
 With fewer builders than areas, the builders take the areas between them (one builder takes them all when
 there's no test place); the table shows the split for the current count.
 
