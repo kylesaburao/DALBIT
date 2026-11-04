@@ -99,6 +99,9 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
        integration.
      - Mechanical runs (a regenerate, a clean fold, one suite with its results grepped) are the builder's own
        background Bash job, or a Sonnet `general-purpose` helper, not an Opus implementer.
+     - A wait on a run ends on its DONE line or when the run's process is gone, whichever comes first (`kill -0
+       <pid>` in the `until` loop). A wait keyed only on DONE hangs when the run dies before writing it (b4's merge
+       helper, 2026-11-03: its tests had passed but the wait never woke).
   8. **Start what's ready** (the user, 2026-11-03: "ensure work is started, rather than realizing too late"). At
      each fold and each wait, list the steps left through the MOONLIGHT turn and start every one whose inputs are
      final. A suite, gate or rave.sh whose input folders no pending sha touches (check with `git diff --name-only
