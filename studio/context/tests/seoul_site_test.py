@@ -14,7 +14,9 @@ opening on the road's last leg's band: the band ends short of it, its door moves
 yard, nothing overlaps another owner and the door is reachable; a service head whose stair outline lies on the plaza
 inside the drum's plate cut (s5's walls_in: the opening is the head's whole outline), beside an exit's band: its head
 is built, nothing overlaps another owner, the cut stays closed from below round it, every exit stays paved and its
-door is reachable.
+door is reachable; s5's door span (door_from, door_to): a head's door on the span where it can stand, centred where
+s5 gives none (absent or both 0), and centred with a WARN naming the span where the span meets an owner or runs past
+the opening's side.
 Run from the repo root: python3 studio/context/tests/seoul_site_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -552,6 +554,57 @@ def test_head_on_plaza_site():
     walk = site_checks.check_walk(s, o)[0]
     check(walk[0], f"the walk reaches the head's door: {walk[1]}")
 
+
+def span_head(span, owners):
+    """(the head after Site.fit_head, what it printed): a head walled all round over a 30 by 20 opening with s5's W
+    door on span (None: none), fitted against owners (name, polygon) with the yard far east."""
+    wall = base.D["wall"]
+    opening = (0.0, 0.0, 30.0, 20.0)
+    box = (opening[0] - wall, opening[1] - wall, opening[2] + wall, opening[3] + wall)
+    head = dict(name="Span head", box=box, opening=opening, walls=[0, 1, 2, 3], eaves=[], door="W", span=span)
+    site = types.SimpleNamespace(owners=lambda: owners, yard=(box[2] + 100.0, -50.0, box[2] + 200.0, 50.0),
+                                 lost_doors=[])
+    with contextlib.redirect_stdout(io.StringIO()) as printed:
+        base.Site.fit_head(site, head)
+    return head, printed.getvalue()
+
+
+def test_door_span():
+    """s5's door span: door_span reads it (None when absent or both 0); a span clear of every owner keeps the door on
+    it (door_rect, walls_round's gap and the walk's target there, no WARN); no span leaves the door centred; a span
+    that meets an owner, or runs past the opening's side, falls back to the centred door with a WARN naming it."""
+    keys = base.OPENING_DOOR_FROM, base.OPENING_DOOR_TO
+    check(base.door_span({}) is None and base.door_span(dict(zip(keys, (0, 0)))) is None,
+          "door_span: no span when absent or both 0")
+    check(base.door_span(dict(zip(keys, (12, 18)))) == (12.0, 18.0), "door_span: s5's span read as (from, to)")
+    land = runpy.run_path(os.path.join(CONTEXT, "seoul_landscape.py"), run_name="notmain")
+    door, frame = base.D["door"], base.D["frame"]
+    span = (12.0, 18.0)                                   # along the opening's 20-long W side, off its middle
+    head, printed = span_head(span, [])
+    check(head["span"] == span and head["door"] == "W" and "WARN" not in printed,
+          f"a span clear of every owner keeps the door on it, no WARN ({head['span']}, {printed!r})")
+    rect = base.door_rect(head["box"], head["opening"], "W", head["span"])
+    check((rect[1], rect[3]) == span and abs(rect[0] - (head["box"][0] - frame)) < EPS,
+          f"door_rect: the door on the span, through the wall over the kerb ({rect})")
+    check(abs(base.head_door_point(head, 0)[1] - sum(span) / 2) < EPS, "the walk's target is the span's middle")
+    out = land["walls_round"](LawnOut(), head["box"], head["opening"], head["walls"], base.D["pavilion_h"], "W", [],
+                              None, head["span"])
+    check(out[2:] == span, f"walls_round: the door's gap is s5's span ({out})")
+    head, printed = span_head(None, [])
+    mid = (head["opening"][1] + head["opening"][3]) / 2
+    out = land["walls_round"](LawnOut(), head["box"], head["opening"], head["walls"], base.D["pavilion_h"], "W", [],
+                              None, head["span"])
+    check(head["door"] == "W" and "WARN" not in printed and out[2:] == (mid - door / 2, mid + door / 2),
+          f"no span: the door centred on s5's face ({out})")
+    blocked = (14.0, 19.5)                                # an owner beside it stands off the centred door
+    owner = geom.box_poly((-10.0, blocked[0] + 1.0, -base.D["wall"] - base.JOINT, 25.0))
+    head, printed = span_head(blocked, [("an owner", owner)])
+    check(head["span"] is None and head["door"] == "W" and "door span W 14.0 to 19.5" in printed
+          and "an owner" in printed, f"a span meeting an owner: the centred door with a WARN naming it ({printed!r})")
+    head, printed = span_head((15.0, 25.0), [])
+    check(head["span"] is None and "door span W 15.0 to 25.0" in printed and "past the opening's side" in printed,
+          f"a span past the opening's side: the centred door with a WARN naming it ({printed!r})")
+
 def main():
     test_centroid()
     test_landmarks()
@@ -567,6 +620,7 @@ def main():
     test_head_on_road()
     test_head_on_road_site()
     test_head_on_plaza_site()
+    test_door_span()
     if failures:
         print(f"{len(failures)} FAILED")
         return 1

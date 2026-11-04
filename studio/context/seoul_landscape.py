@@ -65,7 +65,7 @@ from seoul_landscape_base import (  # noqa: E402
     FACE_BACK, FACE_RIGHT, FACE_SIDE, BAND, BAND_EVERY, BENCH, BIN, BOLLARD, BRASS_W, D, DOOR_H, DOOR_SOUND, FACE_FRONT, FACE_LEFT, FLAG_D, FLAG_N,
     FLAG_S, F_BAND, F_BED, F_BRASS, F_BRONZE, F_DARK, F_GLASS, F_GLOW, F_INK, F_LAWN, F_MARK, F_SLAB, F_YARD,
     F_YARD_BED, GRATE, GRID, JOINT, KEY_KINDS, KEY_LOWEST, KEY_PIECES, L, LAMP, L_BAY, L_COLLAR, L_EXIT, L_FRAME, L_PAD,
-    S5, door_point, L_EXIT_LINE, L_FACE, L_FOOT, L_MARK, L_THRESHOLD, L_THRESHOLD_LINE, L_WALK, MAX_PART, Out,
+    S5, door_gap, door_point, head_door_point, L_EXIT_LINE, L_FACE, L_FOOT, L_MARK, L_THRESHOLD, L_THRESHOLD_LINE, L_WALK, MAX_PART, Out,
     PAVILION_LIGHT, PIECE_KINDS,
     ROAD_Z, ROWS, SET, SIGN_FONT, SP, STREET, SURF_LAWN, SURF_OVER, SURF_PAVE, Site, TREE, house_meta, pad, path,
 )
@@ -661,7 +661,7 @@ def service_heads(s, o):
     owners = [p for _, p in s.owners()]
     for head in s.heads:
         face, edge, g0, g1 = pavilion_over(s, o, head)
-        if math.dist(door_point(head["box"], face, 0), (s.cx, s.cy)) < D["plaza_r"]:
+        if math.dist(head_door_point(head, 0), (s.cx, s.cy)) < D["plaza_r"]:
             continue
         name = f"{head['name']} path"
         out = 1 if face in ("N", "E") else -1
@@ -699,15 +699,14 @@ def clear_path(o, name, a, b, owners):
 FACE_NORMAL = {"W": FACE_LEFT, "S": FACE_BACK, "E": FACE_RIGHT, "N": FACE_FRONT}   # a yaw-0 plate's face toward it
 
 
-def walls_round(o, box, opening, sides, h, face, owners, meta):
+def walls_round(o, box, opening, sides, h, face, owners, meta, span=None):
     """The walls of a head between box (their outline) and opening, on sides (0 west, 1 south, 2 east, 3 north; west
-    and east run the full depth, south and north between them), the one on `face` round a door centred on the
-    opening, with its header and a threshold; each piece cut clear of the other owners (a corner may meet a road).
+    and east run the full depth, south and north between them), the one on `face` round a door on span (from, to)
+    along the face when given, else centred on the opening (door_gap), with its header and a threshold; each piece cut clear of the other owners (a corner may meet a road).
     The walls and the threshold stand on the plate's top and close the street from below under them (Out.bases):
     returns the door (face, its wall's outer coordinate, the gap's ends)."""
     x0, y0, x1, y1 = box
     ox0, oy0, ox1, oy1 = opening
-    door = D["door"]
     if FACE_SIDE[face] not in sides:
         raise ValueError(f"seoul_landscape: a head over {opening} has no {face} wall for its door")
     # each wall: (side, its rect across (a0, a1) and along (b0, b1) the wall, along x or not)
@@ -726,8 +725,7 @@ def walls_round(o, box, opening, sides, h, face, owners, meta):
         if side != FACE_SIDE[face]:
             put(b0, b1, ROAD_Z, h, base=True)
             continue
-        mid = ((ox0 + ox1) if along_x else (oy0 + oy1)) / 2
-        g0, g1 = mid - door / 2, mid + door / 2
+        g0, g1 = door_gap(opening, face, span)
         put(b0, g0, ROAD_Z, h, base=True)
         put(g1, b1, ROAD_Z, h, base=True)
         put(g0, g1, DOOR_H, h)
@@ -789,11 +787,11 @@ def head_top(o, name, box, opening, door, h, sides, owners, meta):
 
 def pavilion_over(s, o, head):
     """A service head: a dark-stone pavilion over s5's stair (s5 builds the stair in its opening), walls on the sides
-    no other owner closes, its door on the face s5 gives (west when none)."""
+    no other owner closes, its door on the face s5 gives (west when none), on s5's span when it gives one."""
     meta = house_meta(o, "service_head", head["name"])
     h = D["pavilion_h"]
     owners = [p for _, p in s.owners() if not in_poly(poly_center(p), box_poly(head["opening"]))]
-    door = walls_round(o, head["box"], head["opening"], head["walls"], h, head["door"], owners, meta)
+    door = walls_round(o, head["box"], head["opening"], head["walls"], h, head["door"], owners, meta, head["span"])
     head_top(o, head["name"], head["box"], head["opening"], door, h, head["eaves"], owners, meta)
     return door
 
