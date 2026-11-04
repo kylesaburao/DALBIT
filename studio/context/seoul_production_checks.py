@@ -5,7 +5,8 @@ checks(ctx, tables) -> list of (passed, message): one for one against the archiv
 structure's rules (ring sag, ladder pitch, gates, the rig's clearances, the risers), the spots, and the part rows
 (read back through seoul_rows.reader: the per-model part cap, every archive object's id in Meta, the part total, the
 gates, every light, beam and emitter dark, the fixture models' names, every fixture touching its mount, the LED strip
-runs with their show attributes and domains, and the Tower white strips).
+runs with their show attributes and domains, and the Tower white strips), and the LED strip runs against the venue's run
+contract (seoul_show_runs.validate).
 Loaded by seoul_production.py (its checks(ctx, tables) calls this file's), which it loads by path in turn for the
 names it shares: the archive roles, the table names, the sentinels and the geometry helpers.
 """
@@ -24,6 +25,7 @@ SP = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production.py")
                     "FIT_TOL", "ANGLE_TOL", "_tables", "_stadium_value", "_placeholders_in_use", "_plinths", "_unit",
                     "_local", "_angle_gap"))
 AVATAR_H = SP["AVATAR_H"]
+SHOW_RUNS = SP["SHOW_RUNS"]  # the venue's run contract (seoul_show_runs.py)
 RW = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_rows.py"), run_name="notmain")
 sr, fx, rig = RW["sr"], RW["fixtures"], RW["rig"]
 
@@ -500,6 +502,8 @@ def checks(ctx, tables):
     out += _check_structure(ctx, prod)
     out += _check_spots(ctx, prod)
     out += _check_rows(ctx, prod)
+    # the rig's LED strip runs against the venue's run contract (the towers' runs join in s4's checks, which run later)
+    out += SHOW_RUNS["validate"](SHOW_RUNS["section_runs"](prod), prod["ArchDomains"])
     missing = sorted({o["material"] for r in PRODUCTION_ROLES + RIGGING_ROLES + EXPERIENCE_ROLES
                       for o in ctx.role(r)} - set(FINISH))
     out.append((not missing, "every archive material has a finish%s" % (": " + ", ".join(missing) if missing else "")))

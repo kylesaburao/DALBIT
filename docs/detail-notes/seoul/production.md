@@ -87,9 +87,9 @@ Kit.Sound.PlacedZoneAttribute is set; the roll-off comes from the Placed row (b3
 
 ### Spots (for b4's crowd and DJ consumers; b4's shape, 2026-11-02)
 
-- `Counters` (10): `{ Station, Stand, Facing, Wait, Gear }`. Stand and Facing come from experience.dj_location
-  (position, azimuth_deg) and stage.dj_counter (facing_azimuth_deg): the stand point on the deck behind each counter,
-  facing out. `Wait` and `Gear` are nil for the stadium (no waiting spot, no console gear animations).
+- `Counters` (10): `{ Id, Station, Stand }`, in plan azimuth order round the ring (b4's rotation spreads DJs by index):
+  the stand point on the deck behind each counter, from experience.dj_location. No Wait or Gear (absent: no waiting
+  spot, no console gear animations).
 - `Approach` (10, by station): `{ Points }`: each counter's last walked points from the floor to its Stand (up the
   stage's stair head, s2's, to the deck, then to the stand).
 - `Floor`: `{ Centre, InnerR, OuterR, Z, Exclusions }`: an annulus, InnerR the platform's edge, OuterR about 223 (the
@@ -114,18 +114,65 @@ Kit.Sound.PlacedZoneAttribute is set; the roll-off comes from the Placed row (b3
   Azimuth, Mount, BindingKey, Zone }`. Position plan studs (z above the street); Yaw and Tilt degrees (Tilt -90 =
   straight down); Azimuth the plan angle about the stadium centre in degrees [0, 360); Zone the fixture's zone id.
 - `Zones`: rows `{ Id, Topology, Center {x,y,z}, HalfExtents {x,y,z}, FocusHeight (or nil), ParentId (or nil) }`
-  (ShowNames.Topology values): `floor` (surface: the audience floor's box, half height 0), `sector.<n>` (surface: the
-  floor under ring sector n, parent `floor`; ring heads' zone), `pylon.<n>` (volume: the floor in front of pylon n that
-  its heads light; pylon n's heads' zone). Ring heads also carry ringPhase = Azimuth / 360.
-- Heads' `Yaw` is the mount yaw (Kit.yaw): mount-local -Z faces the stadium centre, Yaw = Azimuth + 90. `Root.version`
-  is a number (the manifest's revision).
+  (ShowNames.Topology values): `floor` (surface: the audience floor's box, half height 0), `ring` (ring: the
+  production annulus at the ring heads' tilt height; the ring heads' zone, with ringPhase = Azimuth / 360),
+  `sector.<n>` (surface: the floor under ring sector n, parent `floor`), `pylon.<n>` (volume: the floor in front of
+  pylon n that its heads light; pylon n's heads' zone).
 - `HeadLimits`: `{ PanMin, PanMax, TiltMin, TiltMax, PanVelocity, TiltVelocity, PanAcceleration, TiltAcceleration }`
   in radians, rad/s and rad/s^2 (ShowTypes.Limits), one set for every stadium head; `HeadRest = { Pan, Tilt }`.
 - `Spots`: as above.
 
+### Show and ArchDomains (answer 63; b1's venue contract v1.3)
+
+- `Show = { Venue, Rig, Runs }`: the venue id, the show rig's Models index, and `Runs = { { Model, Run } }`, each LED
+  strip run's Models index and its stable run id. SeoulProduction.luau applies VenueNames' Tag.Rig and Attr.Venue to the
+  rig and Tag.Fixture, Attr.Run and Attr.Venue to each run (SeoulShow's row form); the plan carries no show names.
+- LED white strips (show-driven, steadily lit until the stadium's show runs): one strip per ring piece on each of the
+  three rings' outer faces, 18 runs (one per ring per sector), run id = fixture id `house.rigging.led_strip.NNN` (family
+  LedStrip, by ring then sector), each run a model `LedStripNNN` under the Rig's `led` group; each strip part carries
+  ShowDomain (the run id) and ShowSample (1..n clockwise).
+- `ArchDomains`: 18 rows `{ id, group ("sector.<n>"), topology "path", sampleCount, origin 0, direction 1, radius (ring
+  mid radius over the production ring's) }`, shaped for RoomTypes.ArchDomain; also in SeoulShowPlan.Production. A
+  client maps samples through the ShowDomain/ShowSample attributes (Parts indices are not stable across regenerations).
+- Tower white strips (always lit, architecture): the megacolumns' four corners and a line under each ring piece, broken
+  round hung mounts, finish `K:SeoulTowers.TowerWhite` (s4's Kit.SeoulTowers.Finish).
+
+The venue's run contract is one module, `studio/context/seoul_show_runs.py` (pure Python, loaded with runpy or
+imported), which both sections code against:
+- Run ids: the rig's `house.rigging.led_strip.NNN` (`RIG_RUN_ID`; seoul_production.py's `LED_ID` is this one) and the
+  towers' `house.<TowerKey>.<role>.NNN` (`TOWER_RUN_ID`), NNN from 001 within its tower and role.
+- Domain rows: `{ id, group, topology, sampleCount, origin 0, direction 1, radius }`. The rig's group is `sector.<n>`,
+  its topology `path` and its radius in (0, 1]; a tower's group is its tower key and its radius 1. sampleCount is at
+  least 1.
+- `TOWER_RUNS`, the towers' 16 runs (agreed by s4 and s3 through d2), tower -> role -> (topology, count): Needle ribbon
+  (path, 4); Gust corner_line (path, 4), diagonal_line (path, 4), outline (ring, 1); SkyGate frame_edge (ring, 1),
+  curve_line (path, 2). Not runs: the foot rings, NEEDLE's glass band, the node plates (sampled on a ribbon run), the
+  tip lamp and SKY GATE's warm ribs. `tower_run_ids()` lists the 16 ids.
+- `validate(runs, domains, expected=None)` checks the id formats, ids unique across the runs and across the domains,
+  runs and domains one to one, every row's fields complete and in range, sampleCount at least 1, and, given
+  `expected` (TOWER_RUNS' shape), the tower runs exactly that table's ids and topologies. Production's checks run it on
+  its 18 runs.
+- `venue_checks(ctx)` validates every venue section that has run (Production's Show.Runs, the Towers' ShowLines runs)
+  together, with the towers' set against TOWER_RUNS. Production runs before Towers, so the towers' checks call it:
+  `out += SHOW_RUNS.venue_checks(ctx)`.
+
+### Rig envelopes (answer 90)
+
+The towers carry the rig: the megacolumns rise through each tower's base and the trusses leave its drum-side face.
+`rig_envelopes(ctx)` (seoul_production.py, from ctx and the archive only; the boxes are
+`seoul_production_rig.envelopes`) gives the clearance boxes s4 keeps its towers out of, `{ Id, Role, C, S, Yaw }` in
+plan studs, z above the street: each footing as built (`footing`); each column grown by the most its detail stands
+proud (splice bands with their bolts, the Tower white corner strips, the cap overhang) from its foot to the cap plate's
+top (`column`); each column's foot, the base plate's reach past the faces and the plate plus stiffeners' height
+(`column_foot`, the column's Id); each collecting beam grown by its flanges (`collecting_beam`); and each radial truss
+as one box round its chords, verticals, diagonals and gussets, from the collecting beam to its inner end, between the
+lower chord's underside and the upper chord's top (`radial_truss`, Id `house.rigging.radial_truss.NNN`). Every margin
+is the rig module's detail constants. The suites check that every footing, column, beam and truss part lies inside
+one of its member's envelopes.
+
 ## Built tree (`Workspace.DalbitSeoul.Production`)
 
-- `Compounds`: one Atomic model per compound (plinth, fence, gate, cabinets, pylon structure).
+- `Compound01`..`Compound08`: one Atomic model per compound, holding Ground, Fence, Cabinets, Pylon, Ladder and Gate.
 - `Frame`: the rig's structure in Atomic chunks (footings and columns, trusses, rings, PA steel).
 - `Rig`: the show rig model, attribute `ShowVenue` = the venue id and tag `ShowRig` (names from VenueNames once on
   main; until then SeoulNames.Production), holding every fixture model in folders by Group. Each fixture model's Name
@@ -150,6 +197,6 @@ inward normal for ring heads, as EclipseManifest). Zones: one per ring sector, o
 Minimal and dormant until the show is designed: Id, Zone, Lists, Manifest = "SeoulManifest", Plan = "SeoulShowPlan",
 Show = { Heads = false, Families = {} }, Beat = { Shake = false, Djs = false, Dancers = false, Npcs = false,
 EnergyStep = Kit.ClubLife.ShowBeat.EnergyStep, MaxLate = Kit.ClubLife.ShowBeat.MaxLate } (by reference), Crowd =
-{ Counts = { Day = 60, Night = 90, Event = 120 }, StartDancing, Shake = { Club, Pit, Rim } }, Djs = { Cast =
+{ Counts = { Low = 60, Night = 90, Full = 120 }, StartDancing, Shake = { Club, Pit, Rim } }, Djs = { Cast =
 { Headliner, Hype (6) } (placeholder looks), Rotation = { Kind = "counter", Every = "track" } }; no Rave, no Room. All
 frozen. The crowd level attribute's name is b3's. Lands only after b1's contract is on main.

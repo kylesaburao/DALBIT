@@ -16,8 +16,9 @@ models <Key>_Crown_<n> (at most CHUNK_CAP parts each); its lit show lines in one
   51) with the house mast lamp at its tip: a P:Glow cube named MastGlow, DETAIL mast glow on a side, steady (CityLights
   never switches the name). No show lines here (the bands and node plates are seoul_towers_lines').
 - GUST (answers 81, 93, 109): the stepped top. A flat roof over the whole loft top at the foot (97% of the archive's
-  top), and on the outer half (the half away from the arrival axis, cut by the line through the top's centre along the
-  axis: derived from the axis, so it follows the tower wherever its pad is) a glazed band in the facade's look up to
+  top), and on the outer half (the half on the spec's step_tall side, away from the arrival axis, cut by the line
+  through the top's centre along the axis: seoul_towers_loft.axis_side resolves the side from the axis and the pad, so
+  it follows the tower wherever its pad is) a glazed band in the facade's look up to
   the archive's top, roofed. The roof outline is the show run house.Gust.outline.001 (ring): both roofs' outer edges
   and the riser's two ends, four separate strips' chains (the Runs API's gaps between them).
 - SKY GATE (answers 71, 76, 83, 84, 94, 103): seoul_towers_crown_gate.py's (its docstring).
@@ -71,7 +72,6 @@ seoul_towers_crown_checks.py (the checks).
 
 The suite: python3 studio/context/tests/seoul_towers_crown_test.py
 """
-import math
 import runpy
 import sys
 from pathlib import Path
@@ -93,6 +93,7 @@ SKY = runpy.run_path(str(HERE / "seoul_towers_sky.py"), run_name="notmain")   # 
 CROWNS_KEY = "Crowns"                              # add()'s own table
 FIGURES_KEY, FIGURE_NAME, FIGURE_VALUE = "figures", "name", "value"   # a Crowns entry's figures records
 FIGURE_JOIN = "."                                  # a nested figure's name: <outer>.<inner>
+STEP_TALL, FRAME_SIDE = "step_tall", "frame_side"  # the design specs' side fields (seoul_towers_loft DESIGN_SPECS)
 DOMAINS_KEY, SHOW_KEY = ST.ARCH_DOMAINS, ST.SHOW   # the section's shared tables (seoul_towers.merge_module)
 SHOW_VENUE, SHOW_RUNS = ST.SHOW_VENUE, ST.SHOW_RUNS
 RUN_MODEL_KEY, RUN_ID_KEY = LN.RUN_MODEL, LN.RUN_ID   # a Show.Runs row's keys
@@ -113,8 +114,6 @@ NEEDLE_TOP = FR.NEEDLE_TOP                         # the mast's top (answer 51, 
 MAST_PIECES, MAST_D, MAST_TAPER = FR.MAST_PIECES, FR.MAST_D, FR.MAST_TAPER
 MAST_RING_H, MAST_RING_OUT = FR.MAST_RING_H, FR.MAST_RING_OUT
 GLOW = ST.DETAIL["mast"]["glow"]                   # Context.mast's MastGlow cube side
-ARCHIVE_SOUTH = -90.0    # the archive's south (degrees CCW from its east): the grand entrance's side, where the
-                         # arrival axis runs out from the root to the boulevard (seoul_plan: its south faces the city)
 
 # ---------------------------------------------------------------------------------------------------- decisions
 # NEEDLE's point (answer 82: 4 or 5 stepped tiers under the tip; the board's stepped crown).
@@ -157,19 +156,15 @@ def foot_polygon(ctx, record):
     return poly, TL.vertex_mean(poly)
 
 
-def boulevard(ctx):
-    """The arrival axis's plan unit toward the boulevard."""
-    yaw = math.radians(ctx.yaw(ARCHIVE_SOUTH))
-    return (math.cos(yaw), math.sin(yaw))
+def boulevard(ctx, key):
+    """The arrival axis's plan unit toward the boulevard (seoul_towers_loft.axis_side ALONG_AXIS, key's pad)."""
+    return TL.axis_side(ctx, key, TL.ALONG_AXIS)
 
 
-def toward_axis(ctx, centre):
-    """The plan unit square to the arrival axis pointing from centre toward the axis (through the root)."""
-    a = boulevard(ctx)
-    c = (-a[1], a[0])
-    if c[0] * (ctx.root.x - centre[0]) + c[1] * (ctx.root.y - centre[1]) < 0:
-        c = (-c[0], -c[1])
-    return c
+def spec_side(ctx, key, field):
+    """The plan unit the design spec's side field names (GUST step_tall, SKY GATE frame_side), resolved from the
+    arrival axis and key's pad by seoul_towers_loft.axis_side: the one source for toward and away from the axis."""
+    return TL.axis_side(ctx, key, TL.DESIGN_SPECS[key][field])
 
 
 # ---------------------------------------------------------------------------------------------------- the writer
@@ -276,14 +271,13 @@ def mast(w, apex, pbase, pz):
 
 # ---------------------------------------------------------------------------------------------------- GUST
 def gust_step(ctx, record):
-    """{foot, top, outer (the taller half's plan polygon), whole (the foot polygon), centre, out (plan unit away from
-    the axis)}."""
+    """{foot, top, outer (the taller half's plan polygon: the half on the spec's step_tall side, away from the axis),
+    whole (the foot polygon), centre, out (that side's plan unit)}."""
     poly, centre = foot_polygon(ctx, record)
-    away = toward_axis(ctx, centre)
-    away = (-away[0], -away[1])
-    outer = LY.clip(poly, away, away[0] * centre[0] + away[1] * centre[1])
+    tall = spec_side(ctx, record["key"], STEP_TALL)
+    outer = LY.clip(poly, tall, tall[0] * centre[0] + tall[1] * centre[1])
     return dict(foot=crown_foot(ctx, record), top=archive_top(ctx, record["key"]), whole=poly,
-                outer=LY.ccw(outer), centre=centre, out=away)
+                outer=LY.ccw(outer), centre=centre, out=tall)
 
 
 def gust(ctx, w, runs, record):

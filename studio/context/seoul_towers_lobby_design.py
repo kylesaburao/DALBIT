@@ -1,0 +1,436 @@
+#!/usr/bin/env python3
+"""A design tower's ground lobby, its rows (brief 42, s4; answers 6, 49, 87 to 91, 96 to 100, 104 to 106):
+seoul_towers_lobby.add() builds every tower whose record's source is DESIGN here, and every ARCHIVE one as before.
+The plan is seoul_towers_lobby_design_plan's; the checks are seoul_towers_lobby_design_checks'. Rows through s1's
+writer (seoul_rows.RowWriter, docs/detail-notes/seoul/rows.md); placement only through ctx, the tower record and the
+joint, never world coordinates.
+
+What it builds, in the Model `Lobby` (stream default) of the tower's Persistent model:
+- Shell: the stone floor at s2's slab (its top s2's SLAB_TOP), from the ring's outer face to s2's seam over the
+  opening, cut round the core's shafts and each megacolumn's foot zone (s3's base plate and stiffeners, which stand on
+  it); the neck's roof at s2's opening head; the cove along the ring's glass; downlights under the neck's roof; a
+  brass ring round the core.
+- Ceiling: the hall's oak ceiling slab (ZC to TOP_GLASS) over the base and the ring, cut round each megacolumn's
+  envelope.
+- Ring: the ring's roof layer from TOP_GLASS to TERRACE_Z (flat: the terrace's floor, answer 96, built on next) and its
+  outer face's fins and foot band (s2's section and finishes, answers 57 and 87): Stainless fins at s2's pitch from the
+  plinth to the ceiling (over the canopy's width from the canopy's top), a BlackStone plinth, a Glow strip and a stone
+  lip, the foot band stopping at the street door.
+- Glazing: the ring's glass (bays of s2's FINS_PER_BAY fins, mullions stopping under the cove's ledge and a storey
+  transom inside the glass, the street entrance's head and its leaves parked inward of the mullions, no bay mullion
+  where they park), the end lines' glass from the ring's glass to the end rays, the neck's two glass end walls (floor
+  to s2's head) and the clerestory over the neck's roof along the hall's drum side.
+- Core and LiftLobby: seoul_towers_lift's lift lobby at floor key Lobby (its Lifts row), the board-formed core skin and
+  the tower's bilingual name.
+- Fitout: the reception desk, floating seating groups, planted trees, the stadium sign's pylon.
+The street entrance's canopy (Shell) stands on the side away from the drum, where the axis crosses the ring.
+
+API
+    build_design_lobby(ctx, rows, tower, ids, site) -> (Lifts row, LobbyOpenings rows, Arrivals row, Terraces row):
+        site is seoul_towers_lobby_design_plan.site_obstacles(ctx), read once per section
+    add_design(ctx, rows, towers, ids) -> {KEY_LIFTS, KEY_OPENINGS, KEY_ARRIVALS, KEY_TERRACES} for the design towers
+        (seoul_towers_lobby.add merges them with the archive towers')
+
+The `Arrivals` table (answer 100, for s5): per tower key {x0, y0, x1, y1, z, stairW, liftW, depth}: the plan rect
+reserved for s5's podium stair and service lift side by side (the floor stays whole there until s5 sends its rects),
+z the floor's top.
+The `Terraces` table (answers 96 to 98, for the next step): per tower key {z, outline, outerEdge, ends}: the ring
+roof's walkable polygon at z TERRACE_Z, its outer edge (the glass rail's line), and the joint's two ends
+({inner, outer} points, CCW about the drum).
+"""
+import math
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent / "gates"))
+import seoul_rows as SR  # noqa: E402
+import seoul_stadium_drum as SD  # noqa: E402
+import seoul_towers as ST  # noqa: E402
+import seoul_towers_drum_line as DL  # noqa: E402
+import seoul_towers_joint as TJ  # noqa: E402
+import seoul_towers_lobby as L  # noqa: E402
+import seoul_towers_lobby_design_plan as DP  # noqa: E402
+import seoul_towers_rows as TR  # noqa: E402
+from seoul_towers_layout import (  # noqa: E402
+    CANOPY_T, COMPONENT_LOBBY, CORE_WALL, D, DN, DOOR_H, DOWNLIGHT, DOWN_FACE, ENTRANCE_W, EPS, FIN2_D, FIN2_W,
+    FIN_BLACKSTONE, FIN_BRASS, FIN_CONCRETE, FIN_GLASS, FIN_GLOW, FIN_OAK, FIN_STAINLESS, FIN_STONE, FLOOR,
+    FLOOR_LOBBY, GLASS_T, GROUP, KEY_ARRIVALS, KEY_LIFTS, KEY_OPENINGS, KEY_TERRACES, LIGHT_COVE, LIGHT_DOWN,
+    LOBBY_H, M_CEILING, M_CORE, M_FITOUT, M_GLAZING, M_LOBBY, M_RING, M_SHELL, N_COVE, PATH_SEP, RECESS, ROLE, S,
+    SET, STADIUM_EN, STADIUM_KO, ZC, Chain, box_at, ccw, clip, dedupe, facing, offset_chain, plate, region_plate,
+    vdot, vlen, vlerp, vsub, vunit)
+from seoul_towers_lift import lift_layout, lift_lobby, local_rect  # noqa: E402
+
+HEAD_H = L.HEAD_H              # the entrance's head member (seoul_towers_lobby's)
+MIN_BAY = ST.MIN_BAY           # no mullion closer than this to an opening's edge (the facade's)
+PYLON_H = L.PYLON_H             # the stadium sign's pylon: a door's height (seoul_towers_lobby's)
+
+
+# ---------------------------------------------------------------------------------------------------- the models
+def _models(rows, tower, ids):
+    placement = tower["key"] + PATH_SEP + M_LOBBY
+    lobby = rows.model(M_LOBBY, tower["model"], SR.STREAM_DEFAULT, attrs={
+        ST.ATTR_SOURCE: ids.next(ROLE["glazing"]), ST.ATTR_GROUP: GROUP, ST.ATTR_COMPONENT: COMPONENT_LOBBY,
+        ST.ATTR_PLACEMENT: placement})
+    sub = {name: rows.model(name, lobby, SR.STREAM_DEFAULT)
+           for name in (M_SHELL, M_CEILING, M_GLAZING, M_RING, M_CORE, M_FITOUT)}
+
+    def meta(role, model):
+        return dict(meta=rows.meta(ids.next(ROLE[role]), GROUP, ROLE[role], placement), model=sub[model])
+
+    return lobby, meta
+
+
+# ---------------------------------------------------------------------------------------------------- slabs
+def slabs(rows, plan, lay, site, kw):
+    """The floor (cut round the core's shafts and the columns' foot zones), the hall's ceiling (cut round the
+    columns' envelopes), the ring's roof layer and the neck's roof. kw: {floor, ceiling, roof, neck} -> row kwargs."""
+    z, yaw = plan["z"], plan["bearing"]
+    core = DP.rect_poly(local_rect(lay, lay["ub"], lay["uf"], lay["vb0"], lay["vb1"]))
+    feet = [c["foot"] for c in site[DP.COLUMNS]]
+    envs = [ccw(DL.offset(c["env"], SET)) for c in site[DP.COLUMNS]]
+    region_plate(rows, [plan["lobby"], core] + feet, z["floor_bottom"], z["floor_top"], yaw, finish=FIN_STONE,
+                 flags=S, **kw["floor"])
+    region_plate(rows, [plan["hall"]] + envs, z["ceiling"], z["top_glass"], yaw, finish=FIN_OAK, flags=S,
+                 **kw["ceiling"])
+    region_plate(rows, [plan["band"]], z["top_glass"], z["terrace"], yaw, finish=FIN_CONCRETE, flags=S, **kw["roof"])
+    region_plate(rows, [plan["neck"]], z["head"], z["neck_top"], yaw, finish=FIN_CONCRETE, flags=S, **kw["neck"])
+
+
+def core_inlay(rows, lay, kw):
+    """A brass line round the core, a core wall out from it, flush in the floor (seoul_towers_lobby.inlays' ring)."""
+    pad = CORE_WALL
+    z0, z1 = SET - ST.BRASS_LINE_D, SET
+    x0, y0, x1, y1 = local_rect(lay, lay["ub"] - pad, lay["um"] + pad, lay["vb0"] - pad, lay["vb1"] + pad)
+    w = ST.BRASS_LINE
+    for p, q in (((x0 - w / 2, y0), (x1 + w / 2, y0)), ((x0 - w / 2, y1), (x1 + w / 2, y1)),
+                 ((x0, y0 + w / 2), (x0, y1 - w / 2)), ((x1, y0 + w / 2), (x1, y1 - w / 2))):
+        box_at(rows, vlerp(p, q, 0.5), vunit(vsub(q, p)), vlen(vsub(q, p)), w, z0, z1, finish=FIN_BRASS, flags=D,
+               **kw)
+
+
+# ---------------------------------------------------------------------------------------------------- the ring's face
+def _yaw_long(poly):
+    """The yaw of a polygon's longest edge: plate()'s frame, so a band along it is one box and two wedges."""
+    n = len(poly)
+    a, b = max(((poly[k], poly[(k + 1) % n]) for k in range(n)), key=lambda e: vlen(vsub(e[1], e[0])))
+    return math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+
+
+def _off_door(plan, quad):
+    """The quad less the street door's opening (its width across the glass), as 0 to 2 convex pieces."""
+    c, nrm = plan["entrance_at"], plan["entrance_normal"]
+    t = (-nrm[1], nrm[0])
+    mid = (sum(p[0] for p in quad) / len(quad), sum(p[1] for p in quad) / len(quad))
+    if vlen(vsub(mid, c)) > L.CANOPY_W + max(vlen(vsub(p, mid)) for p in quad):
+        return [quad]
+    w0 = vdot(t, c)
+    half = (plan["entrance"][1] - plan["entrance"][0]) / 2
+    return [ccw(p) for p in (clip(quad, t, w0 + half), clip(quad, (-t[0], -t[1]), -(w0 - half))) if len(p) > 0]
+
+
+def foot_band(rows, plan, kw):
+    """s2's foot band along the ring's outer face: the plinth under the fins, the Glow strip, the stone lip, each end
+    stopping SET short of the end lines' glazing (an end run may cross the ring's skin)."""
+    rd = plan["ring"]
+    layers = ((0.0, rd["skin"], 0.0, rd["plinth_h"], SD.STONE, SD.LOCKED),
+              (rd["lip_w"], rd["lip_w"] + rd["glow_w"], rd["plinth_h"], rd["plinth_h"] + rd["glow_h"], SD.GLOW,
+               SD.GLOW_FLAGS),
+              (0.0, rd["lip_w"], rd["plinth_h"], rd["plinth_h"] + rd["lip_h"], SD.STONE, SD.PLAIN))
+    for out_from, out_to, z0, z1, finish, flags in layers:
+        for quad in DP.ring_layer(plan, out_from, out_to, DP.end_glazing() + SET):
+            for piece in _off_door(plan, quad):
+                plate(rows, piece, z0, z1, _yaw_long(piece), finish=finish, flags=flags, **kw)
+
+
+def _fin_chain(plan):
+    rd = plan["ring"]
+    out = rd["lip_w"] + rd["glow_w"] + (rd["fin_d"] - SET) / 2
+    far = DL.split(DL.offset(plan["base"], TJ.TERRACE_OUT - out), plan["end_line"])[0]
+    return Chain(dedupe(far))
+
+
+def fin_spots(plan):
+    """[(centre, outward normal, z0)]: the fins along the ring's outer face at s2's pitch from the street door's
+    middle, none in the door, those over the canopy's width from its top, a corner's fin on the corner's bisector."""
+    rd = plan["ring"]
+    chain = _fin_chain(plan)
+    s_mid = chain.nearest(plan["entrance_at"])
+    end_clear = rd["fin_d"] + GLASS_T
+    corner = rd["fin_t"]
+    door = (plan["entrance"][1] - plan["entrance"][0]) / 2 + rd["fin_t"]
+    canopy_half = L.CANOPY_W / 2 + rd["fin_t"]
+    over = LOBBY_H + CANOPY_T + SET
+    k_lo = -int(s_mid // rd["pitch"])
+    k_hi = int((chain.length - s_mid) // rd["pitch"])
+    out = []
+    for k in range(k_lo, k_hi + 1):
+        s = s_mid + k * rd["pitch"]
+        if s < end_clear or s > chain.length - end_clear or abs(s - s_mid) < door:
+            continue
+        p, seg, t = chain.point(s)
+        nrm = (t[1], -t[0])
+        for v in (seg, seg + 1):
+            if 0 < v < chain.n and abs(s - chain.cum[v]) < corner:
+                _, _, t0 = chain.edge(v - 1)
+                _, _, t1 = chain.edge(v)
+                p = chain.poly[v]
+                nrm = vunit((t0[1] + t1[1], -t0[0] - t1[0]))
+        out.append((p, nrm, over if abs(s - s_mid) < canopy_half else rd["plinth_h"]))
+    return out
+
+
+def fins(rows, plan, kw):
+    rd = plan["ring"]
+    for p, nrm, z0 in fin_spots(plan):
+        box_at(rows, p, nrm, rd["fin_d"] - SET, rd["fin_t"], z0, ZC, finish=SD.STAINLESS, flags=SD.LOCKED, **kw)
+
+
+# ---------------------------------------------------------------------------------------------------- the glazing
+def _in(t):
+    """The inward normal of a CCW chain's segment with unit tangent t."""
+    return (-t[1], t[0])
+
+
+def _mullion(rows, p, t, z0, z1, kw):
+    """A mullion inside the glass (the fins stand outside it)."""
+    n = _in(t)
+    c = (p[0] + n[0] * (GLASS_T + FIN2_D) / 2, p[1] + n[1] * (GLASS_T + FIN2_D) / 2)
+    box_at(rows, c, t, FIN2_W, FIN2_D, z0, z1, finish=FIN_STAINLESS, flags=S, **kw)
+
+
+def _pane(rows, p0, p1, t, z0, z1, kw, transom=True):
+    """Glass from z0 to z1 on p0..p1, cut by a transom inside it at the storey line when it spans it."""
+    mid, length = vlerp(p0, p1, 0.5), vlen(vsub(p1, p0))
+    cuts = [(z0, z1)]
+    if transom and z0 < FLOOR - FIN2_W < z1 - FIN2_W:
+        cuts = [(z0, FLOOR - FIN2_W / 2), (FLOOR + FIN2_W / 2, z1)]
+        n = _in(t)
+        c = (mid[0] + n[0] * (GLASS_T + FIN2_D) / 2, mid[1] + n[1] * (GLASS_T + FIN2_D) / 2)
+        box_at(rows, c, t, length - FIN2_W, FIN2_D, FLOOR - FIN2_W / 2, FLOOR + FIN2_W / 2, finish=FIN_STAINLESS,
+               flags=S, **kw)
+    for a, b in cuts:
+        box_at(rows, mid, t, length, GLASS_T, a, b, finish=FIN_GLASS, flags=S, **kw)
+
+
+def glass_splits(plan, k):
+    """Facet k's split arcs on the ring's glass, its ends included: a mullion every s2 bay (FINS_PER_BAY fins) from
+    the door's middle, the door's edges, no bay mullion in the door or within ENTRANCE_W / 2 of its edges (where its
+    leaves park), nor within MIN_BAY of a facet's end."""
+    glass, rd = plan["glass"], plan["ring"]
+    a, b = glass.cum[k], glass.cum[k + 1]
+    e0, e1 = plan["entrance"]
+    mid = (e0 + e1) / 2
+    bay = rd["pitch"] * rd["bay_fins"]
+    edges = [e for e in (e0, e1) if a + MIN_BAY < e < b - MIN_BAY]
+    pts = []
+    q = math.ceil((a - mid) / bay)
+    while mid + q * bay < b:
+        s = mid + q * bay
+        if s > a + MIN_BAY and s < b - MIN_BAY and not e0 - ENTRANCE_W / 2 < s < e1 + ENTRANCE_W / 2:
+            pts.append(s)
+        q += 1
+    return sorted([a, b] + pts + edges)
+
+
+def _door_head(rows, plan, p0, p1, t, s0, s1, kw):
+    """The door's head member over p0..p1 (arcs s0..s1), short of the full-height mullions at the door's edges."""
+    e0, e1 = plan["entrance"]
+    cut0 = FIN2_W / 2 if abs(s0 - e0) < EPS else 0.0
+    cut1 = FIN2_W / 2 if abs(s1 - e1) < EPS else 0.0
+    length = vlen(vsub(p1, p0))
+    a, b = vlerp(p0, p1, cut0 / length), vlerp(p0, p1, 1 - cut1 / length)
+    box_at(rows, vlerp(a, b, 0.5), t, length - cut0 - cut1, FIN2_D, DOOR_H, DOOR_H + HEAD_H, finish=FIN_STAINLESS,
+           flags=S, **kw)
+
+
+def ring_glazing(rows, plan, kw):
+    """The ring's glass bays, its mullions (stopping under the cove's ledge, ZC - COVE_DROP) and the street door's head
+    and transom."""
+    glass = plan["glass"]
+    e0, e1 = plan["entrance"]
+    top = ZC - ST.COVE_DROP - SET
+    for k in range(glass.n):
+        a, b, t = glass.edge(k)
+        splits = glass_splits(plan, k)
+        for i, s in enumerate(splits[:-1]):
+            p = glass.point(s)[0] if i > 0 else a
+            tt = t if i > 0 or k == 0 else vunit((t[0] + glass.edge(k - 1)[2][0], t[1] + glass.edge(k - 1)[2][1]))
+            inside_door = e0 + SET < s < e1 - SET
+            _mullion(rows, p, tt, DOOR_H + HEAD_H if inside_door else 0.0, top, kw)
+        for s0, s1 in zip(splits, splits[1:]):
+            f = glass.cum[k + 1] - glass.cum[k]
+            p0, p1 = vlerp(a, b, (s0 - glass.cum[k]) / f), vlerp(a, b, (s1 - glass.cum[k]) / f)
+            if e0 - SET <= (s0 + s1) / 2 <= e1 + SET:
+                _door_head(rows, plan, p0, p1, t, s0, s1, kw)
+                _pane(rows, p0, p1, t, DOOR_H + HEAD_H, ZC, kw)
+            else:
+                _pane(rows, p0, p1, t, 0.0, ZC, kw)
+    _mullion(rows, glass.poly[-1], glass.edge(glass.n - 1)[2], 0.0, top, kw)
+
+
+def _hall_side(plan, points, d):
+    """An open chain moved d toward the hall (away from the drum's centre)."""
+    a, b = points[0], points[1]
+    t = vunit(vsub(b, a))
+    left = (-t[1], t[0])
+    sign = 1 if vdot(left, vsub(a, plan["root"])) > 0 else -1
+    return offset_chain(points, sign * d)
+
+
+def _run(rows, plan, points, z0, z1, kw):
+    """Glass along an open chain (moved GLASS_T / 2 toward the hall), a mullion at each inner joint and its far end."""
+    line = _hall_side(plan, points, GLASS_T / 2)
+    for p, q in zip(line, line[1:]):
+        t = vunit(vsub(q, p))
+        if vdot(_in(t), vsub(p, plan["root"])) < 0:
+            t = (-t[0], -t[1])
+        _pane(rows, p, q, t, z0, z1, kw)
+    for i in range(1, len(line)):
+        t = vunit(vsub(line[i], line[i - 1]))
+        if vdot(_in(t), vsub(line[i], plan["root"])) < 0:
+            t = (-t[0], -t[1])
+        _mullion(rows, line[i], t, z0, z1, kw)
+
+
+def joint_glazing(rows, plan, kw):
+    """The end lines' glass (floor to ceiling), the neck's end walls (floor to s2's head) and the clerestory over the
+    neck's roof along the hall's drum side (to the ceiling)."""
+    z = plan["z"]
+    for run in plan["end_glass"]:
+        _run(rows, plan, run, z["floor_top"], ZC, kw)
+    _run(rows, plan, plan["clerestory"], z["neck_top"], ZC, kw)
+    for e, p in plan["neck_walls"]:   # just inside the opening's span, so s2's drum stopping at its edge stays clear
+        t = vunit(vsub(p, e))
+        n = (-t[1], t[0])
+        if vdot(n, vsub(plan["opening"], e)) < 0:
+            n = (-n[0], -n[1])
+        mid = vlerp(e, p, 0.5)
+        c = (mid[0] + n[0] * (GLASS_T / 2 + SET), mid[1] + n[1] * (GLASS_T / 2 + SET))
+        box_at(rows, c, t, vlen(vsub(p, e)), GLASS_T, z["floor_top"], z["head"], finish=FIN_GLASS, flags=S, **kw)
+
+
+def chain_cove(rows, plan, kw):
+    """Fitout.cove's ledge, lip and glow along the ring's glass under the ceiling, stopping COVE_D short of its ends."""
+    glass = plan["glass"]
+    pts = glass.part(ST.COVE_D, glass.length - ST.COVE_D)
+    wall = offset_chain(pts, GLASS_T / 2)
+    inner = offset_chain(pts, GLASS_T / 2 + ST.COVE_D)
+    lip = offset_chain(pts, GLASS_T / 2 + ST.COVE_D - ST.COVE_T / 2)
+    glow = offset_chain(pts, GLASS_T / 2 + ST.COVE_D - ST.COVE_T - ST.GLOW_W / 2)
+    z0 = ZC - ST.COVE_DROP
+    z_top = z0 + ST.COVE_T
+    z_lip = ZC - ST.COVE_DROP / 2
+    for k in range(len(pts) - 1):
+        t = vunit(vsub(wall[k + 1], wall[k]))
+        yaw = math.degrees(math.atan2(t[1], t[0]))
+        for part in plate(rows, [wall[k], wall[k + 1], inner[k + 1], inner[k]], z0, z_top, yaw, finish=FIN_CONCRETE,
+                          flags=S, **kw):
+            rows.name(part, N_COVE[0])
+        zl = (z_top + z_lip) / 2
+        rows.name(TR.member(rows, lip[k] + (zl,), lip[k + 1] + (zl,), ST.COVE_T, z_lip - z_top, finish=FIN_CONCRETE,
+                            flags=S, **kw), N_COVE[1])
+        zg = z_top + ST.DIFFUSER_T / 2
+        part = TR.member(rows, glow[k] + (zg,), glow[k + 1] + (zg,), ST.GLOW_W, ST.DIFFUSER_T, finish=FIN_GLOW,
+                         flags=DN, **kw)
+        rows.name(part, N_COVE[2])
+        rows.light(part, LIGHT_COVE, "", 0, 0, 0, "", shadows=True)
+
+
+def _chain_hit(points, a, d):
+    """The first crossing of the ray from a along d with an open chain, or None."""
+    best = None
+    for p, q in zip(points, points[1:]):
+        e = vsub(q, p)
+        den = d[0] * e[1] - d[1] * e[0]
+        if abs(den) < EPS:
+            continue
+        w = vsub(p, a)
+        t = (w[0] * e[1] - w[1] * e[0]) / den
+        f = (w[0] * d[1] - w[1] * d[0]) / den
+        if t > 0 and 0 <= f <= 1 and (best is None or t < best):
+            best = t
+    return None if best is None else (a[0] + d[0] * best, a[1] + d[1] * best)
+
+
+def neck_lights(rows, plan, kw):
+    """A downlight under the neck's roof on the opening's axis and each exit's, midway from the seam to the hall."""
+    for p in [plan["opening"]] + plan["exits"]:
+        d = vunit(vsub(p, plan["root"]))
+        q = _chain_hit(plan["drum_chain"], p, d)
+        if q is None:
+            raise ValueError(f"seoul_towers_lobby_design: {plan['key']}'s neck has no hall side behind {p}")
+        c = vlerp(p, q, 0.5)
+        part = box_at(rows, c, d, DOWNLIGHT, DOWNLIGHT, plan["z"]["head"] - RECESS, plan["z"]["head"], finish=FIN_GLOW,
+                      flags=DN, **kw)
+        rows.light(part, LIGHT_DOWN, DOWN_FACE, 0, 0, 0, "", shadows=True)
+
+
+# ---------------------------------------------------------------------------------------------------- fit-out
+def stadium_sign(rows, plan, at, kw):
+    """The way to the stadium (answer 21): a stone pylon by a portal jamb, its plates facing the lobby."""
+    frame = plan["frame"]
+    c = frame.plan(*at)
+    facing(rows, c, frame.d, DP.PYLON_W, DP.PYLON_D, 0.0, PYLON_H, finish=FIN_BLACKSTONE, **dict(kw, flags=""))
+    off = DP.PYLON_D / 2 + L.PLATE_T / 2
+    pc = (c[0] + frame.d[0] * off, c[1] + frame.d[1] * off)
+    top = PYLON_H - DP.BAND / 2
+    L.plates(rows, pc, frame.d, DP.PYLON_W - 2 * L.MULLION_W, [(STADIUM_KO, top - DP.BAND, top),
+                                                                (STADIUM_EN, top - 2 * DP.BAND, top - 3 * DP.BAND / 2)],
+             dict(kw, flags=""))
+
+
+def fitout(rows, plan, lay, zone, site, tower, meta):
+    L.core_skin(rows, lay, meta("core", M_CORE))
+    L.name_sign(rows, plan, lay, tower, meta("sign", M_CORE))
+    spots = DP.fitout_spots(plan, lay, zone, site)
+    L.desk(rows, plan, *spots["desk"], meta("desk", M_FITOUT))
+    for along, across in spots["groups"]:
+        L.seating(rows, plan, along, across, meta("seating", M_FITOUT))
+    for along, across in spots["planters"]:
+        L.tree(rows, plan, plan["frame"].plan(along, across), meta("planter", M_FITOUT))
+    stadium_sign(rows, plan, spots["pylon"], meta("sign", M_FITOUT))
+
+
+# ---------------------------------------------------------------------------------------------------- the lobby
+def build_design_lobby(ctx, rows, tower, ids, site):
+    plan = DP.design_plan(ctx, tower)
+    lay = lift_layout(ctx, tower)
+    mine = DP.near(site, plan)
+    zone = DP.arrival_zone(plan, lay, mine)
+    lobby, meta = _models(rows, tower, ids)
+    slabs(rows, plan, lay, mine, dict(floor=meta("floor", M_SHELL), ceiling=meta("ceiling", M_CEILING),
+                                      roof=meta("roof", M_RING), neck=meta("neck", M_SHELL)))
+    foot_band(rows, plan, meta("foot", M_RING))
+    fins(rows, plan, meta("fin", M_RING))
+    ring_glazing(rows, plan, meta("glazing", M_GLAZING))
+    L.entrance_leaves(rows, plan, meta("entrance", M_GLAZING), set_in=DP.leaf_set_in())
+    joint_glazing(rows, plan, meta("neck_glass", M_GLAZING))
+    chain_cove(rows, plan, meta("cove", M_SHELL))
+    neck_lights(rows, plan, meta("light", M_SHELL))
+    core_inlay(rows, lay, meta("inlay", M_SHELL))
+    e_frame = DP.TowerFrame(plan["entrance_at"], math.degrees(math.atan2(plan["entrance_normal"][1],
+                                                                         plan["entrance_normal"][0])))
+    L.canopy(rows, dict(frame=e_frame), meta("canopy", M_SHELL), box=DP.canopy_rect(plan))
+    _, row = lift_lobby(rows, tower, plan["z"]["floor_top"], lobby, ctx=ctx, ids=ids, floor_key=FLOOR_LOBBY,
+                        z_base=plan["z"]["floor_bottom"], z_top=ZC)
+    fitout(rows, plan, lay, zone, mine, tower, meta)
+    opens = [dict(kind=kind, poly=[DP.xy_row(p) for p in poly], z0=z0, z1=z1)
+             for kind, poly, z0, z1 in DP.openings(plan)]
+    x0, y0, x1, y1 = zone
+    arrival = dict(x0=x0, y0=y0, x1=x1, y1=y1, z=plan["z"]["floor_top"], stairW=DP.ARRIVAL_STAIR_W,
+                   liftW=DP.ARRIVAL_LIFT_W, depth=DP.ARRIVAL_DEPTH)
+    return row, opens, arrival, DP.terrace_plan(plan)
+
+
+def add_design(ctx, rows, towers, ids):
+    site = DP.site_obstacles(ctx)
+    out = {KEY_LIFTS: {}, KEY_OPENINGS: {}, KEY_ARRIVALS: {}, KEY_TERRACES: {}}
+    for tower in towers:
+        row, opens, arrival, terrace = build_design_lobby(ctx, rows, tower, ids, site)
+        out[KEY_LIFTS][tower["key"]] = {FLOOR_LOBBY: row}
+        out[KEY_OPENINGS][tower["key"]] = opens
+        out[KEY_ARRIVALS][tower["key"]] = arrival
+        out[KEY_TERRACES][tower["key"]] = terrace
+    return out

@@ -24,6 +24,12 @@ API
     underside_segments(ring, pieces, k, clear) -> (yaw, [(centre, length)]): piece k's underside line runs.
     collar_reach(ring) -> how far a ring's joint collar reaches along a band piece from the piece's corner (the part a
         strip on the band's face stops short of).
+    envelopes(rig) -> [{Id, Role, C, S, Yaw}]: the clearance boxes round the footings, columns, column feet,
+        collecting beams and radial trusses (the towers keep out of them; seoul_production.rig_envelopes), each
+        enclosing every part rows() writes for its member.
+    envelope_contains(envelope, point, tol=0.0) -> whether a plan point lies inside an envelope (or within tol).
+    member_envelopes(rig, boxes) -> {member id: [its envelopes]}: the boxes of envelopes(rig) that hold each member's
+        parts.
 
 What it builds (house detail per answer 22; every size is a named constant below, in studs)
 - Footings: the archive box, plain concrete, below the street.
@@ -454,6 +460,133 @@ def underside_segments(ring, pieces, k, clear):
             runs.append((start, min(lo, half)))
         start = max(start, hi)
     return yaw, [(_add(mid, along, (lo + hi) / 2), hi - lo) for lo, hi in runs if hi - lo >= LIT_MIN_RUN]
+
+
+# ---------------------------------------------------------------------------------------------------- envelopes
+# The clearance boxes round the rig's portal structure (brief 42 answer 90: the towers carry the rig, so s4 keeps its
+# towers out of them): a box per footing, column, column foot, collecting beam and radial truss, each enclosing every
+# part rows() writes for that member, every margin the detail's above.
+ENVELOPE_FOOTING = "footing"
+ENVELOPE_COLUMN = "column"
+ENVELOPE_COLUMN_FOOT = "column_foot"
+ENVELOPE_BEAM = "collecting_beam"
+ENVELOPE_TRUSS = "radial_truss"
+TRUSS_ENVELOPE_ID = "house.rigging.radial_truss.%03d"   # a truss is no archive object: its number in Rig.Trusses
+# How far a column's shaft detail stands proud of its faces: the splice bands with their bolts, the Tower white corner
+# strips (centred on the corners), the cap plate's overhang.
+COLUMN_PROUD = max(SPLICE_T + SPLICE_BOLT_L, LIT_W / 2, CAP_OVERHANG)
+# The column foot's reach past each face (the base plate, the stiffeners, the outer anchor nuts) and its height above
+# the street (the plate and the tallest thing standing on it).
+FOOT_REACH = max(BASE_PLATE_MARGIN, STIFF_OUT, BASE_PLATE_MARGIN / 2 + ANCHOR_NUT_D / 2)
+FOOT_H = BASE_PLATE_T + max(STIFF_H, ANCHOR_PROUD, ANCHOR_NUT_H)
+
+
+def _member_frame(a, b):
+    """A member's (length, along, across, up) unit vectors as Rows.member turns it: yaw then pitch, a plumb member at
+    yaw 0."""
+    dx, dy, dz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+    run = math.hypot(dx, dy)
+    y = math.atan2(dy, dx) if run > 0 else 0.0
+    p = math.atan2(dz, run)
+    along = (math.cos(p) * math.cos(y), math.cos(p) * math.sin(y), math.sin(p))
+    across = (-math.sin(y), math.cos(y), 0.0)
+    up = (-math.sin(p) * math.cos(y), -math.sin(p) * math.sin(y), math.cos(p))
+    return math.hypot(run, dz), along, across, up
+
+
+def _member_corners(a, b, w, h, lift=0.0):
+    """The 8 corners of a member box from a to b, w across and h up, its centre moved lift along its up."""
+    length, along, across, up = _member_frame(a, b)
+    mid = _add(tuple((a[i] + b[i]) / 2 for i in range(3)), up, lift)
+    return [_add(_add(_add(mid, along, i * length / 2), across, j * w / 2), up, k * h / 2)
+            for i in (-1, 1) for j in (-1, 1) for k in (-1, 1)]
+
+
+def _box_around(eid, role, points, yaw):
+    """The envelope {Id, Role, C, S, Yaw} turned yaw (plan degrees) that just encloses points."""
+    t = math.radians(yaw)
+    ux, uy = math.cos(t), math.sin(t)
+    us = [p[0] * ux + p[1] * uy for p in points]
+    vs = [-p[0] * uy + p[1] * ux for p in points]
+    zs = [p[2] for p in points]
+    u, v = (min(us) + max(us)) / 2, (min(vs) + max(vs)) / 2
+    return dict(Id=eid, Role=role, C=(u * ux - v * uy, u * uy + v * ux, (min(zs) + max(zs)) / 2),
+                S=(max(us) - min(us), max(vs) - min(vs), max(zs) - min(zs)), Yaw=yaw)
+
+
+def _column_envelopes(box):
+    """A column's shaft, grown by COLUMN_PROUD over its full height and its cap plate, and its foot."""
+    cid, c, s, yaw = box
+    bottom, top = c[2] - s[2] / 2, c[2] + s[2] / 2 + CAP_T
+    return [dict(Id=cid, Role=ENVELOPE_COLUMN, C=(c[0], c[1], (bottom + top) / 2),
+                 S=(s[0] + 2 * COLUMN_PROUD, s[1] + 2 * COLUMN_PROUD, top - bottom), Yaw=yaw),
+            dict(Id=cid, Role=ENVELOPE_COLUMN_FOOT, C=(c[0], c[1], STREET_Z + FOOT_H / 2),
+                 S=(s[0] + 2 * FOOT_REACH, s[1] + 2 * FOOT_REACH, FOOT_H), Yaw=yaw)]
+
+
+def _truss_envelope(n, truss):
+    """A radial truss as one box along its chords: every chord, vertical and diagonal, and each chord's gussets (its
+    side faces grown by GUSSET_T, reaching GUSSET_REACH past it toward the other chord)."""
+    chords, verticals, diagonals = _truss(truss)
+    mids = [tuple((a[i] + b[i]) / 2 for i in range(3)) for _, a, b, _, _ in chords]
+    centre = tuple(sum(m[i] for m in mids) / len(mids) for i in range(3))
+    points = []
+    for (_, a, b, w, h), mid in zip(chords, mids):
+        _, _, _, up = _member_frame(a, b)
+        toward = 1.0 if sum((centre[i] - mid[i]) * up[i] for i in range(3)) >= 0 else -1.0
+        points += _member_corners(a, b, w + 2 * GUSSET_T, h + GUSSET_REACH, toward * GUSSET_REACH / 2)
+    for _, a, b, w, h in verticals + diagonals:
+        points += _member_corners(a, b, w, h)
+    _, a, b, _, _ = chords[0]
+    yaw = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+    return _box_around(TRUSS_ENVELOPE_ID % n, ENVELOPE_TRUSS, points, yaw)
+
+
+def envelopes(rig):
+    """envelopes(rig) -> [{Id, Role, C, S, Yaw}]: the rig's clearance boxes from its Rig table (plan studs, z above the
+    street, S in the box's own axes with x along Yaw): each footing as built (ENVELOPE_FOOTING); each column grown by
+    COLUMN_PROUD from its foot to its cap plate's top (ENVELOPE_COLUMN) and its foot, FOOT_REACH past each face and
+    FOOT_H above the street (ENVELOPE_COLUMN_FOOT, the column's Id); each collecting beam grown by its flanges
+    (ENVELOPE_BEAM); each radial truss (ENVELOPE_TRUSS, Id TRUSS_ENVELOPE_ID by its place in Trusses) from its chords'
+    outer ends to their inner ends, between the lower chord's underside and the upper chord's top. Every part rows()
+    writes for those members lies inside one of its member's boxes."""
+    out = []
+    for row in rig[RIG_FOOTINGS]:
+        fid, c, s, yaw = _box(row)
+        out.append(dict(Id=fid, Role=ENVELOPE_FOOTING, C=c, S=s, Yaw=yaw))
+    for row in rig[RIG_COLUMNS]:
+        out += _column_envelopes(_box(row))
+    for row in rig[RIG_BEAMS]:
+        bid, a, b, w, h = _beam(row)
+        yaw = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+        out.append(_box_around(bid, ENVELOPE_BEAM, _member_corners(a, b, w + 2 * FLANGE_OUT, h + FLANGE_T), yaw))
+    for n, truss in enumerate(rig[RIG_TRUSSES], 1):
+        out.append(_truss_envelope(n, truss))
+    return out
+
+
+def member_envelopes(rig, boxes):
+    """{member id: [its envelopes]} for envelopes(rig)'s boxes: a footing's, column's (its shaft and foot) and
+    collecting beam's by Id, and every chord, vertical and diagonal of a truss its truss's."""
+    out = {}
+    trusses = [e for e in boxes if e["Role"] == ENVELOPE_TRUSS]
+    for e in boxes:
+        if e["Role"] != ENVELOPE_TRUSS:
+            out.setdefault(e["Id"], []).append(e)
+    for truss, e in zip(rig[RIG_TRUSSES], trusses):
+        for key in (TRUSS_CHORDS, TRUSS_VERTICALS, TRUSS_DIAGONALS):
+            for row in truss[key]:
+                out[row["Id"]] = [e]
+    return out
+
+
+def envelope_contains(envelope, point, tol=0.0):
+    """Whether a plan point (x, y, z) lies inside an envelope, or within tol of it."""
+    c, s = envelope["C"], envelope["S"]
+    t = math.radians(envelope["Yaw"])
+    dx, dy = point[0] - c[0], point[1] - c[1]
+    u, v = dx * math.cos(t) + dy * math.sin(t), -dx * math.sin(t) + dy * math.cos(t)
+    return abs(u) <= s[0] / 2 + tol and abs(v) <= s[1] / 2 + tol and abs(point[2] - c[2]) <= s[2] / 2 + tol
 
 
 # ---------------------------------------------------------------------------------------------------- writing

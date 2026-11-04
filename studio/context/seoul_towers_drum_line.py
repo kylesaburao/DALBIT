@@ -20,6 +20,13 @@ API (plan studs; angles plan degrees about ctx.root unless named archive)
     inside(poly, p) -> bool: p strictly inside a convex CCW polygon
     split(poly, other) -> (outside, inside): poly's boundary chains outside and inside a convex `other` it crosses twice
     between(ctx, poly, p, q) -> points: poly's vertices strictly between p's and q's angles about ctx.root, p to q
+    segment_inside(a, b, poly) -> (t0, t1) or None: the open span of the segment a -> b strictly inside a convex CCW
+        polygon, as fractions of it (None when it only touches or misses)
+    cut_outside(ctx, poly, other) -> polygon: a convex CCW polygon less a convex CCW `other` about ctx.root (the
+        drum): poly's boundary outside other, and other's vertices inside poly where it dips in, CCW and simple (concave
+        along other); poly unchanged when other doesn't reach in
+    entering_edges(chain, poly, tol, closed=True) -> [k]: the edges of a chain (a polygon when closed) that reach more
+        than tol inside a convex CCW polygon, every point of each edge tested (not only its ends)
 """
 import math
 import sys
@@ -182,6 +189,65 @@ def split(poly, other):
     out_chain = [p_leave] + [poly[k % n] for k in range(i + 1, (j if j > i else j + n) + 1)] + [p_enter]
     in_chain = [p_enter] + [poly[k % n] for k in range(j + 1, (i if i > j else i + n) + 1)] + [p_leave]
     return out_chain, in_chain
+
+
+def segment_inside(a, b, poly):
+    t0, t1 = 0.0, 1.0
+    d = (b[0] - a[0], b[1] - a[1])
+    n = len(poly)
+    for k in range(n):
+        q, r = poly[k], poly[(k + 1) % n]
+        e = (r[0] - q[0], r[1] - q[1])
+        f0 = e[0] * (a[1] - q[1]) - e[1] * (a[0] - q[0])   # > 0 inside this edge
+        df = e[0] * d[1] - e[1] * d[0]
+        if abs(df) < PARALLEL:
+            if f0 <= 0:
+                return None
+            continue
+        t = -f0 / df
+        if df > 0:
+            t0 = max(t0, t)
+        else:
+            t1 = min(t1, t)
+    return (t0, t1) if t0 < t1 else None
+
+
+def _at(a, b, t):
+    return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+
+
+def cut_outside(ctx, poly, other):
+    n = len(poly)
+    starts = [k for k in range(n) if not inside(other, poly[k])]
+    if not starts:
+        raise ValueError("seoul_towers_drum_line: cut_outside: every vertex is inside the other polygon")
+    ring = poly[starts[0]:] + poly[:starts[0]]
+    out, entered = [], None
+    for k in range(n):
+        a, b = ring[k], ring[(k + 1) % n]
+        if entered is None:
+            out.append(a)
+        span = segment_inside(a, b, other)
+        if span is None:
+            continue
+        if span[0] > 0 and entered is None:
+            entered = _at(a, b, span[0])
+            out.append(entered)
+        if span[1] < 1 and entered is not None:
+            leave = _at(a, b, span[1])
+            out.extend(between(ctx, other, entered, leave))
+            out.append(leave)
+            entered = None
+    if entered is not None:
+        raise ValueError("seoul_towers_drum_line: cut_outside: the boundary enters the other polygon and never leaves")
+    return out
+
+
+def entering_edges(chain, poly, tol, closed=True):
+    shrunk = offset(poly, -tol)
+    n = len(chain)
+    last = n if closed else n - 1
+    return [k for k in range(last) if segment_inside(chain[k], chain[(k + 1) % n], shrunk) is not None]
 
 
 def between(ctx, poly, p, q):

@@ -2,8 +2,9 @@
 """SKY GATE's crown (brief 42, s4; answers 71, 76, 83, 84, 94, 103): seoul_towers_crown.py's, loaded with runpy.
 
 Everything is read off the loft's polygon at the crown's foot (700 m) in the crown's own frame: `along` the arrival
-axis toward the boulevard (seoul_towers_crown.boulevard) and `across` square to it toward the axis (the tower's inner
-side, answer 76), s a point's offset across from the polygon's vertex mean and t along. W is the polygon's width across.
+axis toward the boulevard (seoul_towers_crown.boulevard) and `across` square to it on the spec's frame_side, toward
+the axis (the tower's inner side, answer 76; seoul_towers_loft.axis_side resolves both), s a point's offset across
+from the polygon's vertex mean and t along. W is the polygon's width across.
 From the boulevard the opening is a window through the crown, open along the axis, so the sky shows through it:
 - the post: the polygon's cap within POST_SHARE W of its inner extreme (s_max), carried up from the foot (the body's
   outer edge carried up), glazed as the facade, its inner face too;
@@ -100,8 +101,8 @@ def _unit(v):
 # ---------------------------------------------------------------------------------------------------- the frame
 def geometry(ctx, record):
     poly, centre = CROWN["foot_polygon"](ctx, record)
-    along = CROWN["boulevard"](ctx)
-    across = CROWN["toward_axis"](ctx, centre)
+    along = CROWN["boulevard"](ctx, record["key"])
+    across = CROWN["spec_side"](ctx, record["key"], CROWN["FRAME_SIDE"])
     ss = [(p[0] - centre[0]) * across[0] + (p[1] - centre[1]) * across[1] for p in poly]
     s_min, s_max = min(ss), max(ss)
     width = s_max - s_min
