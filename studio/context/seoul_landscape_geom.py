@@ -13,6 +13,8 @@ overlap, clip, carve, cut_round and clip_fit take convex ones only (SAT): split 
     dist_pt_rect(p, r), dist_pt_poly(p, poly), dist_poly_poly(a, b),
     band_xrange(poly, y0, y1), band_yrange(poly, x0, x1), edge_hit(poly, x, upper), frange(a, b, step),
     free_spans(a, b, cuts), clip_half(poly, n, c), strip_reach(poly, origin, u, half)
+    lower_spans(poly, segments, gap): the x-spans of the segments along poly's lower side, merged
+    nearest_in(spans, x, inset): x moved into the nearest span, shrunk by inset (or None)
     clip(r, poly, grow) / clip_all(r, polys, grow): r cut back along one of its own axes to clear poly (or None)
     clip_fit(r, polys, grow, tol): as clip_all, halving r where a cut would leave more than tol open beside poly
     disc_span(centre, radius, p, u, d0, d1) / disc_clear(centre, radius, p, u, t0, t1, d0, d1): a strip along a line
@@ -523,6 +525,37 @@ def edge_hit(poly, x, upper):
     if not hits:
         return None
     return max(hits) if upper else min(hits)
+
+
+def lower_spans(poly, segments, gap):
+    """The x-spans (lo, hi), west to east, of the segments ((x, y), (x, y)) that run along poly's lower side (each one's
+    midpoint south of where a vertical line through it meets that side, edge_hit), merged where they lie within gap of
+    each other."""
+    spans = []
+    for a, b in segments:
+        mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+        hit = edge_hit(poly, mx, False)
+        if hit is not None and my < hit[0]:
+            spans.append((min(a[0], b[0]), max(a[0], b[0])))
+    out = []
+    for lo, hi in sorted(spans):
+        if out and lo <= out[-1][1] + gap:
+            out[-1] = (out[-1][0], max(out[-1][1], hi))
+        else:
+            out.append((lo, hi))
+    return out
+
+
+def nearest_in(spans, x, inset):
+    """x moved into the nearest of spans, each shrunk by inset at both ends, or None when none is longer than that."""
+    best = None
+    for lo, hi in spans:
+        if hi - lo < 2 * inset:
+            continue
+        q = min(max(x, lo + inset), hi - inset)
+        if best is None or abs(q - x) < abs(best - x):
+            best = q
+    return best
 
 
 class Index:

@@ -71,8 +71,11 @@ from seoul_landscape_entry import (  # noqa: E402
 )
 from seoul_landscape_geom import (  # noqa: E402
     Index, band_xrange, box_poly, carve_all, ccw, in_poly, clip_all, clip_fit, convex_hull, disc_clear, disc_span,
-    dist_pt_poly, edge_hit, frange, free_spans, cut_round, grow_box, overlap, poly_center, rect_pts,
+    dist_pt_poly, edge_hit, frange, free_spans, cut_round, grow_box, lower_spans, nearest_in, overlap, poly_center,
+    rect_pts,
 )
+
+YARD_LINK = "yard_needle"   # the path from the yard to the east tower's walk (yard_link)
 
 
 def ring_pieces(s, r0, r1, arc, gap, outer=False):
@@ -303,12 +306,18 @@ def put(s, o, kind, x, y, z, yaw, seed, reach):
     return True
 
 
+def lose_link(s, name, why):
+    """A link to a tower's walk that can't be placed: a WARN line, and s.lost_links, which fails the Site check."""
+    print(f"WARN seoul_landscape: {name} isn't built: {why}")
+    s.lost_links.append((name, why))
+
+
 def tower_link(s, o, name, x, y_from, found, upper):
     """A path north or south along x from y_from to the middle of the tower's walk on that side, under a pad turned to
     the walk (as long as the crossing, across the walk only, so it stays off the foundation)."""
     hit = edge_hit(found, x, upper)
     if hit is None:
-        print(f"WARN seoul_landscape: {name}'s line x {x:.1f} misses its foundation, so the link isn't built")
+        lose_link(s, name, f"its line x {x:.1f} misses its foundation")
         return
     ye, (ex, ey) = hit
     nrm = (ey, -ex) if (ey > 0) != upper else (-ey, ex)   # the walk's outward normal (away from the foundation)
@@ -364,6 +373,11 @@ def plaza_span(s, p, u, d0, d1):
     return disc_span((s.cx, s.cy), D["plaza_r"] + JOINT, p, u, d0, d1)
 
 
+def walk_prefix(fi):
+    """The name every path of foundation fi's walk (its faces' walks and corners) starts with."""
+    return f"tower{fi + 1}_"
+
+
 def walks(s, o):
     """The walk round each tower's foundation on its free faces (outside the plaza: over the plaza the kerb along its
     face takes its place), cut where its gallery enters, each running on past its end vertex to cover a convex corner
@@ -391,12 +405,12 @@ def walks(s, o):
                     return p[0] + u[0] * t + n[0] * off, p[1] + u[1] * t + n[1] * off
                 end = max(a, min(b, ln - lap) if over else b)   # flush to here, then over the next face's walk
                 if end > a:
-                    path(o, f"tower{fi + 1}_walk{i + 1}{k + 1}", at(a), at(end), W, "primary")
+                    path(o, f"{walk_prefix(fi)}walk{i + 1}{k + 1}", at(a), at(end), W, "primary")
                 if end < b:
-                    path(o, f"tower{fi + 1}_corner{i + 1}{k + 1}", at(end), at(b), W, "primary", top=L(L_WALK),
+                    path(o, f"{walk_prefix(fi)}corner{i + 1}{k + 1}", at(end), at(b), W, "primary", top=L(L_WALK),
                          family="Walks")
                 if plaza is not None:
-                    walk_pad(s, o, s.foundation_parts[fi], p, u, (a, b), plaza, f"tower{fi + 1}_walk{i + 1}{k + 1}")
+                    walk_pad(s, o, s.foundation_parts[fi], p, u, (a, b), plaza, f"{walk_prefix(fi)}walk{i + 1}{k + 1}")
     for gi, gal in enumerate(s.galleries):
         c = poly_center(gal)
         ang = s.angle(*c)
@@ -507,12 +521,30 @@ def footpaths(s, o):
         tx = x_end - P1
         pad(o, tx, yl, P1 + 2 * pd, P1 + 2 * pd, 0, "link")
         tower_link(s, o, f"tower_link{k + 1}", tx, yl, found, upper=sg < 0)
-    yx0, yy0, yx1, yy1 = s.yard
-    needle = max(s.foundations, key=lambda f: poly_center(f)[0])
-    fx0 = min(p[0] for p in needle)
-    tx = min(max((yx0 + yx1) / 2, fx0 + P2 / 2), yx1 - P2 / 2)   # on the yard's edge, in line with NEEDLE's face
-    s.yard_link_x = tx
-    tower_link(s, o, "yard_needle", tx, yy1 + JOINT, needle, upper=False)
+    yard_link(s, o, max(s.foundations, key=lambda f: poly_center(f)[0]))
+
+
+def yard_link(s, o, needle):
+    """The path to the east tower's south walk at the x nearest the yard's middle where its pad lies on that walk
+    (lower_spans): north from the yard's north edge where x lies along it, else (the walk east of it) east from its
+    east edge along its north edge, then north, a pad at the corner; else a lost link (the road's last leg lies west).
+    s.yard_link_x: where the service heads' paths meet it."""
+    yx0, _, yx1, yy1 = s.yard
+    P2, pd = D["path"], D["pad"]
+    s.yard_link_x = (yx0 + yx1) / 2
+    lane = [(a, b) for name, _, _, a, b, _ in o.paths if name.startswith(walk_prefix(s.foundations.index(needle)))]
+    x = nearest_in(lower_spans(needle, lane, JOINT), s.yard_link_x, P2 / 2 + pd)
+    if x is None or x < yx0 + P2 / 2:
+        lose_link(s, YARD_LINK, f"no walk on the east tower's south side east of the yard's west edge x {yx0:.1f}")
+        return
+    s.yard_link_x = x
+    if x <= yx1 - P2 / 2:
+        tower_link(s, o, YARD_LINK, x, yy1 + JOINT, needle, upper=False)
+        return
+    yc = yy1 - P2 / 2
+    path(o, YARD_LINK + "_east", (yx1 + JOINT, yc), (x + P2 / 2, yc), P2, "path")
+    pad(o, x, yc, P2 + 2 * pd, P2 + 2 * pd, 0, YARD_LINK)
+    tower_link(s, o, YARD_LINK, x, yc, needle, upper=False)
 
 
 def axis_x(s, y0, y1):

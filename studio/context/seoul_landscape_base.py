@@ -245,6 +245,7 @@ class Site:
         # closes, stopping a joint short of one that does (s5's opening may touch it)
         t = D["wall"]
         self.heads, self.lost_heads = [], []
+        self.lost_links = []   # (name, why): each link to a tower's walk that couldn't be placed (the Site check fails)
         for name in district["heads"]:
             over = next((b for b, n in self.shafts if n == name), None)
             if over is None:   # its opening lies inside another owner's outline (a tower's footprint): no head
