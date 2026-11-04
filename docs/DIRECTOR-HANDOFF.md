@@ -13,7 +13,8 @@ None set. Ask the user.
 ## Live state (2026-11-04, end of the stadium session, closed up): read this first
 
 The user: "Please cancel work and close up. Document to resume next session." Every builder and helper is stopped and
-nothing is running. The session's Rojo serves and the auto-pull ran from its scratchpad and end with it.
+nothing is running. The director stopped every Rojo serve (34872 MOONLIGHT, 34874 TestPlace) and the main
+auto-pull at close-up, so the next session starts them again.
 
 - **Live and published:** main aebe847b in MOONLIGHT, with brief 42's first pass (ROADMAP 6g) and brief 41 item 20
   (ROADMAP 6f). Main has moved on since then with docs and the merged speed-ups only (Python and offline tooling,
