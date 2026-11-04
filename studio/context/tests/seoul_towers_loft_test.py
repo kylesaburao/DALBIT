@@ -10,7 +10,8 @@ ring holding the base envelope at the street and the terrace; answer 109's pads:
 C's bearing, SKY GATE south on tower B's, GUST's taller step half and SKY GATE's frame side derived from the axis, and
 each framing tower's arch spring on its arrival side; answer 112's slide: each front tower PAD_SLIDE round the drum
 from where it stands with the slide off, away from the arrival axis, the two equal and opposite, still against the
-drum, its joint's opening centred on it and taking in both exits beside it, NEEDLE unmoved, and SKY GATE's west edge
+drum, its joint's opening still exit to exit on the drum's gallery axis with the tower's face inside it and the end
+gaps uneven, NEEDLE unmoved, and SKY GATE's west edge
 at least ROAD_ROOM further east. Run from the repo root:
     python3 studio/context/tests/seoul_towers_loft_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -122,11 +123,6 @@ def _width(poly, yaw, centre):
     return u1 - u0, v1 - v0, (u0, u1)
 
 
-def _facet_sag(ctx):
-    """Studs: how far the drum's outer line's vertex stands past its facet's middle (the 120-gon against a circle)."""
-    return ctx.studs(DL.outer_apothem_m() / math.cos(math.pi / SDIM.RING_FACETS) - DL.outer_apothem_m())
-
-
 def check_placed(ctx, report):
     """Each design tower's base clears the drum's outer line by SET and touches it (answer 88), and along its bearing
     stands at least SET past the drum's outer line there (a vertex on the unslid bearing, a facet once slid)."""
@@ -194,9 +190,9 @@ def check_joint(report):
         j = ST.joint(ctx, name)
         op = j[TJ.J_OPENING]
         gaps = j[TJ.J_GAPS]
-        report(abs(gaps[0] - gaps[1]) <= _facet_sag(ctx) and min(gaps) > 0,
+        report(abs(op[TJ.O_WIDTH] - OPENING_W) <= OPENING_TOL and min(gaps) > 0,
                f"{name} joint: opening {op[TJ.O_WIDTH]:.2f} at the seam (half {op[TJ.O_HALF]:.3f} degrees), end gaps "
-               f"{gaps[0]:.2f} and {gaps[1]:.2f} (within the drum facets' sag {_facet_sag(ctx):.3f})")
+               f"{gaps[0]:.2f} and {gaps[1]:.2f}")
         report(TL.area(j[TJ.J_CRESCENT]) > 0 and TL.area(j[TJ.J_RING][TJ.R_OUTLINE]) > 0
                and j[TJ.J_CENTRE] == _design_towers(ctx)[j[TJ.J_KEY]]["centre"],
                f"{name} joint: crescent and foot ring CCW, the placed centre {j[TJ.J_CENTRE]}")
@@ -207,9 +203,6 @@ def check_joint(report):
         arch = j[TJ.J_ARCH]
         wants_arch = gallery in TJ.ARCH_GALLERIES
         report((arch is not None) == wants_arch, f"{name} joint: arch spring {arch}")
-    needle = ST.joint(ctx, NAME_EN[NEEDLE])[TJ.J_OPENING][TJ.O_WIDTH]
-    report(abs(needle - OPENING_W) <= OPENING_TOL, f"NEEDLE joint: opening {needle:.2f} at the seam (answer 91's "
-                                                   f"estimate {OPENING_W:g}, on its gallery's axis)")
     report(TLIFT.storey(TJ.TERRACE_Z) == TERRACE_STOREY, f"the terrace's z {TJ.TERRACE_Z} is storey "
                                                          f"{TLIFT.storey(TJ.TERRACE_Z)} (answer 104: 3)")
     gust = ST.joint(ctx, ST.TOWERS[1][3])[TJ.J_GAPS]
@@ -335,8 +328,15 @@ def check_pads(report):
                f"{key} joint: the arch springs at {j[TJ.J_ARCH]}, the terrace end on the arrival side ({gap:.2f} "
                f"degrees from it)")
         mid = DL.wrap(sum(DL.angle_of(ctx, e) for e in j[TJ.J_OPENING][TJ.O_EDGES]) / 2)
-        report(abs(DL.wrap(mid - DL.angle_of(ctx, j[TJ.J_CENTRE]))) <= BEARING_TOL,
-               f"{key} joint: the opening centred on the slid pad's bearing ({mid:.3f} degrees)")
+        axis = _gallery_axis(ctx, key)
+        report(abs(DL.wrap(mid - axis)) <= BEARING_TOL,
+               f"{key} joint: the opening centred on its pad's gallery axis {axis:.3f} ({mid:.3f} degrees)")
+
+
+def _gallery_axis(ctx, key):
+    """The drum's axis (degrees) of the gallery of key's pad (seoul_towers_loft.PADS), where its opening centres."""
+    gallery = next(r[7] for r in ST.TOWERS if r[0] == TL.PADS[key])
+    return DL.archive_dir(ctx, dict((g[0], g[1]) for g in SDIM.GALLERIES)[gallery])
 
 
 def _exit_reach(ctx, bearing):
@@ -382,15 +382,21 @@ def check_slide(report):
         o0, o1 = _off_axis(ctx, c0, arrival), _off_axis(ctx, c1, arrival)
         report(abs(abs(arcs[key]) - TL.PAD_SLIDE) <= r0 * math.radians(BEARING_TOL) and o0 * o1 > 0
                and abs(o1) > abs(o0), f"{key} slide: {arcs[key]:.4f} studs round the drum on its unslid radius "
-                                      f"{r0:.3f} (PAD_SLIDE {TL.PAD_SLIDE}), from {c0} to {c1}, {abs(o1) - abs(o0):.3f} "
-                                      f"further from the arrival axis")
+                                      f"{r0:.3f} (PAD_SLIDE {TL.PAD_SLIDE}), from {c0} to {c1}, "
+                                      f"{abs(o1) - abs(o0):.3f} further from the arrival axis")
         least = DL.clearance(slid[key]["rings"][0][1], DL.outer_line(ctx))
         report(abs(least - ST.SET) <= ST.TOUCH_TOL, f"{key} slide: still against the drum, clear by {least:.4f} "
                                                     f"(SET {ST.SET})")
-        op = ST.joint(ctx, NAME_EN[key])[TJ.J_OPENING][TJ.O_HALF]
-        reach = _exit_reach(ctx, DL.angle_of(ctx, c1))
-        report(abs(op - max(reach)) <= BEARING_TOL, f"{key} slide: the opening's half {op:.3f} degrees takes in "
-                                                    f"both exits ({reach[0]:.3f} and {reach[1]:.3f} needed)")
+        j = ST.joint(ctx, NAME_EN[key])
+        half, axis, face = j[TJ.J_OPENING][TJ.O_HALF], _gallery_axis(ctx, key), j[TJ.J_FACE]
+        reach = _exit_reach(ctx, axis)
+        offs = [DL.wrap(DL.angle_of(ctx, p) - axis) for p in face]
+        report(all(abs(half - r) <= BEARING_TOL for r in reach)
+               and all(abs(o) <= half + BEARING_TOL for o in offs)
+               and abs(offs[0] + half) <= BEARING_TOL and abs(offs[-1] - half) <= BEARING_TOL,
+               f"{key} slide: the opening runs exit to exit, {half:.3f} degrees either side of the gallery axis "
+               f"{axis:.3f} ({reach[0]:.3f} and {reach[1]:.3f}), the tower's face spanning it inside; end gaps "
+               f"{j[TJ.J_GAPS][0]:.2f} and {j[TJ.J_GAPS][1]:.2f}")
     report(arcs[GUST] * arcs[SKY_GATE] < 0 and abs(arcs[GUST] + arcs[SKY_GATE]) <= 2 * ST.TOUCH_TOL,
            f"slide: GUST {arcs[GUST]:.4f} and SKY GATE {arcs[SKY_GATE]:.4f} studs, equal and opposite about the axis")
     report(slid[NEEDLE]["centre"] == unslid[NEEDLE]["centre"] and TL.pad_slide(ctx, NEEDLE) == 0.0,
