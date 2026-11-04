@@ -191,6 +191,8 @@ LIFT_IDS = dict(stage="StageLift", goods="GoodsLift", A="ServiceLiftA", B="Servi
 FLUSH = LIFTS["FLUSH"]   # a Lift record stop's flush flag (the lifts module's), and a layout lift's flush stop keys
 GOODS_PLAZA = "GoodsLiftPlaza"              # the goods lift's head at the street (shaft and landing), s1's name
 SERVICE_SHAFT = "Service lift %s shaft"     # a service lift's shaft head (s4 opens its lobby floor) by gallery key
+HEADS_ERROR = "error"                       # lobby_heads' key for why a tower's interiors give no heads
+LOBBY_Z, FLOOR_TOP, FLOOR_BOTTOM = "z", "floor_top", "floor_bottom"   # design_lobby's z and its lobby floor's faces
 
 # The other sections' agreed figures until their tables publish them (s5's messages, 2026-11-02).
 S2_DECK_SLAB_M = 0.3            # s2: the deck slab, top +2.5 m, underside +2.2 m
@@ -437,12 +439,32 @@ def _towers(ctx):
         if not hits:
             raise ValueError(f"seoul_below: gallery {key}'s axis meets no tower's footprint ({ctx.footprint_source()})")
         name = hits[0][1]
-        out[key] = dict(name=name, poly=polys[name], ko=_tower_ko(ctx, name),
+        out[key] = dict(name=name, poly=polys[name], ko=_tower_ko(ctx, name), lobby=lobby_heads(ctx, name),
                         galleries=[_ccw(_local(ctx, f[ctx.FP_POINTS])) for f in fps
                                    if f[ctx.FP_NAME] == name and f[ctx.FP_PART] == ctx.PART_GALLERY])
     if len({tw["name"] for tw in out.values()}) != len(out):
         raise ValueError(f"seoul_below: two galleries meet one tower: {[(k, tw['name']) for k, tw in out.items()]}")
     return out
+
+
+def lobby_heads(ctx, name):
+    """The tower interiors' below-street heads for the tower named name (seoul_towers_lobby_design_plan's
+    below_heads_named, which reads only ctx and the archive), in the local frame: {stair {poly (the floor's cut, CCW),
+    open, arrival [a, b], wallT}, shaft {poly, centre, doorX (+1 or -1: plan +x or -x), wallT}, landing {poly}, z
+    {floor_top, floor_bottom}}; or {error: why} when the interiors' plan has no room for them."""
+    import seoul_towers_lobby_design_plan as DP   # here: it loads the towers' modules, which never load Below at import
+    try:
+        h = DP.below_heads_named(ctx, name)
+        z = DP.design_lobby(ctx, name)[LOBBY_Z]
+    except ValueError as e:
+        return {HEADS_ERROR: str(e)}
+    st, sh = h[DP.HEAD_STAIR], h[DP.HEAD_SHAFT]
+    return dict(stair=dict(poly=_ccw(_local(ctx, st["poly"])), open=_ccw(_local(ctx, st["open"])),
+                           arrival=_local(ctx, st["arrival"]), wallT=st["wallT"]),
+                shaft=dict(poly=_ccw(_local(ctx, sh["poly"])), centre=_local(ctx, [sh["centre"]])[0],
+                           doorX=sh["doorX"], wallT=sh["wallT"]),
+                landing=dict(poly=_ccw(_local(ctx, h[DP.HEAD_LANDING]["poly"]))),
+                z=dict(floor_top=z[FLOOR_TOP], floor_bottom=z[FLOOR_BOTTOM]))
 
 
 def _tower_ko(ctx, name):

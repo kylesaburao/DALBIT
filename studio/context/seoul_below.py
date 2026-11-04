@@ -5,6 +5,7 @@ s1's seoul_plan.py loads this file with runpy and calls:
     section(ctx) -> dict            the Below table: plan studs (x east, y north), z studs above the street
     checks(ctx, tables) -> list     (passed, message) pairs
     plate_openings(ctx) -> list     the district plate's openings for this section (reads no section table)
+    raft_slots(ctx) -> list         the towers' raft slots, the Below table's RaftSlots (reads no section table)
     stadium_heads(ctx) -> dict      s2's slab cuts over my stairs and the stage lift (reads no section table)
     layout(ctx) -> Layout           the layout in the local frame (seoul_below_layout's; the render and the tests)
     luau_types(ctx) -> dict         LiftFields' Luau type (seoul_below_lifts.LIFT_FIELDS_TYPE), which the module exports
@@ -29,9 +30,10 @@ their agreed figures. House values come from Plan.luau's and Kit.luau's text and
 district_plan.py's DETAIL_GROUND text; none is retyped.
 
 Exports: Levels, Pit, Hub, Rooms, Corridors, Galleries, Stairs, Lifts, Risers, Dock, Structure, Drainage, Zones, Heads,
-RaftSlots, PlateOpenings, StaffSpots, Lowest, PartEstimate, Choices. RaftSlots (answer 100, s4's to cut): per tower
-gallery {tower (its English name), poly (the slot's plan rect, counter-clockwise), z0 (my L1 slab's underside), z1 (the
-lobby floor)}; seoul_below_slots places them. Records as the contract's Room, Corridor, Stair, Lift, Pit,
+RaftSlots, PlateOpenings, StaffSpots, Lowest, PartEstimate, Choices. RaftSlots (answer 100, the towers' owner cuts the
+raft from it): raft_slots(ctx), per tower gallery {tower (its English name), poly (the slot's plan rect,
+counter-clockwise), z0 (my L1 slab's underside), z1 (the lobby floor's top, the tower interiors' design_plan
+floor_top)}; seoul_below_slots places them. Records as the contract's Room, Corridor, Stair, Lift, Pit,
 Riser and Dock, written in seoul_below_export's uniform shape (every record of a list with the same keys and types);
 Hub is a Pit-shaped record (the round L2 hall under the pit). Room door `s` runs along the wall in the
 room's +u (sides v-, v+) or +v (sides u-, u+) direction from the wall's middle. Walls and slabs are built from the
@@ -194,6 +196,16 @@ def plate_openings(ctx):
     return out
 
 
+def raft_slots(ctx):
+    """The towers' raft slots (answer 100; the module docstring's RaftSlots), plan studs: per tower gallery {tower,
+    poly (CCW), z0, z1}, in gallery key order. Reads no section table, so the towers' owner calls it from its own
+    section (seoul_towers_raft.load_slots)."""
+    L = layout(ctx)
+    E = Exporter(ctx)
+    return [dict(tower=sl["tower"], poly=ccw(E.poly(sl["poly"])), z0=sl["z0"], z1=sl["z1"])
+            for _, sl in sorted(getattr(L, "slots", {}).items())]
+
+
 def section(ctx):
     """The Below table (module docstring): the layout's records, then every fit-out module's rows on them (the row keys
     of docs/detail-notes/seoul/rows.md beside the records), LiftFields and StaffSpots, written in seoul_below_export's
@@ -274,8 +286,7 @@ def layout_table(ctx):
                                   z0=sm["z0"], z1=sm["z1"]) for sm in L.sumps]),
         Zones=zones(E, L),
         Heads=heads, PlateOpenings=plate,
-        RaftSlots=[dict(tower=sl["tower"], poly=ccw(E.poly(sl["poly"])), z0=sl["z0"], z1=sl["z1"])
-                   for _, sl in sorted(getattr(L, "slots", {}).items())],
+        RaftSlots=raft_slots(ctx),
         StaffSpots=[dict(name=n, x=E.p(p)[0], y=E.p(p)[1], z=z, yaw=E.y(a)) for n, p, z, a in L.spots],
         Lowest=lowest(L), PartEstimate=part_estimate(L),
     )

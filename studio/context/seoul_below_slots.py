@@ -28,8 +28,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
-    AISLE, BOH, GRID, LIFT_DOOR, LOBBY, LOBBY_STAIR_SIDE, SERVICE_SHAFT, STAIR_RISER, STAIR_TREAD, SVC_SHAFT, add, at,
-    box_poly, corridor, dirv, grow, heading, open_corridor, patch, project, rect_poly, room, side_point, side_yaw,
+    AISLE, BOH, GRID, HEADS_ERROR, LIFT_DOOR, LOBBY, LOBBY_STAIR_SIDE, SERVICE_SHAFT, STAIR_RISER, STAIR_TREAD,
+    SVC_SHAFT, add, at, box_poly, corridor, dirv, grow, heading, open_corridor, patch, project, rect_poly, room, side_point, side_yaw,
 )
 from seoul_below_clear import axis_entry, blocks, clear, frame_rect, inside  # noqa: E402
 from seoul_below_routes import add_lift, beside_corridors, switchback  # noqa: E402
@@ -237,8 +237,9 @@ def _build(L, key, g, plan, s_face):
     L.floors.append((f"{rec['name']} foot", rect_poly(foot, g["yaw"], BOH, BOH), "L1", "aisle"))
     L.arrivals.append((f"{rec['name']} foot", foot, "L1", "aisle"))
     _build_lift(L, key, g, plan["lift"])
-    L.slots[key] = dict(tower=O["towers"][key]["name"], poly=plan["slot"], z0=H["L1Slab"], z1=O["lobby_floor"],
-                        face=s_face)
+    lobby = O["towers"][key]["lobby"]
+    z1 = lobby["z"]["floor_top"] if HEADS_ERROR not in lobby else O["lobby_floor"]
+    L.slots[key] = dict(tower=O["towers"][key]["name"], poly=plan["slot"], z0=H["L1Slab"], z1=z1, face=s_face)
 
 
 def _build_lift(L, key, g, lf):
