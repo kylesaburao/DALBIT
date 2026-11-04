@@ -25,6 +25,8 @@ SP = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production.py")
                     "KIT", "KIT_LUAU", "KIT_PALETTE_LUAU", "WASH_MOUNT_ID", "ARRIVAL_AZIMUTH", "SECTOR_COUNT",
                     "FIT_TOL", "ANGLE_TOL", "_tables", "_stadium_value", "_placeholders_in_use", "_plinths", "_unit",
                     "_local", "_angle_gap"))
+RT = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_rigtable.py"), run_name="notmain")
+DROPPED_BEAMS, EXPOSED, EXPOSED_KEY, SPN = RT["DROPPED_BEAMS"], RT["EXPOSED"], RT["EXPOSED_KEY"], RT["SPN"]
 AVATAR_H = SP["AVATAR_H"]
 SHOW_RUNS = SP["SHOW_RUNS"]  # the venue's run contract (seoul_show_runs.py)
 QUARTER_TURN, PRECISION = SP["QUARTER_TURN"], SP["PRECISION"]
@@ -38,7 +40,7 @@ FIXTURE_COUNTS = dict(Head=72, Laser=28, LedBar=24, Haze=8, Speaker=124, Wash=24
 GROUP_COUNTS = dict(Head={"pylon": 24, "ring": 48}, Laser={"pylon": 16, "ring": 12},
                     Speaker={"pylon": 64, "ring": 60})
 PYLON_COUNTS = dict(Columns=4, Horizontals=44, Diagonals=20, Stiles=2, Rungs=57, Platforms=2, Guards=2, Modules=8)
-TRUSS_COUNTS = dict(Chords=2, Verticals=10, Diagonals=9)
+TRUSS_ROLES = dict(Chords=Role.CHORD, Verticals=Role.VERTICAL, Diagonals=Role.TRUSS_DIAGONAL)  # a truss row's keys
 PA_MODULES = 6
 GATE_COUNT = 8      # one working gate per compound
 MOUNT_TOL = 0.01    # studs: a fixture's mount part this close to its mount's surface touches it
@@ -48,6 +50,8 @@ SOUND_POINT_COUNT = 18
 # not a second part.
 REFERENCE_FAMILIES = ("Haze", "Speaker")
 COLUMN_STRIPS = 4   # Tower white strips per megacolumn: one on each corner
+SEAT_TOL = 2 * 10 ** -PRECISION   # studs: a truss end or hanger top this near its seat or spine meets it (the rows
+#                                   hold PRECISION places, each end rounded)
 
 
 
@@ -80,16 +84,29 @@ def _built_ids(prod):
     return out
 
 
+def _unbuilt(ctx, prod):
+    """The archive ids the section builds no part for: answer 137's dropped beams, and the trusses' members while the
+    roof's spine curves stand for them (the Rig table then has no truss)."""
+    out = set(DROPPED_BEAMS)
+    if len(prod["Rig"]["Trusses"]) == 0:
+        out |= {o["id"] for role in TRUSS_ROLES.values() for o in ctx.role(role)}
+    return out
+
+
 def _check_one_for_one(ctx, prod):
     built = _built_ids(prod)
+    unbuilt = _unbuilt(ctx, prod)
     counts = {}
     for i in built:
         counts[i] = counts.get(i, 0) + 1
     out = []
     for role in PRODUCTION_ROLES + RIGGING_ROLES + EXPERIENCE_ROLES:
-        ids = [o["id"] for o in ctx.role(role)]
+        ids = [o["id"] for o in ctx.role(role) if o["id"] not in unbuilt]
         once = all(counts.get(i, 0) == 1 for i in ids)
         out.append((once, "one for one: %s, %d archive objects, each built once" % (role, len(ids))))
+    built = sorted(i for i in DROPPED_BEAMS if counts.get(i, 0) > 0)
+    out.append((not built, "answer 137: %d collecting beams dropped, none built%s"
+                % (len(DROPPED_BEAMS), ": built " + ", ".join(built) if built else "")))
     dup = sorted(i for i, n in counts.items() if n > 1)
     out.append((not dup, "every built id once%s" % (": duplicated " + ", ".join(dup[:5]) if dup else "")))
     return out
@@ -144,6 +161,7 @@ def _check_structure(ctx, prod):
         out.append(_every(comps, lambda c, key=key, n=n: len(_pylon_list(c["Pylon"], key)) == n,
                           "every pylon has %d %s" % (n, key)))
     out += _check_rig(ctx, prod)
+    out += _check_spines(ctx, prod)
     out += _check_risers(prod)
     return out
 
@@ -160,21 +178,139 @@ def _check_rig(ctx, prod):
     out = []
     rig = prod["Rig"]
     top = _stadium_value(ctx, "drumTop")
-    low = min(min(b["A"][2], b["B"][2]) - b["H"] / 2 for t in rig["Trusses"] for b in t["Chords"])
-    out.append((low > top, "radial trusses' lowest chord %.1f clears the drum top %.1f" % (low, top)))
+    spines = RT["spine_lines"](ctx)
+    low = min(p[2] - s[SPN["SPINE_H"]] / 2 for s in spines for p in s[SPN["SPINE_LINE"]])
+    out.append((low > top, "the spines' lowest underside %.1f clears the drum top %.1f" % (low, top)))
     fc = prod["Spots"]["Floor"]["Centre"]
     fin = _stadium_value(ctx, "finR")
     inner = min(math.dist(c["C"][:2], fc[:2]) - c["S"][0] / 2 for c in rig["Columns"])
     out.append((inner > fin, "megacolumns' inner faces at r %.1f stand outside the drum's fins %.1f" % (inner, fin)))
     boundaries = {(ARRIVAL_AZIMUTH + k * 360 / SECTOR_COUNT) % 360 for k in range(SECTOR_COUNT)}
-    on = all(any(_angle_gap(t["Azimuth"], b) < ANGLE_TOL for b in boundaries) for t in rig["Trusses"])
-    out.append((on, "the radial trusses lie on sector boundaries"))
-    for key, n in TRUSS_COUNTS.items():
-        out.append((all(len(t[key]) == n for t in rig["Trusses"]), "every radial truss has %d %s" % (n, key)))
+    on = all(any(_angle_gap(s[SPN["SPINE_AZIMUTH"]], b) < ANGLE_TOL for b in boundaries) for s in spines)
+    out.append((on, "the spines (the radial trusses) lie on sector boundaries"))
+    if len(rig["Trusses"]) == 0:
+        out.append((len(spines) > 0, "the radial trusses are the roof's %d spines: none built (answer 123)"
+                    % len(spines)))
+    for key, role in TRUSS_ROLES.items():
+        if len(rig["Trusses"]) > 0:
+            n = len(ctx.role(role)) / len(rig["Trusses"])
+            out.append((all(len(t[key]) == n for t in rig["Trusses"]), "every radial truss has the archive's %g %s "
+                        "each" % (n, key)))
     out.append((len(rig["Pa"]) == len(ctx.role(Role.PA_HANGER))
                 and all(len(h["Modules"]) == PA_MODULES for h in rig["Pa"]), "central PA: hangs of %d modules"
                 % PA_MODULES))
     return out
+
+
+def _seat_ends(prod, spines):
+    """(passed, message) for each truss ending at its spine's seat: the trimmed truss's outer face (its envelope's)
+    within SEAT_TOL of the seat along its axis, the seat on the axis within SEAT_TOL and its z within the truss's depth;
+    with no trusses, each spine's line starting at its seat."""
+    trusses = prod["Rig"]["Trusses"]
+    if len(trusses) == 0:
+        bad = [s[SPN["SPINE_AZIMUTH"]] for s in spines
+               if math.dist(s[SPN["SPINE_LINE"]][0], s[SPN["SPINE_SEAT"]]) > SEAT_TOL]
+        return [(not bad, "spines: the roof's %d spine curves start at their seats%s"
+                 % (len(spines), ": not at azimuths %s" % bad if bad else ""))]
+    centre = prod["Rig"]["Rings"][0]["Centre"]
+    worst, off = 0.0, []
+    for truss, spine in zip(trusses, spines):
+        seat = spine[SPN["SPINE_SEAT"]]
+        s, lateral = SPN["seat_along"](truss, centre, seat)
+        gap = max(abs(SPN["outer_face"](truss, centre) - s), lateral)
+        under, top = SPN["depth"](truss)[:2]
+        worst = max(worst, gap)
+        if gap > SEAT_TOL or not under <= seat[2] <= top:
+            off.append(truss["Azimuth"])
+    return [(len(trusses) == len(spines) and not off, "spines: every radial truss ends at its seat (within %g studs; "
+             "the farthest %.4f)%s" % (SEAT_TOL, worst, ": not at azimuths %s" % off if off else ""))]
+
+
+def _box_corners(e):
+    """An envelope's 8 corners (x, y, z)."""
+    t = math.radians(e["Yaw"])
+    ux, uy = math.cos(t), math.sin(t)
+    c, s = e["C"], e["S"]
+    return [(c[0] + a * s[0] / 2 * ux - b * s[1] / 2 * uy, c[1] + a * s[0] / 2 * uy + b * s[1] / 2 * ux,
+             c[2] + h * s[2] / 2) for a in (-1, 1) for b in (-1, 1) for h in (-1, 1)]
+
+
+# The rig's members above the towers' lobbies that must stay out of every tower (answers 120, 137): the beams and the
+# trusses. The columns (and their feet and footings) are the towers' to host (answer 90) or exposed (answers 117, 118).
+CLEAR_ROLES = (rig.ENVELOPE_BEAM, rig.ENVELOPE_TRUSS)
+
+
+def _seated_on_exposed(ctx, boxes):
+    """The truss envelopes' ids whose spine's seat lies on an exposed beam's envelope (answer 142: SKY GATE's spine
+    ends on beam 002's drum-facing face), which stand in front of the stepped glass with it."""
+    exposed = [SPN["box_polygon"](e) for e in boxes if e["Role"] == rig.ENVELOPE_BEAM and EXPOSED_KEY in e]
+    out = set()
+    for n, spine in enumerate(RT["spine_lines"](ctx), 1):
+        seat = spine[SPN["SPINE_SEAT"]]
+        for poly in exposed:
+            ring = [(x, y, seat[2]) for x, y in poly + poly[:1]]
+            if SPN["on_line"](seat, ring) <= SEAT_TOL:
+                out.add(rig.TRUSS_ENVELOPE_ID % n)
+    return out
+
+
+def _check_outside(ctx):
+    """Nothing of the rig's beams and trusses inside a design tower's outline at its height, but the exposed members
+    (EXPOSED) and the trusses seated on them; PROVISIONAL (a passing note) while the towers' roof seat isn't here to
+    give the outline."""
+    every = RT["envelopes"](ctx)
+    engaged = _seated_on_exposed(ctx, every)
+    boxes = [e for e in every if e["Role"] in CLEAR_ROLES and EXPOSED_KEY not in e and e["Id"] not in engaged]
+    points = [p for e in boxes for p in _box_corners(e)]
+    if len(points) == 0:
+        return [(True, "spines: no beam or truss envelope to keep out of the towers")]
+    outline_at = SPN["design_outlines"](ctx, min(p[2] for p in points), max(p[2] for p in points))
+    if outline_at is None:
+        return [(True, "spines: PROVISIONAL, the design towers' outline (%s) isn't here: the rig's beams and trusses "
+                 "aren't checked against the towers" % SPN["SEAT_STEM"])]
+    inside = [e["Id"] for e in boxes if any(SPN["inside"](p[:2], poly) for p in _box_corners(e)
+                                            for poly in outline_at(p[2]))]
+    return [(not inside, "spines: no beam or truss of the rig inside a tower's outline but the exposed members and "
+             "the %d trusses seated on them (%d envelopes)%s" % (len(engaged), len(boxes), ": inside "
+                                                                 + ", ".join(sorted(set(inside))) if inside else ""))]
+
+
+def _check_hangers(prod, spines):
+    """Every ring hanger's top on a spine's Hang line, its foot in its ring's band, and every ring hung from every
+    spine."""
+    rings = prod["Rig"]["Rings"]
+    hung = {r["Id"]: 0 for r in rings}
+    loose = []
+    for h in prod["Rig"]["Hangers"]:
+        top, foot = max(h["A"], h["B"], key=lambda p: p[2]), min(h["A"], h["B"], key=lambda p: p[2])
+        on = min(SPN["on_line"](top, s[SPN["SPINE_HANG"]]) for s in spines) <= SEAT_TOL
+        ring = next((r for r in rings if r["InnerR"] - SEAT_TOL <= math.dist(foot[:2], r["Centre"][:2])
+                     <= r["OuterR"] + SEAT_TOL and r["ZMin"] <= foot[2] <= r["ZMax"]), None)
+        if not on or ring is None:
+            loose.append(h["Id"])
+        else:
+            hung[ring["Id"]] += 1
+    every = all(n == len(spines) for n in hung.values())
+    return [(not loose, "spines: every ring hanger (%d) hangs from a spine into its ring's band%s"
+             % (len(prod["Rig"]["Hangers"]), ": not " + ", ".join(loose[:5]) if loose else "")),
+            (every, "spines: every ring hangs from every spine (%s)" % ", ".join("%s %d" % kv for kv in hung.items()))]
+
+
+def _check_spines(ctx, prod):
+    """The spines (seoul_production_spines): their seats' source (a note, PROVISIONAL until the roof), each truss
+    ending at its seat, nothing inside a tower but the exposed members, the rings at the archive's heights and the
+    hangers between the spines and the rings."""
+    source, spines, _ = RT["spines"](ctx)
+    out = [(True, "spines: %d, seats from %s%s" % (len(spines), source, "" if source == SPN["SEAT_ROOF"] else
+                                                   " (PROVISIONAL until seoul_roof's springs)"))]
+    out += _seat_ends(prod, spines)
+    out += _check_outside(ctx)
+    moved = [r["Id"] for r in prod["Rig"]["Rings"]
+             if abs(r["ZMin"] - ctx.z(ctx.objects[r["Id"]]["geometry"]["z_min"])) > SEAT_TOL
+             or abs(r["ZMax"] - ctx.z(ctx.objects[r["Id"]]["geometry"]["z_max"])) > SEAT_TOL]
+    out.append((not moved, "spines: the rings stand at the archive's heights%s" % (": moved " + ", ".join(moved)
+                                                                                     if moved else "")))
+    return out + _check_hangers(prod, spines)
 
 
 def _corners(box):
@@ -328,12 +464,17 @@ def _check_parts(ctx, prod, t):
     sources = {t[sr.KEY_META][row[P["meta"]] - 1][0] for row in parts if row[P["meta"]] > 0}
     spots = {c["Id"] for c in prod["Spots"]["Counters"]}  # point objects that are spots, not geometry (dj_location)
     roles = PRODUCTION_ROLES + RIGGING_ROLES + EXPERIENCE_ROLES
-    objs = [o for r in roles for o in ctx.role(r)]
+    unbuilt = _unbuilt(ctx, prod)
+    objs = [o for r in roles for o in ctx.role(r) if o["id"] not in unbuilt]
     as_spot = [o["id"] for o in objs if o["id"] not in sources and o["kind"] == POINT_KIND and o["id"] in spots]
     missing = [o["id"] for o in objs if o["id"] not in sources and o["id"] not in as_spot]
-    out.append((not missing, "rows: every archive object of the %d roles (%d) carries its id in Meta, or as a spot in "
-                "Spots.Counters (%d point objects, not geometry)%s"
-                % (len(roles), len(objs), len(as_spot), ": missing " + ", ".join(missing[:5]) if missing else "")))
+    out.append((not missing, "rows: every archive object of the %d roles (%d, less %d unbuilt: answer 137's beams "
+                "and any truss the roof's spines stand for) carries its id in Meta, or as a spot in Spots.Counters (%d "
+                "point objects, not geometry)%s" % (len(roles), len(objs), len(unbuilt), len(as_spot),
+                                                    ": missing " + ", ".join(missing[:5]) if missing else "")))
+    dropped = sorted(i for i in DROPPED_BEAMS if i in sources)
+    out.append((not dropped, "rows: no part carries a dropped beam's id%s" % (": " + ", ".join(dropped) if dropped
+                                                                               else "")))
     top, _ = _subtrees(models)
     compounds = {RW["COMPOUND_NAME"] % c["Index"] for c in prod["Compounds"]}
     groups = {}
