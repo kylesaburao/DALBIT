@@ -29,6 +29,11 @@ None set. Ask the user.
   - b5: the Site's exit-band constants into a module free of district_plan; the gate and remaining suites' results
     (running after the swap).
   - b6: nothing open; rave.sh 96/0 on 65f7dd2b.
+  - **Investigate part merging in the stadium** (the user, 2026-11-03: "log a task to investigate part merging in
+    stadium - it's quite laggy to load"). Owner: b1 (stadium, roof), with b4 for the towers. Find where adjacent pieces
+    with the same material and colour could be built as fewer, larger parts, such as deck boards, shingles, slab
+    strips and repeated rib pieces. Count the parts each would save and the detail it costs, then bring the options to
+    the user before building anything (detail over low poly is the user's rule). Investigation only.
 - **Speed-ups in flight (the user: profile, optimize, "use numpy"):** Seoul profiler (Sonnet) and Seoul optimizer
   (branch plan-perf, owns seoul_*), anim optimizer (branch anim-perf, rig.py solve_arm), district optimizer (branch
   district-perf, district_plan's own checks). Each must keep its output byte-identical, and none merges to main.
