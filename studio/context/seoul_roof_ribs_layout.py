@@ -45,9 +45,11 @@ N_NO_NODE, N_NO_FILL, N_SHORT, N_SKIPPED = (
     "crossings outside a rib's run")
 N_UNRESOLVED = "conflicts left"
 N_NO_PIECE = "rib pieces left out where they meet another"
+N_FIT_FILL = "fills shortened to clear another"
 N_GRAZE = "ends at a spine they pass"
 N_HUB = "ends at the crown hub's clearance"
 N_NO_STOP = "ends running toward none of their face's planes, left at their stations"
+N_OFF_SOLID = "ends meeting none of their face's solids, left at its plane"
 
 # --- sizes (each derived from dims or Kit; the shares are the design's proportions) ---------------------------------
 RIB_SAG_SHARE = 0.5       # a piece's chord sags at most this share of the deck boards' thickness (dims.DECK_T) under S
@@ -55,10 +57,9 @@ NODE_TENON_SHARE = 0.25   # a node's tenon end is this share of the rib's width 
                           # crossing angle
 NODE_TENON_AT = 0.25      # each node tenon end stands this share of the plate's side from the crossing along its rib
 MAX_RESOLVE = 4           # rounds of the resolve pass
+FIT_STEPS = 24            # bisection steps fitting a fill's length clear of a part it meets (to a micro-stud)
 SAG_SPLIT_MAX = 64        # a station span splits into at most this many pieces (a guard)
 SPINE_PASSES = 3          # refinements of where a rib's section clears a spine it passes (its tilt at that point)
-FILL_MIN_DEG = 10.0       # a face met under this angle gets no fill: the rib runs into it (the wedge would reach past
-                          # RIB_W / tan of it along the face)
 FAMILY_STRIDE = 1000      # an owner's number: family * FAMILY_STRIDE + rib index (over dims.FAN_MAX_RIBS)
 CORNER_SIGNS = ((-1, -1), (1, -1), (1, 1), (-1, 1))   # a square's corners, CCW
 NODE_TENONS = 2           # tenon ends per node: the two ribs'
@@ -159,13 +160,18 @@ class Plane(NamedTuple):
     m: Vec                  # unit, out of the solid it bounds, toward the rib
 
 
+Solid = tuple[Plane, ...]    # a convex solid's face planes (each m out of it)
+
+
 class Face(NamedTuple):
-    """What a rib end stops at: a member's inner face (with its outer face, far) or a rib's side face (far None)."""
+    """What a rib end stops at: a member's inner face (with its outer face, far) or a rib's side face (far None), and
+    the solids behind it the end lands on (the member's stand-in boxes, the rib's pieces)."""
     near: Plane
     far: Optional[Plane]
     kind: str
     key: int                # the member's index, or a rib face's crossing number
     more: tuple[Plane, ...] = ()   # more planes the end stops at (a rib's other piece's side)
+    solids: tuple[Solid, ...] = ()
 
 
 class Frame(NamedTuple):
@@ -220,14 +226,41 @@ def _part(shape: str, c: Vec, size: Vec, ex: Vec, ey: Vec, finish: str, flags: s
     return Part(shape, c, size[0], size[1], size[2], ex, ey, finish, flags, component, sid, owner)
 
 
+def _box_solid(p: Part) -> Solid:
+    """A box part's end and side planes: the prism a rib end lands on, whatever its depth against the box's (a corner
+    over the box's top or under its bottom still stops at its side, never past it)."""
+    ez = _cross(p.ex, p.ey)
+    return tuple(Plane(_at(p.c, (a, k * half)), _mul(a, k)) for a, half in ((p.ex, p.sx / 2), (ez, p.sy / 2))
+                 for k in (1.0, -1.0))
+
+
 # --------------------------------------------------------------------------------------------- the members' faces
 def _flat(v: Sequence[float], z: float = 0.0) -> Vec:
     return (float(v[0]), float(v[1]), z)
 
 
+def _wedge_solid(p: Part, open_x: bool) -> Solid:
+    """A wedge part's face planes; open_x leaves out the two across its thickness (local X), as _box_solid leaves a
+    box's top and bottom (a fill whose thickness is its rib's depth)."""
+    pts = rows.corners(part_row(p))
+    centre = _mul(_sum3(pts), 1 / len(pts))
+    out = []
+    for idx in sc.faces(pts):
+        a, b, c = pts[idx[0]], pts[idx[1]], pts[idx[2]]
+        m = _unit(_cross(_sub(b, a), _sub(c, a)))
+        m = m if _dot(_sub(a, centre), m) > 0 else _mul(m, -1.0)
+        if not (open_x and abs(_dot(m, p.ex)) >= NORMAL_DOT):
+            out.append(Plane(a, m))
+    return tuple(out)
+
+
+def _sum3(vs: Sequence[Vec]) -> Vec:
+    return _at((0.0, 0.0, 0.0), *[(v, 1.0) for v in vs])
+
+
 def _merge(a: Face, b: Face) -> Face:
-    """Face a, also stopping at b's planes."""
-    return a._replace(more=a.more + (b.near,) + b.more)
+    """Face a, also stopping at b's planes and solids."""
+    return a._replace(more=a.more + (b.near,) + b.more, solids=a.solids + b.solids)
 
 
 def _seg_distance(a: geom.Point2, b: geom.Point2, x: geom.Point2) -> float:
@@ -256,19 +289,50 @@ def _chain_faces(root: geom.Point2, chain: Sequence[geom.Point2], depth: float, 
     return out
 
 
+Placed = tuple[geom.Point2, float, Solid]   # a part's plan centre, its plan reach from it, its solid
+
+
+def _placed(p: Part, solid: Optional[Solid] = None) -> Placed:
+    return ((p.c[0], p.c[1]), math.hypot(p.sx, p.sy) / 2, _box_solid(p) if solid is None else solid)
+
+
+def _near(placed: Sequence[Placed], x: geom.Point2, radius: float) -> list[Solid]:
+    """The solids of the placed parts reaching within radius of the plan point x."""
+    return [sol for c, reach, sol in placed if math.dist(c, x) <= reach + radius]
+
+
 class Members:
     """The boundary members round the lattice: the faces a rib end stops at, and stand-in boxes for the checks."""
 
     def __init__(self, shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]]):
         self.shell, self.spines = shell, list(spines)
+        self.depth = {geom.MOUTH_KIND: dims.EDGE_H, geom.TOWER_KIND: dims.TOWER_EDGE_H}
+        self.reach = dims.RIB_W + dims.RIB_H + max(dims.EDGE_W, dims.TOWER_EDGE_W)   # the chords an end can meet
+        sz = sizes(dims)
+        self.spine_boxes = []
+        for i, (w, h) in enumerate(self.spines):
+            start = shell.seats[i].spine_start
+            a = shell.spine_foot(i) if start is None else start
+            self.spine_boxes.append(_plumb(shell, a, shell.root, w, h, sz))
         self.chains: dict[tuple[str, int], list[ChordFace]] = {}
+        self.chord_boxes: list[Part] = []
         for k in range(len(shell.seats)):
             mouth = [(p[0], p[1]) for p in shell.mouth(k, dims.EDGE_SAMPLES)]
             self.chains[(geom.MOUTH_KIND, k)] = _chain_faces(shell.root, mouth, dims.EDGE_W, geom.MOUTH_KIND, k)
             self.chains[(geom.TOWER_KIND, k)] = _chain_faces(shell.root, shell.tower_edge(k), dims.TOWER_EDGE_W,
                                                              geom.TOWER_KIND, k)
-        self.depth = {geom.MOUTH_KIND: dims.EDGE_H, geom.TOWER_KIND: dims.TOWER_EDGE_H}
-        self.reach = dims.RIB_W + dims.RIB_H + max(dims.EDGE_W, dims.TOWER_EDGE_W)   # the chords an end can meet
+        for key, chords in sorted(self.chains.items()):
+            boxes = [self.chord_box(a, b, f, sz) for a, b, f in chords]
+            self.chord_boxes += boxes
+            self.chains[key] = [(a, b, f._replace(solids=(_box_solid(box),))) for (a, b, f), box in zip(chords, boxes)]
+        self.placed = [_placed(box) for box in self.spine_boxes + self.chord_boxes]
+
+    def chord_box(self, a: geom.Point2, b: geom.Point2, f: Face, sz: Sizes) -> Part:
+        """A chord's member stand-in: plumb, between its inner and outer faces."""
+        inset = _dot(_sub(f.far.q, f.near.q), f.near.m) / 2 if f.far is not None else 0.0
+        c0 = (a[0] - f.near.m[0] * inset, a[1] - f.near.m[1] * inset)
+        c1 = (b[0] - f.near.m[0] * inset, b[1] - f.near.m[1] * inset)
+        return _plumb(self.shell, c0, c1, 2 * abs(inset), self.depth[f.kind], sz)
 
     def spine_face(self, i: int, x: geom.Point2) -> Face:
         """Spine i's side face toward the plan point x, and its other side face."""
@@ -278,7 +342,7 @@ class Members:
         side = 1.0 if _cross(u, (x[0] - sh.root[0], x[1] - sh.root[1], 0.0))[2] >= 0 else -1.0
         m, half = _mul(p, side), self.spines[i][0] / 2
         root = _flat(sh.root)
-        return Face(Plane(_at(root, (m, half)), m), None, geom.SPINE_KIND, i)
+        return Face(Plane(_at(root, (m, half)), m), None, geom.SPINE_KIND, i, (), (_box_solid(self.spine_boxes[i]),))
 
     def face(self, bound: tuple[str, int], x: geom.Point2, inside: geom.Point2) -> Face:
         """The face of member `bound` a rib line meets near the plan point x (its end on the lobe's boundary), on the
@@ -288,24 +352,14 @@ class Members:
         if kind == geom.SPINE_KIND:
             return self.spine_face(key, inside)
         face = min(self.chains[(kind, key)], key=lambda c: _seg_distance(c[0], c[1], x))[2]
-        near = tuple(f.near for chords in self.chains.values() for a, b, f in chords
-                     if f is not face and _seg_distance(a, b, x) <= self.reach)
-        return face._replace(more=near)
+        others = [f for chords in self.chains.values() for a, b, f in chords
+                  if f is not face and _seg_distance(a, b, x) <= self.reach]
+        return face._replace(more=tuple(f.near for f in others), solids=face.solids + tuple(
+            s for f in others for s in f.solids))
 
-    def boxes(self, sz: Sizes) -> list[Part]:
+    def boxes(self) -> list[Part]:
         """Plumb stand-in boxes of the members (the spines root to start, the chords' beams), tops on S."""
-        sh, out = self.shell, []
-        for i, (w, h) in enumerate(self.spines):
-            start = sh.seats[i].spine_start
-            a = sh.spine_foot(i) if start is None else start
-            out.append(_plumb(sh, a, sh.root, w, h, sz))
-        for (kind, _), chords in sorted(self.chains.items()):
-            for a, b, f in chords:
-                inset = _dot(_sub(f.far.q, f.near.q), f.near.m) / 2 if f.far is not None else 0.0
-                c0 = (a[0] - f.near.m[0] * inset, a[1] - f.near.m[1] * inset)
-                c1 = (b[0] - f.near.m[0] * inset, b[1] - f.near.m[1] * inset)
-                out.append(_plumb(sh, c0, c1, 2 * abs(inset), self.depth[kind], sz))
-        return out
+        return self.spine_boxes + self.chord_boxes
 
 
 def _plumb(sh: geom.Shell, a: geom.Point2, b: geom.Point2, w: float, h: float, sz: Sizes) -> Part:
@@ -340,30 +394,106 @@ def _hit(f: Frame, off: Vec, plane: Plane) -> Optional[float]:
     return _dot(_sub(_sub(plane.q, f.o), off), plane.m) / den
 
 
-def _stop(f: Frame, sz: Sizes, planes: Sequence[Plane], high: bool
-          ) -> Optional[tuple[float, float, float, Plane]]:
-    """(s, far side, fill length, the plane met) of a piece end at a face (one plane or several: a rib's two pieces'
-    sides, a corner's neighbouring chords): s where its first corner meets a plane it runs toward, the side of its
-    last corner and the fill's along leg (the nearer of that side's two corners past s); None when it runs toward
-    none of them."""
-    sign = 1.0 if high else -1.0
-    toward = [pl for pl in planes if sign * _dot(f.t, pl.m) < -PARALLEL]
-    if len(toward) == 0:
+def _enter(f: Frame, off: Vec, solid: Solid, sign: float) -> Optional[tuple[float, float, Plane]]:
+    """Where the corner line o + off + s t, run toward sign, enters and leaves a convex solid (sign s) and the face it
+    enters by; None when it passes by."""
+    p0 = _add(f.o, off)
+    u_in, u_out, met = -math.inf, math.inf, None
+    for pl in solid:
+        g, den = _dot(_sub(p0, pl.q), pl.m), sign * _dot(f.t, pl.m)
+        if abs(den) < PARALLEL:
+            if g > JOINT_TOL:
+                return None
+            continue
+        u = -g / den
+        if den < 0 and u > u_in:
+            u_in, met = u, pl
+        elif den > 0:
+            u_out = min(u_out, u)
+    if met is None or u_in > u_out + JOINT_TOL:
         return None
+    return u_in, u_out, met
+
+
+class Stop(NamedTuple):
+    """Where a piece end stops at a face, and the fill closing the gap behind its last corners."""
+    s: float
+    across: bool            # the fill's leg runs across the rib (its sides lag), else up its depth (its top or bottom)
+    far: float              # the lagging edge: a side's offset along b, or a depth under the top
+    fill: float             # the fill's along leg
+    met: Plane
+
+
+def _stop(f: Frame, sz: Sizes, face: Face, near: Sequence[Solid], high: bool, ref: float
+          ) -> tuple[Optional[Stop], bool]:
+    """A piece end at a face (_stop_at) and whether it landed on a solid: on the face's solids where its corners meet
+    one (a rib's pieces and fills, a member's stand-ins: the end lands on the part behind the face, a station's reveal
+    included) or on any solid in `near` it meets first (another member its section runs into before the face);
+    a face with no solids (the crown hub's) stops it at its planes or a nearer solid. A solid the corner line leaves
+    behind ref (the piece's other end) is passed. Failing all, the face's planes (the caller counts it)."""
+    sign = 1.0 if high else -1.0
+    solids = tuple(face.solids) + tuple(near)
+    toward = [] if len(face.solids) > 0 else [pl for pl in (face.near,) + face.more if sign * _dot(f.t, pl.m) < -PARALLEL]
+
+    def meets(off: Vec, sign: float) -> list[tuple[float, Plane]]:
+        out = []
+        for pl in toward:
+            got = _hit(f, off, pl)
+            if got is not None:
+                out.append((sign * got, pl))
+        for x in solids:
+            hit = _enter(f, off, x, sign)
+            if hit is not None and hit[1] > sign * ref + COPLANAR_SET:
+                out.append((hit[0], hit[2]))
+        return out
+    got = _stop_at(f, sz, high, meets)
+    if got is not None or len(face.solids) == 0:
+        return got, got is not None and len(face.solids) > 0
+    return _stop_planes(f, sz, (face.near,) + face.more, high), False
+
+
+def _stop_at(f: Frame, sz: Sizes, high: bool, meets: Any) -> Optional[Stop]:
+    """The Stop where a piece end's first corner meets what `meets(off, sign)` gives for each corner line (its
+    entries): the lagging edge is the end's side or depth edge whose nearer corner meets last (a rib
+    meeting a face aslant in plan lags at a side, one pitched against a plumb face at its top or bottom), the fill's
+    along leg that corner's distance past s; None when no corner meets anything."""
+    sign = 1.0 if high else -1.0
     hits: dict[tuple[float, float], float] = {}
-    met = toward[0]
+    met: Optional[Plane] = None
     first = math.inf
     for v, y, off in _offsets(f, sz.w / 2, 0.0, sz.h):
-        for plane in toward:
-            got = _hit(f, off, plane)
-            assert got is not None
-            s = sign * got
-            hits[(v, y)] = min(hits.get((v, y), math.inf), s)
-            if s < first:
-                first, met = s, plane
-    sides = {v: min(hits[(v, 0.0)], hits[(v, sz.h)]) for v in (-sz.w / 2, sz.w / 2)}
-    far = max(sides, key=lambda v: sides[v])
-    return sign * first, far, sides[far] - first, met
+        hits[(v, y)] = math.inf
+        for got in meets(off, sign):
+            if got[0] < hits[(v, y)]:
+                hits[(v, y)] = got[0]
+                if got[0] < first:
+                    first, met = got
+    if met is None:
+        return None
+    best = Stop(sign * first, True, 0.0, 0.0, met)
+    for across, edges in ((True, [((v, 0.0), (v, sz.h)) for v in (-sz.w / 2, sz.w / 2)]),
+                          (False, [((-sz.w / 2, y), (sz.w / 2, y)) for y in (0.0, sz.h)])):
+        for a, b in edges:
+            lag = min(hits[a], hits[b]) - first
+            if lag < math.inf and lag > best.fill:
+                best = best._replace(across=across, far=a[0] if across else a[1], fill=lag)
+    return best
+
+
+def _stop_planes(f: Frame, sz: Sizes, planes: Sequence[Plane], high: bool) -> Optional[Stop]:
+    """A piece end at a face's planes (one or several: a rib's two pieces' sides, a corner's neighbouring chords): s
+    where its first corner meets a plane it runs toward (_stop_at's record); None when it runs toward none of them."""
+    sign = 1.0 if high else -1.0
+    toward = [pl for pl in planes if sign * _dot(f.t, pl.m) < -PARALLEL]
+
+    def meets(off: Vec, sign: float) -> list[tuple[float, Plane]]:
+        out = []
+        for pl in toward:
+            got = _hit(f, off, pl)
+            if got is not None:
+                out.append((sign * got, pl))
+        return out
+    return _stop_at(f, sz, high, meets)
 
 
 class Piece(NamedTuple):
@@ -462,10 +592,11 @@ class Builder:
         self.first_frames: dict[tuple[int, int], list[Frame]] = {}    # (lobe, crossing) -> the FIRST rib's pieces
         self.second_frames: dict[tuple[int, int], list[Frame]] = {}   # and the SECOND rib's pieces ending there
         self.first_pieces: dict[tuple[int, int], list[tuple[float, float, Frame]]] = {}   # (lobe, rib) -> pieces
+        self.first_parts: dict[tuple[int, int], list[tuple[float, float, int]]] = {}   # (lobe, rib) -> built pieces
+        self.first_fills: dict[tuple[int, int], list[Placed]] = {}   # (lobe, rib) -> its fills' solids
         self.first_extent: dict[tuple[int, int], tuple[float, float]] = {}   # (lobe, rib) -> its built plan range
-        self.counts = {k: 0 for k in (N_RIBS, N_PIECES, N_FILLS, N_NODES, N_NODE_PARTS, N_NO_NODE, N_NO_FILL, N_SHORT, N_SKIPPED, N_UNRESOLVED, N_GRAZE, N_HUB, N_NO_STOP, N_NO_PIECE)}
-        self.quads = [_foot(m) for m in self.members.boxes(self.sz)]
-        self.fill_sin = math.sin(math.radians(FILL_MIN_DEG))
+        self.counts = {k: 0 for k in (N_RIBS, N_PIECES, N_FILLS, N_NODES, N_NODE_PARTS, N_NO_NODE, N_NO_FILL, N_SHORT, N_SKIPPED, N_UNRESOLVED, N_GRAZE, N_HUB, N_NO_STOP, N_NO_PIECE, N_OFF_SOLID, N_FIT_FILL)}
+        self.quads = [_foot(m) for m in self.members.boxes()]
         self.slack = self.sz.w + self.sz.h      # past a run's end guess its corners can still reach this far
 
     # --- the rib lines
@@ -509,10 +640,10 @@ class Builder:
             lo, hi = got
             graze = self.members.spine_face(j, _xy(r, (s0 + s1) / 2))
             if lo <= s0 and hi < s1:
-                s0, f0 = hi, Face(graze.near, None, geom.SPINE_KIND, j)
+                s0, f0 = hi, graze
                 self.counts[N_GRAZE] += 1
             elif hi >= s1 and lo > s0 and r.line.end != (geom.SPINE_KIND, j):
-                s1, f1 = lo, Face(graze.near, None, geom.SPINE_KIND, j)
+                s1, f1 = lo, graze
                 self.counts[N_GRAZE] += 1
         return self.hub_cut(r, s0, s1, f0, f1)
 
@@ -554,7 +685,10 @@ class Builder:
         for f in frames:
             m = _mul(f.b, 1.0 if f.b[0] * across[0] + f.b[1] * across[1] >= 0 else -1.0)
             planes.append(Plane(_at(f.o, (m, self.sz.w / 2)), m))
-        return Face(planes[0], None, KIND_RIB, number, tuple(planes[1:]))
+        solids = tuple(_box_solid(self.parts[k]) for s0, s1, k in self.first_parts.get((first.lobe, first.index), [])
+                       if s0 <= a1 + self.slack and s1 >= a0 - self.slack)
+        solids += tuple(x[2] for x in self.first_fills.get((first.lobe, first.index), []))
+        return Face(planes[0], None, KIND_RIB, number, tuple(planes[1:]), solids)
 
     # --- pieces of a run
     def run(self, r: RibLine, run: Run) -> None:
@@ -592,7 +726,9 @@ class Builder:
                    ss[k1] + p1.hi * (ss[k1 + 1] - ss[k1]) / p1.f.length)
             was = self.first_extent.get((r.lobe, r.index), ext)
             self.first_extent[(r.lobe, r.index)] = (min(was[0], ext[0]), max(was[1], ext[1]))
-        self.emit(pieces, backs, face_joints, extras, sid, owner)
+        index = self.emit(pieces, backs, face_joints, extras, sid, owner)
+        if r.family == FIRST:
+            self.first_parts.setdefault((r.lobe, r.index), []).extend((ss[k], ss[k + 1], i) for k, i in index.items())
 
     def end_at(self, pieces: list[Optional[Piece]], face: Face, high: bool, r: RibLine, sid: str, owner: Owner,
                extras: list[Part], face_joints: list[tuple[int, bool, Plane]]) -> None:
@@ -603,11 +739,15 @@ class Builder:
             pc = pieces[k]
             if pc is None:
                 continue
-            got = _stop(pc.f, self.sz, (face.near,) + face.more, high)
+            end = _at(pc.f.o, (pc.f.t, pc.hi if high else pc.lo))
+            near = _near(self.members.placed, (end[0], end[1]), pc.f.length + self.slack)
+            got, landed = _stop(pc.f, self.sz, face, near, high, pc.lo if high else pc.hi)
             if got is None:
                 self.counts[N_NO_STOP] += 1
                 return
-            s, far, fill_len, met = got
+            if not landed and len(face.solids) > 0:
+                self.counts[N_OFF_SOLID] += 1
+            s, met = got.s, got.met
             if (s <= pc.lo + COPLANAR_SET) if high else (s >= pc.hi - COPLANAR_SET):
                 pieces[k] = None
                 self.counts[N_SHORT] += 1
@@ -616,12 +756,17 @@ class Builder:
             face_joints.append((k, high, met))
             if face.kind == KIND_RIB:
                 self.second_frames.setdefault((r.lobe, face.key), []).append(pc.f)
-            if fill_len > COPLANAR_SET and abs(_dot(pc.f.t, met.m)) >= self.fill_sin:
-                extras.append(self.fill(pc.f, s, far, fill_len, high, sid, owner))
+            if got.fill > COPLANAR_SET:
+                extras.append(self.fill(pc.f, got, high, sid, owner))
+                if r.family == FIRST:
+                    w = extras[-1]
+                    self.first_fills.setdefault((r.lobe, r.index), []).append(
+                        ((w.c[0], w.c[1]), math.hypot(w.sx, w.sy, w.sz) / 2, _wedge_solid(w, got.across)))
             return
 
     def emit(self, pieces: list[Optional[Piece]], backs: list[float], face_joints: list[tuple[int, bool, Plane]],
-             extras: list[Part], sid: str, owner: Owner) -> None:
+             extras: list[Part], sid: str, owner: Owner) -> dict[int, int]:
+        """Appends a run's pieces, fills and joints; returns each built piece's part index by its place in the run."""
         sz = self.sz
         index: dict[int, int] = {}
         for k, pc in enumerate(pieces):
@@ -646,19 +791,24 @@ class Builder:
                 self.joints.append(Joint(index[k], high, None, 0.0, plane))
         self.parts += extras
         self.counts[N_FILLS] += len(extras)
+        return index
 
-    def fill(self, f: Frame, s: float, far: float, length: float, high: bool, sid: str, owner: Owner) -> Part:
-        """The oak wedge between a piece's square end at s and the face: its right angle at the far side's top-end
-        corner, one leg across the end, the other `length` along the far side (seoul_rows' wedge: local +Y leg, local
-        -Z leg, local +X its thickness, the rib's depth)."""
+    def fill(self, f: Frame, stop: Stop, high: bool, sid: str, owner: Owner) -> Part:
+        """The oak wedge between a piece's square end at stop.s and the face: its right angle along the lagging edge,
+        one leg across the end from it (the rib's width, or its depth), the other stop.fill along the rib, its
+        thickness the end's other side (seoul_rows' wedge: local +Y leg, local -Z leg, local +X its thickness)."""
         sz = self.sz
-        corner = _at(f.o, (f.t, s), (f.b, far))
-        ey = _mul(f.b, -1.0 if far > 0 else 1.0)
+        if stop.across:
+            edge = _at(f.o, (f.t, stop.s), (f.b, stop.far), (f.up, -sz.h / 2))
+            ey, leg, thick = _mul(f.b, -1.0 if stop.far > 0 else 1.0), sz.w, sz.h
+        else:
+            edge = _at(f.o, (f.t, stop.s), (f.up, -stop.far))
+            ey, leg, thick = _mul(f.up, 1.0 if stop.far > 0 else -1.0), sz.h, sz.w
         along = f.t if high else _mul(f.t, -1.0)
         ez = _mul(along, -1.0)
         ex = _cross(ey, ez)
-        c = _at(corner, (ey, sz.w / 2), (along, length / 2), (f.up, -sz.h / 2))
-        return _part(rows.SHAPE_WEDGE, c, (sz.h, length, sz.w), ex, ey, sz.oak, LOCKED, C_FILL, sid, owner)
+        c = _at(edge, (ey, leg / 2), (along, stop.fill / 2))
+        return _part(rows.SHAPE_WEDGE, c, (thick, stop.fill, leg), ex, ey, sz.oak, LOCKED, C_FILL, sid, owner)
 
     # --- a node
     def node_depth(self, lobe: int, number: int, p: Vec, n: Vec, ta: Vec, ba: Vec) -> float:
@@ -800,7 +950,7 @@ class Builder:
         """Nodes and fills left out where their volumes meet another part or a member's stand-in, or their faces lie in
         one plane with another's."""
         mine = len(self.parts)
-        live: list[Optional[Part]] = list(self.parts) + list(self.members.boxes(self.sz))
+        live: list[Optional[Part]] = list(self.parts) + list(self.members.boxes())
         for _ in range(MAX_RESOLVE):
             idx = [i for i, p in enumerate(live) if p is not None]
             prs = [part_row(p) for p in live if p is not None]
@@ -815,7 +965,13 @@ class Builder:
                 if pick is None:
                     unresolved += 1
                     continue
-                self._drop(live, pick)
+                other = live[b if pick == a else a]
+                fitted = _fit_fill(live[pick], other) if other is not None else None
+                if fitted is not None:
+                    live[pick] = fitted
+                    self.counts[N_FIT_FILL] += 1
+                else:
+                    self._drop(live, pick)
                 changed = True
             self.counts[N_UNRESOLVED] = unresolved
             if not changed:
@@ -823,8 +979,8 @@ class Builder:
         self._compact(live[:mine])
 
     def _loser(self, live: list[Optional[Part]], a: int, b: int) -> Optional[int]:
-        """The part to leave out of a meeting pair: a node, else a fill, else the shorter rib piece (never a member's
-        stand-in)."""
+        """The part to fit or leave out of a meeting pair: a node, else a fill (shortened clear when it can be), else the
+        shorter rib piece (never a member's stand-in)."""
         for comp in (C_PLATE, C_FILL):
             for x in (b, a):
                 p = live[x]
@@ -865,6 +1021,30 @@ class Builder:
         self.nodes = [(remap[i], p, d) for i, p, d in self.nodes if i in remap]
 
 
+def _meets(a: Part, b: Part) -> bool:
+    """Whether two parts' volumes overlap past PEN_TOL or their faces lie in one plane (the resolve pass's tests)."""
+    prs = [part_row(a), part_row(b)]
+    return len(sc.solids(prs, rows.corners)["offenders"]) > 0 or len(sc.coplanar(prs, rows.corners)["offenders"]) > 0
+
+
+def _fill_length(p: Part, length: float) -> Part:
+    """A fill wedge with its along leg cut to `length`, its right angle and the leg across the rib's end kept."""
+    ez = _cross(p.ex, p.ey)
+    return p._replace(c=_at(p.c, (ez, (p.sy - length) / 2)), sy=length)
+
+
+def _fit_fill(p: Optional[Part], other: Part) -> Optional[Part]:
+    """A fill shortened (its tip drawn back toward the rib's end, so it stays inside its own triangle) until it clears
+    `other`, the longest that does; None when it isn't a fill or meets `other` even COPLANAR_SET long."""
+    if p is None or p.component != C_FILL or _meets(_fill_length(p, COPLANAR_SET), other):
+        return None
+    lo, hi = COPLANAR_SET, p.sy
+    for _ in range(FIT_STEPS):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if not _meets(_fill_length(p, mid), other) else (lo, mid)
+    return _fill_length(p, lo)
+
+
 def _foot(p: Part) -> list[geom.Point2]:
     """A part's plan footprint: the convex hull of its corners."""
     return [(q[0], q[1]) for q in sc.hull([(c[0], c[1]) for c in rows.corners(part_row(p))])]
@@ -876,4 +1056,4 @@ def lattice(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]])
     for k, (firsts, seconds) in enumerate(geom.ribs(shell, dims.EDGE_SAMPLES)):
         b.lobe(k, firsts, seconds)
     b.resolve()
-    return Lattice(b.parts, b.joints, b.nodes, b.counts, b.members.boxes(b.sz))
+    return Lattice(b.parts, b.joints, b.nodes, b.counts, b.members.boxes())
