@@ -8,7 +8,8 @@
 --       - the heads' config: EclipseShow.config over deps.manifest and deps.kit (the venue's Kit view), then the
 --         venue's own values in a copy: set Hard for a key in deps.hardTracks, else Club; eventBeats
 --         deps.show.EventBeats[trackKey] and transitionBeats deps.show.TransitionBeats where present (absent: the
---         core's own). The heads' Show is ShowCore.new of it; it also gives the score the room plays, so it compiles
+--         core's own), and BASELINE's scan's speedScale deps.speedScale where present (absent: EclipseShow.config's,
+--         ECLIPSE's). The heads' Show is ShowCore.new of it; it also gives the score the room plays, so it compiles
 --         even with deps.show.Heads off. With it the track records the scenes its config lists (track.scenes) and
 --         the heads' beat map (track.beats, BeatMap.fromAnalysis of the config's analysis; nil when it fails) with its
 --         first and last beat, so the heads' scene at a song time needs no room;
@@ -107,6 +108,9 @@ export type Deps = {
 	-- the logged analyses by Kit.Sound.Assets key (Show/TrackData)
 	tracks: { [string]: TrackAnalysis },
 	baselineSource: BaselineSource,
+	-- BASELINE's speed share scale over the venue's manifest (ShowTypes.BaselineScan.speedScale: 1 when its caps are
+	-- its renderer's own); nil keeps EclipseShow.config's (ECLIPSE's EclipseManifest.speedScale)
+	speedScale: number?,
 	-- the venue's room values; nil: the venue has no room families
 	room: RoomVenue?,
 	trackCues: CuesOf?,
@@ -184,6 +188,11 @@ local function headsConfig(deps: Deps, trackKey: string, duration: number): Outc
 	end
 	if deps.show.TransitionBeats ~= nil then
 		config.transitionBeats = deps.show.TransitionBeats
+	end
+	if deps.speedScale ~= nil then
+		local scan = table.clone(config.baselineScan)
+		scan.speedScale = deps.speedScale
+		config.baselineScan = scan
 	end
 	return { ok = true, value = config }
 end
