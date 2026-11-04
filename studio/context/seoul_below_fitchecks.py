@@ -12,6 +12,9 @@ encoded rows, read back through seoul_rows.reader) and the fit-out's Parts spans
   declared head, up to that head's top (a lift's: its shaft's; the TruckRamp: the dock's height bar; any other: the
   head's floor and the house's BALUSTRADE_H over it), a riser well up to its top, the pit up to the deck's heads
   (zones and heads grown by a wall, the walls round them), or inside a Structure record's rect up to its own z1;
+- nothing rises over s2's deck heads (the Heads wholly inside the Pit's ring) above the head's floor, grown by a wall,
+  but the lift module's own parts (the stage lift's landing and glass head): the stage spiral arrives through the deck
+  and stops under it;
 - every model at most MODEL_CAP parts (its own parts, as SeoulRows yields after each);
 - the part and light counts per module and in all against answer 39's PARTS_RANGE (under it a WARN, over it a FAIL);
 - each PlateOpenings rect a kerb's width (GALLERY_GAP) clear of every podium gallery's outline, but the declared
@@ -46,6 +49,7 @@ RISERS, PIT, DOCK = "Risers", "Pit", "Dock"
 ROOF_TOP, CORRIDOR_SLAB, ZONES = "RoofTop", "CorridorSlab", "Zones"
 STRUCTURE, STRUCTURE_RECTS = "Structure", ("Footing", "Lintels", "Columns")   # the Structure records with a rect
 _P = {c: i for i, c in enumerate(seoul_rows.FIELDS[seoul_rows.KEY_PARTS])}
+LIFTS_MODULE = next(key for key, mod in fitout.MODULES if mod is fitout.lifts)   # the lift module's spans key
 
 
 def _module_of(spans, part):
@@ -193,6 +197,38 @@ def check_envelope(T, boxes, spans, kit, ramp_top):
                if under or over else ""))
 
 
+def _deck_heads(T, kit):
+    """[(name, plan poly grown by a wall, floor z)] for s2's deck heads: the Heads wholly inside the Pit's outer ring."""
+    pit = T.get(PIT)
+    if pit is None:
+        return []
+    ro = pit["r"] + pit["t"] / 2
+    ring = _box_poly(dict(cx=pit["cx"], cy=pit["cy"], yaw=0.0, w=2 * ro, d=2 * ro))
+    hs = kit.house()
+    wall = max(hs["WALL_T"], hs["CORE_WALL"])
+    return [(h["name"], grow([tuple(p) for p in h["points"]], wall), h["z"]) for h in T.get(HEADS, [])
+            if all(_inside(ring, tuple(q)) for q in h["points"])]
+
+
+def check_deck_heads(T, boxes, spans, kit):
+    heads = _deck_heads(T, kit)
+    over = []
+    for i, row, lo, hi in boxes:
+        module = _module_of(spans, i)
+        if module == LIFTS_MODULE:
+            continue
+        rect = [(lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1])]
+        for name, poly, floor in heads:
+            if hi[2] > floor + TOL and sat_depth(rect, poly) > TOL:
+                over.append((i, module, name, round(hi[2], 2)))
+                break
+    by = collections.Counter(m for _, m, _, _ in over)
+    lost = T.get(PIT) is not None and not heads   # a pit with no deck heads: s2's cut never reached the table
+    return (not over and not lost, f"nothing but the lifts' parts over s2's {len(heads)} deck heads above their "
+            f"floor" + (f": {len(over)} over, by module {dict(by)}; {over[:SHOW]}" if over else "")
+            + (": no deck heads inside the Pit" if lost else ""))
+
+
 def check_models(r, rows):
     per = collections.Counter(row[_P["model"]] for row in rows)
     names = r.decoded()[seoul_rows.KEY_MODELS]
@@ -292,7 +328,7 @@ def fit_checks(ctx, T, spans, kit, ramp_top):
     rows = r.decoded()[seoul_rows.KEY_PARTS]
     boxes = _boxes(rows)
     out = [check_rooms(T), check_cross_overlaps(boxes, spans), check_envelope(T, boxes, spans, kit, ramp_top),
-           check_models(r, rows), check_counts(r, rows, spans)]
+           check_deck_heads(T, boxes, spans, kit), check_models(r, rows), check_counts(r, rows, spans)]
     out += check_galleries(ctx, T)
     out.append(check_setback(ctx, T))
     return out

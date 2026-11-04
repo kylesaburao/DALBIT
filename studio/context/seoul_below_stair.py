@@ -30,6 +30,11 @@ Reading a Stair record (contract "Layout records")
   inside the well (z1 + DOOR_H <= well z1). Otherwise the stair arrives through the well's head, the upper floor's
   opening (s2's deck for the spiral, the concourse slab for the concourse stairs): nothing of this module stands
   above the well's z1 but the top treads that reach the upper floor, and no ceiling is built.
+- head (optional, KEY_HEAD): the underside of the upper floor a stair with no well arrives through (the spiral's: s2's
+  deck's underside). It stands for the well's z1 in the rule above: nothing but the top treads over it. A stair with
+  neither a well nor a head has no upper floor over it.
+- A single-riser flight of no run is the step onto the upper floor, its riser that floor's own edge: it isn't built,
+  and nor is a landing at its top, which is that floor (the spiral's last step onto s2's deck).
 - A flight or landing whose soffit would come less than DOOR_H over the floor under it is built solid to the floor
   (as the house's lower flight); over another flight or landing it is a waist or slab with DOOR_H clear, or
   ValueError.
@@ -54,6 +59,7 @@ KINDS = (KIND_SPIRAL, KIND_SWITCHBACK, KIND_STRAIGHT)
 SURF_FLIGHT, SURF_LANDING, SURF_FLOOR = "flight", "landing", "floor"
 EDGE_WALL, EDGE_JOINED, EDGE_GUARD = "wall", "joined", "guard"
 END_FOOT, END_HEAD = "foot", "head"
+KEY_HEAD = "head"            # a Stair record's head z without a well (the module docstring)
 LIGHT_DOWN = "HwaWalkDown"   # Kit.Light: the walkways' downlight (no shadows)
 LIGHT_NOSING = "Led"         # Kit.Light: a small cool strip light
 NOSING_FACE = "Left"         # the nosing strip's -x face (built along the flight's u): toward the tread below
@@ -687,7 +693,7 @@ def _landing_dress(em, s, states, surfs, ceiling_z, levels, kit, H, core_f=None,
     ph = H["SIGN_LINE"] * H["SIGN_LEADING"] + H["SIGN_MARGIN"]
     match = [q for q in levels if abs(q[0] - s.z0) <= H["STAIR_RISER"] / 2]
     if s.z0 + H["AVATAR_H"] + ph / 2 > s.head + RISER_TOL:
-        _warn("%s %s: its level plate would stand over the well's head" % (s.stair, s.name))
+        _warn("%s %s: its level plate would stand over the stair's head (the upper floor)" % (s.stair, s.name))
         return lit
     for name, a, b, o in edges(s):
         L = math.hypot(b[0] - a[0], b[1] - a[1])
@@ -742,7 +748,7 @@ def _stair(w, kit, H, stair, counter, in_pit, levels):
     floor_z = well["z0"] if well is not None else min(s.z0 for s in surfs)
     for s in surfs:
         s.floor_z, s.stair, s.fl_top = floor_z, stair["name"], flights[-1].fl["z1"]
-        s.head = well["z1"] if well is not None else math.inf
+        s.head = well["z1"] if well is not None else stair.get(KEY_HEAD, math.inf)
     settle(surfs, floor_z, H)
     well_f = frame_cls(well["cx"], well["cy"], 0.0, well["yaw"]) if well is not None else None
     core_f = frame_cls(core["cx"], core["cy"], 0.0, core["yaw"]) if core is not None else None
@@ -809,12 +815,18 @@ def _rect_in_pit(well, pit, rg):
     return True
 
 
+def _is_edge_step(fl):
+    return int(fl["risers"]) == 1 and math.dist(fl["a"], fl["b"]) <= EPS
+
+
 def _without_edge_steps(stair):
-    """The stair without its single-riser flights of no run: a step onto the upper floor whose riser is that floor's
-    own edge (the spiral's last step onto s2's deck), so there is nothing of this module's to build there."""
-    flights = [fl for fl in stair["flights"]
-               if not (int(fl["risers"]) == 1 and math.dist(fl["a"], fl["b"]) <= EPS)]
-    return dict(stair, flights=flights)
+    """The stair without its single-riser flights of no run, a step onto the upper floor whose riser is that floor's
+    own edge (the spiral's last step onto s2's deck), and without a landing at such a step's top, which is that floor:
+    there is nothing of this module's to build there."""
+    flights = [fl for fl in stair["flights"] if not _is_edge_step(fl)]
+    tops = [fl["z1"] for fl in stair["flights"] if _is_edge_step(fl)]
+    landings = [ld for ld in stair.get("landings", []) if not any(abs(ld["z"] - z) <= RISER_TOL for z in tops)]
+    return dict(stair, flights=flights, landings=landings)
 
 
 def pit_cores(layout):
