@@ -177,7 +177,22 @@ def test_section_and_checks(ctx):
         check(ok, msg)
 
 
+def test_unfolded():
+    """A chain bulging toward the tower by less than a member's mitres loses that vertex; the edge moves only toward
+    the stage and its ends stay."""
+    w = dims.TOWER_EDGE_W
+    bump = (dims.FIT_TOL * 20, 5.05)        # right of the chain's +y heading: the tower's side
+    chain = [(0.0, 0.0), (0.0, 5.0), bump, (0.0, 5.1), (0.0, 10.0)]
+    check(roof._band_fold(chain, w) is not None, "unfolded: the toy chain's band folds at the bump")
+    got = roof.unfolded(chain, w)
+    check(roof._band_fold(got, w) is None and bump not in got and got[0] == chain[0] and got[-1] == chain[-1],
+          "unfolded: the bump left out, the band convex, the ends kept (%s)" % got)
+    plain = [(0.0, 0.0), (0.0, 5.0), (-1.0, 10.0)]
+    check(roof.unfolded(plain, w) == plain, "unfolded: a chain that doesn't fold is kept")
+
+
 def main():
+    test_unfolded()
     ctx = make_ctx()
     test_springs(ctx)
     test_edges(ctx)

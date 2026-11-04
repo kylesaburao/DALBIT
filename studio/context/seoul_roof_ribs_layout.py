@@ -46,6 +46,7 @@ N_NO_NODE, N_NO_FILL, N_SHORT, N_SKIPPED = (
 N_UNRESOLVED = "conflicts left"
 N_NO_PIECE = "rib pieces left out where they meet another"
 N_FIT_FILL = "fills shortened to clear another"
+N_FIT_PIECE = "rib pieces shortened to land on another"
 N_GRAZE = "ends at a spine they pass"
 N_HUB = "ends at the crown hub's clearance"
 N_NO_STOP = "ends running toward none of their face's planes, left at their stations"
@@ -595,7 +596,9 @@ class Builder:
         self.first_parts: dict[tuple[int, int], list[tuple[float, float, int]]] = {}   # (lobe, rib) -> built pieces
         self.first_fills: dict[tuple[int, int], list[Placed]] = {}   # (lobe, rib) -> its fills' solids
         self.first_extent: dict[tuple[int, int], tuple[float, float]] = {}   # (lobe, rib) -> its built plan range
-        self.counts = {k: 0 for k in (N_RIBS, N_PIECES, N_FILLS, N_NODES, N_NODE_PARTS, N_NO_NODE, N_NO_FILL, N_SHORT, N_SKIPPED, N_UNRESOLVED, N_GRAZE, N_HUB, N_NO_STOP, N_NO_PIECE, N_OFF_SOLID, N_FIT_FILL)}
+        self.counts = {k: 0 for k in (N_RIBS, N_PIECES, N_FILLS, N_NODES, N_NODE_PARTS, N_NO_NODE, N_NO_FILL, N_SHORT,
+                                      N_SKIPPED, N_UNRESOLVED, N_GRAZE, N_HUB, N_NO_STOP, N_NO_PIECE, N_OFF_SOLID,
+                                      N_FIT_FILL, N_FIT_PIECE)}
         self.quads = [_foot(m) for m in self.members.boxes()]
         self.slack = self.sz.w + self.sz.h      # past a run's end guess its corners can still reach this far
 
@@ -945,105 +948,6 @@ class Builder:
             runs.append(Run(s, span[1], End(face), End(end), []))
         return runs
 
-    # --- the resolve pass
-    def resolve(self) -> None:
-        """Nodes and fills left out where their volumes meet another part or a member's stand-in, or their faces lie in
-        one plane with another's."""
-        mine = len(self.parts)
-        live: list[Optional[Part]] = list(self.parts) + list(self.members.boxes())
-        for _ in range(MAX_RESOLVE):
-            idx = [i for i, p in enumerate(live) if p is not None]
-            prs = [part_row(p) for p in live if p is not None]
-            pairs = sc.solids(prs, rows.corners)["offenders"] + sc.coplanar(prs, rows.corners)["offenders"]
-            changed = False
-            unresolved = 0
-            for i, j, _ in pairs:
-                a, b = idx[i - 1], idx[j - 1]
-                if live[a] is None or live[b] is None or a >= mine:   # a < b: two members' stand-ins
-                    continue
-                pick = self._loser(live, a, b)
-                if pick is None:
-                    unresolved += 1
-                    continue
-                other = live[b if pick == a else a]
-                fitted = _fit_fill(live[pick], other) if other is not None else None
-                if fitted is not None:
-                    live[pick] = fitted
-                    self.counts[N_FIT_FILL] += 1
-                else:
-                    self._drop(live, pick)
-                changed = True
-            self.counts[N_UNRESOLVED] = unresolved
-            if not changed:
-                break
-        self._compact(live[:mine])
-
-    def _loser(self, live: list[Optional[Part]], a: int, b: int) -> Optional[int]:
-        """The part to fit or leave out of a meeting pair: a node, else a fill (shortened clear when it can be), else the
-        shorter rib piece (never a member's stand-in)."""
-        for comp in (C_PLATE, C_FILL):
-            for x in (b, a):
-                p = live[x]
-                if p is not None and p.component == comp:
-                    return x
-        pieces = [x for x in (a, b) if live[x] is not None and live[x].component == C_RIB]  # type: ignore[union-attr]
-        if len(pieces) == 0:
-            return None
-        return min(pieces, key=lambda x: live[x].sx)  # type: ignore[union-attr]
-
-    def _drop(self, live: list[Optional[Part]], x: int) -> None:
-        p = live[x]
-        assert p is not None
-        if p.component == C_PLATE:
-            for y in self.node_parts.pop(x):
-                live[y] = None
-            self.counts[N_NO_NODE] += 1
-            self.counts[N_NODES] -= 1
-            self.counts[N_NODE_PARTS] -= self.sz.bolts + NODE_TENONS + 1
-        elif p.component == C_FILL:
-            live[x] = None
-            self.counts[N_NO_FILL] += 1
-            self.counts[N_FILLS] -= 1
-        else:
-            live[x] = None
-            self.counts[N_NO_PIECE] += 1
-            self.counts[N_PIECES] -= 1
-
-    def _compact(self, live: list[Optional[Part]]) -> None:
-        remap: dict[int, int] = {}
-        parts: list[Part] = []
-        for i, p in enumerate(live):
-            if p is not None:
-                remap[i] = len(parts)
-                parts.append(p)
-        self.parts = parts
-        self.joints = [j._replace(part=remap[j.part]) for j in self.joints if j.part in remap]
-        self.nodes = [(remap[i], p, d) for i, p, d in self.nodes if i in remap]
-
-
-def _meets(a: Part, b: Part) -> bool:
-    """Whether two parts' volumes overlap past PEN_TOL or their faces lie in one plane (the resolve pass's tests)."""
-    prs = [part_row(a), part_row(b)]
-    return len(sc.solids(prs, rows.corners)["offenders"]) > 0 or len(sc.coplanar(prs, rows.corners)["offenders"]) > 0
-
-
-def _fill_length(p: Part, length: float) -> Part:
-    """A fill wedge with its along leg cut to `length`, its right angle and the leg across the rib's end kept."""
-    ez = _cross(p.ex, p.ey)
-    return p._replace(c=_at(p.c, (ez, (p.sy - length) / 2)), sy=length)
-
-
-def _fit_fill(p: Optional[Part], other: Part) -> Optional[Part]:
-    """A fill shortened (its tip drawn back toward the rib's end, so it stays inside its own triangle) until it clears
-    `other`, the longest that does; None when it isn't a fill or meets `other` even COPLANAR_SET long."""
-    if p is None or p.component != C_FILL or _meets(_fill_length(p, COPLANAR_SET), other):
-        return None
-    lo, hi = COPLANAR_SET, p.sy
-    for _ in range(FIT_STEPS):
-        mid = (lo + hi) / 2
-        lo, hi = (mid, hi) if not _meets(_fill_length(p, mid), other) else (lo, mid)
-    return _fill_length(p, lo)
-
 
 def _foot(p: Part) -> list[geom.Point2]:
     """A part's plan footprint: the convex hull of its corners."""
@@ -1055,5 +959,6 @@ def lattice(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]])
     b = Builder(shell, dims, spines)
     for k, (firsts, seconds) in enumerate(geom.ribs(shell, dims.EDGE_SAMPLES)):
         b.lobe(k, firsts, seconds)
-    b.resolve()
+    import seoul_roof_ribs_resolve as resolve   # lazily: it reads this module's names at its top level
+    resolve.resolve(b)
     return Lattice(b.parts, b.joints, b.nodes, b.counts, b.members.boxes())
