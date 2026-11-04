@@ -54,7 +54,8 @@ API (seoul_roof's module contract)
         raised tiles' count (COUNT_TOL of one in TILE_MOD) and spread (SPREAD_TOL per lobe and SPREAD_BAND radial
         band), every strip laid, the chunks at most seoul_plan.CHUNK, and the part count (INFO); written in
         seoul_roof_skin_checks (with skin_rows(tables) and the checks' values).
-    layout(shell, dims) -> Layout: the pure plan of every part (SkinPart, in build order) and its cells.
+    layout(shell, dims) -> Layout: the pure plan of every part (SkinPart, in build order) and its cells, built once per
+        shell and dims (seoul_memo.on_object): the build and its checks read the same plan.
     angles(x_axis, y_axis) -> (yaw, pitch, roll): the row angles (degrees) that turn a part's local X and its local Y
         (up) to these plan directions, by seoul_rows' exact transform.
     high_lift(dims), cap_lift(dims), crown_t(dims), spine_setback(dims): the levels and the setback (above).
@@ -64,6 +65,7 @@ from __future__ import annotations
 import math
 from typing import Any, Callable, NamedTuple, Optional, Sequence
 
+import seoul_memo
 import seoul_roof_geom as geom
 import seoul_rows as rows
 import seoul_stadium_checks as sc
@@ -104,6 +106,7 @@ CLIP_INSET = 1e-4         # a strip's edge is clipped this far inside it, so an 
 MIN_PIECE = 0.05          # a cut closer than this to the last one is dropped (no sliver shingles)
 WEDGE_MIN = COPLANAR_SET  # an end triangle whose legs are shorter than this is left out (under the house's step)
 EPS = 1e-9
+LAYOUT_MEMO = "roof_skin_layout"   # seoul_memo.on_object's name for layout's plan on its shell
 
 
 
@@ -743,6 +746,12 @@ def _caps(lay: _Lay, crown: _Crown) -> None:
 
 
 def layout(shell: geom.Shell, d: Any) -> Layout:
+    """The skin's plan (built once per shell and dims, seoul_memo.on_object, LAYOUT_MEMO: the build and its checks
+    read the same one)."""
+    return seoul_memo.on_object(shell, LAYOUT_MEMO, lambda: _layout(shell, d), (d,))
+
+
+def _layout(shell: geom.Shell, d: Any) -> Layout:
     if crown_t(d) <= 0 or high_lift(d) <= d.SHINGLE_T:
         raise ValueError("seoul_roof_skin: dims' layers leave no room for the laps and the caps under skin_up()")
     crown = _crown(shell)
