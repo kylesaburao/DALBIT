@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
 """Offline test of studio/context/seoul_stadium_floor.py on the plan core's real ctx and rows writer, with its own
-openings (fixed here, apart from the facade's): the three concourse wells (archive 60, 180 and 300 degrees, r 64.7 to 69.0 m,
-19.8 m long), the arrival well (archive 270 degrees, r 74.0 to 56.0 m, 4.3 m wide) and the eight risers
-(basement.production_shaft.00n's centres, sizes and turns).
+openings (apart from the facade's): the eight risers (basement.production_shaft.00n's centres, sizes and turns) with
+the wells, the arrival well and their step-offs of a fake seoul_below.stadium_heads record
+(seoul_stadium_test.fake_heads: s5's values today).
 
 It runs the module's own verify (the slab's area less the openings, nothing over an opening, the archive ids, no
 coplanar overlap and no interpenetration among the floor's parts, nothing above the inlays in the lanes round the well
 heads, each model under its cap, a sign per well, the part count), then checks what verify doesn't: every inlay, guard,
 nosing, trim and plate stands on or above the slab's top, none sunk into it; each well's guard stands on three sides and
-leaves the step-off side open; each sign faces the approach with the house's text, font and colour; and the module's
-checks(ctx, tables) pass on the facade's openings. Then it builds and checks the floor again on the wells and step-offs
-of a fake seoul_below.stadium_heads record (seoul_stadium_test.fake_heads: s5's values today), each well's open side
-the edge its step-off stands on. Prints the parts per model.
+leaves open the edge its step-off stands on; each sign faces the approach with the house's text, font and colour;
+wells without their step-offs are refused; and the module's checks(ctx, tables) pass on the facade's openings. Prints
+the parts per model.
 Run from the repo root: python3 studio/context/tests/seoul_stadium_floor_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -31,11 +30,6 @@ import seoul_stadium_floor as fl  # noqa: E402
 import seoul_stadium_geom as geom  # noqa: E402
 import seoul_stadium_test as facade_test  # noqa: E402  (fake_heads)
 
-# The brief's openings (archive metres and degrees).
-WELL_DEGS = (60.0, 180.0, 300.0)
-WELL_R0, WELL_R1, WELL_LEN = 64.7, 69.0, 19.8
-ARRIVAL_DEG = dims.ARRIVAL[1]
-ARRIVAL_R0, ARRIVAL_R1, ARRIVAL_W = 56.0, 74.0, 4.3
 SHAFT_ROLE = "production_shaft"
 
 FACING_DOT = 1.0 - 1e-9   # a sign's face and its approach point the same way
@@ -51,21 +45,12 @@ def check(ok: bool, what: str) -> None:
         print("FAIL " + what)
 
 
-def radial_rect(ctx: seoul_plan.Ctx, deg: float, r0: float, r1: float, across: float) -> list[geom.Point]:
-    r = (r0 + r1) / 2
-    a = math.radians(deg)
-    cx, cy = ctx.xy(r * math.cos(a), r * math.sin(a))
-    return geom.rect(cx, cy, ctx.studs(abs(r1 - r0)), ctx.studs(across), ctx.yaw(deg))
-
-
-def openings(ctx: seoul_plan.Ctx) -> dict[str, list[list[geom.Point]]]:
-    risers = []
+def risers(ctx: seoul_plan.Ctx) -> list[list[geom.Point]]:
+    out = []
     for obj in ctx.role(SHAFT_ROLE):
         (cx, cy, _), (sx, sy, _), yaw = ctx.box(obj)
-        risers.append(geom.rect(cx, cy, sx, sy, yaw))
-    return {facade.OPEN_RISERS: risers,
-            facade.OPEN_WELLS: [radial_rect(ctx, d, WELL_R0, WELL_R1, WELL_LEN) for d in WELL_DEGS],
-            facade.OPEN_ARRIVAL: [radial_rect(ctx, ARRIVAL_DEG, ARRIVAL_R1, ARRIVAL_R0, ARRIVAL_W)]}
+        out.append(geom.rect(cx, cy, sx, sy, yaw))
+    return out
 
 
 def col(key: str, name: str) -> int:
@@ -106,33 +91,26 @@ def edge_bands(poly: list[geom.Point]) -> list[list[geom.Point]]:
     return out
 
 
-def check_step_side(ctx: seoul_plan.Ctx, n: int, spec: fl.HeadSpec, k: int) -> None:
-    """The open side is the provisional rule's (the arrival's at its portal end) or the edge s5's step-off is on."""
-    poly, centre = spec.poly, ctx.xy(0.0, 0.0)
-    mid = ((poly[k][0] + poly[(k + 1) % 4][0]) / 2, (poly[k][1] + poly[(k + 1) % 4][1]) / 2)
-    if spec.step is not None:
-        a, b = poly[k], poly[(k + 1) % 4]
-        on = abs(math.dist(a, (spec.step.x, spec.step.y)) + math.dist((spec.step.x, spec.step.y), b)
-                 - math.dist(a, b)) < POINT_TOL
-        check(on, "well %d's open side is the edge its step-off stands on" % n)
-    elif spec.rule == fl.STEP_OFF_OUTER:
-        check(abs(math.dist(mid, centre) - ctx.studs(ARRIVAL_R1)) < POINT_TOL,
-              "the arrival well's step-off side is its portal end (r %.1f m)" % ARRIVAL_R1)
+def check_step_side(n: int, spec: fl.HeadSpec, k: int) -> None:
+    """The open side is the edge s5's step-off stands on."""
+    a, b = spec.poly[k], spec.poly[(k + 1) % len(spec.poly)]
+    step = (spec.step.x, spec.step.y)
+    on = abs(math.dist(a, step) + math.dist(step, b) - math.dist(a, b)) < POINT_TOL
+    check(on, "well %d's open side is the edge its step-off stands on" % n)
 
 
 def check_guards(ctx: seoul_plan.Ctx, w: rows.RowWriter, rec: fl.FloorRecord, ops: dict) -> None:
     metas = w.decoded()[rows.KEY_META]
-    centre = ctx.xy(0.0, 0.0)
     for n, spec in enumerate(fl.head_specs(ops), start=1):
         guard_id = fl.HOUSE_ID % (fl.ROLE_GUARD, n)
         mine = [i for i in range(rec.first, rec.last + 1) if source_of(w, metas, i) == guard_id]
         feet = [fl._footprint(w, i) for i in mine]
-        k = fl._open_side(ctx, spec, centre)
+        k = fl.step_side(ctx, spec)
         for e, band in enumerate(edge_bands(spec.poly)):
             hit = any(fl._overlap(f, band) > geom.AREA_EPS for f in feet)
             check(hit != (e == k), "well %d edge %d: %s" % (n, e, "open (the step-off side)" if e == k
                                                             else "guarded"))
-        check_step_side(ctx, n, spec, k)
+        check_step_side(n, spec, k)
 
 
 def check_signs(w: rows.RowWriter, rec: fl.FloorRecord, ops: dict, ctx: seoul_plan.Ctx) -> None:
@@ -143,7 +121,7 @@ def check_signs(w: rows.RowWriter, rec: fl.FloorRecord, ops: dict, ctx: seoul_pl
                                           for c in ("part", "face", "text", "font", "colour"))
         check((face, text, font, colour) == (fl.SIGN_FACE, fl.SIGN_TEXT, fl.SIGN_FONT, fl.F_BRASS),
               "sign on part %d: %s %r %s %s" % (part, face, text, font, colour))
-        h = fl._head(spec.poly, fl._open_side(ctx, spec, ctx.xy(0.0, 0.0)))
+        h = fl._head(spec.poly, fl.step_side(ctx, spec))
         cs = w.corners(part)
         front = [cs[j] for j in range(8) if j % 2 == 0]   # local -Z, rows' box corner order
         back = [cs[j] for j in range(8) if j % 2 == 1]
@@ -167,20 +145,31 @@ def check_floor(ctx: seoul_plan.Ctx, ops: dict, label: str) -> tuple[rows.RowWri
 def heads_openings(ctx: seoul_plan.Ctx) -> dict:
     """This test's risers with the wells, the arrival well and their step-offs from the fake stadium_heads."""
     ops = dict(facade.heads_openings(facade_test.fake_heads(ctx)))
-    ops[facade.OPEN_RISERS] = openings(ctx)[facade.OPEN_RISERS]
+    ops[facade.OPEN_RISERS] = risers(ctx)
     return ops
+
+
+def check_steps_required(ctx: seoul_plan.Ctx, heads: dict) -> None:
+    """Wells without their step-offs are refused: the floor has no rule of its own for the open side."""
+    for key in (facade.OPEN_WELL_STEPS, facade.OPEN_ARRIVAL_STEPS):
+        ops = dict(heads)
+        del ops[key]
+        try:
+            fl.floor(ctx, ctx.rows(), ops)
+            check(False, "wells without openings[%r] are refused" % key)
+        except ValueError:
+            pass
 
 
 def main() -> int:
     objects, constants, _ = seoul_plan.load_archive()
     ctx = seoul_plan.Ctx(objects, constants)
-    ops = openings(ctx)
-    w, rec = check_floor(ctx, ops, "provisional wells")
     heads = heads_openings(ctx)
-    _, heads_rec = check_floor(ctx, heads, "s5's heads")
-    check(heads_rec.wells == len(heads[facade.OPEN_WELL_STEPS]) + len(heads[facade.OPEN_ARRIVAL_STEPS]),
-          "s5's heads: a head per well with a step-off (%d)" % heads_rec.wells)
-    check(fl.build(ctx, ctx.rows(), ops) == {}, "build returns no extra tables")
+    w, rec = check_floor(ctx, heads, "s5's heads")
+    check(rec.wells == len(heads[facade.OPEN_WELL_STEPS]) + len(heads[facade.OPEN_ARRIVAL_STEPS]),
+          "s5's heads: a head per well with a step-off (%d)" % rec.wells)
+    check_steps_required(ctx, heads)
+    check(fl.build(ctx, ctx.rows(), heads) == {}, "build returns no extra tables")
     for ok, message in fl.checks(ctx, {}):
         check(ok, "checks on the facade's openings: " + message)
     names = {i + 1: m[col(rows.KEY_MODELS, "name")] for i, m in enumerate(w.decoded()[rows.KEY_MODELS])}

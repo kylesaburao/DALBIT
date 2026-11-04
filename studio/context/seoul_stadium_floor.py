@@ -28,18 +28,16 @@ What it owns
   well. No part above the inlays stands in the LANE_W lanes round a head. A riser's opening gets only a thin trim.
 - The models Floor01..FloorNN (parent 0, Atomic): one per SECTOR_DEG sector of the floor, by each part's centre.
 
-The step-off side: with s5's step-offs (the facade's OPEN_WELL_STEPS and OPEN_ARRIVAL_STEPS), each well's edge
-nearest its step-off (seoul_stadium.step_edge; a ValueError when the step-off stands on no edge). Without them, the
-PROVISIONAL rules: the arrival well's short edge farther from the stage (STEP_OFF_OUTER, the portal's side); each
-concourse well's short edge at its counter-clockwise end (STEP_OFF_CCW, archive angle increasing). Every well is a
-rectangle (a ValueError otherwise).
+The step-off side: each well's edge nearest its s5 step-off (the facade's OPEN_WELL_STEPS and OPEN_ARRIVAL_STEPS,
+through seoul_stadium.step_edge; a ValueError when the step-off stands on no edge, or when the openings carry wells
+without their step-offs). Every well is a rectangle (a ValueError otherwise).
 
 API
 - build(ctx, w, openings) -> dict: writes the floor's rows through w; returns {} (no extra tables).
 - floor(ctx, w, openings) -> FloorRecord: the same, returning what verify needs.
 - head_specs(openings) -> list[HeadSpec]: the wells it heads, in order (concourse wells, then the arrival well), each
-  with its PROVISIONAL rule and s5's step-off (None until sent). step_side(ctx, spec) -> int: the index of the edge
-  people step off from (the side without a guard).
+  with s5's step-off. step_side(ctx, spec) -> int: the index of the edge people step off from (the side without a
+  guard), the edge its step-off stands on.
 - INLAY_RISE: studs; a part whose top is at most this over the slab lies flush in it (the inlays), walked over.
 - verify(ctx, w, record) -> list[(bool, str)]: the floor's checks on the rows it wrote.
 - head_reach(ctx) -> float: studs from a well's edge to its head's outer extent on every side (nosing and guard): a
@@ -47,7 +45,7 @@ API
 - checks(ctx, tables) -> list[(bool, str)]: builds the floor again on a fresh writer with the facade's openings and
   verifies it (the section's tables are only used for the count the facade recorded).
 `openings` is the facade's peer_openings dict: plan-stud convex polygons, CCW, per key (risers, wells, arrival; the
-deck's are the stage's), and the wells' and arrival's step-offs when s5 sent them. Units: archive metres here, plan
+deck's are the stage's), and the wells' and arrival's step-offs, parallel to them. Units: archive metres here, plan
 studs only through ctx.xy, ctx.z, ctx.studs and ctx.yaw; Kit's house details (INLAY_STEP, SHOE_H, SHOE_D, GLASS_T)
 are read in studs through seoul_stadium_checks.kit_detail.
 """
@@ -149,8 +147,6 @@ MAX_PARTS = 1000          # an Atomic chunk's cap
 FLOOR_AIM = 2000          # the floor's share of answer 39 item 6's floor-and-platform 3,000 (printed; the facade
                           # gates the group's budget)
 
-# --- the step-off rules (PROVISIONAL, used while the openings carry no step-offs) ------------------------------------
-STEP_OFF_OUTER, STEP_OFF_CCW = "outer", "ccw"
 RECT_SIDES = 4
 RIGHT_ANGLE_EPS = 1e-6    # |cos| between a rectangle's adjacent sides below this is a right angle
 AREA_TOL = 1e-6           # relative tolerance of the floor's total area
@@ -175,10 +171,9 @@ class FloorRecord(NamedTuple):
 
 
 class HeadSpec(NamedTuple):
-    """A well to head: its polygon, the PROVISIONAL rule for its step-off side and s5's step-off (None until sent)."""
+    """A well to head: its polygon and s5's step-off."""
     poly: Polygon
-    rule: str
-    step: Optional[facade.StepOff]
+    step: facade.StepOff
 
 
 class Rect(NamedTuple):
@@ -559,30 +554,12 @@ class Head(NamedTuple):
         return _add(_add(self.origin, self.a, s), self.c, t)
 
 
-def _open_side(ctx: Any, spec: HeadSpec, centre: Point) -> int:
-    """The step-off side's edge index (module docstring): the edge s5's step-off stands on, else the rule's."""
+def step_side(ctx: Any, spec: HeadSpec) -> int:
+    """The index of the well's edge people step off from: the edge its s5 step-off stands on (module docstring "The
+    step-off side")."""
     poly = spec.poly
-    if spec.step is None:
-        return _open_edge(poly, centre, spec.rule)
     edges = [(poly[i], poly[(i + 1) % len(poly)]) for i in range(len(poly))]
     return facade.step_edge(ctx, edges, (spec.step.x, spec.step.y))
-
-
-def step_side(ctx: Any, spec: HeadSpec) -> int:
-    """The index of the well's edge people step off from (module docstring "The step-off side")."""
-    return _open_side(ctx, spec, ctx.xy(0.0, 0.0))
-
-
-def _open_edge(poly: Sequence[Point], centre: Point, rule: str) -> int:
-    """The PROVISIONAL step-off side's edge index: one of the rectangle's two short edges, by the rule."""
-    lengths = [math.dist(poly[i], poly[(i + 1) % RECT_SIDES]) for i in range(RECT_SIDES)]
-    short = sorted(range(RECT_SIDES), key=lambda i: lengths[i])[:2]
-    mids = {i: _centroid([poly[i], poly[(i + 1) % RECT_SIDES]]) for i in short}
-    if rule == STEP_OFF_OUTER:
-        return max(short, key=lambda i: math.dist(mids[i], centre))
-    wc = _centroid(poly)
-    radial = _sub(wc, centre)
-    return max(short, key=lambda i: radial[0] * (mids[i][1] - wc[1]) - radial[1] * (mids[i][0] - wc[0]))
 
 
 def _head(poly: Sequence[Point], k: int) -> Head:
@@ -680,7 +657,7 @@ def _well_head(out: _Out, spec: HeadSpec, n: int) -> tuple[Polygon, list[Polygon
     """A well's nosing, guard and sign; returns the keep-out the inlays stop at and the lanes round it."""
     poly = spec.poly
     r = _rect(poly)
-    h = _head(poly, _open_side(out.ctx, spec, out.centre))
+    h = _head(poly, step_side(out.ctx, spec))
     model = out.model_at(r.centre)
     _nosing(out, h, Style(F_BRASS, out.house(ROLE_NOSING, n, AT_WELL), rows.FLAG_DECOR), model)
     _guard(out, h, out.house(ROLE_GUARD, n, AT_WELL), model)
@@ -705,11 +682,13 @@ def _riser_trim(out: _Out, poly: Sequence[Point], n: int) -> Polygon:
 
 
 # --- the API ---------------------------------------------------------------------------------------------------------
-def _steps(openings: dict[str, Any], key: str, polys: Sequence[Polygon]) -> list[Optional[facade.StepOff]]:
-    """The step-offs parallel to polys under `key`, or None for each when the openings carry none."""
+def _steps(openings: dict[str, Any], key: str, polys: Sequence[Polygon]) -> list[facade.StepOff]:
+    """The step-offs parallel to polys under `key`; a ValueError when the openings carry none, or not one per
+    polygon."""
     steps = openings.get(key)
     if steps is None:
-        return [None] * len(polys)
+        raise ValueError("seoul_stadium_floor: openings[%r] is absent: %d wells without their step-offs" % (key,
+                                                                                                          len(polys)))
     if len(steps) != len(polys):
         raise ValueError("seoul_stadium_floor: openings[%r] has %d step-offs for %d wells" % (key, len(steps),
                                                                                              len(polys)))
@@ -720,9 +699,8 @@ def head_specs(openings: dict[str, Any]) -> list[HeadSpec]:
     """The wells to head, in order: the concourse wells, then the arrival well."""
     wells = list(openings.get(facade.OPEN_WELLS, []))
     arrival = list(openings.get(facade.OPEN_ARRIVAL, []))
-    return ([HeadSpec(p, STEP_OFF_CCW, s) for p, s in zip(wells, _steps(openings, facade.OPEN_WELL_STEPS, wells))]
-            + [HeadSpec(p, STEP_OFF_OUTER, s)
-               for p, s in zip(arrival, _steps(openings, facade.OPEN_ARRIVAL_STEPS, arrival))])
+    return ([HeadSpec(p, s) for p, s in zip(wells, _steps(openings, facade.OPEN_WELL_STEPS, wells))]
+            + [HeadSpec(p, s) for p, s in zip(arrival, _steps(openings, facade.OPEN_ARRIVAL_STEPS, arrival))])
 
 
 def floor(ctx: Any, w: Any, openings: dict[str, Any]) -> FloorRecord:

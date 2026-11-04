@@ -28,9 +28,9 @@ API
   "console": (x, y, z)}], "openings": {"lift": a plan polygon, "stair": its pieces' plan polygons, "stepOff": the
   step-off point, "stepOffYaw": the open side's outward plan yaw}}} (plan studs).
   openings[OPENINGS_KEY] (the facade's OPEN_DECK) is plan-stud convex polygons: the lift head's footprint, then the
-  spiral stair's opening as rectangles whose union is the opening (s5's pieces; the PROVISIONAL one square). The open
-  side is the stretch of the stair opening's outline nearest s5's step-off (openings[seoul_stadium.OPEN_DECK_STEPS]);
-  without it, PROVISIONAL, the middle of the one rectangle's side whose outward normal is nearest STEP_OFF_DEG.
+  spiral stair's opening as rectangles whose union is the opening (s5's pieces). The open side is the stretch of the
+  stair opening's outline nearest s5's step-off (openings[seoul_stadium.OPEN_DECK_STEPS], the spiral's one; a
+  ValueError when it is absent).
 - checks(ctx, tables) -> list[(bool, str)]: tables is the section's table holding build's record (RECORD_KEY). It
   rebuilds the stage from the record's openings into a fresh writer through Recorder (each part's model, source id,
   component and corners by the writer's own composition), never reading the tables' rows, and checks: every
@@ -136,7 +136,6 @@ SHOE_D = 0.18             # its depth across the guard
 GLASS_T = 0.09            # the guard's glass
 RAIL_W = 2 * GLASS_T      # its brass cap rail: twice the glass, as the house's stair guards
 RAIL_H = 0.09             # the cap rail's height
-STEP_OFF_DEG = 180.0      # PROVISIONAL (until s5's step-off): the stair opening's open side faces archive west
 EDGE_W = 0.03             # the counter top's brass inner (DJ-side) edge
 TOP_OVERHANG = 0.08       # the top's lip over the cabinet's DJ face (the task strip sits under it)
 CAB_KICK_H = 0.1          # the cabinet's recessed kick
@@ -552,25 +551,16 @@ def _deck_openings(openings: dict[str, Any]) -> list[list[Point]]:
     return [_ccw(deck[OPENING_LIFT])] + [_rectangle(p) for p in deck[OPENING_STAIR:]]
 
 
-def _step_point(ctx: Any, openings: dict[str, Any], stair: list[list[Point]]) -> Point:
-    """Where people step off onto the stair: s5's step-off when sent, else (PROVISIONAL) the middle of the one
-    rectangle's side whose outward normal is nearest STEP_OFF_DEG."""
+def _step_point(openings: dict[str, Any]) -> Point:
+    """Where people step off onto the stair: s5's step-off; a ValueError when the openings carry none."""
     steps = openings.get(facade.OPEN_DECK_STEPS)
-    if steps is not None:
-        if len(steps) != 1:
-            raise ValueError("seoul_stadium_stage: openings['%s'] needs the spiral's one step-off, got %d"
-                             % (facade.OPEN_DECK_STEPS, len(steps)))
-        return (steps[0].x, steps[0].y)
-    if len(stair) != 1:
-        raise ValueError("seoul_stadium_stage: a stair opening in %d pieces needs s5's step-off" % len(stair))
-    p, a = stair[0], math.radians(ctx.yaw(STEP_OFF_DEG))
-
-    def facing(i: int) -> float:
-        u = _unit(p[i], p[(i + 1) % RECT_CORNERS])
-        return u[1] * math.cos(a) - u[0] * math.sin(a)   # the outward normal (u.y, -u.x) along the step-off yaw
-
-    k = max(range(RECT_CORNERS), key=facing)
-    return _lerp(p[k], p[(k + 1) % RECT_CORNERS], 0.5)
+    if steps is None:
+        raise ValueError("seoul_stadium_stage: openings['%s'] is absent: the stair opening needs s5's step-off"
+                         % facade.OPEN_DECK_STEPS)
+    if len(steps) != 1:
+        raise ValueError("seoul_stadium_stage: openings['%s'] needs the spiral's one step-off, got %d"
+                         % (facade.OPEN_DECK_STEPS, len(steps)))
+    return (steps[0].x, steps[0].y)
 
 
 
@@ -724,7 +714,7 @@ def _build(ctx: Any, w: Any, deck: list[list[Point]], step: Point) -> dict[str, 
 
 def build(ctx: Any, w: Any, openings: dict[str, Any]) -> dict[str, Any]:
     deck = _deck_openings(openings)
-    return {RECORD_KEY: _build(ctx, w, deck, _step_point(ctx, openings, deck[OPENING_STAIR:]))}
+    return {RECORD_KEY: _build(ctx, w, deck, _step_point(openings))}
 
 
 # ==================================================================================================== checks
