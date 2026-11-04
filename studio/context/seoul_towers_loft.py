@@ -535,7 +535,7 @@ def design_centre(ctx, record_base, spec):
 
     def clear(s):
         x, y = root.x + s * ex, root.y + s * ey
-        return DL.clearance([(x + p[0], y + p[1]) for p in base], drum) >= SET
+        return DL.clears([(x + p[0], y + p[1]) for p in base], drum, SET)
 
     if not clear(far):
         raise ValueError(f"seoul_towers_loft: {record_base['key']}'s design base doesn't clear the drum even at its "

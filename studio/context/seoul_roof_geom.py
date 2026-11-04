@@ -52,13 +52,15 @@ API
       mouth_dir(i, side) -> the unit plan direction the mouth leaves tower i's edge by on that side
     slot_edge(root, outlines, a_right, a_left, slot, step, sag, keep_off=()) -> the tower edge chain (keep_off
       [(polygon, gap)]: each polygon the chain also stays gap outside); chord_clear(outlines, a, b)
-    near_chain, nearest_chain, along_chain, ray_point, nearest_hit, polygon_distance, polygon_area, convex_ccw,
-    rect_corners, prism_distance
+    near_chain, nearest_chain, along_chain, ray_point, nearest_hit, polygon_distance, boundary_distance (its size),
+    polygon_area, convex_ccw, rect_corners, prism_distance, plan_distance, plan_box and boxes_within (plan_distance's
+    box test); Fan(root, chain): a chain's chords by bearing (the tower edges' radius)
     pencils(shell, d_alpha) -> [Line]; ribs(shell) and courses(shell, div); crossings(lines) -> [Node]
     lift(shell, a, b, n), raised(i, j, a, b, m), convex_pieces(root, outline), box_around(points, yaw)
 """
 from __future__ import annotations
 
+import bisect
 import math
 from typing import NamedTuple, Optional, Sequence
 
@@ -73,6 +75,10 @@ NEAR_TOL = 1e-6          # studs: a vertex this close to the ray's nearest cross
 SLOT_ITERATIONS = 40      # bisection steps of a tower edge point (a span of 300 studs to under a micro-stud)
 SLOT_REFINE = 24          # passes adding a ray inside each chord that dips under the slot (each quarters its sag)
 TANGENT_STEP = 1e-5       # radians: a mouth's end tangent is its chord over this much bearing
+FAN_MARGIN = 1e-6         # radians: a tower edge's chord is tried for a ray this far past its ends' bearings (Fan)
+FAN_MIN_R = 1.0           # studs: a chain with a point nearer the root than this is scanned whole (Fan)
+BOX_MARGIN = 1e-6         # studs: boxes_within's allowance past its tolerance
+FAN_MAX_REACH = 100.0     # a chord longer than this many times its nearer end's radius sends its chain to a whole scan
 ROOT_KIND, SPINE_KIND, TOWER_KIND, MOUTH_KIND = "root", "spine", "tower", "mouth"
 RIGHT, LEFT = "right", "left"   # a tower edge's clockwise and counter-clockwise ends, seen from the root
 SPINE = "spine"
@@ -147,6 +153,12 @@ def _cross(a: Point2, b: Point2) -> float:
 def _unit(v: Sequence[float]) -> tuple[float, ...]:
     n = math.sqrt(sum(c * c for c in v))
     return tuple(c / n for c in v)
+
+
+def _normal_of(gx: float, gy: float) -> Point3:
+    """S's unit normal from its gradient."""
+    n = _unit((-gx, -gy, 1.0))
+    return (n[0], n[1], n[2])
 
 
 def ray_hit(o: Point2, d: Point2, a: Point2, b: Point2) -> Optional[tuple[float, float]]:
@@ -250,6 +262,41 @@ def _outside(outlines: Sequence[Sequence[Point2]], p: Point2) -> float:
 KeepOff = Sequence[tuple[Sequence[Point2], float]]   # (polygon, gap): a tower edge stays gap outside each polygon
 
 
+def _edge_distance(px: float, py: float, a: Point2, b: Point2) -> float:
+    """p's distance to the edge ab, as boundary_distance measures it."""
+    ax, ay = a[0], a[1]
+    ex, ey = b[0] - ax, b[1] - ay
+    ll = ex * ex + ey * ey
+    u = 0.0 if ll < EPS else max(0.0, min(1.0, ((px - ax) * ex + (py - ay) * ey) / ll))
+    return math.hypot(px - (ax + u * ex), py - (ay + u * ey))
+
+
+def _near_edge(px: float, py: float, a: Point2, b: Point2, reach: float) -> bool:
+    """Whether p lies within reach of the edge ab's box (further off, p is more than reach from the edge)."""
+    return (min(a[0], b[0]) - reach <= px <= max(a[0], b[0]) + reach
+            and min(a[1], b[1]) - reach <= py <= max(a[1], b[1]) + reach)
+
+
+def _distance_under(poly: Sequence[Point2], p: Point2, limit: float) -> bool:
+    """Whether polygon_distance(poly, p) < limit, for limit > 0: p inside, or an edge nearer than limit (an edge whose
+    box p lies more than limit and BOX_MARGIN off is further than limit whatever the rounding, so it is skipped)."""
+    px, py = p[0], p[1]
+    reach = limit + BOX_MARGIN
+    n = len(poly)
+    for k in range(n):
+        a, b = poly[k], poly[(k + 1) % n]
+        if _near_edge(px, py, a, b, reach) and _edge_distance(px, py, a, b) < limit:
+            return True
+    return point_in_polygon(poly, p)
+
+
+def _outside_over(outlines: Sequence[Sequence[Point2]], p: Point2, limit: float) -> bool:
+    """Whether _outside(outlines, p) > limit."""
+    if limit < 0:
+        return _outside(outlines, p) > limit
+    return not any(_distance_under(poly, p, math.nextafter(limit, math.inf)) for poly in outlines)
+
+
 def _capsule_entry(root: Point2, d: Point2, a: Point2, b: Point2, gap: float) -> float:
     """How far along the ray from root (unit direction d) it first comes within gap of the segment ab (inf when it
     never does): the nearer of its crossings of the circles round a and b and of the two sides gap off the segment."""
@@ -294,7 +341,7 @@ def _slot_point(root: Point2, outlines: Sequence[Sequence[Point2]], a: float, sl
     lo, hi = 0.0, min([nearest_hit(root, poly, a) for poly in outlines] + [_keep_off_entry(root, d, keep_off)])
     for _ in range(SLOT_ITERATIONS):
         mid = (lo + hi) / 2
-        if _outside(outlines, (root[0] + mid * d[0], root[1] + mid * d[1])) > slot:
+        if _outside_over(outlines, (root[0] + mid * d[0], root[1] + mid * d[1]), slot):
             lo = mid
         else:
             hi = mid
@@ -316,13 +363,26 @@ def chord_clear(outlines: Sequence[Sequence[Point2]], a: Point2, b: Point2) -> f
     return min([out] + [_point_segment(v, a, b) for poly in outlines for v in poly])
 
 
+def _chord_under(outlines: Sequence[Sequence[Point2]], a: Point2, b: Point2, limit: float) -> bool:
+    """Whether chord_clear(outlines, a, b) < limit: an end or the midpoint nearer than limit to an outline (or inside
+    one), or an outline vertex nearer than limit to the chord (a vertex more than limit and BOX_MARGIN off the chord's
+    box is further than limit whatever the rounding, so it is skipped)."""
+    if limit <= 0:
+        return chord_clear(outlines, a, b) < limit
+    mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    if any(_distance_under(poly, p, limit) for p in (a, mid, b) for poly in outlines):
+        return True
+    reach = limit + BOX_MARGIN
+    return any(_near_edge(v[0], v[1], a, b, reach) and _point_segment(v, a, b) < limit for poly in outlines for v in poly)
+
+
 def _dips(outlines: Sequence[Sequence[Point2]], keep_off: KeepOff, a: Point2, b: Point2, slot: float,
           sag: float) -> bool:
     """Whether the chord ab comes closer than slot less sag to the outlines, or than a keep_off polygon's gap less sag
-    to it."""
-    if chord_clear(outlines, a, b) < slot - sag:
+    to it (chord_clear, through _chord_under)."""
+    if _chord_under(outlines, a, b, slot - sag):
         return True
-    return any(chord_clear([poly], a, b) < gap - sag for poly, gap in keep_off)
+    return any(_chord_under([poly], a, b, gap - sag) for poly, gap in keep_off)
 
 
 def slot_edge(root: Point2, outlines: Sequence[Sequence[Point2]], a_right: float, a_left: float, slot: float,
@@ -370,26 +430,37 @@ def along_chain(chain: Sequence[Point2], dist: float) -> Point2:
 
 def point_in_polygon(poly: Sequence[Point2], p: Point2) -> bool:
     inside = False
+    px, py = p[0], p[1]
+    b = poly[-1] if len(poly) > 0 else None
+    for a in poly:   # each edge (b, a) with b the vertex before a: the edges (poly[k], poly[k + 1]) in turn
+        if (b[1] > py) != (a[1] > py):
+            x = b[0] + (py - b[1]) * (a[0] - b[0]) / (a[1] - b[1])
+            if x > px:
+                inside = not inside
+        b = a
+    return inside
+
+
+def boundary_distance(poly: Sequence[Point2], p: Point2) -> float:
+    """The least distance from p to the polygon's boundary (polygon_distance's size)."""
+    best = math.inf
+    px, py = p[0], p[1]
     n = len(poly)
     for k in range(n):
         a, b = poly[k], poly[(k + 1) % n]
-        if (a[1] > p[1]) != (b[1] > p[1]):
-            x = a[0] + (p[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1])
-            if x > p[0]:
-                inside = not inside
-    return inside
+        ax, ay = a[0], a[1]
+        ex, ey = b[0] - ax, b[1] - ay
+        ll = ex * ex + ey * ey
+        u = 0.0 if ll < EPS else max(0.0, min(1.0, ((px - ax) * ex + (py - ay) * ey) / ll))
+        d = math.hypot(px - (ax + u * ex), py - (ay + u * ey))
+        if d < best:
+            best = d
+    return best
 
 
 def polygon_distance(poly: Sequence[Point2], p: Point2) -> float:
     """The least distance from p to the polygon's boundary, negative inside it."""
-    best = math.inf
-    n = len(poly)
-    for k in range(n):
-        a, b = poly[k], poly[(k + 1) % n]
-        e = _sub(b, a)
-        ll = e[0] * e[0] + e[1] * e[1]
-        u = 0.0 if ll < EPS else max(0.0, min(1.0, ((p[0] - a[0]) * e[0] + (p[1] - a[1]) * e[1]) / ll))
-        best = min(best, math.dist(p, (a[0] + u * e[0], a[1] + u * e[1])))
+    best = boundary_distance(poly, p)
     return -best if point_in_polygon(poly, p) else best
 
 
@@ -400,6 +471,53 @@ class _Edge(NamedTuple):
     span: float            # how far counter-clockwise the left end lies
 
 
+class Fan:
+    """A chain's chords by bearing about a root, for the rays from it: candidates(theta) gives the chords a ray at
+    bearing theta can meet (ray_hit with t > 0) in chain order, every chord when the chain doesn't turn steadily
+    counter-clockwise about the root. A steady chain's chord j spans its ends' bearings (each step under half a turn),
+    so a ray past them by more than FAN_MARGIN misses it: the margin covers ray_hit's EPS overhang at the chord's ends
+    (EPS of its length, under FAN_MARGIN while a chord is at most FAN_MAX_REACH times its nearer end's radius) and the
+    bearings' rounding."""
+
+    def __init__(self, root: Point2, chain: Sequence[Point2]):
+        self.count = max(0, len(chain) - 1)
+        self.steady = False
+        if self.count == 0:
+            return
+        rs = [math.dist(root, p) for p in chain]
+        if min(rs) < FAN_MIN_R:
+            return
+        self.a0 = math.atan2(chain[0][1] - root[1], chain[0][0] - root[0])
+        offs = [ccw_from(self.a0, math.atan2(p[1] - root[1], p[0] - root[0])) for p in chain]
+        offs[0] = 0.0
+        for j in range(self.count):
+            step = offs[j + 1] - offs[j]
+            if not 0.0 <= step < math.pi or math.dist(chain[j], chain[j + 1]) > FAN_MAX_REACH * min(rs[j], rs[j + 1]):
+                return
+        if offs[-1] >= TURN - 2 * FAN_MARGIN:
+            return
+        self.lo = [offs[j] - FAN_MARGIN for j in range(self.count)]
+        self.hi = [offs[j + 1] + FAN_MARGIN for j in range(self.count)]
+        self.steady = True
+
+    def candidates(self, theta: float) -> Sequence[int]:
+        if not self.steady:
+            return range(self.count)
+        q = ccw_from(self.a0, theta)
+        out = self._span(q)
+        if q > TURN - 2 * FAN_MARGIN:
+            out = self._span(q - TURN) + out
+        return out
+
+    def _span(self, q: float) -> list[int]:
+        out = []
+        j = bisect.bisect_left(self.hi, q)
+        while j < self.count and self.lo[j] <= q:
+            out.append(j)
+            j += 1
+        return out
+
+
 class Shell:
     """The roof's surface and outline (module docstring). Immutable once built."""
 
@@ -407,6 +525,7 @@ class Shell:
         self.root, self.params = (float(root[0]), float(root[1])), params
         self.seats = sorted(seats, key=lambda s: wrap(s.spine_angle))
         self.edges = [self._edge(s) for s in self.seats]
+        self._fans = {id(e.chain): Fan(self.root, e.chain) for e in self.edges}   # by the edges' chains (held)
         self.r_in = min(self._grid_radii()) - EPS
         self._table()
 
@@ -434,10 +553,13 @@ class Shell:
         raise ValueError("seoul_roof_geom: bearing %g lies in no sector" % theta)
 
     def _chain_radius(self, chain: Sequence[Point2], theta: float) -> float:
+        """The nearest crossing of the ray at theta with the chain (its chords Fan's candidates when it is a tower
+        edge's)."""
         d = (math.cos(theta), math.sin(theta))
+        fan = self._fans.get(id(chain))
         best = None
-        for a, b in zip(chain, chain[1:]):
-            hit = ray_hit(self.root, d, a, b)
+        for j in (range(len(chain) - 1) if fan is None else fan.candidates(theta)):
+            hit = ray_hit(self.root, d, chain[j], chain[j + 1])
             if hit is not None and hit[0] > 0 and (best is None or hit[0] < best):
                 best = hit[0]
         if best is None:
@@ -451,15 +573,23 @@ class Shell:
         return ra, rb, za, zb
 
     def edge_radius(self, theta: float) -> float:
-        kind, k, s = self.sector(wrap(theta))
+        return self._radius_in(self.sector(wrap(theta)), wrap(theta))
+
+    def _radius_in(self, sector: tuple[str, int, float], theta: float) -> float:
+        """R at bearing theta (wrapped) in its sector (sector(theta)'s)."""
+        kind, k, s = sector
         if kind == TOWER_KIND:
-            return self._chain_radius(self.edges[k].chain, wrap(theta))
+            return self._chain_radius(self.edges[k].chain, theta)
         ra, rb, _, _ = self._mouth_ends(k)
         mid = (ra + rb) / 2
         return ra + (rb - ra) * s + (self.params.mouth_r - mid) * math.sin(math.pi * s)
 
     def edge_height(self, theta: float) -> float:
-        kind, k, s = self.sector(wrap(theta))
+        return self._height_in(self.sector(wrap(theta)))
+
+    def _height_in(self, sector: tuple[str, int, float]) -> float:
+        """Z in a sector (sector(theta)'s)."""
+        kind, k, s = sector
         if kind == TOWER_KIND:
             return self.seats[k].deck_z
         _, _, za, zb = self._mouth_ends(k)
@@ -476,7 +606,9 @@ class Shell:
 
     # --- the smoothed coefficient
     def _k(self, theta: float) -> float:
-        return (self.edge_height(theta) - self.params.centre_z) / self.edge_radius(theta) ** self.params.crown_power
+        t = wrap(theta)
+        sector = self.sector(t)
+        return (self._height_in(sector) - self.params.centre_z) / self._radius_in(sector, t) ** self.params.crown_power
 
     def _grid_radii(self) -> list[float]:
         n = self.params.smooth_grid
@@ -536,13 +668,13 @@ class Shell:
 
     def normal(self, x: float, y: float) -> Point3:
         gx, gy = self.gradient(x, y)
-        n = _unit((-gx, -gy, 1.0))
-        return (n[0], n[1], n[2])
+        return _normal_of(gx, gy)
 
     def frame(self, x: float, y: float, along: Point2) -> tuple[Point3, Point3, Point3]:
-        """(normal, tangent, binormal) at a plan point: the tangent the plan direction `along` lifted onto S."""
+        """(normal, tangent, binormal) at a plan point: the tangent the plan direction `along` lifted onto S (one
+        gradient for both)."""
         gx, gy = self.gradient(x, y)
-        n = self.normal(x, y)
+        n = _normal_of(gx, gy)
         t = _unit((along[0], along[1], gx * along[0] + gy * along[1]))
         b = _unit((n[1] * t[2] - n[2] * t[1], n[2] * t[0] - n[0] * t[2], n[0] * t[1] - n[1] * t[0]))
         return n, (t[0], t[1], t[2]), (b[0], b[1], b[2])
@@ -771,11 +903,23 @@ def _convex_overlap(a: Sequence[Point2], b: Sequence[Point2]) -> bool:
     return True
 
 
+def plan_box(poly: Sequence[Point2]) -> tuple[float, float, float, float]:
+    """(x0, y0, x1, y1): a plan polygon's bounding box."""
+    return (min(p[0] for p in poly), min(p[1] for p in poly), max(p[0] for p in poly), max(p[1] for p in poly))
+
+
+def boxes_within(a: Sequence[float], b: Sequence[float], tol: float) -> bool:
+    """Whether two plan_box boxes come within tol (and BOX_MARGIN) of each other. When they don't, the polygons they
+    bound stand more than tol apart whatever plan_distance's rounding, so a test of plan_distance <= tol may skip them."""
+    reach = tol + BOX_MARGIN
+    return a[0] - reach <= b[2] and b[0] - reach <= a[2] and a[1] - reach <= b[3] and b[1] - reach <= a[3]
+
+
 def plan_distance(a: Sequence[Point2], b: Sequence[Point2]) -> float:
     """The least distance between two convex plan polygons, 0 when they overlap."""
     if _convex_overlap(a, b):
         return 0.0
-    return min(abs(polygon_distance(q, p)) for q, other in ((a, b), (b, a)) for p in other)
+    return min(boundary_distance(q, p) for q, other in ((a, b), (b, a)) for p in other)
 
 
 def prism_distance(a: tuple[Sequence[Point2], float, float], b: tuple[Sequence[Point2], float, float]) -> float:

@@ -4,6 +4,7 @@ short names, and the pure polygon and member helpers seoul_towers_sky's parts sh
 
     ray_hit(poly, p, d): the distance from p along unit d to the polygon's boundary, or None
     _poly_gap(a, b): the plan gap between two convex polygons (0 when they touch or overlap)
+    _poly_gap_at_least(a, b, need): _poly_gap(a, b) >= need, polygons whose boxes stand far apart left unmeasured
     _corner_extend(a, b, c, w), _ring_member(rows, a, b, ext, w, z0, z1, kw): a closed ring's mitred members
     _strip_poly(fl, face, along, a0, a1, d0, d1): the plan quad of a strip along a core face
 The suite: python3 studio/context/tests/seoul_towers_sky_test.py
@@ -18,6 +19,8 @@ import seoul_towers_layout as LY  # noqa: E402
 import seoul_towers_sky_view as SV  # noqa: E402
 from seoul_towers_sky_values import (  # noqa: E402
     EPS)
+
+GAP_MARGIN = 1e-6   # studs: _poly_gap_at_least measures polygons whose boxes come within need and this of each other
 
 
 inset, clip, inside, ccw, hull = LY.inset, LY.clip, LY.inside, LY.ccw, LY.hull
@@ -60,9 +63,26 @@ def _ring_member(rows, a, b, ext, w, z0, z1, kw):
 
 def _poly_gap(a, b):
     """The plan gap between two convex polygons (0 when they touch or overlap)."""
-    if LY.overlap(ccw(a), ccw(b), 0.0):
+    ca, cb = ccw(a), ccw(b)
+    if LY.overlap(ca, cb, 0.0):
         return 0.0
-    return min(min(poly_dist(ccw(b), p) for p in a), min(poly_dist(ccw(a), p) for p in b))
+    return min(min(poly_dist(cb, p) for p in a), min(poly_dist(ca, p) for p in b))
+
+
+def _box(poly):
+    return (min(p[0] for p in poly), min(p[1] for p in poly), max(p[0] for p in poly), max(p[1] for p in poly))
+
+
+def _poly_gap_at_least(a, b, need):
+    """Whether _poly_gap(a, b) >= need: always for need <= 0 (a gap is never negative), and without measuring when the
+    two polygons' boxes stand more than need (and GAP_MARGIN) apart, since their gap is at least that far."""
+    if need <= 0:
+        return True
+    ba, bb = _box(a), _box(b)
+    reach = need + GAP_MARGIN
+    if ba[0] - bb[2] > reach or bb[0] - ba[2] > reach or ba[1] - bb[3] > reach or bb[1] - ba[3] > reach:
+        return True
+    return _poly_gap(a, b) >= need
 
 
 def _strip_poly(fl, face, along, a0, a1, d0, d1):
