@@ -9,6 +9,7 @@ Frames. The work is done in a local frame of studs on the archive's axes: (u, v)
 studs above the street, angles in archive degrees CCW from +u. A record's frame: origin (cx, cy), u along yaw, v 90
 degrees to its left, z its finished floor.
 """
+import ast
 import math
 import re
 import runpy
@@ -78,6 +79,41 @@ SETBACK = float(re.search(r"^SETBACK = (-?[\d.]+)", DISTRICT_TEXT, re.M).group(1
 PLAZA_FLOOR = float(re.search(r"^LEVELS = dict\(.*\bstreet=(-?[\d.]+)", DISTRICT_TEXT, re.M).group(1))   # the
                                              # district's walking level: the plaza's paving top a street landing meets
 LOBBY_FLOOR_KEY = "floor_z"                  # scene.json's constant s4 lays each tower lobby's floor at
+
+
+def _site_tree():
+    """seoul_landscape_base.py (s1's site frame) parsed, never run: it runs district_plan.py at its top level, which
+    calls plate_openings and so this layout."""
+    return ast.parse((HERE / SITE_FRAME_FILE).read_text())
+
+
+def site_design(key):
+    """A number of the Site's design table (seoul_landscape_base's `D = dict(...)`), from its source."""
+    for node in _site_tree().body:
+        if isinstance(node, ast.Assign) and [getattr(t, "id", None) for t in node.targets] == [SITE_DESIGN]:
+            for kw in getattr(node.value, "keywords", []):
+                if kw.arg == key:
+                    return float(ast.literal_eval(kw.value))
+    raise ValueError(f"seoul_below_base: {SITE_FRAME_FILE}'s {SITE_DESIGN} has no number {key}")
+
+
+def site_kit(name):
+    """A constant of the Site's frame that reads one Kit number (`NAME = kit_detail("KIT_KEY")`): that Kit number."""
+    for node in _site_tree().body:
+        if isinstance(node, ast.Assign) and [getattr(t, "id", None) for t in node.targets] == [name]:
+            call = node.value
+            if isinstance(call, ast.Call) and getattr(call.func, "id", None) == SITE_KIT_READER and call.args:
+                return kit_scalar(ast.literal_eval(call.args[0]))
+    raise ValueError(f"seoul_below_base: {SITE_FRAME_FILE}'s {name} isn't a {SITE_KIT_READER} of a Kit number")
+
+
+SITE_FRAME_FILE = "seoul_landscape_base.py"   # s1's site frame: its design table D and its Kit reads
+SITE_DESIGN, SITE_KIT_READER = "D", "kit_detail"
+SITE_BRASS = site_kit("BRASS_W")             # s1's brass line along each edge of an exit's paved band
+SITE_PLAZA_R = site_design("plaza_r")        # s1's ring plaza's outer edge: an exit's band is paved out to it
+SITE_HEAD_MARGIN = site_design("wall") + site_design("frame")   # s1's pavilion round a service head: its walls and
+                                             # the dark-stone kerb round them
+EXIT_ROUTE_ROLE = "exit_route"               # the archive's public exit routes (operations.exit_route.*)
 _RIG_PATH = HERE / "seoul_production_rig.py"
 _RIG_MARGIN = re.search(r"^BASE_PLATE_MARGIN = (-?[\d.]+)", _RIG_PATH.read_text(), re.M) if _RIG_PATH.exists() else None
 FOOT_MARGIN = float(_RIG_MARGIN.group(1)) if _RIG_MARGIN else None   # s3's megacolumn base plate's reach past each
@@ -387,7 +423,19 @@ def _others(ctx):
         street=ctx.z(0.0),     # archive grade (0 m) is the street: the yard
         lobby_floor=ctx.z(ctx.constants[LOBBY_FLOOR_KEY]),   # s4's lobby floor (seoul_towers_gallery's g["floor"])
         plaza_floor=PLAZA_FLOOR,
+        exits=_exit_routes(ctx),
     )
+
+
+def _exit_routes(ctx):
+    """The archive's public exit routes in the local frame: {id, a, b (its polyline's ends), half (half its paved
+    band: half the route's width and s1's brass edge, SITE_BRASS)}."""
+    out = []
+    for o in ctx.role(EXIT_ROUTE_ROLE):
+        g = o["geometry"]
+        pts = [(ctx.studs(p[0]), ctx.studs(p[1])) for p in g["points_m"]]
+        out.append(dict(id=o["id"], a=pts[0], b=pts[-1], half=ctx.studs(g["width_m"]) / 2 + SITE_BRASS))
+    return out
 
 
 GALLERY_ROUTES = dict(A=1, B=2, C=3)   # each tower gallery's archive route (basement.underground_route.00n)

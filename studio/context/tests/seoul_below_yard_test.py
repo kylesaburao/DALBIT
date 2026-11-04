@@ -3,9 +3,10 @@
 dock (a hall and its truck ramp in a turned frame, no archive): plan() takes the strip beside the ramp only when it holds
 the BOH passage and its door's casing; yard_stair() lays a straight stair of whole risers from the street to the apron
 a full BOH wide on the ramp's yard side, the ramp's wall its `beside`, two flights in line with a landing, its head
-(walls_in, YARD_STAIR's name, its door toward the ramp's head) over the treads short of DOOR_H under the plate, the
-passage room from the well's foot wall to the portal (a door in the hall's portal wall, joins declared both ends); and
-a narrow strip leaves it out with a note and a FAIL check. Prints PASS or FAIL per check, exits nonzero on a failure.
+(walls_in, YARD_STAIR's name, its door toward the ramp's head, its span across the stair on that edge) over the treads
+short of DOOR_H under the plate, the passage room from the well's foot wall to the portal (a door in the hall's portal
+wall, joins declared both ends); and a narrow strip leaves it out with a note and a FAIL check. Prints PASS or FAIL per
+check, exits nonzero on a failure.
 Run from the repo root:
     python3 studio/context/tests/seoul_below_yard_test.py
 """
@@ -84,6 +85,10 @@ low = [f["a"][0] + k * base.STAIR_TREAD for f in flights for k in range(f["riser
 check("its head covers every tread short of DOOR_H under the plate, a guard past the lowest",
       abs(min(xs) - (min(low) - base.GUARD_T)) < TOL, (min(xs), min(low)))
 check("its head's door faces the ramp's head (E here)", head[yard.HEAD_DOOR] == "E", head[yard.HEAD_DOOR])
+line = head[yard.HEAD_DOOR_LINE]
+check("its door span on the head's ramp-head edge, across the stair's width",
+      all(abs(q[0] - max(xs)) < TOL and min(ys) - TOL <= q[1] <= max(ys) + TOL for q in line)
+      and abs(math.dist(*line) - st["width"]) < TOL, line)
 p = L.dock[base.DOCK_PASSAGE]
 check("the passage room at the apron's level, the ramp's wall and both ends omitted",
       p["floor"] == APRON and len(p["omit"]) == 3 and p["w"] >= base.BOH, p)

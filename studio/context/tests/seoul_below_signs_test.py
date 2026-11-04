@@ -11,6 +11,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import seoul_below_crew_base as crew  # noqa: E402
+import seoul_below_fitchecks as fc  # noqa: E402
+import seoul_rows as sr  # noqa: E402
 import seoul_below_plant_equipment as equipment  # noqa: E402
 import seoul_below_plant_layout as plant  # noqa: E402
 import seoul_below_signs as signs  # noqa: E402
@@ -45,6 +47,39 @@ texts = [t for table in (signs.ROOM_SIGNS, signs.WAYFINDING, crew.SIGNS, plant.K
 check("no plate text carries the middle dot", all(MIDDLE_DOT not in t for t in texts))
 check("every English plate word is upper case", all(en == en.upper() for _, en in
                                                     list(signs.ROOM_SIGNS.values()) + list(crew.SIGNS.values())))
+
+# one plate a door: the corridors that sign a room with their own plate, and the check that finds a second plate
+HS = dict(DOOR_OPENING_H=10.0, CASING_W=0.4, SIGN_LINE=0.3, SIGN_LEADING=1.0, SIGN_MARGIN=0.1)   # a pair is 0.8 high
+CORS = [dict(name="tall", z=0.0, h=14.0, openings=[dict(to="Store 1")]),
+        dict(name="low", z=0.0, h=12.0, openings=[dict(to="Switch room")])]
+plated = signs.corridor_plated(CORS, 2.0, HS)
+check("a corridor signs the rooms it has room over the doors for, and none under", plated == {"Store 1"}, plated)
+
+FIELDS = sr.FIELDS[sr.KEY_PARTS]
+
+
+def plate(cx, cy, cz, yaw):
+    row = ["box", cx, cy, cz, 2.4, 0.1, 0.5, yaw, 0.0, 0.0, "P:Brass", 0, "", 0]
+    return row[:len(FIELDS)]
+
+
+def plates(*specs):
+    """Parts rows and Signs rows for plates (upper, lower) at each (cx, cy, cz, yaw)."""
+    rows = []
+    for cx, cy, cz, yaw in specs:
+        rows += [plate(cx, cy, cz, yaw), plate(cx, cy, cz - 0.5, yaw)]
+    return rows, [[i + 1, "Front", "T", "F", "C", "plate"] for i in range(len(rows))]
+
+
+rows, sg = plates((0, 0, 5, 0), (10, 0, 5, 0))
+check("plates 10 studs apart are not crowded", fc.crowded_plates(rows, sg) == [], fc.crowded_plates(rows, sg))
+rows, sg = plates((0, 0, 5, 0), (0, 0.8, 5.1, 0))
+check("a second plate 0.8 stud in front of the first is found", [p[:2] for p in fc.crowded_plates(rows, sg)] == [(0, 1)],
+      fc.crowded_plates(rows, sg))
+rows, sg = plates((0, 0, 5, 0), (0, 0.3, 5, 180))
+check("plates back to back (a blade's two faces) are not crowded", fc.crowded_plates(rows, sg) == [])
+rows, sg = plates((0, 0, 5, 0))
+check("a plate's own two lines are not crowded", fc.crowded_plates(rows, sg) == [])
 
 print("%d checks, %d failed" % (len(results), results.count(False)))
 sys.exit(0 if all(results) else 1)
