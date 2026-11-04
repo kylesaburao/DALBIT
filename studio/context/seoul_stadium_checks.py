@@ -62,6 +62,7 @@ import itertools
 import math
 import os
 import re
+import struct
 import sys
 from typing import Any, Callable, NamedTuple, Optional, Sequence
 
@@ -85,6 +86,7 @@ FACE_SHAPES = ("box", "wedge")  # the shapes whose corners are their own vertice
 PLANE_EPS = 1e-9          # a corner this close to a candidate face plane (relative to the solid's size) lies on it
 CELL = 16.0               # the plan hash's cell, studs: about the drum's bay, so a cell holds a few dozen parts
 NORMAL_DOT = 1.0 - 1e-6   # two unit normals with a dot above this face the same way (about 0.08 degrees apart)
+SOLID_MEMO = 50000        # entries each solid memo (faces, _part_faces, _axes) holds before it starts afresh
 
 _IDENT = r"[A-Za-z_][A-Za-z0-9_]*"
 _ALIAS = re.compile(r"^([ \t]*)local\s+(%s)\s*=\s*%s\.(%s)\s*(?:--[^\n]*)?$" % (_IDENT, KIT, _IDENT), re.M)
@@ -246,8 +248,31 @@ def _ordered(points: Sequence[Vec], idx: Sequence[int], n: Vec) -> tuple[int, ..
     return tuple(sorted(idx, key=angle))
 
 
+def _bits(points: Sequence[Sequence[float]]) -> bytes:
+    """The corners' exact bits (signed zeros apart): the key of the solid memos (SOLID_MEMO)."""
+    flat = [float(c) for p in points for c in p]
+    return struct.pack("%dd" % len(flat), *flat)
+
+
+def _memo(table: dict[Any, Any], key: Any, build: Callable[[], Any]) -> Any:
+    if key not in table:
+        if len(table) >= SOLID_MEMO:
+            table.clear()
+        table[key] = build()
+    return table[key]
+
+
+_FACES: dict[bytes, tuple[tuple[int, ...], ...]] = {}   # faces(): by the corners' bits
+_PART_FACES: dict[tuple[bytes, Any], tuple[Any, ...]] = {}   # _part_faces(): by the corners' bits and the topology
+_AXES: dict[tuple[bytes, Any], Any] = {}   # _axes(): by the corners' bits and the topology
+
+
 def faces(points: Sequence[Vec]) -> list[tuple[int, ...]]:
-    """The faces of the convex solid with these corners (module docstring)."""
+    """The faces of the convex solid with these corners (module docstring), worked out once per corner set."""
+    return list(_memo(_FACES, _bits(points), lambda: tuple(_faces(points))))
+
+
+def _faces(points: Sequence[Vec]) -> list[tuple[int, ...]]:
     size = max(math.dist(a, b) for a, b in itertools.combinations(points, 2))
     eps = PLANE_EPS * size
     seen: set[frozenset[int]] = set()
@@ -271,6 +296,12 @@ Face = tuple[Vec, float, list[Vec]]  # (outward unit normal, plane offset n . p,
 
 
 def _part_faces(points: Sequence[Vec], topology: list[tuple[int, ...]]) -> list[Face]:
+    key = (_bits(points), tuple(topology))
+    return [(n, d, list(corners)) for n, d, corners in _memo(_PART_FACES, key, lambda: tuple(
+        (n, d, tuple(corners)) for n, d, corners in _build_part_faces(points, topology)))]
+
+
+def _build_part_faces(points: Sequence[Vec], topology: list[tuple[int, ...]]) -> list[Face]:
     centre = _centroid(points)
     out: list[Face] = []
     for idx in topology:
@@ -391,6 +422,11 @@ def _add_axis(out: list[Vec], d: Vec) -> None:
 
 
 def _axes(points: list[Vec], topology: list[tuple[int, ...]]) -> Axes:
+    held = _memo(_AXES, (_bits(points), tuple(topology)), lambda: tuple(tuple(x) for x in _build_axes(points, topology)))
+    return list(held[0]), list(held[1])
+
+
+def _build_axes(points: list[Vec], topology: list[tuple[int, ...]]) -> Axes:
     normals: list[Vec] = []
     for n, _, _ in _part_faces(points, topology):
         _add_axis(normals, n)

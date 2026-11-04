@@ -4,8 +4,8 @@ checks) reads it; its docstring is the lattice's design (what it builds, the mem
 The suite: python3 studio/context/tests/seoul_roof_ribs_test.py
 
 API
-    lattice(shell, dims, spines) -> Lattice: the parts in build order after the resolve pass, the joints the checks
-        read, the nodes (plate, crossing point, depth), the counts and the members' stand-in boxes; spines each seat's
+    lattice(shell, dims, spines) -> Lattice (built once per shell, dims and spines, seoul_memo.on_object): the parts in
+        build order after the resolve pass, the joints the checks read, the nodes (plate, crossing point, depth), the counts and the members' stand-in boxes; spines each seat's
         (w, h). sizes(dims) -> Sizes; part_row(part) -> the Parts row a part is written as; angles(ex, ey) -> (yaw,
         pitch, roll) for a part's local +X and +Y; Members(shell, dims, spines) the boundary members' faces and boxes.
     The names (MODEL_LATTICE, GROUP, RIB_ID, NODE_ID, C_*, N_*) and sizes the build and checks share.
@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 from typing import Any, NamedTuple, Optional, Sequence
 
+import seoul_memo
 import seoul_roof_geom as geom
 import seoul_rows as rows
 import seoul_stadium_checks as sc
@@ -66,6 +67,7 @@ CORNER_SIGNS = ((-1, -1), (1, -1), (1, 1), (-1, 1))   # a square's corners, CCW
 NODE_TENONS = 2           # tenon ends per node: the two ribs'
 PARALLEL = 1e-9           # a corner line this close to parallel with a face never meets it
 FAMILIES = 2
+LATTICE_MEMO = "roof_lattice"   # seoul_memo.on_object's name for lattice's parts on its shell
 
 JOINT_TOL = sc.kit_detail("JOINT_TOL")
 COPLANAR_SET = sc.kit_detail("COPLANAR_SET")
@@ -600,6 +602,7 @@ class Builder:
                                       N_SKIPPED, N_UNRESOLVED, N_GRAZE, N_HUB, N_NO_STOP, N_NO_PIECE, N_OFF_SOLID,
                                       N_FIT_FILL, N_FIT_PIECE)}
         self.quads = [_foot(m) for m in self.members.boxes()]
+        self.quad_boxes = [geom.plan_box(q) for q in self.quads]
         self.slack = self.sz.w + self.sz.h      # past a run's end guess its corners can still reach this far
 
     # --- the rib lines
@@ -841,7 +844,9 @@ class Builder:
         plate = _part(rows.SHAPE_BOX, _at(p, (n, -(top + sz.node_t / 2))), (sz.node_w, sz.node_w, sz.node_t), ta, n,
                       sz.bronze, LOCKED, C_PLATE, sid, owner)
         foot = _foot(plate)
-        if any(geom.plan_distance(foot, q) <= PEN_TOL for q in self.quads):
+        box = geom.plan_box(foot)
+        if any(geom.plan_distance(foot, q) <= PEN_TOL for q, qb in zip(self.quads, self.quad_boxes)
+               if geom.boxes_within(box, qb, PEN_TOL)):
             self.counts[N_NO_NODE] += 1
             return
         group = [plate]
@@ -955,7 +960,13 @@ def _foot(p: Part) -> list[geom.Point2]:
 
 
 def lattice(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]]) -> Lattice:
-    """The lattice's parts in build order, after the resolve pass (module docstring)."""
+    """The lattice's parts in build order, after the resolve pass (module docstring): built once per shell, dims and
+    spines (seoul_memo.on_object, LATTICE_MEMO), so the build and the checks read one."""
+    return seoul_memo.on_object(shell, LATTICE_MEMO, lambda: _lattice(shell, dims, spines), (dims,),
+                                [tuple(s) for s in spines])
+
+
+def _lattice(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]]) -> Lattice:
     b = Builder(shell, dims, spines)
     for k, (firsts, seconds) in enumerate(geom.ribs(shell, dims.EDGE_SAMPLES)):
         b.lobe(k, firsts, seconds)

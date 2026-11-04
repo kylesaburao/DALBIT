@@ -19,7 +19,7 @@ from seoul_towers_sky_values import (  # noqa: E402
     PLATE_SET, SCOPE, SCOPE_SPOT, SEAT, SEAT_PITCH, SEAT_T, SEAT_Z, SOFA_D, SOFA_GAP, SOFA_GROUPS, SOFA_LEN, SOFA_SEATS,
     SOFA_TABLE, TABLE_H, TABLE_HALF)
 from seoul_towers_sky_geom import (  # noqa: E402
-    _add, box_at, ccw, facing, inset, inside, _poly_gap, _rect_poly, _strip_poly, _yaw_facing)
+    _add, box_at, ccw, facing, inset, inside, _poly_gap_at_least, _rect_poly, _strip_poly, _yaw_facing)
 
 
 # ---------------------------------------------------------------------------------------------------- furniture plan
@@ -43,9 +43,9 @@ class Layout:
         room = ccw(inset(fl.deck, glass_gap))
         if not all(inside(room, p) for p in poly):
             return False
-        if _poly_gap(poly, core) < wall_gap - EPS or _poly_gap(poly, self.route) < EPS:
+        if not _poly_gap_at_least(poly, core, wall_gap - EPS) or not _poly_gap_at_least(poly, self.route, EPS):
             return False
-        return all(_poly_gap(poly, k) >= g - EPS for k, g in self.keep)
+        return all(_poly_gap_at_least(poly, k, g - EPS) for k, g in self.keep)
 
     def add(self, poly, gap):
         self.keep.append((ccw(poly), gap))

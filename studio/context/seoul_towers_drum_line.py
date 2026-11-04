@@ -16,6 +16,7 @@ API (plan studs; angles plan degrees about ctx.root unless named archive)
     ray_hits(poly, origin, deg) -> (near, far) or None: where the ray from origin at plan deg enters and leaves a
         convex polygon, as distances along the ray
     clearance(a, b) -> studs: the least distance between two convex CCW polygons, 0.0 when they overlap or touch
+    clears(a, b, need) -> bool: clearance(a, b) >= need, the pairs far off left unmeasured
     offset(poly, d) -> polygon: a convex CCW polygon's edges moved d outward, mitred
     inside(poly, p) -> bool: p strictly inside a convex CCW polygon
     split(poly, other) -> (outside, inside): poly's boundary chains outside and inside a convex `other` it crosses twice
@@ -38,6 +39,7 @@ import seoul_stadium_dims as dims  # noqa: E402
 import seoul_stadium_drum as SD  # noqa: E402
 
 FULL_TURN, HALF_TURN = 360.0, 180.0
+NEAR_MARGIN = 1e-6   # studs: clears() measures a vertex-edge pair within need and this of the edge's box
 PARALLEL = 1e-12        # a ray and an edge whose cross product is under this are parallel (no crossing)
 
 
@@ -133,6 +135,36 @@ def clearance(a, b):
             for k in range(n):
                 best = min(best, _seg_dist(p, other[k], other[(k + 1) % n]))
     return best
+
+
+def _box(poly):
+    return (min(p[0] for p in poly), min(p[1] for p in poly), max(p[0] for p in poly), max(p[1] for p in poly))
+
+
+def _near_box(p, box, reach):
+    return box[0] - reach <= p[0] <= box[2] + reach and box[1] - reach <= p[1] <= box[3] + reach
+
+
+def clears(a, b, need):
+    """Whether clearance(a, b) >= need, stopping at the first vertex-edge pair nearer than need. A pair is measured only
+    where the vertex lies within need (and NEAR_MARGIN) of the edge's box: further off, the pair's distance passes need
+    whatever its rounding, so leaving it out never changes the answer."""
+    if not (_separated(a, b) or _separated(b, a)):
+        return 0.0 >= need
+    reach = need + NEAR_MARGIN
+    for poly, other in ((a, b), (b, a)):
+        near = _box(poly)
+        n = len(other)
+        for k in range(n):
+            p0, p1 = other[k], other[(k + 1) % n]
+            edge = (min(p0[0], p1[0]), min(p0[1], p1[1]), max(p0[0], p1[0]), max(p0[1], p1[1]))
+            if not (edge[0] - reach <= near[2] and near[0] <= edge[2] + reach and edge[1] - reach <= near[3]
+                    and near[1] <= edge[3] + reach):
+                continue
+            for p in poly:
+                if _near_box(p, edge, reach) and _seg_dist(p, p0, p1) < need:
+                    return False
+    return math.inf >= need
 
 
 def offset(poly, d):

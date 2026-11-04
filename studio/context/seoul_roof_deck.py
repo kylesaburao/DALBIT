@@ -47,7 +47,8 @@ API (seoul_roof's module contract)
         (WARN) instead of failing: parts of misfit boards and points open within BOARD_MIN of one (S's creases),
         meetings with lattice parts standing over S (the deck line every member's top keeps to), and open points on a
         seam's rib line where the lattice has no rib top. `tables` is not read.
-    deck(shell, dims, spines) -> Deck: the pure layout build writes and checks read; spines each seat's (w, h).
+    deck(shell, dims, spines) -> Deck: the pure layout build writes and checks read (built once per shell, dims and
+        spines, seoul_memo.on_object); spines each seat's (w, h).
     cover(shell, dims, spines) -> [Poly]: each lobe's cover outline (plan points, each with the plumb face its edge to
         the next lies on).
 """
@@ -56,6 +57,7 @@ from __future__ import annotations
 import math
 from typing import Any, NamedTuple, Optional, Sequence
 
+import seoul_memo
 import seoul_roof_geom as geom
 import seoul_roof_ribs as ribs
 import seoul_roof_ribs_layout as rlay
@@ -68,6 +70,7 @@ Check = tuple[bool, str]
 
 # --- names ---------------------------------------------------------------------------------------------------------
 MODEL_DECK = "Deck%02d"
+DECK_MEMO = "roof_deck"   # seoul_memo.on_object's name for deck's boards on its shell
 BOARD_ID = "house.roof.deck.%d.%d.%03d.%03d"   # lobe, pass (PASS_FAN or PASS_STRIP), bay, board from the run's start
 C_BOARD, C_BOARD_CUT = "deck_board", "deck_board_cut"
 PASS_FAN, PASS_STRIP = 0, 1                   # the first family's bays, the strips past its last rib
@@ -723,7 +726,13 @@ def _run(shell: geom.Shell, bay: Bay, sz: Sizes, counts: dict[str, int]) -> list
 
 
 def deck(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]]) -> Deck:
-    """The deck's boards in build order (module docstring)."""
+    """The deck's boards in build order (module docstring): built once per shell, dims and spines (seoul_memo.on_object,
+    DECK_MEMO), so the build and the checks read one."""
+    return seoul_memo.on_object(shell, DECK_MEMO, lambda: _deck(shell, dims, spines), (dims,),
+                                [tuple(s) for s in spines])
+
+
+def _deck(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]]) -> Deck:
     sz = sizes(dims)
     covers = cover(shell, dims, spines)
     counts = {k: 0 for k in (N_RUNS, N_BOARDS, N_BOXES, N_WEDGES, N_SPLIT, N_MISFIT, N_DROPPED, N_EMPTY)}
