@@ -81,6 +81,18 @@ context, or one resumed after compaction. To take it on, read this file and
   for ensuring continuous work pipelining"). On each builder's idle notice,
   check what it waits for; have its next brief ready
   ([`ops/briefs.md`](ops/briefs.md), "Pipelining").
+- **Start every step whose inputs are final** (the user, 2026-11-03: "document process improvement to ensure work
+  is started, rather than realizing too late and wasting time"; the club's rave.sh, 35 to 56 minutes, was waiting on
+  a roof that touches no club file). At every milestone, and whenever a sha lands or a builder reports waiting, walk
+  the rest of the delivery through the MOONLIGHT turn and, for each step, ask what it waits on:
+  - **Runs:** `git diff --name-only <train>...<pending branch>` for every pending sha. A suite, gate or rave.sh whose
+    input folders no pending sha touches starts now on the current train, and its result stands for the final train
+    (rerun only if a later sha touches those folders).
+  - **Paper:** the playtest checklist, the release request, the expected diff and the turn's scripts need only the
+    scope, so they are drafted before the last sha lands.
+  - **Relay:** a finished piece goes to the agent that consumes it at once, whoever received its report.
+  Send each starter to its owner with the reason it can start. The delivery owner runs the same walk at each fold
+  (BUILDER.md delivery mode 8).
 - **Brief** each phase as a committed, pushed `docs/prompts/NN-<phase>.md`
   and send the pointer with `SendMessage`.
 - **Ask the user** every question yourself with `AskUserQuestion`, in rounds
