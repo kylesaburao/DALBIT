@@ -2,14 +2,14 @@
 """Driver for studio/context/tests/seoul_towers_build.luau: SeoulTowers and SeoulTowersFacade (brief 42, s4) against
 seoul_towers.py. It runs the Towers section on the plan core's real ctx (seoul_plan.py's archive and Ctx) and hands the
 Luau test, as one data chunk: the whole section table (normalised as SeoulPlan writes it: its encoded rows, Facade,
-ShowLines, ShowVenue and the rest), FacadeCount and the rule's count per family per tower; a small fixture tower with a
-clear band and three windows (its Facade table, count, families and clear glass); each lit panel's and person's width,
-height and bottom centre by seoul_towers' panel_span and person_slots (taken in the same run as the section, so the two
-agree); reference rows of seoul_towers_rows.triangle and member; reference values of seoul_towers.mix; and the facade's
+ShowLines, ShowVenue and the rest), FacadeCount and the rule's count per family per tower; a small fixture tower with
+a clear band and three windows (its Facade table, count, families and clear glass); each lit panel's and person's width, height and
+bottom centre by seoul_towers' panel_span and person_slots (taken in the same run as the section, so the two agree);
+reference rows of seoul_towers_rows.triangle and member; reference values of seoul_towers.mix; and the facade's
 limits as the rule holds them (minLeg, unitEps, bayTie, before the export rounds them). The data chunk goes to a
 temporary file outside the repo (removed on exit), passed to the test through studio/gates/luau_bundle.py after Kit,
-SeoulParts, SeoulRowsRead, SeoulRows, SeoulShow, SeoulTowersFacade and SeoulTowers. Prints the section's own part count
-(the frame and the rest, counted apart from the facade), then the test's PASS and FAIL lines. Run from the repo root:
+SeoulParts, SeoulRowsRead, SeoulRows, SeoulShow, SeoulTowersFacade and SeoulTowers. Prints the section's own part
+count (the frame and the rest, counted apart from the facade), then the test's PASS and FAIL lines. Run from the repo root:
     python3 studio/context/tests/seoul_towers_build.py
 """
 import math
@@ -48,8 +48,7 @@ FIXTURE_SEED_OFFSET = 11   # lights floors 60 (across the first window) and 160
 FIXTURE_MODEL = 2
 FIXTURE_BANDS = ({"z0": 100.0, "z1": 130.0},)
 # The rule's "Windows": across a floor line with an inside vertex (facets 1 and 2), across a floor line in the upper
-# section (facet 5), and across the ring at 120 inside the clear band with the wrapping vertex 1 inside (facets 8
-# and 1).
+# section (facet 5), and across the ring at 120 inside the clear band with the wrapping vertex 1 inside (facets 8 and 1).
 FIXTURE_WINDOWS = ({"facets": [1, 2], "z0": 60.0, "z1": 75.0}, {"facets": [5], "z0": 135.0, "z1": 150.0},
                    {"facets": [8, 1], "z0": 115.0, "z1": 125.0})
 
