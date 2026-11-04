@@ -40,7 +40,7 @@ z the floor's top.
 The `Lifts` rows: per tower key {Lobby, Terrace} (seoul_towers_terrace.FLOOR_TERRACE, answer 104).
 The `Terraces` table (answers 96 to 98): per tower key {z, outline, outerEdge, ends, door}: the ring roof's walkable
 polygon at z TERRACE_Z, its outer edge (the glass rail's line), the joint's two ends ({inner, outer} points, CCW about
-the drum), and the glass door the facade cuts for (seoul_towers_terrace.door_row: {x, y, tx, ty, nx, ny, width, z0,
+the drum), and the glass door the facade cuts for (seoul_towers_terrace_plan.door: {x, y, tx, ty, nx, ny, width, z0,
 z1, facet}).
 """
 import math
