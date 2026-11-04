@@ -13,8 +13,9 @@ API
                     002's face toward the stadium within its band (answer 142); each edge's spring (its beam's end face
                     less slot_w along dir) outside its tower's outline at its height and its end face (the point plus
                     slot_w along dir) at least slot_w outside it
-          towers    every roof point near a tower (its edge, the mouths' first and last stretch, the shell just inside)
-                    at least slot_w outside the tower's outline at every height of the roof's band there
+          towers    every roof point near a tower (its edge's points and chord midpoints, the mouths' first and last
+                    stretch with their chord midpoints, the shell just inside) at least slot_w outside the tower's
+                    outline at every height of the roof's band there
           fins      the open band from the drum's fin crown (seoul_stadium_dims.DRUM_TOP) to the roof's underside over
                     the fins at least dims.OPEN_BAND_MIN, and the mouths at least dims.DRY_MARGIN past the fins
           terraces  the roof's underside over each joint's terrace ends at least dims.TERRACE_HEADROOM over its floor
@@ -124,19 +125,20 @@ def _springs_on_faces(ins: Any, springs: list[dict[str, Any]]) -> list[Check]:
 
 # --------------------------------------------------------------------------------------------- the towers
 def _near_points(s: geom.Shell, i: int) -> list[geom.Point2]:
-    """Roof points near tower i: its edge, the shell inward of it and the mouths' stretch beside it."""
+    """Roof points near tower i: its edge's points and chord midpoints, the shell inward of them and the mouths'
+    stretch beside it (points and chord midpoints)."""
     edge = s.tower_edge(i)
     out = list(edge)
     for a, b in zip(edge, edge[1:]):
         mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
         d = geom.unit2((s.root[0] - mid[0], s.root[1] - mid[1]))
         out += [(mid[0] + d[0] * k * INWARD_STEP, mid[1] + d[1] * k * INWARD_STEP)
-                for k in range(1, int(NEAR_TOWER / INWARD_STEP) + 1)]
+                for k in range(0, int(NEAR_TOWER / INWARD_STEP) + 1)]
     n = len(s.edges)
     for k in (i, (i - 1) % n):
-        for p in s.mouth(k, dims.EDGE_SAMPLES):
-            if min(math.dist(p[:2], edge[0]), math.dist(p[:2], edge[-1])) <= NEAR_TOWER:
-                out.append((p[0], p[1]))
+        pts = [(p[0], p[1]) for p in s.mouth(k, dims.EDGE_SAMPLES)]
+        pts += [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in zip(pts, pts[1:])]
+        out += [p for p in pts if min(math.dist(p, edge[0]), math.dist(p, edge[-1])) <= NEAR_TOWER]
     return out
 
 

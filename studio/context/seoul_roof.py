@@ -268,10 +268,11 @@ def band_outlines(tower: Tower, z0: float, z1: float) -> list[list[geom.Point2]]
 
 def tower_edge(ctx: Any, tower: Tower, z0: float, z1: float, slot: float) -> list[geom.Point2]:
     """The roof's edge along the tower: slot off its outlines anywhere from z0 to z1, between its face's end rays,
-    on rays FACE_RAY_STEP apart and through the faces' vertices (seoul_roof_geom.slot_edge)."""
+    on rays FACE_RAY_STEP apart and through the faces' vertices, with rays added until no chord comes closer than the
+    slot less dims.FIT_TOL (seoul_roof_geom.slot_edge)."""
     a0, a1 = _face_rays(ctx, tower)
     return geom.slot_edge((ctx.root.x, ctx.root.y), band_outlines(tower, z0, z1), a0, a1, slot,
-                          math.radians(FACE_RAY_STEP))
+                          math.radians(FACE_RAY_STEP), dims.FIT_TOL)
 
 
 # --------------------------------------------------------------------------------------------- the shell

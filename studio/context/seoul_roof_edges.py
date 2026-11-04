@@ -380,12 +380,13 @@ def _housing(length: tuple[Vec, Vec], dims: Any) -> tuple[Vec, Vec]:
 
 # --------------------------------------------------------------------------------------------- the tower edges
 def _merged(chain: Sequence[Vec2]) -> list[Vec2]:
-    """The chain without the points that lie on the line of their kept neighbours (within JOINT_TOL)."""
+    """The chain without the points that lie on the line of their kept neighbours (within FIT_TOL, the slot
+    edge's own tolerance, so the merged chain keeps within it of the slot off the tower)."""
     out = [chain[0]]
     for j in range(1, len(chain) - 1):
         a, b, c = out[-1], chain[j], chain[j + 1]
         e = geom.unit2((c[0] - a[0], c[1] - a[1]))
-        if abs((b[0] - a[0]) * e[1] - (b[1] - a[1]) * e[0]) > JOINT_TOL:
+        if abs((b[0] - a[0]) * e[1] - (b[1] - a[1]) * e[0]) > FIT_TOL:
             out.append(b)
     out.append(chain[-1])
     return out
