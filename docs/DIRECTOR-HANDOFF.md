@@ -25,6 +25,9 @@ None set. Ask the user.
   Ids: b1 `af640a058bb8a04fc`, b2 `acc9b9b0c7494ffcd`, b3 `a8ff11387de4efb4a`. First tasks: b1 reruns seoul-s3-main's
   suite and merges it, then seoul-s2-joint; b2 clears SeoulPlanBelow.luau's 31 diagnostics; b3 does answer 112's slide
   and trial 3 in TestPlace3 with the capture set.
+- **Saturation (the user, 2026-11-03):** "Expedite with as many subagents in builders as possible. Maintain the queue
+  saturation constantly." Each builder runs its full cap of 8 helpers and refills a slot as soon as it frees; the
+  director checks for idle slots at every step report.
 
 ## Live state (2026-11-03, brief 41 session, before the second compaction): read this first
 
