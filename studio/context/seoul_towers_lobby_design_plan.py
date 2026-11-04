@@ -4,7 +4,7 @@ ctx, the tower record (seoul_towers.tower_records, source DESIGN) and its joint 
 (seoul_towers_joint.joint), with no rows of its own. seoul_towers_lobby_design builds from it and
 seoul_towers_lobby_checks checks against it. The rig's clearance boxes come from s3's seoul_production.rig_envelopes
 and the archive's portal jambs from their archive boxes as s2's seoul_stadium_entrances builds them (ctx and the
-archive only), so the plan runs before or without any other section.
+archive only), so the plan (and the below-street heads) runs before or without any other section.
 
 API (plan studs; z above the street)
     design_plan(ctx, tower) -> dict, the lobby's plan:
@@ -31,6 +31,10 @@ API (plan studs; z above the street)
         z          {floor_top, floor_bottom (s2's slab), head (s2's opening head: the neck roof's underside), neck_top,
                    ceiling (ZC), top_glass, terrace (TERRACE_Z)}
         ring       ring_dims(ctx)
+    design_lobby(ctx, name) -> {lobby, z}: design_plan's lobby (one CCW polygon) and z for the tower whose English
+        name (seoul_towers_values.TOWERS' nameEn) is name, its record resolved here with source DESIGN whatever
+        seoul_towers_loft.SOURCE says, so a caller needs only ctx and the name (b1's stadium slab cut); an unknown
+        name raises ValueError
     ring_dims(ctx) -> dict: s2's fins and foot band in studs: fin_d, fin_t, pitch (the drum's FIN_STEP of arc at
         FIN_R0), bay_fins, plinth_h, glow_w, glow_h, lip_w, lip_h, and skin (the glass's outer face to the ring's
         outer face, as the drum's FIN_R0 to its plinth face)
@@ -55,17 +59,49 @@ API (plan studs; z above the street)
         clipped to the region, the holes region_plate reads after the region (even-odd) so every slab leaves the gap
     outside_pieces(quad, poly) -> [quad]: the parts of a convex quad outside a convex CCW polygon, as convex pieces
         meeting flush on the polygon's vertex bisectors
-    arrival_zone(plan, lay, site) -> (x0, y0, x1, y1): s5's arrival zone (answer 100), axis-aligned: ARRIVAL_DEPTH
-        along plan x, ARRIVAL_STAIR_W + ARRIVAL_LIFT_W along plan y; inside the base CLEAR_AISLE in from its line,
-        CLEAR_PRIMARY off the axis, the core and every column and jamb; the nearest the axis, then the nearest the
-        drum, on the drum side of the centre
-    route_points(plan, lay) -> {name: (x, y)}: the routes' ends: ROUTE_OPENING, ROUTE_EXIT % n, ROUTE_HALL, ROUTE_STREET
+    below_heads(ctx, tower, site=None) -> the tower's below-street heads (answer 100; "The heads" below), from ctx,
+        the archive and the tower record only (site: site_obstacles(ctx), read once per section when given), so Below,
+        which runs after Towers, reads the same records the lobby builds
+    below_heads_named(ctx, name) -> below_heads for the tower whose English name is name (as design_lobby)
+    place_heads(plan, lay, site) -> below_heads' records from design_plan, lift_layout and the site (pure)
+    heads_row(heads) -> the BelowHeads table's row (below)
+    arrival_zone(heads) -> (x0, y0, x1, y1): s5's arrival zone, the plan rect round the heads; bounds(polys) any
+        polygons' rect
+    route_points(plan, lay) -> {name: (x, y)}: the routes' ends: ROUTE_OPENING, ROUTE_EXIT % n, ROUTE_HALL,
+        ROUTE_STREET; head_route_points(plan, heads): ROUTE_STAIR off the stair's arrival, ROUTE_LIFT off the door
     fitout_spots(plan, lay, zone, site) -> {desk, groups, planters, pylon}: (along, across) about the centre
     terrace_plan(plan) -> the Terraces table's row: {z, outline, outerEdge, ends}
     core_poly(lay), rect_poly((x0, y0, x1, y1)), xy_row(p): the core's plan footprint, a rect's polygon, a point's row
     glass_in() -> how far the glazing stands in from the ring glass's centre line (half the glass, a mullion's depth)
     leaf_set_in() -> the street door's parked leaves' middle, in from that line: SET inward of the mullions
     openings(plan) -> [(kind, polygon, z0, z1)]: the street entrance's canopy and the joint (the neck's hull)
+
+The heads (answer 100; s4 publishes them, b2's Below fits under them). Plan studs, z above the street; every
+polygon CCW in plan; each record's z is design_plan's z floor_top. below_heads returns {key, z, stair, shaft, landing}:
+    stair    poly: the floor's cut, STAIR_CUT_L along the axis by STAIR_CUT_W: the clear opening and BELOW_WALL_T of the
+             well's wall round it on the drum end and both long sides (b2 brings those walls up to the floor's top: the
+             guard stands on their centre line), none on the arrival end, where the cut's edge is the opening's line and
+             the lobby floor meets the top flight's last nosing; open: the clear opening, STAIR_OPEN_L by STAIR_OPEN_W
+             (the mid landing and the top flight's run; two flights and the wall between); yaw: plan degrees of the axis
+             away from the drum, the way one walks off the top flight; wallT; arrival: [a, b], the stretch of that edge
+             where the top flight lands (the strip away from the axis, BELOW_FLIGHT_W wide), in CCW order: the one edge
+             the guard leaves open. Frame values (plan["frame"]): rect (u0, u1, v0, v1) the cut, side (+1 or -1, the
+             axis side it stands on), arrivalV (the top flight's inner and outer v), guard (ua, ub, va, vb) the guard's
+             centre lines (the walls'; the arrival end's GUARD_SHOE / 2 past the opening's line, on the floor); reach:
+             the cut and that guard run (plan, CCW), what the arrival zone and the heads' clearances count
+    shaft    poly: the service lift's shaft and its walls, plan-aligned, SHAFT_X along plan x by SHAFT_Y (b3's rule:
+             its door faces plan +x or -x); doorX: +1 or -1, the plan x direction the door faces; face: [a, b] its door
+             side's edge, door: [a, b] the door's opening on it (SERVICE_DOOR_W, centred), both in CCW order; wallT;
+             centre (x, y)
+    landing  poly: the floor kept clear in front of the door, LANDING_D deep, the face's width (a keep-clear, not a
+             cut)
+They stand inside the arrival zone and the lobby, the stair along the axis on its drum side, the shaft beside it: the
+cut and the shaft (and its landing) CLEAR_PRIMARY or more apart (a primary route passes between), the zone round all
+three CLEAR_PRIMARY off the axis, the core and every column and jamb (_arrangement, place_heads). b2's figures they
+come from (BELOW_FLIGHT_W, BELOW_TOP_RISERS, BELOW_WALL_T; SVC_LIFT, the house's): b2's flight width and its top
+flight's risers must stay within them, its walls BELOW_WALL_T thick.
+The BelowHeads table (seoul_towers_lobby_design.add_design): per tower key {z, stair {poly, open, yaw, wallT, arrival},
+shaft {poly, doorX, face, door, wallT}, landing {poly}}, every point {x, y}.
 
 Decisions
 - The lobby is one floor at s2's slab top from the ring's outer face to the seam (answers 88 and 89). The hall (the
@@ -83,6 +119,7 @@ Decisions
   its floor, and both radii checked (CLEAR_PRIMARY / 2 and AgentRadius) span at least two cells.
 """
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -97,12 +134,24 @@ import seoul_stadium_entrances as SE  # noqa: E402
 import seoul_stadium_geom as SG  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
+import seoul_towers_gallery as TG  # noqa: E402
 import seoul_towers_joint as TJ  # noqa: E402
 from seoul_towers_layout import (  # noqa: E402
-    CANOPY_D, CANOPY_T, CANOPY_W, CHAIR_DEPTH, CHAIR_GAP, CLEAR_AISLE, CLEAR_PRIMARY, ENTRANCE_W, EPS, FIN2_D,
+    CANOPY_D, CANOPY_T, CANOPY_W, CHAIR_DEPTH, CHAIR_GAP, CLEAR_AISLE, CLEAR_PRIMARY, DOOR_H, ENTRANCE_W, EPS, FIN2_D,
     GLASS_T, KIND_ENTRANCE, KIND_JOINT, LOBBY_H, RP, SET, TABLE_HALF, TOP_GLASS, ZC, Chain, area, ccw, clip,
     contains, dedupe, hull, inside, kit_detail, seg_dist, vdot, vlen, vsub, vunit)
-from seoul_towers_lift import local_rect  # noqa: E402
+from seoul_towers_lift import lift_layout, local_rect  # noqa: E402
+from kit_source import kit_text  # noqa: E402
+
+def _kit_service_door_name():
+    """Kit.Lifts.Service.DoorName, from Kit's text (Python can't run Kit)."""
+    text = kit_text()
+    start = re.search(r"^Kit\.Lifts\.Service = \{", text, re.M)
+    m = None if start is None else re.compile(r'\bDoorName = "([^"]+)"').search(text, start.end())
+    if m is None:
+        raise ValueError("seoul_towers_lobby_design_plan: Kit has no Lifts.Service.DoorName")
+    return m.group(1)
+
 
 # ---------------------------------------------------------------------------------------------------- names
 SECTION_STADIUM, SECTION_PRODUCTION = "Stadium", "Production"   # seoul_plan.SECTIONS' keys (SeoulNames.Plan's)
@@ -111,18 +160,43 @@ FOOT, ENV = "foot", "env"                                       # a column's foo
 ENV_ID, ENV_ROLE, ENV_C, ENV_S, ENV_YAW = "Id", "Role", "C", "S", "Yaw"   # s3's rig_envelopes record fields
 ROUTE_OPENING, ROUTE_HALL, ROUTE_STREET = "opening", "liftHall", "street"
 ROUTE_EXIT = "exit%d"                                           # route_points' exits, numbered CCW from 1
+ROUTE_STAIR, ROUTE_LIFT = "belowStair", "serviceLift"           # route_points' ends at the heads (answer 100)
+KEY_BELOW_HEADS = "BelowHeads"                                  # the Towers section's table of the heads' rows
+HEAD_STAIR, HEAD_SHAFT, HEAD_LANDING = "stair", "shaft", "landing"   # below_heads' records (and the row's keys)
+M_HEADS = "Heads"                                               # the Lobby's model of the heads' guard and shaft
+HEAD_ROLES = dict(guard="lobby_stair_guard", shaft="lobby_service_shaft", shaft_door="lobby_service_door")   # Meta
 
 # ---------------------------------------------------------------------------------------------------- others' values
 BAND = kit_detail("BAND")                               # board-formed concrete's band (seoul_towers_lobby's)
+STAIR_TREAD = RP["STAIR_TREAD"]                         # the house's tread (b2's flights use it)
+SVC_LIFT = RP["SVC_LIFT"]                               # the house's service lift shaft (x0, y0, x1, y1): b2's car
+SVC_DOOR = RP["SVC_DOOR_MAIN"]                          # the house's service lift door span (its two ends)
+# b2's lobby stair and service lift below each lobby (seoul_below_slots, seoul_below_routes at b2's fe92b987): the
+# heads' sizes come from these, so b2's must stay within them (module docstring, "The heads")
+BELOW_FLIGHT_W = 8.0           # b2's BOH: a flight's width; b2's must stay <= this
+BELOW_TOP_RISERS = 8           # b2's top flight: its 20 risers less N_LOW (12); b2's must stay <= this
+BELOW_WALL_T = RP["PARTITION_T"]   # b2's WALL_T (the house's partition): the well's and the shaft's walls, = b2's
+GUARD_SHOE = TG.SG["GUARD"]    # the house guard's stone shoe (the Sky Garden's): its depth on the floor at the arrival
+SERVICE_DOOR_NAME = _kit_service_door_name()   # Kit.Lifts.Service.DoorName: the service lift's landing leaves
 QUARTER_TURN = 90.0                                     # s2's jamb box: its own x across its archive axis
 
 # ---------------------------------------------------------------------------------------------------- decisions
 DESIGN_ROUTE_CELL = 1.0        # the design lobby's route grid (module docstring)
 COLUMN_GAP = kit_detail("JOINT")   # the clear gap round each rig column the lobby meets: a stone joint (docstring)
-ARRIVAL_STAIR_W = 24.0         # answer 100: s5's podium stair, a 20-riser switchback about 24 wide
-ARRIVAL_LIFT_W = 20.0          # s5's service lift, about 15 by 20: its longer side, so it fits either way round
-ARRIVAL_DEPTH = 60.0           # the zone about 60 deep, along plan x (the lift's door faces plan +x or -x)
-ARRIVAL_STEP = 1.0             # the zone's search step, across and along the axis
+ARRIVAL_STEP = 1.0             # the heads' search step, across and along the axis
+# the stair's clear opening: its mid landing (a flight wide) and its top flight's run along the axis; its two flights
+# and the wall between them across
+STAIR_OPEN_L = BELOW_FLIGHT_W + (BELOW_TOP_RISERS - 1) * STAIR_TREAD
+STAIR_OPEN_W = 2 * BELOW_FLIGHT_W + BELOW_WALL_T
+# the floor's cut: the opening and its walls on the drum end and the long sides; none on the arrival end, where the
+# floor's edge meets the top flight's last nosing on the opening's line
+STAIR_CUT_L, STAIR_CUT_W = STAIR_OPEN_L + BELOW_WALL_T, STAIR_OPEN_W + 2 * BELOW_WALL_T
+STAIR_REACH_L = STAIR_CUT_L + GUARD_SHOE   # the cut and the guard's arrival end, which stands on the floor past it
+SHAFT_X = SVC_LIFT[2] - SVC_LIFT[0] + 2 * BELOW_WALL_T   # the shaft and its walls along plan x (its door faces +-x)
+SHAFT_Y = SVC_LIFT[3] - SVC_LIFT[1] + 2 * BELOW_WALL_T   # and along plan y: the door's face
+SERVICE_DOOR_W = SVC_DOOR[1] - SVC_DOOR[0]   # the shaft's landing door: the house's service lift door, as wide
+SERVICE_DOOR_H = DOOR_H        # and Kit.Lifts.Service.DoorH (Plan.DOOR_H) high
+LANDING_D = CLEAR_PRIMARY      # the landing kept clear in front of the shaft's door: a primary route deep (b2's LOBBY)
 DESK_D = RP["HOST_DESK_D"]     # the reception desk's depth (seoul_towers_lobby's DESK_D)
 DESK_ALONG = 0.55              # the desk and the front seating group: this share of the way from the core to the
                                # street entrance (seoul_towers_lobby's)
@@ -265,6 +339,20 @@ def design_plan(ctx, tower):
                 exits=_exits(ctx, seam, bearing, j[TJ.J_OPENING][TJ.O_HALF]), opening=_ray_far(ctx, seam, bearing),
                 glass=glass, entrance=(s_e - ENTRANCE_W / 2, s_e + ENTRANCE_W / 2), entrance_at=e_at,
                 entrance_normal=(e_t[1], -e_t[0]), ring=rd, z=z)
+
+
+def _design_record(ctx, name):
+    """The tower record whose English name is name, with source DESIGN; ValueError for an unknown name."""
+    towers = ST.tower_records(ctx, sources=dict.fromkeys(ST.TL.SOURCE, ST.TL.DESIGN))
+    found = [t for t in towers if t["nameEn"] == name]
+    if len(found) == 0:
+        raise ValueError(f"seoul_towers_lobby_design_plan: {name!r} isn't one of {[t['nameEn'] for t in towers]}")
+    return found[0]
+
+
+def design_lobby(ctx, name):
+    plan = design_plan(ctx, _design_record(ctx, name))
+    return dict(lobby=plan["lobby"], z=dict(plan["z"]))
 
 
 def _outward(a, b):
@@ -426,29 +514,167 @@ def core_poly(lay):
     return rect_poly(local_rect(lay, lay["ub"], lay["um"], lay["vb0"], lay["vb1"]))
 
 
-def arrival_zone(plan, lay, site):
+def bounds(polys):
+    """The plan rect (x0, y0, x1, y1) round the polygons."""
+    pts = [p for poly in polys for p in poly]
+    return (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
+
+
+def arrival_zone(heads):
+    """s5's arrival zone: the plan rect round the heads (the stair's cut and its guard, the shaft and its landing)."""
+    return bounds([heads[HEAD_STAIR]["reach"], heads[HEAD_SHAFT]["poly"], heads[HEAD_LANDING]["poly"]])
+
+
+# ---------------------------------------------------------------------------------------------------- the heads
+def _span(poly, axis):
+    """A polygon's projection on a unit axis: (least, greatest)."""
+    t = [vdot(axis, p) for p in poly]
+    return min(t), max(t)
+
+
+def _rect_gap(spans, rect):
+    """The widest gap between a convex polygon (its spans: [(axis, (least, greatest))] on its edge normals and plan x
+    and y) and a plan rect (x0, y0, x1, y1) along those axes: never more than their distance, so a gap of g keeps them
+    at least g apart."""
+    cx, cy = (rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2
+    hx, hy = (rect[2] - rect[0]) / 2, (rect[3] - rect[1]) / 2
+    best = -math.inf
+    for axis, (lo, hi) in spans:
+        c = axis[0] * cx + axis[1] * cy
+        r = hx * abs(axis[0]) + hy * abs(axis[1])
+        best = max(best, c - r - hi, lo - c - r)
+    return best
+
+
+def _frame_poly(f, u0, u1, v0, v1):
+    """A tower-frame rect as its plan polygon, CCW."""
+    return [f.plan(u, v) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))]
+
+
+def _unit_rects(cx, cy, door_x):
+    """The shaft (plan-aligned, its door facing plan door_x) and its landing as plan rects (x0, y0, x1, y1), the shaft
+    centred at (cx, cy)."""
+    x0, x1, y0, y1 = cx - SHAFT_X / 2, cx + SHAFT_X / 2, cy - SHAFT_Y / 2, cy + SHAFT_Y / 2
+    face = x1 if door_x > 0 else x0
+    lx0, lx1 = sorted((face, face + door_x * LANDING_D))
+    return (x0, y0, x1, y1), (lx0, y0, lx1, y1)
+
+
+def _unit(cx, cy, door_x):
+    """_unit_rects as polygons."""
+    return tuple(rect_poly(r) for r in _unit_rects(cx, cy, door_x))
+
+
+def _arrangement(f, side):
+    """The stair's cut (tower frame, along the axis, its inner side on v 0; with the guard's arrival end past it) and
+    the shaft with its landing beside it, each CLEAR_PRIMARY or more from it (so a primary route passes between): the
+    least zone round the three, then the stair nearest the zone's axis side, then the door facing the street most.
+    (stair rect, shaft centre, door_x, zone)."""
+    v0, v1 = sorted((0.0, side * STAIR_CUT_W))
+    stair = _frame_poly(f, 0.0, STAIR_REACH_L, v0, v1)
+    spans = [(axis, _span(stair, axis)) for axis in (f.d, f.n, (1.0, 0.0), (0.0, 1.0))]
+    sb = bounds([stair])
+    reach = CLEAR_PRIMARY + SHAFT_X + LANDING_D
+    n_x = int((sb[2] - sb[0] + 2 * reach) / ARRIVAL_STEP) + 1
+    n_y = int((sb[3] - sb[1] + 2 * reach) / ARRIVAL_STEP) + 1
+    sn = (side * f.n[0], side * f.n[1])
+    found = []
+    for i in range(n_x):
+        for j in range(n_y):
+            c = (sb[0] - reach + i * ARRIVAL_STEP, sb[1] - reach + j * ARRIVAL_STEP)
+            for door_x in (1, -1):
+                shaft, landing = _unit_rects(c[0], c[1], door_x)
+                if min(_rect_gap(spans, shaft), _rect_gap(spans, landing)) < CLEAR_PRIMARY:
+                    continue
+                zone = (min(sb[0], shaft[0], landing[0]), min(sb[1], shaft[1]), max(sb[2], shaft[2], landing[2]),
+                        max(sb[3], shaft[3]))
+                inset = -(min(sn[0] * zone[0], sn[0] * zone[2]) + min(sn[1] * zone[1], sn[1] * zone[3])
+                          - vdot(sn, f.o))
+                found.append((round((zone[2] - zone[0]) * (zone[3] - zone[1]), 6), round(inset, 6),
+                              -door_x * f.d[0], c, door_x, zone))
+    if len(found) == 0:
+        raise ValueError("seoul_towers_lobby_design_plan: no arrangement of the stair and the service lift")
+    _, _, _, c, door_x, zone = min(found)
+    return (0.0, STAIR_CUT_L, v0, v1), c, door_x, zone
+
+
+def place_heads(plan, lay, site):
+    """below_heads' records from the plan, the lift layout and the site (pure): the arrangement's zone moved as
+    arrival_zone's search did, first the nearest the axis, then the nearest the drum, on the drum side of the centre,
+    inside the base CLEAR_AISLE in from its line and CLEAR_PRIMARY off the axis, the core and every column and jamb."""
     f = plan["frame"]
-    hx, hy = ARRIVAL_DEPTH / 2, (ARRIVAL_STAIR_W + ARRIVAL_LIFT_W) / 2
-    ext_u = hx * abs(f.d[0]) + hy * abs(f.d[1])
-    ext_v = hx * abs(f.n[0]) + hy * abs(f.n[1])
     room = ccw(DL.offset(plan["base"], -CLEAR_AISLE))
     keep = [core_poly(lay)] + [poly for poly, _, _ in blocks(site)]
     u_face = min(f.uv(p)[0] for p in plan["base"])
     v_room = max(abs(f.uv(p)[1]) for p in plan["base"])
+    sides = {side: _arrangement(f, side) for side in (1, -1)}
     off = CLEAR_PRIMARY
-    while off + 2 * ext_v < v_room:
-        for side in (1, -1):
-            vc = side * (off + ext_v)
+    while off < v_room:
+        for side, (rect, centre, door_x, zone) in sides.items():
+            hx, hy = (zone[2] - zone[0]) / 2, (zone[3] - zone[1]) / 2
+            ext_u = hx * abs(f.d[0]) + hy * abs(f.d[1])
+            ext_v = hx * abs(f.n[0]) + hy * abs(f.n[1])
+            z_mid = ((zone[0] + zone[2]) / 2, (zone[1] + zone[3]) / 2)
             u = u_face + ext_u
-            while u <= -ext_u:
-                c = f.plan(u, vc)
-                rect = (c[0] - hx, c[1] - hy, c[0] + hx, c[1] + hy)
-                poly = rect_poly(rect)
+            while u <= -ext_u and off + 2 * ext_v < v_room:
+                c = f.plan(u, side * (off + ext_v))
+                poly = rect_poly((c[0] - hx, c[1] - hy, c[0] + hx, c[1] + hy))
                 if all(inside(room, p) for p in poly) and all(DL.clearance(poly, b) >= CLEAR_PRIMARY for b in keep):
-                    return rect
+                    t = vsub(c, z_mid)
+                    du, dv = vdot(t, f.d), vdot(t, f.n)
+                    u0, u1, v0, v1 = rect[0] + du, rect[1] + du, rect[2] + dv, rect[3] + dv
+                    stair = (u0, u1, v0, v1, side, _frame_poly(f, u0, u1, v0, v1))
+                    return _records(plan, stair, (centre[0] + t[0], centre[1] + t[1]), door_x)
                 u += ARRIVAL_STEP
         off += ARRIVAL_STEP
-    raise ValueError(f"seoul_towers_lobby_design_plan: no room for s5's arrival zone in {plan['key']}'s lobby")
+    raise ValueError(f"seoul_towers_lobby_design_plan: no room for s5's stair and service lift in {plan['key']}'s "
+                     f"lobby")
+
+
+def _records(plan, stair, c, door_x):
+    f, z = plan["frame"], plan["z"]["floor_top"]
+    u0, u1, v0, v1, side, _ = stair                     # u1: the arrival end, the opening's line (no wall there)
+    t = BELOW_WALL_T
+    out_v = v1 - t if side > 0 else v0 + t              # the clear opening's edge away from the axis
+    arrival_v = out_v - side * BELOW_FLIGHT_W           # the top flight's inner edge
+    arrival = sorted((f.plan(u1, arrival_v), f.plan(u1, out_v)), key=lambda p: f.uv(p)[1])
+    guard = (u0 + t / 2, u1 + GUARD_SHOE / 2, v0 + t / 2, v1 - t / 2)   # its centre lines: the walls', the arrival's
+    shaft, landing = _unit(c[0], c[1], door_x)
+    x_face = c[0] + door_x * SHAFT_X / 2
+    face = sorted(((x_face, c[1] - SHAFT_Y / 2), (x_face, c[1] + SHAFT_Y / 2)), key=lambda p: door_x * p[1])
+    door = [(x_face, c[1] - door_x * SERVICE_DOOR_W / 2), (x_face, c[1] + door_x * SERVICE_DOOR_W / 2)]
+    return {"key": plan["key"], "z": z,
+            HEAD_STAIR: dict(poly=ccw(_frame_poly(f, u0, u1, v0, v1)),
+                             open=ccw(_frame_poly(f, u0 + t, u1, v0 + t, v1 - t)),
+                             reach=ccw(_frame_poly(f, u0, u0 + STAIR_REACH_L, v0, v1)), yaw=plan["bearing"], wallT=t,
+                             arrival=arrival, z=z, rect=(u0, u1, v0, v1), side=side, arrivalV=(arrival_v, out_v),
+                             guard=guard),
+            HEAD_SHAFT: dict(poly=ccw(shaft), doorX=door_x, face=face, door=door, wallT=t, centre=c, z=z),
+            HEAD_LANDING: dict(poly=ccw(landing), z=z)}
+
+
+def below_heads(ctx, tower, site=None):
+    plan = design_plan(ctx, tower)
+    return place_heads(plan, lift_layout(ctx, tower), near(site_obstacles(ctx) if site is None else site, plan))
+
+
+def below_heads_named(ctx, name):
+    return below_heads(ctx, _design_record(ctx, name))
+
+
+def heads_row(heads):
+    """The BelowHeads table's row for a tower (module docstring)."""
+    st, sh, la = heads[HEAD_STAIR], heads[HEAD_SHAFT], heads[HEAD_LANDING]
+
+    def pts(poly):
+        return [xy_row(p) for p in poly]
+
+    return {"z": heads["z"],
+            HEAD_STAIR: dict(poly=pts(st["poly"]), open=pts(st["open"]), yaw=st["yaw"], wallT=st["wallT"],
+                             arrival=pts(st["arrival"])),
+            HEAD_SHAFT: dict(poly=pts(sh["poly"]), doorX=sh["doorX"], face=pts(sh["face"]), door=pts(sh["door"]),
+                             wallT=sh["wallT"]),
+            HEAD_LANDING: dict(poly=pts(la["poly"]))}
 
 
 # ---------------------------------------------------------------------------------------------------- routes, fit-out
@@ -467,6 +693,18 @@ def route_points(plan, lay):
     for n, p in enumerate(plan["exits"], start=1):
         out[ROUTE_EXIT % n] = inward(p)
     return out
+
+
+def head_route_points(plan, heads):
+    """The routes' ends at the heads: ROUTE_STAIR half a primary route and a route cell out from the stair's arrival
+    (along the axis, toward the street), ROUTE_LIFT as far out from the shaft's door (along plan x)."""
+    out = CLEAR_PRIMARY / 2 + DESIGN_ROUTE_CELL
+    d = plan["frame"].d
+    a, b = heads[HEAD_STAIR]["arrival"]
+    p, q = heads[HEAD_SHAFT]["door"]
+    dx = heads[HEAD_SHAFT]["doorX"]
+    return {ROUTE_STAIR: ((a[0] + b[0]) / 2 + d[0] * out, (a[1] + b[1]) / 2 + d[1] * out),
+            ROUTE_LIFT: ((p[0] + q[0]) / 2 + dx * out, (p[1] + q[1]) / 2)}
 
 
 def _glass_cross(plan, axis, value, far):
