@@ -10,6 +10,44 @@ user asks the director to stop, or before the session ends or compacts.
 
 None set. Ask the user.
 
+## Live state (2026-11-04, end of the stadium session, closed up): read this first
+
+The user: "Please cancel work and close up. Document to resume next session." Every builder and helper is stopped and
+nothing is running. The session's Rojo serves and the auto-pull ran from its scratchpad and end with it.
+
+- **Live and published:** main aebe847b in MOONLIGHT, with brief 42's first pass (ROADMAP 6g) and brief 41 item 20
+  (ROADMAP 6f). Main has moved on since then with docs and the merged speed-ups only (Python and offline tooling,
+  nothing the place reads): plan-perf, district-perf and anim-perf, all byte-identical (1a302f9e).
+- **Area files, all current on main:** s1.md (2c8c0f71), s2.md and s3.md (391fde63), s4.md and s4-interiors.md
+  (a6395141), s5.md (ddb3d034), b6-club.md (7f70666b). Each has its area's pass-two list.
+- **The open check results**, saved from scratch: `docs/detail-notes/seoul/pass-two-open.md` (the plan's 30 FAIL lines
+  and the failing suites).
+
+**To resume (next director):**
+1. Run /moonlight-director. Confirm MOONLIGHT through the MCP, ask the user which test places are open (TestPlace is
+   the only one kept; TestPlace2-5 were closed), start Rojo for each plus the main auto-pull (docs/ops/rojo.md), and
+   ask the reconnect question.
+2. Ask the user whether to start pass two and in what order. Don't start it unasked. Pass two is the list in "after the
+   first-pass publish" below, plus the area files. By owner area:
+   - **roof** (s2/s3): the 29 roof and towers FAIL lines, no zero-size row plus its check, the four roof test files,
+     the deferred nits (ribs in the crown gaps, deck over member tops, the ribs_layout split);
+   - **towers** (s4): 7 seoul_towers_test FAILs, raft and lobby tests, slot/soffit/shoe lines;
+   - **core** (s1): the gate's 13 new files at 0 by a downward --rebaseline, the fit_all test, the exit-band constants
+     module, rerunning the two timed-out suites, deleting the DalbitDistrict_Pre5o backup;
+   - **club** (b6-club): merge club-test-perf 4f0937be (rave.sh as five side-by-side suites, all 96 pass, about 846 s
+     CPU against 1,676), then brief 41 answer 28's compiled-show cache (not started).
+3. Also waiting on the user:
+   - the part-merging investigation in the stadium ("quite laggy to load"), options to the user before building;
+   - whether the code-quality gate's retokenizing (27 of its 34 s) may be fixed, since the gate script can't be changed
+     without the user's yes;
+   - pruning the spent worktrees: about 230 are registered, including the perf ones (plan-perf, district-perf,
+     anim-perf, club-test-perf, plan-profile, slow-scout, b6-cache, b5-close) and scratch basewt entries that
+     `git worktree prune` clears once the scratch is gone.
+4. Start builders by area from the area files (docs/builders/README.md). The ids from this session are dead.
+5. Process rules to keep, from this session: BUILDER.md delivery mode 6-8 (check once, spend fewer tokens, start what's
+   ready); DIRECTOR.md "Start every step whose inputs are final"; deploy first and defer issues when the user says ship
+   (brief 42 answers 146-149); perf timings in CPU time, not run alongside heavy jobs.
+
 ## Live state (2026-11-03, stadium session, after the first-pass publish): read this first
 
 - **Brief 42 first pass is LIVE and PUBLISHED** (the user, "Published"): main aebe847b; DalbitSeoul 176,027 parts
