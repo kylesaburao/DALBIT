@@ -34,9 +34,14 @@ API (plan studs; z above the street)
     ring_dims(ctx) -> dict: s2's fins and foot band in studs: fin_d, fin_t, pitch (the drum's FIN_STEP of arc at
         FIN_R0), bay_fins, plinth_h, glow_w, glow_h, lip_w, lip_h, and skin (the glass's outer face to the ring's
         outer face, as the drum's FIN_R0 to its plinth face)
-    ring_layer(plan, out_from, out_to, inset=0.0) -> [quad]: the ring's band between out_from and out_to (studs in
-        from its outer face), a convex quad per base facet, those across an end line (moved inset toward the hall)
-        cut at it, those inside it left out
+    ring_layer(plan, out_from, out_to, inset=0.0, z0=None, z1=None) -> [quad]: the ring's band between out_from and
+        out_to (studs in from its outer face), a convex quad per base facet, those inside the end line left out, those
+        across it cut on the end line's crossing segment: inset toward the hall, or, given z0..z1, END_GAP clear of the
+        end runs' parts standing in that range (the foot band, b3)
+    end_cut(plan, poly, depth) -> (nrm, c): the half-plane depth toward the hall from the end line's segment across poly
+    hall_side(plan, points, d), hall_normal(plan, p, q): an open chain moved d toward the hall (away from the drum's
+        centre); a segment's direction and its normal toward the hall
+    end_run_parts(plan) -> per end [(kind, polygon, z0, z1)]: the end runs' panes, transoms and mullions as built
     end_glazing() -> how far the end lines' glazing stands toward the hall from the end line (its glass and mullions)
     canopy_rect(plan) -> (u0, u1, half): the canopy in the entrance's frame (entrance_at, entrance_normal): from the
         glass's outer face out CANOPY_D past the ring's outer face, CANOPY_W wide
@@ -88,8 +93,8 @@ import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_joint as TJ  # noqa: E402
 from seoul_towers_layout import (  # noqa: E402
     CANOPY_D, CANOPY_T, CANOPY_W, CHAIR_DEPTH, CHAIR_GAP, CLEAR_AISLE, CLEAR_PRIMARY, ENTRANCE_W, EPS, FIN2_D,
-    GLASS_T, KIND_ENTRANCE, KIND_JOINT, LOBBY_H, PCOL, RP, SET, TABLE_HALF, TOP_GLASS, ZC, Chain, ccw, clip, contains,
-    dedupe, hull, inside, kit_detail, seg_dist, vdot, vlen, vsub, vunit)
+    FIN2_W, FLOOR, GLASS_T, KIND_ENTRANCE, KIND_JOINT, LOBBY_H, PCOL, RP, SET, TABLE_HALF, TOP_GLASS, ZC, Chain, ccw,
+    clip, contains, dedupe, hull, inside, kit_detail, offset_chain, seg_dist, vdot, vlen, vsub, vunit)
 from seoul_towers_lift import local_rect  # noqa: E402
 
 # ---------------------------------------------------------------------------------------------------- names
@@ -98,6 +103,7 @@ COLUMNS, JAMBS, RIG = "columns", "jambs", "rig"                 # site_obstacles
 ENV_ID, ENV_ROLE, ENV_C, ENV_S, ENV_YAW = "Id", "Role", "C", "S", "Yaw"   # s3's rig_envelopes record fields
 ROUTE_OPENING, ROUTE_HALL, ROUTE_STREET = "opening", "liftHall", "street"
 ROUTE_EXIT = "exit%d"                                           # route_points' exits, numbered CCW from 1
+END_PANE, END_MULLION, END_TRANSOM = "pane", "mullion", "transom"   # end_run_parts' kinds
 
 # ---------------------------------------------------------------------------------------------------- others' values
 BAND = kit_detail("BAND")                               # board-formed concrete's band (seoul_towers_lobby's)
@@ -114,6 +120,7 @@ DESK_ALONG = 0.55              # the desk and the front seating group: this shar
 GROUP_HALF = TABLE_HALF + CHAIR_GAP + CHAIR_DEPTH   # a seating group's half side (table, gap, chair)
 PLANTER = 2 * RP["UMBRA_POT"]  # a tree planter's side (seoul_towers_lobby's)
 PYLON_W, PYLON_D = 3 * BAND, BAND / 2   # the stadium sign's pylon (seoul_towers_lobby's)
+END_GAP = SET                  # b3 (b1's measure): the foot band stops this far short of the end runs, every end
 
 
 class TowerFrame:
@@ -252,30 +259,110 @@ def design_plan(ctx, tower):
                 entrance_normal=(e_t[1], -e_t[0]), ring=rd, z=z)
 
 
-def ring_layer(plan, out_from, out_to, inset=0.0):
-    base, root = plan["base"], plan["root"]
-    end_line = DL.offset(plan["end_line"], inset) if inset > 0 else plan["end_line"]
+def end_cut(plan, poly, depth):
+    """The half-plane (nrm, c), nrm . q >= c, that keeps what stands `depth` or more toward the hall from the end line's
+    segment that crosses poly (the longest crossing; the nearest segment when none does), nrm its normal away from the
+    drum's centre."""
+    line, root = plan["end_line"], plan["root"]
+    n = len(line)
+    segs = [(line[k], line[(k + 1) % n]) for k in range(n)]
+
+    def crossing(e):
+        span = DL.segment_inside(e[0], e[1], poly)
+        return -1.0 if span is None else (span[1] - span[0]) * vlen(vsub(e[1], e[0]))
+
+    a, b = max(segs, key=lambda e: (crossing(e), -min(seg_dist(p, e[0], e[1]) for p in poly)))
+    t = vunit(vsub(b, a))
+    nrm = (t[1], -t[0])
+    if vdot(nrm, vsub(root, a)) > 0:
+        nrm = (-nrm[0], -nrm[1])
+    return nrm, vdot(nrm, a) + depth
+
+
+def hall_side(plan, points, d):
+    """An open chain moved d toward the hall (away from the drum's centre)."""
+    t = vunit(vsub(points[1], points[0]))
+    left = (-t[1], t[0])
+    sign = 1 if vdot(left, vsub(points[0], plan["root"])) > 0 else -1
+    return offset_chain(points, sign * d)
+
+
+def hall_normal(plan, p, q):
+    """A run segment's unit direction and its normal toward the hall."""
+    t = vunit(vsub(q, p))
+    n = (-t[1], t[0])
+    if vdot(n, vsub(p, plan["root"])) < 0:
+        n = (-n[0], -n[1])
+    return t, n
+
+
+def _strip(p, q, n, d0, d1):
+    """The rectangle over p..q from d0 to d1 along n, CCW."""
+    return ccw([(p[0] + n[0] * d0, p[1] + n[1] * d0), (q[0] + n[0] * d0, q[1] + n[1] * d0),
+                (q[0] + n[0] * d1, q[1] + n[1] * d1), (p[0] + n[0] * d1, p[1] + n[1] * d1)])
+
+
+def end_run_parts(plan):
+    """The end lines' glazing as seoul_towers_lobby_design.joint_glazing builds it, per end in end_glass's order:
+    [(kind, plan polygon, z0, z1)]: END_PANE (its glass, GLASS_T from the end line toward the hall), END_TRANSOM (the
+    storey transom inside a pane that spans FLOOR) and END_MULLION (at each inner joint and the run's far end), both
+    from GLASS_T to end_glazing() toward the hall."""
+    z = plan["z"]
+    out = []
+    for run in plan["end_glass"]:
+        parts = []
+        line = hall_side(plan, run, GLASS_T / 2)
+        for p, q in zip(line, line[1:]):
+            _, n = hall_normal(plan, p, q)
+            parts.append((END_PANE, _strip(p, q, n, -GLASS_T / 2, GLASS_T / 2), z["floor_top"], ZC))
+            if z["floor_top"] < FLOOR - FIN2_W < ZC - FIN2_W:
+                parts.append((END_TRANSOM, _strip(p, q, n, GLASS_T / 2, GLASS_T / 2 + FIN2_D), FLOOR - FIN2_W / 2,
+                              FLOOR + FIN2_W / 2))
+        for i in range(1, len(line)):
+            t, n = hall_normal(plan, line[i - 1], line[i])
+            a = (line[i][0] - t[0] * FIN2_W / 2, line[i][1] - t[1] * FIN2_W / 2)
+            b = (line[i][0] + t[0] * FIN2_W / 2, line[i][1] + t[1] * FIN2_W / 2)
+            parts.append((END_MULLION, _strip(a, b, n, GLASS_T / 2, GLASS_T / 2 + FIN2_D), z["floor_top"], ZC))
+        out.append(parts)
+    return out
+
+
+def _mid(poly):
+    return (sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly))
+
+
+def _past_runs(plan, quad, z0, z1, parts):
+    """The quad cut END_GAP clear of the end runs' parts standing within z0..z1: at the least depth from the end line
+    (none, the panes', the mullions') that leaves every such part at least END_GAP away; [] when nothing is left."""
+    near = [ccw(poly) for _, poly, pz0, pz1 in parts if pz0 < z1 and pz1 > z0]
+    for depth in sorted({0.0, GLASS_T, end_glazing()}):
+        piece = clip(quad, *end_cut(plan, quad, depth + END_GAP))
+        if len(piece) == 0:
+            return []
+        if all(DL.clearance(ccw(piece), poly) >= END_GAP - EPS for poly in near):
+            return piece
+    raise ValueError(f"seoul_towers_lobby_design_plan: no cut leaves {plan['key']}'s ring layer clear of its end runs")
+
+
+def ring_layer(plan, out_from, out_to, inset=0.0, z0=None, z1=None):
+    """The ring's band between out_from and out_to (studs in from its outer face) as a convex quad per base facet,
+    those inside the end line left out and those across it cut on the end line's crossing segment (end_cut): inset
+    toward the hall, or, given a z range, END_GAP clear of the end runs' parts that stand in it (end_run_parts)."""
+    base = plan["base"]
+    parts = None if z0 is None else [p for run in end_run_parts(plan) for p in run]
+    reach = inset if parts is None else end_glazing() + END_GAP
+    near_line = DL.offset(plan["end_line"], reach) if reach > 0 else plan["end_line"]
     a = DL.offset(base, TJ.TERRACE_OUT - out_to)
     b = DL.offset(base, TJ.TERRACE_OUT - out_from)
-    a_far, b_far = DL.split(a, end_line)[0], DL.split(b, end_line)[0]
-    cuts = []
-    for p, q in ((a_far[0], b_far[0]), (a_far[-1], b_far[-1])):
-        t = vunit(vsub(q, p))
-        nrm = (t[1], -t[0])
-        if vdot(nrm, vsub(root, p)) > 0:
-            nrm = (-nrm[0], -nrm[1])
-        cuts.append((nrm, vdot(nrm, p), p))
     out = []
     n = len(base)
     for k in range(n):
-        quad = [a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]]
-        flags = [DL.inside(end_line, p) for p in quad]
-        if all(flags):
+        quad = ccw([a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]])
+        flags = [DL.inside(near_line, p) for p in quad]
+        if all(flags) and all(DL.inside(plan["end_line"], p) for p in quad):
             continue
         if any(flags):
-            mid = (sum(p[0] for p in quad) / len(quad), sum(p[1] for p in quad) / len(quad))
-            nrm, c, _ = min(cuts, key=lambda cut: vlen(vsub(cut[2], mid)))
-            quad = clip(quad, nrm, c)
+            quad = clip(quad, *end_cut(plan, quad, inset)) if parts is None else _past_runs(plan, quad, z0, z1, parts)
             if len(quad) == 0:
                 continue
         out.append(ccw(quad))

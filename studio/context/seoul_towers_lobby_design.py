@@ -23,20 +23,25 @@ What it builds, in the Model `Lobby` (stream default) of the tower's Persistent 
 - Core and LiftLobby: seoul_towers_lift's lift lobby at floor key Lobby (its Lifts row), the board-formed core skin and
   the tower's bilingual name.
 - Fitout: the reception desk, floating seating groups, planted trees, the stadium sign's pylon.
+- The terrace, its hall at TERRACE_Z and the open stair up to it (seoul_towers_terrace): the hall's ceiling and the
+  shafts' walls leave the stair's well and the shafts open for them, and the shafts' walls run up to the terrace's
+  landing.
 The street entrance's canopy (Shell) stands on the side away from the drum, where the axis crosses the ring.
 
 API
-    build_design_lobby(ctx, rows, tower, ids, site) -> (Lifts row, LobbyOpenings rows, Arrivals row, Terraces row):
-        site is seoul_towers_lobby_design_plan.site_obstacles(ctx), read once per section
+    build_design_lobby(ctx, rows, tower, ids, site) -> (Lifts row, the Terrace Lifts row, LobbyOpenings rows,
+        Arrivals row, Terraces row): site is seoul_towers_lobby_design_plan.site_obstacles(ctx), read once per section
     add_design(ctx, rows, towers, ids) -> {KEY_LIFTS, KEY_OPENINGS, KEY_ARRIVALS, KEY_TERRACES} for the design towers
         (seoul_towers_lobby.add merges them with the archive towers')
 
 The `Arrivals` table (answer 100, for s5): per tower key {x0, y0, x1, y1, z, stairW, liftW, depth}: the plan rect
 reserved for s5's podium stair and service lift side by side (the floor stays whole there until s5 sends its rects),
 z the floor's top.
-The `Terraces` table (answers 96 to 98, for the next step): per tower key {z, outline, outerEdge, ends}: the ring
-roof's walkable polygon at z TERRACE_Z, its outer edge (the glass rail's line), and the joint's two ends
-({inner, outer} points, CCW about the drum).
+The `Lifts` rows: per tower key {Lobby, Terrace} (seoul_towers_terrace.FLOOR_TERRACE, answer 104).
+The `Terraces` table (answers 96 to 98): per tower key {z, outline, outerEdge, ends, door}: the ring roof's walkable
+polygon at z TERRACE_Z, its outer edge (the glass rail's line), the joint's two ends ({inner, outer} points, CCW about
+the drum), and the glass door the facade cuts for (seoul_towers_terrace.door_row: {x, y, tx, ty, nx, ny, width, z0,
+z1, facet}).
 """
 import math
 import sys
@@ -53,9 +58,10 @@ import seoul_towers_joint as TJ  # noqa: E402
 import seoul_towers_lobby as L  # noqa: E402
 import seoul_towers_lobby_design_plan as DP  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
+import seoul_towers_terrace as T  # noqa: E402
 from seoul_towers_layout import (  # noqa: E402
-    CANOPY_T, COMPONENT_LOBBY, CORE_WALL, D, DN, DOOR_H, DOWNLIGHT, DOWN_FACE, ENTRANCE_W, EPS, FIN2_D, FIN2_W,
-    FIN_BLACKSTONE, FIN_BRASS, FIN_CONCRETE, FIN_GLASS, FIN_GLOW, FIN_OAK, FIN_STAINLESS, FIN_STONE, FLOOR,
+    CANOPY_T, CAR_SLAB, COMPONENT_LOBBY, CORE_WALL, D, DN, DOOR_H, DOWNLIGHT, DOWN_FACE, ENTRANCE_W, EPS, FIN2_D,
+    FIN2_W, FIN_BLACKSTONE, FIN_BRASS, FIN_CONCRETE, FIN_GLASS, FIN_GLOW, FIN_OAK, FIN_STAINLESS, FIN_STONE, FLOOR,
     FLOOR_LOBBY, GLASS_T, GROUP, KEY_ARRIVALS, KEY_LIFTS, KEY_OPENINGS, KEY_TERRACES, LIGHT_COVE, LIGHT_DOWN,
     LOBBY_H, M_CEILING, M_CORE, M_FITOUT, M_GLAZING, M_LOBBY, M_RING, M_SHELL, N_COVE, PATH_SEP, RECESS, ROLE, S,
     SET, STADIUM_EN, STADIUM_KO, ZC, Chain, box_at, ccw, clip, dedupe, facing, offset_chain, plate, region_plate,
@@ -83,16 +89,17 @@ def _models(rows, tower, ids):
 
 
 # ---------------------------------------------------------------------------------------------------- slabs
-def slabs(rows, plan, lay, site, kw):
+def slabs(rows, plan, lay, site, well, kw):
     """The floor (cut round the core's shafts and the columns' foot zones), the hall's ceiling (cut round the
-    columns' envelopes), the ring's roof layer and the neck's roof. kw: {floor, ceiling, roof, neck} -> row kwargs."""
+    columns' envelopes, the core's shafts, which run on to the terrace's landing, and the stair's well), the ring's
+    roof layer and the neck's roof. kw: {floor, ceiling, roof, neck} -> row kwargs."""
     z, yaw = plan["z"], plan["bearing"]
     core = DP.rect_poly(local_rect(lay, lay["ub"], lay["uf"], lay["vb0"], lay["vb1"]))
     feet = [c["foot"] for c in site[DP.COLUMNS]]
     envs = [ccw(DL.offset(c["env"], SET)) for c in site[DP.COLUMNS]]
     region_plate(rows, [plan["lobby"], core] + feet, z["floor_bottom"], z["floor_top"], yaw, finish=FIN_STONE,
                  flags=S, **kw["floor"])
-    region_plate(rows, [plan["hall"]] + envs, z["ceiling"], z["top_glass"], yaw, finish=FIN_OAK, flags=S,
+    region_plate(rows, [plan["hall"], core, well] + envs, z["ceiling"], z["top_glass"], yaw, finish=FIN_OAK, flags=S,
                  **kw["ceiling"])
     region_plate(rows, [plan["band"]], z["top_glass"], z["terrace"], yaw, finish=FIN_CONCRETE, flags=S, **kw["roof"])
     region_plate(rows, [plan["neck"]], z["head"], z["neck_top"], yaw, finish=FIN_CONCRETE, flags=S, **kw["neck"])
@@ -131,15 +138,16 @@ def _off_door(plan, quad):
 
 
 def foot_band(rows, plan, kw):
-    """s2's foot band along the ring's outer face: the plinth under the fins, the Glow strip, the stone lip, each end
-    stopping SET short of the end lines' glazing (an end run may cross the ring's skin)."""
+    """s2's foot band along the ring's outer face: the plinth under the fins, the Glow strip, the stone lip, each layer
+    stopping END_GAP short of the end runs' parts beside it at both ends (DP.ring_layer with its z range; an end run
+    may cross the ring's skin)."""
     rd = plan["ring"]
     layers = ((0.0, rd["skin"], 0.0, rd["plinth_h"], SD.STONE, SD.LOCKED),
               (rd["lip_w"], rd["lip_w"] + rd["glow_w"], rd["plinth_h"], rd["plinth_h"] + rd["glow_h"], SD.GLOW,
                SD.GLOW_FLAGS),
               (0.0, rd["lip_w"], rd["plinth_h"], rd["plinth_h"] + rd["lip_h"], SD.STONE, SD.PLAIN))
     for out_from, out_to, z0, z1, finish, flags in layers:
-        for quad in DP.ring_layer(plan, out_from, out_to, DP.end_glazing() + SET):
+        for quad in DP.ring_layer(plan, out_from, out_to, z0=z0, z1=z1):
             for piece in _off_door(plan, quad):
                 plate(rows, piece, z0, z1, _yaw_long(piece), finish=finish, flags=flags, **kw)
 
@@ -270,18 +278,9 @@ def ring_glazing(rows, plan, kw):
     _mullion(rows, glass.poly[-1], glass.edge(glass.n - 1)[2], 0.0, top, kw)
 
 
-def _hall_side(plan, points, d):
-    """An open chain moved d toward the hall (away from the drum's centre)."""
-    a, b = points[0], points[1]
-    t = vunit(vsub(b, a))
-    left = (-t[1], t[0])
-    sign = 1 if vdot(left, vsub(a, plan["root"])) > 0 else -1
-    return offset_chain(points, sign * d)
-
-
 def _run(rows, plan, points, z0, z1, kw):
     """Glass along an open chain (moved GLASS_T / 2 toward the hall), a mullion at each inner joint and its far end."""
-    line = _hall_side(plan, points, GLASS_T / 2)
+    line = DP.hall_side(plan, points, GLASS_T / 2)
     for p, q in zip(line, line[1:]):
         t = vunit(vsub(q, p))
         if vdot(_in(t), vsub(p, plan["root"])) < 0:
@@ -381,10 +380,9 @@ def stadium_sign(rows, plan, at, kw):
              dict(kw, flags=""))
 
 
-def fitout(rows, plan, lay, zone, site, tower, meta):
+def fitout(rows, plan, lay, spots, tower, meta):
     L.core_skin(rows, lay, meta("core", M_CORE))
     L.name_sign(rows, plan, lay, tower, meta("sign", M_CORE))
-    spots = DP.fitout_spots(plan, lay, zone, site)
     L.desk(rows, plan, *spots["desk"], meta("desk", M_FITOUT))
     for along, across in spots["groups"]:
         L.seating(rows, plan, along, across, meta("seating", M_FITOUT))
@@ -399,9 +397,11 @@ def build_design_lobby(ctx, rows, tower, ids, site):
     lay = lift_layout(ctx, tower)
     mine = DP.near(site, plan)
     zone = DP.arrival_zone(plan, lay, mine)
+    spots = DP.fitout_spots(plan, lay, zone, mine)
+    st = T.stair_plan(plan, lay, zone, mine, spots, tower)
     lobby, meta = _models(rows, tower, ids)
-    slabs(rows, plan, lay, mine, dict(floor=meta("floor", M_SHELL), ceiling=meta("ceiling", M_CEILING),
-                                      roof=meta("roof", M_RING), neck=meta("neck", M_SHELL)))
+    slabs(rows, plan, lay, mine, st["well"], dict(floor=meta("floor", M_SHELL), ceiling=meta("ceiling", M_CEILING),
+                                                  roof=meta("roof", M_RING), neck=meta("neck", M_SHELL)))
     foot_band(rows, plan, meta("foot", M_RING))
     fins(rows, plan, meta("fin", M_RING))
     ring_glazing(rows, plan, meta("glazing", M_GLAZING))
@@ -414,22 +414,23 @@ def build_design_lobby(ctx, rows, tower, ids, site):
                                                                          plan["entrance_normal"][0])))
     L.canopy(rows, dict(frame=e_frame), meta("canopy", M_SHELL), box=DP.canopy_rect(plan))
     _, row = lift_lobby(rows, tower, plan["z"]["floor_top"], lobby, ctx=ctx, ids=ids, floor_key=FLOOR_LOBBY,
-                        z_base=plan["z"]["floor_bottom"], z_top=ZC)
-    fitout(rows, plan, lay, zone, mine, tower, meta)
+                        z_base=plan["z"]["floor_bottom"], z_top=TJ.TERRACE_Z - CAR_SLAB)
+    fitout(rows, plan, lay, spots, tower, meta)
+    terrace_row, door = T.build_terrace(ctx, rows, tower, ids, plan, lay, mine, lobby, st)
     opens = [dict(kind=kind, poly=[DP.xy_row(p) for p in poly], z0=z0, z1=z1)
              for kind, poly, z0, z1 in DP.openings(plan)]
     x0, y0, x1, y1 = zone
     arrival = dict(x0=x0, y0=y0, x1=x1, y1=y1, z=plan["z"]["floor_top"], stairW=DP.ARRIVAL_STAIR_W,
                    liftW=DP.ARRIVAL_LIFT_W, depth=DP.ARRIVAL_DEPTH)
-    return row, opens, arrival, DP.terrace_plan(plan)
+    return row, terrace_row, opens, arrival, dict(DP.terrace_plan(plan), door=door)
 
 
 def add_design(ctx, rows, towers, ids):
     site = DP.site_obstacles(ctx)
     out = {KEY_LIFTS: {}, KEY_OPENINGS: {}, KEY_ARRIVALS: {}, KEY_TERRACES: {}}
     for tower in towers:
-        row, opens, arrival, terrace = build_design_lobby(ctx, rows, tower, ids, site)
-        out[KEY_LIFTS][tower["key"]] = {FLOOR_LOBBY: row}
+        row, terrace_row, opens, arrival, terrace = build_design_lobby(ctx, rows, tower, ids, site)
+        out[KEY_LIFTS][tower["key"]] = {FLOOR_LOBBY: row, T.FLOOR_TERRACE: terrace_row}
         out[KEY_OPENINGS][tower["key"]] = opens
         out[KEY_ARRIVALS][tower["key"]] = arrival
         out[KEY_TERRACES][tower["key"]] = terrace
