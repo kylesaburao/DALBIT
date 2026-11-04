@@ -255,19 +255,19 @@ def _seated_on_exposed(ctx, boxes):
 
 
 def _check_outside(ctx):
-    """Nothing of the rig's beams and trusses inside a design tower's outline at its height, but the exposed members
-    (EXPOSED) and the trusses seated on them; PROVISIONAL (a passing note) while the towers' roof seat isn't here to
-    give the outline."""
+    """Nothing of the rig's beams and trusses inside a tower's loft outline at its height (as s4 builds it), but the
+    exposed members (EXPOSED) and the trusses seated on them; PROVISIONAL (a passing note) while the towers' loft isn't
+    here to give the outline."""
     every = RT["envelopes"](ctx)
     engaged = _seated_on_exposed(ctx, every)
     boxes = [e for e in every if e["Role"] in CLEAR_ROLES and EXPOSED_KEY not in e and e["Id"] not in engaged]
     points = [p for e in boxes for p in _box_corners(e)]
     if len(points) == 0:
         return [(True, "spines: no beam or truss envelope to keep out of the towers")]
-    outline_at = SPN["design_outlines"](ctx, min(p[2] for p in points), max(p[2] for p in points))
+    outline_at = SPN["tower_outlines"](ctx)
     if outline_at is None:
-        return [(True, "spines: PROVISIONAL, the design towers' outline (%s) isn't here: the rig's beams and trusses "
-                 "aren't checked against the towers" % SPN["SEAT_STEM"])]
+        return [(True, "spines: PROVISIONAL, the towers' loft outline (%s) isn't here: the rig's beams and trusses "
+                 "aren't checked against the towers" % SPN["LOFT"]["Stem"])]
     inside = [e["Id"] for e in boxes if any(SPN["inside"](p[:2], poly) for p in _box_corners(e)
                                             for poly in outline_at(p[2]))]
     return [(not inside, "spines: no beam or truss of the rig inside a tower's outline but the exposed members and "
