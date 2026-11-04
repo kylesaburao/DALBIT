@@ -2,7 +2,7 @@
 """The Seoul 2100 site (brief 42, builder s1's section of seoul_plan.py): the plaza, the grounds and the district's side.
 
 Loaded by seoul_plan.py with runpy (never run on its own). It exposes the section protocol:
-    section(ctx) -> dict            SeoulPlan.Site: the site's design (seoul_landscape.tables: its part rows, Pieces,
+    section(ctx) -> dict            SeoulPlan.Site: the site's design (seoul_landscape.generate: its part rows, Pieces,
                                     PieceKinds, Lowest) and District = district(ctx, profile), profile from
                                     district_plan.py
     checks(ctx, tables) -> list     of (passed, message): the district block's, then seoul_landscape's
@@ -198,10 +198,10 @@ def service_road(ctx, profile, bv, opening):
     tower's and the yard's, so the yard fits between the leg's north walk and the ramp's head."""
     setback, half, sw = (profile[k] for k in PROFILE_KEYS)
     prism = tower_slot(BAMBOO_PRISM)
-    gust = footprint_bounds(ctx, south_tower(ctx))
-    x = whole(((prism[2] + setback + half) + (gust[0] - setback - half)) / 2)
+    south = footprint_bounds(ctx, south_tower(ctx))
+    x = whole(((prism[2] + setback + half) + (south[0] - setback - half)) / 2)
     xr, head, _ = ramp_axis(opening)
-    y = float(min(math.floor(gust[1] - setback - half - sw), math.floor(head - YARD_SIZE[1] - half - sw)))
+    y = float(min(math.floor(south[1] - setback - half - sw), math.floor(head - YARD_SIZE[1] - half - sw)))
     legs = [dict(x=x, y=bv["y"]), dict(x=x, y=y), dict(x=xr, y=y), dict(x=xr, y=head)]
     return dict(legs=legs, half=half, sidewalk=sw)
 
@@ -316,11 +316,11 @@ def check_road(ctx, v, profile):
     gap = pts[0][0] - road["half"] - prism[2]
     out.append((gap >= profile["setback"], f"service road's west curb {gap:.1f} east of the {BAMBOO_PRISM} slot "
                 f"(setback {profile['setback']})"))
-    gust, name = footprint_bounds(ctx, south_tower(ctx)), side_name(ctx, SP["SIDE_SOUTH"])
+    south, name = footprint_bounds(ctx, south_tower(ctx)), side_name(ctx, SP["SIDE_SOUTH"])
     reach = profile["setback"] + road["half"] + road["sidewalk"]   # the setback, the curb and the sidewalk
-    room = (gust[0] - reach) - (prism[2] + reach)
+    room = (south[0] - reach) - (prism[2] + reach)
     out.append((room >= 0, f"the T's room between the {BAMBOO_PRISM} slot and {name}'s footprint (west edge x "
-                f"{gust[0]:.1f}), each less the setback, the half width and the sidewalk: {room:.1f}"
+                f"{south[0]:.1f}), each less the setback, the half width and the sidewalk: {room:.1f}"
                 + ("" if room >= 0 else f": negative, so no south leg fits there ({name} or the road must move)")))
     return out
 
