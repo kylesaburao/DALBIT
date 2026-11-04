@@ -31,6 +31,10 @@ API (plan studs; z above the street)
         z          {floor_top, floor_bottom (s2's slab), head (s2's opening head: the neck roof's underside), neck_top,
                    ceiling (ZC), top_glass, terrace (TERRACE_Z)}
         ring       ring_dims(ctx)
+    design_lobby(ctx, name) -> {lobby, z}: design_plan's lobby (one CCW polygon) and z for the tower whose English
+        name (seoul_towers_values.TOWERS' nameEn) is name, its record resolved here with source DESIGN whatever
+        seoul_towers_loft.SOURCE says, so a caller needs only ctx and the name (b1's stadium slab cut); an unknown
+        name raises ValueError
     ring_dims(ctx) -> dict: s2's fins and foot band in studs: fin_d, fin_t, pitch (the drum's FIN_STEP of arc at
         FIN_R0), bay_fins, plinth_h, glow_w, glow_h, lip_w, lip_h, and skin (the glass's outer face to the ring's
         outer face, as the drum's FIN_R0 to its plinth face)
@@ -250,6 +254,16 @@ def design_plan(ctx, tower):
                 exits=_exits(ctx, seam, bearing, j[TJ.J_OPENING][TJ.O_HALF]), opening=_ray_far(ctx, seam, bearing),
                 glass=glass, entrance=(s_e - ENTRANCE_W / 2, s_e + ENTRANCE_W / 2), entrance_at=e_at,
                 entrance_normal=(e_t[1], -e_t[0]), ring=rd, z=z)
+
+
+def design_lobby(ctx, name):
+    towers = ST.tower_records(ctx, sources=dict.fromkeys(ST.TL.SOURCE, ST.TL.DESIGN))
+    found = [t for t in towers if t["nameEn"] == name]
+    if len(found) == 0:
+        raise ValueError(f"seoul_towers_lobby_design_plan: design_lobby: {name!r} isn't one of "
+                         f"{[t['nameEn'] for t in towers]}")
+    plan = design_plan(ctx, found[0])
+    return dict(lobby=plan["lobby"], z=dict(plan["z"]))
 
 
 def ring_layer(plan, out_from, out_to, inset=0.0):
