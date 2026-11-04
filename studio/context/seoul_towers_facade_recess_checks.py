@@ -4,13 +4,22 @@
 API
     rule_hits(tower, windows, env, top=None) -> [(k, z)]: the rule's facade (its shell, SLAB_OUT outside the outline
         to the glass's inner face) outside the windows within CLEAR of the envelope, every Z_STEP above the lobby band
-    check_recess(towers, tables, envelopes, windows=None) -> [(passed, message)]: per tower with a recess, no part of
-        its fill (its <key>_Recess_<n> chunks) and no rule facet height outside its window within CLEAR of an exposed
-        member's envelope (separating axes, TOUCH_TOL); no other part of the section either (listed by Meta
-        component); the window on the facade and FLOOR clear of every clear band; an INFO line (pieces by member and
-        facet, depths, the fill's parts by component). windows {towerKey: [window]}, the Facade table's when None
+    check_recess(towers, tables, envelopes, windows=None, raft_top=None) -> [(passed, message)]: per tower with a
+        recess, no part of its fill (its <key>_Recess_<n> chunks) and no rule facet height outside its window within
+        CLEAR of an exposed member's envelope (separating axes, TOUCH_TOL); no other part of the section either
+        (listed by Meta component) but the intended penetrations (hosted, below); the window on the facade and FLOOR
+        clear of every clear band; an INFO line (pieces by member and facet, depths, the fill's parts by component).
+        windows {towerKey: [window]}, the Facade table's when None; raft_top the rafts' top (seoul_towers.foundation_top)
     checks(ctx, tables) -> [(passed, message)]: check_recess on the section, s3's envelope role names against the
         module's mirrors, and one line when no rig member stands at a facade
+
+The intended penetrations (hosted), each held by its owner's own check, so the "no other part" line skips them:
+- a raft row (Meta component seoul_towers.FOUNDATION_COMPONENT) against a RAFT_HOSTS envelope (answer 90: the raft
+  hosts the footings and the columns' feet, no pockets; seoul_towers_venue_checks' (a)): a footing not at all, a
+  column only above raft_top (its whole height when raft_top is None);
+- a design lobby plate cut round the columns (Meta component in seoul_towers_layout.COLUMN_HOLED) against a column's
+  envelope (seoul_towers_lobby_design_checks.COLUMN_ROLES): the column stands in the plate's COLUMN_GAP hole, which
+  seoul_towers_lobby_design_checks.check_rig holds.
 """
 import math
 import sys
@@ -23,15 +32,18 @@ import seoul_towers as ST  # noqa: E402
 import seoul_towers_facade_recess as RC  # noqa: E402
 import seoul_towers_facade_recess_geom as G  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
-from seoul_towers_layout import MCOL, PCOL, View  # noqa: E402
+from seoul_towers_layout import COLUMN_HOLED, MCOL, PCOL, View  # noqa: E402
+from seoul_towers_lobby_design_checks import COLUMN_ROLES  # noqa: E402
+from seoul_towers_venue_checks import RAFT_HOSTS  # noqa: E402
 
 
-def _guard(env, top=None):
-    """The envelope's box grown by CLEAR all round (its top raised to top when given): corners and axes."""
+def _guard(env, top=None, bottom=None):
+    """The envelope's box grown by CLEAR all round (its top raised to top, its foot cut at bottom, when given): corners
+    and axes."""
     z0, z1 = RC.zrange(env)
     z1 = z1 if top is None else top
     rect = RC.plan_rect(env, RC.CLEAR)
-    zs = (z0 - RC.CLEAR, z1 + RC.CLEAR)
+    zs = (z0 - RC.CLEAR if bottom is None else max(z0 - RC.CLEAR, bottom), z1 + RC.CLEAR)
     yaw = math.radians(env[RC.ENV_YAW])
     axes = [(math.cos(yaw), math.sin(yaw), 0.0), (-math.sin(yaw), math.cos(yaw), 0.0), (0.0, 0.0, 1.0)]
     return [(p[0], p[1], z) for p in rect for z in zs], axes
@@ -100,6 +112,38 @@ def _fill_parts(view, tower):
     return out
 
 
+def _hosted(component, env, top, raft_top):
+    """The guard a part of this Meta component is held to for the "no other part" line: the plain guard, None for an
+    intended penetration it isn't tested against at all, or a raft's guard cut at raft_top (module docstring)."""
+    role = env[RC.ENV_ROLE]
+    if component in COLUMN_HOLED and role in COLUMN_ROLES:
+        return None
+    if component == ST.FOUNDATION_COMPONENT and role in RAFT_HOSTS:
+        if role != RIG.ENVELOPE_COLUMN:
+            return None
+        return _guard(env, top, raft_top)
+    return _guard(env, top)
+
+
+def _others(view, own, guards, raft_top):
+    """(Meta component, envelope id) of every part outside own within CLEAR of a guard, the hosted penetrations
+    skipped."""
+    comp = SR.FIELDS[SR.KEY_META].index("component")
+    out = set()
+    for i in range(1, len(view.parts) + 1):
+        if i in own:
+            continue
+        meta = view.col(i, "meta")
+        component = view.metas[meta - 1][comp] if meta != 0 else None
+        for e, top, g in guards:
+            if not _meets(view.parts[i - 1], g):
+                continue
+            hosted = _hosted(component, e, top, raft_top)
+            if hosted is not None and _meets(view.parts[i - 1], hosted):
+                out.add((component, e[RC.ENV_ID]))
+    return sorted(out, key=str)
+
+
 def _window(tables, key):
     for f in tables.get("Facade", {}).get("towers", []):
         if f["key"] == key:
@@ -107,11 +151,10 @@ def _window(tables, key):
     return [], []
 
 
-def check_recess(towers, tables, envelopes, windows=None):
-    """windows {towerKey: [window]} (the Facade table's when None)."""
+def check_recess(towers, tables, envelopes, windows=None, raft_top=None):
+    """windows {towerKey: [window]} (the Facade table's when None); raft_top the rafts' top."""
     view = View(tables)
     out = []
-    comp = SR.FIELDS[SR.KEY_META].index("component")
     for t in towers:
         p = RC.plan(t, envelopes)
         if p is None:
@@ -123,9 +166,7 @@ def check_recess(towers, tables, envelopes, windows=None):
         own = {i for i, _ in fill_parts}
         fill_hits = sorted({e[RC.ENV_ID] for i, _ in fill_parts for e, _, g in guards if _meets(view.parts[i - 1], g)})
         rule = {e[RC.ENV_ID]: len(got) for e, top, _ in guards if (got := rule_hits(t, mine, e, top))}
-        others = sorted({(view.metas[view.col(i, "meta") - 1][comp], e[RC.ENV_ID])
-                         for i in range(1, len(view.parts) + 1) if i not in own
-                         for e, _, g in guards if _meets(view.parts[i - 1], g)})
+        others = _others(view, own, guards, raft_top)
         crossed = [b for b in bands for w in mine
                    if w[RC.W_Z0] - ST.FLOOR < b["z1"] and w[RC.W_Z1] + ST.FLOOR > b["z0"]]
         onto = all(ST.LOBBY_TOP <= w[RC.W_Z0] and w[RC.W_Z1] <= t["top"] for w in mine)
@@ -153,7 +194,7 @@ def checks(ctx, tables):
         theirs = getattr(RIG, name, None)
         if theirs is not None and theirs != mine:
             return [(False, f"seoul_towers_facade_recess: {name} is {theirs!r} in s3's rig, {mine!r} here")]
-    got = check_recess(towers, tables, envelopes)
+    got = check_recess(towers, tables, envelopes, raft_top=ST.foundation_top(ctx))
     if not got:
         return [(True, f"no rig member stands at a tower's facade ({len(envelopes)} rig envelopes): no recess")]
     return got

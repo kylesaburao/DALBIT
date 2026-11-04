@@ -4,7 +4,9 @@ core's real ctx with every tower's design loft (as seoul_towers_loft_test switch
 collecting beam as RIG below: NEEDLE's glass steps behind columns 001 and 002, SKY GATE's behind 003, 004 and beam 002,
 GUST's not at all; the module's check passes (no fill part and no rule facet within CLEAR of the steel); the windows
 take the rule's parts the fill replaces; the Exposed marks pick the members when present; no envelopes, or the
-archive lofts, give no recess and an unchanged Facade table. Run from the repo root:
+archive lofts, give no recess and an unchanged Facade table; the intended penetrations (_hosted) skip only a
+column-holed lobby plate against a column and a raft against a footing or a column below the raft's top. Run from the
+repo root:
     python3 studio/context/tests/seoul_towers_facade_recess_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -15,11 +17,13 @@ from pathlib import Path
 CONTEXT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(CONTEXT))
 PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
+import seoul_production_rig as PR  # noqa: E402
 import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_facade_recess as RC  # noqa: E402
 import seoul_towers_facade_recess_checks as RCC  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
+from seoul_towers_layout import COLUMN_HOLED, ROLE  # noqa: E402
 
 # s3's rig_envelopes at seoul-s3-main ead077e5 (seoul_production_rig.envelopes): the six portal columns and collecting
 # beam 002 as (Id, Role, C, S, Yaw); beams 001 and 003 are dropped from the rig (answer 137)
@@ -100,6 +104,17 @@ def main():
         plain = [ST.facade_table(t, []) for t in ts]
         report(got == {} and tab["Facade"]["towers"] == plain, f"{label}: no recess, the Facade table unchanged")
     report(isinstance(RC.rig_envelopes(ctx), list), "rig_envelopes on this line reads s3's, or none with a NOTE")
+    column, raft_top = envs[0], ST.FLOOR
+    holed = sorted(COLUMN_HOLED)[0]
+    cut = RCC._hosted(ST.FOUNDATION_COMPONENT, column, None, raft_top)
+    footing = dict(column, **{RC.ENV_ROLE: PR.ENVELOPE_FOOTING})
+    report(RCC._hosted(holed, column, None, raft_top) is None
+           and RCC._hosted(ST.FOUNDATION_COMPONENT, footing, None, raft_top) is None
+           and cut is not None and min(p[2] for p in cut[0]) == raft_top
+           and RCC._hosted(ROLE["glazing"], column, None, raft_top) == RCC._guard(column)
+           and RCC._hosted(holed, footing, None, raft_top) == RCC._guard(footing),
+           f"hosted: a column-holed lobby plate ({holed}) skips a column, a raft skips a footing and meets a column "
+           f"above raft_top only; any other part, or a plate against a footing, keeps the whole guard")
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1
