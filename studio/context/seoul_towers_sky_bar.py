@@ -2,7 +2,8 @@
 """The towers' sky floors' bar (brief 42, s4; answers 27, 31 and 79), as seoul_towers_sky.py's header describes.
 
     counter_back(staff), bar_need(staff), bar_half(stools), bar_fit(fl, face, staff, stools): the bar's sizes
-    choose_bar(fl, scopes, stools) -> (face, staff, stools): the core face the bar takes
+    choose_bar(fl, scopes, stools, faces) -> (face, staff, stools): the face the bar takes (faces: the candidates,
+        Floor.plan_faces' first)
     bar(rows, fl, face, staff, stools, kw_bar, kw_stool) -> (anchor, footprint); stool(rows, fl, p, sitter, kw)
 The suite: python3 studio/context/tests/seoul_towers_sky_test.py
 """
@@ -48,11 +49,12 @@ def bar_fit(fl, face, staff, stools=(MIN_STOOLS, BAR_STOOLS)):
     return 0
 
 
-def choose_bar(fl, scopes, stools=(MIN_STOOLS, BAR_STOOLS)):
-    """The bar's face: the non-hall face looking furthest (in bearing) from the telescopes, of those with room for the
-    bar (bar_fit, stools: fewest, most); the staff lane where that face has room for it too; (face, staff, stools)."""
+def choose_bar(fl, scopes, stools, faces):
+    """The bar's face: of faces (the floor's bar faces: the core's but the hall's, or a design pod's wall across from
+    its door), the one looking furthest (in bearing) from the telescopes with room for the bar (bar_fit, stools:
+    fewest, most); the staff lane where that face has room for it too; (face, staff, stools)."""
     best = None
-    for face in ("back", "north", "south"):
+    for face in faces:
         if bar_fit(fl, face, False, stools) == 0:
             continue
         b = _bearing(fl.faces()[face][0])
@@ -61,7 +63,7 @@ def choose_bar(fl, scopes, stools=(MIN_STOOLS, BAR_STOOLS)):
         if best is None or key > best[0]:
             best = (key, face)
     if best is None:
-        raise ValueError("seoul_towers_sky: %s has no core face deep enough for its bar" % fl.key)
+        raise ValueError("seoul_towers_sky: %s has no face deep enough for its bar" % fl.key)
     face = best[1]
     staff = bar_fit(fl, face, True, stools) == bar_fit(fl, face, False, stools)
     return face, staff, bar_fit(fl, face, staff, stools)
@@ -69,7 +71,8 @@ def choose_bar(fl, scopes, stools=(MIN_STOOLS, BAR_STOOLS)):
 
 # ---------------------------------------------------------------------------------------------------- the bar
 def bar(rows, fl, face, staff, stools, kw_bar, kw_stool):
-    """The bar on the core's face (module docstring); returns its anchor {orderPoint, seats} and its footprint."""
+    """The bar on the face (the core's, or a design pod's wall; module docstring); returns its anchor {orderPoint,
+    seats} and its footprint."""
     n, c, t, _ = fl.faces()[face]
     z = fl.z
     half = bar_half(stools) - BAR_OVERHANG
