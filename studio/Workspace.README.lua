@@ -6733,9 +6733,9 @@ Lifts          Five working lifts (answer 44, LIFT_IDS), each a shaft with a
                plaza. The house's lift runtime (studio/lifts) runs them from
                LiftFields as tower banks, as it runs Moonlight's, so a ride
                is section 22's (The ride): the car and everyone aboard move
-               by PivotTo to the destination's landing. Staff teleports (answer 61, group
-               Below) only at PIT, DOCK and PLANT (TELEPORT_STOPS), a point
-               in front of the door.
+               by PivotTo to the destination's landing. Staff teleports
+               (answer 61, group Below) only at PIT, DOCK and PLANT
+               (TELEPORT_STOPS), a point in front of the door.
 Signs          Bilingual plates, Korean over English, one row a line, never
                the middle dot. One Korean name per room (answers 116 and
                135): the plate over a room's door in its corridor's wall and
