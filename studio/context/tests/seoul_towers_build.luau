@@ -14,8 +14,8 @@
 --   (Position.Y - Size.Y / 2, as CityLights reads it) is within keyStep of a panel's; no part takes a reserved name;
 --   every show line's part has the Fixture tag and its Run, Venue, ShowDomain and ShowSample attributes; the section's
 --   own parts build as well, and the plan's tables are unchanged.
--- - The fixture: a small tower with a clear band, on the section's second model: its count and families, and its clear
---   glass (detail.clearFinish) as the rule counts it.
+-- - The fixture: a small tower with a clear band and windows, on the section's second model: its count and families,
+--   and its clear glass (detail.clearFinish) as the rule counts it.
 -- - Reading and merging: a bad section errors naming SeoulTowers; with no kit.VenueNames the lines warn and build
 --   unmarked, their show data still set; a detail without its group errors. SeoulTowers.build itself builds the
 --   fixture.
