@@ -3,8 +3,9 @@
 -- the real Kit, the real VenueNames (studio/club/client/VenueNames.luau, injected through the kit record as
 -- SeoulBuild.deps() does) and a recording stand-in Walls, building a hand-made encoded Production table
 -- (docs/detail-notes/seoul/rows.md "Encoding"): a rig model holding one fixture model with a part, a gate's leaf model
--- with its part and carrier, and Show = { Venue, Rig, Runs } (SeoulNames.Production.Show). It checks that the tree is
--- built (the gate through Walls); that the rig carries VenueNames.Tag.Rig and VenueNames.Attr.Venue and the run's
+-- with its part and carrier, and Show = { Venue, Rig, Runs } (SeoulNames.Production.Show), with a recording stand-in
+-- SeoulProductionSound (its own suite, seoul_production_sound, tests it). It checks that the tree is built (the gate
+-- through Walls); that the sound is built once after the rows, in the section, from the plan and the kit record; that the rig carries VenueNames.Tag.Rig and VenueNames.Attr.Venue and the run's
 -- model VenueNames.Tag.Fixture, VenueNames.Attr.Run and VenueNames.Attr.Venue; that SeoulPlan's table is left as
 -- generated; that an absent Runs marks the rig alone, silently; and that each missing input (no Production, no Show,
 -- no venue id, a Rig index naming no model, a kit without VenueNames, bad runs) warns once naming SeoulProduction,
@@ -41,8 +42,18 @@ local SeoulRows = Mock.load(rowsSrc, "SeoulRows", {
 })
 local SeoulShow =
 	Mock.load(showSrc, "SeoulShow", { SeoulNames = SeoulNames, SeoulParts = SeoulParts, SeoulRowsRead = SeoulRowsRead })
+-- SeoulProductionSound's stand-in: records each build's parent, plan and kit, and how many children the section held
+type SoundCall = { parent: any, plan: any, kit: any, children: number }
+local soundCalls: { SoundCall } = {}
+local SoundStub = {
+	build = function(parent: any, plan: any, soundKit: any)
+		table.insert(soundCalls, { parent = parent, plan = plan, kit = soundKit, children = #parent:GetChildren() })
+		return nil
+	end,
+}
 local SeoulProduction = Mock.load(prodSrc, SeoulNames.Modules.Production, {
 	SeoulNames = SeoulNames,
+	SeoulProductionSound = SoundStub,
 	SeoulParts = SeoulParts,
 	SeoulRowsRead = SeoulRowsRead,
 	SeoulRows = SeoulRows,
@@ -146,6 +157,8 @@ local function fullShow(): { [string]: any }
 	}
 end
 
+local lastPlan: any = nil
+
 -- builds the table as SeoulPlan.Production under a fresh section model; returns whether it ran, the section, the
 -- warnings
 local function build(prod: { [string]: any }?, withKit: any): (boolean, any, { string })
@@ -153,10 +166,12 @@ local function build(prod: { [string]: any }?, withKit: any): (boolean, any, { s
 	plan.Production = prod
 	local section = Mock.new("Model")
 	Mock.clearWarnings()
+	table.clear(soundCalls)
 	local ok, err = pcall(SeoulProduction.build, section, plan, withKit)
 	if not ok then
 		print(`     error: {tostring(err)}`)
 	end
+	lastPlan = plan
 	return ok, section, table.clone(Mock.warnings)
 end
 
@@ -201,6 +216,15 @@ check(
 check(wallCalls == 2, "the gate is parked and swung through Walls")
 check(isRig(rig), "the rig carries VenueNames.Tag.Rig and VenueNames.Attr.Venue = the venue id")
 check(isRun(fixture), "the run carries VenueNames.Tag.Fixture, VenueNames.Attr.Run and VenueNames.Attr.Venue")
+local sound = soundCalls[1]
+check(
+	#soundCalls == 1
+		and sound.parent == section
+		and sound.plan == lastPlan
+		and sound.kit == kit
+		and sound.children == #section:GetChildren(),
+	"the sound is built once after the rows, in the section, from the plan and the kit record"
+)
 check(
 	#whole[K.Strings] == stringsBefore and whole[K.ModelTags] == nil and whole[K.ModelAttrs] == nil,
 	"SeoulPlan's Production table is left as generated"
@@ -215,7 +239,10 @@ check(ok and #warnings == 0 and isRig(rig) and isUnmarked(fixture), "an absent R
 
 -- ---------------------------------------------------------------- missing inputs: one warning each, no error
 ok, section, warnings = build(nil, kit)
-check(ok and warnsOnce(warnings) and #section:GetChildren() == 0, "no Production warns once and builds nothing")
+check(
+	ok and warnsOnce(warnings) and #section:GetChildren() == 0 and #soundCalls == 0,
+	"no Production warns once and builds nothing"
+)
 
 ok, section, warnings = build(production(nil), kit)
 rig, fixture = rigOf(section)
