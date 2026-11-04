@@ -17821,7 +17821,7 @@ return {
 		},
 		{
 			Id = "experience.perimeter_monitor.019",
-			Position = { 1481.016, -221.122, 17 },
+			Position = { 1480.645, -216.83, 17 },
 			Archive = { 1480, -200, 17 },
 			Moved = true,
 		},
@@ -18237,7 +18237,7 @@ return {
 				},
 				{
 					Id = "experience.perimeter_monitor.019",
-					C = { 1481.016, -221.122, 8.5 },
+					C = { 1480.645, -216.83, 8.5 },
 					S = { 2, 2, 17 },
 					Yaw = 0,
 				},
