@@ -333,13 +333,17 @@ def roof_edge(ctx: Any, tower: str) -> list[geom.Point3]:
 
 
 def spine_curves_of(ins: Inputs, n: int = SPINE_SAMPLES) -> list[dict[str, Any]]:
+    """Each spine's centre: S less half its depth, eased over dims.SPINE_EASE from its spring's height where the two
+    differ (SKY GATE's spring on beam 002 sits off S's line until the towers' recessed faces are here)."""
     out = []
     for i in range(len(ins.towers)):
         w, h = ins.spine_section[i]
-        pts = [(p[0], p[1], p[2] - h / 2) for p in ins.shell.spine(i, n)]
-        sp = ins.spine_springs[i]
-        out.append({K_TOWER: ins.shell.seats[i].key, K_SPRING: (sp[0], sp[1], ins.shell.seats[i].deck_z - h / 2),
-                    K_POINTS: pts, K_SECTION: (w, h)})
+        sp, z = ins.spine_springs[i], ins.shell.seats[i].deck_z - h / 2
+        line = ins.shell.spine(i, n)
+        off = z - (line[0][2] - h / 2)
+        pts = [(p[0], p[1], p[2] - h / 2 + off * max(0.0, 1.0 - math.dist(p[:2], line[0][:2]) / dims.SPINE_EASE))
+               for p in line]
+        out.append({K_TOWER: ins.shell.seats[i].key, K_SPRING: (sp[0], sp[1], z), K_POINTS: pts, K_SECTION: (w, h)})
     return out
 
 
