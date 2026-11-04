@@ -31,6 +31,9 @@ None set. Ask the user.
   the user approves its look on one capture set (bowl and above) once built. b3's trial 3 built in TestPlace3, captures shown to the user. First tasks: b1 reruns seoul-s3-main's
   suite and merges it, then seoul-s2-joint; b2 clears SeoulPlanBelow.luau's 31 diagnostics; b3 does answer 112's slide
   and trial 3 in TestPlace3 with the capture set.
+- **Delivery (brief 42 answer 141, the user):** no look rounds or capture approvals for anything; one MOONLIGHT turn
+  with everything including the roof, run by b5 (owner of `seoul`) with a moonlight-writer once the train holds it all
+  and the roof passes its checks. The TestPlace5 whole-project build is the trial before it.
 - **Club (brief 41 answer 27, the user: "Finish on ... just do"):** b6 `afcd3b571b1853acc`, no test place, finishes item
   20's ClubRig writers (strobe, wash, LED walls, glass lines, door leak, VIP) and switches Haze and Blasts on, offline
   only, no Play; tells me before merging to main (live in MOONLIGHT); the user saves after. State in `b6-club.md`.
