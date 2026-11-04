@@ -99,8 +99,8 @@
 -- and its rigs run nothing (RaveRigSession.idle).
 -- A rig with no ClubRig script (RaveRigNames.Rig.Script; the Seoul stadium's) runs VenueRigSession in place of
 -- RaveRigSession: its venue show session alone drives it, with no bus and no ClubRig handshake (VenueRigSession's
--- header). Both kinds of rig stream whole (Atomic), so a ClubRig rig arrives with its script and is never taken for
--- the other kind.
+-- header). A rig is told by its ClubRig script at its start: the stadium's rig streams Atomic and ECLIPSE's streams
+-- whole (RaveRigSession's header), arriving with its script.
 -- Nothing it sets replicates. Script (RunContext Client) at ReplicatedStorage.DalbitClub.RaveRig. Mirror of
 -- studio/club/client/RaveRig.client.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")

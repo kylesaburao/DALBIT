@@ -12,7 +12,8 @@
 --     (its light's face, +X) along its mount's forward (-Z), a positive pan turns it toward the mount's +X, tilt back
 --     to the rest points it straight down, and the slew moves at most the manifest's velocity a frame; lights and
 --     beams on and off with the intent's intensity, at Kit.Light.ClubHead's Brightness times the level, in the venue's
---     colour or the intent's, the SpotLight's angle from beamWidth, every part moved in one BulkMoveTo a frame;
+--     colour or the intent's, the SpotLight's angle from beamWidth (its built one without), every part moved in one
+--     BulkMoveTo a frame;
 --   lasers: each beam on or off with its ray, its transparency, brightness and widths from the ray and the frame, its
 --     end at its built place for the ray's own fan position and, with every ray at x 0, every end at the fan's centre
 --     yaw at its built reach and height (never lower than built); an accent ray warns once;
@@ -323,6 +324,7 @@ check(#Mock.warnings == 0, `binding warns nothing ({Mock.warnings[1]})`)
 check(allAtBuilt(), "the first frame at rest leaves every part where it was built")
 local key1 = manifest.fixtures[1].bindingKey
 local _, _, _, lens1 = headParts(key1)
+local builtAngle = spotOf(lens1).Angle
 check(spotOf(lens1).Enabled == false and beamsOf(lens1)[1].Enabled == false, "intensity 0 leaves the head dark")
 
 local movesBefore = moves
@@ -377,6 +379,8 @@ check(down, "tilt back to the rest points every beam straight down")
 check(math.abs(spot1.Brightness - Kit.Light.ClubHead.Brightness * 0.5) < EPS, "the Brightness follows the level")
 check(spot1.Color.B == 1 and spot1.Color.R == 0, "the intent's colour lights the head")
 check(math.abs(spot1.Angle - 30) < EPS, "the SpotLight's angle comes from beamWidth")
+StadiumRig.render(rig, aimAll(nil, REST.tilt, 0.5), 1 / 60)
+check(builtAngle ~= nil and spot1.Angle == builtAngle, "an intent with no beamWidth gives the built angle back")
 
 StadiumRig.render(rig, { heads = {}, headCount = 0 } :: any, 1 / 60)
 check(
