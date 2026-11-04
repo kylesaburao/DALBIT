@@ -10,12 +10,13 @@ What it builds, in the Model `Lobby` (stream default) of the tower's Persistent 
   opening, cut round the core's shafts and each megacolumn's foot zone (s3's base plate and stiffeners, which stand on
   it); the neck's roof at s2's opening head; the cove along the ring's glass; downlights under the neck's roof; a
   brass ring round the core.
-- Ceiling: the hall's oak ceiling slab (ZC to TOP_GLASS) over the base and the ring, cut round each megacolumn's
-  envelope.
+- Ceiling: the hall's oak ceiling slab (ZC to TOP_GLASS) over the base and the ring.
 - Ring: the ring's roof layer from TOP_GLASS to TERRACE_Z (flat: the terrace's floor, answer 96, built on next) and its
   outer face's fins and foot band (s2's section and finishes, answers 57 and 87): Stainless fins at s2's pitch from the
   plinth to the ceiling (over the canopy's width from the canopy's top), a BlackStone plinth, a Glow strip and a stone
-  lip, the foot band stopping at the street door.
+  lip, the foot band stopping at the street door and SET short of the end lines' glazing, following its bends.
+- The ceiling, the ring's roof and the neck's roof are cut round each megacolumn's envelope they meet, the floor round
+  its foot zone, each COLUMN_GAP clear of it (seoul_towers_lobby_design_plan.column_holes).
 - Glazing: the ring's glass (bays of s2's FINS_PER_BAY fins, mullions stopping under the cove's ledge and a storey
   transom inside the glass, the street entrance's head and its leaves parked inward of the mullions, no bay mullion
   where they park), the end lines' glass from the ring's glass to the end rays, the neck's two glass end walls (floor
@@ -32,9 +33,8 @@ What it builds, in the Model `Lobby` (stream default) of the tower's Persistent 
 The street entrance's canopy (Shell) stands on the side away from the drum, where the axis crosses the ring.
 
 API
-    build_design_lobby(ctx, rows, tower, ids, site, heads_site) -> (Lifts row, LobbyOpenings rows, Arrivals row,
-        Terraces row, BelowHeads row): site is seoul_towers_lobby_design_plan.site_obstacles(ctx), heads_site its
-        archive_site(ctx), each read once per section
+    build_design_lobby(ctx, rows, tower, ids, site) -> (Lifts row, LobbyOpenings rows, Arrivals row, Terraces row,
+        BelowHeads row): site is seoul_towers_lobby_design_plan.site_obstacles(ctx), read once per section
     add_design(ctx, rows, towers, ids) -> {KEY_LIFTS, KEY_OPENINGS, KEY_ARRIVALS, KEY_TERRACES, KEY_BELOW_HEADS} for the
         design towers (seoul_towers_lobby.add merges them with the archive towers')
     slabs, stair_guard(rows, plan, stair, kw, trim_kw), service_shaft(rows, plan, shaft, kw, door_kw) and the rest:
@@ -101,19 +101,18 @@ def _models(rows, tower, ids):
 # ---------------------------------------------------------------------------------------------------- slabs
 def slabs(rows, plan, lay, site, heads, kw):
     """The floor (cut round the core's shafts, the columns' foot zones, the stair's cut and the service lift's shaft),
-    the hall's ceiling (cut round the columns' envelopes), the ring's roof layer and the neck's roof. kw: {floor,
-    ceiling, roof, neck} -> row kwargs."""
+    the hall's ceiling, the ring's roof layer and the neck's roof (each cut round the columns' envelopes), every column
+    cut COLUMN_GAP clear (DP.column_holes). kw: {floor, ceiling, roof, neck} -> row kwargs."""
     z, yaw = plan["z"], plan["bearing"]
     core = DP.rect_poly(local_rect(lay, lay["ub"], lay["uf"], lay["vb0"], lay["vb1"]))
-    feet = [c["foot"] for c in site[DP.COLUMNS]]
-    envs = [ccw(DL.offset(c["env"], SET)) for c in site[DP.COLUMNS]]
-    holes = [heads[DP.HEAD_STAIR]["poly"], heads[DP.HEAD_SHAFT]["poly"]]
-    region_plate(rows, [plan["lobby"], core] + feet + holes, z["floor_bottom"], z["floor_top"], yaw, finish=FIN_STONE,
-                 flags=S, **kw["floor"])
-    region_plate(rows, [plan["hall"]] + envs, z["ceiling"], z["top_glass"], yaw, finish=FIN_OAK, flags=S,
-                 **kw["ceiling"])
-    region_plate(rows, [plan["band"]], z["top_glass"], z["terrace"], yaw, finish=FIN_CONCRETE, flags=S, **kw["roof"])
-    region_plate(rows, [plan["neck"]], z["head"], z["neck_top"], yaw, finish=FIN_CONCRETE, flags=S, **kw["neck"])
+    floor_holes = [core, heads[DP.HEAD_STAIR]["poly"], heads[DP.HEAD_SHAFT]["poly"]]
+    for region, holes, field, z0, z1, finish, row_kw in (
+            (plan["lobby"], floor_holes, DP.FOOT, z["floor_bottom"], z["floor_top"], FIN_STONE, kw["floor"]),
+            (plan["hall"], [], DP.ENV, z["ceiling"], z["top_glass"], FIN_OAK, kw["ceiling"]),
+            (plan["band"], [], DP.ENV, z["top_glass"], z["terrace"], FIN_CONCRETE, kw["roof"]),
+            (plan["neck"], [], DP.ENV, z["head"], z["neck_top"], FIN_CONCRETE, kw["neck"])):
+        region_plate(rows, [region] + holes + DP.column_holes(region, site, field), z0, z1, yaw, finish=finish,
+                     flags=S, **row_kw)
 
 
 def core_inlay(rows, lay, kw):
@@ -458,11 +457,11 @@ def fitout(rows, plan, lay, zone, site, tower, meta):
 
 
 # ---------------------------------------------------------------------------------------------------- the lobby
-def build_design_lobby(ctx, rows, tower, ids, site, heads_site):
+def build_design_lobby(ctx, rows, tower, ids, site):
     plan = DP.design_plan(ctx, tower)
     lay = lift_layout(ctx, tower)
     mine = DP.near(site, plan)
-    heads = DP.below_heads(ctx, tower, heads_site)
+    heads = DP.below_heads(ctx, tower, site)
     zone = DP.arrival_zone(heads)
     lobby, meta = _models(rows, tower, ids)
     slabs(rows, plan, lay, mine, heads, dict(floor=meta("floor", M_SHELL), ceiling=meta("ceiling", M_CEILING),
@@ -492,10 +491,10 @@ def build_design_lobby(ctx, rows, tower, ids, site, heads_site):
 
 
 def add_design(ctx, rows, towers, ids):
-    site, heads_site = DP.site_obstacles(ctx), DP.archive_site(ctx)
+    site = DP.site_obstacles(ctx)
     out = {KEY_LIFTS: {}, KEY_OPENINGS: {}, KEY_ARRIVALS: {}, KEY_TERRACES: {}, DP.KEY_BELOW_HEADS: {}}
     for tower in towers:
-        row, opens, arrival, terrace, heads = build_design_lobby(ctx, rows, tower, ids, site, heads_site)
+        row, opens, arrival, terrace, heads = build_design_lobby(ctx, rows, tower, ids, site)
         out[KEY_LIFTS][tower["key"]] = {FLOOR_LOBBY: row}
         out[KEY_OPENINGS][tower["key"]] = opens
         out[KEY_ARRIVALS][tower["key"]] = arrival
