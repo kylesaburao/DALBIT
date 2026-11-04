@@ -12,6 +12,7 @@ Tower data (slots, design extents, GROUND_Z, the floor module) come read-only fr
 context_plan.py; the own tower's core and lift lobby from studio/build/Plan.luau.
 """
 import bisect
+import functools
 import html
 import math
 import random
@@ -24,6 +25,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "gates"))
 from kit_source import kit_text  # noqa: E402
+sys.path.insert(0, str(HERE))
+import district_cull as cull  # noqa: E402
 CP = runpy.run_path(str(HERE / "context_plan.py"), run_name="notmain")
 GROUND_Z = CP["GROUND_Z"]
 FLOOR = CP["OWN_TOWER_FLOOR"]            # the building floor module (Plan Z_MAIN - Z_LOWER)
@@ -307,6 +310,7 @@ FOLLOW_LAG = 1.0          # each car in a platoon starts this long after the one
 MIN_GAP = 6               # check: bumper gap in a lane
 OVERHANG = (0.18, 0.22)   # front and rear overhang past the axles, shares of the length (a bus: 7 and 9)
 MIN_SIDE = 1.5            # check: body to body between cars of different loops (adjacent lanes)
+PAIR_REACH = 50           # check: cars of different loops nearer than this both ways have their bodies measured
 TURN_LEG = dict(right=20, left=24)
 RIGHT_SWING = 3           # right turns bow this far out from the inner corner at their apex x 2
 ALLOWED_CYCLES = (2, 3, 4, 6, 8)   # preferred laps in whole cycles: the schedule repeats every CYCLE x 24
@@ -857,7 +861,12 @@ def walk_legs():
     door = G_HALL_DOOR
     first = min((pts[0] for _, pts in routes if pts[0][2] == "street"), key=lambda p: math.dist(door, p[:2]))
     legs.append((door, (first[0], first[1]), "street"))
-    return legs
+    return leg_index(legs)
+
+
+def leg_index(legs):
+    """Legs (a, b, level) by level, for walk_dist's cull (district_cull.ByLevel)."""
+    return cull.ByLevel(legs, lambda leg: leg[2], lambda leg: cull.seg_box(leg[0], leg[1]))
 
 
 def walk_dist(fp, legs):
@@ -866,8 +875,15 @@ def walk_dist(fp, legs):
     or None where its level has none."""
     lv = fp[-1] if isinstance(fp[-1], str) else "street"
     q = [v for v in fp if not isinstance(v, str)]
-    ds = [seg_dist(q[:2], a, b) - q[2] if len(q) == 3 else seg_rect_dist(a, b, q) for a, b, lev in legs if lev == lv]
-    return min(ds) if ds else None
+    legs = legs if isinstance(legs, cull.ByLevel) else leg_index(legs)
+    if lv not in legs.levels:
+        return None
+    idx = legs.levels[lv]
+
+    def measure(i):
+        a, b, _ = legs[idx[i]]
+        return seg_dist(q[:2], a, b) - q[2] if len(q) == 3 else seg_rect_dist(a, b, q)
+    return min(d for _, d in cull.least(legs.shapes[lv].lower_shape(q), measure))
 
 
 def check_walk_clear(footprints, label, room=WALK_CLEAR):
@@ -894,10 +910,12 @@ def seg_rect_dist(a, b, r):
     return min([seg_dist(c, a, b) for c in corners] + [rect_point_dist(r, *a), rect_point_dist(r, *b)])
 
 
+def _side(p, q, r):
+    return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+
 def segs_cross(a, b, c, d):
-    def side(p, q, r):
-        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
-    s = (side(a, b, c), side(a, b, d), side(c, d, a), side(c, d, b))
+    s = (_side(a, b, c), _side(a, b, d), _side(c, d, a), _side(c, d, b))
     if all(abs(v) < 1e-9 for v in s):         # collinear: they meet where their extents overlap
         return all(min(p[k], q[k]) <= max(u[k], v[k]) + 1e-9 and min(u[k], v[k]) <= max(p[k], q[k]) + 1e-9
                    for k in (0, 1) for p, q, u, v in [(a, b, c, d)])
@@ -937,7 +955,12 @@ def walk_obstacles(bld, g):
         lv = fp[-1] if isinstance(fp[-1], str) else "street"
         q = tuple(v for v in fp if not isinstance(v, str))
         obs.append((q, lv, "column" if len(q) == 3 and q[2] == G["col_r"] else "place solid"))
-    return obs
+    return obstacle_index(obs)
+
+
+def obstacle_index(obs):
+    """Obstacles (geometry, level, label) by level, for the leg searches' cull (district_cull.ByLevel)."""
+    return cull.ByLevel(obs, lambda o: o[1], lambda o: o[0])
 
 
 def obstacle_dist(a, b, geom):
@@ -952,19 +975,20 @@ def obstacle_centre(geom):
 def leg_clearance(a, b, lv, obs, reach=None):
     """(distance, label) from plan leg a-b to the nearest obstacle on its level; None where there is none (within
     `reach` of it, when given)."""
+    obs = obs if isinstance(obs, cull.ByLevel) else obstacle_index(obs)
+    if lv not in obs.levels:
+        return None
+    idx, shapes = obs.levels[lv], obs.shapes[lv]
+    keep = list(range(len(idx)))
+    if reach is not None:            # only the obstacles whose rect (a circle's square) meets the leg's box grown by reach
+        x0, x1 = min(a[0], b[0]) - reach, max(a[0], b[0]) + reach
+        y0, y1 = min(a[1], b[1]) - reach, max(a[1], b[1]) + reach
+        keep = [k for k, far in enumerate(shapes.apart(x0, y0, x1, y1).tolist()) if not far]
+    lower = shapes.lower_seg(a, b)[keep]
     best = None
-    pad = reach if reach is not None else 0
-    x0, x1 = min(a[0], b[0]) - pad, max(a[0], b[0]) + pad
-    y0, y1 = min(a[1], b[1]) - pad, max(a[1], b[1]) + pad
-    for geom, olv, label in obs:
-        if olv != lv:
-            continue
-        r = geom if len(geom) == 4 else (geom[0] - geom[2], geom[1] - geom[2], geom[0] + geom[2], geom[1] + geom[2])
-        if reach is not None and (r[2] < x0 or r[0] > x1 or r[3] < y0 or r[1] > y1):
-            continue
-        d = obstacle_dist(a, b, geom)
+    for k, d in cull.least(lower, lambda i: obstacle_dist(a, b, obs[idx[keep[i]]][0])):
         if best is None or d < best[0]:
-            best = (d, label)
+            best = (d, obs[idx[keep[k]]][2])
     return best
 
 
@@ -976,9 +1000,10 @@ def leg_sides(a, b, lv, obs):
         return None
     c = a[k]
     out = {-1: None, 1: None}
-    for geom, olv, label in obs:
-        if olv != lv:
-            continue
+    obs = obs if isinstance(obs, cull.ByLevel) else obstacle_index(obs)
+    idx = obs.levels.get(lv, [])
+    near = cull.under(obs.shapes[lv].lower_seg(a, b), SIDE_REACH) if idx else []
+    for geom, _, label in (obs[idx[i]] for i in near):
         d = obstacle_dist(a, b, geom)
         if d > SIDE_REACH:
             continue
@@ -1187,6 +1212,7 @@ def walk_free(bld):
     stair). The least is at a leg's end or where the square through a solid's or a floor rect's corner (a circle's
     centre) meets it, so those are the points measured, just either side of each."""
     S = walk_solids(bld)
+    shapes = {lv: cull.Shapes(solids) for lv, (solids, _) in S.items()}
     eps = 1e-6
     out = {}
     for name, pts in ped_routes():
@@ -1196,12 +1222,13 @@ def walk_free(bld):
             if a[2] != b[2] or L == 0:
                 free.append(0.0)
                 continue
-            solids, floor = S[a[2]]
+            lv = a[2]
+            solids, floor = S[lv]
             a, b = a[:2], b[:2]
             u = ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
             sides = ((-u[1], u[0]), (u[1], -u[0]))
-            near = [sh for sh in solids if (seg_dist(sh[:2], a, b) - sh[2] if len(sh) == 3 else seg_rect_dist(a, b, sh))
-                    <= SPAN]
+            near = [sh for sh in (solids[i] for i in cull.under(shapes[lv].lower_seg(a, b), SPAN))
+                    if (seg_dist(sh[:2], a, b) - sh[2] if len(sh) == 3 else seg_rect_dist(a, b, sh)) <= SPAN]
             ts = {0.0, L}
             for sh in near + (floor or []):
                 cs = [sh[:2]] if len(sh) == 3 else [(sh[0], sh[1]), (sh[2], sh[1]), (sh[0], sh[3]), (sh[2], sh[3])]
@@ -1408,14 +1435,17 @@ def places_market():
     inner = grow(SUNKEN, -(G["market"]["wall"] + clear))    # off the walls, and the units' fronts on the sides
     tables = []
     legs = [l for l in walk_legs() if l[2] == "sunken"]
+    leg_boxes = cull.Shapes.segments([l[:2] for l in legs])
+    keep_table = cull.rect_table(keep)
     eps = 1e-9
     y = inner[1] + half
     while y <= inner[3] - half + eps:
         x = inner[0] + half
         while x <= inner[2] - half + eps:
             g = (x - half, y - half, x + half, y + half)
-            if not any(overlaps(g, k) for k in keep) and \
-                    all(seg_rect_dist(a, b, g) >= WALK_ROOM for a, b, _ in legs) and \
+            if not cull.overlap_any(keep_table, g) and \
+                    all(seg_rect_dist(legs[i][0], legs[i][1], g) >= WALK_ROOM
+                        for i in cull.under(leg_boxes.lower(*g), WALK_ROOM)) and \
                     all(abs(x - p[0]) >= pitch - eps or abs(y - p[1]) >= pitch - eps for p in tables):
                 tables.append([x, y])
                 x += pitch
@@ -2235,7 +2265,8 @@ def check_boutique(bld):
         return min([g] + [rect_point_dist(r, a, d) for r in rects])
     na, nd = int((I["aR"] - I["aL"]) / _FIT_STEP), int((I["dB"] - I["d0"]) / _FIT_STEP)
     pt = lambda i, j: (I["aL"] + i * _FIT_STEP, I["d0"] + j * _FIT_STEP)
-    free = {(i, j) for i in range(na + 1) for j in range(nd + 1) if clear(*pt(i, j)) >= h - 1e-9}
+    free = {q for q in cull.grid_at_least(I["aL"], I["d0"], _FIT_STEP, na, nd, (I["aL"], I["d0"], I["aR"], I["dB"]),
+                                          rects, h - 1e-9, lambda i, j: clear(*pt(i, j)))}
     door = ((lo + hi) / 2, I["d0"] + h)
     start = min(free, key=lambda q: math.dist(pt(*q), door))
     seen, stack = {start}, [start]
@@ -4504,6 +4535,7 @@ def check_traffic(verbose=True):
     # off every block, edge strip and median (blocks with curb fillets); the body depends on s only
     blocks = [b["rect"] for b in BLOCKS] + list(edge_strips().values())
     solid = [(r, FILLET) for r in blocks] + [(r, 2) for r in medians()]
+    reach = cull.rect_table([grow(r, 1) for r, _ in solid])     # a corner inside one of these is measured to it
     off = []
     worst_all = 0.0
     for L in LOOPS:
@@ -4511,6 +4543,7 @@ def check_traffic(verbose=True):
             car = dict(delay=0, back=0, len=CAR_TYPES[ty]["len"], wid=CAR_TYPES[ty]["wid"])
             prof = L["prof"]
             worst = math.inf
+            pxs, pys = [], []
             for k in range(0, L["path"]["n"], 3):
                 s0 = k * L["path"]["ds"]
                 ln = car["len"]
@@ -4522,9 +4555,10 @@ def check_traffic(verbose=True):
                 for px, py in poly_obb(ax + math.cos(h) * of, ay + math.sin(h) * of, h, ln, car["wid"]):
                     if abs(px) > 5000:
                         continue
-                    for r, rad in solid:
-                        if contains(grow(r, 1), px, py):
-                            worst = min(worst, rounded_sdf(r, px, py, rad))
+                    pxs.append(px)
+                    pys.append(py)
+            for q, j in cull.inside_pairs(pxs, pys, reach):
+                worst = min(worst, rounded_sdf(solid[j][0], pxs[q], pys[q], solid[j][1]))
             if worst < -APRON:
                 off.append((L["id"], ty, round(-worst, 1)))
             worst_all = min(worst_all, worst)
@@ -4585,9 +4619,11 @@ def check_traffic(verbose=True):
         byloop.setdefault(c["loop"], []).append(c)
     LB = {L["id"]: L for L in LOOPS}
     steps = int(P / dt)
+    poses = []                    # every step's states, in the order the pair search below walks them
     for step in range(steps):
         t = step * dt
         states = []
+        poses.append(states)
         for lid, cs in byloop.items():
             L = LB[lid]
             Lp = L["prof"]["L"]
@@ -4604,17 +4640,18 @@ def check_traffic(verbose=True):
                 gap = (ahead[0] - ahead[1]["len"] - ss[i][0]) % Lp
                 if gap < min_lane:
                     min_lane, where_lane = gap, (lid, round(t, 1))
-        for i in range(len(states)):
-            xi, yi, hi, ci = states[i]
-            for j in range(i + 1, len(states)):
-                xj, yj, hj, cj = states[j]
-                if ci["loop"] == cj["loop"]:
-                    continue
-                if abs(xi - xj) > 50 or abs(yi - yj) > 50:
-                    continue
-                d = poly_dist(poly_obb(xi, yi, hi, ci["len"], ci["wid"]), poly_obb(xj, yj, hj, cj["len"], cj["wid"]))
-                if d < min_side:
-                    min_side, where_side = d, (ci["loop"], cj["loop"], round(t, 1))
+    # body gaps between loops: the pairs of cars of different loops within PAIR_REACH both ways, step by step, each
+    # measured unless its bodies' boxes already stand further apart than the tightest gap so far
+    for step, i, j in cull.near_pairs([[q[0] for q in st] for st in poses], [[q[1] for q in st] for st in poses],
+                                      [q[3]["loop"] for q in poses[0]], PAIR_REACH):
+        xi, yi, hi, ci = poses[step][i]
+        xj, yj, hj, cj = poses[step][j]
+        pi, pj = poly_obb(xi, yi, hi, ci["len"], ci["wid"]), poly_obb(xj, yj, hj, cj["len"], cj["wid"])
+        if cull.box_gap(pi, pj) > min_side + cull.SLACK:
+            continue
+        d = poly_dist(pi, pj)
+        if d < min_side:
+            min_side, where_side = d, (ci["loop"], cj["loop"], round(step * dt, 1))
     print(f"    sampled every {dt} s over {P} s: tightest bumper gap in a lane {min_lane:.1f} at {where_lane}; "
           f"tightest body gap between loops {min_side:.1f} at {where_side}")
     ok &= report(min_lane >= MIN_GAP, f"bumper gap in a lane at least {MIN_GAP}")
@@ -5270,15 +5307,25 @@ def g_depth(x, y):
                     if (x - ox) * sx >= 0 and (y - oy) * sy >= 0:
                         d = min(d, FILLET_CORE - math.hypot(x - ox, y - oy))
         best = max(best, d)
-    for rs in g_edge_rows().values():
+    for rs, u, curbed in g_edge_slabs():
         for r in rs:
             if contains(r, x, y):
                 best = max(best, min(x - r[0], r[2] - x, y - r[1], r[3] - y))
-        u = (min(r[0] for r in rs), min(r[1] for r in rs), max(r[2] for r in rs), max(r[3] for r in rs))
-        if any(g_curbed_corner(u, cx, cy) for cx in (u[0], u[2]) for cy in (u[1], u[3])):
+        if curbed:
             best = max(best, g_curbed_depth(u, x, y))     # the east side's fillet at the boulevard (its strip and
                                                           # row side by side, one slab)
     return best
+
+
+@functools.lru_cache(maxsize=None)
+def g_edge_slabs():
+    """Each side's edge strip and row (g_edge_rows) for g_depth: (rects, their union's bounds u, whether a corner of u
+    is a built fillet), worked out once."""
+    out = []
+    for rs in g_edge_rows().values():
+        u = (min(r[0] for r in rs), min(r[1] for r in rs), max(r[2] for r in rs), max(r[3] for r in rs))
+        out.append((rs, u, any(g_curbed_corner(u, cx, cy) for cx in (u[0], u[2]) for cy in (u[1], u[3]))))
+    return tuple(out)
 
 
 def g_curbed_corner(r, cx, cy):
@@ -5808,17 +5855,27 @@ def g_inward(a, b):
     return (-d[1] / L, d[0] / L)
 
 
-def g_column_free(x, y, esc, bld):
+def g_column_blocks(esc, bld):
+    """What a deck column stands clear of (g_column_free): the roadways, crosswalks, stairs, escalators, street lots,
+    towers, the pit, the pool, the shelter and the pavilions as a rect table (`all`), the same without the roadways
+    (`median`: a column on a median stands in its roadway), and the medians shrunk by the curb and the column's room."""
     r = G["col_r"] + G["col_clear"]
-    box = (x - r, y - r, x + r, y + r)
-    bad = list(roadways().values())
+    roads = list(roadways().values())
+    bad = list(roads)
     bad += [c for nd in NODES.values() for _, c, _ in crosswalks(nd)]
     bad += [st[1] for st in STAIRS] + [e[0] for e in esc.values()] + [b["rect"] for b in bld if b["level"] == "street"]
     bad += list(tower_rects().values()) + [PIT, POOL, SHELTER] + g_pavilions()
-    on_median = any(contains(grow(m, -G["curb_w"] - r), x, y) for m in medians())
-    if on_median:
-        bad = [q for q in bad if q not in roadways().values()]
-    if any(overlaps(box, q) for q in bad):
+    return dict(all=cull.rect_table(bad), median=cull.rect_table([q for q in bad if q not in roads]),
+                medians=[grow(m, -G["curb_w"] - r) for m in medians()])
+
+
+def g_column_free(x, y, blocks):
+    """A deck column at (x, y) stands clear of every block (g_column_blocks), and on a median or on a slab its
+    room inside the curb face."""
+    r = G["col_r"] + G["col_clear"]
+    box = (x - r, y - r, x + r, y + r)
+    on_median = any(contains(m, x, y) for m in blocks["medians"])
+    if cull.overlap_any(blocks["median"] if on_median else blocks["all"], box):
         return False
     return on_median or g_depth(x, y) >= r
 
@@ -5829,6 +5886,7 @@ def g_columns(esc, bld):
     stand in a road, a crosswalk, a stair, a lot or a tower; columns of overlapping rects closer than
     a column's width merge."""
     out = []
+    blocks = g_column_blocks(esc, bld)
     for name, r in [(n, deck_struct(q)) for n, q, _ in DECK]:
         along_x = (r[2] - r[0]) >= (r[3] - r[1])
         a0, a1 = (r[0], r[2]) if along_x else (r[1], r[3])
@@ -5843,7 +5901,7 @@ def g_columns(esc, bld):
             shifts = [0] + [s * d for d in range(1, int(G["col_pitch"] / 2) + 1) for s in (1, -1)]
             lines = [[(aa, b) if along_x else (b, aa) for b in rows] for aa in (a + sh for sh in shifts)
                      if a0 + G["col_in"] <= aa <= a1 - G["col_in"]]
-            free = [[p for p in pts if g_column_free(p[0], p[1], esc, bld)] for pts in lines]
+            free = [[p for p in pts if g_column_free(p[0], p[1], blocks)] for pts in lines]
             best = next((f for f in free if len(f) == len(rows)), None) or next((f for f in free if f), [])
             for x, y in best:
                 if not any(math.dist((x, y), c[:2]) < 2 * G["col_r"] + G["beam_w"] for c in out):
