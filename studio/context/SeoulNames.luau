@@ -1,10 +1,10 @@
 --!strict
--- The names of the Seoul 2100 development (brief 42): its Workspace root, the five section models and their
+-- The names of the Seoul 2100 development (brief 42): its Workspace root, the six section models and their
 -- constructor modules, the keys of the generated SeoulPlan, the attributes every built object carries, the tags, the
 -- backup's suffix and the part rows' names (Rows: keys, columns, shapes, flags, streams, finish prefixes, kinds). Names
 -- only, no logic; every Seoul module reads its names here instead of writing a literal.
 -- The core block is s1's. Each section's own names go in that section's block below (its owner adds them there), so
--- the five builders never edit the same lines.
+-- the section owners never edit the same lines.
 -- ModuleScript at ServerStorage.DalbitContext.SeoulNames. Mirror of studio/context/SeoulNames.luau in the project
 -- folder.
 
@@ -13,13 +13,14 @@
 -- the Workspace root model the development builds as (Workspace.DalbitSeoul)
 local ROOT = "DalbitSeoul"
 
--- the five section models under the root, by section key
+-- the six section models under the root, by section key
 local Models = table.freeze({
 	Site = "Site",
 	Stadium = "Stadium",
 	Production = "Production",
 	Towers = "Towers",
 	Below = "Below",
+	Roof = "Roof",
 })
 
 -- each section's constructor module, a sibling of SeoulBuild in ServerStorage.DalbitContext
@@ -29,9 +30,10 @@ local Modules = table.freeze({
 	Production = "SeoulProduction",
 	Towers = "SeoulTowers",
 	Below = "SeoulBelow",
+	Roof = "SeoulRoof",
 })
 
--- the generated SeoulPlan's top-level keys (seoul_plan.py's PLAN_KEYS) and Root's fields
+-- the generated SeoulPlan's top-level keys (seoul_plan.py's ROOT_KEY and SECTIONS' keys)
 local Plan = table.freeze({
 	Root = "Root",
 	Site = "Site",
@@ -39,6 +41,7 @@ local Plan = table.freeze({
 	Production = "Production",
 	Towers = "Towers",
 	Below = "Below",
+	Roof = "Roof",
 })
 
 -- the attributes every built object carries (answer 39 item 7): its archive object id, the archive's group, the
@@ -271,6 +274,10 @@ local Production = table.freeze({
 		RunModel = "Model",
 		RunId = "Run",
 	}),
+	-- the stadium's music zone (SeoulProductionSound): the model holding its emitters' carriers and its player
+	Sound = table.freeze({
+		Model = "Sound",
+	}),
 })
 
 -- ------------------------------------------------------------------ Towers (s4's seoul_towers; s4 adds its names here)
@@ -278,6 +285,10 @@ local Towers = table.freeze({})
 
 -- ------------------------------------------------------------------ Below (s5's seoul_below; s5 adds its names here)
 local Below = table.freeze({})
+
+-- ------------------------------------------------------------------ Roof (b1's seoul_roof; b1 adds its names here)
+-- The stadium roof's names (the section's model is Models.Roof).
+local Roof = table.freeze({})
 
 return table.freeze({
 	Root = ROOT,
@@ -294,4 +305,5 @@ return table.freeze({
 	Production = Production,
 	Towers = Towers,
 	Below = Below,
+	Roof = Roof,
 })

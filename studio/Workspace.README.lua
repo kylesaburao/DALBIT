@@ -5476,11 +5476,12 @@ G hall          The concourse in HWA's language: walnut panelling with
                 moon on the lift core's south face. G's lift lobby has
                 Circulation.lobby's fittings (Block_DALBIT.CoreG
                 .LobbyFittings) and the floor plate 거리 STREET.
-Signals         Every corner signalled: a 60 s cycle, phases A and B for
-                cars and a scramble P for walkers (walk 12, the green
-                walker flashing 6, all-red); lamps tagged and lit on the
-                clients in Context.Finish's SignalRed, SignalAmber and
-                SignalGreen; dark Water lenses as built.
+Signals         Every corner signalled but Hanmadang-gil's two bends (no
+                stop lines, crossings or signals there): a 60 s cycle,
+                phases A and B for cars and a scramble P for walkers (walk
+                12, the green walker flashing 6, all-red); lamps tagged and
+                lit on the clients in Context.Finish's SignalRed,
+                SignalAmber and SignalGreen; dark Water lenses as built.
 Traffic         40 original 2100 EVs of six types (sedans, two-seaters,
                 pods, robotaxis, vans and a 30-stud maeul bus) in five
                 muted bodies (TaxiBody, CarGraphite, CarSilver,
@@ -5543,8 +5544,8 @@ Street life     (brief 34; ServerScriptService.DalbitStreets: StreetLifeConfig,
                 (id 0) leaves the plain walk or stand, the props still
                 shown.
 Furniture       StreetKit (studio/context/StreetKit.luau) builds every
-                street piece; the plan places them: 361 slim bronze street
-                lamps with a flush hidden-light head and 21 seokdeung
+                street piece; the plan places them: 428 slim bronze street
+                lamps with a flush hidden-light head and 29 seokdeung
                 lanterns on stone pedestals (Hall.seokdeung) on the plaza,
                 the G forecourt and the boulevard, one light each
                 (StreetLamp, on from blue hour: Kit dayNight); slatted
@@ -6671,13 +6672,15 @@ Where          The root is the DJ platform's centre at plan (1700, -200) on
 Axis           Arrival runs straight east along the boulevard to the grand
                entrance (the 4th) at (1455, -200): a double-height glazed
                portal in the finned drum, the fins arching over it. 바람 GUST
-               (B, the twisting tower) at (1458, -619) and 하늘문 SKY GATE
-               (C, the open crown) at (1458, 219) frame it; 바늘 NEEDLE (A,
-               the faceted spire) at (2183, -200) stands behind the stadium
-               on the axis. The development spans plan x 1335 to 2273 and y
-               -742 to 342.
+               (B, the twisting tower) on the north at (1512, 142) and 하늘문
+               SKY GATE (C, the open crown) on the south at (1500, -563)
+               frame it (answers 109 and 112); 바늘 NEEDLE (A, the faceted
+               spire) at (2105, -200) stands behind the stadium on the axis.
+               Each tower's spot is its footprint's area centroid
+               (SeoulPlan.Root.landmarks). The archive's objects span plan x
+               1335 to 2273 and y -742 to 342 (Root.bounds).
 Root           Workspace.DalbitSeoul (SeoulNames.Root), a Model carrying
-               BuildVersion (SeoulPlan.Root.version), with five section
+               BuildVersion (SeoulPlan.Root.version), with six section
                models in this order, each built by its module in
                ServerStorage.DalbitContext (SeoulNames.Models, .Modules):
                  Site        SeoulSite        plaza, grounds, exits' paving,
@@ -6687,6 +6690,7 @@ Root           Workspace.DalbitSeoul (SeoulNames.Root), a Model carrying
                  Towers      SeoulTowers      NEEDLE, GUST, SKY GATE, lobbies,
                                               sky floors
                  Below       SeoulBelow       the technical levels, tunnels
+                 Roof        SeoulRoof        the stadium roof
 Streaming      The towers are Persistent, as the city's. Everything else is
                Atomic chunks streamed near the player, each a model of at
                most Root.chunk (1,000) parts, named <prefix>_<n>.
@@ -6698,12 +6702,15 @@ Attributes     Every built object carries SourceObjectId (its archive id),
                1-based index in that domain). The names are SeoulNames.Attr.
 Plan           studio/context/seoul_plan.py is the source of truth. It reads
                the archive (data only) and runs the sections seoul_site,
-               seoul_stadium, seoul_production, seoul_towers, seoul_below in
-               that order (a later one reads the earlier tables through ctx),
+               seoul_stadium, seoul_production, seoul_towers, seoul_below,
+               seoul_roof in that order (a later one reads the earlier tables
+               through ctx; an absent script leaves its table empty),
                prints its checks (1 the archive's counts, 2 the transform and
-               landmarks, 3 the clearances: 199 to the Bamboo Prism, 433 to the
-               Jade Pagoda, 143 to the plate's east edge, 337 to the east taxi
-               route, 4 its spline; each section's own checks; the fall limit
+               landmarks, 3 the clearances: 125.4 to the Bamboo Prism and
+               360.6 to the Jade Pagoda (each at least 30), 152.2 to the
+               plate's east edge and 252.6 to the district's (each more than
+               0), 297.3 to the east taxi route's waypoints (at least 60), 4
+               its spline; each section's own checks; the fall limit
                against FALL_Z, GATED until a section reports Lowest) and
                writes SeoulPlan.luau (Root and one table per section, split
                per section) and DalbitShared/SeoulShowPlan.luau (Root's x, y,
@@ -6742,25 +6749,359 @@ District       district_plan.py takes the Site's district-facing values
                              plaza 45 studs short of the drum's face.
                  Hanmadang-gil 한마당길, the stadium's service road, one
                              lane each way with Saebyeok-gil's sidewalks,
-                             from a signalled T at x 1253 (east of the Bamboo
-                             Prism, west of GUST's foundation): south to y
-                             -791, east to x 2050, north to a dead end at
-                             the loading yard (2000, -420, 2100, -330) and
-                             the truck ramp; two unsignalled bends.
+                             from a signalled T (BVxHG) at x 1219, east of
+                             the Bamboo Prism and west of SKY GATE's
+                             footprint: south till its walk clears the south
+                             tower by the setback (further where the yard
+                             needs room; 33.1's South leg), east to the
+                             truck ramp's axis, north on it to a dead end at
+                             the ramp's head, the loading yard beside it on
+                             the east; two unsignalled bends. The east leg's
+                             line, the last leg and the yard follow s5's
+                             TruckRamp (33.1's Ramp and Yard).
+                             Each site walk's furniture band and joints run
+                             to its ends, cut back only at a built fillet.
                  Edge row    the east edge row is cut only on the boulevard's
                              line (2 lots dropped, 1 trimmed).
-                 Plates      the ground plate is cut under the stadium
-                             (1450, -450, 1950, 50) and at each section's
-                             PlateOpenings (the tunnels, the ramp).
+                 Plates      the ground plate's 9 tiles are cut under the
+                             stadium (1450, -450, 1950, 50), under each
+                             tower's footprint's bounding rect, at the pit
+                             and the moon pool, and at each section's
+                             PlateOpenings (the tunnels, the ramp); check 6
+                             of district_plan.py counts the plates left.
                The Site's walks are sidewalk-only blocks along both streets.
                Check I of district_plan.py keeps every lot, sidewalk, edge
-               row and site walk off all roadways and every roadway and walk
-               the setback off each tower's slot.
+               row and site walk off all roadways, every roadway and site walk
+               the setback off each tower's slot and each Seoul footprint, and
+               every roadway and site walk off the plate's cuts and openings.
 Files          Generators: seoul_plan.py, seoul_rows.py, seoul_site.py (and
                the section scripts); constructors and names: SeoulBuild,
                SeoulParts, SeoulNames, SeoulRows, SeoulRowsRead, SeoulShow;
                suites in studio/context/tests/ (seoul_core, seoul_plan_check,
                seoul_rows_test, seoul_show).
+
+33.1 SITE (s1)
+--------------
+The development at street level outside the drum: the ring plaza, the entry
+plaza, the twelve exits' paving, the grounds with their lawn, groves, paths
+and walks, the loading yard and the service entrance heads; and the
+district-facing values district_plan.py lays Dalbit-daero's extension and
+Hanmadang-gil from. The design's contract is seoul_landscape.py's docstring.
+Files          studio/context/seoul_site.py (the district-facing block, the
+               landscape adapter landscape_district, the Site's checks) and
+               seoul_landscape.py (the design, its API and a stand-in run)
+               with seoul_landscape_base (the values D, Site, the Out
+               writer, paths and pads), _entry (the entry plaza), _geom
+               (plan geometry) and _checks (.py). Generated: SeoulPlanSite.
+               Names: SeoulNames.Site. Constructor: SeoulSite.luau. The
+               district's side: district_plan.py (SITE_PROFILE,
+               service_streets, site_walks, corridor_cut, site_plate_cuts,
+               check I), which reads the block through
+               seoul_plan.district_interface.
+Tree           Workspace.DalbitSeoul.Site: Atomic chunk models of at most
+               Root.chunk parts, named by family and number (PlazaSlabs1,
+               Entry1, Lawn1; the families PlazaSlabs, PlazaBands, PlazaBed,
+               PlazaFoot, PlazaKerb, Entry, Exits, Walks, Kerbs, Paths,
+               Yard, Service, Lawn), and the street pieces' chunks
+               (SeoulNames.Site.PiecesModel).
+Derivation     Every value comes from the root (ctx.root), the archive (the
+               drum's outer radius, the exits, the portal columns and
+               footings), the towers' footprints and context_plan.py's tower
+               slots. ctx.footprints() gives seoul_towers' footprints when
+               its section defines them, else the archive's outlines
+               (ctx.footprint_source()); a footprint may be concave and is
+               split into convex pieces for cuts. Each tower is found by its
+               position (seoul_plan.side_tower, answer 109), never named for
+               its side: the east tower has the furthest-east footprint
+               centre; of the other two, the south tower's centre lies south
+               of the root's y and the north tower's north of it.
+Profile        district_plan.py's SITE_PROFILE: setback 30 (SETBACK, a
+               tower's least distance from any curb), half width 11 and
+               sidewalks 8 (Saebyeok-gil's, ST["EE"]): a 22-stud road, one
+               lane each way.
+Boulevard      Dalbit-daero's centre line is the root's y. Its paving ends
+               ENTRY_PLAZA_DEPTH (45) short of the drum's west face (the
+               root's x less the drum's outer radius), where the entry plaza
+               starts, in a dead end with a sidewalk across it; a check holds
+               that end about 440 east of Saebyeok-gil's centre line (answer
+               39 item 5). Saebyeok-gil meets it at a 3-way (BVxEE).
+Hanmadang-gil  한마당길 (answers 62 and 65), the stadium's service road,
+               centre line points from the boulevard (legs HG, HE, HY):
+                 T          a signalled T (BVxHG). The south leg's x is
+                            midway between the Bamboo Prism's slot
+                            (ESE-mid) plus the setback and the half width
+                            and the south tower's footprint's west edge less
+                            the same, rounded to a whole stud
+                 South leg  to the south tower's footprint's south edge less
+                            the setback, the half width and the sidewalk,
+                            rounded down, so the north sidewalk's back
+                            stands the setback off it; further south where
+                            the yard needs it (the ramp's head less the
+                            yard's depth, the half width and the sidewalk,
+                            rounded down)
+                 East leg   east to the truck ramp's axis
+                 Last leg   north on the ramp's axis to its head, a dead end
+                            with no kerb across it: the roadway runs on into
+                            s5's ramp, so a truck drives straight down
+               The two bends are unsignalled (both streets the service
+               road's). The site's walks are sidewalk-only blocks
+               (SITE_BLOCKS: no lots, no buildings) along both streets, the
+               curb turning on a fillet pad at each corner.
+Ramp           The plate opening named TruckRamp among the sections'
+               (ctx.plate_openings()): its axis the opening's middle x, its
+               head the opening's south edge. seoul_below.py isn't on this
+               branch, so the last leg runs on S5_RAMP_FALLBACK (s5's
+               figures). A check holds the ramp the setback off the east
+               tower's footprint; short of it, a WARN on the fallback, a
+               FAIL on s5's own TruckRamp (answer 78: s5 moves it).
+Yard           The loading yard (answer 47), YARD_SIZE 100 by 90 on the
+               road's east side: its west edge at the east sidewalk's back,
+               its north edge on the ramp's head. The east sidewalk stops at
+               its south edge, so its whole frontage is a driveway. Where it
+               comes within the setback of the east tower's footprint it
+               moves south a stud at a time (its south edge staying north of
+               the east leg's sidewalk), then east up to its own width; where
+               nothing fits it stays, a WARN line prints and a check fails.
+               Concrete pour panels on a Charcoal bed, Ceramic edge lines,
+               three truck bays along its north edge with bollards either
+               side, lamps at its corners and the guard booth (경비실
+               SECURITY) in its south-west corner by the road.
+Plaza          The ring plaza to r 340 (D.plaza_r): Stone slabs in polar
+               courses on the house's 8 grid, a Paving band every second
+               line, a BlackStone kerb at its edge, a dark foot course with a
+               brass line round the drum, collars round the portal columns.
+               Each exit's route is paved in a dark band with brass edges to
+               the plaza's edge, or up to a tower's face where it lands on
+               one (the lobby's entrance). Trees in grates ring it at r 325,
+               lamps, benches and bins between them. Over the plaza a
+               BlackStone kerb along each tower's faces covers every course
+               cut against its footprint.
+Entry          The entry plaza on the axis from the boulevard's end to the
+               drum, as wide as the boulevard and its sidewalks: tiles on the
+               8 grid with Paving bands, borders, the brass axis line, the
+               한마당 CONVERGENCE inlay in brass, bollards across the
+               boulevard's end and the wayfinding totem.
+Grounds        From the district's east edge to the plate's (that plus
+               G.reach), and from the south leg's outer walk edge to its
+               mirror about the axis (further north as the promenade moves):
+               a 12-stud walk round each tower's free faces outside the
+               plaza (cut where a gallery enters), primary paths 12 wide and
+               others 8, junctions under dark pads. The paths join the plaza
+               to the boulevard's walks, the service road's walk, each
+               tower's walk and the yard; a primary path north or south from
+               the plaza steps aside of a tower in its way (axis_x). The
+               north promenade lies on the service road's walk mirrored
+               about the axis, or further north to keep the setback off the
+               north tower (Site.north_walk), and runs from over the north
+               tower to over the east one. Lawn strips 8 deep fill the rest,
+               a step under the paving, with seeded groves, and lamps every
+               40 along the paths and walks.
+Service heads  A BlackStone pavilion over each of s5's stairs the site heads
+               (the north-east service stair and the yard's): walls where no
+               other owner closes it, a bronze door any player opens (sound
+               Flush), the lit sign 서비스 출입구 SERVICE ENTRANCE and a
+               ceiling light. A head whose opening lies inside a tower's
+               footprint isn't built (a WARN line). Kerbs frame the ramp's
+               trench (with a guard rail), s5's openings and the heads; a
+               paved landing stands before each door s5's heads open onto
+               the site.
+Levels         Every paved top at z 0, as the district's sidewalks, on a bed
+               down to the plate's top; overlays stand whole
+               Kit.Detail.COPLANAR_SET steps over it. Inside the plate's cuts
+               the site closes the street from below, never under the
+               plate's underside.
+Plate cuts     PlateCuts: the drum's bounding square about the root and,
+               when the footprints are seoul_towers', each tower's
+               footprint's bounding rect (the towers build their own floors
+               at grade). The site paves and closes all of them but the
+               drum's disc and the footprints. district_plan.py cuts the
+               ground plate at these and every section's PlateOpenings
+               (site_plate_cuts).
+District       The east edge row's lots on the boulevard's line
+               (BV_CORRIDOR) are cut back to its north sidewalk's back or
+               dropped (corridor_cut, answer 17). Check I of
+               district_plan.py keeps every lot, sidewalk, edge row and site
+               walk off all roadways, every roadway and site walk the
+               setback off each tower's slot and each Seoul footprint, and
+               every roadway and site walk off the plate's cuts and openings.
+Checks         seoul_site.checks: the road (each leg's sidewalks' backs at
+               least the setback off the development, the west curb the
+               setback off the Bamboo Prism's slot, the T's room between the
+               slot and the south tower, each less the setback, the half
+               width and the sidewalk, not negative); the ramp (the
+               carriageway inside it, its setback, the last leg on its axis
+               to its head once s5's ramp is present); the yard (outside the
+               drum, nothing inside it, off the rig's footings, the setback
+               off the east tower, on the plate, beside the ramp); the
+               district (the paving meets the entry plaza, the centre line,
+               the extension, the cuts leave every roadway and walk on the
+               plate). Then seoul_landscape_checks: no part over another
+               owner's outline, the bounds, the north promenade's setback,
+               every exit and entry paved, path widths, no holes, the cuts
+               closed from below, a walk flood over paving from the entry
+               plaza to every exit, tower walk, the yard and every door, the
+               kerbs, the chunks and the part count against the site's aim
+               (12,000 to 25,000; the budget's top 35,000).
+Build          SeoulSite.build(sectionModel, plan, kit), SeoulBuild's Site
+               constructor: SeoulRows.build over plan.Site's part rows, then
+               each Pieces row (SeoulNames.Site.PieceColumns: kind, x, y, z,
+               yaw, seed) through its StreetKit constructor (tree, grate,
+               lamp, bench, bollard, bin, planter) at Root.z + z into a
+               scratch model, moved whole into the Pieces chunks
+               (SeoulParts.chunker). Every Pieces row is checked first: a
+               bad one errors naming SeoulSite before any piece is built.
+Tests          studio/context/tests/seoul_site_test.py (the ramp's setback
+               WARN and FAIL, concave footprints, the footprint protocol,
+               the walks' reflex corners) and seoul_site.luau (SeoulSite.
+               build on seoul_mock with the real Kit, SeoulRows and
+               StreetKit; its bundle command is in its header).
+               python3 studio/context/seoul_landscape.py runs the design and
+               its checks on stand-in district values.
+Values         Finishes Kit.Palette keys only (Stone, Paving, Concrete,
+               BlackStone, Brass, Lawn, Charcoal, Ceramic, Glass, Fin, Glow,
+               Hood); levels, joints and the grid from DistrictPlan (G,
+               DETAIL_PLACES); the street pieces StreetKit's; the design's
+               dimensions seoul_landscape_base's D, the district-facing
+               ones seoul_site.py's (ENTRY_PLAZA_DEPTH, YARD_SIZE).
+
+33.2 STADIUM
+------------
+Workspace.DalbitSeoul.Stadium, round the DJ platform at the root. Archive
+metres (plan studs = m / 0.3) and degrees (CCW from archive east) here.
+Built          8,964 parts (5,661 structural and locked), 61 models, 25
+               SurfaceLights, 31 signs, in the generated plan (the joints are
+               not yet built in a place). The lit lines are Glow strips; real
+               lights only in the concourse's coves and the lobby.
+Floor          Floor01..06 (60-degree sectors): the slab, top 0 and underside
+               -0.5, from the stage pit's edge (r 8.25) to the drum (r 75.0).
+               The audience floor (answer 58) is BlackStone to r 66.6 in
+               concentric rings with radial joints and a pale Stone band
+               every 7.0; then a Grate channel, the concourse's Stone with a
+               Brass line every 15 degrees, the arrival runner (BlackStone in
+               Brass). Each stair well head: a brass nosing, a glass guard on
+               all but its step-off side, a 계단 STAIRS sign. Inside a joint
+               the concourse stops at the seam, the glazing's outer face
+               (r 74.81), where the tower's lobby floor runs on at 0.
+Drum           Drum01..06 (answers 15, 57): the glazing line at r 74.6, a bay
+               every 3 degrees, 0 to 8.0; 480 pale Stainless fins (four a
+               bay, r 74.81 to 75.6) from the lit foot band (a Glow strip
+               behind a stone lip, washing the fins) to the cornice at 20.1
+               (67 studs), a Stainless ring with a Glow line, full round. The
+               arch (answers 55, 99), a lit band, springs at 6.2 where the
+               foot rings of the towers at GalleryC and GalleryB meet the
+               drum (GUST's at 236.5 degrees; SKY GATE's ring ends inside its
+               joint, so that spring sits on the joint's edge at 312.8) and
+               crowns at 13.5 over the arrival, level there. Six end screens (answer 106): glass and mullions
+               in the glazing line behind the fins over each terrace end's
+               bays, from the terrace floor (12.0, 40 studs) to 20.1.
+Concourse      Concourse01..06 (answer 18): the roof, 8.0 clear to its top at
+               9.0, from the inner fascia (r 67.0) to the glazing: a Charcoal
+               soffit with a recessed Glow cove and a Kit.Light.Soffit every
+               fifth bay (24); the fascia clear of trim from 8.0 to 9.0 (s3's
+               washes); the 8 surviving perimeter columns in board-formed
+               Concrete. InnerWall01..06 (answer 56): the glazed inner wall
+               just outside r 67.0, slab to soffit, cut on every entrance's
+               path and round every stair well head, each cut framed by Fin
+               posts. Answer 80: at each concourse well (60, 180, 300) it
+               opens over the well head's arc plus a 12-stud lane at each
+               end (from the head's guard to the wall), so the head stands
+               across the wall's line with open floor on both sides; the
+               arrival's cut is its path widened to its well's head plus a
+               12-stud lane each side.
+Joints         GalleryA (90), GalleryB (330), GalleryC (210) (answers 88 to
+               91; the keys stay the galleries'): where each tower stands
+               against the drum. Which tower stands at which follows the
+               towers' data, each at the bearing nearest its centre (answer
+               109: NEEDLE at 90, SKY GATE at 330, GUST at 210). One opening
+               from the exit before its bearing to the exit after it, 17.15
+               degrees either side (147 studs at the seam), open to 8.0. No
+               glazing, no doors: a post at each end where that exit's frame
+               stood, a head bar and a brass threshold on the seam. Inside it
+               the glazing and the foot band go; over it the fins start at
+               the tower's ring top (12.0, 40 studs), over s4's double-height
+               lobby, and rise to the cornice (answer 89's wrap). The
+               archive's bronze portal jambs stand free in the shared lobby.
+               The two exits inside keep their records and their 출구 EXIT n
+               signs, hung under the head bar on their axes, signed both ways.
+Entrances      Arrival (270, answer 14), 14.7 (49 studs) clear, glazed
+               sliding pairs parked open: the double-height portal under the
+               arch with a canopy signed 한마당 CONVERGENCE toward the
+               boulevard and the lit lobby (a Kit.Light.LobbyCeiling, totems
+               무대 STAGE and 출구 EXITS).
+Lobby          The arrival lobby's ceiling (d2's settlement), 93 parts in
+               Arrival: the G hall's walnut slats (Palette Walnut, the
+               LiftHallWalnut swatch; Kit.LiftHall's ceiling section, 0.3 by
+               0.6 studs, 61 across the portal's 14.7 at its rule's 0.80-stud
+               pitch) running in along the passage under a dark backing
+               (Palette Hood, the LiftHallBacking swatch; BACK_T 0.05 studs),
+               Kit.Detail.COPLANAR_SET under the soffit, from the inner
+               wall's outer face (r 67.17) to the glazing's inner faces;
+               open over the cove (r 70.11 to 70.91), clear round the lit
+               panel's hangers by Kit.LiftHall.REVEAL. Decor, no shadows;
+               the panel and its light hang under it, the slats' underside
+               at 7.80.
+Exits          Exit01..12 (answer 64) at 15 + 30(n - 1) degrees: one clear
+               5 m (16.67-stud) opening each, no middle column, glazed sliding
+               pairs parked open (always walkable), the door head 3.6, a dark
+               panel signed 출구 EXIT n on both faces; attribute RouteId.
+               Exit03, 04, 07, 08, 11 and 12 open into the joints (above).
+DJ platform    Stage (r 12.0): a faceted BlackStone base, the PolishedBlack
+               deck (2.2 to 2.5) and the parapet with a Brass cap line. Two
+               deck openings inside r 7.0 (s5's lift head and spiral stair),
+               trimmed in brass; a glass guard round the stair's on every side
+               but the step-off. Reveal01..10: the lighting reveal, a recessed
+               Glow strip in the parapet's face, six facets a station.
+               Counter01..10, 36 degrees apart from 90: Fin bronze edged in
+               Brass, a Glow task strip (parts TaskLightNN), a console with
+               LED white screens. Both carry Station; counters FacingYaw.
+Sources        studio/context/seoul_stadium.py (the facade) over
+               seoul_stadium_floor, _drum (+ _drum_checks), _entrances
+               (+ _entrances_checks), _lobby and _stage, with _dims (shared
+               values), _joints (the joints' geometry and checks), _geom,
+               _parts and _checks (which reads Kit's values: kit_number,
+               kit_detail); generated into SeoulPlan.Stadium
+               (SeoulPlanStadium and its pages, never hand-edited); built by
+               SeoulStadium.luau through
+               SeoulRows.build; names in SeoulNames.Stadium.
+Interfaces     Stadium.interfaces (plan studs): washR, washZ0, washZ1 (s3's
+               washes), drumTop, finR, glazingR, slabBottom, deckTop,
+               deckBottom, deckOpeningR. Stadium.entrances: GalleryA, B, C
+               (kind joint), Arrival (grand), Exit01..12 (exit).
+               Stadium.omitted: column .017 and fascia .059 to .062 (the
+               arrival portal), the 12 exit-axis columns, fascia .021, .022,
+               .047, .048, .073 and .074 (the joints). Openings cut from
+               peers: s3's seoul_production.riser_boxes (required: without it
+               the section stops with an error), and s5's
+               seoul_below.stadium_heads (required: the wells, the arrival
+               well, the deck's openings and their step-offs; without it no
+               stadium module builds and the checks give one FAIL naming
+               seoul_below.stadium_heads). The towers' side of each joint
+               (face, terrace ends, arch springs) is s4's
+               seoul_towers.joint, used when present, else s4's values
+               (GUST and SKY GATE mirrored by answer 109) in
+               seoul_stadium.py printing PROVISIONAL lines.
+Checks         seoul_plan.py prints: every s2 archive id built or omitted, the
+               part budgets, no coplanar overlap, no interpenetration, the
+               lanes round the well heads, the deck's openings inside r 7.0;
+               the inner wall's nearest part at least 12 studs off each
+               concourse well's head; per joint its half-angle against s4's,
+               its arc clear from the concourse to the seam up to the house
+               door height but for the jambs, a 12-stud lane on its bearing
+               and on each of its exits' axes into the lobby, and no part but
+               the jambs below the ring's top in the tower's ring outline
+               (base and foot ring) or its crescent (s4's lobby between the
+               seam and its face); a walkability line per stair or lift head
+               (the concourse wells, the arrival well, the deck's lift and
+               spiral stair; one head where the two touch) with its least
+               clearance: nothing standing from the floor to the door height
+               (10 studs) within 12 studs of a well head's guard (6, the
+               aisle, on the deck), the step-off side clear 12 studs out, and
+               the ring round it clear of every part and other opening, each
+               line naming the other sections whose parts it counted; the
+               lobby ceiling's slat section and pitch (Kit.LiftHall's), its
+               light unobstructed and its headroom.
+               Tests: studio/context/tests/seoul_stadium*_test.py and
+               tests/seoul_stadium.luau (a mock build).
 
 33.3 PRODUCTION (s3)
 --------------------
@@ -6768,17 +7109,22 @@ The eight production compounds with their 25 m pylons, the overhead rig and
 every show fixture as data, one for one from the archive. The contract is
 docs/detail-notes/seoul/production.md.
 Files          studio/context/seoul_production.py (section, checks, client,
-               riser_boxes for s2's slab, sector_of) with
+               riser_boxes for s2's slab, rig_envelopes for s4,
+               spine_lines for the roof, sector_of) with
                seoul_production_checks, _client, _rows (the write order),
-               _compounds (ladder_rows, shared with s5's riser well), _rig,
-               _fixtures and _strips (.py). Generated: SeoulPlanProduction
+               _compounds (ladder_rows, shared with s5's riser well),
+               _rigtable (the Rig table), _rig, _spines, _fixtures and
+               _strips (.py). Generated: SeoulPlanProduction
                (pages SeoulPlanProduction1 and 2) and DalbitShared/
-               SeoulShowPlan. Constructor: SeoulProduction.luau. Tests in
+               SeoulShowPlan. Constructors: SeoulProduction.luau and its
+               music zone SeoulProductionSound.luau. Tests in
                studio/context/tests/: seoul_production_plan.py,
-               seoul_production_<compounds, fixtures, rig, strips>_test.py,
-               seoul_production.luau, seoul_production_real.luau; and
+               seoul_production_<compounds, fixtures, rig, spines,
+               strips>_test.py,
+               seoul_production.luau, seoul_production_real.luau,
+               seoul_production_sound.luau; and
                studio/club/tests/show/seoul_manifest.luau.
-Tree           Workspace.DalbitSeoul.Production, 9,986 parts:
+Tree           Workspace.DalbitSeoul.Production, 10,717 parts:
                  Compound01..08  Atomic: Ground (pad, plinth, riser hatch),
                                  Fence, Cabinets, Pylon, Ladder, Gate
                  Frame           Atomic Footings, Columns, Beams, Trusses,
@@ -6790,6 +7136,23 @@ Tree           Workspace.DalbitSeoul.Production, 9,986 parts:
                                  (Head001, Wash001, LedStrip001)
                  Sensors         a model per rig_sensor (12) and
                                  perimeter_monitor (24), tagged SeoulNonShow
+Rig            Six portal megacolumns founded at grade. SKY GATE's two
+               (003, 004) carry its collecting beam 002 on head blocks up
+               to the beam's top flange; NEEDLE's and GUST's beams are gone
+               (answer 137). NEEDLE's and SKY GATE's columns and SKY GATE's
+               beam stand exposed in front of the towers' glass (EXPOSED,
+               answers 117, 118; rig_envelopes marks them Exposed). The
+               three radial trusses are the roof's spines: each ends at its
+               seat, a bronze shoe on a tower's drum-side face, SKY GATE's
+               on exposed beam 002 (the roof's spring; PROVISIONAL until
+               the roof: the beam's face, the design tower's outline, else
+               the truss's own end), re-panelled to it with
+               every archive member kept. Nine bronze hangers hang the
+               three rings from the spines at the archive's heights (the
+               production ring plumb from the trusses' inner ends, the
+               inner rings raking from them under level trusses). The PA
+               hangs stay where they are. Contract: production.md
+               "Spines".
 Players        Each compound's gate is a working swing gate any player opens
                (the house's Walls.swing, sound Flush). Each pylon's ladder is
                climbable (a part per rung, 57 rungs, no TrussPart) to two
@@ -6820,9 +7183,17 @@ Spots          Counters (10, in plan azimuth order: Station, Stand) and
                40 to OuterR 221.333, less 32 exclusions: the eight fenced
                compounds and 24 monitor masts); Entrances and Exits (s2's
                keys); Zone (the venue's box). SoundPoints: 18, Pylon01..08
-               and Pa01..10, each hang's centre and aim. The stadium's
-               AudioPlayer (SeoulProductionSound, on seoul-s3-lua) joins when
-               b3's Kit.Sound.Placed is on main.
+               and Pa01..10, each hang's centre and aim.
+Sound          SeoulProduction builds the stadium's music zone last, through
+               SeoulProductionSound: the Atomic model Production.Sound holds
+               one AudioPlayer, named by the Hanmadang zone's
+               Kit.Sound.Placed sound (the zone is Kit.ShowVenues.hanmadang's)
+               and wired to an AudioEmitter on a hidden carrier at each of the
+               18 SoundPoints, named by its point. Each emitter rolls off by
+               the zone's Placed row (its mode, near and far). The player
+               carries Kit.Sound.PlacedZoneAttribute, then the tag
+               Kit.Sound.PlacedTag, so DalbitSound's placed zones play it. A
+               missing input warns and builds no music.
 Values         Plan studs from the archive through s1's ctx (answer 39's
                transform); finishes Kit.Palette keys and
                K:SeoulTowers.TowerWhite only.

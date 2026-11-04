@@ -5,8 +5,11 @@ What it owns
 - The Stage model: the base (stage.stage_base.001), a faceted wall on the dims.STAGE_FACETS-gon with a recessed kick
   at its foot and fine vertical joints at its facet vertices; the deck (dims.DECK_BOTTOM to dims.STAGE_TOP, out to
   dims.PARAPET_INNER_R, structural) with the lift head's footprint and the spiral stair's opening cut exactly, a
-  brass trim flush round each and a glass guard (shoe, glass, brass cap rail) on the stair opening's sides but its
-  step-off side; the parapet (stage.parapet.001) with a brass cap line on its top.
+  brass trim flush round their union (the lift's stretch house.stage.deck_trim.001, the stair's .002) and a glass
+  guard (shoe, glass, brass cap rail) round the stair opening's outline: none on the stretch the step-off stands on
+  (the open side) or on the stretches it shares with the lift's footprint, a box per straight run, square corners
+  only (one run through each corner, the other stopping at its face), each end stopping at the trim beyond it; the
+  parapet (stage.parapet.001) with a brass cap line on its top.
   The base wall and the parapet are one wall in two leaves: an inner leaf from the street to the parapet's top
   (its foot below the outer leaf is the recessed kick, recessed by the outer leaf's depth), an outer leaf below and
   above the lighting reveal. The volume under the deck is closed and unbuilt.
@@ -22,15 +25,19 @@ What it owns
 API
 - build(ctx, w, openings) -> dict: emits every row through the writer `w` (ctx.rows()) and returns
   {RECORD_KEY: {"models": {model name: Models index}, "stations": [{"station", "counter", "reveal", "facingYaw",
-  "console": (x, y, z)}], "openings": {"lift", "stair": plan polygons, "stepOffYaw": plan yaw}}} (plan studs).
-  openings["deck"] is the two plan-stud convex polygons, the lift head's footprint then the spiral stair's top
-  opening (a rectangle); the step-off side is the stair opening's side whose outward normal is nearest STEP_OFF_DEG.
+  "console": (x, y, z)}], "openings": {"lift": a plan polygon, "stair": its pieces' plan polygons, "stepOff": the
+  step-off point, "stepOffYaw": the open side's outward plan yaw}}} (plan studs).
+  openings[OPENINGS_KEY] (the facade's OPEN_DECK) is plan-stud convex polygons: the lift head's footprint, then the
+  spiral stair's opening as rectangles whose union is the opening (s5's pieces). The open side is the stretch of the
+  stair opening's outline nearest s5's step-off (openings[seoul_stadium.OPEN_DECK_STEPS], the spiral's one; a
+  ValueError when it is absent).
 - checks(ctx, tables) -> list[(bool, str)]: tables is the section's table holding build's record (RECORD_KEY). It
   rebuilds the stage from the record's openings into a fresh writer through Recorder (each part's model, source id,
   component and corners by the writer's own composition), never reading the tables' rows, and checks: every
   stage.* id built in its own models (s5's two named as s5's); the ten reveals and counters; the consoles on their
-  counters with the gear inside the archive's box; the openings inside dims.OPENINGS_INSIDE_R and cut; parts per
-  model at most MODEL_PART_CAP; no coplanar overlap among its parts (seoul_stadium_checks.coplanar).
+  counters with the gear inside the archive's box; the openings inside dims.OPENINGS_INSIDE_R, cut and none
+  overlapping another; parts per model at most MODEL_PART_CAP; no coplanar overlap among its parts
+  (seoul_stadium_checks.coplanar).
 - gear_layout(console_h), Recorder, rebuild(ctx, record) and model_counts(recorder): for the offline test.
 
 Units: sizes here are archive metres (named below with their reason or archive id) and archive degrees (CCW from
@@ -39,9 +46,10 @@ archive +x); plan studs and plan yaws come only through ctx.xy, ctx.z, ctx.studs
 from __future__ import annotations
 
 import math
-from typing import Any, Optional, Sequence
+from typing import Any, NamedTuple, Optional, Sequence
 
 import seoul_rows as rows
+import seoul_stadium as facade
 import seoul_stadium_checks as sc
 import seoul_stadium_dims as dims
 import seoul_stadium_geom as geom
@@ -71,8 +79,8 @@ TASK_LIGHT = "TaskLight%02d"
 ATTR_STATION = "Station"
 ATTR_FACING_YAW = "FacingYaw"
 RECORD_KEY = "StageRecord"
-OPENING_LIFT, OPENING_STAIR = 0, 1  # openings["deck"]'s order
-OPENINGS_KEY = "deck"
+OPENING_LIFT, OPENING_STAIR = 0, 1  # openings[OPENINGS_KEY]'s order: the lift, then the stair's pieces from here on
+OPENINGS_KEY = facade.OPEN_DECK
 
 # components (Meta's ComponentType)
 C_INNER_LEAF = "inner_leaf"
@@ -128,7 +136,6 @@ SHOE_D = 0.18             # its depth across the guard
 GLASS_T = 0.09            # the guard's glass
 RAIL_W = 2 * GLASS_T      # its brass cap rail: twice the glass, as the house's stair guards
 RAIL_H = 0.09             # the cap rail's height
-STEP_OFF_DEG = 180.0      # the stair opening's open side faces archive west: the open deck, away from the lift head
 EDGE_W = 0.03             # the counter top's brass inner (DJ-side) edge
 TOP_OVERHANG = 0.08       # the top's lip over the cabinet's DJ face (the task strip sits under it)
 CAB_KICK_H = 0.1          # the cabinet's recessed kick
@@ -168,6 +175,7 @@ GROMMET_GAP = 0.04        # between the console's far edge and the grommet
 Z_EPS = 1e-6              # studs: z spans meeting within this touch, not overlap
 ANGLE_TOL_DEG = 1e-6      # degrees: angles this close agree
 LENGTH_TOL = 1e-6         # studs: positions this close agree
+SHARED_PROBE = 1e-4       # studs: a point this far outside an opening's edge lies in the opening sharing that edge
 MAX_LISTED = 5            # offenders listed per failing check
 
 
@@ -303,70 +311,218 @@ def _offset(poly: Sequence[Point], d: float) -> list[Point]:
     return out
 
 
+def _touches(a: Sequence[Point], b: Sequence[Point]) -> bool:
+    clip = geom.clip_convex(a, b)
+    return len(clip) >= geom.MIN_POLYGON_SIDES and geom.polygon_area(clip) > geom.AREA_EPS
+
+
 def _deck(ctx: Any, w: Any, model: int, openings: list[list[Point]]) -> None:
-    """The deck slab with both openings' trims cut out, and each trim flush round its opening."""
+    """The deck slab with every opening's trim cut out, and the trims flush round the openings: the band TRIM_W
+    round their union, each opening taking the band round it that no earlier one took (the lift's first)."""
     cx, cy = _plan_centre(ctx)
     outer = geom.regular_polygon(cx, cy, ctx.studs(dims.PARAPET_INNER_R), dims.STAGE_FACETS,
                                  ctx.yaw(STAGE_PHASE_DEG))
-    holes = [_offset(p, ctx.studs(TRIM_W)) for p in openings]
+    grown = [_offset(p, ctx.studs(TRIM_W)) for p in openings]
     z0, z1 = ctx.z(dims.DECK_BOTTOM), ctx.z(dims.STAGE_TOP)
-    pieces = [p for t in geom.strip_fill(outer, holes=holes) for p in geom.trapezoid_pieces(t)]
+    pieces = [p for t in geom.strip_fill(outer, holes=grown) for p in geom.trapezoid_pieces(t)]
     parts.slab(w, pieces, z0, z1, finish=DECK, meta=w.meta(BASE_ID, GROUP, C_DECK, MODEL_STAGE), flags=LOCKED,
                model=model)
-    for oid, hole, opening in zip(TRIM_IDS, holes, openings):
-        trim = [p for t in geom.strip_fill(hole, inner=opening) for p in geom.trapezoid_pieces(t)]
-        parts.slab(w, trim, z0, z1, finish=BRASS, meta=w.meta(oid, GROUP, C_TRIM, MODEL_STAGE), flags=LOCKED,
-                   model=model)
+    for k, band in enumerate(grown):
+        holes = [o for o in openings if _touches(band, o)] + [g for g in grown[:k] if _touches(band, g)]
+        trim = [p for t in geom.strip_fill(band, holes=holes) for p in geom.trapezoid_pieces(t)]
+        oid = TRIM_IDS[OPENING_LIFT] if k == OPENING_LIFT else TRIM_IDS[OPENING_STAIR]
+        if len(trim) > 0:
+            parts.slab(w, trim, z0, z1, finish=BRASS, meta=w.meta(oid, GROUP, C_TRIM, MODEL_STAGE), flags=LOCKED,
+                       model=model)
 
 
-class RectFrame:
-    """A rectangle's frame: its centre, the unit outward normal n of its step-off side, the tangent t a quarter turn
-    CCW of n, and its half sizes along n and t (plan studs)."""
-
-    def __init__(self, centre: Point, n: Point, hn: float, ht: float):
-        self.centre, self.n, self.t, self.hn, self.ht = centre, n, (-n[1], n[0]), hn, ht
-
-    def at(self, along_n: float, along_t: float) -> Point:
-        return (self.centre[0] + along_n * self.n[0] + along_t * self.t[0],
-                self.centre[1] + along_n * self.n[1] + along_t * self.t[1])
-
-    def yaw(self) -> float:
-        return math.degrees(math.atan2(self.n[1], self.n[0]))
-
-
-def _rect_frame(poly: Sequence[Point], step_yaw: float) -> RectFrame:
-    """The stair opening's frame, its step-off side the one whose outward normal is nearest step_yaw (plan)."""
+def _rectangle(poly: Sequence[Point]) -> list[Point]:
+    """A stair opening's piece, CCW; a ValueError unless it is a rectangle."""
     p = _ccw(poly)
     if len(p) != RECT_CORNERS:
         raise ValueError("seoul_stadium_stage: the stair opening must be a rectangle, got %d corners" % len(p))
-    sides = []
     for i in range(RECT_CORNERS):
-        a, b = p[i], p[(i + 1) % RECT_CORNERS]
-        ln = math.dist(a, b)
-        sides.append((((b[1] - a[1]) / ln, -(b[0] - a[0]) / ln), ln / 2))
-    for i in range(RECT_CORNERS):
-        n0, n1 = sides[i][0], sides[(i + 1) % RECT_CORNERS][0]
-        if abs(n0[0] * n1[0] + n0[1] * n1[1]) > LENGTH_TOL:
+        u, v = _unit(p[i], p[(i + 1) % RECT_CORNERS]), _unit(p[(i + 1) % RECT_CORNERS], p[(i + 2) % RECT_CORNERS])
+        if abs(u[0] * v[0] + u[1] * v[1]) > LENGTH_TOL:
             raise ValueError("seoul_stadium_stage: the stair opening is not a rectangle at corner %d" % i)
-    s = math.radians(step_yaw)
-    k = max(range(RECT_CORNERS), key=lambda i: sides[i][0][0] * math.cos(s) + sides[i][0][1] * math.sin(s))
-    centre = (sum(q[0] for q in p) / RECT_CORNERS, sum(q[1] for q in p) / RECT_CORNERS)
-    return RectFrame(centre, sides[k][0], sides[(k + 1) % RECT_CORNERS][1], sides[k][1])
+    return p
 
 
-def _guard_course(ctx: Any, w: Any, f: RectFrame, width: float, z0: float, z1: float, finish: str, meta: int,
-                  flags: str, model: int) -> None:
-    """One course of the U-shaped guard on the guard's line (a shoe's depth out from the trim): the side opposite
-    the step-off runs across both corners; the two arms run from the trim's end on the step-off side to it."""
-    c = ctx.studs(TRIM_W + SHOE_D / 2)
+def _unit(a: Point, b: Point) -> Point:
+    ln = math.dist(a, b)
+    return ((b[0] - a[0]) / ln, (b[1] - a[1]) / ln)
+
+
+# ---------------------------------------------------------------------------------------------------- the outline
+class Run(NamedTuple):
+    """A stretch of the openings' outline, the openings on its left (CCW): from a to b, on the stair's opening (else
+    the lift's)."""
+    a: Point
+    b: Point
+    stair: bool
+
+
+class Joint(NamedTuple):
+    """A guard run's end: the outline's turn there (+1 convex, -1 reflex, 0 straight on) and, where it meets the next
+    guard run, whether it runs through the corner (the other stops at its face)."""
+    turn: int
+    joint: bool
+    through: bool
+
+
+class GuardRun(NamedTuple):
+    a: Point
+    b: Point
+    start: Joint
+    end: Joint
+
+
+def _covered(a: Point, b: Point, poly: Sequence[Point]) -> Optional[tuple[float, float]]:
+    """The span (t0, t1) of the edge a to b (t along it, 0 to 1) whose points just outside it (SHARED_PROBE) lie in
+    the convex CCW polygon: the part of the edge it shares with that polygon, or None."""
+    d = (b[0] - a[0], b[1] - a[1])
+    n = _unit((0.0, 0.0), (d[1], -d[0]))
+    p0 = (a[0] + n[0] * SHARED_PROBE, a[1] + n[1] * SHARED_PROBE)
+    t0, t1 = 0.0, 1.0
+    for i in range(len(poly)):
+        q, r = poly[i], poly[(i + 1) % len(poly)]
+        f0 = (r[0] - q[0]) * (p0[1] - q[1]) - (r[1] - q[1]) * (p0[0] - q[0])   # >= 0 inside, at t = 0
+        fd = (r[0] - q[0]) * d[1] - (r[1] - q[1]) * d[0]                       # its rate along t
+        if fd == 0.0:
+            if f0 < 0:
+                return None
+        elif fd > 0:
+            t0 = max(t0, -f0 / fd)
+        else:
+            t1 = min(t1, -f0 / fd)
+    return (t0, t1) if (t1 - t0) * math.hypot(*d) > LENGTH_TOL else None
+
+
+def _exposed(openings: list[list[Point]], k: int) -> list[Run]:
+    """Opening k's edges less the stretches it shares with another opening."""
+    poly, out = openings[k], []
+    for i in range(len(poly)):
+        a, b = poly[i], poly[(i + 1) % len(poly)]
+        spans = sorted(c for j, o in enumerate(openings) if j != k for c in [_covered(a, b, o)] if c is not None)
+        t = 0.0
+        for s0, s1 in spans + [(1.0, 1.0)]:
+            if (s0 - t) * math.dist(a, b) > LENGTH_TOL:
+                out.append(Run(_lerp(a, b, t), _lerp(a, b, s0), k != OPENING_LIFT))
+            t = max(t, s1)
+    return out
+
+
+def _lerp(a: Point, b: Point, t: float) -> Point:
+    return (a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]))
+
+
+def _turn(r: Run, s: Run) -> int:
+    """The outline's turn from run r into run s: +1 left (convex), -1 right (reflex), 0 straight on; a ValueError at
+    any other angle (the guard's corners are square)."""
+    u, v = _unit(r.a, r.b), _unit(s.a, s.b)
+    cross, dot = u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1]
+    if abs(cross) <= LENGTH_TOL and dot > 0:
+        return 0
+    if abs(dot) > LENGTH_TOL:
+        raise ValueError("seoul_stadium_stage: the openings' outline turns %.2f degrees at %s; the guard takes square "
+                         "corners only" % (math.degrees(math.atan2(cross, dot)), (s.a,)))
+    return 1 if cross > 0 else -1
+
+
+def _merged(loop: list[Run]) -> list[Run]:
+    """The loop with each straight run of one opening's kind joined into one."""
+    out: list[Run] = []
+    for r in loop:
+        if len(out) > 0 and out[-1].stair == r.stair and _turn(out[-1], r) == 0:
+            out[-1] = Run(out[-1].a, r.b, r.stair)
+        else:
+            out.append(r)
+    if len(out) > 1 and out[-1].stair == out[0].stair and _turn(out[-1], out[0]) == 0:
+        out[0] = Run(out[-1].a, out[0].b, out[0].stair)
+        out.pop()
+    return out
+
+
+def _loops(openings: list[list[Point]]) -> list[list[Run]]:
+    """The union of the openings' outline as closed CCW loops of runs."""
+    left = [r for k in range(len(openings)) for r in _exposed(openings, k)]
+    loops = []
+    while len(left) > 0:
+        loop = [left.pop(0)]
+        while math.dist(loop[-1].b, loop[0].a) > LENGTH_TOL:
+            nxt = [i for i, r in enumerate(left) if math.dist(r.a, loop[-1].b) <= LENGTH_TOL]
+            if len(nxt) != 1:
+                raise ValueError("seoul_stadium_stage: the openings' outline does not close at %s" % (loop[-1].b,))
+            loop.append(left.pop(nxt[0]))
+        loops.append(_merged(loop))
+    return loops
+
+
+def _chain(loop: list[Run], first: int, count: int) -> list[GuardRun]:
+    """The guard runs over loop[first:first + count] (cyclic), unguarded runs either side: at each corner between two
+    the odd-numbered run runs through; each end stops at the trim of the unguarded run beyond it."""
+    n = len(loop)
+    runs = [loop[(first + i) % n] for i in range(count)]
+    before, after = loop[(first - 1) % n], loop[(first + count) % n]
+    turns = [_turn(before, runs[0])] + [_turn(r, s) for r, s in zip(runs, runs[1:])] + [_turn(runs[-1], after)]
+    out = []
+    for i, r in enumerate(runs):
+        start = Joint(turns[i], i > 0, i % 2 == 1)
+        end = Joint(turns[i + 1], i < count - 1, i % 2 == 1)
+        out.append(GuardRun(r.a, r.b, start, end))
+    return out
+
+
+def _guard_runs(ctx: Any, openings: list[list[Point]], step: Point) -> tuple[list[GuardRun], Run]:
+    """The guard's runs: the stair opening's outline but the stretch the step-off stands on (the open side) and the
+    stretches it shares with the lift's; and that open run."""
+    loops = _loops(openings)
+    stair = [(li, ri) for li, loop in enumerate(loops) for ri, r in enumerate(loop) if r.stair]
+    li, ri = stair[facade.step_edge(ctx, [(loops[i][j].a, loops[i][j].b) for i, j in stair], step)]
+    out: list[GuardRun] = []
+    for lj, loop in enumerate(loops):
+        guarded = [r.stair and (lj, k) != (li, ri) for k, r in enumerate(loop)]
+        if all(guarded):
+            raise ValueError("seoul_stadium_stage: a loop of the stair opening's outline has no step-off side")
+        out += _chains(loop, guarded)
+    return out, loops[li][ri]
+
+
+def _chains(loop: list[Run], guarded: list[bool]) -> list[GuardRun]:
+    """Every maximal stretch of guarded runs round the loop (it has an unguarded one), as guard runs."""
+    n, base, k = len(loop), guarded.index(False), 1
+    out: list[GuardRun] = []
+    while k <= n:
+        first, count = (base + k) % n, 0
+        while guarded[(first + count) % n]:
+            count += 1
+        if count > 0:
+            out += _chain(loop, first, count)
+        k += count + 1
+    return out
+
+
+def _extension(j: Joint, c: float, trim: float, width: float) -> float:
+    """How far a guard course of `width` runs past its run's end (studs): at a corner to the other run's guard line
+    (c out), on through it or stopping at its face; at an end to the trim's edge (trim out) of the run beyond."""
+    if j.joint:
+        return j.turn * c + (width / 2 if j.through else -width / 2)
+    return j.turn * trim
+
+
+def _guard_course(ctx: Any, w: Any, runs: list[GuardRun], width: float, z0: float, z1: float, finish: str,
+                  meta: int, flags: str, model: int) -> None:
+    """One course of the guard: a box per run on the guard's line (a shoe's depth out from the trim)."""
+    c, trim = ctx.studs(TRIM_W + SHOE_D / 2), ctx.studs(TRIM_W)
     zc, zh = ctx.z((z0 + z1) / 2), ctx.z(z1) - ctx.z(z0)
-    x, y = f.at(-(f.hn + c), 0)
-    w.box(x, y, zc, 2 * (f.ht + c + width / 2), width, zh, f.yaw() + QUARTER_TURN, finish=finish, meta=meta,
-          flags=flags, model=model)
-    near, far = f.hn + ctx.studs(TRIM_W), -(f.hn + c - width / 2)
-    for side in (-1, 1):
-        x, y = f.at((near + far) / 2, side * (f.ht + c))
-        w.box(x, y, zc, near - far, width, zh, f.yaw(), finish=finish, meta=meta, flags=flags, model=model)
+    for g in runs:
+        u = _unit(g.a, g.b)
+        n = (u[1], -u[0])   # outward: the openings are on the run's left
+        e0, e1 = _extension(g.start, c, trim, width), _extension(g.end, c, trim, width)
+        p0 = (g.a[0] + c * n[0] - e0 * u[0], g.a[1] + c * n[1] - e0 * u[1])
+        p1 = (g.b[0] + c * n[0] + e1 * u[0], g.b[1] + c * n[1] + e1 * u[1])
+        w.box((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, zc, math.dist(p0, p1), width, zh,
+              math.degrees(math.atan2(u[1], u[0])), finish=finish, meta=meta, flags=flags, model=model)
 
 
 def _guard_h(ctx: Any) -> float:
@@ -375,23 +531,38 @@ def _guard_h(ctx: Any) -> float:
     return p["z_max"] - p["z_min"]
 
 
-def _guard(ctx: Any, w: Any, model: int, f: RectFrame) -> None:
+def _guard(ctx: Any, w: Any, model: int, runs: list[GuardRun]) -> None:
     deck = dims.STAGE_TOP
     top = deck + _guard_h(ctx)
-    _guard_course(ctx, w, f, ctx.studs(SHOE_D), deck, deck + SHOE_H, STONE,
+    _guard_course(ctx, w, runs, ctx.studs(SHOE_D), deck, deck + SHOE_H, STONE,
                   w.meta(GUARD_ID, GROUP, C_SHOE, MODEL_STAGE), "", model)
-    _guard_course(ctx, w, f, ctx.studs(GLASS_T), deck + SHOE_H, top - RAIL_H, GLASS,
+    _guard_course(ctx, w, runs, ctx.studs(GLASS_T), deck + SHOE_H, top - RAIL_H, GLASS,
                   w.meta(GUARD_ID, GROUP, C_GLASS, MODEL_STAGE), GLASS_FLAGS, model)
-    _guard_course(ctx, w, f, ctx.studs(RAIL_W), top - RAIL_H, top, BRASS,
+    _guard_course(ctx, w, runs, ctx.studs(RAIL_W), top - RAIL_H, top, BRASS,
                   w.meta(GUARD_ID, GROUP, C_RAIL, MODEL_STAGE), "", model)
 
 
 def _deck_openings(openings: dict[str, Any]) -> list[list[Point]]:
+    """The lift head's footprint (CCW), then the stair opening's pieces (each a CCW rectangle)."""
     deck = openings[OPENINGS_KEY]
-    if len(deck) != len(TRIM_IDS):
+    if len(deck) <= OPENING_STAIR:
         raise ValueError("seoul_stadium_stage: openings['%s'] needs the lift footprint and the stair opening"
                          % OPENINGS_KEY)
-    return [_ccw(p) for p in deck]
+    return [_ccw(deck[OPENING_LIFT])] + [_rectangle(p) for p in deck[OPENING_STAIR:]]
+
+
+def _step_point(openings: dict[str, Any]) -> Point:
+    """Where people step off onto the stair: s5's step-off; a ValueError when the openings carry none."""
+    steps = openings.get(facade.OPEN_DECK_STEPS)
+    if steps is None:
+        raise ValueError("seoul_stadium_stage: openings['%s'] is absent: the stair opening needs s5's step-off"
+                         % facade.OPEN_DECK_STEPS)
+    if len(steps) != 1:
+        raise ValueError("seoul_stadium_stage: openings['%s'] needs the spiral's one step-off, got %d"
+                         % (facade.OPEN_DECK_STEPS, len(steps)))
+    return (steps[0].x, steps[0].y)
+
+
 
 
 # ==================================================================================================== the stations
@@ -518,13 +689,12 @@ def _console(ctx: Any, w: Any, n: int, console: dict[str, Any], model: int) -> t
 
 
 # ==================================================================================================== build
-def _build(ctx: Any, w: Any, openings: dict[str, Any]) -> dict[str, Any]:
-    deck = _deck_openings(openings)
+def _build(ctx: Any, w: Any, deck: list[list[Point]], step: Point) -> dict[str, Any]:
     stage = w.model(MODEL_STAGE)
     _base_and_parapet(ctx, w, stage)
     _deck(ctx, w, stage, deck)
-    frame = _rect_frame(deck[OPENING_STAIR], ctx.yaw(STEP_OFF_DEG))
-    _guard(ctx, w, stage, frame)
+    runs, open_run = _guard_runs(ctx, deck, step)
+    _guard(ctx, w, stage, runs)
     models = {MODEL_STAGE: stage}
     stations = []
     for n, counter, console in _stations(ctx):
@@ -536,12 +706,15 @@ def _build(ctx: Any, w: Any, openings: dict[str, Any]) -> dict[str, Any]:
         models[MODEL_REVEAL % n], models[MODEL_COUNTER % n] = reveal, model
         stations.append({"station": n, "counter": MODEL_COUNTER % n, "reveal": MODEL_REVEAL % n,
                          "facingYaw": ctx.yaw(facing), "console": (cx, cy, cz)})
+    u = _unit(open_run.a, open_run.b)
     return {"models": models, "stations": stations,
-            "openings": {"lift": deck[OPENING_LIFT], "stair": deck[OPENING_STAIR], "stepOffYaw": frame.yaw()}}
+            "openings": {"lift": deck[OPENING_LIFT], "stair": deck[OPENING_STAIR:], "stepOff": step,
+                         "stepOffYaw": math.degrees(math.atan2(-u[0], u[1]))}}
 
 
 def build(ctx: Any, w: Any, openings: dict[str, Any]) -> dict[str, Any]:
-    return {RECORD_KEY: _build(ctx, w, openings)}
+    deck = _deck_openings(openings)
+    return {RECORD_KEY: _build(ctx, w, deck, _step_point(openings))}
 
 
 # ==================================================================================================== checks
@@ -591,7 +764,8 @@ class Recorder:
 def rebuild(ctx: Any, record: dict[str, Any]) -> Recorder:
     """The stage rebuilt from its record's openings into a fresh writer, recorded for checks."""
     r = Recorder(ctx.rows())
-    _build(ctx, r, {OPENINGS_KEY: [record["openings"]["lift"], record["openings"]["stair"]]})
+    ops = record["openings"]
+    _build(ctx, r, [ops["lift"]] + list(ops["stair"]), ops["stepOff"])
     return r
 
 
@@ -711,15 +885,14 @@ def _check_consoles(ctx: Any, r: Recorder) -> list[Check]:
 def _check_openings(ctx: Any, r: Recorder, record: dict[str, Any]) -> list[Check]:
     centre = _plan_centre(ctx)
     limit = ctx.studs(dims.OPENINGS_INSIDE_R)
-    polys = [record["openings"]["lift"], record["openings"]["stair"]]
+    polys = [record["openings"]["lift"]] + list(record["openings"]["stair"])
     reach = max(math.dist(centre, p) for poly in polys for p in poly)
-    covered = [p["index"] for p in r.parts for poly in polys
-               if geom.polygon_area(geom.clip_convex(_footprint(p["corners"]), poly)) > geom.AREA_EPS]
-    grown = [_offset(p, ctx.studs(TRIM_W)) for p in polys]
-    apart = len(geom.clip_convex(grown[0], grown[1])) < geom.MIN_POLYGON_SIDES
-    return [(reach <= limit, "stage: both deck openings inside r %.2f studs (reach %.2f)" % (limit, reach)),
-            (len(covered) == 0 and apart, "stage: the openings cut clear, their trims apart (%d parts over an "
-             "opening)" % len(covered))]
+    covered = [p["index"] for p in r.parts for poly in polys if _touches(_footprint(p["corners"]), poly)]
+    apart = not any(_touches(a, b) for i, a in enumerate(polys) for b in polys[i + 1:])
+    return [(reach <= limit, "stage: the %d deck openings inside r %.2f studs (reach %.2f)" % (len(polys), limit,
+                                                                                               reach)),
+            (len(covered) == 0 and apart, "stage: the openings cut clear and none overlapping another (%d parts over "
+             "an opening)" % len(covered))]
 
 
 def _check_models(r: Recorder) -> list[Check]:

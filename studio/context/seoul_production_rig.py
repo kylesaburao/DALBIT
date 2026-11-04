@@ -22,8 +22,12 @@ API
         than LIT_MIN_RUN is left out. Its parts go in chunk CHUNK_RING_LINES under report's Frame, and report's chunks
         gain that chunk.
     underside_segments(ring, pieces, k, clear) -> (yaw, [(centre, length)]): piece k's underside line runs.
+    column_top(box, beams) -> a column's built top: its shaft's, or the top flange's top of a beam whose end stands on
+        it (seoul_production's adapter writes it as each Columns row's Top).
     collar_reach(ring) -> how far a ring's joint collar reaches along a band piece from the piece's corner (the part a
         strip on the band's face stops short of).
+    truss_envelope(n, truss) -> the envelope of a truss row, numbered n (envelopes' radial_truss box).
+    beam_envelope(row) -> the envelope of a collecting beam row (envelopes' collecting_beam box).
     envelopes(rig) -> [{Id, Role, C, S, Yaw}]: the clearance boxes round the footings, columns, column feet,
         collecting beams and radial trusses (the towers keep out of them; seoul_production.rig_envelopes), each
         enclosing every part rows() writes for its member.
@@ -35,12 +39,16 @@ What it builds (house detail per answer 22; every size is a named constant below
 - Footings: the archive box, plain concrete, below the street.
 - Columns: the archive box (a 3.2 m square megacolumn), with a base plate at the street (the column is founded at
   grade; its archive foot runs on down into the footing), anchor bolts with nuts round it, two wedge stiffeners on each
-  face, bolted splice bands up the shaft, a cap plate, and Tower white strips on its four corners, full height, when
-  the Finish table has the lit key.
+  face, bolted splice bands up the shaft, a cap plate on its built top (the row's Top, column_top: where a collecting
+  beam's end stands on it, a head block in the column's own section carries the shaft up to the beam's top flange, so
+  the beam frames into its faces), and Tower white strips on its four corners up to that top, when the Finish table
+  has the lit key.
 - Collecting beams: the archive member with top and bottom flange plates and paired web stiffeners.
 - Radial trusses: every chord, vertical and diagonal as its own part, with a pair of gusset plates where each vertical
   meets a chord.
-- Primary hangers, cross members, PA carriers and PA hangers: the archive members.
+- Ring hangers (Rig.Hangers: the archive's primary hangers and the house's, seoul_production_spines.ring_hangers):
+  one part each, in the structural finish (answer 139: bronze hangers). Cross members, PA carriers and PA hangers: the
+  archive members.
 - Rings: in the ring's own archive material, Segments straight box pieces whose centre-line ends are the shared
   corners of a regular polygon on the ring's mid radius, each band stopping short of the corners so neighbours' inner
   edges meet there without overlapping; a collar sleeve at every corner that encloses the joint; for a section at
@@ -55,8 +63,9 @@ The tables it reads (the contract's shapes, plan studs; one adapter, below):
             Diagonals }), Rings ({ Id, Role, Material, Centre, InnerR, OuterR, ZMin, ZMax, Segments }), Pa ({ Carrier,
             Hanger,
             Modules }) }
-    beam {Id, A, B, W, H}; box {Id, C, S, Yaw}; a ring's Centre {x, y} (a z, if present, unused); Finish: archive
-    material -> a finish key, with the optional house key FINISH_LIT (the Tower white strips' finish).
+    beam {Id, A, B, W, H}; box {Id, C, S, Yaw}; a column a box with its built top Top (column_top); a ring's Centre
+    {x, y} (a z, if present, unused); Finish: archive material -> a finish key, with the optional house key FINISH_LIT
+    (the Tower white strips' finish).
 
 The suite: python3 studio/context/tests/seoul_production_rig_test.py
 """
@@ -82,6 +91,7 @@ RIG_PA = "Pa"
 TRUSS_CHORDS = "Chords"
 TRUSS_VERTICALS = "Verticals"
 TRUSS_DIAGONALS = "Diagonals"
+COLUMN_TOP = "Top"   # a column row's built top: its shaft's, or its head block's when it carries a collecting beam
 PA_CARRIER = "Carrier"
 PA_HANGER = "Hanger"
 
@@ -93,7 +103,8 @@ MATERIAL_STRUCTURAL = "structural"
 RING_MATERIAL = "Material"  # a ring row's archive material, a key of the Finish table
 FINISH_LIT = "tower_white"  # the Tower white strips (answer 63); optional: without it the frame has no strips
 
-ID_SEP = "."          # an id is "<group>.<role>.<nnn>"
+ID_SEP = "."          # an id is "<group>.<role>.<nnn>", or a house id "house.<group>.<role>.<nnn>"
+HOUSE = "house"       # a house id's prefix
 PLACEMENT = "Frame"   # every part's PlacementGroup, the frame's model name
 
 
@@ -105,6 +116,11 @@ def _beam(row):
 def _box(row):
     """A box row -> (id, centre, size, yaw)."""
     return row["Id"], tuple(row["C"]), tuple(row["S"]), row["Yaw"]
+
+
+def _column(row):
+    """A column row -> ((id, centre, size, yaw), its built top)."""
+    return _box(row), row[COLUMN_TOP]
 
 
 def _ring(row):
@@ -150,13 +166,14 @@ STIFF_SPREAD = 0.5           # the pair's offset from the face's middle, as a fr
 SPLICE_PITCH = 30.0          # splice bands up the column shaft, from the base plate
 SPLICE_H = 3.0
 SPLICE_T = 0.4               # proud of the face
-SPLICE_TOP_CLEAR = 12.0      # no band within this of the column top (the collecting beam sits there)
+SPLICE_TOP_CLEAR = 12.0      # no band within this of the column's built top (a collecting beam may frame in there)
 SPLICE_BOLT_D = 0.35
 SPLICE_BOLT_L = 0.3
 SPLICE_BOLT_ALONG = 0.5      # bolt offset along the face, a fraction of the face's half width
 SPLICE_BOLT_UP = 0.25        # bolt offset up and down, a fraction of the band's height
 CAP_OVERHANG = 0.6
 CAP_T = 0.8
+HEAD_TOL = 1e-3              # a beam end this near a column's centre in plan stands on it; a head this short is none
 LIT_W = 0.3                  # the Tower white strips' square section (column corners, ring undersides)
 LIT_CLEAR = 0.2              # the clear gap each side between a ring's underside line and a mount hung across it
 LIT_MIN_RUN = 0.6            # an underside line run shorter than this between two mounts is left out
@@ -296,11 +313,39 @@ def _column_base(c, s, yaw, fin):
     return out
 
 
-def _column_shaft(c, s, yaw, fin, lit):
-    """The splice bands with their bolts, the cap plate and the Tower white corner strips."""
+def column_top(box, beams):
+    """A column's built top: its shaft's top, or, where a collecting beam's end stands on it (an end's plan point at the
+    column's centre within HEAD_TOL), that beam's top flange's top, so the column's head block takes the beam's end
+    and the beam frames into the column's faces. beams are beam tuples (id, a, b, w, h)."""
+    _, c, s, _ = box
+    top = c[2] + s[2] / 2
+    for _, a, b, _, h in beams:
+        for end in (a, b):
+            if math.hypot(end[0] - c[0], end[1] - c[1]) <= HEAD_TOL:
+                top = max(top, end[2] + h / 2 + FLANGE_T / 2)
+    return top
+
+
+def _built_top(c, s, top):
+    """The top a column is built to: the row's Top, or its shaft's top when Top is within HEAD_TOL of it (the row's
+    value is rounded)."""
+    shaft_top = c[2] + s[2] / 2
+    return top if top - shaft_top > HEAD_TOL else shaft_top
+
+
+def _column_head(c, s, yaw, top, fin):
+    """The head block: the shaft continued in its own section from its top to the built top (none when they meet)."""
+    shaft_top = c[2] + s[2] / 2
+    if top <= shaft_top:
+        return []
+    return [_spec(sr.SHAPE_BOX, (c[0], c[1], (shaft_top + top) / 2), (s[0], s[1], top - shaft_top), yaw,
+                  finish=fin, flags=FLAGS_STEEL)]
+
+
+def _column_shaft(c, s, yaw, top, fin, lit):
+    """The splice bands with their bolts, the cap plate on the built top and the Tower white corner strips up to it."""
     out = []
     plate_top = STREET_Z + BASE_PLATE_T
-    top = c[2] + s[2] / 2
     z = plate_top + SPLICE_PITCH
     while z + SPLICE_H / 2 <= top - SPLICE_TOP_CLEAR:
         for k, (n, face_yaw, half_w, half_d) in enumerate(_column_faces(c, s, yaw)):
@@ -330,11 +375,13 @@ def _column_shaft(c, s, yaw, fin, lit):
     return out
 
 
-def column_parts(box, fin, lit):
-    """A megacolumn: its own part first, then its detail."""
+def column_parts(box, top, fin, lit):
+    """A megacolumn built to top (column_top): its own part first, then its head block (when top is above its shaft),
+    its base and its shaft's detail."""
     _, c, s, yaw = box
-    return [_spec(sr.SHAPE_BOX, c, s, yaw, finish=fin, flags=FLAGS_STEEL)] + _column_base(c, s, yaw, fin) + \
-        _column_shaft(c, s, yaw, fin, lit)
+    top = _built_top(c, s, top)
+    return [_spec(sr.SHAPE_BOX, c, s, yaw, finish=fin, flags=FLAGS_STEEL)] + _column_head(c, s, yaw, top, fin) + \
+        _column_base(c, s, yaw, fin) + _column_shaft(c, s, yaw, top, fin, lit)
 
 
 # ---------------------------------------------------------------------------------------------------- beams and trusses
@@ -514,17 +561,17 @@ def _box_around(eid, role, points, yaw):
                 S=(max(us) - min(us), max(vs) - min(vs), max(zs) - min(zs)), Yaw=yaw)
 
 
-def _column_envelopes(box):
-    """A column's shaft, grown by COLUMN_PROUD over its full height and its cap plate, and its foot."""
+def _column_envelopes(box, built_top):
+    """A column's shaft, grown by COLUMN_PROUD over its full height to its built top's cap plate, and its foot."""
     cid, c, s, yaw = box
-    bottom, top = c[2] - s[2] / 2, c[2] + s[2] / 2 + CAP_T
+    bottom, top = c[2] - s[2] / 2, _built_top(c, s, built_top) + CAP_T
     return [dict(Id=cid, Role=ENVELOPE_COLUMN, C=(c[0], c[1], (bottom + top) / 2),
                  S=(s[0] + 2 * COLUMN_PROUD, s[1] + 2 * COLUMN_PROUD, top - bottom), Yaw=yaw),
             dict(Id=cid, Role=ENVELOPE_COLUMN_FOOT, C=(c[0], c[1], STREET_Z + FOOT_H / 2),
                  S=(s[0] + 2 * FOOT_REACH, s[1] + 2 * FOOT_REACH, FOOT_H), Yaw=yaw)]
 
 
-def _truss_envelope(n, truss):
+def truss_envelope(n, truss):
     """A radial truss as one box along its chords: every chord, vertical and diagonal, and each chord's gussets (its
     side faces grown by GUSSET_T, reaching GUSSET_REACH past it toward the other chord)."""
     chords, verticals, diagonals = _truss(truss)
@@ -542,6 +589,13 @@ def _truss_envelope(n, truss):
     return _box_around(TRUSS_ENVELOPE_ID % n, ENVELOPE_TRUSS, points, yaw)
 
 
+def beam_envelope(row):
+    """A collecting beam row's envelope: the beam grown by its flanges (envelopes' collecting_beam box)."""
+    bid, a, b, w, h = _beam(row)
+    yaw = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+    return _box_around(bid, ENVELOPE_BEAM, _member_corners(a, b, w + 2 * FLANGE_OUT, h + FLANGE_T), yaw)
+
+
 def envelopes(rig):
     """envelopes(rig) -> [{Id, Role, C, S, Yaw}]: the rig's clearance boxes from its Rig table (plan studs, z above the
     street, S in the box's own axes with x along Yaw): each footing as built (ENVELOPE_FOOTING); each column grown by
@@ -555,13 +609,11 @@ def envelopes(rig):
         fid, c, s, yaw = _box(row)
         out.append(dict(Id=fid, Role=ENVELOPE_FOOTING, C=c, S=s, Yaw=yaw))
     for row in rig[RIG_COLUMNS]:
-        out += _column_envelopes(_box(row))
+        out += _column_envelopes(*_column(row))
     for row in rig[RIG_BEAMS]:
-        bid, a, b, w, h = _beam(row)
-        yaw = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
-        out.append(_box_around(bid, ENVELOPE_BEAM, _member_corners(a, b, w + 2 * FLANGE_OUT, h + FLANGE_T), yaw))
+        out.append(beam_envelope(row))
     for n, truss in enumerate(rig[RIG_TRUSSES], 1):
-        out.append(_truss_envelope(n, truss))
+        out.append(truss_envelope(n, truss))
     return out
 
 
@@ -591,10 +643,12 @@ def envelope_contains(envelope, point, tol=0.0):
 
 # ---------------------------------------------------------------------------------------------------- writing
 def _meta(rs, source_id):
-    """The Meta row of an archive member: its group and role from its id."""
+    """The Meta row of a member: its group and role from its id (after the house prefix on a house id)."""
     parts = source_id.split(ID_SEP)
+    if len(parts) > 0 and parts[0] == HOUSE:
+        parts = parts[1:]
     if len(parts) < 3:
-        raise ValueError("seoul_production_rig: %r isn't a <group>.<role>.<nnn> id" % (source_id,))
+        raise ValueError("seoul_production_rig: %r isn't a [house.]<group>.<role>.<nnn> id" % (source_id,))
     return rs.meta(source_id, parts[0], parts[1], PLACEMENT)
 
 
@@ -691,13 +745,13 @@ def rows(rs, tables):
         members[fid] = chunks.write(CHUNK_FOOTINGS, fid, [_spec(sr.SHAPE_BOX, c, s, yaw, finish=concrete,
                                                                 flags=FLAGS_STEEL)])[0]
     for row in rig[RIG_COLUMNS]:
-        box = _box(row)
-        members[box[0]] = chunks.write(CHUNK_COLUMNS, box[0], column_parts(box, light, lit))[0]
+        box, top = _column(row)
+        members[box[0]] = chunks.write(CHUNK_COLUMNS, box[0], column_parts(box, top, light, lit))[0]
     for row in rig[RIG_BEAMS]:
         beam = _beam(row)
         members[beam[0]] = chunks.write(CHUNK_BEAMS, beam[0], beam_parts(beam, structural))[0]
     low = _trusses(chunks, rig[RIG_TRUSSES], structural, members)
-    _plain(chunks, CHUNK_HANGERS, [_beam(r) for r in rig[RIG_HANGERS]], light, members)
+    _plain(chunks, CHUNK_HANGERS, [_beam(r) for r in rig[RIG_HANGERS]], structural, members)
     _rings(chunks, rig[RIG_RINGS], finish, report)
     _plain(chunks, CHUNK_CROSS, [_beam(r) for r in rig[RIG_CROSS]], structural, members)
     hangs = [_pa(r) for r in rig[RIG_PA]]

@@ -13,7 +13,10 @@ API (s1's seoul_plan.py loads this file with runpy and calls these with its ctx)
     client(ctx, tables) -> dict     SeoulShowPlan.Production, from seoul_production_client.py
     riser_boxes(ctx) -> list        the eight service riser boxes, each square to its compound (s2 cuts its slab at
                                     each box as it stands, turned to its Yaw)
-    rig_envelopes(ctx) -> list      the rig's clearance boxes (s4 keeps its towers out of them; answer 90)
+    rig_envelopes(ctx) -> list      the rig's clearance boxes (s4 keeps its towers out of them; answer 90), Exposed on
+                                    the exposed members'
+    spine_lines(ctx) -> list        the roof's three spines over the rig: the trusses trimmed to their seats on the
+                                    towers' shoes (answers 120, 123, 127, 139), for the roof to clad
 
 ctx gives role(name) (archive objects with that role), xy(x_m, y_m) and z(m) (plan studs), studs(m), yaw(deg) (an
 archive angle to a plan yaw, Kit.yaw's convention), beam(obj) and box(obj). Only _beam and _box know the shape
@@ -160,8 +163,8 @@ KIT = "K:"
 KIT_PALETTE_LUAU = KIT_LUAU.parent.parent / "services" / "ReplicatedStorage" / "DalbitShared" / "KitPalette.luau"
 FINISH = dict(
     concrete=PALETTE + "Concrete",      # pads, plinths, footings: board-formed concrete
-    structural=PALETTE + "Fin",         # pylon frames, trusses, collectors, carriers: dark bronze steel
-    steel_light=PALETTE + "Stainless",  # caps, ladders, landings, megacolumns, the light rings, hangers
+    structural=PALETTE + "Fin",         # pylon frames, trusses, collectors, carriers, ring hangers: dark bronze steel
+    steel_light=PALETTE + "Stainless",  # caps, ladders, landings, megacolumns, the light rings, PA hangers
     fence=PALETTE + "Grate",            # fence panels and landing guards: dark metal mesh
     technical=PALETTE + "Hood",         # cabinets, cable trays, sensors, monitors: matte black enclosures
     speakers=PALETTE + "Hood",          # speaker modules: ECLIPSE's fixture black (Kit.Finish.ClubFixture)
@@ -454,8 +457,20 @@ def rig_envelopes(ctx):
     """rig_envelopes(ctx) -> list of dicts {Id, Role, C (x, y, z) plan studs, S (x along Yaw, y, z) studs, Yaw plan
     degrees}, z above the street: a box round each portal footing, column, column foot, collecting beam and radial
     truss, each enclosing every part built for that member (seoul_production_rig.envelopes, its margins the rig's
-    detail). Computed from ctx and the archive only, so s4's towers section can keep its towers out of them."""
-    return _part("seoul_production_rig")["envelopes"](_rig(ctx))
+    detail). An exposed member's envelopes (every one with its Id: a column's shaft and foot) also carry Exposed, the
+    key of the tower whose glass steps behind it (seoul_production_rigtable.EXPOSED); the rest have no such field.
+    Computed from ctx and the archive only (and the roof's springs or the towers' roof seat when they are here), so
+    s4's towers section can keep its towers out of them."""
+    return _part("seoul_production_rigtable")["envelopes"](ctx)
+
+
+def spine_lines(ctx):
+    """spine_lines(ctx) -> one spine per radial truss {Azimuth, Source, Seat, Line, Hang, W, H} (plan studs; Line its
+    centre line from the seat on the tower's shoe inward, Hang the line the ring hangers attach to, W and H its
+    section): the trusses trimmed to their seats, or the roof's spine curves when the roof exposes them
+    (seoul_production_spines, seoul_production_rigtable). For the roof to clad; the roof's own functions that this
+    reads must not call it."""
+    return _part("seoul_production_rigtable")["spine_lines"](ctx)
 
 
 def _members(ctx, i, role, kind):
@@ -510,39 +525,6 @@ def _sag_limit(ctx):
     return _r(ctx.studs(min(bands)) * RING_SAG_SHARE)
 
 
-def _segments(radius, sag):
-    n = 3
-    while radius * (1 - math.cos(math.pi / n)) > sag:
-        n += 1
-    return n
-
-
-def _rings(ctx):
-    sag = _sag_limit(ctx)
-    out = []
-    for role in RING_ROLES:
-        o = _one(ctx, role)
-        g = o["geometry"]
-        cx, cy = ctx.xy(*g["center_xy"])
-        outer = ctx.studs(g["outer_radius_m"])
-        out.append(dict(Id=o["id"], Role=role, Material=o["material"], Centre=_v((cx, cy)),
-                        InnerR=_r(ctx.studs(g["inner_radius_m"])),
-                        OuterR=_r(outer), ZMin=_r(ctx.z(g["z_min"])), ZMax=_r(ctx.z(g["z_max"])),
-                        Segments=_segments(outer, sag)))
-    return out
-
-
-def _trusses(ctx):
-    azimuths = sorted({round(_azimuth(ctx, _mid(o)), PRECISION) for o in ctx.role(Role.CHORD)})
-    out = [dict(Azimuth=a, Chords=[], Verticals=[], Diagonals=[]) for a in azimuths]
-    for role, key in ((Role.CHORD, "Chords"), (Role.VERTICAL, "Verticals"), (Role.TRUSS_DIAGONAL, "Diagonals")):
-        for o in sorted(ctx.role(role), key=lambda o: o["id"]):
-            a = _azimuth(ctx, _mid(o))
-            truss = min(out, key=lambda t: _angle_gap(t["Azimuth"], a))
-            truss[key].append(_beam(ctx, o))
-    return out
-
-
 def _pa_hangs(ctx):
     """The ten central PA hangs in plan azimuth order: each hanger with its carrier and modules (top first)."""
     hangers = sorted(ctx.role(Role.PA_HANGER), key=lambda o: ctx.yaw(_azimuth(ctx, _mid(o))) % 360)
@@ -562,12 +544,8 @@ def _pa_hangs(ctx):
 
 
 def _rig(ctx):
-    def all_of(role, kind):
-        return [kind(ctx, o) for o in sorted(ctx.role(role), key=lambda o: o["id"])]
-
-    return dict(Footings=all_of(Role.FOOTING, _box), Columns=all_of(Role.MEGACOLUMN, _box),
-                Beams=all_of(Role.COLLECTOR, _beam), Trusses=_trusses(ctx), Hangers=all_of(Role.PRIMARY_HANGER, _beam),
-                Rings=_rings(ctx), CrossMembers=all_of(Role.CROSS, _beam), Pa=_pa_hangs(ctx))
+    """The Rig table: seoul_production_rigtable.py's."""
+    return _part("seoul_production_rigtable")["rig"](ctx)
 
 
 # ---- fixtures ------------------------------------------------------------------------------------------------------
