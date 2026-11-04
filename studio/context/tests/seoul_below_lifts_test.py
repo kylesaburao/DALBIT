@@ -11,7 +11,9 @@ service lifts, one facing plan -x) through the real RowWriter and seoul_below_ki
   under the cab's ceiling, a call panel clear of the door, unique labels and counters, the home a floor), its lobby
   paths naming the built models, its wall face where the leaves stand, and its Luau type (LIFT_FIELDS_TYPE) naming
   exactly the fields it writes;
-- bad records refused (a door off plan x, a lobby that keeps the shaft's side);
+- an enclosed top stop (a tower lobby's, whose interiors build above it): no landing model, no roof, the shaft's
+  walls topping out at its floor;
+- bad records refused (a door off plan x, a lobby that keeps the shaft's side, an enclosed stop not at the top);
 and prints the parts (and lights) per lift and the LiftFields.
 Run from the repo root: python3 studio/context/tests/seoul_below_lifts_test.py
 """
@@ -309,6 +311,21 @@ def main():
            "top_z %s: the shaft tops out at %s" % (tall["top_z"], top))
     tall["top_z"] = g0["z_top"]
     expect(refused(tall), "a top_z under the car's roof was built")
+    # an enclosed top stop: nothing of the module at it, the shaft's walls stop at its floor
+    enc = records()[3]
+    enc["stops"][-1][lifts.ENCLOSED] = True
+    ge = lifts.check(enc, VAL)
+    ew = RowWriter()
+    lifts.build(None, {lifts.LAYOUT_KEY: [enc]}, ew, kit)
+    er = Read(ew)
+    top = max(p[2] for i in range(1, er.count() + 1) for p in corners(er.part(i)))
+    names = set(er.models.values())
+    expect(abs(top - enc["stops"][-1]["z"]) < TOL and ge["top"] == enc["stops"][-1]["z"],
+           "an enclosed stop: the shaft tops out at %s, not its floor %s" % (top, enc["stops"][-1]["z"]))
+    expect(lifts._landing_name(enc, enc["stops"][-1]) not in names, "an enclosed stop got a landing model")
+    bad = records()[3]
+    bad["stops"][0][lifts.ENCLOSED] = True
+    expect(refused(bad), "an enclosed stop under the top was built")
     # bad records
     bad = records()[3]
     bad["door_yaw"], bad["shaft"]["yaw"] = 90.0, 90.0

@@ -30,6 +30,10 @@ Reading a Stair record (contract "Layout records")
   inside the well (z1 + DOOR_H <= well z1). Otherwise the stair arrives through the well's head, the upper floor's
   opening (s2's deck for the spiral, the concourse slab for the concourse stairs): nothing of this module stands
   above the well's z1 but the top treads that reach the upper floor, and no ceiling is built.
+- crown (optional, CROWN): [{side, s0, s1, z}], a stretch of a side's wall (s0..s1 along it from its middle, as an
+  opening's s) raised from the well's z1 to z: the ring of an upper floor's cut where the well's walls fill it (a tower
+  lobby's floor over a lobby stair, the district plate over the north-east service stair), the rest of the wall
+  stopping at that floor's underside (z1).
 - head (optional, KEY_HEAD): the underside of the upper floor a stair with no well arrives through (the spiral's: s2's
   deck's underside). It stands for the well's z1 in the rule above: nothing but the top treads over it. A stair with
   neither a well nor a head has no upper floor over it.
@@ -55,6 +59,7 @@ from seoul_rows import LIGHT_KIT
 
 ROLE_STAIR = "stair"   # the Meta role of the stairs' parts: house.basement.stair.<nnn>
 KIND_SPIRAL, KIND_SWITCHBACK, KIND_STRAIGHT = "spiral", "switchback", "straight"
+CROWN = "crown"        # a well's raised wall stretches (the Stair record's well field; seoul_below_slots fills it)
 KINDS = (KIND_SPIRAL, KIND_SWITCHBACK, KIND_STRAIGHT)
 SURF_FLIGHT, SURF_LANDING, SURF_FLOOR = "flight", "landing", "floor"
 EDGE_WALL, EDGE_JOINED, EDGE_GUARD = "wall", "joined", "guard"
@@ -606,6 +611,7 @@ def _well(em, stair, surfs, base, in_pit, kit, H, levels):
                      openings=[(o[0], o[1], o[2] - (za - base), o[3] - (za - base)) for o in ops
                                if o[3] < zb - base and o[2] > za - base],
                      bands=WELL_BANDS, face=(z0 - za, z1 - za))
+    _crown(em, wf, stair["name"], well, geo, kit, t)
     if not any(e[4] == END_HEAD for e in exits):
         ceiling = False
     else:
@@ -631,6 +637,22 @@ def _well(em, stair, surfs, base, in_pit, kit, H, levels):
             kit.sign(em.w, wf, out_u, out_v, zc, inward + 180.0, ko, en, model=em.model, off=H["FIT_OFF"])
     kit.interior_zone(em.w, wf, -hw, -hd, hw, hd, z0, z1, model=em.model)
     return wf, ceiling
+
+
+def _crown(em, wf, name, well, geo, kit, t):
+    """The well's crown (module docstring): each entry's stretch of its side's wall raised from the well's z1 to its z,
+    board-formed on from the well's courses."""
+    z0, z1 = well["z0"], well["z1"]
+    for c in well.get(CROWN, ()):
+        p0, p1, off, _ = geo[c["side"]]
+        if c["side"][0] == "v":
+            a, b = (c["s0"], p0[1]), (c["s1"], p0[1])
+        else:
+            a, b = (p0[0], c["s0"]), (p0[0], c["s1"])
+        if c["z"] <= z1 + EPS or c["s1"] - c["s0"] <= EPS or not -off - EPS <= c["s0"] < c["s1"] <= off + EPS:
+            raise ValueError("seoul_below_stair: %s's crown on its %s side isn't over its wall" % (name, c["side"]))
+        kit.wall(em.w, wf, a[0], a[1], b[0], b[1], z1, c["z"] - z1, t, finish=kit.FIN["wall"], model=em.model,
+                 bands=WELL_BANDS, face=(z0 - z1, c["z"] - z1))
 
 
 def _uncovered(z0, z1, covers):

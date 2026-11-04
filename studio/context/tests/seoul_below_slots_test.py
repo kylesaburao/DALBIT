@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
-"""Offline checks of seoul_below.raft_slots (brief 42, s5's raft slots, answer 100; the towers' owner cuts each tower's
-raft from them) on the archive's ctx (seoul_plan), with no section table in it:
-- one slot per tower gallery (A, B, C), in key order, each naming its gallery's tower;
+"""Offline checks of seoul_below_slots and seoul_below.raft_slots (brief 42, s5's raft slots, lobby stairs and service
+lifts, answers 100 and 112; the towers' owner cuts each tower's raft from the slots).
+The fit on synthetic heads (a gallery along +x, the interiors' rects built from the house's figures):
+- stair_fit puts the well a wall in from the cut's drum end, its top flight landing on the cut's arrival line, the
+  foot past it, and refuses a cut off square, one a flight too narrow, and one whose top flight misses the line;
+- lift_fit takes the shaft and landing as given, deepens the lobby until its passage clears a well standing in the
+  way, and says why when a well covers the lobby;
+- well_crown raises the far end whole and both long sides from the far corner to the arrival line.
+raft_slots on the archive's ctx (seoul_plan), with no section table in it:
+- the rects of each tower gallery (A, B, C) in key order, each naming its gallery's tower;
 - each poly a counter-clockwise rect (four corners, square, positive area), in plan studs;
 - z0 the layout's L1 slab underside and z1 the tower interiors' lobby floor top (lobby_heads' floor_top, from
   seoul_towers_lobby_design_plan.design_lobby);
-- the same records as the Below table's RaftSlots (seoul_below.layout_table), and the same on a second call.
+- the same records as the Below table's RaftSlots (seoul_below.layout_table), and the same on a second call;
+- each tower's rects holding each of the interiors' three heads (lobby_heads) grown by my wall.
 Exits nonzero on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_below_slots_test.py
 """
@@ -17,6 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import seoul_below as below  # noqa: E402
 import seoul_below_base as base  # noqa: E402
+import seoul_below_slots as slots  # noqa: E402
 import seoul_plan as sp  # noqa: E402
 
 TOL = 1e-6  # why: a rect's corners square to float rounding
@@ -44,27 +53,96 @@ def is_rect(poly):
     return True
 
 
+def synthetic():
+    """A gallery along local +x from the origin, the cut on its left a passage's room off its wall, the shaft beyond."""
+    g = dict(o=(0.0, 0.0), yaw=0.0, width=12.0)
+    wt, rwt = 1.0, base.WALL_T
+    n = 20
+    open_l = base.BOH + (n - slots.N_LOW - 1) * base.STAIR_TREAD
+    t_lo, u0 = g["width"] / 2 + wt + 4.0, 100.0
+    t_hi = t_lo + 2 * base.BOH + 3 * rwt
+    u1 = u0 + rwt + open_l
+    cut = [(u0, t_lo), (u1, t_lo), (u1, t_hi), (u0, t_hi)]
+    arrival = [(u1, t_hi - rwt - base.BOH), (u1, t_hi - rwt)]
+    return g, wt, rwt, n, cut, arrival, (u0, u1, t_lo, t_hi)
+
+
+def fit_checks():
+    g, wt, rwt, n, cut, arrival, (u0, u1, t_lo, t_hi) = synthetic()
+    st = slots.stair_fit(g, cut, arrival, rwt, wt, rwt, n * base.STAIR_RISER)
+    ok = isinstance(st, dict) and abs(st["s_far"] - (u0 + rwt)) < TOL and abs(st["top_s"] - u1) < TOL and \
+        abs(st["s_near"] - (st["s_far"] + 2 * base.BOH + (slots.N_LOW - 1) * base.STAIR_TREAD)) < TOL and \
+        st["side"] == 1 and abs(st["t_in"] - (t_lo + rwt)) < TOL
+    check("stair_fit: the well a wall in from the cut's drum end, the top flight on its arrival line", ok, st)
+    turned = [(x * math.cos(0.1) - y * math.sin(0.1), x * math.sin(0.1) + y * math.cos(0.1)) for x, y in cut]
+    check("stair_fit: refuses a cut off square", isinstance(slots.stair_fit(g, turned, arrival, rwt, wt, rwt,
+                                                                          n * base.STAIR_RISER), str))
+    narrow = [(u0, t_lo), (u1, t_lo), (u1, t_hi - 1), (u0, t_hi - 1)]
+    check("stair_fit: refuses a cut a flight too narrow",
+          isinstance(slots.stair_fit(g, narrow, arrival, rwt, wt, rwt, n * base.STAIR_RISER), str))
+    short = [(u0, t_lo), (u1 - 1, t_lo), (u1 - 1, t_hi), (u0, t_hi)]
+    check("stair_fit: refuses a cut whose arrival line the top flight misses",
+          isinstance(slots.stair_fit(g, short, arrival, rwt, wt, rwt, n * base.STAIR_RISER), str))
+    across, deep = base.SVC_SHAFT
+    oa, od = across + 2 * rwt, deep + 2 * rwt
+    rot = dict(o=(0.0, 0.0), yaw=90.0, width=g["width"])   # the same gallery along local +v (door along +s)
+    gr = [(-p[1], p[0]) for p in cut]
+    st = slots.stair_fit(rot, gr, [(-p[1], p[0]) for p in arrival], rwt, wt, rwt, n * base.STAIR_RISER)
+    c = (-(t_hi + 12 + oa / 2), u0 + od / 2)   # beyond the cut, its door toward +v: along the gallery, past the well
+    shaft = base.rect_poly(c, 0, oa, od)
+    landing = base.rect_poly(base.at(c, 90.0, od / 2 + base.LOBBY / 2, 0), 0, oa, base.LOBBY)
+    keep = [("well", st["well"]), ("passage", st["passage"])]
+    lf = slots.lift_fit(rot, shaft, 1, landing, wt, rwt, keep)
+    ok = isinstance(lf, dict) and lf["lobby"]["d"] > base.LOBBY and \
+        not base.sat_depth(lf["passage"]["poly"], st["well"]) > 1e-3
+    check("lift_fit: the lobby deepens until its passage clears the stair's well", ok, lf)
+    over = [("well", base.grow(landing, 1.0))]
+    check("lift_fit: says why when a well covers its lobby", isinstance(slots.lift_fit(rot, shaft, 1, landing, wt,
+                                                                                       rwt, over), str))
+    well = dict(w=40.0, d=18.0)
+    cr = slots.well_crown(well, 1, 5.0, rwt, 0.0)
+    want = [("u-", -9.0, 9.0), ("v-", -22.0, 5.0), ("v+", -22.0, 5.0)]
+    check("well_crown: the far end whole, both long sides from the far corner to the arrival line",
+          [(e["side"], e["s0"], e["s1"]) for e in cr] == want, cr)
+
+
 def main():
+    fit_checks()
     objs, consts, _ = sp.load_archive()
     ctx = sp.Ctx(objs, consts)
-    slots = below.raft_slots(ctx)
+    recs = below.raft_slots(ctx)
     L = below.layout(ctx)
     towers = L.O["towers"]
-    check("one slot per tower gallery, in key order", [s["tower"] for s in slots] ==
-          [towers[k]["name"] for k in sorted(towers)], [s["tower"] for s in slots])
-    check("each slot has exactly the raft's keys", all(tuple(sorted(s)) == tuple(sorted(KEYS)) for s in slots),
-          [sorted(s) for s in slots])
-    bad = [s["tower"] for s in slots if not is_rect(s["poly"]) or area(s["poly"]) <= 0]
+    order = []
+    for s in recs:
+        if s["tower"] not in order:
+            order.append(s["tower"])
+    check("each tower gallery's rects, in key order", order == [towers[k]["name"] for k in sorted(towers)], order)
+    check("each slot has exactly the raft's keys", all(tuple(sorted(s)) == tuple(sorted(KEYS)) for s in recs),
+          [sorted(s) for s in recs])
+    bad = [s["tower"] for s in recs if not is_rect(s["poly"]) or area(s["poly"]) <= 0]
     check("each slot's poly a counter-clockwise rect", not bad, bad)
-    bad = [(s["tower"], s["z0"]) for s in slots if abs(s["z0"] - L.H["L1Slab"]) > TOL]
+    bad = [(s["tower"], s["z0"]) for s in recs if abs(s["z0"] - L.H["L1Slab"]) > TOL]
     check(f"z0 the L1 slab's underside ({L.H['L1Slab']:.3f})", not bad, bad)
     want = {tw["name"]: tw["lobby"]["z"]["floor_top"] for tw in towers.values() if base.HEADS_ERROR not in tw["lobby"]}
-    bad = [(s["tower"], s["z1"], want.get(s["tower"])) for s in slots
+    bad = [(s["tower"], s["z1"], want.get(s["tower"])) for s in recs
            if s["tower"] not in want or abs(s["z1"] - want[s["tower"]]) > TOL]
     check("z1 the lobby floor's top (design_plan floor_top)", not bad, bad)
-    check("the Below table's RaftSlots are raft_slots(ctx)", below.layout_table(ctx)["RaftSlots"] == slots)
-    check("a second call gives the same slots", below.raft_slots(ctx) == slots)
-    for s in slots:
+    check("the Below table's RaftSlots are raft_slots(ctx)", below.layout_table(ctx)["RaftSlots"] == recs)
+    check("a second call gives the same slots", below.raft_slots(ctx) == recs)
+    E = below.Exporter(ctx)
+    bad = []
+    for tw in towers.values():
+        if base.HEADS_ERROR in tw["lobby"]:
+            bad.append((tw["name"], tw["lobby"][base.HEADS_ERROR]))
+            continue
+        rects = [s["poly"] for s in recs if s["tower"] == tw["name"]]
+        for k in ("stair", "shaft", "landing"):
+            pts = E.poly(base.grow(tw["lobby"][k]["poly"], L.RWT))
+            if not any(all(base.inside_convex(q, base.grow(r, 1e-3)) for q in pts) for r in rects):
+                bad.append((tw["name"], k))
+    check("each tower's rects hold the interiors' three heads grown by my wall", not bad, bad)
+    for s in recs:
         xs, ys = [p[0] for p in s["poly"]], [p[1] for p in s["poly"]]
         print(f"  {s['tower']}: x {min(xs):.1f}..{max(xs):.1f}, y {min(ys):.1f}..{max(ys):.1f}, "
               f"z {s['z0']:.2f}..{s['z1']:.2f}")

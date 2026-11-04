@@ -248,41 +248,63 @@ def ring_opening(L, ring, cor, ring_name):
 
 
 def gallery_d(L):
-    """D: along -v from the pit to the arrival stair's foot, its centre line moved toward -u the least that keeps a
-    wall's width of earth off T08's pad and riser well; the arrival stair is straight on D's line, descending inward
-    from the grand entrance's threshold."""
+    """D: along -v from the pit, its centre line moved toward -u the least that keeps a wall's width of earth off T08's
+    pad and riser well, then a jog chord onto the arrival axis (u 0) and a lead of AISLE on the axis to the arrival
+    stair's foot (the jog's end square to the well, the walk's arrival point on the lead), the knee the nearest the pit
+    (whole STEPs out from the vertex that set the move) whose chords keep that earth too; the arrival stair is
+    straight on the axis, descending inward from the grand entrance's threshold."""
     O, H, W, pit = L.O, L.H, L.GW, L.pit
     yaw = -90.0
     reach = W / 2 + L.WT
     near = [grow(box_poly(p), L.WT) for p in O["pads"] + [r for r in O["risers"]]
             if p["c"][1] < 0 and min(q[0] for q in box_poly(p)) < reach and max(q[0] for q in box_poly(p)) > -reach]
-    lo_u = min([min(q[0] for q in poly) for poly in near] + [reach])
+    lo_u, lo_s = min([min((q[0], -q[1]) for q in poly) for poly in near] + [(reach, 0.0)])
     shift = min(0.0, lo_u - reach)
     L.d_shift = shift
     s0 = ring_reach(pit, yaw, shift, W / 2 + L.WT)
     rise = O["concourse_top"] - H["L1"]
     n = math.ceil(rise / STAIR_RISER - 1e-9)
     run = (n - 1) * STAIR_TREAD
-    top = math.sqrt(O["threshold"] ** 2 - shift ** 2)
+    top = O["threshold"]
     foot = top - run
-    g = corridor(L, "Gallery D", (shift, -s0), (shift, -(foot - L.RWT)), W, "L1", "primary", kind="gallery")
+    end = (0.0, -(foot - L.RWT))
+    lead = (0.0, end[1] + AISLE)
+    knee = None
+    if shift < 0:
+        s_k = max(lo_s, s0)
+        while s_k < -lead[1]:
+            envs = [grow(seg_poly(a, b, W), L.WT) for a, b in (((shift, -s_k), lead), (lead, end))]
+            if all(sat_depth(e, q) <= 1e-6 for e in envs for q in near):
+                knee = (shift, -s_k)
+                break
+            s_k += STEP
+        if knee is None:
+            raise ValueError("seoul_below: gallery D finds no jog onto the arrival axis clear of T08")
+    g = corridor(L, "Gallery D", (shift, -s0), knee or end, W, "L1", "primary", kind="gallery")
     g["axis"], g["key"], g["o"] = yaw, "D", (shift, 0.0)
     L.gallery["D"] = g
     ring_opening(L, pit, g, "pit")
+    last = g
+    if knee is not None:
+        jog = corridor(L, "Gallery D jog", knee, lead, W, "L1", "primary", kind="gallery")
+        last = corridor(L, "Gallery D lead", lead, end, W, "L1", "primary", kind="gallery")
+        g["chain"] = [jog, last]
+        patch(L, knee, heading(g["a"], lead), W, W / 4, "L1", g["name"], jog["name"], "primary")
+        patch(L, lead, heading(knee, end), W, W / 4, "L1", jog["name"], last["name"], "primary")
     width = PRIMARY
-    c = (shift, -(foot + top) / 2)
+    c = (0.0, -(foot + top) / 2)
     st = dict(name="Arrival stair D", kind="straight", level="L1", width=width, cls="primary",
-              flights=[dict(a=(shift, -foot), b=(shift, -top), width=width, z0=H["L1"], z1=O["concourse_top"],
+              flights=[dict(a=(0.0, -foot), b=(0.0, -top), width=width, z0=H["L1"], z1=O["concourse_top"],
                             risers=n)], landings=[], core=None,
               well=dict(c=c, yaw=yaw, w=run, d=width, z0=H["L1"], z1=O["slab_under"]))
     L.stairs.append(st)
-    open_corridor(g, g["b"], W, st["name"], height=H["H1"])    # open on the well's outer face; the well's exit
-    patch(L, (shift, -foot), yaw, width, 2 * L.RWT, "L1", g["name"], st["name"], "primary")
+    open_corridor(last, end, W, st["name"], height=H["H1"])    # open on the well's outer face; the well's exit
+    patch(L, (0.0, -foot), yaw, width, 2 * L.RWT, "L1", last["name"], st["name"], "primary")
     poly = rect_poly(c, yaw, run, width)
     L.solids.append((st["name"], grow(poly, L.RWT), H["L1Slab"], O["slab_under"], "stair"))
     L.heads.append(dict(name="Arrival stair D", owner="s2", poly=straight_head(L, st, O["slab_under"]),
                         z=O["concourse_top"], limit="concourse"))
-    L.arrivals.append(("arrival stair D foot", at(g["b"], yaw, -AISLE, 0), "L1", "primary"))
+    L.arrivals.append(("arrival stair D foot", at(end, yaw, -AISLE, 0), "L1", "primary"))
 
 
 # ---- risers, vestibules and branches --------------------------------------------------------------------------------
@@ -455,7 +477,7 @@ def _room_spot(L, g, side, s0, length, depth):
     floors += [(c["name"], cpoly(c)) for c in L.corridors if c["level"] == g["level"] and c is not g]
     t_face = g["width"] / 2 + L.WT
     slot = getattr(L, "slots", {}).get(g.get("key"))
-    reach = (min(project(q, g["o"], g["yaw"])[0] for q in slot["poly"]) if slot is not None
+    reach = (min(project(q, g["o"], g["yaw"])[0] for r in slot["polys"] for q in r) if slot is not None
              else math.dist(g["o"], g["b"]))
 
     def fits(sd, s):
