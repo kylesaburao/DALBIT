@@ -17,6 +17,7 @@ None set. Ask the user.
   107,453. Shipped with checks deferred (answers 146-149). The SeoulRowsRead fix builds a non-positive size at the engine's
   least size with one warning (only Roof row 49458, SeoulPlanRoof8).
 - **Brief 41 item 20 + Haze/Blasts live on main 1cc0c6ce** (ROADMAP 6f).
+- **Rojo:** only 34872 MOONLIGHT (main + auto-pull) and 34874 TestPlace (b85a6588) are served; TestPlace2-5 closed (the user, 2026-11-03: "Please close all testplace except for \"TestPlace\""), serves 34873/34875/34876/34877 stopped.
 - **Pass two (the post-delivery list):**
   - b1 roof: the 29 FAIL lines in scratchpad/b1/ship/gen.log (skin laps and spine/skin self-overlaps, skin head joints
     and 25 uncovered samples, Needle-Gust mouth crown 182.36 vs 182.30, roof contact at the tower seats and primary
