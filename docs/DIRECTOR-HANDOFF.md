@@ -41,11 +41,13 @@ None set. Ask the user.
     with the same material and colour could be built as fewer, larger parts, such as deck boards, shingles, slab
     strips and repeated rib pieces. Count the parts each would save and the detail it costs, then bring the options to
     the user before building anything (detail over low poly is the user's rule). Investigation only.
-- **Speed-ups in flight (the user: profile, optimize, "use numpy"):** Seoul profiler (Sonnet) and Seoul optimizer
-  (branch plan-perf, owns seoul_*), anim optimizer (branch anim-perf, rig.py solve_arm), district optimizer (branch
-  district-perf, district_plan's own checks). Each must keep its output byte-identical, and none merges to main.
-  Scout report: scratchpad/perf/scout/report.md. The code-quality gate's retokenizing (34 s) is a note for the user only,
-  because the gate script can't be changed.
+- **Speed-ups merged to main (1a302f9e), each with byte-identical output:** the Seoul plan generator (plan-perf:
+  memoized roof envelopes, skin, lattice and deck; numpy and bearing prefilters; forked per-section checks), a full run
+  1188 -> 225 s wall and 1186 -> 356 s CPU, pages and FAIL/WARN set identical (verified by a separate Sonnet run);
+  district_plan's own checks 19.0 -> 6.4 CPU-s (district-perf); the animation builder about 72 s -> 8 CPU-s
+  (anim-perf, 135 outputs identical). In flight: the club test script (rave.sh), profiling and coverage-keeping speed-ups on
+  branch club-test-perf; proposals that trade coverage go to the user. The code-quality gate's retokenizing (34 s) is a
+  note for the user only, because the gate script can't be changed.
 - **Rules added this session:** BUILDER.md delivery mode 7 (spend fewer tokens: one regenerate per round, no per-fix
   checks, reports to files, one message per event, waits that end when the pid is gone) and 8 (start what's ready),
   DIRECTOR.md "Start every step whose inputs are final"; rave.sh never blocks the MOONLIGHT turn (answer 147).
