@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Offline test of studio/context/seoul_roof_edges.py (the stadium roof's mouth edge beams, tower edges and their
+lights) on the real archive through seoul_plan's ctx and seoul_roof's shell: the rows' transform of angles() against
+seoul_rows.corners, the springers' wedges on their planned corners, each end plate's outer top edge on the mouth's
+edge line and square to Shell.mouth_dir, the models and their parts (the spines' uplights built from
+seoul_roof.spine_curves), a repeat build writing the same tables, and
+every line of the module's checks passing on its own rows.
+Run from the repo root: python3 studio/context/tests/seoul_roof_edges_test.py
+Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
+"""
+from __future__ import annotations
+
+import math
+import os
+import runpy
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CONTEXT = os.path.dirname(HERE)
+sys.path.insert(0, CONTEXT)
+import seoul_roof as roof  # noqa: E402
+import seoul_roof_dims as dims  # noqa: E402
+import seoul_roof_edges as edges  # noqa: E402
+import seoul_roof_geom as geom  # noqa: E402
+import seoul_rows as rows  # noqa: E402
+
+TOL = 1e-6
+FRAMES = (((1.0, 0.0, 0.0), (0.0, 0.0, 1.0)), ((0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
+          ((0.6, 0.0, 0.8), (-0.8, 0.0, 0.6)), ((0.0, 0.0, 1.0), (1.0, 0.0, 0.0)),
+          ((0.48, 0.64, 0.6), (-0.36, -0.48, 0.8)))   # unit local X and Y axes in plan, square to each other
+BOX = (2.0, 3.0, 5.0)   # a test box's sx, sy, sz
+
+failures = []
+
+
+def check(ok, what):
+    if not ok:
+        failures.append(what)
+        print("FAIL " + what)
+
+
+def make_ctx():
+    plan = runpy.run_path(os.path.join(CONTEXT, "seoul_plan.py"), run_name="notmain")
+    objects, constants, _ = plan["load_archive"]()
+    return plan["Ctx"](objects, constants)
+
+
+def _near_all(got, want):
+    return len(got) == len(want) and all(min(math.dist(g, p) for g in got) < TOL for p in want)
+
+
+def test_angles():
+    for x, y in FRAMES:
+        z = edges._cross(x, y)
+        yaw, pitch, roll = edges.angles(x, y)
+        w = rows.RowWriter()
+        i = w.box(0.0, 0.0, 0.0, BOX[0], BOX[1], BOX[2], yaw, pitch, roll, finish=rows.FINISH_PALETTE + dims.OAK,
+                  model=0)
+        want = [tuple(x[k] * sx * BOX[0] / 2 + y[k] * sy * BOX[2] / 2 + z[k] * sz * BOX[1] / 2 for k in range(3))
+                for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]
+        check(_near_all(w.corners(i), want), "angles(%s, %s) puts a box's corners on its axes" % (x, y))
+
+
+def test_springers(w, rec, p):
+    for m in p.mouths:
+        idx = rec.parts[m.name][edges.C_SPRINGER]
+        wedges = [wd for e in m.ends for wd in e.wedges]
+        check(len(idx) == len(wedges), "%s: a row per springer wedge" % m.name)
+        for i, wd in zip(idx, wedges):
+            y, z = edges._unit(edges._sub(wd.u, wd.r)), edges._unit(edges._sub(wd.r, wd.f))
+            x = edges._mul(edges._cross(y, z), wd.thick / 2)
+            want = [edges._add(q, edges._mul(x, s)) for q in (wd.r, wd.u, wd.f) for s in (-1, 1)]
+            check(_near_all(w.corners(i), want), "%s: springer row %d on its triangle" % (m.name, i))
+
+
+def test_ends(shell, p):
+    n = dims.EDGE_SAMPLES
+    for m in p.mouths:
+        k = m.k
+        line = shell.mouth(k, n)
+        sides = ((line[0], shell.mouth_dir(k, geom.LEFT)),
+                 (line[n], shell.mouth_dir((k + 1) % len(shell.seats), geom.RIGHT)))
+        for e, (edge_pt, d) in zip(m.ends, sides):
+            out = (e.face[0] - e.inward[0] * dims.EDGE_W / 2, e.face[1] - e.inward[1] * dims.EDGE_W / 2,
+                   e.face[2] + dims.EDGE_H / 2)
+            check(math.dist(out, edge_pt) < TOL, "%s %s: the end face's outer top edge on the mouth's edge line "
+                  "(%.6f off)" % (e.tower, e.role, math.dist(out, edge_pt)))
+            check(math.dist(e.dir, d) < TOL, "%s %s: the end square to Shell.mouth_dir" % (e.tower, e.role))
+            check(abs(e.inward[0] * e.dir[0] + e.inward[1] * e.dir[1]) < TOL, "%s %s: inward is square to the dir"
+                  % (e.tower, e.role))
+    frames = edges.end_frames(shell, dims)
+    order = [(f.tower, f.role) for f in frames]
+    want = [(s.key, role) for s in shell.seats for role in (edges.ROLE_EDGE_L, edges.ROLE_EDGE_R)]
+    check(order == want, "end_frames in the springs' order: %s" % order)
+
+
+def test_models(w, rec, shell, curves):
+    keys = [s.key for s in shell.seats]
+    n = len(keys)
+    want = [edges.MODEL_MOUTH % (keys[k], keys[(k + 1) % n]) for k in range(n)] + [edges.MODEL_TOWER % key
+                                                                                  for key in keys]
+    want += [edges.MODEL_SPINE % c[roof.K_TOWER] for c in curves]
+    check(list(rec.models) == want, "the models: %s" % list(rec.models))
+    for name, comps in rec.parts.items():
+        total = sum(len(v) for v in comps.values())
+        check(0 < total <= edges_chunk(), "%s holds %d parts" % (name, total))
+    again = rows.RowWriter()
+    edges.emit(again, shell, dims, curves)
+    check(again.tables() == w.tables(), "a second build writes the same tables")
+
+
+def edges_chunk():
+    plan = runpy.run_path(os.path.join(CONTEXT, "seoul_plan.py"), run_name="notmain")
+    return plan["CHUNK"]
+
+
+def test_checks(ctx, shell, w):
+    lines = edges.checks(ctx, w.tables(), shell, dims)
+    check(len(lines) > 0, "the module's checks report lines")
+    for ok, msg in lines:
+        check(ok, msg)
+
+
+def main():
+    ctx = make_ctx()
+    shell = roof.shell(ctx)
+    w = rows.RowWriter()
+    curves = roof.spine_curves(ctx)
+    rec, p = edges.emit(w, shell, dims, curves)
+    test_angles()
+    test_springers(w, rec, p)
+    test_ends(shell, p)
+    test_models(w, rec, shell, curves)
+    test_checks(ctx, shell, w)
+    if failures:
+        print("%d FAILED" % len(failures))
+        sys.exit(1)
+    print("ALL PASS")
+
+
+if __name__ == "__main__":
+    main()
