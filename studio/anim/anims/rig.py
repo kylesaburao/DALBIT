@@ -32,6 +32,7 @@ IK and for the self-checks; avatars with other proportions keep the same joint a
 their planted feet can slide by a few hundredths of a stud on the deepest dips.
 """
 import math
+import operator
 
 FPS = 60  # Animation Editor frame rate; every keyframe time sits on a frame.
 
@@ -86,31 +87,52 @@ SIDES = (("Left", -1), ("Right", 1))
 I3 = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
 
 
+# Each helper adds its terms left to right from 0, as the builtin sum over a generator does, so every float is the
+# same bit for bit as that sum's; matrices are 3x3, and a vector of another length takes the general path.
 def mul(a, b):
-    return tuple(tuple(sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)) for i in range(3))
+    (a00, a01, a02), (a10, a11, a12), (a20, a21, a22) = a
+    (b00, b01, b02), (b10, b11, b12), (b20, b21, b22) = b
+    return ((0 + a00 * b00 + a01 * b10 + a02 * b20, 0 + a00 * b01 + a01 * b11 + a02 * b21,
+             0 + a00 * b02 + a01 * b12 + a02 * b22),
+            (0 + a10 * b00 + a11 * b10 + a12 * b20, 0 + a10 * b01 + a11 * b11 + a12 * b21,
+             0 + a10 * b02 + a11 * b12 + a12 * b22),
+            (0 + a20 * b00 + a21 * b10 + a22 * b20, 0 + a20 * b01 + a21 * b11 + a22 * b21,
+             0 + a20 * b02 + a21 * b12 + a22 * b22))
 
 
 def tr(m):
-    return tuple(tuple(m[j][i] for j in range(3)) for i in range(3))
+    return ((m[0][0], m[1][0], m[2][0]), (m[0][1], m[1][1], m[2][1]), (m[0][2], m[1][2], m[2][2]))
 
 
 def app(m, v):
-    return tuple(sum(m[i][k] * v[k] for k in range(3)) for i in range(3))
+    v0, v1, v2 = v[0], v[1], v[2]
+    m0, m1, m2 = m[0], m[1], m[2]
+    return (0 + m0[0] * v0 + m0[1] * v1 + m0[2] * v2,
+            0 + m1[0] * v0 + m1[1] * v1 + m1[2] * v2,
+            0 + m2[0] * v0 + m2[1] * v1 + m2[2] * v2)
 
 
 def add(a, b):
+    if len(a) == 3 and len(b) == 3:
+        return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
     return tuple(x + y for x, y in zip(a, b))
 
 
 def sub(a, b):
+    if len(a) == 3 and len(b) == 3:
+        return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
     return tuple(x - y for x, y in zip(a, b))
 
 
 def scale(a, s):
+    if len(a) == 3:
+        return (a[0] * s, a[1] * s, a[2] * s)
     return tuple(x * s for x in a)
 
 
 def dot(a, b):
+    if len(a) == 3 and len(b) == 3:
+        return 0 + a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
     return sum(x * y for x, y in zip(a, b))
 
 
@@ -369,11 +391,27 @@ def fk(pose):
 
 def box_distance(point, frame_rt, centre, half):
     R, p = frame_rt
-    local = sub(app(tr(R), sub(point, p)), centre)
-    outside = [max(0.0, abs(c) - h) for c, h in zip(local, half)]
-    if any(outside):
-        return norm(outside)
-    return -min(h - abs(c) for c, h in zip(local, half))
+    return box_distance_in(point, tr(R), p, centre, half)
+
+
+def box_distance_in(point, Rt, p, centre, half):
+    """box_distance with the frame's rotation already transposed (Rt = tr(R)), for a box tested against many points:
+    the signed distance from point to the box (negative inside, by the depth to its nearest face)."""
+    d0, d1, d2 = point[0] - p[0], point[1] - p[1], point[2] - p[2]
+    r0, r1, r2 = Rt
+    l0 = (0 + r0[0] * d0 + r0[1] * d1 + r0[2] * d2) - centre[0]
+    l1 = (0 + r1[0] * d0 + r1[1] * d1 + r1[2] * d2) - centre[1]
+    l2 = (0 + r2[0] * d0 + r2[1] * d1 + r2[2] * d2) - centre[2]
+    a0, a1, a2 = abs(l0), abs(l1), abs(l2)
+    h0, h1, h2 = half[0], half[1], half[2]
+    o0, o1, o2 = a0 - h0, a1 - h1, a2 - h2
+    # max(0.0, o): o where it is above 0, else 0.0 (as max keeps its first argument on a tie)
+    o0 = o0 if o0 > 0.0 else 0.0
+    o1 = o1 if o1 > 0.0 else 0.0
+    o2 = o2 if o2 > 0.0 else 0.0
+    if o0 or o1 or o2:
+        return math.sqrt(0 + o0 * o0 + o1 * o1 + o2 * o2)
+    return -min(h0 - a0, h1 - a1, h2 - a2)
 
 
 def interpolate(a, b, u):
@@ -529,42 +567,86 @@ def fingertip(pwr, ph):
     return add(ph, sub(ph, pwr))
 
 
+# solve_arm's results by their inputs' repr (which tells -0.0 from 0.0 and 1 from 1.0): a solve depends only on the
+# arguments in its key, so a repeated one (a mirrored or rebuilt clip, a shared rest pose) reuses the first's result.
+SOLVED_ARMS = {}
+
+
 def solve_arm(side, target, pose, hint, wrist, obstacles, pole, tip=False, weight=1.0, gear=(), pull=None):
     """Shoulder and elbow angles (arm() order) that put this hand's centre (with tip, its
     fingertip) on target, with the forearm and hand held REST_MARGIN beyond ARM_RADIUS of the
     body and the furniture and GEAR_CLEAR out of the gear boxes, the elbow as near its pole as
-    the reach allows, and the angles near the hint (damped least squares)."""
+    the reach allows, and the angles near the hint (damped least squares). The solve reads only
+    the pose's trunk (LowerTorso, UpperTorso, Head): the arm's own entries are its unknowns."""
+    key = repr((side, target, pose["LowerTorso"], pose["UpperTorso"], pose["Head"], hint, wrist, obstacles, pole,
+                tip, weight, gear, pull))
+    solved = SOLVED_ARMS.get(key)
+    if solved is None:
+        solved = SOLVED_ARMS[key] = solve_arm_once(side, target, pose, hint, wrist, obstacles, pole, tip, weight,
+                                                   gear, pull)
+    return solved
+
+
+def arm_residual(side, target, pose, hint, wrist, obstacles, pole, tip, weight, gear, pull):
+    """solve_arm's residual: a function of the four arm angles (flex, out, ext, elbow) giving the list of weighted
+    misses the solve drives down, in this order: the hand (or fingertip) from its target, the angles from the hint,
+    the elbow from its pole, the upper arm's top above the shoulder, then for each forearm and hand point its
+    intrusion into each body and furniture box and each gear box. The trunk is fixed, so only the arm's chain is
+    computed per call."""
     name = "Right" if side > 0 else "Left"
-    boxes = list(BODY_BOXES) + [o[1:] for o in obstacles]
-    Rw, pw = fk(pose)["waist"]
+    s_fk = 1 if side > 0 else -1          # fk's SIDES sign for this arm
+    world = fk(pose)
+    Rw, pw = world["waist"]
     top_rest = add(pw, app(Rw, (side * SHOULDER_TOP[0],) + SHOULDER_TOP[1:]))
     elbow_goal = add(top_rest, app(Rw, (side * pole[0],) + pole[1:]))
+    ps = add(pw, app(Rw, (s_fk * SHOULDER[0], SHOULDER[1], SHOULDER[2])))
+    pivot = add(pw, app(Rw, (side * SHOULDER[0], SHOULDER[1], SHOULDER[2])))
+    elbow_off = (s_fk * ELBOW[0], ELBOW[1], ELBOW[2])
+    top_off = (side * ELBOW[0], 0.0, 0.0)
+    up = app(Rw, (0.0, 1.0, 0.0))
+    hand_rot = rx(wrist)
+    elbow_pull = ELBOW_PULL if pull is None else pull
+    clear = ARM_RADIUS + REST_MARGIN
+    tests = [(clear, tr(world[fr][0]), world[fr][1], c, h)
+             for fr, c, h in list(BODY_BOXES) + [o[1:] for o in obstacles]]
+    gear_tests = [(GEAR_CLEAR, tr(world[fr][0]), world[fr][1], c, h) for fr, c, h in gear]
+    scaled = tip or weight != 1.0
 
     def residual(q):
-        p = dict(pose)
-        s, e, w = arm_rotations(arm(*q, wrist), side)
-        p[name + "UpperArm"], p[name + "LowerArm"], p[name + "Hand"] = (s, ZERO), (e, ZERO), (w, ZERO)
-        world = fk(p)
-        pe, pwr, ph = world[name + "Arm"]
-        if tip or weight != 1.0:
+        flex, out, ext, elbow = q
+        Rs = mul(Rw, mul(mul(rx(flex), rz(side * out)), ry(-side * ext)))
+        Re = mul(Rs, rx(elbow))
+        pe = add(ps, app(Rs, elbow_off))
+        pwr = add(pe, app(Re, WRIST))
+        ph = add(pwr, app(mul(Re, hand_rot), HAND))
+        if scaled:
             r = list(scale(sub(fingertip(pwr, ph) if tip else ph, target), weight))
         else:
             r = list(sub(ph, target))
         r += [REACH_REG * (a - b) for a, b in zip(q, hint)]
-        r += [(ELBOW_PULL if pull is None else pull) * x for x in sub(pe, elbow_goal)]
-        r.append(TOP_PULL * max(0.0, dot(sub(arm_top(world, p, name, side), top_rest), app(Rw, (0.0, 1.0, 0.0)))))
+        r += [elbow_pull * x for x in sub(pe, elbow_goal)]
+        r.append(TOP_PULL * max(0.0, dot(sub(add(pivot, app(Rs, top_off)), top_rest), up)))
         for pt in arm_points(pe, pwr, ph):
-            for fr, c, h in boxes:
-                r.append(CLEAR_WEIGHT * max(0.0, ARM_RADIUS + REST_MARGIN - box_distance(pt, world[fr], c, h)))
-            for fr, c, h in gear:
-                r.append(CLEAR_WEIGHT * max(0.0, GEAR_CLEAR - box_distance(pt, world[fr], c, h)))
+            for limit, Rt, p, c, h in tests:
+                r.append(CLEAR_WEIGHT * max(0.0, limit - box_distance_in(pt, Rt, p, c, h)))
+            for limit, Rt, p, c, h in gear_tests:
+                r.append(CLEAR_WEIGHT * max(0.0, limit - box_distance_in(pt, Rt, p, c, h)))
         return r
 
-    def cost(r):
-        return sum(x * x for x in r)
+    return residual
 
+
+def cost(r):
+    """A residual's squared length, summed in order."""
+    return sum(map(operator.mul, r, r))
+
+
+def solve_arm_once(side, target, pose, hint, wrist, obstacles, pole, tip, weight, gear, pull):
+    """solve_arm's damped least squares, uncached."""
+    residual = arm_residual(side, target, pose, hint, wrist, obstacles, pole, tip, weight, gear, pull)
     q = list(hint[:4])
     r = residual(q)
+    cr = cost(r)
     damping = 1e-4
     for _ in range(150):
         jac = []
@@ -572,9 +654,9 @@ def solve_arm(side, target, pose, hint, wrist, obstacles, pole, tip=False, weigh
             qk = list(q)
             qk[k] += 1e-4
             jac.append([(a - b) * 1e4 for a, b in zip(residual(qk), r)])   # d r / d q[k], per degree
-        a = [[sum(x * y for x, y in zip(jac[i], jac[j])) + (damping if i == j else 0.0) for j in range(4)]
+        a = [[sum(map(operator.mul, jac[i], jac[j])) + (damping if i == j else 0.0) for j in range(4)]
              for i in range(4)]
-        b = [-sum(x * y for x, y in zip(jac[i], r)) for i in range(4)]
+        b = [-sum(map(operator.mul, jac[i], r)) for i in range(4)]
         dq = solve_linear(a, b)
         big = max(abs(x) for x in dq)
         if big > 20:
@@ -582,8 +664,9 @@ def solve_arm(side, target, pose, hint, wrist, obstacles, pole, tip=False, weigh
         trial = [x + d for x, d in zip(q, dq)]
         trial[3] = max(0.0, min(JOINT_LIMIT["LowerArm"], trial[3]))
         rt = residual(trial)
-        if cost(rt) < cost(r):
-            q, r, damping = trial, rt, damping / 3
+        ct = cost(rt)
+        if ct < cr:
+            q, r, cr, damping = trial, rt, ct, damping / 3
             if big < 1e-6:
                 break
         else:
