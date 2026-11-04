@@ -2,7 +2,8 @@
 """The towers' facade recesses (studio/context/seoul_towers_facade_recess.py, answers 117, 118 and 137) on the plan
 core's real ctx with every tower's design loft (as seoul_towers_loft_test switches it on) and s3's portal columns and
 collecting beam as RIG below: NEEDLE's glass steps behind columns 001 and 002, SKY GATE's behind 003, 004 and beam 002,
-GUST's not at all; the module's check passes (no fill part and no rule facet within CLEAR of the steel); the windows
+GUST's not at all; the module's check passes (no fill part and no rule facet within CLEAR of the steel, no fill part
+reaching the rule's facade on a facet no window holds) and the rows hold seoul_towers.check_rows; the windows
 take the rule's parts the fill replaces; the Exposed marks pick the members when present; no envelopes, or the
 archive lofts, give no recess and an unchanged Facade table. Run from the repo root:
     python3 studio/context/tests/seoul_towers_facade_recess_test.py
@@ -75,8 +76,10 @@ def main():
         got = sorted(e[RC.ENV_ID] for e, _ in RC.exposed(by_key[key], envs))
         report(got == sorted(want), f"{key}: the glass steps behind {got}")
         report((key in windows) == bool(want), f"{key}: windows {windows.get(key)}")
-    for passed, msg in RCC.check_recess(towers, tables, envs):
+    for passed, msg in RCC.check_recess(towers, tables, envs) + RCC.check_fills(towers, tables):
         report(passed, "check: " + msg)
+    for passed, msg in ST.check_rows(tables):
+        report(passed, "rows: " + msg)
     for key in (NEEDLE, SKY_GATE):
         t, mine = by_key[key], windows[key]
         plain, _ = ST.facade_count(t, [])

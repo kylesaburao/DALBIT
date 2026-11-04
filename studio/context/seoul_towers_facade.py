@@ -67,8 +67,9 @@ order, so Luau and Python count alike:
   their bottom (within [keyStep], CITY key_step). No other part of the towers takes those names (but a window's
   fill: Windows below) or any of [reservedNames] (CITY features, which CityLights switches too).
 - Windows (a tower's optional windows = [{facets = {k, ...}, z0, z1}], facets 1-based; seoul_towers_facade_recess's,
-  where the glass steps in behind the rig: the rule leaves each window's facets between z0 and z1 to the section's
-  rows, which may take the panel and person names there). A
+  where the glass steps in behind the rig, and seoul_towers_roof_seat's, where the roof seats outside every recess:
+  the rule leaves each window's facets between z0 and z1 to the section's rows, which may take the panel and person
+  names there; no two windows of a tower share a facet over overlapping heights, seoul_towers.merge_module). A
   window holds facet k when k is in its facets; a vertex k is inside a window that holds both facets k - 1 and k. On
   a facet a window holds, the glass's cut levels also take that window's z0 and z1 (strictly between z0 and zHi) and
   a piece with window.z0 <= za and zb <= window.z1 gets no glass. A member (a facet edge at a vertex inside a window,
@@ -369,14 +370,14 @@ def facade_detail():
 
 
 def facade_table(record, bands, windows=()):
-    """A tower's Facade row; windows (the rule's "Windows") only when it has any, so a tower without stays as it was."""
+    """A tower's Facade row; windows (the rule's "Windows") on every tower, empty when it has none, so every row has one
+    shape and the exported table type-checks."""
     rings = [dict(z=z, v=[c for p in pts for c in p]) for z, pts in record["rings"]]
     out = dict(key=record["key"], letter=record["letter"], nameKo=record["nameKo"], nameEn=record["nameEn"],
                 sourceId=record["sourceId"], centre=dict(x=record["centre"][0], y=record["centre"][1]),
                 sides=record["sides"], rings=rings, floorStep=FLOOR, lobbyTop=LOBBY_TOP, top=record["top"],
-                seed=record["seed"], model=record["model"], clearBands=[dict(b) for b in bands])
-    if len(windows) > 0:
-        out["windows"] = [dict(facets=list(w["facets"]), z0=w["z0"], z1=w["z1"]) for w in windows]
+                seed=record["seed"], model=record["model"], clearBands=[dict(b) for b in bands],
+                windows=[dict(facets=list(w["facets"]), z0=w["z0"], z1=w["z1"]) for w in windows])
     return out
 
 
