@@ -4,7 +4,7 @@ is the module the fit-out calls): the layout keys and archive roles, every named
 (wayfinding plates, keywords, element kinds, end states, flags), the sizes the corridors and risers build with (dims),
 the plan geometry helpers, right_wedge and the wall-slot search. Pure Python 3, stdlib only; not run by Rojo (.py).
 It imports no sibling module; seoul_below_corridor and seoul_below_corridor_risers import from it. Its warnings and
-errors, and those of the modules that import it, carry the corridor module's name (WHO).
+errors, and those of the modules that import it, carry the corridor module's name (WHO); warnings carry WARN.
 
 API (seoul_below_corridor's header has the module's whole API)
     dims(ctx, kit) -> Dims                  the sizes the corridor module builds with
@@ -129,7 +129,8 @@ LIGHT_KIND = "HwaWalkDown"
 
 
 def _warn(msg):
-    print("%s: %s" % (WHO, msg), file=sys.stderr)
+    """Something the corridors leave out or change: on stderr as "seoul_below_corridor: WARN <msg>"."""
+    print("%s: WARN %s" % (WHO, msg), file=sys.stderr)
 
 
 # ---------------------------------------------------------------------------------------------------- dims

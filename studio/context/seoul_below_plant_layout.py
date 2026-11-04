@@ -297,4 +297,5 @@ def door_centre(room, door):
 
 
 def no_room(fit, what):
-    print("seoul_below_plant: %s: no room for %s; left out" % (fit.room["name"], what))
+    """A piece a room has no room for: on stderr as "seoul_below_plant: WARN ...", never silently dropped."""
+    print("seoul_below_plant: WARN %s: no room for %s; left out" % (fit.room["name"], what), file=sys.stderr)

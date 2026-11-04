@@ -44,6 +44,8 @@ sys.path.insert(0, HERE)
 import seoul_below_structure as structure  # noqa: E402 (the dock sumps it builds in the hall's floor)
 from seoul_below_stores import Fit, Space, check_fin, door_zones, local_xy, plan_xy, rect_hits, warn  # noqa: E402
 
+WHO = "seoul_below_dock"  # the module name its warnings carry
+
 # The district's street vocabulary (curbs, bollards, lines, guards, the van), read from its plan: one source.
 _DP = runpy.run_path(os.path.join(HERE, "district_plan.py"), run_name="notmain")
 _G = _DP["G"]
@@ -183,12 +185,12 @@ def dock_layout(dock, hs):
         steps = (ends[end] - end * (STEPS["end_gap"] + STEPS["w"] / 2), risers, (risers - 1) * hs["STAIR_TREAD"])
     else:
         warn("%s's platform ends leave %.1f, not %.1f, for its steps; left out" % (
-            hall["name"], max(lo_free, hi_free), STEPS["w"] + STEPS["end_gap"]))
+            hall["name"], max(lo_free, hi_free), STEPS["w"] + STEPS["end_gap"]), WHO)
     if min(lo_free, hi_free) >= TROLLEY["w"] + STEPS["end_gap"]:
         trolley = (ends[-end] + end * (STEPS["end_gap"] + TROLLEY["w"] / 2), rise / TROLLEY["slope"])
     else:
         warn("%s's platform ends leave %.1f, not %.1f, for its trolley ramp; left out" % (
-            hall["name"], min(lo_free, hi_free), TROLLEY["w"] + STEPS["end_gap"]))
+            hall["name"], min(lo_free, hi_free), TROLLEY["w"] + STEPS["end_gap"]), WHO)
     face_side, s_face, cross = _ramp_face(dock, hs)
     drop = ramp["z_top"] - ramp["z_bottom"]
     s_slope = s_face            # the slope runs to the portal: the level foot is inside the hall
@@ -424,7 +426,7 @@ def _props(fit, dock, plan):
             _jack(fit, u + rc["l"] / 2, back, s, plan["rise"])
         u += rc["l"] + rc["gap"]
     if len(queue) > 0:
-        warn("%s's platform has no room for %d of its props" % (hall["name"], len(queue)))
+        warn("%s's platform has no room for %d of its props" % (hall["name"], len(queue)), WHO)
 
 
 
