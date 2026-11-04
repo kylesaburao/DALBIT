@@ -10,8 +10,9 @@ section's rows are the same on a second run. Then the design towers (answers 87 
 Site, Stadium and Production sections run, add() given tower_records(ctx, rows, sources={key: "design"}) builds each
 design lobby (seoul_towers_lobby_design) and every lobby check passes on it (the drum's parts across each joint listed
 as INFO); its Lifts rows carry b3's fields and stack at a sky floor; openings() gives the canopy and the joint; the
-Arrivals and Terraces rows are there for every design tower and absent with none; the checks catch a part in a
-megacolumn's envelope, a block across the joint's opening, a part in s5's arrival zone and a part through the ring's
+Arrivals and Terraces rows are there for every design tower and absent with none; site_obstacles' portal jambs (from
+the archive, no section read) match the Stadium section's jamb rows; the checks catch a part in a megacolumn's
+envelope, a block across the joint's opening, a part in s5's arrival zone and a part through the ring's
 glass in the middle of a bay (the self-overlap sweep); and the design rows are the same on a second run.
 Run from the repo root:
     python3 studio/context/tests/seoul_towers_lobby_test.py
@@ -43,6 +44,7 @@ DESIGN = ST.TL.DESIGN
 TOWERS_KEY = "Towers"   # seoul_plan.SECTIONS' key of this section: the design lobby needs the ones before it
 WALL_FIELDS = ("faceX", "inward", "door1Y", "pitch", "depth", "panelD", "bayWidth")   # b3: one wall for the bank
 CORNER_TOL = 1e-5       # studs: a wedge's corners against the triangle's (float error only)
+JAMB_TOL = 1e-3         # studs: a jamb's plan corners and z against s2's rows (the rows' rounding to DIGITS only)
 AREA_TOL = 1e-3         # a plate's area error, a share: levels and pieces closer than the helpers' smallest side
                         # (seoul_towers_rows.MIN_LEG) merge, so a sliver that thin is left out
 CASES = 40              # random convex polygons for the plate
@@ -194,6 +196,34 @@ def design_tables(rows, extra):
     return tables
 
 
+def jamb_parity(ctx):
+    """site_obstacles' jambs (the archive's boxes as s2 builds them) against the Stadium section's rows of each."""
+    reader = SR.reader(ctx.section(DPL.SECTION_STADIUM))
+    decoded = reader.decoded()
+    built = {}
+    for k, row in enumerate(decoded[SR.KEY_PARTS], start=1):
+        sid = decoded[SR.KEY_META][row[LY["PCOL"]["meta"]] - 1][0]
+        built.setdefault(sid, []).append(reader.corners(k))
+    jambs = DPL.site_obstacles(ctx)[DPL.JAMBS]
+    worst = 0.0
+    for j in jambs:
+        cs = [p for part in built.get(j["id"], []) for p in part]
+        if len(cs) == 0:
+            worst = math.inf
+            continue
+        gaps = []   # per edge of the pure box: (how far the rows reach past it, how far the nearest stops short)
+        n = len(j["poly"])
+        for k in range(n):
+            e0, e1 = j["poly"][k], j["poly"][(k + 1) % n]
+            ln = math.dist(e0, e1)
+            out = [((p[0] - e0[0]) * (e1[1] - e0[1]) - (p[1] - e0[1]) * (e1[0] - e0[0])) / ln for p in cs]
+            gaps += [max(out), -max(out)]
+        worst = max([worst, abs(min(p[2] for p in cs) - j["z0"]), abs(max(p[2] for p in cs) - j["z1"])] + gaps)
+    check(len(jambs) > 0 and worst <= JAMB_TOL,
+          f"site_obstacles' {len(jambs)} portal jambs from the archive are the boxes round the Stadium's jamb rows "
+          f"(every row inside, every side reached, z the same) within {worst:.5f} (JAMB_TOL {JAMB_TOL})")
+
+
 def design_negatives(ctx, towers, rows, extra):
     """A part in a megacolumn's envelope, a block across the joint's opening, a part in s5's zone, a part through the
     ring's glass mid-bay: each caught."""
@@ -251,6 +281,7 @@ def design_cases():
         check(True, f"INFO {key} (design): lobby floor {LY['area'](plan['lobby']):.0f} square studs (the hall "
                     f"{LY['area'](plan['hall']):.0f}, the neck {LY['area'](plan['neck']):.0f}), the terrace "
                     f"{LY['area'](plan['band']):.0f}")
+    jamb_parity(ctx)
     _, rows2, extra2 = design_build(site_ctx())
     check(rows2.tables()[SR.KEY_PARTS] == rows.tables()[SR.KEY_PARTS] and extra2 == extra,
           f"design stable: {rows.count()} rows and the same tables on both runs")
