@@ -1,8 +1,10 @@
 --!strict
 -- Offline test of the Seoul 2100 core (brief 42) on seoul_mock: SeoulNames, SeoulParts, SeoulBuild and the generated
 -- SeoulPlan, with the real Kit. It runs SeoulBuild.buildWith with no section modules (every section skipped, each with
--- a warning) and with one stand-in section, whose build stamps a part and fills two chunks through SeoulParts; then
--- SeoulBuild.swap twice into the mock Workspace (the second keeps the first as the backup) and a third, refused.
+-- a warning) and with one stand-in section, whose build stamps a part and fills two chunks through SeoulParts; with
+-- every section's table non-empty and a stand-in for each but Roof (the five build in order, Roof warns that its module
+-- is absent), then with Roof's stand-in present and its table empty (it isn't run and warns); then SeoulBuild.swap
+-- twice into the mock Workspace (the second keeps the first as the backup) and a third, refused.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_core.luau kit studio/context/SeoulParts.luau studio/context/SeoulBuild.luau
 -- Prints PASS or FAIL per check, then "ALL PASS" or the failures; errors on a failure.
@@ -28,7 +30,7 @@ local SeoulBuild = Mock.load(
 )
 local kit = Mock.seoulKit(kitSrc)
 local M = SeoulNames.Models
-local ORDER = { M.Site, M.Stadium, M.Production, M.Towers, M.Below }
+local ORDER = { M.Site, M.Stadium, M.Production, M.Towers, M.Below, M.Roof }
 
 -- the core alone: every section skipped
 local folder = Mock.new("Folder")
@@ -40,7 +42,7 @@ local names = {}
 for i, c in kids do
 	names[i] = c.Name
 end
-check(table.concat(names, ",") == table.concat(ORDER, ","), "the five section models in order: " .. table.concat(names, ","))
+check(table.concat(names, ",") == table.concat(ORDER, ","), "the six section models in order: " .. table.concat(names, ","))
 check(root:GetAttribute(SeoulNames.Attr.BuildVersion) == SeoulPlan.Root.version, "BuildVersion is Root.version")
 check(#Mock.warnings == #ORDER, `each skipped section warns once ({#Mock.warnings} warnings)`)
 for i, w in Mock.warnings do
@@ -72,7 +74,7 @@ local built = SeoulBuild.buildWith(Mock.new("Folder"), {
 	sections = { [SeoulNames.Modules.Site] = site },
 })
 check(seen.plan == plan and seen.kit == kit, "the section's build gets the whole plan and the kit")
-check(#Mock.warnings == #ORDER - 1, "the four empty sections still warn")
+check(#Mock.warnings == #ORDER - 1, "the five empty sections still warn")
 local A = SeoulNames.Attr
 local part = seen.part
 local stamped = part ~= nil
@@ -96,6 +98,64 @@ check(
 	tostring(SeoulParts.model(nil, M.Towers, true).ModelStreamingMode) == "Enum.ModelStreamingMode.Persistent",
 	"a persistent model is Persistent"
 )
+
+-- every section's table non-empty: a stand-in module for each section but Roof, each recording its model when built
+local S = SeoulNames.Modules
+local BUT_ROOF = { S.Site, S.Stadium, S.Production, S.Towers, S.Below }
+local EVERY = { S.Site, S.Stadium, S.Production, S.Towers, S.Below, S.Roof }
+local everyPlan = table.clone(SeoulPlan)
+everyPlan.Site = { Lowest = 0 }
+everyPlan.Stadium = { Lowest = 0 }
+everyPlan.Production = { Lowest = 0 }
+everyPlan.Towers = { Lowest = 0 }
+everyPlan.Below = { Lowest = 0 }
+everyPlan.Roof = { Lowest = 0 }
+local order: { string } = {}
+local function standIns(modules: { string })
+	local out = {}
+	for _, name in modules do
+		out[name] = {
+			build = function(parent)
+				table.insert(order, parent.Name)
+			end,
+		}
+	end
+	return out
+end
+Mock.clearWarnings()
+local noRoof = SeoulBuild.buildWith(Mock.new("Folder"), {
+	plan = everyPlan,
+	kit = kit,
+	sections = standIns(BUT_ROOF),
+})
+local FIVE = { M.Site, M.Stadium, M.Production, M.Towers, M.Below }
+check(table.concat(order, ",") == table.concat(FIVE, ","), "with SeoulRoof absent the five build in order: " .. table.concat(order, ","))
+check(#noRoof:GetChildren() == #ORDER, "with SeoulRoof absent the root still holds the six section models")
+local roofModel = noRoof:FindFirstChild(M.Roof)
+check(roofModel ~= nil and #roofModel:GetChildren() == 0, "with SeoulRoof absent the Roof model is left empty")
+check(
+	#Mock.warnings == 1 and string.find(Mock.warnings[1], S.Roof, 1, true) ~= nil,
+	"with SeoulRoof absent one warning names " .. S.Roof
+)
+
+-- Roof's module present and its table empty: it isn't run, and it warns
+local emptyRoof = table.clone(everyPlan)
+emptyRoof.Roof = {}
+table.clear(order)
+Mock.clearWarnings()
+SeoulBuild.buildWith(Mock.new("Folder"), { plan = emptyRoof, kit = kit, sections = standIns(EVERY) })
+check(table.concat(order, ",") == table.concat(FIVE, ","), "with SeoulPlan.Roof empty SeoulRoof isn't run")
+check(
+	#Mock.warnings == 1 and string.find(Mock.warnings[1], "SeoulPlan." .. M.Roof, 1, true) ~= nil,
+	"with SeoulPlan.Roof empty one warning names SeoulPlan." .. M.Roof
+)
+
+-- Roof's module present and its table non-empty: it builds last, after Towers and Below
+table.clear(order)
+Mock.clearWarnings()
+SeoulBuild.buildWith(Mock.new("Folder"), { plan = everyPlan, kit = kit, sections = standIns(EVERY) })
+check(table.concat(order, ",") == table.concat(ORDER, ","), "with every module present the six build in order")
+check(#Mock.warnings == 0, "with every module present nothing warns")
 
 -- the swap: a first root, a second (the first becomes the backup), a third refused while the backup stands
 local backup = SeoulNames.Root .. SeoulNames.BackupSuffix
