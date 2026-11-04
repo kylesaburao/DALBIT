@@ -30,8 +30,10 @@ What the facade does there (the facade rule's "Windows", seoul_towers_facade):
     rule's line moved out SET / 2 square to the member)
   - the floor line at z0, as the rule's slab edge (2 edge tall, centred on z0) either side of the frame to each jamb's
     middle, and between those a sill, the slab edge's lower half, upright (its top z0, flush with the hall's and the
-    terrace's floors), reaching in to the hall floor's edge (FLOOR_IN) where the glass stood; the spandrel the whole facet wide, as the rule's but its inner face on the glass line (the
-    rule's sits SET into the glass, in the slab edge's inner plane)
+    terrace's floors), square to the facade's lines at z0: its outer face the slab edge's, SET inside the terrace's
+    inner edge, and reaching in to the hall floor's edge (FLOOR_IN) where the glass stood; the spandrel the whole
+    facet wide, as the rule's but its inner face on the glass line (the rule's sits SET into the glass, in the slab
+    edge's inner plane)
   So the opening (the door's width, z0 to z1, through the facade's depth) holds no part.
 - Placement on the facet: the door's middle is the point at the same fraction f of the facet's outline chord at every
   height (f measured at z0 from the row's point), and a point `a` studs along and D in from the outline at height z is
@@ -308,7 +310,8 @@ def _floor(rows, tower, fr, meta, kw):
     slab_kw = dict(kw, finish=D["slabFinish"], meta=meta[SLAB])
     slabs = [facet_box(rows, lo, hi, k, -half_w, cut_l, z + e, depth, **slab_kw),
              facet_box(rows, lo, hi, k, cut_r, half_w, z + e, depth, **slab_kw)]
-    sill = _sill(rows, lo, hi, k, cut_l, cut_r, z, depth, dict(kw, finish=D["slabFinish"], meta=meta[SILL]))
+    top = _line(tower, z, slab_in)    # the slab line at the sill's top: the terrace's and the hall's floor line
+    sill = _sill(rows, lo, hi, top, k, cut_l, cut_r, z, depth, dict(kw, finish=D["slabFinish"], meta=meta[SILL]))
     zb, zt = z - e - D["spandrel"] + D["set"], z - e + D["set"]
     sp_in = D["glassIn"] - D["spandrelOut"] / 2
     slo, shi = _line(tower, zb, sp_in), _line(tower, zt, sp_in)
@@ -318,17 +321,21 @@ def _floor(rows, tower, fr, meta, kw):
     return slabs, [sill], [spandrel]
 
 
-def _sill(rows, lo, hi, k, a0, a1, z, depth, kw):
-    """The slab edge's lower half between a0 and a1 (along from the slab line's middle), upright, its top z, reaching
-    in past the slab edge's inner face to the hall floor's edge (FLOOR_IN in from the outline)."""
+def _sill(rows, lo, hi, top, k, a0, a1, z, depth, kw):
+    """The slab edge's lower half between a0 and a1 (along from the slab line's middle, as the slab edges' ends),
+    upright, its top z, square to facet k of top (the slab line at z), so its plan stands on the facade's lines at z:
+    its outer face the slab edge's (SLAB_OUT out of the envelope), reaching in past the slab edge's inner face to the
+    hall floor's edge (FLOOR_IN in from the outline)."""
     e = D["edge"]
     k1 = (k + 1) % len(lo)
-    x = TR.unit((lo[k1][0] - lo[k][0], lo[k1][1] - lo[k][1], 0.0))
-    nrm = _facet([(p[0], p[1]) for p in lo], k)[2]
+    x_lo = TR.unit((lo[k1][0] - lo[k][0], lo[k1][1] - lo[k][1], 0.0))
+    a, t, nrm, _ = _facet([(p[0], p[1]) for p in top], k)
+    x = (t[0], t[1], 0.0)
     extra = FLOOR_IN - (D["glassIn"] + D["set"])
     m_lo, m_hi = (*_lerp(lo[k], lo[k1], 0.5), z - e), (*_lerp(hi[k], hi[k1], 0.5), z + e)
-    c = TR.add(TR.add(m_lo, TR.scale(TR.sub(m_hi, m_lo), 0.25)), TR.scale(x, (a0 + a1) / 2))
-    c = TR.add(c, TR.scale((nrm[0], nrm[1], 0.0), -extra / 2))
+    c = TR.add(TR.add(m_lo, TR.scale(TR.sub(m_hi, m_lo), 0.25)), TR.scale(x_lo, (a0 + a1) / 2))
+    out = (c[0] - a[0]) * nrm[0] + (c[1] - a[1]) * nrm[1]    # c off the top line, square to it
+    c = TR.add(c, TR.scale((nrm[0], nrm[1], 0.0), -out - extra / 2))
     yaw, pitch, roll = TR.angles(x, TR.UP)
     return rows.box(c[0], c[1], c[2], a1 - a0, depth + extra, e, yaw, pitch, roll, **kw)
 
