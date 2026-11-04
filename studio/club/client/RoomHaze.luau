@@ -34,7 +34,8 @@
 --       field, patch the field zone's density (of the pit's whole build rate), patch its accent share
 --             (Rave.Mix.Accent / (White + Accent), Kit's RaveHaze_AccentShare) while the room has an accent, else 0;
 --       mist  Rave.Haze.MistShare times the pit sample's mistShare, of the mist's build rate;
---       role  the sample's ColourRole as the bus's role: base Wash, accent Accent, impact_white White, ambient Blue;
+--       role  the sample's ColourRole as the bus's role (RoomRoles.of: base Wash, accent Accent, impact_white White,
+--             ambient Blue);
 --       burst the larger of the sample's lift and the last puff's (its intensity falling to 0 over its duration).
 --     The samples' patchPhase stays unused: ClubRig keeps its patches' own drift. Puffs are frame.puffs played
 --     through Show/EventCursor (RoomEvents.cursorEvents and byId), one cursor per show's list: a seek (frame.jumped), a
@@ -55,6 +56,7 @@ local ShowNames = require("./Show/ShowNames")
 local ShowTypes = require("./Show/ShowTypes")
 local ClubWarn = require("./ClubWarn")
 local RaveHaze = require("./RaveHaze")
+local RoomRoles = require("./RoomRoles")
 
 type AtmosphereRow = RoomTypes.AtmosphereRow
 type AtmosphereZone = RoomTypes.AtmosphereZone
@@ -63,7 +65,6 @@ type AtmosphereParams = RoomTypes.AtmosphereParams
 type AtmospherePreset = RoomTypes.AtmospherePreset
 type PresetShape = RoomTypes.PresetShape
 type RoomEvent = RoomTypes.RoomEvent
-type ColourRole = RoomTypes.ColourRole
 type SceneId = ShowTypes.SceneId
 
 local MODULE = "RoomHaze"
@@ -174,9 +175,6 @@ for _, preset: AtmospherePreset in PRESET_BY_NAME do
 	PRESETS[preset] = preset
 end
 table.freeze(PRESETS)
--- the colour roles, typed as their union
-local COLOUR: { Base: ColourRole, Accent: ColourRole, ImpactWhite: ColourRole, Ambient: ColourRole } =
-	RoomNames.ColourRole
 -- every scene by its ShowNames.SceneId field name
 local SCENE_BY_NAME: { [string]: SceneId } = table.clone(ShowNames.SceneId)
 table.freeze(SCENE_BY_NAME)
@@ -333,18 +331,6 @@ local function puffLift(h: Handle, songTime: number): number
 	return h.puffLevel * math.clamp(1 - (songTime - at) / h.puffSeconds, 0, 1)
 end
 
--- the bus's role for a ColourRole
-local function roleOf(roles: Roles, role: ColourRole): string
-	if role == COLOUR.Accent then
-		return roles.Accent
-	elseif role == COLOUR.ImpactWhite then
-		return roles.White
-	elseif role == COLOUR.Ambient then
-		return roles.Blue
-	end
-	return roles.Wash
-end
-
 -- fills h.out from the frame's samples; false when the composer has no atmosphere this frame
 local function sampleInto(h: Handle, roles: Roles, frame: Frame): boolean
 	local pit = frame.atmosphere[PIT]
@@ -358,7 +344,7 @@ local function sampleInto(h: Handle, roles: Roles, frame: Frame): boolean
 	out.pit = pit.density
 	out.field, out.patch = total * (1 - share), total * share
 	out.mist = h.deps.rave.Haze.MistShare * pit.mistShare
-	out.role = roleOf(roles, pit.role)
+	out.role = RoomRoles.of(roles, pit.role)
 	out.burst = math.max(pit.lift, puffLift(h, frame.songTime))
 	return true
 end
