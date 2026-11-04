@@ -7,17 +7,20 @@ SHOW_ROOT_FIELDS and the SeoulShowPlan names). This module never loads the core:
 the section keys in SECTIONS order, is passed in.
 
 API:
-    outputs(root, tables, clients, keys, log=print, out_dir=HERE, show_out=SHOW_OUT)
-                              {path: text} for every generated module; keys are the section keys in build order
+    outputs(root, tables, clients, keys, log=print, out_dir=HERE, show_out=SHOW_OUT, types=None)
+                              {path: text} for every generated module; keys are the section keys in build order;
+                              types each section's luau_types by key (its typed tables)
     normalise(v, path)        the value as it is written: tuples as lists, floats rounded to DIGITS places, -0 as 0,
                               integral floats as ints; None, a non-finite number or another type raises, naming path
     lua_string(s)             s as a Luau string literal
     luau_type(v)              a normalised value's Luau type
     stylua(text, path)        text formatted by StyLua with the repo's stylua.toml
+    typed_local(key)          the local a typed table is written through (the core checks luau_types' keys with it)
 
 Outputs, never hand-edited: studio/context/SeoulPlan.luau (ServerStorage.DalbitContext.SeoulPlan: Root and one table
 per section), each non-empty section's own module beside it, SeoulPlan<Section>.luau, which SeoulPlan requires as
-`<Section> = require("./SeoulPlan<Section>")` (an empty section is an inline {}), and
+`<Section> = require("./SeoulPlan<Section>")` (an empty section is an inline {}; a table its script types through
+luau_types is written through a local of its exported type: typed_tables), and
 studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau (the clients' part: Root's x, y, z, mPerStud and
 version, and each section's client table). Every module stays under MODULE_CAP bytes: a section whose module would pass
 it moves its largest row lists (top-level lists of flat numeric rows: Parts first) to numbered page modules
@@ -248,6 +251,23 @@ def module_text(header, data, path):
     return stylua(header + "return " + lua(data, 0) + "\n", path)
 
 
+def typed_local(key):
+    """The local a typed table is written through: its key with a lower-case first letter."""
+    return key[0].lower() + key[1:]
+
+
+def typed_tables(table, types):
+    """(prelude, table): for each key of types, `export type <key> = <text>` and `local <typed_local(key)>: <key> =` its
+    table, which the returned table names in its place (luau-lsp checks the literal against the type)."""
+    if not types:
+        return "", table
+    out, parts = dict(table), []
+    for k, text in types.items():
+        parts.append(f"export type {k} = {text}\n\nlocal {typed_local(k)}: {k} = {lua(table[k], 0)}\n\n")
+        out[k] = Expr(typed_local(k))
+    return "".join(parts), out
+
+
 def typed_module_text(header, data, path, type_name, local):
     """A module that exports type_name (data's full type) and returns data through a local typed with it."""
     body = (f"export type {type_name} = {luau_type(data)}\n\n"
@@ -343,9 +363,13 @@ def page_ranges(pages):
     return out
 
 
-def paged_texts(key, table, out_dir, fill):
-    """{path: text}: the section module, which requires its pages and joins each moved list, then the pages."""
+def paged_texts(key, table, out_dir, fill, types=None):
+    """{path: text}: the section module, which requires its pages and joins each moved list (and writes its typed
+    tables, typed_tables), then the pages."""
     moved, pages = pack(table, MODULE_CAP * fill)
+    paged_typed = sorted(set(moved) & set(types or ()))
+    if paged_typed:
+        raise ValueError(f"seoul_plan: {key}'s typed tables {paged_typed} are paged row lists")
     name = section_module(key)
     out = {}
     for n, (page, ranges) in enumerate(zip(pages, page_ranges(pages)), 1):
@@ -364,21 +388,25 @@ def paged_texts(key, table, out_dir, fill):
                + SECTION_PAGED.format(lists=", ".join(moved), first=page_module(key, 1),
                                       last=page_module(key, len(pages))))
     path = module_path(out_dir, name)
-    body = requires + "\n" + JOIN_SOURCE + "\nreturn " + lua(joined, 0) + "\n"
+    prelude, joined = typed_tables(joined, types)
+    body = requires + "\n" + JOIN_SOURCE + "\n" + prelude + "return " + lua(joined, 0) + "\n"
     return {path: stylua(generated_header(summary, name) + body, path), **out}
 
 
-def section_texts(key, table, out_dir):
+def section_texts(key, table, out_dir, types=None):
     """{path: text} for a non-empty section: its module alone when that fits MODULE_CAP, else the module and its pages,
-    repacked at a smaller fill while a page comes out above the cap (PACK_TRIES at most)."""
+    repacked at a smaller fill while a page comes out above the cap (PACK_TRIES at most). types: its luau_types, the
+    tables written through a typed local (typed_tables)."""
     name = section_module(key)
     path = module_path(out_dir, name)
-    whole = module_text(generated_header(SECTION_SUMMARY.format(key=key), name), table, path)
+    prelude, typed = typed_tables(table, types)
+    whole = stylua(generated_header(SECTION_SUMMARY.format(key=key), name) + prelude + "return " + lua(typed, 0) + "\n",
+                   path)
     if byte_size(whole) <= MODULE_CAP:
         return {path: whole}
     fill = PAGE_FILL
     for _ in range(PACK_TRIES):
-        texts = paged_texts(key, table, out_dir, fill)
+        texts = paged_texts(key, table, out_dir, fill, types)
         if all(byte_size(t) <= MODULE_CAP for t in texts.values()):
             break
         fill *= PAGE_FILL_STEP
@@ -398,11 +426,11 @@ def unused_texts(out_dir, written, keys):
     return out
 
 
-def outputs(root, tables, clients, keys, log=print, out_dir=HERE, show_out=SHOW_OUT):
+def outputs(root, tables, clients, keys, log=print, out_dir=HERE, show_out=SHOW_OUT, types=None):
     """{path: text} for every generated module, sharing one version (a hash of the whole plan and show content):
-    SeoulPlan (Root, one require per non-empty section), each section's module and pages, any unused module, and
-    SeoulShowPlan. keys are the section keys in build order (the core's SECTIONS). Logs each module's size, with a WARN
-    above MODULE_CAP."""
+    SeoulPlan (Root, one require per non-empty section), each section's module and pages (types: each section's
+    luau_types by key), any unused module, and SeoulShowPlan. keys are the section keys in build order (the core's
+    SECTIONS). Logs each module's size, with a WARN above MODULE_CAP."""
     plan = normalise({ROOT_KEY: root, **{k: tables[k] for k in keys}})
     show = normalise({ROOT_KEY: {k: root[k] for k in SHOW_ROOT_FIELDS if k in root},
                       **{k: clients[k] for k in keys if k in clients}})
@@ -413,7 +441,7 @@ def outputs(root, tables, clients, keys, log=print, out_dir=HERE, show_out=SHOW_
     for key in keys:
         if plan[key]:
             top[key] = require_expr(section_module(key))
-            sections.update(section_texts(key, plan[key], out_dir))
+            sections.update(section_texts(key, plan[key], out_dir, (types or {}).get(key)))
         else:
             top[key] = {}
     plan_out = module_path(out_dir, PLAN_MODULE)
