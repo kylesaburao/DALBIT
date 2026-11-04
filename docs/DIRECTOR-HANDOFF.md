@@ -29,6 +29,13 @@ None set. Ask the user.
   - b5: the Site's exit-band constants into a module free of district_plan; the gate and remaining suites' results
     (running after the swap).
   - b6: nothing open; rave.sh 96/0 on 65f7dd2b.
+  - **b5's post-swap run on aebe847b:** rave.sh 96/0 and 262 suites 262/0 stand; of the remaining 130, 119 passed and
+    11 failed. Gate: no existing count rose; 13 new files aren't in the baseline (SeoulRoof, SeoulPlanRoof, SeoulPlanRoof1-8,
+    SeoulPlanTowers3, SeoulPlanBelow4, sky/client/DryZone) and need a downward --rebaseline at 0, which refuses any
+    non-zero file (owners b1, b4, b2). Roof tests: deck overlaps 1702, 8 loose rib ends, plate 11704, 281 skin parts off S,
+    25 uncovered samples, head joint 3.026. Towers: seoul_towers_test 7 FAILs, raft_test check_rafts with no slots,
+    lobby_test "NEEDLE's slot doesn't meet its raft". Site: a test for fit_all. seoul_plan_check and
+    seoul_production_plan timed out at 1800 s on the loaded pool (rerun). DalbitDistrict_Pre5o is kept until pass two.
   - **Investigate part merging in the stadium** (the user, 2026-11-03: "log a task to investigate part merging in
     stadium - it's quite laggy to load"). Owner: b1 (stadium, roof), with b4 for the towers. Find where adjacent pieces
     with the same material and colour could be built as fewer, larger parts, such as deck boards, shingles, slab
