@@ -106,7 +106,7 @@ local plan: SeoulShowPlan = {
 		y = -200,
 		z = -2000,
 		mPerStud = 0.3,
-		version = "afc62684a661",
+		version = "55eb0347c596",
 	},
 	Production = {
 		Names = {
@@ -7029,8 +7029,8 @@ local plan: SeoulShowPlan = {
 					{
 						Id = "experience.perimeter_monitor.019",
 						C = {
-							x = 1480.645,
-							y = -216.83,
+							x = 1480.907,
+							y = -219.955,
 							z = 8.5,
 						},
 						S = {
