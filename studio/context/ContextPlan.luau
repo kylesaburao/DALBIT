@@ -3,8 +3,8 @@
 -- and re-export. Units: studs. Plan frame: x east, y north, z above the datum.
 return {
 	GROUND_Z = -2000.0,
-	FALL_MARGIN = 40.0,
-	FALL_Z = -2040.0,
+	FALL_MARGIN = 85.0,
+	FALL_Z = -2085.0,
 	TIER = {
 		fin_step = 16,
 		fin_d = 3,

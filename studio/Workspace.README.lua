@@ -2074,6 +2074,13 @@ City lights       CityLights (ReplicatedStorage.DalbitSky, RunContext
                   panels warm from Kit.Palette.Glow toward
                   Context.Finish.NightGlow in steps
                   (Kit.Atmosphere.CityGlow); people keep their colour.
+                  Its roots: Workspace.DalbitContext (the context) and
+                  Workspace.DalbitSeoul.Towers (the Seoul district's
+                  towers, on the own tower's window), each found on its
+                  own by ReplicatedStorage.DalbitSky.CityRoots without
+                  waiting: an absent root is silent (one idle listener)
+                  and is picked up when it appears or streams in. Each
+                  root keeps its own floor lines.
 Cloud deck        Weather (ReplicatedStorage.DalbitSky, RunContext Client;
 (phase 5d)        DECISIONS 5d-14, 5d-25): nine banks of slow puffs in a
                   3 x 3 grid of 900-stud cells centred on the plate, the
@@ -2310,8 +2317,9 @@ after another; the club set takes the rest. The next track is loaded 20 s
 its NextAsset attribute, on every client, so the change has no gap; one that
 doesn't load is dropped and the next drawn. The tracks were picked by
 length, library and title; the user's Play review is the audition.
-Staff music controls (phase 5q, DECISIONS 5q-b3-1): the hall DJ, HWA and
-ECLIPSE (Kit.Sound.Staff; not the dining rooms or UMBRA) take skip, pause
+Staff music controls (phase 5q, DECISIONS 5q-b3-1): the hall DJ, HWA,
+ECLIPSE and the stadium (Kit.Sound.Staff; not the dining rooms or UMBRA)
+take skip, pause
 and resume, and pick a track, server-wide, from the STAFF panel or /music
 (section 15). A skip plays the track after the one playing in the zone's
 list as the STAFF panel shows it, wrapping at the end (presses in a row
@@ -2340,7 +2348,7 @@ Transport.seek): TrackStart that far before now, the player's
 TimePosition, NextStart and the next track's preload as a resume sets
 them; while paused, PausedAt moves there. Clients take it as a jump:
 MusicSync re-seeks, the cue reader skips the passed cues, DjGear plans
-the mix and drops from the new start. The event mode swaps
+the mix and drops from the new start. The house's event mode swaps
 the hall's and ECLIPSE's lists for Kit.Sound.Party (ECLIPSE: the hard set
 alone, EclipseIndustrialHeartbeat, EclipseGravityPulse, EclipseDarkMatter,
 EclipseAcidWasteland and EclipseHardstyle; the hall: DjPartyMesmerize and
@@ -2351,6 +2359,25 @@ Kit.Sound.Rotation list plays at that zone's built track's volume. Every
 track ECLIPSE plays has a cue map (Kit.ClubLife.Cues), the hard set's too
 (their ear check pending); a track with none runs ClubRig on its loudness
 detector. Every one has a tempo too (Kit.ClubLife.Tempo, asserted in Kit).
+Placed zones (brief 42): a music zone whose player a context constructor
+builds outside the Building (Kit.Sound.Placed, never Kit.Sound.Zones). The
+constructor sets the zone's name as the player's Zone attribute
+(Kit.Sound.PlacedZoneAttribute) and then tags it Kit.Sound.PlacedTag; the
+server (DalbitSound.PlacedZones) finds each placed zone by them on its own,
+now or when it is tagged later, before the house zones' waits, so a place
+without it never holds up the house zones; one not found PlacedWait (60 s)
+after the music starts warns once and is still looked for. Once found it is
+a zone like the others (its SoundSync tag and attributes, the staff's verbs,
+seek, setList). Hanmadang, the Seoul 2100 stadium: its list is its festival
+set then ECLIPSE's club set, and its party list its hard set then ECLIPSE's
+hard set, mixed into normal nights at Kit.Sound.PartyShare 0.4 (each track
+at ECLIPSE's club volume); its emitters, which the stadium's constructor
+builds round its ring, roll off Linear, near 60 and far 340, so the whole
+ring reaches the floor's centre and the sound fades out across the plaza.
+The house's event mode and event nights
+never switch it (VenueCrowdRules.houseParty); the stadium's own event (the
+STAFF panel's EVENT on its CROWD row, section 15) puts its party list in
+force and its Kit.Sound.Rotation list back (Playlists.setList).
 Street soundscape (brief 34): StreetAmbience (server) places emitters from
 DistrictPlan's points, grouped by cell into models in Workspace.DalbitStreetSound
 (StreetSoundConfig's values, StreetSoundNames' names, StreetSoundRules' points):
@@ -2374,6 +2401,8 @@ Runtime scripts, not building geometry (Rojo maps them from studio/sound/):
         skip, pick, pause, resume and setList for the staff and a phase 6
         DJ; Playlists.staff(verb, zone, key) runs a Kit.Sound.Staff verb; it
         writes each music player's Zone attribute beside its SoundSync tag),
+        PlacedZones (ModuleScript, pure: the placed zones' finding by tag,
+        which studio/sound/tests/placedzones.luau tests),
         PlaylistRules (ModuleScript: the pure transport state machine
         Playlists runs on, which studio/sound/tests/playlistrules.luau tests),
         Shuffle (ModuleScript: the draw, pure, which
@@ -3460,10 +3489,21 @@ WeatherConfig.Storm.cue, is a thunderstorm from now with no end, as ON is
 rain; section 9); DRONES: one full-width card-footer action at rest, START
 and, while a drone light show is live, STOP (it ends the show now) with
 LIVE in the heading; the staff tools (below); TELEPORT,
-an action per lift floor lowest first, two to a row in an equal grid: G
-STREET 150 LOWER over 151 MOONLIGHT 181 SKY GARDEN (Panel.Teleports and
-TeleportLabels, from Kit.Lifts.Floors' keys and English names, as the lift
-HUD shows each floor). The list stands at most Panel.MaxHeight (0.65) of
+an action per target, group by group (Kit.Lifts.TeleportGroups: MOONLIGHT,
+SEOUL TOWERS, BELOW), each group's actions two to a row in an equal grid:
+MOONLIGHT's lift floors lowest first, G STREET 150 LOWER over 151
+MOONLIGHT 181 SKY GARDEN (from Kit.Lifts.Floors' keys and English names,
+as the lift HUD shows each floor), then the Seoul towers' floors and the
+stadium's levels below (Kit.Lifts.ExtraTeleports, then the Seoul banks'
+teleport points that SkyTeleports adds at server start from the Seoul
+plan, studio/sky/SkyTeleports), in that
+order (the Panel's Teleports, TeleportLabels and TeleportGroupOf, one per
+chip, and TeleportGroupIds and TeleportGroupLabels, one per group). A
+group with no chips draws nothing, and each group's sub-heading stands
+over its chips only while more than one group has chips
+(ReplicatedStorage.DalbitSky.TeleportTargets.headed), so with Moonlight's
+floors alone the section is as one grid under TELEPORT. The list stands
+at most Panel.MaxHeight (0.65) of
 the screen, never past its top, and scrolls beyond that, so on a phone
 TIME shows and the rest scroll up. A
 time tab jumps to that time and holds it; CYCLE runs the automatic
@@ -3474,8 +3514,8 @@ state, never the tap); the disc's ring lights while the panel is open. A tap fir
 ReplicatedStorage.SkySync.Request with ("Cue", a time), ("RainCue", a rain
 cue), ("Drones", On) (a show from now; nothing while one is live; section
 13), ("Drones", Off) (ends the live show now; nothing while none is) or
-("Teleport", a floor key); the server drops any request that isn't
-a known cue or floor or isn't from staff. Before the staff check or any
+("Teleport", a target's key); the server drops any request that isn't
+a known cue or target or isn't from staff. Before the staff check or any
 reading of the value, a request must name a known request, carry a value
 of at most Staff.valueMax bytes (the longest banner in four-byte
 characters) and pass the sender's DalbitShared.Limiter, one request of a
@@ -3489,12 +3529,13 @@ replacing the waiting one (latest wins): one waits per control at most and
 only a repeat under Staff.requestGap is dropped (StaffRules.press,
 release). The chat commands /sky (a time or cycle), /rain (on, off,
 auto or storm), /drones (DroneConfig.Commands; /drones off ends the live
-show) and /tp (g, 150, 151 or
-181, any case) are the backup for the
+show) and /tp (g, 150, 151, 181 or another target's key, any case) are
+the backup for the
 same people, through the same check (server-side TextChatCommands).
 A teleport lands on that floor's lift lobby floor, FrontStep (3.5) in from
 the west bank's doors at the lobby's middle, before its middle door, facing
-into the lobby (Kit.Lifts.Teleport; plan 61.5, 134 on every floor). The
+into the lobby (Kit.Lifts.Teleport; plan 61.5, 134 on every floor); an
+ExtraTeleports target lands on its own point, facing the same way. The
 server refuses it, with no word and no fade, while the player is in a lift
 car (LiftCar), seated, dead or already teleporting; otherwise it fades the
 player's screen to black (Panel.TeleportFadeOut, 0.5 s; a black sheet in
@@ -3504,7 +3545,7 @@ the character by PivotTo and fades back in (TeleportFadeIn, 0.5 s).
 Staff tools (phase 5q, DECISIONS 5q-b3-1 to 5q-b3-4; VISIT phase 6b2):
 more sections in the panel's list, between DRONES and TELEPORT, every
 word English. MUSIC
-HALL, MUSIC HWA and MUSIC ECLIPSE: SKIP and PAUSE as two halves
+HALL, MUSIC HWA, MUSIC ECLIPSE and MUSIC STADIUM: SKIP and PAUSE as two halves
 (HudChips.pair; PAUSE reads RESUME, lit, while paused), then a list box
 (HudTracks.list, three 32 px rows, scrolling, no count) of the zone's list
 in force, each by its short title in its own case (Kit.trackTitle: the
@@ -3523,7 +3564,31 @@ while it is on ends it first, putting back what it kept with the crowd at
 that level (StaffRules.crowd; Kit.Atmosphere.Event). While SkySync's
 EventLocked is true (an automatic event night; Kit.Atmosphere.Panel's
 LockAttribute and LockReason, Kit.Atmosphere.EventNights' own) EVENT is selected, the levels are the track's unavailable tabs (HudTracks.available: dim, not selectable) and take no press, and the
-reason stands under the heading.
+reason stands under the heading. This CROWD row is the restaurant's
+NPC crowd and stays as it is beside the show venues' rows.
+Show venues' CROWD rows (brief 42; Kit.ShowCrowd): one per show venue
+(ECLIPSE, the stadium), right after that venue's MUSIC section
+(PanelLayout.musicSlots; PanelVenueCrowd). Its heading is CROWD and the
+venue's label, with the state in force on the right (the setting, or AUTO
+with the level it resolves to: AUTO (NIGHT)); then one tab track in one
+row, AUTO OFF LOW NIGHT FULL. AUTO follows the clock (LOW by day, NIGHT
+while the sky is dark, FULL while the venue's event is on); the others
+hold their level until set back to AUTO. The stadium's row has an EVENT
+card-footer action under its track, lit while its own event is on: on,
+its zone's party list is in force, off, its normal list back (section 14,
+Placed zones). The stadium follows only its own event, ECLIPSE the
+house's. A tab sends ("VenueCrowd", "<id> <setting>") and EVENT
+("VenueEvent", "<id> On" or "<id> Off"), each venue paced on its own;
+neither is locked on event nights, and neither has a chat command. The
+state lives on one Configuration, ReplicatedStorage.DalbitShow.VenueCrowd,
+per venue Setting_<id> (the staff's setting, AUTO at start), Level_<id>
+(the level in force) and, for the stadium, Event_<id> (true while its
+event is on); the sky server (SkyVenueCrowd) is its only writer, resolving
+every level again on each change of SkySync's NightDark and Event and of
+the venue's setting or event, and the show system's crowds read it. The
+rows follow the Configuration, never the tap. The one set of rules is
+ReplicatedStorage.DalbitSky.VenueCrowdRules (offline test
+studio/sky/tests/venuecrowd.luau).
 LIGHTS (PanelLights), after CROWD (the spec doesn't draw it; brief 36 answer 12 keeps it, in the spec's components): BLACKOUT DROP, STROBE BURST, LASER SWEEP, FOG BLAST, AUTO, CONFETTI as card-footer actions two to a row in an equal grid, as TELEPORT (ClubLightsNames.KINDS and Label); an action sends ("Lights", kind) and /lights <kind> (LightsRow.Commands, any case) does the same, through the same request and checks, the kind checked against KINDS, to ServerScriptService.DalbitClub.ClubLights.request (section ECLIPSE LIGHTS); never locked, so event nights take it too; the running cue's action is lit as this client's ClubLightsRig shows it (the local player's ClubLightsRunning, the rig's own end: BLACKOUT DROP at its drop, LASER SWEEP after its bars), else AUTO, and the heading names it; FOG BLAST and CONFETTI are momentary actions beside it, each lit from its own channel's stamp (LightsFogAt, LightsConfettiAt) for its length (ClubLightsConfig.FogSeconds, ClubBlastsConfig.Confetti.Seconds; LightsRow.window), then at rest.
 BANNER: a full-width text field (HudInputs.field, the staff's own case; at
 most Kit.Atmosphere.Banner.Max, 100, characters), then SEND across the row
@@ -3544,8 +3609,8 @@ while one is up sees the time it has left. The requests are ("Music",
 through the same request as the sky's: staff only, each control its own
 0.5 s limit with repeats waiting their turn, values
 read by ServerScriptService.DalbitSky.StaffRules. Chat: /music <zone> <verb>
-(hall, hwa or eclipse; skip, pause, resume, or pick <track by key or
-title>), /crowd low|normal|busy, /banner <text>, /event [on|off]
+(hall, hwa, eclipse or stadium; skip, pause, resume, or pick <track by
+key or title>), /crowd low|normal|busy, /banner <text>, /event [on|off]
 ("/event" alone flips it) and /visit <chip or key> (seoah, oda ryu,
 han_seoah, random; any case).
 VISIT (phase 6b2, decision 70), between BANNER and TELEPORT: RANDOM across
@@ -4681,7 +4746,8 @@ The skyline's and the own tower's parts are structural and locked (section
              TaxiMotion clone (Enabled, RunContext Client), which flies
              the craft and makes each one's hum on the client.
 Sky          The city's lights, their night glow and the cloud deck run
-             on each client (sections 9, 13) from ContextPlan.CITY and
+             on each client (sections 9, 13; the lights also under
+             Workspace.DalbitSeoul.Towers) from ContextPlan.CITY and
              ContextPlan.CLOUDS, which ServerScriptService.DalbitSky
              publishes on ReplicatedStorage.SkySync; they change no part
              on the server, so the context's snapshot is unchanged by
@@ -5024,7 +5090,9 @@ HUD             A panel ScreenMargin in from the screen's left
                 ride from a player it waits on.
 Staff teleport  Staff also reach every floor's lift lobby, just outside
                 the west bank's doors, by the sky panel's TELEPORT chips
-                or /tp (section 15); never from inside a car.
+                or /tp (section 15); never from inside a car. A tower
+                bank's floors with a teleport point are chips of its
+                tower's group (Tower banks, below).
 Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
                 Kit.Sound.Assets keys, on each Cab's emitter (section 14).
 Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
@@ -5050,7 +5118,45 @@ Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
                 cars'. Trays: ServiceLift (stand, load, Arrived, unload,
                 rackFree, call): a tray welded to a rack slot rides under the
                 car; load calls the car to its floor when it is not open there.
-6a tickets      House NPC parties ride the same cars: Lifts.arrive(floor,
+Tower banks     Lift banks in other towers and below the street, declared
+                by data: Tower records (ServerScriptService.DalbitLifts.
+                LiftTowers, pure Luau: its header and types give the
+                shape), from Kit.Lifts.Towers (static, empty today) and,
+                at server start, from the Seoul plan when
+                ServerStorage.DalbitContext holds it (SeoulBanks): the
+                three towers' banks from SeoulPlan.Towers.Lifts
+                (LiftTowerRows; L LOBBY, an optional terrace stop (its
+                storey, 테라스 TERRACE) and the sky deck's storey, names
+                in Kit.Lifts.TowerFloors) and the five lifts below the
+                street from SeoulPlan.Below.LiftFields (LiftFields). Each bank has floors of
+                its own (each its level, lobby path, Korean and English
+                names, the figure its displays, panels and HUD show, its
+                counter number, framed doors or not, and a staff teleport
+                point or none), one landing wall of doors, its cars'
+                names and numbers, its home floor (where its cars start),
+                its cab height and a directory plate or none. The same
+                runtime runs it as Moonlight's banks: its cars, a landing
+                on each of its floors with one call panel, a display and
+                held strip per door and its plate, its lobbies' leaves
+                tagged to its own cars; no NPC tickets ride it. Every
+                bank's displays, panels and LEDs size their text for that
+                bank's floors and car numbers alone (LiftGeometry.Served).
+                A tower bank's floors never enter Kit.Lifts.Floors, so no
+                NPC, food, house or Moonlight teleport code sees them; its
+                keys, bank and car names are unique across every bank.
+                LiftTowers.check validates the data against Moonlight's
+                names (LiftTowers.Reserved) and Kit's clearances: a bank
+                with a problem warns and stays off. At server start
+                LiftBanks.towers starts each valid bank on its own
+                lobbies under Workspace: one with a lobby missing warns
+                and stays off. Tower banks start without Moonlight's
+                Building: when Workspace.Dalbit.Building or two of its
+                lobbies are missing, Moonlight's banks stay off (warned)
+                and the tower banks run. Each tower names a staff teleport group
+                (Kit.Lifts.TeleportGroup: Towers, Below; LiftTowers.groups
+                and teleports). Offline tests: studio/lifts/tests/
+                towers.luau and towerrun.py.
+6a ticketsHouse NPC parties ride the same cars: Lifts.arrive(floor,
                 n, timeout, from) and Lifts.depart(floor, n, timeout, to)
                 give tickets with spots inside the car, clear of anyone
                 already in it (Lifts.board), each deep enough that its
@@ -5475,15 +5581,19 @@ Kit.Lifts.Floors, with the displays' and the HUD's names (brief 15 section
                         (OWN.junction_gap above Moonlight's deck top).
                         Lobby: DalbitContext.SkyGarden.Core181.LiftLobby.
 A lobby path resolves under Workspace.Dalbit.Building, else under
-Workspace; Lifts.start serves the floors whose lobbies are built.
-Fall height     Workspace.FallenPartsDestroyHeight is ContextPlan.FALL_Z,
-                -2040: two floor modules under the ground, under the
-                district's lowest part (district_plan.py check F), so a
-                player at the street is never removed (Build5o.settings
-                wrote -2040 in MOONLIGHT). A player in a lift shaft's
-                void is set out on the nearest live floor first (section
-                22, Void net), and one who falls from a fall edge is carried
-                back by the updraft's net long before (section 32).
+Workspace; Lifts.start serves the floors whose lobbies are built. The
+tower banks' floors are their own, never in this table (section 22,
+Tower banks).
+Fall height     Workspace.FallenPartsDestroyHeight is ContextPlan.FALL_Z
+                (Build5o.settings sets it), FALL_MARGIN under the ground:
+                under the Seoul 2100 stadium's lower technical level with
+                two floor modules to spare, and under the district's
+                lowest part (district_plan.py check F), so a player at
+                the street or the stadium is never removed. A player in a
+                lift shaft's void is set out on the nearest live floor
+                first (section 22, Void net), and one who falls from a fall
+                edge is carried back by the updraft's net long before
+                (section 32).
 
 
 26. THE REACH BAND (phase 5o)
@@ -6597,4 +6707,132 @@ Spots          Counters (10, in plan azimuth order: Station, Stand) and
 Values         Plan studs from the archive through s1's ctx (answer 39's
                transform); finishes Kit.Palette keys and
                K:SeoulTowers.TowerWhite only.
+
+33.4 TOWERS (s4)
+----------------
+바늘 NEEDLE (A), 바람 GUST (B) and 하늘문 SKY GATE (C), iteration 2: the
+archive's bearings and heights in the reference image's shapes
+(docs/detail-notes/seoul/towers-v2-reference.png; brief 42 answers 69 to
+113). Iteration 1, the archive's lofts, is on seoul.
+Status         Trial 3 (s4-v2t3: shells, lit lines, crowns, the pad swap) is
+               the place candidate; the joint lobby and foot ring (s4-lobby)
+               and NEEDLE's and GUST's sky floors (s4-sky) integrate on
+               s4-v2int.
+In progress    On s4 branches: answer 112's slide, the terraces, SKY GATE's
+               pod and the steel collar plates.
+Towers         Each about twice the archive's width (WIDTH_SCALE), with the
+               archive's height:
+                 Needle   A, 1,000 m. Near-round, 24 sides, a bullet taper
+                          (foot x (1 - 0.55 (z / 800 m)^1.6)) to the 800 m
+                          sky floor, then a glass point of 5 stepped tiers
+                          (each 0.8 the one below) and the mast.
+                 Gust     B, 900 m. A chamfered box 1.3 times longer than
+                          wide (chamfers 15% of the half side) on the
+                          archive's taper, turning a quarter turn
+                          anticlockwise seen from above round a straight
+                          core; a flat top stepped side by side, the outer
+                          half (away from NEEDLE) about 3% of the height
+                          taller.
+                 SkyGate  C, 800 m. A curved slab, 306 studs at the foot,
+                          about 190 at the waist (two thirds up) and the
+                          crown, its stadium face hollowed like a sail; an
+                          open frame crown, its opening from 700 m to a beam
+                          at about 785 m under a roof slanting to 800 m, a
+                          planted ledge at each mouth.
+Placement      Each tower stands on its pad's archive bearing, moved in until
+               its base meets the drum's outer wall: NEEDLE behind the
+               stadium on the axis, GUST north of the axis and SKY GATE south
+               (answer 109's swap: seoul_towers_loft.PADS stands GUST on
+               tower C's bearing and SKY GATE on B's). Answer 112: both slide
+               about 8 studs (at least 7.7) round the drum away from the
+               boulevard, still mirror images and against the drum, so
+               Hanmadang-gil's T fits between the Bamboo Prism and SKY GATE;
+               the front gap between them widens slightly.
+               seoul_towers_loft.design_centre places each tower; the
+               footprints and joints derive from it.
+Joint          A shared lobby with the concourse: an opening through the
+               drum's wall on the tower's bearing, from exit to exit (the two
+               stadium exits beside each tower open into its lobby). The
+               rig's two megacolumns rise through the lobby, framing the way
+               in; its trusses leave the drum-side face at about 120 studs.
+               Answer 113: the lit end runs framing the opening start where
+               the foot ring's glass meets the opening's end line; s2's foot
+               band (plinth, glow, lip) stops short of them; on NEEDLE and
+               SKY GATE the clerestory starts where the ring glass ends; the
+               concourse slab is cut inside the opening (the plan core's
+               owner), so the lobby's floor is the only floor there.
+Lobby          Model Lobby in each tower's Persistent model: the stone floor
+               at s2's slab from the foot ring to s2's seam, the oak ceiling,
+               the ring's glass, the neck under s2's opening head with its
+               glass end walls and the clerestory, the core and its
+               LiftLobby (the Lobby lift row, L), the bilingual name, the
+               reception desk, floating seating groups, trees and the
+               stadium sign's pylon; the street entrance and its canopy on
+               the side away from the drum. Arrivals reserves s5's podium
+               stair and service lift (answer 100, a slot through the raft).
+Foot ring      Round each base up to LOBBY_TOP (the house lobby's double
+               height): s2's Stainless fins at s2's pitch, a BlackStone
+               plinth, a warm Glow strip and a stone lip. Its roof, at
+               TERRACE_Z, is the terrace's floor.
+Terrace        In progress (answers 96 to 107): a walkable planted horseshoe
+               24 studs out that skips the drum side, behind a waist-high
+               glass rail with a planter strip, closed at each end by a glass
+               screen behind the drum's fins; an open stair from the lobby
+               through a glass door, and the lift stop 3층 테라스 TERRACE
+               (storey 3, Kit.Lifts.TowerFloors.Terrace). The Terraces table
+               holds its plan.
+Sky floors     NEEDLE: the crown's clear-glass room at 800 m (its glass band
+               reads as the lit ring), storey 200. GUST: 850 m, in a clear
+               band of the facade, storey 213. Each has a bar of 6 to 8
+               stools, sofa groups off the glass, telescopes with plates
+               naming the towers they look at, and benches; every sitting
+               place is a Seat. The stop reads <storey>층 전망대 SKY DECK
+               (Kit.Lifts.TowerFloors.SkyFloor). SKY GATE, in progress: the
+               glass pod on the frame's deck at 700 m, storey 175.
+Show runs      17 runs. Each is one model under its tower's model, named by
+               its run id house.<Tower>.<role>.NNN, tagged ShowFixture
+               (VenueNames.Tag.Fixture) with ShowVenue hanmadang and ShowRun
+               its id; each part is a flat Tower white band
+               (K:SeoulTowers.TowerWhite) carrying ShowDomain and ShowSample.
+               SeoulPlan.Towers.Show ({Venue, Runs}) lists them and
+               ArchDomains holds their domains (radius 1). Steadily lit until
+               the stadium's show drives them.
+                 Needle   ribbon.001-004: two bands winding each way, a node
+                          plate at each crossing, the V at the sky deck
+                 Gust     corner_line.001-004 on the twisting chamfers;
+                          diagonal_line.001-004, one per face, winding with
+                          the twist; outline.001 (ring) round the stepped top
+                 SkyGate  frame_edge.001 and .002 (rings) round the
+                          boulevard and stadium mouths; curve_line.001 (the
+                          post's line), .002 (the far face's foot)
+Steady         Outside the show: the foot ring's warm Glow strip, SKY GATE's
+               warm P:Glow ribs under the frame's beam, NEEDLE's MastGlow tip
+               (the house mast lamp, kept on by CityLights) and the lit
+               floors, about a quarter, switched by CityLights.
+Contracts      seoul_towers.footprints(ctx, sources) and reach(ctx, sources),
+               for s1: each tower's concave footprint (base, raft, foot ring)
+               cut along the drum's outer line, and its reach.
+               seoul_towers_joint.joint(ctx, name), for s2 and s3: key, name,
+               centre, face, opening (halfDeg, edges, width), seam, crescent,
+               gaps, ring (outline, topZ), terrace (z, ends), arch_spring.
+               s3's seoul_show_runs.TOWER_RUNS: every tower run by role,
+               topology and count.
+Files          studio/context: seoul_towers.py (the section, footprints,
+               reach, merge_module) with seoul_towers_values, _loft (shapes,
+               DESIGN_SPECS, SOURCE, PADS, design_centre), _drum_line,
+               _joint, _frame, _frame_levels, _facade, _lines (the Runs API),
+               _crown, _crown_band, _crown_gate, _crown_checks, _lift, _lobby,
+               _lobby_checks, _sky, _sky_view, _sky_checks, _gallery, _heads,
+               _rows and _layout (.py); the v2 lobby's
+               seoul_towers_lobby_design, _plan and _checks (.py). Generated:
+               SeoulPlanTowers (pages SeoulPlanTowers1 and 2). Constructors:
+               SeoulTowers.luau (reads SeoulPlan.Towers, marks the runs
+               through SeoulShow) and SeoulTowersFacade.luau (the facade rows
+               from the compact Facade table). Tests:
+               studio/context/tests/seoul_towers_*.
+Values         Finishes Kit.Palette, Context.Finish and Kit.SeoulTowers.Finish
+               (TowerWhite, LiftDoor). Storeys by answer 67's 4 m rule.
+Locks          Structural, locked: shells, slabs, glass, guards, frames,
+               crowns, lit run members. Unlocked: lift leaves, furniture,
+               telescopes, plates, lights (DECISIONS, brief 42).
 ]==]

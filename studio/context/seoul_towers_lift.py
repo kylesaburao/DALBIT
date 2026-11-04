@@ -5,7 +5,9 @@
 API
     lift_layout(ctx, tower) -> dict: the lift bank's plan geometry (the same for every floor of the tower, so landings
         stack): s (the hall's side along plan x, +1 or -1), faceX, door spans, shaft voids, the hall, the core, about
-        core_centre(tower) (the tower's centre; a design tower's moved by DESIGN_CORE_OFFSET[key], zero today)
+        core_centre(ctx, tower)
+    core_centre(ctx, tower) -> (x, y): the core's plan centre: the tower's centre, a design tower's moved by
+        DESIGN_CORE_OFFSET[key] (plan dx, dy studs), so its Lobby, Terrace and SkyFloor landings stack
     lift_lobby(rows, tower, z_floor, parent_model, *, ctx, ids, floor_key, z_base=None, z_top=None) -> (model, row):
         builds the Model `LiftLobby` under parent_model (a Models index) at finished floor z_floor and returns its
         Models index and its `Lifts` row (below). The sky floors call it with floor_key "SkyFloor" and their own
@@ -106,8 +108,9 @@ M_PER_STUD = CP["M_PER_STUD"]
 LOBBY_STOREY = 1               # the street lobby's figure (b3 shows it as L)
 FRAMED = False                 # the doors open in the lift wall's plain reveal: no brass architrave (Kit.Lifts.Floors'
                                # framed), so b3's held strip runs tight round the opening on the wall's face
-# a design tower's core (and so its every landing) off the placed centre, plan (dx, dy) studs per tower key: none
-# today; SKY GATE's may move north to clear its sky floor's pod
+# A design tower's core (and so its every landing) off the tower's placed centre, plan (dx, dy) studs per tower key.
+# NEEDLE's and GUST's sky floors fit round the core where it stands. SKY GATE's is zero while its sky floor (the pod)
+# isn't built (seoul_towers_sky's NOTE names why), so no landing needs its hall's lobby strip.
 DESIGN_CORE_OFFSET = dict(Needle=(0.0, 0.0), Gust=(0.0, 0.0), SkyGate=(0.0, 0.0))
 
 
@@ -117,7 +120,7 @@ DESIGN_CORE_OFFSET = dict(Needle=(0.0, 0.0), Gust=(0.0, 0.0), SkyGate=(0.0, 0.0)
 
 def lift_layout(ctx, tower):
     """The bank's plan geometry for the tower (every floor's): see the module docstring."""
-    cx, cy = core_centre(tower)
+    cx, cy = core_centre(ctx, tower)
     s = 1 if cx >= ctx.root.x else -1     # the hall opens toward the street entrance's side along plan x
     l_u = CORE_WALL + SHAFT_D + LOBBY_WALL + HALL_D
     ub = -l_u / 2
@@ -141,13 +144,13 @@ def lift_layout(ctx, tower):
                 faceX=x(uf), dir_v=(doors[-1][1] + v1) / 2, call_v=(doors[0][1] + doors[1][0]) / 2)
 
 
-def core_centre(tower):
-    """The core's plan centre: the tower's centre, a design tower's moved by DESIGN_CORE_OFFSET."""
+def core_centre(ctx, tower):
+    """The core's plan centre: the tower's centre, a design tower's moved by DESIGN_CORE_OFFSET (module docstring)."""
     cx, cy = tower["centre"]
-    if tower["source"] == TL.DESIGN:
-        dx, dy = DESIGN_CORE_OFFSET[tower["key"]]
-        return cx + dx, cy + dy
-    return cx, cy
+    if tower["source"] != TL.DESIGN:
+        return cx, cy
+    dx, dy = DESIGN_CORE_OFFSET[tower["key"]]
+    return cx + dx, cy + dy
 
 
 def local_rect(lay, u0, u1, v0, v1):

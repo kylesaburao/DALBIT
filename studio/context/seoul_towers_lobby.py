@@ -631,9 +631,7 @@ def build_lobby(ctx, rows, tower, ids):
 def add(ctx, rows, towers):
     ids = TR.HouseIds()
     lifts, opens = {}, {}
-    for tower in towers:
-        if tower["source"] == TL.DESIGN:
-            continue
+    for tower in ST.archive_towers(towers):
         row, ops = build_lobby(ctx, rows, tower, ids)
         lifts[tower["key"]] = {FLOOR_LOBBY: row}
         opens[tower["key"]] = ops
