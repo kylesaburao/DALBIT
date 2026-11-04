@@ -119,8 +119,8 @@ def test_envelopes(ctx):
         spring, (_, h) = c[roof.K_SPRING], c[roof.K_SECTION]
         first = min((b for e, b in zip(envs, boxes) if e[roof.E_ROLE] == roof.ENV_SPINE),
                     key=lambda b: math.dist(b.c[:2], spring[:2]))
-        check(first.s[2] <= h + dims.skin_up() + envelopes.RUN_RISE + TOL,
-              "%s's spine box at its spring is its section and skin within RUN_RISE (%.3f tall)"
+        check(first.s[2] <= h + dims.skin_up() + dims.RUN_RISE + TOL,
+              "%s's spine box at its spring is its section and skin within dims.RUN_RISE (%.3f tall)"
               % (c[roof.K_TOWER], first.s[2]))
 
 
