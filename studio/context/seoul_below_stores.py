@@ -10,7 +10,8 @@ What it owns
   side is a mesh cage (Grate wires on posts, a gateway) round steel shelving with parts bins.
 - The workshop (WORKSHOP_KIND): benches with tools under pegboards on one long wall, a vice; a welding bay behind smoked
   screens, a tool cabinet and a pillar drill on the other; the floor between them clear.
-- A bilingual sign over every door of these rooms, outside (SIGNS).
+- A bilingual sign over every door of these rooms, outside: the kind's ROOM_SIGNS words (seoul_below_signs), else
+  SIGNS' store or workshop.
 - The shared emitter (Space, Fit) and record helpers the dock module (seoul_below_dock.py) uses too.
 
 API
@@ -35,6 +36,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import seoul_below_kit as KIT  # noqa: E402 (the racking's sizes are the kit's; build() is handed the same module)
+from seoul_below_signs import room_sign  # noqa: E402 (a store kind's own plate words, else STORE)
 
 _KH = KIT.house()
 
@@ -363,7 +365,7 @@ def _store(w, kit, hs, room, ids):
         _cage(fit, inside, zones, off, room["h"])
     for i, r in enumerate(racks):
         _rack(fit, r, room["h"], MIX[room["kind"]], i)
-    _door_signs(rfit, room, SIGNS["store"])
+    _door_signs(rfit, room, room_sign(room["kind"], SIGNS["store"]))
 
 
 def _rack_levels(h):

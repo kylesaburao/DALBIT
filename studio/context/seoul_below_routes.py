@@ -19,7 +19,7 @@ from seoul_below_base import (  # noqa: E402
     L12_STAIRS, LEAD_IN, LEG1, LEG1_MAX, LIFT_IDS, LIFT_VALUES, PIT_SIDES, PRIMARY, RING_SIGNS, ROOMS, SPIRAL_PER_SIDE,
     STAIR_RISER, STAIR_T, STAIR_TREAD, STEP, SUMP, TURN_MAX, TURN_STEP, VEST, add, angle_gap, at, box_poly,
     chord_corridors, corridor, cpoly, dirv, gallery_yaw, grow, heading, inside_convex, level_z, ngon, open_corridor,
-    patch, project, rect_poly, ring_reach, room, room_on, rpoly, sat_depth, seg_poly, side_point, side_yaw,
+    patch, project, rect_poly, ring_reach, room, room_on, rpoly, sat_depth, seg_poly, side_point, side_yaw, DOOR_OPENING,
 )
 
 # ---- the stage pit, its square spiral, the stage lift and the hub --------------------------------------------------
@@ -303,8 +303,8 @@ def risers(L):
         # the vestibule stands off the pad face by its own wall (the well's outer face meets that wall's outer face)
         v = room(L, f"Riser vestibule T0{i}", "vestibule", "L1", at(face, normal, L.RWT + VEST / 2, 0), normal - 90,
                  VEST, VEST)
-        v["doors"].append(dict(side="v-", s=0.0, width=ris["d"] - 2 * GRID, to=f"Riser vestibule T0{i}",
-                               kind="opening", height=pad["z0"] - H["L1"]))
+        # the well's own wall opens its full width to the vestibule's ceiling: the vestibule's wall opens with it
+        v["doors"].append(dict(side="v-", s=0.0, width=ris["d"] - 2 * GRID, to=f"Riser well T0{i}", kind=DOOR_OPENING))
         patch(L, at(face, normal, L.RWT / 2, 0), normal, ris["d"] - 2 * GRID, L.RWT, "L1", v["name"],
               f"Riser well T0{i}")
         L.floors.append((f"riser well T0{i}", box_poly(well), "L1", "aisle"))

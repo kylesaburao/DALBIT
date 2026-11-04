@@ -71,9 +71,14 @@ LIGHT_FACE_DOWN = "Bottom"         # a ceiling fitting's light shines down
 SIDES = ("u-", "u+", "v-", "v+")   # a Room record's walls: at u = -w/2, u = +w/2, v = -d/2, v = +d/2
 SERVICE_ORDER = ("sprinkler", "detector", "sprinkler", "speaker", "sprinkler", "diffuser")  # Build/init's HWA_SERVICES
 STYLE_PLATE, STYLE_EXIT = "plate", "exit"
-# a Room door's kind: a lift's landing in that wall, a plain opening the wall's full height that the shaft's door wall
-# fills (no leaves, no casing)
+# a Room door's kinds: a lift's landing in that wall, a plain opening the wall's full height that the shaft's door wall
+# fills (no leaves, no casing); a plain opening up to the ceiling lining (or its record's `height` over the finished
+# floor), no leaves or casing, where another element's own opening stands behind it (a riser well's foot)
 DOOR_LIFT = "lift"
+DOOR_OPENING = "opening"
+DOOR_HEIGHT = "height"        # an opening door's clear height over the room's finished floor (optional)
+PLAIN_DOORS = frozenset((DOOR_LIFT, DOOR_OPENING))   # the kinds with no leaves and no casing
+DOCK_PASSAGE = "passage"   # the Dock record's key for its passage Room (the yard stair's, beside the ramp)
 FLAG_DECOR, FLAG_STRUCT, FLAG_NOSHADOW = "d", "s", "n"
 FLAGS_DECOR = FLAG_DECOR + FLAG_NOSHADOW
 
@@ -821,7 +826,9 @@ def room_shell(w, room, *, finishes=None, model, ceiling_services=True, lights="
     portal) keeps the slabs under it and the v walls past its corners. slab_cuts: room-local rects (u0, v0, u1, v1) cut
     through the floor slab and its tiles (a sump another module builds in the floor); roof_cuts: through the roof slab
     (a lift shaft rising past it). A door of kind DOOR_LIFT is a lift's landing: a plain opening the wall's full
-    height, no leaves or casings, the shaft's door wall standing in it. Returns dict(frame, inside (u0,
+    height, no leaves or casings, the shaft's door wall standing in it; a door of kind DOOR_OPENING is a plain opening
+    up to the ceiling lining, or its DOOR_HEIGHT over the floor when given (ValueError over the room's h), no
+    leaves or casings. Returns dict(frame, inside (u0,
     v0, u1, v1), z 0, h, faces {side: dict(a, b (the face's ends), inward (frame yaw into the room), off (fit-out
     stands this far out from the face), doors [(s0, s1)] spans kept clear)}, glow [(u0, v0, u1, v1)] (the lines
     built, room-local), zone, parts)."""
@@ -872,13 +879,12 @@ def _room_wall(w, f, model, ids, side, g, doors, h, fin, meta):
     (au, av), (bu, bv) = g["a"], g["b"]
     s0, s1 = g["span"]
     lead = s0 - (au if side[0] == "v" else av)  # the wall's start before its face's span (past the corner)
-    ops = [(lead + (s1 - s0) / 2 + d["s"], d["width"], h + 2 * ft if d.get("kind") == DOOR_LIFT else
-            H["DOOR_OPENING_H"] + ft) for d in doors]
+    ops = [(lead + (s1 - s0) / 2 + d["s"], d["width"], _door_opening_h(d, h)) for d in doors]
     parts = wall(w, f, au, av, bu, bv, -ft, h + 2 * ft, t, finish=fin["wall"], model=model, openings=ops,
                  meta=meta, bands=True, face=(ft, h + ft))
     wall_yaw = f.run(au, av, bu, bv)[1]
     for d, op in zip(doors, ops):
-        if d.get("kind") == DOOR_LIFT:
+        if d.get("kind") in PLAIN_DOORS:
             continue
         cu, cv = f.along(au, av, bu, bv, op[0])
         parts += door(w, f, cu, cv, 0, d["width"], wall_yaw, model=model, double=d["width"] > H["DOOR_W_SINGLE"],
@@ -888,7 +894,7 @@ def _room_wall(w, f, model, ids, side, g, doors, h, fin, meta):
     sk, sd = H["SKIRTING_H"], H["SKIRTING_D"]
     spans = [(s0 + sd, s1 - sd)] if side[0] == "u" else [(s0, s1)]
     for d in doors:
-        casing = 0.0 if d.get("kind") == DOOR_LIFT else cw
+        casing = 0.0 if d.get("kind") in PLAIN_DOORS else cw
         spans = _cut(spans, d["s"] - d["width"] / 2 - casing, d["s"] + d["width"] / 2 + casing)
     into = -math.copysign(1.0, g["face"])  # toward the room's middle
     for a, b in spans:
@@ -899,6 +905,22 @@ def _room_wall(w, f, model, ids, side, g, doors, h, fin, meta):
         parts.append(f.box(w, pu, pv, 0, su, sv, sk, finish=fin["skirting"], model=model, flags=FLAG_DECOR,
                            meta=ids("skirting")))
     return parts
+
+
+def _door_opening_h(d, h):
+    """A door's opening height in its wall (which starts FINISH_T under the floor): a lift's landing the wall's full
+    height, an opening up to the ceiling lining or its record's height (at most the room's), a house door
+    DOOR_OPENING_H."""
+    ft = H["FINISH_T"]
+    kind = d.get("kind")
+    if kind == DOOR_LIFT:
+        return h + 2 * ft
+    if kind == DOOR_OPENING:
+        clear = d.get(DOOR_HEIGHT, h)
+        if clear > h:
+            raise ValueError("seoul_below_kit: an opening door %.2f high is over its room's %.2f" % (clear, h))
+        return clear + ft
+    return H["DOOR_OPENING_H"] + ft
 
 
 def _default_glow(hw, hd):
