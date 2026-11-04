@@ -412,12 +412,13 @@ def _guards(em, s, states, surfs, kit, H, core_f=None, core=None):
                 u0, u1 = t0 * s.fl["L"], t1 * s.fl["L"]
                 if top is not None:  # the band's foot stays on what is under it
                     u0 = max(u0, (top + R + slab - s.nose(0.0)) / slope)
-                u1 = min(u1, (s.head - bal - ch - s.nose(0.0)) / slope)  # nothing over the well's head
+                c = math.cos(math.atan(slope))
+                # nothing over the well's head: the cap rail's top (ch / c tall, plumb) meets it at u1
+                u1 = min(u1, (s.head - bal - ch / c - s.nose(0.0)) / slope)
                 hg = R + slab + bal
                 vc = side * (s.fl["W"] / 2 + cs + g / 2)
                 zb0 = s.nose(u0) - R - slab
                 band(em, s.f, u0, u1, zb0, slope, hg, vc, g, FIN["glass"], "guard", S)
-                c = math.cos(math.atan(slope))
                 band(em, s.f, u0, u1, zb0 + hg, slope, ch / c, vc, cw, FIN["trim"], "caprail", S)
         return
     lines = {e[0]: e for e in edges(s)}
