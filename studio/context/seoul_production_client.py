@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Seoul 2100 (brief 42): the production section's client table (SeoulShowPlan.Production), s3's.
 
-client(ctx, tables) -> dict: Names, Fixtures rows, Zones, HeadLimits, HeadRest, SoundPoints, Spots and ArchDomains
-(the LED strip runs as the Room module's architecture domains, the Production table's rows as they are). Every point
+client(ctx, tables) -> dict: Names, Fixtures rows, Zones, HeadLimits, HeadRest, SoundPoints, Spots, ArchDomains
+(the LED strip runs as the Room module's architecture domains, the Production table's rows as they are) and LaserBeams
+(a laser's fan of beams, seoul_production_fixtures.LASER["BEAMS"]). Every point
 and size here is an {x, y, z} dict (the manifest's PlanVec); the server-side tables keep tuples. A strip part finds its
 domain and sample by its ShowDomain and ShowSample attributes, not by a Parts index: SeoulPlan is server-only and a
 built part carries no row index.
@@ -31,6 +32,7 @@ PAN_HALF_TURNS = SP["_kit_number"]("PanHalfTurns")
 PAN_SPEED_DEG = SP["_kit_number"]("MomentPanSpeed")
 TILT_SPEED_DEG = SP["_kit_number"]("MomentTiltSpeed")
 ACCEL_DEG = SP["_kit_number"]("MomentAccel")
+FIXTURES = SP["_part"]("seoul_production_rows")["fixtures"]  # the fixture models, as seoul_production loads them
 
 
 
@@ -129,4 +131,4 @@ def client(ctx, tables):
                         PanAcceleration=math.radians(ACCEL_DEG), TiltAcceleration=math.radians(ACCEL_DEG)),
         HeadRest=dict(Pan=0, Tilt=-quarter),
         SoundPoints=[dict(p, Position=_xyz(p["Position"])) for p in prod["SoundPoints"]],
-        Spots=_client_spots(prod["Spots"]), ArchDomains=prod["ArchDomains"])
+        Spots=_client_spots(prod["Spots"]), ArchDomains=prod["ArchDomains"], LaserBeams=FIXTURES.LASER["BEAMS"])
