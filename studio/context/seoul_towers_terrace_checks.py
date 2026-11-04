@@ -38,6 +38,7 @@ import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_lobby_design_plan as DP  # noqa: E402
 import seoul_towers_terrace as T  # noqa: E402
 import seoul_towers_terrace_plan as TP  # noqa: E402
+import seoul_towers_terrace_stair as TS  # noqa: E402
 from seoul_towers_layout import (  # noqa: E402
     AGENT_R, AVATAR_H, CHAIR_DEPTH, CLEAR_AISLE, CLEAR_PRIMARY, FLOOR_LOBBY, GLASS_IN, KEY_LIFTS, KEY_TERRACES, M_LIFT,
     M_LOBBY, MCOL, PATH_ROOT, PATH_SEP, SET, STAND_Z, Chain, ccw, cell, hull, inside, reach, region_free_grid)
@@ -142,13 +143,9 @@ def check_ends(view, plan, parts):
 
 # ---------------------------------------------------------------------------------------------------- routes
 def _walk_points(plan, door):
-    """The door's lane on the walk, and the walk's middle at both trimmed ends."""
-    w0, w1 = TP.bands()[TP.BAND_WALK]
-    chain = TP._terrace_chain(plan, (w0 + w1) / 2)
-    at, n = door["at"], door["n"]
-    reach_out = GLASS_IN + (w0 + w1) / 2
-    start = (at[0] + n[0] * reach_out, at[1] + n[1] * reach_out)
-    c = Chain(chain)
+    """On the walk's clear middle (walk_mid): the point the door's lane meets it, and both trimmed ends."""
+    c = Chain(TP._terrace_chain(plan, TP.walk_mid()))
+    start = c.point(c.nearest(door["at"]))[0]
     return start, [c.point(CLEAR_PRIMARY / 2)[0], c.point(c.length - CLEAR_PRIMARY / 2)[0]]
 
 
@@ -185,7 +182,7 @@ def check_hall(view, plan, lay, site, tower, st, door):
     key = plan["key"]
     step = DP.DESIGN_ROUTE_CELL
     half = CLEAR_PRIMARY / 2
-    rings = TP.hall_rings(tower, plan, lay, site, st["well"])
+    rings = TS.hall_rings(tower, plan, lay, site, st["well"])
     grid, x0, y0 = region_free_grid(view, rings, TP.TERRACE_Z, half + step, step)
     inward = TP.FLOOR_IN + half + step
     at, n = door["at"], door["n"]
@@ -199,7 +196,7 @@ def check_hall(view, plan, lay, site, tower, st, door):
 # ---------------------------------------------------------------------------------------------------- answer 107
 def check_features(view, tables, plan, parts, door, keep, tower):
     key = plan["key"]
-    fe = TP.features(plan, door, keep)
+    fe = TP.features(plan, door, keep, TP.glass_line(tower))
     b0, b1 = TP.bands()[TP.BAND_BAYS]
     mid = Chain(TP._terrace_chain(plan, (b0 + b1) / 2))
     s = sorted(mid.nearest(p) for p, _ in fe[TP.TREES])
@@ -319,7 +316,7 @@ def checks(ctx, view, tables, tower, plan, lay, site, st):
     if len(parts) == 0 or len(stair) == 0:
         return [(False, f"{tower['key']}: no Terrace model or Lobby.Stair")]
     keep = TP.keep_outs(plan, site)
-    door = TP.door(ctx, tower, plan, lay)
+    door = TP.door_spot(tower, plan, lay)
     lobby = view.under(view.model_named(M_LOBBY, view.model_named(tower["key"], 0)))
     out = check_lifts(ctx, view, tables, tower)
     out += check_guard(view, plan, parts, keep)

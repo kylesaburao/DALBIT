@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The foot ring's terrace, its hall and the lobby's open stair, their rows (brief 42, s4; answers 96 to 98, 104 to
 107 and 117): seoul_towers_lobby_design.build_design_lobby calls build_terrace for each design tower. The plan is
-seoul_towers_terrace_plan's; the checks are seoul_towers_terrace_checks'. Rows through s1's writer; placement only
+seoul_towers_terrace_plan's (the hall and the stair seoul_towers_terrace_stair's); the checks are
+seoul_towers_terrace_checks'. Rows through s1's writer; placement only
 through ctx, the tower record, the lobby's plan and the lift layout.
 
 What it builds, in the Model `Terrace` (stream default) of the tower's Persistent model, and the stair under the Lobby:
@@ -9,15 +10,16 @@ What it builds, in the Model `Terrace` (stream default) of the tower's Persisten
   round the stair's well in the hall; every run through Kit.Joint.plan's rule (seoul_towers_terrace_joint), so the
   members meet flush at each facet's turn and stop on the terrace's end cuts.
 - Terrace.Planting: the planter strip inside the guard (concrete, its foliage up to the rail's height), the shrub beds
-  in the bays, the planter trees (seoul_towers_lobby.tree's: pot, stems, foliage) every TREE_STEP.
+  in the bays, the planter trees (seoul_towers_lobby.tree at TERRACE_Z: pot, stems, foliage) every TREE_STEP.
 - Terrace.Seating: the Sky Garden's benches (seoul_towers_sky.bench: stone legs, oak slats, a Seat per SEAT_PITCH) in
   the bays facing out, their backs FLOAT_GAP and more off the glass; the bollards (post, Glow lens with a
-  GardenBollard light, cap) at the walk's edge.
+  GardenBollard light, cap) at the bays' edge; nothing of the bays within WALK_KERB of the walk.
 - Terrace.Shell: the hall's stone floor on the lobby's ceiling (cut round the shafts, the well and the megacolumns),
-  its oak ceiling under the next floor line (over the shafts and the well), the core's skin, a downlight every HALL_LIGHT_STEP from the lift hall to
-  the door and over the stair's head.
-- Terrace.Door: the glass door's jambs and head inside the facade's glass and its two leaves parked beside it (the
-  facade's own cut is the facade's: the Terraces row's door).
+  its oak ceiling under the next floor line (over the shafts and the well), the core's skin, a downlight every
+  HALL_LIGHT_STEP from the lift hall to the door and over the stair's head.
+- Terrace.Door: the glass door's jambs and head inside the facade's glass and its two leaves parked beside it
+  (seoul_towers_lobby.entrance_leaves at TERRACE_Z; the facade's own cut is the facade's: the Terraces row's door,
+  seoul_towers_terrace_plan.door).
 - Terrace.LiftLobby: seoul_towers_lift's landing at floor key Terrace (answer 104: storey 3), the bank's third stop.
 - Lobby.Stair: the open stair (treads, landing, spine wall and its guards).
 
@@ -43,10 +45,11 @@ import seoul_towers_sky as SKY  # noqa: E402
 import seoul_towers_terrace_joint as J  # noqa: E402
 import seoul_towers_terrace_names as N  # noqa: E402
 import seoul_towers_terrace_plan as TP  # noqa: E402
+import seoul_towers_terrace_stair as TS  # noqa: E402
 from seoul_towers_layout import (  # noqa: E402
-    DOWN_FACE, DOWNLIGHT, DN, FIN2_D, FIN2_W, FIN_BARK, FIN_BRASS, FIN_CONCRETE, FIN_FIN, FIN_FOLIAGE, FIN_GLASS,
+    DOWN_FACE, DOWNLIGHT, DN, FIN2_D, FIN2_W, FIN_BRASS, FIN_CONCRETE, FIN_FIN, FIN_FOLIAGE, FIN_GLASS,
     FIN_GLOW, FIN_OAK, FIN_STAINLESS, FIN_STONE, GLASS_T, GROUP, LIGHT_DOWN, PATH_SEP, RECESS, S, SET, box_at, ccw,
-    plate, region_plate, vlen, vsub, vunit)
+    Chain, plate, region_plate, vlen, vsub)
 from seoul_towers_lift import lift_lobby  # noqa: E402
 
 FLOOR_TERRACE, M_TERRACE, M_STAIR, ROLE, N_BOLLARD = N.FLOOR_TERRACE, N.M_TERRACE, N.M_STAIR, N.ROLE, N.N_BOLLARD
@@ -98,13 +101,14 @@ def outer_guard(rows, plan, keep, kw):
 
 
 def planter_strip(rows, plan, keep, kw):
-    """The planter strip inside the guard: a concrete body, its foliage inside a rim up to the guard's height."""
-    o0, o1 = TP.bands()[TP.BAND_PLANTER]
+    """The planter strip inside the guard (planter_span: PLANTER_SET off the walk): a concrete body, its foliage inside
+    a rim up to the guard's height."""
+    o0, o1 = TP.planter_span()
     z = TP.TERRACE_Z
-    for run in TP.chain_runs(plan, (o0 + o1) / 2, keep, TP.PLANTER_BAND / 2):
+    for run in TP.chain_runs(plan, (o0 + o1) / 2, keep, (o1 - o0) / 2):
         start, finish = _end_spec(plan, run[0]), _end_spec(plan, run[-1])
-        for across, z0, z1, fin, flags in ((TP.PLANTER_BAND, z, z + TP.PLANTER_H, FIN_CONCRETE, S),
-                                           (TP.PLANTER_BAND - 2 * TP.PLANTER_RIM, z + TP.PLANTER_H,
+        for across, z0, z1, fin, flags in ((o1 - o0, z, z + TP.PLANTER_H, FIN_CONCRETE, S),
+                                           (o1 - o0 - 2 * TP.PLANTER_RIM, z + TP.PLANTER_H,
                                             z + TP.PLANTER_H + TP.SHRUB_H, FIN_FOLIAGE, "")):
             J.emit(rows, J.plan(run, {J.ACROSS: across, J.Z0: z0, J.Z1: z1}, start=start, finish=finish),
                    finish=fin, flags=flags, **kw)
@@ -126,28 +130,9 @@ def _yaw_long(poly):
     return math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
 
 
-def tree(rows, p, t, kw):
-    """seoul_towers_lobby.tree's planter tree at the terrace's floor: its pot, STEMS stems of TREE_LEVELS segments
-    leaning out and a foliage cube on each joint and tip."""
-    z = TP.TERRACE_Z
-    yaw = math.degrees(math.atan2(t[1], t[0]))
-    pot, rim = TP.TREE_POT, TP.PLANTER_RIM
-    rows.box(p[0], p[1], z + TP.PLANTER_H / 2, pot, pot, TP.PLANTER_H, yaw, finish=FIN_CONCRETE, **kw)
-    rows.box(p[0], p[1], z + TP.PLANTER_H - RECESS / 2 + SET, pot - 2 * rim, pot - 2 * rim, RECESS, yaw,
-             finish=FIN_FOLIAGE, **kw)
-    seg = L.TREE_H / L.TREE_LEVELS
-    for i in range(L.STEMS):
-        h = math.radians(yaw + 360 * (i + 0.5) / L.STEMS)
-        heading = (math.cos(h), math.sin(h), 0.0)
-        a = (p[0], p[1], z + TP.PLANTER_H - RECESS)
-        w = L.TRUNK
-        for level in range(L.TREE_LEVELS):
-            lean = math.radians(L.TREE_LEAN * (level + 1))
-            q = (a[0] + heading[0] * seg * math.sin(lean), a[1] + heading[1] * seg * math.sin(lean),
-                 a[2] + seg * math.cos(lean))
-            TR.member(rows, a, q, w, w, up=heading, finish=FIN_BARK, **kw)
-            rows.box(q[0], q[1], q[2], L.FOLIAGE, L.FOLIAGE, L.FOLIAGE, math.degrees(h), finish=FIN_FOLIAGE, **kw)
-            a, w = q, w * L.TAPER
+def tree(rows, plan, p, t, kw):
+    """seoul_towers_lobby.tree's planter tree on the terrace's floor, its pot square to the bays (t along them)."""
+    L.tree(rows, plan, p, kw, z_floor=TP.TERRACE_Z, yaw=math.degrees(math.atan2(t[1], t[0])))
 
 
 class _BenchSpot:
@@ -184,7 +169,7 @@ def bays(rows, plan, fe, meta):
     for quad in fe[TP.BEDS]:
         bed(rows, quad, meta(ROLE["bed"], M_PLANTING))
     for p, t in fe[TP.TREES]:
-        tree(rows, p, t, meta(ROLE["tree"], M_PLANTING))
+        tree(rows, plan, p, t, meta(ROLE["tree"], M_PLANTING))
     for front, t, n in fe[TP.BENCHES]:
         bench(rows, front, t, n, meta(ROLE["bench"], M_SEATING))
     for p in fe[TP.BOLLARDS]:
@@ -193,7 +178,7 @@ def bays(rows, plan, fe, meta):
 
 # ---------------------------------------------------------------------------------------------------- the hall
 def hall(rows, plan, lay, site, st, door, tower, meta):
-    rings = TP.hall_rings(tower, plan, lay, site, st["well"])
+    rings = TS.hall_rings(tower, plan, lay, site, st["well"])
     region_plate(rows, rings, TP.TOP_GLASS, TP.TERRACE_Z, plan["bearing"], finish=FIN_STONE, flags=S,
                  **meta(ROLE["floor"], M_SHELL))
     region_plate(rows, rings[:1] + rings[3:], TP.HALL_ZC, TP.HALL_TOP, plan["bearing"], finish=FIN_OAK, flags=S,
@@ -232,30 +217,21 @@ def door_set(rows, door, kw):
                finish=FIN_STAINLESS, flags=S, **kw)
     box_at(rows, at_depth(0.0, d_jamb), t, door["width"], FIN2_D, z0 + TP.DOOR_H, z0 + TP.DOOR_H + L.HEAD_H,
            finish=FIN_STAINLESS, flags=S, **kw)
-    d_leaf = GLASS_T / 2 + DP.leaf_set_in()
-    for sgn in (-1, 1):
-        c = at_depth(sgn * (half + FIN2_W + half / 2), d_leaf)
-        box_at(rows, c, t, half, GLASS_T, z0, z0 + TP.DOOR_H - L.HEAD_H, finish=FIN_GLASS, **kw)
-        box_at(rows, c, t, half, GLASS_T + 2 * SET, z0 + TP.DOOR_H - L.HEAD_H, z0 + TP.DOOR_H,
-               finish=FIN_STAINLESS, **kw)
-
-
-def door_row(door):
-    """The Terraces row's door (for the facade's cut): its middle on the glass line, along and out, width, z range,
-    the facet of the glass line at TERRACE_Z."""
-    return dict(x=door["at"][0], y=door["at"][1], tx=door["t"][0], ty=door["t"][1], nx=door["n"][0],
-                ny=door["n"][1], width=door["width"], z0=door["z0"], z1=door["z1"], facet=door["facet"])
+    glass = Chain([at_depth(-half - FIN2_W - half, 0.0), at_depth(half + FIN2_W + half, 0.0)])
+    s_at = glass.length / 2
+    L.entrance_leaves(rows, {"glass": glass, "entrance": (s_at - half - FIN2_W, s_at + half + FIN2_W)}, kw,
+                      set_in=GLASS_T / 2 + DP.leaf_set_in(), z_floor=z0)
 
 
 # ---------------------------------------------------------------------------------------------------- the stair
 def stair_plan(plan, lay, zone, site, spots, tower):
-    return TP.stair(plan, lay, zone, site, spots, TP.hall_poly(tower))
+    return TS.stair(plan, lay, zone, site, spots, TS.hall_poly(tower))
 
 
 def _vertical_run(rows, f, chain, v, layer, start, finish, kw):
     """A stair guard's layer in the vertical plane at v: (across, centre offset, depth, finish)."""
     across, off, depth, fin = layer
-    pts = [f.plan(u, v) + (z,) for u, z in TP.guard_line(chain, off)]
+    pts = [f.plan(u, v) + (z,) for u, z in TS.guard_line(chain, off)]
     normal = (f.n[0], f.n[1], 0.0)
     J.emit(rows, J.plan(pts, {J.ACROSS: across, J.DEPTH: depth, J.NORMAL: normal}, start=start, finish=finish),
            finish=fin, flags=S, **kw)
@@ -298,10 +274,10 @@ def build_terrace(ctx, rows, tower, ids, plan, lay, site, lobby, st):
     Terrace Lifts row and the Terraces row's door."""
     terrace, meta = _models(rows, tower, ids)
     keep = TP.keep_outs(plan, site)
-    door = TP.door(ctx, tower, plan, lay)
+    door = TP.door_spot(tower, plan, lay)
     outer_guard(rows, plan, keep, meta(ROLE["guard"], M_GUARD))
     planter_strip(rows, plan, keep, meta(ROLE["planter"], M_PLANTING))
-    bays(rows, plan, TP.features(plan, door, keep), meta)
+    bays(rows, plan, TP.features(plan, door, keep, TP.glass_line(tower)), meta)
     hall(rows, plan, lay, site, st, door, tower, meta)
     well_guard(rows, st, meta(ROLE["well_guard"], M_GUARD))
     door_set(rows, door, meta(ROLE["door"], M_DOOR))
@@ -314,4 +290,4 @@ def build_terrace(ctx, rows, tower, ids, plan, lay, site, lobby, st):
     stair_rows(rows, plan, st, stair_kw(ROLE["tread"]), stair_kw(ROLE["spine"]), stair_kw(ROLE["stair_guard"]))
     _, row = lift_lobby(rows, tower, TP.TERRACE_Z, terrace, ctx=ctx, ids=ids, floor_key=FLOOR_TERRACE,
                         z_top=TP.HALL_ZC)
-    return row, door_row(door)
+    return row, TP.door_row(door)

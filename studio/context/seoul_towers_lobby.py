@@ -24,6 +24,8 @@ API
         seoul_towers_lobby_checks', all importable from here
     cove(rows, glass_poly, kw, z_ceiling=ZC), core_skin(rows, lay, kw, z_floor=0.0, z_ceiling=ZC): the hidden cove
         round a glass line and the board-formed core over a lift lobby, at any floor
+    tree(rows, plan, c, kw, z_floor=0.0, yaw=None), entrance_leaves(rows, plan, kw, set_in=None, z_floor=0.0): a
+        planter tree and the parked entrance leaves, at any floor (the terrace's trees and door use them)
 
 The `Lifts` table: Lifts[towerKey]["Lobby"], the rows lift_lobby returns; their fields are listed in
 seoul_towers_lift's docstring.
@@ -235,9 +237,10 @@ def _arc_pieces(glass, s0, s1):
     return out
 
 
-def entrance_leaves(rows, plan, kw, set_in=None):
+def entrance_leaves(rows, plan, kw, set_in=None, z_floor=0.0):
     """The sliding leaves, parked open behind the glass beside the opening (always walkable), their middle set_in in
-    from the glass's centre line (LEAF_SET past its inner face when None)."""
+    from the glass's centre line (LEAF_SET past its inner face when None), standing on the floor at z_floor. plan
+    needs only "glass" (a Ring or Chain) and "entrance" (its arc s0, s1 on it)."""
     e0, e1 = plan["entrance"]
     if set_in is None:
         set_in = GLASS_T / 2 + LEAF_SET
@@ -247,8 +250,9 @@ def entrance_leaves(rows, plan, kw, set_in=None):
             mid = vlerp(p0, p1, 0.5)
             c = (mid[0] + n_in[0] * set_in, mid[1] + n_in[1] * set_in)
             length = vlen(vsub(p1, p0))
-            box_at(rows, c, t, length, GLASS_T, 0.0, DOOR_H - HEAD_H, finish=FIN_GLASS, **kw)
-            box_at(rows, c, t, length, GLASS_T + 2 * SET, DOOR_H - HEAD_H, DOOR_H, finish=FIN_STAINLESS, **kw)
+            box_at(rows, c, t, length, GLASS_T, z_floor, z_floor + DOOR_H - HEAD_H, finish=FIN_GLASS, **kw)
+            box_at(rows, c, t, length, GLASS_T + 2 * SET, z_floor + DOOR_H - HEAD_H, z_floor + DOOR_H,
+                   finish=FIN_STAINLESS, **kw)
 
 
 def gallery_jambs(rows, plan, kw):
@@ -513,20 +517,22 @@ def seating(rows, plan, along, across, kw):
     return seats
 
 
-def tree(rows, plan, c, kw):
+def tree(rows, plan, c, kw, z_floor=0.0, yaw=None):
     """A planter (concrete, planted) with a planter tree: STEMS stems of TREE_LEVELS segments leaning out, a foliage
-    cube on every joint and tip (the house's planter trees)."""
+    cube on every joint and tip (the house's planter trees), on the floor at z_floor, the planter turned yaw degrees
+    (plan["frame"]'s axis when None)."""
     body = dict(kw, flags="")
-    yaw = math.degrees(math.atan2(plan["frame"].d[1], plan["frame"].d[0]))
-    rows.box(c[0], c[1], WAINSCOT_H / 2, PLANTER, PLANTER, WAINSCOT_H, yaw, finish=FIN_CONCRETE, **body)
+    if yaw is None:
+        yaw = math.degrees(math.atan2(plan["frame"].d[1], plan["frame"].d[0]))
+    rows.box(c[0], c[1], z_floor + WAINSCOT_H / 2, PLANTER, PLANTER, WAINSCOT_H, yaw, finish=FIN_CONCRETE, **body)
     rim = PLANTER_RIM
-    rows.box(c[0], c[1], WAINSCOT_H - RECESS / 2 + SET, PLANTER - 2 * rim, PLANTER - 2 * rim, RECESS, yaw,
+    rows.box(c[0], c[1], z_floor + WAINSCOT_H - RECESS / 2 + SET, PLANTER - 2 * rim, PLANTER - 2 * rim, RECESS, yaw,
              finish=FIN_FOLIAGE, **body)
     seg = TREE_H / TREE_LEVELS
     for i in range(STEMS):
         h = math.radians(yaw + 360 * (i + 0.5) / STEMS)
         heading = (math.cos(h), math.sin(h), 0.0)
-        p = (c[0], c[1], WAINSCOT_H - RECESS)
+        p = (c[0], c[1], z_floor + WAINSCOT_H - RECESS)
         w = TRUNK
         for level in range(TREE_LEVELS):
             lean = math.radians(TREE_LEAN * (level + 1))
