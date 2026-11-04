@@ -29,7 +29,7 @@ root), the commits being deployed, the release from the director, and the gates 
   the live root in place, and keep every call short.
 - Trial diff: `S.diff(live, kit, false)`. Compare it with the expected diff line by line. **Stop and report** on
   any change outside the expected diff, an unanchored part, a change outside `Workspace.Dalbit` (or the context
-  root), a part-cap breach (about 250,000 with streaming), or a script error. Don't improvise a fix on the live
+  root), a part-cap breach (the cap in `docs/ops/rules.md` "The part cap"), or a script error. Don't improvise a fix on the live
   place: leave the kit unparented or remove it, and report.
 - Swap: move the old root to ServerStorage as `<Root>_<turn name>` (the backup), then rename the kit to the live
   name, so two copies never overlap in Workspace.
