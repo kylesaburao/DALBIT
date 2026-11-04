@@ -52,8 +52,9 @@ API
       mouth_dir(i, side) -> the unit plan direction the mouth leaves tower i's edge by on that side
     slot_edge(root, outlines, a_right, a_left, slot, step, sag, keep_off=()) -> the tower edge chain (keep_off
       [(polygon, gap)]: each polygon the chain also stays gap outside); chord_clear(outlines, a, b)
-    near_chain, nearest_chain, along_chain, ray_point, nearest_hit, polygon_distance, polygon_area, convex_ccw,
-    rect_corners, prism_distance
+    near_chain, nearest_chain, along_chain, ray_point, nearest_hit, polygon_distance, boundary_distance (its size),
+    polygon_area, convex_ccw, rect_corners, prism_distance, plan_distance, plan_box and boxes_within (plan_distance's
+    box test); Fan(root, chain): a chain's chords by bearing (the tower edges' radius)
     pencils(shell, d_alpha) -> [Line]; ribs(shell) and courses(shell, div); crossings(lines) -> [Node]
     lift(shell, a, b, n), raised(i, j, a, b, m), convex_pieces(root, outline), box_around(points, yaw)
 """
@@ -76,6 +77,7 @@ SLOT_REFINE = 24          # passes adding a ray inside each chord that dips unde
 TANGENT_STEP = 1e-5       # radians: a mouth's end tangent is its chord over this much bearing
 FAN_MARGIN = 1e-6         # radians: a tower edge's chord is tried for a ray this far past its ends' bearings (Fan)
 FAN_MIN_R = 1.0           # studs: a chain with a point nearer the root than this is scanned whole (Fan)
+BOX_MARGIN = 1e-6         # studs: boxes_within's allowance past its tolerance
 FAN_MAX_REACH = 100.0     # a chord longer than this many times its nearer end's radius sends its chain to a whole scan
 ROOT_KIND, SPINE_KIND, TOWER_KIND, MOUTH_KIND = "root", "spine", "tower", "mouth"
 RIGHT, LEFT = "right", "left"   # a tower edge's clockwise and counter-clockwise ends, seen from the root
@@ -835,6 +837,18 @@ def _convex_overlap(a: Sequence[Point2], b: Sequence[Point2]) -> bool:
             if max(pa) < min(pb) or max(pb) < min(pa):
                 return False
     return True
+
+
+def plan_box(poly: Sequence[Point2]) -> tuple[float, float, float, float]:
+    """(x0, y0, x1, y1): a plan polygon's bounding box."""
+    return (min(p[0] for p in poly), min(p[1] for p in poly), max(p[0] for p in poly), max(p[1] for p in poly))
+
+
+def boxes_within(a: Sequence[float], b: Sequence[float], tol: float) -> bool:
+    """Whether two plan_box boxes come within tol (and BOX_MARGIN) of each other. When they don't, the polygons they
+    bound stand more than tol apart whatever plan_distance's rounding, so a test of plan_distance <= tol may skip them."""
+    reach = tol + BOX_MARGIN
+    return a[0] - reach <= b[2] and b[0] - reach <= a[2] and a[1] - reach <= b[3] and b[1] - reach <= a[3]
 
 
 def plan_distance(a: Sequence[Point2], b: Sequence[Point2]) -> float:
