@@ -23,17 +23,29 @@ What it builds, in the Model `Lobby` (stream default) of the tower's Persistent 
 - Core and LiftLobby: seoul_towers_lift's lift lobby at floor key Lobby (its Lifts row), the board-formed core skin and
   the tower's bilingual name.
 - Fitout: the reception desk, floating seating groups, planted trees, the stadium sign's pylon.
+- Heads (answer 100; seoul_towers_lobby_design_plan.below_heads, "The heads"): the floor open over the below-street
+  stair's cut and the service lift's shaft; the house guard (the Sky Garden's: stone shoe, glass, brass rail,
+  GUARD_H) on the centre line of the well's wall round the cut but over the arrival, a brass line flush in the floor
+  along the arrival; the shaft's enclosure from the floor to the hall's ceiling (BlackStone, its walls on the floor's
+  cut edge) with the landing door on its door side (seoul_towers_lift.door_leaves, the house's service lift door).
+  b3 builds the car and drives the door from Below's lift record (b2 takes its LOBBY stop from the shaft).
 The street entrance's canopy (Shell) stands on the side away from the drum, where the axis crosses the ring.
 
 API
-    build_design_lobby(ctx, rows, tower, ids, site) -> (Lifts row, LobbyOpenings rows, Arrivals row, Terraces row):
-        site is seoul_towers_lobby_design_plan.site_obstacles(ctx), read once per section
-    add_design(ctx, rows, towers, ids) -> {KEY_LIFTS, KEY_OPENINGS, KEY_ARRIVALS, KEY_TERRACES} for the design towers
-        (seoul_towers_lobby.add merges them with the archive towers')
+    build_design_lobby(ctx, rows, tower, ids, site, heads_site) -> (Lifts row, LobbyOpenings rows, Arrivals row,
+        Terraces row, BelowHeads row): site is seoul_towers_lobby_design_plan.site_obstacles(ctx), heads_site its
+        archive_site(ctx), each read once per section
+    add_design(ctx, rows, towers, ids) -> {KEY_LIFTS, KEY_OPENINGS, KEY_ARRIVALS, KEY_TERRACES, KEY_BELOW_HEADS} for the
+        design towers (seoul_towers_lobby.add merges them with the archive towers')
+    slabs, stair_guard(rows, plan, stair, kw, trim_kw), service_shaft(rows, plan, shaft, kw, door_kw) and the rest:
+        the pieces build_design_lobby calls
 
 The `Arrivals` table (answer 100, for s5): per tower key {x0, y0, x1, y1, z, stairW, liftW, depth}: the plan rect
-reserved for s5's podium stair and service lift side by side (the floor stays whole there until s5 sends its rects),
-z the floor's top.
+round the below-street heads (s4 publishes the heads' rects in BelowHeads; Below fits under them), z the floor's top,
+stairW the stair's cut across its flights (STAIR_CUT_W), liftW the shaft's door face (SHAFT_Y), depth the rect along
+plan x.
+The `BelowHeads` table (answer 100, for b2's Below and Luau readers): per tower key the heads' row
+(seoul_towers_lobby_design_plan.heads_row: {z, stair, shaft, landing}, the plan module's "The heads").
 The `Terraces` table (answers 96 to 98, for the next step): per tower key {z, outline, outerEdge, ends}: the ring
 roof's walkable polygon at z TERRACE_Z, its outer edge (the glass rail's line), and the joint's two ends
 ({inner, outer} points, CCW about the drum).
@@ -49,6 +61,7 @@ import seoul_rows as SR  # noqa: E402
 import seoul_stadium_drum as SD  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
+import seoul_towers_gallery as TG  # noqa: E402
 import seoul_towers_joint as TJ  # noqa: E402
 import seoul_towers_lobby as L  # noqa: E402
 import seoul_towers_lobby_design_plan as DP  # noqa: E402
@@ -57,14 +70,17 @@ from seoul_towers_layout import (  # noqa: E402
     CANOPY_T, COMPONENT_LOBBY, CORE_WALL, D, DN, DOOR_H, DOWNLIGHT, DOWN_FACE, ENTRANCE_W, EPS, FIN2_D, FIN2_W,
     FIN_BLACKSTONE, FIN_BRASS, FIN_CONCRETE, FIN_GLASS, FIN_GLOW, FIN_OAK, FIN_STAINLESS, FIN_STONE, FLOOR,
     FLOOR_LOBBY, GLASS_T, GROUP, KEY_ARRIVALS, KEY_LIFTS, KEY_OPENINGS, KEY_TERRACES, LIGHT_COVE, LIGHT_DOWN,
-    LOBBY_H, M_CEILING, M_CORE, M_FITOUT, M_GLAZING, M_LOBBY, M_RING, M_SHELL, N_COVE, PATH_SEP, RECESS, ROLE, S,
-    SET, STADIUM_EN, STADIUM_KO, ZC, Chain, box_at, ccw, clip, dedupe, facing, offset_chain, plate, region_plate,
-    vdot, vlen, vlerp, vsub, vunit)
-from seoul_towers_lift import lift_layout, lift_lobby, local_rect  # noqa: E402
+    LOBBY_H, M_CEILING, M_CORE, M_FITOUT, M_GLAZING, M_LOBBY, M_RING, M_SHELL, N_COVE, N_SHAFT, N_WALL, PATH_SEP,
+    RECESS, ROLE, S, SET, STADIUM_EN, STADIUM_KO, ZC, Chain, box_at, ccw, clip, dedupe, facing, offset_chain, plate,
+    region_plate, vdot, vlen, vlerp, vsub, vunit)
+from seoul_towers_lift import door_leaves, lift_layout, lift_lobby, local_box, local_rect  # noqa: E402
 
 HEAD_H = L.HEAD_H              # the entrance's head member (seoul_towers_lobby's)
 MIN_BAY = ST.MIN_BAY           # no mullion closer than this to an opening's edge (the facade's)
 PYLON_H = L.PYLON_H             # the stadium sign's pylon: a door's height (seoul_towers_lobby's)
+ROLES = dict(ROLE, **DP.HEAD_ROLES)   # the lobby's Meta roles and the heads'
+SG = TG.SG                      # the house guard (the Sky Garden's, as the galleries' and the sky floors')
+GUARD_NAMES = TG.GUARD_NAMES    # its parts' names (GuardShoe, GuardGlass, GuardRail) and the arrival's LandingTrim
 
 
 # ---------------------------------------------------------------------------------------------------- the models
@@ -74,23 +90,25 @@ def _models(rows, tower, ids):
         ST.ATTR_SOURCE: ids.next(ROLE["glazing"]), ST.ATTR_GROUP: GROUP, ST.ATTR_COMPONENT: COMPONENT_LOBBY,
         ST.ATTR_PLACEMENT: placement})
     sub = {name: rows.model(name, lobby, SR.STREAM_DEFAULT)
-           for name in (M_SHELL, M_CEILING, M_GLAZING, M_RING, M_CORE, M_FITOUT)}
+           for name in (M_SHELL, M_CEILING, M_GLAZING, M_RING, M_CORE, M_FITOUT, DP.M_HEADS)}
 
     def meta(role, model):
-        return dict(meta=rows.meta(ids.next(ROLE[role]), GROUP, ROLE[role], placement), model=sub[model])
+        return dict(meta=rows.meta(ids.next(ROLES[role]), GROUP, ROLES[role], placement), model=sub[model])
 
     return lobby, meta
 
 
 # ---------------------------------------------------------------------------------------------------- slabs
-def slabs(rows, plan, lay, site, kw):
-    """The floor (cut round the core's shafts and the columns' foot zones), the hall's ceiling (cut round the
-    columns' envelopes), the ring's roof layer and the neck's roof. kw: {floor, ceiling, roof, neck} -> row kwargs."""
+def slabs(rows, plan, lay, site, heads, kw):
+    """The floor (cut round the core's shafts, the columns' foot zones, the stair's cut and the service lift's shaft),
+    the hall's ceiling (cut round the columns' envelopes), the ring's roof layer and the neck's roof. kw: {floor,
+    ceiling, roof, neck} -> row kwargs."""
     z, yaw = plan["z"], plan["bearing"]
     core = DP.rect_poly(local_rect(lay, lay["ub"], lay["uf"], lay["vb0"], lay["vb1"]))
     feet = [c["foot"] for c in site[DP.COLUMNS]]
     envs = [ccw(DL.offset(c["env"], SET)) for c in site[DP.COLUMNS]]
-    region_plate(rows, [plan["lobby"], core] + feet, z["floor_bottom"], z["floor_top"], yaw, finish=FIN_STONE,
+    holes = [heads[DP.HEAD_STAIR]["poly"], heads[DP.HEAD_SHAFT]["poly"]]
+    region_plate(rows, [plan["lobby"], core] + feet + holes, z["floor_bottom"], z["floor_top"], yaw, finish=FIN_STONE,
                  flags=S, **kw["floor"])
     region_plate(rows, [plan["hall"]] + envs, z["ceiling"], z["top_glass"], yaw, finish=FIN_OAK, flags=S,
                  **kw["ceiling"])
@@ -108,6 +126,52 @@ def core_inlay(rows, lay, kw):
                  ((x0, y0 + w / 2), (x0, y1 - w / 2)), ((x1, y0 + w / 2), (x1, y1 - w / 2))):
         box_at(rows, vlerp(p, q, 0.5), vunit(vsub(q, p)), vlen(vsub(q, p)), w, z0, z1, finish=FIN_BRASS, flags=D,
                **kw)
+
+
+# ---------------------------------------------------------------------------------------------------- the heads
+def _guard_layers(z):
+    """The house guard's layers over a floor at z: (width, z0, z1, finish, name)."""
+    rail = z + SG["GUARD_H"] - SG["GUARD_RAIL_H"]
+    return ((SG["GUARD"], z, z + SG["DECK_RISE"], FIN_STONE, GUARD_NAMES["n_shoe"]),
+            (SG["GUARD_GLASS"], z + SG["DECK_RISE"], rail, FIN_GLASS, GUARD_NAMES["n_guard"]),
+            (SG["GUARD_RAIL"], rail, z + SG["GUARD_H"], FIN_BRASS, GUARD_NAMES["n_rail"]))
+
+
+def stair_guard(rows, plan, stair, kw, trim_kw):
+    """The house guard on the centre line of the well's wall round the stair's cut, in the stair's frame: both long
+    sides corner to corner, the drum end between them, the arrival end from the axis side to the top flight (the
+    arrival open); and a brass line flush in the floor along the arrival, SET off the cut."""
+    f, z = plan["frame"], stair["z"]
+    u0, u1, v0, v1 = stair["rect"]
+    side, t = stair["side"], stair["wallT"]
+    ua, ub, va, vb = u0 + t / 2, u1 - t / 2, v0 + t / 2, v1 - t / 2
+    v_in = va if side > 0 else vb
+    arrival_v, out_v = stair["arrivalV"]
+    for w, za, zb, finish, name in _guard_layers(z):
+        h = w / 2
+        lo, hi = sorted((v_in + side * h, arrival_v))
+        for r in ((ua - h, ub + h, va - h, va + h), (ua - h, ub + h, vb - h, vb + h), (ua - h, ua + h, va + h, vb - h),
+                  (ub - h, ub + h, lo, hi)):
+            rows.name(f.box(rows, *r, za, zb, finish=finish, flags=S, **kw), name)
+    lo, hi = sorted((arrival_v, out_v))
+    rows.name(f.box(rows, u1 + SET, u1 + SET + ST.BRASS_LINE, lo, hi, z + SET - ST.BRASS_LINE_D, z + SET,
+                    finish=FIN_BRASS, flags=D, **trim_kw), GUARD_NAMES["n_trim"])
+
+
+def service_shaft(rows, plan, shaft, kw, door_kw):
+    """The service lift's enclosure over the floor, from its top to the hall's ceiling: walls the shaft's wallT thick
+    on the floor's cut edge (the back and the ends ShaftWall, the door side LobbyWall), the landing door on the door
+    side (seoul_towers_lift.door_leaves: SERVICE_DOOR_W wide, SERVICE_DOOR_H high) and the wall over it."""
+    (cx, cy), dx, t = shaft["centre"], shaft["doorX"], shaft["wallT"]
+    lay = dict(x=lambda u: cx + dx * u, cy=cy)      # u toward the door, along plan x; v along plan y
+    z0, z1 = shaft["z"], plan["z"]["ceiling"]
+    hu, hv, a = DP.SHAFT_X / 2, DP.SHAFT_Y / 2, DP.SERVICE_DOOR_W / 2
+    wall = dict(finish=FIN_BLACKSTONE, flags=S, **kw)
+    for r in ((-hu, -hu + t, -hv, hv), (-hu + t, hu - t, -hv, -hv + t), (-hu + t, hu - t, hv - t, hv)):
+        rows.name(local_box(rows, lay, *r, z0, z1, **wall), N_SHAFT)
+    for r in ((hu - t, hu, -hv, -a, z0), (hu - t, hu, a, hv, z0), (hu - t, hu, -a, a, z0 + DP.SERVICE_DOOR_H)):
+        rows.name(local_box(rows, lay, *r, z1, **wall), N_WALL)
+    door_leaves(rows, lay, hu - t / 2, -a, a, z0, DP.SERVICE_DOOR_H, door_kw)
 
 
 # ---------------------------------------------------------------------------------------------------- the ring's face
@@ -394,14 +458,17 @@ def fitout(rows, plan, lay, zone, site, tower, meta):
 
 
 # ---------------------------------------------------------------------------------------------------- the lobby
-def build_design_lobby(ctx, rows, tower, ids, site):
+def build_design_lobby(ctx, rows, tower, ids, site, heads_site):
     plan = DP.design_plan(ctx, tower)
     lay = lift_layout(ctx, tower)
     mine = DP.near(site, plan)
-    zone = DP.arrival_zone(plan, lay, mine)
+    heads = DP.below_heads(ctx, tower, heads_site)
+    zone = DP.arrival_zone(heads)
     lobby, meta = _models(rows, tower, ids)
-    slabs(rows, plan, lay, mine, dict(floor=meta("floor", M_SHELL), ceiling=meta("ceiling", M_CEILING),
-                                      roof=meta("roof", M_RING), neck=meta("neck", M_SHELL)))
+    slabs(rows, plan, lay, mine, heads, dict(floor=meta("floor", M_SHELL), ceiling=meta("ceiling", M_CEILING),
+                                             roof=meta("roof", M_RING), neck=meta("neck", M_SHELL)))
+    stair_guard(rows, plan, heads[DP.HEAD_STAIR], meta("guard", DP.M_HEADS), meta("guard", DP.M_HEADS))
+    service_shaft(rows, plan, heads[DP.HEAD_SHAFT], meta("shaft", DP.M_HEADS), meta("shaft_door", DP.M_HEADS))
     foot_band(rows, plan, meta("foot", M_RING))
     fins(rows, plan, meta("fin", M_RING))
     ring_glazing(rows, plan, meta("glazing", M_GLAZING))
@@ -419,18 +486,19 @@ def build_design_lobby(ctx, rows, tower, ids, site):
     opens = [dict(kind=kind, poly=[DP.xy_row(p) for p in poly], z0=z0, z1=z1)
              for kind, poly, z0, z1 in DP.openings(plan)]
     x0, y0, x1, y1 = zone
-    arrival = dict(x0=x0, y0=y0, x1=x1, y1=y1, z=plan["z"]["floor_top"], stairW=DP.ARRIVAL_STAIR_W,
-                   liftW=DP.ARRIVAL_LIFT_W, depth=DP.ARRIVAL_DEPTH)
-    return row, opens, arrival, DP.terrace_plan(plan)
+    arrival = dict(x0=x0, y0=y0, x1=x1, y1=y1, z=plan["z"]["floor_top"], stairW=DP.STAIR_CUT_W, liftW=DP.SHAFT_Y,
+                   depth=x1 - x0)
+    return row, opens, arrival, DP.terrace_plan(plan), DP.heads_row(heads)
 
 
 def add_design(ctx, rows, towers, ids):
-    site = DP.site_obstacles(ctx)
-    out = {KEY_LIFTS: {}, KEY_OPENINGS: {}, KEY_ARRIVALS: {}, KEY_TERRACES: {}}
+    site, heads_site = DP.site_obstacles(ctx), DP.archive_site(ctx)
+    out = {KEY_LIFTS: {}, KEY_OPENINGS: {}, KEY_ARRIVALS: {}, KEY_TERRACES: {}, DP.KEY_BELOW_HEADS: {}}
     for tower in towers:
-        row, opens, arrival, terrace = build_design_lobby(ctx, rows, tower, ids, site)
+        row, opens, arrival, terrace, heads = build_design_lobby(ctx, rows, tower, ids, site, heads_site)
         out[KEY_LIFTS][tower["key"]] = {FLOOR_LOBBY: row}
         out[KEY_OPENINGS][tower["key"]] = opens
         out[KEY_ARRIVALS][tower["key"]] = arrival
         out[KEY_TERRACES][tower["key"]] = terrace
+        out[DP.KEY_BELOW_HEADS][tower["key"]] = heads
     return out
