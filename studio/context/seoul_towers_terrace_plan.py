@@ -34,8 +34,11 @@ API (plan studs; frames are the lobby's TowerFrame: u along the axis away from t
     door_spot(tower, plan, lay) -> {at, t, n, facet, width, z0, z1, lane}: the glass door onto the terrace, centred on
         the facade facet (the glass line at TERRACE_Z) the lift hall's mouth faces, facet its 0-based index in
         seoul_towers.envelope's order (envelope_facet); lane its CLEAR_PRIMARY wide path across the bays to the walk
-    glass_line(tower), envelope_facet(tower, k): the facade's glass line at TERRACE_Z (CCW) and its facet k's index in
-        the envelope's own order
+    door_lean(tower, spot, z, reach) -> studs: how far in from the door's line the facade's glass line stands at z,
+        the most at the door's middle and reach either side along it (0 where the glass stands at or out of it: a facet
+        leaning in over the door)
+    glass_line(tower, z=TERRACE_Z), envelope_facet(tower, k): the facade's glass line at z (CCW) and its facet k's
+        index in the envelope's own order
     door_row(spot) -> the Terraces row's door of a door_spot
     features(plan, spot, keep, glass) -> {trees, benches, bollards, beds}: trees [(p, t)] every TREE_STEP along the
         bays' middle with the door (spot: door_spot's) midway between two; benches [(p, t, n)] (their front's middle,
@@ -251,9 +254,24 @@ def clear_of(poly, keep):
 
 
 # ---------------------------------------------------------------------------------------------------- the door
-def glass_line(tower):
-    """The facade's glass line at TERRACE_Z: the envelope there GLASS_IN in (CCW; envelope_facet maps its facets)."""
-    return ccw(DL.offset(ccw(ST.envelope(tower, TERRACE_Z)), -GLASS_IN))
+def glass_line(tower, z=TERRACE_Z):
+    """The facade's glass line at z: the envelope there GLASS_IN in (CCW; envelope_facet maps its facets at
+    TERRACE_Z)."""
+    return ccw(DL.offset(ccw(ST.envelope(tower, z)), -GLASS_IN))
+
+
+def door_lean(tower, spot, z, reach):
+    """How far in from the door's line (spot's at, along t) the glass line stands at z: the most over the middle and
+    reach either side, 0 where the glass stands at or out of it."""
+    line = glass_line(tower, z)
+    n = len(line)
+    at, t = spot["at"], spot["t"]
+    out = 0.0
+    for a in (-reach, 0.0, reach):
+        p = (at[0] + t[0] * a, at[1] + t[1] * a)
+        if not DL.inside(line, p):
+            out = max(out, min(seg_dist(p, line[k], line[(k + 1) % n]) for k in range(n)))
+    return out
 
 
 def envelope_facet(tower, k):
