@@ -18,7 +18,8 @@ What it holds
 - The lobby's plan: Ring (a closed polygon by arc length), Chain (an open one, with part and nearest), crossing
   (where a gallery-frame line meets a polygon), gallery_id, lobby_plan(ctx, tower) (the base polygon, the glass line,
   the gallery's frame and measures, the gallery's open arc and the street entrance's arc), canopy_box(plan).
-- Reading the section's rows back for checks: View(tables) (decoded through seoul_rows.reader), overlap and hits
+- Reading the section's rows back for checks: View(tables) (decoded through seoul_rows.reader; boxes() every part's
+  aabb as numpy arrays), overlap and hits
   (convex footprints against a box), free_grid and region_free_grid (the route grid over a convex polygon or any
   region, with other sections' obstacles: clearance per cell), reach and cell (flood fill on a grid of any step),
   rect_gap.
@@ -28,6 +29,8 @@ import re
 import runpy
 import sys
 from pathlib import Path
+
+import numpy as np
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
@@ -585,6 +588,7 @@ class View:
             self.names[part] = name
         self.signs = rows.get(SR.KEY_SIGNS, [])
         self._corners = {}
+        self._boxes = None
 
     def corners(self, i):
         if i not in self._corners:
@@ -595,6 +599,15 @@ class View:
         c = self.corners(i)
         return (min(p[0] for p in c), min(p[1] for p in c), min(p[2] for p in c),
                 max(p[0] for p in c), max(p[1] for p in c), max(p[2] for p in c))
+
+    def boxes(self):
+        """(lo, hi): every part's aabb as numpy arrays (row i - 1 for Parts index i, columns x, y, z), built once; the
+        values are aabb's floats."""
+        if self._boxes is None:
+            rows = [self.aabb(i) for i in range(1, len(self.parts) + 1)]
+            grid = np.array(rows, dtype=float).reshape(len(rows), 6)
+            self._boxes = (grid[:, :3], grid[:, 3:])
+        return self._boxes
 
     def col(self, i, name):
         return self.parts[i - 1][PCOL[name]]

@@ -46,7 +46,6 @@ line).
 """
 from __future__ import annotations
 
-import functools
 import importlib
 import importlib.util
 import math
@@ -427,6 +426,20 @@ class TowerBand(NamedTuple):
                                               # either side of each recess step), else the samples alone
 
 
+def _held_outlines(tower: Any) -> BandOutlines:
+    """seoul_roof.band_outlines for the tower, each z range's worked out once (by its heights' values and signs); the
+    checks only read the outlines."""
+    held: dict[tuple[float, float, float, float], list[list[geom.Point2]]] = {}
+
+    def outlines(z0: float, z1: float) -> list[list[geom.Point2]]:
+        key = (z0, z1, math.copysign(1.0, z0), math.copysign(1.0, z1))
+        if key not in held:
+            held[key] = roof.band_outlines(tower, z0, z1)
+        return held[key]
+
+    return outlines
+
+
 def _outlines(band: TowerBand, z0: float, z1: float) -> list[list[geom.Point2]]:
     """The tower's stepped outlines a row's z range meets: band.outlines when given, else band.samples heights."""
     if band.outlines is not None:
@@ -770,8 +783,7 @@ def checks(ctx: Any, tables: dict[str, Any], shell: Any, dims: Any) -> list[Chec
     owner, attributed = owner_fn(counts, len(rows))
     zones = seat_zones(ctx, ins)
     solids = [solid_of(row, owner(i), i, "", zones) for i, row in enumerate(rows, start=1)]
-    bands = [TowerBand(t.key, t.outline_at, dims.TOWER_SAMPLES, functools.partial(roof.band_outlines, t))
-             for t in ins.towers]
+    bands = [TowerBand(t.key, t.outline_at, dims.TOWER_SAMPLES, _held_outlines(t)) for t in ins.towers]
     out = _clearance(ctx, ins, dims, solids, zones)
     out += tower_lines(solids, bands, ins.slot_w, JOINT_TOL)
     out += overlap_lines(rows, owner, JOINT_TOL)

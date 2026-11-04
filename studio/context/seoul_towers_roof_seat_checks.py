@@ -25,6 +25,8 @@ import math
 import sys
 from pathlib import Path
 
+import numpy as np
+
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import seoul_towers as ST  # noqa: E402
@@ -95,14 +97,19 @@ def aabbs_meet(a, b, tol):
 
 
 def hits_rows(view, box_corners, skip=()):
-    """The Parts indices (not in skip) the solid overlaps by more than TOUCH_TOL."""
+    """The Parts indices (not in skip) the solid overlaps by more than TOUCH_TOL: the parts whose aabbs meet its
+    (aabbs_meet's test on view.boxes(), every part at once), then overlap on those."""
     box = aabb(box_corners)
     out = []
-    for i in range(1, len(view.parts) + 1):
-        if i in skip:
-            continue
-        c = view.corners(i)
-        if aabbs_meet(box, aabb(c), TOUCH_TOL) and overlap(box_corners, c, TOUCH_TOL):
+    if len(view.parts) == 0:
+        return out
+    lo, hi = view.boxes()
+    meet = np.ones(len(view.parts), dtype=bool)
+    for k in range(3):
+        meet &= (box[0][k] < hi[:, k] - TOUCH_TOL) & (lo[:, k] < box[1][k] - TOUCH_TOL)
+    for j in np.flatnonzero(meet):
+        i = int(j) + 1
+        if i not in skip and overlap(box_corners, view.corners(i), TOUCH_TOL):
             out.append(i)
     return out
 
