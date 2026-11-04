@@ -30,11 +30,11 @@ import seoul_towers_rows as TR  # noqa: E402
 import seoul_towers_facade_recess as RC  # noqa: E402
 import seoul_towers_roof_seat as RS  # noqa: E402
 import seoul_towers_roof_seat_checks as RSC  # noqa: E402
-from seoul_towers_layout import View  # noqa: E402
 
 BAND = (100.0, 140.0)    # the roof's band round its springs at about z 120 (answer 123), as b1 reads it
 FAILS = []
 INFO = "INFO"
+SEAT_STEM = Path(RS.__file__).stem   # the seat as seoul_towers.MODULES names it
 DESIGN = {k: TL.DESIGN for k in TL.SOURCE}
 ARCHIVE = {k: TL.ARCHIVE for k in TL.SOURCE}
 
@@ -316,15 +316,17 @@ def check_archive_and_absent(ctx, stub):
         got = RS.add(ctx, rows, towers)
         tables = ST.section(ctx)
     notes = [line for line in out.getvalue().splitlines() if "seoul_towers_roof_seat" in line]
-    recess = RS.recess_plans(ctx, ST.tower_records(ctx))
-    want = {key: [p["window"]] for key, p in recess.items()}
-    have = {f["key"]: f["windows"] for f in tables["Facade"]["towers"] if f["windows"]}
-    view = View(tables)
-    seat = [key for key in RS.TOWER_KEYS if view.model_named(RS.M_SEAT, view.model_named(key, 0))]
-    report(got == {} and len(notes) == 2 and have == want and not seat and "seoul_towers_roof_seat" in ST.MODULES,
+    load = ST.load_modules
+    ST.load_modules = lambda note=True: [(stem, ns) for stem, ns in load(note) if stem != SEAT_STEM]
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            without = ST.section(ctx)
+    finally:
+        ST.load_modules = load
+    report(got == {} and len(notes) == 2 and tables["Facade"] == without["Facade"] and SEAT_STEM in ST.MODULES,
            f"without seoul_roof: add builds nothing with one NOTE line a call ({notes[:1]}; one from add, one from "
-           f"the section, which runs the seat as a towers module); the section's Facade has the recess's windows "
-           f"only ({have}) and no seat model")
+           f"the section, which runs the seat as a towers module), and the section's Facade is the one without the "
+           f"seat (its windows the other modules')")
 
 
 def main():

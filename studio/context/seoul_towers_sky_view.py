@@ -7,14 +7,15 @@ floors' build so each module stays within the house's file size. Pure Python; ro
   and the other Seoul towers (their records' names), each with its bearing and the elevation of its crown (top) from
   a telescope's eyepiece on the floor.
 - Telescopes as the Sky Garden's observatory (skygarden_plan SCOPE, read, not retyped): the towers binned by
-  SCOPE_STEP degrees of bearing (scope_slots), one telescope per occupied slot on the floor's guard runs
-  (scope_spots: within the slot's arc, the spot nearest its mean bearing that leaves an aisle between the scope or its
-  plate and the core, SCOPE_ROOM; else the roomiest in the arc; else the nearest in bearing; never within SCOPE_GAP of
-  another; with no spot left the nearest scope serves the slot too), aimed at its towers' mean bearing and crown.
+  SCOPE_STEP degrees of bearing (scope_slots), one telescope per occupied slot on the floor's scope runs (its
+  guards', a design pod's end walls'; scope_spots: within the slot's arc, the spot nearest its mean bearing that
+  leaves an aisle between the scope or its plate and the core, SCOPE_ROOM; else the roomiest in the arc; else the
+  nearest in bearing; never within SCOPE_GAP of another; with no spot left the nearest scope serves the slot too),
+  aimed at its towers' mean bearing and crown.
 - A plate beside each telescope (scope_plate: the garden's post and tilted panel, PLATE_SET along the guard on the side
   away from the core) naming its towers, Korean on the upper panel and English on the lower (one Signs row each,
   NAME_JOIN between names, each name once).
-A floor is any object with the sky module's Floor fields: z, key, centre, deck, guard_runs(), core_rect().
+A floor is any object with the sky module's Floor fields: z, key, centre, deck, scope_runs(), core_rect().
 
 API
     sub, add, dot, norm, unit, bearing, direction, yaw_facing, angle_gap, rect_poly: plan (x, y) vector helpers
@@ -164,9 +165,10 @@ def _meanbearing(ts):
 
 
 def _scope_candidates(fl):
-    """(stand point, inward, tangent) every SPOT_STEP along the guard runs, SCOPE_IN in from the shoe."""
+    """(stand point, inward, tangent) every SPOT_STEP along the floor's scope runs (its guards', a design pod's end
+    walls'), SCOPE_IN in from the shoe."""
     out = []
-    for a, c in fl.guard_runs():
+    for a, c in fl.scope_runs():
         t = unit(sub(c, a))
         inward = (-t[1], t[0])
         if dot(inward, sub(fl.centre, add(a, sub(c, a), 0.5))) < 0:   # toward the floor's middle

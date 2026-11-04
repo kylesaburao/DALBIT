@@ -36,6 +36,7 @@ sys.path.insert(0, str(HERE.parent / "gates"))
 import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
+import seoul_towers_terrace_names as TN  # noqa: E402
 
 
 from kit_source import kit_text  # noqa: E402
@@ -148,6 +149,12 @@ ROLE = dict(glazing="lobby_glazing", floor="lobby_floor", ceiling="lobby_ceiling
             sign="lobby_sign", inlay="lobby_inlay", jamb="lobby_gallery_jamb",
             fin="lobby_ring_fin", foot="lobby_ring_foot", roof="lobby_ring_roof", neck="lobby_joint_roof",
             neck_glass="lobby_joint_glazing", light="lobby_downlight")
+# the plates cut round every rig column they meet, COLUMN_GAP clear: the design lobby's
+# (seoul_towers_lobby_design.slabs, seoul_towers_lobby_design_plan.column_holes;
+# seoul_towers_lobby_design_checks.check_rig holds that gap) and the terrace hall's floor and ceiling
+# (seoul_towers_terrace.hall, seoul_towers_terrace_stair.hall_rings)
+COLUMN_HOLED = (frozenset(ROLE[k] for k in ("floor", "ceiling", "roof", "neck"))
+                | frozenset(TN.ROLE[k] for k in ("floor", "ceiling")))
 # a design tower's lobby (seoul_towers_lobby_design): its sub-models beside M_SHELL, M_GLAZING, M_CORE and M_FITOUT,
 # its LobbyOpenings kind, and the tables it exports
 M_RING, M_CEILING = "Ring", "Ceiling"

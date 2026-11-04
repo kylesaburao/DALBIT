@@ -12,7 +12,9 @@ stands the house guard height with nothing across below its top rail, clear of t
 the climbing line; no kick lip; every guard part's outer face on its run's plane at the guard's depth outside the edge,
 its posts and bars covering each run with no gap; the hatch plate's bottom at the plinth top, nothing below it or
 proud of its outer face; nothing but the propped hatch and the fence line's reach stands in the well's opening, up to a
-standing avatar over the plinth. Parts are read through RowWriter.part and corners, the Meta, Models and Gates rows as
+standing avatar over the plinth. On each real compound: the open side's clear width is the well's, the hatch plate
+stands on the +u side as long as it less HATCH_GAP each end, and each other side is closed by the guard's bars and the
+cabinets from the hatch's outer face to the open side with no gap over the bar spacing. Parts are read through RowWriter.part and corners, the Meta, Models and Gates rows as
 the writer was given them (tables()' encoding is the builder's). Prints each failure and one DONE line; exits nonzero
 on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_production_compounds_test.py
@@ -691,6 +693,60 @@ def test_hatch_face(c, t, label, hatch, plate):
     check("%s: nothing proud of the hatch's outer face" % label, len(proud) == 0, repr(sorted(set(proud))))
 
 
+def across_of(b, side):
+    """A local box's (span along a well side, span across it) for well_sides' side."""
+    _, (du, _), _, _ = side
+    return ((b[0], b[1]), (b[2], b[3])) if du == 0 else ((b[2], b[3]), (b[0], b[1]))
+
+
+def test_well_closure(c, t, label):
+    """Answers 108, 111 on a real compound: the well's open side is the riser box's -u wall (access_hatch), its clear
+    width the well's own (no guard, hatch or cabinet in its strip); the hatch plate stands on the +u side (nearer its
+    edge than the open side's), along it, as long as it less HATCH_GAP each end; each other side is closed by the
+    guard's posts and bars and the cabinets standing on its edge, from the hatch plate's outer face to the open side's
+    edge, with no opening wider than the bar spacing (TOUCHING_BAR_PITCH). Returns the riser guard's part count."""
+    parts = own_parts(t, c)
+    comp = lambda r: meta_of(t, r)[ME["component"]]  # noqa: E731
+    pl = c["Plinth"]
+    gid = spc.WELL_GUARD_ID % c["Index"]
+    guard = [r for r in parts if meta_of(t, r)[ME["sourceId"]] == gid]
+    uprights = [r for r in guard if comp(r) != spc._component(gid)[1]]  # posts and bars, not the top rail
+    plate = [r for r in parts if meta_of(t, r)[ME["sourceId"]] == spc.HATCH_ID % c["Index"]
+             and comp(r) == "riser_hatch"]
+    cab_comps = set(CABINET_ROLES) | {role + spc.DETAIL_SEP + spc.D["base"] for role in CABINET_ROLES}
+    cabinets = [r for r in parts if comp(r) in cab_comps]  # each body and its base, standing on the plinth
+    access, hatch_side = access_hatch(c)
+    room_d = guard_room(c)
+    blockers = [b for b in (local_aabb(q, pl) for q in guard + plate + cabinets) if overlaps(b, strip(access, room_d))]
+    lo, hi = access[3]
+    open_w = max((b - a for a, b in gaps([across_of(x, access)[0] for x in blockers], lo, hi)), default=0.0)
+    check("%s: the open side is the riser's -u wall (%s), clear over the well's width %.3f" % (label, access[0], hi - lo),
+          math.isclose(open_w, hi - lo, abs_tol=TOL), "clear %.3f" % open_w)
+    if len(plate) != 1:
+        check("%s: one hatch plate" % label, False, "%d" % len(plate))
+        return len(guard)
+    _, (du, dv), h_at, (h_lo, h_hi) = hatch_side
+    span, across = across_of(local_aabb(plate[0], pl), hatch_side)
+    mid = (across[0] + across[1]) / 2
+    check("%s: the hatch plate on the +u side (%s), along it, its length the side's less HATCH_GAP each end"
+          % (label, hatch_side[0]),
+          abs(mid - h_at) < abs(mid - access[2]) and math.isclose(span[0], h_lo + spc.HATCH_GAP, abs_tol=TOL)
+          and math.isclose(span[1], h_hi - spc.HATCH_GAP, abs_tol=TOL),
+          "plate %.3f..%.3f across %.3f..%.3f, side at %.3f along %.3f..%.3f" % (*span, *across, h_at, h_lo, h_hi))
+    back = across[1] if du + dv > 0 else across[0]  # the plate's outer face
+    for side in well_sides(c):
+        if side in (access, hatch_side):
+            continue
+        room = strip(side, room_d)
+        closers = [across_of(b, side)[0] for b in (local_aabb(q, pl) for q in uprights + cabinets)
+                   if overlaps(b, room)]
+        open_gaps = [(a, b) for a, b in gaps(closers, *sorted((back, access[2]))) if b - a > spc.TOUCHING_BAR_PITCH]
+        check("%s: the well's side %s closed by the guard's bars and the cabinets from the hatch to the open side, "
+              "no gap over %.2f" % (label, side[0], spc.TOUCHING_BAR_PITCH),
+              len(closers) > 0 and len(open_gaps) == 0, repr([(round(a, 3), round(b, 3)) for a, b in open_gaps]))
+    return len(guard)
+
+
 WELL_OVER = ("riser_hatch", "riser_hatch.knuckle", "riser_hatch.handle")  # the propped hatch stands over the opening
 FENCE_LINE = ("fence_panel", "compound_gate")  # the fence line and its gate's leaf: the well stands against (and, where
 #                                                a column's base plate pushes it, just under) the line's thickness
@@ -750,12 +806,14 @@ def test_real_data():
     sizes = [rs.parts_in(m) for m in rs.models]
     check("real data: every model within the chunk limit", max(sizes) <= spc.CHUNK_LIMIT, repr(max(sizes)))
     t = rs.view()
+    guard_parts = []
     for comp in prod["Compounds"]:
         label = "real data: compound %d" % comp["Index"]
         test_climb(comp, t, label)
         test_well_guard(comp, t, label)
         test_well_clear(comp, t, label)
-    print("NOTE real data: %d compound parts" % rs.count())
+        guard_parts.append("%d:%d" % (comp["Index"], test_well_closure(comp, t, label)))
+    print("NOTE real data: %d compound parts; riser guard parts by compound %s" % (rs.count(), " ".join(guard_parts)))
 
 
 def main():

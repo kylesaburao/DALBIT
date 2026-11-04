@@ -7,16 +7,19 @@
 --       -- the venue's runners for the ClubLife Script owner, each stopped (its bodies removed) when owner goes:
 --       --   the venue (ClubLifeVenue.new: its names, zone player and lists);
 --       --   its geometry (entry.Geometry: the module Plan in ServerStorage.DalbitContext, the table at Path in it,
---       --   every z raised by the number at Base when the entry names one; VenueRun.geometry);
+--       --   every z raised by the number at Base when the entry names one; VenueRun.geometry), in the plan's own shape
+--       --   when the entry names Gates (the path to the plan's gate records: VenueGeometry.fromPlan);
 --       --   its looks (entry.Crowd.Looks, VenueLooks.list: the crowd list for the dancers, the DJ list for the cast);
 --       --   the crowd (Crowd.Runner on): a VenueCrowd runner on FloorSpots.ring over the geometry's Floor, through its
 --       --   Entrances and Exits, at the venue's crowd level (VenueSignals.level), its bodies in Workspace.<Names.Crowd>,
 --       --   walked on the navmesh (NpcWalk) and dancing one of Kit.ClubLife.Dances on arrival;
 --       --   the DJs (Djs.Runner on, Rotation.Kind Kit.ShowVenueRotation.Counter): the cast named by Djs.Cast in the
 --       --   DJ list (VenueRun.cast; a name not found is warned and left out), a VenueDjs runner on the geometry's
---       --   Counters, its walks on NpcWalk, its drop move Djs.DropMove; its track changes are the zone player's Track
---       --   (ClubLifeMusic.playerOf) and its drops the drop events of the venue's shared beat (ClubLifeDeps.sourceFor
---       --   over its values, a ClubBeat follower stepped each Tick at the player's place in its track).
+--       --   Counters, its walks on NpcWalk round the lane VenueGeometry.walk gives (Djs.Lane and Step, or the two
+--       --   derived from the geometry by Djs.LaneShare and StepShare), its drop move Djs.DropMove; its track changes
+--       --   are the zone player's Track (ClubLifeMusic.playerOf) and its drops the drop events of the venue's shared
+--       --   beat (ClubLifeDeps.sourceFor over its values, a ClubBeat follower stepped each Tick at the player's place
+--       --   in its track).
 --       -- Each missing part (no venue names, no geometry or plan module, no look module or list, no DJ values) is warned
 --       -- once and runs nothing of what needs it
 -- Warnings go through one ClubWarn warner per venue (each reason and detail once). Plan points are Kit.world's (x
@@ -30,6 +33,7 @@ local Venue = require("./ClubLifeVenue")
 local Music = require("./ClubLifeMusic")
 local VenueCrowd = require("./VenueCrowd")
 local VenueDjs = require("./VenueDjs")
+local VenueGeometry = require("./VenueGeometry")
 local VenueLooks = require("./VenueLooks")
 local VenueRun = require("./VenueRun")
 local VenueSignals = require("./VenueSignals")
@@ -46,12 +50,12 @@ type Look = VenueLooks.Look
 type Npc = { [string]: any } -- NpcBody's record, loose as ClubLifeState's Npc is
 type Warner = VenueSignals.Warner
 -- a venue entry's Djs as the stage reads them
-type DjsEntry = VenueRun.DjsEntry & { Runner: boolean?, Cast: VenueRun.CastNames? }
+type DjsEntry = VenueRun.DjsEntry & VenueGeometry.WalkEntry & { Runner: boolean?, Cast: VenueRun.CastNames? }
 -- the parts of a Kit.ShowVenues entry the stage reads (an entry other than ECLIPSE's names all of them)
 export type Entry = Venue.Entry & {
 	Crowd: VenueRun.CrowdEntry & { Runner: boolean?, Looks: string? },
 	Djs: DjsEntry?,
-	Geometry: { Plan: string, Path: { string }, Base: { string }? }?,
+	Geometry: { Plan: string, Path: { string }, Base: { string }?, Gates: { string }? }?,
 }
 -- one venue's running parts
 type Stage = {
@@ -109,8 +113,17 @@ local function geometryOf(entry: Entry, warner: Warner): VenueRun.Geometry?
 		warner(REASON.NoPlan, g.Plan .. ": " .. tostring(root))
 		return nil
 	end
+	local raw = VenueRun.find(root, g.Path)
+	if g.Gates ~= nil then
+		local adapted, whyPlan = VenueGeometry.fromPlan(raw, VenueRun.find(root, g.Gates))
+		if adapted == nil then
+			warner(REASON.NoGeometry, tostring(whyPlan))
+			return nil
+		end
+		raw = adapted
+	end
 	local base = if g.Base ~= nil then VenueRun.find(root, g.Base) else nil
-	local geometry, why = VenueRun.geometry(VenueRun.find(root, g.Path), if type(base) == "number" then base else 0)
+	local geometry, why = VenueRun.geometry(raw, if type(base) == "number" then base else 0)
 	if geometry == nil then
 		warner(REASON.NoGeometry, tostring(why))
 	end
@@ -356,9 +369,16 @@ local function startDjs(st: Stage, dalbit: Instance, looks: { Look }, djs: DjsEn
 		st.warn(REASON.NoDjs, entry.Id)
 		return
 	end
+	local walk, whyWalk = VenueGeometry.walk(djs, st.geometry)
+	if walk == nil then
+		st.warn(REASON.NoDjs, tostring(whyWalk))
+		return
+	end
+	local values = table.clone(djs)
+	values.Lane, values.Step = walk.Lane, walk.Step
 	local data, why = VenueRun.djs({
 		id = entry.Id,
-		djs = djs,
+		djs = values,
 		geometry = st.geometry,
 		cast = cast,
 		lists = st.venue.lists,

@@ -197,8 +197,9 @@ def data():
     section = TOWERS["section"](ctx)
     families, lit = {}, {}
     for record, f in zip(TOWERS["tower_records"](ctx), section[FACADE_KEY]["towers"]):
-        families[record["key"]] = TOWERS["facade_count"](record, f["clearBands"], f["windows"])[1]
-        lit[record["key"]] = lit_expect(record, f["clearBands"], f["windows"])
+        held = f[TOWERS["ROW_WINDOWS"]]
+        families[record["key"]] = TOWERS["facade_count"](record, f["clearBands"], held)[1]
+        lit[record["key"]] = lit_expect(record, f["clearBands"], held)
     print(f"NOTE the Towers section's own rows (foundations, galleries, frame and the rest, apart from the facade): "
           f"{len(section.get(SR.KEY_PARTS, []))} parts")
     record = fixture_record()

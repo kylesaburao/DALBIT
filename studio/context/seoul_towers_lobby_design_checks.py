@@ -15,9 +15,11 @@ reads no section). Per tower:
   rows;
 - no two of the lobby's own non-decor parts overlapping, but the intended contacts, named (ALLOW_CORNER: glazing or
   cove pieces meeting at their run's corner; ALLOW_ASSEMBLY: one planter's, the desk's or the lift lobby's pieces);
+  the open stair's pieces (STAIR_ROLES) are left to seoul_towers_terrace_checks.check_solids, which sweeps them against
+  the lobby's exactly;
 - CLEAR_PRIMARY routes from the street door to the lift hall, the joint's opening, each exit beside the tower, the
-  below-street stair's arrival and the service lift's landing, round the columns, the jambs, the stair's cut and the
-  shaft; every seat reachable (Kit.House.AgentRadius);
+  below-street stair's arrival, the service lift's landing and the open stair's foot (ROUTE_STAIR), round the
+  columns, the jambs, the stair's cut and the shaft; every seat reachable (Kit.House.AgentRadius);
 - the seating groups floating: CLEAR_AISLE from every other standing part, column, jamb and the arrival zone;
 - s5's arrival zone: inside the base, clear of the core, the columns, the jambs and the axis, nothing but the heads'
   own parts standing in it, the floor whole over it outside the heads;
@@ -27,9 +29,13 @@ reads no section). Per tower:
   arrival (no wall there); the guard on every edge of the cut but the arrival, BALUSTRADE_H high, the arrival open;
   the shaft's walls and its landing door (Kit.Lifts.Service.DoorName leaves) on its door side; the landing floored
   and clear;
-- the ring's roof flat at TERRACE_Z with nothing on it, and the Terraces row;
+- the foot band END_GAP short of each end run's parts at both ends (b3, b1's measure);
+- the ring's roof flat at TERRACE_Z with nothing of the lobby's on it, and the Terraces row;
 - the chunk caps, the names and signs, the street door facing away from the drum and its approach under the
-  canopy.
+  canopy;
+- the terrace, its hall and the open stair (seoul_towers_terrace_checks), and the terrace clear of the Stadium's rows
+  outside the opening's span and of the Production rows;
+- a CLEAR_PRIMARY route from the street door to the stair's foot (ROUTE_STAIR).
 
 API
     checks(ctx, view, tables, tower, site, sections, names_signs) -> [(passed, message)]; site:
@@ -53,6 +59,7 @@ import seoul_towers as ST  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_lobby_design_plan as DP  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
+import seoul_towers_terrace_names as T  # noqa: E402
 from seoul_towers_layout import (  # noqa: E402
     AGENT_R, AVATAR_H, CHAIR_DEPTH, CLEAR_AISLE, CLEAR_PRIMARY, EPS, FIN2_D, FLOOR_LOBBY, GLASS_T, KEY_ARRIVALS,
     KEY_LIFTS, KEY_OPENINGS, KEY_TERRACES, KIND_ENTRANCE, LOBBY_H, CANOPY_T, MCOL, M_LIFT, M_LOBBY,
@@ -70,15 +77,20 @@ JOINT_R = FIN2_D + GLASS_T     # a corner joint's reach from its run's corner: a
 # their runs turn a corner, the middle of the region they share within JOINT_R of that corner, over the larger of the
 # sine and cosine of the angle between the two pieces (the reach of two members' inner faces meeting at an angle);
 # and one assembly's own pieces (a planted tree's pot, trunk, limbs and crown; the desk's brass band set in its body;
-# b3's lift lobby's shaft walls on its pit slab), the same sourceId of one of those roles.
+# b3's lift lobby's shaft walls on its pit slab), the same sourceId of one of those roles. The open stair's pieces
+# (STAIR_ROLES: sloped, so their boxes reach past them) are swept exactly against the lobby's by
+# seoul_towers_terrace_checks.check_solids instead.
 ALLOW_CORNER, ALLOW_ASSEMBLY = "corner joints", "assembly pieces"
 CORNER_FAMILIES = ((ROLE["glazing"], ROLE["neck_glass"]), (ROLE["cove"],))
 ASSEMBLY_ROLES = (ROLE["planter"], ROLE["desk"], ROLE["lift"])
+STAIR_ROLES = (T.ROLE["tread"], T.ROLE["spine"], T.ROLE["stair_guard"])
 ZONE_SAMPLES = 8               # the floor's cover over the zone, the seam and the heads, samples a side
 BALUSTRADE_H = RP["BALUSTRADE_H"]   # the house guard's least height over the floor
 HEAD_GUARD, HEAD_SHAFT, HEAD_DOOR = (DP.HEAD_ROLES[k] for k in ("guard", "shaft", "shaft_door"))
 HEAD_PARTS = (HEAD_GUARD, HEAD_SHAFT, HEAD_DOOR)   # the heads' own roles: what may stand in the arrival zone
 STADIUM_LIST = 12              # source ids listed in the INFO line, at most
+GAP_TOL = 1e-3                 # studs: a measured gap against its named value (the tables' places)
+ROUTE_STAIR = "stair"           # check_routes' point at the open stair's foot (seoul_towers_terrace_plan.stair)
 COLUMN_ROLES = (PR.ENVELOPE_COLUMN, PR.ENVELOPE_COLUMN_FOOT)   # s3's envelopes a lobby part keeps COLUMN_GAP from
 NO_PART = "none"              # check_rig's nearest part when none reaches a column's height
 
@@ -262,8 +274,9 @@ def _section_hits(view, mine, section):
     return out
 
 
-def check_stadium(ctx, view, plan, mine, stadium):
-    """No lobby part overlaps a Stadium row outside the opening's span; those inside it are listed (INFO)."""
+def check_stadium(ctx, view, plan, mine, stadium, what="lobby"):
+    """No `what` part (the lobby's, the terrace's) overlaps a Stadium row outside the opening's span; those inside it
+    are listed (INFO)."""
     parts = stadium[0]
     key = plan["key"]
     inside_span, outside_span = {}, {}
@@ -272,19 +285,19 @@ def check_stadium(ctx, view, plan, mine, stadium):
         span = any(abs(DL.wrap(DL.angle_of(ctx, p) - plan["bearing"])) < plan["half"] for p in cs)
         (inside_span if span else outside_span).setdefault(sid + " " + comp, set()).add(i)
     listed = sorted(inside_span)
-    return [(len(outside_span) == 0, f"{key}: no lobby part overlaps the Stadium's rows outside the opening's span "
+    return [(len(outside_span) == 0, f"{key}: no {what} part overlaps the Stadium's rows outside the opening's span "
                                      f"({len(outside_span)} drum parts do: {sorted(outside_span)[:STADIUM_LIST]})"),
-            (True, f"INFO {key}: {len(listed)} Stadium parts inside the opening's span overlap the lobby (the drum's "
+            (True, f"INFO {key}: {len(listed)} Stadium parts inside the opening's span overlap the {what} (the drum's "
                    f"parts across the joint, s2's to open): {listed[:STADIUM_LIST]}"
                    + (" ..." if len(listed) > STADIUM_LIST else ""))]
 
 
-def check_production(view, plan, mine, production):
-    """No lobby part overlaps a Production row (s3's rig, compounds and the rest)."""
+def check_production(view, plan, mine, production, what="lobby"):
+    """No `what` part overlaps a Production row (s3's rig, compounds and the rest)."""
     parts = production[0]
     hit = sorted({parts[s][2] + " " + parts[s][3] for _, s in _section_hits(view, mine, production)})
     return [(len(parts) > 0 and len(hit) == 0,
-             f"{plan['key']}: no lobby part overlaps the Production rows ({len(parts)} rows; {len(hit)} do: "
+             f"{plan['key']}: no {what} part overlaps the Production rows ({len(parts)} rows; {len(hit)} do: "
              f"{hit[:STADIUM_LIST]})")]
 
 
@@ -364,6 +377,8 @@ def check_self(view, plan, mine):
     allowed = {ALLOW_CORNER: 0, ALLOW_ASSEMBLY: 0}
     bad = {}
     for i, j in _self_pairs(view, solid):
+        if _role(view, i) in STAIR_ROLES or _role(view, j) in STAIR_ROLES:
+            continue
         kind = _allowed(view, i, j, corners)
         if kind is None:
             what = " / ".join(sorted((_role(view, i) + " " + view.names.get(i, ""),
@@ -382,14 +397,14 @@ def _zone_poly(zone):
     return [(zone["x0"], zone["y0"]), (zone["x1"], zone["y0"]), (zone["x1"], zone["y1"]), (zone["x0"], zone["y1"])]
 
 
-def check_routes(ctx, view, plan, lay, site, heads, mine):
+def check_routes(ctx, view, plan, lay, site, heads, mine, stair_foot):
     key, z = plan["key"], plan["z"]
     half = CLEAR_PRIMARY / 2
     step = DP.DESIGN_ROUTE_CELL
     extra = DP.blocks(site) + [(heads[h]["poly"], z["floor_bottom"], z["floor_top"] + AVATAR_H)
                                for h in (DP.HEAD_STAIR, DP.HEAD_SHAFT)]
     grid, x0, y0 = region_free_grid(view, [plan["lobby"]], z["floor_top"], half + step, step, extra)
-    points = dict(DP.route_points(plan, lay), **DP.head_route_points(plan, heads))
+    points = dict(DP.route_points(plan, lay), **DP.head_route_points(plan, heads), **{ROUTE_STAIR: stair_foot})
     wide = reach(grid, x0, y0, points[DP.ROUTE_STREET], half, step)
     out = [(cell(x0, y0, p, step) in wide, f"{key}: a {CLEAR_PRIMARY}-wide route from the street door to {name} "
                                            f"({step} grid)")
@@ -614,6 +629,37 @@ def check_heads(view, plan, heads, row, mine):
     return out
 
 
+# ---------------------------------------------------------------------------------------------------- the ends
+def check_band_ends(view, plan, mine):
+    """b3 (b1's measure): at each end the foot band stops END_GAP short of the end run, within GAP_TOL: the least plan
+    clearance from a foot band part to that end's panes, transoms and mullions standing in its z range (the built
+    neck_glass parts on end_run_parts' polygons) is END_GAP where the run stands beside the band; where the run starts
+    at the ring's glass and runs away from it (the band never reaches it), the band stops END_GAP short of the end
+    line instead and the run is farther."""
+    key = plan["key"]
+    foot = [i for i in mine if _role(view, i) == ROLE["foot"]]
+    glass = [i for i in mine if _role(view, i) == ROLE["neck_glass"]]
+    line = ccw(plan["end_line"])
+    out = []
+    for n, parts in enumerate(DP.end_run_parts(plan), start=1):
+        run = sorted({i for i in glass for _, poly, z0, z1 in parts if hits_poly(view, i, poly, z0, z1)})
+        least = math.inf
+        for f in foot:
+            fa = view.aabb(f)
+            for r in run:
+                ra = view.aabb(r)
+                if fa[2] < ra[5] - SET and ra[2] < fa[5] - SET:
+                    least = min(least, DL.clearance(_foot(view, f), _foot(view, r)))
+        ends = [i for i in foot if any(DL.clearance(_foot(view, i), _foot(view, r)) < DP.end_glazing() + DP.END_GAP
+                                       for r in run)]
+        to_line = min((DL.clearance(_foot(view, i), line) for i in ends), default=math.inf)
+        exact = abs(least - DP.END_GAP) <= GAP_TOL or abs(to_line - DP.END_GAP) <= GAP_TOL
+        out.append((len(run) > 0 and least >= DP.END_GAP - GAP_TOL and exact,
+                    f"{key}: end {n}: the foot band {least:.4f} short of the end run's {len(run)} parts, its end "
+                    f"{to_line:.4f} past the end line (END_GAP {DP.END_GAP} to one of them, within {GAP_TOL})"))
+    return out
+
+
 # ---------------------------------------------------------------------------------------------------- the rest
 def check_terrace(view, plan, mine, tables):
     key = plan["key"]
@@ -683,15 +729,27 @@ def checks(ctx, view, tables, tower, site, sections, names_signs):
     if DP.SECTION_PRODUCTION in sections:
         out += check_production(view, plan, mine, sections[DP.SECTION_PRODUCTION])
     out += check_self(view, plan, mine)
-    out += check_routes(ctx, view, plan, lay, mine_site, heads, mine)
+    rect = DP.arrival_zone(heads)                 # the zone the lobby placed the fitout and the open stair round
+    spots = DP.fitout_spots(plan, lay, rect, mine_site)
+    import seoul_towers_terrace as TB             # lazily: it loads seoul_towers_lobby, which imports this module
+    import seoul_towers_terrace_checks as TC
+    st = TB.stair_plan(plan, lay, rect, mine_site, spots, tower)
+    out += check_routes(ctx, view, plan, lay, mine_site, heads, mine, st["foot"])
     out += check_aisles(view, plan, mine_site, zone, mine)
     out += check_zone(ctx, view, plan, lay, mine_site, zone, heads, mine)
     out += check_heads(view, plan, heads, row, mine)
+    out += check_band_ends(view, plan, mine)
     out += check_terrace(view, plan, mine, tables)
     out += check_counts(view, lobby, key)
     out += names_signs(view, lobby, key)
     out += check_entrance(plan)
     out += check_approach(view, plan, lobby, tables)
+    out += TC.checks(ctx, view, tables, tower, plan, lay, mine_site, st)
+    terrace = TC.terrace_parts(view, tower)[0]
+    if DP.SECTION_STADIUM in sections:
+        out += check_stadium(ctx, view, plan, terrace, sections[DP.SECTION_STADIUM], what=T.M_TERRACE)
+    if DP.SECTION_PRODUCTION in sections:
+        out += check_production(view, plan, terrace, sections[DP.SECTION_PRODUCTION], what=T.M_TERRACE)
     return out
 
 

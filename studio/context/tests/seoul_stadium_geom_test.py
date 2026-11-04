@@ -2,7 +2,11 @@
 """Offline test of studio/context/seoul_stadium_geom.py: the strip fill's and the pieces' areas (holes inside the
 region, across its edges, overlapping, inside the inner polygon and outside it all), that no two pieces overlap and
 every piece stays in its region, the validation errors, oblique pieces for leaning spans, vertical sides,
-ring_trapezoids and chord rings.
+ring_trapezoids and chord rings, and triangulate (a convex, a notched and a clockwise polygon with straight runs:
+the triangles CCW, their areas summing to the polygon's, none overlapping; a polygon that crosses itself refused),
+strip_fill_parts (a hole whose lower edge rises THIN_RISE across the region: that strip dropped, the kept and dropped
+trapezoids' areas the region's less the hole's, every kept strip at least min_height high; with no min_height it is
+strip_fill), trapezoid_polygon and bbox / bbox_meet.
 Run from the repo root: python3 studio/context/tests/seoul_stadium_geom_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -26,6 +30,8 @@ STADIUM_SIDES = 120
 THIN_SIDES = 48
 THIN_OUTER_R = 30.0
 THIN_INNER_R = 29.0  # close enough to the outer radius that annulus spans lean past their width
+THIN_RISE = 0.005    # a hole edge's rise across the square: lower than MIN_STRIP
+MIN_STRIP = 0.02     # the strip_fill_parts test's min_height
 
 failures: list[str] = []
 
@@ -191,6 +197,34 @@ def test_rect_and_area() -> None:
     check(close(geom.polygon_area(geom.regular_polygon(1, 1, rad, n, 10)), want), "regular polygon area")
 
 
+# A notched polygon, clockwise, with two vertices on straight runs (the second and the last).
+NOTCHED_CW = [(0.0, 0.0), (0.0, 2.0), (0.0, 4.0), (6.0, 4.0), (6.0, 0.0), (4.0, 0.0), (4.0, 3.0), (2.0, 3.0),
+              (2.0, 0.0), (1.0, 0.0)]
+NOTCHED_AREA = 6.0 * 4.0 - 2.0 * 3.0
+CROSSED = [(0.0, 0.0), (4.0, 4.0), (4.0, 0.0), (0.0, 4.0)]
+
+
+def check_triangles(points: list[geom.Point], want: float, label: str) -> None:
+    tris = geom.triangulate(points)
+    check(all(len(t) == 3 and geom._signed_area(t) > 0 for t in tris), "triangulate %s: every triangle CCW" % label)
+    check(close(sum(geom.polygon_area(t) for t in tris), want), "triangulate %s: the triangles' area is the "
+          "polygon's" % label)
+    apart = all(geom.polygon_area(geom.clip_convex(a, b)) <= geom.AREA_EPS for i, a in enumerate(tris)
+                for b in tris[i + 1:] if len(geom.clip_convex(a, b)) >= geom.MIN_POLYGON_SIDES)
+    check(apart, "triangulate %s: no two triangles overlap" % label)
+
+
+def test_triangulate() -> None:
+    hexagon = geom.regular_polygon(1, 2, 3.0, 6, 15)
+    check_triangles(hexagon, geom.polygon_area(hexagon), "a convex hexagon")
+    check_triangles(NOTCHED_CW, NOTCHED_AREA, "a notched clockwise polygon")
+    try:
+        geom.triangulate(CROSSED)
+        check(False, "triangulate refuses a polygon that crosses itself")
+    except ValueError:
+        pass
+
+
 def to_world(seg: geom.RingSegment, x: float, y: float) -> geom.Point:
     a = math.radians(seg["yaw"])
     cx, cy = seg["centre"]
@@ -238,14 +272,35 @@ def test_chord_ring() -> None:
         check(abs(chord[0] * math.sin(axis) - chord[1] * math.cos(axis)) < POINT_EPS, "chord box: yaw along chord")
 
 
+def test_strip_fill_parts() -> None:
+    square = geom.rect(0, 0, 20, 20, 0)
+    hole = [(-6.0, 2.0), (6.0, 2.0 + THIN_RISE), (6.0, 8.0), (-6.0, 8.0)]
+    fill = geom.strip_fill_parts(square, None, [hole], MIN_STRIP)
+    total = sum(trap_area(t) for t in fill.kept + fill.dropped)
+    check(close(total, geom.polygon_area(square) - geom.polygon_area(hole)), "strip_fill_parts: kept and dropped "
+          "cover the square less the hole")
+    check(len(fill.dropped) > 0 and all(t[1] - t[0] < MIN_STRIP for t in fill.dropped)
+          and all(t[1] - t[0] >= MIN_STRIP for t in fill.kept), "strip_fill_parts: the strip under the hole's rising "
+          "edge dropped, every kept strip at least min_height high")
+    check(geom.strip_fill_parts(square, None, [hole]).kept == geom.strip_fill(square, None, [hole]),
+          "strip_fill_parts: without min_height, strip_fill")
+    t = fill.dropped[0]
+    check(close(geom.polygon_area(geom.trapezoid_polygon(t)), trap_area(t))
+          and geom._signed_area(geom.trapezoid_polygon(t)) > 0, "trapezoid_polygon: CCW, the trapezoid's area")
+    check(geom.bbox(hole) == (-6.0, 2.0, 6.0, 8.0) and geom.bbox_meet(geom.bbox(hole), geom.bbox(square))
+          and not geom.bbox_meet(geom.bbox(hole), (7.0, 0.0, 9.0, 1.0)), "bbox and bbox_meet")
+
+
 def main() -> None:
     test_stadium_annulus()
+    test_strip_fill_parts()
     test_errors()
     test_disc_and_thin_ring()
     test_vertical_sides_and_triangles()
     test_rect_and_area()
     test_ring_trapezoids()
     test_chord_ring()
+    test_triangulate()
     if len(failures) > 0:
         print("FAIL %d checks" % len(failures))
         sys.exit(1)
