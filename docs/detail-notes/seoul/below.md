@@ -270,6 +270,20 @@ Each tower gallery (A, B, C) runs on along its axis through its tower's footprin
   search starts at the axis's entry (or `s_min`, an arrival zone's start once s4 sends it) and steps GRID along the
   axis for SEARCH_RUN. `check_slots` holds each slot to these and to holding its stair, lift, lobby and passage.
 
+**The lobby heads come from the tower interiors (agreed between s5 and the tower-interiors owner, approved by the
+main director, 2026-11-03; being built).** The tower-interiors owner publishes, per tower, from a pure function that
+reads only the archive, `ctx.footprints()` and `joint()` (`seoul_towers_lobby_design_plan.below_heads(ctx, tower)`,
+its records also in the Towers table), the lobby stair's cut, the service lift's shaft with its door side and the
+landing, all inside its arrival zone, clear of s2's portal jambs and of the 12-stud primary route from the street to
+the joint opening. Below fits its lobby switchback and service lift under those rects and FAILs where it can't; the
+search above becomes that fit. The lobby floor's top is `design_plan(ctx, tower)["z"]["floor_top"]` (s2's slab top):
+the LOBBY stop and the stair's top read it, and Below's well and shaft walls stop at its `floor_bottom`.
+`seoul_below.raft_slots(ctx)` gives the slots as those rects grown by Below's wall thickness, z0 Below's L1 slab
+underside and z1 the lobby floor top, needing no section table; the towers' owner cuts the raft from it. The
+tower-interiors owner builds the lobby floor's holes, the stair's guards (every open side but the upper flight's
+arrival), the shaft's enclosure and the landing door above the LOBBY stop (the house lift-lobby door, on the shaft's
+door side), and the check that each head is open, guarded and flush.
+
 ### Show control, the north-east service stair and the dock (seoul_below_service)
 Each is a search in gallery A's frame (s along its axis, t to its side) that keeps clear of every block and the
 reserves:
