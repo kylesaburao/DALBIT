@@ -12,7 +12,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the site's sibling modules
-from seoul_landscape_geom import MIN_PIECE, box_poly, ccw, clip_all, cut_round, edges, grow_box, overlap  # noqa: E402
+from seoul_landscape_geom import (  # noqa: E402
+    MIN_PIECE, band_yrange, box_poly, ccw, clip_all, clip_fit, convex_parts, dist_poly_poly, grow_box, in_poly, overlap,
+    strip_reach,
+)
 
 SP = runpy.run_path(str(HERE / "seoul_plan.py"), run_name="notmain")     # the plan core (ctx, CHUNK, the landmarks)
 ROWS = SP["ROWS"]                                                       # seoul_rows (the shared row writer)
@@ -79,7 +82,7 @@ BUDGET_TOP = 35000                   # side adds the boulevard)
 
 # The design, in studs (s1's proposal, the approved scope)
 D = dict(
-    plaza_r=340,          # the ring plaza's outer edge (the foundations' nearest faces stand at about 393)
+    plaza_r=340,          # the ring plaza's outer edge
     foot=4,               # the dark-stone foot course at the drum's foot, the brass line on its outer edge
     kerb=2,               # the dark-stone kerb ring at the plaza's edge
     kerb_arc=2 * GRID, foot_arc=GRID, band_arc=2 * GRID,   # their pieces' arcs at most
@@ -116,7 +119,8 @@ D = dict(
     hole_tol=0.4,         # the coverage check: a gap this near a top is a joint (the polar courses' joints taper open
                           # to about 0.35 where a band's and a course's chords meet; the bed shows through, as grout)
     walk_step=4,          # the walkability flood's cell
-    frame=6,              # the dark-stone kerb round each opening s5 builds a head on, the ramp's trench and the heads
+    frame=6,              # the dark-stone kerb round each opening s5 builds a head on, the ramp's trench and the heads,
+                          # and along each tower's faces over the plaza (every course cut against a tower ends under it)
     approach=16,          # a dark-stone landing this wide and deep before a door s5's head opens onto the site
     rail_step=4,          # the ramp's guard rail: a post this far apart
     kerb_step=1,          # where an owner crosses a kerb, the kerb runs in lengths this short, each cut clear of it
@@ -126,15 +130,31 @@ D["lawn_drop"] = D["tile_t"] + SET   # the lawn's top: a step under the paving's
 # Overlay layers (L(n) tops)
 L_FOOT, L_EXIT, L_EXIT_LINE, L_THRESHOLD, L_THRESHOLD_LINE, L_WALK, L_BORDER = 1, 2, 3, 3, 4, 3, 5
 L_COLLAR, L_PAD, L_AXIS, L_INLAY, L_LETTER, L_MARK, L_BAY, L_FRAME = 1, 1, 2, 2, 3, 1, 2, 4
+L_FACE = 5                # the kerb along a tower's faces; a corner piece over the next face's kerb one step over it
 
 
-SKY_GATE = SP["TOWER_NAMES"]["C"]    # scene.json super_towers' C: the north promenade keeps the setback off it
+CLEAR_STEPS = 48                     # halvings in clear_line: its line within a hair (2^-48 of a setback) of the least
 
 
 def tower_parts(footprints, part):
     """The towers' polygons of one part (seoul_plan's PART_TOWER or PART_GALLERY), CCW, in TOWER_NAMES order."""
     return [ccw(f[SP["FP_POINTS"]]) for name in SP["TOWER_NAMES"].values() for f in footprints
             if f[SP["FP_NAME"]] == name and f[SP["FP_PART"]] == part]
+
+
+def clear_line(polys, run, gap):
+    """The least y at which a line over run (x0, x1) stands at least gap off every polygon below it (the nearest face
+    or corner, in any direction), found by halving between the polygons' top over the run and that plus gap."""
+    over = [band_yrange(p, *run) for p in polys]
+    lo = max((b[1] for b in over if b is not None), default=max(q[1] for p in polys for q in p))
+    hi = max(lo, max(q[1] for p in polys for q in p)) + gap
+
+    def clear(y):
+        return min(dist_poly_poly(p, [(x, y) for x in run]) for p in polys) >= gap
+    for _ in range(CLEAR_STEPS):
+        mid = (lo + hi) / 2
+        lo, hi = (lo, mid) if clear(mid) else (mid, hi)
+    return hi
 
 
 class Site:
@@ -148,22 +168,50 @@ class Site:
         role = ctx.role
         self.galleries = tower_parts(district["footprints"], SP["PART_GALLERY"])
         self.columns = [ccw(ctx.outline(o)) for o in role("portal_column")]
-        self.foundations = tower_parts(district["footprints"], SP["PART_TOWER"])
+        self.foundations = tower_parts(district["footprints"], SP["PART_TOWER"])   # simple CCW, convex or not
+        self.tower_names = [f[SP["FP_NAME"]] for name in SP["TOWER_NAMES"].values() for f in district["footprints"]
+                            if f[SP["FP_NAME"]] == name and f[SP["FP_PART"]] == SP["PART_TOWER"]]
+        # each footprint as convex pieces (convex_parts), for the cuts and overlaps that take convex polygons only
+        self.foundation_parts = [convex_parts(f) for f in self.foundations]
+        self.solid_parts = [q for parts in self.foundation_parts for q in parts]
+        # the tower north of the axis (seoul_plan.side_tower, by position, answer 109): the north promenade keeps the
+        # setback off it and runs from over it
+        self.north_name = SP["TOWER_NAMES"][SP["side_tower"](ctx, SP["SIDE_NORTH"])]
+        # the tower east of the drum and its centre's x (seoul_plan.tower_centre, the area centroid): the north
+        # promenade runs to over it
+        east = SP["side_tower"](ctx, SP["SIDE_EAST"])
+        self.east_name = SP["TOWER_NAMES"][east]
+        self.east_x = SP["tower_centre"](ctx, east)[0]
         self.footings = [ctx.box(o) for o in role("portal_footing")]
         self.exits = list(zip(role("exit_threshold"), role("exit_route")))
+        # the exits whose route lands on a tower's face (the lobby's entrance, s2's exit and s4's lobby): route id ->
+        # (the tower's name, the radius where the route's width first meets it); the site paves them up to it
+        self.exit_lands = {}
+        for thr, route in self.exits:
+            ang = self.exit_angle(thr)
+            half = ctx.studs(route["geometry"]["width_m"]) / 2
+            hits = [(r, name) for name, parts in zip(self.tower_names, self.foundation_parts) for poly in parts
+                    for r in [strip_reach(poly, (self.cx, self.cy), (math.cos(ang), math.sin(ang)), half)]
+                    if r is not None and r < D["plaza_r"]]
+            if hits:
+                r, name = min(hits)
+                self.exit_lands[route["id"]] = (name, r)
         self.entries = role("public_entry_route")
         edge = DP["g_district_bounds"]()
         bv, sr = district["boulevard"], district["service_road"]
         self.reach = sr["half"] + sr["sidewalk"]
         self.legs = [tuple(p) for p in sr["legs"]]
         south = min(y for _, y in self.legs) - self.reach
-        # the north promenade's line: the service road's north walk mirrored about the axis, further north where SKY
-        # GATE's footprint needs it to keep the setback; the site's north edge mirrors the south's past it
+        # the north promenade's line: the service road's north walk mirrored about the axis, further north where the
+        # north tower's footprint near the promenade's run (Site.north_run) needs it to keep the setback; the site's north
+        # edge mirrors the south's past it
         south_walk = min(y for _, y in self.legs) + self.reach
-        sky = max(p[1] for f in district["footprints"] if f[SP["FP_NAME"]] == SKY_GATE for p in f[SP["FP_POINTS"]])
-        self.north_extra = max(0.0, sky + DP["SETBACK"] - (2 * self.cy - south_walk))
-        self.north_walk = 2 * self.cy - south_walk + self.north_extra
-        self.sky_clear = self.north_walk - sky
+        sky = [ccw(f[SP["FP_POINTS"]]) for f in district["footprints"] if f[SP["FP_NAME"]] == self.north_name]
+        self.north_link_x, self.north_run = self.north_line()
+        mirrored = 2 * self.cy - south_walk
+        self.north_extra = max(0.0, clear_line(sky, self.north_run, DP["SETBACK"]) - mirrored)
+        self.north_walk = mirrored + self.north_extra
+        self.sky_clear = min(dist_poly_poly(p, [(x, self.north_walk) for x in self.north_run]) for p in sky)
         self.bounds = (edge[2], south, edge[2] + G["reach"], 2 * self.cy - south + self.north_extra)
         self.walk_w = (bv[1] - bv[0]) / 2 - DP["ST"]["BV"]["half"]   # the boulevard's sidewalk
         self.end_x = district["boulevard_end_x"]
@@ -197,6 +245,7 @@ class Site:
         # closes, stopping a joint short of one that does (s5's opening may touch it)
         t = D["wall"]
         self.heads, self.lost_heads = [], []
+        self.lost_links = []   # (name, why): each link to a tower's walk that couldn't be placed (the Site check fails)
         for name in district["heads"]:
             over = next((b for b, n in self.shafts if n == name), None)
             if over is None:   # its opening lies inside another owner's outline (a tower's footprint): no head
@@ -208,7 +257,7 @@ class Site:
             grow = [t if k in sides else 0.0 for k in range(4)]   # west, south, east, north
             box = (over[0] - grow[0], over[1] - grow[1], over[2] + grow[2], over[3] + grow[3])
             cut = clip_all(((box[0] + box[2]) / 2, (box[1] + box[3]) / 2, (box[2] - box[0]) / 2,
-                            (box[3] - box[1]) / 2, 0), self.galleries + self.foundations + self.columns, JOINT)
+                            (box[3] - box[1]) / 2, 0), self.galleries + self.solid_parts + self.columns, JOINT)
             box = (cut[0] - cut[2], cut[1] - cut[3], cut[0] + cut[2], cut[1] + cut[3])
             # the roof overhangs a walled side by a wall's thickness where no owner stands that near
             eaves = [k for k in sides if not self.closed(box, k)]
@@ -222,12 +271,27 @@ class Site:
         self.blocks = self.long_blocks + self.small_blocks
         self.block_boxes = [self.ramp] + [b for b, _ in self.shafts] + self.head_boxes
 
+    def north_line(self):
+        """(x, (x0, x1)): where the north promenade's path down to the north tower runs (over its north side, a
+        quarter of a link east of its highest corner, the easternmost of equals, and that far inside its east end), and
+        the promenade's run along x, from over that path to over the east tower's centre, each a path's half width and
+        a pad past it."""
+        sky = self.foundations[self.tower_names.index(self.north_name)]
+        top = max(sky, key=lambda p: (p[1], p[0]))
+        xw = min(top[0] + D["link"] / 4, max(p[0] for p in sky) - D["link"] / 4)
+        reach = D["path"] / 2 + D["pad"]
+        return xw, (xw - reach, self.east_x + reach)
+
+    def tower_of(self, poly):
+        """The name of the tower whose footprint poly is."""
+        return self.tower_names[self.foundations.index(poly)]
+
     def on_site(self, p):
         """Whether plan point p lies on the site: outside the drum and every other owner's outline."""
         if math.dist(p, (self.cx, self.cy)) < self.drum:
             return False
         polys = self.galleries + self.foundations + self.columns + [box_poly(b) for b in self.district_boxes]
-        return not any(all(n[0] * p[0] + n[1] * p[1] <= c for n, c in edges(ccw(q))) for q in polys)
+        return not any(in_poly(p, q) for q in polys)
 
     def closed(self, box, side):
         """Whether another owner's outline (a gallery, foundation or column) closes side (0 west, 1 south, 2 east,
@@ -235,7 +299,7 @@ class Site:
         x0, y0, x1, y1 = box
         t = D["wall"] + JOINT
         strip = ((x0 - t, y0, x0, y1), (x0, y0 - t, x1, y0), (x1, y0, x1 + t, y1), (x0, y1, x1, y1 + t))[side]
-        return any(overlap(box_poly(strip), p, -JOINT) for p in self.galleries + self.foundations + self.columns)
+        return any(overlap(box_poly(strip), p, -JOINT) for p in self.galleries + self.solid_parts + self.columns)
 
     def at(self, ang, rad):
         return self.cx + rad * math.cos(ang), self.cy + rad * math.sin(ang)
@@ -247,10 +311,10 @@ class Site:
         return self.angle(*self.ctx.outline(thr)[0])
 
     def owners(self):
-        """Every other owner's outline at grade: (name, polygon)."""
+        """Every other owner's outline at grade: (name, convex polygon); a tower's footprint as its convex pieces."""
         out = [(f"gallery {i + 1}", p) for i, p in enumerate(self.galleries)]
         out += [(f"portal column {i + 1}", p) for i, p in enumerate(self.columns)]
-        out += [(f"foundation {i + 1}", p) for i, p in enumerate(self.foundations)]
+        out += [(f"foundation {i + 1}", p) for i, parts in enumerate(self.foundation_parts) for p in parts]
         out += [(f"district {i + 1}", box_poly(b)) for i, b in enumerate(self.district_boxes)]
         out += [(S5 + "ramp", box_poly(self.ramp))] + [(S5 + n, box_poly(b)) for b, n in self.shafts]
         return out
@@ -306,8 +370,8 @@ def house_meta(o, role, placement):
 
 def path(o, name, a, b, width, cls, top=0.0, family="Paths"):
     """A paved path from a to b, `width` wide, its top at `top`: Stone tiles on the 8 grid (at most 8 across) with a
-    Paving band at every second line, on a Concrete bed; each piece carved round o.blocks where it meets one (the
-    kerb round the block covers the cut). Returns its rect."""
+    Paving band at every second line, on a Concrete bed; each piece cut round o.blocks where it meets one, in pieces
+    whose cuts lie within the kerb round the block (D frame), which covers them (clip_fit). Returns its rect."""
     ln = math.hypot(b[0] - a[0], b[1] - a[1])
     if ln < D["min_piece"]:
         return None
@@ -318,7 +382,7 @@ def path(o, name, a, b, width, cls, top=0.0, family="Paths"):
     fam = SURF_PAVE if top == 0 else SURF_OVER
 
     def lay(r, z0, finish, surface, base=False):
-        for q in cut_round([r], o.blocks, 0.0):
+        for q in clip_fit(r, o.blocks, 0.0, D["frame"]):
             o.box(q, z0, top if surface is not None else top - tt, finish, family, meta, surface=surface, base=base)
     rect = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, ln / 2, width / 2, yaw)
     lay(rect, ROAD_Z if top == 0 else -tt, F_BED, None, base=True)   # an overlay's bed stands on the paving
@@ -346,27 +410,6 @@ def pad(o, x, y, along, across, yaw, name):
     """A dark-stone junction pad over where paths meet (an overlay)."""
     o.box((x, y, along / 2, across / 2, yaw), -D["tile_t"], L(L_PAD), F_DARK, "Paths", house_meta(o, "path_pad", name),
           surface=SURF_OVER)
-
-
-def stand_in(ctx):
-    """The district side's values until its real ones arrive (s1's stand-in, answer 62's service road), with the
-    towers' footprints from ctx."""
-    bv, ee = DP["ST"]["BV"], DP["ST"]["EE"]
-    reach = bv["half"] + bv["sw"][0]
-    return dict(
-        boulevard_end_x=1405.0,
-        boulevard=(bv["c"] - reach, bv["c"] + reach),
-        service_road=dict(legs=[(1253, -200), (1253, -791), (2010, -791), (2010, -489.6)], half=ee["half"],
-                          sidewalk=ee["sw"][0]),
-        yard=(2029, -579.6, 2129, -489.6),
-        plate_cuts=[(1450, -450, 1950, 50)],
-        ramp=(1998, -489.6, 2022, -297.6),
-        openings=[dict(x0=1991.7, y0=-245.3, x1=2025.7, y1=-230.3, name="GoodsLiftPlaza", door="E"),
-                  dict(x0=2011.5, y0=-170.6, x1=2044.5, y1=-148.6, name="North-east service stair"),
-                  dict(x0=2029, y0=-489.6, x1=2037, y1=-469.6, name="Yard service stair", door="N")],
-        heads=["North-east service stair", "Yard service stair"],
-        footprints=ctx.footprints(),
-    )
 
 
 FACE_OUT = {"W": (-1, 0), "S": (0, -1), "E": (1, 0), "N": (0, 1)}   # a face's outward direction in plan

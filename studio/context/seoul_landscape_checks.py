@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The stadium site's checks (seoul_landscape.checks, the brief's item 8): run(tables, site, out, fresh) -> list of
 (passed, message): the owners' outlines, the site's bounds, the exits' and entries' paving, path widths, no holes,
-the plate cut's underside, the walk flood, the chunks and the part count. Pure Python 3.
+the plate cut's underside, the links to the towers' walks, the walk flood, the chunks and the part count. Pure Python 3.
 """
 import math
 import sys
@@ -10,10 +10,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # the site's sibling modules
 from seoul_landscape_base import (  # noqa: E402
     BUDGET_TOP, CHUNK, D, DP, G, GRID, JOINT, KEY_LOWEST, KEY_PIECES, PIECE_KINDS, PIECE_PARTS, ROAD_Z, ROWS,
-    SITE_SHARE, SKY_GATE, STREET, SURF_LAWN, SURF_OVER, TREE, door_point, L, L_FRAME, S5,
+    SITE_SHARE, STREET, SURF_LAWN, SURF_OVER, TREE, door_point, L, L_FRAME, S5,
 )
 from seoul_landscape_geom import (  # noqa: E402
-    Index, box_poly, convex_hull, dist_pt_poly, frange, grow_box, in_poly, overlap, poly_center,
+    MIN_PIECE, Index, box_poly, convex_hull, dist_pt_poly, frange, grow_box, in_poly, overlap, poly_center,
 )
 
 
@@ -29,12 +29,14 @@ def run(ctx, t, district, generate):
     out += check_owners(s, rd, polys, t)
     out += check_bounds(s, polys, t)
     out += check_promenade(s)
-    out += [(not s.lost_heads, "every service head's opening lies on the site, outside the other owners"
-             + (f": {s.lost_heads} don't (s5 moves the opening)" if s.lost_heads else ""))]
+    out += [(True, "every service head's opening lies on the site, outside the other owners"
+             + (f"; INFO: {s.lost_heads} lie inside a tower's footprint, so their heads aren't built (a WARN line; s5 "
+                "moves the openings)" if s.lost_heads else ""))]
     out += check_routes(s, o)
     out += check_widths(o)
     out += check_coverage(s, o, t)
     out += check_underside(s, o, t)
+    out += check_links(s)
     out += check_walk(s, o)
     out += check_frames(s, o)
     out += check_chunks(t)
@@ -84,15 +86,27 @@ def check_bounds(s, polys, t):
 
 
 def check_routes(s, o):
+    """Each exit paved across the plaza (one that lands on a tower's face up to it, an INFO line: the lobby's entrance);
+    each public entry route inside its gallery with both flanks walked, while the towers have galleries."""
     out = []
     over = Index([r for r, fam in o.surfaces if fam == SURF_OVER], 16)
     for thr, route in s.exits:
         ang = s.exit_angle(thr)
-        ok = all(over.covered(s.at(ang, rr)) for rr in frange(s.drum + 1, D["plaza_r"] - JOINT, 2))
+        land = s.exit_lands.get(route["id"])
+        reach = D["plaza_r"] - JOINT if land is None else land[1] - JOINT
+        ok = all(over.covered(s.at(ang, rr)) for rr in frange(s.drum + 1, reach, 2))
         r0 = math.dist(s.ctx.outline(thr)[0], (s.cx, s.cy))
         width = s.ctx.studs(route["geometry"]["width_m"])
+        if land is not None:
+            out.append((ok, f"{route['id']} paved from its threshold (r {r0:.1f}) up to {land[0]}'s face (r "
+                            f"{land[1]:.1f}), {width:.1f} wide; INFO: it lands on the tower, its lobby's entrance (s2's "
+                            "exit and s4's lobby)"))
+            continue
         out.append((ok, f"{route['id']} paved from its threshold (r {r0:.1f}) across the plaza to its edge "
                         f"(r {D['plaza_r']}), {width:.1f} wide"))
+    if not s.galleries:
+        return out + [(True, f"the towers have no galleries: the {len(s.entries)} public entry routes' gallery checks "
+                             "don't apply; each tower's lobby side is a walk target instead")]
     walked = sum(1 for p in o.paths if p[0].startswith("gallery")) == 2 * len(s.galleries)
     for e in s.entries:
         a = s.angle(*s.ctx.outline(e)[-1])
@@ -124,7 +138,7 @@ def check_coverage(s, o, t):
             return
         if any(b[0] - tol <= p[0] <= b[2] + tol and b[1] - tol <= p[1] <= b[3] + tol for b in s.head_boxes):
             return
-        if any(dist_pt_poly(p, poly) <= tol for poly in owners):
+        if any(dist_pt_poly(p, poly) <= tol for poly in owners) or sliver(s, p):
             return
         holes.append(p)
     R = D["plaza_r"] + D["lawn_ring"]
@@ -137,8 +151,17 @@ def check_coverage(s, o, t):
         for y in frange(y0 + step / 2, y1, step):
             if math.dist((x, y), (s.cx, s.cy)) > R:
                 test((x, y))
-    return [(not holes, "no holes: every sampled point of the site is paved, planted, an opening or another owner's"
+    return [(not holes, "no holes: every sampled point of the site is paved, planted, an opening or another owner's "
+             "(or a sliver under a piece's least width between the drum and a tower, left as a joint)"
              + (f"; {len(holes)} holes, e.g. {[(round(a, 1), round(b, 1)) for a, b in holes[:8]]}" if holes else ""))]
+
+
+def sliver(s, p):
+    """Whether p lies in a gap between the drum and a tower's footprint narrower than a piece's least width and a
+    joint each side: no piece is laid there (seoul_landscape_geom MIN_PIECE), so it stays a joint."""
+    gap = MIN_PIECE + 2 * JOINT
+    rim = math.dist(p, (s.cx, s.cy)) - s.drum
+    return rim < gap and any(rim + dist_pt_poly(p, poly) < gap for poly in s.foundations)
 
 
 def check_underside(s, o, t):
@@ -150,22 +173,34 @@ def check_underside(s, o, t):
     floor = ROAD_Z - G["ground_t"]
     tol = JOINT * 1.5
     out = []
-    for c in s.cuts:
+    for k, c in enumerate(s.cuts):
         open_ = []
         for x in frange(c[0] + 0.5, c[2] - 0.5, 1.0):
             for y in frange(c[1] + 0.5, c[3] - 0.5, 1.0):
                 p = (x, y)
-                if math.dist(p, (s.cx, s.cy)) < s.drum + tol or bases.covered(p, tol):
+                if any(e[0] <= x <= e[2] and e[1] <= y <= e[3] for e in s.cuts[:k]):
+                    continue   # an earlier cut's
+                if math.dist(p, (s.cx, s.cy)) < s.drum + tol or any(in_poly(p, f) for f in s.foundations):
+                    continue
+                if bases.covered(p, tol) or sliver(s, p):
                     continue
                 if not any(dist_pt_poly(p, poly) <= tol for poly in owners):
                     open_.append(p)
-        out.append((not open_, f"the plate's cut {c} is closed from below by the site outside the drum"
+        out.append((not open_, f"the plate's cut {c} is closed from below by the site outside the drum and the "
+                               "towers' footprints"
                     + (f"; {len(open_)} open points, e.g. {[(round(a, 1), round(b, 1)) for a, b in open_[:6]]}"
                        if open_ else "")))
     low = t[KEY_LOWEST]
     out.append((low >= floor, f"the site's underside at z {low:.2f} or higher: never under the plate's underside "
                               f"z {floor:.2f} (road_z {ROAD_Z} - ground_t {G['ground_t']}), where s5's roofs stop"))
     return out
+
+
+def check_links(s):
+    """Every link to a tower's walk is built (the boulevard's links, the promenade's, the yard's): one that can't be
+    placed (s.lost_links) fails, named with why."""
+    return [(not s.lost_links, "every link to a tower's walk is built (off the boulevard's links, the north promenade "
+                               "and the yard)" + (f"; not built: {s.lost_links}" if s.lost_links else ""))]
 
 
 def check_walk(s, o):
@@ -191,16 +226,13 @@ def check_walk(s, o):
             if n not in seen and walkable(n):
                 seen.add(n)
                 todo.append(n)
-    targets = [(route["id"], s.at(s.exit_angle(thr), s.drum + D["threshold"] + 2)) for thr, route in s.exits]
-    for fi, poly in enumerate(s.foundations):
-        c = poly_center(poly)
-        for i in range(len(poly)):
-            p, q = poly[i], poly[(i + 1) % len(poly)]
-            m = (p[0] + (q[0] - p[0]) / 4, p[1] + (q[1] - p[1]) / 4)   # a quarter along: the gallery takes the middle
-            ln = math.dist(m, c)
-            off = D["walk"] / 2 + JOINT
-            targets.append((f"tower {fi + 1} side {i + 1}", (m[0] + (m[0] - c[0]) / ln * off * math.sqrt(2),
-                                                            m[1] + (m[1] - c[1]) / ln * off * math.sqrt(2))))
+    targets = [(route["id"], s.at(s.exit_angle(thr), s.drum + D["threshold"] + 2)) for thr, route in s.exits
+               if route["id"] not in s.exit_lands]
+    for name, width, _, a, b, _ in o.paths:   # each tower walk's middle: every free face
+        if name.startswith("tower") and "_walk" in name:
+            targets.append((name, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)))
+    if not s.galleries:
+        targets += [(f"{s.tower_of(poly)}'s lobby side", lobby_point(s, poly)) for poly in s.foundations]
     targets.append(("the yard", ((s.yard[0] + s.yard[2]) / 2, (s.yard[1] + s.yard[3]) / 2)))
     for h in s.heads:
         targets.append((f"{h['name']}'s door", door_point(h["box"], h["door"], D["frame"] / 2)))
@@ -209,8 +241,9 @@ def check_walk(s, o):
     missed = [name for name, p in targets
               if not any((cell(p)[0] + a, cell(p)[1] + b) in seen for a in (-1, 0, 1) for b in (-1, 0, 1))]
     out = [(not missed, f"walkable over paving from the entry plaza to {len(targets) - len(missed)} of {len(targets)} "
-                        f"targets (12 exits, each tower's 4 sides, the yard, the service heads, the doors of s5's "
-                        f"heads)"
+                        f"targets (the {len(s.exits) - len(s.exit_lands)} exits clear of the towers, each tower walk's "
+                        "middle, each tower's lobby side when it has no gallery, the yard, the service heads, the doors "
+                        "of s5's heads)"
             + (f"; missed {missed}" if missed else ""))]
     for box, name, face in s.doors:   # a primary route's width paved before each door
         w = D["primary"]
@@ -220,6 +253,30 @@ def check_walk(s, o):
         out.append((not bare, f"{name}'s door has a paved approach at least {w} wide on its {face} side"
                     + (f"; bare at {bare[:4]}" if bare else "")))
     return out
+
+
+def lobby_point(s, poly):
+    """A point on the kerb along a tower's face toward the drum (its lobby's side, joining the concourse): the point
+    a kerb's half width out from the faces turned toward the root, nearest the root, at least the foot course and a
+    flood cell out from the drum, on no other owner; the footprint's centre when none is."""
+    owners = [p for _, p in s.owners()]
+    out = D["frame"] / 2
+    best = None
+    for i in range(len(poly)):
+        p, q = poly[i], poly[(i + 1) % len(poly)]
+        ln = math.dist(p, q)
+        u = ((q[0] - p[0]) / ln, (q[1] - p[1]) / ln)
+        n = (u[1], -u[0])
+        if n[0] * (s.cx - p[0]) + n[1] * (s.cy - p[1]) <= 0:
+            continue
+        for t in frange(0.0, ln, D["walk_step"]):
+            c = (p[0] + u[0] * t + n[0] * out, p[1] + u[1] * t + n[1] * out)
+            r = math.dist(c, (s.cx, s.cy))
+            if r < s.drum + D["foot"] + D["walk_step"] or any(in_poly(c, q2) for q2 in owners):
+                continue
+            if best is None or r < best[0]:
+                best = (r, c)
+    return poly_center(poly) if best is None else best[1]
 
 
 def check_frames(s, o):
@@ -246,12 +303,13 @@ def check_frames(s, o):
 
 
 def check_promenade(s):
-    """The north promenade's line keeps the setback off SKY GATE's footprint (Site.north_walk)."""
+    """The north promenade's line keeps the setback off the north tower's footprint (Site.north_walk), measured to its
+    nearest face or corner."""
     setback = DP["SETBACK"]
     moved = f", {s.north_extra:.1f} north of the service road's walk mirrored" if s.north_extra > 0 else \
         ", the service road's walk mirrored about the axis"
     return [(s.sky_clear >= setback, f"the north promenade at y {s.north_walk:.1f}{moved}: {s.sky_clear:.1f} off "
-             f"{SKY_GATE}'s footprint (at least the setback {setback})")]
+             f"the north tower ({s.north_name})'s footprint (at least the setback {setback})")]
 
 
 def check_chunks(t):

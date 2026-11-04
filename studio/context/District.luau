@@ -350,6 +350,39 @@ local function midpoint(pts)
 end
 
 -- ------------------------------------------------------------------------------------- the ground
+-- The boulevard's roadway within the district (DP.STREETS' core: the one street run on past the district, into the
+-- Seoul extension); nil when no street runs past it.
+local CORE_ROAD = nil
+for _, st in DP.STREETS do
+	if st.core ~= nil then
+		CORE_ROAD = st.core
+	end
+end
+
+-- Median planting: a shrub block every median_shrub, every median_tree-th slot left to a maple (furniture()), on the
+-- boulevard's median slabs within the district (beyond = false) or past it (beyond = true). The slabs past it are
+-- planted after every other draw from rng, so the district's own turns stay as they are.
+local function medianShrubs(B, rng, beyond)
+	for _, s in G.regions.Street_BV.slabs do
+		local past = CORE_ROAD ~= nil and (s[1] + s[3]) / 2 > CORE_ROAD[3]
+		if past ~= beyond then
+			continue
+		end
+		local along = s[3] - s[1] >= s[4] - s[2]
+		local a0, a1 = along and s[1] or s[2], along and s[3] or s[4]
+		local c = along and (s[2] + s[4]) / 2 or (s[1] + s[3]) / 2
+		local n = math.floor((a1 - a0) / D.median_shrub)
+		for k = 0, n - 1 do
+			local a = a0 + (k + 0.5) * (a1 - a0) / n
+			local x, y = along and a or c, along and c or a
+			if k % D.median_tree ~= 1 then
+				W.boxAt(B:sink("Street_BV", "Furniture", false), "Shrub", x, y, D.shrub.h / 2, D.shrub.w, D.shrub.w,
+					D.shrub.h, rng:NextNumber(0, CT.tree.yaw), F.Foliage, DECOR)
+			end
+		end
+	end
+end
+
 local function ground(B)
 	for _, r in G.plates do
 		rect(B:sink("Ground", "Streets", true), "Ground", r, ROAD_Z - D.ground_t, ROAD_Z, F.Road)
@@ -380,21 +413,7 @@ local function regions(B, rng)
 			plate(m(), "Band", r, 0, F.Setts)
 		end
 	end
-	-- median planting: a shrub block every median_shrub, every median_tree-th slot left to a maple (furniture())
-	for i, s in G.regions.Street_BV.slabs do
-		local along = s[3] - s[1] >= s[4] - s[2]
-		local a0, a1 = along and s[1] or s[2], along and s[3] or s[4]
-		local c = along and (s[2] + s[4]) / 2 or (s[1] + s[3]) / 2
-		local n = math.floor((a1 - a0) / D.median_shrub)
-		for k = 0, n - 1 do
-			local a = a0 + (k + 0.5) * (a1 - a0) / n
-			local x, y = along and a or c, along and c or a
-			if k % D.median_tree ~= 1 then
-				W.boxAt(B:sink("Street_BV", "Furniture", false), "Shrub", x, y, D.shrub.h / 2, D.shrub.w, D.shrub.w,
-					D.shrub.h, rng:NextNumber(0, CT.tree.yaw), F.Foliage, DECOR)
-			end
-		end
-	end
+	medianShrubs(B, rng, false)
 end
 
 -- Lane lines, the centre line and gutter grates per street.
@@ -1313,6 +1332,7 @@ function District.build(folder)
 	pool(B)
 	shelter(B)
 	furniture(B, rng)
+	medianShrubs(B, rng, true)
 	B:finish()
 	-- the buildings, the cars and the street's sound, when their modules are present (a module that fails to
 	-- load warns)
