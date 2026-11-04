@@ -10,7 +10,7 @@ encoded rows, read back through seoul_rows.reader) and the fit-out's Parts spans
 - every part inside the levels' envelope: nothing under Lowest; nothing over the roof slab's top (Levels.RoofTop)
   but inside a space's interior zone, up to its roof (the zone's top, the lining and Levels.CorridorSlab), or inside a
   declared head, up to that head's top (a lift's: its shaft's; the TruckRamp: the dock's height bar; any other: the
-  head's floor and the house's BALUSTRADE_H over it), a riser well up to its top, the pit up to the deck's heads
+  head's floor and the house's guard over it, BALUSTRADE_H and its cap rail), a riser well up to its top, the pit up to the deck's heads
   (zones and heads grown by a wall, the walls round them), or inside a Structure record's rect up to its own z1;
 - nothing rises over s2's deck heads (the Heads wholly inside the Pit's ring) above the head's floor, grown by a wall,
   but the lift module's own parts (the stage lift's landing and glass head): the stage spiral arrives through the deck
@@ -25,7 +25,14 @@ encoded rows, read back through seoul_rows.reader) and the fit-out's Parts spans
 - every plate opening and the dock hall at least the district's SETBACK off every tower's footprint (ctx.footprints());
 - every lift stop at the street flush with the surface its owner builds round the landing (the Towers' lobby floor,
   the Site's plaza): the topmost of the owner's parts under the landing's middle, within STREET_REACH of the stop.
-- the dock's steps and trolley ramp at its platform's ends (seoul_below_dock.end_checks).
+- the dock's steps and trolley ramp at its platform's ends (seoul_below_dock.end_checks);
+- every built flight's head meets a walking surface (any section's solid part whose top lies within FLUSH_TOL of the
+  flight's top) at HEAD_GAP past its last riser line, at HEAD_SAMPLES points across its width (flight_head_gaps): a
+  FAIL where the stair owns what it arrives on (a landing of its own at that height, or it arrives inside its well or
+  under its head), a NOTE naming the flight where it arrives through its head on another section's floor;
+- no two of the stairs' glass guards and cap rails show a face on the same plane that overlaps the other's
+  (coplanar_guards: faces within PLANE_TOL of one plane, facing the same way, overlapping more than AREA_TOL).
+Both last two are pure (rows and records in), so the stair test drives them on its own build.
 """
 import collections
 import math
@@ -40,6 +47,9 @@ import seoul_stadium_stage  # noqa: E402 (s2's deck: TRIM_W, the trim round each
 from seoul_below_base import GALLERY_GAP, PARTS_RANGE, RAMP_HEAD, grow, sat_depth  # noqa: E402
 from seoul_below_clear import inside  # noqa: E402
 from seoul_below_overlap import OVERLAP_TOL, overlaps  # noqa: E402
+from seoul_below_stair import (  # noqa: E402
+    COMP_CAPRAIL, COMP_GUARD, FL_A, FL_B, FL_RISERS, FL_WIDTH, FL_Z1, FLIGHTS, KEY_HEAD,
+)
 
 HASH_CELL = 16.0       # why: a cell about a room bay across, so a wall's parts share few cells and a slab spans several
 MODEL_CAP = 1000       # why: the brief's "about 1,000" parts a model (seoul_plan's CHUNK)
@@ -57,6 +67,15 @@ LEVELS, LOWEST, HEADS, LIFTS, PLATE = "Levels", "Lowest", "Heads", "Lifts", "Pla
 RISERS, PIT, DOCK = "Risers", "Pit", "Dock"
 ROOF_TOP, CORRIDOR_SLAB, ZONES = "RoofTop", "CorridorSlab", "Zones"
 STRUCTURE, STRUCTURE_RECTS = "Structure", ("Footing", "Lintels", "Columns")   # the Structure records with a rect
+STAIRS, LANDINGS, WELL_KEY = "Stairs", "landings", "well"   # the Below table's stairs and a Stair record's keys
+BELOW = "Below"        # this section's key in ctx.tables (seoul_plan.SECTIONS)
+HEAD_GAP = 0.05        # why: a flight's head meets its landing at the riser line; this allows the rows' rounding
+HEAD_SAMPLES = 5       # why: points across a flight's width, its edges and middle at quarter steps
+HEAD_INSET = 0.05      # why: the edge samples sit this far inside the flight, off its guards' and walls' faces
+FLUSH_TOL = 0.01       # why: flush walking surfaces agree to a hundredth of a stud (as STREET_TOL)
+PLANE_TOL = 0.005      # why: faces closer than this to one plane z-fight
+AREA_TOL = 1e-3        # why: overlaps under a thousandth of a square stud are corners touching, not shown faces
+GUARD_COMPONENTS = (COMP_GUARD, COMP_CAPRAIL)
 _P = {c: i for i, c in enumerate(seoul_rows.FIELDS[seoul_rows.KEY_PARTS])}
 LIFTS_MODULE = next(key for key, mod in fitout.MODULES if mod is fitout.lifts)   # the lift module's spans key
 
@@ -115,7 +134,7 @@ def check_cross_overlaps(boxes, spans):
 def _head_tops(T, kit, ramp_top):
     """[(name, plan poly, top)] for every declared head, grown by a wall (the walls round it): a lift's shaft head up
     to its shaft's top (any head meeting its shaft: the shaft's and its landing's), the TruckRamp up to the dock module's height bar over it, any other head its floor and the
-    house guard over it; each riser well up to its top; the pit up to the highest head inside it (s2's deck)."""
+    house guard over it (BALUSTRADE_H and its cap rail); each riser well up to its top; the pit up to the highest head inside it (s2's deck)."""
     lifts = fitout.lifts
     val = lifts.lift_values(kit.house())
     lift_top = {}
@@ -127,7 +146,7 @@ def _head_tops(T, kit, ramp_top):
     wall = max(hs["WALL_T"], hs["CORE_WALL"])
     for h in T.get(HEADS, []):
         poly = grow([tuple(p) for p in h["points"]], wall)
-        top = h["z"] + (ramp_top if h["name"] == RAMP_HEAD else hs["BALUSTRADE_H"])
+        top = h["z"] + (ramp_top if h["name"] == RAMP_HEAD else hs["BALUSTRADE_H"] + hs["CAP_RAIL_H"])
         for shaft, ztop in lift_top.values():   # a lift's shaft or landing head: up to its shaft's top
             if sat_depth(poly, shaft) > 0:
                 top = max(top, ztop)
@@ -410,6 +429,205 @@ def check_street_surfaces(ctx, T):
     return out
 
 
+def _hull(pts):
+    """The convex hull of plan points, counter-clockwise."""
+    pts = sorted(set(pts))
+    if len(pts) < 3:
+        return pts
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lower, upper = [], []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
+def _tops(rows, zs):
+    """{z: [(plan top-face hull, row index)]} for every solid row whose top lies within FLUSH_TOL of one of zs and
+    whose top is a face (three corners or more at it)."""
+    out = collections.defaultdict(list)
+    for i, row in enumerate(rows, 1):
+        if seoul_rows.FLAG_DECOR in row[_P["flags"]]:
+            continue
+        r = math.sqrt(row[_P["sx"]] ** 2 + row[_P["sy"]] ** 2 + row[_P["sz"]] ** 2) / 2
+        near = [z for z in zs if abs(row[_P["cz"]] - z) <= r + FLUSH_TOL]
+        if not near:
+            continue
+        pts = seoul_rows.corners(row)
+        top = max(p[2] for p in pts)
+        face = [(round(p[0], 6), round(p[1], 6)) for p in pts if top - p[2] <= TOL]
+        for z in near:
+            if abs(top - z) <= FLUSH_TOL and len(face) >= 3:
+                out[z].append((_hull(face), i))
+    return out
+
+
+def _arrives_on_own(st, fl, door_h):
+    """Whether the stair builds what a flight arrives on: a landing of its own at the flight's top, or a top DOOR_H or
+    more under its well's z1 or its head (else the upper floor, another section's)."""
+    if any(abs(ld["z"] - fl[FL_Z1]) <= TOL for ld in st.get(LANDINGS, [])):
+        return True
+    well = st.get(WELL_KEY)
+    head = well["z1"] if well is not None else st.get(KEY_HEAD)
+    return head is None or fl[FL_Z1] + door_h <= head + TOL
+
+
+def flight_head_gaps(stairs, rows, door_h):
+    """[(stair, flight number, samples with no walking surface, whether the stair owns what it arrives on)] for every
+    built flight (two risers or more) whose head misses a surface at its top HEAD_GAP past its last riser line at any
+    of HEAD_SAMPLES points across it."""
+    flights = [(st["name"], k, fl) for st in stairs for k, fl in enumerate(st[FLIGHTS], 1) if fl[FL_RISERS] > 1]
+    tops = _tops(rows, sorted({round(fl[FL_Z1], 6) for _, _, fl in flights}))
+    out = []
+    for name, k, fl in flights:
+        (ax, ay), (bx, by) = fl[FL_A], fl[FL_B]
+        run = math.hypot(bx - ax, by - ay)
+        du, dv = (bx - ax) / run, (by - ay) / run
+        half = fl[FL_WIDTH] / 2 - HEAD_INSET
+        miss = 0
+        for j in range(HEAD_SAMPLES):
+            v = -half + 2 * half * j / (HEAD_SAMPLES - 1)
+            p = (bx + du * HEAD_GAP - dv * v, by + dv * HEAD_GAP + du * v)
+            if not any(_inside(hull, p) for hull, _ in tops.get(round(fl[FL_Z1], 6), [])
+                       if min(q[0] for q in hull) - TOL <= p[0] <= max(q[0] for q in hull) + TOL):
+                miss += 1
+        if miss:
+            st = next(x for x in stairs if x["name"] == name)
+            out.append((name, k, miss, _arrives_on_own(st, fl, door_h)))
+    return out
+
+
+def check_flight_heads(T, rows, kit):
+    gaps = flight_head_gaps(T.get(STAIRS, []), rows, kit.house()["DOOR_H"])
+    own = [g[:3] for g in gaps if g[3]]
+    other = [g[:3] for g in gaps if not g[3]]
+    n = sum(1 for st in T.get(STAIRS, []) for fl in st[FLIGHTS] if fl[FL_RISERS] > 1)
+    out = [(not own, f"every flight's head ({n}) meets a walking surface within {HEAD_GAP:g} of its last riser line"
+            + (f": {len(own)} not (stair, flight, samples missed) {own[:SHOW]}" if own else ""))]
+    if other:
+        out.append((True, f"NOTE {len(other)} flights arrive through their heads where the upper floor's section "
+                    f"leaves a gap at the last riser line (stair, flight, samples missed): {other[:SHOW]}"))
+    return out
+
+
+_FACES = {seoul_rows.SHAPE_BOX: ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)),
+          seoul_rows.SHAPE_WEDGE: ((0, 1, 3, 2), (0, 2, 5, 4), (1, 4, 5, 3), (0, 4, 1), (2, 3, 5))}
+
+
+def _sub(a, b):
+    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+
+def _cross3(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def _dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _faces(row):
+    """[(outward unit normal, plane offset, corner points)] of a box's or wedge's faces."""
+    pts = seoul_rows.corners(row)
+    c = tuple(sum(p[k] for p in pts) / len(pts) for k in range(3))
+    out = []
+    for idx in _FACES.get(row[_P["shape"]], ()):
+        f = [pts[i] for i in idx]
+        n = _cross3(_sub(f[1], f[0]), _sub(f[2], f[0]))
+        ln = math.sqrt(_dot(n, n))
+        if ln <= TOL * TOL:
+            continue
+        n = (n[0] / ln, n[1] / ln, n[2] / ln)
+        if _dot(n, _sub(c, f[0])) > 0:
+            n = (-n[0], -n[1], -n[2])
+        out.append((n, _dot(n, f[0]), f))
+    return out
+
+
+def _clip(subject, clipper):
+    """Sutherland-Hodgman: the part of convex polygon subject inside convex counter-clockwise polygon clipper."""
+    out = subject
+    for i in range(len(clipper)):
+        a, b = clipper[i], clipper[(i + 1) % len(clipper)]
+        side = [(b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) for p in out]
+        nxt = []
+        for j in range(len(out)):
+            p, q, sp, sq = out[j], out[(j + 1) % len(out)], side[j], side[(j + 1) % len(out)]
+            if sp >= 0:
+                nxt.append(p)
+            if (sp >= 0) != (sq >= 0):
+                t = sp / (sp - sq)
+                nxt.append((p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])))
+        out = nxt
+        if not out:
+            break
+    return out
+
+
+def _area(poly):
+    return 0.5 * sum(poly[i][0] * poly[(i + 1) % len(poly)][1] - poly[(i + 1) % len(poly)][0] * poly[i][1]
+                     for i in range(len(poly)))
+
+
+def _in_plane(n, pts):
+    """A face's corners in 2D coordinates on its plane (normal n), counter-clockwise."""
+    a = (1.0, 0.0, 0.0) if abs(n[0]) < 0.9 else (0.0, 1.0, 0.0)
+    e1 = _cross3(n, a)
+    l1 = math.sqrt(_dot(e1, e1))
+    e1 = (e1[0] / l1, e1[1] / l1, e1[2] / l1)
+    e2 = _cross3(n, e1)
+    poly = [(_dot(p, e1), _dot(p, e2)) for p in pts]
+    return poly if _area(poly) > 0 else poly[::-1]
+
+
+def coplanar_guards(rows, component_of):
+    """[(row i, row j, overlap area)] for the guard and cap rail rows (component_of(row) in GUARD_COMPONENTS) with a
+    face on one plane (PLANE_TOL), facing the same way, overlapping more than AREA_TOL."""
+    faces = collections.defaultdict(list)
+    for i, row in enumerate(rows, 1):
+        if component_of(row) not in GUARD_COMPONENTS:
+            continue
+        for n, d, pts in _faces(row):
+            faces[(round(n[0], 3), round(n[1], 3), round(n[2], 3))].append((d, i, n, pts))
+    out = []
+    for group in faces.values():
+        group.sort()
+        for k, (d, i, n, pts) in enumerate(group):
+            for d2, j, n2, pts2 in group[k + 1:]:
+                if d2 - d > PLANE_TOL:
+                    break
+                if i == j or _dot(n, n2) < 1 - PLANE_TOL:
+                    continue
+                ov = _clip(_in_plane(n, pts), _in_plane(n, pts2))
+                if len(ov) >= 3 and abs(_area(ov)) > AREA_TOL:
+                    out.append((i, j, round(abs(_area(ov)), 3)))
+    return out
+
+
+def check_coplanar_guards(r, rows):
+    def component(row):
+        return r.meta(row[_P["meta"]])["component"] if row[_P["meta"]] > 0 else None
+    bad = coplanar_guards(rows, component)
+    return (not bad, f"no two stair guards or cap rails show coplanar overlapping faces"
+            + (f": {len(bad)} pairs (rows, area) {bad[:SHOW]}" if bad else ""))
+
+
+def _all_rows(ctx, rows):
+    """The Below rows and every other section's in ctx.tables (a flight may arrive on another section's floor)."""
+    cache, out = {}, list(rows)
+    for key in getattr(ctx, "tables", {}):
+        if key != BELOW:
+            out += _section_rows(ctx, key, cache)
+    return out
+
+
 def fit_checks(ctx, T, spans, kit, ramp_top):
     """Every whole-section check as (passed, message)."""
     r = seoul_rows.reader({k: v for k, v in T.items() if k in fitout.ROW_KEYS})
@@ -421,6 +639,8 @@ def fit_checks(ctx, T, spans, kit, ramp_top):
     out += check_galleries(ctx, T)
     out.append(check_setback(ctx, T))
     out += check_street_surfaces(ctx, T)
+    out += check_flight_heads(T, _all_rows(ctx, rows), kit)
+    out.append(check_coplanar_guards(r, rows))
     if T.get(DOCK) is not None:
         out += fitout.dock.end_checks(T[DOCK], kit.house())
     return out
