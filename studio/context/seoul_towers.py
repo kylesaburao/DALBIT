@@ -43,7 +43,7 @@ seoul_towers_lines)
         extra tables of each towers module that exists (`add(ctx, rows, towers) -> dict`, run in MODULES order; a
         module's `ClearBands` {towerKey: [{z0, z1}]} joins the Facade's clear bands). Each module keeps its own
         seoul_towers_rows.HouseIds, so its house roles start with its own prefix (frame_, lobby_, sky_; this
-        module's are gallery_) and no two modules number the same role. Tables two modules return merge by
+        module's are gallery_ and raft_) and no two modules number the same role. Tables two modules return merge by
         merge_module: NESTED_TABLES (Lifts) a tower and floor at a time ({towerKey: {floorKey: row}}; the same tower
         and floor from two modules raises), LIST_TABLES (ArchDomains) concatenated in MODULES order, SHOW_TABLES (Show
         = {Venue, Runs}) by merge_show (one venue, else it raises; the runs concatenated); any other key from two
@@ -51,6 +51,12 @@ seoul_towers_lines)
     merge_module(extra, bands, stem, got): one module's add() output into the section's tables (section() calls it per
         module; tests that build a few modules on their own writer merge through it too)
     checks(ctx, tables) -> [(passed, message)], each module's `checks(ctx, tables)` after the section's own
+    add_foundation(ctx, rows, record, fid, ids=None, slots=()) -> the first piece's Parts index: the tower's raft less
+        its slots' openings (seoul_towers_raft.cut), every piece Meta component FOUNDATION_COMPONENT, placement the
+        tower's key; the first piece (the whole raft with no slots) under the archive's id fid, each further one under
+        ids.next(RAFT_PIECE) (ids a seoul_towers_rows.HouseIds, needed only when a slot cuts the raft)
+    check_rafts(ctx, tables, towers) -> [(passed, message)]: answer 100: each tower's FOUNDATION_COMPONENT parts are its
+        raft less its slots' openings, the slot an intended opening (seoul_towers_raft.check)
     check_lofts(ctx, towers) -> [(passed, message)]: per tower, for either source: every ring the same sides, level,
         strictly rising, strictly convex and CCW; the top within TOP_TOL of the brief's (EXPECTED_TOPS; a design loft's
         top_m through ctx.z, or top_share of it); no section twisting more than MAX_TWIST_STEP; and an INFO line
@@ -82,7 +88,9 @@ The foundations (P:Concrete, structural): seoul_towers_loft.foundation_box (the 
 and yaw; a design loft's raft on its axes, the archive raft's margin round its base on the three outer sides and
 none on the drum side), sunk so its top meets the ground slab's
 bottom (foundation_top, a deviation: the gallery floor and the lobby floors sit on it with no coplanar face; the
-archive puts its top at the street).
+archive puts its top at the street). Answer 100: section() cuts each raft by the Below owner's slots
+(seoul_towers_raft.load_slots: seoul_below.raft_slots(ctx), by tower nameEn), each removing its z0..z1 overlap with the
+raft; until seoul_below exports raft_slots every raft builds whole and section() prints one NOTE line.
 """
 import math
 import runpy
@@ -97,6 +105,7 @@ import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_heads as TH  # noqa: E402,F401  (re-exported: ST.TH)
 import seoul_towers_joint as TJ  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
+import seoul_towers_raft as RF  # noqa: E402
 from seoul_towers_joint import joint  # noqa: E402,F401  (re-exported: ST.joint)
 import seoul_towers_rows as TR  # noqa: E402
 from seoul_towers_loft import box_parts  # noqa: E402,F401  (re-exported: ST.box_parts)
@@ -143,6 +152,8 @@ FOOTPRINT_SOURCE = TL.DESIGN   # footprints() publishes iteration 2 ahead of the
 MAX_TWIST_STEP = 5.0   # degrees a section may turn at most (s4's decision): GUST's facets stay near-planar quads
 FOOTPRINT_TOWER, FOOTPRINT_GALLERY = "tower", "gallery"   # footprints' parts
 CROSS_TOL = 1e-9       # a cross product this near zero is a touch, not a crossing (the simple-polygon check)
+FOUNDATION_COMPONENT = "foundation"   # every raft piece's Meta component
+RAFT_PIECE = "raft_piece"             # the house role of a raft's pieces after its first (answer 100's slots)
 
 
 # ---------------------------------------------------------------------------------------------------- the towers
@@ -175,11 +186,18 @@ def foundation_top(ctx):
     return ctx.z(ctx.constants["ground_slab_bottom"])
 
 
-def add_foundation(ctx, rows, record, fid):
-    (x, y), (sx, sy, sz), yaw = TL.foundation_box(ctx, record["key"], record["rings"], record["source"])
-    m = rows.meta(fid, GROUP, "foundation", record["key"])
-    return rows.box(x, y, foundation_top(ctx) - sz / 2, sx, sy, sz, yaw, finish=FIN_CONCRETE, meta=m,
-                    flags=SR.FLAG_STRUCTURAL, model=record["model"])
+def add_foundation(ctx, rows, record, fid, ids=None, slots=()):
+    """The raft less its slots' openings (seoul_towers_raft.cut): the first piece under the archive's id fid, the rest
+    under ids' RAFT_PIECE ids; the first piece's Parts index."""
+    raft = TL.foundation_box(ctx, record["key"], record["rings"], record["source"])
+    first = None
+    for k, ((x, y, z), (sx, sy, sz), yaw) in enumerate(RF.cut(raft, foundation_top(ctx), slots)):
+        m = rows.meta(fid if k == 0 else ids.next(RAFT_PIECE), GROUP, FOUNDATION_COMPONENT, record["key"])
+        part = rows.box(x, y, z, sx, sy, sz, yaw, finish=FIN_CONCRETE, meta=m, flags=SR.FLAG_STRUCTURAL,
+                        model=record["model"])
+        if first is None:
+            first = part
+    return first
 
 
 def raft_corners(ctx, record):
@@ -275,9 +293,10 @@ def section(ctx):
     rows = ctx.rows()
     ids = TR.HouseIds()
     towers = tower_records(ctx, rows)
+    slots = RF.by_tower(RF.load_slots(ctx) or [], [t["nameEn"] for t in towers])
     galleries = []
     for record, (_, _, _, _, _, fid, gid, gkey) in zip(towers, TOWERS):
-        add_foundation(ctx, rows, record, fid)
+        add_foundation(ctx, rows, record, fid, ids, slots[record["nameEn"]])
         if record["source"] == TL.ARCHIVE:     # answer 88: the galleries go for design towers
             galleries.append(add_gallery(ctx, rows, ids, record, gid, gkey))
     extra = {}
@@ -428,6 +447,28 @@ def check_lofts(ctx, towers):
     return out
 
 
+def check_rafts(ctx, tables, towers):
+    """Answer 100: each raft in the tables is its foundation box less its slots' openings (seoul_towers_raft.check);
+    the whole raft when seoul_below's slots aren't available."""
+    slots = RF.by_tower(RF.load_slots(ctx, note=None) or [], [t["nameEn"] for t in towers])
+    reader = SR.reader(tables)
+    cols = [part_col(c) for c in ("cx", "cy", "cz", "sx", "sy", "sz", "yaw")]
+    pieces = {t["key"]: [] for t in towers}
+    for i in range(1, reader.count() + 1):
+        row = reader.part(i)
+        if row[part_col("meta")] == 0:
+            continue
+        m = reader.meta(row[part_col("meta")])
+        if m["component"] == FOUNDATION_COMPONENT and m["placement"] in pieces:
+            x, y, z, sx, sy, sz, yaw = (row[c] for c in cols)
+            pieces[m["placement"]].append(((x, y, z), (sx, sy, sz), yaw))
+    out = []
+    for t in towers:
+        raft = TL.foundation_box(ctx, t["key"], t["rings"], t["source"])
+        out += RF.check(raft, foundation_top(ctx), slots[t["nameEn"]], pieces[t["key"]], t["nameEn"])
+    return out
+
+
 def check_rows(tables):
     parts = tables.get(SR.KEY_PARTS, [])
     n_meta, n_models = len(tables.get(SR.KEY_META, [])), len(tables.get(SR.KEY_MODELS, []))
@@ -446,7 +487,8 @@ def check_rows(tables):
 
 def checks(ctx, tables):
     towers = tower_records(ctx)
-    out = check_ids(ctx) + check_lofts(ctx, towers) + check_drum_clear(ctx) + check_rows(tables)
+    out = check_ids(ctx) + check_lofts(ctx, towers) + check_drum_clear(ctx) + check_rafts(ctx, tables, towers)
+    out += check_rows(tables)
     out += check_galleries(ctx, tables, towers)
     out += check_facade(towers, tables) + check_people(towers, tables) + check_panels(towers, tables)
     for stem, mod in load_modules(note=False):
