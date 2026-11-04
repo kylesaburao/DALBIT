@@ -21,6 +21,12 @@ API:
   span is xl0..xr0 at y0 and xl1..xr1 at y1, either side possibly slanted. Strips under LENGTH_EPS high are dropped
   (a gap that thin, nothing more), as are spans under LENGTH_EPS wide at both ends. Raises ValueError when a
   polygon is not convex or the inner polygon leaves the outer one.
+- strip_fill_parts(outer, inner=None, holes=(), min_height=LENGTH_EPS) -> StripFill(kept, dropped): strip_fill's
+  trapezoids, those of strips lower than min_height in `dropped` instead of `kept` (a caller whose parts would be
+  thinner than its tolerance leaves that strip open and accounts for its area). strip_fill is its `kept` with
+  min_height LENGTH_EPS (nothing dropped).
+- trapezoid_polygon(trap) -> list[Point]: a trapezoid's four corners, CCW.
+- bbox(points) -> Box: (x0, y0, x1, y1). bbox_meet(a, b) -> bool: the two boxes overlap or touch.
 - trapezoid_pieces(trap) -> list[Piece]: right triangles and boxes that tile the trapezoid exactly. With a common
   span (max(xl0, xl1) <= min(xr0, xr1) within LENGTH_EPS): one box over it (omitted when it has no width) plus a
   right triangle with legs along x and y on each slanted side (a side within LENGTH_EPS of vertical gives none).
@@ -60,7 +66,7 @@ API:
 from __future__ import annotations
 
 import math
-from typing import Any, Optional, Sequence
+from typing import Any, NamedTuple, Optional, Sequence
 
 Point = tuple[float, float]
 Trapezoid = tuple[float, float, float, float, float, float]
@@ -69,6 +75,7 @@ Segment = dict[str, Any]
 SegmentBox = dict[str, Any]
 RingSegment = dict[str, Any]
 Bound = tuple[Point, Point]  # a span side within a strip: one polygon edge (p, q), never horizontal
+Box = tuple[float, float, float, float]  # (x0, y0, x1, y1)
 
 LENGTH_EPS = 1e-7  # lengths closer than this are equal: far below a part's precision, far above float rounding
 AREA_EPS = 1e-6  # overlap areas below this are rounding along a shared edge or point, not an overlap
@@ -327,8 +334,13 @@ def _span_trapezoid(ya: float, yb: float, left: Bound, right: Bound) -> list[Tra
     return [(ya, yb, xl0, xr0, xl1, xr1)]
 
 
-def strip_fill(outer: Sequence[Point], inner: Optional[Sequence[Point]] = None,
-               holes: Sequence[Sequence[Point]] = ()) -> list[Trapezoid]:
+class StripFill(NamedTuple):
+    kept: list[Trapezoid]       # the strips at least min_height high
+    dropped: list[Trapezoid]    # the lower ones' spans, left open
+
+
+def strip_fill_parts(outer: Sequence[Point], inner: Optional[Sequence[Point]] = None,
+                     holes: Sequence[Sequence[Point]] = (), min_height: float = LENGTH_EPS) -> StripFill:
     out_poly = _convex_ccw(outer, "outer")
     in_poly = _convex_ccw(inner, "inner") if inner is not None else None
     if in_poly is not None:
@@ -339,13 +351,33 @@ def strip_fill(outer: Sequence[Point], inner: Optional[Sequence[Point]] = None,
     values = [p[1] for poly in rings + hole_polys for p in poly] + _crossing_ys(rings, hole_polys)
     low, high = min(p[1] for p in out_poly), max(p[1] for p in out_poly)
     ys = sorted({y for y in values if low <= y <= high})
-    traps: list[Trapezoid] = []
+    kept: list[Trapezoid] = []
+    dropped: list[Trapezoid] = []
     for ya, yb in zip(ys, ys[1:]):
         if yb - ya < LENGTH_EPS:
             continue
-        for left, right in _strip_spans(out_poly, cutters, (ya + yb) / 2):
-            traps.extend(_span_trapezoid(ya, yb, left, right))
-    return traps
+        spans = [t for left, right in _strip_spans(out_poly, cutters, (ya + yb) / 2)
+                 for t in _span_trapezoid(ya, yb, left, right)]
+        (kept if yb - ya >= min_height else dropped).extend(spans)
+    return StripFill(kept, dropped)
+
+
+def strip_fill(outer: Sequence[Point], inner: Optional[Sequence[Point]] = None,
+               holes: Sequence[Sequence[Point]] = ()) -> list[Trapezoid]:
+    return strip_fill_parts(outer, inner, holes).kept
+
+
+def trapezoid_polygon(trap: Trapezoid) -> list[Point]:
+    y0, y1, xl0, xr0, xl1, xr1 = trap
+    return [(xl0, y0), (xr0, y0), (xr1, y1), (xl1, y1)]
+
+
+def bbox(points: Sequence[Point]) -> Box:
+    return (min(p[0] for p in points), min(p[1] for p in points), max(p[0] for p in points), max(p[1] for p in points))
+
+
+def bbox_meet(a: Box, b: Box) -> bool:
+    return a[0] <= b[2] and b[0] <= a[2] and a[1] <= b[3] and b[1] <= a[3]
 
 
 # --- pieces ---

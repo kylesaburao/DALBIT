@@ -11,13 +11,18 @@ none for the tower at GalleryA), that which tower stands at which joint follows 
 names (swapped records swap the joints; two towers nearest one joint raise), the arch springs as angles and the end
 screens' bays covering each terrace end; then builds the
 section and runs the joint checks on its parts, and that a part dropped into a joint's middle lane fails them. The
-lobby cut: a fake lobby outline per tower (notched, reaching inside the seam and past the slab's edge) cuts the
-concourse slab (lobby_cuts' pieces apart and inside the concourse, covering the outline's part of the kept slab), the
-floor built on them passes its own checks with no slab row left over any outline, lobby_checks passes on those rows
-and fails, naming the tower and the row, on a slab-deep block dropped inside one outline; with no lobbies it prints
-one PROVISIONAL line. tower_lobbies on a fake s4 module (seoul_stadium.LOBBY_PLAN) whose design_lobby(ctx, name)
-returns those outlines gives them per tower name; a module without design_lobby, or none, gives None and one
-PROVISIONAL line naming design_lobby. Ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
+seam's facets' concourse regions cover the band from the concourse's edge to the slab's edge less the seam cut. The
+lobby cut: a fake lobby outline per tower (notched, reaching inside the seam and past the slab's edge, its radii from
+dims) cuts the concourse slab (lobby_cuts' pieces apart, CCW, their area the outline's inside the slab's edge less
+inside the concourse's edge and the seam cuts, clipped whole rather than per triangle and region), the floor built on
+them passes its own checks with no slab row left over any outline, lobby_checks passes on those rows and fails,
+naming the tower and the row, on a slab-deep block dropped inside one outline; with no lobbies it gives no result.
+The arc cut: an outline per tower following an arc inside the seam (ARC_POINTS points over half the joint's arc, so
+its edges run nearly along the floor's strips in each facet) and closed past the slab's edge: the same area, the
+floor's checks all pass, some strips are left open and each of them is thinner than the floor's STRIP_MIN, and
+lobby_checks passes. tower_lobbies on a fake s4 module (seoul_stadium.LOBBY_PLAN) whose design_lobby(ctx, name)
+returns those outlines gives them per tower name; a module here without design_lobby raises ImportError; none gives
+None and the one LOBBY_PROVISIONAL line. Ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
 """
 from __future__ import annotations
 
@@ -49,7 +54,19 @@ BLOCK_ID, BLOCK_GROUP = "house.test.block.001", "test"   # the dropped block's m
 
 # A fake lobby outline about each joint's bearing, (radial, across) archive metres in the bearing's frame: notched,
 # from inside the seam (dims.FIN_R0) out past the slab's edge (dims.SLAB_R), so it cuts kept slab, not only the seam's.
-FAKE_LOBBY = ((73.5, -6.0), (77.0, -6.0), (77.0, 6.0), (74.3, 6.0), (74.3, 0.0), (73.5, 0.0))
+KEPT_DEPTH = dims.FIN_R0 - dims.CONCOURSE_R0               # the kept concourse inside the seam, radially
+FAKE_IN = dims.FIN_R0 - KEPT_DEPTH / 6                     # the outline's inner edge
+FAKE_NOTCH = dims.FIN_R0 - KEPT_DEPTH / 15                 # its notch's edge, nearer the seam
+FAKE_OUT = dims.SLAB_R + (dims.SLAB_R - dims.CONCOURSE_R0) / 4   # its outer edge, past the slab's
+FAKE_ACROSS = dims.FIN_R0 * math.sin(math.radians(dims.JOINT_HALF_DEG)) / 4   # half its width, inside the arc
+FAKE_LOBBY = ((FAKE_IN, -FAKE_ACROSS), (FAKE_OUT, -FAKE_ACROSS), (FAKE_OUT, FAKE_ACROSS), (FAKE_NOTCH, FAKE_ACROSS),
+              (FAKE_NOTCH, 0.0), (FAKE_IN, 0.0))
+# An arc-following outline per joint: ARC_POINTS points on the arc at ARC_R over half the joint's arc either side of
+# the bearing (off the bay lines, so its edges run nearly, not exactly, along each facet's chord), closed past the
+# slab's edge; s4's lobby outlines follow arcs the same way.
+ARC_POINTS = 33
+ARC_R = dims.FIN_R0 - KEPT_DEPTH / 4
+ARC_HALF_DEG = dims.JOINT_HALF_DEG / 2
 
 results: list[tuple[bool, str]] = []
 
@@ -95,17 +112,22 @@ def test_wedge() -> None:
 
 
 def test_seam() -> None:
-    ok, touched = True, 0
+    ok, touched, regions_ok = True, 0, True
     for k in range(dims.RING_FACETS):
         band = joints._area(joints._band(k, dims.FIN_R0, dims.SLAB_R))
         keep = joints.seam_keep(k)
         cut = joints.seam_cut(k)
+        whole = joints._area(joints._band(k, dims.CONCOURSE_R0, dims.SLAB_R))
+        regions = sum(joints._area(p) for p in joints.concourse_regions(k))
+        regions_ok = regions_ok and abs(regions - (whole - joints._area(cut))) < TOL
         if keep is None:
             ok = ok and len(cut) == 0
             continue
         touched += 1
         ok = ok and abs(joints._area(cut) + sum(joints._area(p) for p in keep) - band) < TOL
     check(ok and touched > 0, "the seam: %d facets' bands split exactly into the cut and the kept pieces" % touched)
+    check(regions_ok, "the concourse regions: each facet's band from the concourse's edge to the slab's less its seam "
+          "cut")
 
 
 def test_records(ctx: Any) -> None:
@@ -188,44 +210,87 @@ def test_section(ctx: Any) -> None:
     check(any(key in m and "middle" in m for m in failed), "a block dropped in %s's middle lane fails it" % key)
 
 
-def _fake_lobbies(ctx: Any) -> dict[str, facade.Lobby]:
-    """A fake Lobby per tower at its joint: FAKE_LOBBY about the bearing, at the slab's z."""
+def _lobbies_from(ctx: Any, shape: Any) -> dict[str, facade.Lobby]:
+    """A fake Lobby per tower at its joint, at the slab's z: shape(deg) is its outline's (radial, across) archive
+    metres in the bearing's frame."""
     out = {}
     for j in facade.joints_at(ctx):
         a = math.radians(j.deg)
         radial, across = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
-        outline = [ctx.xy(u * radial[0] + v * across[0], u * radial[1] + v * across[1]) for u, v in FAKE_LOBBY]
+        outline = [ctx.xy(u * radial[0] + v * across[0], u * radial[1] + v * across[1]) for u, v in shape(j.deg)]
         out[j.name] = facade.Lobby(outline, ctx.z(dims.SLAB_BOTTOM), ctx.z(dims.SLAB_TOP))
     return out
 
 
-def _kept_area(ctx: Any, outline: list[tuple[float, float]]) -> float:
-    """The outline's area over the slab the floor keeps (every facet's concourse regions)."""
-    tris = geom.triangulate(outline)
-    return sum(joints._area(geom.clip_convex(t, [ctx.xy(*p) for p in region]))
-               for k in range(dims.RING_FACETS) for region in joints.concourse_regions(k) for t in tris)
+def _fake_lobbies(ctx: Any) -> dict[str, facade.Lobby]:
+    return _lobbies_from(ctx, lambda _deg: FAKE_LOBBY)
 
 
-def test_lobby_cut(ctx: Any) -> None:
-    lobbies = _fake_lobbies(ctx)
-    pieces = joints.lobby_cuts(ctx, [lobby.outline for lobby in lobbies.values()])
-    want = sum(_kept_area(ctx, lobby.outline) for lobby in lobbies.values())
+def _arc_shape(_deg: float) -> list[tuple[float, float]]:
+    """The arc outline in the bearing's frame, CCW: out past the slab's edge at one end, along the far edge, back in
+    at the other, then the arc at ARC_R."""
+    ends = [math.radians(-ARC_HALF_DEG), math.radians(ARC_HALF_DEG)]
+    out = [(FAKE_OUT * math.cos(a), FAKE_OUT * math.sin(a)) for a in ends]
+    for i in range(ARC_POINTS):
+        a = ends[1] - (ends[1] - ends[0]) * i / (ARC_POINTS - 1)
+        out.append((ARC_R * math.cos(a), ARC_R * math.sin(a)))
+    return out
+
+
+def _arc_lobbies(ctx: Any) -> dict[str, facade.Lobby]:
+    return _lobbies_from(ctx, _arc_shape)
+
+
+def _slab_share(ctx: Any, outline: list[tuple[float, float]]) -> float:
+    """The outline's area the floor keeps, clipped whole: inside the slab's edge less inside the concourse's edge
+    and the seam cuts (Sutherland-Hodgman holds for a non-convex subject on a convex clip)."""
+    c = ctx.xy(0.0, 0.0)
+    rings = [geom.regular_polygon(c[0], c[1], ctx.studs(r), dims.RING_FACETS, ctx.yaw(dims.RING_PHASE))
+             for r in (dims.SLAB_R, dims.CONCOURSE_R0)]
+    seams = [[ctx.xy(*p) for p in joints.seam_cut(k)] for k in range(dims.RING_FACETS)]
+    inside = joints._area(geom.clip_convex(outline, rings[0])) - joints._area(geom.clip_convex(outline, rings[1]))
+    return inside - sum(joints._area(geom.clip_convex(outline, s)) for s in seams if len(s) > 0)
+
+
+def _cut_floor(ctx: Any, label: str, lobbies: dict[str, facade.Lobby]) -> tuple[Any, Any]:
+    """Cut the lobbies, check the pieces' area, build the floor on them and run its checks; (writer, record)."""
+    outlines = [lobby.outline for lobby in lobbies.values()]
+    pieces = joints.lobby_cuts(ctx, outlines)
+    want = sum(_slab_share(ctx, o) for o in outlines)
     got = sum(joints._area(p) for p in pieces)
+    left_out = sc.SLIVER_AREA * sum(len(geom.triangulate(o)) for o in outlines)   # lobby_cuts' slivers, at most
     apart = all(joints._area(geom.clip_convex(a, b)) <= geom.AREA_EPS for i, a in enumerate(pieces)
                 for b in pieces[i + 1:])
-    check(want > sc.SLIVER_AREA and abs(got - want) < TOL * want and apart and all(
-        geom._signed_area(p) > 0 for p in pieces), "lobby cut: %d pieces, %.3f sq studs (the outlines over the kept "
-          "slab %.3f), apart and CCW" % (len(pieces), got, want))
+    check(want > sc.SLIVER_AREA and abs(got - want) <= TOL * want + left_out and apart and all(
+        geom._signed_area(p) > 0 for p in pieces), "%s: %d pieces, %.3f sq studs (the outlines' share of the kept "
+          "slab %.3f), apart and CCW" % (label, len(pieces), got, want))
     ops = facade.peer_openings(ctx, log=lambda _line: None)
     ops[facade.OPEN_LOBBIES] = pieces
     w = ctx.rows()
     rec = fl.floor(ctx, w, ops)
     for ok, msg in fl.verify(ctx, w, rec):
-        check(ok, "lobby cut: " + msg)
+        check(ok, "%s: %s" % (label, msg))
     read = rows.reader(w.tables())
     found = joints.lobby_checks(ctx, read, read.decoded(), lobbies)
-    check(len(found) == len(dims.GALLERIES) and all(ok for ok, _ in found), "lobby cut: the slab clear of every "
-          "outline (%s)" % "; ".join(m for _, m in found))
+    check(len(found) == len(dims.GALLERIES) and all(ok for ok, _ in found), "%s: the slab clear of every outline (%s)"
+          % (label, "; ".join(m for _, m in found)))
+    return w, rec
+
+
+def test_arc_cut(ctx: Any) -> None:
+    lobbies = _arc_lobbies(ctx)
+    sizes = [len(lobby.outline) for lobby in lobbies.values()]
+    _, rec = _cut_floor(ctx, "arc cut", lobbies)
+    thin = all(geom.polygon_area(p) <= fl.STRIP_MIN * max(math.dist(p[i - 1], p[i]) for i in range(len(p)))
+               for p in rec.dropped)
+    check(min(sizes) >= ARC_POINTS and len(rec.dropped) > 0 and thin, "arc cut: outlines of %s points; %d strips "
+          "left open, each thinner than %g studs (%.4f sq studs in all)" % (
+              sizes, len(rec.dropped), fl.STRIP_MIN, sum(geom.polygon_area(p) for p in rec.dropped)))
+
+
+def test_lobby_cut(ctx: Any) -> None:
+    lobbies = _fake_lobbies(ctx)
+    w, _ = _cut_floor(ctx, "lobby cut", lobbies)
     j = facade.joints_at(ctx)[0]
     meta = w.meta(BLOCK_ID, BLOCK_GROUP, j.key, j.key)
     x, y = _plan_centroid(lobbies[j.name].outline)
@@ -236,9 +301,7 @@ def test_lobby_cut(ctx: Any) -> None:
     failed = [m for ok, m in joints.lobby_checks(ctx, read, read.decoded(), lobbies) if not ok]
     check(len(failed) == 1 and j.name in failed[0] and ("row %d " % row) in failed[0],
           "lobby cut: a slab-deep block inside %s's outline fails it, naming the row (%s)" % (j.name, failed))
-    provisional = joints.lobby_checks(ctx, read, read.decoded(), None)
-    check(len(provisional) == 1 and provisional[0][0] and facade.PROVISIONAL in provisional[0][1],
-          "lobby cut: no lobbies give one PROVISIONAL line")
+    check(joints.lobby_checks(ctx, read, read.decoded(), None) == [], "lobby cut: no lobbies give no result")
 
 
 def _fake_lobby_plan(lobbies: Optional[dict[str, facade.Lobby]]) -> types.ModuleType:
@@ -278,10 +341,15 @@ def test_tower_lobbies(ctx: Any) -> None:
     got, lines = _lobbies_with(ctx, _fake_lobby_plan(want))
     check(got == want and len(lines) == 0, "tower_lobbies: design_lobby's outline and floor z per tower name (%s)"
           % ", ".join(sorted(got or {})))
-    for label, mod in (("without design_lobby", _fake_lobby_plan(None)), ("absent", None)):
-        got, lines = _lobbies_with(ctx, mod)
-        check(got is None and len(lines) == 1 and facade.PROVISIONAL in lines[0] and facade.DESIGN_LOBBY in lines[0],
-              "tower_lobbies: s4's module %s gives None and one PROVISIONAL line (%s)" % (label, lines))
+    try:
+        _lobbies_with(ctx, _fake_lobby_plan(None))
+        raised = False
+    except ImportError:
+        raised = True
+    check(raised, "tower_lobbies: s4's module here without %s raises ImportError" % facade.DESIGN_LOBBY)
+    got, lines = _lobbies_with(ctx, None)
+    check(got is None and lines == [facade.LOBBY_PROVISIONAL], "tower_lobbies: s4's module absent gives None and one "
+          "PROVISIONAL line (%s)" % lines)
 
 
 def _plan_centroid(poly: list[tuple[float, float]]) -> tuple[float, float]:
@@ -299,6 +367,7 @@ def main() -> int:
     test_springs_and_screens(ctx)
     test_section(ctx)
     test_lobby_cut(ctx)
+    test_arc_cut(ctx)
     test_tower_lobbies(ctx)
     bad = [m for ok, m in results if not ok]
     if len(bad) > 0:
