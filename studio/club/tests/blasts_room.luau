@@ -244,6 +244,14 @@ test("on with no source wired: Today, warned once", function()
 	eq(#r.warnings, 1, "warnings")
 end)
 
+test("on with a source wired from the start (ClubBlastsWire's session at start): no warning", function()
+	local r = rig("a", EVENTS)
+	eq(#r.warnings, 0, "warnings at new")
+	play(r, 0, 40)
+	eq(list(r.fired), "[a:co2, a:confetti, a:co2]", "fired")
+	eq(#r.warnings, 0, "warnings after the events")
+end)
+
 test("BASELINE and no scene are today's path, and their events never fire late", function()
 	local r = rig("a", EVENTS)
 	r.scene.value = SCENE.Baseline
