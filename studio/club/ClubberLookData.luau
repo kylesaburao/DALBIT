@@ -26,28 +26,20 @@
 -- ClubLookData, in HouseLookData or in StreetLookData share face, hair and skin together.
 -- Items: Roblox-made catalogue items only (priced, free or off sale), never an upload or a third party's.
 -- Mirror of studio/club/ClubberLookData.luau in the project folder.
+local ClubLookData = require("./ClubLookData")
+
 local ClubberLookData = {}
 
 ClubberLookData.CLUBBER = "Clubber"
 ClubberLookData.FEMALE = "Female"
 ClubberLookData.MALE = "Male"
 
--- A skin colour's channels (Color3's in Roblox, a plain stand-in off it).
-export type Rgb = { R: number, G: number, B: number }
--- A Roblox-made catalogue item: its asset id, catalogue name and slot kind (KIND).
-export type Item = { id: number, name: string, kind: string }
--- A layered shoe pair: its left and right assets.
-export type Shoes = { left: Item, right: Item }
--- The six body scales (depth follows width).
-export type Scales = {
-	height: number,
-	width: number,
-	depth: number,
-	head: number,
-	proportion: number,
-	bodyType: number,
-}
-export type Body = { Torso: Item, LeftArm: Item, RightArm: Item, LeftLeg: Item, RightLeg: Item }
+-- ClubLookData's records: a skin colour, a catalogue item, a layered shoe pair, the six body scales and a body.
+export type Rgb = ClubLookData.Rgb
+export type Item = ClubLookData.Item
+export type Shoes = ClubLookData.Shoes
+export type Scales = ClubLookData.Scales
+export type Body = ClubLookData.Body
 -- A presentation's head and body.
 export type Build = {
 	gender: string,
@@ -89,42 +81,13 @@ export type Spec = {
 	intent: string,
 }
 
--- a skin colour: Color3 in Roblox, its channels off it (the offline tests). Which one depends on where it runs, so
--- the cast names the shape both share (Rgb's channels).
-local rgb = (
-	if Color3 ~= nil
-		then Color3.fromRGB
-		else function(r: number, g: number, b: number): Rgb
-			return table.freeze({ R = r / 255, G = g / 255, B = b / 255 }) :: Rgb
-		end
-) :: (number, number, number) -> Rgb
+-- ClubLookData's constructors: a catalogue item, a layered shoe pair and the body scales.
+local item = ClubLookData.item
+local shoes = ClubLookData.shoes
+local scales = ClubLookData.scales
 
--- The item kinds the looks use (NpcLooks' slot kinds: its classic head, face, pants and hair, the body parts' and
--- the layered and rigid accessories' kinds).
-local KIND = table.freeze({
-	CLASSIC_FACE = "ClassicFace",
-	CLASSIC_HEAD = "ClassicHead",
-	DRESS_SKIRT = "DressSkirt",
-	HAIR = "Hair",
-	HAT = "Hat",
-	JACKET = "Jacket",
-	LEFT_ARM = "LeftArm",
-	LEFT_LEG = "LeftLeg",
-	LEFT_SHOE = "LeftShoe",
-	PANTS = "Pants",
-	RIGHT_ARM = "RightArm",
-	RIGHT_LEG = "RightLeg",
-	RIGHT_SHOE = "RightShoe",
-	SWEATER = "Sweater",
-	T_SHIRT = "TShirt",
-	TORSO = "Torso",
-})
-
--- The constructors cast each frozen record back to its declared type: luau-analyze reads a frozen table's fields as
--- read-only, and the declared types stay plain so every analyzer reads them.
-local function item(id: number, name: string, kind: string): Item
-	return table.freeze({ id = id, name = name, kind = kind }) :: Item
-end
+-- The item kinds the looks use (ClubLookData's, NpcLooks' slot kinds).
+local KIND = ClubLookData.KIND
 
 -- The catalogue items the looks use, all made by Roblox, by catalogue name.
 local ITEMS = table.freeze({
@@ -197,10 +160,6 @@ ClubberLookData.LONG_HAIR = table.freeze({
 })
 
 -- Layered shoe pairs, by bundle: its left and right assets.
-local function shoes(left: Item, right: Item): Shoes
-	return table.freeze({ left = left, right = right }) :: Shoes
-end
-
 local SHOES = table.freeze({
 	-- bundle 930, Military Boots - Black: black lace-up combat boots
 	MILITARY_BOOTS_BLACK = shoes(
@@ -214,24 +173,12 @@ local SHOES = table.freeze({
 	),
 })
 
--- The Part garments a look wears (Garments' kinds), dressed by ClubLooks.build.
-local HARNESS = "Harness"
+-- The Part garments a look wears (Garments' kinds), dressed by ClubLooks.build: ClubLookData's Harness and the Chain.
+local HARNESS = ClubLookData.GARMENT.Harness
 local CHAIN = "Chain"
 
 -- One plain colour for the head, arms and legs of a look (ClubLookData's tones).
-local SKIN = table.freeze({
-	PORCELAIN = rgb(245, 228, 214),
-	LIGHT_NEUTRAL = rgb(240, 219, 200),
-	LIGHT_WARM = rgb(242, 214, 186),
-	IVORY = rgb(236, 210, 182),
-	LIGHT_BEIGE = rgb(233, 205, 178),
-	WARM_BEIGE = rgb(230, 200, 168),
-	HONEY = rgb(214, 172, 128),
-	TAN = rgb(196, 150, 108),
-	CARAMEL = rgb(176, 128, 90),
-	BROWN = rgb(140, 96, 68),
-	DEEP_BROWN = rgb(108, 72, 52),
-})
+local SKIN = ClubLookData.SKIN
 
 -- Each presentation's head and body: the classic Woman or Man head (the face decal needs a classic head) and Roblox's
 -- Woman or Man body, with its gender.
@@ -257,17 +204,6 @@ local MALE_BUILD = table.freeze({
 		RightLeg = ITEMS.MAN_RIGHT_LEG,
 	}) :: Body,
 }) :: Build
-
-local function scales(height: number, width: number, head: number, proportion: number, bodyType: number): Scales
-	return table.freeze({
-		height = height,
-		width = width,
-		depth = width, -- depth follows width, as the avatar editor scales it
-		head = head,
-		proportion = proportion,
-		bodyType = bodyType,
-	}) :: Scales
-end
 
 local function wears<T>(list: { T }, x: T): boolean
 	return table.find(list, x) ~= nil

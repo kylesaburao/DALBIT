@@ -5,24 +5,37 @@
 --
 -- The pit is DANCE, PIT_DEPTH under the lower floor; its floor is DANCE inside its DANCE_STEP-wide step. The spots are
 -- on a SpotSpacing grid from the pit's centre, inside the floor's oval SpotInset in from its edges: column by column
--- from the west (plan x), each column from the south (plan y), and keyed "Pit:" .. index in that order.
+-- from the west (plan x), each column from the south (plan y), and keyed ClubSpots.key(venue, index) in that order.
 --
 --   ClubSpots.pit(plan)                 -- { x, y (the pit's centre), z (its floor's height), floor = { x0, y0, x1, y1 } }
 --   ClubSpots.grid(rect, inset, spacing) -- plan points { x, y } on the grid inside rect's oval, in spot order
 --   ClubSpots.spots(plan, world, cfg)   -- the spots as world points, world(x, y, z) for each grid point on the pit floor
---   ClubSpots.key(i)                    -- spot i's key in Claims
+--   ClubSpots.KIND                      -- the kinds of claimed spot: Pit, Vip (the VIP floor's), Rail (a guest set's
+--                                       -- rail spots)
+--   ClubSpots.claimKey(venue, kind, i)  -- the Claims key of venue's (a Kit.ShowVenues id) spot i of kind:
+--                                       -- "<venue>:<kind>:<i>", so two venues' spots never share a key
+--   ClubSpots.key(venue, i)             -- venue's pit spot i's key in Claims
 --   ClubSpots.booth(plan)               -- the DJ booth's plan point { x, y }: the club console's (DJ_CLUB) centre
 --   ClubSpots.nearBooth(plan, cfg, share) -- the set { [i] = true } of the share of the spots (rounded up, one at
 --       least) nearest the booth on plan, ties to the lower index: where the experienced clubbers dance (Clubbers)
 -- The VIP floor (phase 5q): ECLIPSE's VIP ledge's lit dance inlay (Plan.CLUB_VIP_DANCE), a small dancing platform
 -- between its booths and its rail stools. Its spots are the inlay's tile centres (Plan.CLUB_VIP_DANCE_SPOTS), in Plan's
--- order, on the ledge's top (Z_LOWER plus VIP_RISE); keyed "Vip:" .. index in that order.
+-- order, on the ledge's top (Z_LOWER plus VIP_RISE); keyed ClubSpots.vipKey(venue, index) in that order.
 --
 --   ClubSpots.vipSpots(plan, world, points) -- the VIP spots as world points; with points (plan points on the ledge,
 --       e.g. Kit.Celeb.ClubStands.at), those instead, on the same top
---   ClubSpots.vipKey(i)                 -- VIP spot i's key in Claims
+--   ClubSpots.vipKey(venue, i)          -- venue's VIP spot i's key in Claims
+--   ClubSpots.railKey(venue, i)         -- venue's rail spot i's key in Claims (Kit.ClubLife.GuestSet.RailKey .. i for
+--                                       -- ECLIPSE, which the celebrity runtime claims)
 -- Mirror of studio/npc/ClubSpots.luau in the project folder.
 local ClubSpots = {}
+
+ClubSpots.KIND = table.freeze({ Pit = "Pit", Vip = "Vip", Rail = "Rail" })
+local SEPARATOR = ":" -- between a claim key's venue, kind and index
+
+function ClubSpots.claimKey(venue: string, kind: string, i: number): string
+	return venue .. SEPARATOR .. kind .. SEPARATOR .. i
+end
 
 function ClubSpots.pit(plan): { x: number, y: number, z: number, floor: { number } }
 	local dn, st = plan.DANCE, plan.DANCE_STEP
@@ -60,8 +73,8 @@ function ClubSpots.spots(plan, world: (number, number, number) -> any, cfg): { a
 	return out
 end
 
-function ClubSpots.key(i: number): string
-	return "Pit:" .. i
+function ClubSpots.key(venue: string, i: number): string
+	return ClubSpots.claimKey(venue, ClubSpots.KIND.Pit, i)
 end
 
 function ClubSpots.booth(plan): { number }
@@ -99,8 +112,12 @@ function ClubSpots.vipSpots(plan, world: (number, number, number) -> any, points
 	return out
 end
 
-function ClubSpots.vipKey(i: number): string
-	return "Vip:" .. i
+function ClubSpots.vipKey(venue: string, i: number): string
+	return ClubSpots.claimKey(venue, ClubSpots.KIND.Vip, i)
+end
+
+function ClubSpots.railKey(venue: string, i: number): string
+	return ClubSpots.claimKey(venue, ClubSpots.KIND.Rail, i)
 end
 
 return ClubSpots

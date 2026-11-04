@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Offline test of studio/context/seoul_production.py (brief 42, s3): its section, checks and client run by s1's plan
-core, every check passing, the contract's counts and client shape, and the rig's clearance envelopes (rig_envelopes:
-every footing, column, collecting beam and truss part inside its member's envelope). Prints a FAIL line
-per failure and one DONE line at the end; exits nonzero on a failure. Run from the repo root:
+core, every check passing, the contract's counts and client shape, the rig's clearance envelopes (rig_envelopes:
+every footing, column, collecting beam and truss part inside its member's envelope; Exposed on the exposed members'
+envelopes only, their keys s4's), and Spots' entrance kinds
+read from a mock Stadium (grand records, then joints). Prints a FAIL line per failure and one DONE line at the end;
+exits nonzero on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_production_plan.py
 
 Runs s1's plan core (seoul_plan.py's archive, ctx and section protocol, the sections before this one included) and
@@ -20,8 +22,10 @@ import seoul_production as sp  # noqa: E402
 import seoul_production_rig as rig  # noqa: E402
 import seoul_production_strips as strips  # noqa: E402
 import seoul_rows as sr  # noqa: E402
+from seoul_towers_values import TOWERS  # noqa: E402
 
 GENERATOR = HERE.parent / "seoul_plan.py"
+RT = runpy.run_path(str(HERE.parent / "seoul_production_rigtable.py"), run_name="notmain")  # the Rig table's module
 KEY = "Production"
 QUARTER = 90  # a head's mount yaw is a quarter turn past its azimuth (SeoulManifest's rule)
 # A part's corners read back from the rows may sit this far past an envelope's face: the rows hold PRECISION decimals
@@ -29,6 +33,7 @@ QUARTER = 90  # a head's mount yaw is a quarter turn past its azimuth (SeoulMani
 ROW_TOL = 2 * 10 ** -sp.PRECISION
 
 
+ARCHIVE_BEAMS = 3   # the archive's portal collecting beams (rigging.ndjson)
 FAILS = []
 
 
@@ -70,11 +75,14 @@ def test_tables(ctx, prod):
         expect(len(c["Fences"]) == 5, "compound %d: 5 fence panels" % c["Index"])
         expect(len(c["Cabinets"]) == 3, "compound %d: 3 cabinets" % c["Index"])
     rig = prod["Rig"]
-    for key, n in (("Footings", 6), ("Columns", 6), ("Beams", 3), ("Trusses", 3), ("Hangers", 3), ("Rings", 3),
-                   ("CrossMembers", 36), ("Pa", 10)):
+    for key, n in (("Footings", 6), ("Columns", 6), ("Beams", ARCHIVE_BEAMS - len(RT["DROPPED_BEAMS"])),
+                   ("Trusses", 3), ("Hangers", 3 * 3), ("Rings", 3), ("CrossMembers", 36), ("Pa", 10)):
         expect(len(rig[key]) == n, "Rig.%s: %d (expected %d)" % (key, len(rig[key]), n))
     expect(len(prod["Sensors"]) == 12, "12 sensors")
     expect(len(prod["Monitors"]) == 24, "24 monitors")
+    expect(all(set(m) == {"Id", "Position", "Archive", "Moved"} and isinstance(m["Position"], tuple)
+               and isinstance(m["Moved"], bool) for m in prod["Monitors"]),
+           "monitor rows {Id, Position, Archive, Moved}, Position a tuple, Moved a bool")
     expect(len(prod["Spots"]["Floor"]["Exclusions"]) == 32, "32 floor exclusions (8 compounds, 24 masts)")
     names = [p["Name"] for p in prod["SoundPoints"]]
     expect(names[:2] == ["Pylon01", "Pylon02"] and names[8] == "Pa01" and names[-1] == "Pa10", "sound point names")
@@ -119,6 +127,17 @@ def test_strips(prod):
            "the LED white finish under the strips' key")
 
 
+def test_spines(ctx, prod):
+    """spine_lines(ctx): one spine per truss, each truss's inner end where the archive put it, the production ring's
+    hangers keeping the archive primary hangers' ids, and the other rings' hangers house ids."""
+    lines = sp.spine_lines(ctx)
+    expect(len(lines) == len(prod["Rig"]["Trusses"]) == 3, "a spine per radial truss")
+    archive = {o["id"] for o in ctx.role(sp.Role.PRIMARY_HANGER)}
+    ids = [h["Id"] for h in prod["Rig"]["Hangers"]]
+    expect(archive <= set(ids) and len(set(ids)) == len(ids), "the archive primary hangers among the ring hangers")
+    expect(all(i in archive or i.startswith(RT["HANGER_ID"].split("%")[0]) for i in ids), "the rest are house ids")
+
+
 def test_envelopes(ctx, prod):
     """rig_envelopes(ctx): the built Rig table's envelopes, changing nothing in the table; every part built for a
     footing, column, collecting beam or truss member (read back from the rows, seoul_rows.corners) inside one of its
@@ -126,7 +145,13 @@ def test_envelopes(ctx, prod):
     before = copy.deepcopy(prod)
     boxes = sp.rig_envelopes(ctx)
     expect(prod == before, "rig_envelopes leaves the Production table as built")
-    expect(boxes == rig.envelopes(prod["Rig"]), "rig_envelopes(ctx) gives the built Rig table's envelopes")
+    plain = [{k: v for k, v in e.items() if k != RT["EXPOSED_KEY"]} for e in boxes]
+    expect(plain == rig.envelopes(prod["Rig"]), "rig_envelopes(ctx) gives the built Rig table's envelopes")
+    marked = {e["Id"]: e[RT["EXPOSED_KEY"]] for e in boxes if RT["EXPOSED_KEY"] in e}
+    every = all(e.get(RT["EXPOSED_KEY"]) == RT["EXPOSED"][e["Id"]] for e in boxes if e["Id"] in RT["EXPOSED"])
+    expect(marked == RT["EXPOSED"] and every, "Exposed on every envelope of the exposed members, absent elsewhere")
+    expect(set(RT["EXPOSED"].values()) <= {row[0] for row in TOWERS},
+           "the exposed members' tower keys are s4's (seoul_towers_values.TOWERS)")
     r = prod["Rig"]
     expect(len(boxes) == len(r["Footings"]) + 2 * len(r["Columns"]) + len(r["Beams"]) + len(r["Trusses"]),
            "an envelope per footing, column, column foot, collecting beam and radial truss (%d)" % len(boxes))
@@ -148,6 +173,36 @@ def test_envelopes(ctx, prod):
     expect(len(outside) == 0 and inside > 0, "every rig part inside its member's envelope (%d inside)%s"
            % (inside, ": outside " + ", ".join(outside[:5]) if outside else ""))
     expect(sp.LED_ID == sp.SHOW_RUNS["RIG_RUN_ID"], "the LED strip ids are the run contract's format")
+
+
+class MockStadium:
+    """A ctx carrying only s2's Stadium table, its entrances the given (key, kind) records."""
+
+    def __init__(self, records):
+        rows = [{sp.RECORD["Key"]: key, sp.RECORD["Kind"]: kind} for key, kind in records]
+        self.tables = {sp.STADIUM_KEY: {sp.ENTRANCES_KEY: rows}}
+
+
+def test_entrances():
+    """Spots.Entrances reads grand records, then joint records, each in record order; exits apart; the placeholders
+    only while the table holds neither kind."""
+    kind = sp.ENTRANCE_KIND
+    ctx = MockStadium([("JointA", kind["Joint"]), ("Grand1", kind["Grand"]), ("Exit01", kind["Exit"]),
+                       ("JointB", kind["Joint"]), ("Grand2", kind["Grand"])])
+    got = sp._entrance_keys(ctx, sp.ENTRANCE_KINDS, sp.ENTRANCES_PLACEHOLDER)
+    expect(got == ["Grand1", "Grand2", "JointA", "JointB"], "entrances: grand then joint, each in record order, got %r"
+           % (got,))
+    got = sp._entrance_keys(ctx, sp.EXIT_KINDS, sp.EXITS_PLACEHOLDER)
+    expect(got == ["Exit01"], "exits: the exit records only, got %r" % (got,))
+    expect(sp.ENTRANCES_KEY not in sp._placeholders_in_use(ctx), "entrances held by grand and joint records")
+    joints = MockStadium([("JointA", kind["Joint"])])
+    expect(sp._entrance_keys(joints, sp.ENTRANCE_KINDS, sp.ENTRANCES_PLACEHOLDER) == ["JointA"],
+           "entrances: joint records alone")
+    expect(sp.ENTRANCES_KEY not in sp._placeholders_in_use(joints), "entrances held by joint records alone")
+    exits = MockStadium([("Exit01", kind["Exit"])])
+    expect(sp._entrance_keys(exits, sp.ENTRANCE_KINDS, sp.ENTRANCES_PLACEHOLDER) == list(sp.ENTRANCES_PLACEHOLDER),
+           "entrances: the placeholders while no grand or joint record lands")
+    expect(sp.ENTRANCES_KEY in sp._placeholders_in_use(exits), "entrances placeholder in use without grand or joint")
 
 
 def test_client(data):
@@ -190,8 +245,10 @@ def main():
     tables, clients, results = plan["run_sections"](ctx, lambda *_: None)
     test_checks(results)
     test_sectors()
+    test_entrances()
     test_tables(ctx, tables[KEY])
     test_envelopes(ctx, tables[KEY])
+    test_spines(ctx, tables[KEY])
     test_client(clients[KEY])
     print("DONE seoul_production: %d failed" % len(FAILS))
     return 1 if FAILS else 0

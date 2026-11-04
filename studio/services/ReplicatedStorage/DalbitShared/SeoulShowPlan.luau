@@ -105,7 +105,7 @@ local plan: SeoulShowPlan = {
 		y = -200,
 		z = -2000,
 		mPerStud = 0.3,
-		version = "5e13d02e3421",
+		version = "e29ee16b278f",
 	},
 	Production = {
 		Names = {
@@ -6832,8 +6832,8 @@ local plan: SeoulShowPlan = {
 					{
 						Id = "experience.perimeter_monitor.005",
 						C = {
-							x = 1890.526,
-							y = -310,
+							x = 1901.316,
+							y = -288.724,
 							z = 8.5,
 						},
 						S = {
@@ -6944,8 +6944,8 @@ local plan: SeoulShowPlan = {
 					{
 						Id = "experience.perimeter_monitor.013",
 						C = {
-							x = 1700,
-							y = 20,
+							x = 1676.546,
+							y = 18.746,
 							z = 8.5,
 						},
 						S = {
@@ -7028,8 +7028,8 @@ local plan: SeoulShowPlan = {
 					{
 						Id = "experience.perimeter_monitor.019",
 						C = {
-							x = 1480,
-							y = -200,
+							x = 1480.645,
+							y = -216.83,
 							z = 8.5,
 						},
 						S = {
@@ -7056,8 +7056,8 @@ local plan: SeoulShowPlan = {
 					{
 						Id = "experience.perimeter_monitor.021",
 						C = {
-							x = 1509.474,
-							y = -310,
+							x = 1522.505,
+							y = -329.983,
 							z = 8.5,
 						},
 						S = {
@@ -7111,7 +7111,7 @@ local plan: SeoulShowPlan = {
 					},
 				},
 			},
-			Entrances = { "GalleryA", "GalleryB", "GalleryC", "Arrival" },
+			Entrances = { "Arrival", "GalleryA", "GalleryB", "GalleryC" },
 			Exits = {
 				"Exit01",
 				"Exit02",

@@ -1,27 +1,41 @@
 --!strict
 -- The modules the club life uses (ClubLife, the club's crowd), required once here in the order ClubLife has always
 -- required them, so the ClubLife modules share one copy, and the types of theirs the ClubLife modules name. Owns
--- nothing else but the staff speech's lookup (below): no other state, no instances. The club's own modules (siblings in ServerScriptService.DalbitClub) are
+-- nothing else: no state, no instances. The club's own modules (siblings in ServerScriptService.DalbitClub) are
 -- required by string; the rest (Kit and Plan from ServerStorage.DalbitBuild, ReplicatedStorage.DalbitClub's shared
 -- ones, the sound's Transport, ServerScriptService.DalbitNpcs' shared NPC modules) are each waited for by name
 -- (ClubLifeNames.Module) and typed from their fixed location (a type only, never run). The first require of this
--- module yields until each is there.
+-- module yields until each is there. Owns no state: what a lookup or a source keeps is the venue's (ClubLifeState's).
 --
 --   ClubLifeDeps.Kit, .Plan                          -- the build's data
 --   ClubLifeDeps.ClubLooks, .EventLooks, .B2B, .CueClock, .EarlyDjs, .GuestSet, .ClubDance, .ClubberLookData
 --                                                    -- ServerScriptService.DalbitClub's
---   ClubLifeDeps.ClubNames, .ClubCues, .DanceTempo, .GlassHold, .DjPlan, .DjGearTimes -- ReplicatedStorage.DalbitClub's
---                                                    -- (ClubNames: the club's shared names)
+--   ClubLifeDeps.ClubNames, .ClubCues, .CueMaps, .DanceTempo, .GlassHold, .DjPlan, .DjGearTimes
+--                                                    -- ReplicatedStorage.DalbitClub's (ClubNames: the club's shared
+--                                                    -- names; CueMaps: each track's published cue map)
+--   ClubLifeDeps.TrackData                           -- ReplicatedStorage.DalbitClub.Show.TrackData, the tracks'
+--                                                    -- analyses (CueMaps' source for a track without a hand map)
+--   ClubLifeDeps.ClubBeat, .BeatMap                  -- ReplicatedStorage.DalbitClub.ClubBeat (the club's shared beat)
+--                                                    -- and Show.BeatMap (BeatMap.meanBpm: a track's own tempo)
+--   ClubLifeDeps.sourceFor(venue: BeatVenue) -> BeatSource
+--       -- one venue's ClubBeat source over its values (BeatVenue, below; no accent policy), its cuesOf
+--       -- ClubBeat.parseCues of the track's published <cueMapAttribute><key> on ReplicatedStorage.<config>, read when
+--       -- the source first builds that track: with that Configuration absent it warns and the track has no peaks; a
+--       -- map's unreadable entries are warned
+--   ClubLifeDeps.VenueNames                          -- ReplicatedStorage.DalbitClub.VenueNames (the show venues' names)
+--   ClubLifeDeps.KeyedRandom, .ClubWarn              -- ReplicatedStorage.DalbitClub.Show.KeyedRandom (the keyed
+--                                                    -- variation) and ClubWarn (a warning said once)
+--   ClubLifeDeps.VenueCrowdRules                     -- ReplicatedStorage.DalbitSky.VenueCrowdRules (the venues'
+--                                                    -- crowd level attributes)
 --   ClubLifeDeps.Transport                           -- ReplicatedStorage.DalbitSound.Transport
 --   ClubLifeDeps.NpcBody, .NpcWalk, .Claims, .HouseRules, .ClubSpots, .SeatGroups, .Clubbers
 --                                                    -- ServerScriptService.DalbitNpcs'
---   ClubLifeDeps.staffSpeech() -> StaffSpeech?       -- ServerScriptService.DalbitNpcs.StaffSpeech (the staff's chat
+--   ClubLifeDeps.staffSpeech(lookup) -> StaffSpeech? -- ServerScriptService.DalbitNpcs.StaffSpeech (the staff's chat
 --       -- bubbles), found on first use, not waited for, by the name the house life's LifeNames.Module gives it, and
---       -- kept once found. nil while it is absent (looked for again at the next call; ClubLifeSpeech warns once) and
---       -- for good once its require fails (warned once here, with the error, and not retried). Its first require waits
---       -- on the folders the house life's LifeDeps waits on
--- State: the staff speech's lookup (the module once found, whether its require failed); only staffSpeech reads or
--- writes it.
+--       -- kept in lookup (a venue's S.speech: { found, failed }) once found. nil while it is absent (looked for again
+--       -- at the next call; ClubLifeSpeech warns once) and for good once its require fails (warned once here, with the
+--       -- error, and not retried). Its first require waits on the folders the house life's LifeDeps waits on
+-- A source keeps its own built tracks inside itself (ClubBeat.new's); each venue keeps its own (S.beatSource).
 -- Types:
 --   ClubLifeDeps.ClubCfg     -- Kit.ClubLife's
 --   ClubLifeDeps.Clock       -- CueClock.Clock, a cue clock
@@ -30,6 +44,10 @@
 --   ClubLifeDeps.Cues        -- a track's parsed cues (ClubCues.parse's)
 --   ClubLifeDeps.Leg, .Point -- B2B.Leg (a leg under way) and B2B.Point (a route's point)
 --   ClubLifeDeps.DjPlanCfg   -- DjPlan.Cfg's shape
+--   ClubLifeDeps.BeatSource, .BeatTrack -- ClubBeat.Source and ClubBeat.Track (by typeof: the cast require hides them;
+--                            -- a type only, never run)
+--   ClubLifeDeps.SpeechLookup, .StaffSpeech -- staffSpeech's lookup (ClubLifeState's) and what it finds
+--   ClubLifeDeps.BeatVenue   -- a venue's values for sourceFor
 -- Mirror of studio/club/ClubLifeDeps.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -43,6 +61,14 @@ type Kit = typeof(require(ServerStorage.DalbitBuild.Kit))
 type Plan = typeof(require(ServerStorage.DalbitBuild.Plan))
 type ClubNames = typeof(require(ReplicatedStorage.DalbitClub.ClubNames))
 type ClubCues = typeof(require(ReplicatedStorage.DalbitClub.ClubCues))
+type CueMaps = typeof(require(ReplicatedStorage.DalbitClub.CueMaps))
+type TrackData = typeof(require(ReplicatedStorage.DalbitClub.Show.TrackData))
+type ClubBeat = typeof(require(ReplicatedStorage.DalbitClub.ClubBeat))
+type VenueNames = typeof(require(ReplicatedStorage.DalbitClub.VenueNames))
+type KeyedRandom = typeof(require(ReplicatedStorage.DalbitClub.Show.KeyedRandom))
+type ClubWarn = typeof(require(ReplicatedStorage.DalbitClub.ClubWarn))
+type VenueCrowdRules = typeof(require(ReplicatedStorage.DalbitSky.VenueCrowdRules))
+type BeatMap = typeof(require(ReplicatedStorage.DalbitClub.Show.BeatMap))
 type Transport = typeof(require(ReplicatedStorage.DalbitSound.Transport))
 type DanceTempo = typeof(require(ReplicatedStorage.DalbitClub.DanceTempo))
 type GlassHold = typeof(require(ReplicatedStorage.DalbitClub.GlassHold))
@@ -56,7 +82,7 @@ type ClubSpots = typeof(require(ServerScriptService.DalbitNpcs.ClubSpots))
 type SeatGroups = typeof(require(ServerScriptService.DalbitNpcs.SeatGroups))
 type Clubbers = typeof(require(ServerScriptService.DalbitNpcs.Clubbers))
 type LifeNames = typeof(require(ServerScriptService.DalbitNpcs.LifeNames))
-type StaffSpeech = typeof(require(ServerScriptService.DalbitNpcs.StaffSpeech))
+export type StaffSpeech = typeof(require(ServerScriptService.DalbitNpcs.StaffSpeech))
 
 local DalbitBuild = ServerStorage:WaitForChild(M.DalbitBuild)
 local Kit = require(DalbitBuild:WaitForChild(M.Kit)) :: Kit
@@ -70,6 +96,16 @@ local GuestSet = require("./GuestSet")
 local Shared = ReplicatedStorage:WaitForChild(M.DalbitClub)
 local ClubNames = require(Shared:WaitForChild(M.ClubNames)) :: ClubNames
 local ClubCues = require(Shared:WaitForChild(M.ClubCues)) :: ClubCues
+local CueMaps = require(Shared:WaitForChild(M.CueMaps)) :: CueMaps
+local ShowFolder = Shared:WaitForChild(M.Show)
+local TrackData = require(ShowFolder:WaitForChild(M.TrackData)) :: TrackData
+local BeatMap = require(ShowFolder:WaitForChild(M.BeatMap)) :: BeatMap
+local ClubBeat = require(Shared:WaitForChild(M.ClubBeat)) :: ClubBeat
+local VenueNames = require(Shared:WaitForChild(M.VenueNames)) :: VenueNames
+local KeyedRandom = require(ShowFolder:WaitForChild(M.KeyedRandom)) :: KeyedRandom
+local ClubWarn = require(Shared:WaitForChild(M.ClubWarn)) :: ClubWarn
+local VenueCrowdRules =
+	require(ReplicatedStorage:WaitForChild(Names.Inst.DalbitSky):WaitForChild(M.VenueCrowdRules)) :: VenueCrowdRules
 local Transport = require(ReplicatedStorage:WaitForChild(M.DalbitSound):WaitForChild(M.Transport)) :: Transport
 local ClubDance = require("./ClubDance")
 local DanceTempo = require(Shared:WaitForChild(M.DanceTempo)) :: DanceTempo
@@ -87,14 +123,13 @@ local SeatGroups = require(DalbitNpcs:WaitForChild(M.SeatGroups)) :: SeatGroups
 local Clubbers = require(DalbitNpcs:WaitForChild(M.Clubbers)) :: Clubbers
 local LifeNames = require(DalbitNpcs:WaitForChild(M.LifeNames)) :: LifeNames
 
--- the staff speech's lookup (see the header)
-local speechFound: StaffSpeech? = nil
-local speechFailed = false
+-- the staff speech's lookup (a venue's S.speech)
+export type SpeechLookup = { found: StaffSpeech?, failed: boolean }
 
 -- the staff's speech, required on first use: nil while the module is absent, and for good once its require fails
-local function staffSpeech(): StaffSpeech?
-	if speechFound ~= nil or speechFailed then
-		return speechFound
+local function staffSpeech(lookup: SpeechLookup): StaffSpeech?
+	if lookup.found ~= nil or lookup.failed then
+		return lookup.found
 	end
 	local child = DalbitNpcs:FindFirstChild(LifeNames.Module.StaffSpeech)
 	if child == nil or not child:IsA(Names.Class.ModuleScript) then
@@ -102,12 +137,66 @@ local function staffSpeech(): StaffSpeech?
 	end
 	local ok, result = pcall(require, child)
 	if not ok then
-		speechFailed = true
+		lookup.failed = true
 		warn("ClubLifeDeps: the staff's speech failed to load, so the DJs say no lines: " .. tostring(result))
 		return nil
 	end
-	speechFound = result :: StaffSpeech
-	return speechFound
+	lookup.found = result :: StaffSpeech
+	return lookup.found
+end
+
+type BeatCues = typeof((ClubBeat.parseCues(nil)))
+
+-- one venue's values for its beat source: its name, its tracks' analyses and hand tempos, its bar, its semantic
+-- params, and where its cue maps are published (the Configuration under ReplicatedStorage and the attribute prefix)
+export type BeatVenue = {
+	name: string,
+	tracks: TrackData,
+	tempo: { [string]: number },
+	beatsPerBar: number,
+	energyStep: number,
+	maxLate: number,
+	config: string,
+	cueMapAttribute: string,
+}
+
+-- a venue's beat source: ClubBeat.new over its values, its cues read from its published maps when a track is first
+-- built (warned when the Configuration is not there yet, and for each unreadable entry)
+local function sourceFor(venue: BeatVenue)
+	local function cuesOf(key: string): BeatCues?
+		local config = ReplicatedStorage:FindFirstChild(venue.config)
+		if config == nil then
+			warn(
+				"ClubLifeDeps: "
+					.. venue.name
+					.. " has no published cue maps yet, so the shared beat has no peaks for "
+					.. key
+			)
+			return nil
+		end
+		local map = config:GetAttribute(venue.cueMapAttribute .. key)
+		local cues, bad = ClubBeat.parseCues(if type(map) == "string" then map else nil)
+		for _, entry in bad do
+			warn(
+				"ClubLifeDeps: "
+					.. venue.name
+					.. " "
+					.. key
+					.. " cue entry '"
+					.. entry
+					.. "' skipped by the shared beat"
+			)
+		end
+		return cues
+	end
+	return ClubBeat.new({
+		venue = venue.name,
+		tracks = venue.tracks,
+		tempo = venue.tempo,
+		beatsPerBar = venue.beatsPerBar,
+		params = { energyStep = venue.energyStep, maxLate = venue.maxLate, accent = nil },
+		cuesOf = cuesOf,
+	})
 end
 
 export type ClubCfg = typeof(Kit.ClubLife)
@@ -117,6 +206,9 @@ export type EarlyRng = EarlyDjs.Rng
 export type Request = GuestSet.Request
 -- a track's parsed cues, as ClubCues.parse returns them (its types are not reachable through the cast require)
 export type Cues = typeof((ClubCues.parse()))
+-- (types only: typeof never runs the calls)
+export type BeatSource = typeof(sourceFor(nil :: never))
+export type BeatTrack = typeof(assert((sourceFor(nil :: never):track(nil)), "a track"))
 export type Leg = B2B.Leg
 export type Point = B2B.Point
 -- DjPlan.Cfg's shape (its types are not reachable through the cast require): DjPlan.aside checks it at each call
@@ -146,6 +238,15 @@ return table.freeze({
 	GuestSet = GuestSet,
 	ClubNames = ClubNames,
 	ClubCues = ClubCues,
+	CueMaps = CueMaps,
+	TrackData = TrackData,
+	BeatMap = BeatMap,
+	ClubBeat = ClubBeat,
+	sourceFor = sourceFor,
+	VenueNames = VenueNames,
+	KeyedRandom = KeyedRandom,
+	ClubWarn = ClubWarn,
+	VenueCrowdRules = VenueCrowdRules,
 	Transport = Transport,
 	ClubDance = ClubDance,
 	DanceTempo = DanceTempo,

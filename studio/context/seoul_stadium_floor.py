@@ -11,7 +11,8 @@ What it owns
     span (the drainage channel's grate, site.drainage_channel.001; the brass edge line; the concourse's Stone,
     site.concourse_slab.001) and the facet's two side triangles in the concourse's Stone (narrower than a hair where
     they pass the channel and the edge line); a facet an opening or the runner touches is strip-filled per zone in its
-    own frame instead;
+    own frame instead; inside a joint's arc (seoul_stadium_joints) the concourse stops at the seam, the glazing's
+    outer face (the RING_FACETS-gon at dims.FIN_R0), and s4's lobby floor runs on from it;
   - the arrival runner on the arrival axis: BlackStone edged in Brass, from the slab's edge in to dims.CONCOURSE_R0,
     either side of the arrival well (Moonlight's G hall runner).
 - Inlays laid on the slab's top, Kit.Detail.INLAY_STEP or two proud (flush to the eye, never sunk into the slab or
@@ -27,21 +28,26 @@ What it owns
   well. No part above the inlays stands in the LANE_W lanes round a head. A riser's opening gets only a thin trim.
 - The models Floor01..FloorNN (parent 0, Atomic): one per SECTOR_DEG sector of the floor, by each part's centre.
 
-The step-off side (the openings carry polygons only): the arrival well's short edge farther from the stage (the
-portal's side); each concourse well's short edge at its counter-clockwise end (archive angle increasing), until s5
-sends the stairs' direction. Every well is a rectangle (a ValueError otherwise).
+The step-off side: each well's edge nearest its s5 step-off (the facade's OPEN_WELL_STEPS and OPEN_ARRIVAL_STEPS,
+through seoul_stadium.step_edge; a ValueError when the step-off stands on no edge, or when the openings carry wells
+without their step-offs). Every well is a rectangle (a ValueError otherwise).
 
 API
 - build(ctx, w, openings) -> dict: writes the floor's rows through w; returns {} (no extra tables).
 - floor(ctx, w, openings) -> FloorRecord: the same, returning what verify needs.
+- head_specs(openings) -> list[HeadSpec]: the wells it heads, in order (concourse wells, then the arrival well), each
+  with s5's step-off. step_side(ctx, spec) -> int: the index of the edge people step off from (the side without a
+  guard), the edge its step-off stands on.
+- INLAY_RISE: studs; a part whose top is at most this over the slab lies flush in it (the inlays), walked over.
 - verify(ctx, w, record) -> list[(bool, str)]: the floor's checks on the rows it wrote.
 - head_reach(ctx) -> float: studs from a well's edge to its head's outer extent on every side (nosing and guard): a
   well head occupies the well's rectangle grown by this (for the inner glazed wall's posts).
 - checks(ctx, tables) -> list[(bool, str)]: builds the floor again on a fresh writer with the facade's openings and
   verifies it (the section's tables are only used for the count the facade recorded).
 `openings` is the facade's peer_openings dict: plan-stud convex polygons, CCW, per key (risers, wells, arrival; the
-deck's are the stage's). Units: archive metres here, plan studs only through ctx.xy, ctx.z, ctx.studs and ctx.yaw;
-Kit's house details (INLAY_STEP, SHOE_H, SHOE_D, GLASS_T) are read in studs through seoul_stadium_checks.kit_detail.
+deck's are the stage's), and the wells' and arrival's step-offs, parallel to them. Units: archive metres here, plan
+studs only through ctx.xy, ctx.z, ctx.studs and ctx.yaw; Kit's house details (INLAY_STEP, SHOE_H, SHOE_D, GLASS_T)
+are read in studs through seoul_stadium_checks.kit_detail.
 """
 from __future__ import annotations
 
@@ -58,8 +64,9 @@ import seoul_rows as rows  # noqa: E402
 import seoul_stadium as facade  # noqa: E402
 import seoul_stadium_checks as sc  # noqa: E402
 import seoul_stadium_dims as dims  # noqa: E402
-import seoul_stadium_entrances as ent  # noqa: E402  (the inner glazed wall's line, read at build time)
 import seoul_stadium_geom as geom  # noqa: E402
+import seoul_stadium_innerwall as iw  # noqa: E402  (the inner glazed wall's line, read at build time)
+import seoul_stadium_joints as joints  # noqa: E402
 import seoul_stadium_parts as parts  # noqa: E402
 
 Point = geom.Point
@@ -80,7 +87,7 @@ SLOT_W = (dims.DRAIN_R1 - dims.DRAIN_R0) / 3   # the channel's slot: the grate's
 BRASS_W = dims.CONCOURSE_R0 - dims.DRAIN_R1   # every floor brass line as wide as the archive's channel-to-concourse edge
 BRASS_LINE_EVERY = 5      # bays: a line every 15 degrees,
 LINE_PHASE = BRASS_LINE_EVERY * dims.BAY_DEG / 2   # half way between the archive's columns (every 15 degrees, on
-                                                   # every exit's and gallery's axis): clear of columns and portals
+                                                   # every exit's and joint's axis): clear of columns and portals
 LINE_END_R = dims.GLAZING_R - dims.GLAZING_T / 2   # the glazing's inner face's vertex radius (the drum's chords)
 RUNNER_W = dims.ENTRY_PATH_W   # the arrival runner: the grand entrances' radial path width
 
@@ -104,6 +111,8 @@ SHOE_D = sc.kit_detail("SHOE_D")
 GLASS_T = sc.kit_detail("GLASS_T")
 BAND_LAYER = 2            # the bands lie two steps proud (and deep), over the joints' one
 LINE_LAYER = 1            # joints, brass lines, nosings and trims: one step proud and deep
+INLAY_RISE = max(BAND_LAYER, LINE_LAYER) * STEP + sc.COPLANAR_TOL   # studs: a part whose top is at most this over
+                                                                    # the slab lies flush in it, walked over
 
 # --- finishes (Kit.Palette, frozen) --------------------------------------------------------------------------------
 F_FIELD = rows.FINISH_PALETTE + "BlackStone"
@@ -138,8 +147,6 @@ MAX_PARTS = 1000          # an Atomic chunk's cap
 FLOOR_AIM = 2000          # the floor's share of answer 39 item 6's floor-and-platform 3,000 (printed; the facade
                           # gates the group's budget)
 
-# --- the step-off rules ----------------------------------------------------------------------------------------------
-STEP_OFF_OUTER, STEP_OFF_CCW = "outer", "ccw"
 RECT_SIDES = 4
 RIGHT_ANGLE_EPS = 1e-6    # |cos| between a rectangle's adjacent sides below this is a right angle
 AREA_TOL = 1e-6           # relative tolerance of the floor's total area
@@ -156,11 +163,17 @@ class FloorRecord(NamedTuple):
     last: int                    # its last
     models: dict[int, int]       # Models index -> parts written into it
     tiling: list[int]            # the slab's rows (SLAB_BOTTOM to SLAB_TOP)
-    openings: list[Polygon]      # the risers', wells' and arrival well's polygons, the ones cut here
+    openings: list[Polygon]      # the risers', wells' and arrival well's polygons and the joints' seam cuts
     signs: int                   # signs written
     wells: int                   # well heads built
     slab_sources: set[str]       # the source ids the slab's rows carry
     lanes: list[Polygon]         # the walking lanes round the well heads (no part above the inlays in them)
+
+
+class HeadSpec(NamedTuple):
+    """A well to head: its polygon and s5's step-off."""
+    poly: Polygon
+    step: facade.StepOff
 
 
 class Rect(NamedTuple):
@@ -205,21 +218,7 @@ def _overlap(a: Sequence[Point], b: Sequence[Point]) -> float:
 
 def _hull(points: Sequence[Point]) -> Polygon:
     """The convex hull, CCW (a part's plan footprint from its corners)."""
-    pts = sorted(set(points))
-    if len(pts) < geom.MIN_POLYGON_SIDES:
-        return list(pts)
-
-    def half(seq: list[Point]) -> Polygon:
-        out: Polygon = []
-        for p in seq:
-            while len(out) >= 2 and ((out[-1][0] - out[-2][0]) * (p[1] - out[-2][1])
-                                     - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0])) <= 0:
-                out.pop()
-            out.append(p)
-        return out
-
-    lower, upper = half(pts), half(pts[::-1])
-    return lower[:-1] + upper[:-1]
+    return sc.hull(points)
 
 
 def _rect(poly: Sequence[Point]) -> Rect:
@@ -428,15 +427,21 @@ def _outer_ring(out: _Out, holes: Sequence[Polygon], runner: Polygon) -> None:
     c = ctx.xy(0.0, 0.0)
     segs = geom.ring_trapezoids(c[0], c[1], ctx.studs(dims.DRAIN_R0), ctx.studs(dims.SLAB_R), dims.RING_FACETS,
                                 ctx.yaw(dims.RING_PHASE))
-    for seg in segs:
+    for k, seg in enumerate(segs):
         plan = [seg["inner_start"], seg["outer_start"], seg["outer_end"], seg["inner_end"]]
         hit = [h for h in list(holes) + [runner] if _overlap(plan, h) > geom.AREA_EPS]
-        if len(hit) == 0:
+        keep = joints.seam_keep(k)
+        if len(hit) == 0 and keep is None:
             _column(out, seg, zones)
             continue
         for i, (ra, rb, style) in enumerate(zones):
+            last = i == len(zones) - 1
+            zone_holes = list(holes) + ([runner] if last else [])
+            if last and keep is not None:
+                rb = dims.FIN_R0
+                for piece in keep:
+                    _fill(out, [ctx.xy(*p) for p in piece], zone_holes, seg["centre"], seg["yaw"], style)
             quad = [_add(seg["centre"], _turn(q, seg["yaw"])) for q in _zone_quad(ctx, seg, dims.DRAIN_R0, ra, rb)]
-            zone_holes = list(holes) + ([runner] if i == len(zones) - 1 else [])
             _fill(out, quad, zone_holes, seg["centre"], seg["yaw"], style)
 
 
@@ -506,10 +511,10 @@ def _joints(out: _Out, keepouts: Sequence[Polygon]) -> None:
 
 def _lines(out: _Out, keepouts: Sequence[Polygon]) -> None:
     """The concourse's brass lines across it, each on a facet's middle, a step clear of the inner glazed wall's kick
-    (seoul_stadium_entrances) and of the drum's glazing."""
+    (seoul_stadium_innerwall) and of the drum's glazing."""
     ctx = out.ctx
     half_bay = math.radians(dims.BAY_DEG / 2)
-    start = ctx.studs(ent.wall_radius() * math.cos(half_bay) + ent.WALL_D / 2) + STEP
+    start = ctx.studs(iw.wall_radius() * math.cos(half_bay) + iw.WALL_D / 2) + STEP
     end = ctx.studs(LINE_END_R * math.cos(half_bay)) - STEP   # the face's chord, at the facet's middle
     for j in range(dims.RING_FACETS // BRASS_LINE_EVERY):
         deg = dims.RING_PHASE + LINE_PHASE + j * BRASS_LINE_EVERY * dims.BAY_DEG
@@ -549,16 +554,12 @@ class Head(NamedTuple):
         return _add(_add(self.origin, self.a, s), self.c, t)
 
 
-def _open_edge(poly: Sequence[Point], centre: Point, rule: str) -> int:
-    """The step-off side's edge index (module docstring): one of the rectangle's two short edges."""
-    lengths = [math.dist(poly[i], poly[(i + 1) % RECT_SIDES]) for i in range(RECT_SIDES)]
-    short = sorted(range(RECT_SIDES), key=lambda i: lengths[i])[:2]
-    mids = {i: _centroid([poly[i], poly[(i + 1) % RECT_SIDES]]) for i in short}
-    if rule == STEP_OFF_OUTER:
-        return max(short, key=lambda i: math.dist(mids[i], centre))
-    wc = _centroid(poly)
-    radial = _sub(wc, centre)
-    return max(short, key=lambda i: radial[0] * (mids[i][1] - wc[1]) - radial[1] * (mids[i][0] - wc[0]))
+def step_side(ctx: Any, spec: HeadSpec) -> int:
+    """The index of the well's edge people step off from: the edge its s5 step-off stands on (module docstring "The
+    step-off side")."""
+    poly = spec.poly
+    edges = [(poly[i], poly[(i + 1) % len(poly)]) for i in range(len(poly))]
+    return facade.step_edge(ctx, edges, (spec.step.x, spec.step.y))
 
 
 def _head(poly: Sequence[Point], k: int) -> Head:
@@ -652,10 +653,11 @@ def head_reach(ctx: Any) -> float:
     return STEP + ctx.studs(BRASS_W) + SHOE_D
 
 
-def _well_head(out: _Out, poly: Sequence[Point], rule: str, n: int) -> tuple[Polygon, list[Polygon]]:
+def _well_head(out: _Out, spec: HeadSpec, n: int) -> tuple[Polygon, list[Polygon]]:
     """A well's nosing, guard and sign; returns the keep-out the inlays stop at and the lanes round it."""
+    poly = spec.poly
     r = _rect(poly)
-    h = _head(poly, _open_edge(poly, out.centre, rule))
+    h = _head(poly, step_side(out.ctx, spec))
     model = out.model_at(r.centre)
     _nosing(out, h, Style(F_BRASS, out.house(ROLE_NOSING, n, AT_WELL), rows.FLAG_DECOR), model)
     _guard(out, h, out.house(ROLE_GUARD, n, AT_WELL), model)
@@ -680,17 +682,40 @@ def _riser_trim(out: _Out, poly: Sequence[Point], n: int) -> Polygon:
 
 
 # --- the API ---------------------------------------------------------------------------------------------------------
-def floor(ctx: Any, w: Any, openings: dict[str, list[Polygon]]) -> FloorRecord:
+def _steps(openings: dict[str, Any], key: str, polys: Sequence[Polygon]) -> list[facade.StepOff]:
+    """The step-offs parallel to polys under `key`; a ValueError when the openings carry none, or not one per
+    polygon."""
+    steps = openings.get(key)
+    if steps is None:
+        raise ValueError("seoul_stadium_floor: openings[%r] is absent: %d wells without their step-offs" % (key,
+                                                                                                          len(polys)))
+    if len(steps) != len(polys):
+        raise ValueError("seoul_stadium_floor: openings[%r] has %d step-offs for %d wells" % (key, len(steps),
+                                                                                             len(polys)))
+    return list(steps)
+
+
+def head_specs(openings: dict[str, Any]) -> list[HeadSpec]:
+    """The wells to head, in order: the concourse wells, then the arrival well."""
+    wells = list(openings.get(facade.OPEN_WELLS, []))
+    arrival = list(openings.get(facade.OPEN_ARRIVAL, []))
+    return ([HeadSpec(p, s) for p, s in zip(wells, _steps(openings, facade.OPEN_WELL_STEPS, wells))]
+            + [HeadSpec(p, s) for p, s in zip(arrival, _steps(openings, facade.OPEN_ARRIVAL_STEPS, arrival))])
+
+
+def floor(ctx: Any, w: Any, openings: dict[str, Any]) -> FloorRecord:
     out = _Out(ctx, w)
     risers = list(openings.get(facade.OPEN_RISERS, []))
     wells = list(openings.get(facade.OPEN_WELLS, []))
     arrival = list(openings.get(facade.OPEN_ARRIVAL, []))
     holes = risers + wells + arrival
+    cuts = [joints.seam_cut(k) for k in range(dims.RING_FACETS)]
+    seams = [[ctx.xy(*p) for p in cut] for cut in cuts if len(cut) > 0]
     keep: list[Polygon] = []
     lanes: list[Polygon] = []
-    heads = [(p, STEP_OFF_CCW) for p in wells] + [(p, STEP_OFF_OUTER) for p in arrival]
-    for n, (poly, rule) in enumerate(heads, start=1):
-        head_keep, head_lanes = _well_head(out, poly, rule, n)
+    heads = head_specs(openings)
+    for n, spec in enumerate(heads, start=1):
+        head_keep, head_lanes = _well_head(out, spec, n)
         keep.append(head_keep)
         lanes += head_lanes
     keep += [_riser_trim(out, poly, n) for n, poly in enumerate(risers, start=1)]
@@ -701,11 +726,11 @@ def floor(ctx: Any, w: Any, openings: dict[str, list[Polygon]]) -> FloorRecord:
     _joints(out, keep)
     _lines(out, keep + [runner])
     _slot(out, keep)
-    return FloorRecord(out.first, w.count(), dict(out.counts), list(out.tiling), holes, out.signs, len(heads),
+    return FloorRecord(out.first, w.count(), dict(out.counts), list(out.tiling), holes + seams, out.signs, len(heads),
                        set(out.slab_sources), lanes)
 
 
-def build(ctx: Any, w: Any, openings: dict[str, list[Polygon]]) -> dict[str, Any]:
+def build(ctx: Any, w: Any, openings: dict[str, Any]) -> dict[str, Any]:
     floor(ctx, w, openings)
     return {}
 
@@ -764,7 +789,7 @@ def _check_solids(w: Any, rec: FloorRecord) -> list[Check]:
 
 def _check_lanes(ctx: Any, w: Any, rec: FloorRecord) -> list[Check]:
     """No part standing above the inlays inside a walking lane round a well head."""
-    inlay_top = ctx.z(dims.SLAB_TOP) + max(BAND_LAYER, LINE_LAYER) * STEP + sc.COPLANAR_TOL
+    inlay_top = ctx.z(dims.SLAB_TOP) + INLAY_RISE
     bad: list[str] = []
     for i in range(rec.first, rec.last + 1):
         if max(p[2] for p in w.corners(i)) <= inlay_top:

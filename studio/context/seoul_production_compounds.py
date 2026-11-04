@@ -4,7 +4,7 @@
 Reads the Production table's `Compounds` (docs/detail-notes/seoul/production.md, "Compounds") and writes each compound
 through s1's row writer (seoul_rows.RowWriter, docs/detail-notes/seoul/rows.md) as one Atomic model:
 - Ground: the founded pad and the plinth, each split into boxes round the riser well so the well stays open, the
-  well's hatch propped open beside a kick-plate lip round the opening, and brass lines on the plinth's top edges;
+  well's hatch propped open over its hatch side's edge, and brass lines on the plinth's top edges;
 - Fence: the five panels as posts (structural), rails and mesh bars at FENCE_BAR_PITCH;
 - Gate: the working swing gate in the fence gap, a leaf model of frame and bar rows emitted closed at its absolute
   yaw, and one Gates row (carrier the latch-side stile, sound GATE_SOUND, the open yaw relative to closed, outward);
@@ -16,8 +16,15 @@ through s1's row writer (seoul_rows.RowWriter, docs/detail-notes/seoul/rows.md) 
   rail, a mid rail and posts);
 - Ladder: two stiles and one rung part per archive rung (climbable: rungs collide; no TrussPart), carried up to the
   cap's top by house rungs at the archive's pitch, and house stile extensions standing LADDER_HANDHOLD above it;
-- Riser guard: a low guard (top rail, mid rail, posts) on the riser well's open sides, just outside the hatch lip; the
-  hatch's side stays open for s5's well ladder, and a side the fence closes needs none.
+- The riser well (answers 108, 111): its access side, the riser box's own -u wall (ACCESS_SIDE: toward the pad's
+  centre, where s5's well ladder stands), stays open with no hatch or guard; the hatch hinges on the opposite (+u,
+  route) side, propped as the barrier there: its plate stands from the plinth top's height with no gap under it, its
+  knuckles and handle on its well-side face, nothing proud of its outer face; a guard at the house's guard height
+  (posts, a top rail and touching upright bars, every member's outer face flush on one plane at the thickest member's
+  depth outside the well's edge, nothing across below the rail) closes each other side, except where the fence, a
+  cabinet or the plinth's edge closes it. No kick lip anywhere round the well: a walking humanoid climbs any face with
+  a hit-gap-hit pattern (open bars behind a proud rail or a lip), and touching bars on a flush face or a plate standing
+  with no gap under it give it none.
 The climbing line: the ladder stands on the inner face of its pylon face's horizontals, which stand proud of the rungs
 on the outside, so it is climbed from the pylon's inside (toward the cap's centre). The line is the ladder's width
 (each stile's outer face) by CLIMB_ROOM inward from its inner face, from the plinth to the cap's top, the topmost
@@ -39,7 +46,13 @@ API
     STRUCTURAL_COMPONENTS: the components written with FLAG_STRUCTURAL (for checks).
     CLIMB_ROOM, LADDER_HANDHOLD: the climbing line's depth inward from the ladder's inner face, and the stiles' reach
         above the top surface, in studs (for checks).
-    WELL_GUARD_ID: the riser guard's house id pattern, by compound index (for checks).
+    WELL_GUARD_ID, HATCH_ID: the riser guard's and hatch's house id patterns, by compound index (for checks).
+    ACCESS_SIDE, WELL_GUARD_H: the riser box's u side left open (-1: its -u wall), and the guard's top above the
+        plinth (Plan.BALUSTRADE_H), in studs (for checks).
+    well_guard_depth(rail_w) -> float: the riser guard's depth outside the well's edge, its outer plane, given the top
+        rail's section width rail_w (the landing guards' W), in studs (for checks).
+    BASE_PLATE, CAB_BASE: a column's base plate and a cabinet's base, house detail on the plinth (the riser fit,
+        seoul_production_risers.py, reads them to keep the well clear of both).
 
 Units: plan studs, z above the street; yaw in plan degrees (Kit.yaw). Every detail size below is studs.
 The suite: python3 studio/context/tests/seoul_production_compounds_test.py
@@ -71,13 +84,12 @@ GATE_LATCH = (0.3, 0.5, 0.6)  # the latch box: along, across, up
 
 # Ground
 PLINTH_BRASS = (0.12, 0.06)  # the brass line on the plinth's top edges: width, height above the top
-HATCH_GAP = 0.1             # each side between the hatch plate and its opening, and between the lip and the plate
+HATCH_GAP = 0.1             # round the hatch plate inside its opening (the plate is the opening less this each side)
 HATCH_T = 0.2               # the hatch plate's thickness
 HATCH_KNUCKLE = (0.3, 0.8)  # a hatch hinge knuckle: diameter, length
 HATCH_KNUCKLE_AT = (0.25, 0.75)  # the knuckles' places as shares along the hinge edge
-HATCH_HANDLE = (0.8, 0.1, 0.15)  # the lift handle on the propped plate: along, proud, tall
+HATCH_HANDLE = (0.8, 0.1, 0.15)  # the lift handle on the propped plate's well-side face: along, proud, tall
 HATCH_HANDLE_DROP = 0.4     # the handle's centre below the propped plate's top edge
-HATCH_STOP = (0.2, 1.5, 0.4)  # the stop the propped plate leans on: thickness, height, width
 
 # Cabinets
 CABINET_HAZE = "Haze"       # the Kind whose top stays clear (the haze nozzle is a fixture)
@@ -113,10 +125,15 @@ LADDER_HANDHOLD_SHARE = 0.65  # the stiles' reach above the top surface as a sha
 #                               ladder rule's 1.07 m on a 1.65 m figure, at hand height for the step off
 LADDER_HANDHOLD = AVATAR_H * LADDER_HANDHOLD_SHARE
 
-# Riser guard (the well's low guard, in the landing guards' vocabulary: GUARD_POST, GUARD_MID_AT, their rail section)
-WELL_GUARD_SHARE = 0.4      # its top rail's top above the plinth as a share of a standing avatar: about an R15's hip,
-#                             a kerb rail that stops a walker at the well without walling it in
-WELL_GUARD_H = AVATAR_H * WELL_GUARD_SHARE
+# The riser well (answer 108): its access side stays open, the propped hatch closes the opposite side, guards the rest.
+ACCESS_SIDE = -1            # the riser box's own u wall that is the way in: -u faces the pad's centre (riser_boxes' Yaw
+#                             is its route face's outward normal) and carries s5's well ladder
+# Riser guard (answer 111): the house guard (Plan.BALUSTRADE_H) in the landing guards' post and rail section, with the
+# fence's upright bars (FENCE_BAR_W) touching for infill, every member's outer face on one plane and no member across
+# below its top rail, so a walking humanoid finds no rung on it (players may still jump it)
+WELL_GUARD_H = context_plan.P["BALUSTRADE_H"]
+TOUCHING_BAR_PITCH = FENCE_BAR_W  # bars that touch leave no gap a walking humanoid climbs (_stations spaces them at
+#                                   most this far apart, so neighbours touch or overlap by a hair)
 
 # ---- rows ----------------------------------------------------------------------------------------------------------
 CHUNK_LIMIT = 1000          # the most parts in one model (rows.md: a model is a chunk)
@@ -142,7 +159,7 @@ MAT = dict(concrete="concrete", structural="structural", steel="steel_light", fe
 D = dict(piece="piece", brass="brass", knuckle="knuckle", handle="handle", post="post", foot="foot",
          rail="rail", bar="bar", stile="stile", latch="latch", base="base", seam="seam", vent="vent", roof="roof",
          plate="plate", bolt="bolt", collar="collar", clamp="clamp", shackle="shackle", grating="grating",
-         kick="kick", stop="stop")
+         kick="kick")
 
 # Components written structural: the pad, plinth, fence posts, pylon frame, landings, guard posts and the ladder.
 STRUCTURAL_COMPONENTS = frozenset((
@@ -394,60 +411,52 @@ def _ground(w, c, model):
         _well_guard(w, c, hole, model)
 
 
-def _hatch_side(hole):
-    """The hole's side the hatch stands beside, (along_u, sign): its longer side (along u when along_u) nearest the
-    plinth's centre, on the hole's sign side of its middle (+1 the u1 or v1 side, -1 the u0 or v0 side)."""
+def _riser_sides(c):
+    """The riser well's access side and hatch side in the plinth's frame, each (along_u, sign) as _hole_sides gives
+    them: the riser box's own ACCESS_SIDE u wall and the u wall opposite it."""
+    k = round(((c.riser.box.yaw - c.plinth.yaw) % 360) / QUARTER) % 4  # the riser's +u, quarter turns past the u
+    along_u, plus = k % 2 == 1, (1 if k < 2 else -1)
+    return (along_u, plus * ACCESS_SIDE), (along_u, -plus * ACCESS_SIDE)
+
+
+def _side_at(hole, side):
+    """A hole side's coordinate across it and its span along it: (at, lo, hi)."""
     u0, u1, v0, v1 = hole
-    cu, cv = (u0 + u1) / 2, (v0 + v1) / 2
-    along_u = u1 - u0 >= v1 - v0
-    sign = (-1 if cv > 0 else 1) if along_u else (-1 if cu > 0 else 1)  # toward the plinth's centre
-    return along_u, sign
+    along_u, sign = side
+    if along_u:
+        return (v1 if sign > 0 else v0), u0, u1
+    return (u1 if sign > 0 else u0), v0, v1
 
 
 def _hatch(w, c, hole, model):
-    """The riser well's hatch, propped open so the well stays open (players climb down s5's ladder): a kick-plate lip
-    round the opening, and the plate standing up on its knuckles beside the opening's longer side nearest the
-    plinth's centre, against a stop."""
+    """The riser well's hatch, propped open as the barrier on its hatch side (answers 108, 111): the plate standing up
+    along the hatch side's edge over the opening, its bottom at the plinth top's height with no gap under it, its back
+    (its outer face) on the edge or, where the fence closes that side, on the fence posts' reach; its knuckles on its
+    well-side face at its foot and its lift handle on that face, so nothing stands proud of its outer face or hangs
+    below its bottom."""
     hid, f = HATCH_ID % c.index, _frame(c.plinth)
     ptop = _top(c.plinth)
-    _lip(w, c.plinth, hole, hid, model)
+    _, hatch = _riser_sides(c)
+    along_u, sign = hatch
+    at, lo, hi = _side_at(hole, hatch)
     u0, u1, v0, v1 = hole
-    cu, cv = (u0 + u1) / 2, (v0 + v1) / 2
-    along_u, sign = _hatch_side(hole)
-    length, depth = (u1 - u0, v1 - v0) if along_u else (v1 - v0, u1 - u0)
-    hinge = _to_plan(f, cu, cv + sign * depth / 2) if along_u else _to_plan(f, cu + sign * depth / 2, cv)
+    depth = v1 - v0 if along_u else u1 - u0
+    mid = (lo + hi) / 2
+    hinge = _to_plan(f, mid, at) if along_u else _to_plan(f, at, mid)
     edge = (hinge[0], hinge[1], f[2] + (0.0 if along_u else QUARTER))
-    out = sign if along_u else -sign  # the edge frame's v toward the plinth's centre, away from the opening
-    plate_l, plate_h = length - 2 * HATCH_GAP, depth - 2 * HATCH_GAP
-    plate_v = out * (KICK[0] + HATCH_GAP + HATCH_T / 2)
-    knuckle_z = ptop + HATCH_KNUCKLE[0] / 2
-    w.local(hid, None, MAT["steel"], model, edge, 0, plate_v, knuckle_z + plate_h / 2, (plate_l, HATCH_T, plate_h))
+    out = sign if along_u else -sign  # the edge frame's v out of the opening, across the hatch side
+    plate_l, plate_h = hi - lo - 2 * HATCH_GAP, depth - 2 * HATCH_GAP
+    reach = _fence_reach(c, (along_u, sign, at, lo, hi), _guard_depth(c))
+    back = 0.0 if reach is None else min(0.0, sign * (reach - at))  # the fence's posts reaching inside the edge
+    plate_v = out * (back - HATCH_T / 2)  # over the opening's edge, its back on the edge or on the fence's reach
+    well_v = plate_v - out * HATCH_T / 2  # its well-side face
+    w.local(hid, None, MAT["steel"], model, edge, 0, plate_v, ptop + plate_h / 2, (plate_l, HATCH_T, plate_h))
     for share in HATCH_KNUCKLE_AT:
-        w.local(hid, D["knuckle"], MAT["steel"], model, edge, plate_l * (share - 0.5), plate_v, knuckle_z,
+        w.local(hid, D["knuckle"], MAT["steel"], model, edge, plate_l * (share - 0.5),
+                well_v - out * HATCH_KNUCKLE[0] / 2, ptop + HATCH_KNUCKLE[0] / 2,
                 (HATCH_KNUCKLE[1], HATCH_KNUCKLE[0], HATCH_KNUCKLE[0]), decor=True, shape=SHAPE_CYL)
-    w.local(hid, D["handle"], MAT["steel"], model, edge, 0, plate_v - out * (HATCH_T + HATCH_HANDLE[1]) / 2,
-            knuckle_z + plate_h - HATCH_HANDLE_DROP, HATCH_HANDLE, decor=True)
-    w.local(hid, D["stop"], MAT["steel"], model, edge, 0, plate_v + out * (HATCH_T + HATCH_STOP[0]) / 2,
-            ptop + HATCH_STOP[1] / 2, (HATCH_STOP[2], HATCH_STOP[0], HATCH_STOP[1]))
-
-
-def _lip(w, box, hole, source_id, model):
-    """A kick-plate lip just outside each of the hole's edges that lies inside box, its ends wrapping the corners."""
-    hu, hv = box.s[0] / 2, box.s[1] / 2
-    u0, u1, v0, v1 = hole
-    t, h = KICK
-    z = _top(box) + h / 2
-    sides = ((v0, -hv, -1, True), (v1, hv, 1, True), (u0, -hu, -1, False), (u1, hu, 1, False))
-    for at, edge, n, along_u in sides:
-        if abs(at - edge) <= EPS:
-            continue  # the hole meets the box's own edge here
-        lo, hi = (u0, u1) if along_u else (v0, v1)
-        size = (hi - lo + 2 * t, t, h)
-        mid, off = (lo + hi) / 2, at + n * t / 2
-        if along_u:
-            w.local(source_id, D["kick"], MAT["steel"], model, _frame(box), mid, off, z, size)
-        else:
-            w.local(source_id, D["kick"], MAT["steel"], model, _frame(box), off, mid, z, size, yaw_off=QUARTER)
+    w.local(hid, D["handle"], MAT["steel"], model, edge, 0, well_v - out * HATCH_HANDLE[1] / 2,
+            ptop + plate_h - HATCH_HANDLE_DROP, HATCH_HANDLE, decor=True)
 
 
 def _hole_sides(hole):
@@ -457,10 +466,10 @@ def _hole_sides(hole):
     return [(True, -1, v0, u0, u1), (True, 1, v1, u0, u1), (False, -1, u0, v0, v1), (False, 1, u1, v0, v1)]
 
 
-def _fence_reach(c, side):
+def _fence_reach(c, side, room):
     """Where the fence reaches toward the hole (in the plinth's frame, across the side: its posts' and foot plates'
-    inner faces, ALIGN_TOL clear) when a fence panel parallel to the side leaves no room for a guard between its inner
-    face and the hole's edge (a kick plate and a post); None if none does."""
+    inner faces, ALIGN_TOL clear) when a fence panel parallel to the side leaves less than room (the riser guard's
+    depth, _guard_depth) between its inner face and the hole's edge; None if none does."""
     along_u, sign, at, lo, hi = side
     f = _frame(c.plinth)
     for fb in c.fences:
@@ -473,64 +482,131 @@ def _fence_reach(c, side):
             continue  # beside the side, not across from it
         line = (a[k] + b[k]) / 2
         face = line - sign * fb.w / 2
-        if sign * (line - at) > 0 and sign * (face - at) < KICK[0] + GUARD_POST[0]:
+        if sign * (line - at) > 0 and sign * (face - at) < room:
             # the panel's centre line lies outside the edge, its inner face too close for a guard
             return line - sign * (max(fb.w, FENCE_POST_W, FENCE_FOOT[0]) / 2 + ALIGN_TOL)
     return None
 
 
 def _well_guard_runs(c, hole):
-    """The riser guard's runs, [(along_u, at, lo, hi)] in the plinth's frame: one per open side (not the hatch's, not at
-    the plinth's edge, not closed by the fence), standing just outside the lip, its ends wrapping the lip's corners or
-    stopping short of the fence (_fence_reach) or at the plinth's edge."""
+    """The riser guard's runs, [(along_u, sign, plane, lo, hi)] in the plinth's frame: one per side that is neither the
+    access side nor the hatch side (not at the plinth's edge, not closed by the fence), sign its outward normal's sign
+    and plane its members' outer faces, _guard_depth outside the hole's edge; its ends (post centres) wrapping the
+    corners or stopping short of the fence (_fence_reach) or at the plinth's edge."""
     hu, hv = c.plinth.s[0] / 2, c.plinth.s[1] / 2
-    hatch = _hatch_side(hole)
-    off = KICK[0] + GUARD_POST[0] / 2  # the post's centre outside the hole's edge, against the lip
+    access, hatch = _riser_sides(c)
+    depth = _guard_depth(c)
+    off = depth - GUARD_POST[0] / 2  # a post's centre outside the hole's edge, its outer face on the guard's plane
     stop = {}  # (along_u, sign) -> where a run along the other axis ends at that side
     open_sides = []
     for side in _hole_sides(hole):
         along_u, sign, at = side[:3]
         edge = hv if along_u else hu
-        reach = _fence_reach(c, side)
+        reach = _fence_reach(c, side, depth)
         if abs(abs(at) - edge) <= EPS:
             stop[(along_u, sign)] = sign * edge - sign * GUARD_POST[0] / 2
         elif reach is not None:
             stop[(along_u, sign)] = reach - sign * GUARD_POST[0] / 2
         else:
             stop[(along_u, sign)] = at + sign * off
-            if (along_u, sign) != hatch:
+            if (along_u, sign) not in (access, hatch):
                 open_sides.append(side)
-    return [(along_u, at + sign * off, stop[(not along_u, -1)], stop[(not along_u, 1)])
+    return [(along_u, sign, at + sign * depth, stop[(not along_u, -1)], stop[(not along_u, 1)])
             for along_u, sign, at, _, _ in open_sides]
 
 
-def _well_guard(w, c, hole, model):
-    """The riser well's low guard on _well_guard_runs: posts at most GUARD_POST apart (a corner's post shared), a top
-    rail along each run at WELL_GUARD_H and a mid rail between neighbouring posts, in the landing guards' section."""
+def _floor_items(c):
+    """What stands on the plinth beside the well, as local (u0, u1, v0, v1) boxes in the plinth's frame: each cabinet
+    with its base's reveal, each pylon column's base plate (its collars inside it), the cable tray's foot, and each
+    fence post's foot plate."""
+    f = _frame(c.plinth)
+
+    def local_box(points, grow=0.0):
+        loc = [_to_local(f, p) for p in points]
+        us, vs = [q[0] for q in loc], [q[1] for q in loc]
+        return min(us) - grow, max(us) + grow, min(vs) - grow, max(vs) + grow
+    out = [local_box(_box_corners(cab.box), CAB_BASE[1]) for cab in c.cabinets]
+    for col in c.pylon.columns:
+        half = col.w * BASE_PLATE[0] / 2
+        out.append(local_box([(col.a[0], col.a[1])], half))
+    out.append(local_box(_box_corners(c.pylon.tray)))
+    free = _free_ends(c.fences)
+    for fb in c.fences:
+        frame, posts = _posts(fb, free)
+        out += [local_box([_to_plan(frame, s, 0.0)], FENCE_FOOT[0] / 2) for s in posts]
+    return out
+
+
+def _item_spans(c, along_u, at, reach):
+    """The spans (lo, hi) along a line at `at` (across it) where an item of _floor_items stands within reach of the
+    line, each widened by reach and ALIGN_TOL: the item closes the side there."""
+    out = []
+    for u0, u1, v0, v1 in _floor_items(c):
+        lo_a, hi_a, lo_x, hi_x = (u0, u1, v0, v1) if along_u else (v0, v1, u0, u1)
+        if lo_x < at + reach and at - reach < hi_x:
+            out.append((lo_a - reach - ALIGN_TOL, hi_a + reach + ALIGN_TOL))
+    return out
+
+
+def _free_spans(lo, hi, blocked, shortest=GUARD_POST[0]):
+    """[lo, hi] less the blocked spans, as the pieces longer than shortest."""
+    pieces, start = [], lo
+    for a, b in sorted(blocked):
+        if a > start:
+            pieces.append((start, min(a, hi)))
+        start = max(start, b)
+    if start < hi:
+        pieces.append((start, hi))
+    return [(a, b) for a, b in pieces if b - a > shortest]
+
+
+def well_guard_depth(rail_w):
+    """The riser guard's depth outside the well's edge (its outer plane) given its top rail's section width rail_w: its
+    thickest member's, a post, the rail or a bar."""
+    return max(GUARD_POST[0], rail_w, FENCE_BAR_W)
+
+
+def _guard_rail(c):
+    """The landing guard whose section the riser guard's top rail takes."""
     if len(c.pylon.guards) == 0:
         raise ValueError("seoul_production_compounds: compound %d has no landing guard to take the riser guard's "
                          "rail section from" % c.index)
+    return c.pylon.guards[0]
+
+
+def _guard_depth(c):
+    return well_guard_depth(_guard_rail(c).w)
+
+
+def _well_guard(w, c, hole, model):
+    """The riser well's guard on _well_guard_runs, broken where a cabinet, a column's base plate or the cable tray's
+    foot closes the run (answers 108, 111): posts at most GUARD_POST apart, a top rail at WELL_GUARD_H in the landing
+    guards' section, and upright bars between the posts at TOUCHING_BAR_PITCH from the plinth to the rail, with no
+    member across below it and every member's outer face on the run's plane."""
     gid, f, ptop = WELL_GUARD_ID % c.index, _frame(c.plinth), _top(c.plinth)
-    g = c.pylon.guards[0]
+    g, depth = _guard_rail(c), _guard_depth(c)
     rail = ptop + WELL_GUARD_H - g.h / 2
+    foot = rail - g.h / 2  # the posts' and bars' tops: the rail's underside
     post_w = GUARD_POST[0]
-    mid_z = ptop + (rail - g.h / 2 - ptop) * GUARD_MID_AT
-    placed = []
-    for along_u, at, lo, hi in _well_guard_runs(c, hole):
-        def plan(s, z, along_u=along_u, at=at):
-            x, y = _to_plan(f, s, at) if along_u else _to_plan(f, at, s)
+    for along_u, sign, plane, lo0, hi0 in _well_guard_runs(c, hole):
+        origin = _to_plan(f, 0.0, plane) if along_u else _to_plan(f, plane, 0.0)
+        run = (origin[0], origin[1], f[2] + (0.0 if along_u else QUARTER))  # u along the run, v across it, 0 the plane
+        out = sign if along_u else -sign  # the run frame's v out of the well
+
+        def flush(d, out=out):
+            """The run-frame v of a member d deep whose outer face lies on the plane."""
+            return -out * d / 2
+
+        def plan(s, z, run=run):
+            x, y = _to_plan(run, s, flush(g.w))
             return x, y, z
-        posts = _stations(lo, hi, GUARD_POST[1])
-        for s in posts:
-            p = plan(s, 0.0)
-            if any(math.dist(p[:2], q) <= post_w / 2 for q in placed):
-                continue  # a corner's post is the neighbouring run's
-            placed.append(p[:2])
-            w.box(gid, D["post"], MAT["fence"], model, (p[0], p[1], (ptop + rail - g.h / 2) / 2),
-                  (post_w, post_w, rail - g.h / 2 - ptop), f[2])
-        w.member(gid, None, MAT["fence"], model, plan(lo, rail), plan(hi, rail), g.w, g.h)
-        for a, b in zip(posts, posts[1:]):
-            w.member(gid, D["rail"], MAT["fence"], model, plan(a, mid_z), plan(b, mid_z), g.w, g.h)
+        for lo, hi in _free_spans(lo0, hi0, _item_spans(c, along_u, plane - sign * depth / 2, depth / 2)):
+            posts = _stations(lo, hi, GUARD_POST[1])
+            for s in posts:
+                w.local(gid, D["post"], MAT["fence"], model, run, s, flush(post_w), (ptop + foot) / 2,
+                        (post_w, post_w, foot - ptop))
+            w.member(gid, None, MAT["fence"], model, plan(lo, rail), plan(hi, rail), g.w, g.h)
+            _bars(w, gid, run, posts, (ptop, foot), post_w, model, TOUCHING_BAR_PITCH, flush(FENCE_BAR_W))
 
 
 # ---- fence ---------------------------------------------------------------------------------------------------------
@@ -551,15 +627,20 @@ def _fence(w, c, model):
         _panel(w, f, base, free, placed, model)
 
 
-def _panel(w, f, base, free, placed, model):
-    """One panel: posts (a free end's post stands inside the panel, clear of the gap), three rails, mesh bars."""
+def _posts(f, free):
+    """A panel's frame (at its start, u along it) and its posts' stations along it: at most FENCE_POST_PITCH apart, a
+    free end's post standing inside the panel, clear of the gap."""
     length = math.dist(f.a[:2], f.b[:2])
     yaw = math.degrees(math.atan2(f.b[1] - f.a[1], f.b[0] - f.a[0]))
-    frame = (f.a[0], f.a[1], yaw)
-    top = f.a[2] + f.h / 2
     s0 = FENCE_POST_W / 2 if _is_free(f.a, free) else 0.0
     s1 = length - FENCE_POST_W / 2 if _is_free(f.b, free) else length
-    posts = _stations(s0, s1, FENCE_POST_PITCH)
+    return (f.a[0], f.a[1], yaw), _stations(s0, s1, FENCE_POST_PITCH)
+
+
+def _panel(w, f, base, free, placed, model):
+    """One panel: posts (_posts) with foot plates, three rails, mesh bars."""
+    frame, posts = _posts(f, free)
+    top = f.a[2] + f.h / 2
     for s in posts:
         x, y = _to_plan(frame, s, 0)
         if any(math.dist((x, y), q) <= FENCE_POST_W / 2 for q in placed):
@@ -576,12 +657,13 @@ def _panel(w, f, base, free, placed, model):
     _bars(w, f.id, frame, posts, (base + FENCE_RAIL_LIFT, top - FENCE_RAIL_H), FENCE_POST_W, model)
 
 
-def _bars(w, source_id, frame, posts, zs, post_w, model):
-    """Mesh bars from zs[0] to zs[1] along a frame's u between its posts, at FENCE_BAR_PITCH, clear of each post."""
+def _bars(w, source_id, frame, posts, zs, post_w, model, pitch=FENCE_BAR_PITCH, v=0.0):
+    """Mesh bars from zs[0] to zs[1] along a frame's u at its v between its posts, at most pitch apart, the first and
+    last against each post's face."""
     clear = (post_w + FENCE_BAR_W) / 2
     for a, b in zip(posts, posts[1:]):
-        for s in _stations(a + clear, b - clear, FENCE_BAR_PITCH):
-            w.local(source_id, D["bar"], MAT["fence"], model, frame, s, 0, (zs[0] + zs[1]) / 2,
+        for s in _stations(a + clear, b - clear, pitch):
+            w.local(source_id, D["bar"], MAT["fence"], model, frame, s, v, (zs[0] + zs[1]) / 2,
                     (FENCE_BAR_W, FENCE_BAR_W, zs[1] - zs[0]))
 
 

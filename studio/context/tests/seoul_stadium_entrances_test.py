@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Offline test of studio/context/seoul_stadium_entrances.py on the real plan core (seoul_plan.Ctx over the archive) and
-rows writer, with the brief's fake stair wells: three tangential rects at archive 60, 180 and 300 degrees (r 64.7 to
-69.0 m, 19.8 m long) and the arrival well on 270 degrees (r 56.0 to 74.0 m, 4.3 m wide).
+"""Offline test of studio/context/seoul_stadium_entrances.py and its checks (seoul_stadium_entrances_checks.py) on the
+real plan core (seoul_plan.Ctx over the archive) and rows writer, with the brief's fake stair wells: three tangential
+rects at archive 60, 180 and 300 degrees (r 64.7 to 69.0 m, 19.8 m long) and the arrival well on 270 degrees (r 56.0
+to 74.0 m, 4.3 m wide).
 
 It builds the entrances, runs the module's checks, then checks what those can't see from inside: the archive jambs
 stand on their archive boxes, the signs face the way they read (by seoul_rows.corners), each record's yaw and inward
-vector agree and point at the stadium's centre from the glazing line, the inner wall stops on each well's edges, and
-a part dropped into an exit's path or a missing records table fails. Prints the parts per model and ends `ALL PASS`
+vector agree and point at the stadium's centre from the glazing line, the inner wall opens round each concourse well's
+head with a ROUTE_MIN_STUDS lane each end (and no wider), and a part dropped into an exit's path or a missing records
+table fails. It then builds again on s5's stadium_heads (seoul_stadium_test.fake_heads) and checks the inner wall
+there: clear of the well heads, opened round the concourse wells with their lanes, no coplanar overlap or
+interpenetration. Prints the parts per model and ends `ALL PASS`
 (exit 0), or lists each FAIL (exit 1).
 
 Run from the repo root: python3 studio/context/tests/seoul_stadium_entrances_test.py
@@ -20,11 +24,18 @@ from typing import Any
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(1, HERE)
 
 import seoul_plan  # noqa: E402
+import seoul_stadium as facade  # noqa: E402
+import seoul_stadium_checks as sc  # noqa: E402
 import seoul_stadium_dims as dims  # noqa: E402
 import seoul_stadium_entrances as ent  # noqa: E402
+import seoul_stadium_entrances_checks as entc  # noqa: E402
+import seoul_stadium_floor as fl  # noqa: E402
 import seoul_stadium_geom as geom  # noqa: E402
+import seoul_stadium_innerwall as iw  # noqa: E402
+import seoul_stadium_test as facade_test  # noqa: E402  (fake_heads)
 
 # The brief's fake wells (archive metres and degrees).
 WELL_DEGS = (60.0, 180.0, 300.0)
@@ -109,20 +120,42 @@ def test_records(ctx: Any, records: list[dict[str, Any]]) -> None:
           "the arrival faces the boulevard (west of the centre, facing plan east into the stadium)")
 
 
-def test_well_cuts(ctx: Any, o: ent.Out, openings: dict[str, Any]) -> None:
-    """The inner wall stops on each concourse well's head (ent.well_heads): its cut there is the head's span along the
-    wall, plus at most the wall band's depth where the head's end crosses the band at a slant."""
-    wall = [n for n in o.notes if n.model.startswith(ent.MODEL_INNER_WALL[:-4])]
-    rw = ctx.studs(ent._wall_radius())
-    reach = ctx.studs(ent.CUT_REACH)
-    slant = ctx.studs(ent.WALL_D + 2 * ent.SILL_PROUD)
-    heads = ent.well_heads(ctx, {ent.OPEN_WELLS: openings[ent.OPEN_WELLS], ent.OPEN_ARRIVAL: []})
-    for deg, poly in zip(WELL_DEGS, heads):
-        spans = ent._in_band(ctx, deg, wall, rw - reach, rw + reach, 0.0, ctx.z(dims.EXIT_HEAD), ctx.studs(WELL_LEN))
-        gap = ent._gap(spans, -ctx.studs(WELL_LEN), ctx.studs(WELL_LEN))
-        t0, t1, _, _ = ent._extent(ctx, deg, poly)
-        check(t1 - t0 - EPS <= gap <= t1 - t0 + slant, "the inner wall's cut at the %g-degree well %.2f studs "
-              "(its head %.2f)" % (deg, gap, t1 - t0))
+def _archive_deg(ctx: Any, p: geom.Point) -> float:
+    return math.degrees(math.atan2(*ent.local(ctx, 0.0, p)))
+
+
+def test_well_cuts(ctx: Any, o: ent.Out, openings: dict[str, Any], label: str) -> None:
+    """The inner wall opens round each concourse well's head (the well grown by the floor's head reach, its guard
+    outline) with a lane each end: on each side the nearest wall part below the door head stands at least
+    ROUTE_MIN_STUDS off the head, and not over-wide: at most the cut's WELL_HEAD_GAP, a post and its joint (an end moved
+    off a bay vertex) and a member's depth past that."""
+    wall = [n for n in o.notes if n.model.startswith(iw.MODEL_INNER_WALL[:-4]) and n.z0 < ctx.z(ent.DOOR_HEAD_HOUSE)]
+    slack = ctx.studs(ent.WELL_HEAD_GAP + iw.END_POST_W + ent.MULLION_W / 2 + iw.JOINT_GAP + iw.WALL_D)
+    for poly in openings[ent.OPEN_WELLS]:
+        head = ent.grow(poly, fl.head_reach(ctx))
+        centre = _archive_deg(ctx, (sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly)))
+        sides: dict[float, float] = {-1.0: math.inf, 1.0: math.inf}
+        for n in wall:
+            rel = (_archive_deg(ctx, n.foot[0]) - centre + ent.HALF_TURN) % ent.FULL_TURN - ent.HALF_TURN
+            side = math.copysign(1.0, rel)
+            sides[side] = min(sides[side], sc.polygon_distance(n.foot, head))
+        ok = all(ent.ROUTE_MIN_STUDS - EPS <= d <= ent.ROUTE_MIN_STUDS + slack for d in sides.values())
+        check(ok, "%s: the inner wall opened round the %.0f-degree well's head, its nearest part %.2f studs off "
+              "clockwise and %.2f counter-clockwise (%g to %.2f)" % (label, centre % ent.FULL_TURN, sides[-1.0],
+                                                                    sides[1.0], ent.ROUTE_MIN_STUDS,
+                                                                    ent.ROUTE_MIN_STUDS + slack))
+
+
+def test_heads(ctx: Any) -> None:
+    """The inner wall on s5's stadium_heads (seoul_stadium_test.fake_heads): the concourse wells' openings, their
+    lanes, and no coplanar overlap or interpenetration among the entrances' parts."""
+    openings = dict(facade.heads_openings(facade_test.fake_heads(ctx)))
+    o, _, _ = ent._build(ctx, ctx.rows(), openings)
+    found = (entc._check_wells(ctx, o, openings) + entc._check_well_lanes(ctx, o, openings)
+             + entc._check_counts(ctx, o))
+    for ok, msg in found:
+        check(ok, "fake_heads: " + msg)
+    test_well_cuts(ctx, o, openings, "fake_heads")
 
 
 def test_negatives(ctx: Any, openings: dict[str, Any], tables: dict[str, Any]) -> None:
@@ -132,7 +165,7 @@ def test_negatives(ctx: Any, openings: dict[str, Any], tables: dict[str, Any]) -
     mid = (dims.INNER_FASCIA_R + dims.GLAZING_R) / 2
     o.box(s.theta, -ent.TOTEM_W / 2, ent.TOTEM_W / 2, mid, mid + ent.TOTEM_D, dims.SLAB_TOP, ent.TOTEM_H,
           ent.DARK_STONE, ent.SOLID)
-    failed = [m for ok, m in ent._check_paths(ctx, o, spec_list) if not ok]
+    failed = [m for ok, m in entc._check_paths(ctx, o, spec_list) if not ok]
     check(len(failed) == 1 and failed[0].startswith(s.key), "a part dropped in %s's path fails its walk check" % s.key)
     no_records = {k: v for k, v in tables.items() if k != ent.ENTRANCES_KEY}
     check(not all(ok for ok, _ in ent.checks(ctx, no_records, openings)), "a section without the records fails")
@@ -152,8 +185,9 @@ def main() -> int:
     test_jambs(ctx, o)
     test_signs(ctx, o)
     test_records(ctx, records)
-    test_well_cuts(ctx, o, openings)
+    test_well_cuts(ctx, o, openings, "the brief's wells")
     test_negatives(ctx, openings, tables)
+    test_heads(ctx)
     for key, n in sorted(ent.part_counts(o).items()):
         print("  %-12s %4d parts" % (key, n))
     print("  total        %4d parts, %d signs" % (len(o.notes), len(o.signs)))

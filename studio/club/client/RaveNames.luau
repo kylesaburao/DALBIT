@@ -1,7 +1,8 @@
 --!strict
 -- ECLIPSE's rave (README "ECLIPSE rave"): the names the rave's pure modules share, every level, section, accent, look,
 -- shape and attribute key the rave reads or compares, in one frozen table. ClubRave re-exports each under the same
--- name (ClubRave.NORMAL, ClubRave.LASER_LOOKS, ...). LIST_SEP is ClubNames.ListSep, re-exported.
+-- name (ClubRave.NORMAL, ClubRave.LASER_LOOKS, ...). LIST_SEP is ClubNames.ListSep, re-exported; LEASE and
+-- LEASES hold ClubNames.Cue's Off and Strobe.
 -- ModuleScript at ReplicatedStorage.DalbitClub.RaveNames. Mirror of studio/club/client/RaveNames.luau in the project
 -- folder.
 local ClubNames = require("./ClubNames")
@@ -186,5 +187,12 @@ RaveNames.DROP, RaveNames.BREAK, RaveNames.BUILD, RaveNames.MAIN = "drop", "brea
 RaveNames.CUE = table.freeze({ DROP = "drop", BREAK = "break", BUILD = "build", BURST = "burst" })
 -- how RaveRig writes, given what ClubRig answered (ClubRave.drive)
 RaveNames.DRIVE = table.freeze({ NONE = "none", WAIT = "wait", OWN = "own", OVER = "over" })
+-- the show families' switches, by their field names in Kit.ClubLife.Show (brief 41): while any is on, a staff cue in
+-- LEASES runs as a scoped override over the rave (RaveLevel.lease). A family adds its switch's name here
+RaveNames.SHOW_SWITCHES = table.freeze({ "Heads" })
+-- the rig cues (ClubRig's Cue values, ClubNames.Cue) that run as leases with a show switch on, Off and Strobe
+-- (RaveLevel's header says what each does); Hold and Scan have no writer, so they keep Normal
+RaveNames.LEASE = table.freeze({ OFF = ClubNames.Cue.Off, STROBE = ClubNames.Cue.Strobe })
+RaveNames.LEASES = table.freeze({ [RaveNames.LEASE.OFF] = true, [RaveNames.LEASE.STROBE] = true } :: Set)
 
 return table.freeze(RaveNames)

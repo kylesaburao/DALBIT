@@ -22,7 +22,13 @@
 --     since the last pulse, in (0, 1];
 --   smoothNoise(key: string, time: number, interval: number) -> number: seekable C2 value noise in [0, 1): knots every
 --     `interval` (in time's own unit) take KeyedRandom.unit of (key, the knot index as decimal text), blended by the
---     quintic smoothstep. A knot index of negative zero hashes as "0", as the reference's int does;
+--     quintic smoothstep. A knot index of negative zero hashes as "0", as the reference's int does. It is the
+--     reference's port (psc/patterns.py smooth_noise, kept for parity and its goldens): the index is the last hashed
+--     field, and FNV-1a mixes a last byte that differs by one with a single multiply, so neighbouring knots differ
+--     by about 0.0039 (16777619 / 2^32) and the field barely moves;
+--   mixedNoise(key: string, time: number, interval: number) -> number: the same C2 value noise with each knot hashed
+--     as KeyedRandom over (the knot index as decimal text, key): the index before the key, so the key's bytes mix it
+--     and neighbouring knots land apart. Scenes use this one;
 --   steady(level: number) -> number: the constant level (the catalogue's `steady`; its entry and exit fades are the
 --     transition's, not the envelope's);
 --   breathing(beat, period, phase, floor, peak) -> number: a low-frequency raised cosine, floor at `phase`, peak half
@@ -32,10 +38,12 @@
 --     on the odd ones, each a `pulse` of `width` beats between floor and peak. The combined pair flashes once per
 --     `every` beats, so `every` is the subdivision Comfort.subdivision returns.
 --   PairGroup: the frozen names of pairedPulse's two groups, A and B.
+--   PAIR_CYCLE: pairedPulse's cycle in subdivisions, 2: A on the even ones, B on the odd.
 -- Invalid parameters (a non-positive period, interval, every or tau; a width outside (0, every]; intensities outside
 -- 0 <= floor <= peak <= 1) raise an error naming the function, as the reference raises ValueError: they are
 -- configuration errors the adapter rejects when it builds a scene, so the per-frame path allocates no failure record.
--- orbit and figureEight allocate their result and one offset record; the envelopes allocate nothing. Requires
+-- orbit and figureEight allocate their result and one offset record; smoothNoise and mixedNoise allocate each knot
+-- index's decimal text; the other envelopes allocate nothing. Requires
 -- ShowTypes, KeyedRandom, Motion (smooth5) and Vec (add).
 -- Pure: no Roblox API, no Kit, no state. ModuleScript at ReplicatedStorage.DalbitClub.Show.Patterns. Mirror of
 -- studio/club/client/Show/Patterns.luau.
@@ -59,6 +67,7 @@ local INTENSITY_MIN = 0
 local INTENSITY_MAX = 1
 -- a pair's two groups share one schedule of twice the subdivision, group B offset by one subdivision
 local PAIR_CYCLE = 2
+Patterns.PAIR_CYCLE = PAIR_CYCLE
 
 local function fail(name: string, what: string): never
 	error("Patterns." .. name .. ": " .. what, 3)
@@ -113,6 +122,21 @@ function Patterns.smoothNoise(key: string, time: number, interval: number): numb
 	local keyed = KeyedRandom.extend(KeyedRandom.EMPTY, key)
 	local a = KeyedRandom.toUnit(KeyedRandom.extend(keyed, KeyedRandom.fromInt(index)))
 	local b = KeyedRandom.toUnit(KeyedRandom.extend(keyed, KeyedRandom.fromInt(index + 1)))
+	return a + (b - a) * Motion.smooth5(time / interval - index)
+end
+
+-- a mixedNoise knot's unit value: the index hashed before the key
+local function mixedKnot(key: string, index: number): number
+	local h = KeyedRandom.extend(KeyedRandom.EMPTY, KeyedRandom.fromInt(index))
+	return KeyedRandom.toUnit(KeyedRandom.extend(h, key))
+end
+
+function Patterns.mixedNoise(key: string, time: number, interval: number): number
+	if not (interval > 0) then
+		fail("mixedNoise", "interval must be positive")
+	end
+	local index = math.floor(time / interval)
+	local a, b = mixedKnot(key, index), mixedKnot(key, index + 1)
 	return a + (b - a) * Motion.smooth5(time / interval - index)
 end
 
