@@ -35,6 +35,12 @@ tables in ctx.tables. A section script exposes:
                                     footprint, the default when absent) or PART_GALLERY (a podium gallery: the site
                                     walks beside it), which matters only under a tower's name. Callable without
                                     section(), under plate_openings' rule (never ctx.district() or ctx.section())
+    luau_types(ctx) -> dict         optional, called after its section(): {key: Luau type text} for top-level keys of its
+                                    table that luau-lsp can't type from the literal alone (a list whose records hold
+                                    maps with different keys): its section module exports `type <key> = <text>` and
+                                    writes that table through a local annotated with it (typed_tables), so the literal
+                                    is checked against the type rather than unified element by element. A key must
+                                    name a non-paged entry of its table and be a plain Luau name, as must its local
 A section table may carry `Lowest` (LOWEST_KEY): its lowest built z, studs above the street; the core compares the
 lowest of them with context_plan's FALL_Z. Large tables are flat rows of numbers, a string column written as an index
 into a names list (SkyCeilingPlan's ROLES), so luau-lsp's type inference stays inside its complexity limit.
@@ -96,9 +102,10 @@ table per section), each non-empty section's module SeoulPlan<Section>.luau besi
 it would pass MODULE_CAP bytes), and studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau (the clients'
 part).
 seoul_plan_luau.py, the Luau writer beside this file, writes them from this run's tables (its docstring gives the
-modules, the paging and SeoulShowPlan's type); this module passes it the section keys in SECTIONS order and re-exports
-the writer's names other scripts read from here (normalise, lua_string, DIGITS, MODULE_CAP, MODULE_EXT, PLAN_MODULE,
-PLAN_OUT, SHOW_OUT, SHOW_ROOT_FIELDS, SHOW_PLAN_MODULE, SHOW_PLAN_TYPE, SHOW_PLAN_LOCAL).
+modules, the paging, the typed tables and SeoulShowPlan's type); this module passes it the section keys in SECTIONS
+order and each section's luau_types by key (ctx.luau_types, checked by section_types), and re-exports the writer's
+names other scripts read from here (normalise, lua_string, DIGITS, MODULE_CAP, MODULE_EXT, PLAN_MODULE, PLAN_OUT,
+SHOW_OUT, SHOW_ROOT_FIELDS, SHOW_PLAN_MODULE, SHOW_PLAN_TYPE, SHOW_PLAN_LOCAL).
 studio/context/tests/seoul_plan_check.py checks that the committed files are what this script writes now.
 """
 import collections
@@ -150,6 +157,7 @@ SECTIONS = (
 DISTRICT_PLAN = HERE / "district_plan.py"
 DISTRICT_FN = "district"               # seoul_site's district-facing function
 OPENINGS_FN = "plate_openings"         # a section's optional ground plate openings
+TYPES_FN = "luau_types"                # a section's optional typed tables (typed_tables)
 OPENINGS_KEY = "PlateOpenings"
 # The footprints protocol (the module docstring): a section's function, its entries' keys and parts, the tower names by
 # archive id (scene.json super_towers; s4's names), and where the towers' footprints come from.
@@ -233,6 +241,7 @@ class Ctx:
         self.M_PER_STUD = M_PER_STUD
         self.GROUND_Z = GROUND_Z
         self.tables = {}
+        self.luau_types = {}                  # section key -> its luau_types(ctx), for the writer
         self._district = None
         self._openings = None
         self._footprints = None
@@ -706,6 +715,8 @@ def run_sections(ctx, log):
         if not isinstance(tables, dict):
             raise TypeError(f"seoul_plan: {stem}.section returned {type(tables).__name__}, not a dict")
         ctx.tables[key] = tables
+        if TYPES_FN in mod:
+            ctx.luau_types[key] = section_types(stem, tables, mod[TYPES_FN](ctx))
         mods.append((key, stem, mod))
     for key, stem, mod in mods:
         tables = ctx.tables[key]
@@ -717,6 +728,23 @@ def run_sections(ctx, log):
                 raise TypeError(f"seoul_plan: {stem}.client returned {type(client).__name__}, not a dict")
             clients[key] = client
     return dict(ctx.tables), clients, results
+
+
+def section_types(stem, tables, types):
+    """A section's luau_types(ctx), checked: a dict of type text by a plain-name key its table holds, whose typed local
+    (the writer's typed_local) is neither a Luau keyword nor its section module's join."""
+    ident, reserved, local = LUAU["IDENT"], LUAU["RESERVED"], LUAU["typed_local"]
+    if not isinstance(types, dict):
+        raise TypeError(f"seoul_plan: {stem}.{TYPES_FN} returned {type(types).__name__}, not a dict")
+    for k, text in types.items():
+        if not (isinstance(k, str) and ident.fullmatch(k) and k not in reserved and k in tables):
+            raise ValueError(f"seoul_plan: {stem}.{TYPES_FN} types {k!r}, not a plain-name key of its table")
+        if local(k) in reserved or local(k) == LUAU["JOIN_FN"]:
+            raise ValueError(f"seoul_plan: {stem}.{TYPES_FN}'s {k} would be written through {local(k)!r}, "
+                             "a Luau keyword or its section module's join")
+        if not isinstance(text, str) or not text.strip():
+            raise TypeError(f"seoul_plan: {stem}.{TYPES_FN}'s {k} is not Luau type text")
+    return dict(types)
 
 
 # ---------------------------------------------------------------------------------------------------- the run
@@ -750,7 +778,8 @@ def generate(log=print):
         log(f"{'PASS' if passed else 'FAIL'} {key}: {msg}")
     log(f"client tables: {len(clients)} sections")
     keys = [k for k, _ in SECTIONS]
-    return ok, LUAU["outputs"](root_table(ctx, development_points(ctx)), tables, clients, keys, log)
+    return ok, LUAU["outputs"](root_table(ctx, development_points(ctx)), tables, clients, keys, log,
+                               types=ctx.luau_types)
 
 
 def main(argv):

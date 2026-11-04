@@ -145,8 +145,8 @@ local function list(t: { string }): string
 	return "[" .. table.concat(t, ", ") .. "]"
 end
 
-test("Kit: Blasts is off and every scene's events row is b3's room_specs fixture's", function()
-	eq(RoomBlasts.enabledOf(Kit.ClubLife.Show), false, "Families.Blasts")
+test("Kit: Blasts is on and every scene's events row is b3's room_specs fixture's", function()
+	eq(RoomBlasts.enabledOf(Kit.ClubLife.Show), true, "Families.Blasts")
 	eq(Kit.ClubLife.Show.Rooms.Baseline, nil, "BASELINE's row")
 	local count, specs = 0, 0
 	for id, spec in RoomSpecs do
@@ -242,6 +242,14 @@ test("on with no source wired: Today, warned once", function()
 	eq(at(r, 40), RoomBlasts.Mode.Today, "mode")
 	eq(#r.fired, 0, "fired")
 	eq(#r.warnings, 1, "warnings")
+end)
+
+test("on with a source wired from the start (ClubBlastsWire's session at start): no warning", function()
+	local r = rig("a", EVENTS)
+	eq(#r.warnings, 0, "warnings at new")
+	play(r, 0, 40)
+	eq(list(r.fired), "[a:co2, a:confetti, a:co2]", "fired")
+	eq(#r.warnings, 0, "warnings after the events")
 end)
 
 test("BASELINE and no scene are today's path, and their events never fire late", function()

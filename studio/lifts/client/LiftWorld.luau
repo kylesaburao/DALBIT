@@ -23,7 +23,8 @@
 --                                            riding) at floor
 --   doorFrac(s, t), shown(s, t)              how far car state s's doors are open at server time t; what its counter
 --                                            shows then (the floor label, and the floor whose names go with it: during
---                                            a ride the number runs from the start floor's to the destination's)
+--                                            a ride the number runs from the start floor's to the destination's, and
+--                                            below the street only the ride's stops show: LiftRead.counter)
 --   halls()                                  the Halls Configuration (the lit hall calls), or nil while none is published
 --   aboardName(), aboard(), riding()         the car the player's PlayerAttribute names, its state; that state while it
 --                                            rides and the character is alive with a root
@@ -181,6 +182,7 @@ end
 local FLOOR_NAMES: LiftRead.FloorNames = table.freeze({
 	Floors = CONFIG.Floors,
 	Towers = CONFIG.Towers,
+	Ground = CONFIG.GroundN,
 	Number = N.Prefix.Number,
 	Tower = N.Prefix.Tower,
 	Separator = N.Separator,
@@ -228,7 +230,7 @@ local function doorFrac(s: Instance, t: number): number
 end
 
 -- what car state s's counter shows at time t, by the floors' tables (LiftRead.counter: a ride's numbers within its
--- destination's group) and the floors' figures (figure)
+-- destination's group, a below-street ride's own stops for the numbers no stop has) and the floors' figures (figure)
 local function shownOf(
 	tables: LiftRead.FloorTables,
 	figure: (string) -> string,
@@ -289,6 +291,9 @@ function LiftWorld.new(folder: Instance, player: Player, own: Own): World
 		return display:GetAttribute(name)
 	end
 	local tables = LiftRead.floorTables(cfg, FLOOR_NAMES)
+	if tables.street == nil then
+		warn("LiftWorld: Config has no " .. CONFIG.GroundN .. "; a below-street ride's counter shows its bare numbers")
+	end
 	local function figure(key: string): string
 		return figureOf(cfg, key)
 	end
