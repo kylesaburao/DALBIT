@@ -196,6 +196,17 @@ def core_roadway(s):
     return street_rect(s, s["core"]) if "core" in s else street_at(s, 0)
 
 
+def core_export(s):
+    """A street run on east past the district (one with a core, the boulevard): its roadway within the district
+    (core) and the rest of it (extension), for DistrictPlan.STREETS; nothing for any other street."""
+    if "core" not in s:
+        return {}
+    if s["axis"] != "EW" or s["core"][0] != s["span"][0]:
+        raise ValueError(f"district_plan: street {s['id']}'s extension is not an east one")
+    core, full = core_roadway(s), street_at(s, 0)
+    return dict(core=rr(core), extension=rr((core[2], full[1], full[2], full[3])))
+
+
 # --- intersections ------------------------------------------------------------------
 CW, STOP_GAP = 10, 2          # crosswalk: gap past the box, width; stop line before it
 CW_GAP = FILLET // 2                     # the crosswalk starts where the curb fillet has nearly straightened
@@ -2168,7 +2179,7 @@ def boutique_export(bld):
             row["slot"] = f["slot"]
             row["items"] = DETAIL_SHOPS["kinds"]["boutique"]["items"].get(f["slot"], 0)
         rows.append(row)
-    return dict(building=bld.index(b) + 1, fittings=rows, table=dict(frame=rr(table), rect=rr(_plan_rect(I, table))),
+    return dict(building=b["id"], fittings=rows, table=dict(frame=rr(table), rect=rr(_plan_rect(I, table))),
                 sign=dict(frame=rr(sign), rect=rr(_plan_rect(I, sign)), text=DETAIL_BUILDINGS["shops"]["boutique"]))
 
 
@@ -2456,7 +2467,7 @@ DETAIL_POLISH["front"]["cafe_names"] = [n for n in DETAIL_BUILDINGS["names"] if 
 def polish_vista(bld, reach=60.0):
     """The vista faces (5g B, the survey's): a shophouse's or edge building's blank end wall (a face that is not its
     street front) that closes a walkway's long axis within `reach` (a block's depth), clear of every other building:
-    [building index (1-based, as DistrictPlan.BUILDINGS), face]. Shophouse.luau dresses their upper storeys."""
+    [building id (DistrictPlan.BUILDINGS' id field), face]. Shophouse.luau dresses their upper storeys."""
     out = set()
     for _, r, lv, _ in walkways():
         w, h = r[2] - r[0], r[3] - r[1]
@@ -2484,7 +2495,7 @@ def polish_vista(bld, reach=60.0):
                 strip = {"N": (q[0], q[3], q[2], q[3] + 1), "S": (q[0], q[1] - 1, q[2], q[1]),
                          "E": (q[2], q[1], q[2] + 1, q[3]), "W": (q[0] - 1, q[1], q[0], q[3])}[face]
                 if not any(j != i and overlaps(o["rect"], strip) for j, o in enumerate(bld)):
-                    out.add((i + 1, face))
+                    out.add((b["id"], face))
     return [list(v) for v in sorted(out)]
 
 
@@ -2686,7 +2697,9 @@ def st_clear(r, level, legs, room=WALK_ROOM):
 
 def st_sides():
     """Each sidewalk of the street furniture's model: (model, rect, curb side, width, corner cut at each end), the
-    block sides between their fillets and the edge strips (g_bands' sidewalks)."""
+    block sides between their fillets and the edge strips (g_bands' sidewalks). A site walk's side is cut only at a
+    built fillet (g_curbed_corner), so it runs to a node's box corner where no fillet stands (BVxEE's south kerb, the
+    service road's bends); a district block's at every node corner."""
     out = []
     for b in BLOCKS:
         r = b["rect"]
@@ -2699,7 +2712,8 @@ def st_sides():
                     cx, cy = (r[0] if k == 0 else r[2]), (r[1] if side == "S" else r[3])
                 else:
                     cx, cy = (r[0] if side == "W" else r[2]), (r[1] if k == 0 else r[3])
-                ends.append(FILLET if g_corner_kind(cx, cy) else 0)
+                cut = g_curbed_corner(r, cx, cy) if b.get("site") else g_corner_kind(cx, cy)
+                ends.append(FILLET if cut else 0)
             out.append(("Block_" + b["id"], r, side, sw, ends[0], ends[1]))
     for side, r in edge_strips().items():
         out.append(("Edge_" + side, r, dict(W="E", N="S", E="W", S="N")[side], EDGE_SIDEWALK, 0, 0))
@@ -2986,7 +3000,7 @@ def street_plan(g, bld):
     taken = lamp_rects + grates + [st_rect(b[0], b[1], (b[2], b[3]), *st_size(k)) for k, rows in
                                    (("bench", benches), ("bin", bins), ("rack", racks), ("planter", planters))
                                    for b in rows] + cw + hard
-    for idx, bd in enumerate(bld):
+    for bd in bld:
         if bd["tag"] in ("edge", "back", "market") or bd.get("shop") or bd["level"] != "street":
             continue
         r = bd["rect"]
@@ -3043,7 +3057,7 @@ def street_plan(g, bld):
             if all(spot(at, cafe_u, cafe_v) for at in gaps):
                 for at in gaps:
                     place("cafe", at, cafe_u, cafe_v)
-                cafes.append(idx + 1)
+                cafes.append(bd["id"])
                 continue
         roll = rng.random()
         side = rng.randint(0, 1)
@@ -3229,7 +3243,7 @@ def sidewalk_rects():
 # The east edge row's lots are laid from the boulevard's south curb, as before the boulevard ran on east of
 # Saebyeok-gil (the row's own draws then stay as they were), and the lots on the boulevard's line (its roadway and
 # sidewalks: BV_CORRIDOR) are cut back to its north sidewalk's back or dropped (answer 17's cut). The east edge strip's
-# lamps keep that start's phase.
+# lamps and its street sound (sidewalk_spreads) keep that start's phase.
 EDGE_E_ROW_Y0 = curb("BV", -1)
 BV_CORRIDOR = (curb("BV", -1) - sidewalk("BV", -1), curb("BV", +1) + sidewalk("BV", +1))
 
@@ -3246,6 +3260,15 @@ def edge_strips():
         S=(we[0] - sw, se[1] - sw, se[2], se[1]),
     )
     return out
+
+
+def sidewalk_spreads():
+    """The sidewalks whose street sound DistrictSound spreads over a longer extent than their own, keeping the points
+    on the sidewalk: the east edge strip over its length from EDGE_E_ROW_Y0. Rows: the sidewalk's DistrictPlan.SIDEWALKS
+    index (1-based), then the extent's x0, y0, x1, y1."""
+    es = edge_strips()
+    e = es["E"]
+    return [[len(sidewalk_rects()) + list(es).index("E") + 1] + rr((e[0], EDGE_E_ROW_Y0, e[2], e[3]))]
 
 
 def tower_rects():
@@ -3453,14 +3476,15 @@ def fill_strip(rng, strip, front, depth_cap, density, placed, ex, tag):
     return out
 
 
-def corridor_cut(lots):
-    """Edge lots clear of the boulevard's corridor (BV_CORRIDOR): a lot reaching into it from the north starts at its
-    north back; one inside it, or left shorter than a lot may be, goes."""
+def corridor_cut(placed, row):
+    """placed with row's edge lots cleared off the boulevard's corridor (BV_CORRIDOR): a lot reaching into it from the
+    north starts at its north back; one inside it, or left shorter than a lot may be, goes. Each lot keeps its id."""
     lo, hi = BV_CORRIDOR
+    cut = {id(bd) for bd in row}
     out = []
-    for bd in lots:
+    for bd in placed:
         r = bd["rect"]
-        if r[3] <= lo or r[1] >= hi:
+        if id(bd) not in cut or r[3] <= lo or r[1] >= hi:
             out.append(bd)
         elif r[3] - hi >= FILL_MIN_LEN:
             out.append(dict(bd, rect=(r[0], hi, r[2], r[3])))
@@ -3532,9 +3556,12 @@ def buildings():
                 N=((es["N"][0], es["N"][3], es["N"][2], es["N"][3] + EDGE_DEPTH), "S"),
                 E=((es["E"][2], EDGE_E_ROW_Y0, es["E"][2] + EDGE_DEPTH, es["E"][3]), "W"),
                 S=((es["S"][0], es["S"][1] - EDGE_DEPTH, es["S"][2], es["S"][1]), "N"))
+    row_e = []
     for k, (r, front) in ([] if TRIM_BACK else rows.items()):
         lots = fill_strip(lot_rng("edge", k), r, front, EDGE_DEPTH, "edge", placed, [grow(t, SETBACK) for t in tower_rects().values()], "edge")
-        placed += corridor_cut(lots) if k == "E" else lots
+        placed += lots
+        if k == "E":
+            row_e = lots
     # the sunken market's units
     for i, r in enumerate(MARKET_UNITS):
         placed.append(dict(rect=r, front="E" if r[0] < 150 else "W", storeys=1, tag="market",
@@ -3569,7 +3596,11 @@ def buildings():
             shop = (r[2] - d, y0, r[2], y0 + w) if f == "E" else (r[0], y0, r[0] + d, y0 + w)
             door = (shop[2] if f == "E" else shop[0], (shop[1] + shop[3]) / 2)
         bd["shop"] = dict(kind=kind, rect=tuple(round(v, 1) for v in shop), door=tuple(round(v, 1) for v in door))
-    return placed
+    # each building's id is its place in the whole list with the east row uncut (its seed and every reference to it:
+    # SHOPS, BOUTIQUE, the vista faces, the cafes), so a lot the corridor's cut drops or trims moves no other id
+    for n, bd in enumerate(placed):
+        bd["id"] = n + 1
+    return corridor_cut(placed, row_e)
 
 
 # --- street furniture ---------------------------------------------------------------
@@ -6191,7 +6222,7 @@ def g_export(bld):
         # furniture {x, y, face x, y}; street (StreetKit's pieces, street_plan): poles, benches, bins, planters, racks,
         # cafe_sets, boards, crates, carts, pots, deck_benches, deck_planters {x, y, face x, y}; lanterns and
         # bollards {x, y}; trees {x, y, seed}; medians and troughs' maple: maple_plan.py's records; joints by model
-        # {x0, y0, x1, y1}; cafes: DP.BUILDINGS indices of the cafe fronts
+        # {x0, y0, x1, y1}; cafes: the cafe fronts' DP.BUILDINGS ids
         D=DETAIL_GROUND, road_z=ROAD_Z, plate_t=G["plate_t"], unit_ceiling_z=g["market"]["ceiling_z"],
         plates=[rr(r) for r in g["plates"]], pit=rr(PIT),
         edges={k: [rr(r) for r in v] for k, v in g_edge_rows().items()},
@@ -6663,7 +6694,8 @@ def export_luau(path_out, bld, furn):
         STAIRS=[dict(id=s[0], rect=rr(s[1]), high=s[2], low_level=s[3], high_level=s[4],
                      escalator=s[0] in ESCALATORS) for s in STAIRS],
         STREETS=[dict(id=s["id"], name=s["name"], kr=s["kr"], axis=s["axis"], c=s["c"], span=list(s["span"]),
-                      lanes=s["lanes"], median=s["median"], sidewalks=list(s["sw"]), rect=rr(street_at(s, 0)))
+                      lanes=s["lanes"], median=s["median"], sidewalks=list(s["sw"]), rect=rr(street_at(s, 0)),
+                      **core_export(s))
                  for s in STREETS],
         LANE=LANE, FILLET=FILLET, MEDIANS=[rr(r) for r in medians()],
         NODES=nodes,
@@ -6671,6 +6703,7 @@ def export_luau(path_out, bld, furn):
         BLOCKS=[dict(id=b["id"], rect=rr(b["rect"]), sidewalks=b["sw"]) for b in BLOCKS],
         SIDEWALKS=[rr(r) for _, r in sidewalk_rects()] + [rr(r) for r in edge_strips().values()]
         + [rr(r) for r in site_walk_rects()],
+        SIDEWALK_SPREADS=sidewalk_spreads(),
         PLAZAS=dict(stone=rr(STONE_N), forecourt=rr(FORECOURT), south=rr(PLAZA_S), east=rr(PLAZA_E),
                     pool=rr(POOL), pocket_park=rr(POCKET_PARK),
                     lobby_hall=rr(LOBBY_HALL), lobby_doors=list(LOBBY_DOORS), lobby_h=LOBBY_H,
@@ -6682,11 +6715,12 @@ def export_luau(path_out, bld, furn):
         TRANSIT=dict(shelter=rr(SHELTER), bus_front_x=BUS_STOP_FRONT, dwell=BUS_DWELL),
         LOBBIES={n: rr(lobby_point(n)) for n in NEAR + ["Dalbit"]},
         LOBBY_CHEEKS={n: rr(lobby_cheek(n)) for n in NEAR if lobby_cheek(n)},
-        # rows, to keep the module small: x0, y0, x1, y1, front, storeys, sign, level, block
-        BUILDING_FIELDS=["x0", "y0", "x1", "y1", "front", "storeys", "sign", "level", "block"],
-        BUILDINGS=[rr(b["rect"]) + [b["front"], b["storeys"], b["sign"], b["level"], b["tag"]] for b in bld],
+        # rows, to keep the module small: x0, y0, x1, y1, front, storeys, sign, level, block, id (the building's seed
+        # and the key SHOPS, BOUTIQUE, DETAIL_POLISH.vista and GROUND.street.cafes name it by)
+        BUILDING_FIELDS=["x0", "y0", "x1", "y1", "front", "storeys", "sign", "level", "block", "id"],
+        BUILDINGS=[rr(b["rect"]) + [b["front"], b["storeys"], b["sign"], b["level"], b["tag"], b["id"]] for b in bld],
         SHOPS=[dict(kind=b["shop"]["kind"], rect=rr(b["shop"]["rect"]), door=rr(b["shop"]["door"]), front=b["front"],
-                    level=b["level"], building=i + 1) for i, b in enumerate(bld) if b.get("shop")],
+                    level=b["level"], building=b["id"]) for b in bld if b.get("shop")],
         STOREY=dict(ground=GROUND_STOREY, upper=FLOOR),
         DETAIL_BUILDINGS=DETAIL_BUILDINGS,
         DETAIL_SHOPS=DETAIL_SHOPS,

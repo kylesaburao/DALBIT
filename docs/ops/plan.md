@@ -133,12 +133,16 @@ The sources of truth for the ground district and the Sky Garden (README §23,
 fail; each `.luau` argument gets its export (generated, never hand-edited:
 re-export after any change, and the export must equal the file byte for
 byte). Both read `context_plan.py` and `studio/build/Plan.luau`, so re-run
-all three after a change to either.
+all three after a change to either. `district_plan.py` also reads the Seoul
+site's district values (`seoul_plan.py`'s `district_interface`, from
+`seoul_site.py`: README §33), so re-export it after a change there too. Its
+ground is 9 plate tiles, 18 plates once the pit, the moon pool and the
+stadium are cut out.
 
 ```bash
 cd studio/context
 python3 context_plan.py OUT.svg ContextPlan.luau            # the towers, FALL_Z (5o block)
-python3 district_plan.py OUT.svg DistrictPlan.luau          # checks 1-7, E (keepers), F (fall height); about 10 s
+python3 district_plan.py OUT.svg DistrictPlan.luau          # checks 1-7, E to I; about 20 s
 python3 district_plan.py --car-samples                      # samples for tests/carmodel.luau
 python3 skygarden_plan.py OUT.svg SkyGardenPlan.luau        # needs numpy (the walkability grid)
 ```
