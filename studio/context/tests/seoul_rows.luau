@@ -6,9 +6,10 @@
 -- Z, then yaw about Y); the wedge's class; Meta's attributes, tags and attributes on parts and models; the model
 -- pivot; the structural lock only on "s"; P:, F:, K: and toned finishes; lights, attachments, beams, the gate (through
 -- a stand-in Walls), the haze, both sign styles, the interior and the tablet place and seat; the parenting; the yields
--- (one per Root.chunk writes, counted across models, against a small chunk); and that bad rows (an index, a shape, a
--- finish, a tone, a Strings index, a boolean, a face, a beam's attachment or transparency, a gate with no Walls) error
--- naming SeoulRows and the row, building nothing.
+-- (one per Root.chunk writes, counted across models, against a small chunk); that Parts rows with a non-positive size
+-- still build, that size at SeoulRowsRead.PartSize.Least, with one warning naming SeoulRows, the count and the first
+-- row; and that bad rows (an index, a shape, a finish, a tone, a Strings index, a boolean, a face, a beam's attachment
+-- or transparency, a gate's width of 0, a gate with no Walls) error naming SeoulRows and the row, building nothing.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_rows.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau
 -- Prints PASS or FAIL per check, then "ALL PASS" or the failures; errors on a failure.
@@ -497,6 +498,32 @@ do
 	check(Mock.waits == want, `one yield per {CAP} writes across models: {Mock.waits} waits, want {want}`)
 end
 
+-- a non-positive part size: the row builds at the engine's least size, and the read warns once
+do
+	local t = base()
+	local rows = t[K.Parts] :: { { number } }
+	rows[1][C.Parts.sz] = 0
+	rows[3][C.Parts.sx] = -1
+	local target = Mock.new("Model")
+	Mock.clearWarnings()
+	local built = SeoulRows.build(target, t, SeoulPlan, kit)
+	local least = SeoulRowsRead.PartSize.Least
+	local flatDeck = target:FindFirstChild("Deck")
+	local flat = if flatDeck ~= nil then flatDeck:FindFirstChild("Slab") else nil
+	check(
+		built.parts == 11 and flat ~= nil and vnear(flat.Size, 4, least, 2),
+		"a Parts row with a size of 0 builds, that size the engine's least, its name kept"
+	)
+	local said = Mock.warnings[1]
+	check(
+		#Mock.warnings == 1
+			and string.find(said, "SeoulRows", 1, true) ~= nil
+			and string.find(said, "2 Parts rows", 1, true) ~= nil
+			and string.find(said, "row 1)", 1, true) ~= nil,
+		`non-positive sizes warn once, with the count and the first row: {tostring(said)}`
+	)
+end
+
 -- ---------------------------------------------------------------- bad rows
 -- a base set with one cell changed (key's first row, column col), or none
 local function fails(what: string, key: string?, col: number?, value: number?)
@@ -520,6 +547,7 @@ fails("a boolean of 2", K.Emitters, C.Emitters.enabled, 2)
 fails("a face that isn't an Enum.NormalId", K.Signs, C.Signs.face, s("front"))
 fails("a beam attachment on another part", K.Beams, C.Beams.att0, 2)
 fails("a beam transparency past 1", K.Beams, C.Beams.transparency, 2)
+fails("a gate width of 0", K.Gates, C.Gates.width, 0)
 local walls = kit.Walls
 kit.Walls = nil
 fails("a gate with no Walls", nil, nil, nil)
