@@ -4,7 +4,7 @@
 -- its ClubRig* parts in studio/club/client, with its rave hook) and RaveRig (studio/club/client/RaveRig.client.luau, with ClubRave, HaloShow and ClubCues) run frame by frame
 -- against today's ClubRig (the template: ClubRig at BASE without its hook lines), every property and attribute write
 -- logged. The mock's ReplicatedStorage holds the modules ClubRig requires: DalbitClub (ClubNames, ClubRig's parts and
--- the club's) and DalbitShared.BuildNames, as in the place. Run
+-- the club's) and DalbitShared.BuildNames and PlaceNames, as in the place. Run
 -- from the repo root:
 --     sh studio/club/tests/rave.sh
 -- (it passes the sources of Plan, Kit, the ClubRigs, RaveRig and the parts in, as the luau CLI has no file IO).
@@ -39,6 +39,7 @@ local RoomNames = require("../client/Show/RoomNames")
 local ShowNames = require("../client/Show/ShowNames")
 local RoomHaze = require("../client/RoomHaze")
 local BuildNames = require("../../build/BuildNames")
+local PlaceNames = require("../../build/PlaceNames")
 local VenueNames = require("../client/VenueNames")
 local VenueRigs = require("../client/VenueRigs")
 local RaveBuses = require("../client/RaveBuses")
@@ -2143,6 +2144,8 @@ local function world(opts)
 	-- the build's names (ClubRig reads the rig's parts and attributes by BuildNames.Rig)
 	local shared = new("Folder", "DalbitShared", rs)
 	data[new("ModuleScript", "BuildNames", shared)].module = BuildNames
+	-- the place's names (RaveRig finds a venue's Plan module in the shared folder PlaceNames.Shared names)
+	data[new("ModuleScript", "PlaceNames", shared)].module = PlaceNames
 	-- Kit and Plan (RaveRig reads Kit.ClubLife.Show.Heads and .Families; with opts.kit, that Kit in place of the repo's
 	-- with the room's families off)
 	data[new("ModuleScript", "Kit", shared)].module = opts.kit or KIT_TODAY

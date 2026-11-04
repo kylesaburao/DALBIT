@@ -29,6 +29,10 @@
 --     VipLo..VipHi: the part of the VIP ledge within Range * HEAD_VIP_REACH of its tilt axis), id vipZoneId(its id).
 --     A floor box has no height: its halfExtents.y is 0 and its floor is center.y.
 --   EclipseManifest.heights(kit) -> Heights   the pan pivot's and tilt axis's world Y (every head hangs alike)
+--   EclipseManifest.speedScale(cones) -> number
+--     BASELINE's speed share scale over the manifest build makes with cones (Kit.ClubLife.Rave.Cones, the
+--     ShowTypes.BaselineScan.speedScale): 1 / cones.MomentSpeed, as its caps are the moments' (MomentSpeed times
+--     ClubRig's own) and BASELINE runs at ClubRig's own
 --   EclipseManifest.vipZoneId(fixtureId)      a VIP head's ledge zone id
 -- Values: Plan HALO_OUTER, HALO_OUTER_HEADS, HALO_INNER, HALO_INNER_HEADS, DANCE, DANCE_STEP, PIT_DEPTH, Z_LOWER,
 -- VIP_LEDGE, VIP_RISE; Kit.Y0, Kit.Detail (HALO_Z, HALO_FLOODS, the hang stack, HEAD_TILT_MAX, HEAD_PAN_SPEED,
@@ -127,6 +131,10 @@ function EclipseManifest.heights(kit: KitInput): Heights
 	local zY = -(d.CLAMP_T + d.HANG_BOLT_L + d.HEAD_BASE_H + d.HEAD_BEARING_H)
 	local zAxis = zY - d.HEAD_YOKE_T - d.HEAD_ARM_H + d.HEAD_ARM_W / 2
 	return { panPivot = kit.Y0 + d.HALO_Z + zY, tiltAxis = kit.Y0 + d.HALO_Z + zAxis }
+end
+
+function EclipseManifest.speedScale(cones: { MomentSpeed: number }): number
+	return 1 / cones.MomentSpeed
 end
 
 function EclipseManifest.vipZoneId(fixtureId: string): string

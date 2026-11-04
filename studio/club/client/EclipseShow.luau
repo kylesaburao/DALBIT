@@ -21,8 +21,14 @@
 --     value when it is one of Show/ShowNames.SceneId's values (a forced scene, Kit.ClubLife.Show.ForceScene), else nil
 --   EclipseShow.setOf(kit, trackKey) -> SetKind
 --     the track's set for the scene rule's drops: ShowNames.SetKind.Hard for a key in Kit.Sound.Party.Eclipse, else Club
+--   EclipseShow.floorZone(manifest) -> Zone?
+--     the venue's floor, the zone its scenes and BASELINE's scan aim at: the manifest's root Surface zone (no parentId,
+--     topology ShowNames.Topology.Surface) with the largest plan footprint (halfExtents.x * halfExtents.z), the first
+--     in the manifest's zone order on a tie; nil when it has none. ECLIPSE's is its pit (EclipseShowNames.Zone.Pit:
+--     its VIP ledge boxes are smaller), the stadium's (SeoulManifest) its floor (its sectors are the floor's children,
+--     its pylons volumes)
 --   EclipseShow.specs(kit, pit) -> { [SceneId]: SceneSpec }?
---     every Kit.ClubLife.Show.Specs row as a SceneSpec over the pit zone: its ShowNames field names read as their
+--     every Kit.ClubLife.Show.Specs row as a SceneSpec over the pit zone (the venue's floor zone): its ShowNames field names read as their
 --     values (its Extras keys as ShowNames.Extra's), its knobs (SpreadShare, Groups, PulseEvery, PulseWidth) the row's
 --     own, rare the scene's Kit.ClubLife.Show.Fits Rare (false for a scene with no fit, which playable leaves out), and
 --     for a MirrorPairs grouping HAMMER's mirror plane (below); nil when a row, a field or an Extras key names nothing
@@ -31,8 +37,9 @@
 --     the scenes Kit.ClubLife.Show.Scenes names that the core can play, in Kit's order: BASELINE, and each other scene
 --     with a Kit fit and either a spec whose pattern Show/Scenes registers a family for, or (without a spec) ORBIT and
 --     HAMMER's own parameters; then a line per scene left out, saying why. nil for a name ShowNames lacks
---   EclipseShow.baselineScan(kit, manifest) -> ShowTypes.BaselineScan
---     BASELINE's scan as config writes it (below): RaveShow reads its VIP heads' alternates and weight from it
+--   EclipseShow.baselineScan(kit, manifest) -> ShowTypes.BaselineScan?
+--     BASELINE's scan as config writes it (below), over the manifest's floor zone (floorZone); nil when the manifest
+--     has none. RaveShow reads its VIP heads' alternates and weight from it
 --   EclipseShow.config(manifest, kit, tracks, trackKey, duration?, baseline, warn) -> Outcome<ShowConfig>
 --     one track's config: its analysis, tracks[trackKey] when present (its length the analysis's own duration, the
 --     duration argument unused), else the interim one, EclipseAnalysis.steady: a beat grid at the track's
@@ -41,16 +48,19 @@
 --     halo's alone (warn is unused, kept for callers), the seed
 --     KeyedRandom.hash of the track key, the scenes playable gives with their Fits and specs (EclipseShow.specs), the
 --     track's set (setOf), so the core's scene rule picks each phrase's scene; a track on the interim analysis plays
---     BASELINE alone (I08: its energy is not measured), BASELINE's scan over the pit from Kit.Detail
+--     BASELINE alone (I08: its energy is not measured), BASELINE's scan over the pit (the manifest's floor zone,
+--     floorZone) from Kit.Detail
 --     (HEAD_SCAN_PERIOD, HEAD_SCAN_RATIO, HEAD_SPREAD_MIN, HEAD_SPEED_MIN, MOTION_SMOOTH, HEAD_VIP_PERIOD) and
 --     Kit.ClubLife.Show (AlternateDuty, AlternateBlend, LimitSpread, Throw as its reach), its speed share scaled by
---     1 / Kit.ClubLife.Rave.Cones.MomentSpeed (BaselineScan.speedScale), each VIP-tagged head alternating with its
+--     ECLIPSE's EclipseManifest.speedScale (BaselineScan.speedScale; VenueTrack sets a venue's own), each VIP-tagged
+--     head alternating with its
 --     ledge zone (EclipseManifest.vipZoneId), ORBIT and HAMMER's own parameters over the pit from Kit.ClubLife.Show
 --     (HAMMER's mirror plane the pit's middle line along its length, its normal the shorter half extent's axis, the
 --     pairing's tolerances from metres to studs), CalmShare, HardMax, TransitionBeats (each cue boundary's transition
 --     window, ShowConfig.transitionBeats) and the planner's policy (Planner).
 --     A track whose analysis has no beat grid (a tempo or duration that isn't positive and finite) is refused with
---     the analysis's reason, as ShowCore refuses it; an unknown scene name or spec row is InvalidInput.
+--     the analysis's reason, as ShowCore refuses it; a manifest with no floor zone, an unknown scene name or spec row
+--     is InvalidInput.
 --   adapter:prepare(trackKey, duration?) -> Outcome<Show>
 --     compiles the track's Show and caches it with its intents table, as its first step would; the caller runs it
 --     ahead of the frames (the shadow does every TrackData track at start) so no compile lands in a frame. A TrackData
@@ -304,13 +314,17 @@ local function fail<T>(reason: Reason): Outcome<T>
 	return { ok = false, reason = reason }
 end
 
-local function zoneOf(manifest: ManifestT, id: string): Zone?
+function EclipseShow.floorZone(manifest: ManifestT): Zone?
+	local best: Zone? = nil
+	local bestArea = 0
 	for _, z in manifest.zones do
-		if z.id == id then
-			return z
+		local area = z.halfExtents.x * z.halfExtents.z
+		local root = z.parentId == nil and z.topology == ShowNames.Topology.Surface
+		if root and (best == nil or area > bestArea) then
+			best, bestArea = z, area
 		end
 	end
-	return nil
+	return best
 end
 
 -- HAMMER's mirror plane over the pit: through its center along its length (its normal the shorter half extent's
@@ -451,10 +465,14 @@ local function alternatesOf(manifest: ManifestT): { [string]: string }
 	return out
 end
 
-function EclipseShow.baselineScan(kit: KitInput, manifest: ManifestT): ShowTypes.BaselineScan
+function EclipseShow.baselineScan(kit: KitInput, manifest: ManifestT): ShowTypes.BaselineScan?
+	local floor = EclipseShow.floorZone(manifest)
+	if floor == nil then
+		return nil
+	end
 	local d, show = kit.Detail, kit.ClubLife.Show
 	return {
-		zoneId = Names.Zone.Pit,
+		zoneId = floor.id,
 		period = d.HEAD_SCAN_PERIOD,
 		ratio = d.HEAD_SCAN_RATIO,
 		spreadMin = d.HEAD_SPREAD_MIN,
@@ -465,8 +483,9 @@ function EclipseShow.baselineScan(kit: KitInput, manifest: ManifestT): ShowTypes
 		alternateDuty = show.AlternateDuty,
 		alternateBlend = show.AlternateBlend,
 		limitSpread = show.LimitSpread,
-		-- the manifest's caps are the moments' (MomentSpeed times ClubRig's own): BASELINE's share is of ClubRig's
-		speedScale = 1 / kit.ClubLife.Rave.Cones.MomentSpeed,
+		-- ECLIPSE's manifest's caps are the moments' (MomentSpeed times ClubRig's own): BASELINE's share is of ClubRig's
+		-- (a venue session sets its own venue's, VenueTrack.Deps.speedScale)
+		speedScale = EclipseManifest.speedScale(kit.ClubLife.Rave.Cones),
 		-- the farthest beam the heads draw (Show.Throw, their Range): a target beyond it slides in along the floor, as
 		-- ClubRig's HeadRange floor approach does
 		reach = show.Throw,
@@ -521,11 +540,12 @@ function EclipseShow.config(
 	if not BeatMap.fromAnalysis(analysis).ok then
 		return fail(if analysis.reason ~= nil then analysis.reason else ShowNames.Reason.InvalidInput)
 	end
-	local pit = zoneOf(manifest, Names.Zone.Pit)
+	local pit = EclipseShow.floorZone(manifest)
+	local scan = EclipseShow.baselineScan(kit, manifest)
 	local specs = if pit ~= nil then EclipseShow.specs(kit, pit) else nil
 	local fits = fitsOf(show)
 	local playable = if specs ~= nil then EclipseShow.playable(kit, specs) else nil
-	if pit == nil or specs == nil or fits == nil or playable == nil then
+	if pit == nil or scan == nil or specs == nil or fits == nil or playable == nil then
 		return fail(ShowNames.Reason.InvalidInput)
 	end
 	-- a track with no logged analysis plays BASELINE alone: its energy isn't measured (I08)
@@ -541,7 +561,7 @@ function EclipseShow.config(
 			fits = fits,
 			specs = specs,
 			set = EclipseShow.setOf(kit, trackKey),
-			baselineScan = EclipseShow.baselineScan(kit, manifest),
+			baselineScan = scan,
 			baselineSource = baseline,
 			orbit = {
 				zoneId = pit.id,
@@ -623,11 +643,15 @@ local function compile(deps: Deps, manifest: ManifestT, trackKey: string, durati
 	return entry
 end
 
--- the manifest's pit and the specs over it, the left-out scenes warned once; nil (warned) when Kit's specs name
--- nothing
+-- the manifest's floor zone and the specs over it, the left-out scenes warned once; false (warned) when the manifest
+-- has no floor zone or Kit's specs name nothing
 local function checkScenes(deps: Deps, manifest: ManifestT): boolean
-	local pit = zoneOf(manifest, Names.Zone.Pit)
-	local specs = if pit ~= nil then EclipseShow.specs(deps.kit, pit) else nil
+	local pit = EclipseShow.floorZone(manifest)
+	if pit == nil then
+		deps.warn(MODULE .. ": the heads' manifest has no floor zone (a root surface); today's rig keeps its heads")
+		return false
+	end
+	local specs = EclipseShow.specs(deps.kit, pit)
 	local playable, skipped = if specs ~= nil then EclipseShow.playable(deps.kit, specs) else nil, {}
 	if specs == nil or playable == nil then
 		deps.warn(
