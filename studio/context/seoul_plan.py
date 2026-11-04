@@ -110,6 +110,7 @@ studio/context/tests/seoul_plan_check.py checks that the committed files are wha
 """
 import collections
 import copy
+import functools
 import json
 import math
 import runpy
@@ -121,6 +122,7 @@ REPO = HERE.parent.parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 import seoul_memo as MEMO  # noqa: E402 (the per-process memo district_interface shares across runpy loads)
+import seoul_fork as FORK  # noqa: E402 (the sections' checks, each in a forked process)
 CP = runpy.run_path(str(HERE / "context_plan.py"), run_name="notmain")
 GROUND_Z = CP["GROUND_Z"]
 M_PER_STUD = CP["M_PER_STUD"]
@@ -707,9 +709,10 @@ def _district_values(profile):
 
 
 def run_sections(ctx, log):
-    """Runs every section's section() in order, then every section's checks() and client() in the same order, so each
-    check sees every section's tables in ctx.tables: (tables by key, client tables by key, check results as (key,
-    passed, msg))."""
+    """Runs every section's section() in order, then every section's checks() and client(), so each check sees every
+    section's tables in ctx.tables: (tables by key, client tables by key, check results as (key, passed, msg)). The
+    sections' checks and clients are independent of each other, so each section's run in a forked process
+    (seoul_fork.run_ordered), their output and results taken in SECTIONS order."""
     clients, results, mods = {}, [], []
     for key, stem in SECTIONS:
         mod = load_section(stem, log)
@@ -723,16 +726,22 @@ def run_sections(ctx, log):
         if TYPES_FN in mod:
             ctx.luau_types[key] = section_types(stem, tables, mod[TYPES_FN](ctx))
         mods.append((key, stem, mod))
-    for key, stem, mod in mods:
-        tables = ctx.tables[key]
-        for passed, msg in mod["checks"](ctx, tables):
-            results.append((key, bool(passed), msg))
-        if "client" in mod:
-            client = mod["client"](ctx, tables)
+    for (key, stem, mod), (checked, client) in zip(mods, FORK.run_ordered([
+            functools.partial(_check_section, ctx, key, mod) for key, _, mod in mods])):
+        results += [(key, passed, msg) for passed, msg in checked]
+        if client is not None:
             if not isinstance(client, dict):
                 raise TypeError(f"seoul_plan: {stem}.client returned {type(client).__name__}, not a dict")
             clients[key] = client
     return dict(ctx.tables), clients, results
+
+
+def _check_section(ctx, key, mod):
+    """A section's checks() then its client() (None without one), run_sections' job for it: ([(passed, msg)], client).
+    Each section's job runs in its own forked process (seoul_fork.run_ordered), reading every table."""
+    tables = ctx.tables[key]
+    checked = [(bool(passed), msg) for passed, msg in mod["checks"](ctx, tables)]
+    return checked, (mod["client"](ctx, tables) if "client" in mod else None)
 
 
 def section_types(stem, tables, types):

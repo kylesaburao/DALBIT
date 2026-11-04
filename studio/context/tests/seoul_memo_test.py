@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Offline test of studio/context/seoul_memo.py: on_ctx builds once while the ctx's tables stay the same and again
-once a table is added or replaced, on_object once per owner and deps, process once per key across callers, each
+once a table is added or replaced, on_object once per owner, deps and key, process once per key across callers, each
 handing out a copy a caller may edit, and a ctx that takes no attributes building every time.
 Run from the repo root: python3 studio/context/tests/seoul_memo_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
@@ -65,6 +65,14 @@ def test_on_object() -> None:
           "on_object: built once per owner and deps")
     check(seoul_memo.on_object(owner, NAME, build, (Ctx(),)) == {NAME: [2]}, "on_object: rebuilt for other deps")
     check(seoul_memo.on_object(Ctx(), NAME, build, deps) == {NAME: [3]}, "on_object: one memo per owner")
+    keyed, build = Ctx(), Counter()
+    seoul_memo.on_object(keyed, NAME, build, key=[(1.0, 2.0)])
+    seoul_memo.on_object(keyed, NAME, build, key=[(1.0, 2.0)])
+    check(build.calls == 1, "on_object: an equal key (a fresh list) is the same memo")
+    seoul_memo.on_object(keyed, NAME, build, key=[(1.0, -0.0)])
+    seoul_memo.on_object(keyed, NAME, build, key=[(1.0, 0.0)])
+    seoul_memo.on_object(keyed, NAME, build, key=[(1, 0.0)])
+    check(build.calls == 4, "on_object: a key differing in a signed zero or a number's type builds again")
 
 
 def test_process() -> None:

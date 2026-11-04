@@ -4,8 +4,8 @@ checks) reads it; its docstring is the lattice's design (what it builds, the mem
 The suite: python3 studio/context/tests/seoul_roof_ribs_test.py
 
 API
-    lattice(shell, dims, spines) -> Lattice: the parts in build order after the resolve pass, the joints the checks
-        read, the nodes (plate, crossing point, depth), the counts and the members' stand-in boxes; spines each seat's
+    lattice(shell, dims, spines) -> Lattice (built once per shell, dims and spines, seoul_memo.on_object): the parts in
+        build order after the resolve pass, the joints the checks read, the nodes (plate, crossing point, depth), the counts and the members' stand-in boxes; spines each seat's
         (w, h). sizes(dims) -> Sizes; part_row(part) -> the Parts row a part is written as; angles(ex, ey) -> (yaw,
         pitch, roll) for a part's local +X and +Y; Members(shell, dims, spines) the boundary members' faces and boxes.
     The names (MODEL_LATTICE, GROUP, RIB_ID, NODE_ID, C_*, N_*) and sizes the build and checks share.
@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 from typing import Any, NamedTuple, Optional, Sequence
 
+import seoul_memo
 import seoul_roof_geom as geom
 import seoul_rows as rows
 import seoul_stadium_checks as sc
@@ -66,6 +67,7 @@ CORNER_SIGNS = ((-1, -1), (1, -1), (1, 1), (-1, 1))   # a square's corners, CCW
 NODE_TENONS = 2           # tenon ends per node: the two ribs'
 PARALLEL = 1e-9           # a corner line this close to parallel with a face never meets it
 FAMILIES = 2
+LATTICE_MEMO = "roof_lattice"   # seoul_memo.on_object's name for lattice's parts on its shell
 
 JOINT_TOL = sc.kit_detail("JOINT_TOL")
 COPLANAR_SET = sc.kit_detail("COPLANAR_SET")
@@ -958,7 +960,13 @@ def _foot(p: Part) -> list[geom.Point2]:
 
 
 def lattice(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]]) -> Lattice:
-    """The lattice's parts in build order, after the resolve pass (module docstring)."""
+    """The lattice's parts in build order, after the resolve pass (module docstring): built once per shell, dims and
+    spines (seoul_memo.on_object, LATTICE_MEMO), so the build and the checks read one."""
+    return seoul_memo.on_object(shell, LATTICE_MEMO, lambda: _lattice(shell, dims, spines), (dims,),
+                                [tuple(s) for s in spines])
+
+
+def _lattice(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]]) -> Lattice:
     b = Builder(shell, dims, spines)
     for k, (firsts, seconds) in enumerate(geom.ribs(shell, dims.EDGE_SAMPLES)):
         b.lobe(k, firsts, seconds)
