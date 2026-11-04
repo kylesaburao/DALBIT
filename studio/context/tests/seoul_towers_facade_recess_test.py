@@ -2,11 +2,12 @@
 """The towers' facade recesses (studio/context/seoul_towers_facade_recess.py, answers 117, 118 and 137) on the plan
 core's real ctx with every tower's design loft (as seoul_towers_loft_test switches it on) and s3's portal columns and
 collecting beam as RIG below: NEEDLE's glass steps behind columns 001 and 002, SKY GATE's behind 003, 004 and beam 002,
-GUST's not at all; the module's check passes (no fill part and no rule facet within CLEAR of the steel); the windows
+GUST's not at all; the module's check passes (no fill part and no rule facet within CLEAR of the steel, no fill part
+reaching the rule's facade on a facet no window holds) and the rows hold seoul_towers.check_rows; the windows
 take the rule's parts the fill replaces; the Exposed marks pick the members when present; no envelopes, or the
-archive lofts, give no recess and an unchanged Facade table; the intended penetrations (_hosted) skip only a
-column-holed lobby plate against a column and a raft against a footing or a column below the raft's top; a clear
-band across a window is kept by the fill as the rule keeps it. Run from the repo root:
+archive lofts, give no recess and an unchanged Facade table; a column-holed lobby plate is held off every exposed
+member but a column (_guards_for); a clear band across a window is kept by the fill as the rule keeps it. Run from the
+repo root:
     python3 studio/context/tests/seoul_towers_facade_recess_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -17,7 +18,6 @@ from pathlib import Path
 CONTEXT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(CONTEXT))
 PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
-import seoul_production_rig as PR  # noqa: E402
 import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_facade_recess as RC  # noqa: E402
@@ -25,6 +25,7 @@ import seoul_towers_facade_recess_checks as RCC  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
 import seoul_towers_layout as LY  # noqa: E402
 from seoul_towers_layout import COLUMN_HOLED, ROLE  # noqa: E402
+from seoul_towers_lobby_design_checks import COLUMN_ROLES  # noqa: E402
 
 # s3's rig_envelopes at seoul-s3-main ead077e5 (seoul_production_rig.envelopes): the six portal columns and collecting
 # beam 002 as (Id, Role, C, S, Yaw); beams 001 and 003 are dropped from the rig (answer 137)
@@ -58,7 +59,7 @@ def section(ctx, envs, source=TL.DESIGN, bands=None):
     {towerKey: [{z0, z1}]} the clear bands the modules before it gave."""
     rows = SR.RowWriter()
     towers = ST.tower_records(ctx, rows, sources={k: source for k in TL.SOURCE})
-    got = RC.add(ctx, rows, towers, envs, bands)
+    got = RC.add(ctx, rows, towers, envs, bands=bands)
     windows = got.get(RC.KEY_WINDOWS, {})
     tables = rows.tables()
     held = {} if bands is None else bands
@@ -66,6 +67,25 @@ def section(ctx, envs, source=TL.DESIGN, bands=None):
                             towers=[ST.facade_table(t, held.get(t["key"], []), windows.get(t["key"], []))
                                     for t in towers])
     return towers, windows, tables
+
+
+def held_case(envs, report):
+    """_guards_for: a column-holed lobby plate is held off every exposed member but a column (it stands round one in
+    its COLUMN_GAP hole), any other part off every member."""
+    rows = SR.RowWriter()
+    model = rows.model("probe")
+    holed, other = sorted(COLUMN_HOLED)[0], ROLE["glazing"]
+    parts = {c: rows.box(0.0, 0.0, 0.0, 1.0, 1.0, 1.0, finish=ST.FIN_FIN, meta=rows.meta("probe", ST.GROUP, c, "probe"),
+                         model=model) for c in (holed, other)}
+    view = LY.View(rows.tables())
+    comp = SR.FIELDS[SR.KEY_META].index("component")
+    column = next(e for e in envs if e[RC.ENV_ROLE] in COLUMN_ROLES)
+    beam = next(e for e in envs if e[RC.ENV_ROLE] not in COLUMN_ROLES)
+    guards = [(e, None, RCC._guard(e)) for e in (column, beam)]
+    got = {c: [e[RC.ENV_ID] for e, _ in RCC._guards_for(view, i, comp, guards, [])] for c, i in parts.items()}
+    report(got == {holed: [beam[RC.ENV_ID]], other: [column[RC.ENV_ID], beam[RC.ENV_ID]]},
+           f"held: a column-holed plate ({holed}) is held off every member but a column, any other part off every "
+           f"member: {got}")
 
 
 def band_case(ctx, envs, windows, report):
@@ -104,8 +124,10 @@ def main():
         got = sorted(e[RC.ENV_ID] for e, _ in RC.exposed(by_key[key], envs))
         report(got == sorted(want), f"{key}: the glass steps behind {got}")
         report((key in windows) == bool(want), f"{key}: windows {windows.get(key)}")
-    for passed, msg in RCC.check_recess(towers, tables, envs):
+    for passed, msg in RCC.check_recess(towers, tables, envs) + RCC.check_fills(towers, tables):
         report(passed, "check: " + msg)
+    for passed, msg in ST.check_rows(tables):
+        report(passed, "rows: " + msg)
     for key in (NEEDLE, SKY_GATE):
         t, mine = by_key[key], windows[key]
         plain, _ = ST.facade_count(t, [])
@@ -130,17 +152,7 @@ def main():
         report(got == {} and tab["Facade"]["towers"] == plain, f"{label}: no recess, the Facade table unchanged")
     report(isinstance(RC.rig_envelopes(ctx), list), "rig_envelopes on this line reads s3's, or none with a NOTE")
     band_case(ctx, envs, windows, report)
-    column, raft_top = envs[0], ST.FLOOR
-    holed = sorted(COLUMN_HOLED)[0]
-    cut = RCC._hosted(ST.FOUNDATION_COMPONENT, column, None, raft_top)
-    footing = dict(column, **{RC.ENV_ROLE: PR.ENVELOPE_FOOTING})
-    report(RCC._hosted(holed, column, None, raft_top) is None
-           and RCC._hosted(ST.FOUNDATION_COMPONENT, footing, None, raft_top) is None
-           and cut is not None and min(p[2] for p in cut[0]) == raft_top
-           and RCC._hosted(ROLE["glazing"], column, None, raft_top) == RCC._guard(column)
-           and RCC._hosted(holed, footing, None, raft_top) == RCC._guard(footing),
-           f"hosted: a column-holed lobby plate ({holed}) skips a column, a raft skips a footing and meets a column "
-           f"above raft_top only; any other part, or a plate against a footing, keeps the whole guard")
+    held_case(envs, report)
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1

@@ -50,9 +50,12 @@ seoul_towers_sky, seoul_towers_lines, seoul_towers_facade_recess, seoul_towers_r
         row}}; the same tower and floor from two modules raises), LIST_TABLES (ArchDomains) concatenated in MODULES
         order, SHOW_TABLES (Show = {Venue, Runs}) by merge_show (one venue, else it raises; the runs concatenated); any
         other key from two modules raises
-    merge_module(extra, bands, stem, got, windows=None): one module's add() output into the section's tables, clear
-        bands and facade windows (section() calls it per module with the towers' windows; tests that build a few
-        modules on their own writer merge through it too; a module's FacadeWindows with windows None raises)
+    merge_module(extra, bands, stem, got, windows=None, owners=None): one module's add() output into the section's
+        tables, clear bands and facade windows (section() calls it per module with the towers' windows; tests that
+        build a few modules on their own writer merge through it too; a module's FacadeWindows with windows None
+        raises; two windows on one tower sharing a facet over overlapping heights raise, naming both modules: owners
+        {(towerKey, index): stem} carried across the calls, as section() does)
+    windows_overlap(a, b) -> bool: two facade windows share a facet over overlapping heights
     checks(ctx, tables) -> [(passed, message)], each module's `checks(ctx, tables)` after the section's own, then
         seoul_towers_venue_checks.checks (s3's venue run checks and the towers against the rig's envelopes)
     add_foundation(ctx, rows, record, fid, ids=None, slots=()) -> the first piece's Parts index: the tower's raft less
@@ -278,11 +281,32 @@ def merge_show(into, value, stem, key):
     into.setdefault(SHOW_RUNS, []).extend(value[SHOW_RUNS])
 
 
-def merge_module(extra, bands, stem, got, windows=None):
+def windows_overlap(a, b):
+    """Two facade windows share a facet over overlapping heights (one facade cell, two fillers)."""
+    return bool(set(a["facets"]) & set(b["facets"])) and a["z0"] < b["z1"] and b["z0"] < a["z1"]
+
+
+def merge_windows(windows, owners, stem, tkey, got):
+    """A module's windows for one tower into windows[tkey]; one overlapping a window already there raises, naming both
+    modules (owners {(towerKey, index): stem}, kept alongside so the windows stay the rule's own records)."""
+    have = windows[tkey]
+    for w in got:
+        for i, old in enumerate(have):
+            if windows_overlap(w, old):
+                raise ValueError(f"seoul_towers: {stem}'s facade window {w} on {tkey} overlaps "
+                                 f"{owners.get((tkey, i), 'another module')}'s {old}: one filler per facade cell")
+        owners[(tkey, len(have))] = stem
+        have.append(w)
+
+
+def merge_module(extra, bands, stem, got, windows=None, owners=None):
     """Merges one module's add() output into the section's extra tables, clear bands and facade windows: ClearBands
     joined per tower, FacadeWindows joined per tower into windows ({towerKey: [window]}; a module returning them with
-    windows None raises), NESTED_TABLES a tower and floor at a time, LIST_TABLES concatenated, SHOW_TABLES by
-    merge_show; any other key two modules return raises."""
+    windows None raises, and a window overlapping one already there, on a shared facet over overlapping heights,
+    raises naming both modules: owners {(towerKey, index): stem}, kept across calls when given), NESTED_TABLES a tower
+    and floor at a time, LIST_TABLES concatenated, SHOW_TABLES by merge_show; any other key two modules return
+    raises."""
+    owners = {} if owners is None else owners
     for key, value in got.items():
         if key == CLEAR_BANDS:
             for tkey, tb in value.items():
@@ -291,7 +315,7 @@ def merge_module(extra, bands, stem, got, windows=None):
             if windows is None:
                 raise ValueError(f"seoul_towers: {stem} returns {key}, but this merge takes no facade windows")
             for tkey, tw in value.items():
-                windows[tkey].extend(tw)
+                merge_windows(windows, owners, stem, tkey, tw)
         elif key in NESTED_TABLES:
             merge_nested(extra.setdefault(key, {}), value, stem, key)
         elif key in LIST_TABLES:
@@ -317,12 +341,13 @@ def section(ctx):
     extra = {}
     bands = {t["key"]: [] for t in towers}
     windows = {t["key"]: [] for t in towers}
+    owners = {}
     for stem, mod in load_modules():
         add = mod["add"]
         kw = {}
         if BANDS_PARAM in inspect.signature(add).parameters:
             kw[BANDS_PARAM] = {key: [dict(b) for b in got] for key, got in bands.items()}
-        merge_module(extra, bands, stem, add(ctx, rows, towers, **kw), windows)
+        merge_module(extra, bands, stem, add(ctx, rows, towers, **kw), windows, owners)
     out = rows.tables()
     out.update(extra)
     out["Facade"] = dict(detail=facade_detail(),

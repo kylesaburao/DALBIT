@@ -118,8 +118,16 @@ def main():
     for passed, msg in TOWERS["checks"](ctx, tables):
         results.append((passed, "check: " + msg))
     detail = tables["Facade"]["detail"]
+    records = {t["key"]: t for t in TOWERS["tower_records"](ctx)}
     for f in tables["Facade"]["towers"]:
         got, want = recount(detail, f), tables["FacadeCount"][f["key"]]
+        if f["windows"]:   # the recount is the rule without windows; a tower with windows checks that, then theirs
+            plain = TOWERS["facade_count"](records[f["key"]], f["clearBands"])[0]
+            cut = TOWERS["facade_count"](records[f["key"]], f["clearBands"], f["windows"])[0]
+            results.append((got == plain and cut == want and 0 < cut < plain,
+                            f"{f['key']}: recount from the Facade table without its windows {got} (the rule's {plain}), "
+                            f"with them {cut}, FacadeCount {want}"))
+            continue
         results.append((got == want and got > 0,
                         f"{f['key']}: recount from the Facade table {got}, FacadeCount {want}"))
     # a clear band (a sky floor's, as seoul_towers_sky returns them) across a ring, on the first tower
