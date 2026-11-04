@@ -19,6 +19,10 @@
 --     the haze frame's (RoomHaze.Frame) puffs, hasAtmosphere and atmosphere from the session frame: the frame's
 --     RoomShow's puffs (nil with no RoomShow this frame), its output's atmosphere flag (false with no room row) and its
 --     samples; out's other fields stay the caller's
+--   VenueStep.jumped(pos, lastPos, dt, speed, beat) -> boolean
+--     whether the music jumped this frame (a seek): its TimePosition pos moved more than beat seconds off its run from
+--     the last frame's lastPos (dt seconds at PlaybackSpeed speed); false on the first frame (lastPos nil). The input's
+--     jumped for begin, shared by every rig session (RaveRigSession's beat length, VenueRigSession's nominal beat)
 --   VenueStep.lasers(frame) -> (lasers?, arch?)
 --     the room's laser and architecture frames for RaveRigRoom.feed: each nil when the frame has no room row or its
 --     family has no intent (hasLasers, hasArch)
@@ -93,6 +97,10 @@ function VenueStep.haze(frame: Frame, out: RoomHaze.Frame)
 	if room ~= nil then
 		out.atmosphere = room.atmosphere
 	end
+end
+
+function VenueStep.jumped(pos: number, lastPos: number?, dt: number, speed: number, beat: number): boolean
+	return lastPos ~= nil and math.abs(pos - lastPos - dt * speed) > beat
 end
 
 function VenueStep.lasers(frame: Frame): ({ RoomTypes.LaserFrame }?, { RoomTypes.ArchFrame }?)
