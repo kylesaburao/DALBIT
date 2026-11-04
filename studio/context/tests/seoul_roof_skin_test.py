@@ -23,6 +23,7 @@ import seoul_roof as roof  # noqa: E402
 import seoul_roof_dims as dims  # noqa: E402
 import seoul_roof_geom as geom  # noqa: E402
 import seoul_roof_skin as skin  # noqa: E402
+import seoul_roof_skin_checks as skin_checks  # noqa: E402
 import seoul_rows as rows  # noqa: E402
 
 TOL = 1e-6
@@ -98,7 +99,7 @@ def test_levels():
 def test_section(ctx):
     sh = roof.shell(ctx)
     tables = roof.section(ctx)
-    got = skin.skin_rows(tables)
+    got = skin_checks.skin_rows(tables)
     check(len(got.parts) > 0, "the Roof section holds the skin's parts")
     finish = rows.FIELDS[rows.KEY_PARTS].index("finish")
     check(all(r[finish] == FINISH for r in got.parts), "every skin part is %s" % FINISH)
