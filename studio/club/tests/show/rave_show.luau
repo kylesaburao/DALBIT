@@ -652,6 +652,40 @@ test("floorZone: ECLIPSE's is its pit, the stadium's its floor; the BASELINE sca
 	eq(EclipseShow.floorZone(manifestWith(manifest.fixtures, {})), nil, "a manifest with no zones")
 end)
 
+-- RaveRigVenue's BASELINE speed share scale for a Manifest module with no speedScale (SeoulManifest): its caps are its
+-- renderer's own
+local OWN_CAPS = 1
+-- a frame's input at song time t on track key, forced to BASELINE
+local function baselineAt(key: string, t: number): VenueShow.Input
+	return { trackKey = key, songTime = t, comfort = comfort, jumped = false, scene = ShowNames.SceneId.Baseline }
+end
+
+-- the stadium's venue session as RaveRigVenue.start makes it, on ECLIPSE's Show (answer 143), its warnings collected
+local function stadiumSession(
+	source: ShowTypes.BaselineSource,
+	speedScale: number?,
+	warnings: { string }
+): VenueShow.Session
+	return VenueShow.new({
+		venueId = STADIUM.venueId,
+		show = SHOW,
+		kit = Kit,
+		manifest = STADIUM,
+		hardTracks = Kit.Sound.Party[Kit.ShowVenues.hanmadang.Lists.Hard],
+		tracks = TrackData,
+		baselineSource = source,
+		speedScale = speedScale,
+		warn = function(message: string)
+			table.insert(warnings, message)
+		end,
+	})
+end
+
+-- a BASELINE source that lights nothing
+local function dark(_id: string, _t: number, _b: number): ShowTypes.BaselineLight
+	return { intensity = 0 }
+end
+
 test("the stadium: its venue session starts over SeoulShowPlan; every head's BASELINE intent valid", function()
 	-- RaveRigVenue.start's pure steps in its order (its Instances, workspace and task.defer stay out): the
 	-- venue's manifest, the BASELINE source over the bus's head levels, the session on ECLIPSE's Show (answer 143)
@@ -670,43 +704,94 @@ test("the stadium: its venue session starts over SeoulShowPlan; every head's BAS
 		table.insert(warnings, message)
 	end)
 	assert(source ~= nil, "no BASELINE source: " .. table.concat(warnings, " | "))
-	local session = VenueShow.new({
-		venueId = STADIUM.venueId,
-		show = SHOW,
-		kit = Kit,
-		manifest = STADIUM,
-		hardTracks = Kit.Sound.Party[Kit.ShowVenues.hanmadang.Lists.Hard],
-		tracks = TrackData,
-		baselineSource = source,
-		warn = function(message: string)
-			table.insert(warnings, message)
-		end,
-	})
+	local session = stadiumSession(source, OWN_CAPS, warnings)
 	for _, key in keys do
 		assert(session.prepare(key, nil, comfort), key .. ": prepare failed: " .. table.concat(warnings, " | "))
 		local track = session.trackOf(key)
 		assert(track ~= nil and track.heads ~= nil, key .. ": no heads' show: " .. table.concat(warnings, " | "))
 		for _, t in SAMPLES do
 			table.clear(read)
-			local frame = session.step({
-				trackKey = key,
-				songTime = t,
-				comfort = comfort,
-				jumped = false,
-				scene = ShowNames.SceneId.Baseline,
-			})
+			local frame = session.step(baselineAt(key, t))
 			eq(frame.headCount, #fixtures, key .. " at " .. t .. ": heads")
 			for i, f in fixtures do
 				local what = key .. " at " .. t .. ", " .. f.id
 				local intent, lim = frame.heads[i], f.limits
+				assert(lim ~= nil, what .. ": no limits")
 				local pan, tilt = intent.pan, intent.tilt
 				assert(pan ~= nil and tilt ~= nil and finite(pan) and finite(tilt), what .. ": no finite aim")
-				assert(pan >= lim.panMin - TOL and pan <= lim.panMax + TOL, what .. ": pan " .. pan .. " past its limits")
-				assert(tilt >= lim.tiltMin - TOL and tilt <= lim.tiltMax + TOL, what .. ": tilt " .. tilt .. " past limits")
+				assert(pan >= lim.panMin - TOL and pan <= lim.panMax + TOL, what .. ": pan past its limits")
+				assert(tilt >= lim.tiltMin - TOL and tilt <= lim.tiltMax + TOL, what .. ": tilt past its limits")
 				local level = intent.intensity
 				assert(finite(level) and level >= 0 and level <= 1, what .. ": intensity " .. level)
 				assert(read[i] == true, what .. ": its head's level was never read")
 			end
+		end
+	end
+	eq(#warnings, 0, "warnings: " .. table.concat(warnings, " | "))
+end)
+
+test("speedScale: the stadium's BASELINE runs at its own caps; ECLIPSE's venue scale is its adapter's own", function()
+	local key = keys[1]
+	local scale = EclipseManifest.speedScale(Kit.ClubLife.Rave.Cones)
+	eq(scale, 1 / Kit.ClubLife.Rave.Cones.MomentSpeed, "ECLIPSE's scale")
+	-- the stadium at its own caps against the same session on the adapter's (ECLIPSE's) scale
+	local warnings: { string } = {}
+	local own, eclipse = stadiumSession(dark, OWN_CAPS, warnings), stadiumSession(dark, nil, warnings)
+	assert(own.prepare(key, nil, comfort) and eclipse.prepare(key, nil, comfort), key .. ": prepare failed")
+	local ownTrack, eclipseTrack = own.trackOf(key), eclipse.trackOf(key)
+	local ownConfig = if ownTrack ~= nil then ownTrack.config else nil
+	local eclipseConfig = if eclipseTrack ~= nil then eclipseTrack.config else nil
+	assert(ownConfig ~= nil and eclipseConfig ~= nil, key .. ": no config")
+	eq(ownConfig.baselineScan.speedScale, OWN_CAPS, "the stadium's scan scale")
+	eq(eclipseConfig.baselineScan.speedScale, scale, "the adapter's scan scale")
+	local moving = 0
+	for _, t in SAMPLES do
+		local a = own.step(baselineAt(key, t))
+		local ownSpeeds: { number? } = {}
+		for i = 1, a.headCount do
+			ownSpeeds[i] = a.heads[i].speed
+		end
+		local b = eclipse.step(baselineAt(key, t))
+		for i = 1, b.headCount do
+			local mine, theirs = ownSpeeds[i], b.heads[i].speed
+			if mine ~= nil and theirs ~= nil then
+				moving += 1
+				assert(math.abs(mine * scale - theirs) <= TOL, key .. " at " .. t .. ": head " .. i .. "'s speed share")
+			end
+		end
+	end
+	assert(moving > 0, "no BASELINE head asked for a speed")
+	-- ECLIPSE's session given its venue scale (RaveRigVenue's) steps exactly as one with none
+	local function eclipseSession(speedScale: number?): VenueShow.Session
+		return VenueShow.new({
+			venueId = Names.Venue,
+			show = SHOW,
+			kit = Kit,
+			manifest = manifest,
+			hardTracks = Kit.Sound.Party.Eclipse,
+			tracks = TrackData,
+			baselineSource = dark,
+			speedScale = speedScale,
+			warn = function(message: string)
+				table.insert(warnings, message)
+			end,
+		})
+	end
+	local function line(h: ShowTypes.FixtureIntent): string
+		return string.format("%s %s %s %s", tostring(h.pan), tostring(h.tilt), tostring(h.intensity), tostring(h.speed))
+	end
+	local plainSession, scaledSession = eclipseSession(nil), eclipseSession(scale)
+	for _, t in SAMPLES do
+		local a = plainSession.step(baselineAt(key, t))
+		local snap: { string } = {}
+		for i = 1, a.headCount do
+			snap[i] = line(a.heads[i])
+		end
+		local b = scaledSession.step(baselineAt(key, t))
+		eq(b.headCount, a.headCount, "ECLIPSE at " .. t .. ": heads")
+		assert(b.headCount > 0, "ECLIPSE at " .. t .. ": no heads")
+		for i = 1, b.headCount do
+			eq(line(b.heads[i]), snap[i], "ECLIPSE at " .. t .. ": head " .. i)
 		end
 	end
 	eq(#warnings, 0, "warnings: " .. table.concat(warnings, " | "))
