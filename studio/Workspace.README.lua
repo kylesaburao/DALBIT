@@ -7193,13 +7193,16 @@ Heights        S 220 over the stage and 180 at each mouth's crown. Deck lines
                and the section's Lowest) is z 112.65. Members: spines 4.03 by
                16.37, mouth edge beams 4 by 12, tower edges 3 by 8, ribs 1.6
                by 3.2; the skin to S + 1.3.
-Towers (b4)    The roof reads s4's lofts (seoul_towers_loft.loft through
-               seoul_towers_facade.envelope) and b3's seat
-               (seoul_towers_roof_seat: SLOT_W, shoes(ctx), face_band), each
-               through a PROVISIONAL stand-in while it isn't on the branch.
-               The shoes read roof_springs; the slot runs along roof_edge.
-               The tower edges are SLOT_W off every outline through the
-               roof's band, chords included.
+Towers (b4)    The roof reads the towers' outlines from b4's seat module
+               (seoul_towers_roof_seat.face_band: the outline stepped in at
+               the facade's recesses, its facets and the exposed rig
+               members' faces; SLOT_W; shoes(ctx)), the design lofts
+               (seoul_towers_loft.loft) and then a stand-in as PROVISIONAL
+               fallbacks. The shoes read roof_springs; the slot runs along
+               roof_edge. The tower edges are SLOT_W off every outline
+               through the roof's band (sampled either side of each recess
+               step) and dims.BEAM_GAP off each exposed member standing in
+               it, chords included.
 Rig (s3)       The roof reads the trusses and beam 002 from the archive
                (never s3's rig functions, which read roof_springs and
                spine_curves); the spines replace the trusses and the rings
