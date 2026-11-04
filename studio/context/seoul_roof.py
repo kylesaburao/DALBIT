@@ -33,7 +33,8 @@ API (seoul_plan's section contract; plan studs, z above the street):
   and dims.BEAM_GAP off each exposed rig member standing in that band (member_keep_off), z the deck line S: the centre
   of the slot's lit band (seoul_towers_fill_cuts.SLOT_H tall about it), whose top a recess soffit over a seat clears
   (seoul_roof_fit).
-- roof_envelopes(ctx) -> [{Id, Role, C, S, Yaw}] (seoul_production.rig_envelopes' shape): boxes holding the roof's
+- roof_envelopes(ctx) -> [{Id, Role, C, S, Yaw}] (seoul_production.rig_envelopes' shape, built once per ctx while its
+  tables stay the same, seoul_memo.on_ctx): boxes holding the roof's
   members and shell from their underside to the skin's top: ENV_SPINE runs along spine_curves from each spring
   (short near it, following the spine's rise), ENV_MOUTH and ENV_TOWER_EDGE runs of at most dims.ENVELOPE_SEG, and
   ENV_SHELL square tiles of dims.SHELL_TILE, finer near the towers and the shoes; no box reaches into a shoe (b3's
@@ -77,6 +78,7 @@ if HERE not in sys.path:
 import seoul_roof_dims as dims  # noqa: E402
 import seoul_roof_envelopes as envs  # noqa: E402
 import seoul_roof_geom as geom  # noqa: E402
+import seoul_memo  # noqa: E402
 import seoul_stadium as stadium  # noqa: E402
 import seoul_stadium_dims as sdims  # noqa: E402
 
@@ -103,6 +105,7 @@ DRY_ZONE, DZ_POLYGONS, DZ_ZMIN, DZ_ZMAX, DZ_X, DZ_Y = "DryZone", "Polygons", "ZM
 SPINE_SAMPLES = 32
 FACE_RAY_STEP = 0.5       # degrees between the rays a tower's band face is sampled on, beside its vertices
 INPUTS_MEMO = "_seoul_roof_inputs"   # the ctx attribute holding its Inputs (one plan run per ctx)
+ENVELOPES_MEMO = "roof_envelopes"   # seoul_memo.on_ctx's name for roof_envelopes' boxes
 
 # --- the peers' names ------------------------------------------------------------------------------------------------
 PRODUCTION, RIG_ENVELOPES = "seoul_production", "rig_envelopes"
@@ -665,7 +668,12 @@ def dry_zone(ctx: Any) -> dict[str, Any]:
 def roof_envelopes(ctx: Any) -> list[dict[str, Any]]:
     """The roof's boxes: the spines along spine_curves_of from their springs; the shell's tiles split near the towers'
     outlines through the shell's height near them; none reaches into a shoe (seoul_roof_fit.seat_boxes' shoes: b3's,
-    else the stand-in boxes round the springs)."""
+    else the stand-in boxes round the springs). Built once per ctx while its tables stay the same (seoul_memo.on_ctx,
+    ENVELOPES_MEMO); a copy each call."""
+    return seoul_memo.on_ctx(ctx, ENVELOPES_MEMO, lambda: _build_envelopes(ctx))
+
+
+def _build_envelopes(ctx: Any) -> list[dict[str, Any]]:
     ins = inputs(ctx)
     z0 = min(s.deck_z for s in ins.shell.seats) - depth_max(ins)
     z1 = dims.MOUTH_CROWN_Z + dims.skin_up()

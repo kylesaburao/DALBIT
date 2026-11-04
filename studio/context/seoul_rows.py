@@ -347,11 +347,15 @@ class RowWriter:
     def __init__(self):
         self._t = {k: [] for k in KEYS}
         self._meta_index = {}
+        self._model_parts = {}   # Models index -> the parts written into it (parts_in), kept as each part is added
 
     # Indices
     def _add(self, key, row):
         assert len(row) == len(FIELDS[key]), key
         self._t[key].append(row)
+        if key == KEY_PARTS:
+            model = row[_P["model"]]
+            self._model_parts[model] = self._model_parts.get(model, 0) + 1
         return len(self._t[key])
 
     def _ref(self, what, key, index, allow_none=False):
@@ -576,8 +580,7 @@ class RowWriter:
         """The parts written into Models index model itself (0 the section's model), not its sub-models': the size of
         the chunk the builder yields after."""
         self._ref("parts_in", KEY_MODELS, model, allow_none=True)
-        col = _P["model"]
-        return sum(1 for row in self._t[KEY_PARTS] if row[col] == model)
+        return self._model_parts.get(model, 0)
 
     def corners(self, index):
         return corners(self.part(index))

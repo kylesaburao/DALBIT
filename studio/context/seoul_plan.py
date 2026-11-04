@@ -118,6 +118,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+import seoul_memo as MEMO  # noqa: E402 (the per-process memo district_interface shares across runpy loads)
 CP = runpy.run_path(str(HERE / "context_plan.py"), run_name="notmain")
 GROUND_Z = CP["GROUND_Z"]
 M_PER_STUD = CP["M_PER_STUD"]
@@ -682,23 +685,25 @@ def load_section(stem, log):
     return runpy.run_path(str(path), run_name="notmain")
 
 
-_INTERFACE = {}
+INTERFACE_MEMO = "district_interface"   # seoul_memo.process's name for district_interface's values
 
 
 def district_interface(profile):
     """district_plan.py's view of the site (the module docstring, "The district's side"): the Site's district-facing
-    values for district_plan's street profile, plus PlateOpenings. Cached per profile; a copy each call."""
-    key = tuple(sorted(profile.items()))
-    if key not in _INTERFACE:
-        objects, constants, _ = load_archive()
-        ctx = Ctx(objects, constants)
-        stems = dict(SECTIONS)
-        site = load_section(stems[SITE_KEY], lambda _: None)
-        if site is None:
-            raise FileNotFoundError(f"seoul_plan: {stems[SITE_KEY]}.py is missing; the district reads its values")
-        values = site[DISTRICT_FN](ctx, dict(profile))
-        _INTERFACE[key] = dict(values, **{OPENINGS_KEY: ctx.plate_openings(), FOOTPRINTS_KEY: ctx.footprints()})
-    return copy.deepcopy(_INTERFACE[key])
+    values for district_plan's street profile, plus PlateOpenings. Cached per profile once per process
+    (seoul_memo.process: every runpy load of this file shares it); a copy each call."""
+    return MEMO.process(INTERFACE_MEMO, tuple(sorted(profile.items())), lambda: _district_values(profile))
+
+
+def _district_values(profile):
+    objects, constants, _ = load_archive()
+    ctx = Ctx(objects, constants)
+    stems = dict(SECTIONS)
+    site = load_section(stems[SITE_KEY], lambda _: None)
+    if site is None:
+        raise FileNotFoundError(f"seoul_plan: {stems[SITE_KEY]}.py is missing; the district reads its values")
+    values = site[DISTRICT_FN](ctx, dict(profile))
+    return dict(values, **{OPENINGS_KEY: ctx.plate_openings(), FOOTPRINTS_KEY: ctx.footprints()})
 
 
 def run_sections(ctx, log):

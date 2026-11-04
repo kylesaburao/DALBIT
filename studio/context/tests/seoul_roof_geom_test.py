@@ -181,8 +181,53 @@ def test_pieces_and_boxes(s):
     check(s.inside(*s.mouth_crown(0)[:2]) and not s.inside(ROOT[0] + 400.0, ROOT[1] + 1.0), "inside the outline")
 
 
+FAN_RAYS = 4000           # bearings the fan's candidates are checked on, a full turn plus each chain vertex's
+
+
+def _scan_radius(s, chain, theta):
+    """The nearest crossing of the ray at theta with every chord of the chain (what Fan's candidates must give)."""
+    d = (math.cos(theta), math.sin(theta))
+    hits = [h[0] for a, b in zip(chain, chain[1:]) for h in [geom.ray_hit(s.root, d, a, b)] if h is not None and h[0] > 0]
+    return min(hits) if hits else None
+
+
+def test_fan(s):
+    """The tower edges' fans pick the chords a ray meets: _chain_radius equals the whole scan on every ray."""
+    rng = random.Random(SEED)
+    for i, e in enumerate(s.edges):
+        fan = geom.Fan(s.root, e.chain)
+        check(fan.steady, "tower %d's edge turns steadily about the root (its fan filters)" % i)
+        thetas = [rng.uniform(e.a0 - 0.01, e.a0 + e.span + 0.01) for _ in range(FAN_RAYS)]
+        thetas += [s.bearing(p) for p in e.chain]
+        same = True
+        for t in thetas:
+            want = _scan_radius(s, e.chain, geom.wrap(t))
+            try:
+                got = s._chain_radius(e.chain, geom.wrap(t))
+            except ValueError:
+                got = None
+            same = same and got == want
+        check(same, "tower %d's edge: the fan's radius equals the whole chain's on %d rays" % (i, len(thetas)))
+    check(not geom.Fan(s.root, [(s.root[0] + 10.0, s.root[1]), (s.root[0], s.root[1] + 10.0),
+                                (s.root[0] + 5.0, s.root[1] + 1.0)]).steady, "a chain turning back scans whole")
+
+
+def test_distances():
+    """boundary_distance is polygon_distance's size, and polygon_distance keeps its sign inside."""
+    rng = random.Random(SEED)
+    poly = hexagon(0.0)
+    same = True
+    for _ in range(SAMPLES):
+        p = (rng.uniform(-600.0, 600.0) + ROOT[0], rng.uniform(-600.0, 600.0) + ROOT[1])
+        d = geom.polygon_distance(poly, p)
+        same = same and abs(d) == geom.boundary_distance(poly, p) and (d < 0) == geom.point_in_polygon(poly, p)
+    check(same, "boundary_distance is polygon_distance's size; its sign is point_in_polygon")
+
+
 def main():
     towers, s = build()
+    test_fan(s)
+    test_distances()
     test_heights(towers, s)
     test_continuity(s)
     test_springs_and_edges(towers, s)
