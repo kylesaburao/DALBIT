@@ -36,11 +36,11 @@ API (for the towers' modules: seoul_towers_frame, seoul_towers_lobby, seoul_towe
         z, t = (z - za) / (zb - za): the archive's stitching), for lobbyTop <= z <= top or any z in the loft
     section(ctx) -> dict: the rows (Models, Parts, Meta and the rest), Facade, FacadeCount, Galleries, Lowest and the
         extra tables of each towers module that exists (`add(ctx, rows, towers) -> dict`, run in MODULES order; a
-        module's `ClearBands` {towerKey: [{z0, z1}]} joins the Facade's clear bands, its `FacadeWindows` {towerKey:
-        [{facets, z0, z1}]} the tower's facade windows, where the rule leaves the facade to the rows). Each module keeps
-        its own seoul_towers_rows.HouseIds, so its house roles start with its own prefix (frame_, lobby_, sky_, recess_;
-        this module's are gallery_) and no two modules number the same role. NESTED_TABLES (Lifts) are merged a tower
-        and floor at a time ({towerKey: {floorKey: row}}); the same tower and floor from two modules raises
+        module's `ClearBands` {towerKey: [{z0, z1}]} joins the Facade's clear bands, its `FacadeWindows`
+        {towerKey: [{facets, z0, z1}]} the tower's facade windows, where the rule leaves the facade to the rows). Each module keeps its own
+        seoul_towers_rows.HouseIds, so its house roles start with its own prefix (frame_, lobby_, sky_; this
+        module's are gallery_) and no two modules number the same role. NESTED_TABLES (Lifts) are merged a
+        tower and floor at a time ({towerKey: {floorKey: row}}); the same tower and floor from two modules raises
     checks(ctx, tables) -> [(passed, message)], each module's `checks(ctx, tables)` after the section's own
     check_lofts(ctx, towers) -> [(passed, message)]: per tower, for either source: every ring the same sides, level,
         strictly rising, strictly convex and CCW; the top within TOP_TOL of the brief's (EXPECTED_TOPS; a design loft's
@@ -103,7 +103,8 @@ from seoul_towers_facade import (  # noqa: E402,F401
     BAY_TIE, HASH_MOD, HASH_MUL, HASH_STRIDE, check_facade,
     check_panels, check_people, corner_margin, depths, envelope, facade_count, facade_detail, facade_sections,
     facade_table, floor_extent, floor_lines, glass_cuts, inset, is_lit, lit_band, mix, mullions, panel_span,
-    person_bays, person_grid, person_slots, window_holds, window_spans)
+    person_bays, window_holds, window_spans,
+    person_grid, person_slots)
 from seoul_towers_gallery import (  # noqa: E402,F401
     ARCHIVE_ORIGIN_M, CLEAR_PRIMARY, DRUM_SIDES,
     FIN_BAND_OUT_M, Frame, GALLERY_COMPONENT, GALLERY_GLASS_T, GALLERY_START_M, GUARD_NAMES, HOUSE_ROLE,
@@ -111,8 +112,7 @@ from seoul_towers_gallery import (  # noqa: E402,F401
     drum_start, drum_u, entry_u, free_runs, free_spans, gallery_brass, gallery_cove, gallery_geometry, gallery_joint,
     gallery_wall, guard_spec, jamb_rects)
 
-MODULES = ("seoul_towers_frame", "seoul_towers_lobby", "seoul_towers_sky",   # the towers' modules, run in this order
-           "seoul_towers_facade_recess")
+MODULES = ("seoul_towers_frame", "seoul_towers_lobby", "seoul_towers_sky")   # the towers' modules, run in this order
 CLEAR_BANDS = "ClearBands"                                                   # a module's clear bands table key
 FACADE_WINDOWS = "FacadeWindows"   # a module's facade windows table key ({towerKey: [window]}, the rule's "Windows")
 NESTED_TABLES = ("Lifts",)   # tables the modules share as {towerKey: {floorKey: row}}, merged a floor at a time

@@ -2,10 +2,9 @@
 """The towers' facade (brief 42, s4): the rule SeoulTowersFacade.luau implements, its count, where its people and lit
 panels stand, and its checks. seoul_towers builds the Facade table and FacadeCount from it and re-exports its names.
 
-API: envelope, mix, facade_sections, glass_cuts, window_holds, window_spans, floor_extent, mullions, floor_lines,
-is_lit, facade_count, inset, depths, corner_margin, panel_span, lit_band, person_grid, person_bays, person_slots,
-facade_detail, facade_table, check_facade, check_people, check_panels (each below).
-The suite: python3 studio/context/tests/seoul_towers_test.py.
+API: envelope, mix, facade_sections, glass_cuts, window_holds, window_spans, floor_extent, mullions, floor_lines, is_lit, facade_count, inset, depths,
+corner_margin, panel_span, lit_band, person_grid, person_bays, person_slots, facade_detail, facade_table,
+check_facade, check_people, check_panels (each below). The suite: python3 studio/context/tests/seoul_towers_test.py.
 
 THE FACADE RULE (the contract SeoulTowers.luau implements; FacadeCount is this rule's count, checked by its test)
 Facade = {detail, towers = [per tower: {key, letter, nameKo, nameEn, sourceId, centre {x, y}, sides, rings, floorStep,
@@ -65,19 +64,18 @@ order, so Luau and Python count alike:
   zb; height = personH[1] + (personH[2] - personH[1]) * mix(seed, n + 1) / hashMod. So no person meets a mullion
   or a facet edge (checks: check_people). Panels and people go in the tower's model with the context's
   names (context_plan CITY panel, person), so the city's lights client finds them; a panel and its people share
-  their bottom (within [keyStep], CITY key_step). No other part of the towers takes those names (but a window's fill,
-  Windows below) or any of [reservedNames] (CITY features, which CityLights switches too).
-- Windows (a tower's optional windows = [{facets = {k, ...}, z0, z1}], facets 1-based; seoul_towers_facade_recess's,
-  where the glass steps in behind a rig member: the rule leaves each window's facets between z0 and z1 to the section's
-  rows, which may take the panel and person names there). A window holds facet k when k is in its facets; a vertex k is
-  inside a window that holds both facets k - 1 and k. On a facet a window holds, the glass's cut levels also take that
-  window's z0 and z1 (strictly between z0 and zHi) and a piece with window.z0 <= za and zb <= window.z1 gets no glass. A
-  member (a facet edge at a vertex inside a window, a mullion of a facet a window holds) is built only where its
-  section's z0..zHi lies outside those windows: per remaining span za..zb with zb - za >= [minLeg], the part of the
-  member's straight line between za and zb (as t = (z - z0) / (zHi - z0) along it). On a facet a window holds, a floor
-  line whose parts (z - [edge] - [spandrel] + [set] to z + [edge]) overlap the window (lo < window.z1 and hi >
-  window.z0) gets no slab edge or spandrel, and a lit floor whose band (zb to zt) overlaps it no panel and no people. A
-  tower without windows builds as above.
+  their bottom (within [keyStep], CITY key_step). No other part of the towers takes those names or any of
+  [reservedNames] (CITY features, which CityLights switches too).
+- Windows (a tower's optional windows = [{facets = {k, ...}, z0, z1}], facets 1-based; seoul_towers_collar's, where a
+  rig member passes the facade: the rule leaves each window's facets between z0 and z1 to the section's rows). A
+  window holds facet k when k is in its facets; a vertex k is inside a window that holds both facets k - 1 and k. On
+  a facet a window holds, the glass's cut levels also take that window's z0 and z1 (strictly between z0 and zHi) and
+  a piece with window.z0 <= za and zb <= window.z1 gets no glass. A member (a facet edge at a vertex inside a window,
+  a mullion of a facet a window holds) is built only where its section's z0..zHi lies outside those windows: per
+  remaining span za..zb with zb - za >= [minLeg], the part of the member's straight line between za and zb (as
+  t = (z - z0) / (zHi - z0) along it). On a facet a window holds, a floor line whose parts (z - [edge] - [spandrel]
+  + [set] to z + [edge]) overlap the window (lo < window.z1 and hi > window.z0) gets no slab edge or spandrel, and a
+  lit floor whose band (zb to zt) overlaps it no panel and no people. A tower without windows builds as above.
 - mix(seed, n): x = (seed + n * [hashStride]) % [hashMod]; x = (x * [hashMul]) % [hashMod]; twice; returns x.
   Integers below 2^53 throughout, so Luau's float % is exact. seed = context_plan SEED + the tower's ordinal (1, 2, 3).
 - Count per tower = glass 4 a piece + sides a section + mullions + 2 * sides a floor line outside the clear bands
