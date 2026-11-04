@@ -98,9 +98,9 @@
 -- the house Plan. A venue whose Plan module isn't there or fails to load warns once, naming the venue and the module,
 -- and its rigs run nothing (RaveRigSession.idle).
 -- A rig with no ClubRig script (RaveRigNames.Rig.Script; the Seoul stadium's) runs VenueRigSession in place of
--- RaveRigSession: its venue show session alone drives it, with no bus and no ClubRig handshake (VenueRigSession's
--- header). A rig is told by its ClubRig script at its start: the stadium's rig streams Atomic and ECLIPSE's streams
--- whole (RaveRigSession's header), arriving with its script.
+-- RaveRigSession: its venue show session alone drives it, with no ClubRig handshake, writing only its heads' BASELINE
+-- levels on its venue's bus (VenueRigSession's header). A rig is told by its ClubRig script at its start: the
+-- stadium's rig streams Atomic and ECLIPSE's streams whole (RaveRigSession's header), arriving with its script.
 -- Nothing it sets replicates. Script (RunContext Client) at ReplicatedStorage.DalbitClub.RaveRig. Mirror of
 -- studio/club/client/RaveRig.client.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
@@ -196,6 +196,7 @@ local registry = VenueRigs.registry({
 				venueId = venue.Id,
 				venue = venue,
 				show = show,
+				bus = bus,
 				track = SoundNames.Attr.Track,
 				warn = warn,
 			})
