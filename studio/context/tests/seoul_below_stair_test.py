@@ -13,8 +13,10 @@ hub's roof, ceiling and sump cover, nothing but the top treads over a well's hea
 prints the parts and lights per stair. A second build, a spiral with no well arriving through the deck (its head the
 deck's underside, its last step a single riser of no run onto the deck top and a landing there, as
 seoul_below_routes lays the stage spiral out), checks that no landing is built at the deck top, that nothing of it
-stands over the deck top and that the flight guards and cap rails clipped at its head stay at or under it. Exits
-nonzero on a failure. Run from the repo root:
+stands over the deck top and that the flight guards and cap rails clipped at its head stay at or under it. A third,
+a three-flight stair whose two lower flights stand either side of a spine (the well's `spine`, a lobby stair's),
+checks the spine's wall rises from the well's floor to its z and that the flights' sides on it carry no guard, as
+against the same stair without the spine. Exits nonzero on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_below_stair_test.py
 """
 import math
@@ -592,6 +594,57 @@ low = pz(0.0, H["BALUSTRADE_H"] + 0.5, H)
 check("under a low head the plate comes under the wall rail",
       low is not None and low + stair.plate_h(H) < H["BALUSTRADE_H"] - H["CAP_RAIL_H"], low)
 check("a landing at the head has no plate (by rule)", pz(5.0, 5.0, H) is None, pz(5.0, 5.0, H))
+
+
+
+def three_flight(spine):
+    """L1 (-20) to 0: a top flight and a middle one of eight under the head, the lowest of four beyond the spine (the
+    middle flight's other side), a mid landing at the drum end and the far landing across the well past the top
+    flight's head line, every strip 8 wide, the spine and the eye CORE_WALL wide (seoul_below_slots.three_flight)."""
+    W, t, T = 8.0, H["CORE_WALL"], H["STAIR_TREAD"]
+    f = kit.Frame(900.0, 0.0, 0.0, 0.0)
+    v_low, v_mid, v_top = W / 2, W + t + W / 2, 2 * W + 2 * t + W / 2      # the strips' centres from the inner wall
+    d = 3 * W + 2 * t
+    u_mid, u1 = W, W + 7 * T                     # the mid landing's edge, the top flight's head line
+    length = u1 + W
+    u_foot = u1 - 3 * T
+
+    def p(u, v):
+        return list(f.pt(u - length / 2, v - d / 2))
+    fl = [dict(a=p(u_foot, v_low), b=p(u1, v_low), width=W, z0=Z_L1, z1=Z_L1 + 4, risers=4),
+          dict(a=p(u1, v_mid), b=p(u_mid, v_mid), width=W, z0=Z_L1 + 4, z1=Z_L1 + 12, risers=8),
+          dict(a=p(u_mid, v_top), b=p(u1, v_top), width=W, z0=Z_L1 + 12, z1=0.0, risers=8)]
+
+    def landing(u0, ua, v0, va, z):
+        c = p((u0 + ua) / 2, (v0 + va) / 2)
+        return dict(cx=c[0], cy=c[1], yaw=0.0, w=ua - u0, d=va - v0, z=z)
+    ld = [landing(0.0, u_mid, W + t, d, Z_L1 + 12), landing(u1, length, 0.0, d, Z_L1 + 4),
+          landing(u_foot - W, u_foot, 0.0, W, Z_L1)]
+    well = dict(cx=f.pt(0, 0)[0], cy=f.pt(0, 0)[1], yaw=0.0, w=length, d=d, z0=Z_L1, z1=-1.5)
+    if spine:
+        well[stair.SPINE] = [{stair.SP_V: W + t / 2 - d / 2, stair.SP_S0: -length / 2, stair.SP_S1: u1 - length / 2,
+                              stair.SP_Z: 0.0}]
+    return dict(name="StairThree", kind="switchback", flights=fl, landings=ld, well=well, core=None), f, (W, t, d)
+
+
+def guards_and_spine(spine):
+    st, f, (W, t, d) = three_flight(spine)
+    w4 = sr.RowWriter()
+    stair.build(None, dict(Stairs=[st], Lifts=LIFTS), w4, K)
+    rd = sr.reader(w4.tables())
+    rows4 = rd.decoded()[sr.KEY_PARTS]
+    guards = sum(1 for r in rows4 if component(r, rd) == stair.COMP_GUARD)
+    v_sp = W + t / 2 - d / 2
+    wall = [r for r in rows4 if abs(r[P["cy"]] - v_sp) < TOL]    # the frame is unturned at y 0: plan y is its v
+    top = max((q[2] for r in wall for q in sr.corners(r)), default=None)
+    return guards, top, kit.overlaps(w4)
+
+
+g_no, _, _ = guards_and_spine(False)
+g_sp, top_sp, ov4 = guards_and_spine(True)
+check("a spine's wall rises from the well's floor to its z", top_sp is not None and abs(top_sp) < TOL, top_sp)
+check("the flights' sides on a spine carry no guard (fewer guards than without it)", g_sp < g_no, (g_sp, g_no))
+check("no two solid parts of the three-flight stair overlap", not ov4, ov4[:3])
 
 ok = all(results)
 print("seoul_below_stair: %s (%d checks)" % ("PASS" if ok else "FAIL", len(results)))

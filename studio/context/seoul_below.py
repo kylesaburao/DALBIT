@@ -177,10 +177,12 @@ def stadium_heads(ctx):
 
 
 def plate_openings(ctx):
-    """Everything of mine piercing the district plate outside s1's cut under the stadium: each head (with my walls
-    round it) that isn't wholly inside S1_PLATE_CUT and isn't one s4 takes in its tower lobby's floor, as a plan
-    rect {x0, y0, x1, y1, name}; a head with a door (the yard stair's) adds door, and the truck ramp's adds head {x,
-    y}. Reads no section table, so district_plan.py can call it before the sections run."""
+    """Everything of mine piercing the district plate: each service head in the plate (s1's: the north-east service
+    stair, the yard service stair, TruckRamp, GoodsLiftPlaza), even inside S1_PLATE_CUT (the Site's one source of
+    plate openings; its district cut skips one already inside the cut), and each other head outside that cut but one
+    s4 takes in its tower lobby's floor, with my walls round it, as a plan rect {x0, y0, x1, y1, name}; a head with a
+    door (the yard stair's) adds door, and the truck ramp's adds head {x, y}. Reads no section table, so
+    district_plan.py can call it before the sections run."""
     L = layout(ctx)
     E = Exporter(ctx)
     x0, y0, x1, y1 = S1_PLATE_CUT
@@ -189,7 +191,8 @@ def plate_openings(ctx):
         if h["owner"] == OWNER_S4:
             continue
         r = E.aabb(h["poly"] if h.get("walls_in") else grow(h["poly"], L.RWT), h["name"])
-        if not (r["x0"] >= x0 and r["x1"] <= x1 and r["y0"] >= y0 and r["y1"] <= y1):
+        inside = r["x0"] >= x0 and r["x1"] <= x1 and r["y0"] >= y0 and r["y1"] <= y1
+        if h["owner"] == OWNER_S1 or not inside:
             if h.get(HEAD_DOOR) is not None:
                 r[HEAD_DOOR] = h[HEAD_DOOR]
             if h["name"] == RAMP_HEAD and L.dock is not None:

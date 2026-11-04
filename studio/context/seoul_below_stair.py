@@ -36,6 +36,9 @@ Reading a Stair record (contract "Layout records")
   opening's s) raised from the well's z1 to z: the ring of an upper floor's cut where the well's walls fill it (a tower
   lobby's floor over a lobby stair, the district plate over the north-east service stair), the rest of the wall
   stopping at that floor's underside (z1).
+- spine (optional, SPINE): [{v, s0, s1, z}], a wall CORE_WALL thick inside the well, on the line v (across the well
+  from its middle) from s0 to s1 along it, from the well's floor to z: the wall between a three-flight stair's two
+  lower flights, standing under an upper floor cut's ring (z its floor's top). Its faces count as walls (as a core's).
 - head (optional, KEY_HEAD): the underside of the upper floor a stair with no well arrives through (the spiral's: s2's
   deck's underside). It stands for the well's z1 in the rule above: nothing but the top treads over it. A stair with
   neither a well nor a head has no upper floor over it.
@@ -68,6 +71,8 @@ from seoul_rows import LIGHT_KIT
 ROLE_STAIR = "stair"   # the Meta role of the stairs' parts: house.basement.stair.<nnn>
 KIND_SPIRAL, KIND_SWITCHBACK, KIND_STRAIGHT = "spiral", "switchback", "straight"
 CROWN = "crown"        # a well's raised wall stretches (the Stair record's well field; seoul_below_slots fills it)
+SPINE = "spine"        # a well's inner wall between two flights (the Stair record's well field; seoul_below_slots)
+SP_V, SP_S0, SP_S1, SP_Z = "v", "s0", "s1", "z"   # a spine entry's fields
 KINDS = (KIND_SPIRAL, KIND_SWITCHBACK, KIND_STRAIGHT)
 SURF_FLIGHT, SURF_LANDING, SURF_FLOOR = "flight", "landing", "floor"
 EDGE_WALL, EDGE_JOINED, EDGE_GUARD = "wall", "joined", "guard"
@@ -782,6 +787,10 @@ def _well(em, stair, surfs, base, in_pit, kit, H, levels):
                                if o[3] < zb - base and o[2] > za - base],
                      bands=WELL_BANDS, face=(z0 - za, z1 - za))
     _crown(em, wf, stair["name"], well, geo, kit, t)
+    for sp in well.get(SPINE, ()):
+        # on the well's finished floor (the floor runs under it), board-formed as the well's walls
+        kit.wall(em.w, wf, sp[SP_S0], sp[SP_V], sp[SP_S1], sp[SP_V], z0, sp[SP_Z] - z0, t, finish=FIN["wall"],
+                 model=em.model, bands=WELL_BANDS)
     if not any(e[4] == END_HEAD for e in exits):
         ceiling = False
     else:
@@ -823,6 +832,20 @@ def _crown(em, wf, name, well, geo, kit, t):
             raise ValueError("seoul_below_stair: %s's crown on its %s side isn't over its wall" % (name, c["side"]))
         kit.wall(em.w, wf, a[0], a[1], b[0], b[1], z1, c["z"] - z1, t, finish=kit.FIN["wall"], model=em.model,
                  bands=WELL_BANDS, face=(z0 - z1, c["z"] - z1))
+
+
+def spine_core(well, t, frame_cls):
+    """The well's spine (module docstring) as a core rect (its frame and {w, d}), whose faces the edges read as walls;
+    (None, None) without one. A well has at most one spine."""
+    spines = well.get(SPINE, ())
+    if not spines:
+        return None, None
+    if len(spines) > 1:
+        raise ValueError("seoul_below_stair: a well has at most one spine, got %d" % len(spines))
+    sp = spines[0]
+    wf = frame_cls(well["cx"], well["cy"], 0.0, well["yaw"])
+    x, y = wf.pt((sp[SP_S0] + sp[SP_S1]) / 2, sp[SP_V])
+    return frame_cls(x, y, 0.0, well["yaw"]), dict(w=sp[SP_S1] - sp[SP_S0], d=t)
 
 
 def _uncovered(z0, z1, covers):
@@ -950,7 +973,8 @@ def _core_plate(em, s, surfs, core_f, core, levels, match, zp, kit, H):
 
 def _head_opening(stair, flights, H, frame_cls):
     """Whether a plan point lies in the upper floor's opening over a switchback arriving through its well's head: the
-    well behind its last flight's head line (the plaza's and the lobbies' heads; the upper floor covers the rest).
+    well behind its last flight's head line, on the last flight's side of a spine (the plaza's and the lobbies' heads;
+    the upper floor covers the rest).
     None for any other stair, whose upper floor's opening this module doesn't know."""
     well = stair.get("well")
     last = flights[-1]
@@ -958,10 +982,14 @@ def _head_opening(stair, flights, H, frame_cls):
             last.fl[FL_Z1] + H["DOOR_H"] <= well["z1"] + RISER_TOL:
         return None
     wf = frame_cls(well["cx"], well["cy"], 0.0, well["yaw"])
+    spine = well.get(SPINE, ())
+    v_last = _local(wf, *last.f.pt(0.0, 0.0))[1]
 
     def inside(x, y):
         u, v = _local(wf, x, y)
-        return abs(u) < well["w"] / 2 and abs(v) < well["d"] / 2 and _local(last.f, x, y)[0] < last.fl["L"]
+        beyond = bool(spine) and (v - spine[0][SP_V]) * (v_last - spine[0][SP_V]) <= 0.0
+        return abs(u) < well["w"] / 2 and abs(v) < well["d"] / 2 and _local(last.f, x, y)[0] < last.fl["L"] and \
+            not beyond
     return inside
 
 
@@ -985,6 +1013,8 @@ def _stair(w, kit, H, stair, counter, in_pit, levels):
     settle(surfs, floor_z, H)
     well_f = frame_cls(well["cx"], well["cy"], 0.0, well["yaw"]) if well is not None else None
     core_f = frame_cls(core["cx"], core["cy"], 0.0, core["yaw"]) if core is not None else None
+    if core is None and well is not None:
+        core_f, core = spine_core(well, H["CORE_WALL"], frame_cls)    # the spine's faces are the flights' walls
     ctxs = (well_f, well, core_f, core, floor_z)
     lights = 0
     ceiling_z = None

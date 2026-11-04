@@ -4,7 +4,8 @@ record, the shaft and, at each stop, the landing Moonlight's lift runtime (studi
 the bank record b3 reads (LiftFields). Pure Python 3, stdlib only; build emits rows into the section's writer.
 
 What it builds (per Lift record `{id, shaft {cx, cy, yaw, w, d}, car {w, d, h}, door_yaw, stops: [{key, ko, en,
-label, z, lobby: Room or None, head: bool, flush: bool (optional), enclosed: bool (optional)}], top_z (optional)}`;
+label, z, lobby: Room or None, head: bool, flush: bool (optional), enclosed: bool (optional), landing: str
+(optional)}], top_z (optional)}`;
 top_z, when given, is the shaft's top: its roof (or its head's) rises there, over the car's roof and gap; the void and
 the stops are unchanged):
 - The shaft (model `<id>_Shaft`): concrete walls WALL_T thick (the kit's back-of-house wall) inside the record's w by
@@ -24,8 +25,9 @@ the stops are unchanged):
   and stands with that side's clear face on the shaft's door face, its floor at the stop's z.
 - An enclosed stop (`enclosed` True: the top stop, no lobby, not the head; a tower lobby's, whose interiors build the
   shaft's enclosure and the landing door over its floor): nothing of this module at it. The shaft's walls stop at its
-  floor (the stop's z), with no roof: the car runs on up into the other section's enclosure. Its LiftFields floor is
-  written as any stop's.
+  floor (the stop's z), with no roof: the car runs on up into the other section's enclosure. It carries `landing`, the
+  path under Workspace of the other section's landing model (where that section's door leaves stand, a tower's named
+  from Kit.Lifts.Service.DoorName), and its LiftFields floor's lobby is that path; no other stop carries one.
 - The stage lift's deck stop (head True, the top stop, no lobby): its landing wall is a short stainless wall DOOR_H
   high on the deck carrying the leaves, and over the deck the shaft is the glass head s2 asked for (model `<id>_Head`:
   stainless corner posts, glass on the closed sides and over the door wall, a ring beam and a roof). It is a flush
@@ -38,7 +40,8 @@ Conventions
   to its left, z above the street.
 - A stop's z is its finished floor (the car's floor is flush with it), above the street.
 - Landing paths are under Workspace: <SeoulNames ROOT>.<Models.Below>.<id>.<id>_<key>; the Models rows must keep these
-  names (no chunk renaming: each lift model is far under the cap).
+  names (no chunk renaming: each lift model is far under the cap). An enclosed stop's is its `landing` (another
+  section's model, for example <ROOT>.<Models.Towers>.<tower key>.Lobby.Heads; seoul_below_base.tower_heads_path).
 
 API
     build(ctx, layout, w, kit) -> None      every record in layout["Lifts"]
@@ -73,6 +76,7 @@ MODULE = "seoul_below_lifts"
 LAYOUT_KEY = "Lifts"     # the layout's table of Lift records (the contract's step A tables)
 FLUSH = "flush"          # a stop's flag: its door's architrave sits in the landing wall (the module docstring)
 ENCLOSED = "enclosed"    # a stop's flag: another section builds its landing and the shaft over it (the docstring)
+LANDING = "landing"      # an enclosed stop's landing model's path under Workspace (the other section's)
 FULL_TURN = 360.0
 QUARTER_TURN = 90.0
 HALF_TURN = 180.0
@@ -89,6 +93,7 @@ def _names():
     if root is None:
         raise ValueError("%s: no ROOT in SeoulNames.luau" % MODULE)
     lifts = KIT.VALUES.table("Lifts")
+    models = KIT.luau_fields(KIT.luau_block(seoul, r"^local Models\s*="))
     return MappingProxyType({
         # the runtime's (Lifts.tagLandings finds a landing's leaves and seam strips by these names under its lobby)
         "door": KIT.luau_string(lifts["DoorName"]),
@@ -98,7 +103,8 @@ def _names():
         "display_spot": KIT.luau_string(part["Display"]) + SPOT,
         # the landing paths' heads (SeoulNames: the Workspace root and the section's model, also the bank's group)
         "root": KIT.luau_string(root.group(1)),
-        "below": KIT.luau_string(KIT.luau_fields(KIT.luau_block(seoul, r"^local Models\s*="))["Below"]),
+        "below": KIT.luau_string(models["Below"]),
+        "towers": KIT.luau_string(models["Towers"]),
     })
 
 
@@ -254,6 +260,9 @@ def _check_stops(rec):
         if s.get(ENCLOSED, False) is True and (s is not stops[-1] or s.get("lobby") is not None
                                                or s.get("head", False) is True):
             _fail(rec, "only the top stop may be enclosed, with no lobby and not the head")
+        landing = s.get(LANDING)
+        if (s.get(ENCLOSED, False) is True) != (isinstance(landing, str) and landing != ""):
+            _fail(rec, "stop %s: an enclosed stop, and only one, names its landing's path" % s["key"])
     return stops
 
 
@@ -547,6 +556,13 @@ LIFT_FIELDS_TYPE = """{ {
 } }"""
 
 
+def _landing_path(rec, stop):
+    """A stop's landing model's path under Workspace: an enclosed stop's `landing`, else mine (Conventions)."""
+    if stop.get(ENCLOSED, False) is True:
+        return stop[LANDING]
+    return PATH_SEP.join((NAMES["root"], NAMES["below"], rec["id"], _landing_name(rec, stop)))
+
+
 def lift_fields(layout, kit):
     """LiftFields: one record per lift in b3's Kit.Lifts.Towers shape (studio/lifts/LiftTowers.luau's Tower, branch
     b3-42-lifts): plan studs, every z above the street (SeoulPlan.Root.z adds GROUND_Z).
@@ -574,7 +590,7 @@ def lift_fields(layout, kit):
             s = b["stop"]
             reach = U / 2 + val["FRONT_STEP"]
             floor = {
-                "z": s["z"], "lobby": PATH_SEP.join((NAMES["root"], NAMES["below"], rec["id"], _landing_name(rec, s))),
+                "z": s["z"], "lobby": _landing_path(rec, s),
                 "ko": s["ko"], "en": s["en"], "label": s["label"], "n": n[s["key"]], "framed": True,
             }
             if s["key"] in TELEPORT_KEYS:
