@@ -459,8 +459,9 @@ def rig_envelopes(ctx):
     truss, each enclosing every part built for that member (seoul_production_rig.envelopes, its margins the rig's
     detail). An exposed member's envelopes (every one with its Id: a column's shaft and foot) also carry Exposed, the
     key of the tower whose glass steps behind it (seoul_production_rigtable.EXPOSED); the rest have no such field.
-    Computed from ctx and the archive only (and the roof's springs or the towers' roof seat when they are here), so
-    s4's towers section can keep its towers out of them."""
+    Computed from ctx and the archive only (and, while the roof exposes no spine curves, the roof's springs or the
+    towers' lofts when they are here), never the towers' roof seat, so s4's towers section and its roof seat can keep
+    the towers out of them. With the roof's spine curves no truss is built or boxed (answer 123)."""
     return _part("seoul_production_rigtable")["envelopes"](ctx)
 
 
