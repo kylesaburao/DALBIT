@@ -15,12 +15,12 @@ API (seoul_plan's section contract; plan studs, z above the street):
 - roof_springs(ctx) -> [{tower, role, point, dir, section}], three per tower (b3 builds the shoes there): tower a
   tower key (s4's, seoul_towers_values.TOWERS: Needle, Gust, SkyGate); role ROLE_SPINE, ROLE_EDGE_L or ROLE_EDGE_R
   (the mouth edge at the face's counter-clockwise or clockwise end, seen from the stage looking at the tower); point
-  (x, y, z) on the tower's drum-side face at the member's end centre (the spine's at the truss's centre height, s3's,
-  on its bearing, but SKY GATE's on exposed beam 002's face toward the stadium, answer 142, spine_spring; the edges'
-  at their beams' centre, the deck line less half EDGE_H, EDGE_W / 2 in along the face from its end, as each edge beam
-  lies inside the mouth's edge line); dir the unit plan direction away from the tower along the member; section (w, h)
-  of the member's end. The order is stable (per tower in the shell's order, then spine, edge_l, edge_r): b3's shoe ids
-  follow it.
+  (x, y, z) where the member's shoe bears: the spine's on the tower's drum-side face at the truss's centre height, s3's,
+  on its bearing, but SKY GATE's on exposed beam 002's face toward the stadium (answer 142, spine_spring); an edge's
+  slot_w back along -dir from its beam's end face centre (seoul_roof_edges.end_frames: the end plate's outer face, its
+  outer edge on the roof's edge line at the tower edge's end, z the deck line less half EDGE_H), so the end face is
+  point + slot_w dir; dir the unit plan direction away from the tower along the member; section (w, h) of the member's
+  end. The order is stable (per tower in the shell's order, then spine, edge_l, edge_r): b3's shoe ids follow it.
 - roof_edge(ctx, tower) -> [(x, y, z)]: where the roof's oak edge stops at that tower, CCW about the stage between
   its face's two end rays: on each ray, slot_w off the nearest of the tower's outlines through the roof's band there
   (from the deck line less the spine's depth to the skin's top), z the deck line S.
@@ -94,6 +94,7 @@ LOFT, LOFT_FN, LOFT_DESIGN = "seoul_towers_loft", "loft", "DESIGN"
 FACADE, ENVELOPE_FN = "seoul_towers_facade", "envelope"
 RING_KEY, RINGS_KEY = "key", "rings"       # the record seoul_towers_facade.envelope reads
 ROOF_SEAT, SEAT_SLOT, SEAT_SHOES = "seoul_towers_roof_seat", "SLOT_W", "shoes"
+EDGES_MODULE = "seoul_roof_edges"         # the edge beams' end frames (loaded lazily: its checks read this facade)
 
 # --- the towers' stand-in (PROVISIONAL until s4's seoul_towers_loft is here): s4's design towers' drum-side faces at
 # the roof's lowest band height (z 115.48), their near chains between the face's end rays widened 2 degrees, and the
@@ -143,7 +144,6 @@ class Inputs(NamedTuple):
     shell: geom.Shell
     spine_section: list[tuple[float, float]]
     slot_w: float
-    edge_faces: list[list[geom.Point2]]   # each tower's face at its edge beams' centre height (their springs' ends)
     spine_springs: list[geom.Point2]      # each spine's spring (spine_spring): on its face, or SKY GATE's beam
 
 
@@ -315,11 +315,11 @@ def inputs(ctx: Any, log: Optional[Log] = None) -> Inputs:
         edge = tower_edge(ctx, t, deck - w_h[1], deck + dims.skin_up(), slot)
         start = spring if t.key == dims.SEAT_BEAM_TOWER else None
         seat = geom.Seat(t.key, face_at(ctx, t, z), edge, truss.angle, deck, start)
-        seats.append((t, truss, w_h, seat, face_at(ctx, t, deck - dims.EDGE_H / 2), spring))
+        seats.append((t, truss, w_h, seat, spring))
     seats.sort(key=lambda s: geom.wrap(s[3].spine_angle))
     shell_ = geom.Shell((ctx.root.x, ctx.root.y), [s[3] for s in seats], _params(ctx))
     return Inputs([s[0] for s in seats], [s[1] for s in seats], beam, shell_, [s[2] for s in seats], slot,
-                  [s[4] for s in seats], [s[5] for s in seats])
+                  [s[4] for s in seats])
 
 
 def shell(ctx: Any, log: Optional[Log] = None) -> geom.Shell:
@@ -327,26 +327,31 @@ def shell(ctx: Any, log: Optional[Log] = None) -> geom.Shell:
 
 
 # --------------------------------------------------------------------------------------------- published
-def _spring(ins: Inputs, i: int, side: str, xy: geom.Point2) -> dict[str, Any]:
-    s = ins.shell
-    if side == geom.SPINE:
-        w, h = ins.spine_section[i]
-        d = geom.unit2((s.root[0] - xy[0], s.root[1] - xy[1]))
-    else:
-        w, h = dims.EDGE_W, dims.EDGE_H
-        d = s.mouth_dir(i, side)
-    z = s.seats[i].deck_z - h / 2
-    return {K_TOWER: s.seats[i].key, K_ROLE: SIDE_ROLE[side], K_POINT: (xy[0], xy[1], z), K_DIR: d,
+def _spine_spring(ins: Inputs, i: int) -> dict[str, Any]:
+    s, xy = ins.shell, ins.spine_springs[i]
+    w, h = ins.spine_section[i]
+    d = geom.unit2((s.root[0] - xy[0], s.root[1] - xy[1]))
+    return {K_TOWER: s.seats[i].key, K_ROLE: ROLE_SPINE, K_POINT: (xy[0], xy[1], s.seats[i].deck_z - h / 2), K_DIR: d,
             K_SECTION: (w, h)}
 
 
+def _edge_spring(ins: Inputs, frame: Any) -> dict[str, Any]:
+    """An edge's spring: its end face's centre (seoul_roof_edges.EndFrame.face) less slot_w along its dir."""
+    f, d = frame.face, frame.dir
+    point = (f[0] - ins.slot_w * d[0], f[1] - ins.slot_w * d[1], f[2])
+    return {K_TOWER: frame.tower, K_ROLE: frame.role, K_POINT: point, K_DIR: (d[0], d[1]),
+            K_SECTION: (dims.EDGE_W, dims.EDGE_H)}
+
+
 def springs_of(ins: Inputs) -> list[dict[str, Any]]:
+    edges = _module(EDGES_MODULE)
+    if edges is None:
+        raise ImportError("seoul_roof: %s is missing; the edge springs are its beams' ends" % EDGES_MODULE)
+    frames = {(f.tower, f.role): f for f in edges.end_frames(ins.shell, dims)}
     out = []
-    for i in range(len(ins.towers)):
-        face = ins.edge_faces[i]
-        pts = {geom.SPINE: ins.spine_springs[i], geom.RIGHT: geom.along_chain(face, dims.EDGE_W / 2),
-               geom.LEFT: geom.along_chain(face[::-1], dims.EDGE_W / 2)}
-        out += [_spring(ins, i, side, pts[side]) for side in (geom.SPINE, geom.LEFT, geom.RIGHT)]
+    for i, seat in enumerate(ins.shell.seats):
+        out.append(_spine_spring(ins, i))
+        out += [_edge_spring(ins, frames[(seat.key, role)]) for role in (ROLE_EDGE_L, ROLE_EDGE_R)]
     return out
 
 

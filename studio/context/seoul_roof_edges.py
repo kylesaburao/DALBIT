@@ -553,9 +553,9 @@ def plan(shell: geom.Shell, dims: Any, curves: Optional[Sequence[dict[str, Any]]
 
 def end_frames(shell: geom.Shell, dims: Any) -> list[EndFrame]:
     """Each mouth end, per tower in the shell's order: its left end (edge_l), then its right end (edge_r)."""
-    p = plan(shell, dims)
     n = len(shell.seats)
-    return [f for i in range(n) for f in (p.mouths[i].ends[0], p.mouths[(i - 1) % n].ends[1])]
+    mouths = [_mouth(shell, k, dims) for k in range(n)]
+    return [f for i in range(n) for f in (mouths[i].ends[0], mouths[(i - 1) % n].ends[1])]
 
 
 # --------------------------------------------------------------------------------------------- the rows

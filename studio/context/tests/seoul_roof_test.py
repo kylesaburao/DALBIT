@@ -19,6 +19,7 @@ CONTEXT = os.path.dirname(HERE)
 sys.path.insert(0, CONTEXT)
 import seoul_roof as roof  # noqa: E402
 import seoul_roof_dims as dims  # noqa: E402
+import seoul_roof_edges as edges  # noqa: E402
 import seoul_roof_geom as geom  # noqa: E402
 import seoul_rows as rows  # noqa: E402
 
@@ -59,6 +60,19 @@ def test_springs(ctx):
         out = (r[roof.K_POINT][0] - ctx.root.x, r[roof.K_POINT][1] - ctx.root.y)
         if r[roof.K_ROLE] == roof.ROLE_SPINE:
             check(r[roof.K_DIR][0] * out[0] + r[roof.K_DIR][1] * out[1] < 0, "a spine's dir points at the stage")
+    ins = roof.inputs(ctx)
+    faces = {(f.tower, f.role): f for f in edges.end_frames(ins.shell, dims)}
+    for r in springs:
+        if r[roof.K_ROLE] == roof.ROLE_SPINE:
+            continue
+        f = faces.get((r[roof.K_TOWER], r[roof.K_ROLE]))
+        check(f is not None, "%s %s has an edge beam end" % (r[roof.K_TOWER], r[roof.K_ROLE]))
+        if f is None:
+            continue
+        p, d = r[roof.K_POINT], r[roof.K_DIR]
+        end = (p[0] + d[0] * ins.slot_w, p[1] + d[1] * ins.slot_w, p[2])
+        check(math.dist(end, f.face) < TOL and math.dist(d, f.dir) < TOL,
+              "%s %s's spring plus slot_w along dir is its edge beam's end face" % (r[roof.K_TOWER], r[roof.K_ROLE]))
 
 
 def test_edges(ctx):
