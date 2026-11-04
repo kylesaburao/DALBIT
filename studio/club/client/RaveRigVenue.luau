@@ -16,6 +16,9 @@
 --         (the heads' cue list, RaveRigCones');
 --       - hardTracks: Kit.Sound.Party[venue.Lists.Hard] (none, warned, when the venue has no such list);
 --       - the heads' BASELINE light: RaveShow.baselineSource over the bus's head levels;
+--       - speedScale: BASELINE's speed share scale, the Manifest module's speedScale(Kit.ClubLife.Rave.Cones, the
+--         cones its build reads) when it exports one
+--         (EclipseManifest's: its caps are the moments'), else OWN_CAPS (its caps are its renderer's own);
 --       - kit: Kit (ECLIPSE's Show is Kit.ClubLife.Show), tracks: Show/TrackData, less the one track key
 --         Workspace's EclipseShowNames.Attr.NoData names (read once here, EclipseShow.withhold, its line warned), so a
 --         Play check runs that key as a listed track with no data.
@@ -44,9 +47,13 @@ local VenueTrack = require("./VenueTrack")
 local Kit = require("../DalbitShared/Kit")
 local Plan = require("../DalbitShared/Plan")
 
--- a venue's manifest builder module, typed as ECLIPSE's from its fixed place beside this module (a type only, never
--- run; P5): the module found by the venue's Manifest name is cast to it
-type ManifestBuilder = typeof(require("./EclipseManifest"))
+-- a venue's manifest builder module, typed by ECLIPSE's from its fixed place beside this module (a type only, never
+-- run; P5): the module found by the venue's Manifest name is cast to it. Its build, and its BASELINE speed share scale
+-- when its caps aren't its renderer's own (EclipseManifest's; SeoulManifest has none)
+type ManifestBuilder = {
+	build: typeof(require("./EclipseManifest").build),
+	speedScale: typeof(require("./EclipseManifest").speedScale)?,
+}
 -- a venue's room builder module, typed as ECLIPSE's the same way
 type RoomBuilder = typeof(require("./EclipseRoom"))
 -- the plan a venue's manifest builder reads: the house Plan (venues.md: a venue Plan module has the same shape)
@@ -54,6 +61,8 @@ type VenuePlan = typeof(Plan)
 type TrackAnalysis = ShowTypes.TrackAnalysis
 
 local MODULE = "RaveRigVenue"
+-- BASELINE's speed share scale for a manifest whose caps are its renderer's own: the share as it is
+local OWN_CAPS = 1
 
 -- a venue's entry (Kit.ShowVenues' shape: ECLIPSE's)
 export type Venue = typeof(Kit.ShowVenues.eclipse)
@@ -175,6 +184,7 @@ function RaveRigVenue.start(deps: Deps): Handle?
 		hardTracks = hardOf(venue, warnOnce),
 		tracks = tracks,
 		baselineSource = source,
+		speedScale = if builder.speedScale ~= nil then builder.speedScale(Kit.ClubLife.Rave.Cones) else OWN_CAPS,
 		room = room,
 		trackCues = RaveShow.showCues(venue.Show.Cues, warnOnce),
 		warn = deps.warn,

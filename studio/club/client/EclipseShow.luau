@@ -52,7 +52,8 @@
 --     floorZone) from Kit.Detail
 --     (HEAD_SCAN_PERIOD, HEAD_SCAN_RATIO, HEAD_SPREAD_MIN, HEAD_SPEED_MIN, MOTION_SMOOTH, HEAD_VIP_PERIOD) and
 --     Kit.ClubLife.Show (AlternateDuty, AlternateBlend, LimitSpread, Throw as its reach), its speed share scaled by
---     1 / Kit.ClubLife.Rave.Cones.MomentSpeed (BaselineScan.speedScale), each VIP-tagged head alternating with its
+--     ECLIPSE's EclipseManifest.speedScale (BaselineScan.speedScale; VenueTrack sets a venue's own), each VIP-tagged
+--     head alternating with its
 --     ledge zone (EclipseManifest.vipZoneId), ORBIT and HAMMER's own parameters over the pit from Kit.ClubLife.Show
 --     (HAMMER's mirror plane the pit's middle line along its length, its normal the shorter half extent's axis, the
 --     pairing's tolerances from metres to studs), CalmShare, HardMax, TransitionBeats (each cue boundary's transition
@@ -482,8 +483,9 @@ function EclipseShow.baselineScan(kit: KitInput, manifest: ManifestT): ShowTypes
 		alternateDuty = show.AlternateDuty,
 		alternateBlend = show.AlternateBlend,
 		limitSpread = show.LimitSpread,
-		-- the manifest's caps are the moments' (MomentSpeed times ClubRig's own): BASELINE's share is of ClubRig's
-		speedScale = 1 / kit.ClubLife.Rave.Cones.MomentSpeed,
+		-- ECLIPSE's manifest's caps are the moments' (MomentSpeed times ClubRig's own): BASELINE's share is of ClubRig's
+		-- (a venue session sets its own venue's, VenueTrack.Deps.speedScale)
+		speedScale = EclipseManifest.speedScale(kit.ClubLife.Rave.Cones),
 		-- the farthest beam the heads draw (Show.Throw, their Range): a target beyond it slides in along the floor, as
 		-- ClubRig's HeadRange floor approach does
 		reach = show.Throw,
