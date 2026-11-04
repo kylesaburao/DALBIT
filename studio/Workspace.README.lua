@@ -6964,11 +6964,13 @@ Interfaces     Stadium.interfaces (plan studs): washR, washZ0, washZ1 (s3's
                .047, .048, .073 and .074 (the joints). Openings cut from
                peers: s3's seoul_production.riser_boxes (required: without it
                the section stops with an error), and s5's
-               seoul_below.stadium_heads, used when present on the branch,
-               else provisional values printing PROVISIONAL lines. The
-               towers' side of each joint (face, terrace ends, arch springs)
-               is s4's seoul_towers.joint, used when present, else s4's
-               values (GUST and SKY GATE mirrored by answer 109) in
+               seoul_below.stadium_heads (required: the wells, the arrival
+               well, the deck's openings and their step-offs; without it no
+               stadium module builds and the checks give one FAIL naming
+               seoul_below.stadium_heads). The towers' side of each joint
+               (face, terrace ends, arch springs) is s4's
+               seoul_towers.joint, used when present, else s4's values
+               (GUST and SKY GATE mirrored by answer 109) in
                seoul_stadium.py printing PROVISIONAL lines.
 Checks         seoul_plan.py prints: every s2 archive id built or omitted, the
                part budgets, no coplanar overlap, no interpenetration, the
