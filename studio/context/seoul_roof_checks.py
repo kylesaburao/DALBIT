@@ -22,9 +22,9 @@ API (seoul_roof's module contract)
                      137's dropped beams (dims.DROPPED_RIG) are left out (INFO);
                    and every Roof row over a terrace (the hull of its joint's end points) at least
                      dims.TERRACE_HEADROOM over its floor (the joint's terrace z)
-      towers     no Roof row inside a tower's outline (its outline at heights through the row's own z range,
-                 dims.TOWER_SAMPLES of them) by more than JOINT_TOL, and every Roof row off the seats at least the
-                 slot outside it
+      towers     no Roof row inside a tower's outline (the facade's stepped outline, seoul_roof.band_outlines through
+                 the row's own z range: dims.TOWER_SAMPLES heights and either side of each recess step) by more than
+                 JOINT_TOL, and every Roof row off the seats at least the slot outside it
       overlap    no coplanar overlap and no interpenetration past JOINT_TOL among all the Roof rows, whichever module
                  wrote them (seoul_stadium_checks.coplanar and solids), the offenders counted by module pair
       budget     the Roof's parts per module and in all; once every module builds, inside dims.BUDGET_MIN to
@@ -46,6 +46,7 @@ line).
 """
 from __future__ import annotations
 
+import functools
 import importlib
 import importlib.util
 import math
@@ -415,12 +416,22 @@ def terrace_lines(roof_solids: Sequence[Solid], terraces: Sequence[Terrace], hea
 
 # --------------------------------------------------------------------------------------------- the towers' outlines
 OutlineAt = Callable[[float], list[geom.Point2]]
+BandOutlines = Callable[[float, float], list[list[geom.Point2]]]
 
 
 class TowerBand(NamedTuple):
     key: str
     outline_at: OutlineAt
     samples: int                 # heights sampled through a row's z range (dims.TOWER_SAMPLES)
+    outlines: Optional[BandOutlines] = None   # the outlines from z0 to z1 (seoul_roof.band_outlines: the samples and
+                                              # either side of each recess step), else the samples alone
+
+
+def _outlines(band: TowerBand, z0: float, z1: float) -> list[list[geom.Point2]]:
+    """The tower's stepped outlines a row's z range meets: band.outlines when given, else band.samples heights."""
+    if band.outlines is not None:
+        return band.outlines(z0, z1)
+    return [band.outline_at(z0 + (z1 - z0) * j / (band.samples - 1)) for j in range(band.samples)]
 
 
 def plan_gap(hull: Sequence[geom.Point2], outline: Sequence[geom.Point2]) -> float:
@@ -440,12 +451,11 @@ def plan_gap(hull: Sequence[geom.Point2], outline: Sequence[geom.Point2]) -> flo
 
 def _row_gap(s: Solid, band: TowerBand) -> float:
     hull = _plan_hull(s)
-    z0, z1 = s.box[2], s.box[5]
-    return min(plan_gap(hull, band.outline_at(z0 + (z1 - z0) * j / (band.samples - 1))) for j in range(band.samples))
+    return min(plan_gap(hull, outline) for outline in _outlines(band, s.box[2], s.box[5]))
 
 
 def _band_box(band: TowerBand, z0: float, z1: float, pad: float) -> tuple[float, float, float, float]:
-    pts = [p for j in range(band.samples) for p in band.outline_at(z0 + (z1 - z0) * j / (band.samples - 1))]
+    pts = [p for outline in _outlines(band, z0, z1) for p in outline]
     return (min(p[0] for p in pts) - pad, min(p[1] for p in pts) - pad, max(p[0] for p in pts) + pad,
             max(p[1] for p in pts) + pad)
 
@@ -760,7 +770,8 @@ def checks(ctx: Any, tables: dict[str, Any], shell: Any, dims: Any) -> list[Chec
     owner, attributed = owner_fn(counts, len(rows))
     zones = seat_zones(ctx, ins)
     solids = [solid_of(row, owner(i), i, "", zones) for i, row in enumerate(rows, start=1)]
-    bands = [TowerBand(t.key, t.outline_at, dims.TOWER_SAMPLES) for t in ins.towers]
+    bands = [TowerBand(t.key, t.outline_at, dims.TOWER_SAMPLES, functools.partial(roof.band_outlines, t))
+             for t in ins.towers]
     out = _clearance(ctx, ins, dims, solids, zones)
     out += tower_lines(solids, bands, ins.slot_w, JOINT_TOL)
     out += overlap_lines(rows, owner, JOINT_TOL)

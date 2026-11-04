@@ -19,7 +19,8 @@ What it owns
   shell) need to stop JOINT_GAP short of each other at their nearest corners, and at least JOINT_GAP past the turn
   of their thickness, so their side faces (in one plane) never overlap; a joint's widest opening is a hairline
   (Layout.joint_max, reported).
-- The laps (dims' layers): courses alternate between two levels over the boards' line S + dims.DECK_T, even courses
+- The laps (dims' layers): courses alternate between two levels over the boards' line S + dims.DECK_T (the top of
+  seoul_roof_deck's boards, which that module owns and builds; this module builds none), even courses
   low (their underside on that line) and odd courses high (high_lift more), and each high course is dims.SHINGLE_LAP
   wider each side than its strip, so it laps both low neighbours; a high course's underside clears a low course's top
   by high_lift - SHINGLE_T.

@@ -75,6 +75,19 @@ def test_springs(ctx):
         end = (p[0] + d[0] * ins.slot_w, p[1] + d[1] * ins.slot_w, p[2])
         check(math.dist(end, f.face) < TOL and math.dist(d, f.dir) < TOL,
               "%s %s's spring plus slot_w along dir is its edge beam's end face" % (r[roof.K_TOWER], r[roof.K_ROLE]))
+    test_seat_spring(springs, roof.seat_face(ctx, ins.seat_beam))
+
+
+def test_seat_spring(springs, face):
+    """SKY GATE's spine spring (answer 142): the roof seat's SHOE_DEPTH out along beam 002's face's outward normal,
+    its dir that normal."""
+    seat = roof.roof_seat()
+    r = next(r for r in springs if r[roof.K_TOWER] == dims.SEAT_BEAM_TOWER and r[roof.K_ROLE] == roof.ROLE_SPINE)
+    p, n, a = r[roof.K_POINT], face[seat.MF_OUT], face[seat.MF_A]
+    out = (p[0] - a[0]) * n[0] + (p[1] - a[1]) * n[1]
+    check(abs(out - seat.SHOE_DEPTH) < TOL, "SKY GATE's spine spring %.6f out from %s's face (SHOE_DEPTH %g)"
+          % (out, dims.SEAT_BEAM, seat.SHOE_DEPTH))
+    check(math.dist(r[roof.K_DIR], n) < dims.FIT_TOL, "SKY GATE's spine spring's dir is the face's normal")
 
 
 def test_edges(ctx):
@@ -106,8 +119,8 @@ def test_envelopes(ctx):
         spring, (_, h) = c[roof.K_SPRING], c[roof.K_SECTION]
         first = min((b for e, b in zip(envs, boxes) if e[roof.E_ROLE] == roof.ENV_SPINE),
                     key=lambda b: math.dist(b.c[:2], spring[:2]))
-        check(first.s[2] <= h + dims.skin_up() + envelopes.RUN_RISE + TOL,
-              "%s's spine box at its spring is its section and skin within RUN_RISE (%.3f tall)"
+        check(first.s[2] <= h + dims.skin_up() + dims.RUN_RISE + TOL,
+              "%s's spine box at its spring is its section and skin within dims.RUN_RISE (%.3f tall)"
               % (c[roof.K_TOWER], first.s[2]))
 
 
@@ -139,6 +152,7 @@ def test_no_rig_calls(ctx):
         raise RuntimeError("called s3's rig_envelopes")
 
     prod.rig_envelopes = refuse
+    held_memo = vars(ctx).pop(roof.INPUTS_MEMO, None)   # build the inputs afresh under the refusing stub
     try:
         roof.roof_springs(ctx)
         roof.spine_curves(ctx)
@@ -147,6 +161,8 @@ def test_no_rig_calls(ctx):
         ok = False
     finally:
         prod.rig_envelopes = held
+        if held_memo is not None:
+            setattr(ctx, roof.INPUTS_MEMO, held_memo)
     check(ok, "roof_springs and spine_curves never call s3's rig_envelopes")
 
 
@@ -161,7 +177,22 @@ def test_section_and_checks(ctx):
         check(ok, msg)
 
 
+def test_unfolded():
+    """A chain bulging toward the tower by less than a member's mitres loses that vertex; the edge moves only toward
+    the stage and its ends stay."""
+    w = dims.TOWER_EDGE_W
+    bump = (dims.FIT_TOL * 20, 5.05)        # right of the chain's +y heading: the tower's side
+    chain = [(0.0, 0.0), (0.0, 5.0), bump, (0.0, 5.1), (0.0, 10.0)]
+    check(roof._band_fold(chain, w) is not None, "unfolded: the toy chain's band folds at the bump")
+    got = roof.unfolded(chain, w)
+    check(roof._band_fold(got, w) is None and bump not in got and got[0] == chain[0] and got[-1] == chain[-1],
+          "unfolded: the bump left out, the band convex, the ends kept (%s)" % got)
+    plain = [(0.0, 0.0), (0.0, 5.0), (-1.0, 10.0)]
+    check(roof.unfolded(plain, w) == plain, "unfolded: a chain that doesn't fold is kept")
+
+
 def main():
+    test_unfolded()
     ctx = make_ctx()
     test_springs(ctx)
     test_edges(ctx)
