@@ -78,7 +78,10 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
      the question being asked. rave.sh runs only on that final train, and nobody else reruns it.
   7. **Spend fewer tokens** (the user, 2026-11-03: "Tell the builders to be more efficient"):
      - One regenerate per builder per round: fix helpers run their unit tests only; the builder's one integrator
-       folds the fixes, then regenerates and runs `--check` and the section suites once.
+       folds the fixes, then regenerates and runs `--check` and the section suites once. No per-fix rebuild or check,
+       even when fixes land one after another (the user: "If each fix requires a rebuild and fixes are serial, we
+       shouldn't be doing expensive checks literally every single time"): fixes queue on the integrator, and whatever
+       the one check still fails goes back as one more batched round. Stop any per-fix rebuild already running.
      - Helpers end with their report in a file (`<scratchpad>/<builder>/<helper>.md`) and its path, so the builder
        reads it on its own armed wait; the director doesn't forward helper reports.
      - Waiting with nothing for the director: end the turn with one line, no SendMessage (this overrides "Report every
