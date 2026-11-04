@@ -5,8 +5,8 @@ stdlib only; no design values but MIN_PIECE.
 
 Polygons: in_poly, dist_pt_poly, dist_poly_poly, band_xrange, band_overlap_xrange, band_yrange, edge_hit, clip_half
 (a convex window) and strip_reach take any simple polygon, convex or concave (a tower's footprint clipped to the drum's
-line is concave); overlap, clip, carve, cut_round and clip_fit take convex ones only (SAT): split a concave one with
-convex_parts first.
+line is concave); overlap, clip, carve, cut_round, clip_fit and fit_all take convex ones only (SAT): split a concave
+one with convex_parts first.
 
     convex_parts(poly), is_simple(poly), is_convex(poly)
     rect_pts(r), ccw(pts), convex_hull(pts), edges(poly), overlap(a, b, grow), in_poly(p, poly), box_poly(box),
@@ -19,6 +19,7 @@ convex_parts first.
     nearest_in(spans, x, inset): x moved into the nearest span, shrunk by inset (or None)
     clip(r, poly, grow) / clip_all(r, polys, grow): r cut back along one of its own axes to clear poly (or None)
     clip_fit(r, polys, grow, tol): as clip_all, halving r where a cut would leave more than tol open beside poly
+    fit_all(rects, polys, grow, tol): clip_fit over each of rects, one flat list
     disc_span(centre, radius, p, u, d0, d1) / disc_clear(centre, radius, p, u, t0, t1, d0, d1): a strip along a line
     against a disc (where it meets it, and what of a length of it stays clear)
     carve(r, poly, grow) / carve_all(rects, polys, grow): r less poly's bounding box in r's axes (up to four rects)
@@ -230,6 +231,12 @@ def clip_fit(r, polys, grow, tol):
             out.append(cur)
     return out
 
+
+
+def fit_all(rects, polys, grow, tol):
+    """Each of rects through clip_fit(r, polys, grow, tol): every cut end within tol of the polygons, at any angle
+    between a rect and a polygon (where carve leaves the polygon's bounding box in the rect's axes open)."""
+    return [q for r in rects for q in clip_fit(r, polys, grow, tol)]
 
 def disc_span(centre, radius, p, u, d0, d1):
     """The (t0, t1) along the line p + u t (u a unit vector) where a strip on it, d0 <= d <= d1 along n = (u.y, -u.x)
