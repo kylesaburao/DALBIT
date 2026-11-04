@@ -26,11 +26,12 @@ What it builds (plan studs, z above the street; every size from seoul_roof_dims,
   the wedge filling to the face), never into it (the spines' and edges' rule, b1 2026-11-03: no part crosses into their oak), so the
   through-tenon ends show only at the nodes. A rib whose section reaches into a spine it runs beside ends at that
   spine's face; every end stays dims.HUB_CLEAR off the root (the plane square to the root's ray, tangent to it).
-- Conflicts (the resolve pass over the parts' volumes and faces, the members' stand-ins included): a node whose plate
-  would meet a member or another part is left out (its ribs still cut at the crossing); a fill that would meet another
-  part or lie in one plane with one is shortened clear (its tip drawn back toward its rib's end), left out only when
-  even COPLANAR_SET long it meets; failing those, the shorter of two meeting rib pieces. Each is counted and printed
-  (WARN).
+- Conflicts (the resolve pass, seoul_roof_ribs_resolve, over the parts' volumes and faces, the members' stand-ins
+  included): a node whose plate would meet a member or another part is left out (its ribs still cut at the crossing);
+  a fill that would meet another part or lie in one plane with one is shortened clear (its tip drawn back toward its
+  rib's end), left out only when even COPLANAR_SET long it meets; failing those, the shorter of two meeting rib pieces
+  is shortened from its end toward the other until that end lands on it (not at a station), else left out. Each is
+  counted and printed (WARN).
 The members' faces come from the shell and dims alone (members are plumb, as RowWriter.member builds them): a spine is
   its section's w wide about tower i's spine line (the ray at its spine angle from the root); a mouth's edge beam lies
   dims.EDGE_W inside its edge line (Shell.mouth at dims.EDGE_SAMPLES, chord by chord); a tower edge member

@@ -9,11 +9,11 @@ What it builds (plan studs, z above the street; every size from seoul_roof_dims,
   over its footprint (sampled on a FIT_GRID grid, FIT_MARGIN / 2 to spare), and it is DECK_T less DECK_SAG_SHARE of
   DECK_T thick, so while S strays from the plane by at most that share less FIT_MARGIN over the footprint, the whole
   board lies inside the layer.
-- The cover: each lobe of seoul_roof_geom.lobe_bounds less its members (the spines w / 2 each side of their lines, w
-  from spine_curves' sections; each mouth's edge beam dims.EDGE_W inside its edge line, chord by chord at
-  dims.EDGE_SAMPLES; each tower edge dims.TOWER_EDGE_W inside its chain; the crown hub ribs.HUB_CLEAR round the root),
-  every inner face a plumb plane, consecutive faces mitred (a step between near-parallel ones), a face whose edge
-  would run backward left out (cover()).
+- The cover: each lobe of seoul_roof_geom.lobe_bounds whole, over its members' tops (every member's top is on S, so
+  the layer above it is the deck's: the boards run to the spines' lines, each mouth's edge line chord by chord at
+  dims.EDGE_SAMPLES and each tower edge's chain, and the skin never stands off the deck over a member), less the
+  crown hub dims.HUB_CLEAR round the root; every face a plumb plane, consecutive faces mitred (a step between
+  near-parallel ones), a face whose edge would run backward left out (cover()).
 - The runs: one board run per bay of the lobe's first rib family (seoul_roof_geom.ribs; the bay between the spine's
   line and rib 1 is laid along the spine, every other along its two ribs' bisector), and, past the family's last rib
   where no first rib bounds a bay, parallel strips dims.RIB_PITCH wide laid along that last rib. A run's sides keep
@@ -23,9 +23,9 @@ What it builds (plan studs, z above the street; every size from seoul_roof_dims,
   boards of a run keep Kit.Detail.SEAM_W apart (the reveal that reads as boards) about the plane square to the run
   between them.
 - The ends: a board's corners all stay FACE_SET inside the cover's plumb faces, the outermost there (the conservative
-  side of its top and underside), so its ends lie flush on the member it meets; where a face crosses the board
-  obliquely the board is a box and the oak wedges filling to the face (the board's region cut at its outline's
-  corners into trapezoids, each a box and up to two right-angled wedges in the board's plane).
+  side of its top and underside), so its ends lie flush on the roof's edge, a spine's line or the hub; where a face
+  crosses the board obliquely the board is a box and the oak wedges filling to the face (the board's region cut at
+  its outline's corners into trapezoids, each a box and up to two right-angled wedges in the board's plane).
 - Misfits: a board still over the share at BOARD_MIN, or over a crease of S (a bend sharper than a BOARD_MIN board
   can follow within the share, Sizes.crease), is kept at that size and listed with its plan point (WARN): S's creases
   along the tower edges are the shell's to smooth, never worked round with smaller boards.
@@ -58,6 +58,7 @@ from typing import Any, NamedTuple, Optional, Sequence
 
 import seoul_roof_geom as geom
 import seoul_roof_ribs as ribs
+import seoul_roof_ribs_layout as rlay
 import seoul_rows as rows
 import seoul_stadium_checks as sc
 
@@ -102,7 +103,8 @@ FIT_TOL = JOINT_TOL / 10  # a board's fit is settled when its underside moves le
 FIT_MARGIN = 2 * LAYER_TOL   # the fit keeps this much of the layer spare for S between its samples: the underside
                              # half of it over S's highest sample, the stray half of it under the share
 SLICE_MIN = COPLANAR_SET  # a board piece thinner than this is left out
-FACE_SET = COPLANAR_SET   # a board stops this short of a member's face: flush to the eye, never in its plane
+FACE_SET = COPLANAR_SET   # a board stops this short of a cover face: flush to the eye, never in its plane
+MEMBER_DEPTH = 0.0        # a cover face's depth inside its lobe boundary: on it, the boards over the members' tops
 BOX_CORNERS = 8           # seoul_rows.corners of a box (4 * (+X) + 2 * (+Y) + (+Z)); its underside's are at local -Y
 BOX_BOTTOM = (0, 1, 4, 5)
 
@@ -199,11 +201,11 @@ class Board(NamedTuple):
     sag: float              # S's stray from its plane over its footprint
     bend: float             # S's sharpest bend over it (per stud)
     misfit: bool
-    parts: list[ribs.Part]
+    parts: list[rlay.Part]
 
 
 class Deck(NamedTuple):
-    parts: list[ribs.Part]
+    parts: list[rlay.Part]
     boards: list[Board]
     counts: dict[str, int]
     cover: list[Poly]
@@ -263,12 +265,12 @@ def _foot(f: Face2, v: P2) -> P2:
 
 
 def _faces(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]], k: int, hub: float) -> list[Face2]:
-    """Lobe k's inner faces in order round it: the hub's chords, then each boundary edge's member face, a step
-    between two near-parallel faces at different depths, one face for two on one line."""
+    """Lobe k's inner faces in order round it: the hub's chords, then each boundary edge's face on the edge itself (the
+    spines' lines, the edge lines and the tower edges: every member's top is on S, so the boards run over it and the
+    skin never stands off the deck there), a step between two near-parallel faces at different depths, one face for
+    two on one line. spines (each seat's (w, h)) is accepted for the contract and not read."""
     bounds = geom.lobe_bounds(shell, k, dims.EDGE_SAMPLES)
-    depth = {geom.TOWER_KIND: dims.TOWER_EDGE_W, geom.MOUTH_KIND: dims.EDGE_W}
-    faces = [_face_on(b.a, b.b, spines[b.key][0] / 2 if b.kind == geom.SPINE_KIND else depth[b.kind])
-             for b in bounds]
+    faces = [_face_on(b.a, b.b, MEMBER_DEPTH) for b in bounds]
     dirs = [geom.unit2((b.b[0] - b.a[0], b.b[1] - b.a[1])) for b in bounds]
     out = _hub(shell.root, faces[-1], dirs[-1], faces[0], dirs[0], hub)
     for i, f in enumerate(faces):
@@ -306,7 +308,7 @@ def _outline(fs: list[Face2]) -> Poly:
 
 
 def cover(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]]) -> list[Poly]:
-    return [_outline(_faces(shell, dims, spines, k, ribs.HUB_CLEAR)) for k in range(len(shell.seats))]
+    return [_outline(_faces(shell, dims, spines, k, dims.HUB_CLEAR)) for k in range(len(shell.seats))]
 
 
 def clip(poly: Poly, f: Face2, label: Optional[Face2]) -> Poly:
@@ -616,17 +618,17 @@ def _merge(ps: list[Piece]) -> list[Piece]:
     return out
 
 
-def _part(fr: Frame, pc: Piece, under: float, sz: Sizes, sid: str, owner: ribs.Owner) -> ribs.Part:
+def _part(fr: Frame, pc: Piece, under: float, sz: Sizes, sid: str, owner: rlay.Owner) -> rlay.Part:
     shape, s, w, ls, lw, ks, kw = pc
     mid = under + sz.t / 2
     if shape == rows.SHAPE_BOX:
         c = _plan(fr, s + ls / 2, w + lw / 2, mid)
-        return ribs.Part(shape, c, ls, lw, sz.t, fr.t, fr.n, sz.oak, LOCKED, C_BOARD, sid, owner)
+        return rlay.Part(shape, c, ls, lw, sz.t, fr.t, fr.n, sz.oak, LOCKED, C_BOARD, sid, owner)
     ey = _mul(fr.b, float(kw))            # the w leg, from the right angle
     along = _mul(fr.t, float(ks))         # the s leg
     ex = _cross(ey, _mul(along, -1.0))
     c = _add(_add(_plan(fr, s, w, mid), _mul(ey, lw / 2)), _mul(along, ls / 2))
-    return ribs.Part(shape, c, sz.t, ls, lw, ex, ey, sz.oak, LOCKED, C_BOARD_CUT, sid, (C_BOARD_CUT,) + owner[1:])
+    return rlay.Part(shape, c, sz.t, ls, lw, ex, ey, sz.oak, LOCKED, C_BOARD_CUT, sid, (C_BOARD_CUT,) + owner[1:])
 
 
 # --------------------------------------------------------------------------------------------- a run

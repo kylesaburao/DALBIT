@@ -367,11 +367,70 @@ def tower_edge(ctx: Any, tower: Tower, z0: float, z1: float, slot: float) -> lis
     """The roof's edge along the tower: slot off its outlines anywhere from z0 to z1 and dims.BEAM_GAP off each
     exposed member standing there (member_keep_off), between its face's end rays, on rays FACE_RAY_STEP apart and
     through the faces' and members' vertices, with rays added until no chord comes closer than the slot (the gap at a
-    member) less dims.FIT_TOL (seoul_roof_geom.slot_edge)."""
+    member) less dims.FIT_TOL (seoul_roof_geom.slot_edge), then unfolded for the TOWER_EDGE_W members along it."""
     a0, a1 = _face_rays(ctx, tower)
     outlines = band_outlines(tower, z0, z1)
-    return geom.slot_edge((ctx.root.x, ctx.root.y), outlines, a0, a1, slot, math.radians(FACE_RAY_STEP),
+    edge = geom.slot_edge((ctx.root.x, ctx.root.y), outlines, a0, a1, slot, math.radians(FACE_RAY_STEP),
                           dims.FIT_TOL, member_keep_off(tower, outlines, z0, z1))
+    return unfolded(edge, dims.TOWER_EDGE_W)
+
+
+def _band_fold(chain: Sequence[geom.Point2], w: float) -> Optional[int]:
+    """The first chord whose mitred quad w in from the chain (the stage on its left, as the members along it are
+    built) is not convex, or None."""
+    n = len(chain) - 1
+    normals = []
+    for j in range(n):
+        d = geom.unit2((chain[j + 1][0] - chain[j][0], chain[j + 1][1] - chain[j][1]))
+        normals.append((-d[1], d[0]))
+    inner = []
+    for j in range(n + 1):
+        if j == 0 or j == n:
+            m = normals[0] if j == 0 else normals[n - 1]
+        else:
+            a, b = normals[j - 1], normals[j]
+            k = 1.0 + a[0] * b[0] + a[1] * b[1]
+            m = ((a[0] + b[0]) / k, (a[1] + b[1]) / k)
+        inner.append((chain[j][0] + m[0] * w, chain[j][1] + m[1] * w))
+    for j in range(n):
+        if not geom.convex_ccw([chain[j], chain[j + 1], inner[j + 1], inner[j]]):
+            return j
+    return None
+
+
+def _turn_and_bulge(chain: Sequence[geom.Point2], j: int) -> tuple[float, float]:
+    """Interior vertex j's turn (the cross product of its chords, positive turning toward the stage) and how far it
+    stands off the chord between its neighbours."""
+    a, v, b = chain[j - 1], chain[j], chain[j + 1]
+    turn = (v[0] - a[0]) * (b[1] - v[1]) - (v[1] - a[1]) * (b[0] - v[0])
+    span = math.dist(a, b)
+    bulge = abs((b[0] - a[0]) * (v[1] - a[1]) - (b[1] - a[1]) * (v[0] - a[0])) / span if span > geom.EPS else 0.0
+    return turn, bulge
+
+
+def unfolded(chain: Sequence[geom.Point2], w: float) -> list[geom.Point2]:
+    """The chain with interior vertices left out until every member band w in from it is convex chord by chord: a
+    vertex within dims.FIT_TOL of its predecessor, else, at a folding chord, its end vertex that turns toward the stage
+    standing least off its neighbours' chord. Such a vertex bulges toward the tower, so its neighbours' chord lies on
+    the stage side of it: the edge only moves away from the tower (the slot never narrows); the ends stay."""
+    pts = [chain[0]]
+    for p in chain[1:-1]:
+        if math.dist(pts[-1], p) > dims.FIT_TOL:
+            pts.append(p)
+    if len(pts) > 1 and math.dist(pts[-1], chain[-1]) <= dims.FIT_TOL:
+        pts.pop()
+    pts.append(chain[-1])
+    while len(pts) > 2:
+        j = _band_fold(pts, w)
+        if j is None:
+            break
+        cands = [(bulge, k) for k in (j, j + 1) if 0 < k < len(pts) - 1
+                 for turn, bulge in [_turn_and_bulge(pts, k)] if turn > 0]
+        if len(cands) == 0:
+            raise ValueError("seoul_roof: the tower edge folds at %s with no vertex turning toward the stage"
+                             % (pts[j],))
+        pts.pop(min(cands)[1])
+    return pts
 
 
 # --------------------------------------------------------------------------------------------- the shell

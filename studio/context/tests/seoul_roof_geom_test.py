@@ -143,8 +143,10 @@ def test_lattice(s):
         check(len(first) > 0 and len(second) > 0, "lobe %d has both families" % k)
         n = len(s.seats)
         for fam, tower in ((first, k), (second, (k + 1) % n)):
-            check(all(ln.start == (geom.TOWER_KIND, tower) for ln in fam), "lobe %d's family from tower %d starts on "
-                  "its edge" % (k, tower))
+            check(all(ln.start in ((geom.TOWER_KIND, tower), (geom.MOUTH_KIND, k)) for ln in fam),
+                  "lobe %d's family from tower %d starts on its edge or the mouth" % (k, tower))
+            check(fam[0].start == (geom.TOWER_KIND, tower), "lobe %d's family from tower %d starts by its edge"
+                  % (k, tower))
             check(all(s.inside(*ln.a) and s.inside(*ln.b) for ln in fam), "lobe %d's ribs stay on the roof" % k)
         nodes = geom.crossings(k, first, second)
         check(len(nodes) > len(first), "lobe %d's families cross into a lattice (%d nodes)" % (k, len(nodes)))

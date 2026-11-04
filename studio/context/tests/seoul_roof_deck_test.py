@@ -117,7 +117,7 @@ def test_build(ctx):
     check(all(p.finish == rows.FINISH_PALETTE + dims.OAK for p in d.parts), "every deck part is pale oak")
     root = ins.shell.root
     near = min(math.dist(c[:2], root) for p in d.parts for c in rows.corners(deck.ribs.part_row(p)))
-    check(near >= deck.ribs.HUB_CLEAR - deck.JOINT_TOL, "every deck part stays HUB_CLEAR off the root (%.3f)" % near)
+    check(near >= dims.HUB_CLEAR - deck.JOINT_TOL, "every deck part stays HUB_CLEAR off the root (%.3f)" % near)
     for ok, msg in deck.checks(ctx, {}, ins.shell, dims):
         check(ok, msg)
         if ok and (msg.startswith(INFO_PREFIX) or msg.startswith(deck.WARN)):

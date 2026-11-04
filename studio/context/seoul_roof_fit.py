@@ -64,7 +64,7 @@ K_TOWER, K_ROLE, K_POINT, K_DIR, K_SECTION, K_POINTS = "tower", "role", "point",
 ROLE_SPINE = "spine"      # seoul_roof.ROLE_SPINE
 ROOF_MODULE = "seoul_roof"   # its plate_gap and band_outlines, read in the checks (it loads this module lazily)
 ROOF_SEAT, SEAT_SHOES = "seoul_towers_roof_seat", "shoes"
-SEAT_SOFFIT = "FB_SOFFIT"   # the roof seat's name for face_band's published recess soffit z over a seat (b4's raise)
+SEAT_SOFFIT = "FB_SOFFIT"   # the roof seat's name for face_band's soffit() -> the built recess's soffit z over a seat
 FILL_CUTS, RECESS = "seoul_towers_fill_cuts", "seoul_towers_facade_recess"   # b4's SLOT_H and Z_STEP
 RIG_MODULE = "seoul_production_rig"
 ANGLE_STEP = 1.0          # degrees between the samples round the fins and the rings
@@ -213,7 +213,7 @@ def _soffit(ins: Any, springs: list[dict[str, Any]], band: dict[str, Any]) -> li
     need = max(top, slot)
     z1 = dims.MOUTH_CROWN_Z + dims.skin_up()
     published = hasattr(seat, SEAT_SOFFIT) and getattr(seat, SEAT_SOFFIT) in band
-    soffit = band[getattr(seat, SEAT_SOFFIT)] if published else _soffit_at(band, r[K_POINT][2], z1)
+    soffit = band[getattr(seat, SEAT_SOFFIT)]() if published else _soffit_at(band, r[K_POINT][2], z1)
     what = "%s soffit over %s's spine seat: %s; the spine's top plus SHOE_MARGIN %.2f, the slot band's top %.2f" % (
         "the roof seat's" if published else "face_band's recess", r[K_TOWER],
         "none up to z %.2f" % z1 if soffit is None else "z %.2f" % soffit, top, slot)
