@@ -23,12 +23,14 @@ API
                     hangers' length at the spines, INFO)
           rig       every rig envelope inside the outline but the trusses (the spines replace them) and answer 137's
                     dropped beams (dims.DROPPED_RIG, an INFO line while they are there) and the beam SKY GATE's spine
-                    bears on (dims.SEAT_BEAM), and every show fixture, at
-                    least dims.FIXTURE_CLEAR under the underside
+                    bears on (dims.SEAT_BEAM), and every show fixture, at least dims.FIXTURE_CLEAR under the underside;
+                    an exposed member (s3's Exposed field, at a tower's face beside the seats) at least dims.BEAM_GAP
           seats     each spring's end box and shoe (b3's shoes(ctx), else a box round the spring) at least
                     dims.BEAM_GAP from every rig envelope but the trusses and the dropped beams (SKY GATE's spine
                     bears on its beam)
           estimate  the lattice's ribs, nodes and shingle cells and the part estimate against answer 130 (INFO)
+    seat_boxes(ctx, ins, springs) -> [(name, (centre, size, yaw), spring)]: each spring's end box and shoe (the seats
+        line's boxes; seoul_roof_checks' seat zones).
 """
 from __future__ import annotations
 
@@ -43,6 +45,7 @@ import seoul_stadium as stadium
 import seoul_stadium_dims as sdims
 
 Check = tuple[bool, str]
+Box = tuple[Sequence[float], Sequence[float], float]   # (centre, size, yaw): rig_envelopes' C, S and Yaw
 INFO = True
 PRODUCTION, RIG, RINGS, FIXTURES = "Production", "Rig", "Rings", "Fixtures"
 RING_ID, RING_IN, RING_OUT, RING_TOP = "Id", "InnerR", "OuterR", "ZMax"
@@ -57,6 +60,8 @@ ANGLE_STEP = 1.0          # degrees between the samples round the fins and the r
 NEAR_TOWER = 60.0         # studs: the mouths' stretch and the shell's depth checked against a tower
 INWARD_STEP = 4.0         # studs between the shell's samples inward from a tower edge
 BEARING_TOL = 0.5         # degrees: the arrival mouth's crown on the arrival's bearing
+END_SUFFIX = "end"        # a seat box's name ends so for a member's end box
+EXPOSED = "Exposed"       # s3's rig_envelopes field on an exposed member (seoul_production_rigtable.EXPOSED_KEY)
 
 
 def _fmt(p: Sequence[float]) -> str:
@@ -240,15 +245,21 @@ def _under(s: geom.Shell, pts: Sequence[geom.Point2], top: float, depth: float) 
     return min(s.height(*p) - depth for p in pts) - top
 
 
+def _rig_need(e: dict[str, Any]) -> float:
+    """The clearance a rig envelope keeps under the roof: dims.BEAM_GAP for an exposed member (s3's Exposed field: it
+    stands at a tower's face beside the seats), else dims.FIXTURE_CLEAR."""
+    return dims.BEAM_GAP if EXPOSED in e else dims.FIXTURE_CLEAR
+
+
 def _rig_clear(tables: dict[str, Any], ins: Any, depth: float, envelopes: list[dict[str, Any]]) -> list[Check]:
     s, role = ins.shell, _truss_role()
-    worst_env, worst_fx = (math.inf, ""), (math.inf, "")
+    worst_env, worst_fx = (math.inf, 0.0, 0.0, ""), (math.inf, "")
     for e in _kept(envelopes):
         if e[E_ROLE] == role or e[E_ID] == dims.SEAT_BEAM or not s.inside(e[E_C][0], e[E_C][1]):
             continue
         pts = _box_corners(e[E_C], e[E_S], e[E_YAW]) + [(e[E_C][0], e[E_C][1])]
-        clear = _under(s, pts, e[E_C][2] + e[E_S][2] / 2, depth)
-        worst_env = min(worst_env, (clear, e[E_ID]))
+        clear, need = _under(s, pts, e[E_C][2] + e[E_S][2] / 2, depth), _rig_need(e)
+        worst_env = min(worst_env, (clear - need, clear, need, e[E_ID]))
     for f in tables.get(PRODUCTION, {}).get(FIXTURES, []):
         p, size = f[FX_POS], f[FX_SIZE]
         if not s.inside(p[X], p[Y]):
@@ -256,12 +267,12 @@ def _rig_clear(tables: dict[str, Any], ins: Any, depth: float, envelopes: list[d
         reach = math.sqrt(size[X] ** 2 + size[Y] ** 2 + size[Z] ** 2) / 2
         clear = _under(s, [(p[X], p[Y])], p[Z] + reach, depth)
         worst_fx = min(worst_fx, (clear, f[FX_ID]))
-    if worst_env[1] == "":
+    if worst_env[3] == "":
         rig = (INFO, "roof over the rig: no rig member but the trusses (the spines replace them) stands inside the "
                "roof's plan")
     else:
-        rig = (worst_env[0] >= dims.FIXTURE_CLEAR, "roof over the rig: least %.1f studs over %s (at least %g)"
-               % (worst_env[0], worst_env[1], dims.FIXTURE_CLEAR))
+        rig = (worst_env[0] >= 0.0, "roof over the rig: least %.1f studs over %s (at least %g)"
+               % (worst_env[1], worst_env[3], worst_env[2]))
     return [rig,
             (worst_fx[0] >= dims.FIXTURE_CLEAR, "roof over the show's fixtures: least %.1f studs over %s (at least %g)"
              % (worst_fx[0], worst_fx[1], dims.FIXTURE_CLEAR))]
@@ -272,9 +283,12 @@ def _prism(c: Sequence[float], size: Sequence[float], yaw: float) -> tuple[list[
     return _box_corners(c, size, yaw), c[2] - size[2] / 2, c[2] + size[2] / 2
 
 
-def _seat_boxes(ctx: Any, ins: Any, springs: list[dict[str, Any]]) -> list[tuple[str, Any]]:
-    """Per spring its end box (SPRING_BOX_L along dir from the roof's edge) and its shoe: b3's when published."""
-    out = []
+def seat_boxes(ctx: Any, ins: Any, springs: list[dict[str, Any]]) -> list[tuple[str, Box, dict[str, Any]]]:
+    """Per spring (roof_springs' records, in their order) its end box, SPRING_BOX_L along dir from the roof's edge
+    (slot_w out), and its shoe: b3's (seoul_towers_roof_seat.shoes(ctx), in the springs' order) when published, else a
+    stand-in from dims.SHOE_IN behind the spring to the end face, the section grown by dims.SHOE_RIM each side. Each
+    entry is (name, (centre, size, yaw), spring); the checks module's seat zones are these boxes."""
+    out: list[tuple[str, Box, dict[str, Any]]] = []
     for r in springs:
         p, d, (w, h) = r[K_POINT], r[K_DIR], r[K_SECTION]
         yaw = math.degrees(math.atan2(d[1], d[0]))
@@ -283,10 +297,11 @@ def _seat_boxes(ctx: Any, ins: Any, springs: list[dict[str, Any]]) -> list[tuple
         b = (ins.slot_w - dims.SHOE_IN) / 2
         shoe = ((p[0] + d[0] * b, p[1] + d[1] * b, p[2]),
                 (ins.slot_w + dims.SHOE_IN, w + 2 * dims.SHOE_RIM, h + 2 * dims.SHOE_RIM), yaw)
-        out += [("%s %s end" % (r[K_TOWER], r[K_ROLE]), end, r), ("%s %s shoe" % (r[K_TOWER], r[K_ROLE]), shoe, r)]
+        out += [("%s %s %s" % (r[K_TOWER], r[K_ROLE], END_SUFFIX), end, r),
+                ("%s %s shoe" % (r[K_TOWER], r[K_ROLE]), shoe, r)]
     seat = importlib.import_module(ROOF_SEAT) if importlib.util.find_spec(ROOF_SEAT) is not None else None
     if seat is not None and hasattr(seat, SEAT_SHOES):
-        out = [o for o in out if o[0].endswith("end")]
+        out = [o for o in out if o[0].endswith(END_SUFFIX)]
         out += [("shoe %s" % e[E_ID], (e[E_C], e[E_S], e[E_YAW]), r)
                 for e, r in zip(getattr(seat, SEAT_SHOES)(ctx), springs)]   # b3's shoes follow the springs' order
     return out
@@ -296,7 +311,7 @@ def _seats(ctx: Any, ins: Any, springs: list[dict[str, Any]], envelopes: list[di
     role = _truss_role()
     rig = [e for e in _kept(envelopes) if e[E_ROLE] != role]
     worst = (math.inf, "", "")
-    for name, (c, size, yaw), r in _seat_boxes(ctx, ins, springs):
+    for name, (c, size, yaw), r in seat_boxes(ctx, ins, springs):
         a = _prism(c, size, yaw)
         for e in rig:
             if _on_beam(ins, r) and e[E_ID] == dims.SEAT_BEAM:

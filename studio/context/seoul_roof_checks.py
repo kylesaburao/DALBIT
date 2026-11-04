@@ -6,15 +6,18 @@ The suite: python3 studio/context/tests/seoul_roof_checks_test.py
 
 API (seoul_roof's module contract)
     build(w, shell, dims, curves=None) -> None: writes nothing.
-    checks(ctx, tables, shell, dims) -> [(passed, message)], tables the Roof's own (encoded). The lines:
+    checks(ctx, tables, shell, dims) -> [(passed, message)], tables the Roof's own (encoded, with seoul_roof.section's
+      MODULE_ROWS). The lines:
       clearance  every Roof row's least distance (exact, between the parts' convex solids) to the peers' rows:
                    Stadium (the drum's fin crown, cornice and end screens) at least dims.OPEN_BAND_MIN;
                    Towers (terraces, end screens, glass) at least the slot (seoul_roof.slot_w); a Roof row and a
-                     Towers row meeting the same seat (a spring's shoe and member end, seat_zones) may touch,
+                     Towers row meeting the same seat (seoul_roof_fit.seat_boxes: a spring's shoe and member end) may
+                     touch,
                      overlapping at most JOINT_TOL;
-                   Production: the rings at least dims.RING_CLEAR and every other row (fixtures, speakers, pylons,
-                     columns, cross members) at least dims.FIXTURE_CLEAR, a Roof row at a seat at least dims.BEAM_GAP
-                     from any; the primary hangers (the spine-hanger contacts) and beam 002 at SKY GATE's seat
+                   Production: the rings at least dims.RING_CLEAR, the exposed members' rows (s3's rig_envelopes
+                     carrying Exposed: the columns and beam at a tower's glass, beside the seats) at least
+                     dims.BEAM_GAP, and every other row (fixtures, speakers, pylons, columns, cross members) at least
+                     dims.FIXTURE_CLEAR, a Roof row at a seat at least dims.BEAM_GAP from any; the primary hangers (the spine-hanger contacts) and beam 002 at SKY GATE's seat
                      (dims.SEAT_BEAM, answer 142) may touch; the radial trusses (the spines replace them) and answer
                      137's dropped beams (dims.DROPPED_RIG) are left out (INFO);
                    and every Roof row over a terrace (the hull of its joint's end points) at least
@@ -37,9 +40,9 @@ API (seoul_roof's module contract)
     The pure parts (rows, solids and values passed in, no ctx), for the suite: solid_of, convex_distance,
     clearance_lines, terrace_lines, tower_lines, overlap_lines, budget_lines, height_lines, lowest_lines, flag_lines.
 
-The modules' rows are told apart by rebuilding each module on a fresh writer in MODULES' order (seoul_roof.section
-builds them in that order on one writer), so section row n belongs to the module whose run holds it; when the rebuilt
-counts don't add up to the section's, every row is named ROOF (an INFO line).
+The modules' rows are told apart by the section's MODULE_ROWS (each module's first and last Parts row, in MODULES'
+order); when the tables carry none, or its counts don't add up to the section's rows, every row is named ROOF (an INFO
+line).
 """
 from __future__ import annotations
 
@@ -52,6 +55,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, NamedTuple, Optional, Sequence
 
 import seoul_roof as roof
+import seoul_roof_fit as fit
 import seoul_roof_geom as geom
 import seoul_rows as sr
 import seoul_stadium as stadium
@@ -83,8 +87,8 @@ ID, CENTRE, SIZE, YAW = "Id", "C", "S", "Yaw"   # the rig tables' and b3's shoes
 
 # a peer row's class (Solid.tag)
 PEER_DRUM, PEER_TOWER = "drum", "tower"
-PEER_RIG, PEER_RING, PEER_HANGER, PEER_SEAT_BEAM, PEER_TRUSS, PEER_DROPPED = (
-    "rig", "ring", "hanger", "seat_beam", "truss", "dropped")
+PEER_RIG, PEER_RING, PEER_HANGER, PEER_SEAT_BEAM, PEER_TRUSS, PEER_DROPPED, PEER_EXPOSED = (
+    "rig", "ring", "hanger", "seat_beam", "truss", "dropped", "exposed")
 EXEMPT = (PEER_TRUSS, PEER_DROPPED)
 EXEMPT_WHY = {PEER_TRUSS: "the radial trusses' rows (the spines replace them; s3's)",
               PEER_DROPPED: "answer 137's dropped beams' rows (dims.DROPPED_RIG; s3's)"}
@@ -96,9 +100,10 @@ LBL_TOWER_SEAT = "the towers at the seats (touching allowed)"
 LBL_HANGER = "the primary hangers (touching allowed)"
 LBL_SEAT_BEAM = "beam 002 at SKY GATE's seat (touching allowed)"
 LBL_SEATS = "the rig from the seats"
+LBL_EXPOSED = "the exposed rig members (the seats' gap)"
 LBL_RING = "the rings"
 LBL_RIG = "the rig, fixtures, speakers and pylons"
-LABELS = (LBL_DRUM, LBL_TOWER, LBL_TOWER_SEAT, LBL_HANGER, LBL_SEAT_BEAM, LBL_SEATS, LBL_RING, LBL_RIG)
+LABELS = (LBL_DRUM, LBL_TOWER, LBL_TOWER_SEAT, LBL_HANGER, LBL_SEAT_BEAM, LBL_SEATS, LBL_EXPOSED, LBL_RING, LBL_RIG)
 
 
 # --------------------------------------------------------------------------------------------- solids
@@ -292,6 +297,8 @@ def rule_of(v: Values, r: Solid, p: Solid) -> Optional[Rule]:
         return Rule(LBL_SEAT_BEAM, 0.0, True)
     if seated or p.tag == PEER_SEAT_BEAM:
         return Rule(LBL_SEATS, v.beam_gap, False)
+    if p.tag == PEER_EXPOSED:
+        return Rule(LBL_EXPOSED, v.beam_gap, False)
     if p.tag == PEER_RING:
         return Rule(LBL_RING, v.ring, False)
     return Rule(LBL_RIG, v.fixture, False)
@@ -634,19 +641,16 @@ def _parts(tables: dict[str, Any]) -> list[list[Any]]:
     return sr.reader(tables).decoded()[sr.KEY_PARTS]
 
 
-def module_counts(ctx: Any, shell: Any, dims: Any) -> list[tuple[str, Optional[int]]]:
-    """Each other roof module's parts, rebuilt on a fresh writer in MODULES' order (None: not written)."""
+def module_rows(tables: dict[str, Any]) -> Optional[list[tuple[str, Optional[int]]]]:
+    """Each roof module's Parts rows from the section's MODULE_ROWS, in MODULES' order (None: not written), or None
+    when the tables carry no MODULE_ROWS."""
+    ranges = tables.get(roof.MODULE_ROWS)
+    if ranges is None:
+        return None
     out: list[tuple[str, Optional[int]]] = []
     for name in roof.MODULES:
-        if name == OWN_MODULE:
-            continue
-        mod = stadium.sibling(name, log=None)
-        if mod is None:
-            out.append((name, None))
-            continue
-        w = ctx.rows()
-        mod.build(w, shell, dims)
-        out.append((name, w.count()))
+        r = ranges.get(name)
+        out.append((name, None if r is None else r[1] - r[0] + 1))
     return out
 
 
@@ -671,30 +675,19 @@ def _zone(c: Sequence[float], size: Sequence[float], yaw: float) -> Box3:
             max(q[0] for q in rect), max(q[1] for q in rect), c[2] + size[2] / 2)
 
 
-def seat_zones(ctx: Any, ins: Any, dims: Any) -> list[Box3]:
-    """Each spring's seat as a box: from dims.SHOE_IN behind the face to the slot and dims.SPRING_BOX_L in front,
-    its section grown by dims.SHOE_RIM each side (seoul_roof_fit's stand-in shoe and member end together), and b3's
-    shoes (seoul_towers_roof_seat.shoes) when published."""
-    out: list[Box3] = []
-    for r in roof.springs_of(ins):
-        p, d, (w, h) = r[roof.K_POINT], r[roof.K_DIR], r[roof.K_SECTION]
-        a, b = -dims.SHOE_IN, ins.slot_w + dims.SPRING_BOX_L
-        c = (p[0] + d[0] * (a + b) / 2, p[1] + d[1] * (a + b) / 2, p[2])
-        size = (b - a, w + 2 * dims.SHOE_RIM, h + 2 * dims.SHOE_RIM)
-        out.append(_zone(c, size, math.degrees(math.atan2(d[1], d[0]))))
-    if importlib.util.find_spec(roof.ROOF_SEAT) is not None:
-        seat = importlib.import_module(roof.ROOF_SEAT)
-        if hasattr(seat, roof.SEAT_SHOES):
-            out += [_zone(e[CENTRE], e[SIZE], e[YAW]) for e in getattr(seat, roof.SEAT_SHOES)(ctx)]
-    return out
+def seat_zones(ctx: Any, ins: Any) -> list[Box3]:
+    """Each seat box (seoul_roof_fit.seat_boxes: every spring's end box and shoe, b3's when published) as its plan-
+    aligned bounding box."""
+    return [_zone(c, size, yaw) for _, (c, size, yaw), _ in fit.seat_boxes(ctx, ins, roof.springs_of(ins))]
 
 
-def production_tags(prod: dict[str, Any], dims: Any) -> dict[str, str]:
-    """Archive id -> peer class for the Production rows the rules tell apart (any other is PEER_RIG). s3's rig module
-    is read here, in the checks only."""
+def production_tags(prod: dict[str, Any], dims: Any, exposed: Sequence[str] = ()) -> dict[str, str]:
+    """Archive id -> peer class for the Production rows the rules tell apart (any other is PEER_RIG); exposed the ids
+    of the rig envelopes carrying s3's Exposed field. s3's rig module is read here, in the checks only."""
     rig = importlib.import_module(roof.RIG_MODULE)
     table = prod.get(rig.RIG, {})
-    tags = {e[ID]: PEER_RING for e in table.get(rig.RIG_RINGS, [])}
+    tags = {i: PEER_EXPOSED for i in exposed}
+    tags.update({e[ID]: PEER_RING for e in table.get(rig.RIG_RINGS, [])})
     tags.update({e[ID]: PEER_HANGER for e in table.get(rig.RIG_HANGERS, [])})
     for t in table.get(rig.RIG_TRUSSES, []):
         for key in (rig.TRUSS_CHORDS, rig.TRUSS_VERTICALS, rig.TRUSS_DIAGONALS):
@@ -748,7 +741,8 @@ def _clearance(ctx: Any, ins: Any, dims: Any, solids: list[Solid], zones: list[B
     if len(solids) > 0:
         region = (min(s.box[0] for s in solids), min(s.box[1] for s in solids), min(s.box[2] for s in solids),
                   max(s.box[3] for s in solids), max(s.box[4] for s in solids), max(s.box[5] for s in solids))
-        tags = production_tags(ctx.tables.get(PRODUCTION, {}), dims)
+        exposed = [e[ID] for e in roof.rig_envelopes(ctx) if fit.EXPOSED in e]
+        tags = production_tags(ctx.tables.get(PRODUCTION, {}), dims, exposed)
         for key, tag_of in ((STADIUM, lambda _: PEER_DRUM), (TOWERS, lambda _: PEER_TOWER),
                             (PRODUCTION, lambda source: tags.get(source, PEER_RIG))):
             peers += peer_solids(ctx.tables.get(key, {}), key, tag_of, region, reach(v), zones)
@@ -758,17 +752,20 @@ def _clearance(ctx: Any, ins: Any, dims: Any, solids: list[Solid], zones: list[B
 def checks(ctx: Any, tables: dict[str, Any], shell: Any, dims: Any) -> list[Check]:
     ins = roof.inputs(ctx)
     rows = _parts(tables)
-    counts = module_counts(ctx, shell, dims)
+    recorded = module_rows(tables)
+    counts = [(name, None) for name in roof.MODULES] if recorded is None else recorded
+    counts = [(name, n) for name, n in counts if name != OWN_MODULE]
     owner, attributed = owner_fn(counts, len(rows))
-    zones = seat_zones(ctx, ins, dims)
+    zones = seat_zones(ctx, ins)
     solids = [solid_of(row, owner(i), i, "", zones) for i, row in enumerate(rows, start=1)]
     bands = [TowerBand(t.key, t.outline_at, dims.TOWER_SAMPLES) for t in ins.towers]
     out = _clearance(ctx, ins, dims, solids, zones)
     out += tower_lines(solids, bands, ins.slot_w, JOINT_TOL)
     out += overlap_lines(rows, owner, JOINT_TOL)
     if not attributed:
-        out.append((INFO, "roof rows by module: the modules' rebuilt parts (%d) don't add up to the section's %d, so "
-                    "every row is named %s" % (sum(n or 0 for _, n in counts), len(rows), ROOF)))
+        why = ("the tables carry no %s" % roof.MODULE_ROWS if recorded is None else
+               "its counts (%d) don't add up to the section's %d" % (sum(n or 0 for _, n in counts), len(rows)))
+        out.append((INFO, "roof rows by module: %s, so every row is named %s" % (why, ROOF)))
     out += budget_lines(counts, len(rows), dims.BUDGET_MIN, dims.BUDGET_MAX)
     out += height_lines(solids, _probes(shell, dims), dims.skin_up(), HEIGHT_TOL)
     out += lowest_lines(solids, tables.get(roof.LOWEST_KEY), roof.dry_zone_of(ins)[roof.DZ_ZMAX], JOINT_TOL)
