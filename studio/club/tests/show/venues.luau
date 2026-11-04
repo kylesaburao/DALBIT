@@ -6,7 +6,9 @@
 -- module whose manifest validates, dormant or not; RaveBuses (the default venue's bus the very table RaveBus and
 -- ClubRave.bus are, any other venue's a bus of its own at the same defaults);
 -- VenueRigs (a rig with no venue attribute is ECLIPSE's, an unknown or non-string one runs nothing and warns once, a
--- rig's session starts once and stops on removal, a venue with no Rave values runs no session: VenueRigs.idle);
+-- rig's session starts once and stops on removal, a venue with no Rave values runs no session: VenueRigs.idle; a
+-- venue's plan, VenueRigs.plan: an entry naming a synthetic plan module builds its manifest over that module, ECLIPSE's
+-- over the house Plan, and a name no module answers gives no plan and a reason naming the venue and the module);
 -- BuildNames.Rig's venue attribute and rig tag spelled as VenueNames'; and the two-venue proof: two synthetic venues
 -- (their own manifests through Show/Manifest.validate, every scene Kit lists, one on a club-set Show/TrackData track
 -- and one on a hard-set one) as two EclipseShow adapters stepped interleaved, each one's intents, bus writes, scenes
@@ -53,10 +55,21 @@ local MANIFESTS: { [string]: { build: (plan: any, kit: any) -> ManifestT } } = {
 local PLANS: { [string]: unknown } = {
 	SeoulShowPlan = SeoulShowPlan,
 }
+-- a venue's plan module found by name in PLANS, as the runner finds one in the shared folder
+local function findPlan(name: string): (unknown?, string?)
+	local found = PLANS[name]
+	if found == nil then
+		return nil, "not in the test's plan modules"
+	end
+	return found, nil
+end
 -- the synthetic venues' ids, and a venue id no venue has
 local VENUE_A = "venue_a"
 local VENUE_B = "venue_b"
 local UNKNOWN = "venue_none"
+-- a synthetic venue's plan module name, and a plan module name no module has
+local SYNTHETIC_PLAN = "VenueAPlan"
+local MISSING_PLAN = "NoSuchPlan"
 -- seconds between the runs' frames, and how far they run
 local FRAME = 1 / 30
 local RUN = 24
@@ -136,11 +149,9 @@ test(
 			if venue.Manifest ~= nil then
 				local builder = MANIFESTS[venue.Manifest]
 				assert(builder ~= nil, id .. ".Manifest: no such builder module " .. tostring(venue.Manifest))
-				local plan: unknown = Plan
-				if venue.Plan ~= nil then
-					plan = PLANS[venue.Plan]
-					assert(plan ~= nil, id .. ".Plan: no such plan module " .. tostring(venue.Plan))
-				end
+				local plan, missing = VenueRigs.plan(venue, Plan :: unknown, findPlan)
+				assert(plan ~= nil, id .. ".Plan: " .. tostring(missing))
+				assert(venue.Plan ~= nil or rawequal(plan, Plan), id .. ": names no Plan but builds over another")
 				local built = builder.build(plan, Kit)
 				assert(Manifest.validate(built).ok, id .. ": its manifest fails Manifest.validate")
 				eq(built.venueId, id, id .. ": its manifest's venueId")
@@ -254,6 +265,39 @@ test("VenueRigs.idle: a venue with Rave values runs a session; one without runs 
 		nil,
 		"Rave on"
 	)
+end)
+
+test("VenueRigs.plan: a venue's builders read the module its Plan names, ECLIPSE's the house Plan", function()
+	-- a synthetic venue whose entry names a synthetic plan module, and a manifest builder that records its plan
+	local synthetic = table.freeze({ Root = table.freeze({ version = VENUE_A }) })
+	local plans: { [string]: unknown } = { [SYNTHETIC_PLAN] = synthetic }
+	local function find(name: string): (unknown?, string?)
+		return plans[name], nil
+	end
+	local seen: { unknown } = {}
+	local function build(plan: unknown): unknown
+		table.insert(seen, plan)
+		return plan
+	end
+	local venue = { Id = VENUE_A, Plan = SYNTHETIC_PLAN }
+	local plan, reason = VenueRigs.plan(venue, Plan :: unknown, find)
+	eq(reason, nil, "the synthetic venue's reason")
+	assert(plan ~= nil, "the synthetic venue has no plan")
+	build(plan)
+	assert(rawequal(seen[1], synthetic), "the synthetic venue's manifest is not built over its Plan module")
+	-- ECLIPSE's entry names no Plan: the house Plan, its own manifest builder over it validating
+	local eclipse = Kit.ShowVenues[VenueNames.Default]
+	eq(eclipse.Plan, nil, "ECLIPSE's Plan")
+	local house = VenueRigs.plan(eclipse, Plan :: unknown, find)
+	assert(rawequal(house, Plan), "ECLIPSE's plan is not the house Plan")
+	local built = EclipseManifest.build(Plan, Kit)
+	assert(Manifest.validate(built).ok, "ECLIPSE's manifest over the house Plan fails Manifest.validate")
+	-- a name no module answers: no plan, a reason naming the venue and the module, and nothing built
+	local none, why = VenueRigs.plan({ Id = VENUE_B, Plan = MISSING_PLAN }, Plan :: unknown, find)
+	eq(none, nil, "a missing plan module's plan")
+	assert(why ~= nil and string.find(why, VENUE_B, 1, true) ~= nil, "the missing plan's reason doesn't name its venue")
+	assert(string.find(why, MISSING_PLAN, 1, true) ~= nil, "the missing plan's reason doesn't name its module")
+	eq(#seen, 1, "builds")
 end)
 
 test("the Build writes VenueNames' venue attribute and rig tag: BuildNames.Rig spells them the same", function()
