@@ -27,7 +27,10 @@ API
         Nothing stands in a shaft void or on the lift wall's hall face: b3 builds the call panel, the floor displays,
         the held strips and the directory plate there.
     local_rect(lay, u0, u1, v0, v1), local_box(rows, lay, u0, u1, v0, v1, z0, z1, **kw), plan_box(rows, r, z0, z1,
-        **kw): the core's local frame (u along plan x toward the hall, v along plan y) as plan rects and boxes
+        **kw): the core's local frame (u along plan x toward the hall, v along plan y) as plan rects and boxes; any
+        {x (u -> plan x), cy} serves as lay (the design lobby's service lift shaft)
+    door_leaves(rows, lay, u_mid, a0, a1, z_floor, door_h, door_kw, name=N_DOOR): one door's two leaves (LiftDoor, or
+        name) and its LiftSeam (the bank's doors, and the design lobby's service lift door)
     shaft_voids(lay, z_floor), front_clear(lay, z_floor): b3's clear volumes; lifts_row(lay, tower, z_floor, path)
     check_doors, check_clear, check_wall (view, ...): b3's doors, voids, the clear floor and the bare lift wall
 
@@ -226,16 +229,23 @@ def _lift_walls(rows, lay, z_floor, z_base, kw, door_kw):
         rows.name(local_box(rows, lay, ub, uf, a0, a1, z_floor + LIFT_DOOR_H, z_floor + DOOR_H, finish=FIN_BLACKSTONE,
                         flags=S, **kw), N_INFILL)
         rows.name(local_box(rows, lay, ub, uf, a0, a1, z_base, z_floor, finish=FIN_STAINLESS, flags=S, **kw), N_SILL)
-        mid = (a0 + a1) / 2
-        for v0, v1 in ((a0, mid - SEAM_W), (mid, a1)):
-            rows.name(local_box(rows, lay, mid_u - LEAF_T / 2, mid_u + LEAF_T / 2, v0, v1, z_floor,
-                            z_floor + LIFT_DOOR_H, finish=FIN_LIFT_DOOR, **door_kw), N_DOOR)
-        c = LEAF_T / 2 - RECESS
-        rows.name(local_box(rows, lay, mid_u - c, mid_u + c, mid - SEAM_W, mid, z_floor, z_floor + LIFT_DOOR_H,
-                        finish=FIN_HOOD, flags=D, **door_kw), N_SEAM)
+        door_leaves(rows, lay, mid_u, a0, a1, z_floor, LIFT_DOOR_H, door_kw)
     for v0, v1 in ((lay["vb0"], lay["v0"]), (lay["v1"], lay["vb1"])):
         rows.name(local_box(rows, lay, uf, lay["um"], v0, v1, z_floor, zt + CAR_SLAB, finish=FIN_CONCRETE, flags=S,
                         **kw), N_WALL)
+
+
+def door_leaves(rows, lay, u_mid, a0, a1, z_floor, door_h, door_kw, name=N_DOOR):
+    """Walls.door's "closed" two-leaf layout in lay's frame (local_box's): two leaves (named name, LiftDoor by default)
+    LEAF_T thick about u_mid across a0 to a1, door_h high from z_floor, and the LiftSeam strip between them
+    (Kit.Lifts.Seam; the leaves not structural, the seam decor; door_kw carries no flags)."""
+    mid = (a0 + a1) / 2
+    for v0, v1 in ((a0, mid - SEAM_W), (mid, a1)):
+        rows.name(local_box(rows, lay, u_mid - LEAF_T / 2, u_mid + LEAF_T / 2, v0, v1, z_floor, z_floor + door_h,
+                            finish=FIN_LIFT_DOOR, **door_kw), name)
+    c = LEAF_T / 2 - RECESS
+    rows.name(local_box(rows, lay, u_mid - c, u_mid + c, mid - SEAM_W, mid, z_floor, z_floor + door_h, finish=FIN_HOOD,
+                        flags=D, **door_kw), N_SEAM)
 
 
 def _lift_hall(rows, lay, z_floor, kw):
