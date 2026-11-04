@@ -138,6 +138,12 @@ None set. Ask the user.
 
 ## Open items for the next session (candidates; ask the user)
 
+- **Bug logged 2026-11-03 (the user), after the Seoul delivery, not in its scope:** "underground door signs are
+  duplicated with one copy sitting in front of the sign that should be there." Below the stadium (brief 42's technical
+  levels, `studio/context/seoul_below*.py`, s5's area), each door's sign plate has a second copy standing in front of the
+  correct one. Likely two writers of the same plate (the room's ROOM_SIGNS plate and the corridor's wayfinding or
+  opening `sign`), not yet investigated. Seen by the user in TestPlace5's build of seoul-train-below d9a21768.
+
 - **Bug logged 2026-11-02 (the user), unassigned (brief 40's held items are b1's area):** held items such as the
   soju bottle float away from the user's own avatar's hand (screenshot: the bottle hangs in the air off the hand).
   The user suspects default R6/R15 bodies are fine and custom avatar meshes are not. The user's words: "If a way
