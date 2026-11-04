@@ -31,6 +31,9 @@ None set. Ask the user.
   the user approves its look on one capture set (bowl and above) once built. b3's trial 3 built in TestPlace3, captures shown to the user. First tasks: b1 reruns seoul-s3-main's
   suite and merges it, then seoul-s2-joint; b2 clears SeoulPlanBelow.luau's 31 diagnostics; b3 does answer 112's slide
   and trial 3 in TestPlace3 with the capture set.
+- **Club (brief 41 answer 27, the user: "Finish on ... just do"):** b6 `afcd3b571b1853acc`, no test place, finishes item
+  20's ClubRig writers (strobe, wash, LED walls, glass lines, door leak, VIP) and switches Haze and Blasts on, offline
+  only, no Play; tells me before merging to main (live in MOONLIGHT); the user saves after. State in `b6-club.md`.
 - **Coordination changes (the user, 2026-11-03: "identify optimization or improvement on coordination, and apply it"):**
   the machine (18 cores, load 19 to 28) was the bottleneck, not helper count. BUILDER.md now has a merge train on `seoul`
   owned by b5 (one full suite per train, section owners send candidate shas), long runs as background jobs instead of
