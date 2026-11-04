@@ -36,12 +36,14 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import seoul_below_kit as KIT  # noqa: E402 (the racking's sizes are the kit's; build() is handed the same module)
-from seoul_below_signs import room_sign  # noqa: E402 (a store kind's own plate words, else STORE)
+from seoul_below_corridor_base import SERVICES_DEPTH  # noqa: E402 (the plate band's top under the ceiling)
+from seoul_below_signs import corridor_plated, room_sign  # noqa: E402 (a store kind's own plate words, else STORE)
 
 _KH = KIT.house()
 
 WHO = "seoul_below_stores"  # the module name its warnings carry
 LAYOUT_ROOMS = "Rooms"  # the layout's list of Room records (the contract's step A key)
+LAYOUT_CORRIDORS = "Corridors"  # the layout's Corridor records (their openings carry the corridor's own plates)
 STORE_KINDS = frozenset(("store_equipment", "store_cable", "spares_cage", "deep_storage"))
 SPARES_KIND = "spares_cage"
 WORKSHOP_KIND = "workshop"
@@ -314,11 +316,12 @@ def build(ctx, layout, w, kit):
     hs = kit.house()
     check_fin(OWN_FIN, kit)
     ids = {}
+    plated = corridor_plated(layout.get(LAYOUT_CORRIDORS, ()), SERVICES_DEPTH, hs)
     for room in rooms_of(layout):
         if room["kind"] in STORE_KINDS:
-            _store(w, kit, hs, room, ids)
+            _store(w, kit, hs, room, ids, plated)
         elif room["kind"] == WORKSHOP_KIND:
-            _workshop(w, kit, hs, room, ids)
+            _workshop(w, kit, hs, room, ids, plated)
 
 
 def check_fin(fins, kit):
@@ -337,8 +340,11 @@ def _room(w, kit, hs, room, ids, **opts):
     return fit, fit.at(kit.Frame.of(room)), yaw_add
 
 
-def _door_signs(fit, room, text):
-    """A bilingual plate over each door, outside on its wall's face (beside it where the head has no room)."""
+def _door_signs(fit, room, text, plated):
+    """A bilingual plate over each door, outside on its wall's face (beside it where the head has no room); none where
+    the corridor's own plate over the opening (`plated`, corridor_plated's names) already signs the room."""
+    if room["name"] in plated:
+        return
     hs = fit.sp.hs
     ph = hs["SIGN_LINE"] * hs["SIGN_LEADING"] + hs["SIGN_MARGIN"]
     over = hs["DOOR_OPENING_H"] + hs["CASING_W"] + hs["SIGN_OVER_HEAD"] + ph
@@ -355,7 +361,7 @@ def _door_signs(fit, room, text):
 
 
 # --- stores -------------------------------------------------------------------------------------------------------
-def _store(w, kit, hs, room, ids):
+def _store(w, kit, hs, room, ids, plated=frozenset()):
     fit, rfit, yaw_add = _room(w, kit, hs, room, ids, lights=STORE_LIGHT)
     inside, zones, off = _inside(room, yaw_add), door_zones(room, yaw_add), hs["FIT_OFF"]
     plan = store_layout(inside, zones, off)
@@ -365,7 +371,7 @@ def _store(w, kit, hs, room, ids):
         _cage(fit, inside, zones, off, room["h"])
     for i, r in enumerate(racks):
         _rack(fit, r, room["h"], MIX[room["kind"]], i)
-    _door_signs(rfit, room, room_sign(room["kind"], SIGNS["store"]))
+    _door_signs(rfit, room, room_sign(room["kind"], SIGNS["store"]), plated)
 
 
 def _rack_levels(h):
@@ -549,7 +555,7 @@ def _bins(fit, ua, ub, v, z0):
 
 
 # --- the workshop -------------------------------------------------------------------------------------------------
-def _workshop(w, kit, hs, room, ids):
+def _workshop(w, kit, hs, room, ids, plated=frozenset()):
     fit, rfit, yaw_add = _room(w, kit, hs, room, ids, lights=STORE_LIGHT)
     inside, off = _inside(room, yaw_add), hs["FIT_OFF"]
     plan = workshop_layout(inside, door_zones(room, yaw_add), off)
@@ -561,7 +567,7 @@ def _workshop(w, kit, hs, room, ids):
             warn("%s's %s would stand in a door's mouth; left out" % (room["name"], name))
         else:
             build_spot(fit, spot)
-    _door_signs(rfit, room, SIGNS["workshop"])
+    _door_signs(rfit, room, SIGNS["workshop"], plated)
 
 
 def _bench(fit, r, face, vice):

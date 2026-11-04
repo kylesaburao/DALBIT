@@ -6,12 +6,12 @@ GUST's not at all; the module's check passes (no fill part and no rule facet wit
 reaching the rule's facade on a facet no window holds) and the rows hold seoul_towers.check_rows; the windows
 take the rule's parts the fill replaces; the Exposed marks pick the members when present; no envelopes, or the
 archive lofts, give no recess and an unchanged Facade table (every section on NoRoof unless given a roof); a
-column-holed lobby plate is held off every exposed member but a column (_guards_for); a clear band across a window
-is kept by the fill as the rule keeps it. With a spring roof (SpringRoof: one spine spring on SKY GATE's beam 002,
-its shoe reaching over the recess's head, its envelope rising SPINE_RISE over the spring's top as it leaves), beam
-002's head rises RECESS_ROOF_GAP over the spine's envelope (seat_soffit there) and the other members' stay, the
-window with it, check_roof_head passes on that plan and fails on the plan without the band, and the section built
-with it passes the module's checks and check_rows. Run from the repo root:
+column-holed lobby plate is held off every exposed member but a column (_guards_for); a clear band across a window is
+kept by the fill as the rule keeps it. With a spring roof (SpringRoof: one spine spring on SKY GATE's beam 002, its shoe
+reaching over the recess's head, its envelope rising SPINE_RISE over the spring's top as it leaves), beam 002's head
+rises RECESS_ROOF_GAP over the spine's envelope (seat_soffit there) and the other members' stay, the window with it,
+check_roof_head passes on that plan and fails on the plan without the band, and the section built with it passes the
+module's checks and check_rows. Run from the repo root:
     python3 studio/context/tests/seoul_towers_facade_recess_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -29,9 +29,9 @@ import seoul_towers_facade_recess as RC  # noqa: E402
 import seoul_towers_facade_recess_checks as RCC  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
 import seoul_towers_layout as LY  # noqa: E402
+import seoul_towers_roof_seat as RS  # noqa: E402
 from seoul_towers_layout import COLUMN_HOLED, ROLE  # noqa: E402
 from seoul_towers_lobby_design_checks import COLUMN_ROLES  # noqa: E402
-import seoul_towers_roof_seat as RS  # noqa: E402
 
 # s3's rig_envelopes at seoul-s3-main ead077e5 (seoul_production_rig.envelopes): the six portal columns and collecting
 # beam 002 as (Id, Role, C, S, Yaw); beams 001 and 003 are dropped from the rig (answer 137)
@@ -103,7 +103,7 @@ class NoRoof:
         return []
 
 
-def section(ctx, envs, source=TL.DESIGN, bands=None, roof=None):
+def section(ctx, envs, source=TL.DESIGN, roof=None, bands=None):
     """The towers on a fresh writer, the module's windows and the Facade table as seoul_towers builds it; bands
     {towerKey: [{z0, z1}]} the clear bands the modules before it gave."""
     rows = SR.RowWriter()

@@ -2143,7 +2143,12 @@ Street rain       StreetRain (ReplicatedStorage.DalbitSky, RunContext
                   the camera to the ground and small splashes rise from it,
                   two carriers under the camera, their rates scaled by the
                   level, the street's share and, in a storm,
-                  Storm.rainScale. The walkers' umbrellas are section 23.
+                  Storm.rainScale. Under the Seoul stadium roof's dry zone
+                  (SeoulShowPlan's Roof DryZone, read by DryZone, pure;
+                  test studio/sky/tests/dryzone.luau) no rain falls; it
+                  fades back in over Street.dryFade studs past the roof's
+                  mouths. With no dry zone in the plan it rains everywhere.
+                  The walkers' umbrellas are section 23.
 Drones            ReplicatedStorage.DalbitSky's DroneConfig, DroneShow and
 (brief 34)        DroneFlight (pure), Drones (RunContext Client) and
                   ServerScriptService.DalbitSky.SkyDrones: two mirrored

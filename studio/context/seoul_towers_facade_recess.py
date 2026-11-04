@@ -40,9 +40,9 @@ API (plan studs; z above the street; s along a facet from its first vertex, dept
         to its row's heights), the tower's clear bands [{z0, z1}] kept as the rule keeps them; the writer's `models`
         and `left` (mullions, people and seat-cut panels left out, degenerate glass triangles)
     add(ctx, rows, towers, envelopes=None, roof=None, bands=None) -> {FacadeWindows: {towerKey: [window]}} (nothing
-        without a recess): each recess (plans) filled with the roof seat's cuts that fall in it (seoul_towers_roof_seat.
-        recess_seats, roof its stand-in when given); bands {towerKey: [{z0, z1}]}, the clear bands the modules before it
-        gave (seoul_towers.BANDS_PARAM)
+        without a recess): each recess (plans) filled with the roof seat's cuts that fall in it
+        (seoul_towers_roof_seat.recess_seats, roof its stand-in when given); bands {towerKey: [{z0, z1}]}, the clear
+        bands the modules before it gave (seoul_towers.BANDS_PARAM)
     checks(ctx, tables) -> [(passed, message)]: seoul_towers_facade_recess_checks' (its check_recess and rule_hits);
         plan geometry is seoul_towers_facade_recess_geom's
 
@@ -97,8 +97,8 @@ The recess (s4's decisions within answers 117 and 118)
 Check (checks): no part of the fill, and no part of the rule outside the windows (its shell from SLAB_OUT outside the
 outline to DEEP, sampled every Z_STEP), comes within CLEAR of an exposed member's envelope above the lobby band; no
 other part of the section does (listed by Meta) but the intended penetrations (seoul_towers_facade_recess_checks); every
-window stays on the facade, and the fill keeps the tower's clear bands as the rule does (band_misses);
-wherever the roof's spring band meets a recess, the recess still steps in RECESS_ROOF_GAP over the band's top.
+window stays on the facade, and the fill keeps the tower's clear bands as the rule does (band_misses); wherever the
+roof's spring band meets a recess, the recess still steps in RECESS_ROOF_GAP over the band's top.
 """
 import functools
 import importlib

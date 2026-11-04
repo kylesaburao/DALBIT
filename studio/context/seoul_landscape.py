@@ -65,7 +65,7 @@ from seoul_landscape_base import (  # noqa: E402
     FACE_BACK, FACE_RIGHT, FACE_SIDE, BAND, BAND_EVERY, BENCH, BIN, BOLLARD, BRASS_W, D, DOOR_H, DOOR_SOUND, FACE_FRONT, FACE_LEFT, FLAG_D, FLAG_N,
     FLAG_S, F_BAND, F_BED, F_BRASS, F_BRONZE, F_DARK, F_GLASS, F_GLOW, F_INK, F_LAWN, F_MARK, F_SLAB, F_YARD,
     F_YARD_BED, GRATE, GRID, JOINT, KEY_KINDS, KEY_LOWEST, KEY_PIECES, L, LAMP, L_BAY, L_COLLAR, L_EXIT, L_FRAME, L_PAD,
-    S5, door_point, L_EXIT_LINE, L_FACE, L_FOOT, L_MARK, L_THRESHOLD, L_THRESHOLD_LINE, L_WALK, MAX_PART, Out,
+    S5, door_gap, door_point, head_door_point, L_EXIT_LINE, L_FACE, L_FOOT, L_MARK, L_THRESHOLD, L_THRESHOLD_LINE, L_WALK, MAX_PART, Out,
     PAVILION_LIGHT, PIECE_KINDS,
     ROAD_Z, ROWS, SET, SIGN_FONT, SP, STREET, SURF_LAWN, SURF_OVER, SURF_PAVE, Site, TREE, house_meta, pad, path,
 )
@@ -75,8 +75,8 @@ from seoul_landscape_entry import (  # noqa: E402
 )
 from seoul_landscape_geom import (  # noqa: E402
     BAND_EPS, Index, band_overlap_xrange, box_poly, carve_all, ccw, in_poly, clip_all, clip_fit, convex_hull,
-    disc_clear, disc_span, dist_pt_poly, edge_hit, frange, free_spans, cut_round, grow_box, lower_spans, nearest_in,
-    overlap, poly_center, rect_pts,
+    disc_clear, disc_span, dist_pt_poly, edge_hit, fit_all, frange, free_spans, cut_round, grow_box, lower_spans,
+    nearest_in, overlap, poly_center, rect_pts,
 )
 
 YARD_LINK = "yard_needle"   # the path from the yard to the east tower's walk (yard_link)
@@ -155,7 +155,9 @@ def plaza(s, o):
 
 def plaza_bed(s, o):
     """The joint bed under the ring: overlapping outer-chord pieces at four tops (ring and piece parity) under the
-    slabs, so the joints read as the house's grout (Concrete) and no two bed tops share a plane."""
+    slabs, so the joints read as the house's grout (Concrete) and no two bed tops share a plane; cut round s5's
+    openings and the heads with every cut end under the kerb round them (fit_all, D frame), so the cut stays closed
+    from below at any angle between a bed piece and a block."""
     meta = house_meta(o, "plaza_bed", "plaza")
     tt = D["tile_t"]
     r, k = s.drum + JOINT, 0
@@ -166,7 +168,7 @@ def plaza_bed(s, o):
         for rect, _, i in ring_pieces(s, r, min(D["plaza_r"], r1 + sag), D["bed_arc"], 0, outer=True):
             lv = ((k % 2) * 2 + i % 2) * SET   # tops and bottoms both stepped: no shared plane above or below
             for piece in tower_cut(s, clip_all(rect, s.galleries + [s.entry_band] + s.long_blocks, JOINT)):
-                for q in cut_round(carve_all([piece], s.columns, JOINT), s.small_blocks, JOINT):
+                for q in fit_all(carve_all([piece], s.columns, JOINT), s.small_blocks, JOINT, D["frame"]):
                     o.box(q, ROAD_Z - lv, -tt - lv, F_BED, "PlazaBed", meta, base=True)
         r, k = r1, k + 1
 
@@ -208,7 +210,8 @@ def exits(s, o):
     """Each exit: a stone threshold slab at the drum's face with a brass line, its route paved across the plaza to the
     edge in a dark-stone band (an overlay) with brass edges and a joint every 8, and two bollards outside the band by
     the plaza's edge. An exit whose route lands on a tower's face (Site.exit_lands: the lobby's entrance) is paved up
-    to the face, every piece cut clear of the footprint under the kerb along it (tower_cut)."""
+    to the face, every piece cut clear of the footprint under the kerb along it (tower_cut), and clear of the site's
+    blocks (the ramp, s5's openings and the heads) under the kerb round them (fit_all, D frame)."""
     r0, r1 = s.drum + JOINT, D["plaza_r"]
     th, gw = D["threshold"], D["exit_band_out"]
     for thr, route in s.exits:
@@ -220,7 +223,8 @@ def exits(s, o):
 
         def along(ra, rb, off, hw, z0, z1, finish, flags=FLAG_S, surface=None):
             x, y = s.at(ang, (ra + rb) / 2)
-            for q in tower_cut(s, (x + nx * off, y + ny * off, (rb - ra) / 2, hw, yaw)):
+            for q in fit_all(tower_cut(s, (x + nx * off, y + ny * off, (rb - ra) / 2, hw, yaw)), s.blocks, JOINT,
+                             D["frame"]):
                 o.box(q, z0, z1, finish, "Exits", meta, flags, surface, base=surface is not None)
         along(r0, r1, 0, half, -D["tile_t"], L(L_EXIT), F_DARK, surface=SURF_OVER)
         for sg in (-1, 1):
@@ -657,7 +661,7 @@ def service_heads(s, o):
     owners = [p for _, p in s.owners()]
     for head in s.heads:
         face, edge, g0, g1 = pavilion_over(s, o, head)
-        if math.dist(door_point(head["box"], face, 0), (s.cx, s.cy)) < D["plaza_r"]:
+        if math.dist(head_door_point(head, 0), (s.cx, s.cy)) < D["plaza_r"]:
             continue
         name = f"{head['name']} path"
         out = 1 if face in ("N", "E") else -1
@@ -695,14 +699,14 @@ def clear_path(o, name, a, b, owners):
 FACE_NORMAL = {"W": FACE_LEFT, "S": FACE_BACK, "E": FACE_RIGHT, "N": FACE_FRONT}   # a yaw-0 plate's face toward it
 
 
-def walls_round(o, box, opening, sides, h, face, owners, meta):
+def walls_round(o, box, opening, sides, h, face, owners, meta, span=None):
     """The walls of a head between box (their outline) and opening, on sides (0 west, 1 south, 2 east, 3 north; west
-    and east run the full depth, south and north between them), the one on `face` round a door centred on the
-    opening, with its header and a threshold; each piece cut clear of the other owners (a corner may meet a road):
+    and east run the full depth, south and north between them), the one on `face` round a door on span (from, to)
+    along the face when given, else centred on the opening (door_gap), with its header and a threshold; each piece cut clear of the other owners (a corner may meet a road).
+    The walls and the threshold stand on the plate's top and close the street from below under them (Out.bases):
     returns the door (face, its wall's outer coordinate, the gap's ends)."""
     x0, y0, x1, y1 = box
     ox0, oy0, ox1, oy1 = opening
-    door = D["door"]
     if FACE_SIDE[face] not in sides:
         raise ValueError(f"seoul_landscape: a head over {opening} has no {face} wall for its door")
     # each wall: (side, its rect across (a0, a1) and along (b0, b1) the wall, along x or not)
@@ -719,12 +723,11 @@ def walls_round(o, box, opening, sides, h, face, owners, meta):
             if r is not None:
                 o.box(r, z0, z1, finish, "Service", meta, surface=surface, base=base)
         if side != FACE_SIDE[face]:
-            put(b0, b1, ROAD_Z, h)
+            put(b0, b1, ROAD_Z, h, base=True)
             continue
-        mid = ((ox0 + ox1) if along_x else (oy0 + oy1)) / 2
-        g0, g1 = mid - door / 2, mid + door / 2
-        put(b0, g0, ROAD_Z, h)
-        put(g1, b1, ROAD_Z, h)
+        g0, g1 = door_gap(opening, face, span)
+        put(b0, g0, ROAD_Z, h, base=True)
+        put(g1, b1, ROAD_Z, h, base=True)
         put(g0, g1, DOOR_H, h)
         put(g0, g1, ROAD_Z, 0, F_SLAB, SURF_PAVE, True)
         out = (face, a0 if face in ("W", "S") else a1, g0, g1)
@@ -784,11 +787,11 @@ def head_top(o, name, box, opening, door, h, sides, owners, meta):
 
 def pavilion_over(s, o, head):
     """A service head: a dark-stone pavilion over s5's stair (s5 builds the stair in its opening), walls on the sides
-    no other owner closes, its door on the face s5 gives (west when none)."""
+    no other owner closes, its door on the face s5 gives (west when none), on s5's span when it gives one."""
     meta = house_meta(o, "service_head", head["name"])
     h = D["pavilion_h"]
     owners = [p for _, p in s.owners() if not in_poly(poly_center(p), box_poly(head["opening"]))]
-    door = walls_round(o, head["box"], head["opening"], head["walls"], h, head["door"], owners, meta)
+    door = walls_round(o, head["box"], head["opening"], head["walls"], h, head["door"], owners, meta, head["span"])
     head_top(o, head["name"], head["box"], head["opening"], door, h, head["eaves"], owners, meta)
     return door
 

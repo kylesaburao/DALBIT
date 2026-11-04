@@ -16,7 +16,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
     AISLE, CHOICES, DOOR_H, ENTRANCE_COLUMN, FINISH_T, FLOOR_TOP, GRID, HEAD_MARGIN, HEADS_ERROR, LIFTS, LIFT_IDS,
-    LIFT_VALUES, PARTS_RANGE, PRIMARY, RAMP_SLOPE, RAMP_W, ROAD_MEET_TOL, S1_ROUTE, SERVICE_SHAFT, SETBACK, SLAB_T,
+    LIFT_VALUES, PARTS_RANGE, PRIMARY, RAMP_SLOPE, RAMP_W, ROAD_MEET_TOL, S1_ROUTE, SERVICE_SHAFT, SETBACK,
+    SITE_HEAD_MARGIN, SLAB_T,
     STAIR_RISER, STAIR_T, STAIR_TREAD, TRUCK_CLEAR,
     add, angle_gap, box_poly, cpoly, dirv, grow, heading, inside_convex, project, rect_poly, rpoly, sat_depth,
 )
@@ -28,7 +29,7 @@ from seoul_below_layout import (  # noqa: E402
 )
 from seoul_below_yard import yard_checks  # noqa: E402
 
-from seoul_below_clear import gap, inside, overlap, point_in  # noqa: E402
+from seoul_below_clear import exit_bands, exit_gap, gap, inside, overlap, point_in  # noqa: E402
 
 SAMPLE = 1.0           # why: a stud's grid finds any part of an element in a raft outside its slot
 STREET_TOL = 0.01      # why: a street landing's floor and its surroundings' surface agree to a hundredth of a stud
@@ -353,6 +354,22 @@ def check_heads(L):
     return out
 
 
+def check_heads_off_exits(L):
+    """Every head of mine in the district's plate (s1's) with my walls round it, and s1's pavilion round that
+    (SITE_HEAD_MARGIN), clear of every public exit's paved band (the route's width and s1's brass edges, out to s1's
+    plaza edge)."""
+    bands = exit_bands(L)
+    out = []
+    for h in L.heads:
+        if h["owner"] != "s1":
+            continue
+        walled = h["poly"] if h.get("walls_in") else grow(h["poly"], L.RWT)   # plate_openings' rect: my walls in
+        g, rid = exit_gap(bands, walled)
+        out.append((g >= SITE_HEAD_MARGIN - 1e-6, f"head {h['name']} {g:.1f} off the nearest exit band ({rid}; s1's "
+                    f"pavilion margin {SITE_HEAD_MARGIN:g}, {len(bands)} exits)"))
+    return out
+
+
 def check_doors(L):
     """Every door or opening joins two spaces of the network (no door into the earth)."""
     names = {n for n, *_ in spaces(L)} | set(LIFT_IDS.values())
@@ -570,6 +587,7 @@ def layout_checks(ctx, T):
     out.append(check_others(L))
     out.append(check_rising(L))
     out += check_heads(L)
+    out += check_heads_off_exits(L)
     out.append(check_doors(L))
     out += check_footing(L)
     out += check_lifts(L, T)

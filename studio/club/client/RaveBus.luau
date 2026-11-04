@@ -12,8 +12,10 @@
 -- flash runs (under Kit.ClubLife.Show.Heads, on the heads' own cue list: ClubRig then flashes the heads on it in place
 -- of its own drops and RaveRig's beat flashes, its strobes and wash cut keeping its own), nil while ClubRig uses its
 -- own; headBoost the level's FlashBoost while headDown comes from a beat flash alone (nil: a drop flash, or none)
--- The room's families (brief 41 item 20; docs/detail-notes/show-control/eclipse-room.md). RaveRig is their only writer,
--- and only while active; each is nil while ClubRig uses its own, and ClubRig reads them only while it answers RaveRig's
+-- The room's families (brief 41 item 20; docs/detail-notes/show-control/eclipse-room.md). RaveRig's session
+-- (RaveRigSession) is their only writer, each frame from the venue session's frame and only while active: strobe,
+-- wash, led and vip through RoomBus (RoomStrobe, RoomWash, RoomLed, RoomVip), haze through RoomHaze. Each is nil while
+-- ClubRig uses its own, and ClubRig reads them only while it answers RaveRig's
 -- ask and the local player's reduce motion is off. Colours come as roles (ROLE), which ClubRig maps to its own colours:
 -- White its white, Blue the wash's blue (WashB), Accent the room's accent (the rig's RaveAccent and RaveAccentLens; with
 -- none set, ClubRig's own), Wash the wash's colour as ClubRig shows it this frame. No RGB rides the bus.
@@ -26,7 +28,8 @@
 --           Dim * (1 - level), never a colour: the walls (LED.Wall, LED.Face) by panel (row - 1) * Cols + Col, the north
 --           glass (LED.Glass) by its line's Order, the door's leak (LED.Leak) at 1 (its light follows the level); a
 --           missing group or entry is ClubRig's own, and the walls' backing lights stay ClubRig's
---   vip     the VIP inlay's tiles' levels 0..1, by the tile's place among the inlay's DanceTile children; a missing entry
+--   vip     the VIP inlay's tiles' levels 0..1, by the tile's Build order (InlayTiles.index of its position: plan x
+--           columns, then plan y rows); a missing entry
 --           is the inlay's own glow. Its own FlashMaxRate gate caps them: a rise steeper than a flash gap's ramp is a
 --           flash, at most one a flash gap across the inlay, and a rise it holds back ramps over a flash gap instead
 --   haze    the haze by zone, each a multiple of its build rate: pit (the pit's own emitters), field and patch (the

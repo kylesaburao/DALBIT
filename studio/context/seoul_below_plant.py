@@ -50,10 +50,14 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+from seoul_below_corridor_base import SERVICES_DEPTH  # noqa: E402 (the plate band's top under the ceiling)
 from seoul_below_plant_equipment import FITS, KIND_DEPTH  # noqa: E402
 from seoul_below_plant_layout import (  # noqa: E402
     AISLE, FACE_SET, KIND_LEVEL, KINDS, LAYOUT_ROOMS, PROUD, ROLE_PREFIX, TRENCH_W, WALL_CLEAR, Fit, door_centre,
 )
+from seoul_below_signs import corridor_plated  # noqa: E402
+
+LAYOUT_CORRIDORS = "Corridors"  # the layout's Corridor records (their openings carry the corridor's own plates)
 
 __all__ = (  # the module's API (the header): its own, and the planner's names its callers read
     "AISLE", "FACE_SET", "KINDS", "KIND_LEVEL", "LAYOUT_ROOMS", "ROLE_PREFIX", "build", "fit_room",
@@ -66,9 +70,12 @@ DOOR_OUT = {"u-": 180.0, "u+": 0.0, "v-": -90.0, "v+": 90.0}  # why= each wall's
 
 
 # ---------------------------------------------------------------------------------------------------- rooms
-def door_signs(fit):
-    """A bilingual plate over each door on its wall's corridor face, its back FIT_OFF off the face."""
+def door_signs(fit, plated=frozenset()):
+    """A bilingual plate over each door on its wall's corridor face, its back FIT_OFF off the face; none for a room
+    the corridor's own plate over the opening (`plated`, corridor_plated's names) already signs."""
     room, kit, H = fit.room, fit.kit, fit.house
+    if room["name"] in plated:
+        return []
     rf = kit.Frame.of(room)
     ko, en = KINDS[room["kind"]]
     p = fit.piece(SIGN_ROLE)
@@ -94,7 +101,7 @@ def walk_trays(fit):
         fit.tray(p, -fit.L / 2 + AISLE / 2, b, fit.L / 2 - WALL_CLEAR / 2, b)
 
 
-def fit_room(w, room, kit, ids=None):
+def fit_room(w, room, kit, ids=None, plated=frozenset()):
     """One room's shell and fit (module header)."""
     ids = {} if ids is None else ids
     model = w.model(room["name"])
@@ -110,7 +117,7 @@ def fit_room(w, room, kit, ids=None):
     kit.drain_channel(w, fit.f, a0, b, a1, b, 0.0, TRENCH_W, model=fit.model, meta=p.meta)
     FITS[room["kind"]](fit)
     walk_trays(fit)
-    signs = door_signs(fit)
+    signs = door_signs(fit, plated)
     return {
         "frame": fit.frame, "L": fit.L, "W": fit.W, "door": fit.door, "walk": fit.walk,
         "pieces": [{"name": q.name, "service": q.service, "normal": q.normal} for q in fit.pieces
@@ -124,6 +131,7 @@ def build(ctx, layout, w, kit):
     """Every plant room's shell and fit on its kind's level (module header)."""
     del ctx  # the rooms carry every position; the ctx isn't read
     ids = {}
+    plated = corridor_plated(layout.get(LAYOUT_CORRIDORS, ()), SERVICES_DEPTH, kit.house())
     for room in layout[LAYOUT_ROOMS]:
         if room["kind"] in KINDS and room["level"] == KIND_LEVEL[room["kind"]]:
-            fit_room(w, room, kit, ids)
+            fit_room(w, room, kit, ids, plated)

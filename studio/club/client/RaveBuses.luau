@@ -32,11 +32,11 @@ export type Bus = {
 	blend: number?,
 	headDown: boolean?, -- nil: ClubRig uses its own
 	headBoost: number?,
-	strobe: boolean?, -- nil: ClubRig uses its own
-	wash: Wash?, -- nil: ClubRig uses its own
-	led: { [string]: { number } }?, -- nil: ClubRig uses its own
-	vip: { number }?, -- nil: ClubRig uses its own
-	haze: Haze?, -- nil: ClubRig uses its own
+	strobe: boolean?, -- nil: ClubRig uses its own; written by RoomStrobe (RoomBus)
+	wash: Wash?, -- nil: ClubRig uses its own; written by RoomWash (RoomBus)
+	led: { [string]: { number } }?, -- nil: ClubRig uses its own; written by RoomLed (RoomBus)
+	vip: { number }?, -- nil: ClubRig uses its own; written by RoomVip (RoomBus)
+	haze: Haze?, -- nil: ClubRig uses its own; written by RoomHaze
 	-- the names the room's families use (constants, never written)
 	ROLE: Roles,
 	LED: LedGroups,
