@@ -19,14 +19,17 @@
 --   LiftHudLayout.slot(l, k, d) -> (x, y, w, h): floor slot k's box in the floors' block (1 the highest)
 --   LiftHudLayout.place(viewH, usable, width, floors, labelW, figureW, s, d) -> Placement
 --   LiftHudLayout.trail(dir, s) -> { Step }: the arrow's copies, farthest first, the arrow itself last
---   LiftHudLayout.label(key, en) -> a floor button's words: its number and its English name
---   LiftHudLayout.texts(floors, numberOf, enOf) -> (chips, figures): every text the HUD can measure for any list of
---       floors (keys among floors): each floor's chip words (label) and every figure LiftGui.figures can give for one
---       (each floor's key, and each number from the lowest floor's to the highest's), each once
---   LiftHudLayout.widths(keys, numberOf, enOf, chipW, titleW) -> (labelW, figureW, complete): the widest chip words of
---       keys and the widest figure a ride among them shows, from measured widths (chipW: chip words -> px at
---       ChipTextSize; titleW: figure -> px at TitleTextSize); complete is false while any of them is unmeasured (its
---       width counts 0)
+--   LiftHudLayout.label(figure, en) -> a floor button's words: its figure and its English name
+--   LiftHudLayout.texts(floors, numberOf, enOf, figureOf?) -> (chips, figures): every text the HUD can measure for any
+--       list of floors (keys among floors): each floor's chip words (label) and every figure LiftGui.figures can give
+--       for one (each floor's figure, figureOf's or its key, and each number from the lowest floor's to the
+--       highest's), each once
+--   LiftHudLayout.groupTexts(groups, numberOf, enOf, figureOf) -> (chips, figures): texts' for each group of floors (a
+--       bank group's keys: LiftWorld's groups), each text once, so a ride's numbers run within its group only
+--   LiftHudLayout.widths(keys, numberOf, enOf, chipW, titleW, figureOf?) -> (labelW, figureW, complete): the widest
+--       chip words of keys and the widest figure a ride among them shows, from measured widths (chipW: chip words ->
+--       px at ChipTextSize; titleW: figure -> px at TitleTextSize); complete is false while any of them is unmeasured
+--       (its width counts 0)
 -- `s` is a Spec (Kit.Lifts.Hud's values and the Kit.Display values LiftGui.Look lacks, by those names); `d` is
 -- LiftGui.Look (Kit.Display's spacing system and arrow).
 -- Types: Spec, Layout, Placement, Step.
@@ -211,11 +214,16 @@ function LiftHudLayout.trail(dir: number, s: Spec): { Step }
 	}
 end
 
-function LiftHudLayout.label(key: string, en: string): string
+function LiftHudLayout.label(figure: string, en: string): string
 	if en == "" then
-		return key
+		return figure
 	end
-	return key .. LABEL_JOIN .. en
+	return figure .. LABEL_JOIN .. en
+end
+
+-- key's figure by figureOf, the key itself when there is none
+local function figureBy(figureOf: ((string) -> string)?, key: string): string
+	return if figureOf ~= nil then figureOf(key) else key
 end
 
 -- text into out unless seen has it
@@ -226,24 +234,52 @@ local function once(out: { string }, seen: { [string]: boolean }, text: string)
 	end
 end
 
-function LiftHudLayout.texts(
+-- one group's texts (floors) into chips and figures, skipping those seen
+local function textsInto(
 	floors: { string },
 	numberOf: (string) -> number,
-	enOf: (string) -> string
-): ({ string }, { string })
-	local chips, figures = {}, {}
-	local chipSeen, figureSeen = {}, {}
+	enOf: (string) -> string,
+	figureOf: ((string) -> string)?,
+	into: {
+		chips: { string },
+		figures: { string },
+		chipSeen: { [string]: boolean },
+		figureSeen: { [string]: boolean },
+	}
+)
 	local lo, hi = math.huge, -math.huge
 	for _, key in floors do
-		once(chips, chipSeen, LiftHudLayout.label(key, enOf(key)))
-		once(figures, figureSeen, key)
+		local figure = figureBy(figureOf, key)
+		once(into.chips, into.chipSeen, LiftHudLayout.label(figure, enOf(key)))
+		once(into.figures, into.figureSeen, figure)
 		local n = numberOf(key)
 		lo, hi = math.min(lo, n), math.max(hi, n)
 	end
 	for n = lo, hi do
-		once(figures, figureSeen, tostring(n))
+		once(into.figures, into.figureSeen, tostring(n))
 	end
-	return chips, figures
+end
+
+function LiftHudLayout.texts(
+	floors: { string },
+	numberOf: (string) -> number,
+	enOf: (string) -> string,
+	figureOf: ((string) -> string)?
+): ({ string }, { string })
+	return LiftHudLayout.groupTexts({ floors }, numberOf, enOf, figureOf)
+end
+
+function LiftHudLayout.groupTexts(
+	groups: { { string } },
+	numberOf: (string) -> number,
+	enOf: (string) -> string,
+	figureOf: ((string) -> string)?
+): ({ string }, { string })
+	local into = { chips = {}, figures = {}, chipSeen = {}, figureSeen = {} }
+	for _, floors in groups do
+		textsInto(floors, numberOf, enOf, figureOf, into)
+	end
+	return into.chips, into.figures
 end
 
 function LiftHudLayout.widths(
@@ -251,18 +287,19 @@ function LiftHudLayout.widths(
 	numberOf: (string) -> number,
 	enOf: (string) -> string,
 	chipW: { [string]: number },
-	titleW: { [string]: number }
+	titleW: { [string]: number },
+	figureOf: ((string) -> string)?
 ): (number, number, boolean)
 	local labelW, figureW, complete = 0, 0, true
 	for _, key in keys do
-		local width = chipW[LiftHudLayout.label(key, enOf(key))]
+		local width = chipW[LiftHudLayout.label(figureBy(figureOf, key), enOf(key))]
 		if width ~= nil then
 			labelW = math.max(labelW, width)
 		else
 			complete = false
 		end
 	end
-	for _, figure in LiftGui.figures(keys, numberOf) do
+	for _, figure in LiftGui.figures(keys, numberOf, figureOf) do
 		local width = titleW[figure]
 		if width ~= nil then
 			figureW = math.max(figureW, width)

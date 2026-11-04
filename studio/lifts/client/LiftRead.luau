@@ -11,12 +11,31 @@
 --   LiftRead.listed(list, key, sep) -> boolean   whether key is one of list's keys (joined by sep); false for no key
 --   LiftRead.set(list, sep) -> { [string]: boolean }   list's keys (joined by sep) as a set
 --   LiftRead.pulse(t, period) -> number   0 to 1 and back every period seconds (a cosine, 0 at t = 0)
--- Types: Doors (the door state names it compares).
+--   LiftRead.floorTables(cfg, names) -> FloorTables   the floors' tables from Config's attributes (cfg: one by name;
+--       names: those it reads, LiftNames'): every live key (Moonlight's Floors, lowest first, then each tower bank's
+--       Tower_<bank>, the banks Towers lists), key -> counter number (N_<key>), the keys of each group (Moonlight's,
+--       then each tower bank's) and key -> its group's number -> key map
+--   LiftRead.counter(tables, from, to, t0, duration, t) -> (number?, string?)   a ride's counter at time t from floor
+--       from to floor to (keys): the number it shows and, where a floor of to's group has it, that floor's key; nil
+--       when either floor is unknown or there is no duration. Numbers map within to's group only, so another bank's
+--       floor never stands in for one
+-- Types: Doors (the door state names it compares), FloorNames, FloorTables.
 -- ModuleScript at ReplicatedStorage.DalbitLifts.LiftRead. Mirror of studio/lifts/client/LiftRead.luau in the project
 -- folder.
 local LiftRead = {}
 
 export type Doors = { Open: string, Opening: string, Closing: string }
+-- the Config attributes and prefixes floorTables reads (LiftNames': Config.Floors, Config.Towers, Prefix.Number,
+-- Prefix.Tower) and the list separator
+export type FloorNames = { Floors: string, Towers: string, Number: string, Tower: string, Separator: string }
+export type FloorTables = {
+	floors: { string },
+	number: { [string]: number },
+	groups: { { string } },
+	labelIn: { [string]: { [number]: string } },
+}
+
+local NO_TEXT = ""
 
 function LiftRead.doorFrac(
 	state: string?,
@@ -56,6 +75,53 @@ end
 
 function LiftRead.pulse(t: number, period: number): number
 	return (1 - math.cos(2 * math.pi * t / period)) / 2
+end
+
+-- a list attribute's keys (joined by sep), none for an empty or missing one
+local function keysOf(list: string?, sep: string): { string }
+	if list == nil or list == NO_TEXT then
+		return {}
+	end
+	return string.split(list, sep)
+end
+
+function LiftRead.floorTables(cfg: (string) -> any, names: FloorNames): FloorTables
+	local sep = names.Separator
+	local groups: { { string } } = { keysOf(cfg(names.Floors), sep) }
+	for _, id in keysOf(cfg(names.Towers), sep) do
+		table.insert(groups, keysOf(cfg(names.Tower .. id), sep))
+	end
+	local out: FloorTables = { floors = {}, number = {}, groups = groups, labelIn = {} }
+	for _, keys in groups do
+		local label: { [number]: string } = {}
+		for _, key in keys do
+			table.insert(out.floors, key)
+			local n = cfg(names.Number .. key)
+			out.number[key] = n
+			label[n] = key
+			out.labelIn[key] = label
+		end
+	end
+	return out
+end
+
+function LiftRead.counter(
+	tables: FloorTables,
+	from: string?,
+	to: string?,
+	t0: number?,
+	duration: number?,
+	t: number
+): (number?, string?)
+	if from == nil or to == nil or t0 == nil or duration == nil or duration <= 0 then
+		return nil, nil
+	end
+	local na, nb, label = tables.number[from], tables.number[to], tables.labelIn[to]
+	if na == nil or nb == nil or label == nil then
+		return nil, nil
+	end
+	local n = LiftRead.rideNumber(na, nb, t0, duration, t)
+	return n, label[n]
 end
 
 return table.freeze(LiftRead)

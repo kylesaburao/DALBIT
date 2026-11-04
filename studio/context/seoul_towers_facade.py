@@ -2,7 +2,7 @@
 """The towers' facade (brief 42, s4): the rule SeoulTowersFacade.luau implements, its count, where its people and lit
 panels stand, and its checks. seoul_towers builds the Facade table and FacadeCount from it and re-exports its names.
 
-API: envelope, mix, facade_sections, glass_cuts, mullions, floor_lines, is_lit, facade_count, inset, depths,
+API: envelope, mix, facade_sections, glass_cuts, window_holds, window_spans, floor_extent, mullions, floor_lines, is_lit, facade_count, inset, depths,
 corner_margin, panel_span, lit_band, person_grid, person_bays, person_slots, facade_detail, facade_table,
 check_facade, check_people, check_panels (each below). The suite: python3 studio/context/tests/seoul_towers_test.py.
 
@@ -64,12 +64,24 @@ order, so Luau and Python count alike:
   zb; height = personH[1] + (personH[2] - personH[1]) * mix(seed, n + 1) / hashMod. So no person meets a mullion
   or a facet edge (checks: check_people). Panels and people go in the tower's model with the context's
   names (context_plan CITY panel, person), so the city's lights client finds them; a panel and its people share
-  their bottom (within [keyStep], CITY key_step). No other part of the towers takes those names or any of
-  [reservedNames] (CITY features, which CityLights switches too).
+  their bottom (within [keyStep], CITY key_step). No other part of the towers takes those names (but a window's
+  fill: Windows below) or any of [reservedNames] (CITY features, which CityLights switches too).
+- Windows (a tower's optional windows = [{facets = {k, ...}, z0, z1}], facets 1-based; seoul_towers_facade_recess's,
+  where the glass steps in behind the rig, and seoul_towers_roof_seat's, where the roof seats outside every recess:
+  the rule leaves each window's facets between z0 and z1 to the section's rows, which may take the panel and person
+  names there; no two windows of a tower share a facet over overlapping heights, seoul_towers.merge_module). A
+  window holds facet k when k is in its facets; a vertex k is inside a window that holds both facets k - 1 and k. On
+  a facet a window holds, the glass's cut levels also take that window's z0 and z1 (strictly between z0 and zHi) and
+  a piece with window.z0 <= za and zb <= window.z1 gets no glass. A member (a facet edge at a vertex inside a window,
+  a mullion of a facet a window holds) is built only where its section's z0..zHi lies outside those windows: per
+  remaining span za..zb with zb - za >= [minLeg], the part of the member's straight line between za and zb (as
+  t = (z - z0) / (zHi - z0) along it). On a facet a window holds, a floor line whose parts (z - [edge] - [spandrel]
+  + [set] to z + [edge]) overlap the window (lo < window.z1 and hi > window.z0) gets no slab edge or spandrel, and a
+  lit floor whose band (zb to zt) overlaps it no panel and no people. A tower without windows builds as above.
 - mix(seed, n): x = (seed + n * [hashStride]) % [hashMod]; x = (x * [hashMul]) % [hashMod]; twice; returns x.
   Integers below 2^53 throughout, so Luau's float % is exact. seed = context_plan SEED + the tower's ordinal (1, 2, 3).
 - Count per tower = glass 4 a piece + sides a section + mullions + 2 * sides a floor line outside the clear bands
-  + lit floors * sides * (1 + people).
+  + lit floors * sides * (1 + people), each less what the windows leave out (facade_count).
 """
 import math
 import sys
@@ -132,6 +144,34 @@ def glass_cuts(z0, z_hi, bands):
     return sorted({e for b in bands for e in (b["z0"], b["z1"]) if z0 < e < z_hi})
 
 
+def window_holds(windows, k):
+    """The windows holding facet k (0-based) (the rule's "Windows"; a window's facets are 1-based)."""
+    return [w for w in windows if k + 1 in w["facets"]]
+
+
+def window_spans(za, zb, windows):
+    """za..zb less every window's z0..z1: the spans at least MIN_LEG tall, bottom up."""
+    spans = [(za, zb)]
+    for w in windows:
+        spans = [piece for lo, hi in spans for piece in ((lo, min(hi, w["z0"])), (max(lo, w["z1"]), hi))]
+    return [(lo, hi) for lo, hi in spans if hi - lo >= TR.MIN_LEG]
+
+
+def floor_extent(z):
+    """A floor line's parts' z range: the spandrel's bottom to the slab edge's top."""
+    L = DETAIL["floor"]
+    return z - L["edge"] - TIER["spandrel"] + SET, z + L["edge"]
+
+
+def _overlaps(lo, hi, windows):
+    return any(lo < w["z1"] and hi > w["z0"] for w in windows)
+
+
+def _glass_levels(z0, z_hi, bands, held):
+    return [z0] + sorted(set(glass_cuts(z0, z_hi, bands)) | {e for w in held for e in (w["z0"], w["z1"])
+                                                             if z0 < e < z_hi}) + [z_hi]
+
+
 def mullions(w):
     return max(0, math.floor(w / MULLION_PITCH + 0.5) - 1)
 
@@ -152,25 +192,34 @@ def is_lit(record, j, z, bands):
             and not _touches_band(z, z + FLOOR, bands))
 
 
-def facade_count(record, bands):
-    """The facade rule's part count (module docstring), with its parts by family."""
+def facade_count(record, bands, windows=()):
+    """The facade rule's part count (module docstring), with its parts by family; windows the tower's (the rule's
+    "Windows"), none by default."""
     n = record["sides"]
+    held = [window_holds(windows, k) for k in range(n)]
+    inner = [[w for w in held[k] if w in held[k - 1]] for k in range(n)]   # the windows vertex k is inside
     fam = dict(glass=0, edges=0, mullions=0, slabs=0, spandrels=0, lit=0, people=0)
     for z0, z_hi, _ in facade_sections(record):
-        fam["glass"] += n * 4 * (len(glass_cuts(z0, z_hi, bands)) + 1)
-        fam["edges"] += n
         low = envelope(record, z0)
         for k in range(n):
+            zs = _glass_levels(z0, z_hi, bands, held[k])
+            fam["glass"] += 4 * sum(1 for za, zb in zip(zs, zs[1:])
+                                    if not any(w["z0"] <= za and zb <= w["z1"] for w in held[k]))
+            fam["edges"] += len(window_spans(z0, z_hi, inner[k]))
             a, b = low[k], low[(k + 1) % n]
             dx, dy = b[0] - a[0], b[1] - a[1]
-            fam["mullions"] += mullions(math.sqrt(dx * dx + dy * dy))
+            fam["mullions"] += mullions(math.sqrt(dx * dx + dy * dy)) * len(window_spans(z0, z_hi, held[k]))
     for j, z in floor_lines(record):
         if not _in_band(z, bands):
-            fam["slabs"] += n
-            fam["spandrels"] += n
+            lo, hi = floor_extent(z)
+            kept = sum(1 for k in range(n) if not _overlaps(lo, hi, held[k]))
+            fam["slabs"] += kept
+            fam["spandrels"] += kept
         if is_lit(record, j, z, bands):
-            fam["lit"] += n
-            fam["people"] += n * TIER["people"]
+            zb, zt = lit_band(z)
+            kept = sum(1 for k in range(n) if not _overlaps(zb, zt, held[k]))
+            fam["lit"] += kept
+            fam["people"] += kept * TIER["people"]
     return sum(fam.values()), fam
 
 
@@ -320,12 +369,16 @@ def facade_detail():
         unitEps=TR.UNIT_EPS, bayTie=BAY_TIE)
 
 
-def facade_table(record, bands):
+def facade_table(record, bands, windows=()):
+    """A tower's Facade row; windows (the rule's "Windows") on every tower, empty when it has none, so every row has one
+    shape and the exported table type-checks."""
     rings = [dict(z=z, v=[c for p in pts for c in p]) for z, pts in record["rings"]]
-    return dict(key=record["key"], letter=record["letter"], nameKo=record["nameKo"], nameEn=record["nameEn"],
+    out = dict(key=record["key"], letter=record["letter"], nameKo=record["nameKo"], nameEn=record["nameEn"],
                 sourceId=record["sourceId"], centre=dict(x=record["centre"][0], y=record["centre"][1]),
                 sides=record["sides"], rings=rings, floorStep=FLOOR, lobbyTop=LOBBY_TOP, top=record["top"],
-                seed=record["seed"], model=record["model"], clearBands=[dict(b) for b in bands])
+                seed=record["seed"], model=record["model"], clearBands=[dict(b) for b in bands],
+                windows=[dict(facets=list(w["facets"]), z0=w["z0"], z1=w["z1"]) for w in windows])
+    return out
 
 
 def check_facade(towers, tables):
@@ -351,7 +404,7 @@ def check_facade(towers, tables):
                             bad += 1
         sizes = [part_col("sx"), part_col("sy"), part_col("sz")]
         big = sum(1 for r in rows.tables().get(SR.KEY_PARTS, []) if any(r[c] > MAX_SIZE for c in sizes))
-        count, fam = facade_count(t, f["clearBands"])
+        count, fam = facade_count(t, f["clearBands"], f.get("windows", ()))
         total += count
         out.append((bad == 0 and big == 0 and count == tables["FacadeCount"][t["key"]],
                     f"{t['key']} facade: {count} parts {fam}; glass triangles all build ({bad} degenerate, {big} "
