@@ -7133,14 +7133,14 @@ Files          studio/context/seoul_production.py (section, checks, client,
                spine_lines for the roof, sector_of) with
                seoul_production_checks, _client, _rows (the write order),
                _compounds (ladder_rows, shared with s5's riser well),
-               _rigtable (the Rig table), _rig, _spines, _fixtures and
-               _strips (.py). Generated: SeoulPlanProduction
+               _rigtable (the Rig table), _rings (the ring sections and
+               house rings), _rig, _spines, _fixtures and _strips (.py). Generated: SeoulPlanProduction
                (pages SeoulPlanProduction1 and 2) and DalbitShared/
                SeoulShowPlan. Constructors: SeoulProduction.luau and its
                music zone SeoulProductionSound.luau. Tests in
                studio/context/tests/: seoul_production_plan.py,
-               seoul_production_<compounds, fixtures, rig, spines,
-               strips>_test.py,
+               seoul_production_<compounds, fixtures, rig, rings,
+               spines, strips>_test.py,
                seoul_production.luau, seoul_production_real.luau,
                seoul_production_sound.luau; and
                studio/club/tests/show/seoul_manifest.luau.
@@ -7167,20 +7167,36 @@ Rig            Six portal megacolumns founded at grade. SKY GATE's two
                on exposed beam 002 (the roof's spring; PROVISIONAL until
                the roof: the beam's face, the design tower's outline, else
                the truss's own end), re-panelled to it with
-               every archive member kept. Nine bronze hangers hang the
-               three rings from the spines at the archive's heights (the
-               production ring plumb from the trusses' inner ends, the
-               inner rings raking from them under level trusses). The PA
-               hangs stay where they are. Contract: production.md
+               every archive member kept. Five rings (brief 43 answers 15
+               to 20, seoul_production_rings): the archive's three, each
+               section three times the archive's (THICKEN), grown down
+               from its kept top and across from one kept face: the
+               production ring outward from its inner face (the PA hangs
+               inside it), the others inward from their outer faces. Two
+               house rings (house.rigging.outer_annulus.001, 002, mid
+               radii 120.0 and 143.75 studs) keep the archive's outermost
+               spacing from the tripled production ring, with its section
+               and heights. The rings and their units keep FIXTURE_CLEAR
+               from the PA and the compounds, except the secondary ring,
+               which carries the PA: its hangers and modules may come to
+               2.6 (answer 20). Fifteen bronze hangers hang them from the spines,
+               their tops at the archive's heights (the production ring
+               plumb from the trusses' inner ends, the others raking from
+               them). The cross members end at the tripled rings' faces.
+               The PA hangs stay where they are. Contract: production.md
                "Spines".
 Players        Each compound's gate is a working swing gate any player opens
                (the house's Walls.swing, sound Flush). Each pylon's ladder is
                climbable (a part per rung, 57 rungs, no TrussPart) to two
                walkable landings. The riser hatch stands propped open inside
                the fence over the well down to s5's L1 technical level.
-Fixtures       308 rows: 72 heads (24 pylon, 48 ring), 28 lasers, 24 LED
-               bars, 8 haze, 124 speaker modules, 24 drum washes, 10 platform
-               reveal ids (s2 builds them) and 18 LED strip runs. Each has a
+Fixtures       416 rows: 168 heads (24 pylon, 48 on the production ring,
+               48 on each house ring: production.moving_head.073 to 120
+               and 121 to 168, BindingKey Head073 to Head168), 28 lasers,
+               24 LED bars, 8 haze, 124 speaker modules, 24 drum washes, 10
+               platform reveal ids (s2 builds them) and 30 LED strip runs
+               (one per ring per sector). Ring units hang under their
+               rings' tripled undersides. Each has a
                stable Id, a Group (ring, pylon, drum, platform) and a Sector
                1..6: 60-degree arcs clockwise from the grand entrance, bounded
                by the three radial trusses and their mid-lines. Lights, beams
@@ -7193,8 +7209,9 @@ Fixtures       308 rows: 72 heads (24 pylon, 48 ring), 28 lasers, 24 LED
                (Tag.Fixture, Attr.Run) through SeoulShow.
 Show data      SeoulShowPlan.Production: Fixtures, Zones (floor, sector.1..6,
                pylon.1..8), HeadLimits, HeadRest, Spots, SoundPoints and
-               ArchDomains (the 18 LED runs). The manifest builder
-               SeoulManifest (studio/club/client) emits the 72 heads only. The
+               ArchDomains (the 30 LED runs, radius a share of the widest
+               ring's mid radius). The manifest builder
+               SeoulManifest (studio/club/client) emits the heads only. The
                venue id is hanmadang; its Kit.ShowVenues entry is on
                seoul-s3-kit until b1's venue contract is on main.
 Spots          Counters (10, in plan azimuth order: Station, Stand) and
@@ -7372,7 +7389,8 @@ last). Brief 42's answers:
        bolt caps and through-tenon ends
   122  a pale metal shingle skin, seams over the ribs (finish: 138)
   123  the three rig trusses become the three oak-clad bronze spines
-  124  S about 180 at each mouth's crown, 220 over the stage
+  124  the design shell: S 180 at each mouth's crown, 220 over the stage
+       (lowered by brief 43's answer 7, Heights below)
   125  each mouth's deep oak edge beam with a steady warm light line
   126  steady warm uplights on the oak underside; the show plays on it
   127  bronze shoes at each tower and a lit glass slot (b3, b4)
@@ -7385,7 +7403,18 @@ last). Brief 42's answers:
   139  the spines rise with the shell; the rings hang on long hangers
   140  the stadium's fixtures reach the roof (s3, per venue)
   141  no look round; one delivery with the roof
-  142  SKY GATE's spine lands on exposed beam 002's stadium face
+  142  (superseded by brief 43's answer 10)
+Brief 43's answers:
+    7  halve it all along: every point of the edge's underside rises
+       over the drum's top by half its design rise; the centre drops
+       with the mouths' crowns
+    8  the rings stay at their heights; only their hangers shorten
+   10  SKY GATE's spine lands in a bronze shoe on the tower's face, as
+       at NEEDLE and GUST; beam 002 stays above as an exposed feature
+   11  at NEEDLE and SKY GATE the edge runs straight past each recess
+       pocket along the face's slot line, the columns behind it
+   12  columns 001 to 004 and beam 002 stand proud of the edge, their
+       gap kept
   145  full detail with the oak deck boards, 40,000 to 52,000 parts
 Files          studio/context/: seoul_roof.py (the facade: section, checks,
                client and the published functions), seoul_roof_geom.py (the
@@ -7405,9 +7434,8 @@ Files          studio/context/: seoul_roof.py (the facade: section, checks,
 Published      seoul_roof.roof_springs(ctx): nine springs {tower, role,
                point, dir, section}, per tower in the shell's order (Needle,
                Gust, SkyGate) spine, edge_l, edge_r; b3's and b4's shoe ids
-               follow that order. A spine's point is on the tower's face (SKY
-               GATE's the roof seat's SHOE_DEPTH out from beam 002's stadium
-               face, its shoe's back on the beam); an edge's point is its
+               follow that order. A spine's point is on the tower's face
+               (every tower's, answer 10); an edge's point is its
                beam's end face centre less SLOT_W along dir
                (seoul_roof_edges.end_frames), so the end face is point +
                SLOT_W dir. roof_edge(ctx, tower): the oak edge's line SLOT_W
@@ -7421,12 +7449,17 @@ Published      seoul_roof.roof_springs(ctx): nine springs {tower, role,
 Parts          by module (each module's own run): spines 3,786, edges 813,
                ribs about 17,070, skin about 24,040: about 45,700 before the
                deck boards (answer 145's 40,000 to 52,000).
-Heights        S 220 over the stage and 180 at each mouth's crown. Deck lines
-               at the towers 131.85 (NEEDLE, GUST) and 129.02 (SKY GATE).
-               Spine springs at z 123.67 (NEEDLE, GUST, the trusses' centre)
-               and 120.83 (SKY GATE, beam 002's mid-height); edge springs at
-               125.85 and 123.02. The lowest underside (the dry zone's top
-               and the section's Lowest) is z 112.65. Members: spines 4.03 by
+Heights        dims.EDGE_RISE_SHARE (answer 7) lowers the design shell
+               (dims.DESIGN_CROWN_Z, DESIGN_CENTRE_Z, the springs at the
+               trusses' centre) in seoul_roof.heights and spring_z: each
+               edge's underside rises over the drum's top (z 67) by half
+               its design rise. S 169.5 over the stage and 129.5 at each
+               mouth's crown (the edge beam's underside 117.5). Deck lines
+               at the towers 105.43, spine springs at z 97.24, edge springs
+               at 99.43 (the edge beam's underside 93.43), all three towers.
+               The lowest underside (the dry zone's top and the section's
+               Lowest) is z 89.06. dims.OPEN_BAND_MIN scales with the edge
+               (20). Members: spines 4.03 by
                16.37, mouth edge beams 4 by 12, tower edges 3 by 8, ribs 1.6
                by 3.2; the skin to S + 1.3.
 Towers (b4)    The roof reads the towers' outlines from b4's seat module
@@ -7437,8 +7470,9 @@ Towers (b4)    The roof reads the towers' outlines from b4's seat module
                fallbacks. The shoes read roof_springs; the slot runs along
                roof_edge. The tower edges are SLOT_W off every outline
                through the roof's band (sampled either side of each recess
-               step) and dims.BEAM_GAP off each exposed member standing in
-               it, chords included.
+               step, each recess pocket bridged straight across its mouth,
+               answer 11) and dims.BEAM_GAP off each exposed member standing
+               in it, chords included.
 Rig (s3)       The roof reads the trusses and beam 002 from the archive
                (never s3's rig functions, which read roof_springs and
                spine_curves); the spines replace the trusses and the rings

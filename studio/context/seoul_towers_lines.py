@@ -153,6 +153,8 @@ DIGITS = FR.ROUND                         # places in the Lines table
 ROOF_GAP = 2.0                            # answer 127: a lit line breaks this far clear of the roof's members (its
                                           # envelopes) and of the slot's lit band, so it never runs under the roof
                                           # or across the slot (s4's)
+BREAK_TOL = CLEAR_SLACK                   # studs: a segment cut back at a keep-out ends within this of where it
+                                          # would first meet it (Runs' bisection)
 
 
 # ---------------------------------------------------------------------------------------------------- geometry
@@ -328,8 +330,10 @@ def roof_hits(tables, key, keepouts):
 
 # ---------------------------------------------------------------------------------------------------- the writer
 class Runs:
-    """A tower's lit runs: each a model with its band parts, an ArchDomains row and a Show.Runs row; a part meeting
-    one of keepouts (roof_keepouts: solids' corners) isn't built, and its run's samples close up over the gap."""
+    """A tower's lit runs: each a model with its band parts, an ArchDomains row and a Show.Runs row; a segment meeting
+    one of keepouts (roof_keepouts: solids' corners) is cut back to its clear ends (_clear_ends: each at least its
+    band's width long, else left out), a plate meeting one isn't built, and its run's samples close up over the
+    gap."""
 
     def __init__(self, rows, ids, tower, keepouts=()):
         self.rows, self.ids, self.tower = rows, ids, tower
@@ -364,15 +368,52 @@ class Runs:
         self.rows.attr(part, SR.ATTR_SHOW_SAMPLE, sample)
         self.parts += 1
 
-    def _segment(self, a, b, width, trims):
-        """The segment's builder (rows, model, meta) -> part."""
+    def _ends(self, a, b, trims):
+        """The segment's trimmed ends and its band's up (the nodes' mid normal)."""
         (pa, na), (pb, nb) = a, b
         x = _unit(TR.sub(pb, pa))
         pa, pb = TR.add(pa, TR.scale(x, trims[0])), TR.sub(pb, TR.scale(x, trims[1]))
         if TR.dot(TR.sub(pb, pa), x) <= 0:
             raise ValueError("seoul_towers_lines: %s's segment is shorter than its trims" % self.tower["key"])
+        return pa, pb, _mid_normal(na, nb)
+
+    @staticmethod
+    def _span(pa, pb, width, up):
+        """A band's builder (rows, model, meta) -> part from pa to pb."""
         return lambda rows, model, meta=0: TR.member(rows, pa, pb, width, BAND_D, finish=WHITE, meta=meta, flags=LIT,
-                                                     model=model, up=_mid_normal(na, nb))
+                                                     model=model, up=up)
+
+    def _segment(self, a, b, width, trims):
+        """The segment's builder (rows, model, meta) -> part."""
+        pa, pb, up = self._ends(a, b, trims)
+        return self._span(pa, pb, width, up)
+
+    def _reach(self, start, x, length, width, up):
+        """How far from start along x a band stays clear of the keep-outs: the longest length (to within BREAK_TOL,
+        by bisection) whose band is clear, or 0 when not even one band width is."""
+        def clear(d):
+            return self._clear(self._span(start, TR.add(start, TR.scale(x, d)), width, up))
+
+        if not clear(width):
+            return 0.0
+        lo, hi = width, length
+        while hi - lo > BREAK_TOL:
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if clear(mid) else (lo, mid)
+        return lo
+
+    def _clear_ends(self, a, b, width, trims):
+        """A segment meeting a keep-out cut back to its clear ends: [builder] for the piece from each end that stays
+        clear (_reach), each at least width long; [] when neither is."""
+        pa, pb, up = self._ends(a, b, trims)
+        length = TR.length(TR.sub(pb, pa))
+        x = _unit(TR.sub(pb, pa))
+        head = self._reach(pa, x, length, width, up)
+        tail = self._reach(pb, TR.scale(x, -1.0), length - head, width, up)
+        out = [self._span(pa, TR.add(pa, TR.scale(x, head)), width, up)] if head > 0 else []
+        if tail > 0 and head + tail < length:
+            out.append(self._span(TR.sub(pb, TR.scale(x, tail)), pb, width, up))
+        return out
 
     def _plate(self, plate):
         """The plate's builder (rows, model, meta) -> part."""
@@ -404,14 +445,20 @@ class Runs:
                 continue
             if i in plates:
                 sample = self._put(self._plate(plates[i]), rid, sample, model, None)
-            build = self._segment(nodes[i], nodes[j], width, (trims.get(i, 0.0), trims.get(j, 0.0)))
-            sample = self._put(build, rid, sample, model, meta)
+            ends = (trims.get(i, 0.0), trims.get(j, 0.0))
+            build = self._segment(nodes[i], nodes[j], width, ends)
+            if self._clear(build):
+                sample = self._put(build, rid, sample, model, meta)
+                continue
+            self.dropped[rid] = self.dropped.get(rid, 0) + 1
+            for piece in self._clear_ends(nodes[i], nodes[j], width, ends):
+                sample = self._put(piece, rid, sample, model, meta)
         last = len(nodes) - 1
         if topology == TOPOLOGY_PATH and last in plates:
             sample = self._put(self._plate(plates[last]), rid, sample, model, None)
         if rid in self.dropped:
-            print(f"NOTE seoul_towers_lines: {rid} breaks at the roof: {self.dropped[rid]} parts left out "
-                  f"(ROOF_GAP {ROOF_GAP} clear of its members and slot band), its samples 1..{sample}")
+            print(f"NOTE seoul_towers_lines: {rid} breaks at the roof: {self.dropped[rid]} parts cut back or left "
+                  f"out (ROOF_GAP {ROOF_GAP} clear of its members and slot band), its samples 1..{sample}")
         self.domains.append(dict(id=rid, group=self.tower["key"], topology=topology, sampleCount=sample,
                                  origin=FR.DOMAIN_ORIGIN, direction=FR.DOMAIN_DIRECTION, radius=FR.DOMAIN_RADIUS))
         self.show.append({RUN_MODEL: model, RUN_ID: rid})

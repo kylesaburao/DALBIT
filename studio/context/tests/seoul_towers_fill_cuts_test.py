@@ -52,6 +52,21 @@ def off_glass(span):
     return lambda q: not span[0] < q[0] < span[1]
 
 
+def test_cuts_by_height(chord, line):
+    """cells: holes and a slot whose heights miss the cell row cut nothing; a slot end dropped within MERGE of a hole's
+    side runs on to it."""
+    far = [(0.2, 0.3, Z + 50, Z + 60)]
+    got = FC.cells(chord, Z - 60, Z - 30, far, line)
+    report(len(got) == 1 and got[0][:3] == (FC.GLASS, 0.0, 1.0),
+           f"cells: a row the hole and the slot's band miss is one glass cell ({got})")
+    end, side = 0.4, 0.4 + FC.MERGE / 2 / chord
+    slot = [(0.0, Z), (end, Z), (0.5, FC.SLOT_GAP), (0.7, Z), (1.0, Z)]
+    hole = [(side, 0.65, Z - 20, Z + FC.SLOT_H / 4)]
+    lit = [(u0, u1) for kind, u0, u1, *_ in FC.cells(chord, Z - 10, Z + 10, hole, slot) if kind == FC.SLOT]
+    report(any(u0 < end and abs(u1 - side) < 1e-12 for u0, u1 in lit),
+           f"cells: the slot's end within MERGE of the hole's side runs lit to it ({lit})")
+
+
 def main():
     lines = Square()
     edge = edge_points()
@@ -82,6 +97,7 @@ def main():
            f"laid: a pair refused (a spine passing) breaks the line there ({len(spine)} points)")
     whole = FC.slot_lines(lines, 4, edge).get(0, [])
     report(len(whole) >= 2 and all(z is not FC.SLOT_GAP for _, z in whole), "without on: one unbroken line on edge 0")
+    test_cuts_by_height(chord, line)
     print("ALL PASS" if not FAILS else f"{len(FAILS)} FAILED")
     sys.exit(1 if FAILS else 0)
 

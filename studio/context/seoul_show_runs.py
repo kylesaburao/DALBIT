@@ -5,7 +5,7 @@ every section to them. Pure Python 3, stdlib only: load it with runpy (as seoul_
 
 The venue is hanmadang, one show venue (b1's venue contract, v1.3: runs outside the rig model). Its lit runs are:
 - the rig's LED strip runs, s3's: RIG_RUN_ID, "house.rigging.led_strip.NNN", group "sector.<n>", topology path,
-  radius the run's ring's mid radius over the production ring's (seoul_production.py);
+  radius the run's ring's mid radius over the widest ring's (seoul_production.py);
 - the towers' Tower white runs, s4's: TOWER_RUN_ID, "house.<TowerKey>.<role>.NNN", group the tower key, radius
   TOWER_RADIUS, the roles, topologies and counts TOWER_RUNS gives.
 Every domain row has DOMAIN_FIELDS, origin DOMAIN_ORIGIN and direction DOMAIN_DIRECTION, and sampleCount at least
@@ -57,7 +57,7 @@ DOMAIN_FIELDS = ("id", "group", "topology", "sampleCount", "origin", "direction"
 DOMAIN_ORIGIN = 0              # u of sample 1
 DOMAIN_DIRECTION = 1           # u rises with the sample number
 TOWER_RADIUS = 1               # every tower run's radius share
-RADIUS_MAX = 1                 # a radius is a share of the venue's widest run (the production ring's): in (0, 1]
+RADIUS_MAX = 1                 # a radius is a share of the venue's widest run (the outermost ring's): in (0, 1]
 SAMPLE_MIN = 1                 # every run has a sample
 
 # The towers' 17 runs (brief 42 answer 63, s4's v2 frame, confirmed by d2; answer 110: SKY GATE's two frame edges,
