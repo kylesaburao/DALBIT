@@ -27,6 +27,17 @@ SP = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production.py")
                     "_local", "_angle_gap"))
 RT = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_rigtable.py"), run_name="notmain")
 DROPPED_BEAMS, EXPOSED, EXPOSED_KEY, SPN = RT["DROPPED_BEAMS"], RT["EXPOSED"], RT["EXPOSED_KEY"], RT["SPN"]
+RINGS = RT["RINGS"]  # the rings' sections and the house rings (seoul_production_rings)
+# s2's roof clearance for a show fixture or rig member (seoul_roof_dims.FIXTURE_CLEAR), which the rings and what hangs
+# from them keep from the PA hangs and the compounds (brief 43 item 3)
+FIXTURE_CLEAR = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_roof_dims.py"),
+                               run_name="notmain")["FIXTURE_CLEAR"]
+# Brief 43 answer 20 (the user, 2026-11-04: "Grow down, accept 2.6"): the secondary ring, tripled downward, carries
+# the PA hangs; their hangers and modules may come within FIXTURE_CLEAR of it, down to PA_ACCEPTED_CLEAR, and nothing
+# else may. The carriers seated in its band are its attachments, as the ring hangers are, and aren't measured.
+PA_EXEMPT_RING = Role.SECONDARY_RING
+PA_ACCEPTED_CLEAR = 2.6
+PA_ACCEPTED_DECIMALS = 1   # the precision the user accepted it at: a gap is held to it rounded to this many places
 AVATAR_H = SP["AVATAR_H"]
 SHOW_RUNS = SP["SHOW_RUNS"]  # the venue's run contract (seoul_show_runs.py)
 QUARTER_TURN, PRECISION = SP["QUARTER_TURN"], SP["PRECISION"]
@@ -35,7 +46,8 @@ sr, fx, rig = RW["sr"], RW["fixtures"], RW["rig"]
 MON = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_monitors.py"), run_name="notmain")
 MONITOR_CLEAR, _pt = SP["MONITOR_CLEAR"], SP["_pt"]
 
-# Brief 42's acceptance counts (answers 22 and 24, the contract's Counts).
+# Brief 42's acceptance counts (answers 22 and 24, the contract's Counts), before the house rings' heads (brief 43
+# answer 18: the production ring's count on each house ring), which _house_head_count adds to the ring heads.
 FIXTURE_COUNTS = dict(Head=72, Laser=28, LedBar=24, Haze=8, Speaker=124, Wash=24, Reveal=10)
 GROUP_COUNTS = dict(Head={"pylon": 24, "ring": 48}, Laser={"pylon": 16, "ring": 12},
                     Speaker={"pylon": 64, "ring": 60})
@@ -112,14 +124,23 @@ def _check_one_for_one(ctx, prod):
     return out
 
 
+def _house_head_count(ctx):
+    """The house rings' heads: as many on each as the production ring's archive heads."""
+    return RINGS["NEW_RINGS"] * len(ctx.role(Role.RING_HEAD))
+
+
 def _check_fixtures(ctx, prod):
     fx = prod["Fixtures"]
+    house = _house_head_count(ctx)
+    ring = prod["Names"]["Group"]["Ring"]
     out = []
     for fam, n in FIXTURE_COUNTS.items():
+        n += house if fam == FAMILY["Head"] else 0
         got = sum(1 for f in fx if f["Family"] == fam)
         out.append((got == n, "fixtures: %d %s (expected %d)" % (got, fam, n)))
     for fam, groups in GROUP_COUNTS.items():
         for grp, n in groups.items():
+            n += house if (fam, grp) == (FAMILY["Head"], ring) else 0
             got = sum(1 for f in fx if f["Family"] == fam and f["Group"] == grp)
             out.append((got == n, "fixtures: %d %s %s (expected %d)" % (got, grp, fam, n)))
     ids = [f["Id"] for f in fx]
@@ -296,6 +317,20 @@ def _check_hangers(prod, spines):
             (every, "spines: every ring hangs from every spine (%s)" % ", ".join("%s %d" % kv for kv in hung.items()))]
 
 
+def _moved_rings(ctx, rings):
+    """The rings whose top or underside isn't the archive's top and THICKEN times its depth under it (a house ring:
+    the production ring's archive geometry's)."""
+    production = ctx.objects[next(r["Id"] for r in rings if r["Role"] == Role.PRODUCTION_RING)]["geometry"]
+    out = []
+    for r in rings:
+        g = ctx.objects[r["Id"]]["geometry"] if r["Id"] in ctx.objects else production
+        top = ctx.z(g["z_max"])
+        under = top - RINGS["THICKEN"] * (top - ctx.z(g["z_min"]))
+        if abs(r["ZMax"] - top) > SEAT_TOL or abs(r["ZMin"] - under) > SEAT_TOL:
+            out.append(r["Id"])
+    return out
+
+
 def _check_spines(ctx, prod):
     """The spines (seoul_production_spines): their seats' source (a note, PROVISIONAL until the roof), each truss
     ending at its seat, nothing inside a tower but the exposed members, the rings at the archive's heights and the
@@ -305,11 +340,10 @@ def _check_spines(ctx, prod):
                                                    " (PROVISIONAL until seoul_roof's springs)"))]
     out += _seat_ends(prod, spines)
     out += _check_outside(ctx)
-    moved = [r["Id"] for r in prod["Rig"]["Rings"]
-             if abs(r["ZMin"] - ctx.z(ctx.objects[r["Id"]]["geometry"]["z_min"])) > SEAT_TOL
-             or abs(r["ZMax"] - ctx.z(ctx.objects[r["Id"]]["geometry"]["z_max"])) > SEAT_TOL]
-    out.append((not moved, "spines: the rings stand at the archive's heights%s" % (": moved " + ", ".join(moved)
-                                                                                     if moved else "")))
+    moved = _moved_rings(ctx, prod["Rig"]["Rings"])
+    out.append((not moved, "spines: the rings' tops at the archive's heights, their depths %g times the archive's "
+                "(the house rings the production ring's)%s" % (RINGS["THICKEN"], ": moved " + ", ".join(moved)
+                                                               if moved else "")))
     return out + _check_hangers(prod, spines)
 
 
@@ -667,6 +701,57 @@ def _check_strips_clear(prod, t):
              % (count + (len(fixtures),) + (": %d do" % hits if hits else "",)))]
 
 
+def _parts_by_source(t):
+    """{Meta source id: [each of its parts' corners]}."""
+    P = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}
+    meta = t[sr.KEY_META]
+    out = {}
+    for row in t[sr.KEY_PARTS]:
+        if row[P["meta"]] > 0:
+            out.setdefault(meta[row[P["meta"]] - 1][0], []).append(sr.corners(row))
+    return out
+
+
+def _ring_neighbours(prod):
+    """{label: [ids]}: what the rings keep FIXTURE_CLEAR from: the PA hangs' carriers, hangers and modules, and every
+    compound member and pylon fixture (the pylons and their ladders)."""
+    pa = {"PA carrier": [h["Carrier"]["Id"] for h in prod["Rig"]["Pa"]],
+          "PA hanger": [h["Hanger"]["Id"] for h in prod["Rig"]["Pa"]],
+          "PA module": [m["Id"] for h in prod["Rig"]["Pa"] for m in h["Modules"]]}
+    compounds = []
+    _walk_ids(prod["Compounds"], compounds)
+    compounds += [f["Id"] for f in prod["Fixtures"] if f["Group"] == prod["Names"]["Group"]["Pylon"]]
+    return dict(pa, compounds=compounds)
+
+
+def _check_ring_neighbours(prod, t):
+    """Each ring, with every unit hung from it, at least FIXTURE_CLEAR from the PA hangs and the compounds; the
+    secondary ring at least PA_ACCEPTED_CLEAR from the PA's hangers and modules (answer 20), its carriers not
+    measured."""
+    by = _parts_by_source(t)
+    hung = {}
+    for f in prod["Fixtures"]:
+        hung.setdefault(f["Mount"], []).append(f["Id"])
+    groups = _ring_neighbours(prod)
+    out = []
+    for ring in prod["Rig"]["Rings"]:
+        mine = [c for i in [ring["Id"]] + hung.get(ring["Id"], []) for c in by.get(i, [])]
+        exempt = ring["Role"] == PA_EXEMPT_RING
+        notes, ok = [], True
+        for label, ids in groups.items():
+            if exempt and label == "PA carrier":
+                continue
+            accepted = exempt and label.startswith("PA")
+            d, oid = RINGS["least_gap"](mine, [(i, c) for i in ids for c in by.get(i, [])], ring["Centre"],
+                                        FIXTURE_CLEAR)
+            ok = ok and (round(d, PA_ACCEPTED_DECIMALS) >= PA_ACCEPTED_CLEAR if accepted else d >= FIXTURE_CLEAR)
+            notes.append("%s %s" % (label, "past %g" % FIXTURE_CLEAR if oid == "" else "%.4f (%s)" % (d, oid)))
+        rule = "%g, the PA %g (answer 20)" % (FIXTURE_CLEAR, PA_ACCEPTED_CLEAR) if exempt else "%g" % FIXTURE_CLEAR
+        out.append((ok, "rows: ring %s and its units at least %s from the PA and the compounds: %s"
+                    % (ring["Id"], rule, ", ".join(notes))))
+    return out
+
+
 def _aabb(points):
     return tuple(min(p[i] for p in points) for i in range(3)), tuple(max(p[i] for p in points) for i in range(3))
 
@@ -675,7 +760,7 @@ def _check_rows(ctx, prod):
     t = sr.reader(prod).decoded()
     return (_check_parts(ctx, prod, t) + _check_dark(t) + _check_mounts(ctx, prod, t)
             + _check_ring_clearance(prod, t) + _check_strip_runs(prod, t) + _check_strip_parts(prod, t)
-            + _check_tower_white(prod, t) + _check_strips_clear(prod, t))
+            + _check_tower_white(prod, t) + _check_strips_clear(prod, t) + _check_ring_neighbours(prod, t))
 
 
 def _kit_finishes():

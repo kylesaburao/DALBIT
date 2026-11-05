@@ -8,7 +8,8 @@ shared roles, shapes and helpers.
 API
     rig(ctx) -> dict          the Rig table: Footings, Columns (each with its built top Top), Beams (less
                               DROPPED_BEAMS), Trusses (trimmed to their seats; none while the roof's spine curves carry
-                              the rings), Hangers (the ring hangers), Rings, CrossMembers, Pa
+                              the rings), Hangers (the ring hangers), Rings (the archive's three, tripled, then the
+                              house rings: seoul_production_rings), CrossMembers (trimmed to the rings' faces), Pa
     spines(ctx) -> (sources, [spine], [truss])   the seats' distinct sources (seoul_production_spines.SEAT_*,
                               comma-joined), each truss's spine and the trusses as built
     spine_lines(ctx) -> [spine]   the spines alone (for the roof to clad and the checks)
@@ -29,6 +30,7 @@ HERE = Path(__file__).resolve().parent
 SP = runpy.run_path(str(HERE / "seoul_production.py"), run_name="notmain")
 RIG = runpy.run_path(str(HERE / "seoul_production_rig.py"), run_name="notmain")
 SPN = runpy.run_path(str(HERE / "seoul_production_spines.py"), run_name="notmain")
+RINGS = runpy.run_path(str(HERE / "seoul_production_rings.py"), run_name="notmain")  # sections and house rings
 Role, RING_ROLES, PRECISION = SP["Role"], SP["RING_ROLES"], SP["PRECISION"]
 _beam, _box, _one, _r, _v = SP["_beam"], SP["_box"], SP["_one"], SP["_r"], SP["_v"]
 _azimuth, _mid, _angle_gap, _sag_limit, _pa_hangs = (SP[k] for k in ("_azimuth", "_mid", "_angle_gap", "_sag_limit",
@@ -50,6 +52,9 @@ EXPOSED_KEY = "Exposed"   # rig_envelopes' field on an exposed member's envelope
 # The ring hangers beyond the archive's three primary hangers (answer 139: every ring hangs from the spines), "house.
 # <archive group>.<role>.<nnn>", s1's form.
 HANGER_ID = "house.rigging.ring_hanger.%03d"
+# The rings whose inner face stays put as they triple (brief 43 answer 19: the PA hangs inside the production ring, so
+# it grows outward); every other ring keeps its outer face (seoul_production_rings.thickened).
+INNER_FACE_KEPT = frozenset((Role.PRODUCTION_RING,))
 SOURCE_SEP = ", "   # spines' sources joined for the checks' note
 
 
@@ -60,18 +65,48 @@ def _segments(radius, sag):
     return n
 
 
+def _ring_row(rid, role, material, centre, section, sag):
+    inner, outer, z_min, z_max = section
+    return dict(Id=rid, Role=role, Material=material, Centre=_v(centre), InnerR=_r(inner), OuterR=_r(outer),
+                ZMin=_r(z_min), ZMax=_r(z_max), Segments=_segments(outer, sag))
+
+
+def _archive_mid(ctx, role):
+    g = _one(ctx, role)["geometry"]
+    return ctx.studs((g["inner_radius_m"] + g["outer_radius_m"]) / 2)
+
+
 def _rings(ctx):
+    """Rig.Rings: the archive's rings in RING_ROLES' order with their tripled sections, then the house rings outward
+    (seoul_production_rings: answers 13 to 20)."""
     sag = _sag_limit(ctx)
     out = []
     for role in RING_ROLES:
         o = _one(ctx, role)
         g = o["geometry"]
-        cx, cy = ctx.xy(*g["center_xy"])
-        outer = ctx.studs(g["outer_radius_m"])
-        out.append(dict(Id=o["id"], Role=role, Material=o["material"], Centre=_v((cx, cy)),
-                        InnerR=_r(ctx.studs(g["inner_radius_m"])),
-                        OuterR=_r(outer), ZMin=_r(ctx.z(g["z_min"])), ZMax=_r(ctx.z(g["z_max"])),
-                        Segments=_segments(outer, sag)))
+        section = RINGS["thickened"](ctx.studs(g["inner_radius_m"]), ctx.studs(g["outer_radius_m"]),
+                                     ctx.z(g["z_min"]), ctx.z(g["z_max"]), role in INNER_FACE_KEPT)
+        out.append(_ring_row(o["id"], role, o["material"], ctx.xy(*g["center_xy"]), section, sag))
+    production = _one(ctx, Role.PRODUCTION_RING)
+    g = production["geometry"]
+    tripled = next(r for r in out if r["Role"] == Role.PRODUCTION_RING)
+    step = _archive_mid(ctx, Role.PRODUCTION_RING) - _archive_mid(ctx, Role.SECONDARY_RING)
+    for n, mid in enumerate(RINGS["new_mids"](step, (tripled["InnerR"] + tripled["OuterR"]) / 2), 1):
+        section = RINGS["new_section"](mid, ctx.studs(g["outer_radius_m"] - g["inner_radius_m"]),
+                                       ctx.studs(g["z_max"] - g["z_min"]), ctx.z(g["z_max"]))
+        out.append(_ring_row(RINGS["NEW_RING_ID"] % n, RINGS["NEW_RING_ROLE"], production["material"],
+                             ctx.xy(*g["center_xy"]), section, sag))
+    return out
+
+
+def _cross_members(ctx, rings):
+    """The archive's cross members, each trimmed along its line to the faces of the rings its ends stand in."""
+    centre = rings[0]["Centre"]
+    bands = [(r["InnerR"], r["OuterR"]) for r in rings]
+    out = []
+    for m in _all_of(ctx, Role.CROSS, _beam):
+        a, b = RINGS["trimmed"](m["A"], m["B"], centre, bands)
+        out.append(dict(m, A=_v(a), B=_v(b)))
     return out
 
 
@@ -151,7 +186,7 @@ def rig(ctx):
     hangers = [dict(h, A=_v(h["A"]), B=_v(h["B"]))
                for h in SPN["ring_hangers"](rings, lines, _all_of(ctx, Role.PRIMARY_HANGER, _beam),
                                             Role.PRODUCTION_RING, HANGER_ID)]
-    return dict(_portal(ctx), Trusses=built, Hangers=hangers, Rings=rings, CrossMembers=_all_of(ctx, Role.CROSS, _beam),
+    return dict(_portal(ctx), Trusses=built, Hangers=hangers, Rings=rings, CrossMembers=_cross_members(ctx, rings),
                 Pa=_pa_hangs(ctx))
 
 
