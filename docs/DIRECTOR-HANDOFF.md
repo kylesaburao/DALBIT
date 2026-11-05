@@ -18,7 +18,11 @@ None set. Ask the user.
 - **Rojo:** 34872 MOONLIGHT (main + auto-pull, scripts and logs in this session's scratchpad); 34873 TestPlace2 at main
   a6e61592 (moved from 0245cedc before its serve started). Both reconnected by the user.
 - **Builders:** b1 (TestPlace2) holds every Seoul section's generator for brief 43: generator change and checks, trial
-  build, release request, then one moonlight-writer turn.
+  build, release request, then one moonlight-writer turn. Brief 43 grew: the roof lowered (answers 7-12), three more
+  LED rings and every ring three times as thick (13-15), all in the same rebuild.
+- b2 (offline, club area from b6-club.md) holds brief 44 (`docs/prompts/44-stadium-beams.md`): the stadium's bolder
+  lasers, 3D lamp cones to the floor with floor patches, haze, and the new rings' heads' show wiring (agreed with b1).
+  Its Play run uses TestPlace2 in a window the director coordinates with b1.
 
 ## Live state (2026-11-04, end of the stadium session, closed up): read this first
 
