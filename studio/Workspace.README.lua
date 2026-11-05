@@ -7133,14 +7133,14 @@ Files          studio/context/seoul_production.py (section, checks, client,
                spine_lines for the roof, sector_of) with
                seoul_production_checks, _client, _rows (the write order),
                _compounds (ladder_rows, shared with s5's riser well),
-               _rigtable (the Rig table), _rig, _spines, _fixtures and
-               _strips (.py). Generated: SeoulPlanProduction
+               _rigtable (the Rig table), _rings (the ring sections and
+               house rings), _rig, _spines, _fixtures and _strips (.py). Generated: SeoulPlanProduction
                (pages SeoulPlanProduction1 and 2) and DalbitShared/
                SeoulShowPlan. Constructors: SeoulProduction.luau and its
                music zone SeoulProductionSound.luau. Tests in
                studio/context/tests/: seoul_production_plan.py,
-               seoul_production_<compounds, fixtures, rig, spines,
-               strips>_test.py,
+               seoul_production_<compounds, fixtures, rig, rings,
+               spines, strips>_test.py,
                seoul_production.luau, seoul_production_real.luau,
                seoul_production_sound.luau; and
                studio/club/tests/show/seoul_manifest.luau.
@@ -7167,20 +7167,36 @@ Rig            Six portal megacolumns founded at grade. SKY GATE's two
                on exposed beam 002 (the roof's spring; PROVISIONAL until
                the roof: the beam's face, the design tower's outline, else
                the truss's own end), re-panelled to it with
-               every archive member kept. Nine bronze hangers hang the
-               three rings from the spines at the archive's heights (the
-               production ring plumb from the trusses' inner ends, the
-               inner rings raking from them under level trusses). The PA
-               hangs stay where they are. Contract: production.md
+               every archive member kept. Five rings (brief 43 answers 15
+               to 20, seoul_production_rings): the archive's three, each
+               section three times the archive's (THICKEN), grown down
+               from its kept top and across from one kept face: the
+               production ring outward from its inner face (the PA hangs
+               inside it), the others inward from their outer faces. Two
+               house rings (house.rigging.outer_annulus.001, 002, mid
+               radii 120.0 and 143.75 studs) keep the archive's outermost
+               spacing from the tripled production ring, with its section
+               and heights. The rings and their units keep FIXTURE_CLEAR
+               from the PA and the compounds, except the secondary ring,
+               which carries the PA: its hangers and modules may come to
+               2.6 (answer 20). Fifteen bronze hangers hang them from the spines,
+               their tops at the archive's heights (the production ring
+               plumb from the trusses' inner ends, the others raking from
+               them). The cross members end at the tripled rings' faces.
+               The PA hangs stay where they are. Contract: production.md
                "Spines".
 Players        Each compound's gate is a working swing gate any player opens
                (the house's Walls.swing, sound Flush). Each pylon's ladder is
                climbable (a part per rung, 57 rungs, no TrussPart) to two
                walkable landings. The riser hatch stands propped open inside
                the fence over the well down to s5's L1 technical level.
-Fixtures       308 rows: 72 heads (24 pylon, 48 ring), 28 lasers, 24 LED
-               bars, 8 haze, 124 speaker modules, 24 drum washes, 10 platform
-               reveal ids (s2 builds them) and 18 LED strip runs. Each has a
+Fixtures       416 rows: 168 heads (24 pylon, 48 on the production ring,
+               48 on each house ring: production.moving_head.073 to 120
+               and 121 to 168, BindingKey Head073 to Head168), 28 lasers,
+               24 LED bars, 8 haze, 124 speaker modules, 24 drum washes, 10
+               platform reveal ids (s2 builds them) and 30 LED strip runs
+               (one per ring per sector). Ring units hang under their
+               rings' tripled undersides. Each has a
                stable Id, a Group (ring, pylon, drum, platform) and a Sector
                1..6: 60-degree arcs clockwise from the grand entrance, bounded
                by the three radial trusses and their mid-lines. Lights, beams
@@ -7193,8 +7209,9 @@ Fixtures       308 rows: 72 heads (24 pylon, 48 ring), 28 lasers, 24 LED
                (Tag.Fixture, Attr.Run) through SeoulShow.
 Show data      SeoulShowPlan.Production: Fixtures, Zones (floor, sector.1..6,
                pylon.1..8), HeadLimits, HeadRest, Spots, SoundPoints and
-               ArchDomains (the 18 LED runs). The manifest builder
-               SeoulManifest (studio/club/client) emits the 72 heads only. The
+               ArchDomains (the 30 LED runs, radius a share of the widest
+               ring's mid radius). The manifest builder
+               SeoulManifest (studio/club/client) emits the heads only. The
                venue id is hanmadang; its Kit.ShowVenues entry is on
                seoul-s3-kit until b1's venue contract is on main.
 Spots          Counters (10, in plan azimuth order: Station, Stand) and
