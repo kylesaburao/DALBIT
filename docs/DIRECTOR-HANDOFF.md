@@ -4,13 +4,24 @@ The director's live state, so a new or compacted director session can carry
 on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
 
-**Last updated:** 2026-11-04, brief 43 session (see its live state). Earlier: 2026-11-03, stadium session, before compaction. Earlier: brief 41 session, closed up: all agents stopped, every Rojo serve and the auto-pull shut down (the user). Next session: start the serves and builders afresh per docs/ops/rojo.md (TestPlace to TestPlace8, ports 34874 to 34880, MOONLIGHT 34872).
+**Last updated:** 2026-11-04, brief 43 session, closed up (see its live state). Earlier: 2026-11-03, stadium session, before compaction. Earlier: brief 41 session, closed up: all agents stopped, every Rojo serve and the auto-pull shut down (the user). Next session: start the serves and builders afresh per docs/ops/rojo.md (TestPlace to TestPlace8, ports 34874 to 34880, MOONLIGHT 34872).
 
 ## Next session's scope
 
-None set. Ask the user.
+None set. Ask the user (pass two waits on the user's word).
 
-## Live state (2026-11-04, brief 43 session): read this first
+## Live state (2026-11-04, brief 43 session, closed up): read this first
+
+The user: "close out". Both builders had finished and written their area files (b1: s1-s4 at f9e13da9; b2: b6-club.md
+at c3d093a1); nothing is running. The director stopped both Rojo serves (34872 MOONLIGHT, 34873 TestPlace2) and the
+main auto-pull at close-up.
+
+**To resume (next director):** run /moonlight-director, confirm MOONLIGHT, ask which test places are open (TestPlace2's
+checkout is at b2-44 0b853837, behind main only by docs), start the serves and the auto-pull, ask the reconnect question.
+Then ask the user whether to start pass two (the area files' lists; 24 plan FAIL lines, 10 Seoul context suites failing)
+and the cones' look (FACE_AXIS in StadiumCones if edge-on). Spent worktrees to prune: b1-43, -roof, -rings, -int,
+-main; b2-44 kept for follow-ups.
+
 
 - **Done:** brief 43 live from main d837fd3b (b1's MOONLIGHT turn, area files f9e13da9); brief 44 live from main dd53a924
   through Rojo (b2, b6-club.md c3d093a1). Open: the user's look at the cones (FACE_AXIS in StadiumCones if edge-on); pass
