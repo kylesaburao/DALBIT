@@ -7,14 +7,12 @@ API
     checks(ctx, tables, ins, springs, spines, depth, envelopes) -> [(passed, message)]: ins a seoul_roof.Inputs,
         springs roof_springs' records, spines spine_curves' records, depth the deepest member under S, envelopes s3's
         rig_envelopes(ctx). The lines:
-          heights   S at the centre (dims.CENTRE_Z) and at each mouth's crown (dims.MOUTH_CROWN_Z), the arrival mouth's
-                    crown on the arrival's bearing; the springs' heights (INFO)
+          heights   S at the centre and at each mouth's crown (seoul_roof.heights: answer 7's lowered design), the
+                    arrival mouth's crown on the arrival's bearing; the springs' heights (INFO)
           springs   each spine's end plate on its tower's face (seoul_roof.plate_gap over the plate's height: none of
-                    it inside the outlines, the nearest on them, within dims.FIT_TOL); SKY GATE's (answer
-                    142) the roof seat's SHOE_DEPTH out along MF_OUT from beam 002's face (face_band's
-                    FB_MEMBER_FACES), between its ends and inside its heights, its dir square to the face; each
-                    edge's spring (its beam's end face less slot_w along dir) outside its tower's outline at its height
-                    and its end face (the point plus slot_w along dir) at least slot_w outside it
+                    it inside the outlines, the nearest on them, within dims.FIT_TOL), SKY GATE's too (brief 43 answer
+                    10); each edge's spring (its beam's end face less slot_w along dir) outside its tower's outline at
+                    its height and its end face (the point plus slot_w along dir) at least slot_w outside it
           soffit    over SKY GATE's spine seat: the recess soffit (the lowest height above the spring where the facets
                     recessed at the spring stop being recessed in face_band's edges_at) at least the higher of the
                     spine's top plus the seat's SHOE_MARGIN and the slot band's top (the deck line plus half
@@ -29,12 +27,11 @@ API
           rings     each rig ring's top at least dims.RING_CLEAR under the spines' and the shell's underside (the
                     hangers' length at the spines, INFO)
           rig       every rig envelope inside the outline but the trusses (the spines replace them) and answer 137's
-                    dropped beams (dims.DROPPED_RIG, an INFO line while they are there) and the beam SKY GATE's spine
-                    bears on (dims.SEAT_BEAM), and every show fixture, at least dims.FIXTURE_CLEAR under the underside;
+                    dropped beams (dims.DROPPED_RIG, an INFO line while they are there), and every show fixture, at
+                    least dims.FIXTURE_CLEAR under the underside;
                     an exposed member (s3's Exposed field, at a tower's face beside the seats) at least dims.BEAM_GAP
           seats     each spring's end box and shoe (b3's shoes(ctx), else a box round the spring) at least
-                    dims.BEAM_GAP from every rig envelope but the trusses and the dropped beams (SKY GATE's spine
-                    bears on its beam)
+                    dims.BEAM_GAP from every rig envelope but the trusses and the dropped beams (beam 002 included)
           estimate  the lattice's ribs, nodes and shingle cells and the part estimate against answers 130 and 145 (INFO)
     seat_boxes(ctx, ins, springs) -> [(name, (centre, size, yaw), spring)]: each spring's end box and shoe (the seats
         line's boxes; seoul_roof_checks' seat zones).
@@ -86,13 +83,14 @@ def _archive_deg(ctx: Any, p: Sequence[float]) -> float:
 # --------------------------------------------------------------------------------------------- heights and springs
 def _heights(ctx: Any, ins: Any, springs: list[dict[str, Any]]) -> list[Check]:
     s = ins.shell
-    out = [(abs(s.height(*s.root) - dims.CENTRE_Z) <= dims.FIT_TOL,
-            "roof centre: S %.2f at the stage (dims.CENTRE_Z %g)" % (s.height(*s.root), dims.CENTRE_Z))]
+    centre, crown = importlib.import_module(ROOF_MODULE).heights(ctx)
+    out = [(abs(s.height(*s.root) - centre) <= dims.FIT_TOL,
+            "roof centre: S %.2f at the stage (answer 7's lowered centre %.2f)" % (s.height(*s.root), centre))]
     arrival = sdims.ARRIVAL[1]
     for k in range(len(s.edges)):
         c = s.mouth_crown(k)
         a = _archive_deg(ctx, c)
-        out.append((abs(c[2] - dims.MOUTH_CROWN_Z) <= dims.FIT_TOL,
+        out.append((abs(c[2] - crown) <= dims.FIT_TOL,
                     "roof mouth %s-%s: crown S %.2f at archive %.1f degrees, plan r %.1f"
                     % (s.seats[k].key, s.seats[(k + 1) % len(s.seats)].key, c[2], a, math.dist(s.root, c[:2]))))
     crowns = [_archive_deg(ctx, s.mouth_crown(k)) for k in range(len(s.edges))]
@@ -105,7 +103,8 @@ def _heights(ctx: Any, ins: Any, springs: list[dict[str, Any]]) -> list[Check]:
     return out
 
 
-def _on_beam(ins: Any, r: dict[str, Any]) -> bool:
+def _under_beam(r: dict[str, Any]) -> bool:
+    """Whether a spring is SKY GATE's spine's, under exposed beam 002 (dims.SEAT_BEAM_TOWER)."""
     return r[K_TOWER] == dims.SEAT_BEAM_TOWER and r[K_ROLE] == ROLE_SPINE
 
 
@@ -117,40 +116,18 @@ def _seat_band(ctx: Any, ins: Any, springs: list[dict[str, Any]]) -> dict[str, A
     """The roof seat's face_band at SKY GATE over the roof's band there: from its spine seat's foot (the spring less
     half the section's h and the seat's SHOE_MARGIN) to the mouths' crown plus the skin."""
     seat = _seat_module()
-    spine = next(r for r in springs if _on_beam(ins, r))
+    spine = next(r for r in springs if _under_beam(r))
     z0 = spine[K_POINT][2] - spine[K_SECTION][1] / 2 - seat.SHOE_MARGIN
-    return seat.face_band(ctx, dims.SEAT_BEAM_TOWER, z0, dims.MOUTH_CROWN_Z + dims.skin_up())
+    return seat.face_band(ctx, dims.SEAT_BEAM_TOWER, z0, ins.shell.params.mouth_crown_z + dims.skin_up())
 
 
-def _on_member(r: dict[str, Any], band: dict[str, Any]) -> Check:
-    """SKY GATE's spine spring the roof seat's SHOE_DEPTH out along beam 002's face's MF_OUT (answer 142)."""
-    seat = _seat_module()
-    faces = [f for f in band[seat.FB_MEMBER_FACES] if f[seat.MF_ID] == dims.SEAT_BEAM]
-    if len(faces) == 0:
-        return (False, "roof spring %s %s: face_band holds no face of %s" % (r[K_TOWER], r[K_ROLE], dims.SEAT_BEAM))
-    f, p, d = faces[0], r[K_POINT], r[K_DIR]
-    a, b, n = f[seat.MF_A], f[seat.MF_B], f[seat.MF_OUT]
-    out = (p[0] - a[0]) * n[0] + (p[1] - a[1]) * n[1]
-    along = ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / math.dist(a, b) ** 2
-    square = math.dist(d, n)
-    ok = (abs(out - seat.SHOE_DEPTH) <= dims.FIT_TOL and 0.0 <= along <= 1.0 and square <= dims.FIT_TOL
-          and f[seat.MF_Z0] <= p[2] <= f[seat.MF_Z1])
-    return (ok, "roof spring %s %s off %s's face toward the stadium (answer 142): %.4f studs out along its normal "
-            "(SHOE_DEPTH %g), at %.3f along it, dir %.5f off its normal, z %.2f (its band %.2f to %.2f)" % (
-                r[K_TOWER], r[K_ROLE], dims.SEAT_BEAM, out, seat.SHOE_DEPTH, along, square, p[2], f[seat.MF_Z0],
-                f[seat.MF_Z1]))
-
-
-def _springs_on_faces(ins: Any, springs: list[dict[str, Any]], band: dict[str, Any]) -> list[Check]:
-    """Each spine's spring on its tower's outline at its own height, SKY GATE's SHOE_DEPTH off beam 002's face;
-    each edge's spring outside the outline, its end face slot_w outside it."""
+def _springs_on_faces(ins: Any, springs: list[dict[str, Any]]) -> list[Check]:
+    """Each spine's spring on its tower's outline at its own height; each edge's spring outside the outline, its end
+    face slot_w outside it."""
     out = []
     keys = [t.key for t in ins.towers]
     for r in springs:
         i, p, z = keys.index(r[K_TOWER]), r[K_POINT], r[K_POINT][2]
-        if _on_beam(ins, r):
-            out.append(_on_member(r, band))
-            continue
         if r[K_ROLE] == ROLE_SPINE:
             out.append(_plate_on_face(ins.towers[i], r))
             continue
@@ -206,12 +183,12 @@ def _soffit(ins: Any, springs: list[dict[str, Any]], band: dict[str, Any]) -> li
     """SKY GATE's recess soffit over its spine's seat clears the spine's top plus SHOE_MARGIN and the slot band's
     top."""
     seat = _seat_module()
-    r = next(r for r in springs if _on_beam(ins, r))
+    r = next(r for r in springs if _under_beam(r))
     deck = ins.shell.seats[[t.key for t in ins.towers].index(r[K_TOWER])].deck_z
     top = r[K_POINT][2] + r[K_SECTION][1] / 2 + seat.SHOE_MARGIN
     slot = deck + importlib.import_module(FILL_CUTS).SLOT_H / 2
     need = max(top, slot)
-    z1 = dims.MOUTH_CROWN_Z + dims.skin_up()
+    z1 = ins.shell.params.mouth_crown_z + dims.skin_up()
     published = hasattr(seat, SEAT_SOFFIT) and getattr(seat, SEAT_SOFFIT) in band
     soffit = band[getattr(seat, SEAT_SOFFIT)]() if published else _soffit_at(band, r[K_POINT][2], z1)
     what = "%s soffit over %s's spine seat: %s; the spine's top plus SHOE_MARGIN %.2f, the slot band's top %.2f" % (
@@ -352,7 +329,7 @@ def _rig_clear(tables: dict[str, Any], ins: Any, depth: float, envelopes: list[d
     s, role = ins.shell, _truss_role()
     worst_env, worst_fx = (math.inf, 0.0, 0.0, ""), (math.inf, "")
     for e in _kept(envelopes):
-        if e[E_ROLE] == role or e[E_ID] == dims.SEAT_BEAM or not s.inside(e[E_C][0], e[E_C][1]):
+        if e[E_ROLE] == role or not s.inside(e[E_C][0], e[E_C][1]):
             continue
         pts = _box_corners(e[E_C], e[E_S], e[E_YAW]) + [(e[E_C][0], e[E_C][1])]
         clear, need = _under(s, pts, e[E_C][2] + e[E_S][2] / 2, depth), _rig_need(e)
@@ -411,8 +388,6 @@ def _seats(ctx: Any, ins: Any, springs: list[dict[str, Any]], envelopes: list[di
     for name, (c, size, yaw), r in seat_boxes(ctx, ins, springs):
         a = _prism(c, size, yaw)
         for e in rig:
-            if _on_beam(ins, r) and e[E_ID] == dims.SEAT_BEAM:
-                continue   # answer 142: SKY GATE's spine bears on beam 002
             d = geom.prism_distance(a, _prism(e[E_C], e[E_S], e[E_YAW]))
             worst = min(worst, (d, name, e[E_ID]))
     return [(worst[0] >= dims.BEAM_GAP, "roof seats clear of the rig: least %.2f studs, %s to %s (at least %g)"
@@ -440,7 +415,7 @@ def _estimate(ins: Any) -> list[Check]:
 def checks(ctx: Any, tables: dict[str, Any], ins: Any, springs: list[dict[str, Any]], spines: list[dict[str, Any]],
            depth: float, envelopes: list[dict[str, Any]]) -> list[Check]:
     band = _seat_band(ctx, ins, springs)
-    return (_heights(ctx, ins, springs) + _springs_on_faces(ins, springs, band) + _soffit(ins, springs, band)
+    return (_heights(ctx, ins, springs) + _springs_on_faces(ins, springs) + _soffit(ins, springs, band)
             + _tower_clear(ins, depth) + _fins(ctx, ins, depth) + _terraces(ins, depth)
             + _rings(tables, ins, spines, depth)
             + _dropped(envelopes) + _rig_clear(tables, ins, depth, envelopes) + _seats(ctx, ins, springs, envelopes)
