@@ -1,4 +1,4 @@
-# Brief 43: the stadium's part cleanup (no visible change)
+# Brief 43: the stadium's part cleanup, and the roof lowered
 
 Area: Seoul 2100 (Workspace.DalbitSeoul), all six sections' generators (`studio/context/seoul_*.py`, the area files
 `docs/builders/s1.md` to `s5.md`). Builder: this session's b1, holding TestPlace2 (placeId `72231162201649`, Rojo port
@@ -41,7 +41,18 @@ gates.
 5. **Loading: cleanup only** (the user, 2026-11-04). No change to the streaming setup, the chunk models, the lift's
    arrival wait or the stream radius; no investigation of them.
 6. **Going live: its own stadium rebuild now** (the user, 2026-11-04), as soon as it passes its checks, not with pass
-   two.
+   two. Superseded by answer 9: one rebuild with the roof (answer 7).
+7. **Lower the roof** (the user, 2026-11-04: "Move the roof lower such that that the foot gap from the stadium walls is
+   closer 2x", with a capture of a mouth's edge over the drum). Asked how (rec): **halve it all along**. Every point of
+   the roof's edge halves its height above the drum's top (seoul_stadium_dims.DRUM_TOP, 67 studs): at a mouth's crown
+   the edge beam's underside comes down from about 168 to about 117.5 (S about 50 lower), at the tower springs from
+   about 120 to about 93.5; the centre (CENTRE_Z) drops by the mouth crowns' amount. The mouths' arches get a little
+   flatter. Derive the new heights from DRUM_TOP and the current values; copy no literal.
+8. **The overhead LED rings stay at the same height** (the user, 2026-11-04: "Keep the overhead LED rings the same
+   height"). They stay at the archive's heights (answer 139 already); only their hangers get shorter. The PA hangs
+   stay too.
+9. **One rebuild for both** (the user, 2026-11-04, rec): the cleanup and the lowered roof go live in one DalbitSeoul
+   rebuild.
 
 ## Items
 
@@ -58,17 +69,25 @@ gates.
    Interiors part, not decor that may be hidden at runtime), or an exact duplicate of another row (same shape,
    centre, size, angles and finish). Keep any piece with a face on the container's surface unless it has the
    container's finish: a flush brass line or drain slot is visible and stays.
-3. **Scope:** the plan rows only. The towers' derived facade (SeoulTowersFacade), the roof's fasteners and shingles
+3. **The roof lowered (answers 7 and 8):** the roof (seoul_roof_dims and what reads it), the three spines and their
+   springs and shoes (s3's spines, the towers' roof seats, slots and recesses in s4's seoul_towers_roof_seat and the
+   facade recess), the ring hangers (shorter, rings unmoved), the dry zone (SeoulShowPlan.Roof.DryZone) and anything
+   else that reads the roof's height follow. The spines and every roof member must still clear the rings, the PA
+   hangs, the pylons and the drum: if they can't at the new heights, stop and report to the director with the
+   numbers before changing anything else.
+4. **Scope:** the plan rows only. The towers' derived facade (SeoulTowersFacade), the roof's fasteners and shingles
    (answers 2 and 3), the ribs, the streaming setup (answer 5) and pass two's FAIL lines are out of scope.
-4. **Checks, once at the end:** seoul_plan.py's `--check` lists no FAIL or WARN line that main a6e61592 doesn't (the
+5. **Checks, once at the end:** seoul_plan.py's `--check` lists no FAIL or WARN check that doesn't fail on main a6e61592 (the
    30 open FAIL lines in `docs/detail-notes/seoul/pass-two-open.md` stay for pass two; fewer is fine); the section
    suites no worse than main; the code-quality gate with no count rising. Report the parts per section before and
-   after, and the joined and removed counts per component.
-5. **Delivery (answer 6):** its own DalbitSeoul rebuild, standing yes within this brief. A trial build in TestPlace2
+   after, the joined and removed counts per component, and the roof's new heights (centre, mouth crowns, springs) and
+   the least clearance from the spines to the rings.
+6. **Delivery (answers 6 and 9):** its own DalbitSeoul rebuild, standing yes within this brief. A trial build in TestPlace2
    (counts, locks 0/0, 0 unanchored, the 9 LiftLobby paths), then the release request to the director, then one
    moonlight-writer turn using the runbook in `docs/detail-notes/seoul/s1-handover/tp5build/`. The expected diff
    lists every studio/build and studio/context commit on main since DalbitSeoul's last live build (main aebe847b),
-   and the trial diff shows only joined and removed parts. No Play run: nothing behaves differently (the director
+   and the trial diff shows only joined and removed parts and the lowered roof, spines, hangers and tower seats. No Play
+   run (the director
    asks the user if the trial shows anything unexpected). The DalbitDistrict isn't rebuilt.
-6. **Rules:** never change HttpEnabled; never load code over HTTP. Code quality and the gate as `docs/ops/rules.md`
+7. **Rules:** never change HttpEnabled; never load code over HTTP. Code quality and the gate as `docs/ops/rules.md`
    (no working around the gate). Don't delete or rename files under Rojo-mapped paths. No captures or look rounds.
