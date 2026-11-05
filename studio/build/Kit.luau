@@ -8340,11 +8340,10 @@ do
 		-- the room's lasers, through VenueRigSession on each client) runs ECLIPSE's, and its server crowd and DJs run
 		-- through their Runner switches (VenueStage). Manifest: its manifest builder module in ReplicatedStorage.DalbitClub;
 		-- Room: its room builder module there (SeoulRoom: the laser rows' projectors, no emitters or haze zones); Plan: its
-		-- generated plan data module in ReplicatedStorage.DalbitShared (venues.md v1.2). Beams (b1's values):
-		-- HeadRange a head's light reach, studs, ECLIPSE's ClubHead's; HeadTiltMax the heads' tilt limit, degrees from
-		-- straight down (90 level; 120 = 30 above level); LaserRange a beam's longest reach, studs, ECLIPSE's (the rig's
-		-- LaserMax);
-		-- placeholders until b1 sends the roof geometry's values. Beat: every switch off, EnergyStep and MaxLate
+		-- generated plan data module in ReplicatedStorage.DalbitShared (venues.md v1.2). Beams (VenueBeams checks and
+		-- reads them): the heads' reach and tilt cap and the lasers' reach (brief 42), the heads' cones and floor patches
+		-- and the lasers' width, brightness and glow (brief 44), each field's unit and reason beside it. Beat: every
+		-- switch off, EnergyStep and MaxLate
 		-- ShowBeat's. Crowd: Counts, the dancers at each crowd level (the user's answers 32 and 36); ArriveRate,
 		-- LeaveRate, StartDancing and Shake (the camera shake's Club and Pit strengths and Rim falloff) ECLIPSE's; Looks,
 		-- the stadium's look data (studio/club/SeoulLookData.luau, a ClubLifeNames.Looks entry). Djs: Cast, the headliner
@@ -8364,9 +8363,47 @@ do
 			Room = "SeoulRoom",
 			Plan = "SeoulShowPlan",
 			Beams = table.freeze({
+				-- studs: a head's light reach, ECLIPSE's ClubHead's
 				HeadRange = Kit.Light.ClubHead.Range,
+				-- degrees from straight down (90 level): the heads may tilt 30 above level
 				HeadTiltMax = 120,
+				-- studs: a laser beam's longest reach, ECLIPSE's (the rig's LaserMax)
 				LaserRange = Kit.Detail.LASER_MAX_REACH,
+				-- degrees: the heads' SpotLight Angle and the drawn cone's full opening, matched (brief 44 answer 3)
+				HeadAngle = 35,
+				-- ribbons round each cone's surface, FaceCamera off, so it reads round from the side and from below
+				-- (answer 4)
+				ConeBeams = 6,
+				-- studs: a cone's length when its axis hits nothing (aimed above level, or the floor not streamed in):
+				-- past the bowl's far side (SeoulPlan's floor OuterR from the centre)
+				ConeReach = 450,
+				-- seconds between a still head's raycasts (a moving head casts every frame it moves)
+				ConeRefresh = 0.25,
+				-- studs: a cone's length is written only when it changes by at least this, so a still cone writes
+				-- nothing
+				ConeStep = 0.1,
+				-- the cone ribbons' transparency at a full level: today's head shaft core
+				ConeT = Kit.Detail.BEAM_T,
+				-- the floor patch's core transparency at a full level: a soft glow where the cone lands (answer 5)
+				PatchT = 0.55,
+				-- the patch's soft outer ring's transparency at a full level, fainter than its core
+				PatchHaloT = 0.85,
+				-- the outer ring's radius over the core's
+				PatchHaloScale = 1.6,
+				-- studs the patch floats over the surface it lands on, so it never z-fights it
+				PatchLift = 0.05,
+				-- studs: the patch's thickness, thin enough to read as light on the surface
+				PatchThick = 0.05,
+				-- the patch ellipse's longest stretch along the beam's lean (1 / cos of the incidence, held here so a
+				-- grazing beam's patch stays a patch)
+				PatchStretchMax = 3,
+				-- the stadium lasers' width over the room's (answer 1: five times as thick)
+				LaserWidth = 5,
+				-- the lasers' Beam.Brightness: its documented top (the Beam reference: 0 to 10000) (answer 1)
+				LaserBrightness = 10000,
+				-- the lasers' Beam.LightEmission: its top (the Beam reference: 0 to 1), the brightest a beam reads
+				-- (answer 1)
+				LaserEmission = 1,
 			}),
 			Show = CL.Show,
 			Rave = CL.Rave,
