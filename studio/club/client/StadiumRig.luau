@@ -19,9 +19,8 @@
 --   StadiumRig.render(rig, frame, dt)
 --     binds what changed, then the frame (VenueShow.Frame): each head intent (frame.heads, frame.headCount) on the head
 --     whose manifest fixture id it names (StadiumHeads.step and light, then its cone: StadiumCones.update), every head
---     and cone dark while the frame has none; the
---     room's laser frames (VenueStep.lasers) on their lasers, every laser dark while the frame has none; then one
---     workspace:BulkMoveTo of every head part that moved. An intent or laser frame naming no bound fixture is skipped,
+--     and cone dark while the frame has none; the room's laser frames (VenueStep.lasers) on their lasers, every laser
+--     dark while the frame has none; then one workspace:BulkMoveTo of every head part (and cone patch) that moved. An intent or laser frame naming no bound fixture is skipped,
 --     warned once
 --   StadiumRig.rest(rig)
 --     every head at its rest and dark (its cone dark), every laser dark with its beams' ends as built: the rig as built

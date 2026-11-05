@@ -256,19 +256,17 @@ local function make(cones: Cones, h: Head): Cone?
 end
 
 function StadiumCones.bind(cones: Cones, index: number, h: Head)
-	local c = cones.byIndex[index]
-	if c ~= nil and c.model ~= h.model then
-		c.carrier:Destroy()
+	local old = cones.byIndex[index]
+	local same = old ~= nil and old.model == h.model
+	if old ~= nil and not same then
 		cones.byIndex[index] = nil
-		c = nil
+		old.carrier:Destroy()
 	end
+	local c = if old ~= nil and same then old else make(cones, h)
 	if c == nil then
-		c = make(cones, h)
-		if c == nil then
-			return
-		end
-		cones.byIndex[index] = c
+		return
 	end
+	cones.byIndex[index] = c
 	StadiumHeads.carry(h, c.carrier, c.offset)
 	c.due = true
 end
