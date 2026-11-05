@@ -32,26 +32,32 @@
 --     (within ConeStep) and a patch at the hit, lifted and sized from the cone; at full tilt with no hit the cone is
 --     ConeReach long and the patch hidden; a leaning head's patch follows it as it pans, on its axis's hit; a dark frame
 --     turns the ribbons off and hides the patches; the lasers draw at the Beams' LaserWidth times today's width, the
---     Beams' LaserBrightness and LaserEmission; stop destroys every cone, the folder, and moves none of them.
+--     Beams' LaserBrightness and LaserEmission; stop destroys every cone, the folder, and moves none of them;
+--   the bowl's haze (brief 44, StadiumHaze over the session with hanmadang's Haze and its Plan module found in the shared
+--     folder): at start its folder is under workspace with one cell per StadiumHazePlan cell, each emitter at the thin
+--     rate; it stays thin with no energy, its rates rise frame by frame at an energy of 1, fall back to thin with no
+--     music, and stop destroys the folder.
 -- The live path also needs Kit's switch-on (hanmadang's Show.Heads and Rave), a separate commit: the session's venue
 -- here is hanmadang's entry with ECLIPSE's Show and Rave, as answer 143 switches it on.
 -- Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulShow.luau studio/context/SeoulProduction.luau studio/context/SeoulProductionSound.luau studio/club/client/StadiumHeads.luau studio/club/client/StadiumLasers.luau studio/club/client/StadiumRig.luau studio/club/client/VenueRigSession.luau studio/context/seoul_production_fixtures.py studio/club/client/StadiumCones.luau
+--     python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulShow.luau studio/context/SeoulProduction.luau studio/context/SeoulProductionSound.luau studio/club/client/StadiumHeads.luau studio/club/client/StadiumLasers.luau studio/club/client/StadiumRig.luau studio/club/client/VenueRigSession.luau studio/context/seoul_production_fixtures.py studio/club/client/StadiumCones.luau studio/club/client/StadiumHaze.luau
 -- Prints PASS or FAIL per check, then "DONE ALL PASS" or errors on a failure.
-local kitSrc, partsSrc, readSrc, rowsSrc, showSrc, prodSrc, soundSrc, headsSrc, lasersSrc, rigSrc, sessionSrc, pySrc, conesSrc =
+local kitSrc, partsSrc, readSrc, rowsSrc, showSrc, prodSrc, soundSrc, headsSrc, lasersSrc, rigSrc, sessionSrc, pySrc, conesSrc, hazeSrc =
 	...
-assert(conesSrc ~= nil, "pass the sources the header lists")
+assert(hazeSrc ~= nil, "pass the sources the header lists")
 local Mock = require("../../context/tests/seoul_mock")
 local SeoulNames = require("../../context/SeoulNames")
 local SeoulPlan = require("../../context/SeoulPlan")
 local SeoulShowPlan = require("../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local Scope = require("../../services/ReplicatedStorage/DalbitShared/Scope")
 local BuildNames = require("../../build/BuildNames")
+local PlaceNames = require("../../build/PlaceNames")
 local SoundNames = require("../../sound/client/SoundNames")
 local ConeShape = require("../client/ConeShape")
 local FixturePose = require("../client/FixturePose")
 local SeoulManifest = require("../client/SeoulManifest")
 local StadiumRigNames = require("../client/StadiumRigNames")
+local StadiumHazePlan = require("../client/StadiumHazePlan")
 local VenueNames = require("../client/VenueNames")
 local VenueShow = require("../client/VenueShow")
 local VenueShows = require("../client/VenueShows")
@@ -538,6 +544,15 @@ local runService = Mock.new("RunService")
 runService.Parent = Mock.game
 local render = signal()
 runService.RenderStepped = render
+-- the shared folder holding the stadium's plan module, which the session finds by its entry's Plan name
+local replicated = Mock.new("ReplicatedStorage")
+replicated.Parent = Mock.game
+local shared = Mock.new("Folder")
+shared.Name = PlaceNames.Shared
+shared.Parent = replicated
+local planModule = Mock.new("ModuleScript")
+planModule.Name = Kit.ShowVenues.hanmadang.Plan
+planModule.Parent = shared
 local tagAdded, tagRemoved = signal(), signal()
 local CS = Mock.CollectionService
 rawset(CS, "GetTagged", function(_, tag: string)
@@ -592,6 +607,11 @@ modules.ClubWarn = ClubWarn
 modules.RaveShow = RaveShow
 modules.VenueHeadLevels = VenueHeadLevels
 modules.VenueBeams = VenueBeams
+modules.StadiumHazePlan = StadiumHazePlan
+modules["../DalbitShared/PlaceNames"] = PlaceNames
+modules[planModule] = SeoulShowPlan
+modules.StadiumHaze = Mock.load(hazeSrc, "StadiumHaze", modules)
+local HazeNames = modules.StadiumHaze.Names
 local bus = RaveBuses.new()
 local GLOW: number = assert(ClubRave.params(Kit.ClubLife.Client)).cones.Glow
 -- whether every manifest head's bus level is level (nil: none on the bus)
@@ -654,6 +674,43 @@ local s = VenueRigSession.start({
 	warn = record,
 })
 check(VenueShows.of(venue.Id) == fakeSession, "the session is the venue's VenueShows entry")
+
+-- the haze's emitters' rates, in cell order, and whether each is its cell's rate at a step
+local H = venue.Haze
+local cells = StadiumHazePlan.cells(SeoulShowPlan, H)
+local hazeFolder = Mock.workspace:FindFirstChild(HazeNames.Folder)
+local function hazeRates(): { number }
+	local rates = {}
+	if hazeFolder ~= nil then
+		for _, box in hazeFolder:GetChildren() do
+			local e = box:FindFirstChild(HazeNames.Emitter)
+			table.insert(rates, if e ~= nil then e.Rate else -1)
+		end
+	end
+	return rates
+end
+local function hazeAt(step: number): boolean
+	local rates = hazeRates()
+	if #rates ~= #cells then
+		return false
+	end
+	for i, cell in cells do
+		if math.abs(rates[i] - StadiumHazePlan.density(H, step) * cell.area) > EPS then
+			return false
+		end
+	end
+	return true
+end
+local function hazeTotal(): number
+	local total = 0
+	for _, r in hazeRates() do
+		total += r
+	end
+	return total
+end
+check(hazeFolder ~= nil and hazeFolder.Parent == Mock.workspace, "the haze's folder is under workspace at start")
+check(#cells > 0 and #hazeRates() == #cells, `the haze has one cell per plan cell ({#hazeRates()} of {#cells})`)
+check(hazeAt(0), "the haze starts thin")
 render:Fire(1)
 local first = inputs[#inputs]
 check(
@@ -686,6 +743,25 @@ check(#Mock.warnings == 1, `no music warns once ({#Mock.warnings})`)
 tagAdded:Fire(music)
 render:Fire(1)
 check(#inputs == steps + 1 and spotOf(lens1).Enabled == true, "the music back, the rig runs again")
+check(hazeAt(0), "the haze stays thin with no energy")
+
+-- the haze thickens with the frame's energy and thins with no music
+frame.energy = 1
+local RISE_FRAMES = 3
+local rising, lastTotal = true, hazeTotal()
+for _ = 1, RISE_FRAMES do
+	render:Fire(1)
+	local total = hazeTotal()
+	rising = rising and total > lastTotal
+	lastTotal = total
+end
+check(rising, `the haze's rates rise frame by frame at an energy of 1 ({lastTotal})`)
+-- time constants of the haze's Fade a no-music frame lasts: the level within e^-SETTLE of thin, under half a step
+local SETTLE = 10
+tagRemoved:Fire(music)
+render:Fire(SETTLE * H.Fade)
+check(hazeAt(0), "with no music the haze falls back to thin")
+tagAdded:Fire(music)
 
 -- ---------------------------------------------------------------- the drawn cones (the session's)
 local conesFolder = Mock.workspace:FindFirstChild(StadiumRigNames.ConesFolder)
@@ -866,8 +942,16 @@ check(wide, `the lasers draw at {B.LaserWidth} times today's width`)
 check(brightest, `the lasers' Brightness is {B.LaserBrightness} and LightEmission {B.LaserEmission}`)
 
 local carriers = if conesFolder ~= nil then conesFolder:GetChildren() else {}
+local hazeBoxes = if hazeFolder ~= nil then hazeFolder:GetChildren() else {}
 s.scope:clean()
 s.release()
+check(
+	hazeFolder ~= nil
+		and hazeFolder.Parent == nil
+		and Mock.workspace:FindFirstChild(HazeNames.Folder) == nil
+		and #hazeBoxes == #cells,
+	"stop destroys the haze's folder and its cells"
+)
 local gone = conesFolder ~= nil and conesFolder.Parent == nil and #carriers == #manifest.fixtures
 for _, c in carriers do
 	gone = gone and c.Parent == nil and table.find(lastMoved, c) == nil

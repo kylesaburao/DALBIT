@@ -32,15 +32,22 @@
 --     Show.RoomClub (LaserT, LaserBrightness, LaserWidth) in Kit.LightColorLed, the width times the Beams' laserWidth,
 --     the brightness the Beams' laserBrightness and LightEmission its laserEmission where set (nil: the room's, the
 --     built emission); every level in Kit.Detail.BEAM_FADE_STEPS steps.
+--     The bowl's haze (StadiumHaze) starts with the rig: its values the venue entry's Haze (StadiumHaze.Values) and
+--     its plan the module the entry's Plan names in ReplicatedStorage's shared folder (PlaceNames.Shared, found by
+--     name with no yield and required under pcall, as the runner finds it). Each frame it eases toward the session
+--     frame's energy (StadiumHaze.write after VenueStep.frame), and with no music toward thin (energy nil). An entry
+--     with no Haze, a Haze that isn't a table, no Plan, or a Plan module that isn't there or fails to load warns once
+--     with the reason and runs no haze; the rig runs as without it.
 --     With no show session (deps.show nil: the venue's heads off or its manifest missing) it warns and runs nothing
 --     (RaveRigSession.idle)
---   RaveRigSession.stop(session) stops it: its connections off and the cones destroyed (its Scope cleaned:
---     StadiumRig.close), the rig back as built (StadiumRig.rest) and the bus's head levels cleared
+--   RaveRigSession.stop(session) stops it: its connections off, the cones and the haze destroyed (its Scope cleaned:
+--     StadiumRig.close, StadiumHaze.stop), the rig back as built (StadiumRig.rest) and the bus's head levels cleared
 -- State: each session's own; the module holds none. Nothing it sets replicates. ModuleScript at
 -- ReplicatedStorage.DalbitClub.VenueRigSession. Mirror of studio/club/client/VenueRigSession.luau.
 -- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau (its header has the sources).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local ClubRave = require("./ClubRave")
@@ -50,6 +57,7 @@ local RaveRigVenue = require("./RaveRigVenue")
 local StadiumHeads = require("./StadiumHeads")
 local StadiumLasers = require("./StadiumLasers")
 local StadiumCones = require("./StadiumCones")
+local StadiumHaze = require("./StadiumHaze")
 local StadiumRig = require("./StadiumRig")
 local VenueBeams = require("./VenueBeams")
 local VenueHeadLevels = require("./VenueHeadLevels")
@@ -57,6 +65,7 @@ local VenueShows = require("./VenueShows")
 local VenueStep = require("./VenueStep")
 local ClubWarn = require("./ClubWarn")
 local Kit = require("../DalbitShared/Kit")
+local PlaceNames = require("../DalbitShared/PlaceNames")
 local Scope = require("../DalbitShared/Scope")
 
 local MODULE = "VenueRigSession"
@@ -72,6 +81,8 @@ export type Deps = {
 	track: string,
 	warn: (message: string) -> (),
 }
+-- the venue entry fields the haze reads (a Kit.ShowVenues entry; only the stadium's has a Haze and a Plan)
+type HazeEntry = { Id: string, Plan: string?, Haze: unknown? }
 
 local VenueRigSession = {}
 
@@ -181,6 +192,51 @@ local function levelsOf(deps: Deps, show: RaveRigVenue.Handle): VenueHeadLevels.
 	})
 end
 
+-- the venue's plan data module by name: the shared folder's ModuleScript of that name, required under pcall (a
+-- failed require fails again, so there is no retry), or nil and why
+local function findPlan(name: string): (StadiumHaze.PlanInput?, string?)
+	local folder = ReplicatedStorage:FindFirstChild(PlaceNames.Shared)
+	local found = if folder ~= nil then folder:FindFirstChild(name) else nil
+	if found == nil or not found:IsA("ModuleScript") then
+		return nil, "no ModuleScript " .. name .. " in ReplicatedStorage's shared folder"
+	end
+	local ok, loaded = pcall(require, found :: ModuleScript)
+	if not ok then
+		return nil, "its plan module " .. name .. " failed to load (" .. tostring(loaded) .. ")"
+	end
+	return loaded :: StadiumHaze.PlanInput, nil
+end
+
+-- the venue's haze values and plan, or nil and why (the header's)
+local function hazeInputs(entry: HazeEntry): (StadiumHaze.Values?, StadiumHaze.PlanInput?, string?)
+	local haze, name = entry.Haze, entry.Plan
+	if haze == nil then
+		return nil, nil, "the venue has no Haze"
+	end
+	if type(haze) ~= "table" then
+		return nil, nil, "the venue's Haze is not a table"
+	end
+	if name == nil then
+		return nil, nil, "the venue names no Plan"
+	end
+	local plan, missing = findPlan(name)
+	if plan == nil then
+		return nil, nil, missing
+	end
+	return haze :: StadiumHaze.Values, plan, nil
+end
+
+-- the bowl's haze, started, or nil, warned, when the venue's inputs are missing
+local function hazeOf(deps: Deps): StadiumHaze.Handle?
+	local haze, plan, why = hazeInputs(deps.venue)
+	if haze == nil or plan == nil then
+		local reason = if why ~= nil then why else "its haze inputs are missing"
+		deps.warn(MODULE .. " (" .. deps.venueId .. "): " .. reason .. "; the bowl has no haze")
+		return nil
+	end
+	return StadiumHaze.start(plan, haze, deps.warn)
+end
+
 -- the venue's placed music player, kept current as players are tagged and untagged: a reader of it
 local function musicOf(scope: Scope.Scope, zone: string): () -> AudioPlayer?
 	local music: AudioPlayer? = nil
@@ -210,7 +266,8 @@ local function renderer(
 	show: RaveRigVenue.Handle,
 	rig: StadiumRig.Rig,
 	music: () -> AudioPlayer?,
-	levels: VenueHeadLevels.Levels?
+	levels: VenueHeadLevels.Levels?,
+	haze: StadiumHaze.Handle?
 )
 	local player = Players.LocalPlayer
 	local venue, comfort, stepper = deps.venue, show.comfort, show.stepper
@@ -238,6 +295,9 @@ local function renderer(
 				)
 			end
 			lastPos = nil
+			if haze ~= nil then
+				StadiumHaze.write(haze, nil, dt)
+			end
 			return
 		end
 		local value = m:GetAttribute(deps.track)
@@ -254,6 +314,9 @@ local function renderer(
 		end
 		local frame = VenueStep.frame(stepper)
 		energy = frame.energy
+		if haze ~= nil then
+			StadiumHaze.write(haze, energy, dt)
+		end
 		StadiumRig.render(rig, frame, dt)
 		lit = true
 	end
@@ -276,6 +339,12 @@ function VenueRigSession.start(deps: Deps): Session
 		StadiumRig.close(rig)
 	end)
 	StadiumRig.watch(rig, scope)
+	local haze = hazeOf(deps)
+	if haze ~= nil then
+		scope:add(function()
+			StadiumHaze.stop(haze)
+		end)
+	end
 	local session = show.session
 	VenueShows.set(deps.venueId, session)
 	scope:add(function()
@@ -284,7 +353,7 @@ function VenueRigSession.start(deps: Deps): Session
 	end)
 	local music = musicOf(scope, deps.venue.Zone)
 	local levels = levelsOf(deps, show)
-	scope:add(RunService.RenderStepped:Connect(renderer(deps, show, rig, music, levels)))
+	scope:add(RunService.RenderStepped:Connect(renderer(deps, show, rig, music, levels, haze)))
 	return {
 		scope = scope,
 		release = function()
