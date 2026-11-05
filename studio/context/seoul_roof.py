@@ -78,6 +78,8 @@ if HERE not in sys.path:
 import seoul_roof_dims as dims  # noqa: E402
 import seoul_roof_envelopes as envs  # noqa: E402
 import seoul_roof_geom as geom  # noqa: E402
+import seoul_roof_ribs_layout as ribs_layout  # noqa: E402
+import seoul_roof_skin as skin  # noqa: E402
 import seoul_memo  # noqa: E402
 import seoul_stadium as stadium  # noqa: E402
 import seoul_stadium_dims as sdims  # noqa: E402
@@ -92,6 +94,10 @@ FIT_MODULE = "seoul_roof_fit"
 LOWEST_KEY = "Lowest"
 MODULE_ROWS = "ModuleRows"    # the section's {module: [first, last]} Parts rows
 BOUNDS_Z0 = 2                 # seoul_rows bounds() -> (x0, y0, z0, x1, y1, z1)
+# The components the plan core's part compaction never removes or joins (seoul_plan_compact reads COMPACT_KEEP; brief 43
+# answers 2 and 3): the ribs' node fasteners, the ribs and their fill, the shingles and the raised tiles.
+COMPACT_KEEP = (ribs_layout.C_BOLT, ribs_layout.C_NODE_TENON, ribs_layout.C_PLATE, ribs_layout.C_RIB,
+                ribs_layout.C_FILL, skin.K_SHINGLE, skin.K_END, skin.K_RAISED)
 
 # --- the published names ---------------------------------------------------------------------------------------------
 ROLE_SPINE, ROLE_EDGE_L, ROLE_EDGE_R = "spine", "edge_l", "edge_r"

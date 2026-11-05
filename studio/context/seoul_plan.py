@@ -35,6 +35,7 @@ tables in ctx.tables. A section script exposes:
                                     footprint, the default when absent) or PART_GALLERY (a podium gallery: the site
                                     walks beside it), which matters only under a tower's name. Callable without
                                     section(), under plate_openings' rule (never ctx.district() or ctx.section())
+    COMPACT_KEEP                    optional: a tuple of Meta components the part compaction never removes or joins
     luau_types(ctx) -> dict         optional, called after its section(): {key: Luau type text} for top-level keys of its
                                     table that luau-lsp can't type from the literal alone (a list whose records hold
                                     maps with different keys): its section module exports `type <key> = <text>` and
@@ -96,6 +97,11 @@ seoul_site.district and the plate_openings and footprints functions, never a sec
 district_plan.py, which calls it while it builds its STREETS, never loads itself back: this module loads
 district_plan.py only at a run (ctx.district()), never at its top level, so the chain ends there, and both run on their
 own.
+
+The part compaction (brief 43): after every check and client, each section's tables pass once through
+seoul_plan_compact.compact_sections (seoul_rows_compact: duplicate and hidden rows removed, touching boxes joined, every
+Parts index remapped), which logs one "INFO compact" line per section; the outputs hold the compacted tables, the
+checks the rows as the generators wrote them.
 
 Outputs, never hand-edited: studio/context/SeoulPlan.luau (ServerStorage.DalbitContext.SeoulPlan: Root and one
 table per section), each non-empty section's module SeoulPlan<Section>.luau beside it (with numbered page modules when
@@ -163,6 +169,7 @@ DISTRICT_PLAN = HERE / "district_plan.py"
 DISTRICT_FN = "district"               # seoul_site's district-facing function
 OPENINGS_FN = "plate_openings"         # a section's optional ground plate openings
 TYPES_FN = "luau_types"                # a section's optional typed tables (typed_tables)
+COMPACT_KEEP = "COMPACT_KEEP"          # a section's optional Meta components the part compaction never removes or joins
 OPENINGS_KEY = "PlateOpenings"
 # The footprints protocol (the module docstring): a section's function, its entries' keys and parts, the tower names by
 # archive id (scene.json super_towers; s4's names), and where the towers' footprints come from.
@@ -247,6 +254,7 @@ class Ctx:
         self.GROUND_Z = GROUND_Z
         self.tables = {}
         self.luau_types = {}                  # section key -> its luau_types(ctx), for the writer
+        self.compact_keep = {}                # section key -> its COMPACT_KEEP, for the part compaction
         self._district = None
         self._openings = None
         self._footprints = None
@@ -725,6 +733,7 @@ def run_sections(ctx, log):
         ctx.tables[key] = tables
         if TYPES_FN in mod:
             ctx.luau_types[key] = section_types(stem, tables, mod[TYPES_FN](ctx))
+        ctx.compact_keep[key] = tuple(mod.get(COMPACT_KEEP, ()))
         mods.append((key, stem, mod))
     for (key, stem, mod), (checked, client) in zip(mods, FORK.run_ordered([
             functools.partial(_check_section, ctx, key, mod) for key, _, mod in mods])):
@@ -791,6 +800,8 @@ def generate(log=print):
         ok &= passed
         log(f"{'PASS' if passed else 'FAIL'} {key}: {msg}")
     log(f"client tables: {len(clients)} sections")
+    import seoul_plan_compact  # the part compaction; loaded here, where it runs, so the core's import stays light
+    tables = seoul_plan_compact.compact_sections(tables, ctx.compact_keep, normalise, DIGITS, log)
     keys = [k for k, _ in SECTIONS]
     return ok, LUAU["outputs"](root_table(ctx, development_points(ctx)), tables, clients, keys, log,
                                types=ctx.luau_types)
