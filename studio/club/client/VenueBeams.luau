@@ -1,17 +1,35 @@
 --!strict
--- A show venue's beam limits (brief 42 answer 140: the stadium's heads and lasers reach the roof, ECLIPSE's stay as
--- they are): the optional Beams record of a venue's Kit.ShowVenues entry, read and checked once, and applied where the
--- show takes its reach and tilt. Pure Luau, no Roblox API and no Kit: the entry, the Kit view, the manifest and a
--- warner are passed in. A venue with no Beams (ECLIPSE) gets every value back unchanged, the very same tables.
+-- A show venue's beam limits and looks (brief 42 answer 140: the stadium's heads and lasers reach the roof, ECLIPSE's
+-- stay as they are; brief 44: the stadium's heads draw cones with floor patches, its lasers thicker and brighter): the
+-- optional Beams record of a venue's Kit.ShowVenues entry, read and checked once, and applied where the show takes its
+-- reach and tilt. Pure Luau, no Roblox API and no Kit: the entry, the Kit view, the manifest and a warner are passed
+-- in. A venue with no Beams (ECLIPSE) gets every value back unchanged, the very same tables.
 --   VenueBeams.of(entry, warn) -> Beams
---     entry.Beams (each field optional; no Beams is VenueBeams.NONE):
---       HeadRange    studs, finite and positive: the heads' reach, the show core's Throw (Kit.ClubLife.Show.Throw)
+--     entry.Beams (each field optional; no Beams is VenueBeams.NONE), every number finite:
+--       HeadRange    studs, positive: the heads' reach, the show core's Throw (Kit.ClubLife.Show.Throw)
 --       HeadTiltMax  degrees from straight down (ClubRig's TiltMax and Kit.Detail.HEAD_TILT_MAX's convention: 90 is
 --                    level), in (0, MAX_TILT_DEG]: the heads' tilt cap
---       LaserRange   studs, finite and positive: the lasers' reach (ClubRig's LaserMax)
---     as { headRange, headTiltMax, laserRange }: headTiltMax in the show core's tilt (radians, 0 level, positive up,
---     the degrees less a quarter turn, as EclipseManifest's tiltMax). A field that isn't a number in its range, or a
---     Beams that isn't a table, is left out (nil: today's value), warned through warn with the venue's id as detail
+--       LaserRange   studs, positive: the lasers' reach (ClubRig's LaserMax)
+--       HeadAngle    degrees in (0, MAX_ANGLE_DEG]: the heads' SpotLight Angle and the drawn cone's full opening
+--       ConeBeams    a whole number, at least CONE_BEAMS_MIN: the ribbons round each cone's surface
+--       ConeReach    studs, positive: a cone's length when its axis hits nothing
+--       ConeRefresh  seconds, positive: between a still head's raycasts
+--       ConeStep     studs, positive: the least change in a cone's length that is written
+--       ConeT        in [0, 1]: the ribbons' transparency at a full level
+--       PatchT, PatchHaloT  in [0, 1]: the floor patch's core and outer ring transparency at a full level
+--       PatchHaloScale      at least 1: the outer ring's radius over the core's
+--       PatchLift, PatchThick  studs, positive: the patch's height over the surface hit, its thickness
+--       PatchStretchMax     at least 1: the patch ellipse's stretch along the beam's lean at most
+--       LaserWidth   positive: the lasers' width scale over the room's
+--       LaserBrightness  in [0, BRIGHTNESS_MAX]: the lasers' Beam.Brightness
+--       LaserEmission    in [0, EMISSION_MAX]: the lasers' Beam.LightEmission
+--     as the same names in camelCase: headTiltMax in the show core's tilt (radians, 0 level, positive up, the degrees
+--     less a quarter turn, as EclipseManifest's tiltMax), the rest as given. A field that isn't a number in its range,
+--     or a Beams that isn't a table, is left out (nil: today's value), warned through warn with the venue's id as
+--     detail
+--   VenueBeams.hasCones(beams) -> boolean
+--     true when every cone and patch field is set (headAngle, coneBeams, coneReach, coneRefresh, coneStep, coneT,
+--     patchT, patchHaloT, patchHaloScale, patchLift, patchThick, patchStretchMax): the venue draws cones only then
 --   VenueBeams.kit(kit, beams) -> EclipseShow.KitInput
 --     the Kit view the heads' show reads (EclipseShow.config's BASELINE reach, RaveShow's aim points): kit itself
 --     without headRange; else a view of the same tables but ClubLife.Show, a copy whose Throw is headRange
@@ -33,37 +51,89 @@ type Warner = ClubWarn.Warner
 
 local QUARTER = math.pi / 2 -- a quarter turn: the core's tilt of a beam straight down is -QUARTER
 local MAX_TILT_DEG = 180 -- the steepest cap from straight down: straight up
+local MAX_ANGLE_DEG = 180 -- a SpotLight's widest Angle (the SpotLight reference: 0 to 180)
+local CONE_BEAMS_MIN = 3 -- the fewest ribbons that read as a round cone rather than a flat strip
+local BRIGHTNESS_MAX = 10000 -- Beam.Brightness's top (the Beam reference: 0 to 10000)
+local EMISSION_MAX = 1 -- Beam.LightEmission's top (the Beam reference: 0 to 1)
+local SCALE_MIN = 1 -- a scale that may not shrink: a halo no smaller than its core, a stretch no shorter than a circle
+local INF = math.huge
 
 -- the parts of a Kit.ShowVenues entry it reads: its id and its Beams (unknown until checked)
 export type Entry = { Id: string, Beams: unknown? }
--- the venue's checked limits; nil: today's value
-export type Beams = { headRange: number?, headTiltMax: number?, laserRange: number? }
+-- the venue's checked limits and looks; nil: today's value (VenueBeams.of gives each one's unit and range)
+export type Beams = {
+	headRange: number?,
+	headTiltMax: number?,
+	laserRange: number?,
+	headAngle: number?,
+	coneBeams: number?,
+	coneReach: number?,
+	coneRefresh: number?,
+	coneStep: number?,
+	coneT: number?,
+	patchT: number?,
+	patchHaloT: number?,
+	patchHaloScale: number?,
+	patchLift: number?,
+	patchThick: number?,
+	patchStretchMax: number?,
+	laserWidth: number?,
+	laserBrightness: number?,
+	laserEmission: number?,
+}
 -- a Beams record before its checks
-type Raw = { HeadRange: unknown?, HeadTiltMax: unknown?, LaserRange: unknown? }
+type Raw = {
+	HeadRange: unknown?,
+	HeadTiltMax: unknown?,
+	LaserRange: unknown?,
+	HeadAngle: unknown?,
+	ConeBeams: unknown?,
+	ConeReach: unknown?,
+	ConeRefresh: unknown?,
+	ConeStep: unknown?,
+	ConeT: unknown?,
+	PatchT: unknown?,
+	PatchHaloT: unknown?,
+	PatchHaloScale: unknown?,
+	PatchLift: unknown?,
+	PatchThick: unknown?,
+	PatchStretchMax: unknown?,
+	LaserWidth: unknown?,
+	LaserBrightness: unknown?,
+	LaserEmission: unknown?,
+}
+
+-- a field's range: a finite number over lo (or at it, when closed) up to hi, whole when whole; what names it in a
+-- warning
+type Range = { lo: number, hi: number, closed: boolean, whole: boolean, what: string }
+
+local function rangeOf(lo: number, hi: number, closed: boolean, whole: boolean, what: string): Range
+	return table.freeze({ lo = lo, hi = hi, closed = closed, whole = whole, what = what })
+end
+
+local POSITIVE = rangeOf(0, INF, false, false, "a finite positive number")
+local TILT = rangeOf(0, MAX_TILT_DEG, false, false, "a number of degrees from straight down in its range")
+local ANGLE = rangeOf(0, MAX_ANGLE_DEG, false, false, "a number of degrees in a SpotLight's range")
+local COUNT = rangeOf(CONE_BEAMS_MIN, INF, true, true, "a whole number of ribbons, enough for a round cone")
+local UNIT = rangeOf(0, 1, true, false, "a transparency from 0 to 1")
+local SCALE = rangeOf(SCALE_MIN, INF, true, false, "a finite scale of at least " .. SCALE_MIN)
+local BRIGHTNESS = rangeOf(0, BRIGHTNESS_MAX, true, false, "a Beam brightness in its range")
+local EMISSION = rangeOf(0, EMISSION_MAX, true, false, "a Beam light emission in its range")
 
 local VenueBeams = {}
 
 -- a venue with no Beams: every value today's
 VenueBeams.NONE = table.freeze({}) :: Beams
 
--- v as a finite number in (lo, hi], or nil
-local function within(v: unknown, lo: number, hi: number): number?
-	if type(v) ~= "number" or v ~= v or v == math.huge or v == -math.huge or v <= lo or v > hi then
+-- v as a finite number in r, or nil
+local function within(v: unknown, r: Range): number?
+	if type(v) ~= "number" or v ~= v or v == INF or v == -INF or v > r.hi then
+		return nil
+	end
+	if v < r.lo or (v == r.lo and not r.closed) or (r.whole and v % 1 ~= 0) then
 		return nil
 	end
 	return v
-end
-
--- field v checked into (lo, hi]: nil when absent, nil and warned when out of its range
-local function field(v: unknown, lo: number, hi: number, reason: string, warn: Warner, id: string): number?
-	if v == nil then
-		return nil
-	end
-	local n = within(v, lo, hi)
-	if n == nil then
-		warn(reason, id)
-	end
-	return n
 end
 
 function VenueBeams.of(entry: Entry, warn: Warner): Beams
@@ -71,40 +141,60 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 	if beams == nil then
 		return VenueBeams.NONE
 	end
+	local id = entry.Id
 	if type(beams) ~= "table" then
-		warn("the venue's Beams is not a table; its heads and lasers keep today's limits", entry.Id)
+		warn("the venue's Beams is not a table; its heads and lasers keep today's limits", id)
 		return VenueBeams.NONE
 	end
 	local raw = beams :: Raw
-	local id = entry.Id
-	local tilt = field(
-		raw.HeadTiltMax,
-		0,
-		MAX_TILT_DEG,
-		"the venue's Beams.HeadTiltMax is not a number of degrees from straight down in its range; "
-			.. "its heads keep today's tilt cap",
-		warn,
-		id
-	)
+	-- field v named name checked into r: nil when absent, nil and warned (with what keeps today's) when out of r
+	local function field(v: unknown, name: string, r: Range, keeps: string): number?
+		if v == nil then
+			return nil
+		end
+		local n = within(v, r)
+		if n == nil then
+			warn("the venue's Beams." .. name .. " is not " .. r.what .. "; " .. keeps, id)
+		end
+		return n
+	end
+	local cones, lasers = "its heads draw no cones", "its lasers keep the room's look"
+	local tilt = field(raw.HeadTiltMax, "HeadTiltMax", TILT, "its heads keep today's tilt cap")
 	return table.freeze({
-		headRange = field(
-			raw.HeadRange,
-			0,
-			math.huge,
-			"the venue's Beams.HeadRange is not a finite positive number of studs; its heads keep today's reach",
-			warn,
-			id
-		),
+		headRange = field(raw.HeadRange, "HeadRange", POSITIVE, "its heads keep today's reach"),
 		headTiltMax = if tilt ~= nil then math.rad(tilt) - QUARTER else nil,
-		laserRange = field(
-			raw.LaserRange,
-			0,
-			math.huge,
-			"the venue's Beams.LaserRange is not a finite positive number of studs; its lasers keep today's reach",
-			warn,
-			id
-		),
+		laserRange = field(raw.LaserRange, "LaserRange", POSITIVE, "its lasers keep today's reach"),
+		headAngle = field(raw.HeadAngle, "HeadAngle", ANGLE, cones),
+		coneBeams = field(raw.ConeBeams, "ConeBeams", COUNT, cones),
+		coneReach = field(raw.ConeReach, "ConeReach", POSITIVE, cones),
+		coneRefresh = field(raw.ConeRefresh, "ConeRefresh", POSITIVE, cones),
+		coneStep = field(raw.ConeStep, "ConeStep", POSITIVE, cones),
+		coneT = field(raw.ConeT, "ConeT", UNIT, cones),
+		patchT = field(raw.PatchT, "PatchT", UNIT, cones),
+		patchHaloT = field(raw.PatchHaloT, "PatchHaloT", UNIT, cones),
+		patchHaloScale = field(raw.PatchHaloScale, "PatchHaloScale", SCALE, cones),
+		patchLift = field(raw.PatchLift, "PatchLift", POSITIVE, cones),
+		patchThick = field(raw.PatchThick, "PatchThick", POSITIVE, cones),
+		patchStretchMax = field(raw.PatchStretchMax, "PatchStretchMax", SCALE, cones),
+		laserWidth = field(raw.LaserWidth, "LaserWidth", POSITIVE, lasers),
+		laserBrightness = field(raw.LaserBrightness, "LaserBrightness", BRIGHTNESS, lasers),
+		laserEmission = field(raw.LaserEmission, "LaserEmission", EMISSION, lasers),
 	})
+end
+
+function VenueBeams.hasCones(beams: Beams): boolean
+	return beams.headAngle ~= nil
+		and beams.coneBeams ~= nil
+		and beams.coneReach ~= nil
+		and beams.coneRefresh ~= nil
+		and beams.coneStep ~= nil
+		and beams.coneT ~= nil
+		and beams.patchT ~= nil
+		and beams.patchHaloT ~= nil
+		and beams.patchHaloScale ~= nil
+		and beams.patchLift ~= nil
+		and beams.patchThick ~= nil
+		and beams.patchStretchMax ~= nil
 end
 
 function VenueBeams.kit(kit: KitInput, beams: Beams): KitInput
