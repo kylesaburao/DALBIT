@@ -1,4 +1,4 @@
-# Brief 44: the stadium's lasers and overhead lamps
+# Brief 44: the stadium's lasers, overhead lamps and haze
 
 Area: the club show as the stadium venue (한마당 CONVERGENCE, `hanmadang`) runs it: `studio/club` (the head and laser
 clients, SeoulRoom, VenueRigSession), the venue's Kit values (Kit.ShowVenues' stadium entry, its `Beams` table), and
@@ -31,6 +31,15 @@ than a flat 2d plane."
 5. **A soft glow patch on the floor where each cone lands, moving with it** (the user; the rec was cones only),
    because the SpotLight can't reach the floor. Built from parts and built-in materials (or a light at the patch),
    sized from the cone's angle and length, following the head's colour and level.
+
+6. **Haze in the stadium: light always, thick during sets** (the user, 2026-11-04: "Also add in fog in the stadium";
+   Lighting's fog is frozen and global, so this is haze in the bowl, ECLIPSE-style; the rec): a thin haze always hangs
+   in the bowl, thickening while a DJ set plays. Client-side through the stadium's room (SeoulRoom has no haze zones
+   today), with its levels named in the venue's Kit values; ECLIPSE's haze unchanged.
+7. **The new rings' heads** (brief 43 answers 13 and 14, b1): three more rings at about 115, 140 and 165 studs out
+   carry heads like today's rings. b2 wires them into the stadium's show (manifest, ring zones, the cones and patches
+   of answers 2 to 5); agree the head ids and mount data with b1. The rings are three times as thick (brief 43 answer
+   15), so the heads hang lower by that.
 
 ## Items
 
