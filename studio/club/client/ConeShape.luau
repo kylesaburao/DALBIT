@@ -135,7 +135,14 @@ function ConeShape.stretch(dx: number, dy: number, dz: number, nx: number, ny: n
 	return math.clamp(1 / c, 1, max)
 end
 
-function ConeShape.lean(dx: number, dy: number, dz: number, nx: number, ny: number, nz: number): (number, number, number)
+function ConeShape.lean(
+	dx: number,
+	dy: number,
+	dz: number,
+	nx: number,
+	ny: number,
+	nz: number
+): (number, number, number)
 	local along = dx * nx + dy * ny + dz * nz
 	local lx, ly, lz = dx - along * nx, dy - along * ny, dz - along * nz
 	local m = math.sqrt(lx * lx + ly * ly + lz * lz)

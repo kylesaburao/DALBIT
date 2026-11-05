@@ -99,10 +99,7 @@ local faceOk = true
 for _, face in { ConeShape.Axis.X, ConeShape.Axis.Y, ConeShape.Axis.Z } do
 	for _, r in ConeShape.ribbons({ x = 0, y = -1, z = 0 }, ANGLE, N, face) do
 		local z = cross(r.axis, r.secondary)
-		local normalOn = if face == ConeShape.Axis.X
-			then r.axis
-			elseif face == ConeShape.Axis.Y then r.secondary
-			else z
+		local normalOn = if face == ConeShape.Axis.X then r.axis elseif face == ConeShape.Axis.Y then r.secondary else z
 		faceOk = faceOk
 			and vnear(normalOn, r.normal)
 			and near(dot(r.axis, r.secondary), 0)

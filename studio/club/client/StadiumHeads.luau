@@ -240,7 +240,7 @@ local function place(h: Head, parts: { BasePart }, out: { CFrame })
 end
 
 function StadiumHeads.carry(h: Head, part: BasePart, offset: CFrame)
-	if h.offsets[part] == nil then
+	if table.find(h.extras, part) == nil then
 		table.insert(h.extras, part)
 	end
 	h.offsets[part] = offset
@@ -264,13 +264,7 @@ function StadiumHeads.tiltFrame(h: Head): CFrame
 	return h.tiltCF
 end
 
-function StadiumHeads.step(
-	h: Head,
-	intent: FixtureIntent,
-	dt: number,
-	parts: { BasePart },
-	out: { CFrame }
-): boolean
+function StadiumHeads.step(h: Head, intent: FixtureIntent, dt: number, parts: { BasePart }, out: { CFrame }): boolean
 	local moved = FixturePose.step(h.pose, intent, h.limits, dt)
 	if moved or h.stale then
 		place(h, parts, out)
