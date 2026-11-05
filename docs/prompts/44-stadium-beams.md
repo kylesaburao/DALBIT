@@ -40,6 +40,15 @@ than a flat 2d plane."
    of answers 2 to 5); agree the head ids and mount data with b1. The rings are three times as thick (brief 43 answer
    15), so the heads hang lower by that.
 
+8. **The haze follows the music's energy** (b2's question, the user, 2026-11-04, the rec): the stadium's music loops
+   without stopping, so a thin haze is always there and thickens with the set's energy (the session's swell),
+   thickest at drops and loud passages. Refines answer 6.
+9. **The new rings' heads move as spokes** (b2's question, the user, the rec): heads at one azimuth on every head ring
+   join today's sector.1 to sector.6 zones and move together; no new zones.
+10. **No capture in the Play run** (b2's question, the user: "No screenshot"): the cones' look isn't checked by a
+    capture; the user looks after it ships and says if it needs fixing. Brief 43 answers 16 to 18 (two new rings at
+    about 114 and 138, 48 heads each) set answer 7's ring count.
+
 ## Items
 
 1. Answers 1 to 7 as per-venue values (the stadium's `Beams` table and Kit.Detail entries it names), so ECLIPSE's
