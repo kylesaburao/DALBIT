@@ -17,8 +17,8 @@ API (seoul_roof's module contract)
                    Production: the rings at least dims.RING_CLEAR, the exposed members' rows (s3's rig_envelopes
                      carrying Exposed: the columns and beam at a tower's glass, beside the seats) at least
                      dims.BEAM_GAP, and every other row (fixtures, speakers, pylons, columns, cross members) at least
-                     dims.FIXTURE_CLEAR, a Roof row at a seat at least dims.BEAM_GAP from any; the primary hangers (the spine-hanger contacts) and beam 002 at SKY GATE's seat
-                     (dims.SEAT_BEAM, answer 142) may touch; the radial trusses (the spines replace them) and answer
+                     dims.FIXTURE_CLEAR, a Roof row at a seat at least dims.BEAM_GAP from any; the primary hangers
+                     (the spine-hanger contacts) may touch; the radial trusses (the spines replace them) and answer
                      137's dropped beams (dims.DROPPED_RIG) are left out (INFO);
                    and every Roof row over a terrace (the hull of its joint's end points) at least
                      dims.TERRACE_HEADROOM over its floor (the joint's terrace z)
@@ -30,7 +30,7 @@ API (seoul_roof's module contract)
       budget     the Roof's parts per module and in all; once every module builds, inside dims.BUDGET_MIN to
                  dims.BUDGET_MAX (answers 130 and 145)
       heights    the built top (the highest Roof row within HEIGHT_PROBE of the point) over the stage's centre and each
-                 mouth's crown between S's design height there (dims.CENTRE_Z, dims.MOUTH_CROWN_Z) and that plus
+                 mouth's crown between S's height there (the shell's params, seoul_roof.heights) and that plus
                  dims.skin_up(), HEIGHT_TOL either way; the section's Lowest the Roof rows' lowest z, at or over the
                  dry zone's top (seoul_roof.dry_zone_of's ZMax, the contract's lowest underside)
       flags      every structural member (a row at least dims.RIB_H deep and dims.NODE_W long whose top face's centre
@@ -87,8 +87,8 @@ ID, CENTRE, SIZE, YAW = "Id", "C", "S", "Yaw"   # the rig tables' and b3's shoes
 
 # a peer row's class (Solid.tag)
 PEER_DRUM, PEER_TOWER = "drum", "tower"
-PEER_RIG, PEER_RING, PEER_HANGER, PEER_SEAT_BEAM, PEER_TRUSS, PEER_DROPPED, PEER_EXPOSED = (
-    "rig", "ring", "hanger", "seat_beam", "truss", "dropped", "exposed")
+PEER_RIG, PEER_RING, PEER_HANGER, PEER_TRUSS, PEER_DROPPED, PEER_EXPOSED = (
+    "rig", "ring", "hanger", "truss", "dropped", "exposed")
 EXEMPT = (PEER_TRUSS, PEER_DROPPED)
 EXEMPT_WHY = {PEER_TRUSS: "the radial trusses' rows (the spines replace them; s3's)",
               PEER_DROPPED: "answer 137's dropped beams' rows (dims.DROPPED_RIG; s3's)"}
@@ -98,12 +98,11 @@ LBL_DRUM = "the drum (Stadium rows)"
 LBL_TOWER = "the towers (Towers rows, the slot)"
 LBL_TOWER_SEAT = "the towers at the seats (touching allowed)"
 LBL_HANGER = "the primary hangers (touching allowed)"
-LBL_SEAT_BEAM = "beam 002 at SKY GATE's seat (touching allowed)"
 LBL_SEATS = "the rig from the seats"
 LBL_EXPOSED = "the exposed rig members (the seats' gap)"
 LBL_RING = "the rings"
 LBL_RIG = "the rig, fixtures, speakers and pylons"
-LABELS = (LBL_DRUM, LBL_TOWER, LBL_TOWER_SEAT, LBL_HANGER, LBL_SEAT_BEAM, LBL_SEATS, LBL_EXPOSED, LBL_RING, LBL_RIG)
+LABELS = (LBL_DRUM, LBL_TOWER, LBL_TOWER_SEAT, LBL_HANGER, LBL_SEATS, LBL_EXPOSED, LBL_RING, LBL_RIG)
 
 
 # --------------------------------------------------------------------------------------------- solids
@@ -292,10 +291,7 @@ def rule_of(v: Values, r: Solid, p: Solid) -> Optional[Rule]:
         return Rule(LBL_TOWER, v.slot, False)
     if p.tag == PEER_HANGER:
         return Rule(LBL_HANGER, 0.0, True)
-    seated = len(r.seats) > 0
-    if p.tag == PEER_SEAT_BEAM and seated:
-        return Rule(LBL_SEAT_BEAM, 0.0, True)
-    if seated or p.tag == PEER_SEAT_BEAM:
+    if len(r.seats) > 0:
         return Rule(LBL_SEATS, v.beam_gap, False)
     if p.tag == PEER_EXPOSED:
         return Rule(LBL_EXPOSED, v.beam_gap, False)
@@ -718,7 +714,6 @@ def production_tags(prod: dict[str, Any], dims: Any, exposed: Sequence[str] = ()
         for key in (rig.TRUSS_CHORDS, rig.TRUSS_VERTICALS, rig.TRUSS_DIAGONALS):
             tags.update({e[ID]: PEER_TRUSS for e in t[key]})
     tags.update({i: PEER_DROPPED for i in dims.DROPPED_RIG})
-    tags[dims.SEAT_BEAM] = PEER_SEAT_BEAM
     return tags
 
 
@@ -750,13 +745,13 @@ def _terraces(ins: Any) -> list[Terrace]:
     return out
 
 
-def _probes(shell: Any, dims: Any) -> list[Probe]:
-    out = [Probe("the stage's centre", shell.root, dims.CENTRE_Z)]
+def _probes(shell: Any) -> list[Probe]:
+    out = [Probe("the stage's centre", shell.root, shell.params.centre_z)]
     n = len(shell.seats)
     for k in range(len(shell.edges)):
         c = shell.mouth_crown(k)
         out.append(Probe("mouth %s-%s's crown" % (shell.seats[k].key, shell.seats[(k + 1) % n].key), (c[0], c[1]),
-                         dims.MOUTH_CROWN_Z))
+                         shell.params.mouth_crown_z))
     return out
 
 
@@ -792,7 +787,7 @@ def checks(ctx: Any, tables: dict[str, Any], shell: Any, dims: Any) -> list[Chec
                "its counts (%d) don't add up to the section's %d" % (sum(n or 0 for _, n in counts), len(rows)))
         out.append((INFO, "roof rows by module: %s, so every row is named %s" % (why, ROOF)))
     out += budget_lines(counts, len(rows), dims.BUDGET_MIN, dims.BUDGET_MAX)
-    out += height_lines(solids, _probes(shell, dims), dims.skin_up(), HEIGHT_TOL)
+    out += height_lines(solids, _probes(shell), dims.skin_up(), HEIGHT_TOL)
     out += lowest_lines(solids, tables.get(roof.LOWEST_KEY), roof.dry_zone_of(ins)[roof.DZ_ZMAX], JOINT_TOL)
     fv = FlagValues(dims.RIB_H, dims.NODE_W, sr.FINISH_PALETTE + dims.GLOW, sr.FINISH_PALETTE + dims.BRASS, MEMBER_TOL)
     return out + flag_lines(rows, shell.height, fv)

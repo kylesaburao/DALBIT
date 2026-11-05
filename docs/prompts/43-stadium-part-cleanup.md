@@ -48,11 +48,25 @@ gates.
    the edge beam's underside comes down from about 168 to about 117.5 (S about 50 lower), at the tower springs from
    about 120 to about 93.5; the centre (CENTRE_Z) drops by the mouth crowns' amount. The mouths' arches get a little
    flatter. Derive the new heights from DRUM_TOP and the current values; copy no literal.
+   It supersedes the heights in brief 42 answers 123, 124 and 127 (springs and shoes about 120, mouths about 180,
+   centre about 220). The director (2026-11-04, from b1's flag): OPEN_BAND_MIN (seoul_roof_dims, the builder's value
+   for answer 124's "tall open band") scales by the same halving factor, derived, not copied. TERRACE_HEADROOM and
+   RING_CLEAR stay as they are: if either fails at the new heights, that is item 3's stop.
 8. **The overhead LED rings stay at the same height** (the user, 2026-11-04: "Keep the overhead LED rings the same
    height"). They stay at the archive's heights (answer 139 already); only their hangers get shorter. The PA hangs
    stay too.
 9. **One rebuild for both** (the user, 2026-11-04, rec): the cleanup and the lowered roof go live in one DalbitSeoul
    rebuild.
+
+10. **SKY GATE's spine lands in a bronze shoe on the tower's face** at the new height, as at NEEDLE and GUST (b1's
+    question, the user, 2026-11-04, the rec "Shoe on the tower"; the spine's top would be 104.0, 11.9 under beam 002's
+    underside 115.9). Beam 002 stays as an exposed feature above. Supersedes brief 42 answer 142.
+11. **The roof edge runs straight past the exposed columns' pockets** (b1's question, the user, 2026-11-04, the rec
+    "Run straight past"): at NEEDLE and SKY GATE the edge bridges each recess pocket straight along the face's slot
+    line, and columns 001-004 stand in their pockets behind it.
+12. **The columns and beam 002 stand proud of the roof edge** (b1's question, the user, 2026-11-04, the rec "Leave them
+    standing"): their tops (about 122.5 to 126.5) stay about 15 to 20 studs above the edge's top (about 106), with
+    their gap to the roof kept.
 
 ## Items
 

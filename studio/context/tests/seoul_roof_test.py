@@ -75,19 +75,36 @@ def test_springs(ctx):
         end = (p[0] + d[0] * ins.slot_w, p[1] + d[1] * ins.slot_w, p[2])
         check(math.dist(end, f.face) < TOL and math.dist(d, f.dir) < TOL,
               "%s %s's spring plus slot_w along dir is its edge beam's end face" % (r[roof.K_TOWER], r[roof.K_ROLE]))
-    test_seat_spring(springs, roof.seat_face(ctx, ins.seat_beam))
+    test_face_springs(ctx, ins, springs)
 
 
-def test_seat_spring(springs, face):
-    """SKY GATE's spine spring (answer 142): the roof seat's SHOE_DEPTH out along beam 002's face's outward normal,
-    its dir that normal."""
-    seat = roof.roof_seat()
-    r = next(r for r in springs if r[roof.K_TOWER] == dims.SEAT_BEAM_TOWER and r[roof.K_ROLE] == roof.ROLE_SPINE)
-    p, n, a = r[roof.K_POINT], face[seat.MF_OUT], face[seat.MF_A]
-    out = (p[0] - a[0]) * n[0] + (p[1] - a[1]) * n[1]
-    check(abs(out - seat.SHOE_DEPTH) < TOL, "SKY GATE's spine spring %.6f out from %s's face (SHOE_DEPTH %g)"
-          % (out, dims.SEAT_BEAM, seat.SHOE_DEPTH))
-    check(math.dist(r[roof.K_DIR], n) < dims.FIT_TOL, "SKY GATE's spine spring's dir is the face's normal")
+def test_face_springs(ctx, ins, springs):
+    """Every spine spring, SKY GATE's too (brief 43 answer 10), at spring_z on its tower's face: its end plate on the
+    outlines over its height (plate_gap within FIT_TOL)."""
+    for i, r in enumerate(s for s in springs if s[roof.K_ROLE] == roof.ROLE_SPINE):
+        p, (w, h) = r[roof.K_POINT], r[roof.K_SECTION]
+        want = roof.spring_z(ctx, ins.trusses[i], ins.spine_section[i])
+        check(abs(p[2] - want) < TOL, "%s's spine spring at spring_z (%.4f, want %.4f)" % (r[roof.K_TOWER], p[2], want))
+        gap = roof.plate_gap(roof.band_outlines(ins.towers[i], p[2] - h / 2, p[2] + h / 2), p[:2], r[roof.K_DIR], w)
+        check(abs(gap) <= dims.FIT_TOL, "%s's spine end plate on its face (%.5f off)" % (r[roof.K_TOWER], gap))
+
+
+def test_heights(ctx):
+    """Answer 7: every edge point's underside rises over the drum's top by EDGE_RISE_SHARE of its design rise; the
+    centre drops by the crowns' amount; the shell carries both."""
+    top = roof.drum_top(ctx)
+    centre, crown = roof.heights(ctx)
+    rise = (crown - dims.EDGE_H - top) / (dims.DESIGN_CROWN_Z - dims.EDGE_H - top)
+    check(abs(rise - dims.EDGE_RISE_SHARE) < TOL, "the crowns' underside rise is EDGE_RISE_SHARE of the design's (%.6f)"
+          % rise)
+    check(abs((dims.DESIGN_CENTRE_Z - centre) - (dims.DESIGN_CROWN_Z - crown)) < TOL, "the centre drops as the crowns")
+    s = roof.shell(ctx)
+    check(abs(s.params.centre_z - centre) < TOL and abs(s.params.mouth_crown_z - crown) < TOL,
+          "the shell's params carry the lowered centre and crown")
+    check(all(abs(c[2] - crown) < TOL for c in (s.mouth_crown(k) for k in range(len(s.edges)))),
+          "every mouth's crown at the lowered crown")
+    check(abs(roof.lowered(top, top + dims.EDGE_H) - (top + dims.EDGE_H)) < TOL,
+          "an edge whose underside sits on the drum's top stays there")
 
 
 def test_edges(ctx):
@@ -131,7 +148,7 @@ def test_spines_and_dry(ctx):
         pts, (_, h) = s[roof.K_POINTS], s[roof.K_SECTION]
         check(len(pts) == roof.SPINE_SAMPLES + 1, "a spine's samples")
         check(all(b[2] > a[2] for a, b in zip(pts, pts[1:])), "%s's spine rises to the crown" % s[roof.K_TOWER])
-        check(abs(pts[-1][2] - (dims.CENTRE_Z - h / 2)) < TOL, "%s's spine ends at the crown" % s[roof.K_TOWER])
+        check(abs(pts[-1][2] - (roof.heights(ctx)[0] - h / 2)) < TOL, "%s's spine ends at the crown" % s[roof.K_TOWER])
     dz = roof.dry_zone(ctx)
     check(set(dz) == {roof.DZ_POLYGONS, roof.DZ_ZMIN, roof.DZ_ZMAX}, "the dry zone's keys")
     check(dz[roof.DZ_ZMIN] < dz[roof.DZ_ZMAX], "the dry zone's z range")
@@ -191,9 +208,24 @@ def test_unfolded():
     check(roof.unfolded(plain, w) == plain, "unfolded: a chain that doesn't fold is kept")
 
 
+def test_bridged():
+    """A recess pocket (a step in, a recessed edge, a step out) in a square's facet closes on the straight line between
+    its mouth's corners; an outline with no steps is kept (answer 11)."""
+    pts = [(0.0, 0.0), (4.0, 0.0), (4.0, 1.0), (6.0, 1.0), (6.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]
+    edges = [(0, 0.0), (0, None), (0, 1.0), (0, None), (0, 0.0), (1, 0.0), (2, 0.0), (3, 0.0)]
+    t = roof.Tower("T", "T", 0.0, {}, lambda z: list(pts), lambda z: list(edges))
+    got = roof.bridged(t, 0.0)
+    check(got == [(0.0, 0.0), (4.0, 0.0), (6.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)],
+          "bridged: the pocket's two inner corners left out (%s)" % got)
+    plain = roof.Tower("T", "T", 0.0, {}, lambda z: list(pts))
+    check(roof.bridged(plain, 0.0) == pts, "bridged: an outline with no edges_at is kept")
+
+
 def main():
     test_unfolded()
+    test_bridged()
     ctx = make_ctx()
+    test_heights(ctx)
     test_springs(ctx)
     test_edges(ctx)
     test_envelopes(ctx)
