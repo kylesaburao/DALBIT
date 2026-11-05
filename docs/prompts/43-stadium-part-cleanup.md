@@ -90,6 +90,15 @@ gates.
     no lasers (today the production ring carries the 48 heads, the secondary LED bars, the tertiary lasers). Refines
     answer 14.
 
+19. **The production ring grows outward, and the new rings shift out** (b1's re-measure, the user, 2026-11-04, the rec
+    "Grow outward, shift new rings"): the PA hangs inside the production ring (modules at r 69.5 to 75.6), so inward
+    growth (answer 17) put it 1.1 from main_array_module.009. Tripled outward only (about 87.5 to 105.0, about 12 from
+    the PA); the two new rings move out to keep their spacing, to about 120 and 144, measured at the build (item 3's
+    stop if they fail). Supersedes answer 17; refines answer 16's radii.
+20. **The secondary ring grows down, accepting 2.6 from the PA** (b1's question, the user: "Grow down, accept 2.6", over
+    the rec of growing upward): tripled downward with its outer face fixed, its underside comes 2.6 from PA module 013;
+    that one clearance is accepted below FIXTURE_CLEAR (record it as the user's exception, not a changed rule).
+
 ## Items
 
 1. **Join touching pieces** in each section's generator (the rows it emits, before seoul_plan.py writes them):
