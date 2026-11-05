@@ -68,6 +68,28 @@ gates.
     standing"): their tops (about 122.5 to 126.5) stay about 15 to 20 studs above the edge's top (about 106), with
     their gap to the roof kept.
 
+13. **Three more overhead LED rings, further out** (the user, 2026-11-04: "and add even more LED rings"; asked how many,
+    the rec): six rings in all. The new ones are concentric with today's three (tertiary r about 51, secondary 67,
+    primary 90, all about z 106), at about 115, 140 and 165 studs out and the same height, each hung from the spines on
+    bronze hangers as answer 139's.
+14. **The new rings carry what today's do** (the rec): LED strips underneath and moving-head mounts with heads (and
+    their lasers if today's rings carry them), spaced as on today's rings. The heads' show wiring (the venue manifest,
+    zones) is brief 44's (b2); agree the head ids and mount data with b2.
+15. **Every ring three times as thick** (the user, 2026-11-04: "thicker rings"; asked how much, "3 times" over the rec
+    of twice): each ring's section (width and depth) times 3, old and new, derived with a named factor; the heads
+    and strips follow the rings' new undersides. Item 3's clearances (RING_CLEAR from the spines, the PA hangs, the
+    pylons) apply to the new and thicker rings; a failure is item 3's stop.
+
+16. **Two new rings, at about 114 and 138** (b1's stop at item 3, the user, 2026-11-04: "Two rings: 114 and 138", over
+    the rec of three at 114, 129 and 144): five rings in all. A third new ring at about 162 failed RING_CLEAR (15.4
+    against 20) and FIXTURE_CLEAR (8.6 from pylon_cap.001, 5.1 from ladder_stile.011). Refines answer 13.
+17. **The production ring grows inward only** (b1's question, the user, the rec): its outer face stays where it is, so
+    tripled (answer 15) it keeps its clearance to the PA (it would come 7.4 from main_array_module.009 grown evenly,
+    against FIXTURE_CLEAR 10).
+18. **48 moving heads on each new ring** (b1's question, the user, the rec): 96 new heads, with LED strips underneath and
+    no lasers (today the production ring carries the 48 heads, the secondary LED bars, the tertiary lasers). Refines
+    answer 14.
+
 ## Items
 
 1. **Join touching pieces** in each section's generator (the rows it emits, before seoul_plan.py writes them):
@@ -83,7 +105,7 @@ gates.
    Interiors part, not decor that may be hidden at runtime), or an exact duplicate of another row (same shape,
    centre, size, angles and finish). Keep any piece with a face on the container's surface unless it has the
    container's finish: a flush brass line or drain slot is visible and stays.
-3. **The roof lowered (answers 7 and 8):** the roof (seoul_roof_dims and what reads it), the three spines and their
+3. **The roof lowered and the rings (answers 7, 8, 13 to 15):** the roof (seoul_roof_dims and what reads it), the three spines and their
    springs and shoes (s3's spines, the towers' roof seats, slots and recesses in s4's seoul_towers_roof_seat and the
    facade recess), the ring hangers (shorter, rings unmoved), the dry zone (SeoulShowPlan.Roof.DryZone) and anything
    else that reads the roof's height follow. The spines and every roof member must still clear the rings, the PA
