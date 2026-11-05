@@ -19,10 +19,14 @@
 --     Rate (StadiumHazePlan.density times the cell's area) and Transparency (StadiumHazePlan.transparency, one
 --     NumberSequence for all the cells). A write after stop warns once and does nothing
 --   StadiumHaze.stop(h): destroys the folder and everything in it; later writes do nothing
--- Wiring (VenueRigSession, b2): in start, after StadiumRig.new, `local haze = StadiumHaze.start(plan, venue.Haze,
+-- Wiring (VenueRigSession, b2): in start, after StadiumRig.new, `local haze = StadiumHaze.start(plan, values,
 -- deps.warn)` and `scope:add(function() StadiumHaze.stop(haze) end)`; in the RenderStepped handler,
 -- `StadiumHaze.write(haze, frame.energy, dt)` after VenueStep.frame, and `StadiumHaze.write(haze, nil, dt)` on the
--- no-music branch, so the haze falls back to thin.
+-- no-music branch before its return, so the haze falls back to thin. The two arguments are not typed in the session
+-- today: RaveRigSession.Venue is typeof(Kit.ShowVenues.eclipse), which has no Haze or Plan, so `values` is the venue
+-- entry's Haze read through its own type (typeof(Kit.ShowVenues.hanmadang)), and `plan` is the module the entry's
+-- Plan names in ReplicatedStorage.DalbitShared, typed StadiumHaze.PlanInput (a P5 typed require, or VenueRigs.plan,
+-- generic over its plan's type, instantiated at StadiumHaze.PlanInput).
 -- Allocation per frame: none; one NumberSequence when the level moves a step. State: each handle's own; the module
 -- holds none. ModuleScript at ReplicatedStorage.DalbitClub.StadiumHaze. Mirror of studio/club/client/StadiumHaze.luau.
 -- Test: the cells and the level are StadiumHazePlan's (studio/club/tests/show/stadium_haze.luau).
