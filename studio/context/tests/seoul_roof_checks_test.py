@@ -104,8 +104,9 @@ def test_clearance():
     truss = box((0, 0, 100), (4, 4, 4), owner="Production", tag=rc.PEER_TRUSS)
     lines = rc.clearance_lines([roof_row], [truss], V)
     check(all(ok for ok, _ in lines) and any("leaves out 1" in m for _, m in lines), "a truss row is left out")
-    beam = box((5, 5, 9), (4, 4, 4), owner="Production", tag=rc.PEER_SEAT_BEAM)
-    check(passes(rc.clearance_lines([seated], [beam], V), rc.LBL_SEAT_BEAM)[0], "SKY GATE's spine bears on beam 002")
+    beam = box((5, 5, 9), (4, 4, 4), owner="Production", tag=rc.PEER_EXPOSED)
+    check(not passes(rc.clearance_lines([seated], [beam], V), rc.LBL_SEATS)[0],
+          "an exposed beam touching a seat fails (answer 10: SKY GATE's spine no longer bears on beam 002)")
     col = box((5, 5, 9.5), (4, 4, 4), owner="Production", tag=rc.PEER_RIG)
     check(not passes(rc.clearance_lines([seated], [col], V), rc.LBL_SEATS)[0], "the rig 1 off a seat fails")
     exposed = box((50, 0, 12), (4, 4, 4), owner="Production", tag=rc.PEER_EXPOSED)
@@ -226,7 +227,7 @@ def test_real(plan, ctx):
         mod = plan["load_section"](stem, lambda _: None) if key != rc.ROOF else None
         ctx.tables[key] = {} if mod is None else mod["section"](ctx)
     w, m = writer()
-    z = dims.CENTRE_Z - dims.RIB_H / 2
+    z = sh.params.centre_z - dims.RIB_H / 2
     w.member(sh.root[0] - 4, sh.root[1], z, sh.root[0] + 4, sh.root[1], z, dims.RIB_W, dims.RIB_H, finish=OAK,
              meta=m, flags=sr.FLAG_STRUCTURAL, model=0)
     tables = w.tables()

@@ -4,7 +4,7 @@ stud), z in studs above the street, degrees where named. Every value a roof modu
 
 The layers (seoul_roof_geom's surface S is the deck line):
     S             the deck line: the top of every structural member (spines, edge beams, ribs, the tower edge). The
-                  heights CENTRE_Z and MOUTH_CROWN_Z are S's.
+                  design heights DESIGN_CENTRE_Z and DESIGN_CROWN_Z are S's; seoul_roof lowers them by EDGE_RISE_SHARE.
     above S       the skin: DECK_T of boards, then the shingles (SHINGLE_T, lapped SHINGLE_LAP), raised tiles
                   RAISED_PROUD more; its top is S + skin_up().
     below S       every member hangs from S by its own depth: a rib RIB_H, a spine its section's height (the truss's
@@ -14,9 +14,13 @@ Swatch names are Kit.Palette's (the "P:" rows prefix, seoul_rows.FINISH_PALETTE)
 studio/services/ReplicatedStorage/DalbitShared/KitPalette.luau. Light kinds are Kit.Light's (the rows' "kit:" class).
 """
 
-# --- heights (answer 124; the springs' height is s3's: the radial trusses' centre, seoul_production.rig_envelopes) ---
-CENTRE_Z = 220.0          # S over the stage, at the plan root
-MOUTH_CROWN_Z = 180.0     # S at each mouth's crown (its mid bearing between two towers)
+# --- heights (answer 124's design shell, lowered by brief 43's answer 7 in seoul_roof: heights) ---------------------
+# The design springs stand at s3's radial trusses' centre (seoul_production.rig_envelopes) less half a spine's depth.
+DESIGN_CENTRE_Z = 220.0   # the design S over the stage, at the plan root
+DESIGN_CROWN_Z = 180.0    # the design S at each mouth's crown (its mid bearing between two towers)
+EDGE_RISE_SHARE = 0.5     # answer 7 ("halve it all along"): every point of the edge's underside (S less EDGE_H) rises
+                          # over the drum's top (seoul_stadium_dims.DRUM_TOP) by this share of its design rise; the
+                          # centre drops by the mouths' crowns' amount
 CROWN_POWER = 2.0         # S falls from the centre as (r / edge radius) ** CROWN_POWER: 2 keeps the crown smooth
 MOUTH_ARCH_POWER = 0.5    # each mouth's arch rises as (sin(pi s) + MOUTH_ARCH_EASE) ** MOUTH_ARCH_POWER, rescaled to
                           # the crown (seoul_roof_geom's A): below 1 springs it steeply
@@ -82,9 +86,8 @@ SHOE_IN = 3.0             # and this far into the tower behind the face
 # answer 137: the collecting beams at NEEDLE and GUST go with the trusses' tower ends (s3's task); the fit leaves them
 # out while rig_envelopes still holds them. SKY GATE's beam 002 stays, exposed, and the springs keep BEAM_GAP off it.
 DROPPED_RIG = ("rigging.portal_collecting_beam.001", "rigging.portal_collecting_beam.003")
-# answer 142: SKY GATE's spine bears on exposed beam 002 through its bronze shoe: its spring is where the spine's axis
-# meets the beam's face toward the stadium, at the truss's centre height when the spine's depth plus SHOE_MARGIN each
-# side fits the beam's band, else at the beam's mid-height. SHOE_MARGIN is b3's (seoul_towers_roof_seat).
+# brief 43 answer 10: SKY GATE's spine lands in a bronze shoe on the tower's face like the others; exposed beam 002
+# (SEAT_BEAM) stands proud over its seat, BEAM_GAP clear (answer 12), and the fit checks the recess soffit there
 SEAT_BEAM_TOWER = "SkyGate"
 # the archive's radial truss chords' role (seoul_production.Role.CHORD), read through ctx so s3's rig, which reads the
 # roof's springs and spines, is never called by them
@@ -95,7 +98,8 @@ BEAM_GAP = 2.0            # every spring's end and shoe stay this clear of the r
                           # and the roof this clear of the exposed members at the towers' glass (s3's Exposed)
 
 # --- the fit's clearances (seoul_roof_fit) -------------------------------------------------------------------------
-OPEN_BAND_MIN = 40.0      # the open band between the drum's fin crown and the roof's underside, at least
+DESIGN_OPEN_BAND = 40.0   # the design shell's open band between the drum's fin crown and the roof's underside
+OPEN_BAND_MIN = DESIGN_OPEN_BAND * EDGE_RISE_SHARE   # that band at least, scaled with the edge (answer 7, the director)
 TERRACE_HEADROOM = 40.0   # the roof's underside over a terrace's floor, at least
 RING_CLEAR = 20.0         # a ring's top under the spines' underside, at least (the hangers' length)
 FIXTURE_CLEAR = 10.0      # a show fixture or rig member under the roof's underside, at least

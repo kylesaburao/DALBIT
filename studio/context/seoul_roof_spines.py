@@ -2,7 +2,7 @@
 seoul_roof.section in seoul_roof.MODULES' order. The suite: python3 studio/context/tests/seoul_roof_spines_test.py
 
 What it owns (one spine per tower, on seoul_roof.spine_curves' records; the rig's radial trusses become these spines)
-- The centre line: the record's spring (on the tower's face, or on SKY GATE's beam 002, answer 142), level to the
+- The centre line: the record's spring (on the tower's face, every tower's, brief 43 answer 10), level to the
   record's first point (the roof's edge, slot_w in from the face) and then the record's polyline up the shell to the
   stage's centre (answer 139), cut into bays: every record point is a panel point, and each record interval is split
   into ceil(length / PANEL_PITCH) equal bays. The spine stops HUB_R (plan) short of the stage's centre, on the hub.
@@ -820,7 +820,7 @@ def _aabb(points: Sequence[Point3]) -> tuple[float, ...]:
 
 def _clear_checks(ctx: Any, rs: Rowset, dims: Any, shell: Any) -> list[Check]:
     """The spines over the rig's rings (dims.RING_CLEAR) and over every other rig member and show fixture
-    (dims.FIXTURE_CLEAR), SKY GATE's beam 002 apart (its spine bears on it, answer 142)."""
+    (dims.FIXTURE_CLEAR), SKY GATE's beam 002 among them (brief 43 answer 10)."""
     mine = [(_corners(rs, i), i) for i in rs.mine]
     boxes = [(_aabb(c), c, i) for c, i in mine]
     production = ctx.tables.get(fit.PRODUCTION, {})
@@ -833,7 +833,7 @@ def _clear_checks(ctx: Any, rs: Rowset, dims: Any, shell: Any) -> list[Check]:
     truss = importlib.import_module(roof.RIG_MODULE).ENVELOPE_TRUSS
     others = []
     for e in roof.rig_envelopes(ctx):
-        if e[fit.E_ROLE] == truss or e[fit.E_ID] in dims.DROPPED_RIG or e[fit.E_ID] == dims.SEAT_BEAM:
+        if e[fit.E_ROLE] == truss or e[fit.E_ID] in dims.DROPPED_RIG:
             continue
         pts = [(x, y, e[fit.E_C][2] + sz * e[fit.E_S][2] / 2) for x, y in
                geom.rect_corners(e[fit.E_C][:2], e[fit.E_S][0], e[fit.E_S][1], e[fit.E_YAW]) for sz in (-1, 1)]
