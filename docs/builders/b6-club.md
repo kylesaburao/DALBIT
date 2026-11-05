@@ -10,6 +10,27 @@ b6's durable state for the club-show area (`docs/builders/README.md`). Started 2
   merges with its scripts).
 - **Peers:** the director `main`; brief 42's b1 `af640a058bb8a04fc` (stadium shell and production; owns the hanmadang
   `Kit.ShowVenues` entry), b2-b5 (Seoul areas, no shared files).
+- **Held by** (2026-11-04): the session's b2, for brief 44, offline; worktree `../k-bbq-roblox-b2-44`, branch `b2-44`
+  (it folds `b2-44-kit`, `b2-44-cone` and `b2-44-haze`). Peer b1 holds the Seoul generators (brief 43).
+
+## Brief 44 (the stadium's lasers, overhead lamps and haze; answers 1-10)
+
+Spec: `docs/prompts/44-stadium-beams.md`. All client-side on the stadium's VenueRigSession path; ECLIPSE unchanged.
+- Values: `Kit.ShowVenues.hanmadang.Beams` (HeadAngle 35, ConeBeams 6, ConeReach, ConeRefresh, ConeStep, ConeT, the
+  Patch* values, LaserWidth 5, LaserBrightness 10000, LaserEmission 1), checked by VenueBeams (`hasCones`), and
+  `hanmadang.Haze` (36 cells: Cells x Bands; thin and thick densities and transparencies; Fade). No Build or context
+  constructor reads them, so they merge with the scripts.
+- Cones (StadiumCones, pure ConeShape): a client carrier per head outside the rig (StadiumRigNames.ConesFolder), moved in
+  the rig's one BulkMoveTo (StadiumHeads `carry`), 6 FaceCamera-off ribbons, length by a raycast along the built core
+  beam's axis (excluding the rig and the cones folder), ConeReach on no hit; Neon core and halo patches (SpecialMesh
+  Sphere ellipses) at the hit; the built core/glow strips stay dark; SpotLight Angle 35. The ribbon facing is one
+  constant `FACE_AXIS` (Y) in StadiumCones: if the user sees edge-on ribbons, change it.
+- Lasers: StadiumLasers.Values.emission; widths x LaserWidth, Brightness LaserBrightness.
+- Haze: StadiumHaze (+ pure StadiumHazePlan) over SeoulShowPlan's floor annulus, written each frame with the session
+  frame's energy (nil with no music: thin). VenuePlans.find is the shared plan-module loader (RaveRig and the session).
+- New ring heads (brief 43): data-driven; 168 heads on main from d837fd3b; seoul_manifest pins 168.
+- Checks: Play in TestPlace2 on 0b853837 (playtest, numbers only) passed every item; ConeReach's no-hit branch is only
+  covered offline.
 
 ## Brief 41 answer 27 (item 20's ClubRig families, Haze and Blasts on; no Play run)
 
