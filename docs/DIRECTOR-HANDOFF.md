@@ -252,6 +252,17 @@ auto-pull at close-up, so the next session starts them again.
 
 ## Open items for the next session (candidates; ask the user)
 
+- **Bug logged 2026-11-04 (the user), brief 44's stadium overhead lamps (b2's area, b6-club):** "the stadium overhead
+  light ... its way too strong and just washes out everything." The user's screenshot
+  (`docs/bug-captures/2026-11-04-stadium-cones-washout.png`, local only) looks across the bowl from a pylon deck
+  during the show: the ring heads' cones form a solid white wall from the rings down to the floor, the far side and
+  the stage are lost in it (one avatar barely shows through), and the floor is white with overlapping patches. Not
+  yet investigated. Candidates, all brief 44: the cone ribbons (Kit `Beams.ConeBeams` 6 per head across the 168
+  heads, each at `ConeT` = `Kit.Detail.BEAM_T`, now running all the way to the floor at 35 degrees, so they stack);
+  the floor patches (`PatchT`, `PatchHaloT`, `PatchHaloScale`); and the haze (StadiumHaze, the venue's Haze values)
+  adding on top. The fix should bring back a readable bowl with distinct cones, keeping answers 2-5 (cones reach the
+  floor, 35 degrees, ring of beams, patches). One look from the user decides it (no capture rounds).
+
 - **Bug logged 2026-11-03 (the user), after the Seoul delivery, not in its scope:** "underground door signs are
   duplicated with one copy sitting in front of the sign that should be there." Below the stadium (brief 42's technical
   levels, `studio/context/seoul_below*.py`, s5's area), each door's sign plate has a second copy standing in front of the
