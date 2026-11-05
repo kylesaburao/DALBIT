@@ -14,7 +14,7 @@
 --     kind);
 --   the rig model (Show.Rig) carries VenueNames.Tag.Rig and VenueNames.Attr.Venue = Show.Venue, a
 --     Kit.ShowCrowd.Venues id;
---   each Show.Runs entry's model (the 18 LED runs) carries VenueNames.Tag.Fixture, VenueNames.Attr.Run = its run id and
+--   each Show.Runs entry's model (the 30 LED runs) carries VenueNames.Tag.Fixture, VenueNames.Attr.Run = its run id and
 --     VenueNames.Attr.Venue = Show.Venue, and no other model carries the fixture tag;
 --   the music zone: one AudioPlayer, named by its zone's Kit.Sound.Placed sounds[1] (the zone Kit.ShowVenues[venue]
 --     .Zone), carrying Kit.Sound.PlacedZoneAttribute = the zone and the tag Kit.Sound.PlacedTag, and wired to one
@@ -84,9 +84,9 @@ local LIGHT_CLASSES = table.freeze({ SpotLight = true, SurfaceLight = true, Poin
 local BEAM_CLASS, EMITTER_CLASS, MODEL_CLASS = "Beam", "ParticleEmitter", "Model"
 local PART_CLASS = "BasePart" -- IsA's class for any part
 local AUDIO_PLAYER, AUDIO_EMITTER, WIRE = "AudioPlayer", "AudioEmitter", "Wire"
--- the production's design counts (docs/detail-notes/seoul/production.md): the LED strip runs (answer 63) and the
--- sound points (8 pylon arrays and 10 central PA hangs)
-local LED_RUNS, SOUND_POINTS = 18, 18
+-- the production's design counts (docs/detail-notes/seoul/production.md): the LED strip runs (answer 63's 18, and
+-- brief 43 answers 13 and 18's 12 on the two new rings) and the sound points (8 pylon arrays and 10 central PA hangs)
+local LED_RUNS, SOUND_POINTS = 30, 18
 -- a source's lines, and a time in seconds as printed
 local LINE, SECONDS = "[^\n]*", "%.2f"
 
