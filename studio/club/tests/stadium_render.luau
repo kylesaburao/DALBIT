@@ -24,15 +24,23 @@
 --     reduce motion and the venue's Show.Flash.MaxRate, the heads lit; the heads' BASELINE levels on the venue's bus
 --     (VenueHeadLevels: every head at the cones' Glow under reduce motion); the VenueShows entry set and cleared; no
 --     music rests the rig dark and clears the bus's heads, with one warning; stop disconnects everything, rests the rig
---     and clears the bus's heads; no show handle is idle, warned.
+--     and clears the bus's heads; no show handle is idle, warned;
+--   the drawn cones (brief 44, StadiumCones over the session with hanmadang's Beams, every cone value set): every bound
+--     head has its carrier with N ribbons (the Beams' ConeBeams) and 2N attachments in the client cones folder outside
+--     the rig, the built core and glow beams off while lit, the SpotLight's Angle the Beams' HeadAngle; the raycast
+--     excludes the rig and that folder; over a stubbed floor a head at rest gets a cone whose far end reaches the hit
+--     (within ConeStep) and a patch at the hit, lifted and sized from the cone; at full tilt with no hit the cone is
+--     ConeReach long and the patch hidden; a leaning head's patch follows it as it pans, on its axis's hit; a dark frame
+--     turns the ribbons off and hides the patches; the lasers draw at the Beams' LaserWidth times today's width, the
+--     Beams' LaserBrightness and LaserEmission; stop destroys every cone, the folder, and moves none of them.
 -- The live path also needs Kit's switch-on (hanmadang's Show.Heads and Rave), a separate commit: the session's venue
 -- here is hanmadang's entry with ECLIPSE's Show and Rave, as answer 143 switches it on.
 -- Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulShow.luau studio/context/SeoulProduction.luau studio/context/SeoulProductionSound.luau studio/club/client/StadiumHeads.luau studio/club/client/StadiumLasers.luau studio/club/client/StadiumRig.luau studio/club/client/VenueRigSession.luau studio/context/seoul_production_fixtures.py
+--     python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulShow.luau studio/context/SeoulProduction.luau studio/context/SeoulProductionSound.luau studio/club/client/StadiumHeads.luau studio/club/client/StadiumLasers.luau studio/club/client/StadiumRig.luau studio/club/client/VenueRigSession.luau studio/context/seoul_production_fixtures.py studio/club/client/StadiumCones.luau
 -- Prints PASS or FAIL per check, then "DONE ALL PASS" or errors on a failure.
-local kitSrc, partsSrc, readSrc, rowsSrc, showSrc, prodSrc, soundSrc, headsSrc, lasersSrc, rigSrc, sessionSrc, pySrc =
+local kitSrc, partsSrc, readSrc, rowsSrc, showSrc, prodSrc, soundSrc, headsSrc, lasersSrc, rigSrc, sessionSrc, pySrc, conesSrc =
 	...
-assert(pySrc ~= nil, "pass the sources the header lists")
+assert(conesSrc ~= nil, "pass the sources the header lists")
 local Mock = require("../../context/tests/seoul_mock")
 local SeoulNames = require("../../context/SeoulNames")
 local SeoulPlan = require("../../context/SeoulPlan")
@@ -40,6 +48,7 @@ local SeoulShowPlan = require("../../services/ReplicatedStorage/DalbitShared/Seo
 local Scope = require("../../services/ReplicatedStorage/DalbitShared/Scope")
 local BuildNames = require("../../build/BuildNames")
 local SoundNames = require("../../sound/client/SoundNames")
+local ConeShape = require("../client/ConeShape")
 local FixturePose = require("../client/FixturePose")
 local SeoulManifest = require("../client/SeoulManifest")
 local StadiumRigNames = require("../client/StadiumRigNames")
@@ -52,6 +61,7 @@ local ClubWarn = require("../client/ClubWarn")
 local RaveBuses = require("../client/RaveBuses")
 local RaveShow = require("../client/RaveShow")
 local VenueHeadLevels = require("../client/VenueHeadLevels")
+local VenueBeams = require("../client/VenueBeams")
 local RoomNames = require("../client/Show/RoomNames")
 local RoomTypes = require("../client/Show/RoomTypes")
 local ShowTypes = require("../client/Show/ShowTypes")
@@ -169,8 +179,10 @@ end
 local added, removing = signal(), signal()
 rigModel.DescendantAdded, rigModel.DescendantRemoving = added, removing
 local moves = 0
+local lastMoved: { any } = {}
 rawset(Mock.workspace, "BulkMoveTo", function(_, parts: { any }, frames: { any })
 	moves += 1
+	lastMoved = table.clone(parts)
 	for i, p in parts do
 		p.CFrame = frames[i]
 	end
@@ -178,6 +190,7 @@ end)
 
 -- ---------------------------------------------------------------- the renderer
 local modules = {
+	ConeShape = ConeShape,
 	FixturePose = FixturePose,
 	StadiumRigNames = StadiumRigNames,
 	VenueShow = VenueShow,
@@ -191,6 +204,7 @@ local modules = {
 	["../DalbitShared/Kit"] = Kit,
 }
 modules.StadiumHeads = Mock.load(headsSrc, "StadiumHeads", modules)
+modules.StadiumCones = Mock.load(conesSrc, "StadiumCones", modules)
 modules.StadiumLasers = Mock.load(lasersSrc, "StadiumLasers", modules)
 local StadiumRig = Mock.load(rigSrc, "StadiumRig", modules)
 modules.StadiumRig = StadiumRig
@@ -235,10 +249,13 @@ for _, d in rigModel:GetDescendants() do
 	end
 end
 local builtTargets: { [any]: any } = {}
+local builtWidth: { [any]: number } = {}
 for _, key in laserKeys do
 	for _, d in models[key]:GetDescendants() do
 		if d.ClassName == "Attachment" then
 			builtTargets[d] = d.Position
+		elseif d.ClassName == "Beam" then
+			builtWidth[d] = d.Width0
 		end
 	end
 end
@@ -574,6 +591,7 @@ modules.ClubRave = ClubRave
 modules.ClubWarn = ClubWarn
 modules.RaveShow = RaveShow
 modules.VenueHeadLevels = VenueHeadLevels
+modules.VenueBeams = VenueBeams
 local bus = RaveBuses.new()
 local GLOW: number = assert(ClubRave.params(Kit.ClubLife.Client)).cones.Glow
 -- whether every manifest head's bus level is level (nil: none on the bus)
@@ -588,6 +606,30 @@ end
 local VenueRigSession = Mock.load(sessionSrc, "VenueRigSession", modules)
 local venue: any = table.clone(Kit.ShowVenues.hanmadang)
 venue.Show, venue.Rave = Kit.ClubLife.Show, Kit.ClubLife.Rave
+local B = venue.Beams
+check(VenueBeams.hasCones(VenueBeams.of(venue, ClubWarn.new("stadium_render", record))), "hanmadang's Beams draw cones")
+
+-- the floor the stubbed raycast hits: level, some way under the lowest lens; the casts' params recorded
+local Vector3Mock = Mock.load("return Vector3", "Vector3", {})
+local UP = Vector3Mock.new(0, 1, 0)
+local lowest = math.huge
+for _, f in manifest.fixtures do
+	local _, _, _, lens = headParts(f.bindingKey)
+	lowest = math.min(lowest, lens.CFrame.Position.Y)
+end
+local FLOOR_Y = lowest - 40
+local casts: { any } = {}
+rawset(Mock.workspace, "Raycast", function(_, origin: any, dir: any, params: any): any
+	table.insert(casts, params)
+	if dir.Y >= 0 then
+		return nil
+	end
+	local t = (FLOOR_Y - origin.Y) / dir.Y
+	if t < 0 or t > 1 then
+		return nil
+	end
+	return { Position = origin + dir * t, Normal = UP, Distance = dir.Magnitude * t }
+end)
 
 Mock.clearWarnings()
 local idle = VenueRigSession.start({
@@ -645,8 +687,192 @@ tagAdded:Fire(music)
 render:Fire(1)
 check(#inputs == steps + 1 and spotOf(lens1).Enabled == true, "the music back, the rig runs again")
 
+-- ---------------------------------------------------------------- the drawn cones (the session's)
+local conesFolder = Mock.workspace:FindFirstChild(StadiumRigNames.ConesFolder)
+local P = StadiumRigNames.Patch
+-- a head's carrier (by its model's name), its lens's core beam start in the world and its beam's world direction
+local function carrierOf(key: string): any
+	return if conesFolder ~= nil then conesFolder:FindFirstChild(key) else nil
+end
+-- a head's built core beam: the narrower of its lens's two
+local function coreOf(key: string): any
+	local _, _, _, lens = headParts(key)
+	local beams = beamsOf(lens)
+	return if beams[1].Width0 <= beams[2].Width0 then beams[1] else beams[2]
+end
+local function axisOf(key: string): (any, any)
+	local _, _, _, lens = headParts(key)
+	local core = coreOf(key)
+	local from = lens.CFrame * core.Attachment0.Position
+	return from, (lens.CFrame * core.Attachment1.Position - from).Unit
+end
+-- the far ring's middle in the world: the mean of the carrier's far attachments (each ribbon's Attachment1)
+local function farMiddle(carrier: any): any
+	local sum, n = Vector3Mock.new(0, 0, 0), 0
+	for _, c in carrier:GetChildren() do
+		if c.ClassName == "Beam" then
+			sum += carrier.CFrame * c.Attachment1.Position
+			n += 1
+		end
+	end
+	return sum / n
+end
+local function allHeads(fn: (f: ShowTypes.Fixture, carrier: any) -> boolean): boolean
+	local ok = true
+	for _, f in manifest.fixtures do
+		local carrier = carrierOf(f.bindingKey)
+		ok = ok and carrier ~= nil and fn(f, carrier)
+	end
+	return ok
+end
+
+frame = aimAll(0, 0, 1)
+render:Fire(1)
+check(conesFolder ~= nil and conesFolder.Parent == Mock.workspace, "the cones' folder is under workspace")
+local shaped = allHeads(function(_, carrier: any): boolean
+	local beams, atts = 0, 0
+	for _, c in carrier:GetChildren() do
+		beams += if c.ClassName == "Beam" then 1 else 0
+		atts += if c.ClassName == "Attachment" then 1 else 0
+	end
+	return beams == B.ConeBeams
+		and atts == 2 * B.ConeBeams
+		and not carrier:IsDescendantOf(rigModel)
+		and carrier:FindFirstChild(P.Core) ~= nil
+		and carrier:FindFirstChild(P.Halo) ~= nil
+end)
+check(shaped, `every bound head has its carrier with {B.ConeBeams} ribbons and its patch, outside the rig`)
+local litCones, builtOff, angled = true, true, true
+for _, f in manifest.fixtures do
+	local _, _, _, lens = headParts(f.bindingKey)
+	local spot, beams = spotOf(lens), beamsOf(lens)
+	builtOff = builtOff and spot.Enabled == true and beams[1].Enabled == false and beams[2].Enabled == false
+	angled = angled and spot.Angle == B.HeadAngle
+	local carrier = carrierOf(f.bindingKey)
+	for _, c in if carrier ~= nil then carrier:GetChildren() else {} do
+		if c.ClassName == "Beam" then
+			litCones = litCones
+				and c.Enabled == true
+				and c.FaceCamera == false
+				and math.abs(c.Transparency.Keypoints - B.ConeT) < EPS
+		end
+	end
+end
+check(litCones, "every ribbon is lit at the Beams' ConeT, FaceCamera off")
+check(builtOff, "the built core and glow beams stay off while the head is lit")
+check(angled, "every SpotLight's Angle is the Beams' HeadAngle")
+local excludes = casts[1] ~= nil and casts[1].FilterDescendantsInstances or {}
+check(
+	#casts > 0 and table.find(excludes, rigModel) ~= nil and table.find(excludes, conesFolder) ~= nil,
+	"the cones' raycast excludes the rig and the cones' folder"
+)
+
+-- full tilt: the axis above level hits nothing
+local tiltMax = (manifest.fixtures[1].limits :: ShowTypes.Limits).tiltMax
+frame = aimAll(nil, tiltMax, 1)
+render:Fire(1)
+render:Fire(1)
+local reachOk = allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
+	local from = axisOf(f.bindingKey)
+	return math.abs((farMiddle(carrier) - from).Magnitude - B.ConeReach) <= B.ConeStep
+		and carrier:FindFirstChild(P.Core).Transparency == 1
+		and carrier:FindFirstChild(P.Halo).Transparency == 1
+end)
+check(reachOk, "at full tilt with no hit the cone is ConeReach long and the patch hidden")
+
+-- at rest (straight down) over the floor
+frame = aimAll(REST.pan, REST.tilt, 1)
+render:Fire(1)
+render:Fire(1)
+local lifted = B.PatchLift + B.PatchThick * 3 / 2
+local floorOk, patchOk, sizeOk = true, true, true
+allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
+	local from, dir = axisOf(f.bindingKey)
+	local t = (FLOOR_Y - from.Y) / dir.Y
+	local hit = from + dir * t
+	floorOk = floorOk and (farMiddle(carrier) - hit).Magnitude <= B.ConeStep
+	local core, halo = carrier:FindFirstChild(P.Core), carrier:FindFirstChild(P.Halo)
+	patchOk = patchOk
+		and (core.CFrame.Position - (hit + UP * lifted)).Magnitude < 1e-4
+		and math.abs(core.Transparency - ConeShape.transparency(B.PatchT, 1)) < EPS
+		and math.abs(halo.Transparency - ConeShape.transparency(B.PatchHaloT, 1)) < EPS
+	local r1 = ConeShape.farRadius(coreOf(f.bindingKey).Width0 / 2, B.HeadAngle, t)
+	sizeOk = sizeOk
+		and math.abs(core.Size.X - 2 * r1) <= B.ConeStep
+		and math.abs(core.Size.Z - 2 * r1) <= B.ConeStep
+		and math.abs(halo.Size.Z - 2 * r1 * B.PatchHaloScale) <= B.ConeStep * B.PatchHaloScale
+		and core.Size.Y == B.PatchThick
+	return true
+end)
+check(floorOk, "a head at rest gets a cone whose far end reaches the floor's hit (within ConeStep)")
+check(patchOk, "its patch lies at the hit, lifted, at the Beams' PatchT and PatchHaloT")
+check(sizeOk, "the patch's core is the cone's far radius across (unstretched straight down), the halo PatchHaloScale")
+
+-- leaning, then panned: the patch follows the axis's hit
+local LEAN = 0.4
+local function patchesOnAxis(): (boolean, { [string]: any })
+	local at: { [string]: any } = {}
+	local ok = allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
+		local from, dir = axisOf(f.bindingKey)
+		local hit = from + dir * ((FLOOR_Y - from.Y) / dir.Y)
+		local core = carrier:FindFirstChild(P.Core)
+		at[f.bindingKey] = core.CFrame.Position
+		return (core.CFrame.Position - (hit + UP * lifted)).Magnitude < 1e-4 and core.Size.X > core.Size.Z
+	end)
+	return ok, at
+end
+frame = aimAll(0, REST.tilt + LEAN, 1)
+render:Fire(1)
+render:Fire(1)
+local leanOk, leanAt = patchesOnAxis()
+frame = aimAll(0.5, REST.tilt + LEAN, 1)
+render:Fire(1)
+render:Fire(1)
+local panOk, panAt = patchesOnAxis()
+local followed = true
+for key, p in leanAt do
+	followed = followed and (panAt[key] - p).Magnitude > 1
+end
+check(leanOk and panOk, "a leaning head's patch lies on its axis's hit, stretched along its lean")
+check(followed, "the patch follows the head as it pans")
+
+-- a dark frame
+frame = { heads = {}, headCount = 0, room = nil, row = nil } :: any
+render:Fire(1)
+local darkOk = allHeads(function(_, carrier: any): boolean
+	for _, c in carrier:GetChildren() do
+		if c.ClassName == "Beam" and c.Enabled then
+			return false
+		end
+	end
+	return carrier:FindFirstChild(P.Core).Transparency == 1 and carrier:FindFirstChild(P.Halo).Transparency == 1
+end)
+check(darkOk, "a dark frame turns every ribbon off and hides every patch")
+
+-- the lasers through the session: the Beams' width scale, brightness and emission
+frame = laserFrame(function(k: number): RoomTypes.LaserRay
+	return { x = restX(k), y = 0.5, intensity = 1, role = BASE, valid = true }
+end, 1, 1)
+render:Fire(1)
+local wide, brightest = true, true
+local room = Kit.ClubLife.Show.RoomClub
+for _, key in laserKeys do
+	for _, b in laserBeams(key) do
+		wide = wide and math.abs(b.Width0 - builtWidth[b] * room.LaserWidth * B.LaserWidth) < EPS
+		brightest = brightest and b.Brightness == B.LaserBrightness and b.LightEmission == B.LaserEmission
+	end
+end
+check(wide, `the lasers draw at {B.LaserWidth} times today's width`)
+check(brightest, `the lasers' Brightness is {B.LaserBrightness} and LightEmission {B.LaserEmission}`)
+
+local carriers = if conesFolder ~= nil then conesFolder:GetChildren() else {}
 s.scope:clean()
 s.release()
+local gone = conesFolder ~= nil and conesFolder.Parent == nil and #carriers == #manifest.fixtures
+for _, c in carriers do
+	gone = gone and c.Parent == nil and table.find(lastMoved, c) == nil
+end
+check(gone, "stop destroys every cone and the folder, and moves none of them")
 check(live(render) == 0 and live(tagAdded) == 0 and live(tagRemoved) == 0, "stop disconnects the frame and the tags")
 check(live(added) == 0 and live(removing) == 0, "stop disconnects the rig's signals")
 check(VenueShows.of(venue.Id) == nil and stopped == 1, "stop clears the VenueShows entry and stops the warm-up")

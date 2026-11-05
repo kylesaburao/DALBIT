@@ -24,13 +24,18 @@
 --     Kit.ClubLife.Client, Kit's publishing of Kit.ClubLife.Rave), the venue's hard list (Kit.Sound.Party of its
 --     Lists.Hard), Kit.ClubLife.Tempo, the heads' cue list of the venue's Show.Cues (RaveShow.trackCues) and its
 --     Show.Flash.MaxRate; a venue whose Rave isn't Kit.ClubLife.Rave (published values of its own don't exist) or
---     whose values don't parse warns once and its heads' BASELINE stays dark. Values: the heads' light Kit.Light.ClubHead's Brightness and Color (the
---     venue's own colour), its beams' Kit.Detail.BEAM_T and BEAM_GLOW_T; the lasers' the venue's Show.RoomClub
---     (LaserT, LaserBrightness, LaserWidth) in Kit.LightColorLed; every level in Kit.Detail.BEAM_FADE_STEPS steps.
+--     whose values don't parse warns once and its heads' BASELINE stays dark. The venue's Beams are read once at start
+--     (VenueBeams.of, a bad value warned once). Values: the heads' light Kit.Light.ClubHead's Brightness and Color (the
+--     venue's own colour), its beams' Kit.Detail.BEAM_T and BEAM_GLOW_T, its SpotLight Angle the Beams' headAngle
+--     (nil: the built one); with every cone value set (VenueBeams.hasCones) the drawn cones and floor patches
+--     (StadiumCones, from the Beams' cone and patch values) stand in for the built beams; the lasers' the venue's
+--     Show.RoomClub (LaserT, LaserBrightness, LaserWidth) in Kit.LightColorLed, the width times the Beams' laserWidth,
+--     the brightness the Beams' laserBrightness and LightEmission its laserEmission where set (nil: the room's, the
+--     built emission); every level in Kit.Detail.BEAM_FADE_STEPS steps.
 --     With no show session (deps.show nil: the venue's heads off or its manifest missing) it warns and runs nothing
 --     (RaveRigSession.idle)
---   RaveRigSession.stop(session) stops it: its connections off (its Scope cleaned), the rig back as built
---     (StadiumRig.rest) and the bus's head levels cleared
+--   RaveRigSession.stop(session) stops it: its connections off and the cones destroyed (its Scope cleaned:
+--     StadiumRig.close), the rig back as built (StadiumRig.rest) and the bus's head levels cleared
 -- State: each session's own; the module holds none. Nothing it sets replicates. ModuleScript at
 -- ReplicatedStorage.DalbitClub.VenueRigSession. Mirror of studio/club/client/VenueRigSession.luau.
 -- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau (its header has the sources).
@@ -44,7 +49,9 @@ local RaveShow = require("./RaveShow")
 local RaveRigVenue = require("./RaveRigVenue")
 local StadiumHeads = require("./StadiumHeads")
 local StadiumLasers = require("./StadiumLasers")
+local StadiumCones = require("./StadiumCones")
 local StadiumRig = require("./StadiumRig")
+local VenueBeams = require("./VenueBeams")
 local VenueHeadLevels = require("./VenueHeadLevels")
 local VenueShows = require("./VenueShows")
 local VenueStep = require("./VenueStep")
@@ -68,23 +75,74 @@ export type Deps = {
 
 local VenueRigSession = {}
 
--- the heads' and the lasers' values (the header's)
-local function values(venue: Venue): (StadiumHeads.Values, StadiumLasers.Values)
+-- the venue's cone values, or nil when any is unset (VenueBeams.hasCones: the venue draws no cones)
+local function conesOf(b: VenueBeams.Beams): StadiumCones.Values?
+	if not VenueBeams.hasCones(b) then
+		return nil
+	end
+	local angle, count, reach, refresh, step, coneT =
+		b.headAngle, b.coneBeams, b.coneReach, b.coneRefresh, b.coneStep, b.coneT
+	local patchT, haloT, haloScale, lift, thick, stretchMax =
+		b.patchT, b.patchHaloT, b.patchHaloScale, b.patchLift, b.patchThick, b.patchStretchMax
+	if
+		angle == nil
+		or count == nil
+		or reach == nil
+		or refresh == nil
+		or step == nil
+		or coneT == nil
+		or patchT == nil
+		or haloT == nil
+		or haloScale == nil
+		or lift == nil
+		or thick == nil
+		or stretchMax == nil
+	then
+		return nil
+	end
+	return {
+		angle = angle,
+		count = count,
+		reach = reach,
+		refresh = refresh,
+		step = step,
+		coneT = coneT,
+		patchT = patchT,
+		haloT = haloT,
+		haloScale = haloScale,
+		lift = lift,
+		thick = thick,
+		stretchMax = stretchMax,
+	}
+end
+
+-- the heads', the lasers' and the cones' values (the header's)
+local function values(
+	venue: Venue,
+	beams: VenueBeams.Beams
+): (StadiumHeads.Values, StadiumLasers.Values, StadiumCones.Values?)
 	local head, D, room = Kit.Light.ClubHead, Kit.Detail, venue.Show.RoomClub
 	local c: Color3 = head.Color
-	return {
+	local cones = conesOf(beams)
+	local width, brightness = beams.laserWidth, beams.laserBrightness
+	local headValues: StadiumHeads.Values = {
 		brightness = head.Brightness,
 		coreT = D.BEAM_T,
 		glowT = D.BEAM_GLOW_T,
 		venue = { x = c.R, y = c.G, z = c.B },
 		steps = D.BEAM_FADE_STEPS,
-	}, {
+		angle = beams.headAngle,
+		cones = cones ~= nil,
+	}
+	local laserValues: StadiumLasers.Values = {
 		laserT = room.LaserT,
-		brightness = room.LaserBrightness,
-		width = room.LaserWidth,
+		brightness = if brightness ~= nil then brightness else room.LaserBrightness,
+		width = if width ~= nil then room.LaserWidth * width else room.LaserWidth,
 		colour = Kit.LightColorLed,
 		steps = D.BEAM_FADE_STEPS,
+		emission = beams.laserEmission,
 	}
+	return headValues, laserValues, cones
 end
 
 -- the heads' BASELINE levels on ECLIPSE's published rave values (the header's), or nil, warned, when the venue's Rave
@@ -208,8 +266,15 @@ function VenueRigSession.start(deps: Deps): Session
 		return RaveRigSession.idle()
 	end
 	local scope = Scope.new()
-	local heads, lasers = values(deps.venue)
-	local rig = StadiumRig.new(deps.rig, { manifest = show.manifest, heads = heads, lasers = lasers, warn = deps.warn })
+	local beams = VenueBeams.of(deps.venue, ClubWarn.new(MODULE, deps.warn))
+	local heads, lasers, cones = values(deps.venue, beams)
+	local rig = StadiumRig.new(
+		deps.rig,
+		{ manifest = show.manifest, heads = heads, lasers = lasers, cones = cones, warn = deps.warn }
+	)
+	scope:add(function()
+		StadiumRig.close(rig)
+	end)
 	StadiumRig.watch(rig, scope)
 	local session = show.session
 	VenueShows.set(deps.venueId, session)
