@@ -34,8 +34,8 @@
 --     built emission); every level in Kit.Detail.BEAM_FADE_STEPS steps.
 --     The bowl's haze (StadiumHaze) starts with the rig: its values the venue entry's Haze (StadiumHaze.Values) and
 --     its plan the module the entry's Plan names in ReplicatedStorage's shared folder (PlaceNames.Shared, found by
---     name with no yield and required under pcall, as the runner finds it). Each frame it eases toward the session
---     frame's energy (StadiumHaze.write after VenueStep.frame), and with no music toward thin (energy nil). An entry
+--     VenuePlans.find, as the runner finds it). Each frame it eases toward the session frame's energy
+--     (StadiumHaze.write after VenueStep.frame), and with no music toward thin (energy nil). An entry
 --     with no Haze, a Haze that isn't a table, no Plan, or a Plan module that isn't there or fails to load warns once
 --     with the reason and runs no haze; the rig runs as without it.
 --     With no show session (deps.show nil: the venue's heads off or its manifest missing) it warns and runs nothing
@@ -47,7 +47,6 @@
 -- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau (its header has the sources).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local ClubRave = require("./ClubRave")
@@ -63,9 +62,9 @@ local VenueBeams = require("./VenueBeams")
 local VenueHeadLevels = require("./VenueHeadLevels")
 local VenueShows = require("./VenueShows")
 local VenueStep = require("./VenueStep")
+local VenuePlans = require("./VenuePlans")
 local ClubWarn = require("./ClubWarn")
 local Kit = require("../DalbitShared/Kit")
-local PlaceNames = require("../DalbitShared/PlaceNames")
 local Scope = require("../DalbitShared/Scope")
 
 local MODULE = "VenueRigSession"
@@ -192,21 +191,6 @@ local function levelsOf(deps: Deps, show: RaveRigVenue.Handle): VenueHeadLevels.
 	})
 end
 
--- the venue's plan data module by name: the shared folder's ModuleScript of that name, required under pcall (a
--- failed require fails again, so there is no retry), or nil and why
-local function findPlan(name: string): (StadiumHaze.PlanInput?, string?)
-	local folder = ReplicatedStorage:FindFirstChild(PlaceNames.Shared)
-	local found = if folder ~= nil then folder:FindFirstChild(name) else nil
-	if found == nil or not found:IsA("ModuleScript") then
-		return nil, "no ModuleScript " .. name .. " in ReplicatedStorage's shared folder"
-	end
-	local ok, loaded = pcall(require, found :: ModuleScript)
-	if not ok then
-		return nil, "its plan module " .. name .. " failed to load (" .. tostring(loaded) .. ")"
-	end
-	return loaded :: StadiumHaze.PlanInput, nil
-end
-
 -- the venue's haze values and plan, or nil and why (the header's)
 local function hazeInputs(entry: HazeEntry): (StadiumHaze.Values?, StadiumHaze.PlanInput?, string?)
 	local haze, name = entry.Haze, entry.Plan
@@ -219,11 +203,11 @@ local function hazeInputs(entry: HazeEntry): (StadiumHaze.Values?, StadiumHaze.P
 	if name == nil then
 		return nil, nil, "the venue names no Plan"
 	end
-	local plan, missing = findPlan(name)
+	local plan, missing = VenuePlans.find(name)
 	if plan == nil then
 		return nil, nil, missing
 	end
-	return haze :: StadiumHaze.Values, plan, nil
+	return haze :: StadiumHaze.Values, plan :: StadiumHaze.PlanInput, nil
 end
 
 -- the bowl's haze, started, or nil, warned, when the venue's inputs are missing

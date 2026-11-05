@@ -94,9 +94,9 @@
 -- venue show session (RaveRigVenue.start over the venue's entry: its manifest, hard list and the heads' BASELINE on
 -- its bus), through RaveRigSession's deps.show (its header: the heads, the room's families and the blasts read it).
 -- The session's builders read the venue's plan (VenueRigs.plan): the module its entry's Plan names in
--- ReplicatedStorage's shared folder (PlaceNames.Shared, found by name with no yield and required under pcall), else
--- the house Plan. A venue whose Plan module isn't there or fails to load warns once, naming the venue and the module,
--- and its rigs run nothing (RaveRigSession.idle).
+-- ReplicatedStorage's shared folder (PlaceNames.Shared, VenuePlans.find: by name with no yield, required under
+-- pcall), else the house Plan. A venue whose Plan module isn't there or fails to load warns once, naming the venue and
+-- the module, and its rigs run nothing (RaveRigSession.idle).
 -- A rig with no ClubRig script (RaveRigNames.Rig.Script; the Seoul stadium's) runs VenueRigSession in place of
 -- RaveRigSession: its venue show session alone drives it, with no ClubRig handshake, writing only its heads' BASELINE
 -- levels on its venue's bus (VenueRigSession's header). A rig is told by its ClubRig script at its start: the
@@ -118,11 +118,11 @@ local RaveRigVenue = require("./RaveRigVenue")
 local VenueRigSession = require("./VenueRigSession")
 local VenueNames = require("./VenueNames")
 local VenueRigs = require("./VenueRigs")
+local VenuePlans = require("./VenuePlans")
 local VenueBeams = require("./VenueBeams")
 local ClubRave = require("./ClubRave")
 local ClubWarn = require("./ClubWarn")
 local Kit = require("../DalbitShared/Kit")
-local PlaceNames = require("../DalbitShared/PlaceNames")
 local Plan = require("../DalbitShared/Plan")
 local Scope = require("../DalbitShared/Scope")
 -- the sound system's names, once its folder has replicated
@@ -151,17 +151,12 @@ local function warnOnce(key: string, message: string)
 	end
 end
 
--- a venue's plan data module by its entry's Plan name: the shared folder's ModuleScript of that name, required under
--- pcall (cast to the house Plan's type, RaveRigVenue.VenuePlan), or nil and why
+-- a venue's plan data module by its entry's Plan name (VenuePlans.find), cast to the house Plan's type
+-- (RaveRigVenue.VenuePlan), or nil and why
 local function findPlan(name: string): (VenuePlan?, string?)
-	local folder = ReplicatedStorage:FindFirstChild(PlaceNames.Shared)
-	local found = if folder ~= nil then folder:FindFirstChild(name) else nil
-	if found == nil or not found:IsA("ModuleScript") then
-		return nil, "no ModuleScript of that name in ReplicatedStorage's shared folder"
-	end
-	local ok, loaded = pcall(require, found :: ModuleScript)
-	if not ok then
-		return nil, tostring(loaded)
+	local loaded, missing = VenuePlans.find(name)
+	if loaded == nil then
+		return nil, missing
 	end
 	return loaded :: VenuePlan, nil
 end
