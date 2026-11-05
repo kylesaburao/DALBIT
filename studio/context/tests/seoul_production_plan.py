@@ -21,6 +21,7 @@ sys.path.insert(0, str(HERE.parent))
 import seoul_production as sp  # noqa: E402
 import seoul_production_fixtures as fixtures  # noqa: E402
 import seoul_production_rig as rig  # noqa: E402
+import seoul_production_rings as rings  # noqa: E402
 import seoul_production_strips as strips  # noqa: E402
 import seoul_rows as sr  # noqa: E402
 from seoul_towers_values import TOWERS  # noqa: E402
@@ -35,6 +36,7 @@ ROW_TOL = 2 * 10 ** -sp.PRECISION
 
 
 ARCHIVE_BEAMS = 3   # the archive's portal collecting beams (rigging.ndjson)
+RING_COUNT = len(sp.RING_ROLES) + rings.NEW_RINGS   # the archive's rings and the house rings
 FAILS = []
 
 
@@ -77,7 +79,8 @@ def test_tables(ctx, prod):
         expect(len(c["Cabinets"]) == 3, "compound %d: 3 cabinets" % c["Index"])
     rig = prod["Rig"]
     for key, n in (("Footings", 6), ("Columns", 6), ("Beams", ARCHIVE_BEAMS - len(RT["DROPPED_BEAMS"])),
-                   ("Trusses", 3), ("Hangers", 3 * 3), ("Rings", 3), ("CrossMembers", 36), ("Pa", 10)):
+                   ("Trusses", 3), ("Hangers", 3 * RING_COUNT), ("Rings", RING_COUNT), ("CrossMembers", 36),
+                   ("Pa", 10)):
         expect(len(rig[key]) == n, "Rig.%s: %d (expected %d)" % (key, len(rig[key]), n))
     expect(len(prod["Sensors"]) == 12, "12 sensors")
     expect(len(prod["Monitors"]) == 24, "24 monitors")
@@ -96,6 +99,26 @@ def test_tables(ctx, prod):
     washes = [f for f in prod["Fixtures"] if f["Family"] == "Wash"]
     expect(washes[0]["Id"] == sp.WASH_ID % 1, "wash ids start at 001")
     test_strips(prod)
+    test_house_heads(prod)
+
+
+def test_house_heads(prod):
+    """The house rings' heads: the production ring's count on each, ids and BindingKeys continuing the 72 heads'
+    numbering ring by ring, each hung under its house ring's underside, the archive heads keeping Head001..072."""
+    house = [r for r in prod["Rig"]["Rings"] if r["Role"] == rings.NEW_RING_ROLE]
+    heads = [f for f in prod["Fixtures"] if f["Family"] == sp.FAMILY["Head"]]
+    per = sum(1 for f in heads if f["Mount"] == prod["Rig"]["Rings"][0]["Id"])
+    mine = [f for f in heads if f["Mount"] in {r["Id"] for r in house}]
+    numbers = list(range(rings.NEW_HEAD_FIRST, rings.NEW_HEAD_FIRST + per * len(house)))
+    expect([f["Id"] for f in mine] == [rings.NEW_HEAD_ID % n for n in numbers], "house heads' ids in order")
+    expect([f["BindingKey"] for f in mine] == [rings.NEW_HEAD_KEY % n for n in numbers], "house heads' BindingKeys")
+    expect([f["Mount"] for f in mine] == [r["Id"] for r in house for _ in range(per)], "%d heads per house ring" % per)
+    under = {r["Id"]: r["ZMin"] for r in house}
+    expect(all(f["Position"]["z"] < under[f["Mount"]] and f["Tilt"] == -90 for f in mine),
+           "house heads hang under their rings, resting straight down")
+    rest = [f["BindingKey"] for f in heads if f not in mine]
+    expect(rest == [sp.BINDING_KEY % (sp.FAMILY["Head"], n) for n in range(1, len(rest) + 1)],
+           "the archive heads keep their BindingKeys")
 
 
 def test_strips(prod):
@@ -107,7 +130,7 @@ def test_strips(prod):
     expect([f["Sector"] for f in rows] == list(range(1, sp.SECTOR_COUNT + 1)) * len(prod["Rig"]["Rings"]),
            "LED strip runs by ring, then sector 1..6")
     expect([f["Mount"] for f in rows[::sp.SECTOR_COUNT]] == [r["Id"] for r in prod["Rig"]["Rings"]],
-           "LED strip runs on the production, secondary and tertiary rings in turn")
+           "LED strip runs on each ring in turn, in Rig.Rings' order")
     shape = set(prod["Fixtures"][0])
     expect(all(set(f) == shape for f in rows), "LED strip rows share the Fixtures rows' keys")
     expect([set(r) for r in prod["Show"]["Runs"]] == [{"Model", "Run"}] * count
@@ -120,8 +143,8 @@ def test_strips(prod):
            "each domain's group its sector zone")
     expect(all(d["topology"] == sp.DOMAIN_PATH and d["origin"] == sp.DOMAIN_ORIGIN
                and d["direction"] == sp.DOMAIN_DIRECTION for d in domains), "domains are paths from 0, direction +1")
-    expect(domains[0]["radius"] == 1 and all(0 < d["radius"] <= 1 for d in domains),
-           "domain radii over the production ring's")
+    expect(max(d["radius"] for d in domains) == 1 and all(0 < d["radius"] <= 1 for d in domains),
+           "domain radii over the widest ring's")
     expect(sp.FINISH.get(rig.FINISH_LIT) == sr.FINISH_KIT + "SeoulTowers.TowerWhite",
            "the Tower white finish under the rig's lit key")
     expect(sp.FINISH.get(strips.FINISH_LED) == sr.FINISH_PALETTE + "LedWhite",

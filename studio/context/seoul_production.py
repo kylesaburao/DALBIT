@@ -609,39 +609,70 @@ def _pylon_fixtures(ctx):
     return out
 
 
-def _hang(ctx, fixtures, row, ring, family_key):
-    """A hung ring unit's row with its Position lowered so its model, at its archive size, meets the ring band's
-    underside: the fixtures module's hang_reach under the ring's z_min, floored to PRECISION so it never rises past."""
+def _hang(fixtures, row, ring, family_key):
+    """A hung ring unit's row with its Position lowered so its model, at its archive size, meets its Rig.Rings ring's
+    underside (ZMin): the fixtures module's hang_reach under it, floored to PRECISION so it never rises past."""
     reach = fixtures.hang_reach(family_key, _tuple(row["Size"]), row["Tilt"])
     scale = 10 ** PRECISION
-    row["Position"]["z"] = math.floor((ctx.z(ring["geometry"]["z_min"]) - reach) * scale) / scale
+    row["Position"]["z"] = math.floor((ring["ZMin"] - reach) * scale) / scale
     return row
 
 
-def _ring_fixtures(ctx):
-    rings = [_one(ctx, r) for r in RING_ROLES]
+def _ring_of(ctx, rings, p):
+    """The Rig.Rings row an archive point (metres) hangs under: the ring whose band holds its plan radius, else the
+    one whose mid radius is nearest."""
+    r = ctx.studs(_radius(ctx, p))
+    inside = [ring for ring in rings if ring["InnerR"] <= r <= ring["OuterR"]]
+    return min(inside or rings, key=lambda ring: abs((ring["InnerR"] + ring["OuterR"]) / 2 - r))
+
+
+def _house_heads(ctx, fixtures, rig):
+    """The house rings' heads (seoul_production_rings): the production ring's head count on each, at its heads'
+    angles and radial offset from its mid, numbered NEW_HEAD_ID ring by ring in angle order, BindingKey NEW_HEAD_KEY."""
+    rings_mod = _part("seoul_production_rings")
+    archive = sorted(ctx.role(Role.RING_HEAD), key=lambda o: o["id"])
+    g = _one(ctx, Role.PRODUCTION_RING)["geometry"]
+    offset = (g["inner_radius_m"] + g["outer_radius_m"]) / 2 - _radius(ctx, archive[0]["geometry"]["center"])
+    size = _size(ctx, archive[0]["geometry"]["size"])
+    cx, cy = _centre_xy(ctx)
+    angles = rings_mod["head_angles"](_azimuth(ctx, archive[0]["geometry"]["center"]), len(archive))
+    house = [r for r in rig["Rings"] if r["Role"] == rings_mod["NEW_RING_ROLE"]]
+    out = []
+    for k, ring in enumerate(house, 1):
+        radius = _metres(ctx, (ring["InnerR"] + ring["OuterR"]) / 2) - offset
+        for n, a in zip(rings_mod["head_numbers"](k, len(archive)), angles):
+            ux, uy = _unit(a)
+            p = (cx + radius * ux, cy + radius * uy, archive[0]["geometry"]["center"][2])
+            row = _fixture(ctx, None, FAMILY["Head"], GROUP["Ring"], p, _head_yaw(ctx, p), -90, ring["Id"], size=size)
+            row.update(Id=rings_mod["NEW_HEAD_ID"] % n, BindingKey=rings_mod["NEW_HEAD_KEY"] % n)
+            out.append(_hang(fixtures, row, ring, "Head"))
+    return out
+
+
+def _ring_fixtures(ctx, rig):
+    """The rings' units: the archive's heads, LED bars and lasers under their rings' tripled undersides (each LED bar
+    lowered by the depth its ring gained), the house rings' heads, and the central PA's speaker modules."""
+    rings = rig["Rings"]
     fixtures = _part("seoul_production_rows")["fixtures"]  # the fixture models' heights (hang_reach)
-
-    def ring_of(p):
-        r = _radius(ctx, p)
-        return min(rings, key=lambda o: abs((o["geometry"]["inner_radius_m"] + o["geometry"]["outer_radius_m"]) / 2
-                                            - r))
-
     out = []
     for o in ctx.role(Role.RING_HEAD):
         p = tuple(o["geometry"]["center"])
-        ring = ring_of(p)
-        row = _fixture(ctx, o, FAMILY["Head"], GROUP["Ring"], p, _head_yaw(ctx, p), -90, ring["id"])
-        out.append(_hang(ctx, fixtures, row, ring, "Head"))
+        ring = _ring_of(ctx, rings, p)
+        row = _fixture(ctx, o, FAMILY["Head"], GROUP["Ring"], p, _head_yaw(ctx, p), -90, ring["Id"])
+        out.append(_hang(fixtures, row, ring, "Head"))
     for o in ctx.role(Role.LED_BAR):
         p = tuple(o["geometry"]["center"])
-        out.append(_fixture(ctx, o, FAMILY["LedBar"], GROUP["Ring"], p, o["geometry"]["rotation_z_deg"], -90,
-                            ring_of(p)["id"]))
+        ring = _ring_of(ctx, rings, p)
+        row = _fixture(ctx, o, FAMILY["LedBar"], GROUP["Ring"], p, o["geometry"]["rotation_z_deg"], -90, ring["Id"])
+        gained = ctx.z(ctx.objects[ring["Id"]]["geometry"]["z_min"]) - ring["ZMin"]
+        row["Position"]["z"] = _r(row["Position"]["z"] - gained)
+        out.append(row)
     for o in ctx.role(Role.RING_LASER):
         rot = o["geometry"]["rotation_z_deg"]
-        ring = ring_of(_mid(o))
-        row = _fixture(ctx, o, FAMILY["Laser"], GROUP["Ring"], _face(o, rot), rot, 0, ring["id"])
-        out.append(_hang(ctx, fixtures, row, ring, "Laser"))
+        ring = _ring_of(ctx, rings, _mid(o))
+        row = _fixture(ctx, o, FAMILY["Laser"], GROUP["Ring"], _face(o, rot), rot, 0, ring["Id"])
+        out.append(_hang(fixtures, row, ring, "Laser"))
+    out += _house_heads(ctx, fixtures, rig)
     for hang in _pa_hangs(ctx):
         for row in hang["Modules"]:
             o = next(m for m in ctx.role(Role.PA_MODULE) if m["id"] == row["Id"])
@@ -708,16 +739,19 @@ def _reveals(ctx):
     return out
 
 
-def _fixtures(ctx, led_rows):
+def _fixtures(ctx, rig, led_rows):
     """Every fixture row in table order (led_rows the LED strip runs' rows), each with its BindingKey: the reveals' s2
-    model names, the rest BINDING_KEY by family and their count in that family so far (the fixture model's name and the
+    model names and the house heads' own keys (seoul_production_rings.NEW_HEAD_KEY), which sort after the rest of their
+    family; the rest BINDING_KEY by family and their count in that family so far (the fixture model's name and the
     client's key)."""
-    rows = _pylon_fixtures(ctx) + _ring_fixtures(ctx) + _drum_washes(ctx) + _reveals(ctx) + led_rows
-    rows.sort(key=lambda f: (FAMILY_ORDER.index(f["Family"]), f["Id"]))
+    rows = _pylon_fixtures(ctx) + _ring_fixtures(ctx, rig) + _drum_washes(ctx) + _reveals(ctx) + led_rows
+    rows.sort(key=lambda f: (FAMILY_ORDER.index(f["Family"]), "BindingKey" in f, f["Id"]))
     counts = {}
     for f in rows:
+        if "BindingKey" in f:
+            continue
         counts[f["Family"]] = counts.get(f["Family"], 0) + 1
-        f.setdefault("BindingKey", BINDING_KEY % (f["Family"], counts[f["Family"]]))
+        f["BindingKey"] = BINDING_KEY % (f["Family"], counts[f["Family"]])
     return rows
 
 
@@ -770,12 +804,12 @@ def _led_fixtures(ctx, rig, runs):
 
 def _arch_domains(rig, runs):
     """ArchDomains: each run as the stadium Room module's architecture domain (b3's RoomTypes.ArchDomain with its
-    group), radius its ring's mid radius over the production ring's."""
+    group), radius its ring's mid radius over the widest ring's."""
     def mid(ring):
         return (ring["InnerR"] + ring["OuterR"]) / 2
 
     rings = {r["Id"]: r for r in rig["Rings"]}
-    unit = mid(next(r for r in rig["Rings"] if r["Role"] == Role.PRODUCTION_RING))
+    unit = max(mid(r) for r in rig["Rings"])
     return [dict(id=run["Id"], group="%s%d" % (ZONE["SectorPrefix"], run["Sector"]), topology=DOMAIN_PATH,
                  sampleCount=len(run["Pieces"]), origin=DOMAIN_ORIGIN, direction=DOMAIN_DIRECTION,
                  radius=_r(mid(rings[run["Ring"]]) / unit)) for run in runs]
@@ -888,7 +922,7 @@ def section(ctx):
     compounds = _compounds(ctx)
     rig = _rig(ctx)
     runs = _led_runs(ctx, rig)
-    fixtures = _fixtures(ctx, _led_fixtures(ctx, rig, runs))
+    fixtures = _fixtures(ctx, rig, _led_fixtures(ctx, rig, runs))
     keys = {f["Id"]: f["BindingKey"] for f in fixtures}
     table = dict(
         Names=NAMES, Compounds=compounds, Rig=rig, Fixtures=fixtures, Sensors=_point_rows(ctx, Role.SENSOR),

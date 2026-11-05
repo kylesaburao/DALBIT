@@ -27,7 +27,8 @@ What it owns
   edge, slot_w off the tower: b3 builds the lit glass slot and the shoes there, not this module), level, its top on S
   (the seat's deck line), dims.TOWER_EDGE_W in from the edge and dims.TOWER_EDGE_H deep: a mitred quad per chord
   of the collinear-merged edge, clipped by the run's cut planes, each extruded as seoul_stadium_geom's exact strip
-  fill (a box and its wedges), so neighbours share their mitre line. It runs from the mouths' end plates (cut on each
+  fill (a box and its wedges, a sliver wedge under the coplanar tolerance left out), so neighbours share their
+  mitre line. It runs from the mouths' end plates (cut on each
   plate's outer face plane) to the spine's oak sides less JOINT_REVEAL (half the curve's section width plus
   JOINT_REVEAL either side of the spine's line; SPINE_GAP without the curves), where the spine passes; uplights along
   its inner face as the mouths'.
@@ -643,7 +644,9 @@ def _emit_mouth(w: Any, rec: Record, m: Mouth, dims: Any) -> None:
 
 def _piece_rows(w: Any, poly: Sequence[Vec2], z0: float, z1: float, kw: dict[str, Any]) -> list[int]:
     """A convex plan polygon extruded z0..z1 as boxes and wedges: seoul_stadium_geom's exact strip fill in the frame
-    of the polygon's first side (so a trapezoid on that side is one box and its two wedges)."""
+    of the polygon's first side (so a trapezoid on that side is one box and its two wedges). A wedge with a leg under
+    the coplanar tolerance (seoul_stadium_checks.COPLANAR_TOL: a mitre that barely turns) is left out: its faces would
+    all but coincide with its neighbours', and the gap it leaves is under that tolerance."""
     o = poly[0]
     d = geom.unit2((poly[1][0] - o[0], poly[1][1] - o[1]))
     n = _left(d)
@@ -661,7 +664,8 @@ def _piece_rows(w: Any, poly: Sequence[Vec2], z0: float, z1: float, kw: dict[str
                 out.append(w.box(c[0], c[1], c[2], pc[P_X1] - pc[P_X0], pc[P_Y1] - pc[P_Y0], z1 - z0, yaw, **kw))
             else:
                 r, a, b = (world(q) for q in pc[P_POINTS])
-                out.append(_wedge_row(w, Wedge(r, a, b, z1 - z0), kw))
+                if min(math.dist(r, a), math.dist(r, b)) >= schecks.COPLANAR_TOL:
+                    out.append(_wedge_row(w, Wedge(r, a, b, z1 - z0), kw))
     return out
 
 

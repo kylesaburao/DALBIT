@@ -21,7 +21,8 @@ neighbours, where the roof edge stands off the glass)
         meet, and the slot's band)
     cells(chord, z0, z1, holes, slot) -> [(kind, u0, u1, lo0, lo1, hi0, hi1)]: an edge chord studs long between z0 and
         z1 cut into trapezoids: kind GLASS or SLOT (a hole's are left out), from u0 to u1, the bottom line from lo0 (at
-        u0) to lo1 (at u1), the top from hi0 to hi1
+        u0) to lo1 (at u1), the top from hi0 to hi1; only the holes whose heights meet z0..z1, and the slot when its
+        band does (slot_spans), cut it; a slot end dropped within MERGE of a kept cut point runs on to that point
     member_spans(p0, p1, cuts, w, d) -> [(a, b)]: the member p0-p1 (w by d) less each cut (z0, z1), each cut grown by
         how far the member's square end dips across its section and SET: its pieces' end points, each MIN_LEG tall
     hole_cuts(line_at, i, p0, p1, half, holes) -> [(z0, z1)]: the holes edge i's upright member p0-p1 (half wide along
@@ -171,8 +172,18 @@ def _kind(u, z, holes, e):
     return GLASS
 
 
+def _slot_end(slot, u, near):
+    """The slot's z at a cut point u: slot_at, else the z of a slot point within near (MERGE as a fraction) of u, the
+    end _breaks dropped there (its run reaches u), else None."""
+    e = slot_at(slot, u)
+    if e is not None:
+        return e
+    return next((z for v, z in slot if z is not SLOT_GAP and abs(v - u) < near), None)
+
+
 def cells(chord, z0, z1, holes, slot):
-    holes = _holes_on(holes, chord)
+    holes = _holes_on([h for h in holes if h[2] < z1 and h[3] > z0], chord)
+    slot = slot if slot_spans(slot, z0, z1) else []
     hz = sorted({z for h in holes for z in (h[2], h[3]) if z0 < z < z1})
     us = _breaks(holes, slot, [z0, z1] + hz, chord)
     out = []
@@ -182,7 +193,8 @@ def cells(chord, z0, z1, holes, slot):
         for h in holes:
             if h[0] <= um <= h[1]:
                 bounds += [(z, z) for z in (h[2], h[3]) if z0 < z < z1]
-        e0, e1, em = slot_at(slot, u0), slot_at(slot, u1), slot_at(slot, um)
+        near = MERGE / chord
+        e0, e1, em = _slot_end(slot, u0, near), _slot_end(slot, u1, near), slot_at(slot, um)
         if em is not None and e0 is not None and e1 is not None:
             for off in (-SLOT_H / 2, SLOT_H / 2):
                 if z0 < em + off < z1:

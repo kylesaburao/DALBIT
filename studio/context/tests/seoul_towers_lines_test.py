@@ -280,7 +280,28 @@ def drop_sample(tables):
     del rows[-1]
 
 
+def check_break():
+    """A plumb segment through a keep-out box is cut back to its two clear ends, each clear of the box; a segment the
+    box covers whole is left out."""
+    width, top, lo, hi = L["LINE_W"], 100.0, 45.0, 55.0
+    box = L["RSC"].corners_of({L["RS"].ENV_C: (0.0, 0.0, (lo + hi) / 2), L["RS"].ENV_S: (4 * width, 4 * width, hi - lo),
+                                L["RS"].ENV_YAW: 0.0})
+    runs = L["Runs"](SR.RowWriter(), TR.HouseIds(), {"key": "T"}, [box])
+    a, b = ((0.0, 0.0, 0.0), (1.0, 0.0, 0.0)), ((0.0, 0.0, top), (1.0, 0.0, 0.0))
+    pieces = runs._clear_ends(a, b, width, (0.0, 0.0))
+    spans = []
+    for build in pieces:
+        zs = [c[2] for c in runs._probe.corners(build(runs._probe, runs._probe_model))]
+        spans.append((min(zs), max(zs)))
+    check(len(pieces) == 2 and all(runs._clear(p) for p in pieces) and spans[0][0] <= 0.0 and spans[1][1] >= top
+          and lo - L["BREAK_TOL"] - width <= spans[0][1] <= lo and hi <= spans[1][0] <= hi + L["BREAK_TOL"] + width,
+          "the roof break: a segment through a keep-out keeps its two clear ends (%s)" % spans)
+    inside = ((0.0, 0.0, lo + 1.0), (1.0, 0.0, 0.0)), ((0.0, 0.0, hi - 1.0), (1.0, 0.0, 0.0))
+    check(runs._clear_ends(*inside, width, (0.0, 0.0)) == [], "the roof break: a segment inside a keep-out is left out")
+
+
 def main():
+    check_break()
     ctx = make_ctx()
     towers, got, tables = build(ctx, DESIGN)
     dec = SR.reader(tables).decoded()

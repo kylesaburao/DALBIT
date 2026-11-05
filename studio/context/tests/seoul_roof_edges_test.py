@@ -121,7 +121,23 @@ def test_checks(ctx, shell, w):
         check(ok, msg)
 
 
+def test_piece_slivers():
+    """A mitred quad that barely turns fills as boxes and full wedges only: the sliver wedge (a leg under the coplanar
+    tolerance) is left out."""
+    tiny = edges.schecks.COPLANAR_TOL / 10
+    kw = {"finish": rows.FINISH_PALETTE + dims.OAK, "model": 0}
+    w = rows.RowWriter()
+    got = edges._piece_rows(w, [(0.0, 0.0), (10.0, 0.0), (10.0 + tiny, 3.0), (0.0, 3.0)], 0.0, 8.0, kw)
+    kinds = [row[0] for row in rows.reader(w.tables()).decoded()[rows.KEY_PARTS]]
+    check(len(got) == 1 and kinds == ["box"], "a barely-turning quad is one box, no sliver wedge (%s)" % kinds)
+    w = rows.RowWriter()
+    edges._piece_rows(w, [(0.0, 0.0), (10.0, 0.0), (11.0, 3.0), (0.0, 3.0)], 0.0, 8.0, kw)
+    kinds = [row[0] for row in rows.reader(w.tables()).decoded()[rows.KEY_PARTS]]
+    check(sorted(kinds) == ["box", "wedge"], "a turning quad keeps its wedge (%s)" % kinds)
+
+
 def main():
+    test_piece_slivers()
     ctx = make_ctx()
     shell = roof.shell(ctx)
     w = rows.RowWriter()
