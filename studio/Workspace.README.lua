@@ -7214,6 +7214,20 @@ Sound          SeoulProduction builds the stadium's music zone last, through
                carries Kit.Sound.PlacedZoneAttribute, then the tag
                Kit.Sound.PlacedTag, so DalbitSound's placed zones play it. A
                missing input warns and builds no music.
+Show look      Client-side, on each client's VenueRigSession (brief 44),
+               values in Kit.ShowVenues.hanmadang's Beams and Haze; ECLIPSE
+               unchanged. Each head's light is a 35-degree cone of 6 ribbon
+               Beams (FaceCamera off) on a client carrier outside the rig,
+               cast along the lens axis to whatever it hits first (ConeReach
+               when nothing), with a soft Neon patch (core and halo, an
+               ellipse along the lean) where it lands; the built core and
+               glow strips stay dark and the SpotLight opens to 35
+               (StadiumCones, ConeShape). The lasers draw 5 times wider at
+               Brightness 10000 and LightEmission 1. A haze of 36 emitter
+               cells over the floor annulus is thin always and thickens with
+               the set's energy (StadiumHaze, StadiumHazePlan). Nothing
+               replicates per frame; the client folders are
+               StadiumRigNames.ConesFolder and StadiumHaze.Names.
 Values         Plan studs from the archive through s1's ctx (answer 39's
                transform); finishes Kit.Palette keys and
                K:SeoulTowers.TowerWhite only.
