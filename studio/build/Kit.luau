@@ -8356,6 +8356,8 @@ do
 		-- each counter the headliner passes, so it walks behind each one). Names: the stadium's own, its event's attribute
 		-- names ECLIPSE's. Geometry: SeoulPlan's Production.Spots (b4's spots, studio/context/seoul_production.py), its z
 		-- raised by the plan's Root.z, its gate keys the Stadium section's entrance records.
+		-- Haze (brief 44 answers 6 and 8): the bowl's client haze over the floor annulus, thin always and thicker with the
+		-- set's energy (StadiumHaze over StadiumHazePlan; each value's unit and reason beside it).
 		hanmadang = table.freeze({
 			Id = "hanmadang",
 			Zone = "Hanmadang",
@@ -8411,6 +8413,50 @@ do
 				Path = table.freeze({ "Production", "Spots" }),
 				Base = table.freeze({ "Root", "z" }),
 				Gates = table.freeze({ "Stadium", "entrances" }),
+			}),
+			-- the haze's budget: the floor annulus is about 149,000 square studs, so a puff a second per 5,000 square
+			-- studs (ThinDensity) at a mean life of 12 s (LifeMin..LifeMax) keeps about 360 puffs alive, and
+			-- ThickDensity about 1,070: ECLIPSE's order (its mist keeps about 150 alive over 11,000 square studs, its
+			-- pit haze more), with puffs Size across (ECLIPSE's are Kit.Detail.HAZE_SIZE) so fewer cover the bowl
+			Haze = table.freeze({
+				-- studs of haze above the floor: over the dancers' heads, far under the head rings
+				Height = 30,
+				-- emitter boxes round the annulus in each band, each a wedge's share of the floor
+				Cells = 12,
+				-- rings of boxes across the annulus, so each box stays near its wedge's shape
+				Bands = 3,
+				-- puffs a second per square stud of floor with no energy: a thin haze always hangs
+				ThinDensity = 0.0002,
+				-- puffs a second per square stud of floor at full energy: drops and loud passages
+				ThickDensity = 0.0006,
+				-- a puff's transparency with no energy: ECLIPSE's subtle white mist
+				ThinT = Kit.Detail.HAZE_MIST_T,
+				-- a puff's transparency at full energy: ECLIPSE's pit haze at full
+				ThickT = Kit.Detail.HAZE_WASH_T,
+				-- studs across a puff: broad, so a few hundred puffs fill the bowl
+				Size = 30,
+				-- seconds a puff lives, at least and at most, so they never all fade together
+				LifeMin = 8,
+				LifeMax = 16,
+				-- studs a second a puff drifts at most, any way: ECLIPSE's haze's
+				Drift = Kit.Detail.HAZE_WASH_DRIFT,
+				-- degrees a second a puff turns at most, either way: ECLIPSE's haze's, so the texture never tiles
+				Spin = Kit.Detail.HAZE_WASH_SPIN,
+				-- fraction of a puff's life it fades in over, and out over at its end: ECLIPSE's haze's
+				PuffFade = Kit.Detail.HAZE_WASH_FADE,
+				-- the puffs' emission scale (ParticleEmitter.Brightness): ECLIPSE's mist's faint self-lit white
+				Brightness = Kit.Detail.HAZE_MIST_BRIGHTNESS,
+				-- the puffs' LightEmission and LightInfluence: additive and self-lit, as ECLIPSE's haze boxes
+				Emission = 1,
+				Influence = 0,
+				-- the puffs' colour: ECLIPSE's mist's white
+				Color = Kit.LightColorLed,
+				Texture = Kit.Detail.HAZE_TEXTURE,
+				-- seconds the haze's level takes to ease most of the way (a time constant) toward the energy, so it
+				-- never steps
+				Fade = 4,
+				-- the level is kept in this many steps, so the emitters are written only when it moves a step
+				Steps = Kit.Detail.BEAM_FADE_STEPS,
 			}),
 		}),
 	})
