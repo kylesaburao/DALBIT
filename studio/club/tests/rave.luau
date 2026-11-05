@@ -2146,6 +2146,12 @@ local function world(opts)
 				error("RaveRig started VenueRigSession for a rig carrying ClubRig")
 			end,
 		},
+		-- the venue plan finder; no rig here names a Plan (every venue runs on the house Plan), so a lookup fails the test
+		VenuePlans = {
+			find = function()
+				error("RaveRig looked up a venue plan module")
+			end,
+		},
 	} do
 		local ms = new("ModuleScript", name, club)
 		data[ms].module = m
