@@ -2,8 +2,10 @@
 -- Offline tests for VenueBeams (brief 42 answer 140), a show venue's beam limits: ECLIPSE's entry (no Beams) gives
 -- back today's values bit for bit, the very Kit, manifest and laser reach; a synthetic venue's Beams sets the heads'
 -- reach (the Kit view's Show.Throw), their tilt cap (every head's tiltMax in the show core's tilt, the manifest still
--- valid) and the lasers' reach, each field on its own; a bad value is left out and warned once. Run from the repo
--- root:
+-- valid) and the lasers' reach, each field on its own; a bad value is left out and warned once. Brief 44's fields (the
+-- heads' cones and floor patches, the lasers' width, brightness and emission): each absent, valid at its range's ends,
+-- and out of range left out and warned; hasCones only with every cone and patch field; the real Kit's stadium entry
+-- sets every one with no warning. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/venue_beams.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
 -- Kit behind those stubs and gives back studio/build/Plan.luau. It prints one line per test and ends with the totals;
@@ -228,6 +230,7 @@ test("a bad value is left out and warned once, naming the venue", function()
 		eq(b.headRange, nil, case.what .. ": headRange")
 		eq(b.headTiltMax, nil, case.what .. ": headTiltMax")
 		eq(b.laserRange, nil, case.what .. ": laserRange")
+		eq(next((b :: unknown) :: { [string]: unknown }), nil, case.what .. ": a field set")
 		eq(#lines, 1, case.what .. ": warnings")
 		assert(string.find(lines[1], ID, 1, true) ~= nil, case.what .. ": the warning names no venue")
 	end
@@ -262,6 +265,248 @@ test("a head whose tilt floor lies above the cap keeps its own limits, warned wi
 		"the next head's tiltMax"
 	)
 end)
+
+-- brief 44's fields: each Kit name, its reader, values at and inside its range's ends, values outside it, and whether
+-- hasCones needs it
+type FieldCase = { name: string, get: (Beams) -> number?, good: { number }, bad: { unknown }, cone: boolean }
+local FIELDS: { FieldCase } = {
+	{
+		name = "HeadAngle",
+		get = function(b: Beams): number?
+			return b.headAngle
+		end,
+		good = { 1, 35, 180 },
+		bad = { 0, -1, 181 },
+		cone = true,
+	},
+	{
+		name = "ConeBeams",
+		get = function(b: Beams): number?
+			return b.coneBeams
+		end,
+		good = { 3, 6 },
+		bad = { 2, 2.5, 6.5, 0 },
+		cone = true,
+	},
+	{
+		name = "ConeReach",
+		get = function(b: Beams): number?
+			return b.coneReach
+		end,
+		good = { 450, 0.01 },
+		bad = { 0, -1 },
+		cone = true,
+	},
+	{
+		name = "ConeRefresh",
+		get = function(b: Beams): number?
+			return b.coneRefresh
+		end,
+		good = { 0.25 },
+		bad = { 0, -0.25 },
+		cone = true,
+	},
+	{
+		name = "ConeStep",
+		get = function(b: Beams): number?
+			return b.coneStep
+		end,
+		good = { 0.1 },
+		bad = { 0, -0.1 },
+		cone = true,
+	},
+	{
+		name = "ConeT",
+		get = function(b: Beams): number?
+			return b.coneT
+		end,
+		good = { 0, 0.65, 1 },
+		bad = { -0.01, 1.01 },
+		cone = true,
+	},
+	{
+		name = "PatchT",
+		get = function(b: Beams): number?
+			return b.patchT
+		end,
+		good = { 0, 0.55, 1 },
+		bad = { -0.5, 2 },
+		cone = true,
+	},
+	{
+		name = "PatchHaloT",
+		get = function(b: Beams): number?
+			return b.patchHaloT
+		end,
+		good = { 0, 0.85, 1 },
+		bad = { -0.5, 1.5 },
+		cone = true,
+	},
+	{
+		name = "PatchHaloScale",
+		get = function(b: Beams): number?
+			return b.patchHaloScale
+		end,
+		good = { 1, 1.6 },
+		bad = { 0.99, 0, -1 },
+		cone = true,
+	},
+	{
+		name = "PatchLift",
+		get = function(b: Beams): number?
+			return b.patchLift
+		end,
+		good = { 0.05 },
+		bad = { 0, -0.05 },
+		cone = true,
+	},
+	{
+		name = "PatchThick",
+		get = function(b: Beams): number?
+			return b.patchThick
+		end,
+		good = { 0.05 },
+		bad = { 0, -0.05 },
+		cone = true,
+	},
+	{
+		name = "PatchStretchMax",
+		get = function(b: Beams): number?
+			return b.patchStretchMax
+		end,
+		good = { 1, 3 },
+		bad = { 0.5, 0 },
+		cone = true,
+	},
+	{
+		name = "LaserWidth",
+		get = function(b: Beams): number?
+			return b.laserWidth
+		end,
+		good = { 5, 0.5 },
+		bad = { 0, -5 },
+		cone = false,
+	},
+	{
+		name = "LaserBrightness",
+		get = function(b: Beams): number?
+			return b.laserBrightness
+		end,
+		good = { 0, 5000, 10000 },
+		bad = { -1, 10001 },
+		cone = false,
+	},
+	{
+		name = "LaserEmission",
+		get = function(b: Beams): number?
+			return b.laserEmission
+		end,
+		good = { 0, 1 },
+		bad = { -0.1, 1.1 },
+		cone = false,
+	},
+}
+-- values no field takes: not finite numbers, or not numbers
+local NOT_NUMBERS: { unknown } = { 0 / 0, math.huge, -math.huge, "1", true, {} }
+
+-- the number of fields set in b
+local function count(b: Beams): number
+	local n = 0
+	for _ in (b :: unknown) :: { [string]: unknown } do
+		n += 1
+	end
+	return n
+end
+
+-- a raw Beams with every cone and patch field at its first good value, but the one named skip
+local function coneRaw(skip: string?): { [string]: unknown }
+	local raw: { [string]: unknown } = {}
+	for _, c in FIELDS do
+		if c.cone and c.name ~= skip then
+			raw[c.name] = c.good[1]
+		end
+	end
+	return raw
+end
+
+test("brief 44's fields: each absent is nil, each valid one is read on its own, at its range's ends", function()
+	local empty = beamsOf({})
+	for _, c in FIELDS do
+		eq(c.get(empty), nil, c.name .. " absent")
+		for _, v in c.good do
+			local b = beamsOf({ [c.name] = v })
+			eq(c.get(b), v, c.name .. " " .. v)
+			eq(count(b), 1, c.name .. " " .. v .. ": fields set")
+		end
+	end
+end)
+
+test("brief 44's fields: a value out of range is left out and warned once, naming the field and the venue", function()
+	for _, c in FIELDS do
+		local bad = table.clone(c.bad)
+		for _, v in NOT_NUMBERS do
+			table.insert(bad, v)
+		end
+		for _, v in bad do
+			local what = c.name .. " " .. tostring(v)
+			local warn, lines = warner()
+			local b = VenueBeams.of(venue({ [c.name] = v }), warn)
+			VenueBeams.of(venue({ [c.name] = v }), warn)
+			eq(c.get(b), nil, what)
+			eq(count(b), 0, what .. ": fields set")
+			eq(#lines, 1, what .. ": warnings")
+			assert(string.find(lines[1], ID, 1, true) ~= nil, what .. ": the warning names no venue")
+			assert(string.find(lines[1], c.name, 1, true) ~= nil, what .. ": the warning names no field")
+		end
+	end
+	-- a bad field leaves the good ones
+	local raw = coneRaw()
+	raw.LaserEmission = 2
+	local warn, lines = warner()
+	local b = VenueBeams.of(venue(raw), warn)
+	eq(b.laserEmission, nil, "the bad laserEmission")
+	eq(b.coneBeams, coneRaw().ConeBeams, "the good coneBeams")
+	assert(VenueBeams.hasCones(b), "the good cone fields draw no cones")
+	eq(#lines, 1, "warnings")
+end)
+
+test("hasCones: only when every cone and patch field is set", function()
+	assert(not VenueBeams.hasCones(VenueBeams.NONE), "NONE draws cones")
+	assert(VenueBeams.hasCones(beamsOf(coneRaw())), "every cone field draws no cones")
+	for _, c in FIELDS do
+		if c.cone then
+			assert(not VenueBeams.hasCones(beamsOf(coneRaw(c.name))), "cones without " .. c.name)
+			local raw = coneRaw()
+			raw[c.name] = c.bad[1]
+			assert(not VenueBeams.hasCones(VenueBeams.of(venue(raw), (warner()))), "cones with a bad " .. c.name)
+		end
+	end
+	local lasers = beamsOf({ LaserWidth = 5, LaserBrightness = 10000, LaserEmission = 1 })
+	assert(not VenueBeams.hasCones(lasers), "the laser fields alone draw cones")
+end)
+
+test(
+	"the real Kit's stadium entry sets every brief 44 field with no warning and draws cones; ECLIPSE's none",
+	function()
+		local entry = Kit.ShowVenues.hanmadang
+		local raw = (entry.Beams :: unknown) :: { [string]: unknown }
+		local warn, lines = warner()
+		local b = VenueBeams.of(entry, warn)
+		eq(#lines, 0, "warnings")
+		for _, c in FIELDS do
+			local v = c.get(b)
+			assert(v ~= nil, "the stadium's " .. c.name .. " is not set")
+			eq(v, raw[c.name], "the stadium's " .. c.name)
+		end
+		eq(b.coneT, Kit.Detail.BEAM_T, "the stadium's coneT is not the head shaft core's")
+		assert(b.headRange ~= nil and b.headTiltMax ~= nil, "the stadium's head limits")
+		assert(VenueBeams.hasCones(b), "the stadium draws no cones")
+		local eclipse = VenueBeams.of(Kit.ShowVenues.eclipse, warn)
+		assert(rawequal(eclipse, VenueBeams.NONE), "ECLIPSE's beams are not NONE")
+		assert(not VenueBeams.hasCones(eclipse), "ECLIPSE draws cones")
+		eq(#lines, 0, "warnings after ECLIPSE")
+	end
+)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

@@ -7,9 +7,10 @@
 --   StadiumLasers.bind(model, warn) -> Laser?
 --     the laser's record: its beams by their Attachment1's number, each with its built widths, its target's built
 --     Position and its built end as a plan yaw, a level reach and a rise from the Origin (world studs); the fan from
---     its first and last beams (FixturePose.fan). Its beams take values.colour at their first write. nil (not a
---     laser) when the model has no Lens with an Origin and a first target; warned once when it has a target its
---     beams don't reach in order
+--     its first and last beams (FixturePose.fan). Its beams take values.colour, and values.emission as their
+--     LightEmission when it is set (nil keeps the built one), at their first lit write. nil (not a laser) when the
+--     model has no Lens with an Origin and a first target; warned once when it has a target its beams don't reach in
+--     order
 --   StadiumLasers.write(l, f, values, seq, warn)
 --     the room's laser frame f on the laser: beam k from ray k (FixturePose.rayLevel): on while its level is over 0,
 --     its Transparency seq(values.laserT, level), its Brightness values.brightness times f.brightness, its widths the
@@ -35,9 +36,16 @@ local ACCENT = RoomNames.ColourRole.Accent
 local NEVER = -1 -- a written level, brightness or width no beam ever has, so the first write always lands
 local NO_X = math.huge -- a ray x no ray has (rays run -1..1), so the first aim always lands
 
--- the values a laser's beams read: their Transparency at full, the Brightness and width scales, the colour (white)
--- and the level's steps
-export type Values = { laserT: number, brightness: number, width: number, colour: Color3, steps: number }
+-- the values a laser's beams read: their Transparency at full, the Brightness and width scales, the colour (white),
+-- the level's steps and their LightEmission (nil: the built one)
+export type Values = {
+	laserT: number,
+	brightness: number,
+	width: number,
+	colour: Color3,
+	steps: number,
+	emission: number?,
+}
 export type Seq = (t: number, level: number) -> NumberSequence
 export type Warn = (key: string, message: string) -> ()
 export type LaserBeam = {
@@ -144,7 +152,7 @@ local function aim(l: Laser, e: LaserBeam, x: number)
 	e.target.Position = l.lens.CFrame:PointToObjectSpace(point)
 end
 
--- beam e lit at level q from ray (its scales and colour written only when they change)
+-- beam e lit at level q from ray (its scales written only when they change, its colour and emission once)
 local function lit(e: LaserBeam, f: RoomTypes.LaserFrame, q: number, values: Values, seq: Seq)
 	local b = e.beam
 	if q ~= e.level then
@@ -161,6 +169,10 @@ local function lit(e: LaserBeam, f: RoomTypes.LaserFrame, q: number, values: Val
 	end
 	if not e.coloured then
 		e.coloured, b.Color = true, ColorSequence.new(values.colour)
+		local emission = values.emission
+		if emission ~= nil then
+			b.LightEmission = emission
+		end
 	end
 end
 
