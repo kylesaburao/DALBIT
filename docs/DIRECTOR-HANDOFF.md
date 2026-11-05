@@ -12,6 +12,10 @@ None set. Ask the user.
 
 ## Live state (2026-11-04, brief 43 session): read this first
 
+- **Done:** brief 43 live from main d837fd3b (b1's MOONLIGHT turn, area files f9e13da9); brief 44 live from main dd53a924
+  through Rojo (b2, b6-club.md c3d093a1). Open: the user's look at the cones (FACE_AXIS in StadiumCones if edge-on); pass
+  two (now 24 plan FAIL lines; b1's 10 Seoul context suites failing as on main). TestPlace2's checkout is at b2-44 0b853837.
+
 - **Scope:** brief 43 (`docs/prompts/43-stadium-part-cleanup.md`, answers 1-6): the stadium's lossless part cleanup
   (about 3,600 of 117,314 plan-row parts), then its own DalbitSeoul rebuild. The user keeps every roof fastener and
   shingle and wants no streaming changes. Pass two isn't started (ask the user before starting it).
