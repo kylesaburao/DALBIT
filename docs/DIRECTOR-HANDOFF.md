@@ -4,11 +4,21 @@ The director's live state, so a new or compacted director session can carry
 on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
 
-**Last updated:** 2026-11-03, stadium session, before compaction (see its live state). Earlier: brief 41 session, closed up: all agents stopped, every Rojo serve and the auto-pull shut down (the user). Next session: start the serves and builders afresh per docs/ops/rojo.md (TestPlace to TestPlace8, ports 34874 to 34880, MOONLIGHT 34872).
+**Last updated:** 2026-11-04, brief 43 session (see its live state). Earlier: 2026-11-03, stadium session, before compaction. Earlier: brief 41 session, closed up: all agents stopped, every Rojo serve and the auto-pull shut down (the user). Next session: start the serves and builders afresh per docs/ops/rojo.md (TestPlace to TestPlace8, ports 34874 to 34880, MOONLIGHT 34872).
 
 ## Next session's scope
 
 None set. Ask the user.
+
+## Live state (2026-11-04, brief 43 session): read this first
+
+- **Scope:** brief 43 (`docs/prompts/43-stadium-part-cleanup.md`, answers 1-6): the stadium's lossless part cleanup
+  (about 3,600 of 117,314 plan-row parts), then its own DalbitSeoul rebuild. The user keeps every roof fastener and
+  shingle and wants no streaming changes. Pass two isn't started (ask the user before starting it).
+- **Rojo:** 34872 MOONLIGHT (main + auto-pull, scripts and logs in this session's scratchpad); 34873 TestPlace2 at main
+  a6e61592 (moved from 0245cedc before its serve started). Both reconnected by the user.
+- **Builders:** b1 (TestPlace2) holds every Seoul section's generator for brief 43: generator change and checks, trial
+  build, release request, then one moonlight-writer turn.
 
 ## Live state (2026-11-04, end of the stadium session, closed up): read this first
 
