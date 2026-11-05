@@ -10,7 +10,7 @@ b6's durable state for the club-show area (`docs/builders/README.md`). Started 2
   merges with its scripts).
 - **Peers:** the director `main`; brief 42's b1 `af640a058bb8a04fc` (stadium shell and production; owns the hanmadang
   `Kit.ShowVenues` entry), b2-b5 (Seoul areas, no shared files).
-- **Held by** (2026-11-04): the session's b2, for brief 44, offline; worktree `../k-bbq-roblox-b2-44`, branch `b2-44`
+- **Held by** (2026-11-04): the session's b2, for brief 44 (closed out, live), offline; worktree `../k-bbq-roblox-b2-44`, branch `b2-44`
   (it folds `b2-44-kit`, `b2-44-cone` and `b2-44-haze`). Peer b1 holds the Seoul generators (brief 43).
 
 ## Brief 44 (the stadium's lasers, overhead lamps and haze; answers 1-10)
@@ -31,6 +31,11 @@ Spec: `docs/prompts/44-stadium-beams.md`. All client-side on the stadium's Venue
 - New ring heads (brief 43): data-driven; 168 heads on main from d837fd3b; seoul_manifest pins 168.
 - Checks: Play in TestPlace2 on 0b853837 (playtest, numbers only) passed every item; ConeReach's no-hit branch is only
   covered offline.
+- **Live:** on main dd53a924 (2026-11-04), in MOONLIGHT through Rojo (no rebuild). rave.sh 96/0 on 72a4602f; the gate
+  ALL PASS after a clean --rebaseline (35 new files at 0, b1's brief-43 files included); the full suite's only failures
+  are b1's 10 Seoul context suites.
+- Open: the user's look at the cones (FACE_AXIS if edge-on); laser Brightness follows the frame's brightness share
+  (10000 at full, lower on dimmer frames); worktrees ../k-bbq-roblox-b2-44, -kit, -cone, -haze can go.
 
 ## Brief 41 answer 27 (item 20's ClubRig families, Haze and Blasts on; no Play run)
 
