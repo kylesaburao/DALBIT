@@ -31,7 +31,6 @@ than a flat 2d plane."
 5. **A soft glow patch on the floor where each cone lands, moving with it** (the user; the rec was cones only),
    because the SpotLight can't reach the floor. Built from parts and built-in materials (or a light at the patch),
    sized from the cone's angle and length, following the head's colour and level.
-
 6. **Haze in the stadium: light always, thick during sets** (the user, 2026-11-04: "Also add in fog in the stadium";
    Lighting's fog is frozen and global, so this is haze in the bowl, ECLIPSE-style; the rec): a thin haze always hangs
    in the bowl, thickening while a DJ set plays. Client-side through the stadium's room (SeoulRoom has no haze zones
@@ -43,7 +42,7 @@ than a flat 2d plane."
 
 ## Items
 
-1. Answers 1 to 5 as per-venue values (the stadium's `Beams` table and Kit.Detail entries it names), so ECLIPSE's
+1. Answers 1 to 7 as per-venue values (the stadium's `Beams` table and Kit.Detail entries it names), so ECLIPSE's
    values and look don't change. Every new value is named in Kit; nothing hard-coded.
 2. The cones and patches are client-side, as the heads are (VenueRigSession on each client); nothing new replicates
    per frame.
