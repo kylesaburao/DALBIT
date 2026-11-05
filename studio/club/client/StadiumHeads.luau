@@ -4,25 +4,38 @@
 -- model BuildNames.Rig.Pan (its Pivot attribute, BuildNames.Motion.Pivot, the pan axis' frame) and in it model
 -- BuildNames.Rig.Tilt (its Pivot the tilt axis' frame), the Tilt's part BuildNames.Rig.Lens holding a SpotLight and
 -- two Beams (the core and its wider glow), built dark at the manifest's rest. Roblox glue over FixturePose's maths.
---   StadiumHeads.bind(model, fixture, old, warn) -> Head?
+--   StadiumHeads.bind(model, fixture, old, warn, angle?) -> Head?
 --     the head's record: each part's offset from its Pan or Tilt Pivot (the parts of old, the record it replaces, keep
---     theirs; a part new to the record is at rest, as it streams in), the lens's SpotLight, and its two Beams, the core
---     the narrower (its glow is Kit.Detail.BEAM_GLOW_W of it). Its pose carries on from old (else the manifest's rest)
---     and its next pose is written whatever it moves. nil, warned once per head and reason, with no Pan holding a
---     Tilt, a Pivot that isn't there, or no manifest limits or rest
---   StadiumHeads.step(h, intent, dt, parts, frames)
---     the head's pose slewed toward the intent (FixturePose.step); when it moves (or after a bind) every part's frame
---     at the new pose is appended to parts and frames, for the frame's one BulkMoveTo
+--     theirs; a part new to the record is at rest, as it streams in), the lens part, its SpotLight, and its two Beams,
+--     the core the narrower (its glow is Kit.Detail.BEAM_GLOW_W of it). Its pose carries on from old (else the
+--     manifest's rest) and its next pose is written whatever it moves. angle (degrees, the venue's head angle) is the
+--     SpotLight's Angle for an intent with no beamWidth, written at once; without it the SpotLight's built Angle.
+--     The record carries no parts outside the model until carry adds them. nil, warned once per head and reason, with
+--     no Pan holding a Tilt, a Pivot that isn't there, or no manifest limits or rest
+--   StadiumHeads.carry(h, part, offset)
+--     a part outside the head (StadiumCones' carrier) moved with the Tilt from now on: its frame the Tilt Pivot's at
+--     the pose times offset, appended with the head's own parts; the next step writes every frame
+--   StadiumHeads.uncarry(h, part)
+--     that part no longer moved with the head
+--   StadiumHeads.lensOffset(h) -> CFrame?
+--     the lens part's offset from the Tilt Pivot (nil: no lens), the offset that carries a part at the lens
+--   StadiumHeads.tiltFrame(h) -> CFrame
+--     the Tilt Pivot's frame at the pose last placed (the built rest pose before the first): where the lens is this
+--     frame, before the frame's BulkMoveTo lands
+--   StadiumHeads.step(h, intent, dt, parts, frames) -> boolean
+--     the head's pose slewed toward the intent (FixturePose.step); when it moves (or after a bind or a carry) every
+--     part's frame at the new pose is appended to parts and frames, for the frame's one BulkMoveTo, and it says true
 --   StadiumHeads.light(h, intent, values, seq)
---     the head's light from the intent (FixturePose.light): the SpotLight on while lit, its Brightness
---     values.brightness times the level, its Angle from the intent's beamWidth (the built angle for an intent without
---     one), and its Color and the beams' the intent's colour (values.venue, the venue's own, for none); the beams on
---     while lit, their Transparency seq(values.coreT or values.glowT, level). Each property is written only when its value
+--     the head's light from the intent (FixturePose.light, into h.lit): the SpotLight on while lit, its Brightness
+--     values.brightness times the level, its Angle from the intent's beamWidth (the record's angle for an intent
+--     without one), and its Color and the beams' the intent's colour (values.venue, the venue's own, for none); the
+--     beams on while lit, their Transparency seq(values.coreT or values.glowT, level), except with values.cones, when
+--     the drawn cones (StadiumCones) stand in for them and they stay off. Each property is written only when its value
 --     changes; a colour is made only then
 --   StadiumHeads.dark(h, values, seq)
 --     the light off (the head's pose kept)
 --   StadiumHeads.rest(h, parts, frames)
---     the pose back to the manifest's rest, every part's frame appended
+--     the pose back to the manifest's rest, every part's frame appended (the carried parts' too)
 -- State: each record's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.StadiumHeads. Mirror
 -- of studio/club/client/StadiumHeads.luau.
 local FixturePose = require("./FixturePose")
@@ -40,8 +53,17 @@ local PIVOT = BuildNames.Motion.Pivot
 local NEVER = -1 -- a written level no light ever has, so the first write always lands
 
 -- the values a head's light reads: the SpotLight's full Brightness, the core's and the glow's Transparency at full,
--- the venue's own colour (linear RGB) and the level's steps
-export type Values = { brightness: number, coreT: number, glowT: number, venue: Vec3, steps: number }
+-- the venue's own colour (linear RGB) and the level's steps; angle the venue's head angle (degrees, StadiumRig passes it
+-- to bind; nil: the built one) and cones whether the drawn cones stand in for the built beams (nil: they don't)
+export type Values = {
+	brightness: number,
+	coreT: number,
+	glowT: number,
+	venue: Vec3,
+	steps: number,
+	angle: number?,
+	cones: boolean?,
+}
 -- a beam's Transparency at a level step: seq(full transparency, level)
 export type Seq = (t: number, level: number) -> NumberSequence
 export type Warn = (key: string, message: string) -> ()
@@ -55,11 +77,16 @@ export type Head = {
 	offsets: { [BasePart]: CFrame },
 	panParts: { BasePart },
 	tiltParts: { BasePart },
+	-- the parts outside the model moved with the Tilt (carry), their offsets in offsets
+	extras: { BasePart },
+	-- the Tilt Pivot's frame at the pose last placed
+	tiltCF: CFrame,
+	lens: BasePart?,
 	spot: SpotLight?,
 	core: Beam?,
 	glow: Beam?,
 	lit: FixturePose.Light,
-	-- the SpotLight's built Angle, for an intent with no beamWidth
+	-- the SpotLight's Angle for an intent with no beamWidth: the venue's head angle, else its built one
 	builtAngle: number?,
 	-- what was last written: the level, the colour's channels and the angle
 	level: number,
@@ -111,7 +138,28 @@ local function collect(h: Head, pan: Instance, tilt: Instance, tiltRest: CFrame,
 	end
 end
 
-function StadiumHeads.bind(model: Model, fixture: Fixture, old: Head?, warn: Warn): Head?
+-- the Pan's and the Tilt's frames at pose
+local function frames(pose: FixturePose.Pose, restPose: RestPose, panRest: CFrame, tiltOff: CFrame): (CFrame, CFrame)
+	local phi, theta = FixturePose.joints(pose, restPose)
+	local panCF = panRest * CFrame.Angles(0, phi, 0)
+	return panCF, panCF * tiltOff * CFrame.Angles(theta, 0, 0)
+end
+
+-- the angle a bound head's SpotLight shows for an intent with no beamWidth, written at once when the venue gives one
+local function restAngle(spot: SpotLight?, old: Head?, angle: number?): number?
+	if angle ~= nil then
+		if spot ~= nil then
+			spot.Angle = angle
+		end
+		return angle
+	end
+	if old ~= nil then
+		return old.builtAngle
+	end
+	return if spot ~= nil then spot.Angle else nil
+end
+
+function StadiumHeads.bind(model: Model, fixture: Fixture, old: Head?, warn: Warn, angle: number?): Head?
 	local pan = model:FindFirstChild(R.Pan)
 	local tilt = if pan ~= nil then pan:FindFirstChild(R.Tilt) else nil
 	if pan == nil or tilt == nil then
@@ -130,27 +178,36 @@ function StadiumHeads.bind(model: Model, fixture: Fixture, old: Head?, warn: War
 		)
 		return nil
 	end
-	local spot, core, glow = lensParts(tilt:FindFirstChild(R.Lens))
+	local lensInst = tilt:FindFirstChild(R.Lens)
+	local lens = if lensInst ~= nil and lensInst:IsA("BasePart") then lensInst else nil
+	local spot, core, glow = lensParts(lens)
+	local pose = if old ~= nil then old.pose else FixturePose.rest(restPose)
+	local tiltOff = (panRest :: CFrame):ToObjectSpace(tiltRest)
+	local _, tiltCF = frames(pose, restPose, panRest, tiltOff)
+	local builtAngle = restAngle(spot, old, angle)
 	local h: Head = {
 		model = model,
 		limits = limits,
 		restPose = restPose,
-		pose = if old ~= nil then old.pose else FixturePose.rest(restPose),
+		pose = pose,
 		panRest = panRest,
-		tiltOff = (panRest :: CFrame):ToObjectSpace(tiltRest),
+		tiltOff = tiltOff,
 		offsets = {},
 		panParts = {},
 		tiltParts = {},
+		extras = {},
+		tiltCF = tiltCF,
+		lens = lens,
 		spot = spot,
 		core = core,
 		glow = glow,
-		builtAngle = if old ~= nil then old.builtAngle elseif spot ~= nil then spot.Angle else nil,
+		builtAngle = builtAngle,
 		lit = { on = false, level = 0, r = 0, g = 0, b = 0, angle = nil },
 		level = NEVER,
 		r = NEVER,
 		g = NEVER,
 		b = NEVER,
-		angle = nil,
+		angle = if angle ~= nil and spot ~= nil then angle else nil,
 		stale = true,
 	}
 	collect(h, pan, tilt, tiltRest, old)
@@ -163,32 +220,62 @@ function StadiumHeads.bind(model: Model, fixture: Fixture, old: Head?, warn: War
 	return h
 end
 
--- every part's frame at the head's pose, appended
-local function place(h: Head, parts: { BasePart }, frames: { CFrame })
-	local phi, theta = FixturePose.joints(h.pose, h.restPose)
-	local panCF = h.panRest * CFrame.Angles(0, phi, 0)
-	local tiltCF = panCF * h.tiltOff * CFrame.Angles(theta, 0, 0)
+-- every part's frame at the head's pose (the carried parts' too), appended
+local function place(h: Head, parts: { BasePart }, out: { CFrame })
+	local panCF, tiltCF = frames(h.pose, h.restPose, h.panRest, h.tiltOff)
+	h.tiltCF = tiltCF
 	for _, p in h.panParts do
 		table.insert(parts, p)
-		table.insert(frames, panCF * h.offsets[p])
+		table.insert(out, panCF * h.offsets[p])
 	end
 	for _, p in h.tiltParts do
 		table.insert(parts, p)
-		table.insert(frames, tiltCF * h.offsets[p])
+		table.insert(out, tiltCF * h.offsets[p])
+	end
+	for _, p in h.extras do
+		table.insert(parts, p)
+		table.insert(out, tiltCF * h.offsets[p])
 	end
 	h.stale = false
 end
 
-function StadiumHeads.step(h: Head, intent: FixtureIntent, dt: number, parts: { BasePart }, frames: { CFrame })
-	local moved = FixturePose.step(h.pose, intent, h.limits, dt)
-	if moved or h.stale then
-		place(h, parts, frames)
+function StadiumHeads.carry(h: Head, part: BasePart, offset: CFrame)
+	if table.find(h.extras, part) == nil then
+		table.insert(h.extras, part)
+	end
+	h.offsets[part] = offset
+	h.stale = true
+end
+
+function StadiumHeads.uncarry(h: Head, part: BasePart)
+	local at = table.find(h.extras, part)
+	if at ~= nil then
+		table.remove(h.extras, at)
+		h.offsets[part] = nil
 	end
 end
 
-function StadiumHeads.rest(h: Head, parts: { BasePart }, frames: { CFrame })
+function StadiumHeads.lensOffset(h: Head): CFrame?
+	local lens = h.lens
+	return if lens ~= nil then h.offsets[lens] else nil
+end
+
+function StadiumHeads.tiltFrame(h: Head): CFrame
+	return h.tiltCF
+end
+
+function StadiumHeads.step(h: Head, intent: FixtureIntent, dt: number, parts: { BasePart }, out: { CFrame }): boolean
+	local moved = FixturePose.step(h.pose, intent, h.limits, dt)
+	if moved or h.stale then
+		place(h, parts, out)
+		return true
+	end
+	return false
+end
+
+function StadiumHeads.rest(h: Head, parts: { BasePart }, out: { CFrame })
 	h.pose = FixturePose.rest(h.restPose)
-	place(h, parts, frames)
+	place(h, parts, out)
 end
 
 -- the colour on the light and the beams, made only when a channel moved a step
@@ -218,8 +305,9 @@ local function level(h: Head, on: boolean, value: number, values: Values, seq: S
 		spot.Enabled, spot.Brightness = on, values.brightness * value
 	end
 	if core ~= nil and glow ~= nil then
-		core.Enabled, glow.Enabled = on, on
-		if on then
+		local shown = on and values.cones ~= true
+		core.Enabled, glow.Enabled = shown, shown
+		if shown then
 			core.Transparency, glow.Transparency = seq(values.coreT, value), seq(values.glowT, value)
 		end
 	end

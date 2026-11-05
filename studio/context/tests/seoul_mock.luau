@@ -13,10 +13,11 @@
 --     so far.
 -- A stand-in Instance keeps its properties, children (GetChildren, GetDescendants, FindFirstChild), attributes
 -- (SetAttribute, GetAttribute), tags (AddTag, HasTag; game's CollectionService:AddTag too) and ancestry
--- (IsDescendantOf). A CFrame keeps its position and its rotation (CFrame.new, CFrame.Angles as Roblox composes it,
--- products, Inverse, ToObjectSpace, PointToObjectSpace, RightVector, UpVector, LookVector); CFrame.lookAt and
--- fromMatrix keep only the position. An Enum's FromName(name) answers its item for a capitalised word, else nil.
--- NumberSequence, ColorSequence, NumberRange, Vector2 and Font.new keep what they are given.
+-- (IsDescendantOf); Destroy takes it out of its parent. A CFrame keeps its position and its rotation (CFrame.new,
+-- CFrame.Angles as Roblox composes it, products, Inverse, ToObjectSpace, PointToObjectSpace, RightVector, UpVector,
+-- LookVector); CFrame.lookAt and fromMatrix keep only the position. An Enum's FromName(name) answers its item for a capitalised word, else nil.
+-- NumberSequence, ColorSequence, NumberRange, Vector2 and Font.new keep what they are given; RaycastParams.new() is a
+-- plain table (a test stubs workspace's Raycast itself).
 local Plan = require("../../build/Plan")
 
 local Mock = {}
@@ -237,6 +238,9 @@ function Inst:FindFirstChild(name)
 	end
 	return nil
 end
+function Inst:Destroy()
+	self.Parent = nil
+end
 function Inst:GetService(name)
 	return self:FindFirstChild(name)
 end
@@ -332,6 +336,11 @@ local env = setmetatable({
 	Font = {
 		new = function(family, weight)
 			return { Family = family, Weight = weight }
+		end,
+	},
+	RaycastParams = {
+		new = function()
+			return {}
 		end,
 	},
 	Enum = enumProxy("Enum"),

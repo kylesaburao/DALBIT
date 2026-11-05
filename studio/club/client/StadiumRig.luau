@@ -9,23 +9,31 @@
 --   StadiumRig.new(root, deps) -> Rig
 --     the rig over root (the rig model), its fixture models present now bound at the first frame. deps.manifest is the
 --     venue's manifest (its heads by bindingKey and fixture id), deps.heads and deps.lasers their values
---     (StadiumHeads.Values, StadiumLasers.Values), deps.warn Roblox's warn (each reason warned once)
+--     (StadiumHeads.Values, StadiumLasers.Values; each head bound with deps.heads.angle), deps.cones the venue's cone
+--     values (StadiumCones.Values; nil: no drawn cones, the heads' built beams as they are), deps.warn Roblox's warn
+--     (each reason warned once). With cones, StadiumCones.new makes their folder now; each head bound gets its cone
+--     (StadiumCones.bind) and a head dropped loses it
 --   StadiumRig.watch(rig, scope)
 --     the rig's DescendantAdded and DescendantRemoving connected into scope: a fixture model whose parts change is
 --     bound again at the next frame (its pose kept), one that left the rig dropped
 --   StadiumRig.render(rig, frame, dt)
 --     binds what changed, then the frame (VenueShow.Frame): each head intent (frame.heads, frame.headCount) on the head
---     whose manifest fixture id it names (StadiumHeads.step and light), every head dark while the frame has none; the
---     room's laser frames (VenueStep.lasers) on their lasers, every laser dark while the frame has none; then one
---     workspace:BulkMoveTo of every head part that moved. An intent or laser frame naming no bound fixture is skipped,
+--     whose manifest fixture id it names (StadiumHeads.step and light, then its cone: StadiumCones.update), every head
+--     and cone dark while the frame has none; the room's laser frames (VenueStep.lasers) on their lasers, every laser
+--     dark while the frame has none; then one workspace:BulkMoveTo of every head part (and cone patch) that moved. An intent or laser frame naming no bound fixture is skipped,
 --     warned once
 --   StadiumRig.rest(rig)
---     every head at its rest and dark, every laser dark with its beams' ends as built: the rig as built
+--     every head at its rest and dark (its cone dark), every laser dark with its beams' ends as built: the rig as built
+--   StadiumRig.close(rig)
+--     the cones' instances destroyed (StadiumCones.close), each carrier taken off its head; nothing for a rig with no
+--     cones. VenueRigSession's scope runs it at stop
 --   StadiumRig.counts(rig) -> (heads, lasers)
 --     the heads and lasers bound
 -- Allocation per frame: none but the moved parts' frames (CFrames) and a NumberSequence per new level step and full
--- transparency, made once. State: each rig's own; the module holds none. ModuleScript at
+-- transparency (ConeShape.transparency), made once. State: each rig's own; the module holds none. ModuleScript at
 -- ReplicatedStorage.DalbitClub.StadiumRig. Mirror of studio/club/client/StadiumRig.luau.
+local ConeShape = require("./ConeShape")
+local StadiumCones = require("./StadiumCones")
 local StadiumHeads = require("./StadiumHeads")
 local StadiumLasers = require("./StadiumLasers")
 local StadiumRigNames = require("./StadiumRigNames")
@@ -44,6 +52,7 @@ export type Deps = {
 	manifest: ShowTypes.Manifest,
 	heads: StadiumHeads.Values,
 	lasers: StadiumLasers.Values,
+	cones: StadiumCones.Values?,
 	warn: (message: string) -> (),
 }
 export type Rig = {
@@ -54,6 +63,7 @@ export type Rig = {
 	byId: { [string]: number },
 	heads: { [number]: Head },
 	lasers: { [string]: Laser },
+	cones: StadiumCones.Cones?,
 	headCount: number,
 	laserCount: number,
 	dirty: { [Model]: boolean },
@@ -99,6 +109,7 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 		byId = {},
 		heads = {},
 		lasers = {},
+		cones = nil,
 		headCount = 0,
 		laserCount = 0,
 		dirty = {},
@@ -119,7 +130,7 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 			if found ~= nil then
 				return found
 			end
-			local made = NumberSequence.new(1 - (1 - t) * level)
+			local made = NumberSequence.new(ConeShape.transparency(t, level))
 			byLevel[level] = made
 			return made
 		end,
@@ -132,6 +143,9 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 	}
 	for i, f in deps.manifest.fixtures do
 		rig.byKey[f.bindingKey], rig.byId[f.id] = i, i
+	end
+	if deps.cones ~= nil then
+		rig.cones = StadiumCones.new(root, deps.cones, rig.warnOnce)
 	end
 	for _, d in root:GetDescendants() do
 		mark(rig, d)
@@ -155,7 +169,7 @@ local function bind(rig: Rig, model: Model)
 	if index ~= nil then
 		local fixture = rig.deps.manifest.fixtures[index]
 		local old = rig.heads[index]
-		local new = if inRig then StadiumHeads.bind(model, fixture, old, rig.warnOnce) else nil
+		local new = if inRig then StadiumHeads.bind(model, fixture, old, rig.warnOnce, rig.deps.heads.angle) else nil
 		if inRig and model:GetAttribute(A.Id) ~= fixture.id then
 			rig.warnOnce(model.Name .. ":id", "head " .. model.Name .. "'s " .. A.Id .. " isn't its manifest id")
 		end
@@ -164,6 +178,12 @@ local function bind(rig: Rig, model: Model)
 			rig.heads[index] = new
 		else
 			rig.heads[index] = nil
+		end
+		local cones = rig.cones
+		if cones ~= nil and new ~= nil then
+			StadiumCones.bind(cones, index, new)
+		elseif cones ~= nil then
+			StadiumCones.drop(cones, index)
 		end
 		return
 	end
@@ -188,14 +208,23 @@ local function refresh(rig: Rig)
 	end
 end
 
+-- every head dark, its cone too
+local function darkHeads(rig: Rig)
+	local values, cones = rig.deps.heads, rig.cones
+	for index, h in rig.heads do
+		StadiumHeads.dark(h, values, rig.seq)
+		if cones ~= nil then
+			StadiumCones.dark(cones, index)
+		end
+	end
+end
+
 local function heads(rig: Rig, frame: VenueShow.Frame, dt: number)
-	local values = rig.deps.heads
+	local values, cones = rig.deps.heads, rig.cones
 	if frame.headCount == 0 then
 		if rig.headsLit then
 			rig.headsLit = false
-			for _, h in rig.heads do
-				StadiumHeads.dark(h, values, rig.seq)
-			end
+			darkHeads(rig)
 		end
 		return
 	end
@@ -204,9 +233,12 @@ local function heads(rig: Rig, frame: VenueShow.Frame, dt: number)
 		local intent = frame.heads[i]
 		local index = rig.byId[intent.fixtureId]
 		local h = if index ~= nil then rig.heads[index] else nil
-		if h ~= nil then
-			StadiumHeads.step(h, intent, dt, rig.parts, rig.frames)
+		if index ~= nil and h ~= nil then
+			local moved = StadiumHeads.step(h, intent, dt, rig.parts, rig.frames)
 			StadiumHeads.light(h, intent, values, rig.seq)
+			if cones ~= nil then
+				StadiumCones.update(cones, index, h, moved, dt, rig.parts, rig.frames, rig.seq)
+			end
 		else
 			rig.warnOnce(
 				"head",
@@ -261,13 +293,21 @@ function StadiumRig.rest(rig: Rig)
 	refresh(rig)
 	for _, h in rig.heads do
 		StadiumHeads.rest(h, rig.parts, rig.frames)
-		StadiumHeads.dark(h, rig.deps.heads, rig.seq)
 	end
+	darkHeads(rig)
 	for _, l in rig.lasers do
 		StadiumLasers.rest(l)
 	end
 	rig.headsLit, rig.lasersLit = false, false
 	move(rig)
+end
+
+function StadiumRig.close(rig: Rig)
+	local cones = rig.cones
+	if cones ~= nil then
+		rig.cones = nil
+		StadiumCones.close(cones, rig.heads)
+	end
 end
 
 function StadiumRig.counts(rig: Rig): (number, number)
