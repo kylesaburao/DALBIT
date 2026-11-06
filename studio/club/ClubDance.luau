@@ -1,14 +1,18 @@
 --!strict
--- ECLIPSE's dancing (brief 18 item 16): which move a dancer plays, at the playing track's tempo and on its beat; the
--- crowd moments on a peak; the Jumpstyle pairs; the glowsticks. ClubLife's dancers (the pit's and the VIP floor's) and
--- the B2B's hype DJs dance through it. Values from Kit.ClubLife.
---   ClubDance.start(o)        -- in the place: the controller ClubLife plays its dancers through, from
---                             -- o = { Kit, NpcBody, clubState (ServerStorage.<Event.folder>), player (the venue's zone
---                             -- player, ClubLifeMusic.player: nil while it is absent), rng (a Random), owner (ClubLife's
---                             -- script), beatSource (ClubLifeDeps' ClubBeat source; nil: the cue map's grid, warned while
---                             -- the Dancers switch is on) }. It hears the drop signal
---                             -- (clubState.<Kit.ClubLife.DropSignal>, whenever that exists) and ticks every Tick while
---                             -- owner is parented
+-- A venue's dancing (brief 18 item 16, brief 46 item 40): which move a dancer plays, at the playing track's tempo and
+-- on its beat; the crowd moments on a peak; the Jumpstyle pairs; the glowsticks. ClubLife's dancers (the pit's and the
+-- VIP floor's), the B2B's hype DJs and a show venue's crowd and DJs (VenueStage) dance through it. Values from
+-- Kit.ClubLife.
+--   ClubDance.start(o)        -- in the place: one venue's controller, from o = { Kit, NpcBody, venue (its id, in the
+--                             -- warnings), zone (its music zone), hard (its hard track keys), config (the name of its
+--                             -- Configuration in ReplicatedStorage, read for its Dancers switch and its published
+--                             -- tempos), eventAttribute (the event's attribute on clubState), dropSignal (its name in
+--                             -- clubState), clubState (ServerStorage.<its event folder>), player (the venue's zone
+--                             -- player, ClubLifeMusic.playerOf: nil while it is absent), rng (a Random), owner (the
+--                             -- ClubLife script), beatSource (ClubLifeDeps' ClubBeat source; nil: the cue map's grid,
+--                             -- warned while the Dancers switch is on) }. It hears the drop signal
+--                             -- (clubState.<dropSignal>, whenever that exists) and ticks every Tick while owner is
+--                             -- parented. ClubLifeSetup.startDance passes ECLIPSE's values
 --   ClubDance.new(env)        -- the controller itself (DanceCrowd's), pure Luau over env (below), so the offline tests
 --                             -- (studio/club/tests/dance.luau) drive it:
 --     crowd:play(npc)         -- npc's next move, drawn and played on the beat (ClubLife's danceTrack)
@@ -20,7 +24,10 @@
 --     crowd:stint(npc)        -- a dancing stint starts (ClubLife's dance): npc may pick the sticks up for it
 --     crowd:rest(npc)         -- the stint is over: its sticks go
 --     crowd:pair()            -- a pair now, if two free dancers stand a pair's gap apart
---     crowd:perform(npc, name, offset?) -- play name on npc at the track's tempo, from offset or on the beat
+--     crowd:perform(npc, name, offset?) -- play name on npc at the track's tempo, from offset or on the beat; lock()
+--                             -- keeps a move it started on the grid (VenueStage's DJs' acts, npc.dances holding them)
+--     crowd:rate(name)        -- name's playback speed now (DanceTempo.rate at the playing track's tempo and the hype)
+--     crowd:music()           -- the playing track's key, its tempo, seconds into it and its shared beat
 --     crowd:held(npc)         -- whether a moment or pair holds npc (ClubLife keeps it in place, no drift or shuffle,
 --                             -- until it is released)
 --   ClubDance.weights(C, kind, boosted, clubber) -- the move sets' shares for a kind of track (Kit.ClubLife.Mix's
@@ -37,9 +44,9 @@
 --                             -- holding, puts them down) as the event mode changes from one to the other
 --   ClubDance.sticks(character) -- a Neon stick (ClubStick's) welded in each hand; returns the function that removes them
 --
--- The draw: a dancer's kind of track is Hard on a key of ECLIPSE's Kit.Sound.Party list and Club otherwise; a hype DJ
--- (an npc with a role, ClubLife's DJs) draws Hype. An experienced clubber (npc.clubber, set by ClubLife's spawn; about
--- a third of the crowd) weighs the hard set ClubberHard times as much on every track. A set is drawn by its Mix share
+-- The draw: a dancer's kind of track is Hard on a key of env.hard (the venue's hard track keys) and Club otherwise; a
+-- hype DJ (an npc with a role, ClubLife's DJs) draws Hype. An experienced clubber (npc.clubber, set by the venue's spawn;
+-- about a third of the crowd) weighs the hard set ClubberHard times as much on every track. A set is drawn by its Mix share
 -- among the sets the npc has a loaded move in (an id of 0 is not loaded), then a move of that set: one of the dancer's
 -- favourites of the set (FavouriteCount of its loaded moves, picked on first use) at FavouriteShare, else another. For DropBoost phrases
 -- after a drop on a hard track or in the event (DanceTempo.hyped; PhraseBeats beats at the track's tempo; a track
@@ -47,10 +54,10 @@
 -- club track's drop on a normal night lifts nothing.
 -- Tempo: every move, a hype DJ's too, plays at DanceTempo.rate for the track's tempo (Kit.ClubLife.Tempo; none, speed
 -- 1): the track's tempo on a normal night's club track, whole beat cycles (Kit.ClubLife.HardCycle) on a hard track or
--- in the event (DanceTempo.hyped), from DanceTempo.position, so its beat 0 lands on the track's beat grid, counted from
--- its cue map's first cue. With the Dancers switch on (ReplicatedStorage.ClubLife's ShowBeatDancers attribute,
--- Kit.ClubLife.ShowBeat.Dancers as ClubLife publishes it, read at each lookup so a flip in Studio switches the server
--- and the clients together) and the track's shared beat at
+-- in the event (DanceTempo.hyped over o.hard), from DanceTempo.position, so its beat 0 lands on the track's beat grid,
+-- counted from its cue map's first cue. With the Dancers switch on (the ShowBeatDancers attribute on o.config:
+-- ReplicatedStorage.ClubLife's is Kit.ClubLife.ShowBeat.Dancers as ClubLife publishes it, read at each lookup so a flip
+-- in Studio switches the server and the clients together) and the track's shared beat at
 -- hand (ClubLifeDeps' ClubBeat Source), the grid is that beat instead (DanceTempo.positionAt and steerAt at the
 -- Track's nominal bpm), so a tempo that drifts moves the loops with it; off, or no Track (warned once per track), the
 -- cue map's grid. Every LockTick lock() sets each playing move's speed again (an event or track change takes
@@ -75,16 +82,15 @@
 -- moving (npc) -> boolean, facing (npc) -> rotation, setFacing (npc, rotation), toward (npc, other) -> rotation, sticks
 -- (npc) -> remover, random (seed) -> a Random (ClubDance.lag's; Random.new when nil), drop (a drop cue's kind,
 -- ClubCues.KIND.drop), warn (message) (Roblox's warn in the place), grid (key) -> Grid? (the track's shared beat while
--- the Dancers switch is on; DanceCrowd.Grid), published (key) -> bpm? (ClubLife's published Tempo_<key>). An npc is NpcBody's record (ClubDance.Npc: name,
+-- the Dancers switch is on; DanceCrowd.Grid), published (key) -> bpm? (the Tempo_<key> on o.config). An npc is NpcBody's record (ClubDance.Npc: name,
 -- dances, action, model, role); its state here is npc.club (ClubDance.State).
 --   ClubDance.BUSY            -- what holds a dancer (npc.club.busy): BUSY.Moment, BUSY.Pair
 -- Types: DanceCrowd's (Track, State, Npc, Tempo, Values, Env, Grid, Crowd), and start's Options: o.Kit as PlaceKit (Values and
--- the place's own Kit.ClubLife values, PlaceValues; Kit.Sound's lists) and o.NpcBody as Body; StickKit, ClubStick's
--- Kit, for the sticks.
+-- the place's own Kit.ClubLife values, PlaceValues) and o.NpcBody as Body; StickKit, ClubStick's Kit, for the sticks.
 -- Warnings, each reason once per controller: a dancer with no loaded move for its kind of track (it stands), a moment
--- or pair with no beat to time it, a pair partner's move that does not load, a cue that is not a table. start() warns
--- on a missing SoundZone or DropSignal, each time the ECLIPSE player goes missing (the dancers then dance at speed 1
--- from their loops' starts) and on a hand a stick has no place in.
+-- or pair with no beat to time it, a pair partner's move that does not load, a cue that is not a table. start() warns,
+-- naming the venue, on a missing zone or drop signal and each time the venue's player goes missing (the dancers then
+-- dance at speed 1 from their loops' starts); ClubDance.sticks on a hand a stick has no place in.
 -- ModuleScript at ServerScriptService.DalbitClub.ClubDance. Mirror of studio/club/ClubDance.luau in the project folder.
 local ClubDance = {}
 
@@ -127,21 +133,17 @@ type PlaceTempo = Tempo & {
 	grids: (BeatSource, () -> boolean, (string, string?) -> ()) -> (string?) -> DanceCrowd.Grid?,
 }
 
--- the Kit values the place's side reads: Kit.ClubLife's (the controller's, start's and the env's) and ECLIPSE's
--- playlists (the sticks read the place's Kit through ClubStick)
+-- the Kit values the place's side reads: Kit.ClubLife's (the controller's, start's and the env's; the sticks read the
+-- place's Kit through ClubStick)
 export type PlaceValues = DanceCrowd.Values & {
 	Anim: { [string]: number }, -- a move's animation id
-	Event: { event: string }, -- the club state's event attribute
-	SoundZone: string?,
-	DropSignal: string?,
-	TempoAttribute: string, -- a track's published tempo's prefix on ReplicatedStorage.ClubLife
+	TempoAttribute: string, -- a track's published tempo's prefix on the venue's Configuration
 	Tick: number,
 	LockTick: number,
 	MovingSpeed: number,
 }
 export type PlaceKit = {
 	ClubLife: PlaceValues,
-	Sound: { Party: { [string]: { string } }, Playlists: { [string]: { string } } },
 }
 
 -- NpcBody's functions the env calls
@@ -151,10 +153,16 @@ export type Body = {
 	facing: (Vector3, Vector3) -> CFrame,
 }
 
--- ClubDance.start's options (ClubLife's)
+-- ClubDance.start's options (a venue's: ClubLifeSetup.startDance's and VenueStage's)
 export type Options = {
 	Kit: PlaceKit,
 	NpcBody: Body,
+	venue: string, -- the venue's id, in the warnings
+	zone: string?, -- its music zone (nil: warned, the dancers at speed 1)
+	hard: { string }, -- its hard track keys
+	config: string, -- the name of its Configuration in ReplicatedStorage
+	eventAttribute: string, -- its event's attribute on clubState
+	dropSignal: string?, -- the drop signal's name in clubState (nil: warned, no drop boost and no moments)
 	clubState: Instance,
 	player: () -> Instance?, -- the venue's zone player (ClubLifeMusic.player), nil while it is absent
 	rng: Random,
@@ -206,36 +214,48 @@ function ClubDance.sticks(character: Model): () -> ()
 end
 
 -- ---------------------------------------------------------------- in the place
--- ReplicatedStorage.ClubLife, the Configuration ClubLife publishes (nil while it is not there)
-local function lifeConfig(): Instance?
-	local ReplicatedStorage = game:GetService("ReplicatedStorage")
-	local ClubNames = require(ReplicatedStorage.DalbitClub.ClubNames)
-	return ReplicatedStorage:FindFirstChild(ClubNames.Inst.ClubLife)
+-- ReplicatedStorage.<o.config>, the Configuration the venue publishes (nil while it is not there)
+local function lifeConfig(o: Options): Instance?
+	return game:GetService("ReplicatedStorage"):FindFirstChild(o.config)
 end
 
--- the crowd's shared beat while ReplicatedStorage.ClubLife's ShowBeatDancers is true (DanceTempo.grids over
+-- the warnings' prefix, naming the venue
+local function prefixOf(o: Options): string
+	return MODULE .. " " .. o.venue .. ": "
+end
+
+-- DanceTempo with its hype read over the venue's own hard set
+local function venueTempo(DanceTempo: PlaceTempo, hard: { string }): PlaceTempo
+	local view = table.clone(DanceTempo)
+	view.hyped = function(eventOn: boolean, key: string?): boolean
+		return DanceTempo.hyped(eventOn, key, hard)
+	end
+	return view
+end
+
+-- the crowd's shared beat while the ShowBeatDancers attribute on the venue's Configuration is true (DanceTempo.grids over
 -- o.beatSource); nil without a source (warned once while the switch is on): the cue map's grid
 local function sharedGrid(o: Options, DanceTempo: PlaceTempo): ((string) -> DanceCrowd.Grid?)?
 	local isOn = function()
-		local life = lifeConfig()
+		local life = lifeConfig(o)
 		return life ~= nil and life:GetAttribute(ClubLifeNames.Attr.ShowBeatDancers) == true
 	end
 	local source = o.beatSource
 	if source == nil then
 		if isOn() then
-			warn(WARN_PREFIX .. "no shared beat source: the dancers keep the cue map's grid")
+			warn(prefixOf(o) .. "no shared beat source: the dancers keep the cue map's grid")
 		end
 		return nil
 	end
 	local ClubWarn = require(game:GetService("ReplicatedStorage").DalbitClub.ClubWarn)
-	return DanceTempo.grids(source, isOn, ClubWarn.new(MODULE, warn))
+	return DanceTempo.grids(source, isOn, ClubWarn.new(MODULE .. " " .. o.venue, warn))
 end
 
--- the controller's env over the place's npcs (NpcBody's records) and the ECLIPSE player
+-- the controller's env over the place's npcs (NpcBody's records) and the venue's player
 local function placeEnv(o: Options, DanceTempo: PlaceTempo, drop: string): Env
-	local Kit, NpcBody = o.Kit, o.NpcBody
-	local C = Kit.ClubLife
-	local zone: string? = C.SoundZone
+	local NpcBody = o.NpcBody
+	local C = o.Kit.ClubLife
+	local zone = o.zone
 	local lost = false -- the player is missing now (said once each time it goes)
 	local function music(): (string?, number?)
 		if zone == nil then
@@ -245,7 +265,7 @@ local function placeEnv(o: Options, DanceTempo: PlaceTempo, drop: string): Env
 		if p == nil then
 			if not lost then
 				lost = true
-				warn(WARN_PREFIX .. "no player for the " .. zone .. " zone: dancers at speed 1")
+				warn(prefixOf(o) .. "no player for the " .. zone .. " zone: dancers at speed 1")
 			end
 			return nil, nil
 		end
@@ -254,13 +274,13 @@ local function placeEnv(o: Options, DanceTempo: PlaceTempo, drop: string): Env
 	end
 	return {
 		C = C,
-		hard = if zone ~= nil then Kit.Sound.Party[zone] else {},
-		tempo = DanceTempo,
+		hard = o.hard,
+		tempo = venueTempo(DanceTempo, o.hard),
 		rng = o.rng,
 		clock = os.clock,
 		music = music,
 		eventOn = function()
-			return o.clubState:GetAttribute(C.Event.event) == true
+			return o.clubState:GetAttribute(o.eventAttribute) == true
 		end,
 		setAction = NpcBody.setAction,
 		load = function(npc, name)
@@ -293,7 +313,7 @@ local function placeEnv(o: Options, DanceTempo: PlaceTempo, drop: string): Env
 		end,
 		grid = sharedGrid(o, DanceTempo),
 		published = function(key: string): number?
-			local life = lifeConfig()
+			local life = lifeConfig(o)
 			local bpm = if life ~= nil then life:GetAttribute(C.TempoAttribute .. key) else nil
 			return if type(bpm) == "number" then bpm else nil
 		end,
@@ -333,15 +353,15 @@ function ClubDance.start(o: Options): Crowd
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local DanceTempo = require(ReplicatedStorage.DalbitClub.DanceTempo)
 	local ClubCues = require(ReplicatedStorage.DalbitClub.ClubCues)
-	if C.SoundZone == nil then
-		warn(WARN_PREFIX .. "no Kit.ClubLife.SoundZone: the dancers dance at speed 1 from their loops' starts")
+	if o.zone == nil then
+		warn(prefixOf(o) .. "no music zone: the dancers dance at speed 1 from their loops' starts")
 	end
 	local crowd = ClubDance.new(placeEnv(o, DanceTempo, ClubCues.KIND.drop))
-	-- without a DropSignal name there are no cues: no drop boost and no moments
-	if C.DropSignal ~= nil then
-		hearDrops(o, crowd, C.DropSignal)
+	-- without a drop signal's name there are no cues: no drop boost and no moments
+	if o.dropSignal ~= nil then
+		hearDrops(o, crowd, o.dropSignal)
 	else
-		warn(WARN_PREFIX .. "no Kit.ClubLife.DropSignal: no drop boost and no moments")
+		warn(prefixOf(o) .. "no drop signal: no drop boost and no moments")
 	end
 	task.spawn(function()
 		while o.owner.Parent ~= nil do

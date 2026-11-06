@@ -3,9 +3,11 @@
 -- ReplicatedStorage and a pumped task.delay. A level published within the grace warns nothing, a level never published warns
 -- once, and a publish after the warning is still read. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/venuesignals.luau studio/club/VenueSignals.luau
+-- It also covers the event folder and its signal (stateFolder, bindable): made once when missing, found when there.
 -- The Luau command line can't give a required module globals (studio/npc/tests/kit.luau), so VenueSignals comes in as text
 -- and loads here behind a fake environment.
 local signalsSrc = ...
+local ClubLifeNames = require("../ClubLifeNames")
 local ClubWarn = require("../client/ClubWarn")
 
 local passed, failed = 0, {}
@@ -76,6 +78,31 @@ local function harness(): any
 	local env: any = {
 		type = type,
 		table = table,
+		require = function(): any
+			return ClubLifeNames
+		end,
+		Instance = {
+			new = function(class: string): any
+				local made = newInstance(class)
+				local parent: any = nil
+				function made.IsA(_: any, name: string): boolean
+					return name == class
+				end
+				return setmetatable(made, {
+					__newindex = function(t: any, k: string, v: any)
+						if k == "Parent" then
+							parent = v
+							v.add(t)
+						else
+							rawset(t, k, v)
+						end
+					end,
+					__index = function(_: any, k: string): any
+						return if k == "Parent" then parent else nil
+					end,
+				})
+			end,
+		},
 		game = {
 			GetService = function(): any
 				return h.rs
@@ -151,6 +178,24 @@ test("a level published after the warning is still read", function()
 	h.publish()
 	eq(h.level.read(), LEVEL, "the level read")
 	eq(#h.warnings, 1, "the one warning")
+end)
+
+local EVENT = { folder = "Show", event = "Event", count = "Count" }
+
+test("stateFolder makes the folder once, its attributes set when unset; bindable makes its signal once", function()
+	local h = harness()
+	local folder = h.signals.stateFolder(h.rs, EVENT)
+	eq(folder.Name, EVENT.folder, "its name")
+	eq(h.rs.children[EVENT.folder], folder, "under the storage")
+	eq(folder:GetAttribute(EVENT.event), false, "the event off")
+	eq(folder:GetAttribute(EVENT.count), 0, "the count")
+	folder:SetAttribute(EVENT.event, true)
+	eq(h.signals.stateFolder(h.rs, EVENT), folder, "found again")
+	eq(folder:GetAttribute(EVENT.event), true, "its value kept")
+	local signal = h.signals.bindable(folder, "Drop")
+	eq(signal.Name, "Drop", "the signal's name")
+	eq(folder.children.Drop, signal, "in the folder")
+	eq(h.signals.bindable(folder, "Drop"), signal, "found again")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
