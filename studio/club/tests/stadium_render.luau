@@ -1,6 +1,6 @@
 --!strict
 -- Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulShow.luau studio/context/SeoulProduction.luau studio/context/SeoulProductionSound.luau studio/club/client/StadiumHeads.luau studio/club/client/LaserFan.luau studio/club/client/StadiumRig.luau studio/club/client/VenueRigSession.luau studio/context/seoul_production_fixtures.py studio/club/client/StadiumCones.luau studio/club/client/StadiumHaze.luau studio/club/client/VenuePlans.luau studio/club/client/BeamLimit.luau studio/club/client/StadiumLaserStops.luau studio/context/seoul_production_compounds.py studio/club/client/BeamCast.luau studio/club/client/LaserSystem.luau studio/context/seoul_production_rig.py studio/club/client/StadiumStrips.luau studio/club/client/ClubRigLed.luau studio/club/client/RigWatch.luau studio/club/client/StadiumFixtures.luau
+--     python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulShow.luau studio/context/SeoulProduction.luau studio/context/SeoulProductionSound.luau studio/club/client/StadiumHeads.luau studio/club/client/LaserFan.luau studio/club/client/StadiumRig.luau studio/club/client/VenueRigSession.luau studio/context/seoul_production_fixtures.py studio/club/client/StadiumCones.luau studio/club/client/StadiumHaze.luau studio/club/client/VenuePlans.luau studio/club/client/BeamLimit.luau studio/club/client/StadiumLaserStops.luau studio/context/seoul_production_compounds.py studio/club/client/BeamCast.luau studio/club/client/LaserSystem.luau studio/context/seoul_production_rig.py studio/club/client/StadiumStrips.luau studio/club/client/ClubRigLed.luau studio/club/client/RigWatch.luau studio/club/client/StadiumFixtures.luau studio/club/client/StadiumStrobes.luau
 -- Prints PASS or FAIL per check, then "DONE ALL PASS" or errors on a failure.
 -- Offline test of the renderer for a show rig with no ClubRig script (brief 42 answers 143 and 144): StadiumRig, its
 -- StadiumHeads and LaserFan, and VenueRigSession, on the REAL stadium rig. SeoulProduction.build builds SeoulPlan's
@@ -74,6 +74,10 @@
 --     rig that holds no run; a part or a whole run streaming out goes back as built and is rebound when it returns; bad
 --     attributes and a fixture with no part warn once; no music, and stop, restore Transparency and Color; LedWalls
 --     off leaves every part as built;
+--   the room's fields on the venue's bus (RoomBus through the session): a frame's bus.led holds the arch's levels, its
+--     bus.wash its wash and its bus.strobe its strength, under reduce motion all nil whatever the heads' level, at any
+--     other level and with no levels at all written, nil with no room, no music and at stop; bus.vip stays nil, and neither
+--     RoomLed nor RoomVip warns of the Glass, Leak and Vip the stadium lacks;
 --   the rings' underside lines (the real Frame's RingLines chunk, every Neon part of the Frame not in Columns, on the
 --     nearest side strip's sample by UndersideMap): the chunk names are the generator's; a frame's level and share move
 --     and tint them with that strip, all of allLit's checks above and below hold for them; the chunk or one line streaming
@@ -96,11 +100,16 @@
 --     back on the next frame; no music clears the cue and stop stops it; through a whole STROBE BURST on the real rules, over a
 --     frame whose heads and lasers pulse, no head, cone, laser, wash or cabinet changes (the same frames do without the cue)
 --     and the strips' flashes a second stay at or under the venue's Show.Flash.MaxRate;
+--   the bars' strobe lights (StadiumStrobes over the session): every bar's lens has one SurfaceLight, Kit.Light.ClubStrobe's,
+--     built off; on while bus.strobe is true, off on false and on nil (reduce motion, BASELINE, the Strobes switch off);
+--     written only on a change; a staff dark cue holds them off, STROBE BURST follows its lit and stays off under reduce
+--     motion, LASER SWEEP leaves the bus's; a light streaming out goes off, one streaming in mid-flash takes the flash, its
+--     lens arriving first or itself; off with no music and on release; no light bound warns once;
 --   the forced scene: the rig's attribute (the venue's Show.ForceScene) reaches the frame's input as a SceneId, a bad
 --     value warns once and plays the plan, and clearing it returns to the plan.
-local kitSrc, partsSrc, readSrc, rowsSrc, showSrc, prodSrc, soundSrc, headsSrc, fanSrc, rigSrc, sessionSrc, pySrc, conesSrc, hazeSrc, plansSrc, limitSrc, stopsSrc, compoundsSrc, castSrc, systemSrc, framePySrc, stripsSrc, ledSrc, watchSrc, fixturesSrc =
+local kitSrc, partsSrc, readSrc, rowsSrc, showSrc, prodSrc, soundSrc, headsSrc, fanSrc, rigSrc, sessionSrc, pySrc, conesSrc, hazeSrc, plansSrc, limitSrc, stopsSrc, compoundsSrc, castSrc, systemSrc, framePySrc, stripsSrc, ledSrc, watchSrc, fixturesSrc, strobesSrc =
 	...
-assert(fixturesSrc ~= nil, "pass the sources the header lists")
+assert(strobesSrc ~= nil, "pass the sources the header lists")
 local Mock = require("../../context/tests/seoul_mock")
 local SeoulNames = require("../../context/SeoulNames")
 local SeoulPlan = require("../../context/SeoulPlan")
@@ -125,7 +134,6 @@ local ClubWarn = require("../client/ClubWarn")
 local RaveBuses = require("../client/RaveBuses")
 local RaveShow = require("../client/RaveShow")
 local RoomSettings = require("../client/RoomSettings")
-local RoomWash = require("../client/RoomWash")
 local VenueColours = require("../client/VenueColours")
 local VenueAt = require("../client/VenueAt")
 local VenueHeadLevels = require("../client/VenueHeadLevels")
@@ -1550,6 +1558,7 @@ local RigWatch = modules.RigWatch
 modules.VenueLevel = VenueLevel
 modules.StadiumStrips = Mock.load(stripsSrc, "StadiumStrips", modules)
 local StadiumStrips = modules.StadiumStrips
+modules.StadiumStrobes = Mock.load(strobesSrc, "StadiumStrobes", modules)
 modules.VenuePlans = Mock.load(plansSrc, "VenuePlans", modules)
 modules.StadiumHaze = Mock.load(hazeSrc, "StadiumHaze", modules)
 -- the blasts' calls the session makes (their parts are ClubBlasts'; their plan studio/club/tests/show/stadium_blasts.luau)
@@ -1606,7 +1615,6 @@ local function busAt(level: number?): boolean
 	return true
 end
 modules.RoomSettings = RoomSettings
-modules.RoomWash = RoomWash
 modules.EclipseShow = EclipseShow
 modules.SeoulRoom = SeoulRoom
 modules.ClubNames = ClubNames
@@ -2761,11 +2769,68 @@ local function startLeds(v: any, h: any): any
 	})
 end
 
+-- whether the venue's bus holds the stubbed frame's arch: exactly the walls' keys, each its levels on every row
+local function busHoldsArch(scale: number): boolean
+	local held = bus.led
+	if held == nil then
+		return false
+	end
+	local keys = 0
+	for _ in held do
+		keys += 1
+	end
+	if keys ~= #FX.led.LedWalls then
+		return false
+	end
+	for k, f in FX.led.LedWalls do
+		local list = held[f.key]
+		if list == nil or #list ~= f.cols * f.rows then
+			return false
+		end
+		for row = 1, f.rows do
+			for col = 1, f.cols do
+				if not near(list[(row - 1) * f.cols + col], levelAt(k, col, scale)) then
+					return false
+				end
+			end
+		end
+	end
+	return true
+end
+-- a stubbed room frame with an ambient wash at the venue's floor too
+local function washedFrame(): any
+	local out = roomFrame(1, 0, ACCENT_A)
+	out.room.hasWash = true
+	out.room.wash = { role = RoomNames.ColourRole.Ambient, mix = venue.Show.Arch.floor }
+	return out
+end
+-- whether every room field the stadium has is written from washedFrame, at no strobe
+local function busWritten(): boolean
+	return busHoldsArch(1) and bus.wash ~= nil and bus.strobe == false
+end
+local function busClear(): boolean
+	return bus.led == nil and bus.wash == nil and bus.strobe == nil and bus.vip == nil
+end
+
 localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
 Mock.clearWarnings()
+local function warnedWith(text: string): number
+	local n = 0
+	for _, message in Mock.warnings do
+		n += if string.find(message, text, 1, true) ~= nil then 1 else 0
+	end
+	return n
+end
 local builtStrips = litAtBuilt(allLit)
 check(builtStrips, "before the session every strip and bar is as built")
 local leds = startLeds(venue, handle)
+check(
+	warnedWith("RoomLed") == 0,
+	`the LED writer warns nothing of the stadium's missing Glass and Leak ({Mock.warnings[1]})`
+)
+check(warnedWith("RoomVip") == 0, `the VIP writer warns nothing of the stadium's missing inlay ({Mock.warnings[1]})`)
+check(warnedWith("no module turns") == 1, "the family check warns its one line")
+check(warnedWith("Strobes") == 0, "the family check doesn't name Strobes: StadiumStrobes reads bus.strobe")
 
 -- a frame's arch moves every strip and bar by level, and the accent colours every one whatever its share
 music.TimePosition = 20
@@ -2775,6 +2840,9 @@ check(showsLevels(strips, 1), "a frame's arch moves every strip's Transparency b
 check(showsLevels(bars, 1), "a frame's arch moves every bar's Lens Transparency by its level")
 check(showsLevels(reveals, 1), "a frame's arch moves every reveal part's Transparency by its level")
 check(showsLevels(lines, 1), "a frame's arch moves every underside line by its nearest strip's sample")
+check(busHoldsArch(1), "the frame's arch levels are on the venue's bus.led")
+check(bus.strobe == false, "a frame with a row and no strobe gives the venue's bus.strobe false")
+check(bus.vip == nil, "the stadium's bus.vip stays nil: it has no inlay")
 local withNeighbour = true
 for _, l in lines do
 	withNeighbour = withNeighbour and near(l.part.Transparency, lineStrip[l.part].part.Transparency)
@@ -2807,6 +2875,7 @@ flashFrame.room.strobe = 0.5
 frame = flashFrame
 render:Fire(1 / 60)
 check(showsTint(allLit, 1, WHITE), "the room's strobe strength: every part goes Kit's white on the hit")
+check(bus.strobe == true, "the room's strobe strength gives the venue's bus.strobe true")
 check(showsTint(reveals, 1, WHITE), "a reveal goes white on the hit, not its built colour")
 frame = roomFrame(0.5, 0, ACCENT_A)
 render:Fire(1 / 60)
@@ -2814,6 +2883,7 @@ check(showsTint(allLit, 1, VIOLET), "the hit over: the accent again")
 frame = aimAll(0, 0, 1) :: any
 render:Fire(1 / 60)
 check(showsTint(allLit, 0, VIOLET), "no room: the built colour")
+check(busClear(), "no room: no room field on the venue's bus")
 
 -- BASELINE: a room but no row, the wall's own pattern and lift in the accent, moving with the song
 local baseline = aimAll(0, 0, 1) :: any
@@ -2859,7 +2929,26 @@ for _, f in { baseline, roomFrame(1, 1, ACCENT_A) } do
 end
 check(held, "reduce motion holds every strip and bar steady at LedPeak")
 check(showsTint(allLit, 1, VIOLET), "reduce motion shows the accent")
+-- reduce motion clears the room's fields, at any level the heads report; they come back at every other level
+local levelOf = levelsSeen.level
+levelsSeen.level = function(): string?
+	return ClubRave.RAVE
+end
+frame = washedFrame()
+render:Fire(1 / 60)
+check(busClear(), "reduce motion leaves wash, LED and strobe off the bus, whatever the heads' level")
+local calmHeld = true
+for _, l in allLit do
+	calmHeld = calmHeld and near(l.part.Transparency, ledT(D.LED_PEAK))
+end
+check(calmHeld, "reduce motion holds the strips at LedPeak with the bus clear")
 localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
+render:Fire(1 / 60)
+check(busWritten(), "at the heads' Rave the wash, LED and strobe are on the venue's bus")
+check(showsLevels(allLit, 1), "at the heads' Rave the strips show the bus's levels")
+levelsSeen.level = levelOf
+render:Fire(1 / 60)
+check(busWritten(), "with no heads' level (Club) they are on the venue's bus")
 
 -- a part streaming out goes back as built and is rebound when it returns
 local out1, run1 = strips[1], rigRuns[1]
@@ -3080,8 +3169,18 @@ check(noWarn, `the rig's runs and bars warn nothing ({Mock.warnings[1]})`)
 
 -- stop: Transparency and Color as built, nothing left connected
 local cueStops = cueCalls.stop
+frame = washedFrame()
+render:Fire(1 / 60)
+check(busWritten(), "before stop the room's fields are on the venue's bus")
+tagRemoved:Fire(music)
+render:Fire(1 / 60)
+check(busClear(), "no music clears the room's fields")
+tagAdded:Fire(music)
+render:Fire(1 / 60)
+check(busWritten(), "the music back, the room's fields again")
 leds.scope:clean()
 leds.release()
+check(busClear(), "stop clears the room's fields")
 check(cueCalls.stop == cueStops + 1, "stop stops the staff's cues")
 check(litAtBuilt(allLit), "stop restores every strip's and bar's Transparency and Color")
 check(cornersAtBuilt(), "the column-corner strips are as built after stop")
@@ -3230,13 +3329,6 @@ if TOWER_FX ~= nil then
 end
 
 -- bad attributes warn once and crash nothing
-local function warnedWith(text: string): number
-	local n = 0
-	for _, message in Mock.warnings do
-		n += if string.find(message, text, 1, true) ~= nil then 1 else 0
-	end
-	return n
-end
 Mock.clearWarnings()
 local bad = tower(venue.Id)
 local badParts = {
@@ -3416,8 +3508,25 @@ frame = roomFrame(1, 1, ACCENT_A)
 render:Fire(1 / 60)
 check(litAtBuilt(allLit), "LedWalls off leaves every strip and bar as built")
 check(warnedWith("StadiumStrips") == 0, "LedWalls off warns nothing of the strips")
+check(bus.led == nil and bus.strobe == false, "LedWalls off leaves bus.led nil; the other room fields still write")
 offSession.scope:clean()
 offSession.release()
+
+-- a venue with no published Rave has no head levels: the room's fields are at Club, and off under reduce motion
+Mock.clearWarnings()
+local noRave: any = table.clone(venue)
+noRave.Rave = table.clone(venue.Rave)
+local noRaveSession = startLeds(noRave, handle)
+check(warnedWith("no published values") == 1, "a venue's Rave with no published values warns once")
+frame = washedFrame()
+render:Fire(1 / 60)
+check(busWritten(), "with no head levels the room's fields are on the venue's bus")
+localPlayer:SetAttribute(Kit.House.ReduceMotion, true)
+render:Fire(1 / 60)
+check(busClear(), "with no head levels reduce motion clears them")
+localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
+noRaveSession.scope:clean()
+noRaveSession.release()
 
 -- ---------------------------------------------------------------- the drum washes and haze cabinets (the session's)
 do
@@ -3688,6 +3797,172 @@ do
 	check(warnedWith("StadiumFixtures") == 0, "Wash and Haze off warn nothing of them")
 	off2.scope:clean()
 	off2.release()
+end
+
+-- ---------------------------------------------------------------- the bars' strobe lights (the session's)
+do
+	local StadiumStrobes = modules.StadiumStrobes
+	local spec = Kit.Light.ClubStrobe
+	local lights: { any } = {}
+	local builtRight = true
+	for _, l in bars do
+		local found: any = nil
+		local count = 0
+		for _, child in l.part:GetChildren() do
+			if child:IsA(spec.class) then
+				found, count = child, count + 1
+			end
+		end
+		builtRight = builtRight
+			and count == 1
+			and Kit.Light[found.Name] == spec
+			and found.Brightness == spec.Brightness
+			and found.Enabled == false
+		table.insert(lights, found)
+	end
+	check(#lights == 24 and builtRight, `every bar's lens has one Kit.Light.ClubStrobe, built off ({#lights})`)
+	local function allOn(on: boolean): boolean
+		for _, light in lights do
+			if light.Enabled ~= on then
+				return false
+			end
+		end
+		return true
+	end
+	local function strobeFrame(strength: number): any
+		local out = roomFrame(1, 0, ACCENT_A)
+		out.room.strobe = strength
+		return out
+	end
+
+	-- the rule alone
+	local litRule = StadiumStrobes.lit
+	check(litRule(true, nil, false) == true, "lit: the bus's true")
+	check(litRule(false, nil, false) == false and litRule(nil, nil, false) == false, "lit: off on false and on nil")
+	check(litRule(true, { dark = true, lit = false }, false) == false, "lit: a dark cue holds them off through a flash")
+	check(litRule(false, { hold = true, lit = true }, false) == true, "lit: a burst's lit flashes them")
+	check(litRule(true, { hold = true, lit = false }, false) == false, "lit: a burst's unlit holds them off")
+	check(
+		litRule(nil, { hold = true, lit = true }, true) == false,
+		"lit: a burst's steady lit under reduce motion is off"
+	)
+	check(litRule(true, { dark = false, hold = false }, false) == true, "lit: a cue with no lit leaves the bus's")
+
+	-- through the session
+	localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
+	Mock.clearWarnings()
+	frame = strobeFrame(0)
+	local session = startLeds(venue, handle)
+	render:Fire(1 / 60)
+	check(warnedWith("StadiumStrobes") == 0, `every light bound: no warning ({Mock.warnings[1]})`)
+	check(bus.strobe == false and allOn(false), "a row with no strobe: bus.strobe false, the lights off")
+	frame = strobeFrame(0.5)
+	render:Fire(1 / 60)
+	check(bus.strobe == true and allOn(true), "the room's strobe: bus.strobe true, every light on")
+	-- what a frame writes shows on a light moved by hand: nothing moves it back while the state holds
+	local moved = lights[1]
+	moved.Enabled = false
+	render:Fire(1 / 60)
+	check(moved.Enabled == false, "an unchanged frame writes no light")
+	moved.Enabled = true
+	frame = strobeFrame(0)
+	render:Fire(1 / 60)
+	check(allOn(false), "the flash over: every light off")
+	moved.Enabled = true
+	render:Fire(1 / 60)
+	check(moved.Enabled == true, "an unchanged frame writes no light, off too")
+	moved.Enabled = false
+
+	-- nil: BASELINE, no room, reduce motion
+	frame = strobeFrame(0.5)
+	render:Fire(1 / 60)
+	check(allOn(true), "lit again")
+	frame = strobeFrame(0.5)
+	frame.row = nil
+	render:Fire(1 / 60)
+	check(bus.strobe == nil and allOn(false), "BASELINE: bus.strobe nil, the lights off")
+	frame = strobeFrame(0.5)
+	render:Fire(1 / 60)
+	check(allOn(true), "a row again: lit")
+	localPlayer:SetAttribute(Kit.House.ReduceMotion, true)
+	render:Fire(1 / 60)
+	check(bus.strobe == nil and allOn(false), "reduce motion: bus.strobe nil, the lights off")
+	localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
+	render:Fire(1 / 60)
+	check(allOn(true), "reduce motion off: lit again")
+
+	-- a staff cue on top
+	cueCalls.over = { dark = true, hold = false, lit = false }
+	render:Fire(1 / 60)
+	check(bus.strobe == true and allOn(false), "a dark cue holds the lights off through the room's flash")
+	cueCalls.over = { dark = false, hold = true, lit = true }
+	frame = strobeFrame(0)
+	render:Fire(1 / 60)
+	check(bus.strobe == false and allOn(true), "STROBE BURST's lit lights them with no room flash")
+	cueCalls.over = { dark = false, hold = true, lit = false }
+	frame = strobeFrame(0.5)
+	render:Fire(1 / 60)
+	check(allOn(false), "STROBE BURST's gate closed: off through the room's flash")
+	cueCalls.over = { dark = false, hold = false, lit = nil, lasers = {} }
+	render:Fire(1 / 60)
+	check(allOn(true), "LASER SWEEP leaves the bus's")
+	cueCalls.over = nil
+
+	-- streaming, mid-flash
+	check(allOn(true), "mid-flash")
+	local out = lights[2]
+	removing:Fire(out)
+	check(out.Enabled == false, "a light streaming out goes off")
+	render:Fire(1 / 60)
+	check(out.Enabled == false, "a light streamed out isn't written")
+	added:Fire(out)
+	check(out.Enabled == true, "a light streaming in mid-flash takes the flash")
+	local lensOut2 = bars[3].part
+	local lensLight = lights[3]
+	removing:Fire(lensOut2)
+	check(lensLight.Enabled == false, "a lens streaming out takes its light off")
+	added:Fire(lensOut2)
+	check(lensLight.Enabled == true, "a lens streaming in mid-flash gives its light the flash")
+
+	-- no music, then back
+	tagRemoved:Fire(music)
+	render:Fire(1 / 60)
+	check(allOn(false), "no music: every light off")
+	tagAdded:Fire(music)
+	render:Fire(1 / 60)
+	check(allOn(true), "music back, mid-flash: lit again")
+
+	-- stop
+	session.scope:clean()
+	session.release()
+	check(allOn(false) and bus.strobe == nil, "release: every light off, the bus cleared")
+
+	-- the Strobes switch off: nil on the bus, whatever the room says
+	local offVenue3: any = table.clone(venue)
+	offVenue3.Show = table.clone(venue.Show)
+	offVenue3.Show.Families = table.clone(venue.Show.Families)
+	offVenue3.Show.Families.Strobes = false
+	local off3 = startLeds(offVenue3, handle)
+	frame = strobeFrame(0.5)
+	render:Fire(1 / 60)
+	check(bus.strobe == nil and allOn(false), "the Strobes switch off: bus.strobe nil, the lights off")
+	off3.scope:clean()
+	off3.release()
+
+	-- no light bound warns once, at the first write
+	Mock.clearWarnings()
+	local bareRig = Mock.new("Model")
+	bareRig.DescendantAdded, bareRig.DescendantRemoving = signal(), signal()
+	local noBars = StadiumStrobes.new({
+		venueId = venue.Id,
+		bars = FX.bars,
+		watch = RigWatch.new(bareRig, Scope.new()),
+		warn = record,
+	})
+	StadiumStrobes.write(noBars, true)
+	StadiumStrobes.write(noBars, false)
+	check(warnedWith("StadiumStrobes") == 1, `no light bound warns once ({#Mock.warnings})`)
+	check(StadiumStrobes.count(noBars) == 0, "a rig with no bar binds no light")
 end
 
 if failures > 0 then
