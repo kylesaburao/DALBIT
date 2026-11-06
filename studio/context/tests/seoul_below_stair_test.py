@@ -9,7 +9,8 @@ every finish a basement Palette entry and every flag known, every part with a Me
 (kit.overlaps), each tread exactly a house riser above the last, DOOR_H clear over every tread and landing, every
 open edge over a drop guarded, the sloped guards inside their plumb-ended bands, the pit wall between its two
 inscribed 60-gons with its outer vertices on r + t/2, a threshold wedge at the opening onto a lower gallery, the
-hub's roof, ceiling and sump cover, nothing but the top treads over a well's head, and part counts per model; it
+hub's roof, ceiling and sump cover, the hub roof's slab strips running the pit floor's way, no core block's face on
+another part's plane, nothing but the top treads over a well's head, and part counts per model; it
 prints the parts and lights per stair. A second build, a spiral with no well arriving through the deck (its head the
 deck's underside, its last step a single riser of no run onto the deck top and a landing there, as
 seoul_below_routes lays the stage spiral out), checks that no landing is built at the deck top, that nothing of it
@@ -467,6 +468,13 @@ covers = [r for r in hub_rows if fin(r) == kit.FIN["grate"]]
 check("the hub's sump has a grate cover flush with the floor", len(covers) == 1 and
       abs(max(p[2] for p in sr.corners(covers[0])) - Z_L2) < TOL, len(covers))
 check("the hub has a ceiling", any(fin(r) == kit.FIN["ceiling"] for r in hub_rows), "")
+# the two slabs' strips run one way, so a pit strip's end never meets a hub strip crossing under it
+pit_slab_yaws = {r[P["yaw"]] % 180.0 for r in rows if r[P["model"]] == pit_model and fin(r) == kit.FIN["slab"]
+                 and r[P["cz"]] < PIT["z0"]}
+hub_slab_yaws = {r[P["yaw"]] % 180.0 for r in hub_rows if fin(r) == kit.FIN["slab"]
+                 and abs(max(p[2] for p in sr.corners(r)) - HUB_TOP) < TOL}
+check("the hub roof's slab strips run the pit floor's way", pit_slab_yaws == hub_slab_yaws and len(hub_slab_yaws) == 1,
+      (pit_slab_yaws, hub_slab_yaws))
 check("no threshold at the hub's level opening", not any(r[0] == "wedge" and fin(r) == kit.FIN["floor"]
                                                          for r in hub_rows), "")
 
@@ -580,6 +588,20 @@ for x in (0.0, 1.0):
 RD3 = sr.reader(w3.tables())
 check("the coplanar check flags two overlapping guards on one plane",
       len(fc.coplanar_guards(RD3.decoded()[sr.KEY_PARTS], lambda r: component(r, RD3))) >= 1, "")
+
+# a stair core's block: clear of the pit round it, and the check finds a part sharing one of its faces' planes
+core_rows = [r for r in rows if component(r) == pit.COMP_CORE]
+core_flush = fc.coplanar_core(core_rows, fc.without_interiors(RD, rows))
+check("one core block, no face on another part's plane", len(core_rows) == 1 and not core_flush, core_flush[:5])
+w5 = sr.RowWriter()
+m5 = w5.model("Flush")
+w5.box(0.0, 0.0, 2.0, 4.0, 4.0, 4.0, finish=kit.FIN["wall"], model=m5, meta=w5.meta("flush", "test", pit.COMP_CORE, "Flush"))
+w5.box(2.5, 0.0, 2.0, 2.0, 4.0, 2.0, finish=kit.FIN["wall"], model=m5, meta=w5.meta("flush", "test", "wall", "Flush"))
+w5.box(0.0, 0.0, 6.5, 4.0, 4.0, 1.0, finish=kit.FIN["wall"], model=m5, meta=w5.meta("flush", "test", "wall", "Flush"))
+rows5 = sr.reader(w5.tables()).decoded()[sr.KEY_PARTS]
+flush5 = fc.coplanar_core(rows5[:1], rows5)
+check("the core check flags a part with a face on the block's plane, not one apart",
+      {j for _, j, _ in flush5} == {2}, flush5)
 
 # the switchback's eye: the mid landing's cap rail ramps from the arriving flight's cap rail to the leaving one's,
 # each taken at the landing guard's plane (the plane COPLANAR_SET plus half the glass off the landing's edge)
