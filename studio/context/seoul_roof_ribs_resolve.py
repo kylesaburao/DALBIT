@@ -12,7 +12,9 @@ the part it meets, the longest that clears it, so that end lands on that part, w
 of one rib meeting) and the piece keeps at least COPLANAR_SET; else it keeps what clears the part from each end, two
 stretches each holding its own joint (_split), and is left out only when neither stands. What still meets after the last
 round is counted (N_UNRESOLVED). A rib piece end left touching nothing runs on along its line to what it meets next (_close_ends), and the rounds run
-once more. The Builder's parts, joints and nodes are compacted to what is left.
+once more. A fill meeting a tower or mouth edge's built row (seoul_roof_edges' rows reach past their stand-ins at a
+chain's bend) is then shortened clear of it (_fit_built_edges). The Builder's parts, joints and nodes are compacted to
+what is left.
 
 API
     resolve(b) -> None: the pass over Builder b (seoul_roof_ribs_layout.Builder), in place; its counts updated.
@@ -28,7 +30,7 @@ import seoul_rows as rows
 import seoul_stadium_checks as sc
 from seoul_roof_ribs_layout import (
     C_FILL, C_PLATE, C_RIB, COPLANAR_SET, FIT_STEPS, JOINT_TOL, MAX_RESOLVE, N_FILLS, N_FIT_FILL, N_FIT_PIECE, N_NO_FILL, N_NO_NODE, N_NO_PIECE, N_NODE_PARTS, N_NODES, N_PIECES, N_SPLIT, N_UNRESOLVED,
-    NODE_TENONS, Part, _at, _cross, _dot, _sub, part_row)
+    NODE_TENONS, PEN_TOL, WARN, Part, _at, _cross, _dot, _sub, part_row)
 
 
 FIT_SLIVER = sc.SLIVER_AREA / 2   # the pass fits to half the checks' area, so the rows' rounding can't tip a fit over it
@@ -46,7 +48,34 @@ def resolve(b: Any) -> None:
     _rounds(b, live, mine, stations, after)
     if _close_ends(b, live, mine, after):
         _rounds(b, live, mine, stations, after)
+    _fit_built_edges(b, live, mine)
     _compact(b, live[:mine], after)
+
+
+def _fit_built_edges(b: Any, live: list[Optional[Part]], mine: int) -> None:
+    """Each fill meeting an edge's built row, shortened clear of it (the module docstring)."""
+    import seoul_roof_edges as edges   # lazily: only this pass reads the edges' rows
+    w = rows.RowWriter()
+    edges.emit(w, b.sh, b.dims, None)
+    built = [w.part(i) for i in range(1, w.count() + 1)]
+    idx = [i for i, p in enumerate(live[:mine]) if p is not None and p.component == C_FILL]
+    fills = [part_row(live[i]) for i in idx]
+    for i, j, _ in sc.solids(fills + built, rows.corners)["offenders"]:
+        if i > len(fills) or j <= len(fills):
+            continue
+        p = live[idx[i - 1]]
+        row = built[j - len(fills) - 1]
+        fitted = _longest(p, row, fill_length, p.sy, _meets_row) if p is not None else None
+        if fitted is None:
+            print("%s seoul_roof_ribs_resolve: a fill at (%.1f, %.1f) can't clear an edge's row" % (WARN, p.c[0], p.c[1]))
+            continue
+        live[idx[i - 1]] = fitted
+        b.counts[N_FIT_FILL] += 1
+
+
+def _meets_row(a: Part, row: list[Any]) -> bool:
+    """Whether a part overlaps a built row past half of PEN_TOL, so the rows' rounding can't tip a fit over it."""
+    return len(sc.solids([part_row(a), row], rows.corners, tol=PEN_TOL / 2)["offenders"]) > 0
 
 
 class _Read(NamedTuple):
@@ -256,15 +285,16 @@ def fill_length(p: Part, length: float) -> Part:
     return p._replace(c=_at(p.c, (ez, (p.sy - length) / 2)), sy=length)
 
 
-def _longest(p: Part, other: Part, cut: Any, full: float) -> Optional[Part]:
-    """cut(p, length) at the longest length from COPLANAR_SET to full that clears other (bisection, FIT_STEPS), or None
-    when even COPLANAR_SET long it meets."""
-    if meets(cut(p, COPLANAR_SET), other):
+def _longest(p: Part, other: Any, cut: Any, full: float, hits: Any = None) -> Optional[Part]:
+    """cut(p, length) at the longest length from COPLANAR_SET to full that clears other (bisection, FIT_STEPS; hits(part,
+    other) the test, meets by default), or None when even COPLANAR_SET long it meets."""
+    hits = meets if hits is None else hits
+    if hits(cut(p, COPLANAR_SET), other):
         return None
     lo, hi = COPLANAR_SET, full
     for _ in range(FIT_STEPS):
         mid = (lo + hi) / 2
-        lo, hi = (mid, hi) if not meets(cut(p, mid), other) else (lo, mid)
+        lo, hi = (mid, hi) if not hits(cut(p, mid), other) else (lo, mid)
     return cut(p, lo)
 
 

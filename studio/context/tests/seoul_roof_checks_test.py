@@ -167,6 +167,28 @@ def test_overlap():
     check(all(ok for ok, _ in rc.overlap_lines(rows_of(w), lambda i: rc.ROOF, rc.JOINT_TOL)), "stacked boards pass")
 
 
+def test_accepted_figures():
+    """The figures of brief 46 item 26: a pair passes up to its limit within its reach, and fails past either."""
+    w, m = writer()
+    w.box(0, 0, 0, 4, 4, 1, finish=OAK, meta=m, model=0)
+    w.box(2, 0, 0, 4, 4, 1, finish=OAK, meta=m, model=0)
+    a, b = "seoul_roof_deck", "seoul_roof_skin"
+
+    def owner(i):
+        return a if i == 1 else b
+
+    def ok(limit, reach, pair=(a, b)):
+        left = rc.Leftovers({}, {pair: dims.Accepted(limit, reach)}, lambda p: math.hypot(p[0], p[1]), dims.accepted)
+        return rc.overlap_lines(rows_of(w), owner, rc.JOINT_TOL, left)[1][0]
+
+    check(ok(1, 3.0), "an overlap within its limit and reach passes")
+    check(not ok(0, 3.0), "an overlap past its limit fails")
+    check(not ok(1, 1.0), "an overlap past its reach fails")
+    check(not ok(1, 3.0, (b, b)), "an overlap with no figure for its pair fails")
+    check(dims.accepted([1.0, 2.0], dims.Accepted(2, 2.0)) and not dims.accepted([1.0, 3.0], dims.Accepted(2, 2.0))
+          and not dims.accepted([1.0, 1.0, 1.0], dims.Accepted(2, 2.0)), "accepted reads the limit and the reach")
+
+
 def test_budget():
     check(rc.budget_lines([("a", 10), ("b", None)], 10, 30000, 45000)[0][0], "a module not written: INFO")
     check(not rc.budget_lines([("a", 10000), ("b", 5000)], 15000, 30000, 45000)[0][0], "15,000 parts fail")
@@ -262,6 +284,7 @@ def main():
     test_terraces()
     test_towers()
     test_overlap()
+    test_accepted_figures()
     test_budget()
     test_heights()
     test_flags()

@@ -100,6 +100,7 @@ SPINE_SIDES = (1.0, -1.0)               # an uplight each side of a spine, left 
 DETAIL_COPLANAR_SET, DETAIL_JOINT_TOL = "COPLANAR_SET", "JOINT_TOL"
 F_YAW, F_PITCH, F_SX, F_MODEL = "yaw", "pitch", "sx", "model"   # seoul_rows FIELDS of a Parts row
 F_CENTRE = ("cx", "cy", "cz")
+F_FINISH = "finish"
 P_KIND, P_POINTS = "kind", "points"                   # seoul_stadium_geom's piece fields
 P_X0, P_Y0, P_X1, P_Y1 = "x0", "y0", "x1", "y1"
 LIGHT_PART, LIGHT_CLASS, TAG_PART = 0, 1, 0   # the decoded Lights and PartTags rows' columns
@@ -852,14 +853,25 @@ def _under_ribs(parts: Sequence[Any], rec: Record, shell: geom.Shell, dims: Any)
             "RIB_H and COPLANAR_SET (%s)" % (worst[0], worst[1]))
 
 
-def _overlap_checks(all_parts: Sequence[Any], n_mine: int) -> list[Check]:
-    """all_parts holds this module's parts first (1 to n_mine), then the section's others."""
+def _overlap_checks(all_parts: Sequence[Any], n_mine: int, shell: geom.Shell, dims: Any) -> list[Check]:
+    """all_parts holds this module's parts first (1 to n_mine), then the section's others. Skin plates reaching into an
+    edge pass up to dims.ACCEPT_EDGES_SKIN (brief 46 item 26)."""
     co = [o for o in schecks.coplanar(all_parts, rows.corners)["offenders"] if o[0] <= n_mine]
     so = [o for o in schecks.solids(all_parts, rows.corners)["offenders"] if o[0] <= n_mine]
+    finish = rows.FINISH_PALETTE + dims.SKIN
+    fig = dims.ACCEPT_EDGES_SKIN
+    at_skin = [o for o in so if _field(all_parts[o[1] - 1], F_FINISH) == finish]
+    rest = [o for o in so if o not in at_skin]
+
+    def place(i: int) -> float:
+        return shell.spring_distance((_field(all_parts[i - 1], F_CENTRE[0]), _field(all_parts[i - 1], F_CENTRE[1])))
+
     return [(len(co) == 0, "roof edges: %d coplanar face overlaps%s" % (
                 len(co), "" if len(co) == 0 else " (first %s)" % (co[:3],))),
-            (len(so) == 0, "roof edges: %d interpenetrations over %g%s" % (
-                len(so), schecks.PENETRATION_TOL, "" if len(so) == 0 else " (first %s)" % (so[:3],)))]
+            (len(rest) == 0 and dims.accepted([max(place(i), place(j)) for i, j, _ in at_skin], fig),
+             "roof edges: %d interpenetrations over %g, %d of them skin plates (at most %d, within %g of a mouth spring: "
+             "brief 46 item 26)%s" % (len(so), schecks.PENETRATION_TOL, len(at_skin), fig.limit, fig.reach,
+                                      "" if len(so) == 0 else " (first %s)" % (so[:3],)))]
 
 
 def _by_model(d: dict[str, Any]) -> dict[str, list[Any]]:
@@ -912,6 +924,6 @@ def checks(ctx: Any, tables: Any, shell: Any, dims: Any) -> list[Check]:
     out += _light_checks(sdec, rec, p, dims)
     out.append(_tower_checks(parts, rec, ins))
     out.append(_under_ribs(parts, rec, shell, dims))
-    out += _overlap_checks(list(parts) + others, len(parts))
+    out += _overlap_checks(list(parts) + others, len(parts), shell, dims)
     out.append(_spine_check(ins, p))
     return out

@@ -21,6 +21,7 @@ import seoul_roof as roof  # noqa: E402
 import seoul_roof_deck as deck  # noqa: E402
 import seoul_roof_dims as dims  # noqa: E402
 import seoul_roof_geom as geom  # noqa: E402
+import seoul_roof_ribs as ribs  # noqa: E402
 import seoul_rows as rows  # noqa: E402
 
 TOL = 1e-6
@@ -109,11 +110,14 @@ def test_build(ctx):
     deck.build(w, ins.shell, dims)
     check(w.count() == 0, "build without the spine curves writes nothing (%d parts)" % w.count())
     curves = roof.spine_curves_of(ins)
-    d = deck.deck(ins.shell, dims, ins.spine_section)
+    d = deck.deck(ins.shell, dims, ins.spine_section, curves)
+    others = [ribs.part_row(p) for p in ribs.lattice(ins.shell, dims, ins.spine_section).parts]
+    others += deck._member_rows(ins.shell, dims, curves)
+    check(not deck._add_lifts(d, others, {}), "no board meets a lattice part or a member's row past PEN_TOL: they lift")
     w = ctx.rows()
     deck.build(w, ins.shell, dims, curves)
     check(w.count() == len(d.parts) > 0, "build writes the whole deck (%d of %d)" % (w.count(), len(d.parts)))
-    again = deck.deck(ins.shell, dims, ins.spine_section)
+    again = deck.deck(ins.shell, dims, ins.spine_section, curves)
     check([p.sid for p in again.parts] == [p.sid for p in d.parts], "the deck's ids come in a stable order")
     models = w.decoded()[rows.KEY_MODELS]
     chunk = deck._chunk()
@@ -125,7 +129,7 @@ def test_build(ctx):
     root = ins.shell.root
     near = min(math.dist(c[:2], root) for p in d.parts for c in rows.corners(deck.ribs.part_row(p)))
     check(near >= dims.HUB_CLEAR - deck.JOINT_TOL, "every deck part stays HUB_CLEAR off the root (%.3f)" % near)
-    check(len(deck._member_rows(ctx, ins.shell, dims, curves)) > 0, "the volume check reads the members' built rows")
+    check(len(deck._member_rows(ins.shell, dims, curves)) > 0, "the volume check reads the members' built rows")
     for ok, msg in deck.checks(ctx, {}, ins.shell, dims):
         check(ok, msg)
         if ok and (msg.startswith(INFO_PREFIX) or msg.startswith(deck.WARN)):

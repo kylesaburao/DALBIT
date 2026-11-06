@@ -143,6 +143,7 @@ class Layout(NamedTuple):
     dropped: list[str]         # strip stretches left without a part (each named), reported by the checks
     hub_r: float               # the crown cap's radius
     joint_max: float           # the widest head joint opening (at a joint's farther corners)
+    joints: list[tuple[float, Point2]]   # every head joint's opening and plan point
 
 
 # --------------------------------------------------------------------------------------------- vectors
@@ -441,7 +442,7 @@ class _Lay(NamedTuple):
     out: list[SkinPart]
     cells: list[Cell]
     dropped: list[str]
-    gaps: list[float]
+    gaps: list[tuple[float, Point2]]
 
 
 Ends = tuple[tuple[Point2, Point2], tuple[Point2, Point2]]   # each edge's (entry, exit), plan
@@ -540,7 +541,8 @@ def _joints(lay: _Lay, specs: list[_Spec]) -> list[_Spec]:
         turn = math.sqrt(max(0.0, 1.0 - _dot(a.pl.x, b.pl.x) ** 2))      # the sine of the angle between them
         s = max(JOINT_GAP + t * turn, max(_reaches(a, b, t)) + JOINT_GAP) / 2
         out[k], out[k + 1] = a._replace(x1=a.x1 - s), b._replace(x0=b.x0 + s)
-        lay.gaps.append(-min(_reaches(out[k], out[k + 1], t)))
+        at = out[k].pl.at(out[k].x1, 0.0)
+        lay.gaps.append((-min(_reaches(out[k], out[k + 1], t)), (at[0], at[1])))
     return out
 
 
@@ -792,7 +794,7 @@ def _layout(shell: geom.Shell, d: Any) -> Layout:
     for k in range(len(shell.seats)):
         _lobe(lay, k, count)
     _caps(lay, crown)
-    return Layout(lay.out, lay.cells, lay.dropped, crown.hub_r, max(lay.gaps, default=0.0))
+    return Layout(lay.out, lay.cells, lay.dropped, crown.hub_r, max((g for g, _ in lay.gaps), default=0.0), lay.gaps)
 
 
 # --------------------------------------------------------------------------------------------- build

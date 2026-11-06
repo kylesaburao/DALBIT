@@ -26,7 +26,9 @@ API (seoul_roof's module contract)
                  the row's own z range: dims.TOWER_SAMPLES heights and either side of each recess step) by more than
                  JOINT_TOL, and every Roof row off the seats at least the slot outside it
       overlap    no coplanar overlap and no interpenetration past JOINT_TOL among all the Roof rows, whichever module
-                 wrote them (seoul_stadium_checks.coplanar and solids), the offenders counted by module pair
+                 wrote them (seoul_stadium_checks.coplanar and solids), the offenders counted by module pair; the
+                 module pairs of dims' accepted figures (brief 46 item 26) pass up to the figure, each pair of rows
+                 within its reach of a mouth spring
       budget     the Roof's parts per module and in all; once every module builds, inside dims.BUDGET_MIN to
                  dims.BUDGET_MAX (answers 130 and 145)
       heights    the built top (the highest Roof row's height at the point, of the rows within HEIGHT_PROBE of it) over the stage's centre and each
@@ -512,19 +514,57 @@ def _pairs_by_owner(offenders: Sequence[tuple[int, int, float]], owner_of: Owner
     return "%s; e.g. %s" % (listed, rows)
 
 
-def overlap_lines(rows: Sequence[Sequence[Any]], owner_of: OwnerOf, tol: float) -> list[Check]:
-    """No coplanar overlap and no interpenetration past tol among the Roof rows (seoul_stadium_checks)."""
+OwnerPair = tuple[str, str]
+Figures = dict[OwnerPair, Any]   # a sorted pair of owners -> its seoul_roof_dims.Accepted
+
+
+class Leftovers(NamedTuple):
+    """What overlap_lines lets pass (seoul_roof_dims' accepted figures, brief 46 item 26): by line, and how far a plan
+    point lies from the nearest mouth spring, and the test of a figure."""
+    flat: Figures
+    deep: Figures
+    place: Callable[[Sequence[float]], float]
+    accepted: Callable[[Sequence[float], Any], bool]
+
+
+def _outside_figures(offenders: Sequence[tuple[int, int, float]], rows: Sequence[Sequence[Any]], owner_of: OwnerOf,
+                     figures: Figures, left: Leftovers) -> list[tuple[int, int, float]]:
+    """The offenders no figure covers: every one of a pair with no figure, and all of a pair past its figure."""
+    at: dict[OwnerPair, list[float]] = {}
+    for i, j, _ in offenders:
+        pair = (min(owner_of(i), owner_of(j)), max(owner_of(i), owner_of(j)))
+        ends = [(rows[k - 1][COL[F_CX]], rows[k - 1][COL[F_CY]]) for k in (i, j)]
+        at.setdefault(pair, []).append(max(left.place(ends[0]), left.place(ends[1])))
+    good = {pair for pair, ds in at.items() if pair in figures and left.accepted(ds, figures[pair])}
+    return [o for o in offenders if (min(owner_of(o[0]), owner_of(o[1])), max(owner_of(o[0]), owner_of(o[1]))) not in good]
+
+
+def leftovers_of(shell: Any, dims: Any) -> Leftovers:
+    """dims' accepted figures for the module pairs overlap_lines counts."""
+    deck, ribs, skin, edges = "seoul_roof_deck", "seoul_roof_ribs", "seoul_roof_skin", "seoul_roof_edges"
+    return Leftovers({(deck, skin): dims.ACCEPT_DECK_SKIN_COPLANAR},
+                     {(deck, skin): dims.ACCEPT_DECK_SKIN, (skin, skin): dims.ACCEPT_SKIN_OVERLAPS,
+                      (edges, skin): dims.ACCEPT_EDGES_SKIN, (ribs, skin): dims.ACCEPT_RIBS_SKIN},
+                     shell.spring_distance, dims.accepted)
+
+
+def overlap_lines(rows: Sequence[Sequence[Any]], owner_of: OwnerOf, tol: float,
+                  left: Optional[Leftovers] = None) -> list[Check]:
+    """No coplanar overlap and no interpenetration past tol among the Roof rows (seoul_stadium_checks), but for what
+    left's figures cover."""
     if len(rows) == 0:
         return [(INFO, "roof coplanar faces and interpenetration: 0 Roof rows measured")]
     flat = sc.coplanar(rows, sr.corners)
     deep = sc.solids(rows, sr.corners, tol=tol)
     out: list[Check] = []
-    for word, found, unit in (("coplanar faces", flat, "sq studs"), ("interpenetration", deep, "studs")):
+    for word, found, unit, figures in (("coplanar faces", flat, "sq studs", {} if left is None else left.flat),
+                                       ("interpenetration", deep, "studs", {} if left is None else left.deep)):
         offenders = found["offenders"]
         detail = "" if len(offenders) == 0 else ": %s %s" % (_pairs_by_owner(offenders, owner_of), unit)
-        out.append((len(offenders) == 0, "roof %s: %d offending pairs among %d box and wedge rows (%d cylinders and "
-                    "balls skipped; tolerance %g)%s" % (word, len(offenders), found["checked"], found["skipped"],
-                                                        tol, detail)))
+        missed = offenders if left is None else _outside_figures(offenders, rows, owner_of, figures, left)
+        out.append((len(missed) == 0, "roof %s: %d offending pairs among %d box and wedge rows (%d cylinders and "
+                    "balls skipped; tolerance %g), %d past the figures of brief 46 item 26%s"
+                    % (word, len(offenders), found["checked"], found["skipped"], tol, len(missed), detail)))
     return out
 
 
@@ -833,7 +873,7 @@ def checks(ctx: Any, tables: dict[str, Any], shell: Any, dims: Any) -> list[Chec
     bands = [TowerBand(t.key, t.outline_at, dims.TOWER_SAMPLES, _held_outlines(t)) for t in ins.towers]
     out = _clearance(ctx, ins, dims, solids, zones)
     out += tower_lines(solids, bands, ins.slot_w, JOINT_TOL)
-    out += overlap_lines(rows, owner, JOINT_TOL)
+    out += overlap_lines(rows, owner, JOINT_TOL, leftovers_of(shell, dims))
     if not attributed:
         why = ("the tables carry no %s" % roof.MODULE_ROWS if recorded is None else
                "its counts (%d) don't add up to the section's %d" % (sum(n or 0 for _, n in counts), len(rows)))
