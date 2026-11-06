@@ -3739,8 +3739,8 @@ local function checkHeadCap()
 	local BEAT_FRAME = 1 / 60
 	StadiumRig.render(capRig, capLit, colours, BEAT_FRAME, nil, nil, 0)
 	local capRings, capOthers = capShown()
-	check(capRings == capCount, `all capLit shows {capRings} ring heads, the cap's {capCount}`)
-	check(capOthers == #manifest.fixtures - ringCount, `every pylon head stays capLit ({capOthers})`)
+	check(capRings == capCount, `all lit shows {capRings} ring heads, the cap's {capCount}`)
+	check(capOthers == #manifest.fixtures - ringCount, `every pylon head stays lit ({capOthers})`)
 	-- a held cue writes nothing; a dark cue holds all dark; the frame after, the cap's heads are back at once
 	StadiumRig.render(capRig, capLit, colours, BEAT_FRAME, { dark = false, hold = true }, nil, 0)
 	check(capShown() == capCount, "a held cue leaves the lit ring heads as they stand")

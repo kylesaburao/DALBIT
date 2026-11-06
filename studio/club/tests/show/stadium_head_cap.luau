@@ -27,7 +27,10 @@ local FULL = 1
 local passed, failed = 0, 0
 
 local function test(name: string, f: () -> ())
-	local ok, err = pcall(f)
+	local ok, err = pcall(function(): unknown
+		f()
+		return nil
+	end)
 	if ok then
 		passed += 1
 		print("PASS " .. name)
