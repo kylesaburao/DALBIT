@@ -40,6 +40,9 @@
 --   the session's colours, Kit's by RoomSettings.Accents: heads, cones and patches follow frame.accent whatever an intent's colour
 --     or the bus's white says, go white with a lit impact_white ray in the frame and only then, an accent ray takes the accent and a base ray white, and an ambient wash sample at the
 --     venue's floor gives exactly Kit's blue (off under reduce motion);
+--   the overhead lamps' cap (StadiumHeadCap, brief 46 item 63), on a stub frame with every head lit and the session's real
+--     Beams: the ring heads shown stay at the cap and the pylon heads all stay lit; a held cue writes nothing, a dark cue holds
+--     all dark and the frame after takes the cap's places at once; a flash adds none; a selection's step fades with no pop;
 --   the drawn cones (brief 44, StadiumCones over the session with hanmadang's Beams, every cone value set): every bound
 --     head has its carrier with N ribbons (the Beams' ConeBeams) and 2N attachments in the client cones folder outside
 --     the rig, each ribbon's Brightness the Beams' ConeBrightness, the built core and glow beams off while lit, the
@@ -111,6 +114,7 @@ local PlaceNames = require("../../build/PlaceNames")
 local SoundNames = require("../../sound/client/SoundNames")
 local SkyNames = require("../../sky/client/SkyNames")
 local DryZone = require("../../sky/client/DryZone")
+local StadiumHeadCap = require("../client/StadiumHeadCap")
 local ConeShape = require("../client/ConeShape")
 local FixturePose = require("../client/FixturePose")
 local SeoulManifest = require("../client/SeoulManifest")
@@ -318,6 +322,7 @@ end)
 local modules = {
 	ConeShape = ConeShape,
 	FixturePose = FixturePose,
+	StadiumHeadCap = StadiumHeadCap,
 	StadiumRigNames = StadiumRigNames,
 	VenueShow = VenueShow,
 	VenueShows = VenueShows,
@@ -1613,6 +1618,10 @@ modules.ClubNames = ClubNames
 modules.StadiumFixtures = Mock.load(fixturesSrc, "StadiumFixtures", modules)
 local VenueRigSession = Mock.load(sessionSrc, "VenueRigSession", modules)
 local venue: any = table.clone(Kit.ShowVenues.hanmadang)
+-- these checks want every head lit, so they run with no head cap; the cap's checks, at the end, take the real Beams
+local uncappedBeams: any = table.clone(venue.Beams)
+uncappedBeams.HeadLitShare = nil
+venue.Beams = table.freeze(uncappedBeams)
 venue.Show, venue.Rave = Kit.ClubLife.Show, Kit.ClubLife.Rave
 -- a stand-in for the uploaded pool image, so the renderer's pools draw whatever Kit's PatchImage holds
 local POOL_IMAGE = "rbxassetid://stub-pool-image"
@@ -3688,6 +3697,108 @@ do
 	check(warnedWith("StadiumFixtures") == 0, "Wash and Haze off warn nothing of them")
 	off2.scope:clean()
 	off2.release()
+end
+
+-- ---------------------------------------------------------------- the overhead lamps' cap (brief 46 item 63)
+do
+	local capValues = assert(VenueBeams.headCap(realBeams), "the stadium has no head cap")
+	local isRing: { [string]: boolean } = {}
+	local ringCount = 0
+	for _, f in manifest.fixtures do
+		if f.coordinate.ringPhase ~= nil then
+			isRing[f.id] = true
+			ringCount += 1
+		end
+	end
+	local capCount = math.floor(capValues.share * ringCount + EPS)
+	-- how many ring and pylon heads show this frame, by the built core beam a head with no cones lights
+	local function shown(): (number, number)
+		local rings, others = 0, 0
+		for _, f in manifest.fixtures do
+			if coreOf(f.bindingKey).Enabled then
+				if isRing[f.id] then
+					rings += 1
+				else
+					others += 1
+				end
+			end
+		end
+		return rings, others
+	end
+	local capRig = StadiumRig.new(rigModel, {
+		manifest = manifest,
+		heads = headValues,
+		lasers = laserValues,
+		headCap = capValues,
+		plan = SeoulShowPlan,
+		dryZone = DryZone,
+		bodies = { CROWD_ROOT },
+		warn = record,
+	})
+	local lit = aimAll(nil, REST.tilt, 1)
+	local BEAT_FRAME = 1 / 60
+	StadiumRig.render(capRig, lit, colours, BEAT_FRAME, nil, nil, 0)
+	local rings, others = shown()
+	check(rings == capCount, `all lit shows {rings} ring heads, the cap's {capCount}`)
+	check(others == #manifest.fixtures - ringCount, `every pylon head stays lit ({others})`)
+	-- a held cue writes nothing; a dark cue holds all dark; the frame after, the cap's heads are back at once
+	StadiumRig.render(capRig, lit, colours, BEAT_FRAME, { dark = false, hold = true }, nil, 0)
+	check(shown() == capCount, "a held cue leaves the lit ring heads as they stand")
+	StadiumRig.render(capRig, lit, colours, BEAT_FRAME, { dark = true }, nil, 0)
+	check(shown() == 0, "a dark cue holds every ring head dark")
+	StadiumRig.render(capRig, lit, colours, BEAT_FRAME, nil, nil, 0)
+	check(shown() == capCount, "the frame after a dark cue the cap's ring heads are back at once")
+	-- a flash holds the cap; the selection moves on the beat, never over the cap, a head fading rather than popping
+	StadiumRig.render(capRig, lit, colours, BEAT_FRAME, nil, venue.Rave.Levels.Event.FlashBoost, 0)
+	check(shown() == capCount, "a flash lights no ring head past the cap")
+	local beat = capValues.stepBeats * capValues.groups
+	local neverOver, sawFade, biggest = true, false, 0
+	local before: { [string]: number } = {}
+	for _, f in manifest.fixtures do
+		before[f.id] = coreOf(f.bindingKey).Transparency.Keypoints
+	end
+	for _ = 1, math.ceil(2 * capValues.fade / BEAT_FRAME) do
+		StadiumRig.render(capRig, lit, colours, BEAT_FRAME, nil, nil, beat)
+		neverOver = neverOver and shown() <= capCount
+		for _, f in manifest.fixtures do
+			local core = coreOf(f.bindingKey)
+			if core.Enabled and isRing[f.id] then
+				local t = core.Transparency.Keypoints
+				local moved = math.abs(t - before[f.id])
+				sawFade = sawFade or (moved > 0 and t > headValues.coreT)
+				biggest = math.max(biggest, if before[f.id] < 1 then moved else 0)
+				before[f.id] = t
+			else
+				before[f.id] = 1
+			end
+		end
+	end
+	check(neverOver, "the selection's step never shows more ring heads than the cap")
+	check(sawFade, "a head that stands down or comes back fades through the level's steps")
+	check(biggest < (1 - headValues.coreT) / 2, `no head pops at a selection's step (its largest move {biggest})`)
+	check(shown() == capCount, "the step's fades done, the cap's ring heads are lit")
+	StadiumRig.rest(capRig)
+	check(shown() == 0, "rest leaves every head dark")
+	StadiumRig.close(capRig)
+	-- the session reads the real Beams' cap
+	local capSession = startLeds(Kit.ShowVenues.hanmadang, handle)
+	frame = lit
+	render:Fire(BEAT_FRAME)
+	local litCones = 0
+	for _, f in manifest.fixtures do
+		local carrier = carrierOf(f.bindingKey)
+		if carrier ~= nil and isRing[f.id] then
+			for _, c in carrier:GetChildren() do
+				if c.ClassName == "Beam" and c.Enabled then
+					litCones += 1
+					break
+				end
+			end
+		end
+	end
+	check(litCones == capCount, `the session's real Beams cap the ring heads' cones ({litCones})`)
+	capSession.scope:clean()
+	capSession.release()
 end
 
 if failures > 0 then

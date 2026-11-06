@@ -28,7 +28,7 @@
 --     calm the player's reduce motion); the session's colours take the frame's accent, that wash and whether the
 --     level's lasers take the accent (VenueColours.frame, VenueHeadLevels.lasersTakeAccent; true with no levels) and the
 --     frame's hits (VenueColours.hits: the room's laser frames and strobe strength; none under a staff cue), and
---     StadiumRig renders the frame in them, the heads at the level's FlashBoost on a flash (VenueHeadLevels.flashBoost); then the LED strips and bars, and the washes and cabinets (below); then the
+--     StadiumRig renders the frame in them, the heads at the level's FlashBoost on a flash (VenueHeadLevels.flashBoost) under the Beams' cap on the ring heads (VenueBeams.headCap, stepped on VenueHeadLevels.beat); then the LED strips and bars, and the washes and cabinets (below); then the
 --     rig model's Swell (ClubNames.Signal.Swell, as ClubRig's: the DANCE disc's breath reads it): the frame's energy
 --     as a level (VenueLevel.step) over Kit.Detail.HALO_SWELL_TAU. With no music
 --     player the rig rests dark, its head levels and wash cleared, its Swell unset and the strips, bars, reveals, washes
@@ -649,9 +649,9 @@ local function renderer(
 		local boost = if levels ~= nil
 			then VenueHeadLevels.flashBoost(levels, frame.row == nil, colours.headHit)
 			else nil
-		StadiumRig.render(rig, frame, colours, dt, over, boost)
-		local level = VenueLevel.step(ledLevel, track, energy, dt, Kit.Detail.LED_SMOOTH)
 		local beat = if levels ~= nil then VenueHeadLevels.beat(levels) else nil
+		StadiumRig.render(rig, frame, colours, dt, over, boost, beat)
+		local level = VenueLevel.step(ledLevel, track, energy, dt, Kit.Detail.LED_SMOOTH)
 		local hit = VenueLevel.hit(
 			ledHit,
 			frame.row ~= nil,
@@ -699,6 +699,7 @@ function VenueRigSession.start(deps: Deps): Session
 		heads = heads,
 		lasers = lasers,
 		cones = cones,
+		headCap = VenueBeams.headCap(beams),
 		plan = if plan ~= nil then plan :: StadiumRig.Plan else nil,
 		dryZone = dryZoneOf(deps),
 		bodies = bodiesOf(deps.venue),
