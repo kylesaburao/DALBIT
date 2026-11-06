@@ -12,6 +12,8 @@
 --                   session writes its head levels and whites alone (no ClubRig reads it, so it stays inactive)
 --     deps.track    the music player's attribute naming the playing Kit.Sound.Assets key (SoundNames.Attr.Track)
 --     deps.warn     Roblox's warn
+--     A session that runs warns once at its start of any family the stadium doesn't turn into light (RigFamilies.check
+--     over RigFamilies.Stadium).
 --     The session is the venue's VenueShows entry while it runs (set at start, cleared at stop). The music is the
 --     venue's placed player: the AudioPlayer tagged Kit.Sound.PlacedTag whose Kit.Sound.PlacedZoneAttribute is the
 --     venue's Zone (the tagged ones present and those added; dropped when untagged). Each RenderStepped frame: the
@@ -109,6 +111,7 @@ local RaveRigVenue = require("./RaveRigVenue")
 local RoomLed = require("./RoomLed")
 local RoomSettings = require("./RoomSettings")
 local RoomWash = require("./RoomWash")
+local RigFamilies = require("./RigFamilies")
 local RigWatch = require("./RigWatch")
 local SeoulRoom = require("./SeoulRoom")
 local LaserFan = require("./LaserFan")
@@ -187,8 +190,8 @@ local function conesOf(b: VenueBeams.Beams, floorY: number?): StadiumCones.Value
 	end
 	local angle, count, reach, refresh, step, brightness, coneT =
 		b.headAngle, b.coneBeams, b.coneReach, b.coneRefresh, b.coneStep, b.coneBrightness, b.coneT
-	local patchT, haloT, haloScale, lift, thick, stretchMax =
-		b.patchT, b.patchHaloT, b.patchHaloScale, b.patchLift, b.patchThick, b.patchStretchMax
+	local patchT, haloScale, lift, thick, stretchMax =
+		b.patchT, b.patchHaloScale, b.patchLift, b.patchThick, b.patchStretchMax
 	if
 		angle == nil
 		or count == nil
@@ -198,7 +201,6 @@ local function conesOf(b: VenueBeams.Beams, floorY: number?): StadiumCones.Value
 		or brightness == nil
 		or coneT == nil
 		or patchT == nil
-		or haloT == nil
 		or haloScale == nil
 		or lift == nil
 		or thick == nil
@@ -215,7 +217,7 @@ local function conesOf(b: VenueBeams.Beams, floorY: number?): StadiumCones.Value
 		brightness = brightness,
 		coneT = coneT,
 		patchT = patchT,
-		haloT = haloT,
+		image = b.patchImage,
 		haloScale = haloScale,
 		lift = lift,
 		thick = thick,
@@ -680,6 +682,7 @@ function VenueRigSession.start(deps: Deps): Session
 		deps.warn(MODULE .. " (" .. deps.venueId .. "): the venue runs no show session; its rig stays as built")
 		return RaveRigSession.idle()
 	end
+	RigFamilies.check(deps.venueId, deps.venue.Show, RigFamilies.Stadium, deps.warn)
 	local scope = Scope.new()
 	local beams = VenueBeams.of(deps.venue, ClubWarn.new(MODULE, deps.warn))
 	local plan, missing = planOf(deps.venue)

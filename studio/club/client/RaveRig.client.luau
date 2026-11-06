@@ -220,6 +220,7 @@ local registry = VenueRigs.registry({
 			track = SoundNames.Attr.Track,
 			show = show,
 			beams = beams,
+			warn = warn,
 		})
 	end,
 	stop = RaveRigSession.stop,

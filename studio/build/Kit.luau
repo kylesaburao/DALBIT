@@ -8492,16 +8492,19 @@ do
 				ConeBrightness = 1,
 				-- the cone ribbons' transparency at a full level: faint, as they add up where cones cross (item 29)
 				ConeT = 0.9,
-				-- the floor pool's transparency at its centre at a full level: a faint glow where the cone lands (item 34)
+				-- the floor pool's transparency at a full level, uniform over its image: a faint glow where the cone
+				-- lands (item 34)
 				PatchT = 0.7,
-				-- the pool's transparency at the cone's own radius at a full level; it fades on to nothing at the rim
-				PatchHaloT = 0.88,
-				-- the pool's rim radius over the cone's own radius
+				-- the pool's image, as a content id: white, opaque at its centre, fading to see-through at its rim (the
+				-- user's upload SoftRadialGlow, brief 46 item 56). Empty until its id arrives: the cones then draw no
+				-- pools, warned once (StadiumCones)
+				PatchImage = "rbxassetid://138008987916418",
+				-- the pool's rim radius (the image's edge) over the cone's own radius
 				PatchHaloScale = 1.6,
 				-- studs the pool floats over the surface it lands on and the ribbons stop over the plan's floor, so
 				-- neither z-fights it
 				PatchLift = 0.05,
-				-- studs: the size of the see-through part that holds the pool's wedges
+				-- studs: the size of the see-through part that holds the pool's image
 				PatchThick = 0.05,
 				-- the pool ellipse's longest stretch along the beam's lean (1 / cos of the incidence, held here so a
 				-- grazing beam's pool stays a pool)

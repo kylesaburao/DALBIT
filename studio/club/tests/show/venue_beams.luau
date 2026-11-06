@@ -413,15 +413,6 @@ local FIELDS: { FieldCase } = {
 		cone = true,
 	},
 	{
-		name = "PatchHaloT",
-		get = function(b: Beams): number?
-			return b.patchHaloT
-		end,
-		good = { 0, 0.85, 1 },
-		bad = { -0.5, 1.5 },
-		cone = true,
-	},
-	{
 		name = "PatchHaloScale",
 		get = function(b: Beams): number?
 			return b.patchHaloScale
@@ -581,6 +572,35 @@ test("hasCones: only when every cone and patch field is set", function()
 	local lasers = beamsOf({ LaserWidth = 5, LaserBrightness = 10000, LaserEmission = 1 })
 	assert(not VenueBeams.hasCones(lasers), "the laser fields alone draw cones")
 end)
+
+test(
+	"PatchImage: a non-empty string kept, empty or absent none with no warning, anything else warned; never in hasCones",
+	function()
+		local STUB = "rbxassetid://stub"
+		local function imaged(image: unknown): (Beams, { string })
+			local raw = coneRaw()
+			raw.PatchImage = image
+			local warn, lines = warner()
+			return VenueBeams.of(venue(raw), warn), lines
+		end
+		local kept, keptLines = imaged(STUB)
+		eq(kept.patchImage, STUB, "a string image")
+		eq(#keptLines, 0, "a string image's warnings")
+		assert(VenueBeams.hasCones(kept), "cones with an image")
+		local function noImage(image: unknown)
+			local b, lines = imaged(image)
+			eq(b.patchImage, nil, "no image")
+			eq(#lines, 0, "no image's warnings")
+			assert(VenueBeams.hasCones(b), "cones with no image")
+		end
+		noImage("")
+		noImage(nil)
+		local bad, badLines = imaged(12)
+		eq(bad.patchImage, nil, "a number as an image")
+		eq(#badLines, 1, "a number as an image's warnings")
+		assert(VenueBeams.hasCones(bad), "cones with a bad image")
+	end
+)
 
 test(
 	"the real Kit's stadium entry sets every brief 44 field with no warning and draws cones; ECLIPSE's none",

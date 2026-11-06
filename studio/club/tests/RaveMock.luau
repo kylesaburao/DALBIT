@@ -40,6 +40,7 @@ local RaveRigRoom = require("../client/RaveRigRoom")
 local RoomLights = require("../client/RoomLights")
 local RoomHaze = require("../client/RoomHaze")
 local RoomBus = require("../client/RoomBus")
+local RigFamilies = require("../client/RigFamilies")
 local BuildNames = require("../../build/BuildNames")
 local PlaceNames = require("../../build/PlaceNames")
 local VenueNames = require("../client/VenueNames")
@@ -412,6 +413,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 				RaveNames = RaveNames,
 				RoomHaze = RoomHaze,
 				RoomBus = RoomBus,
+				RigFamilies = RigFamilies,
 				VenueNames = VenueNames,
 				PreparedTracks = PreparedTracks,
 				VenueRigs = VenueRigs,
