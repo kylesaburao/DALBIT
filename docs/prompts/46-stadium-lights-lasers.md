@@ -399,3 +399,10 @@ Settled by the director so nothing is left open:
     floor, read as 3D) stand. The user adds: "To me, Eclipse reads as a 3d cone despite it being 2d", so ECLIPSE's flat, camera-facing way of drawing
     meets brief 44's ask to read as 3D, and is allowed here. The user also recalls: "in the first iteration where I assume stadium lights copied
     eclipse, the stadium lights looked bugged out like flat 2d triangles", so a plain copy is known to fail: the cause must be found first. Owner: b6.
+67. **Thicker LEDs, thinner rings** (the user, 2026-11-06: "make the LED strips on the stadium rings thicker themselves, and the outer rings
+    thinner to 0.6x. My initial request to make the rings thicker REFERRED to the LEDs"; answers, both the rec). This corrects brief 43
+    item 15. Every ring's structure, old and new, goes to 0.6x of today's section (1.8x the original, from 3x). The strips, side and
+    underside, go to 3x their size (about 0.6 deep and 1.2 tall). Heads, lasers and hanging fixtures move with the rings. Needs a Production
+    rebuild and a movement-data update. Owner: b8.
+    Strips stay centred on their bands on all five rings, and the secondary ring's strip breaks around its 10 PA carriers (the user, 2026-11-06:
+    "Break the strip at carriers"; against-rec, the rec was lowering every strip to a quarter of the band's depth).
