@@ -11,11 +11,12 @@
 --                 BindingKey (the built fixture model's Name), rayCount Production.LaserBeams (the built fan's Target
 --                 count), coordinate its Azimuth as a share of a turn (SeoulManifest's ring phase), side -1 for the
 --                 first half turn and +1 for the second, so the bowl's two halves mirror across its 0 to 180 axis
---     domains     the Production.ArchDomains rows (the LED strip runs), each topology narrowed through
+--     domains     the Production.ArchDomains rows (the rig's LED strip runs), then the Towers.ArchDomains rows (the
+--                 tower lines), each topology narrowed through
 --                 Show/RoomNames.DomainTopology, a row naming none left out, warned; then, last, the bars' domain
 --                 (SeoulRoom.BarDomain): a ring of one sample per Production.Fixtures row whose Family is
 --                 Names.Family.LedBar, in azimuth order (ties by BindingKey), origin 0, direction 1, radius 1. It ranks
---                 last overall and apart from the paths by topology, so the runs keep their ranks; a plan with no bars
+--                 last overall and apart from the paths by topology, so the rig's runs keep their ranks (the tower paths rank after the rig's, by radius with ties by declaration); a plan with no bars
 --                 has no such domain
 --     emitters    none: the stadium has no jets, confetti or sparks
 --     zones       none: the stadium has no haze renderer, so RoomShow's hasAtmosphere stays false
@@ -25,7 +26,7 @@
 --     id as key and each bar's BindingKey (its built model's Name) to its sample, nil with no bars. kit and led are
 --     unread: the runs key on their domain ids, not the bus's LED names
 --   SeoulRoom.BarDomain: the bars' domain id
--- Values: SeoulShowPlan's Production (Names, Fixtures, LaserBeams, ArchDomains); Kit through RoomSettings.
+-- Values: SeoulShowPlan's Production (Names, Fixtures, LaserBeams, ArchDomains) and Towers.ArchDomains; Kit through RoomSettings.
 -- Test: studio/club/tests/show/seoul_room.luau. ModuleScript at ReplicatedStorage.DalbitClub.SeoulRoom. Mirror of
 -- studio/club/client/SeoulRoom.luau.
 local RaveBuses = require("./RaveBuses")
@@ -45,6 +46,7 @@ type Warn = RoomSettings.Warn
 export type PlanInput = typeof(require("../DalbitShared/SeoulShowPlan"))
 export type FixtureRow = typeof(require("../DalbitShared/SeoulShowPlan").Production.Fixtures[1])
 export type DomainRow = typeof(require("../DalbitShared/SeoulShowPlan").Production.ArchDomains[1])
+type DomainRows = typeof(require("../DalbitShared/SeoulShowPlan").Production.ArchDomains)
 export type KitInput = RoomSettings.KitInput
 
 local MODULE = "SeoulRoom"
@@ -109,19 +111,22 @@ end
 
 local function domainsOf(plan: PlanInput, warn: Warn): { ArchDomain }
 	local out: { ArchDomain } = {}
-	for _, row: DomainRow in plan.Production.ArchDomains do
-		local topology: RoomTypes.DomainTopology? = TOPOLOGIES[row.topology]
-		if topology ~= nil then
-			table.insert(out, {
-				id = row.id,
-				topology = topology,
-				sampleCount = row.sampleCount,
-				origin = row.origin,
-				direction = row.direction,
-				radius = row.radius,
-			})
-		else
-			warn(MODULE .. ": an ArchDomains row names no Show/RoomNames topology; left out: " .. row.id)
+	local rows: { DomainRows } = { plan.Production.ArchDomains, plan.Towers.ArchDomains }
+	for _, group in rows do
+		for _, row: DomainRow in group do
+			local topology: RoomTypes.DomainTopology? = TOPOLOGIES[row.topology]
+			if topology ~= nil then
+				table.insert(out, {
+					id = row.id,
+					topology = topology,
+					sampleCount = row.sampleCount,
+					origin = row.origin,
+					direction = row.direction,
+					radius = row.radius,
+				})
+			else
+				warn(MODULE .. ": an ArchDomains row names no Show/RoomNames topology; left out: " .. row.id)
+			end
 		end
 	end
 	local bars = #barKeys(plan)

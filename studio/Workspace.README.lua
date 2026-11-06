@@ -37,9 +37,8 @@ Tone         Quiet future. Technology is invisible; the future shows through
              by day and Neon at night only (section 27), for that ceiling
              only. One exception (brief 42 answers 54 and 63, the user):
              the Seoul towers' megaframe edges and the stadium rig's
-             strips, Neon in Tower white, the tower lines show fixtures
-             steadily lit until the stadium's show drives them (sections 7
-             and 9), for those lines only.
+             strips, Neon in Tower white, the tower lines run with the
+             stadium's show (sections 7 and 9), for those lines only.
 Identity    Korean identity is subtle and abstracted: proportion, materials,
              rhythm. No literal motifs.
 Brand        MOONLIGHT (달빛, "moonlight"): one house, three venues, one evening
@@ -1104,9 +1103,8 @@ user's approval; built-in Material, Color3 RGB):
   Tower white        Neon           236,244,255  the Seoul towers' megaframe
                                                 edges and the stadium rig's
                                                 strips only, the tower lines
-                                                show fixtures steadily lit
-                                                until the stadium's show
-                                                drives them;
+                                                run with the stadium's
+                                                show;
                                                 outside the frozen
                                                 Kit.Palette, in
                                                 Kit.SeoulTowers.Finish (the
@@ -1332,8 +1330,8 @@ Neon              The only self-lit material. Use it only recessed and at low
                   halls'), Neon at a calibrated scale of their tones
                   (Kit.Moon), a steady soft glow, and the Seoul towers'
                   megaframe edges and the stadium rig's strips in Tower
-                  white, the tower lines steadily lit until the stadium's
-                  show drives them (section 7). The stair's
+                  white, the tower lines running with the stadium's
+                  show (section 7). The stair's
                   Glow nosings, under each tread's nosing, are lit parts
                   without lights.
 Fixtures          Every light is built by Kit.light from its fixture type's
@@ -7304,8 +7302,7 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                halo's rule too), built on BASELINE and under reduce motion.
                Every ShowFixture-tagged run of the venue is taken as it
                streams in, wherever it stands; a run whose domain has no
-               fixture stays as built (the tower lines, which have none yet),
-               warned once. With no music everything goes back as built.
+               fixture stays as built, warned once. With no music everything goes back as built.
 Lasers         One laser system on both venues: LaserSystem owns binding,
                level, colour, width, brightness, the lens, going dark and
                handing back; BeamCast casts a beam and places its end; the
