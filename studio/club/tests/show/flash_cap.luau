@@ -4,12 +4,13 @@
 -- (Show.Flash.CalmRate) none are accepted and RoomShow's strobe is 0 at every sample. ClubRigLook gives no flash under
 -- reduce motion with the Strobe cue, and keeps the cap's gate without it, the rises staying on rampGap; STROBE BURST holds
 -- lit steady under reduce motion and the stadium's strobes stay off; VenueLevel.hit gives no strip hit; the comfort pair
--- is recompiled on a live toggle; the fades' floors don't move with the cap. Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/show/flash_cap.luau kit studio/npc/tests/kit.luau studio/club/client/ClubRigLook.luau studio/club/client/ClubRigConfig.luau studio/club/client/StadiumStrobes.luau
--- The runner passes Kit's source, studio/npc/tests/kit.luau (the Roblox stubs' host) and the three sources, loaded here
--- behind their DalbitShared requires, in as `...`. It prints one line per test and ends with the totals; it exits with an
+-- is recompiled on a live toggle; the fades' floors don't move with the cap; a real RigCache and StadiumLightsCues take the
+-- cap's gap; DjScreens' pulse stays on the floor's rate. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/club/tests/show/flash_cap.luau kit studio/npc/tests/kit.luau studio/club/client/ClubRigLook.luau studio/club/client/ClubRigConfig.luau studio/club/client/StadiumStrobes.luau studio/club/client/StadiumLightsCues.luau studio/club/client/DjScreens.client.luau
+-- The runner passes Kit's source, studio/npc/tests/kit.luau (the Roblox stubs' host) and the five sources in as `...`: four
+-- loaded here behind their DalbitShared requires, and DjScreens.client read as text, as it can't load offline. It prints one line per test and ends with the totals; it exits with an
 -- error when a test fails.
-local kitSrc, stubsSrc, lookSrc, configSrc, strobesSrc = ...
+local kitSrc, stubsSrc, lookSrc, configSrc, strobesSrc, cuesSrc, djScreensSrc = ...
 local Beat = require("../../client/Show/Beat")
 local BuildNames = require("../../../build/BuildNames")
 local ClubLightsConfig = require("../../client/ClubLightsConfig")
@@ -22,8 +23,11 @@ local Comfort = require("../../client/Show/Comfort")
 local EclipseManifest = require("../../client/EclipseManifest")
 local EclipseRoom = require("../../client/EclipseRoom")
 local FlashGuard = require("../../client/Show/FlashGuard")
+local RaveRigNames = require("../../client/RaveRigNames")
 local RaveShow = require("../../client/RaveShow")
+local RoomTypes = require("../../client/Show/RoomTypes")
 local RigCache = require("../../client/RigCache")
+local Scope = require("../../../services/ReplicatedStorage/DalbitShared/Scope")
 local RoomNames = require("../../client/Show/RoomNames")
 local RoomShow = require("../../client/Show/RoomShow")
 local Semantic = require("../../client/Show/Semantic")
@@ -77,13 +81,13 @@ local GLOBALS = table.freeze({
 	type = type,
 })
 
--- the source behind the requires its map gives (a type-only require gets an empty table)
-local function loaded(src: string, name: string, modules: { [string]: any }): any
-	local env: any = setmetatable({
-		require = function(path: string): any
-			return assert(modules[path], name .. " requires " .. path)
-		end,
-	}, { __index = GLOBALS })
+-- the source behind the requires its map gives (a type-only require gets an empty table), with any Roblox stubs it reads
+local function loaded(src: string, name: string, modules: { [string]: any }, stubs: { [string]: any }?): any
+	local own: { [string]: any } = if stubs ~= nil then table.clone(stubs) else {}
+	own.require = function(path: string): any
+		return assert(modules[path], name .. " requires " .. path)
+	end
+	local env: any = setmetatable(own, { __index = GLOBALS })
 	local chunk = assert(loadstring(src, name))
 	setfenv(chunk, env)
 	return chunk()
@@ -317,12 +321,77 @@ test("VenueLevel.hit: no strip hit under reduce motion", function()
 end)
 
 test("RigCache: the gate by reduce motion, and the comfort rate", function()
-	local flash = Kit.ClubLife.Show.Flash
-	local c: any = { flash = flash, fastest = 1 / flash.MaxRate, slowGap = 1 / flash.CalmRate }
+	-- a rig with no parts: its pit's box takes the arithmetic the cache's read does, every other attribute a number
+	local PIT: any = setmetatable({ Y = 0 }, {
+		__add = function(a: any): any
+			return a
+		end,
+		__sub = function(a: any): any
+			return a
+		end,
+		__div = function(a: any): any
+			return a
+		end,
+	})
+	local R = RaveRigNames.RigAttr
+	local rigScript: any = {
+		GetAttribute = function(_: any, name: string): any
+			return if name == R.PitMin or name == R.PitMax then PIT else 1
+		end,
+	}
+	local rigModel: any = {
+		FindFirstChild = function(): any
+			return nil
+		end,
+	}
+	local c = RigCache.build(rigModel, rigScript, {} :: any, function() end, Kit.ClubLife.Show.Flash)
 	eq(RigCache.gap(c, false), 1 / D.FLASH_CAP_RATE, "normal gap")
 	eq(RigCache.gap(c, true), 1 / D.FLASH_CALM_RATE, "calm gap")
 	eq(RigCache.flashRate(c, false), D.FLASH_CAP_RATE, "normal rate")
 	eq(RigCache.flashRate(c, true), D.FLASH_CALM_RATE, "calm rate")
+end)
+
+test("StadiumLightsCues: every venue with a Config takes the cap's gap for its STROBE BURST", function()
+	local function service(): any
+		return {
+			ChildAdded = {
+				Connect = function(): any
+					return { Disconnect = function() end }
+				end,
+			},
+			FindFirstChild = function(): any
+				return nil
+			end,
+		}
+	end
+	local game: any = {
+		GetService = function(): any
+			return service()
+		end,
+	}
+	local Cues = loaded(cuesSrc, "StadiumLightsCues", {
+		["./ClubLightsNames"] = ClubLightsNames,
+		["./ClubRave"] = ClubRave,
+		["./ClubWarn"] = ClubWarn,
+		["./Show/RoomTypes"] = RoomTypes,
+		["./StadiumLightsRules"] = StadiumLightsRules,
+		["../DalbitShared/Kit"] = Kit,
+		["../DalbitShared/Scope"] = Scope,
+	}, { game = game })
+	local venues = 0
+	for id, venue in Kit.ShowVenues do
+		if venue.Names.Config ~= nil then
+			local h = assert(Cues.start({ venueId = id, entry = venue, projectors = nil, warn = warnLine }), id)
+			eq(h.rules.values.flashGap, 1 / D.FLASH_CAP_RATE, id .. "'s gap")
+			venues += 1
+		end
+	end
+	assert(venues > 0, "a venue with a Config")
+end)
+
+test("DjScreens.client: the screens' pulse keeps the floor's rate", function()
+	local line = "local MAX_RATE: number = Kit.Detail.FLASH_CALM_RATE"
+	assert(string.find(djScreensSrc, line, 1, true) ~= nil, "DjScreens.client reads " .. line)
 end)
 
 test("the rates: both venues read Kit's, the cap over the floor, the built attribute the floor", function()
