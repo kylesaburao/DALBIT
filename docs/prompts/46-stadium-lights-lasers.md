@@ -350,3 +350,4 @@ Settled by the director so nothing is left open:
     headphones (item 55), roof uplights and terrace bollards tagged for day and night (item 52, `b2-46-gaps52`; Roof and Towers).
     Owner of the writer's turn: b3, once these are on branches. At the next serve restart: delete the stray
     `studio/npc/tests/studio/npc/tests/.kitcheck/Kit.luau`, whose folder vanishes.
+58. **Filed from b3's report (2026-11-06):** other PROVISIONAL stand-ins in `seoul_roof`, `seoul_roof_fit` and `seoul_stadium` get settled or removed (owner b3, with item 48; any geometry change comes to the director). DJ screens use `Kit.Display` colours with no venue accent, for now, in both venues (the director's call, for the user to overrule). `ClubThrowConfig.MaxOnFloor` 30 stays shared across venues until a Play shows it's too few.
