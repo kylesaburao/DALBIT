@@ -1,6 +1,6 @@
 --!strict
 -- Offline test of the renderer for a show rig with no ClubRig script (brief 42 answers 143 and 144): StadiumRig, its
--- StadiumHeads and StadiumLasers, and VenueRigSession, on the REAL stadium rig. SeoulProduction.build builds SeoulPlan's
+-- StadiumHeads and LaserFan, and VenueRigSession, on the REAL stadium rig. SeoulProduction.build builds SeoulPlan's
 -- own Production (as studio/context/tests/seoul_production_real.luau does) on seoul_mock with the real Kit and
 -- VenueNames; the renderer then runs over the built rig under the same mock, with fake signals the test fires itself.
 -- It checks:
@@ -11,24 +11,15 @@
 --   heads: the first frame at rest leaves every part where it was built; a frame aiming tilt 0 points every lens's beam
 --     (its light's face, +X) along its mount's forward (-Z), a positive pan turns it toward the mount's +X, tilt back
 --     to the rest points it straight down, and the slew moves at most the manifest's velocity a frame; lights and
-<<<<<<< HEAD
---     beams on and off with the intent's intensity, at Kit.Light.ClubHead's Brightness times the level, in the venue's
---     colour or the intent's, the SpotLight's angle from beamWidth (its built one without), every part moved in one
---     BulkMoveTo a frame;
+--     beams on and off with the intent's intensity, at Kit.Light.ClubHead's Brightness times the level, in
+--     VenueColours' colour for it (a coloured intent the wash, a white one or the bus's white white), the SpotLight's
+--     angle from beamWidth (its built one without), every part moved in one BulkMoveTo a frame;
 --   lasers: each beam on or off with its ray, its transparency, brightness and widths from the ray and the frame; with
 --     no hit its end on the built line for its x, as long as built but for the streaming limit (BeamLimit); a stubbed
 --     hit shortens a beam to the hit; another pylon's compound and speaker stop a beam, its own don't; a ring laser has
 --     no own; a still beam doesn't recast before the refresh, a moved one does, a dark one doesn't and a relit one
---     does; a beam's end never lies under the lower of its origin and its built end at any x; an accent ray warns once;
-=======
---     beams on and off with the intent's intensity, at Kit.Light.ClubHead's Brightness times the level, in
---     VenueColours' colour for it (a coloured intent the wash, a white one or the bus's white white), the SpotLight's
---     angle from beamWidth (its built one without), every part moved in one BulkMoveTo a frame;
---   lasers: each beam on or off with its ray, its transparency, brightness and widths from the ray and the frame, its
---     end at its built place for the ray's own fan position and, with every ray at x 0, every end at the fan's centre
---     yaw at its built reach and height (never lower than built); an accent ray takes the accent where the level's lasers
+--     does; a beam's end never lies under the lower of its origin and its built end at any x; an accent ray takes the accent where the level's lasers
 --     take it, white otherwise, warning nothing, each colour's ColorSequence made once and rest clearing the colour memo;
->>>>>>> b2-46
 --   streaming: a head that leaves the rig is dropped and one that comes back is bound again;
 --   rest: every part back where built, every light and beam off, every laser end at its built place;
 --   VenueRigSession over a fake show handle: the frame's input from the stadium's placed music player (track,
@@ -59,11 +50,11 @@
 -- The live path also needs Kit's switch-on (hanmadang's Show.Heads and Rave), a separate commit: the session's venue
 -- here is hanmadang's entry with ECLIPSE's Show and Rave, as answer 143 switches it on.
 -- Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulShow.luau studio/context/SeoulProduction.luau studio/context/SeoulProductionSound.luau studio/club/client/StadiumHeads.luau studio/club/client/StadiumLasers.luau studio/club/client/StadiumRig.luau studio/club/client/VenueRigSession.luau studio/context/seoul_production_fixtures.py studio/club/client/StadiumCones.luau studio/club/client/StadiumHaze.luau studio/club/client/VenuePlans.luau studio/club/client/BeamLimit.luau studio/club/client/StadiumLaserStops.luau studio/context/seoul_production_compounds.py studio/club/client/BeamCast.luau
+--     python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulShow.luau studio/context/SeoulProduction.luau studio/context/SeoulProductionSound.luau studio/club/client/StadiumHeads.luau studio/club/client/LaserFan.luau studio/club/client/StadiumRig.luau studio/club/client/VenueRigSession.luau studio/context/seoul_production_fixtures.py studio/club/client/StadiumCones.luau studio/club/client/StadiumHaze.luau studio/club/client/VenuePlans.luau studio/club/client/BeamLimit.luau studio/club/client/StadiumLaserStops.luau studio/context/seoul_production_compounds.py studio/club/client/BeamCast.luau studio/club/client/LaserSystem.luau studio/context/seoul_production_rig.py
 -- Prints PASS or FAIL per check, then "DONE ALL PASS" or errors on a failure.
-local kitSrc, partsSrc, readSrc, rowsSrc, showSrc, prodSrc, soundSrc, headsSrc, lasersSrc, rigSrc, sessionSrc, pySrc, conesSrc, hazeSrc, plansSrc, limitSrc, stopsSrc, compoundsSrc, castSrc =
+local kitSrc, partsSrc, readSrc, rowsSrc, showSrc, prodSrc, soundSrc, headsSrc, fanSrc, rigSrc, sessionSrc, pySrc, conesSrc, hazeSrc, plansSrc, limitSrc, stopsSrc, compoundsSrc, castSrc, systemSrc, framePySrc =
 	...
-assert(castSrc ~= nil, "pass the sources the header lists")
+assert(framePySrc ~= nil, "pass the sources the header lists")
 local Mock = require("../../context/tests/seoul_mock")
 local SeoulNames = require("../../context/SeoulNames")
 local SeoulPlan = require("../../context/SeoulPlan")
@@ -129,6 +120,10 @@ check(
 	string.match(compoundsSrc, '\nCOMPOUND_NAME = "([^"]+)"')
 		== StadiumRigNames.CompoundPrefix .. StadiumRigNames.CompoundDigits,
 	"COMPOUND_NAME is StadiumRigNames' CompoundPrefix and CompoundDigits"
+)
+check(
+	string.match(framePySrc, '\nPLACEMENT = "(%w+)"') == StadiumRigNames.FrameModel,
+	"the frame's PLACEMENT is StadiumRigNames.FrameModel"
 )
 
 -- ---------------------------------------------------------------- the real build
@@ -243,7 +238,8 @@ modules.StadiumHeads = Mock.load(headsSrc, "StadiumHeads", modules)
 modules.StadiumCones = Mock.load(conesSrc, "StadiumCones", modules)
 modules.BeamCast = Mock.load(castSrc, "BeamCast", modules)
 modules.BeamLimit = Mock.load(limitSrc, "BeamLimit", modules)
-modules.StadiumLasers = Mock.load(lasersSrc, "StadiumLasers", modules)
+modules.LaserSystem = Mock.load(systemSrc, "LaserSystem", modules)
+modules.LaserFan = Mock.load(fanSrc, "LaserFan", modules)
 modules.StadiumLaserStops = Mock.load(stopsSrc, "StadiumLaserStops", modules)
 local StadiumRig = Mock.load(rigSrc, "StadiumRig", modules)
 modules.StadiumRig = StadiumRig
@@ -270,7 +266,6 @@ local laserValues = {
 	refresh = 0.25,
 	step = 0.1,
 }
-<<<<<<< HEAD
 local sectionAdded, sectionRemoved = signal(), signal()
 section.ChildAdded, section.ChildRemoved = sectionAdded, sectionRemoved
 -- the lasers' casts: laserHit answers each (nil: no hit), and every cast is counted
@@ -280,16 +275,6 @@ rawset(Mock.workspace, "Raycast", function(_, origin: any, dir: any, params: any
 	laserCasts += 1
 	return if laserHit ~= nil then laserHit(origin, dir, params) else nil
 end)
-Mock.clearWarnings()
-local rig = StadiumRig.new(rigModel, {
-	manifest = manifest,
-	heads = headValues,
-	lasers = laserValues,
-	plan = SeoulShowPlan,
-	dryZone = DryZone,
-	warn = record,
-})
-=======
 -- the rig's colours, Kit's, by RoomSettings.Accents' pairing as the session's; the bus's head whites by manifest index
 local function vecOf(c: any): ShowTypes.Vec3
 	return { x = c.R, y = c.G, z = c.B }
@@ -316,11 +301,15 @@ end
 local COLOURED: ShowTypes.Vec3 = { x = 0, y = 0, z = 1 }
 local INTENT_WHITE: ShowTypes.Vec3 = { x = 1, y = 1, z = 1 }
 Mock.clearWarnings()
-local rig = StadiumRig.new(
-	rigModel,
-	{ manifest = manifest, heads = headValues, lasers = laserValues, headWhite = whites, warn = record }
-)
->>>>>>> b2-46
+local rig = StadiumRig.new(rigModel, {
+	manifest = manifest,
+	heads = headValues,
+	lasers = laserValues,
+	headWhite = whites,
+	plan = SeoulShowPlan,
+	dryZone = DryZone,
+	warn = record,
+})
 local scope = Scope.new()
 StadiumRig.watch(rig, scope)
 check(live(added) == 1 and live(removing) == 1, "watch connects the rig's DescendantAdded and DescendantRemoving")
@@ -601,7 +590,7 @@ laserHit = function(origin: any, dir: any): any
 	local at = origin + dir.Unit * HIT
 	return { Position = at, Normal = dir.Unit, Distance = HIT }
 end
-StadiumRig.render(rig, fanFrame(), laserValues.refresh)
+StadiumRig.render(rig, fanFrame(), colours, laserValues.refresh)
 local shortened = true
 for _, key in laserKeys do
 	for k = 1, BEAMS do
@@ -614,15 +603,15 @@ check(shortened, "a stubbed hit shortens a beam to the hit")
 -- the casts per lit beam: a still one waits for the refresh, a moved one casts, a dark one doesn't
 local LIT = #laserKeys * BEAMS
 laserCasts = 0
-StadiumRig.render(rig, fanFrame(), laserValues.refresh / 2 - 1e-3)
+StadiumRig.render(rig, fanFrame(), colours, laserValues.refresh / 2 - 1e-3)
 check(laserCasts == 0, `a still beam doesn't recast before the refresh ({laserCasts})`)
-StadiumRig.render(rig, fanFrame(), laserValues.refresh / 2 + 2e-3)
+StadiumRig.render(rig, fanFrame(), colours, laserValues.refresh / 2 + 2e-3)
 check(laserCasts == LIT, `a still beam recasts at the refresh ({laserCasts} of {LIT})`)
 laserCasts = 0
 local function nudged(k: number): number
 	return restX(k) * 0.9
 end
-StadiumRig.render(rig, fanFrame(nudged), 1 / 60)
+StadiumRig.render(rig, fanFrame(nudged), colours, 1 / 60)
 check(laserCasts == LIT, `a moved beam recasts ({laserCasts} of {LIT})`)
 laserCasts = 0
 StadiumRig.render(
@@ -633,7 +622,7 @@ StadiumRig.render(
 	1
 )
 check(laserCasts == 0, `a dark beam doesn't cast ({laserCasts})`)
-StadiumRig.render(rig, fanFrame(nudged), 1 / 60)
+StadiumRig.render(rig, fanFrame(nudged), colours, 1 / 60)
 check(laserCasts == LIT, `a beam casts on its first lit frame ({laserCasts} of {LIT})`)
 -- a hit within the step writes nothing
 local _, before = laserEnd(KEY, 1)
@@ -641,7 +630,7 @@ local HIT_NEAR = HIT + laserValues.step / 2
 laserHit = function(origin: any, dir: any): any
 	return { Position = origin + dir.Unit * HIT_NEAR, Normal = dir.Unit, Distance = HIT_NEAR }
 end
-StadiumRig.render(rig, fanFrame(nudged), laserValues.refresh)
+StadiumRig.render(rig, fanFrame(nudged), colours, laserValues.refresh)
 local _, after = laserEnd(KEY, 1)
 check(vecNear(before, after), "a length that moved less than the step isn't written")
 
@@ -716,6 +705,16 @@ check(ownSpeaker, "a laser's own pylon's speakers don't stop its beam")
 check(otherSpeaker, "another pylon's speakers and the PA stop a beam")
 check(ringsNoOwn, "a ring laser has no own speakers")
 check(restOfRig, "the rig's other fixtures don't stop a beam")
+local frameSteel = section:FindFirstChild(StadiumRigNames.FrameModel)
+local frameOut = frameSteel ~= nil
+for _, key in pylons do
+	local set = {}
+	for _, inst in StadiumLaserStops.paramsFor(rig.stops, key).FilterDescendantsInstances do
+		set[inst] = true
+	end
+	frameOut = frameOut and excluded(set, frameSteel)
+end
+check(frameOut, "the rig's frame doesn't stop a beam")
 -- a fixture or compound streaming builds the lists again
 local leavingCompound = compound(1)
 local beforeList = #StadiumLaserStops.paramsFor(rig.stops, pylons[1]).FilterDescendantsInstances
@@ -763,6 +762,7 @@ for _, hitAt in { 2, 40, 500 } do
 			fanFrame(function(): number
 				return x
 			end),
+			colours,
 			1
 		)
 		for _, key in laserKeys do
@@ -775,7 +775,7 @@ for _, hitAt in { 2, 40, 500 } do
 end
 laserHit = nil
 check(steady, "no end lies under the lower of its origin and its built end, at any x")
-StadiumRig.render(rig, fanFrame(), 1)
+StadiumRig.render(rig, fanFrame(), colours, 1)
 
 Mock.clearWarnings()
 StadiumRig.render(
@@ -800,10 +800,6 @@ for _, key in laserKeys do
 	end
 end
 check(centred, "with every ray at x 0 every beam ends at the fan's centre yaw")
-<<<<<<< HEAD
-check(#Mock.warnings == 1, `an accent ray warns once ({#Mock.warnings})`)
-=======
-check(kept, "a moved end keeps its built reach and height")
 check(#Mock.warnings == 0, `an accent ray warns nothing ({#Mock.warnings})`)
 
 -- ---------------------------------------------------------------- colours
@@ -871,7 +867,6 @@ StadiumRig.rest(rig)
 firstBeam.Color = nil
 StadiumRig.render(rig, raysFrame(ACCENT), colours, 1 / 60)
 check(firstBeam.Color == violetSeq, "rest clears the colour memo, so the next lit write lands")
->>>>>>> b2-46
 
 -- ---------------------------------------------------------------- streaming
 local leaving = models[key1]

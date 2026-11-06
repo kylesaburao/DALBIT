@@ -16,6 +16,7 @@
 --   StadiumRigNames.CompoundPrefix, .CompoundDigits -- a pylon compound's model, beside the rig: the prefix with its
 --                                     pylon number in the digits' string.format (seoul_production_compounds.py's
 --                                     COMPOUND_NAME)
+--   StadiumRigNames.FrameModel       -- the rig's steel, a model beside the rig (seoul_production_rig.py's PLACEMENT)
 -- Test: studio/club/tests/stadium_render.luau (checks the Python mirror against this table).
 -- ModuleScript at ReplicatedStorage.DalbitClub.StadiumRigNames. Mirror of studio/club/client/StadiumRigNames.luau.
 
@@ -26,6 +27,7 @@ export type StadiumRigNames = {
 	Patch: { Core: string, Halo: string },
 	CompoundPrefix: string,
 	CompoundDigits: string,
+	FrameModel: string,
 }
 
 local NAMES: StadiumRigNames = {
@@ -40,6 +42,7 @@ local NAMES: StadiumRigNames = {
 	Patch = table.freeze({ Core = "PatchCore", Halo = "PatchHalo" }),
 	CompoundPrefix = "Compound",
 	CompoundDigits = "%02d",
+	FrameModel = "Frame",
 }
 
 return table.freeze(NAMES)
