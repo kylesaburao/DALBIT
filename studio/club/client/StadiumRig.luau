@@ -14,14 +14,16 @@
 --     folders' names, which no cone or laser ray stops on (with every character: BeamCast.characters), deps.warn Roblox's warn
 --     (each reason warned once). With cones, StadiumCones.new makes their folder now; each head bound gets its cone
 --     (StadiumCones.bind) and a head dropped loses it. deps.plan and deps.dryZone give the lasers' stops
---     (StadiumLaserStops.new, its extra folder the cones'), and deps.plan their scan and head clip (LaserFan.new)
+--     (StadiumLaserStops.new, its extra folder the cones'), and deps.plan their scan and head clip (LaserFan.new).
+--     deps.headCap (nil: none) the ring heads' cap's values (StadiumHeadCap); a manifest with no ring heads warns once and runs
+--     none
 --   StadiumRig.watch(rig, scope)
 --     the rig's DescendantAdded and DescendantRemoving connected into scope: a fixture model whose parts change is
 --     bound again at the next frame (its pose and built looks kept), one that left the rig dropped, its look back as built; and the section's (the rig's
 --     parent) ChildAdded and ChildRemoved, since a compound's streaming changes the lasers' stops; and Players'
 --     PlayerAdded, each player's CharacterAdded and workspace's ChildAdded of a deps.bodies folder, which list the cones
 --     (StadiumCones.relist) and the lasers' stops again, so a ray's lists cost nothing per frame
---   StadiumRig.render(rig, frame, colours, dt, over, boost)
+--   StadiumRig.render(rig, frame, colours, dt, over, boost, beat)
 --     binds what changed, then the frame (VenueShow.Frame) in this frame's colours (VenueColours.Colours): each head
 --     intent (frame.heads, frame.headCount) on the head whose manifest fixture id it names (StadiumHeads.step and light
 --     in VenueColours.head's colour, then its cone: StadiumCones.update), every head and cone dark while the frame has
@@ -31,7 +33,9 @@
 --     head, cone and laser dark, each head still moving with its intent, so all come back where the show stands, and
 --     over.lasers are written in place of the room's laser frames; over.hold (STROBE BURST) writes no head, cone or laser
 --     at all, so each stays exactly as it stands, its level, pose and colour, and nothing there can pulse. boost (nil:
---     none) is this frame's head flash boost, on every head's light (StadiumHeads.light; VenueHeadLevels.flashBoost)
+--     none) is this frame's head flash boost, on every head's light (StadiumHeads.light; VenueHeadLevels.flashBoost). With a
+--     cap, each head's light takes the boost at its gain (StadiumHeadCap.step and boost, at beat, the heads' whole beat,
+--     VenueHeadLevels.beat; nil holds the selection); a dark or held cue moves no gain, and the rig going dark resets them
 --   StadiumRig.look(rig, level)
 --     the lasers' look for this frame's level (LaserFan.look: VenueHeadLevels.level's; nil: Club's)
 --   StadiumRig.rest(rig)
@@ -51,6 +55,7 @@ local ConeShape = require("./ConeShape")
 local LaserFan = require("./LaserFan")
 local LaserScan = require("./LaserScan")
 local StadiumCones = require("./StadiumCones")
+local StadiumHeadCap = require("./StadiumHeadCap")
 local StadiumHeads = require("./StadiumHeads")
 local StadiumLaserStops = require("./StadiumLaserStops")
 local StadiumRigNames = require("./StadiumRigNames")
@@ -74,6 +79,7 @@ export type Deps = {
 	heads: StadiumHeads.Values,
 	lasers: LaserFan.Values,
 	cones: StadiumCones.Values?,
+	headCap: StadiumHeadCap.Values?,
 	plan: Plan?,
 	dryZone: StadiumLaserStops.DryZone?,
 	bodies: { string },
@@ -90,6 +96,7 @@ export type Rig = {
 	heads: { [number]: Head },
 	lasers: { [string]: Laser },
 	cones: StadiumCones.Cones?,
+	cap: StadiumHeadCap.Cap?,
 	stops: StadiumLaserStops.Stops,
 	fan: LaserFan.Fan,
 	headCount: number,
@@ -166,6 +173,7 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 		heads = {},
 		lasers = {},
 		cones = cones,
+		cap = nil,
 		stops = stops,
 		fan = LaserFan.new({
 			values = deps.lasers,
@@ -192,6 +200,12 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 	}
 	for i, f in deps.manifest.fixtures do
 		rig.byKey[f.bindingKey], rig.byId[f.id] = i, i
+	end
+	if deps.headCap ~= nil then
+		rig.cap = StadiumHeadCap.new(deps.manifest.fixtures, deps.headCap, deps.heads.steps)
+		if rig.cap == nil then
+			warnOnce("cap", "the manifest has no ring heads for the venue's head cap; it runs no cap")
+		end
 	end
 	if deps.lasers.refresh == nil then
 		warnOnce("refresh", "the lasers have no refresh seconds; a still beam casts only on a change")
@@ -308,6 +322,9 @@ local function darkHeads(rig: Rig)
 			StadiumCones.dark(cones, index)
 		end
 	end
+	if rig.cap ~= nil then
+		StadiumHeadCap.reset(rig.cap)
+	end
 end
 
 -- a staff cue's dark: every head dark, moving on with its intent
@@ -332,7 +349,8 @@ local function heads(
 	colours: VenueColours.Colours,
 	dt: number,
 	dark: boolean,
-	boost: number?
+	boost: number?,
+	beat: number?
 )
 	if dark then
 		headsDark(rig, frame, dt)
@@ -348,13 +366,18 @@ local function heads(
 	end
 	rig.headsLit = true
 	local colour = VenueColours.head(colours)
+	local cap = rig.cap
+	if cap ~= nil then
+		StadiumHeadCap.step(cap, frame.heads, frame.headCount, beat, dt, boost)
+	end
 	for i = 1, frame.headCount do
 		local intent = frame.heads[i]
 		local index = rig.byId[intent.fixtureId]
 		local h = if index ~= nil then rig.heads[index] else nil
 		if index ~= nil and h ~= nil then
 			local moved = StadiumHeads.step(h, intent, dt, rig.parts, rig.frames)
-			StadiumHeads.light(h, intent, colour, values, rig.seq, boost)
+			local shown = if cap ~= nil then StadiumHeadCap.boost(cap, index, boost) else boost
+			StadiumHeads.light(h, intent, colour, values, rig.seq, shown)
 			if cones ~= nil then
 				StadiumCones.update(cones, index, h, moved, dt, rig.parts, rig.frames, rig.seq)
 			end
@@ -417,13 +440,14 @@ function StadiumRig.render(
 	colours: VenueColours.Colours,
 	dt: number,
 	over: Over?,
-	boost: number?
+	boost: number?,
+	beat: number?
 )
 	refresh(rig)
 	if over ~= nil and over.hold == true then
 		return
 	end
-	heads(rig, frame, colours, dt, over ~= nil and over.dark, boost)
+	heads(rig, frame, colours, dt, over ~= nil and over.dark, boost, beat)
 	lasers(rig, laserFrames(frame, over), colours, dt)
 	move(rig)
 end
