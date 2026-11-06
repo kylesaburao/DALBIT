@@ -15,7 +15,8 @@
 --   ClubNames.AnimPrefix       -- the prefix of ClubLife's Anim_<Name> attributes (one per Kit.ClubLife.Anim id)
 --   ClubNames.Signal.<n>       -- the Rig model's attributes ClubRig writes as it runs: Drop (the drop count), Beat (the
 --                              -- bass pulse), Swell (the swell's lift), Burst (true through a burst); the rig's Cue
---                              -- attribute is BuildNames.Rig.Cue
+--                              -- attribute is BuildNames.Rig.Cue. A rig with no ClubRig has Swell alone, from
+--                              -- VenueRigSession
 --   ClubNames.Cue.<c>          -- the Rig's Cue values besides the default: Scan, Strobe, Hold, Off. The default cue
 --                              -- (the music's show) is BuildNames.Rig.CueDefault, read from BuildNames
 --   ClubNames.Player.<n>       -- the local player's attributes the club owns: ClubShakeScale (the DANCE HUD's shake

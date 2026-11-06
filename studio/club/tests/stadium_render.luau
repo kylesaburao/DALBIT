@@ -58,7 +58,8 @@
 --   the bowl's haze (brief 44, StadiumHaze over the session with hanmadang's Haze and its Plan module found in the shared
 --     folder): at start its folder is under workspace with one cell per StadiumHazePlan cell, each emitter at the thin
 --     rate; it stays thin with no energy, its rates rise frame by frame at an energy of 1, fall back to thin with no
---     music, and stop destroys the folder. The LED strips' and bars' checks are listed below the run line.
+--     music, and stop destroys the folder; the rig's Swell (the DANCE disc's breath) is a level in 0..1 at an energy of 1, unset with
+--     no music and at stop. The LED strips' and bars' checks are listed below the run line.
 -- The live path also needs Kit's switch-on (hanmadang's Show.Heads and Rave), a separate commit: the session's venue
 -- here is hanmadang's entry with ECLIPSE's Show and Rave, as answer 143 switches it on.
 -- It also checks:
@@ -116,6 +117,7 @@ local RoomLed = require("../client/RoomLed")
 local SeoulRoom = require("../client/SeoulRoom")
 local EclipseShow = require("../client/EclipseShow")
 local VenueLevel = require("../client/VenueLevel")
+local ClubNames = require("../client/ClubNames")
 local StepTint = require("../client/StepTint")
 local RoomNames = require("../client/Show/RoomNames")
 local ShowNames = require("../client/Show/ShowNames")
@@ -1397,6 +1399,7 @@ modules.RoomWash = RoomWash
 modules.EclipseShow = EclipseShow
 modules.SeoulRoom = SeoulRoom
 modules.VenueLevel = VenueLevel
+modules.ClubNames = ClubNames
 modules.StadiumFixtures = Mock.load(fixturesSrc, "StadiumFixtures", modules)
 local VenueRigSession = Mock.load(sessionSrc, "VenueRigSession", modules)
 local venue: any = table.clone(Kit.ShowVenues.hanmadang)
@@ -1587,11 +1590,18 @@ for _ = 1, RISE_FRAMES do
 	lastTotal = total
 end
 check(rising, `the haze's rates rise frame by frame at an energy of 1 ({lastTotal})`)
+local SWELL_ATTR = ClubNames.Signal.Swell
+local swellLift = rigModel:GetAttribute(SWELL_ATTR)
+check(
+	type(swellLift) == "number" and swellLift > 0 and swellLift <= 1,
+	`the rig's Swell is the frame's energy as a level, in 0..1 ({swellLift})`
+)
 -- time constants of the haze's Fade a no-music frame lasts: the level within e^-SETTLE of thin, under half a step
 local SETTLE = 10
 tagRemoved:Fire(music)
 render:Fire(SETTLE * H.Fade)
 check(hazeAt(0), "with no music the haze falls back to thin")
+check(rigModel:GetAttribute(SWELL_ATTR) == nil, "with no music the rig's Swell is unset")
 tagAdded:Fire(music)
 
 -- ---------------------------------------------------------------- the drawn cones (the session's)
@@ -2132,6 +2142,7 @@ check(blastCalls.stop == 0, "the blasts run until the session stops")
 s.scope:clean()
 check(blastCalls.stop == 1, "the session's stop stops the blasts")
 s.release()
+check(rigModel:GetAttribute(SWELL_ATTR) == nil, "the session's stop unsets the rig's Swell")
 check(
 	hazeFolder ~= nil
 		and hazeFolder.Parent == nil

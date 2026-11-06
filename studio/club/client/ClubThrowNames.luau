@@ -5,7 +5,7 @@
 --
 --   ClubThrowNames.Module.ClubThrow -- the owner module in ServerScriptService.DalbitClub, found by this name (the
 --                                   -- player system's sticks remote calls ClubThrow.throw)
---   ClubThrowNames.Inst.Floor       -- the Workspace folder of the thrown sticks on the club floor; each stick in it is
+--   ClubThrowNames.Inst.Floor       -- the Workspace folder of the thrown sticks on any show venue's floor; each stick in it is
 --                                   -- a Part named Kit.ClubLife.StickName, as the held sticks are
 --   ClubThrowNames.Attr.Gap         -- the folder's attribute: the seconds between one player's throws (ClubThrowConfig's
 --                                   -- Gap, which ClubThrow publishes for the DANCE HUD's cooldown)
