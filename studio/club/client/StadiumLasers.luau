@@ -7,46 +7,47 @@
 --   StadiumLasers.bind(model, warn) -> Laser?
 --     the laser's record: its beams by their Attachment1's number, each with its built widths, its target's built
 --     Position and its built end as a plan yaw, a level reach and a rise from the Origin (world studs); the fan from
---     its first and last beams (FixturePose.fan). Its beams take values.colour, and values.emission as their
---     LightEmission when it is set (nil keeps the built one), at their first lit write. nil (not a laser) when the
+--     its first and last beams (FixturePose.fan). Its beams take values.emission as their LightEmission when it is set
+--     (nil keeps the built one), at their first lit write. nil (not a laser) when the
 --     model has no Lens with an Origin and a first target; warned once when it has a target its beams don't reach in
 --     order
---   StadiumLasers.write(l, f, values, seq, warn)
+--   StadiumLasers.write(l, f, values, colours, seq, colourSeq)
 --     the room's laser frame f on the laser: beam k from ray k (FixturePose.rayLevel): on while its level is over 0,
 --     its Transparency seq(values.laserT, level), its Brightness values.brightness times f.brightness, its widths the
---     built ones times values.width times f.width, its colour values.colour; and its end moved across the built fan
---     to the ray's x (FixturePose.rayYaw), keeping its built reach and rise, so it never ends lower than built. The
---     ray's y is not read: the beams keep their built rise. An accent ray shows values.colour, warned once (the venue
---     has no accent colours on its lasers)
+--     built ones times values.width times f.width, its Color colourSeq of the ray's colour this frame
+--     (VenueColours.ray of colours, written only when it changes); and its end moved across the built fan to the ray's
+--     x (FixturePose.rayYaw), keeping its built reach and rise, so it never ends lower than built. The ray's y is not
+--     read: the beams keep their built rise
 --   StadiumLasers.dark(l)
 --     every beam off (the ends kept)
 --   StadiumLasers.rest(l)
---     every beam off and each end back at its built Position
+--     every beam off, each end back at its built Position and its colour memo cleared
 -- State: each record's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.StadiumLasers. Mirror
 -- of studio/club/client/StadiumLasers.luau.
 local FixturePose = require("./FixturePose")
 local StadiumRigNames = require("./StadiumRigNames")
-local RoomNames = require("./Show/RoomNames")
 local RoomTypes = require("./Show/RoomTypes")
+local ShowTypes = require("./Show/ShowTypes")
+local VenueColours = require("./VenueColours")
 local BuildNames = require("../DalbitShared/BuildNames")
 
 local R = BuildNames.Rig
 local PREFIX = StadiumRigNames.TargetPrefix
-local ACCENT = RoomNames.ColourRole.Accent
 local NEVER = -1 -- a written level, brightness or width no beam ever has, so the first write always lands
 local NO_X = math.huge -- a ray x no ray has (rays run -1..1), so the first aim always lands
 
--- the values a laser's beams read: their Transparency at full, the Brightness and width scales, the colour (white),
--- the level's steps and their LightEmission (nil: the built one)
+-- the values a laser's beams read: their Transparency at full, the Brightness and width scales, the level's steps and
+-- their LightEmission (nil: the built one)
 export type Values = {
 	laserT: number,
 	brightness: number,
 	width: number,
-	colour: Color3,
 	steps: number,
 	emission: number?,
 }
 export type Seq = (t: number, level: number) -> NumberSequence
+-- a colour's ColorSequence, made once per colour table
+export type ColourSeq = (colour: ShowTypes.Vec3) -> ColorSequence
 export type Warn = (key: string, message: string) -> ()
 export type LaserBeam = {
 	beam: Beam,
@@ -61,7 +62,10 @@ export type LaserBeam = {
 	x: number,
 	brightness: number,
 	width: number,
+	-- its first lit write has landed, its LightEmission with it
 	coloured: boolean,
+	-- the colour last written (nil: none since bind or rest)
+	colour: ShowTypes.Vec3?,
 }
 export type Laser = {
 	model: Model,
@@ -152,8 +156,16 @@ local function aim(l: Laser, e: LaserBeam, x: number)
 	e.target.Position = l.lens.CFrame:PointToObjectSpace(point)
 end
 
--- beam e lit at level q from ray (its scales written only when they change, its colour and emission once)
-local function lit(e: LaserBeam, f: RoomTypes.LaserFrame, q: number, values: Values, seq: Seq)
+-- beam e lit at level q in colour (its scales and colour written only when they change, its emission once)
+local function lit(
+	e: LaserBeam,
+	f: RoomTypes.LaserFrame,
+	q: number,
+	colour: ShowTypes.Vec3,
+	values: Values,
+	seq: Seq,
+	colourSeq: ColourSeq
+)
 	local b = e.beam
 	if q ~= e.level then
 		e.level = q
@@ -167,8 +179,11 @@ local function lit(e: LaserBeam, f: RoomTypes.LaserFrame, q: number, values: Val
 		e.width = width
 		b.Width0, b.Width1 = e.w0 * width, e.w1 * width
 	end
+	if colour ~= e.colour then
+		e.colour, b.Color = colour, colourSeq(colour)
+	end
 	if not e.coloured then
-		e.coloured, b.Color = true, ColorSequence.new(values.colour)
+		e.coloured = true
 		local emission = values.emission
 		if emission ~= nil then
 			b.LightEmission = emission
@@ -176,7 +191,14 @@ local function lit(e: LaserBeam, f: RoomTypes.LaserFrame, q: number, values: Val
 	end
 end
 
-function StadiumLasers.write(l: Laser, f: RoomTypes.LaserFrame, values: Values, seq: Seq, warn: Warn)
+function StadiumLasers.write(
+	l: Laser,
+	f: RoomTypes.LaserFrame,
+	values: Values,
+	colours: VenueColours.Colours,
+	seq: Seq,
+	colourSeq: ColourSeq
+)
 	for k, e in l.beams do
 		local ray = f.rays[k]
 		local q = FixturePose.rayLevel(ray, values.steps)
@@ -185,11 +207,8 @@ function StadiumLasers.write(l: Laser, f: RoomTypes.LaserFrame, values: Values, 
 			e.beam.Enabled = on
 		end
 		if ray ~= nil and on then
-			lit(e, f, q, values, seq)
+			lit(e, f, q, VenueColours.ray(colours, ray.role), values, seq, colourSeq)
 			aim(l, e, ray.x)
-			if ray.role == ACCENT then
-				warn("accent", "the venue's lasers have no accent colour; accent rays show white")
-			end
 		end
 	end
 end
@@ -206,7 +225,7 @@ function StadiumLasers.rest(l: Laser)
 	for _, e in l.beams do
 		e.beam.Enabled = false
 		e.target.Position = e.built
-		e.x, e.level = NO_X, NEVER
+		e.x, e.level, e.colour = NO_X, NEVER, nil
 	end
 end
 
