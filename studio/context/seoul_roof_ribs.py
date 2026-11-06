@@ -73,7 +73,7 @@ import seoul_rows as rows
 import seoul_stadium_checks as sc
 from seoul_roof_ribs_layout import (
     C_PLATE, C_RIB, COPLANAR_SET, END_CORNERS, END_TOP, GROUP, INFO, JOINT_TOL, MODEL_LATTICE, N_NO_FILL, N_NO_NODE,
-    N_NO_PIECE, N_NO_STOP, N_OFF_SOLID, N_SHORT, N_UNRESOLVED, NORMAL_DOT, PEN_TOL, PENDING, TOP_CORNERS, WARN, X_AXIS, Y_AXIS,
+    N_NO_PIECE, N_NO_RUN, N_NO_STOP, N_OFF_SOLID, N_SHORT, N_UNRESOLVED, NORMAL_DOT, PEN_TOL, PENDING, TOP_CORNERS, WARN, X_AXIS, Y_AXIS,
     Lattice, Members, Vec, angles, lattice, part_row, sizes)
 
 Check = tuple[bool, str]
@@ -155,7 +155,7 @@ def _counts_line(counts: dict[str, int]) -> str:
 
 def _left_out(counts: dict[str, int]) -> int:
     return sum(counts[k] for k in (N_NO_NODE, N_NO_FILL, N_SHORT, N_UNRESOLVED, N_NO_STOP, N_NO_PIECE,
-                                   N_OFF_SOLID))
+                                   N_OFF_SOLID, N_NO_RUN))
 
 
 def sections(curves: Sequence[dict[str, Any]]) -> list[tuple[float, float]]:
