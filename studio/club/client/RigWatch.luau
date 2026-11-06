@@ -1,8 +1,9 @@
 --!strict
 -- One watcher of a show rig's descendants as they stream in and out, shared by the session's readers of them
--- (StadiumStrips' bars, StadiumFixtures' washes and cabinets), so a session connects the rig's two signals once.
+-- (StadiumStrips' bars, StadiumFixtures' washes and cabinets), so a session connects the rig's two signals once. Any
+-- model can be watched the same way (StadiumStrips' watch of the rig's Frame).
 --   RigWatch.new(rig, scope) -> Watch
---     over the rig model; scope takes the two connections, made at the first add
+--     over the model; scope takes the two connections, made at the first add
 --   RigWatch.add(w, take, drop)
 --     take(inst) for every descendant present now and each one added after; drop(inst) for each one leaving. Every
 --     reader hears every descendant and picks its own
