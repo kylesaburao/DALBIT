@@ -88,6 +88,13 @@
 --                                          -- panel open (its left edge panelLeft) the middle of the strip left of it
 --                                          -- less ButtonGap, its left end at least ScreenMargin in; w the pill's width
 --                                          -- and s the HUD scale
+--   MoonRules.toastRoom(screenW, panelLeft, s, T)
+--                                          -- the screen px a pill has that toastX keeps clear of everything: the screen
+--                                          -- less ScreenMargin each side, or with an edge panel open the strip from
+--                                          -- ScreenMargin to ButtonGap left of it (negative: the panel covers the screen)
+--   MoonRules.toastWidth(textW, padX, ring, s)
+--                                          -- a large pill's width in screen px as MoonToast wraps it: its one-row words
+--                                          -- textW, padX each side and the wrapper's ring inset each side, at the HUD scale
 --   MoonRules.giftTargets(players, self)   -- the gift picker's players ({ id, name }): everyone but `self`, by name
 --   MoonRules.scrollTo(rowY, topY, canvasH, windowH, px)
 --                                          -- the scrolling body's CanvasPosition.Y that puts a row's top at its top:
@@ -640,6 +647,17 @@ function MoonRules.toastX(screenW: number, w: number, panelLeft: number?, s: num
 		return screenW / 2
 	end
 	return math.max((panelLeft - T.ButtonGap * s) / 2, T.ScreenMargin * s + w / 2)
+end
+
+function MoonRules.toastRoom(screenW: number, panelLeft: number?, s: number, T: Words): number
+	if panelLeft == nil then
+		return screenW - 2 * T.ScreenMargin * s
+	end
+	return panelLeft - (T.ButtonGap + T.ScreenMargin) * s
+end
+
+function MoonRules.toastWidth(textW: number, padX: number, ring: number, s: number): number
+	return (textW + 2 * padX + 2 * ring) * s
 end
 
 export type Target = { id: number, name: string }

@@ -9825,6 +9825,7 @@ Kit.Settings = {
 	-- its own hidden flag in this store for each venue (Client.Flags: stored and carried as a setting, no panel row)
 	FlashNotice = {
 		Words = "Flashing lights here. REDUCE MOTION in Settings calms them.", -- in its own case: the toast keeps it
+		ShortWords = "Flashing lights. REDUCE MOTION calms them.", -- where Words' pill exceeds its row (FlashNoticeRules.pick)
 		Seconds = 7, -- its time on screen: a sentence and a pointer to a setting, read once, longer than a points toast
 		SeenPrefix = "FlashSeen_", -- a venue's flag: SeenPrefix .. its Kit.ShowVenues id
 		Seen = {}, -- a venue's id -> its flag's name, filled below
