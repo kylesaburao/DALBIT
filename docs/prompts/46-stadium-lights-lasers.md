@@ -186,6 +186,11 @@ Settled by the director so nothing is left open:
       each track change the hype DJ longest on stage leaves and the one longest off comes up. One takes the stage lift
       and the other the stairs, turn about. Off-stage DJs wait in the DJ green room below the stage. The swaps use the
       stairs only until the blocked B1 lift exit (item 21) is fixed.
+26. **The roof's leftovers are accepted** (b1's question, the user, 2026-11-06, the rec): the roof stays as smoothed, and
+    SkyGate's step isn't softened. What remains at the steps and springs after smoothing is accepted: on the implementer's
+    prototype, 29 skin plates off the surface, a widest joint of 0.508, 65 skin overlaps, 285 deck overlaps, 119 misfit
+    boards and 3 coplanar pairs. Those checks' limits record this answer and the final merged numbers. The acceptance
+    covers those lines at those places only: a value past the recorded numbers, or a failure elsewhere, still fails.
 
 ## Checks and delivery
 
