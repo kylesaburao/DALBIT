@@ -3563,6 +3563,16 @@ do
 				near(latePart.Transparency, ledT(0.5)) and near(arrived.Transparency, ledT(0.5)),
 				"a run tagged later and a part arriving in it are taken"
 			)
+			-- a sample broken in two parts: each its own panel, both lit as one
+			local half = outsidePart(late, WALL1.domainId, 4)
+			late.DescendantAdded:Fire(half)
+			StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
+			check(
+				near(arrived.Transparency, ledT(0.5)) and near(half.Transparency, ledT(0.5)),
+				"both parts of one sample light as that sample"
+			)
+			late.DescendantRemoving:Fire(half)
+			half.Parent = nil
 			check(
 				#Mock.warnings == 1 and string.find(Mock.warnings[1], TOWER_GAP, 1, true) ~= nil,
 				`good runs warn only of the tower lines' fixtures with no part yet ({Mock.warnings[1]})`
@@ -3749,11 +3759,45 @@ do
 				UndersideMap.addSide(b, "w", 2, 10, 0)
 				check(seated.m == "w2", "and the nearest of all holds it, whatever the order")
 				seated.m = nil
-				UndersideMap.addSide(b, "v", 1, 8, 1)
-				check(seated.m == nil, "a sample seen before is ignored, streaming back")
+				local held = #b.sides
+				UndersideMap.addSide(b, "w", 2, 10, 0)
+				check(seated.m == nil and #b.sides == held, "a sample seen at that place is ignored, streaming back")
 				UndersideMap.removeLine(b, "m")
 				UndersideMap.addSide(b, "x", 1, 8, 1)
 				check(seated.m == nil and UndersideMap.lineCount(b) == 0, "a line gone hears nothing")
+				-- a sample broken in two: each half a side at its own place, whatever the order
+				local arrivals = {
+					{ { "w", 1, 0, 0 }, { "w", 1, 10, 0 }, { "v", 1, 8, 0 } },
+					{ { "w", 1, 10, 0 }, { "w", 1, 0, 0 }, { "v", 1, 8, 0 } },
+					{ { "v", 1, 8, 0 }, { "w", 1, 0, 0 }, { "w", 1, 10, 0 } },
+					{ { "v", 1, 8, 0 }, { "w", 1, 10, 0 }, { "w", 1, 0, 0 } },
+				}
+				for n, order in arrivals do
+					local onHalves: { [string]: string? } = {}
+					local c = UndersideMap.new(function(line: string, key: string, col: number)
+						onHalves[line] = `{key}{col}`
+					end)
+					UndersideMap.addLine(c, "far", 10, 1)
+					UndersideMap.addLine(c, "near", 1, 1)
+					UndersideMap.addLine(c, "other", 7.5, 0)
+					for _, side in order do
+						UndersideMap.addSide(c, side[1] :: string, side[2] :: number, side[3] :: number, side[4] :: number)
+					end
+					local late = "late"
+					UndersideMap.addLine(c, late, 10, 1)
+					check(
+						onHalves.far == "w1" and onHalves.near == "w1" and onHalves.other == "v1" and onHalves[late] == "w1",
+						`a line takes its nearest half of a broken sample, in any order ({n})`
+					)
+				end
+				local told = 0
+				local d = UndersideMap.new(function()
+					told += 1
+				end)
+				UndersideMap.addLine(d, "l", 9, 0)
+				UndersideMap.addSide(d, "w", 1, 0, 0)
+				UndersideMap.addSide(d, "w", 1, 10, 0)
+				check(told == 1, "a line moving between a sample's halves isn't a change")
 			end
 
 			-- a fixture with no part warns once, at the first write
@@ -4442,530 +4486,6 @@ do
 					end
 				end
 			end
-<<<<<<< HEAD
-			take(rigModel)
-			local drawnCones = Mock.workspace:FindFirstChild(StadiumRigNames.ConesFolder)
-			if drawnCones ~= nil then
-				take(drawnCones)
-			end
-			return out
-		end
-		local function changes(a: { any }, b: { any }): number
-			local n = 0
-			for i, v in a do
-				n += if v ~= b[i] then 1 else 0
-			end
-			return n
-		end
-		-- a frame with the room's levels whose heads and lasers stand at level
-		local function pulsing(level: number): any
-			local f = roomFrame(1, 0, ACCENT_A)
-			local aimed: any = aimAll(0, 0, level)
-			f.heads, f.headCount = aimed.heads, aimed.headCount
-			f.room.lasers = (laserFrame(function(k: number): RoomTypes.LaserRay
-				return { x = restX(k), y = 0.5, intensity = level, role = BASE, valid = true }
-			end, 1, level) :: any).room.lasers
-			f.room.hasLasers = true
-			return f
-		end
-		local pulseUp, pulseDown = pulsing(1), pulsing(0.25)
-		frame = pulseUp
-		render:Fire(1 / 60)
-		local was = levelsNow()
-		frame = pulseDown
-		render:Fire(1 / 60)
-		check(changes(was, levelsNow()) > 0, "with no cue the frames' pulse changes the heads' and lasers' levels")
-
-		local cap = venue.Show.Flash.MaxRate
-		local cueAt = 2000
-		local span = ClubLightsConfig.Span[ClubLightsNames.Kind.Strobe]
-		local cueAttrs: { [string]: any } = {
-			[ClubLightsNames.Attr.Kind] = ClubLightsNames.Kind.Strobe,
-			[ClubLightsNames.Attr.At] = cueAt,
-			[ClubLightsNames.Attr.Until] = cueAt + span,
-		}
-		local function cueRead(name: string): unknown
-			return cueAttrs[name]
-		end
-		local rules = StadiumLightsRules.new({
-			flashGap = 1 / cap,
-			flashOn = D.FLASH_ON,
-			beat = venue.Rave.NominalBeat,
-			params = nil,
-			projectors = nil,
-			warn = function() end,
-		})
-		StadiumLightsRules.read(rules, cueRead)
-		local heldLevels = levelsNow()
-		local levelChanges, flashCount, litBefore = 0, 0, false
-		local burstFrames = 240
-		for i = 0, burstFrames - 1 do
-			local now = cueAt + span * i / burstFrames
-			frame = if i % 2 == 0 then pulseUp else pulseDown
-			cueCalls.over = StadiumLightsRules.step(rules, TRACK, 20, false, now, cueRead)
-			render:Fire(span / burstFrames)
-			local levels = levelsNow()
-			levelChanges += changes(heldLevels, levels)
-			heldLevels = levels
-			local litNow = near(strips[1].part.Transparency, ledT(D.LED_PEAK))
-			flashCount += if litNow and not litBefore then 1 else 0
-			litBefore = litNow
-		end
-		cueCalls.over = nil
-		check(levelChanges == 0, `a STROBE BURST changes no head, cone or laser level ({levelChanges})`)
-		check(flashCount > 0 and flashCount / span <= cap, `the strips flash within the cap ({flashCount} in {span} s)`)
-		frame = roomFrame(1, 1, ACCENT_A)
-		render:Fire(1 / 60)
-		check(showsLevels(allLit, 1), "the burst over, the room's levels again")
-	end
-end
--- the stadium's tower lines have no parts in this rig, so their fixtures are the one thing StadiumStrips says
-local TOWER_GAP = `{#SeoulShowPlan.Towers.ArchDomains} of `
-local noWarn = true
-for _, message in Mock.warnings do
-	local towerGap = string.find(message, TOWER_GAP, 1, true) ~= nil
-		and string.find(message, "LED fixtures have no part yet", 1, true) ~= nil
-	noWarn = noWarn and (towerGap or string.find(message, "StadiumStrips", 1, true) == nil)
-end
-check(noWarn, `the rig's runs and bars warn nothing ({Mock.warnings[1]})`)
-
--- stop: Transparency and Color as built, nothing left connected
-local cueStops = cueCalls.stop
-frame = washedFrame()
-render:Fire(1 / 60)
-check(busWritten(), "before stop the room's fields are on the venue's bus")
-tagRemoved:Fire(music)
-render:Fire(1 / 60)
-check(busClear(), "no music clears the room's fields")
-tagAdded:Fire(music)
-render:Fire(1 / 60)
-check(busWritten(), "the music back, the room's fields again")
-leds.scope:clean()
-leds.release()
-check(busClear(), "stop clears the room's fields")
-check(cueCalls.stop == cueStops + 1, "stop stops the staff's cues")
-check(litAtBuilt(allLit), "stop restores every strip's and bar's Transparency and Color")
-check(cornersAtBuilt(), "the column-corner strips are as built after stop")
-check(
-	live(frameModel.DescendantAdded) == 0 and live(frameModel.DescendantRemoving) == 0,
-	"stop disconnects the Frame's signals"
-)
-check(live(fixtureAdded) == 0 and live(fixtureRemoved) == 0, "stop disconnects the fixture tag")
-local runsOff = true
-for _, run in rigRuns do
-	runsOff = runsOff and live(run.DescendantAdded) == 0 and live(run.DescendantRemoving) == 0
-end
-check(runsOff and live(added) == 0 and live(removing) == 0, "stop disconnects every run's and the rig's signals")
-check(live(stadiumAdded) == 0 and live(stadiumRemoved) == 0, "stop disconnects the Stadium section's signals")
-
--- runs anywhere: a tagged model outside the rig and a tagged part alone, on a rig that holds none of them
-local function outsidePart(parent: any, domain: any, sample: any): any
-	local part = Mock.new("Part")
-	part.Name = "Part"
-	part.Transparency = 0
-	part.Color = lerpable(Kit.LightColorLed)
-	part:SetAttribute(SN.ShowDomain, domain)
-	part:SetAttribute(SN.ShowSample, sample)
-	part.Parent = parent
-	return part
-end
-local WALL1 = FX.led.LedWalls[1]
-local function tower(venueId: string): any
-	local m = Mock.new("Model")
-	m.Name = "TowerRun"
-	m:AddTag(VenueNames.Tag.Fixture)
-	m:SetAttribute(VenueNames.Attr.Venue, venueId)
-	runSignals(m)
-	m.Parent = Mock.workspace
-	return m
-end
-local emptyRig = Mock.new("Model")
-emptyRig.DescendantAdded, emptyRig.DescendantRemoving = signal(), signal()
-local towerRun = tower(venue.Id)
-local towerPart = outsidePart(towerRun, WALL1.domainId, 1)
-local foreign = tower("elsewhere")
-local foreignPart = outsidePart(foreign, WALL1.domainId, 1)
-local linePart = outsidePart(Mock.workspace, WALL1.domainId, 2)
-linePart:AddTag(VenueNames.Tag.Fixture)
-linePart:SetAttribute(VenueNames.Attr.Venue, venue.Id)
-Mock.clearWarnings()
-local towerScope = Scope.new()
-local look = {
-	dim = D.LED_DIM,
-	ledMode = D.LED_MODE,
-	ledWave = D.LED_WAVE,
-	ledBright = Kit.Light.ClubLedWall.Brightness,
-	ledBase = D.LED_BASE,
-	ledPeak = D.LED_PEAK,
-	ledKnee = D.LED_KNEE,
-}
-local function stripsOver(rigOf: any, walls: { any }, barsOf: any): any
-	return StadiumStrips.new({
-		venueId = venue.Id,
-		rig = rigOf,
-		walls = walls,
-		bars = barsOf,
-		look = look,
-		accents = { [ACCENT_A] = Kit.LightColorUv, [ACCENT_B] = Kit.ClubLife.Rave.RedLight },
-		colorSteps = venue.Rave.ColorSteps,
-		watch = RigWatch.new(rigOf, towerScope),
-		scope = towerScope,
-		warn = record,
-	})
-end
-(function()
-	-- a function of its own, as the next: the file's main chunk is near Luau's register limit
-	-- the rig's run fixtures: these strips bind no bars
-	local runWalls = table.clone(FX.led.LedWalls)
-	table.remove(runWalls, keyIndex[REVEALS.key])
-	table.remove(runWalls, keyIndex[BAR_KEY])
-	local towerStrips = stripsOver(emptyRig, runWalls, nil)
-	local levels: { [string]: { number } } = {}
-	local function fullLevels(on: number)
-		for _, f in FX.led.LedWalls do
-			levels[f.key] = table.create(f.cols, on)
-		end
-	end
-	fullLevels(1)
-	local parts0, runs0 = StadiumStrips.counts(towerStrips)
-	check(runs0 == #rigRuns + 2, `every tagged run of the venue is held, wherever it stands ({runs0})`)
-	StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
-	check(
-		parts0 == #strips + 2 and towerPart.Transparency == 0,
-		"a tagged model outside the rig and a tagged part are bound"
-	)
-	check(near(linePart.Transparency, 0) and foreignPart.Transparency == 0, "another venue's run is left alone")
-	fullLevels(0.5)
-	StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
-	check(near(towerPart.Transparency, ledT(0.5)), "a tagged model outside the rig moves with its domain's level")
-	check(near(linePart.Transparency, ledT(0.5)), "a tagged part alone moves with its domain's level")
-	check(near(strips[1].part.Transparency, ledT(0.5)), "the rig's runs bind with no rig to look under")
-	check(foreignPart.Transparency == 0, "another venue's part stays as built")
-	-- a hit lifts the strips: the room's levels held at least LED_PEAK times the hit, and a louder level kept
-	fullLevels(0)
-	StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0, 1)
-	check(near(towerPart.Transparency, ledT(D.LED_PEAK)), "a hit lifts a dark panel to LED_PEAK")
-	fullLevels(0)
-	StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0, 0)
-	check(near(towerPart.Transparency, ledT(0)), "with the hit gone it's the room's level again")
-	fullLevels(0.9)
-	StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0, 1)
-	check(near(towerPart.Transparency, ledT(0.9)), "a level over LED_PEAK stays its own")
-	fullLevels(0.5)
-	local late = tower(venue.Id)
-	local latePart = outsidePart(late, WALL1.domainId, 3)
-	fixtureAdded:Fire(late)
-	local arrived = outsidePart(late, WALL1.domainId, 4)
-	late.DescendantAdded:Fire(arrived)
-	StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
-	check(
-		near(latePart.Transparency, ledT(0.5)) and near(arrived.Transparency, ledT(0.5)),
-		"a run tagged later and a part arriving in it are taken"
-	)
-	-- a sample broken in two parts: each its own panel, both lit as one
-	local half = outsidePart(late, WALL1.domainId, 4)
-	late.DescendantAdded:Fire(half)
-	StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
-	check(
-		near(arrived.Transparency, ledT(0.5)) and near(half.Transparency, ledT(0.5)),
-		"both parts of one sample light as that sample"
-	)
-	late.DescendantRemoving:Fire(half)
-	half.Parent = nil
-	check(
-		#Mock.warnings == 1 and string.find(Mock.warnings[1], TOWER_GAP, 1, true) ~= nil,
-		`good runs warn only of the tower lines' fixtures with no part yet ({Mock.warnings[1]})`
-	)
-
-	-- a tower-line domain (Towers.ArchDomains): a Fixture-tagged model outside the rig, parts named Part
-	local TOWER_ID = SeoulShowPlan.Towers.ArchDomains[1].id
-	local TOWER_FX = nil
-	for _, f in FX.led.LedWalls do
-		if f.domainId == TOWER_ID then
-			TOWER_FX = f
-		end
-	end
-	check(TOWER_FX ~= nil, "SeoulRoom.fixtures covers a tower-line domain")
-	if TOWER_FX ~= nil then
-		local lineRun = tower(venue.Id)
-		local linePieces = outsidePart(lineRun, TOWER_FX.domainId, 1)
-		fixtureAdded:Fire(lineRun)
-		fullLevels(0.5)
-		StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
-		check(near(linePieces.Transparency, ledT(0.5)), "a tower-line part moves with its domain's level")
-		local base = linePieces.Color
-		StadiumStrips.write(towerStrips, nil, 1, ACCENT_A, 0, false, 0)
-		check(
-			near(linePieces.Color.R, VIOLET.x) and near(linePieces.Color.B, VIOLET.z),
-			"a tower-line part takes the accent at a full share"
-		)
-		check(
-			not near(base.R, linePieces.Color.R) or not near(base.B, linePieces.Color.B),
-			"the tint changed its Color"
-		)
-	end
-
-	-- bad attributes warn once and crash nothing
-	Mock.clearWarnings()
-	local bad = tower(venue.Id)
-	local badParts = {
-		outsidePart(bad, WALL1.domainId, WALL1.cols + 1),
-		outsidePart(bad, WALL1.domainId, 0),
-		outsidePart(bad, WALL1.domainId, "one"),
-		outsidePart(bad, "no.such.domain", 1),
-		outsidePart(bad, "no.other.domain", 1),
-	}
-	fixtureAdded:Fire(bad)
-	StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
-	local badStay = true
-	for _, part in badParts do
-		badStay = badStay and part.Transparency == 0
-	end
-	check(badStay, "a part with bad attributes stays as built")
-	check(
-		warnedWith("outside its domain") == 1,
-		`a sample outside its domain warns once ({warnedWith("outside its domain")})`
-	)
-	check(warnedWith("bad ShowDomain") == 1, `a bad attribute warns once ({warnedWith("bad ShowDomain")})`)
-	check(warnedWith("no LED fixture") == 1, `a domain with no fixture warns once ({warnedWith("no LED fixture")})`)
-	towerScope:clean()
-	StadiumStrips.rest(towerStrips)
-	check(towerPart.Transparency == 0 and strips[1].part.Transparency == strips[1].built, "rest puts them all back")
-
-	-- the underside lines on a small stand-in: a Frame arriving late, lines arriving before and after strips
-	do
-		Mock.clearWarnings()
-		local home = Mock.new("Model")
-		home.ChildAdded = signal()
-		local standIn = Mock.new("Model")
-		standIn.DescendantAdded, standIn.DescendantRemoving = signal(), signal()
-		standIn.Parent = home
-		local underScope = Scope.new()
-		local underStrips = StadiumStrips.new({
-			venueId = venue.Id,
-			rig = standIn,
-			walls = runWalls,
-			look = look,
-			accents = { [ACCENT_A] = Kit.LightColorUv, [ACCENT_B] = Kit.ClubLife.Rave.RedLight },
-			colorSteps = venue.Rave.ColorSteps,
-			watch = RigWatch.new(standIn, underScope),
-			scope = underScope,
-			underside = true,
-			warn = record,
-		})
-		StadiumStrips.write(underStrips, levels, nil, nil, 0, false, 0)
-		StadiumStrips.write(underStrips, levels, nil, nil, 0, false, 0)
-		check(warnedWith("no ring underside line") == 1, "no underside line warns once, at the first write")
-		local steel = Mock.new("Model")
-		steel.Name = StadiumRigNames.FrameModel
-		runSignals(steel)
-		steel.Parent = home
-		home.ChildAdded:Fire(steel)
-		check(live(steel.DescendantAdded) == 1, "a Frame arriving late is watched")
-		local function chunkOf(name: string): any
-			local m = Mock.new("Model")
-			m.Name = name
-			m.Parent = steel
-			return m
-		end
-		-- the only thing StadiumStrips reads of these parts' place
-		local function frameAt(x: number): any
-			return { Position = { X = x, Y = 0, Z = 0 } }
-		end
-		local function linePartAt(chunk: any, x: number): any
-			local part = Mock.new("Part")
-			part.Transparency = 0
-			part.Color = lerpable(Kit.LightColorLed)
-			part.CFrame = frameAt(x)
-			part.Parent = chunk
-			steel.DescendantAdded:Fire(part)
-			return part
-		end
-		local function runStripAt(col: number, x: number): any
-			local run = tower(venue.Id)
-			run.Parent = standIn
-			local part = outsidePart(run, WALL1.domainId, col)
-			part.CFrame = frameAt(x)
-			fixtureAdded:Fire(run)
-			return part
-		end
-		local function levelled(col: number): { [string]: { number } }
-			local out = table.clone(levels)
-			local row = table.create(WALL1.cols, 0)
-			row[col] = 1
-			out[WALL1.key] = row
-			return out
-		end
-		local early = linePartAt(chunkOf(StadiumRigNames.RingLinesChunk), 10)
-		local overflow = linePartAt(chunkOf(StadiumRigNames.RingLinesChunk .. StadiumRigNames.ChunkSep .. "2"), 10)
-		local columnNeon = linePartAt(chunkOf(COLUMNS_CHUNK :: string), 10)
-		StadiumStrips.write(underStrips, levelled(1), nil, nil, 0, false, 0)
-		check(early.Transparency == 0 and overflow.Transparency == 0, "a line with no strip yet stays as built")
-		local far = runStripAt(1, 100)
-		StadiumStrips.write(underStrips, levelled(1), nil, nil, 0, false, 0)
-		check(near(early.Transparency, ledT(1)), "a side strip binding takes a waiting line")
-		check(near(overflow.Transparency, ledT(1)), "an overflow chunk's line is taken the same")
-		local nearer = runStripAt(2, 12)
-		StadiumStrips.write(underStrips, levelled(2), nil, nil, 0, false, 0)
-		check(near(early.Transparency, ledT(1)), "a nearer strip binding moves the line to its sample")
-		StadiumStrips.write(underStrips, levelled(1), nil, nil, 0, false, 0)
-		check(near(early.Transparency, ledT(0)), "the line no longer follows the far strip")
-		check(columnNeon.Transparency == 0, "a Neon part in another chunk of the Frame stays as built")
-		local late2 = linePartAt(early.Parent, 11)
-		StadiumStrips.write(underStrips, levelled(2), nil, nil, 0, false, 0)
-		check(near(late2.Transparency, ledT(1)), "a line arriving late takes its nearest strip at once")
-		steel.DescendantRemoving:Fire(early)
-		check(early.Transparency == 0, "a line leaving goes back as built")
-		local parts1 = select(1, StadiumStrips.counts(underStrips))
-		underScope:clean()
-		StadiumStrips.rest(underStrips)
-		check(overflow.Transparency == 0 and late2.Transparency == 0, "rest puts the lines back")
-		check(
-			parts1 > 0 and live(steel.DescendantAdded) == 0 and live(home.ChildAdded) == 0,
-			"the scope disconnects the Frame's signals"
-		)
-		far.Parent:Destroy()
-		nearer.Parent:Destroy()
-	end
-
-	-- UndersideMap alone
-	do
-		local seated: { [string]: string? } = {}
-		local function moved(line: string, key: string, col: number)
-			seated[line] = `{key}{col}`
-		end
-		local a = UndersideMap.new(moved)
-		UndersideMap.addSide(a, "w", 1, 0, 0)
-		UndersideMap.addSide(a, "w", 2, 10, 0)
-		UndersideMap.addSide(a, "v", 1, 0, 20)
-		UndersideMap.addLine(a, "l", 8, 1)
-		check(seated.l == "w2", "a line takes its nearest strip, horizontally")
-		local b = UndersideMap.new(moved)
-		UndersideMap.addLine(b, "m", 8, 1)
-		check(seated.m == nil, "a line with no strip has no sample")
-		UndersideMap.addSide(b, "v", 1, 0, 20)
-		check(seated.m == "v1", "the first strip takes it")
-		UndersideMap.addSide(b, "w", 1, 0, 0)
-		check(seated.m == "w1", "a nearer one seated it")
-		seated.m = nil
-		UndersideMap.addSide(b, "w", 2, 10, 0)
-		check(seated.m == "w2", "and the nearest of all holds it, whatever the order")
-		seated.m = nil
-		local held = #b.sides
-		UndersideMap.addSide(b, "w", 2, 10, 0)
-		check(seated.m == nil and #b.sides == held, "a sample seen at that place is ignored, streaming back")
-		UndersideMap.removeLine(b, "m")
-		UndersideMap.addSide(b, "x", 1, 8, 1)
-		check(seated.m == nil and UndersideMap.lineCount(b) == 0, "a line gone hears nothing")
-		-- a sample broken in two: each half a side at its own place, whatever the order
-		local arrivals = {
-			{ { "w", 1, 0, 0 }, { "w", 1, 10, 0 }, { "v", 1, 8, 0 } },
-			{ { "w", 1, 10, 0 }, { "w", 1, 0, 0 }, { "v", 1, 8, 0 } },
-			{ { "v", 1, 8, 0 }, { "w", 1, 0, 0 }, { "w", 1, 10, 0 } },
-			{ { "v", 1, 8, 0 }, { "w", 1, 10, 0 }, { "w", 1, 0, 0 } },
-		}
-		for n, order in arrivals do
-			local onHalves: { [string]: string? } = {}
-			local c = UndersideMap.new(function(line: string, key: string, col: number)
-				onHalves[line] = `{key}{col}`
-			end)
-			UndersideMap.addLine(c, "far", 10, 1)
-			UndersideMap.addLine(c, "near", 1, 1)
-			UndersideMap.addLine(c, "other", 7.5, 0)
-			for _, side in order do
-				UndersideMap.addSide(c, side[1] :: string, side[2] :: number, side[3] :: number, side[4] :: number)
-			end
-			local late = "late"
-			UndersideMap.addLine(c, late, 10, 1)
-			check(
-				onHalves.far == "w1" and onHalves.near == "w1" and onHalves.other == "v1" and onHalves[late] == "w1",
-				`a line takes its nearest half of a broken sample, in any order ({n})`
-			)
-		end
-		local told = 0
-		local d = UndersideMap.new(function()
-			told += 1
-		end)
-		UndersideMap.addLine(d, "l", 9, 0)
-		UndersideMap.addSide(d, "w", 1, 0, 0)
-		UndersideMap.addSide(d, "w", 1, 10, 0)
-		check(told == 1, "a line moving between a sample's halves isn't a change")
-	end
-
-	-- a fixture with no part warns once, at the first write
-	Mock.clearWarnings()
-	local lonelyWalls = table.clone(runWalls)
-	table.insert(lonelyWalls, { domainId = "no.parts", key = "no.parts", cols = 1, rows = 1 })
-	local lonely = stripsOver(emptyRig, lonelyWalls, nil)
-	StadiumStrips.write(lonely, nil, nil, nil, 0, false, 0)
-	StadiumStrips.write(lonely, nil, nil, nil, 0, false, 0)
-	check(warnedWith("have no part yet") == 1, `a fixture with no part warns once ({warnedWith("have no part yet")})`)
-	towerScope:clean()
-	StadiumStrips.rest(lonely)
-	for _, m in { towerRun, foreign, late, bad, linePart } do
-		m:Destroy()
-	end
-
-	-- LedWalls off: the session writes none of them and takes no fixtures
-	Mock.clearWarnings()
-	local offVenue: any = table.clone(venue)
-	local offShow: any = table.clone(venue.Show)
-	offShow.Families = table.clone(venue.Show.Families)
-	offShow.Families.LedWalls = false
-	offVenue.Show = offShow
-	local offSession = startLeds(offVenue, handle)
-	check(live(fixtureAdded) == 0, "LedWalls off watches no fixture tag")
-	frame = roomFrame(1, 1, ACCENT_A)
-	render:Fire(1 / 60)
-	check(litAtBuilt(allLit), "LedWalls off leaves every strip and bar as built")
-	check(warnedWith("StadiumStrips") == 0, "LedWalls off warns nothing of the strips")
-	check(bus.led == nil and bus.strobe == false, "LedWalls off leaves bus.led nil; the other room fields still write")
-	offSession.scope:clean()
-	offSession.release()
-
-	-- a venue with no published Rave has no head levels: the room's fields are at Club, and off under reduce motion
-	Mock.clearWarnings()
-	local noRave: any = table.clone(venue)
-	noRave.Rave = table.clone(venue.Rave)
-	local noRaveSession = startLeds(noRave, handle)
-	check(warnedWith("no published values") == 1, "a venue's Rave with no published values warns once")
-	frame = washedFrame()
-	render:Fire(1 / 60)
-	check(busWritten(), "with no head levels the room's fields are on the venue's bus")
-	localPlayer:SetAttribute(Kit.House.ReduceMotion, true)
-	render:Fire(1 / 60)
-	check(busClear(), "with no head levels reduce motion clears them")
-	localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
-	noRaveSession.scope:clean()
-	noRaveSession.release()
-
-	-- ---------------------------------------------------------------- the drum washes and haze cabinets (the session's)
-	do
-		local HZ = Kit.ClubLife.Rave.Haze
-		local keys = SeoulRoom.keys(SeoulShowPlan)
-		type Wash = { lens: any, light: any, transparency: number, colour: any }
-		type Cabinet = { e: any, rate: number, colour: any, brightness: number, emission: number }
-		local washes: { Wash } = {}
-		for _, key in keys.washes do
-			local lens = models[key]:FindFirstChild(R.Lens)
-			local light: any = nil
-			for _, child in lens:GetChildren() do
-				light = if child:IsA("SpotLight") then child else light
-			end
-			table.insert(washes, { lens = lens, light = light, transparency = lens.Transparency, colour = lens.Color })
-		end
-		local cabinets: { Cabinet } = {}
-		for _, key in keys.cabinets do
-			for _, d in models[key]:GetDescendants() do
-				if d:IsA("ParticleEmitter") then
-					table.insert(cabinets, {
-						e = d,
-						rate = d.Rate,
-						colour = d.Color,
-						brightness = d.Brightness,
-						emission = d.LightEmission,
-					})
-=======
 			check(neverOver, "the selection's step never shows more ring heads than the cap")
 			check(sawFade, "a head that stands down or comes back fades through the level's steps")
 			check(
@@ -4997,7 +4517,6 @@ end
 							break
 						end
 					end
->>>>>>> main
 				end
 				return out, capLitRings, capLitOthers
 			end
