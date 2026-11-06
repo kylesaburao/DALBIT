@@ -1,92 +1,86 @@
-# Prepared show package
+# Saved scene numerics
 
-The offline exporter calls `VenueTrack.prepare` with the production venue adapters.
-The authoritative show compiler and movement families own every choreography
-calculation. The exporter only saves their plain data; it never implements a
-second planner. `PreparedTrackTypes.SchemaVersion` and `InputVersion` define the
-runtime compatibility boundary. Runtime baseline readers, cursors and mutable
-playback buffers are bound by the loader rather than saved.
+The measured saved boundary is `PreparedSceneData.TrackNumerics`:
+`kind = "scene-numerics"`, explicit schema/input versions, venue/key,
+duration/analysis revision, and every configured family's `SceneData` keyed by
+scene ID. The authoritative families still own every numerical formula.
+`VenueTrack.compileNumerics` binds those saved scene constants while retaining
+the existing cue, transition and room compiler. Runtime playback state and live
+BASELINE readers remain session-local. Scene constants are shared by all comfort
+policies; there is no separate saved room/policy/cue package.
 
-Run these from the repository root with `luau` and `stylua` on PATH:
+The production folder is `PreparedNumerics`; its `Index.get(venueId, key)`
+returns `TrackNumerics?`, selected through the `PreparedTracks` facade. Production
+`RaveRigVenue` supplies `deps.numerics`; it does not require the complete
+`PreparedData` oracle. That full artifact is behavioral evidence and must not be
+included in the shipped source selection.
+
+## Generation and required validation
+
+Commands run from the repository root with `luau` and `stylua` on PATH:
 
 ```sh
-PYTHONDONTWRITEBYTECODE=1 python3 docs/detail-notes/45-precomputed-shows/tools/generate.py --first
-PYTHONDONTWRITEBYTECODE=1 python3 docs/detail-notes/45-precomputed-shows/tools/generate.py --check --first
+PYTHONDONTWRITEBYTECODE=1 python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py
+PYTHONDONTWRITEBYTECODE=1 python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --check
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s docs/detail-notes/45-precomputed-shows/tools -p 'test_*.py'
+python3 studio/club/tests/prepared_freshness.py
 ```
 
-The first-slice command saves the complete Hanmadang
-`StadiumBigRoomHouseD` track, including forced scenes and both supported motion
-preferences. It is a staging checkpoint. Publish validation uses `--check`
-without `--first` and rejects a first-slice package. After the first complete
-song's parity passes, the builder releases full generation:
-
-```sh
-PYTHONDONTWRITEBYTECODE=1 python3 docs/detail-notes/45-precomputed-shows/tools/generate.py
-PYTHONDONTWRITEBYTECODE=1 python3 docs/detail-notes/45-precomputed-shows/tools/generate.py --check
-```
-
-Coverage comes from evaluated Kit and `VenueLists.keys`, separately per venue.
-Each venue's authored `Show.Flash.MaxRate` is saved with reduced motion off and
-on. The current repertoire has 34 Hanmadang and 10 ECLIPSE venue/track pairs.
-The exporter uses the production `VenueBeams` overrides, each venue's
-manifest and room builders, the track analyses, set membership and cue inputs.
-It uses the existing `luau_bundle.py` source transport and temporary studio
-mirror, with `KitShim` and the existing Roblox offline host.
-
-`tools/prepared_manifest.json` records the exact compiler/input dependency
-SHA-256 digest, per-file dependency hashes, evaluated keys and policies, track
-analysis revisions, generated module byte counts and hashes. Dependency coverage
-includes all show family/compiler files, transitive relative imports of venue
-adapters and preparation types, Kit's actual source files, both generated plans,
-the offline host and the exporter/source transport. Generated sinks, Git HEAD
-and unrelated documentation are excluded. `--check` verifies this input digest,
-current key/policy coverage, complete shipped track inventory and every saved
-module's bytes. It does not run expensive whole-song preparation or hash sources
-on clients. Missing, stale or modified data fails with a regeneration diagnostic.
-
-Finite numbers are written with 17 significant decimal digits, including signed
-zero. Intentional positive/negative infinity sentinels are transported explicitly
-and emitted as `math.huge`/`-math.huge`; NaN and non-data values are rejected.
-No number is clamped or rounded to a display precision.
-
-Generated modules are ordinary files under the existing
-`studio/club/client/PreparedData` mapping. `Index.get(venueId, trackKey)` selects a
-statically required typed payload; `Index.supported` checks saved coverage.
-Selecting a module on demand does not avoid replication of ModuleScript source.
-There are no assets, HTTP requests, symlinks or project mapping changes.
-
-## Required freshness suite and candidate checks
+`--oracle-first` is an explicit experiment-only extraction of the complete saved
+first-song oracle. Default/check modes do not require it. Full generation uses `generate_numerics.py` without staging flags, followed by
+`generate_numerics.py --check`. Normal generation calls the authoritative offline
+compiler and extracts only scene numerics, one track at a time. It never writes
+complete cue/window/room artifacts or prepares work during client/server startup.
 
 `studio/club/tests/prepared_freshness.py` declares its command in its header, so
-normal `run_suites.py` discovery runs full publish freshness. It invokes
-`generate.py --check` without a staging bypass. The full required suite therefore
-fails until every shipped key and policy/forced-scene variant is present and
-current. The standalone `--check --first` remains a local staging check.
+existing `studio/gates/run_suites.py` discovery makes publish freshness required.
+It invokes the narrow generator's full `--check`, without a staging bypass:
 
 ```sh
-python3 studio/club/tests/prepared_freshness.py
 python3 studio/gates/run_suites.py --only prepared_freshness
 ```
 
-The manifest records each track's actual ordinary policies, configured head
-scenes, saved forced-head scenes and forced-room policies, along with schema and
-input versions. Validation rejects missing or extra variants. Every generated
-file hash is checked; edits/removals of payload contents cannot pass using a
-saved manifest. The input digest is calculated from compiler/Kit/plan/generator
-sources, never from Git HEAD or unrelated documentation.
+The full suite correctly fails for a first-song experiment. Its inventory follows
+the actual saved scene-stage contract, not the complete oracle's room/forced-cue
+inventory. Expected scene IDs come from the authoritative `EclipseShow.config`
+scene/spec membership, excluding BASELINE and plain non-spec scenes. Coverage
+comes from evaluated Kit and `VenueLists.keys`, separately per venue: current
+Hanmadang34 and ECLIPSE10 venue/track pairs. Runtime inputs such as current time,
+comfort, Instances and baseline levels are not saved.
 
-For source integration, the builder first combines the exact reviewed runtime,
-family, exporter and parity commits in its isolated candidate. It then runs the
-commands above and the existing prepared/runtime parity suites appropriate to
-that final schema. The required code-quality/full-suite runs and controlled
-served-checkout movement remain the builder/director's work. This document
-records commands; it does not authorize moving a served checkout or starting a
-Studio run.
+`tools/numerics_manifest.json` records schema/kind/input identity, exact key and
+scene-stage inventory, analysis revision/duration, canonical dependency hashes
+and each output's SHA-256/byte count. `--check` rejects stale compiler/Kit/plan/
+generator inputs, missing keys/stages, incompatible kind/versions and missing or
+modified generated files. Generated sinks, Git HEAD and unrelated documentation
+are excluded from the digest. No full source hash runs on clients.
 
-A fresh offline first-load measurement, including first Index require, payload
-parsing and immutable-table freezing, can use this exact command. It makes only
-a temporary mirror and does not prepare choreography:
+Finite numbers use17 significant digits including signed zero; intentional
+infinities are explicit `math.huge`/`-math.huge`; NaN/non-data values fail.
+Substantial identical family scene records share a typed module only when both
+exact content and domain type agree, using the existing offline interner. There
+is no numerical codec, lossy sampling or second choreography implementation.
+Generated source uses typed records and one typed deep-freeze helper; cold-load
+measurements include its work. The formatter is bounded and checked to a stable
+StyLua result. Modules are ordinary files under existing mappings; no assets,
+HTTP, symlinks, project mapping, geometry or streaming changes are involved.
+
+## Evidence and source integration
+
+The immutable complete oracle is preserved read-only at
+`/private/tmp/moonlight-prepared-oracle-45-a87f1c81`, including its studio source,
+exporter tools, manifest and `SNAPSHOT.json`. Its98 modules total30,738,826 source
+bytes. The first numerical subset is approximately1.56MB in3 modules; final
+aggregate bytes/module count are measured by the full generation itself after
+release. Multiplying the first-song size by44 is a rough projection, not an
+upper bound. Lazy require does not avoid ModuleScript source replication.
+
+The builder combines reviewed family/runtime/exporter/parity commits in its
+isolated candidate, generates the released production folder, then runs required
+freshness, relevant parity and normal quality/full-suite checks. Only the
+builder/director moves a served checkout. The user saves/publishes.
+
+A standalone fresh-process cold source-load/freeze command for the production data is:
 
 ```sh
 PYTHONDONTWRITEBYTECODE=1 python3 - <<'PY'
@@ -94,60 +88,29 @@ from pathlib import Path
 import subprocess, sys, tempfile
 sys.path.insert(0, str(Path('studio/gates').resolve()))
 import luau_bundle
-with tempfile.TemporaryDirectory(prefix='prepared-cold-') as root:
-    runner = Path(luau_bundle.mirror(root, 'studio/club/tests/PreparedInspect.luau'))
-    runner.write_text(Path('docs/detail-notes/45-precomputed-shows/tools/inspect_first.luau').read_text())
-    raise SystemExit(subprocess.run(['luau', str(runner)]).returncode)
+source = '''local started=os.clock()
+local Index=require("../client/PreparedNumerics/Index")
+local data=Index.get("hanmadang","StadiumBigRoomHouseD")
+assert(data~=nil and data.kind=="scene-numerics")
+print("COLD_SOURCE_SECONDS",os.clock()-started)
+'''
+with tempfile.TemporaryDirectory(prefix='numerics-cold-') as root:
+    runner=Path(luau_bundle.mirror(root,'studio/club/tests/NumericsCold.luau'))
+    runner.write_text(source)
+    raise SystemExit(subprocess.run(['luau',str(runner)]).returncode)
 PY
 ```
 
-The diagnostic names the complete first-song schema and its largest draft
-family module. If a final subset schema changes those paths, use the final
-runtime owner's equivalent fresh-process harness; do not treat the full-data
-oracle's timing as the subset's timing.
+The parity worker's fresh-process probe additionally measures
+`VenueTrack.compileNumerics` and direct first-force work with planning counters.
+Those isolated measurements are labeled separately from live arrival.
 
-The complete draft oracle is preserved read-only at
-`/private/tmp/moonlight-prepared-oracle-45-a87f1c81`, including its full studio
-source mirror, exporter tools, manifest and `SNAPSHOT.json`. Its98 modules total
-30,738,826 source bytes. It is behavioral evidence, not the chosen shipping
-payload. Lazy require does not avoid replication of these sources.
-
-## Minimal released Play smoke recipe
-
-A fresh Play runner, after the director's released source move, should record
-server-confirmed arrival and current rig identity. Start timing before the first
-runtime loader/Index require, then separately time first selection and a new
-session's re-entry. Count expensive planning calls; do not add FPS/frame-time
-instrumentation. Check the following without rebuilding geometry:
-
-1. Enter Hanmadang while the real current track is part-way through. Read the
-   music player's `SoundNames.Attr.Track` and song time, and verify all168 current
-   heads and the room bind at that time. Select/advance to the actual next track;
-   verify its data selection and fresh event cursors.
-2. Seek both forward and backward across a cue/transition boundary. Toggle the
-   local player's `Kit.House.ReduceMotion` false/true/false and verify the authored
-   flash cap remains `venue.Show.Flash.MaxRate`; full and calm state must not leak.
-3. Force one scene through ECLIPSE's existing player attribute reader,
-   `Kit.ClubLife.Show.ForceScene`, with a value from `ShowNames.SceneId`; clear it
-   afterward. ECLIPSE's `RaveRigCones` reads this input. Hanmadang's current
-   `VenueRigSession` passes nil for forced scene, so a stadium forced API parity
-   result does not establish a stadium UI control. Any temporary stadium input
-   probe requires the released runner's explicit scope and cleanup.
-4. Stream the rig out and re-enter during the same song, then re-enter after a
-   track change. Confirm a new playback session binds the saved immutable data
-   and live baseline source, without a repertoire warm-up or stale cursor state.
-5. In a separate fresh Play fixture, set Workspace's
-   `EclipseShowNames.Attr.NoData` to one real track key before startup. The
-   intentionally withheld analysis must follow the explicit warned BASELINE
-   path. Clear this attribute afterward; it is read once at session startup.
-
-Record warnings and supported/unsupported selection paths explicitly. Stop Play,
-remove every temporary probe/attribute and leave Edit mode. This is a source-only
-recipe; no Studio acceptance is claimed by the exporter.
-
-The freshness inventory currently describes `PreparedTrackTypes.PreparedTrack`.
-The CPU-versus-size experiment has not chosen its final saved-stage boundary.
-If that contract narrows to selected expensive stages, the exporter and required
-validator must name those actual stages, families and policies together; the
-validator must not require unused full-song tables solely to preserve this draft
-inventory.
+The source-only Play smoke scripts are owned by the families worker and linked
+here when ready. They use ONE fresh Play runner after the director releases the
+final source: server-confirmed player position/current rig, real current/next
+track, seek, comfort and re-entry, plus isolated cold-clone load/prepare timings
+and counters. NoData is covered offline; no second Play run is needed for it.
+ECLIPSE's existing force reader uses `Kit.ClubLife.Show.ForceScene`; Hanmadang's
+current `VenueRigSession` passes nil for force, so forced API parity does not
+establish a stadium UI control. No Studio run or live acceptance has been
+performed by the exporter.
