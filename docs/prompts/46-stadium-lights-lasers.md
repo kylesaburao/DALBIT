@@ -281,3 +281,6 @@ Settled by the director so nothing is left open:
 38. **BLACKOUT, STROBE and SWEEP follow the venue too** (the user, 2026-11-06, the rec: "Add them, after this ships"). After item
     37 lands, these STAFF buttons work in the stadium when pressed there, so every STAFF button follows the venue. Owner: the
     club builder, the delivery after item 37.
+39. **Stadium lasers move far more** (the user, 2026-11-06: "The stadium Lasers need to be far more animated, like in an actual
+    rave or concert. They largely just stay pointing within a fixed cone and don't move much at all"). Owner: the club builder.
+    Lasers keep stopping at what they hit and stay above head height (earlier items).
