@@ -56,6 +56,8 @@ local ShowTypes = require("./Show/ShowTypes")
 local TrackCues = require("./Show/TrackCues")
 local ClubWarn = require("./ClubWarn")
 local EclipseShow = require("./EclipseShow")
+local PreparedTrackTypes = require("./PreparedTrackTypes")
+local PreparedShow = require("./Show/PreparedShow")
 
 type Show = ShowTypes.Show
 type ShowConfig = ShowTypes.ShowConfig
@@ -115,6 +117,7 @@ export type Deps = {
 	room: RoomVenue?,
 	trackCues: CuesOf?,
 	warn: (message: string) -> (),
+	prepared: ((trackKey: string) -> PreparedTrackTypes.PreparedTrack?)?,
 }
 
 -- one list's cursor (nil when its events make none) and its events by id
@@ -124,6 +127,7 @@ export type Cursor = { cursor: EventCursor.EventCursor?, byId: { [string]: RoomE
 export type Forced = { room: RoomShow.RoomShow, events: Cursor, calmEvents: Cursor, puffs: Cursor }
 
 export type Track = {
+	prepared: PreparedTrackTypes.PreparedTrack?,
 	key: string,
 	duration: number,
 	logged: boolean,
@@ -282,7 +286,36 @@ local function roomOf(
 	return r
 end
 
+local function applyPreparedRoom(t: Track, comfort: ComfortPolicy, warnOnce: ClubWarn.Warner)
+	local data = t.prepared
+	assert(data ~= nil, "VenueTrack: no prepared track")
+	clearRoom(t)
+	t.flashMaxRate, t.reduceMotion = comfort.flashMaxRate, comfort.reduceMotion
+	t.clock = data.clock
+	for _, variant in data.roomVariants do
+		if
+			variant.policy.flashMaxRate == comfort.flashMaxRate
+			and variant.policy.reduceMotion == comfort.reduceMotion
+		then
+			if variant.room ~= nil then
+				local r = RoomShow.hydrate(variant.room)
+				t.room = r
+				t.onsetTimes, t.refused = table.clone(variant.onsetTimes), table.clone(variant.refused)
+				t.events = cursorOf(r.events, "the prepared room events", t.key, warnOnce)
+				t.calmEvents = cursorOf(r.calmEvents, "the prepared calm events", t.key, warnOnce)
+				t.puffs = cursorOf(r.puffs, "the prepared puffs", t.key, warnOnce)
+			end
+			return
+		end
+	end
+	warnOnce("the prepared track has no matching comfort policy; room disabled", t.key)
+end
+
 function VenueTrack.compileRoom(deps: Deps, t: Track, comfort: ComfortPolicy, warnOnce: ClubWarn.Warner)
+	if t.prepared ~= nil then
+		applyPreparedRoom(t, comfort, warnOnce)
+		return
+	end
 	clearRoom(t)
 	t.flashMaxRate, t.reduceMotion = comfort.flashMaxRate, comfort.reduceMotion
 	local room, config, show = deps.room, t.config, t.heads
@@ -341,7 +374,30 @@ function VenueTrack.forcedRoom(deps: Deps, t: Track, scene: SceneId, warnOnce: C
 	end
 	local cached = t.forced[scene]
 	if cached == nil then
-		local made = compileForced(deps, t, scene, warnOnce)
+		local made: Forced? = nil
+		if t.prepared ~= nil then
+			local variants = t.prepared.forced[scene]
+			if variants ~= nil then
+				for _, variant in variants do
+					if
+						variant.policy.flashMaxRate == t.flashMaxRate
+						and variant.policy.reduceMotion == t.reduceMotion
+						and variant.room ~= nil
+					then
+						local r = RoomShow.hydrate(variant.room)
+						made = {
+							room = r,
+							events = cursorOf(r.events, "the prepared forced events", t.key, warnOnce),
+							calmEvents = cursorOf(r.calmEvents, "the prepared forced calm events", t.key, warnOnce),
+							puffs = cursorOf(r.puffs, "the prepared forced puffs", t.key, warnOnce),
+						}
+						break
+					end
+				end
+			end
+		else
+			made = compileForced(deps, t, scene, warnOnce)
+		end
 		t.forced[scene] = if made ~= nil then made else false
 		return made
 	end
@@ -423,6 +479,96 @@ function VenueTrack.compile(
 		t.lastBeat = beats.value.firstBeat + #beats.value.times - 1
 	end
 	VenueTrack.compileRoom(deps, t, comfort, warnOnce)
+	return t
+end
+
+-- Export all planning choices offline, including every configured forced scene and comfort policy.
+function VenueTrack.prepare(
+	deps: Deps,
+	trackKey: string,
+	duration: number,
+	policies: { ComfortPolicy }
+): Outcome<PreparedTrackTypes.PreparedTrack>
+	local config = headsConfig(deps, trackKey, duration)
+	if not config.ok then
+		return { ok = false, reason = config.reason }
+	end
+	local heads = ShowCore.prepare(config.value)
+	if not heads.ok then
+		return { ok = false, reason = heads.reason }
+	end
+	local variants: { PreparedTrackTypes.RoomVariant } = {}
+	local forced: { [SceneId]: { PreparedTrackTypes.RoomVariant } } = {}
+	local clock: RoomTypes.BeatClock? = nil
+	local warnOnce = ClubWarn.new(deps.venueId, deps.warn)
+	for _, policy in policies do
+		local t = newTrack(deps, trackKey, duration, policy)
+		t.config, t.heads = config.value, ShowCore.hydrate(heads.value, deps.baselineSource)
+		t.beats = heads.value.compiled.map
+		for _, scene: SceneId in config.value.scenes do
+			t.scenes[scene] = true
+		end
+		VenueTrack.compileRoom(deps, t, policy, warnOnce)
+		clock = t.clock
+		local tolerance = if deps.room ~= nil then deps.room.flashTolerance else 0
+		table.insert(variants, {
+			policy = table.clone(policy),
+			room = if t.room ~= nil then RoomShow.export(t.room, tolerance) else nil,
+			onsetTimes = t.onsetTimes,
+			refused = t.refused,
+		})
+		for _, scene: SceneId in config.value.scenes do
+			local list = forced[scene]
+			if list == nil then
+				list = {}
+				forced[scene] = list
+			end
+			local r = VenueTrack.forcedRoom(deps, t, scene, warnOnce)
+			table.insert(list, {
+				policy = table.clone(policy),
+				room = if r ~= nil then RoomShow.export(r.room, tolerance) else nil,
+				onsetTimes = {},
+				refused = {},
+			})
+		end
+	end
+	return {
+		ok = true,
+		value = {
+			schemaVersion = PreparedTrackTypes.SchemaVersion,
+			inputVersion = PreparedTrackTypes.InputVersion,
+			venueId = deps.venueId,
+			trackKey = trackKey,
+			duration = duration,
+			heads = heads.value,
+			clock = clock,
+			roomVariants = variants,
+			forced = forced,
+		},
+	}
+end
+
+function VenueTrack.hydrate(
+	deps: Deps,
+	data: PreparedTrackTypes.PreparedTrack,
+	comfort: ComfortPolicy,
+	warnOnce: ClubWarn.Warner
+): Track
+	assert(
+		data.schemaVersion == PreparedTrackTypes.SchemaVersion and data.inputVersion == PreparedTrackTypes.InputVersion,
+		"VenueTrack: stale prepared data"
+	)
+	assert(data.venueId == deps.venueId, "VenueTrack: prepared venue mismatch")
+	local t = newTrack(deps, data.trackKey, data.duration, comfort)
+	t.prepared = data
+	t.config = PreparedShow.bindConfig(data.heads.config, deps.baselineSource)
+	t.heads = ShowCore.hydrate(data.heads, deps.baselineSource)
+	for _, scene: SceneId in data.heads.config.scenes do
+		t.scenes[scene] = true
+	end
+	local map = data.heads.compiled.map
+	t.beats, t.firstBeat, t.lastBeat = map, map.firstBeat, map.firstBeat + #map.times - 1
+	applyPreparedRoom(t, comfort, warnOnce)
 	return t
 end
 

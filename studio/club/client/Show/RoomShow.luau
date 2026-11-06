@@ -147,6 +147,24 @@ export type RoomShow = {
 	output: RoomOutput,
 }
 
+-- Data-only room payload. Rig templates contain static geometry and initial scratch, never live output.
+export type PreparedRoom = {
+	cues: RoomCues,
+	semantic: SemanticStream,
+	flash: FlashPlan,
+	calmFlash: FlashPlan,
+	onsets: { [RoomFamily]: { Onset } },
+	events: { RoomEvent },
+	calmEvents: { RoomEvent },
+	puffs: { RoomEvent },
+	laserRig: LaserRig,
+	archRig: ArchRig,
+	atmosphereTrack: AtmosphereTrack,
+	laserParams: RoomTypes.LaserParams,
+	archParams: RoomTypes.ArchParams,
+	flashTolerance: number,
+}
+
 local FAMILY = RoomNames.RoomFamily
 -- a flash request's id: its family, then its onset's id
 local REQUEST_ID = "%s/%s"
@@ -416,6 +434,95 @@ function RoomShow.compile(config: RoomConfig): Outcome<RoomShow>
 		output = newOutput(parts.laserRig, parts.archRig, #config.atmosphere.zones),
 	}
 	return { ok = true, value = table.freeze(show) }
+end
+
+function RoomShow.prepare(config: RoomConfig): Outcome<PreparedRoom>
+	local made = RoomShow.compile(config)
+	if not made.ok then
+		return failWith(made.reason)
+	end
+	return { ok = true, value = RoomShow.export(made.value, config.flashTolerance) }
+end
+
+function RoomShow.export(r: RoomShow, flashTolerance: number): PreparedRoom
+	return {
+		cues = r.cues,
+		semantic = r.semantic,
+		flash = r.flash,
+		calmFlash = r.calmFlash,
+		onsets = r.onsets,
+		events = r.events,
+		calmEvents = r.calmEvents,
+		puffs = r.puffs,
+		laserRig = r.laserRig,
+		archRig = r.archRig,
+		atmosphereTrack = r.atmosphereTrack,
+		laserParams = r.laserParams,
+		archParams = r.archParams,
+		flashTolerance = flashTolerance,
+	}
+end
+
+local function freshLaser(template: LaserRig): LaserRig
+	local rig = table.clone(template)
+	rig.frames = {}
+	for i, frame in template.frames do
+		local copy = table.clone(frame)
+		copy.rays = {}
+		for j, ray in frame.rays do
+			copy.rays[j] = table.clone(ray)
+		end
+		rig.frames[i] = copy
+	end
+	rig.litCounts = table.clone(template.litCounts)
+	rig.extras = table.clone(template.extras)
+	rig.phaseOffsets = table.clone(template.phaseOffsets)
+	rig.swaps = table.clone(template.swaps)
+	rig.chaseOffsetsShared = table.clone(template.chaseOffsetsShared)
+	rig.chaseStridesShared = table.clone(template.chaseStridesShared)
+	rig.chaseOffsetsOwn = table.clone(template.chaseOffsetsOwn)
+	rig.chaseStridesOwn = table.clone(template.chaseStridesOwn)
+	rig.policy = table.clone(template.policy)
+	rig.sample = table.clone(template.sample)
+	rig.state = table.clone(template.state)
+	return rig
+end
+
+local function freshArch(template: ArchRig): ArchRig
+	local rig = table.clone(template)
+	rig.state = table.clone(template.state)
+	rig.frames = {}
+	for i, frame in template.frames do
+		rig.frames[i] = {
+			domainId = frame.domainId,
+			levels = table.clone(frame.levels),
+			accentShares = table.clone(frame.accentShares),
+		}
+	end
+	return rig
+end
+
+function RoomShow.hydrate(data: PreparedRoom): RoomShow
+	local laserRig, archRig = freshLaser(data.laserRig), freshArch(data.archRig)
+	return table.freeze({
+		cues = data.cues,
+		semantic = data.semantic,
+		flash = data.flash,
+		calmFlash = data.calmFlash,
+		onsets = data.onsets,
+		events = data.events,
+		calmEvents = data.calmEvents,
+		puffs = data.puffs,
+		laserRig = laserRig,
+		archRig = archRig,
+		atmosphereTrack = data.atmosphereTrack,
+		laserParams = data.laserParams,
+		archParams = data.archParams,
+		laserGate = FlashGuard.gate(data.flash, FAMILY.Lasers, data.flashTolerance),
+		archGate = FlashGuard.gate(data.flash, FAMILY.Architecture, data.flashTolerance),
+		headsGate = FlashGuard.gate(data.flash, FAMILY.Heads, data.flashTolerance),
+		output = newOutput(laserRig, archRig, #data.atmosphereTrack.zones),
+	})
 end
 
 local function noIntent(out: RoomOutput)
