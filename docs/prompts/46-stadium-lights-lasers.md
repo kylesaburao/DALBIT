@@ -252,3 +252,5 @@ Settled by the director so nothing is left open:
     it never shows on the side of a truss or the DJ podium.
     The user adds: "The shine reads as 2 circles, when it should read as a diffuse gradient". The pool is one soft gradient
     that fades out to nothing at its edge, with no visible inner circle or rim.
+    The real SpotLights in the stadium's moving heads go off while the cones draw (b2's question, the user, 2026-11-06, the
+    rec): "Turn them all off". The drawn beams and pools carry the look.
