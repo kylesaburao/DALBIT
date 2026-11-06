@@ -28,6 +28,8 @@
 --     does; at full down tilt no point of any beam goes under LaserMinZ, with or without a hit past it; over the x and y
 --     measured no point stands in a pylon landing's head height, the beam's own pylon's included; an accent ray takes the accent where the level's lasers
 --     take it, white otherwise, warning nothing, each colour's ColorSequence made once and rest clearing the colour memo;
+--   a special moment's intents (StadiumMoments): they take the head in place of the frame's, a staff cue (dark or not) wins
+--     over them, and each pan turns the head the short way;
 --   streaming: a head that leaves the rig is dropped and one that comes back is bound again;
 --   rest: every part back where built, every light and beam off, every laser end at its built place;
 --   VenueRigSession over a fake show handle: the frame's input from the stadium's placed music player (track,
