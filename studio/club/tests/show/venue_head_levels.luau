@@ -7,7 +7,8 @@
 -- are lit (not 0) and flash (above the cones' Glow at some frame, back to it at another); a hard track (the stadium's
 -- Lists.Hard list) runs at Rave, a festival track at Club; under reduce motion every head holds the Glow on every frame
 -- (nothing flashing); no track puts every head at 0; a track with no logged analysis holds the Glow, warned once;
--- clear empties the bus's heads; lasersTakeAccent follows the level's fixtures and is true with no level. Run from the repo root:
+-- clear empties the bus's heads; lasersTakeAccent follows the level's fixtures and is true with no level; the venue's
+-- event takes the level to Event, level reading nil with no track and under reduce motion. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/venue_head_levels.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...` (KitShim). It prints
 -- one line per test and ends with the totals; it exits with an error when a test fails.
@@ -124,7 +125,7 @@ local function frame(
 	comfort: ComfortPolicy,
 	energy: number
 ): VenueShow.Frame
-	VenueHeadLevels.write(levels, bus, key, t, energy, comfort.reduceMotion)
+	VenueHeadLevels.write(levels, bus, key, t, energy, comfort.reduceMotion, false)
 	return session.step({
 		trackKey = key,
 		songTime = t,
@@ -170,6 +171,20 @@ test("a hard track runs at Rave, a festival track at Club", function()
 	truthy(clubLevels.headCues.frame.level == ClubRave.CLUB, "the festival track's level is Club")
 end)
 
+test("the venue's event takes the level to Event; level is nil with no track and under reduce motion", function()
+	local bus, _, levels = rig({})
+	VenueHeadLevels.write(levels, bus, HARD_KEY, START, 0, false, true)
+	truthy(VenueHeadLevels.level(levels) == ClubRave.EVENT, "the event's level is Event")
+	VenueHeadLevels.write(levels, bus, HARD_KEY, START, 0, false, false)
+	truthy(VenueHeadLevels.level(levels) == ClubRave.RAVE, "no event: a hard track's level is Rave")
+	VenueHeadLevels.write(levels, bus, CLUB_KEY, START, 0, false, false)
+	truthy(VenueHeadLevels.level(levels) == ClubRave.CLUB, "no event: a festival track's level is Club")
+	VenueHeadLevels.write(levels, bus, HARD_KEY, START, 0, true, true)
+	truthy(VenueHeadLevels.level(levels) == nil, "reduce motion has no level")
+	VenueHeadLevels.write(levels, bus, nil, START, 0, false, true)
+	truthy(VenueHeadLevels.level(levels) == nil, "no track has no level")
+end)
+
 test("under reduce motion every head holds the Glow on every frame", function()
 	local same, high, low = run(HARD_KEY, CALM)
 	truthy(same, "every head's intensity is its bus level")
@@ -178,7 +193,7 @@ end)
 
 test("no track darkens every head; clear empties the bus", function()
 	local bus, _, levels = rig({})
-	VenueHeadLevels.write(levels, bus, nil, START, 0, false)
+	VenueHeadLevels.write(levels, bus, nil, START, 0, false, false)
 	for n = 1, HEADS do
 		truthy(bus.heads[n] == 0, "head " .. n .. " dark")
 	end
@@ -189,9 +204,9 @@ end)
 test("lasersTakeAccent is the level's fixtures, true with no level", function()
 	local bus, _, levels = rig({})
 	truthy(VenueHeadLevels.lasersTakeAccent(levels), "no write yet: no level")
-	VenueHeadLevels.write(levels, bus, HARD_KEY, START, 0, false)
+	VenueHeadLevels.write(levels, bus, HARD_KEY, START, 0, false, false)
 	truthy(VenueHeadLevels.lasersTakeAccent(levels), "Rave's fixtures take the accent")
-	VenueHeadLevels.write(levels, bus, CLUB_KEY, START, 0, false)
+	VenueHeadLevels.write(levels, bus, CLUB_KEY, START, 0, false, false)
 	truthy(VenueHeadLevels.lasersTakeAccent(levels), "Club has no level")
 
 	-- the same rave whose levels' fixtures leave the lasers out
@@ -213,11 +228,11 @@ test("lasersTakeAccent is the level's fixtures, true with no level", function()
 		flashMaxRate = SHOW.Flash.MaxRate,
 		warn = function() end,
 	})
-	VenueHeadLevels.write(noLasers, bus, HARD_KEY, START, 0, false)
+	VenueHeadLevels.write(noLasers, bus, HARD_KEY, START, 0, false, false)
 	truthy(not VenueHeadLevels.lasersTakeAccent(noLasers), "a level whose fixtures leave them out")
-	VenueHeadLevels.write(noLasers, bus, HARD_KEY, START, 0, true)
+	VenueHeadLevels.write(noLasers, bus, HARD_KEY, START, 0, true, false)
 	truthy(VenueHeadLevels.lasersTakeAccent(noLasers), "calm runs no level")
-	VenueHeadLevels.write(noLasers, bus, nil, START, 0, false)
+	VenueHeadLevels.write(noLasers, bus, nil, START, 0, false, false)
 	truthy(VenueHeadLevels.lasersTakeAccent(noLasers), "no track")
 end)
 
@@ -225,8 +240,8 @@ test("a track with no logged analysis holds the Glow, warned once", function()
 	local warnings = {}
 	local bus, _, levels = rig(warnings)
 	local key = "venue_head_levels_unlogged"
-	VenueHeadLevels.write(levels, bus, key, START, 0, false)
-	VenueHeadLevels.write(levels, bus, key, START + FRAME, 0, false)
+	VenueHeadLevels.write(levels, bus, key, START, 0, false, false)
+	VenueHeadLevels.write(levels, bus, key, START + FRAME, 0, false, false)
 	for n = 1, HEADS do
 		truthy(bus.heads[n] == GLOW and bus.headWhite[n] == true, "head " .. n .. " at the Glow, white")
 	end

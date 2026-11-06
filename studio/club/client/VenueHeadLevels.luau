@@ -19,13 +19,16 @@
 --     deps.flashMaxRate  the venue's Show.Flash.MaxRate: the beat is counted half time while faster, and no head
 --                        flashes more often
 --     deps.warn          prints one warning line (Roblox's warn at runtime); each reason warned once per track
---   VenueHeadLevels.write(h, bus, trackKey, songTime, swell, calm)
+--   VenueHeadLevels.write(h, bus, trackKey, songTime, swell, calm, event)
 --     this frame's head levels on bus.heads[N] and bus.headWhite[N] for N = 1 .. deps.heads: the cones' level and
 --     white unless the level's fixtures take the wash's accent and the head's group the room's accent (RaveRigCones'
 --     rule). swell, the music's loudness share (0 .. 1; the venue session's last frame energy), is the swell a track
 --     section with no cue (MAIN) scales its flash peak by. Every head holds the cones' Glow, white, steady (nothing
 --     flashing): with calm (the player's reduce motion), with no logged analysis or tempo for the track (warned), and
---     on a frame the cones give no look. No track: every head 0 (the venue session gives no heads either)
+--     on a frame the cones give no look. No track: every head 0 (the venue session gives no heads either). event, the
+--     venue's own event (VenueEvent), takes the level to Event by ECLIPSE's rule (ClubRave.level)
+--   VenueHeadLevels.level(h) -> string?
+--     the last write's level: ClubRave.EVENT, RAVE or CLUB; nil with none (no write yet, no track, no grid, reduce motion)
 --   VenueHeadLevels.clear(bus)
 --     the bus's head levels and whites cleared (the rig at rest)
 --   VenueHeadLevels.lasersTakeAccent(h) -> boolean
@@ -88,6 +91,8 @@ export type Levels = {
 	warnOnce: ClubWarn.Warner,
 	-- the header's lasersTakeAccent, set by write
 	lasersTake: boolean,
+	-- the header's level, set by write
+	level: string?,
 }
 
 local VenueHeadLevels = {}
@@ -104,6 +109,7 @@ function VenueHeadLevels.new(deps: Deps): Levels
 		gridless = {},
 		warnOnce = warnOnce,
 		lasersTake = true,
+		level = nil,
 	}
 end
 
@@ -114,6 +120,10 @@ end
 
 function VenueHeadLevels.lasersTakeAccent(h: Levels): boolean
 	return h.lasersTake
+end
+
+function VenueHeadLevels.level(h: Levels): string?
+	return h.level
 end
 
 -- the track's grid, made once (a track with none kept in gridless, warned once)
@@ -155,11 +165,12 @@ function VenueHeadLevels.write(
 	trackKey: string?,
 	songTime: number,
 	swell: number,
-	calm: boolean
+	calm: boolean,
+	event: boolean
 )
 	local deps = h.deps
 	local P, heads = deps.params, deps.heads
-	h.lasersTake = true
+	h.lasersTake, h.level = true, nil
 	if trackKey == nil then
 		steady(bus, heads, DARK)
 		return
@@ -171,7 +182,8 @@ function VenueHeadLevels.write(
 		return
 	end
 	local f = h.headCues.frame
-	f.level = ClubRave.level(trackKey, deps.hard, false, nil, false, nil, nil)
+	f.level = ClubRave.level(trackKey, deps.hard, event, nil, false, nil, nil)
+	h.level = f.level
 	f.b, f.beatLen, f.pos = (songTime - grid.anchor) / grid.beatLen, grid.beatLen, songTime
 	f.breath, f.base, f.phraseBase = swell, GRID_BASE, GRID_BASE
 	f.unison, f.forced, f.n, f.fastest, f.factor = nil, nil, heads, 1 / deps.flashMaxRate, OWN_LAP

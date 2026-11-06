@@ -21,7 +21,7 @@
 --     clock, and the forced scene: the rig model's attribute named the venue's Show.ForceScene, for a Play check, set
 --     locally on a client and read every frame, EclipseShow.sceneId of it, a value naming no scene warned once and playing
 --     the plan, cleared the plan); the heads' BASELINE levels go on the bus (VenueHeadLevels.write: the track, its
---     TimePosition, the last session frame's energy as the swell, the player's reduce motion as calm); the session
+--     TimePosition, the last session frame's energy as the swell, the player's reduce motion as calm, the venue's own event: VenueEvent); the session
 --     steps once (VenueStep.frame); the bus's wash takes the frame (RoomWash.write under the venue's Show.Families.Wash,
 --     calm the player's reduce motion); the session's colours take the frame's accent, that wash and whether the
 --     level's lasers take the accent (VenueColours.frame, VenueHeadLevels.lasersTakeAccent; true with no levels) and the
@@ -111,6 +111,7 @@ local StadiumRig = require("./StadiumRig")
 local StadiumStrips = require("./StadiumStrips")
 local VenueBeams = require("./VenueBeams")
 local VenueColours = require("./VenueColours")
+local VenueEvent = require("./VenueEvent")
 local VenueHeadLevels = require("./VenueHeadLevels")
 local VenueLevel = require("./VenueLevel")
 local VenueShow = require("./VenueShow")
@@ -529,6 +530,7 @@ local function renderer(
 	local ledLevel = VenueLevel.new()
 	local swell = VenueLevel.new()
 	local warnOnce = ClubWarn.new(MODULE, deps.warn)
+	local event = VenueEvent.new(deps.venueId)
 	return function(dt: number)
 		local m = music()
 		if m == nil then
@@ -583,7 +585,7 @@ local function renderer(
 		end
 		VenueStep.begin(stepper, track, pos, m.TimeLength, jumped, forced)
 		if levels ~= nil then
-			VenueHeadLevels.write(levels, deps.bus, track, pos, energy, calm)
+			VenueHeadLevels.write(levels, deps.bus, track, pos, energy, calm, VenueEvent.on(event))
 		end
 		local frame = VenueStep.frame(stepper)
 		energy = frame.energy
