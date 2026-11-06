@@ -2440,12 +2440,16 @@ Weather sounds (brief 34): WeatherSound (server) publishes the place areas and
 the drone hum points on ReplicatedStorage.SoundSync.Weather; the client
 WeatherSound wires four parts, all under AMBIENCE. ThunderSound plays thunder on
 SkySync FlashAt and FlashStrength, its reach by place: full in the portal, the
-Sky Garden, the street and the open air; muffled on the main floor; faint on
-the lower floor and in UMBRA; none in ECLIPSE. DroneHum hums at the portal's
+Sky Garden, the street, the stadium's open air and the open air; muffled on
+the main floor and under the stadium's roof; faint on the lower floor and in
+UMBRA; none in ECLIPSE. Under the roof is the rain's own rule: the sky's
+DryZoneLive over SeoulShowPlan.Roof.DryZone (WeatherPlace.roofedAt), so sound
+and rain agree. DroneHum hums at the portal's
 two open ends and the Sky Garden's guard lines from DronesStart to DronesEnd.
 BuskerSound plays the guitar on parts tagged DalbitBusker while their Playing
 attribute is true. WetSteps (the Footsteps script's) gives steps on outdoor
-floors with no roof overhead the wet group while it rains.
+floors with no roof overhead, and not under the stadium's roof, the wet group
+while it rains.
 Runtime scripts, not building geometry (Rojo maps them from studio/sound/):
   ServerScriptService.DalbitSound  Playlists (ModuleScript: the shuffle;
         skip, pick, pause, resume and setList for the staff and a phase 6
@@ -6206,7 +6210,8 @@ Disc          MOON, between EMOTE and PHOTO among the right-edge discs
               slot (EdgeDisc scales its drawing to it). MoonRing sets its
               look (MoonRules.disc): lit while the panel is open; at rest it
               breathes (BreathePeriod); it pulses (PulsePeriod) while
-              something is new: an event is on (SkySync's Event) or the
+              something is new: an event is on (SkySync's Event, or a
+              venue's own: MoonVenueEvents, the stadium's) or the
               welcome runs (State's welcome, once a session, PulseBreaths
               (2) of Kit.Events' 3 s breaths). EdgeDisc holds it still with
               REDUCE MOTION on.
@@ -6345,6 +6350,10 @@ ALBUM         The star roster's cards in a grid AlbumColumns (3) across,
               width (a Footer action; answer 10), for the tapped card: lit
               while the character holds it, a tap putting it away;
               unavailable with no collected card tapped.
+VISIT         Each area once ever (Kit.Profile.VisitAreas; ProfileAreas' boxes):
+              the Stadium area is the plan's venue zone (Production.Spots.Zone),
+              tried before the Street. Its toast is VISIT and its points; each
+              counts in VENUES VISITED.
 STATS         State's statRows, one section per group under its heading (AT
               THE TABLE, ON SHIFT, OUT AND ABOUT), a rule between; fact rows
               FactHeight tall, RowGap apart, the label Secondary and the
@@ -6353,7 +6362,10 @@ STATS         State's statRows, one section per group under its heading (AT
 EVENTS        EVENT: ON or OFF on the heading (the state Secondary); while
               on, STARTED BY AUTOMATIC (SkySync's EventLocked: the event
               night's own) or STAFF (Event without the lock), and ENDS with
-              AT DAWN or UNTIL STAFF END IT.
+              AT DAWN or UNTIL STAFF END IT. A venue's own event
+              (MoonVenueEvents: Kit.ShowCrowd's ownEvent, the stadium's) also
+              turns the state ON, STAFF and UNTIL STAFF END IT with the
+              house's off, and shows a row while on: its label over ON.
               SCHEDULE: EVERY 3 NIGHTS on the heading (EventNights'
               Cadence); then the next ScheduleCount (3) event nights, each
               its number (NIGHT 6) and when: TONIGHT (that row Primary),
@@ -6364,7 +6376,8 @@ EVENTS        EVENT: ON or OFF on the heading (the state Secondary); while
               else CLEAR) and CROWD (ReplicatedStorage.DalbitNpcs.Crowd's
               Level, NORMAL while it is absent).
               While shown it updates every Refresh (0.5 s) and at once when
-              SkySync's Event, EventLocked or night count changes.
+              SkySync's Event, EventLocked or night count or a venue's own
+              event changes.
 Schedule      This server's own night count, the server's: SkySync's
               NightCount (EventNights' CountAttribute: the nights the sky
               has entered, 0 before its first dusk) and NightDark
@@ -7421,8 +7434,9 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                too, ends where it enters that landing's head height. The stadium
                plays its own laser rows and tuning (brief 46 item 39,
                Kit.ShowVenues.hanmadang.Show: Kit.ClubLife.Show with Rooms' laser
-               rows and Lasers replaced, every other field the same table;
-               ECLIPSE's unchanged). Each scene keeps its pulse kind and its stab
+               rows, Lasers and Families replaced, every other field the same
+               table; ECLIPSE's unchanged). Families is the stadium's own off
+               switches (brief 46 item 54), so one moves only this venue. Each scene keeps its pulse kind and its stab
                or heartbeat period, so the flash plan's laser onsets are the same
                as ECLIPSE's rows'. HAMMER's whole bowl swings as one and lands
                at each end on the beat; HYPNOSIS, TIDAL, VOID and ORBIT chase
@@ -7685,5 +7699,7 @@ Rig (s3)       The roof reads the trusses and beam 002 from the archive
                an exposed member (its Exposed field) keeps dims.BEAM_GAP
                from the roof, every other member dims.FIXTURE_CLEAR.
 Rain           studio/sky's DryZone reads SeoulShowPlan.Roof.DryZone and
-               StreetRain scales its rate to zero under it (b1-dryroof).
+               StreetRain scales its rate to zero under it (b1-dryroof), through
+               DryZoneLive, which the weather sounds read too: muffled thunder
+               and dry steps under the roof.
 ]==]

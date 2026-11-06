@@ -3,8 +3,8 @@
 -- thunder reach, wet footsteps and drone hum need the Sky Garden's and the street's places, whose plans
 -- (ServerStorage.DalbitContext's ContextPlan and SkyGardenPlan) only the server reaches, so at start this script
 -- publishes ReplicatedStorage.SoundSync.Weather, a Configuration:
---   Areas  ProfileAreas' boxes (the profile's place helper, built from Kit, Plan, ContextPlan and SkyGardenPlan as the
---          profile server builds them): a Configuration per area, named by the area, with its Order (ProfileAreas
+--   Areas  ProfileAreas' boxes (the profile's place helper, built from Kit, Plan, ContextPlan, SkyGardenPlan and
+--          SeoulShowPlan as the profile server builds them): a Configuration per area, named by the area, with its Order (ProfileAreas
 --          tries the boxes in that order, the first holding a point naming it) and its world Min and Max
 --   Hum    the drone hum's points, a Configuration each (WeatherSoundNames.Hum) with its world At, an ear's height
 --          (Kit.Detail.SOUND_Z) over its floor: the portal's two open ends (the City zone's points, plan x midway
@@ -24,6 +24,7 @@ type NamesT = typeof(require(ReplicatedStorage.DalbitSound.WeatherSoundNames))
 type ProfileAreasT = typeof(require(ReplicatedStorage.DalbitProfile.ProfileAreas))
 type ContextPlanT = typeof(require(ServerStorage.DalbitContext.ContextPlan))
 type SkyGardenPlanT = typeof(require(ServerStorage.DalbitContext.SkyGardenPlan))
+type SeoulShowPlanT = typeof(require(ReplicatedStorage.DalbitShared.SeoulShowPlan))
 
 -- the names this script needs before it has the names tables: the kit's folder and PlaceNames in it (PlaceNames.Build
 -- owns the first), and the sound system's client folder with its two names modules (SoundNames.Module.Folder and
@@ -45,6 +46,8 @@ local N = require(sound:WaitForChild(BOOT.Names)) :: NamesT
 local context = ServerStorage:WaitForChild(P.Context)
 local ContextPlan = require(context:WaitForChild(N.ContextPlan)) :: ContextPlanT
 local SkyGardenPlan = require(context:WaitForChild(P.SkyGardenPlan)) :: SkyGardenPlanT
+local shared = ReplicatedStorage:WaitForChild(P.Shared)
+local SeoulShowPlan = require(shared:WaitForChild(Kit.ShowVenues.hanmadang.Plan)) :: SeoulShowPlanT
 local profile = ReplicatedStorage:WaitForChild(N.Profile.Folder)
 local ProfileAreas = require(profile:WaitForChild(N.Profile.Areas)) :: ProfileAreasT
 local Plan = Kit.Plan
@@ -73,6 +76,7 @@ local function publishAreas(parent: Instance)
 		Plan = Plan,
 		ContextPlan = ContextPlan,
 		SkyGardenPlan = SkyGardenPlan,
+		SeoulShowPlan = SeoulShowPlan,
 	})
 	local known: { [string]: boolean } = {}
 	for _, area in N.Area do
