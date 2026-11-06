@@ -1,8 +1,9 @@
 --!strict
 -- How far a laser beam may run when its cast hit nothing (brief 46 item 6): where the roof or a tower isn't streamed in,
 -- the plan stands in for them. Only for a cast with no hit: the roof's real underside is above the dry zone's ZMax (its
--- lowest underside) in places, so this must never cut a beam the world would have stopped later. Pure Luau, no Roblox
--- API: StadiumLaserStops passes the plan's values and DryZone's inside in, and the offline test drives it.
+-- lowest underside) in places, so this must never cut a beam the world would have stopped later. An unstreamed ring has
+-- no stand-in: the client plan has no ring rows. Pure Luau, no Roblox API: StadiumLaserStops passes the plan's values and
+-- DryZone's inside in, and the offline test drives it.
 -- World terms are the Seoul data's: X = x, Y = input.ground + z, Z = -y (studio/sky/client/DryZone.luau).
 --   BeamLimit.new(input) -> Limit
 --     input.polygons, .zMax and .zTop are the plan's Roof.DryZone, .ground its Root.z, .inside DryZone.inside, .centreX,
