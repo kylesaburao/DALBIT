@@ -3,16 +3,21 @@
 -- the renderer of a rig with no ClubRig script. A head is a fixture model named by its manifest bindingKey holding
 -- model BuildNames.Rig.Pan (its Pivot attribute, BuildNames.Motion.Pivot, the pan axis' frame) and in it model
 -- BuildNames.Rig.Tilt (its Pivot the tilt axis' frame), the Tilt's part BuildNames.Rig.Lens holding a SpotLight and
--- two Beams (the core and its wider glow), built dark at the manifest's rest. Roblox glue over FixturePose's maths.
+-- two Beams (the core and its wider glow), built dark at the manifest's rest. The model's own part
+-- StadiumRigNames.Display, a lit plate on the fixed base, shows the same light as the lens. Roblox glue over FixturePose's
+-- maths.
 --   StadiumHeads.bind(model, fixture, old, warn, angle?) -> Head?
 --     the head's record: each part's offset from its Pan or Tilt Pivot (the parts of old, the record it replaces, keep
 --     theirs; a part new to the record is at rest, as it streams in), the lens part, its SpotLight, and its two Beams,
---     the core the narrower (its glow is Kit.Detail.BEAM_GLOW_W of it). Its pose carries on from old (else the
+--     the core the narrower (its glow is Kit.Detail.BEAM_GLOW_W of it), and its Display. The lens's and the Display's built
+--     Color and Transparency are old's for a part old holds (read here for one new to the record), so a bind during the
+--     show never takes the show's for built. Its pose carries on from old (else the
 --     manifest's rest) and its next pose is written whatever it moves. angle (degrees, the venue's head angle) is the
 --     SpotLight's Angle (light gives when an intent has no beamWidth or the head has cones), written at once; without it
 --     the SpotLight's built Angle.
 --     The record carries no parts outside the model until carry adds them. nil, warned once per head and reason, with
---     no Pan holding a Tilt, a Pivot that isn't there, or no manifest limits or rest
+--     no Pan holding a Tilt, a Pivot that isn't there, or no manifest limits or rest; a head with no Display warns once
+--     and runs with its lens alone
 --   StadiumHeads.carry(h, part, offset)
 --     a part outside the head (StadiumCones' carrier) moved with the Tilt from now on: its frame the Tilt Pivot's at
 --     the pose times offset, appended with the head's own parts; the next step writes every frame
@@ -27,19 +32,24 @@
 --     the head's pose slewed toward the intent (FixturePose.step); when it moves (or after a bind or a carry) every
 --     part's frame at the new pose is appended to parts and frames, for the frame's one BulkMoveTo, and it says true
 --   StadiumHeads.light(h, intent, tint, values, seq)
---     the head's light from the intent and its resolved colour tint (FixturePose.light, into h.lit): the SpotLight on while
+--     the head's light from the intent and its resolved colour tint (FixturePose.light, into h.lit), the lens's and the
+--     Display's Transparency values.dim * (1 - the level), ECLIPSE's lens rule (ClubRigHeads), and their Color taking the
+--     tint while lit: the SpotLight on while
 --     lit, except with values.cones, when it stays off whatever the level, its Brightness values.brightness times the level, its Angle from the intent's beamWidth (the record's angle
 --     for an intent without one, and always with values.cones, so the light matches the drawn cone), and its Color and the beams' tint (Vec3, linear RGB); the beams on while lit, their Transparency seq(values.coreT or values.glowT, level), except with values.cones, when
 --     the drawn cones (StadiumCones) stand in for them and they stay off. Each property is written only when its value
 --     changes; a colour is made only then
 --   StadiumHeads.dark(h, values, seq)
---     the light off (the head's pose kept)
+--     the light off, the lens and the Display at values.dim in their built Color (the head's pose kept)
 --   StadiumHeads.rest(h, parts, frames)
---     the pose back to the manifest's rest, every part's frame appended (the carried parts' too)
+--     the pose back to the manifest's rest, every part's frame appended (the carried parts' too), and StadiumHeads.built
+--   StadiumHeads.built(h)
+--     the lens's and the Display's Transparency and Color as built; the next write lands whatever it is
 -- State: each record's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.StadiumHeads. Mirror
 -- of studio/club/client/StadiumHeads.luau.
 local FixturePose = require("./FixturePose")
 local ShowTypes = require("./Show/ShowTypes")
+local StadiumRigNames = require("./StadiumRigNames")
 local BuildNames = require("../DalbitShared/BuildNames")
 
 type FixtureIntent = ShowTypes.FixtureIntent
@@ -53,19 +63,22 @@ local PIVOT = BuildNames.Motion.Pivot
 local NEVER = -1 -- a written level no light ever has, so the first write always lands
 
 -- the values a head's light reads: the SpotLight's full Brightness, the core's and the glow's Transparency at full,
--- and the level's steps; angle the venue's head angle (degrees, StadiumRig passes it
+-- the level's steps and the lens's and Display's Transparency at no level (dim); angle the venue's head angle (degrees, StadiumRig passes it
 -- to bind; nil: the built one) and cones whether the drawn cones stand in for the built beams (nil: they don't)
 export type Values = {
 	brightness: number,
 	coreT: number,
 	glowT: number,
 	steps: number,
+	dim: number,
 	angle: number?,
 	cones: boolean?,
 }
 -- a beam's Transparency at a level step: seq(full transparency, level)
 export type Seq = (t: number, level: number) -> NumberSequence
 export type Warn = (key: string, message: string) -> ()
+-- a part showing the head's light (its lens, its Display) and its built look
+export type Shown = { part: BasePart, color: Color3, transparency: number }
 export type Head = {
 	model: Model,
 	limits: Limits,
@@ -85,6 +98,10 @@ export type Head = {
 	core: Beam?,
 	glow: Beam?,
 	lit: FixturePose.Light,
+	-- the parts showing the light, with their built looks
+	shown: { Shown },
+	-- whether a shown part holds a tint dark must take off
+	tinted: boolean,
 	-- the SpotLight's Angle for an intent with no beamWidth or with cones: the venue's head angle, else its built one
 	builtAngle: number?,
 	-- what was last written: the level, the colour's channels and the angle
@@ -144,6 +161,31 @@ local function frames(pose: FixturePose.Pose, restPose: RestPose, panRest: CFram
 	return panCF, panCF * tiltOff * CFrame.Angles(theta, 0, 0)
 end
 
+-- part's built look: old's where old holds the part, else read now
+local function shownOf(part: BasePart, old: Head?): Shown
+	if old ~= nil then
+		for _, s in old.shown do
+			if s.part == part then
+				return s
+			end
+		end
+	end
+	return { part = part, color = part.Color, transparency = part.Transparency }
+end
+
+-- the head's Display, or nil, warned
+local function displayOf(model: Model, warn: Warn): BasePart?
+	local display = model:FindFirstChild(StadiumRigNames.Display)
+	if display ~= nil and display:IsA("BasePart") then
+		return display
+	end
+	warn(
+		model.Name .. ":display",
+		"head " .. model.Name .. " has no " .. StadiumRigNames.Display .. "; its lens runs alone"
+	)
+	return nil
+end
+
 -- the angle a bound head's SpotLight shows for an intent with no beamWidth, written at once when the venue gives one
 local function restAngle(spot: SpotLight?, old: Head?, angle: number?): number?
 	if angle ~= nil then
@@ -184,6 +226,14 @@ function StadiumHeads.bind(model: Model, fixture: Fixture, old: Head?, warn: War
 	local tiltOff = (panRest :: CFrame):ToObjectSpace(tiltRest)
 	local _, tiltCF = frames(pose, restPose, panRest, tiltOff)
 	local builtAngle = restAngle(spot, old, angle)
+	local shown: { Shown } = {}
+	if lens ~= nil then
+		table.insert(shown, shownOf(lens, old))
+	end
+	local display = displayOf(model, warn)
+	if display ~= nil then
+		table.insert(shown, shownOf(display, old))
+	end
 	local h: Head = {
 		model = model,
 		limits = limits,
@@ -202,6 +252,8 @@ function StadiumHeads.bind(model: Model, fixture: Fixture, old: Head?, warn: War
 		glow = glow,
 		builtAngle = builtAngle,
 		lit = { on = false, level = 0, r = 0, g = 0, b = 0, angle = nil },
+		shown = shown,
+		tinted = old ~= nil and old.tinted,
 		level = NEVER,
 		r = NEVER,
 		g = NEVER,
@@ -272,12 +324,21 @@ function StadiumHeads.step(h: Head, intent: FixtureIntent, dt: number, parts: { 
 	return false
 end
 
+function StadiumHeads.built(h: Head)
+	for _, s in h.shown do
+		s.part.Transparency, s.part.Color = s.transparency, s.color
+	end
+	h.tinted = false
+	h.level, h.r, h.g, h.b = NEVER, NEVER, NEVER, NEVER
+end
+
 function StadiumHeads.rest(h: Head, parts: { BasePart }, out: { CFrame })
 	h.pose = FixturePose.rest(h.restPose)
 	place(h, parts, out)
+	StadiumHeads.built(h)
 end
 
--- the colour on the light and the beams, made only when a channel moved a step
+-- the colour on the light, the beams, the lens and the Display, made only when a channel moved a step
 local function colour(h: Head, lit: FixturePose.Light)
 	if lit.r == h.r and lit.g == h.g and lit.b == h.b then
 		return
@@ -287,18 +348,26 @@ local function colour(h: Head, lit: FixturePose.Light)
 	if h.spot ~= nil then
 		h.spot.Color = c
 	end
+	for _, s in h.shown do
+		s.part.Color = c
+	end
+	h.tinted = true
 	if h.core ~= nil and h.glow ~= nil then
 		local s = ColorSequence.new(c)
 		h.core.Color, h.glow.Color = s, s
 	end
 end
 
--- the level on the light and the beams, written only when it moved a step
+-- the level on the light, the beams, the lens and the Display, written only when it moved a step
 local function level(h: Head, on: boolean, value: number, values: Values, seq: Seq)
 	if value == h.level then
 		return
 	end
 	h.level = value
+	local t = values.dim * (1 - value)
+	for _, s in h.shown do
+		s.part.Transparency = t
+	end
 	local spot, core, glow = h.spot, h.core, h.glow
 	if spot ~= nil then
 		spot.Enabled, spot.Brightness = on and values.cones ~= true, values.brightness * value
@@ -327,6 +396,13 @@ end
 
 function StadiumHeads.dark(h: Head, values: Values, seq: Seq)
 	level(h, false, 0, values, seq)
+	if h.tinted then
+		for _, s in h.shown do
+			s.part.Color = s.color
+		end
+		h.tinted = false
+		h.r, h.g, h.b = NEVER, NEVER, NEVER
+	end
 end
 
 return table.freeze(StadiumHeads)

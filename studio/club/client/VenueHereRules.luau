@@ -4,7 +4,7 @@
 --   VenueHereRules.rows(showVenues, defaultVenue, defaultConfig) -> { Row }
 --       -- every venue with a published Configuration, ECLIPSE (defaultVenue, on defaultConfig: ClubNames.Inst.ClubLife)
 --       -- first and then by id: an entry of showVenues (Kit.ShowVenues) other than the default appears with its
---       -- Names.Config and is left out without one (ClubLifeVenue.new's same rule)
+--       -- Names.Config (VenueAt.namedConfig) and is left out without one (ClubLifeVenue.new's same rule)
 --   VenueHereRules.at(position, rows, boxOf) -> string?
 --       -- the id of the first row position is in (ClubZone.inClub over the four corners boxOf(row.config) returns), nil
 --       -- outside all of them. A corner nil (a Configuration not arrived yet) means not in that venue. Allocates nothing
@@ -13,10 +13,10 @@
 -- ModuleScript at ReplicatedStorage.DalbitClub.VenueHereRules. Mirror of studio/club/client/VenueHereRules.luau in the
 -- project folder.
 local ClubZone = require("./ClubZone")
+local VenueAt = require("./VenueAt")
 
 export type Row = { id: string, config: string }
--- the part of a Kit.ShowVenues entry the rows read
-export type Entry = { Names: { Config: string? }? }
+export type Entry = VenueAt.Entry
 export type Point = ClubZone.Point
 export type BoxOf = (config: string) -> (Point?, Point?, Point?, Point?)
 
@@ -25,8 +25,7 @@ local VenueHereRules = {}
 function VenueHereRules.rows(showVenues: { [string]: Entry }, defaultVenue: string, defaultConfig: string): { Row }
 	local rest: { Row } = {}
 	for id, entry in showVenues do
-		local names = entry.Names
-		local config = if names ~= nil then names.Config else nil
+		local config = VenueAt.namedConfig(entry)
 		if id ~= defaultVenue and config ~= nil then
 			table.insert(rest, table.freeze({ id = id, config = config }))
 		end

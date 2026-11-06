@@ -12,6 +12,8 @@
 --   HwaMain    the rest of the main floor plate and its volume, from the main floor (Z_MAIN) to the deck top
 --   HwaLower   the rest of the lower floor, from the dance pit's floor (Z_LOWER - PIT_DEPTH) to the main floor
 --   SkyGarden  the garden at 181 inside its guard line (SkyGardenPlan.GUARD), from its slab to its ceiling
+--   Stadium    the Seoul stadium's venue zone (SeoulShowPlan.Production.Spots.Zone, the box VenueAt reads: plan x = X,
+--              plan y = -Z, plan z = Y - Root.z), tried before the street it stands on
 --   Street     everything under Moonlight's deck (Z_DECK_BOT) down to the fall height (ContextPlan.FALL_Z): the ground
 --              district is the only place there a player can be (the lifts are teleport rides)
 -- ModuleScript at ReplicatedStorage.DalbitProfile.ProfileAreas. Mirror of
@@ -27,10 +29,15 @@ local function box(area: string, a, b)
 end
 
 -- The areas' boxes in their order. `from`: world (Kit.world: plan x, y, z -> a point with X, Y, Z), club and umbra
--- ({ min, max }: Kit.clubBox() and Kit.umbraBox()), Plan, ContextPlan and SkyGardenPlan.
+-- ({ min, max }: Kit.clubBox() and Kit.umbraBox()), Plan, ContextPlan, SkyGardenPlan and SeoulShowPlan.
 function ProfileAreas.boxes(from)
 	local world, P, CP, SG = from.world, from.Plan, from.ContextPlan, from.SkyGardenPlan
 	local g = SG.GUARD.rect
+	local seoul = from.SeoulShowPlan
+	local zone, ground = seoul.Production.Spots.Zone, seoul.Root.z
+	local function seoulPoint(c)
+		return { X = c.x, Y = ground + c.z, Z = -c.y }
+	end
 	local far = math.huge -- the ground district's box runs on without end across the plan: nothing else lies there
 	return {
 		box("Eclipse", from.club.min, from.club.max),
@@ -39,6 +46,7 @@ function ProfileAreas.boxes(from)
 		box("HwaMain", world(0, 0, P.Z_MAIN), world(P.PLATE, P.PLATE, P.Z_DECK_TOP)),
 		box("HwaLower", world(0, 0, P.Z_LOWER - P.PIT_DEPTH), world(P.PLATE, P.PLATE, P.Z_MAIN)),
 		box("SkyGarden", world(g[1], g[2], SG.SLAB), world(g[3], g[4], SG.CEIL)),
+		box("Stadium", seoulPoint(zone.Min), seoulPoint(zone.Max)),
 		box("Street", world(-far, -far, CP.FALL_Z), world(far, far, P.Z_DECK_BOT)),
 	}
 end

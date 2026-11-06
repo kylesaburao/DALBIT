@@ -14,14 +14,21 @@
 --       --   Entrances and Exits, at the venue's crowd level (VenueSignals.level), its bodies in Workspace.<Names.Crowd>,
 --       --   walked on the navmesh (NpcWalk) and dancing through the venue's controller from its arrival (VenueDance):
 --       --   its moves by ClubDance's draw at the music's tempo and on its beat, a new one every Kit.ClubLife.MoveChange,
---       --   moments, pairs and glowsticks at ECLIPSE's shares, its sticks gone as it walks out;
+--       --   moments, pairs and glowsticks at ECLIPSE's shares, its sticks gone as it walks out; its drift over the floor's
+--       --   spots (VenueFloor, up to Crowd.DriftRoom spots a dancer), pushed off its spot it walks back, all on ECLIPSE's one
+--       --   rule (DanceStint); on a peak some throw their sticks (ClubCrowdThrow), on ClubThrow's one floor;
 --       --   the DJs (Djs.Runner on, Rotation.Kind Kit.ShowVenueRotation.Counter): the cast named by Djs.Cast in the
 --       --   DJ list (VenueRun.cast; a name not found is warned and left out), a VenueDjs runner on the geometry's
 --       --   Counters, its walks on NpcWalk round the lane VenueGeometry.walk gives (Djs.Lane and Step, or the two
 --       --   derived from the geometry by Djs.LaneShare and StepShare), its drop move Djs.DropMove; its track changes
 --       --   are the zone player's Track (ClubLifeMusic.playerOf) and its drops the peaks of the venue's shared beat;
 --       --   each DJ's DjRole attribute while it stands, none on a walk or a swap (ClubLifeDj.setRole's attribute): the
---       --   headliner's DjPrimary, for the clients' hands-up (DjHandsUp), a hype DJ's DjHype;
+--       --   headliner's DjPrimary, for the clients' hands-up (DjHandsUp) and gear (DjGear), a hype DJ's DjHype;
+--       --   the headliner's DjSlot for DjGear: DjDeck at the counter it stands at (its deck), DjWalking on a walk; a hype
+--       --   DJ has no slot, so no gear acts;
+--       --   the mix's state on the venue's Configuration for DjGear, on the music tick: DjOnAir and DjMixEnd (DjMix over
+--       --   its own cue clock and ClubLifeMusic.swapAt, as ClubLifeMusic's drop tick does for ECLIPSE; with no
+--       --   Configuration, warned, no mix state, so the headliner's mix never reads a player);
 --       --   each DJ's act, once it is in: a looped Action track kept on its body (the headliner one of Kit.ClubLife.DjLoops,
 --       --   a hype DJ one of its Dances, each keyed by the venue and the DJ's spawn), its draw this module's, its speed and
 --       --   beat lock its own controller's, on ShowBeatDjs (VenueDance.enlist and perform), cleared for a walk and started again on arrival; the
@@ -48,6 +55,8 @@ local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Spots = require("./ClubLifeSpots")
+local ClubThrow = require("./ClubThrow")
+local DjMix = require("./DjMix")
 local DjRoster = require("./DjRoster")
 local DjSwapRoute = require("./DjSwapRoute")
 local DjSwaps = require("./DjSwaps")
@@ -61,6 +70,7 @@ local VenueConfig = require("./VenueConfig")
 local VenueCrowd = require("./VenueCrowd")
 local VenueDance = require("./VenueDance")
 local VenueDjs = require("./VenueDjs")
+local VenueFloor = require("./VenueFloor")
 local VenueGeometry = require("./VenueGeometry")
 local VenueLooks = require("./VenueLooks")
 local VenueRun = require("./VenueRun")
@@ -83,7 +93,7 @@ type SeoulNames = { Root: string, Models: { Below: string }, Rows: DjSwapRoute.R
 type DjsEntry = VenueRun.DjsEntry & VenueGeometry.WalkEntry & { Runner: boolean?, Cast: VenueRun.CastNames? }
 -- the parts of a Kit.ShowVenues entry the stage reads (an entry other than ECLIPSE's names all of them)
 export type Entry = Venue.Entry & {
-	Crowd: VenueRun.CrowdEntry & { Runner: boolean?, Looks: string? },
+	Crowd: VenueRun.CrowdEntry & { Runner: boolean?, Looks: string?, DriftRoom: number? },
 	Djs: DjsEntry?,
 	Geometry: { Plan: string, Path: { string }, Base: { string }?, Gates: { string }? }?,
 }
@@ -92,6 +102,7 @@ type Stage = {
 	venue: Venue.Venue,
 	entry: Entry,
 	geometry: VenueRun.Geometry,
+	config: Configuration?, -- the venue's published Configuration
 	plan: unknown, -- the root of the entry's plan module
 	folder: Folder,
 	cfg: typeof(C),
@@ -112,6 +123,7 @@ local REASON = table.freeze({
 	NoVenue = "the venue's entry can't make a venue",
 	NoLooks = "no looks: the crowd or the DJs do not run",
 	NoCrowd = "the crowd does not run",
+	NoDriftRoom = "the entry's Crowd has no DriftRoom",
 	NoDjs = "the DJs do not run",
 	CastMissing = "a Djs.Cast name is not in the DJ looks",
 	MoveMissing = "a DJ's move has no animation in Kit.ClubLife.Anim: it does not play",
@@ -120,10 +132,13 @@ local REASON = table.freeze({
 	LegFailed = "a DJ's walk failed a leg: it is set on the leg's end and walks on",
 	NoRoute = "the DJ swap route can't be built from the plan: no swaps, the DJs on stage stay as they are",
 	NoDoor = "the green room's door leaf was not found: swapping DJs walk without holding it",
+	NoMix = "the venue has no published Configuration: the DJs' gear gets no mix state",
 })
 
 -- a quiet walk: this module warns a failed leg once and sets the body on its end
 local QUIET = table.freeze({ quiet = true })
+-- the mix's cue clock counts tracks alone
+local NO_CUES: D.Cues = table.freeze({})
 
 local VenueStage = {}
 
@@ -270,10 +285,14 @@ local function drawAct(st: Stage, npc: Npc, names: { string }, used: { [string]:
 end
 
 -- a DJ's DjRole attribute for the clients: while it stands, DjPrimary on the headliner (DjHandsUp's pick on a peak), DjHype
--- on a hype DJ; none on a walk or a swap (the stage's controller reads npc.role)
+-- on a hype DJ; none on a walk or a swap (the stage's controller reads npc.role). The headliner's DjSlot too: the counter it
+-- stands at is its deck (DjGear)
 local function markRole(npc: Npc, standing: boolean)
 	local role = if npc.isHead == true then C.Client.DjPrimary else C.Client.DjHype
 	npc.model:SetAttribute(C.Client.DjRole, if standing then role else nil)
+	if npc.isHead == true then
+		npc.model:SetAttribute(C.Client.DjSlot, if standing then C.Client.DjDeck else C.Client.DjWalking)
+	end
 end
 
 -- a DJ standing still: anchored, its act playing (its idle when it has none)
@@ -301,60 +320,37 @@ local function stopDj(npc: Npc)
 	table.clear(npc.moves)
 end
 
-local function crowdAdapter(st: Stage, looks: { Look }): VenueCrowd.Adapter
-	return {
-		spawn = function(lookIndex: number, at: Point): VenueCrowd.Body?
+local function crowdFloor(st: Stage, looks: { Look }, spots: { Point }, room: number): VenueFloor.Floor
+	return VenueFloor.new({
+		spots = spots,
+		world = world,
+		key = st.venue.keys.pit,
+		room = room,
+		claims = D.Claims,
+		release = Spots.release,
+		body = function(lookIndex: number, at: Point, onIn: (npc: Npc) -> (), prepare: (npc: Npc) -> ()): Npc?
 			local look = looks[(lookIndex - 1) % #looks + 1]
-			return spawnBody(st, look, CFrame.new(world(at)), false, st.dance.entered, function(npc: Npc)
-				npc.walks = 0
-				st.dance.named(npc, lookIndex)
-			end)
+			return spawnBody(st, look, CFrame.new(world(at)), false, onIn, prepare)
 		end,
-		walkTo = function(body: VenueCrowd.Body, point: Point, done: () -> ())
-			local npc = body :: Npc
-			npc.walks += 1
-			local mine = npc.walks
-			task.spawn(function()
-				waitIn(npc)
-				if npc.retired == true then
-					return
-				end
-				if mine > 1 then
-					st.dance.left(npc)
-				end
-				NpcBody.setAction(npc, nil)
-				npc.walking = true
-				local arrived = NpcWalk.walkTo(npc, world(point), C.SpotReach)
-				npc.walking = false
-				if npc.walks ~= mine or npc.model.Parent == nil or npc.retired == true then
-					return
-				end
-				-- a walk that failed (NpcWalk warned it) still ends on its spot, as ClubLifeDancer's does
-				if not arrived then
-					NpcWalk.setOnto(npc, world(point))
-				end
-				if mine == 1 then
-					st.dance.arrived(npc)
-				end
-				done()
-			end)
+		dance = st.dance,
+		walkTo = function(npc: Npc, feet: Vector3): boolean
+			return (NpcWalk.walkTo(npc, feet, C.SpotReach))
 		end,
-		retire = function(body: VenueCrowd.Body)
-			local npc = body :: Npc
-			npc.retired = true
-			st.dance.left(npc)
-			task.spawn(function()
-				-- a walk under way ends first: its body is never destroyed under it
-				while npc.walking == true do
-					task.wait(C.Tick)
-				end
-				npc.model:Destroy()
-			end)
+		setOnto = function(npc: Npc, feet: Vector3)
+			NpcWalk.setOnto(npc, feet)
 		end,
-		look = function(arrival: number): number
-			return arrival
+		setAction = function(npc: Npc, track: nil)
+			NpcBody.setAction(npc, track)
 		end,
-	}
+		spawn = function(fn: () -> ())
+			task.spawn(fn)
+		end,
+		wait = function()
+			task.wait(C.Tick)
+		end,
+		waitIn = waitIn,
+		warn = st.warn,
+	})
 end
 
 local function startCrowd(st: Stage, looks: { Look })
@@ -372,6 +368,12 @@ local function startCrowd(st: Stage, looks: { Look })
 		st.warn(REASON.NoCrowd, tostring(why))
 		return
 	end
+	local room = entry.Crowd.DriftRoom
+	if room == nil then
+		st.warn(REASON.NoCrowd, REASON.NoDriftRoom)
+		return
+	end
+	local floor = crowdFloor(st, looks, data.spots, room)
 	local level = VenueSignals.level({
 		id = entry.Id,
 		folder = SHOW.folder,
@@ -394,7 +396,8 @@ local function startCrowd(st: Stage, looks: { Look })
 		changed = level.changed,
 		enabled = st.alive,
 		tick = st.tick,
-		adapter = crowdAdapter(st, looks),
+		free = floor.free,
+		adapter = floor.adapter,
 		warn = st.warn,
 	})
 	runner:start()
@@ -713,6 +716,36 @@ local function swapOf(st: Stage, cast: VenueRun.Cast<Look>, onStage: number?): V
 	}
 end
 
+-- the mix's state on the venue's Configuration, on the music tick; warned with no Configuration
+local function startMix(st: Stage)
+	local config = st.config
+	if config == nil then
+		st.warn(REASON.NoMix, st.entry.Id)
+		return
+	end
+	local client = C.Client
+	local mix = DjMix.new({
+		players = Music.PLAYERS,
+		onAir = Music.PLAYERS[1],
+		names = { OnAir = client.DjOnAir, MixEnd = client.DjMixEnd },
+		set = function(name: string, value: string | number)
+			config:SetAttribute(name, value)
+		end,
+	})
+	local venue: Music.MixVenue = { config = config, beatSource = st.dance.source, cues = {}, warned = {} }
+	local clock = D.CueClock.new()
+	table.insert(
+		st.stops,
+		subscribe(st.dance.onPlaying)(function(p: Music.Playing)
+			local _, change = D.CueClock.step(clock, p.key, p.pos, p.now, p.paused, NO_CUES, client.SeekJump)
+			if DjMix.step(mix, change, p.start, p.paused) then
+				local _, mixEnd = Music.swapAt(venue, p)
+				DjMix.publishEnd(mix, p.start, mixEnd)
+			end
+		end)
+	)
+end
+
 local function startDjs(st: Stage, looks: { Look }, djs: DjsEntry)
 	local entry = st.entry
 	local names = djs.Cast
@@ -765,6 +798,7 @@ local function startDjs(st: Stage, looks: { Look }, djs: DjsEntry)
 		return
 	end
 	table.insert(st.stops, runner.stop)
+	startMix(st)
 end
 
 -- the venue's stage, its crowd folder and its dancing made; nil (warned) when the venue or its geometry can't be made
@@ -804,6 +838,7 @@ local function stageOf(owner: Script, entry: Entry, warner: Warner): Stage?
 		venue = venue,
 		entry = entry,
 		geometry = geometry,
+		config = nil,
 		plan = plan,
 		folder = folder,
 		cfg = cfg,
@@ -823,6 +858,9 @@ local function stageOf(owner: Script, entry: Entry, warner: Warner): Stage?
 			dalbit = workspace:WaitForChild(N.Inst.Dalbit),
 			warn = warner,
 			connections = connections,
+			spots = Spots,
+			faces = world(geometry.Floor.Centre),
+			throwFrom = ClubThrow.throwFrom,
 		}),
 		connections = connections,
 		stops = {},
@@ -835,7 +873,9 @@ function VenueStage.start(owner: Script, entry: Entry)
 	if st == nil then
 		return
 	end
-	table.insert(st.stops, VenueConfig.publish(st.venue, st.geometry, D))
+	local stopConfig, config = VenueConfig.publish(st.venue, st.geometry, D)
+	st.config = config
+	table.insert(st.stops, stopConfig)
 	table.insert(
 		st.connections,
 		owner.Destroying:Connect(function()
