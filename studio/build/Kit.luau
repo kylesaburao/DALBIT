@@ -8360,8 +8360,12 @@ do
 			Room = "SeoulRoom",
 			Plan = "SeoulShowPlan",
 			Beams = table.freeze({
-				-- studs: a head's light reach, ECLIPSE's ClubHead's
-				HeadRange = Kit.Light.ClubHead.Range,
+				-- studs: how far the show core may aim a head (its Throw and BASELINE's reach bound), not its light: the
+				-- SpotLight's Range stays ConeShape.spotRange's. It takes in every ring head's whole floor area, so no
+				-- target slides in: the highest ring lens is about 101 over the floor, and the farthest corner of any ring
+				-- head's area (SeoulManifest's footprint) is about 205 from its lens, rounded up here (venue_beams checks
+				-- it against the plan's data)
+				HeadRange = 220,
 				-- degrees from straight down (90 level): the heads may tilt 30 above level
 				HeadTiltMax = 120,
 				-- studs: a laser beam's longest reach, ECLIPSE's (the rig's LaserMax)

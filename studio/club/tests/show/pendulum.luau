@@ -315,4 +315,25 @@ test("the slot lag extra sets the ripple across the slots; out-of-range ones are
 	end
 end)
 
+test("a footprint: the swing is sized for the head's own area, its centre aim at that area's middle", function()
+	local venue = WaveScenes.synthetic(5)
+	local plain = venue.fixtures[1]
+	local f = table.clone(plain)
+	local zone = venue.zones[venue.zoneId]
+	local c, h = zone.center, zone.halfExtents
+	local floor = Vec.new(plain.position.x + 2, c.y - h.y, plain.position.z - 1)
+	local scale = 1 / 2
+	f.footprint = { pivot = c, centre = floor, scale = scale }
+	local spec = WaveScenes.spec(SCENE, venue.zoneId)
+	local slot = WaveScenes.context(SCENE, spec, venue, WaveScenes.map(Rig.BPM)).grouped.slots[1]
+	local rest = f.rest :: ShowTypes.RestPose
+	local p = Pendulum.prepare(f, rest, slot, spec, zone, WaveScenes.shortestBeat(WaveScenes.map(Rig.BPM)))
+	local long = math.max(h.x, h.z) * spec.spreadShare * scale
+	near(p.wanted, math.atan(long / Vec.norm(Vec.sub(floor, f.position))), "the wanted swing")
+	local direct = Aim.aimAtWorld(plain, floor, rest)
+	assert(direct.ok, "direct")
+	near(p.centre.pan, direct.value.pan, "the centre pan")
+	near(p.centre.tilt, direct.value.tilt, "the centre tilt")
+end)
+
 runner.finish()

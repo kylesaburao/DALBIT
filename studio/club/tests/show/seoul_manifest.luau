@@ -7,7 +7,8 @@
 -- height as world Y and the rows' NO_PARENT and FOCUS_AT_CENTRE sentinels as nil; the phases; limits and rest; the
 -- revision is Root.version read in base 16; the output is deterministic and independent of the rows' order. Copies of
 -- the data with one bad row check the failures: a head naming an unknown zone fails validate with Show/Manifest's
--- reason, and an unknown Topology or a version that isn't hex is an error. Run from the repo root:
+-- reason, and an unknown Topology or a version that isn't hex is an error. Ring heads have a footprint and pylon heads
+-- don't, and HYPNOSIS's swing moves each ring head's beam on the floor. Run from the repo root:
 --     luau studio/club/tests/show/seoul_manifest.luau
 -- It prints a FAIL line per failing test and ends with one DONE line of totals; it exits with an error when a test
 -- fails. The counts are the data's (brief 46: 72 heads, 16 on each of three head rings), so a regenerated plan that
@@ -16,6 +17,9 @@ local SeoulManifest = require("../../client/SeoulManifest")
 local Manifest = require("../../client/Show/Manifest")
 local ShowTypes = require("../../client/Show/ShowTypes")
 local ShowNames = require("../../client/Show/ShowNames")
+local Aim = require("../../client/Show/Aim")
+local Pendulum = require("../../client/Show/Pendulum")
+local SceneTypes = require("../../client/Show/SceneTypes")
 local Plan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 
 type Vec3 = ShowTypes.Vec3
@@ -36,6 +40,28 @@ local NO_PARENT = ""
 local FOCUS_AT_CENTRE = 0
 local UNKNOWN_ZONE = "no.such.zone" -- a zone id no row has
 local NOT_HEX = "not-hex" -- a Root.version that isn't a base-16 number
+
+-- HYPNOSIS's row (the catalogue's period and spread; the rest are what SceneSpec requires and Pendulum.prepare ignores)
+local HYPNOSIS: ShowTypes.SceneSpec = {
+	pattern = ShowNames.Pattern.Pendulum,
+	grouping = ShowNames.Grouping.SpatialBanks,
+	periodBeats = 16,
+	envelope = ShowNames.Envelope.SoftPulse,
+	floor = 0.3,
+	peak = 0.55,
+	activeShare = 1,
+	entry = ShowNames.Transition.Morph,
+	exit = ShowNames.Transition.Crossfade,
+	durationBeats = 32,
+	rare = false,
+	zoneId = UNKNOWN_ZONE,
+	spreadShare = 0.6,
+	groups = 4,
+	pulseEvery = 1,
+	pulseWidth = 0.5,
+}
+local SHORTEST_BEAT = 60 / 128 -- seconds: a typical set's beat
+local SLOT: SceneTypes.GroupSlot = { group = 1, groupCount = 4, u = 0 }
 
 local names = Plan.Production.Names
 
@@ -353,6 +379,131 @@ test("a zone row with an unknown Topology is an error", function()
 	local ok, err = pcall(SeoulManifest.build, bad, nil)
 	assert(not ok, "build passed")
 	assert(string.find(tostring(err), "SeoulManifest", 1, true) ~= nil, "error names no module: " .. tostring(err))
+end)
+
+-- the Zones row with this id
+local function zoneRow(id: string): SeoulManifest.ZoneRow
+	for _, row in Plan.Production.Zones do
+		if row.Id == id then
+			return row
+		end
+	end
+	error("no zone row " .. id)
+end
+
+test("ring heads have a footprint from their own zone row, off their floor point; pylon heads have none", function()
+	local m = SeoulManifest.build(Plan, nil)
+	local byId = zoneById(m)
+	local ring, leans = 0, {}
+	for _, f in m.fixtures do
+		local footprint = f.footprint
+		if f.tags[1] == names.Group.Ring then
+			assert(footprint ~= nil, f.id .. " has no footprint")
+			ring += 1
+			local own = zoneRow(f.zoneId)
+			local parent = zoneRow(own.ParentId)
+			local half = math.max(own.HalfExtents.x, own.HalfExtents.y)
+			near(footprint.scale, half / math.max(parent.HalfExtents.x, parent.HalfExtents.y), TOL, f.id .. " scale")
+			assert(footprint.scale > 0 and footprint.scale < 1, f.id .. " scale in range")
+			nearV(footprint.pivot, byId[own.ParentId].center, TOL, f.id .. " pivot")
+			local dx, dz = footprint.centre.x - f.position.x, footprint.centre.z - f.position.z
+			local lean = math.sqrt(dx * dx + dz * dz)
+			near(lean, half / 4, TOL, f.id .. " lean")
+			-- the lean is round the ring: square to the line from the floor's centre, and the same way round every time
+			local rx, rz = f.position.x - footprint.pivot.x, f.position.z - footprint.pivot.z
+			local radius = math.sqrt(rx * rx + rz * rz)
+			near((dx * rx + dz * rz) / (lean * radius), 0, AIM_TOL, f.id .. " lean is tangential")
+			table.insert(leans, if rx * dz - rz * dx > 0 then 1 else -1)
+		else
+			eq(footprint, nil, f.id .. " footprint")
+		end
+	end
+	eq(ring, RING_HEADS, "ring heads")
+	for _, way in leans do
+		eq(way, leans[1], "the pinwheel's way round")
+	end
+end)
+
+test("a ring head's targets stay in its own area, whichever way the scene plays", function()
+	local m = SeoulManifest.build(Plan, nil)
+	for _, f in m.fixtures do
+		local footprint = f.footprint
+		if footprint ~= nil then
+			local parent = zoneRow(zoneRow(f.zoneId).ParentId)
+			local half = parent.HalfExtents.x * footprint.scale
+			for _, s in { { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } } do
+				local x, z = Aim.footprintXZ(
+					footprint,
+					footprint.pivot.x + parent.HalfExtents.x * s[1],
+					footprint.pivot.z + parent.HalfExtents.y * s[2]
+				)
+				assert(math.abs(x - footprint.centre.x) <= half + TOL, f.id .. " x out of its area")
+				assert(math.abs(z - footprint.centre.z) <= half + TOL, f.id .. " z out of its area")
+			end
+		end
+	end
+end)
+
+test("a ring head naming no zone row, or whose row has no parent row, is an error", function()
+	local ringAt = 0
+	for i, row in Plan.Production.Fixtures do
+		if row.Family == names.Family.Head and row.Group == names.Group.Ring then
+			ringAt = i
+			break
+		end
+	end
+	local bad = editable()
+	local row = table.clone(bad.Production.Fixtures[ringAt])
+	row.Zone = UNKNOWN_ZONE
+	bad.Production.Fixtures[ringAt] = row
+	local ok, err = pcall(SeoulManifest.build, bad, nil)
+	assert(not ok, "no zone row: build passed")
+	assert(string.find(tostring(err), "SeoulManifest", 1, true) ~= nil, "error names no module: " .. tostring(err))
+	local orphan = editable()
+	for i, z in orphan.Production.Zones do
+		if z.Id == Plan.Production.Fixtures[ringAt].Zone then
+			local copy = table.clone(z)
+			copy.ParentId = UNKNOWN_ZONE
+			orphan.Production.Zones[i] = copy
+		end
+	end
+	local ok2 = pcall(SeoulManifest.build, orphan, nil)
+	assert(not ok2, "no parent row: build passed")
+end)
+
+test("HYPNOSIS moves a ring head's beam on the floor: its centre aim is never straight down", function()
+	local m = SeoulManifest.build(Plan, nil)
+	local byId = zoneById(m)
+	local spec = table.clone(HYPNOSIS)
+	local ringHead = m.fixtures[#m.fixtures]
+	assert(ringHead.footprint ~= nil, "the last head is a ring head")
+	local zone = byId[zoneRow(ringHead.zoneId).ParentId]
+	spec.zoneId = zone.id
+	local floorY = zone.center.y - zone.halfExtents.y
+	local slowest = math.huge
+	for _, f in m.fixtures do
+		if f.footprint ~= nil then
+			local rest = assert(f.rest, f.id .. " rest")
+			local p = Pendulum.prepare(f, rest, SLOT, spec, zone, SHORTEST_BEAT)
+			local cue = Pendulum.compile(0, "cue", spec.periodBeats)
+			local swing = 0
+			local last: Vec3? = nil
+			for beat = 0, spec.periodBeats, spec.periodBeats / 16 do
+				local pan, tilt = Pendulum.aim(p, cue, beat, 1)
+				assert(pan ~= nil and tilt ~= nil, f.id .. " aimed")
+				local dir = Aim.toWorld(f.rotation, Aim.direction(pan, tilt))
+				local t = (floorY - f.position.y) / dir.y
+				local at = { x = f.position.x + dir.x * t, y = floorY, z = f.position.z + dir.z * t }
+				if last ~= nil then
+					swing += math.sqrt((at.x - last.x) ^ 2 + (at.z - last.z) ^ 2)
+				end
+				last = at
+			end
+			slowest = math.min(slowest, swing / (spec.periodBeats * SHORTEST_BEAT))
+		end
+	end
+	print(string.format("HYPNOSIS slowest ring head's mean floor speed %.2f studs/s", slowest))
+	assert(slowest > 0, "a ring head's beam stands still")
 end)
 
 test("a Root.version that isn't base 16 is an error", function()

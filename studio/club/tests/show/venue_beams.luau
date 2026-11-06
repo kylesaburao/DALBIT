@@ -17,7 +17,10 @@ local EclipseShow = require("../../client/EclipseShow")
 local SeoulManifest = require("../../client/SeoulManifest")
 local Manifest = require("../../client/Show/Manifest")
 local ShowTypes = require("../../client/Show/ShowTypes")
+local Aim = require("../../client/Show/Aim")
+local BaselineScan = require("../../client/Show/BaselineScan")
 local SeoulPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
+local MOVE_MIN = 0.05 -- radians: a head that turns less than this over a scan period reads as still
 local kitSrc, stubsHostSrc = ...
 local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
 
@@ -181,6 +184,73 @@ test("the tilt convention is ClubRig's: HEAD_TILT_MAX gives EclipseManifest's ti
 	assert(math.abs(cap - SeoulPlan.Production.HeadLimits.TiltMax) < 1e-3, "120 is not the stadium's 30 above level")
 	local steeper = VenueBeams.manifest(seoul, beamsOf({ HeadTiltMax = HEAD_TILT }), (warner()))
 	assert(Manifest.validate(steeper).ok, "the stadium's capped manifest doesn't validate")
+end)
+
+test("a capped clone keeps a ring head's footprint", function()
+	local seoul = SeoulManifest.build(SeoulPlan, Kit)
+	local capped = VenueBeams.manifest(seoul, beamsOf({ HeadTiltMax = HEAD_TILT }), (warner()))
+	local carried = 0
+	for i, f in capped.fixtures do
+		assert(rawequal(f.footprint, seoul.fixtures[i].footprint), f.id .. "'s footprint")
+		carried += if f.footprint ~= nil then 1 else 0
+	end
+	assert(carried > 0, "no head carries a footprint")
+end)
+
+-- the stadium's heads as the show gets them, its Kit view and its BASELINE scan
+local function stadium()
+	local beams = beamsOf(Kit.ShowVenues.hanmadang.Beams)
+	local manifest = VenueBeams.manifest(SeoulManifest.build(SeoulPlan, Kit), beams, (warner()))
+	local scan = assert(EclipseShow.baselineScan(VenueBeams.kit(Kit, beams), manifest), "the stadium's scan")
+	local zones: { [string]: ShowTypes.Zone } = {}
+	for _, z in manifest.zones do
+		zones[z.id] = z
+	end
+	return manifest, scan, zones
+end
+
+test("HeadRange takes in every ring head's whole floor area", function()
+	local manifest, scan, zones = stadium()
+	local floor = zones[scan.zoneId]
+	local reach = assert(scan.reach, "the stadium's reach")
+	local floorY = floor.center.y - floor.halfExtents.y
+	local farthest = 0
+	for _, f in manifest.fixtures do
+		local footprint = f.footprint
+		if footprint ~= nil then
+			for _, s in { { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } } do
+				local x, z = Aim.footprintXZ(
+					footprint,
+					floor.center.x + floor.halfExtents.x * s[1],
+					floor.center.z + floor.halfExtents.z * s[2]
+				)
+				local dx, dy, dz = x - f.position.x, floorY - f.position.y, z - f.position.z
+				farthest = math.max(farthest, math.sqrt(dx * dx + dy * dy + dz * dz))
+			end
+		end
+	end
+	print(string.format("the farthest ring head's corner is %.1f studs, HeadRange %.1f", farthest, reach))
+	assert(farthest <= reach, "a ring head's area lies past HeadRange")
+end)
+
+test("BASELINE's ring heads move, none held to the point under it", function()
+	local manifest, scan, zones = stadium()
+	local steps = 64
+	for _, f in manifest.fixtures do
+		if f.footprint ~= nil then
+			local prepared = BaselineScan.prepare(f, assert(f.rest, f.id .. " rest"), scan, zones)
+			local lowPan, highPan, lowTilt, highTilt = math.huge, -math.huge, math.huge, -math.huge
+			for i = 0, steps do
+				local pan, tilt = BaselineScan.aim(prepared, scan, i * scan.period / steps, 1, 1)
+				assert(pan ~= nil and tilt ~= nil, f.id .. " aimed")
+				local p, t = pan, tilt
+				lowPan, highPan = math.min(lowPan, p), math.max(highPan, p)
+				lowTilt, highTilt = math.min(lowTilt, t), math.max(highTilt, t)
+			end
+			assert(highTilt - lowTilt > MOVE_MIN, f.id .. "'s tilt stands still")
+			assert(highPan - lowPan > MOVE_MIN, f.id .. "'s pan stands still")
+		end
+	end
 end)
 
 test("each field is optional on its own", function()

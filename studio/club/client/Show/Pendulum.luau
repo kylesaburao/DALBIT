@@ -4,13 +4,15 @@
 -- banks swinging against each other. Every value is a pure function of the beat and what was compiled once, so a seek
 -- or a late join agrees with every frame. In a cue starting at beat b0, with period P = periodBeats:
 --   - the centre aim p0 is Aim.aimAt's pose at the zone's floor centre (c.x, c.y - h.y, c.z) nearest the fixture's
---     rest. A head that can't aim there swings about its rest instead, every frame reason Downgraded (I12);
+--     rest (a fixture's footprint moves that point to the middle of its own area). A head that can't aim there swings
+--     about its rest instead, every frame reason Downgraded (I12);
 --   - pan = p0.pan + side d a sin(2 pi ((beat - b0) / P + lag u)) and tilt = p0.tilt, so the tilt stays at a
 --     reachable pose and the sinusoid reverses smoothly. u is the fixture's GroupSlot.u; side is +1 in an odd group
 --     and -1 in an even one (spatial_banks' opposed banks: docs/07's "opposing pendulums"); d (+1 or -1) is the cue's
 --     keyed direction (KeyedRandom over its variationKey), fixed per cue;
 --   - the wanted amplitude is A = atan(spreadShare L / D), the angle the zone's long half extent L times spreadShare
---     subtends at the head's distance D from the floor centre, times motionScale (Comfort.motionScale, never above 1);
+--     subtends at the head's distance D from the floor centre, times motionScale (Comfort.motionScale, never above 1).
+--     With a footprint, L is scaled and D measured to the moved point, so the swing fits the head's own area;
 --   - a = min(A motionScale, allowed), allowed being docs/07's periodic bounds turned round: a sinusoid of period
 --     T = P times the beat map's shortest beat fits the pan caps when T >= max(2 pi a / v, 2 pi sqrt(a / amax),
 --     2 pi cbrt(a / jmax)) (Motion.sinusoidPeriod), so a <= min(v s T / 2 pi, amax (T / 2 pi)^2, jmax (T / 2 pi)^3)
@@ -128,6 +130,12 @@ function Pendulum.prepare(
 	local centre = if pose.ok then pose.value else rest
 	local distance = Vec.norm(Vec.sub(floorCentre, fixture.position))
 	local long = math.max(h.x, h.z) * spec.spreadShare
+	local footprint = fixture.footprint
+	if footprint ~= nil then
+		local x, z = Aim.footprintXZ(footprint, floorCentre.x, floorCentre.z)
+		distance = Vec.norm(Vec.sub(Vec.new(x, floorCentre.y, z), fixture.position))
+		long *= footprint.scale
+	end
 	local velocityBound, otherBound, room = math.huge, math.huge, math.huge
 	local limits = fixture.limits
 	if limits ~= nil then

@@ -21,8 +21,13 @@
 --       exactRates, and nil too when the beam is inside the singular cone
 --   PathRate.instantRates(fixture, point, velocity) -> (number?, number?, number)
 --       the same rates by the exact derivative of the aim (no difference step, no wrap, the same on both branches)
---       and |cos tilt|; nil rates when the target is unreachable, on the pan axis or at the fixture. Allocates
---       nothing, so a scene can measure a dense mesh at compile time
+--       and |cos tilt|; nil rates when the target is unreachable, on the pan axis or at the fixture. A fixture's
+--       footprint moves the point (Aim.footprintXZ) and scales the velocity's plan x and z the same way, as Aim.aimAt
+--       moves the target; without one both are used as given. Allocates nothing, so a scene can measure a dense mesh at
+--       compile time
+--   PathRate.worldRates(fixture, point, velocity) -> (number?, number?, number)
+--       instantRates with the point and velocity taken as final (no footprint applied), for a caller that has already
+--       moved them, as BaselineScan does before its reach bound
 --   PathRate.ratio(limits, panRate, tiltRate) -> number
 --       max(panRate / panVelocity, tiltRate / tiltVelocity): the share of the caps the rates use
 --   PathRate.headroom(limits, panRate, tiltRate) -> number
@@ -85,19 +90,28 @@ function PathRate.rates(fixture: Fixture, rest: RestPose, point: Vec3, velocity:
 	return pan, tilt
 end
 
-function PathRate.instantRates(fixture: Fixture, point: Vec3, velocity: Vec3): (number?, number?, number)
+-- the exact rates at a target (px, py, pz) moving at (wx, wy, wz)
+local function ratesAt(
+	fixture: Fixture,
+	px: number,
+	py: number,
+	pz: number,
+	wx: number,
+	wy: number,
+	wz: number
+): (number?, number?, number)
 	local limits = fixture.limits
 	if limits == nil then
 		return nil, nil, 0
 	end
 	local r, l = fixture.rotation, fixture.position
-	local ox, oy, oz = point.x - l.x, point.y - l.y, point.z - l.z
+	local ox, oy, oz = px - l.x, py - l.y, pz - l.z
 	local x = r.r00 * ox + r.r10 * oy + r.r20 * oz
 	local y = r.r01 * ox + r.r11 * oy + r.r21 * oz
 	local z = r.r02 * ox + r.r12 * oy + r.r22 * oz
-	local vx = r.r00 * velocity.x + r.r10 * velocity.y + r.r20 * velocity.z
-	local vy = r.r01 * velocity.x + r.r11 * velocity.y + r.r21 * velocity.z
-	local vz = r.r02 * velocity.x + r.r12 * velocity.y + r.r22 * velocity.z
+	local vx = r.r00 * wx + r.r10 * wy + r.r20 * wz
+	local vy = r.r01 * wx + r.r11 * wy + r.r21 * wz
+	local vz = r.r02 * wx + r.r12 * wy + r.r22 * wz
 	local flat = x * x + z * z
 	local rho = math.sqrt(flat)
 	local length = math.sqrt(flat + y * y)
@@ -110,6 +124,20 @@ function PathRate.instantRates(fixture: Fixture, point: Vec3, velocity: Vec3): (
 	end
 	local rhoRate = (x * vx + z * vz) / rho
 	return math.abs(x * vz - z * vx) / flat, math.abs(rho * vy - y * rhoRate) / (flat + y * y), rho / length
+end
+
+function PathRate.worldRates(fixture: Fixture, point: Vec3, velocity: Vec3): (number?, number?, number)
+	return ratesAt(fixture, point.x, point.y, point.z, velocity.x, velocity.y, velocity.z)
+end
+
+function PathRate.instantRates(fixture: Fixture, point: Vec3, velocity: Vec3): (number?, number?, number)
+	local footprint = fixture.footprint
+	if footprint == nil then
+		return ratesAt(fixture, point.x, point.y, point.z, velocity.x, velocity.y, velocity.z)
+	end
+	local x, z = Aim.footprintXZ(footprint, point.x, point.z)
+	local scale = footprint.scale
+	return ratesAt(fixture, x, point.y, z, velocity.x * scale, velocity.y, velocity.z * scale)
 end
 
 function PathRate.ratio(limits: Limits, panRate: number, tiltRate: number): number

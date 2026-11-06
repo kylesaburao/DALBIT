@@ -185,6 +185,24 @@ test("references and values fail when they don't hold", function()
 	fails(units, ShowNames.Reason.InvalidInput, "venue-test", "zero unit")
 end)
 
+test("a footprint passes when finite and fails when not", function()
+	local at = { x = 1, y = 0, z = 2 }
+	local good = rig()
+	good.fixtures[2].footprint = { pivot = at, centre = at, scale = 1 / 2 }
+	eq(Manifest.check(good), nil, "a valid footprint")
+	local nan = rig()
+	nan.fixtures[2].footprint = { pivot = at, centre = { x = 0 / 0, y = 0, z = 0 }, scale = 1 / 2 }
+	fails(nan, ShowNames.Reason.InvalidInput, "head-02", "NaN centre")
+	local far = rig()
+	far.fixtures[2].footprint = { pivot = { x = math.huge, y = 0, z = 0 }, centre = at, scale = 1 / 2 }
+	fails(far, ShowNames.Reason.InvalidInput, "head-02", "infinite pivot")
+	for _, bad in { 0, -1, 0 / 0, math.huge } do
+		local m = rig()
+		m.fixtures[2].footprint = { pivot = at, centre = at, scale = bad }
+		fails(m, ShowNames.Reason.InvalidInput, "head-02", "scale " .. tostring(bad))
+	end
+end)
+
 test("the module is frozen", function()
 	eq(table.isfrozen(Manifest), true, "Manifest frozen")
 end)
