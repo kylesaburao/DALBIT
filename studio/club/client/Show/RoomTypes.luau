@@ -57,9 +57,10 @@ export type LaserFrame = { projectorId: string, rays: { LaserRay }, width: numbe
 --   fadeBeats: a cue fades in over its first fadeBeats and out over its last (looks change in the dark), > 0;
 --   floor, peak: a pulse's resting and top intensity (0 <= floor <= peak <= 1); a steady look holds peak;
 --   spreadShare: a fan's half-width in x; curtainSpread: a curtain's or a bundle's half-width in x;
---   scanAmplitude: the sweep of the pendulum, counter-sweep and scissors in x; driftAmplitude: the slow common
+--   scanAmplitude: the sweep of the pendulum, counter-sweep, scissors and roof sweep in x; driftAmplitude: the slow common
 --     translation of the calm looks in x;
---   baseTilt: the lowest y a look rests at; tiltAmplitude: how far above baseTilt a look rises;
+--   baseTilt: the lowest y a look rests at; tiltAmplitude: how far above baseTilt a look rises (a roof sweep: how far
+--     below y 1 it falls);
 --   fanClosing: the share of its spread a fan closes by between its stabs, in [0, 1];
 --   latticeCrossing: the tilt difference across the fan between a lattice's two planes;
 --   tunnelRadius, tunnelCenterY: the tunnel's ring radius and centre height in the (x, y) plane (centre x 0);
