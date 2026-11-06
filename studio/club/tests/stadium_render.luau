@@ -11,6 +11,7 @@
 --   heads: the first frame at rest leaves every part where it was built; a frame aiming tilt 0 points every lens's beam
 --     (its light's face, +X) along its mount's forward (-Z), a positive pan turns it toward the mount's +X, tilt back
 --     to the rest points it straight down, and the slew moves at most the manifest's velocity a frame; lights and
+<<<<<<< HEAD
 --     beams on and off with the intent's intensity, at Kit.Light.ClubHead's Brightness times the level, in the venue's
 --     colour or the intent's, the SpotLight's angle from beamWidth (its built one without), every part moved in one
 --     BulkMoveTo a frame;
@@ -19,20 +20,36 @@
 --     hit shortens a beam to the hit; another pylon's compound and speaker stop a beam, its own don't; a ring laser has
 --     no own; a still beam doesn't recast before the refresh, a moved one does, a dark one doesn't and a relit one
 --     does; a beam's end never lies under the lower of its origin and its built end at any x; an accent ray warns once;
+=======
+--     beams on and off with the intent's intensity, at Kit.Light.ClubHead's Brightness times the level, in
+--     VenueColours' colour for it (a coloured intent the wash, a white one or the bus's white white), the SpotLight's
+--     angle from beamWidth (its built one without), every part moved in one BulkMoveTo a frame;
+--   lasers: each beam on or off with its ray, its transparency, brightness and widths from the ray and the frame, its
+--     end at its built place for the ray's own fan position and, with every ray at x 0, every end at the fan's centre
+--     yaw at its built reach and height (never lower than built); an accent ray takes the accent where the level's lasers
+--     take it, white otherwise, warning nothing, each colour's ColorSequence made once and rest clearing the colour memo;
+>>>>>>> b2-46
 --   streaming: a head that leaves the rig is dropped and one that comes back is bound again;
 --   rest: every part back where built, every light and beam off, every laser end at its built place;
 --   VenueRigSession over a fake show handle: the frame's input from the stadium's placed music player (track,
 --     TimePosition, TimeLength, a seek as a jump at the venue's Rave.NominalBeat), the comfort record from the player's
 --     reduce motion and the venue's Show.Flash.MaxRate, the heads lit; the heads' BASELINE levels on the venue's bus
 --     (VenueHeadLevels: every head at the cones' Glow under reduce motion); the VenueShows entry set and cleared; no
---     music rests the rig dark and clears the bus's heads, with one warning; stop disconnects everything, rests the rig
---     and clears the bus's heads; no show handle is idle, warned;
+--     music rests the rig dark and clears the bus's heads and wash, with one warning; stop disconnects everything, rests
+--     the rig and clears the bus's heads and wash; no show handle is idle, warned;
+--   the session's colours, Kit's by RoomSettings.Accents: heads, cones and patches follow frame.accent, a white intent
+--     stays white, an accent ray takes the accent and a base ray white, and an ambient wash sample gives Kit's blue (off
+--     under reduce motion);
 --   the drawn cones (brief 44, StadiumCones over the session with hanmadang's Beams, every cone value set): every bound
 --     head has its carrier with N ribbons (the Beams' ConeBeams) and 2N attachments in the client cones folder outside
---     the rig, the built core and glow beams off while lit, the SpotLight's Angle the Beams' HeadAngle; the raycast
---     excludes the rig and that folder; over a stubbed floor a head at rest gets a cone whose far end reaches the hit
---     (within ConeStep) and a patch at the hit, lifted and sized from the cone; at full tilt with no hit the cone is
---     ConeReach long and the patch hidden; a leaning head's patch follows it as it pans, on its axis's hit; a dark frame
+--     the rig, the built core and glow beams off while lit, the SpotLight's Angle the Beams' HeadAngle and its Range held
+--     to the lens's height over the plan's floor; the raycast excludes the rig and that folder; over a stubbed floor at
+--     the plan's a head at rest gets a cone whose far end reaches the hit (within ConeStep) and a patch at the hit, lifted
+--     and sized from the cone; at full tilt, aimed above level with no hit, the cone is ConeReach long and the patch
+--     hidden; aimed down with no hit it stops at the plan's floor, patch hidden; at rest, 45 degrees and full down every
+--     far corner of every ribbon is on or above the surface, the floor's or a raised hit's, with a leaning head's high
+--     ribbons past its axis's hit and its low ones short of it; a leaning head's patch follows it as it pans, on its
+--     axis's hit; with no Plan a venue warns once and draws no cones; a dark frame
 --     turns the ribbons off and hides the patches; the lasers draw at the Beams' LaserWidth times today's width, the
 --     Beams' LaserBrightness and LaserEmission; stop destroys every cone, the folder, and moves none of them;
 --   the bowl's haze (brief 44, StadiumHaze over the session with hanmadang's Haze and its Plan module found in the shared
@@ -70,6 +87,9 @@ local ClubRave = require("../client/ClubRave")
 local ClubWarn = require("../client/ClubWarn")
 local RaveBuses = require("../client/RaveBuses")
 local RaveShow = require("../client/RaveShow")
+local RoomSettings = require("../client/RoomSettings")
+local RoomWash = require("../client/RoomWash")
+local VenueColours = require("../client/VenueColours")
 local VenueHeadLevels = require("../client/VenueHeadLevels")
 local VenueBeams = require("../client/VenueBeams")
 local RoomNames = require("../client/Show/RoomNames")
@@ -211,6 +231,7 @@ local modules = {
 	VenueShow = VenueShow,
 	VenueShows = VenueShows,
 	VenueStep = VenueStep,
+	VenueColours = VenueColours,
 	["Show/ShowTypes"] = ShowTypes,
 	["Show/RoomNames"] = RoomNames,
 	["Show/RoomTypes"] = RoomTypes,
@@ -239,18 +260,17 @@ local headValues = {
 	brightness = Kit.Light.ClubHead.Brightness,
 	coreT = Kit.Detail.BEAM_T,
 	glowT = Kit.Detail.BEAM_GLOW_T,
-	venue = { x = 1, y = 1, z = 1 },
 	steps = STEPS,
 }
 local laserValues = {
 	laserT = Kit.ClubLife.Show.RoomClub.LaserT,
 	brightness = Kit.ClubLife.Show.RoomClub.LaserBrightness,
 	width = Kit.ClubLife.Show.RoomClub.LaserWidth,
-	colour = Kit.LightColorLed,
 	steps = STEPS,
 	refresh = 0.25,
 	step = 0.1,
 }
+<<<<<<< HEAD
 local sectionAdded, sectionRemoved = signal(), signal()
 section.ChildAdded, section.ChildRemoved = sectionAdded, sectionRemoved
 -- the lasers' casts: laserHit answers each (nil: no hit), and every cast is counted
@@ -269,6 +289,38 @@ local rig = StadiumRig.new(rigModel, {
 	dryZone = DryZone,
 	warn = record,
 })
+=======
+-- the rig's colours, Kit's, by RoomSettings.Accents' pairing as the session's; the bus's head whites by manifest index
+local function vecOf(c: any): ShowTypes.Vec3
+	return { x = c.R, y = c.G, z = c.B }
+end
+local ACCENT_A: RoomTypes.RoomAccent = RoomNames.Accent.AccentA :: RoomTypes.RoomAccent
+local ACCENT_B: RoomTypes.RoomAccent = RoomNames.Accent.AccentB :: RoomTypes.RoomAccent
+local WHITE, BLUE = vecOf(Kit.LightColorLed), vecOf(Kit.LightColorBlue)
+local VIOLET, RED = vecOf(Kit.LightColorUv), vecOf(Kit.ClubLife.Rave.RedLight)
+check(RoomSettings.Accents[ClubRave.VIOLET] == ACCENT_A, "RoomSettings.Accents pairs violet with accent A")
+check(RoomSettings.Accents[ClubRave.RED] == ACCENT_B, "RoomSettings.Accents pairs red with accent B")
+local colours = VenueColours.new({
+	white = WHITE,
+	blue = BLUE,
+	accents = { [ACCENT_A] = VIOLET, [ACCENT_B] = RED },
+}, RaveBuses.new().ROLE, record)
+local whites: { [number]: boolean } = {}
+-- whether a Color3 shows the colour, in the level's steps per channel as a head's light writes it
+local function shows(c: any, v: ShowTypes.Vec3): boolean
+	return math.abs(c.R - FixturePose.level(v.x, STEPS)) < EPS
+		and math.abs(c.G - FixturePose.level(v.y, STEPS)) < EPS
+		and math.abs(c.B - FixturePose.level(v.z, STEPS)) < EPS
+end
+-- a coloured intent, any but white: the head takes the wash
+local COLOURED: ShowTypes.Vec3 = { x = 0, y = 0, z = 1 }
+local INTENT_WHITE: ShowTypes.Vec3 = { x = 1, y = 1, z = 1 }
+Mock.clearWarnings()
+local rig = StadiumRig.new(
+	rigModel,
+	{ manifest = manifest, heads = headValues, lasers = laserValues, headWhite = whites, warn = record }
+)
+>>>>>>> b2-46
 local scope = Scope.new()
 StadiumRig.watch(rig, scope)
 check(live(added) == 1 and live(removing) == 1, "watch connects the rig's DescendantAdded and DescendantRemoving")
@@ -326,7 +378,7 @@ local function headsFrame(fn: (ShowTypes.Fixture) -> ShowTypes.FixtureIntent): V
 	for i, f in manifest.fixtures do
 		intents[i] = fn(f)
 	end
-	return { heads = intents, headCount = #intents, room = nil, row = nil } :: any
+	return { heads = intents, headCount = #intents, room = nil, row = nil, accent = ACCENT_A } :: any
 end
 local function aimAll(pan: number?, tilt: number?, intensity: number, extra: { [string]: any }?): VenueShow.Frame
 	return headsFrame(function(f: ShowTypes.Fixture): ShowTypes.FixtureIntent
@@ -369,7 +421,7 @@ local REST = manifest.fixtures[1].rest :: ShowTypes.RestPose
 -- plan's three decimals, while the build is exactly straight down, so a pose measured from the rest is off by under
 -- that rounding
 local REST_ROUNDING = 1e-3
-StadiumRig.render(rig, aimAll(REST.pan, REST.tilt, 0), 1 / 60)
+StadiumRig.render(rig, aimAll(REST.pan, REST.tilt, 0), colours, 1 / 60)
 local headCount, laserCount = StadiumRig.counts(rig)
 check(headCount == #manifest.fixtures and headCount > 0, `every manifest head is bound ({headCount})`)
 check(laserCount == #laserKeys and laserCount > 0, `every laser is bound ({laserCount})`)
@@ -388,7 +440,7 @@ local builtAngle = spotOf(lens1).Angle
 check(spotOf(lens1).Enabled == false and beamsOf(lens1)[1].Enabled == false, "intensity 0 leaves the head dark")
 
 local movesBefore = moves
-StadiumRig.render(rig, aimAll(0, 0, 1), 1)
+StadiumRig.render(rig, aimAll(0, 0, 1), colours, 1)
 check(moves == movesBefore + 1, "one BulkMoveTo a frame")
 local forward, lit, bright = true, true, true
 for _, f in manifest.fixtures do
@@ -405,7 +457,7 @@ check(bright, "the SpotLight's Brightness is Kit.Light.ClubHead's at full")
 local seq = beamsOf(lens1)[1].Transparency.Keypoints
 check(type(seq) == "number" and math.abs(seq - Kit.Detail.BEAM_T) < EPS, "a full beam's transparency is its built one")
 
-StadiumRig.render(rig, aimAll(0.5, 0, 1), 1)
+StadiumRig.render(rig, aimAll(0.5, 0, 1), colours, 1)
 local toward = true
 for _, f in manifest.fixtures do
 	local _, pan, _, lens = headParts(f.bindingKey)
@@ -424,10 +476,15 @@ local function panAngle(): number
 end
 local before = panAngle()
 local lim = manifest.fixtures[1].limits :: ShowTypes.Limits
-StadiumRig.render(rig, aimAll(3, 0, 1), 1 / 60)
+StadiumRig.render(rig, aimAll(3, 0, 1), colours, 1 / 60)
 check(math.abs(panAngle() - before) <= lim.panVelocity / 60 + 1e-6, "the slew moves at most the manifest's velocity")
 
-StadiumRig.render(rig, aimAll(nil, REST.tilt, 0.5, { color = { x = 0, y = 0, z = 1 }, beamWidth = math.rad(30) }), 1)
+StadiumRig.render(
+	rig,
+	aimAll(nil, REST.tilt, 0.5, { color = { x = 0, y = 0, z = 1 }, beamWidth = math.rad(30) }),
+	colours,
+	1
+)
 local down = true
 for _, f in manifest.fixtures do
 	local _, _, _, lens = headParts(f.bindingKey)
@@ -437,12 +494,11 @@ end
 local spot1 = spotOf(lens1)
 check(down, "tilt back to the rest points every beam straight down")
 check(math.abs(spot1.Brightness - Kit.Light.ClubHead.Brightness * 0.5) < EPS, "the Brightness follows the level")
-check(spot1.Color.B == 1 and spot1.Color.R == 0, "the intent's colour lights the head")
 check(math.abs(spot1.Angle - 30) < EPS, "the SpotLight's angle comes from beamWidth")
-StadiumRig.render(rig, aimAll(nil, REST.tilt, 0.5), 1 / 60)
+StadiumRig.render(rig, aimAll(nil, REST.tilt, 0.5), colours, 1 / 60)
 check(builtAngle ~= nil and spot1.Angle == builtAngle, "an intent with no beamWidth gives the built angle back")
 
-StadiumRig.render(rig, { heads = {}, headCount = 0 } :: any, 1 / 60)
+StadiumRig.render(rig, { heads = {}, headCount = 0 } :: any, colours, 1 / 60)
 check(
 	spotOf(lens1).Enabled == false and beamsOf(lens1)[2].Enabled == false,
 	"a frame with no intents darkens the heads"
@@ -458,7 +514,13 @@ local function laserFrame(fn: (k: number) -> RoomTypes.LaserRay, width: number, 
 		end
 		table.insert(frames, { projectorId = key, rays = rays, width = width, brightness = brightness })
 	end
-	return { heads = {}, headCount = 0, room = { lasers = frames, hasLasers = true }, row = {} } :: any
+	return {
+		heads = {},
+		headCount = 0,
+		room = { lasers = frames, hasLasers = true },
+		row = {},
+		accent = ACCENT_A,
+	} :: any
 end
 local BEAMS = SeoulShowPlan.Production.LaserBeams
 local function restX(k: number): number
@@ -481,6 +543,7 @@ StadiumRig.render(
 	laserFrame(function(k: number): RoomTypes.LaserRay
 		return { x = restX(k), y = 0.5, intensity = if k % 2 == 1 then 1 else 0, role = BASE, valid = true }
 	end, 2, 0.5),
+	colours,
 	1 / 60
 )
 local pattern, atBuilt, scaled = true, true, true
@@ -720,6 +783,7 @@ StadiumRig.render(
 	laserFrame(function(): RoomTypes.LaserRay
 		return { x = 0, y = 0.5, intensity = 1, role = ACCENT, valid = true }
 	end, 1, 1),
+	colours,
 	1 / 60
 )
 local centred = true
@@ -736,14 +800,85 @@ for _, key in laserKeys do
 	end
 end
 check(centred, "with every ray at x 0 every beam ends at the fan's centre yaw")
+<<<<<<< HEAD
 check(#Mock.warnings == 1, `an accent ray warns once ({#Mock.warnings})`)
+=======
+check(kept, "a moved end keeps its built reach and height")
+check(#Mock.warnings == 0, `an accent ray warns nothing ({#Mock.warnings})`)
+
+-- ---------------------------------------------------------------- colours
+local core1 = beamsOf(lens1)[1]
+local fix2 = manifest.fixtures[2]
+local _, _, _, lens2 = headParts(fix2.bindingKey)
+VenueColours.frame(colours, ACCENT_A, nil, true)
+StadiumRig.render(rig, aimAll(nil, REST.tilt, 1), colours, 1 / 60)
+check(shows(spotOf(lens1).Color, VIOLET), "a head with no white takes the frame's accent on its SpotLight")
+check(shows(core1.Color.Color, VIOLET), "and on its beams")
+VenueColours.frame(colours, ACCENT_B, nil, true)
+StadiumRig.render(rig, aimAll(nil, REST.tilt, 1, { color = COLOURED }), colours, 1 / 60)
+check(shows(spotOf(lens1).Color, RED), "a coloured intent takes the wash: the accent one at a time")
+StadiumRig.render(rig, aimAll(nil, REST.tilt, 1, { color = INTENT_WHITE }), colours, 1 / 60)
+check(shows(spotOf(lens1).Color, WHITE), "a white intent's flash stays white")
+whites[1] = true
+StadiumRig.render(rig, aimAll(nil, REST.tilt, 1), colours, 1 / 60)
+check(shows(spotOf(lens1).Color, WHITE), "no intent colour and the bus's white: white, by manifest index")
+check(shows(spotOf(lens2).Color, RED), "the head beside it keeps the wash")
+StadiumRig.render(rig, aimAll(nil, REST.tilt, 1, { color = COLOURED }), colours, 1 / 60)
+check(shows(spotOf(lens1).Color, RED), "a coloured intent takes the wash over the bus's white")
+table.clear(whites)
+
+local function raysFrame(role: RoomTypes.ColourRole): VenueShow.Frame
+	return laserFrame(function(): RoomTypes.LaserRay
+		return { x = 0, y = 0.5, intensity = 1, role = role, valid = true }
+	end, 1, 1)
+end
+-- whether every beam of every laser shows the colour, exactly: a ray's colour is the palette's own, in no steps
+local function raysShow(v: ShowTypes.Vec3): boolean
+	for _, key in laserKeys do
+		for _, b in laserBeams(key) do
+			local c = b.Color.Color
+			if math.abs(c.R - v.x) > EPS or math.abs(c.G - v.y) > EPS or math.abs(c.B - v.z) > EPS then
+				return false
+			end
+		end
+	end
+	return true
+end
+local firstBeam = laserBeams(laserKeys[1])[1]
+local otherBeam = laserBeams(laserKeys[2])[1]
+VenueColours.frame(colours, ACCENT_A, nil, true)
+StadiumRig.render(rig, raysFrame(ACCENT), colours, 1 / 60)
+check(raysShow(VIOLET), "an accent ray takes the accent")
+local violetSeq = firstBeam.Color
+check(otherBeam.Color == violetSeq, "a colour's ColorSequence is made once")
+VenueColours.frame(colours, ACCENT_B, nil, true)
+StadiumRig.render(rig, raysFrame(ACCENT), colours, 1 / 60)
+check(raysShow(RED), "an accent ray follows the frame's accent")
+StadiumRig.render(rig, raysFrame(BASE), colours, 1 / 60)
+check(raysShow(WHITE), "a base ray is white")
+VenueColours.frame(colours, ACCENT_A, nil, false)
+StadiumRig.render(rig, raysFrame(ACCENT), colours, 1 / 60)
+check(raysShow(WHITE), "an accent ray is white where the level's lasers don't take the accent")
+VenueColours.frame(colours, ACCENT_A, nil, true)
+StadiumRig.render(rig, raysFrame(ACCENT), colours, 1 / 60)
+check(firstBeam.Color == violetSeq, "back on a colour reuses its ColorSequence")
+local written = firstBeam.Color
+firstBeam.Color = nil
+StadiumRig.render(rig, raysFrame(ACCENT), colours, 1 / 60)
+check(firstBeam.Color == nil, "a colour that hasn't changed isn't written")
+firstBeam.Color = written
+StadiumRig.rest(rig)
+firstBeam.Color = nil
+StadiumRig.render(rig, raysFrame(ACCENT), colours, 1 / 60)
+check(firstBeam.Color == violetSeq, "rest clears the colour memo, so the next lit write lands")
+>>>>>>> b2-46
 
 -- ---------------------------------------------------------------- streaming
 local leaving = models[key1]
 local group = leaving.Parent
 removing:Fire(leaving)
 leaving.Parent = nil
-StadiumRig.render(rig, { heads = {}, headCount = 0 } :: any, 1 / 60)
+StadiumRig.render(rig, { heads = {}, headCount = 0 } :: any, colours, 1 / 60)
 check(select(1, StadiumRig.counts(rig)) == #manifest.fixtures - 1, "a head that leaves the rig is dropped")
 -- a head streams back in as the server built it: its parts at their built frames
 for _, d in leaving:GetDescendants() do
@@ -753,11 +888,11 @@ for _, d in leaving:GetDescendants() do
 end
 leaving.Parent = group
 added:Fire(leaving)
-StadiumRig.render(rig, { heads = {}, headCount = 0 } :: any, 1 / 60)
+StadiumRig.render(rig, { heads = {}, headCount = 0 } :: any, colours, 1 / 60)
 check(select(1, StadiumRig.counts(rig)) == #manifest.fixtures, "a head that comes back is bound again")
 
 -- ---------------------------------------------------------------- rest
-StadiumRig.render(rig, aimAll(1, 0, 1), 1)
+StadiumRig.render(rig, aimAll(1, 0, 1), colours, 1)
 StadiumRig.rest(rig)
 local dark = true
 for _, f in manifest.fixtures do
@@ -873,28 +1008,28 @@ local function busAt(level: number?): boolean
 	end
 	return true
 end
+modules.RoomSettings = RoomSettings
+modules.RoomWash = RoomWash
 local VenueRigSession = Mock.load(sessionSrc, "VenueRigSession", modules)
 local venue: any = table.clone(Kit.ShowVenues.hanmadang)
 venue.Show, venue.Rave = Kit.ClubLife.Show, Kit.ClubLife.Rave
 local B = venue.Beams
 check(VenueBeams.hasCones(VenueBeams.of(venue, ClubWarn.new("stadium_render", record))), "hanmadang's Beams draw cones")
 
--- the floor the stubbed raycast hits: level, some way under the lowest lens; the casts' params recorded
+-- the surface the stubbed raycast hits: level, at the plan's floor (the cones stop there whatever the cast finds), or
+-- none when floorStub is nil (the floor not streamed in); the casts' params recorded
 local Vector3Mock = Mock.load("return Vector3", "Vector3", {})
 local UP = Vector3Mock.new(0, 1, 0)
-local lowest = math.huge
-for _, f in manifest.fixtures do
-	local _, _, _, lens = headParts(f.bindingKey)
-	lowest = math.min(lowest, lens.CFrame.Position.Y)
-end
-local FLOOR_Y = lowest - 40
+local FLOOR_Y = SeoulShowPlan.Root.z + SeoulShowPlan.Production.Spots.Floor.Z
+local floorStub: number? = FLOOR_Y
 local casts: { any } = {}
 rawset(Mock.workspace, "Raycast", function(_, origin: any, dir: any, params: any): any
 	table.insert(casts, params)
-	if dir.Y >= 0 then
+	local surface = floorStub
+	if dir.Y >= 0 or surface == nil then
 		return nil
 	end
-	local t = (FLOOR_Y - origin.Y) / dir.Y
+	local t = (surface - origin.Y) / dir.Y
 	if t < 0 or t > 1 then
 		return nil
 	end
@@ -1087,13 +1222,27 @@ end
 check(litCones, "every ribbon is lit at the Beams' ConeT, FaceCamera off")
 check(builtOff, "the built core and glow beams stay off while the head is lit")
 check(angled, "every SpotLight's Angle is the Beams' HeadAngle")
+local rangeOk, heldRanges, keptRanges = true, 0, 0
+local builtRange = Kit.Light.ClubHead.Range
+for _, f in manifest.fixtures do
+	local _, _, _, lens = headParts(f.bindingKey)
+	local height = builtCF[lens].Position.Y - FLOOR_Y
+	rangeOk = rangeOk and math.abs(spotOf(lens).Range - math.min(builtRange, height)) < EPS
+	heldRanges += if height < builtRange then 1 else 0
+	keptRanges += if height >= builtRange then 1 else 0
+end
+check(rangeOk, "every SpotLight's Range is its built one, held to its lens's height over the plan's floor")
+check(
+	heldRanges > 0 and keptRanges > 0,
+	`low pylon heads are held and high heads keep theirs ({heldRanges}, {keptRanges})`
+)
 local excludes = casts[1] ~= nil and casts[1].FilterDescendantsInstances or {}
 check(
 	#casts > 0 and table.find(excludes, rigModel) ~= nil and table.find(excludes, conesFolder) ~= nil,
 	"the cones' raycast excludes the rig and the cones' folder"
 )
 
--- full tilt: the axis above level hits nothing
+-- full tilt: the axis above level hits nothing, and the cone's lowest edge is still above level, so no plane stops it
 local tiltMax = (manifest.fixtures[1].limits :: ShowTypes.Limits).tiltMax
 frame = aimAll(nil, tiltMax, 1)
 render:Fire(1)
@@ -1162,8 +1311,89 @@ end
 check(leanOk and panOk, "a leaning head's patch lies on its axis's hit, stretched along its lean")
 check(followed, "the patch follows the head as it pans")
 
+-- every ribbon's far corners, from the positions alone (the mock's attachments keep no axes): its far attachment half
+-- its far width either way across the axis; each with the ribbon's length along the axis
+local function vdot(a: any, b: any): number
+	return a.X * b.X + a.Y * b.Y + a.Z * b.Z
+end
+local function vcross(a: any, b: any): any
+	return Vector3Mock.new(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X)
+end
+local function eachRibbon(f: ShowTypes.Fixture, carrier: any, fn: (c0: any, c1: any, length: number) -> ())
+	local from, dir = axisOf(f.bindingKey)
+	for _, c in carrier:GetChildren() do
+		if c.ClassName == "Beam" then
+			local far = carrier.CFrame * c.Attachment1.Position
+			local run = far - from
+			local length = vdot(run, dir)
+			local across = vcross(dir, (run - dir * length).Unit) * (c.Width1 / 2)
+			fn(far + across, far - across, length)
+		end
+	end
+end
+-- the lowest far corner of any ribbon of any head at this frame's pose
+local function lowestCorner(pose: VenueShow.Frame): number
+	frame = pose
+	render:Fire(1)
+	render:Fire(1)
+	local lowest = math.huge
+	allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
+		eachRibbon(f, carrier, function(c0: any, c1: any)
+			lowest = math.min(lowest, c0.Y, c1.Y)
+		end)
+		return true
+	end)
+	return lowest
+end
+-- how far a corner may sit under its surface: a ribbon's length is rewritten only when it moves ConeStep, and a corner
+-- falls at most (1 + the cone's opening per stud) per stud of its length
+local FLOOR_SLACK = B.ConeStep * (1 + ConeShape.tanHalf(B.HeadAngle))
+local TILT_45 = REST.tilt + math.pi / 4
+local tiltMin = (manifest.fixtures[1].limits :: ShowTypes.Limits).tiltMin
+local POSES: { [string]: number } = { rest = REST.tilt, ["45 degrees"] = TILT_45, ["full down"] = tiltMin }
+-- studs a surface sits over the plan's floor when the cast finds one higher up, under the lowest pylon head
+local RAISED = 10
+for label, poseTilt in POSES do
+	floorStub = FLOOR_Y
+	local onFloor = lowestCorner(aimAll(0, poseTilt, 1))
+	check(
+		onFloor >= FLOOR_Y - FLOOR_SLACK and onFloor <= FLOOR_Y + FLOOR_SLACK,
+		`{label} over the floor: the lowest far corner is on the floor ({onFloor - FLOOR_Y})`
+	)
+	floorStub = FLOOR_Y + RAISED
+	local onRaised = lowestCorner(aimAll(0, poseTilt, 1))
+	check(
+		onRaised >= FLOOR_Y + RAISED - FLOOR_SLACK,
+		`{label} over a raised surface: no far corner is under the axis's hit plane ({onRaised - FLOOR_Y - RAISED})`
+	)
+	floorStub = nil
+	local noHit = lowestCorner(aimAll(0, poseTilt, 1))
+	check(
+		noHit >= FLOOR_Y - FLOOR_SLACK and noHit <= FLOOR_Y + FLOOR_SLACK,
+		`{label} with no hit: the cone stops at the plan's floor, not ConeReach ({noHit - FLOOR_Y})`
+	)
+	check(
+		allHeads(function(_, carrier: any): boolean
+			return carrier:FindFirstChild(P.Core).Transparency == 1
+		end),
+		`{label} with no hit: the patch is hidden`
+	)
+end
+floorStub = FLOOR_Y
+lowestCorner(aimAll(0, TILT_45, 1))
+local spreadOk = allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
+	local from, dir = axisOf(f.bindingKey)
+	local axisLength = (FLOOR_Y - from.Y) / dir.Y
+	local shortest, longest = math.huge, 0
+	eachRibbon(f, carrier, function(_, _, length: number)
+		shortest, longest = math.min(shortest, length), math.max(longest, length)
+	end)
+	return shortest < axisLength and longest > axisLength
+end)
+check(spreadOk, "at 45 degrees each head's high ribbons run past its axis's hit and its low ones stop short of it")
+
 -- a dark frame
-frame = { heads = {}, headCount = 0, room = nil, row = nil } :: any
+frame = { heads = {}, headCount = 0, room = nil, row = nil, accent = ACCENT_A } :: any
 render:Fire(1)
 local darkOk = allHeads(function(_, carrier: any): boolean
 	for _, c in carrier:GetChildren() do
@@ -1191,6 +1421,68 @@ end
 check(wide, `the lasers draw at {B.LaserWidth} times today's width`)
 check(brightest, `the lasers' Brightness is {B.LaserBrightness} and LightEmission {B.LaserEmission}`)
 
+-- ---------------------------------------------------------------- the session's colours
+localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
+-- whether head 1 shows the colour on its SpotLight, its cone's ribbons and its floor patch
+local function headShows(v: ShowTypes.Vec3): boolean
+	local carrier = carrierOf(key1)
+	local ribbonsOk = true
+	for _, c in carrier:GetChildren() do
+		if c.ClassName == "Beam" then
+			ribbonsOk = ribbonsOk and shows(c.Color.Color, v)
+		end
+	end
+	return ribbonsOk
+		and shows(spotOf(lens1).Color, v)
+		and shows(carrier:FindFirstChild(P.Core).Color, v)
+		and shows(carrier:FindFirstChild(P.Halo).Color, v)
+end
+frame = aimAll(REST.pan, REST.tilt, 1, { color = COLOURED })
+render:Fire(1)
+check(headShows(VIOLET), "accent A: Kit's violet on the heads, cones and patches")
+frame = aimAll(REST.pan, REST.tilt, 1, { color = COLOURED })
+frame.accent = ACCENT_B
+render:Fire(1)
+check(headShows(RED), "accent B: Kit's red on the heads, cones and patches")
+frame = aimAll(REST.pan, REST.tilt, 1, { color = INTENT_WHITE })
+frame.accent = ACCENT_B
+render:Fire(1)
+check(headShows(WHITE), "a white flash stays Kit's white on the heads, cones and patches")
+frame = laserFrame(function(): RoomTypes.LaserRay
+	return { x = 0, y = 0.5, intensity = 1, role = ACCENT, valid = true }
+end, 1, 1)
+frame.accent = ACCENT_B
+render:Fire(1)
+check(raysShow(RED), "an accent ray takes the session's accent")
+frame = laserFrame(function(): RoomTypes.LaserRay
+	return { x = 0, y = 0.5, intensity = 1, role = BASE, valid = true }
+end, 1, 1)
+render:Fire(1)
+check(raysShow(WHITE), "a base ray is Kit's white")
+-- an ambient wash sample at full mix: the wash reaches the bus and the heads show its blue
+local function ambientFrame(): VenueShow.Frame
+	local f: any = aimAll(REST.pan, REST.tilt, 1, { color = COLOURED })
+	f.accent = ACCENT_B
+	f.row = {}
+	f.room = { hasWash = true, wash = { role = RoomNames.ColourRole.Ambient, mix = 1 }, hasLasers = false }
+	return f
+end
+frame = ambientFrame()
+render:Fire(1)
+check(bus.wash ~= nil and headShows(BLUE), "an ambient wash gives Kit's blue on the heads, cones and patches")
+localPlayer:SetAttribute(Kit.House.ReduceMotion, true)
+render:Fire(1)
+check(bus.wash == nil and headShows(RED), "reduce motion turns the wash off: the accent again")
+localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
+render:Fire(1)
+check(bus.wash ~= nil, "the wash back with reduce motion off")
+tagRemoved:Fire(music)
+render:Fire(1 / 60)
+check(bus.wash == nil, "no music clears the bus's wash")
+tagAdded:Fire(music)
+render:Fire(1)
+check(bus.wash ~= nil and headShows(BLUE), "the music back, the wash again")
+
 local carriers = if conesFolder ~= nil then conesFolder:GetChildren() else {}
 local hazeBoxes = if hazeFolder ~= nil then hazeFolder:GetChildren() else {}
 s.scope:clean()
@@ -1212,6 +1504,30 @@ check(live(added) == 0 and live(removing) == 0, "stop disconnects the rig's sign
 check(VenueShows.of(venue.Id) == nil and stopped == 1, "stop clears the VenueShows entry and stops the warm-up")
 check(allAtBuilt() and spotOf(lens1).Enabled == false, "stop rests the rig as built")
 check(next(bus.heads) == nil and next(bus.headWhite) == nil, "stop clears the bus's heads")
+check(bus.wash == nil, "stop clears the bus's wash")
+
+-- a venue with no Plan: warned once, no cones (and no haze, its own warning)
+Mock.clearWarnings()
+local noPlan: any = table.clone(venue)
+noPlan.Plan = nil
+local bare = VenueRigSession.start({
+	rig = rigModel,
+	venueId = noPlan.Id,
+	venue = noPlan,
+	show = handle,
+	bus = bus,
+	track = SoundNames.Attr.Track,
+	warn = record,
+})
+render:Fire(1)
+local noCones = 0
+for _, message in Mock.warnings do
+	noCones += if string.find(message, "draws no cones", 1, true) ~= nil then 1 else 0
+end
+check(noCones == 1, `a venue with no Plan warns once that it draws no cones ({noCones})`)
+check(Mock.workspace:FindFirstChild(StadiumRigNames.ConesFolder) == nil, "a venue with no Plan makes no cones' folder")
+bare.scope:clean()
+bare.release()
 
 if failures > 0 then
 	error(`{failures} check(s) failed`)

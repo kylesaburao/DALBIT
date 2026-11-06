@@ -17,11 +17,12 @@
 --     a positive pan turns the beam toward +X) and the Tilt model about its Pivot's X (theta = tilt - rest.tilt). True
 --     for a head built at its rest with its Pivots in the mount frame, as the stadium's heads are (rest pan 0, straight
 --     down)
---   FixturePose.light(intent, venue, steps, out) -> Light
+--   FixturePose.light(intent, colour, steps, out) -> Light
 --     the head's light into out (no allocation), returned: level the intent's intensity held to 0..1 in 1 / steps
---     steps (0 for an intent that isn't valid), on while level > 0, the colour (r, g, b) the intent's (linear RGB, nil:
---     venue, the venue's own) in the same steps per channel, angle the SpotLight angle in degrees from the intent's
---     beamWidth (radians, its full cone, held to 0..180), nil when the intent gives none (the built angle stays)
+--     steps (0 for an intent that isn't valid), on while level > 0, the colour (r, g, b) the one given (linear RGB, the
+--     caller's resolved colour: VenueColours.head) in the same steps per channel, angle the SpotLight angle in degrees
+--     from the intent's beamWidth (radians, its full cone, held to 0..180), nil when the intent gives none (the built
+--     angle stays)
 --   FixturePose.level(intensity, steps) -> number
 --     an intensity held to 0..1, in 1 / steps steps
 --   FixturePose.rayLevel(ray, steps) -> number
@@ -93,11 +94,11 @@ function FixturePose.level(intensity: number, steps: number): number
 	return math.round(math.clamp(intensity, 0, 1) * steps) / steps
 end
 
-function FixturePose.light(intent: FixtureIntent, venue: Vec3, steps: number, out: Light): Light
+function FixturePose.light(intent: FixtureIntent, colour: Vec3, steps: number, out: Light): Light
 	local level = if intent.valid then FixturePose.level(intent.intensity, steps) else 0
-	local c = if intent.color ~= nil then intent.color else venue
 	out.on, out.level = level > 0, level
-	out.r, out.g, out.b = FixturePose.level(c.x, steps), FixturePose.level(c.y, steps), FixturePose.level(c.z, steps)
+	out.r, out.g, out.b =
+		FixturePose.level(colour.x, steps), FixturePose.level(colour.y, steps), FixturePose.level(colour.z, steps)
 	local width = intent.beamWidth
 	out.angle = if width ~= nil then math.clamp(math.deg(width), 0, ANGLE_MAX) else nil
 	return out
