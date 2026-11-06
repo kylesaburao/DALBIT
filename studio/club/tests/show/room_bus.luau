@@ -65,7 +65,7 @@ local function collect(into: { string }): (message: string) -> ()
 	end
 end
 
-local COMFORT: ShowTypes.ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = false }
+local COMFORT: ShowTypes.ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_CAP_RATE, reduceMotion = false }
 local CUE_KIT = Kit.ClubLife.Show.Cues
 local CUE_PARAMS: TrackCues.CueParams = {
 	peakMargin = CUE_KIT.PeakMargin,

@@ -103,7 +103,7 @@ local manifest = EclipseManifest.build(Plan, Kit)
 -- the stadium's heads over its real client data (its Kit.ShowVenues entry's Manifest and Plan)
 local STADIUM = SeoulManifest.build(SeoulShowPlan, Kit)
 local SHOW = Kit.ClubLife.Show
-local comfort: ShowTypes.ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = false }
+local comfort: ShowTypes.ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_CAP_RATE, reduceMotion = false }
 
 -- each fixture's head number, from its bindingKey
 local headOf: { number } = {}
@@ -360,7 +360,7 @@ test(
 )
 
 test("fill: under reduce motion no accel, and every speed at most CalmShare of the manifest's caps", function()
-	local calm: ShowTypes.ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = true }
+	local calm: ShowTypes.ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_CALM_RATE, reduceMotion = true }
 	for _, key in keys do
 		local bus = prefilled()
 		local show = showOf(bus)

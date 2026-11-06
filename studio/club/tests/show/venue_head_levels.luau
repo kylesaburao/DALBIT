@@ -113,6 +113,7 @@ local function rig(warnings: { string })
 		tempo = Kit.ClubLife.Tempo,
 		cues = RaveShow.trackCues(SHOW.Cues, ClubWarn.new("venue_head_levels", warn)),
 		flashMaxRate = SHOW.Flash.MaxRate,
+		calmRate = SHOW.Flash.CalmRate,
 		flashOn = Kit.Detail.FLASH_ON,
 		warn = warn,
 	})
@@ -120,7 +121,7 @@ local function rig(warnings: { string })
 end
 
 local NORMAL: ComfortPolicy = { flashMaxRate = SHOW.Flash.MaxRate, reduceMotion = false }
-local CALM: ComfortPolicy = { flashMaxRate = SHOW.Flash.MaxRate, reduceMotion = true }
+local CALM: ComfortPolicy = { flashMaxRate = SHOW.Flash.CalmRate, reduceMotion = true }
 
 -- one frame as VenueRigSession runs it: the levels on the bus, then the session's BASELINE step
 local function frame(
@@ -211,6 +212,7 @@ local function peakRate(
 		tempo = Kit.ClubLife.Tempo,
 		cues = RaveShow.trackCues(SHOW.Cues, ClubWarn.new("venue_head_levels", function() end)),
 		flashMaxRate = SHOW.Flash.MaxRate,
+		calmRate = SHOW.Flash.CalmRate,
 		flashOn = Kit.Detail.FLASH_ON,
 		warn = function() end,
 	})
@@ -326,6 +328,7 @@ test("lasersTakeAccent is the level's fixtures, true with no level", function()
 		tempo = Kit.ClubLife.Tempo,
 		cues = RaveShow.trackCues(SHOW.Cues, ClubWarn.new("venue_head_levels", function() end)),
 		flashMaxRate = SHOW.Flash.MaxRate,
+		calmRate = SHOW.Flash.CalmRate,
 		flashOn = Kit.Detail.FLASH_ON,
 		warn = function() end,
 	})

@@ -1,0 +1,351 @@
+--!strict
+-- Offline tests for the two flash rates (brief 46 item 61), read from Kit: on every track of both venues through
+-- VenueTrack.compile, normal policy's accepted flashes stay within Show.Flash.MaxRate over any Window; under reduce motion
+-- (Show.Flash.CalmRate) none are accepted and RoomShow's strobe is 0 at every sample. ClubRigLook gives no flash under
+-- reduce motion with the Strobe cue, and keeps the cap's gate without it, the rises staying on rampGap; STROBE BURST holds
+-- lit steady under reduce motion and the stadium's strobes stay off; VenueLevel.hit gives no strip hit; the comfort pair
+-- is recompiled on a live toggle; the fades' floors don't move with the cap. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/club/tests/show/flash_cap.luau kit studio/npc/tests/kit.luau studio/club/client/ClubRigLook.luau studio/club/client/ClubRigConfig.luau studio/club/client/StadiumStrobes.luau
+-- The runner passes Kit's source, studio/npc/tests/kit.luau (the Roblox stubs' host) and the three sources, loaded here
+-- behind their DalbitShared requires, in as `...`. It prints one line per test and ends with the totals; it exits with an
+-- error when a test fails.
+local kitSrc, stubsSrc, lookSrc, configSrc, strobesSrc = ...
+local Beat = require("../../client/Show/Beat")
+local BuildNames = require("../../../build/BuildNames")
+local ClubLightsConfig = require("../../client/ClubLightsConfig")
+local ClubLightsNames = require("../../client/ClubLightsNames")
+local ClubNames = require("../../client/ClubNames")
+local ClubRave = require("../../client/ClubRave")
+local ClubRigNames = require("../../client/ClubRigNames")
+local ClubWarn = require("../../client/ClubWarn")
+local Comfort = require("../../client/Show/Comfort")
+local EclipseManifest = require("../../client/EclipseManifest")
+local EclipseRoom = require("../../client/EclipseRoom")
+local FlashGuard = require("../../client/Show/FlashGuard")
+local RaveShow = require("../../client/RaveShow")
+local RigCache = require("../../client/RigCache")
+local RoomNames = require("../../client/Show/RoomNames")
+local RoomShow = require("../../client/Show/RoomShow")
+local Semantic = require("../../client/Show/Semantic")
+local SeoulManifest = require("../../client/SeoulManifest")
+local SeoulPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
+local SeoulRoom = require("../../client/SeoulRoom")
+local StadiumLightsRules = require("../../client/StadiumLightsRules")
+local TrackData = require("../../client/Show/TrackData")
+local VenueBeams = require("../../client/VenueBeams")
+local VenueLevel = require("../../client/VenueLevel")
+local VenueTrack = require("../../client/VenueTrack")
+local Kit, Plan = require("../KitShim")(kitSrc, stubsSrc)
+
+local D = Kit.Detail
+local SAMPLE_RATE = 4 -- samples a second of song time
+local FRAME = 1 / 60
+local SECONDS = 4 -- how long the look's gate runs
+local SLACK = 1e-9
+
+local passed, failed = 0, {}
+local function test(name: string, fn: () -> ())
+	local ok: boolean, err: unknown = pcall(fn)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+local function eq(a: any, b: any, what: string)
+	if a ~= b then
+		error(what .. ": " .. tostring(a) .. " ~= " .. tostring(b), 2)
+	end
+end
+
+local warnings: { string } = {}
+local function warnLine(m: string)
+	table.insert(warnings, m)
+end
+
+-- the Luau built-ins the three loaded sources read
+local GLOBALS = table.freeze({
+	assert = assert,
+	error = error,
+	math = math,
+	next = next,
+	string = string,
+	table = table,
+	tostring = tostring,
+	type = type,
+})
+
+-- the source behind the requires its map gives (a type-only require gets an empty table)
+local function loaded(src: string, name: string, modules: { [string]: any }): any
+	local env: any = setmetatable({
+		require = function(path: string): any
+			return assert(modules[path], name .. " requires " .. path)
+		end,
+	}, { __index = GLOBALS })
+	local chunk = assert(loadstring(src, name))
+	setfenv(chunk, env)
+	return chunk()
+end
+
+local ClubRigConfig = loaded(configSrc, "ClubRigConfig", {
+	["./ClubRigNames"] = ClubRigNames,
+	["../DalbitShared/Kit"] = Kit,
+})
+local ClubRigLook = loaded(lookSrc, "ClubRigLook", {
+	["./ClubNames"] = ClubNames,
+	["./ClubRigHook"] = {},
+	["./ClubRigState"] = {},
+	["../DalbitShared/BuildNames"] = BuildNames,
+})
+local StadiumStrobes = loaded(strobesSrc, "StadiumStrobes", {
+	["./ClubWarn"] = ClubWarn,
+	["./RigWatch"] = {},
+	["./RoomBus"] = {},
+	["../DalbitShared/BuildNames"] = BuildNames,
+})
+
+local function venueDeps(venue: any): any
+	local room, manifest, kit
+	if venue == Kit.ShowVenues.eclipse then
+		room, manifest = EclipseRoom.build(Plan, Kit, warnLine), EclipseManifest.build(Plan, Kit)
+		kit = { Detail = D, ClubLife = Kit.ClubLife, Sound = Kit.Sound }
+	else
+		local beams = VenueBeams.of(venue, ClubWarn.new("flash_cap", warnLine))
+		room = SeoulRoom.build(SeoulPlan, Kit, warnLine)
+		manifest = VenueBeams.manifest(SeoulManifest.build(SeoulPlan, Kit), beams, warnLine)
+		kit = VenueBeams.kit({ Detail = D, ClubLife = Kit.ClubLife, Sound = Kit.Sound }, beams)
+	end
+	return {
+		venueId = venue.Id,
+		show = venue.Show,
+		kit = kit,
+		manifest = manifest,
+		hardTracks = Kit.Sound.Party[venue.Lists.Hard],
+		tracks = TrackData,
+		baselineSource = function(_i: string, _t: number, _b: number): any
+			return { intensity = 0 }
+		end,
+		speedScale = 1,
+		room = room,
+		trackCues = RaveShow.showCues(venue.Show.Cues, ClubWarn.new("flash_cap", warnLine)),
+		warn = warnLine,
+	}
+end
+
+-- the venue's tracks with data, each once in order
+local function tracksOf(venue: any): { string }
+	local seen, list = {}, {}
+	for _, source in { Kit.Sound.Party[venue.Lists.Hard], Kit.Sound.Playlists[venue.Lists.Club] } do
+		for _, key in source do
+			if seen[key] == nil and TrackData[key] ~= nil then
+				seen[key] = true
+				table.insert(list, key)
+			end
+		end
+	end
+	table.sort(list)
+	return list
+end
+
+local function compiled(deps: any, key: string, comfort: any): any
+	return VenueTrack.compile(deps, key, TrackData[key].duration, comfort, ClubWarn.new("compile", warnLine))
+end
+
+for _, venueId in { "eclipse", "hanmadang" } do
+	local venue = Kit.ShowVenues[venueId]
+	local flash = venue.Show.Flash
+	local deps = venueDeps(venue)
+	local keys = tracksOf(venue)
+
+	test(venueId .. ": normal play's accepted flashes stay within MaxRate over any Window", function()
+		assert(#keys > 0, "no tracks")
+		local allowed = math.floor(flash.MaxRate * flash.Window)
+		local total = 0
+		for _, key in keys do
+			local room = assert(compiled(deps, key, { flashMaxRate = flash.MaxRate, reduceMotion = false }).room, key)
+			for _, at in room.flash.starts do
+				local count = FlashGuard.count(room.flash, at - flash.Window, at)
+				assert(count <= allowed, key .. ": " .. count .. " within a Window of " .. at)
+				total += 1
+			end
+		end
+		assert(total > 0, "no flash was accepted on any track")
+	end)
+
+	test(venueId .. ": under reduce motion no flash is accepted and the strobe is 0 at every sample", function()
+		for _, key in keys do
+			local t = compiled(deps, key, { flashMaxRate = flash.CalmRate, reduceMotion = true })
+			local room = assert(t.room, key)
+			eq(next(FlashGuard.acceptedIds(room.calmFlash)), nil, key .. " accepted")
+			eq(#t.onsetTimes, 0, key .. " head onsets")
+			local sample, state, inputs = t.sample, t.state, t.inputs
+			for i = 0, math.floor(TrackData[key].duration * SAMPLE_RATE) do
+				local song = i / SAMPLE_RATE
+				if Beat.sample(t.clock, song, sample) and Semantic.at(room.semantic, song, state) then
+					inputs.beat, inputs.beatSeconds = sample.beat, sample.period
+					inputs.accent = state.accent or RoomNames.Accent.AccentA
+					inputs.allAccent, inputs.energy = state.allAccent, state.energy
+					inputs.reduceMotion, inputs.flashMaxRate = true, flash.CalmRate
+					RoomShow.evaluate(room, song, inputs)
+					eq(room.output.strobe, 0, key .. " strobe at " .. song)
+				end
+			end
+		end
+	end)
+
+	test(venueId .. ": the comfort pair recompiles on a live toggle, each way", function()
+		local normal = { flashMaxRate = Comfort.flashRate(flash, false), reduceMotion = false }
+		local calm = { flashMaxRate = Comfort.flashRate(flash, true), reduceMotion = true }
+		eq(normal.flashMaxRate, flash.MaxRate, "normal rate")
+		eq(calm.flashMaxRate, flash.CalmRate, "calm rate")
+		local key = keys[1]
+		local t = compiled(deps, key, normal)
+		eq(VenueTrack.comfortChanged(t, normal), false, "unchanged")
+		eq(VenueTrack.comfortChanged(t, calm), true, "to calm")
+		VenueTrack.compileRoom(deps, t, calm, ClubWarn.new("compile", warnLine))
+		eq(t.reduceMotion, true, "the track's reduce motion")
+		eq(t.flashMaxRate, flash.CalmRate, "the track's rate")
+		eq(VenueTrack.comfortChanged(t, normal), true, "back")
+	end)
+end
+
+-- a frame's state for ClubRigLook.flashes under the Strobe cue
+local function lookState(calm: boolean): any
+	local cfg = table.clone(ClubRigConfig.read(function(_name: string): any
+		return 1
+	end))
+	cfg.flashOn = D.FLASH_ON
+	return {
+		cfg = cfg,
+		cue = ClubNames.Cue.Strobe,
+		clock = 0,
+		dropUntil = -math.huge,
+		lastFlash = -math.huge,
+		raveFlash = false,
+		calm = calm,
+	}
+end
+
+test("ClubRigConfig: the gate is the cap's, the ramp the floor's, whatever the built attribute says", function()
+	local cfg = lookState(false).cfg
+	eq(cfg.flashGap, 1 / D.FLASH_CAP_RATE, "flashGap")
+	eq(cfg.rampGap, 1 / D.FLASH_CALM_RATE, "rampGap")
+end)
+
+test("ClubRigLook: no flash under reduce motion with the Strobe cue", function()
+	local s = lookState(true)
+	for i = 1, SECONDS / FRAME do
+		s.clock = i * FRAME
+		ClubRigLook.flashes(s)
+		eq(s.flashing, false, "strobes")
+		eq(s.headFlashing, false, "heads")
+		eq(s.lastFlash, -math.huge, "no flash started")
+	end
+end)
+
+test("ClubRigLook: with the Strobe cue the flashes keep the cap's gate", function()
+	local s = lookState(false)
+	local flashes, last, wasOn = 0, -math.huge, false
+	for i = 1, SECONDS / FRAME do
+		s.clock = i * FRAME
+		ClubRigLook.flashes(s)
+		if s.flashing and not wasOn then
+			assert(s.clock - last >= s.cfg.flashGap - SLACK, "flashes " .. s.clock - last .. " apart")
+			flashes += 1
+			last = s.clock
+		end
+		wasOn = s.flashing
+	end
+	assert(flashes > D.FLASH_CALM_RATE * SECONDS, "only " .. flashes .. " flashes in " .. SECONDS .. " seconds")
+	assert(flashes <= D.FLASH_CAP_RATE * SECONDS, flashes .. " flashes in " .. SECONDS .. " seconds")
+end)
+
+test("the fan and the beams rise over the floor's gap, not the cap's", function()
+	local s = lookState(false)
+	local cfg = s.cfg
+	cfg.laserFade, cfg.beamEase, cfg.beamSwell, cfg.beamSoft, cfg.glowMin, cfg.spreadMin = 1, 1, 1, 0, 0, 0
+	s.dt, s.lvl, s.burst, s.fan, s.beamLvl, s.swellLift, s.move = FRAME, 1, false, 0, 0, 0, 1
+	ClubRigLook.levels(s)
+	local want = FRAME * D.FLASH_CALM_RATE
+	assert(math.abs(s.fan - want) < SLACK, "fan " .. s.fan)
+	assert(math.abs(s.beamLvl - want) < SLACK, "beam " .. s.beamLvl)
+end)
+
+test("STROBE BURST under reduce motion: the stadium holds lit steady and its strobes stay off", function()
+	local K = ClubLightsNames.Kind
+	local A = ClubLightsNames.Attr
+	local AT, TRACK = 1000, "TestTrack"
+	local venue = Kit.ShowVenues.hanmadang
+	local s = StadiumLightsRules.new({
+		flashGap = 1 / venue.Show.Flash.MaxRate,
+		flashOn = D.FLASH_ON,
+		beat = venue.Rave.NominalBeat,
+		params = assert(ClubRave.params(Kit.ClubLife.Client)),
+		warn = function(_reason: string, _what: string?) end,
+	} :: any)
+	local attrs: { [string]: any } = {
+		[A.Kind] = K.Strobe,
+		[A.At] = AT,
+		[A.Until] = AT + ClubLightsConfig.Span[K.Strobe],
+	}
+	local function read(name: string): unknown
+		return attrs[name]
+	end
+	StadiumLightsRules.read(s, read)
+	for i = 0, ClubLightsConfig.Span[K.Strobe] / FRAME - 1 do
+		local over = StadiumLightsRules.step(s, TRACK, 0, true, AT + i * FRAME, read)
+		assert(over ~= nil and over.hold and over.lit == true, "held lit")
+		eq(StadiumStrobes.lit(nil, over, true), false, "the strobes under the cue")
+	end
+	-- no cue: the bus's strobe is nil under reduce motion (RoomStrobe's)
+	eq(StadiumStrobes.lit(nil, nil, true), false, "the strobes with no cue")
+end)
+
+test("VenueLevel.hit: no strip hit under reduce motion", function()
+	local gap = 1 / Kit.ShowVenues.hanmadang.Show.Flash.CalmRate
+	local l = VenueLevel.newHit()
+	for _ = 1, SECONDS / FRAME do
+		-- BASELINE: no grid under reduce motion, no hit source
+		eq(VenueLevel.hit(l, false, false, nil, FRAME, D.LED_SMOOTH, gap), nil, "BASELINE")
+	end
+	for _ = 1, SECONDS / FRAME do
+		-- a scene's row: no flash accepted, no strip hit
+		eq(VenueLevel.hit(l, true, false, nil, FRAME, D.LED_SMOOTH, gap), 0, "a row")
+	end
+end)
+
+test("RigCache: the gate by reduce motion, and the comfort rate", function()
+	local flash = Kit.ClubLife.Show.Flash
+	local c: any = { flash = flash, fastest = 1 / flash.MaxRate, slowGap = 1 / flash.CalmRate }
+	eq(RigCache.gap(c, false), 1 / D.FLASH_CAP_RATE, "normal gap")
+	eq(RigCache.gap(c, true), 1 / D.FLASH_CALM_RATE, "calm gap")
+	eq(RigCache.flashRate(c, false), D.FLASH_CAP_RATE, "normal rate")
+	eq(RigCache.flashRate(c, true), D.FLASH_CALM_RATE, "calm rate")
+end)
+
+test("the rates: both venues read Kit's, the cap over the floor, the built attribute the floor", function()
+	assert(D.FLASH_CAP_RATE > D.FLASH_CALM_RATE, "the cap over the floor")
+	eq(D.FLASH_MAX_RATE, D.FLASH_CALM_RATE, "the built attribute's value")
+	for id, venue in Kit.ShowVenues do
+		local flash = venue.Show.Flash
+		eq(flash.MaxRate, D.FLASH_CAP_RATE, id .. " MaxRate")
+		eq(flash.CalmRate, D.FLASH_CALM_RATE, id .. " CalmRate")
+	end
+end)
+
+test("the floors derive from the calm rate, whatever the cap", function()
+	local gap = 1 / D.FLASH_CALM_RATE
+	assert(D.LASER_FADE >= gap, "LASER_FADE under the floor's gap")
+	assert(D.HEAD_BEAM_EASE >= gap, "HEAD_BEAM_EASE under the floor's gap")
+	assert(D.WASH_FADE_BARS * D.WASH_BAR >= gap, "the wash's crossfade under the floor's gap")
+	local CL = Kit.ClubLife
+	eq(CL.Client.CueLead, math.acos(1 - 2 * CL.CueOpen) / math.pi / D.FLASH_CALM_RATE, "CueLead")
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("FAILED: " .. table.concat(failed, ", "))
+end
+print("ALL PASS")
