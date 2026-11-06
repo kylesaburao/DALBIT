@@ -397,4 +397,5 @@ Settled by the director so nothing is left open:
     the stadium overhead lamp lights: I want them to have the same concrete shape and contrast as ECLIPSE"). This updates item 63:
     the stadium's cones read with the same defined edge and contrast against the dark as ECLIPSE's. Brief 44's items (cones reach the
     floor, read as 3D) stand. The user adds: "To me, Eclipse reads as a 3d cone despite it being 2d", so ECLIPSE's flat, camera-facing way of drawing
-    meets brief 44's ask to read as 3D, and is allowed here. Owner: b6.
+    meets brief 44's ask to read as 3D, and is allowed here. The user also recalls: "in the first iteration where I assume stadium lights copied
+    eclipse, the stadium lights looked bugged out like flat 2d triangles", so a plain copy is known to fail: the cause must be found first. Owner: b6.
