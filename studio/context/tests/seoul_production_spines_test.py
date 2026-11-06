@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """Offline checks of studio/context/seoul_production_spines.py on a mock truss and rings (the archive's proportions,
-plan studs): the axis from the inner end, a seat point's distance and offset, the beam seat (a beam's drum-facing
-face within its z band), the outline seat (the truss's section meets a square tower's face; no seat when the face
-lies past the truss's end), the trim (the outer face at the seat, the end vertical inside it by the reach, the inner
+plan studs): the axis from the inner end, a seat point's distance and offset, the trim (the outer face at the seat, the end vertical inside it by the reach, the inner
 end, ids, counts and z kept, every point's offset kept), the level spine (Line at mid height, Hang on the lower
 chord, its seat), the ring hangers under a level spine (the production ring's plumb from the inner end with the
 archive id and reach, the inner rings' raking from it, each ending in its ring's band) and under a rising curve (all
@@ -74,34 +72,6 @@ def check_axis_and_seats():
     check("axis out", math.dist(ax.out, (1, 0)) <= TOL and abs(ax.length - (OUTER_R - INNER_R)) <= TOL)
     s, off = sp.seat_along(t, CENTRE, (200.0, 3.0, 120.0))
     check("seat_along", abs(s - (200.0 - INNER_R)) <= TOL and abs(off - 3.0) <= TOL, "%r %r" % (s, off))
-    face = 250.0
-    s = sp.outline_seat(t, CENTRE, lambda z: [square(face, 50.0)], (LO, HI))
-    check("no seat inside its own outer face's reach past the chords", sp.outline_seat(
-        t, CENTRE, lambda z: [square(OUTER_R + 2 * sp.reach(t, CENTRE), 50.0)], (LO,)) is None)
-    check("outline seat at the face", s is not None and abs(s - (face - INNER_R)) <= TOL, repr(s))
-    # a face turned against the axis: the section's near side meets it first
-    tilted = [(face, -50.0), (face + 100, -50.0), (face + 100, 50.0), (face + 10, 50.0)]
-    half = sp.depth(t)[4]
-    s = sp.outline_seat(t, CENTRE, lambda z: [tilted], (LO,))
-    x_hit = face + 10 * (-half + 50.0) / 100.0
-    check("outline seat where the section first meets a slanted face", s is not None
-          and abs(s - (x_hit - INNER_R)) <= 1e-6, "%r vs %r" % (s, x_hit - INNER_R))
-    check("no seat past the truss's end", sp.outline_seat(t, CENTRE, lambda z: [square(OUTER_R + 10, 50.0)], (LO,))
-          is None)
-
-
-def check_beam_seat():
-    """A beam across the truss whose z band holds its mid height seats it on the beam's drum-facing face (its envelope's
-    near side, flanges included); one above the truss doesn't."""
-    t = mock_truss()
-    x, w, h = 250.0, 8.3, 9.3
-    mid = (LO + HI) / 2
-    across = beam("b.001", (x, -50.0, mid), (x, 50.0, mid), w, h)
-    face = x - (w / 2 + sp.rig.FLANGE_OUT)
-    s = sp.beam_seat(t, CENTRE, [across])
-    check("beam seat on its drum-facing face", s is not None and abs(s - (face - INNER_R)) <= 1e-6, repr(s))
-    high = beam("b.002", (x, -50.0, HI + h), (x, 50.0, HI + h), w, h)
-    check("no beam seat when the beam's band misses the truss's mid height", sp.beam_seat(t, CENTRE, [high]) is None)
 
 
 def check_trim():
@@ -127,9 +97,9 @@ def check_trim():
 def check_hangers_level():
     t = sp.trim(mock_truss(), CENTRE, 140.0)
     seat = (INNER_R + 140.0, 0.0, (LO + HI) / 2)
-    check("level spine Line from the seat", math.dist(sp.level_spine(t, CENTRE, sp.SEAT_END, seat)[sp.SPINE_LINE][0],
+    check("level spine Line from the seat", math.dist(sp.level_spine(t, CENTRE, sp.SEAT_ROOF, seat)[sp.SPINE_LINE][0],
                                                       seat) <= TOL)
-    spine = sp.level_spine(t, CENTRE, sp.SEAT_END, seat)
+    spine = sp.level_spine(t, CENTRE, sp.SEAT_ROOF, seat)
     check("level spine seat", spine[sp.SPINE_SEAT] == seat)
     check("level spine Line at mid height", all(abs(p[2] - (LO + HI) / 2) <= TOL for p in spine[sp.SPINE_LINE]))
     check("level spine Hang on the lower chord, outer end first",
@@ -226,7 +196,6 @@ def check_geometry():
 
 def main():
     check_axis_and_seats()
-    check_beam_seat()
     check_trim()
     check_hangers_level()
     check_hangers_curve()

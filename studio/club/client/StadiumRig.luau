@@ -17,7 +17,7 @@
 --     (StadiumLaserStops.new, its extra folder the cones'), and deps.plan their scan and head clip (LaserFan.new)
 --   StadiumRig.watch(rig, scope)
 --     the rig's DescendantAdded and DescendantRemoving connected into scope: a fixture model whose parts change is
---     bound again at the next frame (its pose kept), one that left the rig dropped; and the section's (the rig's
+--     bound again at the next frame (its pose and built looks kept), one that left the rig dropped, its look back as built; and the section's (the rig's
 --     parent) ChildAdded and ChildRemoved, since a compound's streaming changes the lasers' stops; and Players'
 --     PlayerAdded, each player's CharacterAdded and workspace's ChildAdded of a deps.bodies folder, which list the cones
 --     (StadiumCones.relist) and the lasers' stops again, so a ray's lists cost nothing per frame
@@ -35,7 +35,8 @@
 --   StadiumRig.look(rig, level)
 --     the lasers' look for this frame's level (LaserFan.look: VenueHeadLevels.level's; nil: Club's)
 --   StadiumRig.rest(rig)
---     every head at its rest and dark (its cone dark), every laser dark with its beams' ends as built: the rig as built
+--     every head dark (its cone dark) and at its rest, its lens and Display as built, every laser dark with its beams' ends
+--     and its lens as built: the rig as built
 --   StadiumRig.close(rig)
 --     the cones' instances destroyed (StadiumCones.close), each carrier taken off its head; nothing for a rig with no
 --     cones. VenueRigSession's scope runs it at stop
@@ -261,6 +262,9 @@ local function bind(rig: Rig, model: Model)
 			rig.heads[index] = new
 		else
 			rig.heads[index] = nil
+			if old ~= nil then
+				StadiumHeads.built(old)
+			end
 		end
 		local cones = rig.cones
 		if cones ~= nil and new ~= nil then
@@ -271,12 +275,15 @@ local function bind(rig: Rig, model: Model)
 		return
 	end
 	local old = rig.lasers[model.Name]
-	local new = if inRig then LaserFan.bind(rig.fan, model) else nil
+	local new = if inRig then LaserFan.bind(rig.fan, model, old) else nil
 	rig.laserCount += (if new ~= nil then 1 else 0) - (if old ~= nil then 1 else 0)
 	if new ~= nil then
 		rig.lasers[model.Name] = new
 	else
 		rig.lasers[model.Name] = nil
+		if old ~= nil then
+			LaserFan.rest(rig.fan, old)
+		end
 	end
 end
 
@@ -427,10 +434,10 @@ end
 
 function StadiumRig.rest(rig: Rig)
 	refresh(rig)
+	darkHeads(rig)
 	for _, h in rig.heads do
 		StadiumHeads.rest(h, rig.parts, rig.frames)
 	end
-	darkHeads(rig)
 	for _, l in rig.lasers do
 		LaserFan.rest(rig.fan, l)
 	end
