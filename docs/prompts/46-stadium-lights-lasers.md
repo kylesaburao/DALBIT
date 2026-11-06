@@ -137,6 +137,13 @@ Settled by the director so nothing is left open:
     cones stopping at the floor, colours and the rain fix. It touches no numerics input and needs no rebuild, so it goes
     live through Rojo. The two laser file deletes wait for the later reconnect, so this needs none. The ring light
     removal, the new lasers, the old failures' fixes and the regenerated data stay in the later delivery.
+17. **Speed first reorders this delivery** (the user, 2026-11-06; `docs/DIRECTOR.md` "Speed first"). It amends items 13
+    and 16 and the checks below. The client work merges once focused suites and the gate pass, with `rave.sh` and Play
+    after it. The rig delivery (ring lights, new lasers, regenerated data, the deletes) ships as soon as it has no new
+    failures, without waiting for item 13's fixes. Those fixes carry on in parallel and ship straight after as a second
+    delivery. Check changes with a clear reason are the director's call:
+    - **Loose rib ends (the director):** the check measures the true distance from the end to the solid, keeping its
+      tolerance. The end at 0.0106 gets a nudge if it still fails.
 
 ## Checks and delivery
 
