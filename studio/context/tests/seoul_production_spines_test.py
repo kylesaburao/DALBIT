@@ -6,7 +6,8 @@ lies past the truss's end), the trim (the outer face at the seat, the end vertic
 end, ids, counts and z kept, every point's offset kept), the level spine (Line at mid height, Hang on the lower
 chord, its seat), the ring hangers under a level spine (the production ring's plumb from the inner end with the
 archive id and reach, the inner rings' raking from it, each ending in its ring's band) and under a rising curve (all
-plumb, each top on the curve), and inside / on_line. Prints a FAIL line per failed check and one DONE line; exits
+plumb, each top on the curve), three curves meeting at one crown (each production hanger its own bearing's archive id),
+and inside / on_line. Prints a FAIL line per failed check and one DONE line; exits
 nonzero on a failure.
 Run from the repo root: python3 studio/context/tests/seoul_production_spines_test.py
 """
@@ -162,6 +163,33 @@ def check_hangers_curve():
         check("curve hanger foot in the ring " + ring["Id"], abs(h["B"][2] - (ring["ZMax"] - ENGAGE)) <= TOL)
 
 
+def check_hangers_crown():
+    """Three curves meeting at one crown, as the roof's do: each production hanger takes the archive id at its own
+    spine's bearing, whichever order the archive lists them."""
+    crown = (0.0, 0.0, 220.0)
+    bearings = (90.0, 210.0, 330.0)
+    mid = (mock_rings()[0]["InnerR"] + mock_rings()[0]["OuterR"]) / 2
+
+    def at(bearing, r):
+        t = math.radians(bearing)
+        return r * math.cos(t), r * math.sin(t)
+
+    spines = []
+    for bearing in bearings:
+        pts = [at(bearing, 250.0 - k * 25.0) + (120.0 + 100.0 * k / 10,) for k in range(10)] + [crown]
+        spines.append(sp.curve_spine(bearing, pts, (4.0, 6.0), sp.SEAT_ROOF))
+    listed = list(reversed(bearings))
+    foot = 109.3 - ENGAGE
+    archive = [beam("rigging.primary_hanger.%03d" % (n + 1), at(b, mid) + (LO,), at(b, mid) + (foot,), 1.2, 1.2)
+               for n, b in enumerate(listed)]
+    want = {b: a["Id"] for b, a in zip(listed, archive)}
+    hangers = sp.ring_hangers(mock_rings(), spines, archive, PRODUCTION, HOUSE_ID)
+    got = [h["Id"] for h in hangers[:len(spines)]]
+    check("the production hangers take their own bearing's archive id", got == [want[b] for b in bearings], repr(got))
+    check("the others are house ids, none repeated", [h["Id"] for h in hangers[len(spines):]]
+          == [HOUSE_ID % n for n in range(1, 2 * len(spines) + 1)])
+
+
 def check_geometry():
     sq = square(0.0, 1.0)
     check("inside a square", sp.inside((1.0, 0.0), sq))
@@ -176,6 +204,7 @@ def main():
     check_trim()
     check_hangers_level()
     check_hangers_curve()
+    check_hangers_crown()
     check_geometry()
     print("DONE seoul_production_spines: %d failed" % len(failures))
     return 1 if failures else 0
