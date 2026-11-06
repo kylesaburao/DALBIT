@@ -670,6 +670,7 @@ def _under_s(shell: Any, pts: list[tuple[float, float, float]], w: float, h: flo
                        for t in SPINE_UNDER_AT for side in (-1.0, 1.0))
             if over > SPINE_OVER_S:
                 drop[k], drop[k + 1] = max(drop[k], over), max(drop[k + 1], over)
+        drop[0] = 0.0     # the spring end keeps its height: the spines' soffit there is the dry zone's top
         out = [(p[0], p[1], p[2] - d) for p, d in zip(out, drop)]
     return out
 

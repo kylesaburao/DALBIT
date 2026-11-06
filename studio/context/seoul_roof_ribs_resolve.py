@@ -11,7 +11,8 @@ piece. A rib piece is shortened from its end toward
 the part it meets, the longest that clears it, so that end lands on that part, when the end is no station (two pieces
 of one rib meeting) and the piece keeps at least COPLANAR_SET; else it keeps what clears the part from each end, two
 stretches each holding its own joint (_split), and is left out only when neither stands. What still meets after the last
-round is counted (N_UNRESOLVED). The Builder's parts, joints and nodes are compacted to what is left.
+round is counted (N_UNRESOLVED). A rib piece end left touching nothing runs on along its line to what it meets next (_close_ends), and the rounds run
+once more. The Builder's parts, joints and nodes are compacted to what is left.
 
 API
     resolve(b) -> None: the pass over Builder b (seoul_roof_ribs_layout.Builder), in place; its counts updated.
@@ -20,15 +21,18 @@ API
 """
 from __future__ import annotations
 
-from typing import Any, Optional
+import math
+from typing import Any, NamedTuple, Optional
 
 import seoul_rows as rows
 import seoul_stadium_checks as sc
 from seoul_roof_ribs_layout import (
-    C_FILL, C_PLATE, C_RIB, COPLANAR_SET, FIT_STEPS, MAX_RESOLVE, N_FILLS, N_FIT_FILL, N_FIT_PIECE, N_NO_FILL, N_NO_NODE, N_NO_PIECE, N_NODE_PARTS, N_NODES, N_PIECES, N_SPLIT, N_UNRESOLVED,
+    C_FILL, C_PLATE, C_RIB, COPLANAR_SET, FIT_STEPS, JOINT_TOL, MAX_RESOLVE, N_FILLS, N_FIT_FILL, N_FIT_PIECE, N_NO_FILL, N_NO_NODE, N_NO_PIECE, N_NODE_PARTS, N_NODES, N_PIECES, N_SPLIT, N_UNRESOLVED,
     NODE_TENONS, Part, _at, _cross, _dot, _sub, part_row)
 
 
+FIT_SLIVER = sc.SLIVER_AREA / 2   # the pass fits to half the checks' area, so the rows' rounding can't tip a fit over it
+NEAR_REACH = 1.0    # a part's own largest size counts toward its reach when searching round an end
 SPARE_SPLITS = 64   # room for the rib pieces split in the pass (raises when it runs out)
 
 
@@ -40,7 +44,54 @@ def resolve(b: Any) -> None:
     stations = {(j.part, j.high) for j in b.joints if j.point is not None}
     after: dict[int, int] = {}     # a piece's index -> the second stretch split from it (built right after it)
     _rounds(b, live, mine, stations, after)
+    if _close_ends(b, live, mine, after):
+        _rounds(b, live, mine, stations, after)
     _compact(b, live[:mine], after)
+
+
+class _Read(NamedTuple):
+    """The live parts as seoul_roof_ribs' end checks read them."""
+    rows: list[list[Any]]
+    corners: list[Any]
+    source: list[str]
+    component: list[str]
+
+
+def _close_ends(b: Any, live: list[Optional[Part]], mine: int, after: dict[int, int]) -> bool:
+    """A rib piece end left touching nothing (what it landed on was fitted back) runs on along its line to the first
+    part it meets, within the rib's width. Whether any did."""
+    import seoul_roof_ribs as ribs   # lazily: it reads the layout, which runs this pass
+    moved = set(after.values())
+    order: list[int] = []
+    for i in range(mine):
+        k: Optional[int] = None if i in moved else i
+        while k is not None:
+            if live[k] is not None:
+                order.append(k)
+            k = after.get(k)
+    kept = [p for p in (live[i] for i in order) if p is not None]
+    prs = [part_row(p) for p in kept]
+    read = _Read(prs, [rows.corners(r) for r in prs], [p.sid for p in kept], [p.component for p in kept])
+    members = [rows.corners(part_row(p)) for p in live[mine:] if p is not None]
+    _, ends = ribs._stations(read, b.sh, b.sz.w * ribs.STATION_REACH_SHARE)
+    hub = b.dims.HUB_CLEAR + b.sz.w / 2 + b.sz.h + JOINT_TOL
+    loose, _ = ribs.loose_ends(read, ends, members + read.corners, b.sh, hub)
+    changed = False
+    for k, high in loose:
+        p = kept[k]
+        long = piece_length(p, p.sx + b.sz.w, high)
+        best: Optional[Part] = None
+        for q in live:
+            if q is None or q is p or math.dist(q.c, p.c) > p.sx + b.sz.w + NEAR_REACH * max(q.sx, q.sy, q.sz):
+                continue
+            if meets(long, q):
+                got = _longest(p, q, lambda x, length: piece_length(x, length, high), long.sx)
+                if got is not None and got.sx >= p.sx and (best is None or got.sx < best.sx):
+                    best = got
+        if best is not None:
+            live[order[k]] = best
+            changed = True
+    return changed
 
 
 def _rounds(b: Any, live: list[Optional[Part]], mine: int, stations: set[tuple[int, bool]], after: dict[int, int]
@@ -48,7 +99,7 @@ def _rounds(b: Any, live: list[Optional[Part]], mine: int, stations: set[tuple[i
     for _ in range(MAX_RESOLVE):
         idx = [i for i, p in enumerate(live) if p is not None]
         prs = [part_row(p) for p in live if p is not None]
-        pairs = sc.solids(prs, rows.corners)["offenders"] + sc.coplanar(prs, rows.corners)["offenders"]
+        pairs = sc.solids(prs, rows.corners)["offenders"] + sc.coplanar(prs, rows.corners, sliver=FIT_SLIVER)["offenders"]
         changed = False
         unresolved = 0
         for i, j, _ in pairs:
@@ -196,7 +247,7 @@ def _compact(b: Any, live: list[Optional[Part]], after: dict[int, int]) -> None:
 def meets(a: Part, b: Part) -> bool:
     """Whether two parts' volumes overlap past PEN_TOL or their faces lie in one plane (the resolve pass's tests)."""
     prs = [part_row(a), part_row(b)]
-    return len(sc.solids(prs, rows.corners)["offenders"]) > 0 or len(sc.coplanar(prs, rows.corners)["offenders"]) > 0
+    return len(sc.solids(prs, rows.corners)["offenders"]) > 0 or len(sc.coplanar(prs, rows.corners, sliver=FIT_SLIVER)["offenders"]) > 0
 
 
 def fill_length(p: Part, length: float) -> Part:
