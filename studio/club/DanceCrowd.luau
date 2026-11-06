@@ -3,7 +3,7 @@
 -- and the sticks' draws are described in studio/club/ClubDance.luau's header, which re-exports every name here).
 -- ClubDance.start wires it to the place; the offline tests (studio/club/tests/dance.luau) drive it through ClubDance.
 --   DanceCrowd.new(env)          -- the controller (ClubDance.new): play, cue, tick, lock, stint, rest, pair, perform,
---                                -- held, and its dancers in .npcs
+--                                -- rate, music, held, and its dancers in .npcs
 --   DanceCrowd.weights, momentCount, lag, stickChance, stickSwitch -- ClubDance's pure functions of the same names
 --   DanceCrowd.BUSY              -- what holds a dancer (npc.club.busy): BUSY.Moment, BUSY.Pair
 -- Types: Track, State, Npc, Tempo, Values, Env, Grid, Crowd (ClubDance's, re-exported there). Grid is a track's shared
@@ -69,7 +69,7 @@ export type Npc = {
 export type Tempo = {
 	base: (string) -> number?,
 	downbeat: (string?) -> number,
-	hyped: (boolean, string?) -> boolean,
+	hyped: (boolean, string?, { string }?) -> boolean,
 	rate: (string, number?, boolean, number?) -> number,
 	position: (string, number?, number, number, boolean, number?) -> number?,
 	steer: (Track, string, number?, number?, number, boolean, number?) -> (),
@@ -329,6 +329,13 @@ function Crowd.perform(self: Crowd, npc: Npc, name: string, offset: number?): Tr
 		end
 	end
 	return t
+end
+
+-- name's playback speed now, at the playing track's tempo and the hype
+function Crowd.rate(self: Crowd, name: string): number
+	local env = self.env
+	local key, bpm = self:music()
+	return env.tempo.rate(name, bpm, env.tempo.hyped(env.eventOn(), key))
 end
 
 -- npc's loaded moves of a set
