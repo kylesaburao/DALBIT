@@ -242,7 +242,8 @@ test("BASELINE's ring heads move, none held to the point under it", function()
 			local lowPan, highPan, lowTilt, highTilt = math.huge, -math.huge, math.huge, -math.huge
 			for i = 0, steps do
 				local pan, tilt = BaselineScan.aim(prepared, scan, i * scan.period / steps, 1, 1)
-				local p, t = assert(pan, f.id .. " aimed"), assert(tilt, f.id .. " aimed")
+				assert(pan ~= nil and tilt ~= nil, f.id .. " aimed")
+				local p, t = pan, tilt
 				lowPan, highPan = math.min(lowPan, p), math.max(highPan, p)
 				lowTilt, highTilt = math.min(lowTilt, t), math.max(highTilt, t)
 			end
