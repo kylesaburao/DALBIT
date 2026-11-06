@@ -37,20 +37,13 @@
 --     has no floor warns once and draws no cones; the lasers' the venue's
 --     Show.RoomClub (LaserT, LaserBrightness, LaserWidth), the width times the Beams' laserWidth,
 --     the brightness the Beams' laserBrightness and LightEmission its laserEmission where set (nil: the room's, the
-<<<<<<< HEAD
 --     built emission), a still beam's casts and its written lengths on the Beams' coneRefresh and coneStep; every level
 --     in Kit.Detail.BEAM_FADE_STEPS steps.
---     The venue's plan is found once (the module the entry's Plan names in ReplicatedStorage's shared folder, by
---     VenuePlans.find) and read by the haze and StadiumRig's lasers' stops, with the sky's DryZone
---     (ReplicatedStorage.DalbitSky, found with no yield): either missing warns once and the casts run with no limit.
---     The bowl's haze (StadiumHaze) starts with the rig: its values the venue entry's Haze (StadiumHaze.Values) and
---     its plan the venue's plan. Each frame it eases toward the session frame's energy
-=======
---     built emission); every level in Kit.Detail.BEAM_FADE_STEPS steps.
 --     The venue's plan is the module the entry's Plan names in ReplicatedStorage's shared folder (PlaceNames.Shared,
---     found once at start by VenuePlans.find, as the runner finds it); the cones and the haze share it.
+--     found once at start by VenuePlans.find, as the runner finds it); the cones, the haze and StadiumRig's lasers' stops
+--     share it, the stops with the sky's DryZone (ReplicatedStorage.DalbitSky, found with no yield): either missing
+--     warns once and the casts run with no limit.
 --     The bowl's haze (StadiumHaze) starts with the rig: its values the venue entry's Haze (StadiumHaze.Values). Each frame it eases toward the session frame's energy
->>>>>>> b2-46
 --     (StadiumHaze.write after VenueStep.frame), and with no music toward thin (energy nil). An entry
 --     with no Haze, a Haze that isn't a table, no Plan, or a Plan module that isn't there or fails to load warns once
 --     with the reason and runs no haze; the rig runs as without it.
@@ -73,9 +66,9 @@ local RaveShow = require("./RaveShow")
 local RaveRigVenue = require("./RaveRigVenue")
 local RoomSettings = require("./RoomSettings")
 local RoomWash = require("./RoomWash")
+local LaserFan = require("./LaserFan")
 local StadiumHeads = require("./StadiumHeads")
 local StadiumLaserStops = require("./StadiumLaserStops")
-local StadiumLasers = require("./StadiumLasers")
 local StadiumCones = require("./StadiumCones")
 local StadiumHaze = require("./StadiumHaze")
 local StadiumRig = require("./StadiumRig")
@@ -163,7 +156,7 @@ local function values(
 	venue: Venue,
 	beams: VenueBeams.Beams,
 	floorY: number?
-): (StadiumHeads.Values, StadiumLasers.Values, StadiumCones.Values?)
+): (StadiumHeads.Values, LaserFan.Values, StadiumCones.Values?)
 	local head, D, room = Kit.Light.ClubHead, Kit.Detail, venue.Show.RoomClub
 	local cones = conesOf(beams, floorY)
 	local width, brightness = beams.laserWidth, beams.laserBrightness
@@ -175,7 +168,7 @@ local function values(
 		angle = beams.headAngle,
 		cones = cones ~= nil,
 	}
-	local laserValues: StadiumLasers.Values = {
+	local laserValues: LaserFan.Values = {
 		laserT = room.LaserT,
 		brightness = if brightness ~= nil then brightness else room.LaserBrightness,
 		width = if width ~= nil then room.LaserWidth * width else room.LaserWidth,
@@ -250,7 +243,6 @@ local function planOf(entry: HazeEntry): (unknown?, string?)
 	return VenuePlans.find(name)
 end
 
-<<<<<<< HEAD
 -- the sky's DryZone module, or nil, warned
 local function dryZoneOf(deps: Deps): DryZoneModule?
 	local sky = ReplicatedStorage:FindFirstChild(SkyNames.Folder)
@@ -267,8 +259,6 @@ local function dryZoneOf(deps: Deps): DryZoneModule?
 	return loaded :: DryZoneModule
 end
 
--- the venue's haze values and plan, or nil and why (the header's)
-=======
 -- the world height of the plan's floor (the Seoul transform: Y = Root.z + plan z), or nil when the plan has none
 local function floorOf(plan: unknown): number?
 	if type(plan) ~= "table" then
@@ -285,7 +275,6 @@ local function floorOf(plan: unknown): number?
 end
 
 -- the venue's haze values and plan, or nil and why (the header's); plan and missing are planOf's answer
->>>>>>> b2-46
 local function hazeInputs(
 	entry: HazeEntry,
 	plan: unknown?,
@@ -414,14 +403,6 @@ function VenueRigSession.start(deps: Deps): Session
 	end
 	local scope = Scope.new()
 	local beams = VenueBeams.of(deps.venue, ClubWarn.new(MODULE, deps.warn))
-<<<<<<< HEAD
-	local heads, lasers, cones = values(deps.venue, beams)
-	local plan, missing = planOf(deps.venue)
-	if plan == nil then
-		local reason = if missing ~= nil then missing else "no plan"
-		deps.warn(MODULE .. " (" .. deps.venueId .. "): " .. reason .. "; the lasers cast with no limit")
-	end
-=======
 	local plan, missing = planOf(deps.venue)
 	local floorY = floorOf(plan)
 	if floorY == nil and VenueBeams.hasCones(beams) then
@@ -429,19 +410,18 @@ function VenueRigSession.start(deps: Deps): Session
 		deps.warn(MODULE .. " (" .. deps.venueId .. "): " .. reason .. "; the venue draws no cones")
 	end
 	local heads, lasers, cones = values(deps.venue, beams, floorY)
->>>>>>> b2-46
+	if plan == nil then
+		local reason = if missing ~= nil then missing else "no plan"
+		deps.warn(MODULE .. " (" .. deps.venueId .. "): " .. reason .. "; the lasers cast with no limit")
+	end
 	local rig = StadiumRig.new(deps.rig, {
 		manifest = show.manifest,
 		heads = heads,
 		lasers = lasers,
-<<<<<<< HEAD
+		headWhite = deps.bus.headWhite,
 		cones = cones,
 		plan = if plan ~= nil then plan :: StadiumLaserStops.Plan else nil,
 		dryZone = dryZoneOf(deps),
-=======
-		headWhite = deps.bus.headWhite,
-		cones = cones,
->>>>>>> b2-46
 		warn = deps.warn,
 	})
 	scope:add(function()
