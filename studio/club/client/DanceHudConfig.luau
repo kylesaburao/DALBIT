@@ -1,12 +1,13 @@
 --!strict
 -- The DANCE HUD's values and the place's instances it reads them from (DanceHud). Every size and the club's own
 -- numbers and colours are attributes of ReplicatedStorage.ClubLife (Kit.ClubLife.Client; ClubLife publishes them), the
--- club box included, the house spacing system's sizes among them (Kit.displaySpacing). The shared HUD components
+-- house spacing system's sizes among them (Kit.displaySpacing). The shared HUD components
 -- (ReplicatedStorage.DalbitPlayer's HudChips, HudTracks, HudInputs, HudLines, EdgeDisc) read their own looks from
 -- Kit.Display; this reads only the edge discs' order, presence and open attribute and the edge panels' box attribute
 -- prefix (EdgeBoxAttribute) from ReplicatedStorage.DalbitDisplay. The dances, the pair's names and the remotes' names
 -- are ReplicatedStorage.DalbitPlayer.Emotes' (Kit.Emotes); the glass hold is Kit.Bars.GlassHold and Kit.Bars.HeldKind from
--- ReplicatedStorage.DalbitShared.Kit, the held-kind attribute Kit.Food.Eat.HeldKindAttribute. The club's Rig (its
+-- ReplicatedStorage.DalbitShared.Kit, the held-kind attribute Kit.Food.Eat.HeldKindAttribute, the venues' rows
+-- Kit.ShowVenues. The club's Rig (its
 -- Swell, the disc's breath) is found under Workspace.Dalbit.Building.
 --
 --   DanceHudConfig.read() -> Config   waits for the instances and reads the values the HUD is built with, once
@@ -18,7 +19,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local N = require("./DanceHudNames")
-local DanceHudLayout = require("./DanceHudLayout")
+local DanceHudRules = require("./DanceHudRules")
 
 local DanceHudConfig = {}
 
@@ -29,7 +30,7 @@ export type Config = {
 	emotes: Instance, -- ReplicatedStorage.DalbitPlayer.Emotes
 	building: Instance, -- Workspace.Dalbit.Building (the club's Rig streams in and out under it)
 	live: (name: string) -> any, -- any: an attribute's value, whatever ClubLife published
-	club: DanceHudLayout.ClubBox,
+	showVenues: { [string]: DanceHudRules.VenueEntry },
 	panelColor: Color3,
 	ledColor: Color3,
 	accent: Color3,
@@ -74,11 +75,6 @@ export type Config = {
 	glass: Glass,
 }
 
--- a box corner as DanceHudLayout takes it
-local function point(v: Vector3): DanceHudLayout.Point
-	return DanceHudLayout.point(v.X, v.Y, v.Z)
-end
-
 -- the remote named by the Emotes attribute `name`, a child of Emotes
 local function remote(emotes: Instance, name: string): RemoteEvent
 	return emotes:WaitForChild(emotes:GetAttribute(name) :: string) :: RemoteEvent
@@ -101,7 +97,7 @@ local function glassOf(): Glass
 end
 
 function DanceHudConfig.read(): Config
-	local C, G, E, D = N.Config, N.Geometry, N.Emotes, N.Display
+	local C, E, D = N.Config, N.Emotes, N.Display
 	local life = ReplicatedStorage:WaitForChild(N.Inst.ClubLife)
 	local display = ReplicatedStorage:WaitForChild(N.Inst.DalbitDisplay) -- Kit.Display, the house UI kit
 	local emotes = ReplicatedStorage:WaitForChild(N.Inst.DalbitPlayer):WaitForChild(N.Inst.Emotes) -- Kit.Emotes
@@ -117,12 +113,7 @@ function DanceHudConfig.read(): Config
 		emotes = emotes,
 		building = building,
 		live = cfg,
-		club = {
-			clubMin = point(cfg(G.ClubMin)),
-			clubMax = point(cfg(G.ClubMax)),
-			vestMin = point(cfg(G.VestibuleMin)),
-			vestMax = point(cfg(G.VestibuleMax)),
-		},
+		showVenues = require(ReplicatedStorage.DalbitShared.Kit).ShowVenues,
 		panelColor = cfg(C.PanelColor),
 		ledColor = cfg(C.LedColor),
 		accent = cfg(C.AccentColor),
