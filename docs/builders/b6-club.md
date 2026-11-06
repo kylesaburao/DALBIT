@@ -27,11 +27,11 @@ b6's durable state for the club-show area (`docs/builders/README.md`). Started 2
 system (LaserSystem, BeamCast, LaserAims, LaserFan, BeamLimit, StadiumLaserStops; ClubRigLasers a thin forward), colours by
 VenueColours, cones to the floor, beam rays ignoring players and the crowd folders, DryZone on the real plan, stadium DJs
 animated (VenueStage), run speed 1.4, 4 DJs on stage from a cast of 7 with stairs-only swaps (DjRoster, DjSwapRoute, DjSwaps;
-the stage lift is being removed, brief 46 item 27). The swaps have run only offline; they're on b1's post-swap Play checklist.
+the stage lift is being removed, brief 46 item 27). Swap walks are anchored bodies on the plan's route (DjSwapWalk); Play on e17341cc passed apart from the slab (b1's list).
 Checks: rave.sh 97/0 on the laser move; Play PASS on e05fdbbf (lasers, cones, colours, ECLIPSE, rain) and b88d36ca (DJ acts,
 drops, sprint). Not seen in Play: rays ignoring a character; blue on the stadium (only through a wash's ambient role).
-Open: a restarted server restarts the DJ roster at play 1 (no persistence, not asked for); the early start ignores pathfinding
-detours, so an arriving DJ can be a little late; ECLIPSE's laser rays exclude players only (as asked); worktrees ../k-bbq-roblox-b2-46{,-colour,-cones,
+Narrow cones live (18024ab7). The aim spread (footprints, HeadRange 220) is on b2-46-spread 9f1a4e86, folded by b1 for its one regeneration.
+Open: the district's street slab crosses the Stage spiral (b1's); a restarted server restarts the DJ roster at play 1 (no persistence, not asked for); ECLIPSE's laser rays exclude players only (as asked); worktrees ../k-bbq-roblox-b2-46{,-colour,-cones,
 -lasers,-core,-eclipse,-pins,-dry,-ship,-sprint,-djs,-swaps} can go.
 
 ## Brief 44 (the stadium's lasers, overhead lamps and haze; answers 1-10)
