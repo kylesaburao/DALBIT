@@ -7,8 +7,8 @@ What it builds (plan studs, z above the street; every size from seoul_roof_dims,
 - The layer: seoul_roof_dims' deck, S to S + dims.DECK_T, on the ribs' tops (S) and under the skin (S + DECK_T). Each
   board is flat: its plane is S's tangent plane at its plan centre, its underside lifted to the highest point of S
   over its footprint (sampled on a FIT_GRID grid, FIT_MARGIN / 2 to spare), and it is DECK_T less DECK_SAG_SHARE of
-  DECK_T thick, so while S strays from the plane by at most that share less FIT_MARGIN over the footprint, the whole
-  board lies inside the layer.
+  DECK_T less SKIN_DIP thick, so while S strays from the plane by at most that share less FIT_MARGIN over the
+  footprint, the whole board lies inside the layer and under the skin's plates, which dip up to SKIN_DIP under its line.
 - The cover: each lobe of seoul_roof_geom.lobe_bounds whole, over its members' tops (every member's top is on S, so
   the layer above it is the deck's: the boards run to the spines' lines, each mouth's edge line chord by chord at
   dims.EDGE_SAMPLES and each tower edge's chain, and the skin never stands off the deck over a member), less the
@@ -82,7 +82,8 @@ N_SPLIT, N_MISFIT, N_DROPPED = "boards split for S's curve", "misfits", "slices 
 N_EMPTY = "boards with no cover in their window"
 
 # --- sizes (each derived from dims or Kit; the shares are the design's proportions) ---------------------------------
-DECK_SAG_SHARE = 0.5      # S strays at most this share of dims.DECK_T from a board's plane; the board is the rest thick
+DECK_SAG_SHARE = 0.5      # S strays at most this share of dims.DECK_T from a board's plane; the board is the rest thick,
+                          # less SKIN_DIP
 BOARD_L = 16.0            # a board at most this long along its run (about 5 m, a sarking board's length)
 BOARD_MIN = 4.0           # a board splits for S's curve no shorter than this; under it the misfit is reported
 FIT_GRID = 8              # S sampled on this many steps each way over a board's footprint (and at its corners)
@@ -98,6 +99,8 @@ SAGITTA_DIV = 8.0         # a chord L long on a curve bending k per stud stands 
 
 SEAM_W = sc.kit_detail("SEAM_W")
 COPLANAR_SET = ribs.COPLANAR_SET
+SKIN_DIP = 3 * COPLANAR_SET   # a skin plate strays half seoul_roof_skin.SAG_MAX (2 COPLANAR_SET) under the boards' line:
+                              # the board's top stays under it, COPLANAR_SET to spare so the two never share a plane
 JOINT_TOL = ribs.JOINT_TOL
 PEN_TOL = ribs.PEN_TOL
 COVER_TOL = SEAM_W        # a point within one reveal of a board is covered
@@ -175,7 +178,7 @@ class Sizes(NamedTuple):
 
 def sizes(dims: Any) -> Sizes:
     sag = dims.DECK_T * DECK_SAG_SHARE
-    return Sizes(dims.DECK_T - sag, sag, dims.RIB_W, rows.FINISH_PALETTE + dims.OAK,
+    return Sizes(dims.DECK_T - sag - SKIN_DIP, sag, dims.RIB_W, rows.FINISH_PALETTE + dims.OAK,
                  SAGITTA_DIV * sag / (BOARD_MIN * BOARD_MIN))
 
 

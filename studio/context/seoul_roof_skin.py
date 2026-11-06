@@ -103,7 +103,8 @@ SPLIT_DEPTH = 2           # a strip with an edge never inside the lobe (a sliver
 RAISED_LIP = 0.15         # the shingle's margin left showing round a raised tile (half a stud): its lip
 MIN_PLATE = 2 * RAISED_LIP   # a raised tile narrower or shorter than this is left out
 CLIP_INSET = 1e-4         # a strip's edge is clipped this far inside it, so an edge on a spine's line counts as inside
-MIN_PIECE = 0.05          # a cut closer than this to the last one is dropped (no sliver shingles)
+MIN_PIECE = 0.5           # a cut closer than this to the last one or to the strip's squared ends is dropped: no sliver
+                          # shingle, shorter than a head joint's opening, whose ends would cross
 WEDGE_MIN = COPLANAR_SET  # an end triangle whose legs are shorter than this is left out (under the house's step)
 EPS = 1e-9
 LAYOUT_MEMO = "roof_skin_layout"   # seoul_memo.on_object's name for layout's plan on its shell

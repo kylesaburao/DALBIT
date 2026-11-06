@@ -96,6 +96,14 @@ def test_levels():
     check(tile_top <= dims.skin_up() + TOL, "a raised tile on a high course stays under skin_up")
 
 
+def test_cuts():
+    """A head joint closer than MIN_PIECE to a strip's ends or the last joint is dropped: no sliver shingle."""
+    near = skin.MIN_PIECE / 2
+    joints = [(near, 1), (5.0, 2), (5.0 + near, 3), (10.0 - near, 4)]
+    cuts = [t for t, _ in skin._cuts(0.0, 10.0, joints, 100.0)]
+    check(cuts == [0.0, 5.0, 10.0], "cuts keep MIN_PIECE apart and off the ends (%s)" % cuts)
+
+
 def test_section(ctx):
     sh = roof.shell(ctx)
     tables = roof.section(ctx)
@@ -119,6 +127,7 @@ def main():
     test_angles()
     test_wedge()
     test_levels()
+    test_cuts()
     test_section(make_ctx())
     if failures:
         sys.exit(1)
