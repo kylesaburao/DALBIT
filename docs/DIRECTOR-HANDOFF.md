@@ -1,36 +1,26 @@
 # Director handoff
 
-## Live state (2026-11-06, brief 46 active): read this first
+## Live state (2026-11-06, briefs 46 and 47 active): read this first
 
-Scope: `docs/prompts/46-stadium-lights-lasers.md` (items 1-32). Process: `docs/DIRECTOR.md` "Speed first". It supersedes the
-stop record below, which is history.
+The spec is `docs/prompts/46-stadium-lights-lasers.md` (items 1 to 67) and `docs/prompts/47-partial-rebuilds.md`. Gaps: `docs/reviews/2026-11-06-stadium-gaps.md`.
 
-- **Rojo (running, connected; don't restart without a reason):** 34872 MOONLIGHT main + auto-pull
-  (`/private/tmp/moonlight-director/autopull.py`), 34873 TestPlace2 at e38c2d5e, 34874 TestPlace at e9c17e36 (obsolete
-  stadium, unused now). Moves: `docs/ops/rojo.md` "Rojo quirks" folder check, then compare a data folder with the disk.
-  `studio/sky/client/BuildVersion.txt` (ignored) is the director's; the auto-pull doesn't update it.
-- **Live in MOONLIGHT, unpublished:** main 96308822. The rig is swapped (e09cb73c): 72 heads, 72 lasers, part locks, song
-  gone. Also the laser system, colours, floor-stop cones, narrow beams (18024ab7), DJ acts, 4 on stage, run speed 1.4,
-  rain fix. **Tell the user not to publish yet:** the DJ swap walks on main fail (NoPath, teleports up to 47.5 studs, a
-  counter empty about 51 s) until b2's fix lands. The user may save.
-- **b2 (club, TestPlace2):** replacing swap walks with anchored bodies on the plan's route, then one Play on TestPlace2 (I
-  move it). Aim spread (items 30, 32): per-head footprints leaning round the ring, Convergence spread, `HeadRange` raised;
-  branch goes to b1, not main. ECLIPSE must stay byte-identical. At about 425k tokens; no replacement near close-out.
-- **b1 (geometry, delivery):** second delivery train, local `b1-46-train` 8cdda414: roof smoothing, item 26 limits,
-  lattice, towers, stage lift removal (item 27), staff B1 PIT stop on the open pit floor (item 28), 15 hanger saddles,
-  laser reach raised. Waits on b2's aim-spread sha, then one regeneration, `--check`, focused suites, gate, release request.
-- **Second delivery turn:** run the folder check; b1 merges; I compare `PreparedNumerics` in MOONLIGHT with disk and heal
-  missing adds with a probe file (reconnect if that fails); then release the writer (sections Production, Stadium, Roof,
-  Towers, Below, as b1 confirms); then one Play in MOONLIGHT, including why lasers 065, 066, 069 miss (streamed-out
-  compounds?), Laser058 clearance, and the expected-diff list. Then tell the user whether it's safe to publish.
-- **Open after that:** the old joints list (6,948 offenders, 1,266 coplanar: scratchpad `joints46/old_items.tsv`) has no
-  owner yet and the user hasn't decided it; b1 owes README, DECISIONS and area files for the rig; ROADMAP row for brief 46;
-  the 12+ `../k-bbq-roblox-b2-46*` worktrees can go after delivery. Unobserved in Play: rays ignoring a character, blue in
-  the stadium.
-- **Waiting on the user:** nothing. They judge the look live after the spread lands. If still bright: ribbon
-  `LightEmission` 1, SpotLight Brightness 3, lasers at 10000 and 5x width.
-- **Corrected claims:** brightness 4 was ECLIPSE's, not the stadium's; a crashed serve isn't lost for good; only a
-  vanishing folder crashes Rojo.
+**Places and serves.** MOONLIGHT `210641bd-9888-4220-b8f3-ba75848fe02f`; TestPlace2 `9dc08133-d961-4d7f-a016-b7fb994ae384` (older district; b2's old lane); TestPlace `f3ab8759-a2cd-4416-afa9-f54486fef43e` (b7's replay). Serves 34872 main, 34873 TestPlace2, 34874 TestPlace; `/private/tmp/moonlight-director/autopull.py` follows main and writes `BuildVersion.txt`. All stay up through compaction.
+
+**Live agents** (address by id; each may be force-handed-back and must be woken by a message; implementers' reports sometimes come to the director, so relay them to their builder):
+- b2 `ab9dbbf1b79fdefbc` (over 570k, winding down): items 63 (branch `b2-46-headcap`), 65, the `Rig.Rings` export and sweep harness fix, then its handover in `docs/builders/b6-club.md`.
+- b3 `a4540be8dd390ea8f`: the rebuild turn (item 57, writer `a10a9c9db418ae271` running on Stadium, Roof, Towers). After the swap it counts DayNight-tagged GardenUplight 139 and GardenBollard 51, then one Play from `docs/builders/b3-stadium-crowd.md`'s list. At the time of writing nothing had swapped: Counter01 72 parts, 0 tagged, root BuildVersion bb180cb3fbe4.
+- b4 `aa99d600e14a0e1ba`: item 50, slices 1 to 5 and strobes merged; slice 6 (`b4-50-sess`), moments, BASELINE lasers (`b4-50-base`), slice 7, `stadium_render` split.
+- b5 `ae60eb3904fabae8f`: item 61 (`b5-46-flash`, `b5-46-notice`, unmerged, sends me ECLIPSE's moved lines), then 62 and 64 as one pattern.
+- b6 `a00416a562bc87366`: item 66, ECLIPSE's cone look; find why a plain copy looked like flat triangles; options with captures first.
+- b7 `a80b7d9b836944037`: brief 47, starting at step 1; holds TestPlace.
+- b8 `a99118af520abc45f`: item 67, rings 0.6x and strips 3x, on a branch, then a rebuild turn I release.
+- b1 stopped at 518k and doesn't get new work.
+
+**Play coverage.** The last full Play passed on 530a878c. Everything after it isn't Play-tested: crowd drift and throws, DJ gear and screens, stadium event, flashes, glowsticks, haze colour, lenses, the image floor pool, strobes, item 60, teleports (item 59, 64b40569). The user was told to hold publishing until the next Play reports.
+
+**Open with the user:** Rust steps (queue the cheap fixes and re-measuring? `docs` has no report; findings were in chat: 78 Seoul Python suites are 68% of 4,167 CPU-s, Luau game code 24%; share the built plan, stop `luau_bundle` copying `studio/`, try newer Python, profile the plan's workers, then a PyO3 kernel for hot loops only). Moving heads on the roof, after seeing the lasers there. b3's stuck-dancer spacing call. Item 48's dropped rib crossings. Old joints list: no owner. Sky bars parked (item 43). `FlashMaxRate` removal waits for a Building rebuild. Stray `studio/npc/tests/studio/npc/tests/.kitcheck/Kit.luau` goes at the next serve restart, since its folder vanishes.
+
+**Process rules added today:** placeholders get an owner, narrowed scope is explicit, an answer check closes each brief (`docs/ops/briefs.md`). Search earlier briefs before calling something new.
 
 ## STOPPED at the user's request — 2026-11-06
 
