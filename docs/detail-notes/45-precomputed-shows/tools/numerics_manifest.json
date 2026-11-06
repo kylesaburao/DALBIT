@@ -1016,11 +1016,11 @@
     "docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py": "4a6b86c6c8ab099b2383bdba8a2fd904e9bb59c94b5c8cccdffdafc7a5946dd2",
     "docs/detail-notes/45-precomputed-shows/tools/prepare_shows.luau": "b317757f91c7dd6d374719b5e997881393a763a8c4dc270cd0a0162db8827e4b",
     "docs/detail-notes/45-precomputed-shows/tools/sharing.py": "308f76c2450ad9ed733058c61c2cda4744d5ab3f8df043613e1bd5b28ec47170",
-    "studio/build/Kit.luau": "e447d3ba3e827ede5793e1b7694623c6c27ebeb60eacc387b0071104e01a205f",
+    "studio/build/Kit.luau": "6b6a403f625b38d2a0440e9c03f3ff9dc1501d2eecadffed2f93a19f34d91b6c",
     "studio/build/Plan.luau": "42eb10bdd6afe39e957fc4539c14764402cd56eff1222182059d4b3c9b55d821",
     "studio/club/ClubLookData.luau": "4a908b7cd9e4fc461dd2a75ba02f3d85a60be2be1833edd479c30cb562037479",
     "studio/club/ClubberLookData.luau": "e1d28aaa37d145f4c9d666aefbcfe6e8b1a177a4b25e16832c3e9251048df942",
-    "studio/club/client/BeamLimit.luau": "777337c82d4c249792ec87f5348124f34b74a7a129a5c553802479c1acab0448",
+    "studio/club/client/BeamLimit.luau": "e1fa989ac6f1c8fabdaafc3dd0136e237633ee567ffa126cbc603647b26f74b8",
     "studio/club/client/ClubBlastsConfig.luau": "6eff07621e0b449605541a0a0f56a936920da8cf9b5a4c3a53d139e5257b8a75",
     "studio/club/client/ClubBlastsLayout.luau": "cddca6043ea04803eed10b1ac291b707112ee43b789d9401eaac5871123aed94",
     "studio/club/client/ClubBlastsNames.luau": "be2f8c388092c564f157e0f445c07e281d08f9ba828d4eed52ea1867eb26300e",
@@ -1341,7 +1341,7 @@
     },
     "Index.luau": {
       "bytes": 6090,
-      "sha256": "8a0f88236a4bf2aa1eec64795025f8b31f84367837a11e2decb66e8d995b20f4"
+      "sha256": "af027a2b5c68503e3f868dcca49f0485b69b79b0aea14b57a4659f13f70538c7"
     },
     "SharedFamilyScene085347e04d9b34a1.luau": {
       "bytes": 138367,
@@ -1435,7 +1435,7 @@
   "scope": "all",
   "sharedBytes": 1955670,
   "sharedModuleCount": 22,
-  "sourceDigest": "3c2e528e6d8a498efe7cb27d64b275ce98dbc062aba3687f79c8e3adb947ef58",
+  "sourceDigest": "57e26e9ab1428c9635aa33f133b47066445f0ee6100b72a2c001cd344acc144b",
   "tracks": [
     {
       "analysisRevision": 782053453.0,
