@@ -20,6 +20,8 @@
 --                        flashes more often
 --     deps.flashOn       seconds a beat flash stays lit (Kit.Detail.FLASH_ON): the time flashBoost holds
 --     deps.warn          prints one warning line (Roblox's warn at runtime); each reason warned once per track
+--     deps.momentFactor  the circle's turn over the lap's for the moment's lap (StadiumMoments.factor, ClubRave.momentFactor);
+--                        nil: 1, the cap's own lap
 --   VenueHeadLevels.write(h, bus, trackKey, songTime, swell, calm, event)
 --     this frame's head levels on bus.heads[N] and bus.headWhite[N] for N = 1 .. deps.heads: the cones' level and
 --     white unless the level's fixtures take the wash's accent and the head's group the room's accent (RaveRigCones'
@@ -68,7 +70,7 @@ local MODULE = "VenueHeadLevels"
 local GRID_BASE = 0
 -- a head with no track: dark
 local DARK = 0
--- the moment's lap factor: the cap's own lap (no ring geometry here; the lap moves aims, never a level)
+-- the moment's lap factor with no deps.momentFactor: the cap's own lap
 local OWN_LAP = 1
 -- a track whose heads' cue list can't be made runs with none
 local NO_CUES: { Cue } = table.freeze({})
@@ -91,6 +93,7 @@ export type Deps = {
 	flashMaxRate: number,
 	flashOn: number,
 	warn: (message: string) -> (),
+	momentFactor: number?,
 }
 
 -- a track's grid: its heads' cue list, its anchor and its beat length (nil: no grid, the heads hold the Glow)
@@ -240,7 +243,8 @@ function VenueHeadLevels.write(
 	f.b, f.beatLen, f.pos = (songTime - grid.anchor) / grid.beatLen, grid.beatLen, songTime
 	h.beat = math.floor(f.b)
 	f.breath, f.base, f.phraseBase = swell, GRID_BASE, GRID_BASE
-	f.unison, f.forced, f.n, f.fastest, f.factor = nil, nil, heads, 1 / deps.flashMaxRate, OWN_LAP
+	f.unison, f.forced, f.n, f.fastest = nil, nil, heads, 1 / deps.flashMaxRate
+	f.factor = if deps.momentFactor ~= nil then deps.momentFactor else OWN_LAP
 	local s = RaveHeadCues.frame(h.headCues, grid.cues, P, f)
 	local L = s.L
 	h.boost = if L ~= nil then L.FlashBoost else nil
