@@ -85,6 +85,12 @@
 --     the frame's wash colour at its breath and runs every cabinet at the frame's energy in the toned accent; BASELINE and
 --     reduce motion hold the washes at the floor, reduce motion the cabinets at Base; a wash or cabinet streaming out goes
 --     back as built and is rebound; no music, and stop, restore every value;
+--   the staff's LIGHTS cues (a stubbed StadiumLightsCues; their decisions studio/club/tests/show/stadium_lights.luau): render's
+--     over.dark holds every head and laser beam dark with the head moving on, over.lasers replace the room's; a dark
+--     cue leaves the washes and cabinets as built, a strips cue holds every strip, bar and reveal full or dark, and each comes
+--     back on the next frame; no music clears the cue and stop stops it; through a whole STROBE BURST on the real rules, over a
+--     frame whose heads and lasers pulse, no head, cone, laser, wash or cabinet changes (the same frames do without the cue)
+--     and the strips' flashes a second stay at or under the venue's Show.Flash.MaxRate;
 --   the forced scene: the rig's attribute (the venue's Show.ForceScene) reaches the frame's input as a SceneId, a bad
 --     value warns once and plays the plan, and clearing it returns to the plan.
 local kitSrc, partsSrc, readSrc, rowsSrc, showSrc, prodSrc, soundSrc, headsSrc, fanSrc, rigSrc, sessionSrc, pySrc, conesSrc, hazeSrc, plansSrc, limitSrc, stopsSrc, compoundsSrc, castSrc, systemSrc, framePySrc, stripsSrc, ledSrc, watchSrc, fixturesSrc =
@@ -639,6 +645,49 @@ for _, key in laserKeys do
 end
 check(pattern, "each laser beam is on or off with its ray")
 check(scaled, "a lit beam's brightness and transparency come from the frame and the room's values")
+
+-- a staff cue on top of the frame: dark holds every beam off, its laser frames replace the room's
+do
+	local function allBeams(on: boolean): boolean
+		for _, key in laserKeys do
+			for _, b in laserBeams(key) do
+				if b.Enabled ~= on then
+					return false
+				end
+			end
+		end
+		return true
+	end
+	local function rays(level: number): any
+		return laserFrame(function(k: number): RoomTypes.LaserRay
+			return { x = restX(k), y = 0.5, intensity = level, role = BASE, valid = true }
+		end, 2, 0.5)
+	end
+	local allLit, allOff = rays(1), rays(0)
+	StadiumRig.render(rig, allLit, colours, 1 / 60)
+	check(allBeams(true), "the room's frames light every beam")
+	StadiumRig.render(rig, allLit, colours, 1 / 60, { dark = true })
+	check(allBeams(false), "a dark cue holds every beam off over the room's frames")
+	StadiumRig.render(rig, allLit, colours, 1 / 60)
+	check(allBeams(true), "the frame after a dark cue every beam is back")
+	StadiumRig.render(rig, allOff, colours, 1 / 60, { dark = false, lasers = allLit.room.lasers })
+	check(allBeams(true), "a cue's laser frames replace the room's")
+	StadiumRig.render(rig, allOff, colours, 1 / 60, { dark = false })
+	check(allBeams(false), "a cue with no laser frames leaves the room's")
+	-- the heads under a dark cue: dark, still moving with the show, and lit where it stands the frame after
+	StadiumRig.render(rig, aimAll(0, 0, 1), colours, 1)
+	local lens = select(4, headParts(key1))
+	local aimed = lens.CFrame.RightVector
+	StadiumRig.render(rig, aimAll(0.5, 0, 1), colours, 1, { dark = true })
+	local turned = lens.CFrame.RightVector
+	check(spotOf(lens).Enabled == false, "a dark cue holds the heads dark")
+	check(
+		aimed.X ~= turned.X or aimed.Y ~= turned.Y or aimed.Z ~= turned.Z,
+		"a head moves on with its intent while dark"
+	)
+	StadiumRig.render(rig, aimAll(0.5, 0, 1), colours, 1)
+	check(spotOf(lens).Enabled == true, "the frame after a dark cue the heads are lit")
+end
 
 -- a laser's beam ends in the world, from its model's name and beam number
 local function laserEnd(key: string, k: number): (any, any, any)
@@ -1399,6 +1448,27 @@ modules.StadiumBlasts = {
 		blastCalls.stop += 1
 	end,
 }
+-- the staff's LIGHTS cues' calls and what step gives
+local StadiumLightsRules = require("../client/StadiumLightsRules")
+local ClubLightsNames = require("../client/ClubLightsNames")
+local ClubLightsConfig = require("../client/ClubLightsConfig")
+local cueCalls: any = { start = 0, clear = 0, stop = 0, over = nil }
+modules.StadiumLightsCues = {
+	start = function(deps: any): any
+		cueCalls.start += 1
+		cueCalls.deps = deps
+		return {}
+	end,
+	step = function(): any
+		return cueCalls.over
+	end,
+	clear = function()
+		cueCalls.clear += 1
+	end,
+	stop = function()
+		cueCalls.stop += 1
+	end,
+}
 local HazeNames = modules.StadiumHaze.Names
 local bus = RaveBuses.new()
 local GLOW: number = assert(ClubRave.params(Kit.ClubLife.Client)).cones.Glow
@@ -1548,6 +1618,7 @@ check(
 	blastCalls.start == 1 and blastCalls.deps.entry == venue and blastCalls.deps.plan == SeoulShowPlan,
 	"the session starts the venue's blasts over its entry and plan"
 )
+check(cueCalls.start == 1 and cueCalls.deps.entry == venue, "the session starts the staff's cues over its entry")
 
 -- the haze's emitters' rates, in cell order, and whether each is its cell's rate at a step
 local H = venue.Haze
@@ -2583,6 +2654,113 @@ check(litAtBuilt(allLit), "no music leaves every strip and bar as built")
 tagAdded:Fire(music)
 render:Fire(1 / 60)
 check(showsLevels(allLit, 1), "the music back, they move again")
+check(cueCalls.clear >= 1, "no music clears the staff's cue")
+-- a staff cue's strips: full or dark in place of the room's levels, the room's again the next frame
+local function allAt(t: number): boolean
+	for _, l in allLit do
+		if not near(l.part.Transparency, t) then
+			return false
+		end
+	end
+	return true
+end
+cueCalls.over = { dark = false, lit = true }
+render:Fire(1 / 60)
+check(allAt(ledT(D.LED_PEAK)), "a cue's lit holds every strip, bar and reveal full")
+cueCalls.over = { dark = false, lit = false }
+render:Fire(1 / 60)
+check(allAt(ledT(0)), "a cue's unlit holds every strip, bar and reveal dark")
+cueCalls.over = nil
+render:Fire(1 / 60)
+check(showsLevels(allLit, 1), "the cue over, the room's levels again")
+do
+	-- every head, cone, laser and wash light's level now
+	local function levelsNow(): { any }
+		local out: { any } = {}
+		local function take(root: any)
+			for _, d in root:GetDescendants() do
+				if d.ClassName == "Beam" or d.ClassName == "SpotLight" then
+					table.insert(out, d.Enabled)
+					table.insert(out, d.Brightness)
+					table.insert(out, d.Transparency or false)
+				end
+			end
+		end
+		take(rigModel)
+		local drawnCones = Mock.workspace:FindFirstChild(StadiumRigNames.ConesFolder)
+		if drawnCones ~= nil then
+			take(drawnCones)
+		end
+		return out
+	end
+	local function changes(a: { any }, b: { any }): number
+		local n = 0
+		for i, v in a do
+			n += if v ~= b[i] then 1 else 0
+		end
+		return n
+	end
+	-- a frame with the room's levels whose heads and lasers stand at level
+	local function pulsing(level: number): any
+		local f = roomFrame(1, 0, ACCENT_A)
+		local aimed: any = aimAll(0, 0, level)
+		f.heads, f.headCount = aimed.heads, aimed.headCount
+		f.room.lasers = (laserFrame(function(k: number): RoomTypes.LaserRay
+			return { x = restX(k), y = 0.5, intensity = level, role = BASE, valid = true }
+		end, 1, level) :: any).room.lasers
+		f.room.hasLasers = true
+		return f
+	end
+	local pulseUp, pulseDown = pulsing(1), pulsing(0.25)
+	frame = pulseUp
+	render:Fire(1 / 60)
+	local was = levelsNow()
+	frame = pulseDown
+	render:Fire(1 / 60)
+	check(changes(was, levelsNow()) > 0, "with no cue the frames' pulse changes the heads' and lasers' levels")
+
+	local cap = venue.Show.Flash.MaxRate
+	local cueAt = 2000
+	local span = ClubLightsConfig.Span[ClubLightsNames.Kind.Strobe]
+	local cueAttrs: { [string]: any } = {
+		[ClubLightsNames.Attr.Kind] = ClubLightsNames.Kind.Strobe,
+		[ClubLightsNames.Attr.At] = cueAt,
+		[ClubLightsNames.Attr.Until] = cueAt + span,
+	}
+	local function cueRead(name: string): unknown
+		return cueAttrs[name]
+	end
+	local rules = StadiumLightsRules.new({
+		flashGap = 1 / cap,
+		flashOn = D.FLASH_ON,
+		beat = venue.Rave.NominalBeat,
+		params = nil,
+		projectors = nil,
+		warn = function() end,
+	})
+	StadiumLightsRules.read(rules, cueRead)
+	local heldLevels = levelsNow()
+	local levelChanges, flashCount, litBefore = 0, 0, false
+	local burstFrames = 240
+	for i = 0, burstFrames - 1 do
+		local now = cueAt + span * i / burstFrames
+		frame = if i % 2 == 0 then pulseUp else pulseDown
+		cueCalls.over = StadiumLightsRules.step(rules, TRACK, 20, false, now, cueRead)
+		render:Fire(span / burstFrames)
+		local levels = levelsNow()
+		levelChanges += changes(heldLevels, levels)
+		heldLevels = levels
+		local litNow = near(strips[1].part.Transparency, ledT(D.LED_PEAK))
+		flashCount += if litNow and not litBefore then 1 else 0
+		litBefore = litNow
+	end
+	cueCalls.over = nil
+	check(levelChanges == 0, `a STROBE BURST changes no head, cone or laser level ({levelChanges})`)
+	check(flashCount > 0 and flashCount / span <= cap, `the strips flash within the cap ({flashCount} in {span} s)`)
+	frame = roomFrame(1, 1, ACCENT_A)
+	render:Fire(1 / 60)
+	check(showsLevels(allLit, 1), "the burst over, the room's levels again")
+end
 -- the stadium's tower lines have no parts in this rig, so their fixtures are the one thing StadiumStrips says
 local TOWER_GAP = `{#SeoulShowPlan.Towers.ArchDomains} of `
 local noWarn = true
@@ -2594,8 +2772,10 @@ end
 check(noWarn, `the rig's runs and bars warn nothing ({Mock.warnings[1]})`)
 
 -- stop: Transparency and Color as built, nothing left connected
+local cueStops = cueCalls.stop
 leds.scope:clean()
 leds.release()
+check(cueCalls.stop == cueStops + 1, "stop stops the staff's cues")
 check(litAtBuilt(allLit), "stop restores every strip's and bar's Transparency and Color")
 check(cornersAtBuilt(), "the column-corner strips are as built after stop")
 check(
@@ -3028,6 +3208,22 @@ do
 	render:Fire(100)
 	check(washesAt(1), "a row at the track's peak energy lights every wash at full")
 	check(washesIn(VIOLET), "the washes take the frame's wash colour")
+	cueCalls.over = { dark = true, lit = false }
+	render:Fire(1 / 60)
+	check(allBuilt(), "a dark cue leaves every wash and cabinet off, as built")
+	cueCalls.over = nil
+	render:Fire(100)
+	check(washesAt(1), "the dark cue over, the washes light again")
+	cueCalls.over = { dark = false, hold = true, lit = false }
+	frame = roomFrame(1, 0, ACCENT_A)
+	frame.energy = 0.1
+	local heldRate = cabinets[1].e.Rate
+	render:Fire(1 / 60)
+	check(washesAt(1) and cabinets[1].e.Rate == heldRate, "a held cue leaves the washes and cabinets as they stand")
+	cueCalls.over = nil
+	frame = roomFrame(1, 0, ACCENT_A)
+	frame.energy = 0.25
+	render:Fire(100)
 	check(cabinetsAt(RATE * 0.25, 1), "the cabinets run at the frame's energy")
 	-- the toned accent: white toned HZ.Tone toward the accent, in the mock's one ColorSequence
 	local white = Kit.LightColorLed

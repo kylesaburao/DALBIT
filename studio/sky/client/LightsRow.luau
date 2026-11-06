@@ -6,7 +6,7 @@
 --   LightsRow.Commands    -- the staff chat commands whose alias the sky keeps here, by SkyNames.Command key:
 --                         -- "/lights <kind>" asks for one of ClubLightsNames.KINDS, in any case
 --   LightsRow.lit(running, auto) -> string
---     the cue chip to light from the cue this client's ClubLightsRig shows (the local player's
+--     the cue chip to light from the cue this client shows, ECLIPSE's or the stadium's (the local player's
 --     ClubLightsNames.Player.Running, as read): its kind while one runs (a string), else auto (the AUTO kind: the show
 --     is the music's). The rig's own end, so BLACKOUT DROP goes dark at its drop and LASER SWEEP after its bars.
 --   LightsRow.window(at, seconds, now) -> number?
