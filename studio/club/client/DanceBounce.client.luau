@@ -1,24 +1,31 @@
 --!strict
--- The bounce (brief 18 item 33, the user: "plus a per-beat bounce layer for energy"): while the club is hyped (a hard
--- track, or the event: DanceTempo.hyped), every dancing body in ECLIPSE dips its root on each beat of the playing
--- track's grid, laid on its dance on this client alone (no animation, nothing replicated). The dip is DanceTempo.dip's
--- (Kit.ClubLife BounceDepth, BounceAttack, BounceDecay), none for an airborne move (DanceBeats' airborne), for a
--- BounceSkip move (the DJs' deck loops, whose hands stay on the decks) or with reduce motion on (the player attribute
--- ClubLife's ReduceMotion names).
--- Who dances: every BounceScan seconds, the models in Workspace.<CrowdFolder> (ClubLife's crowd and DJs) and the
--- players' characters standing in the club (ClubMin..ClubMax, not the vestibule: the box DanceHud keeps the local
--- player's InEclipse attribute from, tested here for every player since that attribute is each client's own and does
--- not replicate), each with an R15 LowerTorso Root joint (a Motor6D, or an AnimationConstraint on Roblox's newer
--- rigs, which the place's characters and crowd have; both carry Transform), whose Animator plays a track whose animation id is a
--- DanceBeats animation's (ClubLife's Anim_<Name>); the first such track playing is its dance. Each frame (RunService.Stepped, after the Animator has written the joints'
--- Transform) a dancer whose dance still plays has its Root joint's Transform lowered by the dip.
--- The track's bpm is ClubLife's Tempo_<key> (Kit.Emotes' TempoPrefix), its downbeat the first cue of CueMap_<key>
--- (CueMapPrefix), its time DanceTempo.track's on the ECLIPSE AudioPlayer (DancePlay.musicOf); the event SkySync's
--- (DancePlay.eventOf). A hyped track with no Tempo attribute has no bounce, and warns once per track. With the Dancers
--- switch on (ClubLife's ShowBeatDancers) the beat is the show's shared one instead (DanceTempo.grid, dipAt), so a
--- tempo that drifts moves the bounce with it; off, or no shared beat for the track (DanceTempo warns once), the
--- Tempo and CueMap grid above. The club test is
--- ClubZone's, every name ClubClientNames'.
+-- The bounce (brief 18 item 33, the user: "plus a per-beat bounce layer for energy"; per venue, brief 46 item 42): while
+-- the venue the local player is in is hyped, every dancing body in that venue dips its root on each beat of the playing
+-- track's grid, laid on its dance on this client alone (no animation, nothing replicated). Outside every venue
+-- (VenueHere.at nil: ECLIPSE's vestibule too) the venue taken is ECLIPSE, whose crowd bounces wherever it is seen from. The dip is DanceTempo.dip's (Kit.ClubLife
+-- BounceDepth, BounceAttack, BounceDecay), none for an airborne move (DanceBeats' airborne), for a BounceSkip move (the
+-- DJs' deck loops, whose hands stay on the decks) or with reduce motion on (the player attribute ClubLife's ReduceMotion
+-- names).
+-- Hyped: in ECLIPSE DanceTempo.hyped (a hard track, or the event, SkySync's: DancePlay.eventOf). In any other venue a key
+-- of its own hard set by the same rule, as its crowd reads it (DanceTempo.hyped's hard: VenueSets.hardOf, Kit.Sound.Party's
+-- list its Kit.ShowVenues entry's Lists.Hard names); it has no event a client can read (its event folder is in
+-- ServerStorage).
+-- Who dances: every BounceScan seconds, the models in Workspace.<CrowdFolder> (the venue's Configuration's: its crowd
+-- and DJs) and the players' characters VenueHere.at places in the same venue (tested here for every player since the
+-- InEclipse attribute is each client's own and does not replicate), each with an R15 LowerTorso Root joint (a Motor6D,
+-- or an AnimationConstraint on Roblox's newer rigs, which the place's characters and crowd have; both carry Transform),
+-- whose Animator plays a track whose animation id is a DanceBeats animation's (ClubLife's Anim_<Name>: the ids are one
+-- set, so the other venues' Configurations carry none); the first such track playing is its dance. A body streamed out
+-- isn't in the folder, and one walking in plays no dance, so neither is held. Each frame (RunService.Stepped, after the
+-- Animator has written the joints' Transform) a dancer whose dance still plays has its Root joint's Transform lowered by
+-- the dip. A scan's dancers and venue change together, so a crossing never lays one venue's beat on another's bodies.
+-- A venue's pieces are built on first use in a spawned setup (VenueSets). Its track's bpm is its Configuration's
+-- Tempo_<key> (Kit.Emotes' TempoPrefix), its downbeat the first cue of CueMap_<key> (CueMapPrefix), its time
+-- DanceTempo.track's on its AudioPlayer (VenueMusic.of). A hyped track with no Tempo attribute has no bounce, and warns
+-- once per track; a venue other than ECLIPSE with no AudioPlayer warns once. With its ShowBeatDancers attribute on the
+-- beat is the show's shared one instead (DanceTempo.grids over ClubBeatPlace.source(id), dipAt), so a tempo that drifts
+-- moves the bounce with it; off, or no shared beat for the track (warned once), the Tempo and CueMap grid above. Every
+-- name is ClubClientNames'.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitClub.DanceBounce. Mirror of
 -- studio/club/client/DanceBounce.client.luau in the project folder.
 local Players = game:GetService("Players")
@@ -29,9 +36,15 @@ local N = require("./ClubClientNames")
 local DanceTempo = require("./DanceTempo")
 -- the generated beats table (studio/anim/build_anims.py), typed as DanceTempo reads it
 local DanceBeats: { [string]: DanceTempo.Beat } = require("./DanceBeats")
-local ClubZone = require("./ClubZone")
+local ClubBeatPlace = require("./ClubBeatPlace")
 local ClubWarn = require("./ClubWarn")
-local C, G, CLASS, BODY = N.Config, N.Geometry, N.Class, N.Character
+local VenueHere = require("./VenueHere")
+local VenueMusic = require("./VenueMusic")
+local VenueNames = require("./VenueNames")
+local VenueSets = require("./VenueSets")
+local Kit = require("../DalbitShared/Kit")
+local Scope = require("../DalbitShared/Scope")
+local C, CLASS, BODY = N.Config, N.Class, N.Character
 local warnOnce = ClubWarn.new(script.Name, warn)
 
 local player = Players.LocalPlayer
@@ -47,8 +60,9 @@ end
 
 local TEMPO_PREFIX: string = emotes:GetAttribute(N.Emotes.TempoPrefix)
 local CUE_PREFIX: string = emotes:GetAttribute(N.Emotes.CueMapPrefix)
-local music = DancePlay.musicOf()
 local eventOn = DancePlay.eventOf(life)
+-- everything this script connects, cleaned when it goes
+local scope = Scope.new()
 
 -- the DanceBeats animations by their uploaded id's digits (ids of 0 are not uploaded)
 local names: { [string]: string } = {}
@@ -59,12 +73,61 @@ for name in DanceBeats do
 	end
 end
 
-local downbeats: { [string]: number } = {} -- each track's first downbeat, parsed once
+-- one venue's pieces (the header's)
+type Venue = {
+	id: string,
+	config: Configuration,
+	music: () -> Instance?,
+	grid: ((key: string?) -> DanceTempo.Grid?)?,
+	hyped: (key: string) -> boolean,
+	downbeats: { [string]: number }, -- each track's first downbeat, parsed once
+}
+
+-- whether a key is in the venue's hyped set, by the header's rule
+local function hypedOf(id: string): (key: string) -> boolean
+	if id == VenueNames.Default then
+		return function(key: string): boolean
+			return DanceTempo.hyped(eventOn(), key)
+		end
+	end
+	local hard = VenueSets.hardOf(Kit.ShowVenues[id], Kit.Sound.Party)
+	return function(key: string): boolean
+		return DanceTempo.hyped(false, key, hard)
+	end
+end
+
+-- builds a venue's pieces (its source and music may wait, so VenueSets runs it in its own thread)
+local function buildVenue(id: string): Venue
+	local config = VenueHere.config(id)
+	if config == nil then
+		error("its Configuration has not arrived")
+	end
+	local ok, source = pcall(ClubBeatPlace.source, id)
+	if not ok then
+		warnOnce("no shared beat source, so the bounce keeps the cue map's grid", id .. ": " .. tostring(source))
+	end
+	return {
+		id = id,
+		config = config,
+		music = VenueMusic.of(id, scope),
+		grid = if ok
+			then DanceTempo.grids(source, function(): boolean
+				return config:GetAttribute(C.ShowBeatDancers) == true
+			end, warnOnce)
+			else nil,
+		hyped = hypedOf(id),
+		downbeats = {},
+	}
+end
+local venues = VenueSets.new(buildVenue, function(fn: () -> ())
+	task.spawn(fn)
+end, warnOnce, "the venue's pieces failed to build: no bounce there")
 
 -- a dancer: its Root joint (one of motor and constraint is set, the joint's own class) and its dance
 type Dancer =
 	{ joint: Instance, motor: Motor6D?, constraint: AnimationConstraint?, track: AnimationTrack, name: string }
 local dancers: { Dancer } = {}
+local venue: Venue? = nil -- the venue dancers were scanned in
 
 -- the body's R15 Root joint and, by its class, the Motor6D or the AnimationConstraint it is; nil when it has neither
 local function rootJoint(body: Instance): (Instance?, Motor6D?, AnimationConstraint?)
@@ -99,31 +162,41 @@ local function dancerOf(body: Instance): Dancer?
 	return nil
 end
 
+-- the venue a body's root stands in; nil outside them all or with no root
+local function venueOf(body: Model?): string?
+	local root = if body ~= nil then body:FindFirstChild(BODY.RootPart) else nil
+	if root == nil or not root:IsA(CLASS.BasePart) then
+		return nil
+	end
+	return VenueHere.at((root :: BasePart).Position)
+end
+
+-- the dancers of the local player's venue (ECLIPSE outside them all): its crowd folder and the players in it
 local function scan()
+	local here = VenueSets.scanVenue(venueOf(player.Character), VenueNames.Default)
+	local v = venues.get(here)
 	local found = {}
-	local function add(body: Instance)
-		local d = dancerOf(body)
-		if d ~= nil then
-			table.insert(found, d)
+	if v ~= nil then
+		local function add(body: Instance)
+			local d = dancerOf(body)
+			if d ~= nil then
+				table.insert(found, d)
+			end
 		end
-	end
-	local crowd = workspace:FindFirstChild(cfg(C.CrowdFolder))
-	if crowd ~= nil then
-		for _, body in crowd:GetChildren() do
-			add(body)
+		local crowd = workspace:FindFirstChild(v.config:GetAttribute(C.CrowdFolder))
+		if crowd ~= nil then
+			for _, body in crowd:GetChildren() do
+				add(body)
+			end
 		end
-	end
-	local clubMin, clubMax, vestMin, vestMax = cfg(G.ClubMin), cfg(G.ClubMax), cfg(G.VestibuleMin), cfg(G.VestibuleMax)
-	for _, p in Players:GetPlayers() do
-		local body = p.Character
-		local root = if body ~= nil then body:FindFirstChild(BODY.RootPart) else nil
-		if body ~= nil and root ~= nil and root:IsA(CLASS.BasePart) then
-			if ClubZone.inClub((root :: BasePart).Position, clubMin, clubMax, vestMin, vestMax) then
+		for _, p in Players:GetPlayers() do
+			local body = p.Character
+			if body ~= nil and VenueSets.scanned(here, venueOf(body)) then
 				add(body)
 			end
 		end
 	end
-	dancers = found
+	dancers, venue = found, v
 end
 
 -- the scan runs every BounceScan seconds while this script lives
@@ -135,15 +208,15 @@ task.spawn(function()
 	end
 end)
 
--- the track's first downbeat, parsed once per track
-local function downbeatOf(key: string): number
-	local known = downbeats[key]
+-- the track's first downbeat in the venue, parsed once per track
+local function downbeatOf(v: Venue, key: string): number
+	local known = v.downbeats[key]
 	if known ~= nil then
 		return known
 	end
-	local map = cfg(CUE_PREFIX .. key)
+	local map = v.config:GetAttribute(CUE_PREFIX .. key)
 	local downbeat = DanceTempo.downbeat(if type(map) == "string" then map else nil)
-	downbeats[key] = downbeat
+	v.downbeats[key] = downbeat
 	return downbeat
 end
 
@@ -159,18 +232,23 @@ end
 
 local stepped = RunService.Stepped:Connect(function()
 	local calm = cfg(C.ReduceMotion)
-	if #dancers == 0 or (calm ~= nil and player:GetAttribute(calm) == true) then
+	local v = venue
+	if v == nil or #dancers == 0 or (calm ~= nil and player:GetAttribute(calm) == true) then
 		return
 	end
-	local audio = music()
+	local audio = v.music()
 	if audio == nil then
+		-- ECLIPSE's streams in with its Rig, and its dancers with it
+		if v.id ~= VenueNames.Default then
+			warnOnce("no AudioPlayer streamed in: no bounce", v.id)
+		end
 		return
 	end
 	local key, seconds = DanceTempo.track(audio)
-	if key == nil or seconds == nil or not DanceTempo.hyped(eventOn(), key) then
+	if key == nil or seconds == nil or not v.hyped(key) then
 		return
 	end
-	local grid = DanceTempo.grid(key)
+	local grid = if v.grid ~= nil then v.grid(key) else nil
 	if grid ~= nil then
 		local beats = grid.at(seconds)
 		if beats == nil then
@@ -187,12 +265,12 @@ local stepped = RunService.Stepped:Connect(function()
 		end
 		return
 	end
-	local bpm = cfg(TEMPO_PREFIX .. key)
+	local bpm = v.config:GetAttribute(TEMPO_PREFIX .. key)
 	if type(bpm) ~= "number" then
 		warnOnce("no Tempo attribute for a hyped track: no bounce", key)
 		return
 	end
-	local downbeat = downbeatOf(key)
+	local downbeat = downbeatOf(v, key)
 	for _, d in dancers do
 		if d.track.IsPlaying and d.joint.Parent ~= nil then
 			local dip = DanceTempo.dip(d.name, bpm, seconds, downbeat)
@@ -206,4 +284,5 @@ end)
 script.Destroying:Connect(function()
 	alive = false
 	stepped:Disconnect()
+	scope:clean()
 end)
