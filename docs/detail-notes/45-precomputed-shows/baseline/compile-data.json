@@ -1,0 +1,412 @@
+{
+  "parity": {
+    "VenueTrack": {
+      "checksum": 29790933,
+      "length": 17249
+    },
+    "VenueRigSession": {
+      "checksum": 811174088,
+      "length": 14370
+    },
+    "SeoulRoom": {
+      "checksum": 790218547,
+      "length": 4774
+    },
+    "RaveRigVenue": {
+      "checksum": 76816189,
+      "length": 10951
+    },
+    "VenueShow": {
+      "checksum": 887225895,
+      "length": 16255
+    },
+    "SeoulManifest": {
+      "checksum": 16793059,
+      "length": 9715
+    }
+  },
+  "startDuration": 0.006447875013691373,
+  "status": "started",
+  "measurement": {
+    "current": "StadiumVoltageEuphoria",
+    "t0": 12419.87754079167,
+    "status": "done",
+    "total": 91.06146437500138,
+    "events": [
+      {
+        "kind": "prepareStart",
+        "key": "EclipseAcidWasteland",
+        "t": 0.000004458328476175666
+      },
+      {
+        "duration": 1.5111262499995064,
+        "kind": "prepareEnd",
+        "key": "EclipseAcidWasteland",
+        "t": 1.5111305833270308
+      },
+      {
+        "kind": "prepareStart",
+        "key": "EclipseDarkHouse",
+        "t": 1.5143237083248096
+      },
+      {
+        "duration": 4.169659458333626,
+        "kind": "prepareEnd",
+        "key": "EclipseDarkHouse",
+        "t": 5.683983041672036
+      },
+      {
+        "kind": "prepareStart",
+        "key": "EclipseDarkMatter",
+        "t": 5.722810583334649
+      },
+      {
+        "duration": 1.531191416666843,
+        "kind": "prepareEnd",
+        "key": "EclipseDarkMatter",
+        "t": 7.25400187500054
+      },
+      {
+        "kind": "prepareStart",
+        "key": "EclipseDarkTechno",
+        "t": 7.2671437916578725
+      },
+      {
+        "duration": 4.118455666670343,
+        "kind": "prepareEnd",
+        "key": "EclipseDarkTechno",
+        "t": 11.385599333327264
+      },
+      {
+        "kind": "prepareStart",
+        "key": "EclipseGravityPulse",
+        "t": 11.398978875004104
+      },
+      {
+        "duration": 0.7151492916600546,
+        "kind": "prepareEnd",
+        "key": "EclipseGravityPulse",
+        "t": 12.114128166664159
+      },
+      {
+        "kind": "prepareStart",
+        "key": "EclipseHardstyle",
+        "t": 12.12163379167032
+      },
+      {
+        "duration": 1.4889278333284892,
+        "kind": "prepareEnd",
+        "key": "EclipseHardstyle",
+        "t": 13.610561499997857
+      },
+      {
+        "kind": "prepareStart",
+        "key": "EclipseIndustrialHeartbeat",
+        "t": 13.64130345833837
+      },
+      {
+        "duration": 1.6211251666536555,
+        "kind": "prepareEnd",
+        "key": "EclipseIndustrialHeartbeat",
+        "t": 15.262428416666808
+      },
+      {
+        "kind": "prepareStart",
+        "key": "EclipseMinimalTechno",
+        "t": 15.269225416661357
+      },
+      {
+        "duration": 3.6265370416658698,
+        "kind": "prepareEnd",
+        "key": "EclipseMinimalTechno",
+        "t": 18.895762458327226
+      },
+      {
+        "kind": "prepareStart",
+        "key": "EclipseTechnoPulse",
+        "t": 18.90145874999871
+      },
+      {
+        "duration": 4.308132916659815,
+        "kind": "prepareEnd",
+        "key": "EclipseTechnoPulse",
+        "t": 23.209591541672125
+      },
+      {
+        "kind": "prepareStart",
+        "key": "MusicEclipse",
+        "t": 23.214269833333674
+      },
+      {
+        "duration": 4.526919374999125,
+        "kind": "prepareEnd",
+        "key": "MusicEclipse",
+        "t": 27.741189083331847
+      },
+      {
+        "kind": "prepareStart",
+        "key": "StadiumBigRoomHouseD",
+        "t": 27.766247999999905
+      },
+      {
+        "duration": 3.267958875003387,
+        "kind": "prepareEnd",
+        "key": "StadiumBigRoomHouseD",
+        "t": 31.03420675000234
+      },
+      {
+        "kind": "prepareStart",
+        "key": "StadiumCelestialDance",
+        "t": 31.042743124999106
+      },
+      {
+        "duration": 4.204766750000999,
+        "kind": "prepareEnd",
+        "key": "StadiumCelestialDance",
+        "t": 35.24750983333797
+      },
+      {
+        "kind": "prepareStart",
+        "key": "StadiumDreamySynthHouse",
+        "t": 35.25426779166446
+      },
+      {
+        "duration": 4.605827291670721,
+        "kind": "prepareEnd",
+        "key": "StadiumDreamySynthHouse",
+        "t": 39.86009495833423
+      },
+      {
+        "kind": "prepareStart",
+        "key": "StadiumDrivingTechno",
+        "t": 39.86494341665821
+      },
+      {
+        "duration": 0.7296722916798899,
+        "kind": "prepareEnd",
+        "key": "StadiumDrivingTechno",
+        "t": 40.594615583337145
+      },
+      {
+        "kind": "prepareStart",
+        "key": "StadiumEarthriseTrance",
+        "t": 40.6182817916706
+      },
+      {
+        "duration": 4.634603291662643,
+        "kind": "prepareEnd",
+        "key": "StadiumEarthriseTrance",
+        "t": 45.25288504167111
+      },
+      {
+        "kind": "prepareStart",
+        "key": "StadiumEtherealHardstyle",
+        "t": 45.25930762500502
+      },
+      {
+        "duration": 0.5028684583230643,
+        "kind": "prepareEnd",
+        "key": "StadiumEtherealHardstyle",
+        "t": 45.762175958327134
+      },
+      {
+        "kind": "prepareStart",
+        "key": "StadiumEuphoriaRide",
+        "t": 45.76754495833302
+      },
+      {
+        "duration": 4.713834333335399,
+        "kind": "prepareEnd",
+        "key": "StadiumEuphoriaRide",
+        "t": 50.481379041666514
+      },
+      {
+        "kind": "prepareStart",
+        "key": "StadiumFrostLine",
+        "t": 50.486162166664144
+      },
+      {
+        "duration": 4.025524666663841,
+        "kind": "prepareEnd",
+        "key": "StadiumFrostLine",
+        "t": 54.5116866666649
+      },
+      {
+        "kind": "prepareStart",
+        "key": "StadiumGlassHorizon",
+        "t": 54.53402179166733
+      },
+      {
+        "duration": 3.7488394166575745,
+        "kind": "prepareEnd",
+        "key": "StadiumGlassHorizon",
+        "t": 58.28286104166182
+      },
+      {
+        "kind": "prepareStart",
+        "key": "StadiumHardstyle",
+        "t": 58.288717624993296
+      },
+      {
+        "duration": 1.5902809583349153,
+        "kind": "prepareEnd",
+        "key": "StadiumHardstyle",
+        "t": 59.87899841666513
+      },
+      {
+        "kind": "prepareStart",
+        "key": "StadiumIgniteTheHorizon",
+        "t": 59.889559708331944
+      },
+      {
+        "duration": 4.704193458339432,
+        "kind": "prepareEnd",
+        "key": "StadiumIgniteTheHorizon",
+        "t": 64.59375308333256
+      },
+      {
+        "kind": "prepareStart",
+        "key": "StadiumLegendaryHardstyle",
+        "t": 64.60293483332498
+      },
+      {
+        "duration": 1.5535514583461918,
+        "kind": "prepareEnd",
+        "key": "StadiumLegendaryHardstyle",
+        "t": 66.15648604166927
+      },
+      {
+        "kind": "prepareStart",
+        "key": "StadiumMelodicProgressive",
+        "t": 66.1758703749947
+      },
+      {
+        "duration": 3.294437166667194,
+        "kind": "prepareEnd",
+        "key": "StadiumMelodicProgressive",
+        "t": 69.47030749999976
+      },
+      {
+        "kind": "prepareStart",
+        "key": "StadiumOverdriveRave",
+        "t": 69.48213066667086
+      },
+      {
+        "duration": 0.8254672083276091,
+        "kind": "prepareEnd",
+        "key": "StadiumOverdriveRave",
+        "t": 70.30759774999751
+      },
+      {
+        "kind": "prepareStart",
+        "key": "StadiumPeakTimeTechno",
+        "t": 70.31329933332745
+      },
+      {
+        "duration": 1.6049785416689701,
+        "kind": "prepareEnd",
+        "key": "StadiumPeakTimeTechno",
+        "t": 71.91827770833333
+      },
+      {
+        "kind": "prepareStart",
+        "key": "StadiumPlainHardstyle",
+        "t": 71.92474524999852
+      },
+      {
+        "duration": 1.5308665833290434,
+        "kind": "prepareEnd",
+        "key": "StadiumPlainHardstyle",
+        "t": 73.45561170832661
+      },
+      {
+        "kind": "prepareStart",
+        "key": "StadiumRave",
+        "t": 73.47827033333306
+      },
+      {
+        "duration": 0.7368788333260454,
+        "kind": "prepareEnd",
+        "key": "StadiumRave",
+        "t": 74.21514904165815
+      },
+      {
+        "kind": "prepareStart",
+        "key": "StadiumReactorSurge",
+        "t": 74.2222756666597
+      },
+      {
+        "duration": 2.782487458345713,
+        "kind": "prepareEnd",
+        "key": "StadiumReactorSurge",
+        "t": 77.00476308332873
+      },
+      {
+        "kind": "prepareStart",
+        "key": "StadiumRisingBeyondTheStars",
+        "t": 77.00952191666875
+      },
+      {
+        "duration": 3.434036124992417,
+        "kind": "prepareEnd",
+        "key": "StadiumRisingBeyondTheStars",
+        "t": 80.44355791666021
+      },
+      {
+        "kind": "prepareStart",
+        "key": "StadiumTechnoRave",
+        "t": 80.45190250000451
+      },
+      {
+        "duration": 1.1640731666557258,
+        "kind": "prepareEnd",
+        "key": "StadiumTechnoRave",
+        "t": 81.6159756249981
+      },
+      {
+        "kind": "prepareStart",
+        "key": "StadiumTribalTechno",
+        "t": 81.63776237500133
+      },
+      {
+        "duration": 1.5437804166576825,
+        "kind": "prepareEnd",
+        "key": "StadiumTribalTechno",
+        "t": 83.18154266665806
+      },
+      {
+        "kind": "prepareStart",
+        "key": "StadiumUndergroundMelodic",
+        "t": 83.20185454166494
+      },
+      {
+        "duration": 3.5844942916737637,
+        "kind": "prepareEnd",
+        "key": "StadiumUndergroundMelodic",
+        "t": 86.78634866666107
+      },
+      {
+        "kind": "prepareStart",
+        "key": "StadiumUndergroundRave",
+        "t": 86.79338099999586
+      },
+      {
+        "duration": 1.565159791673068,
+        "kind": "prepareEnd",
+        "key": "StadiumUndergroundRave",
+        "t": 88.35854054166703
+      },
+      {
+        "kind": "prepareStart",
+        "key": "StadiumVoltageEuphoria",
+        "t": 88.36436525000317
+      },
+      {
+        "duration": 2.6861522916588,
+        "kind": "prepareEnd",
+        "key": "StadiumVoltageEuphoria",
+        "t": 91.05051741666102
+      }
+    ]
+  }
+}
