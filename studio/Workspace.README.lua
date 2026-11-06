@@ -7380,7 +7380,12 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                ConeReach, its stop PatchLift over the plan's floor and, with
                a hit, its stop on the plane of what the axis hit. So no
                ribbon reaches the floor's surface at any tilt, streamed in
-               or not.
+               or not. At most Beams.HeadLitShare of the 48 overhead ring
+               heads are lit at any instant (StadiumHeadCap): each azimuth
+               holds one standing down when the show would light more, on a
+               different ring from its neighbour, a few moving each bar on
+               the song's beat with a fade (HeadRestFade), so it never pops
+               and never reads as a flash. The pylon heads aren't counted.
                The 30 LED strip runs, the 24 LED bars' lenses, the 10
                platform reveals (every part of a Reveal model, each a child
                of the Stadium section, found by name) and the rings' underside
@@ -7662,7 +7667,8 @@ last). Brief 42's answers:
   124  the design shell: S 180 at each mouth's crown, 220 over the stage
        (lowered by brief 43's answer 7, Heights below)
   125  each mouth's deep oak edge beam with a steady warm light line
-  126  steady warm uplights on the oak underside; the show plays on it
+  126  steady warm uplights on the oak underside, lit from dusk (the sky's
+       DayNight, as the terrace bollards); the show plays on it
   127  bronze shoes at each tower and a lit glass slot (b3, b4)
   128  raised tiles scattered evenly
   129  dry under the roof (the rain hook below)

@@ -5,7 +5,7 @@
 -- valid) and the lasers' reach, each field on its own; a bad value is left out and warned once. Brief 44's fields (the
 -- heads' cones and floor patches, the lasers' width, brightness and emission): each absent, valid at its range's ends,
 -- and out of range left out and warned; hasCones only with every cone and patch field; the real Kit's stadium entry
--- sets every one with no warning. Run from the repo root:
+-- sets every one with no warning. Brief 46 item 63's ring-head cap fields likewise, and headCap only with all four. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/venue_beams.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
 -- Kit behind those stubs and gives back studio/build/Plan.luau. It prints one line per test and ends with the totals;
@@ -350,6 +350,42 @@ local FIELDS: { FieldCase } = {
 		cone = true,
 	},
 	{
+		name = "HeadLitShare",
+		get = function(b: Beams): number?
+			return b.headLitShare
+		end,
+		good = { 0.5, 1 },
+		bad = { 0, -0.5, 1.5 },
+		cone = false,
+	},
+	{
+		name = "HeadRestStepBeats",
+		get = function(b: Beams): number?
+			return b.headRestStepBeats
+		end,
+		good = { 1, 4 },
+		bad = { 0, 1.5, -4 },
+		cone = false,
+	},
+	{
+		name = "HeadRestGroups",
+		get = function(b: Beams): number?
+			return b.headRestGroups
+		end,
+		good = { 1, 4 },
+		bad = { 0, 2.5, -1 },
+		cone = false,
+	},
+	{
+		name = "HeadRestFade",
+		get = function(b: Beams): number?
+			return b.headRestFade
+		end,
+		good = { 0.1, 2 },
+		bad = { 0, -1 },
+		cone = false,
+	},
+	{
 		name = "ConeBeams",
 		get = function(b: Beams): number?
 			return b.coneBeams
@@ -556,6 +592,23 @@ test("brief 44's fields: a value out of range is left out and warned once, namin
 	eq(b.coneBeams, coneRaw().ConeBeams, "the good coneBeams")
 	assert(VenueBeams.hasCones(b), "the good cone fields draw no cones")
 	eq(#lines, 1, "warnings")
+end)
+
+test("headCap: only with its four fields, ECLIPSE's none and the stadium's Kit values", function()
+	assert(VenueBeams.headCap(VenueBeams.NONE) == nil, "NONE has a cap")
+	local raw = { HeadLitShare = 0.5, HeadRestStepBeats = 4, HeadRestGroups = 2, HeadRestFade = 1 }
+	local cap = assert(VenueBeams.headCap(beamsOf(raw)), "every cap field gives no cap")
+	eq(cap.share, raw.HeadLitShare, "share")
+	eq(cap.stepBeats, raw.HeadRestStepBeats, "stepBeats")
+	eq(cap.groups, raw.HeadRestGroups, "groups")
+	eq(cap.fade, raw.HeadRestFade, "fade")
+	for name in raw do
+		local partial = table.clone(raw)
+		partial[name] = nil
+		assert(VenueBeams.headCap(beamsOf(partial)) == nil, "a cap without " .. name)
+	end
+	assert(VenueBeams.headCap(beamsOf(Kit.ShowVenues.hanmadang.Beams)) ~= nil, "the stadium has no cap")
+	assert(VenueBeams.headCap(beamsOf(Kit.ShowVenues.eclipse.Beams)) == nil, "ECLIPSE has a cap")
 end)
 
 test("hasCones: only when every cone and patch field is set", function()

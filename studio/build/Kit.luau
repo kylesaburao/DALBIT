@@ -8478,8 +8478,17 @@ do
 				-- studs: a laser beam's longest reach, ECLIPSE's (the rig's LaserMax)
 				LaserRange = Kit.Detail.LASER_MAX_REACH,
 				-- degrees: the drawn cone's full opening and the heads' SpotLight Angle: narrow, so the 72 heads'
-				-- cones don't fill the bowl (brief 46 item 29)
-				HeadAngle = 14,
+				-- cones don't fill the bowl and each reads as a shaft (brief 46 item 63)
+				HeadAngle = 12,
+				-- the share of the overhead ring heads lit at any instant; the pylon heads aren't counted (item 63)
+				HeadLitShare = 2 / 3,
+				-- beats between the cap's selection steps: a bar, so which heads stand down moves with the music, far
+				-- under the flash cap
+				HeadRestStepBeats = Kit.ClubLife.BarBeats,
+				-- groups of azimuths that take a step in turn: a few heads change at a time, so no step reads as a flash
+				HeadRestGroups = 4,
+				-- seconds a head standing down fades out, and its replacement in, so neither pops
+				HeadRestFade = 0.6,
 				-- ribbons round each cone's surface, FaceCamera off, so it reads round from the side and from below
 				-- (answer 4)
 				ConeBeams = 6,
@@ -8493,8 +8502,10 @@ do
 				ConeStep = 0.1,
 				-- the cone ribbons' Beam.Brightness (brief 46 item 29)
 				ConeBrightness = 1,
-				-- the cone ribbons' transparency at a full level: faint, as they add up where cones cross (item 29)
-				ConeT = 0.9,
+				-- the cone ribbons' transparency at a full level. A ribbon adds Brightness * (1 - ConeT) to what's behind
+				-- it: every ribbon stacked up the axis, and two crossed cones, stay under LaserBrightnessColour, where a
+				-- Beam still holds its colour (item 63)
+				ConeT = 0.75,
 				-- the floor pool's transparency at a full level, uniform over its image: a faint glow where the cone
 				-- lands (item 34)
 				PatchT = 0.7,

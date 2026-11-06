@@ -5,7 +5,9 @@ deck of a fake seoul_below.stadium_heads record (seoul_stadium_test.fake_heads: 
 step-off on one piece's edge, the U's straight edge running on past it): each time the module's own checks all pass; the
 rebuild matches; no two parts interpenetrate; the deck covers the 60-gon less the openings' trimmed union exactly and
 the trims fill the band; the guard stands beside every guarded stretch of the stair opening's outline and beside none
-of the step-off side, and tops at the parapet's height. Every counter's task strip is named;
+of the step-off side, and tops at the parapet's height. Every counter's task strip is named; each station's laptop lid
+leans away from the DJ with its screen toward the DJ, the desk gear stays clear of the DJ's stand and the jet, and the
+trackpad is where DjgLoad's hand lands (studio/anim/gear_points.luau's Laptop_Pad from its Deck spot, within TouchTol);
 the checks fail on a missing record and on openings outside dims.OPENINGS_INSIDE_R; build refuses a stair opening
 that is not a rectangle, and one without its step-off. Prints the parts per model.
 Run from the repo root: python3 studio/context/tests/seoul_stadium_stage_test.py
@@ -13,20 +15,26 @@ Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
 from __future__ import annotations
 
+import json
 import math
 import os
+import subprocess
 import sys
 from typing import Any
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, os.path.dirname(HERE))
 import seoul_plan  # noqa: E402
 import seoul_stadium as facade  # noqa: E402
+import seoul_stadium_checks as sc  # noqa: E402
 import seoul_stadium_dims as dims  # noqa: E402
 import seoul_stadium_geom as geom  # noqa: E402
 import seoul_stadium_stage as stage  # noqa: E402
 import seoul_stadium_test as facade_test  # noqa: E402  (fake_heads and its grid)
 
+JET_PAST_PARAPET = 0.22   # archive metres: a stage jet stands on the parapet's centreline (Kit's Blasts.ParapetR)
+JET_TOP_OVER_DECK = 1.2   # archive metres: on the parapet's top (Kit's Blasts.ParapetTop)
 STAIR_CENTRE = (-2.6, -1.0)  # the brief's fake spiral opening (archive metres)
 STAIR_SIDE = 3.6
 FAR_SHIFT = -3.0  # metres: moves the stair opening west until its far corners pass OPENINGS_INSIDE_R
@@ -63,8 +71,10 @@ def prism(p: dict[str, Any]) -> tuple[list, float, float]:
 
 
 def test_interpenetration(r: stage.Recorder) -> None:
-    """No two parts share volume (every part is an upright prism: its footprint by its z span)."""
-    solids = [prism(p) for p in r.parts]
+    """No two upright parts share volume (each a prism: its footprint by its z span). The module's own check takes the
+    rolled laptop lids and screens, which have no flat foot, through seoul_stadium_checks.solids."""
+    uprights = [p for p in r.parts if p["component"] not in (stage.C_LAPTOP_LID, stage.C_LAPTOP_SCREEN)]
+    solids = [prism(p) for p in uprights]
     boxes = [(min(q[0] for q in f), min(q[1] for q in f), max(q[0] for q in f), max(q[1] for q in f)) for f, _, _ in
              solids]
     order = sorted(range(len(solids)), key=lambda i: boxes[i][0])
@@ -80,7 +90,7 @@ def test_interpenetration(r: stage.Recorder) -> None:
             if min(z1i, z1j) - max(z0i, z0j) <= VOLUME_EPS:
                 continue
             if geom.polygon_area(geom.clip_convex(fi, fj)) > VOLUME_EPS:
-                bad.append((r.parts[i]["component"], r.parts[j]["component"]))
+                bad.append((uprights[i]["component"], uprights[j]["component"]))
     check(len(bad) == 0, "no two parts interpenetrate (%d pairs: %s)" % (len(bad), bad[:stage.MAX_LISTED]))
 
 
@@ -88,6 +98,61 @@ def _union_area(polys: list[list[geom.Point]]) -> float:
     """The area of a union of convex polygons: each less the ones before it."""
     return sum(geom.pieces_area([pc for t in geom.strip_fill(p, holes=polys[:k]) for pc in geom.trapezoid_pieces(t)])
                for k, p in enumerate(polys))
+
+
+def eclipse_hand() -> tuple[tuple[float, float, float], float]:
+    """DjgLoad's hand at contact from gear_points.luau, the animations' own source: Laptop_Pad from the Deck spot (to the
+    DJ's right, ahead, over its floor), and its touch tolerance."""
+    run = subprocess.run([sys.executable, os.path.join(REPO, "studio", "gates", "luau_bundle.py"),
+                          os.path.join(REPO, "studio", "anim", "gear_points.luau"), "studio/build/Plan.luau", "kit",
+                          "studio/build/Build/Props.luau", "studio/build/Build/Club.luau"], check=True,
+                         capture_output=True, text=True, cwd=REPO)
+    gear = json.loads(run.stdout)
+    p, spot, facing = gear["points"]["Laptop_Pad"], gear["spots"]["Deck"], gear["facing"]
+    px, py, pz = p["plan"]
+    dx, dy = px - spot[0], py - spot[1]
+    return (dx * facing[1] - dy * facing[0], dx * facing[0] + dy * facing[1], pz - gear["floor"]), gear["gear"]["TouchTol"]
+
+
+def test_desk(ctx: Any, r: stage.Recorder) -> None:
+    """The laptop's lid and screen, the trackpad's distance along the row, and clearances from the stand and the jet."""
+    centre = ctx.xy(0.0, 0.0)
+    jet_r, jet_top = ctx.studs(dims.PARAPET_INNER_R + JET_PAST_PARAPET), ctx.z(dims.STAGE_TOP + JET_TOP_OVER_DECK)
+    near, jet = math.inf, math.inf
+    hand, hand_tol = eclipse_hand()
+    check(max(abs(a - b) for a, b in zip(stage.trackpad_from_dj(), hand)) < stage.LENGTH_TOL,
+          "trackpad_from_dj %s is gear_points' %s" % (stage.trackpad_from_dj(), hand))
+    for n, _, console in stage._stations(ctx):
+        mine = [p for p in r.parts if p["source"] == console["id"]]
+        lid = [p for p in mine if p["component"] == stage.C_LAPTOP_LID][0]
+        screen = [p for p in mine if p["component"] == stage.C_LAPTOP_SCREEN][0]
+        low = min(lid["corners"], key=lambda c: c[2])
+        high = max(lid["corners"], key=lambda c: c[2])
+        check(math.dist(high[:2], centre) > math.dist(low[:2], centre),
+              "station %d: the lid leans away from the DJ" % n)
+        mid = lambda p: [sum(c[k] for c in p["corners"]) / 8 for k in (0, 1)]  # noqa: E731
+        check(math.dist(mid(screen), centre) < math.dist(mid(lid), centre), "station %d: the screen faces the DJ" % n)
+        (x, y, _), _, _ = ctx.box(console)
+        out = (x - centre[0], y - centre[1])
+        length = math.hypot(*out)
+        pad = [p for p in mine if p["component"] == stage.C_LAPTOP_PAD][0]
+        stand = [o for o in ctx.role(stage.ROLE_STAND) if o["metadata"][stage.META_STATION] == n][0]
+        sx, sy = ctx.xy(*stand["geometry"]["position_m"][:2])
+        right = (mid(pad)[0] - sx) * out[1] / length - (mid(pad)[1] - sy) * out[0] / length
+        ahead = (mid(pad)[0] - sx) * out[0] / length + (mid(pad)[1] - sy) * out[1] / length
+        over = min(c[2] for c in pad["corners"]) - ctx.z(dims.STAGE_TOP)
+        check(math.dist((right, ahead, over), hand) <= hand_tol, "station %d: the trackpad at (%.3f, %.3f, %.3f) from "
+              "the stand, DjgLoad's hand at (%.3f, %.3f, %.3f)" % (n, right, ahead, over, *hand))
+        az = math.atan2(out[1], out[0])
+        nozzle = (centre[0] + jet_r * math.cos(az), centre[1] + jet_r * math.sin(az), jet_top)
+        for p in mine:
+            if p["component"] in stage.C_LAPTOP_PARTS + stage.C_PHONES_PARTS:
+                near = min(near, min(math.dist(c[:2], centre) for c in p["corners"]))
+                jet = min(jet, min(math.dist(c, nozzle) for c in p["corners"]))
+    ring = ctx.studs(math.dist(ctx.role(stage.ROLE_STAND)[0]["geometry"]["position_m"][:2], (0.0, 0.0)))
+    check(near - ring > 0, "the desk gear %.2f studs clear of the DJ's stand" % (near - ring))
+    check(jet > 0, "the desk gear %.2f studs clear of the jet" % jet)
+    print("desk gear: %.2f studs from the DJ's stand ring, %.2f from a jet" % (near - ring, jet))
 
 
 def test_deck_area(ctx: Any, r: stage.Recorder, ops: dict[str, Any], label: str) -> None:
@@ -204,6 +269,7 @@ def run(ctx: Any, ops: dict[str, Any], label: str) -> dict[str, Any]:
     for name, count in stage.model_counts(r).items():
         print("%s: %s %d parts" % (label, name, count))
     test_interpenetration(r)
+    test_desk(ctx, r)
     test_deck_area(ctx, r, ops, label)
     return record
 
