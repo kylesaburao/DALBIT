@@ -532,6 +532,12 @@ local function start(opts: any?): any
 				return { key = h.venue.lists[LIST][h.track], pos = 0, now = 0, paused = false, nextStart = h.left }
 			end,
 		},
+		["./VenueConfig"] = {
+			publish = function(venue: any, geometry: any): () -> ()
+				h.published = { venue = venue, geometry = geometry }
+				return function() end
+			end,
+		},
 		["./VenueCrowd"] = VenueCrowd,
 		["./VenueDjs"] = VenueDjs,
 		["./VenueGeometry"] = VenueGeometry,
@@ -642,6 +648,12 @@ test("the real stadium starts its whole cast, with no warning", function()
 	h.pump()
 	h.tick()
 	eq(#h.warnings, 0, "warnings: " .. table.concat(h.warnings, "; "))
+end)
+
+test("the venue's Configuration is published from the stage's venue and geometry", function()
+	local h = start()
+	eq(h.published.venue.id, VENUE.Id, "the venue")
+	eq(h.published.geometry.Zone ~= nil, true, "the geometry's Zone")
 end)
 
 test("no act plays before the body is in", function()
