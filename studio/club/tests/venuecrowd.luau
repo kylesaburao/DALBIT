@@ -438,6 +438,27 @@ test("a restarted runner ignores the walks of the run before it", function()
 	r:stop()
 end)
 
+test("a leaver's exit is the one nearest the spot the adapter's at says it dances on now", function()
+	local w, s = world(), signals(LEVELS.Low)
+	local drifted = EXITS[3]
+	w.adapter.at = function(): Point?
+		return drifted
+	end
+	local r = runner(w, s, STADIUM, "Stadium", 10)
+	r:start()
+	run(w, s, SETTLE)
+	s.set(LEVELS.Off)
+	s.now += TICK
+	for _, cb in table.clone(s.onTick) do
+		cb(s.now)
+	end
+	check(#w.pending > 0, "someone walks out")
+	for _, p in w.pending do
+		eq(p.point, EXITS[3], "the exit nearest where it is")
+	end
+	r:stop()
+end)
+
 test("failures warn: no spots, a failed spawn, an unknown level", function()
 	local w, s = world(), signals("loud")
 	local spots = VenueCrowd.spots({ spacing = SPACING, inset = INSET }, s.warn)
