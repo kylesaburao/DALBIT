@@ -33,6 +33,17 @@ class GeneratorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             GENERATOR.literal(float("nan"))
 
+    def test_domain_sharing_keeps_type_boundaries(self):
+        sharing = GENERATOR.ShowSharing()
+        geometry = [{"x": i, "y": i + 1, "z": i + 2} for i in range(100)]
+        first = sharing.intern("Fixtures", "ShowTypes", "Fixture", geometry)
+        same = sharing.intern("Fixtures", "ShowTypes", "Fixture", json.loads(json.dumps(geometry)))
+        other_domain = sharing.intern("Zones", "ShowTypes", "Zone", geometry)
+        self.assertIs(first.entry, same.entry)
+        self.assertIsNot(first.entry, other_domain.entry)
+        self.assertEqual(len(sharing.shared_entries()), 1)
+        self.assertIsInstance(sharing.intern("Small", "Types", "Value", {"x": 1}), dict)
+
     def test_dependency_digest_changes_with_input_bytes(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -46,7 +57,7 @@ class GeneratorTests(unittest.TestCase):
 
     def test_check_rejects_missing_stale_modified_and_incomplete_packages(self):
         coverage = [{"venueId": "hanmadang", "keys": ["StadiumBigRoomHouseD"], "policies": []}]
-        prepared = [{"data": {"venueId": "hanmadang", "trackKey": "StadiumBigRoomHouseD", "duration": 1}, "analysisRevision": 2}]
+        prepared = [{"data": {"venueId": "hanmadang", "trackKey": "StadiumBigRoomHouseD", "duration": 1, "heads": {"config": {}, "compiled": {}, "forced": {}}, "roomVariants": [], "forced": {}}, "analysisRevision": 2}]
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             manifest, output = root / "manifest.json", root / "output"

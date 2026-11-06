@@ -34,6 +34,8 @@ REQUIRE = re.compile(r'require\(\s*["\'](\.[^"\']+)["\']\s*\)')
 sys.path.insert(0, str(REPO / "studio/gates"))
 import kit_source  # noqa: E402
 import luau_bundle  # noqa: E402
+sys.path.insert(0, str(TOOLS))
+from sharing import Reference, ShowSharing  # noqa: E402
 
 
 def digest(data: bytes) -> str:
@@ -50,7 +52,7 @@ def dependency_paths() -> list[Path]:
                   REPO / "studio/npc/tests/kitload.luau", REPO / "studio/npc/tests/kit.luau",
                   REPO / "studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau",
                   REPO / "studio/gates/luau_bundle.py", REPO / "studio/gates/kit_source.py",
-                  REPO / "studio/gates/tests/build_mock_test.py", Path(__file__).resolve(), RUNNER])
+                  REPO / "studio/gates/tests/build_mock_test.py", Path(__file__).resolve(), RUNNER, TOOLS / "sharing.py"])
     pending = list(paths)
     while pending:
         source = pending.pop()
@@ -95,8 +97,11 @@ def run_compiler(mode: str) -> tuple[list[dict], list[dict]]:
     return coverage, prepared
 
 
-def literal(value: object) -> str:
+def literal(value: object, frozen: bool = False) -> str:
     """Exact double literals; explicit infinities preserve compiler sentinels, NaN is never supported."""
+    if isinstance(value, Reference):
+        entry = value.entry
+        return 'require("./' + entry.name + '")' if entry.uses > 1 else literal(entry.value, frozen)
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, (int, float)):
@@ -106,11 +111,13 @@ def literal(value: object) -> str:
     if isinstance(value, str):
         return re.sub(r"\\u([0-9a-fA-F]{4})", r"\\u{\1}", json.dumps(value, ensure_ascii=False))
     if isinstance(value, list):
-        return "{" + ",".join(literal(item) for item in value) + "}"
+        table = "{" + ",".join(literal(item, frozen) for item in value) + "}"
+        return "table.freeze(" + table + ")" if frozen else table
     if isinstance(value, dict):
         if set(value) == {NUMBER_TAG}:
             return {"positiveInfinity": "math.huge", "negativeInfinity": "-math.huge"}[value[NUMBER_TAG]]
-        return "{" + ",".join("[" + literal(key) + "]=" + literal(item) for key, item in sorted(value.items())) + "}"
+        table = "{" + ",".join("[" + literal(key) + "]=" + literal(item, frozen) for key, item in sorted(value.items())) + "}"
+        return "table.freeze(" + table + ")" if frozen else table
     raise ValueError(f"non-data value: {type(value).__name__}")
 
 
@@ -131,14 +138,22 @@ def write_package(coverage: list[dict], prepared: list[dict], first: bool) -> No
     dependencies, source_digest = dependency_state()
     modules: dict[str, bytes] = {}
     names = {}
-    for record in prepared:
+    sharing = ShowSharing()
+    saved = [{**record, "data": sharing.track(record["data"])} for record in prepared]
+    raw_bytes = sum(len(literal(record["data"], frozen=True).encode()) for record in prepared)
+    for record in saved:
         data = record["data"]
         venue, key = data["venueId"], data["trackKey"]
         name = module_name(venue, key)
         names[(venue, key)] = name
         source = HEADER + 'local Types = require("../PreparedTrackTypes")\n'
-        source += "local data: Types.PreparedTrack = " + literal(data) + "\nreturn table.freeze(data)\n"
+        source += "local data: Types.PreparedTrack = " + literal(data, frozen=True) + "\nreturn data\n"
         modules[name + ".luau"] = format_luau(source)
+    for entry in sharing.shared_entries():
+        typename = entry.typename if "Domain." in entry.typename else "Domain." + entry.typename
+        source = HEADER + 'local Domain = require("../Show/' + entry.module + '")\n'
+        source += "local data: " + typename + " = " + literal(entry.value, frozen=True) + "\nreturn data\n"
+        modules[entry.name + ".luau"] = format_luau(source)
     registry = HEADER + 'local Types = require("../PreparedTrackTypes")\n'
     registry += "type Loader = () -> Types.PreparedTrack\nlocal LOADERS: { [string]: { [string]: Loader } } = {\n"
     for venue in sorted({pair[0] for pair in names}):
@@ -147,7 +162,7 @@ def write_package(coverage: list[dict], prepared: list[dict], first: bool) -> No
             if own == venue:
                 registry += "[" + literal(key) + ']=function(): Types.PreparedTrack return require("./' + name + '") end,\n'
         registry += "},\n"
-    registry += "}\nlocal Index = {}\nIndex.SourceDigest = " + literal(source_digest) + "\nIndex.FormatVersion = " + str(FORMAT_VERSION) + "\n"
+    registry += "}\nlocal Index = {}\nIndex.SourceDigest = " + literal(source_digest) + "\nIndex.FormatVersion = " + str(FORMAT_VERSION) + "\nIndex.SchemaVersion = Types.SchemaVersion\nIndex.InputVersion = Types.InputVersion\n"
     registry += "function Index.supported(venueId: string, trackKey: string): boolean\nlocal venue = LOADERS[venueId]\nreturn venue ~= nil and venue[trackKey] ~= nil\nend\n"
     registry += "function Index.get(venueId: string, trackKey: string): Types.PreparedTrack?\nlocal venue = LOADERS[venueId]\nlocal load = if venue ~= nil then venue[trackKey] else nil\nreturn if load ~= nil then load() else nil\nend\nreturn table.freeze(Index)\n"
     modules["Index.luau"] = format_luau(registry)
@@ -155,7 +170,7 @@ def write_package(coverage: list[dict], prepared: list[dict], first: bool) -> No
     for name, content in modules.items():
         (OUTPUT / name).write_bytes(content)
     metadata = {"formatVersion": FORMAT_VERSION, "scope": "first" if first else "all", "sourceDigest": source_digest,
-                "dependencies": dependencies, "coverage": coverage,
+                "dependencies": dependencies, "coverage": coverage, "unsharedLiteralBytes": raw_bytes,
                 "tracks": [{"venueId": r["data"]["venueId"], "trackKey": r["data"]["trackKey"],
                             "duration": r["data"]["duration"], "analysisRevision": r["analysisRevision"]} for r in prepared],
                 "modules": {name: {"sha256": digest(content), "bytes": len(content)} for name, content in sorted(modules.items())}}
