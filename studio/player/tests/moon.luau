@@ -402,6 +402,25 @@ test("grid's row: three cells and two RowGaps, under the content by less than th
 	end
 end)
 
+test("toastRoom: a pill as wide as it, placed by toastX, stands within the margins and clear of the panel", function()
+	eq(MoonRules.toastRoom(1280, nil, 1, W), 1280 - 2 * 16, "no panel: the screen less its margins")
+	eq(MoonRules.toastRoom(1280, 800, 0.7, W), 800 - (16 + 16) * 0.7, "a panel: its left less the gap and margin")
+	for _, case in { { 800, 1 }, { 800, 0.7 }, { 260, 1 }, { 331, 0.7 } } do
+		local left, s = case[1], case[2]
+		local room = MoonRules.toastRoom(1280, left, s, W)
+		local x = MoonRules.toastX(1280, room, left, s, W)
+		truthy(math.abs(x - room / 2 - 16 * s) < 1e-9, "its left end at the margin")
+		truthy(math.abs(x + room / 2 - (left - 16 * s)) < 1e-9, "its right end ButtonGap off the panel")
+		local narrower = MoonRules.toastX(1280, room / 2, left, s, W)
+		truthy(narrower + room / 4 <= left - 16 * s, "a narrower pill clear of the panel too")
+	end
+end)
+
+test("toastWidth: the words, the pill's padding and the wrapper's ring inset, at the HUD scale", function()
+	eq(MoonRules.toastWidth(100, 16, 2, 1), 136, "at the reference")
+	eq(MoonRules.toastWidth(100, 16, 2, 0.5), 68, "scaled whole")
+end)
+
 test("toastX: the screen's middle; with a panel open, the strip left of it, never past the margin", function()
 	eq(MoonRules.toastX(1280, 200, nil, 1, W), 640, "no panel")
 	eq(MoonRules.toastX(1280, 200, 800, 1, W), (800 - 16) / 2, "the strip's middle")
@@ -520,6 +539,16 @@ test("the toast queue: one at a time, each after the last has faded and after a 
 	eq(d.start, 39, "after the banner sent at 30 (8 s held, 1 s fading)")
 	eq(MoonRules.bannerUntil(nil, W), 0, "no banner")
 	eq(MoonRules.push(MoonRules.queue(), "X", 50, MoonRules.bannerUntil(10, W), W).start, 50, "a banner long gone")
+end)
+
+test("the toast queue: a toast with its own seconds holds the next back for them", function()
+	local q = MoonRules.queue()
+	local a = MoonRules.push(q, "A NOTICE", 10, 0, W, W.ToastSeconds + 4)
+	eq(a.hide, 10 + W.ToastSeconds + 4, "shown its own seconds")
+	eq(a.gone, a.hide + W.ToastFade, "faded after ToastFade")
+	local b = MoonRules.push(q, "+5 MOON TOAST", 11, 0, W)
+	eq(b.start, a.gone, "the next once it has faded")
+	eq(b.hide, b.start + W.ToastSeconds, "and shown ToastSeconds")
 end)
 
 -- ---------------------------------------------------------------- layout

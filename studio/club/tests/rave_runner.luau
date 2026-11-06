@@ -93,6 +93,7 @@ local function standIn(worldOf: () -> any, log: Log): any
 					table.clear(deps.bus.heads)
 				end
 				return {
+					comfort = deps.show.comfort,
 					input = function(_dt: number): any
 						table.clear(log.order)
 						table.insert(log.order, INPUT)
@@ -299,6 +300,7 @@ local function startedWarnings(coverage: RigFamilies.Coverage): { string }
 		end,
 	}, function(_parts: any): any
 		return {
+			comfort = { flashMaxRate = 0, reduceMotion = false },
 			input = function(): any
 				return nil
 			end,
@@ -320,6 +322,53 @@ test("a family no writer covers warns once through RigSession at its start", fun
 	truthy(string.find(warnings[1], RigFamilies.Name.Strobes, 1, true) ~= nil, "it names the family: " .. warnings[1])
 	truthy(string.find(warnings[1], VENUE_S, 1, true) ~= nil, "it names the venue: " .. warnings[1])
 	truthy(#startedWarnings(RigFamilies.Club) == 0, "full coverage warns nothing")
+end)
+
+test("with no show the drive's own comfort takes the input's before the heads, and no frame is stepped", function()
+	local w = mock.world({ track = TRACK_S, kit = Kit })
+	local RigSession = mock.envFor(w, w.scripts.RaveRig).require("./RigSession")
+	local comfort = { flashMaxRate = 0, reduceMotion = false }
+	local input: any = {
+		track = TRACK_S,
+		pos = 0,
+		length = LENGTH,
+		jumped = false,
+		forced = nil,
+		calm = true,
+		flashMaxRate = FLASH_RATE,
+		level = ClubRave.CLUB,
+		lease = nil,
+		writesBus = false,
+	}
+	local seen: any, frameSeen: any = nil, false
+	local session = RigSession.start({
+		venueId = VENUE_S,
+		venue = Kit.ShowVenues[VenueNames.Default],
+		bus = RaveBuses.new(),
+		show = nil,
+		coverage = RigFamilies.Club,
+		warn = function() end,
+	}, function(_parts: any): any
+		return {
+			comfort = comfort,
+			input = function(): any
+				return input
+			end,
+			rest = function() end,
+			heads = function()
+				seen = table.clone(comfort)
+			end,
+			step = function(frame: any)
+				frameSeen = frame
+			end,
+			render = function() end,
+			release = function() end,
+		}
+	end)
+	mock.play(w, 0, 1)
+	RigSession.stop(session)
+	truthy(seen ~= nil and seen.reduceMotion == true and seen.flashMaxRate == FLASH_RATE, "the comfort by the heads")
+	truthy(frameSeen == nil, "no show, no frame")
 end)
 
 suite.finish()

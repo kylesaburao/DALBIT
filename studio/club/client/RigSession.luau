@@ -19,7 +19,8 @@
 --     Each frame, in order:
 --       drive.input(dt) -> Input?     the music, the comfort's values and everything the drive reads for the frame; nil is
 --                                     no frame this tick: drive.rest(dt), and nothing below runs
---       the show's comfort record     from the Input (this is its one frame-order writer) and VenueStep.begin
+--       drive.comfort                 the show's comfort record from the Input, with or without a show
+--       VenueStep.begin               with a show
 --       drive.heads(input)            the heads' levels on the bus, which BASELINE reads when the session steps
 --       VenueStep.frame               the frame (nil with no show); a reader inside drive.heads may have stepped it first
 --       drive.step(frame, input, dt)  what precedes the room writers; it may set input.level and input.lease
@@ -88,6 +89,7 @@ export type Input = {
 	writesBus: boolean,
 }
 export type Drive = {
+	comfort: ShowTypes.ComfortPolicy,
 	input: (dt: number) -> Input?,
 	rest: (dt: number) -> (),
 	heads: (input: Input) -> (),
@@ -106,9 +108,9 @@ local function frameHandler(show: RaveRigVenue.Handle?, roomBus: RoomBus.Handle,
 			drive.rest(dt)
 			return
 		end
+		local comfort = drive.comfort
+		comfort.reduceMotion, comfort.flashMaxRate = input.calm, input.flashMaxRate
 		if show ~= nil then
-			local comfort = show.comfort
-			comfort.reduceMotion, comfort.flashMaxRate = input.calm, input.flashMaxRate
 			VenueStep.begin(show.stepper, input.track, input.pos, input.length, input.jumped, input.forced)
 		end
 		drive.heads(input)

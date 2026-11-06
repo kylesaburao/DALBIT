@@ -4,7 +4,7 @@
 --     python3 studio/gates/luau_bundle.py studio/club/tests/djscreens.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau in as `...`. It checks:
 --   - the names: the stadium's are SeoulNames' and its plan's, the kinds and faces each screen takes;
---   - the flash limit: at any tempo the meter rises at most FLASH_MAX_RATE times a second, only falls within a pulse,
+--   - the flash limit: at any tempo the meter rises at most FLASH_CALM_RATE times a second, only falls within a pulse,
 --     never fills its row, and the waveform's total lit area barely moves as it scrolls;
 --   - the level: energy lifts the peak, the meter is symmetric and lit out from its centre;
 --   - the waveform: its pattern moves one bar along each column and is the same on every client;
@@ -19,10 +19,10 @@ local SeoulPlanStadium = require("../../context/SeoulPlanStadium")
 local StadiumRigNames = require("../client/StadiumRigNames")
 
 local CFG: DjScreenLevels.Cfg = Kit.DjScreens
-local MAX_RATE: number = Kit.Detail.FLASH_MAX_RATE
+local MAX_RATE: number = Kit.Detail.FLASH_CALM_RATE
 local KIND, NAMES = DjScreenLevels.Kind, DjScreenLevels.Names
 local KEY = "track"
--- the tempos checked: well under, at and well over FLASH_MAX_RATE beats a second
+-- the tempos checked: well under, at and well over FLASH_CALM_RATE beats a second
 local BPMS = { 60, 120, 151, 60 * MAX_RATE, 200, 300 }
 local FRAME = 1 / 60
 -- the row's total lit area may swing by at most this share of the row as it scrolls at steady energy: slow, not a flash
@@ -100,7 +100,7 @@ test("each screen takes its kind and face; other parts take none", function()
 	eq(DjScreenLevels.stadiumScreen(nil), nil, "a part with no ComponentType")
 end)
 
-test("the meter rises at most FLASH_MAX_RATE times a second and only falls within a pulse", function()
+test("the meter rises at most FLASH_CALM_RATE times a second and only falls within a pulse", function()
 	for _, bpm in BPMS do
 		local pulse = DjScreenLevels.pulseBeats(bpm, MAX_RATE)
 		holds(60 / bpm * pulse >= 1 / MAX_RATE - 1e-9, "a pulse is shorter than a flash gap at " .. bpm)

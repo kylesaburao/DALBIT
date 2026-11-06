@@ -39,9 +39,10 @@
 --     BASELINE or a scene with no row: none) it fills room.context from input (Show/RoomTypes.RoomContext; the cue's
 --     beats are input's phrase) and evaluates each family whose switch is on, Show/Lasers and Show/ArchFields, each
 --     with its gate (a stab or an impact the gate refuses holds at the floor; a row the generator refuses gives false
---     for the frame, warned once). Then today's cap, the final one: a sample rising faster than full scale over one
---     flash gap (1 / input.flashMaxRate) is an onset, and a projector's or domain's onset jumps only a gap after its
---     last one; else its rising samples ramp at full scale a gap. The capped levels are written back into the frames
+--     for the frame, warned once). Then today's cap, the final one: a sample rising faster than full scale over
+--     input.rampGap seconds (the floor, whatever the cap) is an onset, and a projector's or domain's onset jumps only a
+--     flash gap (1 / input.flashMaxRate) after its last one; else its rising samples ramp at full scale a rampGap. The
+--     capped levels are written back into the frames
 --     (each ray's intensity, 0 for an invalid ray; each domain's levels). Returns which families the frames drive.
 -- Allocation: new allocates; step allocates nothing.
 -- Test: studio/club/tests/show/room_lights.luau.
@@ -97,6 +98,7 @@ export type Input = {
 	energy: number,
 	reduceMotion: boolean,
 	flashMaxRate: number,
+	rampGap: number,
 	dt: number,
 }
 -- one projector's or domain's cap: each sample's shown and wanted level and its last onset (seconds of frames)
@@ -342,7 +344,7 @@ end
 -- today's cap on one projector's or domain's wanted levels (lim.want, filled by the caller), into lim.shown
 local function limit(room: Room, lim: Limit, input: Input)
 	local gap = 1 / input.flashMaxRate
-	local ramp = input.dt / gap
+	local ramp = input.dt / input.rampGap
 	local shown, want = lim.shown, lim.want
 	local rising = false
 	for i, w in want do

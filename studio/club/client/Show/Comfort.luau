@@ -25,6 +25,9 @@ local ShowTypes = require("./ShowTypes")
 
 type ComfortPolicy = ShowTypes.ComfortPolicy
 
+-- a venue's Show.Flash, the two rates flashRate chooses between
+export type FlashRates = { MaxRate: number, CalmRate: number }
+
 local Comfort = {}
 
 -- the subdivision steps by musical doubling (a beat, two beats, a bar of four), so a slowed pulse stays on the grid
@@ -50,6 +53,10 @@ function Comfort.subdivision(beatSeconds: number, every: number, flashMaxRate: n
 		slowed *= SUBDIVISION_STEP
 	end
 	return slowed
+end
+
+function Comfort.flashRate(flash: FlashRates, reduceMotion: boolean): number
+	return if reduceMotion then flash.CalmRate else flash.MaxRate
 end
 
 function Comfort.motionScale(policy: ComfortPolicy, calmShare: number): number

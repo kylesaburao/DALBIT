@@ -26,7 +26,8 @@ local poseCount = mock.poseCount
 -- position (opts.angles), so a pose's turns show in its writes. Alone and with RaveRig, both handler orders, on the
 -- staff's cues, reduce motion, the event, the floods, Kit's cones off and the headDown Kit; then ClubRig alone under
 -- RaveRig's ask with the bus scripted (no field, every room field, the cones' aim, blend, slew and openings, headDown,
--- white heads, the haze's and wash's roles, partial LED and VIP levels), with and without reduce motion.
+-- white heads, the haze's and wash's roles, partial LED and VIP levels), with and without reduce motion. SPLIT has one
+-- flash rate, the floor's, so every run takes opts.floorCap.
 local SPLIT_RUNS: { any } = {
 	{ track = TRACK_CLUB, heads = FLASH_HEADS, room = true },
 	{ track = TRACK_HARD, heads = FLASH_HEADS, room = true },
@@ -50,7 +51,7 @@ test(
 				for _, reversed in { false, true } do
 					for _, withRave in { false, true } do
 						local opts: any = table.clone(run0)
-						opts.angles, opts.showHeads = true, nil
+						opts.angles, opts.showHeads, opts.floorCap = true, nil, true
 						if run0.showHeads then
 							opts.kit = withHeads(true)
 						end

@@ -2,7 +2,7 @@
 -- The DJ screens (brief 46 item 55), on each client: the existing screen parts at ECLIPSE's booth and the stadium's
 -- counters show a beat-driven level meter or a scrolling waveform, on a SurfaceGui this script adds and removes;
 -- nothing is added to the Building or the plan. Thin glue over the pure DjScreenLevels, whose header holds the rules,
--- the screens' names and how the flash limit (Kit.Detail.FLASH_MAX_RATE) holds.
+-- the screens' names and how the flash limit (Kit.Detail.FLASH_CALM_RATE, the screens' meter stays on the floor) holds.
 -- Screens: found as they stream in, under Workspace's Building (ECLIPSE) and the Seoul root's stadium section, by
 -- CityRoots and DescendantAdded. Every Kit.DjScreens.Scan seconds each one within Kit.DjScreens.Near studs of the
 -- camera gets its SurfaceGui and each further one, or streamed out, loses it, so only a screen near the player costs
@@ -43,7 +43,7 @@ local CityRoots = require("../DalbitSky/CityRoots")
 local CFG: DjScreenLevels.Cfg & { Near: number, Scan: number, Stadium: string } = Kit.DjScreens
 local LOOK = Kit.Display
 local NAMES, KIND = DjScreenLevels.Names, DjScreenLevels.Kind
-local MAX_RATE: number = Kit.Detail.FLASH_MAX_RATE
+local MAX_RATE: number = Kit.Detail.FLASH_CALM_RATE
 local ECLIPSE_PATH: CityRoots.Path = { N.Inst.Dalbit, N.Inst.Building }
 local STADIUM_PATH: CityRoots.Path = { Kit.Atmosphere.Client.SeoulRoot, StadiumRigNames.StadiumSection }
 

@@ -44,7 +44,7 @@ type ComfortPolicy = ShowTypes.ComfortPolicy
 type RoomEvent = RoomTypes.RoomEvent
 
 local FRAME = 1 / 30
-local NORMAL: ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = false }
+local NORMAL: ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_CAP_RATE, reduceMotion = false }
 
 local passed, failed = 0, {}
 
@@ -353,7 +353,7 @@ local function fakeCache(): RigCache.Cache
 		end
 	end
 	return (
-		{ lasers = lasers, loop = loop, lights = {}, fastest = 1 / Kit.Detail.FLASH_MAX_RATE } :: unknown
+		{ lasers = lasers, loop = loop, lights = {}, fastest = 1 / Kit.Detail.FLASH_CAP_RATE } :: unknown
 	) :: RigCache.Cache
 end
 
