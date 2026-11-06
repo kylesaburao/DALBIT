@@ -306,10 +306,14 @@ local function crowdAdapter(st: Stage, looks: { Look }): VenueCrowd.Adapter
 				end
 				NpcBody.setAction(npc, nil)
 				npc.walking = true
-				NpcWalk.walkTo(npc, world(point), C.SpotReach)
+				local arrived = NpcWalk.walkTo(npc, world(point), C.SpotReach)
 				npc.walking = false
 				if npc.walks ~= mine or npc.model.Parent == nil or npc.retired == true then
 					return
+				end
+				-- a walk that failed (NpcWalk warned it) still ends on its spot, as ClubLifeDancer's does
+				if not arrived then
+					NpcWalk.setOnto(npc, world(point))
 				end
 				if mine == 1 then
 					danceOn(st, npc, npc.arrival)
