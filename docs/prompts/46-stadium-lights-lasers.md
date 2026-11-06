@@ -362,3 +362,9 @@ Settled by the director so nothing is left open:
     3 a second, and a short flashing-lights notice shows on first entry to a venue, pointing to that setting (the rec). The
     user was told 3 a second is the common photosensitive threshold. ECLIPSE's show changes on purpose: its numerics and identity
     baselines move once, with item 50's proofs re-based on this change.
+62. **Rapid laser firing, a new stadium laser pattern** (the user, 2026-11-06: "they should also rapidly fire on and off in groups or
+    individually like in raves. This should be an additional laser firing pattern"). Answers, all 2026-11-06: rate "16th notes on the
+    beat, but also mix with energy as well" (the rec was 16ths alone): 16ths locked to the music, 8ths at lower energy, and 8ths
+    where 16ths would pass the cap; groups: chase round the ring, alternating groups, random individuals (the rec) and whole fan
+    bursts (added by the user); when, the rec: high-energy sections (drops, peaks, hard scenes such as Hammer, Machine and Supernova,
+    and hard tracks); motion, the rec: beams keep sweeping while they fire, in the accent, with white for hits. Owner: b5.
