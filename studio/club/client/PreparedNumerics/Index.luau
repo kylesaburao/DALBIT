@@ -76,9 +76,6 @@ local LOADERS: { [string]: { [string]: Loader } } = {
 		["StadiumDreamySynthHouse"] = function(): Types.TrackNumerics
 			return require("./HanmadangStadiumDreamySynthHouse")
 		end,
-		["StadiumDrivingTechno"] = function(): Types.TrackNumerics
-			return require("./HanmadangStadiumDrivingTechno")
-		end,
 		["StadiumEarthriseTrance"] = function(): Types.TrackNumerics
 			return require("./HanmadangStadiumEarthriseTrance")
 		end,
@@ -143,7 +140,7 @@ local LOADERS: { [string]: { [string]: Loader } } = {
 }
 deepFreeze(LOADERS)
 local Index = {}
-Index.SourceDigest = "09838d20c7f5be2c7767195633ec6063b1f35945f154229712251105e5e9b52c"
+Index.SourceDigest = "ff7518fbc19edbeab2b8bf2214332e28fca24b8a7e6942fd49c5b3231af66bca"
 Index.Kind = Types.Kind
 Index.SchemaVersion = Types.SchemaVersion
 Index.InputVersion = Types.InputVersion
