@@ -726,6 +726,41 @@ test("roof_sweep holds y in [1 - tiltAmplitude, 1] and starts at the top", funct
 	near(frameOf(r, "left").rays[1].y, 1, "the top at the period's start")
 end)
 
+test("accentRest: every ray accent but an accepted stab's or heartbeat's, which is impact white", function()
+	local p = params()
+	p.accentRest = true
+	local r = rig()
+	local function roleAt(
+		look: LaserLook,
+		period: number,
+		beat: number,
+		allAccent: boolean,
+		gate: RoomTypes.FlashGate?
+	): string
+		local ctx = context(beat)
+		ctx.allAccent = allAccent
+		Lasers.evaluate(r, row(look, REL.Identical, 1, period), ctx, p, gate)
+		return frameOf(r, "left").rays[1].role
+	end
+	local function refuse(_time: number): boolean
+		return false
+	end
+	for _, look: LaserLook in ALL_LOOKS do
+		if look ~= LOOK.Fan and look ~= LOOK.Tunnel then
+			check(roleAt(look, 8, CUE_START + 8.1, false) == ROLE.Accent, look .. " at rest")
+			check(roleAt(look, 8, CUE_START + 8.1, true) == ROLE.Accent, look .. " under allAccent")
+		end
+	end
+	check(roleAt(LOOK.Fan, 4, CUE_START + 8.2, true) == ROLE.ImpactWhite, "a stab under allAccent")
+	check(roleAt(LOOK.Fan, 4, CUE_START + 8.2, false, refuse) == ROLE.Accent, "a refused stab")
+	check(roleAt(LOOK.Fan, 4, CUE_START + 11, false) == ROLE.Accent, "between stabs")
+	check(roleAt(LOOK.Tunnel, 8, CUE_START + 8.1, false) == ROLE.ImpactWhite, "a heartbeat")
+	check(roleAt(LOOK.Tunnel, 8, CUE_START + 12, false) == ROLE.Accent, "between heartbeats")
+	-- nil keeps each look's own use
+	p.accentRest = nil
+	check(roleAt(LOOK.Pendulum, 8, CUE_START + 8.1, false) == ROLE.Base, "a plain look without accentRest")
+end)
+
 test("the modules and their names are frozen", function()
 	check(table.isfrozen(Lasers) and table.isfrozen(LaserLooks), "modules not frozen")
 	check(table.isfrozen(LaserLooks.PulseKind) and table.isfrozen(LaserLooks.AccentUse), "names not frozen")

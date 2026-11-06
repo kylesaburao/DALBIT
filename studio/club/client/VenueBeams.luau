@@ -25,6 +25,7 @@
 --       PatchStretchMax     at least 1: the pool ellipse's stretch along the beam's lean at most
 --       LaserWidth   positive: the lasers' width scale over the room's
 --       LaserBrightness  in [0, BRIGHTNESS_MAX]: the lasers' Beam.Brightness
+--       LaserBrightnessColour  in [0, BRIGHTNESS_MAX]: a laser's Beam.Brightness while it shows a colour, not white
 --       LaserEmission    in [0, EMISSION_MAX]: the lasers' Beam.LightEmission
 --       LaserReach   studs, positive: a scanning laser beam's longest length
 --       LaserPanOut, LaserPanIn  degrees in (0, MAX_PAN_DEG]: the pan either side of the bowl's centre, for the classes
@@ -95,6 +96,7 @@ export type Beams = {
 	patchStretchMax: number?,
 	laserWidth: number?,
 	laserBrightness: number?,
+	laserBrightnessColour: number?,
 	laserEmission: number?,
 	laserReach: number?,
 	laserPanOut: number?,
@@ -126,6 +128,7 @@ type Raw = {
 	PatchStretchMax: unknown?,
 	LaserWidth: unknown?,
 	LaserBrightness: unknown?,
+	LaserBrightnessColour: unknown?,
 	LaserEmission: unknown?,
 	LaserReach: unknown?,
 	LaserPanOut: unknown?,
@@ -230,6 +233,7 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 		patchStretchMax = field(raw.PatchStretchMax, "PatchStretchMax", SCALE, cones),
 		laserWidth = field(raw.LaserWidth, "LaserWidth", POSITIVE, lasers),
 		laserBrightness = field(raw.LaserBrightness, "LaserBrightness", BRIGHTNESS, lasers),
+		laserBrightnessColour = field(raw.LaserBrightnessColour, "LaserBrightnessColour", BRIGHTNESS, lasers),
 		laserEmission = field(raw.LaserEmission, "LaserEmission", EMISSION, lasers),
 		laserReach = field(raw.LaserReach, "LaserReach", POSITIVE, fans),
 		laserPanOut = field(raw.LaserPanOut, "LaserPanOut", PAN, fans),

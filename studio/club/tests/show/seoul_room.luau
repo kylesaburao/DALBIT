@@ -335,6 +335,17 @@ test("the roof looks stay over the roof in every class's window, and a scene pla
 	end)
 end)
 
+test("the stadium's rays are coloured but on a hit; ECLIPSE's params leave it to each look", function()
+	eq(ROOM.lasers.params.accentRest, true, "the stadium's accentRest")
+	eq(ECLIPSE.lasers.params.accentRest, nil, "ECLIPSE's accentRest")
+	everyRay(function(scene: string, _projector: RoomTypes.Projector, ray: RoomTypes.LaserRay)
+		assert(
+			ray.role == RoomNames.ColourRole.Accent or ray.role == RoomNames.ColourRole.ImpactWhite,
+			scene .. ": a ray's role is " .. ray.role
+		)
+	end)
+end)
+
 test("the quiet scenes light more than ECLIPSE's, and a ring chase runs", function()
 	local chases = 0
 	for _, row in ROWS do

@@ -8347,7 +8347,8 @@ do
 	-- the lasers' tuning the stadium changes from Show.Lasers. spreadShare + scanAmplitude reaches x 1 and no further, as a
 	-- ray past it goes dark: a scan of 0.6 sweeps Out by 72 degrees of its 120. baseTilt holds every class over the crowd;
 	-- tiltAmplitude keeps a roof sweep above 15 degrees in every class's window; tunnelRadius takes SUPERNOVA's ring across
-	-- the whole tilt range. Pulse timings and levels stay ECLIPSE's
+	-- the whole tilt range; accentRest colours every beam, white only on a hit (the user: "Mostly colour, white on
+	-- hits"). Pulse timings and levels stay ECLIPSE's
 	local STADIUM_LASER_TUNING = table.freeze({
 		spreadShare = 0.4,
 		scanAmplitude = 0.6,
@@ -8357,6 +8358,7 @@ do
 		fanClosing = 0.75,
 		latticeCrossing = 0.4,
 		tunnelRadius = 0.5,
+		accentRest = true,
 	})
 	local STADIUM_ROOF_WIDTH = 1 -- roof_sweep's beam width scale, the other looks' own
 	-- CL.Show with the stadium's laser rows and tuning: every other field is CL.Show's own table
@@ -8494,6 +8496,10 @@ do
 				LaserWidth = 5,
 				-- the lasers' Beam.Brightness: its documented top (the Beam reference: 0 to 10000) (answer 1)
 				LaserBrightness = 10000,
+				-- the Beam.Brightness of a laser showing a colour; white keeps LaserBrightness. A Beam washes to white at
+				-- high Brightness (Studio test, 2026-11-06: every colour white at LaserBrightness, LightEmission 0 no
+				-- better); this is where violet, the weakest colour, reads clearly (the user's pick)
+				LaserBrightnessColour = 4,
 				-- the lasers' Beam.LightEmission: its top (the Beam reference: 0 to 1), the brightest a beam reads
 				-- (answer 1)
 				LaserEmission = 1,

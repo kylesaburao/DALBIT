@@ -7320,7 +7320,9 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                attachment moves, so a beam can leave a lens built facing
                elsewhere, and a Speaker lens has no aim at a speaker. It is at
                most LaserReach long, 5 times wider at Brightness 10000 and
-               LightEmission 1. It stops at the first thing it hits: any part
+               LightEmission 1; a beam showing a colour takes
+               LaserBrightnessColour instead, as a Beam washes to white at
+               high Brightness. It stops at the first thing it hits: any part
                outside the rig, a Speaker fixture or another pylon's Compound.
                Its own pylon's speakers and Compound and the rig's whole Frame
                (Frame.PaSteel too) don't stop it (StadiumLaserStops). A still
@@ -7341,7 +7343,9 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                round the ring (the ring_chase relationship: a laser's phase
                lags by its coordinate, one wave a period); ORBIT and AFTERGLOW
                scan the roof's underside only (the roof_sweep look); VOID and
-               NOCTURNE stay slow with a beam on every laser.
+               NOCTURNE stay slow with a beam on every laser. Its beams are
+               the show's accent (Lasers' accentRest), white only on an
+               accepted stab or heartbeat.
 Haze           36 emitter cells over the floor annulus, thin always and
                thicker with the set's energy (StadiumHaze, StadiumHazePlan). Nothing
                replicates per frame; the client folders are
