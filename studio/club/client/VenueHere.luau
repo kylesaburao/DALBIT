@@ -1,6 +1,7 @@
 --!strict
 -- Which show venue the client is in (brief 46 item 42), thin glue over the pure VenueHereRules: the venues' published
--- Configurations under ReplicatedStorage, read as they are at each call, so nothing yields or is kept.
+-- Configurations under ReplicatedStorage, read as they are at each call, so nothing yields or is kept. VenueAt's header
+-- says why its plan-Zone answer exists beside this one; an entry's Names.Config is read through VenueAt.namedConfig.
 --   VenueHere.at(position: Vector3) -> string?
 --       -- the venue id position is in, ECLIPSE's box first, by ClubZone.inClub over each venue's published ClubMin,
 --       -- ClubMax, VestibuleMin and VestibuleMax; nil outside them. A Configuration not arrived yet means not in that
@@ -9,7 +10,7 @@
 --       -- the venue's published Configuration, nil while it hasn't arrived
 --   VenueHere.configName(id: string) -> string?
 --       -- the name of the venue's Configuration under ReplicatedStorage (Kit.ShowVenues' Names.Config; ECLIPSE's
---       -- ClubNames.Inst.ClubLife), nil for an id with none
+--       -- ClubNames.Inst.ClubLife), nil for an id that publishes none (where VenueAt.configFor falls back to ClubLife)
 -- State: the venues' rows, fixed at require from Kit.ShowVenues.
 -- ModuleScript at ReplicatedStorage.DalbitClub.VenueHere. Mirror of studio/club/client/VenueHere.luau in the project
 -- folder.
