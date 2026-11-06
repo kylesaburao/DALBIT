@@ -1,0 +1,104 @@
+# Brief 46: the stadium's overhead lights, colours and lasers
+
+Area: the Hanmadang stadium's show. Geometry and data: `studio/context/seoul_production*`, `SeoulShowPlan`, the
+generated `PreparedNumerics` (area file `docs/builders/s3.md`). Show client: `studio/club` (`StadiumCones`,
+`StadiumHeads`, `StadiumLasers`, `StadiumRig`, `VenueRigSession`, `SeoulRoom`, `SeoulManifest`) and the hanmadang
+`Kit.ShowVenues` entry (area file `docs/builders/b6-club.md`). ECLIPSE's fixtures and look don't change.
+
+## The user's report (2026-11-06)
+
+"Documented: Overhead lights are too dense and washout (reduce light count to 1/3). lights are fixed to just white
+(they should support the full eclipse colour palette). Lasers are firing through the stadium roof and towers. They
+should hittest for collision and not fire through roofs or towers. Overhead lights are firing through the stadium
+floor, and are visible into the basement levels."
+
+"add more lasers (at least firing from the truss speaker stands), inwards to the stadium walls (still avoiding firing
+into character heads), and towards other speaker"
+
+"Additional feature request: lasers firing from the overhead rings too in the stadium"
+
+"Truss speaker stands" are the 8 lattice pylons (`Pylon` compounds with line arrays). "Overhead rings" are the
+`Rig.Rings` head rings.
+
+## What the code does today (the director's read, main 8a680d43; not a Play observation)
+
+- Live build bf189b50a5df (MOONLIGHT and TestPlace2): 168 heads (144 ring at plan z 94.175, 24 pylon at z 28 to 73),
+  28 lasers (16 pylon at z 66 to 72, 12 ring at z 101), 5 beams each. Floor Z 0, OuterR 221.333.
+- **White:** `VenueRigSession.values` sets the lasers' colour to `Kit.LightColorLed`, and `StadiumLasers.write` only
+  warns on an accent ray. A head with no `intent.color` takes the venue's colour (`FixturePose`), which is
+  `Kit.Light.ClubHead.Color`, the same white. ECLIPSE's accents come through `ClubRigHeads` and `RaveRigLasers.writeRoom`.
+- **Lasers through roof and towers:** `StadiumLasers` casts nothing. A beam keeps its built reach and rise, and only its
+  yaw moves. `ray.y` and `Beams.LaserRange` are unread. `RaveRigLasers.luau:242` and `ClubRigLasers.luau:53` are the
+  repo's cast-and-clip pattern.
+- **Cones through the floor:** a read-only cast in MOONLIGHT Edit from ring heads straight down hit the stadium floor
+  at 93 to 99 studs (parts CanQuery on), so no floor query flag is missing in those samples. `StadiumCones.cast` tests
+  the axis only and sets a flat far ring at that length, so the low side of a tilted cone passes under the floor (by
+  calculation about 30 studs at 45 degrees from a ring). This is the leading cause, not yet seen in Play. A client
+  where the floor isn't streamed in gets `ConeReach` 450 straight through.
+- **Numerics dependencies:** `Kit.luau`, `KitPalette`, `SeoulRoom`, `SeoulManifest`, `VenueBeams` and `SeoulShowPlan` are
+  all in `tools/numerics_manifest.json`'s dependency list.
+
+## The user's answers (2026-11-06)
+
+1. **Remove two thirds of the ring lights** (the user; the rec was keeping them built and dark): 96 of the 144 ring
+   head fixtures are removed from the rig, leaving 48. The 24 pylon heads aren't overhead and stay, so 72 heads in all.
+2. **Colours follow ECLIPSE's rules** (the rec): the same show logic as the club: white, violet, red and blue from the
+   existing palette values, one accent at a time across the whole stadium, changing at phrase starts and drops, white
+   flashes on hits. Heads, cones, floor patches and lasers all take part. No Palette change.
+3. **44 new lasers** (the rec): each of the 8 pylons gets 4 more (32): 2 aimed in across the bowl at the far wall, 2 at
+   speakers on other pylons. The rings get 12 more, aimed down and across at the walls. 72 lasers in all.
+4. **Every beam, old and new, stops at the first roof, tower, wall or speaker it hits, and stays above head height over
+   anywhere a person can stand** (put to the user in the laser question).
+
+## Items
+
+Settled by the director so nothing is left open:
+
+1. **Which ring heads go.** Each ring keeps every third head by azimuth, on the same azimuths on every ring, so each
+   ring stays evenly spaced and the spokes (brief 44 answer 9, sector zones) stay whole. Their hanging hardware goes
+   with them. Update `seoul_production_checks.py`'s counts, `seoul_manifest`'s pin and anything else that pins them.
+2. **New lasers are built fixtures** with the existing projector's model, mounted in the pylons' and rings' laser
+   rows, clear of existing hardware (detail over low poly; the part cap still applies). Their aims are per row. A
+   pylon's speaker-aimed lasers aim at line arrays on other pylons, spread round the ring, not all at one.
+3. **Hit test on lasers.** Each beam casts from its origin along its current aim and ends at the first hit, or at the
+   aimed speaker, or at its reach with no hit. Excludes follow the cones' pattern (the rig and the client's folders),
+   and a laser's own pylon must not stop its beam at the lens. Roof, tower, wall, floor and speakers all stop it. A
+   still beam doesn't recast every frame (the cones' refresh pattern). Read the ray's y where the new aims need it.
+4. **Head clearance.** No point of a beam is below the existing `LaserMinZ` rule (the standable surface under it, plus
+   avatar height, plus `LASER_HEAD_CLEAR`), extended to the new aims: a beam aimed downward ends or lifts before it
+   crosses that height. The rule is checked for every new row's built aim and fan in `seoul_production_checks.py`.
+5. **Cones stop at the floor.** No part of a cone or its ribbons is drawn under the surface it lands on, at any tilt:
+   each ribbon's far end is limited by its own surface instead of the axis's flat ring. Where the client has no hit
+   (floor not streamed in), lengths clamp to the plan's floor (`SeoulShowPlan` `Floor.Z`) inside the bowl, not
+   `ConeReach`. Also check whether a pylon head's SpotLight lights the levels below, and stop that if it does.
+6. **Laser streaming.** Where the roof or a tower isn't streamed in, a beam must not run on through it. Use plan data
+   already in `SeoulShowPlan` (the roof's `DryZone` outline and the floor) or a shorter limit from existing plan data;
+   no new streaming settings.
+7. **Colour wiring** per answer 2, through the room frame's accent and roles, reusing ECLIPSE's owners rather than a
+   second colour rule (`conceptual-first`). Remove the "accent rays show white" warning path.
+8. **Movement data.** Follow
+   `docs/detail-notes/45-precomputed-shows/README.md` "Stage and fixture changes" in full: this changes fixture
+   placement and counts, and neither geometry nor data ships alone. Regenerate once on the integrated inputs
+   (`generate_numerics.py`, then `--check`), and confirm ECLIPSE's data is unchanged in content. If the generator
+   reports obsolete mapped files, stop and report to the director before any delete or rename: that needs the user's
+   yes and a Rojo plan (`docs/ops/rojo.md`).
+9. **Keep the look otherwise.** Cone angle, cone transparency, floor patches, haze and laser width and brightness stay
+   at brief 44's values. Any further washout is the user's call after they look.
+
+## Checks and delivery
+
+- The focused suites (`run_suites.py --only prepared --only venue_wire --only rave_show`), `stadium_render`,
+  `prepared_freshness`, the plan checks for Production, and the code-quality gate with no count rising. New files start
+  at 0. The ten known geometry-suite failures stay out of scope and are reported as they are, not as a green suite.
+- Trial: a Production build in TestPlace (its other sections are obsolete, so it's a shake-out only), then the combined
+  candidate built into TestPlace2, whose build matches MOONLIGHT.
+- One Play in TestPlace2, a new `playtest` subagent: cones end at the floor at rest and at full tilt with none below it;
+  lasers end on roof, towers, walls and speakers, none past them; none below head clearance on the floor; 72 heads and
+  72 lasers bound, with no unbound warnings; colours change with the accent; current and next track, seek, reduced
+  motion and re-entry per the movement-data procedure. Numbers only, no captures.
+- Delivery: one `moonlight-writer` turn, released by the director, building Production with the expected diff from every
+  `studio/build` and `studio/context` commit on main since the last live build. Geometry and regenerated data land
+  together. The user looks at it after and saves.
+- Rules: never change `HttpEnabled`, never load code over HTTP. Don't delete or rename files under Rojo-mapped paths.
+  No gate workarounds (`docs/ops/rules.md`). No look rounds; no performance checks. Update `Workspace.README`
+  (`studio/readme/`), DECISIONS and both area files. The user saves and publishes.
