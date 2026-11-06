@@ -28,7 +28,7 @@
 --   StadiumHeads.light(h, intent, tint, values, seq)
 --     the head's light from the intent and its resolved colour tint (FixturePose.light, into h.lit): the SpotLight on while
 --     lit, its Brightness values.brightness times the level, its Angle from the intent's beamWidth (the record's angle
---     for an intent without one), and its Color and the beams' tint (Vec3, linear RGB); the beams on while lit, their Transparency seq(values.coreT or values.glowT, level), except with values.cones, when
+--     for an intent without one, and always with values.cones, so the light matches the drawn cone), and its Color and the beams' tint (Vec3, linear RGB); the beams on while lit, their Transparency seq(values.coreT or values.glowT, level), except with values.cones, when
 --     the drawn cones (StadiumCones) stand in for them and they stay off. Each property is written only when its value
 --     changes; a colour is made only then
 --   StadiumHeads.dark(h, values, seq)
@@ -317,7 +317,7 @@ function StadiumHeads.light(h: Head, intent: FixtureIntent, tint: Vec3, values: 
 	if lit.on then
 		colour(h, lit)
 	end
-	local angle = if lit.angle ~= nil then lit.angle else h.builtAngle
+	local angle = if lit.angle ~= nil and values.cones ~= true then lit.angle else h.builtAngle
 	if angle ~= nil and angle ~= h.angle and h.spot ~= nil then
 		h.angle = angle
 		h.spot.Angle = angle

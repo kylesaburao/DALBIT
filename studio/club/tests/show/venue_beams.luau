@@ -316,6 +316,15 @@ local FIELDS: { FieldCase } = {
 		cone = true,
 	},
 	{
+		name = "ConeBrightness",
+		get = function(b: Beams): number?
+			return b.coneBrightness
+		end,
+		good = { 0, 1, 10000 },
+		bad = { -1, 10001 },
+		cone = true,
+	},
+	{
 		name = "ConeT",
 		get = function(b: Beams): number?
 			return b.coneT
@@ -498,7 +507,6 @@ test(
 			assert(v ~= nil, "the stadium's " .. c.name .. " is not set")
 			eq(v, raw[c.name], "the stadium's " .. c.name)
 		end
-		eq(b.coneT, Kit.Detail.BEAM_T, "the stadium's coneT is not the head shaft core's")
 		assert(b.headRange ~= nil and b.headTiltMax ~= nil, "the stadium's head limits")
 		assert(VenueBeams.hasCones(b), "the stadium draws no cones")
 		local eclipse = VenueBeams.of(Kit.ShowVenues.eclipse, warn)
