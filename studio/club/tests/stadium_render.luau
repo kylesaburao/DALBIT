@@ -44,16 +44,18 @@
 --     the rig, each ribbon's Brightness the Beams' ConeBrightness, the built core and glow beams off while lit, the
 --     SpotLight off while lit and its Angle the Beams' HeadAngle whatever an intent's beamWidth says; the raycast excludes the rig, that folder, every character and the NPC
 --     body folders, so a character under the axis isn't its hit plane; over a stubbed floor at
---     the plan's a head at rest gets a cone whose far end reaches the hit (within ConeStep) and a pool of POOL_WEDGES wedges
---     at the hit, lifted, sized from the cone, its gradient ending at exactly 1 at every level, with no disc part left; at
+--     the plan's a head at rest gets a cone whose far end reaches the hit (within ConeStep) and a pool of one Beam quad of the
+--     venue's image (a stub here) at the hit, lifted, sized from the cone, unlit and additive, its uniform Transparency PatchT
+--     at the level, one quad a head and no more; at
 --     full tilt, aimed above level with no hit, the cone is ConeReach long and the pool hidden; aimed down with no hit it
 --     stops PatchLift over the plan's floor, pool hidden; at rest, 45 degrees and full down every far corner of every
 --     ribbon is on or above the surface, PatchLift over the floor or on a raised hit, with a leaning head's high
 --     ribbons past its axis's hit and its low ones short of it; a leaning head's pool follows it as it pans, on its
 --     axis's hit, an ellipse along its lean; a stubbed vertical hit hides the pool and doesn't move it, the ribbons still
 --     stop on its plane, and a following floor hit shows it again; with no Plan a venue warns once and draws no cones; a
---     dark frame turns the ribbons off and hides the pools, and under reduce motion the fan follows the same level (level 0
---     hides it); the lasers draw at the Beams' LaserWidth times today's width, the
+--     dark frame turns the ribbons off and hides the pools, and under reduce motion the quad follows the same level (level 0
+--     hides it); the quad is written only on a level or colour step or a moved size; a venue with no PatchImage warns once
+--     and draws its ribbons with no pool; the lasers draw at the Beams' LaserWidth times today's width, the
 --     Beams' LaserBrightness and LaserEmission; stop destroys every cone, its pool, the folder, and moves none of them;
 --   the bowl's haze (brief 44, StadiumHaze over the session with hanmadang's Haze and its Plan module found in the shared
 --     folder): at start its folder is under workspace with one cell per StadiumHazePlan cell, each emitter at the thin
@@ -1496,6 +1498,10 @@ modules.StadiumFixtures = Mock.load(fixturesSrc, "StadiumFixtures", modules)
 local VenueRigSession = Mock.load(sessionSrc, "VenueRigSession", modules)
 local venue: any = table.clone(Kit.ShowVenues.hanmadang)
 venue.Show, venue.Rave = Kit.ClubLife.Show, Kit.ClubLife.Rave
+-- a stand-in for the uploaded pool image, so the renderer's pools draw whatever Kit's PatchImage holds
+local POOL_IMAGE = "rbxassetid://stub-pool-image"
+venue.Beams = table.clone(venue.Beams)
+venue.Beams.PatchImage = POOL_IMAGE
 -- the stadium's LED fixtures on the fake handle, and every part's Color able to lerp, as a Color3 is (the mock's isn't)
 handle.fixtures = SeoulRoom.fixtures(SeoulShowPlan, Kit, bus.LED)
 local colourMethods = {
@@ -1731,36 +1737,29 @@ tagAdded:Fire(music)
 -- ---------------------------------------------------------------- the drawn cones (the session's)
 local conesFolder = Mock.workspace:FindFirstChild(StadiumRigNames.ConesFolder)
 local P = StadiumRigNames.Pool
--- a carrier's pool part, its wedge Beams and the rim attachments' frames in the part
+-- a carrier's pool part and its one Beam (nil unless it holds exactly one)
 local function poolOf(carrier: any): any
 	return carrier:FindFirstChild(P)
 end
-local function wedgesOf(carrier: any): { any }
-	local out = {}
+local function quadOf(carrier: any): any
+	local found = nil
 	for _, c in poolOf(carrier):GetChildren() do
 		if c.ClassName == "Beam" then
-			table.insert(out, c)
+			if found ~= nil then
+				return nil
+			end
+			found = c
 		end
 	end
-	return out
+	return found
 end
 local function poolHidden(carrier: any): boolean
-	local wedges = wedgesOf(carrier)
-	for _, w in wedges do
-		if w.Enabled then
-			return false
-		end
-	end
-	return #wedges == ConeShape.POOL_WEDGES
+	local quad = quadOf(carrier)
+	return quad ~= nil and not quad.Enabled
 end
 local function poolShown(carrier: any): boolean
-	local wedges = wedgesOf(carrier)
-	for _, w in wedges do
-		if not w.Enabled then
-			return false
-		end
-	end
-	return #wedges == ConeShape.POOL_WEDGES
+	local quad = quadOf(carrier)
+	return quad ~= nil and quad.Enabled
 end
 -- a head's carrier (by its model's name), its lens's core beam start in the world and its beam's world direction
 local function carrierOf(key: string): any
@@ -1815,24 +1814,36 @@ local shaped = allHeads(function(_, carrier: any): boolean
 		and #carrier:GetChildren() == beams + atts + 1
 end)
 check(shaped, `every bound head has its carrier with {B.ConeBeams} ribbons and its pool, outside the rig`)
-local fanned = allHeads(function(_, carrier: any): boolean
-	local pool, wedges = poolOf(carrier), wedgesOf(carrier)
-	local centre = wedges[1].Attachment0
-	local ok = #wedges == ConeShape.POOL_WEDGES
-		and #pool:GetChildren() == 2 * ConeShape.POOL_WEDGES + 1
-		and centre.Parent == pool
-	for _, w in wedges do
-		ok = ok
-			and w.FaceCamera == false
-			and w.Attachment0 == centre
-			and w.Attachment1.Parent == pool
-			and w.Segments == ConeShape.POOL_SEGMENTS
-			and w.Width0 == 0
-			and w.Brightness == B.ConeBrightness
-	end
-	return ok
+local quadded = allHeads(function(_, carrier: any): boolean
+	local pool, quad = poolOf(carrier), quadOf(carrier)
+	return quad ~= nil
+		and #pool:GetChildren() == 3
+		and quad.Attachment0.Parent == pool
+		and quad.Attachment1.Parent == pool
+		and quad.FaceCamera == false
+		and quad.Segments == 1
+		and quad.CurveSize0 == 0
+		and quad.CurveSize1 == 0
+		and quad.Texture == POOL_IMAGE
+		and tostring(quad.TextureMode) == "Enum.TextureMode.Stretch"
+		and quad.TextureLength == 1
+		and quad.TextureSpeed == 0
+		and quad.LightEmission == 1
+		and quad.LightInfluence == 0
+		and quad.Brightness == B.ConeBrightness
 end)
-check(fanned, `each pool is a fan of {ConeShape.POOL_WEDGES} wedges from one centre, FaceCamera off, Width0 0`)
+check(quadded, "each pool is one flat Beam quad of the image once over, unlit and additive, at the ribbons' brightness")
+local poolBeams, poolEnds = 0, 0
+for _, f in manifest.fixtures do
+	for _, c in poolOf(carrierOf(f.bindingKey)):GetChildren() do
+		poolBeams += if c.ClassName == "Beam" then 1 else 0
+		poolEnds += if c.ClassName == "Attachment" then 1 else 0
+	end
+end
+check(
+	poolBeams == #manifest.fixtures and poolEnds == 2 * poolBeams,
+	`{#manifest.fixtures} heads make {poolBeams} pool Beams and {poolEnds} of their attachments`
+)
 local litCones, builtOff, angled = true, true, true
 for _, f in manifest.fixtures do
 	local _, _, _, lens = headParts(f.bindingKey)
@@ -1885,42 +1896,36 @@ frame = aimAll(REST.pan, REST.tilt, 1)
 render:Fire(1)
 render:Fire(1)
 local lifted = B.PatchLift
--- a rim attachment's place in its pool's part
-local function rimOf(w: any): any
-	return w.Attachment1.CFrame.Position
-end
 local floorOk, patchOk, sizeOk = true, true, true
 allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
 	local from, dir = axisOf(f.bindingKey)
 	local t = (FLOOR_Y - from.Y) / dir.Y
 	local hit = from + dir * t
 	floorOk = floorOk and (farMiddle(carrier) - hit).Magnitude <= B.ConeStep
-	local expected = ConeShape.poolKeys(B.PatchT, B.PatchHaloT, 1 / B.PatchHaloScale, 1)
+	local quad = quadOf(carrier)
 	patchOk = patchOk
 		and (poolOf(carrier).CFrame.Position - (hit + UP * lifted)).Magnitude < 1e-4
 		and poolShown(carrier)
 	local r1 = ConeShape.farRadius(coreOf(f.bindingKey).Width0 / 2, B.HeadAngle, t)
 	local rim = r1 * B.PatchHaloScale
 	local tolerance = B.ConeStep * B.PatchHaloScale
-	for _, w in wedgesOf(carrier) do
-		local keys = w.Transparency.Keypoints
-		patchOk = patchOk
-			and #keys == #expected
-			and math.abs(keys[1].Value - ConeShape.transparency(B.PatchT, 1)) < EPS
-			and keys[#keys].Value == 1
-			and keys[#keys].Time == 1
-		sizeOk = sizeOk
-			and math.abs(rimOf(w).Magnitude - ConeShape.apothem(rim, ConeShape.POOL_WEDGES)) <= tolerance
-			and math.abs(w.Width1 - ConeShape.chord(rim, ConeShape.POOL_WEDGES)) <= tolerance
-	end
+	patchOk = patchOk and math.abs(quad.Transparency.Keypoints - ConeShape.transparency(B.PatchT, 1)) < EPS
+	sizeOk = sizeOk
+		and math.abs(quad.Attachment0.Position.X + rim) <= tolerance
+		and math.abs(quad.Attachment1.Position.X - rim) <= tolerance
+		and quad.Attachment0.Position.Z == 0
+		and quad.Width0 == quad.Width1
+		and math.abs(quad.Width0 - 2 * rim) <= 2 * tolerance
 	return true
 end)
 check(floorOk, "a head at rest gets a cone whose far end reaches the floor's hit (within ConeStep)")
-check(patchOk, "its pool lies at the hit, lifted, its gradient from the Beams' PatchT to exactly 1 at the rim")
+check(patchOk, "its pool lies at the hit, lifted, shown, its uniform Transparency the Beams' PatchT at a full level")
 check(sizeOk, "the pool's rim is the cone's far radius times PatchHaloScale (unstretched straight down)")
 
 -- leaning, then panned: the pool follows the axis's hit
 local LEAN = 0.4
+-- how far a written ellipse's stretch may lie from the head's now: a size is written only after a ConeStep's move
+local STRETCH_TOLERANCE = 0.05
 local function patchesOnAxis(): (boolean, { [string]: any })
 	local at: { [string]: any } = {}
 	local ok = allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
@@ -1928,11 +1933,14 @@ local function patchesOnAxis(): (boolean, { [string]: any })
 		local hit = from + dir * ((FLOOR_Y - from.Y) / dir.Y)
 		local pool = poolOf(carrier)
 		at[f.bindingKey] = pool.CFrame.Position
-		local alongX, alongZ = 0, 0
-		for _, w in wedgesOf(carrier) do
-			alongX, alongZ = math.max(alongX, math.abs(rimOf(w).X)), math.max(alongZ, math.abs(rimOf(w).Z))
-		end
-		return (pool.CFrame.Position - (hit + UP * lifted)).Magnitude < 1e-4 and alongX > alongZ and poolShown(carrier)
+		local quad = quadOf(carrier)
+		-- the ellipse's stretch: its half length over its half width, the axis's stretch unless the Beams' limit holds it
+		local stretched = quad.Attachment1.Position.X / (quad.Width0 / 2)
+		local expected = ConeShape.stretch(dir.X, dir.Y, dir.Z, 0, 1, 0, B.PatchStretchMax)
+		return (pool.CFrame.Position - (hit + UP * lifted)).Magnitude < 1e-4
+			and stretched > 1
+			and math.abs(stretched - expected) <= STRETCH_TOLERANCE
+			and poolShown(carrier)
 	end)
 	return ok, at
 end
@@ -2115,7 +2123,7 @@ allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
 	wallReached = wallReached and nearest <= OVER_FLOOR
 	return true
 end)
-check(wallHidden, "a vertical hit hides the pool: every wedge off")
+check(wallHidden, "a vertical hit hides the pool: its quad off")
 check(wallStill, "a vertical hit doesn't move the pool")
 check(wallStops and wallReached, "the ribbons still stop on a vertical hit's plane")
 wallStub = nil
@@ -2123,8 +2131,8 @@ render:Fire(1)
 render:Fire(1)
 check((patchesOnAxis()), "a following floor hit shows the pool again, on its axis's hit")
 
--- the fan follows the head's one level under reduce motion as without it: its gradient at the level, level 0 hides it
-local function fanAt(level: number, label: string)
+-- the quad follows the head's one level under reduce motion as without it: uniform at the level, level 0 hides it
+local function quadAt(level: number, label: string)
 	frame = aimAll(REST.pan, REST.tilt, level)
 	render:Fire(1)
 	render:Fire(1)
@@ -2133,21 +2141,61 @@ local function fanAt(level: number, label: string)
 		if shown == 0 then
 			return poolHidden(carrier)
 		end
-		local keys = wedgesOf(carrier)[1].Transparency.Keypoints
 		return poolShown(carrier)
-			and math.abs(keys[1].Value - ConeShape.transparency(B.PatchT, shown)) < EPS
-			and keys[#keys].Value == 1
+			and math.abs(quadOf(carrier).Transparency.Keypoints - ConeShape.transparency(B.PatchT, shown)) < EPS
 	end)
-	check(following, `{label} at level {level}: the fan's gradient follows the level, ending at exactly 1, or it hides`)
+	check(following, `{label} at level {level}: the quad's Transparency follows the level, or it hides`)
 end
 for _, calm in { true, false } do
 	localPlayer:SetAttribute(Kit.House.ReduceMotion, calm)
 	local label = if calm then "reduce motion" else "full motion"
-	fanAt(1, label)
-	fanAt(0.5, label)
-	fanAt(0, label)
+	quadAt(1, label)
+	quadAt(0.5, label)
+	quadAt(0, label)
 end
 localPlayer:SetAttribute(Kit.House.ReduceMotion, true)
+frame = aimAll(REST.pan, REST.tilt, 1)
+render:Fire(1)
+render:Fire(1)
+
+-- the quad written only on a step: markers left in its properties stay through a still head's casts, and each step
+-- overwrites only its own
+local poolMark: any = {}
+local function markQuad(): any
+	local quad = quadOf(carrierOf(key1))
+	quad.Transparency, quad.Color, quad.Width0 = poolMark, poolMark, -1
+	return quad
+end
+local stillQuad = markQuad()
+render:Fire(1)
+check(
+	rawequal(stillQuad.Transparency, poolMark) and rawequal(stillQuad.Color, poolMark) and stillQuad.Width0 == -1,
+	"a still head at the same level and colour writes nothing on its quad, through its refresh's cast"
+)
+frame = aimAll(REST.pan, REST.tilt, 0.5)
+render:Fire(1)
+check(
+	not rawequal(stillQuad.Transparency, poolMark) and rawequal(stillQuad.Color, poolMark) and stillQuad.Width0 == -1,
+	"a level step writes only the quad's Transparency"
+)
+markQuad()
+frame = aimAll(REST.pan, REST.tilt, 0.5)
+frame.accent = ACCENT_B
+render:Fire(1)
+check(
+	rawequal(stillQuad.Transparency, poolMark) and not rawequal(stillQuad.Color, poolMark) and stillQuad.Width0 == -1,
+	"a colour step writes only the quad's Color"
+)
+markQuad()
+frame = aimAll(REST.pan, REST.tilt, 0.5)
+frame.accent = ACCENT_B
+floorStub = FLOOR_Y + 1
+render:Fire(1)
+check(
+	rawequal(stillQuad.Transparency, poolMark) and rawequal(stillQuad.Color, poolMark) and stillQuad.Width0 ~= -1,
+	"a moved size writes only the quad's size"
+)
+floorStub = FLOOR_Y
 frame = aimAll(REST.pan, REST.tilt, 1)
 render:Fire(1)
 render:Fire(1)
@@ -2183,7 +2231,7 @@ check(brightest, `the lasers' Brightness is {B.LaserBrightness} and LightEmissio
 
 -- ---------------------------------------------------------------- the session's colours
 localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
--- whether head 1 shows the colour on its SpotLight, its cone's ribbons and its pool's wedges
+-- whether head 1 shows the colour on its SpotLight, its cone's ribbons and its pool's quad
 local function headShows(v: ShowTypes.Vec3): boolean
 	local carrier = carrierOf(key1)
 	local ribbonsOk = true
@@ -2192,10 +2240,7 @@ local function headShows(v: ShowTypes.Vec3): boolean
 			ribbonsOk = ribbonsOk and shows(c.Color.Color, v)
 		end
 	end
-	for _, w in wedgesOf(carrier) do
-		ribbonsOk = ribbonsOk and shows(w.Color.Color, v)
-	end
-	return ribbonsOk and shows(spotOf(lens1).Color, v)
+	return ribbonsOk and shows(quadOf(carrier).Color.Color, v) and shows(spotOf(lens1).Color, v)
 end
 frame = aimAll(REST.pan, REST.tilt, 1, { color = COLOURED })
 render:Fire(1)
@@ -2324,6 +2369,49 @@ check(noCones == 1, `a venue with no Plan warns once that it draws no cones ({no
 check(Mock.workspace:FindFirstChild(StadiumRigNames.ConesFolder) == nil, "a venue with no Plan makes no cones' folder")
 bare.scope:clean()
 bare.release()
+
+-- a venue with no PatchImage: warned once, its ribbons with no pool, and it cleans up as any other
+Mock.clearWarnings()
+local noImage: any = table.clone(venue)
+noImage.Beams = table.clone(venue.Beams)
+noImage.Beams.PatchImage = ""
+local plain = VenueRigSession.start({
+	rig = rigModel,
+	venueId = noImage.Id,
+	venue = noImage,
+	show = handle,
+	bus = bus,
+	track = SoundNames.Attr.Track,
+	warn = record,
+})
+frame = aimAll(REST.pan, REST.tilt, 1)
+render:Fire(1)
+render:Fire(1)
+frame = aimAll(0.5, REST.tilt + LEAN, 1)
+render:Fire(1)
+local noPools = 0
+for _, message in Mock.warnings do
+	noPools += if string.find(message, "draw no floor pools", 1, true) ~= nil then 1 else 0
+end
+check(noPools == 1, `a venue with no PatchImage warns once that it draws no pools ({noPools})`)
+local plainFolder = Mock.workspace:FindFirstChild(StadiumRigNames.ConesFolder)
+local plainCarriers = if plainFolder ~= nil then plainFolder:GetChildren() else {}
+local plainOk = #plainCarriers == #manifest.fixtures
+for _, carrier in plainCarriers do
+	plainOk = plainOk and poolOf(carrier) == nil
+end
+check(plainOk, "a venue with no PatchImage has its cones and no pool part on any")
+local plainLit = 0
+for _, c in plainFolder:FindFirstChild(key1):GetChildren() do
+	plainLit += if c.ClassName == "Beam" and c.Enabled then 1 else 0
+end
+check(plainLit == B.ConeBeams, `its cone's ribbons still draw ({plainLit})`)
+plain.scope:clean()
+plain.release()
+check(
+	Mock.workspace:FindFirstChild(StadiumRigNames.ConesFolder) == nil,
+	"a venue with no PatchImage cleans up its cones"
+)
 
 -- ---------------------------------------------------------------- the LED strips and bars (the session's)
 local SN = StadiumStrips.Names
