@@ -32,7 +32,7 @@
 --     zones: the Production.Zones rows a head names plus their ParentId chains, in the rows' order, in world studs
 --     (Center as a position; HalfExtents' plan z is world Y and plan y world Z; FocusHeight unchanged). The rows carry
 --     sentinels, never nil: ParentId NO_PARENT is no parent and FocusHeight FOCUS_AT_CENTRE is the centre's height, each
---     emitted as nil. A head whose Zone names no row is still emitted, so Show/Manifest.validate rejects the manifest
+--     emitted as nil. A pylon head whose Zone names no row is still emitted, so Show/Manifest.validate rejects the manifest
 --     (invalid_input).
 --     units: ShowNames.Unit at Root.mPerStud metres; venueId Names.Venue; revision Root.version (the plan's hex hash)
 --     read as a base-16 number, an error when it isn't one; schemaVersion ShowNames.SchemaVersion.
