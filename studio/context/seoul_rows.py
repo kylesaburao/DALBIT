@@ -20,6 +20,9 @@ What it owns
   corners of its bounding box).
 - `reader(tables)` -> `RowReader`: the decoder of tables()' output, for a section's checks, which receive only the
   encoded tables.
+- `scope_rows(models, parts, within=0, except_models=())`: the 1-based rows of decoded Parts in or under Models index
+  within (0 the whole section), but those in or under except_models. `unlocked_rows(...)`, the same arguments: those
+  rows without FLAG_STRUCTURAL, for a section's lock check.
 
 The encoding (tables()' output, rows.md "Encoding"): every row of every key is a flat list of numbers, so the generated
 SeoulPlan's literals type as { { number } } under luau-lsp. Each string cell is a 1-based index into the table set's
@@ -53,6 +56,9 @@ API (RowWriter)
     sign(part, face, text, font, colour, style=SIGN_PLATE) (no middle dot in text)
     interior(part, entry); tablet_place(part, place, key, name, tablet=True) -> TabletPlaces index;
     tablet_seat(list_, seat, name) (seat a Parts index flagged FLAG_SEAT)
+    structural_all(within=0, except_models=()) -> rows newly flagged: FLAG_STRUCTURAL on every part written so far in
+        or under Models index within (0 the whole section), but those in or under except_models; a section's closing
+        pass. Only the lock changes: a decor row keeps its no collide, as the builder finishes a part before locking it
     count() -> parts written; parts_in(model) -> parts written into that Models index itself (its chunk);
     part(index) -> its Parts row (decoded: shape, finish and flags as strings); corners(index); bounds()
     decoded() -> {key: [row, ...]} every key's rows as written, in FIELDS[key] order (a Models row's attrs a dict,
@@ -254,6 +260,28 @@ def _number(what, field, v):
 def _text(what, field, v, allow_empty=False):
     if not isinstance(v, str) or (v == "" and not allow_empty):
         _fail(what, "%s must be a%s string, got %r" % (field, "" if allow_empty else " non-empty", v))
+
+
+def scope_rows(models, parts, within=0, except_models=()):
+    """The 1-based rows of decoded Parts in or under Models index within, but those in or under except_models."""
+    parent, model = FIELDS[KEY_MODELS].index("parent"), _P["model"]
+    held = {m: False for m in except_models}
+    held.setdefault(within, True)
+    if within != 0:
+        held.setdefault(0, False)
+
+    def holds(m):
+        if m not in held:
+            held[m] = holds(models[m - 1][parent])
+        return held[m]
+
+    return [i for i, row in enumerate(parts, start=1) if holds(row[model])]
+
+
+def unlocked_rows(models, parts, within=0, except_models=()):
+    """scope_rows' rows without FLAG_STRUCTURAL."""
+    return [i for i in scope_rows(models, parts, within, except_models)
+            if FLAG_STRUCTURAL not in parts[i - 1][_P["flags"]]]
 
 
 def _flag(what, field, v):
@@ -567,6 +595,18 @@ class RowWriter:
             _fail(what, "part %d isn't flagged %s (a Seat)" % (seat, FLAG_SEAT))
         _text(what, "name", name)
         return self._add(KEY_TABLET_SEATS, [list_, seat, name])
+
+    def structural_all(self, within=0, except_models=()):
+        """FLAG_STRUCTURAL on every part so far in or under within, but those in or under except_models; returns how
+        many rows it newly flagged."""
+        self._ref("structural_all", KEY_MODELS, within, allow_none=True)
+        for m in except_models:
+            self._ref("structural_all", KEY_MODELS, m)
+        parts = self._t[KEY_PARTS]
+        found = unlocked_rows(self._t[KEY_MODELS], parts, within, except_models)
+        for i in found:
+            parts[i - 1][_P["flags"]] += FLAG_STRUCTURAL
+        return len(found)
 
     # Reading back
     def count(self):
