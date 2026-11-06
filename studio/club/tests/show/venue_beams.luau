@@ -476,6 +476,15 @@ local FIELDS: { FieldCase } = {
 		cone = false,
 	},
 	{
+		name = "LaserBrightnessColour",
+		get = function(b: Beams): number?
+			return b.laserBrightnessColour
+		end,
+		good = { 0, 4, 10000 },
+		bad = { -1, 10001 },
+		cone = false,
+	},
+	{
 		name = "LaserEmission",
 		get = function(b: Beams): number?
 			return b.laserEmission
@@ -594,6 +603,68 @@ test(
 		eq(#lines, 0, "warnings after ECLIPSE")
 	end
 )
+
+test("the scan fields: checked, in radians, whole or none; the real stadium has them and ECLIPSE none", function()
+	local raw: { [string]: unknown } = {
+		LaserReach = 500,
+		LaserPanOut = 60,
+		LaserPanIn = 45,
+		LaserPitchOutLow = -10,
+		LaserPitchOutHigh = 40,
+		LaserPitchDownLow = -30,
+		LaserPitchDownHigh = 30,
+		LaserPitchInLow = -5,
+		LaserPitchInHigh = 35,
+	}
+	local warn, lines = warner()
+	local b = VenueBeams.of(venue(raw), warn)
+	eq(#lines, 0, "warnings")
+	eq(b.laserReach, 500, "laserReach")
+	local scan = VenueBeams.laserScan(b)
+	assert(scan ~= nil, "every field set: a scan")
+	eq(scan.out.pan, math.rad(60), "Out's pan")
+	eq(scan.down.pan, math.rad(60), "Down's pan")
+	eq(scan.inward.pan, math.rad(45), "the inward pan")
+	eq(scan.out.low, math.rad(-10), "Out's low")
+	eq(scan.down.high, math.rad(30), "Down's high")
+	eq(scan.inward.high, math.rad(35), "the inward high")
+	for name in raw do
+		if name ~= "LaserReach" then
+			local without = table.clone(raw)
+			without[name] = nil
+			assert(VenueBeams.laserScan(VenueBeams.of(venue(without), warn)) == nil, "a scan without " .. name)
+		end
+	end
+	eq(#lines, 0, "an absent field warns nothing")
+	for _, bad in
+		{
+			{ "LaserReach", -1 },
+			{ "LaserPanOut", 0 },
+			{ "LaserPanIn", 181 },
+			{ "LaserPitchOutLow", -91 },
+			{ "LaserPitchInHigh", 91 },
+			{ "LaserPitchDownLow", true },
+		} :: { { any } }
+	do
+		local warnBad, badLines = warner()
+		local changed = table.clone(raw)
+		changed[bad[1]] = bad[2]
+		VenueBeams.of(venue(changed), warnBad)
+		eq(#badLines, 1, "a bad " .. bad[1] .. " warns once")
+	end
+	local warnPair, pairLines = warner()
+	local crossed = table.clone(raw)
+	crossed.LaserPitchOutLow = 40
+	local crossedBeams = VenueBeams.of(venue(crossed), warnPair)
+	eq(#pairLines, 1, "a low not under its high warns once")
+	eq(VenueBeams.laserScan(crossedBeams), nil, "a crossed pair: no scan")
+	local warnReal, realLines = warner()
+	assert(VenueBeams.laserScan(VenueBeams.of(Kit.ShowVenues.hanmadang, warnReal)) ~= nil, "the stadium's scan")
+	eq(#realLines, 0, "the stadium's warnings")
+	local eclipse = VenueBeams.of(Kit.ShowVenues.eclipse, warnReal)
+	eq(VenueBeams.laserScan(eclipse), nil, "ECLIPSE's scan")
+	eq(eclipse.laserReach, nil, "ECLIPSE's reach")
+end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

@@ -105,6 +105,7 @@ local PlayerNames = table.freeze({
 		MoonToastRules = "MoonToastRules",
 		MoonRequests = "MoonRequests",
 		MoonRing = "MoonRing",
+		MoonVenueEvents = "MoonVenueEvents",
 		MoonScroll = "MoonScroll",
 	}),
 	Shared = table.freeze({

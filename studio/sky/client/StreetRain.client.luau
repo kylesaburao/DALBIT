@@ -8,10 +8,9 @@
 -- drops (Rain.Drop's texture) rising Street.splashSpeed and fading over Street.splashLife. Each emits its rate per
 -- square stud times the level and the street's share, times WeatherConfig.Storm.rainScale while SkySync's Storm is
 -- true, and times the rain's share at the camera under the Seoul stadium roof's dry zone (DryZone.cover with
--- Street.dryFade: none under the roof, fading back in past its mouths). The zone is read once, on the first rain, from
--- ReplicatedStorage.DalbitShared's SeoulShowPlan (DryZone.fromPlan; waiting Street.sharedWait seconds for DalbitShared);
--- with no zone in the plan it rains everywhere. The street's grey sky is SkyCycle's. It updates every UpdateInterval
--- seconds.
+-- Street.dryFade: none under the roof, fading back in past its mouths). The zone is read once, on the first rain
+-- (DryZoneLive, which the weather sounds read too, so sound and rain agree); with no zone in the plan it rains
+-- everywhere. The street's grey sky is SkyCycle's. It updates every UpdateInterval seconds.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitSky.StreetRain. Mirror of
 -- studio/sky/client/StreetRain.client.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,7 +22,7 @@ local rainLevel = require("./RainLevel")
 local RainParts = require("./RainParts")
 local Outdoors = require("./Outdoors")
 local WeatherConfig = require("./WeatherConfig")
-local DryZone = require("./DryZone")
+local DryZoneLive = require("./DryZoneLive")
 
 local STREET, STORM = WeatherConfig.Street, WeatherConfig.Storm
 local sync = ReplicatedStorage:WaitForChild(N.Inst.SkySync)
@@ -66,36 +65,17 @@ splashes.Transparency = NumberSequence.new(St.Transparency, 1)
 splashes.LightInfluence = St.LightInfluence
 splashes.Color = ColorSequence.new(St.Color)
 
--- the Seoul roof's dry zone, once loadDry has read it; nil (rain everywhere) before then or when the plan has none
-local dry: DryZone.Zone? = nil
-local dryLooked = false
+-- the Seoul roof's dry zone, made on the first rain
+local dry: DryZoneLive.Live? = nil
 
-local function loadDry()
-	local shared = ReplicatedStorage:WaitForChild(N.Other.DalbitShared, STREET.sharedWait)
-	local module = if shared ~= nil then shared:FindFirstChild(N.Other.SeoulShowPlan) else nil
-	if module == nil or not module:IsA(N.Class.ModuleScript) then
-		warn("StreetRain: no " .. N.Other.SeoulShowPlan .. " in " .. N.Other.DalbitShared .. "; rain everywhere")
-		return
-	end
-	local ok, plan = pcall(require, module :: ModuleScript)
-	if not ok then
-		warn("StreetRain: " .. N.Other.SeoulShowPlan .. " failed to load, so rain everywhere: " .. tostring(plan))
-		return
-	end
-	local zone, why = DryZone.fromPlan(plan)
-	if why ~= nil then
-		warn("StreetRain: the Seoul roof's dry zone is unusable, so rain everywhere: " .. why)
-	end
-	dry = zone
-end
-
--- the rain's share at eye under the roof's dry zone; the first call reads the zone (in its own thread, as it may wait)
+-- the rain's share at eye under the roof's dry zone
 local function dryShare(eye: Vector3): number
-	if not dryLooked then
-		dryLooked = true
-		task.spawn(loadDry)
+	local live = dry
+	if live == nil then
+		live = DryZoneLive.new(script.Name)
+		dry = live
 	end
-	return DryZone.cover(dry, eye.X, eye.Y, eye.Z, STREET.dryFade)
+	return (live :: DryZoneLive.Live).cover(eye.X, eye.Y, eye.Z, STREET.dryFade)
 end
 
 local dropArea, splashArea = STREET.width * STREET.width, STREET.splashWidth * STREET.splashWidth

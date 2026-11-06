@@ -1,15 +1,15 @@
 --!strict
 -- The glowstick throw (docs/detail-notes/b4-features-design.md item 6, "Club only"): the owner of the thrown sticks on
--- ECLIPSE's floor. A player's throw comes through the player system's sticks remote (Kit.Emotes.RemoteSticks, which
+-- a show venue's floor (Kit.ShowVenues; one folder for every venue). A player's throw comes through the player system's sticks remote (Kit.Emotes.RemoteSticks, which
 -- checks the verb, the aim, its own limiter, the Glowsticks attribute and a live character, then calls throw); the
 -- crowd's come from ClubLifeDancer on a peak drop (throwFrom). Values ClubThrowConfig; rules ClubThrowRules; names
 -- ClubThrowNames (ReplicatedStorage.DalbitClub); the stick's look ClubStick, the held sticks' own. It requires none of
--- the ClubLife graph (ClubLifeDeps waits for the NPC and sound modules): Kit by a typed require, the club's boxes from
--- ClubLife's published attributes (ClubNames.Geometry), read at each throw.
+-- the ClubLife graph (ClubLifeDeps waits for the NPC and sound modules): Kit by a typed require, the venues' boxes through
+-- VenueHere (each venue's published ClubNames.Geometry attributes), read at each throw.
 --
 --   ClubThrow.throw(player, aim) -> boolean   a player's throw along aim (a unit vector): false, and nothing thrown,
---       -- with no character root, outside the club (the club box less its vestibule, ClubZone.inClub, from the boxes
---       -- ClubLife publishes on ReplicatedStorage.ClubLife; none published, no throw), within
+--       -- with no character root, outside every show venue (VenueHere.at: a venue's box less its vestibule, from the
+--       -- attributes it publishes on its Configuration; one not published holds nobody), within
 --       -- Gap seconds of that player's last throw, or with a throw already in hand; else true
 --   ClubThrow.throwFrom(model, aim) -> boolean -- any body's throw (a character or a crowd NPC), no zone or gap check:
 --       -- false with a throw already in its hand. The OverarmThrow animation (AnimId) plays on its Animator and the
@@ -22,7 +22,7 @@
 --   ClubThrow.stop()                          everything taken down: the hooks, the throws in hand, the floor's timers
 --       -- and the folder with its sticks (ClubLifeSetup.teardown)
 --
--- A thrown stick: one ClubStick (lit), HandOffset ahead of the right hand along the aim, unanchored and collidable, the
+-- A thrown stick: one ClubStick (lit), physics alone (no venue's floor height is assumed), HandOffset ahead of the right hand along the aim, unanchored and collidable, the
 -- server its network owner, launched at Speed along the aim plus Arc up (ClubThrowRules.velocity) and tumbling at
 -- Spin. It lands and lies loose, so anyone can kick it; there is no pickup. It glows Glow seconds, then fades over
 -- FadeTime and is destroyed. At most MaxOnFloor glow at once: one more and the oldest fades first. The floor sticks
@@ -44,14 +44,13 @@ local Rules = require("./ClubThrowRules")
 local M = LifeNames.Module
 -- the other folders' modules: each one's type from its fixed location (never run)
 type Kit = typeof(require(ServerStorage.DalbitBuild.Kit))
-type ClubNames = typeof(require(ReplicatedStorage.DalbitClub.ClubNames))
+type VenueNames = typeof(require(ReplicatedStorage.DalbitClub.VenueNames))
 type ThrowNames = typeof(require(ReplicatedStorage.DalbitClub.ClubThrowNames))
-type ClubZone = typeof(require(ReplicatedStorage.DalbitClub.ClubZone))
+type VenueHere = typeof(require(ReplicatedStorage.DalbitClub.VenueHere))
 local Shared = ReplicatedStorage:WaitForChild(M.DalbitClub)
-local ClubNames = require(Shared:WaitForChild(M.ClubNames)) :: ClubNames
-local ATTR = ClubNames.Geometry
+local VenueNames = require(Shared:WaitForChild(M.VenueNames)) :: VenueNames
 local Names = require(Shared:WaitForChild(M.ClubThrowNames)) :: ThrowNames
-local ClubZone = require(Shared:WaitForChild(M.ClubZone)) :: ClubZone
+local VenueHere = require(Shared:WaitForChild(M.VenueHere)) :: VenueHere
 
 local Kit = require(ServerStorage:WaitForChild(M.DalbitBuild):WaitForChild(M.Kit)) :: Kit
 local CLASS = Names.Class
@@ -228,20 +227,6 @@ local function playThrow(model: Model): AnimationTrack?
 	return track
 end
 
--- whether p is in the club (less its vestibule), by the boxes ClubLife publishes; nil while none are published
-local function inClub(p: Vector3): boolean?
-	local config = ReplicatedStorage:FindFirstChild(ClubNames.Inst.ClubLife)
-	if config == nil then
-		return nil
-	end
-	local lo, hi = config:GetAttribute(ATTR.ClubMin), config:GetAttribute(ATTR.ClubMax)
-	local vLo, vHi = config:GetAttribute(ATTR.VestibuleMin), config:GetAttribute(ATTR.VestibuleMax)
-	if typeof(lo) ~= "Vector3" or typeof(hi) ~= "Vector3" or typeof(vLo) ~= "Vector3" or typeof(vHi) ~= "Vector3" then
-		return nil
-	end
-	return ClubZone.inClub(p, lo, hi, vLo, vHi)
-end
-
 function ClubThrow.throwFrom(model: Model, aim: Vector3): boolean
 	if state.pending[model] ~= nil then
 		say(WHY.Busy, model.Name .. " already has a throw in hand: this one is refused")
@@ -295,16 +280,15 @@ function ClubThrow.throw(player: Player, aim: Vector3): boolean
 		say(WHY.Body, player.Name .. "'s throw has no character root or no aim: refused")
 		return false
 	end
-	local here = inClub(root.Position)
-	if here == nil then
-		say(
-			WHY.Boxes,
-			"ReplicatedStorage.ClubLife has no club boxes (ClubLife not running): " .. player.Name .. "'s throw refused"
-		)
-		return false
-	end
-	if not here then
-		say(WHY.Zone, player.Name .. " threw outside the club: refused")
+	if VenueHere.at(root.Position) == nil then
+		if VenueHere.config(VenueNames.Default) == nil then
+			say(
+				WHY.Boxes,
+				"ECLIPSE's Configuration is not there (ClubLife not running): " .. player.Name .. "'s throw refused"
+			)
+		else
+			say(WHY.Zone, player.Name .. " threw outside the show venues: refused")
+		end
 		return false
 	end
 	local now = os.clock()

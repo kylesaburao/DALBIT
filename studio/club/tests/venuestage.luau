@@ -1,19 +1,22 @@
 --!strict
 -- Offline tests of the stadium's crowd and DJs in VenueStage (studio/club/VenueStage.luau): the real VenueStage, VenueDance,
--- ClubDance, DanceCrowd, DanceTempo, NpcBody, VenueCrowd, VenueDjs, VenueRun, VenueGeometry and ClubLifeVenue over the real
+-- ClubDance, ClubLifeSpeech, DanceCrowd, DanceTempo, NpcBody, VenueCrowd, VenueDjs, VenueRun, VenueGeometry and ClubLifeVenue over the real
 -- Kit.ShowVenues.hanmadang, SeoulPlan and DJ looks, every Roblox call a fake. Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/venuestage.luau kit studio/npc/tests/kit.luau studio/club/VenueStage.luau studio/npc/NpcBody.luau studio/club/ClubDance.luau studio/club/VenueDance.luau
--- The Luau command line can't give a required module globals (studio/npc/tests/kit.luau), so VenueStage, NpcBody, ClubDance
--- and VenueDance come in as text and load here behind a fake environment; `task` is a scheduler the tests pump, the walks are
+--     python3 studio/gates/luau_bundle.py studio/club/tests/venuestage.luau kit studio/npc/tests/kit.luau studio/club/VenueStage.luau studio/npc/NpcBody.luau studio/club/ClubDance.luau studio/club/VenueDance.luau studio/club/ClubLifeSpeech.luau
+-- The Luau command line can't give a required module globals (studio/npc/tests/kit.luau), so VenueStage, NpcBody, ClubDance,
+-- VenueDance and ClubLifeSpeech come in as text and load here behind a fake environment; `task` is a scheduler the tests pump, the walks are
 -- NpcWalk's fake (they end when a test lets them, or when their keep answers false), and the music is the tests' own: a
 -- track number, a place and a queue of beat events read on each tick of VenueSignals' fake clock. The crowd is off but in
 -- the tests that say so (o.crowd). Left for Play: the real AlignOrientation, a pair's turn, the sticks in the hands, the
 -- animation tracks' playback, the real ClubBeat and published cue maps.
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
-local kitSrc, stubsHostSrc, stageSrc, bodySrc, danceSrc, venueDanceSrc = ...
+local kitSrc, stubsHostSrc, stageSrc, bodySrc, danceSrc, venueDanceSrc, speechSrc = ...
 local Kit = require("./KitShim")(kitSrc, stubsHostSrc)
 local ClubLifeNames = require("../ClubLifeNames")
+local ClubLifeRules = require("../ClubLifeRules")
 local ClubCues = require("../client/ClubCues")
+local CueClock = require("../CueClock")
+local DjMix = require("../DjMix")
 local ClubLifeVenue = require("../ClubLifeVenue")
 local ClubNames = require("../client/ClubNames")
 local ClubSpots = require("../../npc/ClubSpots")
@@ -32,6 +35,7 @@ local SeoulLookData = require("../SeoulLookData")
 local SeoulNames = require("../../context/SeoulNames")
 local SeoulPlan = require("../../context/SeoulPlan")
 local SoundNames = require("../../sound/client/SoundNames")
+local StaffLines = require("../../npc/StaffLines")
 local Transport = require("../../sound/client/Transport")
 local VenueCrowd = require("../VenueCrowd")
 local VenueDjs = require("../VenueDjs")
@@ -233,12 +237,16 @@ local function start(opts: any?): any
 		heartbeat = nil,
 		Enum = enumProxy("Enum"),
 		pos = 0, -- the track's place
+		length = 0, -- the zone player's TimeLength
+		mixSeconds = 0, -- ClubLifeMusic.swapAt's seconds into the track
+		configAttrs = {}, -- what the stage writes on the venue's Configuration
 		configs = {}, -- ReplicatedStorage's Configurations by name
 		stateAttrs = {}, -- the event folder's attributes
 		cues = {}, -- the drop signal's fires
 		spawned = {}, -- every body, in order
 		level = nil, -- the crowd level (nil: Low)
 		trackAsks = 0, -- the beat source's lookups
+		said = {}, -- the staff speech's lines: { model, action }
 	}
 
 	local function resume(co: thread, ...: any)
@@ -556,6 +564,11 @@ local function start(opts: any?): any
 			end
 		end,
 	}
+	h.config = {
+		SetAttribute = function(_: any, name: string, value: any)
+			h.configAttrs[name] = value
+		end,
+	}
 	h.state = {
 		GetAttribute = function(_: any, name: string): any
 			return h.stateAttrs[name]
@@ -639,6 +652,7 @@ local function start(opts: any?): any
 		},
 		KeyedRandom = KeyedRandom,
 		ClubWarn = ClubWarn,
+		CueClock = CueClock,
 		VenueCrowdRules = {
 			levelAttribute = function(): string
 				return "Level"
@@ -651,6 +665,18 @@ local function start(opts: any?): any
 		ClubNames = ClubNames,
 		ClubSpots = ClubSpots,
 		TrackData = {},
+		staffSpeech = function(): any
+			if o.noSpeech == true then
+				return nil
+			end
+			return {
+				ACTION = StaffLines.ACTION,
+				say = function(model: any, action: string): boolean
+					table.insert(h.said, { model = model, action = action })
+					return true
+				end,
+			}
+		end,
 		sourceFor = function(venue: any): any
 			h.beatVenue = venue
 			return {
@@ -665,6 +691,11 @@ local function start(opts: any?): any
 		["./ClubLifeNames"] = ClubLifeNames,
 		["./DanceCrowd"] = DanceCrowd,
 	})
+	local Speech = load(speechSrc, "ClubLifeSpeech", {
+		["./ClubLifeDeps"] = deps,
+		["./ClubLifeNames"] = ClubLifeNames,
+		["./ClubLifeRules"] = ClubLifeRules,
+	})
 	local Stage = load(stageSrc, "VenueStage", {
 		-- ClubDance.start's, required as it runs
 		DanceTempo = DanceTempo,
@@ -678,11 +709,13 @@ local function start(opts: any?): any
 			end,
 		},
 		["./VenueDance"] = VenueDance,
+		["./DjMix"] = DjMix,
 		["./DjRoster"] = DjRoster,
 		["./DjSwapRoute"] = DjSwapRoute,
 		["./DjSwaps"] = DjSwaps,
 		["./DjSwapWalk"] = DjSwapWalk,
 		["./ClubLifeNames"] = ClubLifeNames,
+		["./ClubLifeSpeech"] = Speech,
 		["./ClubLifeVenue"] = ClubLifeVenue,
 		["./ClubLifeMusic"] = {
 			playerOf = function(_: any, venue: any): any
@@ -698,13 +731,28 @@ local function start(opts: any?): any
 				}
 			end,
 			playingOf = function(): any
-				return { key = h.key(), pos = h.pos, now = 0, paused = false, nextStart = h.left }
+				return {
+					key = h.key(),
+					pos = h.pos,
+					now = 0,
+					paused = false,
+					length = h.length,
+					start = -h.pos,
+					nextStart = h.left,
+				}
 			end,
+			-- ClubLifeMusic.swapAt's seconds into the track of the mix's end; the Configuration it was given kept
+			swapAt = function(venue: any): (number?, number)
+				h.mixVenue = venue
+				return nil, h.mixSeconds
+			end,
+			PLAYERS = table.freeze(string.split(CL.Client.DjPlayers, ",")),
 		},
 		["./VenueConfig"] = {
-			publish = function(venue: any, geometry: any): () -> ()
+			publish = function(venue: any, geometry: any): (() -> (), any)
 				h.published = { venue = venue, geometry = geometry }
-				return function() end
+				local config = if o.noConfig == true then nil else h.config
+				return function() end, config
 			end,
 		},
 		["./VenueCrowd"] = VenueCrowd,
@@ -912,22 +960,80 @@ test("a walk clears the act and the same track starts again on arrival", functio
 	eq(npc.base, nil, "no base track under the act")
 end)
 
-test("the headliner alone is the primary DJ, standing: not on a walk, and again on arrival", function()
+test("the headliner alone is the primary DJ, the others hype, standing: not on a walk, and again on arrival", function()
 	local h = start()
 	h.pump()
 	h.tick()
 	local npc = h.bodies[HEADLINER]
-	local attr, primary = CL.Client.DjRole, CL.Client.DjPrimary
+	local attr, primary, hype = CL.Client.DjRole, CL.Client.DjPrimary, CL.Client.DjHype
 	eq(npc.model:GetAttribute(attr), primary, "primary at its counter")
 	for i, body in h.bodies do
 		if i ~= HEADLINER then
-			eq(body.model:GetAttribute(attr), nil, "a hype DJ carries no role attribute")
+			eq(body.model:GetAttribute(attr), hype, i .. " is a hype DJ, never DjHandsUp's pick")
 		end
 	end
 	walkOn(h)
 	eq(npc.model:GetAttribute(attr), nil, "no role on the walk")
 	h.land()
 	eq(npc.model:GetAttribute(attr), primary, "primary again on arrival")
+end)
+
+test("the headliner's counter is its deck for the clients' gear: walking on a walk, no slot on a hype DJ", function()
+	local h = start()
+	h.pump()
+	h.tick()
+	local npc = h.bodies[HEADLINER]
+	local attr = CL.Client.DjSlot
+	eq(npc.model:GetAttribute(attr), CL.Client.DjDeck, "the deck at its counter")
+	for i, body in h.bodies do
+		if i ~= HEADLINER then
+			eq(body.model:GetAttribute(attr), nil, i .. " has no slot, so no gear acts")
+		end
+	end
+	walkOn(h)
+	eq(npc.model:GetAttribute(attr), CL.Client.DjWalking, "walking")
+	h.land()
+	eq(npc.model:GetAttribute(attr), CL.Client.DjDeck, "the deck where it stands now")
+end)
+
+test(
+	"the Configuration carries the mix's state: the other player on air each track, the mix's end each start",
+	function()
+		local h = start()
+		local on, mixEnd = CL.Client.DjOnAir, CL.Client.DjMixEnd
+		local players = string.split(CL.Client.DjPlayers, ",")
+		eq(h.configAttrs[on], players[1], "the first player on air, before any tick")
+		h.pump()
+		h.pos = 10
+		h.mixSeconds = 32
+		h.tick()
+		eq(h.configAttrs[on], players[1], "joining a track changes no player")
+		eq(h.configAttrs[mixEnd], -10 + 32, "the mix's end, its start plus swapAt's seconds")
+		eq(h.mixVenue.config, h.config, "swapAt reads the venue's Configuration")
+		h.track += 1
+		h.pos = 0
+		h.tick()
+		eq(h.configAttrs[on], players[2], "a new track: the other player")
+		eq(h.configAttrs[mixEnd], 32, "the new start's end")
+		h.track += 1
+		h.tick()
+		eq(h.configAttrs[on], players[1], "and back")
+		eq(#h.warnings, 0, "no warning: " .. table.concat(h.warnings, "; "))
+	end
+)
+
+test("no published Configuration: warned once, the DJs run on", function()
+	local h = start({ noConfig = true })
+	h.pump()
+	h.tick()
+	local found = 0
+	for _, line in h.warnings do
+		if string.find(line, "no published Configuration", 1, true) ~= nil then
+			found += 1
+		end
+	end
+	eq(found, 1, "warned once")
+	eq(h.bodies[HEADLINER] ~= nil, true, "the headliner spawns")
 end)
 
 test("a track change during a walk halts it: one walker, and one restart on the last arrival", function()
@@ -983,6 +1089,64 @@ test("the headliner plays no drop move", function()
 	table.insert(h.events, DROP)
 	h.tick()
 	eq(#npc.animator.tracks, loaded, "no track loaded")
+end)
+
+-- the lines said so far by npc
+local function linesOf(h: any, npc: any): number
+	local n = 0
+	for _, line in h.said do
+		if line.model == npc.model then
+			eq(line.action, StaffLines.ACTION.DjHype, "the hype line")
+			n += 1
+		end
+	end
+	return n
+end
+
+test("a drop's move says each hype DJ's line at a counter: the headliner and the DJs waiting say none", function()
+	local h = start()
+	h.pump()
+	h.tick()
+	table.insert(h.events, DROP)
+	h.tick()
+	eq(#h.said, #HYPE, "one line a DJ on stage")
+	for _, name in HYPE do
+		eq(linesOf(h, h.bodies[name]), 1, name .. "'s line")
+	end
+	eq(linesOf(h, h.bodies[HEADLINER]), 0, "the headliner's")
+end)
+
+test("a drop's line waits for the DJ's lag with its move, and a stop meanwhile says nothing", function()
+	local h = start()
+	h.pump()
+	h.tick()
+	h.pos = 10
+	table.insert(h.events, { kind = PEAK_KIND, time = 10 })
+	h.tick()
+	eq(#h.said, 0, "it waits")
+	h.frame(CL.MomentLag.cap + 1)
+	eq(#h.said, #HYPE, "said with the moves")
+	h.pos = 20
+	table.insert(h.events, { kind = PEAK_KIND, time = 20 })
+	h.tick()
+	h.stop()
+	h.frame(CL.MomentLag.cap + 1)
+	eq(#h.said, #HYPE, "no line after the stop")
+end)
+
+test("no staff speech: the line is warned once across DJs and drops, and the moves still play", function()
+	local h = start({ noSpeech = true })
+	h.pump()
+	h.tick()
+	local npc = h.bodies[HYPE[1]]
+	local loaded = #npc.animator.tracks
+	table.insert(h.events, DROP)
+	h.tick()
+	table.insert(h.events, DROP)
+	h.tick()
+	eq(npc.animator.tracks[loaded + 1].plays, 2, "the move plays at each drop")
+	eq(#h.warnings, 1, "one warning: " .. table.concat(h.warnings, "; "))
+	check(string.find(h.warnings[1], "ClubLifeSpeech", 1, true) ~= nil, "it names the module")
 end)
 
 test("a stop leaves no track playing on any body and removes them", function()
@@ -1141,7 +1305,9 @@ test("a swap: the DJ coming sets off before the change, the DJ going at it, the 
 	local coming = h.bodies[hype[VENUE.Djs.OnStage]]
 	local act = coming.action
 	local spot, stand = coming.root.Position, going.root.Position
+	local attr, hypeRole = CL.Client.DjRole, CL.Client.DjHype
 	check(act ~= nil, "the DJ coming dances while it waits")
+	eq(coming.model:GetAttribute(attr), hypeRole, "the DJ coming is a hype DJ while it stands")
 	h.left = math.huge
 	h.tick()
 	check(not moved(h, coming, spot), "not yet")
@@ -1152,12 +1318,15 @@ test("a swap: the DJ coming sets off before the change, the DJ going at it, the 
 	h.frame(1)
 	check(moved(h, coming, spot), "it set off")
 	eq(coming.action, nil, "its act cleared for the walk")
+	eq(coming.model:GetAttribute(attr), nil, "no role on the swap")
 	eq(going.action ~= nil, true, "the DJ going still dances")
+	eq(going.model:GetAttribute(attr), hypeRole, "the DJ going keeps its role till it leaves")
 	eq(going.root.Anchored, true, "the DJ going still stands")
 	h.left = nil
 	h.landAll()
 	eq(coming.root.Anchored, true, "it waits on its ready point")
 	eq(coming.action, act, "its act on while it waits")
+	eq(coming.model:GetAttribute(attr), hypeRole, "its role on while it waits")
 	eq(h.doorAttrs[h.DOOR.HoldOpen], nil, "the door let go behind it")
 	h.track += 1
 	h.tick()
@@ -1165,9 +1334,11 @@ test("a swap: the DJ coming sets off before the change, the DJ going at it, the 
 	eq(going.action, nil, "the DJ going leaves at the change")
 	h.frame(1)
 	check(moved(h, going, stand), "it walks")
+	eq(going.model:GetAttribute(attr), nil, "no role on its walk")
 	h.landAll()
 	eq(coming.root.Anchored, true, "the DJ coming stands at the counter")
 	check(coming.action ~= nil, "its act plays again")
+	eq(coming.model:GetAttribute(attr), hypeRole, "its role at the counter")
 	eq(going.root.Anchored, true, "the DJ going stands in the green room")
 	check(going.action ~= nil, "its act plays again there")
 	eq(h.doorAttrs[h.DOOR.HoldOpen], nil, "the door let go at the end")

@@ -59,11 +59,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local build = ServerStorage:WaitForChild("DalbitBuild")
-local Kit = require(build:WaitForChild("Kit"))
-local Catalogue = require(build:WaitForChild("Catalogue"))
-local context = ServerStorage:WaitForChild("DalbitContext")
+local P = require(build:WaitForChild("PlaceNames"))
+local Kit = require(build:WaitForChild(P.Kit))
+local Catalogue = require(build:WaitForChild(P.Catalogue))
+local context = ServerStorage:WaitForChild(P.Context)
 local ContextPlan = require(context:WaitForChild("ContextPlan"))
-local SkyGardenPlan = require(context:WaitForChild("SkyGardenPlan"))
+local SkyGardenPlan = require(context:WaitForChild(P.SkyGardenPlan))
+local SeoulShowPlan = require(ReplicatedStorage:WaitForChild(P.Shared):WaitForChild(Kit.ShowVenues.hanmadang.Plan))
 local K = Kit.Profile
 local C = K.Client
 local EN = Kit.Atmosphere.EventNights
@@ -106,6 +108,7 @@ local boxes = ProfileAreas.boxes({
 	Plan = Kit.Plan,
 	ContextPlan = ContextPlan,
 	SkyGardenPlan = SkyGardenPlan,
+	SeoulShowPlan = SeoulShowPlan,
 })
 
 -- ---------------------------------------------------------------- the published values and the remotes

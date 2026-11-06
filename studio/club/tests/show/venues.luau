@@ -9,8 +9,8 @@
 -- rig's session starts once and stops on removal, a venue with no Rave values runs no session: VenueRigs.idle; a
 -- venue's plan, VenueRigs.plan: an entry naming a synthetic plan module builds its manifest over that module, ECLIPSE's
 -- over the house Plan, and a name no module answers gives no plan and a reason naming the venue and the module);
--- BuildNames.Rig's venue attribute and rig tag spelled as VenueNames'; the stadium live (its Show and Rave ECLIPSE's own
--- tables, its Room SeoulRoom, its crowd and DJ runners on, its manifest over SeoulShowPlan), its session as RaveRigVenue
+-- BuildNames.Rig's venue attribute and rig tag spelled as VenueNames'; the stadium live (its Show ECLIPSE's own but its
+-- laser rows and tuning, its Rave ECLIPSE's own table, its Room SeoulRoom, its crowd and DJ runners on, its manifest over SeoulShowPlan), its session as RaveRigVenue
 -- starts it (SeoulManifest and SeoulRoom over SeoulShowPlan, its Show) compiling a hard-list track with no warning and,
 -- in a forced Orbit, aiming and lighting heads and playing the room's lasers; and the two-venue proof: two synthetic venues
 -- (their own manifests through Show/Manifest.validate, every scene Kit lists, one on a club-set Show/TrackData track
@@ -576,20 +576,44 @@ end)
 -- the stadium's entry, live on ECLIPSE's settings (brief 42 answers 143 and 144)
 local STADIUM = Kit.ShowVenues.hanmadang
 
-test("the stadium is live: ECLIPSE's Show and Rave, its Room SeoulRoom, its runners on, over SeoulShowPlan", function()
-	assert(rawequal(STADIUM.Show, Kit.ClubLife.Show), "Show is not Kit.ClubLife.Show")
-	assert(rawequal(STADIUM.Rave, Kit.ClubLife.Rave), "Rave is not Kit.ClubLife.Rave")
-	assert(not isDormant(STADIUM), "the stadium is dormant")
-	eq(VenueRigs.idle(STADIUM, ClubRave.SHOW_SWITCHES), nil, "VenueRigs.idle's reason")
-	eq(STADIUM.Room, "SeoulRoom", "Room")
-	eq(STADIUM.Crowd.Runner, true, "Crowd.Runner")
-	eq(STADIUM.Djs.Runner, true, "Djs.Runner")
-	local plan = VenueRigs.plan(STADIUM, Plan :: unknown, findPlan)
-	assert(rawequal(plan, SeoulShowPlan), "the stadium's plan is not SeoulShowPlan")
-	local built = SeoulManifest.build(SeoulShowPlan, Kit)
-	assert(Manifest.validate(built).ok, "the stadium's manifest fails Manifest.validate")
-	eq(built.venueId, STADIUM.Id, "the stadium's manifest's venueId")
-end)
+test(
+	"the stadium is live: ECLIPSE's Show but its lasers' and its off switches, ECLIPSE's Rave, its Room SeoulRoom, its runners on",
+	function()
+		eq(Kit.ShowVenues[SeoulRoom.Venue], STADIUM, "SeoulRoom.Venue's entry")
+		for field, value in Kit.ClubLife.Show do
+			if field ~= "Rooms" and field ~= "Lasers" and field ~= "Families" then
+				assert(rawequal(STADIUM.Show[field], value), "Show." .. field .. " is not Kit.ClubLife.Show's")
+			end
+		end
+		assert(STADIUM.Show.Lasers ~= Kit.ClubLife.Show.Lasers, "the stadium has no laser tuning of its own")
+		local own, eclipse = STADIUM.Show.Families, Kit.ClubLife.Show.Families
+		assert(own ~= eclipse, "the stadium has no off switches of its own")
+		for family, on in eclipse do
+			eq(own[family], on, "the stadium's Families." .. family)
+		end
+		for family in own do
+			assert(eclipse[family] ~= nil, "the stadium's Families." .. family .. " is no family of ECLIPSE's")
+		end
+		for scene, row in Kit.ClubLife.Show.Rooms do
+			local own = STADIUM.Show.Rooms[scene]
+			assert(own ~= nil, scene .. ": no stadium row")
+			assert(rawequal(own.arch, row.arch), scene .. ".arch is not ECLIPSE's")
+			assert(rawequal(own.atmosphere, row.atmosphere), scene .. ".atmosphere is not ECLIPSE's")
+			assert(rawequal(own.events, row.events), scene .. ".events is not ECLIPSE's")
+		end
+		assert(rawequal(STADIUM.Rave, Kit.ClubLife.Rave), "Rave is not Kit.ClubLife.Rave")
+		assert(not isDormant(STADIUM), "the stadium is dormant")
+		eq(VenueRigs.idle(STADIUM, ClubRave.SHOW_SWITCHES), nil, "VenueRigs.idle's reason")
+		eq(STADIUM.Room, "SeoulRoom", "Room")
+		eq(STADIUM.Crowd.Runner, true, "Crowd.Runner")
+		eq(STADIUM.Djs.Runner, true, "Djs.Runner")
+		local plan = VenueRigs.plan(STADIUM, Plan :: unknown, findPlan)
+		assert(rawequal(plan, SeoulShowPlan), "the stadium's plan is not SeoulShowPlan")
+		local built = SeoulManifest.build(SeoulShowPlan, Kit)
+		assert(Manifest.validate(built).ok, "the stadium's manifest fails Manifest.validate")
+		eq(built.venueId, STADIUM.Id, "the stadium's manifest's venueId")
+	end
+)
 
 -- the first cue of a room show with a room row, the middle of its span
 local function rowTime(show: RoomShow.RoomShow): number?

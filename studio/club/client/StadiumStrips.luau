@@ -8,24 +8,33 @@
 --   - every part named BuildNames.Rig.Lens whose parent's name is in deps.bars' samples, through deps.watch;
 --   - every part of each model whose name is in deps.reveals' samples, a child of the Stadium section (the child named
 --     StadiumRigNames.StadiumSection of deps.rig's section's parent). Those models carry no tag or sample attribute and
---     stream whole, so the section's children are watched, and the root's for the section itself.
+--     stream whole, so the section's children are watched, and the root's for the section itself;
+--   - with deps.underside, the rings' underside lines: every part of a chunk of the rig's Frame named
+--     StadiumRigNames.RingLinesChunk (or with its ChunkSep and number), a child of deps.rig's section. They carry no tag or
+--     attribute, and their chunk streams whole, on its own, so the Frame is watched through a RigWatch of its own. Each is
+--     an extra panel on the wall of the rig's own side strip nearest it, at that strip's sample (UndersideMap, fed every
+--     part takePart binds under deps.rig), so it shows that strip's level and tint. A line waits, as built, for its first
+--     strip, and moves when a nearer strip first binds; a strip streaming out leaves its lines where they are. The Frame's
+--     other chunks (the column-corner strips) are left alone.
 --   StadiumStrips.new(deps) -> Strips
 --     deps.venueId  the venue's id; deps.rig the rig model
 --     deps.walls    its LED fixtures (RoomLed.Fixture: key, cols), each a wall of 1 row
 --     deps.bars     its lit bars (RoomBus.Bars), nil with none; their key names one of deps.walls
 --     deps.reveals  its platform reveals in the same shape, nil with none; each part of a model takes its sample
+--     deps.underside  whether to take the rings' underside lines (above); nil or false leaves them as built
 --     deps.watch    the session's RigWatch over deps.rig, which the bars read
 --     deps.look     ClubRigLed's values
 --     deps.accents  each room accent's colour, deps.colorSteps the tint's steps (StepTint)
 --     deps.scope    takes every connection (each run's own in a scope of its own, cleaned as the run leaves)
 --     deps.warn     Roblox's warn. Warned once each: the first part whose domain has no fixture; a part with bad
---                   attributes (per part name or domain); a bars or reveals key with no fixture; and, at the first write,
---                   the fixtures with no part yet (no Stadium section is one such case)
---   StadiumStrips.write(s, led, arch, accent, t, steady, level)
+--                   attributes (per part name or domain); a bars or reveals key with no fixture; a rig with no section,
+--                   for the lines; and, at the first write, the fixtures with no part yet (no Stadium section is one such
+--                   case) and no underside line yet (not streamed in, or the generator's chunk name changed)
+--   StadiumStrips.write(s, led, share, accent, t, steady, level)
 --     ClubRigLed.show over the walls: led the room's levels by key (nil: every wall's own pattern and lift), t the song
---     time, steady ClubRigLed's, level the session's VenueLevel, never off. Then each panel's colour by StepTint: its share
---     arch's accentShares[col] for its domain (RoomLed.sharesOf) toward accent; arch nil gives the built colour. A panel's
---     colour is written only on a step change. No allocation but a colour's first making
+--     time, steady ClubRigLed's, level the session's VenueLevel, never off. Then each panel's colour by StepTint: share of the way
+--     toward accent (the colour key VenueColours.stripTint gives), share nil giving the built colour. A panel's colour is written only on a step
+--     change. No allocation but a colour's first making
 --   StadiumStrips.rest(s): every bound part back at the Transparency and Color it had when bound. A part that leaves goes
 --     back too, so one that returns is bound at its built values
 --   StadiumStrips.counts(s) -> (parts, runs): the parts bound and the tagged runs held
@@ -39,9 +48,9 @@ local ClubWarn = require("./ClubWarn")
 local RoomBus = require("./RoomBus")
 local RigWatch = require("./RigWatch")
 local RoomLed = require("./RoomLed")
-local RoomTypes = require("./Show/RoomTypes")
 local StadiumRigNames = require("./StadiumRigNames")
 local StepTint = require("./StepTint")
+local UndersideMap = require("./UndersideMap")
 local VenueNames = require("./VenueNames")
 local BuildNames = require("../DalbitShared/BuildNames")
 local Scope = require("../DalbitShared/Scope")
@@ -51,6 +60,8 @@ type Wall = ClubRigLed.Wall
 local MODULE = "StadiumStrips"
 local WALL_ROWS = 1
 local LENS = BuildNames.Rig.Lens
+local LINES_CHUNK = StadiumRigNames.RingLinesChunk
+local LINES_OVERFLOW = LINES_CHUNK .. StadiumRigNames.ChunkSep
 
 export type Deps = {
 	venueId: string,
@@ -58,6 +69,7 @@ export type Deps = {
 	walls: { RoomLed.Fixture },
 	bars: RoomBus.Bars?,
 	reveals: RoomBus.Bars?,
+	underside: boolean?,
 	watch: RigWatch.Watch,
 	look: ClubRigLed.Look,
 	accents: { [string]: Color3 },
@@ -68,7 +80,7 @@ export type Deps = {
 -- a tagged run: its connections and the parts bound through it
 type Run = { scope: Scope.Scope, parts: { [BasePart]: boolean } }
 -- a bound part: its wall, its panel's index there, its built Transparency, its tint (with its built Color) and the run
--- it came through (nil: a bar)
+-- it came through (nil: a bar or an underside line)
 type Bound = { wall: Wall, index: number, built: number, tint: StepTint.Entry, run: Run? }
 export type Strips = {
 	deps: Deps,
@@ -76,6 +88,7 @@ export type Strips = {
 	byKey: { [string]: Wall },
 	bound: { [BasePart]: Bound },
 	runs: { [Instance]: Run },
+	lines: UndersideMap.Map<BasePart>?,
 	warnOnce: ClubWarn.Warner,
 	unknownSaid: boolean,
 	written: boolean,
@@ -181,6 +194,11 @@ local function takePart(s: Strips, inst: Instance, run: Run)
 		return
 	end
 	attach(s, inst, wall, sample, run)
+	local lines = s.lines
+	if lines ~= nil and inst:IsDescendantOf(s.deps.rig) then
+		local at = inst.CFrame.Position
+		UndersideMap.addSide(lines, domain, sample, at.X, at.Z)
+	end
 end
 
 local function takeRun(s: Strips, inst: Instance)
@@ -269,6 +287,25 @@ local function watchSection(s: Strips, reveals: RoomBus.Bars, wall: Wall, sectio
 	end))
 end
 
+-- found(child) with the parent's child of this name, now or as it arrives
+local function whenChild(s: Strips, parent: Instance, name: string, found: (child: Instance) -> ())
+	local child = parent:FindFirstChild(name)
+	if child ~= nil then
+		found(child)
+		return
+	end
+	local scope = Scope.new()
+	s.deps.scope:add(function()
+		scope:clean()
+	end)
+	scope:add(parent.ChildAdded:Connect(function(arrived: Instance)
+		if arrived.Name == name then
+			scope:clean()
+			found(arrived)
+		end
+	end))
+end
+
 local function watchReveals(s: Strips, reveals: RoomBus.Bars)
 	local wall = s.byKey[reveals.key]
 	if wall == nil then
@@ -281,20 +318,53 @@ local function watchReveals(s: Strips, reveals: RoomBus.Bars)
 		s.warnOnce("the rig's section has no root, so no Stadium section; the reveals stay as built", s.deps.venueId)
 		return
 	end
-	local name = StadiumRigNames.StadiumSection
-	local section = root:FindFirstChild(name)
-	if section ~= nil then
+	whenChild(s, root, StadiumRigNames.StadiumSection, function(section: Instance)
 		watchSection(s, reveals, wall, section)
+	end)
+end
+
+-- whether a model of the Frame is a chunk of underside lines (the generator's names, StadiumRigNames')
+local function isLinesChunk(model: Instance?): boolean
+	if model == nil then
+		return false
+	end
+	local name = model.Name
+	return name == LINES_CHUNK or string.sub(name, 1, #LINES_OVERFLOW) == LINES_OVERFLOW
+end
+
+-- the line on its sample's wall: put back, then bound there
+local function seatLine(s: Strips, part: BasePart, key: string, col: number)
+	drop(s, part)
+	local wall = s.byKey[key]
+	if wall ~= nil then
+		attach(s, part, wall, col, nil)
+	end
+end
+
+-- the rig's Frame: its chunks' parts, present and as they stream
+local function watchFrame(s: Strips, lines: UndersideMap.Map<BasePart>, frame: Instance)
+	RigWatch.add(RigWatch.new(frame, s.deps.scope), function(d: Instance)
+		if d:IsA("BasePart") and isLinesChunk(d.Parent) then
+			local at = d.CFrame.Position
+			UndersideMap.addLine(lines, d, at.X, at.Z)
+		end
+	end, function(d: Instance)
+		if d:IsA("BasePart") and lines.lines[d] ~= nil then
+			UndersideMap.removeLine(lines, d)
+			drop(s, d)
+		end
+	end)
+end
+
+local function watchLines(s: Strips, lines: UndersideMap.Map<BasePart>)
+	local home = s.deps.rig.Parent
+	if home == nil then
+		s.warnOnce("the rig has no section, so no Frame; the rings' underside lines stay as built", s.deps.venueId)
 		return
 	end
-	local scope = Scope.new()
-	s.deps.scope:add(scope)
-	scope:add(root.ChildAdded:Connect(function(child: Instance)
-		if child.Name == name then
-			scope:clean()
-			watchSection(s, reveals, wall, child)
-		end
-	end))
+	whenChild(s, home, StadiumRigNames.FrameModel, function(frame: Instance)
+		watchFrame(s, lines, frame)
+	end)
 end
 
 -- every run's connections off; the parts stay bound, for rest
@@ -318,10 +388,16 @@ function StadiumStrips.new(deps: Deps): Strips
 		byKey = byKey,
 		bound = {},
 		runs = {},
+		lines = nil,
 		warnOnce = ClubWarn.new(MODULE, deps.warn),
 		unknownSaid = false,
 		written = false,
 	}
+	if deps.underside == true then
+		s.lines = UndersideMap.new(function(part: BasePart, key: string, col: number)
+			seatLine(s, part, key, col)
+		end)
+	end
 	local scope, tag = deps.scope, VenueNames.Tag.Fixture
 	for _, inst in CollectionService:GetTagged(tag) do
 		takeRun(s, inst)
@@ -341,10 +417,14 @@ function StadiumStrips.new(deps: Deps): Strips
 	if deps.reveals ~= nil then
 		watchReveals(s, deps.reveals)
 	end
+	local lines = s.lines
+	if lines ~= nil then
+		watchLines(s, lines)
+	end
 	return s
 end
 
--- the fixtures with no part yet, said once at the first write: how many, and the first
+-- the fixtures with no part yet, said once at the first write (how many, and the first), and no underside line yet
 local function warnEmpty(s: Strips)
 	local empty, first = 0, ""
 	for _, wall in s.walls do
@@ -363,17 +443,18 @@ local function warnEmpty(s: Strips)
 			first
 		)
 	end
+	local lines = s.lines
+	if lines ~= nil and UndersideMap.lineCount(lines) == 0 then
+		s.warnOnce("no ring underside line yet (not streamed in, or no such chunk under the Frame)", LINES_CHUNK)
+	end
 end
 
 -- every panel's colour this frame (the header's)
-local function writeColours(s: Strips, arch: { RoomTypes.ArchFrame }?, accent: string?)
+local function writeColours(s: Strips, share: number?, accent: string?)
 	local bound, steps, colours = s.bound, s.deps.colorSteps, s.deps.accents
-	local toward = if arch ~= nil then accent else nil
 	for _, wall in s.walls do
-		local shares = if arch ~= nil then RoomLed.sharesOf(arch, wall.key) else nil
 		for _, q in wall.panels do
-			local share = if shares ~= nil then shares[q.col] else nil
-			local col = StepTint.next(bound[q.part].tint, toward, share, steps, colours)
+			local col = StepTint.next(bound[q.part].tint, accent, share, steps, colours)
 			if col ~= nil then
 				q.part.Color = col
 			end
@@ -384,7 +465,7 @@ end
 function StadiumStrips.write(
 	s: Strips,
 	led: { [string]: { number } }?,
-	arch: { RoomTypes.ArchFrame }?,
+	share: number?,
 	accent: string?,
 	t: number,
 	steady: boolean,
@@ -395,7 +476,7 @@ function StadiumStrips.write(
 		warnEmpty(s)
 	end
 	ClubRigLed.show(s.walls, s.deps.look, t, false, steady, level, led)
-	writeColours(s, arch, accent)
+	writeColours(s, share, accent)
 end
 
 function StadiumStrips.rest(s: Strips)
