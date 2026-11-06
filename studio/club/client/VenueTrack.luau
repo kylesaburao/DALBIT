@@ -123,6 +123,8 @@ export type Deps = {
 	trackCues: CuesOf?,
 	warn: (message: string) -> (),
 	prepared: ((trackKey: string) -> PreparedTrackTypes.PreparedTrack?)?,
+	-- Current shipped repertoire; an absent package for one of these keys is a publication error.
+	requiredPrepared: { [string]: boolean }?,
 }
 
 -- one list's cursor (nil when its events make none) and its events by id
@@ -291,7 +293,19 @@ local function roomOf(
 	return r
 end
 
-local function applyPreparedRoom(t: Track, comfort: ComfortPolicy, warnOnce: ClubWarn.Warner)
+local function hasPreparedPolicy(data: PreparedTrackTypes.PreparedTrack, comfort: ComfortPolicy): boolean
+	for _, variant in data.roomVariants do
+		if
+			variant.policy.flashMaxRate == comfort.flashMaxRate
+			and variant.policy.reduceMotion == comfort.reduceMotion
+		then
+			return true
+		end
+	end
+	return false
+end
+
+local function applyPreparedRoom(t: Track, comfort: ComfortPolicy, warnOnce: ClubWarn.Warner): boolean
 	local data = t.prepared
 	assert(data ~= nil, "VenueTrack: no prepared track")
 	clearRoom(t)
@@ -310,15 +324,15 @@ local function applyPreparedRoom(t: Track, comfort: ComfortPolicy, warnOnce: Clu
 				t.calmEvents = cursorOf(r.calmEvents, "the prepared calm events", t.key, warnOnce)
 				t.puffs = cursorOf(r.puffs, "the prepared puffs", t.key, warnOnce)
 			end
-			return
+			return true
 		end
 	end
-	warnOnce("the prepared track has no matching comfort policy; room disabled", t.key)
+	warnOnce("the requested comfort policy has no prepared room; compiling this policy only", t.key)
+	return false
 end
 
 function VenueTrack.compileRoom(deps: Deps, t: Track, comfort: ComfortPolicy, warnOnce: ClubWarn.Warner)
-	if t.prepared ~= nil then
-		applyPreparedRoom(t, comfort, warnOnce)
+	if t.prepared ~= nil and applyPreparedRoom(t, comfort, warnOnce) then
 		return
 	end
 	clearRoom(t)
@@ -380,7 +394,10 @@ function VenueTrack.forcedRoom(deps: Deps, t: Track, scene: SceneId, warnOnce: C
 	local cached = t.forced[scene]
 	if cached == nil then
 		local made: Forced? = nil
-		if t.prepared ~= nil then
+		if
+			t.prepared ~= nil
+			and hasPreparedPolicy(t.prepared, { flashMaxRate = t.flashMaxRate, reduceMotion = t.reduceMotion })
+		then
 			local variants = t.prepared.forced[scene]
 			if variants ~= nil then
 				for _, variant in variants do
@@ -589,7 +606,7 @@ function VenueTrack.hydrate(
 	end
 	local map = data.heads.compiled.map
 	t.beats, t.firstBeat, t.lastBeat = map, map.firstBeat, map.firstBeat + #map.times - 1
-	applyPreparedRoom(t, comfort, warnOnce)
+	VenueTrack.compileRoom(deps, t, comfort, warnOnce)
 	return t
 end
 
