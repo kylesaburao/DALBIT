@@ -181,6 +181,13 @@ test("the schedule: next handover, base, player on air, free side", function()
 	eq(Rules.freeSide({ "A", "B" }, "B"), 1, "B on air")
 end)
 
+test("throughDoor: only the leg between the door's outside and the vestibule, either way", function()
+	eq(Rules.throughDoor(2, 3, 3), true, "in")
+	eq(Rules.throughDoor(3, 2, 3), true, "out")
+	eq(Rules.throughDoor(1, 2, 3), false, "the lift front to the door")
+	eq(Rules.throughDoor(3, 4, 3), false, "the vestibule on into the club")
+end)
+
 test("firstTime: once per reason", function()
 	local book = {}
 	eq(Rules.firstTime(book, "x"), true, "first")

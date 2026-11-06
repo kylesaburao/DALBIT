@@ -6,7 +6,7 @@
 -- fixtures and its bus; every value is the handle's, none at module level, so two venues run side by side.
 --   RoomBus.new(deps, bus) -> Handle
 --     the four writers over bus (RaveBuses.of the venue's id): deps.show the venue's Show values (its Families'
---     Strobes, Wash, LedWalls, Glass, Leak and Vip switches, read once here), deps.fixtures the venue's LED groups and inlay (its Room
+--     Strobes, Wash, LedWalls, Glass, Leak and Vip switches and its Arch's floor, read once here), deps.fixtures the venue's LED groups and inlay (its Room
 --     builder's fixtures, EclipseRoom.fixtures for ECLIPSE; nil with no Room builder or no show session: RoomLed then
 --     has no groups and RoomVip no inlay, each warning once for a switch that is on), deps.warn the writers' output
 --   RoomBus.calm(level, lease) -> boolean
@@ -36,7 +36,7 @@ export type Switches = {
 	Leak: boolean?,
 	Vip: boolean?,
 }
-export type ShowInput = { Families: Switches }
+export type ShowInput = { Families: Switches, Arch: { floor: number } }
 -- a venue's LED groups and inlay (a Room builder's fixtures: EclipseRoom.Fixtures)
 export type Fixtures = { led: RoomLed.Groups, vip: RoomVip.Fixture }
 export type Deps = { show: ShowInput, fixtures: Fixtures?, warn: (message: string) -> () }
@@ -62,7 +62,10 @@ function RoomBus.new(deps: Deps, bus: RaveBuses.Bus): Handle
 	local on, fixtures, warn = deps.show.Families, deps.fixtures, deps.warn
 	return {
 		strobe = RoomStrobe.new({ show = { Families = { Strobes = on.Strobes } } }, bus),
-		wash = RoomWash.new({ show = { Families = { Wash = on.Wash } }, warn = warn }, bus),
+		wash = RoomWash.new(
+			{ show = { Families = { Wash = on.Wash } }, floor = deps.show.Arch.floor, warn = warn },
+			bus
+		),
 		led = RoomLed.new({
 			show = { Families = { LedWalls = on.LedWalls, Glass = on.Glass, Leak = on.Leak } },
 			groups = if fixtures ~= nil then fixtures.led else NO_GROUPS,

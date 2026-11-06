@@ -1267,7 +1267,8 @@ ECLIPSE           The one zone exception, inside the club only (B3, F14;
                   wash driven by the music, one saturated colour at a time,
                   violet (Kit.LightColorUv) or deep blue
                   (Kit.LightColorBlue), changing every 16 bars at most (a
-                  crossfade) and cutting on each drop; and fixed white
+                  crossfade) and cutting on each drop (the quiet scenes' wash
+                  is true blue); and fixed white
                   (Kit.LightColorLed) for the halo, the corona and the
                   table pucks, a constant moon over a changing room. The
                   haze glows in the wash's colour (self-lit, no light

@@ -1,8 +1,8 @@
 --!strict
 -- The B2B DJs' and the guest's way in and out (ClubLife; the user's answer): they appear in front of the lower service
 -- lift's door (a fixed closed door: Life's ServiceLift pickup, HouseRules.post on its door's north face, AisleGap out),
--- walk to the club's flush door, through the vestibule and across the club on the navmesh to the front of the booth's
--- entry end, then sidestep through the gap there onto the plinth and on to their waiting spot (scripted: the booth is
+-- walk to the club's flush door, through the vestibule (the door held for that leg, ClubLifeDoors.pass) and across the
+-- club on the navmesh to the front of the booth's entry end, then sidestep through the gap there onto the plinth and on to their waiting spot (scripted: the booth is
 -- closed to guests; B2B.route), and leave the same way, removed in front of the service lift. They appear and go only
 -- while no player sees that spot (ClubLifeSight.unseen). State in the venue's ClubLifeState, S first in every call (S.trips, S.bodies, S.tripSide, S.kinds, S.benched,
 -- S.gapLegs, S.early, S.lounging).
@@ -32,6 +32,7 @@ local Dj = require("./ClubLifeDj")
 local Booth = require("./ClubLifeBooth")
 local Cast = require("./ClubLifeCast")
 local Sight = require("./ClubLifeSight")
+local Doors = require("./ClubLifeDoors")
 
 local Kit, NpcBody, NpcWalk, Claims, B2B, EarlyDjs, GuestSet =
 	D.Kit, D.NpcBody, D.NpcWalk, D.Claims, D.B2B, D.EarlyDjs, D.GuestSet
@@ -232,7 +233,14 @@ local function nextLeg(S: S, t: Trip, want: string, booth: number?)
 	local to, walk, face = B2B.leg(t.route, t.pos, Rules.inward(want, t.pos, S.geo.Route.Vestibule))
 	if to ~= nil and not (B2B.inGap(t.route, t.pos, to) and B2B.gapBusy(gapLegsBut(S, t.npc))) then
 		S.gapLegs[t.npc] = { route = t.route, from = t.pos, to = to } -- taken before any yield, so two arriving together take turns
-		goLeg(S, t.npc, t.route[t.pos], t.route[to], walk, face)
+		local function leg()
+			goLeg(S, t.npc, t.route[t.pos], t.route[to], walk, face)
+		end
+		if Rules.throughDoor(t.pos, to, S.geo.Route.Vestibule) then
+			Doors.pass(S, leg)
+		else
+			leg()
+		end
 		S.gapLegs[t.npc] = nil
 		t.pos = to
 	else

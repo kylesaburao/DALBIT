@@ -506,7 +506,8 @@ local function start(opts: any?): any
 		ClubNames = ClubNames,
 		ClubSpots = ClubSpots,
 		TrackData = {},
-		sourceFor = function(): any
+		sourceFor = function(venue: any): any
+			h.beatVenue = venue
 			return {
 				track = function(): any
 					return {}
@@ -995,6 +996,14 @@ test(
 		eq(#h.warnings, 0, "no warning: " .. table.concat(h.warnings, "; "))
 	end
 )
+
+test("the venue's beat source reads no published cue maps, so it warns of none", function()
+	local h = start()
+	h.pump()
+	h.tick()
+	check(h.beatVenue ~= nil, "a beat source was asked for")
+	eq(h.beatVenue.config, nil, "no config")
+end)
 
 test("a stop during a swap walk ends it, and nothing moves after", function()
 	local h = start()

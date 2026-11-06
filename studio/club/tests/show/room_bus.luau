@@ -14,6 +14,7 @@
 local RoomBus = require("../../client/RoomBus")
 local RoomLed = require("../../client/RoomLed")
 local RoomRoles = require("../../client/RoomRoles")
+local RoomNames = require("../../client/Show/RoomNames")
 local EclipseRoom = require("../../client/EclipseRoom")
 local EclipseManifest = require("../../client/EclipseManifest")
 local RaveBuses = require("../../client/RaveBuses")
@@ -100,7 +101,7 @@ local function showWith(families: { [string]: boolean }): RoomBus.ShowInput
 	for k, v in families do
 		merged[k] = v
 	end
-	return { Families = merged }
+	return { Families = merged, Arch = Kit.ClubLife.Show.Arch }
 end
 
 -- a bus and the room families on it, over the house fixtures (or none)
@@ -168,7 +169,10 @@ local function check(bus: Bus, frame: Frame, at: string): boolean
 		assert(w ~= nil, "no wash on a washed frame" .. at)
 		eq(w.from, bus.ROLE.Wash, "wash from" .. at)
 		eq(w.to, RoomRoles.of(bus.ROLE, out.wash.role), "wash to" .. at)
-		eq(w.mix, out.wash.mix, "wash mix" .. at)
+		local sample = out.wash
+		local ambient = sample.role == RoomNames.ColourRole.Ambient
+		local mix = if ambient then math.min(sample.mix / Kit.ClubLife.Show.Arch.floor, 1) else sample.mix
+		eq(w.mix, mix, "wash mix" .. at)
 	end
 	return arch and washed
 end

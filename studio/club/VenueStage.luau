@@ -18,7 +18,7 @@
 --       --   Counters, its walks on NpcWalk round the lane VenueGeometry.walk gives (Djs.Lane and Step, or the two
 --       --   derived from the geometry by Djs.LaneShare and StepShare), its drop move Djs.DropMove; its track changes
 --       --   are the zone player's Track (ClubLifeMusic.playerOf) and its drops the drop events of the venue's shared
---       --   beat (ClubLifeDeps.sourceFor over its values, a ClubBeat follower stepped each Tick at the player's place
+--       --   beat (ClubLifeDeps.sourceFor over its values, with no published cue maps, a ClubBeat follower stepped each Tick at the player's place
 --       --   in its track);
 --       --   each DJ's act, once it is in: a looped Action track kept on its body (the headliner one of Kit.ClubLife.DjLoops,
 --       --   a hype DJ one of its Dances, each keyed by the venue and the DJ's spawn), cleared for a walk and started again
@@ -396,7 +396,8 @@ local function music(
 		beatsPerBar = C.BarBeats,
 		energyStep = v.beat.energyStep,
 		maxLate = v.beat.maxLate,
-		config = v.names.config,
+		-- no config: only ClubLifeSetup publishes cue maps, and this venue reads only ClubBeat.isDrop from section events
+		config = nil,
 		cueMapAttribute = C.CueMapAttribute,
 	})
 	local follower = ClubBeat.follow()

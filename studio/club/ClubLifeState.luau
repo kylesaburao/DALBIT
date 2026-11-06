@@ -52,6 +52,7 @@
 --                            -- cleared as one is removed), so a cast that left at Off comes back slot for slot
 --   connections              -- the connections ClubLife made, disconnected when its Script goes
 --   warned                   -- reasons warned once (ClubLifeRules.firstTime)
+--   heldDoors                -- a swing door's Kit.Npc.Doors name -> its leaf and counted hold (ClubLifeDoors'), once found
 -- Mirror of studio/club/ClubLifeState.luau in the project folder.
 
 local Cast = require("./ClubLifeCast")
@@ -61,6 +62,7 @@ local CueClock = require("./CueClock")
 local B2B = require("./B2B")
 local Venue = require("./ClubLifeVenue")
 local Geo = require("./ClubLifeGeo")
+local DoorHold = require("./DoorHold")
 
 -- the other folders' modules: each one's type from its fixed location (a type only, never run)
 type StaffSpeech = typeof(require(game:GetService("ServerScriptService").DalbitNpcs.StaffSpeech))
@@ -68,7 +70,7 @@ type StaffSpeech = typeof(require(game:GetService("ServerScriptService").DalbitN
 -- An NPC: NpcBody's record (model, root, humanoid, animator, align, name, cfg, baseTracks...) with the club's fields:
 -- group, area, spot, seat, approach, clubber, dances, glass, dropTrack, role, slot, moving, aside, walkId, tween,
 -- djStop, look, castKind and castSlot (the fixed cast's: ClubLifeNames.CastKind, and its place in castLooks or
--- vipLooks), leaving (an extra dancer on its way out). A table keyed by name, its values any: a typed record (NpcBody's fields and these) would check every
+-- vipLooks), leaving (an extra dancer on its way out), outside (ClubLifeExit's: past the venue's door). A table keyed by name, its values any: a typed record (NpcBody's fields and these) would check every
 -- read, and ClubLifeDancer reads area, spot and glass with no nil check and hands the record to ClubDance as its Npc.
 export type Npc = { [string]: any }
 -- a trip's key: a B2B DJ's look, or the guest's star key
@@ -101,6 +103,8 @@ export type SpeechLookup = { found: StaffSpeech?, failed: boolean }
 
 -- an event look (EventLooks.LOOKS'; a type only, never run, so this module loads offline)
 export type EventLook = typeof(require("./EventLooks").LOOKS[1])
+-- a swing door a walk holds (ClubLifeDoors'): its leaf, its hold, and when it stands open and settled for a walker (os.clock)
+export type HeldDoor = { door: Instance, hold: DoorHold.Hold, readyAt: number }
 -- a venue's crowd level reader (VenueSignals.Level's shape)
 export type CrowdLevel = { read: () -> string?, changed: (callback: () -> ()) -> () -> () }
 
@@ -149,6 +153,7 @@ export type State = {
 	castBodies: { [string]: { [number]: Npc } },
 	connections: { RBXScriptConnection },
 	warned: { [string]: boolean },
+	heldDoors: { [string]: HeldDoor },
 }
 
 -- a venue's state at its starting values. The instances and values ClubLifeSetup makes (script, cfg, config, crowd,
@@ -191,6 +196,7 @@ local function new(venue: Venue.Venue, geo: Geo.Geo, rng: Random, sight: Raycast
 		castBodies = {},
 		connections = {},
 		warned = {},
+		heldDoors = {},
 	} :: State
 end
 

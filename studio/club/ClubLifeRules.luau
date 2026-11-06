@@ -30,6 +30,9 @@
 --   ClubLifeRules.otherPlayer(players, onAir) -> string -- the player not on air (players: the two DjPlayers)
 --   ClubLifeRules.freeSide(players, onAir) -> number   -- the waiting spot's side by the free player: 2 when the first
 --                                                       -- player is on air, else 1
+--   ClubLifeRules.throughDoor(from, to, vestibule) -> boolean
+--       -- whether a trip's leg between those route points goes through the club's door: the one between the vestibule and
+--       -- the point before it (the door's outside), either way
 --   ClubLifeRules.firstTime(book, reason) -> boolean   -- true (and booked) the first time reason comes: a warning
 --                                                      -- said once, for one that would repeat every tick
 --   ClubLifeRules.Action.<a>  -- tripAction's answers: Lounge, LeaveLounge, Booth, Hold, GiveBack, Exit, TryLounge, Leg
@@ -156,6 +159,10 @@ end
 
 function ClubLifeRules.inward(want: Want, pos: number, vestibule: number): boolean
 	return want == WANT.Booth or (want == WANT.Lounge and pos < vestibule)
+end
+
+function ClubLifeRules.throughDoor(from: number, to: number, vestibule: number): boolean
+	return math.max(from, to) == vestibule and math.min(from, to) == vestibule - 1
 end
 
 function ClubLifeRules.heldSides(slots: { Slot }, pending: { number }): { [number]: boolean }

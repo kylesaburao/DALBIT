@@ -21,7 +21,8 @@
 --       -- one venue's ClubBeat source over its values (BeatVenue, below; no accent policy), its cuesOf
 --       -- ClubBeat.parseCues of the track's published <cueMapAttribute><key> on ReplicatedStorage.<config>, read when
 --       -- the source first builds that track: with that Configuration absent it warns and the track has no peaks; a
---       -- map's unreadable entries are warned
+--       -- map's unreadable entries are warned. A venue that publishes no cue maps gives no config: its tracks have no
+--       -- peaks, with no warning
 --   ClubLifeDeps.VenueNames                          -- ReplicatedStorage.DalbitClub.VenueNames (the show venues' names)
 --   ClubLifeDeps.KeyedRandom, .ClubWarn              -- ReplicatedStorage.DalbitClub.Show.KeyedRandom (the keyed
 --                                                    -- variation) and ClubWarn (a warning said once)
@@ -31,6 +32,8 @@
 --   ClubLifeDeps.BuildNames                          -- ServerStorage.DalbitBuild.BuildNames (a swing door's attributes)
 --   ClubLifeDeps.NpcBody, .NpcWalk, .Claims, .HouseRules, .ClubSpots, .SeatGroups, .Clubbers
 --                                                    -- ServerScriptService.DalbitNpcs'
+--   ClubLifeDeps.LifeState                           -- ServerScriptService.DalbitNpcs.LifeState, read only: the doors
+--                                                    -- the house holds open (held), for ClubLifeDoors
 --   ClubLifeDeps.staffSpeech(lookup) -> StaffSpeech? -- ServerScriptService.DalbitNpcs.StaffSpeech (the staff's chat
 --       -- bubbles), found on first use, not waited for, by the name the house life's LifeNames.Module gives it, and
 --       -- kept in lookup (a venue's S.speech: { found, failed }) once found. nil while it is absent (looked for again
@@ -84,6 +87,7 @@ type ClubSpots = typeof(require(ServerScriptService.DalbitNpcs.ClubSpots))
 type SeatGroups = typeof(require(ServerScriptService.DalbitNpcs.SeatGroups))
 type Clubbers = typeof(require(ServerScriptService.DalbitNpcs.Clubbers))
 type LifeNames = typeof(require(ServerScriptService.DalbitNpcs.LifeNames))
+type LifeState = typeof(require(ServerScriptService.DalbitNpcs.LifeState))
 export type StaffSpeech = typeof(require(ServerScriptService.DalbitNpcs.StaffSpeech))
 
 local DalbitBuild = ServerStorage:WaitForChild(M.DalbitBuild)
@@ -125,6 +129,7 @@ local ClubSpots = require(DalbitNpcs:WaitForChild(M.ClubSpots)) :: ClubSpots
 local SeatGroups = require(DalbitNpcs:WaitForChild(M.SeatGroups)) :: SeatGroups
 local Clubbers = require(DalbitNpcs:WaitForChild(M.Clubbers)) :: Clubbers
 local LifeNames = require(DalbitNpcs:WaitForChild(M.LifeNames)) :: LifeNames
+local LifeState = require(DalbitNpcs:WaitForChild(M.LifeState)) :: LifeState
 
 -- the staff speech's lookup (a venue's S.speech)
 export type SpeechLookup = { found: StaffSpeech?, failed: boolean }
@@ -151,7 +156,8 @@ end
 type BeatCues = typeof((ClubBeat.parseCues(nil)))
 
 -- one venue's values for its beat source: its name, its tracks' analyses and hand tempos, its bar, its semantic
--- params, and where its cue maps are published (the Configuration under ReplicatedStorage and the attribute prefix)
+-- params, and where its cue maps are published (the Configuration under ReplicatedStorage and the attribute prefix; a
+-- venue that publishes none gives no config)
 export type BeatVenue = {
 	name: string,
 	tracks: TrackData,
@@ -159,15 +165,19 @@ export type BeatVenue = {
 	beatsPerBar: number,
 	energyStep: number,
 	maxLate: number,
-	config: string,
+	config: string?,
 	cueMapAttribute: string,
 }
 
 -- a venue's beat source: ClubBeat.new over its values, its cues read from its published maps when a track is first
--- built (warned when the Configuration is not there yet, and for each unreadable entry)
+-- built (warned when a named Configuration is not there yet, and for each unreadable entry)
 local function sourceFor(venue: BeatVenue)
 	local function cuesOf(key: string): BeatCues?
-		local config = ReplicatedStorage:FindFirstChild(venue.config)
+		local name = venue.config
+		if name == nil then
+			return nil
+		end
+		local config = ReplicatedStorage:FindFirstChild(name)
 		if config == nil then
 			warn(
 				"ClubLifeDeps: "
@@ -265,5 +275,6 @@ return table.freeze({
 	ClubSpots = ClubSpots,
 	SeatGroups = SeatGroups,
 	Clubbers = Clubbers,
+	LifeState = LifeState,
 	staffSpeech = staffSpeech,
 })
