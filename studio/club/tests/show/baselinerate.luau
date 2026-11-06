@@ -217,6 +217,65 @@ test("PathRate.instantRates agrees with the difference measure and skips what ai
 	assert(Aim.reachable(f.limits :: ShowTypes.Limits, 0, -0.5), "tilt down is inside")
 end)
 
+test(
+	"a footprint: instantRates follows Aim.aimAt's moved target, and none leaves the rates exactly as worldRates",
+	function()
+		local plain = Rig.fixture("probe", Rig.RING_INNER, Rig.INNER, 135, 0)
+		local f = table.clone(plain)
+		f.footprint = { pivot = Vec.new(0, 0, 0), centre = Vec.new(-5, 0, 3), scale = 1 / 2 }
+		local rest = f.rest :: RestPose
+		for k, case in { { Vec.new(2, 0, 1), Vec.new(3, 0, -1) }, { Vec.new(-3, 0, 3.2), Vec.new(-1, 0, 4) } } do
+			local pan, tilt = PathRate.exactRates(f, rest, case[1], case[2])
+			local ip, it = PathRate.instantRates(f, case[1], case[2])
+			assert(pan ~= nil and tilt ~= nil and ip ~= nil and it ~= nil, "measured " .. k)
+			near(ip, pan, "pan rate " .. k, 1e-2 * math.max(1, pan))
+			near(it, tilt, "tilt rate " .. k, 1e-2 * math.max(1, tilt))
+			local p0, t0, c0 = PathRate.instantRates(plain, case[1], case[2])
+			local p1, t1, c1 = PathRate.worldRates(plain, case[1], case[2])
+			assert(p0 == p1 and t0 == t1 and c0 == c1, "no footprint, the same rates " .. k)
+		end
+	end
+)
+
+test("a footprint applies once, before the reach bound", function()
+	local plain = Rig.fixture("probe", Rig.RING_INNER, Rig.INNER, 135, 0)
+	local f = table.clone(plain)
+	local footprint: ShowTypes.Footprint =
+		{ pivot = Vec.new(0, 0, 0), centre = Vec.new(f.position.x, 0, f.position.z), scale = 1 / 2 }
+	f.footprint = footprint
+	local stock = Rig.config({}).baselineScan
+	local scan = reaching(stock, Rig.HEIGHT + 0.2)
+	local rest = f.rest :: RestPose
+	local pit = zones()[scan.zoneId]
+	local c, h = pit.center, pit.halfExtents
+	local prepared = BaselineScan.prepare(f, rest, scan, zones())
+	local bounded = 0
+	for i = 0, 60 do
+		local t = i * scan.period / 60
+		local pan, tilt = BaselineScan.aim(prepared, scan, t, 1, 1)
+		assert(pan ~= nil and tilt ~= nil, "aimed at " .. i)
+		local spread = BaselineScan.spread(scan, 1)
+		local sx = math.sin(2 * math.pi * t / scan.period + prepared.phi) * spread
+		local sz = math.sin(2 * math.pi * t / (scan.period * scan.ratio) + prepared.phi) * spread
+		local x, z = Aim.footprintXZ(footprint, c.x + h.x * sx, c.z + h.z * sz)
+		local y = c.y - h.y
+		-- by hand: the moved target, then the bound round the head's floor point
+		local dx, dz = x - f.position.x, z - f.position.z
+		local d = math.sqrt(dx * dx + dz * dz)
+		local dy = y - f.position.y
+		local r = math.sqrt(math.max((scan.reach :: number) ^ 2 - dy * dy, 0))
+		if d > r then
+			x, z = f.position.x + dx * r / d, f.position.z + dz * r / d
+			bounded += 1
+		end
+		local direct = Aim.aimAtWorld(plain, Vec.new(x, y, z), rest)
+		assert(direct.ok, "direct " .. i)
+		near(pan, direct.value.pan, "pan " .. i, TOLERANCE)
+		near(tilt, direct.value.tilt, "tilt " .. i, TOLERANCE)
+	end
+	assert(bounded > 0, "the reach bound never bit")
+end)
+
 test("BASELINE's emitted path keeps every stock head within the caps outside the documented exclusions", function()
 	local config = Rig.config({ ShowNames.SceneId.Baseline })
 	for _, f in config.manifest.fixtures do
