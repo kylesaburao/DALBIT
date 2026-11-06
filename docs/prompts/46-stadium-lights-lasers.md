@@ -160,6 +160,11 @@ Settled by the director so nothing is left open:
     of the DJ elevator"; "Document bug for a builder to handle, but not hold up delivery"). Not yet investigated. It
     goes on the geometry builder's fix list and ships with the second delivery; the rig delivery doesn't wait for it.
     If the fix moves the stair or the lift's doors visibly, it comes to the user as a question.
+    The user's screenshot (not saved to the repo), captioned "stadium elevator blocked at underground level": standing
+    in the lift car with its panel reading B1 and the stops S STAGE and B1 PIT, doors open under a "B1 피트 PIT" sign with
+    an orange door frame. A solid concrete wall fills the doorway from the sill to about chest height, with black
+    above it, so the player can't walk out at B1. Whether this concrete is the staircase's underside is for the
+    investigation to settle.
 22. **Bug: the stadium DJs aren't animated** (the user, 2026-11-06: "the stadium DJs aren't animated. They're just
     standing"). Not yet diagnosed. Goes to the club builder as a code-only fix, shipped as soon as it's ready under
     "Speed first"; it doesn't wait for either geometry delivery.
