@@ -18,7 +18,8 @@
 --                  (ClubLightsRules.confetti), through the hook below; the running cue goes on;
 --   AUTO           nothing: the cue is cleared and the show is the music's.
 -- It sets the local player's ClubLightsNames.Player.Running to the kind it shows while a cue runs (unset when it ends:
--- BLACKOUT DROP at its drop, LASER SWEEP after its bars), so the STAFF panel lights what the rig shows.
+-- BLACKOUT DROP at its drop, LASER SWEEP after its bars), so the STAFF panel lights what the rig shows. A stadium's cues are
+-- StadiumLightsCues', which writes Running too.
 -- While a cue runs it steps each Heartbeat and writes only what changed, so a rig streaming back in (with Build's
 -- Music) takes the cue again on the next frame; with no cue it is idle. The set's track (its key, TimePosition, cue
 -- map, tempo) is ClubRig's ObjectValue Music's player, its cue map and tempo ClubLife's CueMap_ and Tempo_ attributes.

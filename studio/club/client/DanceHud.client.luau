@@ -12,25 +12,25 @@
 -- State (ProfileState.changed), and a dance the player can no longer use stops. Under the tabs, whatever the tab: a
 -- RANDOM chip for random mode, a GLOWSTICKS switch (gear, not a dance: a stick in each hand over whatever dance plays,
 -- or none; it asks the server through Kit.Emotes.RemoteSticks and is lit while the server's Player attribute
--- Kit.Emotes.SticksAttribute is true, and is set back to it Kit.Emotes.SticksSettle seconds after a press the server ignored; the sticks stay till toggled off, death or leaving), in ECLIPSE with glowsticks
+-- Kit.Emotes.SticksAttribute is true, and is set back to it Kit.Emotes.SticksSettle seconds after a press the server ignored; the sticks stay till toggled off, death or leaving), in a show venue with glowsticks
 -- on a THROW chip under them (the glowstick throw: a press sends Kit.Emotes.RemoteSticks the throw verb, the player
 -- system's EmoteNames.Sticks.Throw, and the camera's
 -- look, and the chip dims for the throw gap, the ThrowGap attribute of ClubThrow's floor folder; display only, the
 -- server keeps the real gap) and a speed slider
--- (SliderMin..SliderMax: smooth, or in ECLIPSE notched, below), and under it in ECLIPSE a camera-shake slider (ShakeSliderMin..ShakeSliderMax in ShakeSliderStep steps, starting at the local player's
+-- (SliderMin..SliderMax: smooth, or in a show venue notched, below), and under it in a show venue a camera-shake slider (ShakeSliderMin..ShakeSliderMax in ShakeSliderStep steps, starting at the local player's
 -- attribute ClubShakeScale or, unset, ShakeSliderDefault) that sets ClubShakeScale (a number; 0 is no shake; ClubShake
 -- reads it). Both sliders are the shared HudInputs.slider through one wrapper and look alike (DanceHudSlider). Below them the tab's dances scroll.
 -- The speed slider sets the player attribute Kit.Emotes.SpeedAttribute (unset until touched), which a playing dance
--- follows. A dance plays as ReplicatedStorage.DalbitPlayer.DancePlay says: in ECLIPSE a move with a beat at the step
+-- follows. A dance plays as ReplicatedStorage.DalbitPlayer.DancePlay says: in a show venue a move with a beat at the step
 -- the slider picks (0.5x, 1x, 1.5x and, for a double-time move, 2x of its own beats at the playing track's tempo;
 -- untouched, the default notch: while hyped a double-time move's HardCycle, else 1x), started on the beat, the slider
 -- notched at the steps (Kit.ClubLife.SliderSteps, DanceTempo.scales) and its label showing the step (re-shown as the
--- dance changes and every CheckInterval); elsewhere at its base tempo times the slider's smooth value. In ECLIPSE is the
--- LocalPlayer attribute InClubAttribute (Kit.ClubLife.Client), which this script keeps: true while the local
--- character's HumanoidRootPart is in the club (DanceHudLayout.inClub: inside ClubMin..ClubMax and not inside the
--- vestibule VestibuleMin..VestibuleMax, checked every CheckInterval seconds). In ECLIPSE the tempo follows the music
--- (DancePlay), the shake slider shows and, while active with the club's Rig streamed in, the disc breathes with the
--- Rig's Swell like the halo's glow (EdgeDisc.level; DanceHudLook).
+-- dance changes and every CheckInterval); elsewhere at its base tempo times the slider's smooth value. Which venue is
+-- DanceHudVenue's, checked every CheckInterval seconds from the local character's HumanoidRootPart (VenueHere.at). In any
+-- show venue the tempo follows that venue's music and beat (DancePlay) and the shake slider shows. Each venue's
+-- Names.InVenue LocalPlayer attribute is true inside it alone: ECLIPSE's is InClubAttribute (Kit.ClubLife.Client).
+-- THROW (the server takes throws in any show venue) and the disc's breath (while active with the venue's rig streamed in,
+-- with the rig's Swell like the halo's glow: EdgeDisc.level, DanceHudLook) read the venue DanceHudVenue holds.
 -- Place: the disc DANCE (EdgeName; an EdgeDisc) at its place among the right-edge discs, from ReplicatedStorage.DalbitPlayer.EdgeSlot
 -- as every edge disc is placed (Kit.Display.EdgeButtons, the discs present by Kit.Display.EdgePresence; DANCE is always
 -- present), re-placed when the screen, the panel, the head, the body's content or a disc's presence changes; its panel
@@ -43,7 +43,8 @@
 -- This script is the wiring; the parts are its sibling modules in ReplicatedStorage.DalbitClub, each with its contract:
 --   DanceHudNames (every name), DanceHudConfig (the values and instances), DanceHudLayout and DanceHudRules (pure
 --   geometry and rules, tested offline by studio/club/tests/dancehud.luau), DanceHudWidgets (the sheet's blocks),
---   DanceHudSlider (the sliders: HudInputs.slider, its notches redrawn by HudInputs.setNotches), DanceHudView (the
+--   DanceHudVenue (the venue the player is in), DanceHudSlider (the sliders: HudInputs.slider, its notches redrawn by
+--   HudInputs.setNotches), DanceHudView (the
 --   GUI, built from the shared HUD components in ReplicatedStorage.DalbitPlayer, and its placing), DanceHudDance (the dancing, the server's
 --   pair calls, the character and the HUD's state) and DanceHudLook (the chips', tabs', switch's and disc's look, and
 --   the disc's breath).
@@ -61,11 +62,11 @@ end
 
 local N = require("./DanceHudNames")
 local DanceHudConfig = require("./DanceHudConfig")
-local DanceHudLayout = require("./DanceHudLayout")
 local DanceHudRules = require("./DanceHudRules")
 local DanceHudView = require("./DanceHudView")
 local DanceHudDance = require("./DanceHudDance")
 local DanceHudLook = require("./DanceHudLook")
+local DanceHudVenue = require("./DanceHudVenue")
 local DanceTempo = require("./DanceTempo")
 local ThrowNames = require("./ClubThrowNames")
 local playerFolder = ReplicatedStorage.DalbitPlayer
@@ -82,7 +83,6 @@ type Slice = DanceHudRules.Slice
 
 local player = Players.LocalPlayer
 local c = DanceHudConfig.read()
-player:SetAttribute(c.inClubAttribute, false)
 player:SetAttribute(c.speedAttribute, nil) -- untouched: the slider's default notch (DancePlay)
 
 -- The tabs in order, each with its dances (EmotePages: the List's slices in its group, in the List's order): TABS
@@ -124,20 +124,30 @@ end
 local rawPair = EmotePages.pair(PAGES)
 local PAIR: Slice? = if rawPair ~= nil then sliceByRaw[rawPair] else nil
 
+local eventOn, eventChanged = DancePlay.eventOf(c.life)
+local venue = DanceHudVenue.new({
+	player = player,
+	life = c.life,
+	houseEventOn = eventOn,
+	houseEventChanged = eventChanged,
+})
+
 local function inClub(): boolean
-	return player:GetAttribute(c.inClubAttribute) == true
+	return venue.id() ~= nil
 end
 
-local eventOn, eventChanged = DancePlay.eventOf(c.life)
 local dance = DancePlay.new({
 	tempo = DanceTempo,
 	life = c.life,
+	lifeHere = venue.life,
+	venue = venue.beat,
+	hard = venue.hard,
 	player = player,
-	music = DancePlay.musicOf(),
+	music = venue.music,
 	inClub = inClub,
-	clubChanged = player:GetAttributeChangedSignal(c.inClubAttribute),
-	eventOn = eventOn,
-	eventChanged = eventChanged,
+	clubChanged = venue.changed,
+	eventOn = venue.eventOn,
+	eventChanged = venue.eventChanged,
 	now = function()
 		return workspace:GetServerTimeNow()
 	end,
@@ -269,6 +279,7 @@ local hud = DanceHudLook.new({
 	tabs = TABS,
 	randomChoices = dancer.randomChoices,
 	throwReady = throwReady,
+	venue = venue.id,
 })
 look = hud
 
@@ -335,13 +346,13 @@ wireServer()
 hold(hud.watchRig())
 wirePresence()
 
--- in ECLIPSE: the tempo follows the music (DancePlay), the shake slider shows and the active disc breathes (refresh)
+-- in a venue: the tempo follows its music (DancePlay) and the shake slider shows; refresh takes up THROW and the breath
 local function clubChanged()
 	view.shake.root.Visible = inClub()
 	dancer.syncGlass()
 	refresh()
 end
-table.insert(connections, player:GetAttributeChangedSignal(c.inClubAttribute):Connect(clubChanged))
+table.insert(connections, venue.changed:Connect(clubChanged))
 clubChanged()
 
 -- the HUD's lifetime: its connections and the club check end with its GUI
@@ -353,22 +364,16 @@ table.insert(
 			connection:Disconnect()
 		end
 		table.clear(connections)
+		venue.destroy()
 	end)
 )
 
--- the club check, every CheckInterval: whether the character is in ECLIPSE, and the speed slider re-shown
+-- the club check, every CheckInterval: the show venue the character is in, and the speed slider re-shown
 task.spawn(function()
 	while alive do
 		local character = player.Character
 		local root = if character ~= nil then character:FindFirstChild(N.Inst.HumanoidRootPart) else nil
-		local here = false
-		if root ~= nil then
-			local p = (root :: BasePart).Position
-			here = DanceHudLayout.inClub(p.X, p.Y, p.Z, c.club)
-		end
-		if here ~= inClub() then
-			player:SetAttribute(c.inClubAttribute, here)
-		end
+		venue.check(if root ~= nil then (root :: BasePart).Position else nil)
 		view.speed.show(player:GetAttribute(c.speedAttribute) :: number?)
 		task.wait(c.live(N.Config.CheckInterval))
 	end

@@ -9,24 +9,27 @@
 -- (HudTracks.select) and the GLOWSTICKS switch follows the server's attribute (HudInputs.setOn). The disc is lit
 -- (EdgeDisc.lit, its violet ring) while active: its panel open, a dance playing or glowsticks on (brief 27 item 4);
 -- otherwise it rests as every edge disc does.
--- The disc's breath (brief 27): while active, in ECLIPSE (the InClubAttribute) and with the club's Rig streamed in
--- (the Model named Rig under Workspace.Dalbit.Building holding the ClubRig script; it streams in and out whole), the
--- Rig's Swell drives EdgeDisc.level as the halo's glow does (DanceHudRules.breathLevel, from the ClubRig script's own
--- GlowMin), on each change of the Swell attribute (no per-frame callback): the lit violet ring and its glow rise and
--- fall with it (EdgeDisc.level while lit); otherwise EdgeDisc.level is nil.
+-- The disc's breath (brief 27): while active, in a show venue (env.venue) with its rig streamed in, the rig's Swell drives
+-- EdgeDisc.level as the halo's glow does (DanceHudRules.breathLevel), on each change of the Swell attribute (no
+-- per-frame callback): the lit violet ring and its glow rise and fall with it (EdgeDisc.level while lit); otherwise
+-- EdgeDisc.level is nil. ECLIPSE's rig is the Model named Rig under Workspace.Dalbit.Building holding the ClubRig script
+-- (it streams in and out whole), with that script's own GlowMin; another venue's is the Model tagged VenueNames.Tag.Rig
+-- naming the venue (VenueNames.Attr.Venue; VenueRigSession writes its Swell), with config.venueGlowMin.
 --
---   DanceHudLook.new(env) -> Look   env: { player, config, view, state, tabs, randomChoices(), throwReady() }
+--   DanceHudLook.new(env) -> Look   env: { player, config, view, state, tabs, randomChoices(), throwReady(),
+--                                   venue() (DanceHudVenue's id: the show venue the player is in) }
 --   look.refresh()                  every chip (placed: DanceHudView.placeChips), tab, control and the disc by the
 --                                   state; the speed slider re-shown;
---                                   THROW shown in ECLIPSE with glowsticks on (DanceHudRules.showThrow), Unavailable
+--                                   THROW shown in a show venue with glowsticks on (DanceHudRules.showThrow), Unavailable
 --                                   while its cooldown runs (env.throwReady)
 --   look.showTab(i)                 opens tab i: its grid shown, the body scrolled to the top
 --   look.showPanel(show)            opens (on the tab of the dance playing, if any; at once) or closes the panel
---   look.watchRig() -> { RBXScriptConnection }   finds the Rig in the Building, now and as it streams in; the caller
---                                   holds the Building's watch and ends it with the HUD; the Rig's own connections
---                                   (its stream-out watch, its Swell) drop on the GUI's Destroying
+--   look.watchRig() -> { RBXScriptConnection }   finds the Rig in the Building and watches the tagged rigs, now and
+--                                   as they stream in; the caller holds these watches and ends them with the HUD; a
+--                                   rig's own connections (its stream-out watch, its Swell) drop on the GUI's Destroying
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceHudLook. Mirror of studio/club/client/DanceHudLook.luau in the
 -- project folder.
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local N = require("./DanceHudNames")
@@ -34,6 +37,7 @@ local DanceHudConfig = require("./DanceHudConfig")
 local DanceHudRules = require("./DanceHudRules")
 local DanceHudView = require("./DanceHudView")
 local DanceHudDance = require("./DanceHudDance")
+local VenueNames = require("./VenueNames")
 local playerFolder = ReplicatedStorage.DalbitPlayer
 local ProfileState = require(playerFolder.ProfileState)
 local HudNames = require(playerFolder.HudNames)
@@ -52,6 +56,7 @@ export type Env = {
 	tabs: { DanceHudRules.Tab },
 	randomChoices: () -> { DanceHudRules.Slice },
 	throwReady: () -> boolean,
+	venue: () -> string?,
 }
 export type Look = {
 	refresh: () -> (),
@@ -64,18 +69,25 @@ type Breath = { update: () -> (), watchRig: () -> { RBXScriptConnection } }
 local STATE = HudNames.State
 local WARN = "DanceHudLook: "
 
--- the disc's breath with the club's Swell while active() and in ECLIPSE with the Rig streamed in; nil otherwise
+-- a rig's venue id: its attribute
+local function venueOf(rig: Instance): unknown
+	return rig:GetAttribute(VenueNames.Attr.Venue)
+end
+
+-- the disc's breath with the Swell of the player's venue's rig while active() and that rig is streamed in; nil otherwise
 local function newBreath(env: Env, active: () -> boolean): Breath
-	local c, view, player = env.config, env.view, env.player
-	local model: Instance? = nil -- the Rig model streamed in
+	local c, view = env.config, env.view
+	local model: Instance? = nil -- ECLIPSE's Rig model streamed in
 	local glowMin: number? = nil -- its ClubRig script's GlowMin
 	local rigConnections: { RBXScriptConnection } = {} -- the Rig's stream-out watch
-	local swell: RBXScriptConnection? = nil -- the Rig's Swell signal, while the disc breathes
+	local breathing: Instance? = nil -- the rig whose Swell the disc follows
+	local breathMin: number? = nil -- that rig's GlowMin
+	local swell: RBXScriptConnection? = nil -- that rig's Swell signal, while the disc breathes
 	local glowWarned = false
 
 	local function level()
-		local lift = if model ~= nil then model:GetAttribute(N.Attr.Swell) else nil
-		EdgeDisc.level(view.disc, DanceHudRules.breathLevel(glowMin, if type(lift) == "number" then lift else nil))
+		local lift = if breathing ~= nil then breathing:GetAttribute(N.Attr.Swell) else nil
+		EdgeDisc.level(view.disc, DanceHudRules.breathLevel(breathMin, if type(lift) == "number" then lift else nil))
 	end
 
 	local function stopSwell()
@@ -83,18 +95,33 @@ local function newBreath(env: Env, active: () -> boolean): Breath
 			swell:Disconnect()
 			swell = nil
 		end
+		breathing, breathMin = nil, nil
+	end
+
+	-- the rig of the venue the player is in, and its GlowMin
+	local function rigHere(): (Instance?, number?)
+		local here = env.venue()
+		if here == nil then
+			return nil, nil
+		end
+		if here == VenueNames.Default then
+			return model, glowMin
+		end
+		return DanceHudRules.venueRig(CollectionService:GetTagged(VenueNames.Tag.Rig), here, venueOf), c.venueGlowMin
 	end
 
 	local function update()
-		local rig = model
-		if rig == nil or not active() or player:GetAttribute(c.inClubAttribute) ~= true then
+		local rig, min = rigHere()
+		if rig == nil or not active() then
 			stopSwell()
 			EdgeDisc.level(view.disc, nil)
 			return
 		end
-		if swell == nil then
+		if rig ~= breathing then
+			stopSwell()
 			swell = rig:GetAttributeChangedSignal(N.Attr.Swell):Connect(level)
 		end
+		breathing, breathMin = rig, min
 		level()
 	end
 
@@ -107,7 +134,7 @@ local function newBreath(env: Env, active: () -> boolean): Breath
 		model, glowMin = nil, nil
 	end
 
-	-- the club's Rig as it streams in: its ClubRig script's GlowMin, and a stream-out watch that drops it
+	-- ECLIPSE's Rig as it streams in: its ClubRig script's GlowMin, and a stream-out watch that drops it
 	local function take(d: Instance)
 		local m = d.Parent
 		if d.Name ~= N.Inst.ClubRig or m == nil or not m:IsA(N.Class.Model) or m.Name ~= N.Inst.Rig then
@@ -132,14 +159,18 @@ local function newBreath(env: Env, active: () -> boolean): Breath
 		update()
 	end
 
-	-- the Rig now and as it streams in; the Rig's own connections drop with the GUI (a connection on the GUI itself,
-	-- so it ends with it, whatever order the GUI's Destroying handlers run in)
+	-- the Rig now and as it streams in, and the tagged rigs' comings and goings; the rigs' own connections drop with the
+	-- GUI (a connection on the GUI itself, so it ends with it, whatever order the GUI's Destroying handlers run in)
 	local function watchRig(): { RBXScriptConnection }
 		for _, d in c.building:GetDescendants() do
 			take(d)
 		end
 		view.gui.Destroying:Once(drop)
-		return { c.building.DescendantAdded:Connect(take) }
+		return {
+			c.building.DescendantAdded:Connect(take),
+			CollectionService:GetInstanceAddedSignal(VenueNames.Tag.Rig):Connect(update),
+			CollectionService:GetInstanceRemovedSignal(VenueNames.Tag.Rig):Connect(update),
+		}
 	end
 
 	return { update = update, watchRig = watchRig }
@@ -170,7 +201,7 @@ function DanceHudLook.new(env: Env): Look
 	local breath = newBreath(env, active)
 	look.watchRig = breath.watchRig
 
-	-- lit while active, and breathing with the club's Swell where it may
+	-- lit while active, and breathing with the venue's Swell where it may
 	local function discLook()
 		EdgeDisc.lit(view.disc, active())
 		breath.update()
@@ -196,8 +227,7 @@ function DanceHudLook.new(env: Env): Look
 		if fix ~= nil then
 			HudInputs.setOn(view.sticks, fix)
 		end
-		local inClub = player:GetAttribute(c.inClubAttribute) == true
-		view.throw.root.Visible = DanceHudRules.showThrow(inClub, on)
+		view.throw.root.Visible = DanceHudRules.showThrow(env.venue() ~= nil, on)
 		chipLook(view.throw, false, env.throwReady())
 		discLook()
 		view.speed.show(player:GetAttribute(c.speedAttribute) :: number?)

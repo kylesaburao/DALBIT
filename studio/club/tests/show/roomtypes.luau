@@ -38,8 +38,9 @@ local EXPECTED: { [string]: { string } } = {
 		"fan",
 		"tunnel",
 		"rhythmic_gate",
+		"roof_sweep",
 	},
-	Relationship = { "identical", "mirrored", "inverted", "counterphase", "independent" },
+	Relationship = { "identical", "mirrored", "inverted", "counterphase", "independent", "ring_chase" },
 	ArchField = {
 		"breathing_halo",
 		"lunar_drift",

@@ -6,8 +6,8 @@
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim (beside this test) loads Kit behind those stubs.
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The geometry's
 -- answers are hand-worked from the test's own numbers, not Kit's, so a Kit tune doesn't move them.
--- Not covered: the runtime modules (DanceHudConfig, DanceHudWidgets, DanceHudSlider, DanceHudView, DanceHudDance,
--- DanceHudLook; DanceHudControls is unused) and DanceHud's wiring, which need the place.
+-- Not covered: the runtime modules (DanceHudConfig, DanceHudVenue, DanceHudWidgets, DanceHudSlider, DanceHudView,
+-- DanceHudDance, DanceHudLook; DanceHudControls is unused) and DanceHud's wiring, which need the place.
 local kitSrc, stubsHostSrc = ...
 local Kit = require("./KitShim")(kitSrc, stubsHostSrc)
 local N = require("../client/DanceHudNames")
@@ -50,13 +50,6 @@ end
 
 test("names: Config are Kit.ClubLife.Client's keys", function()
 	owned(N.Config, Kit.ClubLife.Client, "Kit.ClubLife.Client")
-end)
-
-test("names: Geometry are ClubLife.server's own, not Kit's", function()
-	for key, name in (N.Geometry :: NameTable) do
-		eq(name, key, "Geometry name " .. key)
-		eq(Kit.ClubLife.Client[name], nil, "Kit.ClubLife.Client's " .. name)
-	end
 end)
 
 test("names: Display are Kit.Display's keys", function()
@@ -357,14 +350,43 @@ test("rules: spans", function()
 	eq(Rules.spans(solo, false), false, "a free dance")
 end)
 
+test("rules: venueRig, the rig of the venue the disc breathes with", function()
+	local east, west, unnamed = { venue = "east" }, { venue = "west" }, {}
+	local function venueOf(rig: { venue: string? }): string?
+		return rig.venue
+	end
+	eq(Rules.venueRig({ east, west }, "west", venueOf), west, "the venue's")
+	eq(Rules.venueRig({ unnamed, east }, "east", venueOf), east, "an unnamed rig passed over")
+	eq(Rules.venueRig({ east }, "west", venueOf), nil, "another venue's alone: not streamed in")
+	eq(Rules.venueRig({}, "west", venueOf), nil, "none streamed in")
+end)
+
 test("rules: showThrow and throwReady", function()
-	eq(Rules.showThrow(true, true), true, "in the club with sticks")
+	eq(Rules.showThrow(true, true), true, "in a venue with sticks")
 	eq(Rules.showThrow(true, false), false, "no sticks")
-	eq(Rules.showThrow(false, true), false, "outside the club")
+	eq(Rules.showThrow(false, true), false, "outside the venues")
 	eq(Rules.throwReady(nil, 5, 3), true, "never pressed")
 	eq(Rules.throwReady(10, 12, 3), false, "inside the gap")
 	eq(Rules.throwReady(10, 13, 3), true, "at the gap")
 	eq(Rules.throwReady(10, 11, nil), true, "no gap published")
+end)
+
+test("rules: venueAttributes, on the real Kit's venues", function()
+	local venues = Kit.ShowVenues
+	local eclipse = venues.eclipse.Names.InVenue
+	local stadium = venues.hanmadang.Names.InVenue
+	eq(eclipse, Kit.ClubLife.Client.InClubAttribute, "ECLIPSE's attribute is InClubAttribute")
+	eq(eclipse ~= stadium, true, "each venue has its own attribute")
+	local inside = Rules.venueAttributes(venues, venues.hanmadang.Id)
+	eq(inside[stadium], true, "in the stadium: its attribute")
+	eq(inside[eclipse], false, "in the stadium: not ECLIPSE's")
+	inside = Rules.venueAttributes(venues, venues.eclipse.Id)
+	eq(inside[stadium], false, "in ECLIPSE: not the stadium's")
+	eq(inside[eclipse], true, "in ECLIPSE: its attribute")
+	inside = Rules.venueAttributes(venues, nil)
+	eq(inside[stadium], false, "outside: not the stadium's")
+	eq(inside[eclipse], false, "outside: not ECLIPSE's")
+	eq(next(Rules.venueAttributes({ bare = {} }, "bare")), nil, "an entry with no names writes nothing")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

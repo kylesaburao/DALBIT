@@ -21,8 +21,8 @@ Pure part (plan studs, no ctx):
         A moved Position clears keep after rounding.
 Glue (s1's ctx; the wells are s2's):
     wells(ctx) -> polygons: the concourse wells and the arrival well, from seoul_stadium.peer_openings (its
-        OPEN_WELLS and OPEN_ARRIVAL keys). While s5's stadium heads are not on this branch those are s2's PROVISIONAL
-        rectangles, and one line says so.
+        OPEN_WELLS and OPEN_ARRIVAL keys), s5's stadium heads. One line reports any PROVISIONAL line peer_openings
+        logs.
     keep(ctx) -> studs: seoul_stadium_floor.head_reach(ctx) plus one LANE_W lane.
     rows(ctx, points, centre, side, precision) -> rows: place() over wells(ctx) and keep(ctx).
 

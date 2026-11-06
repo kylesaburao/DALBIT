@@ -8291,6 +8291,96 @@ do
 		Headliner = "Dain",
 		Hype = table.freeze({ "Yeseo", "Lumi", "Ahyoung", "Saebom", "Junho", "Kai" }),
 	})
+	-- the stadium's own lasers (brief 46 item 39, the festival rig): hanmadang.Show is CL.Show but for these. Each scene's
+	-- laser row, as Rooms' above; a look here keeps its scene's pulse kind, and a stab or heartbeat its period, so the
+	-- room's flash plan sees the same laser onsets as ECLIPSE's rows. Shares are multiples of a fifth, so with a laser's
+	-- five rays every laser lights the same count and no arc of the ring goes dark. Big scenes run short periods: HAMMER's
+	-- whole bowl swings as one and lands at each end on the beat; HYPNOSIS and TIDAL chase round the ring. Quiet scenes
+	-- float: VOID and NOCTURNE stay slow with a beam on every laser; ORBIT and AFTERGLOW scan the roof's underside only
+	local STADIUM_LASER_ROWS = table.freeze({
+		Nocturne = table.freeze({ look = "curtain", relationship = "independent", periodBeats = 32, activeShare = 0.2 }),
+		Orbit = table.freeze({ look = "roof_sweep", relationship = "ring_chase", periodBeats = 16, activeShare = 0.4 }),
+		Tidal = table.freeze({ look = "pendulum", relationship = "ring_chase", periodBeats = 16, activeShare = 0.4 }),
+		Hypnosis = table.freeze({
+			look = "counter_sweep",
+			relationship = "ring_chase",
+			periodBeats = 8,
+			activeShare = 0.4,
+		}),
+		Machine = table.freeze({ look = "lattice", relationship = "inverted", periodBeats = 4, activeShare = 0.6 }),
+		Hammer = table.freeze({ look = "pendulum", relationship = "identical", periodBeats = 4, activeShare = 0.4 }),
+		Fracture = table.freeze({
+			look = "fragmented_chase",
+			relationship = "independent",
+			periodBeats = 4,
+			activeShare = 0.4,
+		}),
+		Convergence = table.freeze({
+			look = "progressive_stack",
+			relationship = "mirrored",
+			periodBeats = 16,
+			activeShare = 0.6,
+		}),
+		Void = table.freeze({ look = "curtain", relationship = "ring_chase", periodBeats = 16, activeShare = 0.2 }),
+		Bloom = table.freeze({ look = "collapse_bloom", relationship = "mirrored", periodBeats = 8, activeShare = 0.6 }),
+		Ignition = table.freeze({ look = "fan", relationship = "mirrored", periodBeats = 4, activeShare = 0.6 }),
+		Supernova = table.freeze({ look = "tunnel", relationship = "mirrored", periodBeats = 8, activeShare = 0.8 }),
+		Afterglow = table.freeze({
+			look = "roof_sweep",
+			relationship = "independent",
+			periodBeats = 32,
+			activeShare = 0.2,
+		}),
+		Counterpoint = table.freeze({
+			look = "rhythmic_gate",
+			relationship = "independent",
+			periodBeats = 4,
+			activeShare = 0.4,
+		}),
+		Finale = table.freeze({
+			look = "progressive_stack",
+			relationship = "mirrored",
+			periodBeats = 16,
+			activeShare = 0.4,
+		}),
+	})
+	-- the lasers' tuning the stadium changes from Show.Lasers. spreadShare + scanAmplitude reaches x 1 and no further, as a
+	-- ray past it goes dark: a scan of 0.6 sweeps Out by 72 degrees of its 120. baseTilt holds every class over the crowd;
+	-- tiltAmplitude keeps a roof sweep above 15 degrees in every class's window; tunnelRadius takes SUPERNOVA's ring across
+	-- the whole tilt range; accentRest colours every beam, white only on a hit (the user: "Mostly colour, white on
+	-- hits"). Pulse timings and levels stay ECLIPSE's
+	local STADIUM_LASER_TUNING = table.freeze({
+		spreadShare = 0.4,
+		scanAmplitude = 0.6,
+		driftAmplitude = 0.2,
+		baseTilt = 0.35,
+		tiltAmplitude = 0.25,
+		fanClosing = 0.75,
+		latticeCrossing = 0.4,
+		tunnelRadius = 0.5,
+		accentRest = true,
+	})
+	local STADIUM_ROOF_WIDTH = 1 -- roof_sweep's beam width scale, the other looks' own
+	-- CL.Show with the stadium's laser rows and tuning: every other field is CL.Show's own table
+	local function stadiumShow()
+		local rooms = table.clone(CL.Show.Rooms)
+		for scene, laser in STADIUM_LASER_ROWS do
+			local row = table.clone(rooms[scene])
+			row.laser = laser
+			rooms[scene] = table.freeze(row)
+		end
+		local lasers = table.clone(CL.Show.Lasers)
+		for field, value in STADIUM_LASER_TUNING do
+			lasers[field] = value
+		end
+		local widths = table.clone(lasers.widths)
+		widths.roof_sweep = STADIUM_ROOF_WIDTH
+		lasers.widths = table.freeze(widths)
+		local show = table.clone(CL.Show)
+		show.Rooms = table.freeze(rooms)
+		show.Lasers = table.freeze(lasers)
+		return table.freeze(show)
+	end
 	Kit.ShowVenues = table.freeze({
 		eclipse = table.freeze({
 			Id = "eclipse",
@@ -8404,14 +8494,33 @@ do
 				LaserWidth = 5,
 				-- the lasers' Beam.Brightness: its documented top (the Beam reference: 0 to 10000) (answer 1)
 				LaserBrightness = 10000,
+				-- the Beam.Brightness of a laser showing a colour; white keeps LaserBrightness. A Beam washes to white at
+				-- high Brightness (Studio test, 2026-11-06: every colour white at LaserBrightness, LightEmission 0 no
+				-- better); this is where violet, the weakest colour, reads clearly (the user's pick)
+				LaserBrightnessColour = 4,
 				-- the lasers' Beam.LightEmission: its top (the Beam reference: 0 to 1), the brightest a beam reads
 				-- (answer 1)
 				LaserEmission = 1,
+				-- studs: a scanning laser beam's longest length: past the far drum from any lens, so only a hit, the
+				-- plan's limits or the head clip end a beam
+				LaserReach = 500,
+				-- degrees: a laser's pan either side of the bowl's centre, for the classes built facing out (Out, Down)
+				-- and in (Wall, Speaker)
+				LaserPanOut = 60,
+				LaserPanIn = 45,
+				-- degrees of elevation a ray's y runs between: from a little down, which the head clip ends over heads,
+				-- up onto the roof's underside. Down hangs on the ring so takes the larger downward share
+				LaserPitchOutLow = -10,
+				LaserPitchOutHigh = 40,
+				LaserPitchDownLow = -30,
+				LaserPitchDownHigh = 30,
+				LaserPitchInLow = -5,
+				LaserPitchInHigh = 35,
 				-- studs: a lit drum wash's SpotLight Range (StadiumFixtures). The built ClubPar's stops short of the floor:
 				-- the highest wash reaches the floor about 37 along its aim, so this is comfortably past that
 				WashRange = 45,
 			}),
-			Show = CL.Show,
+			Show = stadiumShow(),
 			Rave = CL.Rave,
 			Beat = table.freeze({
 				Shake = CL.ShowBeat.Shake,
@@ -11246,8 +11355,8 @@ Kit.CityScreen = {
 -- ======== brief 42: the Seoul 2100 towers (studio/context's Seoul constructors, Workspace.DalbitSeoul) ========
 -- The towers' own finishes, outside the frozen Kit.Palette. TowerWhite lights the towers' megaframe edges and the
 -- stadium rig's strips (its megacolumn corners and ring underside, s3's): a Neon cool white, brighter and bluer than
--- Kit.Palette.LedWhite, approved by the user in brief 42 answer 54; the tower lines are show fixtures, steadily lit
--- until the stadium's show drives them (answer 63). LiftDoor names Kit.Finish's lift leaf
+-- Kit.Palette.LedWhite, approved by the user in brief 42 answer 54; the tower lines are show fixtures, built steadily
+-- lit and driven by the stadium's show (answer 63). LiftDoor names Kit.Finish's lift leaf
 -- finish for the Seoul rows' "K:" finish keys. Each entry is shaped as a Kit.Palette swatch ({ material, colour }), so a
 -- finish resolver applies it as any swatch.
 Kit.SeoulTowers = {
