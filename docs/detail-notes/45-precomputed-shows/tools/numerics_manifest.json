@@ -1053,14 +1053,17 @@
     "studio/club/client/RaveSection.luau": "ff88c056ea449b4898eb8a46ddcc36690178e2907ab74d12229f1f7f25b30fbe",
     "studio/club/client/RaveShared.luau": "9d63f67744cdf0276fadf266763182c979fea0379479d174dbf3562d92d5ce54",
     "studio/club/client/RoomBlasts.luau": "3354c00e0355839e73b3bfa906abfa9c8789d8971cd054812038cc147ef5fa6e",
+    "studio/club/client/RoomBus.luau": "632fe01d47f559e17518907f0ef0700c29e3aea700b786e37b08e603e7885389",
     "studio/club/client/RoomHaze.luau": "2727526be64167917c074c209e06b1bc9c6fd6157bee5b1d41069161272d334e",
-    "studio/club/client/RoomLed.luau": "43aab376547d4621ecbbca1b8f8fc0f3285c501fa1fa9e1c76a8fd4cd5fc0cdf",
+    "studio/club/client/RoomLed.luau": "2d70d129603f4a868f0d7606349189c3a3fac09a360ba8b10cbaf7eac56c6711",
     "studio/club/client/RoomLights.luau": "d2838fa22151ba646e22ca5d9c8c29d9bc2b85f714bda88ab8e9784e77bb9539",
     "studio/club/client/RoomRoles.luau": "c6dbfbc23179dbae51c526ae1379e2d6401ac481a8e23c04400f662f79dce0b6",
     "studio/club/client/RoomSettings.luau": "deec326307ad7523ba83318edd0b663dfadd4f88afb92f0bd1d0c85c0f699b40",
+    "studio/club/client/RoomStrobe.luau": "b0c0767905c2181a8ea47df2f6db4c36dec775faec7a6a56735eba97eeb2c9c6",
     "studio/club/client/RoomVip.luau": "11a5537a638a087f692eb69ac625c31670696e6deaf545232ca8461d63ba9eea",
+    "studio/club/client/RoomWash.luau": "69e5b22e2a60e856f5df99c7c67c29b29b7c64e6edbeab4515055970ba4e8a1d",
     "studio/club/client/SeoulManifest.luau": "e201e0ed09a3668b62e6bc03bf6d46a41cce112f98d5140e6e6303ab62707e1a",
-    "studio/club/client/SeoulRoom.luau": "8c35d8cf45105910e78e2121cbfae499ee4536404102bb3975a5aadf789c87c7",
+    "studio/club/client/SeoulRoom.luau": "8510cb245c6fd2d48a0611617e90dad018b477ee965f2f74e958b6c0644f9d1d",
     "studio/club/client/Show/Aim.luau": "628ae9618370bc1334bcef20db35444e607ae53e3da1faaf1295a5445feded7f",
     "studio/club/client/Show/ArchFields.luau": "63cf33bd88f4089e822d1383ca924b3237487a2b47b9b04ae01533200f7aa8b0",
     "studio/club/client/Show/ArchLooks.luau": "a08bb93f5fc75e3cea2cff89c59a886f6a117432f6a8f3a49709b250baff2936",
@@ -1334,7 +1337,7 @@
     },
     "Index.luau": {
       "bytes": 6090,
-      "sha256": "74c20a9d79464b8b6e576dc09344dc97fbb3a9cf4f5486cb4966c72010516866"
+      "sha256": "8c07778d5027f6f58850aa53cbadb4cf119825678683280c0257187fa45df23a"
     },
     "SharedFamilyScene085347e04d9b34a1.luau": {
       "bytes": 138367,
@@ -1428,7 +1431,7 @@
   "scope": "all",
   "sharedBytes": 1955670,
   "sharedModuleCount": 22,
-  "sourceDigest": "184a09b3ef07ceb645ed1944afd8773190445e023e5fe289988a9703990e035d",
+  "sourceDigest": "e0ecd779227b9ff42387393ca6381f5976af7a85f2fb322a1b5dac6ff8d98dcf",
   "tracks": [
     {
       "analysisRevision": 782053453.0,
