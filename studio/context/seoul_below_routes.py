@@ -54,6 +54,7 @@ def stage(L):
     L.obstacles.append(("stage spiral core", rect_poly(foot["c"], 0, *core), "L1"))
     spot = at(pc, PIT_SPOT_YAW, min(math.dist(pc, q) for q in inner) - AISLE, 0)
     L.spots.append(("L1 stage pit", spot, L.pit["z0"], 0.0))
+    L.pit_stop = spot
     L.hub = dict(c=pc, r=r_c, t=t, z0=H["L2"], z1=H["L2RoofTop"], inner=inner, outer=outer, openings=[])
     L.floors.append(("hub", inner, "L2", "primary"))
     L.solids.append(("hub", outer, H["L2Slab"], H["L2RoofTop"], "hub"))

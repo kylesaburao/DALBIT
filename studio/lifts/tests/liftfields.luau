@@ -240,11 +240,18 @@ local function belowFields(): { any }
 end
 
 local function seoulPlan(): any
-	return { Root = { x = 1700, y = -200, z = ROOT_Z }, Below = { LiftFields = belowFields() } }
+	return {
+		Root = { x = 1700, y = -200, z = ROOT_Z },
+		Below = {
+			LiftFields = belowFields(),
+			StaffStops = { { key = "StagePit_PIT", label = "B1", en = "PIT", x = 1700, y = -180, z = B1 } },
+		},
+	}
 end
 
 local IDS = { "ServiceLiftA", "ServiceLiftB", "ServiceLiftC", "GoodsLift" }
 local TELEPORTS = { "GoodsLift_PLANT", "GoodsLift_DOCK" } -- lowest first, tower by tower
+local BELOW_CHIPS = { "StagePit_PIT", "GoodsLift_PLANT", "GoodsLift_DOCK" } -- the lift-free stop, then the lifts'
 
 -- ---------------------------------------------------------------- the towers' fixture: s4's rows and names
 local PLAN = modules.Plan
@@ -431,6 +438,42 @@ test("chips: only the dock and the plant level carry a staff teleport", function
 	eq(towers[4].floors.GoodsLift_PLAZA.teleport, nil, "the plaza has none")
 end)
 
+test("stops: the pit's teleport is no lift's, labelled and at its absolute level, first under BELOW", function()
+	local plan = seoulPlan()
+	local stops, problems = LiftFields.stops(plan, BELOW)
+	eq(#problems, 0, "problems")
+	eq(#stops, 1, "stops")
+	eq(stops[1].key, "StagePit_PIT", "its key")
+	eq(stops[1].label, "B1 PIT", "its chip")
+	eq(stops[1].group, BELOW, "its group")
+	eq(stops[1].x, 1700, "its x")
+	eq(stops[1].y, -180, "its y")
+	near(stops[1].z, ROOT_Z + B1, "its level")
+	eq(plan.Below.StaffStops[1].z, B1, "the plan's record unchanged")
+	local _, chips, found = LiftTowerRows.seoul(plan, SEOUL_CFG)
+	eq(#found, 0, "the merge's problems")
+	local below = {}
+	for _, c in chips do
+		if c.group == BELOW then
+			table.insert(below, c.label)
+		end
+	end
+	eq(table.concat(below, ","), "B1 PIT,B2 PLANT,B1 DOCK", "the chips under BELOW")
+end)
+
+test("stops: a bad record is refused with a problem, the rest kept; none without the key", function()
+	local plan = seoulPlan()
+	table.insert(plan.Below.StaffStops, { key = "NoPlace", label = "B1", en = "NOWHERE" })
+	local stops, problems = LiftFields.stops(plan, BELOW)
+	eq(#stops, 1, "the good record")
+	eq(#problems, 1, "one problem")
+	assert(string.find(problems[1], "StaffStops 2", 1, true) ~= nil, "names the record: " .. problems[1])
+	plan.Below.StaffStops = nil
+	stops, problems = LiftFields.stops(plan, BELOW)
+	eq(#stops, 0, "no key: no stops")
+	eq(#problems, 0, "no key: no problems")
+end)
+
 test("towers: no Below.LiftFields gives no towers and no problems", function()
 	local plans: { any } = { false, {}, { Root = { z = ROOT_Z } }, { Root = { z = ROOT_Z }, Below = {} } }
 	for k, plan in plans do
@@ -539,7 +582,7 @@ test("check: the three banks pass LiftTowers.check alongside the five below and 
 	local valid, found = LiftTowers.check(towers, moonTaken(), CHECK)
 	eq(table.concat(found, "; "), "", "check's problems")
 	eq(#valid, #FIX + #IDS, "valid banks")
-	eq(#chips, 2 * #FIX + #TELEPORTS, "chips: two a tower, then the three below")
+	eq(#chips, 2 * #FIX + #BELOW_CHIPS, "chips: two a tower, then the three below")
 end)
 
 test(
@@ -558,7 +601,7 @@ test(
 			eq(sky.y, t.dirY, t.key .. "'s sky landing y")
 			near(sky.z, ROOT_Z + t.skyZ, t.key .. "'s sky landing z")
 		end
-		for k, key in TELEPORTS do
+		for k, key in BELOW_CHIPS do
 			eq(chips[2 * #FIX + k].key, key, "below chip " .. k)
 			eq(chips[2 * #FIX + k].group, BELOW, key .. "'s group")
 		end
@@ -757,7 +800,7 @@ test("terrace: the three-stop banks pass LiftTowers.check alongside the five bel
 	local valid, found = LiftTowers.check(towers, moonTaken(), CHECK)
 	eq(table.concat(found, "; "), "", "check's problems")
 	eq(#valid, #FIX + #IDS, "valid banks")
-	eq(#chips, 3 * #FIX + #TELEPORTS, "chips: three a tower, then the three below")
+	eq(#chips, 3 * #FIX + #BELOW_CHIPS, "chips: three a tower, then the three below")
 end)
 
 test("terrace: its figure and counter are its storey, its names Kit's, its key <tower>_Terrace", function()

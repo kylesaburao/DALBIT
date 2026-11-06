@@ -224,6 +224,7 @@ STOP_NAMES = dict(   # b3 (answers 59 to 61): each stop's or level's names, Kore
     STAGE=("무대", "STAGE", "S"), PIT=("피트", "PIT", "B1"), DOCK=("하역장", "DOCK", "B1"), PLAZA=("광장", "PLAZA", "L"),
     PLANT=("기계층", "PLANT", "B2"), SERVICE=("서비스층", "SERVICE", "B1"), LOBBY=("로비", "LOBBY", "L"))
 TELEPORT_STOPS = ("DOCK", "PLANT")   # the staff teleport's stops
+PIT_STOP = "StagePit_PIT"           # the staff teleport on the pit floor, no lift's (the panel's key), at the pit's spot
 STAGE_LEVELS = ("PIT", "STAGE")     # the stage spiral's two levels, named by STOP_NAMES: no lift stops at them
 ENTRANCE_COLUMN = "stadium.perimeter_column.017"   # answer 14: the grand entrance stands in its place
 LIFT_IDS = dict(goods="GoodsLift", A="ServiceLiftA", B="ServiceLiftB", C="ServiceLiftC")
