@@ -9860,6 +9860,15 @@ Kit.Settings = {
 	Toggles = { "ReduceMotion", "LeftHanded" },
 	-- a setting's label where its name's words in capitals are not its words (SettingsRules.labelOf)
 	Labels = { LeftHanded = "LEFT-HANDED" },
+	-- the flashing-lights notice (brief 46 item 61; FlashNotice): shown on a player's first entry to each show venue,
+	-- its own hidden flag in this store for each venue (Client.Flags: stored and carried as a setting, no panel row)
+	FlashNotice = {
+		Words = "Flashing lights here. REDUCE MOTION in Settings calms them.", -- in its own case: the toast keeps it
+		ShortWords = "Flashing lights. REDUCE MOTION calms them.", -- where Words' pill exceeds its row (FlashNoticeRules.pick)
+		Seconds = 7, -- its time on screen: a sentence and a pointer to a setting, read once, longer than a points toast
+		SeenPrefix = "FlashSeen_", -- a venue's flag: SeenPrefix .. its Kit.ShowVenues id
+		Seen = {}, -- a venue's id -> its flag's name, filled below
+	},
 	Client = {
 		Prefix = "Setting_",       -- a setting's player attribute: Prefix .. its name
 		Remote = "SettingsChange", -- the RemoteEvent under ReplicatedStorage.DalbitPlayer
@@ -9895,6 +9904,13 @@ do
 	end
 	C.Sliders = table.concat(S.Sliders, ",")
 	C.Toggles = table.concat(S.Toggles, ",")
+	local notice, flags = S.FlashNotice, {}
+	for id in Kit.ShowVenues do
+		notice.Seen[id] = notice.SeenPrefix .. id
+		table.insert(flags, notice.Seen[id])
+	end
+	table.sort(flags)
+	C.Flags = table.concat(flags, ",")
 	for name, label in S.Labels do
 		C["Label_" .. name] = label
 	end
