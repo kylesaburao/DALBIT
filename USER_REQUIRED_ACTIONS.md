@@ -111,3 +111,9 @@ Shop (2026-10-31; ids sent to builder5).
 | CheersToAll | 136276114883198 |
 
 UMBRA FOUND badge (2026-10-31; id sent to builder5): 272749317585306.
+
+## Stadium floor pool image (brief 46 item 56, 2026-11-06)
+
+Upload `/Users/kyle/Documents/MOONLIGHT/uploads/SoftRadialGlow/SoftRadialGlow.png` to Roblox as an image named `SoftRadialGlow`, under the DALBIT
+group, and give the director its id. It goes in `Kit`'s `PatchImage`. The file looks like a plain white square in a viewer that ignores transparency.
+
