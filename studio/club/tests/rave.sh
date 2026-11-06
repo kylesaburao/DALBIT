@@ -11,6 +11,12 @@
 # the test's relative requires (../client/..., ../../sound/client/..., ../../build/BuildNames, ../../build/PlaceNames,
 # ../../services/.../Scope) resolve as in the repo.
 set -e
+# Explicit small calibration; no argument always runs the complete suite.
+MODE=${1-}
+case "$MODE" in
+    ""|--imports-only) ;;
+    *) echo "usage: sh studio/club/tests/rave.sh [--imports-only]" >&2; exit 2 ;;
+esac
 BASE=946df14e
 PREV=b0f7a11c
 SPLIT=d336b6bf
@@ -27,12 +33,13 @@ git show $BASE:studio/build/Build/ClubRig.client.luau > "$TMP/base.luau"
 git show $PREV:studio/build/Build/ClubRig.client.luau > "$TMP/prev.luau"
 git show $SPLIT:studio/build/Build/ClubRig.client.luau > "$TMP/split.luau"
 python3 studio/gates/kit_source.py > "$TMP/Kit.luau"
-python3 - "$TMP" <<'EOF'
+python3 - "$TMP" "$MODE" <<'EOF'
 import os, sys
 sys.path.insert(0, os.path.join("studio", "gates", "tests"))
 from build_mock_test import long_string
 
 tmp = sys.argv[1]
+mode = sys.argv[2]
 sources = [
     "studio/build/Plan.luau",
     os.path.join(tmp, "Kit.luau"),
@@ -73,6 +80,8 @@ texts = []
 for path in sources:
     with open(path, encoding="utf-8") as f:
         texts.append(long_string(f.read()))
+if mode == "--imports-only":
+    texts.append(long_string("imports-only"))
 with open(os.path.join("studio", "club", "tests", "rave.luau"), encoding="utf-8") as f:
     test = f.read()
 with open(os.path.join(tmp, "club", "tests", "rave.luau"), "w", encoding="utf-8") as f:

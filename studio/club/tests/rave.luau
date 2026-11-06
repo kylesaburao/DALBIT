@@ -30,6 +30,7 @@ local RaveHeadCues = require("../client/RaveHeadCues")
 local EclipseManifest = require("../client/EclipseManifest")
 local EclipseRoom = require("../client/EclipseRoom")
 local VenueTrack = require("../client/VenueTrack")
+local PreparedTracks = require("../client/PreparedTracks")
 local EclipseShow = require("../client/EclipseShow")
 local EclipseShowNames = require("../client/EclipseShowNames")
 local TrackData = require("../client/Show/TrackData")
@@ -90,10 +91,16 @@ local CLUB_PARTS = {
 	"ClubRigInlay",
 }
 local sources = table.pack(...)
-assert(sources.n == 6 + #RAVE_PARTS + 1 + #CLUB_PARTS, "rave.sh passes RaveRig's parts, SPLIT and ClubRig's parts in order")
+local expectedSources = 6 + #RAVE_PARTS + 1 + #CLUB_PARTS
+local importsOnly = sources.n == expectedSources + 1 and sources[sources.n] == "imports-only"
+assert(sources.n == expectedSources or importsOnly, "rave.sh passes RaveRig's parts, SPLIT and ClubRig's parts in order")
+local IMPORT_CHECK = "adapter: real published numerics load through mock RaveRigVenue dependencies"
+if importsOnly then
+	print("RAVE IMPORT CALIBRATION ONLY (the complete Rave suite is not running)")
+end
 local partSrcs = table.move(sources, 7, 6 + #RAVE_PARTS, 1, {})
 local splitSrc = sources[7 + #RAVE_PARTS]
-local clubPartSrcs = table.move(sources, 8 + #RAVE_PARTS, sources.n, 1, {})
+local clubPartSrcs = table.move(sources, 8 + #RAVE_PARTS, expectedSources, 1, {})
 -- ClubRig's part by name, for the pins on its source
 local function clubPart(name: string): string
 	return assert(clubPartSrcs[table.find(CLUB_PARTS, name) :: number], name)
@@ -116,6 +123,9 @@ baseSrc = withoutHook(baseSrc)
 local passed, failed = 0, {}
 
 local function test(name: string, fn: () -> ())
+	if importsOnly and name ~= IMPORT_CHECK then
+		return
+	end
 	local ok, err = pcall(fn)
 	if ok then
 		passed += 1
@@ -2125,6 +2135,7 @@ local function world(opts)
 		EclipseManifest = EclipseManifest,
 		EclipseRoom = EclipseRoom,
 		VenueTrack = VenueTrack,
+		PreparedTracks = PreparedTracks,
 		EclipseShow = EclipseShow,
 		EclipseShowNames = EclipseShowNames,
 		RaveRigRoom = roomModule(opts.frames),
@@ -2397,6 +2408,20 @@ envFor = function(w, s)
 		end,
 	}, { __index = _G })
 end
+
+-- This calibration uses the shipping loader and data, not a mocked numerical payload.
+test(IMPORT_CHECK, function()
+	local w = world({ track = TRACK_CLUB })
+	local env = envFor(w, w.scripts.RaveRig)
+	local facade = env.require("./PreparedTracks")
+	truthy(facade == PreparedTracks, "the real loader is not registered in the mock")
+	local venue = env.require("./RaveRigVenue")
+	truthy(type(venue.start) == "function", "the sourced venue dependency chain failed")
+	local payload = facade.get(Kit.ShowVenues[VenueNames.Default].Id, TRACK_CLUB)
+	truthy(payload ~= nil and payload.trackKey == TRACK_CLUB, "the real shipping track did not load")
+	truthy(table.isfrozen(payload) and table.isfrozen(payload.scenes), "published numerics are not immutable")
+	truthy(next(payload.scenes) ~= nil, "published numerical scenes are empty")
+end)
 
 -- a script's source run in world w as `name`, its handlers labelled with it
 local function run(w, name: string, src: string)
