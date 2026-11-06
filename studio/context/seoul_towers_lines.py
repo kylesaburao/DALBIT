@@ -290,7 +290,8 @@ def crossing(node, bands, width):
 def roof_keepouts(ctx, key, roof=None):
     """The solids (corners) a lit line on the tower keeps ROOF_GAP clear of: every roof envelope grown by ROOF_GAP
     all round, and along each run of the tower's roof edge the slot's band, an upright box from the outline out past
-    the edge by ROOF_GAP, SLOT_H tall over the run's heights and ROOF_GAP more each way; none without a roof."""
+    the edge by ROOF_GAP, from the roof's tower edge member's underside (or the slot band's foot, whichever is lower) to
+    the slot band's top and ROOF_GAP more each way; none without a roof."""
     roof = RS.load_roof() if roof is None else roof
     if roof is None:
         return []
@@ -299,14 +300,15 @@ def roof_keepouts(ctx, key, roof=None):
         (sa, sb, sc) = env[RS.ENV_S]
         out.append(RSC.corners_of(dict(env, **{RS.ENV_S: (sa + 2 * ROOF_GAP, sb + 2 * ROOF_GAP, sc + 2 * ROOF_GAP)})))
     edge = list(roof.roof_edge(ctx, key))
+    drop = max(RFL.SLOT_H / 2, RS.oak_depth(roof))
     for a, b in zip(edge, edge[1:]):
         run = math.hypot(b[0] - a[0], b[1] - a[1])
         if run <= 0:
             continue
-        mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)
+        z0, z1 = min(a[2], b[2]) - drop - ROOF_GAP, max(a[2], b[2]) + RFL.SLOT_H / 2 + ROOF_GAP
+        mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (z0 + z1) / 2)
         out.append(RSC.corners_of({RS.ENV_C: mid, RS.ENV_YAW: math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])),
-                                   RS.ENV_S: (run + 2 * ROOF_GAP, 2 * (RS.SLOT_W + ROOF_GAP),
-                                              abs(b[2] - a[2]) + RFL.SLOT_H + 2 * ROOF_GAP)}))
+                                   RS.ENV_S: (run + 2 * ROOF_GAP, 2 * (RS.SLOT_W + ROOF_GAP), z1 - z0)}))
     return out
 
 
