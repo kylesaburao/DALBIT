@@ -13,9 +13,9 @@ HERE = Path(__file__).resolve().parent
 SP = runpy.run_path(str(HERE / "seoul_production.py"), run_name="notmain")
 # the section's shared names
 (Role, FAMILY, GROUP, NO_SOURCE, NO_STATION, BINDING_KEY, sector_of, _fixture, _hang, _size, _metres, _r, _v, _xyz,
- _tuple, _unit, _centre_xy, _one, _plan_azimuth) = (
+ _unit, _centre_xy, _one, _plan_azimuth) = (
     SP[k] for k in ("Role", "FAMILY", "GROUP", "NO_SOURCE", "NO_STATION", "BINDING_KEY", "sector_of", "_fixture",
-                    "_hang", "_size", "_metres", "_r", "_v", "_xyz", "_tuple", "_unit", "_centre_xy", "_one",
+                    "_hang", "_size", "_metres", "_r", "_v", "_xyz", "_unit", "_centre_xy", "_one",
                     "_plan_azimuth"))
 RW = SP["_part"]("seoul_production_rows")
 LZ = SP["_part"]("seoul_production_lasers")
@@ -50,7 +50,7 @@ def _pylon_rows(ctx, compound, compounds, centre, radius, rows):
     return out
 
 
-def _ring_rows(ctx, rig, centre, radius):
+def _ring_rows(ctx, rig):
     """Hung on the band RING_DOWN_RING names, on its outer half, aimed outward and down."""
     numbers = LZ["NUMBERS"]
     ring = next(r for r in rig["Rings"] if r["Id"] == LZ["RING_DOWN_RING"])
@@ -66,8 +66,7 @@ def _ring_rows(ctx, rig, centre, radius):
         _hang(RW["fixtures"], row, ring, "Laser")
         row.update(Id=RING_ID % (Role.RING_LASER, numbers["RingId"] + k),
                    BindingKey=BINDING_KEY % (FAMILY["Laser"], numbers["RingKey"] + k), Aim=LZ["AIM"]["Down"], Fan=fan,
-                   Rise=LZ["RING_RISE"],
-                   Reach=_r(LZ["drum_reach"](_tuple(row["Position"]), row["Yaw"], fan, tilt, centre, radius)))
+                   Rise=LZ["RING_RISE"], Reach=_r(LZ["RING_REACH"]))
         out.append(row)
     return out
 
@@ -79,4 +78,4 @@ def rows(ctx, rig, compounds, rows_so_far):
     out = []
     for c in compounds:
         out += _pylon_rows(ctx, c, compounds, centre, radius, rows_so_far)
-    return out + _ring_rows(ctx, rig, centre, radius)
+    return out + _ring_rows(ctx, rig)

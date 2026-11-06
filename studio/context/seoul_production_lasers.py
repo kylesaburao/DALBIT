@@ -14,6 +14,9 @@ The rules
   n + SPEAKER_STEPS[1], each at the array module SPEAKER_RANK from that array's top, its fan the module's width as seen
   from the lens, so a sweep across the fan stays on the array.
 - RING_DOWN_COUNT lasers hang on RING_DOWN_RING's band, on its outer half, aimed outward and down at the drum.
+- A wall or ring beam runs on past the drum, since some pass through its openings: a wall lens's Reach is drum_reach plus
+  BEHIND_DRUM, to the towers set back behind it, and a ring lens's is RING_REACH, which its tilt clips at LaserMinZ. The
+  client's cast stops each at the first thing it hits.
 
 API
     WALL_OFF, WALL_TILT, WALL_FAN, RING_TILT, RING_DOWN_RING and the constants below   the aims, named once here
@@ -59,7 +62,9 @@ RING_DOWN_RING = rings.NEW_RING_ID % rings.NEW_RINGS  # the outer house ring
 RING_DOWN_COUNT = 12
 RING_DOWN_FIRST = 273.75  # archive degrees: between the kept heads, clear of the ring's hangers
 RING_DOWN_OUT = 5      # studs: a ring lens's radius past its band's mid radius, on the band's outer half
-DRUM_MARGIN = 2        # studs a wall or ring beam runs past the drum's glazing line, so it ends in the wall
+DRUM_MARGIN = 2        # studs drum_reach runs past the drum's glazing line, so a beam there ends in the wall
+BEHIND_DRUM = 50       # studs a wall beam runs on past drum_reach: the towers it can meet through an opening lie within this
+RING_REACH = fixtures.LASER["MAX_REACH"]  # a ring lens's reach: past its LaserMinZ clip on every bearing
 SPEAKER_STEPS = (3, 5)  # the pylons a pylon's speaker lenses aim at, counted on from its own
 SPEAKER_RANK = 1       # the aimed module's place from its array's top: 0 the top one
 SPEAKER_RISE = 0
@@ -193,7 +198,7 @@ def pylon_layout(index, compounds, centre, radius, own_lasers):
         at = inward + sign * wall_offset(xy, inward, sign, landings, WALL_FAN)
         walls.append(dict(Column=column["Id"], Lens=(xy[0], xy[1], low), Aim=AIM["Wall"], Yaw=at, Tilt=WALL_TILT,
                           Fan=WALL_FAN, Rise=WALL_RISE, AimSpeaker=NO_SPEAKER,
-                          Reach=drum_reach(xy, at, WALL_FAN, WALL_TILT, centre, radius)))
+                          Reach=drum_reach(xy, at, WALL_FAN, WALL_TILT, centre, radius) + BEHIND_DRUM))
         lens = (xy[0], xy[1], high)
         target = by_index[(index - 1 + SPEAKER_STEPS[k]) % len(compounds) + 1]
         module = _aimed_module(target)
