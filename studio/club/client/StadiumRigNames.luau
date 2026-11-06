@@ -17,6 +17,9 @@
 --                                     pylon number in the digits' string.format (seoul_production_compounds.py's
 --                                     COMPOUND_NAME)
 --   StadiumRigNames.FrameModel       -- the rig's steel, a model beside the rig (seoul_production_rig.py's PLACEMENT)
+--   StadiumRigNames.RingLinesChunk, .ChunkSep -- the Frame's chunk models holding the rings' underside lines: the first
+--                                     named RingLinesChunk, an overflow's with ChunkSep and its number after it
+--                                     (seoul_production_rig.py's CHUNK_RING_LINES and CHUNK_SEP)
 --   StadiumRigNames.StadiumSection   -- the section model beside the rig's own that holds the platform's Reveal models,
 --                                     under the same root (SeoulNames.Models.Stadium)
 -- Test: studio/club/tests/stadium_render.luau (checks the Python mirror against this table).
@@ -30,6 +33,8 @@ export type StadiumRigNames = {
 	CompoundPrefix: string,
 	CompoundDigits: string,
 	FrameModel: string,
+	RingLinesChunk: string,
+	ChunkSep: string,
 	StadiumSection: string,
 }
 
@@ -46,6 +51,8 @@ local NAMES: StadiumRigNames = {
 	CompoundPrefix = "Compound",
 	CompoundDigits = "%02d",
 	FrameModel = "Frame",
+	RingLinesChunk = "RingLines",
+	ChunkSep = "_",
 	StadiumSection = "Stadium",
 }
 

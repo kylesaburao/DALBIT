@@ -4,7 +4,8 @@
 -- ReplicatedStorage.DalbitClub's ClubLightsNames (KINDS, in its order, each showing its Label: BLACKOUT DROP, STROBE
 -- BURST, LASER SWEEP, FOG BLAST, AUTO, CONFETTI), two to a row in an equal grid (ui.actions, as TELEPORT: the longer
 -- labels don't fit a third of the row). An action asks for ("Lights", its kind); the server hands it to the club's
--- ClubLights.request. It works on event nights too (no lock). The cue this client's ClubLightsRig shows (the local
+-- ClubLights.request with the venue the player stands in. It works on event nights too (no lock). The cue this client
+-- shows, ECLIPSE's ClubLightsRig or the stadium's StadiumLightsCues (the local
 -- player's ClubLightsNames.Player.Running, the rig's own end: BLACKOUT DROP at its drop, LASER SWEEP after its bars;
 -- LightsRow.lit) is lit, else AUTO, and the heading names it on the right. FOG BLAST and
 -- CONFETTI are momentary actions beside the cue, each on its own channel on every venue's Configuration (ClubLife and the

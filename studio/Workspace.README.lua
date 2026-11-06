@@ -2046,11 +2046,30 @@ ECLIPSE LIGHTS    The staff's LIGHTS cues (b4 features design item 1),
                   each have their own channel, LightsConfettiAt and
                   LightsFogAt (server time), and run beside the running
                   cue, never ending it. A kind that isn't one is
-                  refused (false, no warning). A CONFETTI or FOG BLAST
-                  pressed inside the stadium's Zone (VenueAt on the root part)
-                  stamps the same attributes on HanmadangLife, which
-                  StadiumBlasts shows; anywhere else, and every other kind,
-                  stays on ClubLife. On each client ClubLightsRig
+                  refused (false, no warning). Every kind follows the
+                  venue: pressed inside the stadium's Zone (VenueAt on the
+                  root part) it stamps the same attributes on HanmadangLife,
+                  which StadiumBlasts (CONFETTI, FOG BLAST) and
+                  StadiumLightsCues (the rest, AUTO clearing them) show;
+                  anywhere else it stays on ClubLife. In the stadium, over
+                  ClubLightsRules' timing and on the rig's own session:
+                  BLACKOUT DROP holds the heads (still moving with the
+                  show), cones, lasers, strips and bars dark, the washes
+                  and cabinets off, until the next
+                  mapped drop's lead (or its give-up), then all return at
+                  once; STROBE BURST flashes the strips and bars (the
+                  stadium has no strobes) for 4 s at the rig's 3-a-second
+                  cap, counted from its LightsAt, steady under reduce
+                  motion, and holds the heads, cones, lasers, washes and
+                  cabinets exactly as they stand (level, pose, colour) so
+                  that gate is the only flash there; LASER SWEEP lights every laser for 8 bars at the
+                  track's tempo (15 s with none), RaveLasers' unison at the
+                  Rave level (one swing, tilt and period), nothing under
+                  reduce motion. The show still steps beneath; no music or
+                  the session's end clears it, and a client arriving
+                  mid-cue takes it on the next frame. It sets
+                  ClubLightsRunning too, never ClubLightsSweep.
+                  On each client ClubLightsRig
                   (ReplicatedStorage.DalbitClub, RunContext Client) shows it
                   through ClubLightsRules, and is the only runtime writer of
                   the rig's Cue: BLACKOUT DROP sets Off until the next
@@ -3750,7 +3769,7 @@ the venue's setting or event, and the show system's crowds read it. The
 rows follow the Configuration, never the tap. The one set of rules is
 ReplicatedStorage.DalbitSky.VenueCrowdRules (offline test
 studio/sky/tests/venuecrowd.luau).
-LIGHTS (PanelLights), after CROWD (the spec doesn't draw it; brief 36 answer 12 keeps it, in the spec's components): BLACKOUT DROP, STROBE BURST, LASER SWEEP, FOG BLAST, AUTO, CONFETTI as card-footer actions two to a row in an equal grid, as TELEPORT (ClubLightsNames.KINDS and Label); an action sends ("Lights", kind) and /lights <kind> (LightsRow.Commands, any case) does the same, through the same request and checks, the kind checked against KINDS, to ServerScriptService.DalbitClub.ClubLights.request (section ECLIPSE LIGHTS); never locked, so event nights take it too; the running cue's action is lit as this client's ClubLightsRig shows it (the local player's ClubLightsRunning, the rig's own end: BLACKOUT DROP at its drop, LASER SWEEP after its bars), else AUTO, and the heading names it; FOG BLAST and CONFETTI are momentary actions beside it, each lit from its own channel's stamp (LightsFogAt, LightsConfettiAt) for its length (ClubLightsConfig.FogSeconds, ClubBlastsConfig.Confetti.Seconds; LightsRow.window), then at rest.
+LIGHTS (PanelLights), after CROWD (the spec doesn't draw it; brief 36 answer 12 keeps it, in the spec's components): BLACKOUT DROP, STROBE BURST, LASER SWEEP, FOG BLAST, AUTO, CONFETTI as card-footer actions two to a row in an equal grid, as TELEPORT (ClubLightsNames.KINDS and Label); an action sends ("Lights", kind) and /lights <kind> (LightsRow.Commands, any case) does the same, through the same request and checks, the kind checked against KINDS, to ServerScriptService.DalbitClub.ClubLights.request (section ECLIPSE LIGHTS); never locked, so event nights take it too; the kind follows the venue the player stands in (ClubLights.venueOf); the running cue's action is lit as this client shows it, ECLIPSE's ClubLightsRig or the stadium's StadiumLightsCues (the local player's ClubLightsRunning, the rig's own end: BLACKOUT DROP at its drop, LASER SWEEP after its bars), else AUTO, and the heading names it; FOG BLAST and CONFETTI are momentary actions beside it, each lit from its own channel's stamp (LightsFogAt, LightsConfettiAt) for its length (ClubLightsConfig.FogSeconds, ClubBlastsConfig.Confetti.Seconds; LightsRow.window), then at rest.
 BANNER: a full-width text field (HudInputs.field, the staff's own case; at
 most Kit.Atmosphere.Banner.Max, 100, characters), then SEND across the row
 (or Enter); the heading shows SHOWING while a banner is up (BannerAt over
@@ -7252,8 +7271,11 @@ Fixtures       364 rows: 72 heads (24 pylon, 16 on each of the three head
                by the three radial trusses and their mid-lines. Lights, beams
                and emitters are built dark until the show runs, except the
                LED strips (built steadily lit; the show drives them, "Show
-               look" below) and the Tower white strips on the megacolumns and
-               ring undersides (always lit). Fixture models
+               look" below), the Tower white lines under the rings (built
+               steadily lit in Frame's RingLines chunk; while the show runs
+               StadiumStrips moves and tints each with the side strip beside
+               it) and the Tower white strips on the megacolumns (always lit).
+               Fixture models
                carry FixtureId, FixtureFamily, FixtureGroup and FixtureSector;
                strip parts ShowDomain and ShowSample. SeoulProduction.luau
                marks the rig (VenueNames Tag.Rig, Attr.Venue) and each LED run
@@ -7302,9 +7324,12 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                a hit, its stop on the plane of what the axis hit. So no
                ribbon reaches the floor's surface at any tilt, streamed in
                or not.
-               The 30 LED strip runs, the 24 LED bars' lenses and the 10
+               The 30 LED strip runs, the 24 LED bars' lenses, the 10
                platform reveals (every part of a Reveal model, each a child
-               of the Stadium section, found by name) take ECLIPSE's one LED
+               of the Stadium section, found by name) and the rings' underside
+               lines (every part of Frame's RingLines chunk, found by name,
+               each on the sample of the side strip nearest it: UndersideMap)
+               take ECLIPSE's one LED
                path (StadiumStrips over ClubRigLed.show; RoomLed on a bus of
                the session's own): one room domain a run and a ring domain
                each for the bars and the reveals (SeoulRoom), each part's
@@ -7332,19 +7357,42 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                handing back; BeamCast casts a beam and places its end; the
                aims come in from LaserAims (ECLIPSE's club sweep, rave and
                room frames) and LaserFan (the stadium). ClubRigLasers is the
-               thin forward ClubRig requires. A stadium beam runs across its
-               built fan by the ray's x at its built rise and at most its
-               built reach (the ray's y isn't read), 5 times wider at
-               Brightness 10000 and LightEmission 1. It stops at the first
-               thing it hits: any part outside the rig, a Speaker fixture or
-               another pylon's Compound. Its own pylon's speakers and
-               Compound and the rig's whole Frame (Frame.PaSteel too) don't
-               stop it (StadiumLaserStops). A still beam recasts every
-               ConeRefresh seconds. Only where the cast hits nothing, BeamLimit
-               stands in for what isn't streamed in: the roof's dry zone
-               outline and the floor from the plan. Since the rise is fixed
-               and a cast only shortens a beam, none goes under the build's
-               LaserMinZ.
+               thin forward ClubRig requires. A stadium beam aims far beyond
+               its built fan (LaserScan): its pan centres on the bowl's centre
+               from its lens, by the ray's x, LaserPanOut either way for Out
+               and Down and LaserPanIn for Wall and Speaker, and the ray's y
+               takes its class's LaserPitch window, from just over heads up
+               onto the roof's underside. The lens never turns: only the end
+               attachment moves, so a beam can leave a lens built facing
+               elsewhere, and a Speaker lens has no aim at a speaker. It is at
+               most LaserReach long, 5 times wider at Brightness 10000 and
+               LightEmission 1; a beam showing a colour takes
+               LaserBrightnessColour instead, as a Beam washes to white at
+               high Brightness. It stops at the first thing it hits: any part
+               outside the rig, a Speaker fixture or another pylon's Compound.
+               Its own pylon's speakers and Compound and the rig's whole Frame
+               (Frame.PaSteel too) don't stop it (StadiumLaserStops). A still
+               beam recasts every ConeRefresh seconds. Only where the cast
+               hits nothing, BeamLimit stands in for what isn't streamed in:
+               the roof's dry zone outline, up to its ZTop for a lens above
+               ZMax, and the floor from the plan. A cast runs only as far as
+               BeamLimit.aboveHeads and clearOfLandings allow, so a beam aimed
+               down ends at the plan's LaserMinZ, still moving, and one that
+               would pass through a head on a pylon landing, its own pylon's
+               too, ends where it enters that landing's head height. The stadium
+               plays its own laser rows and tuning (brief 46 item 39,
+               Kit.ShowVenues.hanmadang.Show: Kit.ClubLife.Show with Rooms' laser
+               rows and Lasers replaced, every other field the same table;
+               ECLIPSE's unchanged). Each scene keeps its pulse kind and its stab
+               or heartbeat period, so the flash plan's laser onsets are the same
+               as ECLIPSE's rows'. HAMMER's whole bowl swings as one and lands
+               at each end on the beat; HYPNOSIS, TIDAL, VOID and ORBIT chase
+               round the ring (the ring_chase relationship: a laser's phase
+               lags by its coordinate, one wave a period); ORBIT and AFTERGLOW
+               scan the roof's underside only (the roof_sweep look); VOID and
+               NOCTURNE stay slow with a beam on every laser. Its beams are
+               the show's accent (Lasers' accentRest), white only on an
+               accepted stab or heartbeat.
 Haze           36 emitter cells over the floor annulus, thin always and
                thicker with the set's energy (StadiumHaze, StadiumHazePlan). The
                8 cabinets' Outlet emitters run with the show (StadiumFixtures):
@@ -7362,7 +7410,7 @@ Blasts         CO2 jets, fog and confetti, particles on each client only
                RoomBlasts and on HanmadangLife's cue map peaks as ECLIPSE's do
                (BlastsPeakStep), the confetti on the stadium's own event
                (Event_hanmadang); the show's puffs blow the fog. STAFF's CONFETTI
-               and FOG BLAST pressed in the stadium stamp HanmadangLife.
+               and FOG BLAST pressed in the stadium stamp HanmadangLife, as every LIGHTS kind does.
 Values         Plan studs from the archive through s1's ctx (answer 39's
                transform); finishes Kit.Palette keys and
                K:SeoulTowers.TowerWhite only.
