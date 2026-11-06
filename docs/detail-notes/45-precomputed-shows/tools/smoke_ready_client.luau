@@ -6,6 +6,7 @@
 local RS = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local CS = game:GetService("CollectionService")
+local RunService = game:GetService("RunService")
 local N = table.freeze({
 	Club = "DalbitClub",
 	Shared = "DalbitShared",
@@ -51,6 +52,7 @@ local originalEclipseForce = player:GetAttribute(Kit.ClubLife.Show.ForceScene)
 local oldSession: any = nil -- runtime module/session values are intentionally dynamic in this temporary probe.
 local isolatedRoot: Instance? = nil
 local cancelled = false
+local naturalConnection: RBXScriptConnection? = nil
 local report: { [string]: any } = { status = "idle", warnings = warnings }
 local Probe = {}
 
@@ -126,6 +128,45 @@ function Probe.capture(label: string): { [string]: any }
 		oldSession = session
 	end
 	return value
+end
+
+-- Arrival is an observation only. If output already exists, report it as warm; never infer a cold arrival speedup.
+function Probe.naturalStart(): { [string]: any }
+	assert(report.natural == nil, "SmokeReady45: natural observation already started")
+	local initial = Probe.capture("natural observation start")
+	local natural: { [string]: any } = {
+		startedServerTime = workspace:GetServerTimeNow(),
+		initiallyReady = initial.intentCount > 0,
+		initial = initial,
+		label = "first observed output; separate from isolated34 and not a cold-arrival benchmark",
+	}
+	report.natural = natural
+	if natural.initiallyReady then
+		natural.firstObservedServerTime = workspace:GetServerTimeNow()
+		return natural
+	end
+	naturalConnection = RunService.Heartbeat:Connect(function()
+		local session = VenueShows.of(venue.Id)
+		if session == nil then
+			return
+		end
+		for _, music in CS:GetTagged(Kit.Sound.PlacedTag) do
+			if music:IsA("AudioPlayer") and music:GetAttribute(Kit.Sound.PlacedZoneAttribute) == venue.Zone then
+				local key = music:GetAttribute(SoundNames.Attr.Track)
+				local track = if type(key) == "string" then session.trackOf(key) else nil
+				if track ~= nil and #track.out > 0 then
+					natural.firstObservedServerTime = workspace:GetServerTimeNow()
+					natural.firstObservedKey = key
+					if naturalConnection ~= nil then
+						naturalConnection:Disconnect()
+						naturalConnection = nil
+					end
+					return
+				end
+			end
+		end
+	end)
+	return natural
 end
 
 function Probe.localComfort(value: boolean): { [string]: any }
@@ -233,27 +274,50 @@ function Probe.isolatedStart(): { [string]: any }
 			assert(not cancelled, "SmokeReady45: cancelled before require")
 			local requireStarted = os.clock()
 			local API = require(module(cc, "VenueShow"))
-			local Saved = require(module(cc, "PreparedTracks"))
+			local Step = require(module(cc, "VenueStep"))
+			local Lists = require(module(cc, "VenueLists"))
 			local DataTypes = require(module(cc, "PreparedSceneData"))
-			local SavedIndex = require(module(folder(cc, N.Package), "Index"))
+			local analyses = require(module(show, "TrackData"))
+			local Room = require(module(cc, venue.Room))
+			local RaveShow = require(module(cc, "RaveShow"))
 			local counters = require(counter)
-			report.coldRequireSeconds = os.clock() - requireStarted
-			local loadStarted = os.clock()
-			local data = Saved.get(venue.Id, N.Key)
-			report.coldSavedLoadSeconds = os.clock() - loadStarted
+			report.coldCodeRequireSeconds = os.clock() - requireStarted
+			local registryStarted = os.clock()
+			local Saved = require(module(cc, "PreparedTracks"))
+			local SavedIndex = require(module(folder(cc, N.Package), "Index"))
+			report.coldRegistrySeconds = os.clock() - registryStarted
 			report.sourceDigest = SavedIndex.SourceDigest
 			report.schemaVersion = SavedIndex.SchemaVersion
 			report.inputVersion = SavedIndex.InputVersion
-			assert(data ~= nil and data.kind == DataTypes.Kind, "SmokeReady45: narrow data missing/incompatible")
-			local Room = require(module(cc, venue.Room))
-			local RaveShow = require(module(cc, "RaveShow"))
+			local keys = Lists.keys({ [venue.Id] = venue }, Kit.Sound.Playlists, Kit.Sound.Party, venue.Id)
+			table.sort(keys) -- same sorted 34-key Hanmadang scope as the original live warm-up, now explicitly requested.
+			assert(
+				#keys == 34 and #manifest.fixtures == 168,
+				"SmokeReady45: comparison scope is not 34 tracks/168 heads"
+			)
+			for _, key in keys do
+				assert(SavedIndex.supported(venue.Id, key), "SmokeReady45: missing shipped key " .. key)
+			end
+			report.isolatedKeys = keys
+			report.completed = 0
+			report.requestedTracks = {}
+			local envelopeStarted = os.clock()
+			local loadStarted = os.clock()
+			local firstData = Saved.get(venue.Id, keys[1]) -- FIRST actual key payload parse is inside this cold clock.
+			report.firstColdPayloadSeconds = os.clock() - loadStarted
+			report.firstColdPayloadKey = keys[1]
+			assert(
+				firstData ~= nil and firstData.kind == DataTypes.Kind,
+				"SmokeReady45: narrow data missing/incompatible"
+			)
+			local setupStarted = os.clock()
 			local deps = {
 				venueId = venue.Id,
 				show = venue.Show,
 				kit = VenueBeams.kit(Kit, beams),
 				manifest = manifest,
 				hardTracks = Kit.Sound.Party[venue.Lists.Hard],
-				tracks = require(module(show, "TrackData")),
+				tracks = analyses,
 				baselineSource = function()
 					return { intensity = 0 }
 				end,
@@ -268,10 +332,69 @@ function Probe.isolatedStart(): { [string]: any }
 			}
 			local policy = { flashMaxRate = venue.Show.Flash.MaxRate, reduceMotion = false }
 			local session = API.new(deps)
-			local started = os.clock()
-			assert(session.prepare(N.Key, data.duration, policy), "SmokeReady45: prepare failed")
-			report.requestedPrepareSeconds = os.clock() - started
-			report.afterPrepare = table.clone(counters)
+			report.sessionSetupSeconds = os.clock() - setupStarted
+			local seconds: { number } = {}
+			local sum = 0
+			for ordinal, key in keys do
+				assert(not cancelled, "SmokeReady45: isolated all34 cancelled")
+				local analysis = analyses[key]
+				assert(analysis ~= nil, "SmokeReady45: requested key has no registered analysis")
+				assert(session.trackOf(key) == nil, "SmokeReady45: requested key was already prepared")
+				local before = counters.familyPrepare
+				local started = os.clock()
+				assert(session.prepare(key, analysis.duration, policy), "SmokeReady45: prepare failed " .. key)
+				local elapsed = os.clock() - started
+				local track = session.trackOf(key)
+				assert(
+					track ~= nil and track.heads ~= nil and track.room ~= nil,
+					"SmokeReady45: incomplete requested track " .. key
+				)
+				seconds[ordinal] = elapsed
+				sum += elapsed
+				report.requestedTracks[ordinal] = {
+					key = key,
+					seconds = elapsed,
+					familyPrepareDelta = counters.familyPrepare - before,
+					familyPrepareCount = counters.familyPrepare,
+				}
+				report.completed = ordinal
+				if key == N.Key then
+					report.requestedPrepareSeconds = elapsed
+				end
+				assert(counters.familyPrepare == 0, "SmokeReady45: expensive family preparation ran for " .. key)
+				if ordinal < #keys then
+					task.wait()
+				end -- yields BETWEEN explicit requests, never inside a timing interval.
+			end
+			report.all34EnvelopeSeconds = os.clock() - envelopeStarted
+			table.sort(seconds)
+			report.all34 = {
+				count = #keys,
+				prepareSumSeconds = sum,
+				minSeconds = seconds[1],
+				medianSeconds = (seconds[#seconds / 2] + seconds[#seconds / 2 + 1]) / 2,
+				maxSeconds = seconds[#seconds],
+				firstPayloadPlusPrepareSeconds = report.firstColdPayloadSeconds + sum,
+				afterExplicitRequests = table.clone(counters),
+				scope = "artificial explicit34; production prepares only requested current track; not natural arrival",
+			}
+			local data = Saved.get(venue.Id, N.Key) -- already decoded/prepared by the ordered34; outside cold timing.
+			assert(data ~= nil, "SmokeReady45: requested diagnostic KEY absent")
+			-- The released VenueStep fix must admit BOTH unprepared current and next keys before session.frame runs.
+			local stub = {
+				trackOf = function()
+					return nil
+				end,
+			}
+			local gate = Step.new(stub, analyses, policy)
+			Step.begin(gate, keys[1], 0, analyses[keys[1]].duration, true, nil)
+			assert(
+				gate.input.trackKey == keys[1],
+				"SmokeReady45: current-key gate still masks an unprepared logged key"
+			)
+			Step.begin(gate, keys[2], 0, analyses[keys[2]].duration, true, nil)
+			assert(gate.input.trackKey == keys[2], "SmokeReady45: next-key gate still masks an unprepared logged key")
+			report.venueStepUnpreparedInputGates = { current = keys[1], next = keys[2], passed = true }
 			local function sample(calm: boolean, forced: string?): { [string]: any }
 				local frame = session.step({
 					trackKey = N.Key,
@@ -289,7 +412,7 @@ function Probe.isolatedStart(): { [string]: any }
 			report.forcedAPI = sample(false, ShowNames.SceneId.Convergence)
 			report.afterForcedAPI = table.clone(counters)
 			local second = API.new(deps)
-			started = os.clock()
+			local started = os.clock()
 			assert(second.prepare(N.Key, data.duration, policy), "SmokeReady45: re-entry prepare failed")
 			report.freshSessionPrepareSeconds = os.clock() - started
 			report.afterReentry = table.clone(counters)
@@ -308,6 +431,10 @@ function Probe.result(): { [string]: any }
 end
 function Probe.cleanup(): { [string]: any }
 	cancelled = true
+	if naturalConnection ~= nil then
+		naturalConnection:Disconnect()
+		naturalConnection = nil
+	end
 	player:SetAttribute(Kit.House.ReduceMotion, originalComfort)
 	player:SetAttribute(Kit.ClubLife.Show.ForceScene, originalEclipseForce)
 	if isolatedRoot ~= nil then

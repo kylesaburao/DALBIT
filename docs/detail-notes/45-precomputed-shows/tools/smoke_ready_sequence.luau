@@ -3,24 +3,33 @@
 -- Read .claude/agents/playtest.md +docs/ops/studio-mcp.md +Workspace.README first. No computer/browser UI.
 -- 1 list_roblox_studios; select the RELEASED placeId (MOONLIGHT104997607967276 only when director grants smoke).
 --   get_studio_state must show Edit; verify released source/build metadata and PreparedNumerics/Index exist.
+--   Released VenueStep MUST include19518685: begin forwards an unprepared logged current/next key, no warm-up gate.
 --   start_stop_play Start once. If wrong rig/source, report FAIL and stop; no second Play or repairs.
 -- 2 Install smoke_ready_client.luau as temporary ModuleScript ReplicatedStorage.SmokeReady45Client on Client;
 --   install smoke_ready_server.luau as ReplicatedStorage.SmokeReady45Server on Server via multi_edit/source creation.
---   Do not edit production modules. The modules yield no wait loops and connect no recurring recorder.
+--   Do not edit production modules. The isolated34 job yields once BETWEEN requests; natural first-output observer
+--   disconnects on first output or cleanup. No waiting loops or frame-time/FPS measurement.
 -- 3 execute_luau Server: return require(game.ReplicatedStorage.SmokeReady45Server).begin()
---   Save returned original server position. Server .enter() derives the published dance-floor annulus midpoint,
+--   Save returned original server position. BEFORE moving, Client .naturalStart() begins a first-observed-output
+--   observation (initiallyReady=true explicitly means already warm). Server .enter() derives the published floor annulus midpoint,
 --   confirms an actual server collision surface near floor height (below roof), moves only the character and returns
 --   floor hit path+actual rig ancestry BuildVersion. If no hit, fail; do not substitute guessed/roof coordinates.
 --   After every enter/leave/re-enter/navigation, Server .snapshot() confirms actual HumanoidRootPart position.
 -- 4 Client: return require(game.ReplicatedStorage.SmokeReady45Client).capture("natural current")
 --   Need real current rig +168 manifest fixtures +168 available fixture structures, session/head/room present.
 --   This is binding-availability evidence; private StadiumRig bound-count is NOT exposed or claimed.
---   Read console for missing-binding errors. Natural preparation may already be warm: do not claim cold-arrival time.
+--   Read console for missing-binding errors; .result().natural timestamps are FIRST OBSERVED OUTPUT only, with
+--   server-confirmed arrival position kept alongside. Already-warm or observer scheduling is not cold-arrival time.
 -- 5 Client: return require(game.ReplicatedStorage.SmokeReady45Client).isolatedStart()
 --   Return immediately; wait OUTSIDE Studio, then ONE short Client .result() after normal checklist actions.
---   Isolated cloned sources load ONLY PreparedNumerics (no full PreparedData), time cold require/saved-load separately,
---   prepare requested KEY, full/calm/forced API frames, fresh-session preparation; require familyPrepare==0.
---   Report cue/transition/room/loader counters as retained work. Never call the old unbaked oracle live.
+--   Isolated cloned sources load ONLY PreparedNumerics (no full PreparedData); code-clone cost, cold code requires,
+--   FIRST registry require and FIRST sorted-key payload parse each have separate clocks (payload parse inside clock).
+--   One fresh168-head session explicitly requests ALL34 sorted Hanmadang keys ONCE, yielding BETWEEN requests.
+--   Record each prepare plus sum/min/median/max, first-payload+prepare sum and wall envelope (includes yields/setup),
+--   all34 counters familyPrepare0 and retained cue/transition/room/loader counts. This ARTIFICIAL34 scope can be
+--   compared to original live91.061464s warm-up envelope/90.651958s inside prepares ONLY with scope caveats; no
+--   offline3.046s-to-live91s ratio and no claim production still eagerly prepares34. Natural first output is separate.
+--   Then full/calm/forced API frames, fresh-session KEY prepare and unprepared current/next VenueStep gates; no oldoracle.
 -- 6 Server .pickFirst(); after existing music load signal/attribute transition, Client .capture("first track").
 --   Server .seek(60); capture Client .capture("seek forward"); Server .seek(10); capture("seek backward").
 --   Use current music player's Track/TimePosition, not guessed load completion; no long task.wait inside MCP.
@@ -39,8 +48,12 @@
 --   If atomic rig remains resident, label streaming re-entry NOT OBSERVED; do not force unload/reparent/remove tags.
 --   Server .enter() returns to the verified actual stadium floor, confirm Server position; Client capture("returned") must show
 --   sessionChanged when disappearance occurred. Isolated fresh-session test separately covers session rebuild cost.
--- 9 Client .result(): status done, familyPrepare0; record measured coldRequire/coldSavedLoad/requestedPrepare/
---   freshSessionPrepare seconds +retained counters. If running, leave async job to settle; no repeated polling loop.
+-- 9 Client .result(): status done, completed34, all34.afterExplicitRequests.familyPrepare0; record coldCodeRequire/
+--   coldRegistry/firstColdPayload/sessionSetup/clone separately, all34 prepareSum/min/median/max and envelope,
+--   requestedKEY/freshSession timings +retained counters and venueStepUnpreparedInputGates.passed.
+--   Report natural.initiallyReady/firstObservedServerTime separately; baselineSource in isolated job is dark and
+--   its code/data caches are fresh cloned ModuleScripts, not a second natural-arrival or original unbaked rerun.
+--   If running, use returned completed count only as status; let the existing async job settle without polling loops.
 --   get_console_output for tested scripts; report PASS/FAIL/NOT OBSERVED per item with observed values.
 --10 Client .cleanup(); Server .cleanup(); destroy both temporary ModuleScripts on their respective models;
 --   confirm no SmokeReady45Isolated remains. stop Play once, get_studio_state Edit, leave unsaved.
