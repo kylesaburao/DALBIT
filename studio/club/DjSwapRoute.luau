@@ -3,9 +3,12 @@
 -- the Seoul plan: no typed coordinate. Pure: no Roblox API, no Kit, the plan's tables and the values passed in, so the
 -- offline test (studio/club/tests/djswaproute.luau) runs it on the real SeoulPlan.
 --
--- The way up, from a waiting spot: the room's door gate; the point on Gallery A's axis outside it; points along the gallery no
--- more than the walk's Step apart, so a failed leg there costs one Step; Gallery A's pit end, clear of the pit's threshold; the
--- Stage spiral's foot landing, its flights' ends and landings in order, to its head on the deck; round the deck's lane
+-- The server moves the body along these points (DjSwapWalk) and nothing stops it, so no leg may run through a solid part; the
+-- offline test checks every leg against the plan's. The way up, from a waiting spot: the point inside the room level with the
+-- door's open leaf's tip; the room's door gate, centred; the point on Gallery A's axis outside it; Gallery A's pit end, stepping up
+-- onto the pit's floor; round the Stage spiral on that floor, its stair's plan box plus inset clear (east of it on the
+-- gallery's axis, its south-east corner, south of the foot landing); the spiral's foot landing, its flights and landings in
+-- order, to its head on the deck; round the deck's lane
 -- (DjRotation.ringPath, Lane and Step as the headliner walks) from the counter nearest the head to the DJ's own; its Stand.
 -- The way down is the same reversed.
 --
@@ -13,17 +16,20 @@
 --   DjSwapRoute.Reason.<r>           -- why fromPlan or paths gives nothing
 --   DjSwapRoute.fromPlan(below, rows, o) -> (Route?, reason?)
 --       -- below: the plan's Below table; rows: SeoulNames.Rows; o: base (added to every z: Root.z), spots (how many waiting
---       -- spots), spacing (between spots), inset (the path agent's radius: a spot's clearance from the room's edge and any
---       -- furniture), reach (how short of a point a walk stops; the pit end stands inset + reach into the gallery, so a body
---       -- arriving from either side stands the agent's radius clear of the threshold's low parts), standStep
---       -- and agentHeight (the band over the floor a body stands in: a part outside it, or a decor part, is no furniture).
---       -- Spots are on a spacing grid round the room's centre, nearest the centre first, a door's width clear of the door
+--       -- spots), spacing (between spots), inset (the path agent's radius: the way round the stair's clearance), body (a body's half-width: a spot's clearance from the room's edge and any
+--       -- furniture), standStep and agentHeight (the band over the floor a body stands in: a part outside it, or a decor part,
+--       -- is no furniture). Spots are on a spacing grid round the room's centre, nearest the centre first, a door's width
+--       -- clear of the door and a spacing off the point inside it, each with a straight clear line from that point, past the
+--       -- open leaf
 --   DjSwapRoute.paths(route, ring, centre, station, spot, cfg) -> (up: Path?, down: Path?, reason?)
 --       -- both ways between waiting spot `spot` and the counter `station` (ring: DjRotation's counters in ring order)
---   DjSwapRoute.length(path, upto) -> number
---       -- the flat studs along path's points 1..upto (a humanoid's WalkSpeed is flat: stairs count as their run)
--- A Path's points start where the body stands; legs run to points 2..#points. holdBefore: the leg before which the door
--- is held open; releaseAfter: the leg after which it is let go; ready: the last point before the counter (the way up's point
+--   DjSwapRoute.length(path, upto, from) -> number
+--       -- the flat studs along path's points from..upto, from 1 when not given (a humanoid's WalkSpeed is flat: stairs count
+--       -- as their run)
+-- A flight's feet run on the treads' line, within half a riser of every tread: the slope a riser over a tread, so the plan's
+-- flight with half a tread more at each end, its z0 and z1 there.
+-- A Path's points start where the body stands; legs run to points 2..#points. holdBefore: the point by which the door has
+-- swung open, before the leaf's arc; releaseAfter: the point at which the door is let go, past it; ready: the last point before the counter (the way up's point
 -- to wait on until the counter is free; #points on the way down).
 -- Points are plan { x, y, z }, z raised by base. Mirror of studio/club/DjSwapRoute.luau in the project folder.
 local DjRotation = require("./DjRotation")
@@ -37,9 +43,11 @@ type Row = { [number]: unknown }
 export type Path = { points: { Point }, holdBefore: number, releaseAfter: number, ready: number }
 export type Spot = { at: Point, yaw: number }
 -- the door's leaf as the plan builds it: its hinge (a plan point) and width
-export type Gate = { hinge: Point, width: number, at: Point }
+export type Gate = { hinge: Point, width: number, at: Point, openYaw: number }
 export type Route = {
 	spots: { Spot },
+	-- the point in the room straight in from the door, level with its open leaf's tip
+	inside: Point,
 	gate: Gate,
 	-- from the point on the gallery outside the door to the stair's head
 	body: { Point },
@@ -60,7 +68,7 @@ export type Rows = {
 			flags: number,
 			model: number,
 		},
-		Gates: { hx: number, hy: number, hz: number, width: number, cx: number, cy: number },
+		Gates: { hx: number, hy: number, hz: number, width: number, cx: number, cy: number, openYaw: number },
 	},
 	Flag: { Decor: string },
 }
@@ -69,7 +77,7 @@ export type Opts = {
 	spots: number,
 	spacing: number,
 	inset: number,
-	reach: number,
+	body: number,
 	standStep: number,
 	agentHeight: number,
 }
@@ -92,8 +100,6 @@ DjSwapRoute.Reason = table.freeze({
 	Malformed = "a plan row the route reads is malformed",
 })
 local REASON = DjSwapRoute.Reason
-
-local GALLERY_LEG = 1 -- route.body's leg along the gallery: from its first point, outside the door, to the pit end
 
 -- the room record's door sides and fields, each name once
 local SIDE = table.freeze({ UMinus = "u-", UPlus = "u+", VMinus = "v-", VPlus = "v+" })
@@ -118,6 +124,7 @@ local FIELD = table.freeze({
 	landings = "landings",
 	z0 = "z0",
 	z1 = "z1",
+	risers = "risers",
 })
 
 local function list(t: unknown): { Raw }?
@@ -215,12 +222,14 @@ local function gateAt(below: Raw, rows: Rows, x: number, y: number, width: numbe
 	end
 	local hinge = point(best[P.hx], best[P.hy], best[P.hz], base)
 	local at = point(best[P.cx], best[P.cy], best[P.hz], base)
-	local leaf = best[P.width]
-	if hinge == nil or at == nil or type(leaf) ~= "number" then
+	local leaf, openYaw = best[P.width], best[P.openYaw]
+	if hinge == nil or at == nil or type(leaf) ~= "number" or type(openYaw) ~= "number" then
 		return nil
 	end
-	return { hinge = hinge, width = leaf, at = at }
+	return { hinge = hinge, width = leaf, at = at, openYaw = openYaw }
 end
+
+type Box = { x0: number, y0: number, x1: number, y1: number }
 
 -- adds p to points; a point on the last one's plan spot takes its place (a step onto a floor has no run of its own)
 local function push(points: { Point }, p: Point)
@@ -232,6 +241,26 @@ local function push(points: { Point }, p: Point)
 	end
 end
 
+-- adds flight's walking line to line: its plan ends with half a tread more each way (a flight with no run keeps tread, the
+-- last flight's, along the way it is come to); the tread it has, or nil when malformed
+local function pushFlight(line: { Point }, flight: Raw, tread: number, base: number): number?
+	local a, b = pair(flight[FIELD.a], flight[FIELD.z0], base), pair(flight[FIELD.b], flight[FIELD.z1], base)
+	local risers = flight[FIELD.risers]
+	if a == nil or b == nil or type(risers) ~= "number" then
+		return nil
+	end
+	local run = flatGap(a, b)
+	local from = if run > 0 then a else line[#line]
+	local to = if run > 0 then b else a
+	local gap = flatGap(from, to)
+	local dx, dy = (to.x - from.x) / gap, (to.y - from.y) / gap
+	local own = if risers > 1 then run / (risers - 1) else tread
+	local half = own / 2
+	table.insert(line, { x = a.x - dx * half, y = a.y - dy * half, z = a.z })
+	table.insert(line, { x = b.x + dx * half, y = b.y + dy * half, z = b.z })
+	return own
+end
+
 -- the stair's walking line from its foot landing to its head, or nil
 local function stairLine(stair: Raw, base: number): { Point }?
 	local flights, landings = list(stair[FIELD.flights]), list(stair[FIELD.landings])
@@ -239,6 +268,7 @@ local function stairLine(stair: Raw, base: number): { Point }?
 		return nil
 	end
 	local line: { Point } = {}
+	local tread = 0
 	for i = 1, math.max(#landings, #flights) do
 		local landing = landings[i]
 		if landing ~= nil then
@@ -250,19 +280,56 @@ local function stairLine(stair: Raw, base: number): { Point }?
 		end
 		local flight = flights[i]
 		if flight ~= nil then
-			local a, b = pair(flight[FIELD.a], flight[FIELD.z0], base), pair(flight[FIELD.b], flight[FIELD.z1], base)
-			if a == nil or b == nil then
+			local own = pushFlight(line, flight, tread, base)
+			if own == nil then
 				return nil
 			end
-			push(line, a)
-			push(line, b)
+			tread = own
 		end
 	end
 	return line
 end
 
--- the gallery point nearest (x, y), on the corridor's axis, and its pit end, clear studs along the axis from its first end
-local function corridorLine(corridor: Raw, x: number, y: number, clear: number, base: number): (Point?, Point?)
+-- the plan box of the stair's landings and flights, or nil when one is malformed
+local function stairBox(stair: Raw): Box?
+	local flights, landings = list(stair[FIELD.flights]), list(stair[FIELD.landings])
+	if flights == nil or landings == nil then
+		return nil
+	end
+	local box: Box = { x0 = math.huge, y0 = math.huge, x1 = -math.huge, y1 = -math.huge }
+	local function grow(x: unknown, y: unknown, hx: unknown, hy: unknown): boolean
+		if type(x) ~= "number" or type(y) ~= "number" or type(hx) ~= "number" or type(hy) ~= "number" then
+			return false
+		end
+		box.x0, box.y0 = math.min(box.x0, x - hx), math.min(box.y0, y - hy)
+		box.x1, box.y1 = math.max(box.x1, x + hx), math.max(box.y1, y + hy)
+		return true
+	end
+	for _, l in landings do
+		local w, d, yaw = l[FIELD.w], l[FIELD.d], l[FIELD.yaw]
+		if type(w) ~= "number" or type(d) ~= "number" or type(yaw) ~= "number" then
+			return nil
+		end
+		local c, n = math.abs(math.cos(math.rad(yaw))), math.abs(math.sin(math.rad(yaw)))
+		if not grow(l[FIELD.cx], l[FIELD.cy], (w * c + d * n) / 2, (w * n + d * c) / 2) then
+			return nil
+		end
+	end
+	return box
+end
+
+-- the way from the pit end (a point on the pit's floor) round the stair's box, inset clear, to south of the foot landing
+local function roundStair(pit: Point, foot: Point, box: Box, inset: number): { Point }
+	local east, south = box.x1 + inset, box.y0 - inset
+	return {
+		{ x = east, y = pit.y, z = foot.z },
+		{ x = east, y = south, z = foot.z },
+		{ x = foot.x, y = south, z = foot.z },
+	}
+end
+
+-- the gallery point nearest (x, y), on the corridor's axis, and its pit end
+local function corridorLine(corridor: Raw, x: number, y: number, base: number): (Point?, Point?)
 	local z = corridor[FIELD.z]
 	local a, b = pair(corridor[FIELD.a], z, base), pair(corridor[FIELD.b], z, base)
 	if a == nil or b == nil then
@@ -270,8 +337,7 @@ local function corridorLine(corridor: Raw, x: number, y: number, clear: number, 
 	end
 	local dx, dy = b.x - a.x, b.y - a.y
 	local t = math.clamp(((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy), 0, 1)
-	local run = clear / math.sqrt(dx * dx + dy * dy)
-	return { x = a.x + t * dx, y = a.y + t * dy, z = a.z }, { x = a.x + run * dx, y = a.y + run * dy, z = a.z }
+	return { x = a.x + t * dx, y = a.y + t * dy, z = a.z }, a
 end
 
 -- the model rows under the room's model (named name): a set of their indices
@@ -291,8 +357,6 @@ local function roomModels(below: Raw, rows: Rows, strings: { string }, name: str
 	end
 	return set
 end
-
-type Box = { x0: number, y0: number, x1: number, y1: number }
 
 -- the furniture's plan boxes: the solid parts of the room's models in the band a body stands in
 local function furniture(below: Raw, rows: Rows, floor: number, name: string, o: Opts): { Box }
@@ -325,9 +389,41 @@ local function furniture(below: Raw, rows: Rows, floor: number, name: string, o:
 	return out
 end
 
--- count spots on a spacing grid round the room's centre, inset clear of its edges and every box and a door's width clear of
--- the door; nil when too few
-local function waitingSpots(room: Raw, boxes: { Box }, gate: Gate, floor: number, o: Opts): { Spot }?
+-- the plan box of the door's leaf swung open
+local function openLeaf(gate: Gate): Box
+	local yaw = math.atan2(gate.at.y - gate.hinge.y, gate.at.x - gate.hinge.x) + math.rad(gate.openYaw)
+	local tipX, tipY = gate.hinge.x + gate.width * math.cos(yaw), gate.hinge.y + gate.width * math.sin(yaw)
+	return {
+		x0 = math.min(gate.hinge.x, tipX),
+		y0 = math.min(gate.hinge.y, tipY),
+		x1 = math.max(gate.hinge.x, tipX),
+		y1 = math.max(gate.hinge.y, tipY),
+	}
+end
+
+-- whether (x, y) stands clear studs off box
+local function clearOf(box: Box, x: number, y: number, clear: number): boolean
+	return x <= box.x0 - clear or x >= box.x1 + clear or y <= box.y0 - clear or y >= box.y1 + clear
+end
+
+-- whether the straight line from a to b stays clear studs off every box, a sample every clear / 2 studs
+local function lineClear(a: Point, b: Point, boxes: { Box }, clear: number): boolean
+	local samples = math.max(1, math.ceil(flatGap(a, b) * 2 / clear))
+	for k = 0, samples do
+		local t = k / samples
+		local x, y = a.x + t * (b.x - a.x), a.y + t * (b.y - a.y)
+		for _, box in boxes do
+			if not clearOf(box, x, y, clear) then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- count spots on a spacing grid round the room's centre, body clear of its edges and every box, a door's width clear of the
+-- door, a spacing off inside and in a straight clear line from it (past the open leaf); nil when too few
+local function waitingSpots(room: Raw, boxes: { Box }, gate: Gate, inside: Point, floor: number, o: Opts): { Spot }?
 	local cx, cy, w, d, yaw = room[FIELD.cx], room[FIELD.cy], room[FIELD.w], room[FIELD.d], room[FIELD.yaw]
 	if
 		type(cx) ~= "number"
@@ -339,20 +435,20 @@ local function waitingSpots(room: Raw, boxes: { Box }, gate: Gate, floor: number
 		return nil
 	end
 	local c, n = math.abs(math.cos(math.rad(yaw))), math.abs(math.sin(math.rad(yaw)))
-	local halfX, halfY = (w * c + d * n) / 2 - o.inset, (w * n + d * c) / 2 - o.inset
+	local halfX, halfY = (w * c + d * n) / 2 - o.body, (w * n + d * c) / 2 - o.body
+	local onWay = table.clone(boxes)
+	table.insert(onWay, openLeaf(gate))
 	local found: { Point } = {}
 	for i = -math.floor(halfX / o.spacing), math.floor(halfX / o.spacing) do
 		for j = -math.floor(halfY / o.spacing), math.floor(halfY / o.spacing) do
 			local x, y = cx + i * o.spacing, cy + j * o.spacing
-			local clear = math.sqrt((x - gate.at.x) ^ 2 + (y - gate.at.y) ^ 2) >= gate.width
-			for _, box in boxes do
-				if x > box.x0 - o.inset and x < box.x1 + o.inset and y > box.y0 - o.inset and y < box.y1 + o.inset then
-					clear = false
-					break
-				end
-			end
-			if clear then
-				table.insert(found, { x = x, y = y, z = floor + o.base })
+			local p = { x = x, y = y, z = floor + o.base }
+			if
+				flatGap(p, gate.at) >= gate.width
+				and flatGap(p, inside) >= o.spacing
+				and lineClear(inside, p, onWay, o.body)
+			then
+				table.insert(found, p)
 			end
 		end
 	end
@@ -396,24 +492,36 @@ function DjSwapRoute.fromPlan(below: unknown, rows: Rows, o: Opts): (Route?, str
 	if corridor == nil then
 		return nil, REASON.NoCorridor
 	end
-	local outside, pitEnd = corridorLine(corridor, gate.at.x, gate.at.y, o.inset + o.reach, o.base)
+	local outside, pitEnd = corridorLine(corridor, gate.at.x, gate.at.y, o.base)
 	if outside == nil or pitEnd == nil then
 		return nil, REASON.NoCorridor
 	end
 	local stair = named(t, FIELD.Stairs, PLAN.Stair)
 	local line = if stair ~= nil then stairLine(stair, o.base) else nil
-	if line == nil then
+	local box = if stair ~= nil then stairBox(stair) else nil
+	if line == nil or box == nil then
 		return nil, REASON.NoStair
 	end
-	local spots = waitingSpots(room, furniture(t, rows, floor, PLAN.Room, o), gate, floor, o)
-	if spots == nil then
-		return nil, REASON.NoSpots
+	local foot = line[1]
+	local body = { outside, pitEnd, { x = pitEnd.x, y = pitEnd.y, z = foot.z } }
+	for _, p in roundStair(pitEnd, foot, box, o.inset) do
+		table.insert(body, p)
 	end
-	local body = { outside, pitEnd }
 	for _, p in line do
 		table.insert(body, p)
 	end
-	return { spots = spots, gate = gate, body = body }, nil
+	-- straight through the door: the point inside on outside's line, level with the open leaf's tip
+	local past = gate.width / flatGap(gate.at, outside)
+	local inside = {
+		x = gate.at.x + (gate.at.x - outside.x) * past,
+		y = gate.at.y + (gate.at.y - outside.y) * past,
+		z = gate.at.z,
+	}
+	local spots = waitingSpots(room, furniture(t, rows, floor, PLAN.Room, o), gate, inside, floor, o)
+	if spots == nil then
+		return nil, REASON.NoSpots
+	end
+	return { spots = spots, inside = inside, gate = gate, body = body }, nil
 end
 
 -- the counter in ring nearest p: its station
@@ -427,15 +535,6 @@ local function nearestStation(ring: { DjRotation.Counter }, p: Point): string?
 		end
 	end
 	return best
-end
-
--- adds the points strictly between a and b, evenly spaced and no more than step apart
-local function pushBetween(points: { Point }, a: Point, b: Point, step: number)
-	local legs = math.ceil(flatGap(a, b) / step)
-	for i = 1, legs - 1 do
-		local t = i / legs
-		table.insert(points, { x = a.x + t * (b.x - a.x), y = a.y + t * (b.y - a.y), z = a.z + t * (b.z - a.z) })
-	end
 end
 
 function DjSwapRoute.paths(
@@ -455,12 +554,9 @@ function DjSwapRoute.paths(
 	if lane == nil then
 		return nil, nil, why
 	end
-	local points: { Point } = { route.spots[spot].at, route.gate.at }
-	for i, p in route.body do
+	local points: { Point } = { route.spots[spot].at, route.inside, route.gate.at }
+	for _, p in route.body do
 		table.insert(points, p)
-		if i == GALLERY_LEG then
-			pushBetween(points, p, route.body[i + 1], cfg.Step)
-		end
 	end
 	-- the ring path runs Stand, lane..., the nearest's Stand: up it runs the lane back from the head, then the DJ's Stand
 	for i = #lane - 1, 2, -1 do
@@ -472,15 +568,15 @@ function DjSwapRoute.paths(
 	for i = n, 1, -1 do
 		table.insert(reversed, points[i])
 	end
-	local FIRST_LEG, DOOR_PASSED = 2, 3 -- the way up's legs through the door: to the gate, then to the gallery
-	return { points = points, holdBefore = FIRST_LEG, releaseAfter = DOOR_PASSED, ready = n - 1 },
-		{ points = reversed, holdBefore = n - 1, releaseAfter = n, ready = n },
+	local INSIDE, OUTSIDE = 2, 4 -- the way up's points either side of the door
+	return { points = points, holdBefore = INSIDE, releaseAfter = OUTSIDE, ready = n - 1 },
+		{ points = reversed, holdBefore = n + 1 - OUTSIDE, releaseAfter = n + 1 - INSIDE, ready = n },
 		nil
 end
 
-function DjSwapRoute.length(path: Path, upto: number): number
+function DjSwapRoute.length(path: Path, upto: number, from: number?): number
 	local total = 0
-	for i = 2, upto do
+	for i = (if from ~= nil then from else 1) + 1, upto do
 		total += flatGap(path.points[i - 1], path.points[i])
 	end
 	return total
