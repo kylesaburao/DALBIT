@@ -1,14 +1,14 @@
 --!strict
--- The names ECLIPSE's small client scripts (ClubShake, DanceBounce, StickColor) and DanceTempo use, so none of them
--- writes a name as a literal. The names other club files use too are ClubNames' (studio/club/client/ClubNames.luau),
+-- The names the show venues' small client scripts (ClubShake, DanceBounce, StickColor, VenueHere) and DanceTempo use, so
+-- none of them writes a name as a literal. The names other club files use too are ClubNames' (studio/club/client/ClubNames.luau),
 -- re-exported here under this table's field names; the rest are written here once. Pure Luau: no Roblox API, so the
 -- offline test (studio/club/tests/clubclient.luau) reads it and checks Config, Anim and Emotes against Kit.
---   ClubClientNames.Config.<n>    -- attributes of ReplicatedStorage.ClubLife: Kit.ClubLife.Client's keys (ClubLife
---                                 -- publishes them, same name and value)
---   ClubClientNames.Geometry.<n>  -- attributes of ReplicatedStorage.ClubLife that ClubLife.server sets itself: the
---                                 -- club box, the vestibule, the pit's centre and radii
---   ClubClientNames.AnimPrefix    -- the prefix of ClubLife's Anim_<Name> attributes (one per Kit.ClubLife.Anim id)
---   ClubClientNames.Anim.<n>      -- the Kit.ClubLife.Anim keys ClubShake plays (the primary DJ's drop hands-up)
+--   ClubClientNames.Config.<n>    -- attributes of a venue's Configuration (ReplicatedStorage.ClubLife, or VenueConfig's
+--                                 -- for any other venue): Kit.ClubLife.Client's keys, same name and value
+--   ClubClientNames.Geometry.<n>  -- attributes of a venue's Configuration from its geometry: the venue's box, the
+--                                 -- vestibule, the pit's centre and radii
+--   ClubClientNames.AnimPrefix    -- the prefix of a Configuration's Anim_<Name> attributes (one per Kit.ClubLife.Anim id)
+--   ClubClientNames.Anim.<n>      -- the Kit.ClubLife.Anim keys DjHandsUp plays (a venue's primary DJ's drop hands-up)
 --   ClubClientNames.Rig.<n>       -- the Rig model's attributes ClubRig writes (studio/build/Build/ClubRig.client)
 --   ClubClientNames.Player.<n>    -- the local player's attributes others own: ClubShakeScale (the DANCE HUD's shake
 --                                 -- slider sets it)
