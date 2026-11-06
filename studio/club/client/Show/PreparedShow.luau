@@ -24,7 +24,7 @@ export type Config = {
 export type PreparedShow = {
 	config: Config,
 	compiled: ShowCompile.PreparedCompiled,
-	windows: Transitions.Windows,
+	windows: Transitions.PreparedWindows,
 	forced: { [ShowTypes.SceneId]: ShowCompile.PreparedCompiled },
 }
 local PreparedShow = {}

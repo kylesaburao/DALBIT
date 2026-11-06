@@ -307,7 +307,7 @@ function ShowCore.prepare(config: ShowConfig): Outcome<PreparedShow.PreparedShow
 		value = {
 			config = PreparedShow.config(config),
 			compiled = ShowCompile.export(c),
-			windows = Transitions.compile(c),
+			windows = Transitions.export(Transitions.compile(c)),
 			forced = forced,
 		},
 	}
@@ -316,16 +316,17 @@ end
 function ShowCore.hydrate(data: PreparedShow.PreparedShow, baselineSource: ShowTypes.BaselineSource): Show
 	local config = PreparedShow.bindConfig(data.config, baselineSource)
 	local c = ShowCompile.hydrate(config, data.compiled)
+	local windows = Transitions.hydrate(data.windows, c.cues)
 	local forced: { [string]: Compiled } = {}
 	for scene, saved in data.forced do
 		forced[scene] = ShowCompile.hydrate(config, saved)
 	end
 	return table.freeze({
 		score = c.score,
-		evaluate = evaluator(c, data.windows),
+		evaluate = evaluator(c, windows),
 		evaluateForced = forcedEvaluator(c, forced),
 		onsets = function(comfort: ComfortPolicy): Outcome<{ Onset }>
-			return HeadOnsets.fromCompiled(c, data.windows, comfort)
+			return HeadOnsets.fromCompiled(c, windows, comfort)
 		end,
 	})
 end
