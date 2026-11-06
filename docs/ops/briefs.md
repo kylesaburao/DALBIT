@@ -26,6 +26,12 @@ forms, so nothing lives only in one session's context. Compaction is in
   ([rules.md](rules.md)).
 - Commit and push the brief before the builder starts, because each brief's
   precondition is a clean tree.
+- **Placeholders get an owner when they're written** (the user, 2026-11-06, after brief 42 answer 63's tower lines
+  stayed "steadily lit until the stadium's show runs" with no owner). Any "until X", "for now", "dormant", "stand-in" or
+  deferred step that leaves a user's request undelivered gets, at once, a numbered brief item naming the delivery that
+  ends it. A contract note, area file, README line or code comment doesn't count as tracking.
+- **Narrowing scope is explicit.** A later answer or task that covers less than an earlier one lists what it leaves out,
+  and that item gets its own owner or the user's yes to drop it.
 
 ## A phase starts (director to builder)
 
@@ -49,6 +55,13 @@ forms, so nothing lives only in one session's context. Compaction is in
 The builder commits and pushes, then reports
 ([merge-and-record.md](merge-and-record.md)). The director reviews after the
 push ([review.md](review.md)). Fixes land as follow-up commits.
+
+**Answer check, before a brief closes** (the user, 2026-11-06). The director goes through every numbered item of the brief
+and marks it in one table at the brief's end: live (with the sha and how it was seen), moved (to a named brief item), or
+dropped (with the user's words). An item with none of the three keeps the brief open. "Live" means the behaviour was seen
+or read working, not that its parts exist: an item that animates or reacts names what drives it. The Play list comes from
+this table, not only from what changed. On a request for a status or an orientation on an area, the director also searches
+the earlier briefs for that area's open items, so an old request isn't taken for a new bug.
 
 ## Between builders
 

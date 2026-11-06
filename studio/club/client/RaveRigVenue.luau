@@ -36,9 +36,10 @@
 --   handle.kit        the venue's Kit view the session reads (the heads' renderer, RaveRigCones, reads the same)
 --   handle.tracks     the logged analyses the session, its stepper and the heads' renderer read (deps' tracks above)
 --   handle.room       the room values the session compiles (nil: none; the rig session then keeps RoomLights)
---   handle.fixtures   the venue's LED groups and inlay, its Room builder's fixtures over the same plan, Kit and the
---                     bus's LED names (EclipseRoom.fixtures for ECLIPSE), which the rig session's RoomBus writes; nil
---                     with no Room builder (or its module missing) or one that exports no fixtures (SeoulRoom), so the
+--   handle.fixtures   the venue's LED groups, inlay and lit bars, its Room builder's fixtures over the same plan, Kit and
+--                     the bus's LED names: EclipseRoom.fixtures for ECLIPSE, which RaveRigSession's RoomBus writes;
+--                     SeoulRoom.fixtures for the stadium, which only VenueRigSession's own RoomLed reads (no RoomBus runs
+--                     there); nil with no Room builder (or its module missing) or one that exports no fixtures, so the
 --                     LED and VIP writers stay off
 --   handle.stop()     the handle lifecycle hook (no background preparation to stop)
 -- State: each handle's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.RaveRigVenue. Mirror of
@@ -47,6 +48,7 @@ local ClubRave = require("./ClubRave")
 local ClubWarn = require("./ClubWarn")
 local EclipseShow = require("./EclipseShow")
 local EclipseShowNames = require("./EclipseShowNames")
+local RaveBuses = require("./RaveBuses")
 local RaveShow = require("./RaveShow")
 local RoomBus = require("./RoomBus")
 local ShowTypes = require("./Show/ShowTypes")
@@ -66,10 +68,10 @@ type ManifestBuilder = {
 	speedScale: typeof(require("./EclipseManifest").speedScale)?,
 }
 -- a venue's room builder module, typed by ECLIPSE's the same way: its build, and its fixtures when its room has LED
--- groups or an inlay the bus carries (EclipseRoom's; SeoulRoom has none)
+-- groups, an inlay or lit bars (EclipseRoom's and SeoulRoom's)
 type RoomBuilder = {
 	build: typeof(require("./EclipseRoom").build),
-	fixtures: typeof(require("./EclipseRoom").fixtures)?,
+	fixtures: ((plan: VenuePlan, kit: typeof(Kit), led: RaveBuses.LedGroups) -> RoomBus.Fixtures)?,
 }
 -- the plan a venue's builders read, typed as the house Plan, ECLIPSE's builders' input, from its fixed place (a type
 -- only, never run here; P5): a venue's own Plan module has its own builders' shape and is cast to this, as its
