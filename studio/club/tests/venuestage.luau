@@ -2,16 +2,20 @@
 -- Offline tests of the stadium's crowd and DJs in VenueStage (studio/club/VenueStage.luau): the real VenueStage, VenueDance,
 -- ClubDance, ClubLifeSpeech, DanceCrowd, DanceTempo, NpcBody, VenueCrowd, VenueDjs, VenueRun, VenueGeometry and ClubLifeVenue over the real
 -- Kit.ShowVenues.hanmadang, SeoulPlan and DJ looks, every Roblox call a fake. Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/venuestage.luau kit studio/npc/tests/kit.luau studio/club/VenueStage.luau studio/npc/NpcBody.luau studio/club/ClubDance.luau studio/club/VenueDance.luau studio/club/ClubLifeSpeech.luau
+--     python3 studio/gates/luau_bundle.py studio/club/tests/venuestage.luau kit studio/npc/tests/kit.luau studio/club/VenueStage.luau studio/npc/NpcBody.luau studio/club/ClubDance.luau studio/club/VenueDance.luau studio/club/ClubLifeSpeech.luau studio/club/ClubLifeSpots.luau
 -- The Luau command line can't give a required module globals (studio/npc/tests/kit.luau), so VenueStage, NpcBody, ClubDance,
--- VenueDance and ClubLifeSpeech come in as text and load here behind a fake environment; `task` is a scheduler the tests pump, the walks are
+-- VenueDance, ClubLifeSpeech and ClubLifeSpots come in as text and load here behind a fake environment; `task` is a scheduler the tests pump, the walks are
 -- NpcWalk's fake (they end when a test lets them, or when their keep answers false), and the music is the tests' own: a
 -- track number, a place and a queue of beat events read on each tick of VenueSignals' fake clock. The crowd is off but in
 -- the tests that say so (o.crowd). Left for Play: the real AlignOrientation, a pair's turn, the sticks in the hands, the
--- animation tracks' playback, the real ClubBeat and published cue maps.
+-- animation tracks' playback, the real ClubBeat and published cue maps, a player's body pushing a dancer, its navmesh walk
+-- back, and the thrown stick's flight.
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
-local kitSrc, stubsHostSrc, stageSrc, bodySrc, danceSrc, venueDanceSrc, speechSrc = ...
+local kitSrc, stubsHostSrc, stageSrc, bodySrc, danceSrc, venueDanceSrc, speechSrc, spotsSrc = ...
 local Kit = require("./KitShim")(kitSrc, stubsHostSrc)
+local Claims = require("../../npc/Claims")
+local ClubCrowdThrow = require("../ClubCrowdThrow")
+local ClubLifeGeo = require("../ClubLifeGeo")
 local ClubLifeNames = require("../ClubLifeNames")
 local ClubLifeRules = require("../ClubLifeRules")
 local ClubCues = require("../client/ClubCues")
@@ -22,6 +26,7 @@ local BuildNames = require("../../build/BuildNames")
 local ClubWarn = require("../client/ClubWarn")
 local DanceBeats = require("../client/DanceBeats")
 local DanceCrowd = require("../DanceCrowd")
+local DanceStint = require("../DanceStint")
 local DanceTempo = require("../client/DanceTempo")
 local DjRoster = require("../DjRoster")
 local DjSwapRoute = require("../DjSwapRoute")
@@ -37,6 +42,7 @@ local StaffLines = require("../../npc/StaffLines")
 local Transport = require("../../sound/client/Transport")
 local VenueCrowd = require("../VenueCrowd")
 local VenueDjs = require("../VenueDjs")
+local VenueFloor = require("../VenueFloor")
 local VenueGeometry = require("../VenueGeometry")
 local VenueNames = require("../client/VenueNames")
 local VenueRun = require("../VenueRun")
@@ -108,6 +114,10 @@ FRAME.__index = FRAME
 FRAME.__add = function(cf: any, v: any): any
 	return setmetatable({ Position = cf.Position + v }, FRAME)
 end
+FRAME.__mul = function(cf: any): any
+	return cf
+end
+FRAME.Rotation = "a facing" -- every frame's, here
 local function frameAt(p: any): any
 	return setmetatable({ Position = p }, FRAME)
 end
@@ -171,6 +181,9 @@ end
 local function buildBody(): any
 	local animator = newAnimator()
 	local humanoid: any = { HipHeight = 2, Sit = false, WalkSpeed = 0 }
+	function humanoid.MoveTo(self: any, to: any)
+		self.movedTo = to
+	end
 	function humanoid.FindFirstChildOfClass(): any
 		return animator
 	end
@@ -242,6 +255,9 @@ local function start(opts: any?): any
 		level = nil, -- the crowd level (nil: Low)
 		trackAsks = 0, -- the beat source's lookups
 		said = {}, -- the staff speech's lines: { model, action }
+		throws = {}, -- ClubThrow.throwFrom's: { model, aim }
+		walkBacks = {}, -- NpcWalk.walkBack's: { npc, goal }
+		players = {}, -- NpcWalk.playerRoots'
 	}
 
 	local function resume(co: thread, ...: any)
@@ -478,6 +494,9 @@ local function start(opts: any?): any
 			lookAt = function(at: any): any
 				return frameAt(at)
 			end,
+			Angles = function(): any
+				return frameAt(V3.new())
+			end,
 		},
 		Instance = {
 			new = function(): any
@@ -519,6 +538,7 @@ local function start(opts: any?): any
 		return npc, err
 	end
 	h.NpcBody = NpcBody
+	Claims.reset()
 
 	local Dance = load(danceSrc, "ClubDance", {
 		["./DanceCrowd"] = DanceCrowd,
@@ -578,7 +598,28 @@ local function start(opts: any?): any
 		ClubCues = ClubCues,
 		BuildNames = BuildNames,
 		NpcBody = bodyView,
+		Claims = Claims,
+		Clubbers = {
+			prefer = function(free: { number }): { number }
+				return free
+			end,
+		},
+		ClubLooks = { build = buildBody },
 		NpcWalk = {
+			playerRoots = function(): { any }
+				return h.players
+			end,
+			setOnto = function(npc: any, goal: any)
+				npc.root.Position = goal + V3.new(0, NpcBody.rootHeight(npc), 0)
+			end,
+			walkBack = function(npc: any, goal: any): (boolean, string?)
+				table.insert(h.walkBacks, { npc = npc, goal = goal })
+				while not h.arrive do
+					taskFake.wait()
+				end
+				npc.root.Position = goal + V3.new(0, NpcBody.rootHeight(npc), 0)
+				return true, nil
+			end,
 			walkTo = function(
 				npc: any,
 				goal: any,
@@ -622,7 +663,6 @@ local function start(opts: any?): any
 				end
 			end,
 		},
-		ClubLooks = { build = buildBody },
 		ClubBeat = {
 			follow = function(): any
 				return {
@@ -679,6 +719,16 @@ local function start(opts: any?): any
 	local VenueDance = load(venueDanceSrc, "VenueDance", {
 		["./ClubLifeNames"] = ClubLifeNames,
 		["./DanceCrowd"] = DanceCrowd,
+		["./DanceStint"] = DanceStint,
+		["./ClubCrowdThrow"] = ClubCrowdThrow,
+	})
+	local Spots = load(spotsSrc, "ClubLifeSpots", {
+		["./ClubLifeDeps"] = deps,
+		["./ClubLifeNames"] = ClubLifeNames,
+		["./ClubLifeState"] = {},
+		["./ClubLifeRules"] = ClubLifeRules,
+		["./ClubLifeGeo"] = ClubLifeGeo,
+		["./ClubLifeCast"] = {},
 	})
 	local Speech = load(speechSrc, "ClubLifeSpeech", {
 		["./ClubLifeDeps"] = deps,
@@ -692,12 +742,15 @@ local function start(opts: any?): any
 		ClubWarn = ClubWarn,
 		Kit = kitView,
 		["./ClubLifeDeps"] = deps,
-		["./ClubLifeSpots"] = {
-			loadDances = function(npc: any)
-				npc.dances = bodyView.loadSet(npc, CL.Dances, h.Enum.AnimationPriority.Action, true)
+		["./ClubLifeSpots"] = Spots,
+		["./ClubThrow"] = {
+			throwFrom = function(model: any, aim: any): boolean
+				table.insert(h.throws, { model = model, aim = aim })
+				return true
 			end,
 		},
 		["./VenueDance"] = VenueDance,
+		["./VenueFloor"] = VenueFloor,
 		["./DjRoster"] = DjRoster,
 		["./DjSwapRoute"] = DjSwapRoute,
 		["./DjSwaps"] = DjSwaps,
@@ -774,6 +827,16 @@ local function start(opts: any?): any
 		},
 	})
 
+	-- the dancers on the floor now
+	function h.dancers(): number
+		local n = 0
+		for _, npc in h.spawned do
+			if npc.spot ~= nil then
+				n += 1
+			end
+		end
+		return n
+	end
 	local entry: any = table.clone(VENUE)
 	entry.Crowd = table.clone(VENUE.Crowd)
 	entry.Crowd.Runner = o.crowd == true
@@ -1545,6 +1608,89 @@ test("a dancer that leaves goes off the moves as it walks, and the controller's 
 	eq(npc.model.destroyed, true, "retired")
 	h.pump()
 	eq(table.find(h.crowd.npcs, npc), nil, "off the list")
+end)
+
+test(
+	"a dancer stands unanchored on a spot it holds in Claims, facing the stage, and Crowd.DriftRoom bounds its drift",
+	function()
+		local h = crowdUp({ noDjs = true })
+		local npc = h.spawned[1]
+		eq(npc.root.Anchored, false, "a player's body can move it")
+		eq(npc.spot, 1, "the spot nearest the stage")
+		eq(npc.humanoid.WalkSpeed, CL.DriftSpeed, "drift speed")
+		eq(Claims.owner(h.venue.keys.pit(1)), npc, "held in Claims")
+		local dancers = h.dancers()
+		eq(#npc.area.points, VenueFloor.span(dancers, VENUE.Crowd.DriftRoom, #npc.area.spots), "its drift's points")
+		check(#npc.area.points < #npc.area.spots, "far fewer than the floor's")
+	end
+)
+
+test("a drift due takes another free spot within DriftReach, off the first, through the shared rule", function()
+	local h = crowdUp({ noDjs = true })
+	-- the level's whole crowd in: a drift needs room near it, which a span of a dancer or two has none of
+	local at0 = 1 / VENUE.Crowd.ArriveRate
+	h.arrive = true
+	for i = 2, 2 * VENUE.Crowd.Counts.Low do
+		h.tickAt(i * at0)
+	end
+	h.arrive = false
+	eq(h.dancers(), VENUE.Crowd.Counts.Low, "the crowd in")
+	local npc = h.spawned[1]
+	local before = npc.spot
+	local goal = npc.area.spots[before]
+	-- past its gap, within its stint, with room for it: DriftGap's end is under DanceTime's start
+	h.tickAt(os.clock() + CL.DriftGap[2] + 1)
+	h.pump()
+	check(npc.spot ~= before, "it drifted")
+	check(Claims.owner(h.venue.keys.pit(before)) ~= npc, "the old spot given up")
+	eq(Claims.owner(h.venue.keys.pit(npc.spot)), npc, "the new one held")
+	local at = npc.area.spots[npc.spot]
+	local d = (at - goal).Magnitude
+	check(d >= CL.DriftReach[1] and d <= CL.DriftReach[2], "a drift's reach: " .. d)
+	eq(npc.humanoid.movedTo, at, "walks to it")
+end)
+
+test(
+	"pushed off the floor's reach a dancer walks back through NpcWalk, npc.walking keeping a removal off it",
+	function()
+		local h = crowdUp({ noDjs = true })
+		local npc = h.spawned[1]
+		local goal = npc.area.spots[npc.spot]
+		npc.root.Position = goal + V3.new(CL.WalkBackReach + 1, 0, 0)
+		h.tick()
+		eq(#h.walkBacks, 1, "walking back")
+		eq(h.walkBacks[1].goal, goal, "to its spot")
+		eq(npc.walking, true, "walking")
+		h.tick()
+		eq(#h.walkBacks, 1, "unticked meanwhile")
+		h.stop()
+		eq(npc.model.destroyed, nil, "its walk first")
+		h.arrive = true
+		h.pump()
+		eq(npc.walking, false, "ended")
+		h.pump()
+		eq(npc.model.destroyed, true, "then gone")
+		eq(npc.club.stint, nil, "the stint over")
+	end
+)
+
+test("a peak drop: its stick holders throw through ClubThrow, toward the floor's centre, by the shared rule", function()
+	local h = crowdUp({ noDjs = true })
+	-- the fake model finds a "stick" in every hand: every dancer on a spot holds one. The controller's own moment on the
+	-- peak draws its lag from the place's Random: off here, the crowd's throw is this test's
+	h.crowd.cue = function() end
+	table.insert(h.events, { kind = PEAK_KIND, time = 1, major = true })
+	h.tick()
+	eq(h.cues[1].peak, true, "the signal's cue")
+	check(#h.throws >= 1, "a throw")
+	local Config = require("../ClubThrowConfig")
+	check(#h.throws <= Config.NpcThrows.max, "no more than the rule's")
+	eq(h.throws[1].model, h.spawned[1].model, "a dancer's")
+	check(h.throws[1].aim.Y > 0, "rising")
+	table.clear(h.throws)
+	table.insert(h.events, { kind = PEAK_KIND, time = 2, major = false })
+	h.tick()
+	eq(#h.throws, 0, "a drop that is no peak throws nothing")
 end)
 
 test("a stop retires the dancers and ends their sticks' stints", function()

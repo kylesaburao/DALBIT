@@ -14,18 +14,26 @@
 --       -- following the sky's own event for the venue (VenueSignals.mirror of VenueCrowdRules.eventAttribute on
 --       -- Kit.ShowCrowd's Configuration), and two ClubDance.start controllers over its zone, its Kit.Sound.Party list, its
 --       -- Configuration's name, that folder and that source: the crowd's on the ShowBeatDancers switch and the DJs' on
---       -- ShowBeatDjs. Nothing reads the folder's count at a show venue: it stays 0
+--       -- ShowBeatDjs. Nothing reads the folder's count at a show venue: it stays 0. Its crowd stints on s.spots
+--       -- (ClubLifeSpots' freeSpotBy and facingToward), facing s.faces, NpcBody and NpcWalk; its throw is s.throwFrom
+--       -- (ClubThrow.throwFrom) on the drop signal, the connection in s.connections
 --   VenueDance.new(o) -> Dance  -- o: Opts below
 --   The crowd's bodies:
 --   dance.named(npc, arrival)   -- before it is parented: its name unique in the venue (ClubDance.lag and the warnings
 --                               -- key on it), and npc.clubber keyed by the venue and the arrival at C.ClubberShare
 --   dance.entered(npc)          -- in the DataModel: its moves loaded (o.loadDances), as an Animator loads only there
---   dance.arrived(npc)          -- on its spot: its facing held by its AlignOrientation (a pair's turn writes that; it
---                               -- stays as it arrived), then crowd:stint and crowd:play; its next move at C.MoveChange
---   dance.left(npc)             -- walking out, or retired: its facing let go, off the move changes, crowd:rest. Said
---                               -- again it does nothing new. The controller drops it at the tick after its model goes
---   dance.step(now)             -- one stage tick: each dancer due takes its next move (crowd:play) unless crowd:held,
---                               -- and a fresh gap either way, as ClubLifeDancer's stint does
+--   dance.arrived(npc)          -- on its spot (npc.spot in npc.area): a stint starts (DanceStint.begin, ECLIPSE's one
+--                               -- rule: facing the stage, its sticks drawn, dancing)
+--   dance.left(npc)             -- walking out, or retired: its stint over (DanceStint.finish; a walk back under way ends
+--                               -- first). Said again it does nothing new. The controller drops it at the tick after its
+--                               -- model goes
+--   dance.step(now)             -- one stage tick: each dancer's DanceStint.tick (its moves, drifts, shuffles and walks
+--                               -- back; held by crowd:held). A stint run out starts the next at once, its sticks drawn
+--                               -- again: dancers never sit or leave the floor between stints, so the crowd stays whole. A
+--                               -- walk back runs on its own thread (o.spawn) with npc.walking set, nothing yielding here
+--   dance.freeSpot(npc) -> number? -- claims a free spot of npc.area, anywhere on its drift's points
+--   dance.throwOnDrop(payload)  -- the drop signal's listener: on a peak its dancers on their spots throw by ClubCrowdThrow's
+--                               -- rule, toward o.faces
 --   The DJs' acts (their moves stay VenueStage's draw, DjRoster.pickMove over C.Dances; the controller only times them):
 --   dance.enlist(npc)           -- once it is in: on o.djs' list (its stint with a role: no sticks, no moments or
 --                               -- pairs, never its play), so that controller's lock keeps its act on the beat every LockTick
@@ -43,20 +51,26 @@
 --                               -- hears), kept for dropMove and calling each of dance.onDrop
 --   dance.onTrack, onDrop, onClock -- those listener lists, VenueDjs' subscribing through the stage
 --
--- Opts: id (the venue's), C (Kit.ClubLife: the controller's Values, MoveChange, ClubberShare, Fade), crowd (the crowd's
+-- Opts: id (the venue's), C (Kit.ClubLife: the controller's Values, DanceStint's, ClubberShare, Fade, StickName), crowd (the crowd's
 -- controller), djs (the DJs'), rng (a Random), clock (() -> seconds, the stage tick's), unit (KeyedRandom.unit), fromInt
 -- (KeyedRandom.fromInt), lag (ClubDance.lag), loadDances (ClubLifeSpots.loadDances), role (the DJs' npc.role,
 -- Kit.ClubLife.Client.DjHype), dropKind (ClubCues.KIND.drop), fire (cue) (the drop signal's Fire), delay (task.delay),
 -- player (() -> Instance?, the zone player), playing (player) -> Playing? (ClubLifeMusic.playingOf), source (the beat
--- source), beat (ClubBeat: follow, isPeak, isMajor), seekJump (Kit.ClubLife.Client.SeekJump).
+-- source), beat (ClubBeat: follow, isPeak, isMajor), seekJump (Kit.ClubLife.Client.SeekJump), the stint's: eventOn, hold,
+-- setAction and animate (NpcBody's), freeSpot (npc, near?) (ClubLifeSpots.freeSpotBy), release (Claims.release), facing
+-- (ClubLifeSpots.facingToward), walkBack (NpcWalk.walkBack), spawn (task.spawn), warn (the venue's warner), and the throw's:
+-- faces (the point its crowd faces, the floor's centre), throwFrom, aim (Vector3.new).
 -- Mirror of studio/club/VenueDance.luau in the project folder.
+local ClubCrowdThrow = require("./ClubCrowdThrow")
 local ClubLifeNames = require("./ClubLifeNames")
 local DanceCrowd = require("./DanceCrowd")
+local DanceStint = require("./DanceStint")
 
 local VenueDance = {}
 
 -- between a look's name and the arrival in a dancer's unique name
 local NAME_SEP = "#"
+local WALK_BACK_FAILED = "a dancer's walk back failed: it dances on from where it stands"
 
 -- the place's modules VenueDance.start reads (types only, never run, so this module loads offline)
 type ClubBeat = typeof(require(game:GetService("ReplicatedStorage").DalbitClub.ClubBeat))
@@ -70,7 +84,7 @@ type Playing = typeof(assert((require("./ClubLifeMusic").playingOf(nil :: never)
 -- NpcBody's record with the stage's fields, a table keyed by name as ClubLifeState's Npc is
 export type Npc = { [string]: any }
 export type Cue = { track: string, kind: string, time: number, peak: boolean }
-export type Values = DanceCrowd.Values & { MoveChange: { number }, ClubberShare: number, Fade: number }
+export type Values = DanceCrowd.Values & DanceStint.Values & { ClubberShare: number, Fade: number, StickName: string }
 export type Opts = {
 	id: string,
 	C: Values,
@@ -91,6 +105,19 @@ export type Opts = {
 	source: BeatSource,
 	beat: ClubBeat,
 	seekJump: number,
+	eventOn: () -> boolean,
+	hold: (npc: Npc, anchored: boolean) -> (),
+	setAction: (npc: Npc, track: nil) -> (),
+	animate: (npc: Npc) -> (),
+	freeSpot: (npc: Npc, near: Vector3?) -> number?,
+	release: (key: string, npc: Npc) -> (),
+	facing: (feet: Vector3) -> CFrame,
+	walkBack: (npc: Npc, goal: Vector3, reach: number, face: CFrame) -> (boolean, string?),
+	spawn: (fn: () -> ()) -> (),
+	warn: (reason: string, detail: string?) -> (),
+	faces: Vector3,
+	throwFrom: (model: Model, aim: Vector3) -> boolean,
+	aim: (x: number, y: number, z: number) -> Vector3,
 }
 export type StartOpts = {
 	D: Deps,
@@ -103,6 +130,12 @@ export type StartOpts = {
 	dalbit: Instance,
 	warn: (reason: string, detail: string?) -> (),
 	connections: { RBXScriptConnection },
+	spots: {
+		freeSpotBy: (rng: Random, npc: Npc, near: Vector3?) -> number?,
+		facingToward: (rng: Random, feet: Vector3, toward: Vector3) -> CFrame,
+	},
+	faces: Vector3,
+	throwFrom: (model: Model, aim: Vector3) -> boolean,
 }
 export type Dance = {
 	named: (npc: Npc, arrival: number) -> (),
@@ -110,6 +143,8 @@ export type Dance = {
 	arrived: (npc: Npc) -> (),
 	left: (npc: Npc) -> (),
 	step: (now: number) -> (),
+	freeSpot: (npc: Npc) -> number?,
+	throwOnDrop: (payload: unknown) -> (),
 	enlist: (npc: Npc) -> (),
 	perform: (npc: Npc, name: string) -> (),
 	dropMove: (npc: Npc, track: AnimationTrack, name: string, onPlay: (() -> ())?) -> (),
@@ -121,15 +156,97 @@ export type Dance = {
 
 function VenueDance.new(o: Opts): Dance
 	local C, crowd, djs, rng = o.C, o.crowd, o.djs, o.rng
-	local nextMove: { [Npc]: number } = {} -- the dancers on their spots, and when each changes move
+	local stints: { [Npc]: DanceStint.Stint } = {} -- the dancers on their spots
+	local walkingBack: { [Npc]: boolean } = {} -- those on a walk back's thread, ticked no more until it ends
 	local lastDrop: { track: string, time: number }? = nil
 	local onTrack: { (key: string) -> () } = {}
 	local onDrop: { () -> () } = {}
 	local onClock: { (left: number?, now: number) -> () } = {}
 
-	local function gapFrom(now: number): number
-		return now + rng:NextNumber(C.MoveChange[1], C.MoveChange[2])
+	-- the walk back on a thread of its own: nothing yields in the tick. npc.walking keeps a new walk or a removal off it;
+	-- a stint ended meanwhile (dance.left) finishes now, as the walk has put the dancer's posture back
+	local function walkOff(floor: DanceStint.Floor, npc: Npc, fn: () -> ())
+		walkingBack[npc] = true
+		npc.walking = true
+		o.spawn(function()
+			local ok, err = pcall(function(): string?
+				fn()
+				return nil
+			end)
+			if not ok then
+				o.warn(WALK_BACK_FAILED, tostring(err))
+			end
+			walkingBack[npc] = nil
+			if stints[npc] == nil then
+				DanceStint.finish(floor, npc)
+			end
+			npc.walking = false
+		end)
 	end
+
+	local floor: DanceStint.Floor
+	floor = {
+		C = C,
+		rng = rng,
+		clock = o.clock,
+		eventOn = o.eventOn,
+		play = function(npc: Npc)
+			crowd:play(npc)
+		end,
+		held = function(npc: Npc): boolean
+			return crowd:held(npc)
+		end,
+		stint = function(npc: Npc)
+			crowd:stint(npc)
+		end,
+		rest = function(npc: Npc)
+			crowd:rest(npc)
+		end,
+		hold = o.hold,
+		setAction = o.setAction,
+		animate = o.animate,
+		freeSpot = o.freeSpot,
+		release = o.release,
+		facing = o.facing,
+		walkBack = o.walkBack,
+		walkOff = function(npc: Npc, fn: () -> ())
+			walkOff(floor, npc, fn)
+		end,
+		warn = function(message: string)
+			o.warn(message)
+		end,
+	}
+
+	-- one dancer's tick: a stint run out starts the next, its first tick the next one's; its model gone, it is dropped
+	local function stepDancer(npc: Npc, st: DanceStint.Stint, now: number)
+		if npc.model.Parent == nil then
+			stints[npc] = nil
+		elseif DanceStint.running(floor, st, now) then
+			DanceStint.tick(floor, npc, st, now)
+		else
+			DanceStint.finish(floor, npc)
+			stints[npc] = DanceStint.begin(floor, npc, DanceStint.length(floor))
+		end
+	end
+
+	-- the dancers on their spots holding sticks now
+	local function stickHolders(): { Npc }
+		local holders: { Npc } = {}
+		for npc in stints do
+			if ClubCrowdThrow.holding(npc, C.StickName) then
+				table.insert(holders, npc)
+			end
+		end
+		return holders
+	end
+
+	local throwOpts: ClubCrowdThrow.Opts = {
+		holders = stickHolders,
+		centre = o.faces,
+		rng = rng,
+		throwFrom = o.throwFrom,
+		aim = o.aim,
+	}
 
 	-- plays a one-shot at the rate now, into (track seconds of playback) seconds in when given, then calls onPlay
 	local function playShot(track: AnimationTrack, name: string, into: number?, onPlay: (() -> ())?)
@@ -168,28 +285,28 @@ function VenueDance.new(o: Opts): Dance
 			o.loadDances(npc)
 		end,
 		arrived = function(npc: Npc)
-			npc.align.CFrame = npc.root.CFrame.Rotation
-			npc.humanoid.AutoRotate = false
-			npc.align.Enabled = true
-			crowd:stint(npc)
-			crowd:play(npc)
-			nextMove[npc] = gapFrom(o.clock())
+			stints[npc] = DanceStint.begin(floor, npc, DanceStint.length(floor))
 		end,
 		left = function(npc: Npc)
-			npc.align.Enabled = false
-			npc.humanoid.AutoRotate = true
-			nextMove[npc] = nil
-			crowd:rest(npc)
-		end,
-		step = function(now: number)
-			for npc, at in nextMove do
-				if now >= at then
-					nextMove[npc] = gapFrom(now)
-					if not crowd:held(npc) then
-						crowd:play(npc)
-					end
+			if stints[npc] ~= nil then
+				stints[npc] = nil
+				if walkingBack[npc] == nil then
+					DanceStint.finish(floor, npc)
 				end
 			end
+		end,
+		step = function(now: number)
+			for npc, st in stints do
+				if walkingBack[npc] == nil then
+					stepDancer(npc, st, now)
+				end
+			end
+		end,
+		freeSpot = function(npc: Npc): number?
+			return o.freeSpot(npc, nil)
+		end,
+		throwOnDrop = function(payload: unknown)
+			ClubCrowdThrow.onDrop(payload, throwOpts)
 		end,
 		enlist = function(npc: Npc)
 			npc.role = o.role
@@ -305,7 +422,7 @@ function VenueDance.start(s: StartOpts): Dance
 		})
 	end
 	local Attr = ClubLifeNames.Attr
-	return VenueDance.new({
+	local dance = VenueDance.new({
 		id = venue.id,
 		C = C,
 		crowd = controller(Attr.ShowBeatDancers),
@@ -329,7 +446,32 @@ function VenueDance.start(s: StartOpts): Dance
 		source = source,
 		beat = D.ClubBeat,
 		seekJump = C.Client.SeekJump,
+		eventOn = function(): boolean
+			return clubState:GetAttribute(names.event.event) == true
+		end,
+		hold = NpcBody.hold,
+		setAction = function(npc: Npc, track: nil)
+			NpcBody.setAction(npc, track)
+		end,
+		animate = NpcBody.animate,
+		freeSpot = function(npc: Npc, near: Vector3?): number?
+			return s.spots.freeSpotBy(rng, npc, near)
+		end,
+		release = D.Claims.release,
+		facing = function(feet: Vector3): CFrame
+			return s.spots.facingToward(rng, feet, s.faces)
+		end,
+		walkBack = D.NpcWalk.walkBack,
+		spawn = function(fn: () -> ())
+			task.spawn(fn)
+		end,
+		warn = s.warn,
+		faces = s.faces,
+		throwFrom = s.throwFrom,
+		aim = Vector3.new,
 	})
+	table.insert(s.connections, signal.Event:Connect(dance.throwOnDrop))
+	return dance
 end
 
 return table.freeze(VenueDance)

@@ -2,7 +2,7 @@
 -- The glowstick throw (docs/detail-notes/b4-features-design.md item 6, "Club only"): the owner of the thrown sticks on
 -- a show venue's floor (Kit.ShowVenues; one folder for every venue). A player's throw comes through the player system's sticks remote (Kit.Emotes.RemoteSticks, which
 -- checks the verb, the aim, its own limiter, the Glowsticks attribute and a live character, then calls throw); the
--- crowd's come from ClubLifeDancer on a peak drop (throwFrom). Values ClubThrowConfig; rules ClubThrowRules; names
+-- crowds' come from ClubCrowdThrow on a peak drop, each venue's on this same floor (throwFrom). Values ClubThrowConfig; rules ClubThrowRules; names
 -- ClubThrowNames (ReplicatedStorage.DalbitClub); the stick's look ClubStick, the held sticks' own. It requires none of
 -- the ClubLife graph (ClubLifeDeps waits for the NPC and sound modules): Kit by a typed require, the venues' boxes through
 -- VenueHere (each venue's published ClubNames.Geometry attributes), read at each throw.
