@@ -2345,6 +2345,7 @@ Spec: `docs/prompts/46-stadium-lights-lasers.md`. The show client's calls.
     `Djs.OnStage` is 4, the first of the cast in order (Dain, Yeseo, Lumi, Ahyoung); the other three stay in `Kit` and
     `SeoulLookData`, unspawned. On the 10 counters the hype DJs hold C1, C4 and C7 and the headliner starts on C9.
 13. Stadium DJ swaps (items 25 and 27, the user: "They swap out by taking the elevator or walking the staircase", then "ONLY have the staircase"): the stairs alone; the DJ coming sets off the walk's length before the track change, the DJ going leaves at it; all 7 spawn, the waiters in the DJ green room.
+14. True blue in quiet moments (item 35, the user: "True blue in quiet moments"): `RoomWash` rescales the ambient wash's mix to `min(mix / floor, 1)` with the venue's `Show.Arch.floor`, so a row at the floor shows full `Kit.LightColorBlue` in both venues and on the glowsticks; every other role keeps the row's intensity, and the numerics inputs don't change.
 
 ## Brief 46 (b1): the stadium's rig and movement data (2026-11-06)
 
