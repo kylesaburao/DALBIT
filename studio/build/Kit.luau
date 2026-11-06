@@ -8303,7 +8303,8 @@ do
 	-- room's flash plan sees the same laser onsets as ECLIPSE's rows. Shares are multiples of a fifth, so with a laser's
 	-- five rays every laser lights the same count and no arc of the ring goes dark. Big scenes run short periods: HAMMER's
 	-- whole bowl swings as one and lands at each end on the beat; HYPNOSIS and TIDAL chase round the ring. Quiet scenes
-	-- float: VOID and NOCTURNE stay slow with a beam on every laser; ORBIT and AFTERGLOW scan the roof's underside only
+	-- float: VOID and NOCTURNE stay slow with a beam on every laser; ORBIT and AFTERGLOW alone stay aimed up (the
+	-- pylon lasers clearing the rings onto the roof's underside at the top of their tilt, the rest stopping on the rings)
 	local STADIUM_LASER_ROWS = table.freeze({
 		Nocturne = table.freeze({ look = "curtain", relationship = "independent", periodBeats = 32, activeShare = 0.2 }),
 		Orbit = table.freeze({ look = "roof_sweep", relationship = "ring_chase", periodBeats = 16, activeShare = 0.4 }),
@@ -8352,19 +8353,21 @@ do
 		}),
 	})
 	-- the lasers' tuning the stadium changes from Show.Lasers. spreadShare + scanAmplitude reaches x 1 and no further, as a
-	-- ray past it goes dark: a scan of 0.6 sweeps Out by 72 degrees of its 120. baseTilt holds every class over the crowd;
-	-- tiltAmplitude keeps a roof sweep above 15 degrees in every class's window; tunnelRadius takes SUPERNOVA's ring across
-	-- the whole tilt range; accentRest colours every beam, white only on a hit (the user: "Mostly colour, white on
-	-- hits"). Pulse timings and levels stay ECLIPSE's
+	-- ray past it goes dark: a scan of 0.6 sweeps Out by 72 degrees of its 120. baseTilt rests every look low over the
+	-- crowd in the Beams' pitch windows; tiltAmplitude lifts one to the rings' height and drops a roof sweep from the top;
+	-- tunnelRadius and tunnelCenterY keep SUPERNOVA's ring wide, from the bottom of the tilt range to a little short of the
+	-- top; accentRest colours every beam, white only on a hit (the user: "Mostly colour, white on hits"). Pulse timings and
+	-- levels stay ECLIPSE's
 	local STADIUM_LASER_TUNING = table.freeze({
 		spreadShare = 0.4,
 		scanAmplitude = 0.6,
 		driftAmplitude = 0.2,
-		baseTilt = 0.35,
+		baseTilt = 0.22,
 		tiltAmplitude = 0.25,
 		fanClosing = 0.75,
 		latticeCrossing = 0.4,
-		tunnelRadius = 0.5,
+		tunnelRadius = 0.45,
+		tunnelCenterY = 0.45,
 		accentRest = true,
 	})
 	local STADIUM_ROOF_WIDTH = 1 -- roof_sweep's beam width scale, the other looks' own
@@ -8534,14 +8537,16 @@ do
 				-- and in (Wall, Speaker)
 				LaserPanOut = 60,
 				LaserPanIn = 45,
-				-- degrees of elevation a ray's y runs between: from a little down, which the head clip ends over heads,
-				-- up onto the roof's underside. Down hangs on the ring so takes the larger downward share
-				LaserPitchOutLow = -10,
-				LaserPitchOutHigh = 40,
-				LaserPitchDownLow = -30,
-				LaserPitchDownHigh = 30,
-				LaserPitchInLow = -5,
-				LaserPitchInHigh = 35,
+				-- degrees of elevation a ray's y runs between. A look's rest (Show.Lasers' baseTilt) aims down over the
+				-- bowl and crowd, where the head clip ends the beam; its lift reaches the rings' height; a roof sweep's
+				-- top is steep enough for a pylon lens to clear the outermost ring. Down hangs under that ring, so it
+				-- stops at level: any rise would end on its own band
+				LaserPitchOutLow = -40,
+				LaserPitchOutHigh = 65,
+				LaserPitchDownLow = -60,
+				LaserPitchDownHigh = 0,
+				LaserPitchInLow = -40,
+				LaserPitchInHigh = 80,
 				-- studs: a lit drum wash's SpotLight Range (StadiumFixtures). The built ClubPar's stops short of the floor:
 				-- the highest wash reaches the floor about 37 along its aim, so this is comfortably past that
 				WashRange = 45,
