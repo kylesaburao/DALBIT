@@ -14,8 +14,10 @@ The rule
   outermost spacing from the tripled production ring: tripled production mid + k (archive production mid - archive
   secondary mid), k = 1..NEW_RINGS. Each takes the production ring's tripled section, centred on its mid radius, and
   its heights.
-- Each house ring carries as many heads as the production ring, at the same angles (answer 18: 48 at 7.5 degrees from
-  the production ring's first), on the production heads' radial offset from their ring's mid.
+- Each house ring carries as many heads as the production ring, at the same angles (answer 18: 48 places at 7.5
+  degrees from the production ring's first), on the production heads' radial offset from their ring's mid.
+- Every ring keeps one place in RING_HEAD_KEEP_EVERY by azimuth (brief 46 answer 1), the same places on each ring, so
+  each stays evenly spaced. A kept head keeps its place's number.
 
 API
     THICKEN, NEW_RINGS                     the factor and the house ring count
@@ -30,6 +32,7 @@ API
                                            ring's archive width, depth and top
     head_angles(first, count) -> [angle]   count angles a full turn apart / count, from first, counter-clockwise
     head_numbers(ring_index, count) -> [n]   the house heads' numbers on house ring ring_index (1-based)
+    RING_HEAD_KEEP_EVERY, keeps_head(k) -> bool   whether place k (0-based, by azimuth) on a ring keeps its head
     trimmed(a, b, centre, bands) -> (a, b)   a radial member's ends moved along it to the faces of the bands (inner,
                                            outer) its ends stand in: its inner end to that band's outer face, its outer
                                            end to that band's inner face; an end in no band stays
@@ -55,6 +58,7 @@ NEW_RING_ID = "house.rigging.outer_annulus.%03d"
 NEW_HEAD_ID = "production.moving_head.%03d"
 NEW_HEAD_KEY = "Head%03d"
 NEW_HEAD_FIRST = 73   # the stadium's 72 heads (24 pylon, 48 ring) hold 001..072
+RING_HEAD_KEEP_EVERY = 3   # a ring keeps every third head by azimuth (brief 46 answer 1)
 FULL_TURN = 360.0
 
 
@@ -88,6 +92,11 @@ def head_numbers(ring_index, count):
     """The module docstring's head_numbers."""
     start = NEW_HEAD_FIRST + (ring_index - 1) * count
     return list(range(start, start + count))
+
+
+def keeps_head(k):
+    """The module docstring's keeps_head."""
+    return k % RING_HEAD_KEEP_EVERY == 0
 
 
 def _radius(p, centre):
