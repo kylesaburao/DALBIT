@@ -85,6 +85,8 @@ def test_aims():
 def test_layout():
     comps = [compound(i) for i in range(1, PYLONS + 1)]
     rows = lz.pylon_layout(1, comps, (0.0, 0.0), DRUM_R, own_lasers(comps[0]))
+    want = lz.drum_reach(rows[0]["Lens"], rows[0]["Yaw"], lz.WALL_FAN, lz.WALL_TILT, (0.0, 0.0), DRUM_R) + lz.BEHIND_DRUM
+    check("layout: a wall lens reaches behind the drum", abs(rows[0]["Reach"] - want) < TOL, repr(rows[0]["Reach"]))
     check("layout: wall, wall, speaker, speaker", [r["Aim"] for r in rows]
           == [lz.AIM["Wall"], lz.AIM["Wall"], lz.AIM["Speaker"], lz.AIM["Speaker"]])
     check("layout: on the two inner columns in turn", [r["Column"] for r in rows]
