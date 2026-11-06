@@ -21,7 +21,7 @@
 --                 the rig's, by radius with ties by declaration); a plan with no such rows
 --                 has no such domain
 --     emitters    StadiumBlastsPlan.emitters: the jets round the bowl and the one confetti id; no sparks
---     zones       none: the stadium has no haze renderer, so RoomShow's hasAtmosphere stays false
+--     zones       none: the stadium's haze is StadiumHaze's, off the room bus, so RoomShow's hasAtmosphere stays false
 --   SeoulRoom.fixtures(plan, kit, led) -> RoomBus.Fixtures
 --     EclipseRoom.fixtures' shape, for VenueRigSession's own RoomLed: led.LedWalls one RoomLed.Fixture per domain above
 --     (domainId and key the id, cols its sampleCount, rows 1), led.Glass and led.Leak empty, no vip; bars the bars' domain
