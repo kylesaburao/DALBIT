@@ -1,8 +1,8 @@
 --!strict
 -- A show venue's runner signals on the server (brief 42 answer 39 item 8): its crowd level, read from the sky's
--- Configuration, and its clock. Thin glue: the runners (VenueCrowd, VenueDjs) take these as their injected readers and
--- subscriptions. Every connection made goes into the caller's list, disconnected with the venue's other connections;
--- no module state.
+-- Configuration, its clock, and its event folder and signals. Thin glue: the runners (VenueCrowd, VenueDjs) take these as
+-- their injected readers and subscriptions. Every connection made goes into the caller's list, disconnected with the
+-- venue's other connections; no module state.
 --
 --   VenueSignals.level(o) -> Level
 --       -- the venue's resolved crowd level: the attribute o.attribute (VenueCrowdRules.levelAttribute(Kit.ShowCrowd,
@@ -17,8 +17,15 @@
 --   VenueSignals.clock(alive, period) -> (callback(now)) -> disconnect
 --       -- one loop for the venue: every period seconds (Kit.ClubLife.Tick) while alive() it calls each subscriber with
 --       -- os.clock(); it starts with the first subscriber and ends once alive() is false
+--   VenueSignals.stateFolder(storage, event) -> Folder
+--       -- a venue's club event folder, storage.<event.folder> (event: ClubLifeVenue's EventNames), made when missing,
+--       -- its event attribute false and its count 0 when unset. Nothing yields between the look and the make, so two
+--       -- callers share one folder
+--   VenueSignals.bindable(folder, name) -> BindableEvent  -- the folder's BindableEvent called name, made when missing
 -- Mirror of studio/club/VenueSignals.luau in the project folder. Tested by studio/club/tests/venuesignals.luau.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local N = require("./ClubLifeNames")
 
 local VenueSignals = {}
 
@@ -27,6 +34,8 @@ local VenueSignals = {}
 VenueSignals.PUBLISH_GRACE = 30
 
 export type Warner = (reason: string, detail: string?) -> ()
+-- a venue's event folder names (ClubLifeVenue's EventNames)
+export type EventNames = { folder: string, event: string, count: string }
 export type LevelOpts = {
 	id: string,
 	folder: string,
@@ -131,6 +140,35 @@ function VenueSignals.clock(alive: () -> boolean, period: number): (callback: (n
 			end
 		end
 	end
+end
+
+function VenueSignals.stateFolder(storage: Instance, event: EventNames): Folder
+	local found = storage:FindFirstChild(event.folder) :: Folder?
+	if found == nil then
+		local made = Instance.new(N.Class.Folder) :: Folder
+		made.Name = event.folder
+		made.Parent = storage
+		found = made
+	end
+	local folder = found :: Folder
+	if folder:GetAttribute(event.event) == nil then
+		folder:SetAttribute(event.event, false)
+	end
+	if folder:GetAttribute(event.count) == nil then
+		folder:SetAttribute(event.count, 0)
+	end
+	return folder
+end
+
+function VenueSignals.bindable(folder: Instance, name: string): BindableEvent
+	local found = folder:FindFirstChild(name)
+	if found ~= nil and found:IsA(N.Class.BindableEvent) then
+		return found :: BindableEvent
+	end
+	local made = Instance.new(N.Class.BindableEvent) :: BindableEvent
+	made.Name = name
+	made.Parent = folder
+	return made
 end
 
 return table.freeze(VenueSignals)

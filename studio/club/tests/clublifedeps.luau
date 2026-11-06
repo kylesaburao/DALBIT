@@ -80,7 +80,7 @@ local function harness(): any
 	assert(chunk ~= nil, tostring(err))
 	setfenv(chunk, env)
 	local deps = chunk()
-	function h.cuesOf(config: string?): (key: string) -> any
+	function h.cuesOf(config: string?, warner: any): (key: string) -> any
 		return deps.sourceFor({
 			name = "venue",
 			tracks = {},
@@ -90,6 +90,7 @@ local function harness(): any
 			maxLate = 1,
 			config = config,
 			cueMapAttribute = PREFIX,
+			warn = warner,
 		}).cuesOf
 	end
 	return h
@@ -112,6 +113,21 @@ test("a venue whose named Configuration is absent warns, naming the venue and th
 		"the module and venue: " .. h.warnings[1]
 	)
 	eq(string.find(h.warnings[1], TRACK, 1, true) ~= nil, true, "the track: " .. h.warnings[1])
+end)
+
+test("a venue with its own warner says the absent Configuration through it, for every track", function()
+	local h = harness()
+	local said: { any } = {}
+	local cuesOf = h.cuesOf(CONFIG, function(reason: string, detail: string?)
+		table.insert(said, { reason = reason, detail = detail })
+	end)
+	eq(cuesOf(TRACK), nil, "no cues")
+	eq(cuesOf(TRACK .. "2"), nil, "no cues for the next track")
+	eq(#h.warnings, 0, "no warning of its own")
+	eq(#said, 2, "through the warner, which says one reason and detail once")
+	eq(said[1].reason, said[2].reason, "one reason")
+	eq(said[1].detail, CONFIG, "its detail the Configuration")
+	eq(said[2].detail, CONFIG, "whichever the track")
 end)
 
 test("a venue's published map is parsed, and its unreadable entries warned", function()
