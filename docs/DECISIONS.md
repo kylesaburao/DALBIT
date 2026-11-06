@@ -2312,3 +2312,27 @@ b3's design calls inside brief 41 item 19, accepted by the director (2026-11-02)
 7. The flash ranks, the cluster window and the gate tolerance are per-venue Kit values the adapter fills.
 8. The room's flash plan uses the venue's maxRate. The player's ComfortPolicy.flashMaxRate reaches the context but no
    room family reads it; both are the user's 3 a second.
+
+## Brief 46 (b2): the stadium's colours, cones and lasers (2026-11-06)
+Spec: `docs/prompts/46-stadium-lights-lasers.md`. The show client's calls.
+1. Colours go through the room frame's accent and roles and `VenueColours` (the owner of ECLIPSE's rules for a rig with
+   no ClubRig), so there's no second colour rule. Heads, cones, floor patches and laser beams take part. Laser lens
+   colours on the stadium are out of scope: the lenses keep their built colour.
+2. Each cone ribbon has its own length, from one axis raycast: the least of ConeReach, its stop on the axis hit's plane
+   and its stop on the plan's floor plane, so no ribbon draws under either at any tilt.
+3. A head's SpotLight Range is clamped to the lens's height over the plan's floor (`ConeShape.spotRange`), because the
+   built light casts no shadows and the pylon heads otherwise lit the levels below.
+4. A stadium laser stops on non-rig parts, Speaker models (other than its own pylon's) and other pylons' Compounds. The
+   rig's Frame is excluded whole, `Frame.PaSteel` included (`StadiumLaserStops`).
+5. The streaming limit (`BeamLimit`) applies only when the cast hits nothing: the roof's real underside is above the dry
+   zone's ZMax in places, so it must never cut a beam the world would stop later.
+6. One laser system on every venue (`LaserSystem`, `BeamCast`, `LaserAims`, `LaserFan`), the user: "Do the entire
+   refactor - it makes no sense to have to maintain 3 systems". `ClubRigLasers` stays as a thin forward for the Build
+   file `ClubRig.client.luau`.
+7. The deletes, the user's yes in brief 46 item 12: `studio/club/client/RaveRigLasers.luau` and
+   `studio/club/client/StadiumLasers.luau`. They stay on the branch until the director moves each place.
+8. `DryZone` reads the plan's polygons as generated: `DryZone.DentTolerance` is the rounding dent that still reads as
+   convex, and `DryZone.inside` is a ray-crossing test, in either winding.
+9. Three old ECLIPSE laser bugs fixed in the move (the user: "Stop carrying over old bugs/test errors, and fix them
+   too"): `clearColours` marks the written keys stale, so new values show at once; `writeClub` at Blue hands back the
+   built colours, once; `write` sizes its arrays from the largest unit.
