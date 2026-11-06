@@ -7,6 +7,7 @@ local EclipseRoom = require("../client/EclipseRoom")
 local SeoulManifest = require("../client/SeoulManifest")
 local SeoulRoom = require("../client/SeoulRoom")
 local SeoulPlan = require("../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
+local PreparedTypes = require("../client/PreparedTrackTypes")
 local ShowTypes = require("../client/Show/ShowTypes")
 local TrackData = require("../client/Show/TrackData")
 local TrackCues = require("../client/Show/TrackCues")
@@ -30,7 +31,8 @@ local function quote(value: string): string
 	return '"' .. escaped .. '"'
 end
 
-local function json(value: unknown): string
+local function json(value: unknown, path: string?): string
+	local here = if path ~= nil then path else "root"
 	if type(value) == "string" then
 		return quote(value)
 	elseif type(value) == "boolean" then
@@ -46,7 +48,7 @@ local function json(value: unknown): string
 		end
 		return string.format("%.17g", value)
 	end
-	assert(type(value) == "table", "prepare_shows: non-data value " .. type(value))
+	assert(type(value) == "table", "prepare_shows: non-data value " .. type(value) .. " at " .. here)
 	local record = value :: { [string | number]: unknown }
 	local keys: { string | number } = {}
 	local numeric = true
@@ -65,13 +67,13 @@ local function json(value: unknown): string
 	if numeric and #keys > 0 then
 		for i, key in keys do
 			assert(key == i, "prepare_shows: sparse or mixed numeric table")
-			table.insert(parts, json(record[key]))
+			table.insert(parts, json(record[key], here .. "." .. tostring(key)))
 		end
 		return "[" .. table.concat(parts, ",") .. "]"
 	end
 	for _, key in keys do
 		assert(type(key) == "string", "prepare_shows: mixed table")
-		table.insert(parts, quote(key) .. ":" .. json(record[key]))
+		table.insert(parts, quote(key) .. ":" .. json(record[key], here .. "." .. tostring(key)))
 	end
 	return "{" .. table.concat(parts, ",") .. "}"
 end
@@ -91,7 +93,16 @@ for _, venue in VENUES do
 		{ flashMaxRate = venue.Show.Flash.MaxRate, reduceMotion = false },
 		{ flashMaxRate = venue.Show.Flash.MaxRate, reduceMotion = true },
 	}
-	print(RECORD .. json({ venueId = venue.Id, keys = keys, policies = policies }))
+	print(
+		RECORD
+			.. json({
+				venueId = venue.Id,
+				keys = keys,
+				policies = policies,
+				schemaVersion = PreparedTypes.SchemaVersion,
+				inputVersion = PreparedTypes.InputVersion,
+			})
+	)
 	if mode == MODE_COVERAGE then
 		continue
 	end
