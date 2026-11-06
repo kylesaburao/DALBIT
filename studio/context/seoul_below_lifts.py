@@ -48,6 +48,7 @@ API
     lift_fields(layout, kit) -> [Tower]     LiftFields: b3's Kit.Lifts.Towers records (LiftTowers' Tower type), pure
     LIFT_FIELDS_TYPE                        their Luau type text (seoul_below's luau_types)
     check(record, values) -> dict           a record's geometry; raises ValueError naming the lift and the reason
+    exit_lane(record, width, depth) -> poly the plan rectangle out of the door, on the door face, centred on the door
     lift_values(house) -> mapping           the values the lifts use (the kit's house() and the lift's own)
     NAMES                                   every name the lift runtime finds, read from its own tables
 
@@ -266,6 +267,21 @@ def _check_stops(rec):
     return stops
 
 
+def _door_depth(rec):
+    """The shaft's size along door_yaw (U in check): the door face stands half of it from the shaft's centre."""
+    shaft = rec["shaft"]
+    return shaft["d"] if _same_yaw((rec["door_yaw"] - shaft["yaw"]) % HALF_TURN, QUARTER_TURN) else shaft["w"]
+
+
+def exit_lane(rec, width, depth):
+    """The plan rectangle a person walks out of the lift through at every stop (the stops stack at one plan x, y):
+    width wide, centred on the door, from the door face depth out along door_yaw. Counter-clockwise."""
+    du, dv = _dir(rec["door_yaw"]), _dir(rec["door_yaw"] + QUARTER_TURN)
+    reach = _door_depth(rec) / 2
+    corner = [(reach, -width / 2), (reach + depth, -width / 2), (reach + depth, width / 2), (reach, width / 2)]
+    return [(rec["shaft"]["cx"] + u * du[0] + v * dv[0], rec["shaft"]["cy"] + u * du[1] + v * dv[1]) for u, v in corner]
+
+
 def check(rec, val):
     """A Lift record's geometry in its frame (u out of the door, v along the face, z above the street); raises
     ValueError naming the lift and the reason when the record can't be built."""
@@ -280,7 +296,8 @@ def check(rec, val):
     turn = (rec["door_yaw"] - shaft["yaw"]) % HALF_TURN
     if not (_same_yaw(turn, 0.0) or _same_yaw(turn, QUARTER_TURN)):
         _fail(rec, "door_yaw %s isn't a quarter turn from the shaft's yaw %s" % (rec["door_yaw"], shaft["yaw"]))
-    U, V = (shaft["d"], shaft["w"]) if _same_yaw(turn, QUARTER_TURN) else (shaft["w"], shaft["d"])
+    U = _door_depth(rec)
+    V = shaft["w"] if _same_yaw(turn, QUARTER_TURN) else shaft["d"]
     T, dh = val["WALL_T"], val["LIFT_DOOR"] / 2
     void = (-U / 2 + T, U / 2 - T, -V / 2 + T, V / 2 - T)
     # the car (inside size) in the void with its walls, front wall and running gaps (LiftGeometry.shaftAt's)

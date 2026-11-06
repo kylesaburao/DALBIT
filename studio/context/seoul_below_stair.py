@@ -46,7 +46,9 @@ Reading a Stair record (contract "Layout records")
   and nor is a landing at its top, which is that floor (the spiral's last step onto s2's deck).
 - A flight or landing whose soffit would come less than DOOR_H over the floor under it is built solid to the floor
   (as the house's lower flight); over another flight or landing it is a waist or slab with DOOR_H clear, or
-  ValueError.
+  ValueError. A solid flight's treads over the exit lane of a lift door at the stair's floor (seoul_below_lifts.
+  exit_lane, an aisle wide and deep; layout["Lifts"]) stay on a waist, as they must keep the door walkable: ValueError
+  when such a tread's soffit is under DOOR_H.
 - Open edges: each tread's and landing's edge is walled (the well wall or the core beside it), joined (another tread
   or landing within a riser), or open. An open edge over a drop of more than a riser gets the glass guard.
 - Joints (BUILDER.md "Joints"): a flight's guard or wall rail running on in line along a landing's edge meets the
@@ -66,6 +68,8 @@ Lights: a HwaWalkDown glow line under each flat soffit over a landing, one Led o
 import math
 import sys
 
+import seoul_below_lifts as lifts
+from seoul_below_base import AISLE
 from seoul_rows import LIGHT_KIT
 
 ROLE_STAIR = "stair"   # the Meta role of the stairs' parts: house.basement.stair.<nnn>
@@ -177,6 +181,7 @@ class Surface:
         self.kind, self.f, self.u0, self.u1, self.v0, self.v1, self.z0 = kind, f, u0, u1, v0, v1, z0
         self.name, self.fl = name, flight
         self.solid = False
+        self.hollow = frozenset()   # a solid flight's treads (1 to n - 1) on a waist: over a lift's exit lane
         self.opening = None   # the upper floor's opening test (_head_opening), set by _stair
 
     def contains(self, x, y, tol=EPS):
@@ -269,6 +274,31 @@ def settle(surfs, floor_z, H):
             else:
                 clear = min(clear, s.underside(u, H) - floor_z)
         s.solid = clear < H["DOOR_H"]
+
+
+def door_lanes(lift_records, floor_z):
+    """The exit lanes (plan rectangles) of the lift doors standing on the floor at floor_z."""
+    return [lifts.exit_lane(rec, AISLE, AISLE) for rec in lift_records
+            if any(abs(stop["z"] - floor_z) <= RISER_TOL for stop in rec["stops"])]
+
+
+def hollow_treads(s, lanes, floor_z, H):
+    """A solid flight's treads over any of the lanes (plan polygons): they stay on the waist. ValueError when a
+    tread's soffit there is under DOOR_H over the floor."""
+    if s.kind != SURF_FLIGHT or not s.solid:
+        return frozenset()
+    T, hollow = s.fl["T"], set()
+    for lane in lanes:
+        local = [_local(s.f, x, y) for x, y in lane]
+        us, vs = [p[0] for p in local], [p[1] for p in local]
+        for k in range(1, s.fl["n"]):
+            if min(us) < k * T - EPS and max(us) > (k - 1) * T + EPS and min(vs) < s.v1 - EPS and max(vs) > s.v0 + EPS:
+                soffit = s.underside((k - 1) * T, H) - floor_z
+                if soffit < H["DOOR_H"] - RISER_TOL:
+                    raise ValueError("seoul_below_stair: %s tread %d stands in a lift's exit lane with %.2f under it, "
+                                     "under DOOR_H %s" % (s.name, k, soffit, H["DOOR_H"]))
+                hollow.add(k)
+    return frozenset(hollow)
 
 
 def edge_state(s, x, y, z_s, surfs, well_f, well, core_f, core, floor_z, R, reach=0.0):
@@ -386,25 +416,28 @@ def runs(segs, state):
 
 
 def _flight(em, s, kit, H):
-    """A flight's steps (solid to the floor, or a riser each on a sloped waist with wedges filling under each step),
-    its nosings and the Led on its middle nosing."""
+    """A flight's steps (solid to the floor, or a riser each on a sloped waist with wedges filling under each step;
+    a solid flight's hollow treads on a waist of their own run), its nosings and the Led on its middle nosing."""
     g, f = s.fl, s.f
     n, R, T, L, W, z0 = g["n"], g["R"], g["T"], g["L"], g["W"], g[FL_Z0]
     slab, S, FIN = H["LANDING_SLAB"], kit.FLAG_STRUCT, kit.FIN
+    waisted = [k for k in range(1, n) if not s.solid or k in s.hollow]
     for k in range(1, n):
         top = z0 + k * R
-        bottom = s.floor_z if s.solid else top - R
+        bottom = top - R if k in waisted else s.floor_z
         em.box(f, (k - 0.5) * T, 0.0, bottom, T, W, top - bottom, FIN["wall"], "step", S)
-        if not s.solid:  # the notch between the step's underside and the waist: a right angle at its top front
+        if k in waisted:  # the notch between the step's underside and the waist: a right angle at its top front
             em.wedge(f, (k - 0.5) * T, 0.0, z0 + (k - 2) * R, W, T, R, FIN["wall"], "step", S, yaw=90.0, roll=180.0)
-    if not s.solid:
+    if waisted:
         a = math.atan(R / T)
         sa, ca = math.sin(a), math.cos(a)
         hp = slab * ca
         top0 = z0 - R  # the waist's top line through every step's back bottom corner
-        u_br, z_br = L + hp * sa, top0 + L * R / T - hp * ca
-        em.box(f, u_br / 2, 0.0, (top0 + z_br) / 2 - hp / 2, W, L / ca, hp, FIN["wall"], "waist", S, yaw=90.0,
-               roll=-math.degrees(a))
+        u_tl, u_end = (waisted[0] - 1) * T, waisted[-1] * T  # the run of the waisted treads
+        z_tl = top0 + u_tl * R / T
+        u_br, z_br = u_end + hp * sa, top0 + u_end * R / T - hp * ca
+        em.box(f, (u_tl + u_br) / 2, 0.0, (z_tl + z_br) / 2 - hp / 2, W, (u_end - u_tl) / ca, hp, FIN["wall"], "waist", S,
+               yaw=90.0, roll=-math.degrees(a))
     gt, gw = H["DIFFUSER_T"], H["GLOW_W"]
     lights = 0
     for i in range(n):  # a Glow strip on the top of every riser face, the top one the upper landing's edge
@@ -993,7 +1026,7 @@ def _head_opening(stair, flights, H, frame_cls):
     return inside
 
 
-def _stair(w, kit, H, stair, counter, in_pit, levels):
+def _stair(w, kit, H, stair, counter, in_pit, levels, lift_records=()):
     """One Stair record into its own model. Returns (model, lights)."""
     if stair.get("kind") not in KINDS:
         raise ValueError("seoul_below_stair: %s's kind %r isn't one of %s" % (stair.get("name"), stair.get("kind"),
@@ -1011,6 +1044,9 @@ def _stair(w, kit, H, stair, counter, in_pit, levels):
         s.head = well["z1"] if well is not None else stair.get(KEY_HEAD, math.inf)
         s.opening = opening
     settle(surfs, floor_z, H)
+    lanes = door_lanes(lift_records, floor_z)
+    for s in surfs:
+        s.hollow = hollow_treads(s, lanes, floor_z, H)
     well_f = frame_cls(well["cx"], well["cy"], 0.0, well["yaw"]) if well is not None else None
     core_f = frame_cls(core["cx"], core["cy"], 0.0, core["yaw"]) if core is not None else None
     if core is None and well is not None:
@@ -1111,4 +1147,4 @@ def build(ctx, layout, w, kit):
     rg = ring(pit) if pit is not None else None
     for stair in layout.get("Stairs", []):
         stair = _without_edge_steps(stair)
-        _stair(w, kit, H, stair, counter, _in_pit(stair, pit, rg), levels)
+        _stair(w, kit, H, stair, counter, _in_pit(stair, pit, rg), levels, layout.get("Lifts", ()))
