@@ -23,7 +23,10 @@
 --     window, with no hit its end on that line at the reach but for the head clip and the streaming limit (BeamLimit),
 --     whose rules hold at the new angles (a pylon lens's rising beam at ZMax over the roof, a ring lens above ZMax at the
 --     radius, a floor never reached); a stubbed hit shortens a beam to the hit, at a moved aim too; another pylon's
---     compound and speaker stop a beam, its own don't, at an inward aim too; a ring laser has no own; a still beam
+--     compound and speaker stop a beam, its own don't, at an inward aim too; a ring laser has no own; the rig's steel is on
+--     no list, so on a stub ray that honours the list over the real built parts a pylon laser's and a ring laser's beams end
+--     on a ring, a ring laser's own ring beyond its lens stops it, and its own lens, which its origin stands in, doesn't; on the
+--     real Kit a look's rest aims every class below level, a Down laser's top doesn't stop on a ring and a pylon laser's clears them; a still beam
 --     doesn't recast or write before the refresh, a moved one does, a y alone too, a dark one doesn't and a relit one
 --     does; at full down tilt no point of any beam goes under LaserMinZ, with or without a hit past it; over the x and y
 --     measured no point stands in a pylon landing's head height, the beam's own pylon's included; an accent ray takes the accent where the level's lasers
@@ -816,129 +819,137 @@ local function scanFrame(x: number, y: number): VenueShow.Frame
 		return { x = x, y = y, intensity = 1, role = BASE, valid = true }
 	end, 1, 1)
 end
--- with no hit: the beam's end is on its scan line, at the reach but for the head clip and the limit
-local onLine, limited, cut = true, true, 0
-for _, ray in { { 0, 0.5 }, { 1, 0.8 }, { -1, 0.2 }, { 0.5, 1 } } do
-	StadiumRig.render(rig, scanFrame(ray[1], ray[2]), colours, laserValues.refresh)
-	for _, key in laserKeys do
-		for k = 1, BEAMS, 2 do
-			local o, now = laserEnd(key, k)
-			local dir = lineOf(key, o, ray[1], ray[2])
-			local run = (now - o).Magnitude
-			local above = BeamLimit.aboveHeads(o.Y, dir.Y, laserReach, MIN_Y)
-			local whole = BeamLimit.clearOfLandings(LANDINGS, o.X, o.Y, o.Z, dir.X, dir.Y, dir.Z, above)
-			local at = dir * whole
-			local allowed = math.min(whole, BeamLimit.allowed(limit, o.X, o.Y, o.Z, o.X + at.X, o.Y + at.Y, o.Z + at.Z))
-			onLine = onLine and vecNear(o + dir * run, now, 1e-3)
-			limited = limited and math.abs(run - allowed) < 1e-3
-			cut += if allowed < whole - 1e-3 then 1 else 0
+do
+	-- with no hit: the beam's end is on its scan line, at the reach but for the head clip and the limit
+	local onLine, limited, cut = true, true, 0
+	for _, ray in { { 0, 0.5 }, { 1, 0.8 }, { -1, 0.2 }, { 0.5, 1 } } do
+		StadiumRig.render(rig, scanFrame(ray[1], ray[2]), colours, laserValues.refresh)
+		for _, key in laserKeys do
+			for k = 1, BEAMS, 2 do
+				local o, now = laserEnd(key, k)
+				local dir = lineOf(key, o, ray[1], ray[2])
+				local run = (now - o).Magnitude
+				local above = BeamLimit.aboveHeads(o.Y, dir.Y, laserReach, MIN_Y)
+				local whole = BeamLimit.clearOfLandings(LANDINGS, o.X, o.Y, o.Z, dir.X, dir.Y, dir.Z, above)
+				local at = dir * whole
+				local allowed =
+					math.min(whole, BeamLimit.allowed(limit, o.X, o.Y, o.Z, o.X + at.X, o.Y + at.Y, o.Z + at.Z))
+				onLine = onLine and vecNear(o + dir * run, now, 1e-3)
+				limited = limited and math.abs(run - allowed) < 1e-3
+				cut += if allowed < whole - 1e-3 then 1 else 0
+			end
 		end
 	end
-end
-check(onLine, "with no hit a beam ends on its scan line")
-check(limited, "with no hit a beam runs to the reach but for the head clip and the streaming limit")
-check(cut > 0, `the streaming limit cuts beams the plan's roof or footprint stands in for ({cut})`)
--- x 0 pans at the bowl's centre, for every class, whichever way the lens was built to face; the ends only move, no lens
-local atCentre, lensesStill = true, true
-local lensFrames: { [string]: any } = {}
-for _, key in laserKeys do
-	lensFrames[key] = models[key]:FindFirstChild(R.Lens).CFrame
-end
-StadiumRig.render(rig, scanFrame(0, 0.5), colours, laserValues.refresh)
-for _, key in laserKeys do
-	local lens = models[key]:FindFirstChild(R.Lens)
-	lensesStill = lensesStill and lens.CFrame == lensFrames[key]
-	for k = 1, BEAMS do
-		local o, now = laserEnd(key, k)
-		local d = now - o
+	check(onLine, "with no hit a beam ends on its scan line")
+	check(limited, "with no hit a beam runs to the reach but for the head clip and the streaming limit")
+	check(cut > 0, `the streaming limit cuts beams the plan's roof or footprint stands in for ({cut})`)
+	-- x 0 pans at the bowl's centre, for every class, whichever way the lens was built to face; the ends only move, no lens
+	local atCentre, lensesStill = true, true
+	local lensFrames: { [string]: any } = {}
+	for _, key in laserKeys do
+		lensFrames[key] = models[key]:FindFirstChild(R.Lens).CFrame
+	end
+	StadiumRig.render(rig, scanFrame(0, 0.5), colours, laserValues.refresh)
+	for _, key in laserKeys do
+		local lens = models[key]:FindFirstChild(R.Lens)
+		lensesStill = lensesStill and lens.CFrame == lensFrames[key]
+		for k = 1, BEAMS do
+			local o, now = laserEnd(key, k)
+			local d = now - o
+			local toCentre = math.atan2(o.Z + FLOOR_CENTRE.y, FLOOR_CENTRE.x - o.X)
+			local off = (math.atan2(-d.Z, d.X) - toCentre + math.pi) % (2 * math.pi) - math.pi
+			atCentre = atCentre and math.abs(off) < 1e-3
+		end
+	end
+	check(atCentre, "at x 0 every laser's beams pan at the bowl's centre")
+	check(lensesStill, "the lens stays where it was built")
+	-- the far ends of the windows: x the pan's half, y the class's low and high
+	local panEdge, pitchEnds = true, true
+	StadiumRig.render(rig, scanFrame(1, 1), colours, laserValues.refresh)
+	for _, key in laserKeys do
+		local o, now = laserEnd(key, 1)
+		local d = (now - o).Unit
+		local window = windowOf(key)
 		local toCentre = math.atan2(o.Z + FLOOR_CENTRE.y, FLOOR_CENTRE.x - o.X)
 		local off = (math.atan2(-d.Z, d.X) - toCentre + math.pi) % (2 * math.pi) - math.pi
-		atCentre = atCentre and math.abs(off) < 1e-3
+		panEdge = panEdge and math.abs(off - window.pan) < 1e-3
+		pitchEnds = pitchEnds and math.abs(math.asin(d.Y) - window.high) < 1e-3
 	end
-end
-check(atCentre, "at x 0 every laser's beams pan at the bowl's centre")
-check(lensesStill, "the lens stays where it was built")
--- the far ends of the windows: x the pan's half, y the class's low and high
-local panEdge, pitchEnds = true, true
-StadiumRig.render(rig, scanFrame(1, 1), colours, laserValues.refresh)
-for _, key in laserKeys do
-	local o, now = laserEnd(key, 1)
-	local d = (now - o).Unit
-	local window = windowOf(key)
-	local toCentre = math.atan2(o.Z + FLOOR_CENTRE.y, FLOOR_CENTRE.x - o.X)
-	local off = (math.atan2(-d.Z, d.X) - toCentre + math.pi) % (2 * math.pi) - math.pi
-	panEdge = panEdge and math.abs(off - window.pan) < 1e-3
-	pitchEnds = pitchEnds and math.abs(math.asin(d.Y) - window.high) < 1e-3
-end
-check(panEdge, "x 1 pans its class's half from the centre")
-check(pitchEnds, "y 1 tilts to its class's high")
+	check(panEdge, "x 1 pans its class's half from the centre")
+	check(pitchEnds, "y 1 tilts to its class's high")
 
--- the plan's limits at the new angles, with no hit: at the steepest tilt a lens at or under ZMax whose beam crosses ZMax
--- over the roof ends at it, and one above ZMax ends no further than the roof's top and the footprint's radius
-StadiumRig.render(rig, scanFrame(0, 1), colours, laserValues.refresh)
-local atTop, topCount, atRadius, radiusCount = true, 0, true, 0
-for _, key in laserKeys do
-	local o, now = laserEnd(key, 1)
-	if o.Y <= TOP_Y then
-		atTop = atTop and now.Y <= TOP_Y + 1e-3
-		topCount += 1
-	else
-		local dx, dz = now.X - limit.centreX, now.Z - limit.centreZ
-		atRadius = atRadius and math.sqrt(dx * dx + dz * dz) <= limit.radius + 1e-3 and now.Y <= CEIL_Y + 1e-3
-		radiusCount += 1
+	-- the plan's limits at the new angles, with no hit: at the steepest tilt a lens at or under ZMax whose beam crosses ZMax
+	-- over the roof ends at it, and one above ZMax ends no further than the roof's top and the footprint's radius
+	StadiumRig.render(rig, scanFrame(0, 1), colours, laserValues.refresh)
+	local atTop, topCount, atRadius, radiusCount = true, 0, true, 0
+	for _, key in laserKeys do
+		local o, now = laserEnd(key, 1)
+		if o.Y <= TOP_Y then
+			atTop = atTop and now.Y <= TOP_Y + 1e-3
+			topCount += 1
+		else
+			local dx, dz = now.X - limit.centreX, now.Z - limit.centreZ
+			atRadius = atRadius and math.sqrt(dx * dx + dz * dz) <= limit.radius + 1e-3 and now.Y <= CEIL_Y + 1e-3
+			radiusCount += 1
+		end
 	end
-end
-check(atTop and topCount > 0, `with no hit a rising beam from under ZMax ends at it over the roof ({topCount})`)
-check(atRadius and radiusCount > 0, `with no hit a lens above ZMax ends within the footprint and ZTop ({radiusCount})`)
--- the landings on the real plan, over the angles measured: no sampled point of any beam stands in a landing's head height,
--- and beams do end at landings, the beam's own pylon's among them
-local function inLanding(row: any, p: any): boolean
-	if p.Y > ROOT_Z + row.Limit then
-		return false
+	check(atTop and topCount > 0, `with no hit a rising beam from under ZMax ends at it over the roof ({topCount})`)
+	check(
+		atRadius and radiusCount > 0,
+		`with no hit a lens above ZMax ends within the footprint and ZTop ({radiusCount})`
+	)
+	-- the landings on the real plan, over the angles measured: no sampled point of any beam stands in a landing's head height,
+	-- and beams do end at landings, the beam's own pylon's among them
+	local function inLanding(row: any, p: any): boolean
+		if p.Y > ROOT_Z + row.Limit then
+			return false
+		end
+		local yaw = math.rad(row.Yaw)
+		local ux, uy = math.cos(yaw), math.sin(yaw)
+		local rx, ry = p.X - row.C.x, -p.Z - row.C.y
+		-- a hair inside the box: a beam ends on its edge
+		return math.abs(rx * ux + ry * uy) < row.S.x / 2 - 1e-3 and math.abs(-rx * uy + ry * ux) < row.S.y / 2 - 1e-3
 	end
-	local yaw = math.rad(row.Yaw)
-	local ux, uy = math.cos(yaw), math.sin(yaw)
-	local rx, ry = p.X - row.C.x, -p.Z - row.C.y
-	-- a hair inside the box: a beam ends on its edge
-	return math.abs(rx * ux + ry * uy) < row.S.x / 2 - 1e-3 and math.abs(-rx * uy + ry * ux) < row.S.y / 2 - 1e-3
-end
-local clearOfHeads, shortByLanding, shortByOwn = true, 0, 0
-local PLATFORM_PYLON: { [number]: number } = {}
-for i = 1, #PROD.Landings do
-	-- the plan lists each pylon's landings in pylon order, the same number on each
-	PLATFORM_PYLON[i] = math.ceil(i / (#PROD.Landings / 8))
-end
-for _, x in { -1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1 } do
-	for _, y in { 0, 0.2, 0.4, 0.6, 0.8, 1 } do
-		StadiumRig.render(rig, scanFrame(x, y), colours, laserValues.refresh)
-		for _, key in laserKeys do
-			local o, now = laserEnd(key, 1)
-			local d, run = (now - o).Unit, (now - o).Magnitude
-			local at = 0
-			while at < run and o.Y + d.Y * at <= ROOT_Z + 72 do
-				for _, row in PROD.Landings do
-					clearOfHeads = clearOfHeads and not inLanding(row, o + d * at)
+	local clearOfHeads, shortByLanding, shortByOwn = true, 0, 0
+	local PLATFORM_PYLON: { [number]: number } = {}
+	for i = 1, #PROD.Landings do
+		-- the plan lists each pylon's landings in pylon order, the same number on each
+		PLATFORM_PYLON[i] = math.ceil(i / (#PROD.Landings / 8))
+	end
+	for _, x in { -1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1 } do
+		for _, y in { 0, 0.2, 0.4, 0.6, 0.8, 1 } do
+			StadiumRig.render(rig, scanFrame(x, y), colours, laserValues.refresh)
+			for _, key in laserKeys do
+				local o, now = laserEnd(key, 1)
+				local d, run = (now - o).Unit, (now - o).Magnitude
+				local at = 0
+				while at < run and o.Y + d.Y * at <= ROOT_Z + 72 do
+					for _, row in PROD.Landings do
+						clearOfHeads = clearOfHeads and not inLanding(row, o + d * at)
+					end
+					at += 2
 				end
-				at += 2
-			end
-			local above = BeamLimit.aboveHeads(o.Y, d.Y, laserReach, MIN_Y)
-			if run < above - 1e-3 then
-				for i, row in PROD.Landings do
-					local one = BeamLimit.landings({ row }, ROOT_Z)
-					if math.abs(BeamLimit.clearOfLandings(one, o.X, o.Y, o.Z, d.X, d.Y, d.Z, above) - run) < 1e-3 then
-						shortByLanding += 1
-						shortByOwn += if PLATFORM_PYLON[i] == rowByKey[key].Pylon then 1 else 0
+				local above = BeamLimit.aboveHeads(o.Y, d.Y, laserReach, MIN_Y)
+				if run < above - 1e-3 then
+					for i, row in PROD.Landings do
+						local one = BeamLimit.landings({ row }, ROOT_Z)
+						if
+							math.abs(BeamLimit.clearOfLandings(one, o.X, o.Y, o.Z, d.X, d.Y, d.Z, above) - run) < 1e-3
+						then
+							shortByLanding += 1
+							shortByOwn += if PLATFORM_PYLON[i] == rowByKey[key].Pylon then 1 else 0
+						end
 					end
 				end
 			end
 		end
 	end
+	check(clearOfHeads, "no point of a beam stands in a landing's head height, at any x and y measured")
+	check(
+		shortByLanding > shortByOwn and shortByOwn > 0,
+		`beams end at landings ({shortByLanding}), their own pylon's ({shortByOwn})`
+	)
 end
-check(clearOfHeads, "no point of a beam stands in a landing's head height, at any x and y measured")
-check(
-	shortByLanding > shortByOwn and shortByOwn > 0,
-	`beams end at landings ({shortByLanding}), their own pylon's ({shortByOwn})`
-)
 -- full down tilt: above heads with no hit, and with a hit past the clip (the cast runs only to the clip); never under
 local aboveHeads, clipped = true, 0
 for _, stub in { "none", "floor" } do
@@ -1144,55 +1155,191 @@ check(otherSpeaker, "another pylon's speakers and the PA stop a beam")
 check(ringsNoOwn, "a ring laser has no own speakers")
 check(restOfRig, "the rig's other fixtures don't stop a beam")
 local frameSteel = section:FindFirstChild(StadiumRigNames.FrameModel)
-local frameOut = frameSteel ~= nil
+local frameIn = frameSteel ~= nil
 for _, key in pylons do
 	local set = {}
 	for _, inst in StadiumLaserStops.paramsFor(rig.stops, key).FilterDescendantsInstances do
 		set[inst] = true
 	end
-	frameOut = frameOut and excluded(set, frameSteel)
+	frameIn = frameIn and not excluded(set, frameSteel)
 end
-check(frameOut, "the rig's frame doesn't stop a beam")
--- the exclusion holds at an inward aim: a stub whose ray meets the caster's own compound 5 studs out and any other's 60 out
--- answers each cast by its list, so every beam ends at the other's
-local OWN_AT, OTHER_AT = 5, 60
-local pylonOfParams: { [any]: number } = {}
-local listOf: { [any]: { [any]: boolean } } = {}
-for pylon, key in pylons do
-	local params = StadiumLaserStops.paramsFor(rig.stops, key)
-	pylonOfParams[params] = pylon
-	local set = {}
-	for _, inst in params.FilterDescendantsInstances do
-		set[inst] = true
+check(frameIn, "the rig's frame stops a beam")
+do
+	-- the exclusion holds at an inward aim: a stub whose ray meets the caster's own compound 5 studs out and any other's 60 out
+	-- answers each cast by its list, so every beam ends at the other's
+	local OWN_AT, OTHER_AT = 5, 60
+	local pylonOfParams: { [any]: number } = {}
+	local listOf: { [any]: { [any]: boolean } } = {}
+	for pylon, key in pylons do
+		local params = StadiumLaserStops.paramsFor(rig.stops, key)
+		pylonOfParams[params] = pylon
+		local set = {}
+		for _, inst in params.FilterDescendantsInstances do
+			set[inst] = true
+		end
+		listOf[params] = set
 	end
-	listOf[params] = set
-end
-laserHit = function(origin: any, dir: any, params: any): any
-	local set, own = listOf[params], pylonOfParams[params]
-	local at: number? = nil
-	for p = 1, 8 do
-		if not excluded(set, compound(p)) then
-			at = if p == own then OWN_AT else OTHER_AT
-			if p == own then
+	laserHit = function(origin: any, dir: any, params: any): any
+		local set, own = listOf[params], pylonOfParams[params]
+		local at: number? = nil
+		for p = 1, 8 do
+			if not excluded(set, compound(p)) then
+				at = if p == own then OWN_AT else OTHER_AT
+				if p == own then
+					break
+				end
+			end
+		end
+		if at == nil then
+			return nil
+		end
+		return { Position = origin + dir.Unit * at, Normal = dir.Unit, Distance = at }
+	end
+	StadiumRig.render(rig, scanFrame(0, 0.5), colours, laserValues.refresh)
+	laserHit = nil
+	local passesOwn = true
+	for _, key in laserKeys do
+		for k = 1, BEAMS do
+			local o, now = laserEnd(key, k)
+			passesOwn = passesOwn and math.abs((now - o).Magnitude - OTHER_AT) < 1e-3
+		end
+	end
+	check(passesOwn, "at an inward aim a laser's own compound doesn't stop it and another's does")
+	-- the real steel: a stub ray that honours the Exclude list over every built part, for the one laser under test (the
+	-- others' rays hit nothing), so a beam's end is where the list and the built geometry put it
+	local function steelStops()
+		local RING_CHUNK = string.match(framePySrc, '\nCHUNK_RINGS = "(%w+)"')
+		assert(RING_CHUNK ~= nil, "seoul_production_rig.py names its rings' chunk")
+		local builtParts: { any } = {}
+		for _, d in section:GetDescendants() do
+			if d:IsA("BasePart") then
+				table.insert(builtParts, d)
+			end
+		end
+		-- the distance along a world ray (dir a vector, its length the ray's) where it enters the part's box, or nil
+		local function slabHit(part: any, origin: any, dir: any): number?
+			local cf = part.CFrame
+			local rel = origin - cf.Position
+			local lo, hi = 0, 1
+			for _, axis in
+				{ { cf.RightVector, part.Size.X }, { cf.UpVector, part.Size.Y }, { cf.LookVector, part.Size.Z } }
+			do
+				local u = axis[1]
+				local at = rel.X * u.X + rel.Y * u.Y + rel.Z * u.Z
+				local along = dir.X * u.X + dir.Y * u.Y + dir.Z * u.Z
+				local half = axis[2] / 2
+				if along == 0 then
+					if math.abs(at) > half then
+						return nil
+					end
+				else
+					local a, b = (-half - at) / along, (half - at) / along
+					lo, hi = math.max(lo, math.min(a, b)), math.min(hi, math.max(a, b))
+					if lo > hi then
+						return nil
+					end
+				end
+			end
+			return lo * dir.Magnitude
+		end
+		-- the steel ray from the lens of key at the ray's x and y: the part each of its beams stopped on, and the distance
+		local function castOnSteel(key: string, y: number): (any?, number)
+			local lens = models[key]:FindFirstChild(R.Lens)
+			local from = lens.CFrame * lens:FindFirstChild(R.Origin).Position
+			local hitPart: any = nil
+			local hitAt = math.huge
+			laserHit = function(origin: any, dir: any, params: any): any
+				if (origin - from).Magnitude > 1e-3 then
+					return nil
+				end
+				local set = {}
+				for _, inst in params.FilterDescendantsInstances do
+					set[inst] = true
+				end
+				hitPart, hitAt = nil, math.huge
+				for _, part in builtParts do
+					local at = slabHit(part, origin, dir)
+					if at ~= nil and at < hitAt and not excluded(set, part) then
+						hitPart, hitAt = part, at
+					end
+				end
+				return if hitPart ~= nil
+					then { Position = origin + dir.Unit * hitAt, Normal = dir.Unit, Distance = hitAt }
+					else nil
+			end
+			StadiumRig.render(rig, scanFrame(0, y), colours, laserValues.refresh)
+			laserHit = nil
+			return hitPart, hitAt
+		end
+		-- a ray's y for an elevation in degrees, in the laser's class's window
+		local function yAtPitch(key: string, degrees: number): number
+			local window = LaserScan.window(scanClasses, SeoulShowPlan.Production.Names.LaserAim, rowOf[key].Aim)
+			assert(window ~= nil, key)
+			return (math.rad(degrees) - window.low) / (window.high - window.low)
+		end
+		local function isRing(part: any): boolean
+			local chunk = if part ~= nil then part.Parent else nil
+			return chunk ~= nil and string.sub(chunk.Name, 1, #RING_CHUNK) == RING_CHUNK and chunk.Parent == frameSteel
+		end
+		-- every beam of the laser ends at the distance
+		local function endsAt(key: string, at: number): boolean
+			for k = 1, BEAMS do
+				local o, now = laserEnd(key, k)
+				if math.abs((now - o).Magnitude - at) > laserValues.step + 1e-3 then
+					return false
+				end
+			end
+			return true
+		end
+		local PYLON_PITCH, RING_FAR_PITCH, RING_OWN_PITCH = 20, 2, 30
+		local pylonOut: string?, ringOut: string? = nil, nil
+		for _, key in laserKeys do
+			if rowOf[key].Aim == SeoulShowPlan.Production.Names.LaserAim.Out then
+				if rowOf[key].Pylon == 0 and ringOut == nil then
+					ringOut = key
+				elseif rowOf[key].Pylon ~= 0 and pylonOut == nil then
+					pylonOut = key
+				end
+			end
+		end
+		assert(pylonOut ~= nil and ringOut ~= nil, "the plan has pylon and ring Out lasers")
+		local pylonHit, pylonAt = castOnSteel(pylonOut, yAtPitch(pylonOut, PYLON_PITCH))
+		check(isRing(pylonHit) and endsAt(pylonOut, pylonAt), `a pylon laser's rising beam ends on a ring ({pylonAt})`)
+		local farHit, farAt = castOnSteel(ringOut, yAtPitch(ringOut, RING_FAR_PITCH))
+		local ownLens = models[ringOut]:FindFirstChild(R.Lens)
+		local ownOrigin = ownLens.CFrame * ownLens:FindFirstChild(R.Origin).Position
+		check(
+			isRing(farHit) and endsAt(ringOut, farAt) and farAt > ownLens.Size.Magnitude,
+			`a ring laser's beam passes under its own ring and ends on another ring across the bowl ({farAt})`
+		)
+		local ownHit, ownAt = castOnSteel(ringOut, yAtPitch(ringOut, RING_OWN_PITCH))
+		check(
+			isRing(ownHit) and endsAt(ringOut, ownAt) and ownAt > 0,
+			`a ring laser's own ring beyond its lens stops its beam there ({ownAt})`
+		)
+		local inOwnLens = slabHit(ownLens, ownOrigin, ownLens.CFrame.LookVector)
+		check(inOwnLens == 0, "a ring laser's origin stands in its own lens, which doesn't stop its beam")
+		-- the stadium's aim on the real values: a look's rest aims below level, a Down lens never rises into its own band, and
+		-- a roof sweep's top takes a pylon lens over the rings
+		local rest = Kit.ShowVenues.hanmadang.Show.Lasers.baseTilt
+		for _, window in { scanClasses.out, scanClasses.down, scanClasses.inward } do
+			check(LaserScan.pitch(window, rest) < 0, "a look's rest aims every class below level")
+		end
+		local ringDown: string? = nil
+		for _, key in laserKeys do
+			if rowOf[key].Aim == SeoulShowPlan.Production.Names.LaserAim.Down then
+				ringDown = key
 				break
 			end
 		end
+		assert(ringDown ~= nil, "the plan has Down lasers")
+		local downHit = castOnSteel(ringDown, 1)
+		check(not isRing(downHit), "a Down laser at the top of its tilt doesn't stop on a ring")
+		local roofHit = castOnSteel(pylonOut, 1)
+		check(not isRing(roofHit), "a pylon laser at the top of its tilt clears the rings")
 	end
-	if at == nil then
-		return nil
-	end
-	return { Position = origin + dir.Unit * at, Normal = dir.Unit, Distance = at }
+	steelStops()
 end
-StadiumRig.render(rig, scanFrame(0, 0.5), colours, laserValues.refresh)
-laserHit = nil
-local passesOwn = true
-for _, key in laserKeys do
-	for k = 1, BEAMS do
-		local o, now = laserEnd(key, k)
-		passesOwn = passesOwn and math.abs((now - o).Magnitude - OTHER_AT) < 1e-3
-	end
-end
-check(passesOwn, "at an inward aim a laser's own compound doesn't stop it and another's does")
 -- a fixture or compound streaming builds the lists again
 local leavingCompound = compound(1)
 local beforeList = #StadiumLaserStops.paramsFor(rig.stops, pylons[1]).FilterDescendantsInstances
@@ -2129,260 +2276,265 @@ end
 check(leanOk and panOk, "a leaning head's pool lies on its axis's hit, an ellipse along its lean")
 check(followed, "the pool follows the head as it pans")
 
--- a character under the axis: unlisted it would be the hit plane; a cast whose list holds it ends on the floor
-local CHARACTER_HEIGHT = 6
-standingY = FLOOR_Y + CHARACTER_HEIGHT
-frame = aimAll(0.25, REST.tilt + LEAN, 1)
-render:Fire(1)
-render:Fire(1)
-local onCharacter = allHeads(function(_f: ShowTypes.Fixture, carrier: any): boolean
-	local y = poolOf(carrier).CFrame.Position.Y
-	return math.abs(y - (FLOOR_Y + CHARACTER_HEIGHT + lifted)) < 1e-4
-end)
-check(onCharacter, "a character not in the list is the hit plane (the stand-in's ray stops on it)")
-table.insert(playerList, standingPlayer)
-playerAdded:Fire(standingPlayer)
-frame = aimAll(0.5, REST.tilt + LEAN, 1)
-render:Fire(1)
-render:Fire(1)
-check((patchesOnAxis()), "a character under a cone's axis isn't its hit plane: the pool stays on the floor")
-local coneList = casts[#casts].FilterDescendantsInstances
-check(table.find(coneList, standing) ~= nil, "the cones' raycast excludes every player's character")
-check(table.find(coneList, crowdRoot) ~= nil, "the cones' raycast excludes the venue's crowd folder")
-local streetsRoot = bodyModel(Kit.Streets.Folder)
-workspaceAdded:Fire(streetsRoot)
-frame = aimAll(0.25, REST.tilt + LEAN, 1)
-render:Fire(1)
-render:Fire(1)
-check(
-	table.find(casts[#casts].FilterDescendantsInstances, streetsRoot) ~= nil,
-	"the session's body folders hold Kit.Npc.BodyFolders' streets"
-)
-standingY = nil
-frame = aimAll(0.5, REST.tilt + LEAN, 1)
-render:Fire(1)
-render:Fire(1)
+do
+	-- a character under the axis: unlisted it would be the hit plane; a cast whose list holds it ends on the floor
+	local CHARACTER_HEIGHT = 6
+	standingY = FLOOR_Y + CHARACTER_HEIGHT
+	frame = aimAll(0.25, REST.tilt + LEAN, 1)
+	render:Fire(1)
+	render:Fire(1)
+	local onCharacter = allHeads(function(_f: ShowTypes.Fixture, carrier: any): boolean
+		local y = poolOf(carrier).CFrame.Position.Y
+		return math.abs(y - (FLOOR_Y + CHARACTER_HEIGHT + lifted)) < 1e-4
+	end)
+	check(onCharacter, "a character not in the list is the hit plane (the stand-in's ray stops on it)")
+	table.insert(playerList, standingPlayer)
+	playerAdded:Fire(standingPlayer)
+	frame = aimAll(0.5, REST.tilt + LEAN, 1)
+	render:Fire(1)
+	render:Fire(1)
+	check((patchesOnAxis()), "a character under a cone's axis isn't its hit plane: the pool stays on the floor")
+	local coneList = casts[#casts].FilterDescendantsInstances
+	check(table.find(coneList, standing) ~= nil, "the cones' raycast excludes every player's character")
+	check(table.find(coneList, crowdRoot) ~= nil, "the cones' raycast excludes the venue's crowd folder")
+	local streetsRoot = bodyModel(Kit.Streets.Folder)
+	workspaceAdded:Fire(streetsRoot)
+	frame = aimAll(0.25, REST.tilt + LEAN, 1)
+	render:Fire(1)
+	render:Fire(1)
+	check(
+		table.find(casts[#casts].FilterDescendantsInstances, streetsRoot) ~= nil,
+		"the session's body folders hold Kit.Npc.BodyFolders' streets"
+	)
+	standingY = nil
+	frame = aimAll(0.5, REST.tilt + LEAN, 1)
+	render:Fire(1)
+	render:Fire(1)
 
--- every ribbon's far corners, from the positions alone (the mock's attachments keep no axes): its far attachment half
--- its far width either way across the axis; each with the ribbon's length along the axis
-local function vdot(a: any, b: any): number
-	return a.X * b.X + a.Y * b.Y + a.Z * b.Z
-end
-local function vcross(a: any, b: any): any
-	return Vector3Mock.new(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X)
-end
-local function eachRibbon(f: ShowTypes.Fixture, carrier: any, fn: (c0: any, c1: any, length: number) -> ())
-	local from, dir = axisOf(f.bindingKey)
-	for _, c in carrier:GetChildren() do
-		if c.ClassName == "Beam" then
-			local far = carrier.CFrame * c.Attachment1.Position
-			local run = far - from
-			local length = vdot(run, dir)
-			local across = vcross(dir, (run - dir * length).Unit) * (c.Width1 / 2)
-			fn(far + across, far - across, length)
+	-- every ribbon's far corners, from the positions alone (the mock's attachments keep no axes): its far attachment half
+	-- its far width either way across the axis; each with the ribbon's length along the axis
+	local function vdot(a: any, b: any): number
+		return a.X * b.X + a.Y * b.Y + a.Z * b.Z
+	end
+	local function vcross(a: any, b: any): any
+		return Vector3Mock.new(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X)
+	end
+	local function eachRibbon(f: ShowTypes.Fixture, carrier: any, fn: (c0: any, c1: any, length: number) -> ())
+		local from, dir = axisOf(f.bindingKey)
+		for _, c in carrier:GetChildren() do
+			if c.ClassName == "Beam" then
+				local far = carrier.CFrame * c.Attachment1.Position
+				local run = far - from
+				local length = vdot(run, dir)
+				local across = vcross(dir, (run - dir * length).Unit) * (c.Width1 / 2)
+				fn(far + across, far - across, length)
+			end
 		end
 	end
-end
--- the lowest far corner of any ribbon of any head at this frame's pose
-local function lowestCorner(pose: VenueShow.Frame): number
-	frame = pose
-	render:Fire(1)
-	render:Fire(1)
-	local lowest = math.huge
-	allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
-		eachRibbon(f, carrier, function(c0: any, c1: any)
-			lowest = math.min(lowest, c0.Y, c1.Y)
+	-- the lowest far corner of any ribbon of any head at this frame's pose
+	local function lowestCorner(pose: VenueShow.Frame): number
+		frame = pose
+		render:Fire(1)
+		render:Fire(1)
+		local lowest = math.huge
+		allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
+			eachRibbon(f, carrier, function(c0: any, c1: any)
+				lowest = math.min(lowest, c0.Y, c1.Y)
+			end)
+			return true
 		end)
-		return true
-	end)
-	return lowest
-end
--- how far a corner may sit under its surface: floating-point error alone, since a shorter ribbon is written at once
-local UNDER_FLOOR = 1e-6
--- how far the lowest corner may stay over its surface: a longer ribbon is written only once it grew ConeStep, and a corner
--- falls at most (1 + the cone's opening per stud) per stud of its length
-local OVER_FLOOR = B.ConeStep * (1 + ConeShape.tanHalf(B.HeadAngle))
-local TILT_45 = REST.tilt + math.pi / 4
-local tiltMin = (manifest.fixtures[1].limits :: ShowTypes.Limits).tiltMin
-local POSES: { [string]: number } = { rest = REST.tilt, ["45 degrees"] = TILT_45, ["full down"] = tiltMin }
--- studs a surface sits over the plan's floor when the cast finds one higher up, under the lowest pylon head
-local RAISED = 10
-for label, poseTilt in POSES do
+		return lowest
+	end
+	-- how far a corner may sit under its surface: floating-point error alone, since a shorter ribbon is written at once
+	local UNDER_FLOOR = 1e-6
+	-- how far the lowest corner may stay over its surface: a longer ribbon is written only once it grew ConeStep, and a corner
+	-- falls at most (1 + the cone's opening per stud) per stud of its length
+	local OVER_FLOOR = B.ConeStep * (1 + ConeShape.tanHalf(B.HeadAngle))
+	local TILT_45 = REST.tilt + math.pi / 4
+	local tiltMin = (manifest.fixtures[1].limits :: ShowTypes.Limits).tiltMin
+	local POSES: { [string]: number } = { rest = REST.tilt, ["45 degrees"] = TILT_45, ["full down"] = tiltMin }
+	-- studs a surface sits over the plan's floor when the cast finds one higher up, under the lowest pylon head
+	local RAISED = 10
+	for label, poseTilt in POSES do
+		floorStub = FLOOR_Y
+		local onFloor = lowestCorner(aimAll(0, poseTilt, 1))
+		check(
+			onFloor >= FLOOR_Y + B.PatchLift - UNDER_FLOOR and onFloor <= FLOOR_Y + B.PatchLift + OVER_FLOOR,
+			`{label} over the floor: the lowest far corner is PatchLift over the floor ({onFloor - FLOOR_Y})`
+		)
+		floorStub = FLOOR_Y + RAISED
+		local onRaised = lowestCorner(aimAll(0, poseTilt, 1))
+		check(
+			onRaised >= FLOOR_Y + RAISED - UNDER_FLOOR,
+			`{label} over a raised surface: no far corner is under the axis's hit plane ({onRaised - FLOOR_Y - RAISED})`
+		)
+		floorStub = nil
+		local noHit = lowestCorner(aimAll(0, poseTilt, 1))
+		check(
+			noHit >= FLOOR_Y + B.PatchLift - UNDER_FLOOR and noHit <= FLOOR_Y + B.PatchLift + OVER_FLOOR,
+			`{label} with no hit: the cone stops PatchLift over the plan's floor, not ConeReach ({noHit - FLOOR_Y})`
+		)
+		check(
+			allHeads(function(_, carrier: any): boolean
+				return poolHidden(carrier)
+			end),
+			`{label} with no hit: the pool is hidden`
+		)
+	end
+	-- a slow sweep out to the widest lean and back: each frame a ribbon's length moves less than ConeStep, and no far corner of
+	-- any ribbon goes under the floor on any frame
+	local SWEEP_LEAN, SWEEP_FRAMES = math.rad(88), 150
 	floorStub = FLOOR_Y
-	local onFloor = lowestCorner(aimAll(0, poseTilt, 1))
-	check(
-		onFloor >= FLOOR_Y + B.PatchLift - UNDER_FLOOR and onFloor <= FLOOR_Y + B.PatchLift + OVER_FLOOR,
-		`{label} over the floor: the lowest far corner is PatchLift over the floor ({onFloor - FLOOR_Y})`
-	)
-	floorStub = FLOOR_Y + RAISED
-	local onRaised = lowestCorner(aimAll(0, poseTilt, 1))
-	check(
-		onRaised >= FLOOR_Y + RAISED - UNDER_FLOOR,
-		`{label} over a raised surface: no far corner is under the axis's hit plane ({onRaised - FLOOR_Y - RAISED})`
-	)
-	floorStub = nil
-	local noHit = lowestCorner(aimAll(0, poseTilt, 1))
-	check(
-		noHit >= FLOOR_Y + B.PatchLift - UNDER_FLOOR and noHit <= FLOOR_Y + B.PatchLift + OVER_FLOOR,
-		`{label} with no hit: the cone stops PatchLift over the plan's floor, not ConeReach ({noHit - FLOOR_Y})`
-	)
-	check(
-		allHeads(function(_, carrier: any): boolean
-			return poolHidden(carrier)
-		end),
-		`{label} with no hit: the pool is hidden`
-	)
-end
--- a slow sweep out to the widest lean and back: each frame a ribbon's length moves less than ConeStep, and no far corner of
--- any ribbon goes under the floor on any frame
-local SWEEP_LEAN, SWEEP_FRAMES = math.rad(88), 150
-floorStub = FLOOR_Y
-local sweepLowest = math.huge
-for i = -SWEEP_FRAMES, SWEEP_FRAMES do
-	frame = aimAll(0, REST.tilt + SWEEP_LEAN * (1 - math.abs(i) / SWEEP_FRAMES), 1)
-	render:Fire(1)
-	allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
-		eachRibbon(f, carrier, function(c0: any, c1: any)
-			sweepLowest = math.min(sweepLowest, c0.Y, c1.Y)
+	local sweepLowest = math.huge
+	for i = -SWEEP_FRAMES, SWEEP_FRAMES do
+		frame = aimAll(0, REST.tilt + SWEEP_LEAN * (1 - math.abs(i) / SWEEP_FRAMES), 1)
+		render:Fire(1)
+		allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
+			eachRibbon(f, carrier, function(c0: any, c1: any)
+				sweepLowest = math.min(sweepLowest, c0.Y, c1.Y)
+			end)
+			return true
 		end)
+	end
+	check(
+		sweepLowest >= FLOOR_Y + B.PatchLift - UNDER_FLOOR,
+		`a slow sweep keeps every far corner PatchLift or more over the floor ({sweepLowest - FLOOR_Y})`
+	)
+	lowestCorner(aimAll(0, TILT_45, 1))
+	local spreadOk = allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
+		local from, dir = axisOf(f.bindingKey)
+		local axisLength = (FLOOR_Y - from.Y) / dir.Y
+		local shortest, longest = math.huge, 0
+		eachRibbon(f, carrier, function(_, _, length: number)
+			shortest, longest = math.min(shortest, length), math.max(longest, length)
+		end)
+		return shortest < axisLength and longest > axisLength
+	end)
+	check(spreadOk, "at 45 degrees each head's high ribbons run past its axis's hit and its low ones stop short of it")
+
+	-- a vertical face under the axis: the pool hides where it was, the ribbons stop on the face's plane; the floor again shows it
+	local WALL_AT = 5
+	frame = aimAll(0, REST.tilt + LEAN, 1)
+	render:Fire(1)
+	render:Fire(1)
+	local beforeWall: { [string]: any } = {}
+	allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
+		beforeWall[f.bindingKey] = poolOf(carrier).CFrame.Position
 		return true
 	end)
-end
-check(
-	sweepLowest >= FLOOR_Y + B.PatchLift - UNDER_FLOOR,
-	`a slow sweep keeps every far corner PatchLift or more over the floor ({sweepLowest - FLOOR_Y})`
-)
-lowestCorner(aimAll(0, TILT_45, 1))
-local spreadOk = allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
-	local from, dir = axisOf(f.bindingKey)
-	local axisLength = (FLOOR_Y - from.Y) / dir.Y
-	local shortest, longest = math.huge, 0
-	eachRibbon(f, carrier, function(_, _, length: number)
-		shortest, longest = math.min(shortest, length), math.max(longest, length)
-	end)
-	return shortest < axisLength and longest > axisLength
-end)
-check(spreadOk, "at 45 degrees each head's high ribbons run past its axis's hit and its low ones stop short of it")
-
--- a vertical face under the axis: the pool hides where it was, the ribbons stop on the face's plane; the floor again shows it
-local WALL_AT = 5
-frame = aimAll(0, REST.tilt + LEAN, 1)
-render:Fire(1)
-render:Fire(1)
-local beforeWall: { [string]: any } = {}
-allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
-	beforeWall[f.bindingKey] = poolOf(carrier).CFrame.Position
-	return true
-end)
-wallStub = WALL_AT
-frame = aimAll(0.5, REST.tilt + LEAN, 1)
-render:Fire(1)
-render:Fire(1)
-local wallHidden, wallStill, wallStops, wallReached = true, true, true, true
-allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
-	wallHidden = wallHidden and poolHidden(carrier)
-	wallStill = wallStill and poolOf(carrier).CFrame.Position == beforeWall[f.bindingKey]
-	local from, dir = axisOf(f.bindingKey)
-	local face = from + dir * WALL_AT
-	local normal = Vector3Mock.new(-dir.X, 0, -dir.Z).Unit
-	local nearest = math.huge
-	eachRibbon(f, carrier, function(c0: any, c1: any)
-		nearest = math.min(nearest, vdot(c0 - face, normal), vdot(c1 - face, normal))
-	end)
-	wallStops = wallStops and nearest >= -UNDER_FLOOR
-	wallReached = wallReached and nearest <= OVER_FLOOR
-	return true
-end)
-check(wallHidden, "a vertical hit hides the pool: its quad off")
-check(wallStill, "a vertical hit doesn't move the pool")
-check(wallStops and wallReached, "the ribbons still stop on a vertical hit's plane")
-wallStub = nil
-render:Fire(1)
-render:Fire(1)
-check((patchesOnAxis()), "a following floor hit shows the pool again, on its axis's hit")
-
--- the quad follows the head's one level under reduce motion as without it: uniform at the level, level 0 hides it
-local function quadAt(level: number, label: string)
-	frame = aimAll(REST.pan, REST.tilt, level)
+	wallStub = WALL_AT
+	frame = aimAll(0.5, REST.tilt + LEAN, 1)
 	render:Fire(1)
 	render:Fire(1)
-	local shown = FixturePose.level(level, STEPS)
-	local following = allHeads(function(_, carrier: any): boolean
-		if shown == 0 then
-			return poolHidden(carrier)
-		end
-		return poolShown(carrier)
-			and math.abs(quadOf(carrier).Transparency.Keypoints - ConeShape.transparency(B.PatchT, shown)) < EPS
+	local wallHidden, wallStill, wallStops, wallReached = true, true, true, true
+	allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
+		wallHidden = wallHidden and poolHidden(carrier)
+		wallStill = wallStill and poolOf(carrier).CFrame.Position == beforeWall[f.bindingKey]
+		local from, dir = axisOf(f.bindingKey)
+		local face = from + dir * WALL_AT
+		local normal = Vector3Mock.new(-dir.X, 0, -dir.Z).Unit
+		local nearest = math.huge
+		eachRibbon(f, carrier, function(c0: any, c1: any)
+			nearest = math.min(nearest, vdot(c0 - face, normal), vdot(c1 - face, normal))
+		end)
+		wallStops = wallStops and nearest >= -UNDER_FLOOR
+		wallReached = wallReached and nearest <= OVER_FLOOR
+		return true
 	end)
-	check(following, `{label} at level {level}: the quad's Transparency follows the level, or it hides`)
-end
-for _, calm in { true, false } do
-	localPlayer:SetAttribute(Kit.House.ReduceMotion, calm)
-	local label = if calm then "reduce motion" else "full motion"
-	quadAt(1, label)
-	quadAt(0.5, label)
-	quadAt(0, label)
-end
-localPlayer:SetAttribute(Kit.House.ReduceMotion, true)
-frame = aimAll(REST.pan, REST.tilt, 1)
-render:Fire(1)
-render:Fire(1)
+	check(wallHidden, "a vertical hit hides the pool: its quad off")
+	check(wallStill, "a vertical hit doesn't move the pool")
+	check(wallStops and wallReached, "the ribbons still stop on a vertical hit's plane")
+	wallStub = nil
+	render:Fire(1)
+	render:Fire(1)
+	check((patchesOnAxis()), "a following floor hit shows the pool again, on its axis's hit")
 
--- the quad written only on a step: markers left in its properties stay through a still head's casts, and each step
--- overwrites only its own
-local poolMark: any = {}
-local function markQuad(): any
-	local quad = quadOf(carrierOf(key1))
-	quad.Transparency, quad.Color, quad.Width0 = poolMark, poolMark, -1
-	return quad
-end
-local stillQuad = markQuad()
-render:Fire(1)
-check(
-	rawequal(stillQuad.Transparency, poolMark) and rawequal(stillQuad.Color, poolMark) and stillQuad.Width0 == -1,
-	"a still head at the same level and colour writes nothing on its quad, through its refresh's cast"
-)
-frame = aimAll(REST.pan, REST.tilt, 0.5)
-render:Fire(1)
-check(
-	not rawequal(stillQuad.Transparency, poolMark) and rawequal(stillQuad.Color, poolMark) and stillQuad.Width0 == -1,
-	"a level step writes only the quad's Transparency"
-)
-markQuad()
-frame = aimAll(REST.pan, REST.tilt, 0.5)
-frame.accent = ACCENT_B
-render:Fire(1)
-check(
-	rawequal(stillQuad.Transparency, poolMark) and not rawequal(stillQuad.Color, poolMark) and stillQuad.Width0 == -1,
-	"a colour step writes only the quad's Color"
-)
-markQuad()
-frame = aimAll(REST.pan, REST.tilt, 0.5)
-frame.accent = ACCENT_B
-floorStub = FLOOR_Y + 1
-render:Fire(1)
-check(
-	rawequal(stillQuad.Transparency, poolMark) and rawequal(stillQuad.Color, poolMark) and stillQuad.Width0 ~= -1,
-	"a moved size writes only the quad's size"
-)
-floorStub = FLOOR_Y
-frame = aimAll(REST.pan, REST.tilt, 1)
-render:Fire(1)
-render:Fire(1)
-
--- a dark frame
-frame = { heads = {}, headCount = 0, room = nil, row = nil, accent = ACCENT_A, energy = 0 } :: any
-render:Fire(1)
-local darkOk = allHeads(function(_, carrier: any): boolean
-	for _, c in carrier:GetChildren() do
-		if c.ClassName == "Beam" and c.Enabled then
-			return false
-		end
+	-- the quad follows the head's one level under reduce motion as without it: uniform at the level, level 0 hides it
+	local function quadAt(level: number, label: string)
+		frame = aimAll(REST.pan, REST.tilt, level)
+		render:Fire(1)
+		render:Fire(1)
+		local shown = FixturePose.level(level, STEPS)
+		local following = allHeads(function(_, carrier: any): boolean
+			if shown == 0 then
+				return poolHidden(carrier)
+			end
+			return poolShown(carrier)
+				and math.abs(quadOf(carrier).Transparency.Keypoints - ConeShape.transparency(B.PatchT, shown)) < EPS
+		end)
+		check(following, `{label} at level {level}: the quad's Transparency follows the level, or it hides`)
 	end
-	return poolHidden(carrier)
-end)
-check(darkOk, "a dark frame turns every ribbon off and hides every pool")
+	for _, calm in { true, false } do
+		localPlayer:SetAttribute(Kit.House.ReduceMotion, calm)
+		local label = if calm then "reduce motion" else "full motion"
+		quadAt(1, label)
+		quadAt(0.5, label)
+		quadAt(0, label)
+	end
+	localPlayer:SetAttribute(Kit.House.ReduceMotion, true)
+	frame = aimAll(REST.pan, REST.tilt, 1)
+	render:Fire(1)
+	render:Fire(1)
 
+	-- the quad written only on a step: markers left in its properties stay through a still head's casts, and each step
+	-- overwrites only its own
+	local poolMark: any = {}
+	local function markQuad(): any
+		local quad = quadOf(carrierOf(key1))
+		quad.Transparency, quad.Color, quad.Width0 = poolMark, poolMark, -1
+		return quad
+	end
+	local stillQuad = markQuad()
+	render:Fire(1)
+	check(
+		rawequal(stillQuad.Transparency, poolMark) and rawequal(stillQuad.Color, poolMark) and stillQuad.Width0 == -1,
+		"a still head at the same level and colour writes nothing on its quad, through its refresh's cast"
+	)
+	frame = aimAll(REST.pan, REST.tilt, 0.5)
+	render:Fire(1)
+	check(
+		not rawequal(stillQuad.Transparency, poolMark)
+			and rawequal(stillQuad.Color, poolMark)
+			and stillQuad.Width0 == -1,
+		"a level step writes only the quad's Transparency"
+	)
+	markQuad()
+	frame = aimAll(REST.pan, REST.tilt, 0.5)
+	frame.accent = ACCENT_B
+	render:Fire(1)
+	check(
+		rawequal(stillQuad.Transparency, poolMark)
+			and not rawequal(stillQuad.Color, poolMark)
+			and stillQuad.Width0 == -1,
+		"a colour step writes only the quad's Color"
+	)
+	markQuad()
+	frame = aimAll(REST.pan, REST.tilt, 0.5)
+	frame.accent = ACCENT_B
+	floorStub = FLOOR_Y + 1
+	render:Fire(1)
+	check(
+		rawequal(stillQuad.Transparency, poolMark) and rawequal(stillQuad.Color, poolMark) and stillQuad.Width0 ~= -1,
+		"a moved size writes only the quad's size"
+	)
+	floorStub = FLOOR_Y
+	frame = aimAll(REST.pan, REST.tilt, 1)
+	render:Fire(1)
+	render:Fire(1)
+
+	-- a dark frame
+	frame = { heads = {}, headCount = 0, room = nil, row = nil, accent = ACCENT_A, energy = 0 } :: any
+	render:Fire(1)
+	local darkOk = allHeads(function(_, carrier: any): boolean
+		for _, c in carrier:GetChildren() do
+			if c.ClassName == "Beam" and c.Enabled then
+				return false
+			end
+		end
+		return poolHidden(carrier)
+	end)
+	check(darkOk, "a dark frame turns every ribbon off and hides every pool")
+end
 -- the lasers through the session: the Beams' width scale, brightness and emission
 frame = laserFrame(function(k: number): RoomTypes.LaserRay
 	return { x = restX(k), y = 0.5, intensity = 1, role = BASE, valid = true }
@@ -2419,62 +2571,64 @@ frame = aimAll(REST.pan, REST.tilt, 1, { color = COLOURED })
 frame.accent = ACCENT_B
 render:Fire(1)
 check(headShows(RED), "accent B: Kit's red on the heads, cones and patches")
--- the haze and the blasts run after this frame's colours: the frame that changes the accent shows it
-local hazeTone = venue.Rave.Haze.Tone
-local hazeShown = hazeFolder:GetChildren()[1]:FindFirstChild(HazeNames.Emitter).Color.Color
-local hazeWant = {
-	R = H.Color.R + (RED.x - H.Color.R) * hazeTone,
-	G = H.Color.G + (RED.y - H.Color.G) * hazeTone,
-	B = H.Color.B + (RED.z - H.Color.B) * hazeTone,
-}
-check(
-	math.abs(hazeShown.R - hazeWant.R) <= 1 / H.Steps
-		and math.abs(hazeShown.G - hazeWant.G) <= 1 / H.Steps
-		and math.abs(hazeShown.B - hazeWant.B) <= 1 / H.Steps,
-	"the haze takes this frame's wash, toned by the venue's Rave.Haze.Tone"
-)
-check(
-	math.abs(blastCalls.wash.x - RED.x) < EPS and math.abs(blastCalls.wash.y - RED.y) < EPS,
-	"the blasts see this frame's colours"
-)
-check(
-	math.abs(stickCalls.wash.x - RED.x) < EPS and math.abs(stickCalls.wash.y - RED.y) < EPS,
-	"the glowsticks' wash is this frame's"
-)
-frame = aimAll(REST.pan, REST.tilt, 1, { color = INTENT_WHITE })
-frame.accent = ACCENT_B
-render:Fire(1)
-check(headShows(RED), "a white intent (the cones' BASELINE white) keeps the accent on the heads, cones and patches")
-bus.headWhite[1] = true
-render:Fire(1)
-check(headShows(RED), "and so does the bus's white")
-local hitFrame: any = aimAll(REST.pan, REST.tilt, 1)
-hitFrame.accent, hitFrame.row = ACCENT_B, {}
-hitFrame.room = { lasers = { hitRays() }, hasLasers = true, strobe = 0 }
-frame = hitFrame
-render:Fire(1)
-check(headShows(WHITE), "a lit impact_white ray: Kit's white on the heads, cones and patches")
-hitFrame.room.lasers[1].rays[1].intensity = 0
-render:Fire(1)
-check(headShows(RED), "a dark impact_white ray is no hit")
-frame = laserFrame(function(): RoomTypes.LaserRay
-	return { x = 0, y = 0.5, intensity = 1, role = ACCENT, valid = true }
-end, 1, 1)
-frame.accent = ACCENT_B
-render:Fire(1)
-check(raysShow(RED), "an accent ray takes the session's accent")
-local tinted = true
-for _, key in laserKeys do
-	for _, b in laserBeams(key) do
-		tinted = tinted and b.Brightness == B.LaserBrightnessColour and b.LightEmission == B.LaserEmission
+do
+	-- the haze and the blasts run after this frame's colours: the frame that changes the accent shows it
+	local hazeTone = venue.Rave.Haze.Tone
+	local hazeShown = hazeFolder:GetChildren()[1]:FindFirstChild(HazeNames.Emitter).Color.Color
+	local hazeWant = {
+		R = H.Color.R + (RED.x - H.Color.R) * hazeTone,
+		G = H.Color.G + (RED.y - H.Color.G) * hazeTone,
+		B = H.Color.B + (RED.z - H.Color.B) * hazeTone,
+	}
+	check(
+		math.abs(hazeShown.R - hazeWant.R) <= 1 / H.Steps
+			and math.abs(hazeShown.G - hazeWant.G) <= 1 / H.Steps
+			and math.abs(hazeShown.B - hazeWant.B) <= 1 / H.Steps,
+		"the haze takes this frame's wash, toned by the venue's Rave.Haze.Tone"
+	)
+	check(
+		math.abs(blastCalls.wash.x - RED.x) < EPS and math.abs(blastCalls.wash.y - RED.y) < EPS,
+		"the blasts see this frame's colours"
+	)
+	check(
+		math.abs(stickCalls.wash.x - RED.x) < EPS and math.abs(stickCalls.wash.y - RED.y) < EPS,
+		"the glowsticks' wash is this frame's"
+	)
+	frame = aimAll(REST.pan, REST.tilt, 1, { color = INTENT_WHITE })
+	frame.accent = ACCENT_B
+	render:Fire(1)
+	check(headShows(RED), "a white intent (the cones' BASELINE white) keeps the accent on the heads, cones and patches")
+	bus.headWhite[1] = true
+	render:Fire(1)
+	check(headShows(RED), "and so does the bus's white")
+	local hitFrame: any = aimAll(REST.pan, REST.tilt, 1)
+	hitFrame.accent, hitFrame.row = ACCENT_B, {}
+	hitFrame.room = { lasers = { hitRays() }, hasLasers = true, strobe = 0 }
+	frame = hitFrame
+	render:Fire(1)
+	check(headShows(WHITE), "a lit impact_white ray: Kit's white on the heads, cones and patches")
+	hitFrame.room.lasers[1].rays[1].intensity = 0
+	render:Fire(1)
+	check(headShows(RED), "a dark impact_white ray is no hit")
+	frame = laserFrame(function(): RoomTypes.LaserRay
+		return { x = 0, y = 0.5, intensity = 1, role = ACCENT, valid = true }
+	end, 1, 1)
+	frame.accent = ACCENT_B
+	render:Fire(1)
+	check(raysShow(RED), "an accent ray takes the session's accent")
+	local tinted = true
+	for _, key in laserKeys do
+		for _, b in laserBeams(key) do
+			tinted = tinted and b.Brightness == B.LaserBrightnessColour and b.LightEmission == B.LaserEmission
+		end
 	end
+	check(tinted, `a coloured laser's Brightness is {B.LaserBrightnessColour}, its LightEmission {B.LaserEmission}`)
+	frame = laserFrame(function(): RoomTypes.LaserRay
+		return { x = 0, y = 0.5, intensity = 1, role = BASE, valid = true }
+	end, 1, 1)
+	render:Fire(1)
+	check(raysShow(WHITE), "a base ray is Kit's white")
 end
-check(tinted, `a coloured laser's Brightness is {B.LaserBrightnessColour}, its LightEmission {B.LaserEmission}`)
-frame = laserFrame(function(): RoomTypes.LaserRay
-	return { x = 0, y = 0.5, intensity = 1, role = BASE, valid = true }
-end, 1, 1)
-render:Fire(1)
-check(raysShow(WHITE), "a base ray is Kit's white")
 -- an ambient wash sample at the venue's floor: the wash reaches the bus and the heads show Kit's blue, within the level
 -- steps
 local function ambientFrame(): VenueShow.Frame
@@ -2840,59 +2994,60 @@ check(
 check(warnedWith("RoomVip") == 0, `the VIP writer warns nothing of the stadium's missing inlay ({Mock.warnings[1]})`)
 check(warnedWith("no module turns") == 0, "the family check warns nothing: every stadium family has its module")
 
--- a frame's arch moves every strip and bar by level, and the accent colours every one whatever its share
-music.TimePosition = 20
-frame = roomFrame(1, 0.5, ACCENT_A)
-render:Fire(1 / 60)
-check(showsLevels(strips, 1), "a frame's arch moves every strip's Transparency by its level")
-check(showsLevels(bars, 1), "a frame's arch moves every bar's Lens Transparency by its level")
-check(showsLevels(reveals, 1), "a frame's arch moves every reveal part's Transparency by its level")
-check(showsLevels(lines, 1), "a frame's arch moves every underside line by its nearest strip's sample")
-check(busHoldsArch(1), "the frame's arch levels are on the venue's bus.led")
-check(bus.strobe == false, "a frame with a row and no strobe gives the venue's bus.strobe false")
-check(bus.vip == nil, "the stadium's bus.vip stays nil: it has no inlay")
-local withNeighbour = true
-for _, l in lines do
-	withNeighbour = withNeighbour and near(l.part.Transparency, lineStrip[l.part].part.Transparency)
+do
+	-- a frame's arch moves every strip and bar by level, and the accent colours every one whatever its share
+	music.TimePosition = 20
+	frame = roomFrame(1, 0.5, ACCENT_A)
+	render:Fire(1 / 60)
+	check(showsLevels(strips, 1), "a frame's arch moves every strip's Transparency by its level")
+	check(showsLevels(bars, 1), "a frame's arch moves every bar's Lens Transparency by its level")
+	check(showsLevels(reveals, 1), "a frame's arch moves every reveal part's Transparency by its level")
+	check(showsLevels(lines, 1), "a frame's arch moves every underside line by its nearest strip's sample")
+	check(busHoldsArch(1), "the frame's arch levels are on the venue's bus.led")
+	check(bus.strobe == false, "a frame with a row and no strobe gives the venue's bus.strobe false")
+	check(bus.vip == nil, "the stadium's bus.vip stays nil: it has no inlay")
+	local withNeighbour = true
+	for _, l in lines do
+		withNeighbour = withNeighbour and near(l.part.Transparency, lineStrip[l.part].part.Transparency)
+	end
+	check(withNeighbour, "every underside line's Transparency is its neighbour strip's")
+	check(showsTint(strips, 1, VIOLET), "the strips take the accent, whatever the shares")
+	check(showsTint(bars, 1, VIOLET), "the bars take the accent")
+	check(showsTint(reveals, 1, VIOLET), "the reveals take the accent")
+	check(showsTint(lines, 1, VIOLET), "the underside lines take the accent")
+	frame = roomFrame(0.5, 0.5, ACCENT_A)
+	render:Fire(1 / 60)
+	check(showsLevels(allLit, 0.5), "the next frame's levels move them again")
+	-- an unchanged step writes no Color: a marker left in the Color stays
+	local mark = lerpable({ R = 9, G = 9, B = 9 })
+	local marked = strips[1]
+	marked.part.Color = mark
+	render:Fire(1 / 60)
+	check(rawequal(marked.part.Color, mark), "an unchanged step writes no Color")
+	marked.part.Color = lerpable(marked.colour)
+	frame = roomFrame(0.5, 0.5, ACCENT_B)
+	render:Fire(1 / 60)
+	check(showsTint(strips, 1, RED), "an accent change repaints the strips")
+	check(showsTint(bars, 1, RED), "an accent change repaints the bars")
+	check(showsTint(lines, 1, RED), "an accent change repaints the underside lines")
+	frame = roomFrame(0.5, 0, ACCENT_A)
+	render:Fire(1 / 60)
+	check(showsTint(bars, 1, VIOLET), "a frame with no share takes the accent as well")
+	local flashFrame = roomFrame(0.5, 0, ACCENT_A)
+	flashFrame.room.strobe = 0.5
+	frame = flashFrame
+	render:Fire(1 / 60)
+	check(showsTint(allLit, 1, WHITE), "the room's strobe strength: every part goes Kit's white on the hit")
+	check(bus.strobe == true, "the room's strobe strength gives the venue's bus.strobe true")
+	check(showsTint(reveals, 1, WHITE), "a reveal goes white on the hit, not its built colour")
+	frame = roomFrame(0.5, 0, ACCENT_A)
+	render:Fire(1 / 60)
+	check(showsTint(allLit, 1, VIOLET), "the hit over: the accent again")
+	frame = aimAll(0, 0, 1) :: any
+	render:Fire(1 / 60)
+	check(showsTint(allLit, 0, VIOLET), "no room: the built colour")
+	check(busClear(), "no room: no room field on the venue's bus")
 end
-check(withNeighbour, "every underside line's Transparency is its neighbour strip's")
-check(showsTint(strips, 1, VIOLET), "the strips take the accent, whatever the shares")
-check(showsTint(bars, 1, VIOLET), "the bars take the accent")
-check(showsTint(reveals, 1, VIOLET), "the reveals take the accent")
-check(showsTint(lines, 1, VIOLET), "the underside lines take the accent")
-frame = roomFrame(0.5, 0.5, ACCENT_A)
-render:Fire(1 / 60)
-check(showsLevels(allLit, 0.5), "the next frame's levels move them again")
--- an unchanged step writes no Color: a marker left in the Color stays
-local mark = lerpable({ R = 9, G = 9, B = 9 })
-local marked = strips[1]
-marked.part.Color = mark
-render:Fire(1 / 60)
-check(rawequal(marked.part.Color, mark), "an unchanged step writes no Color")
-marked.part.Color = lerpable(marked.colour)
-frame = roomFrame(0.5, 0.5, ACCENT_B)
-render:Fire(1 / 60)
-check(showsTint(strips, 1, RED), "an accent change repaints the strips")
-check(showsTint(bars, 1, RED), "an accent change repaints the bars")
-check(showsTint(lines, 1, RED), "an accent change repaints the underside lines")
-frame = roomFrame(0.5, 0, ACCENT_A)
-render:Fire(1 / 60)
-check(showsTint(bars, 1, VIOLET), "a frame with no share takes the accent as well")
-local flashFrame = roomFrame(0.5, 0, ACCENT_A)
-flashFrame.room.strobe = 0.5
-frame = flashFrame
-render:Fire(1 / 60)
-check(showsTint(allLit, 1, WHITE), "the room's strobe strength: every part goes Kit's white on the hit")
-check(bus.strobe == true, "the room's strobe strength gives the venue's bus.strobe true")
-check(showsTint(reveals, 1, WHITE), "a reveal goes white on the hit, not its built colour")
-frame = roomFrame(0.5, 0, ACCENT_A)
-render:Fire(1 / 60)
-check(showsTint(allLit, 1, VIOLET), "the hit over: the accent again")
-frame = aimAll(0, 0, 1) :: any
-render:Fire(1 / 60)
-check(showsTint(allLit, 0, VIOLET), "no room: the built colour")
-check(busClear(), "no room: no room field on the venue's bus")
-
 -- BASELINE: a room but no row, the wall's own pattern and lift in the accent, moving with the song
 local baseline = aimAll(0, 0, 1) :: any
 baseline.energy = 1
@@ -2937,233 +3092,238 @@ for _, f in { baseline, roomFrame(1, 1, ACCENT_A) } do
 end
 check(held, "reduce motion holds every strip and bar steady at LedPeak")
 check(showsTint(allLit, 1, VIOLET), "reduce motion shows the accent")
--- reduce motion clears the room's fields, at any level the heads report; they come back at every other level
-local levelOf = levelsSeen.level
-levelsSeen.level = function(): string?
-	return ClubRave.RAVE
-end
-frame = washedFrame()
-render:Fire(1 / 60)
-check(busClear(), "reduce motion leaves wash, LED and strobe off the bus, whatever the heads' level")
-local calmHeld = true
-for _, l in allLit do
-	calmHeld = calmHeld and near(l.part.Transparency, ledT(D.LED_PEAK))
-end
-check(calmHeld, "reduce motion holds the strips at LedPeak with the bus clear")
-localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
-render:Fire(1 / 60)
-check(busWritten(), "at the heads' Rave the wash, LED and strobe are on the venue's bus")
-check(showsLevels(allLit, 1), "at the heads' Rave the strips show the bus's levels")
-levelsSeen.level = levelOf
-render:Fire(1 / 60)
-check(busWritten(), "with no heads' level (Club) they are on the venue's bus")
-
--- a part streaming out goes back as built and is rebound when it returns
-local out1, run1 = strips[1], rigRuns[1]
-for _, l in strips do
-	if l.part:IsDescendantOf(run1) then
-		out1 = l
-		break
-	end
-end
-frame = roomFrame(1, 1, ACCENT_A)
-render:Fire(1 / 60)
-run1.DescendantRemoving:Fire(out1.part)
-check(litAtBuilt({ out1 }), "a strip part streaming out goes back as built")
-render:Fire(1 / 60)
-check(litAtBuilt({ out1 }), "a part streamed out isn't written")
-run1.DescendantAdded:Fire(out1.part)
-render:Fire(1 / 60)
-check(showsLevels({ out1 }, 1), "a strip part streaming back is rebound")
--- a whole run
-fixtureRemoved:Fire(run1)
-check(
-	litAtBuilt({ out1 }) and live(run1.DescendantAdded) == 0,
-	"a run streaming out goes back as built, its signals off"
-)
-render:Fire(1 / 60)
-fixtureAdded:Fire(run1)
-render:Fire(1 / 60)
-check(showsLevels({ out1 }, 1) and live(run1.DescendantAdded) == 1, "a run streaming back is bound again")
--- a bar's lens
-local lensOut = bars[1]
-removing:Fire(lensOut.part)
-check(litAtBuilt({ lensOut }), "a bar's lens streaming out goes back as built")
-render:Fire(1 / 60)
-check(litAtBuilt({ lensOut }), "a lens streamed out isn't written")
-added:Fire(lensOut.part)
-render:Fire(1 / 60)
-check(showsLevels({ lensOut }, 1), "a bar's lens streaming back is rebound")
--- a Reveal model streams whole, as a child of the section
 do
-	local m = revealModels[1]
-	local out: { Lit } = {}
-	for _, l in reveals do
-		if l.part:IsDescendantOf(m) then
-			table.insert(out, l)
-		end
+	-- reduce motion clears the room's fields, at any level the heads report; they come back at every other level
+	local levelOf = levelsSeen.level
+	levelsSeen.level = function(): string?
+		return ClubRave.RAVE
 	end
-	stadiumRemoved:Fire(m)
-	check(litAtBuilt(out), "a reveal model streaming out goes back as built")
+	frame = washedFrame()
 	render:Fire(1 / 60)
-	check(litAtBuilt(out), "a reveal model streamed out isn't written")
-	check(live(m.DescendantAdded) == 0, "a reveal model streamed out keeps no connection")
-	stadiumAdded:Fire(m)
-	render:Fire(1 / 60)
-	check(showsLevels(out, 1), "a reveal model streaming back is rebound")
-end
--- an underside line alone, its whole chunk, and a line while its side strip is away
-do
-	local one = lines[1]
-	frameModel.DescendantRemoving:Fire(one.part)
-	check(litAtBuilt({ one }), "an underside line streaming out goes back as built")
-	render:Fire(1 / 60)
-	check(litAtBuilt({ one }), "an underside line streamed out isn't written")
-	frameModel.DescendantAdded:Fire(one.part)
-	render:Fire(1 / 60)
-	check(showsLevels({ one }, 1), "an underside line streaming back is rebound on its sample")
-	frameModel.DescendantRemoving:Fire(lineChunk)
-	for _, l in lines do
-		frameModel.DescendantRemoving:Fire(l.part)
-	end
-	check(litAtBuilt(lines), "the underside chunk streaming out goes back as built")
-	render:Fire(1 / 60)
-	check(litAtBuilt(lines), "the underside chunk streamed out isn't written")
-	frameModel.DescendantAdded:Fire(lineChunk)
-	for _, l in lines do
-		frameModel.DescendantAdded:Fire(l.part)
-	end
-	render:Fire(1 / 60)
-	check(showsLevels(lines, 1), "the underside chunk streaming back is rebound on the same samples")
-	local away = lineStrip[one.part]
-	away.part.Parent.DescendantRemoving:Fire(away.part)
-	render:Fire(1 / 60)
-	check(showsLevels({ one }, 1), "a line keeps its sample while its side strip is away")
-	away.part.Parent.DescendantAdded:Fire(away.part)
-	render:Fire(1 / 60)
-	check(showsLevels({ one, away }, 1), "the side strip back, both move together")
-end
-check(cornersAtBuilt(), "the column-corner strips never change while the show runs")
--- no music: every part as built, with the rig
-tagRemoved:Fire(music)
-render:Fire(1 / 60)
-check(litAtBuilt(allLit), "no music leaves every strip and bar as built")
-tagAdded:Fire(music)
-render:Fire(1 / 60)
-check(showsLevels(allLit, 1), "the music back, they move again")
-check(cueCalls.clear >= 1, "no music clears the staff's cue")
--- a staff cue's strips: full or dark in place of the room's levels, the room's again the next frame
-local function allAt(t: number): boolean
+	check(busClear(), "reduce motion leaves wash, LED and strobe off the bus, whatever the heads' level")
+	local calmHeld = true
 	for _, l in allLit do
-		if not near(l.part.Transparency, t) then
-			return false
-		end
+		calmHeld = calmHeld and near(l.part.Transparency, ledT(D.LED_PEAK))
 	end
-	return true
-end
-cueCalls.over = { dark = false, lit = true }
-render:Fire(1 / 60)
-check(allAt(ledT(D.LED_PEAK)), "a cue's lit holds every strip, bar and reveal full")
-local beforeCueTint = frame
-local cueFlash = roomFrame(0.5, 0, ACCENT_A)
-cueFlash.room.strobe = 0.5
-frame = cueFlash
-render:Fire(1 / 60)
-check(allAt(ledT(D.LED_PEAK)) and showsTint(allLit, 1, VIOLET), "a cue's lit holds the accent through the room's flash")
-frame = beforeCueTint
-cueCalls.over = { dark = false, lit = false }
-render:Fire(1 / 60)
-check(allAt(ledT(0)), "a cue's unlit holds every strip, bar and reveal dark")
-cueCalls.over = nil
-render:Fire(1 / 60)
-check(showsLevels(allLit, 1), "the cue over, the room's levels again")
-do
-	-- every head, cone, laser and wash light's level now
-	local function levelsNow(): { any }
-		local out: { any } = {}
-		local function take(root: any)
-			for _, d in root:GetDescendants() do
-				if d.ClassName == "Beam" or d.ClassName == "SpotLight" then
-					table.insert(out, d.Enabled)
-					table.insert(out, d.Brightness)
-					table.insert(out, d.Transparency or false)
-				end
-			end
-		end
-		take(rigModel)
-		local drawnCones = Mock.workspace:FindFirstChild(StadiumRigNames.ConesFolder)
-		if drawnCones ~= nil then
-			take(drawnCones)
-		end
-		return out
-	end
-	local function changes(a: { any }, b: { any }): number
-		local n = 0
-		for i, v in a do
-			n += if v ~= b[i] then 1 else 0
-		end
-		return n
-	end
-	-- a frame with the room's levels whose heads and lasers stand at level
-	local function pulsing(level: number): any
-		local f = roomFrame(1, 0, ACCENT_A)
-		local aimed: any = aimAll(0, 0, level)
-		f.heads, f.headCount = aimed.heads, aimed.headCount
-		f.room.lasers = (laserFrame(function(k: number): RoomTypes.LaserRay
-			return { x = restX(k), y = 0.5, intensity = level, role = BASE, valid = true }
-		end, 1, level) :: any).room.lasers
-		f.room.hasLasers = true
-		return f
-	end
-	local pulseUp, pulseDown = pulsing(1), pulsing(0.25)
-	frame = pulseUp
+	check(calmHeld, "reduce motion holds the strips at LedPeak with the bus clear")
+	localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
 	render:Fire(1 / 60)
-	local was = levelsNow()
-	frame = pulseDown
+	check(busWritten(), "at the heads' Rave the wash, LED and strobe are on the venue's bus")
+	check(showsLevels(allLit, 1), "at the heads' Rave the strips show the bus's levels")
+	levelsSeen.level = levelOf
 	render:Fire(1 / 60)
-	check(changes(was, levelsNow()) > 0, "with no cue the frames' pulse changes the heads' and lasers' levels")
+	check(busWritten(), "with no heads' level (Club) they are on the venue's bus")
 
-	local cap = venue.Show.Flash.MaxRate
-	local cueAt = 2000
-	local span = ClubLightsConfig.Span[ClubLightsNames.Kind.Strobe]
-	local cueAttrs: { [string]: any } = {
-		[ClubLightsNames.Attr.Kind] = ClubLightsNames.Kind.Strobe,
-		[ClubLightsNames.Attr.At] = cueAt,
-		[ClubLightsNames.Attr.Until] = cueAt + span,
-	}
-	local function cueRead(name: string): unknown
-		return cueAttrs[name]
+	-- a part streaming out goes back as built and is rebound when it returns
+	local out1, run1 = strips[1], rigRuns[1]
+	for _, l in strips do
+		if l.part:IsDescendantOf(run1) then
+			out1 = l
+			break
+		end
 	end
-	local rules = StadiumLightsRules.new({
-		flashGap = 1 / cap,
-		flashOn = D.FLASH_ON,
-		beat = venue.Rave.NominalBeat,
-		params = nil,
-		projectors = nil,
-		warn = function() end,
-	})
-	StadiumLightsRules.read(rules, cueRead)
-	local heldLevels = levelsNow()
-	local levelChanges, flashCount, litBefore = 0, 0, false
-	local burstFrames = 240
-	for i = 0, burstFrames - 1 do
-		local now = cueAt + span * i / burstFrames
-		frame = if i % 2 == 0 then pulseUp else pulseDown
-		cueCalls.over = StadiumLightsRules.step(rules, TRACK, 20, false, now, cueRead)
-		render:Fire(span / burstFrames)
-		local levels = levelsNow()
-		levelChanges += changes(heldLevels, levels)
-		heldLevels = levels
-		local litNow = near(strips[1].part.Transparency, ledT(D.LED_PEAK))
-		flashCount += if litNow and not litBefore then 1 else 0
-		litBefore = litNow
-	end
-	cueCalls.over = nil
-	check(levelChanges == 0, `a STROBE BURST changes no head, cone or laser level ({levelChanges})`)
-	check(flashCount > 0 and flashCount / span <= cap, `the strips flash within the cap ({flashCount} in {span} s)`)
 	frame = roomFrame(1, 1, ACCENT_A)
 	render:Fire(1 / 60)
-	check(showsLevels(allLit, 1), "the burst over, the room's levels again")
+	run1.DescendantRemoving:Fire(out1.part)
+	check(litAtBuilt({ out1 }), "a strip part streaming out goes back as built")
+	render:Fire(1 / 60)
+	check(litAtBuilt({ out1 }), "a part streamed out isn't written")
+	run1.DescendantAdded:Fire(out1.part)
+	render:Fire(1 / 60)
+	check(showsLevels({ out1 }, 1), "a strip part streaming back is rebound")
+	-- a whole run
+	fixtureRemoved:Fire(run1)
+	check(
+		litAtBuilt({ out1 }) and live(run1.DescendantAdded) == 0,
+		"a run streaming out goes back as built, its signals off"
+	)
+	render:Fire(1 / 60)
+	fixtureAdded:Fire(run1)
+	render:Fire(1 / 60)
+	check(showsLevels({ out1 }, 1) and live(run1.DescendantAdded) == 1, "a run streaming back is bound again")
+	-- a bar's lens
+	local lensOut = bars[1]
+	removing:Fire(lensOut.part)
+	check(litAtBuilt({ lensOut }), "a bar's lens streaming out goes back as built")
+	render:Fire(1 / 60)
+	check(litAtBuilt({ lensOut }), "a lens streamed out isn't written")
+	added:Fire(lensOut.part)
+	render:Fire(1 / 60)
+	check(showsLevels({ lensOut }, 1), "a bar's lens streaming back is rebound")
+	-- a Reveal model streams whole, as a child of the section
+	do
+		local m = revealModels[1]
+		local out: { Lit } = {}
+		for _, l in reveals do
+			if l.part:IsDescendantOf(m) then
+				table.insert(out, l)
+			end
+		end
+		stadiumRemoved:Fire(m)
+		check(litAtBuilt(out), "a reveal model streaming out goes back as built")
+		render:Fire(1 / 60)
+		check(litAtBuilt(out), "a reveal model streamed out isn't written")
+		check(live(m.DescendantAdded) == 0, "a reveal model streamed out keeps no connection")
+		stadiumAdded:Fire(m)
+		render:Fire(1 / 60)
+		check(showsLevels(out, 1), "a reveal model streaming back is rebound")
+	end
+	-- an underside line alone, its whole chunk, and a line while its side strip is away
+	do
+		local one = lines[1]
+		frameModel.DescendantRemoving:Fire(one.part)
+		check(litAtBuilt({ one }), "an underside line streaming out goes back as built")
+		render:Fire(1 / 60)
+		check(litAtBuilt({ one }), "an underside line streamed out isn't written")
+		frameModel.DescendantAdded:Fire(one.part)
+		render:Fire(1 / 60)
+		check(showsLevels({ one }, 1), "an underside line streaming back is rebound on its sample")
+		frameModel.DescendantRemoving:Fire(lineChunk)
+		for _, l in lines do
+			frameModel.DescendantRemoving:Fire(l.part)
+		end
+		check(litAtBuilt(lines), "the underside chunk streaming out goes back as built")
+		render:Fire(1 / 60)
+		check(litAtBuilt(lines), "the underside chunk streamed out isn't written")
+		frameModel.DescendantAdded:Fire(lineChunk)
+		for _, l in lines do
+			frameModel.DescendantAdded:Fire(l.part)
+		end
+		render:Fire(1 / 60)
+		check(showsLevels(lines, 1), "the underside chunk streaming back is rebound on the same samples")
+		local away = lineStrip[one.part]
+		away.part.Parent.DescendantRemoving:Fire(away.part)
+		render:Fire(1 / 60)
+		check(showsLevels({ one }, 1), "a line keeps its sample while its side strip is away")
+		away.part.Parent.DescendantAdded:Fire(away.part)
+		render:Fire(1 / 60)
+		check(showsLevels({ one, away }, 1), "the side strip back, both move together")
+	end
+	check(cornersAtBuilt(), "the column-corner strips never change while the show runs")
+	-- no music: every part as built, with the rig
+	tagRemoved:Fire(music)
+	render:Fire(1 / 60)
+	check(litAtBuilt(allLit), "no music leaves every strip and bar as built")
+	tagAdded:Fire(music)
+	render:Fire(1 / 60)
+	check(showsLevels(allLit, 1), "the music back, they move again")
+	check(cueCalls.clear >= 1, "no music clears the staff's cue")
+	-- a staff cue's strips: full or dark in place of the room's levels, the room's again the next frame
+	local function allAt(t: number): boolean
+		for _, l in allLit do
+			if not near(l.part.Transparency, t) then
+				return false
+			end
+		end
+		return true
+	end
+	cueCalls.over = { dark = false, lit = true }
+	render:Fire(1 / 60)
+	check(allAt(ledT(D.LED_PEAK)), "a cue's lit holds every strip, bar and reveal full")
+	local beforeCueTint = frame
+	local cueFlash = roomFrame(0.5, 0, ACCENT_A)
+	cueFlash.room.strobe = 0.5
+	frame = cueFlash
+	render:Fire(1 / 60)
+	check(
+		allAt(ledT(D.LED_PEAK)) and showsTint(allLit, 1, VIOLET),
+		"a cue's lit holds the accent through the room's flash"
+	)
+	frame = beforeCueTint
+	cueCalls.over = { dark = false, lit = false }
+	render:Fire(1 / 60)
+	check(allAt(ledT(0)), "a cue's unlit holds every strip, bar and reveal dark")
+	cueCalls.over = nil
+	render:Fire(1 / 60)
+	check(showsLevels(allLit, 1), "the cue over, the room's levels again")
+	do
+		-- every head, cone, laser and wash light's level now
+		local function levelsNow(): { any }
+			local out: { any } = {}
+			local function take(root: any)
+				for _, d in root:GetDescendants() do
+					if d.ClassName == "Beam" or d.ClassName == "SpotLight" then
+						table.insert(out, d.Enabled)
+						table.insert(out, d.Brightness)
+						table.insert(out, d.Transparency or false)
+					end
+				end
+			end
+			take(rigModel)
+			local drawnCones = Mock.workspace:FindFirstChild(StadiumRigNames.ConesFolder)
+			if drawnCones ~= nil then
+				take(drawnCones)
+			end
+			return out
+		end
+		local function changes(a: { any }, b: { any }): number
+			local n = 0
+			for i, v in a do
+				n += if v ~= b[i] then 1 else 0
+			end
+			return n
+		end
+		-- a frame with the room's levels whose heads and lasers stand at level
+		local function pulsing(level: number): any
+			local f = roomFrame(1, 0, ACCENT_A)
+			local aimed: any = aimAll(0, 0, level)
+			f.heads, f.headCount = aimed.heads, aimed.headCount
+			f.room.lasers = (laserFrame(function(k: number): RoomTypes.LaserRay
+				return { x = restX(k), y = 0.5, intensity = level, role = BASE, valid = true }
+			end, 1, level) :: any).room.lasers
+			f.room.hasLasers = true
+			return f
+		end
+		local pulseUp, pulseDown = pulsing(1), pulsing(0.25)
+		frame = pulseUp
+		render:Fire(1 / 60)
+		local was = levelsNow()
+		frame = pulseDown
+		render:Fire(1 / 60)
+		check(changes(was, levelsNow()) > 0, "with no cue the frames' pulse changes the heads' and lasers' levels")
+
+		local cap = venue.Show.Flash.MaxRate
+		local cueAt = 2000
+		local span = ClubLightsConfig.Span[ClubLightsNames.Kind.Strobe]
+		local cueAttrs: { [string]: any } = {
+			[ClubLightsNames.Attr.Kind] = ClubLightsNames.Kind.Strobe,
+			[ClubLightsNames.Attr.At] = cueAt,
+			[ClubLightsNames.Attr.Until] = cueAt + span,
+		}
+		local function cueRead(name: string): unknown
+			return cueAttrs[name]
+		end
+		local rules = StadiumLightsRules.new({
+			flashGap = 1 / cap,
+			flashOn = D.FLASH_ON,
+			beat = venue.Rave.NominalBeat,
+			params = nil,
+			projectors = nil,
+			warn = function() end,
+		})
+		StadiumLightsRules.read(rules, cueRead)
+		local heldLevels = levelsNow()
+		local levelChanges, flashCount, litBefore = 0, 0, false
+		local burstFrames = 240
+		for i = 0, burstFrames - 1 do
+			local now = cueAt + span * i / burstFrames
+			frame = if i % 2 == 0 then pulseUp else pulseDown
+			cueCalls.over = StadiumLightsRules.step(rules, TRACK, 20, false, now, cueRead)
+			render:Fire(span / burstFrames)
+			local levels = levelsNow()
+			levelChanges += changes(heldLevels, levels)
+			heldLevels = levels
+			local litNow = near(strips[1].part.Transparency, ledT(D.LED_PEAK))
+			flashCount += if litNow and not litBefore then 1 else 0
+			litBefore = litNow
+		end
+		cueCalls.over = nil
+		check(levelChanges == 0, `a STROBE BURST changes no head, cone or laser level ({levelChanges})`)
+		check(flashCount > 0 and flashCount / span <= cap, `the strips flash within the cap ({flashCount} in {span} s)`)
+		frame = roomFrame(1, 1, ACCENT_A)
+		render:Fire(1 / 60)
+		check(showsLevels(allLit, 1), "the burst over, the room's levels again")
+	end
 end
 -- the stadium's tower lines have no parts in this rig, so their fixtures are the one thing StadiumStrips says
 local TOWER_GAP = `{#SeoulShowPlan.Towers.ArchDomains} of `
@@ -3259,802 +3419,812 @@ local function stripsOver(rigOf: any, walls: { any }, barsOf: any): any
 		warn = record,
 	})
 end
--- the rig's run fixtures: these strips bind no bars
-local runWalls = table.clone(FX.led.LedWalls)
-table.remove(runWalls, keyIndex[REVEALS.key])
-table.remove(runWalls, keyIndex[BAR_KEY])
-local towerStrips = stripsOver(emptyRig, runWalls, nil)
-local levels: { [string]: { number } } = {}
-local function fullLevels(on: number)
-	for _, f in FX.led.LedWalls do
-		levels[f.key] = table.create(f.cols, on)
+do
+	-- the rig's run fixtures: these strips bind no bars
+	local runWalls = table.clone(FX.led.LedWalls)
+	table.remove(runWalls, keyIndex[REVEALS.key])
+	table.remove(runWalls, keyIndex[BAR_KEY])
+	local towerStrips = stripsOver(emptyRig, runWalls, nil)
+	local levels: { [string]: { number } } = {}
+	local function fullLevels(on: number)
+		for _, f in FX.led.LedWalls do
+			levels[f.key] = table.create(f.cols, on)
+		end
 	end
-end
-fullLevels(1)
-local parts0, runs0 = StadiumStrips.counts(towerStrips)
-check(runs0 == #rigRuns + 2, `every tagged run of the venue is held, wherever it stands ({runs0})`)
-StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
-check(
-	parts0 == #strips + 2 and towerPart.Transparency == 0,
-	"a tagged model outside the rig and a tagged part are bound"
-)
-check(near(linePart.Transparency, 0) and foreignPart.Transparency == 0, "another venue's run is left alone")
-fullLevels(0.5)
-StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
-check(near(towerPart.Transparency, ledT(0.5)), "a tagged model outside the rig moves with its domain's level")
-check(near(linePart.Transparency, ledT(0.5)), "a tagged part alone moves with its domain's level")
-check(near(strips[1].part.Transparency, ledT(0.5)), "the rig's runs bind with no rig to look under")
-check(foreignPart.Transparency == 0, "another venue's part stays as built")
--- a hit lifts the strips: the room's levels held at least LED_PEAK times the hit, and a louder level kept
-fullLevels(0)
-StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0, 1)
-check(near(towerPart.Transparency, ledT(D.LED_PEAK)), "a hit lifts a dark panel to LED_PEAK")
-fullLevels(0)
-StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0, 0)
-check(near(towerPart.Transparency, ledT(0)), "with the hit gone it's the room's level again")
-fullLevels(0.9)
-StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0, 1)
-check(near(towerPart.Transparency, ledT(0.9)), "a level over LED_PEAK stays its own")
-fullLevels(0.5)
-local late = tower(venue.Id)
-local latePart = outsidePart(late, WALL1.domainId, 3)
-fixtureAdded:Fire(late)
-local arrived = outsidePart(late, WALL1.domainId, 4)
-late.DescendantAdded:Fire(arrived)
-StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
-check(
-	near(latePart.Transparency, ledT(0.5)) and near(arrived.Transparency, ledT(0.5)),
-	"a run tagged later and a part arriving in it are taken"
-)
-check(
-	#Mock.warnings == 1 and string.find(Mock.warnings[1], TOWER_GAP, 1, true) ~= nil,
-	`good runs warn only of the tower lines' fixtures with no part yet ({Mock.warnings[1]})`
-)
-
--- a tower-line domain (Towers.ArchDomains): a Fixture-tagged model outside the rig, parts named Part
-local TOWER_ID = SeoulShowPlan.Towers.ArchDomains[1].id
-local TOWER_FX = nil
-for _, f in FX.led.LedWalls do
-	if f.domainId == TOWER_ID then
-		TOWER_FX = f
-	end
-end
-check(TOWER_FX ~= nil, "SeoulRoom.fixtures covers a tower-line domain")
-if TOWER_FX ~= nil then
-	local lineRun = tower(venue.Id)
-	local linePieces = outsidePart(lineRun, TOWER_FX.domainId, 1)
-	fixtureAdded:Fire(lineRun)
+	fullLevels(1)
+	local parts0, runs0 = StadiumStrips.counts(towerStrips)
+	check(runs0 == #rigRuns + 2, `every tagged run of the venue is held, wherever it stands ({runs0})`)
+	StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
+	check(
+		parts0 == #strips + 2 and towerPart.Transparency == 0,
+		"a tagged model outside the rig and a tagged part are bound"
+	)
+	check(near(linePart.Transparency, 0) and foreignPart.Transparency == 0, "another venue's run is left alone")
 	fullLevels(0.5)
 	StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
-	check(near(linePieces.Transparency, ledT(0.5)), "a tower-line part moves with its domain's level")
-	local base = linePieces.Color
-	StadiumStrips.write(towerStrips, nil, 1, ACCENT_A, 0, false, 0)
+	check(near(towerPart.Transparency, ledT(0.5)), "a tagged model outside the rig moves with its domain's level")
+	check(near(linePart.Transparency, ledT(0.5)), "a tagged part alone moves with its domain's level")
+	check(near(strips[1].part.Transparency, ledT(0.5)), "the rig's runs bind with no rig to look under")
+	check(foreignPart.Transparency == 0, "another venue's part stays as built")
+	-- a hit lifts the strips: the room's levels held at least LED_PEAK times the hit, and a louder level kept
+	fullLevels(0)
+	StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0, 1)
+	check(near(towerPart.Transparency, ledT(D.LED_PEAK)), "a hit lifts a dark panel to LED_PEAK")
+	fullLevels(0)
+	StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0, 0)
+	check(near(towerPart.Transparency, ledT(0)), "with the hit gone it's the room's level again")
+	fullLevels(0.9)
+	StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0, 1)
+	check(near(towerPart.Transparency, ledT(0.9)), "a level over LED_PEAK stays its own")
+	fullLevels(0.5)
+	local late = tower(venue.Id)
+	local latePart = outsidePart(late, WALL1.domainId, 3)
+	fixtureAdded:Fire(late)
+	local arrived = outsidePart(late, WALL1.domainId, 4)
+	late.DescendantAdded:Fire(arrived)
+	StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
 	check(
-		near(linePieces.Color.R, VIOLET.x) and near(linePieces.Color.B, VIOLET.z),
-		"a tower-line part takes the accent at a full share"
+		near(latePart.Transparency, ledT(0.5)) and near(arrived.Transparency, ledT(0.5)),
+		"a run tagged later and a part arriving in it are taken"
 	)
-	check(not near(base.R, linePieces.Color.R) or not near(base.B, linePieces.Color.B), "the tint changed its Color")
-end
+	check(
+		#Mock.warnings == 1 and string.find(Mock.warnings[1], TOWER_GAP, 1, true) ~= nil,
+		`good runs warn only of the tower lines' fixtures with no part yet ({Mock.warnings[1]})`
+	)
 
--- bad attributes warn once and crash nothing
-Mock.clearWarnings()
-local bad = tower(venue.Id)
-local badParts = {
-	outsidePart(bad, WALL1.domainId, WALL1.cols + 1),
-	outsidePart(bad, WALL1.domainId, 0),
-	outsidePart(bad, WALL1.domainId, "one"),
-	outsidePart(bad, "no.such.domain", 1),
-	outsidePart(bad, "no.other.domain", 1),
-}
-fixtureAdded:Fire(bad)
-StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
-local badStay = true
-for _, part in badParts do
-	badStay = badStay and part.Transparency == 0
-end
-check(badStay, "a part with bad attributes stays as built")
-check(
-	warnedWith("outside its domain") == 1,
-	`a sample outside its domain warns once ({warnedWith("outside its domain")})`
-)
-check(warnedWith("bad ShowDomain") == 1, `a bad attribute warns once ({warnedWith("bad ShowDomain")})`)
-check(warnedWith("no LED fixture") == 1, `a domain with no fixture warns once ({warnedWith("no LED fixture")})`)
-towerScope:clean()
-StadiumStrips.rest(towerStrips)
-check(towerPart.Transparency == 0 and strips[1].part.Transparency == strips[1].built, "rest puts them all back")
+	-- a tower-line domain (Towers.ArchDomains): a Fixture-tagged model outside the rig, parts named Part
+	local TOWER_ID = SeoulShowPlan.Towers.ArchDomains[1].id
+	local TOWER_FX = nil
+	for _, f in FX.led.LedWalls do
+		if f.domainId == TOWER_ID then
+			TOWER_FX = f
+		end
+	end
+	check(TOWER_FX ~= nil, "SeoulRoom.fixtures covers a tower-line domain")
+	if TOWER_FX ~= nil then
+		local lineRun = tower(venue.Id)
+		local linePieces = outsidePart(lineRun, TOWER_FX.domainId, 1)
+		fixtureAdded:Fire(lineRun)
+		fullLevels(0.5)
+		StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
+		check(near(linePieces.Transparency, ledT(0.5)), "a tower-line part moves with its domain's level")
+		local base = linePieces.Color
+		StadiumStrips.write(towerStrips, nil, 1, ACCENT_A, 0, false, 0)
+		check(
+			near(linePieces.Color.R, VIOLET.x) and near(linePieces.Color.B, VIOLET.z),
+			"a tower-line part takes the accent at a full share"
+		)
+		check(
+			not near(base.R, linePieces.Color.R) or not near(base.B, linePieces.Color.B),
+			"the tint changed its Color"
+		)
+	end
 
--- the underside lines on a small stand-in: a Frame arriving late, lines arriving before and after strips
-do
+	-- bad attributes warn once and crash nothing
 	Mock.clearWarnings()
-	local home = Mock.new("Model")
-	home.ChildAdded = signal()
-	local standIn = Mock.new("Model")
-	standIn.DescendantAdded, standIn.DescendantRemoving = signal(), signal()
-	standIn.Parent = home
-	local underScope = Scope.new()
-	local underStrips = StadiumStrips.new({
-		venueId = venue.Id,
-		rig = standIn,
-		walls = runWalls,
-		look = look,
-		accents = { [ACCENT_A] = Kit.LightColorUv, [ACCENT_B] = Kit.ClubLife.Rave.RedLight },
-		colorSteps = venue.Rave.ColorSteps,
-		watch = RigWatch.new(standIn, underScope),
-		scope = underScope,
-		underside = true,
-		warn = record,
-	})
-	StadiumStrips.write(underStrips, levels, nil, nil, 0, false, 0)
-	StadiumStrips.write(underStrips, levels, nil, nil, 0, false, 0)
-	check(warnedWith("no ring underside line") == 1, "no underside line warns once, at the first write")
-	local steel = Mock.new("Model")
-	steel.Name = StadiumRigNames.FrameModel
-	runSignals(steel)
-	steel.Parent = home
-	home.ChildAdded:Fire(steel)
-	check(live(steel.DescendantAdded) == 1, "a Frame arriving late is watched")
-	local function chunkOf(name: string): any
-		local m = Mock.new("Model")
-		m.Name = name
-		m.Parent = steel
-		return m
+	local bad = tower(venue.Id)
+	local badParts = {
+		outsidePart(bad, WALL1.domainId, WALL1.cols + 1),
+		outsidePart(bad, WALL1.domainId, 0),
+		outsidePart(bad, WALL1.domainId, "one"),
+		outsidePart(bad, "no.such.domain", 1),
+		outsidePart(bad, "no.other.domain", 1),
+	}
+	fixtureAdded:Fire(bad)
+	StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
+	local badStay = true
+	for _, part in badParts do
+		badStay = badStay and part.Transparency == 0
 	end
-	-- the only thing StadiumStrips reads of these parts' place
-	local function frameAt(x: number): any
-		return { Position = { X = x, Y = 0, Z = 0 } }
-	end
-	local function linePartAt(chunk: any, x: number): any
-		local part = Mock.new("Part")
-		part.Transparency = 0
-		part.Color = lerpable(Kit.LightColorLed)
-		part.CFrame = frameAt(x)
-		part.Parent = chunk
-		steel.DescendantAdded:Fire(part)
-		return part
-	end
-	local function runStripAt(col: number, x: number): any
-		local run = tower(venue.Id)
-		run.Parent = standIn
-		local part = outsidePart(run, WALL1.domainId, col)
-		part.CFrame = frameAt(x)
-		fixtureAdded:Fire(run)
-		return part
-	end
-	local function levelled(col: number): { [string]: { number } }
-		local out = table.clone(levels)
-		local row = table.create(WALL1.cols, 0)
-		row[col] = 1
-		out[WALL1.key] = row
-		return out
-	end
-	local early = linePartAt(chunkOf(StadiumRigNames.RingLinesChunk), 10)
-	local overflow = linePartAt(chunkOf(StadiumRigNames.RingLinesChunk .. StadiumRigNames.ChunkSep .. "2"), 10)
-	local columnNeon = linePartAt(chunkOf(COLUMNS_CHUNK :: string), 10)
-	StadiumStrips.write(underStrips, levelled(1), nil, nil, 0, false, 0)
-	check(early.Transparency == 0 and overflow.Transparency == 0, "a line with no strip yet stays as built")
-	local far = runStripAt(1, 100)
-	StadiumStrips.write(underStrips, levelled(1), nil, nil, 0, false, 0)
-	check(near(early.Transparency, ledT(1)), "a side strip binding takes a waiting line")
-	check(near(overflow.Transparency, ledT(1)), "an overflow chunk's line is taken the same")
-	local nearer = runStripAt(2, 12)
-	StadiumStrips.write(underStrips, levelled(2), nil, nil, 0, false, 0)
-	check(near(early.Transparency, ledT(1)), "a nearer strip binding moves the line to its sample")
-	StadiumStrips.write(underStrips, levelled(1), nil, nil, 0, false, 0)
-	check(near(early.Transparency, ledT(0)), "the line no longer follows the far strip")
-	check(columnNeon.Transparency == 0, "a Neon part in another chunk of the Frame stays as built")
-	local late2 = linePartAt(early.Parent, 11)
-	StadiumStrips.write(underStrips, levelled(2), nil, nil, 0, false, 0)
-	check(near(late2.Transparency, ledT(1)), "a line arriving late takes its nearest strip at once")
-	steel.DescendantRemoving:Fire(early)
-	check(early.Transparency == 0, "a line leaving goes back as built")
-	local parts1 = select(1, StadiumStrips.counts(underStrips))
-	underScope:clean()
-	StadiumStrips.rest(underStrips)
-	check(overflow.Transparency == 0 and late2.Transparency == 0, "rest puts the lines back")
+	check(badStay, "a part with bad attributes stays as built")
 	check(
-		parts1 > 0 and live(steel.DescendantAdded) == 0 and live(home.ChildAdded) == 0,
-		"the scope disconnects the Frame's signals"
+		warnedWith("outside its domain") == 1,
+		`a sample outside its domain warns once ({warnedWith("outside its domain")})`
 	)
-	far.Parent:Destroy()
-	nearer.Parent:Destroy()
-end
+	check(warnedWith("bad ShowDomain") == 1, `a bad attribute warns once ({warnedWith("bad ShowDomain")})`)
+	check(warnedWith("no LED fixture") == 1, `a domain with no fixture warns once ({warnedWith("no LED fixture")})`)
+	towerScope:clean()
+	StadiumStrips.rest(towerStrips)
+	check(towerPart.Transparency == 0 and strips[1].part.Transparency == strips[1].built, "rest puts them all back")
 
--- UndersideMap alone
-do
-	local seated: { [string]: string? } = {}
-	local function moved(line: string, key: string, col: number)
-		seated[line] = `{key}{col}`
-	end
-	local a = UndersideMap.new(moved)
-	UndersideMap.addSide(a, "w", 1, 0, 0)
-	UndersideMap.addSide(a, "w", 2, 10, 0)
-	UndersideMap.addSide(a, "v", 1, 0, 20)
-	UndersideMap.addLine(a, "l", 8, 1)
-	check(seated.l == "w2", "a line takes its nearest strip, horizontally")
-	local b = UndersideMap.new(moved)
-	UndersideMap.addLine(b, "m", 8, 1)
-	check(seated.m == nil, "a line with no strip has no sample")
-	UndersideMap.addSide(b, "v", 1, 0, 20)
-	check(seated.m == "v1", "the first strip takes it")
-	UndersideMap.addSide(b, "w", 1, 0, 0)
-	check(seated.m == "w1", "a nearer one seated it")
-	seated.m = nil
-	UndersideMap.addSide(b, "w", 2, 10, 0)
-	check(seated.m == "w2", "and the nearest of all holds it, whatever the order")
-	seated.m = nil
-	UndersideMap.addSide(b, "v", 1, 8, 1)
-	check(seated.m == nil, "a sample seen before is ignored, streaming back")
-	UndersideMap.removeLine(b, "m")
-	UndersideMap.addSide(b, "x", 1, 8, 1)
-	check(seated.m == nil and UndersideMap.lineCount(b) == 0, "a line gone hears nothing")
-end
-
--- a fixture with no part warns once, at the first write
-Mock.clearWarnings()
-local lonelyWalls = table.clone(runWalls)
-table.insert(lonelyWalls, { domainId = "no.parts", key = "no.parts", cols = 1, rows = 1 })
-local lonely = stripsOver(emptyRig, lonelyWalls, nil)
-StadiumStrips.write(lonely, nil, nil, nil, 0, false, 0)
-StadiumStrips.write(lonely, nil, nil, nil, 0, false, 0)
-check(warnedWith("have no part yet") == 1, `a fixture with no part warns once ({warnedWith("have no part yet")})`)
-towerScope:clean()
-StadiumStrips.rest(lonely)
-for _, m in { towerRun, foreign, late, bad, linePart } do
-	m:Destroy()
-end
-
--- LedWalls off: the session writes none of them and takes no fixtures
-Mock.clearWarnings()
-local offVenue: any = table.clone(venue)
-local offShow: any = table.clone(venue.Show)
-offShow.Families = table.clone(venue.Show.Families)
-offShow.Families.LedWalls = false
-offVenue.Show = offShow
-local offSession = startLeds(offVenue, handle)
-check(live(fixtureAdded) == 0, "LedWalls off watches no fixture tag")
-frame = roomFrame(1, 1, ACCENT_A)
-render:Fire(1 / 60)
-check(litAtBuilt(allLit), "LedWalls off leaves every strip and bar as built")
-check(warnedWith("StadiumStrips") == 0, "LedWalls off warns nothing of the strips")
-check(bus.led == nil and bus.strobe == false, "LedWalls off leaves bus.led nil; the other room fields still write")
-offSession.scope:clean()
-offSession.release()
-
--- a venue with no published Rave has no head levels: the room's fields are at Club, and off under reduce motion
-Mock.clearWarnings()
-local noRave: any = table.clone(venue)
-noRave.Rave = table.clone(venue.Rave)
-local noRaveSession = startLeds(noRave, handle)
-check(warnedWith("no published values") == 1, "a venue's Rave with no published values warns once")
-frame = washedFrame()
-render:Fire(1 / 60)
-check(busWritten(), "with no head levels the room's fields are on the venue's bus")
-localPlayer:SetAttribute(Kit.House.ReduceMotion, true)
-render:Fire(1 / 60)
-check(busClear(), "with no head levels reduce motion clears them")
-localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
-noRaveSession.scope:clean()
-noRaveSession.release()
-
--- ---------------------------------------------------------------- the drum washes and haze cabinets (the session's)
-do
-	local HZ = Kit.ClubLife.Rave.Haze
-	local keys = SeoulRoom.keys(SeoulShowPlan)
-	type Wash = { lens: any, light: any, transparency: number, colour: any }
-	type Cabinet = { e: any, rate: number, colour: any, brightness: number, emission: number }
-	local washes: { Wash } = {}
-	for _, key in keys.washes do
-		local lens = models[key]:FindFirstChild(R.Lens)
-		local light: any = nil
-		for _, child in lens:GetChildren() do
-			light = if child:IsA("SpotLight") then child else light
-		end
-		table.insert(washes, { lens = lens, light = light, transparency = lens.Transparency, colour = lens.Color })
-	end
-	local cabinets: { Cabinet } = {}
-	for _, key in keys.cabinets do
-		for _, d in models[key]:GetDescendants() do
-			if d:IsA("ParticleEmitter") then
-				table.insert(cabinets, {
-					e = d,
-					rate = d.Rate,
-					colour = d.Color,
-					brightness = d.Brightness,
-					emission = d.LightEmission,
-				})
-			end
-		end
-	end
-	local function washBuilt(w: Wash): boolean
-		return w.lens.Transparency == w.transparency
-			and rawequal(w.lens.Color, w.colour)
-			and w.light.Enabled == false
-			and w.light.Brightness == Kit.Light.ClubPar.Brightness
-			and w.light.Range == Kit.Light.ClubPar.Range
-	end
-	local function cabinetBuilt(c: Cabinet): boolean
-		return c.e.Enabled == false
-			and c.e.Rate == c.rate
-			and rawequal(c.e.Color, c.colour)
-			and c.e.Brightness == c.brightness
-			and c.e.LightEmission == c.emission
-	end
-	local function allBuilt(): boolean
-		for _, w in washes do
-			if not washBuilt(w) then
-				return false
-			end
-		end
-		for _, c in cabinets do
-			if not cabinetBuilt(c) then
-				return false
-			end
-		end
-		return true
-	end
-	local function washesAt(breath: number): boolean
-		for _, w in washes do
-			if
-				not near(w.lens.Transparency, D.LED_DIM * (1 - breath))
-				or not near(w.light.Brightness, Kit.Light.ClubPar.Brightness * breath)
-				or w.light.Range ~= venue.Beams.WashRange
-				or not w.light.Enabled
-			then
-				return false
-			end
-		end
-		return true
-	end
-	local function washesIn(c: ShowTypes.Vec3): boolean
-		for _, w in washes do
-			if not near(w.light.Color.R, c.x) or not near(w.lens.Color.B, c.z) then
-				return false
-			end
-		end
-		return true
-	end
-	local function cabinetsAt(rate: number, breath: number): boolean
-		for _, c in cabinets do
-			if
-				not c.e.Enabled
-				or not near(c.e.Rate, rate)
-				or not near(c.e.Brightness, c.brightness * HZ.Glow * breath)
-				or c.e.LightEmission ~= HZ.Emission
-			then
-				return false
-			end
-		end
-		return true
-	end
-	check(#washes == 24 and #cabinets == 8, `the washes and cabinets are found ({#washes}, {#cabinets})`)
-	check(BuildNames.Rig.Haze == SeoulNames.Rows.HazeEmitter, "the cabinets' emitter name is SeoulNames'")
-	check(allBuilt(), "before the session every wash and cabinet is off, as built")
-	-- the sensors' and monitors' lenses, under their own model beside the rig; earlier sessions wrote and restored them
-	local sensorLenses: { { part: any, t: number, c: any } } = {}
-	for _, d in sensorsModel:GetDescendants() do
-		if d.Name == BuildNames.Rig.Lens and d:IsA("BasePart") then
-			table.insert(sensorLenses, { part = d, t = d.Transparency, c = d.Color })
-		end
-	end
-	check(#sensorLenses == 36, `the 12 sensors' and 24 monitors' lenses are found ({#sensorLenses})`)
-	local function sensorsAt(t: number, colour: ShowTypes.Vec3?): boolean
-		for _, s in sensorLenses do
-			if not near(s.part.Transparency, t) then
-				return false
-			end
-			if colour ~= nil and not near(s.part.Color.B, colour.z) then
-				return false
-			end
-		end
-		return true
-	end
-	local function sensorsBuilt(): boolean
-		for _, s in sensorLenses do
-			if s.part.Transparency ~= s.t or not rawequal(s.part.Color, s.c) then
-				return false
-			end
-		end
-		return true
-	end
-
-	localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
-	Mock.clearWarnings()
-	local session = startLeds(venue, handle)
-	local floor = D.HALO_GLOW_MIN
-	local RATE = HZ.Burst / D.HAZE_LIFE
-
-	-- a frame with a row: a long frame at a low energy eases the level to full over its own peak
-	frame = roomFrame(1, 0, ACCENT_A)
-	frame.energy = 0.25
-	render:Fire(100)
-	check(washesAt(1), "a row at the track's peak energy lights every wash at full")
-	check(washesIn(VIOLET), "the washes take the frame's wash colour")
-	check(sensorsAt(0, VIOLET), "at the track's peak the sensors' lenses stand full in the wash colour")
-	cueCalls.over = { dark = true, lit = false }
-	render:Fire(1 / 60)
-	check(allBuilt(), "a dark cue leaves every wash and cabinet off, as built")
-	check(sensorsAt(D.LED_DIM), "a dark cue holds the sensors' lenses dim, not at their lit built look")
-	check(rawequal(sensorLenses[1].part.Color, sensorLenses[1].c), "dim in their built Color")
-	cueCalls.over = nil
-	render:Fire(100)
-	check(washesAt(1), "the dark cue over, the washes light again")
-	check(sensorsAt(0, VIOLET), "the dark cue over, the sensors' lenses light again")
-	cueCalls.over = { dark = false, hold = true, lit = false }
-	frame = roomFrame(1, 0, ACCENT_A)
-	frame.energy = 0.1
-	local heldRate = cabinets[1].e.Rate
-	render:Fire(1 / 60)
-	check(washesAt(1) and cabinets[1].e.Rate == heldRate, "a held cue leaves the washes and cabinets as they stand")
-	cueCalls.over = nil
-	frame = roomFrame(1, 0, ACCENT_A)
-	frame.energy = 0.25
-	render:Fire(100)
-	check(cabinetsAt(RATE * 0.25, 1), "the cabinets run at the frame's energy")
-	-- the toned accent: white toned HZ.Tone toward the accent, in the mock's one ColorSequence
-	local white = Kit.LightColorLed
-	local toned = cabinets[1].e.Color
-	local want = white.R + (VIOLET.x - white.R) * HZ.Tone
-	check(near(toned.Color.R, want), "the cabinets take the accent toned toward white")
-	frame = roomFrame(1, 0, ACCENT_B)
-	frame.energy = 0.25
-	render:Fire(1 / 60)
-	check(washesIn(RED), "an accent change repaints the washes")
-	check(not rawequal(cabinets[1].e.Color, toned), "an accent change repaints the cabinets")
-
-	-- the strips' level: at a low energy, over its peak, it passes the knee, as the wall's own pattern shows on BASELINE
-	local low = aimAll(0, 0, 1) :: any
-	low.energy = 0.25
-	frame = low
-	render:Fire(100)
-	local eased = 0
-	for _, l in strips do
-		eased = math.max(eased, 1 - l.part.Transparency / D.LED_DIM)
-	end
-	check(eased > D.LED_BASE, `a low energy at its peak passes the knee: the strips rise over their base ({eased})`)
-	-- BASELINE: steady low, whatever the level; the cabinets still follow the energy
-	check(washesAt(floor), "BASELINE holds every wash at the floor")
-	check(cabinetsAt(RATE * 0.25, floor), "BASELINE's cabinets follow the frame's energy")
-
-	-- reduce motion: steady low with a row too, the cabinets at Base of their rate
-	localPlayer:SetAttribute(Kit.House.ReduceMotion, true)
-	frame = roomFrame(1, 0, ACCENT_A)
-	frame.energy = 0.25
-	render:Fire(100)
-	check(washesAt(floor), "reduce motion holds every wash at the floor")
-	check(
-		sensorsAt(D.LED_DIM * (1 - FixturePose.level(floor, STEPS))),
-		"reduce motion holds the sensors' lenses steady"
-	)
-	check(cabinetsAt(RATE * HZ.Base, floor), "reduce motion holds the cabinets at Base of their rate")
-	localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
-	render:Fire(100)
-
-	-- streaming: a lens and an emitter leave and come back
-	local w1, c1 = washes[1], cabinets[1]
-	removing:Fire(w1.lens)
-	removing:Fire(c1.e)
-	check(washBuilt(w1) and cabinetBuilt(c1), "a wash and a cabinet streaming out go back as built")
-	render:Fire(1 / 60)
-	check(washBuilt(w1) and cabinetBuilt(c1), "a wash and a cabinet streamed out aren't written")
-	added:Fire(w1.lens)
-	added:Fire(c1.e)
-	render:Fire(100)
-	check(washesAt(1) and c1.e.Enabled, "a wash and a cabinet streaming back are rebound")
-	check(w1.light.Enabled, "the wash's light comes back with its lens")
-	-- a quiet frame after a loud one: the lenses sink with the level, under the washes' floor
+	-- the underside lines on a small stand-in: a Frame arriving late, lines arriving before and after strips
 	do
-		frame = roomFrame(1, 0, ACCENT_A)
-		frame.energy = 0
-		render:Fire(100)
-		check(sensorsAt(D.LED_DIM), "a silent scene's level sinks the sensors' lenses to dim, no floor")
-		check(washesAt(floor), "where the washes keep their floor")
+		Mock.clearWarnings()
+		local home = Mock.new("Model")
+		home.ChildAdded = signal()
+		local standIn = Mock.new("Model")
+		standIn.DescendantAdded, standIn.DescendantRemoving = signal(), signal()
+		standIn.Parent = home
+		local underScope = Scope.new()
+		local underStrips = StadiumStrips.new({
+			venueId = venue.Id,
+			rig = standIn,
+			walls = runWalls,
+			look = look,
+			accents = { [ACCENT_A] = Kit.LightColorUv, [ACCENT_B] = Kit.ClubLife.Rave.RedLight },
+			colorSteps = venue.Rave.ColorSteps,
+			watch = RigWatch.new(standIn, underScope),
+			scope = underScope,
+			underside = true,
+			warn = record,
+		})
+		StadiumStrips.write(underStrips, levels, nil, nil, 0, false, 0)
+		StadiumStrips.write(underStrips, levels, nil, nil, 0, false, 0)
+		check(warnedWith("no ring underside line") == 1, "no underside line warns once, at the first write")
+		local steel = Mock.new("Model")
+		steel.Name = StadiumRigNames.FrameModel
+		runSignals(steel)
+		steel.Parent = home
+		home.ChildAdded:Fire(steel)
+		check(live(steel.DescendantAdded) == 1, "a Frame arriving late is watched")
+		local function chunkOf(name: string): any
+			local m = Mock.new("Model")
+			m.Name = name
+			m.Parent = steel
+			return m
+		end
+		-- the only thing StadiumStrips reads of these parts' place
+		local function frameAt(x: number): any
+			return { Position = { X = x, Y = 0, Z = 0 } }
+		end
+		local function linePartAt(chunk: any, x: number): any
+			local part = Mock.new("Part")
+			part.Transparency = 0
+			part.Color = lerpable(Kit.LightColorLed)
+			part.CFrame = frameAt(x)
+			part.Parent = chunk
+			steel.DescendantAdded:Fire(part)
+			return part
+		end
+		local function runStripAt(col: number, x: number): any
+			local run = tower(venue.Id)
+			run.Parent = standIn
+			local part = outsidePart(run, WALL1.domainId, col)
+			part.CFrame = frameAt(x)
+			fixtureAdded:Fire(run)
+			return part
+		end
+		local function levelled(col: number): { [string]: { number } }
+			local out = table.clone(levels)
+			local row = table.create(WALL1.cols, 0)
+			row[col] = 1
+			out[WALL1.key] = row
+			return out
+		end
+		local early = linePartAt(chunkOf(StadiumRigNames.RingLinesChunk), 10)
+		local overflow = linePartAt(chunkOf(StadiumRigNames.RingLinesChunk .. StadiumRigNames.ChunkSep .. "2"), 10)
+		local columnNeon = linePartAt(chunkOf(COLUMNS_CHUNK :: string), 10)
+		StadiumStrips.write(underStrips, levelled(1), nil, nil, 0, false, 0)
+		check(early.Transparency == 0 and overflow.Transparency == 0, "a line with no strip yet stays as built")
+		local far = runStripAt(1, 100)
+		StadiumStrips.write(underStrips, levelled(1), nil, nil, 0, false, 0)
+		check(near(early.Transparency, ledT(1)), "a side strip binding takes a waiting line")
+		check(near(overflow.Transparency, ledT(1)), "an overflow chunk's line is taken the same")
+		local nearer = runStripAt(2, 12)
+		StadiumStrips.write(underStrips, levelled(2), nil, nil, 0, false, 0)
+		check(near(early.Transparency, ledT(1)), "a nearer strip binding moves the line to its sample")
+		StadiumStrips.write(underStrips, levelled(1), nil, nil, 0, false, 0)
+		check(near(early.Transparency, ledT(0)), "the line no longer follows the far strip")
+		check(columnNeon.Transparency == 0, "a Neon part in another chunk of the Frame stays as built")
+		local late2 = linePartAt(early.Parent, 11)
+		StadiumStrips.write(underStrips, levelled(2), nil, nil, 0, false, 0)
+		check(near(late2.Transparency, ledT(1)), "a line arriving late takes its nearest strip at once")
+		steel.DescendantRemoving:Fire(early)
+		check(early.Transparency == 0, "a line leaving goes back as built")
+		local parts1 = select(1, StadiumStrips.counts(underStrips))
+		underScope:clean()
+		StadiumStrips.rest(underStrips)
+		check(overflow.Transparency == 0 and late2.Transparency == 0, "rest puts the lines back")
+		check(
+			parts1 > 0 and live(steel.DescendantAdded) == 0 and live(home.ChildAdded) == 0,
+			"the scope disconnects the Frame's signals"
+		)
+		far.Parent:Destroy()
+		nearer.Parent:Destroy()
+	end
+
+	-- UndersideMap alone
+	do
+		local seated: { [string]: string? } = {}
+		local function moved(line: string, key: string, col: number)
+			seated[line] = `{key}{col}`
+		end
+		local a = UndersideMap.new(moved)
+		UndersideMap.addSide(a, "w", 1, 0, 0)
+		UndersideMap.addSide(a, "w", 2, 10, 0)
+		UndersideMap.addSide(a, "v", 1, 0, 20)
+		UndersideMap.addLine(a, "l", 8, 1)
+		check(seated.l == "w2", "a line takes its nearest strip, horizontally")
+		local b = UndersideMap.new(moved)
+		UndersideMap.addLine(b, "m", 8, 1)
+		check(seated.m == nil, "a line with no strip has no sample")
+		UndersideMap.addSide(b, "v", 1, 0, 20)
+		check(seated.m == "v1", "the first strip takes it")
+		UndersideMap.addSide(b, "w", 1, 0, 0)
+		check(seated.m == "w1", "a nearer one seated it")
+		seated.m = nil
+		UndersideMap.addSide(b, "w", 2, 10, 0)
+		check(seated.m == "w2", "and the nearest of all holds it, whatever the order")
+		seated.m = nil
+		UndersideMap.addSide(b, "v", 1, 8, 1)
+		check(seated.m == nil, "a sample seen before is ignored, streaming back")
+		UndersideMap.removeLine(b, "m")
+		UndersideMap.addSide(b, "x", 1, 8, 1)
+		check(seated.m == nil and UndersideMap.lineCount(b) == 0, "a line gone hears nothing")
+	end
+
+	-- a fixture with no part warns once, at the first write
+	Mock.clearWarnings()
+	local lonelyWalls = table.clone(runWalls)
+	table.insert(lonelyWalls, { domainId = "no.parts", key = "no.parts", cols = 1, rows = 1 })
+	local lonely = stripsOver(emptyRig, lonelyWalls, nil)
+	StadiumStrips.write(lonely, nil, nil, nil, 0, false, 0)
+	StadiumStrips.write(lonely, nil, nil, nil, 0, false, 0)
+	check(warnedWith("have no part yet") == 1, `a fixture with no part warns once ({warnedWith("have no part yet")})`)
+	towerScope:clean()
+	StadiumStrips.rest(lonely)
+	for _, m in { towerRun, foreign, late, bad, linePart } do
+		m:Destroy()
+	end
+
+	-- LedWalls off: the session writes none of them and takes no fixtures
+	Mock.clearWarnings()
+	local offVenue: any = table.clone(venue)
+	local offShow: any = table.clone(venue.Show)
+	offShow.Families = table.clone(venue.Show.Families)
+	offShow.Families.LedWalls = false
+	offVenue.Show = offShow
+	local offSession = startLeds(offVenue, handle)
+	check(live(fixtureAdded) == 0, "LedWalls off watches no fixture tag")
+	frame = roomFrame(1, 1, ACCENT_A)
+	render:Fire(1 / 60)
+	check(litAtBuilt(allLit), "LedWalls off leaves every strip and bar as built")
+	check(warnedWith("StadiumStrips") == 0, "LedWalls off warns nothing of the strips")
+	check(bus.led == nil and bus.strobe == false, "LedWalls off leaves bus.led nil; the other room fields still write")
+	offSession.scope:clean()
+	offSession.release()
+
+	-- a venue with no published Rave has no head levels: the room's fields are at Club, and off under reduce motion
+	Mock.clearWarnings()
+	local noRave: any = table.clone(venue)
+	noRave.Rave = table.clone(venue.Rave)
+	local noRaveSession = startLeds(noRave, handle)
+	check(warnedWith("no published values") == 1, "a venue's Rave with no published values warns once")
+	frame = washedFrame()
+	render:Fire(1 / 60)
+	check(busWritten(), "with no head levels the room's fields are on the venue's bus")
+	localPlayer:SetAttribute(Kit.House.ReduceMotion, true)
+	render:Fire(1 / 60)
+	check(busClear(), "with no head levels reduce motion clears them")
+	localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
+	noRaveSession.scope:clean()
+	noRaveSession.release()
+
+	-- ---------------------------------------------------------------- the drum washes and haze cabinets (the session's)
+	do
+		local HZ = Kit.ClubLife.Rave.Haze
+		local keys = SeoulRoom.keys(SeoulShowPlan)
+		type Wash = { lens: any, light: any, transparency: number, colour: any }
+		type Cabinet = { e: any, rate: number, colour: any, brightness: number, emission: number }
+		local washes: { Wash } = {}
+		for _, key in keys.washes do
+			local lens = models[key]:FindFirstChild(R.Lens)
+			local light: any = nil
+			for _, child in lens:GetChildren() do
+				light = if child:IsA("SpotLight") then child else light
+			end
+			table.insert(washes, { lens = lens, light = light, transparency = lens.Transparency, colour = lens.Color })
+		end
+		local cabinets: { Cabinet } = {}
+		for _, key in keys.cabinets do
+			for _, d in models[key]:GetDescendants() do
+				if d:IsA("ParticleEmitter") then
+					table.insert(cabinets, {
+						e = d,
+						rate = d.Rate,
+						colour = d.Color,
+						brightness = d.Brightness,
+						emission = d.LightEmission,
+					})
+				end
+			end
+		end
+		local function washBuilt(w: Wash): boolean
+			return w.lens.Transparency == w.transparency
+				and rawequal(w.lens.Color, w.colour)
+				and w.light.Enabled == false
+				and w.light.Brightness == Kit.Light.ClubPar.Brightness
+				and w.light.Range == Kit.Light.ClubPar.Range
+		end
+		local function cabinetBuilt(c: Cabinet): boolean
+			return c.e.Enabled == false
+				and c.e.Rate == c.rate
+				and rawequal(c.e.Color, c.colour)
+				and c.e.Brightness == c.brightness
+				and c.e.LightEmission == c.emission
+		end
+		local function allBuilt(): boolean
+			for _, w in washes do
+				if not washBuilt(w) then
+					return false
+				end
+			end
+			for _, c in cabinets do
+				if not cabinetBuilt(c) then
+					return false
+				end
+			end
+			return true
+		end
+		local function washesAt(breath: number): boolean
+			for _, w in washes do
+				if
+					not near(w.lens.Transparency, D.LED_DIM * (1 - breath))
+					or not near(w.light.Brightness, Kit.Light.ClubPar.Brightness * breath)
+					or w.light.Range ~= venue.Beams.WashRange
+					or not w.light.Enabled
+				then
+					return false
+				end
+			end
+			return true
+		end
+		local function washesIn(c: ShowTypes.Vec3): boolean
+			for _, w in washes do
+				if not near(w.light.Color.R, c.x) or not near(w.lens.Color.B, c.z) then
+					return false
+				end
+			end
+			return true
+		end
+		local function cabinetsAt(rate: number, breath: number): boolean
+			for _, c in cabinets do
+				if
+					not c.e.Enabled
+					or not near(c.e.Rate, rate)
+					or not near(c.e.Brightness, c.brightness * HZ.Glow * breath)
+					or c.e.LightEmission ~= HZ.Emission
+				then
+					return false
+				end
+			end
+			return true
+		end
+		check(#washes == 24 and #cabinets == 8, `the washes and cabinets are found ({#washes}, {#cabinets})`)
+		check(BuildNames.Rig.Haze == SeoulNames.Rows.HazeEmitter, "the cabinets' emitter name is SeoulNames'")
+		check(allBuilt(), "before the session every wash and cabinet is off, as built")
+		-- the sensors' and monitors' lenses, under their own model beside the rig; earlier sessions wrote and restored them
+		local sensorLenses: { { part: any, t: number, c: any } } = {}
+		for _, d in sensorsModel:GetDescendants() do
+			if d.Name == BuildNames.Rig.Lens and d:IsA("BasePart") then
+				table.insert(sensorLenses, { part = d, t = d.Transparency, c = d.Color })
+			end
+		end
+		check(#sensorLenses == 36, `the 12 sensors' and 24 monitors' lenses are found ({#sensorLenses})`)
+		local function sensorsAt(t: number, colour: ShowTypes.Vec3?): boolean
+			for _, s in sensorLenses do
+				if not near(s.part.Transparency, t) then
+					return false
+				end
+				if colour ~= nil and not near(s.part.Color.B, colour.z) then
+					return false
+				end
+			end
+			return true
+		end
+		local function sensorsBuilt(): boolean
+			for _, s in sensorLenses do
+				if s.part.Transparency ~= s.t or not rawequal(s.part.Color, s.c) then
+					return false
+				end
+			end
+			return true
+		end
+
+		localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
+		Mock.clearWarnings()
+		local session = startLeds(venue, handle)
+		local floor = D.HALO_GLOW_MIN
+		local RATE = HZ.Burst / D.HAZE_LIFE
+
+		-- a frame with a row: a long frame at a low energy eases the level to full over its own peak
 		frame = roomFrame(1, 0, ACCENT_A)
 		frame.energy = 0.25
 		render:Fire(100)
-		-- a lens streaming out goes back, and one streaming in is written on the next frame though nothing else changed
-		local s1 = sensorLenses[1]
-		sensorsModel.DescendantRemoving:Fire(s1.part)
-		check(s1.part.Transparency == s1.t, "a sensor's lens streaming out goes back as built")
+		check(washesAt(1), "a row at the track's peak energy lights every wash at full")
+		check(washesIn(VIOLET), "the washes take the frame's wash colour")
+		check(sensorsAt(0, VIOLET), "at the track's peak the sensors' lenses stand full in the wash colour")
+		cueCalls.over = { dark = true, lit = false }
 		render:Fire(1 / 60)
-		check(s1.part.Transparency == s1.t, "a lens streamed out isn't written")
-		sensorsModel.DescendantAdded:Fire(s1.part)
+		check(allBuilt(), "a dark cue leaves every wash and cabinet off, as built")
+		check(sensorsAt(D.LED_DIM), "a dark cue holds the sensors' lenses dim, not at their lit built look")
+		check(rawequal(sensorLenses[1].part.Color, sensorLenses[1].c), "dim in their built Color")
+		cueCalls.over = nil
+		render:Fire(100)
+		check(washesAt(1), "the dark cue over, the washes light again")
+		check(sensorsAt(0, VIOLET), "the dark cue over, the sensors' lenses light again")
+		cueCalls.over = { dark = false, hold = true, lit = false }
+		frame = roomFrame(1, 0, ACCENT_A)
+		frame.energy = 0.1
+		local heldRate = cabinets[1].e.Rate
 		render:Fire(1 / 60)
-		check(near(s1.part.Transparency, 0), "a sensor's lens streaming back is rebound and written at once")
-	end
+		check(washesAt(1) and cabinets[1].e.Rate == heldRate, "a held cue leaves the washes and cabinets as they stand")
+		cueCalls.over = nil
+		frame = roomFrame(1, 0, ACCENT_A)
+		frame.energy = 0.25
+		render:Fire(100)
+		check(cabinetsAt(RATE * 0.25, 1), "the cabinets run at the frame's energy")
+		-- the toned accent: white toned HZ.Tone toward the accent, in the mock's one ColorSequence
+		local white = Kit.LightColorLed
+		local toned = cabinets[1].e.Color
+		local want = white.R + (VIOLET.x - white.R) * HZ.Tone
+		check(near(toned.Color.R, want), "the cabinets take the accent toned toward white")
+		frame = roomFrame(1, 0, ACCENT_B)
+		frame.energy = 0.25
+		render:Fire(1 / 60)
+		check(washesIn(RED), "an accent change repaints the washes")
+		check(not rawequal(cabinets[1].e.Color, toned), "an accent change repaints the cabinets")
 
-	-- the forced scene: the rig's attribute through to the input, a bad one warned once, cleared back to the plan
-	local FORCE = venue.Show.ForceScene
-	local SCENE = ShowNames.SceneId.Hammer
-	rigModel:SetAttribute(FORCE, SCENE)
-	render:Fire(1 / 60)
-	check(inputs[#inputs].scene == SCENE, "the rig's forced scene reaches the frame's input")
-	rigModel:SetAttribute(FORCE, "no such scene")
-	render:Fire(1 / 60)
-	render:Fire(1 / 60)
-	check(inputs[#inputs].scene == nil, "a forced value naming no scene plays the plan")
-	check(warnedWith("forced scene") == 1, `a forced value naming no scene warns once ({warnedWith("forced scene")})`)
-	rigModel:SetAttribute(FORCE, nil)
-	render:Fire(1 / 60)
-	check(inputs[#inputs].scene == nil, "clearing the attribute returns to the plan")
-
-	-- no music, then stop: every value as built
-	tagRemoved:Fire(music)
-	render:Fire(1 / 60)
-	check(allBuilt(), "no music leaves every wash and cabinet as built")
-	check(sensorsAt(D.LED_DIM), "no music holds the sensors' lenses dim")
-	tagAdded:Fire(music)
-	render:Fire(100)
-	check(washesAt(1), "the music back, the washes light again")
-	session.scope:clean()
-	session.release()
-	check(allBuilt(), "stop restores every wash and cabinet")
-	check(sensorsBuilt(), "stop puts the sensors' lenses as built")
-	check(warnedWith("StadiumFixtures") == 0, `the washes and cabinets warn nothing ({Mock.warnings[1]})`)
-
-	-- each family's own switch off leaves it as built
-	Mock.clearWarnings()
-	local offShow2: any = table.clone(venue.Show)
-	offShow2.Families = table.clone(venue.Show.Families)
-	offShow2.Families.Wash, offShow2.Families.Haze = false, false
-	local offVenue2: any = table.clone(venue)
-	offVenue2.Show = offShow2
-	local off2 = startLeds(offVenue2, handle)
-	frame = roomFrame(1, 0, ACCENT_A)
-	render:Fire(100)
-	check(allBuilt(), "Wash and Haze off leave every wash and cabinet as built")
-	check(warnedWith("StadiumFixtures") == 0, "Wash and Haze off warn nothing of them")
-	off2.scope:clean()
-	off2.release()
-end
-
--- ---------------------------------------------------------------- the bars' strobe lights (the session's)
-do
-	local StadiumStrobes = modules.StadiumStrobes
-	local spec = Kit.Light.ClubStrobe
-	local lights: { any } = {}
-	local builtRight = true
-	for _, l in bars do
-		local found: any = nil
-		local count = 0
-		for _, child in l.part:GetChildren() do
-			if child:IsA(spec.class) then
-				found, count = child, count + 1
-			end
+		-- the strips' level: at a low energy, over its peak, it passes the knee, as the wall's own pattern shows on BASELINE
+		local low = aimAll(0, 0, 1) :: any
+		low.energy = 0.25
+		frame = low
+		render:Fire(100)
+		local eased = 0
+		for _, l in strips do
+			eased = math.max(eased, 1 - l.part.Transparency / D.LED_DIM)
 		end
-		builtRight = builtRight
-			and count == 1
-			and Kit.Light[found.Name] == spec
-			and found.Brightness == spec.Brightness
-			and found.Enabled == false
-		table.insert(lights, found)
-	end
-	check(#lights == 24 and builtRight, `every bar's lens has one Kit.Light.ClubStrobe, built off ({#lights})`)
-	local function allOn(on: boolean): boolean
-		for _, light in lights do
-			if light.Enabled ~= on then
-				return false
-			end
+		check(eased > D.LED_BASE, `a low energy at its peak passes the knee: the strips rise over their base ({eased})`)
+		-- BASELINE: steady low, whatever the level; the cabinets still follow the energy
+		check(washesAt(floor), "BASELINE holds every wash at the floor")
+		check(cabinetsAt(RATE * 0.25, floor), "BASELINE's cabinets follow the frame's energy")
+
+		-- reduce motion: steady low with a row too, the cabinets at Base of their rate
+		localPlayer:SetAttribute(Kit.House.ReduceMotion, true)
+		frame = roomFrame(1, 0, ACCENT_A)
+		frame.energy = 0.25
+		render:Fire(100)
+		check(washesAt(floor), "reduce motion holds every wash at the floor")
+		check(
+			sensorsAt(D.LED_DIM * (1 - FixturePose.level(floor, STEPS))),
+			"reduce motion holds the sensors' lenses steady"
+		)
+		check(cabinetsAt(RATE * HZ.Base, floor), "reduce motion holds the cabinets at Base of their rate")
+		localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
+		render:Fire(100)
+
+		-- streaming: a lens and an emitter leave and come back
+		local w1, c1 = washes[1], cabinets[1]
+		removing:Fire(w1.lens)
+		removing:Fire(c1.e)
+		check(washBuilt(w1) and cabinetBuilt(c1), "a wash and a cabinet streaming out go back as built")
+		render:Fire(1 / 60)
+		check(washBuilt(w1) and cabinetBuilt(c1), "a wash and a cabinet streamed out aren't written")
+		added:Fire(w1.lens)
+		added:Fire(c1.e)
+		render:Fire(100)
+		check(washesAt(1) and c1.e.Enabled, "a wash and a cabinet streaming back are rebound")
+		check(w1.light.Enabled, "the wash's light comes back with its lens")
+		-- a quiet frame after a loud one: the lenses sink with the level, under the washes' floor
+		do
+			frame = roomFrame(1, 0, ACCENT_A)
+			frame.energy = 0
+			render:Fire(100)
+			check(sensorsAt(D.LED_DIM), "a silent scene's level sinks the sensors' lenses to dim, no floor")
+			check(washesAt(floor), "where the washes keep their floor")
+			frame = roomFrame(1, 0, ACCENT_A)
+			frame.energy = 0.25
+			render:Fire(100)
+			-- a lens streaming out goes back, and one streaming in is written on the next frame though nothing else changed
+			local s1 = sensorLenses[1]
+			sensorsModel.DescendantRemoving:Fire(s1.part)
+			check(s1.part.Transparency == s1.t, "a sensor's lens streaming out goes back as built")
+			render:Fire(1 / 60)
+			check(s1.part.Transparency == s1.t, "a lens streamed out isn't written")
+			sensorsModel.DescendantAdded:Fire(s1.part)
+			render:Fire(1 / 60)
+			check(near(s1.part.Transparency, 0), "a sensor's lens streaming back is rebound and written at once")
 		end
-		return true
+
+		-- the forced scene: the rig's attribute through to the input, a bad one warned once, cleared back to the plan
+		local FORCE = venue.Show.ForceScene
+		local SCENE = ShowNames.SceneId.Hammer
+		rigModel:SetAttribute(FORCE, SCENE)
+		render:Fire(1 / 60)
+		check(inputs[#inputs].scene == SCENE, "the rig's forced scene reaches the frame's input")
+		rigModel:SetAttribute(FORCE, "no such scene")
+		render:Fire(1 / 60)
+		render:Fire(1 / 60)
+		check(inputs[#inputs].scene == nil, "a forced value naming no scene plays the plan")
+		check(
+			warnedWith("forced scene") == 1,
+			`a forced value naming no scene warns once ({warnedWith("forced scene")})`
+		)
+		rigModel:SetAttribute(FORCE, nil)
+		render:Fire(1 / 60)
+		check(inputs[#inputs].scene == nil, "clearing the attribute returns to the plan")
+
+		-- no music, then stop: every value as built
+		tagRemoved:Fire(music)
+		render:Fire(1 / 60)
+		check(allBuilt(), "no music leaves every wash and cabinet as built")
+		check(sensorsAt(D.LED_DIM), "no music holds the sensors' lenses dim")
+		tagAdded:Fire(music)
+		render:Fire(100)
+		check(washesAt(1), "the music back, the washes light again")
+		session.scope:clean()
+		session.release()
+		check(allBuilt(), "stop restores every wash and cabinet")
+		check(sensorsBuilt(), "stop puts the sensors' lenses as built")
+		check(warnedWith("StadiumFixtures") == 0, `the washes and cabinets warn nothing ({Mock.warnings[1]})`)
+
+		-- each family's own switch off leaves it as built
+		Mock.clearWarnings()
+		local offShow2: any = table.clone(venue.Show)
+		offShow2.Families = table.clone(venue.Show.Families)
+		offShow2.Families.Wash, offShow2.Families.Haze = false, false
+		local offVenue2: any = table.clone(venue)
+		offVenue2.Show = offShow2
+		local off2 = startLeds(offVenue2, handle)
+		frame = roomFrame(1, 0, ACCENT_A)
+		render:Fire(100)
+		check(allBuilt(), "Wash and Haze off leave every wash and cabinet as built")
+		check(warnedWith("StadiumFixtures") == 0, "Wash and Haze off warn nothing of them")
+		off2.scope:clean()
+		off2.release()
 	end
-	local function strobeFrame(strength: number): any
-		local out = roomFrame(1, 0, ACCENT_A)
-		out.room.strobe = strength
-		return out
+
+	-- ---------------------------------------------------------------- the bars' strobe lights (the session's)
+	do
+		local StadiumStrobes = modules.StadiumStrobes
+		local spec = Kit.Light.ClubStrobe
+		local lights: { any } = {}
+		local builtRight = true
+		for _, l in bars do
+			local found: any = nil
+			local count = 0
+			for _, child in l.part:GetChildren() do
+				if child:IsA(spec.class) then
+					found, count = child, count + 1
+				end
+			end
+			builtRight = builtRight
+				and count == 1
+				and Kit.Light[found.Name] == spec
+				and found.Brightness == spec.Brightness
+				and found.Enabled == false
+			table.insert(lights, found)
+		end
+		check(#lights == 24 and builtRight, `every bar's lens has one Kit.Light.ClubStrobe, built off ({#lights})`)
+		local function allOn(on: boolean): boolean
+			for _, light in lights do
+				if light.Enabled ~= on then
+					return false
+				end
+			end
+			return true
+		end
+		local function strobeFrame(strength: number): any
+			local out = roomFrame(1, 0, ACCENT_A)
+			out.room.strobe = strength
+			return out
+		end
+
+		-- the rule alone
+		local litRule = StadiumStrobes.lit
+		check(litRule(true, nil, false) == true, "lit: the bus's true")
+		check(litRule(false, nil, false) == false and litRule(nil, nil, false) == false, "lit: off on false and on nil")
+		check(
+			litRule(true, { dark = true, lit = false }, false) == false,
+			"lit: a dark cue holds them off through a flash"
+		)
+		check(litRule(false, { hold = true, lit = true }, false) == true, "lit: a burst's lit flashes them")
+		check(litRule(true, { hold = true, lit = false }, false) == false, "lit: a burst's unlit holds them off")
+		check(
+			litRule(nil, { hold = true, lit = true }, true) == false,
+			"lit: a burst's steady lit under reduce motion is off"
+		)
+		check(litRule(true, { dark = false, hold = false }, false) == true, "lit: a cue with no lit leaves the bus's")
+
+		-- through the session
+		localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
+		Mock.clearWarnings()
+		frame = strobeFrame(0)
+		local session = startLeds(venue, handle)
+		render:Fire(1 / 60)
+		check(warnedWith("StadiumStrobes") == 0, `every light bound: no warning ({Mock.warnings[1]})`)
+		check(bus.strobe == false and allOn(false), "a row with no strobe: bus.strobe false, the lights off")
+		frame = strobeFrame(0.5)
+		render:Fire(1 / 60)
+		check(bus.strobe == true and allOn(true), "the room's strobe: bus.strobe true, every light on")
+		-- what a frame writes shows on a light moved by hand: nothing moves it back while the state holds
+		local moved = lights[1]
+		moved.Enabled = false
+		render:Fire(1 / 60)
+		check(moved.Enabled == false, "an unchanged frame writes no light")
+		moved.Enabled = true
+		frame = strobeFrame(0)
+		render:Fire(1 / 60)
+		check(allOn(false), "the flash over: every light off")
+		moved.Enabled = true
+		render:Fire(1 / 60)
+		check(moved.Enabled == true, "an unchanged frame writes no light, off too")
+		moved.Enabled = false
+
+		-- nil: BASELINE, no room, reduce motion
+		frame = strobeFrame(0.5)
+		render:Fire(1 / 60)
+		check(allOn(true), "lit again")
+		frame = strobeFrame(0.5)
+		frame.row = nil
+		render:Fire(1 / 60)
+		check(bus.strobe == nil and allOn(false), "BASELINE: bus.strobe nil, the lights off")
+		frame = strobeFrame(0.5)
+		render:Fire(1 / 60)
+		check(allOn(true), "a row again: lit")
+		localPlayer:SetAttribute(Kit.House.ReduceMotion, true)
+		render:Fire(1 / 60)
+		check(bus.strobe == nil and allOn(false), "reduce motion: bus.strobe nil, the lights off")
+		localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
+		render:Fire(1 / 60)
+		check(allOn(true), "reduce motion off: lit again")
+
+		-- a staff cue on top
+		cueCalls.over = { dark = true, hold = false, lit = false }
+		render:Fire(1 / 60)
+		check(bus.strobe == true and allOn(false), "a dark cue holds the lights off through the room's flash")
+		cueCalls.over = { dark = false, hold = true, lit = true }
+		frame = strobeFrame(0)
+		render:Fire(1 / 60)
+		check(bus.strobe == false and allOn(true), "STROBE BURST's lit lights them with no room flash")
+		cueCalls.over = { dark = false, hold = true, lit = false }
+		frame = strobeFrame(0.5)
+		render:Fire(1 / 60)
+		check(allOn(false), "STROBE BURST's gate closed: off through the room's flash")
+		cueCalls.over = { dark = false, hold = false, lit = nil, lasers = {} }
+		render:Fire(1 / 60)
+		check(allOn(true), "LASER SWEEP leaves the bus's")
+		cueCalls.over = nil
+
+		-- streaming, mid-flash
+		check(allOn(true), "mid-flash")
+		local out = lights[2]
+		removing:Fire(out)
+		check(out.Enabled == false, "a light streaming out goes off")
+		render:Fire(1 / 60)
+		check(out.Enabled == false, "a light streamed out isn't written")
+		added:Fire(out)
+		check(out.Enabled == true, "a light streaming in mid-flash takes the flash")
+		local lensOut2 = bars[3].part
+		local lensLight = lights[3]
+		removing:Fire(lensOut2)
+		check(lensLight.Enabled == false, "a lens streaming out takes its light off")
+		added:Fire(lensOut2)
+		check(lensLight.Enabled == true, "a lens streaming in mid-flash gives its light the flash")
+
+		-- no music, then back
+		tagRemoved:Fire(music)
+		render:Fire(1 / 60)
+		check(allOn(false), "no music: every light off")
+		tagAdded:Fire(music)
+		render:Fire(1 / 60)
+		check(allOn(true), "music back, mid-flash: lit again")
+
+		-- stop
+		session.scope:clean()
+		session.release()
+		check(allOn(false) and bus.strobe == nil, "release: every light off, the bus cleared")
+
+		-- the Strobes switch off: nil on the bus, whatever the room says
+		local offVenue3: any = table.clone(venue)
+		offVenue3.Show = table.clone(venue.Show)
+		offVenue3.Show.Families = table.clone(venue.Show.Families)
+		offVenue3.Show.Families.Strobes = false
+		local off3 = startLeds(offVenue3, handle)
+		frame = strobeFrame(0.5)
+		render:Fire(1 / 60)
+		check(bus.strobe == nil and allOn(false), "the Strobes switch off: bus.strobe nil, the lights off")
+		off3.scope:clean()
+		off3.release()
+
+		-- no light bound warns once, at the first write
+		Mock.clearWarnings()
+		local bareRig = Mock.new("Model")
+		bareRig.DescendantAdded, bareRig.DescendantRemoving = signal(), signal()
+		local noBars = StadiumStrobes.new({
+			venueId = venue.Id,
+			bars = FX.bars,
+			watch = RigWatch.new(bareRig, Scope.new()),
+			warn = record,
+		})
+		StadiumStrobes.write(noBars, true)
+		StadiumStrobes.write(noBars, false)
+		check(warnedWith("StadiumStrobes") == 1, `no light bound warns once ({#Mock.warnings})`)
+		check(StadiumStrobes.count(noBars) == 0, "a rig with no bar binds no light")
 	end
 
-	-- the rule alone
-	local litRule = StadiumStrobes.lit
-	check(litRule(true, nil, false) == true, "lit: the bus's true")
-	check(litRule(false, nil, false) == false and litRule(nil, nil, false) == false, "lit: off on false and on nil")
-	check(litRule(true, { dark = true, lit = false }, false) == false, "lit: a dark cue holds them off through a flash")
-	check(litRule(false, { hold = true, lit = true }, false) == true, "lit: a burst's lit flashes them")
-	check(litRule(true, { hold = true, lit = false }, false) == false, "lit: a burst's unlit holds them off")
-	check(
-		litRule(nil, { hold = true, lit = true }, true) == false,
-		"lit: a burst's steady lit under reduce motion is off"
-	)
-	check(litRule(true, { dark = false, hold = false }, false) == true, "lit: a cue with no lit leaves the bus's")
-
-	-- through the session
-	localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
-	Mock.clearWarnings()
-	frame = strobeFrame(0)
-	local session = startLeds(venue, handle)
-	render:Fire(1 / 60)
-	check(warnedWith("StadiumStrobes") == 0, `every light bound: no warning ({Mock.warnings[1]})`)
-	check(bus.strobe == false and allOn(false), "a row with no strobe: bus.strobe false, the lights off")
-	frame = strobeFrame(0.5)
-	render:Fire(1 / 60)
-	check(bus.strobe == true and allOn(true), "the room's strobe: bus.strobe true, every light on")
-	-- what a frame writes shows on a light moved by hand: nothing moves it back while the state holds
-	local moved = lights[1]
-	moved.Enabled = false
-	render:Fire(1 / 60)
-	check(moved.Enabled == false, "an unchanged frame writes no light")
-	moved.Enabled = true
-	frame = strobeFrame(0)
-	render:Fire(1 / 60)
-	check(allOn(false), "the flash over: every light off")
-	moved.Enabled = true
-	render:Fire(1 / 60)
-	check(moved.Enabled == true, "an unchanged frame writes no light, off too")
-	moved.Enabled = false
-
-	-- nil: BASELINE, no room, reduce motion
-	frame = strobeFrame(0.5)
-	render:Fire(1 / 60)
-	check(allOn(true), "lit again")
-	frame = strobeFrame(0.5)
-	frame.row = nil
-	render:Fire(1 / 60)
-	check(bus.strobe == nil and allOn(false), "BASELINE: bus.strobe nil, the lights off")
-	frame = strobeFrame(0.5)
-	render:Fire(1 / 60)
-	check(allOn(true), "a row again: lit")
-	localPlayer:SetAttribute(Kit.House.ReduceMotion, true)
-	render:Fire(1 / 60)
-	check(bus.strobe == nil and allOn(false), "reduce motion: bus.strobe nil, the lights off")
-	localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
-	render:Fire(1 / 60)
-	check(allOn(true), "reduce motion off: lit again")
-
-	-- a staff cue on top
-	cueCalls.over = { dark = true, hold = false, lit = false }
-	render:Fire(1 / 60)
-	check(bus.strobe == true and allOn(false), "a dark cue holds the lights off through the room's flash")
-	cueCalls.over = { dark = false, hold = true, lit = true }
-	frame = strobeFrame(0)
-	render:Fire(1 / 60)
-	check(bus.strobe == false and allOn(true), "STROBE BURST's lit lights them with no room flash")
-	cueCalls.over = { dark = false, hold = true, lit = false }
-	frame = strobeFrame(0.5)
-	render:Fire(1 / 60)
-	check(allOn(false), "STROBE BURST's gate closed: off through the room's flash")
-	cueCalls.over = { dark = false, hold = false, lit = nil, lasers = {} }
-	render:Fire(1 / 60)
-	check(allOn(true), "LASER SWEEP leaves the bus's")
-	cueCalls.over = nil
-
-	-- streaming, mid-flash
-	check(allOn(true), "mid-flash")
-	local out = lights[2]
-	removing:Fire(out)
-	check(out.Enabled == false, "a light streaming out goes off")
-	render:Fire(1 / 60)
-	check(out.Enabled == false, "a light streamed out isn't written")
-	added:Fire(out)
-	check(out.Enabled == true, "a light streaming in mid-flash takes the flash")
-	local lensOut2 = bars[3].part
-	local lensLight = lights[3]
-	removing:Fire(lensOut2)
-	check(lensLight.Enabled == false, "a lens streaming out takes its light off")
-	added:Fire(lensOut2)
-	check(lensLight.Enabled == true, "a lens streaming in mid-flash gives its light the flash")
-
-	-- no music, then back
-	tagRemoved:Fire(music)
-	render:Fire(1 / 60)
-	check(allOn(false), "no music: every light off")
-	tagAdded:Fire(music)
-	render:Fire(1 / 60)
-	check(allOn(true), "music back, mid-flash: lit again")
-
-	-- stop
-	session.scope:clean()
-	session.release()
-	check(allOn(false) and bus.strobe == nil, "release: every light off, the bus cleared")
-
-	-- the Strobes switch off: nil on the bus, whatever the room says
-	local offVenue3: any = table.clone(venue)
-	offVenue3.Show = table.clone(venue.Show)
-	offVenue3.Show.Families = table.clone(venue.Show.Families)
-	offVenue3.Show.Families.Strobes = false
-	local off3 = startLeds(offVenue3, handle)
-	frame = strobeFrame(0.5)
-	render:Fire(1 / 60)
-	check(bus.strobe == nil and allOn(false), "the Strobes switch off: bus.strobe nil, the lights off")
-	off3.scope:clean()
-	off3.release()
-
-	-- no light bound warns once, at the first write
-	Mock.clearWarnings()
-	local bareRig = Mock.new("Model")
-	bareRig.DescendantAdded, bareRig.DescendantRemoving = signal(), signal()
-	local noBars = StadiumStrobes.new({
-		venueId = venue.Id,
-		bars = FX.bars,
-		watch = RigWatch.new(bareRig, Scope.new()),
-		warn = record,
-	})
-	StadiumStrobes.write(noBars, true)
-	StadiumStrobes.write(noBars, false)
-	check(warnedWith("StadiumStrobes") == 1, `no light bound warns once ({#Mock.warnings})`)
-	check(StadiumStrobes.count(noBars) == 0, "a rig with no bar binds no light")
+	-- the DJ front lights over a stub counter
+	do
+		local DjLights = modules.StadiumDjLights
+		local name = StadiumRigNames.DjFrontLight
+		check(Kit.Light[name] ~= nil, "the DJ front light's name is a Kit.Light key")
+		local P = ClubRave.params(Kit.ClubLife.Client)
+		local C = P.cones
+		local root, home, rig, stub = Mock.new("Model"), Mock.new("Model"), Mock.new("Model"), Mock.new("Model")
+		root.ChildAdded = signal()
+		home.Parent = root
+		rig.Parent = home
+		stub.Name = StadiumRigNames.StadiumSection
+		stub.DescendantAdded, stub.DescendantRemoving = signal(), signal()
+		stub.Parent = root
+		local built, builtColor = 7, Mock.load("return Color3", "Color3", {}).new(0.1, 0.2, 0.3)
+		local state: any = {
+			level = ClubRave.RAVE,
+			beatsToDrop = 0,
+			dropAge = math.huge,
+			section = "",
+			b = 0.25,
+			dir = 1,
+			accent = ClubRave.RED,
+		}
+		local levels: any = { deps = { params = P }, level = ClubRave.RAVE, headCues = { state = state } }
+		local bus: any = { heads = { 1 }, headWhite = {} }
+		local said: { string } = {}
+		local djScope = Scope.new()
+		DjLights.start(rig, levels, bus, djScope, "stub", function(m: string)
+			table.insert(said, m)
+		end)
+		render:Fire(1 / 60)
+		render:Fire(1 / 60)
+		check(#said == 1 and string.find(said[1], "StadiumDjLights", 1, true) ~= nil, "no DJ front light warns once")
+		-- a plain stub: the mock's IsA knows only a class's own name, and a SurfaceLight is a Light in Roblox
+		local light: any = {
+			Name = name,
+			Brightness = built,
+			Color = builtColor,
+			IsA = function(_: any, class: string): boolean
+				return class == "Light"
+			end,
+		}
+		stub.DescendantAdded:Fire(light)
+		render:Fire(1 / 60)
+		local level, accented = ClubRave.dj(state, P)
+		check(accented == false, "far from a drop the light doesn't take the accent")
+		check(light.Brightness == C.DjBrightness * level, "the light is DjBrightness times ClubRave.dj's level")
+		check(light.Color == Kit.LightColorLed, "the light is white off the accent")
+		local first = light.Brightness
+		state.b = 0.9
+		state.dropAge = 0
+		render:Fire(1 / 60)
+		level, accented = ClubRave.dj(state, P)
+		check(accented == true and light.Brightness == C.DjBrightness * level, "the light follows ClubRave.dj's level")
+		check(light.Brightness ~= first, "the level moved the light")
+		check(light.Color == P.RedLight, "the light takes the state's accent from a drop")
+		levels.level = nil
+		render:Fire(1 / 60)
+		check(light.Brightness == built and light.Color == builtColor, "no level puts the light back as built")
+		levels.level = ClubRave.RAVE
+		render:Fire(1 / 60)
+		check(light.Brightness ~= built, "a level lights it again")
+		bus.heads = {}
+		render:Fire(1 / 60)
+		check(light.Brightness == built, "no music (a cleared bus) puts the light back as built")
+		bus.heads = { 1 }
+		render:Fire(1 / 60)
+		stub.DescendantRemoving:Fire(light)
+		check(light.Brightness == built, "a light streaming out goes back as built")
+		render:Fire(1 / 60)
+		check(light.Brightness == built, "a light streamed out isn't written")
+		stub.DescendantAdded:Fire(light)
+		render:Fire(1 / 60)
+		check(light.Brightness ~= built, "a light streaming back is rebound")
+		djScope:clean()
+		check(light.Brightness == built and light.Color == builtColor, "release restores built Brightness and Color")
+		render:Fire(1 / 60)
+		check(light.Brightness == built, "released, the light isn't written")
+		check(#said == 1, "the warning stays one")
+	end
 end
-
--- the DJ front lights over a stub counter
-do
-	local DjLights = modules.StadiumDjLights
-	local name = StadiumRigNames.DjFrontLight
-	check(Kit.Light[name] ~= nil, "the DJ front light's name is a Kit.Light key")
-	local P = ClubRave.params(Kit.ClubLife.Client)
-	local C = P.cones
-	local root, home, rig, stub = Mock.new("Model"), Mock.new("Model"), Mock.new("Model"), Mock.new("Model")
-	root.ChildAdded = signal()
-	home.Parent = root
-	rig.Parent = home
-	stub.Name = StadiumRigNames.StadiumSection
-	stub.DescendantAdded, stub.DescendantRemoving = signal(), signal()
-	stub.Parent = root
-	local built, builtColor = 7, Mock.load("return Color3", "Color3", {}).new(0.1, 0.2, 0.3)
-	local state: any = {
-		level = ClubRave.RAVE,
-		beatsToDrop = 0,
-		dropAge = math.huge,
-		section = "",
-		b = 0.25,
-		dir = 1,
-		accent = ClubRave.RED,
-	}
-	local levels: any = { deps = { params = P }, level = ClubRave.RAVE, headCues = { state = state } }
-	local bus: any = { heads = { 1 }, headWhite = {} }
-	local said: { string } = {}
-	local djScope = Scope.new()
-	DjLights.start(rig, levels, bus, djScope, "stub", function(m: string)
-		table.insert(said, m)
-	end)
-	render:Fire(1 / 60)
-	render:Fire(1 / 60)
-	check(#said == 1 and string.find(said[1], "StadiumDjLights", 1, true) ~= nil, "no DJ front light warns once")
-	-- a plain stub: the mock's IsA knows only a class's own name, and a SurfaceLight is a Light in Roblox
-	local light: any = {
-		Name = name,
-		Brightness = built,
-		Color = builtColor,
-		IsA = function(_: any, class: string): boolean
-			return class == "Light"
-		end,
-	}
-	stub.DescendantAdded:Fire(light)
-	render:Fire(1 / 60)
-	local level, accented = ClubRave.dj(state, P)
-	check(accented == false, "far from a drop the light doesn't take the accent")
-	check(light.Brightness == C.DjBrightness * level, "the light is DjBrightness times ClubRave.dj's level")
-	check(light.Color == Kit.LightColorLed, "the light is white off the accent")
-	local first = light.Brightness
-	state.b = 0.9
-	state.dropAge = 0
-	render:Fire(1 / 60)
-	level, accented = ClubRave.dj(state, P)
-	check(accented == true and light.Brightness == C.DjBrightness * level, "the light follows ClubRave.dj's level")
-	check(light.Brightness ~= first, "the level moved the light")
-	check(light.Color == P.RedLight, "the light takes the state's accent from a drop")
-	levels.level = nil
-	render:Fire(1 / 60)
-	check(light.Brightness == built and light.Color == builtColor, "no level puts the light back as built")
-	levels.level = ClubRave.RAVE
-	render:Fire(1 / 60)
-	check(light.Brightness ~= built, "a level lights it again")
-	bus.heads = {}
-	render:Fire(1 / 60)
-	check(light.Brightness == built, "no music (a cleared bus) puts the light back as built")
-	bus.heads = { 1 }
-	render:Fire(1 / 60)
-	stub.DescendantRemoving:Fire(light)
-	check(light.Brightness == built, "a light streaming out goes back as built")
-	render:Fire(1 / 60)
-	check(light.Brightness == built, "a light streamed out isn't written")
-	stub.DescendantAdded:Fire(light)
-	render:Fire(1 / 60)
-	check(light.Brightness ~= built, "a light streaming back is rebound")
-	djScope:clean()
-	check(light.Brightness == built and light.Color == builtColor, "release restores built Brightness and Color")
-	render:Fire(1 / 60)
-	check(light.Brightness == built, "released, the light isn't written")
-	check(#said == 1, "the warning stays one")
-end
-
 if failures > 0 then
 	error(`{failures} check(s) failed`)
 end
