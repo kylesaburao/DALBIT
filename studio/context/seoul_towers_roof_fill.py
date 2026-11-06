@@ -253,8 +253,7 @@ def build_floor_lines(rows, tower, lines, k, z0, z1, holes, slot, put, oak=None)
         n = len(outer)
         k1 = (k + 1) % n
         gone = FC.gone(holes, slot, z - EDGE, z + EDGE)
-        back = lines.at(z, GLASS_IN + SET)
-        ends = (FC.flush_ends(outer[k], outer[k1], oak, (back[k], back[k1]))
+        ends = (FC.flush_ends(outer[k], outer[k1], oak, GLASS_IN + SET + SLAB_OUT)
                 if FC.oak_meets(oak, z - EDGE, z + EDGE) else None)
         parts += _facet_box(rows, lines, k, (z - EDGE, z + EDGE), slab_in, z + EDGE,
                             math.hypot(outer[k1][0] - outer[k][0], outer[k1][1] - outer[k][1]),
