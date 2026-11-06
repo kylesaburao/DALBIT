@@ -313,3 +313,6 @@ Settled by the director so nothing is left open:
     on hits"). Most beams take the show's current accent, with white kept for flashes on hits and drops. Brightness comes down as
     far as needed for the colour to show, replacing brief 44's "full brightness" (`LaserBrightness` 10000, `LaserEmission` 1) for
     coloured beams. Stadium only; ECLIPSE doesn't change. Owner: the club builder, with item 39's rows.
+47. **The rings' undersides take colour too** (the user, 2026-11-06: "the LED strips on the underside of the rings are only white
+    whereas the sides are colored"). Replaces brief 42 answer 63's steadily lit Tower white under the ring, if those are the
+    strips meant. Owner: the club builder, with item 36's path.
