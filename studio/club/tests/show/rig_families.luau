@@ -1,8 +1,9 @@
 --!strict
 -- Offline tests for the venues' family coverage (studio/club/client/RigFamilies.luau) on the real Kit: ECLIPSE misses
--- nothing and the stadium exactly Strobes; a switch off or nil is covered, an absent family is
+-- nothing and neither does the stadium; a switch off or nil is covered, an absent family is
 -- covered, a lit family that is on is covered, a Families key nobody listed is reported, Heads is on by being set, and
--- check warns one line naming the venue and every missing family, and nothing with none missing. Run from the repo root:
+-- check warns one line naming the venue and every missing family, and nothing with none missing; present turns the
+-- absent families off in a new table, the others as given. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/rig_families.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...` (KitShim). It prints
 -- one line per test and ends with the totals; it exits with an error when a test fails.
@@ -32,7 +33,7 @@ local hanmadang = Kit.ShowVenues.hanmadang.Show
 local eclipseMissing = joined(RigFamilies.missing(eclipse, RigFamilies.Club))
 check(eclipseMissing == "", `ECLIPSE misses nothing ({eclipseMissing})`)
 local stadiumMissing = joined(RigFamilies.missing(hanmadang, RigFamilies.Stadium))
-check(stadiumMissing == "Strobes", `the stadium misses only its strobes ({stadiumMissing})`)
+check(stadiumMissing == "", `the stadium misses nothing ({stadiumMissing})`)
 
 -- the names
 check(#RigFamilies.ORDER == 14, `ORDER lists every family ({#RigFamilies.ORDER})`)
@@ -90,12 +91,54 @@ local function record(message: string)
 end
 RigFamilies.check("eclipse", eclipse, RigFamilies.Club, record)
 check(#lines == 0, `check warns nothing with none missing ({#lines})`)
-RigFamilies.check("hanmadang", hanmadang, RigFamilies.Stadium, record)
+RigFamilies.check("hanmadang", { Families = { Haze = true } }, { lit = {}, absent = {} }, record)
 check(#lines == 1, `check warns one line ({#lines})`)
 local line = lines[1]
 check(string.find(line, "hanmadang", 1, true) ~= nil, `the line names the venue ({line})`)
-check(string.find(line, "Strobes", 1, true) ~= nil, "the line names the missing family")
+check(string.find(line, "Haze", 1, true) ~= nil, "the line names the missing family")
 check(string.find(line, "\u{B7}", 1, true) == nil, "the line has no middle dot")
+
+-- present: the stadium's four absent families off and its other six as they are, on Kit's frozen table
+local function holds(got: { [string]: boolean }, want: { [string]: boolean }): boolean
+	for family, on in want do
+		if got[family] ~= on then
+			return false
+		end
+	end
+	for family in got do
+		if want[family] == nil then
+			return false
+		end
+	end
+	return true
+end
+local stadiumPresent = RigFamilies.present(hanmadang.Families, RigFamilies.Stadium)
+check(
+	holds(stadiumPresent, {
+		Lasers = true,
+		Haze = true,
+		Blasts = true,
+		Strobes = true,
+		Wash = true,
+		LedWalls = true,
+		Loop = false,
+		Glass = false,
+		Leak = false,
+		Vip = false,
+	}),
+	"present turns the stadium's Loop, Glass, Leak and Vip off and keeps the other six"
+)
+check(stadiumPresent ~= hanmadang.Families, "present gives a new table")
+check(hanmadang.Families.Glass == true, "present leaves the venue's own Families on")
+local clubPresent = RigFamilies.present(eclipse.Families, RigFamilies.Club)
+check(holds(clubPresent, eclipse.Families), "with nothing absent present is the same switches")
+check(clubPresent ~= eclipse.Families, "with nothing absent present still gives a new table")
+local given = { Glass = true, Haze = false, Lasers = true }
+local presented = RigFamilies.present(given, { lit = {}, absent = { Glass = NONE, Leak = NONE } })
+check(presented.Glass == false, "an absent family that is on goes off")
+check(presented.Leak ~= true, "an absent family the venue doesn't list stays off")
+check(presented.Haze == false and presented.Lasers == true, "a family not absent keeps its switch")
+check(given.Glass == true and given.Leak == nil, "the table given is unchanged")
 
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then

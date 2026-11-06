@@ -57,6 +57,7 @@ local RAVE_PARTS = table.freeze({
 	"DjLight",
 	"RaveRigDj",
 	"RaveRigSession",
+	"RigClub",
 	"RaveRigVenue",
 })
 -- ClubRig at rave.sh's SPLIT (the last one-file ClubRig) after them, then ClubRig's parts (its strict ClubRig* modules,
