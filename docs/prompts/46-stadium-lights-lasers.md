@@ -284,3 +284,17 @@ Settled by the director so nothing is left open:
 39. **Stadium lasers move far more** (the user, 2026-11-06: "The stadium Lasers need to be far more animated, like in an actual
     rave or concert. They largely just stay pointing within a fixed cone and don't move much at all"). Owner: the club builder.
     Lasers keep stopping at what they hit and stay above head height (earlier items).
+40. **The stadium's crowd and DJs follow the music** (undelivered from brief 41 answers 15 and 23, and brief 42 answer 29; the
+    sweep's finding 1, `docs/reviews/2026-11-06-undelivered-promises.md`; the user, 2026-11-06, the rec, ticked). Dancers
+    follow the beat and the drops, not one looped move. Owner: b3.
+41. **Drum washes, haze and reveal strips run** (undelivered from brief 42 answer 24; finding 2; the user, 2026-11-06, the rec,
+    ticked). The 24 drum wash lights light with the show, the 8 haze cabinets run, and the 10 platform reveal strips play.
+    Owner: b2, after item 36.
+42. **Camera shake, player dancing and the DANCE HUD in the stadium** (finding 4; the user, 2026-11-06, the rec, ticked). Owner: b3.
+43. **Sky bars taking orders: parked, not queued** (brief 42 answers 27, 31 and 79, "later"; finding 3; the user, 2026-11-06,
+    left unticked). The switch-on list is in `docs/D2-HANDOFF.md`. Stays recorded until the user asks for it.
+44. **Director's calls from the sweep, for the user to overrule:** finding 5 (heads and lasers don't play across the roof's
+    underside) goes into item 39's options. Finding 8 (a forced scene for the stadium) goes to b2, for Play runs. Finding 7
+    (roof ribs in the crown gaps), finding 9 (brief 41's test split and cache), answer 149's leftovers and the stale
+    placeholder wording go on the fix list, owner b3 after items 40 and 42. Finding 6 (the floor pool's opacity) waits for
+    the user's look.
