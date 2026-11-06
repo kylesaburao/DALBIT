@@ -629,12 +629,10 @@ test("the scan fields: checked, in radians, whole or none; the real stadium has 
 		LaserReach = 500,
 		LaserPanOut = 60,
 		LaserPanIn = 45,
-		LaserPitchOutLow = -10,
 		LaserPitchOutHigh = 40,
-		LaserPitchDownLow = -30,
 		LaserPitchDownHigh = 30,
-		LaserPitchInLow = -5,
 		LaserPitchInHigh = 35,
+		LaserPitchCurve = 2,
 	}
 	local warn, lines = warner()
 	local b = VenueBeams.of(venue(raw), warn)
@@ -645,7 +643,7 @@ test("the scan fields: checked, in radians, whole or none; the real stadium has 
 	eq(scan.out.pan, math.rad(60), "Out's pan")
 	eq(scan.down.pan, math.rad(60), "Down's pan")
 	eq(scan.inward.pan, math.rad(45), "the inward pan")
-	eq(scan.out.low, math.rad(-10), "Out's low")
+	eq(scan.out.curve, 2, "the curve")
 	eq(scan.down.high, math.rad(30), "Down's high")
 	eq(scan.inward.high, math.rad(35), "the inward high")
 	for name in raw do
@@ -661,9 +659,10 @@ test("the scan fields: checked, in radians, whole or none; the real stadium has 
 			{ "LaserReach", -1 },
 			{ "LaserPanOut", 0 },
 			{ "LaserPanIn", 181 },
-			{ "LaserPitchOutLow", -91 },
+			{ "LaserPitchOutHigh", -91 },
 			{ "LaserPitchInHigh", 91 },
-			{ "LaserPitchDownLow", true },
+			{ "LaserPitchDownHigh", true },
+			{ "LaserPitchCurve", 0 },
 		} :: { { any } }
 	do
 		local warnBad, badLines = warner()
@@ -672,12 +671,6 @@ test("the scan fields: checked, in radians, whole or none; the real stadium has 
 		VenueBeams.of(venue(changed), warnBad)
 		eq(#badLines, 1, "a bad " .. bad[1] .. " warns once")
 	end
-	local warnPair, pairLines = warner()
-	local crossed = table.clone(raw)
-	crossed.LaserPitchOutLow = 40
-	local crossedBeams = VenueBeams.of(venue(crossed), warnPair)
-	eq(#pairLines, 1, "a low not under its high warns once")
-	eq(VenueBeams.laserScan(crossedBeams), nil, "a crossed pair: no scan")
 	local warnReal, realLines = warner()
 	assert(VenueBeams.laserScan(VenueBeams.of(Kit.ShowVenues.hanmadang, warnReal)) ~= nil, "the stadium's scan")
 	eq(#realLines, 0, "the stadium's warnings")

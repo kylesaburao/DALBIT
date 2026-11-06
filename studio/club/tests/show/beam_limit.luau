@@ -147,15 +147,7 @@ check(
 	near(allowed(farX, CY, Z_MAX + 5, farX, CY, Z_TOP + 50), Z_TOP + 45 - Z_MAX),
 	"above ZMax rising past ZTop over no polygon isn't cut by it"
 )
--- e) the head clip: along a unit direction, whatever a hit would say
-local aboveHeads = BeamLimit.aboveHeads
-local HEAD_Y = 18
-check(aboveHeads(66, 0.5, 500, HEAD_Y) == 500, "a rising beam keeps its length")
-check(aboveHeads(66, 0, 500, HEAD_Y) == 500, "a level beam keeps its length")
-check(near(aboveHeads(66, -0.5, 500, HEAD_Y), 96), "a falling beam ends at the height")
-check(near(aboveHeads(66, -0.5, 50, HEAD_Y), 50), "a falling beam that ends above it keeps its length")
-check(aboveHeads(HEAD_Y - 1, -0.5, 500, HEAD_Y) == 0, "a lens under the height draws nothing downward")
--- f) the rules at the scan's angles: rising and falling steeply from the lenses' heights, across the footprint
+-- e) the rules at the scan's angles: rising and falling steeply from the lenses' heights, across the footprint
 local function along(oz: number, degrees: number, run: number): number
 	return allowed(CX, CY, oz, CX + run * math.cos(math.rad(degrees)), CY, oz + run * math.sin(math.rad(degrees)))
 end
@@ -165,45 +157,6 @@ local steep = RADIUS / math.cos(math.rad(30))
 check(near(along(Z_MAX + 5, 30, steep + 300), steep), "above ZMax it stops at the footprint's radius")
 local toFloor = 30 / math.sin(math.rad(30))
 check(toFloor < RADIUS and near(along(FLOOR_Z + 30, -30, 500), toFloor), "at 30 degrees down it stops at the floor")
-
--- g) the landings: a box at (CX, CY), turned 90 degrees, Limit 20 over ground 0
-local LANDING = BeamLimit.landings({
-	{ C = { x = CX, y = CY, z = 14 }, S = { x = 10, y = 4, z = 0.5 }, Yaw = 90, Limit = 20 },
-}, 0)
-local clear = BeamLimit.clearOfLandings
--- turned, its 10 runs along plan y (world -Z) and its 4 along x
-check(
-	near(clear(LANDING, CX - 12, 19, -CY, 1, 0, 0, 100), 10),
-	"a level beam under the Limit stops where it enters the box"
-)
-check(near(clear(LANDING, CX - 12, 21, -CY, 1, 0, 0, 100), 100), "a level beam over the Limit passes")
-check(near(clear(LANDING, CX - 12, 19, -CY - 6, 1, 0, 0, 100), 100), "a beam beside the box passes")
-check(near(clear(LANDING, CX - 12, 19, -CY - 4, 1, 0, 0, 100), 10), "plan y is world -Z: within the long side")
-check(near(clear(LANDING, CX - 12, 19, -CY, 1, 0, 0, 5), 5), "a beam that ends before it keeps its length")
--- from over the Limit falling through it inside the box: the entry is at the Limit's height
-local slopeD = 1 / math.sqrt(2)
-check(
-	near(clear(LANDING, CX - 2, 22, -CY, slopeD, -slopeD, 0, 100), 2 / slopeD),
-	"a falling beam stops at the Limit over the box"
-)
--- from under the Limit rising out of it before the box: passes
-check(
-	near(clear(LANDING, CX - 12, 19, -CY, slopeD, slopeD, 0, 100), 100),
-	"a beam that rises over the Limit before the box passes"
-)
--- rising from under it, into the box before the Limit
-check(
-	near(clear(LANDING, CX - 3, 19, -CY, slopeD, slopeD, 0, 100), 1 / slopeD),
-	"a beam rising into the box stops at its edge"
-)
-check(clear(LANDING, CX, 19, -CY, 1, 0, 0, 100) == 0, "a lens inside the volume draws nothing")
--- the nearest of several wins
-local TWO = BeamLimit.landings({
-	{ C = { x = CX + 30, y = CY, z = 0 }, S = { x = 4, y = 4, z = 0 }, Yaw = 0, Limit = 20 },
-	{ C = { x = CX + 10, y = CY, z = 0 }, S = { x = 4, y = 4, z = 0 }, Yaw = 0, Limit = 20 },
-}, 0)
-check(near(clear(TWO, CX, 10, -CY, 1, 0, 0, 100), 8), "the nearest landing wins, whatever the rows' order")
-check(near(clear({}, CX, 10, -CY, 1, 0, 0, 100), 100), "no landings: the length stands")
 
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then

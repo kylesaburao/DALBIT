@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Seoul 2100 (brief 46): where the stadium's 44 added lasers stand and aim, s3's. Pure Python 3 over values passed in,
-in plan studs and plan degrees; seoul_production_laserrows.py turns its layouts into Fixtures rows and
-seoul_production_checks.py holds the built beams to the head clearance with beam_breaches.
+in plan studs and plan degrees; seoul_production_laserrows.py turns its layouts into Fixtures rows.
 
 The rules
 - A pylon's two inner columns (the two nearest the stadium's centre, in id order) each carry two lenses, at the heights
@@ -33,10 +32,6 @@ API
                                             Reach, AimSpeaker} in BindingKey order: wall first, wall second, speaker
                                             first, speaker second; own_lasers the pylon's lasers' rows {Position, Mount}
     ring_azimuths() -> [azimuth]            RING_DOWN_COUNT archive azimuths from RING_DOWN_FIRST
-    landing_box(platform, clearance) -> dict   a landing {C, S, Yaw} as beam_breaches reads it, Limit its head clearance
-    beam_breaches(origin, rays, landings, min_z, step) -> [(what, point)]   rays [(unit direction, length)], each sampled
-                                            every step: a point under min_z, or over a landing below its Limit
-    sweep_offsets(fan, step) -> [degrees]   yaw offsets across a fan every step, both edges included
 Run its test from the repo root: python3 studio/context/tests/seoul_production_lasers_test.py
 """
 import math
@@ -210,36 +205,3 @@ def pylon_layout(index, compounds, centre, radius, own_lasers):
 def ring_azimuths():
     """The module docstring's ring_azimuths."""
     return [(RING_DOWN_FIRST + k * FULL_TURN / RING_DOWN_COUNT) % FULL_TURN for k in range(RING_DOWN_COUNT)]
-
-
-def landing_box(platform, clearance):
-    """The module docstring's landing_box: clearance the height a head needs above the landing's top."""
-    return dict(C=platform["C"], S=platform["S"], Yaw=platform["Yaw"],
-                Limit=platform["C"][2] + platform["S"][2] / 2 + clearance)
-
-
-def _over(p, box):
-    ux, uy = _unit(box["Yaw"])
-    dx, dy = p[0] - box["C"][0], p[1] - box["C"][1]
-    return abs(dx * ux + dy * uy) <= box["S"][0] / 2 and abs(-dx * uy + dy * ux) <= box["S"][1] / 2
-
-
-def beam_breaches(origin, rays, landings, min_z, step):
-    """The module docstring's beam_breaches."""
-    out = []
-    for d, length in rays:
-        for n in range(int(length / step) + 2):
-            t = min(n * step, length)
-            p = (origin[0] + t * d[0], origin[1] + t * d[1], origin[2] + t * d[2])
-            if p[2] < min_z:
-                out.append(("under LaserMinZ", p))
-            for box in landings:
-                if p[2] <= box["Limit"] and _over(p, box):
-                    out.append(("over a landing", p))
-    return out
-
-
-def sweep_offsets(fan, step):
-    """The module docstring's sweep_offsets."""
-    n = int(fan / step)
-    return [-fan / 2 + k * step for k in range(n + 1)] + [fan / 2]

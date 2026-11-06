@@ -52,9 +52,6 @@ MONITOR_CLEAR, _pt = SP["MONITOR_CLEAR"], SP["_pt"]
 FIXTURE_COUNTS = dict(Head=72, Laser=72, LedBar=24, Haze=8, Speaker=124, Wash=24, Reveal=10)
 GROUP_COUNTS = dict(Head={"pylon": 24, "ring": 48}, Laser={"pylon": 48, "ring": 24},
                     Speaker={"pylon": 64, "ring": 60})
-LASER_SAMPLE_STEP = 1.0  # studs between the points a built or swept laser beam is sampled at
-LASER_SWEEP_STEP = 0.5   # degrees between the yaws a built fan's sweep is checked at
-LASER_CLEARANCE = AVATAR_H + SP["LASER_HEAD_CLEAR"]  # the height a head needs above a landing's top (Kit's laser rule)
 PYLON_COUNTS = dict(Columns=4, Horizontals=44, Diagonals=20, Stiles=2, Rungs=57, Platforms=2, Guards=2, Modules=8)
 TRUSS_ROLES = dict(Chords=Role.CHORD, Verticals=Role.VERTICAL, Diagonals=Role.TRUSS_DIAGONAL)  # a truss row's keys
 PA_MODULES = 6
@@ -158,33 +155,13 @@ def _check_fixtures(ctx, prod):
     return out + _check_added_lasers(prod)
 
 
-def _added_laser_breaches(f, landings, min_z):
-    """What's wrong with an added laser's beams as built: its built beams and a sweep across its built fan, each from
-    lens to end. The running scan aims elsewhere (the client's LaserScan), clipped at LaserMinZ by BeamLimit.aboveHeads."""
-    p = f["Position"]
-    origin = (p["x"], p["y"], p["z"])
-    elevation = f["Tilt"] + f["Rise"]
-    rays = fx.laser_rays(origin, f["Yaw"], f["Tilt"], f["Fan"], f["Rise"], f["Reach"], min_z)
-    rays += [fx.laser_ray(origin, f["Yaw"] + a, elevation, f["Reach"], min_z)
-             for a in LZ["sweep_offsets"](f["Fan"], LASER_SWEEP_STEP)]
-    own = [b for i, b in landings if i != f["Pylon"]]
-    return LZ["beam_breaches"](origin, rays, own, min_z, LASER_SAMPLE_STEP)
-
-
 def _check_added_lasers(prod):
-    """Brief 46 item 4: every added laser's built beams and built fan sweep keep above LaserMinZ and, over any other
-    pylon's landing, above a head on it or end before it; each speaker lens names a Speaker row on another pylon, and no two of a pylon's
-    aim at one pylon."""
+    """Brief 46 item 4: each speaker lens names a Speaker row on another pylon, and no two of a pylon's aim at one
+    pylon. Beams may reach heads: the aim's lowest is the first inner wall's top, not a head height (brief 46 item 65)."""
     rows = prod["Fixtures"]
     aims = prod["Names"]["LaserAim"]
     added = [f for f in rows if f["Family"] == FAMILY["Laser"] and f["Aim"] != aims["Out"]]
-    min_z = prod["Detail"]["LaserMinZ"]
-    landings = [(c["Index"], LZ["landing_box"](b, LASER_CLEARANCE)) for c in prod["Compounds"]
-                for b in c["Pylon"]["Platforms"]]
-    bad = [f["Id"] for f in added if len(_added_laser_breaches(f, landings, min_z)) > 0]
-    out = [(not bad, "added lasers: %d rows' beams and fan sweeps (every %g degrees, sampled every %g studs) above "
-            "LaserMinZ %.2f and clear of heads on the other pylons' landings%s"
-            % (len(added), LASER_SWEEP_STEP, LASER_SAMPLE_STEP, min_z, _listed(bad)))]
+    out = []
     speakers = {f["Id"]: f for f in rows if f["Family"] == FAMILY["Speaker"]}
     aimed = [f for f in added if f["Aim"] == aims["Speaker"]]
     wrong = [f["Id"] for f in aimed if f["AimSpeaker"] not in speakers
