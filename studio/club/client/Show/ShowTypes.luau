@@ -80,8 +80,15 @@ export type RestPose = { pan: number, tilt: number }
 -- a mirror plane a fixture is on comes from its position (the mirror pairing), not from a field.
 export type Coordinate = { ringPhase: number?, pathU: number? }
 
+-- a head's own floor area (Aim.footprintXZ): a target's plan x and z become centre + (target - pivot) * scale, its
+-- height kept, so every scene's shape plays inside this head's area instead of over the whole zone. pivot is the scene
+-- zone's center and centre the area's middle (only their x and z are read); scale is positive and
+-- finite (Manifest.check)
+export type Footprint = { pivot: Vec3, centre: Vec3, scale: number }
+
 -- one fixture of the manifest. id is stable for the manifest's life; bindingKey is what the adapter binds to a
 -- render handle. phase is the fixture's own phase offset in cycles. limits is required when capabilities hold Aim.
+-- footprint (nil: the fixture aims at every target as given) is the head's own floor area.
 export type Fixture = {
 	id: string,
 	family: Family,
@@ -95,6 +102,7 @@ export type Fixture = {
 	phase: number,
 	limits: Limits?,
 	rest: RestPose?,
+	footprint: Footprint?,
 }
 
 -- a zone: its box (center and half extents) and topology, its parent zone, and the height above center its patterns

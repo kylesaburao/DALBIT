@@ -20,8 +20,13 @@
 --   Aim.reachable(limits, pan, tilt) -> boolean            whether inverse finds a pose for the direction of
 --                                                           (pan, tilt): a wrap of either branch inside the limits
 --                                                           (valid limits; allocates nothing)
---   Aim.aimAt(fixture, worldPoint, previous) -> Outcome<RestPose>   localTarget then inverse with the fixture's
---                                                           limits; MissingCapability without Aim or limits
+--   Aim.footprintXZ(footprint, x, z) -> (x, z)              a target's plan x and z inside a head's own floor area
+--                                                           (ShowTypes.Footprint); the height stays; allocates nothing
+--   Aim.aimAt(fixture, worldPoint, previous) -> Outcome<RestPose>   aimAtWorld at the target, moved by footprintXZ when
+--                                                           the fixture has a footprint; without one the very point
+--   Aim.aimAtWorld(fixture, worldPoint, previous) -> Outcome<RestPose>   localTarget then inverse with the fixture's
+--                                                           limits, the point taken as final (no footprint applied);
+--                                                           MissingCapability without Aim or limits
 --   Aim.wrapAngle(angle) -> number                          the angle wrapped into (-pi, pi]: the turn a pan
 --                                                           difference stands for, since poses may differ by 2 pi
 --   Aim.worldPoint(fixture, pan, tilt, throw) -> Vec3       the point throw units along the beam from the fixture
@@ -38,6 +43,7 @@ local Vec = require("./Vec")
 type Vec3 = ShowTypes.Vec3
 type Mat3 = ShowTypes.Mat3
 type Fixture = ShowTypes.Fixture
+type Footprint = ShowTypes.Footprint
 type Limits = ShowTypes.Limits
 type RestPose = ShowTypes.RestPose
 type Outcome<T> = ShowTypes.Outcome<T>
@@ -210,7 +216,12 @@ function Aim.reachable(limits: Limits, pan: number, tilt: number): boolean
 	return inside(limits, pan, tilt) or inside(limits, pan + math.pi, math.pi - tilt)
 end
 
-function Aim.aimAt(fixture: Fixture, worldPoint: Vec3, previous: RestPose): Outcome<RestPose>
+function Aim.footprintXZ(footprint: Footprint, x: number, z: number): (number, number)
+	local pivot, centre, scale = footprint.pivot, footprint.centre, footprint.scale
+	return centre.x + (x - pivot.x) * scale, centre.z + (z - pivot.z) * scale
+end
+
+function Aim.aimAtWorld(fixture: Fixture, worldPoint: Vec3, previous: RestPose): Outcome<RestPose>
 	local limits = fixture.limits
 	if limits == nil or table.find(fixture.capabilities, ShowNames.Capability.Aim) == nil then
 		return { ok = false, reason = REASON.MissingCapability }
@@ -220,6 +231,15 @@ function Aim.aimAt(fixture: Fixture, worldPoint: Vec3, previous: RestPose): Outc
 		return { ok = false, reason = dir.reason }
 	end
 	return Aim.inverse(dir.value, previous, limits)
+end
+
+function Aim.aimAt(fixture: Fixture, worldPoint: Vec3, previous: RestPose): Outcome<RestPose>
+	local footprint = fixture.footprint
+	if footprint == nil then
+		return Aim.aimAtWorld(fixture, worldPoint, previous)
+	end
+	local x, z = Aim.footprintXZ(footprint, worldPoint.x, worldPoint.z)
+	return Aim.aimAtWorld(fixture, Vec.new(x, worldPoint.y, z), previous)
 end
 
 function Aim.worldPointInto(fixture: Fixture, pan: number, tilt: number, throw: number, out: Vec3): Vec3
