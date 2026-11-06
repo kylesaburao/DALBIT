@@ -3748,14 +3748,17 @@ do
 	end
 
 	-- the rule alone
-	local lit = StadiumStrobes.lit
-	check(lit(true, nil, false) == true, "lit: the bus's true")
-	check(lit(false, nil, false) == false and lit(nil, nil, false) == false, "lit: off on false and on nil")
-	check(lit(true, { dark = true, lit = false }, false) == false, "lit: a dark cue holds them off through a flash")
-	check(lit(false, { hold = true, lit = true }, false) == true, "lit: a burst's lit flashes them")
-	check(lit(true, { hold = true, lit = false }, false) == false, "lit: a burst's unlit holds them off")
-	check(lit(nil, { hold = true, lit = true }, true) == false, "lit: a burst's steady lit under reduce motion is off")
-	check(lit(true, { dark = false, hold = false }, false) == true, "lit: a cue with no lit leaves the bus's")
+	local litRule = StadiumStrobes.lit
+	check(litRule(true, nil, false) == true, "lit: the bus's true")
+	check(litRule(false, nil, false) == false and litRule(nil, nil, false) == false, "lit: off on false and on nil")
+	check(litRule(true, { dark = true, lit = false }, false) == false, "lit: a dark cue holds them off through a flash")
+	check(litRule(false, { hold = true, lit = true }, false) == true, "lit: a burst's lit flashes them")
+	check(litRule(true, { hold = true, lit = false }, false) == false, "lit: a burst's unlit holds them off")
+	check(
+		litRule(nil, { hold = true, lit = true }, true) == false,
+		"lit: a burst's steady lit under reduce motion is off"
+	)
+	check(litRule(true, { dark = false, hold = false }, false) == true, "lit: a cue with no lit leaves the bus's")
 
 	-- through the session
 	localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
@@ -3862,16 +3865,16 @@ do
 	Mock.clearWarnings()
 	local bareRig = Mock.new("Model")
 	bareRig.DescendantAdded, bareRig.DescendantRemoving = signal(), signal()
-	local bare = StadiumStrobes.new({
+	local noBars = StadiumStrobes.new({
 		venueId = venue.Id,
 		bars = FX.bars,
 		watch = RigWatch.new(bareRig, Scope.new()),
 		warn = record,
 	})
-	StadiumStrobes.write(bare, true)
-	StadiumStrobes.write(bare, false)
+	StadiumStrobes.write(noBars, true)
+	StadiumStrobes.write(noBars, false)
 	check(warnedWith("StadiumStrobes") == 1, `no light bound warns once ({#Mock.warnings})`)
-	check(StadiumStrobes.count(bare) == 0, "a rig with no bar binds no light")
+	check(StadiumStrobes.count(noBars) == 0, "a rig with no bar binds no light")
 end
 
 if failures > 0 then
