@@ -28,6 +28,7 @@
 --   ClubLifeDeps.VenueCrowdRules                     -- ReplicatedStorage.DalbitSky.VenueCrowdRules (the venues'
 --                                                    -- crowd level attributes)
 --   ClubLifeDeps.Transport                           -- ReplicatedStorage.DalbitSound.Transport
+--   ClubLifeDeps.BuildNames                          -- ServerStorage.DalbitBuild.BuildNames (a swing door's attributes)
 --   ClubLifeDeps.NpcBody, .NpcWalk, .Claims, .HouseRules, .ClubSpots, .SeatGroups, .Clubbers
 --                                                    -- ServerScriptService.DalbitNpcs'
 --   ClubLifeDeps.staffSpeech(lookup) -> StaffSpeech? -- ServerScriptService.DalbitNpcs.StaffSpeech (the staff's chat
@@ -59,6 +60,7 @@ local M = Names.Module
 -- the other folders' modules: each one's type from its fixed location (never run)
 type Kit = typeof(require(ServerStorage.DalbitBuild.Kit))
 type Plan = typeof(require(ServerStorage.DalbitBuild.Plan))
+type BuildNames = typeof(require(ServerStorage.DalbitBuild.BuildNames))
 type ClubNames = typeof(require(ReplicatedStorage.DalbitClub.ClubNames))
 type ClubCues = typeof(require(ReplicatedStorage.DalbitClub.ClubCues))
 type CueMaps = typeof(require(ReplicatedStorage.DalbitClub.CueMaps))
@@ -87,6 +89,7 @@ export type StaffSpeech = typeof(require(ServerScriptService.DalbitNpcs.StaffSpe
 local DalbitBuild = ServerStorage:WaitForChild(M.DalbitBuild)
 local Kit = require(DalbitBuild:WaitForChild(M.Kit)) :: Kit
 local Plan = require(DalbitBuild:WaitForChild(M.Plan)) :: Plan
+local BuildNames = require(DalbitBuild:WaitForChild(M.BuildNames)) :: BuildNames
 local ClubLooks = require("./ClubLooks")
 local EventLooks = require("./EventLooks")
 local B2B = require("./B2B")
@@ -230,6 +233,7 @@ export type DjPlanCfg = {
 return table.freeze({
 	Kit = Kit,
 	Plan = Plan,
+	BuildNames = BuildNames,
 	ClubLooks = ClubLooks,
 	EventLooks = EventLooks,
 	B2B = B2B,

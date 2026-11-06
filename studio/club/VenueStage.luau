@@ -24,6 +24,12 @@
 --       --   a hype DJ one of its Dances, each keyed by the venue and the DJ's spawn), cleared for a walk and started again
 --       --   on arrival; the drop move plays once at Action2 over it, its one track kept on the body. A body's tracks stop
 --       --   when the runner removes it, and a newer move (a later walk, a place) or a removal ends its walk under way.
+--       --   A DJ's hype moves differ while Dances has enough (DjRoster.pickMove); a walk skips a point the body stands on,
+--       --   and a leg that fails sets the body on its end (warned once) and goes on;
+--       --   the swaps (brief 46 item 25, VenueDjs' o.swap): the route from the plan's Below (DjSwapRoute, warned once with
+--       --   no swaps when it can't be made), the green room's door leaf found once by its Hinge attribute at the gate row
+--       --   and held open through HoldOpen for a pass (warned once and walked unheld when not found), the seconds left the
+--       --   zone player's NextStart less now;
 --       -- Each missing part (no venue names, no geometry or plan module, no look module or list, no DJ values) is warned
 --       -- once and runs nothing of what needs it
 -- Warnings go through one ClubWarn warner per venue (each reason and detail once). Plan points are Kit.world's (x
@@ -31,6 +37,9 @@
 -- Mirror of studio/club/VenueStage.luau in the project folder.
 local ServerStorage = game:GetService("ServerStorage")
 
+local DjRoster = require("./DjRoster")
+local DjSwapRoute = require("./DjSwapRoute")
+local DjSwaps = require("./DjSwaps")
 local D = require("./ClubLifeDeps")
 local N = require("./ClubLifeNames")
 local Venue = require("./ClubLifeVenue")
@@ -44,6 +53,7 @@ local VenueSignals = require("./VenueSignals")
 
 local Kit, NpcBody, NpcWalk, ClubLooks, ClubBeat, KeyedRandom, ClubWarn, VenueCrowdRules =
 	D.Kit, D.NpcBody, D.NpcWalk, D.ClubLooks, D.ClubBeat, D.KeyedRandom, D.ClubWarn, D.VenueCrowdRules
+local DOOR = D.BuildNames.Doors.Attr
 local C = Kit.ClubLife
 local CL = C.Client
 local SHOW = Kit.ShowCrowd
@@ -53,6 +63,8 @@ type Point = VenueRun.Point
 type Look = VenueLooks.Look
 type Npc = { [string]: any } -- NpcBody's record, loose as ClubLifeState's Npc is
 type Warner = VenueSignals.Warner
+-- the Seoul names this module reads (SeoulNames, in ServerStorage.DalbitContext)
+type SeoulNames = { Root: string, Models: { Below: string }, Rows: DjSwapRoute.Rows }
 -- a venue entry's Djs as the stage reads them
 type DjsEntry = VenueRun.DjsEntry & VenueGeometry.WalkEntry & { Runner: boolean?, Cast: VenueRun.CastNames? }
 -- the parts of a Kit.ShowVenues entry the stage reads (an entry other than ECLIPSE's names all of them)
@@ -66,6 +78,7 @@ type Stage = {
 	venue: Venue.Venue,
 	entry: Entry,
 	geometry: VenueRun.Geometry,
+	plan: unknown, -- the root of the entry's plan module
 	folder: Folder,
 	cfg: typeof(C),
 	warn: Warner,
@@ -87,7 +100,13 @@ local REASON = table.freeze({
 	MoveMissing = "a DJ's move has no animation in Kit.ClubLife.Anim: it does not play",
 	MoveFailed = "a DJ's move did not load: it does not play",
 	SpawnFailed = "a body could not be built",
+	LegFailed = "a DJ's walk failed a leg: it is set on the leg's end and walks on",
+	NoRoute = "the DJ swap route can't be built from the plan: no swaps, the DJs on stage stay as they are",
+	NoDoor = "the green room's door leaf was not found: swapping DJs walk without holding it",
 })
+
+-- a quiet walk: this module warns a failed leg once and sets the body on its end
+local QUIET = table.freeze({ quiet = true })
 
 local VenueStage = {}
 
@@ -101,30 +120,30 @@ local function facing(feet: Vector3, yaw: number): CFrame
 	return CFrame.lookAt(feet, feet + d)
 end
 
--- the venue's crowd geometry from its plan module; nil (warned) when absent
-local function geometryOf(entry: Entry, warner: Warner): VenueRun.Geometry?
+-- the venue's crowd geometry and its plan module's root; nil (warned) when absent
+local function geometryOf(entry: Entry, warner: Warner): (VenueRun.Geometry?, unknown)
 	local g = entry.Geometry
 	if g == nil then
 		warner(REASON.NoGeometryEntry, entry.Id)
-		return nil
+		return nil, nil
 	end
 	local context = ServerStorage:FindFirstChild(N.Module.DalbitContext)
 	local module = if context ~= nil then context:FindFirstChild(g.Plan) else nil
 	if module == nil or not module:IsA(N.Class.ModuleScript) then
 		warner(REASON.NoPlan, g.Plan)
-		return nil
+		return nil, nil
 	end
 	local ok, root = pcall(require, module :: ModuleScript)
 	if not ok then
 		warner(REASON.NoPlan, g.Plan .. ": " .. tostring(root))
-		return nil
+		return nil, nil
 	end
 	local raw = VenueRun.find(root, g.Path)
 	if g.Gates ~= nil then
 		local adapted, whyPlan = VenueGeometry.fromPlan(raw, VenueRun.find(root, g.Gates))
 		if adapted == nil then
 			warner(REASON.NoGeometry, tostring(whyPlan))
-			return nil
+			return nil, nil
 		end
 		raw = adapted
 	end
@@ -133,16 +152,26 @@ local function geometryOf(entry: Entry, warner: Warner): VenueRun.Geometry?
 	if geometry == nil then
 		warner(REASON.NoGeometry, tostring(why))
 	end
-	return geometry
+	return geometry, root
 end
 
--- a body spawned in look, set in at feet facing face (anchored when hold), onIn called once it is in; nil, warned, when
--- it can't be built
-local function spawnBody(st: Stage, look: Look, cf: CFrame, hold: boolean, onIn: ((npc: Npc) -> ())?): Npc?
+-- a body spawned in look, prepare called on its record, set in at feet facing face (anchored when hold), onIn called once
+-- it is in; nil, warned, when it can't be built
+local function spawnBody(
+	st: Stage,
+	look: Look,
+	cf: CFrame,
+	hold: boolean,
+	onIn: ((npc: Npc) -> ())?,
+	prepare: ((npc: Npc) -> ())?
+): Npc?
 	local npc, err = NpcBody.spawn(look, ClubLooks.build, st.cfg)
 	if npc == nil then
 		st.warn(REASON.SpawnFailed, tostring(err))
 		return nil
+	end
+	if prepare ~= nil then
+		prepare(npc)
 	end
 	task.spawn(function()
 		NpcBody.enter(npc, cf, st.folder)
@@ -191,6 +220,41 @@ local function djMove(
 		st.warn(REASON.MoveFailed, name)
 	end
 	return track
+end
+
+-- whether a body already stands on feet: a walk there has nowhere to go
+local function standsOn(npc: Npc, feet: Vector3): boolean
+	local up = Vector3.new(0, NpcBody.rootHeight(npc), 0)
+	return (npc.root.Position - up - feet).Magnitude <= C.SpotReach
+end
+
+-- sets a walking body on a leg's end, its walk going on from there
+local function setOnLeg(st: Stage, npc: Npc, feet: Vector3, why: unknown)
+	st.warn(REASON.LegFailed, tostring(why))
+	npc.model:PivotTo(CFrame.new(feet) + Vector3.new(0, NpcBody.rootHeight(npc), 0))
+end
+
+-- loads npc's act name (one load a move per body), makes it its act; a move that won't load leaves it no act
+local function setAct(st: Stage, npc: Npc, name: string?)
+	npc.actName = name
+	if name == nil then
+		npc.act = nil
+		return
+	end
+	local track = npc.acts[name]
+	if track == nil then
+		local loaded = djMove(st, npc, name, Enum.AnimationPriority.Action, true)
+		track = if loaded ~= nil then loaded else false
+		npc.acts[name] = track
+	end
+	npc.act = if track ~= false then track else nil
+end
+
+-- a DJ's move, free of used while names has enough: keyed by the venue, the DJ's spawn and its picks so far
+local function drawAct(st: Stage, npc: Npc, names: { string }, used: { [string]: boolean }): string?
+	npc.picks += 1
+	local key = { st.venue.id, KeyedRandom.fromInt(npc.index), KeyedRandom.fromInt(npc.picks) }
+	return DjRoster.pickMove(names, used, npc.actName, KeyedRandom.unit(key))
 end
 
 -- a DJ standing still: anchored, its act playing (its idle when it has none)
@@ -312,7 +376,13 @@ local function startCrowd(st: Stage, looks: { Look })
 end
 
 -- the venue's music each Tick: its zone player's track changes and its shared beat's drops, to the DJs' listeners
-local function music(st: Stage, dalbit: Instance, onTrack: { (VenueDjs.TrackId) -> () }, onDrop: { () -> () })
+local function music(
+	st: Stage,
+	dalbit: Instance,
+	onTrack: { (VenueDjs.TrackId) -> () },
+	onDrop: { () -> () },
+	onClock: { (left: number?) -> () }
+)
 	local v = st.venue
 	local source = D.sourceFor({
 		name = v.id,
@@ -337,6 +407,11 @@ local function music(st: Stage, dalbit: Instance, onTrack: { (VenueDjs.TrackId) 
 			for _, fn in table.clone(onTrack) do
 				fn(playing.key)
 			end
+		end
+		local nextStart = playing.nextStart
+		local left = if type(nextStart) == "number" then nextStart - playing.now else nil
+		for _, fn in onClock do
+			fn(left)
 		end
 		local track = source:track(playing.key)
 		for _, e in follower:step(track, playing.pos, playing.now, playing.paused, CL.SeekJump) do
@@ -364,22 +439,32 @@ end
 
 local function djAdapters(st: Stage, headliner: string, onTrack, onDrop): VenueDjs.Adapters<Look, Npc>
 	local spawned = 0
+	local usedHype: { [string]: boolean } = {}
 	return {
 		enabled = st.alive,
 		spawn = function(look: Look, at: Point, yaw: number): Npc
 			spawned += 1
-			local names = if VenueLooks.nameOf(look) == headliner then C.DjLoops else C.Dances
+			local isHead = VenueLooks.nameOf(look) == headliner
 			local index = spawned
 			local npc = spawnBody(st, look, facing(world(at), yaw), true, function(body: Npc)
 				if body.model.Parent ~= nil then
-					body.act = djMove(st, body, keyedName(st, names, index), Enum.AnimationPriority.Action, true)
+					setAct(st, body, body.actName)
 					settleDj(body)
+				end
+			end, function(body: Npc)
+				body.walks, body.moves, body.acts, body.index, body.picks = 0, {}, {}, index, 0
+				if isHead then
+					body.actName = keyedName(st, C.DjLoops, index)
+				else
+					body.actName = drawAct(st, body, C.Dances, usedHype)
+					if body.actName ~= nil then
+						usedHype[body.actName] = true
+					end
 				end
 			end)
 			if npc == nil then
 				return { model = Instance.new(N.Class.Folder), missing = true }
 			end
-			npc.walks, npc.moves = 0, {}
 			return npc
 		end,
 		remove = function(npc: Npc)
@@ -405,9 +490,15 @@ local function djAdapters(st: Stage, headliner: string, onTrack, onDrop): VenueD
 				NpcBody.hold(npc, false)
 				NpcBody.setAction(npc, nil)
 				for _, p in points do
-					NpcWalk.walkTo(npc, world(p), C.SpotReach, nil, nil, isCurrent)
-					if not isCurrent() then
-						return
+					local feet = world(p)
+					if not standsOn(npc, feet) then
+						local arrived, why = NpcWalk.walkTo(npc, feet, C.SpotReach, nil, nil, isCurrent, nil, QUIET)
+						if not isCurrent() then
+							return
+						end
+						if not arrived then
+							setOnLeg(st, npc, feet, why)
+						end
 					end
 				end
 				settleDj(npc)
@@ -451,6 +542,158 @@ local function djAdapters(st: Stage, headliner: string, onTrack, onDrop): VenueD
 	}
 end
 
+-- the swing door at the plan's hinge among the Seoul section's descendants, found once
+local function findDoor(st: Stage, gate: DjSwapRoute.Gate, names: SeoulNames): Instance?
+	local root = workspace:FindFirstChild(names.Root)
+	local section = if root ~= nil then root:FindFirstChild(names.Models.Below) else nil
+	if section ~= nil then
+		local hinge = world(gate.hinge)
+		for _, d in section:GetDescendants() do
+			local at = d:GetAttribute(DOOR.Hinge)
+			if typeof(at) == "Vector3" and (at - hinge).Magnitude <= gate.width then
+				return d
+			end
+		end
+	end
+	st.warn(REASON.NoDoor)
+	return nil
+end
+
+-- the door's hold and the seconds a hold takes (none with no door)
+local function doorOf(door: Instance?)
+	local time = 0
+	if door ~= nil then
+		local swing = door:GetAttribute(DOOR.SwingTime)
+		time = (if type(swing) == "number" then swing else 0) + Kit.Npc.DoorSettle
+	end
+	return time,
+		function(done: () -> ())
+			if door == nil then
+				done()
+			elseif door:GetAttribute(DOOR.Open) == true then
+				door:SetAttribute(DOOR.HoldOpen, true)
+				done()
+			else
+				door:SetAttribute(DOOR.HoldOpen, true)
+				task.delay(time, done)
+			end
+		end,
+		function()
+			if door ~= nil then
+				door:SetAttribute(DOOR.HoldOpen, nil)
+			end
+		end
+end
+
+-- a walking leg's adapters and the door's: VenueDjs' o.swap
+local function swapAdapters(st: Stage, holdDoor, releaseDoor): DjSwaps.Adapters<Npc>
+	return {
+		speedOf = function(npc: Npc): number
+			if npc.missing == true then
+				return st.cfg.WalkSpeed
+			end
+			return NpcBody.walkSpeed(npc, npc.humanoid.WalkSpeed)
+		end,
+		walkLeg = function(npc: Npc, point: Point, through: boolean, done: (arrived: boolean) -> ())
+			if npc.missing == true then
+				done(true)
+				return
+			end
+			npc.walks += 1
+			local mine = npc.walks
+			local function isCurrent(): boolean
+				return npc.walks == mine
+			end
+			task.spawn(function()
+				waitIn(npc)
+				if not isCurrent() then
+					return
+				end
+				NpcBody.setAction(npc, nil)
+				local feet = world(point)
+				if standsOn(npc, feet) then
+					done(true)
+					return
+				end
+				local ok, arrived = pcall(NpcWalk.walkTo, npc, feet, C.SpotReach, through, nil, isCurrent, nil, QUIET)
+				if isCurrent() then
+					done(ok and arrived == true)
+				end
+			end)
+		end,
+		place = function(npc: Npc, at: Point, yaw: number)
+			if npc.missing ~= true then
+				npc.model:PivotTo(facing(world(at), yaw) + Vector3.new(0, NpcBody.rootHeight(npc), 0))
+			end
+		end,
+		settle = function(npc: Npc, yaw: number)
+			if npc.missing ~= true then
+				settleDj(npc)
+				npc.model:PivotTo(facing(npc.root.Position, yaw))
+			end
+		end,
+		pickAct = function(npc: Npc, others: { Npc })
+			if npc.missing == true then
+				return
+			end
+			local used: { [string]: boolean } = {}
+			for _, other in others do
+				if other.actName ~= nil then
+					used[other.actName] = true
+				end
+			end
+			setAct(st, npc, drawAct(st, npc, C.Dances, used))
+		end,
+		holdDoor = holdDoor,
+		releaseDoor = releaseDoor,
+		warn = function(message: string)
+			st.warn(message)
+		end,
+	}
+end
+
+-- the number the entry's Geometry.Base names in its plan, 0 when none
+local function baseOf(st: Stage): number
+	local g = st.entry.Geometry
+	local base = if g ~= nil and g.Base ~= nil then VenueRun.find(st.plan, g.Base) else nil
+	return if type(base) == "number" then base else 0
+end
+
+-- the swaps of the venue's entry: nil (warned) when the plan's route can't be built
+local function swapOf(st: Stage, cast: VenueRun.Cast<Look>, onStage: number?, onClock): VenueDjs.Swap<Npc>?
+	local context = ServerStorage:FindFirstChild(N.Module.DalbitContext)
+	local module = if context ~= nil then context:FindFirstChild(DjSwapRoute.PLAN.Names) else nil
+	if module == nil or not module:IsA(N.Class.ModuleScript) then
+		st.warn(REASON.NoRoute, DjSwapRoute.PLAN.Names)
+		return nil
+	end
+	local ok, loaded = pcall(require, module :: ModuleScript)
+	if not ok then
+		st.warn(REASON.NoRoute, tostring(loaded))
+		return nil
+	end
+	local names = loaded :: SeoulNames
+	local route, why = DjSwapRoute.fromPlan(VenueRun.find(st.plan, { DjSwapRoute.PLAN.Below }), names.Rows, {
+		base = baseOf(st),
+		spots = 1 + #cast.Hype - (if onStage ~= nil then onStage else 1 + #cast.Hype),
+		spacing = C.SpotSpacing,
+		inset = C.AgentRadius,
+		standStep = C.StandStep,
+		agentHeight = C.AgentHeight,
+	})
+	if route == nil then
+		st.warn(REASON.NoRoute, tostring(why))
+		return nil
+	end
+	local doorTime, holdDoor, releaseDoor = doorOf(findDoor(st, route.gate, names))
+	return {
+		route = route,
+		doorTime = doorTime,
+		clock = subscribe(onClock),
+		adapters = swapAdapters(st, holdDoor, releaseDoor),
+	}
+end
+
 local function startDjs(st: Stage, dalbit: Instance, looks: { Look }, djs: DjsEntry)
 	local entry = st.entry
 	local names = djs.Cast
@@ -487,7 +730,8 @@ local function startDjs(st: Stage, dalbit: Instance, looks: { Look }, djs: DjsEn
 	end
 	local onTrack: { (VenueDjs.TrackId) -> () } = {}
 	local onDrop: { () -> () } = {}
-	local stopMusic = music(st, dalbit, onTrack, onDrop)
+	local onClock: { (left: number?) -> () } = {}
+	local stopMusic = music(st, dalbit, onTrack, onDrop, onClock)
 	local runner, reason = VenueDjs.new({
 		id = data.id,
 		counters = data.counters,
@@ -499,6 +743,7 @@ local function startDjs(st: Stage, dalbit: Instance, looks: { Look }, djs: DjsEn
 		keyed = KeyedRandom,
 		rotation = data.rotation,
 		adapters = djAdapters(st, names.Headliner, onTrack, onDrop),
+		swap = swapOf(st, cast, djs.OnStage, onClock),
 	})
 	if runner == nil then
 		stopMusic()
@@ -526,7 +771,7 @@ local function stageOf(owner: Script, entry: Entry, warner: Warner): Stage?
 		warner(REASON.NoVenue, tostring(why))
 		return nil
 	end
-	local geometry = geometryOf(entry, warner)
+	local geometry, plan = geometryOf(entry, warner)
 	if geometry == nil then
 		return nil
 	end
@@ -547,6 +792,7 @@ local function stageOf(owner: Script, entry: Entry, warner: Warner): Stage?
 		venue = venue,
 		entry = entry,
 		geometry = geometry,
+		plan = plan,
 		folder = folder,
 		cfg = cfg,
 		warn = warner,
