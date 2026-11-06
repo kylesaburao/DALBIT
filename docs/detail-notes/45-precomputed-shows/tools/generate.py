@@ -17,6 +17,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 
 TOOLS = Path(__file__).resolve().parent
 REPO = TOOLS.parents[3]
@@ -84,16 +85,25 @@ def run_compiler(mode: str) -> tuple[list[dict], list[dict]]:
     with tempfile.TemporaryDirectory(prefix="prepared-shows-") as temp:
         script = Path(luau_bundle.mirror(temp, VIRTUAL_RUNNER))
         script.write_text(bundled)
-        result = subprocess.run(["luau", str(script)], cwd=REPO, text=True, capture_output=True)
-    if result.returncode:
-        raise ValueError("offline compiler failed:\n" + result.stdout + result.stderr)
-    coverage, prepared = [], []
-    for line in result.stdout.splitlines():
-        if line.startswith(RECORD_PREFIX):
-            record = json.loads(line[len(RECORD_PREFIX):], parse_int=float)
-            (prepared if "data" in record else coverage).append(record)
-        else:
-            print(line, flush=True)
+        coverage, prepared = [], []
+        with subprocess.Popen(["luau", str(script)], cwd=REPO, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
+            assert process.stdout is not None
+            for line in process.stdout:
+                if line.startswith(RECORD_PREFIX):
+                    encoded = line[len(RECORD_PREFIX):].rstrip("\n")
+                    started = time.monotonic()
+                    print(f"PHASE parse record start transport_bytes={len(encoded.encode())}", flush=True)
+                    record = json.loads(encoded, parse_int=float)
+                    if "data" in record:
+                        record["transportBytes"] = len(encoded.encode())
+                        prepared.append(record)
+                    else:
+                        coverage.append(record)
+                    print(f"PHASE parse record done seconds={time.monotonic()-started:.6f}", flush=True)
+                else:
+                    print(line.rstrip("\n"), flush=True)
+            if process.wait() != 0:
+                raise ValueError("offline compiler failed; see preceding phase/error lines")
     return coverage, prepared
 
 
@@ -101,7 +111,7 @@ def literal(value: object, frozen: bool = False) -> str:
     """Exact double literals; explicit infinities preserve compiler sentinels, NaN is never supported."""
     if isinstance(value, Reference):
         entry = value.entry
-        return 'require("./' + entry.name + '")' if entry.uses > 1 else literal(entry.value, frozen)
+        return 'require("./' + entry.name + '")' if entry.emitted else literal(entry.value, frozen)
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, (int, float)):
@@ -127,33 +137,92 @@ def module_name(venue: str, key: str) -> str:
     return venue[0].upper() + venue[1:] + key
 
 
-def format_luau(source: str) -> bytes:
-    result = subprocess.run(["stylua", "--config-path", str(REPO / "stylua.toml"), "-"], input=source, text=True, capture_output=True)
+def format_luau(source: str, name: str = "module") -> bytes:
+    started = time.monotonic()
+    print(f"PHASE format {name} start input_bytes={len(source.encode())}", flush=True)
+    diagnostic = Path(tempfile.gettempdir()) / "moonlight-prepared-format"
+    diagnostic.mkdir(exist_ok=True)
+    (diagnostic / (name + ".luau")).write_text(source)
+    try:
+        result = subprocess.run(["stylua", "--config-path", str(REPO / "stylua.toml"), "-"], input=source, text=True, capture_output=True, timeout=60)
+    except subprocess.TimeoutExpired as error:
+        raise ValueError(f"formatter exceeded 60 seconds for {name}; input preserved at {diagnostic / (name + '.luau')}") from error
     if result.returncode:
         raise ValueError("StyLua rejected generated module: " + result.stderr)
+    print(f"PHASE format {name} done output_bytes={len(result.stdout.encode())} seconds={time.monotonic()-started:.6f}", flush=True)
     return result.stdout.encode()
 
 
+FREEZE_SOURCE = HEADER + '''
+-- Freezes generated immutable records; already frozen shared records are visited once.
+local function deepFreeze<T>(value: T): T
+    if type(value) ~= "table" or table.isfrozen(value) then
+        return value
+    end
+    for _, child in value :: {[unknown]: unknown} do
+        deepFreeze(child)
+    end
+    table.freeze(value)
+    return value
+end
+return deepFreeze
+'''
+
+
+def track_record(record: dict) -> dict:
+    data = record["data"]
+    return {"venueId": data["venueId"], "trackKey": data["trackKey"], "duration": data["duration"],
+            "analysisRevision": record["analysisRevision"], "schemaVersion": data.get("schemaVersion"),
+            "inputVersion": data.get("inputVersion"),
+            "policies": [variant["policy"] for variant in data["roomVariants"]],
+            "headScenes": data["heads"]["config"].get("scenes", []),
+            "forcedHeads": sorted(data["heads"]["forced"]),
+            "forcedPolicies": {scene: [variant["policy"] for variant in variants]
+                               for scene, variants in data["forced"].items()}}
+
+
+def validate_variants(coverage: list[dict], tracks: list[dict]) -> None:
+    venues = {venue["venueId"]: venue for venue in coverage}
+    for track in tracks:
+        venue = venues[track["venueId"]]
+        what = track["venueId"] + "/" + track["trackKey"]
+        if track.get("schemaVersion") != venue.get("schemaVersion") or track.get("inputVersion") != venue.get("inputVersion"):
+            raise ValueError("incompatible prepared schema/input version: " + what)
+        if track.get("policies") != venue["policies"]:
+            raise ValueError("missing/extra prepared policy variant: " + what)
+        scenes = set(track.get("headScenes", []))
+        if "forcedHeads" not in track or set(track["forcedHeads"]) != scenes:
+            raise ValueError("missing/extra prepared forced-head variant: " + what)
+        forced = track.get("forcedPolicies")
+        if forced is None or set(forced) != scenes or any(policies != venue["policies"] for policies in forced.values()):
+            raise ValueError("missing/extra prepared forced-room policy variant: " + what)
+
+
 def write_package(coverage: list[dict], prepared: list[dict], first: bool) -> None:
+    tracks = [track_record(record) for record in prepared]
+    validate_variants(coverage, tracks)
     dependencies, source_digest = dependency_state()
     modules: dict[str, bytes] = {}
     names = {}
     sharing = ShowSharing()
+    started = time.monotonic()
+    print("PHASE sharing start", flush=True)
     saved = [{**record, "data": sharing.track(record["data"])} for record in prepared]
-    raw_bytes = sum(len(literal(record["data"], frozen=True).encode()) for record in prepared)
+    print(f"PHASE sharing done seconds={time.monotonic()-started:.6f}", flush=True)
+    modules["Freeze.luau"] = format_luau(FREEZE_SOURCE, "Freeze")
     for record in saved:
         data = record["data"]
         venue, key = data["venueId"], data["trackKey"]
         name = module_name(venue, key)
         names[(venue, key)] = name
-        source = HEADER + 'local Types = require("../PreparedTrackTypes")\n'
-        source += "local data: Types.PreparedTrack = " + literal(data, frozen=True) + "\nreturn data\n"
-        modules[name + ".luau"] = format_luau(source)
+        source = HEADER + 'local Types = require("../PreparedTrackTypes")\nlocal deepFreeze = require("./Freeze")\n'
+        source += "local data: Types.PreparedTrack = " + literal(data) + "\nreturn deepFreeze(data)\n"
+        modules[name + ".luau"] = format_luau(source, name)
     for entry in sharing.shared_entries():
         typename = entry.typename if "Domain." in entry.typename else "Domain." + entry.typename
-        source = HEADER + 'local Domain = require("../Show/' + entry.module + '")\n'
-        source += "local data: " + typename + " = " + literal(entry.value, frozen=True) + "\nreturn data\n"
-        modules[entry.name + ".luau"] = format_luau(source)
+        source = HEADER + 'local Domain = require("../Show/' + entry.module + '")\nlocal deepFreeze = require("./Freeze")\n'
+        source += "local data: " + typename + " = " + literal(entry.value) + "\nreturn deepFreeze(data)\n"
+        modules[entry.name + ".luau"] = format_luau(source, entry.name)
     registry = HEADER + 'local Types = require("../PreparedTrackTypes")\n'
     registry += "type Loader = () -> Types.PreparedTrack\nlocal LOADERS: { [string]: { [string]: Loader } } = {\n"
     for venue in sorted({pair[0] for pair in names}):
@@ -165,14 +234,13 @@ def write_package(coverage: list[dict], prepared: list[dict], first: bool) -> No
     registry += "}\nlocal Index = {}\nIndex.SourceDigest = " + literal(source_digest) + "\nIndex.FormatVersion = " + str(FORMAT_VERSION) + "\nIndex.SchemaVersion = Types.SchemaVersion\nIndex.InputVersion = Types.InputVersion\n"
     registry += "function Index.supported(venueId: string, trackKey: string): boolean\nlocal venue = LOADERS[venueId]\nreturn venue ~= nil and venue[trackKey] ~= nil\nend\n"
     registry += "function Index.get(venueId: string, trackKey: string): Types.PreparedTrack?\nlocal venue = LOADERS[venueId]\nlocal load = if venue ~= nil then venue[trackKey] else nil\nreturn if load ~= nil then load() else nil\nend\nreturn table.freeze(Index)\n"
-    modules["Index.luau"] = format_luau(registry)
+    modules["Index.luau"] = format_luau(registry, "Index")
     OUTPUT.mkdir(parents=True, exist_ok=True)
     for name, content in modules.items():
         (OUTPUT / name).write_bytes(content)
     metadata = {"formatVersion": FORMAT_VERSION, "scope": "first" if first else "all", "sourceDigest": source_digest,
-                "dependencies": dependencies, "coverage": coverage, "unsharedLiteralBytes": raw_bytes,
-                "tracks": [{"venueId": r["data"]["venueId"], "trackKey": r["data"]["trackKey"],
-                            "duration": r["data"]["duration"], "analysisRevision": r["analysisRevision"]} for r in prepared],
+                "dependencies": dependencies, "coverage": coverage, "unsharedTransportBytes": sum(r.get("transportBytes", 0) for r in prepared),
+                "tracks": tracks,
                 "modules": {name: {"sha256": digest(content), "bytes": len(content)} for name, content in sorted(modules.items())}}
     MANIFEST.write_text(json.dumps(metadata, indent=2, sort_keys=True) + "\n")
     print(f"DONE generated {len(prepared)} tracks, {len(modules)} modules, {sum(map(len, modules.values()))} raw bytes")
@@ -186,6 +254,7 @@ def check_package(first: bool) -> None:
     coverage, _ = run_compiler("coverage")
     if coverage != metadata["coverage"]:
         raise ValueError("stale shipped keys/policy coverage; regenerate saved show data")
+    validate_variants(coverage, metadata["tracks"])
     expected = {FIRST} if first else {(v["venueId"], key) for v in coverage for key in v["keys"]}
     present = {(v["venueId"], v["trackKey"]) for v in metadata["tracks"]}
     if present != expected:
@@ -199,11 +268,11 @@ def check_package(first: bool) -> None:
     print(f"PASS prepared package: {len(present)} tracks, {len(metadata['modules'])} modules; source digest and coverage current")
 
 
-def main() -> int:
+def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--first", action="store_true", help="stage the complete first song only; not publish acceptance")
     parser.add_argument("--check", action="store_true", help="reject stale/missing shipped package without compiling shows")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         if args.check:
             check_package(args.first)

@@ -79,6 +79,18 @@ class GeneratorTests(unittest.TestCase):
                 with patch.object(GENERATOR, "run_compiler", return_value=([{"venueId": "hanmadang", "keys": ["new"]}], [])):
                     with self.assertRaisesRegex(ValueError, "coverage"):
                         GENERATOR.check_package(True)
+                missing_policy = json.loads(first_manifest)
+                missing_policy["tracks"][0]["policies"] = [{"flashMaxRate": 3, "reduceMotion": False}]
+                manifest.write_text(json.dumps(missing_policy))
+                with self.assertRaisesRegex(ValueError, "policy variant"):
+                    GENERATOR.check_package(True)
+                missing_forced = json.loads(first_manifest)
+                missing_forced["tracks"][0]["headScenes"] = ["hold"]
+                missing_forced["tracks"][0]["forcedHeads"] = ["hold"]
+                manifest.write_text(json.dumps(missing_forced))
+                with self.assertRaisesRegex(ValueError, "forced-room policy variant"):
+                    GENERATOR.check_package(True)
+                manifest.write_bytes(first_manifest)
                 payload = output / "HanmadangStadiumBigRoomHouseD.luau"
                 payload.write_text("return {}\n")
                 with self.assertRaisesRegex(ValueError, "modified generated"):
