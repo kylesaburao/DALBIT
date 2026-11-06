@@ -37,9 +37,8 @@ Tone         Quiet future. Technology is invisible; the future shows through
              by day and Neon at night only (section 27), for that ceiling
              only. One exception (brief 42 answers 54 and 63, the user):
              the Seoul towers' megaframe edges and the stadium rig's
-             strips, Neon in Tower white, the tower lines show fixtures
-             steadily lit until the stadium's show drives them (sections 7
-             and 9), for those lines only.
+             strips, Neon in Tower white, the tower lines run with the
+             stadium's show (sections 7 and 9), for those lines only.
 Identity    Korean identity is subtle and abstracted: proportion, materials,
              rhythm. No literal motifs.
 Brand        MOONLIGHT (달빛, "moonlight"): one house, three venues, one evening
@@ -1104,9 +1103,8 @@ user's approval; built-in Material, Color3 RGB):
   Tower white        Neon           236,244,255  the Seoul towers' megaframe
                                                 edges and the stadium rig's
                                                 strips only, the tower lines
-                                                show fixtures steadily lit
-                                                until the stadium's show
-                                                drives them;
+                                                run with the stadium's
+                                                show;
                                                 outside the frozen
                                                 Kit.Palette, in
                                                 Kit.SeoulTowers.Finish (the
@@ -1332,8 +1330,8 @@ Neon              The only self-lit material. Use it only recessed and at low
                   halls'), Neon at a calibrated scale of their tones
                   (Kit.Moon), a steady soft glow, and the Seoul towers'
                   megaframe edges and the stadium rig's strips in Tower
-                  white, the tower lines steadily lit until the stadium's
-                  show drives them (section 7). The stair's
+                  white, the tower lines running with the stadium's
+                  show (section 7). The stair's
                   Glow nosings, under each tread's nosing, are lit parts
                   without lights.
 Fixtures          Every light is built by Kit.light from its fixture type's
@@ -2048,7 +2046,11 @@ ECLIPSE LIGHTS    The staff's LIGHTS cues (b4 features design item 1),
                   each have their own channel, LightsConfettiAt and
                   LightsFogAt (server time), and run beside the running
                   cue, never ending it. A kind that isn't one is
-                  refused (false, no warning). On each client ClubLightsRig
+                  refused (false, no warning). A CONFETTI or FOG BLAST
+                  pressed inside the stadium's Zone (VenueAt on the root part)
+                  stamps the same attributes on HanmadangLife, which
+                  StadiumBlasts shows; anywhere else, and every other kind,
+                  stays on ClubLife. On each client ClubLightsRig
                   (ReplicatedStorage.DalbitClub, RunContext Client) shows it
                   through ClubLightsRules, and is the only runtime writer of
                   the rig's Cue: BLACKOUT DROP sets Off until the next
@@ -7293,19 +7295,31 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                a hit, its stop on the plane of what the axis hit. So no
                ribbon reaches the floor's surface at any tilt, streamed in
                or not.
-               The 30 LED strip runs and the 24 LED bars' lenses take ECLIPSE's
-               one LED path (StadiumStrips over ClubRigLed.show; RoomLed on a
-               bus of the session's own): one room domain a run and a ring
-               domain for the bars (SeoulRoom), each part's Transparency its
-               sample's level while the frame has a room row, else the wall's
-               own patterns on the frame's energy; steady at LedPeak under
-               reduce motion. Their Color tints toward the frame's accent by
+               The 30 LED strip runs, the 24 LED bars' lenses and the 10
+               platform reveals (every part of a Reveal model, each a child
+               of the Stadium section, found by name) take ECLIPSE's one LED
+               path (StadiumStrips over ClubRigLed.show; RoomLed on a bus of
+               the session's own): one room domain a run and a ring domain
+               each for the bars and the reveals (SeoulRoom), each part's
+               Transparency its sample's level while the frame has a room
+               row, else the wall's own patterns on the level (the frame's
+               energy over its running peak for the track, eased over
+               LED_SMOOTH: VenueLevel, ClubRig's meaning); steady at LedPeak
+               under reduce motion. Their Color tints toward the frame's accent by
                the domain's accent share in ColorSteps steps (StepTint, the
                halo's rule too), built on BASELINE and under reduce motion.
                Every ShowFixture-tagged run of the venue is taken as it
                streams in, wherever it stands; a run whose domain has no
-               fixture stays as built (the tower lines, which have none yet),
-               warned once. With no music everything goes back as built.
+               fixture stays as built, warned once. With no music everything goes back as built.
+               The 24 drum washes follow ClubRigPars (StadiumFixtures): each
+               lens's Transparency and its ClubPar SpotLight's Brightness by
+               a breath from HALO_GLOW_MIN to full with that level, in the
+               frame's wash colour; steady at HALO_GLOW_MIN on BASELINE and
+               under reduce motion. Lit, each light's Range is the venue's
+               Beams.WashRange, past the floor; released, the built one.
+               A Play check forces a scene with the rig
+               model's attribute named Show.ForceScene, set on that client
+               (VenueRigSession); cleared, the plan plays.
 Lasers         One laser system on both venues: LaserSystem owns binding,
                level, colour, width, brightness, the lens, going dark and
                handing back; BeamCast casts a beam and places its end; the
@@ -7333,9 +7347,23 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                would pass through a head on a pylon landing, its own pylon's
                too, ends where it enters that landing's head height.
 Haze           36 emitter cells over the floor annulus, thin always and
-               thicker with the set's energy (StadiumHaze, StadiumHazePlan). Nothing
+               thicker with the set's energy (StadiumHaze, StadiumHazePlan). The
+               8 cabinets' Outlet emitters run with the show (StadiumFixtures):
+               a machine's Rave.Haze.Burst puffs over a puff's life at full,
+               times the frame's energy, at Base of that under reduce motion,
+               in white toned toward the frame's accent; off with no music. Nothing
                replicates per frame; the client folders are
                StadiumRigNames.ConesFolder and StadiumHaze.Names.
+Blasts         CO2 jets, fog and confetti, particles on each client only
+               (StadiumBlasts over StadiumBlastsPlan and ClubBlasts.new; brief 46
+               item 37; values Kit.ShowVenues.hanmadang.Blasts over ECLIPSE's). Jets
+               and fog stand on the stage parapet at the 10 Reveal stations and on
+               the 8 Haze cabinets at the pylons' feet; confetti falls from wedges
+               under the 3 big rings. They fire on ECLIPSE's event rows through
+               RoomBlasts and on HanmadangLife's cue map peaks as ECLIPSE's do
+               (BlastsPeakStep), the confetti on the stadium's own event
+               (Event_hanmadang); the show's puffs blow the fog. STAFF's CONFETTI
+               and FOG BLAST pressed in the stadium stamp HanmadangLife.
 Values         Plan studs from the archive through s1's ctx (answer 39's
                transform); finishes Kit.Palette keys and
                K:SeoulTowers.TowerWhite only.

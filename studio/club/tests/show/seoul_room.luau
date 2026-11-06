@@ -2,9 +2,13 @@
 -- Offline tests for the Seoul 2100 stadium's room builder (studio/club/client/SeoulRoom.luau) on the real generated
 -- data, studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau, and the house Kit: one projector per laser
 -- row with the row's binding key, the data's beam count, its azimuth's share of a turn and its half of the bowl;
--- the ArchDomains rows as domains, then the bars' ring last, the rows' ranks unchanged by it; the fixtures (one RoomLed
--- fixture per domain, each bar's BindingKey its azimuth-order sample); every scene's arch row moving RoomLed's levels for
--- the rig's and the bars' domains on a real session's frames; no emitters and no haze zones; every Kit-sourced value (rows, semantic, flash, beats a
+-- the ArchDomains rows then the Towers.ArchDomains rows as domains, then the bars' ring and the reveals' last, the rows'
+-- and the bars' ranks and senses unchanged by them; the fixtures (one RoomLed fixture per domain, each bar's BindingKey its
+-- azimuth-order sample); the keys (each reveal's BindingKey its azimuth-order sample, the washes' and the cabinets'); every
+-- scene's arch row moving RoomLed's levels for the rig's, the bars' and the reveals' domains on a real session's frames; a
+-- forced scene reaching the frame's room row and clearing back to the plan; the strips' level passing the knee at a real
+-- track's biggest energy, which itself never does; the blasts' emitters (StadiumBlastsPlan) and no haze zones; every
+-- Kit-sourced value (rows, semantic, flash, beats a
 -- bar, the families' params) ECLIPSE's own, as EclipseRoom builds them over the house Plan; and the venue's RoomShow
 -- compiling on a logged stadium track through the venue session (VenueTrack) with no warning, its lasers evaluating
 -- every projector's rays in a cue with a row and its atmosphere off. The session's heads are ECLIPSE's (EclipseManifest
@@ -22,9 +26,11 @@ local BeatMap = require("../../client/Show/BeatMap")
 local RoomNames = require("../../client/Show/RoomNames")
 local RoomShow = require("../../client/Show/RoomShow")
 local ShowTypes = require("../../client/Show/ShowTypes")
+local StadiumBlastsPlan = require("../../client/StadiumBlastsPlan")
 local TrackCues = require("../../client/Show/TrackCues")
 local TrackData = require("../../client/Show/TrackData")
 local VenueShow = require("../../client/VenueShow")
+local VenueLevel = require("../../client/VenueLevel")
 local VenueStep = require("../../client/VenueStep")
 local VenueTrack = require("../../client/VenueTrack")
 local ArchFields = require("../../client/Show/ArchFields")
@@ -38,6 +44,9 @@ local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
 local TOL = 1e-9
 local LASERS = 72
 local BARS = 24
+local REVEALS = 10
+local WASHES = 24
+local CABINETS = 8
 -- seconds past a frame's song time the levels are compared at: not whole beats, so a beat look isn't sampled in phase
 local LEVEL_TIMES = { 0, 1.3, 2.9, 4.7, 7.1, 11.3 }
 local DEGREES_A_TURN = 360 -- the data's Azimuth is degrees; its share of a turn is the projector's coordinate
@@ -125,10 +134,15 @@ test("one projector per laser row: its binding key, the data's beams, its azimut
 	eq(sides[1], LASERS / 2, "projectors in the second half")
 end)
 
-test("the domains are the ArchDomains rows, then the bars' ring", function()
+local TOWER_ROWS = SeoulPlan.Towers.ArchDomains
+local RIG = #P.ArchDomains
+local PATHS = RIG + #TOWER_ROWS -- the rig's and the towers' domains, ahead of the two rings
+
+test("the domains are the ArchDomains rows, the tower rows, then the bars' ring, then the reveals'", function()
 	local domains = ROOM.arch.domains
-	eq(#domains, #P.ArchDomains + 1, "domains")
-	for k, row in P.ArchDomains do
+	eq(#domains, PATHS + 2, "domains")
+	local rows = table.move(TOWER_ROWS, 1, #TOWER_ROWS, RIG + 1, table.move(P.ArchDomains, 1, RIG, 1, {}))
+	for k, row in rows do
 		local d = domains[k]
 		eq(d.id, row.id, "domain " .. k .. " id")
 		eq(d.topology, row.topology, row.id .. " topology")
@@ -137,26 +151,94 @@ test("the domains are the ArchDomains rows, then the bars' ring", function()
 		eq(d.direction, row.direction, row.id .. " direction")
 		eq(d.radius, row.radius, row.id .. " radius")
 	end
-	local bars = domains[#domains]
+	local bars = domains[PATHS + 1]
 	eq(bars.id, SeoulRoom.BarDomain, "the bars' id")
 	eq(bars.topology, RoomNames.DomainTopology.Ring, "the bars' topology")
 	eq(bars.sampleCount, BARS, "the bars' samples")
 	eq(bars.origin, 0, "the bars' origin")
 	eq(bars.direction, 1, "the bars' direction")
 	eq(bars.radius, 1, "the bars' radius")
+	local reveals = domains[PATHS + 2]
+	eq(reveals.id, SeoulRoom.RevealDomain, "the reveals' id")
+	eq(reveals.topology, RoomNames.DomainTopology.Ring, "the reveals' topology")
+	eq(reveals.sampleCount, REVEALS, "the reveals' samples")
+	eq(reveals.origin, 0, "the reveals' origin")
+	eq(reveals.direction, 1, "the reveals' direction")
+	eq(reveals.radius, 1, "the reveals' radius")
 end)
 
-test("the rig's domains keep their ranks and senses beside the bars' ring", function()
-	local withBars, alone =
-		ArchFields.new(ROOM.arch.domains), ArchFields.new(table.move(ROOM.arch.domains, 1, #P.ArchDomains, 1, {}))
-	assert(withBars.ok and alone.ok, "the rigs build")
-	if withBars.ok and alone.ok then
-		for k, slot in alone.value.slots do
-			local other = withBars.value.slots[k]
+-- every slot of the first count domains keeps its rank and sense with the whole list
+local function ranksHold(count: number)
+	local whole, part =
+		ArchFields.new(ROOM.arch.domains), ArchFields.new(table.move(ROOM.arch.domains, 1, count, 1, {}))
+	assert(whole.ok and part.ok, "the rigs build")
+	if whole.ok and part.ok then
+		for k, slot in part.value.slots do
+			local other = whole.value.slots[k]
 			eq(other.id, slot.id, "slot " .. k)
 			eq(other.rank, slot.rank, slot.id .. " rank")
 			eq(other.sense, slot.sense, slot.id .. " sense")
 		end
+	end
+end
+
+test("the tower paths rank after every rig path (radius 1 ties by declaration)", function()
+	local whole, rig = ArchFields.new(ROOM.arch.domains), ArchFields.new(table.move(ROOM.arch.domains, 1, RIG, 1, {}))
+	assert(whole.ok and rig.ok, "the rigs build")
+	if whole.ok and rig.ok then
+		local top = 0
+		for k = 1, RIG do
+			top = math.max(top, rig.value.slots[k].rank)
+		end
+		for k = RIG + 1, PATHS do
+			local slot = whole.value.slots[k]
+			eq(slot.id, TOWER_ROWS[k - RIG].id, "tower slot " .. k)
+			assert(slot.rank > top, slot.id .. " ranks after the rig's")
+			top = slot.rank
+		end
+	end
+end)
+
+test("the rig's domains keep their ranks and senses beside the bars' and the reveals' rings", function()
+	ranksHold(RIG)
+end)
+
+test("the rig's and the towers' domains keep their ranks and senses beside the two rings", function()
+	ranksHold(PATHS)
+end)
+
+test("the bars keep their rank and sense beside the reveals' ring", function()
+	ranksHold(PATHS + 1)
+end)
+
+test("the keys: each reveal's sample in azimuth order, the washes' and the cabinets' rows", function()
+	local keys = SeoulRoom.keys(SeoulPlan)
+	local reveals = keys.reveals
+	assert(reveals ~= nil, "the reveals")
+	eq(reveals.key, SeoulRoom.RevealDomain, "the reveals' key")
+	local byAzimuth: { [number]: number } = {}
+	local washes, cabinets, found = 0, 0, 0
+	for _, row in P.Fixtures do
+		if row.Family == P.Names.Family.Reveal then
+			local sample = reveals.samples[row.BindingKey]
+			assert(sample ~= nil, row.BindingKey .. " has a sample")
+			byAzimuth[sample] = row.Azimuth
+			found += 1
+		elseif row.Family == P.Names.Family.Wash then
+			washes += 1
+			eq(keys.washes[washes], row.BindingKey, "wash " .. washes)
+		elseif row.Family == P.Names.Family.Haze then
+			cabinets += 1
+			eq(keys.cabinets[cabinets], row.BindingKey, "cabinet " .. cabinets)
+		end
+	end
+	eq(found, REVEALS, "reveal rows")
+	eq(washes, WASHES, "wash rows")
+	eq(cabinets, CABINETS, "cabinet rows")
+	eq(#keys.washes, WASHES, "wash keys")
+	eq(#keys.cabinets, CABINETS, "cabinet keys")
+	for i = 2, REVEALS do
+		assert(byAzimuth[i - 1] <= byAzimuth[i], "sample " .. i .. " follows the azimuth")
 	end
 end)
 
@@ -164,6 +246,7 @@ test("the fixtures: one per domain, no glass, leak or inlay, each bar's key its 
 	local fx = SeoulRoom.fixtures(SeoulPlan, Kit, RaveBuses.new().LED)
 	local domains = ROOM.arch.domains
 	eq(#fx.led.LedWalls, #domains, "LED fixtures")
+	eq(#fx.led.LedWalls, PATHS + 2, "rig, tower, bars and reveals fixtures")
 	for k, d in domains do
 		local f = fx.led.LedWalls[k]
 		eq(f.domainId, d.id, "fixture " .. k .. " domain")
@@ -196,8 +279,10 @@ test("the fixtures: one per domain, no glass, leak or inlay, each bar's key its 
 	end
 end)
 
-test("no emitters", function()
-	eq(next(ROOM.events.emitters), nil, "emitters")
+test("the emitters are the blasts plan's: the jets round the bowl and one confetti id, no sparks", function()
+	local F = RoomNames.EventFamily
+	same(ROOM.events.emitters, StadiumBlastsPlan.emitters(SeoulPlan), "emitters")
+	eq(ROOM.events.emitters[F.Sparks], nil, "sparks")
 end)
 
 test("every Kit-sourced value is ECLIPSE's", function()
@@ -288,12 +373,93 @@ test("the room compiles on a stadium track and its lasers play every projector's
 	end
 end)
 
+test("a forced scene reaches the frame's room row, and clearing it returns to the plan", function()
+	table.clear(said)
+	local key = Kit.Sound.Party.Hanmadang[1]
+	local analysis = TrackData[key]
+	assert(analysis ~= nil, key .. ": no logged analysis")
+	local comfort: ShowTypes.ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = false }
+	local session = VenueShow.new(deps())
+	local stepper = VenueStep.new(session, TrackData, comfort)
+	local at = analysis.duration / 2
+	local planned = session.sceneAt(key, at)
+	local function frameAt(time: number, scene: ShowTypes.SceneId?): VenueShow.Frame
+		VenueStep.begin(stepper, key, time, analysis.duration, false, scene)
+		return VenueStep.frame(stepper)
+	end
+	local plan = frameAt(at, nil)
+	-- a scene with a room row the plan isn't playing here
+	local names: { string } = {}
+	for scene in ROOM.rows do
+		table.insert(names, scene)
+	end
+	table.sort(names)
+	local listed: string? = nil
+	for _, name in names do
+		if name ~= planned and session.sceneAt(key, at, name :: ShowTypes.SceneId) == name then
+			listed = name
+			break
+		end
+	end
+	assert(listed ~= nil, "a listed scene other than the plan's")
+	local forced: ShowTypes.SceneId = listed :: ShowTypes.SceneId
+	local frame = frameAt(at + 0.1, forced)
+	assert(frame.room ~= nil, "the forced scene's room")
+	same(frame.row, ROOM.rows[forced], "the forced frame's room row")
+	local back = frameAt(at + 0.2, nil)
+	same(back.row, plan.row, "the cleared frame's room row")
+	eq(#said, 0, "warnings (" .. table.concat(said, "; ") .. ")")
+end)
+
+test("the strips' level passes the knee at a real track's biggest energy, which itself never does", function()
+	table.clear(said)
+	local key = Kit.Sound.Party.Hanmadang[1]
+	local analysis = TrackData[key]
+	assert(analysis ~= nil, key .. ": no logged analysis")
+	local comfort: ShowTypes.ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = false }
+	local stepper = VenueStep.new(VenueShow.new(deps()), TrackData, comfort)
+	local D = Kit.Detail
+	local STEP = 0.1 -- seconds of song a frame here: fine against LED_SMOOTH
+	local energies: { number } = {}
+	local levels: { number } = {}
+	local level = VenueLevel.new()
+	local biggest = 0
+	for i = 1, math.floor(analysis.duration / STEP) do
+		VenueStep.begin(stepper, key, i * STEP, analysis.duration, false, nil)
+		local energy = VenueStep.frame(stepper).energy
+		energies[i] = energy
+		levels[i] = VenueLevel.step(level, key, energy, STEP, D.LED_SMOOTH)
+		biggest = math.max(biggest, energy)
+	end
+	assert(biggest > 0, "the track has energy")
+	assert(biggest <= D.LED_KNEE + TOL, "the raw energy stays at or under the knee (" .. biggest .. ")")
+	-- the level at the end of the biggest energy's longest run
+	local best, runEnd, run = 0, 0, 0
+	for i, energy in energies do
+		run = if energy == biggest then run + 1 else 0
+		if run > best then
+			best, runEnd = run, i
+		end
+	end
+	print(string.format("  biggest energy %.3f held %.1f s: level %.3f", biggest, best * STEP, levels[runEnd]))
+	assert(levels[runEnd] > D.LED_KNEE, "the level at the biggest energy passes the knee (" .. levels[runEnd] .. ")")
+	local quiet = false
+	for i = runEnd, #levels do
+		quiet = quiet or levels[i] < D.LED_KNEE
+	end
+	local before = false
+	for i = 1, runEnd do
+		before = before or levels[i] < D.LED_KNEE
+	end
+	assert(quiet or before, "the level isn't over the knee all track")
+end)
+
 -- every scene's row, forced on a real session's frames: which of the fixtures' levels move over LEVEL_TIMES. RoomLed's
 -- table on its own bus is what the stadium's strips read. A row whose intensity is at or under Show.Arch's floor is flat
 -- by ArchFields' rule (a level is floor + (intensity - floor) * shape, the floor min(floor, intensity)) on every domain,
 -- ECLIPSE's too: such a scene holds its intensity, and every other scene moves every domain
 test(
-	"each scene's arch row reaches RoomLed for the rig's and the bars' domains: moving, or flat under the floor",
+	"each scene's arch row reaches RoomLed for the rig's, the bars' and the reveals' domains: moving, or flat under the floor",
 	function()
 		table.clear(said)
 		local key = Kit.Sound.Party.Hanmadang[1]
@@ -349,11 +515,12 @@ test(
 			end
 			local strips = 0
 			for _, f in fx.led.LedWalls do
-				if f.key ~= SeoulRoom.BarDomain and moved[f.key] == true then
+				if f.key ~= SeoulRoom.BarDomain and f.key ~= SeoulRoom.RevealDomain and moved[f.key] == true then
 					strips += 1
 				end
 			end
 			local barsMoved = moved[SeoulRoom.BarDomain] == true
+			local revealsMoved = moved[SeoulRoom.RevealDomain] == true
 			local intensity = ROOM.rows[scene :: ShowTypes.SceneId].arch.intensity
 			local flat = intensity <= floor
 			print(
@@ -362,14 +529,15 @@ test(
 					scene,
 					intensity,
 					strips,
-					#P.ArchDomains,
+					RIG + #TOWER_ROWS,
 					tostring(barsMoved),
 					tostring(sharesMoved)
 				)
 			)
 			local right = written == #LEVEL_TIMES
-				and strips == (if flat then 0 else #P.ArchDomains)
+				and strips == (if flat then 0 else PATHS)
 				and barsMoved == not flat
+				and revealsMoved == not flat
 			if not right then
 				table.insert(wrong, scene)
 			end

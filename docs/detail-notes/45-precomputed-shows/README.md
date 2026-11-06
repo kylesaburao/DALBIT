@@ -216,7 +216,8 @@ natural-arrival observations remain separate and server-position-confirmed. They
 final source: server-confirmed player position/current rig, real current/next
 track, seek, comfort and re-entry, plus isolated cold-clone load/prepare timings
 and counters. NoData is covered offline; no second Play run is needed for it.
-ECLIPSE's existing force reader uses `Kit.ClubLife.Show.ForceScene`; Hanmadang's
-current `VenueRigSession` passes nil for force, so forced API parity does not
-establish a stadium UI control. No Studio run or live acceptance has been
+ECLIPSE's force reader uses `Kit.ClubLife.Show.ForceScene`; Hanmadang's
+`VenueRigSession` reads the rig model's attribute named the venue's
+`Show.ForceScene`, set on that client for a Play check, which is not a stadium
+UI control. No Studio run or live acceptance has been
 performed by the exporter.

@@ -1,0 +1,548 @@
+--!strict
+-- Offline tests of a show venue's dancing hooks (studio/club/VenueDance.luau): VenueDance.new over the real DanceCrowd,
+-- DanceTempo, Kit.ClubLife and DanceBeats, with fake bodies, tracks and music. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/club/tests/venuedance.luau kit studio/npc/tests/kit.luau
+-- The runner passes Kit's source and studio/npc/tests/kit.luau in as `...`; KitShim (beside this test) loads Kit behind
+-- those stubs. VenueDance.start's wiring is driven by studio/club/tests/venuestage.luau. It prints one line per test and
+-- ends with the totals; it exits with an error when a test fails.
+local kitSrc, stubsHostSrc = ...
+local Kit = require("./KitShim")(kitSrc, stubsHostSrc)
+local ClubCues = require("../client/ClubCues")
+local DanceBeats = require("../client/DanceBeats")
+local DanceCrowd = require("../DanceCrowd")
+local DanceTempo = require("../client/DanceTempo")
+local KeyedRandom = require("../client/Show/KeyedRandom")
+local SoundNames = require("../../sound/client/SoundNames")
+local Transport = require("../../sound/client/Transport")
+local VenueDance = require("../VenueDance")
+
+local CL = Kit.ClubLife
+local ID = "testvenue"
+local DROP_KIND: string = ClubCues.KIND.drop
+local TRACK = "TestTrack" -- a key of the tests' own: on no list unless a test's hard list holds it
+local BPM = 128 -- the tests' own tempo
+local HARD_BPM = 150
+local LAG = 0.25 -- the tests' own ClubDance.lag
+local SHARE_SAMPLES = 3000 -- arrivals drawn for the clubbers' share
+local SHARE_TOLERANCE = 0.03
+local CLOSE = 1e-9
+local HIGH_ROLL = 0.999 -- a draw over every chance: no sticks, no moment's share
+local LOW_ROLL = 0 -- a draw under every chance
+
+local passed, failed = 0, {}
+local function test(name: string, fn: () -> ())
+	local ok: boolean, err: unknown = pcall(fn)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+local function eq(a: unknown, b: unknown, what: string)
+	if a ~= b then
+		error(string.format("%s: expected %s, got %s", what, tostring(b), tostring(a)), 2)
+	end
+end
+local function check(cond: boolean, what: string)
+	if not cond then
+		error(what, 2)
+	end
+end
+local function near(a: number, b: number, what: string)
+	if math.abs(a - b) > CLOSE then
+		error(string.format("%s: expected %.6f, got %.6f", what, b, a), 2)
+	end
+end
+
+DanceTempo.use({
+	beats = DanceBeats,
+	cues = { parse = ClubCues.parse },
+	transport = Transport,
+	music = SoundNames.Attr,
+	fold = CL.TempoFold,
+	hard = Kit.Sound.Party[CL.SoundZone],
+	cycles = CL.HardCycle,
+	maxRate = CL.MaxRate,
+	bar = CL.BarBeats,
+	steps = CL.SliderSteps,
+	double = CL.DoubleStep,
+	gain = CL.LockGain,
+	clamp = CL.LockClamp,
+	tolerance = CL.LockTolerance,
+	bounce = { depth = CL.BounceDepth, attack = CL.BounceAttack, decay = CL.BounceDecay, skip = CL.BounceSkip },
+	now = function(): number
+		return 0
+	end,
+})
+
+local function newTrack(name: string): any
+	return {
+		name = name,
+		Looped = true,
+		Speed = 1,
+		TimePosition = 0,
+		isPlaying = false,
+		plays = 0,
+		Play = function(self: any)
+			self.isPlaying = true
+			self.plays += 1
+		end,
+		Stop = function(self: any)
+			self.isPlaying = false
+		end,
+		AdjustSpeed = function(self: any, speed: number)
+			self.Speed = speed
+		end,
+	}
+end
+
+local function newNpc(name: string): any
+	return {
+		name = name,
+		model = { Parent = "parent" },
+		dances = {},
+		walks = 0,
+		align = { Enabled = false, CFrame = "unset" },
+		humanoid = { AutoRotate = true },
+		root = { CFrame = { Rotation = "as it stands" } },
+	}
+end
+
+-- a venue's dancing on a real controller. h.roll is every rng draw's unit value; h.gap each MoveChange gap's seconds
+local function harness(hard: { string }?): any
+	local h: any = {
+		now = 0,
+		key = TRACK,
+		bpm = BPM,
+		seconds = 0,
+		event = false,
+		roll = HIGH_ROLL,
+		gap = CL.MoveChange[1],
+		cues = {},
+		delays = {},
+		sticks = 0,
+		events = {},
+		left = nil,
+		playing = true,
+	}
+	local rng: any = {
+		NextNumber = function(_: any, lo: number?, _hi: number?): number
+			return if lo ~= nil then h.gap else h.roll
+		end,
+		NextInteger = function(_: any, lo: number): number
+			return lo
+		end,
+	}
+	local tempo: any = table.clone(DanceTempo)
+	tempo.hyped = function(eventOn: boolean, key: string?): boolean
+		return DanceTempo.hyped(eventOn, key, hard)
+	end
+	local crowd = DanceCrowd.new({
+		C = CL,
+		hard = if hard ~= nil then hard else {},
+		tempo = tempo,
+		rng = rng,
+		clock = function(): number
+			return h.now
+		end,
+		music = function(): (string?, number?)
+			return h.key, h.seconds
+		end,
+		eventOn = function(): boolean
+			return h.event
+		end,
+		setAction = function(npc: any, track: any)
+			if npc.action ~= track then
+				if npc.action ~= nil then
+					npc.action:Stop()
+				end
+				npc.action = track
+				if track ~= nil then
+					track:Play()
+				end
+			end
+		end,
+		load = function(_: any, name: string): any
+			return newTrack(name)
+		end,
+		flat = function(): (number, number)
+			return 0, 0
+		end,
+		moving = function(): boolean
+			return false
+		end,
+		facing = function(npc: any): any
+			return npc.align.CFrame
+		end,
+		setFacing = function(npc: any, rotation: any)
+			npc.align.CFrame = rotation
+		end,
+		toward = function(): any
+			return "toward"
+		end,
+		sticks = function(): () -> ()
+			h.sticks += 1
+			return function()
+				h.sticks -= 1
+			end
+		end,
+		random = function(): any
+			return rng
+		end,
+		drop = DROP_KIND,
+		warn = function() end,
+		published = function(): number?
+			return h.bpm
+		end,
+	})
+	h.crowd = crowd
+	h.follower = {
+		step = function(): { any }
+			local events = h.events
+			h.events = {}
+			return events
+		end,
+	}
+	h.dance = VenueDance.new({
+		id = ID,
+		C = CL,
+		crowd = crowd,
+		djs = crowd,
+		rng = rng,
+		clock = function(): number
+			return h.now
+		end,
+		unit = KeyedRandom.unit,
+		fromInt = KeyedRandom.fromInt,
+		lag = function(): number
+			return LAG
+		end,
+		loadDances = function(npc: any)
+			for _, name in CL.Dances do
+				npc.dances[name] = newTrack(name)
+			end
+		end,
+		role = CL.Client.DjHype,
+		dropKind = DROP_KIND,
+		fire = function(cue: any)
+			table.insert(h.cues, cue)
+			crowd:cue(cue)
+		end,
+		delay = function(seconds: number, fn: () -> ())
+			table.insert(h.delays, { seconds = seconds, fn = fn })
+		end,
+		player = function(): any
+			return if h.playing then "player" else nil
+		end,
+		playing = function(): any
+			return { key = h.key, pos = h.seconds, now = h.now, paused = false, nextStart = h.left }
+		end,
+		source = {
+			track = function(): any
+				return "track"
+			end,
+		} :: never,
+		beat = {
+			follow = function(): any
+				return h.follower
+			end,
+			isPeak = function(e: any): boolean
+				return e.kind == "peak"
+			end,
+			isMajor = function(e: any): boolean
+				return e.major == true
+			end,
+		} :: never,
+		seekJump = CL.Client.SeekJump,
+	})
+	return h
+end
+
+-- a dancer through a whole arrival
+local function arrive(h: any, name: string): any
+	local npc = newNpc(name)
+	h.dance.named(npc, #h.crowd.npcs + 1)
+	h.dance.entered(npc)
+	h.dance.arrived(npc)
+	return npc
+end
+
+local function enlisted(h: any, name: string, move: string): any
+	local npc = newNpc(name)
+	h.dance.enlist(npc)
+	npc.dances[move] = newTrack(move)
+	h.dance.perform(npc, move)
+	return npc
+end
+
+test("named: a look worn twice gives two names, and the arrival's key decides a clubber at ClubberShare", function()
+	local h = harness()
+	local a, b = newNpc("Look"), newNpc("Look")
+	h.dance.named(a, 1)
+	h.dance.named(b, 2)
+	check(a.name ~= b.name, "the names differ: " .. tostring(a.name))
+	local again = newNpc("Look")
+	h.dance.named(again, 1)
+	eq(again.clubber, a.clubber, "the same arrival, the same draw")
+	local clubbers = 0
+	for i = 1, SHARE_SAMPLES do
+		local npc = newNpc("Look")
+		h.dance.named(npc, i)
+		if npc.clubber then
+			clubbers += 1
+		end
+	end
+	check(math.abs(clubbers / SHARE_SAMPLES - CL.ClubberShare) < SHARE_TOLERANCE, "the share: " .. clubbers)
+end)
+
+test("arrived: on the controller's list, in a stint, playing a move at the tempo, its facing held", function()
+	local h = harness()
+	local npc = arrive(h, "A")
+	eq(h.crowd.npcs[1], npc, "on the list")
+	eq(npc.club.stint, true, "in a stint")
+	check(npc.action ~= nil, "playing")
+	eq(npc.action.isPlaying, true, "the track plays")
+	check(table.find(CL.Dances, npc.club.name) ~= nil, "a move of Dances: " .. tostring(npc.club.name))
+	near(npc.action.Speed, DanceTempo.rate(npc.club.name, BPM, false), "its rate")
+	eq(npc.align.Enabled, true, "the facing held")
+	eq(npc.align.CFrame, npc.root.CFrame.Rotation, "as it stands")
+	eq(npc.humanoid.AutoRotate, false, "no turning of its own")
+end)
+
+test("the sticks are drawn at the stint's chance", function()
+	local h = harness()
+	h.roll = LOW_ROLL
+	arrive(h, "A")
+	eq(h.sticks, 1, "drawn")
+	h.roll = HIGH_ROLL
+	arrive(h, "B")
+	eq(h.sticks, 1, "not drawn")
+end)
+
+test("step: a move changes at its MoveChange gap, not before", function()
+	local h = harness()
+	arrive(h, "A")
+	-- a play counted, as a redraw may land on the same move
+	local plays = 0
+	local crowd = h.crowd
+	local realPlay = crowd.play
+	crowd.play = function(self: any, who: any)
+		plays += 1
+		realPlay(self, who)
+	end
+	h.dance.step(h.gap - 1)
+	eq(plays, 0, "not yet")
+	h.dance.step(h.gap)
+	eq(plays, 1, "at its gap")
+	h.dance.step(h.gap)
+	eq(plays, 1, "a fresh gap")
+	h.dance.step(2 * h.gap)
+	eq(plays, 2, "the next gap")
+	crowd.play = nil
+end)
+
+test("step: a dancer a moment holds takes no new move, and its gap starts again", function()
+	local h = harness()
+	local npc = arrive(h, "A")
+	npc.club.busy = DanceCrowd.BUSY.Moment
+	local plays = 0
+	local crowd = h.crowd
+	local realPlay = crowd.play
+	crowd.play = function(self: any, who: any)
+		plays += 1
+		realPlay(self, who)
+	end
+	h.dance.step(h.gap)
+	eq(plays, 0, "held")
+	npc.club.busy = nil
+	h.dance.step(h.gap + 1)
+	eq(plays, 0, "a fresh gap from the held step")
+	h.dance.step(2 * h.gap)
+	eq(plays, 1, "free again")
+	crowd.play = nil
+end)
+
+test("left: off the move changes, its sticks gone, its facing let go; said twice it is the same", function()
+	local h = harness()
+	h.roll = LOW_ROLL
+	local npc = arrive(h, "A")
+	eq(h.sticks, 1, "sticks")
+	h.dance.left(npc)
+	h.dance.left(npc)
+	eq(h.sticks, 0, "gone once")
+	eq(npc.club.stint, nil, "the stint over")
+	eq(npc.align.Enabled, false, "the facing let go")
+	eq(npc.humanoid.AutoRotate, true, "it turns as it walks")
+	local action = npc.action
+	h.dance.step(1000)
+	eq(npc.action, action, "no move change")
+end)
+
+test("a retired dancer leaves the controller's list at its next tick", function()
+	local h = harness()
+	local a, b = arrive(h, "A"), arrive(h, "B")
+	h.dance.left(a)
+	a.model.Parent = nil
+	h.crowd:tick()
+	eq(#h.crowd.npcs, 1, "one left")
+	eq(h.crowd.npcs[1], b, "the other")
+end)
+
+test("a peak fires the drop signal's shape, which the controller reads: a major peak moves the crowd", function()
+	local h = harness()
+	h.roll = LOW_ROLL
+	local npc = arrive(h, "A")
+	h.dance.music(function(callback: any): () -> ()
+		h.tickFn = callback
+		return function() end
+	end)
+	table.insert(h.events, { kind = "peak", time = 12.5, major = true })
+	h.tickFn(0)
+	eq(#h.cues, 1, "one cue")
+	local cue = h.cues[1]
+	eq(cue.track, TRACK, "its track")
+	eq(cue.kind, DROP_KIND, "the drop kind")
+	eq(cue.time, 12.5, "its time")
+	eq(cue.peak, true, "the major flag")
+	eq(npc.club.busy, DanceCrowd.BUSY.Moment, "a moment holds the dancer")
+	table.insert(h.events, { kind = "peak", time = 20, major = false })
+	h.tickFn(0)
+	eq(h.cues[2].peak, false, "a minor peak's flag")
+end)
+
+test("a peak calls the DJs' listeners and the drop signal; no other event does either", function()
+	local h = harness()
+	h.dance.music(function(callback: any): () -> ()
+		h.tickFn = callback
+		return function() end
+	end)
+	local drops = 0
+	table.insert(h.dance.onDrop, function()
+		drops += 1
+	end)
+	table.insert(h.events, { kind = "section", time = 1 })
+	h.tickFn(0)
+	eq(drops, 0, "no listener on a section")
+	eq(#h.cues, 0, "no signal on a section")
+	table.insert(h.events, { kind = "peak", time = 2 })
+	h.tickFn(0)
+	eq(drops, 1, "a listener on a peak")
+	eq(#h.cues, 1, "the signal on a peak")
+end)
+
+test("the music tick: a track change once, the clock each tick, nothing with no player", function()
+	local h = harness()
+	h.dance.music(function(callback: any): () -> ()
+		h.tickFn = callback
+		return function() end
+	end)
+	local tracks, clocks = {}, {}
+	table.insert(h.dance.onTrack, function(key: string)
+		table.insert(tracks, key)
+	end)
+	table.insert(h.dance.onClock, function(left: number?)
+		table.insert(clocks, if left ~= nil then left else "none")
+	end)
+	h.left = 7
+	h.tickFn(0)
+	h.tickFn(0)
+	eq(#tracks, 1, "one change")
+	eq(tracks[1], TRACK, "its key")
+	eq(#clocks, 2, "each tick")
+	eq(clocks[1], 7, "the seconds left")
+	h.playing = false
+	h.tickFn(0)
+	eq(#clocks, 2, "no player, no tick's work")
+end)
+
+test("a DJ enlisted: its draw stays the stage's; the controller only times it", function()
+	local h = harness()
+	h.roll = LOW_ROLL -- every chance taken
+	local move = CL.DjLoops[1]
+	local dj = enlisted(h, "Dj", move)
+	eq(dj.role, CL.Client.DjHype, "a role")
+	eq(h.sticks, 0, "no sticks")
+	eq(dj.club.on, move, "the act the stage drew")
+	near(dj.action.Speed, DanceTempo.rate(move, BPM, false), "at the track's rate")
+	h.dance.step(1000)
+	eq(dj.club.on, move, "no move change")
+	h.dance.music(function(callback: any): () -> ()
+		h.tickFn = callback
+		return function() end
+	end)
+	table.insert(h.events, { kind = "peak", time = 1, major = true })
+	h.tickFn(0)
+	eq(dj.club.busy, nil, "a moment passes a DJ by")
+	eq(dj.club.on, move, "still its act")
+end)
+
+test("the lock retimes an enlisted DJ's act to a new tempo and leaves it alone on a walk", function()
+	local h = harness()
+	local move = CL.DjLoops[1]
+	local dj = enlisted(h, "Dj", move)
+	h.bpm = HARD_BPM
+	h.crowd:lock()
+	near(dj.action.Speed, DanceTempo.rate(move, HARD_BPM, false), "the new rate")
+	local track = dj.action
+	dj.action = nil -- a walk clears the act
+	h.bpm = BPM
+	h.crowd:lock()
+	near(track.Speed, DanceTempo.rate(move, HARD_BPM, false), "no change while it walks")
+end)
+
+test("hype is the venue's: a track on its own hard list locks at the hard rate", function()
+	local h = harness({ TRACK })
+	local move = CL.DjLoops[1]
+	local dj = enlisted(h, "Dj", move)
+	near(dj.action.Speed, DanceTempo.rate(move, BPM, true), "the hyped rate")
+	near(h.crowd:rate(move), DanceTempo.rate(move, BPM, true), "crowd:rate agrees")
+	local hype = DanceTempo.hyped(false, TRACK)
+	eq(hype, false, "ECLIPSE's own hard set does not hold it")
+end)
+
+test("a DJ's drop move: passed its lag it starts that far in at the rate; to come it waits", function()
+	local h = harness()
+	local dj = enlisted(h, "Dj", CL.DjLoops[1])
+	local move = CL.B2B.DropMove
+	local shot = newTrack(move)
+	shot.Looped = false
+	local rate = DanceTempo.rate(move, BPM, false)
+	h.dance.music(function(callback: any): () -> ()
+		h.tickFn = callback
+		return function() end
+	end)
+	table.insert(h.dance.onDrop, function()
+		h.dance.dropMove(dj, shot, move)
+	end)
+	-- passed
+	h.seconds = 10
+	table.insert(h.events, { kind = "peak", time = 9 })
+	h.tickFn(0)
+	eq(shot.plays, 1, "played at once")
+	near(shot.Speed, rate, "at its rate")
+	near(shot.TimePosition, (10 - 9 - LAG) * rate, "that far in")
+	-- to come
+	shot.TimePosition = 0
+	h.seconds = 20
+	table.insert(h.events, { kind = "peak", time = 20 })
+	h.tickFn(0)
+	eq(shot.plays, 1, "it waits")
+	eq(#h.delays, 1, "one delay")
+	near(h.delays[1].seconds, LAG, "the lag")
+	h.delays[1].fn()
+	eq(shot.plays, 2, "it plays")
+	eq(shot.TimePosition, 0, "from its start")
+	-- to come, and a walk starts meanwhile
+	table.insert(h.events, { kind = "peak", time = 20 })
+	h.tickFn(0)
+	dj.walks += 1
+	h.delays[2].fn()
+	eq(shot.plays, 2, "the walk cancels it")
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("FAILED: " .. table.concat(failed, ", "))
+end

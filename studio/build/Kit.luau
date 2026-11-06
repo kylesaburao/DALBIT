@@ -8337,15 +8337,13 @@ do
 		-- generated plan data module in ReplicatedStorage.DalbitShared (venues.md v1.2). Beams (VenueBeams checks and
 		-- reads them): the heads' reach and tilt cap and the lasers' reach (brief 42), the heads' cones and floor patches
 		-- and the lasers' width, brightness and glow (brief 44), each field's unit and reason beside it. Beat: every
-		-- switch off, EnergyStep and MaxLate
-		-- ShowBeat's. Crowd: Counts, the dancers at each crowd level (the user's answers 32 and 36); ArriveRate,
+		-- value ShowBeat's, published on its Configuration (VenueConfig). Crowd: Counts, the dancers at each crowd level (the user's answers 32 and 36); ArriveRate,
 		-- LeaveRate, StartDancing and Shake (the camera shake's Club and Pit strengths and Rim falloff) ECLIPSE's; Looks,
 		-- the stadium's look data (studio/club/SeoulLookData.luau, a ClubLifeNames.Looks entry). Djs: Cast, the headliner
-		-- and the six hype DJs by their look names in SeoulLookData's DJ_LOOKS, placeholder until b4 wires the stadium's
-		-- cast; Rotation, the "counter" kind (b4's DjRotation.KIND.COUNTER) with the headliner moving every track
+		-- and the six hype DJs by their look names in SeoulLookData's DJ_LOOKS; Rotation, the "counter" kind (b4's DjRotation.KIND.COUNTER) with the headliner moving every track
 		-- ("track", Kit.ShowVenueRotation.Track); DropMove, the hype DJs' move on each drop, ECLIPSE's; Count, the cast's
 		-- size; OnStage, the DJs on stage (the user: the cast stays all seven, four on stage): the first of the cast, the
-		-- headliner then the hype DJs in Cast's order, the rest unspawned; the walk's rule (answer 144: from the stage's geometry), LaneShare a half (the lane midway across the deck
+		-- headliner then the hype DJs in Cast's order, the rest spawned off stage for the swaps (VenueDjs); the walk's rule (answer 144: from the stage's geometry), LaneShare a half (the lane midway across the deck
 		-- from the stands back to the stair's head, where each counter's approach starts) and StepShare one (a step for
 		-- each counter the headliner passes, so it walks behind each one). Names: the stadium's own, its event's attribute
 		-- names ECLIPSE's. Geometry: SeoulPlan's Production.Spots (b4's spots, studio/context/seoul_production.py), its z
@@ -8424,14 +8422,17 @@ do
 				LaserPitchDownHigh = 30,
 				LaserPitchInLow = -5,
 				LaserPitchInHigh = 35,
+				-- studs: a lit drum wash's SpotLight Range (StadiumFixtures). The built ClubPar's stops short of the floor:
+				-- the highest wash reaches the floor about 37 along its aim, so this is comfortably past that
+				WashRange = 45,
 			}),
 			Show = CL.Show,
 			Rave = CL.Rave,
 			Beat = table.freeze({
-				Shake = false,
-				Djs = false,
-				Dancers = false,
-				Npcs = false,
+				Shake = CL.ShowBeat.Shake,
+				Djs = CL.ShowBeat.Djs,
+				Dancers = CL.ShowBeat.Dancers,
+				Npcs = CL.ShowBeat.Npcs,
 				EnergyStep = CL.ShowBeat.EnergyStep,
 				MaxLate = CL.ShowBeat.MaxLate,
 			}),
@@ -8513,6 +8514,46 @@ do
 				Fade = 4,
 				-- the level is kept in this many steps, so the emitters are written only when it moves a step
 				Steps = Kit.Detail.BEAM_FADE_STEPS,
+			}),
+			-- the stadium's CO2 jets, fog and confetti (StadiumBlastsPlan, StadiumBlasts; brief 46 item 37): only what
+			-- differs from ECLIPSE's (ClubBlastsConfig, Kit.ClubLife.Rave.Haze, ClubLightsConfig). No Build or context
+			-- constructor reads it
+			Blasts = table.freeze({
+				-- the stage parapet, which SeoulShowPlan doesn't carry: stage.parapet.001 in docs/detail-notes/seoul/
+				-- archive/geometry/chunks/stage.ndjson, centreline 11.78 m and top 3.7 m, over Root.mPerStud
+				ParapetR = 39.267,
+				ParapetTop = 12.333,
+				Co2 = table.freeze({
+					-- studs a second straight up: under ClubBlastsConfig's Drag and Life, a column about 30 studs high
+					Speed = table.freeze({ 66, 86 }),
+					-- studs across at the nozzle and at the end of its life: ECLIPSE's three times, as the column is
+					Size = table.freeze({ 3.6, 15 }),
+				}),
+				Confetti = table.freeze({
+					-- studs across a ring's band, centred on its heads' radius: the three outer rings' bands, which
+					-- SeoulShowPlan doesn't carry (Rig.Rings in studio/context/SeoulPlanProduction.luau)
+					BandWidth = 17.5,
+					-- emit boxes round each ring, each a wedge's share of its band
+					Wedges = 16,
+					-- studs from the heads' height down to the emit plane
+					BelowRing = 1,
+					-- seconds a piece takes from the rings to the floor at the middle speed; each lives that long
+					Land = 8,
+					-- each piece's speed, this share either side of the middle speed
+					SpeedSpread = 0.1,
+					-- studs across a piece
+					Size = 0.8,
+					-- the share of its life over which a piece fades out: it is just over the floor by then
+					Fade = 0.05,
+					-- pieces a second per square stud of band, in each colour
+					Density = 0.012,
+				}),
+				Fog = table.freeze({
+					-- studs across a puff: about three times ECLIPSE's
+					Size = 3 * Kit.Detail.HAZE_SIZE,
+					-- puffs a second from each point through a FOG BLAST: fewer than ECLIPSE's machines, each being wider
+					Rate = 10,
+				}),
 			}),
 		}),
 	})
