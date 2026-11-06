@@ -51,15 +51,24 @@
 --   the bowl's haze (brief 44, StadiumHaze over the session with hanmadang's Haze and its Plan module found in the shared
 --     folder): at start its folder is under workspace with one cell per StadiumHazePlan cell, each emitter at the thin
 --     rate; it stays thin with no energy, its rates rise frame by frame at an energy of 1, fall back to thin with no
---     music, and stop destroys the folder.
+--     music, and stop destroys the folder. The LED strips' and bars' checks are listed below the run line.
 -- The live path also needs Kit's switch-on (hanmadang's Show.Heads and Rave), a separate commit: the session's venue
 -- here is hanmadang's entry with ECLIPSE's Show and Rave, as answer 143 switches it on.
 -- Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulShow.luau studio/context/SeoulProduction.luau studio/context/SeoulProductionSound.luau studio/club/client/StadiumHeads.luau studio/club/client/LaserFan.luau studio/club/client/StadiumRig.luau studio/club/client/VenueRigSession.luau studio/context/seoul_production_fixtures.py studio/club/client/StadiumCones.luau studio/club/client/StadiumHaze.luau studio/club/client/VenuePlans.luau studio/club/client/BeamLimit.luau studio/club/client/StadiumLaserStops.luau studio/context/seoul_production_compounds.py studio/club/client/BeamCast.luau studio/club/client/LaserSystem.luau studio/context/seoul_production_rig.py
+--     python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulShow.luau studio/context/SeoulProduction.luau studio/context/SeoulProductionSound.luau studio/club/client/StadiumHeads.luau studio/club/client/LaserFan.luau studio/club/client/StadiumRig.luau studio/club/client/VenueRigSession.luau studio/context/seoul_production_fixtures.py studio/club/client/StadiumCones.luau studio/club/client/StadiumHaze.luau studio/club/client/VenuePlans.luau studio/club/client/BeamLimit.luau studio/club/client/StadiumLaserStops.luau studio/context/seoul_production_compounds.py studio/club/client/BeamCast.luau studio/club/client/LaserSystem.luau studio/context/seoul_production_rig.py studio/club/client/StadiumStrips.luau studio/club/client/ClubRigLed.luau
 -- Prints PASS or FAIL per check, then "DONE ALL PASS" or errors on a failure.
-local kitSrc, partsSrc, readSrc, rowsSrc, showSrc, prodSrc, soundSrc, headsSrc, fanSrc, rigSrc, sessionSrc, pySrc, conesSrc, hazeSrc, plansSrc, limitSrc, stopsSrc, compoundsSrc, castSrc, systemSrc, framePySrc =
+-- It also checks:
+--   the LED strips and bars (StadiumStrips, StepTint and ClubRigLed over the session, its fixtures SeoulRoom's): the part
+--     attributes' names are SeoulNames'; a stubbed frame's arch moves every strip's and bar's Transparency by its level and
+--     tints its Color toward the frame's accent by its share, an accent change repaints, an unchanged step writes no
+--     Color; a BASELINE frame runs the wall's own pattern in the built colour; reduce motion holds every part at LedPeak in
+--     the built colour; a tagged model outside the rig and a tagged part alone are taken, another venue's aren't, with a
+--     rig that holds no run; a part or a whole run streaming out goes back as built and is rebound when it returns; bad
+--     attributes and a fixture with no part warn once; no music, and stop, restore Transparency and Color; LedWalls
+--     off leaves every part as built.
+local kitSrc, partsSrc, readSrc, rowsSrc, showSrc, prodSrc, soundSrc, headsSrc, fanSrc, rigSrc, sessionSrc, pySrc, conesSrc, hazeSrc, plansSrc, limitSrc, stopsSrc, compoundsSrc, castSrc, systemSrc, framePySrc, stripsSrc, ledSrc =
 	...
-assert(framePySrc ~= nil, "pass the sources the header lists")
+assert(ledSrc ~= nil, "pass the sources the header lists")
 local Mock = require("../../context/tests/seoul_mock")
 local SeoulNames = require("../../context/SeoulNames")
 local SeoulPlan = require("../../context/SeoulPlan")
@@ -88,6 +97,10 @@ local RoomWash = require("../client/RoomWash")
 local VenueColours = require("../client/VenueColours")
 local VenueHeadLevels = require("../client/VenueHeadLevels")
 local VenueBeams = require("../client/VenueBeams")
+local RoomBus = require("../client/RoomBus")
+local RoomLed = require("../client/RoomLed")
+local SeoulRoom = require("../client/SeoulRoom")
+local StepTint = require("../client/StepTint")
 local RoomNames = require("../client/Show/RoomNames")
 local RoomTypes = require("../client/Show/RoomTypes")
 local ShowTypes = require("../client/Show/ShowTypes")
@@ -386,7 +399,7 @@ local function headsFrame(fn: (ShowTypes.Fixture) -> ShowTypes.FixtureIntent): V
 	for i, f in manifest.fixtures do
 		intents[i] = fn(f)
 	end
-	return { heads = intents, headCount = #intents, room = nil, row = nil, accent = ACCENT_A } :: any
+	return { heads = intents, headCount = #intents, room = nil, row = nil, accent = ACCENT_A, energy = 0 } :: any
 end
 local function aimAll(pan: number?, tilt: number?, intensity: number, extra: { [string]: any }?): VenueShow.Frame
 	return headsFrame(function(f: ShowTypes.Fixture): ShowTypes.FixtureIntent
@@ -528,6 +541,7 @@ local function laserFrame(fn: (k: number) -> RoomTypes.LaserRay, width: number, 
 		room = { lasers = frames, hasLasers = true },
 		row = {},
 		accent = ACCENT_A,
+		energy = 0,
 	} :: any
 end
 local BEAMS = SeoulShowPlan.Production.LaserBeams
@@ -987,15 +1001,17 @@ local planModule = Mock.new("ModuleScript")
 planModule.Name = Kit.ShowVenues.hanmadang.Plan
 planModule.Parent = shared
 local tagAdded, tagRemoved = signal(), signal()
+-- the fixture tag's signals, apart from the music's
+local fixtureAdded, fixtureRemoved = signal(), signal()
 local CS = Mock.CollectionService
 rawset(CS, "GetTagged", function(_, tag: string)
 	return tagged(Mock.game, tag)
 end)
-rawset(CS, "GetInstanceAddedSignal", function()
-	return tagAdded
+rawset(CS, "GetInstanceAddedSignal", function(_, tag: string)
+	return if tag == VenueNames.Tag.Fixture then fixtureAdded else tagAdded
 end)
-rawset(CS, "GetInstanceRemovedSignal", function()
-	return tagRemoved
+rawset(CS, "GetInstanceRemovedSignal", function(_, tag: string)
+	return if tag == VenueNames.Tag.Fixture then fixtureRemoved else tagRemoved
 end)
 local music = tagged(section, Kit.Sound.PlacedTag)[1]
 check(music ~= nil and music.ClassName == "AudioPlayer", "the stadium's placed music player is built")
@@ -1045,6 +1061,16 @@ modules["../DalbitShared/PlaceNames"] = PlaceNames
 modules[planModule] = SeoulShowPlan
 modules[dryModule] = DryZone
 modules["../DalbitSky/SkyNames"] = SkyNames
+modules.RoomBus = RoomBus
+modules.RoomLed = RoomLed
+modules.StepTint = StepTint
+modules.VenueNames = VenueNames
+-- ClubRigLed's requires are its types'; the strips read nothing of them
+modules.ClubRigFixtures = {}
+modules.ClubRigState = {}
+modules.ClubRigLed = Mock.load(ledSrc, "ClubRigLed", modules)
+modules.StadiumStrips = Mock.load(stripsSrc, "StadiumStrips", modules)
+local StadiumStrips = modules.StadiumStrips
 modules.VenuePlans = Mock.load(plansSrc, "VenuePlans", modules)
 modules.StadiumHaze = Mock.load(hazeSrc, "StadiumHaze", modules)
 -- the blasts' calls the session makes (their parts are ClubBlasts'; their plan studio/club/tests/show/stadium_blasts.luau)
@@ -1082,6 +1108,29 @@ modules.RoomWash = RoomWash
 local VenueRigSession = Mock.load(sessionSrc, "VenueRigSession", modules)
 local venue: any = table.clone(Kit.ShowVenues.hanmadang)
 venue.Show, venue.Rave = Kit.ClubLife.Show, Kit.ClubLife.Rave
+-- the stadium's LED fixtures on the fake handle, and every part's Color able to lerp, as a Color3 is (the mock's isn't)
+handle.fixtures = SeoulRoom.fixtures(SeoulShowPlan, Kit, bus.LED)
+local colourMethods = {
+	Lerp = function(a: any, b: any, t: number): any
+		return { R = a.R + (b.R - a.R) * t, G = a.G + (b.G - a.G) * t, B = a.B + (b.B - a.B) * t }
+	end,
+}
+local function lerpable(c: any): any
+	return setmetatable({ R = c.R, G = c.G, B = c.B }, { __index = colourMethods })
+end
+-- a run model's signals, which the mock's instances lack
+local function runSignals(run: any)
+	run.DescendantAdded, run.DescendantRemoving = signal(), signal()
+end
+local rigRuns = tagged(section, VenueNames.Tag.Fixture)
+for _, run in rigRuns do
+	runSignals(run)
+	for _, d in run:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Color = lerpable(d.Color)
+		end
+	end
+end
 local B = venue.Beams
 check(VenueBeams.hasCones(VenueBeams.of(venue, ClubWarn.new("stadium_render", record))), "hanmadang's Beams draw cones")
 
@@ -1662,7 +1711,7 @@ render:Fire(1)
 render:Fire(1)
 
 -- a dark frame
-frame = { heads = {}, headCount = 0, room = nil, row = nil, accent = ACCENT_A } :: any
+frame = { heads = {}, headCount = 0, room = nil, row = nil, accent = ACCENT_A, energy = 0 } :: any
 render:Fire(1)
 local darkOk = allHeads(function(_, carrier: any): boolean
 	for _, c in carrier:GetChildren() do
@@ -1812,6 +1861,444 @@ check(noCones == 1, `a venue with no Plan warns once that it draws no cones ({no
 check(Mock.workspace:FindFirstChild(StadiumRigNames.ConesFolder) == nil, "a venue with no Plan makes no cones' folder")
 bare.scope:clean()
 bare.release()
+
+-- ---------------------------------------------------------------- the LED strips and bars (the session's)
+local SN = StadiumStrips.Names
+check(SN.ShowDomain == SeoulNames.Attr.ShowDomain, "StadiumStrips' ShowDomain is SeoulNames'")
+check(SN.ShowSample == SeoulNames.Attr.ShowSample, "StadiumStrips' ShowSample is SeoulNames'")
+check(#rigRuns == #SeoulShowPlan.Production.ArchDomains, `every rig run is tagged ({#rigRuns})`)
+
+local D = Kit.Detail
+local FX = handle.fixtures
+local BAR_KEY = FX.bars.key
+type Lit = { part: any, key: string, col: number, built: number, colour: any }
+local function litOf(part: any, key: string, col: number): Lit
+	return { part = part, key = key, col = col, built = part.Transparency, colour = part.Color }
+end
+local strips: { Lit } = {}
+for _, run in rigRuns do
+	for _, d in run:GetDescendants() do
+		if d:IsA("BasePart") and d:GetAttribute(SN.ShowDomain) ~= nil then
+			table.insert(strips, litOf(d, d:GetAttribute(SN.ShowDomain), d:GetAttribute(SN.ShowSample)))
+		end
+	end
+end
+local bars: { Lit } = {}
+for key, sample in FX.bars.samples do
+	local lens = models[key]:FindFirstChild(R.Lens)
+	lens.Color = lerpable(lens.Color)
+	table.insert(bars, litOf(lens, BAR_KEY, sample))
+end
+check(#strips > 0 and type(strips[1].built) == "number", `the rig's strips ({#strips})`)
+check(#bars == 24 and type(bars[1].built) == "number", `the rig's bars' lenses ({#bars})`)
+local allLit = table.clone(strips)
+table.move(bars, 1, #bars, #allLit + 1, allLit)
+
+local function near(a: number, b: number): boolean
+	return math.abs(a - b) < EPS
+end
+local function ledT(on: number): number
+	return D.LED_DIM * (1 - on)
+end
+local function litAtBuilt(list: { Lit }): boolean
+	for _, l in list do
+		if l.part.Transparency ~= l.built or l.part.Color.R ~= l.colour.R or l.part.Color.B ~= l.colour.B then
+			return false
+		end
+	end
+	return true
+end
+-- a sample's level and accent share in the stubbed frame
+local function levelAt(k: number, col: number, scale: number): number
+	return math.clamp(scale * (0.3 + 0.01 * k + 0.01 * col), 0, 1)
+end
+local function shareAt(col: number, share: number): number
+	return if col % 2 == 0 then share else 0
+end
+-- a frame with a room row: every fixture's domain at levelAt, its shares at shareAt
+local function roomFrame(scale: number, share: number, accent: any): any
+	local arch = {}
+	for k, f in FX.led.LedWalls do
+		local levels, shares = {}, {}
+		for col = 1, f.cols do
+			levels[col], shares[col] = levelAt(k, col, scale), shareAt(col, share)
+		end
+		arch[k] = { domainId = f.domainId, levels = levels, accentShares = shares }
+	end
+	local out = headsFrame(function(x: ShowTypes.Fixture): ShowTypes.FixtureIntent
+		return { fixtureId = x.id, intensity = 0, valid = true } :: any
+	end) :: any
+	out.room = { arch = arch, lasers = {}, hasArch = true, hasLasers = false, hasWash = false, hasAtmosphere = false }
+	out.row = {}
+	out.accent = accent
+	out.energy = 0.5
+	return out
+end
+local keyIndex: { [string]: number } = {}
+for k, f in FX.led.LedWalls do
+	keyIndex[f.key] = k
+end
+local function showsLevels(list: { Lit }, scale: number): boolean
+	for _, l in list do
+		if not near(l.part.Transparency, ledT(levelAt(keyIndex[l.key], l.col, scale))) then
+			return false
+		end
+	end
+	return true
+end
+-- the steps' colour a part shows: its built one lerped toward the accent by the rounded share
+local function showsTint(list: { Lit }, share: number, accent: ShowTypes.Vec3): boolean
+	local colourSteps = venue.Rave.ColorSteps
+	for _, l in list do
+		local t = math.round(shareAt(l.col, share) * colourSteps) / colourSteps
+		local c, b = l.part.Color, l.colour
+		if not near(c.R, b.R + (accent.x - b.R) * t) or not near(c.B, b.B + (accent.z - b.B) * t) then
+			return false
+		end
+	end
+	return true
+end
+local function startLeds(v: any, h: any): any
+	return VenueRigSession.start({
+		rig = rigModel,
+		venueId = v.Id,
+		venue = v,
+		show = h,
+		bus = bus,
+		track = SoundNames.Attr.Track,
+		warn = record,
+	})
+end
+
+localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
+Mock.clearWarnings()
+local builtStrips = litAtBuilt(allLit)
+check(builtStrips, "before the session every strip and bar is as built")
+local leds = startLeds(venue, handle)
+
+-- a frame's arch moves every strip and bar by level, and tints them by share
+music.TimePosition = 20
+frame = roomFrame(1, 0.5, ACCENT_A)
+render:Fire(1 / 60)
+check(showsLevels(strips, 1), "a frame's arch moves every strip's Transparency by its level")
+check(showsLevels(bars, 1), "a frame's arch moves every bar's Lens Transparency by its level")
+check(showsTint(strips, 0.5, VIOLET), "a frame's shares tint the strips toward the accent")
+check(showsTint(bars, 0.5, VIOLET), "a frame's shares tint the bars toward the accent")
+frame = roomFrame(0.5, 0.5, ACCENT_A)
+render:Fire(1 / 60)
+check(showsLevels(allLit, 0.5), "the next frame's levels move them again")
+-- an unchanged step writes no Color: a marker left in the Color stays
+local mark = lerpable({ R = 9, G = 9, B = 9 })
+local marked = strips[1]
+marked.part.Color = mark
+render:Fire(1 / 60)
+check(rawequal(marked.part.Color, mark), "an unchanged step writes no Color")
+local evenStrip: Lit? = nil
+for _, l in strips do
+	if shareAt(l.col, 1) > 0 then
+		evenStrip = l
+		break
+	end
+end
+marked.part.Color = lerpable(marked.colour)
+frame = roomFrame(0.5, 0.5, ACCENT_B)
+render:Fire(1 / 60)
+check(evenStrip ~= nil and showsTint({ evenStrip :: Lit }, 0.5, RED), "an accent change repaints a strip")
+check(showsTint(bars, 0.5, RED), "an accent change repaints the bars")
+frame = roomFrame(0.5, 0, ACCENT_A)
+render:Fire(1 / 60)
+check(showsTint(bars, 0, VIOLET), "a frame with no share gives the built colour")
+
+-- BASELINE: no row, the wall's own pattern and lift in the built colour, moving with the song
+local baseline = aimAll(0, 0, 1) :: any
+baseline.energy = 1
+frame = baseline
+local TURN = 2 * math.pi
+local function showsWave(t: number): boolean
+	for _, l in allLit do
+		local cols = FX.led.LedWalls[keyIndex[l.key]].cols
+		local wave = (1 + math.cos(TURN * (t / D.LED_WAVE - l.col / cols))) / 2
+		if not near(l.part.Transparency, ledT(wave * D.LED_PEAK)) then
+			return false
+		end
+	end
+	return true
+end
+-- inside the wave's window (the patterns' second, LED_MODE seconds each)
+local T1, T2 = D.LED_MODE * 1.25, D.LED_MODE * 1.25 + D.LED_WAVE * 0.3
+music.TimePosition = T1
+render:Fire(1 / 60)
+check(showsWave(T1), "a BASELINE frame runs the wall's own pattern and lift on every strip and bar")
+local firstT = strips[1].part.Transparency
+music.TimePosition = T2
+render:Fire(T2 - T1)
+check(showsWave(T2) and not near(firstT, strips[1].part.Transparency), "BASELINE moves them with the song")
+check(showsTint(allLit, 0, VIOLET), "BASELINE shows the built colour")
+
+-- reduce motion: every part steady at LedPeak, in the built colour, whatever the frame or the song's time
+localPlayer:SetAttribute(Kit.House.ReduceMotion, true)
+local held = true
+for _, f in { baseline, roomFrame(1, 1, ACCENT_A) } do
+	frame = f
+	for _, t in { T1, T2, D.LED_MODE * 2.5 } do
+		music.TimePosition = t
+		render:Fire(1 / 60)
+		for _, l in allLit do
+			held = held and near(l.part.Transparency, ledT(D.LED_PEAK))
+		end
+	end
+end
+check(held, "reduce motion holds every strip and bar steady at LedPeak")
+check(showsTint(allLit, 0, VIOLET), "reduce motion shows the built colour")
+localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
+
+-- a part streaming out goes back as built and is rebound when it returns
+local out1, run1 = strips[1], rigRuns[1]
+for _, l in strips do
+	if l.part:IsDescendantOf(run1) then
+		out1 = l
+		break
+	end
+end
+frame = roomFrame(1, 1, ACCENT_A)
+render:Fire(1 / 60)
+run1.DescendantRemoving:Fire(out1.part)
+check(litAtBuilt({ out1 }), "a strip part streaming out goes back as built")
+render:Fire(1 / 60)
+check(litAtBuilt({ out1 }), "a part streamed out isn't written")
+run1.DescendantAdded:Fire(out1.part)
+render:Fire(1 / 60)
+check(showsLevels({ out1 }, 1), "a strip part streaming back is rebound")
+-- a whole run
+fixtureRemoved:Fire(run1)
+check(
+	litAtBuilt({ out1 }) and live(run1.DescendantAdded) == 0,
+	"a run streaming out goes back as built, its signals off"
+)
+render:Fire(1 / 60)
+fixtureAdded:Fire(run1)
+render:Fire(1 / 60)
+check(showsLevels({ out1 }, 1) and live(run1.DescendantAdded) == 1, "a run streaming back is bound again")
+-- a bar's lens
+local lensOut = bars[1]
+removing:Fire(lensOut.part)
+check(litAtBuilt({ lensOut }), "a bar's lens streaming out goes back as built")
+render:Fire(1 / 60)
+check(litAtBuilt({ lensOut }), "a lens streamed out isn't written")
+added:Fire(lensOut.part)
+render:Fire(1 / 60)
+check(showsLevels({ lensOut }, 1), "a bar's lens streaming back is rebound")
+-- no music: every part as built, with the rig
+tagRemoved:Fire(music)
+render:Fire(1 / 60)
+check(litAtBuilt(allLit), "no music leaves every strip and bar as built")
+tagAdded:Fire(music)
+render:Fire(1 / 60)
+check(showsLevels(allLit, 1), "the music back, they move again")
+-- the stadium's tower lines have no parts in this rig, so their fixtures are the one thing StadiumStrips says
+local TOWER_GAP = `{#SeoulShowPlan.Towers.ArchDomains} of `
+local noWarn = true
+for _, message in Mock.warnings do
+	local towerGap = string.find(message, TOWER_GAP, 1, true) ~= nil
+		and string.find(message, "LED fixtures have no part yet", 1, true) ~= nil
+	noWarn = noWarn and (towerGap or string.find(message, "StadiumStrips", 1, true) == nil)
+end
+check(noWarn, `the rig's runs and bars warn nothing ({Mock.warnings[1]})`)
+
+-- stop: Transparency and Color as built, nothing left connected
+leds.scope:clean()
+leds.release()
+check(litAtBuilt(allLit), "stop restores every strip's and bar's Transparency and Color")
+check(live(fixtureAdded) == 0 and live(fixtureRemoved) == 0, "stop disconnects the fixture tag")
+local runsOff = true
+for _, run in rigRuns do
+	runsOff = runsOff and live(run.DescendantAdded) == 0 and live(run.DescendantRemoving) == 0
+end
+check(runsOff and live(added) == 0 and live(removing) == 0, "stop disconnects every run's and the rig's signals")
+
+-- runs anywhere: a tagged model outside the rig and a tagged part alone, on a rig that holds none of them
+local function outsidePart(parent: any, domain: any, sample: any): any
+	local part = Mock.new("Part")
+	part.Name = "Part"
+	part.Transparency = 0
+	part.Color = lerpable(Kit.LightColorLed)
+	part:SetAttribute(SN.ShowDomain, domain)
+	part:SetAttribute(SN.ShowSample, sample)
+	part.Parent = parent
+	return part
+end
+local WALL1 = FX.led.LedWalls[1]
+local function tower(venueId: string): any
+	local m = Mock.new("Model")
+	m.Name = "TowerRun"
+	m:AddTag(VenueNames.Tag.Fixture)
+	m:SetAttribute(VenueNames.Attr.Venue, venueId)
+	runSignals(m)
+	m.Parent = Mock.workspace
+	return m
+end
+local emptyRig = Mock.new("Model")
+emptyRig.DescendantAdded, emptyRig.DescendantRemoving = signal(), signal()
+local towerRun = tower(venue.Id)
+local towerPart = outsidePart(towerRun, WALL1.domainId, 1)
+local foreign = tower("elsewhere")
+local foreignPart = outsidePart(foreign, WALL1.domainId, 1)
+local linePart = outsidePart(Mock.workspace, WALL1.domainId, 2)
+linePart:AddTag(VenueNames.Tag.Fixture)
+linePart:SetAttribute(VenueNames.Attr.Venue, venue.Id)
+Mock.clearWarnings()
+local towerScope = Scope.new()
+local look = {
+	dim = D.LED_DIM,
+	ledMode = D.LED_MODE,
+	ledWave = D.LED_WAVE,
+	ledBright = Kit.Light.ClubLedWall.Brightness,
+	ledBase = D.LED_BASE,
+	ledPeak = D.LED_PEAK,
+	ledKnee = D.LED_KNEE,
+}
+local function stripsOver(rigOf: any, walls: { any }, barsOf: any): any
+	return StadiumStrips.new({
+		venueId = venue.Id,
+		rig = rigOf,
+		walls = walls,
+		bars = barsOf,
+		look = look,
+		accents = { [ACCENT_A] = Kit.LightColorUv, [ACCENT_B] = Kit.ClubLife.Rave.RedLight },
+		colorSteps = venue.Rave.ColorSteps,
+		scope = towerScope,
+		warn = record,
+	})
+end
+-- the rig's run fixtures: these strips bind no bars
+local runWalls = table.clone(FX.led.LedWalls)
+table.remove(runWalls, keyIndex[BAR_KEY])
+local towerStrips = stripsOver(emptyRig, runWalls, nil)
+local levels: { [string]: { number } } = {}
+local function fullLevels(on: number)
+	for _, f in FX.led.LedWalls do
+		levels[f.key] = table.create(f.cols, on)
+	end
+end
+fullLevels(1)
+local parts0, runs0 = StadiumStrips.counts(towerStrips)
+check(runs0 == #rigRuns + 2, `every tagged run of the venue is held, wherever it stands ({runs0})`)
+StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
+check(
+	parts0 == #strips + 2 and towerPart.Transparency == 0,
+	"a tagged model outside the rig and a tagged part are bound"
+)
+check(near(linePart.Transparency, 0) and foreignPart.Transparency == 0, "another venue's run is left alone")
+fullLevels(0.5)
+StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
+check(near(towerPart.Transparency, ledT(0.5)), "a tagged model outside the rig moves with its domain's level")
+check(near(linePart.Transparency, ledT(0.5)), "a tagged part alone moves with its domain's level")
+check(near(strips[1].part.Transparency, ledT(0.5)), "the rig's runs bind with no rig to look under")
+check(foreignPart.Transparency == 0, "another venue's part stays as built")
+local late = tower(venue.Id)
+local latePart = outsidePart(late, WALL1.domainId, 3)
+fixtureAdded:Fire(late)
+local arrived = outsidePart(late, WALL1.domainId, 4)
+late.DescendantAdded:Fire(arrived)
+StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
+check(
+	near(latePart.Transparency, ledT(0.5)) and near(arrived.Transparency, ledT(0.5)),
+	"a run tagged later and a part arriving in it are taken"
+)
+check(
+	#Mock.warnings == 1 and string.find(Mock.warnings[1], TOWER_GAP, 1, true) ~= nil,
+	`good runs warn only of the tower lines' fixtures with no part yet ({Mock.warnings[1]})`
+)
+
+-- a tower-line domain (Towers.ArchDomains): a Fixture-tagged model outside the rig, parts named Part
+local TOWER_ID = SeoulShowPlan.Towers.ArchDomains[1].id
+local TOWER_FX = nil
+for _, f in FX.led.LedWalls do
+	if f.domainId == TOWER_ID then
+		TOWER_FX = f
+	end
+end
+check(TOWER_FX ~= nil, "SeoulRoom.fixtures covers a tower-line domain")
+if TOWER_FX ~= nil then
+	local lineRun = tower(venue.Id)
+	local linePieces = outsidePart(lineRun, TOWER_FX.domainId, 1)
+	fixtureAdded:Fire(lineRun)
+	fullLevels(0.5)
+	StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
+	check(near(linePieces.Transparency, ledT(0.5)), "a tower-line part moves with its domain's level")
+	local base = linePieces.Color
+	local arch = { { domainId = TOWER_FX.domainId, levels = { 1 }, accentShares = { 1 } } }
+	StadiumStrips.write(towerStrips, nil, arch :: any, ACCENT_A, 0, false, 0)
+	check(
+		near(linePieces.Color.R, VIOLET.x) and near(linePieces.Color.B, VIOLET.z),
+		"a tower-line part tints toward the accent by its share"
+	)
+	check(not near(base.R, linePieces.Color.R) or not near(base.B, linePieces.Color.B), "the tint changed its Color")
+end
+
+-- bad attributes warn once and crash nothing
+local function warnedWith(text: string): number
+	local n = 0
+	for _, message in Mock.warnings do
+		n += if string.find(message, text, 1, true) ~= nil then 1 else 0
+	end
+	return n
+end
+Mock.clearWarnings()
+local bad = tower(venue.Id)
+local badParts = {
+	outsidePart(bad, WALL1.domainId, WALL1.cols + 1),
+	outsidePart(bad, WALL1.domainId, 0),
+	outsidePart(bad, WALL1.domainId, "one"),
+	outsidePart(bad, "no.such.domain", 1),
+	outsidePart(bad, "no.other.domain", 1),
+}
+fixtureAdded:Fire(bad)
+StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
+local badStay = true
+for _, part in badParts do
+	badStay = badStay and part.Transparency == 0
+end
+check(badStay, "a part with bad attributes stays as built")
+check(
+	warnedWith("outside its domain") == 1,
+	`a sample outside its domain warns once ({warnedWith("outside its domain")})`
+)
+check(warnedWith("bad ShowDomain") == 1, `a bad attribute warns once ({warnedWith("bad ShowDomain")})`)
+check(warnedWith("no LED fixture") == 1, `a domain with no fixture warns once ({warnedWith("no LED fixture")})`)
+towerScope:clean()
+StadiumStrips.rest(towerStrips)
+check(towerPart.Transparency == 0 and strips[1].part.Transparency == strips[1].built, "rest puts them all back")
+
+-- a fixture with no part warns once, at the first write
+Mock.clearWarnings()
+local lonelyWalls = table.clone(runWalls)
+table.insert(lonelyWalls, { domainId = "no.parts", key = "no.parts", cols = 1, rows = 1 })
+local lonely = stripsOver(emptyRig, lonelyWalls, nil)
+StadiumStrips.write(lonely, nil, nil, nil, 0, false, 0)
+StadiumStrips.write(lonely, nil, nil, nil, 0, false, 0)
+check(warnedWith("have no part yet") == 1, `a fixture with no part warns once ({warnedWith("have no part yet")})`)
+towerScope:clean()
+StadiumStrips.rest(lonely)
+for _, m in { towerRun, foreign, late, bad, linePart } do
+	m:Destroy()
+end
+
+-- LedWalls off: the session writes none of them and takes no fixtures
+Mock.clearWarnings()
+local offVenue: any = table.clone(venue)
+local offShow: any = table.clone(venue.Show)
+offShow.Families = table.clone(venue.Show.Families)
+offShow.Families.LedWalls = false
+offVenue.Show = offShow
+local offSession = startLeds(offVenue, handle)
+check(live(fixtureAdded) == 0, "LedWalls off watches no fixture tag")
+frame = roomFrame(1, 1, ACCENT_A)
+render:Fire(1 / 60)
+check(litAtBuilt(allLit), "LedWalls off leaves every strip and bar as built")
+check(warnedWith("StadiumStrips") == 0, "LedWalls off warns nothing of the strips")
+offSession.scope:clean()
+offSession.release()
 
 if failures > 0 then
 	error(`{failures} check(s) failed`)
