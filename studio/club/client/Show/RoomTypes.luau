@@ -73,7 +73,9 @@ export type LaserFrame = { projectorId: string, rays: { LaserRay }, width: numbe
 --   bloomStartShare, bloomEndShare: a collapse or bloom's spread in x at the cue's start and end;
 --   calmShare: the motion share under reduced motion (Comfort.motionScale), in (0, 1];
 --   onsetPriority: the priority each laser flash onset carries to the flash guard;
---   widths: each look's beam width scale, > 0.
+--   widths: each look's beam width scale, > 0;
+--   accentRest: true, every ray is accent but an accepted stab's or heartbeat's, which is impact white; nil, each look's
+--     own accent use (Lasers' roles).
 export type LaserParams = {
 	fadeBeats: number,
 	floor: number,
@@ -100,6 +102,7 @@ export type LaserParams = {
 	calmShare: number,
 	onsetPriority: number,
 	widths: { [LaserLook]: number },
+	accentRest: boolean?,
 }
 
 -- one architecture domain: origin is u of sample 1, direction (-1 or +1) the way u runs, and radius in [0, 1] its

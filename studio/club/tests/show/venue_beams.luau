@@ -476,6 +476,15 @@ local FIELDS: { FieldCase } = {
 		cone = false,
 	},
 	{
+		name = "LaserBrightnessColour",
+		get = function(b: Beams): number?
+			return b.laserBrightnessColour
+		end,
+		good = { 0, 4, 10000 },
+		bad = { -1, 10001 },
+		cone = false,
+	},
+	{
 		name = "LaserEmission",
 		get = function(b: Beams): number?
 			return b.laserEmission
