@@ -88,6 +88,11 @@ Settled by the director so nothing is left open:
    yes and a Rojo plan (`docs/ops/rojo.md`).
 9. **Keep the look otherwise.** Cone angle, cone transparency, floor patches, haze and laser width and brightness stay
    at brief 44's values. Any further washout is the user's call after they look.
+10. **One laser firing step** (the user, 2026-11-06: "shouldn't it just generalize to one laser firing mechanism rather
+    than reimplement entire parts of logic such as hit detection?"). One shared module owns casting a beam, stopping it
+    at the hit or its limit and placing its end. `StadiumLasers`, `RaveRigLasers` and `ClubRigLasers` all call it, and
+    item 3 doesn't add a third copy. What each decides stays its own: where a beam aims (ECLIPSE's sweep and pitch, the
+    stadium's fan) and when it casts. ECLIPSE's behaviour and look don't change.
 
 ## Checks and delivery
 
