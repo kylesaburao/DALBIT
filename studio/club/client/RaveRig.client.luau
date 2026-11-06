@@ -84,8 +84,10 @@
 -- The venue runner (brief 41 item 21, docs/detail-notes/show-control/venues.md sections 2 to 4): this script finds the
 -- show rigs and runs one RaveRigSession per rig (the per-rig body: everything above, per rig), through
 -- VenueRigs.registry. It finds rigs by the CollectionService tag VenueNames.Tag.Rig (the tagged rigs already present
--- and those added), and, until the build turn tags the ECLIPSE rig, by the Building's descendants (a ClubRig script
--- arriving is its rig arriving, ClubFixtures.rigOf), the Building found by its folders' ChildAdded with no yield. A
+-- and those added), and by the Building's descendants (a ClubRig script arriving is its rig arriving,
+-- ClubFixtures.rigOf), the Building found by its folders' ChildAdded with no yield. Build tags the ECLIPSE rig, so on a
+-- current build that second path only meets a rig already running, which add ignores; it stays so a place whose Building
+-- was built without the tag still runs its show. A
 -- rig's venue is its VenueNames.Attr.Venue (nil: VenueNames.Default); each session writes only RaveBuses.of(its venue
 -- id) and reads its venue's Kit.ShowVenues entry. A rig whose venue id names no venue warns once and runs nothing; a
 -- venue whose rigs run no session (no Rave values: a dormant venue, VenueRigs.idle) warns once per venue and runs
@@ -261,7 +263,8 @@ end
 scope:add(CollectionService:GetInstanceAddedSignal(VenueNames.Tag.Rig):Connect(add))
 scope:add(CollectionService:GetInstanceRemovedSignal(VenueNames.Tag.Rig):Connect(remove))
 
--- the untagged ECLIPSE rig (until the build turn tags it): a ClubRig script in the Building is its rig arriving
+-- an ECLIPSE rig built without the tag (the header's reason this stays): a ClubRig script in the Building is its rig
+-- arriving
 local function take(inst: Instance)
 	local rig = ClubFixtures.rigOf(inst)
 	if rig ~= nil then
