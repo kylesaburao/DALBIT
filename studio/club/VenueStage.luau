@@ -19,7 +19,11 @@
 --       --   derived from the geometry by Djs.LaneShare and StepShare), its drop move Djs.DropMove; its track changes
 --       --   are the zone player's Track (ClubLifeMusic.playerOf) and its drops the drop events of the venue's shared
 --       --   beat (ClubLifeDeps.sourceFor over its values, a ClubBeat follower stepped each Tick at the player's place
---       --   in its track).
+--       --   in its track);
+--       --   each DJ's act, once it is in: a looped Action track kept on its body (the headliner one of Kit.ClubLife.DjLoops,
+--       --   a hype DJ one of its Dances, each keyed by the venue and the DJ's spawn), cleared for a walk and started again
+--       --   on arrival; the drop move plays once at Action2 over it, its one track kept on the body. A body's tracks stop
+--       --   when the runner removes it, and a newer move (a later walk, a place) or a removal ends its walk under way.
 --       -- Each missing part (no venue names, no geometry or plan module, no look module or list, no DJ values) is warned
 --       -- once and runs nothing of what needs it
 -- Warnings go through one ClubWarn warner per venue (each reason and detail once). Plan points are Kit.world's (x
@@ -80,6 +84,8 @@ local REASON = table.freeze({
 	NoCrowd = "the crowd does not run",
 	NoDjs = "the DJs do not run",
 	CastMissing = "a Djs.Cast name is not in the DJ looks",
+	MoveMissing = "a DJ's move has no animation in Kit.ClubLife.Anim: it does not play",
+	MoveFailed = "a DJ's move did not load: it does not play",
 	SpawnFailed = "a body could not be built",
 })
 
@@ -130,8 +136,9 @@ local function geometryOf(entry: Entry, warner: Warner): VenueRun.Geometry?
 	return geometry
 end
 
--- a body spawned in look, set in at feet facing face (anchored when hold); nil, warned, when it can't be built
-local function spawnBody(st: Stage, look: Look, cf: CFrame, hold: boolean): Npc?
+-- a body spawned in look, set in at feet facing face (anchored when hold), onIn called once it is in; nil, warned, when
+-- it can't be built
+local function spawnBody(st: Stage, look: Look, cf: CFrame, hold: boolean, onIn: ((npc: Npc) -> ())?): Npc?
 	local npc, err = NpcBody.spawn(look, ClubLooks.build, st.cfg)
 	if npc == nil then
 		st.warn(REASON.SpawnFailed, tostring(err))
@@ -141,6 +148,9 @@ local function spawnBody(st: Stage, look: Look, cf: CFrame, hold: boolean): Npc?
 		NpcBody.enter(npc, cf, st.folder)
 		NpcBody.hold(npc, hold)
 		npc.entered = true
+		if onIn ~= nil then
+			onIn(npc)
+		end
 	end)
 	return npc
 end
@@ -151,11 +161,60 @@ local function waitIn(npc: Npc)
 	end
 end
 
+-- one of names, keyed by the venue and index
+local function keyedName(st: Stage, names: { string }, index: number): string
+	local u = KeyedRandom.unit({ st.venue.id, KeyedRandom.fromInt(index) })
+	return names[math.clamp(math.floor(u * #names) + 1, 1, #names)]
+end
+
 -- a dance on its spot: one of Kit.ClubLife.Dances, keyed by the venue and the arrival
 local function danceOn(st: Stage, npc: Npc, arrival: number)
-	local u = KeyedRandom.unit({ st.venue.id, KeyedRandom.fromInt(arrival) })
-	local name = C.Dances[math.clamp(math.floor(u * #C.Dances) + 1, 1, #C.Dances)]
+	local name = keyedName(st, C.Dances, arrival)
 	NpcBody.setAction(npc, NpcBody.loadTrack(npc.animator, C.Anim[name], Enum.AnimationPriority.Action, true))
+end
+
+-- a DJ's move loaded on its body; nil, warned once a move, when the move has no animation or does not load
+local function djMove(
+	st: Stage,
+	npc: Npc,
+	name: string,
+	priority: Enum.AnimationPriority,
+	looped: boolean
+): AnimationTrack?
+	local id = C.Anim[name]
+	if id == nil or id == 0 then
+		st.warn(REASON.MoveMissing, name)
+		return nil
+	end
+	local track = NpcBody.loadTrack(npc.animator, id, priority, looped)
+	if track == nil then
+		st.warn(REASON.MoveFailed, name)
+	end
+	return track
+end
+
+-- a DJ standing still: anchored, its act playing (its idle when it has none)
+local function settleDj(npc: Npc)
+	NpcBody.hold(npc, true)
+	if npc.act ~= nil then
+		NpcBody.setAction(npc, npc.act)
+	else
+		NpcBody.animate(npc)
+	end
+end
+
+-- stops every track on a DJ's body and ends its walk under way: nothing plays on it again
+local function stopDj(npc: Npc)
+	npc.walks += 1
+	npc.act = nil
+	NpcBody.setAction(npc, nil)
+	NpcBody.setBase(npc, nil)
+	for _, track in npc.moves do
+		if track ~= false then
+			track:Stop(C.Fade)
+		end
+	end
+	table.clear(npc.moves)
 end
 
 local function crowdAdapter(st: Stage, looks: { Look }): VenueCrowd.Adapter
@@ -303,33 +362,65 @@ local function subscribe<T>(list: { T }): (T) -> () -> ()
 	end
 end
 
-local function djAdapters(st: Stage, onTrack, onDrop): VenueDjs.Adapters<Look, Npc>
+local function djAdapters(st: Stage, headliner: string, onTrack, onDrop): VenueDjs.Adapters<Look, Npc>
+	local spawned = 0
 	return {
 		enabled = st.alive,
 		spawn = function(look: Look, at: Point, yaw: number): Npc
-			local npc = spawnBody(st, look, facing(world(at), yaw), true)
-			return if npc ~= nil then npc else { model = Instance.new(N.Class.Folder), missing = true }
+			spawned += 1
+			local names = if VenueLooks.nameOf(look) == headliner then C.DjLoops else C.Dances
+			local index = spawned
+			local npc = spawnBody(st, look, facing(world(at), yaw), true, function(body: Npc)
+				if body.model.Parent ~= nil then
+					body.act = djMove(st, body, keyedName(st, names, index), Enum.AnimationPriority.Action, true)
+					settleDj(body)
+				end
+			end)
+			if npc == nil then
+				return { model = Instance.new(N.Class.Folder), missing = true }
+			end
+			npc.walks, npc.moves = 0, {}
+			return npc
 		end,
 		remove = function(npc: Npc)
+			if npc.missing ~= true then
+				stopDj(npc)
+			end
 			npc.model:Destroy()
 		end,
 		walkPath = function(npc: Npc, points: { Point }, done: () -> ())
 			if npc.missing == true then
 				return
 			end
+			npc.walks += 1
+			local mine = npc.walks
+			local function isCurrent(): boolean
+				return npc.walks == mine
+			end
 			task.spawn(function()
 				waitIn(npc)
-				NpcBody.hold(npc, false)
-				for _, p in points do
-					NpcWalk.walkTo(npc, world(p), C.SpotReach)
+				if not isCurrent() then
+					return
 				end
-				NpcBody.hold(npc, true)
+				NpcBody.hold(npc, false)
+				NpcBody.setAction(npc, nil)
+				for _, p in points do
+					NpcWalk.walkTo(npc, world(p), C.SpotReach, nil, nil, isCurrent)
+					if not isCurrent() then
+						return
+					end
+				end
+				settleDj(npc)
 				done()
 			end)
 		end,
 		place = function(npc: Npc, at: Point, yaw: number)
 			if npc.missing ~= true then
+				npc.walks += 1
 				npc.model:PivotTo(facing(world(at), yaw) + Vector3.new(0, NpcBody.rootHeight(npc), 0))
+				if npc.entered == true then
+					settleDj(npc)
+				end
 			end
 		end,
 		face = function(npc: Npc, yaw: number)
@@ -340,8 +431,14 @@ local function djAdapters(st: Stage, onTrack, onDrop): VenueDjs.Adapters<Look, N
 		end,
 		play = function(npc: Npc, moveName: string)
 			if npc.missing ~= true and npc.entered == true then
-				local track = NpcBody.loadTrack(npc.animator, C.Anim[moveName], Enum.AnimationPriority.Action, false)
-				if track ~= nil then
+				local track = npc.moves[moveName]
+				if track == nil then
+					-- one load a move: false keeps a failed one from loading (and warning) again at each drop
+					local loaded = djMove(st, npc, moveName, Enum.AnimationPriority.Action2, false)
+					track = if loaded ~= nil then loaded else false
+					npc.moves[moveName] = track
+				end
+				if track ~= false then
 					track:Play(C.Fade)
 				end
 			end
@@ -401,7 +498,7 @@ local function startDjs(st: Stage, dalbit: Instance, looks: { Look }, djs: DjsEn
 		track = nil,
 		keyed = KeyedRandom,
 		rotation = data.rotation,
-		adapters = djAdapters(st, onTrack, onDrop),
+		adapters = djAdapters(st, names.Headliner, onTrack, onDrop),
 	})
 	if runner == nil then
 		stopMusic()
