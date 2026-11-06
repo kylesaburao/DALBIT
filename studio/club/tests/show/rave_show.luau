@@ -11,8 +11,8 @@
 -- on a hit (the point on the plane, along the beam) and Rising, Above or Beyond for a miss, p untouched; the session
 -- forced to BASELINE over every logged track (a SWEEP_STEP grid to SWEEP_PAST past each end) keeps a point at Throw
 -- only inside the song and only in the Beyond case; a forcing value runs that scene (every scene) on the track's show,
--- and an unknown one keeps the plan with one warning; a head the reader doesn't know is left alone; a track not yet
--- warmed, a refused track (no data, its length not finite: warned once for its missing data and once
+-- and an unknown one keeps the plan with one warning; a head the reader doesn't know is left alone; a cold logged
+-- track prepares lazily and fills; no track, a refused track (no data, its length not finite: warned once for its missing data and once
 -- refused) and an interim track whose length isn't known each return a reason and leave the
 -- bus untouched; two fixtures sharing an id fail new and baselineSource with one warning each, and a manifest with no
 -- floor zone (no root surface) fails new with one; ECLIPSE's BASELINE source reads head N for fixture N, the head its
@@ -209,7 +209,7 @@ local function rigOf(bus: Bus, opts: RigOpts?): Rig
 	return { show = made.value, session = session, stepper = stepper, warnings = warnings }
 end
 
--- the session's warm-up for a logged track (RaveRigVenue's, ahead of the frames)
+-- Explicit preparation for comparisons; the production first frame can also prepare lazily.
 local function warm(r: Rig, key: string): boolean
 	return r.session.prepare(key, nil, comfort)
 end
@@ -218,7 +218,7 @@ end
 local function fillAt(
 	r: Rig,
 	bus: Bus,
-	key: string,
+	key: string?,
 	t: number,
 	c: ShowTypes.ComfortPolicy,
 	duration: number?
@@ -533,13 +533,26 @@ test("fill: a head the reader doesn't know is left alone", function()
 	assert(bus.aim[headOf[2]] ~= nil, "a known head not aimed")
 end)
 
+test("fill: a cold logged track prepares lazily and fills the bus", function()
+	local bus = prefilled()
+	local rig = showOf(bus)
+	local before = snapshot(bus)
+	eq(rig.session.trackOf(keys[1]), nil, "cold track")
+	eq(fillAt(rig, bus, keys[1], SAMPLES[3], comfort), nil, "lazy first fill reason")
+	local track = rig.session.trackOf(keys[1])
+	assert(track ~= nil and track.heads ~= nil, "lazy first fill did not prepare heads")
+	assert(snapshot(bus) ~= before, "lazy first fill left the bus unchanged")
+	eq(fillAt(rig, bus, keys[1], SAMPLES[4], comfort), nil, "cached fill reason")
+	eq(rig.session.trackOf(keys[1]), track, "cached track reused")
+end)
+
 test("fill: a failing step leaves the bus untouched and returns a reason", function()
-	-- a logged track not yet warmed: no compile in a frame
+	-- No music gives a real empty session frame and must preserve every bus field.
 	local bus = prefilled()
 	local show, warnings = showOf(bus)
 	local before = snapshot(bus)
-	eq(fillAt(show, bus, keys[1], SAMPLES[3], comfort), ShowNames.Reason.Unknown, "unwarmed: reason")
-	eq(snapshot(bus), before, "unwarmed: the bus")
+	eq(fillAt(show, bus, nil, SAMPLES[3], comfort), ShowNames.Reason.Unknown, "no track: reason")
+	eq(snapshot(bus), before, "no track: the bus")
 	-- a track with no data whose length isn't finite: refused, warned once for its missing data and once refused
 	local refused = fillAt(show, bus, NO_TEMPO_KEY, SAMPLES[3], comfort, math.huge)
 	assert(refused ~= nil, "an infinite length: no reason")
