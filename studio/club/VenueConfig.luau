@@ -11,8 +11,10 @@
 --       -- (Kit.ClubLife.TempoAttribute) where Kit.ClubLife.Tempo has none (Kit's are Client entries): BeatMap.meanBpm of
 --       -- its TrackData, so a track with neither has no tempo attribute, which the B2B reads as none. warnings: CueMaps'
 --       -- lines and one per track whose beat knots give no tempo
+--   VenueConfig.anims(deps) -> attributes
+--       -- one Anim_<Name> (ClubNames.AnimPrefix) per Kit.ClubLife.Anim id, the same for every venue
 --   VenueConfig.publishTracks(config, lists, deps)
---       -- tracks' attributes set on config, each warning warned
+--       -- tracks' and anims' attributes set on config, each warning warned
 --   VenueConfig.overrides(entry) -> attributes
 --       -- the Kit.ClubLife.Client entries a venue sets itself, by the entry's values (each field is the Client key and
 --       -- the attribute's name; ECLIPSE's entry gives ECLIPSE's Client values): ShowBeatShake, ShowBeatDjs,
@@ -25,7 +27,7 @@
 --       -- false everywhere and the venue has no vestibule; PitCenter, the world point of geometry.Floor.Centre; PitRadii,
 --       -- both axes its OuterR. vectors: { world (Kit.world), vector3 (Vector3.new), vector2 (Vector2.new) }
 --   VenueConfig.attributes(venue, entry, geometry, vectors, deps) -> (attributes, warnings)
---       -- the whole Configuration's attributes: every Kit.ClubLife.Client entry, then overrides, tracks and geometry
+--       -- the whole Configuration's attributes: every Kit.ClubLife.Client entry, then overrides, tracks, anims and geometry
 --       -- over them
 --   VenueConfig.publish(venue, geometry, deps) -> () -> ()
 --       -- makes ReplicatedStorage.<venue.names.config> (an old one removed first) from venue's Kit.ShowVenues entry;
@@ -114,12 +116,23 @@ function VenueConfig.tracks(lists: { { string } }, deps: TrackDeps): (Attributes
 	return attributes, lines
 end
 
-function VenueConfig.publishTracks(config: Configuration, lists: { { string } }, deps: TrackDeps)
+function VenueConfig.anims(deps: Deps): Attributes
+	local attributes: Attributes = {}
+	for name, id in deps.Kit.ClubLife.Anim do
+		attributes[deps.ClubNames.AnimPrefix .. name] = id
+	end
+	return attributes
+end
+
+function VenueConfig.publishTracks(config: Configuration, lists: { { string } }, deps: Deps)
 	local attributes, lines = VenueConfig.tracks(lists, deps)
 	for _, line in lines do
 		warn(line)
 	end
 	for name, value in attributes do
+		config:SetAttribute(name, value)
+	end
+	for name, value in VenueConfig.anims(deps) do
 		config:SetAttribute(name, value)
 	end
 end
@@ -169,6 +182,9 @@ function VenueConfig.attributes(
 	end
 	local tracks, lines = VenueConfig.tracks(venue.lists, deps)
 	for name, value in tracks do
+		attributes[name] = value
+	end
+	for name, value in VenueConfig.anims(deps) do
 		attributes[name] = value
 	end
 	for name, value in VenueConfig.geometry(geometry, vectors, deps.ClubNames.Geometry) do

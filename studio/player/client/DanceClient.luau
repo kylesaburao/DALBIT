@@ -20,7 +20,7 @@
 --     speed(player), setSpeed(player, value?)     the DANCE speed slider's Player attribute (a number; nil untouched)
 --     speedChanged(player)                        its changed signal
 --     sticksOn(player), sticksChanged(player)     whether the server says the player holds the glowsticks; its signal
--- The club's knowledge (the ECLIPSE set's music, the event's state) is not here: DancePlay.musicOf and eventOf stay in
+-- The club's knowledge (a venue's music, the event's state) is not here: DancePlay.musicOf and eventOf stay in
 -- DancePlay until the club's ClubMusic takes them, and then DancePlay retires them.
 -- Pure parts tested offline (studio/player/tests/dance_client.luau).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.DanceClient. Mirror of studio/player/client/DanceClient.luau in the

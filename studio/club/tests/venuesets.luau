@@ -1,7 +1,7 @@
 --!strict
 -- Offline tests for a client script's per-venue pieces (studio/club/client/VenueSets.luau): one set per venue built once
 -- and lazily, nil while its build waits, a failed build warned once and not tried again; which crossing starts a venue
--- afresh; whose bodies a scan takes; a venue's hard set. Run from the repo root:
+-- afresh; whose bodies a scan takes; a venue's hard set; a venue's own event. Run from the repo root:
 --     luau studio/club/tests/venuesets.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. Venue ids and lists are
 -- the tests' own.
@@ -124,6 +124,39 @@ test("hardOf: the list the entry names, empty with none", function()
 	eq(VenueSets.hardOf({ Lists = { Hard = HOME } }, party), list, "the named list")
 	eq(#VenueSets.hardOf({ Lists = { Hard = OTHER } }, party), 0, "a name with no list")
 	eq(#VenueSets.hardOf({ Lists = { Hard = nil } }, party), 0, "no name")
+end)
+
+test("eventOf: the Configuration's attribute, off and warned once it can't be found", function()
+	local crowd = { folder = "Folder", name = "Config" }
+	local attributes: { [string]: unknown } = { On = true, Off = false, Odd = "yes" }
+	local config = {
+		GetAttribute = function(_: any, name: string): unknown
+			return attributes[name]
+		end,
+	}
+	local function holder(name: string, child: any): any
+		return {
+			FindFirstChild = function(_: any, asked: string): any
+				return if asked == name then child else nil
+			end,
+		}
+	end
+	local warned = 0
+	local function warnOnce(_reason: string, _detail: string?)
+		warned += 1
+	end
+	local storage = holder("Folder", holder("Config", config))
+	local function eventOf(attribute: string): boolean
+		return VenueSets.eventOf(storage, crowd, attribute, warnOnce)
+	end
+	eq(eventOf("On"), true, "on")
+	eq(eventOf("Off"), false, "off")
+	eq(eventOf("Odd"), false, "not a boolean")
+	eq(eventOf("Absent"), false, "no attribute")
+	eq(warned, 0, "no warning with the Configuration there")
+	eq(VenueSets.eventOf(holder("Folder", holder("Other", config)), crowd, "On", warnOnce), false, "no Configuration")
+	eq(VenueSets.eventOf(holder("Other", nil), crowd, "On", warnOnce), false, "no folder")
+	eq(warned, 2, "each warned")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

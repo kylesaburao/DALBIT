@@ -194,6 +194,9 @@ test("attributes: the stadium has every Client entry, its overrides, tracks and 
 	for _, name in { G.ClubMin, G.ClubMax, G.VestibuleMin, G.VestibuleMax, G.PitCenter, G.PitRadii } do
 		check(attributes[name] ~= nil, name)
 	end
+	for name, id in C.Anim do
+		eq(attributes[ClubNames.AnimPrefix .. name], id, name)
+	end
 	local tracks, tempos, kitTempos, hand, analysed = 0, 0, 0, 0, 0
 	local seen = {}
 	for _, list in venue.lists do

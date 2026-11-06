@@ -1,14 +1,15 @@
 --!strict
--- The primary DJ's drop hands-up in ECLIPSE (ClubShake plays it on each Drop or peak event), locally.
+-- A venue's primary DJ's drop hands-up (ClubShake plays it on each of that venue's peaks, and ECLIPSE's Drops), locally.
 --   DjHandsUp.new(life: Instance, warnOnce: ClubWarn.Warner) -> () -> ()
 --       -- a function that plays Anim_DjgHandsUp (authored for the deck spot; while its id is 0, Anim_DjHandsUp; skipped,
 --       -- warned once, while that is 0 too) once on the DJ in Workspace.<CrowdFolder> whose DjRole attribute is DjPrimary:
---       -- Hina outside the club event, whoever holds the deck in its B2B. When DjGear plays that DJ's drop action, the
+--       -- in ECLIPSE Hina outside the club event, whoever holds the deck in its B2B; in the stadium the headliner while it
+--       -- stands at a counter (VenueStage). When DjGear plays that DJ's drop action, the
 --       -- hands-up waits for the action's end (the DjGearUntil attribute DjGear sets on the model, a server time), so
---       -- the contact shows first. A DJ with no Animator is skipped, warned once. life is ReplicatedStorage.ClubLife, whose
+--       -- the contact shows first. A DJ with no Animator is skipped, warned once. life is the venue's Configuration, whose
 --       -- attributes (Kit.ClubLife.Client, Anim_<Name>) name all of it; every name is ClubClientNames'.
--- State: the tracks each returned function has loaded. The hype DJs' drop move is the server's (ClubLife, on the club's
--- drop signal).
+-- State: the tracks each returned function has loaded. The hype DJs' drop move is the server's (ClubLife or VenueStage, on the
+-- venue's drop signal).
 -- ModuleScript at ReplicatedStorage.DalbitClub.DjHandsUp. Mirror of studio/club/client/DjHandsUp.luau in the project
 -- folder.
 local N = require("./ClubClientNames")

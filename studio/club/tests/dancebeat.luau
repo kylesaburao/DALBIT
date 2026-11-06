@@ -251,6 +251,36 @@ test("grid: the deps' lookup, nil without one", function()
 	useTempo()
 end)
 
+test("grid by venue: the venue reaches the lookup", function()
+	local only: DanceTempo.Grid = { bpm = NOMINAL, at = changing }
+	DanceTempo.use({
+		beats = DanceBeats,
+		cues = { parse = ClubCues.parse },
+		transport = Transport,
+		music = SoundNames.Attr,
+		fold = CL.TempoFold,
+		hard = {},
+		cycles = CL.HardCycle,
+		maxRate = CL.MaxRate,
+		bar = CL.BarBeats,
+		steps = CL.SliderSteps,
+		double = CL.DoubleStep,
+		gain = CL.LockGain,
+		clamp = CL.LockClamp,
+		tolerance = CL.LockTolerance,
+		bounce = { depth = CL.BounceDepth, attack = CL.BounceAttack, decay = CL.BounceDecay, skip = CL.BounceSkip },
+		now = function()
+			return 0
+		end,
+		grid = function(_key: string?, venue: string?): DanceTempo.Grid?
+			return if venue == "stadium" then only else nil
+		end,
+	})
+	truthy(DanceTempo.grid("Key", "stadium") == only, "the stadium's grid")
+	truthy(DanceTempo.grid("Key") == nil, "no venue: not the stadium's grid")
+	useTempo()
+end)
+
 test("grids: a key with no Track is warned once and not asked again", function()
 	local asked, warned = 0, 0
 	local source: ClubBeat.Source = {

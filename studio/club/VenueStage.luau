@@ -20,6 +20,7 @@
 --       --   Counters, its walks on NpcWalk round the lane VenueGeometry.walk gives (Djs.Lane and Step, or the two
 --       --   derived from the geometry by Djs.LaneShare and StepShare), its drop move Djs.DropMove; its track changes
 --       --   are the zone player's Track (ClubLifeMusic.playerOf) and its drops the peaks of the venue's shared beat;
+--       --   the headliner's DjRole attribute DjPrimary while it stands at a counter, for the clients' hands-up (DjHandsUp);
 --       --   each DJ's act, once it is in: a looped Action track kept on its body (the headliner one of Kit.ClubLife.DjLoops,
 --       --   a hype DJ one of its Dances, each keyed by the venue and the DJ's spawn), its draw this module's, its speed and
 --       --   beat lock its own controller's, on ShowBeatDjs (VenueDance.enlist and perform), cleared for a walk and started again on arrival; the
@@ -263,9 +264,19 @@ local function drawAct(st: Stage, npc: Npc, names: { string }, used: { [string]:
 	return DjRoster.pickMove(names, used, npc.actName, KeyedRandom.unit(key))
 end
 
+-- marks the headliner for the clients' hands-up on a peak (DjHandsUp): the DjRole attribute DjPrimary while it stands at
+-- a counter, none on a walk. It never swaps (DjRoster), so a ring walk is its only one; no other DJ carries the attribute
+-- (the stage's controller reads npc.role, and no client reads a hype DJ's)
+local function markPrimary(npc: Npc, standing: boolean)
+	if npc.isHead == true then
+		npc.model:SetAttribute(C.Client.DjRole, if standing then C.Client.DjPrimary else nil)
+	end
+end
+
 -- a DJ standing still: anchored, its act playing (its idle when it has none)
 local function settleDj(st: Stage, npc: Npc)
 	NpcBody.hold(npc, true)
+	markPrimary(npc, true)
 	if npc.act ~= nil then
 		st.dance.perform(npc, npc.actName)
 	else
@@ -422,6 +433,7 @@ local function djAdapters(st: Stage, headliner: string): VenueDjs.Adapters<Look,
 			end, function(body: Npc)
 				body.walks, body.moves, body.acts, body.index, body.picks = 0, {}, {}, index, 0
 				body.dances = {}
+				body.isHead = isHead
 				if isHead then
 					body.actName = keyedName(st, C.DjLoops, index)
 				else
@@ -458,6 +470,7 @@ local function djAdapters(st: Stage, headliner: string): VenueDjs.Adapters<Look,
 				end
 				NpcBody.hold(npc, false)
 				NpcBody.setAction(npc, nil)
+				markPrimary(npc, false)
 				for _, p in points do
 					local feet = world(p)
 					if not standsOn(npc, feet) then
