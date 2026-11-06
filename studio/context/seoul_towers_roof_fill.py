@@ -22,7 +22,8 @@ roof edge's line on it [(u, z), ...] by rising u, the slot's lit band SLOT_H tal
         hole's z0..z1 where the hole meets it
     build_floor_lines(rows, tower, lines, k, z0, z1, holes, slot, put) -> parts: each floor line whose parts overlap
         z0..z1 (seoul_towers_facade.floor_extent), its slab edge and spandrel on facet k cut at each hole and at the
-        slot where their heights meet
+        slot where their heights meet; with oak (seoul_towers_fill_cuts.Oak) a slab edge within its heights and reach
+        stands flush with the outline there (brief 46 item 15)
     slot_at, slot_spans: seoul_towers_fill_cuts' (re-exported)
 The cutting round holes and along the slot is seoul_towers_fill_cuts' (cells, member_spans, gone). `put(role)` gives
 a part's meta, flags and model (the caller's).
@@ -202,10 +203,11 @@ def _vertex_cuts(tower, lines, v, holes):
 
 
 # ---------------------------------------------------------------------------------------------------- floor lines
-def _facet_box(rows, lines, k, line_z, depth_in, z_end, full_w, depth, gone, finish, put):
+def _facet_box(rows, lines, k, line_z, depth_in, z_end, full_w, depth, gone, finish, put, ends=None, inside=False):
     """The rule's facetBox for a floor-line part on facet k (its lines at line_z = (bottom, top), depth_in inside the
     outline, full_w wide centred on the facet, depth deep, rising to z_end), less the u spans gone (on the glass line
-    at the bottom; a span reaching a facet end runs on past it)."""
+    at the bottom; a span reaching a facet end runs on past it), and with ends (seoul_towers_fill_cuts.flush_ends) kept
+    only between them (inside) or only outside them."""
     lo, hi = lines.at(line_z[0], depth_in), lines.at(line_z[1], depth_in)
     n = len(lo)
     k1 = (k + 1) % n
@@ -218,6 +220,9 @@ def _facet_box(rows, lines, k, line_z, depth_in, z_end, full_w, depth, gone, fin
     pieces = [(c / 2 - full_w / 2, c / 2 + full_w / 2)]
     for d0, d1 in FC.merge_spans(cuts):
         pieces = [p for a, b in pieces for p in ((a, min(b, d0)), (max(a, d1), b))]
+    if ends is not None:
+        span = sorted(FC.along(lo, k, p) for p in ends)
+        pieces = (FC.within if inside else FC.beyond)(pieces, *span)
     parts = 0
     for d0, d1 in pieces:
         if d1 - d0 < TR.MIN_LEG:
@@ -235,7 +240,7 @@ def _facet_box(rows, lines, k, line_z, depth_in, z_end, full_w, depth, gone, fin
     return parts
 
 
-def build_floor_lines(rows, tower, lines, k, z0, z1, holes, slot, put):
+def build_floor_lines(rows, tower, lines, k, z0, z1, holes, slot, put, oak=None):
     slab_in = (GLASS_IN + SET - SLAB_OUT) / 2
     spandrel_in = GLASS_IN + (SET - SPANDREL_OUT) / 2
     parts = 0
@@ -247,10 +252,17 @@ def build_floor_lines(rows, tower, lines, k, z0, z1, holes, slot, put):
         face = lines.at(z, GLASS_IN - SPANDREL_OUT)
         n = len(outer)
         k1 = (k + 1) % n
+        gone = FC.gone(holes, slot, z - EDGE, z + EDGE)
+        ends = (FC.flush_ends(outer[k], outer[k1], oak, GLASS_IN + SET + SLAB_OUT)
+                if FC.oak_meets(oak, z - EDGE, z + EDGE) else None)
         parts += _facet_box(rows, lines, k, (z - EDGE, z + EDGE), slab_in, z + EDGE,
                             math.hypot(outer[k1][0] - outer[k][0], outer[k1][1] - outer[k][1]),
-                            GLASS_IN + SET + SLAB_OUT, FC.gone(holes, slot, z - EDGE, z + EDGE), ST.FIN_SLAB,
-                            put(ROLE["slab"]))
+                            GLASS_IN + SET + SLAB_OUT, gone, ST.FIN_SLAB, put(ROLE["slab"]), ends)
+        if ends is not None:   # brief 46 item 15: along the oak the slab edge stands flush with the outline
+            flush = lines.at(z, 0.0)
+            parts += _facet_box(rows, lines, k, (z - EDGE, z + EDGE), (GLASS_IN + SET) / 2, z + EDGE,
+                                math.hypot(flush[k1][0] - flush[k][0], flush[k1][1] - flush[k][1]), GLASS_IN + SET, gone,
+                                ST.FIN_SLAB, put(ROLE["slab"]), ends, inside=True)
         zb, zt = z - EDGE - SPANDREL + SET, z - EDGE + SET
         parts += _facet_box(rows, lines, k, (zb, zt), spandrel_in, zt,
                             math.hypot(face[k1][0] - face[k][0], face[k1][1] - face[k][1]),

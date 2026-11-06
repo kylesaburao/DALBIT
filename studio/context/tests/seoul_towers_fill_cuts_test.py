@@ -67,6 +67,26 @@ def test_cuts_by_height(chord, line):
            f"cells: the slot's end within MERGE of the hole's side runs lit to it ({lit})")
 
 
+def test_flush_along_oak():
+    """flush_ends finds the outer line's stretch within the oak's reach; within and beyond split spans there."""
+    oak = FC.Oak([(10.0, 1.0), (20.0, 1.0)], 5.0, 13.0, 2.0)
+    ends = FC.flush_ends((0.0, 0.0), (30.0, 0.0), oak)
+    report(ends is not None and 8.0 <= ends[0][0] <= 10.0 and 20.0 <= ends[1][0] <= 22.0,
+           f"flush_ends: the stretch within reach, a step past it ({ends})")
+    past = FC.flush_ends((12.0, 0.0), (18.0, 0.0), oak)
+    report(past[0][0] < 12.0 and past[1][0] > 18.0, f"flush_ends: past the line's ends when they're within reach ({past})")
+    back = FC.flush_ends((30.0, 9.0), (0.0, 9.0), oak, 7.0)
+    report(back is not None, "flush_ends: the part's back face within reach counts")
+    report(FC.flush_ends((0.0, 9.0), (30.0, 9.0), oak) is None, "flush_ends: None out of reach")
+    report(FC.back_clear((30.0, 9.0), (0.0, 9.0), oak, 7.0)[1][0] < 10.0 and FC.back_clear((19.0, 3.0), (11.0, 3.0), oak, 1.0) is None,
+           "back_clear: the stretch whose back face stays out of reach, or None")
+    report(FC.oak_meets(oak, 9.0, 10.0) and not FC.oak_meets(oak, 14.0, 15.0) and not FC.oak_meets(None, 9.0, 10.0),
+           "oak_meets: by heights; no oak meets nothing")
+    report(FC.along([(0.0, 0.0), (10.0, 0.0), (10.0, 5.0)], 0, (3.0, 2.0)) == 3.0, "along: a point's distance along the edge")
+    report(FC.within([(0.0, 10.0)], 2.0, 4.0) == [(2.0, 4.0)] and FC.beyond([(0.0, 10.0)], 2.0, 4.0) == [(0.0, 2.0), (4.0, 10.0)],
+           "within and beyond split a span")
+
+
 def main():
     lines = Square()
     edge = edge_points()
@@ -98,6 +118,7 @@ def main():
     whole = FC.slot_lines(lines, 4, edge).get(0, [])
     report(len(whole) >= 2 and all(z is not FC.SLOT_GAP for _, z in whole), "without on: one unbroken line on edge 0")
     test_cuts_by_height(chord, line)
+    test_flush_along_oak()
     print("ALL PASS" if not FAILS else f"{len(FAILS)} FAILED")
     sys.exit(1 if FAILS else 0)
 

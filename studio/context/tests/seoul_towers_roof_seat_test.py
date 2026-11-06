@@ -25,6 +25,7 @@ from pathlib import Path
 CONTEXT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(CONTEXT))
 PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
+import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_joint as TJ  # noqa: E402
@@ -415,8 +416,59 @@ def check_archive_and_absent(ctx, stub):
            f"seat (its windows the other modules')")
 
 
+def check_shoe_pieces():
+    """shoe_pieces: an edge line past the box's corner cuts it above the oak, on the tower's side; a line clear of it
+    leaves it whole, as no oak depth does."""
+    shoe = {RS.ENV_C: (0.0, 0.0, 10.0), RS.ENV_S: (6.0, 6.0, 14.0), RS.ENV_YAW: 0.0}
+    root = (0.0, 100.0)
+    edge = [(-10.0, 1.0, 15.0), (10.0, 1.0, 15.0)]
+    got = RS.shoe_pieces(shoe, edge, root, 8.0)
+    want_top = 1.0 - RS.SHOE_ROOF_GAP
+    report(len(got) == 2 and got[0][1:] == (3.0, 7.0) and got[1][1:] == (7.0, 17.0)
+           and abs(max(p[1] for p in got[1][0]) - want_top) < 1e-9 and min(p[1] for p in got[1][0]) == -3.0
+           and sorted(got[0][0]) == sorted(RS.box_rect(shoe)),
+           f"shoe_pieces: the whole box under the oak, cut SHOE_ROOF_GAP {RS.SHOE_ROOF_GAP} on the tower's side above "
+           f"({got})")
+    clear = [(-10.0, 5.0, 15.0), (10.0, 5.0, 15.0)]
+    report(len(RS.shoe_pieces(shoe, clear, root, 8.0)) == 1 and len(RS.shoe_pieces(shoe, edge, root, 0.0)) == 1,
+           "shoe_pieces: whole when the edge line misses the box, or the roof publishes no oak depth")
+    rows = SR.RowWriter()
+    model = rows.model("Probe", 0, SR.STREAM_DEFAULT)
+    RS._build_shoe(rows, shoe, got, 0, model)
+    report(rows.count() >= 3, f"_build_shoe: a cut shoe builds its lower box and its fan's wedges ({rows.count()} rows)")
+
+
+def check_oblique_seat_and_merge():
+    """_in_facade: a corner inside the outline seats a shoe whose back centre stays out (brief 46 item 15); _at_shoe: a
+    sample within near of a hole's side is at the shoe."""
+    outline = [(-10.0, -10.0), (10.0, -10.0), (10.0, 0.0), (-10.0, 0.0)]
+    spring = {RS.SP_POINT: (4.0, 3.0, 0.0)}
+    corner = {RS.ENV_C: (0.0, 3.0, 0.0), RS.ENV_S: (8.0, 6.5, 2.0), RS.ENV_YAW: 0.0}
+    clear = {RS.ENV_C: (0.0, 8.0, 0.0), RS.ENV_S: (8.0, 6.5, 2.0), RS.ENV_YAW: 0.0}
+    report(RSC._in_facade(corner, spring, outline)[0] and not RSC._in_facade(clear, spring, outline)[0],
+           "_in_facade: a corner inside the outline seats the shoe; a box wholly outside doesn't")
+    cells = {0: ((), [(0.5, 0.6, 0.0, 10.0)], ())}
+    report(RSC._at_shoe(cells, [(0, 0.49)], 5.0, 0.02) and not RSC._at_shoe(cells, [(0, 0.49)], 5.0),
+           "_at_shoe: within near of a hole's side counts")
+    slot_z = 5.0
+    lit = {0: (((RSC.RF.SLOT, 0.5, 0.6, 4.0, 4.0, 6.0, 6.0),), (), ((0.5, slot_z), (0.6, slot_z)))}
+    report(RSC._slot_z(lit, [(0, 0.5 - RSC.U_EPS / 2)], slot_z) == slot_z,
+           "_slot_z: a sample rounded just off the slot line's end reads on it")
+
+
+def check_bridged_gap(ctx):
+    """bridged_gap: on a plain outline it is slot_gap (nothing to bridge)."""
+    t = next(x for x in ST.tower_records(ctx, sources=DESIGN) if x["key"] == RS.TOWER_KEYS[0])
+    lines = RC.Lines(t, {})
+    far = (5000.0, 5000.0, 99.0)
+    report(abs(RS.bridged_gap(lines, far) - RS.slot_gap(lines, far)) < 1e-9, "bridged_gap: slot_gap with no pocket")
+
+
 def main():
+    check_shoe_pieces()
+    check_oblique_seat_and_merge()
     ctx = make_ctx()
+    check_bridged_gap(ctx)
     check_face_band(ctx)
     check_overlap()
     stub = Stub(ctx)
