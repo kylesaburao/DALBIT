@@ -236,7 +236,7 @@ scope:clean()                                      -- newest first; the scope st
 ```
 
 **P9. Retiring a file.** Leave the file; stop requiring it. A Script that would still run gets `"Disabled": true` in its
-`.meta.json`. Never delete or rename a mapped file (`docs/ops/rojo.md` "Rojo quirks").
+`.meta.json`. Never make a mapped folder vanish (`docs/ops/rojo.md` "Rojo quirks").
 
 ## Asset names (the user, 2026-10-31)
 
