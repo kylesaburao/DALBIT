@@ -4286,7 +4286,8 @@ local function baselineLasers()
 	local ClubSweep = require("../client/ClubSweep")
 	local raveP = assert(ClubRave.params(Kit.ClubLife.Client))
 	local detail = Kit.Detail
-	local GAP = 1 / venue.Show.Flash.MaxRate
+	-- the ease's gap as RigStadiumSetup wires it: a fade-in ramp, on the floor's rate
+	local GAP = 1 / venue.Show.Flash.CalmRate
 	local DT = 1 / 60
 	local BEAT = 0.5
 	local baseValues: StadiumBaseLasers.Values = {
