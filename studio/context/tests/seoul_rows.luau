@@ -184,6 +184,7 @@ local function base(): Set
 			K.Lights,
 			{ part = 5, class = s(R.Light.Point), range = 8, brightness = 1, colour = s(LED), enabled = B.True }
 		),
+		row(K.Lights, { part = 2, class = s(R.Light.Kit .. "GardenBollard"), shadows = B.False, enabled = B.True }),
 	}
 	t[K.Attachments] = {
 		row(K.Attachments, { part = 2, name = s("A0"), ox = 1, oy = 2, oz = 3 }),
@@ -242,7 +243,7 @@ local section = Mock.new("Model")
 Mock.waits = 0
 local counts = SeoulRows.build(section, base(), SeoulPlan, kit)
 check(
-	counts.parts == 11 and counts.lights == 3 and counts.models == 2,
+	counts.parts == 11 and counts.lights == 4 and counts.models == 2,
 	`counts {counts.parts}, {counts.lights}, {counts.models}`
 )
 check(Mock.waits == 1, `under Root.chunk writes it yields once, at the end ({Mock.waits} waits)`)
@@ -391,6 +392,12 @@ check(
 	soffit ~= nil and soffit.Enabled == false and soffit.Shadows == true,
 	"a kit: light through Kit.light, Enabled and Shadows as the row"
 )
+local DAY_NIGHT = Kit.Atmosphere.DayNight.tag
+check(
+	tilted ~= nil and tilted:FindFirstChild("GardenBollard") ~= nil and tilted:HasTag(DAY_NIGHT),
+	"a kit: light of a DayNight kind tags its part for the sky's DayNight"
+)
+check(ball ~= nil and not ball:HasTag(DAY_NIGHT), "a kit: light of any other kind leaves its part untagged")
 local point = ball ~= nil and ball:FindFirstChild("PointLight") or nil
 check(point ~= nil and point.Range == 8 and point.Color == Kit.Palette.LedWhite[2], "a point light")
 local a0 = tilted ~= nil and tilted:FindFirstChild("A0") or nil
