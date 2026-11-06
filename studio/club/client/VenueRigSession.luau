@@ -19,17 +19,21 @@
 --     TimeLength, whether it jumped by VenueStep.jumped at the venue's Rave.NominalBeat, the venue having no beat
 --     clock, and no forced scene); the heads' BASELINE levels go on the bus (VenueHeadLevels.write: the track, its
 --     TimePosition, the last session frame's energy as the swell, the player's reduce motion as calm); the session
---     steps once (VenueStep.frame) and StadiumRig renders it. With no music player the rig rests dark, its head levels
---     cleared, warned once. The head levels run on ECLIPSE's published rave values (ClubRave.params of
+--     steps once (VenueStep.frame); the bus's wash takes the frame (RoomWash.write under the venue's Show.Families.Wash,
+--     calm the player's reduce motion); the session's colours take the frame's accent, that wash and whether the
+--     level's lasers take the accent (VenueColours.frame, VenueHeadLevels.lasersTakeAccent; true with no levels), and
+--     StadiumRig renders the frame in them. With no music player the rig rests dark, its head levels and wash cleared,
+--     warned once. The head levels run on ECLIPSE's published rave values (ClubRave.params of
 --     Kit.ClubLife.Client, Kit's publishing of Kit.ClubLife.Rave), the venue's hard list (Kit.Sound.Party of its
 --     Lists.Hard), Kit.ClubLife.Tempo, the heads' cue list of the venue's Show.Cues (RaveShow.trackCues) and its
 --     Show.Flash.MaxRate; a venue whose Rave isn't Kit.ClubLife.Rave (published values of its own don't exist) or
 --     whose values don't parse warns once and its heads' BASELINE stays dark. The venue's Beams are read once at start
---     (VenueBeams.of, a bad value warned once). Values: the heads' light Kit.Light.ClubHead's Brightness and Color (the
---     venue's own colour), its beams' Kit.Detail.BEAM_T and BEAM_GLOW_T, its SpotLight Angle the Beams' headAngle
+--     (VenueBeams.of, a bad value warned once). Colours, ECLIPSE's: white Kit.LightColorLed, blue Kit.LightColorBlue,
+--     each room accent's by RoomSettings.Accents (violet Kit.LightColorUv, red Kit.ClubLife.Rave.RedLight). Values: the
+--     heads' light Kit.Light.ClubHead's Brightness, its beams' Kit.Detail.BEAM_T and BEAM_GLOW_T, its SpotLight Angle the Beams' headAngle
 --     (nil: the built one); with every cone value set (VenueBeams.hasCones) the drawn cones and floor patches
 --     (StadiumCones, from the Beams' cone and patch values) stand in for the built beams; the lasers' the venue's
---     Show.RoomClub (LaserT, LaserBrightness, LaserWidth) in Kit.LightColorLed, the width times the Beams' laserWidth,
+--     Show.RoomClub (LaserT, LaserBrightness, LaserWidth), the width times the Beams' laserWidth,
 --     the brightness the Beams' laserBrightness and LightEmission its laserEmission where set (nil: the room's, the
 --     built emission); every level in Kit.Detail.BEAM_FADE_STEPS steps.
 --     The bowl's haze (StadiumHaze) starts with the rig: its values the venue entry's Haze (StadiumHaze.Values) and
@@ -41,7 +45,8 @@
 --     With no show session (deps.show nil: the venue's heads off or its manifest missing) it warns and runs nothing
 --     (RaveRigSession.idle)
 --   RaveRigSession.stop(session) stops it: its connections off, the cones and the haze destroyed (its Scope cleaned:
---     StadiumRig.close, StadiumHaze.stop), the rig back as built (StadiumRig.rest) and the bus's head levels cleared
+--     StadiumRig.close, StadiumHaze.stop), the rig back as built (StadiumRig.rest) and the bus's head levels and wash
+--     cleared
 -- State: each session's own; the module holds none. Nothing it sets replicates. ModuleScript at
 -- ReplicatedStorage.DalbitClub.VenueRigSession. Mirror of studio/club/client/VenueRigSession.luau.
 -- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau (its header has the sources).
@@ -53,17 +58,21 @@ local ClubRave = require("./ClubRave")
 local RaveRigSession = require("./RaveRigSession")
 local RaveShow = require("./RaveShow")
 local RaveRigVenue = require("./RaveRigVenue")
+local RoomSettings = require("./RoomSettings")
+local RoomWash = require("./RoomWash")
 local StadiumHeads = require("./StadiumHeads")
 local StadiumLasers = require("./StadiumLasers")
 local StadiumCones = require("./StadiumCones")
 local StadiumHaze = require("./StadiumHaze")
 local StadiumRig = require("./StadiumRig")
 local VenueBeams = require("./VenueBeams")
+local VenueColours = require("./VenueColours")
 local VenueHeadLevels = require("./VenueHeadLevels")
 local VenueShows = require("./VenueShows")
 local VenueStep = require("./VenueStep")
 local VenuePlans = require("./VenuePlans")
 local ClubWarn = require("./ClubWarn")
+local ShowTypes = require("./Show/ShowTypes")
 local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
 
@@ -132,14 +141,12 @@ local function values(
 	beams: VenueBeams.Beams
 ): (StadiumHeads.Values, StadiumLasers.Values, StadiumCones.Values?)
 	local head, D, room = Kit.Light.ClubHead, Kit.Detail, venue.Show.RoomClub
-	local c: Color3 = head.Color
 	local cones = conesOf(beams)
 	local width, brightness = beams.laserWidth, beams.laserBrightness
 	local headValues: StadiumHeads.Values = {
 		brightness = head.Brightness,
 		coreT = D.BEAM_T,
 		glowT = D.BEAM_GLOW_T,
-		venue = { x = c.R, y = c.G, z = c.B },
 		steps = D.BEAM_FADE_STEPS,
 		angle = beams.headAngle,
 		cones = cones ~= nil,
@@ -148,11 +155,28 @@ local function values(
 		laserT = room.LaserT,
 		brightness = if brightness ~= nil then brightness else room.LaserBrightness,
 		width = if width ~= nil then room.LaserWidth * width else room.LaserWidth,
-		colour = Kit.LightColorLed,
 		steps = D.BEAM_FADE_STEPS,
 		emission = beams.laserEmission,
 	}
 	return headValues, laserValues, cones
+end
+
+-- a colour as the show's Vec3
+local function vec(c: Color3): ShowTypes.Vec3
+	return { x = c.R, y = c.G, z = c.B }
+end
+
+-- the rig's colours, ECLIPSE's (the header's): each room accent's through RoomSettings.Accents' pairing
+local function paletteOf(): VenueColours.Palette
+	local byName: { [string]: Color3 } = {
+		[ClubRave.VIOLET] = Kit.LightColorUv,
+		[ClubRave.RED] = Kit.ClubLife.Rave.RedLight,
+	}
+	local accents: { [string]: ShowTypes.Vec3 } = {}
+	for name, accent in RoomSettings.Accents do
+		accents[accent] = vec(byName[name])
+	end
+	return { white = vec(Kit.LightColorLed), blue = vec(Kit.LightColorBlue), accents = accents }
 end
 
 -- the heads' BASELINE levels on ECLIPSE's published rave values (the header's), or nil, warned, when the venue's Rave
@@ -251,7 +275,9 @@ local function renderer(
 	rig: StadiumRig.Rig,
 	music: () -> AudioPlayer?,
 	levels: VenueHeadLevels.Levels?,
-	haze: StadiumHaze.Handle?
+	haze: StadiumHaze.Handle?,
+	wash: RoomWash.Handle,
+	colours: VenueColours.Colours
 )
 	local player = Players.LocalPlayer
 	local venue, comfort, stepper = deps.venue, show.comfort, show.stepper
@@ -266,6 +292,7 @@ local function renderer(
 				lit = false
 				StadiumRig.rest(rig)
 				VenueHeadLevels.clear(deps.bus)
+				RoomWash.off(wash)
 			end
 			if not warned then
 				warned = true
@@ -301,7 +328,10 @@ local function renderer(
 		if haze ~= nil then
 			StadiumHaze.write(haze, energy, dt)
 		end
-		StadiumRig.render(rig, frame, dt)
+		RoomWash.write(wash, frame, calm)
+		local takes = if levels ~= nil then VenueHeadLevels.lasersTakeAccent(levels) else true
+		VenueColours.frame(colours, frame.accent, deps.bus.wash, takes)
+		StadiumRig.render(rig, frame, colours, dt)
 		lit = true
 	end
 end
@@ -315,10 +345,14 @@ function VenueRigSession.start(deps: Deps): Session
 	local scope = Scope.new()
 	local beams = VenueBeams.of(deps.venue, ClubWarn.new(MODULE, deps.warn))
 	local heads, lasers, cones = values(deps.venue, beams)
-	local rig = StadiumRig.new(
-		deps.rig,
-		{ manifest = show.manifest, heads = heads, lasers = lasers, cones = cones, warn = deps.warn }
-	)
+	local rig = StadiumRig.new(deps.rig, {
+		manifest = show.manifest,
+		heads = heads,
+		lasers = lasers,
+		headWhite = deps.bus.headWhite,
+		cones = cones,
+		warn = deps.warn,
+	})
 	scope:add(function()
 		StadiumRig.close(rig)
 	end)
@@ -337,12 +371,16 @@ function VenueRigSession.start(deps: Deps): Session
 	end)
 	local music = musicOf(scope, deps.venue.Zone)
 	local levels = levelsOf(deps, show)
-	scope:add(RunService.RenderStepped:Connect(renderer(deps, show, rig, music, levels, haze)))
+	local wash =
+		RoomWash.new({ show = { Families = { Wash = deps.venue.Show.Families.Wash } }, warn = deps.warn }, deps.bus)
+	local colours = VenueColours.new(paletteOf(), deps.bus.ROLE, deps.warn)
+	scope:add(RunService.RenderStepped:Connect(renderer(deps, show, rig, music, levels, haze, wash, colours)))
 	return {
 		scope = scope,
 		release = function()
 			StadiumRig.rest(rig)
 			VenueHeadLevels.clear(deps.bus)
+			RoomWash.off(wash)
 		end,
 	}
 end

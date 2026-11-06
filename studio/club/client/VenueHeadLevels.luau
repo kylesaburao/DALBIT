@@ -28,6 +28,9 @@
 --     on a frame the cones give no look. No track: every head 0 (the venue session gives no heads either)
 --   VenueHeadLevels.clear(bus)
 --     the bus's head levels and whites cleared (the rig at rest)
+--   VenueHeadLevels.lasersTakeAccent(h) -> boolean
+--     whether the last write's level's fixtures take the accent on the lasers (RaveRigLasers.writeRoom's rule); true
+--     with no level (no write yet, no track, no grid, or a level with no values: Club)
 -- With the cones' Mirror on (ECLIPSE's halo pairs, which a manifest doesn't carry) every head keeps its own place,
 -- warned once. A cue list that can't be made (RaveShow.trackCues gives nil, warned there) runs the track with no cues:
 -- every section MAIN, by the swell.
@@ -83,6 +86,8 @@ export type Levels = {
 	-- the tracks with no grid (warned once)
 	gridless: { [string]: boolean },
 	warnOnce: ClubWarn.Warner,
+	-- the header's lasersTakeAccent, set by write
+	lasersTake: boolean,
 }
 
 local VenueHeadLevels = {}
@@ -92,12 +97,23 @@ function VenueHeadLevels.new(deps: Deps): Levels
 	if deps.params.cones.Mirror == true then
 		warnOnce(MIRROR)
 	end
-	return { deps = deps, headCues = RaveHeadCues.new(), grids = {}, gridless = {}, warnOnce = warnOnce }
+	return {
+		deps = deps,
+		headCues = RaveHeadCues.new(),
+		grids = {},
+		gridless = {},
+		warnOnce = warnOnce,
+		lasersTake = true,
+	}
 end
 
 function VenueHeadLevels.clear(bus: Target)
 	table.clear(bus.heads)
 	table.clear(bus.headWhite)
+end
+
+function VenueHeadLevels.lasersTakeAccent(h: Levels): boolean
+	return h.lasersTake
 end
 
 -- the track's grid, made once (a track with none kept in gridless, warned once)
@@ -143,6 +159,7 @@ function VenueHeadLevels.write(
 )
 	local deps = h.deps
 	local P, heads = deps.params, deps.heads
+	h.lasersTake = true
 	if trackKey == nil then
 		steady(bus, heads, DARK)
 		return
@@ -159,11 +176,12 @@ function VenueHeadLevels.write(
 	f.breath, f.base, f.phraseBase = swell, GRID_BASE, GRID_BASE
 	f.unison, f.forced, f.n, f.fastest, f.factor = nil, nil, heads, 1 / deps.flashMaxRate, OWN_LAP
 	local s = RaveHeadCues.frame(h.headCues, grid.cues, P, f)
+	local L = s.L
+	h.lasersTake = L == nil or L.fixtures.Lasers == true
 	if s.coneLook == nil and s.momentBlend == nil then
 		steady(bus, heads, glow)
 		return
 	end
-	local L = s.L
 	local fixtures = if L ~= nil and L.fixtures ~= nil then L.fixtures else P.clubFixtures
 	local wash = fixtures.Wash == true
 	for n = 1, heads do
