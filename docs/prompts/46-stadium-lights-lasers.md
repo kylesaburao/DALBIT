@@ -200,6 +200,9 @@ Settled by the director so nothing is left open:
     surroundings must pass the plan checks. It ships in the second delivery, not holding the rig delivery. Item 25's
     swaps use the stairs only, and the incoming DJ sets off the walk's length before the track change (the user, the
     rec), so a counter is empty as briefly as possible.
+28. **After the stage lift** (b1's questions, the user, 2026-11-06): the plain concrete core stays as built (the rec). Staff
+    keep a pit teleport (the user; the rec was removing it): a staff teleport stop on the open pit floor, separate from any
+    lift, labelled B1 PIT as today, alongside B1 DOCK and B2 PLANT. The stop must be clear of the stair and the core.
 
 ## Checks and delivery
 
