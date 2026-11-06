@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The stairs below the Seoul 2100 stadium (brief 42 answers 8, 44, 45 and 46; builder s5's contract): every Stair
-record (the stage pit's square spiral round the stage lift, the switchbacks, the straight concourse stairs), as rows
+record (the stage pit's square spiral round its core, the switchbacks, the straight concourse stairs), as rows
 in the writer w. Python 3, stdlib only; not run by Rojo (.py). Called by seoul_below.py as
 `build(ctx, layout, w, kit)`; every helper and house constant comes through `kit` (seoul_below_kit), so a test may pass
 a wrapper.
@@ -23,7 +23,7 @@ Reading a Stair record (contract "Layout records")
   there; the other element's wall carries the exits on that side. A well with beside or openings records cuts no foot or
   head exit of its own (its corridors' openings are its exits). openings (optional): [{side, s, width, z, height}], a
   plain opening cut in that side's wall (s from the side's middle along +u on a v side, +v on a u side; its sill z
-  absolute) where a corridor ends on the well's outer face. The core (the stage lift's shaft) is another owner's; the
+  absolute) where a corridor ends on the well's outer face. The core (the stage spiral's: the pit module's) is another owner's; the
   flights wrap it, and its faces count as walls.
 - The foot exit is an opening DOOR_H high, a flight wide, where the first flight's walking line runs back into the
   well wall; the head exit is the same where the last flight's line runs on into the wall, when the stair arrives
@@ -46,9 +46,7 @@ Reading a Stair record (contract "Layout records")
   and nor is a landing at its top, which is that floor (the spiral's last step onto s2's deck).
 - A flight or landing whose soffit would come less than DOOR_H over the floor under it is built solid to the floor
   (as the house's lower flight); over another flight or landing it is a waist or slab with DOOR_H clear, or
-  ValueError. A solid flight's treads over the exit lane of a lift door at the stair's floor (seoul_below_lifts.
-  exit_lane, an aisle wide and deep; layout["Lifts"]) stay on a waist, as they must keep the door walkable: ValueError
-  when such a tread's soffit is under DOOR_H.
+  ValueError.
 - Open edges: each tread's and landing's edge is walled (the well wall or the core beside it), joined (another tread
   or landing within a riser), or open. An open edge over a drop of more than a riser gets the glass guard.
 - Joints (BUILDER.md "Joints"): a flight's guard or wall rail running on in line along a landing's edge meets the
@@ -57,7 +55,7 @@ Reading a Stair record (contract "Layout records")
   switchback's eye stands between the two flight guards, glass to glass face and cap rail to cap rail face, its cap
   rail ramped from one flight's cap rail to the other's.
 - A landing's level plate stands AVATAR_H over it, or lower under a low head (plate_z), or not at all at the head.
-- Level names come from the lift stops (layout["Lifts"][i]["stops"], {ko, en, z}): a landing at a stop's level is
+- Level names come from the stage's levels and the lift stops (layout["StageLevels"], layout["Lifts"][i]["stops"], {ko, en, z}): a landing at a stop's level is
   signed with it, any other landing with the level the stair climbs to.
 
 The Pit and the Hub (the ring walls, floors, thresholds, the hub's sump and roof) are seoul_below_pit's; this module
@@ -68,8 +66,6 @@ Lights: a HwaWalkDown glow line under each flat soffit over a landing, one Led o
 import math
 import sys
 
-import seoul_below_lifts as lifts
-from seoul_below_base import AISLE
 from seoul_rows import LIGHT_KIT
 
 ROLE_STAIR = "stair"   # the Meta role of the stairs' parts: house.basement.stair.<nnn>
@@ -181,7 +177,6 @@ class Surface:
         self.kind, self.f, self.u0, self.u1, self.v0, self.v1, self.z0 = kind, f, u0, u1, v0, v1, z0
         self.name, self.fl = name, flight
         self.solid = False
-        self.hollow = frozenset()   # a solid flight's treads (1 to n - 1) on a waist: over a lift's exit lane
         self.opening = None   # the upper floor's opening test (_head_opening), set by _stair
 
     def contains(self, x, y, tol=EPS):
@@ -276,31 +271,6 @@ def settle(surfs, floor_z, H):
         s.solid = clear < H["DOOR_H"]
 
 
-def door_lanes(lift_records, floor_z):
-    """The exit lanes (plan rectangles) of the lift doors standing on the floor at floor_z."""
-    return [lifts.exit_lane(rec, AISLE, AISLE) for rec in lift_records
-            if any(abs(stop["z"] - floor_z) <= RISER_TOL for stop in rec["stops"])]
-
-
-def hollow_treads(s, lanes, floor_z, H):
-    """A solid flight's treads over any of the lanes (plan polygons): they stay on the waist. ValueError when a
-    tread's soffit there is under DOOR_H over the floor."""
-    if s.kind != SURF_FLIGHT or not s.solid:
-        return frozenset()
-    T, hollow = s.fl["T"], set()
-    for lane in lanes:
-        local = [_local(s.f, x, y) for x, y in lane]
-        us, vs = [p[0] for p in local], [p[1] for p in local]
-        for k in range(1, s.fl["n"]):
-            if min(us) < k * T - EPS and max(us) > (k - 1) * T + EPS and min(vs) < s.v1 - EPS and max(vs) > s.v0 + EPS:
-                soffit = s.underside((k - 1) * T, H) - floor_z
-                if soffit < H["DOOR_H"] - RISER_TOL:
-                    raise ValueError("seoul_below_stair: %s tread %d stands in a lift's exit lane with %.2f under it, "
-                                     "under DOOR_H %s" % (s.name, k, soffit, H["DOOR_H"]))
-                hollow.add(k)
-    return frozenset(hollow)
-
-
 def edge_state(s, x, y, z_s, surfs, well_f, well, core_f, core, floor_z, R, reach=0.0):
     """What lies beyond a surface's edge at plan (x, y) (a probe just past it), for walking height z_s: EDGE_WALL
     (outside the well, inside the core or within `reach` of it, where a guard would stand against its face, or a
@@ -324,7 +294,7 @@ def edge_state(s, x, y, z_s, surfs, well_f, well, core_f, core, floor_z, R, reac
 
 
 def _near_core(core_f, core, x, y, reach=0.0):
-    """Whether plan (x, y) lies inside the core (the stage lift's shaft) grown by reach."""
+    """Whether plan (x, y) lies inside the core grown by reach."""
     if core is None:
         return False
     u, v = _local(core_f, x, y)
@@ -416,28 +386,25 @@ def runs(segs, state):
 
 
 def _flight(em, s, kit, H):
-    """A flight's steps (solid to the floor, or a riser each on a sloped waist with wedges filling under each step;
-    a solid flight's hollow treads on a waist of their own run), its nosings and the Led on its middle nosing."""
+    """A flight's steps (solid to the floor, or a riser each on a sloped waist with wedges filling under each step),
+    its nosings and the Led on its middle nosing."""
     g, f = s.fl, s.f
-    n, R, T, W, z0 = g["n"], g["R"], g["T"], g["W"], g[FL_Z0]
+    n, R, T, L, W, z0 = g["n"], g["R"], g["T"], g["L"], g["W"], g[FL_Z0]
     slab, S, FIN = H["LANDING_SLAB"], kit.FLAG_STRUCT, kit.FIN
-    waisted = [k for k in range(1, n) if not s.solid or k in s.hollow]
     for k in range(1, n):
         top = z0 + k * R
-        bottom = top - R if k in waisted else s.floor_z
+        bottom = s.floor_z if s.solid else top - R
         em.box(f, (k - 0.5) * T, 0.0, bottom, T, W, top - bottom, FIN["wall"], "step", S)
-        if k in waisted:  # the notch between the step's underside and the waist: a right angle at its top front
+        if not s.solid:  # the notch between the step's underside and the waist: a right angle at its top front
             em.wedge(f, (k - 0.5) * T, 0.0, z0 + (k - 2) * R, W, T, R, FIN["wall"], "step", S, yaw=90.0, roll=180.0)
-    if waisted:
+    if not s.solid:
         a = math.atan(R / T)
         sa, ca = math.sin(a), math.cos(a)
         hp = slab * ca
         top0 = z0 - R  # the waist's top line through every step's back bottom corner
-        u_tl, u_end = (waisted[0] - 1) * T, waisted[-1] * T  # the run of the waisted treads
-        z_tl = top0 + u_tl * R / T
-        u_br, z_br = u_end + hp * sa, top0 + u_end * R / T - hp * ca
-        em.box(f, (u_tl + u_br) / 2, 0.0, (z_tl + z_br) / 2 - hp / 2, W, (u_end - u_tl) / ca, hp, FIN["wall"], "waist",
-               S, yaw=90.0, roll=-math.degrees(a))
+        u_br, z_br = L + hp * sa, top0 + L * R / T - hp * ca
+        em.box(f, u_br / 2, 0.0, (top0 + z_br) / 2 - hp / 2, W, L / ca, hp, FIN["wall"], "waist", S, yaw=90.0,
+               roll=-math.degrees(a))
     gt, gw = H["DIFFUSER_T"], H["GLOW_W"]
     lights = 0
     for i in range(n):  # a Glow strip on the top of every riser face, the top one the upper landing's edge
@@ -909,7 +876,8 @@ def _check_openings(ops, side, name):
 
 
 def _levels(layout):
-    out = []
+    """The levels (z, ko, en) a plate may name, the stage's first: they win where a lift's stop stands as near."""
+    out = [(lv["z"], lv["ko"], lv["en"]) for lv in layout.get("StageLevels", [])]
     for lift in layout.get("Lifts", []):
         for st in lift.get("stops", []):
             out.append((st["z"], st["ko"], st["en"]))
@@ -925,7 +893,7 @@ def _level_name(levels, z):
 
 def _landing_dress(em, s, states, surfs, ceiling_z, levels, kit, H, core_f=None, core=None):
     """A landing's level plate on its first walled run long enough (else on the core's face beside the flight arriving
-    at it, as the spiral's round the stage lift), and its downlight under the flat soffit over it. Returns the
+    at it, as the spiral's round its core), and its downlight under the flat soffit over it. Returns the
     lights."""
     lit = 0
     cx, cy = s.f.pt((s.u0 + s.u1) / 2, (s.v0 + s.v1) / 2)
@@ -1026,7 +994,7 @@ def _head_opening(stair, flights, H, frame_cls):
     return inside
 
 
-def _stair(w, kit, H, stair, counter, in_pit, levels, lift_records=()):
+def _stair(w, kit, H, stair, counter, in_pit, levels):
     """One Stair record into its own model. Returns (model, lights)."""
     if stair.get("kind") not in KINDS:
         raise ValueError("seoul_below_stair: %s's kind %r isn't one of %s" % (stair.get("name"), stair.get("kind"),
@@ -1044,9 +1012,6 @@ def _stair(w, kit, H, stair, counter, in_pit, levels, lift_records=()):
         s.head = well["z1"] if well is not None else stair.get(KEY_HEAD, math.inf)
         s.opening = opening
     settle(surfs, floor_z, H)
-    lanes = door_lanes(lift_records, floor_z)
-    for s in surfs:
-        s.hollow = hollow_treads(s, lanes, floor_z, H)
     well_f = frame_cls(well["cx"], well["cy"], 0.0, well["yaw"]) if well is not None else None
     core_f = frame_cls(core["cx"], core["cy"], 0.0, core["yaw"]) if core is not None else None
     if core is None and well is not None:
@@ -1129,12 +1094,14 @@ def _without_edge_steps(stair):
 
 
 def pit_cores(layout):
-    """The cores (the stage lift's shaft) of the stairs standing inside the Pit: the pit floor's holes."""
+    """The cores of the stairs standing inside the Pit: the pit floor's holes, each a solid block the pit builds up to
+    its stair's head (`top`, the upper floor's underside; the pit's own z1 for a stair with none)."""
     pit = layout.get("Pit")
     if pit is None:
         return []
     rg = ring(pit)
-    return [st["core"] for st in layout.get("Stairs", []) if _rect_in_pit(st.get("core"), pit, rg)]
+    return [dict(st["core"], top=st.get(KEY_HEAD, pit["z1"])) for st in layout.get("Stairs", [])
+            if _rect_in_pit(st.get("core"), pit, rg)]
 
 
 def build(ctx, layout, w, kit):
@@ -1147,4 +1114,4 @@ def build(ctx, layout, w, kit):
     rg = ring(pit) if pit is not None else None
     for stair in layout.get("Stairs", []):
         stair = _without_edge_steps(stair)
-        _stair(w, kit, H, stair, counter, _in_pit(stair, pit, rg), levels, layout.get("Lifts", ()))
+        _stair(w, kit, H, stair, counter, _in_pit(stair, pit, rg), levels)

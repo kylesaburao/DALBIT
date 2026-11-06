@@ -13,7 +13,7 @@ encoded rows, read back through seoul_rows.reader) and the fit-out's Parts spans
   head's floor and the house's guard over it, BALUSTRADE_H and its cap rail), a riser well up to its top, the pit up to the deck's heads
   (zones and heads grown by a wall, the walls round them), or inside a Structure record's rect up to its own z1;
 - nothing rises over s2's deck heads (the Heads wholly inside the Pit's ring) above the head's floor, grown by a wall,
-  but the lift module's own parts (the stage lift's landing and glass head): the stage spiral arrives through the deck
+  but the lift module's own parts (a head stop's landing and glass head): the stage spiral arrives through the deck
   and stops under it;
 - every lift part at a deck stop (a Lift whose footprint, its shaft record's rect, lies inside a deck head, a stop at
   that head's floor) above the deck's floor inside the footprint grown by s2's deck trim (seoul_stadium_stage's
@@ -293,9 +293,8 @@ def check_deck_lifts(ctx, T, boxes, spans, kit):
                     or all(_inside(allowed, q) for q in rect)):
                 continue
             over.append((rec["id"], i, round(max(_past(rec["shaft"], q) for q in rect), 3)))
-    return (not over and (not heads or bool(seen)), f"every lift part over a deck stop ({', '.join(seen)}) inside its "
-            f"footprint grown by s2's deck trim {trim:.2f}" + (f": {len(over)} out, {over[:SHOW]}" if over else "")
-            + (": no lift at a deck stop" if heads and not seen else ""))
+    return (not over, f"every lift part over a deck stop ({', '.join(seen)}) inside its "
+            f"footprint grown by s2's deck trim {trim:.2f}" + (f": {len(over)} out, {over[:SHOW]}" if over else ""))
 
 
 def _plan_hull(row):

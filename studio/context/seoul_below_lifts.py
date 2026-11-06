@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The five lifts below the Seoul 2100 stadium (brief 42 answers 44, 59 to 61; s5's fit-out contract): for every Lift
+"""The lifts below the Seoul 2100 stadium (brief 42 answers 44, 59 to 61; s5's fit-out contract): for every Lift
 record, the shaft and, at each stop, the landing Moonlight's lift runtime (studio/lifts, b3's tower banks) binds, and
 the bank record b3 reads (LiftFields). Pure Python 3, stdlib only; build emits rows into the section's writer.
 
@@ -28,11 +28,10 @@ the stops are unchanged):
   floor (the stop's z), with no roof: the car runs on up into the other section's enclosure. It carries `landing`, the
   path under Workspace of the other section's landing model (where that section's door leaves stand, a tower's named
   from Kit.Lifts.Service.DoorName), and its LiftFields floor's lobby is that path; no other stop carries one.
-- The stage lift's deck stop (head True, the top stop, no lobby): its landing wall is a short stainless wall DOOR_H
-  high on the deck carrying the leaves, and over the deck the shaft is the glass head s2 asked for (model `<id>_Head`:
-  stainless corner posts, glass on the closed sides and over the door wall, a ring beam and a roof). It is a flush
-  stop: the door face is the edge of s2's deck opening, so only the stop plate (SIGN_T) stands out of it, inside the
-  trim round that opening.
+- A head stop (head True, the top stop, no lobby; no lift in the plan has one): its landing wall is a short stainless
+  wall DOOR_H high on the floor carrying the leaves, and over the floor the shaft is a glass head (model `<id>_Head`:
+  stainless corner posts, glass on the closed sides and over the door wall, a ring beam and a roof). With flush, the
+  door face is the edge of the floor's opening, so only the stop plate (SIGN_T) stands out of it.
 
 Conventions
 - door_yaw: the plan direction out of the car through its door into the landing. The working frame of a lift is the
@@ -82,9 +81,9 @@ FULL_TURN = 360.0
 QUARTER_TURN = 90.0
 HALF_TURN = 180.0
 TOL = 1e-6               # why: float noise in plan arithmetic, far under any part size
-TELEPORT_KEYS = frozenset(("PIT", "DOCK", "PLANT"))  # answer 61: the stage pit, the dock and the plant level's stops
+TELEPORT_KEYS = frozenset(("DOCK", "PLANT"))  # the dock's and the plant level's stops
 GROUP = "Below"          # the banks' staff teleport group, its own field (b3: never derived from a model's name)
-KEY_WORD = re.compile(r"[A-Za-z0-9]+")  # a stop key is one word (PIT, DOCK, L1), so <id>_<key> splits once
+KEY_WORD = re.compile(r"[A-Za-z0-9]+")  # a stop key is one word (DOCK, PLANT, L1), so <id>_<key> splits once
 
 
 def _names():

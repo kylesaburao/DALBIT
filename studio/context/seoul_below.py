@@ -6,7 +6,7 @@ s1's seoul_plan.py loads this file with runpy and calls:
     checks(ctx, tables) -> list     (passed, message) pairs
     plate_openings(ctx) -> list     the district plate's openings for this section (reads no section table)
     raft_slots(ctx) -> list         the towers' raft slots, the Below table's RaftSlots (reads no section table)
-    stadium_heads(ctx) -> dict      s2's slab cuts over my stairs and the stage lift (reads no section table)
+    stadium_heads(ctx) -> dict      s2's slab cuts over my stairs (reads no section table)
     layout(ctx) -> Layout           the layout in the local frame (seoul_below_layout's; the render and the tests)
     luau_types(ctx) -> dict         LiftFields' Luau type (seoul_below_lifts.LIFT_FIELDS_TYPE), which the module exports
 
@@ -29,7 +29,7 @@ pads, risers, rig footings and megacolumns, s4's towers' footprints (ctx.footpri
 their agreed figures. House values come from Plan.luau's and Kit.luau's text and the district plate from
 district_plan.py's DETAIL_GROUND text; none is retyped.
 
-Exports: Levels, Pit, Hub, Rooms, Corridors, Galleries, Stairs, Lifts, Risers, Dock, Structure, Drainage, Zones, Heads,
+Exports: Levels, StageLevels ({z, ko, en}: the stage spiral's level names), Pit, Hub, Rooms, Corridors, Galleries, Stairs, Lifts, Risers, Dock, Structure, Drainage, Zones, Heads,
 RaftSlots, PlateOpenings, StaffSpots, Lowest, PartEstimate, Choices. RaftSlots (answer 100, the towers' owner cuts the
 raft from it): raft_slots(ctx), per tower gallery its slot's rects {tower (its English name), poly (a plan rect,
 counter-clockwise), z0 (my L1 slab's underside), z1 (the lobby floor's top, the tower interiors' design_plan
@@ -47,7 +47,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
-    CHOICES, DOOR_H, S1_PLATE_CUT, grow, heading, rect_poly, DOCK_PASSAGE, RAMP_HEAD, RAMP_HEAD_KEY,
+    CHOICES, DOOR_H, S1_PLATE_CUT, STAGE_LEVELS, STOP_NAMES, grow, heading, DOCK_PASSAGE, RAMP_HEAD,
+    RAMP_HEAD_KEY,
 )
 from seoul_below_yard import HEAD_DOOR, HEAD_DOOR_FROM, HEAD_DOOR_LINE, HEAD_DOOR_TO, NO_DOOR  # noqa: E402
 from seoul_below_routes import (  # noqa: E402
@@ -151,7 +152,7 @@ def step_off(E, f):
 def stadium_heads(ctx):
     """s2's slab cuts, the one source of the Heads s2 owns (it reads no section table): each straight stair's cut
     over its treads lacking DOOR_H under the slab plus the guard line, the spiral's opening over its pieces lacking
-    DOOR_H under the deck, the stage lift's footprint at the deck. Plan studs, counter-clockwise vertices."""
+    DOOR_H under the deck. Plan studs, counter-clockwise vertices."""
     L = layout(ctx)
     E = Exporter(ctx)
     O = L.O
@@ -175,8 +176,6 @@ def stadium_heads(ctx):
     out["deck_spiral"] = dict(name="DeckSpiral", poly=ccw(E.poly(rect_union_outline(rects))), step_off=step_off(E, last),
                               pieces=[ccw(E.poly([(r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3])]))
                                       for r in rects])
-    lift, core = O["lift"], L.spiral["core"]
-    out["deck_lift"] = dict(name="DeckLift", poly=ccw(E.poly(rect_poly(lift["c"], 0, *core))))
     return out
 
 
@@ -320,8 +319,8 @@ def layout_table(ctx):
     none = door_fields(E, {})      # s2's heads have no door: one record shape
     heads = [dict(name=h["name"], owner="s2", points=h["poly"], z=L.O["concourse_top"], **none)
              for h in sh["concourse"] + [sh["arrival"]]]
-    heads += [dict(name=sh[k]["name"], owner="s2", points=sh[k]["poly"], z=L.O["deck_top"], **none)
-              for k in ("deck_spiral", "deck_lift")]
+    heads.append(dict(name=sh["deck_spiral"]["name"], owner="s2", points=sh["deck_spiral"]["poly"], z=L.O["deck_top"],
+                      **none))
     for h in L.heads:
         if h["owner"] != "s2":
             heads.append(dict(name=h["name"], owner=h["owner"], points=E.poly(h["poly"]), z=h["z"],
@@ -331,6 +330,8 @@ def layout_table(ctx):
     table = dict(
         Choices=dict(CHOICES),
         Levels={k: v for k, v in L.H.items()},
+        StageLevels=[dict(z=z, ko=STOP_NAMES[k][0], en=STOP_NAMES[k][1])
+                     for k, z in zip(STAGE_LEVELS, (L.pit["z0"], L.O["deck_top"]))],
         Pit=ring_record(E, L.pit), Hub=ring_record(E, L.hub),
         Rooms=[rooms[r["name"]] for r in L.rooms if r["name"] not in vest and r["name"] not in (hall, passage)],
         Corridors=[corridor_record(E, L, c) for c in L.corridors],

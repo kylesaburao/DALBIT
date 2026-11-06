@@ -1,6 +1,6 @@
 --!strict
 -- The Seoul plan's lift banks at server start (brief 42 answers 6, 10, 19, 26, 44 and 49 to 61): the three towers'
--- banks and the five lifts below the stadium's street, read from ServerStorage.DalbitContext.SeoulPlan through
+-- banks and the lifts below the stadium's street, read from ServerStorage.DalbitContext.SeoulPlan through
 -- LiftTowerRows.seoul with Kit's values (LiftTowerRows.config). Kit reads no SeoulPlan; the lifts' runtime adds these
 -- banks to Kit.Lifts.Towers' (LiftBanks.towers) and the sky's server adds their staff teleports to the panel's
 -- (DalbitSky's SkyTeleports). Thin glue: the reading is LiftTowerRows', offline-tested.

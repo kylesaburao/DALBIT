@@ -189,7 +189,6 @@ def joined_pairs(L):
         for key, z, lobby, head, staff in lf["stops"]:
             if lobby:
                 pairs.add(frozenset((lf["id"], lobby)))
-    pairs.add(frozenset((LIFT_IDS["stage"], "pit")))
     if L.dock is not None:
         pairs.add(frozenset((LIFT_IDS["goods"], L.dock["hall"]["name"])))
     for st in L.stairs:
@@ -306,7 +305,7 @@ def check_stairs(L):
                     if not any(inside_convex(q, h) for h in heads) and ceiling - z < DOOR_H - 1e-6:
                         why.append(f"headroom {ceiling - z:.2f} at riser {k + 1} outside the head")
         if st["kind"] == "spiral":
-            why += spiral_fails(L, L.spiral["pieces"], L.spiral["riser"], L.spiral["door_side"])
+            why += spiral_fails(L, L.spiral["pieces"], L.spiral["riser"])
             turn = sum(f["risers"] for f in st["flights"][:4]) * L.spiral["riser"]
             if turn < DOOR_H + STAIR_T:
                 why.append(f"a turn rises {turn:.2f}")

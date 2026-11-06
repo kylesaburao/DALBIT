@@ -283,7 +283,7 @@ test(
 		local extras: { TeleportTargets.Extra } = {
 			{ key = "Needle_Lobby", label = "L LOBBY", group = T, x = 1, y = 2, z = 0 },
 			{ key = "Needle_SkyFloor", label = "270 SKY DECK", group = T, x = 1, y = 2, z = 2660 },
-			{ key = "StageLift_PIT", label = "B1 STAGE PIT", group = B, x = 3, y = 4, z = -20 },
+			{ key = "GoodsLift_DOCK", label = "B1 DOCK", group = B, x = 3, y = 4, z = -20 },
 		}
 		local out, accepted, refused = TeleportTargets.extend(published, extras, split(panel.TeleportGroupIds), SEP)
 		eq(#refused, 0, "refused")
@@ -301,7 +301,7 @@ test(
 		eq(#groups, 3, "Moonlight, SEOUL TOWERS and BELOW")
 		eq(groups[2].id, T, "the towers second")
 		eq(groups[2].chips[2].label, "270 SKY DECK", "the sky deck's chip")
-		eq(groups[3].chips[1].key, "StageLift_PIT", "the pit under BELOW")
+		eq(groups[3].chips[1].key, "GoodsLift_DOCK", "the dock under BELOW")
 	end
 )
 

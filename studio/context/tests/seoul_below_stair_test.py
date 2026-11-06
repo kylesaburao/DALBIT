@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline checks of studio/context/seoul_below_stair.py and seoul_below_pit.py (brief 42, s5's stairs, the stage pit and
 the hub) on synthetic records: a
-square spiral round an 8.7 x 9 stud lift shaft from L1 (-20) to under the DJ deck (its well to the deck's underside,
+square spiral round an 8.7 x 9 stud core from L1 (-20) to under the DJ deck (its well to the deck's underside,
 7.33), 8 wide flights with corner landings, inside a 60-gon pit wall of r 26.7 with four gallery openings; a
 20-riser switchback 12 wide (L2 to L1) round a one-stud eye; a straight 20-riser concourse stair 12 wide (L1 to the
 concourse at 0). Built into the shared RowWriter (seoul_rows.py) through the kit (seoul_below_kit.py), it checks:
@@ -16,11 +16,9 @@ seoul_below_routes lays the stage spiral out), checks that no landing is built a
 stands over the deck top and that the flight guards and cap rails clipped at its head stay at or under it. A third,
 a three-flight stair whose two lower flights stand either side of a spine (the well's `spine`, a lobby stair's),
 checks the spine's wall rises from the well's floor to its z and that the flights' sides on it carry no guard, as
-against the same stair without the spine. A fourth, a flight whose soffit lacks DOOR_H (so solid) over a lift's door at
-the stair's floor, as the stage spiral stands over the stage lift's pit door, checks that the treads over the door's
-exit lane stay on a waist and the rest stay solid, that seoul_below_fitchecks.exit_blockers finds the door blocked
-without the lift's record and clear with it, finds a missing floor, and that a tread too low for DOOR_H over the lane is
-refused. Exits nonzero on a failure. Run from the repo root:
+against the same stair without the spine. A fourth, a solid flight in front of a lift's door, checks that
+seoul_below_fitchecks.exit_blockers finds the door blocked by it, clear without it, and finds a missing floor and a floor
+at the stop's level. Exits nonzero on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_below_stair_test.py
 """
 import math
@@ -56,7 +54,7 @@ R, DOOR_H, SLAB = H["STAIR_RISER"], H["DOOR_H"], H["LANDING_SLAB"]
 
 M = seoul_plan.M_PER_STUD  # metres a stud, for the archive's metre figures below
 PIT_C = (100.0, 50.0)
-CORE_W, CORE_D, FLIGHT_W = 8.7, 9.0, 8.0     # the brief's shaft and 8-wide flights (answer 45 corrected)
+CORE_W, CORE_D, FLIGHT_W = 8.7, 9.0, 8.0     # the core and 8-wide flights (answer 45 corrected)
 CORE_YAW = 15.0                               # turned, so frames are exercised
 Z_L1, Z_L2, DECK_UNDER, DECK_TOP = -20.0, -40.0, 2.2 / M, 2.5 / M
 
@@ -401,10 +399,13 @@ check("every stair part inside its well's envelope", not bad, bad[:5])
 pit_model = len(STAIRS) + 1
 rg = stair.ring(PIT)
 ap_in = rg["ri"] * math.cos(rg["half"])
-bad, on_vertex = [], set()
+bad, on_vertex, core_blocks = [], set(), []
 for i, r in enumerate(rows):
     if r[P["model"]] != pit_model or fin(r) != kit.FIN["wall"] or r[P["cz"]] < PIT["z0"]:
         continue  # the wall, not the slab under the floor
+    if math.hypot(r[P["cx"]] - PIT_C[0], r[P["cy"]] - PIT_C[1]) <= TOL:
+        core_blocks.append(r)  # the spiral's core, not the wall
+        continue
     for p in sr.corners(r):
         d = math.hypot(p[0] - PIT["cx"], p[1] - PIT["cy"])
         if not (ap_in - TOL <= d <= rg["ro"] + TOL):
@@ -413,6 +414,10 @@ for i, r in enumerate(rows):
         if abs(d - rg["ro"]) <= TOL:
             on_vertex.add((round(p[0], 2), round(p[1], 2)))
 check("pit wall between its inscribed 60-gons", not bad, bad[:5])
+core_zs = [q[2] for r in core_blocks for q in sr.corners(r)]
+check("the spiral's core is one block from the floor's slab to the pit's top",
+      len(core_blocks) == 1 and abs(min(core_zs) - (PIT["z0"] - H["FINISH_T"] - H["LANDING_SLAB"])) <= TOL
+      and abs(max(core_zs) - PIT["z1"]) <= TOL, len(core_blocks))
 check("pit wall's outer vertices on r + t/2 (%d of %d)" % (len(on_vertex), rg["n"]), len(on_vertex) == rg["n"],
       len(on_vertex))
 inner_floor = [r for r in rows if r[P["model"]] == pit_model and fin(r) == kit.FIN["floor"]]
@@ -651,7 +656,7 @@ check("a spine's wall rises from the well's floor to its z", top_sp is not None 
 check("the flights' sides on a spine carry no guard (fewer guards than without it)", g_sp < g_no, (g_sp, g_no))
 check("no two solid parts of the three-flight stair overlap", not ov4, ov4[:3])
 
-# ---- a lift's exit under a flight (the fourth build)
+# ---- a lift's exit behind a flight (the fourth build)
 EXIT_FLOOR = 0.0
 EXIT_W = 7.0          # the flight's width
 EXIT_RISERS = 4
@@ -679,20 +684,13 @@ def exit_rows(z0, lifts_table):
     return wx
 
 
-wx_on = exit_rows(EXIT_Z0, [EXIT_LIFT])
-rows_on = sr.reader(wx_on.tables()).decoded()[sr.KEY_PARTS]
-rows_off = sr.reader(exit_rows(EXIT_Z0, []).tables()).decoded()[sr.KEY_PARTS]
+rows_on = sr.reader(exit_rows(EXIT_Z0, [EXIT_LIFT]).tables()).decoded()[sr.KEY_PARTS]
 stop = EXIT_LIFT["stops"][0]
-blocked, _ = fc.exit_blockers(EXIT_LIFT, stop, fc._boxes(rows_off), H)
-clear, floored = fc.exit_blockers(EXIT_LIFT, stop, fc._boxes(rows_on), H)
-check("a solid flight over a lift's door blocks its exit without the lift's record", len(blocked) > 0, len(blocked))
-check("the treads over the exit lane on a waist leave it clear to DOOR_H", not clear,
-      [(r[1][:4], r[2], r[3]) for r in clear[:3]])
+blocked, _ = fc.exit_blockers(EXIT_LIFT, stop, fc._boxes(rows_on), H)
+clear, floored = fc.exit_blockers(EXIT_LIFT, stop, [], H)
+check("a solid flight in front of a lift's door blocks its exit", len(blocked) > 0, len(blocked))
+check("with no parts its exit is clear to DOOR_H", not clear, clear)
 check("no floor at the exit lane's middle is reported", not floored, floored)
-solid_steps = [r for r in rows_on if fin(r) == kit.FIN["wall"] and min(q[2] for q in sr.corners(r)) <= EXIT_FLOOR + TOL]
-check("the tread outside the exit lane stays solid to the floor", len(solid_steps) == 1, len(solid_steps))
-ovx = kit.overlaps(wx_on)
-check("no two solid parts of the part-hollow flight overlap", not ovx, ovx[:3])
 floor_w = sr.RowWriter()
 kit.Frame(EXIT_LIFT["shaft"]["cx"], EXIT_LIFT["shaft"]["cy"], 0.0, 0.0).box(
     floor_w, -EXIT_SHAFT_W, 0.0, EXIT_FLOOR - H["STAIR_RISER"], EXIT_SHAFT_W, EXIT_SHAFT_W, H["STAIR_RISER"],
@@ -701,12 +699,6 @@ kit.Frame(EXIT_LIFT["shaft"]["cx"], EXIT_LIFT["shaft"]["cy"], 0.0, 0.0).box(
 floor_rows = sr.reader(floor_w.tables()).decoded()[sr.KEY_PARTS]
 _, on_floor = fc.exit_blockers(EXIT_LIFT, stop, fc._boxes(floor_rows), H)
 check("a floor at the stop's level under the exit lane is found", on_floor, on_floor)
-refused = False
-try:
-    exit_rows(EXIT_FLOOR + H["DOOR_H"], [EXIT_LIFT])
-except ValueError:
-    refused = True
-check("a tread too low for DOOR_H over a lift's exit lane is refused", refused, refused)
 
 ok = all(results)
 print("seoul_below_stair: %s (%d checks)" % ("PASS" if ok else "FAIL", len(results)))
