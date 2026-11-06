@@ -15,11 +15,12 @@
 --     the rave's record for one session: its colour and transparency caches. fallback is what the rays exclude when the
 --     rig has no Lasers model.
 --   LaserAims.clearColours(h), LaserAims.clearLevels(h)
---     drop the colours made (on new values or a new rig) and the transparency steps made (on new values); a beam's or
---     lens's written key stays on its LaserSystem record, so an unchanged key isn't written again.
+--     drop the colours made (on new values or a new rig) and the transparency steps made (on new values). Clearing the
+--     colours marks every written key on the last units written stale, so the next write shows the new colour; a stale
+--     key still hands back (LaserSystem.handBackColours).
 --   LaserAims.writeClub(h, ctx, c, params, accent)
---     Club: the lasers stay ClubRig's but for their colour (Rave_ClubLaserColor), through LaserSystem.colours; at Blue they
---     keep ClubRig's.
+--     Club: the lasers stay ClubRig's but for their colour (Rave_ClubLaserColor), through LaserSystem.colours; at Blue their
+--     built colours, handed back once.
 --   LaserAims.write(h, ctx, c, params, accent)
 --     Rave and Event: every unit (c.units) through LaserSystem.drive, each beam from ClubRave.beam after ClubRave.lasers. A
 --     beam's yaw of 1 is the fan's half and the level's sweep either side of the unit's aim; its tilt runs from LaserRise
@@ -70,6 +71,8 @@ for _, name in CLUB_LASER do
 end
 -- the laser colours' keys: White, an accent's name, or Club's toned accent (Club_<accent>)
 local WHITE_KEY = "White"
+-- a written key whose colour was cleared: no key equals it, so the next write lands
+local STALE_KEY = "Stale"
 local CLUB_PREFIX = "Club_"
 local CLUB_KEY: { [string]: string } = table.freeze({
 	[ClubRave.VIOLET] = CLUB_PREFIX .. ClubRave.VIOLET,
@@ -128,6 +131,8 @@ export type RaveFrame = {
 }
 export type Rave = {
 	fallback: Instance,
+	-- the units last written, whose keys clearing the colours marks stale
+	units: { Unit },
 	frame: RaveFrame,
 	-- the beams' colour sequences and the lenses' colours by key, made once
 	beamSeqs: { [string]: ColorSequence },
@@ -357,6 +362,7 @@ function LaserAims.new(fallback: Instance): Rave
 	local lens: Lens = { dim = 0, key = lensKey, colour = lensColour }
 	return {
 		fallback = fallback,
+		units = {},
 		frame = frame,
 		beamSeqs = beamSeqs,
 		lensColours = lensColours,
@@ -385,6 +391,16 @@ end
 function LaserAims.clearColours(h: Rave)
 	table.clear(h.beamSeqs)
 	table.clear(h.lensColours)
+	for _, u in h.units do
+		for _, b in u.beams do
+			if b.colour ~= nil then
+				b.colour = STALE_KEY
+			end
+		end
+		if u.colour ~= nil then
+			u.colour = STALE_KEY
+		end
+	end
 end
 
 function LaserAims.clearLevels(h: Rave)
@@ -394,6 +410,7 @@ end
 
 -- the frame's values of the session's, the rig's and the rave's, and the drive's
 local function fill(h: Rave, ctx: Ctx, c: Cache, params: ClubRave.Params, accent: string?)
+	h.units = c.units
 	local f = h.frame
 	f.state, f.accentLight, f.accentLens = ctx.state, ctx.accentLight, ctx.accentLens
 	f.accent, f.steps, f.max, f.tone = accent, c.steps, c.laserMax, params.ClubLaserTone
@@ -410,6 +427,7 @@ end
 
 function LaserAims.writeClub(h: Rave, ctx: Ctx, c: Cache, params: ClubRave.Params, accent: string?)
 	if params.ClubLaserColor == CLUB_LASER.Blue then
+		LaserSystem.handBackColours(c.units)
 		return
 	end
 	fill(h, ctx, c, params, accent)
@@ -420,7 +438,11 @@ end
 
 function LaserAims.write(h: Rave, ctx: Ctx, c: Cache, params: ClubRave.Params, accent: string?)
 	local state = ctx.state
-	ClubRave.lasers(state, params, if c.units[1] ~= nil then #c.units[1].beams else 0)
+	local most = 0
+	for _, u in c.units do
+		most = math.max(most, #u.beams)
+	end
+	ClubRave.lasers(state, params, most)
 	fill(h, ctx, c, params, accent)
 	h.frame.span = c.laserFan / 2 + c.laserSweep * state.L.SweepScale
 	excludeRays(h, c)
