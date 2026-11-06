@@ -1452,6 +1452,7 @@ modules.ClubRigState = {}
 modules.ClubRigLed = Mock.load(ledSrc, "ClubRigLed", modules)
 modules.RigWatch = Mock.load(watchSrc, "RigWatch", modules)
 local RigWatch = modules.RigWatch
+modules.VenueLevel = VenueLevel
 modules.StadiumStrips = Mock.load(stripsSrc, "StadiumStrips", modules)
 local StadiumStrips = modules.StadiumStrips
 modules.VenuePlans = Mock.load(plansSrc, "VenuePlans", modules)
@@ -1513,7 +1514,6 @@ modules.RoomSettings = RoomSettings
 modules.RoomWash = RoomWash
 modules.EclipseShow = EclipseShow
 modules.SeoulRoom = SeoulRoom
-modules.VenueLevel = VenueLevel
 modules.ClubNames = ClubNames
 modules.StadiumFixtures = Mock.load(fixturesSrc, "StadiumFixtures", modules)
 local VenueRigSession = Mock.load(sessionSrc, "VenueRigSession", modules)
@@ -2990,6 +2990,17 @@ check(near(towerPart.Transparency, ledT(0.5)), "a tagged model outside the rig m
 check(near(linePart.Transparency, ledT(0.5)), "a tagged part alone moves with its domain's level")
 check(near(strips[1].part.Transparency, ledT(0.5)), "the rig's runs bind with no rig to look under")
 check(foreignPart.Transparency == 0, "another venue's part stays as built")
+-- a hit lifts the strips: the room's levels held at least LED_PEAK times the hit, and a louder level kept
+fullLevels(0)
+StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0, 1)
+check(near(towerPart.Transparency, ledT(D.LED_PEAK)), "a hit lifts a dark panel to LED_PEAK")
+fullLevels(0)
+StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0, 0)
+check(near(towerPart.Transparency, ledT(0)), "with the hit gone it's the room's level again")
+fullLevels(0.9)
+StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0, 1)
+check(near(towerPart.Transparency, ledT(0.9)), "a level over LED_PEAK stays its own")
+fullLevels(0.5)
 local late = tower(venue.Id)
 local latePart = outsidePart(late, WALL1.domainId, 3)
 fixtureAdded:Fire(late)
