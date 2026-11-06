@@ -23,7 +23,9 @@
 --     window, with no hit its end on that line at the reach but for the head clip and the streaming limit (BeamLimit),
 --     whose rules hold at the new angles (a pylon lens's rising beam at ZMax over the roof, a ring lens above ZMax at the
 --     radius, a floor never reached); a stubbed hit shortens a beam to the hit, at a moved aim too; another pylon's
---     compound and speaker stop a beam, its own don't, at an inward aim too; a ring laser has no own; a still beam
+--     compound and speaker stop a beam, its own don't, at an inward aim too; a ring laser has no own; the rig's steel is on
+--     no list, so on a stub ray that honours the list over the real built parts a pylon laser's and a ring laser's beams end
+--     on a ring, a ring laser's own ring beyond its lens stops it, and its own lens, which its origin stands in, doesn't; a still beam
 --     doesn't recast or write before the refresh, a moved one does, a y alone too, a dark one doesn't and a relit one
 --     does; at full down tilt no point of any beam goes under LaserMinZ, with or without a hit past it; over the x and y
 --     measured no point stands in a pylon landing's head height, the beam's own pylon's included; an accent ray takes the accent where the level's lasers
@@ -1131,15 +1133,15 @@ check(otherSpeaker, "another pylon's speakers and the PA stop a beam")
 check(ringsNoOwn, "a ring laser has no own speakers")
 check(restOfRig, "the rig's other fixtures don't stop a beam")
 local frameSteel = section:FindFirstChild(StadiumRigNames.FrameModel)
-local frameOut = frameSteel ~= nil
+local frameIn = frameSteel ~= nil
 for _, key in pylons do
 	local set = {}
 	for _, inst in StadiumLaserStops.paramsFor(rig.stops, key).FilterDescendantsInstances do
 		set[inst] = true
 	end
-	frameOut = frameOut and excluded(set, frameSteel)
+	frameIn = frameIn and not excluded(set, frameSteel)
 end
-check(frameOut, "the rig's frame doesn't stop a beam")
+check(frameIn, "the rig's frame stops a beam")
 -- the exclusion holds at an inward aim: a stub whose ray meets the caster's own compound 5 studs out and any other's 60 out
 -- answers each cast by its list, so every beam ends at the other's
 local OWN_AT, OTHER_AT = 5, 60
@@ -1180,6 +1182,120 @@ for _, key in laserKeys do
 	end
 end
 check(passesOwn, "at an inward aim a laser's own compound doesn't stop it and another's does")
+-- the real steel: a stub ray that honours the Exclude list over every built part, for the one laser under test (the
+-- others' rays hit nothing), so a beam's end is where the list and the built geometry put it
+local function steelStops()
+	local RING_CHUNK = string.match(framePySrc, '\nCHUNK_RINGS = "(%w+)"')
+	assert(RING_CHUNK ~= nil, "seoul_production_rig.py names its rings' chunk")
+	local builtParts: { any } = {}
+	for _, d in section:GetDescendants() do
+		if d:IsA("BasePart") then
+			table.insert(builtParts, d)
+		end
+	end
+	-- the distance along a world ray (dir a vector, its length the ray's) where it enters the part's box, or nil
+	local function slabHit(part: any, origin: any, dir: any): number?
+		local cf = part.CFrame
+		local rel = origin - cf.Position
+		local lo, hi = 0, 1
+		for _, axis in { { cf.RightVector, part.Size.X }, { cf.UpVector, part.Size.Y }, { cf.LookVector, part.Size.Z } } do
+			local u = axis[1]
+			local at = rel.X * u.X + rel.Y * u.Y + rel.Z * u.Z
+			local along = dir.X * u.X + dir.Y * u.Y + dir.Z * u.Z
+			local half = axis[2] / 2
+			if along == 0 then
+				if math.abs(at) > half then
+					return nil
+				end
+			else
+				local a, b = (-half - at) / along, (half - at) / along
+				lo, hi = math.max(lo, math.min(a, b)), math.min(hi, math.max(a, b))
+				if lo > hi then
+					return nil
+				end
+			end
+		end
+		return lo * dir.Magnitude
+	end
+	-- the steel ray from the lens of key at the ray's x and y: the part each of its beams stopped on, and the distance
+	local function castOnSteel(key: string, y: number): (any?, number)
+		local lens = models[key]:FindFirstChild(R.Lens)
+		local from = lens.CFrame * lens:FindFirstChild(R.Origin).Position
+		local hitPart: any = nil
+		local hitAt = math.huge
+		laserHit = function(origin: any, dir: any, params: any): any
+			if (origin - from).Magnitude > 1e-3 then
+				return nil
+			end
+			local set = {}
+			for _, inst in params.FilterDescendantsInstances do
+				set[inst] = true
+			end
+			hitPart, hitAt = nil, math.huge
+			for _, part in builtParts do
+				local at = slabHit(part, origin, dir)
+				if at ~= nil and at < hitAt and not excluded(set, part) then
+					hitPart, hitAt = part, at
+				end
+			end
+			return if hitPart ~= nil
+				then { Position = origin + dir.Unit * hitAt, Normal = dir.Unit, Distance = hitAt }
+				else nil
+		end
+		StadiumRig.render(rig, scanFrame(0, y), colours, laserValues.refresh)
+		laserHit = nil
+		return hitPart, hitAt
+	end
+	-- a ray's y for an elevation in degrees, in the laser's class's window
+	local function yAtPitch(key: string, degrees: number): number
+		local window = LaserScan.window(scanClasses, SeoulShowPlan.Production.Names.LaserAim, rowOf[key].Aim)
+		assert(window ~= nil, key)
+		return (math.rad(degrees) - window.low) / (window.high - window.low)
+	end
+	local function isRing(part: any): boolean
+		local chunk = if part ~= nil then part.Parent else nil
+		return chunk ~= nil and string.sub(chunk.Name, 1, #RING_CHUNK) == RING_CHUNK and chunk.Parent == frameSteel
+	end
+	-- every beam of the laser ends at the distance
+	local function endsAt(key: string, at: number): boolean
+		for k = 1, BEAMS do
+			local o, now = laserEnd(key, k)
+			if math.abs((now - o).Magnitude - at) > laserValues.step + 1e-3 then
+				return false
+			end
+		end
+		return true
+	end
+	local PYLON_PITCH, RING_FAR_PITCH, RING_OWN_PITCH = 20, 2, 30
+	local pylonOut: string?, ringOut: string? = nil, nil
+	for _, key in laserKeys do
+		if rowOf[key].Aim == SeoulShowPlan.Production.Names.LaserAim.Out then
+			if rowOf[key].Pylon == 0 and ringOut == nil then
+				ringOut = key
+			elseif rowOf[key].Pylon ~= 0 and pylonOut == nil then
+				pylonOut = key
+			end
+		end
+	end
+	assert(pylonOut ~= nil and ringOut ~= nil, "the plan has pylon and ring Out lasers")
+	local pylonHit, pylonAt = castOnSteel(pylonOut, yAtPitch(pylonOut, PYLON_PITCH))
+	check(isRing(pylonHit) and endsAt(pylonOut, pylonAt), `a pylon laser's rising beam ends on a ring ({pylonAt})`)
+	local farHit, farAt = castOnSteel(ringOut, yAtPitch(ringOut, RING_FAR_PITCH))
+	local ownLens = models[ringOut]:FindFirstChild(R.Lens)
+	local ownOrigin = ownLens.CFrame * ownLens:FindFirstChild(R.Origin).Position
+	check(
+		isRing(farHit) and endsAt(ringOut, farAt) and farAt > ownLens.Size.Magnitude,
+		`a ring laser's beam passes under its own ring and ends on another ring across the bowl ({farAt})`
+	)
+	local ownHit, ownAt = castOnSteel(ringOut, yAtPitch(ringOut, RING_OWN_PITCH))
+	check(
+		isRing(ownHit) and endsAt(ringOut, ownAt) and ownAt > 0,
+		`a ring laser's own ring beyond its lens stops its beam there ({ownAt})`
+	)
+	local inOwnLens = slabHit(ownLens, ownOrigin, ownLens.CFrame.LookVector)
+	check(inOwnLens == 0, "a ring laser's origin stands in its own lens, which doesn't stop its beam")
+end
+steelStops()
 -- a fixture or compound streaming builds the lists again
 local leavingCompound = compound(1)
 local beforeList = #StadiumLaserStops.paramsFor(rig.stops, pylons[1]).FilterDescendantsInstances
