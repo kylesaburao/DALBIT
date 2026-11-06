@@ -7,7 +7,8 @@
 -- degrees on world -Z); the rates sum to density times the floor and keep the live puffs in ECLIPSE's order; the level's
 -- target holds energy to 0..1 (nil and NaN 0); advance eases toward it without passing it, steps only when the step
 -- changes, holds at dt 0 and jumps at Fade 0; density and transparency run thin to thick over the steps; a floor that
--- isn't an annulus, or no bands, gives no cells. Run from the repo root:
+-- isn't an annulus, or no bands, gives no cells; the tone runs from the base toward the wash in steps, says when it moved
+-- and goes back with no wash. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/stadium_haze.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...` (KitShim). It prints
 -- one line per test and ends with the totals; it exits with an error when a test fails.
@@ -211,6 +212,27 @@ test("a floor that isn't an annulus, or no bands, gives no cells", function()
 	eq(#StadiumHazePlan.cells(SeoulPlan, with({ Bands = 0 })), 0, "no bands")
 	eq(#StadiumHazePlan.cells(SeoulPlan, with({ Cells = 0 })), 0, "no cells")
 	eq(#StadiumHazePlan.cells(SeoulPlan, with({ Height = 0 })), 0, "no height")
+end)
+
+test("the tone runs from the base toward the wash in steps, and back with no wash", function()
+	local STEPS, SHARE = 10, 0.9
+	local base = { x = 1, y = 1, z = 1 }
+	local wash = { x = 0, y = 0.5, z = 1 }
+	local out = { x = -1, y = -1, z = -1 }
+	eq(StadiumHazePlan.tone(out, base, nil, SHARE, STEPS), true, "the first tone lands")
+	eq(out.x, 1, "no wash: the base")
+	eq(StadiumHazePlan.tone(out, base, nil, SHARE, STEPS), false, "the same tone isn't a change")
+	eq(StadiumHazePlan.tone(out, base, wash, SHARE, STEPS), true, "a wash moves it")
+	eq(out.x, 0.1, "toned by the share, in steps")
+	eq(out.y, 0.6, "each channel its own")
+	eq(out.z, 1, "a channel the wash shares stays")
+	eq(
+		StadiumHazePlan.tone(out, base, { x = 0.01, y = 0.5, z = 1 }, SHARE, STEPS),
+		false,
+		"under a step isn't a change"
+	)
+	eq(StadiumHazePlan.tone(out, base, nil, SHARE, STEPS), true, "the wash gone moves it back")
+	eq(out.x, 1, "to the base")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

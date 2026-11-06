@@ -206,6 +206,16 @@ test("the light: intensity 0 is off, levels in steps, the colour given, the angl
 	eq(out.angle, 180, "the angle held to the SpotLight's range")
 end)
 
+test("a boost takes a level past 1, in steps; no boost holds it at 1", function()
+	eq(FixturePose.level(1, STEPS), 1, "held to 1")
+	eq(FixturePose.level(2, STEPS, 1.5), 1.5, "the intensity held first, then the boost")
+	eq(FixturePose.level(0, STEPS, 1.5), 0, "dark stays dark")
+	local out = { on = false, level = 0, r = 0, g = 0, b = 0, angle = nil }
+	FixturePose.light({ fixtureId = "a", intensity = 1, valid = true }, COLOUR, STEPS, out, 1.5)
+	eq(out.level, 1.5, "the light takes the boost")
+	truthy(out.on, "and is on")
+end)
+
 test("a laser's ray levels", function()
 	eq(FixturePose.rayLevel(nil, STEPS), 0, "no ray is dark")
 	eq(FixturePose.rayLevel({ intensity = 1, valid = false }, STEPS), 0, "an invalid ray is dark")

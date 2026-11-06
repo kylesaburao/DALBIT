@@ -605,9 +605,76 @@ local function brightnessOf(role: RoomTypes.ColourRole): number
 end
 check(near(brightnessOf(ACCENT), COLOUR_BRIGHT), "a coloured ray writes the colour brightness")
 check(near(brightnessOf(RoomNames.ColourRole.ImpactWhite), WHITE_BRIGHT), "a white ray writes the full brightness")
+-- a quiet frame: a coloured beam keeps its cap and its level fades it through the Transparency; white takes the share
+local QUIET_SHARE, QUIET_LEVEL = 0.001, 0.5
+local quiet = frameOf(zeroX, QUIET_LEVEL, ACCENT)
+quiet.brightness = QUIET_SHARE
+LaserFan.write(colourFan, colourLaser, quiet, colours, 1 / 60)
+check(near(colourBeams[1].Brightness, COLOUR_BRIGHT), "a coloured ray keeps its brightness in a quiet frame")
+check(
+	colourBeams[1].Enabled and colourBeams[1].Transparency.level == QUIET_LEVEL,
+	"a coloured ray's level still fades it, through its Transparency"
+)
+local quietWhite = frameOf(zeroX, QUIET_LEVEL, RoomNames.ColourRole.ImpactWhite)
+quietWhite.brightness = QUIET_SHARE
+LaserFan.write(colourFan, colourLaser, quietWhite, colours, 1 / 60)
+check(near(colourBeams[1].Brightness, WHITE_BRIGHT * QUIET_SHARE), "a white ray takes the frame's brightness share")
 VenueColours.frame(colours, ACCENT_A, nil, false)
 check(near(brightnessOf(ACCENT), WHITE_BRIGHT), "an accent ray the level shows white writes the full brightness")
 VenueColours.frame(colours, ACCENT_A, nil, true)
+
+-- a level's look (LaserFan.looks, LaserFan.look): its transparency, width and sweep over the scan, the brightness kept
+local LOOK_CLUB = { LaserT = 0.2, LaserWidth = 1, SweepScale = 1 }
+local LOOK_HARD = { LaserT = 0.1, LaserWidth = 1.5, SweepScale = 1.5 }
+local LOOK_SCALE, LOOK_FAN_HALF, LOOK_SWEEP = 5, 25, 20
+local lookValues = table.clone(SCAN_VALUES) :: any
+lookValues.width = LOOK_CLUB.LaserWidth * LOOK_SCALE
+lookValues.looks = LaserFan.looks(lookValues, { Hard = LOOK_HARD }, LOOK_CLUB, LOOK_SCALE, LOOK_FAN_HALF, LOOK_SWEEP)
+local lookFan = LaserFan.new({
+	values = lookValues,
+	seq = seq,
+	paramsFor = function(_: string): any
+		return PARAMS
+	end,
+	plan = PLAN,
+	warn = warnOnce,
+})
+local lookModel, lookBeams = laser("ScanO")
+local lookLens = lookModel:FindFirstChild(R.Lens)
+local lookLaser = LaserFan.bind(lookFan, lookModel)
+assert(lookLaser ~= nil, "the look's laser binds")
+-- the same frame every time: only the look moves
+local lookFrame = scanFrame(1, 0.2)
+local function lookWrite()
+	LaserFan.write(lookFan, lookLaser, lookFrame, colours, 1 / 60)
+end
+lookWrite()
+local clubBearing = bearingOf((worldOf(lookLens, lookBeams[1])))
+local clubWidth, clubBright = lookBeams[1].Width0, lookBeams[1].Brightness
+check(near(clubBearing, QUARTER + rad(60)) and lookBeams[1].Transparency.t == LOOK_CLUB.LaserT, "no look: the values'")
+table.clear(rays)
+LaserFan.look(lookFan, "Hard")
+lookWrite()
+local share = (LOOK_FAN_HALF + LOOK_SWEEP * LOOK_HARD.SweepScale) / (LOOK_FAN_HALF + LOOK_SWEEP * LOOK_CLUB.SweepScale)
+check(lookBeams[1].Transparency.t == LOOK_HARD.LaserT, "a look's transparency lands with the level unchanged")
+check(near(lookBeams[1].Width0 / clubWidth, LOOK_HARD.LaserWidth), "a look's width, the scale kept")
+check(lookBeams[1].Brightness == clubBright, "a look keeps the brightness")
+check(
+	near(bearingOf((worldOf(lookLens, lookBeams[1]))), QUARTER + rad(60) * share) and #rays == BEAMS,
+	"a look's sweep moves a still ray's aim by ECLIPSE's span, casting each beam again"
+)
+table.clear(rays)
+LaserFan.look(lookFan, "Hard")
+lookWrite()
+check(#rays == 0, "the same look changes nothing")
+LaserFan.look(lookFan, "NoSuchLevel")
+lookWrite()
+check(
+	lookBeams[1].Transparency.t == LOOK_CLUB.LaserT
+		and near(bearingOf((worldOf(lookLens, lookBeams[1]))), clubBearing)
+		and lookBeams[1].Width0 == clubWidth,
+	"a level with no look (Club): back to the values'"
+)
 
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then
