@@ -33,7 +33,7 @@
 --     Normal under the player's reduce motion, else the heads' level, Club with none); the session's colours take the frame's accent, that wash and whether the
 --     level's lasers take the accent (VenueColours.frame, VenueHeadLevels.lasersTakeAccent; true with no levels) and the
 --     frame's hits (VenueColours.hits: the room's laser frames and strobe strength; none under a staff cue), and
---     StadiumRig renders the frame in them, the heads at the level's FlashBoost on a flash (VenueHeadLevels.flashBoost) and in a special moment's aims (StadiumMoments, over VenueHeadLevels.state; a staff cue wins); then the LED strips and bars, and the washes and cabinets (below); then the
+--     StadiumRig renders the frame in them, the heads at the level's FlashBoost on a flash (VenueHeadLevels.flashBoost), in a special moment's aims (StadiumMoments, over VenueHeadLevels.state; a staff cue wins) and under the Beams' cap on the ring heads (VenueBeams.headCap, stepped on VenueHeadLevels.beat); then the LED strips and bars, and the washes and cabinets (below); then the
 --     rig model's Swell (ClubNames.Signal.Swell, as ClubRig's: the DANCE disc's breath reads it): the frame's energy
 --     as a level (VenueLevel.step) over Kit.Detail.HALO_SWELL_TAU. With no music
 --     player the rig rests dark, its head levels and room fields cleared, its Swell unset and the strips, bars, reveals, washes
@@ -350,9 +350,9 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 			then StadiumMoments.write(moments, VenueHeadLevels.state(levels), frame)
 			else nil
 		local base = baseFrames(baseLasers, levels, frame, over, pos, dt)
-		StadiumRig.render(rig, frame, colours, dt, over, boost, moment, base)
-		local level = VenueLevel.step(ledLevel, track, energy, dt, Kit.Detail.LED_SMOOTH)
 		local beat = if levels ~= nil then VenueHeadLevels.beat(levels) else nil
+		StadiumRig.render(rig, frame, colours, dt, over, boost, moment, base, beat)
+		local level = VenueLevel.step(ledLevel, track, energy, dt, Kit.Detail.LED_SMOOTH)
 		local hit = VenueLevel.hit(
 			ledHit,
 			frame.row ~= nil,
@@ -411,6 +411,7 @@ local function build(deps: Deps, show: RaveRigVenue.Handle, parts: RigSession.Pa
 		heads = heads,
 		lasers = lasers,
 		cones = cones,
+		headCap = VenueBeams.headCap(beams),
 		plan = if plan ~= nil then plan :: StadiumRig.Plan else nil,
 		dryZone = RigStadiumSetup.dryZoneOf(deps),
 		bodies = RigStadiumSetup.bodiesOf(deps.venue),
