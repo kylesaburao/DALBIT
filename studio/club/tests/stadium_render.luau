@@ -3781,12 +3781,21 @@ do
 					UndersideMap.addLine(c, "near", 1, 1)
 					UndersideMap.addLine(c, "other", 7.5, 0)
 					for _, side in order do
-						UndersideMap.addSide(c, side[1] :: string, side[2] :: number, side[3] :: number, side[4] :: number)
+						UndersideMap.addSide(
+							c,
+							side[1] :: string,
+							side[2] :: number,
+							side[3] :: number,
+							side[4] :: number
+						)
 					end
 					local late = "late"
 					UndersideMap.addLine(c, late, 10, 1)
 					check(
-						onHalves.far == "w1" and onHalves.near == "w1" and onHalves.other == "v1" and onHalves[late] == "w1",
+						onHalves.far == "w1"
+							and onHalves.near == "w1"
+							and onHalves.other == "v1"
+							and onHalves[late] == "w1",
 						`a line takes its nearest half of a broken sample, in any order ({n})`
 					)
 				end
