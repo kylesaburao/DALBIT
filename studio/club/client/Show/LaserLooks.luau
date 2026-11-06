@@ -9,7 +9,9 @@
 -- (RoomMath.fanCoordinate) and xk = 2u - 1; phase the look's geometry phase in cycles ((beat - cueStartBeat) /
 -- periodBeats plus the relationship's offset); calmPhase the same with its time part scaled by motion; progress the
 -- cue's progress in [0, 1]; motion the comfort motion scale; step the current gate step; chaseOffset and chaseStride
--- the fragmented chase's keyed walk; swap whether the projector leads with its other group. Outputs: x, y; mask in
+-- the fragmented chase's keyed walk; swap whether the projector leads with its other group; ring the projector's
+-- coordinate, seed its keyed hash, fireGroup the rapid_fire step's group and calm whether reduced motion holds a pulse
+-- look steady. Outputs: x, y; mask in
 -- [0, 1] (the ray's share of its look's intensity); group 0 or 1 (which pulse or colour group the ray is in).
 -- Every motion term is multiplied by motion (the tunnel scales its rotation speed instead); progress-driven growth is
 -- not motion and isn't scaled. Every reversal is sinusoidal (no triangle waves). A field may write a direction outside
@@ -31,14 +33,20 @@
 --     a period; a heartbeat each period; all accent;
 --   rhythmic_gate: a held fan with a slow drift, gated every gate step;
 --   roof_sweep: the pendulum's fan and sweep at the top of the tilt range: y starts at 1 and falls by tiltAmplitude,
---     so tiltAmplitude alone sets how low it reaches.
+--     so tiltAmplitude alone sets how low it reaches;
+--   rapid_fire: the pendulum's fan and sweep, its mask the step's group: a sector of chaseSectors chasing round the ring,
+--     alternate sectors of alternateSectors, each ray by a keyed draw per step under randomShare (seekable), or all (burst);
+--     all under calm;
+--   tower_shapes: a held fan; the renderer aims it from LaserFrame.shape, which Lasers fills.
 -- Pulse kinds: none (smooth), gate (every gateStepBeats, every ray), alternate (every gateStepBeats, group step % 2),
--- stab (every periodBeats, attack and decay) and heartbeat (every periodBeats, two pulses heartbeatSpacingBeats apart).
+-- stab (every periodBeats, attack and decay), heartbeat (every periodBeats, two pulses heartbeatSpacingBeats apart),
+-- rapid (every span step from its anchor, on for fireDuty of it, off otherwise) and refire (a tower shape's onset).
 -- Accent uses: none, group (group 1 takes the accent) and all.
 -- API: LaserLooks.spec(look) -> LookSpec? (nil for an unknown look); LaserLooks.chaseGroups(count, size) -> number;
 -- LaserLooks.PulseKind and LaserLooks.AccentUse, the frozen names; LaserLooks.Group, the two group numbers (A 0, B 1).
 -- Pure: no Roblox API, no Kit, no state; allocates nothing. ModuleScript at ReplicatedStorage.DalbitClub.Show.LaserLooks.
 -- Mirror of studio/club/client/Show/LaserLooks.luau.
+local KeyedRandom = require("./KeyedRandom")
 local Motion = require("./Motion")
 local RoomNames = require("./RoomNames")
 local RoomTypes = require("./RoomTypes")
@@ -48,14 +56,25 @@ type LaserLook = RoomTypes.LaserLook
 
 local LaserLooks = {}
 
-export type PulseKind = "none" | "gate" | "alternate" | "stab" | "heartbeat"
-local PULSE_KIND: { None: PulseKind, Gate: PulseKind, Alternate: PulseKind, Stab: PulseKind, Heartbeat: PulseKind } = {
-	None = "none",
-	Gate = "gate",
-	Alternate = "alternate",
-	Stab = "stab",
-	Heartbeat = "heartbeat",
-}
+export type PulseKind = "none" | "gate" | "alternate" | "stab" | "heartbeat" | "rapid" | "refire"
+local PULSE_KIND: {
+	None: PulseKind,
+	Gate: PulseKind,
+	Alternate: PulseKind,
+	Stab: PulseKind,
+	Heartbeat: PulseKind,
+	Rapid: PulseKind,
+	Refire: PulseKind,
+} =
+	{
+		None = "none",
+		Gate = "gate",
+		Alternate = "alternate",
+		Stab = "stab",
+		Heartbeat = "heartbeat",
+		Rapid = "rapid",
+		Refire = "refire",
+	}
 LaserLooks.PulseKind = table.freeze(PULSE_KIND)
 
 export type AccentUse = "none" | "group" | "all"
@@ -76,6 +95,10 @@ export type RaySample = {
 	chaseOffset: number,
 	chaseStride: number,
 	swap: boolean,
+	ring: number,
+	seed: number,
+	fireGroup: RoomTypes.FireGroup,
+	calm: boolean,
 	x: number,
 	y: number,
 	mask: number,
@@ -242,6 +265,34 @@ local function roofSweep(s: RaySample, p: LaserParams)
 	plain(s)
 end
 
+local FIRE_GROUP = RoomNames.FireGroup
+
+-- the share of its look's intensity a rapid_fire ray takes on this step
+local function fireMask(s: RaySample, p: RoomTypes.LaserPatternParams): number
+	local group = s.fireGroup
+	if s.calm or group == FIRE_GROUP.Burst then
+		return 1
+	elseif group == FIRE_GROUP.Chase then
+		return if math.floor(s.ring * p.chaseSectors) == s.step % p.chaseSectors then 1 else 0
+	elseif group == FIRE_GROUP.Alternate then
+		return if math.floor(s.ring * p.alternateSectors) % GROUPS == s.step % GROUPS then 1 else 0
+	end
+	local draw = KeyedRandom.extendInt(KeyedRandom.extendInt(s.seed, s.index), s.step)
+	return if KeyedRandom.toUnit(draw) < p.randomShare then 1 else 0
+end
+
+local function rapidFire(s: RaySample, p: LaserParams)
+	pendulum(s, p)
+	local patterns = p.patterns
+	s.mask = if patterns ~= nil then fireMask(s, patterns) else 0
+end
+
+local function towerShapes(s: RaySample, _p: LaserParams)
+	s.x = 0
+	s.y = 0
+	plain(s)
+end
+
 local LOOK = RoomNames.LaserLook
 local SPECS: { [LaserLook]: LookSpec } = {
 	[LOOK.NegativeSpace] = { field = negativeSpace, pulse = PULSE_KIND.None, masked = false, accent = ACCENT_USE.None },
@@ -267,6 +318,8 @@ local SPECS: { [LaserLook]: LookSpec } = {
 	[LOOK.Tunnel] = { field = tunnel, pulse = PULSE_KIND.Heartbeat, masked = false, accent = ACCENT_USE.All },
 	[LOOK.RhythmicGate] = { field = rhythmicGate, pulse = PULSE_KIND.Gate, masked = false, accent = ACCENT_USE.None },
 	[LOOK.RoofSweep] = { field = roofSweep, pulse = PULSE_KIND.None, masked = false, accent = ACCENT_USE.None },
+	[LOOK.RapidFire] = { field = rapidFire, pulse = PULSE_KIND.Rapid, masked = false, accent = ACCENT_USE.All },
+	[LOOK.TowerShapes] = { field = towerShapes, pulse = PULSE_KIND.Refire, masked = false, accent = ACCENT_USE.All },
 }
 for _, spec in SPECS do
 	table.freeze(spec)
