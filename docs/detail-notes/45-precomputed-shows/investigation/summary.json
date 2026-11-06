@@ -1,0 +1,69 @@
+{
+  "placeId": 104997607967276,
+  "buildVersion": "bf189b50a5df",
+  "modeAtEnd": "Edit",
+  "savedOrPublished": false,
+  "editChanges": false,
+  "runner": "GPT-6.1 Sol; high effort requested/configured in parent launch",
+  "compileReproduction": {
+    "kind": "isolated cold venue session from runtime-only instrumented clone of current RaveRigVenue; did not replace natural session or bind extra rig",
+    "tracks": 34,
+    "eclipseTracks": 10,
+    "totalSeconds": 91.06146437500138,
+    "prepareSecondsSum": 90.65195754163142,
+    "minPrepareSeconds": 0.5028684583230643,
+    "maxPrepareSeconds": 4.713834333335399,
+    "sourceParitySixModules": true
+  },
+  "arrivalLimitations": [
+    "Client-only pivot returned to normal spawn before first sample 2.04 seconds later; first visit is only a streaming trigger.",
+    "Second pivot held avatar only on client for 122.40 seconds. Server later confirmed character at normal spawn, so it is not a natural server-confirmed arrival.",
+    "Geometry growth/churn timings cannot establish natural arrival delay.",
+    "MCP require VenueShows registry was nil despite active FX; do not infer natural session state from this separate require context.",
+    "No published-game natural arrival was measured."
+  ],
+  "observedClientMilestones": {
+    "allTowerPartsAlreadyPresentAtNormalSpawn": 63996,
+    "rigAfterFirstPivotSeconds": 0.38055787500343286,
+    "fxFolderFirstAfterFirstPivotSeconds": 1.9906335416744696,
+    "audioReadyAfterFirstPivotUpperBoundSeconds": 6.748895333337714,
+    "conesCompleteAfterFirstPivotUpperBoundSeconds": 15.415454666668666
+  },
+  "currentEditCounts": {
+    "models": 1434,
+    "classes": {
+      "ProximityPrompt": 72,
+      "ParticleEmitter": 8,
+      "Part": 147178,
+      "SpotLight": 462,
+      "SurfaceGui": 693,
+      "Wire": 162,
+      "Attachment": 592,
+      "AudioEmitter": 90,
+      "AudioPlayer": 145,
+      "WedgePart": 28510,
+      "SurfaceLight": 723,
+      "PointLight": 51,
+      "TextLabel": 693,
+      "Model": 1434,
+      "Beam": 476,
+      "UITextSizeConstraint": 693,
+      "Script": 72,
+      "Seat": 252
+    },
+    "lights": 1236,
+    "parts": 175940,
+    "instances": 182306
+  },
+  "console": {
+    "observed": "VenueRigSession (hanmadang): no music player for zone Hanmadang; the rig rests dark; later audio was ready and playing",
+    "unrelated": "DataStore Studio API access disabled; many NPC path warnings",
+    "compileProbeError": null
+  },
+  "cleanup": {
+    "probeRemovedBeforeStop": true,
+    "recorderStoppedAndGlobalsCleared": true,
+    "clientAvatarUnanchored": true,
+    "playStoppedAndEditVerified": true
+  }
+}
