@@ -96,6 +96,8 @@ test("the Configurations: the stadium's its own, ECLIPSE's the default, each onc
 	eq(VenueAt.configOf(Kit.ShowVenues[VenueNames.Default], DEFAULT), DEFAULT, "ECLIPSE's")
 	eq(VenueAt.configFor(Kit.ShowVenues, VENUE, DEFAULT), Kit.ShowVenues[VENUE].Names.Config, "by id")
 	eq(VenueAt.configFor(Kit.ShowVenues, "nowhere", DEFAULT), nil, "no such venue")
+	eq(VenueAt.namedConfig(Kit.ShowVenues[VENUE]), Kit.ShowVenues[VENUE].Names.Config, "the stadium names its own")
+	eq(VenueAt.namedConfig(Kit.ShowVenues[VenueNames.Default]), nil, "ECLIPSE names none")
 	local channels = VenueAt.channels(Kit.ShowVenues, DEFAULT)
 	eq(channels[1], DEFAULT, "default first")
 	eq(#channels, 2, "two Configurations")
