@@ -38,8 +38,9 @@
 --     has no floor warns once and draws no cones; the lasers' the venue's
 --     Show.RoomClub (LaserT, LaserBrightness, LaserWidth), the width times the Beams' laserWidth,
 --     the brightness the Beams' laserBrightness and LightEmission its laserEmission where set (nil: the room's, the
---     built emission), a still beam's casts and its written lengths on the Beams' coneRefresh and coneStep; every level
---     in Kit.Detail.BEAM_FADE_STEPS steps.
+--     built emission), a still beam's casts and its written lengths on the Beams' coneRefresh and coneStep, its scan and
+--     longest length the Beams' VenueBeams.laserScan and laserReach (LaserFan); every level in Kit.Detail.BEAM_FADE_STEPS
+--     steps.
 --     The venue's plan is the module the entry's Plan names in ReplicatedStorage's shared folder (PlaceNames.Shared,
 --     found once at start by VenuePlans.find, as the runner finds it); the cones, the haze and StadiumRig's lasers' stops
 --     share it, the stops with the sky's DryZone (ReplicatedStorage.DalbitSky, found with no yield): either missing
@@ -79,7 +80,6 @@ local RoomSettings = require("./RoomSettings")
 local RoomWash = require("./RoomWash")
 local LaserFan = require("./LaserFan")
 local StadiumHeads = require("./StadiumHeads")
-local StadiumLaserStops = require("./StadiumLaserStops")
 local StadiumCones = require("./StadiumCones")
 local StadiumHaze = require("./StadiumHaze")
 local StadiumRig = require("./StadiumRig")
@@ -203,6 +203,8 @@ local function values(
 		emission = beams.laserEmission,
 		refresh = beams.coneRefresh,
 		step = beams.coneStep,
+		scan = VenueBeams.laserScan(beams),
+		reach = beams.laserReach,
 	}
 	return headValues, laserValues, cones
 end
@@ -522,7 +524,7 @@ function VenueRigSession.start(deps: Deps): Session
 		lasers = lasers,
 		headWhite = deps.bus.headWhite,
 		cones = cones,
-		plan = if plan ~= nil then plan :: StadiumLaserStops.Plan else nil,
+		plan = if plan ~= nil then plan :: StadiumRig.Plan else nil,
 		dryZone = dryZoneOf(deps),
 		bodies = bodiesOf(deps.venue),
 		warn = deps.warn,

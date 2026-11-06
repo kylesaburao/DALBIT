@@ -4,7 +4,11 @@
 -- at its own fan place ends at its built end, one at x 0 at the fan's centre yaw at its built rise and reach; a lit beam's
 -- transparency, brightness, widths and colour from the frame; casts on the first lit frame, on a moved x and at the
 -- refresh, none while still or dark; a hit shortens a beam; the streaming limit only with no hit; a length within the step
--- isn't written; no lens writes; rest puts ends back and clears the memos.
+-- isn't written; no lens writes; rest puts ends back and clears the memos. With no scan or no plan it warns and runs the
+-- built fan with y unread. On a scan (LaserScan): the pan at the bowl's centre for any built facing and any turned lens, x
+-- and y through each class's window, the reach, the head clip at full down tilt (the end at LaserMinZ, still sweeping, a
+-- hit past it ignored, a nearer hit shortening), a y alone casting, no write on a still beam before the refresh; a row with
+-- no class warns and runs its built fan; LaserScan.window's classes.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_fan.luau studio/club/client/LaserFan.luau studio/club/client/LaserSystem.luau studio/club/client/BeamCast.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The laser and its
@@ -14,6 +18,7 @@ local Mock = require("../../../context/tests/seoul_mock")
 local BeamLimit = require("../../client/BeamLimit")
 local BuildNames = require("../../../build/BuildNames")
 local FixturePose = require("../../client/FixturePose")
+local LaserScan = require("../../client/LaserScan")
 local RoomNames = require("../../client/Show/RoomNames")
 local RoomTypes = require("../../client/Show/RoomTypes")
 local ShowTypes = require("../../client/Show/ShowTypes")
@@ -23,6 +28,7 @@ local VenueColours = require("../../client/VenueColours")
 local modules: { [string]: any } = {
 	BeamLimit = BeamLimit,
 	FixturePose = FixturePose,
+	LaserScan = LaserScan,
 	StadiumRigNames = StadiumRigNames,
 	VenueColours = VenueColours,
 	["Show/RoomTypes"] = RoomTypes,
@@ -120,6 +126,9 @@ local function newFan(limit: BeamLimit.Limit?): any
 	})
 end
 local fan = newFan(nil)
+check(#warnings == 1, "no scan values and no plan: warned once, every laser on its built fan")
+table.clear(warnings)
+table.clear(seen)
 
 -- binding
 local model, beams = laser("LaserA")
@@ -279,6 +288,186 @@ check(near(lengthOf(limitedBeams[1]), FULL / 2), "with no hit the limit stops th
 hitAt = FULL - 1
 LaserFan.write(limited, b2, frameOf(zeroX, 1, BASE), colours, VALUES.refresh)
 check(near(lengthOf(limitedBeams[1]), FULL - 1), "a hit past the limit is the hit: the limit reads only a no hit")
+
+-- ---------------------------------------------------------------- the scan
+local rad = math.rad
+local CLASSES: LaserScan.Classes = {
+	out = { pan = rad(60), low = rad(-10), high = rad(40) },
+	down = { pan = rad(60), low = rad(-30), high = rad(30) },
+	inward = { pan = rad(45), low = rad(-5), high = rad(35) },
+}
+local NAMES: LaserScan.Names = { Out = "O", Wall = "W", Speaker = "S", Down = "D" }
+check(
+	LaserScan.window(CLASSES, NAMES, "O") == CLASSES.out
+		and LaserScan.window(CLASSES, NAMES, "D") == CLASSES.down
+		and LaserScan.window(CLASSES, NAMES, "W") == CLASSES.inward
+		and LaserScan.window(CLASSES, NAMES, "S") == CLASSES.inward
+		and LaserScan.window(CLASSES, NAMES, "?") == nil,
+	"each aim names its class's window, an unknown one none"
+)
+check(
+	near(LaserScan.pitch(CLASSES.out, 0), rad(-10))
+		and near(LaserScan.pitch(CLASSES.out, 1), rad(40))
+		and near(LaserScan.pitch(CLASSES.out, 0.5), rad(15)),
+	"y runs from the window's low to its high"
+)
+-- the bowl's centre: 100 along plan +y (world -Z) of AT, so the bearing is a quarter turn; LaserMinZ under AT, ground 0
+local REACH_SCAN = 200
+local MIN_Z = AT.Y - 15
+local PLAN: LaserScan.Plan = {
+	Root = { z = 0 },
+	Production = {
+		Names = { LaserAim = NAMES },
+		Fixtures = {
+			{ BindingKey = "ScanO", Aim = "O" },
+			{ BindingKey = "ScanD", Aim = "D" },
+			{ BindingKey = "ScanS", Aim = "S" },
+			{ BindingKey = "Turned", Aim = "O" },
+			{ BindingKey = "NoClass", Aim = "?" },
+		},
+		Spots = { Floor = { Centre = { x = AT.X, y = -AT.Z + 100 } } },
+		LaserMinZ = MIN_Z,
+	},
+}
+local SCAN_VALUES = table.clone(VALUES) :: any
+SCAN_VALUES.scan, SCAN_VALUES.reach = CLASSES, REACH_SCAN
+local scanFan = LaserFan.new({
+	values = SCAN_VALUES,
+	seq = seq,
+	paramsFor = function(_: string): any
+		return PARAMS
+	end,
+	plan = PLAN,
+	warn = warnOnce,
+})
+table.clear(warnings)
+hitAt = nil
+-- the frame with every ray at x and y
+local function scanFrame(x: number, y: number): any
+	local rays = {}
+	for k = 1, BEAMS do
+		rays[k] = { x = x, y = y, intensity = 1, role = BASE, valid = true }
+	end
+	return { projectorId = "", rays = rays, brightness = 1, width = 1 } :: any
+end
+-- the beam's end's world direction and length from the lens at AT, whatever the lens's turn
+local function worldOf(lens: any, b: any): (any, number)
+	local v = lens.CFrame:VectorToWorldSpace(b.Attachment1.Position)
+	return v.Unit, v.Magnitude
+end
+local function bearingOf(d: any): number
+	return math.atan2(-d.Z, d.X)
+end
+local QUARTER = math.pi / 2
+local scanModel, scanBeams = laser("ScanO")
+local s = LaserFan.bind(scanFan, scanModel)
+check(s ~= nil and s.scan ~= nil, "a laser with a class binds a scan")
+local scanLens = scanModel:FindFirstChild(R.Lens)
+LaserFan.write(scanFan, s, scanFrame(0, 0.2), colours, 1 / 60)
+local d0, len0 = worldOf(scanLens, scanBeams[1])
+check(near(bearingOf(d0), QUARTER), "x 0 pans at the bowl's centre, not the built fan")
+check(near(math.asin(d0.Y), rad(0)), "y 0.2 on Out's window is level")
+check(near(len0, REACH_SCAN), "with no hit a level beam runs to the reach, past its built length")
+LaserFan.write(scanFan, s, scanFrame(1, 1), colours, 1 / 60)
+local d1 = worldOf(scanLens, scanBeams[1])
+check(near(bearingOf(d1), QUARTER + rad(60)) and near(math.asin(d1.Y), rad(40)), "x 1 and y 1 reach the window's ends")
+LaserFan.write(scanFan, s, scanFrame(-1, 1), colours, 1 / 60)
+check(near(bearingOf((worldOf(scanLens, scanBeams[2]))), QUARTER - rad(60)), "x -1 pans the other way")
+-- a turned lens: the world aim is the same, only the attachment's lens-space place differs
+local turnedModel, turnedBeams = laser("Turned")
+local turnedLens = turnedModel:FindFirstChild(R.Lens)
+turnedLens.CFrame = CFrameMock.new(AT.X, AT.Y, AT.Z) * CFrameMock.Angles(0, 1.1, 0)
+local turned = LaserFan.bind(scanFan, turnedModel)
+LaserFan.write(scanFan, turned, scanFrame(0.5, 0.5), colours, 1 / 60)
+LaserFan.write(scanFan, s, scanFrame(0.5, 0.5), colours, 1 / 60)
+local dTurned = worldOf(turnedLens, turnedBeams[1])
+local dStraight = worldOf(scanLens, scanBeams[1])
+check((dTurned - dStraight).Magnitude < 1e-5, "a lens built facing anywhere fires the same world aim")
+check((turnedLens.CFrame.Position - AT).Magnitude < NEAR, "the lens isn't moved")
+-- the classes differ
+local downModel, downBeams = laser("ScanD")
+local down = LaserFan.bind(scanFan, downModel)
+local speakerModel, speakerBeams = laser("ScanS")
+local speaker = LaserFan.bind(scanFan, speakerModel)
+LaserFan.write(scanFan, down, scanFrame(1, 1), colours, 1 / 60)
+LaserFan.write(scanFan, speaker, scanFrame(1, 1), colours, 1 / 60)
+local dDown = worldOf(downModel:FindFirstChild(R.Lens), downBeams[1])
+local dSpeaker = worldOf(speakerModel:FindFirstChild(R.Lens), speakerBeams[1])
+check(near(math.asin(dDown.Y), rad(30)), "a Down laser's high is its own")
+check(
+	near(bearingOf(dSpeaker), QUARTER + rad(45)) and near(math.asin(dSpeaker.Y), rad(35)),
+	"a Speaker laser has the inward window and pans off its speaker"
+)
+-- the head clip: LaserMinZ with no hit and with a hit past it; a nearer hit stops first
+LaserFan.write(scanFan, down, scanFrame(0.3, 0), colours, 1 / 60)
+local clip = 15 / math.sin(rad(30))
+local _, clipped = worldOf(downModel:FindFirstChild(R.Lens), downBeams[1])
+check(near(clipped, clip), "at full down tilt a beam ends at LaserMinZ")
+local rays: { number } = {}
+rawset(Mock.workspace, "Raycast", function(_, from: any, ray: any, _: any): any
+	table.insert(rays, ray.Magnitude)
+	return if hitAt ~= nil and hitAt <= ray.Magnitude then { Position = from + ray.Unit * hitAt } else nil
+end)
+hitAt = clip + 50
+LaserFan.write(scanFan, down, scanFrame(0.31, 0), colours, 1 / 60)
+local _, pastHit = worldOf(downModel:FindFirstChild(R.Lens), downBeams[1])
+check(
+	near(pastHit, clip) and near(rays[1], clip),
+	"the cast runs only to the clip, so a hit past it can't take the beam under"
+)
+hitAt = 7
+LaserFan.write(scanFan, down, scanFrame(0.32, 0), colours, 1 / 60)
+local _, nearHit = worldOf(downModel:FindFirstChild(R.Lens), downBeams[1])
+check(near(nearHit, 7), "a hit before the clip shortens the beam at the new aim")
+hitAt = nil
+LaserFan.write(scanFan, down, scanFrame(0.33, 0), colours, 1 / 60)
+local before1 = downBeams[1].Attachment1.Position
+LaserFan.write(scanFan, down, scanFrame(0.7, 0), colours, 1 / 60)
+local after1 = downBeams[1].Attachment1.Position
+check(
+	near(after1.Y, before1.Y) and (after1 - before1).Magnitude > 1,
+	"a clipped beam keeps sweeping at the clip's height"
+)
+-- casts: y alone casts; a still beam writes nothing before the refresh, and casts at it; rest forgets y
+table.clear(rays)
+LaserFan.write(scanFan, s, scanFrame(0.5, 0.75), colours, 1 / 60)
+check(#rays == BEAMS, "a y alone casts every beam")
+table.clear(rays)
+local kept1 = scanBeams[1].Attachment1.Position
+LaserFan.write(scanFan, s, scanFrame(0.5, 0.75), colours, VALUES.refresh / 2)
+check(
+	#rays == 0 and scanBeams[1].Attachment1.Position == kept1,
+	"a still beam neither casts nor writes before the refresh"
+)
+LaserFan.write(scanFan, s, scanFrame(0.5, 0.75), colours, VALUES.refresh)
+check(
+	#rays == BEAMS and scanBeams[1].Attachment1.Position == kept1,
+	"at the refresh it casts, and an unchanged length writes nothing"
+)
+LaserFan.rest(scanFan, s)
+table.clear(rays)
+LaserFan.write(scanFan, s, scanFrame(0.5, 0.75), colours, 1 / 60)
+check(#rays == BEAMS and scanBeams[1].Enabled == true, "after rest the same ray casts again")
+-- a row with no class: warned once, the built fan; with no plan row at all too
+table.clear(warnings)
+local noClassModel = laser("NoClass")
+local noClass = LaserFan.bind(scanFan, noClassModel)
+check(noClass.scan == nil and #warnings == 1, "a row with no scan class runs its built fan, warned once")
+local noRow = LaserFan.bind(scanFan, (laser("NoRow")))
+check(noRow.scan == nil and #warnings == 2, "a laser with no row runs its built fan, warned once")
+-- y is unread on the built fan
+local builtModel, builtBeams = laser("LaserC")
+local builtFan = LaserFan.bind(fan, builtModel)
+table.clear(rays)
+LaserFan.write(fan, builtFan, frameOf(zeroX, 1, BASE), colours, 1 / 60)
+table.clear(rays)
+local built1 = builtBeams[1].Attachment1.Position
+local yMoved = frameOf(zeroX, 1, BASE)
+for _, ray in yMoved.rays do
+	ray.y = 0.9
+end
+LaserFan.write(fan, builtFan, yMoved, colours, 1 / 60)
+check(#rays == 0 and builtBeams[1].Attachment1.Position == built1, "on the built fan y neither casts nor moves a beam")
 
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then

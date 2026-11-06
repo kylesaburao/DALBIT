@@ -14,11 +14,14 @@
 --     beams on and off with the intent's intensity, at Kit.Light.ClubHead's Brightness times the level, in
 --     VenueColours' colour for it (a coloured intent the wash, a white one or the bus's white white), the SpotLight's
 --     angle from beamWidth (its built one without), every part moved in one BulkMoveTo a frame;
---   lasers: each beam on or off with its ray, its transparency, brightness and widths from the ray and the frame; with
---     no hit its end on the built line for its x, as long as built but for the streaming limit (BeamLimit); a stubbed
---     hit shortens a beam to the hit; another pylon's compound and speaker stop a beam, its own don't; a ring laser has
---     no own; a still beam doesn't recast before the refresh, a moved one does, a dark one doesn't and a relit one
---     does; a beam's end never lies under the lower of its origin and its built end at any x; an accent ray takes the accent where the level's lasers
+--   lasers: each beam on or off with its ray, its transparency, brightness and widths from the ray and the frame; on the
+--     real Kit's scan, at x 0 every class pans at the bowl's centre, x and y move yaw and pitch through the class's
+--     window, with no hit its end on that line at the reach but for the head clip and the streaming limit (BeamLimit),
+--     whose rules hold at the new angles (a pylon lens's rising beam at ZMax over the roof, a ring lens above ZMax at the
+--     radius, a floor never reached); a stubbed hit shortens a beam to the hit, at a moved aim too; another pylon's
+--     compound and speaker stop a beam, its own don't, at an inward aim too; a ring laser has no own; a still beam
+--     doesn't recast or write before the refresh, a moved one does, a y alone too, a dark one doesn't and a relit one
+--     does; at full down tilt no point of any beam goes under LaserMinZ, with or without a hit past it; an accent ray takes the accent where the level's lasers
 --     take it, white otherwise, warning nothing, each colour's ColorSequence made once and rest clearing the colour memo;
 --   streaming: a head that leaves the rig is dropped and one that comes back is bound again;
 --   rest: every part back where built, every light and beam off, every laser end at its built place;
@@ -97,6 +100,7 @@ local RoomWash = require("../client/RoomWash")
 local VenueColours = require("../client/VenueColours")
 local VenueHeadLevels = require("../client/VenueHeadLevels")
 local VenueBeams = require("../client/VenueBeams")
+local LaserScan = require("../client/LaserScan")
 local RoomBus = require("../client/RoomBus")
 local RoomLed = require("../client/RoomLed")
 local SeoulRoom = require("../client/SeoulRoom")
@@ -269,6 +273,7 @@ modules.BeamCast = Mock.load(castSrc, "BeamCast", modules)
 modules.StadiumCones = Mock.load(conesSrc, "StadiumCones", modules)
 modules.BeamLimit = Mock.load(limitSrc, "BeamLimit", modules)
 modules.LaserSystem = Mock.load(systemSrc, "LaserSystem", modules)
+modules.LaserScan = LaserScan
 modules.LaserFan = Mock.load(fanSrc, "LaserFan", modules)
 modules.StadiumLaserStops = Mock.load(stopsSrc, "StadiumLaserStops", modules)
 local StadiumRig = Mock.load(rigSrc, "StadiumRig", modules)
@@ -288,6 +293,16 @@ local headValues = {
 	glowT = Kit.Detail.BEAM_GLOW_T,
 	steps = STEPS,
 }
+local realBeams = VenueBeams.of(
+	Kit.ShowVenues.hanmadang,
+	ClubWarn.new("stadium_render", function(message: string)
+		error(message)
+	end)
+)
+local scanClasses = VenueBeams.laserScan(realBeams)
+assert(scanClasses ~= nil, "the real Kit's stadium entry sets every scan field")
+local laserReach = realBeams.laserReach
+assert(laserReach ~= nil, "the real Kit's stadium entry sets LaserReach")
 local laserValues = {
 	laserT = Kit.ClubLife.Show.RoomClub.LaserT,
 	brightness = Kit.ClubLife.Show.RoomClub.LaserBrightness,
@@ -295,6 +310,8 @@ local laserValues = {
 	steps = STEPS,
 	refresh = 0.25,
 	step = 0.1,
+	scan = scanClasses,
+	reach = laserReach,
 }
 local sectionAdded, sectionRemoved = signal(), signal()
 section.ChildAdded, section.ChildRemoved = sectionAdded, sectionRemoved
@@ -568,11 +585,10 @@ StadiumRig.render(
 	colours,
 	1 / 60
 )
-local pattern, atBuilt, scaled = true, true, true
+local pattern, scaled = true, true
 for _, key in laserKeys do
 	for k, b in laserBeams(key) do
 		pattern = pattern and b.Enabled == (k % 2 == 1)
-		atBuilt = atBuilt and vecNear(b.Attachment1.Position, builtTargets[b.Attachment1], 1e-4)
 		if k % 2 == 1 then
 			scaled = scaled
 				and math.abs(b.Brightness - laserValues.brightness * 0.5) < EPS
@@ -594,21 +610,181 @@ end
 local BeamLimit = modules.BeamLimit
 local limit = rig.stops.limit
 check(limit ~= nil, "the plan and DryZone give the streaming limit")
--- with no hit: the beam's end is on its built line, the limit's allowed length along it
+-- the scan on the real plan: where a ray's x and y aim each laser
+local PROD = SeoulShowPlan.Production
+local FLOOR_CENTRE = PROD.Spots.Floor.Centre
+local ROOT_Z = SeoulShowPlan.Root.z
+local MIN_Y = ROOT_Z + PROD.LaserMinZ
+local TOP_Y = ROOT_Z + SeoulShowPlan.Roof.DryZone.ZMax
+local rowByKey: { [string]: any } = {}
+for _, row in PROD.Fixtures do
+	rowByKey[row.BindingKey] = row
+end
+local function windowOf(key: string): LaserScan.Window
+	local window = LaserScan.window(scanClasses, PROD.Names.LaserAim, rowByKey[key].Aim)
+	assert(window ~= nil, key)
+	return window
+end
+local ScanVector = Mock.load("return Vector3", "Vector3", {})
+-- the world line a laser's beam should run on at a ray's x and y
+local function lineOf(key: string, o: any, x: number, y: number): any
+	local window = windowOf(key)
+	local bearing = LaserScan.bearing(o.X, o.Z, FLOOR_CENTRE.x, FLOOR_CENTRE.y)
+	local dx, dy, dz = LaserScan.direction(bearing + x * window.pan, LaserScan.pitch(window, y))
+	return ScanVector.new(dx, dy, dz)
+end
+-- every ray lit at this x and y
+local function scanFrame(x: number, y: number): VenueShow.Frame
+	return laserFrame(function(_: number): RoomTypes.LaserRay
+		return { x = x, y = y, intensity = 1, role = BASE, valid = true }
+	end, 1, 1)
+end
+-- with no hit: the beam's end is on its scan line, at the reach but for the head clip and the limit
 local onLine, limited, cut = true, true, 0
-for _, key in laserKeys do
-	for k = 1, BEAMS, 2 do
-		local o, now, built = laserEnd(key, k)
-		local whole = built - o
-		local allowed = BeamLimit.allowed(limit, o.X, o.Y, o.Z, built.X, built.Y, built.Z)
-		onLine = onLine and vecNear(o + whole.Unit * (now - o).Magnitude, now, 1e-3)
-		limited = limited and math.abs((now - o).Magnitude - allowed) < 1e-3
-		cut += if allowed < whole.Magnitude - 1e-3 then 1 else 0
+for _, ray in { { 0, 0.5 }, { 1, 0.8 }, { -1, 0.2 }, { 0.5, 1 } } do
+	StadiumRig.render(rig, scanFrame(ray[1], ray[2]), colours, laserValues.refresh)
+	for _, key in laserKeys do
+		for k = 1, BEAMS, 2 do
+			local o, now = laserEnd(key, k)
+			local dir = lineOf(key, o, ray[1], ray[2])
+			local run = (now - o).Magnitude
+			local whole = BeamLimit.aboveHeads(o.Y, dir.Y, laserReach, MIN_Y)
+			local at = dir * whole
+			local allowed = math.min(whole, BeamLimit.allowed(limit, o.X, o.Y, o.Z, o.X + at.X, o.Y + at.Y, o.Z + at.Z))
+			onLine = onLine and vecNear(o + dir * run, now, 1e-3)
+			limited = limited and math.abs(run - allowed) < 1e-3
+			cut += if allowed < whole - 1e-3 then 1 else 0
+		end
 	end
 end
-check(onLine, "with no hit a ray at its own fan place ends on its beam's built line")
-check(limited, "with no hit a beam is its built length but for the streaming limit")
+check(onLine, "with no hit a beam ends on its scan line")
+check(limited, "with no hit a beam runs to the reach but for the head clip and the streaming limit")
 check(cut > 0, `the streaming limit cuts beams the plan's roof or footprint stands in for ({cut})`)
+-- x 0 pans at the bowl's centre, for every class, whichever way the lens was built to face; the ends only move, no lens
+local atCentre, lensesStill = true, true
+local lensFrames: { [string]: any } = {}
+for _, key in laserKeys do
+	lensFrames[key] = models[key]:FindFirstChild(R.Lens).CFrame
+end
+StadiumRig.render(rig, scanFrame(0, 0.5), colours, laserValues.refresh)
+for _, key in laserKeys do
+	local lens = models[key]:FindFirstChild(R.Lens)
+	lensesStill = lensesStill and lens.CFrame == lensFrames[key]
+	for k = 1, BEAMS do
+		local o, now = laserEnd(key, k)
+		local d = now - o
+		local toCentre = math.atan2(o.Z + FLOOR_CENTRE.y, FLOOR_CENTRE.x - o.X)
+		local off = (math.atan2(-d.Z, d.X) - toCentre + math.pi) % (2 * math.pi) - math.pi
+		atCentre = atCentre and math.abs(off) < 1e-3
+	end
+end
+check(atCentre, "at x 0 every laser's beams pan at the bowl's centre")
+check(lensesStill, "the lens stays where it was built")
+-- the far ends of the windows: x the pan's half, y the class's low and high
+local panEdge, pitchEnds = true, true
+StadiumRig.render(rig, scanFrame(1, 1), colours, laserValues.refresh)
+for _, key in laserKeys do
+	local o, now = laserEnd(key, 1)
+	local d = (now - o).Unit
+	local window = windowOf(key)
+	local toCentre = math.atan2(o.Z + FLOOR_CENTRE.y, FLOOR_CENTRE.x - o.X)
+	local off = (math.atan2(-d.Z, d.X) - toCentre + math.pi) % (2 * math.pi) - math.pi
+	panEdge = panEdge and math.abs(off - window.pan) < 1e-3
+	pitchEnds = pitchEnds and math.abs(math.asin(d.Y) - window.high) < 1e-3
+end
+check(panEdge, "x 1 pans its class's half from the centre")
+check(pitchEnds, "y 1 tilts to its class's high")
+
+-- the plan's limits at the new angles, with no hit: at the steepest tilt a lens at or under ZMax whose beam crosses ZMax
+-- over the roof ends at it, and one above ZMax ends no further than the footprint's radius
+StadiumRig.render(rig, scanFrame(0, 1), colours, laserValues.refresh)
+local atTop, topCount, atRadius, radiusCount = true, 0, true, 0
+for _, key in laserKeys do
+	local o, now = laserEnd(key, 1)
+	if o.Y <= TOP_Y then
+		atTop = atTop and now.Y <= TOP_Y + 1e-3
+		topCount += 1
+	else
+		local dx, dz = now.X - limit.centreX, now.Z - limit.centreZ
+		atRadius = atRadius and math.sqrt(dx * dx + dz * dz) <= limit.radius + 1e-3
+		radiusCount += 1
+	end
+end
+check(atTop and topCount > 0, `with no hit a rising beam from under ZMax ends at it over the roof ({topCount})`)
+check(atRadius and radiusCount > 0, `with no hit a lens above ZMax ends within the footprint ({radiusCount})`)
+-- full down tilt: above heads with no hit, and with a hit past the clip (the cast runs only to the clip); never under
+local aboveHeads, clipped = true, 0
+for _, stub in { "none", "floor" } do
+	laserHit = if stub == "floor"
+		then function(origin: any, dir: any): any
+			local toFloor = (ROOT_Z - origin.Y) / dir.Unit.Y
+			if dir.Unit.Y >= 0 or toFloor > dir.Magnitude then
+				return nil
+			end
+			return { Position = origin + dir.Unit * toFloor, Normal = dir.Unit, Distance = toFloor }
+		end
+		else nil
+	for _, x in { -1, -0.5, 0, 0.5, 1 } do
+		StadiumRig.render(rig, scanFrame(x, 0), colours, laserValues.refresh)
+		for _, key in laserKeys do
+			for k = 1, BEAMS do
+				local _, now = laserEnd(key, k)
+				aboveHeads = aboveHeads and now.Y >= MIN_Y - 1e-3
+				clipped += if math.abs(now.Y - MIN_Y) < 1e-3 then 1 else 0
+			end
+		end
+	end
+end
+laserHit = nil
+check(aboveHeads, "at full down tilt no point of a beam goes under LaserMinZ, with or without a hit past it")
+check(clipped > 0, `at full down tilt beams end at LaserMinZ, still on their line ({clipped})`)
+-- a clipped beam keeps moving: another x, its end moves at the same height
+local downKey: string? = nil
+for _, key in laserKeys do
+	if rowByKey[key].Aim == PROD.Names.LaserAim.Down then
+		downKey = key
+		break
+	end
+end
+assert(downKey ~= nil, "the plan has Down lasers")
+StadiumRig.render(rig, scanFrame(-0.5, 0), colours, laserValues.refresh)
+local _, clipA = laserEnd(downKey, 1)
+StadiumRig.render(rig, scanFrame(0.5, 0), colours, laserValues.refresh)
+local _, clipB = laserEnd(downKey, 1)
+check(
+	math.abs(clipA.Y - MIN_Y) < 1e-3 and math.abs(clipB.Y - MIN_Y) < 1e-3 and not vecNear(clipA, clipB),
+	"a beam clipped above heads still sweeps"
+)
+-- a stubbed hit shortens at a moved aim; the y alone moves it and casts; a still beam writes nothing before the refresh
+laserHit = function(origin: any, dir: any): any
+	return { Position = origin + dir.Unit * 15, Normal = dir.Unit, Distance = 15 }
+end
+StadiumRig.render(rig, scanFrame(0.7, 0.6), colours, laserValues.refresh)
+local shortAtMoved = true
+for _, key in laserKeys do
+	local o, now = laserEnd(key, 1)
+	shortAtMoved = shortAtMoved and math.abs((now - o).Magnitude - 15) < 1e-3
+end
+check(shortAtMoved, "a stubbed hit shortens a beam at a moved aim")
+laserCasts = 0
+StadiumRig.render(rig, scanFrame(0.7, 0.65), colours, 1 / 60)
+check(laserCasts == #laserKeys * BEAMS, `a y alone recasts ({laserCasts})`)
+local restingPositions: { [any]: any } = {}
+for _, key in laserKeys do
+	for _, b in laserBeams(key) do
+		restingPositions[b.Attachment1] = b.Attachment1.Position
+	end
+end
+laserCasts = 0
+StadiumRig.render(rig, scanFrame(0.7, 0.65), colours, laserValues.refresh / 2 - 1e-3)
+local unwritten = laserCasts == 0
+for _, key in laserKeys do
+	for _, b in laserBeams(key) do
+		unwritten = unwritten and b.Attachment1.Position == restingPositions[b.Attachment1]
+	end
+end
+check(unwritten, "a still beam on the scan neither casts nor moves before the refresh")
+laserHit = nil
 
 -- every ray lit at its own fan place at frame seconds dt
 local function fanFrame(x: ((k: number) -> number)?): VenueShow.Frame
@@ -748,6 +924,46 @@ for _, key in pylons do
 	frameOut = frameOut and excluded(set, frameSteel)
 end
 check(frameOut, "the rig's frame doesn't stop a beam")
+-- the exclusion holds at an inward aim: a stub whose ray meets the caster's own compound 5 studs out and any other's 60 out
+-- answers each cast by its list, so every beam ends at the other's
+local OWN_AT, OTHER_AT = 5, 60
+local pylonOfParams: { [any]: number } = {}
+local listOf: { [any]: { [any]: boolean } } = {}
+for pylon, key in pylons do
+	local params = StadiumLaserStops.paramsFor(rig.stops, key)
+	pylonOfParams[params] = pylon
+	local set = {}
+	for _, inst in params.FilterDescendantsInstances do
+		set[inst] = true
+	end
+	listOf[params] = set
+end
+laserHit = function(origin: any, dir: any, params: any): any
+	local set, own = listOf[params], pylonOfParams[params]
+	local at: number? = nil
+	for p = 1, 8 do
+		if not excluded(set, compound(p)) then
+			at = if p == own then OWN_AT else OTHER_AT
+			if p == own then
+				break
+			end
+		end
+	end
+	if at == nil then
+		return nil
+	end
+	return { Position = origin + dir.Unit * at, Normal = dir.Unit, Distance = at }
+end
+StadiumRig.render(rig, scanFrame(0, 0.5), colours, laserValues.refresh)
+laserHit = nil
+local passesOwn = true
+for _, key in laserKeys do
+	for k = 1, BEAMS do
+		local o, now = laserEnd(key, k)
+		passesOwn = passesOwn and math.abs((now - o).Magnitude - OTHER_AT) < 1e-3
+	end
+end
+check(passesOwn, "at an inward aim a laser's own compound doesn't stop it and another's does")
 -- a fixture or compound streaming builds the lists again
 local leavingCompound = compound(1)
 local beforeList = #StadiumLaserStops.paramsFor(rig.stops, pylons[1]).FilterDescendantsInstances
@@ -817,7 +1033,7 @@ check(
 	"with no plan the rig and every compound are excluded, there is no limit, warned once"
 )
 
--- end height: every point stays on the built line, so never under the lower of the origin and the built end, at any x
+-- end height: every point stays at or over LaserMinZ, at any x and y and wherever a hit lands past it
 local steady = true
 for _, hitAt in { 2, 40, 500 } do
 	laserHit = function(origin: any, dir: any): any
@@ -827,24 +1043,19 @@ for _, hitAt in { 2, 40, 500 } do
 		return { Position = origin + dir.Unit * hitAt, Normal = dir.Unit, Distance = hitAt }
 	end
 	for _, x in { -1, -0.5, 0, 0.5, 1 } do
-		StadiumRig.render(
-			rig,
-			fanFrame(function(): number
-				return x
-			end),
-			colours,
-			1
-		)
-		for _, key in laserKeys do
-			for k = 1, BEAMS do
-				local o, now, built = laserEnd(key, k)
-				steady = steady and now.Y >= math.min(o.Y, built.Y) - 1e-3
+		for _, y in { 0, 0.2, 0.5, 0.8, 1 } do
+			StadiumRig.render(rig, scanFrame(x, y), colours, 1)
+			for _, key in laserKeys do
+				for k = 1, BEAMS do
+					local _, now = laserEnd(key, k)
+					steady = steady and now.Y >= MIN_Y - 1e-3
+				end
 			end
 		end
 	end
 end
 laserHit = nil
-check(steady, "no end lies under the lower of its origin and its built end, at any x")
+check(steady, "no end lies under LaserMinZ, at any x and y")
 StadiumRig.render(rig, fanFrame(), colours, 1)
 
 Mock.clearWarnings()
