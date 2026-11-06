@@ -28,6 +28,10 @@ class NumericalPackageTests(unittest.TestCase):
             with patch.object(NUMERICS,'OUTPUT',root/'data'),patch.object(NUMERICS,'MANIFEST',root/'manifest.json'),patch.object(NUMERICS,'dependency_state',return_value=({'compiler':'hash'},'digest')),patch.object(NUMERICS.export,'run_compiler',return_value=(coverage,[])):
                 NUMERICS.write_package(coverage,prepared,True)
                 original=NUMERICS.MANIFEST.read_bytes()
+                first_bytes={path.name:path.read_bytes() for path in NUMERICS.OUTPUT.iterdir()}
+                NUMERICS.write_package(coverage,prepared,True)
+                self.assertEqual(original,NUMERICS.MANIFEST.read_bytes())
+                self.assertEqual(first_bytes,{path.name:path.read_bytes() for path in NUMERICS.OUTPUT.iterdir()})
                 NUMERICS.check_package(True)
                 with self.assertRaisesRegex(ValueError,'first-song'):
                     NUMERICS.check_package(False)
@@ -45,7 +49,17 @@ class NumericalPackageTests(unittest.TestCase):
                 with patch.object(NUMERICS,'dependency_state',return_value=({'Kit':'changed'},'changed')):
                     with self.assertRaisesRegex(ValueError,'stale numerical'):
                         NUMERICS.check_package(True)
-                payload=NUMERICS.OUTPUT/'HanmadangStadiumBigRoomHouseD.luau'
+                with patch.object(NUMERICS,'dependency_state',return_value=({'studio/club/client/Show/OrbitFamily.luau':'changed'},'changed')):
+                    with self.assertRaisesRegex(ValueError,'full regeneration required'):
+                        NUMERICS.reflow_saved()
+                extra=NUMERICS.OUTPUT/'Unlisted.luau' 
+                extra.write_text('return {}\n')
+                with self.assertRaisesRegex(ValueError,'inventory mismatch'):
+                    NUMERICS.check_package(True)
+                with self.assertRaisesRegex(ValueError,'inventory mismatch'):
+                    NUMERICS.write_package(coverage,prepared,True)
+                extra.unlink()
+                payload=NUMERICS.OUTPUT/'HanmadangStadiumBigRoomHouseD.luau' 
                 payload.write_text('return {}\n')
                 with self.assertRaisesRegex(ValueError,'modified numerical'):
                     NUMERICS.check_package(True)

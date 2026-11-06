@@ -52,8 +52,19 @@ comfort, Instances and baseline levels are not saved.
 scene-stage inventory, analysis revision/duration, canonical dependency hashes
 and each output's SHA-256/byte count. `--check` rejects stale compiler/Kit/plan/
 generator inputs, missing keys/stages, incompatible kind/versions and missing or
-modified generated files. Generated sinks, Git HEAD and unrelated documentation
+modified generated files. Exact directory validation rejects unlisted files,
+subdirectories and symlinks, counts every mapped source byte, and never deletes
+obsolete modules. Regeneration with obsolete entries fails and requests an
+explicit safe migration. Generated sinks, Git HEAD and unrelated documentation
 are excluded from the digest. No full source hash runs on clients.
+
+A reviewed emitter/checker-only change can use `generate_numerics.py --from-saved`:
+it first verifies the exact saved directory and all hashes, permits changed
+inputs only in the three Python emitter helpers, and requires current evaluated
+coverage to match. It then re-emits the verified scene numerics through the same
+serializer/interner with zero expensive preparation calls. Any Luau/compiler,
+Kit, plan or other input change rejects this path and requires ordinary
+generation. It updates fingerprints reproducibly; manifests are never hand-edited.
 
 Finite numbers use17 significant digits including signed zero; intentional
 infinities are explicit `math.huge`/`-math.huge`; NaN/non-data values fail.
@@ -70,10 +81,13 @@ HTTP, symlinks, project mapping, geometry or streaming changes are involved.
 The immutable complete oracle is preserved read-only at
 `/private/tmp/moonlight-prepared-oracle-45-a87f1c81`, including its studio source,
 exporter tools, manifest and `SNAPSHOT.json`. Its98 modules total30,738,826 source
-bytes. The first numerical subset is approximately1.56MB in3 modules; final
-aggregate bytes/module count are measured by the full generation itself after
-release. Multiplying the first-song size by44 is a rough projection, not an
-upper bound. Lazy require does not avoid ModuleScript source replication.
+bytes. Production coverage is44 venue/track pairs and704 configured scene stages:
+68 exact mapped files total47,823,810 **formatted source bytes**, including all
+files in `PreparedNumerics` (no unlisted files). Track modules total43,258,565B;
+22 shared family-scene modules4,558,595B; Index/Freeze6,650B. These are source
+bytes, not network download size. The first-song experiment was1.56MB in3
+modules; its44-times projection was not an upper bound. Lazy require does not
+avoid ModuleScript source replication.
 
 The builder combines reviewed family/runtime/exporter/parity commits in its
 isolated candidate, generates the released production folder, then runs required
@@ -105,8 +119,13 @@ The parity worker's fresh-process probe additionally measures
 `VenueTrack.compileNumerics` and direct first-force work with planning counters.
 Those isolated measurements are labeled separately from live arrival.
 
-The source-only Play smoke scripts are owned by the families worker and linked
-here when ready. They use ONE fresh Play runner after the director releases the
+Use the [single-Play smoke sequence](tools/smoke_ready_sequence.luau), with
+its linked server/client probe modules (families source commits `5efe9cce` and
+`b9048fda`). The isolated168-head scope explicitly prepares all34 sorted
+Hanmadang keys once and yields between them, measuring first code/registry/payload
+load, preparation distribution and planning counters against the91.061-second
+baseline scope. This is a diagnostic fixture, not a production eager warm-up;
+natural-arrival observations remain separate and server-position-confirmed. They use ONE fresh Play runner after the director releases the
 final source: server-confirmed player position/current rig, real current/next
 track, seek, comfort and re-entry, plus isolated cold-clone load/prepare timings
 and counters. NoData is covered offline; no second Play run is needed for it.
