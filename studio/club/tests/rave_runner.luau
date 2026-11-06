@@ -1,0 +1,325 @@
+--!strict
+-- RaveRig's venue runner and RigSession (brief 46 item 50), with one rig of each kind side by side: a rig carrying ClubRig
+-- (the real RigClub over the real ClubRig) and a rig with none. The second rig's drive is a stand-in over the real RigSession
+-- and its venue's real show session, real room writers and real bus: StadiumRig needs the real stadium rig, so RigStadium's
+-- own hooks run in studio/club/tests/stadium_render.luau. It checks:
+--   the runner picks each rig's drive by its ClubRig script;
+--   RigSession's order: the comfort and the input before the heads, the heads before the frame, the room's fields before the
+--     render; with no input, rest alone;
+--   each rig writes only its venue's bus, and resting or releasing one leaves the other's writes going;
+--   stopping either rig's session (its tag removed) clears its bus and its VenueShows entry and leaves the other running;
+--   a family no writer covers warns once, naming it, through RigSession at its start, and only then.
+-- Run from the repo root (a part of the set rave.luau's header names; rave.sh passes the sources):
+--     sh studio/club/tests/rave_runner.sh
+-- Prints PASS or FAIL per test, then its totals; exits with an error when a test fails.
+local RaveSuite = require("./RaveSuite")
+local RaveMock = require("./RaveMock")
+local RaveRoblox = require("./RaveRoblox")
+local RaveBuses = require("../client/RaveBuses")
+local ClubRave = require("../client/ClubRave")
+local RigFamilies = require("../client/RigFamilies")
+local RoomBus = require("../client/RoomBus")
+local VenueNames = require("../client/VenueNames")
+local VenueShows = require("../client/VenueShows")
+
+local suite = RaveSuite.new(...)
+local mock = RaveMock.new(suite)
+local Kit = suite.Kit
+local CLIENT = suite.CLIENT
+local test = suite.test
+local truthy = suite.truthy
+local data = RaveRoblox.data
+local new = RaveRoblox.new
+local put = RaveRoblox.put
+
+local VENUE_S = "runner_second"
+-- no such Kit.Sound list: no track is the second venue's shipped one, so its test track compiles (RaveRigVenue's hard list warns)
+local NO_LIST = "runner_no_list"
+local TRACK_E, TRACK_S = mock.TRACK_HARD, mock.TRACK_CLUB
+-- where the songs have room scenes on both tracks, and how long to play them (rave_golden.luau's short runs)
+local FROM = 16 * 60
+local FRAMES = 8 * 60
+-- what the stand-in's heads hook puts on its bus, and its song's length and flash rate
+local HEAD_LEVEL = 0.25
+local LENGTH = 200
+local FLASH_RATE = 3
+local INPUT, HEADS, STEP, RENDER = "input", "heads", "step", "render"
+local WHOLE_FRAME = table.concat({ INPUT, HEADS, STEP, RENDER }, " ")
+-- the family check's warning starts with its module's name
+local FAMILY_CHECK = "^RigFamilies"
+
+-- the stand-in's record: the rigs it started, what the test turns and what it saw
+type Log = {
+	started: { any },
+	playing: boolean,
+	frames: number,
+	rests: number,
+	releases: number,
+	order: { string },
+	comfortAtHeads: any,
+	frameAtStep: any,
+	begunAtHeads: number,
+	washAtRender: any,
+}
+
+-- the second rig's drive: the shape of RigStadium's, over the real RigSession
+local function standIn(worldOf: () -> any, log: Log): any
+	return {
+		start = function(deps: any): any
+			table.insert(log.started, deps.rig)
+			local RigSession = mock.envFor(worldOf(), worldOf().scripts.RaveRig).require("./RigSession")
+			return RigSession.start({
+				venueId = deps.venueId,
+				venue = deps.venue,
+				bus = deps.bus,
+				show = deps.show,
+				coverage = RigFamilies.Stadium,
+				warn = deps.warn,
+			}, function(parts: any): any
+				local input: any = {
+					track = TRACK_S,
+					pos = 0,
+					length = LENGTH,
+					jumped = false,
+					forced = nil,
+					calm = false,
+					flashMaxRate = FLASH_RATE,
+					level = ClubRave.CLUB,
+					lease = nil,
+					writesBus = true,
+				}
+				local function clear()
+					RoomBus.off(parts.roomBus)
+					table.clear(deps.bus.heads)
+				end
+				return {
+					input = function(_dt: number): any
+						table.clear(log.order)
+						table.insert(log.order, INPUT)
+						if not log.playing then
+							return nil
+						end
+						input.pos = worldOf().music.TimePosition
+						return input
+					end,
+					rest = function(_dt: number)
+						log.rests += 1
+						clear()
+					end,
+					heads = function(_input: any)
+						table.insert(log.order, HEADS)
+						log.comfortAtHeads = table.clone(deps.show.comfort)
+						log.begunAtHeads = deps.show.stepper.begun
+						deps.bus.heads[1] = HEAD_LEVEL
+					end,
+					step = function(frame: any, _input: any, _dt: number)
+						table.insert(log.order, STEP)
+						log.frameAtStep = frame
+					end,
+					render = function(_frame: any, _input: any, _dt: number)
+						table.insert(log.order, RENDER)
+						log.frames += 1
+						if deps.bus.wash ~= nil then
+							log.washAtRender = deps.bus.wash
+						end
+					end,
+					release = function()
+						log.releases += 1
+						clear()
+					end,
+				}
+			end)
+		end,
+	}
+end
+
+-- both rigs in one world, their scripts run: ECLIPSE's with its real ClubRig, the second tagged, with no script
+local function sideBySide(): (any, any, Log)
+	local eclipse = Kit.ShowVenues[VenueNames.Default]
+	local second = setmetatable({ Id = VENUE_S, Lists = { Club = NO_LIST, Hard = NO_LIST } }, { __index = eclipse })
+	local venues = setmetatable({ [VENUE_S] = second }, { __index = Kit.ShowVenues })
+	local kit = setmetatable({ ShowVenues = venues }, { __index = Kit })
+	local log: Log = {
+		started = {},
+		playing = true,
+		frames = 0,
+		rests = 0,
+		releases = 0,
+		order = {},
+		comfortAtHeads = nil,
+		frameAtStep = nil,
+		begunAtHeads = 0,
+		washAtRender = nil,
+	}
+	local w: any = nil
+	w = mock.world({
+		track = TRACK_E,
+		kit = kit,
+		heads = mock.FLASH_HEADS,
+		room = true,
+		angles = true,
+		stadium = standIn(function()
+			return w
+		end, log),
+	})
+	local rig = new("Model", "Rig", new("Folder", "Second", w.rig.Parent.Parent))
+	data[rig].attrs[VenueNames.Attr.Venue] = VENUE_S
+	w.tagged[VenueNames.Tag.Rig] = { rig }
+	mock.run(w, "ClubRig", suite.rigSrc)
+	mock.run(w, "RaveRig", suite.raveSrc)
+	return w, rig, log
+end
+
+local function untag(w: any, rig: any)
+	for _, h in w.tagRemoved.handlers do
+		if not h.off then
+			h.fn(rig)
+		end
+	end
+end
+
+local busE: any = RaveBuses.of(VenueNames.Default)
+local busS: any = RaveBuses.of(VENUE_S)
+
+test("the runner picks each rig's drive by its ClubRig script", function()
+	local w, rig, log = sideBySide()
+	mock.play(w, FROM, 60)
+	truthy(#log.started == 1 and log.started[1] == rig, "the stand-in started for the rig with no script, and only it")
+	truthy(type(data[w.rig].attrs[CLIENT.Rave_Own]) == "string", "RigClub asked ClubRig for ECLIPSE's rig")
+	truthy(data[rig].attrs[CLIENT.Rave_Own] == nil, "nothing asked a ClubRig for the rig with no script")
+	local e, s = VenueShows.of(VenueNames.Default), VenueShows.of(VENUE_S)
+	truthy(e ~= nil and s ~= nil and e ~= s, "each venue's own VenueShows entry")
+end)
+
+test("RigSession's order: comfort and begin, heads, frame, step, room writers, render", function()
+	local w, _, log = sideBySide()
+	mock.play(w, FROM, 1)
+	truthy(table.concat(log.order, " ") == WHOLE_FRAME, table.concat(log.order, " "))
+	truthy(log.comfortAtHeads.flashMaxRate == FLASH_RATE, "the comfort's rate is the input's by the heads")
+	truthy(log.comfortAtHeads.reduceMotion == false, "the comfort's reduce motion is the input's by the heads")
+	truthy(log.begunAtHeads == 1, "the frame begun before the heads")
+	truthy(log.frameAtStep ~= nil, "the step reads the frame")
+	-- the room's fields written by the render: a wash reached it from the real room writers
+	mock.play(w, FROM + 1, FRAMES)
+	truthy(log.washAtRender ~= nil, "the render saw the room's wash on its bus")
+	log.playing = false
+	local begun, rests = log.begunAtHeads, log.rests
+	mock.play(w, FROM + 1 + FRAMES, 1)
+	truthy(table.concat(log.order, " ") == INPUT, "no input: nothing after it but rest")
+	truthy(log.rests == rests + 1, "no input: rest once")
+	truthy(log.begunAtHeads == begun, "no input: no frame begun")
+end)
+
+test("each rig writes only its venue's bus; resting or releasing one leaves the other's", function()
+	local w, _, log = sideBySide()
+	local bothWash = 0
+	mock.play(w, FROM, FRAMES, false, function()
+		truthy(busE ~= busS and busE.heads ~= busS.heads, "two buses")
+		truthy(next(busS.pars) == nil, "the second bus never carries ECLIPSE's pars")
+	end)
+	truthy(busE.active and next(busE.pars) ~= nil, "ECLIPSE's cones on its bus")
+	truthy(busS.heads[1] == HEAD_LEVEL and busE.heads[1] ~= HEAD_LEVEL, "the second rig's heads on its bus alone")
+	truthy(not busS.active, "the second bus's ClubRig flag never set")
+	mock.play(w, FROM + FRAMES, 1, false, function()
+		if busE.wash ~= nil and busS.wash ~= nil and busE.wash ~= busS.wash then
+			bothWash += 1
+		end
+	end)
+	truthy(bothWash == 1, "both buses carry their own wash table")
+	-- the second rig rests: its bus empties, ECLIPSE's goes on
+	log.playing = false
+	mock.play(w, FROM + FRAMES + 1, 60)
+	truthy(
+		next(busS.heads) == nil and busS.wash == nil and busS.led == nil and busS.strobe == nil,
+		"the second rests clear"
+	)
+	truthy(busE.active and busE.wash ~= nil and next(busE.pars) ~= nil, "ECLIPSE's bus while the second rests")
+	-- it plays again and ECLIPSE loses its music: ECLIPSE's bus empties, the second's goes on
+	log.playing = true
+	put(w.scripts.ClubRig.Music, "Value", nil)
+	local frames = log.frames
+	mock.play(w, FROM + FRAMES + 61, 60)
+	truthy(not busE.active and busE.wash == nil and next(busE.pars) == nil, "ECLIPSE's bus with its music gone")
+	truthy(
+		log.frames == frames + 60 and busS.heads[1] == HEAD_LEVEL and busS.wash ~= nil,
+		"the second rig's frames go on"
+	)
+end)
+
+test("stopping the second rig leaves ECLIPSE", function()
+	local w, rig, log = sideBySide()
+	mock.play(w, FROM, 60)
+	untag(w, rig)
+	truthy(log.releases == 1, "released once")
+	truthy(VenueShows.of(VENUE_S) == nil, "the second venue's VenueShows entry cleared")
+	truthy(next(busS.heads) == nil and busS.wash == nil, "the second bus cleared")
+	local frames = log.frames
+	mock.play(w, FROM + 60, 60)
+	truthy(log.frames == frames and next(busS.heads) == nil, "no frame on the stopped rig")
+	truthy(VenueShows.of(VenueNames.Default) ~= nil and busE.active, "ECLIPSE runs on")
+end)
+
+test("stopping ECLIPSE leaves the second rig", function()
+	local w, _, log = sideBySide()
+	mock.play(w, FROM, 60)
+	untag(w, w.rig)
+	truthy(VenueShows.of(VenueNames.Default) == nil, "ECLIPSE's VenueShows entry cleared")
+	truthy(not busE.active and next(busE.pars) == nil and busE.wash == nil, "ECLIPSE's bus cleared")
+	truthy(data[w.rig].attrs[CLIENT.Rave_Own] == false, "the ask withdrawn")
+	local frames = log.frames
+	mock.play(w, FROM + 60, 60)
+	truthy(not busE.active, "nothing writes ECLIPSE's bus after its stop")
+	truthy(log.frames == frames + 60 and VenueShows.of(VENUE_S) ~= nil, "the second rig runs on")
+	truthy(log.releases == 0, "the second rig isn't released")
+end)
+
+-- a coverage without one family, as a Kit family nobody lights
+local function without(coverage: RigFamilies.Coverage, family: string): RigFamilies.Coverage
+	local lit = table.clone(coverage.lit)
+	lit[family] = nil
+	return { lit = lit, absent = coverage.absent }
+end
+
+-- RigSession's start over a drive that plays nothing, its warnings
+local function startedWarnings(coverage: RigFamilies.Coverage): { string }
+	local w = mock.world({ track = TRACK_S, kit = Kit })
+	local RigSession = mock.envFor(w, w.scripts.RaveRig).require("./RigSession")
+	local warnings: { string } = {}
+	local session = RigSession.start({
+		venueId = VENUE_S,
+		venue = Kit.ShowVenues[VenueNames.Default],
+		bus = RaveBuses.new(),
+		show = nil,
+		coverage = coverage,
+		-- the room writers warn too, of a venue with no fixtures; only the family check's lines count here
+		warn = function(message: string)
+			if string.find(message, FAMILY_CHECK) ~= nil then
+				table.insert(warnings, message)
+			end
+		end,
+	}, function(_parts: any): any
+		return {
+			input = function(): any
+				return nil
+			end,
+			rest = function() end,
+			heads = function() end,
+			step = function() end,
+			render = function() end,
+			release = function() end,
+		}
+	end)
+	mock.play(w, 0, 10)
+	RigSession.stop(session)
+	return warnings
+end
+
+test("a family no writer covers warns once through RigSession at its start", function()
+	local warnings = startedWarnings(without(RigFamilies.Club, RigFamilies.Name.Strobes))
+	truthy(#warnings == 1, "one warning, got " .. #warnings)
+	truthy(string.find(warnings[1], RigFamilies.Name.Strobes, 1, true) ~= nil, "it names the family: " .. warnings[1])
+	truthy(string.find(warnings[1], VENUE_S, 1, true) ~= nil, "it names the venue: " .. warnings[1])
+	truthy(#startedWarnings(RigFamilies.Club) == 0, "full coverage warns nothing")
+end)
+
+suite.finish()
