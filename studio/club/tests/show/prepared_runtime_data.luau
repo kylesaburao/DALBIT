@@ -61,3 +61,51 @@ plain = function(value: unknown, path: string)
 end
 plain(prepared.value, "PreparedTrack")
 print("PASS complete first-song plain payload: " .. entries .. " entries; ordinary, comfort and all forced scenes")
+
+-- Unsupported development inputs preserve the requested room and never start a repertoire warm-up.
+local VenueShow = require("../../client/VenueShow")
+local calls = 0
+local room = deps.room
+assert(room ~= nil, "first-song fixture has no room")
+local countedRoom = table.clone(room)
+countedRoom.atmosphere = function(track: string, clock)
+	calls += 1
+	return room.atmosphere(track, clock)
+end
+local injected = table.clone(deps)
+injected.room = countedRoom
+injected.requiredPrepared = { [key] = true }
+injected.prepared = function(requested: string)
+	return if requested == key then prepared.value else nil
+end
+local normal: ShowTypes.ComfortPolicy = { flashMaxRate = rate, reduceMotion = false }
+local custom: ShowTypes.ComfortPolicy = { flashMaxRate = rate / 12, reduceMotion = false }
+local session = VenueShow.new(injected)
+assert(session.prepare(key, nil, normal), "saved prepare failed")
+assert(calls == 0, "saved prepare compiled the room")
+local function step(policy: ShowTypes.ComfortPolicy)
+	return session.step({ trackKey = key, songTime = 3, comfort = policy, jumped = false })
+end
+assert(step(custom).room ~= nil, "unsupported policy lost the room")
+assert(calls == 1, "unsupported policy did not compile exactly the requested room")
+step(custom)
+assert(calls == 1, "ordinary repeated frame compiled again")
+assert(step(normal).room ~= nil and calls == 1, "supported policy did not return to saved room")
+local dev: string? = nil
+for candidate in TrackData do
+	if candidate ~= key then
+		dev = candidate
+		break
+	end
+end
+assert(dev ~= nil, "no development fixture key")
+assert(session.prepare(dev, nil, normal), "off-list development track was disabled")
+assert(calls == 2, "development fallback compiled more than the requested track")
+session.prepare(dev, nil, normal)
+assert(calls == 2, "development cached prepare compiled again")
+local missing = table.clone(injected)
+missing.prepared = function(_requested: string)
+	return nil
+end
+assert(not VenueShow.new(missing).prepare(key, nil, normal), "missing required package was accepted")
+print("PASS bounded development track/policy fallback and required-package rejection")

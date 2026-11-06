@@ -154,6 +154,22 @@ local function hardOf(venue: Venue, warnOnce: ClubWarn.Warner): { string }
 	return hard
 end
 
+-- The current venue lists define shipped coverage independently of which generated modules happen to exist.
+local function requiredPrepared(venue: Venue, hard: { string }): { [string]: boolean }
+	local required: { [string]: boolean } = {}
+	local playlists: { [string]: { string } } = Kit.Sound.Playlists
+	local club = playlists[venue.Lists.Club]
+	if club ~= nil then
+		for _, key in club do
+			required[key] = true
+		end
+	end
+	for _, key in hard do
+		required[key] = true
+	end
+	return required
+end
+
 function RaveRigVenue.start(deps: Deps): Handle?
 	local venue = deps.venue
 	local warnOnce = ClubWarn.new(MODULE, deps.warn)
@@ -183,12 +199,14 @@ function RaveRigVenue.start(deps: Deps): Handle?
 	if withheld ~= nil then
 		deps.warn(withheld)
 	end
+	local hard = hardOf(venue, warnOnce)
 	local session = VenueShow.new({
 		venueId = deps.venueId,
 		show = venue.Show,
 		kit = kit,
 		manifest = manifest,
-		hardTracks = hardOf(venue, warnOnce),
+		hardTracks = hard,
+		requiredPrepared = requiredPrepared(venue, hard),
 		tracks = tracks,
 		baselineSource = source,
 		speedScale = if builder.speedScale ~= nil then builder.speedScale(Kit.ClubLife.Rave.Cones) else OWN_CAPS,
