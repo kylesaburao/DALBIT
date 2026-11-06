@@ -55,27 +55,29 @@
 --                                  -- Track; nil for no key or while isOn() is false; nil for a key with no Track,
 --                                  -- warned once (warnOnce, a ClubWarn) and not asked again. ClubDance builds the
 --                                  -- crowd's over ClubLifeDeps' source
---   DanceTempo.grid(key?)          -- the place's Grid for the clients' dances (DanceBounce, DancePlay): Deps.grid,
---                                  -- nil when Deps has none (offline)
+--   DanceTempo.grid(key?, venue?)  -- the place's Grid for the clients' dances (DanceBounce, DancePlay) in the venue (a
+--                                  -- Kit.ShowVenues id; nil: ECLIPSE): Deps.grid, nil when Deps has none (offline)
 --   DanceTempo.track(player)      -- the playing track's key (the AudioPlayer's Track) and its seconds (Transport.at:
 --                                  -- from TrackStart on the server clock, or PausedAt); nil with no track, the key
 --                                  -- alone with no start. The attributes' names are SoundNames.Attr's (Deps.music);
 --                                  -- player is the AudioPlayer, or offline an Attributed stand-in
 --   DanceTempo.downbeat(cueMap)    -- the map's first cue time (ClubCues.parse; cues land on downbeats), 0 (the
 --                                  -- track's start) for an empty map
---   DanceTempo.hyped(eventOn, key) -- whether the club is at its hype: the event on, or track key in the club's hard
---                                  -- set (the rate's rule, the lock's, the bounce's and the drop lift's)
+--   DanceTempo.hyped(eventOn, key, venue?) -- whether the club is at its hype: the event on, or track key in the hard
+--                                  -- set of the venue (Deps.hardOf; nil venue, or no hardOf: ECLIPSE's Deps.hard), the
+--                                  -- rate's rule, the lock's, the bounce's and the drop lift's
 --   DanceTempo.use(deps)           -- offline only (the tests): Deps below, from Kit.ClubLife and DanceBeats (grid
 --                                  -- optional: a test's own Grid lookup)
 -- In the place its values come from the modules beside it (DanceBeats, ClubCues), ReplicatedStorage.DalbitSound's
 -- Transport and SoundNames, and ReplicatedStorage.ClubLife's attributes (Kit.ClubLife.Client, published by ClubLife,
 -- read on first use): TempoFoldMin, TempoFoldMax, HardTracks, HardCycle (name=beats, comma-joined), MaxRate, BarBeats,
 -- SliderSteps (comma-joined), DoubleStep, LockGain, LockClamp, LockTolerance, BounceDepth, BounceAttack, BounceDecay
--- and BounceSkip (comma-joined). Every name it reads is ClubClientNames'. Its grid is ECLIPSE's one client source
--- (ClubBeatPlace.source(VenueNames.Default), shared with the shake and DjGear), on while ReplicatedStorage.ClubLife's
--- ShowBeatDancers is true. The first grid lookup starts a spawned setup that obtains the source, so no lookup yields
--- (DanceBounce's is in a per-frame step); until it is ready, grid gives nil (the cue map's grid for those frames), and
--- a failed setup warns once and leaves the cue map's grid for good.
+-- and BounceSkip (comma-joined). Every name it reads is ClubClientNames'. A venue other than ECLIPSE adds its
+-- Configuration (VenueHere.config, read when first asked about that venue): its HardTracks and its ShowBeatDancers. Each
+-- venue's grid is its one client source (ClubBeatPlace.source(venue), shared with the shake and DjGear), on while its
+-- Configuration's ShowBeatDancers is true. The first grid lookup for a venue starts a spawned setup that obtains the
+-- source, so no lookup yields (DanceBounce's is in a per-frame step); until it is ready, grid gives nil (the cue map's
+-- grid for those frames), and a failed setup warns once and leaves that venue on the cue map's grid for good.
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceTempo. Mirror of studio/club/client/DanceTempo.luau in the project
 -- folder.
 local N = require("./ClubClientNames")
@@ -107,8 +109,11 @@ export type Deps = {
 	tolerance: number,
 	bounce: { depth: number, attack: number, decay: number, skip: { string } },
 	now: () -> number,
-	-- the playing track's shared beat (grid's); nil offline unless a test gives one: no shared beat
-	grid: ((key: string?) -> Grid?)?,
+	-- the playing track's shared beat in a venue (nil: ECLIPSE; grid's); nil offline unless a test gives one: no shared
+	-- beat
+	grid: ((key: string?, venue: string?) -> Grid?)?,
+	-- a venue's hard set; nil offline unless a test gives one: Deps.hard for every venue
+	hardOf: ((venue: string) -> { string })?,
 }
 
 -- a track's shared beat: its nominal bpm (ClubBeat's Track.bpm) and the beats since the grid's zero at song seconds
@@ -176,18 +181,23 @@ function DanceTempo.grids(
 	end
 end
 
--- the place's shared beat for the clients' dances, from ECLIPSE's client source (ClubBeatPlace's; it may wait for the
--- published Configuration, so it runs in its own thread); nil when the source can't be built (warned)
-local function placeGrid(life: Instance, warnOnce: ClubWarn.Warner): ((key: string?) -> Grid?)?
+-- a venue's shared beat for the clients' dances, from its client source (ClubBeatPlace's; it may wait for the published
+-- Configuration, so it runs in its own thread), on by configOf(venue)'s ShowBeatDancers; nil when the source can't be
+-- built (warned)
+local function placeGrid(
+	venue: string,
+	configOf: (venue: string) -> Instance?,
+	warnOnce: ClubWarn.Warner
+): ((key: string?) -> Grid?)?
 	local ClubBeatPlace = require("./ClubBeatPlace")
-	local VenueNames = require("./VenueNames")
-	local ok, source = pcall(ClubBeatPlace.source, VenueNames.Default)
+	local ok, source = pcall(ClubBeatPlace.source, venue)
 	if not ok then
-		warnOnce("no shared beat source, so the dances keep the cue map's grid", tostring(source))
+		warnOnce("no shared beat source, so the dances keep the cue map's grid", venue .. ": " .. tostring(source))
 		return nil
 	end
 	return DanceTempo.grids(source, function()
-		return life:GetAttribute(N.Config.ShowBeatDancers) == true
+		local config = configOf(venue)
+		return config ~= nil and config:GetAttribute(N.Config.ShowBeatDancers) == true
 	end, warnOnce)
 end
 
@@ -204,15 +214,23 @@ local function fromPlace(): Deps
 	end
 	-- the generated beats table (studio/anim/build_anims.py), typed as this module reads it
 	local beats: { [string]: Beat } = require("./DanceBeats")
-	local made: ((key: string?) -> Grid?)? = nil
-	local started = false -- the grid's setup has been spawned
+	local DEFAULT = require("./VenueNames").Default
+	local warnOnce = ClubWarn.new(MODULE, warn)
+	local hard = listOf(a(C.HardTracks))
+	local made: { [string]: (key: string?) -> Grid? } = {}
+	local started: { [string]: boolean } = {} -- the venues whose grid setup has been spawned
+	local hards: { [string]: { string } } = { [DEFAULT] = hard }
+	-- a venue's Configuration, nil while it hasn't arrived
+	local function configOf(venue: string): Instance?
+		return if venue == DEFAULT then life else require("./VenueHere").config(venue)
+	end
 	return {
 		beats = beats,
 		cues = ClubCues,
 		transport = require("../DalbitSound/Transport"),
 		music = require("../DalbitSound/SoundNames").Attr,
 		fold = { a(C.TempoFoldMin), a(C.TempoFoldMax) },
-		hard = listOf(a(C.HardTracks)),
+		hard = hard,
 		cycles = cyclesOf(if a(C.HardCycle) ~= nil then a(C.HardCycle) else ""),
 		maxRate = a(C.MaxRate),
 		bar = a(C.BarBeats),
@@ -230,19 +248,35 @@ local function fromPlace(): Deps
 		now = function()
 			return workspace:GetServerTimeNow()
 		end,
-		-- the shared beat, its setup spawned on the first use (the clients' dances: DanceBounce, DancePlay)
-		grid = function(key: string?): Grid?
-			local known = made
+		-- a venue's shared beat, its setup spawned on the first use (the clients' dances: DanceBounce, DancePlay)
+		grid = function(key: string?, venue: string?): Grid?
+			local id: string = if venue ~= nil then venue else DEFAULT
+			local known = made[id]
 			if known ~= nil then
 				return known(key)
 			end
-			if not started then
-				started = true
+			if started[id] == nil then
+				started[id] = true
 				task.spawn(function()
-					made = placeGrid(life, ClubWarn.new(MODULE, warn))
+					made[id] = placeGrid(id, configOf, warnOnce)
 				end)
 			end
 			return nil
+		end,
+		-- a venue's published hard set, kept once read; none while its Configuration hasn't arrived (warned)
+		hardOf = function(venue: string): { string }
+			local known = hards[venue]
+			if known ~= nil then
+				return known
+			end
+			local config = configOf(venue)
+			if config == nil then
+				warnOnce("no Configuration yet, so its tracks don't read as hard", venue)
+				return table.freeze({})
+			end
+			local list = listOf(config:GetAttribute(C.HardTracks) :: string?)
+			hards[venue] = list
+			return list
 		end,
 	}
 end
@@ -483,9 +517,9 @@ function DanceTempo.dipAt(name: string, beats: number): number
 	return dipOf(d, beats % 1)
 end
 
-function DanceTempo.grid(key: string?): Grid?
+function DanceTempo.grid(key: string?, venue: string?): Grid?
 	local g = get().grid
-	return if g ~= nil then g(key) else nil
+	return if g ~= nil then g(key, venue) else nil
 end
 
 -- What track reads from the AudioPlayer: its attributes (an offline test's stand-in has only GetAttribute).
@@ -517,8 +551,16 @@ function DanceTempo.downbeat(cueMap: string?): number
 	return if cues[1] ~= nil then cues[1].t else 0
 end
 
-function DanceTempo.hyped(eventOn: boolean, key: string?): boolean
-	return eventOn or (key ~= nil and table.find(get().hard, key) ~= nil)
+function DanceTempo.hyped(eventOn: boolean, key: string?, venue: string?): boolean
+	if eventOn then
+		return true
+	end
+	if key == nil then
+		return false
+	end
+	local d = get()
+	local hard = if venue ~= nil and d.hardOf ~= nil then d.hardOf(venue) else d.hard
+	return table.find(hard, key) ~= nil
 end
 
 return DanceTempo
