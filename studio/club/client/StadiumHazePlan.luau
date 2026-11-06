@@ -23,6 +23,8 @@
 --     at world height y, height studs tall (the haze's bands and StadiumBlastsPlan's confetti bands)
 --   StadiumHazePlan.target(energy) -> number
 --     the level the haze heads for: energy held to 0..1 (VenueShow.Frame.energy, 0..1); nil (no track, no music) is 0
+--   StadiumHazePlan.tone(out, base, wash, share, steps) -> boolean
+--     base toned toward wash by share (wash nil: base), each channel in 1 / steps steps, into out; whether out changed
 --   StadiumHazePlan.newLevel() -> Level
 --     a caller-owned level record at the thin haze: level 0, step 0
 --   StadiumHazePlan.advance(state, haze, energy, dt) -> boolean
@@ -114,6 +116,19 @@ function StadiumHazePlan.target(energy: number?): number
 		return 0
 	end
 	return math.clamp(energy, 0, 1)
+end
+
+function StadiumHazePlan.tone(out: Vec3, base: Vec3, wash: Vec3?, share: number, steps: number): boolean
+	local x, y, z = base.x, base.y, base.z
+	if wash ~= nil then
+		x, y, z = x + (wash.x - x) * share, y + (wash.y - y) * share, z + (wash.z - z) * share
+	end
+	x, y, z = math.round(x * steps) / steps, math.round(y * steps) / steps, math.round(z * steps) / steps
+	if x == out.x and y == out.y and z == out.z then
+		return false
+	end
+	out.x, out.y, out.z = x, y, z
+	return true
 end
 
 function StadiumHazePlan.newLevel(): Level

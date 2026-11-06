@@ -125,6 +125,7 @@ local RaveShow = require("../client/RaveShow")
 local RoomSettings = require("../client/RoomSettings")
 local RoomWash = require("../client/RoomWash")
 local VenueColours = require("../client/VenueColours")
+local VenueAt = require("../client/VenueAt")
 local VenueHeadLevels = require("../client/VenueHeadLevels")
 local VenueBeams = require("../client/VenueBeams")
 local LaserScan = require("../client/LaserScan")
@@ -1488,7 +1489,43 @@ modules.RaveRigVenue = {}
 modules.ClubRave = ClubRave
 modules.ClubWarn = ClubWarn
 modules.RaveShow = RaveShow
-modules.VenueHeadLevels = VenueHeadLevels
+-- the real levels, with the frame's event seen and the flash boost forced while forceBoost is set
+local forceBoost: number? = nil
+local lastEvent: boolean? = nil
+local levelsSeen: any = table.clone(VenueHeadLevels)
+levelsSeen.write = function(h: any, bus: any, key: any, t: number, swell: number, calm: boolean, event: boolean)
+	lastEvent = event
+	VenueHeadLevels.write(h, bus, key, t, swell, calm, event)
+end
+levelsSeen.flashBoost = function(h: any, baseline: boolean, hit: boolean): number?
+	return if forceBoost ~= nil then forceBoost else VenueHeadLevels.flashBoost(h, baseline, hit)
+end
+modules.VenueHeadLevels = levelsSeen
+-- the glowsticks' wash (the publisher's own test is studio/club/tests/show/stick_venues.luau): what the session gives it
+local stickCalls = { write = 0, clear = 0, wash = nil :: any }
+modules.VenueAt = VenueAt
+modules.VenueStickWash = {
+	new = function(_: string?, _: any): any
+		return {}
+	end,
+	write = function(_: any, wash: any)
+		stickCalls.write += 1
+		stickCalls.wash = wash
+	end,
+	clear = function(_: any)
+		stickCalls.clear += 1
+	end,
+}
+-- the venue's own event, a Configuration read: the test's switch stands in for it
+local eventOn = false
+modules.VenueEvent = {
+	new = function(_: string): any
+		return {}
+	end,
+	on = function(_: any): boolean
+		return eventOn
+	end,
+}
 modules.VenueBeams = VenueBeams
 modules.StadiumHazePlan = StadiumHazePlan
 modules["../DalbitShared/PlaceNames"] = PlaceNames
@@ -1506,6 +1543,7 @@ modules.ClubRigState = {}
 modules.ClubRigLed = Mock.load(ledSrc, "ClubRigLed", modules)
 modules.RigWatch = Mock.load(watchSrc, "RigWatch", modules)
 local RigWatch = modules.RigWatch
+modules.VenueLevel = VenueLevel
 modules.StadiumStrips = Mock.load(stripsSrc, "StadiumStrips", modules)
 local StadiumStrips = modules.StadiumStrips
 modules.VenuePlans = Mock.load(plansSrc, "VenuePlans", modules)
@@ -1520,6 +1558,8 @@ modules.StadiumBlasts = {
 	end,
 	frame = function()
 		blastCalls.frame += 1
+		-- the colours the blasts see this frame
+		blastCalls.wash = blastCalls.deps.colours.wash
 	end,
 	idle = function()
 		blastCalls.idle += 1
@@ -1565,7 +1605,6 @@ modules.RoomSettings = RoomSettings
 modules.RoomWash = RoomWash
 modules.EclipseShow = EclipseShow
 modules.SeoulRoom = SeoulRoom
-modules.VenueLevel = VenueLevel
 modules.ClubNames = ClubNames
 modules.StadiumFixtures = Mock.load(fixturesSrc, "StadiumFixtures", modules)
 local VenueRigSession = Mock.load(sessionSrc, "VenueRigSession", modules)
@@ -1930,6 +1969,41 @@ end
 check(litCones, "every ribbon is lit at the Beams' ConeBrightness and ConeT, FaceCamera off")
 check(builtOff, "every head's SpotLight and its built core and glow beams stay off while the head is lit")
 check(angled, "every SpotLight's Angle is the Beams' HeadAngle")
+-- a flash's boost: the ribbons' Transparency and Brightness take it, and it goes with the flash
+local BOOST = venue.Rave.Levels.Event.FlashBoost
+forceBoost = BOOST
+render:Fire(1 / 60)
+local boostedLevel = math.round(BOOST * Kit.Detail.BEAM_FADE_STEPS) / Kit.Detail.BEAM_FADE_STEPS
+local boosted = true
+for _, f in manifest.fixtures do
+	local carrier = carrierOf(f.bindingKey)
+	for _, c in if carrier ~= nil then carrier:GetChildren() else {} do
+		if c.ClassName == "Beam" then
+			boosted = boosted
+				and math.abs(c.Brightness - B.ConeBrightness * boostedLevel) < EPS
+				and math.abs(c.Transparency.Keypoints - (1 - (1 - B.ConeT) * boostedLevel)) < EPS
+		end
+	end
+end
+check(boosted, "a flash's boost lifts every ribbon's Brightness and Transparency by the level's FlashBoost")
+forceBoost = nil
+render:Fire(1 / 60)
+local unboosted = true
+for _, f in manifest.fixtures do
+	local carrier = carrierOf(f.bindingKey)
+	for _, c in if carrier ~= nil then carrier:GetChildren() else {} do
+		if c.ClassName == "Beam" then
+			unboosted = unboosted and c.Brightness == B.ConeBrightness
+		end
+	end
+end
+check(unboosted, "with the flash gone every ribbon is back at the Beams' ConeBrightness")
+eventOn = true
+render:Fire(1 / 60)
+check(lastEvent == true, "the venue's event reaches the head levels")
+eventOn = false
+render:Fire(1 / 60)
+check(lastEvent == false, "and goes with the event")
 frame = aimAll(0, 0, 1, { beamWidth = math.rad(B.HeadAngle * 2) })
 render:Fire(1)
 local widthIgnored = true
@@ -2281,6 +2355,28 @@ frame = aimAll(REST.pan, REST.tilt, 1, { color = COLOURED })
 frame.accent = ACCENT_B
 render:Fire(1)
 check(headShows(RED), "accent B: Kit's red on the heads, cones and patches")
+-- the haze and the blasts run after this frame's colours: the frame that changes the accent shows it
+local hazeTone = venue.Rave.Haze.Tone
+local hazeShown = hazeFolder:GetChildren()[1]:FindFirstChild(HazeNames.Emitter).Color.Color
+local hazeWant = {
+	R = H.Color.R + (RED.x - H.Color.R) * hazeTone,
+	G = H.Color.G + (RED.y - H.Color.G) * hazeTone,
+	B = H.Color.B + (RED.z - H.Color.B) * hazeTone,
+}
+check(
+	math.abs(hazeShown.R - hazeWant.R) <= 1 / H.Steps
+		and math.abs(hazeShown.G - hazeWant.G) <= 1 / H.Steps
+		and math.abs(hazeShown.B - hazeWant.B) <= 1 / H.Steps,
+	"the haze takes this frame's wash, toned by the venue's Rave.Haze.Tone"
+)
+check(
+	math.abs(blastCalls.wash.x - RED.x) < EPS and math.abs(blastCalls.wash.y - RED.y) < EPS,
+	"the blasts see this frame's colours"
+)
+check(
+	math.abs(stickCalls.wash.x - RED.x) < EPS and math.abs(stickCalls.wash.y - RED.y) < EPS,
+	"the glowsticks' wash is this frame's"
+)
 frame = aimAll(REST.pan, REST.tilt, 1, { color = INTENT_WHITE })
 frame.accent = ACCENT_B
 render:Fire(1)
@@ -2356,6 +2452,7 @@ check(blastCalls.stop == 0, "the blasts run until the session stops")
 s.scope:clean()
 check(blastCalls.stop == 1, "the session's stop stops the blasts")
 s.release()
+check(stickCalls.clear == 1, "stop clears the glowsticks' wash")
 check(rigModel:GetAttribute(SWELL_ATTR) == nil, "the session's stop unsets the rig's Swell")
 check(
 	hazeFolder ~= nil
@@ -2991,6 +3088,17 @@ check(near(towerPart.Transparency, ledT(0.5)), "a tagged model outside the rig m
 check(near(linePart.Transparency, ledT(0.5)), "a tagged part alone moves with its domain's level")
 check(near(strips[1].part.Transparency, ledT(0.5)), "the rig's runs bind with no rig to look under")
 check(foreignPart.Transparency == 0, "another venue's part stays as built")
+-- a hit lifts the strips: the room's levels held at least LED_PEAK times the hit, and a louder level kept
+fullLevels(0)
+StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0, 1)
+check(near(towerPart.Transparency, ledT(D.LED_PEAK)), "a hit lifts a dark panel to LED_PEAK")
+fullLevels(0)
+StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0, 0)
+check(near(towerPart.Transparency, ledT(0)), "with the hit gone it's the room's level again")
+fullLevels(0.9)
+StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0, 1)
+check(near(towerPart.Transparency, ledT(0.9)), "a level over LED_PEAK stays its own")
+fullLevels(0.5)
 local late = tower(venue.Id)
 local latePart = outsidePart(late, WALL1.domainId, 3)
 fixtureAdded:Fire(late)
