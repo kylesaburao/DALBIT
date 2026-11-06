@@ -25,7 +25,8 @@
 --     radius, a floor never reached); a stubbed hit shortens a beam to the hit, at a moved aim too; another pylon's
 --     compound and speaker stop a beam, its own don't, at an inward aim too; a ring laser has no own; the rig's steel is on
 --     no list, so on a stub ray that honours the list over the real built parts a pylon laser's and a ring laser's beams end
---     on a ring, a ring laser's own ring beyond its lens stops it, and its own lens, which its origin stands in, doesn't; a still beam
+--     on a ring, a ring laser's own ring beyond its lens stops it, and its own lens, which its origin stands in, doesn't; on the
+--     real Kit a look's rest aims every class below level, a Down laser's top doesn't stop on a ring and a pylon laser's clears them; a still beam
 --     doesn't recast or write before the refresh, a moved one does, a y alone too, a dark one doesn't and a relit one
 --     does; at full down tilt no point of any beam goes under LaserMinZ, with or without a hit past it; over the x and y
 --     measured no point stands in a pylon landing's head height, the beam's own pylon's included; an accent ray takes the accent where the level's lasers
@@ -1294,6 +1295,24 @@ local function steelStops()
 	)
 	local inOwnLens = slabHit(ownLens, ownOrigin, ownLens.CFrame.LookVector)
 	check(inOwnLens == 0, "a ring laser's origin stands in its own lens, which doesn't stop its beam")
+	-- the stadium's aim on the real values: a look's rest aims below level, a Down lens never rises into its own band, and
+	-- a roof sweep's top takes a pylon lens over the rings
+	local rest = Kit.ShowVenues.hanmadang.Show.Lasers.baseTilt
+	for _, window in { scanClasses.out, scanClasses.down, scanClasses.inward } do
+		check(LaserScan.pitch(window, rest) < 0, "a look's rest aims every class below level")
+	end
+	local ringDown: string? = nil
+	for _, key in laserKeys do
+		if rowOf[key].Aim == SeoulShowPlan.Production.Names.LaserAim.Down then
+			ringDown = key
+			break
+		end
+	end
+	assert(ringDown ~= nil, "the plan has Down lasers")
+	local downHit = castOnSteel(ringDown, 1)
+	check(not isRing(downHit), "a Down laser at the top of its tilt doesn't stop on a ring")
+	local roofHit = castOnSteel(pylonOut, 1)
+	check(not isRing(roofHit), "a pylon laser at the top of its tilt clears the rings")
 end
 steelStops()
 -- a fixture or compound streaming builds the lists again
