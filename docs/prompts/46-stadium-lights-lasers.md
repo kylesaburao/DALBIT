@@ -269,3 +269,15 @@ Settled by the director so nothing is left open:
     buttons had no venue. Confetti falls from the overhead rings; CO2 and fog blast come from the stage front and the speaker
     towers. They fire on the show's big moments as in ECLIPSE, and the STAFF buttons fire at the venue the staff member
     stands in.
+    Strip colour (the user, 2026-11-06, against-rec: "All take the accent"; the rec was overhead only): the overhead strips,
+    the LED bars and the tower lines all take the show's accent colour as well as its level.
+    Item 37's answers (the user, 2026-11-06):
+    - How often, against-rec: "Same as ECLIPSE" (the rec was more than ECLIPSE). ECLIPSE's event rows, with no stadium rows.
+    - Stage jets, the rec: on top of the parapet at the 10 stations round the rim. Check near the DJs at chest height.
+    - Jet height, the rec: about 30 studs.
+    - Confetti, the rec: under the 3 big rings, pieces about 0.8 studs, about 8 seconds to land.
+    - Fog, the rec: about 3 times ECLIPSE's size.
+    - Director's call, for the user to overrule: a STAFF press outside both venues fires at ECLIPSE, as it does today.
+38. **BLACKOUT, STROBE and SWEEP follow the venue too** (the user, 2026-11-06, the rec: "Add them, after this ships"). After item
+    37 lands, these STAFF buttons work in the stadium when pressed there, so every STAFF button follows the venue. Owner: the
+    club builder, the delivery after item 37.
