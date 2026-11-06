@@ -256,7 +256,6 @@
         "StadiumBigRoomHouseD",
         "StadiumCelestialDance",
         "StadiumDreamySynthHouse",
-        "StadiumDrivingTechno",
         "StadiumEarthriseTrance",
         "StadiumEtherealHardstyle",
         "StadiumEuphoriaRide",
@@ -548,28 +547,6 @@
         "StadiumDreamySynthHouse": {
           "analysisRevision": 648772385.0,
           "duration": 323.36,
-          "scenes": [
-            "afterglow",
-            "bloom",
-            "convergence",
-            "counterpoint",
-            "finale",
-            "fracture",
-            "hammer",
-            "hypnosis",
-            "ignition",
-            "machine",
-            "nocturne",
-            "orbit",
-            "rest",
-            "supernova",
-            "tidal",
-            "void"
-          ]
-        },
-        "StadiumDrivingTechno": {
-          "analysisRevision": 336844675.0,
-          "duration": 133.653,
           "scenes": [
             "afterglow",
             "bloom",
@@ -1039,7 +1016,7 @@
     "docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py": "4a6b86c6c8ab099b2383bdba8a2fd904e9bb59c94b5c8cccdffdafc7a5946dd2",
     "docs/detail-notes/45-precomputed-shows/tools/prepare_shows.luau": "b317757f91c7dd6d374719b5e997881393a763a8c4dc270cd0a0162db8827e4b",
     "docs/detail-notes/45-precomputed-shows/tools/sharing.py": "308f76c2450ad9ed733058c61c2cda4744d5ab3f8df043613e1bd5b28ec47170",
-    "studio/build/Kit.luau": "da11b7383806fa796ae59ce1375596feca03a9528fae94aaa2aa8ab4a9684300",
+    "studio/build/Kit.luau": "47c50b120ce23972d2b42bebd9ea7bd25b1ef63952374870d5729eb013c1a0fc",
     "studio/build/Plan.luau": "42eb10bdd6afe39e957fc4539c14764402cd56eff1222182059d4b3c9b55d821",
     "studio/club/ClubLookData.luau": "4a908b7cd9e4fc461dd2a75ba02f3d85a60be2be1833edd479c30cb562037479",
     "studio/club/ClubberLookData.luau": "e1d28aaa37d145f4c9d666aefbcfe6e8b1a177a4b25e16832c3e9251048df942",
@@ -1146,7 +1123,7 @@
     "studio/club/client/Show/Tide.luau": "51c29f9629b00362e2ec41e790080faa14d892fbde2c75f503417a2002c153f0",
     "studio/club/client/Show/TrackCodec.luau": "7e4d6baeb5eb4197aea1e10c7cf0aea1d18280571ad51418a56748dd75d73a48",
     "studio/club/client/Show/TrackCues.luau": "b2abdb1712f547997901bb6db23e8b83faef47a570bf39cfa6a2be4650d72f09",
-    "studio/club/client/Show/TrackData.luau": "561517f7244a6e7204d6e8639cd3b2581f26cf04cc5e1407dca2cfe86e56668a",
+    "studio/club/client/Show/TrackData.luau": "9012b7c71b07f49f4addd9512fcc57d70b81de4a86feda957bd6bc081098b7e2",
     "studio/club/client/Show/Transitions.luau": "aef8e9d0413ade30ac399a14ac2b430d209a42e6f38148026c86c8bd6c307341",
     "studio/club/client/Show/Transport.luau": "0e99b399db53a95d16a84d676b385cceb281f629dcaa0bcf661c2c093280bb2d",
     "studio/club/client/Show/Vec.luau": "7f2f98231c255d1653bd8cbbe2847867763a976ba16b1c1ebe2a64b55d2f90e6",
@@ -1174,10 +1151,10 @@
     "studio/player/client/SprintRules.luau": "6ee3bbc5e2bb7f3f331c1ad67489d24a655f9916141c804918c609f68c16bb29",
     "studio/player/client/Tipsy.luau": "c01a27af6eb87c88e2300161b33a146c9e4bec363495ed9adaae664a40c76e27",
     "studio/services/ReplicatedStorage/DalbitShared/KitPalette.luau": "141b36192e946cc5a5ec365759618098db4888e5865736a4946bcae8f8f6f6c5",
-    "studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau": "b64abac5a00d105888fd983fa88072997da97c976a66a8bb380373a0e3c3a182"
+    "studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau": "c884868edd74a1ec6d615d640d09e226afb0daca1763f6bd45c91df07e384d1c"
   },
   "formatVersion": 1,
-  "moduleBytes": 47823810,
+  "moduleBytes": 20646216,
   "modules": {
     "EclipseEclipseAcidWasteland.luau": {
       "bytes": 117096,
@@ -1224,238 +1201,234 @@
       "sha256": "0b2e3e5ea84f9fecd55c634bc119166d04bfb5fd3c041116904e6dc1ea0ef0df"
     },
     "HanmadangEclipseAcidWasteland.luau": {
-      "bytes": 1502416,
-      "sha256": "459866ac62515a2bd08dd5d545fc1d0d699f24a7754286b29a24ae6d60a06877"
+      "bytes": 647571,
+      "sha256": "268deff8365b51652bf589eb0f5cd1247e34857c898ed1bba967f2c43fa6ee6a"
     },
     "HanmadangEclipseDarkHouse.luau": {
-      "bytes": 1504193,
-      "sha256": "b06cdd01fed7620819ce9bb12fa985ca7814a8e564ce85c0b52ff32d478c6c49"
+      "bytes": 648591,
+      "sha256": "81191183cdf3b45667eea9393890de64be67c59e0f83fc5a763c3f97e4066dc5"
     },
     "HanmadangEclipseDarkMatter.luau": {
-      "bytes": 4712,
-      "sha256": "b66426992616a9f45535de90a9149a9f741567fe4872ab20f1df7992b79b9bff"
+      "bytes": 4711,
+      "sha256": "7db46725f099b74ba66c5b853362cc547e106f2e4d25bb82bad978405c2d9992"
     },
     "HanmadangEclipseDarkTechno.luau": {
-      "bytes": 4718,
-      "sha256": "30ec37b86b684308012d8272bf9fd85b7a4a240f297dc07ae2a65d904b389d51"
+      "bytes": 4721,
+      "sha256": "e69ec101aac3e3f66f6bbe9ed4c01db6a86085b626c2936db3c83dc0ff3e0daa"
     },
     "HanmadangEclipseGravityPulse.luau": {
-      "bytes": 1501332,
-      "sha256": "fe6b500de5bcbeaa54e03fdcd9c6d6dfcb5baeaef53dedf3e1517a151d8a5cfa"
+      "bytes": 646901,
+      "sha256": "b72c3dc562a693c2f342ae6091aa5f8477e48e3d9ae48421c411c94f8fe2d994"
     },
     "HanmadangEclipseHardstyle.luau": {
-      "bytes": 1500579,
-      "sha256": "7b5761c6705472fa95868714dbd82e019d2952116e1238a374f270e61928c025"
+      "bytes": 646831,
+      "sha256": "b02a1e32358414e857cfbf41b1eb5f4bc3dca462679374bc8d9ae5d13aef2d3e"
     },
     "HanmadangEclipseIndustrialHeartbeat.luau": {
-      "bytes": 1503158,
-      "sha256": "03c0cfc58fa130f9e6a154cde5e22a25830cdf104758e56f5fbf06b3b036b2a2"
+      "bytes": 648018,
+      "sha256": "e393429df7cc0b979b095064a8b5234183bb5d1d62471b20e893c41b226ac487"
     },
     "HanmadangEclipseMinimalTechno.luau": {
-      "bytes": 1503954,
-      "sha256": "c0f77c6843f47dc50a6a31fec41628792868acd086ecf74188ae7deed8cf9942"
+      "bytes": 648212,
+      "sha256": "e530d3adea8f04646670a7d55187366451e371b267cb41798cb9248c8f49497d"
     },
     "HanmadangEclipseTechnoPulse.luau": {
-      "bytes": 1503328,
-      "sha256": "59a49591bdf220ec02521ba46931a51dde2f28e8d22abf2d1c64c409f4b89ecf"
+      "bytes": 648094,
+      "sha256": "db928fb4eef53fd3699556441d2621c3634f07ae0304e3395040d12051db0082"
     },
     "HanmadangMusicEclipse.luau": {
-      "bytes": 1505313,
-      "sha256": "e4fd3a9fe7ec8a5030342cc91733726dd40ea1de874612f8c11c9aa52936e789"
+      "bytes": 649064,
+      "sha256": "d3135b68383b91a6befc91a2284fdd3b33b043676e13f6c67894d3a1e31feb9a"
     },
     "HanmadangStadiumBigRoomHouseD.luau": {
-      "bytes": 1502463,
-      "sha256": "5768a55459ba5b91f5f901c795d1c657f9f5d328cbf5068ac922f1482ed4eb7a"
+      "bytes": 647561,
+      "sha256": "beeacae7ed699e776455fd30d969a85f92952198e711f8b0a32d22ca7bfafe8c"
     },
     "HanmadangStadiumCelestialDance.luau": {
-      "bytes": 1502442,
-      "sha256": "91510df80b604bcce37ec192ac2effe8647ef79c7076c7af749087f1fb765b57"
+      "bytes": 647523,
+      "sha256": "afde6066e858d7e5359ae2d2b1f67e669ababf925e719b0dede780cc77858edb"
     },
     "HanmadangStadiumDreamySynthHouse.luau": {
-      "bytes": 1503921,
-      "sha256": "55f3fb26a6088fa763e4f57d1b72acf2b4a277f9d23de1d02de84629965fc7f2"
-    },
-    "HanmadangStadiumDrivingTechno.luau": {
-      "bytes": 1503758,
-      "sha256": "e8464c812c1f0c95cdf9f4f19ce9332fa9d4fae46420668a24d9982d0c30b03d"
+      "bytes": 648288,
+      "sha256": "4b6b11b70ebfce2fd3dcc4344be48f3530e515237549dcf127804c79b138e4d2"
     },
     "HanmadangStadiumEarthriseTrance.luau": {
-      "bytes": 1502363,
-      "sha256": "e44991747545d6bceae375f0014624b6301c1a365952f994a0984aa4f5a4c1b5"
+      "bytes": 647437,
+      "sha256": "56fea8844913a8cb0a552ac587683ad9ba1c450b4625c11ddbd3c8f49903bb0d"
     },
     "HanmadangStadiumEtherealHardstyle.luau": {
-      "bytes": 4730,
-      "sha256": "cea19358a3dddf9198e86f5e3e0c98d8af5b5ecb3052c30d5c80b679f439b4af"
+      "bytes": 4729,
+      "sha256": "c6fa23a8501a8d7f377372384c148ab18637143fa4ad8f295e5167f7c8ec74ee"
     },
     "HanmadangStadiumEuphoriaRide.luau": {
-      "bytes": 1502944,
-      "sha256": "c55661c0b56422a92340bfbc9669819714b821961effcb3be71cfd00dfccb181"
+      "bytes": 647856,
+      "sha256": "90500713143bad1fd48709645b640550e261876c9ec9b0d788ce7cd9aea80c0b"
     },
     "HanmadangStadiumFrostLine.luau": {
-      "bytes": 1503679,
-      "sha256": "57d0a5c307f29b996a89f23cdb47295bd1aec0e6000ae22edc6ef8b1288fd081"
+      "bytes": 648121,
+      "sha256": "d509e5087c2fc0205a590f3a6d49c1a5135158d5487dff3d15b013843b7c1d42"
     },
     "HanmadangStadiumGlassHorizon.luau": {
-      "bytes": 1503170,
-      "sha256": "1feb8c4eddd2929fd078a43939ead05f45d8733594c2e9863ac4a33913d3b9b5"
+      "bytes": 647939,
+      "sha256": "41bb4b9b9f497771899011255bda939dcd934b8e5d5a5fdbc6356c09aefe1a1e"
     },
     "HanmadangStadiumHardstyle.luau": {
-      "bytes": 1500069,
-      "sha256": "c526eb8537bd6a7f11828c80a0ac7119ac4f2e1baa63311ad9388697bf34441c"
+      "bytes": 646617,
+      "sha256": "31c9c07c01d68391085af4156eb8d6e3cc5d1fb46ab8ee2c0139e090848ea0bc"
     },
     "HanmadangStadiumIgniteTheHorizon.luau": {
-      "bytes": 1501700,
-      "sha256": "5ace36fda97cfad238f24d4d5faee0372635b7649d3d8aa3076ddb489cda7687"
+      "bytes": 647045,
+      "sha256": "a9f8188ea6fff25c5fd4559233cd6548d013d18e943926a3218247d9975d3bf4"
     },
     "HanmadangStadiumLegendaryHardstyle.luau": {
-      "bytes": 1498476,
-      "sha256": "b1ab06401bfbaaf54c3f0475b1833e4c0dda68f5ff8c7b0946c562b32e3a5934"
+      "bytes": 645946,
+      "sha256": "3c2a8045fd1cb73749aeb51912dc99b04b47b002b7a471dd0857d7d7ee260550"
     },
     "HanmadangStadiumMelodicProgressive.luau": {
-      "bytes": 1504130,
-      "sha256": "74b04f561b4e95730e58366007b78e47a97886a36e252c5a067a8218089706f8"
+      "bytes": 648278,
+      "sha256": "c93ce7e8bff4eae1ba606425d3593339b4a1248a997fdc6836fef8743f567791"
     },
     "HanmadangStadiumOverdriveRave.luau": {
-      "bytes": 1499737,
-      "sha256": "3541eaa5dd55fceeb100556cd1f8a22697fde82d92dd1731d30a0392a9ed695f"
+      "bytes": 646315,
+      "sha256": "86cc7c0fc789d7adeb8f08becab9b8c4a6bcccd2bba6ce71fe1c6242c6fc9d2a"
     },
     "HanmadangStadiumPeakTimeTechno.luau": {
-      "bytes": 1503738,
-      "sha256": "365fb0388afe326289bc59c12df7874d38102463f1d37ba9ed9153faf137b47f"
+      "bytes": 648019,
+      "sha256": "9dffa2e480cfd6ad7f9f8b1cfc31a1bc05d0b1629b4ec594c843d0fb5dc86f6f"
     },
     "HanmadangStadiumPlainHardstyle.luau": {
-      "bytes": 4724,
-      "sha256": "e0413924b5f5746c6d336dfe730e4d3c2eda2bd83d8018d5edb7337932d49bbc"
+      "bytes": 4723,
+      "sha256": "18fc606145ae8d01bd4432c0136d175f6328c18b26971d2c183eec4c69fd40c3"
     },
     "HanmadangStadiumRave.luau": {
-      "bytes": 1504454,
-      "sha256": "f004162f9dd5028492aa5bd6b6643c3e089dadf5858d0d805fb1fd28ebe96fd8"
+      "bytes": 648366,
+      "sha256": "ee690d7bf80f1b6b063cbd94fb96bcadda48944b6c599b5ba624e656d20169d1"
     },
     "HanmadangStadiumReactorSurge.luau": {
-      "bytes": 1496680,
-      "sha256": "041216ab4e8e1f7e6a138912b220ef3afd09d27433960a6cfa6c11a45627c16e"
+      "bytes": 644904,
+      "sha256": "40008c5980c687bf69fdd6e25b6903b992877152be4c5d9ee5ca42aa1767d840"
     },
     "HanmadangStadiumRisingBeyondTheStars.luau": {
-      "bytes": 4730,
-      "sha256": "fe5b3f16eb1c25331d592887e199b18da087fefe51e4430250b39e3f3668ce52"
+      "bytes": 4729,
+      "sha256": "132abe8cca3f25037ddff66d0de9f1a927109080aad25bc5815b08f8b9877abd"
     },
     "HanmadangStadiumTechnoRave.luau": {
-      "bytes": 1499379,
-      "sha256": "405260b86d6ef448aa33bcb2a824eb2f1cd028b093e131787e0b7aac4afd3364"
+      "bytes": 646071,
+      "sha256": "a3cb4ad1685ae4ae69dbb106a1d7522b6e2ae7080e5f1564049003eddfe4e8b0"
     },
     "HanmadangStadiumTribalTechno.luau": {
-      "bytes": 1503383,
-      "sha256": "d041e9d041b51c2ee14f747ebeadf6771bfda049fd6caf98b3bf09c2ac4c247b"
+      "bytes": 647887,
+      "sha256": "124a44d3487680bf8d3ee957b845bf6c9e3ce63cb245b3b6de1a95328fa6c7b9"
     },
     "HanmadangStadiumUndergroundMelodic.luau": {
-      "bytes": 4737,
-      "sha256": "0745bad6e73da022b33308a8ef7942866024c97fb60ea6f262aca20424d39183"
+      "bytes": 4740,
+      "sha256": "711e17eb6eebfa04267456e57f72b4e52875c12974248a96f44c78bb69e79c9a"
     },
     "HanmadangStadiumUndergroundRave.luau": {
-      "bytes": 1494641,
-      "sha256": "1ff3802fd051c21316cc9a6f5b781f95b265cbc9b95eea80cb9c80da52feeb27"
+      "bytes": 643659,
+      "sha256": "71b0058d151edb3e4836cdbe31e45f26d66c5e42c2b55862fdd10156c6ad1c32"
     },
     "HanmadangStadiumVoltageEuphoria.luau": {
-      "bytes": 1502947,
-      "sha256": "e342a1598128b5f01902e82052a78604ded59ae4384225784c9a2250d27eba68"
+      "bytes": 647824,
+      "sha256": "9b17739bd69e79f52a586545d65109f60cf77cb1867c9cb740b9bd309532f792"
     },
     "Index.luau": {
-      "bytes": 6211,
-      "sha256": "f0e8f5ee9f93ecfecc78fe1395232636f139704c83c5ea0ca32622a3f0a1e11f"
+      "bytes": 6090,
+      "sha256": "b7a2d672fc6a26ea8ab4d616d9584573fbeb9b3f8043d6b75aa60e0ae5ad0135"
     },
-    "SharedFamilyScene0468a08d2faeb7b1.luau": {
-      "bytes": 170645,
-      "sha256": "374e6eeeb2e799d58a015918e4a7e2575942de58694aa8174d919bd031f32272"
+    "SharedFamilyScene19fb9c4c5b6b4220.luau": {
+      "bytes": 138885,
+      "sha256": "7665d05d4cee974464c47e24b2ed5aaa4b29f1f3b2655b0fef7cef29753299bd"
     },
-    "SharedFamilyScene065d2003f4063225.luau": {
-      "bytes": 60369,
-      "sha256": "55186be8b162de259d4a41f0cc9c6f6b7bdbe83378d75a9d1704781db07dcda9"
+    "SharedFamilyScene1f808d5a380db220.luau": {
+      "bytes": 135451,
+      "sha256": "bee0c694386f0301cf0f1dfe08521992e6cfd12cf51ec77c8254dea8991f4e00"
     },
-    "SharedFamilyScene1a343ee4d236f428.luau": {
-      "bytes": 313956,
-      "sha256": "897eae7655027f5b172bce05484e538e36705f09ddaadfefa30ae5d8db75c5e4"
+    "SharedFamilyScene3e76ea05dbe8cde2.luau": {
+      "bytes": 7968,
+      "sha256": "5509ffa87470ceba0c96d027dab92c1fe1d8b5e31c1cc23860537f2a2c15a211"
     },
-    "SharedFamilyScene204ffbc62f65c61d.luau": {
-      "bytes": 322812,
-      "sha256": "4a5bd867debcd456a38d2f6d3b177e49d11cec182091ea5c74c38592439a0a3d"
+    "SharedFamilyScene4803bebeea540c8b.luau": {
+      "bytes": 25956,
+      "sha256": "0df44d9697d9c645d99941ee448353f40e66ef926049e3e63e04b20c344fb77d"
     },
-    "SharedFamilyScene37e415b7312fb7f5.luau": {
-      "bytes": 6831,
-      "sha256": "0ff08e8cf7a8ec95389547d62fd24c72b7ac268e97cfed7ba52982e1a8fbce92"
+    "SharedFamilyScene54bc7aa4ff949fed.luau": {
+      "bytes": 134788,
+      "sha256": "4feb2853ae6cc2abd64b276347ebec40eca6f4a65578082117c77eb12fd32622"
     },
-    "SharedFamilyScene585e5896cfb47d28.luau": {
-      "bytes": 60369,
-      "sha256": "3d543d07f2778cd6a6e41f1a412ba39f5ba4dc4f4253fc05d76d093a986e1e04"
+    "SharedFamilyScene59021be2ff475362.luau": {
+      "bytes": 134986,
+      "sha256": "c5d16363eed1a456d69ff1fe2da22143f5c69825e6ce8ab8e3f3e322f91ea860"
     },
-    "SharedFamilyScene591ff4f803e8d57e.luau": {
-      "bytes": 313654,
-      "sha256": "b461d574a024dc7e5db685635807bfb6e06cbc47f185a19444a2f12c0a386950"
+    "SharedFamilyScene59d8d2a729ac7517.luau": {
+      "bytes": 139127,
+      "sha256": "4c0aa237db86f6b8560245eebc4b520ff55c38a393edaabc1361540a3617b044"
     },
-    "SharedFamilyScene72551a01500881f6.luau": {
-      "bytes": 323622,
-      "sha256": "8b422753abddbb50225fad79f38777bc2437094a982abc94503f5d0dae1a073f"
+    "SharedFamilyScene68538844b1cacbce.luau": {
+      "bytes": 134862,
+      "sha256": "e24c62196346670be7c22dae186fd3fa1bb41a07ef3d04b78b79fc982f7851a6"
     },
-    "SharedFamilyScene7e3789f26f8c67cd.luau": {
-      "bytes": 170613,
-      "sha256": "4de1bab4dd64b1adadfc8070a4c3a0cf557d8f5654adc4bf03ed0828fcd9da15"
+    "SharedFamilyScene7008259a2f9936cc.luau": {
+      "bytes": 138736,
+      "sha256": "3d13f99ee5a70f4f05d78f87932a4baac9fabdb916eba0f04688f7212bc03b6c"
     },
-    "SharedFamilyScene876ca6d334f897b2.luau": {
-      "bytes": 313331,
-      "sha256": "7058e0e0c5675d71120a70819208f21c1c6154ce6ccc26b31b97f2ad5d24f33d"
+    "SharedFamilyScene74e0b5f334295697.luau": {
+      "bytes": 135054,
+      "sha256": "de4ea907928ce51790933d15291cd60d377da75beac7e0910fdf117bd930e980"
     },
-    "SharedFamilyScene930a53002560219b.luau": {
-      "bytes": 318051,
-      "sha256": "6e6718011bf09a82044bb6f19ba696b518e08a7be181196318c8f379bf90096c"
+    "SharedFamilyScene7d61baf4fbd21f00.luau": {
+      "bytes": 136283,
+      "sha256": "82ca3576b096a94f973e02bc578d0375a160db57b02af27987d76aad65265084"
     },
-    "SharedFamilyScene93e5c4bb0fa4d67c.luau": {
-      "bytes": 17798,
-      "sha256": "d2a1187f9e971f93868468657a38516f041c140a383773995afbc0e8e08bde77"
+    "SharedFamilyScene88e68e572bc3f19f.luau": {
+      "bytes": 73444,
+      "sha256": "a66d78c39c19f27c0a62087980adb5fdfafd22080dd96ad0938a51590d80ff8e"
     },
-    "SharedFamilyScene93ff9425c22af2ad.luau": {
-      "bytes": 313009,
-      "sha256": "9b2bcb2e3d528430e4be7a90bf9abba55fcce92ca3968e1f4eb852f31252b934"
+    "SharedFamilyScene8c9d498576021dd1.luau": {
+      "bytes": 73453,
+      "sha256": "b671050a2b40c6a531eb879d49ca0d67c2a8c794473cd8b5fdd0d41e1050a251"
     },
-    "SharedFamilyScenea8b0aa30c2d476d1.luau": {
-      "bytes": 314966,
-      "sha256": "469b0aa329aeacf45a3fbeac93d6828d45e8d9b354656e05472f4b59ccab8466"
+    "SharedFamilyScene9cee01b7b76d8c50.luau": {
+      "bytes": 3049,
+      "sha256": "3164d062638098f38169ab0a1d055472445bc4a4fff2c8b32ab71c641fb986e7"
     },
-    "SharedFamilySceneb6a3276d9dadd016.luau": {
-      "bytes": 17829,
-      "sha256": "365e4daf5eeeb07df79f2330db8398936b3fd1e1ab97b45bcf0fb832d44645ba"
+    "SharedFamilyScenea734f2e4850e783b.luau": {
+      "bytes": 25956,
+      "sha256": "1c808da901d6b705f1d46da2fcaa37a38656c5c54ae781fca40b9337ab9617e7"
     },
-    "SharedFamilyScenebd074777446505b2.luau": {
-      "bytes": 170899,
-      "sha256": "5433e31f380c075cbb4de4764240ba14e2befafad77162e588e32fcb33953e6c"
+    "SharedFamilyScenec2b9059e7976a815.luau": {
+      "bytes": 135139,
+      "sha256": "d24e0ce6397f6ec0b60594ff76a9a41e28cfeca325c63fcd6c89e898e4be2b80"
     },
-    "SharedFamilyScenecdb6feb6e7261ad3.luau": {
-      "bytes": 317190,
-      "sha256": "742f39135ad25f2c9b691006f359ba0ee4ca0fc84ebf3b4d5d9441cdeaa0146e"
+    "SharedFamilyScened4f26cfaef5e6ef3.luau": {
+      "bytes": 7950,
+      "sha256": "4d52981e28d9d7c7441c1fd47f0a786fd8939b19a8ea8aaee3a066cac04a2e00"
     },
-    "SharedFamilyScenece958baff36e9e16.luau": {
-      "bytes": 314015,
-      "sha256": "f4d31c88508da67d8713552d3dfe6ee10c34726e3180247aa930d01d09114591"
+    "SharedFamilyScened7f1b3280db53fa7.luau": {
+      "bytes": 73612,
+      "sha256": "801c7baaa3efa97f870942e341da324bc18e49b9334fbc3a22262adf3f090e2a"
     },
-    "SharedFamilyScenedfef37d7f0edc6f9.luau": {
-      "bytes": 60369,
-      "sha256": "f222f99f1a6d086e4b283d112e7bd7169725ed02075f87a322cd3d84467d8ecc"
+    "SharedFamilySceneda8f4c53cb9d6412.luau": {
+      "bytes": 7999,
+      "sha256": "c7df0c92dfe70cd82399a993a0fc24aea5bafea070047e4cb5244a6847085ee5"
     },
-    "SharedFamilyScenee674d813a98dba3a.luau": {
-      "bytes": 17780,
-      "sha256": "512fd4d6c4390366cf56e9fab08348212bf725c02be220f49c8ccd18d8d97d3d"
+    "SharedFamilySceneddb79cfca38a8e1f.luau": {
+      "bytes": 135889,
+      "sha256": "64382190a98fb22e06b918f6c958cfc446fdedbc9e9a876b7c03718dc434cbd4"
     },
-    "SharedFamilyScenef8df977a394d90e8.luau": {
-      "bytes": 317468,
-      "sha256": "41f4d9619a2290f39158b0ec9f7f8f1362400ce02eef680bbd08742ef5911da3"
+    "SharedFamilyScenee872324740335871.luau": {
+      "bytes": 25956,
+      "sha256": "cd378d0db918bde2edeccaf06d662f531c1b1a6ac141b1244d09c752215efedc"
     },
-    "SharedFamilyScenef931092213705efc.luau": {
-      "bytes": 323019,
-      "sha256": "eb9569b4651cf00f07ece1f7f7404090fa080609bbd68268c871883396b62fe5"
+    "SharedFamilySceneecd9c38db30cf4ea.luau": {
+      "bytes": 135986,
+      "sha256": "898079af16e1f894727ad47e153a043e5c3e458742fcc05b6e5751bcf50a1494"
     }
   },
   "scope": "all",
-  "sharedBytes": 4558595,
+  "sharedBytes": 1960529,
   "sharedModuleCount": 22,
-  "sourceDigest": "16eadef62298616f59be2468d3a927adbce3b77db39908eb3755fd515ce21d89",
+  "sourceDigest": "85c1b49d56d831a8309a8f6865f195a17a2329b4ddb9d37bbd32c68c968797fb",
   "tracks": [
     {
       "analysisRevision": 782053453.0,
@@ -2079,33 +2052,6 @@
       "venueId": "hanmadang"
     },
     {
-      "analysisRevision": 336844675.0,
-      "duration": 133.653,
-      "inputVersion": 1.0,
-      "kind": "scene-numerics",
-      "scenes": [
-        "afterglow",
-        "bloom",
-        "convergence",
-        "counterpoint",
-        "finale",
-        "fracture",
-        "hammer",
-        "hypnosis",
-        "ignition",
-        "machine",
-        "nocturne",
-        "orbit",
-        "rest",
-        "supernova",
-        "tidal",
-        "void"
-      ],
-      "schemaVersion": 1.0,
-      "trackKey": "StadiumDrivingTechno",
-      "venueId": "hanmadang"
-    },
-    {
       "analysisRevision": 3239047692.0,
       "duration": 239.755,
       "inputVersion": 1.0,
@@ -2646,5 +2592,5 @@
       "venueId": "hanmadang"
     }
   ],
-  "transportBytes": 40863285
+  "transportBytes": 17592631
 }

@@ -2,7 +2,8 @@
 -- ECLIPSE's aim inputs for the one laser system (LaserSystem): what each of its modes says about a beam each frame, as
 -- Aim functions over a small per-session record. LaserSystem owns the writes; this module owns the sums and the colours.
 --   LaserAims.exclude(rays, list, own)
---     the rays pass through own (the rig's lasers, or the script standing in with no Lasers model) and every character
+--     the rays pass through own (the rig's lasers, or the script standing in with no Lasers model) and every player's
+--     character (BeamCast.characters, no NPC folders: ECLIPSE's beams still stop on its NPCs)
 --   LaserAims.club(values) -> Club
 --     ClubRig's sweep over ClubRig's values. c.aim and c.drive go to LaserSystem.drive after LaserAims.clubFrame.
 --   LaserAims.clubFrame(c, t, fan, spread, glow, hold, rays, lastT) -> number
@@ -44,8 +45,7 @@
 -- State: each record's own, filled by its frame function just before LaserSystem.drive; the module holds none.
 -- ModuleScript at ReplicatedStorage.DalbitClub.LaserAims. Mirror of studio/club/client/LaserAims.luau in the project
 -- folder.
-local Players = game:GetService("Players")
-
+local BeamCast = require("./BeamCast")
 local ClubRave = require("./ClubRave")
 local LaserSystem = require("./LaserSystem")
 local RaveRigState = require("./RaveRigState")
@@ -161,12 +161,7 @@ local LaserAims = {}
 function LaserAims.exclude(rays: RaycastParams, list: { Instance }, own: Instance)
 	table.clear(list)
 	table.insert(list, own)
-	for _, p in Players:GetPlayers() do
-		local character = p.Character
-		if character ~= nil then
-			table.insert(list, character)
-		end
-	end
+	BeamCast.characters(list)
 	rays.FilterDescendantsInstances = list
 end
 

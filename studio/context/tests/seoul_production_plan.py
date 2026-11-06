@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Offline test of studio/context/seoul_production.py (brief 42, s3): its section, checks and client run by s1's plan
 core, every check passing, the contract's counts and client shape, the rig's clearance envelopes (rig_envelopes:
-every footing, column, collecting beam and truss part inside its member's envelope; Exposed on the exposed members'
+every footing, column and collecting beam part inside its member's envelope, no truss while the roof's spines stand for
+them; Exposed on the exposed members'
 envelopes only, their keys s4's), and Spots' entrance kinds
 read from a mock Stadium (grand records, then joints). Prints a FAIL line per failure and one DONE line at the end;
 exits nonzero on a failure. Run from the repo root:
@@ -22,6 +23,7 @@ import seoul_production as sp  # noqa: E402
 import seoul_production_fixtures as fixtures  # noqa: E402
 import seoul_production_rig as rig  # noqa: E402
 import seoul_production_rings as rings  # noqa: E402
+import seoul_production_spines as spines  # noqa: E402
 import seoul_production_strips as strips  # noqa: E402
 import seoul_rows as sr  # noqa: E402
 from seoul_towers_values import TOWERS  # noqa: E402
@@ -36,6 +38,7 @@ ROW_TOL = 2 * 10 ** -sp.PRECISION
 
 
 ARCHIVE_BEAMS = 3   # the archive's portal collecting beams (rigging.ndjson)
+SPINES = 3          # the roof's main spines, in the place of the archive's three radial trusses (answer 123)
 RING_COUNT = len(sp.RING_ROLES) + rings.NEW_RINGS   # the archive's rings and the house rings
 FAILS = []
 
@@ -79,7 +82,7 @@ def test_tables(ctx, prod):
         expect(len(c["Cabinets"]) == 3, "compound %d: 3 cabinets" % c["Index"])
     rig = prod["Rig"]
     for key, n in (("Footings", 6), ("Columns", 6), ("Beams", ARCHIVE_BEAMS - len(RT["DROPPED_BEAMS"])),
-                   ("Trusses", 3), ("Hangers", 3 * RING_COUNT), ("Rings", RING_COUNT), ("CrossMembers", 36),
+                   ("Trusses", 0), ("Hangers", 3 * RING_COUNT), ("Rings", RING_COUNT), ("CrossMembers", 36),
                    ("Pa", 10)):
         expect(len(rig[key]) == n, "Rig.%s: %d (expected %d)" % (key, len(rig[key]), n))
     expect(len(prod["Sensors"]) == 12, "12 sensors")
@@ -103,13 +106,15 @@ def test_tables(ctx, prod):
 
 
 def test_house_heads(prod):
-    """The house rings' heads: the production ring's count on each, ids and BindingKeys continuing the 72 heads'
-    numbering ring by ring, each hung under its house ring's underside, the archive heads keeping Head001..072."""
+    """Every ring keeps one head place in RING_HEAD_KEEP_EVERY: the house rings' ids and BindingKeys continuing the 72
+    places' numbering ring by ring, each hung under its house ring's underside; the pylon heads keep Head001..024, the
+    archive ring heads the numbers of their places from Head025."""
     house = [r for r in prod["Rig"]["Rings"] if r["Role"] == rings.NEW_RING_ROLE]
     heads = [f for f in prod["Fixtures"] if f["Family"] == sp.FAMILY["Head"]]
     per = sum(1 for f in heads if f["Mount"] == prod["Rig"]["Rings"][0]["Id"])
     mine = [f for f in heads if f["Mount"] in {r["Id"] for r in house}]
-    numbers = list(range(rings.NEW_HEAD_FIRST, rings.NEW_HEAD_FIRST + per * len(house)))
+    keep = rings.RING_HEAD_KEEP_EVERY
+    numbers = list(range(rings.NEW_HEAD_FIRST, rings.NEW_HEAD_FIRST + keep * per * len(house), keep))
     expect([f["Id"] for f in mine] == [rings.NEW_HEAD_ID % n for n in numbers], "house heads' ids in order")
     expect([f["BindingKey"] for f in mine] == [rings.NEW_HEAD_KEY % n for n in numbers], "house heads' BindingKeys")
     expect([f["Mount"] for f in mine] == [r["Id"] for r in house for _ in range(per)], "%d heads per house ring" % per)
@@ -117,8 +122,11 @@ def test_house_heads(prod):
     expect(all(f["Position"]["z"] < under[f["Mount"]] and f["Tilt"] == -90 for f in mine),
            "house heads hang under their rings, resting straight down")
     rest = [f["BindingKey"] for f in heads if f not in mine]
-    expect(rest == [sp.BINDING_KEY % (sp.FAMILY["Head"], n) for n in range(1, len(rest) + 1)],
+    pylon = sum(1 for f in heads if f["Group"] == sp.GROUP["Pylon"])
+    places = list(range(1, pylon + 1)) + list(range(pylon + 1, pylon + keep * per + 1, keep))
+    expect(rest == [sp.BINDING_KEY % (sp.FAMILY["Head"], n) for n in places],
            "the archive heads keep their BindingKeys")
+    expect(per == sum(1 for f in heads if f["Mount"] == house[0]["Id"]), "every ring keeps as many heads")
 
 
 def test_strips(prod):
@@ -152,10 +160,11 @@ def test_strips(prod):
 
 
 def test_spines(ctx, prod):
-    """spine_lines(ctx): one spine per truss, each truss's inner end where the archive put it, the production ring's
-    hangers keeping the archive primary hangers' ids, and the other rings' hangers house ids."""
+    """spine_lines(ctx): the roof's three spines in the archive trusses' place (answer 123: no truss is built), the
+    production ring's hangers keeping the archive primary hangers' ids, and the other rings' hangers house ids."""
     lines = sp.spine_lines(ctx)
-    expect(len(lines) == len(prod["Rig"]["Trusses"]) == 3, "a spine per radial truss")
+    expect(len(lines) == SPINES and all(s[spines.SPINE_SOURCE] == spines.SEAT_ROOF for s in lines),
+           "the roof's spines stand for the radial trusses")
     archive = {o["id"] for o in ctx.role(sp.Role.PRIMARY_HANGER)}
     ids = [h["Id"] for h in prod["Rig"]["Hangers"]]
     expect(archive <= set(ids) and len(set(ids)) == len(ids), "the archive primary hangers among the ring hangers")
@@ -231,12 +240,12 @@ def test_entrances():
 
 def test_client(data):
     for key in ("Names", "Fixtures", "Zones", "HeadLimits", "HeadRest", "SoundPoints", "Spots", "ArchDomains",
-                "LaserBeams"):
+                "LaserBeams", "LaserMinZ"):
         expect(key in data, "client has " + key)
     expect(data.get("LaserBeams") == fixtures.LASER["BEAMS"],
            "client LaserBeams is the laser fan's beam count, got %r" % (data.get("LaserBeams"),))
     row_keys = {"Id", "Family", "Group", "Sector", "Station", "Pylon", "Position", "Yaw", "Tilt", "Azimuth", "Mount",
-                "BindingKey", "Zone"}
+                "BindingKey", "Zone", "Aim", "Fan", "Rise", "Reach", "AimSpeaker"}
     expect(all(set(r) == row_keys for r in data["Fixtures"]), "client fixture rows share the contract's keys")
     expect(all((r["Pylon"] != sp.NO_PYLON) == (r["Group"] == "pylon") for r in data["Fixtures"]),
            "Pylon set on pylon rows only")

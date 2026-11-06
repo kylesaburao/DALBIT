@@ -1,7 +1,7 @@
 --!strict
 -- Offline tests for the Seoul 2100 stadium's room builder (studio/club/client/SeoulRoom.luau) on the real generated
 -- data, studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau, and the house Kit: one projector per laser
--- row (28) with the row's binding key, the data's beam count, its azimuth's share of a turn and its half of the bowl;
+-- row with the row's binding key, the data's beam count, its azimuth's share of a turn and its half of the bowl;
 -- the ArchDomains rows as domains; no emitters and no haze zones; every Kit-sourced value (rows, semantic, flash, beats a
 -- bar, the families' params) ECLIPSE's own, as EclipseRoom builds them over the house Plan; and the venue's RoomShow
 -- compiling on a logged stadium track through the venue session (VenueTrack) with no warning, its lasers evaluating
@@ -11,7 +11,7 @@
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/seoul_room.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host, KitShim) in as `...`. It prints
 -- one line per test and ends with the totals; it exits with an error when a test fails. The counts are the data's
--- (brief 42: 28 lasers), so a regenerated plan that changes them fails on purpose.
+-- (brief 46's lasers), so a regenerated plan that changes them fails on purpose.
 local SeoulRoom = require("../../client/SeoulRoom")
 local EclipseRoom = require("../../client/EclipseRoom")
 local SeoulManifest = require("../../client/SeoulManifest")
@@ -29,7 +29,7 @@ local kitSrc, stubsHostSrc = ...
 local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
 
 local TOL = 1e-9
-local LASERS = 28
+local LASERS = 72
 local DEGREES_A_TURN = 360 -- the data's Azimuth is degrees; its share of a turn is the projector's coordinate
 local passed, failed = 0, {}
 

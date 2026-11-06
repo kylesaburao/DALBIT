@@ -7215,10 +7215,10 @@ Players        Each compound's gate is a working swing gate any player opens
                climbable (a part per rung, 57 rungs, no TrussPart) to two
                walkable landings. The riser hatch stands propped open inside
                the fence over the well down to s5's L1 technical level.
-Fixtures       416 rows: 168 heads (24 pylon, 48 on the production ring,
-               48 on each house ring: production.moving_head.073 to 120
-               and 121 to 168, BindingKey Head073 to Head168), 28 lasers,
-               24 LED bars, 8 haze, 124 speaker modules, 24 drum washes, 10
+Fixtures       364 rows: 72 heads (24 pylon, 16 on each of the three head
+               rings), 72 lasers (48 on the pylons, 6 a pylon, and 24 on
+               the rings; the 12 aimed at the walls hang on the outermost
+               ring), 24 LED bars, 8 haze, 124 speaker modules, 24 drum washes, 10
                platform reveal ids (s2 builds them) and 30 LED strip runs
                (one per ring per sector). Ring units hang under their
                rings' tripled undersides. Each has a
