@@ -55,6 +55,8 @@ FINISH = {"lighting": "P:Hood", "fixture_body": "P:Hood", "fixture_metal": "P:Gr
 def fixture(i, family, group, pos, yaw, tilt, size, key, source=True):
     row = {"Id": "mock.%s.%03d" % (family, i), "Family": family, "Group": group, "Sector": i, "Position": xyz(*pos),
            "Yaw": yaw, "Tilt": tilt, "Size": xyz(*size), "Mount": "mock.mount.%03d" % i, "BindingKey": key}
+    if family == "Laser":  # the row's beams: the projector's own
+        row.update(Fan=spf.LASER["FAN"], Rise=spf.LASER["RISE"], Reach=spf.LASER["MAX_REACH"])
     if source:
         row["SourceObjectId"] = "archive.%s.%03d" % (family, i)
     return row

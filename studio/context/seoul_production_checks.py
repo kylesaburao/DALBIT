@@ -42,15 +42,19 @@ AVATAR_H = SP["AVATAR_H"]
 SHOW_RUNS = SP["SHOW_RUNS"]  # the venue's run contract (seoul_show_runs.py)
 QUARTER_TURN, PRECISION = SP["QUARTER_TURN"], SP["PRECISION"]
 RW = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_rows.py"), run_name="notmain")
+LZ = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_lasers.py"), run_name="notmain")
 sr, fx, rig = RW["sr"], RW["fixtures"], RW["rig"]
 MON = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_monitors.py"), run_name="notmain")
 MONITOR_CLEAR, _pt = SP["MONITOR_CLEAR"], SP["_pt"]
 
-# Brief 42's acceptance counts (answers 22 and 24, the contract's Counts), before the house rings' heads (brief 43
-# answer 18: the production ring's count on each house ring), which _house_head_count adds to the ring heads.
-FIXTURE_COUNTS = dict(Head=72, Laser=28, LedBar=24, Haze=8, Speaker=124, Wash=24, Reveal=10)
-GROUP_COUNTS = dict(Head={"pylon": 24, "ring": 48}, Laser={"pylon": 16, "ring": 12},
+# The acceptance counts: brief 42's (answers 22 and 24, the contract's Counts), with brief 46's kept ring heads
+# (answer 1) and added lasers (answer 3).
+FIXTURE_COUNTS = dict(Head=72, Laser=72, LedBar=24, Haze=8, Speaker=124, Wash=24, Reveal=10)
+GROUP_COUNTS = dict(Head={"pylon": 24, "ring": 48}, Laser={"pylon": 48, "ring": 24},
                     Speaker={"pylon": 64, "ring": 60})
+LASER_SAMPLE_STEP = 1.0  # studs between the points a built or swept laser beam is sampled at
+LASER_SWEEP_STEP = 0.5   # degrees between the yaws a fan's sweep is checked at: the show sweeps across the whole fan
+LASER_CLEARANCE = AVATAR_H + SP["LASER_HEAD_CLEAR"]  # the height a head needs above a landing's top (Kit's laser rule)
 PYLON_COUNTS = dict(Columns=4, Horizontals=44, Diagonals=20, Stiles=2, Rungs=57, Platforms=2, Guards=2, Modules=8)
 TRUSS_ROLES = dict(Chords=Role.CHORD, Verticals=Role.VERTICAL, Diagonals=Role.TRUSS_DIAGONAL)  # a truss row's keys
 PA_MODULES = 6
@@ -97,9 +101,9 @@ def _built_ids(prod):
 
 
 def _unbuilt(ctx, prod):
-    """The archive ids the section builds no part for: answer 137's dropped beams, and the trusses' members while the
-    roof's spine curves stand for them (the Rig table then has no truss)."""
-    out = set(DROPPED_BEAMS)
+    """The archive ids the section builds no part for: answer 137's dropped beams, brief 46's dropped ring heads, and
+    the trusses' members while the roof's spine curves stand for them (the Rig table then has no truss)."""
+    out = set(DROPPED_BEAMS) | set(SP["dropped_ring_heads"](ctx))
     if len(prod["Rig"]["Trusses"]) == 0:
         out |= {o["id"] for role in TRUSS_ROLES.values() for o in ctx.role(role)}
     return out
@@ -119,28 +123,23 @@ def _check_one_for_one(ctx, prod):
     built = sorted(i for i in DROPPED_BEAMS if counts.get(i, 0) > 0)
     out.append((not built, "answer 137: %d collecting beams dropped, none built%s"
                 % (len(DROPPED_BEAMS), ": built " + ", ".join(built) if built else "")))
+    heads = SP["dropped_ring_heads"](ctx)
+    built = sorted(i for i in heads if counts.get(i, 0) > 0)
+    out.append((not built, "brief 46: %d ring heads dropped, none built%s"
+                % (len(heads), ": built " + ", ".join(built) if built else "")))
     dup = sorted(i for i, n in counts.items() if n > 1)
     out.append((not dup, "every built id once%s" % (": duplicated " + ", ".join(dup[:5]) if dup else "")))
     return out
 
 
-def _house_head_count(ctx):
-    """The house rings' heads: as many on each as the production ring's archive heads."""
-    return RINGS["NEW_RINGS"] * len(ctx.role(Role.RING_HEAD))
-
-
 def _check_fixtures(ctx, prod):
     fx = prod["Fixtures"]
-    house = _house_head_count(ctx)
-    ring = prod["Names"]["Group"]["Ring"]
     out = []
     for fam, n in FIXTURE_COUNTS.items():
-        n += house if fam == FAMILY["Head"] else 0
         got = sum(1 for f in fx if f["Family"] == fam)
         out.append((got == n, "fixtures: %d %s (expected %d)" % (got, fam, n)))
     for fam, groups in GROUP_COUNTS.items():
         for grp, n in groups.items():
-            n += house if (fam, grp) == (FAMILY["Head"], ring) else 0
             got = sum(1 for f in fx if f["Family"] == fam and f["Group"] == grp)
             out.append((got == n, "fixtures: %d %s %s (expected %d)" % (got, grp, fam, n)))
     ids = [f["Id"] for f in fx]
@@ -156,6 +155,47 @@ def _check_fixtures(ctx, prod):
     low = [f["Id"] for f in fx if f["Family"] == FAMILY["Laser"] and f["Position"]["z"] < laser_min]
     out.append((not low, "every laser lens at or above LaserMinZ %.2f%s" % (laser_min, ": " + ", ".join(low) if low
                                                                                else "")))
+    return out + _check_added_lasers(prod)
+
+
+def _added_laser_breaches(f, landings, min_z):
+    """What's wrong with an added laser's beams: its built beams and a sweep across its fan, each from lens to end."""
+    p = f["Position"]
+    origin = (p["x"], p["y"], p["z"])
+    elevation = f["Tilt"] + f["Rise"]
+    rays = fx.laser_rays(origin, f["Yaw"], f["Tilt"], f["Fan"], f["Rise"], f["Reach"], min_z)
+    rays += [fx.laser_ray(origin, f["Yaw"] + a, elevation, f["Reach"], min_z)
+             for a in LZ["sweep_offsets"](f["Fan"], LASER_SWEEP_STEP)]
+    own = [b for i, b in landings if i != f["Pylon"]]
+    return LZ["beam_breaches"](origin, rays, own, min_z, LASER_SAMPLE_STEP)
+
+
+def _check_added_lasers(prod):
+    """Brief 46 item 4: every added laser's beams and fan sweep keep above LaserMinZ and, over any other pylon's landing,
+    above a head on it or end before it; each speaker lens names a Speaker row on another pylon, and no two of a pylon's
+    aim at one pylon."""
+    rows = prod["Fixtures"]
+    aims = prod["Names"]["LaserAim"]
+    added = [f for f in rows if f["Family"] == FAMILY["Laser"] and f["Aim"] != aims["Out"]]
+    min_z = prod["Detail"]["LaserMinZ"]
+    landings = [(c["Index"], LZ["landing_box"](b, LASER_CLEARANCE)) for c in prod["Compounds"]
+                for b in c["Pylon"]["Platforms"]]
+    bad = [f["Id"] for f in added if len(_added_laser_breaches(f, landings, min_z)) > 0]
+    out = [(not bad, "added lasers: %d rows' beams and fan sweeps (every %g degrees, sampled every %g studs) above "
+            "LaserMinZ %.2f and clear of heads on the other pylons' landings%s"
+            % (len(added), LASER_SWEEP_STEP, LASER_SAMPLE_STEP, min_z, _listed(bad)))]
+    speakers = {f["Id"]: f for f in rows if f["Family"] == FAMILY["Speaker"]}
+    aimed = [f for f in added if f["Aim"] == aims["Speaker"]]
+    wrong = [f["Id"] for f in aimed if f["AimSpeaker"] not in speakers
+             or speakers[f["AimSpeaker"]]["Pylon"] in (SP["NO_PYLON"], f["Pylon"])]
+    out.append((not wrong, "added lasers: each of %d speaker lenses names a Speaker row on another pylon%s"
+                % (len(aimed), _listed(wrong))))
+    by_pylon = {}
+    for f in aimed:
+        if f["Id"] not in wrong:
+            by_pylon.setdefault(f["Pylon"], []).append(speakers[f["AimSpeaker"]]["Pylon"])
+    twice = sorted(str(p) for p, t in by_pylon.items() if len(t) != len(set(t)))
+    out.append((not twice, "added lasers: no two of a pylon's lasers aim at one pylon%s" % _listed(twice)))
     return out
 
 
