@@ -159,6 +159,13 @@ MOONLIGHT is on 34872 (main) only. The scratch places are described in
   Keep a folder at risk non-empty with an ignored placeholder such as `.gitkeep`. Rapid temp-file saves (five or more
   temp + rename in a row) crash it as well, so never write that way inside a served checkout. Implementers list every
   delete and rename they make.
+- **A range that deletes and adds files in one folder can leave the adds behind** (TestPlace2, 2026-11-06, one
+  occurrence, cause unknown). The serve stayed up and its tree was right, and the deletes landed, but 22 new
+  `PreparedNumerics` modules didn't reach the connected place, and touching them didn't help. Adding a new file to that
+  folder brought all 22 in within seconds, and removing it cleaned up live. So after any such range: compare the folder's
+  child count and sizes in the place with the disk. If it's short, add a probe file to the folder, recheck, and delete the
+  probe. If that doesn't heal it, the user reconnects. Anything that requires the missing modules fails until then, so
+  the director holds Play and publishing until the counts match.
 - **The cause** (`rojo-research`, 2026-11-06: reproduced with Rojo 7.7.1 and 7.6.1 outside Studio, source read at v7.7.1).
   `src/change_processor.rs` lines 172 and 179 call `vfs.canonicalize(...).unwrap()` on the live disk for an event that
   arrives after its 50 ms debounce, so a directory already gone panics, and the panic ends the process with

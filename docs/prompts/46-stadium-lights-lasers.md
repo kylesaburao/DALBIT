@@ -215,6 +215,11 @@ Settled by the director so nothing is left open:
     This changes Hanmadang's movement data, so it follows the movement-data procedure with its own regeneration. The
     user judges the result live; overlap isn't briefed as a number to hit.
 
+31. **Director's calls, for the user to overrule (2026-11-06):** the 3 extra roof pairs (2 edges x skin at 0.2, 1 ribs x
+    skin at 0.035, at SkyGate's step) are accepted under item 26's reasoning, recorded by name and figure. Lasers with
+    nothing to hit keep fading at their reach; the next Play checks whether a laser that misses is passing through a
+    stand that isn't streamed in. b2's aim spread folds into the second delivery, so there is one data swap.
+
 ## Checks and delivery
 
 - The focused suites (`run_suites.py --only prepared --only venue_wire --only rave_show`), `stadium_render`,
