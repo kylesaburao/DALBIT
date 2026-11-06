@@ -57,6 +57,11 @@
 --     steps. At Rave and Event (VenueHeadLevels.level, each frame before the render) the lasers take the venue's
 --     Rave.Levels' LaserT, LaserWidth (times the Beams' laserWidth) and SweepScale (LaserFan.looks, ECLIPSE's span from
 --     Kit.Detail.LASER_FAN and LASER_SWEEP); their two brightnesses stay the Beams'.
+--     On a BASELINE phrase the lasers show ECLIPSE's look for the level (StadiumBaseLasers.step, in place of the room's
+--     frames, on ECLIPSE's published rave values, the room's projectors and the heads' State): its ease Kit.Detail.LASER_FADE
+--     and the flash gap, its Club sweep Kit.Detail's LASER_FAN, LASER_SWEEP, LASER_PERIOD, LASER_TILT_PERIOD, HEAD_SPREAD_MIN
+--     and DROP_TIME, Show.RoomClub's SweepScale and ClubLife's CueLead. None with no head levels or with the venue's
+--     Show.Families.Lasers off, and none shows under reduce motion or a dark cue.
 --     The venue's plan is the module the entry's Plan names in ReplicatedStorage's shared folder (PlaceNames.Shared,
 --     found once at start by VenuePlans.find, as the runner finds it); the cones, the haze and StadiumRig's lasers' stops
 --     share it, the stops with the sky's DryZone (ReplicatedStorage.DalbitSky, found with no yield): either missing
@@ -121,6 +126,7 @@ local SeoulRoom = require("./SeoulRoom")
 local LaserFan = require("./LaserFan")
 local StadiumHeads = require("./StadiumHeads")
 local StadiumLightsCues = require("./StadiumLightsCues")
+local StadiumBaseLasers = require("./StadiumBaseLasers")
 local StadiumBlasts = require("./StadiumBlasts")
 local StadiumCones = require("./StadiumCones")
 local StadiumDjLights = require("./StadiumDjLights")
@@ -559,6 +565,36 @@ local function fixturesOf(
 	})
 end
 
+-- the lasers' BASELINE look (the header's), or nil with no head levels or the venue's lasers switched off
+local function baseLasersOf(
+	deps: Deps,
+	show: RaveRigVenue.Handle,
+	levels: VenueHeadLevels.Levels?
+): StadiumBaseLasers.Base?
+	local venue = deps.venue
+	if levels == nil or venue.Show.Families.Lasers ~= true then
+		return nil
+	end
+	local D = Kit.Detail
+	return StadiumBaseLasers.new({
+		params = levels.deps.params,
+		projectors = if show.room ~= nil then show.room.lasers.projectors else nil,
+		values = {
+			flashGap = 1 / venue.Show.Flash.MaxRate,
+			fade = D.LASER_FADE,
+			fan = D.LASER_FAN,
+			sweep = D.LASER_SWEEP,
+			span = D.LASER_FAN / 2 + D.LASER_SWEEP * venue.Show.RoomClub.SweepScale,
+			period = D.LASER_PERIOD,
+			tiltPeriod = D.LASER_TILT_PERIOD,
+			spreadMin = D.HEAD_SPREAD_MIN,
+			dropTime = D.DROP_TIME,
+			lead = Kit.ClubLife.Client.CueLead,
+		},
+		warn = deps.warn,
+	})
+end
+
 -- the frame handler over the rig, the show and the music
 local function renderer(
 	deps: Deps,
@@ -574,7 +610,8 @@ local function renderer(
 	strobes: StadiumStrobes.Strobes?,
 	fixtures: StadiumFixtures.Fixtures?,
 	cues: StadiumLightsCues.Handle?,
-	sticks: VenueStickWash.Publisher
+	sticks: VenueStickWash.Publisher,
+	baseLasers: StadiumBaseLasers.Base?
 )
 	local player = Players.LocalPlayer
 	local venue, comfort, stepper = deps.venue, show.comfort, show.stepper
@@ -595,6 +632,9 @@ local function renderer(
 				StadiumRig.rest(rig)
 				VenueHeadLevels.clear(deps.bus)
 				roomOff(roomBus, strips, strobes)
+				if baseLasers ~= nil then
+					StadiumBaseLasers.clear(baseLasers)
+				end
 				VenueLevel.clear(ledLevel)
 				VenueLevel.clearHit(ledHit)
 				VenueLevel.clear(swell)
@@ -666,7 +706,18 @@ local function renderer(
 		local boost = if levels ~= nil
 			then VenueHeadLevels.flashBoost(levels, frame.row == nil, colours.headHit)
 			else nil
-		StadiumRig.render(rig, frame, colours, dt, over, boost)
+		local base = if baseLasers ~= nil and levels ~= nil
+			then StadiumBaseLasers.step(
+				baseLasers,
+				VenueHeadLevels.state(levels),
+				frame.row == nil,
+				(VenueStep.lasers(frame)) ~= nil,
+				over ~= nil and over.dark,
+				pos,
+				dt
+			)
+			else nil
+		StadiumRig.render(rig, frame, colours, dt, over, boost, base)
 		local level = VenueLevel.step(ledLevel, track, energy, dt, Kit.Detail.LED_SMOOTH)
 		local beat = if levels ~= nil then VenueHeadLevels.beat(levels) else nil
 		local hit = VenueLevel.hit(
@@ -799,7 +850,8 @@ function VenueRigSession.start(deps: Deps): Session
 				strobes,
 				fixtures,
 				cues,
-				sticks
+				sticks,
+				baseLasersOf(deps, show, levels)
 			)
 		)
 	)

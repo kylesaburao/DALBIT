@@ -47,6 +47,7 @@
 -- folder.
 local BeamCast = require("./BeamCast")
 local ClubRave = require("./ClubRave")
+local ClubSweep = require("./ClubSweep")
 local LaserSystem = require("./LaserSystem")
 local RaveRigState = require("./RaveRigState")
 local RigCache = require("./RigCache")
@@ -62,7 +63,6 @@ type Cache = RigCache.Cache
 type Ctx = RaveRigState.State
 
 local MODULE = "LaserAims"
-local TURN = 2 * math.pi -- a full turn, in radians
 
 -- Rave_ClubLaserColor's values (RaveNames.CLUB_LASER's keys, which RaveNames publishes as a set only)
 local CLUB_LASER: { [string]: string } = table.freeze({ Accent = "Accent", White = "White", Blue = "Blue" })
@@ -182,8 +182,7 @@ function LaserAims.club(values: ClubValues): Club
 		out.level, out.max, out.fire = if out.safe then frame.level else 0, values.laserMax, true
 		out.t, out.brightness = frame.fade, frame.brightness
 		if frame.aiming and out.safe then
-			local fan = values.laserFan
-			local phi = frame.spread * (fan * (k - 1) / math.max(n - 1, 1) - fan / 2) + frame.sweep
+			local phi = ClubSweep.yaw(values.laserFan, frame.spread, frame.sweep, k, n)
 			out.dir = direction(phi, frame.pitch)
 		end
 	end
@@ -219,14 +218,14 @@ function LaserAims.clubFrame(
 	lastT: number?
 ): number
 	local v, f = c.values, c.frame
-	local tr = 1 - (1 - v.laserT) * (1 - math.cos(TURN / 2 * fan)) / 2
+	local tr = 1 - ClubSweep.ease(1 - v.laserT, fan)
 	f.fade = if tr ~= lastT then NumberSequence.new(tr) else nil
 	f.level = if fan > 0 then (1 - tr) / (1 - v.laserT) else 0
 	f.brightness = v.headMin + (1 - v.headMin) * glow
 	f.aiming = fan > 0 and not hold
 	f.spread = spread
-	f.sweep = v.laserSweep * math.sin(TURN * t / v.laserPeriod)
-	f.pitch = v.laserRise + (v.laserTilt - v.laserRise) * (1 - math.cos(TURN * t / v.laserTiltPeriod)) / 2
+	f.sweep = ClubSweep.swing(v.laserSweep, t, v.laserPeriod)
+	f.pitch = ClubSweep.tilt(v.laserRise, v.laserTilt, t, v.laserTiltPeriod)
 	c.drive.params = rays
 	return tr
 end
