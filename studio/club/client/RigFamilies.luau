@@ -10,9 +10,7 @@
 --   RigFamilies.ORDER: the names in report order
 --   RigFamilies.Club, RigFamilies.Stadium (Coverage)
 --     lit: each family's module that turns it into light; absent: each family whose fixture doesn't exist in the venue,
---     and why. A family in neither is missing: in the stadium the room's Strobes only colour the heads and lasers on a
---     hit (VenueColours.hits) and its LedBar strobe lights never fire, its DjLight has no built light, and its StickWash
---     has no reader (StickColor follows ECLIPSE's wash alone).
+--     and why. A family in neither is missing: the stadium's DjLight, which has no built light.
 --   RigFamilies.missing(show, coverage) -> { string }
 --     in ORDER, every switched family that is on and in neither lit nor absent and every no-switch output in neither,
 --     then, sorted, every key of show.Families that isn't a Name (a new Kit family nobody listed). A switch off or nil
@@ -111,9 +109,11 @@ local Stadium: Coverage = table.freeze({
 		[Name.Lasers] = "LaserFan",
 		[Name.Haze] = "StadiumHaze",
 		[Name.Blasts] = "StadiumBlasts",
+		[Name.Strobes] = "StadiumStrobes",
 		[Name.Wash] = "StadiumFixtures",
 		[Name.LedWalls] = "StadiumStrips",
 		[Name.Swell] = "VenueRigSession",
+		[Name.StickWash] = "StickColor",
 	}),
 	absent = table.freeze({
 		[Name.Loop] = "the stadium's plan has no overhead loop",
