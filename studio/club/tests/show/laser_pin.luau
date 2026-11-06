@@ -290,7 +290,7 @@ case("writeClub White with and without an accent", function()
 	writeClub(h, ctx, c, CLUB_LASER.White, nil)
 end)
 
-case("writeClub Blue leaves the colours alone", function()
+case("writeClub Blue hands the built colours back once", function()
 	local h, ctx, c = raveRig(pair(1), true)
 	writeClub(h, ctx, c, CLUB_LASER.Blue, VIOLET)
 	writeClub(h, ctx, c, CLUB_LASER.Accent, VIOLET)
@@ -311,6 +311,16 @@ case("write Rave: white beams, one group dark, then the other", function()
 	write(h, ctx, c, VIOLET, "rave b=0")
 	drop(ctx, L, 1.5, 0)
 	write(h, ctx, c, VIOLET, "rave b=1.5")
+end)
+
+case("write with units of different sizes: the arrays fit the largest", function()
+	local h, ctx, c = raveRig({
+		unit("U1", cframe(0, 20, 0, 0), v3(0, -0.5, 0), 1),
+		unit("U2", cframe(10, 20, -5, QUARTER), nil, 3),
+	}, true)
+	drop(ctx, values(0.4, 2, 1.2, 1, false), 0, 0)
+	ctx.state.unison = true
+	write(h, ctx, c, nil, "unison")
 end)
 
 case("write Event: accented and white beams, a beam dark, a hit and no hit", function()
@@ -427,7 +437,7 @@ case("colours made once per key across units and frames", function()
 	writeClub(h, ctx, c, CLUB_LASER.Accent, VIOLET)
 end)
 
-case("clearColours: new accents shown only on the next change of key", function()
+case("clearColours: new accents shown on the next write", function()
 	local h, ctx, c = raveRig(pair(1), true)
 	writeClub(h, ctx, c, CLUB_LASER.Accent, VIOLET)
 	ctx.accentLight = { [VIOLET] = rgb(0, 1, 0), [RED] = ACCENT_LIGHT[RED] }
@@ -703,7 +713,7 @@ U2.B1 Color=CSc(1.000,0.950,0.900)
 U2.L Color=c(0.900,0.900,0.800)
 made colours=1 levels=0
 -- writeClub White accent=nil
-== writeClub Blue leaves the colours alone
+== writeClub Blue hands the built colours back once
 -- writeClub Blue accent=Violet
 -- writeClub Accent accent=Violet
 U1.B1 Color=CSc(0.800,0.570,0.940)
@@ -712,6 +722,10 @@ U2.B1 Color=CSc(0.800,0.570,0.940)
 U2.L Color=c(0.780,0.580,0.880)
 made colours=1 levels=0
 -- writeClub Blue accent=Violet
+U1.B1 Color=CS(built)
+U1.L Color=c(0.100,0.200,0.900)
+U2.B1 Color=CS(built)
+U2.L Color=c(0.100,0.200,0.900)
 -- writeClub Blue accent=nil
 == write Rave: white beams, one group dark, then the other
 -- write rave b=0 accent=Violet
@@ -745,6 +759,23 @@ U2.L Transparency=0.000
 U2.T3 Position=v(90.270,38.942,18.299)
 ray from=v(0.000,19.500,0.000) dir=v(90.270,38.942,-18.299) raveRays[Lasers,AnaBody]
 ray from=v(10.000,20.000,-5.000) dir=v(18.299,38.942,-90.270) raveRays[Lasers,AnaBody]
+== write with units of different sizes: the arrays fit the largest
+-- write unison accent=nil
+U1.B1 Brightness=2.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
+U1.L Color=c(0.900,0.900,0.800) Transparency=0.000
+U1.T1 Position=v(81.096,48.536,31.921)
+U2.B1 Brightness=2.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
+U2.B2 Brightness=2.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
+U2.B3 Brightness=2.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
+U2.L Color=c(0.900,0.900,0.800) Transparency=0.000
+U2.T1 Position=v(86.799,49.036,-7.833)
+U2.T2 Position=v(85.237,49.036,-18.168)
+U2.T3 Position=v(81.096,49.036,-31.921)
+ray from=v(0.000,19.500,0.000) dir=v(81.096,49.036,31.921) raveRays[Lasers,AnaBody]
+ray from=v(10.000,20.000,-5.000) dir=v(-7.833,49.036,-86.799) raveRays[Lasers,AnaBody]
+ray from=v(10.000,20.000,-5.000) dir=v(-18.168,49.036,-85.237) raveRays[Lasers,AnaBody]
+ray from=v(10.000,20.000,-5.000) dir=v(-31.921,49.036,-81.096) raveRays[Lasers,AnaBody]
+made colours=1 levels=1
 == write Event: accented and white beams, a beam dark, a hit and no hit
 -- write event b=0 accent=Red
 U1.B1 Color=CSc(1.000,0.950,0.900) Enabled=false
@@ -1020,7 +1051,7 @@ U1.L Color=c(0.780,0.580,0.880)
 U2.B1 Color=CSc(0.800,0.570,0.940)
 U2.B2 Color=CSc(0.800,0.570,0.940)
 U2.L Color=c(0.780,0.580,0.880)
-== clearColours: new accents shown only on the next change of key
+== clearColours: new accents shown on the next write
 -- writeClub Accent accent=Violet
 U1.B1 Color=CSc(0.800,0.570,0.940)
 U1.L Color=c(0.780,0.580,0.880)
@@ -1040,6 +1071,11 @@ U2.B1 Color=CSc(0.800,0.570,0.940)
 U2.L Color=c(0.780,0.580,0.880)
 -- clearColours
 -- writeClub Accent accent=Violet
+U1.B1 Color=CSc(0.600,0.970,0.540)
+U1.L Color=c(0.540,0.740,0.480)
+U2.B1 Color=CSc(0.600,0.970,0.540)
+U2.L Color=c(0.540,0.740,0.480)
+made colours=1 levels=0
 -- writeClub White accent=nil
 U1.B1 Color=CSc(1.000,0.950,0.900)
 U1.L Color=c(0.900,0.900,0.800)
@@ -1051,7 +1087,6 @@ U1.B1 Color=CSc(0.600,0.970,0.540)
 U1.L Color=c(0.540,0.740,0.480)
 U2.B1 Color=CSc(0.600,0.970,0.540)
 U2.L Color=c(0.540,0.740,0.480)
-made colours=1 levels=0
 == clearLevels: the level's transparency steps made once until cleared
 -- write first accent=nil
 U1.B1 Brightness=2.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600

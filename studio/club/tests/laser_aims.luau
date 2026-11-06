@@ -62,6 +62,7 @@ local function colour(r: number, g: number, b: number): any
 	}
 end
 local players: { any } = {}
+local handedBack = 0
 local drives: { any }, colourCalls: { any } = {}, {}
 local beamScript = { g = 1, yaw = 0, tilt = 0, accented = false }
 local lasersCalls: { any } = {}
@@ -79,6 +80,9 @@ local laserSystem = {
 	end,
 	drive = function(units: any, aim: any, d: any)
 		table.insert(drives, { units = units, aim = aim, d = d })
+	end,
+	handBackColours = function(_units: any)
+		handedBack += 1
 	end,
 	colours = function(units: any, key: string, beamColour: any, lensColour: any)
 		table.insert(colourCalls, { units = units, key = key, beamColour = beamColour, lensColour = lensColour })
@@ -238,7 +242,7 @@ local function rig(): any
 		rays = {},
 		exclude = {},
 		lasersModel = nil,
-		units = { { beams = { {}, {}, {} } } },
+		units = { { beams = { {} } }, { beams = { {}, {}, {} } } },
 		laserMinY = 10,
 		laserMax = 50,
 		laserFan = 0.8,
@@ -279,7 +283,7 @@ test("rave: ClubRave.lasers first, the rays set, the beam's aim, its step made o
 	table.clear(lasersCalls)
 	LaserAims.write(h, ctx, c, params("Accent"), VIOLET)
 	eq(#lasersCalls, 1, "ClubRave.lasers once")
-	eq(lasersCalls[1].n, 3, "a unit's beams")
+	eq(lasersCalls[1].n, 3, "the largest unit's beams")
 	eq(#drives, 1, "one drive")
 	local d = drives[1]
 	eq(d.units, c.units, "the units")
@@ -379,6 +383,7 @@ test(
 		eq(out.key, "White", "not taken: white")
 		eq(out.accented, false, "not taken: not accented")
 		-- a unit with no frame holds, with one warning; the other's frame stays by its own index
+		h = LaserAims.new({})
 		table.clear(warnings)
 		table.clear(drives)
 		c.units = { { beams = {} }, { beams = {} } }
@@ -400,6 +405,7 @@ test("colours: Club's keys, each key's colour, made once until cleared; Blue lea
 	table.clear(colourCalls)
 	LaserAims.writeClub(h, ctx, c, params("Blue"), VIOLET)
 	eq(#colourCalls, 0, "Blue")
+	eq(handedBack, 1, "Blue hands the built colours back")
 	LaserAims.writeClub(h, ctx, c, params("White"), VIOLET)
 	eq(colourCalls[1].key, "White", "White")
 	LaserAims.writeClub(h, ctx, c, params("Accent"), nil)
@@ -420,6 +426,14 @@ test("colours: Club's keys, each key's colour, made once until cleared; Blue lea
 	LaserAims.clearColours(h)
 	eq(next(h.beamSeqs), nil, "beams cleared")
 	eq(next(h.lensColours), nil, "lenses cleared")
+	-- the written keys go stale, for the next write; unwritten ones stay nil
+	local written: any, unwritten: any = { colour = "White" }, {}
+	c.units = { { beams = { written, unwritten }, colour = "White" } }
+	LaserAims.writeClub(h, ctx, c, params("White"), nil)
+	LaserAims.clearColours(h)
+	eq(written.colour == "White" or written.colour == nil, false, "a written key stale")
+	eq(unwritten.colour, nil, "an unwritten key nil")
+	eq(c.units[1].colour == "White" or c.units[1].colour == nil, false, "the lens's key stale")
 end)
 
 test("the lens's key: its lit beams' accent, with none lit any beam's, else white", function()
