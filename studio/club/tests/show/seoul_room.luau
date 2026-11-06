@@ -2,7 +2,7 @@
 -- Offline tests for the Seoul 2100 stadium's room builder (studio/club/client/SeoulRoom.luau) on the real generated
 -- data, studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau, and the house Kit: one projector per laser
 -- row with the row's binding key, the data's beam count, its azimuth's share of a turn and its half of the bowl;
--- the ArchDomains rows as domains, then the bars' ring last, the rows' ranks unchanged by it; the fixtures (one RoomLed
+-- the ArchDomains rows then the Towers.ArchDomains rows as domains, then the bars' ring last, the rows' ranks unchanged by it; the fixtures (one RoomLed
 -- fixture per domain, each bar's BindingKey its azimuth-order sample); every scene's arch row moving RoomLed's levels for
 -- the rig's and the bars' domains on a real session's frames; no emitters and no haze zones; every Kit-sourced value (rows, semantic, flash, beats a
 -- bar, the families' params) ECLIPSE's own, as EclipseRoom builds them over the house Plan; and the venue's RoomShow
@@ -125,10 +125,14 @@ test("one projector per laser row: its binding key, the data's beams, its azimut
 	eq(sides[1], LASERS / 2, "projectors in the second half")
 end)
 
-test("the domains are the ArchDomains rows, then the bars' ring", function()
+local TOWER_ROWS = SeoulPlan.Towers.ArchDomains
+local RIG = #P.ArchDomains
+
+test("the domains are the ArchDomains rows, the tower rows, then the bars' ring", function()
 	local domains = ROOM.arch.domains
-	eq(#domains, #P.ArchDomains + 1, "domains")
-	for k, row in P.ArchDomains do
+	eq(#domains, RIG + #TOWER_ROWS + 1, "domains")
+	local rows = table.move(TOWER_ROWS, 1, #TOWER_ROWS, RIG + 1, table.move(P.ArchDomains, 1, RIG, 1, {}))
+	for k, row in rows do
 		local d = domains[k]
 		eq(d.id, row.id, "domain " .. k .. " id")
 		eq(d.topology, row.topology, row.id .. " topology")
@@ -148,7 +152,7 @@ end)
 
 test("the rig's domains keep their ranks and senses beside the bars' ring", function()
 	local withBars, alone =
-		ArchFields.new(ROOM.arch.domains), ArchFields.new(table.move(ROOM.arch.domains, 1, #P.ArchDomains, 1, {}))
+		ArchFields.new(ROOM.arch.domains), ArchFields.new(table.move(ROOM.arch.domains, 1, RIG, 1, {}))
 	assert(withBars.ok and alone.ok, "the rigs build")
 	if withBars.ok and alone.ok then
 		for k, slot in alone.value.slots do
@@ -157,6 +161,17 @@ test("the rig's domains keep their ranks and senses beside the bars' ring", func
 			eq(other.rank, slot.rank, slot.id .. " rank")
 			eq(other.sense, slot.sense, slot.id .. " sense")
 		end
+		-- the tower paths rank after every rig path (radius 1 ties by declaration), each rank above the rig's
+		local top = 0
+		for k = 1, RIG do
+			top = math.max(top, alone.value.slots[k].rank)
+		end
+		for k = RIG + 1, RIG + #TOWER_ROWS do
+			local slot = withBars.value.slots[k]
+			eq(slot.id, TOWER_ROWS[k - RIG].id, "tower slot " .. k)
+			assert(slot.rank > top, slot.id .. " ranks after the rig's")
+			top = slot.rank
+		end
 	end
 end)
 
@@ -164,6 +179,7 @@ test("the fixtures: one per domain, no glass, leak or inlay, each bar's key its 
 	local fx = SeoulRoom.fixtures(SeoulPlan, Kit, RaveBuses.new().LED)
 	local domains = ROOM.arch.domains
 	eq(#fx.led.LedWalls, #domains, "LED fixtures")
+	eq(#fx.led.LedWalls, RIG + #TOWER_ROWS + 1, "rig, tower and bars fixtures")
 	for k, d in domains do
 		local f = fx.led.LedWalls[k]
 		eq(f.domainId, d.id, "fixture " .. k .. " domain")
@@ -362,13 +378,13 @@ test(
 					scene,
 					intensity,
 					strips,
-					#P.ArchDomains,
+					RIG + #TOWER_ROWS,
 					tostring(barsMoved),
 					tostring(sharesMoved)
 				)
 			)
 			local right = written == #LEVEL_TIMES
-				and strips == (if flat then 0 else #P.ArchDomains)
+				and strips == (if flat then 0 else RIG + #TOWER_ROWS)
 				and barsMoved == not flat
 			if not right then
 				table.insert(wrong, scene)
