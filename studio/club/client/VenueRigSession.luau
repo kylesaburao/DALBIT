@@ -31,7 +31,7 @@
 --     Normal under the player's reduce motion, else the heads' level, Club with none); the session's colours take the frame's accent, that wash and whether the
 --     level's lasers take the accent (VenueColours.frame, VenueHeadLevels.lasersTakeAccent; true with no levels) and the
 --     frame's hits (VenueColours.hits: the room's laser frames and strobe strength; none under a staff cue), and
---     StadiumRig renders the frame in them, the heads at the level's FlashBoost on a flash (VenueHeadLevels.flashBoost); then the LED strips and bars, and the washes and cabinets (below); then the
+--     StadiumRig renders the frame in them, the heads at the level's FlashBoost on a flash (VenueHeadLevels.flashBoost) and in a special moment's aims (StadiumMoments, over VenueHeadLevels.state; a staff cue wins); then the LED strips and bars, and the washes and cabinets (below); then the
 --     rig model's Swell (ClubNames.Signal.Swell, as ClubRig's: the DANCE disc's breath reads it): the frame's energy
 --     as a level (VenueLevel.step) over Kit.Detail.HALO_SWELL_TAU. With no music
 --     player the rig rests dark, its head levels and room fields cleared, its Swell unset and the strips, bars, reveals, washes
@@ -121,6 +121,7 @@ local SeoulRoom = require("./SeoulRoom")
 local LaserFan = require("./LaserFan")
 local StadiumHeads = require("./StadiumHeads")
 local StadiumLightsCues = require("./StadiumLightsCues")
+local StadiumMoments = require("./StadiumMoments")
 local StadiumBlasts = require("./StadiumBlasts")
 local StadiumCones = require("./StadiumCones")
 local StadiumDjLights = require("./StadiumDjLights")
@@ -340,6 +341,7 @@ local function levelsOf(deps: Deps, show: RaveRigVenue.Handle): VenueHeadLevels.
 		flashMaxRate = venue.Show.Flash.MaxRate,
 		flashOn = Kit.Detail.FLASH_ON,
 		warn = deps.warn,
+		momentFactor = StadiumMoments.factor(show.manifest, P.cones, deps.warn),
 	})
 end
 
@@ -574,7 +576,8 @@ local function renderer(
 	strobes: StadiumStrobes.Strobes?,
 	fixtures: StadiumFixtures.Fixtures?,
 	cues: StadiumLightsCues.Handle?,
-	sticks: VenueStickWash.Publisher
+	sticks: VenueStickWash.Publisher,
+	moments: StadiumMoments.Moments?
 )
 	local player = Players.LocalPlayer
 	local venue, comfort, stepper = deps.venue, show.comfort, show.stepper
@@ -666,7 +669,9 @@ local function renderer(
 		local boost = if levels ~= nil
 			then VenueHeadLevels.flashBoost(levels, frame.row == nil, colours.headHit)
 			else nil
-		StadiumRig.render(rig, frame, colours, dt, over, boost)
+		local state = if levels ~= nil then VenueHeadLevels.state(levels) else nil
+		local moment = if moments ~= nil then StadiumMoments.write(moments, state, frame) else nil
+		StadiumRig.render(rig, frame, colours, dt, over, boost, moment)
 		local level = VenueLevel.step(ledLevel, track, energy, dt, Kit.Detail.LED_SMOOTH)
 		local beat = if levels ~= nil then VenueHeadLevels.beat(levels) else nil
 		local hit = VenueLevel.hit(
@@ -799,7 +804,8 @@ function VenueRigSession.start(deps: Deps): Session
 				strobes,
 				fixtures,
 				cues,
-				sticks
+				sticks,
+				if levels ~= nil then StadiumMoments.new(show.manifest, levels.deps.params.cones, deps.warn) else nil
 			)
 		)
 	)

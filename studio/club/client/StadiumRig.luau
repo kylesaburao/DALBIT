@@ -21,11 +21,12 @@
 --     parent) ChildAdded and ChildRemoved, since a compound's streaming changes the lasers' stops; and Players'
 --     PlayerAdded, each player's CharacterAdded and workspace's ChildAdded of a deps.bodies folder, which list the cones
 --     (StadiumCones.relist) and the lasers' stops again, so a ray's lists cost nothing per frame
---   StadiumRig.render(rig, frame, colours, dt, over, boost)
+--   StadiumRig.render(rig, frame, colours, dt, over, boost, moment)
 --     binds what changed, then the frame (VenueShow.Frame) in this frame's colours (VenueColours.Colours): each head
 --     intent (frame.heads, frame.headCount) on the head whose manifest fixture id it names (StadiumHeads.step and light
 --     in VenueColours.head's colour, then its cone: StadiumCones.update), every head and cone dark while the frame has
---     none; the room's laser frames (VenueStep.lasers) on their lasers (LaserFan.write), every laser dark while the
+--     none. moment (nil: none; StadiumMoments.write) is a special moment's intents, in frame.heads' order, shown in place of
+--     frame.heads' each turning the short way (StadiumHeads.shortWay); a staff cue (over) wins over it; the room's laser frames (VenueStep.lasers) on their lasers (LaserFan.write), every laser dark while the
 --     frame has none; then one workspace:BulkMoveTo of every head part (and cone patch) that moved. An intent or laser frame naming no bound fixture is skipped,
 --     warned once. over (nil: none) is a staff LIGHTS cue on top of the frame (StadiumLightsCues): over.dark holds every
 --     head, cone and laser dark, each head still moving with its intent, so all come back where the show stands, and
@@ -332,7 +333,8 @@ local function heads(
 	colours: VenueColours.Colours,
 	dt: number,
 	dark: boolean,
-	boost: number?
+	boost: number?,
+	moment: { ShowTypes.FixtureIntent }?
 )
 	if dark then
 		headsDark(rig, frame, dt)
@@ -349,10 +351,13 @@ local function heads(
 	rig.headsLit = true
 	local colour = VenueColours.head(colours)
 	for i = 1, frame.headCount do
-		local intent = frame.heads[i]
+		local intent = if moment ~= nil then moment[i] else frame.heads[i]
 		local index = rig.byId[intent.fixtureId]
 		local h = if index ~= nil then rig.heads[index] else nil
 		if index ~= nil and h ~= nil then
+			if moment ~= nil then
+				StadiumHeads.shortWay(h, intent.pan)
+			end
 			local moved = StadiumHeads.step(h, intent, dt, rig.parts, rig.frames)
 			StadiumHeads.light(h, intent, colour, values, rig.seq, boost)
 			if cones ~= nil then
@@ -417,13 +422,14 @@ function StadiumRig.render(
 	colours: VenueColours.Colours,
 	dt: number,
 	over: Over?,
-	boost: number?
+	boost: number?,
+	moment: { ShowTypes.FixtureIntent }?
 )
 	refresh(rig)
 	if over ~= nil and over.hold == true then
 		return
 	end
-	heads(rig, frame, colours, dt, over ~= nil and over.dark, boost)
+	heads(rig, frame, colours, dt, over ~= nil and over.dark, boost, if over == nil then moment else nil)
 	lasers(rig, laserFrames(frame, over), colours, dt)
 	move(rig)
 end

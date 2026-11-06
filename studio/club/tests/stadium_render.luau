@@ -620,6 +620,37 @@ check(
 	"a frame with no intents darkens the heads"
 )
 
+-- ---------------------------------------------------------------- a special moment's intents (StadiumMoments)
+do
+	local head1 = rig.heads[1]
+	local function near(a: number, b: number): boolean
+		return math.abs(a - b) < EPS
+	end
+	local session = aimAll(0.5, 0, 1)
+	local moment = aimAll(1.5, 0, 0.25).heads
+	StadiumRig.render(rig, session, colours, 1, nil, nil, moment)
+	check(near(head1.pose.pan, 1.5), "a moment's intents take the head in place of the frame's")
+	check(
+		math.abs(spotOf(lens1).Brightness - Kit.Light.ClubHead.Brightness * 0.25) < EPS,
+		"a moment's level shows in place of the frame's"
+	)
+	StadiumRig.render(rig, session, colours, 1, { dark = true }, nil, moment)
+	check(near(head1.pose.pan, 0.5), "a dark staff cue wins over a moment: the head moves on with the frame")
+	check(spotOf(lens1).Enabled == false, "a dark staff cue wins over a moment: the head is dark")
+	StadiumRig.render(rig, session, colours, 1, nil, nil, moment)
+	StadiumRig.render(rig, session, colours, 1, { dark = false }, nil, moment)
+	check(near(head1.pose.pan, 0.5), "a staff cue that isn't dark wins over a moment too")
+	head1.pose.pan = 3
+	head1.pose.panVel = 0
+	StadiumRig.render(rig, session, colours, 1 / 60, nil, nil, aimAll(-3, 0, 1).heads)
+	local shortWay = 2 * math.pi - 6
+	check(
+		math.abs(head1.pose.pan + 3) <= shortWay and math.cos(head1.pose.pan - 3) > math.cos(lim.panVelocity / 60 + 1e-6),
+		"a moment's pan turns the head the short way across the half turn"
+	)
+	StadiumRig.render(rig, { heads = {}, headCount = 0 } :: any, colours, 1 / 60)
+end
+
 -- the lens and the Display go with the head: each head's level and tint, dim and built Color when dark, built at rest
 do
 	local D = Kit.Detail
