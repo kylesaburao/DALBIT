@@ -8,8 +8,8 @@
 -- names).
 -- Hyped: in ECLIPSE DanceTempo.hyped (a hard track, or the event, SkySync's: DancePlay.eventOf). In any other venue a key
 -- of its own hard set by the same rule, as its crowd reads it (DanceTempo.hyped's hard: VenueSets.hardOf, Kit.Sound.Party's
--- list its Kit.ShowVenues entry's Lists.Hard names); it has no event a client can read (its event folder is in
--- ServerStorage).
+-- list its Kit.ShowVenues entry's Lists.Hard names), or its own event (VenueSets.eventOf: VenueCrowdRules.eventAttribute
+-- on ReplicatedStorage.<Kit.ShowCrowd.folder>.<name>, which the crowd's VenueSignals.mirror reads too).
 -- Who dances: every BounceScan seconds, the models in Workspace.<CrowdFolder> (the venue's Configuration's: its crowd
 -- and DJs) and the players' characters VenueHere.at places in the same venue (tested here for every player since the
 -- InEclipse attribute is each client's own and does not replicate), each with an R15 LowerTorso Root joint (a Motor6D,
@@ -61,6 +61,8 @@ end
 local TEMPO_PREFIX: string = emotes:GetAttribute(N.Emotes.TempoPrefix)
 local CUE_PREFIX: string = emotes:GetAttribute(N.Emotes.CueMapPrefix)
 local eventOn = DancePlay.eventOf(life)
+-- DalbitSky has arrived: eventOf has required from it
+local VenueCrowdRules = require("../DalbitSky/VenueCrowdRules")
 -- everything this script connects, cleaned when it goes
 local scope = Scope.new()
 
@@ -91,8 +93,9 @@ local function hypedOf(id: string): (key: string) -> boolean
 		end
 	end
 	local hard = VenueSets.hardOf(Kit.ShowVenues[id], Kit.Sound.Party)
+	local attribute = VenueCrowdRules.eventAttribute(Kit.ShowCrowd, id)
 	return function(key: string): boolean
-		return DanceTempo.hyped(false, key, hard)
+		return DanceTempo.hyped(VenueSets.eventOf(ReplicatedStorage, Kit.ShowCrowd, attribute, warnOnce), key, hard)
 	end
 end
 

@@ -129,6 +129,7 @@ local venue = DanceHudVenue.new({
 	player = player,
 	life = c.life,
 	houseEventOn = eventOn,
+	houseEventChanged = eventChanged,
 })
 
 local function inClub(): boolean
@@ -146,7 +147,7 @@ local dance = DancePlay.new({
 	inClub = inClub,
 	clubChanged = venue.changed,
 	eventOn = venue.eventOn,
-	eventChanged = eventChanged,
+	eventChanged = venue.eventChanged,
 	now = function()
 		return workspace:GetServerTimeNow()
 	end,
