@@ -149,6 +149,13 @@ Settled by the director so nothing is left open:
 19. **No trial for the rig delivery** (the user, 2026-11-06; `docs/DIRECTOR.md` "Speed first"): it skips the test place
     trials and goes straight to the MOONLIGHT turn, with the sibling build and trial diff kept and the Play run after.
     This replaces the trial line below and moves the Play run after the turn.
+20. **Part lock the stadium's walls and structure** (the user, 2026-11-06: "Please part lock the stadium walls and
+    structure"). MOONLIGHT read: Stadium 5,673 of 8,953 parts locked, Roof 37,574 of 49,362, `Production.Frame` 1,606 of
+    1,877. The rest are still unlocked: wall cladding, glass, trims, lines and roof skin and lattice. The director's
+    call on scope: every part of the Stadium section except the DJ counters and reveal gates, which are fixtures; every
+    part of Roof; and `Production.Frame`. Set through the generators' structural flag (`FLAG_STRUCTURAL`,
+    `Kit.structural`), never Studio-only, so the locks gate passes and a rebuild keeps them. Towers, Below and Site are
+    out of scope. It ships in the rig delivery's MOONLIGHT turn, which adds Stadium and Roof to its rebuilt sections.
 
 ## Checks and delivery
 
