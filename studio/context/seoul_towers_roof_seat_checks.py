@@ -2,10 +2,11 @@
 """The roof seat's checks (brief 42, s4; answers 127 and 142), for seoul_towers_roof_seat.checks: every spring has its
 shoe in the rows; no shoe meets another Towers row or the facade rule's parts outside every window; each shoe seats on
 an exposed rig member's face (its back on the face, answer 142) or in the facade (its spring on or outside
-face_band's stepped outline, its back inside it); every roof envelope clears every Towers row and the rule's
+face_band's stepped outline, a corner inside it, brief 46 item 15); every roof envelope clears every Towers row and the rule's
 facade (touching a face is allowed: that is where a member lands on its shoe); where the roof's edge stands SLOT_W
 off the (stepped) outline through the roof's band below it (seoul_towers_roof_seat.slot_gap) and no spine passes, the
-slot's lit glass follows it within SLOT_TOL, in the recess fill's cuts or the seat's own windows. Pure Python on ctx
+slot's lit glass follows it within SLOT_TOL (a sample within the fill's merge distance of a shoe's opening is at the
+shoe, brief 46 item 15), in the recess fill's cuts or the seat's own windows. Pure Python on ctx
 and the section's tables.
 
 API
@@ -193,14 +194,11 @@ def seat_of(shoe, faces):
 
 def _in_facade(shoe, spring, outline):
     """(seated, off): a shoe off any member seats in the facade when its spring stands on or outside the outline (off
-    studs out: an edge beam's end a slot off it, a spine's end plate set back to stay on an oblique face) and its back
-    face reaches inside it (seoul_towers_roof_seat.spring_proud deepens it by the spring's offset)."""
+    studs out: an edge beam's end a slot off it, a spine's end plate set back to stay on an oblique face) and a corner
+    of the shoe lies inside the outline (brief 46 item 15: a corner inside the outline counts as seated)."""
     px, py, _ = spring[RS.SP_POINT]
-    yaw = math.radians(shoe[RS.ENV_YAW])
-    half = shoe[RS.ENV_S][0] / 2
-    back = (shoe[RS.ENV_C][0] - math.cos(yaw) * half, shoe[RS.ENV_C][1] - math.sin(yaw) * half)
     off = plan_dist(outline, (px, py)) * (-1 if G.inside((px, py), outline) else 1)
-    return off >= -FIT_TOL * 10 and G.inside(back, outline), off
+    return off >= -FIT_TOL * 10 and any(G.inside(c, outline) for c in RS.box_rect(shoe)), off
 
 
 def check_seats(ctx, plans):
@@ -221,8 +219,8 @@ def check_seats(ctx, plans):
             else:
                 seats[spring[RS.SP_ROLE]] = "facade"
                 offs[spring[RS.SP_ROLE]] = round(off, 3)
-        out.append((not loose, f"{t['key']} shoes seat on {seats} (springs off the outline by {offs}, each shoe "
-                               f"reaching back inside it); {loose} on neither a member's face nor the (stepped) "
+        out.append((not loose, f"{t['key']} shoes seat on {seats} (springs off the outline by {offs}, a corner of each "
+                               f"shoe inside it); {loose} on neither a member's face nor the (stepped) "
                                f"facade"))
     return out
 
@@ -348,7 +346,7 @@ def check_slot(ctx, roof, plans):
                     continue
                 i, u = RS.nearest(lines.at(q[2], RF.GLASS_IN), q)
                 spots = _spots(i, u, len(lines.edges))
-                if _at_shoe(cells, spots, q[2]):
+                if _at_shoe(cells, spots, q[2], FC.MERGE / lines.chord(i, q[2], RF.GLASS_IN)):
                     shod += 1
                     continue
                 e = _slot_z(cells, spots, q[2])
@@ -373,9 +371,11 @@ def check_slot(ctx, roof, plans):
 NO_CELLS = ((), (), ())   # an edge without the seat's cuts: no cells, holes or slot
 
 
-def _at_shoe(cells, spots, z):
-    """Whether a glass-line point (its spots) at z lies in a shoe's hole."""
-    return any(h[0] <= u <= h[1] and h[2] <= z <= h[3] for i, u in spots for h in cells.get(i, NO_CELLS)[1])
+def _at_shoe(cells, spots, z, near=0.0):
+    """Whether a glass-line point (its spots) at z lies in a shoe's hole, or within near of its sides (brief 46 item 15:
+    a sample within the fill's merge distance of a shoe's opening counts as at the shoe)."""
+    return any(h[0] - near <= u <= h[1] + near and h[2] <= z <= h[3]
+               for i, u in spots for h in cells.get(i, NO_CELLS)[1])
 
 
 def _slot_z(cells, spots, z):

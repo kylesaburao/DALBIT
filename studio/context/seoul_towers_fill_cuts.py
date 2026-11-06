@@ -27,6 +27,12 @@ neighbours, where the roof edge stands off the glass)
         how far the member's square end dips across its section and SET: its pieces' end points, each MIN_LEG tall
     hole_cuts(line_at, i, p0, p1, half, holes) -> [(z0, z1)]: the holes edge i's upright member p0-p1 (half wide along
         the edge) meets; line_at(z) the glass line at z
+    Oak(chain, z0, z1, reach): the roof's oak along a tower: its edge line in plan, its heights, and how near that line a
+        floor line's outer face stands flush (brief 46 item 15: the slab edges keep the slot's gap along the oak)
+    oak_meets(oak, lo, hi) -> bool: oak (or None) overlaps heights lo..hi
+    flush_ends(a, b, oak) -> (p, q) or None: the plan points on the outer line a-b between which it comes within reach
+    along(line, i, p) -> studs: plan point p's distance along edge i of line from its start
+    within(pieces, d0, d1) / beyond(pieces, d0, d1) -> [(a, b)]: the spans inside / outside d0..d1, at least MIN_LEG long
     corner_margin(poly, v) -> studs: how far along an edge from point v its corner's facet edge member reaches (its
         half width on the bisector, the shell's depth across the mitre, SET)
     shell_cut(poly, i, rect, margins) -> plan polygon: a convex plan rectangle's part in edge i's facade shell (SLAB_OUT
@@ -43,6 +49,7 @@ neighbours, where the roof edge stands off the glass)
 import math
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -64,6 +71,7 @@ DEEP = GLASS_IN + GLASS_T                    # the glass's inner face, in from t
 SLOT_H = 3.0          # answer 127's slot: a lit band a few studs tall, centred on the roof edge's line (s4's decision)
 MERGE = 0.3           # studs: cut points along an edge nearer than this merge, so every glass triangle's halves keep
                       # a side over MIN_LEG (a pane w wide and h tall needs w * w / h over it)
+FLUSH_STEP = 0.25     # studs: an outer line is sampled this often against the oak's line (finer than any part's end)
 FLAT_EPS = 1e-12      # a slot run this level (dz per unit u) is treated as level
 CUT_CLEAR = MERGE     # studs: a floor-line part or panel cut at a hole or the slot stops this far short of it (its
                       # span is taken on the glass line at one height; the loft's taper and an oblique shoe shift it)
@@ -128,6 +136,51 @@ def slot_spans(slot, lo, hi):
 
 def gone(holes, slot, lo, hi):
     return merge_spans([(h[0], h[1]) for h in holes if h[2] < hi and h[3] > lo] + slot_spans(slot, lo, hi))
+
+
+# ---------------------------------------------------------------------------------------------------- the oak
+class Oak(NamedTuple):
+    chain: list
+    z0: float
+    z1: float
+    reach: float
+
+
+def oak_meets(oak, lo, hi):
+    return oak is not None and lo < oak.z1 and hi > oak.z0
+
+
+def _chain_dist(chain, p):
+    best = math.inf
+    for a, b in zip(chain, chain[1:]):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        ll = dx * dx + dy * dy
+        t = 0.0 if ll <= 0 else max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / ll))
+        best = min(best, math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t))
+    return best
+
+
+def flush_ends(a, b, oak):
+    n = max(1, math.ceil(math.dist(a, b) / FLUSH_STEP))
+    near = [j for j in range(n + 1)
+            if _chain_dist(oak.chain, (a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n)) < oak.reach]
+    if not near:
+        return None
+    j0, j1 = max(near[0] - 1, 0) / n, min(near[-1] + 1, n) / n   # a step past the last sample within reach
+    return ((a[0] + (b[0] - a[0]) * j0, a[1] + (b[1] - a[1]) * j0), (a[0] + (b[0] - a[0]) * j1, a[1] + (b[1] - a[1]) * j1))
+
+
+def along(line, i, p):
+    a, b = line[i], line[(i + 1) % len(line)]
+    return u_on(line, i, p) * math.hypot(b[0] - a[0], b[1] - a[1])
+
+
+def within(pieces, d0, d1):
+    return [(max(a, d0), min(b, d1)) for a, b in pieces if min(b, d1) - max(a, d0) >= TR.MIN_LEG]
+
+
+def beyond(pieces, d0, d1):
+    return [q for a, b in pieces for q in ((a, min(b, d0)), (max(a, d1), b)) if q[1] - q[0] >= TR.MIN_LEG]
 
 
 # ---------------------------------------------------------------------------------------------------- the cells

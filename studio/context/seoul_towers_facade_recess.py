@@ -38,7 +38,8 @@ API (plan studs; z above the street; s along a facet from its first vertex, dept
         <key>_Recess_<n> under the tower's (at most ST.CHUNK_CAP parts each), with the roof seat's cuts when seat {row
         index: {edge of that row's stepped outline: (holes, slot)}} is given (seoul_towers_roof_seat's P_RECESS, each cut
         to its row's heights), the tower's clear bands [{z0, z1}] kept as the rule keeps them; the writer's `models`
-        and `left` (mullions, people and seat-cut panels left out, degenerate glass triangles)
+        and `left` (mullions, people and seat-cut panels left out, degenerate glass triangles); oak
+        (seoul_towers_fill_cuts.Oak) stands the slab edges within its reach flush
     add(ctx, rows, towers, envelopes=None, roof=None, bands=None) -> {FacadeWindows: {towerKey: [window]}} (nothing
         without a recess): each recess (plans) filled with the roof seat's cuts that fall in it
         (seoul_towers_roof_seat.recess_seats, roof its stand-in when given); bands {towerKey: [{z0, z1}]}, the clear
@@ -147,6 +148,7 @@ DEPTHS = ST.depths()                         # the rule's people, panel and marg
 EDGE_IN = SET + FIN_D / 2                    # the facet edge members' centre line
 MULLION_IN = GLASS_IN + SET - FIN2_D / 2     # the mullions' centre line
 SLAB_IN, SLAB_DEPTH = (GLASS_IN + SET - SLAB_OUT) / 2, GLASS_IN + SET + SLAB_OUT
+FLUSH_IN = (GLASS_IN + SET) / 2              # a slab edge's centre where it stands flush along the roof's oak
 SPANDREL_IN, SPANDREL_DEPTH = GLASS_IN + (SET - SPANDREL_OUT) / 2, SET + SPANDREL_OUT
 INNER = GLASS_IN + SET                       # the floor parts' inner face, in from the outline
 PERSON_DEPTH = PERSON_D - LIT_T + SET
@@ -788,7 +790,7 @@ def _edge_span(at, i, lo, outer, inner):
     return [(p[0] - lo[i][0]) * u[0] + (p[1] - lo[i][1]) * u[1] for p in (first, last)]
 
 
-def _floor_band(w, zf, band, d_in, depth, outer_d, finish, role, regions):
+def _floor_band(w, zf, band, d_in, depth, outer_d, finish, role, regions, oak=None):
     for pa, pb, shape in _segments(regions, *band):
         ref, lo_at, hi_at = _At(shape, zf), _At(shape, pa), _At(shape, pb)
         lo, hi = lo_at.line(d_in), hi_at.line(d_in)
@@ -798,8 +800,23 @@ def _floor_band(w, zf, band, d_in, depth, outer_d, finish, role, regions):
                 continue
             s, e = _edge_span(ref, i, lo, outer, inner)
             ln = math.dist(lo[i], lo[(i + 1) % len(lo)])
-            for a, b in _pieces(ref, lo, i, (s, e), shape.cuts.get(i), (pa, pb)):
+            pieces = _pieces(ref, lo, i, (s, e), shape.cuts.get(i), (pa, pb))
+            ends = FC.flush_ends(outer[i], outer[(i + 1) % len(lo)], oak) if FC.oak_meets(oak, pa, pb) else None
+            if ends is not None:
+                pieces = FC.beyond(pieces, *sorted(FC.along(lo, i, q) for q in ends))
+                _flush_band(w, (ref, lo_at, hi_at), i, inner, ends, shape.cuts.get(i), (pa, pb), finish, role)
+            for a, b in pieces:
                 w.box(role, _frame_box(lo, hi, i, (a + b) / 2 / ln, pa, pb, b - a, depth), finish)
+
+
+def _flush_band(w, ats, i, inner, ends, cut, band, finish, role):
+    """Edge i's slab edge between ends, flush with the outline along the roof's oak (brief 46 item 15)."""
+    ref, lo_at, hi_at = ats
+    lo, hi = lo_at.line(FLUSH_IN), hi_at.line(FLUSH_IN)
+    ln = math.dist(lo[i], lo[(i + 1) % len(lo)])
+    span = _edge_span(ref, i, lo, ref.line(0.0), inner)
+    for a, b in FC.within(_pieces(ref, lo, i, span, cut, band), *sorted(FC.along(lo, i, q) for q in ends)):
+        w.box(role, _frame_box(lo, hi, i, (a + b) / 2 / ln, *band, b - a, GLASS_IN + SET), finish)
 
 
 def _pieces(ref, lo, i, span, cut, band):
@@ -821,14 +838,14 @@ def _pieces(ref, lo, i, span, cut, band):
     return [(a, b) for a, b in pieces if b - a >= TR.MIN_LEG]
 
 
-def _floors(w, tower, p, regions, bands):
+def _floors(w, tower, p, regions, bands, oak=None):
     w0, w1 = p["window"][W_Z0], p["window"][W_Z1]
     for _, zf in ST.floor_lines(tower):
         lo, hi = ST.floor_extent(zf)
         if not (lo < w1 and hi > w0) or ST.in_band(zf, bands):
             continue
         _floor_band(w, zf, (zf - EDGE, zf + EDGE), SLAB_IN, SLAB_DEPTH, -SLAB_OUT, ST.FIN_SLAB, ROLE["slab"],
-                    regions)
+                    regions, oak)
         _floor_band(w, zf, (zf - EDGE - SPANDREL + SET, zf - EDGE + SET), SPANDREL_IN, SPANDREL_DEPTH,
                     GLASS_IN - SPANDREL_OUT, ST.FIN_FIN, ROLE["spandrel"], regions)
 
@@ -942,7 +959,7 @@ def _closures(w, tower, regions, p, bands):
                 w.triangle(ROLE["closure"], G.p3(a, zc), G.p3(b, zc), G.p3(c, zc), (a[0], a[1], zc - 1), finish)
 
 
-def fill(rows, tower, p, seat=None, bands=()):
+def fill(rows, tower, p, seat=None, bands=(), oak=None):
     """Writes a plan's fill (module docstring), with the roof seat's cuts when seat {row: {edge: (holes, slot)}} is
     given and bands the tower's clear bands; returns the writer (its models and what it left out)."""
     w = _Writer(rows, tower)
@@ -954,7 +971,7 @@ def fill(rows, tower, p, seat=None, bands=()):
             _glass_row(w, za, zb, shape, bands)
             _edges_row(w, za, zb, shape)
             grids.append((za, zb, _mullions_row(w, tower, za, zb, shape)))
-    _floors(w, tower, p, regions, bands)
+    _floors(w, tower, p, regions, bands, oak)
     _lit(w, tower, p, regions, grids, bands)
     _closures(w, tower, regions, p, bands)
     return w
@@ -978,7 +995,8 @@ def add(ctx, rows, towers, envelopes=None, roof=None, bands=None):
         p = by_key.get(tower["key"])
         if p is None:
             continue
-        fill(rows, tower, p, seats.get(tower["key"]), [] if bands is None else bands.get(tower["key"], []))
+        fill(rows, tower, p, seats.get(tower["key"]), [] if bands is None else bands.get(tower["key"], []),
+             RS.roof_oak(ctx, tower["key"], roof))
         windows[tower["key"]] = [p["window"]]
     return {KEY_WINDOWS: windows}
 

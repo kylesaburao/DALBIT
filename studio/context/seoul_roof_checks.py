@@ -12,8 +12,8 @@ API (seoul_roof's module contract)
                    Stadium (the drum's fin crown, cornice and end screens) at least dims.OPEN_BAND_MIN;
                    Towers (terraces, end screens, glass) at least the slot (seoul_roof.slot_w); a shoe's rows (answer
                      127: the members land in them) and, a Roof row meeting a seat (seoul_roof_fit.seat_boxes: a
-                     spring's shoe and member end), a Towers row within twice the slot of that seat (a spine's end
-                     plate stands on the face, brief 43 answer 10) may touch, overlapping at most JOINT_TOL;
+                     spring's shoe and member end), a Towers row within two slot widths of that seat (brief 46 item
+                     15) may touch, overlapping at most JOINT_TOL;
                    Production: the rings at least dims.RING_CLEAR, the exposed members' rows (s3's rig_envelopes
                      carrying Exposed: the columns and beam at a tower's glass, beside the seats) at least
                      dims.BEAM_GAP, and every other row (fixtures, speakers, pylons, columns, cross members) at least
@@ -778,8 +778,8 @@ def _clearance(ctx: Any, ins: Any, dims: Any, solids: list[Solid], zones: list[B
                   max(s.box[3] for s in solids), max(s.box[4] for s in solids), max(s.box[5] for s in solids))
         exposed = [e[ID] for e in roof.rig_envelopes(ctx) if fit.EXPOSED in e]
         tags = production_tags(ctx.tables.get(PRODUCTION, {}), dims, exposed)
-        near_seats = grown_zones(zones, 2 * v.slot)   # a member's end box stands a slot off its shoe, with the heel
-                                                      # between: a Towers row a slot off the shoe is two off the end
+        near_seats = grown_zones(zones, 2 * v.slot)   # brief 46 item 15: Towers rows within two slot widths of a
+                                                      # seat count as at that seat
         for key, tag_of, seats in ((STADIUM, lambda _: PEER_DRUM, zones), (TOWERS, tower_tag, near_seats),
                                    (PRODUCTION, lambda source: tags.get(source, PEER_RIG), zones)):
             peers += peer_solids(ctx.tables.get(key, {}), key, tag_of, region, reach(v), seats)
