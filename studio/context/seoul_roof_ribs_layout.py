@@ -18,7 +18,7 @@ from typing import Any, NamedTuple, Optional, Sequence
 import seoul_memo
 import seoul_roof_geom as geom
 import seoul_roof_ribs_follow as follow
-from seoul_roof_ribs_follow import Vec, _add, _at, _cross, _dot, _mid, _mul, _sub, _unit
+from seoul_roof_ribs_follow import Vec, _add, _at, _cross, _dot, _mul, _sub, _unit
 import seoul_rows as rows
 import seoul_stadium_checks as sc
 
