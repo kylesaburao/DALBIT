@@ -103,6 +103,21 @@ Settled by the director so nothing is left open:
     renamed without the user's yes: a retired file stops being required, or stays as a thin forward where a Build
     file still requires it, and goes on the list for the user. `ClubRig.client.luau` is a Build file, so a change to it
     goes through the MOONLIGHT turn.
+12. **The deletes** (the user, 2026-11-06, both the rec): yes to deleting the 22 old `PreparedNumerics/SharedFamilyScene*`
+    files the regeneration replaces, and yes to deleting the retired `RaveRigLasers` and `StadiumLasers` once nothing
+    requires them and the tests pass. `ClubRigLasers` stays as a thin forward. All deletes stay on the branch until the
+    director moves each place: stop its serve (and for main the auto-pull), move, restart, and the user reconnects. The
+    branch doesn't merge to main until the director says the serve is stopped. These are the only deletes this allows.
+13. **Fix the old failures too** (the user, 2026-11-06: "Stop carrying over old bugs/test errors, and fix them too").
+    In this brief's delivery, and replacing the "ten known failures stay out of scope" line below:
+    - the 24 `seoul_plan.py --check` FAIL lines (roof, towers, Production) and the 6 `seoul_production_plan.py` FAIL lines
+      open on base 7971c88f;
+    - the failing geometry suites (the ten recorded at the stop);
+    - the stadium roof dry zone: rain under the roof (`DryZone.fromPlan`, logged in DIRECTOR-HANDOFF).
+    A failure is fixed at its cause. A check changes only when a recorded user decision makes it wrong, and the report
+    cites that decision. A fix that would visibly change the design goes to the director as a question. Plan-changing
+    fixes land before the one numerics regeneration. The MOONLIGHT turn rebuilds every section these fixes change, with
+    the expected diff covering them.
 
 ## Checks and delivery
 
