@@ -88,6 +88,16 @@ def test_clearance():
     glass = box((50, 5, 5), (4, 4, 4), owner="Towers", tag=rc.PEER_TOWER)
     ok, msg = passes(rc.clearance_lines([loose], [glass], V), rc.LBL_TOWER)
     check(not ok, "a Roof row 1 stud off the glass away from the seats fails: " + msg)
+    shoe = box((50, 5, 5), (4, 4, 4), owner="Towers", tag=rc.PEER_SHOE)
+    check(passes(rc.clearance_lines([loose], [shoe], V), rc.LBL_TOWER_SEAT)[0],
+          "a row beside a shoe, off every seat zone, passes (answer 127: the members land in the shoes)")
+    shoe_in = box((5, 7, 5), (4, 4, 4), owner="Towers", tag=rc.PEER_SHOE)
+    check(not passes(rc.clearance_lines([seated], [shoe_in], V), rc.LBL_TOWER_SEAT)[0], "a row 2 into a shoe fails")
+    check(rc.tower_tag("house.skyscrapers.roofseat_shoe.001") == rc.PEER_SHOE
+          and rc.tower_tag("house.skyscrapers.roofseat_slab_edge.001") == rc.PEER_TOWER and rc.tower_tag("") == rc.PEER_TOWER,
+          "tower_tag tells a shoe's rows from the tower's others")
+    check(rc.grown_zones([(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)], 2.0) == [(-2.0, -2.0, -2.0, 3.0, 3.0, 3.0)],
+          "grown_zones grows a zone on every side")
     glass_far = box((50, 7, 5), (4, 4, 4), owner="Towers", tag=rc.PEER_TOWER)
     check(passes(rc.clearance_lines([loose], [glass_far], V), rc.LBL_TOWER)[0], "3 studs off the glass passes")
 
