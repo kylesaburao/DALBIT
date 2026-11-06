@@ -30,7 +30,8 @@
 --     frame has none; then one workspace:BulkMoveTo of every head part (and cone patch) that moved. An intent or laser frame naming no bound fixture is skipped,
 --     warned once. over (nil: none) is a staff LIGHTS cue on top of the frame (StadiumLightsCues): over.dark holds every
 --     head, cone and laser dark, each head still moving with its intent, so all come back where the show stands, and
---     over.lasers are written in place of the room's laser frames
+--     over.lasers are written in place of the room's laser frames; over.hold (STROBE BURST) writes no head, cone or laser
+--     at all, so each stays exactly as it stands, its level, pose and colour, and nothing there can pulse
 --   StadiumRig.rest(rig)
 --     every head at its rest and dark (its cone dark), every laser dark with its beams' ends as built: the rig as built
 --   StadiumRig.close(rig)
@@ -74,7 +75,7 @@ export type Deps = {
 	warn: (message: string) -> (),
 }
 -- a staff LIGHTS cue on top of a frame (render's over)
-export type Over = { dark: boolean, lasers: { RoomTypes.LaserFrame }? }
+export type Over = { dark: boolean, hold: boolean?, lasers: { RoomTypes.LaserFrame }? }
 export type Rig = {
 	root: Model,
 	deps: Deps,
@@ -393,6 +394,9 @@ end
 
 function StadiumRig.render(rig: Rig, frame: VenueShow.Frame, colours: VenueColours.Colours, dt: number, over: Over?)
 	refresh(rig)
+	if over ~= nil and over.hold == true then
+		return
+	end
 	heads(rig, frame, colours, dt, over ~= nil and over.dark)
 	lasers(rig, laserFrames(frame, over), colours, dt)
 	move(rig)

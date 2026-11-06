@@ -56,8 +56,9 @@
 --     The staff's LIGHTS cues (StadiumLightsCues, its sweep over the handle's room's projectors) step each frame after
 --     VenueStep.frame, on top of it: the session still steps and the haze, blasts and wash still run. A dark cue holds the
 --     heads, cones and lasers dark (StadiumRig.render's over), the strips and bars at dark and the washes and cabinets as
---     built; a strips cue shows them full or dark in place of RoomLed's levels and the wall's pattern; a sweep's laser
---     frames replace the room's. With no music the cue is cleared, and the session's stop stops it.
+--     built; a strips cue shows them full or dark in place of RoomLed's levels and the wall's pattern; a held cue (STROBE
+--     BURST) leaves the heads, cones, lasers, washes and cabinets as they stand, so the strips' gate is the only flash in the
+--     stadium, with no recompile of the room; a sweep's laser frames replace the room's. With no music the cue is cleared, and the session's stop stops it.
 --     The LED strips and bars, with the venue's Show.Families.LedWalls true (else, or with no deps.show.fixtures, warned,
 --     they stay as built): a RoomLed over deps.show.fixtures' led, on a plain LedBus of the session's own, and StadiumStrips
 --     over the same fixtures and bars and the plan's platform reveals. Each frame RoomLed.write (the frame, calm the
@@ -570,7 +571,7 @@ local function renderer(
 		if fixtures ~= nil then
 			if over ~= nil and over.dark then
 				StadiumFixtures.rest(fixtures)
-			else
+			elseif over == nil or over.hold ~= true then
 				StadiumFixtures.write(fixtures, frame, colours.wash, level, calm)
 			end
 		end

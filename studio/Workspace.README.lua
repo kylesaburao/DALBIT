@@ -2060,7 +2060,9 @@ ECLIPSE LIGHTS    The staff's LIGHTS cues (b4 features design item 1),
                   once; STROBE BURST flashes the strips and bars (the
                   stadium has no strobes) for 4 s at the rig's 3-a-second
                   cap, counted from its LightsAt, steady under reduce
-                  motion; LASER SWEEP lights every laser for 8 bars at the
+                  motion, and holds the heads, cones, lasers, washes and
+                  cabinets exactly as they stand (level, pose, colour) so
+                  that gate is the only flash there; LASER SWEEP lights every laser for 8 bars at the
                   track's tempo (15 s with none), RaveLasers' unison at the
                   Rave level (one swing, tilt and period), nothing under
                   reduce motion. The show still steps beneath; no music or

@@ -134,6 +134,7 @@ test("BLACKOUT DROP: dark from its At until the next drop's lead, then everythin
 	local handBack = AT + (DROP - LEAD - MARGIN - START)
 	local over, kind = stepAt(s, read, AT)
 	assert(over ~= nil and over.dark and over.lit == false and over.lasers == nil, "dark, with the strips")
+	assert(not over.hold, "BLACKOUT DROP holds nothing")
 	eq(kind, K.Blackout, "running")
 	over = stepAt(s, read, handBack - 0.01)
 	assert(over ~= nil and over.dark, "dark to just before the lead")
@@ -188,6 +189,7 @@ local function flashes(dt: number): (number, number)
 	while now < AT + ClubLightsConfig.Span[K.Strobe] do
 		local over = stepAt(s, read, now)
 		assert(over ~= nil and not over.dark and over.lasers == nil, "only the strips")
+		assert(over.hold, "the heads, cones and lasers held for the whole burst")
 		local lit = over.lit == true
 		if lit and not was then
 			count += 1
@@ -220,7 +222,7 @@ test("STROBE BURST under reduce motion: steady, no flash", function()
 	local now = AT
 	while now < AT + ClubLightsConfig.Span[K.Strobe] do
 		local over, kind = stepAt(s, read, now, true)
-		assert(over ~= nil and over.lit == true, "held lit")
+		assert(over ~= nil and over.lit == true and over.hold, "held lit, the heads and lasers held")
 		eq(kind, K.Strobe, "running")
 		now += 1 / 60
 	end
@@ -234,7 +236,7 @@ test("LASER SWEEP: every laser lit, in unison, as ECLIPSE's lasers in unison at 
 	for i = 0, 40 do
 		local now = AT + i * 0.1
 		local over, kind = stepAt(s, read, now)
-		assert(over ~= nil and not over.dark and over.lit == nil, "only the lasers")
+		assert(over ~= nil and not over.dark and over.lit == nil and not over.hold, "only the lasers")
 		eq(kind, K.Sweep, "running")
 		local list = assert(over.lasers, "frames")
 		eq(#list, #PROJECTORS, "one frame per projector")
