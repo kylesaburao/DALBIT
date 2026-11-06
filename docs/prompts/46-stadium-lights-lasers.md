@@ -323,3 +323,6 @@ Settled by the director so nothing is left open:
     a full roof rebuild. `HeadRest.Tilt` stays at -1.571 (0.06 studs at 300). Owner b3: the PROVISIONAL spines and shoe
     (`docs/detail-notes/seoul/production.md:217` and `:245`, `seoul_roof_dims.py:88`) get settled or their fallbacks removed, and
     `production.md:89`'s laser count is corrected.
+49. **The stadium's lights are mostly in colour too** (the user, 2026-11-06, the rec: "Mostly colour, like the lasers"). Heads, cones,
+    floor pools, strips, bars, tower lines and the rings' undersides take the accent most of the time, with white on hits. Today by
+    an offline count, heads are 35% coloured and strips 22%. Stadium only; ECLIPSE doesn't change. Owner: the club builder.
