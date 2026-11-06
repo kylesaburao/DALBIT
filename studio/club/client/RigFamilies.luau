@@ -2,27 +2,30 @@
 -- Which show families each venue's rig turns into light (brief 46 item 50), so a family no venue lights warns at the
 -- session's start instead of failing silently. A family counts as covered only if something turns it into light, not
 -- merely because a bus field gets written. Pure Luau, no Roblox API and no Kit: the caller passes the venue's Show
--- values, its coverage table and its warn. It only warns, so no bus field or attribute depends on it.
+-- values, its coverage table and its warn. Its check only warns, so no bus field or attribute depends on it; present
+-- gives a venue's room writers the switches of the families its fixtures have.
 --   RigFamilies.Name
 --     every family's name: the switched ones (Heads, Kit's Show.Heads; the rest Kit's Show.Families keys) and the outputs
 --     with no switch (DjLight, Swell, StickWash)
 --   RigFamilies.ORDER: the names in report order
 --   RigFamilies.Club, RigFamilies.Stadium (Coverage)
 --     lit: each family's module that turns it into light; absent: each family whose fixture doesn't exist in the venue,
---     and why. A family in neither is missing: in the stadium the room's Strobes only colour the heads and lasers on a
---     hit (VenueColours.hits) and its LedBar strobe lights never fire, its DjLight has no built light, and its StickWash
---     has no reader (StickColor follows ECLIPSE's wash alone).
+--     and why. A family in neither is missing: neither venue has one today.
 --   RigFamilies.missing(show, coverage) -> { string }
 --     in ORDER, every switched family that is on and in neither lit nor absent and every no-switch output in neither,
 --     then, sorted, every key of show.Families that isn't a Name (a new Kit family nobody listed). A switch off or nil
 --     is covered; Heads counts as on when show.Heads ~= nil.
 --   RigFamilies.check(venueId, show, coverage, warn)
 --     one warn line naming the venue and every missing family, comma separated; nothing with none missing.
+--   RigFamilies.present(families, coverage) -> Families
+--     a new table: the venue's Families with every family in coverage.absent false, so a writer of a family whose fixture
+--     doesn't exist stays quiet. The input is left as it is (Kit's is frozen).
 -- State: none. Test: studio/club/tests/show/rig_families.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.RigFamilies. Mirror of studio/club/client/RigFamilies.luau.
 local MODULE = "RigFamilies"
 
-export type Show = { Heads: any?, Families: { [string]: boolean } }
+export type Families = { [string]: boolean }
+export type Show = { Heads: any?, Families: Families }
 export type Coverage = { lit: { [string]: string }, absent: { [string]: string } }
 
 local Name = table.freeze({
@@ -106,9 +109,12 @@ local Stadium: Coverage = table.freeze({
 		[Name.Lasers] = "LaserFan",
 		[Name.Haze] = "StadiumHaze",
 		[Name.Blasts] = "StadiumBlasts",
+		[Name.Strobes] = "StadiumStrobes",
 		[Name.Wash] = "StadiumFixtures",
 		[Name.LedWalls] = "StadiumStrips",
+		[Name.DjLight] = "StadiumDjLights",
 		[Name.Swell] = "VenueRigSession",
+		[Name.StickWash] = "VenueStickWash",
 	}),
 	absent = table.freeze({
 		[Name.Loop] = "the stadium's plan has no overhead loop",
@@ -155,6 +161,14 @@ function RigFamilies.check(venueId: string, show: Show, coverage: Coverage, warn
 	if #missing > 0 then
 		warn(MODULE .. " (" .. venueId .. "): no module turns these into light: " .. table.concat(missing, ", "))
 	end
+end
+
+function RigFamilies.present(families: Families, coverage: Coverage): Families
+	local out = table.clone(families)
+	for family in coverage.absent do
+		out[family] = false
+	end
+	return out
 end
 
 return table.freeze(RigFamilies)

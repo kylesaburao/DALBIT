@@ -30,6 +30,8 @@
 --     venue's own event (VenueEvent), takes the level to Event by ECLIPSE's rule (ClubRave.level)
 --   VenueHeadLevels.level(h) -> string?
 --     the last write's level: ClubRave.EVENT, RAVE or CLUB; nil with none (no write yet, no track, no grid, reduce motion)
+--   VenueHeadLevels.state(h) -> ClubRave.State?
+--     the heads' own State of the last write (ClubRave.dj reads it: StadiumDjLights); nil exactly when level is nil
 --   VenueHeadLevels.flashBoost(h, baseline, hit) -> number?
 --     the level's FlashBoost while a head flash shows, nil otherwise or at Club: ECLIPSE's FlashBoost, on levels only, so
 --     no new onset. baseline true (a BASELINE frame): FlashOn seconds from each new flash key of the heads' own State
@@ -149,6 +151,10 @@ end
 
 function VenueHeadLevels.level(h: Levels): string?
 	return h.level
+end
+
+function VenueHeadLevels.state(h: Levels): ClubRave.State?
+	return if h.level ~= nil then h.headCues.state else nil
 end
 
 function VenueHeadLevels.beat(h: Levels): number?
