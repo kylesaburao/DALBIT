@@ -430,7 +430,12 @@ local lim = manifest.fixtures[1].limits :: ShowTypes.Limits
 StadiumRig.render(rig, aimAll(3, 0, 1), colours, 1 / 60)
 check(math.abs(panAngle() - before) <= lim.panVelocity / 60 + 1e-6, "the slew moves at most the manifest's velocity")
 
-StadiumRig.render(rig, aimAll(nil, REST.tilt, 0.5, { color = { x = 0, y = 0, z = 1 }, beamWidth = math.rad(30) }), colours, 1)
+StadiumRig.render(
+	rig,
+	aimAll(nil, REST.tilt, 0.5, { color = { x = 0, y = 0, z = 1 }, beamWidth = math.rad(30) }),
+	colours,
+	1
+)
 local down = true
 for _, f in manifest.fixtures do
 	local _, _, _, lens = headParts(f.bindingKey)
@@ -460,7 +465,13 @@ local function laserFrame(fn: (k: number) -> RoomTypes.LaserRay, width: number, 
 		end
 		table.insert(frames, { projectorId = key, rays = rays, width = width, brightness = brightness })
 	end
-	return { heads = {}, headCount = 0, room = { lasers = frames, hasLasers = true }, row = {}, accent = ACCENT_A } :: any
+	return {
+		heads = {},
+		headCount = 0,
+		room = { lasers = frames, hasLasers = true },
+		row = {},
+		accent = ACCENT_A,
+	} :: any
 end
 local BEAMS = SeoulShowPlan.Production.LaserBeams
 local function restX(k: number): number
@@ -558,11 +569,12 @@ local function raysFrame(role: RoomTypes.ColourRole): VenueShow.Frame
 		return { x = 0, y = 0.5, intensity = 1, role = role, valid = true }
 	end, 1, 1)
 end
--- whether every beam of every laser shows the colour
+-- whether every beam of every laser shows the colour, exactly: a ray's colour is the palette's own, in no steps
 local function raysShow(v: ShowTypes.Vec3): boolean
 	for _, key in laserKeys do
 		for _, b in laserBeams(key) do
-			if not shows(b.Color.Color, v) then
+			local c = b.Color.Color
+			if math.abs(c.R - v.x) > EPS or math.abs(c.G - v.y) > EPS or math.abs(c.B - v.z) > EPS then
 				return false
 			end
 		end
