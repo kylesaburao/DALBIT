@@ -73,6 +73,8 @@ API (plan studs; z above the street; a tower is its key, "Needle", "Gust" or "Sk
         box below the oak (its underside oak_h under the edge) and above it the box cut SHOE_ROOF_GAP on the tower's side
         of that line, so the built bronze looks the same and meets no Roof row
     oak_depth(roof) -> studs: the roof's tower edge member's depth (0 when the roof doesn't publish it: no cut)
+    roof_oak(ctx, tower, roof=None) -> seoul_towers_fill_cuts.Oak or None: the roof's oak along the tower; a slab edge's
+        outer face within SLOT_W of its line stands flush (brief 46 item 15)
     spring_proud(tower, spring) -> studs: how far the spring's point stands out from the tower's outline at its height
         (its plan distance; 0 on or inside it), so a shoe reaches back past the outline from a spring off the face
     roof_bands(ctx, roof=None) -> {towerKey: [(plan rect, z0, z1)]}: the roof's spring band at each tower, its shoes'
@@ -168,7 +170,7 @@ SP_TOWER, SP_ROLE, SP_POINT, SP_DIR, SP_SECTION = "tower", "role", "point", "dir
 ENV_ID, ENV_ROLE, ENV_C, ENV_S, ENV_YAW = "Id", "Role", "C", "S", "Yaw"                       # an envelope's fields
 W_FACETS, W_Z0, W_Z1 = "facets", "z0", "z1"              # a window's fields (the rule's "Windows")
 P_TOWER, P_SHOES, P_HOLES, P_SLOT, P_WINDOW = "tower", "shoes", "holes", "slot", "window"   # a seat plan's fields
-P_RECESS, P_FILLS, P_PLAN, P_PIECES = "recess", "fills", "plan", "pieces"
+P_RECESS, P_FILLS, P_PLAN, P_PIECES, P_OAK = "recess", "fills", "plan", "pieces", "oak"
 M_SEAT = "RoofSeat"                                      # the seat's model under the tower's
 SEAT_CHUNK = "%s_%d"     # a further chunk model of the seat's parts under M_SEAT (M_SEAT_2, ...), ST.CHUNK_CAP each
 PUT_MOST = 2             # the parts one put() serves at most (a glass triangle's two wedges)
@@ -307,6 +309,19 @@ def shoe_box(spring, proud=0.0):
 
 def oak_depth(roof):
     return getattr(getattr(roof, ROOF_DIMS, None), ROOF_OAK_H, 0.0)
+
+
+def oak_of(edge, oak_h):
+    """The roof's oak on its edge points, or None without an edge or a published depth."""
+    if oak_h <= 0.0 or len(edge) < 2:
+        return None
+    top = max(q[2] for q in edge)
+    return FC.Oak([(q[0], q[1]) for q in edge], top - oak_h, top, SLOT_W + ST.SET)
+
+
+def roof_oak(ctx, tower, roof=None):
+    roof = load_roof() if roof is None else roof
+    return None if roof is None else oak_of(list(roof.roof_edge(ctx, tower)), oak_depth(roof))
 
 
 def _line_in(chain, rect):
@@ -602,7 +617,8 @@ def seat_plan(tower, pairs, edge, recess=None, spines=(), root=None, oak_h=0.0):
     fills = [own_fill(tower, cuts, zs) for cuts, zs in parts if cuts]
     pieces = {s[ENV_ID]: (shoe_pieces(s, edge, root, oak_h) if root is not None
                           else [(box_rect(s), *box_z(s))]) for s, _ in pairs}
-    return {P_TOWER: tower, P_SHOES: pairs, P_FILLS: fills, P_RECESS: rec or None, P_PLAN: recess, P_PIECES: pieces}
+    return {P_TOWER: tower, P_SHOES: pairs, P_FILLS: fills, P_RECESS: rec or None, P_PLAN: recess, P_PIECES: pieces,
+            P_OAK: oak_of(edge, oak_h)}
 
 
 def own_fill(tower, cuts, zs):
@@ -687,7 +703,7 @@ def _build(rows, plan, ids):
         _build_shoe(rows, shoe, plan[P_PIECES][shoe[ENV_ID]], meta, model)
     lines = RF.Lines(tower)
     for fill in plan[P_FILLS]:
-        _build_fill(rows, tower, lines, fill, put)
+        _build_fill(rows, tower, lines, fill, put, plan[P_OAK])
 
 
 def _build_shoe(rows, shoe, pieces, meta, model):
@@ -704,7 +720,7 @@ def _build_shoe(rows, shoe, pieces, meta, model):
                         flags=SR.FLAG_STRUCTURAL, model=model, inside=inside)
 
 
-def _build_fill(rows, tower, lines, fill, put):
+def _build_fill(rows, tower, lines, fill, put, oak=None):
     """One of the seat's own windows: its glass and slot cells, floor lines and members (seoul_towers_roof_fill)."""
     w, holes, slot = fill[P_WINDOW], fill[P_HOLES], fill[P_SLOT]
     facets = [k - 1 for k in w[W_FACETS]]
@@ -712,7 +728,7 @@ def _build_fill(rows, tower, lines, fill, put):
     for k in facets:
         cs = RF.cells(tower, lines, k, w[W_Z0], w[W_Z1], holes.get(k, []), slot.get(k, []))
         slivers += RF.build_cells(rows, tower, lines, k, cs, w[W_Z0], w[W_Z1], put)[1]
-        RF.build_floor_lines(rows, tower, lines, k, w[W_Z0], w[W_Z1], holes.get(k, []), slot.get(k, []), put)
+        RF.build_floor_lines(rows, tower, lines, k, w[W_Z0], w[W_Z1], holes.get(k, []), slot.get(k, []), put, oak)
     RF.build_members(rows, tower, lines, facets, w[W_Z0], w[W_Z1], holes, put)
     if slivers > 0:
         print(f"WARN seoul_towers_roof_seat: {tower['key']}'s seat window {w} left out {slivers} glass slivers under "

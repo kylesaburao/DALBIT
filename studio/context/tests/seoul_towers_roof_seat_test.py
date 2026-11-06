@@ -438,6 +438,20 @@ def check_shoe_pieces():
     report(rows.count() >= 3, f"_build_shoe: a cut shoe builds its lower box and its fan's wedges ({rows.count()} rows)")
 
 
+def check_oblique_seat_and_merge():
+    """_in_facade: a corner inside the outline seats a shoe whose back centre stays out (brief 46 item 15); _at_shoe: a
+    sample within near of a hole's side is at the shoe."""
+    outline = [(-10.0, -10.0), (10.0, -10.0), (10.0, 0.0), (-10.0, 0.0)]
+    spring = {RS.SP_POINT: (4.0, 3.0, 0.0)}
+    corner = {RS.ENV_C: (0.0, 3.0, 0.0), RS.ENV_S: (8.0, 6.5, 2.0), RS.ENV_YAW: 0.0}
+    clear = {RS.ENV_C: (0.0, 8.0, 0.0), RS.ENV_S: (8.0, 6.5, 2.0), RS.ENV_YAW: 0.0}
+    report(RSC._in_facade(corner, spring, outline)[0] and not RSC._in_facade(clear, spring, outline)[0],
+           "_in_facade: a corner inside the outline seats the shoe; a box wholly outside doesn't")
+    cells = {0: ((), [(0.5, 0.6, 0.0, 10.0)], ())}
+    report(RSC._at_shoe(cells, [(0, 0.49)], 5.0, 0.02) and not RSC._at_shoe(cells, [(0, 0.49)], 5.0),
+           "_at_shoe: within near of a hole's side counts")
+
+
 def check_bridged_gap(ctx):
     """bridged_gap: on a plain outline it is slot_gap (nothing to bridge)."""
     t = next(x for x in ST.tower_records(ctx, sources=DESIGN) if x["key"] == RS.TOWER_KEYS[0])
@@ -448,6 +462,7 @@ def check_bridged_gap(ctx):
 
 def main():
     check_shoe_pieces()
+    check_oblique_seat_and_merge()
     ctx = make_ctx()
     check_bridged_gap(ctx)
     check_face_band(ctx)
