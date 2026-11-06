@@ -249,7 +249,7 @@ function Probe.isolatedStart(): { [string]: any }
 			local counter = Instance.new("ModuleScript")
 			counter.Name = N.Counter
 			counter.Source =
-				"--!strict\nlocal counters: {[string]: number} = {familyPrepare=0,cues=0,transitions=0,room=0,gets=0}; return counters"
+				"--!strict\nlocal counters: {[string]: number} = {familyPrepare=0,cueDataCalls=0,cueCompileCalls=0,transitions=0,room=0,gets=0}; return counters"
 			counter.Parent = show
 			for _, child in show:GetChildren() do
 				if child:IsA("ModuleScript") and string.match(child.Name, "Family$") ~= nil then
@@ -264,7 +264,7 @@ function Probe.isolatedStart(): { [string]: any }
 						.. child.Name
 						.. ")\n"
 						.. "local __prepare=__out.prepareData; __out.prepareData=function(...) __c.familyPrepare+=1; return __prepare(...) end\n"
-						.. "local __bind=__out.bind; __out.bind=function(...) local p=__bind(...); local b=table.clone(p); local f=p.compile; b.compile=function(...) __c.cues+=1; return f(...) end; return table.freeze(b) end\nreturn table.freeze(__out)\n"
+						.. "local __bind=__out.bind; __out.bind=function(...) local p=__bind(...); local b=table.clone(p); local data=p.prepareCue; b.prepareCue=function(...) __c.cueDataCalls+=1; return data(...) end; local f=p.compile; b.compile=function(...) __c.cueCompileCalls+=1; return f(...) end; return table.freeze(b) end\nreturn table.freeze(__out)\n"
 				end
 			end
 			wrapCounter(module(show, "Transitions"), "compile", "transitions", "script.Parent." .. N.Counter)
