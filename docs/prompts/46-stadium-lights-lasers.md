@@ -386,3 +386,23 @@ Settled by the director so nothing is left open:
     ring. Change every 4 bars: beams cut one beat before the bar and refire on the downbeat. It takes turns with rapid firing (item 62),
     phrase by phrase. All other lasers go dark while heads, strips and other lights keep running. A fan of 5 beams per laser spreads up
     the target tower from just above head height to its top. Colour is the show's accent, with white on the refire. Stadium only. Owner: b5.
+65. **The lowest a stadium laser fires is the top of the first inner wall** (the user, 2026-11-06, a sequence: "Remove the constraint to not
+    fire at heads. Let the stadium lasers hit the ground", then "Second correction: Don't let the laser angle fire into the ground, for
+    any of them in the stadium, the lowest they can fire into is the top of the first layer inner stadium wall (top of door, and where
+    the circle LED sit)"). This replaces every earlier above-head-height rule for the stadium's lasers (items 39, 60, 62 and 64): one
+    aim limit for all of them, at that wall top's height. Nothing fires into the floor. The aim itself is limited, so a beam isn't
+    just cut short in mid-air. Beams still stop at what they hit and pass through characters. ECLIPSE doesn't change. Owner: b2, with b5
+    for items 62 and 64.
+66. **Overhead lamps with ECLIPSE's shape and contrast** (the user, 2026-11-06: "Third correction or update to the prior request on improving
+    the stadium overhead lamp lights: I want them to have the same concrete shape and contrast as ECLIPSE"). This updates item 63:
+    the stadium's cones read with the same defined edge and contrast against the dark as ECLIPSE's. Brief 44's items (cones reach the
+    floor, read as 3D) stand. The user adds: "To me, Eclipse reads as a 3d cone despite it being 2d", so ECLIPSE's flat, camera-facing way of drawing
+    meets brief 44's ask to read as 3D, and is allowed here. The user also recalls: "in the first iteration where I assume stadium lights copied
+    eclipse, the stadium lights looked bugged out like flat 2d triangles", so a plain copy is known to fail: the cause must be found first. Owner: b6.
+67. **Thicker LEDs, thinner rings** (the user, 2026-11-06: "make the LED strips on the stadium rings thicker themselves, and the outer rings
+    thinner to 0.6x. My initial request to make the rings thicker REFERRED to the LEDs"; answers, both the rec). This corrects brief 43
+    item 15. Every ring's structure, old and new, goes to 0.6x of today's section (1.8x the original, from 3x). The strips, side and
+    underside, go to 3x their size (about 0.6 deep and 1.2 tall). Heads, lasers and hanging fixtures move with the rings. Needs a Production
+    rebuild and a movement-data update. Owner: b8.
+    Strips stay centred on their bands on all five rings, and the secondary ring's strip breaks around its 10 PA carriers (the user, 2026-11-06:
+    "Break the strip at carriers"; against-rec, the rec was lowering every strip to a quarter of the band's depth).
