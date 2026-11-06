@@ -25,7 +25,8 @@
 --       -- S.eventGen, each end in S.endGen, which starts ClubLifeBooth.eventEnded), the drop signal and the guest
 --       -- set's end
 --   ClubLifeSetup.teardown(S)         -- the Script is going: the crowd and the client values removed, its NPCs'
---       -- seats and spots freed, its connections disconnected, the thrown sticks taken down (ClubThrow.stop)
+--       -- seats and spots freed, its held doors let go (ClubLifeDoors.stop), its connections disconnected, the thrown
+--       -- sticks taken down (ClubThrow.stop)
 --   ClubLifeSetup.findBuilding(S)     -- waits for Workspace.Dalbit.Building and the venue's seat zone under it
 --       -- (names.seatZone: ECLIPSE's Lower.Eclipse); S.dalbit
 --   ClubLifeSetup.startDance(S)       -- S.clubDance (ClubDance.start: the moves, crowd moments, pairs and glowsticks;
@@ -42,6 +43,7 @@ local State = require("./ClubLifeState")
 local Music = require("./ClubLifeMusic")
 local Booth = require("./ClubLifeBooth")
 local Dancer = require("./ClubLifeDancer")
+local Doors = require("./ClubLifeDoors")
 local ClubThrow = require("./ClubThrow")
 
 local Kit, Claims, ClubDance, NpcBody = D.Kit, D.Claims, D.ClubDance, D.NpcBody
@@ -214,6 +216,7 @@ function ClubLifeSetup.teardown(S: S)
 	for _, npc in S.npcs do
 		Claims.releaseAll(npc)
 	end
+	Doors.stop(S)
 	for _, c in S.connections do
 		c:Disconnect()
 	end

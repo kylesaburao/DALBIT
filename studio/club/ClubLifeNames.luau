@@ -124,6 +124,7 @@ ClubLifeNames.Module = keyed({
 	"SeatGroups",
 	"Clubbers",
 	"LifeNames",
+	"LifeState",
 	-- the sky's, found on first use
 	"NightCount",
 	-- the sky's crowd level rules (ReplicatedStorage.DalbitSky), the show core's keyed variation (Show), the club's
