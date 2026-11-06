@@ -7416,6 +7416,16 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                Rave.Haze.Tone, and the glowsticks in the bowl take it too
                (VenueStickWash on the venue's Configuration; StickColor reads the
                venue the player is in).
+               The 10 Counter models' DjFront lights (StadiumDjLights) play as
+               ECLIPSE's DJ front light (ClubRave.dj on the heads' levels):
+               DjBrightness by its level, the accent while it takes it, else
+               white; as built under reduce motion, with no music or track and
+               on release. Until the Stadium rows carry them: warned once, nothing.
+               The 10 Counter models' DjFront lights (StadiumDjLights) play as
+               ECLIPSE's DJ front light (ClubRave.dj on the heads' levels):
+               DjBrightness by its level, the accent while it takes it, else
+               white; as built under reduce motion, with no music or track and
+               on release. Until the Stadium rows carry them: warned once, nothing.
                The 12 rig_sensor and 24 perimeter_monitor lenses (StadiumFixtures,
                under the Sensors model beside the rig, each streaming whole)
                take the frame's wash colour at LED_DIM * (1 - the level), with no
