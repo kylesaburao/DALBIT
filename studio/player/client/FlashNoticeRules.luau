@@ -9,12 +9,17 @@
 --   FlashNoticeRules.shouldShow(venue, seen, reduceMotion, loaded) -> boolean
 --       whether an entry to venue (nil: outside them all) shows the notice: never before the load, never with reduce
 --       motion on, once per venue
+--   FlashNoticeRules.pick(forms, fullW, shortW, room, panelOpen) -> words?
+--       which of forms { full, short } a pill shows on one row: full unless its width fullW exceeds room, else short; both
+--       in the px of room (MoonRules.toastWidth, MoonRules.toastRoom). Neither fitting: nil to hold it while an edge panel
+--       is open (closing the panel gives it the screen), and short with none open, since nothing would ever release it
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.FlashNoticeRules. Mirror of studio/player/client/FlashNoticeRules.luau
 -- in the project folder.
 local FlashNoticeRules = {}
 
 export type Names = { seen: { [string]: string }, prefix: string, reduce: string }
 export type Reading = { loaded: boolean, reduceMotion: boolean, seen: { [string]: boolean } }
+export type Forms = { full: string, short: string }
 
 function FlashNoticeRules.read(names: Names, get: (string) -> any, session: { [string]: boolean }): Reading
 	local reduce = get(names.reduce)
@@ -37,6 +42,16 @@ function FlashNoticeRules.shouldShow(
 	loaded: boolean
 ): boolean
 	return venue ~= nil and loaded and not reduceMotion and seen[venue] ~= true
+end
+
+function FlashNoticeRules.pick(forms: Forms, fullW: number, shortW: number, room: number, panelOpen: boolean): string?
+	if fullW <= room then
+		return forms.full
+	end
+	if shortW <= room or not panelOpen then
+		return forms.short
+	end
+	return nil
 end
 
 return table.freeze(FlashNoticeRules)

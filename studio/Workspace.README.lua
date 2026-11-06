@@ -6414,11 +6414,18 @@ Toast         Each Toast ("+20 MOON MEAL", "GIFT FROM <NAME>", the name in
 Flashing      FlashNotice (wired by MoonHud; rule in FlashNoticeRules, tests
 lights        studio/player/tests/flash_notice.luau) shows
 notice        Kit.Settings.FlashNotice.Words through the same pill and
-              queue, no icon, for its own Seconds, on a player's first entry
+              queue on one row, no icon (ShortWords where Words' measured
+              pill exceeds the screen or the strip left of the open MOON
+              panel), for its own Seconds, on a player's first entry
               to each show venue (ECLIPSE, the stadium), read from the
               LocalPlayer's VenueHere attribute. Skipped and not marked while
               REDUCE MOTION is on, so a later entry with it off still shows
-              it. It waits for the player's settings to load, then marks the
+              it. While neither form fits beside the open panel it holds,
+              unmarked, until the panel closes; a panel opening over a shown
+              notice swaps or hides it. Neither form fitting a screen with no
+              panel shows ShortWords past the margins with a warning (a tall
+              portrait phone's HUD scale). It waits for the player's settings
+              to load, then marks the
               venue's hidden flag through SettingsChange (a flag's known
               name, only true; section 29's store). A failed load or save
               may show it again in a later session, never twice in one.

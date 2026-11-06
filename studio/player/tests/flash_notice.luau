@@ -7,7 +7,9 @@
 -- test and the totals; it exits with an error when a test fails.
 local Kit = require("./kit_arg").load(...)
 local DanceHudRules = require("../../club/client/DanceHudRules")
+local EdgeSlot = require("../client/EdgeSlot")
 local FlashNoticeRules = require("../client/FlashNoticeRules")
+local MoonRules = require("../client/MoonRules")
 local SettingsRules = require("../client/SettingsRules")
 local TextWidth = require("./text_width")
 local VenueHereRules = require("../../club/client/VenueHereRules")
@@ -17,7 +19,10 @@ local NOTICE = Kit.Settings.FlashNotice
 local CLIENT = Kit.Settings.Client
 local DISPLAY = Kit.Display
 local VENUE = "eclipse" -- a venue's id in the rule's own tests: any id
-local PHONES = { 667, 844 } -- landscape phones' widths (studio/player/tests/edge.luau's)
+local FORMS = { full = NOTICE.Words, short = NOTICE.ShortWords }
+-- TextWidth estimates in capitals; these words' lower case runs wider than that in the HUD face, by about 2%, the font
+-- file's advances say. The allowance keeps the tests' widths at or over what TextService measures on a client.
+local CASE_ALLOWANCE = 1.03
 
 local passed, failed = 0, {}
 
@@ -116,23 +121,83 @@ test("flags: stored with the settings, and a store from before them reads unseen
 end)
 
 -- ---------------------------------------------------------------- the words
-test("the words: a Kit value longer on screen than a toast, no middle dot, naming the setting's label", function()
+test("the words: Kit values longer on screen than a toast, no middle dot, each naming the setting's label", function()
 	truthy(NOTICE.Seconds > Kit.Profile.Client.ToastSeconds, "longer than a points toast")
-	truthy(string.find(NOTICE.Words, "\u{00B7}", 1, true) == nil, "no middle dot")
-	truthy(
-		string.find(NOTICE.Words, SettingsRules.labelOf(RULES, "ReduceMotion"), 1, true) ~= nil,
-		"the switch's label"
-	)
+	truthy(#NOTICE.ShortWords < #NOTICE.Words, "the short form shorter")
+	for _, words: string in { FORMS.full, FORMS.short } do
+		truthy(string.find(words, "\u{00B7}", 1, true) == nil, "no middle dot")
+		truthy(string.find(words, SettingsRules.labelOf(RULES, "ReduceMotion"), 1, true) ~= nil, "the switch's label")
+	end
 end)
 
-test("the pill: one row on a landscape phone, the width estimated in capitals as an upper bound", function()
-	local w = TextWidth.width(NOTICE.Words, DISPLAY.ChipTextSize)
-		+ 2 * DISPLAY.PillLargePaddingX
-		+ 2 * DISPLAY.RingWidth
-	local s = DISPLAY.MinScale -- a phone's height is under ReferenceHeight * MinScale
-	for _, screen in PHONES do
-		local room = screen - 2 * DISPLAY.ScreenMargin * s
-		truthy(w * s <= room, string.format("%.0f px on a %d px phone, %.0f of room", w * s, screen, room))
+-- ---------------------------------------------------------------- the form for the row
+test("pick: full unless it exceeds the room, then short, then held only while a panel is open", function()
+	local f = { full = "F", short = "S" }
+	truthy(FlashNoticeRules.pick(f, 100, 50, 100, false) == "F", "full fits exactly")
+	truthy(FlashNoticeRules.pick(f, 101, 50, 100, true) == "S", "the panel's strip takes the short form")
+	truthy(FlashNoticeRules.pick(f, 101, 101, 100, true) == nil, "neither beside a panel: held")
+	truthy(FlashNoticeRules.pick(f, 101, 101, -5, true) == nil, "a panel covering the screen: held")
+	truthy(FlashNoticeRules.pick(f, 101, 101, 100, false) == "S", "no panel to wait for: the short form")
+end)
+
+-- the pill's width and its room on a screen, the panel's left edge from the same sums MoonPanel.layout and .left do
+local function row(words: string, screenW: number, screenH: number, open: boolean): (number, number, number)
+	local s = SettingsRules.scale(screenH, DISPLAY)
+	local shown = {}
+	for _, name in string.split(DISPLAY.EdgeButtons, ",") do
+		shown[name] = true
+	end
+	local slot = EdgeSlot.place(DISPLAY.EdgeButtons, Kit.MoonPanel.EdgeSelf, shown, screenH, s, DISPLAY)
+	assert(slot ~= nil, "the MOON disc has its slot")
+	local right = SettingsRules.panel(screenW - slot.inset, screenH / 2 - slot.rise, slot.size, 0, screenH, s, DISPLAY)
+	local left: number? = if open then right - Kit.MoonPanel.PanelWidth * s else nil
+	local textW = TextWidth.width(words, DISPLAY.ChipTextSize) * CASE_ALLOWANCE
+	local pillW = MoonRules.toastWidth(textW, DISPLAY.PillLargePaddingX, DISPLAY.RingWidth, s)
+	return pillW, MoonRules.toastRoom(screenW, left, s, DISPLAY), s
+end
+
+local function pickOn(screenW: number, screenH: number, open: boolean): string?
+	local fullW, room = row(NOTICE.Words, screenW, screenH, open)
+	local shortW = row(NOTICE.ShortWords, screenW, screenH, open)
+	return FlashNoticeRules.pick(FORMS, fullW, shortW, room, open)
+end
+
+test("landscape phones, panel closed: the full words on one row", function()
+	truthy(pickOn(667, 375, false) == NOTICE.Words, "667 wide")
+	truthy(pickOn(844, 390, false) == NOTICE.Words, "844 wide")
+end)
+
+test("landscape phones, MOON panel open: the strip left of it picks", function()
+	truthy(pickOn(667, 375, true) == NOTICE.ShortWords, "667 wide: the short words in its strip")
+	truthy(pickOn(844, 390, true) == NOTICE.Words, "844 wide: the full words still fit")
+	truthy(pickOn(568, 320, true) == nil, "568 wide: neither fits its strip, held")
+	truthy(pickOn(568, 320, false) == NOTICE.Words, "568 wide, closed: the full words")
+end)
+
+test("portrait phones, panel closed: the short words, one row at 375 wide, past the margins at 390 by 844", function()
+	truthy(pickOn(375, 667, false) == NOTICE.ShortWords, "375 wide")
+	local shortW, room = row(NOTICE.ShortWords, 375, 667, false)
+	truthy(shortW <= room, string.format("%.0f px on %.0f of room", shortW, room))
+	-- a tall screen's HUD scale outgrows its width: the picked form with nothing to wait for, and the warning
+	truthy(pickOn(390, 844, false) == NOTICE.ShortWords, "390 wide")
+	local tallW, tallRoom = row(NOTICE.ShortWords, 390, 844, false)
+	truthy(tallW > tallRoom, string.format("%.0f px on %.0f of room: drop this case once it fits", tallW, tallRoom))
+end)
+
+test("portrait phones, MOON panel open: it covers the screen, the notice held", function()
+	truthy(pickOn(375, 667, true) == nil, "375 wide")
+	truthy(pickOn(390, 844, true) == nil, "390 wide")
+end)
+
+test("a picked form's pill stands clear of the open panel, as toastX places it", function()
+	for _, screen in { { 667, 375 }, { 844, 390 } } do
+		local words = pickOn(screen[1], screen[2], true)
+		assert(words ~= nil, "a form fits")
+		local w, room, s = row(words, screen[1], screen[2], true)
+		local left = room + (DISPLAY.ButtonGap + DISPLAY.ScreenMargin) * s
+		local x = MoonRules.toastX(screen[1], w, left, s, DISPLAY)
+		truthy(x + w / 2 <= left - DISPLAY.ButtonGap * s, "right of it the gap to the panel")
+		truthy(x - w / 2 >= DISPLAY.ScreenMargin * s, "left of it the margin")
 	end
 end)
 

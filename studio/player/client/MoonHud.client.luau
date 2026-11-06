@@ -158,6 +158,7 @@ local flashNotice = FlashNotice.new({
 	prefix = Kit.Settings.Client.Prefix,
 	reduceMotion = Kit.House.ReduceMotion,
 	show = toast.notice,
+	fits = toast.fits,
 })
 
 -- ---------------------------------------------------------------- the shown tab
@@ -235,6 +236,9 @@ local function showPanel(on: boolean)
 	render()
 	ring.update()
 	toast.place()
+	if not on then
+		task.spawn(flashNotice.check) -- a notice held for the panel
+	end
 end
 -- the one edge panel open at a time (EdgeSlot.panel): the disc toggles it, another disc's panel closes it
 local edge = EdgeSlot.panel(player, D.EdgeOpenAttribute, D.EdgePresence, V.EdgeSelf, showPanel)
