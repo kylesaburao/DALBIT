@@ -1,23 +1,24 @@
 --!strict
 -- The MOON panel's EVENTS tab (phase 5q, brief 18 section 5 item 19; brief 25 Answers 1; README section 30; brief 36
--- panel 08): the event (EVENT, ON or OFF; while on STARTED BY over ENDS), the SCHEDULE (EVERY 3 NIGHTS, one row per
+-- panel 08): the event (EVENT, ON or OFF; while on STARTED BY over ENDS, and while a venue's own event is on a row with
+-- the venue's label, Kit.ShowCrowd.Venues' ownEvent, the stadium's), the SCHEDULE (EVERY 3 NIGHTS, one row per
 -- event night: EventsRules.schedule, tonight's night Primary) and the SERVER (PLAYERS, TIME, WEATHER, CROWD), as
 -- Kit.Events words (EventsRules): heading rows with their state Secondary, fact rows FactHeight tall
 -- (MoonStatsRows). Built once into its tab box and updated in place.
---   MoonEventsTab.new(b, look, E, sync, rainLevel) -> Events
+--   MoonEventsTab.new(b, look, E, sync, rainLevel, venues) -> Events
 --       b the tab's box, look MoonLook's, E Kit.Events read by name (its words, formats and cadence), sync
 --       ReplicatedStorage.SkySync (the event's state through ReplicatedStorage.DalbitSky.SkyEvent; the night count and
 --       its dark, SkyNames.Attr's NightCount and NightDark), rainLevel DalbitSky's RainLevel (the weather from SkySync
---       and the server's time)
+--       and the server's time), venues MoonVenueEvents' (the venues' own events)
 --   events.refresh()          every row from its source now
 --   events.setShown(on)       whether the tab is on screen: while it is, it updates at once when its sources signal
 --                             (SkySync's Event, EventLocked, night count and dark; a player joining or leaving; the
---                             crowd's attribute) and every Refresh seconds for the time and the weather, which follow
+--                             crowd's attribute; a venue's own event) and every Refresh seconds for the time and the weather, which follow
 --                             the clock (Lighting.ClockTime moves every frame, the rain level is worked from the
 --                             server's time) and so have no change signal at that cadence
 --   events.connections        its signal connections, for the script's lifetime (the HUD's GUI never resets)
 -- The crowd is Kit.Npc.Crowd's attribute (ReplicatedStorage.<CrowdFolder>.<CrowdName>, written by the server), watched
--- once it is there; the default words while it is absent.
+-- once it is there; the default words while it is absent. A venue's own event is watched the same way.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonEventsTab. Mirror of studio/player/client/MoonEventsTab.luau in
 -- the project folder.
 local Lighting = game:GetService("Lighting")
@@ -30,6 +31,7 @@ local EventsRules = require("./EventsRules")
 local HudText = require("./HudText")
 local MoonLook = require("./MoonLook")
 local MoonStatsRows = require("./MoonStatsRows")
+local MoonVenueEvents = require("./MoonVenueEvents")
 
 type Look = MoonLook.Look
 
@@ -45,10 +47,10 @@ local SKY = SkyNames.Attr
 local ROLE = HudText.Role
 
 -- the rows' sources, read now
-local function sources(E: any, sync: Instance, rainLevel: (Instance, number) -> number)
+local function sources(E: any, sync: Instance, rainLevel: (Instance, number) -> number, venues: MoonVenueEvents.Venues)
 	local s = {}
 	function s.status(): EventsRules.Status
-		return EventsRules.status(SkyEvent.on(sync), SkyEvent.locked(sync), E)
+		return EventsRules.status(SkyEvent.on(sync), SkyEvent.locked(sync), E, venues.anyOn())
 	end
 	function s.schedule(): { EventsRules.Row }?
 		local nightCount = sync:GetAttribute(SKY.NightCount)
@@ -81,65 +83,30 @@ local function sources(E: any, sync: Instance, rainLevel: (Instance, number) -> 
 	return s
 end
 
--- the crowd's attribute watched once its instance is there (its folder, then the instance, may come later)
-local function watchCrowd(E: any, connections: { RBXScriptConnection }, changed: () -> ())
-	local watched = false
-	local function watch(c: Instance)
-		if watched then
-			return
-		end
-		watched = true
-		table.insert(connections, c:GetAttributeChangedSignal(E.CrowdAttribute):Connect(changed))
-		changed()
-	end
-	local function folderFound(f: Instance)
-		local c = f:FindFirstChild(E.CrowdName)
-		if c ~= nil then
-			watch(c)
-		end
-		table.insert(
-			connections,
-			f.ChildAdded:Connect(function(child: Instance)
-				if child.Name == E.CrowdName then
-					watch(child)
-				end
-			end)
-		)
-	end
-	local f = ReplicatedStorage:FindFirstChild(E.CrowdFolder)
-	if f ~= nil then
-		folderFound(f)
-		return
-	end
-	local added: RBXScriptConnection? = nil
-	added = ReplicatedStorage.ChildAdded:Connect(function(child: Instance)
-		if child.Name == E.CrowdFolder and added ~= nil then
-			added:Disconnect()
-			folderFound(child)
-		end
-	end)
-	table.insert(connections, added :: RBXScriptConnection)
-end
-
 function MoonEventsTab.new(
 	b: Frame,
 	look: Look,
 	E: any,
 	sync: Instance,
-	rainLevel: (Instance, number) -> number
+	rainLevel: (Instance, number) -> number,
+	venues: MoonVenueEvents.Venues
 ): Events
-	local src = sources(E, sync, rainLevel)
+	local src = sources(E, sync, rainLevel, venues)
 	local factH = E.FactHeight
 	local function fact(parent: Instance, label: string, value: string): (Frame, TextLabel, TextLabel)
 		return MoonStatsRows.fact(look, parent, factH, label, value)
 	end
-	-- EVENT: the state on the heading; STARTED BY over ENDS, both only while on
+	-- EVENT: the state on the heading; STARTED BY over ENDS, both only while on; a venue's row only while its event is on
 	local eventSection = look.box(b, look.rowGap)
 	local first = src.status()
 	local whileOn = EventsRules.status(true, true, E) -- the rows' words while off, hidden until an event is on
 	local _, eventState = MoonStatsRows.heading(look, eventSection, E.EventHeading, first.state)
 	local sourceRow, _, sourceValue = fact(eventSection, E.SourceLabel, (first.source or whileOn.source) :: string)
 	local endsRow, _, endsValue = fact(eventSection, E.EndsLabel, (first.ends or whileOn.ends) :: string)
+	local venueRows: { Frame } = {}
+	for i, venue in venues.list do
+		venueRows[i] = (fact(eventSection, venue.label, E.On))
+	end
 	-- SCHEDULE: the cadence on the heading; one row per event night, made with its words once the night count arrives
 	look.rule(b)
 	local scheduleSection = look.box(b, look.rowGap)
@@ -167,6 +134,9 @@ function MoonEventsTab.new(
 		end
 		if now.ends ~= nil then
 			HudText.text(endsValue, now.ends)
+		end
+		for i, venue in venues.list do
+			venueRows[i].Visible = venues.isOn(venue)
 		end
 		local rows = src.schedule()
 		if rows ~= nil then
@@ -221,7 +191,8 @@ function MoonEventsTab.new(
 			task.defer(changed) -- the leaving player is still counted until the event has run
 		end)
 	)
-	watchCrowd(E, connections, changed)
+	MoonVenueEvents.watchAttributes(E.CrowdFolder, E.CrowdName, { E.CrowdAttribute }, connections, changed)
+	venues.watch(connections, changed)
 	events.refresh()
 	return events
 end

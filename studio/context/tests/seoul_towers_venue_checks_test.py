@@ -7,9 +7,8 @@ pieces, a column envelope reaching above the raft's top into another row fails);
 NEEDLE and SKY GATE (RIG_FRONT) a column and a beam in front of the glass pass, one crossing it is a NOTE while its flag
 is set (NEEDLE_GLASS_RECESS_PENDING for NEEDLE's, SKY_GATE_GLASS_RECESS_PENDING for SKY GATE's) and a FAIL once it is
 cleared, a row in a front column's envelope above the lobby band fails, a column foot wholly below the band is an INFO
-line, a DROPPED_BEAMS envelope (answer 137) is skipped with one NOTE; (c) a truss ending outside its tower passes, one
-reaching in is a NOTE while RIG_TRUSSES_PENDING is set (in (c) and for a row in its envelope in (a)) and a FAIL once it
-is cleared, its centre line's crossings counted; the venue lines come from s3's venue_checks; and s3's run contract
+line; (c) a truss ending outside its tower passes, one reaching in fails (in (c) and for a row in its envelope in (a)),
+its centre line's crossings counted; the venue lines come from s3's venue_checks; and s3's run contract
 gives SKY GATE two frame edge rings (answer 110: this FAILs on a branch still holding the older seoul_show_runs, until
 the seoul merge). Run from the repo root:
     python3 studio/context/tests/seoul_towers_venue_checks_test.py
@@ -190,16 +189,6 @@ def front_pending(key, column_flag, beam_flag):
 
 def test_pending():
     front_pending(TV.NEEDLE, "NEEDLE_GLASS_RECESS_PENDING", "NEEDLE_GLASS_RECESS_PENDING")
-
-
-def test_dropped():
-    nx, ny = CENTRES[TV.NEEDLE]
-    gone = sorted(TV.DROPPED_BEAMS)[0]
-    out = lines([env(gone, PR.ENVELOPE_BEAM, nx + HALF - GLASS, ny, 110, 120, 30, 4, 90.0)],
-                NEEDLE_GLASS_RECESS_PENDING=False)
-    note = [msg for ok, msg in out if msg.startswith("NOTE answer 137") and gone in msg]
-    check(len(note) == 1 and all(ok for ok, _ in out) and len(out) == 1, "DROPPED_BEAMS: a dropped beam is skipped "
-                                                                         "with one NOTE")
     front_pending(TV.SKY_GATE, "SKY_GATE_GLASS_RECESS_PENDING", "SKY_GATE_GLASS_RECESS_PENDING")
 
 
@@ -210,14 +199,11 @@ def test_trusses():
     out = lines([shoe])
     check([ok for ok, _ in by(out, "truss.001", "(c)")] == [True], "(c) a truss ending at its shoe outside passes")
     into = env("truss.002", PR.ENVELOPE_TRUSS, gx - HALF - 40, gy, 110, 130, 100, 4)
-    out = lines([into], extra_rows=[(gx - HALF - 20, gy, 115, 125, 2)], RIG_TRUSSES_PENDING=True)
-    note = by(out, "truss.002", "NOTE (c)")
-    check(len(note) == 1 and "crosses the outline 1 times" in note[0][1] and all(ok for ok, _ in out),
-          "(c) a truss reaching in is a NOTE while RIG_TRUSSES_PENDING is set, its crossing counted")
-    check(len(by(out, "truss.002", "NOTE (a)")) == 1, "(a) a row in a truss's envelope is a NOTE while pending")
-    out = lines([into], extra_rows=[(gx - HALF - 20, gy, 115, 125, 2)], RIG_TRUSSES_PENDING=False)
-    check([ok for ok, _ in by(out, "truss.002", "(c)")] == [False]
-          and [ok for ok, _ in by(out, "truss.002", "(a)")] == [False], "(a), (c) the same truss fails once cleared")
+    out = lines([into], extra_rows=[(gx - HALF - 20, gy, 115, 125, 2)])
+    reach = by(out, "truss.002", "(c)")
+    check([ok for ok, _ in reach] == [False] and "crosses the outline 1 times" in reach[0][1],
+          "(c) a truss reaching in fails, its crossing counted")
+    check([ok for ok, _ in by(out, "truss.002", "(a)")] == [False], "(a) a row in a truss's envelope fails")
 
 
 # ---------------------------------------------------------------------------------------------------- the runs
@@ -243,7 +229,6 @@ def main():
     test_inside()
     test_front()
     test_pending()
-    test_dropped()
     test_trusses()
     test_venue()
     print("ALL PASS" if not FAILS else f"{len(FAILS)} FAILED")

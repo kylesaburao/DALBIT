@@ -56,7 +56,7 @@ end)
 
 -- ---------------------------------------------------------------- the thunder's reach
 test("full in the portal, the Sky Garden, the street and outside every area", function()
-	for _, place in { A.Terrace, A.SkyGarden, A.Street } do
+	for _, place in { A.Terrace, A.SkyGarden, A.Stadium, A.Street } do
 		local h = Rules.thunder(T, 1, place)
 		assert(h ~= nil, place .. ": heard")
 		eq(h.cutoff, nil, place .. ": unfiltered")
@@ -90,6 +90,20 @@ test("the close roll for a strong flash in the open, the far one for a weak flas
 	eq(Rules.thunder(T, 0, A.Street), nil, "a flash of strength 0 makes no thunder")
 end)
 
+test("under the stadium's roof: the roofed reach, muffled as indoors, whatever the area", function()
+	eq(T.roofed, N.Reach.Muffled, "the roof's reach")
+	local indoors = Rules.thunder(T, 1, A.HwaMain) :: Rules.Heard
+	for _, place: string? in { A.Street, nil :: string? } do
+		local under = Rules.thunder(T, 1, place, true) :: Rules.Heard
+		eq(under.asset, Rules.FAR, "through the roof: the far take")
+		near(under.volume, indoors.volume, "as loud as indoors")
+		eq(under.cutoff, indoors.cutoff, "the same low-pass")
+	end
+	local open = Rules.thunder(T, 1, A.Street, false) :: Rules.Heard
+	eq(open.asset, Rules.NEAR, "the site's open air keeps its close roll")
+	eq(open.cutoff, nil, "and no low-pass")
+end)
+
 test("every place maps to a reach the config defines", function()
 	for _, area in A do
 		local reach = T.places[area]
@@ -118,7 +132,7 @@ end)
 
 -- ---------------------------------------------------------------- wet footsteps
 test("wet outdoors in rain, the street included", function()
-	for _, place in { A.Terrace, A.SkyGarden, A.Street } do
+	for _, place in { A.Terrace, A.SkyGarden, A.Stadium, A.Street } do
 		eq(Rules.isWet(W, 1, place, false), true, place)
 	end
 	eq(Rules.isWet(W, 0.01, A.Street, false), true, "a light shower")
@@ -130,6 +144,7 @@ test("dry indoors, under a roof and with no rain", function()
 		eq(Rules.isWet(W, 1, place, false), false, place)
 	end
 	eq(Rules.isWet(W, 1, A.Street, true), false, "under a roof")
+	eq(Rules.isWet(W, 1, A.Stadium, true), false, "on the bowl's floor under the stadium's roof")
 	eq(Rules.isWet(W, 0, A.Street, false), false, "no rain")
 end)
 

@@ -1,8 +1,9 @@
 --!strict
--- A venue rig's colours on ECLIPSE's rules (brief 46 item 7), for a rig with no ClubRig script (StadiumRig,
--- VenueRigSession): one frame's wash, each head's colour and each laser ray's. It carries over ClubRigLook.wash and
--- busWash, ClubRigHook.roleColor, RaveShow's head rule and LaserAims.writeRoom's ray rule. Pure Luau, no Roblox API:
--- the colours (Vec3, linear RGB), the bus's role names and the warn are passed in.
+-- A venue rig's colours for a rig with no ClubRig script (StadiumRig, VenueRigSession, brief 46 items 7 and 49): one
+-- frame's wash, each head's colour, each laser ray's and the LED strips' tint. The wash and the ray carry over ClubRigLook.wash and
+-- busWash, ClubRigHook.roleColor and LaserAims.writeRoom's ray rule; the heads and strips are mostly colour with white on
+-- hits (the user: "Mostly colour, like the lasers"), which only this rig has. Pure Luau, no Roblox API: the colours (Vec3,
+-- linear RGB), the bus's role names and the warn are passed in.
 --   VenueColours.new(colours, roles, warn) -> Colours
 --     colours.white and colours.blue the rig's white and the wash's blue, colours.accents each room accent's colour
 --     (RoomSettings.Accents' pairing, the caller's); roles the bus's colour roles (its ROLE); warn prints one warning
@@ -13,9 +14,18 @@
 --     take the accent on the lasers. The wash's colour is the accent, or with a wash the lerp from `from` to `to` by mix
 --     (held to 0..1), each role's colour White white, Blue blue, Accent the accent, Wash the accent; a role that names
 --     none of them leaves the accent alone, warned
---   VenueColours.head(c, white, intentColor) -> Vec3
---     a head's colour: white with intentColor white (RaveShow.isWhite), or with intentColor nil and white true (the
---     bus's headWhite for the head); otherwise this frame's wash colour
+--   VenueColours.hits(c, lasers, flash)
+--     this frame's hits, after frame. lasers the room's laser frames (nil: none): a lit ray of role impact_white is the
+--     heads' hit, so they go white on the frames the lasers do, an accepted stab or heartbeat. flash the room's strobe
+--     strength (RoomShow's output.strobe, ArchFields.strobe: strobeBeats after an accepted arch onset): over 0 is the
+--     strips' hit. A frame with no room row (BASELINE) has neither. Reduced motion accepts no onset, so has neither
+--   VenueColours.head(c) -> Vec3
+--     every head's colour: white on the heads' hit, otherwise this frame's wash colour (the accent, or toward blue on an
+--     ambient wash), whatever the bus's headWhite or an intent's colour says
+--   VenueColours.stripTint(c, accent) -> string
+--     the colour key every strip, bar, reveal, tower line and underside line tints toward (StepTint) this frame:
+--     VenueColours.HitTint on the strips' hit, otherwise accent, the frame's room accent
+--   VenueColours.HitTint: the key the caller's StepTint colours hold the palette's white under
 --   VenueColours.ray(c, role) -> Vec3
 --     a laser ray's colour: the accent when the role is the accent's (RoomLights.isAccent) and the lasers take it;
 --     otherwise white. Always one of the tables colours gave, so a caller may key on it
@@ -24,8 +34,8 @@
 -- ModuleScript at ReplicatedStorage.DalbitClub.VenueColours. Mirror of studio/club/client/VenueColours.luau.
 local ClubWarn = require("./ClubWarn")
 local RaveBuses = require("./RaveBuses")
-local RaveShow = require("./RaveShow")
 local RoomLights = require("./RoomLights")
+local RoomNames = require("./Show/RoomNames")
 local RoomTypes = require("./Show/RoomTypes")
 local ShowTypes = require("./Show/ShowTypes")
 
@@ -36,6 +46,10 @@ type ColourRole = RoomTypes.ColourRole
 local MODULE = "VenueColours"
 local NO_ACCENT = "the frame's accent has no colour; the last accent stays"
 local NO_ROLE = "an unknown colour role on the wash leaves the accent alone"
+-- a hit's role, typed as the role union
+local IMPACT_WHITE: ColourRole = RoomNames.ColourRole.ImpactWhite
+-- the strips' colour key for a hit's white: no room accent's name
+local HIT_TINT = "impact_white"
 
 export type Palette = {
 	white: Vec3,
@@ -53,9 +67,13 @@ export type Colours = {
 	-- the lerped wash's one record, refilled
 	mixed: Vec3,
 	lasersTakeAccent: boolean,
+	headHit: boolean,
+	stripHit: boolean,
 }
 
 local VenueColours = {}
+
+VenueColours.HitTint = HIT_TINT
 
 function VenueColours.new(colours: Palette, roles: RaveBuses.Roles, warn: (message: string) -> ()): Colours
 	return {
@@ -66,6 +84,8 @@ function VenueColours.new(colours: Palette, roles: RaveBuses.Roles, warn: (messa
 		wash = colours.white,
 		mixed = { x = 0, y = 0, z = 0 },
 		lasersTakeAccent = true,
+		headHit = false,
+		stripHit = false,
 	}
 end
 
@@ -104,9 +124,29 @@ function VenueColours.frame(c: Colours, accent: RoomAccent, wash: RaveBuses.Wash
 	c.wash = out
 end
 
-function VenueColours.head(c: Colours, white: boolean, intentColor: Vec3?): Vec3
-	local isWhite = if intentColor ~= nil then RaveShow.isWhite(intentColor) else white
-	return if isWhite then c.palette.white else c.wash
+-- whether a lit ray of these frames is on a hit
+local function laserHit(lasers: { RoomTypes.LaserFrame }): boolean
+	for _, f in lasers do
+		for _, ray in f.rays do
+			if ray.role == IMPACT_WHITE and ray.intensity > 0 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+function VenueColours.hits(c: Colours, lasers: { RoomTypes.LaserFrame }?, flash: number)
+	c.headHit = lasers ~= nil and laserHit(lasers)
+	c.stripHit = flash > 0
+end
+
+function VenueColours.head(c: Colours): Vec3
+	return if c.headHit then c.palette.white else c.wash
+end
+
+function VenueColours.stripTint(c: Colours, accent: string): string
+	return if c.stripHit then HIT_TINT else accent
 end
 
 function VenueColours.ray(c: Colours, role: ColourRole): Vec3
