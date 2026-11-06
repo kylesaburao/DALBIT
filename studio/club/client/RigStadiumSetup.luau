@@ -7,6 +7,10 @@
 --   RigStadiumSetup.values(venue, beams, floorY) -> heads, lasers, cones?    the values below
 --   RigStadiumSetup.paletteOf() -> VenueColours.Palette       the rig's colours
 --   RigStadiumSetup.levelsOf(deps, show) -> Levels?           the heads' BASELINE levels
+--   RigStadiumSetup.baseLasersOf(deps, show, levels) -> Base?  the lasers' BASELINE look (StadiumBaseLasers), on ECLIPSE's
+--     published rave values (levels'), the room's projectors, the ease's Kit.Detail.LASER_FADE and the flash gap, the Club
+--     sweep's Kit.Detail LASER_FAN, LASER_SWEEP, LASER_PERIOD, LASER_TILT_PERIOD, HEAD_SPREAD_MIN and DROP_TIME, Show.RoomClub's
+--     SweepScale and ClubLife's CueLead; nil with no head levels or the venue's Show.Families.Lasers off
 --   RigStadiumSetup.planOf(entry) -> plan?, why?              the venue's plan module
 --   RigStadiumSetup.dryZoneOf(deps) -> DryZone?               the sky's DryZone module
 --   RigStadiumSetup.floorOf(plan) -> number?                  the plan floor's world height
@@ -61,10 +65,12 @@ local RoomSettings = require("./RoomSettings")
 local RigWatch = require("./RigWatch")
 local SeoulRoom = require("./SeoulRoom")
 local LaserFan = require("./LaserFan")
+local StadiumBaseLasers = require("./StadiumBaseLasers")
 local StadiumHeads = require("./StadiumHeads")
 local StadiumCones = require("./StadiumCones")
 local StadiumFixtures = require("./StadiumFixtures")
 local StadiumHaze = require("./StadiumHaze")
+local StadiumMoments = require("./StadiumMoments")
 local StadiumStrips = require("./StadiumStrips")
 local StadiumStrobes = require("./StadiumStrobes")
 local VenueBeams = require("./VenueBeams")
@@ -261,6 +267,37 @@ local function levelsOf(deps: Deps, show: RaveRigVenue.Handle): VenueHeadLevels.
 		flashMaxRate = venue.Show.Flash.MaxRate,
 		flashOn = Kit.Detail.FLASH_ON,
 		warn = deps.warn,
+		momentFactor = StadiumMoments.factor(show.manifest, P.cones, deps.warn),
+	})
+end
+
+-- the lasers' BASELINE look (the header's)
+local function baseLasersOf(
+	deps: Deps,
+	show: RaveRigVenue.Handle,
+	levels: VenueHeadLevels.Levels?
+): StadiumBaseLasers.Base?
+	local venue = deps.venue
+	if levels == nil or venue.Show.Families.Lasers ~= true then
+		return nil
+	end
+	local D = Kit.Detail
+	return StadiumBaseLasers.new({
+		params = levels.deps.params,
+		projectors = if show.room ~= nil then show.room.lasers.projectors else nil,
+		values = {
+			flashGap = 1 / venue.Show.Flash.MaxRate,
+			fade = D.LASER_FADE,
+			fan = D.LASER_FAN,
+			sweep = D.LASER_SWEEP,
+			span = D.LASER_FAN / 2 + D.LASER_SWEEP * venue.Show.RoomClub.SweepScale,
+			period = D.LASER_PERIOD,
+			tiltPeriod = D.LASER_TILT_PERIOD,
+			spreadMin = D.HEAD_SPREAD_MIN,
+			dropTime = D.DROP_TIME,
+			lead = Kit.ClubLife.Client.CueLead,
+		},
+		warn = deps.warn,
 	})
 end
 
@@ -440,6 +477,7 @@ return table.freeze({
 	values = values,
 	paletteOf = paletteOf,
 	levelsOf = levelsOf,
+	baseLasersOf = baseLasersOf,
 	planOf = planOf,
 	dryZoneOf = dryZoneOf,
 	floorOf = floorOf,

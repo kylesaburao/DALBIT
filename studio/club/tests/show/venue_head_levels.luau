@@ -9,15 +9,20 @@
 -- (nothing flashing); no track puts every head at 0; a track with no logged analysis holds the Glow, warned once;
 -- clear empties the bus's heads; lasersTakeAccent follows the level's fixtures and is true with no level; the venue's
 -- event takes the level to Event, level reading nil with no track and under reduce motion; flashBoost's onsets on every
--- hard track, Rave and Event, stay at or under Show.Flash.MaxRate. Run from the repo root:
+-- hard track, Rave and Event, stay at or under Show.Flash.MaxRate. The special moments over them (StadiumMoments): a peak
+-- drop's moment takes every head to the shape's point, computed here by hand for the circle and the fan on the plan's own
+-- floor, black in the lead, in the State's pulse after the drop, blends back to the session's aim over the ease and ends;
+-- none on a plain drop, under reduce motion or with no track; the writes allocate nothing. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/venue_head_levels.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...` (KitShim). It prints
 -- one line per test and ends with the totals; it exits with an error when a test fails.
+local Aim = require("../../client/Show/Aim")
 local ClubRave = require("../../client/ClubRave")
 local ClubWarn = require("../../client/ClubWarn")
 local RaveBuses = require("../../client/RaveBuses")
 local RaveShow = require("../../client/RaveShow")
 local SeoulManifest = require("../../client/SeoulManifest")
+local StadiumMoments = require("../../client/StadiumMoments")
 local VenueHeadLevels = require("../../client/VenueHeadLevels")
 local VenueLevel = require("../../client/VenueLevel")
 local VenueShow = require("../../client/VenueShow")
@@ -347,6 +352,284 @@ test("a track with no logged analysis holds the Glow, warned once", function()
 		truthy(bus.heads[n] == GLOW and bus.headWhite[n] == true, "head " .. n .. " at the Glow, white")
 	end
 	truthy(#warnings == 1, "one warning (" .. #warnings .. ")")
+end)
+
+-- ---------------------------------------------------------------- special moments (StadiumMoments)
+local C = P.cones
+local PRODUCTION = SeoulShowPlan.Production
+-- the plan's floor in world studs, read from its row by hand (X = plan x, Y = Root.z + plan z, Z = -plan y)
+local FLOOR_ROW = (function()
+	for _, row in PRODUCTION.Zones do
+		if row.Id == PRODUCTION.Names.Zone.Floor then
+			return row
+		end
+	end
+	error("no floor row")
+end)()
+local MID_X, MID_Z = FLOOR_ROW.Center.x, -FLOOR_ROW.Center.y
+local FLOOR_Y = SeoulShowPlan.Root.z + FLOOR_ROW.Center.z
+local HALF_X, HALF_Z = FLOOR_ROW.HalfExtents.x, FLOOR_ROW.HalfExtents.y
+local AIM_EPS = 1e-6
+local TURN = 2 * math.pi
+local noWarn = function() end
+local LAP_BEATS = 8
+local MOMENTS = assert(StadiumMoments.new(MANIFEST, C, noWarn), "the manifest has a floor")
+-- the phrase's beats and the ease's: a moment's whole length after its drop
+local MOMENT_BEATS: number = C.MomentPhrases * P.PhraseBeats
+
+-- the session's session: every head at one aim
+local function sessionFrame(pan: number, tilt: number): StadiumMoments.Heads
+	local heads = {}
+	for i, f in MANIFEST.fixtures do
+		heads[i] =
+			{ fixtureId = f.id, pan = pan, tilt = tilt, intensity = 0.5, valid = true } :: ShowTypes.FixtureIntent
+	end
+	return { heads = heads, headCount = #heads }
+end
+
+-- a head's bearing round the floor's middle, by hand
+local function bearing(f: ShowTypes.Fixture): number
+	return (math.atan2(-(f.position.z - MID_Z), f.position.x - MID_X) / TURN) % 1
+end
+
+-- the shape's point for head f at age beats, by hand from the shapes' definitions
+local function circleAt(f: ShowTypes.Fixture, age: number, lap: number): (number, number)
+	local r, th = C.MomentRing * math.min(HALF_X, HALF_Z), TURN * (bearing(f) + age / lap)
+	return MID_X + r * math.cos(th), MID_Z - r * math.sin(th)
+end
+local function fanAt(f: ShowTypes.Fixture, age: number, lap: number): (number, number)
+	local across = math.cos(TURN * bearing(f))
+	local rank, p = (1 + across) / 2, (age / lap) % 1
+	local function sweep(x: number): number
+		return (1 - math.cos(math.pi * math.clamp(x, 0, 1))) / 2
+	end
+	local there = sweep((p - rank / 4) / (1 / 4))
+	local back = sweep((p - 1 / 2 - (1 - rank) / 4) / (1 / 4))
+	return MID_X + C.MomentRing * HALF_X * across, MID_Z + C.MomentRing * HALF_Z * (2 * (there - back) - 1)
+end
+
+-- whether each intent's beam passes through the head's shape point at Air of the way up to its height
+local function aimsAt(list: { ShowTypes.FixtureIntent }, at: (ShowTypes.Fixture) -> (number, number), what: string)
+	for i, f in MANIFEST.fixtures do
+		local x, z = at(f)
+		local y = FLOOR_Y + C.Air * (f.position.y - FLOOR_Y)
+		local dx, dy, dz = x - f.position.x, y - f.position.y, z - f.position.z
+		local throw = math.sqrt(dx * dx + dy * dy + dz * dz)
+		local pan: number = assert(list[i].pan, "a pan")
+		local tilt: number = assert(list[i].tilt, "a tilt")
+		local q = Aim.worldPoint(f, pan, tilt, throw)
+		local off = math.max(math.abs(q.x - x), math.abs(q.y - y), math.abs(q.z - z))
+		truthy(off < AIM_EPS, what .. ": " .. f.id .. " misses the shape's point by " .. tostring(off))
+		local limits = assert(f.limits, "limits")
+		truthy(pan >= limits.panMin and pan <= limits.panMax, what .. ": " .. f.id .. " pan past its limits")
+		truthy(tilt >= limits.tiltMin and tilt <= limits.tiltMax, what .. ": " .. f.id .. " tilt past its limits")
+		truthy(list[i].valid, what .. ": valid")
+	end
+end
+
+-- a State holding a moment at age, for the hand checks
+local function held(shape: string, age: number, blend: number): ClubRave.State
+	local coneG = {}
+	for n = 1, HEADS do
+		coneG[n] = 0.25
+	end
+	return { momentBlend = blend, momentShape = shape, momentAge = age, momentLap = LAP_BEATS, coneG = coneG }
+end
+
+-- each cue list's drops on a hard track with a peak drop, and that track
+local function peakTrack(): (string, { ClubRave.Cue })
+	local make = RaveShow.trackCues(SHOW.Cues, ClubWarn.new("venue_head_levels", noWarn))
+	for _, key in HARD_LIST do
+		local analysis = TrackData[key]
+		local cues = if analysis ~= nil then make(key, analysis) else nil
+		if cues ~= nil then
+			local hasPeak, hasPlain = false, false
+			for _, c in cues do
+				hasPeak = hasPeak or (c.kind == ClubRave.CUE.DROP and c.peak == true)
+				hasPlain = hasPlain or (c.kind == ClubRave.CUE.DROP and c.peak ~= true)
+			end
+			if hasPeak and hasPlain then
+				return key, cues
+			end
+		end
+	end
+	error("no hard track has a peak drop and a plain one")
+end
+local PEAK_KEY, PEAK_CUES = peakTrack()
+local FACTOR = assert(StadiumMoments.factor(MANIFEST, C, noWarn), "a factor")
+
+-- levels with the venue's factor
+local function momentLevels(): (any, VenueHeadLevels.Levels)
+	return RaveBuses.new(),
+		VenueHeadLevels.new({
+			params = P,
+			heads = HEADS,
+			hard = HARD,
+			tracks = TrackData,
+			tempo = Kit.ClubLife.Tempo,
+			cues = RaveShow.trackCues(SHOW.Cues, ClubWarn.new("venue_head_levels", noWarn)),
+			flashMaxRate = SHOW.Flash.MaxRate,
+			flashOn = Kit.Detail.FLASH_ON,
+			warn = noWarn,
+			momentFactor = FACTOR,
+		})
+end
+
+test("the circle and the fan take every head to the shape's point at a known age", function()
+	local session = sessionFrame(0, -1)
+	for _, age in { 0, 1.5, 3, 7 } do
+		local list = assert(StadiumMoments.write(MOMENTS, held(ClubRave.CIRCLE, age, 1), session), "a moment")
+		aimsAt(list, function(f: ShowTypes.Fixture): (number, number)
+			return circleAt(f, age, LAP_BEATS)
+		end, "circle at " .. tostring(age))
+		list = assert(StadiumMoments.write(MOMENTS, held(ClubRave.FAN, age, 1), session), "a moment")
+		aimsAt(list, function(f: ShowTypes.Fixture): (number, number)
+			return fanAt(f, age, LAP_BEATS)
+		end, "fan at " .. tostring(age))
+	end
+	local list = assert(StadiumMoments.write(MOMENTS, held(ClubRave.CIRCLE, 1, 1), session), "a moment")
+	for i in MANIFEST.fixtures do
+		truthy(list[i].intensity == 0.25, "the State's level, not the session's")
+		truthy(
+			list[i].speed == math.rad(C.MomentPanSpeed) / assert(MANIFEST.fixtures[i].limits, "limits").panVelocity,
+			"the share"
+		)
+	end
+	truthy(session.heads[1].intensity == 0.5 and session.heads[1].pan == 0, "the session's intents stay as they are")
+end)
+
+test("the ease blends from the shape's point back to the session's aim", function()
+	local pan, tilt, age = 0.4, -1, 2
+	local session = sessionFrame(pan, tilt)
+	local list = assert(StadiumMoments.write(MOMENTS, held(ClubRave.CIRCLE, age, 0.5), session), "a moment")
+	aimsAt(list, function(f: ShowTypes.Fixture): (number, number)
+		local x, z = circleAt(f, age, LAP_BEATS)
+		local y = FLOOR_Y + C.Air * (f.position.y - FLOOR_Y)
+		local dx, dy, dz = x - f.position.x, y - f.position.y, z - f.position.z
+		local q = Aim.worldPoint(f, pan, tilt, math.sqrt(dx * dx + dy * dy + dz * dz))
+		-- the blended point's ray, cast back to the shape's height: x and z of the midpoint scaled to that height
+		local mx, my, mz = (x + q.x) / 2, (y + q.y) / 2, (z + q.z) / 2
+		local t = (y - f.position.y) / (my - f.position.y)
+		return f.position.x + (mx - f.position.x) * t, f.position.z + (mz - f.position.z) * t
+	end, "half way through the ease")
+	list = assert(StadiumMoments.write(MOMENTS, held(ClubRave.CIRCLE, age, 1e-9), session), "a moment")
+	for i, f in MANIFEST.fixtures do
+		truthy(
+			math.abs(assert(list[i].pan, "a pan") - pan) < AIM_EPS,
+			f.id .. "'s pan lands on the session's, its whole turn too"
+		)
+		truthy(math.abs(assert(list[i].tilt, "a tilt") - tilt) < AIM_EPS, f.id .. "'s tilt lands on the session's")
+	end
+end)
+
+test("a peak drop starts the moment through the levels: black lead, the shape, the ease, then none", function()
+	local bus, levels = momentLevels()
+	local session = sessionFrame(0, -1)
+	local drop: number? = nil
+	for _, c in PEAK_CUES do
+		if c.kind == ClubRave.CUE.DROP and c.peak == true then
+			drop = c.t
+			break
+		end
+	end
+	local t = assert(drop, "a peak drop")
+	local write = function(pos: number): ClubRave.State?
+		VenueHeadLevels.write(levels, bus, PEAK_KEY, pos, 1, false, false)
+		return VenueHeadLevels.state(levels)
+	end
+	local first = assert(write(t), "a State")
+	local beat: number = first.beatLen
+	local lead = ClubRave.momentLead(C)
+
+	local s = assert(write(t - lead * beat / 2), "a State")
+	truthy(s.momentBlend == 1, "in the lead the moment is on")
+	local list = assert(StadiumMoments.write(MOMENTS, s, session), "the lead's intents")
+	for i = 1, HEADS do
+		truthy(list[i].intensity == 0, "the heads move in black")
+		truthy(bus.heads[i] == 0, "the bus's level is black")
+	end
+	local shape: string = s.momentShape
+	local lap: number = s.momentLap
+	truthy(lap == ClubRave.momentLap(C, s.coneL, beat, FACTOR), "the lap is the venue's own")
+
+	s = assert(write(t + 3 * beat), "a State")
+	truthy(s.momentOn == true and s.momentBlend == 1 and s.momentShape == shape, "after the drop the moment runs")
+	list = assert(StadiumMoments.write(MOMENTS, s, session), "the moment's intents")
+	for i = 1, HEADS do
+		truthy(list[i].intensity == s.coneG[i] and list[i].intensity > 0, "lit, in the State's level")
+	end
+	if shape == ClubRave.CIRCLE or shape == ClubRave.FAN then
+		local age: number = s.momentAge
+		aimsAt(list, function(f: ShowTypes.Fixture): (number, number)
+			if shape == ClubRave.CIRCLE then
+				return circleAt(f, age, lap)
+			end
+			return fanAt(f, age, lap)
+		end, "the real moment's " .. shape)
+	end
+
+	s = assert(write(t + (MOMENT_BEATS + C.MomentEaseBeats / 2) * beat), "a State")
+	local mid: number = s.momentBlend
+	truthy(mid > 0 and mid < 1, "half way through the ease the blend is partway (" .. tostring(mid) .. ")")
+	truthy(StadiumMoments.write(MOMENTS, s, session) ~= nil, "the ease's intents")
+
+	s = assert(write(t + (MOMENT_BEATS + C.MomentEaseBeats + 1) * beat), "a State")
+	truthy(s.momentBlend == nil, "after the ease no moment")
+	truthy(StadiumMoments.write(MOMENTS, s, session) == nil, "after the ease no intents")
+end)
+
+test("no moment on a plain drop, under reduce motion or with no track", function()
+	local bus, levels = momentLevels()
+	local session = sessionFrame(0, -1)
+	VenueHeadLevels.write(levels, bus, PEAK_KEY, START, 1, false, false)
+	local beat: number = assert(VenueHeadLevels.state(levels), "a State").beatLen
+	local span = (MOMENT_BEATS + C.MomentEaseBeats) * beat
+	local lead = ClubRave.momentLead(C) * beat
+	local checked, peakAt = 0, nil
+	for _, c in PEAK_CUES do
+		if c.kind == ClubRave.CUE.DROP then
+			if c.peak == true then
+				peakAt = c.t
+			end
+			local inMoment = peakAt ~= nil and c.t <= peakAt + span
+			if c.peak ~= true and not inMoment then
+				local nextPeak = false
+				for _, o in PEAK_CUES do
+					nextPeak = nextPeak
+						or (o.kind == ClubRave.CUE.DROP and o.peak == true and o.t > c.t and o.t - c.t <= lead)
+				end
+				if not nextPeak then
+					VenueHeadLevels.write(levels, bus, PEAK_KEY, c.t + beat, 1, false, false)
+					local s = VenueHeadLevels.state(levels)
+					truthy(s ~= nil and s.section == ClubRave.DROP, "the plain drop runs")
+					truthy(
+						StadiumMoments.write(MOMENTS, s, session) == nil,
+						"no moment on the plain drop at " .. tostring(c.t)
+					)
+					checked += 1
+				end
+			end
+		end
+	end
+	truthy(checked > 0, "a plain drop was checked")
+	local peak = assert(peakAt, "a peak")
+	VenueHeadLevels.write(levels, bus, PEAK_KEY, peak + beat, 1, true, false)
+	truthy(VenueHeadLevels.state(levels) == nil, "reduce motion gives no State")
+	truthy(StadiumMoments.write(MOMENTS, VenueHeadLevels.state(levels), session) == nil, "reduce motion: no moment")
+	VenueHeadLevels.write(levels, bus, nil, peak + beat, 1, false, false)
+	truthy(StadiumMoments.write(MOMENTS, VenueHeadLevels.state(levels), session) == nil, "no track: no moment")
+end)
+
+test("a moment's aims allocate nothing", function()
+	local session = sessionFrame(0.4, -1)
+	local state = held(ClubRave.CIRCLE, 3, 0.5)
+	StadiumMoments.write(MOMENTS, state, session)
+	local before = gcinfo()
+	for _ = 1, 200 do
+		StadiumMoments.write(MOMENTS, state, session)
+	end
+	local grew = gcinfo() - before
+	truthy(grew <= 0, "grew " .. tostring(grew) .. " KB")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
