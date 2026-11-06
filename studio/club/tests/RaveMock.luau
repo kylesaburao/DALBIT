@@ -672,6 +672,8 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 			Color3 = { new = color },
 			NumberSequence = NumberSequence,
 			ColorSequence = ColorSequence,
+			NumberRange = RaveRoblox.NumberRange,
+			Vector2 = RaveRoblox.Vector2,
 			CFrame = {
 				new = cframe,
 				-- no turn, or with w.angles (opts.angles) the angles as a position, so a pose's writes carry its turns
