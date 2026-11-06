@@ -55,7 +55,7 @@
 --     (StadiumBlasts.frame) and with no music StadiumBlasts.idle; an entry with no Blasts warns once and runs none.
 --     The LED strips and bars, with the venue's Show.Families.LedWalls true (else, or with no deps.show.fixtures, warned,
 --     they stay as built): a RoomLed over deps.show.fixtures' led, on a plain LedBus of the session's own, and StadiumStrips
---     over the same fixtures and bars and the plan's platform reveals. Each frame RoomLed.write (the frame, calm the
+--     over the same fixtures and bars, the plan's platform reveals and the rings' underside lines. Each frame RoomLed.write (the frame, calm the
 --     player's reduce motion), then StadiumStrips.write: the bus's levels, the music's TimePosition, steady under reduce
 --     motion (there at time 0, the level bars' pattern, whose every 1-row panel holds LedPeak), and the level: the frame's
 --     energy over its running peak for the track, eased over Kit.Detail.LED_SMOOTH (VenueLevel.step). The look is
@@ -406,6 +406,7 @@ local function ledsOf(
 			walls = fixtures.led.LedWalls,
 			bars = fixtures.bars,
 			reveals = if keys ~= nil then keys.reveals else nil,
+			underside = keys ~= nil,
 			watch = watch,
 			look = {
 				dim = D.LED_DIM,
