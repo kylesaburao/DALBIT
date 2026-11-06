@@ -8389,9 +8389,9 @@ do
 				-- the cone ribbons' transparency at a full level: faint, as they add up where cones cross (item 29)
 				ConeT = 0.9,
 				-- the floor pool's transparency at its centre at a full level: a faint glow where the cone lands (item 34)
-				PatchT = 0.88,
+				PatchT = 0.7,
 				-- the pool's transparency at the cone's own radius at a full level; it fades on to nothing at the rim
-				PatchHaloT = 0.96,
+				PatchHaloT = 0.88,
 				-- the pool's rim radius over the cone's own radius
 				PatchHaloScale = 1.6,
 				-- studs the pool floats over the surface it lands on and the ribbons stop over the plan's floor, so
