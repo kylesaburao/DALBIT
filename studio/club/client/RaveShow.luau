@@ -67,6 +67,8 @@
 --     p and gives the case: Miss.Rising when the beam is level or rising, Miss.Above when it falls but the plane is at
 --     or above origin, Miss.Beyond when it meets the plane past p
 --   RaveShow.Miss, RaveShow.MissWarning: the cases ontoFloor gives, and the warning reason fill says for each
+--   RaveShow.isWhite(color) -> boolean
+--     whether a light's colour is WHITE, the white fill and BASELINE's light give
 -- Allocation per fill: deps.point's result (a Vector3 value at runtime).
 -- Names from EclipseShowNames and Show/ShowNames. Test: studio/club/tests/show/rave_show.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.RaveShow. Mirror of studio/club/client/RaveShow.luau.
@@ -228,7 +230,7 @@ local function floorsOf(manifest: Manifest, scan: ShowTypes.BaselineScan): ({ [n
 	return ledges, if pit ~= nil then floorOf(pit) else nil
 end
 
-local function isWhite(color: Vec3): boolean
+function RaveShow.isWhite(color: Vec3): boolean
 	return color.x == WHITE.x and color.y == WHITE.y and color.z == WHITE.z
 end
 
@@ -340,7 +342,7 @@ function RaveShow.new<V>(deps: Deps<V>): Outcome<RaveShow<V>>
 				end
 				target.heads[n] = intent.intensity
 				local color = intent.color
-				target.headWhite[n] = if color ~= nil then isWhite(color) else white
+				target.headWhite[n] = if color ~= nil then RaveShow.isWhite(color) else white
 			end
 			local share = intent.speed
 			if share ~= nil and (speed == nil or share > speed) then
