@@ -18,8 +18,80 @@ b6's durable state for the club-show area (`docs/builders/README.md`). Started 2
   merges with its scripts).
 - **Peers:** the director `main`; brief 42's b1 `af640a058bb8a04fc` (stadium shell and production; owns the hanmadang
   `Kit.ShowVenues` entry), b2-b5 (Seoul areas, no shared files).
-- **Held by** (2026-11-04): the session's b2, for brief 44 (closed out, live), offline; worktree `../k-bbq-roblox-b2-44`, branch `b2-44`
+- **Held by** (handover 2026-11-06: see below). Earlier: the session's b2, for brief 44 (closed out, live), offline; worktree `../k-bbq-roblox-b2-44`, branch `b2-44`
   (it folds `b2-44-kit`, `b2-44-cone` and `b2-44-haze`). Peer b1 holds the Seoul generators (brief 43).
+
+## Handover (2026-11-06, the session's b2 replaced at the user's ask)
+
+Start here, then "Brief 46" below. Nothing of b2's is running or half-merged; every branch below is on main. Live main at
+handover: 46219d97. The brief is `docs/prompts/46-stadium-lights-lasers.md` (items 1-36); `docs/DECISIONS.md`'s "Brief 46 (b2)"
+block has the choices with the user's words.
+
+**rave.sh on 8c9c99b8 (final client code): 97 passed, 0 failed.** The gate on 8c9c99b8 was still running at this write; its
+log is the session scratchpad's `b2/final-gate.log` (ephemeral), and the pool commit under it passed ALL PASS before the crowd
+fix joined it. Run it once if in doubt.
+
+**Item 36: the stadium's LED strips don't animate. Not started in code; next job, top priority.** All from reading the code at
+7f0397a4 by a helper, no Studio read. The user's words: "the stadium overhead LED strips don't seem to be animating at all";
+"there aren't 3 building led strips, but rather the 3 towers have LED strips on them". So: overhead and tower strips.
+- **Parts.** Overhead: 30 runs `house.rigging.led_strip.001-030` (`SeoulPlanProduction.luau:21177`), 247 samples; model `led` >
+  one model per BindingKey > parts named `Strip` with attributes `ShowDomain` and `ShowSample`, one part per sample, Neon, built
+  by `seoul_production_strips.py` `rows()`. Towers: 17 runs in `SeoulPlanTowers.luau:8048`: Needle `ribbon.001-004` (108
+  samples), Gust `corner_line` x4, `diagonal_line` x4, `outline.001` (244), SkyGate `frame_edge` x2, `curve_line` x2 (103);
+  built by `seoul_towers_lines.py` and `seoul_towers_crown.py`, TowerWhite Neon, run models Persistent by those docstrings. 455
+  samples, 702 in all. README's "megaframe edges" is stale (`Frame = {}` in `SeoulPlanTowers.luau:5781`).
+- **Cause.** Nothing writes them. The show computes their levels and drops them: `RoomShow.luau:546` fills arch for the 30 rig
+  domains, but `StadiumRig.luau:326` takes only `VenueStep.lasers`' first return and `VenueRigSession.luau:400-403` renders heads
+  and lasers only. Arch readers exist only on ECLIPSE's paths (RaveRigRoom, RaveRigLoop, RoomLed, RoomVip). StadiumRig's
+  `fixtureOf` needs `FixtureFamily`, which strips lack; nothing reads `VenueNames.Tag.Fixture` or `Attr.Run`.
+- **Planned fix (a helper's, not reviewed by anyone else).** A thin `StadiumStrips` writer next to `VenueRigSession.luau:403`,
+  levels from the second return of `VenueStep.lasers` through `RoomLed.levelsOf`, indexed by ShowSample. Find runs by one
+  `CollectionService` watch on `VenueNames.Tag.Fixture` filtered by `Attr.Venue`, taking parts as they stream (towers stand
+  outside the rig). Add `VenueNames.Attr.Sample`. Reuse RaveRigLoop's level-to-Transparency and tint by lifting them into a small
+  pure module, no copy; colour from VenueColours with one accent accessor. Write on step change only; hand back on release. Gate
+  on `Families.Loop` or a Strips switch, your naming call. Transparency scale and steps as a Kit entry no Build reads (RaveRigLoop's
+  comes from RigCache's Dim): Kit is a numerics input, so refresh fingerprints.
+- **Rig strips need no plan or geometry change. Towers need a plan export:** `seoul_towers.py` has no `client()`, `SeoulShowPlan`
+  has no Towers table and `SeoulRoom.domainsOf` reads only Production. Add `client()`, regenerate ShowPlan, concatenate both in
+  SeoulRoom (test `seoul_room.luau:118`). SeoulRoom and SeoulShowPlan are numerics inputs, so regenerate with `--check`; whether
+  Hanmadang's rooms are baked or compiled at `VenueTrack.luau:267` is unresolved (a guess: compiled). ArchFields ranks domains by
+  radius with `TOWER_RADIUS = 1`, so new domains can shift the strips' counter-rotation. **Tell the director before a plan change;
+  b1 has stopped and the director would wake it.**
+- **Open question for the director:** do the user's "overhead strips" include the 24 LedBars? They have a `ClubStrobe` light, no
+  domain, and nothing drives them (RoomStrobe isn't in VenueRigSession). The smallest option is driving them from
+  `frame.room.strobe`.
+- **Before coding:** have a studio-reader confirm in MOONLIGHT that `led` parts and one tower run's parts carry
+  `ShowDomain`/`ShowSample`, that run models have the `ShowFixture` tag, and whether tower models are Persistent.
+- **Add to the next Play:** strips and tower lines animate with the show.
+
+**Confetti, CO2 jets, fog blast (report-only check, done from reading; the director still needs the answer).** None fire in the
+stadium, from the show or from STAFF. `SeoulRoom` gives `emitters = {}` and `zones = {}` by design, so `RoomEvents` fires nothing;
+`Families.Blasts = true` is inherited with no effect. `ClubBlastsWire` reads only ECLIPSE's session and music; `ClubBlasts` places
+over ECLIPSE. STAFF's LIGHTS panel (`PanelLights`: BLACKOUT DROP, STROBE BURST, LASER SWEEP, FOG BLAST, AUTO, CONFETTI) writes
+attributes with no venue, and `ClubLightsRig` finds machines under `Dalbit.Building` only, so pressing them in the stadium fires
+at ECLIPSE. The 8 stadium Haze cabinets have dark emitters nothing reads. Adding stadium blasts is a new feature (nozzles, a
+venue-keyed wire, a STAFF venue target): a user question. Earlier console lines `RoomBlasts: Families.Blasts is on but no event
+source is wired` and `ClubBlastsWire: no venue show session runs for ECLIPSE` read as startup or rig-streamed-out states, a guess;
+a Play read of `VenueShows.of("eclipse")` standing in ECLIPSE settles it.
+
+**Next-Play list (MOONLIGHT; ask the director first, it holds one thing at a time):** the floor pools' look and seams at `PatchT`
+0.7 and `PatchHaloT` 0.88 (`FACE_AXIS` in StadiumCones if edge-on; the mock can't test wedge rotation; the user judges; fallbacks,
+only if they say it doesn't read: a small uploaded radial image with their yes, or stacked discs); blue in quiet scenes (seen on
+cones and patches in the last Play, scene not classified); ECLIPSE's door walks (no NoPath or stuck lines in the last Play, door
+not tracked per dancer, and the cause wasn't proven); a natural DJ change's empty counter (about 1.1 s, 25 s after a seek, so not
+fully natural); LED strips once fixed; a failed crowd walk now sets the body on its spot (no offline test, since `venuestage`'s
+harness runs the crowd off).
+
+**Branches and worktrees.** No open work: `b2-46`, `-colour`, `-cones`, `-lasers`, `-core`, `-eclipse`, `-pins`, `-dry`, `-ship`,
+`-chars`, `-sprint`, `-djs`, `-swaps`, `-fix`, `-narrow`, `-pool`, `-spread`, `-blue`, `-exit`, `-crowd`, `-pool2`, `-handover`. Their
+worktrees `../k-bbq-roblox-b2-46*` can all go. `b2-46` itself holds 3e26f3cf, superseded by what's on main (deletes and pins
+landed with b1).
+
+**Things a successor should know.** A helper's turn ending to wait is forced into a hand-back: expect "not finished" reports and
+arm a background wait on the log. Shared log names in the scratchpad get overwritten between helpers (`suites.log`), so name each
+run's log. Rojo: a delete is fine unless a folder vanishes (`docs/ops/rojo.md`). A `Kit` edit needs `generate_numerics.py`, then
+`--check`, and today only fingerprints change for anything no show reads. TestPlace2's ground is older than MOONLIGHT's (a street
+slab crosses the Stage spiral there only), so don't trust stair results there.
 
 ## Brief 46 (the stadium's lights, colours and lasers; items 3-13)
 
