@@ -33,7 +33,7 @@
 --   StadiumStrips.write(s, led, share, accent, t, steady, level)
 --     ClubRigLed.show over the walls: led the room's levels by key (nil: every wall's own pattern and lift), t the song
 --     time, steady ClubRigLed's, level the session's VenueLevel, never off. Then each panel's colour by StepTint: share of the way
---     toward accent (VenueColours.stripShare), share nil giving the built colour. A panel's colour is written only on a step
+--     toward accent (the colour key VenueColours.stripTint gives), share nil giving the built colour. A panel's colour is written only on a step
 --     change. No allocation but a colour's first making
 --   StadiumStrips.rest(s): every bound part back at the Transparency and Color it had when bound. A part that leaves goes
 --     back too, so one that returns is bound at its built values
