@@ -104,8 +104,17 @@ export type SeoulShowPlan = {
 		},
 		LaserBeams: number,
 		LaserMinZ: number,
+		Landings: {
+			{
+				Id: string,
+				C: { x: number, y: number, z: number },
+				S: { x: number, y: number, z: number },
+				Yaw: number,
+				Limit: number,
+			}
+		},
 	},
-	Roof: { DryZone: { Polygons: { { { x: number, y: number } } }, ZMin: number, ZMax: number } },
+	Roof: { DryZone: { Polygons: { { { x: number, y: number } } }, ZMin: number, ZMax: number, ZTop: number } },
 }
 
 local plan: SeoulShowPlan = {
@@ -114,7 +123,7 @@ local plan: SeoulShowPlan = {
 		y = -200,
 		z = -2000,
 		mPerStud = 0.3,
-		version = "bb180cb3fbe4",
+		version = "52ab6f209c5e",
 	},
 	Production = {
 		Names = {
@@ -10312,6 +10321,248 @@ local plan: SeoulShowPlan = {
 		},
 		LaserBeams = 5,
 		LaserMinZ = 17.833,
+		Landings = {
+			{
+				Id = "production.service_platform.001",
+				C = {
+					x = 1685.581,
+					y = -372.748,
+					z = 33.333,
+				},
+				S = {
+					x = 7.5,
+					y = 7.667,
+					z = 0.5,
+				},
+				Yaw = -94,
+				Limit = 40.083,
+			},
+			{
+				Id = "production.service_platform.002",
+				C = {
+					x = 1685.581,
+					y = -372.748,
+					z = 65,
+				},
+				S = {
+					x = 7.5,
+					y = 7.667,
+					z = 0.5,
+				},
+				Yaw = -94,
+				Limit = 71.75,
+			},
+			{
+				Id = "production.service_platform.003",
+				C = {
+					x = 1799.995,
+					y = -341.601,
+					z = 33.333,
+				},
+				S = {
+					x = 7.5,
+					y = 7.667,
+					z = 0.5,
+				},
+				Yaw = -54,
+				Limit = 40.083,
+			},
+			{
+				Id = "production.service_platform.004",
+				C = {
+					x = 1799.995,
+					y = -341.601,
+					z = 65,
+				},
+				S = {
+					x = 7.5,
+					y = 7.667,
+					z = 0.5,
+				},
+				Yaw = -54,
+				Limit = 71.75,
+			},
+			{
+				Id = "production.service_platform.005",
+				C = {
+					x = 1857.399,
+					y = -272.633,
+					z = 33.333,
+				},
+				S = {
+					x = 7.5,
+					y = 7.667,
+					z = 0.5,
+				},
+				Yaw = -24,
+				Limit = 40.083,
+			},
+			{
+				Id = "production.service_platform.006",
+				C = {
+					x = 1857.399,
+					y = -272.633,
+					z = 65,
+				},
+				S = {
+					x = 7.5,
+					y = 7.667,
+					z = 0.5,
+				},
+				Yaw = -24,
+				Limit = 71.75,
+			},
+			{
+				Id = "production.service_platform.007",
+				C = {
+					x = 1859.297,
+					y = -131.631,
+					z = 33.333,
+				},
+				S = {
+					x = 7.5,
+					y = 7.667,
+					z = 0.5,
+				},
+				Yaw = 24,
+				Limit = 40.083,
+			},
+			{
+				Id = "production.service_platform.008",
+				C = {
+					x = 1859.297,
+					y = -131.631,
+					z = 65,
+				},
+				S = {
+					x = 7.5,
+					y = 7.667,
+					z = 0.5,
+				},
+				Yaw = 24,
+				Limit = 71.75,
+			},
+			{
+				Id = "production.service_platform.009",
+				C = {
+					x = 1778.082,
+					y = -45.232,
+					z = 33.333,
+				},
+				S = {
+					x = 7.5,
+					y = 7.667,
+					z = 0.5,
+				},
+				Yaw = 64,
+				Limit = 40.083,
+			},
+			{
+				Id = "production.service_platform.010",
+				C = {
+					x = 1778.082,
+					y = -45.232,
+					z = 65,
+				},
+				S = {
+					x = 7.5,
+					y = 7.667,
+					z = 0.5,
+				},
+				Yaw = 64,
+				Limit = 71.75,
+			},
+			{
+				Id = "production.service_platform.011",
+				C = {
+					x = 1660.331,
+					y = -31.251,
+					z = 33.333,
+				},
+				S = {
+					x = 7.5,
+					y = 7.667,
+					z = 0.5,
+				},
+				Yaw = 104,
+				Limit = 40.083,
+			},
+			{
+				Id = "production.service_platform.012",
+				C = {
+					x = 1660.331,
+					y = -31.251,
+					z = 65,
+				},
+				S = {
+					x = 7.5,
+					y = 7.667,
+					z = 0.5,
+				},
+				Yaw = 104,
+				Limit = 71.75,
+			},
+			{
+				Id = "production.service_platform.013",
+				C = {
+					x = 1564.848,
+					y = -91.447,
+					z = 33.333,
+				},
+				S = {
+					x = 7.5,
+					y = 7.667,
+					z = 0.5,
+				},
+				Yaw = 142,
+				Limit = 40.083,
+			},
+			{
+				Id = "production.service_platform.014",
+				C = {
+					x = 1564.848,
+					y = -91.447,
+					z = 65,
+				},
+				S = {
+					x = 7.5,
+					y = 7.667,
+					z = 0.5,
+				},
+				Yaw = 142,
+				Limit = 71.75,
+			},
+			{
+				Id = "production.service_platform.015",
+				C = {
+					x = 1528.029,
+					y = -221.813,
+					z = 33.333,
+				},
+				S = {
+					x = 7.5,
+					y = 7.667,
+					z = 0.5,
+				},
+				Yaw = -172,
+				Limit = 40.083,
+			},
+			{
+				Id = "production.service_platform.016",
+				C = {
+					x = 1528.029,
+					y = -221.813,
+					z = 65,
+				},
+				S = {
+					x = 7.5,
+					y = 7.667,
+					z = 0.5,
+				},
+				Yaw = -172,
+				Limit = 71.75,
+			},
+		},
 	},
 	Roof = {
 		DryZone = {
@@ -14449,6 +14700,7 @@ local plan: SeoulShowPlan = {
 			},
 			ZMin = 0,
 			ZMax = 89.058,
+			ZTop = 169.5,
 		},
 	},
 }
