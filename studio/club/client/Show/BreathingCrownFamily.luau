@@ -120,6 +120,7 @@ end
 local function prepareData(scene: SceneContext): SceneData
 	local spec = scene.spec
 	local ring = RingPath.of(scene.zone)
+	table.freeze(ring.center)
 	local inner = spec.spreadShare * SceneExtras.value(spec, INNER_SHARE_DEF)
 	local depth = spec.spreadShare - inner
 	return table.freeze({

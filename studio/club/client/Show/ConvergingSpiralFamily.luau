@@ -119,6 +119,7 @@ end
 local function measure(scene: SceneContext): Spiral
 	local spec = scene.spec
 	local ring = RingPath.of(scene.zone)
+	table.freeze(ring.center)
 	local start = spec.spreadShare
 	local floor = start * SceneExtras.value(spec, FLOOR_SHARE_DEF)
 	local rotation = SceneExtras.value(spec, ROTATION_DEF)

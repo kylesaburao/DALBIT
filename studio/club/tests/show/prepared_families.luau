@@ -71,7 +71,26 @@ for _, row in Rows do
 	local ctx = Ctx.context(row.sceneId, spec, venue.manifest, venue.map)
 	local family = Scenes.family(spec.pattern)
 	assert(family ~= nil, "catalogue family missing")
-	local data = copy(family.prepareData(ctx))
+	local raw = family.prepareData(ctx)
+	-- Check the raw preparation boundary before the portable copier can freeze nested records for it.
+	local pendulum = raw.pendulum
+	if pendulum ~= nil then
+		for i, constants in pendulum.fixtures do
+			assert(table.isfrozen(constants.centre), "raw pendulum centre is mutable")
+			assert(constants.centre ~= ctx.rests[i], "raw pendulum centre aliases input rest")
+		end
+	end
+	local rings: { { center: ShowTypes.Vec3, radiusX: number, radiusZ: number }? } = {
+		if raw.breathingCrown ~= nil then raw.breathingCrown.ring else nil,
+		if raw.radialCrown ~= nil then raw.radialCrown.ring else nil,
+		if raw.convergingSpiral ~= nil then raw.convergingSpiral.ring else nil,
+	}
+	for _, ring in rings do
+		if ring ~= nil then
+			assert(table.isfrozen(ring) and table.isfrozen(ring.center), "raw ring is mutable")
+		end
+	end
+	local data = copy(raw)
 	local oracle = family.prepare(ctx)
 	-- Hydration has no valid preparation time map or shortest beat. These are preparation inputs only.
 	local bindContext = table.clone(ctx)

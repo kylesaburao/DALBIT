@@ -92,6 +92,7 @@ end
 local function prepareData(scene: SceneContext): SceneData
 	local spec = scene.spec
 	local ring = RingPath.of(scene.zone)
+	table.freeze(ring.center)
 	local rim = spec.spreadShare
 	local rotation = SceneExtras.value(spec, ROTATION_DEF)
 	return table.freeze({
