@@ -34,6 +34,8 @@ SAMPLES = 400
 DELTA = 1e-3              # a step for the continuity check
 SLOPE_MAX = 2.0           # S's slope stays under this anywhere on the roof
 NORMAL_DELTA = 0.05       # a step for the normals' continuity
+OUTLINE_BAND, OUTLINE_SLOPE = 16.0, 2.0   # the outline window the test shell turns on (dims' sizes)
+OUTLINE_DELTA = 0.5       # studs of arc either side of a ray the crease is measured over
 NORMAL_TURN = 1e-2        # radians the normal may turn over NORMAL_DELTA inside the smoothing radius
 PER_MOUTH = 48
 SEED = 7
@@ -97,6 +99,26 @@ def test_continuity(s):
     check(turn < NORMAL_TURN, "the normal is continuous inside the smoothing radius (worst turn %.5f)" % turn)
     n = s.normal(*ROOT)
     check(abs(n[2] - 1.0) < 1e-6, "the crown is level")
+
+
+def test_outline_window(s):
+    """The outline window keeps S on the outline and spreads what a tower edge's end projects inward along its ray."""
+    w = geom.Shell(ROOT, s.seats, PARAMS._replace(outline_band=OUTLINE_BAND, outline_slope=OUTLINE_SLOPE))
+    e = w.edges[0]
+    a = e.a0 + e.span
+    check(all(abs(w.height(*p) - DECK) < TOL for p in w.tower_edge(0)), "the window keeps S on the tower edge")
+    c = w.mouth_crown(0)
+    check(abs(w.height(c[0], c[1]) - PARAMS.mouth_crown_z) < TOL, "the window keeps S at the mouth's crown")
+    r = w.edge_radius(a) - OUTLINE_BAND / 2
+
+    def turn(shell):
+        """S's slope change across the edge's end ray, OUTLINE_DELTA in arc either side of it."""
+        t = OUTLINE_DELTA / r
+        z = [shell.height(ROOT[0] + r * math.cos(a + k * t), ROOT[1] + r * math.sin(a + k * t)) for k in (-1, 0, 1)]
+        return abs(z[0] - 2 * z[1] + z[2]) / OUTLINE_DELTA
+
+    check(w._window(a, r) > s._window(a, r), "the window opens near the outline (%.4f)" % w._window(a, r))
+    check(turn(w) < turn(s), "the window softens the crease on the ray (%.3f from %.3f)" % (turn(w), turn(s)))
 
 
 def test_springs_and_edges(towers, s):
@@ -230,6 +252,7 @@ def main():
     test_distances()
     test_heights(towers, s)
     test_continuity(s)
+    test_outline_window(s)
     test_springs_and_edges(towers, s)
     test_keep_off(towers)
     test_lattice(s)

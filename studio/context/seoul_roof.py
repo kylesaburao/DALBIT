@@ -113,6 +113,9 @@ E_ID, E_ROLE, E_C, E_S, E_YAW = envs.E_ID, envs.E_ROLE, envs.E_C, envs.E_S, envs
 # the dry zone's keys: the same strings as SeoulNames.Roof's
 DRY_ZONE, DZ_POLYGONS, DZ_ZMIN, DZ_ZMAX, DZ_X, DZ_Y = "DryZone", "Polygons", "ZMin", "ZMax", "x", "y"
 SPINE_SAMPLES = 32
+SPINE_OVER_S = 0.005          # a spine's top stands at most this over S (half the penetration tolerance)
+SPINE_UNDER_PASSES = 3        # passes of _under_s (a lowered point lowers its neighbours' chords a little)
+SPINE_UNDER_AT = (0.0, 0.25, 0.5, 0.75, 1.0)   # shares along a chord _under_s measures at
 FACE_RAY_STEP = 0.5       # degrees between the rays a tower's band face is sampled on, beside its vertices
 INPUTS_MEMO = "_seoul_roof_inputs"   # the ctx attribute holding its Inputs (one plan run per ctx)
 ENVELOPES_MEMO = "roof_envelopes"   # seoul_memo.on_ctx's name for roof_envelopes' boxes
@@ -507,7 +510,8 @@ def _params(ctx: Any) -> geom.Params:
         mouth_r=ctx.studs(sdims.FIN_R1) + dims.MOUTH_SWELL, crown_power=dims.CROWN_POWER,
         arch_power=dims.MOUTH_ARCH_POWER, arch_ease=dims.MOUTH_ARCH_EASE, smooth_max=math.radians(dims.SMOOTH_MAX_DEG),
         smooth_grid=dims.SMOOTH_GRID, normal_step=dims.NORMAL_STEP, focus_back=dims.FAN_FOCUS_BACK,
-        rib_pitch=dims.RIB_PITCH, fan_ref=dims.FAN_REF_DIST, fan_max=dims.FAN_MAX_RIBS)
+        rib_pitch=dims.RIB_PITCH, fan_ref=dims.FAN_REF_DIST, fan_max=dims.FAN_MAX_RIBS,
+        outline_band=dims.OUTLINE_BAND, outline_slope=dims.OUTLINE_SLOPE)
 
 
 def plate_gap(outlines: Sequence[Sequence[geom.Point2]], point: geom.Point2, u: geom.Point2, w: float) -> float:
@@ -650,9 +654,30 @@ def roof_edge(ctx: Any, tower: str) -> list[geom.Point3]:
     return [(p[0], p[1], z) for p in ins.shell.tower_edge(i)]
 
 
+def _under_s(shell: Any, pts: list[tuple[float, float, float]], w: float, h: float) -> list[tuple[float, float, float]]:
+    """A spine's centre points lowered so its flat top, w wide and straight between them, stands at most SPINE_OVER_S
+    over S, on S's cross slope and over its hollows (the deck's layer starts at S); by far less than its depth."""
+    out = list(pts)
+    for _ in range(SPINE_UNDER_PASSES):
+        drop = [0.0] * len(out)
+        for k, (a, b) in enumerate(zip(out, out[1:])):
+            length = math.dist(a[:2], b[:2])
+            if length <= 0.0:
+                continue
+            across = (-(b[1] - a[1]) / length * w / 2, (b[0] - a[0]) / length * w / 2)
+            over = max(a[2] + (b[2] - a[2]) * t + h / 2 - shell.height(a[0] + (b[0] - a[0]) * t + side * across[0],
+                                                                       a[1] + (b[1] - a[1]) * t + side * across[1])
+                       for t in SPINE_UNDER_AT for side in (-1.0, 1.0))
+            if over > SPINE_OVER_S:
+                drop[k], drop[k + 1] = max(drop[k], over), max(drop[k + 1], over)
+        drop[0] = 0.0     # the spring end keeps its height: the spines' soffit there is the dry zone's top
+        out = [(p[0], p[1], p[2] - d) for p, d in zip(out, drop)]
+    return out
+
+
 def spine_curves_of(ins: Inputs, n: int = SPINE_SAMPLES) -> list[dict[str, Any]]:
     """Each spine's centre: S less half its depth, eased over dims.SPINE_EASE from its spring's height where the two
-    differ (a spring set back off the tower edge's line, seat_on_face)."""
+    differ (a spring set back off the tower edge's line, seat_on_face), and kept under S (_under_s)."""
     out = []
     for i in range(len(ins.towers)):
         w, h = ins.spine_section[i]
@@ -661,7 +686,8 @@ def spine_curves_of(ins: Inputs, n: int = SPINE_SAMPLES) -> list[dict[str, Any]]
         off = z - (line[0][2] - h / 2)
         pts = [(p[0], p[1], p[2] - h / 2 + off * max(0.0, 1.0 - math.dist(p[:2], line[0][:2]) / dims.SPINE_EASE))
                for p in line]
-        out.append({K_TOWER: ins.shell.seats[i].key, K_SPRING: (sp[0], sp[1], z), K_POINTS: pts, K_SECTION: (w, h)})
+        out.append({K_TOWER: ins.shell.seats[i].key, K_SPRING: (sp[0], sp[1], z),
+                    K_POINTS: _under_s(ins.shell, pts, w, h), K_SECTION: (w, h)})
     return out
 
 

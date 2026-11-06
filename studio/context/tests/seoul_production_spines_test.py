@@ -17,6 +17,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
+import seoul_rows as sr  # noqa: E402
 import seoul_production_spines as sp  # noqa: E402
 
 TOL = 1e-6
@@ -150,16 +151,23 @@ def check_hangers_level():
                                                               for h in hangers[1:]))
 
 
+CURVE_DEPTH = 6.0    # check_hangers_curve's spine section's depth
+
+
 def check_hangers_curve():
     # a rising curve from a seat at r 250, z 120 to the crown over the centre at z 220
     pts = [(250.0 - k * 25.0, 0.0, 120.0 + 100.0 * k / 10) for k in range(11)]
-    spine = sp.curve_spine(90, pts, (4.0, 6.0), sp.SEAT_ROOF)
+    spine = sp.curve_spine(90, pts, (4.0, CURVE_DEPTH), sp.SEAT_ROOF)
     hangers = sp.ring_hangers(mock_rings(), [spine], ARCHIVE, PRODUCTION, HOUSE_ID)
     for h, ring in zip(hangers, mock_rings()):
         mid = (ring["InnerR"] + ring["OuterR"]) / 2
         check("curve hanger plumb over the band's mid radius " + ring["Id"],
               abs(h["A"][0] - h["B"][0]) <= TOL and abs(h["A"][0] - mid) <= 1e-6, repr(h))
-        check("curve hanger top on the curve " + ring["Id"], sp.on_line(h["A"], pts) <= 1e-6)
+        saddle = h[sp.HANGER_SADDLE]
+        soffit = [(p[0], p[1], p[2] - CURVE_DEPTH / 2) for p in pts]
+        check("curve hanger's saddle seated on the soffit " + ring["Id"], sp.on_line(saddle[sp.SADDLE_SEAT], soffit) <= 1e-6)
+        check("curve hanger's saddle under the soffit, flat on the hanger's top, upright uphill " + ring["Id"],
+              _saddle_fits(saddle, h, soffit), repr(saddle))
         check("curve hanger foot in the ring " + ring["Id"], abs(h["B"][2] - (ring["ZMax"] - ENGAGE)) <= TOL)
 
 
@@ -188,6 +196,24 @@ def check_hangers_crown():
     check("the production hangers take their own bearing's archive id", got == [want[b] for b in bearings], repr(got))
     check("the others are house ids, none repeated", [h["Id"] for h in hangers[len(spines):]]
           == [HOUSE_ID % n for n in range(1, 2 * len(spines) + 1)])
+
+
+def _saddle_fits(saddle, h, soffit):
+    """The wedge's corners: its lowest flat on the hanger's top, its sloped top on the soffit's line within tolerance."""
+    corners = sr.corners([sr.SHAPE_WEDGE, *saddle[sp.SADDLE_C], *saddle[sp.SADDLE_SIZE], *saddle[sp.SADDLE_ANGLES], "", 0,
+                          "", 0])
+    low = min(c[2] for c in corners)
+    flat = sorted(c[2] for c in corners)[:4]
+    on_top = abs(low - h["A"][2]) <= 1e-9 and max(flat) - low <= 1e-9
+    top = [c for c in corners if c[2] > low + 1e-9]
+    under = all(_soffit_at(soffit, c) - c[2] >= -1e-9 and _soffit_at(soffit, c) - c[2] <= 2 * sp.SADDLE_SET for c in top)
+    return len(top) == 2 and on_top and under
+
+
+def _soffit_at(soffit, c):
+    """A rising straight soffit's z at a point's radius (check_hangers_curve's curve runs along x)."""
+    a, b = soffit[0], soffit[-1]
+    return a[2] + (b[2] - a[2]) * (c[0] - a[0]) / (b[0] - a[0])
 
 
 def check_geometry():

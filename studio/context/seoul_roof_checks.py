@@ -18,7 +18,7 @@ API (seoul_roof's module contract)
                      carrying Exposed: the columns and beam at a tower's glass, beside the seats) at least
                      dims.BEAM_GAP, and every other row (fixtures, speakers, pylons, columns, cross members) at least
                      dims.FIXTURE_CLEAR, a Roof row at a seat at least dims.BEAM_GAP from any; the primary hangers
-                     (the spine-hanger contacts) may touch; the radial trusses (the spines replace them) and answer
+                     and their saddles (the spine-hanger contacts) may touch; the radial trusses (the spines replace them) and answer
                      137's dropped beams (dims.DROPPED_RIG) are left out (INFO);
                    and every Roof row over a terrace (the hull of its joint's end points) at least
                      dims.TERRACE_HEADROOM over its floor (the joint's terrace z)
@@ -29,7 +29,7 @@ API (seoul_roof's module contract)
                  wrote them (seoul_stadium_checks.coplanar and solids), the offenders counted by module pair
       budget     the Roof's parts per module and in all; once every module builds, inside dims.BUDGET_MIN to
                  dims.BUDGET_MAX (answers 130 and 145)
-      heights    the built top (the highest Roof row within HEIGHT_PROBE of the point) over the stage's centre and each
+      heights    the built top (the highest Roof row's height at the point, of the rows within HEIGHT_PROBE of it) over the stage's centre and each
                  mouth's crown between S's height there (the shell's params, seoul_roof.heights) and that plus
                  dims.skin_up(), HEIGHT_TOL either way; the section's Lowest the Roof rows' lowest z, at or over the
                  dry zone's top (seoul_roof.dry_zone_of's ZMax, the contract's lowest underside)
@@ -73,6 +73,8 @@ JOINT_TOL = sc.kit_detail("JOINT_TOL")   # Kit.Detail.JOINT_TOL: flush contact, 
 CELL = 16.0               # studs: the 3-D hash's cell over the Roof rows (about two rib pitches)
 HEIGHT_PROBE = 2.0        # studs: the Roof rows within this of a height probe's plan point give its built top
 HEIGHT_TOL = 1.0          # studs: a built top's slack either way of its band (flat pieces on the curved shell)
+PLUMB_NZ = 1e-6           # a face whose normal's z share is under this is plumb: it has no height over a plan point
+ON_FACE = 1e-6            # studs: a plan point this close to a face's plan polygon lies on it
 MEMBER_TOL = 0.5          # studs: a member's top-face centre this close to S lies on the deck line (a piece's sag)
 PROBE_SIZE = 1e-6         # studs: a row's plan size shrunk to this leaves its top face's centre (top_centre)
 EPS = 1e-12
@@ -547,14 +549,46 @@ class Probe(NamedTuple):
     deck: float        # S's design height there
 
 
+def _nearest_in(hull: Sequence[geom.Point2], xy: geom.Point2) -> geom.Point2:
+    """The point of a convex footprint nearest a plan point (the point itself inside it)."""
+    if sc.point_distance(hull, xy) <= 0.0:
+        return xy
+    best, least = xy, math.inf
+    for a, b in zip(hull, list(hull[1:]) + [hull[0]]):
+        e = (b[0] - a[0], b[1] - a[1])
+        ll = e[0] * e[0] + e[1] * e[1]
+        u = 0.0 if ll <= 0.0 else max(0.0, min(1.0, ((xy[0] - a[0]) * e[0] + (xy[1] - a[1]) * e[1]) / ll))
+        q = (a[0] + e[0] * u, a[1] + e[1] * u)
+        d = math.dist(q, xy)
+        if d < least:
+            best, least = q, d
+    return best
+
+
+def top_at(s: Solid, xy: geom.Point2) -> float:
+    """The solid's top over the plan point of its footprint nearest xy: the highest of its faces' planes over that
+    point, on the faces whose plan polygons hold it (brief 46 item 14: a board's height at the probe, not its whole
+    top)."""
+    q = _nearest_in(_plan_hull(s), xy)
+    best = s.box[2]
+    for idx in sc.faces(list(s.points)):
+        pts = [s.points[i] for i in idx]
+        n = _cross(_sub(pts[1], pts[0]), _sub(pts[2], pts[0]))
+        if abs(n[2]) <= PLUMB_NZ * math.sqrt(_dot(n, n)) or sc.point_distance(sc.hull([(p[0], p[1]) for p in pts]), q) > ON_FACE:
+            continue
+        best = max(best, pts[0][2] - (n[0] * (q[0] - pts[0][0]) + n[1] * (q[1] - pts[0][1])) / n[2])
+    return best
+
+
 def built_top(roof_solids: Sequence[Solid], xy: geom.Point2, radius: float) -> Optional[float]:
-    """The highest Roof row's top within radius of a plan point, None when no row is."""
+    """The highest Roof row's top at a plan point (top_at) among the rows within radius of it, None when no row is."""
     best: Optional[float] = None
     for s in roof_solids:
         if _plan_box_apart(s.box, xy[0] - radius, xy[1] - radius, xy[0] + radius, xy[1] + radius):
             continue
         if sc.point_distance(_plan_hull(s), xy) <= radius:
-            best = s.box[5] if best is None else max(best, s.box[5])
+            top = top_at(s, xy)
+            best = top if best is None else max(best, top)
     return best
 
 
@@ -724,6 +758,8 @@ def production_tags(prod: dict[str, Any], dims: Any, exposed: Sequence[str] = ()
     tags = {i: PEER_EXPOSED for i in exposed}
     tags.update({e[ID]: PEER_RING for e in table.get(rig.RIG_RINGS, [])})
     tags.update({e[ID]: PEER_HANGER for e in table.get(rig.RIG_HANGERS, [])})
+    tags.update({e[rig.HANGER_SADDLE][rig.SADDLE_ID]: PEER_HANGER for e in table.get(rig.RIG_HANGERS, [])
+                 if rig.HANGER_SADDLE in e})
     for t in table.get(rig.RIG_TRUSSES, []):
         for key in (rig.TRUSS_CHORDS, rig.TRUSS_VERTICALS, rig.TRUSS_DIAGONALS):
             tags.update({e[ID]: PEER_TRUSS for e in t[key]})

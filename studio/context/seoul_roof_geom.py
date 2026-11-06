@@ -22,13 +22,14 @@ The parametrisation. S is the deck line (seoul_roof_dims' layers): the top of ev
     The surface: S(r, theta) = centre_z + K(theta, r) r ** p, with p = crown_power and the edge coefficient
       K(theta) = (Z(theta) - centre_z) / R(theta) ** p,
     smoothed in bearing inside the outline: K(theta, r) is K's triangular-weighted mean over theta +- w(r) (the
-    weight falling linearly from the middle to 0 at the window's ends), w = smooth_max (1 - r / R_in) ** SMOOTH_POWER
-    for r < R_in (the outline's least radius) and 0 beyond, eased into K(theta) (a smoothstep) over the first
-    BLEND_STEPS grid steps of w. The triangular weight leaves the mean's second derivative in bearing on K's values
-    alone (never its slope, which jumps at the tower edges' corners and runs steep at the springs), and the window
-    closing as a power of (1 - r / R_in) keeps S's radial curvature bounded where it closes. So S = centre_z at the root
-    with a level crown, S = Z exactly on the outline (where w is 0), S is C1 for r < R_in, and creases only along the
-    tower edges' corner rays outside R_in. S is defined everywhere (beyond the outline it
+    weight falling linearly from the middle to 0 at the window's ends), w the larger of smooth_max (1 - r / R_in) **
+    SMOOTH_POWER for r < R_in (the outline's least radius) and the outline window, outline_slope min(outline_band,
+    R - r) / r for r < R (so near the outline w opens with the distance in from it, whatever R_in is), and 0 past the
+    outline; eased into K(theta) (a smoothstep) over the first BLEND_STEPS grid steps of w. The triangular weight leaves
+    the mean's second derivative in bearing on K's values alone (never its slope, which jumps at the tower edges'
+    corners and steps and runs steep at the springs). The outline window spreads what a step in a tower edge's radius
+    or a mouth's spring would otherwise project inward along its ray as a cliff or crease. So S = centre_z at the root
+    with a level crown, S = Z exactly on the outline (where w is 0), and S is defined everywhere (beyond the outline it
     runs on), so a normal by central differences is good at the edge too.
 The spines: per tower, the plan line from the tower edge on its spine bearing (the truss's line) to the root, lifted
     onto S: the spines rise with the shell to the crown (answer 139). A spine's centre is S less half its depth.
@@ -98,6 +99,8 @@ class Params(NamedTuple):
     rib_pitch: float
     fan_ref: float
     fan_max: int
+    outline_band: float = 0.0    # the outline window's reach in from the outline, studs of arc at most (module docstring)
+    outline_slope: float = 0.0   # that window's half-width in arc per stud in from the outline
 
 
 class Seat(NamedTuple):
@@ -639,11 +642,19 @@ class Shell:
         whole = cycles * self._cum2[n] + TURN * self._cum[n] * cycles * (cycles - 1) / 2
         return whole + rest * cycles * self._cum[n] + part
 
+    def _window(self, theta: float, r: float) -> float:
+        """The smoothing window's half-width in bearing at (theta, r) (module docstring)."""
+        w = self.params.smooth_max * (1.0 - r / self.r_in) ** SMOOTH_POWER if r < self.r_in else 0.0
+        reach = self.edge_radius(theta) - r
+        if reach <= 0.0:
+            return w
+        return max(w, self.params.outline_slope * min(self.params.outline_band, reach) / r)
+
     def _k_smooth(self, theta: float, r: float) -> float:
         exact = self._k(theta)
-        if r >= self.r_in:
+        w = self._window(theta, r)
+        if w <= 0.0:
             return exact
-        w = self.params.smooth_max * (1.0 - r / self.r_in) ** SMOOTH_POWER
         blend = BLEND_STEPS * self._step
         mean = (self._integral2(theta + w) - 2.0 * self._integral2(theta) + self._integral2(theta - w)) / (w * w)
         if w < blend:

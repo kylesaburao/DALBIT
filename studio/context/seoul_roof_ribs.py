@@ -5,8 +5,9 @@ The suite: python3 studio/context/tests/seoul_roof_ribs_test.py
 What it builds (plan studs, z above the street; every size from seoul_roof_dims, Kit.Detail or named below)
 - Ribs: both pencil families of each lobe (seoul_roof_geom.ribs, mouths sampled dims.EDGE_SAMPLES), each rib a run of
   straight oak pieces dims.RIB_W across and dims.RIB_H deep whose top centre runs on S between stations: its ends,
-  every crossing it runs through, and more wherever a piece's chord would sag more than RIB_SAG_SHARE of dims.DECK_T
-  under S, so the lattice reads curved. A piece's up is S's normal at its middle squared to its chord, so its top lies
+  every crossing it runs through, more wherever a piece's chord would sag more than RIB_SAG_SHARE of dims.DECK_T under
+  S, so the lattice reads curved, and one where a chord would stand more than RIB_RISE over S (over a hollow or a crease,
+  seoul_roof_ribs_follow), so no top stands into the deck. A piece's up is S's normal at its middle squared to its chord, so its top lies
   tangent to S. Where two pieces of one rib meet at a station their top centres share the station's point on S; where
   the rib turns, both ends draw back by the inner corner's depth times the tangent of half the turn, so their inner
   corners meet and nothing overlaps.
@@ -15,7 +16,8 @@ What it builds (plan studs, z above the street; every size from seoul_roof_dims,
   rib's built pieces and fills: each piece ends where its first corner lands on one (on a piece's side, or its end in
   a station's reveal), or on any member its section meets first. An oak wedge fills the gap
   between a piece's square end and what it meets, at whatever angle: its leg across the end's lagging side (a rib met
-  aslant in plan), or up its depth (a rib pitched against a plumb face).
+  aslant in plan), or up its depth (a rib pitched against a plumb face). It turns tip down until its top stands at most
+  RIB_RISE over S, the piece's end drawing back so their bottom edges stay met.
 - Nodes: under each crossing inside both ribs' runs a dark bronze steel plate (dims.NODE_W square, dims.NODE_T thick,
   square to S's normal there, along the first family's rib), its top COPLANAR_SET under the lowest rib underside over
   its corners, dims.NODE_BOLTS brass bolt caps on its underside at its corners (centres one cap's diameter in from its
@@ -30,8 +32,9 @@ What it builds (plan studs, z above the street; every size from seoul_roof_dims,
   included): a node whose plate would meet a member or another part is left out (its ribs still cut at the crossing);
   a fill that would meet another part or lie in one plane with one is shortened clear (its tip drawn back toward its
   rib's end), left out only when even COPLANAR_SET long it meets; failing those, the shorter of two meeting rib pieces
-  is shortened from its end toward the other until that end lands on it (not at a station), else left out. Each is
-  counted and printed (WARN).
+  is shortened from its end toward the other until that end lands on it (not at a station), else keeps what clears it
+  from each end, else left out. Each is counted and printed (WARN).
+- A rib whose whole line lies inside the member it meets (its faces past each other) is not built, counted (WARN).
 The members' faces come from the shell and dims alone (members are plumb, as RowWriter.member builds them): a spine is
   its section's w wide about tower i's spine line (the ray at its spine angle from the root); a mouth's edge beam lies
   dims.EDGE_W inside its edge line (Shell.mouth at dims.EDGE_SAMPLES, chord by chord); a tower edge member
@@ -51,8 +54,8 @@ API (seoul_roof's module contract)
         this module's seoul_roof.MODULE_ROWS range; never a rebuild), with the spine sections of
         seoul_roof.spine_curves_of(seoul_roof.inputs(ctx)) for the members' stand-ins: two pieces of one rib whose
         facing ends lie within STATION_REACH meet at a station (their top centre lines within JOINT_TOL of each other,
-        at a point on S); every other piece end touches a member's stand-in or another lattice part within JOINT_TOL
-        (but those at the crown hub's clearance, dims.HUB_CLEAR); every plate square to S's normal and at least RIB_H
+        at a point on S); every other piece end touches a member's stand-in or another lattice part (the exact
+        distance from the end to it at most JOINT_TOL, but those at the crown hub's clearance, dims.HUB_CLEAR); every plate square to S's normal and at least RIB_H
         and COPLANAR_SET under S; no coplanar overlap and no interpenetration among the lattice's parts; no lattice
         part inside a member's volume; every model at most seoul_plan.CHUNK parts; the part count by kind (INFO). With
         no lattice rows in the tables, one INFO line says so.
@@ -70,17 +73,16 @@ import seoul_rows as rows
 import seoul_stadium_checks as sc
 from seoul_roof_ribs_layout import (
     C_PLATE, C_RIB, COPLANAR_SET, END_CORNERS, END_TOP, GROUP, INFO, JOINT_TOL, MODEL_LATTICE, N_NO_FILL, N_NO_NODE,
-    N_NO_PIECE, N_NO_STOP, N_OFF_SOLID, N_SHORT, N_UNRESOLVED, NORMAL_DOT, PEN_TOL, PENDING, TOP_CORNERS, WARN, X_AXIS, Y_AXIS,
+    N_NO_PIECE, N_NO_RUN, N_NO_STOP, N_OFF_SOLID, N_SHORT, N_UNRESOLVED, NORMAL_DOT, PEN_TOL, PENDING, STATION_REACH_SHARE, TOP_CORNERS, WARN, X_AXIS, Y_AXIS,
     Lattice, Members, Vec, angles, lattice, part_row, sizes)
 
 Check = tuple[bool, str]
-STATION_REACH_SHARE = 0.5   # two pieces of one rib whose facing ends' top centres lie within this share of the rib's
-                            # width meet at a station (a cut across a first family rib leaves at least its width)
 F_META, F_MODEL = "meta", "model"           # the Parts rows' fields (seoul_rows.FIELDS)
 META_SOURCE, META_COMPONENT = 0, 2          # a decoded Meta row's sourceId and component columns
 OWN_MODULE = os.path.splitext(os.path.basename(__file__))[0]   # this module's name in seoul_roof.MODULES
 PARALLEL_SQ = 1e-12         # two unit directions whose cross product's square is under this are parallel
 PROJECT_STEPS = 6           # fixed-point steps of a plate's up line onto S (each shrinks the miss by S's slope)
+BOX_CORNERS = 8              # a box row's corners (a wedge has fewer)
 CELL = 8.0                  # studs: the contact search's hash cell (over a piece's end and a node's reach)
 
 
@@ -152,7 +154,7 @@ def _counts_line(counts: dict[str, int]) -> str:
 
 def _left_out(counts: dict[str, int]) -> int:
     return sum(counts[k] for k in (N_NO_NODE, N_NO_FILL, N_SHORT, N_UNRESOLVED, N_NO_STOP, N_NO_PIECE,
-                                   N_OFF_SOLID))
+                                   N_OFF_SOLID, N_NO_RUN))
 
 
 def sections(curves: Sequence[dict[str, Any]]) -> list[tuple[float, float]]:
@@ -266,10 +268,32 @@ def _box_of(points: Sequence[Vec]) -> tuple[list[float], list[float]]:
     return [min(p[k] for p in points) for k in range(3)], [max(p[k] for p in points) for k in range(3)]
 
 
-def _ends(b: Built, ends: list[tuple[int, bool]], solids: list[Sequence[Vec]], shell: geom.Shell,
-          hub: float) -> list[Check]:
-    """Every piece end that is not a station touches another solid (a member's stand-in or a lattice part): one of its
-    end corners lies within JOINT_TOL of a solid's every face plane; ends at the crown hub's clearance aside."""
+def _end_touches(corners: Sequence[Vec], high: bool, other: Sequence[Vec]) -> bool:
+    """Whether a piece's end lies within JOINT_TOL of a solid by the exact distance (edge to edge, or a solid's corner
+    on the end's face): the end as a slice of the piece JOINT_TOL thick."""
+    import seoul_roof_checks as whole   # its exact distance; it reads the facade, loaded by then
+    length = math.dist(corners[X_AXIS[0]], corners[X_AXIS[1]])
+    share = min(1.0, JOINT_TOL / length)
+    pts = list(corners)
+    for end, back in zip(END_CORNERS[high], END_CORNERS[not high]):
+        pts[back] = _at3(corners[end], _sub(corners[back], corners[end]), share)
+    return whole.convex_distance(_slice_solid(whole, pts), _slice_solid(whole, other)) <= JOINT_TOL
+
+
+def _at3(a: Sequence[float], d: Sequence[float], k: float) -> Vec:
+    return (a[0] + d[0] * k, a[1] + d[1] * k, a[2] + d[2] * k)
+
+
+def _slice_solid(whole: Any, points: Sequence[Vec]) -> Any:
+    pts = tuple(tuple(p) for p in points)
+    return whole.Solid(rows.SHAPE_BOX if len(pts) == BOX_CORNERS else rows.SHAPE_WEDGE, "", 0, pts, whole._box3(pts))
+
+
+def loose_ends(b: Any, ends: list[tuple[int, bool]], solids: list[Sequence[Vec]], shell: geom.Shell,
+               hub: float) -> tuple[list[tuple[int, bool]], int]:
+    """The piece ends touching no other solid (a member's stand-in or a lattice part: the exact distance from the end
+    to the solid at most JOINT_TOL, an end corner within JOINT_TOL of a solid's every face plane settling most at once),
+    and how many lie at the crown hub's clearance and aren't asked to. solids: the stand-ins, then b's parts."""
     grid: dict[tuple[int, int, int], list[int]] = {}
     for k, pts in enumerate(solids):
         lo, hi = _box_of(pts)
@@ -293,8 +317,16 @@ def _ends(b: Built, ends: list[tuple[int, bool]], solids: list[Sequence[Vec]], s
             if any(max(_dot(_sub(c, q), m) for q, m in planes[k]) <= JOINT_TOL for c in corners):
                 touch = True
                 break
-        if not touch:
-            loose.append(i + 1)
+        if not touch and not any(_end_touches(b.corners[i], high, solids[k]) for k in near - {own}):
+            loose.append((i, high))
+    return loose, at_hub
+
+
+def _ends(b: Built, ends: list[tuple[int, bool]], solids: list[Sequence[Vec]], shell: geom.Shell,
+          hub: float) -> list[Check]:
+    """Every piece end that is not a station touches another solid (loose_ends)."""
+    found, at_hub = loose_ends(b, ends, solids, shell, hub)
+    loose = [i + 1 for i, _ in found]
     return [(len(loose) == 0, "every rib piece end off a station touches a member or another lattice part within "
              "JOINT_TOL (%d ends, %d at the crown hub's clearance; %d loose: %s)" % (len(ends), at_hub, len(loose),
                                                                                     loose[:8]))]

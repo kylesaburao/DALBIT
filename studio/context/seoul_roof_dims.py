@@ -38,6 +38,9 @@ DRY_MARGIN = 8.0          # the mouths' edges stay at least this far outside the
 # --- the surface's evaluation (seoul_roof_geom) ----------------------------------------------------------------------
 SMOOTH_MAX_DEG = 180.0    # the angular smoothing's half-width at the centre, falling to 0 at the nearest edge
 SMOOTH_GRID = 3600        # samples of the edge's coefficient round the turn (0.1 degree)
+OUTLINE_BAND = 16.0       # near the outline the window opens with the distance in from it, up to this many studs of arc
+                          # (brief 46 item 14: the steps and springs of the outline spread, the outline stays put)
+OUTLINE_SLOPE = 2.0       # the window's half-width, studs of arc per stud in from the outline
 NORMAL_STEP = 0.25        # the central-difference step of the surface's gradient
 EDGE_SAMPLES = 48         # points per mouth when an edge or outline is sampled
 
