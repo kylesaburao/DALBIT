@@ -21,7 +21,9 @@ export type Window = { pan: number, low: number, high: number }
 export type Classes = { out: Window, down: Window, inward: Window }
 -- the plan's Names.LaserAim
 export type Names = { Out: string, Wall: string, Speaker: string, Down: string }
--- the plan fields a laser's scan and head clip read (the venue's SeoulShowPlan)
+local BeamLimit = require("./BeamLimit")
+
+-- the plan fields a laser's scan and head clips read (the venue's SeoulShowPlan)
 export type Plan = {
 	Root: { z: number },
 	Production: {
@@ -29,6 +31,7 @@ export type Plan = {
 		Fixtures: { { BindingKey: string, Aim: string? } },
 		Spots: { Floor: { Centre: { x: number, y: number } } },
 		LaserMinZ: number,
+		Landings: { BeamLimit.LandingRow },
 	},
 }
 

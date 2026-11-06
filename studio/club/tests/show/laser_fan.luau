@@ -271,6 +271,7 @@ local limit = BeamLimit.new({
 	centreX = AT.X,
 	centreY = -AT.Z,
 	floorZ = -1000,
+	zTop = 2000,
 })
 local limited = newFan(table.freeze({
 	polygons = limit.polygons,
@@ -280,6 +281,7 @@ local limited = newFan(table.freeze({
 	radius = REACH / 2,
 	topY = limit.topY,
 	floorY = limit.floorY,
+	ceilY = limit.ceilY,
 }))
 local limitedModel, limitedBeams = laser("LaserB")
 local b2 = LaserFan.bind(limited, limitedModel)
@@ -327,6 +329,10 @@ local PLAN: LaserScan.Plan = {
 		},
 		Spots = { Floor = { Centre = { x = AT.X, y = -AT.Z + 100 } } },
 		LaserMinZ = MIN_Z,
+		-- a landing 40 along plan x of the lens, its head height just over the lens: own or another's, the same
+		Landings = {
+			{ C = { x = AT.X + 40, y = -AT.Z, z = 0 }, S = { x = 4, y = 4, z = 0 }, Yaw = 0, Limit = AT.Y + 5 },
+		},
 	},
 }
 local SCAN_VALUES = table.clone(VALUES) :: any
@@ -428,6 +434,34 @@ check(
 	near(after1.Y, before1.Y) and (after1 - before1).Magnitude > 1,
 	"a clipped beam keeps sweeping at the clip's height"
 )
+-- a landing: the beam that would cross its head height ends at its edge, and a raised one passes it. An Out window a
+-- quarter turn wide reaches the box's bearing at x -1
+local wide = LaserFan.new({
+	values = (function(): any
+		local v = table.clone(SCAN_VALUES) :: any
+		v.scan = {
+			out = { pan = QUARTER, low = 0, high = rad(45) },
+			down = CLASSES.down,
+			inward = CLASSES.inward,
+		}
+		return v
+	end)(),
+	seq = seq,
+	paramsFor = function(_: string): any
+		return PARAMS
+	end,
+	plan = PLAN,
+	warn = warnOnce,
+})
+local wideModel, wideBeams = laser("ScanO")
+local w = LaserFan.bind(wide, wideModel)
+hitAt = nil
+LaserFan.write(wide, w, scanFrame(-1, 0), colours, 1 / 60)
+local _, atLanding = worldOf(wideModel:FindFirstChild(R.Lens), wideBeams[1])
+check(near(atLanding, 38), "a level beam at a landing ends at its edge")
+LaserFan.write(wide, w, scanFrame(-1, 1), colours, 1 / 60)
+local _, overLanding = worldOf(wideModel:FindFirstChild(R.Lens), wideBeams[1])
+check(overLanding > 38 + 1, "a beam over the landing's head height passes it")
 -- casts: y alone casts; a still beam writes nothing before the refresh, and casts at it; rest forgets y
 table.clear(rays)
 LaserFan.write(scanFan, s, scanFrame(0.5, 0.75), colours, 1 / 60)

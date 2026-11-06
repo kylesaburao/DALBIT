@@ -7326,11 +7326,12 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                (Frame.PaSteel too) don't stop it (StadiumLaserStops). A still
                beam recasts every ConeRefresh seconds. Only where the cast
                hits nothing, BeamLimit stands in for what isn't streamed in:
-               the roof's dry zone outline and the floor from the plan. A cast
-               runs only as far as BeamLimit.aboveHeads allows, so a beam aimed
-               down ends at the plan's LaserMinZ, still moving, and none goes
-               under it. The client's plan has no landings, so a beam isn't
-               shortened over a pylon landing.
+               the roof's dry zone outline, up to its ZTop for a lens above
+               ZMax, and the floor from the plan. A cast runs only as far as
+               BeamLimit.aboveHeads and clearOfLandings allow, so a beam aimed
+               down ends at the plan's LaserMinZ, still moving, and one that
+               would pass through a head on a pylon landing, its own pylon's
+               too, ends where it enters that landing's head height.
 Haze           36 emitter cells over the floor annulus, thin always and
                thicker with the set's energy (StadiumHaze, StadiumHazePlan). Nothing
                replicates per frame; the client folders are

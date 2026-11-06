@@ -43,7 +43,7 @@ export type Plan = {
 		Fixtures: { { BindingKey: string, Pylon: number } },
 		Spots: { Floor: { Centre: { x: number, y: number }, Z: number } },
 	},
-	Roof: { DryZone: { Polygons: { { BeamLimit.Point } }, ZMax: number } }?,
+	Roof: { DryZone: { Polygons: { { BeamLimit.Point } }, ZMax: number, ZTop: number } }?,
 }
 -- the DryZone module's API this reads (ReplicatedStorage.DalbitSky.DryZone)
 export type DryZone = { inside: BeamLimit.Inside }
@@ -86,6 +86,7 @@ local function limitOf(plan: Plan, dryZone: DryZone?, warn: Warn): BeamLimit.Lim
 	return BeamLimit.new({
 		polygons = roof.DryZone.Polygons,
 		zMax = roof.DryZone.ZMax,
+		zTop = roof.DryZone.ZTop,
 		ground = plan.Root.z,
 		inside = dryZone.inside,
 		centreX = floor.Centre.x,
