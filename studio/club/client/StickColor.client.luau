@@ -1,6 +1,9 @@
 --!strict
--- The glowsticks follow ECLIPSE's colour (brief 27, the user: "when inside ECLIPSE club, the glowsticks color follow
--- the club's color. Outside, they remain purple."): inside the club (ClubLife's ClubMin..ClubMax, vestibule included,
+-- The glowsticks follow their venue's colour (brief 27, the user: "when inside ECLIPSE club, the glowsticks color follow
+-- the club's color. Outside, they remain purple."; brief 46 item 51 for the stadium). Which venue: the one the player's
+-- root is in (VenueHere.at, StickTone.source). In a venue with no ClubRig (the stadium) its own Configuration gives the
+-- box, the wash (VenueStickWash, VenueRigSession's) and a crowd folder scanned beside ECLIPSE's; anywhere else every value
+-- is ClubLife's, ECLIPSE's alone, as below. Inside the club (ClubLife's ClubMin..ClubMax, vestibule included,
 -- the zone of the crowd) every glowstick, a player's or the crowd's, takes the wash colour of ClubRig on this client,
 -- the Neon stick and its PointLight alike; outside it is the stick's own colour (StickColor, StickLightColor).
 -- The wash is ClubRig's one source: it writes it on ClubLife as the attribute StickWashAttribute names, on this client
@@ -25,6 +28,8 @@ local RunService = game:GetService("RunService")
 local N = require("./ClubClientNames")
 local ThrowNames = require("./ClubThrowNames")
 local StickTone = require("./StickTone")
+local VenueHere = require("./VenueHere")
+local VenueNames = require("./VenueNames")
 local C, G, CLASS = N.Config, N.Geometry, N.Class
 
 local player = Players.LocalPlayer
@@ -32,6 +37,23 @@ local life = ReplicatedStorage:WaitForChild(N.Inst.ClubLife)
 -- an attribute of ReplicatedStorage.ClubLife: any, as attributes are (numbers, strings, colours by name)
 local function cfg(name: string): any
 	return life:GetAttribute(name)
+end
+
+-- an attribute of a venue's Configuration: any, as cfg's
+local function attrOf(config: Instance, name: string): any
+	return config:GetAttribute(name)
+end
+
+local function configOf(id: string): Instance?
+	return VenueHere.config(id)
+end
+
+-- the Configuration whose box and wash the sticks read now (the header's); nothing allocated, so a frame may ask
+local function venueConfig(): Instance
+	local character = player.Character
+	local root = if character ~= nil then character:FindFirstChild(N.Character.RootPart) else nil
+	local here = if root ~= nil and root:IsA(CLASS.BasePart) then VenueHere.at((root :: BasePart).Position) else nil
+	return StickTone.source(here, VenueNames.Default, life :: Instance, configOf)
 end
 
 type Stick = { part: BasePart, light: PointLight? }
@@ -59,11 +81,18 @@ local function scan()
 			end
 		end
 	end
-	local crowd = workspace:FindFirstChild(cfg(C.CrowdFolder))
-	if crowd ~= nil then
-		for _, body in crowd:GetChildren() do
-			add(body)
+	local function addCrowd(folder: string)
+		local crowd = workspace:FindFirstChild(folder)
+		if crowd ~= nil then
+			for _, body in crowd:GetChildren() do
+				add(body)
+			end
 		end
+	end
+	addCrowd(cfg(C.CrowdFolder))
+	local venue = venueConfig()
+	if venue ~= life then
+		addCrowd(attrOf(venue, C.CrowdFolder))
 	end
 	local floor = workspace:FindFirstChild(ThrowNames.Inst.Floor)
 	if floor ~= nil then
@@ -98,11 +127,12 @@ end
 local function paintNow(s: Stick)
 	local part = s.part
 	local mix = mixOf[part]
+	local venue = venueConfig()
 	if mix == nil then
-		mix = StickTone.birth(StickTone.inside(part.Position, cfg(G.ClubMin), cfg(G.ClubMax)))
+		mix = StickTone.birth(StickTone.inside(part.Position, attrOf(venue, G.ClubMin), attrOf(venue, G.ClubMax)))
 		mixOf[part] = mix
 	end
-	paint(s, mix, cfg(cfg(C.StickWashAttribute)), cfg(C.StickColor), cfg(C.StickLightColor))
+	paint(s, mix, attrOf(venue, cfg(C.StickWashAttribute)), cfg(C.StickColor), cfg(C.StickLightColor))
 end
 
 -- a stick's light that arrives after the stick: one wait per stick, dropped when the light comes, at each scan once
@@ -180,10 +210,11 @@ local rendered = RunService.RenderStepped:Connect(function(dt: number)
 	if #sticks == 0 then
 		return
 	end
-	local wash: Color3? = cfg(cfg(C.StickWashAttribute))
+	local venue = venueConfig()
+	local wash: Color3? = attrOf(venue, cfg(C.StickWashAttribute))
 	local reduce = cfg(C.ReduceMotion)
 	local calm = reduce ~= nil and player:GetAttribute(reduce) == true
-	local lo, hi, fade = cfg(G.ClubMin), cfg(G.ClubMax), cfg(C.StickFade)
+	local lo, hi, fade = attrOf(venue, G.ClubMin), attrOf(venue, G.ClubMax), cfg(C.StickFade)
 	local own, ownLight = cfg(C.StickColor), cfg(C.StickLightColor)
 	for _, s in sticks do
 		local part = s.part

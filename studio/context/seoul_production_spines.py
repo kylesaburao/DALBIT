@@ -8,14 +8,9 @@ here imports or calls the towers' roof seat (seoul_towers_roof_seat), whose face
 rig_envelopes, which reads this file's seats.
 
 API (plan studs, z above the street; a truss row {Azimuth, Chords, Verticals, Diagonals} of beams {Id, A, B, W, H})
-    SEAT_ROOF, SEAT_BEAM, SEAT_OUTLINE, SEAT_END   where a seat came from: the roof's spring, or (PROVISIONAL) an
-                                        exposed beam's drum-facing face, the tower's loft outline or the truss's own
-                                        outer face
+    SEAT_ROOF                           where a seat comes from: the roof's spring
     axis(truss, centre) -> Axis: the truss's plan axis from its inner end (nearer centre, the rings' centre) outward
     seat_along(truss, centre, point) -> (s, lateral): a point's distance out along the axis and off it, in plan
-    outline_seat(truss, centre, outline_at, heights) -> s or None: the first place out along the axis where the truss's
-        section (its envelope's half width each side of the axis) meets a polygon of outline_at(z) at any z of heights;
-        None when none is met within the truss's length
     reach(truss, centre) -> how far the truss's outer face (its envelope's: the end vertical's half width) stands past
         its chords' outer end, along the axis
     outer_face(truss, centre) -> the outer face's distance out along the axis (length + reach)
@@ -29,10 +24,9 @@ API (plan studs, z above the street; a truss row {Azimuth, Chords, Verticals, Di
     on_line(point, line) -> the 3-D distance from a point to a polyline
     roof() -> seoul_roof or None; has_curves() -> whether the roof is here and exposes its spine curves
     tower_outlines(ctx) -> outline_at(z) -> [polygon per tower]: each tower's loft outline at z as s4 builds it
-        (seoul_towers_loft.loft with its own SOURCE, seoul_towers_facade.envelope), or None while the loft isn't here
+        (seoul_towers_loft.loft with its own SOURCE, seoul_towers_facade.envelope); raises if the loft isn't here
     box_polygon(box) -> an envelope's plan outline
-    beam_seat(truss, centre, beams) -> s or None: where the truss's section meets a kept beam's drum-facing face
-    seats(ctx, trusses, centre, beams) -> [(s, seat point, source)]: each truss's seat (seats' docstring); s the
+    seats(ctx, trusses, centre) -> [(s, seat point, source)]: each truss's seat (seats' docstring); s the
         seat's distance out along the axis, where trim puts the truss's outer face; only while the roof has no spine
         curves (they replace the trusses, answer 123)
     curves(ctx, trusses, centre) -> [spine] per truss from the roof's spine curves, or None while the roof has none
@@ -68,9 +62,6 @@ import seoul_production_rig as rig  # noqa: E402
 
 # ---------------------------------------------------------------------------------------------------- names
 SEAT_ROOF = "roof"          # the roof's spring for the truss (seoul_roof.roof_springs, role ROOF["RoleSpine"])
-SEAT_OUTLINE = "outline"    # PROVISIONAL: where the truss meets a tower's loft outline (s4's loft as built)
-SEAT_BEAM = "beam"          # PROVISIONAL: a kept collecting beam's drum-facing face (answer 142: SKY GATE's beam 002)
-SEAT_END = "end"            # PROVISIONAL: the truss's own outer face, while none of the others is here
 
 SPINE_AZIMUTH, SPINE_SOURCE, SPINE_SEAT, SPINE_LINE, SPINE_HANG, SPINE_W, SPINE_H = (
     "Azimuth", "Source", "Seat", "Line", "Hang", "W", "H")
@@ -111,7 +102,6 @@ SADDLE_SLOPE_MIN = 1e-6     # a Hang flatter than this takes no saddle (a level 
 SADDLE_SET = 0.01           # studs: a saddle's sloped top stands this under the soffit line: the built bays leave the line by
                             # about this much
 HANG_TOL = 1e-3    # studs: a Hang point this far past a ring's band edge still lies over the band
-CROSS_TOL = 1e-12  # a cross product this near zero: the axis runs along that facet
 
 Axis = namedtuple("Axis", "inner out length")
 TRUSS_KEYS = (rig.TRUSS_CHORDS, rig.TRUSS_VERTICALS, rig.TRUSS_DIAGONALS)
@@ -149,39 +139,6 @@ def depth(truss):
     zs = [p[2] for a, b in _chord_ends(truss) for p in (a, b)]
     return (box["C"][2] - box["S"][2] / 2, box["C"][2] + box["S"][2] / 2, min(zs), (min(zs) + max(zs)) / 2,
             box["S"][1] / 2)
-
-
-def _ray_hit(origin, d, poly):
-    """The smallest t >= 0 where origin + t d meets an edge of poly, or None."""
-    best = None
-    n = len(poly)
-    for k in range(n):
-        p, q = poly[k], poly[(k + 1) % n]
-        ex, ey = q[0] - p[0], q[1] - p[1]
-        den = d[0] * ey - d[1] * ex
-        if abs(den) < CROSS_TOL:
-            continue
-        t = ((p[0] - origin[0]) * ey - (p[1] - origin[1]) * ex) / den
-        u = ((p[0] - origin[0]) * d[1] - (p[1] - origin[1]) * d[0]) / den
-        if t >= 0 and 0 <= u <= 1 and (best is None or t < best):
-            best = t
-    return best
-
-
-def outline_seat(truss, centre, outline_at, heights):
-    """The first s out along the axis where the truss's section meets an outline (module docstring), or None when
-    none is met within its outer face."""
-    ax = axis(truss, centre)
-    half = depth(truss)[4]
-    best = None
-    for z in heights:
-        for poly in outline_at(z):
-            for side in (-half, 0.0, half):
-                origin = (ax.inner[0] - side * ax.out[1], ax.inner[1] + side * ax.out[0])
-                t = _ray_hit(origin, ax.out, poly)
-                if t is not None and t <= ax.length + reach(truss, centre) and (best is None or t < best):
-                    best = t
-    return best
 
 
 # ---------------------------------------------------------------------------------------------------- the trim
@@ -393,10 +350,11 @@ def has_curves():
 
 def tower_outlines(ctx):
     """outline_at(z) -> [polygon per tower, in seoul_towers_values.TOWERS order]: each tower's loft (its own SOURCE, as
-    s4 builds it) interpolated at z, or None while the loft isn't here."""
+    s4 builds it) interpolated at z. Raises if the loft isn't here."""
     loft, facade, values = _sibling(LOFT["Stem"]), _sibling(LOFT["Facade"]), _sibling(LOFT["Values"])
     if loft is None or facade is None or values is None or not hasattr(loft, LOFT["Loft"]):
-        return None
+        raise RuntimeError("seoul_production_spines.tower_outlines: %s, %s or %s is missing"
+                           % (LOFT["Stem"], LOFT["Facade"], LOFT["Values"]))
     records = [{LOFT["RecordKey"]: row[LOFT["KeyCol"]],
                 LOFT["RecordRings"]: getattr(loft, LOFT["Loft"])(ctx, row[LOFT["KeyCol"]])[1]}
                for row in getattr(values, LOFT["Towers"])]
@@ -423,40 +381,12 @@ def box_polygon(box):
             for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
 
 
-def beam_seat(truss, centre, beams):
-    """The first s out along the axis where the truss's section meets the drum-facing face of a beam's envelope
-    (rig.beam_envelope) whose z band holds the truss's mid height, within its outer face; or None."""
-    mid = depth(truss)[3]
-    boxes = [rig.beam_envelope(b) for b in beams]
-    polys = [box_polygon(e) for e in boxes if abs(mid - e["C"][2]) <= e["S"][2] / 2]
-    return outline_seat(truss, centre, lambda z: polys, (mid,)) if len(polys) > 0 else None
-
-
-def _at(truss, centre, s, z):
-    ax = axis(truss, centre)
-    return (ax.inner[0] + s * ax.out[0], ax.inner[1] + s * ax.out[1], z)
-
-
-def seats(ctx, trusses, centre, beams=()):
-    """[(s, seat point, source)] per truss: the roof's spine springs when seoul_roof is here (SEAT_ROOF); else,
-    PROVISIONAL, a truss whose section meets a kept collecting beam ends on its drum-facing face (SEAT_BEAM, answer
-    142: SKY GATE's shoe sits on its exposed beam 002), else on a tower's loft outline over its depth (SEAT_OUTLINE, its
-    underside, mid height and top) where the loft is here and it meets one, else at its own outer face (SEAT_END).
-    beams: the Rig table's collecting beam rows."""
+def seats(ctx, trusses, centre):
+    """[(s, seat point, SEAT_ROOF)] per truss: the roof's spine springs. Raises while seoul_roof isn't here."""
     mod = roof()
-    if mod is not None:
-        return [(s, point, SEAT_ROOF) for s, point in _roof_seats(ctx, mod, trusses, centre)]
-    depths = [depth(t) for t in trusses]
-    outlines = tower_outlines(ctx)
-    out = []
-    for truss, (under, top, _, mid, _) in zip(trusses, depths):
-        s, source = beam_seat(truss, centre, beams), SEAT_BEAM
-        if s is None and outlines is not None:
-            s, source = outline_seat(truss, centre, outlines, (under, mid, top)), SEAT_OUTLINE
-        if s is None:
-            s, source = outer_face(truss, centre), SEAT_END
-        out.append((s, _at(truss, centre, s, mid), source))
-    return out
+    if mod is None:
+        raise RuntimeError("seoul_production_spines.seats: %s has no %s" % (ROOF["Stem"], ROOF["Springs"]))
+    return [(s, point, SEAT_ROOF) for s, point in _roof_seats(ctx, mod, trusses, centre)]
 
 
 def curves(ctx, trusses, centre):

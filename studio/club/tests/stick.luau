@@ -200,6 +200,18 @@ test("birth colour: a thrown stick's first colour is the one a settled held stic
 	eq(StickTone.colour(BASE, nil, StickTone.birth(false)), BASE, "no wash yet: its own, outside")
 end)
 
+-- ---------------------------------------------------------------- whose box and wash
+test("source: ECLIPSE and nowhere read ClubLife; another venue its own Configuration, once it has arrived", function()
+	local LIFE, OWN = "life", "own"
+	local function ofOther(id: string): string?
+		return if id == "other" then OWN else nil
+	end
+	eq(StickTone.source(nil, "default", LIFE, ofOther), LIFE, "in no venue")
+	eq(StickTone.source("default", "default", LIFE, ofOther), LIFE, "in ECLIPSE")
+	eq(StickTone.source("other", "default", LIFE, ofOther), OWN, "in the other venue")
+	eq(StickTone.source("late", "default", LIFE, ofOther), LIFE, "its Configuration not there yet")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("FAILED: " .. table.concat(failed, ", "))

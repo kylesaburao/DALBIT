@@ -398,6 +398,8 @@ local function light(c: Cone, lit: FixturePose.Light, values: Values, seq: Stadi
 			b.Enabled = on
 			if on then
 				b.Transparency = seq(values.coneT, level)
+				-- a boosted flash's level is over 1: the ribbons take it in Brightness too, as a 0.9 Transparency hardly moves
+				b.Brightness = values.brightness * math.max(level, 1)
 			end
 		end
 	end
