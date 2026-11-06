@@ -7284,11 +7284,14 @@ Sound          SeoulProduction builds the stadium's music zone last, through
                missing input warns and builds no music.
 Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                46), values in Kit.ShowVenues.hanmadang's Beams and Haze.
-               Colours follow ECLIPSE's rules: white, violet, red and blue,
-               one accent at a time across the stadium, through the room
-               frame's accent and roles and VenueColours, for heads, cones,
-               floor patches and laser beams. Laser lenses keep their built
-               colour. Each head's light is a 14-degree cone of 6 ribbon
+               Mostly colour, white on hits: violet, red and blue, one accent
+               at a time across the stadium, through the room frame's accent
+               and roles and VenueColours, for heads (their lenses too),
+               cones, floor patches, laser beams, strips, bars and tower
+               lines, on BASELINE and under reduce motion too. The heads go
+               white on the frames the lasers do (an accepted stab or
+               heartbeat), the strips on an accepted arch flash (the room's
+               strobe strength). Laser lenses keep their built colour. Each head's light is a 14-degree cone of 6 ribbon
                Beams (FaceCamera off) on a client carrier outside the rig,
                with one soft pool where the lens axis lands: a fan of 12
                wedge Beams on a see-through part, an ellipse along the lean,
@@ -7312,9 +7315,9 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                row, else the wall's own patterns on the level (the frame's
                energy over its running peak for the track, eased over
                LED_SMOOTH: VenueLevel, ClubRig's meaning); steady at LedPeak
-               under reduce motion. Their Color tints toward the frame's accent by
-               the domain's accent share in ColorSteps steps (StepTint, the
-               halo's rule too), built on BASELINE and under reduce motion.
+               under reduce motion. Their Color is the frame's accent in
+               ColorSteps steps (StepTint, the halo's rule too), and built on a
+               hit.
                Every ShowFixture-tagged run of the venue is taken as it
                streams in, wherever it stands; a run whose domain has no
                fixture stays as built, warned once. With no music everything goes back as built.

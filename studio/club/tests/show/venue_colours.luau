@@ -1,7 +1,7 @@
 --!strict
--- Offline tests for a venue rig's colours on ECLIPSE's rules (studio/club/client/VenueColours.luau): the accent as the
+-- Offline tests for a venue rig's colours (studio/club/client/VenueColours.luau): the accent as the
 -- wash with no bus wash, the lerp between roles by mix (held to 0..1) for every role, an unknown role and an accent with
--- no colour warned once, a head's colour by the intent's colour and the bus's white, a laser ray's by its role and the
+-- no colour warned once, a head's colour and a strip's share by the frame's hits, a laser ray's by its role and the
 -- level's fixtures, and no new table on a frame. The colours are the test's own values. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/venue_colours.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, unread here. It
@@ -24,8 +24,6 @@ local RED: Vec3 = { x = 1, y = 0.1, z = 0.1 }
 local ACCENT_A: RoomAccent = RoomNames.Accent.AccentA :: RoomAccent
 local ACCENT_B: RoomAccent = RoomNames.Accent.AccentB :: RoomAccent
 local ROLE = RaveBuses.new().ROLE
--- the white the show core's intents and BASELINE's light carry (RaveShow's WHITE)
-local INTENT_WHITE: Vec3 = { x = 1, y = 1, z = 1 }
 
 local passed, failed = 0, {}
 
@@ -78,29 +76,29 @@ end
 test("with no bus wash the wash is the frame's accent, one at a time", function()
 	local c = colours()
 	VenueColours.frame(c, ACCENT_A, nil, true)
-	eq(VenueColours.head(c, false, nil), VIOLET, "accent A")
+	eq(VenueColours.head(c), VIOLET, "accent A")
 	VenueColours.frame(c, ACCENT_B, nil, true)
-	eq(VenueColours.head(c, false, nil), RED, "accent B")
+	eq(VenueColours.head(c), RED, "accent B")
 end)
 
 test("the bus's wash lerps from role to role by mix", function()
 	local c = colours()
 	VenueColours.frame(c, ACCENT_A, { from = ROLE.Wash, to = ROLE.Blue, mix = 1 }, true)
-	near(VenueColours.head(c, false, nil), BLUE, "ambient at full mix is blue")
+	near(VenueColours.head(c), BLUE, "ambient at full mix is blue")
 	VenueColours.frame(c, ACCENT_B, { from = ROLE.Wash, to = ROLE.White, mix = 0.5 }, true)
-	near(VenueColours.head(c, false, nil), lerp(RED, WHITE, 0.5), "half way to white")
+	near(VenueColours.head(c), lerp(RED, WHITE, 0.5), "half way to white")
 	VenueColours.frame(c, ACCENT_B, { from = ROLE.Wash, to = ROLE.Accent, mix = 0.5 }, true)
-	near(VenueColours.head(c, false, nil), RED, "own and accent are both the accent")
+	near(VenueColours.head(c), RED, "own and accent are both the accent")
 	VenueColours.frame(c, ACCENT_A, { from = ROLE.Wash, to = ROLE.Blue, mix = 0 }, true)
-	near(VenueColours.head(c, false, nil), VIOLET, "mix 0 is its from")
+	near(VenueColours.head(c), VIOLET, "mix 0 is its from")
 end)
 
 test("the mix is held to 0..1", function()
 	local c = colours()
 	VenueColours.frame(c, ACCENT_A, { from = ROLE.Wash, to = ROLE.Blue, mix = 5 }, true)
-	near(VenueColours.head(c, false, nil), BLUE, "over 1")
+	near(VenueColours.head(c), BLUE, "over 1")
 	VenueColours.frame(c, ACCENT_A, { from = ROLE.Wash, to = ROLE.Blue, mix = -5 }, true)
-	near(VenueColours.head(c, false, nil), VIOLET, "under 0")
+	near(VenueColours.head(c), VIOLET, "under 0")
 end)
 
 test("an unknown role leaves the accent alone, warned once", function()
@@ -108,7 +106,7 @@ test("an unknown role leaves the accent alone, warned once", function()
 	local c = colours(warnings)
 	VenueColours.frame(c, ACCENT_A, { from = ROLE.Wash, to = "Nope", mix = 1 }, true)
 	VenueColours.frame(c, ACCENT_A, { from = ROLE.Wash, to = "Nope", mix = 1 }, true)
-	eq(VenueColours.head(c, false, nil), VIOLET, "the accent stays")
+	eq(VenueColours.head(c), VIOLET, "the accent stays")
 	eq(#warnings, 1, "warned once")
 end)
 
@@ -124,21 +122,53 @@ test("an accent with no colour keeps the last, warned once", function()
 	VenueColours.frame(c, ACCENT_A, nil, true)
 	VenueColours.frame(c, ACCENT_B, nil, true)
 	VenueColours.frame(c, ACCENT_B, nil, true)
-	eq(VenueColours.head(c, false, nil), VIOLET, "the last accent stays")
+	eq(VenueColours.head(c), VIOLET, "the last accent stays")
 	eq(#warnings, 1, "warned once")
 end)
 
-test("a head: the intent's white, the bus's white with no intent colour, else the wash", function()
+-- a laser frame of two rays, the second of this role and intensity
+local function lasers(role: ColourRole, intensity: number): { RoomTypes.LaserFrame }
+	local other: ColourRole = RoomNames.ColourRole.Accent :: ColourRole
+	return {
+		{
+			projectorId = "laser",
+			width = 1,
+			brightness = 1,
+			rays = {
+				{ x = 0, y = 0, intensity = 1, role = other, valid = true },
+				{ x = 0, y = 0, intensity = intensity, role = role, valid = true },
+			},
+		},
+	}
+end
+
+test("a head: white on the frame a lit ray is impact white, else the wash", function()
 	local c = colours()
+	local impact: ColourRole = RoomNames.ColourRole.ImpactWhite :: ColourRole
+	local accent: ColourRole = RoomNames.ColourRole.Accent :: ColourRole
 	VenueColours.frame(c, ACCENT_B, nil, true)
-	eq(VenueColours.head(c, false, INTENT_WHITE), WHITE, "a white intent over a wash bus")
-	eq(VenueColours.head(c, true, nil), WHITE, "no intent colour, the bus's white")
-	eq(VenueColours.head(c, false, nil), RED, "no intent colour, not white: the wash")
-	eq(
-		VenueColours.head(c, true, { x = 0, y = 0, z = 1 }),
-		RED,
-		"a coloured intent takes the wash over the bus's white"
-	)
+	VenueColours.hits(c, nil, 0)
+	eq(VenueColours.head(c), RED, "no lasers (BASELINE): the wash")
+	VenueColours.hits(c, lasers(accent, 1), 0)
+	eq(VenueColours.head(c), RED, "accent rays: the wash")
+	VenueColours.hits(c, lasers(impact, 0), 0)
+	eq(VenueColours.head(c), RED, "a dark impact white ray is no hit")
+	VenueColours.hits(c, lasers(impact, 0.5), 0)
+	eq(VenueColours.head(c), WHITE, "a lit impact white ray: white")
+	VenueColours.hits(c, lasers(accent, 1), 1)
+	eq(VenueColours.head(c), RED, "an arch flash is the strips' hit, not the heads'")
+end)
+
+test("a strip's share: all the accent, none on an arch flash", function()
+	local c = colours()
+	local impact: ColourRole = RoomNames.ColourRole.ImpactWhite :: ColourRole
+	VenueColours.frame(c, ACCENT_B, nil, true)
+	VenueColours.hits(c, nil, 0)
+	eq(VenueColours.stripShare(c), 1, "no flash")
+	VenueColours.hits(c, nil, 0.3)
+	eq(VenueColours.stripShare(c), 0, "the room's strobe strength over 0")
+	VenueColours.hits(c, lasers(impact, 1), 0)
+	eq(VenueColours.stripShare(c), 1, "a laser's hit is the heads', not the strips'")
 end)
 
 test("a ray: the accent's role takes the accent where the lasers take it, every other role white", function()
@@ -155,7 +185,7 @@ end)
 
 test("before the first frame the wash and the accent are white", function()
 	local c = colours()
-	eq(VenueColours.head(c, false, nil), WHITE, "wash")
+	eq(VenueColours.head(c), WHITE, "wash")
 	eq(VenueColours.ray(c, RoomNames.ColourRole.Accent :: ColourRole), WHITE, "accent")
 end)
 
@@ -163,10 +193,10 @@ test("a frame's lerp refills one record", function()
 	local c = colours()
 	local wash = { from = ROLE.Wash, to = ROLE.Blue, mix = 0.5 }
 	VenueColours.frame(c, ACCENT_A, wash, true)
-	local first = VenueColours.head(c, false, nil)
+	local first = VenueColours.head(c)
 	wash.mix = 0.25
 	VenueColours.frame(c, ACCENT_A, wash, true)
-	eq(VenueColours.head(c, false, nil), first, "the same record")
+	eq(VenueColours.head(c), first, "the same record")
 	near(first, lerp(VIOLET, BLUE, 0.25), "refilled")
 end)
 
