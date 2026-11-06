@@ -163,6 +163,11 @@ Settled by the director so nothing is left open:
 22. **Bug: the stadium DJs aren't animated** (the user, 2026-11-06: "the stadium DJs aren't animated. They're just
     standing"). Not yet diagnosed. Goes to the club builder as a code-only fix, shipped as soon as it's ready under
     "Speed first"; it doesn't wait for either geometry delivery.
+23. **Remove a song** (the user, 2026-11-06: "delete \"Peak-Time Driving Techno\" song from the set"): the track is
+    `StadiumDrivingTechno` (Kit's "Peak-Time Driving Techno (DistroKid)"), the only title that matches. It leaves the
+    stadium's playlists and `Kit.Sound`, and its generated `PreparedNumerics/HanmadangStadiumDrivingTechno.luau` is
+    deleted with the rig delivery's other deletes (the user's request covers this file). Its Kit edit is a numerics
+    input, so it goes into that delivery's one regeneration. "Peak Time Techno" and "Peak-Time Tribal Techno" stay.
 
 ## Checks and delivery
 
