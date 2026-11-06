@@ -304,6 +304,7 @@ local function start(opts: any?): any
 		spots = #VENUE.Djs.Cast.Hype + 1 - VENUE.Djs.OnStage,
 		spacing = CL.SpotSpacing,
 		inset = CL.AgentRadius,
+		reach = CL.SpotReach,
 		standStep = CL.StandStep,
 		agentHeight = CL.AgentHeight,
 	}))
@@ -390,6 +391,13 @@ local function start(opts: any?): any
 		local npc, err = NpcBody.spawn(look, build, cfg)
 		if npc ~= nil then
 			h.bodies[look.name] = npc
+		end
+		-- building a body yields, in the place: the venue's tick may run meanwhile
+		if o.tickDuringSpawn == true then
+			local tickers: { any } = table.clone(h.tickers)
+			for _, fn in tickers do
+				fn(0)
+			end
 		end
 		return npc, err
 	end
@@ -892,6 +900,59 @@ test("a swap: the DJ coming sets off before the change, the DJ going at it, the 
 	check(going.action ~= nil, "its act plays again there")
 	eq(h.doorAttrs[h.DOOR.HoldOpen], nil, "the door let go at the end")
 	eq(h.doorSets, 4, "the door was held and let go twice")
+end)
+
+test("the track playing while the bodies spawn is not lost: the first change after a set-off swaps", function()
+	local h = start({ tickDuringSpawn = true })
+	h.pump()
+	h.tick()
+	local hype = VENUE.Djs.Cast.Hype
+	local going = h.bodies[hype[1]]
+	local coming = h.bodies[hype[VENUE.Djs.OnStage]]
+	h.left = 0
+	h.tick()
+	h.landAll()
+	check(h.goals[coming] ~= nil, "the DJ coming set off")
+	eq(h.goals[going], nil, "the DJ going waits for the change")
+	h.track += 1
+	h.tick()
+	h.pump()
+	check(h.goals[going] ~= nil, "the first change sends the DJ going")
+	h.landAll()
+	eq(going.root.Anchored, true, "it stands in the green room")
+end)
+
+test("a door already open still waits its swing and settle before the walk through", function()
+	local h = start()
+	h.pump()
+	h.tick()
+	local coming = h.bodies[VENUE.Djs.Cast.Hype[VENUE.Djs.OnStage]]
+	h.doorAttrs[h.DOOR.Open] = true
+	h.left = 0
+	local tickers: { any } = table.clone(h.tickers)
+	for _, fn in tickers do
+		fn(0)
+	end
+	eq(h.doorAttrs[h.DOOR.HoldOpen], true, "the door is held")
+	eq(h.goals[coming], nil, "no leg through it yet")
+	h.pump()
+	check(h.goals[coming] ~= nil, "it walks once the door has settled")
+end)
+
+test("a swap leg that fails warns why", function()
+	local h = start()
+	h.pump()
+	h.tick()
+	h.failing = true
+	h.left = 0
+	h.tick()
+	h.pump()
+	local named = false
+	for _, w in h.warnings do
+		named = named
+			or (string.find(w, DjSwaps.REASON.LEG_FAILED, 1, true) ~= nil and string.find(w, "NoPath", 1, true) ~= nil)
+	end
+	check(named, "the leg's why is in the warning: " .. table.concat(h.warnings, "; "))
 end)
 
 test("a door not found is warned once and the swap still walks", function()

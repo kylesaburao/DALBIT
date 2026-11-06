@@ -3,7 +3,8 @@
 -- the Seoul plan: no typed coordinate. Pure: no Roblox API, no Kit, the plan's tables and the values passed in, so the
 -- offline test (studio/club/tests/djswaproute.luau) runs it on the real SeoulPlan.
 --
--- The way up, from a waiting spot: the room's door gate; the point on Gallery A's axis outside it; Gallery A's pit end; the
+-- The way up, from a waiting spot: the room's door gate; the point on Gallery A's axis outside it; points along the gallery no
+-- more than the walk's Step apart, so a failed leg there costs one Step; Gallery A's pit end, clear of the pit's threshold; the
 -- Stage spiral's foot landing, its flights' ends and landings in order, to its head on the deck; round the deck's lane
 -- (DjRotation.ringPath, Lane and Step as the headliner walks) from the counter nearest the head to the DJ's own; its Stand.
 -- The way down is the same reversed.
@@ -12,7 +13,9 @@
 --   DjSwapRoute.Reason.<r>           -- why fromPlan or paths gives nothing
 --   DjSwapRoute.fromPlan(below, rows, o) -> (Route?, reason?)
 --       -- below: the plan's Below table; rows: SeoulNames.Rows; o: base (added to every z: Root.z), spots (how many waiting
---       -- spots), spacing (between spots), inset (a spot's clearance from the room's edge and any furniture), standStep
+--       -- spots), spacing (between spots), inset (the path agent's radius: a spot's clearance from the room's edge and any
+--       -- furniture), reach (how short of a point a walk stops; the pit end stands inset + reach into the gallery, so a body
+--       -- arriving from either side stands the agent's radius clear of the threshold's low parts), standStep
 --       -- and agentHeight (the band over the floor a body stands in: a part outside it, or a decor part, is no furniture).
 --       -- Spots are on a spacing grid round the room's centre, nearest the centre first, a door's width clear of the door
 --   DjSwapRoute.paths(route, ring, centre, station, spot, cfg) -> (up: Path?, down: Path?, reason?)
@@ -66,6 +69,7 @@ export type Opts = {
 	spots: number,
 	spacing: number,
 	inset: number,
+	reach: number,
 	standStep: number,
 	agentHeight: number,
 }
@@ -88,6 +92,8 @@ DjSwapRoute.Reason = table.freeze({
 	Malformed = "a plan row the route reads is malformed",
 })
 local REASON = DjSwapRoute.Reason
+
+local GALLERY_LEG = 1 -- route.body's leg along the gallery: from its first point, outside the door, to the pit end
 
 -- the room record's door sides and fields, each name once
 local SIDE = table.freeze({ UMinus = "u-", UPlus = "u+", VMinus = "v-", VPlus = "v+" })
@@ -255,8 +261,8 @@ local function stairLine(stair: Raw, base: number): { Point }?
 	return line
 end
 
--- the gallery point nearest (x, y), on the corridor's axis, and its pit end
-local function corridorLine(corridor: Raw, x: number, y: number, base: number): (Point?, Point?)
+-- the gallery point nearest (x, y), on the corridor's axis, and its pit end, clear studs along the axis from its first end
+local function corridorLine(corridor: Raw, x: number, y: number, clear: number, base: number): (Point?, Point?)
 	local z = corridor[FIELD.z]
 	local a, b = pair(corridor[FIELD.a], z, base), pair(corridor[FIELD.b], z, base)
 	if a == nil or b == nil then
@@ -264,7 +270,8 @@ local function corridorLine(corridor: Raw, x: number, y: number, base: number): 
 	end
 	local dx, dy = b.x - a.x, b.y - a.y
 	local t = math.clamp(((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy), 0, 1)
-	return { x = a.x + t * dx, y = a.y + t * dy, z = a.z }, a
+	local run = clear / math.sqrt(dx * dx + dy * dy)
+	return { x = a.x + t * dx, y = a.y + t * dy, z = a.z }, { x = a.x + run * dx, y = a.y + run * dy, z = a.z }
 end
 
 -- the model rows under the room's model (named name): a set of their indices
@@ -389,7 +396,7 @@ function DjSwapRoute.fromPlan(below: unknown, rows: Rows, o: Opts): (Route?, str
 	if corridor == nil then
 		return nil, REASON.NoCorridor
 	end
-	local outside, pitEnd = corridorLine(corridor, gate.at.x, gate.at.y, o.base)
+	local outside, pitEnd = corridorLine(corridor, gate.at.x, gate.at.y, o.inset + o.reach, o.base)
 	if outside == nil or pitEnd == nil then
 		return nil, REASON.NoCorridor
 	end
@@ -422,6 +429,15 @@ local function nearestStation(ring: { DjRotation.Counter }, p: Point): string?
 	return best
 end
 
+-- adds the points strictly between a and b, evenly spaced and no more than step apart
+local function pushBetween(points: { Point }, a: Point, b: Point, step: number)
+	local legs = math.ceil(flatGap(a, b) / step)
+	for i = 1, legs - 1 do
+		local t = i / legs
+		table.insert(points, { x = a.x + t * (b.x - a.x), y = a.y + t * (b.y - a.y), z = a.z + t * (b.z - a.z) })
+	end
+end
+
 function DjSwapRoute.paths(
 	route: Route,
 	ring: { DjRotation.Counter },
@@ -440,8 +456,11 @@ function DjSwapRoute.paths(
 		return nil, nil, why
 	end
 	local points: { Point } = { route.spots[spot].at, route.gate.at }
-	for _, p in route.body do
+	for i, p in route.body do
 		table.insert(points, p)
+		if i == GALLERY_LEG then
+			pushBetween(points, p, route.body[i + 1], cfg.Step)
+		end
 	end
 	-- the ring path runs Stand, lane..., the nearest's Stand: up it runs the lane back from the head, then the DJ's Stand
 	for i = #lane - 1, 2, -1 do

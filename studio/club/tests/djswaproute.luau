@@ -34,8 +34,16 @@ end
 
 local BELOW: any = SeoulPlan.Below
 local ROWS: any = SeoulNames.Rows
-local SPOTS, SPACING, INSET, STEP, HEIGHT, BASE = 3, 4, 2, 0.5, 5, SeoulPlan.Root.z
-local OPTS = { base = BASE, spots = SPOTS, spacing = SPACING, inset = INSET, standStep = STEP, agentHeight = HEIGHT }
+local SPOTS, SPACING, INSET, REACH, STEP, HEIGHT, BASE = 3, 4, 2, 1.5, 0.5, 5, SeoulPlan.Root.z
+local OPTS = {
+	base = BASE,
+	spots = SPOTS,
+	spacing = SPACING,
+	inset = INSET,
+	reach = REACH,
+	standStep = STEP,
+	agentHeight = HEIGHT,
+}
 
 local function room(): any
 	for _, r in BELOW.Rooms do
@@ -164,6 +172,38 @@ test("a path up ends on the counter and down is its reverse, with the door's leg
 		eq(down.releaseAfter, n, "let go at the spot")
 		check(DjSwapRoute.length(up, up.ready) > 0, "a length")
 	end
+end)
+
+test("the pit end stands clear of the threshold, for a body stopping a reach short from either side", function()
+	local route = make()
+	local gallery: any = nil
+	for _, c in BELOW.Corridors do
+		if c.name == DjSwapRoute.PLAN.Corridor then
+			gallery = c
+		end
+	end
+	local pitEnd = route.body[2]
+	eq(pitEnd.y, gallery.a[2], "on the gallery's axis")
+	check(pitEnd.x - REACH - gallery.a[1] >= INSET - 1e-6, "a body a reach short of it has the agent's radius clear")
+end)
+
+test("no leg along the gallery is longer than the walk's Step, so a failed one costs little", function()
+	local route = make()
+	local counters, centre = ring()
+	local LEG = 19
+	local up, down = DjSwapRoute.paths(route, counters, centre, counters[1].Station, 1, { Lane = -3.75, Step = LEG })
+	assert(up ~= nil and down ~= nil, "paths")
+	eq(up.points[3], route.body[1], "outside the door first")
+	local i = 3
+	while up.points[i] ~= route.body[2] do
+		local a, b = up.points[i], up.points[i + 1]
+		check(math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) <= LEG + 1e-6, "leg " .. i .. " within the Step")
+		eq(b.y, a.y, "on the gallery's axis")
+		i += 1
+	end
+	check(i > 3, "the gallery's run is split")
+	eq(up.releaseAfter, 3, "the door let go outside it")
+	eq(down.points[down.holdBefore - 1], route.body[1], "held from the point outside it")
 end)
 
 test("the walk's length is the flat run", function()
