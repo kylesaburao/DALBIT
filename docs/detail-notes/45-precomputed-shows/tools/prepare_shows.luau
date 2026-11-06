@@ -93,16 +93,13 @@ for _, venue in VENUES do
 		{ flashMaxRate = venue.Show.Flash.MaxRate, reduceMotion = false },
 		{ flashMaxRate = venue.Show.Flash.MaxRate, reduceMotion = true },
 	}
-	print(
-		RECORD
-			.. json({
-				venueId = venue.Id,
-				keys = keys,
-				policies = policies,
-				schemaVersion = PreparedTypes.SchemaVersion,
-				inputVersion = PreparedTypes.InputVersion,
-			})
-	)
+	print(RECORD .. json({
+		venueId = venue.Id,
+		keys = keys,
+		policies = policies,
+		schemaVersion = PreparedTypes.SchemaVersion,
+		inputVersion = PreparedTypes.InputVersion,
+	}))
 	if mode == MODE_COVERAGE then
 		continue
 	end
@@ -146,11 +143,24 @@ for _, venue in VENUES do
 		local analysis = TrackData[key]
 		assert(analysis ~= nil, "prepare_shows: shipped track has no analysis: " .. key)
 		local started = os.clock()
+		print("PHASE prepare " .. venue.Id .. "/" .. key .. " start")
 		local made = VenueTrack.prepare(deps, key, analysis.duration, policies)
 		assert(made.ok, "prepare_shows: preparation failed for " .. venue.Id .. "/" .. key)
+		print(string.format("PHASE prepare %s/%s done seconds=%.6f", venue.Id, key, os.clock() - started))
 		if made.ok then
-			print(RECORD .. json({ data = made.value, analysisRevision = analysis.revision }))
+			started = os.clock()
+			print("PHASE encode " .. venue.Id .. "/" .. key .. " start")
+			local encoded = json({ data = made.value, analysisRevision = analysis.revision })
+			print(
+				string.format(
+					"PHASE encode %s/%s done transport_bytes=%d seconds=%.6f",
+					venue.Id,
+					key,
+					#encoded,
+					os.clock() - started
+				)
+			)
+			print(RECORD .. encoded)
 		end
-		print(string.format("PREPARE %s/%s %.6f seconds", venue.Id, key, os.clock() - started))
 	end
 end

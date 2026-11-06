@@ -8,6 +8,7 @@ import hashlib
 import json
 
 MIN_SHARED_BYTES = 1024
+MIN_CHUNK_BYTES = 32768  # split large records at their existing typed domain boundary
 
 
 class Reference:
@@ -19,6 +20,11 @@ class Entry:
     def __init__(self, name, module, typename, value, signature):
         self.name, self.module, self.typename = name, module, typename
         self.value, self.signature, self.uses = value, signature, 1
+        self.chunked = False
+
+    @property
+    def emitted(self):
+        return self.uses > 1 or self.chunked
 
 
 def canonical(value):
@@ -30,7 +36,7 @@ class ShowSharing:
     def __init__(self):
         self.entries = {}
 
-    def intern(self, kind, module, typename, value):
+    def intern(self, kind, module, typename, value, chunk=False):
         encoded = canonical(value).encode()
         if len(encoded) < MIN_SHARED_BYTES:
             return value
@@ -42,6 +48,7 @@ class ShowSharing:
             self.entries[key] = entry
         else:
             entry.uses += 1
+        entry.chunked = entry.chunked or (chunk and len(encoded) >= MIN_CHUNK_BYTES)
         return Reference(entry)
 
     def config(self, value):
@@ -91,8 +98,8 @@ class ShowSharing:
             if spec is not None:
                 spec = dict(spec)
                 for motion in ("full", "calm"):
-                    spec[motion] = self.intern("FamilyCue", "SceneTypes", "PreparedFamilyCue", spec[motion])
-                cue["spec"] = spec
+                    spec[motion] = self.intern("FamilyCue", "SceneTypes", "PreparedFamilyCue", spec[motion], chunk=True)
+                cue["spec"] = self.intern("SpecCue", "ShowCompile", "PreparedSpecCue", spec, chunk=True)
             cues.append(cue)
         result["cues"] = cues
         return result
@@ -112,15 +119,22 @@ class ShowSharing:
         ]:
             if field in room:
                 room[field] = self.intern(kind, module, typename, room[field])
-        result["room"] = room
+        saved = self.intern("Room", "RoomShow", "PreparedRoom", room, chunk=True)
+        # Every substantial room has its own contextual PreparedRoom type before a RoomVariant refers to it.
+        if isinstance(saved, Reference):
+            saved.entry.chunked = True
+        result["room"] = saved
         return result
 
     def track(self, value):
         result = dict(value)
         heads = dict(result["heads"])
-        heads["config"] = self.config(heads["config"])
-        heads["compiled"] = self.compiled(heads["compiled"])
-        heads["forced"] = {scene: self.compiled(compiled) for scene, compiled in heads["forced"].items()}
+        heads["config"] = self.intern("Config", "PreparedShow", "Config", self.config(heads["config"]), chunk=True)
+        heads["compiled"] = self.intern("Compiled", "ShowCompile", "PreparedCompiled", self.compiled(heads["compiled"]), chunk=True)
+        heads["forced"] = {scene: self.intern("Compiled", "ShowCompile", "PreparedCompiled", self.compiled(compiled), chunk=True) for scene, compiled in heads["forced"].items()}
+        windows = heads.get("windows")
+        if isinstance(windows, list):
+            heads["windows"] = [self.intern("Window", "Transitions", "PreparedWindow", window, chunk=True) for window in windows]
         result["heads"] = heads
         result["roomVariants"] = [self.room_variant(variant) for variant in result["roomVariants"]]
         result["forced"] = {scene: [self.room_variant(variant) for variant in variants]
@@ -128,4 +142,4 @@ class ShowSharing:
         return result
 
     def shared_entries(self):
-        return sorted((entry for entry in self.entries.values() if entry.uses > 1), key=lambda entry: entry.name)
+        return sorted((entry for entry in self.entries.values() if entry.emitted), key=lambda entry: entry.name)
