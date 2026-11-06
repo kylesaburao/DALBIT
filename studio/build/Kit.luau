@@ -8360,8 +8360,8 @@ do
 			Room = "SeoulRoom",
 			Plan = "SeoulShowPlan",
 			Beams = table.freeze({
-				-- studs: how far the show core may aim a head (its Throw and BASELINE's reach bound), not its light: the
-				-- SpotLight's Range stays ConeShape.spotRange's. It takes in every ring head's whole floor area, so no
+				-- studs: how far the show core may aim a head (its Throw and BASELINE's reach bound), not its light (the
+				-- heads' SpotLights stay off while the cones draw). It takes in every ring head's whole floor area, so no
 				-- target slides in: the highest ring lens is about 101 over the floor, and the farthest corner of any ring
 				-- head's area (SeoulManifest's footprint) is about 205 from its lens, rounded up here (venue_beams checks
 				-- it against the plan's data)
@@ -8370,7 +8370,7 @@ do
 				HeadTiltMax = 120,
 				-- studs: a laser beam's longest reach, ECLIPSE's (the rig's LaserMax)
 				LaserRange = Kit.Detail.LASER_MAX_REACH,
-				-- degrees: the heads' SpotLight Angle and the drawn cone's full opening, matched: narrow, so the 72 heads'
+				-- degrees: the drawn cone's full opening and the heads' SpotLight Angle: narrow, so the 72 heads'
 				-- cones don't fill the bowl (brief 46 item 29)
 				HeadAngle = 14,
 				-- ribbons round each cone's surface, FaceCamera off, so it reads round from the side and from below
@@ -8388,18 +8388,19 @@ do
 				ConeBrightness = 1,
 				-- the cone ribbons' transparency at a full level: faint, as they add up where cones cross (item 29)
 				ConeT = 0.9,
-				-- the floor patch's core transparency at a full level: a soft glow where the cone lands (item 29)
-				PatchT = 0.8,
-				-- the patch's soft outer ring's transparency at a full level, fainter than its core
-				PatchHaloT = 0.93,
-				-- the outer ring's radius over the core's
+				-- the floor pool's transparency at its centre at a full level: a faint glow where the cone lands (item 34)
+				PatchT = 0.88,
+				-- the pool's transparency at the cone's own radius at a full level; it fades on to nothing at the rim
+				PatchHaloT = 0.96,
+				-- the pool's rim radius over the cone's own radius
 				PatchHaloScale = 1.6,
-				-- studs the patch floats over the surface it lands on, so it never z-fights it
+				-- studs the pool floats over the surface it lands on and the ribbons stop over the plan's floor, so
+				-- neither z-fights it
 				PatchLift = 0.05,
-				-- studs: the patch's thickness, thin enough to read as light on the surface
+				-- studs: the size of the see-through part that holds the pool's wedges
 				PatchThick = 0.05,
-				-- the patch ellipse's longest stretch along the beam's lean (1 / cos of the incidence, held here so a
-				-- grazing beam's patch stays a patch)
+				-- the pool ellipse's longest stretch along the beam's lean (1 / cos of the incidence, held here so a
+				-- grazing beam's pool stays a pool)
 				PatchStretchMax = 3,
 				-- the stadium lasers' width over the room's (answer 1: five times as thick)
 				LaserWidth = 5,
