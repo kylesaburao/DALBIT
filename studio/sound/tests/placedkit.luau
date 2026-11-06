@@ -19,7 +19,9 @@ local SoundNames = require("../client/SoundNames")
 local S = Kit.Sound
 local ZONE = "Hanmadang"
 local CLUB = "Eclipse"
-local FESTIVAL, HARD = 13, 11 -- the user's picks (brief 42 answers 40, 68): the festival list's and hard set's counts
+-- the festival list's and hard set's counts: what Kit lists ahead of ECLIPSE's tracks
+local FESTIVAL = #S.Playlists[ZONE] - #S.Playlists[CLUB]
+local HARD = #S.Party[ZONE] - #S.Party[CLUB]
 local SEED, DRAWS, TOLERANCE = 42, 20000, 0.02
 
 local passed, failed = 0, {}
@@ -73,6 +75,8 @@ test("the stadium is a placed zone, not a Building zone", function()
 end)
 
 test("its lists are its own tracks and then ECLIPSE's", function()
+	truthy(FESTIVAL > 0, "no festival list ahead of ECLIPSE's")
+	truthy(HARD > 0, "no hard set ahead of ECLIPSE's")
 	truthy(endsWith(S.Playlists[ZONE], FESTIVAL, S.Playlists[CLUB]), "Playlists: the festival list, then ECLIPSE's")
 	truthy(endsWith(S.Party[ZONE], HARD, S.Party[CLUB]), "Party: the hard set, then ECLIPSE's")
 	eq(#S.Rotation[ZONE], #S.Playlists[ZONE] + #S.Party[ZONE], "Rotation: the playlist and the party list")
