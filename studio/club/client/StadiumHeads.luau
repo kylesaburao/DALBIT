@@ -364,7 +364,7 @@ local function level(h: Head, on: boolean, value: number, values: Values, seq: S
 		return
 	end
 	h.level = value
-	local t = values.dim * (1 - value)
+	local t = values.dim * math.max(1 - value, 0) -- a boosted level over 1 holds full, never a negative Transparency
 	for _, s in h.shown do
 		s.part.Transparency = t
 	end
