@@ -1,6 +1,6 @@
 --!strict
 -- Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulShow.luau studio/context/SeoulProduction.luau studio/context/SeoulProductionSound.luau studio/club/client/StadiumHeads.luau studio/club/client/LaserFan.luau studio/club/client/StadiumRig.luau studio/club/client/VenueRigSession.luau studio/context/seoul_production_fixtures.py studio/club/client/StadiumCones.luau studio/club/client/StadiumHaze.luau studio/club/client/VenuePlans.luau studio/club/client/BeamLimit.luau studio/club/client/StadiumLaserStops.luau studio/context/seoul_production_compounds.py studio/club/client/BeamCast.luau studio/club/client/LaserSystem.luau studio/context/seoul_production_rig.py studio/club/client/StadiumStrips.luau studio/club/client/ClubRigLed.luau studio/club/client/RigWatch.luau studio/club/client/StadiumFixtures.luau studio/club/client/StadiumStrobes.luau
+--     python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulShow.luau studio/context/SeoulProduction.luau studio/context/SeoulProductionSound.luau studio/club/client/StadiumHeads.luau studio/club/client/LaserFan.luau studio/club/client/StadiumRig.luau studio/club/client/VenueRigSession.luau studio/context/seoul_production_fixtures.py studio/club/client/StadiumCones.luau studio/club/client/StadiumHaze.luau studio/club/client/VenuePlans.luau studio/club/client/BeamLimit.luau studio/club/client/StadiumLaserStops.luau studio/context/seoul_production_compounds.py studio/club/client/BeamCast.luau studio/club/client/LaserSystem.luau studio/context/seoul_production_rig.py studio/club/client/StadiumStrips.luau studio/club/client/ClubRigLed.luau studio/club/client/RigWatch.luau studio/club/client/StadiumFixtures.luau studio/club/client/DjLight.luau studio/club/client/StadiumDjLights.luau studio/club/client/StadiumStrobes.luau
 -- Prints PASS or FAIL per check, then "DONE ALL PASS" or errors on a failure.
 -- Offline test of the renderer for a show rig with no ClubRig script (brief 42 answers 143 and 144): StadiumRig, its
 -- StadiumHeads and LaserFan, and VenueRigSession, on the REAL stadium rig. SeoulProduction.build builds SeoulPlan's
@@ -66,6 +66,10 @@
 -- The live path also needs Kit's switch-on (hanmadang's Show.Heads and Rave), a separate commit: the session's venue
 -- here is hanmadang's entry with ECLIPSE's Show and Rave, as answer 143 switches it on.
 -- It also checks:
+--   the DJ front lights (StadiumDjLights over a stub counter): the light's name is a Kit.Light key; absent warns once and
+--     writes nothing; bound, each frame's Brightness and Color are DjBrightness times ClubRave.dj's level, the accent while
+--     it takes it, else white, as ClubRave.dj moves; a frame with no level or a cleared bus, a light leaving, and the
+--     scope's clean each put it back as built;
 --   the LED strips and bars (StadiumStrips, StepTint and ClubRigLed over the session, its fixtures SeoulRoom's): the part
 --     attributes' names are SeoulNames'; a stubbed frame's arch moves every strip's and bar's Transparency by its level and
 --     gives every part the frame's accent, whatever the arch's shares, an accent change repaints, an unchanged step writes no
@@ -107,7 +111,7 @@
 --     lens arriving first or itself; off with no music and on release; no light bound warns once;
 --   the forced scene: the rig's attribute (the venue's Show.ForceScene) reaches the frame's input as a SceneId, a bad
 --     value warns once and plays the plan, and clearing it returns to the plan.
-local kitSrc, partsSrc, readSrc, rowsSrc, showSrc, prodSrc, soundSrc, headsSrc, fanSrc, rigSrc, sessionSrc, pySrc, conesSrc, hazeSrc, plansSrc, limitSrc, stopsSrc, compoundsSrc, castSrc, systemSrc, framePySrc, stripsSrc, ledSrc, watchSrc, fixturesSrc, strobesSrc =
+local kitSrc, partsSrc, readSrc, rowsSrc, showSrc, prodSrc, soundSrc, headsSrc, fanSrc, rigSrc, sessionSrc, pySrc, conesSrc, hazeSrc, plansSrc, limitSrc, stopsSrc, compoundsSrc, castSrc, systemSrc, framePySrc, stripsSrc, ledSrc, watchSrc, fixturesSrc, djLightSrc, djLightsSrc, strobesSrc =
 	...
 assert(strobesSrc ~= nil, "pass the sources the header lists")
 local Mock = require("../../context/tests/seoul_mock")
@@ -312,6 +316,7 @@ local added, removing = signal(), signal()
 rigModel.DescendantAdded, rigModel.DescendantRemoving = added, removing
 local stadiumAdded, stadiumRemoved = signal(), signal()
 stadiumSection.ChildAdded, stadiumSection.ChildRemoved = stadiumAdded, stadiumRemoved
+stadiumSection.DescendantAdded, stadiumSection.DescendantRemoving = signal(), signal()
 local moves = 0
 local lastMoved: { any } = {}
 rawset(Mock.workspace, "BulkMoveTo", function(_, parts: { any }, frames: { any })
@@ -1619,6 +1624,8 @@ modules.EclipseShow = EclipseShow
 modules.SeoulRoom = SeoulRoom
 modules.ClubNames = ClubNames
 modules.StadiumFixtures = Mock.load(fixturesSrc, "StadiumFixtures", modules)
+modules.DjLight = Mock.load(djLightSrc, "DjLight", modules)
+modules.StadiumDjLights = Mock.load(djLightsSrc, "StadiumDjLights", modules)
 local VenueRigSession = Mock.load(sessionSrc, "VenueRigSession", modules)
 local venue: any = table.clone(Kit.ShowVenues.hanmadang)
 venue.Show, venue.Rave = Kit.ClubLife.Show, Kit.ClubLife.Rave
@@ -3963,6 +3970,87 @@ do
 	StadiumStrobes.write(noBars, false)
 	check(warnedWith("StadiumStrobes") == 1, `no light bound warns once ({#Mock.warnings})`)
 	check(StadiumStrobes.count(noBars) == 0, "a rig with no bar binds no light")
+
+-- the DJ front lights over a stub counter
+do
+	local DjLights = modules.StadiumDjLights
+	local name = StadiumRigNames.DjFrontLight
+	check(Kit.Light[name] ~= nil, "the DJ front light's name is a Kit.Light key")
+	local P = ClubRave.params(Kit.ClubLife.Client)
+	local C = P.cones
+	local root, home, rig, stub = Mock.new("Model"), Mock.new("Model"), Mock.new("Model"), Mock.new("Model")
+	root.ChildAdded = signal()
+	home.Parent = root
+	rig.Parent = home
+	stub.Name = StadiumRigNames.StadiumSection
+	stub.DescendantAdded, stub.DescendantRemoving = signal(), signal()
+	stub.Parent = root
+	local built, builtColor = 7, Mock.load("return Color3", "Color3", {}).new(0.1, 0.2, 0.3)
+	local state: any = {
+		level = ClubRave.RAVE,
+		beatsToDrop = 0,
+		dropAge = math.huge,
+		section = "",
+		b = 0.25,
+		dir = 1,
+		accent = ClubRave.RED,
+	}
+	local levels: any = { deps = { params = P }, level = ClubRave.RAVE, headCues = { state = state } }
+	local bus: any = { heads = { 1 }, headWhite = {} }
+	local said: { string } = {}
+	local djScope = Scope.new()
+	DjLights.start(rig, levels, bus, djScope, "stub", function(m: string)
+		table.insert(said, m)
+	end)
+	render:Fire(1 / 60)
+	render:Fire(1 / 60)
+	check(#said == 1 and string.find(said[1], "StadiumDjLights", 1, true) ~= nil, "no DJ front light warns once")
+	-- a plain stub: the mock's IsA knows only a class's own name, and a SurfaceLight is a Light in Roblox
+	local light: any = {
+		Name = name,
+		Brightness = built,
+		Color = builtColor,
+		IsA = function(_: any, class: string): boolean
+			return class == "Light"
+		end,
+	}
+	stub.DescendantAdded:Fire(light)
+	render:Fire(1 / 60)
+	local level, accented = ClubRave.dj(state, P)
+	check(accented == false, "far from a drop the light doesn't take the accent")
+	check(light.Brightness == C.DjBrightness * level, "the light is DjBrightness times ClubRave.dj's level")
+	check(light.Color == Kit.LightColorLed, "the light is white off the accent")
+	local first = light.Brightness
+	state.b = 0.9
+	state.dropAge = 0
+	render:Fire(1 / 60)
+	level, accented = ClubRave.dj(state, P)
+	check(accented == true and light.Brightness == C.DjBrightness * level, "the light follows ClubRave.dj's level")
+	check(light.Brightness ~= first, "the level moved the light")
+	check(light.Color == P.RedLight, "the light takes the state's accent from a drop")
+	levels.level = nil
+	render:Fire(1 / 60)
+	check(light.Brightness == built and light.Color == builtColor, "no level puts the light back as built")
+	levels.level = ClubRave.RAVE
+	render:Fire(1 / 60)
+	check(light.Brightness ~= built, "a level lights it again")
+	bus.heads = {}
+	render:Fire(1 / 60)
+	check(light.Brightness == built, "no music (a cleared bus) puts the light back as built")
+	bus.heads = { 1 }
+	render:Fire(1 / 60)
+	stub.DescendantRemoving:Fire(light)
+	check(light.Brightness == built, "a light streaming out goes back as built")
+	render:Fire(1 / 60)
+	check(light.Brightness == built, "a light streamed out isn't written")
+	stub.DescendantAdded:Fire(light)
+	render:Fire(1 / 60)
+	check(light.Brightness ~= built, "a light streaming back is rebound")
+	djScope:clean()
+	check(light.Brightness == built and light.Color == builtColor, "release restores built Brightness and Color")
+	render:Fire(1 / 60)
+	check(light.Brightness == built, "released, the light isn't written")
+	check(#said == 1, "the warning stays one")
 end
 
 if failures > 0 then

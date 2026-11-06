@@ -91,6 +91,7 @@
 --     The drum washes, haze cabinets and sensor and monitor lenses (StadiumFixtures, the first two's keys SeoulRoom.keys of the
 --     plan; all warned and left as built with no plan): each frame after the strips, on the session's colours' wash, that
 --     level, calm the reduce motion; StadiumFixtures.dark with no music and under a dark cue.
+--     The DJ front lights on the platform's counters (StadiumDjLights), on the heads' levels, on the scope.
 --     The glowsticks' wash: each frame after VenueColours.frame the colours' wash goes on the venue's Configuration
 --     (VenueStickWash, for StickColor), held with no music, cleared at stop.
 --     With no show session (deps.show nil: the venue's heads off or its manifest missing) it warns and runs nothing
@@ -122,6 +123,7 @@ local StadiumHeads = require("./StadiumHeads")
 local StadiumLightsCues = require("./StadiumLightsCues")
 local StadiumBlasts = require("./StadiumBlasts")
 local StadiumCones = require("./StadiumCones")
+local StadiumDjLights = require("./StadiumDjLights")
 local StadiumFixtures = require("./StadiumFixtures")
 local StadiumHaze = require("./StadiumHaze")
 local StadiumRig = require("./StadiumRig")
@@ -740,6 +742,7 @@ function VenueRigSession.start(deps: Deps): Session
 	end)
 	local music = musicOf(scope, deps.venue.Zone)
 	local levels = levelsOf(deps, show)
+	StadiumDjLights.start(deps.rig, levels, deps.bus, scope, deps.venueId, deps.warn)
 	local roomBus = RoomBus.new({
 		show = {
 			Families = RigFamilies.present(deps.venue.Show.Families, RigFamilies.Stadium),
