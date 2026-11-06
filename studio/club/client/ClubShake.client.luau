@@ -25,12 +25,11 @@
 -- Track for the key warns once each, by venue where it can repeat.
 -- ECLIPSE (VenueNames.Default): its set is built at the start and runs wherever the player is, so its jolt and hands-up
 -- do too. With its switch false, or no set, no song position, no Track or no AudioPlayer streamed in, the signal is
--- the Rig's: ClubRig's Beat, Swell and Drop on its Rig model, and no Rig, no shake. Each jolt there and each peak
--- plays the primary DJ's hands-up (DjHandsUp).
+-- the Rig's: ClubRig's Beat, Swell and Drop on its Rig model, and no Rig, no shake.
+-- Each peak (and each Rig jolt) plays the venue's primary DJ's hands-up (DjHandsUp over its Configuration).
 -- Any other venue: its set runs only while the player is in it, and each entry starts it with a new follower and no
 -- jolt, so nothing crossed while away replays (a follower that sees the track run on would fire all of it). It has no
--- Rig: with its switch false or no grid, no shake, warned once. Its peaks give the jolt and no hands-up: its DJs carry
--- no DjRole and its Configuration no Anim_<Name> (their drop move is the server's, VenueStage's DropMove).
+-- Rig: with its switch false or no grid, no shake, warned once.
 -- The strength and pulse are ShakeMath's, every name ClubClientNames'. Until ClubLife has published the values there
 -- is no shake, warned once.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitClub.ClubShake. Mirror of
@@ -120,6 +119,7 @@ type Grid = {
 	state: RoomTypes.SemanticState,
 	pausedAt: string,
 	words: Words,
+	handsUp: () -> (),
 }
 
 -- builds a venue's set once its folders have arrived (a string require does not wait for replication)
@@ -127,14 +127,20 @@ local function buildGrid(id: string): Grid
 	ReplicatedStorage:WaitForChild(N.Inst.DalbitPlayer)
 	ReplicatedStorage:WaitForChild(N.Inst.DalbitSound)
 	local SoundNames = require("../DalbitSound/SoundNames")
+	local source = ClubBeatPlace.source(id)
+	local config = VenueHere.config(id)
+	if config == nil then
+		error("its Configuration has not arrived")
+	end
 	return {
 		id = id,
-		source = ClubBeatPlace.source(id),
+		source = source,
 		follower = ClubBeat.follow(),
 		music = VenueMusic.of(id, scope),
 		state = ClubBeat.newState(),
 		pausedAt = SoundNames.Attr.PausedAt,
 		words = WORDS[id == DEFAULT],
+		handsUp = if id == DEFAULT then djDrop else DjHandsUp.new(config, warnOnce),
 	}
 end
 local grids = VenueSets.new(buildGrid, function(fn: () -> ())
@@ -180,7 +186,7 @@ local function syncDrop(r: Model)
 	end
 end
 
--- the grid's beat and swell this frame, and a jolt (and ECLIPSE's hands-up) on a peak event; nil when the grid has no
+-- the grid's beat and swell this frame, and a jolt and the venue's hands-up on a peak event; nil when the grid has no
 -- playing track to follow (warned once; for ECLIPSE, not for no AudioPlayer)
 local function readGrid(g: Grid, decay: number, seekJump: number): (number?, number?)
 	local audio = g.music()
@@ -207,9 +213,7 @@ local function readGrid(g: Grid, decay: number, seekJump: number): (number?, num
 	for _, e in g.follower:step(track, seconds, workspace:GetServerTimeNow(), paused, seekJump) do
 		if ClubBeat.isPeak(e) then
 			jolts[g.id] = 1
-			if g.id == DEFAULT then
-				djDrop()
-			end
+			g.handsUp()
 			break
 		end
 	end
