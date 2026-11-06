@@ -11,15 +11,18 @@
 -- Width0) opening at the venue's head angle. The cone's axis is the built core beam's Attachment0 to Attachment1, in the lens's own space. It
 -- also holds the pool, one soft gradient where the axis lands on an upward face: a see-through part (StadiumRigNames.Pool,
 -- patchThick across) lying on the surface hit, lifted patchLift, its X along the beam's lean and its Y the surface's
--- normal, holding one centre Attachment, ConeShape.POOL_WEDGES rim Attachments and a Beam from the centre to each rim one
--- (FaceCamera off, facing up by FACE_AXIS, Width0 0, Segments ConeShape.POOL_SEGMENTS, dressed as the ribbons). The fan
--- fills an ellipse (ConeShape.wedge): its rim radius the cone's far radius times patchHaloScale, stretched along the lean
--- (ConeShape.stretch and lean). Its Transparency is ConeShape.poolKeys of patchT, patchHaloT and 1 / patchHaloScale, one
--- NumberSequence per level step, made once.
+-- normal, holding two Attachments on its X and one Beam between them, a flat quad over the pool's whole ellipse. The quad
+-- shows the venue's image (values.image, a white radial gradient) once over its length and width (TextureMode Stretch),
+-- so the image's own alpha is the falloff. A Beam, not a Decal or a SurfaceGui: LightEmission POOL_EMISSION adds it to the
+-- dark floor and LightInfluence POOL_INFLUENCE keeps the scene's light off it, Color tints the white image, and a new size
+-- is two attachments and a width, with no part to resize (dressed as the ribbons, FaceCamera off, facing up by FACE_AXIS,
+-- Segments POOL_SEGMENTS, the ribbons' brightness). Its rim radius is the cone's far radius times patchHaloScale, stretched
+-- along the lean (ConeShape.stretch and lean). Its Transparency is uniform: seq(patchT, level). With no image the cones
+-- draw no pools, warned once.
 --   StadiumCones.new(root, values, warn, bodies) -> Cones
 --     the cones' folder made under workspace and the raycast's params: Exclude the rig root, that folder, every
 --     character and the NPC body folders named by bodies (BeamCast.characters), so the cones end on whatever else the
---     axis hits first
+--     axis hits first. No values.image warns once through warn: no cone gets a pool
 --   StadiumCones.relist(cones)
 --     the params' list built again (a character or body folder arrived: StadiumRig.watch)
 --   StadiumCones.bind(cones, index, h)
@@ -31,9 +34,8 @@
 --     that head's cone destroyed (it left the rig)
 --   StadiumCones.update(cones, index, h, moved, dt, parts, frames, seq)
 --     after StadiumHeads.step and light: the cone's light from h.lit (the ribbons on while lit, their Color the head's
---     colour and Transparency seq(coneT, level); the wedges' Color the head's colour and their Transparency the
---     level's gradient), each written only when the level step or colour
---     changes. While lit it casts workspace:Raycast from the lens along the axis for coneReach when the head moved
+--     colour and Transparency seq(coneT, level); the pool's quad's Color the head's colour and its Transparency
+--     seq(patchT, level)), each written only when the level step or colour changes. While lit it casts workspace:Raycast from the lens along the axis for coneReach when the head moved
 --     this frame (moved: StadiumHeads.step's answer) or coneRefresh seconds after its last cast or on its first lit
 --     frame. Each ribbon has its own length, the smallest of coneReach, its stop on the plan's floor plane (world Y
 --     floorY plus lift, normal up, always, so no attachment reaches the floor's surface) and its stop on the axis hit's plane (when there is a hit), by ConeShape.planeLength at
@@ -41,14 +43,14 @@
 --     to the plane. A ribbon's far attachment and width are written at once when its length is shorter than the one
 --     written, so its far edge is never under a plane, and when longer only once it grew by coneStep or more. With
 --     a hit on an upward face (ConeShape.landsOn at ConeShape.LAND_MIN_NY) the pool's frame goes into parts and frames and
---     its fan is written when either diameter moved by coneStep or more; with no hit or any other face every wedge is
---     disabled and the pool stays where it was
+--     its quad's size is written when either diameter moved by coneStep or more; with no hit or any other face the quad
+--     is disabled and the pool stays where it was
 --   StadiumCones.dark(cones, index)
---     the ribbons and the wedges off (the head is dark)
+--     the ribbons and the pool's quad off (the head is dark)
 --   StadiumCones.close(cones, heads)
 --     every cone destroyed, each carrier first taken off its head (heads: StadiumRig's by index), and the folder
--- Allocation per frame: none but the pools' and moved heads' frames and a fan's frames when its size moved a step; the
--- colour sequence once per colour change.
+-- Allocation per frame: none but the pools' and moved heads' frames and a quad's two positions when its size moved a step;
+-- the colour sequence once per colour change.
 -- State: each Cones record's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.StadiumCones.
 -- Mirror of studio/club/client/StadiumCones.luau. Test: studio/club/tests/stadium_render.luau.
 local BeamCast = require("./BeamCast")
@@ -66,16 +68,23 @@ local FACE_AXIS: ConeShape.Axis = ConeShape.Axis.Y
 local HIDDEN = 1 -- a part's Transparency when fully see-through (Roblox's top)
 local NEVER = -1 -- a written level, channel or size no cone ever has, so the first write always lands
 local UP = Vector3.new(0, 1, 0) -- the plan floor's normal
+local POOL_IMAGE_WARNING = "pool:image" -- the once-only key of the warning that the venue has no pool image
 -- a pool's normal and its X in its own part's space: the part's Y is the surface's normal, its X the beam's lean
 local POOL_NORMAL: ConeShape.Vec = table.freeze({ x = 0, y = 1, z = 0 })
 local POOL_LEAN: ConeShape.Vec = table.freeze({ x = 1, y = 0, z = 0 })
+-- what makes a pool's Beam one lit, unshaded quad of the whole image (the Beam reference's meanings, so not Kit's looks):
+local POOL_EMISSION = 1 -- LightEmission's top: its colour adds to what is behind it
+local POOL_INFLUENCE = 0 -- LightInfluence's bottom: the scene's light doesn't shade it
+local POOL_SEGMENTS = 1 -- one straight quad
+local POOL_REPEATS = 1 -- TextureLength under TextureMode Stretch: the image once over the whole length
+local POOL_SCROLL = 0 -- TextureSpeed: the image stays still
 
 -- the venue's cone values (StadiumRig's deps.cones; VenueRigSession reads them from VenueBeams): angle the full opening
 -- (degrees), count the ribbons, reach (studs) the length with no hit, refresh (seconds) a still head's casts, step
 -- (studs) the least growth in a length, or change in a size, written, brightness the ribbons' Beam.Brightness, coneT the
--- ribbons' transparency at a full level, patchT and haloT the pool's at its centre and at the cone's own radius, haloScale
--- its rim radius over the cone's own, lift and thick (studs) its lift off the surface (and the ribbons' off the plan floor)
--- and its part's size, stretchMax the ellipse's stretch at most, floorY the world height of the venue's plan floor
+-- ribbons' transparency at a full level, patchT the pool's, image its Beam.Texture (nil: no pools), haloScale its rim
+-- radius over the cone's own, lift and thick (studs) its lift off the surface (and the ribbons' off the plan floor) and its
+-- part's size, stretchMax the ellipse's stretch at most, floorY the world height of the venue's plan floor
 export type Values = {
 	angle: number,
 	count: number,
@@ -85,12 +94,19 @@ export type Values = {
 	brightness: number,
 	coneT: number,
 	patchT: number,
-	haloT: number,
+	image: string?,
 	haloScale: number,
 	lift: number,
 	thick: number,
 	stretchMax: number,
 	floorY: number,
+}
+-- a cone's floor pool: its part, its one quad and the quad's two ends
+export type Pool = {
+	part: Part,
+	quad: Beam,
+	near: Attachment,
+	far: Attachment,
 }
 export type Cone = {
 	model: Model,
@@ -108,11 +124,10 @@ export type Cone = {
 	dir: Vector3,
 	r0: number,
 	tanHalf: number,
-	pool: Part,
-	wedges: { Beam },
-	rims: { Attachment },
-	-- what was last written: each ribbon's length, the pool's cone-radius diameters, the level, the colour, the level the
-	-- wedges' gradient shows and whether they are on
+	-- nil when the venue has no image
+	pool: Pool?,
+	-- what was last written: each ribbon's length, the pool's cone-radius diameters, the level, the colour and whether
+	-- the pool's quad is on
 	lengths: { number },
 	major: number,
 	minor: number,
@@ -120,7 +135,6 @@ export type Cone = {
 	r: number,
 	g: number,
 	b: number,
-	poolLevel: number,
 	shown: boolean,
 	hit: boolean,
 	since: number,
@@ -133,8 +147,6 @@ export type Cones = {
 	params: RaycastParams,
 	values: Values,
 	byIndex: { [number]: Cone },
-	-- the pool's gradient by level step, each made once
-	poolSeqs: { [number]: NumberSequence },
 	warn: StadiumHeads.Warn,
 }
 
@@ -159,10 +171,12 @@ function StadiumCones.new(root: Instance, values: Values, warn: StadiumHeads.War
 		params = params,
 		values = values,
 		byIndex = {},
-		poolSeqs = {},
 		warn = warn,
 	}
 	StadiumCones.relist(cones)
+	if values.image == nil then
+		warn(POOL_IMAGE_WARNING, "the venue's Beams has no PatchImage; its cones draw no floor pools")
+	end
 	return cones
 end
 
@@ -247,34 +261,30 @@ local function lengthen(c: Cone, k: number, length: number, values: Values)
 	c.beams[k].Width1 = ConeShape.chord(r1, values.count)
 end
 
--- an attachment's frame in the pool's part at (x, z) on the surface, its X along (dx, dz) and FACE_AXIS the surface's normal
-local function onPool(x: number, z: number, along: ConeShape.Vec): CFrame
-	local ax, ay = ConeShape.faceAxes(FACE_AXIS, POOL_NORMAL, along)
-	return CFrame.fromMatrix(Vector3.new(x, 0, z), Vector3.new(ax.x, ax.y, ax.z), Vector3.new(ay.x, ay.y, ay.z))
+-- an attachment on the pool's part, at its centre until spread, its X along the part's and FACE_AXIS the surface's normal
+local function poolEnd(pool: Part): Attachment
+	local ax, ay = ConeShape.faceAxes(FACE_AXIS, POOL_NORMAL, POOL_LEAN)
+	local a = Instance.new("Attachment")
+	a.CFrame = CFrame.fromMatrix(Vector3.new(0, 0, 0), Vector3.new(ax.x, ax.y, ax.z), Vector3.new(ay.x, ay.y, ay.z))
+	a.Parent = pool
+	return a
 end
 
--- the pool's see-through part under the carrier, holding its fan of wedges, each off until the cone lands
-local function fan(carrier: Part, core: Beam, frame: CFrame, values: Values): (Part, { Beam }, { Attachment })
+-- the pool's see-through part under the carrier, holding its quad of the image, off until the cone lands
+local function poolOn(carrier: Part, core: Beam, frame: CFrame, values: Values, image: string): Pool
 	local thick = values.thick
 	local pool = part(Vector3.new(thick, thick, thick), frame, StadiumRigNames.Pool)
-	local centre = Instance.new("Attachment")
-	centre.CFrame = onPool(0, 0, POOL_LEAN)
-	centre.Parent = pool
-	local wedges: { Beam } = table.create(ConeShape.POOL_WEDGES)
-	local rims: { Attachment } = table.create(ConeShape.POOL_WEDGES)
-	for k = 1, ConeShape.POOL_WEDGES do
-		local rim = Instance.new("Attachment")
-		rim.CFrame = onPool(0, 0, POOL_LEAN)
-		rim.Parent = pool
-		local b = dressed(core, values)
-		b.Segments = ConeShape.POOL_SEGMENTS
-		b.Width0, b.Width1 = 0, 0
-		b.Attachment0, b.Attachment1 = centre, rim
-		b.Parent = pool
-		wedges[k], rims[k] = b, rim
-	end
+	local near, far = poolEnd(pool), poolEnd(pool)
+	local b = dressed(core, values)
+	b.LightEmission, b.LightInfluence = POOL_EMISSION, POOL_INFLUENCE
+	b.Segments = POOL_SEGMENTS
+	b.Texture, b.TextureMode, b.TextureLength, b.TextureSpeed =
+		image, Enum.TextureMode.Stretch, POOL_REPEATS, POOL_SCROLL
+	b.Width0, b.Width1 = 0, 0
+	b.Attachment0, b.Attachment1 = near, far
+	b.Parent = pool
 	pool.Parent = carrier
-	return pool, wedges, rims
+	return { part = pool, quad = b, near = near, far = far }
 end
 
 -- a new cone for h: its carrier at the lens, its ribbons and its patch, or nil (warned)
@@ -287,7 +297,8 @@ local function make(cones: Cones, h: Head): Cone?
 	local values = cones.values
 	local frame = StadiumHeads.tiltFrame(h) * offset
 	local carrier = part(lens.Size, frame, h.model.Name)
-	local pool, wedges, rims = fan(carrier, core, frame, values)
+	local image = values.image
+	local pool = if image ~= nil then poolOn(carrier, core, frame, values, image) else nil
 	local c: Cone = {
 		model = h.model,
 		carrier = carrier,
@@ -302,8 +313,6 @@ local function make(cones: Cones, h: Head): Cone?
 		r0 = core.Width0 / 2,
 		tanHalf = ConeShape.tanHalf(values.angle),
 		pool = pool,
-		wedges = wedges,
-		rims = rims,
 		lengths = table.create(values.count),
 		major = NEVER,
 		minor = NEVER,
@@ -311,7 +320,6 @@ local function make(cones: Cones, h: Head): Cone?
 		r = NEVER,
 		g = NEVER,
 		b = NEVER,
-		poolLevel = NEVER,
 		shown = false,
 		hit = false,
 		since = 0,
@@ -353,44 +361,20 @@ function StadiumCones.drop(cones: Cones, index: number)
 	end
 end
 
--- the pool's gradient at a level step, made once
-local function poolSeq(cones: Cones, level: number): NumberSequence
-	local found: NumberSequence? = cones.poolSeqs[level]
-	if found ~= nil then
-		return found
-	end
-	local v = cones.values
-	local keys = ConeShape.poolKeys(v.patchT, v.haloT, 1 / v.haloScale, level)
-	local points: { NumberSequenceKeypoint } = table.create(#keys)
-	for i, key in keys do
-		points[i] = NumberSequenceKeypoint.new(key.time, key.value)
-	end
-	local made = NumberSequence.new(points)
-	cones.poolSeqs[level] = made
-	return made
-end
-
--- the wedges on at the cone's level while it landed on an upward face, else off; each written only when it changes
-local function show(cones: Cones, c: Cone)
+-- the pool's quad on while the cone is lit and landed on an upward face, else off; written only when it changes
+local function show(c: Cone)
+	local pool = c.pool
 	local shown = c.hit and c.level > 0
-	if shown and c.poolLevel ~= c.level then
-		c.poolLevel = c.level
-		local s = poolSeq(cones, c.level)
-		for _, w in c.wedges do
-			w.Transparency = s
-		end
-	end
-	if shown ~= c.shown then
+	if pool ~= nil and shown ~= c.shown then
 		c.shown = shown
-		for _, w in c.wedges do
-			w.Enabled = shown
-		end
+		pool.quad.Enabled = shown
 	end
 end
 
--- the ribbons' level and the head's colour on the ribbons and the wedges, each written only when it moved a step
+-- the level on the ribbons and the pool's quad and the head's colour on both, each written only when it moved a step
 local function light(c: Cone, lit: FixturePose.Light, values: Values, seq: StadiumHeads.Seq)
 	local level = if lit.on then lit.level else 0
+	local pool = c.pool
 	if level ~= c.level then
 		c.level = level
 		local on = level > 0
@@ -402,6 +386,9 @@ local function light(c: Cone, lit: FixturePose.Light, values: Values, seq: Stadi
 				b.Brightness = values.brightness * math.max(level, 1)
 			end
 		end
+		if on and pool ~= nil then
+			pool.quad.Transparency = seq(values.patchT, level)
+		end
 	end
 	if not lit.on or (lit.r == c.r and lit.g == c.g and lit.b == c.b) then
 		return
@@ -412,32 +399,38 @@ local function light(c: Cone, lit: FixturePose.Light, values: Values, seq: Stadi
 	for _, b in c.beams do
 		b.Color = s
 	end
-	for _, w in c.wedges do
-		w.Color = s
+	if pool ~= nil then
+		pool.quad.Color = s
 	end
 end
 
--- the fan on the ellipse of the rim's semi-axes a (along the pool's X) and b
-local function spread(c: Cone, a: number, b: number)
-	for k, rim in c.rims do
-		local dx, dz, length, width = ConeShape.wedge(a, b, k, ConeShape.POOL_WEDGES)
-		rim.CFrame = onPool(dx * length, dz * length, { x = dx, y = 0, z = dz })
-		c.wedges[k].Width1 = width
-	end
+-- the quad over the ellipse of the rim's semi-axes a (along the pool's X) and b
+local function spread(pool: Pool, a: number, b: number)
+	pool.near.Position = Vector3.new(-a, 0, 0)
+	pool.far.Position = Vector3.new(a, 0, 0)
+	pool.quad.Width0, pool.quad.Width1 = 2 * b, 2 * b
 end
 
--- the fan's sizes (when a diameter moved a step) and the pool's frame on the surface hit
-local function patch(c: Cone, result: RaycastResult, dir: Vector3, parts: { BasePart }, frames: { CFrame }, v: Values)
+-- the quad's size (when a diameter moved a step) and the pool's frame on the surface hit
+local function patch(
+	c: Cone,
+	pool: Pool,
+	result: RaycastResult,
+	dir: Vector3,
+	parts: { BasePart },
+	frames: { CFrame },
+	v: Values
+)
 	local n = result.Normal
 	local stretch = ConeShape.stretch(dir.X, dir.Y, dir.Z, n.X, n.Y, n.Z, v.stretchMax)
 	local minor = 2 * ConeShape.farRadius(c.r0, v.angle, result.Distance)
 	local major = minor * stretch
 	if math.abs(major - c.major) >= v.step or math.abs(minor - c.minor) >= v.step then
 		c.major, c.minor = major, minor
-		spread(c, major * v.haloScale / 2, minor * v.haloScale / 2)
+		spread(pool, major * v.haloScale / 2, minor * v.haloScale / 2)
 	end
 	local lean = Vector3.new(ConeShape.lean(dir.X, dir.Y, dir.Z, n.X, n.Y, n.Z))
-	table.insert(parts, c.pool)
+	table.insert(parts, pool.part)
 	table.insert(frames, CFrame.fromMatrix(result.Position + n * v.lift, lean, n))
 end
 
@@ -485,9 +478,10 @@ local function cast(cones: Cones, c: Cone, h: Head, parts: { BasePart }, frames:
 	local result = workspace:Raycast(from, dir * v.reach, cones.params)
 	fit(c, lens, from, dir, result, v)
 	local landed = result ~= nil and ConeShape.landsOn(result.Normal.Y, ConeShape.LAND_MIN_NY)
+	local pool = c.pool
 	c.hit = landed
-	if result ~= nil and landed then
-		patch(c, result, dir, parts, frames, v)
+	if result ~= nil and landed and pool ~= nil then
+		patch(c, pool, result, dir, parts, frames, v)
 	end
 end
 
@@ -516,7 +510,7 @@ function StadiumCones.update(
 	else
 		c.due = true
 	end
-	show(cones, c)
+	show(c)
 end
 
 function StadiumCones.dark(cones: Cones, index: number)
@@ -531,7 +525,7 @@ function StadiumCones.dark(cones: Cones, index: number)
 		end
 	end
 	c.due = true
-	show(cones, c)
+	show(c)
 end
 
 function StadiumCones.close(cones: Cones, heads: { [number]: Head })
