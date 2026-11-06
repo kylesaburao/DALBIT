@@ -11,6 +11,18 @@ local config = Rig.config(scenes)
 local made = Core.prepare(config)
 assert(made.ok, "preparation failed")
 local data = made.value
+local plain: (unknown) -> ()
+plain = function(value: unknown)
+	local kind = type(value)
+	assert(kind ~= "function" and kind ~= "thread" and kind ~= "userdata", "prepared data contains runtime state")
+	if type(value) == "table" then
+		for key, child in value :: { [unknown]: unknown } do
+			plain(key)
+			plain(child)
+		end
+	end
+end
+plain(data)
 local oracle = Core.new(config)
 assert(oracle.ok, "oracle failed")
 local hydrated = Core.hydrate(data, config.baselineSource)

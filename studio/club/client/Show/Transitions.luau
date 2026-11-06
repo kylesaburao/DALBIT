@@ -133,6 +133,21 @@ export type Window = { span: Span, full: Leg, calm: Leg }
 -- the track's windows, keyed by the index of the cue each one ends
 export type Windows = { [number]: Window }
 
+-- Published spans reference the adjacent cue plans by index; bound cue closures are session-local.
+export type PreparedSpan = {
+	startBeat: number,
+	midBeat: number,
+	endBeat: number,
+	startTime: number,
+	midTime: number,
+	endTime: number,
+	outIndex: number,
+	intoIndex: number,
+	asked: Word,
+}
+export type PreparedWindow = { span: PreparedSpan, full: Leg, calm: Leg }
+export type PreparedWindows = { [number]: PreparedWindow }
+
 local WORD = ShowNames.Transition
 local REASON = ShowNames.Reason
 local SCENE = ShowNames.SceneId
@@ -518,6 +533,55 @@ function Transitions.compile(c: Compiled): Windows
 		end
 	end
 	return table.freeze(windows)
+end
+
+-- Window k always bridges cues k and k + 1 (compile); only the references change at publication.
+function Transitions.export(windows: Windows): PreparedWindows
+	local saved: PreparedWindows = {}
+	for k, window in windows do
+		local s = window.span
+		saved[k] = {
+			span = {
+				startBeat = s.startBeat,
+				midBeat = s.midBeat,
+				endBeat = s.endBeat,
+				startTime = s.startTime,
+				midTime = s.midTime,
+				endTime = s.endTime,
+				outIndex = k,
+				intoIndex = k + 1,
+				asked = s.asked,
+			},
+			full = window.full,
+			calm = window.calm,
+		}
+	end
+	return saved
+end
+
+function Transitions.hydrate(data: PreparedWindows, cues: { CuePlan }): Windows
+	local windows: Windows = {}
+	for k, window in data do
+		local s = window.span
+		local out, into = cues[s.outIndex], cues[s.intoIndex]
+		assert(out ~= nil and into ~= nil, "Transitions: prepared cue reference is missing")
+		windows[k] = {
+			span = {
+				startBeat = s.startBeat,
+				midBeat = s.midBeat,
+				endBeat = s.endBeat,
+				startTime = s.startTime,
+				midTime = s.midTime,
+				endTime = s.endTime,
+				out = out,
+				into = into,
+				asked = s.asked,
+			},
+			full = window.full,
+			calm = window.calm,
+		}
+	end
+	return windows
 end
 
 function Transitions.at(windows: Windows, k: number, beat: number): Window?
