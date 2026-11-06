@@ -2053,8 +2053,9 @@ ECLIPSE LIGHTS    The staff's LIGHTS cues (b4 features design item 1),
                   StadiumLightsCues (the rest, AUTO clearing them) show;
                   anywhere else it stays on ClubLife. In the stadium, over
                   ClubLightsRules' timing and on the rig's own session:
-                  BLACKOUT DROP holds the heads, cones, lasers, strips and
-                  bars dark, the washes and cabinets off, until the next
+                  BLACKOUT DROP holds the heads (still moving with the
+                  show), cones, lasers, strips and bars dark, the washes
+                  and cabinets off, until the next
                   mapped drop's lead (or its give-up), then all return at
                   once; STROBE BURST flashes the strips and bars (the
                   stadium has no strobes) for 4 s at the rig's 3-a-second
@@ -7371,7 +7372,7 @@ Blasts         CO2 jets, fog and confetti, particles on each client only
                RoomBlasts and on HanmadangLife's cue map peaks as ECLIPSE's do
                (BlastsPeakStep), the confetti on the stadium's own event
                (Event_hanmadang); the show's puffs blow the fog. STAFF's CONFETTI
-               and FOG BLAST pressed in the stadium stamp HanmadangLife.
+               and FOG BLAST pressed in the stadium stamp HanmadangLife, as every LIGHTS kind does.
 Values         Plan studs from the archive through s1's ctx (answer 39's
                transform); finishes Kit.Palette keys and
                K:SeoulTowers.TowerWhite only.

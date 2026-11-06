@@ -29,8 +29,8 @@
 --     none; the room's laser frames (VenueStep.lasers) on their lasers (LaserFan.write), every laser dark while the
 --     frame has none; then one workspace:BulkMoveTo of every head part (and cone patch) that moved. An intent or laser frame naming no bound fixture is skipped,
 --     warned once. over (nil: none) is a staff LIGHTS cue on top of the frame (StadiumLightsCues): over.dark holds every
---     head, cone and laser dark as with no intents, each head staying where it stands, and over.lasers are written in
---     place of the room's laser frames
+--     head, cone and laser dark, each head still moving with its intent, so all come back where the show stands, and
+--     over.lasers are written in place of the room's laser frames
 --   StadiumRig.rest(rig)
 --     every head at its rest and dark (its cone dark), every laser dark with its beams' ends as built: the rig as built
 --   StadiumRig.close(rig)
@@ -297,9 +297,29 @@ local function darkHeads(rig: Rig)
 	end
 end
 
+-- a staff cue's dark: every head dark, moving on with its intent
+local function headsDark(rig: Rig, frame: VenueShow.Frame, dt: number)
+	if rig.headsLit then
+		rig.headsLit = false
+		darkHeads(rig)
+	end
+	for i = 1, frame.headCount do
+		local intent = frame.heads[i]
+		local index = rig.byId[intent.fixtureId]
+		local h = if index ~= nil then rig.heads[index] else nil
+		if h ~= nil then
+			StadiumHeads.step(h, intent, dt, rig.parts, rig.frames)
+		end
+	end
+end
+
 local function heads(rig: Rig, frame: VenueShow.Frame, colours: VenueColours.Colours, dt: number, dark: boolean)
+	if dark then
+		headsDark(rig, frame, dt)
+		return
+	end
 	local values, cones, whites = rig.deps.heads, rig.cones, rig.deps.headWhite
-	if dark or frame.headCount == 0 then
+	if frame.headCount == 0 then
 		if rig.headsLit then
 			rig.headsLit = false
 			darkHeads(rig)

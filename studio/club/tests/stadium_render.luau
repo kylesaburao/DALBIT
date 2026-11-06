@@ -74,7 +74,7 @@
 --     reduce motion hold the washes at the floor, reduce motion the cabinets at Base; a wash or cabinet streaming out goes
 --     back as built and is rebound; no music, and stop, restore every value;
 --   the staff's LIGHTS cues (a stubbed StadiumLightsCues; their decisions studio/club/tests/show/stadium_lights.luau): render's
---     over.dark holds every head and laser beam dark with the head where it stands, over.lasers replace the room's; a dark
+--     over.dark holds every head and laser beam dark with the head moving on, over.lasers replace the room's; a dark
 --     cue leaves the washes and cabinets as built, a strips cue holds every strip, bar and reveal full or dark, and each comes
 --     back on the next frame; no music clears the cue and stop stops it;
 --   the forced scene: the rig's attribute (the venue's Show.ForceScene) reaches the frame's input as a SceneId, a bad
@@ -637,6 +637,19 @@ do
 	check(allBeams(true), "a cue's laser frames replace the room's")
 	StadiumRig.render(rig, allOff, colours, 1 / 60, { dark = false })
 	check(allBeams(false), "a cue with no laser frames leaves the room's")
+	-- the heads under a dark cue: dark, still moving with the show, and lit where it stands the frame after
+	StadiumRig.render(rig, aimAll(0, 0, 1), colours, 1)
+	local lens = select(4, headParts(key1))
+	local aimed = lens.CFrame.RightVector
+	StadiumRig.render(rig, aimAll(0.5, 0, 1), colours, 1, { dark = true })
+	local turned = lens.CFrame.RightVector
+	check(spotOf(lens).Enabled == false, "a dark cue holds the heads dark")
+	check(
+		aimed.X ~= turned.X or aimed.Y ~= turned.Y or aimed.Z ~= turned.Z,
+		"a head moves on with its intent while dark"
+	)
+	StadiumRig.render(rig, aimAll(0.5, 0, 1), colours, 1)
+	check(spotOf(lens).Enabled == true, "the frame after a dark cue the heads are lit")
 end
 
 -- a laser's beam ends in the world, from its model's name and beam number
