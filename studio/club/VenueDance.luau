@@ -41,7 +41,10 @@
 --                               -- track, each peak (a drop, ClubLifeMusic's one rule) firing the drop signal { track,
 --                               -- kind = o.dropKind, time, peak = beat.isMajor } (its shape, which the crowd's controller
 --                               -- hears), kept for dropMove and calling each of dance.onDrop
+--   dance.onPlaying             -- a listener list: each of it gets the zone player's Playing every music tick (the stage's
+--                               -- DJ mix state)
 --   dance.onTrack, onDrop, onClock -- those listener lists, VenueDjs' subscribing through the stage
+--   dance.source                -- the venue's beat source (o.source)
 --
 -- Opts: id (the venue's), C (Kit.ClubLife: the controller's Values, MoveChange, ClubberShare, Fade), crowd (the crowd's
 -- controller), djs (the DJs'), rng (a Random), clock (() -> seconds, the stage tick's), unit (KeyedRandom.unit), fromInt
@@ -117,6 +120,8 @@ export type Dance = {
 	onTrack: { (key: string) -> () },
 	onDrop: { () -> () },
 	onClock: { (left: number?, now: number) -> () },
+	onPlaying: { (playing: Playing) -> () },
+	source: BeatSource,
 }
 
 function VenueDance.new(o: Opts): Dance
@@ -126,6 +131,7 @@ function VenueDance.new(o: Opts): Dance
 	local onTrack: { (key: string) -> () } = {}
 	local onDrop: { () -> () } = {}
 	local onClock: { (left: number?, now: number) -> () } = {}
+	local onPlaying: { (playing: Playing) -> () } = {}
 
 	local function gapFrom(now: number): number
 		return now + rng:NextNumber(C.MoveChange[1], C.MoveChange[2])
@@ -236,6 +242,9 @@ function VenueDance.new(o: Opts): Dance
 				for _, fn in onClock do
 					fn(left, playing.now)
 				end
+				for _, fn in onPlaying do
+					fn(playing)
+				end
 				local track = o.source:track(key)
 				beatEvents(key, follower:step(track, playing.pos, playing.now, playing.paused, o.seekJump))
 			end)
@@ -243,6 +252,8 @@ function VenueDance.new(o: Opts): Dance
 		onTrack = onTrack,
 		onDrop = onDrop,
 		onClock = onClock,
+		onPlaying = onPlaying,
+		source = o.source,
 	})
 end
 
