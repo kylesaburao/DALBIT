@@ -802,21 +802,28 @@ def _floor_band(w, zf, band, d_in, depth, outer_d, finish, role, regions, oak=No
             ln = math.dist(lo[i], lo[(i + 1) % len(lo)])
             pieces = _pieces(ref, lo, i, (s, e), shape.cuts.get(i), (pa, pb))
             j = (i + 1) % len(lo)
-            ends = FC.flush_ends(outer[i], outer[j], oak, (inner[i], inner[j])) if FC.oak_meets(oak, pa, pb) else None
+            ends = FC.flush_ends(outer[i], outer[j], oak, depth) if FC.oak_meets(oak, pa, pb) else None
             if ends is not None:
                 pieces = FC.beyond(pieces, *sorted(FC.along(lo, i, q) for q in ends))
-                _flush_band(w, (ref, lo_at, hi_at), i, inner, ends, shape.cuts.get(i), (pa, pb), finish, role)
+                _flush_band(w, (ref, lo_at, hi_at), i, inner, (ends, oak), shape.cuts.get(i), (pa, pb), finish, role)
             for a, b in pieces:
                 w.box(role, _frame_box(lo, hi, i, (a + b) / 2 / ln, pa, pb, b - a, depth), finish)
 
 
-def _flush_band(w, ats, i, inner, ends, cut, band, finish, role):
-    """Edge i's slab edge between ends, flush with the outline along the roof's oak (brief 46 item 15)."""
+def _flush_band(w, ats, i, inner, reach, cut, band, finish, role):
+    """Edge i's slab edge between ends, flush with the outline along the roof's oak (brief 46 item 15), its back face
+    out of the oak's reach."""
     ref, lo_at, hi_at = ats
-    lo, hi = lo_at.line(FLUSH_IN), hi_at.line(FLUSH_IN)
-    ln = math.dist(lo[i], lo[(i + 1) % len(lo)])
-    span = _edge_span(ref, i, lo, ref.line(0.0), inner)
-    for a, b in FC.within(_pieces(ref, lo, i, span, cut, band), *sorted(FC.along(lo, i, q) for q in ends)):
+    ends, oak = reach
+    lo, hi, face = lo_at.line(FLUSH_IN), hi_at.line(FLUSH_IN), ref.line(0.0)
+    j = (i + 1) % len(lo)
+    ln = math.dist(lo[i], lo[j])
+    clear = FC.back_clear(face[i], face[j], oak, GLASS_IN + SET)
+    if clear is None:
+        return
+    pieces = FC.within(_pieces(ref, lo, i, _edge_span(ref, i, lo, face, inner), cut, band),
+                       *sorted(FC.along(lo, i, q) for q in ends))
+    for a, b in FC.within(pieces, *sorted(FC.along(lo, i, q) for q in clear)):
         w.box(role, _frame_box(lo, hi, i, (a + b) / 2 / ln, *band, b - a, GLASS_IN + SET), finish)
 
 

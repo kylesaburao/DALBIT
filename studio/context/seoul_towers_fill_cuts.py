@@ -30,9 +30,11 @@ neighbours, where the roof edge stands off the glass)
     Oak(chain, z0, z1, reach): the roof's oak along a tower: its edge line in plan, its heights, and how near that line a
         floor line's outer face stands flush (brief 46 item 15: the slab edges keep the slot's gap along the oak)
     oak_meets(oak, lo, hi) -> bool: oak (or None) overlaps heights lo..hi
-    flush_ends(a, b, oak, back=None) -> (p, q) or None: the plan points on the outer line a-b between which it, or the
-        part's back line back (a pair of points), comes within reach; a step past the last such sample, past a line's
-        end too, so no sliver of the proud part stays
+    flush_ends(a, b, oak, depth=0.0) -> (p, q) or None: the plan points on the outer line a-b (a CCW polygon's edge)
+        between which it, or the part's back face depth in from it, comes within reach; a step past the last such
+        sample, past a line's end too, so no sliver of the proud part stays
+    back_clear(a, b, oak, depth) -> (p, q) or None: the plan points on the outline edge a-b between which a part's back
+        face depth in from it stays out of reach (a flush part's square end at a pocket's corner stops there)
     along(line, i, p) -> studs: plan point p's distance along edge i of line from its start
     within(pieces, d0, d1) / beyond(pieces, d0, d1) -> [(a, b)]: the spans inside / outside d0..d1, at least MIN_LEG long
     corner_margin(poly, v) -> studs: how far along an edge from point v its corner's facet edge member reaches (its
@@ -166,14 +168,25 @@ def _lerp2(a, b, t):
     return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
 
 
-def flush_ends(a, b, oak, back=None):
-    n = max(1, math.ceil(math.dist(a, b) / FLUSH_STEP))
+def flush_ends(a, b, oak, depth=0.0):
+    ln = math.dist(a, b)
+    n = max(1, math.ceil(ln / FLUSH_STEP))
+    inward = (-(b[1] - a[1]) / ln * depth, (b[0] - a[0]) / ln * depth)
     near = [j for j in range(n + 1)
-            if _chain_dist(oak.chain, _lerp2(a, b, j / n)) < oak.reach
-            or (back is not None and _chain_dist(oak.chain, _lerp2(back[0], back[1], j / n)) < oak.reach)]
+            if _chain_dist(oak.chain, p := _lerp2(a, b, j / n)) < oak.reach
+            or _chain_dist(oak.chain, (p[0] + inward[0], p[1] + inward[1])) < oak.reach]
     if not near:
         return None
     return _lerp2(a, b, (near[0] - 1) / n), _lerp2(a, b, (near[-1] + 1) / n)
+
+
+def back_clear(a, b, oak, depth):
+    ln = math.dist(a, b)
+    n = max(1, math.ceil(ln / FLUSH_STEP))
+    inward = (-(b[1] - a[1]) / ln * depth, (b[0] - a[0]) / ln * depth)
+    clear = [j for j in range(n + 1)
+             if _chain_dist(oak.chain, ((p := _lerp2(a, b, j / n))[0] + inward[0], p[1] + inward[1])) >= oak.reach]
+    return (_lerp2(a, b, clear[0] / n), _lerp2(a, b, clear[-1] / n)) if clear else None
 
 
 def along(line, i, p):
