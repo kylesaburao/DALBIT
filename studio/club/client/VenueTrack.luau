@@ -524,6 +524,7 @@ function VenueTrack.compileNumerics(
 	comfort: ComfortPolicy,
 	warnOnce: ClubWarn.Warner
 ): Track
+	assert(data.kind == PreparedSceneData.Kind, "VenueTrack: expected compact scene-numerics contract")
 	assert(
 		data.schemaVersion == PreparedSceneData.SchemaVersion and data.inputVersion == PreparedSceneData.InputVersion,
 		"VenueTrack: stale scene numerics"
@@ -559,6 +560,7 @@ function VenueTrack.extractNumerics(data: PreparedTrackTypes.PreparedTrack): Pre
 		end
 	end
 	return {
+		kind = PreparedSceneData.Kind,
 		schemaVersion = PreparedSceneData.SchemaVersion,
 		inputVersion = PreparedSceneData.InputVersion,
 		venueId = data.venueId,
