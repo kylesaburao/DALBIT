@@ -32,6 +32,17 @@ local function truthy(v, what: string)
 end
 
 local K = DryZone.Keys
+
+test("inside reads a polygon in either winding, its edge inside", function()
+	local ccw = { { x = 0, y = 0 }, { x = 10, y = 0 }, { x = 10, y = 10 }, { x = 0, y = 10 } }
+	local cw = { ccw[4], ccw[3], ccw[2], ccw[1] }
+	for _, pts in { ccw, cw } do
+		assert(DryZone.inside(pts, 5, 5), "the middle")
+		assert(DryZone.inside(pts, 10, 5), "the edge")
+		assert(not DryZone.inside(pts, 10.5, 5), "past the edge")
+		assert(not DryZone.inside(pts, 5, -1), "below")
+	end
+end)
 local GROUND = -500 -- the test plan's street height (Root.z)
 local FADE = 10
 local Z_MIN, Z_MAX = 0, 40
