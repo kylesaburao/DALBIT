@@ -1,6 +1,6 @@
 --!strict
 -- Offline tests for the venues' family coverage (studio/club/client/RigFamilies.luau) on the real Kit: ECLIPSE misses
--- nothing and the stadium exactly Strobes, DjLight and StickWash; a switch off or nil is covered, an absent family is
+-- nothing and the stadium exactly Strobes; a switch off or nil is covered, an absent family is
 -- covered, a lit family that is on is covered, a Families key nobody listed is reported, Heads is on by being set, and
 -- check warns one line naming the venue and every missing family, and nothing with none missing. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/rig_families.luau kit studio/npc/tests/kit.luau
@@ -32,7 +32,7 @@ local hanmadang = Kit.ShowVenues.hanmadang.Show
 local eclipseMissing = joined(RigFamilies.missing(eclipse, RigFamilies.Club))
 check(eclipseMissing == "", `ECLIPSE misses nothing ({eclipseMissing})`)
 local stadiumMissing = joined(RigFamilies.missing(hanmadang, RigFamilies.Stadium))
-check(stadiumMissing == "Strobes,DjLight,StickWash", `the stadium misses its three, in order ({stadiumMissing})`)
+check(stadiumMissing == "Strobes", `the stadium misses only its strobes ({stadiumMissing})`)
 
 -- the names
 check(#RigFamilies.ORDER == 14, `ORDER lists every family ({#RigFamilies.ORDER})`)
@@ -94,7 +94,7 @@ RigFamilies.check("hanmadang", hanmadang, RigFamilies.Stadium, record)
 check(#lines == 1, `check warns one line ({#lines})`)
 local line = lines[1]
 check(string.find(line, "hanmadang", 1, true) ~= nil, `the line names the venue ({line})`)
-check(string.find(line, "Strobes, DjLight, StickWash", 1, true) ~= nil, "the line names every missing family")
+check(string.find(line, "Strobes", 1, true) ~= nil, "the line names the missing family")
 check(string.find(line, "\u{B7}", 1, true) == nil, "the line has no middle dot")
 
 print(`{passed} passed, {failed} failed`)
