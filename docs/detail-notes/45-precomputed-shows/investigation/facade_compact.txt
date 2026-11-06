@@ -1,0 +1,3 @@
+facade same chunk Stats(before=46648, after=45812, joined=836, hidden=0, duplicates=0, near_duplicates=0, protected={'referenced': 7605}, components={'facet_edge': [264, 0, 0], 'mullion': [572, 0, 0]}, models={})
+savings by tower {'Needle': 0, 'Gust': 0, 'SkyGate': 836} max resulting dimension 598.2909999999997
+geometry change only; names on lit panels and people remain protected
