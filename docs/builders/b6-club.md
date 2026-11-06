@@ -23,22 +23,17 @@ b6's durable state for the club-show area (`docs/builders/README.md`). Started 2
 
 ## Brief 46 (the stadium's lights, colours and lasers; items 3-13)
 
-**State:** the client work ships ahead of the geometry on branch `b2-46-ship` (brief 46 item 16), on today's 168 heads and
-28 lasers. The two deletes and the 72-laser pins come with b1's candidate. Peer b1 holds geometry and data (`docs/builders/s3.md`).
-Spec: `docs/prompts/46-stadium-lights-lasers.md`; calls in DECISIONS "Brief 46 (b2)".
-- Colours: the room frame's accent and roles through VenueColours; a level's rule from VenueHeadLevels.lasersTakeAccent.
-- Cones: each ribbon's length by the axis hit's plane and the plan's floor (ConeReach is the upper bound); SpotLight Range held to the height over the floor (ConeShape.spotRange).
-- Lasers: LaserSystem and BeamCast fire every venue's beams. Aims: LaserAims (club, rave, room), LaserFan (stadium).
-  Stops: StadiumLaserStops. Streaming limit, on no hit only: BeamLimit over the plan's Roof.DryZone and floor.
-- Retired, unrequired and still in place: RaveRigLasers and StadiumLasers. The user's yes to delete them (item 12) lands
-  with b1's candidate, once the director has stopped each place's serve.
-- ECLIPSE: three old bugs fixed (DECISIONS item 9); laser_pin pins its writes frame by frame.
-- **Files:** `studio/club/client/` LaserSystem, BeamCast, LaserAims, LaserFan, StadiumLaserStops, BeamLimit, VenueColours,
-  ClubRigLasers (forward), RigCache (trimmed), StadiumCones, ConeShape, VenueRigSession, StadiumRig, FixturePose;
-  `studio/sky/client/DryZone.luau`; tests `studio/club/tests/laser_aims.luau`,
-  `studio/club/tests/stadium_render.luau`, `studio/club/tests/show/{laser_pin,laser_system,laser_fan,beam_cast,beam_limit,venue_colours,cone_shape}.luau`,
-  `studio/sky/tests/dryzone.luau`.
-- Worktrees to clean up: `../k-bbq-roblox-b2-46-{colour,cones,lasers,core,eclipse,pins,dry}`.
+**State:** live on main 0d6809df and in MOONLIGHT through Rojo (the rig's 72 heads and 72 lasers came with b1's delivery): one laser
+system (LaserSystem, BeamCast, LaserAims, LaserFan, BeamLimit, StadiumLaserStops; ClubRigLasers a thin forward), colours by
+VenueColours, cones to the floor, beam rays ignoring players and the crowd folders, DryZone on the real plan, stadium DJs
+animated (VenueStage), run speed 1.4, 4 DJs on stage from a cast of 7 with stairs-only swaps (DjRoster, DjSwapRoute, DjSwaps;
+the stage lift is being removed, brief 46 item 27). The swaps have run only offline; they're on b1's post-swap Play checklist.
+Checks: rave.sh 97/0 on the laser move; Play PASS on e05fdbbf (lasers, cones, colours, ECLIPSE, rain) and b88d36ca (DJ acts,
+drops, sprint). Not seen in Play: rays ignoring a character; blue on the stadium (only through a wash's ambient role).
+Open: a restarted server restarts the DJ roster at play 1 (no persistence, not asked for); the early start ignores pathfinding
+detours, so an arriving DJ can be a little late; ECLIPSE's laser rays exclude players only (as asked); Kit.luau's comment at
+the "lasers at Club" line still names RaveRigLasers, for the next Kit edit; worktrees ../k-bbq-roblox-b2-46{,-colour,-cones,
+-lasers,-core,-eclipse,-pins,-dry,-ship,-sprint,-djs,-swaps} can go.
 
 ## Brief 44 (the stadium's lasers, overhead lamps and haze; answers 1-10)
 
