@@ -30,14 +30,23 @@
 -- Facing. A track change while a walk is under way finishes that walk at once (place onto its target, facing its
 -- Facing) and starts the new one from there; the superseded walk's late done is ignored. A failed ringPath places the
 -- headliner on its new Stand.
--- On stage: o.djs.OnStage DJs spawn and rotate, the first of the cast (the headliner, then the hype DJs in Cast's order);
--- the rest of the cast has no body or counter. nil puts the whole cast on stage. More than the cast warns and spawns the
--- whole cast.
--- Drops: each hype DJ plays o.dropMove (a Kit value, the venue's Djs drop move); the headliner keeps mixing.
+-- On stage: o.djs.OnStage DJs hold counters, the first of the cast (the headliner, then the hype DJs in Cast's order). nil
+-- puts the whole cast on stage. More than the cast warns and spawns the whole cast. With no o.swap the rest of the cast has
+-- no body or counter.
+-- Swaps (o.swap, with a route and fewer on stage than the cast; brief 46 item 25): the whole cast spawns, the DJs
+-- DjRoster.at gives for the start play at their counters and the rest at their waiting spots, and DjSwaps runs each change.
+-- A play is the count of the show's changes, from the start track's index: the playlist shuffles, so a key's index says
+-- nothing of the order. The first track signal after a start with no o.track only names the track playing, and no DJ sets
+-- off before it, so a set-off is always followed by a counted change; a key the lists don't hold still names or changes the
+-- track (only the headliner's rotation needs its index). Walking and waiting DJs take no counter and no drop move. A route whose paths can't be made warns and runs no swaps, as with no o.swap.
+-- Drops: each hype DJ at a counter plays o.dropMove (a Kit value, the venue's Djs drop move); the headliner keeps mixing.
 -- enabled() is read again at each track change and drop: off, the event is ignored.
 -- Warnings go through adapters.warn, each reason at most once per runner (they repeat every track otherwise).
 -- ModuleScript at ServerScriptService.DalbitClub.VenueDjs. Mirror of studio/club/VenueDjs.luau.
+local DjRoster = require("./DjRoster")
 local DjRotation = require("./DjRotation")
+local DjSwapRoute = require("./DjSwapRoute")
+local DjSwaps = require("./DjSwaps")
 
 type Point = DjRotation.Point
 type Assignment = DjRotation.Assignment
@@ -57,6 +66,7 @@ VenueDjs.REASON = table.freeze({
 	STAGE_OVER_CAST = "Djs.OnStage is more than the cast: the whole cast is on stage",
 	UNKNOWN_TRACK = "a track change names an unknown key or an index that is not a positive integer",
 	NO_PATH = "no ring path for the headliner's walk: it is placed on its new counter",
+	NO_SWAPS = "the swap route can't be made: no swaps, the DJs on stage stay on and the rest are not spawned",
 })
 
 -- a venue counter (the venue data's Counters entry, plan points): its station, the DJ's stand and the yaw it faces
@@ -83,6 +93,15 @@ export type Adapters<Look, Body> = {
 	onDrop: (callback: () -> ()) -> () -> (),
 	warn: (message: string) -> (),
 }
+-- a venue's swaps: the way, the seconds a held door takes, the signal of the seconds left and the walk's adapters
+export type Swap<Body> = {
+	route: DjSwapRoute.Route,
+	doorTime: number,
+	-- subscribes to the seconds to the next track's start (nil while unknown) and the seconds now, called each tick; returns
+	-- its disconnect
+	clock: (callback: (left: number?, now: number) -> ()) -> () -> (),
+	adapters: DjSwaps.Adapters<Body>,
+}
 export type Opts<Look, Body> = {
 	id: string, -- the venue's id: the rotation's seed, and its name in warnings
 	counters: { Counter }, -- in ring order
@@ -94,10 +113,13 @@ export type Opts<Look, Body> = {
 	keyed: Keyed, -- KeyedRandom (unit, fromInt)
 	rotation: RotationNames, -- Kit.ShowVenueRotation
 	adapters: Adapters<Look, Body>,
+	swap: Swap<Body>?,
 }
 export type Runner = {
 	stop: () -> (),
 	assignment: () -> Assignment,
+	-- whether cast member i (1 the headliner) holds a counter now
+	onCounter: (i: number) -> boolean,
 }
 
 function VenueDjs.trackIndex(lists: { { string } }, key: string): number?
@@ -175,7 +197,51 @@ local function idleRunner(a: Assignment): Runner
 		assignment = function()
 			return a
 		end,
+		onCounter = function(): boolean
+			return false
+		end,
 	}
+end
+
+-- what swaps need of the data: every slot and spot's ways; nil and the reason when the route can't make them
+type SwapPlan = {
+	hype: number,
+	onHype: number,
+	ways: DjSwaps.Ways,
+	standYaw: { [number]: number },
+	spotYaw: { [number]: number },
+}
+local function swapPlan<Look, Body>(
+	o: Opts<Look, Body>,
+	swap: Swap<Body>,
+	start: Assignment,
+	byStation: { [string]: Counter },
+	ring: { DjRotation.Counter }
+): (SwapPlan?, string?)
+	local hype, onHype = #o.djs.Cast.Hype, start.castSize - HEADLINER
+	if not DjRoster.swaps(hype, onHype) or #swap.route.spots < hype - onHype then
+		return nil, nil
+	end
+	local ways: DjSwaps.Ways = {}
+	local standYaw, spotYaw = {}, {}
+	local cfg: DjRotation.PathCfg = { Lane = o.djs.Lane, Step = o.djs.Step }
+	for slot = 1, onHype do
+		local station = start.seats[HEADLINER + slot]
+		if station == nil then
+			return nil, VenueDjs.REASON.UNSEATED
+		end
+		standYaw[slot] = byStation[station].Facing
+		ways[slot] = {}
+		for spot = 1, hype - onHype do
+			spotYaw[spot] = swap.route.spots[spot].yaw
+			local up, down, why = DjSwapRoute.paths(swap.route, ring, o.centre, station, spot, cfg)
+			if up == nil or down == nil then
+				return nil, why
+			end
+			ways[slot][spot] = { up = up, down = down }
+		end
+	end
+	return { hype = hype, onHype = onHype, ways = ways, standYaw = standYaw, spotYaw = spotYaw }, nil
 end
 
 function VenueDjs.new<Look, Body>(o: Opts<Look, Body>): (Runner?, string?)
@@ -206,18 +272,58 @@ function VenueDjs.new<Look, Body>(o: Opts<Look, Body>): (Runner?, string?)
 		return idleRunner(start)
 	end
 
-	local current: Assignment = start
-	local bodies: { [number]: Body } = {}
-	for i = 1, start.castSize do
-		local station = start.seats[i]
-		if station == nil then
-			warnOnce(VenueDjs.REASON.UNSEATED)
-		else
-			local look = if i == HEADLINER then o.djs.Cast.Headliner else o.djs.Cast.Hype[i - HEADLINER]
-			local c = byStation[station]
-			bodies[i] = ad.spawn(look, c.Stand, c.Facing)
+	local plan: SwapPlan? = nil
+	if o.swap ~= nil then
+		local made, why = swapPlan(o, o.swap, start, byStation, ring)
+		plan = made
+		if why ~= nil then
+			warnOnce(VenueDjs.REASON.NO_SWAPS .. " (" .. why .. ")")
 		end
 	end
+
+	local function lookOf(i: number): Look
+		return if i == HEADLINER then o.djs.Cast.Headliner else o.djs.Cast.Hype[i - HEADLINER]
+	end
+
+	local current: Assignment = start
+	local bodies: { [number]: Body } = {}
+	local swaps: DjSwaps.Swaps? = nil
+	if plan ~= nil and o.swap ~= nil then
+		local roster = DjRoster.at(start.track, plan.hype, plan.onHype)
+		local head = byStation[start.seats[HEADLINER]]
+		bodies[HEADLINER] = ad.spawn(lookOf(HEADLINER), head.Stand, head.Facing)
+		for _, seat in roster.on do
+			local c = byStation[start.seats[HEADLINER + seat.slot]]
+			bodies[seat.cast] = ad.spawn(lookOf(seat.cast), c.Stand, c.Facing)
+		end
+		for _, waiter in roster.off do
+			local spot = o.swap.route.spots[waiter.spot]
+			bodies[waiter.cast] = ad.spawn(lookOf(waiter.cast), spot.at, spot.yaw)
+		end
+		swaps = DjSwaps.new({
+			id = o.id,
+			start = start.track,
+			hype = plan.hype,
+			onHype = plan.onHype,
+			bodies = bodies,
+			ways = plan.ways,
+			standYaw = plan.standYaw,
+			spotYaw = plan.spotYaw,
+			doorTime = o.swap.doorTime,
+			adapters = o.swap.adapters,
+		})
+	else
+		for i = 1, start.castSize do
+			local station = start.seats[i]
+			if station == nil then
+				warnOnce(VenueDjs.REASON.UNSEATED)
+			else
+				local c = byStation[station]
+				bodies[i] = ad.spawn(lookOf(i), c.Stand, c.Facing)
+			end
+		end
+	end
+	local lastTrack: TrackId? = o.track
 	local headliner = bodies[HEADLINER]
 	local cfg: DjRotation.PathCfg = { Lane = o.djs.Lane, Step = o.djs.Step }
 	local walk = 0 -- the walk under way's number (0: none); a done for another number is stale
@@ -256,11 +362,18 @@ function VenueDjs.new<Look, Body>(o: Opts<Look, Body>): (Runner?, string?)
 		if stopped or not ad.enabled() then
 			return
 		end
+		if lastTrack ~= track then
+			if lastTrack ~= nil and swaps ~= nil then
+				swaps.trackChanged()
+			end
+			lastTrack = track
+		end
 		local index = indexOf(o.lists, track)
 		if index == nil then
 			warnOnce(VenueDjs.REASON.UNKNOWN_TRACK)
 			return
-		elseif index == current.track then
+		end
+		if index == current.track then
 			return
 		end
 		local after: Assignment?, why: string? = nil, nil
@@ -295,13 +408,24 @@ function VenueDjs.new<Look, Body>(o: Opts<Look, Body>): (Runner?, string?)
 			return
 		end
 		for i, body in bodies do
-			if i ~= HEADLINER then
+			if i ~= HEADLINER and (swaps == nil or swaps.onCounter(i)) then
 				ad.play(body, o.dropMove)
 			end
 		end
 	end
 
 	local disconnects = { ad.trackChanged(onTrack), ad.onDrop(onDrop) }
+	if swaps ~= nil and o.swap ~= nil then
+		local running = swaps
+		table.insert(
+			disconnects,
+			o.swap.clock(function(left: number?, now: number)
+				if lastTrack ~= nil then
+					running.clock(left, now)
+				end
+			end)
+		)
+	end
 
 	return {
 		stop = function()
@@ -311,6 +435,9 @@ function VenueDjs.new<Look, Body>(o: Opts<Look, Body>): (Runner?, string?)
 			stopped = true
 			walk += 1
 			walkTo = nil
+			if swaps ~= nil then
+				swaps.stop()
+			end
 			for _, disconnect in disconnects do
 				disconnect()
 			end
@@ -321,6 +448,12 @@ function VenueDjs.new<Look, Body>(o: Opts<Look, Body>): (Runner?, string?)
 		end,
 		assignment = function()
 			return current
+		end,
+		onCounter = function(i: number): boolean
+			if i == HEADLINER or swaps == nil then
+				return bodies[i] ~= nil
+			end
+			return swaps.onCounter(i)
 		end,
 	}
 end

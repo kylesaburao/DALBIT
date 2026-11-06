@@ -1016,7 +1016,7 @@
     "docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py": "4a6b86c6c8ab099b2383bdba8a2fd904e9bb59c94b5c8cccdffdafc7a5946dd2",
     "docs/detail-notes/45-precomputed-shows/tools/prepare_shows.luau": "b317757f91c7dd6d374719b5e997881393a763a8c4dc270cd0a0162db8827e4b",
     "docs/detail-notes/45-precomputed-shows/tools/sharing.py": "308f76c2450ad9ed733058c61c2cda4744d5ab3f8df043613e1bd5b28ec47170",
-    "studio/build/Kit.luau": "95342949924d4c4c242b94174676ac80b4425a70eb829131aac25493bb0fafa7",
+    "studio/build/Kit.luau": "8387ad573a276189eb3900b09cc36f0c3a6a4006ef7f753adcbee7ea262299dc",
     "studio/build/Plan.luau": "42eb10bdd6afe39e957fc4539c14764402cd56eff1222182059d4b3c9b55d821",
     "studio/club/ClubLookData.luau": "4a908b7cd9e4fc461dd2a75ba02f3d85a60be2be1833edd479c30cb562037479",
     "studio/club/ClubberLookData.luau": "e1d28aaa37d145f4c9d666aefbcfe6e8b1a177a4b25e16832c3e9251048df942",
@@ -1127,7 +1127,7 @@
     "studio/club/client/Show/Transitions.luau": "aef8e9d0413ade30ac399a14ac2b430d209a42e6f38148026c86c8bd6c307341",
     "studio/club/client/Show/Transport.luau": "0e99b399db53a95d16a84d676b385cceb281f629dcaa0bcf661c2c093280bb2d",
     "studio/club/client/Show/Vec.luau": "7f2f98231c255d1653bd8cbbe2847867763a976ba16b1c1ebe2a64b55d2f90e6",
-    "studio/club/client/VenueBeams.luau": "3f62553b46c68e9137098d3e1574fb451f51b09e703ca09fd19b42f2fff9d9a5",
+    "studio/club/client/VenueBeams.luau": "65aa90516583aa35066b531cfbe5d1c11931d60250dc4c6355363d5923f58ddb",
     "studio/club/client/VenueLists.luau": "a58dcdd543d3249aa2e29c7dd949567aea062c86dfecdaae7faa35ce805b64ca",
     "studio/club/client/VenueNames.luau": "f3dc12fe46a93a319f45f4b4ac24c363d7f659f6e710b684cf855259586acc1c",
     "studio/club/client/VenueShow.luau": "689c264333784641ddd63c19dd9236dc7f25b5b3540e8111d7e7480e3cb0d38e",
@@ -1334,7 +1334,7 @@
     },
     "Index.luau": {
       "bytes": 6090,
-      "sha256": "b514205f8c0bb754b79032ac616b8f575b2fb393de379cd332ed1dd606d85701"
+      "sha256": "395104ed0273405ab62107e04140407d4262decfee0305fdc90408caf55c4fc9"
     },
     "SharedFamilyScene19fb9c4c5b6b4220.luau": {
       "bytes": 138885,
@@ -1428,7 +1428,7 @@
   "scope": "all",
   "sharedBytes": 1960529,
   "sharedModuleCount": 22,
-  "sourceDigest": "ff7518fbc19edbeab2b8bf2214332e28fca24b8a7e6942fd49c5b3231af66bca",
+  "sourceDigest": "cd315a55d46cdf4493a4254de196f4bb92fad4dd94f609972859d154ba8e2981",
   "tracks": [
     {
       "analysisRevision": 782053453.0,

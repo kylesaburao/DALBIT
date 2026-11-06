@@ -102,9 +102,10 @@ Then open a topic doc only when your task needs it:
 - Rojo quirks (the user, `docs/ops/rojo.md` "Rojo quirks"):
   - A Studio console line `Rojo Disconnected from an error: WebSocket error: 400` is transient: the plugin stays
     connected. Don't act on it, restart a serve or ask the user to reconnect.
-  - Don't delete files. Deleting or renaming a file or folder under a Rojo-mapped path crashes the serve when it
-    reaches a served checkout, and that place loses Rojo for good. To retire code, leave the file and stop
-    requiring it; any delete or rename needs the user's explicit yes and the director's plan for the serves.
+  - A folder vanishing crashes the serve; a file delete doesn't. Files may be deleted or renamed while their folder
+    survives, with no restart or reconnect. Deleting a folder, removing a folder's last file or swapping `Mod/init.luau`
+    for `Mod.luau` crashes `rojo serve` as it reaches a served checkout, so check each range first (the one-line check
+    in `docs/ops/rojo.md` "Rojo quirks") and bring any such range to the director for a serve plan.
 - Things only the user can do (asset uploads, Roblox badges, ids to pass back) live in
   `USER_REQUIRED_ACTIONS.md`, which the director keeps current; builders report items to the
   director as they become ready.

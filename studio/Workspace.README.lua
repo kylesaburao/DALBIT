@@ -2494,6 +2494,23 @@ does not build them, so the Building snapshot is unchanged.
         VenueRun (their data from the entry and the plan), all pure, with
         offline tests studio/club/tests/crowdflow.luau, venuecrowd.luau,
         djrotation.luau, venuedjs.luau, venuerun.luau and stadium_e2e.luau;
+        DjRoster, DjSwapRoute and DjSwaps (the stadium's DJ swaps, all pure,
+        tests djroster.luau, djswaproute.luau, djswaps.luau): Kit.ShowVenues
+        .hanmadang.Djs.OnStage DJs are at counters from the cast of 7, the
+        rest wait in the plan's DJ green room. Dain, the headliner, stays on
+        and keeps walking the deck. At each track change the hype DJ on
+        longest walks down and the one off longest takes its counter, by the
+        DJ green room's door (held open through HoldOpen for a pass), Gallery
+        A, the pit floor, the Stage spiral and the deck's lane: all read from
+        SeoulPlan. The DJ coming sets off the walk's length before the change
+        (the plan route's run over its body's WalkSpeed, plus the door's
+        swing, against the zone player's NextStart) and waits a step from the
+        counter until the DJ going leaves, at the change. A play is the count
+        of track changes, since the playlist shuffles; a change during a swap
+        waits for it to end. A failed leg sets the body on the leg's end,
+        warned once; a route that can't be built warns once and runs no
+        swaps. A DJ's hype move differs from the others' on stage while
+        Dances has enough;
         VenueSignals (the level attribute and the clock), VenueLooks (a
         venue's look list by name), ClubLifeLevel and ClubLifeExtras
         (ECLIPSE's level and its extras), ClubLifeExit (the lift front's
@@ -7204,7 +7221,16 @@ Fixtures       364 rows: 72 heads (24 pylon, 16 on each of the three head
                ring), 24 LED bars, 8 haze, 124 speaker modules, 24 drum washes, 10
                platform reveal ids (s2 builds them) and 30 LED strip runs
                (one per ring per sector). Ring units hang under their
-               rings' tripled undersides. Each has a
+               rings' tripled undersides. Ring heads keep their numbers with
+               gaps: Head025, Head073 and Head121 plus 3k, k = 0..15, at
+               azimuth 270 + 22.5k on each ring. Lasers Laser029..060 are the
+               pylons' added four each: two Wall (lower lens, fans clear of
+               the other pylons' landings by bearing) and two Speaker (upper
+               lens, aimed at a line array on pylons n+3 and n+5); Laser061..072
+               are Down. Laser rows carry Aim, Fan, Rise, Reach and AimSpeaker,
+               sentinels on other families, and the client table has LaserMinZ.
+               Stadium (but Counter01..10 and Reveal01..10), Roof and
+               Production.Frame are part locked by the structural flag. Each has a
                stable Id, a Group (ring, pylon, drum, platform) and a Sector
                1..6: 60-degree arcs clockwise from the grand entrance, bounded
                by the three radial trusses and their mid-lines. Lights, beams
