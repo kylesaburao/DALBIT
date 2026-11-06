@@ -118,6 +118,13 @@ Settled by the director so nothing is left open:
     cites that decision. A fix that would visibly change the design goes to the director as a question. Plan-changing
     fixes land before the one numerics regeneration. The MOONLIGHT turn rebuilds every section these fixes change, with
     the expected diff covering them.
+14. **Roof fixes** (b1's questions, the user, 2026-11-06, all the rec):
+    - **Surface:** smooth the roof surface near the outline, keeping the outline in place, then re-measure. Anything
+      still failing comes back to the user with numbers, to choose between softening SkyGate's step and accepting it.
+    - **Deck check:** `no deck part into another` tests the real spine and edge rows, not the unbuilt plumb stand-ins.
+    - **Crown check:** reads a board's height at the probe point, not the whole board's top.
+    - **Slivers:** sliver shingles are removed (smallest piece 0.5 studs). Normal shingles and all fasteners stay. This
+      narrows brief 43's keep-every-shingle rule for these offcuts only.
 
 ## Checks and delivery
 
