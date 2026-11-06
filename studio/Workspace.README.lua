@@ -7341,8 +7341,8 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                energy over its running peak for the track, eased over
                LED_SMOOTH: VenueLevel, ClubRig's meaning); steady at LedPeak
                under reduce motion. Their Color is the frame's accent in
-               ColorSteps steps (StepTint, the halo's rule too), and built on a
-               hit.
+               ColorSteps steps (StepTint, the halo's rule too), and white on a
+               hit, reveals too.
                Every ShowFixture-tagged run of the venue is taken as it
                streams in, wherever it stands; a run whose domain has no
                fixture stays as built, warned once. With no music everything goes back as built.

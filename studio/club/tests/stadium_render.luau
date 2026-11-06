@@ -66,7 +66,7 @@
 --   the LED strips and bars (StadiumStrips, StepTint and ClubRigLed over the session, its fixtures SeoulRoom's): the part
 --     attributes' names are SeoulNames'; a stubbed frame's arch moves every strip's and bar's Transparency by its level and
 --     gives every part the frame's accent, whatever the arch's shares, an accent change repaints, an unchanged step writes no
---     Color, the room's strobe strength shows the built colour for its frame and no room shows it too; a BASELINE frame runs
+--     Color, the room's strobe strength shows Kit's white for its frame (a reveal too) and no room shows the built colour; a BASELINE frame runs
 --     the wall's own pattern in the accent; reduce motion holds every part at LedPeak in the accent; a tagged model outside the rig and a tagged part alone are taken, another venue's aren't, with a
 --     rig that holds no run; a part or a whole run streaming out goes back as built and is rebound when it returns; bad
 --     attributes and a fixture with no part warn once; no music, and stop, restore Transparency and Color; LedWalls
@@ -2542,7 +2542,8 @@ local flashFrame = roomFrame(0.5, 0, ACCENT_A)
 flashFrame.room.strobe = 0.5
 frame = flashFrame
 render:Fire(1 / 60)
-check(showsTint(allLit, 0, VIOLET), "the room's strobe strength: the hit shows every part's built colour")
+check(showsTint(allLit, 1, WHITE), "the room's strobe strength: every part goes Kit's white on the hit")
+check(showsTint(reveals, 1, WHITE), "a reveal goes white on the hit, not its built colour")
 frame = roomFrame(0.5, 0, ACCENT_A)
 render:Fire(1 / 60)
 check(showsTint(allLit, 1, VIOLET), "the hit over: the accent again")
@@ -2702,6 +2703,13 @@ end
 cueCalls.over = { dark = false, lit = true }
 render:Fire(1 / 60)
 check(allAt(ledT(D.LED_PEAK)), "a cue's lit holds every strip, bar and reveal full")
+local beforeCueTint = frame
+local cueFlash = roomFrame(0.5, 0, ACCENT_A)
+cueFlash.room.strobe = 0.5
+frame = cueFlash
+render:Fire(1 / 60)
+check(allAt(ledT(D.LED_PEAK)) and showsTint(allLit, 1, VIOLET), "a cue's lit holds the accent through the room's flash")
+frame = beforeCueTint
 cueCalls.over = { dark = false, lit = false }
 render:Fire(1 / 60)
 check(allAt(ledT(0)), "a cue's unlit holds every strip, bar and reveal dark")

@@ -159,16 +159,16 @@ test("a head: white on the frame a lit ray is impact white, else the wash", func
 	eq(VenueColours.head(c), RED, "an arch flash is the strips' hit, not the heads'")
 end)
 
-test("a strip's share: all the accent, none on an arch flash", function()
+test("a strip's tint: the accent, the hit's white on an arch flash", function()
 	local c = colours()
 	local impact: ColourRole = RoomNames.ColourRole.ImpactWhite :: ColourRole
 	VenueColours.frame(c, ACCENT_B, nil, true)
 	VenueColours.hits(c, nil, 0)
-	eq(VenueColours.stripShare(c), 1, "no flash")
+	eq(VenueColours.stripTint(c, ACCENT_B), ACCENT_B, "no flash")
 	VenueColours.hits(c, nil, 0.3)
-	eq(VenueColours.stripShare(c), 0, "the room's strobe strength over 0")
+	eq(VenueColours.stripTint(c, ACCENT_B), VenueColours.HitTint, "the room's strobe strength over 0")
 	VenueColours.hits(c, lasers(impact, 1), 0)
-	eq(VenueColours.stripShare(c), 1, "a laser's hit is the heads', not the strips'")
+	eq(VenueColours.stripTint(c, ACCENT_B), ACCENT_B, "a laser's hit is the heads', not the strips'")
 end)
 
 test("a ray: the accent's role takes the accent where the lasers take it, every other role white", function()

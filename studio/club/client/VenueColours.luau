@@ -22,9 +22,10 @@
 --   VenueColours.head(c) -> Vec3
 --     every head's colour: white on the heads' hit, otherwise this frame's wash colour (the accent, or toward blue on an
 --     ambient wash), whatever the bus's headWhite or an intent's colour says
---   VenueColours.stripShare(c) -> number
---     every strip's, bar's and tower line's share of the accent (StepTint): none on the strips' hit, so they show their
---     built white, otherwise all of it
+--   VenueColours.stripTint(c, accent) -> string
+--     the colour key every strip, bar, reveal, tower line and underside line tints toward (StepTint) this frame:
+--     VenueColours.HitTint on the strips' hit, otherwise accent, the frame's room accent
+--   VenueColours.HitTint: the key the caller's StepTint colours hold the palette's white under
 --   VenueColours.ray(c, role) -> Vec3
 --     a laser ray's colour: the accent when the role is the accent's (RoomLights.isAccent) and the lasers take it;
 --     otherwise white. Always one of the tables colours gave, so a caller may key on it
@@ -47,8 +48,8 @@ local NO_ACCENT = "the frame's accent has no colour; the last accent stays"
 local NO_ROLE = "an unknown colour role on the wash leaves the accent alone"
 -- a hit's role, typed as the role union
 local IMPACT_WHITE: ColourRole = RoomNames.ColourRole.ImpactWhite
--- StepTint's shares: all the accent, and none (the built colour)
-local SHARE_ACCENT, SHARE_BUILT = 1, 0
+-- the strips' colour key for a hit's white: no room accent's name
+local HIT_TINT = "impact_white"
 
 export type Palette = {
 	white: Vec3,
@@ -71,6 +72,8 @@ export type Colours = {
 }
 
 local VenueColours = {}
+
+VenueColours.HitTint = HIT_TINT
 
 function VenueColours.new(colours: Palette, roles: RaveBuses.Roles, warn: (message: string) -> ()): Colours
 	return {
@@ -142,8 +145,8 @@ function VenueColours.head(c: Colours): Vec3
 	return if c.headHit then c.palette.white else c.wash
 end
 
-function VenueColours.stripShare(c: Colours): number
-	return if c.stripHit then SHARE_BUILT else SHARE_ACCENT
+function VenueColours.stripTint(c: Colours, accent: string): string
+	return if c.stripHit then HIT_TINT else accent
 end
 
 function VenueColours.ray(c: Colours, role: ColourRole): Vec3
