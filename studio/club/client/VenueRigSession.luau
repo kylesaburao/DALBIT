@@ -55,10 +55,10 @@
 --     share it, the stops with the sky's DryZone (ReplicatedStorage.DalbitSky, found with no yield): either missing
 --     warns once and the casts run with no limit.
 --     The bowl's haze (StadiumHaze) starts with the rig: its values the venue entry's Haze (StadiumHaze.Values). Each frame it eases toward the session frame's energy
---     (StadiumHaze.write after VenueStep.frame), and with no music toward thin (energy nil). An entry
+--     (StadiumHaze.write after VenueColours.frame, so its colour is this frame's wash, toned by the venue's Rave.Haze.Tone), and with no music toward thin (energy nil) in its own colour. An entry
 --     with no Haze, a Haze that isn't a table, no Plan, or a Plan module that isn't there or fails to load warns once
 --     with the reason and runs no haze; the rig runs as without it.
---     The stadium's CO2 jets, fog and confetti (StadiumBlasts) start with the rig too, each frame's after VenueStep.frame
+--     The stadium's CO2 jets, fog and confetti (StadiumBlasts) start with the rig too, each frame's after VenueColours.frame
 --     (StadiumBlasts.frame) and with no music StadiumBlasts.idle; an entry with no Blasts warns once and runs none.
 --     The staff's LIGHTS cues (StadiumLightsCues, its sweep over the handle's room's projectors) step each frame after
 --     VenueStep.frame, on top of it: the session still steps and the haze, blasts and wash still run. A dark cue holds the
@@ -391,7 +391,7 @@ local function hazeOf(deps: Deps, venuePlan: unknown?, missing: string?): Stadiu
 		deps.warn(MODULE .. " (" .. deps.venueId .. "): " .. reason .. "; the bowl has no haze")
 		return nil
 	end
-	return StadiumHaze.start(plan, haze, deps.warn)
+	return StadiumHaze.start(plan, haze, deps.warn, deps.venue.Rave.Haze.Tone)
 end
 
 -- the venue's placed music player, kept current as players are tagged and untagged: a reader of it
@@ -575,7 +575,7 @@ local function renderer(
 			end
 			lastPos = nil
 			if haze ~= nil then
-				StadiumHaze.write(haze, nil, dt)
+				StadiumHaze.write(haze, nil, dt, nil)
 			end
 			if blasts ~= nil then
 				StadiumBlasts.idle(blasts)
@@ -601,15 +601,15 @@ local function renderer(
 		end
 		local frame = VenueStep.frame(stepper)
 		energy = frame.energy
+		RoomWash.write(wash, frame, calm)
+		local takes = if levels ~= nil then VenueHeadLevels.lasersTakeAccent(levels) else true
+		VenueColours.frame(colours, frame.accent, deps.bus.wash, takes)
 		if haze ~= nil then
-			StadiumHaze.write(haze, energy, dt)
+			StadiumHaze.write(haze, energy, dt, colours.wash)
 		end
 		if blasts ~= nil then
 			StadiumBlasts.frame(blasts, m, track, calm, dt, frame.puffs)
 		end
-		RoomWash.write(wash, frame, calm)
-		local takes = if levels ~= nil then VenueHeadLevels.lasersTakeAccent(levels) else true
-		VenueColours.frame(colours, frame.accent, deps.bus.wash, takes)
 		local over = if cues ~= nil then StadiumLightsCues.step(cues, track, pos, calm) else nil
 		local room = frame.room
 		if over ~= nil or room == nil then

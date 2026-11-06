@@ -1466,6 +1466,8 @@ modules.StadiumBlasts = {
 	end,
 	frame = function()
 		blastCalls.frame += 1
+		-- the colours the blasts see this frame
+		blastCalls.wash = blastCalls.deps.colours.wash
 	end,
 	idle = function()
 		blastCalls.idle += 1
@@ -2260,6 +2262,24 @@ frame = aimAll(REST.pan, REST.tilt, 1, { color = COLOURED })
 frame.accent = ACCENT_B
 render:Fire(1)
 check(headShows(RED), "accent B: Kit's red on the heads, cones and patches")
+-- the haze and the blasts run after this frame's colours: the frame that changes the accent shows it
+local hazeTone = venue.Rave.Haze.Tone
+local hazeShown = hazeFolder:GetChildren()[1]:FindFirstChild(HazeNames.Emitter).Color.Color
+local hazeWant = {
+	R = H.Color.R + (RED.x - H.Color.R) * hazeTone,
+	G = H.Color.G + (RED.y - H.Color.G) * hazeTone,
+	B = H.Color.B + (RED.z - H.Color.B) * hazeTone,
+}
+check(
+	math.abs(hazeShown.R - hazeWant.R) <= 1 / H.Steps
+		and math.abs(hazeShown.G - hazeWant.G) <= 1 / H.Steps
+		and math.abs(hazeShown.B - hazeWant.B) <= 1 / H.Steps,
+	"the haze takes this frame's wash, toned by the venue's Rave.Haze.Tone"
+)
+check(
+	math.abs(blastCalls.wash.x - RED.x) < EPS and math.abs(blastCalls.wash.y - RED.y) < EPS,
+	"the blasts see this frame's colours"
+)
 frame = aimAll(REST.pan, REST.tilt, 1, { color = INTENT_WHITE })
 frame.accent = ACCENT_B
 render:Fire(1)
