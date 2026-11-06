@@ -9,7 +9,8 @@
 --     theirs; a part new to the record is at rest, as it streams in), the lens part, its SpotLight, and its two Beams,
 --     the core the narrower (its glow is Kit.Detail.BEAM_GLOW_W of it). Its pose carries on from old (else the
 --     manifest's rest) and its next pose is written whatever it moves. angle (degrees, the venue's head angle) is the
---     SpotLight's Angle for an intent with no beamWidth, written at once; without it the SpotLight's built Angle.
+--     SpotLight's Angle (light gives when an intent has no beamWidth or the head has cones), written at once; without it
+--     the SpotLight's built Angle.
 --     The record carries no parts outside the model until carry adds them. nil, warned once per head and reason, with
 --     no Pan holding a Tilt, a Pivot that isn't there, or no manifest limits or rest
 --   StadiumHeads.carry(h, part, offset)
@@ -84,7 +85,7 @@ export type Head = {
 	core: Beam?,
 	glow: Beam?,
 	lit: FixturePose.Light,
-	-- the SpotLight's Angle for an intent with no beamWidth: the venue's head angle, else its built one
+	-- the SpotLight's Angle for an intent with no beamWidth or with cones: the venue's head angle, else its built one
 	builtAngle: number?,
 	-- what was last written: the level, the colour's channels and the angle
 	level: number,
