@@ -13,9 +13,12 @@
 -- radius the core's times patchHaloScale) lying on the surface hit, a part each with a PATCH_MESH SpecialMesh filling
 -- its Size, lifted patchLift (the core a further patchThick above the halo, so they never fight), patchThick thick,
 -- the core's radius the cone's far radius, both stretched along the beam's lean (ConeShape.stretch and lean).
---   StadiumCones.new(root, values, warn) -> Cones
---     the cones' folder made under workspace and the raycast's params: Exclude the rig root and that folder, so the
---     cones end on whatever else the axis hits first
+--   StadiumCones.new(root, values, warn, bodies) -> Cones
+--     the cones' folder made under workspace and the raycast's params: Exclude the rig root, that folder, every
+--     character and the NPC body folders named by bodies (BeamCast.characters), so the cones end on whatever else the
+--     axis hits first
+--   StadiumCones.relist(cones)
+--     the params' list built again (a character or body folder arrived: StadiumRig.watch)
 --   StadiumCones.bind(cones, index, h)
 --     the head h (StadiumHeads' record, manifest index index) given its cone: the one it had if its model is the same
 --     (its carrier carried again on the new record), else a new one (the old destroyed). A head with no lens, core beam
@@ -42,6 +45,7 @@
 -- Allocation per frame: none but the patches' and moved heads' frames; the colour sequence once per colour change.
 -- State: each Cones record's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.StadiumCones.
 -- Mirror of studio/club/client/StadiumCones.luau. Test: studio/club/tests/stadium_render.luau.
+local BeamCast = require("./BeamCast")
 local ConeShape = require("./ConeShape")
 local FixturePose = require("./FixturePose")
 local StadiumHeads = require("./StadiumHeads")
@@ -115,6 +119,8 @@ export type Cone = {
 	due: boolean,
 }
 export type Cones = {
+	root: Instance,
+	bodies: { string },
 	folder: Folder,
 	params: RaycastParams,
 	values: Values,
@@ -124,14 +130,22 @@ export type Cones = {
 
 local StadiumCones = {}
 
-function StadiumCones.new(root: Instance, values: Values, warn: StadiumHeads.Warn): Cones
+function StadiumCones.relist(cones: Cones)
+	local list: { Instance } = { cones.root, cones.folder }
+	BeamCast.characters(list, cones.bodies)
+	cones.params.FilterDescendantsInstances = list
+end
+
+function StadiumCones.new(root: Instance, values: Values, warn: StadiumHeads.Warn, bodies: { string }): Cones
 	local folder = Instance.new("Folder")
 	folder.Name = StadiumRigNames.ConesFolder
 	folder.Parent = workspace
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { root, folder }
-	return { folder = folder, params = params, values = values, byIndex = {}, warn = warn }
+	local cones: Cones =
+		{ root = root, bodies = bodies, folder = folder, params = params, values = values, byIndex = {}, warn = warn }
+	StadiumCones.relist(cones)
+	return cones
 end
 
 -- an attachment's place in the lens's own space
