@@ -246,3 +246,7 @@ Settled by the director so nothing is left open:
     to `.003`, at the crown of the Gust to SkyGate mouth, show as thin oak rows just past the skin's rim, in runs of 3.4, 13
     and 3.9 studs, seen from overhead, the plaza and the mouth. They are accepted under item 26's limit of 119 boards and
     recorded by name, with no new zone code.
+34. **Softer floor shine, none on vertical faces** (the user, 2026-11-06: "make the spotlight shine on the ground less intense.
+    Also do not allow the spotline shine to project vertically like when on the side of a plane (the speaker trusses, the
+    side of the DJ podium)."). The spotlight's pool on the ground gets dimmer. It lands only on upward-facing surfaces, so
+    it never shows on the side of a truss or the DJ podium.
