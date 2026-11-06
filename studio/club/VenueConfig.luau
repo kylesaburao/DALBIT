@@ -29,10 +29,10 @@
 --   VenueConfig.attributes(venue, entry, geometry, vectors, deps) -> (attributes, warnings)
 --       -- the whole Configuration's attributes: every Kit.ClubLife.Client entry, then overrides, tracks, anims and geometry
 --       -- over them
---   VenueConfig.publish(venue, geometry, deps) -> () -> ()
+--   VenueConfig.publish(venue, geometry, deps) -> (() -> (), Configuration?)
 --       -- makes ReplicatedStorage.<venue.names.config> (an old one removed first) from venue's Kit.ShowVenues entry;
---       -- returns the stop that removes it. A venue with no entry there or with no Names.Config of its own (ECLIPSE,
---       -- which ClubLifeSetup publishes) publishes nothing, warned, and its stop does nothing
+--       -- returns the stop that removes it and the Configuration. A venue with no entry there or with no Names.Config of
+--       -- its own (ECLIPSE, which ClubLifeSetup publishes) publishes nothing, warned, and its stop does nothing
 --   VenueConfig.Reason.<r>   -- the warnings' reasons: NoEntry, NoConfig, NoTempo
 -- Mirror of studio/club/VenueConfig.luau in the project folder.
 local N = require("./ClubLifeNames")
@@ -195,15 +195,15 @@ end
 
 local function nothing() end
 
-function VenueConfig.publish(venue: Venue.Venue, geometry: VenueRun.Geometry, deps: Deps): () -> ()
+function VenueConfig.publish(venue: Venue.Venue, geometry: VenueRun.Geometry, deps: Deps): (() -> (), Configuration?)
 	local entry: Entry? = deps.Kit.ShowVenues[venue.id]
 	if entry == nil then
 		warn(MODULE .. venue.id .. " " .. REASON.NoEntry)
-		return nothing
+		return nothing, nil
 	end
 	if entry.Names.Config == nil then
 		warn(MODULE .. venue.id .. " " .. REASON.NoConfig)
-		return nothing
+		return nothing, nil
 	end
 	local vectors: Vectors = { world = deps.Kit.world, vector3 = Vector3.new, vector2 = Vector2.new }
 	local attributes, lines = VenueConfig.attributes(venue, entry, geometry, vectors, deps)
@@ -223,7 +223,7 @@ function VenueConfig.publish(venue: Venue.Venue, geometry: VenueRun.Geometry, de
 	config.Parent = parent
 	return function()
 		config:Destroy()
-	end
+	end, config
 end
 
 return table.freeze(VenueConfig)

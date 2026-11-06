@@ -302,13 +302,14 @@ def roof_keepouts(ctx, key, roof=None):
     edge = list(roof.roof_edge(ctx, key))
     drop = max(RFL.SLOT_H / 2, RS.oak_depth(roof))
     for a, b in zip(edge, edge[1:]):
-        run = math.hypot(b[0] - a[0], b[1] - a[1])
-        if run <= 0:
+        box = RS.slot_box(a, b)
+        if box is None:
             continue
-        z0, z1 = min(a[2], b[2]) - drop - ROOF_GAP, max(a[2], b[2]) + RFL.SLOT_H / 2 + ROOF_GAP
-        mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (z0 + z1) / 2)
-        out.append(RSC.corners_of({RS.ENV_C: mid, RS.ENV_YAW: math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])),
-                                   RS.ENV_S: (run + 2 * ROOF_GAP, 2 * (RS.SLOT_W + ROOF_GAP), z1 - z0)}))
+        z0, z1 = RS.box_z(box)
+        z0, z1 = z0 - (drop - RFL.SLOT_H / 2) - ROOF_GAP, z1 + ROOF_GAP
+        (cx, cy, _), (run, across, _) = box[RS.ENV_C], box[RS.ENV_S]
+        out.append(RSC.corners_of({RS.ENV_C: (cx, cy, (z0 + z1) / 2), RS.ENV_YAW: box[RS.ENV_YAW],
+                                   RS.ENV_S: (run + 2 * ROOF_GAP, across + 2 * ROOF_GAP, z1 - z0)}))
     return out
 
 

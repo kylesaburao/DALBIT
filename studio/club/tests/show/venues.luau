@@ -577,15 +577,23 @@ end)
 local STADIUM = Kit.ShowVenues.hanmadang
 
 test(
-	"the stadium is live: ECLIPSE's Show but its lasers', ECLIPSE's Rave, its Room SeoulRoom, its runners on",
+	"the stadium is live: ECLIPSE's Show but its lasers' and its off switches, ECLIPSE's Rave, its Room SeoulRoom, its runners on",
 	function()
 		eq(Kit.ShowVenues[SeoulRoom.Venue], STADIUM, "SeoulRoom.Venue's entry")
 		for field, value in Kit.ClubLife.Show do
-			if field ~= "Rooms" and field ~= "Lasers" then
+			if field ~= "Rooms" and field ~= "Lasers" and field ~= "Families" then
 				assert(rawequal(STADIUM.Show[field], value), "Show." .. field .. " is not Kit.ClubLife.Show's")
 			end
 		end
 		assert(STADIUM.Show.Lasers ~= Kit.ClubLife.Show.Lasers, "the stadium has no laser tuning of its own")
+		local own, eclipse = STADIUM.Show.Families, Kit.ClubLife.Show.Families
+		assert(own ~= eclipse, "the stadium has no off switches of its own")
+		for family, on in eclipse do
+			eq(own[family], on, "the stadium's Families." .. family)
+		end
+		for family in own do
+			assert(eclipse[family] ~= nil, "the stadium's Families." .. family .. " is no family of ECLIPSE's")
+		end
 		for scene, row in Kit.ClubLife.Show.Rooms do
 			local own = STADIUM.Show.Rooms[scene]
 			assert(own ~= nil, scene .. ": no stadium row")
