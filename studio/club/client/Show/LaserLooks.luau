@@ -29,7 +29,9 @@
 --   fan: a fan that opens to spreadShare on each period's stab and closes by fanClosing between them; impact white;
 --   tunnel: a ring of radius tunnelRadius around (0, tunnelCenterY), rays evenly round it, its angle advancing one turn
 --     a period; a heartbeat each period; all accent;
---   rhythmic_gate: a held fan with a slow drift, gated every gate step.
+--   rhythmic_gate: a held fan with a slow drift, gated every gate step;
+--   roof_sweep: the pendulum's fan and sweep at the top of the tilt range: y starts at 1 and falls by tiltAmplitude,
+--     so tiltAmplitude alone sets how low it reaches.
 -- Pulse kinds: none (smooth), gate (every gateStepBeats, every ray), alternate (every gateStepBeats, group step % 2),
 -- stab (every periodBeats, attack and decay) and heartbeat (every periodBeats, two pulses heartbeatSpacingBeats apart).
 -- Accent uses: none, group (group 1 takes the accent) and all.
@@ -233,6 +235,13 @@ local function rhythmicGate(s: RaySample, p: LaserParams)
 	plain(s)
 end
 
+local function roofSweep(s: RaySample, p: LaserParams)
+	local psi = TAU * s.phase
+	s.x = p.spreadShare * s.xk + s.motion * p.scanAmplitude * math.sin(psi)
+	s.y = 1 - s.motion * p.tiltAmplitude * raised(psi)
+	plain(s)
+end
+
 local LOOK = RoomNames.LaserLook
 local SPECS: { [LaserLook]: LookSpec } = {
 	[LOOK.NegativeSpace] = { field = negativeSpace, pulse = PULSE_KIND.None, masked = false, accent = ACCENT_USE.None },
@@ -257,6 +266,7 @@ local SPECS: { [LaserLook]: LookSpec } = {
 	[LOOK.Fan] = { field = fan, pulse = PULSE_KIND.Stab, masked = false, accent = ACCENT_USE.None },
 	[LOOK.Tunnel] = { field = tunnel, pulse = PULSE_KIND.Heartbeat, masked = false, accent = ACCENT_USE.All },
 	[LOOK.RhythmicGate] = { field = rhythmicGate, pulse = PULSE_KIND.Gate, masked = false, accent = ACCENT_USE.None },
+	[LOOK.RoofSweep] = { field = roofSweep, pulse = PULSE_KIND.None, masked = false, accent = ACCENT_USE.None },
 }
 for _, spec in SPECS do
 	table.freeze(spec)

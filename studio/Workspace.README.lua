@@ -7330,7 +7330,18 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                runs only as far as BeamLimit.aboveHeads allows, so a beam aimed
                down ends at the plan's LaserMinZ, still moving, and none goes
                under it. The client's plan has no landings, so a beam isn't
-               shortened over a pylon landing.
+               shortened over a pylon landing. The stadium plays its own
+               laser rows and tuning (brief 46 item 39, Kit.ShowVenues
+               .hanmadang.Show: Kit.ClubLife.Show with Rooms' laser rows and
+               Lasers replaced, every other field the same table; ECLIPSE's
+               unchanged). Each scene keeps its pulse kind and its stab or
+               heartbeat period, so the flash plan's laser onsets are the same
+               as ECLIPSE's rows'. HAMMER's whole bowl swings as one and lands
+               at each end on the beat; HYPNOSIS, TIDAL, VOID and ORBIT chase
+               round the ring (the ring_chase relationship: a laser's phase
+               lags by its coordinate, one wave a period); ORBIT and AFTERGLOW
+               scan the roof's underside only (the roof_sweep look); VOID and
+               NOCTURNE stay slow with a beam on every laser.
 Haze           36 emitter cells over the floor annulus, thin always and
                thicker with the set's energy (StadiumHaze, StadiumHazePlan). Nothing
                replicates per frame; the client folders are

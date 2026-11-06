@@ -23,8 +23,9 @@
 --   - relationships per projector: identical (the same field); mirrored (x negated on side -1); inverted (x negated
 --     and, on side -1, a masked look's mask is 1 - mask and an alternating look's groups swap); counterphase (side -1
 --     half a period later); independent (a keyed phase offset and leader per projector, and a per-projector chase
---     order, from KeyedRandom keyed by ctx.variation and the projector id). Pulses stay on the room's one schedule
---     whatever the relationship, so onsets needs no rig;
+--     order, from KeyedRandom keyed by ctx.variation and the projector id); ring_chase (a projector's phase lags by its
+--     coordinate, so one wave runs round the ring toward rising coordinate each period, whatever its side). Pulses stay
+--     on the room's one schedule whatever the relationship, so onsets needs no rig;
 --   - pulses: each look's PulseKind; a pulse whose onset is outside the cue, whose onset time the gate rejects, or any
 --     pulse under reduced motion (Comfort.allowsPulse) holds at floor. evaluate asks gate about
 --     songTime + (onsetBeat - beat) * beatSeconds: exact under the current tempo, and within one beat's tempo drift of
@@ -151,6 +152,7 @@ local VALID_RELATIONSHIP: { [Relationship]: boolean } = table.freeze({
 	[REL.Inverted] = true,
 	[REL.Counterphase] = true,
 	[REL.Independent] = true,
+	[REL.RingChase] = true,
 })
 
 local function invalid(): Outcome<LaserRig>
@@ -475,6 +477,8 @@ local function relate(rig: LaserRig, j: number, relationship: Relationship)
 		offset = HALF_PERIOD
 	elseif own then
 		offset = rig.phaseOffsets[j]
+	elseif relationship == REL.RingChase then
+		offset = -rig.projectors[j].coordinate
 	end
 	s.phase = st.timePhase + offset
 	s.calmPhase = st.motion * st.timePhase + offset

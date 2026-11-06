@@ -1,12 +1,14 @@
 --!strict
 -- The Seoul 2100 stadium's (한마당 CONVERGENCE) room builder (brief 42 answers 143 and 144: the stadium's show on
--- ECLIPSE's settings, lasers included; docs/detail-notes/show-control/venues.md section 1, `Room`): the venue values the
+-- ECLIPSE's settings, but for its own laser rows and tuning, brief 46 item 39; docs/detail-notes/show-control/venues.md
+-- section 1, `Room`): the venue values the
 -- show's RoomShow takes (VenueTrack.RoomVenue), built from the venue's generated client data SeoulShowPlan, never from
 -- loaded Instances (invariant I02), as SeoulManifest does for the heads. Pure Luau, no Roblox API and no state: the
 -- runner passes the module the venue entry's Plan field names in as `plan`, and Kit.
 --   SeoulRoom.build(plan, kit, warn?) -> VenueTrack.RoomVenue
---     RoomSettings.room over Kit (ECLIPSE's settings: the rows, semantic, flash, beats a bar and every family's params)
---     and the stadium's own records:
+--     RoomSettings.room over Kit and the venue's Show (Kit.ShowVenues[SeoulRoom.Venue].Show: ECLIPSE's settings with the
+--     stadium's own laser rows and tuning: the rows, semantic, flash, beats a bar and every family's params); a Kit with
+--     no such venue warns and takes Kit.ClubLife.Show. The stadium's own records:
 --     projectors  one per Production.Fixtures row whose Family is Names.Family.Laser, in the rows' order: id its
 --                 BindingKey (the built fixture model's Name), rayCount Production.LaserBeams (the built fan's Target
 --                 count), coordinate its Azimuth as a share of a turn (SeoulManifest's ring phase), side -1 for the
@@ -25,6 +27,7 @@
 --     id as key and each bar's BindingKey (its built model's Name) to its sample, nil with no bars. kit and led are
 --     unread: the runs key on their domain ids, not the bus's LED names
 --   SeoulRoom.BarDomain: the bars' domain id
+--   SeoulRoom.Venue: the stadium's Kit.ShowVenues key
 -- Values: SeoulShowPlan's Production (Names, Fixtures, LaserBeams, ArchDomains); Kit through RoomSettings.
 -- Test: studio/club/tests/show/seoul_room.luau. ModuleScript at ReplicatedStorage.DalbitClub.SeoulRoom. Mirror of
 -- studio/club/client/SeoulRoom.luau.
@@ -45,7 +48,7 @@ type Warn = RoomSettings.Warn
 export type PlanInput = typeof(require("../DalbitShared/SeoulShowPlan"))
 export type FixtureRow = typeof(require("../DalbitShared/SeoulShowPlan").Production.Fixtures[1])
 export type DomainRow = typeof(require("../DalbitShared/SeoulShowPlan").Production.ArchDomains[1])
-export type KitInput = RoomSettings.KitInput
+export type KitInput = RoomSettings.KitInput & { ShowVenues: { [string]: { Show: RoomSettings.ShowInput } } }
 
 local MODULE = "SeoulRoom"
 local TURN = 2 * math.pi -- radians in a turn: an Azimuth's share of a turn is its ring phase
@@ -57,6 +60,7 @@ local BAR_ORIGIN, BAR_DIRECTION, BAR_RADIUS = 0, 1, 1
 local SeoulRoom = {}
 
 SeoulRoom.BarDomain = "house.rigging.led_bar.ring"
+SeoulRoom.Venue = "hanmadang"
 
 local TOPOLOGIES: { [string]: RoomTypes.DomainTopology } = {}
 for _, v: RoomTypes.DomainTopology in table.clone(RoomNames.DomainTopology) :: { [string]: RoomTypes.DomainTopology } do
@@ -158,7 +162,16 @@ end
 
 function SeoulRoom.build(plan: PlanInput, kit: KitInput, warn: Warn?): VenueTrack.RoomVenue
 	local say: Warn = if warn ~= nil then warn else noWarn
+	local venue = kit.ShowVenues[SeoulRoom.Venue]
+	if venue == nil then
+		say(
+			MODULE
+				.. ": Kit.ShowVenues has no stadium entry; the room plays Kit.ClubLife.Show's rows: "
+				.. SeoulRoom.Venue
+		)
+	end
 	return RoomSettings.room(kit, say, {
+		show = if venue ~= nil then venue.Show else nil,
 		projectors = projectorsOf(plan),
 		domains = domainsOf(plan, say),
 		emitters = {},
