@@ -65,10 +65,10 @@ tells you to reach a safe point and update the file; a new builder then takes yo
   can't show it. No FPS, frame-time or MicroProfiler checks. No time estimates: describe scope.
 - **No manual tests for the user.** Two-client features use a scripted second participant through the same
   remotes; report what was verified live and what only by reading code.
-- **Rojo safety.** A rename or delete under a Rojo-watched path (a `studio/anim/out` subfolder, a script, even a
-  file in a `tests/` folder) crashes the serve. Before merging one, tell the director so it can stop and restart
-  the serve; when asking for a checkout move, send the sha and the unfiltered
-  `git diff --name-status --diff-filter=DR <old> <new>` result.
+- **Rojo safety.** A range where a directory vanishes anywhere in the tree (a folder deleted, a folder's last file
+  removed, even in a `tests/` folder) crashes the serve; a file delete or rename whose folder survives doesn't. Run the
+  folder check in `docs/ops/rojo.md` "Rojo quirks" before merging or asking for a checkout move. Tell the director first
+  if it prints anything; when asking for a move, send the sha and the check's result.
 - **Studio.** Every Studio brief says: never change `HttpService.HttpEnabled`, never load code over HTTP or from a
   local server; paste code into `execute_luau`. **The one exception** (the user, 2026-11-02: "Permit the agent to turn on/off HTTP"): a playtest running the music band logger in TestPlace2 (placeId 72231162201649) may set `HttpService.HttpEnabled` true for that run and must set it back to false before its report. Nowhere else, never in MOONLIGHT or another test place. Chunk long work with `task.wait()`; big gates (joints on a district)
   run offline.

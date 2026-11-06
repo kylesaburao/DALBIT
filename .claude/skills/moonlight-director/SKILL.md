@@ -40,11 +40,11 @@ You coordinate; you never build. Read `docs/DIRECTOR.md`, then `docs/DIRECTOR-HA
 - MOONLIGHT writes are serial: one holder at a time. Push a notification for every save and every reconnect.
 - Move a served test checkout only after these checks pass:
   1. `git merge-base --is-ancestor HEAD new`;
-  2. `git diff --name-status --diff-filter=DR HEAD new` is empty over the **whole** tree, tests included;
+  2. the folder check in `docs/ops/rojo.md` "Rojo quirks" prints nothing, over the **whole** tree, tests included;
   3. the project files are unchanged;
   4. after `checkout --detach`, `curl :PORT/api/rojo` returns 200.
 
-  If the DR check isn't empty, stop the serve, move, restart, and ask the user to reconnect.
+  If the folder check prints anything, stop the serve, move, restart, and ask the user to reconnect.
 - Never restart a connected serve without a reason.
 - At close-up ("close up", "pause", "stop"), shut down every `rojo serve` and the main auto-pull as the last step; check `ps` shows none (`docs/PAUSE.md` step 3.5). Compacting keeps them on.
 - A rebuild's expected diff lists every `studio/build` and `studio/context` commit on main since that root's last live build (`docs/ops/rules.md`).
