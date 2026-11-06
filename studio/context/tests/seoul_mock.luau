@@ -14,7 +14,8 @@
 -- A stand-in Instance keeps its properties, children (GetChildren, GetDescendants, FindFirstChild), attributes
 -- (SetAttribute, GetAttribute), tags (AddTag, HasTag; game's CollectionService:AddTag too) and ancestry
 -- (IsDescendantOf); Destroy takes it out of its parent. A CFrame keeps its position and its rotation (CFrame.new,
--- CFrame.Angles as Roblox composes it, products, Inverse, ToObjectSpace, PointToObjectSpace, RightVector, UpVector,
+-- CFrame.Angles as Roblox composes it, products, Inverse, ToObjectSpace, PointToObjectSpace, VectorToWorldSpace,
+-- VectorToObjectSpace, RightVector, UpVector,
 -- LookVector); CFrame.lookAt and fromMatrix keep only the position. An Enum's FromName(name) answers its item for a capitalised word, else nil.
 -- NumberSequence, ColorSequence, NumberRange, Vector2 and Font.new keep what they are given; RaycastParams.new() is a
 -- plain table (a test stubs workspace's Raycast itself).
@@ -144,6 +145,12 @@ end
 function CF.PointToObjectSpace(c: Frame, v: Vec): Vec
 	local inv = CF.Inverse(c)
 	return shift(inv.Position, rotate(inv.R, v))
+end
+function CF.VectorToWorldSpace(c: Frame, v: Vec): Vec
+	return rotate(c.R, v)
+end
+function CF.VectorToObjectSpace(c: Frame, v: Vec): Vec
+	return rotate(transpose(c.R), v)
 end
 -- Roblox's CFrame.Angles(rx, ry, rz): Rx * Ry * Rz
 local function angles(rx: number, ry: number, rz: number): Frame

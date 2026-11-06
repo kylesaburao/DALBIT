@@ -19,7 +19,8 @@
 --   StadiumCones.bind(cones, index, h)
 --     the head h (StadiumHeads' record, manifest index index) given its cone: the one it had if its model is the same
 --     (its carrier carried again on the new record), else a new one (the old destroyed). A head with no lens, core beam
---     or core attachments gets none, warned once per head
+--     or core attachments gets none, warned once per head. Its SpotLight's Range is held to the lens's height over the
+--     floor (ConeShape.spotRange), since the built light casts no shadows and would light the levels below
 --   StadiumCones.drop(cones, index)
 --     that head's cone destroyed (it left the rig)
 --   StadiumCones.update(cones, index, h, moved, dt, parts, frames, seq)
@@ -28,9 +29,12 @@
 --     ConeShape.transparency of patchT and patchHaloT at the level), each written only when the level step or colour
 --     changes. While lit it casts workspace:Raycast from the lens along the axis for coneReach when the head moved
 --     this frame (moved: StadiumHeads.step's answer) or coneRefresh seconds after its last cast or on its first lit
---     frame; the cone's length is the hit's distance (coneReach for none), its far attachments and widths written only
---     when it moved by coneStep or more; with a hit the patch's frames go into parts and frames and its sizes are
---     written when either diameter moved by coneStep or more; with none the patch is hidden
+--     frame. Each ribbon has its own length, the smallest of coneReach, its stop on the plan's floor plane (world Y
+--     floorY, normal up, always) and its stop on the axis hit's plane (when there is a hit), by ConeShape.planeLength at
+--     its far edge's two corners, so no ribbon is drawn under either; a high-side ribbon runs on past the axis's length
+--     to the plane. A ribbon's far attachment and width are written only when its length moved by coneStep or more. With
+--     a hit the patch's frames go into parts and frames and its sizes are written when either diameter moved by coneStep
+--     or more; with none the patch is hidden
 --   StadiumCones.dark(cones, index)
 --     the ribbons off and the patch hidden (the head is dark)
 --   StadiumCones.close(cones, heads)
@@ -54,13 +58,15 @@ local FACE_AXIS: ConeShape.Axis = ConeShape.Axis.Y
 -- Play run checks it
 local PATCH_MESH = Enum.MeshType.Sphere
 local HIDDEN = 1 -- a part's Transparency when fully see-through (Roblox's top)
-local NEVER = -1 -- a written level, channel, length or size no cone ever has, so the first write always lands
+local NEVER = -1 -- a written level, channel or size no cone ever has, so the first write always lands
+local UP = Vector3.new(0, 1, 0) -- the plan floor's normal
 
 -- the venue's cone values (StadiumRig's deps.cones; VenueRigSession reads them from VenueBeams): angle the full opening
 -- (degrees), count the ribbons, reach (studs) the length with no hit, refresh (seconds) a still head's casts, step
 -- (studs) the least length or size change written, coneT, patchT and haloT the ribbons', patch core's and halo's
 -- transparency at a full level, haloScale the halo's radius over the core's, lift and thick (studs) the patch's lift
--- off the surface and its thickness, stretchMax the ellipse's stretch at most
+-- off the surface and its thickness, stretchMax the ellipse's stretch at most, floorY the world height of the venue's
+-- plan floor
 export type Values = {
 	angle: number,
 	count: number,
@@ -74,6 +80,7 @@ export type Values = {
 	lift: number,
 	thick: number,
 	stretchMax: number,
+	floorY: number,
 }
 export type Cone = {
 	model: Model,
@@ -82,14 +89,19 @@ export type Cone = {
 	far: { Attachment },
 	beams: { Beam },
 	radials: { Vector3 },
+	-- each ribbon's corner radial in the lens's space (its edge shared with the previous ribbon; its other edge is the
+	-- next ribbon's corner) and each corner's length this cast, reused so a cast allocates nothing
+	corners: { Vector3 },
+	limits: { number },
 	-- the axis in the lens's space: its start at the lens and its unit direction
 	origin: Vector3,
 	dir: Vector3,
 	r0: number,
+	tanHalf: number,
 	core: Part,
 	halo: Part,
-	-- what was last written: the length, the core disc's diameters, the level, the colour, the discs' transparency
-	length: number,
+	-- what was last written: each ribbon's length, the core disc's diameters, the level, the colour, the discs' transparency
+	lengths: { number },
 	major: number,
 	minor: number,
 	level: number,
@@ -197,18 +209,15 @@ local function ribbon(c: Cone, core: Beam, r: ConeShape.Ribbon, k: number, value
 	b.Attachment0, b.Attachment1 = near, far
 	b.Parent = c.carrier
 	c.radials[k], c.far[k], c.beams[k] = radial, far, b
+	c.corners[k], c.limits[k] = Vector3.new(r.corner.x, r.corner.y, r.corner.z), values.reach
 end
 
--- the cone's far ring at length: each far attachment and each ribbon's far width
-local function lengthen(c: Cone, length: number, values: Values)
-	c.length = length
+-- ribbon k's far end at length: its far attachment on its centre line and its far width
+local function lengthen(c: Cone, k: number, length: number, values: Values)
+	c.lengths[k] = length
 	local r1 = ConeShape.farRadius(c.r0, values.angle, length)
-	local out, width = ConeShape.apothem(r1, values.count), ConeShape.chord(r1, values.count)
-	local tip = c.origin + c.dir * length
-	for k, a in c.far do
-		a.Position = tip + c.radials[k] * out
-		c.beams[k].Width1 = width
-	end
+	c.far[k].Position = c.origin + c.dir * length + c.radials[k] * ConeShape.apothem(r1, values.count)
+	c.beams[k].Width1 = ConeShape.chord(r1, values.count)
 end
 
 -- a new cone for h: its carrier at the lens, its ribbons and its patch, or nil (warned)
@@ -228,12 +237,15 @@ local function make(cones: Cones, h: Head): Cone?
 		far = table.create(values.count),
 		beams = table.create(values.count),
 		radials = table.create(values.count),
+		corners = table.create(values.count),
+		limits = table.create(values.count),
 		origin = origin,
 		dir = dir,
 		r0 = core.Width0 / 2,
+		tanHalf = ConeShape.tanHalf(values.angle),
 		core = disc(carrier, frame, values.thick, StadiumRigNames.Patch.Core),
 		halo = disc(carrier, frame, values.thick, StadiumRigNames.Patch.Halo),
-		length = NEVER,
+		lengths = table.create(values.count),
 		major = NEVER,
 		minor = NEVER,
 		level = NEVER,
@@ -249,13 +261,17 @@ local function make(cones: Cones, h: Head): Cone?
 	local shape = ConeShape.ribbons({ x = dir.X, y = dir.Y, z = dir.Z }, values.angle, values.count, FACE_AXIS)
 	for k, r in shape do
 		ribbon(c, core, r, k, values)
+		lengthen(c, k, values.reach, values)
 	end
-	lengthen(c, values.reach, values)
 	carrier.Parent = cones.folder
 	return c
 end
 
 function StadiumCones.bind(cones: Cones, index: number, h: Head)
+	local spot, spotLens = h.spot, h.lens
+	if spot ~= nil and spotLens ~= nil then
+		spot.Range = ConeShape.spotRange(spot.Range, spotLens.CFrame.Position.Y, cones.values.floorY)
+	end
 	local old = cones.byIndex[index]
 	local same = old ~= nil and old.model == h.model
 	if old ~= nil and not same then
@@ -339,17 +355,48 @@ local function patch(c: Cone, result: RaycastResult, dir: Vector3, parts: { Base
 	table.insert(frames, CFrame.fromMatrix(base + n * v.thick, lean, n))
 end
 
--- the cone's length and patch from a cast along its axis this frame
+-- each corner's length held to its stop on a plane: normal the plane's unit normal in the lens's space, gap and along
+-- the plane's distance from the lens along it and the axis's run along it
+local function clip(c: Cone, gap: number, along: number, normal: Vector3)
+	for k, u in c.corners do
+		local dot = u.X * normal.X + u.Y * normal.Y + u.Z * normal.Z
+		c.limits[k] = math.min(c.limits[k], ConeShape.planeLength(gap, along, dot, c.r0, c.tanHalf))
+	end
+end
+
+-- a world direction in the lens's space, from the lens's frame and the axis's start in the world and in that frame
+local function inFrame(lens: CFrame, from: Vector3, origin: Vector3, direction: Vector3): Vector3
+	return lens:PointToObjectSpace(from + direction) - origin
+end
+
+-- the ribbons' lengths from the floor's plane and the hit's: each written only when it moved a step
+local function fit(c: Cone, lens: CFrame, from: Vector3, dir: Vector3, result: RaycastResult?, v: Values)
+	for k in c.limits do
+		c.limits[k] = v.reach
+	end
+	clip(c, v.floorY - from.Y, dir.Y, inFrame(lens, from, c.origin, UP))
+	if result ~= nil then
+		local n = result.Normal
+		local to = result.Position - from
+		local gap = to.X * n.X + to.Y * n.Y + to.Z * n.Z
+		clip(c, gap, dir.X * n.X + dir.Y * n.Y + dir.Z * n.Z, inFrame(lens, from, c.origin, n))
+	end
+	for k, a in c.limits do
+		local length = ConeShape.ribbonLength(a, c.limits[k % v.count + 1])
+		if math.abs(length - c.lengths[k]) >= v.step then
+			lengthen(c, k, length, v)
+		end
+	end
+end
+
+-- the ribbons' lengths and the patch from a cast along the axis this frame
 local function cast(cones: Cones, c: Cone, h: Head, parts: { BasePart }, frames: { CFrame })
 	local v = cones.values
 	local lens = StadiumHeads.tiltFrame(h) * c.offset
 	local from = lens * c.origin
 	local dir = lens * (c.origin + c.dir) - from
 	local result = workspace:Raycast(from, dir * v.reach, cones.params)
-	local length = if result ~= nil then result.Distance else v.reach
-	if math.abs(length - c.length) >= v.step then
-		lengthen(c, length, v)
-	end
+	fit(c, lens, from, dir, result, v)
 	c.hit = result ~= nil
 	if result ~= nil then
 		patch(c, result, dir, parts, frames, v)

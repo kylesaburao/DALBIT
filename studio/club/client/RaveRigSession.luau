@@ -6,8 +6,8 @@
 -- RaveBuses.of its venue id) and the attributes and parts of its own rig, and reads its venue's Show and Rave values
 -- (deps.venue, a Kit.ShowVenues entry). What a session does each frame is RaveRig's header ("The level", "Ownership",
 -- "The clock", the lasers, the lenses, the heads through the show core and the room generators); the parts are its
--- strict siblings (RaveRigState, RaveRigBeat, RaveRigCones, RaveRigLasers, RaveRigLoop, RaveRigRoom, RaveRigHaze,
--- RoomHaze, RoomBus, RaveRigDj), each handed the one frame record.
+-- strict siblings (RaveRigState, RaveRigBeat, RaveRigCones, RaveRigLoop, RaveRigRoom, RaveRigHaze, RoomHaze, RoomBus,
+-- RaveRigDj), each handed the one frame record, and the lasers are LaserSystem's on LaserAims' aim inputs.
 --   RaveRigSession.start(deps) -> Session
 --     deps.rig      the rig model (Build's Rig, carrying its ClubRig script; it streams whole)
 --     deps.venueId  the rig's venue id (a Kit.ShowVenues key)
@@ -15,7 +15,7 @@
 --     deps.bus      the venue's bus (RaveBuses.of(venueId)): the session is its one writer
 --     deps.zone     where the venue's haze machines stream in (the rig's parent, the venue's zone): its descendants and
 --                   those added after
---     deps.fallback the instance RaveRigLasers parents what it makes to when the rig can't take it (the runner script)
+--     deps.fallback the instance the lasers' rays exclude when the rig has no Lasers model (the runner script)
 --     deps.track    the music player's attribute naming the playing Kit.Sound.Assets key (SoundNames.Attr.Track)
 --     deps.show     the venue's show session (RaveRigVenue's handle), or nil when the venue runs none: the heads
 --                   then keep today's cone maths and the room's families today's code
@@ -61,7 +61,7 @@ local N = require("./RaveRigNames")
 local RaveRigState = require("./RaveRigState")
 local RaveRigBeat = require("./RaveRigBeat")
 local RaveRigCones = require("./RaveRigCones")
-local RaveRigLasers = require("./RaveRigLasers")
+local LaserAims = require("./LaserAims")
 local RaveRigLoop = require("./RaveRigLoop")
 local RaveRigHaze = require("./RaveRigHaze")
 local RaveRigDj = require("./RaveRigDj")
@@ -116,7 +116,7 @@ function RaveRigSession.start(deps: Deps): Session
 	local ctx = RaveRigState.new()
 	local beat = RaveRigBeat.new()
 	local haze = RaveRigHaze.new()
-	local beams = RaveRigLasers.new(deps.fallback)
+	local beams = LaserAims.new(deps.fallback)
 	local djLight = RaveRigDj.new()
 	-- the lasers and loop on the room generators: the venue's Show values
 	local venueShow = deps.show
@@ -234,7 +234,7 @@ function RaveRigSession.start(deps: Deps): Session
 	local function handBack(loop: boolean, lasers: boolean)
 		local cache, rig, P = ctx.cache, ctx.rig, ctx.params
 		if cache ~= nil and ctx.ownedLasers and not lasers then
-			RaveRigLasers.handBack(ctx, cache)
+			LaserAims.handBack(ctx, cache)
 		end
 		if not lasers then
 			ctx.ownedLasers, ctx.overLasers = false, false
@@ -242,7 +242,7 @@ function RaveRigSession.start(deps: Deps): Session
 		end
 		if cache ~= nil and ctx.ownedLoop and not loop then
 			RaveRigLoop.handBack(cache)
-			RaveRigLasers.handBackColours(cache)
+			LaserAims.handBackColours(cache)
 		end
 		if not loop then
 			ctx.ownedLoop = false
@@ -325,14 +325,14 @@ function RaveRigSession.start(deps: Deps): Session
 			RaveRigLoop.write(ctx, c, params, halo, accent, fixtures.Halo == true, RaveRigRoom.loopOf(room))
 		end
 		if not writeAll then
-			RaveRigLasers.writeClub(beams, ctx, c, params, accent)
+			LaserAims.writeClub(beams, ctx, c, params, accent)
 			return
 		end
 		ctx.ownedLasers, ctx.overLasers = true, writeOver
 		if room.lasersOn then
-			RaveRigLasers.writeRoom(beams, ctx, c, params, accent, room.beams)
+			LaserAims.writeRoom(beams, ctx, c, params, accent, room.beams)
 		elseif state.L ~= nil then
-			RaveRigLasers.write(beams, ctx, c, params, accent)
+			LaserAims.write(beams, ctx, c, params, accent)
 		else
 			warnOnce("roomLasers", "the room's lasers have no frame at Club this frame; the beams hold")
 		end
@@ -358,8 +358,8 @@ function RaveRigSession.start(deps: Deps): Session
 			local P = ClubRave.params(attrs)
 			ctx.params = P
 			ctx.halo = if P ~= nil then HaloShow.params(attrs) else nil
-			RaveRigLasers.clearLevels(beams)
-			RaveRigLasers.clearColours(beams)
+			LaserAims.clearLevels(beams)
+			LaserAims.clearColours(beams)
 			accentDirty = true
 			dirty = false
 		end
@@ -375,7 +375,7 @@ function RaveRigSession.start(deps: Deps): Session
 		local cs = if rig ~= nil then rig:FindFirstChild(N.Rig.Script) else nil
 		if rig ~= nil and ctx.cache == nil and cs ~= nil then
 			ctx.cache = build(rig, cs)
-			RaveRigLasers.clearColours(beams)
+			LaserAims.clearColours(beams)
 			accentDirty = true
 		end
 	end

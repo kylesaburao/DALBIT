@@ -1,6 +1,6 @@
 --!strict
 -- ECLIPSE's rave (README "ECLIPSE rave"): RaveRig's frame state, the one record RaveRig and its parts (RaveRigBeat,
--- RaveRigCones, RaveRigLasers, RaveRigLoop, RaveRigHaze, RaveRigDj) share. RaveRig makes it once at start and hands
+-- RaveRigCones, LaserAims, RaveRigLoop, RaveRigHaze, RaveRigDj) share. RaveRig makes it once at start and hands
 -- it to each part; nothing else holds it.
 --   RaveRigState.new() -> State -- a fresh record: no rig, no ClubLife, Normal, every section as at a track's start
 -- State: each field and its one writer.
@@ -12,7 +12,7 @@
 --   lease                 the staff cue run as a scoped override this frame (ClubRave.lease: ClubRave.LEASE's OFF or
 --                         STROBE), or nil (RaveRig: ask)
 --   state                 ClubRave's State for the frame, filled in place by ClubRave's functions: frame and unison
---                         through RaveRig, cones and moment through RaveRigCones, lasers through RaveRigLasers
+--                         through RaveRig, cones and moment through RaveRigCones, lasers through LaserAims
 --   sec, lsec             the section now and the lasers' (on the half-beat grid) (RaveRigBeat: sections)
 --   accentLight, accentLens
 --                         the accents' colours for lights and lenses: violet ClubRig's, red Kit's (RaveRig: accents)

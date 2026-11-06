@@ -1,8 +1,8 @@
 --!strict
 -- ECLIPSE's rave (README "ECLIPSE rave"): RaveRig's lasers and overhead loop on the show's room generators (brief 41
 -- item 20), through RoomLights. It builds the room's records from the venue's Plan values and the rig's cache, picks
--- the scope the lasers need, and each frame fills RoomLights' inputs from RaveRig's frame record; RaveRigLasers and
--- RaveRigLoop stay the only writers and read the frames from here. No Roblox API (the cache's values only) and no
+-- the scope the lasers need, and each frame fills RoomLights' inputs from RaveRig's frame record; LaserAims (on
+-- LaserSystem) and RaveRigLoop stay the only writers and read the frames from here. No Roblox API (the cache's values only) and no
 -- module-level state: RaveRig passes the venue's Show values (Kit.ClubLife.Show) and Plan in.
 --   RaveRigRoom.new(venue, warn) -> RoomRig
 --     venue.show: the venue's Show values (Families, Rooms, Lasers, Arch, Energy, RoomClub); venue.mounts: the laser
@@ -34,7 +34,7 @@
 --     domain id (HaloShow.RINGS' names), and sets h.lasersOn and h.loopOn. step calls it with RoomLights' frames;
 --     it allocates nothing
 --   h.beams: the frame's laser frames by unit (the cache's order), the beam values (the level's L at Rave and Event,
---     Show.RoomClub at Club) for RaveRigLasers.writeRoom; h.loop: the ring frames by ring name and each corona
+--     Show.RoomClub at Club) for LaserAims.writeRoom; h.loop: the ring frames by ring name and each corona
 --     light's sample, for RaveRigLoop.write (nil while the loop is today's)
 -- ModuleScript at ReplicatedStorage.DalbitClub.RaveRigRoom. Mirror of studio/club/client/RaveRigRoom.luau.
 local ClubRave = require("./ClubRave")
@@ -56,7 +56,7 @@ type SceneId = ShowTypes.SceneId
 type LaserFrame = RoomTypes.LaserFrame
 type ArchFrame = RoomTypes.ArchFrame
 
--- the beams' values on the room's frames (RaveRigLasers.writeRoom)
+-- the beams' values on the room's frames (LaserAims.writeRoom)
 export type BeamValues = { LaserT: number, LaserBrightness: number, LaserWidth: number, SweepScale: number }
 export type Beams = { frames: { LaserFrame }, values: BeamValues }
 export type Loop = { byRing: { [string]: ArchFrame }, lightSample: { number } }
