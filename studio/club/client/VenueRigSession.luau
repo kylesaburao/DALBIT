@@ -32,13 +32,15 @@
 --     each room accent's by RoomSettings.Accents (violet Kit.LightColorUv, red Kit.ClubLife.Rave.RedLight). Values: the
 --     heads' light Kit.Light.ClubHead's Brightness, its beams' Kit.Detail.BEAM_T and BEAM_GLOW_T, its SpotLight Angle the Beams' headAngle
 --     (nil: the built one); with every cone value set (VenueBeams.hasCones) the drawn cones and floor patches
---     (StadiumCones, from the Beams' cone and patch values) stand in for the built beams; the lasers' the venue's
+--     (StadiumCones, from the Beams' cone and patch values and the plan floor's world height, Root.z +
+--     Production.Spots.Floor.Z of the venue's plan module) stand in for the built beams, and a plan that is missing or
+--     has no floor warns once and draws no cones; the lasers' the venue's
 --     Show.RoomClub (LaserT, LaserBrightness, LaserWidth), the width times the Beams' laserWidth,
 --     the brightness the Beams' laserBrightness and LightEmission its laserEmission where set (nil: the room's, the
 --     built emission); every level in Kit.Detail.BEAM_FADE_STEPS steps.
---     The bowl's haze (StadiumHaze) starts with the rig: its values the venue entry's Haze (StadiumHaze.Values) and
---     its plan the module the entry's Plan names in ReplicatedStorage's shared folder (PlaceNames.Shared, found by
---     VenuePlans.find, as the runner finds it). Each frame it eases toward the session frame's energy
+--     The venue's plan is the module the entry's Plan names in ReplicatedStorage's shared folder (PlaceNames.Shared,
+--     found once at start by VenuePlans.find, as the runner finds it); the cones and the haze share it.
+--     The bowl's haze (StadiumHaze) starts with the rig: its values the venue entry's Haze (StadiumHaze.Values). Each frame it eases toward the session frame's energy
 --     (StadiumHaze.write after VenueStep.frame), and with no music toward thin (energy nil). An entry
 --     with no Haze, a Haze that isn't a table, no Plan, or a Plan module that isn't there or fails to load warns once
 --     with the reason and runs no haze; the rig runs as without it.
@@ -89,14 +91,18 @@ export type Deps = {
 	track: string,
 	warn: (message: string) -> (),
 }
--- the venue entry fields the haze reads (a Kit.ShowVenues entry; only the stadium's has a Haze and a Plan)
+-- the venue entry fields the plan lookup and the haze read (a Kit.ShowVenues entry; only the stadium's has a Haze and a
+-- Plan)
 type HazeEntry = { Id: string, Plan: string?, Haze: unknown? }
+-- the fields of a venue's plan module the cones read, each checked as it is read
+type FloorPlan = { Root: { z: number }?, Production: { Spots: { Floor: { Z: number }? }? }? }
 
 local VenueRigSession = {}
 
--- the venue's cone values, or nil when any is unset (VenueBeams.hasCones: the venue draws no cones)
-local function conesOf(b: VenueBeams.Beams): StadiumCones.Values?
-	if not VenueBeams.hasCones(b) then
+-- the venue's cone values, or nil when any is unset (VenueBeams.hasCones: the venue draws no cones) or the plan gives
+-- no floor (start warns it)
+local function conesOf(b: VenueBeams.Beams, floorY: number?): StadiumCones.Values?
+	if not VenueBeams.hasCones(b) or floorY == nil then
 		return nil
 	end
 	local angle, count, reach, refresh, step, coneT =
@@ -132,16 +138,18 @@ local function conesOf(b: VenueBeams.Beams): StadiumCones.Values?
 		lift = lift,
 		thick = thick,
 		stretchMax = stretchMax,
+		floorY = floorY,
 	}
 end
 
 -- the heads', the lasers' and the cones' values (the header's)
 local function values(
 	venue: Venue,
-	beams: VenueBeams.Beams
+	beams: VenueBeams.Beams,
+	floorY: number?
 ): (StadiumHeads.Values, StadiumLasers.Values, StadiumCones.Values?)
 	local head, D, room = Kit.Light.ClubHead, Kit.Detail, venue.Show.RoomClub
-	local cones = conesOf(beams)
+	local cones = conesOf(beams, floorY)
 	local width, brightness = beams.laserWidth, beams.laserBrightness
 	local headValues: StadiumHeads.Values = {
 		brightness = head.Brightness,
@@ -215,19 +223,43 @@ local function levelsOf(deps: Deps, show: RaveRigVenue.Handle): VenueHeadLevels.
 	})
 end
 
--- the venue's haze values and plan, or nil and why (the header's)
-local function hazeInputs(entry: HazeEntry): (StadiumHaze.Values?, StadiumHaze.PlanInput?, string?)
-	local haze, name = entry.Haze, entry.Plan
+-- the venue's plan module, or nil and why
+local function planOf(entry: HazeEntry): (unknown?, string?)
+	local name = entry.Plan
+	if name == nil then
+		return nil, "the venue names no Plan"
+	end
+	return VenuePlans.find(name)
+end
+
+-- the world height of the plan's floor (the Seoul transform: Y = Root.z + plan z), or nil when the plan has none
+local function floorOf(plan: unknown): number?
+	if type(plan) ~= "table" then
+		return nil
+	end
+	local p = plan :: FloorPlan
+	local root, production = p.Root, p.Production
+	local spots = if production ~= nil then production.Spots else nil
+	local floor = if spots ~= nil then spots.Floor else nil
+	if root == nil or floor == nil then
+		return nil
+	end
+	return root.z + floor.Z
+end
+
+-- the venue's haze values and plan, or nil and why (the header's); plan and missing are planOf's answer
+local function hazeInputs(
+	entry: HazeEntry,
+	plan: unknown?,
+	missing: string?
+): (StadiumHaze.Values?, StadiumHaze.PlanInput?, string?)
+	local haze = entry.Haze
 	if haze == nil then
 		return nil, nil, "the venue has no Haze"
 	end
 	if type(haze) ~= "table" then
 		return nil, nil, "the venue's Haze is not a table"
 	end
-	if name == nil then
-		return nil, nil, "the venue names no Plan"
-	end
-	local plan, missing = VenuePlans.find(name)
 	if plan == nil then
 		return nil, nil, missing
 	end
@@ -235,8 +267,8 @@ local function hazeInputs(entry: HazeEntry): (StadiumHaze.Values?, StadiumHaze.P
 end
 
 -- the bowl's haze, started, or nil, warned, when the venue's inputs are missing
-local function hazeOf(deps: Deps): StadiumHaze.Handle?
-	local haze, plan, why = hazeInputs(deps.venue)
+local function hazeOf(deps: Deps, venuePlan: unknown?, missing: string?): StadiumHaze.Handle?
+	local haze, plan, why = hazeInputs(deps.venue, venuePlan, missing)
 	if haze == nil or plan == nil then
 		local reason = if why ~= nil then why else "its haze inputs are missing"
 		deps.warn(MODULE .. " (" .. deps.venueId .. "): " .. reason .. "; the bowl has no haze")
@@ -344,7 +376,13 @@ function VenueRigSession.start(deps: Deps): Session
 	end
 	local scope = Scope.new()
 	local beams = VenueBeams.of(deps.venue, ClubWarn.new(MODULE, deps.warn))
-	local heads, lasers, cones = values(deps.venue, beams)
+	local plan, missing = planOf(deps.venue)
+	local floorY = floorOf(plan)
+	if floorY == nil and VenueBeams.hasCones(beams) then
+		local reason = if missing ~= nil then missing else "the venue's plan has no floor"
+		deps.warn(MODULE .. " (" .. deps.venueId .. "): " .. reason .. "; the venue draws no cones")
+	end
+	local heads, lasers, cones = values(deps.venue, beams, floorY)
 	local rig = StadiumRig.new(deps.rig, {
 		manifest = show.manifest,
 		heads = heads,
@@ -357,7 +395,7 @@ function VenueRigSession.start(deps: Deps): Session
 		StadiumRig.close(rig)
 	end)
 	StadiumRig.watch(rig, scope)
-	local haze = hazeOf(deps)
+	local haze = hazeOf(deps, plan, missing)
 	if haze ~= nil then
 		scope:add(function()
 			StadiumHaze.stop(haze)
