@@ -49,6 +49,10 @@ into character heads), and towards other speaker"
    speakers on other pylons. The rings get 12 more, aimed down and across at the walls. 72 lasers in all.
 4. **Every beam, old and new, stops at the first roof, tower, wall or speaker it hits, and stays above head height over
    anywhere a person can stand** (put to the user in the laser question).
+5. **The 12 new ring lasers hang on the outermost ring** (b1's question, the user, the rec): evenly spaced at about 149
+   studs out and 93 up, for a clear line to the walls. From the innermost ring, beams aimed at the walls stop on the
+   speaker hangs, pass through the LED bars, or reach the head-clearance limit first. This settles item 2's mounting
+   for these 12.
 
 ## Items
 
@@ -84,6 +88,21 @@ Settled by the director so nothing is left open:
    yes and a Rojo plan (`docs/ops/rojo.md`).
 9. **Keep the look otherwise.** Cone angle, cone transparency, floor patches, haze and laser width and brightness stay
    at brief 44's values. Any further washout is the user's call after they look.
+10. **One laser firing step** (the user, 2026-11-06: "shouldn't it just generalize to one laser firing mechanism rather
+    than reimplement entire parts of logic such as hit detection?"). One shared module owns casting a beam, stopping it
+    at the hit or its limit and placing its end. `StadiumLasers`, `RaveRigLasers` and `ClubRigLasers` all call it, and
+    item 3 doesn't add a third copy. What each decides stays its own: where a beam aims (ECLIPSE's sweep and pitch, the
+    stadium's fan) and when it casts. ECLIPSE's behaviour and look don't change.
+11. **One laser system, the whole refactor** (the user, 2026-11-06: "Do the entire refactor - it makes no sense to have
+    to maintain 3 systems"). This widens item 10. One system owns everything a laser does on every venue: binding a
+    built laser, aiming and firing its beams, level, colour, width and brightness, the lens following its beams, going
+    dark and handing back. `ClubRigLasers`, `RaveRigLasers` and `StadiumLasers` stop holding laser logic. What differs
+    by venue or mode (ECLIPSE's club sweep, its rave and room frames, the stadium's built fan) comes in as data or a
+    small aim input, not a parallel implementation. ECLIPSE's behaviour and look don't change, and the full `rave.sh`
+    and one ECLIPSE laser item in the final Play are required for this. No file under a mapped path is deleted or
+    renamed without the user's yes: a retired file stops being required, or stays as a thin forward where a Build
+    file still requires it, and goes on the list for the user. `ClubRig.client.luau` is a Build file, so a change to it
+    goes through the MOONLIGHT turn.
 
 ## Checks and delivery
 
