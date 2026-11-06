@@ -63,6 +63,7 @@ local ClubWarn = require("./ClubWarn")
 local EclipseShow = require("./EclipseShow")
 local PreparedTrackTypes = require("./PreparedTrackTypes")
 local PreparedShow = require("./Show/PreparedShow")
+local PreparedSceneData = require("./PreparedSceneData")
 
 type Show = ShowTypes.Show
 type ShowConfig = ShowTypes.ShowConfig
@@ -123,6 +124,7 @@ export type Deps = {
 	trackCues: CuesOf?,
 	warn: (message: string) -> (),
 	prepared: ((trackKey: string) -> PreparedTrackTypes.PreparedTrack?)?,
+	numerics: ((trackKey: string) -> PreparedSceneData.TrackNumerics?)?,
 	-- Current shipped repertoire; an absent package for one of these keys is a publication error.
 	requiredPrepared: { [string]: boolean }?,
 }
@@ -464,12 +466,13 @@ local function newTrack(deps: Deps, trackKey: string, duration: number, comfort:
 	}
 end
 
-function VenueTrack.compile(
+local function compileTrack(
 	deps: Deps,
 	trackKey: string,
 	duration: number,
 	comfort: ComfortPolicy,
-	warnOnce: ClubWarn.Warner
+	warnOnce: ClubWarn.Warner,
+	sceneData: PreparedSceneData.SceneNumerics?
 ): Track
 	local t = newTrack(deps, trackKey, duration, comfort)
 	local config = headsConfig(deps, trackKey, duration)
@@ -477,7 +480,7 @@ function VenueTrack.compile(
 		warnOnce("the heads' config fails; the heads and room keep today's code", trackKey .. ": " .. config.reason)
 		return t
 	end
-	local ok, result = pcall(ShowCore.new, config.value)
+	local ok, result = pcall(ShowCore.new, config.value, sceneData)
 	if not ok then
 		warnOnce(
 			"the heads' compile raised; the heads and room keep today's code",
@@ -502,6 +505,68 @@ function VenueTrack.compile(
 	end
 	VenueTrack.compileRoom(deps, t, comfort, warnOnce)
 	return t
+end
+
+function VenueTrack.compile(
+	deps: Deps,
+	trackKey: string,
+	duration: number,
+	comfort: ComfortPolicy,
+	warnOnce: ClubWarn.Warner
+): Track
+	return compileTrack(deps, trackKey, duration, comfort, warnOnce, nil)
+end
+
+-- The compact path injects only numerical scene constants. Every other planner runs its authoritative code.
+function VenueTrack.compileNumerics(
+	deps: Deps,
+	data: PreparedSceneData.TrackNumerics,
+	comfort: ComfortPolicy,
+	warnOnce: ClubWarn.Warner
+): Track
+	assert(
+		data.schemaVersion == PreparedSceneData.SchemaVersion and data.inputVersion == PreparedSceneData.InputVersion,
+		"VenueTrack: stale scene numerics"
+	)
+	assert(data.venueId == deps.venueId, "VenueTrack: numerical venue mismatch")
+	local analysis = deps.tracks[data.trackKey]
+	assert(
+		analysis ~= nil and analysis.revision == data.analysisRevision and analysis.duration == data.duration,
+		"VenueTrack: stale numerical analysis"
+	)
+	local config = headsConfig(deps, data.trackKey, data.duration)
+	assert(config.ok, "VenueTrack: numerical config is invalid")
+	local specs = config.value.specs
+	if specs ~= nil then
+		for _, id: SceneId in config.value.scenes do
+			if id ~= ShowNames.SceneId.Baseline and specs[id] ~= nil then
+				assert(data.scenes[id] ~= nil, "VenueTrack: numerical scene is missing for " .. id)
+			end
+		end
+	end
+	return compileTrack(deps, data.trackKey, data.duration, comfort, warnOnce, data.scenes)
+end
+
+-- First-song experiment projection from the complete immutable oracle; no numerical preparation is repeated.
+function VenueTrack.extractNumerics(data: PreparedTrackTypes.PreparedTrack): PreparedSceneData.TrackNumerics
+	local scenes: PreparedSceneData.SceneNumerics = {}
+	for id, scene in data.heads.compiled.scenes do
+		scenes[id] = scene.data
+	end
+	for _, forced in data.heads.forced do
+		for id, scene in forced.scenes do
+			scenes[id] = scene.data
+		end
+	end
+	return {
+		schemaVersion = PreparedSceneData.SchemaVersion,
+		inputVersion = PreparedSceneData.InputVersion,
+		venueId = data.venueId,
+		trackKey = data.trackKey,
+		duration = data.duration,
+		analysisRevision = data.heads.config.analysis.revision,
+		scenes = scenes,
+	}
 end
 
 -- Export all planning choices offline, including every configured forced scene and comfort policy.

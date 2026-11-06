@@ -72,6 +72,7 @@ local Transitions = require("./Transitions")
 local HeadOnsets = require("./HeadOnsets")
 local Vec = require("./Vec")
 local PreparedShow = require("./PreparedShow")
+local PreparedSceneData = require("../PreparedSceneData")
 
 type ShowConfig = ShowTypes.ShowConfig
 type Show = ShowTypes.Show
@@ -242,7 +243,7 @@ local function forcedEvaluator(
 	end
 end
 
-function ShowCore.new(config: ShowConfig): Outcome<Show>
+function ShowCore.new(config: ShowConfig, sceneData: PreparedSceneData.SceneNumerics?): Outcome<Show>
 	local manifest = Manifest.validate(config.manifest)
 	if not manifest.ok then
 		return fail(manifest.reason)
@@ -258,7 +259,7 @@ function ShowCore.new(config: ShowConfig): Outcome<Show>
 	if not ShowCompile.valid(config, zones) then
 		return fail(REASON.InvalidInput)
 	end
-	local compiled = ShowCompile.compile(config, map.value, zones)
+	local compiled = ShowCompile.compile(config, map.value, zones, sceneData)
 	if not compiled.ok then
 		return fail(compiled.reason)
 	end

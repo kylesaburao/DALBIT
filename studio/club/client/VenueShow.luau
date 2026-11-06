@@ -294,6 +294,24 @@ function VenueShow.new(deps: Deps): Session
 				trackKey
 			)
 		end
+		local numericLoad = deps.numerics
+		if numericLoad ~= nil and logged ~= nil then
+			local data = numericLoad(trackKey)
+			if data ~= nil then
+				local made = VenueTrack.compileNumerics(deps, data, comfort, warnOnce)
+				tracks[trackKey] = made
+				return made
+			end
+			local required = deps.requiredPrepared
+			if required ~= nil and required[trackKey] == true then
+				warnOnce("the shipped track has no prepared scene numerics; preparation rejected", trackKey)
+				return nil
+			end
+			warnOnce(
+				"the requested development track has no prepared scene numerics; compiling this track only",
+				trackKey
+			)
+		end
 		local load = deps.prepared
 		if load ~= nil and logged ~= nil then
 			local data = load(trackKey)
