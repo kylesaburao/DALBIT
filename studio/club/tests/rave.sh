@@ -80,6 +80,7 @@ sources = [
     "studio/club/client/DjLight.luau",
     "studio/club/client/RaveRigDj.luau",
     "studio/club/client/RaveRigSession.luau",
+    "studio/club/client/RigClub.luau",
     "studio/club/client/RaveRigVenue.luau",
     os.path.join(tmp, "split.luau"),
     # ClubRig's parts, in RaveSuite's CLUB_PARTS order

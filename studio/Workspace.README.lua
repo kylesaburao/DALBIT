@@ -3709,13 +3709,16 @@ rain; section 9); DRONES: one full-width card-footer action at rest, START
 and, while a drone light show is live, STOP (it ends the show now) with
 LIVE in the heading; the staff tools (below); TELEPORT,
 an action per target, group by group (Kit.Lifts.TeleportGroups: MOONLIGHT,
-SEOUL TOWERS, BELOW), each group's actions two to a row in an equal grid:
+SEOUL TOWERS, HANMADANG, BELOW), each group's actions two to a row in an
+equal grid:
 MOONLIGHT's lift floors lowest first, G STREET 150 LOWER over 151
 MOONLIGHT 181 SKY GARDEN (from Kit.Lifts.Floors' keys and English names,
-as the lift HUD shows each floor), then the Seoul towers' floors and the
-stadium's levels below (Kit.Lifts.ExtraTeleports, then the Seoul banks'
-teleport points that SkyTeleports adds at server start from the Seoul
-plan, studio/sky/SkyTeleports), in that
+as the lift HUD shows each floor), then the Seoul towers' floors, the
+stadium's STADIUM FLOOR (on the audience floor, west of the stage) and
+MAIN ENTRY (on the entry plaza, where Dalbit-daero ends), and its levels
+below (Kit.Lifts.ExtraTeleports, then the Seoul banks' teleport points
+that SkyTeleports adds at server start from the Seoul plan,
+studio/sky/SkyTeleports), in that
 order (the Panel's Teleports, TeleportLabels and TeleportGroupOf, one per
 chip, and TeleportGroupIds and TeleportGroupLabels, one per group). A
 group with no chips draws nothing, and each group's sub-heading stands
