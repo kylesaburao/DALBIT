@@ -1744,6 +1744,44 @@ test("NpcWalk.count: the total and, for a body with a group, <name>_<group>; non
 	eq(keys(), n, "no new key for a body without a group")
 end)
 
+-- The VIP stool at Plan.VIP_RAIL_STOOLS' 202.5, y 121 (a seat part half 0.8, ApproachGap 1.5, so its approaches 2.3 off;
+-- the stool's footprint STOOL_HALF 1.1): the rail's east run from x 206, the rail table from y 124, the stool at 198.5 to
+-- the west. wayOut's box for the east side meets the rail and the back's is clear, so choose takes the back first
+test("NpcWalk.wayOut: an approach's agent room is measured outward from it, off the seat", function()
+	local RADIUS, solids = 2, { { 201.4, 119.9, 203.6, 122.1 }, { 197.4, 119.9, 199.6, 122.1 }, { 206, 82, 207.2, 127.2 } }
+	table.insert(solids, { 196, 124, 205, 126 })
+	local function clear(x: number, y: number, side: number): boolean
+		local h = side / 2
+		for _, r in solids do
+			if x + h > r[1] and x - h < r[3] and y + h > r[2] and y - h < r[4] then
+				return false
+			end
+		end
+		return true
+	end
+	-- plan offsets as x, z: only their lengths and directions matter here
+	local function room(ox: number, oy: number): number
+		local x, y = 202.5 + ox, 121 + oy
+		if not clear(x, y, 2) then
+			return 0
+		end
+		local wx, wy = NpcWalk.wayOut(ox, oy, RADIUS)
+		return if clear(x + wx, y + wy, 2 * RADIUS) then 2 else 1
+	end
+	local rooms = { front = room(0, 2.3), right = room(2.3, 0), left = room(-2.3, 0), back = room(0, -2.3) }
+	eq(rooms.front, 0, "under the rail table")
+	eq(rooms.right, 1, "the pocket against the rail: a body's room")
+	eq(rooms.left, 0, "against the next stool")
+	eq(rooms.back, 2, "the aisle: the path agent's room")
+	eq(clear(202.5, 118.7, 2 * RADIUS), false, "a box centred on the back approach meets the stool itself")
+	local ox, oz = NpcWalk.wayOut(3, 4, 10)
+	eq(ox, 6, "wayOut's x")
+	eq(oz, 8, "wayOut's z")
+	local zx, zz = NpcWalk.wayOut(0, 0, 10)
+	eq(zx, 0, "no offset: x")
+	eq(zz, 0, "no offset: z")
+end)
+
 -- candidates as names, fit by a table: name -> room (2 the path agent's, 1 a body's, absent none); a point is its name
 local function fitBy(rooms)
 	local calls = {}

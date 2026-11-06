@@ -4,13 +4,14 @@
 --
 --   StandSearch.near(at, out, step, steps) -- the places tried round at, nearest first: at moved i steps along out
 --                                          -- (a direction away from what it stands at, its length ignored) and j
---                                          -- steps across, i 0 to steps, j -steps to steps, never at itself and never
---                                          -- back toward what it stands at; equal distances further out first, then
---                                          -- the lower j
+--                                          -- steps across, i and j each -steps to steps, never at itself; equal
+--                                          -- distances further out first, then the lower j
 --   StandSearch.find(at, out, step, steps, isClear) -- the first of near's places whose isClear(p) is true, or nil
 --
 -- A stand off a table's end, worked out from its seats, can fall on the table's top or on a patio heater beyond it
--- (a terrace grill seats its long sides only); a step out and across finds the floor beside it.
+-- (a terrace grill seats its long sides only); a step out and across finds the floor beside it. A table's end against
+-- a wall has no floor further out, so a step back along it and across finds the floor past its chairs; isClear keeps
+-- the table and chairs themselves out.
 -- Mirror of studio/npc/StandSearch.luau in the project folder.
 local StandSearch = {}
 
@@ -27,7 +28,7 @@ function StandSearch.near(at: Point, out: Point, step: number, steps: number): {
 	-- across: out turned a quarter
 	local ax, ay = -oy, ox
 	local offsets: { Offset } = {}
-	for i = 0, steps do
+	for i = -steps, steps do
 		for j = -steps, steps do
 			if i ~= 0 or j ~= 0 then
 				table.insert(offsets, { i = i, j = j, d = math.sqrt(i * i + j * j) })
