@@ -37,8 +37,10 @@ encoded rows, read back through seoul_rows.reader) and the fit-out's Parts spans
 - no two sign plates of one facing overlap, or stand within SIGN_GAP in front of each other (crowded_plates): a door
   has one plate;
 - no two of the stairs' glass guards and cap rails show a face on the same plane that overlaps the other's
-  (coplanar_guards: faces within PLANE_TOL of one plane, facing the same way, overlapping more than AREA_TOL).
-The last three are pure (rows and records in), so the stair test drives the flights' and guards' on its own build and
+  (coplanar_guards: faces within PLANE_TOL of one plane, facing the same way, overlapping more than AREA_TOL);
+- no stair core's block (seoul_below_pit's COMP_CORE rows) shows a face on the same plane as any section's part
+  (coplanar_core, the same test).
+The last four are pure (rows and records in), so the stair test drives the flights' and guards' on its own build and
 the signs test the plates'.
 """
 import collections
@@ -54,6 +56,7 @@ import seoul_stadium_stage  # noqa: E402 (s2's deck: TRIM_W, the trim round each
 from seoul_below_base import AISLE, GALLERY_GAP, PARTS_RANGE, RAMP_HEAD, grow, sat_depth  # noqa: E402
 from seoul_below_clear import inside  # noqa: E402
 from seoul_below_overlap import OVERLAP_TOL, overlaps  # noqa: E402
+from seoul_below_pit import COMP_CORE  # noqa: E402
 from seoul_below_stair import (  # noqa: E402
     COMP_CAPRAIL, COMP_GUARD, FL_A, FL_B, FL_RISERS, FL_WIDTH, FL_Z1, FLIGHTS, KEY_HEAD,
 )
@@ -654,9 +657,39 @@ def coplanar_guards(rows, component_of):
                     break
                 if i == j or _dot(n, n2) < 1 - PLANE_TOL:
                     continue
-                ov = _clip(_in_plane(n, pts), _in_plane(n, pts2))
-                if len(ov) >= 3 and abs(_area(ov)) > AREA_TOL:
-                    out.append((i, j, round(abs(_area(ov)), 3)))
+                area = _shared_area(n, pts, pts2)
+                if area > AREA_TOL:
+                    out.append((i, j, round(area, 3)))
+    return out
+
+
+def _shared_area(n, pts, pts2):
+    """The overlap's area of two faces on one plane (normal n)."""
+    ov = _clip(_in_plane(n, pts), _in_plane(n, pts2))
+    return abs(_area(ov)) if len(ov) >= 3 else 0.0
+
+
+def _reach(row):
+    """A radius round a row's centre that holds the whole part."""
+    return math.sqrt(row[_P["sx"]] ** 2 + row[_P["sy"]] ** 2 + row[_P["sz"]] ** 2) / 2
+
+
+def coplanar_core(core_rows, rows):
+    """[(index in core_rows, 1-based index in rows, overlap area)] for each core block with a face on one plane
+    (PLANE_TOL) with a face of another of rows, facing the same way, overlapping more than AREA_TOL."""
+    out = []
+    for i, core in enumerate(core_rows):
+        faces, r = _faces(core), _reach(core)
+        for j, row in enumerate(rows, 1):
+            d = (row[_P["cx"]] - core[_P["cx"]], row[_P["cy"]] - core[_P["cy"]], row[_P["cz"]] - core[_P["cz"]])
+            if row is core or math.sqrt(_dot(d, d)) > r + _reach(row):
+                continue
+            for n2, d2, pts2 in _faces(row):
+                for n, d1, pts in faces:
+                    if abs(d1 - d2) <= PLANE_TOL and _dot(n, n2) >= 1 - PLANE_TOL:
+                        area = _shared_area(n, pts, pts2)
+                        if area > AREA_TOL:
+                            out.append((i, j, round(area, 3)))
     return out
 
 
@@ -705,6 +738,21 @@ def check_coplanar_guards(r, rows):
             + (f": {len(bad)} pairs (rows, area) {bad[:SHOW]}" if bad else ""))
 
 
+def without_interiors(r, rows):
+    """A section's rows less its interior zones, the invisible boxes that show no face."""
+    zones = {z[0] for z in r.decoded()[seoul_rows.KEY_INTERIORS]}
+    return [row for i, row in enumerate(rows, 1) if i not in zones]
+
+
+def check_coplanar_core(r, rows, all_rows):
+    def is_core(row):
+        return row[_P["meta"]] > 0 and r.meta(row[_P["meta"]])["component"] == COMP_CORE
+    cores = [row for row in rows if is_core(row)]
+    bad = coplanar_core(cores, without_interiors(r, rows) + all_rows[len(rows):])
+    return (bool(cores) and not bad, f"no face of the {len(cores)} stair core block(s) on one plane with another part"
+            + (f": {len(bad)} pairs (core, row, area) {bad[:SHOW]}" if bad else ""))
+
+
 def _all_rows(ctx, rows):
     """The Below rows and every other section's in ctx.tables (a flight may arrive on another section's floor)."""
     cache, out = {}, list(rows)
@@ -729,6 +777,7 @@ def fit_checks(ctx, T, spans, kit, ramp_top):
     out += check_flight_heads(T, all_rows, kit)
     out += check_lift_exits(T, _boxes(all_rows), kit)
     out.append(check_coplanar_guards(r, rows))
+    out.append(check_coplanar_core(r, rows, all_rows))
     out.append(check_plates(r, rows))
     if T.get(DOCK) is not None:
         out += fitout.dock.end_checks(T[DOCK], kit.house())

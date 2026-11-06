@@ -24,7 +24,8 @@ and the lintel (over the opening to z1), as boxes and right wedges, so the corri
   outer face (the portal's line when it has one), the opening's width, rising the step over THRESHOLD_RUN times its
   height.
 - The hub (model Hub): z1 is its roof's top: the wall stops under the roof, a LANDING_SLAB slab with the ceiling's
-  FINISH_T lining under it spans the ring; the floor is cut
+  FINISH_T lining under it spans the ring, the slab's strips running the pit floor's way, so the two slabs' strips never
+  cross, one over the other; the floor is cut
   round each Drainage sump inside the ring, and each such sump is built: its bottom slab, CORE_WALL walls up to the
   floor's finish and a Grate cover flush with the floor.
 Lights: a HwaWalkDown wash under the wall's head on every PIT_WASH_EVERY-th whole facet.
@@ -43,6 +44,7 @@ PIT_MODEL = "StagePit"
 HUB_MODEL = "Hub"
 ROLE_PIT = "pit"       # the stage pit's: house.basement.pit.<nnn>
 ROLE_HUB = "hub"       # the hub's: house.basement.hub.<nnn>
+COMP_CORE = "core"     # a stair core's block (seoul_below_fitchecks.coplanar_core)
 PIT_WASH_EVERY = 6     # why: one wash per 36 degrees of the 60-gon, the stage's ten stations
 THRESHOLD_RUN = 12     # why: a threshold rises 1 in 12, the gentlest step-free ramp, so a trolley rolls over it
 # The layout's keys (the contract's step A tables) this module reads.
@@ -369,12 +371,14 @@ def _holes(rec, cores):
     return yaw, holes
 
 
-def _roof(em, kit, H, rec, rg, wall_top):
-    """The roof over the ring: its ceiling lining from wall_top and a LANDING_SLAB slab over it to the record's z1."""
+def _roof(em, kit, H, rec, rg, wall_top, slab_yaw):
+    """The roof over the ring: its ceiling lining from wall_top and a LANDING_SLAB slab over it to the record's z1, the
+    slab's strips turned slab_yaw (the frame of the floor over it)."""
     ft, slab = H["FINISH_T"], H["LANDING_SLAB"]
-    pf = kit.Frame(rec["cx"], rec["cy"], 0.0, 0.0)
-    for z, t, fin, comp in ((wall_top, ft, kit.FIN["ceiling"], "ceiling"), (wall_top + ft, slab, kit.FIN["slab"], "slab")):
-        for u0, v0, u1, v1 in floor_strips(rec, rg, [], 0.0, H["LOWER_TILE"] / 2):
+    for z, t, fin, comp, yaw in ((wall_top, ft, kit.FIN["ceiling"], "ceiling", 0.0),
+                                 (wall_top + ft, slab, kit.FIN["slab"], "slab", slab_yaw)):
+        pf = kit.Frame(rec["cx"], rec["cy"], 0.0, yaw)
+        for u0, v0, u1, v1 in floor_strips(rec, rg, [], yaw, H["LOWER_TILE"] / 2):
             em.box(pf, (u0 + u1) / 2, (v0 + v1) / 2, z, u1 - u0, v1 - v0, t, fin, comp, kit.FLAG_STRUCT)
 
 
@@ -382,7 +386,7 @@ def _core_block(em, kit, H, pit, core):
     """A stair core (pit_cores' record) in the pit floor's hole: a solid block to its stair's head."""
     z0 = pit["z0"] - H["FINISH_T"] - H["LANDING_SLAB"]
     f = kit.Frame(core["cx"], core["cy"], 0.0, core["yaw"])
-    em.box(f, 0.0, 0.0, z0, core["w"], core["d"], core["top"] - z0, kit.FIN["wall"], "core", kit.FLAG_STRUCT)
+    em.box(f, 0.0, 0.0, z0, core["w"], core["d"], core["top"] - z0, kit.FIN["wall"], COMP_CORE, kit.FLAG_STRUCT)
 
 
 def _inside(rec, rg, p):
@@ -399,8 +403,10 @@ def build(ctx, layout, w, kit):
     counter = {}
     corridors = {c["name"]: c for c in layout.get(CORRIDORS, [])}
     pit = layout.get(PIT)
+    pit_yaw = 0.0   # the pit floor's strip frame, the hub roof's under it
     if pit is not None:
         cores = pit_cores(layout)
+        pit_yaw = _holes(pit, cores)[0]
         em, rg, _ = _ring_room(w, kit, H, pit, cores, counter, PIT_MODEL, ROLE_PIT, pit["z1"])
         for core in cores:
             _core_block(em, kit, H, pit, core)
@@ -412,7 +418,7 @@ def build(ctx, layout, w, kit):
         sumps = [s for s in (layout.get(DRAINAGE) or {}).get(SUMPS, []) if _inside(hub, rg, s)]
         wall_top = hub["z1"] - H["LANDING_SLAB"] - H["FINISH_T"]
         em, rg, _ = _ring_room(w, kit, H, hub, sumps, counter, HUB_MODEL, ROLE_HUB, wall_top)
-        _roof(em, kit, H, hub, rg, wall_top)
+        _roof(em, kit, H, hub, rg, wall_top, pit_yaw)
         for s in sumps:
             _sump(em, kit, H, s, hub["z0"])
         _thresholds(em, kit, hub, rg, corridors)
