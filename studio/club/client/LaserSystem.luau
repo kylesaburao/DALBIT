@@ -8,19 +8,17 @@
 --       each beam with its end attachment. A beam's length starts as its built one (builtEnd to origin)
 --   LaserSystem.shot() -> Shot
 --     the one Shot a Drive reuses; a caller makes it once and keeps it as Drive.shot
---   LaserSystem.stepped(level, steps) -> number
---     a level rounded to 1 / steps (nil steps: as it is), as drive rounds Shot.level; an aim that keys its t by the
---     step reads it from here
 --   LaserSystem.drive(units, aim, d)
---     one frame. Per unit: from = lens.CFrame * origin, safe = from.Y >= d.minY. Per beam: the Shot reset, aim called, q
---       = the stepped level (0 unless safe); colour by Shot.key on a change (with d.emission as its LightEmission when
---       given); Enabled = q > 0; while q > 0, with a dir, cast when Shot.fire and placed when the dir changed or the
---       cast moved the length by d.step (d.step 0: every cast), a Shot that doesn't fire placing at the last length; t,
---       brightness and widths (w0 and w1 times Shot.width) while q > 0: every frame with d.rewrite, else on a change.
+--     one frame. Per unit: from = lens.CFrame * origin, safe = from.Y >= d.minY. Per beam: the Shot reset with
+--       Shot.safe, aim called, q = Shot.level (the aim rounds it to its lit step; 0 unless safe); colour by Shot.key on a
+--       change (with d.emission as its LightEmission when given); Enabled = q > 0 every drive; while q > 0, with a dir,
+--       cast when Shot.fire and placed when the dir changed or the cast moved the length by d.step (d.step 0: every
+--       cast), a Shot that doesn't fire placing at the last length. The t, brightness and width (w0 and w1 times
+--       Shot.width) an aim gives land lit or dark: every time with d.rewrite, else on a change.
 --       Then the lens, with d.lens: Transparency = dim * (1 - lit), lit the brightest q; its colour by lens.key(lit > 0,
 --       toned, anyToned) on a change (toned: a lit accented beam; anyToned: any accented beam; a nil key leaves it).
---     d.endsFirst is ClubRig's order: every beam's end first, then each beam's colour, Enabled, brightness, t and
---       widths, those last three landing on dark beams too. The aim is asked twice for a beam that frame, so it answers
+--     d.endsFirst is ClubRig's order, which rave.luau's log compare reads index by index: every beam's end, then each
+--       beam's colour, Enabled, brightness, t and widths. The aim is asked twice for a beam that frame, so it answers
 --       the same both times
 --   LaserSystem.colours(units, key, colourOf, lensOf?)
 --     colours only, on a change: every beam's colourOf(key) and, with lensOf, every lens's lensOf(key)
@@ -67,7 +65,8 @@ export type Unit = {
 }
 -- what an aim says about one beam this frame; drive resets the one table before each call
 export type Shot = {
-	level: number, -- 0..1 before the steps; 0 is dark
+	safe: boolean, -- set before the aim: the unit's origin stands at or over minY; the aim gives level 0 when it doesn't
+	level: number, -- the lit step, 0..1, rounded by the aim; 0 is dark
 	dir: Vector3?, -- lens-local unit direction; nil keeps the beam's end where it is
 	max: number, -- longest length for this beam
 	fire: boolean, -- cast this frame (when to cast is the mode's own)
@@ -86,12 +85,11 @@ export type Lens = {
 export type Drive = {
 	shot: Shot, -- LaserSystem.shot(), made once
 	minY: number, -- a unit whose origin stands under this stays dark (-math.huge: none)
-	steps: number?, -- the level rounded to 1 / steps; nil: not rounded
 	params: RaycastParams,
 	paramsOf: ((u: Unit) -> RaycastParams)?, -- per-unit excludes; nil: params
 	limit: BeamCast.Limit?,
 	step: number, -- least length change written; 0 writes every cast
-	rewrite: boolean, -- true writes t, brightness and widths every frame; false only on a change
+	rewrite: boolean, -- true writes the t, brightness and widths an aim gives every time; false only on a change
 	endsFirst: boolean?, -- ClubRig's write order (the header)
 	colour: (key: string) -> ColorSequence, -- made once per key by the caller's cache
 	emission: number?, -- LightEmission written with each colour change; nil keeps the built one
@@ -122,15 +120,12 @@ function LaserSystem.unit(lens: BasePart, origin: Vector3, beams: { Bound }): Un
 end
 
 function LaserSystem.shot(): Shot
-	return { level = 0, max = 0, fire = false, accented = false }
-end
-
-function LaserSystem.stepped(level: number, steps: number?): number
-	return if steps ~= nil then math.round(level * steps) / steps else level
+	return { safe = false, level = 0, max = 0, fire = false, accented = false }
 end
 
 -- the Shot reset and filled for beam k of unit i
-local function ask(shot: Shot, aim: Aim, i: number, u: Unit, k: number, n: number)
+local function ask(shot: Shot, safe: boolean, aim: Aim, i: number, u: Unit, k: number, n: number)
+	shot.safe = safe
 	shot.level, shot.dir, shot.max, shot.fire = 0, nil, 0, false
 	shot.t, shot.brightness, shot.width, shot.key = nil, nil, nil, nil
 	shot.accented = false
@@ -160,10 +155,7 @@ local function writeLevel(b: LaserBeam, shot: Shot, q: number, d: Drive)
 	if key ~= nil then
 		writeColour(b, key, d.colour, d.emission)
 	end
-	local on = q > 0
-	if d.rewrite or b.beam.Enabled ~= on then
-		b.beam.Enabled = on
-	end
+	b.beam.Enabled = q > 0
 end
 
 -- beam b's cast and end: a changed dir always places, an unchanged one when the cast moved the length by d.step
@@ -228,17 +220,17 @@ local function driveInOrder(i: number, u: Unit, aim: Aim, d: Drive)
 	local n = #u.beams
 	local lit, toned, anyToned = 0, false, false
 	for k, b in u.beams do
-		ask(shot, aim, i, u, k, n)
-		local q = if safe then LaserSystem.stepped(shot.level, d.steps) else 0
+		ask(shot, safe, aim, i, u, k, n)
+		local q = if safe then shot.level else 0
 		writeLevel(b, shot, q, d)
 		lit = math.max(lit, q)
 		toned, anyToned = toned or (shot.accented and q > 0), anyToned or shot.accented
 		if q > 0 then
 			aimBeam(b, shot, u, cf, from, params, d)
-			writeT(b, shot, q, rewrite)
-			writeBrightness(b, shot, rewrite)
-			writeWidth(b, shot, rewrite)
 		end
+		writeT(b, shot, q, rewrite)
+		writeBrightness(b, shot, rewrite)
+		writeWidth(b, shot, rewrite)
 	end
 	local lens = d.lens
 	if lens ~= nil then
@@ -246,7 +238,7 @@ local function driveInOrder(i: number, u: Unit, aim: Aim, d: Drive)
 	end
 end
 
--- unit i in ClubRig's order: every end, then each beam's level and values, lit or dark
+-- unit i in ClubRig's order: every end, then each beam's level and values
 local function driveEndsFirst(i: number, u: Unit, aim: Aim, d: Drive)
 	local shot, rewrite = d.shot, d.rewrite
 	local cf = u.lens.CFrame
@@ -256,15 +248,15 @@ local function driveEndsFirst(i: number, u: Unit, aim: Aim, d: Drive)
 	local params = if paramsOf ~= nil then paramsOf(u) else d.params
 	local n = #u.beams
 	for k, b in u.beams do
-		ask(shot, aim, i, u, k, n)
-		if safe and LaserSystem.stepped(shot.level, d.steps) > 0 then
+		ask(shot, safe, aim, i, u, k, n)
+		if safe and shot.level > 0 then
 			aimBeam(b, shot, u, cf, from, params, d)
 		end
 	end
 	local lit, toned, anyToned = 0, false, false
 	for k, b in u.beams do
-		ask(shot, aim, i, u, k, n)
-		local q = if safe then LaserSystem.stepped(shot.level, d.steps) else 0
+		ask(shot, safe, aim, i, u, k, n)
+		local q = if safe then shot.level else 0
 		writeLevel(b, shot, q, d)
 		lit = math.max(lit, q)
 		toned, anyToned = toned or (shot.accented and q > 0), anyToned or shot.accented
