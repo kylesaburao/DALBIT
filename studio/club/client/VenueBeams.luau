@@ -15,6 +15,10 @@
 --       ConeReach    studs, positive: a cone's length when its axis hits nothing
 --       ConeRefresh  seconds, positive: between a still head's raycasts
 --       ConeStep     studs, positive: the least change in a cone's length that is written
+--       HeadLitShare  in (0, 1]: the share of the overhead ring heads lit at any instant (StadiumHeadCap)
+--       HeadRestStepBeats, HeadRestGroups  whole numbers, positive: the beats a selection step lasts and the groups of azimuths
+--                    that step in turn
+--       HeadRestFade  seconds, positive: a head's fade as it stands down or comes back
 --       ConeBrightness  in [0, BRIGHTNESS_MAX]: the ribbons' Beam.Brightness
 --       ConeT        in [0, 1]: the ribbons' transparency at a full level
 --       PatchT              in [0, 1]: the floor pool's transparency at a full level, uniform over its image
@@ -42,6 +46,8 @@
 --     true when every cone and patch field is set (headAngle, coneBeams, coneReach, coneRefresh, coneStep,
 --     coneBrightness, coneT, patchT, patchHaloScale, patchLift, patchThick, patchStretchMax): the venue draws cones only
 --     then; patchImage isn't among them, as it says only whether they have pools
+--   VenueBeams.headCap(beams) -> StadiumHeadCap.Values?
+--     the ring heads' cap with its four fields set; else nil, no cap
 --   VenueBeams.laserScan(beams) -> LaserScan.Classes?
 --     every class's window in radians when every pan and pitch field is set; else nil: the lasers run their built fans
 --   VenueBeams.kit(kit, beams) -> EclipseShow.KitInput
@@ -58,6 +64,7 @@ local ClubWarn = require("./ClubWarn")
 local EclipseShow = require("./EclipseShow")
 local LaserScan = require("./LaserScan")
 local ShowTypes = require("./Show/ShowTypes")
+local StadiumHeadCap = require("./StadiumHeadCap")
 
 type KitInput = EclipseShow.KitInput
 type Manifest = ShowTypes.Manifest
@@ -84,6 +91,10 @@ export type Beams = {
 	headTiltMax: number?,
 	laserRange: number?,
 	headAngle: number?,
+	headLitShare: number?,
+	headRestStepBeats: number?,
+	headRestGroups: number?,
+	headRestFade: number?,
 	coneBeams: number?,
 	coneReach: number?,
 	coneRefresh: number?,
@@ -117,6 +128,10 @@ type Raw = {
 	HeadTiltMax: unknown?,
 	LaserRange: unknown?,
 	HeadAngle: unknown?,
+	HeadLitShare: unknown?,
+	HeadRestStepBeats: unknown?,
+	HeadRestGroups: unknown?,
+	HeadRestFade: unknown?,
 	ConeBeams: unknown?,
 	ConeReach: unknown?,
 	ConeRefresh: unknown?,
@@ -158,6 +173,8 @@ local TILT = rangeOf(0, MAX_TILT_DEG, false, false, "a number of degrees from st
 local ANGLE = rangeOf(0, MAX_ANGLE_DEG, false, false, "a number of degrees in a SpotLight's range")
 local COUNT = rangeOf(CONE_BEAMS_MIN, INF, true, true, "a whole number of ribbons, enough for a round cone")
 local UNIT = rangeOf(0, 1, true, false, "a transparency from 0 to 1")
+local SHARE = rangeOf(0, 1, false, false, "a share over 0 and up to 1")
+local WHOLE = rangeOf(0, INF, false, true, "a whole positive number")
 local SCALE = rangeOf(SCALE_MIN, INF, true, false, "a finite scale of at least " .. SCALE_MIN)
 local BRIGHTNESS = rangeOf(0, BRIGHTNESS_MAX, true, false, "a Beam brightness in its range")
 local EMISSION = rangeOf(0, EMISSION_MAX, true, false, "a Beam light emission in its range")
@@ -216,6 +233,7 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 	end
 	local cones, lasers = "its heads draw no cones", "its lasers keep the room's look"
 	local fans = "its lasers run their built fans"
+	local uncapped = "its ring heads have no cap"
 	-- a class's pitch pair checked: both nil (warned) when the low isn't under the high
 	local function pair(low: unknown, high: unknown, name: string): (number?, number?)
 		local lo = field(low, "LaserPitch" .. name .. "Low", PITCH, fans)
@@ -235,6 +253,10 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 		headTiltMax = if tilt ~= nil then math.rad(tilt) - QUARTER else nil,
 		laserRange = field(raw.LaserRange, "LaserRange", POSITIVE, "its lasers keep today's reach"),
 		headAngle = field(raw.HeadAngle, "HeadAngle", ANGLE, cones),
+		headLitShare = field(raw.HeadLitShare, "HeadLitShare", SHARE, uncapped),
+		headRestStepBeats = field(raw.HeadRestStepBeats, "HeadRestStepBeats", WHOLE, uncapped),
+		headRestGroups = field(raw.HeadRestGroups, "HeadRestGroups", WHOLE, uncapped),
+		headRestFade = field(raw.HeadRestFade, "HeadRestFade", POSITIVE, uncapped),
 		coneBeams = field(raw.ConeBeams, "ConeBeams", COUNT, cones),
 		coneReach = field(raw.ConeReach, "ConeReach", POSITIVE, cones),
 		coneRefresh = field(raw.ConeRefresh, "ConeRefresh", POSITIVE, cones),
@@ -277,6 +299,15 @@ function VenueBeams.hasCones(beams: Beams): boolean
 		and beams.patchLift ~= nil
 		and beams.patchThick ~= nil
 		and beams.patchStretchMax ~= nil
+end
+
+function VenueBeams.headCap(beams: Beams): StadiumHeadCap.Values?
+	local share, stepBeats, groups, fade =
+		beams.headLitShare, beams.headRestStepBeats, beams.headRestGroups, beams.headRestFade
+	if share == nil or stepBeats == nil or groups == nil or fade == nil then
+		return nil
+	end
+	return table.freeze({ share = share, stepBeats = stepBeats, groups = groups, fade = fade })
 end
 
 -- a class's window in radians from its degrees
