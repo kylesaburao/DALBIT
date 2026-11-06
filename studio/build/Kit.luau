@@ -8537,6 +8537,9 @@ do
 				LeaveRate = LEAVE_RATE,
 				Looks = "SeoulLookData",
 				StartDancing = CL.StartDancing,
+				-- floor spots a drift may range over per dancer: the floor holds far more spots than dancers, so with more
+				-- the crowd would thin out over the bowl; half as many spots again leaves room to drift and keeps it dense
+				DriftRoom = 1.5,
 				Shake = table.freeze({
 					Club = CL.Client.ShakeClub,
 					Pit = CL.Client.ShakePit,
