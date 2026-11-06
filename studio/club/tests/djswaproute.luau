@@ -10,7 +10,9 @@ local SeoulPlan = require("../../context/SeoulPlan")
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok, err = pcall(function()
+		fn()
+	end)
 	if ok then
 		passed += 1
 		print("PASS  " .. name)
