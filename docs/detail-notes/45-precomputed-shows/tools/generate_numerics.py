@@ -9,6 +9,7 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import generate as export
 
@@ -45,6 +46,60 @@ def validate(coverage, tracks, first):
         for field in ('kind', 'schemaVersion', 'inputVersion'):
             if track[field] != venue[field]:
                 raise ValueError('incompatible numerical data version: ' + field)
+
+
+def directory_inventory(expected, allow_missing=False):
+    actual = {}
+    if OUTPUT.exists():
+        for path in OUTPUT.rglob('*'):
+            name = path.relative_to(OUTPUT).as_posix()
+            if path.is_symlink() or path.is_dir():
+                raise ValueError('unexpected generated directory/link: ' + name)
+            actual[name] = path.stat().st_size
+    extras = set(actual)-set(expected)
+    missing = set(expected)-set(actual)
+    if extras or (missing and not allow_missing):
+        raise ValueError('generated directory inventory mismatch; unlisted=%s missing=%s actual_mapped_bytes=%d; no files removed' % (sorted(extras),sorted(missing),sum(actual.values())))
+    return actual
+
+
+def verify_modules(metadata):
+    actual = directory_inventory(metadata['modules'])
+    for name,row in metadata['modules'].items():
+        content=(OUTPUT/name).read_bytes()
+        if len(content) != row['bytes'] or export.digest(content) != row['sha256']:
+            raise ValueError('missing or modified numerical module: '+name)
+    total = sum(actual.values())
+    if metadata.get('moduleBytes',total) != total:
+        raise ValueError('generated mapped byte total does not match actual directory')
+    return total
+
+
+def reflow_saved():
+    metadata = json.loads(MANIFEST.read_text())
+    verify_modules(metadata)
+    dependencies,_ = dependency_state()
+    changed = {path for path in set(dependencies)|set(metadata['dependencies']) if dependencies.get(path) != metadata['dependencies'].get(path)}
+    emitters = {str(TOOLS.relative_to(REPO)/name) for name in ('generate.py','generate_numerics.py','sharing.py')}
+    if changed-emitters:
+        raise ValueError('saved numerical inputs changed; full regeneration required: '+str(sorted(changed-emitters)))
+    coverage,_ = export.run_compiler('coverage',runner=RUNNER)
+    if coverage != metadata['coverage']:
+        raise ValueError('saved numerical input/key/scene inventory changed; full regeneration required')
+    first = metadata['scope']=='first'
+    validate(coverage,metadata['tracks'],first)
+    source = RUNNER.read_text()
+    serializer = source[source.index('local function quote'):source.index('local function fail')]
+    constants = '\n'.join(line for line in source.splitlines() if line.startswith(('local RECORD =','local NUMBER_TAG =','local POSITIVE_INFINITY, NEGATIVE_INFINITY =')))
+    pairs = [[track['venueId'],track['trackKey']] for track in metadata['tracks']]
+    driver = '--!strict\n'+constants+'\n'+serializer+'\nlocal Index=require("../client/PreparedNumerics/Index")\nlocal pairs='+export.literal(pairs)+'\n'
+    driver += 'for _,pair in pairs do local data=Index.get(pair[1],pair[2]); assert(data~=nil,"saved numeric payload missing"); print(RECORD..json({data=data})) end\n'
+    with tempfile.TemporaryDirectory(prefix='numerics-reflow-') as temp:
+        path=Path(temp)/'reflow.luau'
+        path.write_text(driver)
+        _,prepared=export.run_compiler('saved',runner=path)
+    print('PHASE reflow saved scene numerics; expensive preparation calls=0; changed emitters='+str(sorted(changed)),flush=True)
+    write_package(coverage,prepared,first)
 
 
 def write_package(coverage, prepared, first):
@@ -84,10 +139,12 @@ def write_package(coverage, prepared, first):
     source += 'function Index.supported(venueId:string,trackKey:string):boolean\nlocal venue=LOADERS[venueId]\nreturn venue~=nil and venue[trackKey]~=nil\nend\n'
     source += 'function Index.get(venueId:string,trackKey:string):Types.TrackNumerics?\nlocal venue=LOADERS[venueId]\nlocal load=if venue~=nil then venue[trackKey] else nil\nreturn if load~=nil then load() else nil\nend\nreturn table.freeze(Index)\n'
     modules['Index.luau'] = export.format_luau(source, 'NumericsIndex')
+    directory_inventory(modules,allow_missing=True)
     OUTPUT.mkdir(parents=True,exist_ok=True)
     for name,content in modules.items():
         (OUTPUT/name).write_bytes(content)
-    metadata = {'formatVersion':FORMAT_VERSION,'scope':'first' if first else 'all','sourceDigest':source_digest,
+    actual_bytes = sum(directory_inventory(modules).values())
+    metadata = {'moduleBytes':actual_bytes,'formatVersion':FORMAT_VERSION,'scope':'first' if first else 'all','sourceDigest':source_digest,
                 'dependencies':dependencies,'coverage':coverage,'tracks':tracks,
                 'transportBytes':sum(record.get('transportBytes',0) for record in prepared),
                 'sharedModuleCount':sum(name.startswith('Shared') for name in modules),
@@ -108,10 +165,7 @@ def check_package(first=False):
     validate(coverage,metadata['tracks'],first)
     if metadata['scope'] != ('first' if first else 'all'):
         raise ValueError('first-song numerical experiment is not publish coverage')
-    for name,row in metadata['modules'].items():
-        content=(OUTPUT/name).read_bytes()
-        if len(content) != row['bytes'] or export.digest(content) != row['sha256']:
-            raise ValueError('missing or modified numerical module: '+name)
+    verify_modules(metadata)
     print('PASS scene numerical package: exact inputs, keys, scene stages and file hashes current')
 
 
@@ -120,10 +174,13 @@ def main(argv=None):
     parser.add_argument('--first',action='store_true')
     parser.add_argument('--oracle-first',action='store_true',help='extract first song from the preserved full oracle without numerical planning')
     parser.add_argument('--check',action='store_true')
+    parser.add_argument('--from-saved',action='store_true',help='re-emit verified saved numerics only when canonical preparation inputs are unchanged')
     args=parser.parse_args(argv)
     try:
         if args.check:
             check_package(args.first)
+        elif args.from_saved:
+            reflow_saved()
         else:
             first=args.first or args.oracle_first
             mode='oracle' if args.oracle_first else ('first' if first else 'all')
