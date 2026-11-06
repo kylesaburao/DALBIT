@@ -339,3 +339,7 @@ Settled by the director so nothing is left open:
     throws on peaks. Owner: b3, with b2 for the front light.
 54. **Smaller gaps** (the same; ticked): haze takes colour and LED lift on each hit (owner b2); no thunder or wet steps under the roof,
     MOON EVENTS tab and VISIT stamp know the stadium, the stadium's own off switches (owner b3).
+55. **DJ consoles** (b3's questions, the user, 2026-11-06, both the rec): "Both venues animate": DJ screens in both venues get a
+    beat-driven level meter and waveform from one shared client module, a visible change to ECLIPSE that item 50's identity proof
+    must expect. "Add the laptop and headphones": the stadium's console gains them. Goes in the next batched rebuild, with the DJ
+    front light (item 53). Owner: b3; the director batches the rebuild.
