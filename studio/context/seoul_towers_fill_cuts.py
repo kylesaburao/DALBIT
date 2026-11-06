@@ -30,7 +30,9 @@ neighbours, where the roof edge stands off the glass)
     Oak(chain, z0, z1, reach): the roof's oak along a tower: its edge line in plan, its heights, and how near that line a
         floor line's outer face stands flush (brief 46 item 15: the slab edges keep the slot's gap along the oak)
     oak_meets(oak, lo, hi) -> bool: oak (or None) overlaps heights lo..hi
-    flush_ends(a, b, oak) -> (p, q) or None: the plan points on the outer line a-b between which it comes within reach
+    flush_ends(a, b, oak, back=None) -> (p, q) or None: the plan points on the outer line a-b between which it, or the
+        part's back line back (a pair of points), comes within reach; a step past the last such sample, past a line's
+        end too, so no sliver of the proud part stays
     along(line, i, p) -> studs: plan point p's distance along edge i of line from its start
     within(pieces, d0, d1) / beyond(pieces, d0, d1) -> [(a, b)]: the spans inside / outside d0..d1, at least MIN_LEG long
     corner_margin(poly, v) -> studs: how far along an edge from point v its corner's facet edge member reaches (its
@@ -160,14 +162,18 @@ def _chain_dist(chain, p):
     return best
 
 
-def flush_ends(a, b, oak):
+def _lerp2(a, b, t):
+    return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+
+
+def flush_ends(a, b, oak, back=None):
     n = max(1, math.ceil(math.dist(a, b) / FLUSH_STEP))
     near = [j for j in range(n + 1)
-            if _chain_dist(oak.chain, (a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n)) < oak.reach]
+            if _chain_dist(oak.chain, _lerp2(a, b, j / n)) < oak.reach
+            or (back is not None and _chain_dist(oak.chain, _lerp2(back[0], back[1], j / n)) < oak.reach)]
     if not near:
         return None
-    j0, j1 = max(near[0] - 1, 0) / n, min(near[-1] + 1, n) / n   # a step past the last sample within reach
-    return ((a[0] + (b[0] - a[0]) * j0, a[1] + (b[1] - a[1]) * j0), (a[0] + (b[0] - a[0]) * j1, a[1] + (b[1] - a[1]) * j1))
+    return _lerp2(a, b, (near[0] - 1) / n), _lerp2(a, b, (near[-1] + 1) / n)
 
 
 def along(line, i, p):

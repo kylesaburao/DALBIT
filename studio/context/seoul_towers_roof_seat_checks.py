@@ -47,6 +47,7 @@ SLOT_STEP = 1.0      # studs: the roof edge is sampled this often along its leng
 Z_STEP = 1.0         # rule_hits' height step (a stud: finer than any facade part's height)
 FIT_TOL = 1e-3       # studs: a shoe's row against its box (the tables' places)
 SQUARE_TOL = 1e-6    # a shoe seated on a member faces square to it within this (1 - cosine)
+U_EPS = 1e-9         # a glass-line fraction's rounding: a sample on a slot line's end point reads on it
 AXIS_EPS = 1e-9      # an axis this short (squared) gives no separating direction
 BOX_CORNERS, WEDGE_CORNERS = 8, 6
 META_SOURCE = 0      # a decoded Meta row's sourceId column
@@ -382,9 +383,10 @@ def _slot_z(cells, spots, z):
     """The slot's line z where a glass-line point (its spots) at z lies in a lit slot cell, or None."""
     for i, u in spots:
         got = cells.get(i, NO_CELLS)
-        e = FC.slot_at(got[2], u)
-        if e is not None and _in_slot_cell(got[0], u, z):
-            return e
+        for v in (u, u - U_EPS, u + U_EPS):
+            e = FC.slot_at(got[2], v)
+            if e is not None and _in_slot_cell(got[0], v, z):
+                return e
     return None
 
 

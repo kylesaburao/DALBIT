@@ -450,6 +450,10 @@ def check_oblique_seat_and_merge():
     cells = {0: ((), [(0.5, 0.6, 0.0, 10.0)], ())}
     report(RSC._at_shoe(cells, [(0, 0.49)], 5.0, 0.02) and not RSC._at_shoe(cells, [(0, 0.49)], 5.0),
            "_at_shoe: within near of a hole's side counts")
+    slot_z = 5.0
+    lit = {0: (((RSC.RF.SLOT, 0.5, 0.6, 4.0, 4.0, 6.0, 6.0),), (), ((0.5, slot_z), (0.6, slot_z)))}
+    report(RSC._slot_z(lit, [(0, 0.5 - RSC.U_EPS / 2)], slot_z) == slot_z,
+           "_slot_z: a sample rounded just off the slot line's end reads on it")
 
 
 def check_bridged_gap(ctx):
