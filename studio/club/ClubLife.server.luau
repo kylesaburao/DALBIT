@@ -113,7 +113,8 @@
 --   ClubLifeVenues     one state per venue with crowd data, each started in the order below; VenueStage any other
 --                      venue's crowd and DJs (VenueRun, VenueCrowd, VenueDjs, VenueSignals, VenueLooks)
 --   ClubLifeLevel      ECLIPSE's crowd level: the fixed cast in or out, and the extras' runner (ClubLifeExtras)
---   ClubLifeExit       the lift front's way in and out; ClubLifeSight whether a player sees a spot
+--   ClubLifeExit       the lift front's way in and out; ClubLifeSight whether a player sees a spot; ClubLifeDoors and
+--                      DoorHold the door held for each walk through it
 --   ClubLifeRules      the decisions as pure functions (spots, the DJ's loop, a trip's wants and moves, the schedule)
 --   ClubLifeStint      a dancer's stint, one Tick at a time (pure)
 --   ClubLifeCast       the fixed cast's looks (pure)

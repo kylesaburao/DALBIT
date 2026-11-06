@@ -3,8 +3,9 @@
 -- leave walk to the lower service lift's front (S.geo.liftFront, the B2B DJs' way in) and are removed there once no
 -- player sees them (ClubLifeSight.unseen); those who come appear there unseen and walk in. Each one stands on a point of
 -- the front's row (ClubLifeFrontRow: Kit.ClubLife.LiftFront's Points along the lift's door line, Step apart, centred on
--- the front) that no other body stands within the path agent's radius of, so no two stack on one spot. State in the
--- venue's ClubLifeState, S first in every call.
+-- the front) that no other body stands within the path agent's radius of, so no two stack on one spot. The way lies through
+-- the venue's swing door, held for each walk through it (ClubLifeDoors.pass): a body is outside (npc.outside) from when it
+-- appears or sets off out until a walk has it back in. State in the venue's ClubLifeState, S first in every call.
 --
 --   ClubLifeExit.front(S) -> Vector3   -- the lift front's floor point (the B2B route's first point)
 --   ClubLifeExit.row(S) -> { Vector3 } -- the front's row of floor points, the front's nearest first
@@ -12,10 +13,13 @@
 --       -- npc (spawned, not yet in the world) set in on a clear row point, facing into the club, once no player sees
 --       -- it there; false, and the body destroyed and dropped from the books, when back() turns true first (it is
 --       -- no longer wanted)
+--   ClubLifeExit.through(S, npc, walk) -> boolean
+--       -- walk() (a walk to a place in the club, true once npc stands there), for an npc outside inside one door pass, and
+--       -- then no longer outside when true; for one already in, walk() alone, so the door stays shut for walks in the club
 --   ClubLifeExit.walkOut(S, npc, back) -> Vector3
---       -- npc (standing, off its spot) out on the navmesh to a row point clear as it sets off (with none clear, the
---       -- point its place in S.npcs picks, so leavers still spread), set onto a clear one only when truly stuck and
---       -- back() is still false (the reason warned): the row point it ends on
+--       -- npc (standing, off its spot) out on the navmesh, the door held, to a row point clear as it sets off (with none
+--       -- clear, the point its place in S.npcs picks, so leavers still spread), set onto a clear one only when truly stuck
+--       -- and back() is still false (the reason warned): the row point it ends on
 --   ClubLifeExit.leave(S, npc, back) -> boolean
 --       -- npc off its seat and spot and out by walkOut, then removed once no player sees it there: true once removed;
 --       -- false when back() turns true before that (wanted again: it stands where it is, for its loop to take it back
@@ -28,6 +32,7 @@ local State = require("./ClubLifeState")
 local Spots = require("./ClubLifeSpots")
 local Sight = require("./ClubLifeSight")
 local FrontRow = require("./ClubLifeFrontRow")
+local Doors = require("./ClubLifeDoors")
 
 local Kit, NpcBody, NpcWalk, Claims = D.Kit, D.NpcBody, D.NpcWalk, D.Claims
 local C = Kit.ClubLife
@@ -104,6 +109,7 @@ function ClubLifeExit.appear(S: S, npc: State.Npc, back: () -> boolean): boolean
 		local feet = openPoint(S, npc.model, true)
 		if feet ~= nil then
 			Spots.enter(S, npc, NpcBody.facing(feet, S.geo.pitCenter))
+			npc.outside = true
 			return true
 		end
 		task.wait(C.Tick)
@@ -123,23 +129,41 @@ local function leaveGoal(S: S, npc: State.Npc): Vector3
 	return row[((if k ~= nil then k else 1) - 1) % #row + 1]
 end
 
-function ClubLifeExit.walkOut(S: S, npc: State.Npc, back: () -> boolean): Vector3
-	local feet = leaveGoal(S, npc)
-	local ok, why = NpcWalk.walkTo(npc, feet, C.SpotReach)
-	if not ok and not back() then
-		local open = openPoint(S, npc.model, false)
-		if open ~= nil then
-			feet = open
-		end
-		warn(
-			"ClubLifeExit: "
-				.. tostring(npc.name)
-				.. " stuck on the way out ("
-				.. tostring(why)
-				.. "); set onto the lift front"
-		)
-		NpcWalk.setOnto(npc, feet)
+function ClubLifeExit.through(S: S, npc: State.Npc, walk: () -> boolean): boolean
+	if npc.outside ~= true then
+		return walk()
 	end
+	local arrived = false
+	Doors.pass(S, function()
+		arrived = walk()
+	end)
+	if arrived then
+		npc.outside = nil
+	end
+	return arrived
+end
+
+function ClubLifeExit.walkOut(S: S, npc: State.Npc, back: () -> boolean): Vector3
+	npc.outside = true
+	local feet = ClubLifeExit.front(S)
+	Doors.pass(S, function()
+		feet = leaveGoal(S, npc)
+		local ok, why = NpcWalk.walkTo(npc, feet, C.SpotReach)
+		if not ok and not back() then
+			local open = openPoint(S, npc.model, false)
+			if open ~= nil then
+				feet = open
+			end
+			warn(
+				"ClubLifeExit: "
+					.. tostring(npc.name)
+					.. " stuck on the way out ("
+					.. tostring(why)
+					.. "); set onto the lift front"
+			)
+			NpcWalk.setOnto(npc, feet)
+		end
+	end)
 	return feet
 end
 

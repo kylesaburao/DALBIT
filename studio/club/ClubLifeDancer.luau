@@ -229,7 +229,7 @@ end
 -- pocket before its first plan (NpcWalk.walkTo) and walks quiet: the walk-failure line is warned once, after the last
 -- try (NpcWalk.reportFail, with the tries made and whether any stepped out), so a walk a later try recovers warns
 -- nothing.
-local function goDance(S: S, npc: State.Npc): boolean
+local function walkToSpot(S: S, npc: State.Npc): boolean
 	if npc.humanoid.SeatPart ~= nil then
 		Spots.standUp(npc)
 	end
@@ -269,6 +269,13 @@ local function goDance(S: S, npc: State.Npc): boolean
 	end
 	NpcWalk.setOnto(npc, spots[i], Spots.danceFacing(S, spots[i]).Rotation)
 	return true
+end
+
+-- walkToSpot, the venue's door held for it when npc is on the way in from outside (ClubLifeExit.through)
+local function goDance(S: S, npc: State.Npc): boolean
+	return Exit.through(S, npc, function(): boolean
+		return walkToSpot(S, npc)
+	end)
 end
 
 -- the seat claimed, walk to its approach points (TargetTries of them; a bench seat's from its open end) and sit: true

@@ -85,7 +85,11 @@ local function arrive(S: S, b: Body, spot: number?, at: Vector3, mine: number, d
 	if spot ~= nil and Claims.claim(S.geo.pitArea.key(spot), npc) then
 		npc.spot = spot
 	end
-	local ok, why = NpcWalk.walkTo(npc, at, C.SpotReach)
+	local ok: boolean, why: string? = false, nil
+	Exit.through(S, npc, function(): boolean
+		ok, why = NpcWalk.walkTo(npc, at, C.SpotReach)
+		return ok
+	end)
 	if b.walks ~= mine or b.retired or npc.model.Parent == nil then
 		Spots.release(npc)
 		b.busy = false
@@ -100,6 +104,7 @@ local function arrive(S: S, b: Body, spot: number?, at: Vector3, mine: number, d
 				.. "); set onto its spot"
 		)
 		NpcWalk.setOnto(npc, at)
+		npc.outside = nil
 	end
 	done()
 	Spots.loadDances(npc)
