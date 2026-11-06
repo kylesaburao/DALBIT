@@ -3,7 +3,8 @@
 seoul_plan's ctx and the roof's facade (seoul_roof.inputs, with whatever towers the branch has): the row transform's
 angles against seoul_rows.corners, the node's tenon ends clear of its bolt caps at every crossing angle, build writing
 nothing without the spine curves and the whole lattice with them (models under the chunk cap, ids stable, every part
-off the crown hub, every end on what it meets; seoul_roof_ribs_layout's lattice), and the module's own checks all passing on the built rows.
+off the crown hub, inside the outline, every end on what it meets; seoul_roof_ribs_layout's lattice), the fit to S from
+under (seoul_roof_ribs_follow, on synthetic surfaces), and the module's own checks all passing on the built rows.
 Run from the repo root: python3 studio/context/tests/seoul_roof_ribs_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -21,6 +22,7 @@ sys.path.insert(0, CONTEXT)
 import seoul_roof as roof  # noqa: E402
 import seoul_roof_dims as dims  # noqa: E402
 import seoul_roof_ribs as ribs  # noqa: E402
+import seoul_roof_ribs_follow as follow  # noqa: E402
 import seoul_roof_ribs_layout as layout  # noqa: E402
 import seoul_rows as rows  # noqa: E402
 
@@ -29,6 +31,7 @@ SEED = 121                # the random frames' seed (answer 121's lattice)
 FRAMES = 200
 ANGLE_STEPS = 90          # crossing angles sampled from 0 to 90 degrees
 QUARTER = 90.0
+CREASE_X, CREASE_SLOPE = 13.0, 0.5   # test_follow's V hollow
 INFO_PREFIX = "roof lattice"   # the start of the checks' part count line
 META = "meta"             # a Parts row's Meta field (seoul_rows.FIELDS)
 
@@ -94,6 +97,37 @@ def test_node_clearance():
                      "clearance %.3f)" % worst)
 
 
+def _crease(x, y):
+    """A V hollow in x at CREASE_X, flat in y."""
+    return abs(x - CREASE_X) * CREASE_SLOPE
+
+
+def test_follow():
+    along_x = lambda s: (s, 0.0)
+    ss = follow.rise_split(_crease, along_x, 0.0, 40.0, 0.4, layout.RIB_RISE)
+    check(len(ss) == 3 and abs(ss[1] - CREASE_X) < TOL * 1000,
+          "a crease takes one station on its line (%s)" % ss)
+    bowl = lambda x, y: (x - 20.0) ** 2 / 100.0
+    ss = follow.rise_split(bowl, along_x, 0.0, 40.0, 0.4, layout.RIB_RISE)
+    worst = max(z0 + (z1 - z0) * f - bowl(a + (b - a) * f, 0.0)
+                for a, b in zip(ss, ss[1:]) for z0, z1 in [(bowl(a, 0.0), bowl(b, 0.0))]
+                for f in (k / 8 for k in range(1, 8)))
+    check(worst <= layout.RIB_RISE, "over a hollow no chord stands past the rise (%.4f)" % worst)
+    dome = lambda x, y: -(x * x) / 100.0
+    flat = lambda x, y: 0.0
+    x, up, pivot = (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, 0.0, -3.0)
+    tops = [(float(k), 0.0, 0.0) for k in range(1, 21)]
+    check(follow.pitch_down(flat, tops, pivot, x, up, layout.RIB_RISE) == 0.0, "a run already under S doesn't turn")
+    angle = follow.pitch_down(dome, tops, pivot, x, up, layout.RIB_RISE)
+    moved = [follow.turned(q, pivot, x, up, angle) for q in tops]
+    worst = max(q[2] - dome(q[0], q[1]) for q in moved[len(moved) // 8:])
+    check(angle > 0.0 and worst <= 0.2, "a run past a dome turns tip down to keep under it (%.3f)" % worst)
+    turn = follow.Turn(pivot, x, up, angle, 3.0)
+    base = follow._at(turn.centre(10.0), (turn.along2(), -5.0), (turn.up2(), -1.5))
+    want = follow._at(pivot, (x, -turn.back()))
+    check(math.dist(base, want) < TOL, "a turned wedge's base bottom stays on the drawn back piece end")
+
+
 def test_build(ctx):
     ins = roof.inputs(ctx)
     w = ctx.rows()
@@ -117,6 +151,8 @@ def test_build(ctx):
     check(kinds == {layout.C_RIB, layout.C_FILL, layout.C_PLATE, layout.C_BOLT, layout.C_NODE_TENON},
           "every kind of lattice part is built (%s)" % sorted(kinds))
     root = ins.shell.root
+    outside = [p.c for p in lat.parts if p.component == layout.C_RIB and not ins.shell.inside(p.c[0], p.c[1])]
+    check(len(outside) == 0, "no rib stands outside the outline (%s)" % outside[:4])
     near = min(math.dist(c[:2], root) for p in lat.parts for c in rows.corners(layout.part_row(p)))
     check(near >= dims.HUB_CLEAR - layout.JOINT_TOL, "every lattice part stays dims.HUB_CLEAR off the root (%.3f)" % near)
     per_node = 1 + dims.NODE_BOLTS + layout.NODE_TENONS
@@ -138,6 +174,7 @@ def test_build(ctx):
 def main():
     test_angles()
     test_node_clearance()
+    test_follow()
     test_build(make_ctx())
     if failures:
         sys.exit(1)

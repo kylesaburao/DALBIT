@@ -149,16 +149,20 @@ def check_hangers_level():
                                                               for h in hangers[1:]))
 
 
+CURVE_DEPTH = 6.0    # check_hangers_curve's spine section's depth
+
+
 def check_hangers_curve():
     # a rising curve from a seat at r 250, z 120 to the crown over the centre at z 220
     pts = [(250.0 - k * 25.0, 0.0, 120.0 + 100.0 * k / 10) for k in range(11)]
-    spine = sp.curve_spine(90, pts, (4.0, 6.0), sp.SEAT_ROOF)
+    spine = sp.curve_spine(90, pts, (4.0, CURVE_DEPTH), sp.SEAT_ROOF)
     hangers = sp.ring_hangers(mock_rings(), [spine], ARCHIVE, PRODUCTION, HOUSE_ID)
     for h, ring in zip(hangers, mock_rings()):
         mid = (ring["InnerR"] + ring["OuterR"]) / 2
         check("curve hanger plumb over the band's mid radius " + ring["Id"],
               abs(h["A"][0] - h["B"][0]) <= TOL and abs(h["A"][0] - mid) <= 1e-6, repr(h))
-        check("curve hanger top on the curve " + ring["Id"], sp.on_line(h["A"], pts) <= 1e-6)
+        check("curve hanger top on the soffit, half the depth under the curve " + ring["Id"],
+              sp.on_line(h["A"], [(p[0], p[1], p[2] - CURVE_DEPTH / 2) for p in pts]) <= 1e-6)
         check("curve hanger foot in the ring " + ring["Id"], abs(h["B"][2] - (ring["ZMax"] - ENGAGE)) <= TOL)
 
 

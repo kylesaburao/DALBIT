@@ -39,7 +39,7 @@ API (plan studs, z above the street; a truss row {Azimuth, Chords, Verticals, Di
 
 A spine is {Azimuth, Source, Seat (x, y, z), Line [(x, y, z), ...] its centre line from the seat inward, Hang [(x, y,
 z), ...] the line hangers attach to, W, H (its section)}. A level truss's Line is its chords' mid height and its Hang
-its lower chord's centre line, both from its outer end to its inner end; a roof curve's Hang is its Line.
+its lower chord's centre line, both from its outer end to its inner end; a roof curve's Hang is its soffit, under its Line by half its depth.
 
 Ring hangers (answer 139: the rings hang from the spines at today's heights, on bronze hangers, all three rings): for
 every ring and every spine, one hanger. Where the spine's Hang passes over the ring's band (plan radius InnerR..OuterR
@@ -224,9 +224,11 @@ def level_spine(truss, centre, source, seat):
 
 
 def curve_spine(azimuth, points, section, source):
-    """A curve from its seat inward as a spine, hung from the curve itself."""
+    """A curve from its seat inward as a spine, hung from its soffit (the curve less half its depth, seoul_roof_spines'
+    hang_point)."""
     pts = [tuple(p) for p in points]
-    return {SPINE_AZIMUTH: azimuth, SPINE_SOURCE: source, SPINE_SEAT: pts[0], SPINE_LINE: pts, SPINE_HANG: pts,
+    soffit = [(p[0], p[1], p[2] - section[1] / 2) for p in pts]
+    return {SPINE_AZIMUTH: azimuth, SPINE_SOURCE: source, SPINE_SEAT: pts[0], SPINE_LINE: pts, SPINE_HANG: soffit,
             SPINE_W: section[0], SPINE_H: section[1]}
 
 
