@@ -26,8 +26,9 @@
 --     first target; warned once when it has a target its beams don't reach in order
 --   LaserFan.write(fan, l, f, colours, dt)
 --     the room's laser frame f on the laser through LaserSystem.drive. Beam k from ray k: its level FixturePose.rayLevel,
---     on while over 0. A lit beam's Transparency is seq(values.laserT, level), its Brightness values.brightness (showing
---     a colour, not the palette's white: values.brightnessColour where set) times f.brightness, its width values.width times f.width, its colour VenueColours.ray of colours (a ColorSequence made
+--     on while over 0. A lit beam's Transparency is seq(values.laserT, level), its Brightness values.brightness times f.brightness
+--     (showing a colour, not the palette's white: values.brightnessColour where set, whatever f.brightness, as that cap is
+--     what keeps the colour; the level's Transparency fades it), its width values.width times f.width, its colour VenueColours.ray of colours (a ColorSequence made
 --     once per colour), with values.emission as its LightEmission where set. With a scan its line runs from the origin at
 --     the yaw from the ray's x across the window's pan (times values.sweep, nil: 1) either side of the bearing (FixturePose.rayYaw) and the elevation
 --     from the ray's y through the window (LaserScan.pitch), at most values.reach long (nil: as long as built), wherever
@@ -219,8 +220,9 @@ local function shoot(fan: Fan, values: Values, seq: Seq, out: LaserSystem.Shot, 
 	out.t = seq(values.laserT, q)
 	local colour = VenueColours.ray(colours, ray.role)
 	local tinted = values.brightnessColour
-	local brightness = if tinted ~= nil and colour ~= colours.palette.white then tinted else values.brightness
-	out.brightness = brightness * f.brightness
+	out.brightness = if tinted ~= nil and colour ~= colours.palette.white
+		then tinted
+		else values.brightness * f.brightness
 	out.width = values.width * f.width
 	out.key = keyOf(fan, colour)
 end

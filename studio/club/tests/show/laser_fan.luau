@@ -530,6 +530,20 @@ local function brightnessOf(role: RoomTypes.ColourRole): number
 end
 check(near(brightnessOf(ACCENT), COLOUR_BRIGHT), "a coloured ray writes the colour brightness")
 check(near(brightnessOf(RoomNames.ColourRole.ImpactWhite), WHITE_BRIGHT), "a white ray writes the full brightness")
+-- a quiet frame: a coloured beam keeps its cap and its level fades it through the Transparency; white takes the share
+local QUIET_SHARE, QUIET_LEVEL = 0.001, 0.5
+local quiet = frameOf(zeroX, QUIET_LEVEL, ACCENT)
+quiet.brightness = QUIET_SHARE
+LaserFan.write(colourFan, colourLaser, quiet, colours, 1 / 60)
+check(near(colourBeams[1].Brightness, COLOUR_BRIGHT), "a coloured ray keeps its brightness in a quiet frame")
+check(
+	colourBeams[1].Enabled and colourBeams[1].Transparency.level == QUIET_LEVEL,
+	"a coloured ray's level still fades it, through its Transparency"
+)
+local quietWhite = frameOf(zeroX, QUIET_LEVEL, RoomNames.ColourRole.ImpactWhite)
+quietWhite.brightness = QUIET_SHARE
+LaserFan.write(colourFan, colourLaser, quietWhite, colours, 1 / 60)
+check(near(colourBeams[1].Brightness, WHITE_BRIGHT * QUIET_SHARE), "a white ray takes the frame's brightness share")
 VenueColours.frame(colours, ACCENT_A, nil, false)
 check(near(brightnessOf(ACCENT), WHITE_BRIGHT), "an accent ray the level shows white writes the full brightness")
 VenueColours.frame(colours, ACCENT_A, nil, true)
