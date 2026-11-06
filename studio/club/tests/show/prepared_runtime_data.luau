@@ -42,6 +42,20 @@ local prepared = VenueTrack.prepare(deps, key, TrackData[key].duration, {
 	{ flashMaxRate = rate, reduceMotion = true },
 })
 assert(prepared.ok, "complete first-song preparation failed")
+-- Each forced room's static data is shared across policy entries, not compiled again.
+for _, variants in prepared.value.forced do
+	assert(#variants == 2, "forced policy coverage")
+	assert(variants[1].room == variants[2].room, "forced room data duplicated across policies")
+end
+-- Ordinary and forced cues for a scene share the exact per-scene numerical preparation.
+for _, id: ShowTypes.SceneId in prepared.value.heads.config.scenes do
+	local scene = prepared.value.heads.compiled.scenes[id]
+	if scene ~= nil then
+		local forced = prepared.value.heads.forced[id]
+		assert(forced ~= nil and forced.scenes[id] == scene, "scene preparation duplicated across ordinary/forced")
+	end
+end
+
 local entries = 0
 local plain: (unknown, string) -> ()
 plain = function(value: unknown, path: string)

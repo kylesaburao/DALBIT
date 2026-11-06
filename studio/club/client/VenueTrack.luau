@@ -524,6 +524,7 @@ function VenueTrack.prepare(
 	end
 	local variants: { PreparedTrackTypes.RoomVariant } = {}
 	local forced: { [SceneId]: { PreparedTrackTypes.RoomVariant } } = {}
+	local forcedRooms: { [SceneId]: RoomShow.PreparedRoom | false } = {}
 	local clock: RoomTypes.BeatClock? = nil
 	local warnOnce = ClubWarn.new(deps.venueId, deps.warn)
 	for _, policy in policies do
@@ -551,13 +552,24 @@ function VenueTrack.prepare(
 				list = {}
 				forced[scene] = list
 			end
-			local r = VenueTrack.forcedRoom(deps, t, scene, warnOnce)
-			if deps.room ~= nil and scene ~= ShowNames.SceneId.Baseline and r == nil then
-				return { ok = false, reason = ShowNames.Reason.InvalidInput }
+			local saved: (RoomShow.PreparedRoom | false)? = forcedRooms[scene]
+			if saved == nil then
+				-- Forced rooms have no head onsets and already contain normal/calm flash plans.
+				local r = VenueTrack.forcedRoom(deps, t, scene, warnOnce)
+				if deps.room ~= nil and scene ~= ShowNames.SceneId.Baseline and r == nil then
+					return { ok = false, reason = ShowNames.Reason.InvalidInput }
+				end
+				if r ~= nil then
+					saved = RoomShow.export(r.room, tolerance)
+				else
+					saved = false
+				end
+				assert(saved ~= nil, "VenueTrack: forced room preparation has no result")
+				forcedRooms[scene] = saved
 			end
 			table.insert(list, {
 				policy = table.clone(policy),
-				room = if r ~= nil then RoomShow.export(r.room, tolerance) else nil,
+				room = if saved ~= false then saved else nil,
 				onsetTimes = {},
 				refused = {},
 			})
