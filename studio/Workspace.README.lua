@@ -3709,13 +3709,16 @@ rain; section 9); DRONES: one full-width card-footer action at rest, START
 and, while a drone light show is live, STOP (it ends the show now) with
 LIVE in the heading; the staff tools (below); TELEPORT,
 an action per target, group by group (Kit.Lifts.TeleportGroups: MOONLIGHT,
-SEOUL TOWERS, BELOW), each group's actions two to a row in an equal grid:
+SEOUL TOWERS, HANMADANG, BELOW), each group's actions two to a row in an
+equal grid:
 MOONLIGHT's lift floors lowest first, G STREET 150 LOWER over 151
 MOONLIGHT 181 SKY GARDEN (from Kit.Lifts.Floors' keys and English names,
-as the lift HUD shows each floor), then the Seoul towers' floors and the
-stadium's levels below (Kit.Lifts.ExtraTeleports, then the Seoul banks'
-teleport points that SkyTeleports adds at server start from the Seoul
-plan, studio/sky/SkyTeleports), in that
+as the lift HUD shows each floor), then the Seoul towers' floors, the
+stadium's STADIUM FLOOR (on the audience floor, west of the stage) and
+MAIN ENTRY (on the entry plaza, where Dalbit-daero ends), and its levels
+below (Kit.Lifts.ExtraTeleports, then the Seoul banks' teleport points
+that SkyTeleports adds at server start from the Seoul plan,
+studio/sky/SkyTeleports), in that
 order (the Panel's Teleports, TeleportLabels and TeleportGroupOf, one per
 chip, and TeleportGroupIds and TeleportGroupLabels, one per group). A
 group with no chips draws nothing, and each group's sub-heading stands
@@ -7450,8 +7453,9 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                its built fan (LaserScan): its pan centres on the bowl's centre
                from its lens, by the ray's x, LaserPanOut either way for Out
                and Down and LaserPanIn for Wall and Speaker, and the ray's y
-               takes its class's LaserPitch window, from just over heads up
-               onto the roof's underside. The lens never turns: only the end
+               takes its class's LaserPitch window: most of a show aims down
+               over the bowl and crowd, where the head clip ends the beam, and a
+               look's lift reaches the rings. The lens never turns: only the end
                attachment moves, so a beam can leave a lens built facing
                elsewhere, and a Speaker lens has no aim at a speaker. At Rave and Event a beam
                takes that level's LaserT and LaserWidth, and its pan widens by
@@ -7463,9 +7467,11 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                LightEmission 1; a beam showing a colour takes
                LaserBrightnessColour instead, as a Beam washes to white at
                high Brightness. It stops at the first thing it hits: any part
-               outside the rig, a Speaker fixture or another pylon's Compound.
-               Its own pylon's speakers and Compound and the rig's whole Frame
-               (Frame.PaSteel too) don't stop it (StadiumLaserStops). A still
+               outside the rig, the rig's Frame (every ring, its own lens's ring
+               beyond the lens too, ring lines, hangers, columns, PaSteel), a
+               Speaker fixture or another pylon's Compound. Its own pylon's
+               speakers and Compound, and the rig's other fixtures (heads, LED
+               bars, strips, lasers), don't stop it (StadiumLaserStops). A still
                beam recasts every ConeRefresh seconds. Only where the cast
                hits nothing, BeamLimit stands in for what isn't streamed in:
                the roof's dry zone outline, up to its ZTop for a lens above
@@ -7484,8 +7490,10 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                at each end on the beat; HYPNOSIS, TIDAL, VOID and ORBIT chase
                round the ring (the ring_chase relationship: a laser's phase
                lags by its coordinate, one wave a period); ORBIT and AFTERGLOW
-               scan the roof's underside only (the roof_sweep look); VOID and
-               NOCTURNE stay slow with a beam on every laser. Its beams are
+               alone stay aimed up (the roof_sweep look: the pylon
+               lasers clear the rings onto the roof's underside at the top of
+               their tilt, the rest stop on the rings); VOID and NOCTURNE stay
+               slow with a beam on every laser. Its beams are
                the show's accent (Lasers' accentRest), white only on an
                accepted stab or heartbeat.
 Haze           36 emitter cells over the floor annulus, thin always and
