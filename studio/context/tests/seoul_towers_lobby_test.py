@@ -34,6 +34,9 @@ import seoul_towers_loft as TL  # noqa: E402
 # The module builds archive towers only (seoul_towers.archive_towers); the suite exercises that build on every
 # tower, so it sets the loft's shared SOURCE to the archive's before any record is made.
 TL.SOURCE.update(dict.fromkeys(TL.SOURCE, TL.ARCHIVE))
+# Below lays its raft slots under the design towers (answer 100), where they miss the archive rafts, so section() here
+# builds every raft whole, as seoul_towers_raft.load_slots gives when no slots are available.
+ST.RF.load_slots = lambda ctx, note=print: None
 
 L = runpy.run_path(str(CONTEXT / "seoul_towers_lobby.py"), run_name="notmain")
 LY = runpy.run_path(str(CONTEXT / "seoul_towers_layout.py"), run_name="notmain")
