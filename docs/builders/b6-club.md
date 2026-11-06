@@ -1,5 +1,13 @@
 # b6-club: the ECLIPSE club's show
 
+## Movement data maintenance: both venues
+
+For ECLIPSE or Hanmadang stage/rig changes, fixture geometry/limits, movement
+settings, compiler changes or repertoire updates, follow the
+[saved movement-data update procedure](../detail-notes/45-precomputed-shows/README.md#stage-and-fixture-changes-required-update-procedure).
+Coordinate with the geometry owner before regeneration and deliver the matching
+plans and numerics in the same candidate. This shared procedure applies to both venues.
+
 b6's durable state for the club-show area (`docs/builders/README.md`). Started 2026-11-03 by the director, offline
 (no test place). Earlier state: `docs/builders/b1.md` (club show integration, ClubRig, the venue runner) and
 `docs/builders/b2.md` (the show core, scenes); `docs/builders/b6.md` is another area's.

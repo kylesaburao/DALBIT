@@ -42,6 +42,14 @@ phase. The process rules at the top of [`BUILDER.md`](../BUILDER.md) and
   §9), and the context's `Context.Finish` (README §20). Ask the user before
   changing any of them.
 
+## Saved movement data for ECLIPSE and Hanmadang
+
+Before changing either venue's stage/floor, rig, fixture transforms or limits,
+aiming zones, movement settings/compiler, song analysis or playlist, follow the
+[saved movement-data update procedure](../detail-notes/45-precomputed-shows/README.md#stage-and-fixture-changes-required-update-procedure).
+The geometry owner and show owner deliver matching built geometry, exported plans
+and generated numerics together; the final candidate must pass freshness validation.
+
 ## Code quality (the user, 2026-10-31)
 
 The user's words: "I'm starting to suspect there's code debt, poor decisions and \"random shit\" thrown all
