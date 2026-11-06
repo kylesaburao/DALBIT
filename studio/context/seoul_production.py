@@ -914,8 +914,9 @@ def _detail(ctx):
         RingSag=_sag_limit(ctx),
         ClimbPitch=_r(AVATAR_H * CLIMB_PITCH_SHARE),
         # Kit's laser rule (Kit.Detail.LASER_MIN_Z): the highest standable surface the beams pass over, plus a
-        # standing avatar and LASER_HEAD_CLEAR. The lasers aim level and outward over the floor and the deck, whose
-        # highest top is the DJ counters'; the pylon landings stand behind the pylon lasers' lenses, not under a beam.
+        # standing avatar and LASER_HEAD_CLEAR. The lasers scan over the floor and the deck, whose highest top is the DJ
+        # counters'; the pylon landings stand higher, so the client shortens a beam at each one's own limit (the client
+        # table's Landings, BeamLimit).
         LaserMinZ=_r(ctx.z(counter_top) + AVATAR_H + LASER_HEAD_CLEAR),
         GateClearance=GATE_CLEARANCE,
         Fixture=_fixture_sizes(ctx),

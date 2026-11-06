@@ -1,8 +1,7 @@
 # The venue contract (brief 41 item 21, answer 23)
 
-b1's contract for running the show rig in more than one venue (ECLIPSE first, d2's Seoul 2100 stadium later) with no
-copied scripts. Version 1.2.1, 2026-11-02 (1.2.1: a dormant venue's Manifest and Plan are optional; Beat stays required; 1.2 adds the optional `Plan` and `Room` fields, an optional `Rave` and the
-dormant venue). Owners: b1 the runner, the venue table and the rig scripts; b2 venue types in
+b1's contract for running the show rig in more than one venue (ECLIPSE and d2's Seoul 2100 stadium) with no
+copied scripts. Version 1.3. Owners: b1 the runner, the venue table and the rig scripts; b2 venue types in
 ShowTypes; b3 the room generators (venue-neutral already); b4 the per-venue server consumers; d2 registers its venue
 through this contract.
 
@@ -58,16 +57,16 @@ turns on with a designed `Show` and a full `Rave`.
 - Each rig model (the Model holding the rig's script, heads, lasers and so on; ECLIPSE: Systems.Lower's Rig) carries
   the attribute `ShowVenue` = its venue id and the CollectionService tag `ShowRig`. Names come from one frozen names
   table, `studio/club/client/VenueNames.luau` (`Attr.Venue`, `Tag.Rig`, `Default`).
-- The Build sets both when it builds the rig (a studio/build change, in the one MOONLIGHT build turn). Until then a
-  rig with no `ShowVenue` attribute is read as `VenueNames.Default` (= "eclipse"), so today's ECLIPSE rig keeps
-  running.
+- The Build sets both when it builds the rig (`studio/build/Build/init.luau` for ECLIPSE, `SeoulProduction.luau` for
+  the stadium). A rig with no `ShowVenue` attribute is read as `VenueNames.Default` (ECLIPSE), so a place built without
+  it keeps running.
 - A rig's music is its own `Music` ObjectValue (as today), pointing at the zone's AudioPlayer; its `Track` attribute
   names the playing `Kit.Sound.Assets` key.
 
 ## 3. Finding rigs (client, streaming-safe)
 
 One client runner script finds rigs by tag (`CollectionService:GetInstanceAddedSignal(Tag.Rig)` plus the tagged rigs
-already present, and, until the build turn, the existing Building DescendantAdded path for an untagged ECLIPSE rig).
+already present, and the Building DescendantAdded path, which keeps an ECLIPSE rig built without the tag running).
 It starts one rig session per rig as it streams in and cleans it (Scope) on removal or untag. No WaitForChild chains
 across the place; a rig whose venue id has no `Kit.ShowVenues` entry warns once and runs nothing.
 
@@ -78,13 +77,13 @@ Each rig session holds its own:
 - **manifest:** the venue's `Manifest` builder over that plan, validated by `Show/Manifest.validate`;
 - **room:** the venue's `Room` builder over that plan, when it names one (RoomShow's per-venue values);
 - **bus:** `RaveBuses.of(venueId)`, one bus table per venue. `RaveBuses.of(VenueNames.Default)` is the same table as
-  today's `ClubRave.bus`, so a ClubRig built before the build turn keeps reading ECLIPSE's bus;
+  `ClubRave.bus`, so a ClubRig whose rig has no venue reads ECLIPSE's bus;
 - **show adapter:** the venue's ShowCore per track (TrackData by `Kit.Sound.Assets` key, the venue's `Lists` as the
   plan's set, its `Show` values), its scene plan, forced scene and family switches;
 - **RaveRig session:** RaveRig's code runs once per rig session (the script becomes the runner over a per-rig module),
   writing only its venue's bus;
-- **ClubRig:** stays one script per rig (inside the rig, as built); it reads its rig's `ShowVenue` and its bus through
-  `RaveBuses.of`. ClubRig's change joins the one build turn.
+- **ClubRig:** one script per rig (inside the rig, as built); it reads its rig's `ShowVenue` and its bus through
+  `RaveBuses.of`.
 
 Nothing is shared between venues but pure modules: no module-level mutable state outside the per-venue registries
 (`RaveBuses.of`, the runner's sessions), each with one owner.
@@ -100,13 +99,12 @@ map and the shared beat (b4's design).
   shared state: each bus holds only its venue's intents.
 - Play: ECLIPSE runs unchanged as venue one.
 
-## v1.3 items (open)
+## 7. Fixtures outside the rig model
 
-- **Fixtures outside the rig model.** The core makes no spatial assumption: architecture domains are abstract (a sample's
-  u along its run, a radius share), with no position, bounds, distance or culling, and the session gates nothing by
-  distance or by the music Zone (the show runs on the music's song time wherever the player stands). The renderers do
-  assume containment: a rig session finds its fixtures among the rig model's descendants (RigCache, ClubRig) and its
-  haze machines among the rig's parent's. A venue whose lit runs stand outside both (d2's stadium towers, about 450
-  studs from its centre, brief 42 answer 63) needs v1.3: each such run carries the venue's `ShowVenue` attribute and a
-  fixture tag from VenueNames, and the rig session takes them by tag as they stream in and drops them on removal (no
-  WaitForChild, no position test), keyed by the domain and sample ids the venue's `Room` builder gives.
+The core makes no spatial assumption: architecture domains are abstract (a sample's u along its run, a radius share),
+with no position, bounds, distance or culling, and the session gates nothing by distance or by the music Zone (the show
+runs on the music's song time wherever the player stands). ECLIPSE's renderers find its fixtures among the rig model's
+descendants (RigCache, ClubRig) and its haze machines among the rig's parent's. A venue's lit runs may stand outside both
+(d2's stadium towers, brief 42 answer 63): each such run carries the venue's `ShowVenue` attribute and the
+`VenueNames.Tag.Fixture` tag, and the rig session (StadiumStrips) takes them by tag as they stream in and drops them on
+removal (no WaitForChild, no position test), keyed by the domain and sample ids the venue's `Room` builder gives.

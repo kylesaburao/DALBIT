@@ -2517,6 +2517,13 @@ does not build them, so the Building snapshot is unchanged.
         count of track changes, since the playlist shuffles; a change during
         a swap waits for it to end. A DJ's hype move differs from the others'
         on stage while Dances has enough;
+        VenueDance (the venue's crowd and DJs on one ClubDance controller and
+        its music tick, on the venue's shared beat: the crowd's moves,
+        moments, pairs and glowsticks by ClubDance's rules, each DJ's act
+        drawn by VenueStage at its controller's speed and beat lock; offline
+        test venuedance.luau), VenueConfig (publishes the venue's
+        Configuration, its tracks' tempos and cue maps, for its clients;
+        offline test venueconfig.luau),
         VenueSignals (the level attribute and the clock), VenueLooks (a
         venue's look list by name), ClubLifeLevel and ClubLifeExtras
         (ECLIPSE's level and its extras), ClubLifeExit (the lift front's
@@ -7259,8 +7266,8 @@ Show data      SeoulShowPlan.Production: Fixtures, Zones (floor, sector.1..6,
                ArchDomains (the 30 LED runs, radius a share of the widest
                ring's mid radius). The manifest builder
                SeoulManifest (studio/club/client) emits the heads only. The
-               venue id is hanmadang; its Kit.ShowVenues entry is on
-               seoul-s3-kit until b1's venue contract is on main.
+               venue id is hanmadang; its entry is
+               Kit.ShowVenues.hanmadang.
 Spots          Counters (10, in plan azimuth order: Station, Stand) and
                Approach (from the deck's centre opening to each Stand) for
                the DJs; Floor for the crowd (an annulus round the root, InnerR
@@ -7331,19 +7338,42 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                handing back; BeamCast casts a beam and places its end; the
                aims come in from LaserAims (ECLIPSE's club sweep, rave and
                room frames) and LaserFan (the stadium). ClubRigLasers is the
-               thin forward ClubRig requires. A stadium beam runs across its
-               built fan by the ray's x at its built rise and at most its
-               built reach (the ray's y isn't read), 5 times wider at
-               Brightness 10000 and LightEmission 1. It stops at the first
-               thing it hits: any part outside the rig, a Speaker fixture or
-               another pylon's Compound. Its own pylon's speakers and
-               Compound and the rig's whole Frame (Frame.PaSteel too) don't
-               stop it (StadiumLaserStops). A still beam recasts every
-               ConeRefresh seconds. Only where the cast hits nothing, BeamLimit
-               stands in for what isn't streamed in: the roof's dry zone
-               outline and the floor from the plan. Since the rise is fixed
-               and a cast only shortens a beam, none goes under the build's
-               LaserMinZ.
+               thin forward ClubRig requires. A stadium beam aims far beyond
+               its built fan (LaserScan): its pan centres on the bowl's centre
+               from its lens, by the ray's x, LaserPanOut either way for Out
+               and Down and LaserPanIn for Wall and Speaker, and the ray's y
+               takes its class's LaserPitch window, from just over heads up
+               onto the roof's underside. The lens never turns: only the end
+               attachment moves, so a beam can leave a lens built facing
+               elsewhere, and a Speaker lens has no aim at a speaker. It is at
+               most LaserReach long, 5 times wider at Brightness 10000 and
+               LightEmission 1; a beam showing a colour takes
+               LaserBrightnessColour instead, as a Beam washes to white at
+               high Brightness. It stops at the first thing it hits: any part
+               outside the rig, a Speaker fixture or another pylon's Compound.
+               Its own pylon's speakers and Compound and the rig's whole Frame
+               (Frame.PaSteel too) don't stop it (StadiumLaserStops). A still
+               beam recasts every ConeRefresh seconds. Only where the cast
+               hits nothing, BeamLimit stands in for what isn't streamed in:
+               the roof's dry zone outline, up to its ZTop for a lens above
+               ZMax, and the floor from the plan. A cast runs only as far as
+               BeamLimit.aboveHeads and clearOfLandings allow, so a beam aimed
+               down ends at the plan's LaserMinZ, still moving, and one that
+               would pass through a head on a pylon landing, its own pylon's
+               too, ends where it enters that landing's head height. The stadium
+               plays its own laser rows and tuning (brief 46 item 39,
+               Kit.ShowVenues.hanmadang.Show: Kit.ClubLife.Show with Rooms' laser
+               rows and Lasers replaced, every other field the same table;
+               ECLIPSE's unchanged). Each scene keeps its pulse kind and its stab
+               or heartbeat period, so the flash plan's laser onsets are the same
+               as ECLIPSE's rows'. HAMMER's whole bowl swings as one and lands
+               at each end on the beat; HYPNOSIS, TIDAL, VOID and ORBIT chase
+               round the ring (the ring_chase relationship: a laser's phase
+               lags by its coordinate, one wave a period); ORBIT and AFTERGLOW
+               scan the roof's underside only (the roof_sweep look); VOID and
+               NOCTURNE stay slow with a beam on every laser. Its beams are
+               the show's accent (Lasers' accentRest), white only on an
+               accepted stab or heartbeat.
 Haze           36 emitter cells over the floor annulus, thin always and
                thicker with the set's energy (StadiumHaze, StadiumHazePlan). The
                8 cabinets' Outlet emitters run with the show (StadiumFixtures):

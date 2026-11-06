@@ -15,7 +15,7 @@
 --     folders' names, which no cone or laser ray stops on (with every character: BeamCast.characters), deps.warn Roblox's warn
 --     (each reason warned once). With cones, StadiumCones.new makes their folder now; each head bound gets its cone
 --     (StadiumCones.bind) and a head dropped loses it. deps.plan and deps.dryZone give the lasers' stops
---     (StadiumLaserStops.new, its extra folder the cones')
+--     (StadiumLaserStops.new, its extra folder the cones'), and deps.plan their scan and head clip (LaserFan.new)
 --   StadiumRig.watch(rig, scope)
 --     the rig's DescendantAdded and DescendantRemoving connected into scope: a fixture model whose parts change is
 --     bound again at the next frame (its pose kept), one that left the rig dropped; and the section's (the rig's
@@ -43,6 +43,7 @@ local Players = game:GetService("Players")
 
 local ConeShape = require("./ConeShape")
 local LaserFan = require("./LaserFan")
+local LaserScan = require("./LaserScan")
 local StadiumCones = require("./StadiumCones")
 local StadiumHeads = require("./StadiumHeads")
 local StadiumLaserStops = require("./StadiumLaserStops")
@@ -59,13 +60,15 @@ type Laser = LaserFan.Laser
 local MODULE = "StadiumRig"
 local A = StadiumRigNames.Attr
 
+-- the plan fields the lasers' stops and their scan read
+export type Plan = StadiumLaserStops.Plan & LaserScan.Plan
 export type Deps = {
 	manifest: ShowTypes.Manifest,
 	heads: StadiumHeads.Values,
 	lasers: LaserFan.Values,
 	headWhite: { [number]: boolean },
 	cones: StadiumCones.Values?,
-	plan: StadiumLaserStops.Plan?,
+	plan: Plan?,
 	dryZone: StadiumLaserStops.DryZone?,
 	bodies: { string },
 	warn: (message: string) -> (),
@@ -163,6 +166,7 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 				return StadiumLaserStops.paramsFor(stops, name)
 			end,
 			limit = stops.limit,
+			plan = deps.plan,
 			warn = warnOnce,
 		}),
 		headCount = 0,
