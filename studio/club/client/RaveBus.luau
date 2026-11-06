@@ -19,7 +19,7 @@
 -- ask and the local player's reduce motion is off. Colours come as roles (ROLE), which ClubRig maps to its own colours:
 -- White its white, Blue the wash's blue (WashB), Accent the room's accent (the rig's RaveAccent and RaveAccentLens; with
 -- none set, ClubRig's own), Wash the wash's colour as ClubRig shows it this frame. No RGB rides the bus.
---   strobe  true while the strobes flash now (already past the room's flash guard); ClubRig's FlashMaxRate gate, which
+--   strobe  true while the strobes flash now (already past the room's flash guard); ClubRig's flash gate, which
 --           the heads share, still caps it, and the "Strobe" cue still flashes them
 --   wash    the wash's colour: from role `from` to role `to` by `mix` (0..1, eased by the writer), in place of ClubRig's
 --           own phrase logic; ClubRig still publishes what it shows as ClubLife's StickWashAttribute (the glowsticks,
@@ -30,7 +30,7 @@
 --           missing group or entry is ClubRig's own, and the walls' backing lights stay ClubRig's
 --   vip     the VIP inlay's tiles' levels 0..1, by the tile's Build order (InlayTiles.index of its position: plan x
 --           columns, then plan y rows); a missing entry
---           is the inlay's own glow. Its own FlashMaxRate gate caps them: a rise steeper than a flash gap's ramp is a
+--           is the inlay's own glow. Its own flash gate caps them: a rise steeper than a flash gap's ramp is a
 --           flash, at most one a flash gap across the inlay, and a rise it holds back ramps over a flash gap instead
 --   haze    the haze by zone, each a multiple of its build rate: pit (the pit's own emitters), field and patch (the
 --           silhouette field and the accent's patches, of the pit's whole build rate), mist (the white mist's); role its

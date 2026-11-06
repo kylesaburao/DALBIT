@@ -259,6 +259,7 @@ local function levelsOf(deps: Deps, show: RaveRigVenue.Handle): VenueHeadLevels.
 		tempo = Kit.ClubLife.Tempo,
 		cues = RaveShow.trackCues(venue.Show.Cues, ClubWarn.new(MODULE, deps.warn)),
 		flashMaxRate = venue.Show.Flash.MaxRate,
+		calmRate = venue.Show.Flash.CalmRate,
 		flashOn = Kit.Detail.FLASH_ON,
 		warn = deps.warn,
 	})

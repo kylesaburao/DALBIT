@@ -32,7 +32,7 @@
 --   rest: every part back where built, every light and beam off, every laser end at its built place;
 --   VenueRigSession over a fake show handle: the frame's input from the stadium's placed music player (track,
 --     TimePosition, TimeLength, a seek as a jump at the venue's Rave.NominalBeat), the comfort record from the player's
---     reduce motion and the venue's Show.Flash.MaxRate, the heads lit; the heads' BASELINE levels on the venue's bus
+--     reduce motion and the venue's Show.Flash.CalmRate, the heads lit; the heads' BASELINE levels on the venue's bus
 --     (VenueHeadLevels: every head at the cones' Glow under reduce motion); the VenueShows entry set and cleared; no
 --     music rests the rig dark and clears the bus's heads and wash, with one warning; stop disconnects everything, rests
 --     the rig and clears the bus's heads and wash; no show handle is idle, warned;
@@ -1817,7 +1817,7 @@ check(
 )
 check(first ~= nil and first.jumped == false, "the first frame is no jump")
 check(
-	comfort.reduceMotion == true and comfort.flashMaxRate == venue.Show.Flash.MaxRate,
+	comfort.reduceMotion == true and comfort.flashMaxRate == venue.Show.Flash.CalmRate,
 	"the comfort record is the player's and the venue's"
 )
 check(spotOf(lens1).Brightness > 0, "the session lights the heads from the session frame")

@@ -346,7 +346,7 @@ test(
 	end
 )
 
-test("leases: with Show.Heads on, Strobe keeps the level; ClubRig flashes the heads at most FlashMaxRate", function()
+test("leases: with Show.Heads on, Strobe keeps the level; ClubRig flashes the heads at most FLASH_CAP_RATE", function()
 	local w = leaseWorld({ track = TRACK_HARD, tempo = 120, cue = "Strobe", kit = withHeads(true) })
 	local bus, driven, starts, lit = ClubRave.bus, 0, {}, false
 	play(w, 0, FRAMES, false, function(f: any)
@@ -369,10 +369,10 @@ test("leases: with Show.Heads on, Strobe keeps the level; ClubRig flashes the he
 		end
 	end)
 	truthy(driven > 0, "the bus never driven under the Strobe lease")
-	truthy(#starts > FRAMES * DT * RIG_ATTRS.FlashMaxRate / 2, "the heads flashed " .. #starts .. " times")
+	truthy(#starts > FRAMES * DT * Kit.Detail.FLASH_CAP_RATE / 2, "the heads flashed " .. #starts .. " times")
 	for k = 2, #starts do
 		truthy(
-			(starts[k] - starts[k - 1]) * DT >= 1 / RIG_ATTRS.FlashMaxRate - 1e-9,
+			(starts[k] - starts[k - 1]) * DT >= 1 / Kit.Detail.FLASH_CAP_RATE - 1e-9,
 			"head flashes at frames " .. starts[k - 1] .. " and " .. starts[k]
 		)
 	end
@@ -597,7 +597,7 @@ test(
 		truthy(#starts > 0, "no heads' drop in the run")
 		-- a heads' drop's flashes: its drop flash (DropTime), then its beat flashes through the level's FlashBeats (Event's
 		-- the longer, for a peak drop)
-		local beatLen = ClubRave.tempoBeat(120, RIG_ATTRS.FlashMaxRate)
+		local beatLen = ClubRave.tempoBeat(120, Kit.Detail.FLASH_CALM_RATE)
 		local span = math.max(CLIENT.Rave_Rave_FlashBeats, CLIENT.Rave_Event_FlashBeats) * beatLen + RIG_ATTRS.FlashOn
 		-- a run of ClubRig (src) with RaveRig, Show.Heads on or off: its writes, the song times RaveRig had headDown true
 		-- and the frames it had any headDown
@@ -712,7 +712,8 @@ local function valuesOf(lines: { string }, target: string): { [number]: { string
 end
 local RIG_AT = "^" .. RIG_PATH
 local DIM = RIG_ATTRS.Dim
-local FLASH_GAP = 1 / RIG_ATTRS.FlashMaxRate
+local FLASH_GAP = 1 / Kit.Detail.FLASH_CAP_RATE
+local RAMP_GAP = 1 / Kit.Detail.FLASH_CALM_RATE
 
 test("room fields: with none set (and every one set under reduce motion) ClubRig writes what PREV's does", function()
 	sameLogs(busRun(rigSrc), busRun(prevSrc), "the scripted cones, no room field, beside PREV's")
@@ -778,56 +779,47 @@ test("the split: under a scripted bus today's ClubRig writes what SPLIT's does, 
 	end)
 end)
 
-test(
-	"room strobe: the strobes flash on the bus's strobe through ClubRig's FlashMaxRate gate; false holds a drop's",
-	function()
-		local lines = busRun(rigSrc, function(bus: any)
-			bus.strobe = true
-		end)
-		local lit, starts = {}, {}
-		for _, f in framesOf(lines, STROBE_LIT, isLit) do
-			lit[f] = true
-		end
-		for f in lit do
-			if not lit[f - 1] then
-				table.insert(starts, f)
-			end
-		end
-		table.sort(starts)
-		local inWindow = 0
-		for k, f in starts do
-			if f >= BUS_ON and f < BUS_OFF then
-				inWindow += 1
-			else
-				-- outside the window only the cue map's 4 s drop flashes them
-				truthy(
-					f >= 4 * 60 and f < (4 + RIG_ATTRS.DropTime) * 60 + FLASH_FRAMES,
-					"a strobe flash at frame " .. f
-				)
-			end
-			if k > 1 then
-				truthy(
-					(f - starts[k - 1]) * DT >= FLASH_GAP - 1e-9,
-					"two strobe flashes within a flash gap at frame " .. f
-				)
-			end
-		end
-		-- held on, the gate lets one through each flash gap
-		local most = math.floor((BUS_OFF - BUS_ON) * DT / FLASH_GAP) + 1
-		truthy(
-			inWindow >= most - 1 and inWindow <= most,
-			"the strobe's flashes in the window: " .. inWindow .. " of " .. most
-		)
-		-- false over the 4 s drop: the strobes stay dark through it, the heads still flash on it (their own path)
-		local over = { window = { 3 * 60, 6 * 60 } }
-		local held = busRun(rigSrc, function(bus: any)
-			bus.strobe = false
-		end, over)
-		truthy(#framesOf(busRun(rigSrc, nil, over), STROBE_LIT, isLit) > 0, "the drop never flashed the strobes")
-		truthy(#framesOf(held, STROBE_LIT, isLit) == 0, "a strobe flash with the bus's strobe false")
-		truthy(#framesOf(held, HEAD_COLOR, isWhite) > 0, "the heads lost the drop's flash")
+test("room strobe: the strobes flash on the bus's strobe through ClubRig's flash gate; false holds a drop's", function()
+	local lines = busRun(rigSrc, function(bus: any)
+		bus.strobe = true
+	end)
+	local lit, starts = {}, {}
+	for _, f in framesOf(lines, STROBE_LIT, isLit) do
+		lit[f] = true
 	end
-)
+	for f in lit do
+		if not lit[f - 1] then
+			table.insert(starts, f)
+		end
+	end
+	table.sort(starts)
+	local inWindow = 0
+	for k, f in starts do
+		if f >= BUS_ON and f < BUS_OFF then
+			inWindow += 1
+		else
+			-- outside the window only the cue map's 4 s drop flashes them
+			truthy(f >= 4 * 60 and f < (4 + RIG_ATTRS.DropTime) * 60 + FLASH_FRAMES, "a strobe flash at frame " .. f)
+		end
+		if k > 1 then
+			truthy((f - starts[k - 1]) * DT >= FLASH_GAP - 1e-9, "two strobe flashes within a flash gap at frame " .. f)
+		end
+	end
+	-- held on, the gate lets one through each flash gap
+	local most = math.floor((BUS_OFF - BUS_ON) * DT / FLASH_GAP) + 1
+	truthy(
+		inWindow >= most - 1 and inWindow <= most,
+		"the strobe's flashes in the window: " .. inWindow .. " of " .. most
+	)
+	-- false over the 4 s drop: the strobes stay dark through it, the heads still flash on it (their own path)
+	local over = { window = { 3 * 60, 6 * 60 } }
+	local held = busRun(rigSrc, function(bus: any)
+		bus.strobe = false
+	end, over)
+	truthy(#framesOf(busRun(rigSrc, nil, over), STROBE_LIT, isLit) > 0, "the drop never flashed the strobes")
+	truthy(#framesOf(held, STROBE_LIT, isLit) == 0, "a strobe flash with the bus's strobe false")
+	truthy(#framesOf(held, HEAD_COLOR, isWhite) > 0, "the heads lost the drop's flash")
+end)
 
 test(
 	"room wash: the heads, pars and the glowsticks' colour take the bus's roles' mix; Accent with none is ClubRig's",
@@ -926,53 +918,50 @@ test(
 	end
 )
 
-test(
-	"room vip: the inlay's tiles take the bus's levels through its own FlashMaxRate gate; the rest their own",
-	function()
-		-- tile 1 asked to flash full every other frame: full at most once a flash gap, held-back rises ramping
-		local lines = busRun(rigSrc, function(bus: any, f: any)
-			bus.vip = { if f % 2 == 0 then 1 else 0 }
-		end)
-		local own = valuesOf(busRun(rigSrc), RIG_AT .. "VipDance%.DanceTile%.Transparency$")
-		local by = valuesOf(lines, RIG_AT .. "VipDance%.DanceTile%.Transparency$")
-		local full, ramped, last = 0, 0, nil
-		local rampT = fmt(DIM * (1 - DT / FLASH_GAP))
-		for f = BUS_ON, BUS_OFF - 1 do
-			local v = by[f][1]
-			if v == fmt(0) then
-				full += 1
-				truthy(
-					last == nil or (f - last) * DT >= FLASH_GAP - 1e-9,
-					"two tile flashes within a flash gap at frame " .. f
-				)
-				last = f
-			elseif v == rampT then
-				ramped += 1
-			else
-				truthy(v == fmt(DIM), "tile 1 at frame " .. f .. ": " .. v)
-			end
-			-- tiles 2 and 3 have no level on the bus: their own glow
-			truthy(by[f][2] == own[f][2] and by[f][3] == own[f][3], "an unset tile off its own glow at frame " .. f)
+test("room vip: the inlay's tiles take the bus's levels through its own flash gate; the rest their own", function()
+	-- tile 1 asked to flash full every other frame: full at most once a flash gap, held-back rises ramping
+	local lines = busRun(rigSrc, function(bus: any, f: any)
+		bus.vip = { if f % 2 == 0 then 1 else 0 }
+	end)
+	local own = valuesOf(busRun(rigSrc), RIG_AT .. "VipDance%.DanceTile%.Transparency$")
+	local by = valuesOf(lines, RIG_AT .. "VipDance%.DanceTile%.Transparency$")
+	local full, ramped, last = 0, 0, nil
+	local rampT = fmt(DIM * (1 - DT / RAMP_GAP))
+	for f = BUS_ON, BUS_OFF - 1 do
+		local v = by[f][1]
+		if v == fmt(0) then
+			full += 1
+			truthy(
+				last == nil or (f - last) * DT >= FLASH_GAP - 1e-9,
+				"two tile flashes within a flash gap at frame " .. f
+			)
+			last = f
+		elseif v == rampT then
+			ramped += 1
+		else
+			truthy(v == fmt(DIM), "tile 1 at frame " .. f .. ": " .. v)
 		end
-		local most = math.floor((BUS_OFF - BUS_ON) * DT / FLASH_GAP) + 1
-		truthy(full >= most - 1 and full <= most, "tile 1's flashes: " .. full .. " of " .. most)
-		truthy(ramped > 0, "no held-back rise ramped")
-		-- after the window, every tile its own again
-		for f = BUS_OFF, BUS_FRAMES - 1 do
-			truthy(by[f][1] == own[f][1], "tile 1 off its own glow after the window at frame " .. f)
-		end
-		-- a steady level shows as the LED rule
-		local steady = valuesOf(
-			busRun(rigSrc, function(bus: any)
-				bus.vip = { 0.5, 0.5, 0.5 }
-			end),
-			RIG_AT .. "VipDance%.DanceTile%.Transparency$"
-		)
-		for k = 1, ROOM_TILES do
-			truthy(steady[BUS_ON + 30][k] == fmt(DIM * (1 - 0.5)), "a steady tile level " .. k)
-		end
+		-- tiles 2 and 3 have no level on the bus: their own glow
+		truthy(by[f][2] == own[f][2] and by[f][3] == own[f][3], "an unset tile off its own glow at frame " .. f)
 	end
-)
+	local most = math.floor((BUS_OFF - BUS_ON) * DT / FLASH_GAP) + 1
+	truthy(full >= most - 1 and full <= most, "tile 1's flashes: " .. full .. " of " .. most)
+	truthy(ramped > 0, "no held-back rise ramped")
+	-- after the window, every tile its own again
+	for f = BUS_OFF, BUS_FRAMES - 1 do
+		truthy(by[f][1] == own[f][1], "tile 1 off its own glow after the window at frame " .. f)
+	end
+	-- a steady level shows as the LED rule
+	local steady = valuesOf(
+		busRun(rigSrc, function(bus: any)
+			bus.vip = { 0.5, 0.5, 0.5 }
+		end),
+		RIG_AT .. "VipDance%.DanceTile%.Transparency$"
+	)
+	for k = 1, ROOM_TILES do
+		truthy(steady[BUS_ON + 30][k] == fmt(DIM * (1 - 0.5)), "a steady tile level " .. k)
+	end
+end)
 
 test("room vip: each tile takes its Build number's level by position, its children shuffled and one missing", function()
 	-- the Build's tiles 3 and 1 as the inlay's children, in that order (tile 2 not streamed in)

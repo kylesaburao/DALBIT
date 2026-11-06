@@ -119,7 +119,7 @@ test("Rave with the hook: RaveRig drives the lasers and the loop once ClubRig yi
 	end
 end)
 
-test("Rave with the hook: the strobes flash on the beats after a drop, never faster than FlashMaxRate", function()
+test("Rave with the hook: the strobes flash on the beats after a drop, never faster than FLASH_CAP_RATE", function()
 	local function flashes(lines: any, prefix: any): any
 		local starts, lit = {}, { on = false }
 		for _, line in lines do
@@ -141,7 +141,7 @@ test("Rave with the hook: the strobes flash on the beats after a drop, never fas
 	truthy(#rave > #base, "flashes: rave " .. #rave .. ", today " .. #base)
 	for k = 2, #rave do
 		truthy(
-			(rave[k] - rave[k - 1]) * DT >= 1 / RIG_ATTRS.FlashMaxRate - 1e-9,
+			(rave[k] - rave[k - 1]) * DT >= 1 / suite.Kit.Detail.FLASH_CAP_RATE - 1e-9,
 			"flashes at frames " .. rave[k - 1] .. " and " .. rave[k]
 		)
 	end
