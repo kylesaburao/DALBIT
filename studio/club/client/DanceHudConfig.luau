@@ -7,7 +7,8 @@
 -- prefix (EdgeBoxAttribute) from ReplicatedStorage.DalbitDisplay. The dances, the pair's names and the remotes' names
 -- are ReplicatedStorage.DalbitPlayer.Emotes' (Kit.Emotes); the glass hold is Kit.Bars.GlassHold and Kit.Bars.HeldKind from
 -- ReplicatedStorage.DalbitShared.Kit, the held-kind attribute Kit.Food.Eat.HeldKindAttribute. The club's Rig (its
--- Swell, the disc's breath) is found under Workspace.Dalbit.Building.
+-- Swell, the disc's breath) is found under Workspace.Dalbit.Building; a rig with no ClubRig script has no GlowMin of its own, so
+-- its breath starts at Kit.Detail.HALO_GLOW_MIN, the value Build gives the ClubRig script.
 --
 --   DanceHudConfig.read() -> Config   waits for the instances and reads the values the HUD is built with, once
 --   config.live(name) -> any          a ReplicatedStorage.ClubLife attribute read now (DanceHudNames.Config's name): the
@@ -53,7 +54,7 @@ export type Config = {
 	decimals: number,
 	speedTickStep: number,
 	fade: TweenInfo,
-	inClubAttribute: string,
+	venueGlowMin: number,
 	speedAttribute: string,
 	sticksAttribute: string,
 	sticksSettle: number,
@@ -94,6 +95,7 @@ local function glassOf(): Glass
 end
 
 function DanceHudConfig.read(): Config
+	local Kit = require(ReplicatedStorage.DalbitShared.Kit)
 	local C, E, D = N.Config, N.Emotes, N.Display
 	local life = ReplicatedStorage:WaitForChild(N.Inst.ClubLife)
 	local display = ReplicatedStorage:WaitForChild(N.Inst.DalbitDisplay) -- Kit.Display, the house UI kit
@@ -135,7 +137,7 @@ function DanceHudConfig.read(): Config
 		decimals = cfg(C.ReadoutDecimals),
 		speedTickStep = cfg(C.SpeedTickStep),
 		fade = TweenInfo.new(cfg(C.FadeTime), Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		inClubAttribute = cfg(C.InClubAttribute),
+		venueGlowMin = Kit.Detail.HALO_GLOW_MIN,
 		speedAttribute = emotes:GetAttribute(E.SpeedAttribute) :: string,
 		sticksAttribute = emotes:GetAttribute(E.SticksAttribute) :: string,
 		sticksSettle = emotes:GetAttribute(E.SticksSettle) :: number,

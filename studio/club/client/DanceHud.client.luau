@@ -12,7 +12,7 @@
 -- State (ProfileState.changed), and a dance the player can no longer use stops. Under the tabs, whatever the tab: a
 -- RANDOM chip for random mode, a GLOWSTICKS switch (gear, not a dance: a stick in each hand over whatever dance plays,
 -- or none; it asks the server through Kit.Emotes.RemoteSticks and is lit while the server's Player attribute
--- Kit.Emotes.SticksAttribute is true, and is set back to it Kit.Emotes.SticksSettle seconds after a press the server ignored; the sticks stay till toggled off, death or leaving), in ECLIPSE with glowsticks
+-- Kit.Emotes.SticksAttribute is true, and is set back to it Kit.Emotes.SticksSettle seconds after a press the server ignored; the sticks stay till toggled off, death or leaving), in a show venue with glowsticks
 -- on a THROW chip under them (the glowstick throw: a press sends Kit.Emotes.RemoteSticks the throw verb, the player
 -- system's EmoteNames.Sticks.Throw, and the camera's
 -- look, and the chip dims for the throw gap, the ThrowGap attribute of ClubThrow's floor folder; display only, the
@@ -28,9 +28,9 @@
 -- dance changes and every CheckInterval); elsewhere at its base tempo times the slider's smooth value. Which venue is
 -- DanceHudVenue's, checked every CheckInterval seconds from the local character's HumanoidRootPart (VenueHere.at). In any
 -- show venue the tempo follows that venue's music and beat (DancePlay) and the shake slider shows. Each venue's
--- Names.InVenue LocalPlayer attribute is true inside it alone: ECLIPSE's is InClubAttribute (Kit.ClubLife.Client), which
--- THROW (the server takes throws in ECLIPSE alone) and the disc's breath (while active with ECLIPSE's Rig streamed in,
--- with the Rig's Swell like the halo's glow: EdgeDisc.level, DanceHudLook) read.
+-- Names.InVenue LocalPlayer attribute is true inside it alone: ECLIPSE's is InClubAttribute (Kit.ClubLife.Client).
+-- THROW (the server takes throws in any show venue) and the disc's breath (while active with the venue's rig streamed in,
+-- with the rig's Swell like the halo's glow: EdgeDisc.level, DanceHudLook) read the venue DanceHudVenue holds.
 -- Place: the disc DANCE (EdgeName; an EdgeDisc) at its place among the right-edge discs, from ReplicatedStorage.DalbitPlayer.EdgeSlot
 -- as every edge disc is placed (Kit.Display.EdgeButtons, the discs present by Kit.Display.EdgePresence; DANCE is always
 -- present), re-placed when the screen, the panel, the head, the body's content or a disc's presence changes; its panel
@@ -279,6 +279,7 @@ local hud = DanceHudLook.new({
 	tabs = TABS,
 	randomChoices = dancer.randomChoices,
 	throwReady = throwReady,
+	venue = venue.id,
 })
 look = hud
 
