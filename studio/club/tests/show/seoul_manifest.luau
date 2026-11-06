@@ -1,7 +1,7 @@
 --!strict
 -- Offline tests for the Seoul 2100 stadium's moving-head manifest (studio/club/client/SeoulManifest.luau) on the real
 -- generated data, studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau. It checks that
--- Show/Manifest.validate passes; only the 168 heads are emitted (144 ring, 24 pylon), in the rows' order, with the data's
+-- Show/Manifest.validate passes; only the 72 heads are emitted (48 ring, 24 pylon), in the rows' order, with the data's
 -- ids, binding keys and zone ids; ring phases; positions follow the plan-to-world mapping; every mount is a rotation
 -- whose -Z faces the stadium centre (Root x, y); the zones are the referenced rows and their parents, with the plan's
 -- height as world Y and the rows' NO_PARENT and FOCUS_AT_CENTRE sentinels as nil; the phases; limits and rest; the
@@ -10,7 +10,7 @@
 -- reason, and an unknown Topology or a version that isn't hex is an error. Run from the repo root:
 --     luau studio/club/tests/show/seoul_manifest.luau
 -- It prints a FAIL line per failing test and ends with one DONE line of totals; it exits with an error when a test
--- fails. The counts are the data's (brief 43: 168 heads, 48 on each of three head rings), so a regenerated plan that
+-- fails. The counts are the data's (brief 46: 72 heads, 16 on each of three head rings), so a regenerated plan that
 -- changes them fails on purpose.
 local SeoulManifest = require("../../client/SeoulManifest")
 local Manifest = require("../../client/Show/Manifest")
@@ -27,8 +27,8 @@ type FixtureRow = SeoulManifest.FixtureRow
 
 local TOL = 1e-9
 local AIM_TOL = 1e-4 -- the data's Yaw and Position carry three decimals, so -Z meets the centre to about 2e-5
-local HEADS = 168
-local RING_HEADS = 144
+local HEADS = 72
+local RING_HEADS = 48
 local PYLON_HEADS = 24
 local VERSION_BASE = 16
 -- the generator's "none" sentinels in a Zones row (seoul_production_client.py's NO_PARENT and FOCUS_AT_CENTRE)
@@ -129,7 +129,7 @@ test("Manifest.validate passes; the manifest's own fields", function()
 	eq(manifest.units.metersPerUnit, Plan.Root.mPerStud, "units.metersPerUnit")
 end)
 
-test("the 168 heads only, in the rows' order, as moving heads with the data's ids, keys and zones", function()
+test("the 72 heads only, in the rows' order, as moving heads with the data's ids, keys and zones", function()
 	eq(#manifest.fixtures, HEADS, "fixtures")
 	local order: { string } = {}
 	for _, row in Plan.Production.Fixtures do
