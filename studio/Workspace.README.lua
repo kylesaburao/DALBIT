@@ -7365,7 +7365,12 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                row, else the wall's own patterns on the level (the frame's
                energy over its running peak for the track, eased over
                LED_SMOOTH: VenueLevel, ClubRig's meaning); steady at LedPeak
-               under reduce motion. Their Color is the frame's accent in
+               under reduce motion. On each hit they lift (VenueLevel.hit,
+               StadiumStrips.write): with a room row each accepted strobe holds
+               every level at least LED_PEAK, with none each beat of the heads'
+               grid takes the pattern's level past LED_KNEE as far as the section
+               is loud, easing off over LED_SMOOTH, at most Flash.MaxRate a
+               second. Their Color is the frame's accent in
                ColorSteps steps (StepTint, the halo's rule too), and white on a
                hit, reveals too.
                Every ShowFixture-tagged run of the venue is taken as it
@@ -7377,6 +7382,15 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                frame's wash colour; steady at HALO_GLOW_MIN on BASELINE and
                under reduce motion. Lit, each light's Range is the venue's
                Beams.WashRange, past the floor; released, the built one.
+               The level follows ECLIPSE's rule (VenueHeadLevels): Event during
+               the stadium's own event (VenueEvent, Event_hanmadang), Rave on its
+               hard tracks, and it picks the head flashes' FlashBoost, on a
+               BASELINE flash or a scene's accepted hit (the ribbons' Brightness
+               and Transparency carry it; levels only, no new onset), and the
+               lasers' look (below). The bowl's haze takes the wash, toned by
+               Rave.Haze.Tone, and the glowsticks in the bowl take it too
+               (VenueStickWash on the venue's Configuration; StickColor reads the
+               venue the player is in).
                A Play check forces a scene with the rig
                model's attribute named Show.ForceScene, set on that client
                (VenueRigSession); cleared, the plan plays.
@@ -7392,7 +7406,12 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                takes its class's LaserPitch window, from just over heads up
                onto the roof's underside. The lens never turns: only the end
                attachment moves, so a beam can leave a lens built facing
-               elsewhere, and a Speaker lens has no aim at a speaker. It is at
+               elsewhere, and a Speaker lens has no aim at a speaker. At Rave and Event a beam
+               takes that level's LaserT and LaserWidth, and its pan widens by
+               ECLIPSE's span (LaserFan.looks: LASER_FAN / 2 + LASER_SWEEP *
+               SweepScale over Club's). A coloured beam's Brightness stays
+               LaserBrightnessColour at any level, its Transparency fading it; a
+               white beam's is LaserBrightness times the frame's share. It is at
                most LaserReach long, 5 times wider at Brightness 10000 and
                LightEmission 1; a beam showing a colour takes
                LaserBrightnessColour instead, as a Beam washes to white at
