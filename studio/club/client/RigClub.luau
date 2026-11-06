@@ -141,7 +141,7 @@ function RigClub.start(deps: Deps): Session
 	local function build(m: Model, cs: Instance): Cache
 		local rays = RaycastParams.new()
 		rays.FilterType = Enum.RaycastFilterType.Exclude
-		local cache = RigCache.build(m, cs, rays, warnOnce)
+		local cache = RigCache.build(m, cs, rays, warnOnce, Kit.ClubLife.Show.Flash)
 		cache.laserMax = VenueBeams.laserMax(deps.beams, cache.laserMax)
 		return cache
 	end
@@ -531,7 +531,7 @@ function RigClub.start(deps: Deps): Session
 			ctx.level, b, beatLen, pos, breath, base, phraseBase
 		-- the venue session's seam: this frame's input; the session steps at its first reader (the header)
 		if stepper ~= nil then
-			coneBus.comfort.flashMaxRate = 1 / c.fastest
+			coneBus.comfort.flashMaxRate = RigCache.flashRate(c, coneBus.comfort.reduceMotion)
 			local show = coneBus.show
 			VenueStep.begin(
 				stepper,

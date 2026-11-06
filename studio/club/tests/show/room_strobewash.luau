@@ -34,7 +34,7 @@ type ColourRole = RoomTypes.ColourRole
 type ComfortPolicy = ShowTypes.ComfortPolicy
 
 local FRAME = 1 / 30
-local NORMAL: ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = false }
+local NORMAL: ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_CAP_RATE, reduceMotion = false }
 -- a fake strobe strength and wash mix
 local STRENGTH, MIX = 0.6, 0.35
 -- the venue's floor, the row intensity that shows the ambient wash in full

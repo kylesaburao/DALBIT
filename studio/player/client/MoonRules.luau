@@ -69,11 +69,11 @@
 --                                          -- Pulse while something is new (an event is on, the welcome runs); else
 --                                          -- Breathe, MOON at rest
 --   MoonRules.welcomeUntil(now, T)         -- when the welcome pulse ends: PulseBreaths breaths of PulsePeriod
---   MoonRules.queue(), MoonRules.push(q, words, now, busy, T)
+--   MoonRules.queue(), MoonRules.push(q, words, now, busy, T, seconds?)
 --                                          -- the points toasts, one at a time: each starts when the one before has
 --                                          -- faded and the top of the screen is free (`busy`, MoonRules.bannerUntil),
---                                          -- shows ToastSeconds, then fades over ToastFade: { words, start, hide,
---                                          -- gone }
+--                                          -- shows `seconds` (nil: ToastSeconds), then fades over ToastFade: { words,
+--                                          -- start, hide, gone }
 --   MoonRules.bannerUntil(at, T)           -- when the staff banner sent at `at` (SkySync's BannerAt) has faded: at +
 --                                          -- BannerHold + BannerFade; 0 without one
 --   MoonRules.baselineLift(descent, big, small)
@@ -88,6 +88,13 @@
 --                                          -- panel open (its left edge panelLeft) the middle of the strip left of it
 --                                          -- less ButtonGap, its left end at least ScreenMargin in; w the pill's width
 --                                          -- and s the HUD scale
+--   MoonRules.toastRoom(screenW, panelLeft, s, T)
+--                                          -- the screen px a pill has that toastX keeps clear of everything: the screen
+--                                          -- less ScreenMargin each side, or with an edge panel open the strip from
+--                                          -- ScreenMargin to ButtonGap left of it (negative: the panel covers the screen)
+--   MoonRules.toastWidth(textW, padX, ring, s)
+--                                          -- a large pill's width in screen px as MoonToast wraps it: its one-row words
+--                                          -- textW, padX each side and the wrapper's ring inset each side, at the HUD scale
 --   MoonRules.giftTargets(players, self)   -- the gift picker's players ({ id, name }): everyone but `self`, by name
 --   MoonRules.scrollTo(rowY, topY, canvasH, windowH, px)
 --                                          -- the scrolling body's CanvasPosition.Y that puts a row's top at its top:
@@ -603,9 +610,9 @@ function MoonRules.queue(): Queue
 	return { free = -math.huge }
 end
 
-function MoonRules.push(q: Queue, words: string, now: number, busy: number, T: Words): Toast
+function MoonRules.push(q: Queue, words: string, now: number, busy: number, T: Words, seconds: number?): Toast
 	local start = math.max(now, q.free, busy)
-	local hide = start + T.ToastSeconds
+	local hide = start + (if seconds ~= nil then seconds else T.ToastSeconds)
 	local gone = hide + T.ToastFade
 	q.free = gone
 	return { words = words, start = start, hide = hide, gone = gone }
@@ -640,6 +647,17 @@ function MoonRules.toastX(screenW: number, w: number, panelLeft: number?, s: num
 		return screenW / 2
 	end
 	return math.max((panelLeft - T.ButtonGap * s) / 2, T.ScreenMargin * s + w / 2)
+end
+
+function MoonRules.toastRoom(screenW: number, panelLeft: number?, s: number, T: Words): number
+	if panelLeft == nil then
+		return screenW - 2 * T.ScreenMargin * s
+	end
+	return panelLeft - (T.ButtonGap + T.ScreenMargin) * s
+end
+
+function MoonRules.toastWidth(textW: number, padX: number, ring: number, s: number): number
+	return (textW + 2 * padX + 2 * ring) * s
 end
 
 export type Target = { id: number, name: string }
