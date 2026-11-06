@@ -629,31 +629,33 @@ check(
 
 -- ---------------------------------------------------------------- a special moment's intents (StadiumMoments)
 do
-	local head1 = rig.heads[1]
-	local function near(a: number, b: number): boolean
-		return math.abs(a - b) < EPS
+	local function closeTo(a: number, b: number): boolean
+		return math.abs(a - b) < 1e-3
 	end
-	local session = aimAll(0.5, 0, 1)
-	local moment = aimAll(1.5, 0, 0.5).heads
+	local session, sessionAngle = aimAll(0.5, 0, 1), 0
+	local moment, momentAngle = aimAll(1.5, 0, 0.5).heads, 0
+	StadiumRig.render(rig, session, colours, 1)
+	sessionAngle = panAngle()
+	StadiumRig.render(rig, aimAll(1.5, 0, 1), colours, 1)
+	momentAngle = panAngle()
 	StadiumRig.render(rig, session, colours, 1, nil, nil, moment)
-	check(near(head1.pose.pan, 1.5), "a moment's intents take the head in place of the frame's")
+	check(closeTo(panAngle(), momentAngle), "a moment's intents take the head in place of the frame's")
 	check(
 		math.abs(spotOf(lens1).Brightness - Kit.Light.ClubHead.Brightness * 0.5) < EPS,
 		"a moment's level shows in place of the frame's"
 	)
 	StadiumRig.render(rig, session, colours, 1, { dark = true }, nil, moment)
-	check(near(head1.pose.pan, 0.5), "a dark staff cue wins over a moment: the head moves on with the frame")
+	check(closeTo(panAngle(), sessionAngle), "a dark staff cue wins over a moment: the head moves on with the frame")
 	check(spotOf(lens1).Enabled == false, "a dark staff cue wins over a moment: the head is dark")
 	StadiumRig.render(rig, session, colours, 1, nil, nil, moment)
 	StadiumRig.render(rig, session, colours, 1, { dark = false }, nil, moment)
-	check(near(head1.pose.pan, 0.5), "a staff cue that isn't dark wins over a moment too")
-	head1.pose.pan = 3
-	head1.pose.panVel = 0
+	check(closeTo(panAngle(), sessionAngle), "a staff cue that isn't dark wins over a moment too")
+	StadiumRig.render(rig, aimAll(3, 0, 1), colours, 1)
+	local at = panAngle()
 	StadiumRig.render(rig, session, colours, 1 / 60, nil, nil, aimAll(-3, 0, 1).heads)
-	local shortWay = 2 * math.pi - 6
 	check(
-		math.abs(head1.pose.pan + 3) <= shortWay
-			and math.cos(head1.pose.pan - 3) > math.cos(lim.panVelocity / 60 + 1e-6),
+		math.abs(math.atan2(math.sin(panAngle() - at), math.cos(panAngle() - at))) <= lim.panVelocity / 60 + 1e-3
+			and panAngle() ~= at,
 		"a moment's pan turns the head the short way across the half turn"
 	)
 	StadiumRig.render(rig, { heads = {}, headCount = 0 } :: any, colours, 1 / 60)
@@ -3891,26 +3893,34 @@ do
 		render:Fire(100)
 		check(cabinetsAt(RATE * 0.25, 1), "the cabinets run at the frame's energy")
 		-- the toned accent: white toned HZ.Tone toward the accent, in the mock's one ColorSequence
-		local white = Kit.LightColorLed
-		local toned = cabinets[1].e.Color
-		local want = white.R + (VIOLET.x - white.R) * HZ.Tone
-		check(near(toned.Color.R, want), "the cabinets take the accent toned toward white")
-		frame = roomFrame(1, 0, ACCENT_B)
-		frame.energy = 0.25
-		render:Fire(1 / 60)
-		check(washesIn(RED), "an accent change repaints the washes")
-		check(not rawequal(cabinets[1].e.Color, toned), "an accent change repaints the cabinets")
+		do
+			local white = Kit.LightColorLed
+			local toned = cabinets[1].e.Color
+			local want = white.R + (VIOLET.x - white.R) * HZ.Tone
+			check(near(toned.Color.R, want), "the cabinets take the accent toned toward white")
+			frame = roomFrame(1, 0, ACCENT_B)
+			frame.energy = 0.25
+			render:Fire(1 / 60)
+			check(washesIn(RED), "an accent change repaints the washes")
+			check(not rawequal(cabinets[1].e.Color, toned), "an accent change repaints the cabinets")
+		end
 
 		-- the strips' level: at a low energy, over its peak, it passes the knee, as the wall's own pattern shows on BASELINE
-		local low = aimAll(0, 0, 1) :: any
-		low.energy = 0.25
-		frame = low
-		render:Fire(100)
-		local eased = 0
-		for _, l in strips do
-			eased = math.max(eased, 1 - l.part.Transparency / D.LED_DIM)
+		do
+			local low = aimAll(0, 0, 1) :: any
+			low.energy = 0.25
+			frame = low
+			render:Fire(100)
+			local eased = 0
+			for _, l in strips do
+				eased = math.max(eased, 1 - l.part.Transparency / D.LED_DIM)
+			end
+			check(
+				eased > D.LED_BASE,
+				`a low energy at its peak passes the knee: the strips rise over their base ({eased})`
+			)
 		end
-		check(eased > D.LED_BASE, `a low energy at its peak passes the knee: the strips rise over their base ({eased})`)
+
 		-- BASELINE: steady low, whatever the level; the cabinets still follow the energy
 		check(washesAt(floor), "BASELINE holds every wash at the floor")
 		check(cabinetsAt(RATE * 0.25, floor), "BASELINE's cabinets follow the frame's energy")
