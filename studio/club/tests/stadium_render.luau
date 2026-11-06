@@ -122,6 +122,7 @@ local RaveShow = require("../client/RaveShow")
 local RoomSettings = require("../client/RoomSettings")
 local RoomWash = require("../client/RoomWash")
 local VenueColours = require("../client/VenueColours")
+local VenueAt = require("../client/VenueAt")
 local VenueHeadLevels = require("../client/VenueHeadLevels")
 local VenueBeams = require("../client/VenueBeams")
 local LaserScan = require("../client/LaserScan")
@@ -1425,6 +1426,21 @@ levelsSeen.flashBoost = function(h: any, baseline: boolean, hit: boolean): numbe
 	return if forceBoost ~= nil then forceBoost else VenueHeadLevels.flashBoost(h, baseline, hit)
 end
 modules.VenueHeadLevels = levelsSeen
+-- the glowsticks' wash (the publisher's own test is studio/club/tests/show/stick_venues.luau): what the session gives it
+local stickCalls = { write = 0, clear = 0, wash = nil :: any }
+modules.VenueAt = VenueAt
+modules.VenueStickWash = {
+	new = function(_: string?, _: any): any
+		return {}
+	end,
+	write = function(_: any, wash: any)
+		stickCalls.write += 1
+		stickCalls.wash = wash
+	end,
+	clear = function(_: any)
+		stickCalls.clear += 1
+	end,
+}
 -- the venue's own event, a Configuration read: the test's switch stands in for it
 local eventOn = false
 modules.VenueEvent = {
@@ -2280,6 +2296,10 @@ check(
 	math.abs(blastCalls.wash.x - RED.x) < EPS and math.abs(blastCalls.wash.y - RED.y) < EPS,
 	"the blasts see this frame's colours"
 )
+check(
+	math.abs(stickCalls.wash.x - RED.x) < EPS and math.abs(stickCalls.wash.y - RED.y) < EPS,
+	"the glowsticks' wash is this frame's"
+)
 frame = aimAll(REST.pan, REST.tilt, 1, { color = INTENT_WHITE })
 frame.accent = ACCENT_B
 render:Fire(1)
@@ -2355,6 +2375,7 @@ check(blastCalls.stop == 0, "the blasts run until the session stops")
 s.scope:clean()
 check(blastCalls.stop == 1, "the session's stop stops the blasts")
 s.release()
+check(stickCalls.clear == 1, "stop clears the glowsticks' wash")
 check(rigModel:GetAttribute(SWELL_ATTR) == nil, "the session's stop unsets the rig's Swell")
 check(
 	hazeFolder ~= nil

@@ -81,6 +81,8 @@
 --     Kit.LightColorLed on a hit (VenueColours.stripTint), the built colour with no room.
 --     The drum washes and haze cabinets (StadiumFixtures, their keys SeoulRoom.keys of the plan, warned and left as built
 --     with no plan): each frame after the strips, on the session's colours' wash, that level, calm the reduce motion.
+--     The glowsticks' wash: each frame after VenueColours.frame the colours' wash goes on the venue's Configuration
+--     (VenueStickWash, for StickColor), held with no music, cleared at stop.
 --     With no show session (deps.show nil: the venue's heads off or its manifest missing) it warns and runs nothing
 --     (RaveRigSession.idle)
 --   RaveRigSession.stop(session) stops it: its connections off, the cones and the haze destroyed (its Scope cleaned:
@@ -118,6 +120,8 @@ local VenueBeams = require("./VenueBeams")
 local VenueColours = require("./VenueColours")
 local VenueEvent = require("./VenueEvent")
 local VenueHeadLevels = require("./VenueHeadLevels")
+local VenueAt = require("./VenueAt")
+local VenueStickWash = require("./VenueStickWash")
 local VenueLevel = require("./VenueLevel")
 local VenueShow = require("./VenueShow")
 local VenueShows = require("./VenueShows")
@@ -544,7 +548,8 @@ local function renderer(
 	blasts: StadiumBlasts.Handle?,
 	leds: Leds?,
 	fixtures: StadiumFixtures.Fixtures?,
-	cues: StadiumLightsCues.Handle?
+	cues: StadiumLightsCues.Handle?,
+	sticks: VenueStickWash.Publisher
 )
 	local player = Players.LocalPlayer
 	local venue, comfort, stepper = deps.venue, show.comfort, show.stepper
@@ -619,6 +624,7 @@ local function renderer(
 		RoomWash.write(wash, frame, calm)
 		local takes = if levels ~= nil then VenueHeadLevels.lasersTakeAccent(levels) else true
 		VenueColours.frame(colours, frame.accent, deps.bus.wash, takes)
+		VenueStickWash.write(sticks, colours.wash)
 		if haze ~= nil then
 			StadiumHaze.write(haze, energy, dt, colours.wash)
 		end
@@ -743,9 +749,10 @@ function VenueRigSession.start(deps: Deps): Session
 			StadiumLightsCues.stop(cues)
 		end)
 	end
+	local sticks = VenueStickWash.new(VenueAt.namedConfig(deps.venue), deps.warn)
 	scope:add(
 		RunService.RenderStepped:Connect(
-			renderer(deps, show, rig, music, levels, haze, wash, colours, blasts, leds, fixtures, cues)
+			renderer(deps, show, rig, music, levels, haze, wash, colours, blasts, leds, fixtures, cues, sticks)
 		)
 	)
 	return {
@@ -759,6 +766,7 @@ function VenueRigSession.start(deps: Deps): Session
 				StadiumFixtures.rest(fixtures)
 			end
 			deps.rig:SetAttribute(SWELL, nil)
+			VenueStickWash.clear(sticks)
 		end,
 	}
 end
