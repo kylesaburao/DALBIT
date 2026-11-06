@@ -2415,6 +2415,7 @@ do
 			and rawequal(w.lens.Color, w.colour)
 			and w.light.Enabled == false
 			and w.light.Brightness == Kit.Light.ClubPar.Brightness
+			and w.light.Range == Kit.Light.ClubPar.Range
 	end
 	local function cabinetBuilt(c: Cabinet): boolean
 		return c.e.Enabled == false
@@ -2441,6 +2442,7 @@ do
 			if
 				not near(w.lens.Transparency, D.LED_DIM * (1 - breath))
 				or not near(w.light.Brightness, Kit.Light.ClubPar.Brightness * breath)
+				or w.light.Range ~= venue.Beams.WashRange
 				or not w.light.Enabled
 			then
 				return false

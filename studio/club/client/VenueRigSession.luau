@@ -441,7 +441,12 @@ local function ledsWrite(leds: Leds?, frame: VenueShow.Frame, pos: number, calm:
 end
 
 -- the washes and cabinets over the plan's keys, or nil, warned, with no plan
-local function fixturesOf(deps: Deps, watch: RigWatch.Watch, keys: SeoulRoom.Keys?): StadiumFixtures.Fixtures?
+local function fixturesOf(
+	deps: Deps,
+	watch: RigWatch.Watch,
+	keys: SeoulRoom.Keys?,
+	washRange: number?
+): StadiumFixtures.Fixtures?
 	if keys == nil then
 		deps.warn(
 			MODULE .. " (" .. deps.venueId .. "): no plan to name the drum washes and haze cabinets; they stay as built"
@@ -454,6 +459,7 @@ local function fixturesOf(deps: Deps, watch: RigWatch.Watch, keys: SeoulRoom.Key
 		keys = keys,
 		watch = watch,
 		accents = accentColours(),
+		washRange = washRange,
 		warn = deps.warn,
 	})
 end
@@ -623,7 +629,7 @@ function VenueRigSession.start(deps: Deps): Session
 	local watch = RigWatch.new(deps.rig, scope)
 	local keys = if plan ~= nil then SeoulRoom.keys(plan :: SeoulRoom.PlanInput) else nil
 	local leds = ledsOf(deps, show, scope, watch, keys)
-	local fixtures = fixturesOf(deps, watch, keys)
+	local fixtures = fixturesOf(deps, watch, keys, beams.washRange)
 	scope:add(
 		RunService.RenderStepped:Connect(
 			renderer(deps, show, rig, music, levels, haze, wash, colours, blasts, leds, fixtures)
