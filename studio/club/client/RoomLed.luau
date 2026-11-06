@@ -21,9 +21,11 @@
 --     domain's sample count isn't its columns, is left out of the table (ClubRig's own for it), warned once.
 --     The caller calls off(h) under the staff's Off lease, or passes calm true there: ClubRig shows the bus's levels in
 --     place of its Off darkness, so a frame written under Off keeps the walls, glass and leak lit.
---     The domains' accentShares have no bus field (the bus's led is a level, never a colour), so they stay unread
+--     The domains' accentShares have no bus field (the bus's led is a level, never a colour): write leaves them unread
 --   RoomLed.levelsOf(arch, domainId) -> { number }?
 --     the levels of the architecture frame with that domain id in a RoomShow output's arch list, nil when none has it
+--   RoomLed.sharesOf(arch, domainId) -> { number }?
+--     that frame's accent shares (StadiumStrips' tint reads them), nil when none has it
 --   RoomLed.isActive(h) -> boolean   whether the last write set bus.led
 --   RoomLed.off(h): bus.led nil, so nothing carries over a hand-off
 -- Allocation per frame: none. Test: studio/club/tests/show/room_led.luau.
@@ -88,6 +90,15 @@ function RoomLed.levelsOf(arch: { ArchFrame }, domainId: string): { number }?
 	for _, a in arch do
 		if a.domainId == domainId then
 			return a.levels
+		end
+	end
+	return nil
+end
+
+function RoomLed.sharesOf(arch: { ArchFrame }, domainId: string): { number }?
+	for _, a in arch do
+		if a.domainId == domainId then
+			return a.accentShares
 		end
 	end
 	return nil
