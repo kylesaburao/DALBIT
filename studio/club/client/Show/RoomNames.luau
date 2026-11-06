@@ -5,7 +5,8 @@
 -- table. Each table is typed by its union, so a value outside the union fails the type check, and a caller that writes
 -- RoomNames.LaserLook.Curtain gets the singleton type, not a bare string. RoomTypes re-exports the unions.
 -- Values are the archive's own strings (docs/detail-notes/show-control/archive/docs/08, 09, 10 and 12), so a preset
--- written for the reference reads unchanged. No Roblox API, no Kit and no ECLIPSE names; requires nothing.
+-- written for the reference reads unchanged, but for the stadium's own LaserLook.RoofSweep and Relationship.RingChase
+-- (brief 46 item 39), which no archive row and no ECLIPSE row names. No Roblox API, no Kit and no ECLIPSE names; requires nothing.
 -- ModuleScript at ReplicatedStorage.DalbitClub.Show.RoomNames. Mirror of studio/club/client/Show/RoomNames.luau.
 
 local RoomNames = {}
@@ -24,6 +25,7 @@ export type LaserLook =
 	| "fan"
 	| "tunnel"
 	| "rhythmic_gate"
+	| "roof_sweep"
 local LASER_LOOK: {
 	NegativeSpace: LaserLook,
 	Curtain: LaserLook,
@@ -37,6 +39,7 @@ local LASER_LOOK: {
 	Fan: LaserLook,
 	Tunnel: LaserLook,
 	RhythmicGate: LaserLook,
+	RoofSweep: LaserLook,
 } =
 	{
 		NegativeSpace = "negative_space",
@@ -51,17 +54,19 @@ local LASER_LOOK: {
 		Fan = "fan",
 		Tunnel = "tunnel",
 		RhythmicGate = "rhythmic_gate",
+		RoofSweep = "roof_sweep",
 	}
 RoomNames.LaserLook = table.freeze(LASER_LOOK)
 
 -- how one laser bank moves against the other (archive docs/08)
-export type Relationship = "identical" | "mirrored" | "inverted" | "counterphase" | "independent"
+export type Relationship = "identical" | "mirrored" | "inverted" | "counterphase" | "independent" | "ring_chase"
 local RELATIONSHIP: {
 	Identical: Relationship,
 	Mirrored: Relationship,
 	Inverted: Relationship,
 	Counterphase: Relationship,
 	Independent: Relationship,
+	RingChase: Relationship,
 } =
 	{
 		Identical = "identical",
@@ -69,6 +74,7 @@ local RELATIONSHIP: {
 		Inverted = "inverted",
 		Counterphase = "counterphase",
 		Independent = "independent",
+		RingChase = "ring_chase",
 	}
 RoomNames.Relationship = table.freeze(RELATIONSHIP)
 

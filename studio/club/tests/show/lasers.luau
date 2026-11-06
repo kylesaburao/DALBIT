@@ -2,7 +2,8 @@
 -- Offline tests for the laser generator (studio/club/client/Show/Lasers.luau and LaserLooks.luau): every look under
 -- every relationship on a rig of two 7-ray projectors, a 1-ray and a 0-ray one (deterministic and seekable, lit rays
 -- inside the domain, the active share's ceiling and its stable representatives), mirrored symmetry, counterphase's
--- half period, inverted masks, the cue-edge fade, allAccent, reduced motion, a rejecting flash gate, the onsets, two
+-- half period, ring_chase's lag by coordinate, the roof sweep's tilt, inverted masks, the cue-edge fade, allAccent,
+-- reduced motion, a rejecting flash gate, the onsets, two
 -- rigs evaluated interleaved, invalid input, and that evaluation allocates nothing. Run from the repo root:
 --     luau studio/club/tests/show/lasers.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The tests use their
@@ -50,9 +51,10 @@ local ALL_LOOKS: { LaserLook } = {
 	LOOK.Fan,
 	LOOK.Tunnel,
 	LOOK.RhythmicGate,
+	LOOK.RoofSweep,
 }
 local ALL_RELATIONSHIPS: { Relationship } =
-	{ REL.Identical, REL.Mirrored, REL.Inverted, REL.Counterphase, REL.Independent }
+	{ REL.Identical, REL.Mirrored, REL.Inverted, REL.Counterphase, REL.Independent, REL.RingChase }
 local PULSED: { LaserLook } = { LOOK.Lattice, LOOK.FragmentedChase, LOOK.Fan, LOOK.Tunnel, LOOK.RhythmicGate }
 -- looks whose geometry depends only on the phase (not on progress), for the counterphase check
 local PHASE_ONLY: { LaserLook } = {
@@ -65,6 +67,7 @@ local PHASE_ONLY: { LaserLook } = {
 	LOOK.Fan,
 	LOOK.Tunnel,
 	LOOK.RhythmicGate,
+	LOOK.RoofSweep,
 }
 
 local passed, failed = 0, {}
@@ -645,6 +648,117 @@ test("evaluate allocates nothing: the same frame tables, and the heap stays flat
 	local after = gcinfo()
 	check(after - before <= ALLOC_MARGIN_KB, string.format("the heap grew %.2f KB", after - before))
 	check(Lasers.frames(r) == frames and frames[1].rays == rays and rays[1] == ray, "the frame tables changed")
+end)
+
+test("ring_chase lags each projector by its coordinate, whatever its side, and leaves the onsets alone", function()
+	local p = params()
+	local period = 8
+	-- right sits a share of the ring past left, so it plays what left played that share of a period earlier
+	local lag = (0.8 - 0.2) * period
+	for _, look: LaserLook in PHASE_ONLY do
+		local r = rig()
+		local lr = row(look, REL.RingChase, 1, period)
+		for _, beat in { 20, 23.5, 30.25 } do
+			evaluate(r, lr, context(beat), p)
+			local left = frameOf(r, "left")
+			local xs, ys = {}, {}
+			for i = 1, 7 do
+				xs[i], ys[i] = left.rays[i].x, left.rays[i].y
+			end
+			evaluate(r, lr, context(beat + lag), p)
+			local right = frameOf(r, "right")
+			for i = 1, 7 do
+				near(xs[i], right.rays[i].x, look .. " x " .. i)
+				near(ys[i], right.rays[i].y, look .. " y " .. i)
+			end
+		end
+	end
+	local function times(rel: Relationship): { number }
+		local out: { RoomTypes.Onset } = {}
+		Lasers.onsets(row(LOOK.Lattice, rel, 1, period), p, 0, 32, function(beat: number): number
+			return beat
+		end, out)
+		local list: { number } = {}
+		for i, onset in out do
+			list[i] = onset.time
+		end
+		return list
+	end
+	local chased, identical = times(REL.RingChase), times(REL.Identical)
+	check(#chased > 0 and #chased == #identical, "ring_chase changed the onset count")
+	for i, t in chased do
+		near(t, identical[i], "onset " .. i)
+	end
+end)
+
+test("ring_chase runs one wave round the ring in a period: a whole turn of coordinate is the same phase", function()
+	local p = params()
+	local made = Lasers.new({
+		{ id = "start", rayCount = 3, coordinate = 0, side = 1 },
+		{ id = "half", rayCount = 3, coordinate = 0.5, side = 1 },
+		{ id = "end", rayCount = 3, coordinate = 1, side = -1 },
+	})
+	assert(made.ok, "the rig")
+	local r = made.value
+	local lr = row(LOOK.Pendulum, REL.RingChase, 1, 8)
+	evaluate(r, lr, context(22), p)
+	local frames = Lasers.frames(r)
+	near(frames[1].rays[2].x, frames[3].rays[2].x, "a whole turn apart")
+	-- half a turn round is the other end of the swing
+	near(frames[1].rays[2].x, -frames[2].rays[2].x, "half a turn apart")
+end)
+
+test("roof_sweep holds y in [1 - tiltAmplitude, 1] and starts at the top", function()
+	local p = params()
+	local r = rig()
+	local lr = row(LOOK.RoofSweep, REL.Identical, 1, 8)
+	local top = 1 - p.tiltAmplitude
+	for k = 0, 80 do
+		evaluate(r, lr, context(CUE_START + k * 0.1), p)
+		for _, frame in Lasers.frames(r) do
+			for _, ray in frame.rays do
+				check(ray.valid, "a roof sweep ray left the domain")
+				check(ray.y >= top - TOLERANCE and ray.y <= 1 + TOLERANCE, "y " .. ray.y)
+			end
+		end
+	end
+	evaluate(r, lr, context(CUE_START), p)
+	near(frameOf(r, "left").rays[1].y, 1, "the top at the period's start")
+end)
+
+test("accentRest: every ray accent but an accepted stab's or heartbeat's, which is impact white", function()
+	local p = params()
+	p.accentRest = true
+	local r = rig()
+	local function roleAt(
+		look: LaserLook,
+		period: number,
+		beat: number,
+		allAccent: boolean,
+		gate: RoomTypes.FlashGate?
+	): string
+		local ctx = context(beat)
+		ctx.allAccent = allAccent
+		Lasers.evaluate(r, row(look, REL.Identical, 1, period), ctx, p, gate)
+		return frameOf(r, "left").rays[1].role
+	end
+	local function refuse(_time: number): boolean
+		return false
+	end
+	for _, look: LaserLook in ALL_LOOKS do
+		if look ~= LOOK.Fan and look ~= LOOK.Tunnel then
+			check(roleAt(look, 8, CUE_START + 8.1, false) == ROLE.Accent, look .. " at rest")
+			check(roleAt(look, 8, CUE_START + 8.1, true) == ROLE.Accent, look .. " under allAccent")
+		end
+	end
+	check(roleAt(LOOK.Fan, 4, CUE_START + 8.2, true) == ROLE.ImpactWhite, "a stab under allAccent")
+	check(roleAt(LOOK.Fan, 4, CUE_START + 8.2, false, refuse) == ROLE.Accent, "a refused stab")
+	check(roleAt(LOOK.Fan, 4, CUE_START + 11, false) == ROLE.Accent, "between stabs")
+	check(roleAt(LOOK.Tunnel, 8, CUE_START + 8.1, false) == ROLE.ImpactWhite, "a heartbeat")
+	check(roleAt(LOOK.Tunnel, 8, CUE_START + 12, false) == ROLE.Accent, "between heartbeats")
+	-- nil keeps each look's own use
+	p.accentRest = nil
+	check(roleAt(LOOK.Pendulum, 8, CUE_START + 8.1, false) == ROLE.Base, "a plain look without accentRest")
 end)
 
 test("the modules and their names are frozen", function()
