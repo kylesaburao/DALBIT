@@ -691,6 +691,14 @@ class Shell:
         return n, (t[0], t[1], t[2]), (b[0], b[1], b[2])
 
     # --- the members' lines
+    def mouth_springs(self) -> list[Point2]:
+        """The mouths' springs: each tower edge's two ends."""
+        return [q for i in range(len(self.seats)) for q in (self.tower_edge(i)[0], self.tower_edge(i)[-1])]
+
+    def spring_distance(self, p: Sequence[float]) -> float:
+        """A plan point's distance from the nearest mouth spring."""
+        return min(math.dist(p[:2], q) for q in self.mouth_springs())
+
     def tower_edge(self, i: int) -> list[Point2]:
         return list(self.edges[i].chain)
 

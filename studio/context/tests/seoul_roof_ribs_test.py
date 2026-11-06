@@ -21,10 +21,12 @@ CONTEXT = os.path.dirname(HERE)
 sys.path.insert(0, CONTEXT)
 import seoul_roof as roof  # noqa: E402
 import seoul_roof_dims as dims  # noqa: E402
+import seoul_roof_edges as edges  # noqa: E402
 import seoul_roof_ribs as ribs  # noqa: E402
 import seoul_roof_ribs_follow as follow  # noqa: E402
 import seoul_roof_ribs_layout as layout  # noqa: E402
 import seoul_rows as rows  # noqa: E402
+import seoul_stadium_checks as sc  # noqa: E402
 
 TOL = 1e-6
 SEED = 121                # the random frames' seed (answer 121's lattice)
@@ -136,6 +138,11 @@ def test_build(ctx):
     curves = roof.spine_curves_of(ins)
     check(ribs.sections(curves) == [tuple(x) for x in ins.spine_section], "the spine curves carry the sections")
     lat = layout.lattice(ins.shell, dims, ins.spine_section)
+    built = ctx.rows()
+    edges.emit(built, ins.shell, dims, None)
+    fills = [layout.part_row(p) for p in lat.parts if p.component == layout.C_FILL]
+    meet = sc.solids(fills + [built.part(i) for i in range(1, built.count() + 1)], rows.corners)["offenders"]
+    check(not any(i <= len(fills) < j for i, j, _ in meet), "no fill meets an edge's built row: they're shortened clear")
     w = ctx.rows()
     ribs.build(w, ins.shell, dims, curves)
     check(w.count() == len(lat.parts) > 0, "build writes the whole lattice (%d of %d)" % (w.count(), len(lat.parts)))

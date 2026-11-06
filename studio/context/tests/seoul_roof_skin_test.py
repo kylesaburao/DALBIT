@@ -120,6 +120,7 @@ def test_section(ctx):
     crown = sh.mouth_crown(0)[:2]
     check(skin._off_towers(sh, dims, [crown]) == [crown], "a mouth's points stay where they are")
     lay = skin.layout(sh, dims)
+    check(max(g for g, _ in lay.joints) == lay.joint_max, "the joints' list holds the widest")
     tiles = [p for p in lay.parts if p.kind == skin.K_RAISED]
     check(len(tiles) > 0 and all(geom.raised(p.course, p.cell, dims.TILE_A, dims.TILE_B, dims.TILE_MOD) for p in tiles),
           "every raised tile sits on a cell geom.raised picks (%d)" % len(tiles))

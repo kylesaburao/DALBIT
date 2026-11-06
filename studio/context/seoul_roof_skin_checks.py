@@ -5,7 +5,8 @@ The suite: python3 studio/context/tests/seoul_roof_skin_test.py
 API
     checks(ctx, tables, shell, dims) -> [(passed, message)]: the lines seoul_roof_skin's docstring lists (the parts
         match the layout, on S, the outline covered, no coplanar overlap or interpenetration, the raised tiles' count
-        and spread, every strip laid, the chunks, the part count).
+        and spread, every strip laid, the chunks, the part count). Plates off S, part-in-part overlaps and wide head
+        joints pass up to dims' accepted figures (brief 46 item 26), each within its reach of a mouth spring.
     skin_rows(tables) -> the skin's decoded Parts rows, their kinds (their Meta's component) and parts per chunk.
 """
 from __future__ import annotations
@@ -71,8 +72,7 @@ def _matches(lay: Layout, got: _Rows) -> list[Check]:
 
 
 def _springs(shell: geom.Shell) -> list[Point2]:
-    """The mouths' springs: each tower edge's two ends."""
-    return [q for i in range(len(shell.seats)) for q in (shell.tower_edge(i)[0], shell.tower_edge(i)[-1])]
+    return shell.mouth_springs()
 
 
 def _where(shell: geom.Shell, pts: Sequence[Point2]) -> str:
@@ -105,9 +105,11 @@ def _on_s(shell: geom.Shell, d: Any, got: _Rows) -> list[Check]:
         worst = (min(worst[0], min(offs)), max(worst[1], max(offs)))
         if min(offs) < lo or max(offs) > hi:
             bad.append(_centre(row))
-    return [(len(bad) == 0, "roof skin on S: every part between %.2f and %.2f over S (the boards' line and skin_up, %g "
-             "tolerance): %d off, the least %.3f, the most %.3f%s"
-             % (d.DECK_T, d.skin_up(), ON_S_TOL, len(bad), worst[0], worst[1], _where(shell, bad)))]
+    fig = d.ACCEPT_SKIN_OFF_S
+    return [(d.accepted([shell.spring_distance(p) for p in bad], fig),
+             "roof skin on S: every part between %.2f and %.2f over S (the boards' line and skin_up, %g tolerance): %d off "
+             "(at most %d, within %g of a mouth spring: brief 46 item 26), the least %.3f, the most %.3f%s"
+             % (d.DECK_T, d.skin_up(), ON_S_TOL, len(bad), fig.limit, fig.reach, worst[0], worst[1], _where(shell, bad)))]
 
 
 class _Cover:
@@ -142,7 +144,8 @@ class _Cover:
 
 def _coverage(shell: geom.Shell, d: Any, got: _Rows, lay: Layout) -> list[Check]:
     """Samples COVER_STEP apart over the outline (more than COVER_EDGE_TOL inside it), each under a part (within
-    COVER_JOINT_TOL), and the head joints' widest opening at most twice that."""
+    COVER_JOINT_TOL), and the head joints' opening at most twice that, or at most dims' accepted figure within its reach
+    of a mouth spring (brief 46 item 26)."""
     cover = _Cover(got)
     outline = shell.outline(d.EDGE_SAMPLES)
     x0, x1 = min(p[0] for p in outline), max(p[0] for p in outline)
@@ -159,23 +162,32 @@ def _coverage(shell: geom.Shell, d: Any, got: _Rows, lay: Layout) -> list[Check]
             if not cover.covered(p):
                 holes.append(p)
     where = ", ".join("(%.1f, %.1f)" % p for p in holes[:HOLES_LISTED])
+    hairline = 2 * COVER_JOINT_TOL
+    wide = [shell.spring_distance(p) for g, p in lay.joints if g > hairline]
+    joints_ok = lay.joint_max <= d.ACCEPT_JOINT_MAX and all(r <= d.ACCEPT_JOINT_REACH for r in wide)
     return [(len(holes) == 0, "roof skin closes the outline: %d of %d samples %g apart uncovered (more than %g inside "
              "the outline, %g from a part)%s" % (len(holes), n, COVER_STEP, COVER_EDGE_TOL, COVER_JOINT_TOL,
                                                 "" if where == "" else ": " + where)),
-            (lay.joint_max <= 2 * COVER_JOINT_TOL, "roof skin head joints: the widest opens %.3f studs (at most %g)"
-             % (lay.joint_max, 2 * COVER_JOINT_TOL))]
+            (joints_ok, "roof skin head joints: the widest opens %.3f studs (at most %g; %d wider, at most %g within %g "
+             "of a mouth spring: brief 46 item 26; the farthest %.1f)" % (lay.joint_max, hairline, len(wide),
+                                                                          d.ACCEPT_JOINT_MAX, d.ACCEPT_JOINT_REACH,
+                                                                          max(wide, default=0.0)))]
 
 
-def _faces(shell: geom.Shell, got: _Rows) -> list[Check]:
+def _faces(shell: geom.Shell, d: Any, got: _Rows) -> list[Check]:
     flat = sc.coplanar(got.parts, rows.corners)
     deep = sc.solids(got.parts, rows.corners)
     at = [_centre(got.parts[i - 1]) for i, _, _ in deep["offenders"]]
+    pairs = [max(shell.spring_distance(_centre(got.parts[i - 1])), shell.spring_distance(_centre(got.parts[j - 1])))
+             for i, j, _ in deep["offenders"]]
+    fig = d.ACCEPT_SKIN_OVERLAPS
     most = max([dd for _, _, dd in deep["offenders"]], default=0.0)
     return [(len(flat["offenders"]) == 0, "roof skin: no coplanar overlap among its %d parts (%d pairs, the first %s)"
              % (flat["checked"], len(flat["offenders"]), flat["offenders"][:HOLES_LISTED])),
-            (len(deep["offenders"]) == 0, "roof skin: no part in another past %g studs (%d pairs, the deepest %.3f, the "
-             "first %s%s)" % (sc.PENETRATION_TOL, len(deep["offenders"]), most, deep["offenders"][:HOLES_LISTED],
-                              _where(shell, at)))]
+            (d.accepted(pairs, fig), "roof skin: no part in another past %g studs (%d pairs, at most %d within %g of a "
+             "mouth spring: brief 46 item 26; the deepest %.3f, the first %s%s)"
+             % (sc.PENETRATION_TOL, len(deep["offenders"]), fig.limit, fig.reach, most,
+                deep["offenders"][:HOLES_LISTED], _where(shell, at)))]
 
 
 def _tiles(d: Any, lay: Layout, got: _Rows) -> list[Check]:
@@ -210,7 +222,7 @@ def checks(ctx: Any, tables: Any, shell: Any, dims: Any) -> list:
     cap = chunk_cap()
     big = max(got.chunks.values())
     counts = ", ".join("%d %s" % (got.kinds.count(k), k) for k in KINDS)
-    return (_matches(lay, got) + _on_s(shell, dims, got) + _coverage(shell, dims, got, lay) + _faces(shell, got)
+    return (_matches(lay, got) + _on_s(shell, dims, got) + _coverage(shell, dims, got, lay) + _faces(shell, dims, got)
             + _tiles(dims, lay, got)
             + [(len(lay.dropped) == 0, "roof skin: every strip stretch laid (%d left: %s)"
                 % (len(lay.dropped), "; ".join(lay.dropped[:HOLES_LISTED]))),

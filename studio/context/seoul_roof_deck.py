@@ -9,6 +9,9 @@ What it builds (plan studs, z above the street; every size from seoul_roof_dims,
   over its footprint (sampled on a FIT_GRID grid, FIT_MARGIN / 2 to spare), and it is DECK_T less DECK_SAG_SHARE of
   DECK_T less SKIN_DIP thick, so while S strays from the plane by at most that share less FIT_MARGIN over the
   footprint, the whole board lies inside the layer and under the skin's plates, which dip up to SKIN_DIP under its line.
+  A board that would still meet a lattice part or a member's row past PEN_TOL (a member's top standing over S: a spine's
+  spring end keeps its height) has its underside lifted along its normal by what it meets (_add_lifts, LIFT_ROUNDS
+  rounds), thinner by the lift down to LIFT_THIN_MIN of its thickness so its top stays under the skin's plates.
 - The cover: each lobe of seoul_roof_geom.lobe_bounds whole, over its members' tops (every member's top is on S, so
   the layer above it is the deck's: the boards run to the spines' lines, each mouth's edge line chord by chord at
   dims.EDGE_SAMPLES and each tower edge's chain, and the skin never stands off the deck over a member), less the
@@ -28,7 +31,8 @@ What it builds (plan studs, z above the street; every size from seoul_roof_dims,
   its outline's corners into trapezoids, each a box and up to two right-angled wedges in the board's plane).
 - Misfits: a board still over the share at BOARD_MIN, or over a crease of S (a bend sharper than a BOARD_MIN board
   can follow within the share, Sizes.crease), is kept at that size and listed with its plan point (WARN): S's creases
-  along the tower edges are the shell's to smooth, never worked round with smaller boards.
+  along the tower edges are the shell's to smooth, never worked round with smaller boards. Their count and places are
+  held to dims.ACCEPT_MISFIT_BOARDS (brief 46 item 26).
 
 Models: DeckNN (MODEL_DECK, Atomic, parent 0), filled in build order (lobe by lobe: the first family's bays from the
 spine, then the strips) with at most seoul_plan.CHUNK parts each. Meta: source id BOARD_ID (lobe, pass, bay, board)
@@ -47,7 +51,8 @@ API (seoul_roof's module contract)
         (WARN) instead of failing: parts of misfit boards and points open within BOARD_MIN of one (S's creases),
         meetings with lattice parts standing over S (the deck line every member's top keeps to), and open points on a
         seam's rib line where the lattice has no rib top. `tables` is not read.
-    deck(shell, dims, spines) -> Deck: the pure layout build writes and checks read (built once per shell, dims and
+    deck(shell, dims, spines, curves=None) -> Deck: the pure layout build writes and checks read; curves (the spine
+        curves) let the boards lift over the members' rows as well as the lattice's (built once per shell, dims and
         spines, seoul_memo.on_object); spines each seat's (w, h).
     cover(shell, dims, spines) -> [Poly]: each lobe's cover outline (plan points, each with the plumb face its edge to
         the next lies on).
@@ -97,6 +102,8 @@ MITER_MIN_DEG = 1.0       # consecutive faces closer to parallel than this join 
 COVER_STEP = 2.0          # the cover check's grid
 COVER_CELL = 8.0          # the cover check's plan hash
 BIG = 1.0e6               # an open end of a board's window
+LIFT_THIN_MIN = 0.25      # a lifted board keeps at least this share of its thickness
+LIFT_ROUNDS = 4           # rounds of lifting boards off what they meet (a lift can change the axis their overlap reads on)
 SAGITTA_DIV = 8.0         # a chord L long on a curve bending k per stud stands k L^2 / SAGITTA_DIV off it
 
 SEAM_W = sc.kit_detail("SEAM_W")
@@ -689,12 +696,17 @@ def _joints(shell: geom.Shell, bay: Bay, cuts: list[float]) -> list[Joint]:
     return out
 
 
-def _cut_run(shell: geom.Shell, bay: Bay, sz: Sizes, counts: dict[str, int]) -> tuple[list[float], list[Fit]]:
+Ends = tuple[Optional[Joint], Optional[Joint]]
+
+
+def _cut_run(shell: geom.Shell, bay: Bay, sz: Sizes, counts: dict[str, int]
+             ) -> tuple[list[float], list[Fit], list[Ends]]:
     x0, x1 = _extent(bay)
     cap = BOARD_L if bay.taper <= 0 else min(BOARD_L, (sz.rib_w - SEAM_W) / 2 / bay.taper)
     n = max(1, math.ceil((x1 - x0) / cap))
     cuts = [x0 + (x1 - x0) * i / n for i in range(n + 1)]
     fits: list[Fit] = []
+    ends: list[Ends] = []
     for r in range(SPLIT_ROUNDS + 1):
         joints = _joints(shell, bay, cuts)
         ends = [(None if k == 0 else joints[k - 1], None if k == len(cuts) - 2 else joints[k])
@@ -707,11 +719,25 @@ def _cut_run(shell: geom.Shell, bay: Bay, sz: Sizes, counts: dict[str, int]) -> 
         counts[N_SPLIT] += len(split)
         for k in reversed(split):
             cuts.insert(k + 1, (cuts[k] + cuts[k + 1]) / 2)
-    return cuts, fits
+    return cuts, fits, ends
 
 
-def _run(shell: geom.Shell, bay: Bay, sz: Sizes, counts: dict[str, int]) -> list[Board]:
-    cuts, fits = _cut_run(shell, bay, sz, counts)
+def _lifted(f: Fit, bay: Bay, ends: Ends, sz: Sizes, lift: float) -> tuple[list[P2], float, Sizes]:
+    """A board's region, underside and sizes with its lift (its fit's own when it has none, or when the lift empties
+    it): thinner by the lift, down to LIFT_THIN_MIN of its thickness."""
+    if lift <= 0.0:
+        return f.region, f.under, sz
+    t = max(sz.t - lift, sz.t * LIFT_THIN_MIN)
+    region = _region(f.fr, bay, ends, f.under + lift, f.under + lift + t)
+    if len(region) < 3:
+        print("%s seoul_roof_deck: a lift of %.3f empties a board at (%.1f, %.1f); it stays at its fit"
+              % (WARN, lift, f.fr.o[0], f.fr.o[1]))
+        return f.region, f.under, sz
+    return region, f.under + lift, sz._replace(t=t)
+
+
+def _run(shell: geom.Shell, bay: Bay, sz: Sizes, counts: dict[str, int], lifts: dict[str, float]) -> list[Board]:
+    cuts, fits, ends = _cut_run(shell, bay, sz, counts)
     out = []
     number = 0
     for k, f in enumerate(fits):
@@ -721,9 +747,10 @@ def _run(shell: geom.Shell, bay: Bay, sz: Sizes, counts: dict[str, int]) -> list
         number += 1
         sid = BOARD_ID % (bay.lobe, bay.pass_, bay.index, number)
         owner = (C_BOARD, bay.lobe, (bay.pass_ * OWNER_STRIDE + bay.index) * OWNER_STRIDE + number)
-        got, dropped = pieces(f.region)
+        region, under, fitted = _lifted(f, bay, ends[k], sz, lifts.get(sid, 0.0))
+        got, dropped = pieces(region)
         counts[N_DROPPED] += dropped
-        parts = [_part(f.fr, pc, f.under, sz, sid, owner) for pc in got]
+        parts = [_part(f.fr, pc, under, fitted, sid, owner) for pc in got]
         if len(parts) == 0:
             continue
         misfit = _over(f, sz) or f.bend > sz.crease
@@ -732,21 +759,48 @@ def _run(shell: geom.Shell, bay: Bay, sz: Sizes, counts: dict[str, int]) -> list
     return out
 
 
-def deck(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]]) -> Deck:
+def deck(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]], curves: Any = None) -> Deck:
     """The deck's boards in build order (module docstring): built once per shell, dims and spines (seoul_memo.on_object,
     DECK_MEMO), so the build and the checks read one."""
-    return seoul_memo.on_object(shell, DECK_MEMO, lambda: _deck(shell, dims, spines), (dims,),
-                                [tuple(s) for s in spines])
+    return seoul_memo.on_object(shell, DECK_MEMO, lambda: _deck(shell, dims, spines, curves), (dims,),
+                                [[tuple(s) for s in spines], curves is not None])
 
 
-def _deck(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]]) -> Deck:
+def _deck(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]], curves: Any) -> Deck:
+    """The boards, laid again with their lifts until they meet nothing under them, LIFT_ROUNDS rounds at most."""
+    others = [ribs.part_row(p) for p in ribs.lattice(shell, dims, spines).parts]
+    if curves is not None:
+        others += _member_rows(shell, dims, curves)
+    lifts: dict[str, float] = {}
+    d = _lay_deck(shell, dims, spines, lifts)
+    for _ in range(LIFT_ROUNDS):
+        if not _add_lifts(d, others, lifts):
+            break
+        d = _lay_deck(shell, dims, spines, lifts)
+    return d
+
+
+def _add_lifts(d: Deck, others: list[list[Any]], lifts: dict[str, float]) -> bool:
+    """Each board's lift raised by the deepest it meets a part of others past PEN_TOL; whether any board meets one."""
+    mine = [ribs.part_row(p) for p in d.parts]
+    deepest: dict[str, float] = {}
+    for i, j, depth in sc.solids(mine + others, rows.corners)["offenders"]:
+        if i <= len(mine) < j:
+            sid = d.parts[i - 1].sid
+            deepest[sid] = max(deepest.get(sid, 0.0), depth)
+    for sid, depth in deepest.items():
+        lifts[sid] = lifts.get(sid, 0.0) + depth
+    return len(deepest) > 0
+
+
+def _lay_deck(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]], lifts: dict[str, float]) -> Deck:
     sz = sizes(dims)
     covers = cover(shell, dims, spines)
     counts = {k: 0 for k in (N_RUNS, N_BOARDS, N_BOXES, N_WEDGES, N_SPLIT, N_MISFIT, N_DROPPED, N_EMPTY)}
     boards: list[Board] = []
     for k, (firsts, _) in enumerate(geom.ribs(shell, dims.EDGE_SAMPLES)):
         for bay in bays(shell, dims, k, firsts, covers[k]):
-            got = _run(shell, bay, sz, counts)
+            got = _run(shell, bay, sz, counts, lifts)
             counts[N_RUNS] += 1 if len(got) > 0 else 0
             boards += got
     parts = [p for b in boards for p in b.parts]
@@ -795,7 +849,7 @@ def build(w: Any, shell: geom.Shell, dims: Any, curves: Optional[Sequence[dict[s
         print("%s seoul_roof_deck: build(w, shell, dims) carries no spine curves (the deck's edges at the spines need "
               "each spine's width); the deck is not written" % PENDING)
         return None
-    d = deck(shell, dims, ribs.sections(curves))
+    d = deck(shell, dims, ribs.sections(curves), curves)
     write(w, d, _chunk())
     if d.counts[N_MISFIT] > 0 or d.counts[N_DROPPED] > 0:
         print("%s seoul_roof_deck: %s; %s" % (WARN, _counts_line(d.counts), _misfit_line(d)))
@@ -835,6 +889,14 @@ def _check_layer(shell: geom.Shell, dims: Any, d: Deck, corners: list[list[Vec]]
              "(%d parts, worst past it %.4f outside misfits; %d over: %s)" % (len(corners), worst, len(bad), bad[:6])),
             (INFO, "%s deck layer: %d parts of misfit boards past it: %s; %s"
              % (WARN, len(warn), warn[:8], _misfit_line(d)))]
+
+
+def _check_misfits(shell: geom.Shell, dims: Any, d: Deck) -> list[Check]:
+    """The misfit boards within dims' accepted figure (brief 46 item 26)."""
+    fig = dims.ACCEPT_MISFIT_BOARDS
+    at = [shell.spring_distance(b.centre) for b in d.boards if b.misfit]
+    return [(dims.accepted(at, fig), "misfit boards: %d (at most %d, within %g of a mouth spring: brief 46 item 26; the "
+             "farthest %.1f)" % (len(at), fig.limit, fig.reach, max(at, default=0.0)))]
 
 
 def _hash(polys: list[list[P2]]) -> dict[tuple[int, int], list[int]]:
@@ -922,9 +984,9 @@ def _above(shell: geom.Shell, cs: Sequence[Vec]) -> float:
     return max(_dot(_sub(c, shell.point(c[0], c[1])), shell.normal(c[0], c[1])) for c in pts)
 
 
-def _member_rows(ctx: Any, shell: geom.Shell, dims: Any, curves: Any) -> list[list[Any]]:
+def _member_rows(shell: geom.Shell, dims: Any, curves: Any) -> list[list[Any]]:
     """The rows MEMBER_MODULES build (each module's own, on a scratch writer)."""
-    w = ctx.rows()
+    w = rows.RowWriter()
     for name in MEMBER_MODULES:
         importlib.import_module(name).build(w, shell, dims, curves)
     return [w.part(i) for i in range(1, w.count() + 1)]
@@ -964,7 +1026,7 @@ def checks(ctx: Any, tables: Any, shell: geom.Shell, dims: Any) -> list[Check]:
     import seoul_roof as roof   # the facade, loaded before its modules
     curves = roof.spine_curves_of(roof.inputs(ctx))
     spines = ribs.sections(curves)
-    d = deck(shell, dims, spines)
+    d = deck(shell, dims, spines, curves)
     lat = ribs.lattice(shell, dims, spines)
     w = ctx.rows()
     chunk = _chunk()
@@ -974,8 +1036,8 @@ def checks(ctx: Any, tables: Any, shell: geom.Shell, dims: Any) -> list[Check]:
     by_kind: dict[str, int] = {}
     for p in d.parts:
         by_kind[p.component] = by_kind.get(p.component, 0) + 1
-    return (_check_layer(shell, dims, d, corners) + _check_cover(shell, dims, d, corners, lat)
-            + _check_volumes(shell, d, prs, lat, _member_rows(ctx, shell, dims, curves))
+    return (_check_layer(shell, dims, d, corners) + _check_misfits(shell, dims, d) + _check_cover(shell, dims, d, corners, lat)
+            + _check_volumes(shell, d, prs, lat, _member_rows(shell, dims, curves))
             + [(all(w.parts_in(m) <= chunk for m in models), "every Deck model at most %d parts (%d models)"
                 % (chunk, len(models))),
                (INFO, "roof deck: %d parts (%s); %s" % (len(d.parts), _counts_line(by_kind), _counts_line(d.counts)))])

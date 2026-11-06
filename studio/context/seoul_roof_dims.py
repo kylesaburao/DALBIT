@@ -13,6 +13,7 @@ The layers (seoul_roof_geom's surface S is the deck line):
 Swatch names are Kit.Palette's (the "P:" rows prefix, seoul_rows.FINISH_PALETTE); every one exists in
 studio/services/ReplicatedStorage/DalbitShared/KitPalette.luau. Light kinds are Kit.Light's (the rows' "kit:" class).
 """
+from typing import NamedTuple, Sequence
 
 # --- heights (answer 124's design shell, lowered by brief 43's answer 7 in seoul_roof: heights) ---------------------
 # The design springs stand at s3's radial trusses' centre (seoul_production.rig_envelopes) less half a spine's depth.
@@ -125,3 +126,28 @@ PARTS_PER_NODE = 1 + NODE_BOLTS + 2      # the plate, its bolt caps, two tenon e
 def skin_up():
     """The skin's top above S: the boards, a shingle and its lap, a raised tile's rise."""
     return DECK_T + SHINGLE_T + SHINGLE_LAP + RAISED_PROUD
+
+
+# --- the accepted leftovers (brief 46 item 26, the user: the roof stays as smoothed, SkyGate's step isn't softened, and
+# what remains at the steps and springs is accepted) ------------------------------------------------------------------
+class Accepted(NamedTuple):
+    """The most offenders a check lets pass (limit), each within reach studs (plan) of a mouth spring. A check fails on
+    one more, or on any farther away."""
+    limit: int
+    reach: float
+
+
+ACCEPT_SKIN_OFF_S = Accepted(29, 66.5)          # skin plates off the surface
+ACCEPT_SKIN_OVERLAPS = Accepted(65, 62.6)       # skin part into skin part
+ACCEPT_DECK_SKIN = Accepted(285, 79.0)          # deck board into skin plate
+ACCEPT_DECK_SKIN_COPLANAR = Accepted(3, 8.3)    # deck board and skin plate in one plane
+ACCEPT_MISFIT_BOARDS = Accepted(119, 160.3)     # boards S strays from past the share
+ACCEPT_EDGES_SKIN = Accepted(2, 51.5)           # three of the plates off the surface, which reach into what they
+ACCEPT_RIBS_SKIN = Accepted(1, 50.0)            # cross: two tower edge tops and a rib, SkyGate's step's
+ACCEPT_JOINT_MAX = 0.508                        # studs: the widest head joint
+ACCEPT_JOINT_REACH = 58.0                       # studs: a joint wider than the skin's hairline lies this near a mouth spring
+
+
+def accepted(distances: Sequence[float], figure: Accepted) -> bool:
+    """Whether offenders at these distances from the nearest mouth spring all fall within an accepted figure."""
+    return len(distances) <= figure.limit and all(d <= figure.reach for d in distances)
