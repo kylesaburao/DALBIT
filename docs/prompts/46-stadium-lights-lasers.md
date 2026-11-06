@@ -368,3 +368,8 @@ Settled by the director so nothing is left open:
     where 16ths would pass the cap; groups: chase round the ring, alternating groups, random individuals (the rec) and whole fan
     bursts (added by the user); when, the rec: high-energy sections (drops, peaks, hard scenes such as Hammer, Machine and Supernova,
     and hard tracks); motion, the rec: beams keep sweeping while they fire, in the accent, with white for hits. Owner: b5.
+63. **Stronger, narrower cones, with at most 2/3 of the overhead lamps lit** (the user, 2026-11-06: "increase the light lamp cone strength,
+    but reduce the firing angle a bit. And change it so the stadium overhead lamps only fire at most 2/3rds of the total at a time").
+    Cone strength rises and `HeadAngle` falls by a little. At most 2/3 of the overhead ring lamps are lit at any moment, and which
+    ones changes with the show. The pylon heads aren't overhead lamps, so they aren't counted (the director's call, for the user to
+    overrule). Owner: b2.
