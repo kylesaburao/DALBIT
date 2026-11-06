@@ -13,7 +13,7 @@
 --                 first half turn and +1 for the second, so the bowl's two halves mirror across its 0 to 180 axis
 --     domains     the Production.ArchDomains rows (the LED strip runs), each topology narrowed through
 --                 Show/RoomNames.DomainTopology; a row naming none is left out, warned
---     emitters    none: the stadium has no jets, confetti or sparks
+--     emitters    StadiumBlastsPlan.emitters: the jets round the bowl and the one confetti id; no sparks
 --     zones       none: the stadium has no haze renderer, so RoomShow's hasAtmosphere stays false
 -- Values: SeoulShowPlan's Production (Names, Fixtures, LaserBeams, ArchDomains); Kit through RoomSettings.
 -- Test: studio/club/tests/show/seoul_room.luau. ModuleScript at ReplicatedStorage.DalbitClub.SeoulRoom. Mirror of
@@ -21,6 +21,7 @@
 local RoomNames = require("./Show/RoomNames")
 local RoomSettings = require("./RoomSettings")
 local RoomTypes = require("./Show/RoomTypes")
+local StadiumBlastsPlan = require("./StadiumBlastsPlan")
 local VenueTrack = require("./VenueTrack")
 
 type Projector = RoomTypes.Projector
@@ -95,7 +96,7 @@ function SeoulRoom.build(plan: PlanInput, kit: KitInput, warn: Warn?): VenueTrac
 	return RoomSettings.room(kit, say, {
 		projectors = projectorsOf(plan),
 		domains = domainsOf(plan, say),
-		emitters = {},
+		emitters = StadiumBlastsPlan.emitters(plan),
 		zones = {},
 	})
 end

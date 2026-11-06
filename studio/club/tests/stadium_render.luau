@@ -1047,6 +1047,24 @@ modules[dryModule] = DryZone
 modules["../DalbitSky/SkyNames"] = SkyNames
 modules.VenuePlans = Mock.load(plansSrc, "VenuePlans", modules)
 modules.StadiumHaze = Mock.load(hazeSrc, "StadiumHaze", modules)
+-- the blasts' calls the session makes (their parts are ClubBlasts'; their plan studio/club/tests/show/stadium_blasts.luau)
+local blastCalls = { start = 0, frame = 0, idle = 0, stop = 0 }
+modules.StadiumBlasts = {
+	start = function(deps: any): any
+		blastCalls.start += 1
+		blastCalls.deps = deps
+		return {}
+	end,
+	frame = function()
+		blastCalls.frame += 1
+	end,
+	idle = function()
+		blastCalls.idle += 1
+	end,
+	stop = function()
+		blastCalls.stop += 1
+	end,
+}
 local HazeNames = modules.StadiumHaze.Names
 local bus = RaveBuses.new()
 local GLOW: number = assert(ClubRave.params(Kit.ClubLife.Client)).cones.Glow
@@ -1125,6 +1143,10 @@ local s = VenueRigSession.start({
 	warn = record,
 })
 check(VenueShows.of(venue.Id) == fakeSession, "the session is the venue's VenueShows entry")
+check(
+	blastCalls.start == 1 and blastCalls.deps.entry == venue and blastCalls.deps.plan == SeoulShowPlan,
+	"the session starts the venue's blasts over its entry and plan"
+)
 
 -- the haze's emitters' rates, in cell order, and whether each is its cell's rate at a step
 local H = venue.Haze
@@ -1741,7 +1763,10 @@ for _, c in carriers do
 	table.insert(pools, poolOf(c))
 end
 local hazeBoxes = if hazeFolder ~= nil then hazeFolder:GetChildren() else {}
+check(blastCalls.frame > 0 and blastCalls.idle > 0, "the session steps the blasts each frame, with music and without")
+check(blastCalls.stop == 0, "the blasts run until the session stops")
 s.scope:clean()
+check(blastCalls.stop == 1, "the session's stop stops the blasts")
 s.release()
 check(
 	hazeFolder ~= nil

@@ -769,14 +769,14 @@ local visit = SkyVisit.new({
 })
 
 -- The LIGHTS row (request's entry point for "Lights"): one of ClubLightsNames.KINDS (the target's `ok` checked it), to
--- the club's ClubLights.request (ServerScriptService.DalbitClub), which publishes the cue and warns when it can't (its
--- ClubLife missing); nothing where the module is absent (serverModule warned of it once). It is never locked: event
--- nights take it too.
-local function lights(kind: string)
+-- the club's ClubLights.request (ServerScriptService.DalbitClub) with the venue the player stands in (ClubLights.venueOf),
+-- which publishes the cue and warns when it can't (its Configuration missing); nothing where the module is absent
+-- (serverModule warned of it once). It is never locked: event nights take it too.
+local function lights(kind: string, player: Player)
 	local module = serverModule(O.DalbitClub, LightsNames.Module.ClubLights)
 	if module ~= nil then
 		local clubLights = require(module :: ModuleScript) :: ClubLightsApi
-		clubLights.request(kind)
+		clubLights.request(kind, clubLights.venueOf(player))
 	end
 end
 

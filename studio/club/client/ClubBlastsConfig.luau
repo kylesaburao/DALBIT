@@ -46,4 +46,7 @@ local ClubBlastsConfig = table.freeze({
 	ReduceShare = 0.4,
 })
 
+export type Co2 = typeof(ClubBlastsConfig.Co2)
+export type Confetti = typeof(ClubBlastsConfig.Confetti)
+
 return ClubBlastsConfig

@@ -2,7 +2,7 @@
 -- Offline tests for the Seoul 2100 stadium's room builder (studio/club/client/SeoulRoom.luau) on the real generated
 -- data, studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau, and the house Kit: one projector per laser
 -- row with the row's binding key, the data's beam count, its azimuth's share of a turn and its half of the bowl;
--- the ArchDomains rows as domains; no emitters and no haze zones; every Kit-sourced value (rows, semantic, flash, beats a
+-- the ArchDomains rows as domains; the blasts' emitters (StadiumBlastsPlan) and no haze zones; every Kit-sourced value (rows, semantic, flash, beats a
 -- bar, the families' params) ECLIPSE's own, as EclipseRoom builds them over the house Plan; and the venue's RoomShow
 -- compiling on a logged stadium track through the venue session (VenueTrack) with no warning, its lasers evaluating
 -- every projector's rays in a cue with a row and its atmosphere off. The session's heads are ECLIPSE's (EclipseManifest
@@ -20,6 +20,7 @@ local BeatMap = require("../../client/Show/BeatMap")
 local RoomNames = require("../../client/Show/RoomNames")
 local RoomShow = require("../../client/Show/RoomShow")
 local ShowTypes = require("../../client/Show/ShowTypes")
+local StadiumBlastsPlan = require("../../client/StadiumBlastsPlan")
 local TrackCues = require("../../client/Show/TrackCues")
 local TrackData = require("../../client/Show/TrackData")
 local VenueTrack = require("../../client/VenueTrack")
@@ -129,8 +130,10 @@ test("the domains are the ArchDomains rows", function()
 	end
 end)
 
-test("no emitters", function()
-	eq(next(ROOM.events.emitters), nil, "emitters")
+test("the emitters are the blasts plan's: the jets round the bowl and one confetti id, no sparks", function()
+	local F = RoomNames.EventFamily
+	same(ROOM.events.emitters, StadiumBlastsPlan.emitters(SeoulPlan), "emitters")
+	eq(ROOM.events.emitters[F.Sparks], nil, "sparks")
 end)
 
 test("every Kit-sourced value is ECLIPSE's", function()
