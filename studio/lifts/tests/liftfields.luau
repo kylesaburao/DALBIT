@@ -3,7 +3,7 @@
 -- the three towers' banks (answers 6, 10, 19, 26, 49 and 104: LiftTowerRows, s4's lift rows as Tower records, the
 -- terrace an optional third stop, both together
 -- through LiftTowerRows.seoul, the runtime's merge with values passed in) and Kit, which reads no SeoulPlan
--- (Kit.Lifts.Towers and ExtraTeleports stay empty with one beside it). The below fixture is a synthetic SeoulPlan in
+-- (Kit.Lifts.Towers stays empty and ExtraTeleports holds only Kit's own stops with one beside it). The below fixture is a synthetic SeoulPlan in
 -- lift_fields' shape (studio/context/seoul_below_lifts.py): the goods lift (plant, dock and yard) and three podium
 -- service lifts, every z above the street, a teleport on the dock and plant stops only. The towers' fixture is s4's rows (studio/context/seoul_towers_lift.py's lifts_row: the lobbies' figures as
 -- SeoulPlan holds them, the sky floors' levels s4 gave, their storeys and the terraces' level and storey the tests'
@@ -946,20 +946,31 @@ test("rows and seoul: absent data gives nothing", function()
 end)
 
 -- ---------------------------------------------------------------- Kit
-test("Kit: reads no SeoulPlan: no towers, no teleports and no warning with one beside it", function()
+-- that Kit's extra teleports are only its own Hanmadang stops, and that those alone reach the panel beyond the floors
+local function onlyKitStops(kit: any)
+	local own = {}
+	for _, t in kit.Lifts.ExtraTeleports do
+		eq(t.group, kit.Lifts.TeleportGroup.Hanmadang, "the group of " .. t.key)
+		own[t.key] = true
+	end
+	for _, key in string.split(kit.Atmosphere.Panel.Teleports, ",") do
+		eq(kit.Lifts.Floors[key] ~= nil or own[key] == true, true, "no Seoul chip on the panel: " .. key)
+	end
+end
+
+test("Kit: reads no SeoulPlan: no towers, only its own teleports and no warning with one beside it", function()
 	for _, plan in { towersPlan(true), seoulPlan() } do
 		local kit, warnings = loadKit(plan)
 		eq(#kit.Lifts.Towers, 0, "Kit.Lifts.Towers")
-		eq(#kit.Lifts.ExtraTeleports, 0, "ExtraTeleports")
+		onlyKitStops(kit)
 		eq(#warnings, 0, "warnings")
-		eq(string.find(kit.Atmosphere.Panel.Teleports, "_", 1, true), nil, "no Seoul chip on the panel")
 	end
 end)
 
-test("Kit: no SeoulPlan gives no towers, no teleports and no warning", function()
+test("Kit: no SeoulPlan gives no towers, only its own teleports and no warning", function()
 	local kit, warnings = loadKit(nil)
 	eq(#kit.Lifts.Towers, 0, "Kit.Lifts.Towers")
-	eq(#kit.Lifts.ExtraTeleports, 0, "ExtraTeleports")
+	onlyKitStops(kit)
 	eq(#warnings, 0, "warnings")
 end)
 
