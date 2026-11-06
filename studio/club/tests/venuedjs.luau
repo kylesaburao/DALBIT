@@ -221,6 +221,38 @@ test("start: seven DJs spawned at DjRotation.assign's counters, each facing its 
 	eq(#f.warnings, 0, "no warnings")
 end)
 
+test("on stage: only the first of the cast spawn and rotate, the rest have no body", function()
+	local onStage = 4
+	local f = fake()
+	local o = opts(f, "stadium")
+	local d = table.clone(o.djs)
+	d.OnStage = onStage
+	o.djs = d
+	local r = VenueDjs.new(o)
+	assert(r ~= nil, "a runner")
+	eq(#f.bodies, onStage, "a body for each DJ on stage")
+	eq(r.assignment().castSize, onStage, "the rotation seats those on stage")
+	eq(f.bodies[1].look, "head", "the headliner first")
+	for i = 2, onStage do
+		eq(f.bodies[i].look, hypeLooks[i - 1], "the hype DJs in the cast's order")
+	end
+	eq(#f.warnings, 0, "no warnings")
+	r.stop()
+end)
+
+test("on stage: more than the cast warns and spawns the whole cast", function()
+	local f = fake()
+	local o = opts(f, "stadium")
+	local d = table.clone(o.djs)
+	d.OnStage = 2 + HYPE
+	o.djs = d
+	local r = VenueDjs.new(o)
+	assert(r ~= nil, "a runner")
+	eq(#f.bodies, 1 + HYPE, "the whole cast")
+	eq(#f.warnings, 1, "one warning")
+	r.stop()
+end)
+
 test("tracks: the headliner walks the ring path to its next counter and faces it; hype DJs stay", function()
 	local f = fake()
 	local r = VenueDjs.new(opts(f, "stadium"))
