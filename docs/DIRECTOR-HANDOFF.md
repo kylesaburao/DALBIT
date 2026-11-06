@@ -14,6 +14,9 @@ Continue authorized brief 45, `docs/prompts/45-precomputed-shows.md`. This is im
 
 - User: "Connect ROJO and begin delegating the fix for precomputing this state for publish. You are now a director."
   Subsequent explicit constraints: "NO COMPUTER USE"; "ROJO is connected". Use CLI and Studio MCP only.
+- Latest user authorization: **"Commit and approvals are granted - just expedite working and delivery to moonlight"**.
+  Recorded in brief45 at e10376e0. Do not ask further routine commit/push/delivery approval questions. Keep the
+  required correctness/freshness gates; this is not permission to bypass gates or alter geometry/design.
 - The user chose a fresh Codex playtest runner in place of unavailable Sonnet and specified GPT-6.1 Sol. Current
   delegates use `gpt-6.1-sol`, explicit `reasoning_effort: high`, `fork_turns: none`. This records configuration,
   not independently verified runtime effort. Every Play run still needs a fresh runner.
@@ -95,6 +98,34 @@ Continue authorized brief 45, `docs/prompts/45-precomputed-shows.md`. This is im
   2,310 joins and66 hidden removals; its earlier3,600 estimate is not new savings. No part reduction was
   implemented. Full offline component census remains `/private/tmp/seoul-audit/census.json`; recommendations
   were not yet delivered as the user's priority moved to fixing precomputation.
+
+### Implementation checkpoint after delegation
+
+- b1's four helpers are active in their isolated worktrees. Family split36324565 (+ tests a134be90) passed
+  eight existing suites/64 tests,96 serialized payload cases and intentional-infinity preservation. Runtime
+  f69764e2 passed focused core/room/venue/prepared checks; later transition fix21b289aa stores cue indices
+  instead of closures and rebinds the same evaluators. Latest compatibility refinement reported a2fe2df8.
+  These are worker-reported outcomes, not a final integrated gate or production release.
+- The loader removes eager34-song warming and receives the actual runtime comfort policy, avoiding the
+  old temporary startup flash rate0. Tests cover live BASELINE mutation and comfort toggle/return.
+- STAFF/chat use the active zone playlist (Sky/StaffRules), so generation covers34Hanmadang+10ECLIPSE
+  venue-track entries. An off-list registered song can be requested through development module calls;
+  its fallback is diagnostic requested-track compilation, never an eager sweep. Required shipped misses
+  remain rejected by publish validation. Unsupported development comfort similarly has a bounded fallback.
+- First-song pure-data validation passed ordinary/comfort/all-forced traversal after the transition fix.
+  Exporter adapter4a58e453 and shared/frozen writer d19459b0 reached an actual generation attempt.
+  **The attempt stalled in StyLua formatting, not show preparation**: prepare+JSON completed in9.0712seconds.
+  b1 stopped only that owned job cleanly (exit130, no child remaining), preserving
+  `/private/tmp/moonlight-show-export/first-shared-generation.log`. Do not restart that identical attempt.
+- Current critical path: exporter produces naturally formatter-compatible bounded-depth/chunked Luau and
+  reports raw/formatted bytes, then parity verifies the emitted artifact. Full44-entry generation remains held
+  until this first-song size/parity checkpoint passes. Do not optimize offline numerical prep merely because
+  the formatter stalled;9.1seconds offline is acceptable. No format/gate bypass.
+- New cold-load measurement must include first require/parse of index and payload modules, not hide work
+  before api.start. Report first-load and repeat-session costs, bytes and expensive-compiler call counts.
+  Keep isolated timing distinct from a real-rig smoke; confirm server position for any arrival test.
+- No implementation source has reached main/MOONLIGHT. Both Studio instances remain Edit; no new live
+  write/Play release. Director awaits first-song size/parity and integrated evidence before releasing delivery.
 
 Handoff support uses the existing repository director/club-area workflow requested by the director role;
 no second HANDOFF framework. On compaction keep Rojo/auto-pull running; on explicit close/pause/stop, settle
