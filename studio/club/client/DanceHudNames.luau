@@ -6,8 +6,6 @@
 --
 --   DanceHudNames.Config.<n>  -- attributes of ReplicatedStorage.ClubLife: Kit.ClubLife.Client's keys (ClubLife
 --                             -- publishes them), the house spacing system's sizes among them (Kit.displaySpacing)
---   DanceHudNames.Geometry.<n> -- attributes of ReplicatedStorage.ClubLife that ClubLife.server sets itself: the club box
---                             -- and the vestibule in world space
 --   DanceHudNames.Display.<n> -- attributes of ReplicatedStorage.DalbitDisplay: Kit.Display's keys
 --   DanceHudNames.Emotes.<n>  -- attributes of ReplicatedStorage.DalbitPlayer.Emotes: Kit.Emotes' keys (Emotes.server
 --                             -- publishes them)
@@ -27,13 +25,6 @@ local ClubNames = require("./ClubNames")
 local RaveRigNames = require("./RaveRigNames")
 
 local DanceHudNames = {}
-
-DanceHudNames.Geometry = table.freeze({
-	ClubMin = ClubNames.Geometry.ClubMin,
-	ClubMax = ClubNames.Geometry.ClubMax,
-	VestibuleMin = ClubNames.Geometry.VestibuleMin,
-	VestibuleMax = ClubNames.Geometry.VestibuleMax,
-})
 
 DanceHudNames.Config = table.freeze({
 	PanelColor = "PanelColor",

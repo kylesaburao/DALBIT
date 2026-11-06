@@ -5,20 +5,25 @@
 --   - every instance tagged VenueNames.Tag.Fixture whose VenueNames.Attr.Venue is the venue's, wherever it stands: a run
 --     model's parts, or a tagged part itself, each by StadiumStrips.Names' ShowDomain (the wall's key) and ShowSample
 --     (its column, 1 to cols). A part with neither isn't a sample and is left alone;
---   - every part named BuildNames.Rig.Lens whose parent's name is in deps.bars' samples, under deps.rig.
+--   - every part named BuildNames.Rig.Lens whose parent's name is in deps.bars' samples, through deps.watch;
+--   - every part of each model whose name is in deps.reveals' samples, a child of the Stadium section (the child named
+--     StadiumRigNames.StadiumSection of deps.rig's section's parent). Those models carry no tag or sample attribute and
+--     stream whole, so the section's children are watched, and the root's for the section itself.
 --   StadiumStrips.new(deps) -> Strips
 --     deps.venueId  the venue's id; deps.rig the rig model
 --     deps.walls    its LED fixtures (RoomLed.Fixture: key, cols), each a wall of 1 row
 --     deps.bars     its lit bars (RoomBus.Bars), nil with none; their key names one of deps.walls
+--     deps.reveals  its platform reveals in the same shape, nil with none; each part of a model takes its sample
+--     deps.watch    the session's RigWatch over deps.rig, which the bars read
 --     deps.look     ClubRigLed's values
 --     deps.accents  each room accent's colour, deps.colorSteps the tint's steps (StepTint)
 --     deps.scope    takes every connection (each run's own in a scope of its own, cleaned as the run leaves)
 --     deps.warn     Roblox's warn. Warned once each: the first part whose domain has no fixture; a part with bad
---                   attributes (per part name or domain); a bars key with no fixture; and, at the first write, the
---                   fixtures with no part yet
+--                   attributes (per part name or domain); a bars or reveals key with no fixture; and, at the first write,
+--                   the fixtures with no part yet (no Stadium section is one such case)
 --   StadiumStrips.write(s, led, arch, accent, t, steady, level)
 --     ClubRigLed.show over the walls: led the room's levels by key (nil: every wall's own pattern and lift), t the song
---     time, steady ClubRigLed's, level the frame's energy, never off. Then each panel's colour by StepTint: its share
+--     time, steady ClubRigLed's, level the session's VenueLevel, never off. Then each panel's colour by StepTint: its share
 --     arch's accentShares[col] for its domain (RoomLed.sharesOf) toward accent; arch nil gives the built colour. A panel's
 --     colour is written only on a step change. No allocation but a colour's first making
 --   StadiumStrips.rest(s): every bound part back at the Transparency and Color it had when bound. A part that leaves goes
@@ -32,8 +37,10 @@ local CollectionService = game:GetService("CollectionService")
 local ClubRigLed = require("./ClubRigLed")
 local ClubWarn = require("./ClubWarn")
 local RoomBus = require("./RoomBus")
+local RigWatch = require("./RigWatch")
 local RoomLed = require("./RoomLed")
 local RoomTypes = require("./Show/RoomTypes")
+local StadiumRigNames = require("./StadiumRigNames")
 local StepTint = require("./StepTint")
 local VenueNames = require("./VenueNames")
 local BuildNames = require("../DalbitShared/BuildNames")
@@ -50,6 +57,8 @@ export type Deps = {
 	rig: Model,
 	walls: { RoomLed.Fixture },
 	bars: RoomBus.Bars?,
+	reveals: RoomBus.Bars?,
+	watch: RigWatch.Watch,
 	look: ClubRigLed.Look,
 	accents: { [string]: Color3 },
 	colorSteps: number,
@@ -137,6 +146,19 @@ local function wallOf(s: Strips, domain: string): Wall?
 	return wall
 end
 
+-- the run's parts and connections over its model: take for each descendant, drop for each part leaving
+local function watchRun(s: Strips, inst: Instance, run: Run, take: (d: Instance) -> ())
+	for _, d in inst:GetDescendants() do
+		take(d)
+	end
+	run.scope:add(inst.DescendantAdded:Connect(take))
+	run.scope:add(inst.DescendantRemoving:Connect(function(d: Instance)
+		if d:IsA("BasePart") then
+			drop(s, d)
+		end
+	end))
+end
+
 -- the instance as a sample of the run's domain, if it is one
 local function takePart(s: Strips, inst: Instance, run: Run)
 	if not inst:IsA("BasePart") then
@@ -171,17 +193,9 @@ local function takeRun(s: Strips, inst: Instance)
 	if inst:IsA("BasePart") then
 		return
 	end
-	for _, d in inst:GetDescendants() do
+	watchRun(s, inst, run, function(d: Instance)
 		takePart(s, d, run)
-	end
-	run.scope:add(inst.DescendantAdded:Connect(function(d: Instance)
-		takePart(s, d, run)
-	end))
-	run.scope:add(inst.DescendantRemoving:Connect(function(d: Instance)
-		if d:IsA("BasePart") then
-			drop(s, d)
-		end
-	end))
+	end)
 end
 
 local function dropRun(s: Strips, inst: Instance)
@@ -214,19 +228,71 @@ local function watchBars(s: Strips, bars: RoomBus.Bars)
 		s.warnOnce("the bars' key has no LED fixture; the bars stay as built", bars.key)
 		return
 	end
-	local rig, scope = s.deps.rig, s.deps.scope
-	for _, d in rig:GetDescendants() do
+	RigWatch.add(s.deps.watch, function(d: Instance)
 		takeLens(s, bars, wall, d)
-	end
-	scope:add(rig.DescendantAdded:Connect(function(d: Instance)
-		takeLens(s, bars, wall, d)
-	end))
-	scope:add(rig.DescendantRemoving:Connect(function(d: Instance)
+	end, function(d: Instance)
 		if d:IsA("BasePart") then
 			local b = s.bound[d]
 			if b ~= nil and b.run == nil then
 				drop(s, d)
 			end
+		end
+	end)
+end
+
+-- the model as a reveal, if it is one: a run of its own, every part at its sample
+local function takeReveal(s: Strips, reveals: RoomBus.Bars, wall: Wall, inst: Instance)
+	local sample = reveals.samples[inst.Name]
+	if sample == nil or s.runs[inst] ~= nil then
+		return
+	end
+	local run: Run = { scope = Scope.new(), parts = {} }
+	s.runs[inst] = run
+	watchRun(s, inst, run, function(d: Instance)
+		if d:IsA("BasePart") then
+			attach(s, d, wall, sample, run)
+		end
+	end)
+end
+
+-- the Stadium section's reveals, present and as they stream
+local function watchSection(s: Strips, reveals: RoomBus.Bars, wall: Wall, section: Instance)
+	local scope = s.deps.scope
+	for _, child in section:GetChildren() do
+		takeReveal(s, reveals, wall, child)
+	end
+	scope:add(section.ChildAdded:Connect(function(child: Instance)
+		takeReveal(s, reveals, wall, child)
+	end))
+	scope:add(section.ChildRemoved:Connect(function(child: Instance)
+		dropRun(s, child)
+	end))
+end
+
+local function watchReveals(s: Strips, reveals: RoomBus.Bars)
+	local wall = s.byKey[reveals.key]
+	if wall == nil then
+		s.warnOnce("the reveals' key has no LED fixture; the reveals stay as built", reveals.key)
+		return
+	end
+	local home = s.deps.rig.Parent
+	local root = if home ~= nil then home.Parent else nil
+	if root == nil then
+		s.warnOnce("the rig's section has no root, so no Stadium section; the reveals stay as built", s.deps.venueId)
+		return
+	end
+	local name = StadiumRigNames.StadiumSection
+	local section = root:FindFirstChild(name)
+	if section ~= nil then
+		watchSection(s, reveals, wall, section)
+		return
+	end
+	local scope = Scope.new()
+	s.deps.scope:add(scope)
+	scope:add(root.ChildAdded:Connect(function(child: Instance)
+		if child.Name == name then
+			scope:clean()
+			watchSection(s, reveals, wall, child)
 		end
 	end))
 end
@@ -271,6 +337,9 @@ function StadiumStrips.new(deps: Deps): Strips
 	end)
 	if deps.bars ~= nil then
 		watchBars(s, deps.bars)
+	end
+	if deps.reveals ~= nil then
+		watchReveals(s, deps.reveals)
 	end
 	return s
 end

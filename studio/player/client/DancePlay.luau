@@ -36,12 +36,13 @@
 --   life            ReplicatedStorage.ClubLife (LockTick; the Tempo and CueMap attributes when lifeHere is nil)
 --   lifeHere()      optional: the Configuration of the venue env.venue names (the Tempo and CueMap attributes)
 --   venue()         optional: the venue id whose music and beat a dance follows (the venue the player is in, else
---                   ECLIPSE), passed to env.tempo.grid and env.tempo.hyped; nil: ECLIPSE's, with no venue change
+--                   ECLIPSE), passed to env.tempo.grid; nil: ECLIPSE's, with no venue change
+--   hard()          optional: that venue's own hard set for env.tempo.hyped, nil for the published ECLIPSE one
 --   player          the LocalPlayer (the slider's attribute)
---   music()         the AudioPlayer of the venue env.venue names (nil env.venue: ECLIPSE's), or nil
+--   music()         the AudioPlayer of the venue env.venue names (VenueMusic.of's; nil env.venue: ECLIPSE's), or nil
 --   inClub()        whether the player is in a show venue
 --   clubChanged     a signal that fires when inClub() or venue() may have changed
---   eventOn()       whether the event is on (DancePlay.eventOf's)
+--   eventOn()       whether that venue's event is on (ECLIPSE: DancePlay.eventOf's)
 --   eventChanged    a signal that fires when it may have changed
 --   now()           the server's clock
 --   every           (seconds, fn) -> stop: runs fn every `seconds` until stop() (DancePlay.every when nil)
@@ -51,18 +52,9 @@
 -- Names, each from its owner, required only inside the functions that run in the place, so the offline test loads this
 -- module alone: DancePlay.names() gives a playlist player's Track and TrackStart (ReplicatedStorage.DalbitSound's
 -- SoundNames.Attr) and ClubLife's LockTick (ReplicatedStorage.DalbitClub's ClubNames.Config); eventOf reads SkySync
--- (ReplicatedStorage.DalbitSky's SkyNames.Inst) and ClubLife's EventAttribute (ClubNames.Config); musicOf finds ECLIPSE's
--- rig by BuildNames' (ReplicatedStorage.DalbitShared.BuildNames: Templates.ClubRig, Rig.Model, Rig.Music) and the
--- Building (Root, Building) by PlaceNames', which it waits for in ReplicatedStorage.DalbitShared (PlayerNames.Shared),
--- and another venue's player by VenueNames.Default and Kit's Sound.PlacedTag, Sound.PlacedZoneAttribute and
--- ShowVenues[venue].Zone (ReplicatedStorage.DalbitShared.Kit).
---   DancePlay.musicOf(venue?) -> (reader, stop)
---       reader() is the venue's zone AudioPlayer now, nil while it isn't there, with no yield or allocation once found;
---       stop() ends its watch, and reader gives nil from then on. venue nil or ECLIPSE: ClubRig's Music value; any other
---       Kit.ShowVenues id: the zone's placed player (placedMusic). An unknown id is an error
---   DancePlay.placedMusic(tagged, added, removed, zoneAttribute, zone) -> (reader, stop)
---       the AudioPlayer whose zoneAttribute is zone among tagged (a tag's instances now) and as they come and go (added
---       and removed, the tag's signals: CollectionService's in the place, stand-ins offline)
+-- (ReplicatedStorage.DalbitSky's SkyNames.Inst) and ClubLife's EventAttribute (ClubNames.Config); musicOf finds the rig
+-- by BuildNames' (ReplicatedStorage.DalbitShared.BuildNames: Templates.ClubRig, Rig.Model, Rig.Music) and the Building
+-- (Root, Building) by PlaceNames', which it waits for in ReplicatedStorage.DalbitShared (PlayerNames.Shared).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.DancePlay. Mirror of studio/player/client/DancePlay.luau in the
 -- project folder.
 local PlayerNames = require("./PlayerNames")
@@ -173,12 +165,12 @@ function DancePlay.position(startedAt: number, now: number, speed: number, lengt
 	return math.max(0, now - startedAt) * speed % length
 end
 
--- ECLIPSE's AudioPlayer: the Music value (BuildNames.Rig.Music) of the ClubRig script
+-- The ECLIPSE set's AudioPlayer: the Music value (BuildNames.Rig.Music) of the ClubRig script
 -- (BuildNames.Templates.ClubRig) in the rig's Model (BuildNames.Rig.Model) under Workspace.Dalbit.Building (it streams
 -- in and out whole), found on the first call and kept; nil while it is not there, warned once when the script is there
 -- without its value. The Building it watches is kept with its DescendantAdded connection, which is disconnected when
 -- that Building leaves the workspace (the next call finds the Building there then)
-local function rigMusic(): (() -> Instance?, () -> ())
+function DancePlay.musicOf(): () -> Instance?
 	local SHARED = PlayerNames.Shared
 	local shared = game:GetService("ReplicatedStorage"):WaitForChild(SHARED.Folder)
 	local P = require(shared:WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
@@ -187,17 +179,13 @@ local function rigMusic(): (() -> Instance?, () -> ())
 	local watched: Instance? = nil
 	local added: RBXScriptConnection? = nil
 	local warned = false
-	local stopped = false
 	local function take(d: Instance)
 		local m = d.Parent
 		if d.Name == B.Templates.ClubRig and m ~= nil and m:IsA("Model") and m.Name == B.Rig.Model then
 			rig = d
 		end
 	end
-	local function read(): Instance?
-		if stopped then
-			return nil
-		end
+	return function()
 		if watched ~= nil and not watched:IsDescendantOf(workspace) then
 			watched = nil
 			if added ~= nil then
@@ -227,71 +215,6 @@ local function rigMusic(): (() -> Instance?, () -> ())
 		end
 		return if value ~= nil then (value :: ObjectValue).Value else nil
 	end
-	return read, function()
-		stopped = true
-		if added ~= nil then
-			added:Disconnect()
-			added = nil
-		end
-	end
-end
-
-local AUDIO_PLAYER = "AudioPlayer"
-
-function DancePlay.placedMusic(
-	tagged: { Instance },
-	added: RBXScriptSignal,
-	removed: RBXScriptSignal,
-	zoneAttribute: string,
-	zone: string
-): (() -> Instance?, () -> ())
-	local music: Instance? = nil
-	local function take(inst: Instance)
-		if inst:IsA(AUDIO_PLAYER) and inst:GetAttribute(zoneAttribute) == zone then
-			music = inst
-		end
-	end
-	for _, inst in tagged do
-		take(inst)
-	end
-	local connections = {
-		added:Connect(take),
-		removed:Connect(function(inst: Instance)
-			if inst == music then
-				music = nil
-			end
-		end),
-	}
-	return function(): Instance?
-		return music
-	end, function()
-		music = nil
-		for _, connection in connections do
-			connection:Disconnect()
-		end
-		table.clear(connections)
-	end
-end
-
-function DancePlay.musicOf(venue: string?): (() -> Instance?, () -> ())
-	local VenueNames = require("../DalbitClub/VenueNames")
-	if venue == nil or venue == VenueNames.Default then
-		return rigMusic()
-	end
-	local Kit = require("../DalbitShared/Kit")
-	local entry = Kit.ShowVenues[venue]
-	if entry == nil then
-		error("DancePlay: no venue " .. venue)
-	end
-	local Tags = game:GetService("CollectionService")
-	local tag = Kit.Sound.PlacedTag
-	return DancePlay.placedMusic(
-		Tags:GetTagged(tag),
-		Tags:GetInstanceAddedSignal(tag),
-		Tags:GetInstanceRemovedSignal(tag),
-		Kit.Sound.PlacedZoneAttribute,
-		entry.Zone
-	)
 end
 
 export type Sync = { startedAt: number?, position: number? }
@@ -302,6 +225,7 @@ export type Env = {
 	life: Instance,
 	lifeHere: (() -> Instance)?,
 	venue: (() -> string)?,
+	hard: (() -> { string }?)?,
 	player: Player,
 	music: () -> Instance?,
 	inClub: () -> boolean,
@@ -340,6 +264,11 @@ function DancePlay.new(env: Env): Dance
 		return if env.venue ~= nil then env.venue() else nil
 	end
 
+	-- whether the playing track `key` has the venue at its hype
+	local function isHyped(key: string?): boolean
+		return env.tempo.hyped(env.eventOn(), key, if env.hard ~= nil then env.hard() else nil)
+	end
+
 	-- the playing track's key, bpm, time and first downbeat; nil each when unknown. On the show's shared beat (the
 	-- Dancers switch on and a beat for the track: tempo.grid) the time is the beats since the grid's zero as seconds at
 	-- its nominal bpm (tempo.gridSeconds) from a downbeat of 0, so position and steer run on the shared beat
@@ -376,7 +305,7 @@ function DancePlay.new(env: Env): Dance
 	local function apply(track: AnimationTrack, name: string, place: boolean, sync: Sync?)
 		local key, bpm, seconds, downbeat = context()
 		local inClub = env.inClub()
-		local hyped = env.tempo.hyped(env.eventOn(), key, venue())
+		local hyped = isHyped(key)
 		local speed, offset =
 			DancePlay.plan(env.tempo, inClub, name, slider(sync), env.speedDefault, hyped, bpm, seconds, downbeat)
 		track:AdjustSpeed(speed)
@@ -401,7 +330,7 @@ function DancePlay.new(env: Env): Dance
 			return
 		end
 		local key, bpm, seconds, downbeat = context()
-		if downbeat ~= nil and env.tempo.hyped(env.eventOn(), key, venue()) then
+		if downbeat ~= nil and isHyped(key) then
 			local scale = env.tempo.scale(name, bpm, slider(sync), true)
 			env.tempo.steer(track, name, bpm, seconds, downbeat, true, scale)
 		end
@@ -520,8 +449,7 @@ function DancePlay.new(env: Env): Dance
 		end
 		local key, bpm = context()
 		if name ~= nil and env.inClub() and env.tempo.base(name) ~= nil then
-			local hyped = env.tempo.hyped(env.eventOn(), key, venue())
-			return env.tempo.scale(name, bpm, value, hyped), env.tempo.scales(name, bpm)
+			return env.tempo.scale(name, bpm, value, isHyped(key)), env.tempo.scales(name, bpm)
 		end
 		return if value ~= nil then value else env.speedDefault, nil
 	end

@@ -20,9 +20,10 @@
 --   ClubLifeDeps.sourceFor(venue: BeatVenue) -> BeatSource
 --       -- one venue's ClubBeat source over its values (BeatVenue, below; no accent policy), its cuesOf
 --       -- ClubBeat.parseCues of the track's published <cueMapAttribute><key> on ReplicatedStorage.<config>, read when
---       -- the source first builds that track: with that Configuration absent it warns and the track has no peaks; a
---       -- map's unreadable entries are warned. A venue that publishes no cue maps gives no config: its tracks have no
---       -- peaks, with no warning
+--       -- the source first builds that track: with that Configuration absent it warns (through venue.warn when given,
+--       -- so a ClubWarn warner says it once for the venue, else per track) and the track has no peaks; a map's
+--       -- unreadable entries are warned. A venue that publishes no cue maps gives no config: its tracks have no peaks,
+--       -- with no warning
 --   ClubLifeDeps.VenueNames                          -- ReplicatedStorage.DalbitClub.VenueNames (the show venues' names)
 --   ClubLifeDeps.KeyedRandom, .ClubWarn              -- ReplicatedStorage.DalbitClub.Show.KeyedRandom (the keyed
 --                                                    -- variation) and ClubWarn (a warning said once)
@@ -156,8 +157,8 @@ end
 type BeatCues = typeof((ClubBeat.parseCues(nil)))
 
 -- one venue's values for its beat source: its name, its tracks' analyses and hand tempos, its bar, its semantic
--- params, and where its cue maps are published (the Configuration under ReplicatedStorage and the attribute prefix; a
--- venue that publishes none gives no config)
+-- params, where its cue maps are published (the Configuration under ReplicatedStorage and the attribute prefix; a venue
+-- that publishes none gives no config) and optionally its warner for an absent Configuration
 export type BeatVenue = {
 	name: string,
 	tracks: TrackData,
@@ -167,6 +168,7 @@ export type BeatVenue = {
 	maxLate: number,
 	config: string?,
 	cueMapAttribute: string,
+	warn: ((reason: string, detail: string?) -> ())?,
 }
 
 -- a venue's beat source: ClubBeat.new over its values, its cues read from its published maps when a track is first
@@ -179,6 +181,10 @@ local function sourceFor(venue: BeatVenue)
 		end
 		local config = ReplicatedStorage:FindFirstChild(name)
 		if config == nil then
+			if venue.warn ~= nil then
+				venue.warn("no published cue maps yet, so the shared beat has no peaks for the tracks built now", name)
+				return nil
+			end
 			warn(
 				"ClubLifeDeps: "
 					.. venue.name

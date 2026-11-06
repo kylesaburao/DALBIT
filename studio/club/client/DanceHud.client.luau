@@ -124,28 +124,28 @@ end
 local rawPair = EmotePages.pair(PAGES)
 local PAIR: Slice? = if rawPair ~= nil then sliceByRaw[rawPair] else nil
 
+local eventOn, eventChanged = DancePlay.eventOf(c.life)
 local venue = DanceHudVenue.new({
 	player = player,
 	life = c.life,
-	showVenues = c.showVenues,
-	musicOf = DancePlay.musicOf,
+	houseEventOn = eventOn,
 })
 
 local function inClub(): boolean
 	return venue.id() ~= nil
 end
 
-local eventOn, eventChanged = DancePlay.eventOf(c.life)
 local dance = DancePlay.new({
 	tempo = DanceTempo,
 	life = c.life,
 	lifeHere = venue.life,
 	venue = venue.beat,
+	hard = venue.hard,
 	player = player,
 	music = venue.music,
 	inClub = inClub,
 	clubChanged = venue.changed,
-	eventOn = eventOn,
+	eventOn = venue.eventOn,
 	eventChanged = eventChanged,
 	now = function()
 		return workspace:GetServerTimeNow()

@@ -903,7 +903,8 @@ local function venueStage()
 	e.venue = "eclipse"
 	e.lives = { eclipse = config(eclipseLife), stadium = config(stadiumLife) }
 	e.audio = { eclipse = audioPlayer(), stadium = audioPlayer() }
-	e.hypedVenues = {}
+	e.hards = { stadium = { "StadiumHard" } }
+	e.hypedHards = {}
 	e.gridVenues = {}
 	e.env.venue = function()
 		return e.venue
@@ -914,9 +915,12 @@ local function venueStage()
 	e.env.music = function()
 		return e.audio[e.venue]
 	end
+	e.env.hard = function()
+		return e.hards[e.venue]
+	end
 	local hyped = e.env.tempo.hyped
-	e.env.tempo.hyped = function(event, key, venue)
-		table.insert(e.hypedVenues, venue)
+	e.env.tempo.hyped = function(event, key, hard)
+		table.insert(e.hypedHards, if hard ~= nil then hard else false)
 		return hyped(event, key)
 	end
 	e.env.tempo.grid = function(_key, venue)
@@ -930,13 +934,16 @@ local function venueStage()
 	return e
 end
 
-test("a dance reads the venue's tempo and cue map, and passes the venue to grid and hyped", function()
+test("a dance reads the venue's tempo and cue map, and passes its venue to grid and its hard set to hyped", function()
 	local e = venueStage()
 	e.venue = "stadium"
 	DancePlay.new(e.env).follow(e.track, "Hakken")
 	eq(e.track.speed, tempo.rate("Hakken", 75, false, tempo.scale("Hakken", 75, 1, false)), "the stadium's tempo")
 	eq(e.gridVenues[1], "stadium", "grid's venue")
-	eq(e.hypedVenues[1], "stadium", "hyped's venue")
+	eq(e.hypedHards[1], e.hards.stadium, "hyped's hard set")
+	e = venueStage()
+	DancePlay.new(e.env).follow(e.track, "Hakken")
+	eq(e.hypedHards[1], false, "ECLIPSE: no hard set, the published one")
 end)
 
 test("no env.venue: the life and the music as given, grid and hyped with no venue", function()
@@ -1007,57 +1014,6 @@ test("music arriving after the start is taken up at the lock's tick, in a venue 
 	e.tick()
 	eq(arriving.connected, 2, "once")
 	eq(e.track.TimePosition, -1, "not placed again")
-end)
-
-test("placedMusic: the tagged AudioPlayer of the zone, kept current, until stop", function()
-	local function player(class, zone)
-		return {
-			IsA = function(_, name)
-				return name == class
-			end,
-			GetAttribute = function(_, name)
-				return if name == "Zone" then zone else nil
-			end,
-		}
-	end
-	local added, removed = {}, {}
-	local connected = 0
-	local function tagSignal(handlers)
-		return {
-			Connect = function(_, fn)
-				table.insert(handlers, fn)
-				connected += 1
-				return {
-					Disconnect = function()
-						table.remove(handlers, table.find(handlers, fn))
-						connected -= 1
-					end,
-				}
-			end,
-		}
-	end
-	local first = player("AudioPlayer", "Mine")
-	local read, stop = DancePlay.placedMusic(
-		{ player("AudioPlayer", "Other"), player("Part", "Mine"), first },
-		tagSignal(added),
-		tagSignal(removed),
-		"Zone",
-		"Mine"
-	)
-	eq(read() == first, true, "the zone's player among the tagged")
-	removed[1](player("AudioPlayer", "Mine"))
-	eq(read() == first, true, "another's removal changes nothing")
-	removed[1](first)
-	eq(read(), nil, "removed: none")
-	added[1](player("AudioPlayer", "Other"))
-	eq(read(), nil, "another zone's: none")
-	local second = player("AudioPlayer", "Mine")
-	added[1](second)
-	eq(read() == second, true, "streamed back in")
-	eq(connected, 2, "two connections")
-	stop()
-	eq(connected, 0, "stop disconnects")
-	eq(read(), nil, "none after stop")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
