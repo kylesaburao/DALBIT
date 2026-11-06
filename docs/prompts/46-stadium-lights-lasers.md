@@ -260,4 +260,5 @@ Settled by the director so nothing is left open:
     colour elsewhere.
 36. **Stadium LED strips don't animate** (the user, 2026-11-06, a bug: "the stadium overhead LED strips don't seem to be
     animating at all. The 3 building LED strips should also have been animating. No LED strip is animating in the stadium").
-    Every LED strip in the stadium animates with the show: the overhead ones and the 3 on the building.
+    Every LED strip in the stadium animates with the show: the overhead ones and those on the 3 towers (the user: "there
+    aren't 3 building led strips, but rather the 3 towers have LED strips on them").
