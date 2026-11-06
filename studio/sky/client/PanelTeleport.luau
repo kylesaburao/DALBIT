@@ -2,9 +2,9 @@
 -- The STAFF panel's TELEPORT section and its fade (README section 15; the HUD spec's 04 Staff): a card-footer action
 -- per teleport target, group by group (TeleportTargets.groups over the Panel's Teleports, TeleportLabels and
 -- TeleportGroupOf, in TeleportGroupIds' order: Moonlight's lift floors lowest first, labelled by the key and the English
--- name as the lift HUD shows them, then the Seoul towers' floors and the levels below), each group's actions two to a
--- row in an equal grid (ui.actions: 2 x 2 for Moonlight's four floors). Each group with chips stands under its
--- sub-heading (TeleportGroupLabels, Secondary) while more than one group has chips (TeleportTargets.headed); a group
+-- name as the lift HUD shows them, then the Seoul towers' floors, the stadium's street-level stops and the levels below),
+-- each group's actions two to a row in an equal grid (ui.actions: 2 x 2 for Moonlight's four floors). Each group with
+-- chips stands under its sub-heading (TeleportGroupLabels, Secondary) while more than one group has chips (TeleportTargets.headed); a group
 -- with none draws nothing. A chip the published lists can't place warns once and is left out. An action asks for
 -- ("Teleport", its key) and lights for nothing. The server fires Request back with ("Fade",
 -- "Out") once it takes a teleport (from a chip or /tp in chat) and ("Fade", "In") once the character stands on the new
