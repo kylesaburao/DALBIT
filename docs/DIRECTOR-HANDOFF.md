@@ -21,7 +21,8 @@ Continue authorized brief 45, `docs/prompts/45-precomputed-shows.md`. This is im
   delegates use `gpt-6.1-sol`, explicit `reasoning_effort: high`, `fork_turns: none`. This records configuration,
   not independently verified runtime effort. Every Play run still needs a fresh runner.
 - Main brief/evidence commit: **b61ef84d**, pushed to origin/main. Production code remains at the preceding
-  f3c5a13d state; no precomputation implementation is landed yet.
+  f3c5a13d state; no precomputation implementation is landed yet. Main is ad729d33 with the committed
+  stadium investigation report and raw evidence under docs/detail-notes/45-precomputed-shows/.
 - Builder **b1**, canonical agent `/root/b1`, owns the club-show phase. Worktree
   `/private/tmp/moonlight-show-precompute`, branch `show-precompute-45`, created at b61ef84d. Implementation was
   released after the brief push. Four helpers are active: `/root/b1/families`, `/root/b1/runtime`,
@@ -36,7 +37,8 @@ Continue authorized brief 45, `docs/prompts/45-precomputed-shows.md`. This is im
   `ServerStorage.__Rojo_SessionLock` values were verified set to Players.notnorminal by the reader after the
   user confirmed connection. Both HTTP endpoints answered200.
 - Director-owned Rojo: port34872, PID48203, main checkout; port34874, PID48204, existing
-  `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-testplace`, detached at f3c5a13d before its serve started.
+  `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-testplace`, detached at d869ef0d after a checked forward-only move from f3c5a13d (ancestor, no deletes/renames,
+  no project changes or new symlinks). Both endpoints still answer200; do not restart either serve.
   TestPlace's untracked testplace.project.json was regenerated with its own place ID before startup.
   Logs/PID files are `/private/tmp/moonlight-director/rojo-<port>.log` and `.pid`.
 - Director-owned auto-pull: PID48925, `/private/tmp/moonlight-director/autopull.py`, log `autopull.log`,
@@ -68,68 +70,81 @@ Continue authorized brief 45, `docs/prompts/45-precomputed-shows.md`. This is im
   missing the new runtime modules. Updating its served code has not rebuilt its geometry. Do not use that rig
   to claim current full-world verification. No geometry rebuild is authorized by brief45.
 
-### Agreed implementation direction and next action
+### Current implementation and delivery checkpoint
 
-- User asked why the client could not use state precomputed in a saved game. Answer: stable fixture plans,
-  song analysis, deterministic seeds and settings are build-time inputs. Current compiled objects mix numeric
-  plans with closures, live BASELINE readers and mutable cursors, so an explicit saved-data/hydration boundary
-  is needed. Saving the place does not save each client's populated cache.
-- b1 proposed a pure PreparedTrack format with version/input digest, venue/key/duration, heads plans,
-  room/comfort variants and forced scenes. Bind through existing family evaluators; keep mutable playback
-  state session-local. Use existing Luau runner/KitShim/bundling infrastructure and a deterministic generator
-  emitting regular Rojo modules. No project changes, mapped deletion/rename, symlink, uploaded asset or HTTP.
-- Director accepted the direction subject to **one complete-song parity and size check before repertoire
-  expansion**, avoiding duplicated identical geometry/family tables, preserving intentional numeric sentinels,
-  explicit freshness/versioning without expensive client hashing, and measuring bytes plus load/hydration cost.
-  Lazy require alone does not prove lower replication/download cost.
-- Planned delegate ownership: A family serialization/evaluator binding plus SceneTypes/Scenes; B shared
-  compiler/room/venue prepared contract and loader; C generator/artifacts; D independent parity tests only.
-  b1 must finalize names/interfaces and keep shared-file ownership exclusive. At most four helpers initially.
-- Next: receive b1's actual helper/worktree assignments and first complete-song evidence; resolve concrete
-  contract issues without expanding scope. Production merge/main sync waits for offline gates, evidence and
-  the director's integration release. Then use a fresh Play runner with server-confirmed positions; do not
-  repeat the invalid client-only arrival experiment. Save/publish remains the user's action.
-- Relevant checks: original compiler vs hydrated outputs at cue/transition boundaries and representative
-  times, all families, comfort/forced modes, seek, re-entry and session isolation; deterministic generation,
-  stale-source rejection, generated size, zero expensive preparation on the shipped cached path; existing
-  show suites and code-quality ratchet. No FPS/frame-time/MicroProfiler or gate tampering.
-- The original part investigation found838 additional lossless candidate joins (836 derived SKY GATE
-  facade members plus2 residual lobby-glazing joins), about0.476% of the complex. Brief43 already delivered
-  2,310 joins and66 hidden removals; its earlier3,600 estimate is not new savings. No part reduction was
-  implemented. Full offline component census remains `/private/tmp/seoul-audit/census.json`; recommendations
-  were not yet delivered as the user's priority moved to fixing precomputation.
+- Builder b1 integration: `/private/tmp/moonlight-show-precompute`, branch `show-precompute-45`;
+  latest reported candidate **d6bf4feb**, containing main's documentation through ad729d33. The four original
+  helper worktrees remain. Do not write their code or regenerate their artifacts from the director.
+- The first complete serialized show was30,738,826bytes/98modules; preserved as an immutable oracle at
+  `/private/tmp/moonlight-prepared-oracle-45-a87f1c81`. It is NOT the shipping architecture or package.
+- One tool-free Sol/high Harness Advisor consultation recommended measuring CPU versus payload size before
+  packing. Parent accepted a bounded experiment, not a general codec. Advisor accounting: automatic1/3,
+  same-family1, user-requested0, epoch1; route codex/sol→sol/high/explicit-user/fresh-review. No follow-up
+  consultation. Tool-free behavior was instruction-enforced; runtime effort/cache metrics were not verified.
+- Original34 offline profile:82.236078seconds; six numerical family preparations78.544247seconds (95.5107%).
+  These are OFFLINE timings, separate from the91.061464-second live baseline. Profile evidence and the original
+  part investigation report are committed in ad729d33. Parent independently checked the arithmetic.
+- Shipping boundary: saved **scene-numerics** only, immutable family numerical constants; existing authoritative
+  compiler constructs cheap requested-track cues/transitions/room data and binds fresh mutable session state.
+  No eager34-track warm-up, no second choreography implementation, no old full-payload shipping mode. Required
+  shipped data is checked offline for exact inputs, keys/stages and inventory; clients check explicit versions.
+  Development fallback is requested-track only with diagnostics. Live BASELINE remains live.
+- First actual compact artifact:14/0 parity including external full oracle. Cold registry0.427ms + payload17.378ms
+  + requested prepare72.836ms =90.641ms offline; first-force max79.136ms, re-entry74.266ms. All family.prepareData
+  calls0; cheap planning remains and must not be described as zero compilation.
+- Full production artifact: **68 mapped modules /47,823,810 formatted source bytes**,44venue/track pairs,
+  704scene stages,141canonical dependencies. ECLIPSE10roots1,171,867B; Hanmadang34roots42,086,698B;
+  shared22modules4,558,595B; Index+Freeze6,650B. These are source bytes, NOT measured network payload.
+  Exact directory inventory rejects obsolete/unlisted files, missing files, directories/symlinks and altered hashes.
+  Regeneration cannot silently delete mapped files. The saved-data reflow only accepts unchanged numerical inputs.
+- Independent reviewer `/root/precompute_review` completed with no open source findings. Report:
+  `/private/tmp/moonlight-precompute-review.md`. Independently verified all68artifact hashes/bytes and141dependency
+  hashes. Resolved findings: obsolete VenueStep warm gate (19518685 / integrated14c985b1), old full-data parity
+  dependency (42e36e62 /7947449c), exact generated inventory (eade13ce), external-tmp measurement suite header
+  (d869ef0d), and legacy Rave fake-module map missing the REAL PreparedTracks dependency (ffb1e020).
+  Reviewer did not rerun heavy suites or observe live acceptance.
+- Earlier `/root/family_review` found nested mutable centres in four raw prepareData outputs; copied/frozen
+  centres and direct assertions repaired that API contract. Published graphs were already recursively frozen.
+- Focused verification reported:20targeted suites PASS; actual shipping package14parity+2ECLIPSEevents+44keys
+  PASS60/0; real VenueStep begin→frame current/next/cache/comfort/force/seek/NoData integration13/0;68generated
+  per-file checks0. No threshold/baseline raising, any escape casts or gate skips authorized.
+- Initial legacy Rave run failed63pass/33fail at its old fake module loader (`require nil`); it is NOT a pass.
+  Adapter now imports real PreparedTracks and verifies actual frozen ECLIPSE data. Calibration1/0 and independent
+  source review passed. **The single full required suite/gate is RUNNING**, owned by b1, on d6bf4feb:
+  `/private/tmp/moonlight-final-full-suite.log`, exec23478. It includes the one meaningful full97-test Rave rerun.
+  Do not start another full run/Rave or kill owned jobs to hand off. Old separate failed Rave exec91738 is done.
 
-### Implementation checkpoint after delegation
+### TestPlace completed; MOONLIGHT still pending
 
-- b1's four helpers are active in their isolated worktrees. Family split36324565 (+ tests a134be90) passed
-  eight existing suites/64 tests,96 serialized payload cases and intentional-infinity preservation. Runtime
-  f69764e2 passed focused core/room/venue/prepared checks; later transition fix21b289aa stores cue indices
-  instead of closures and rebinds the same evaluators. Latest compatibility refinement reported a2fe2df8.
-  These are worker-reported outcomes, not a final integrated gate or production release.
-- The loader removes eager34-song warming and receives the actual runtime comfort policy, avoiding the
-  old temporary startup flash rate0. Tests cover live BASELINE mutation and comfort toggle/return.
-- STAFF/chat use the active zone playlist (Sky/StaffRules), so generation covers34Hanmadang+10ECLIPSE
-  venue-track entries. An off-list registered song can be requested through development module calls;
-  its fallback is diagnostic requested-track compilation, never an eager sweep. Required shipped misses
-  remain rejected by publish validation. Unsupported development comfort similarly has a bounded fallback.
-- First-song pure-data validation passed ordinary/comfort/all-forced traversal after the transition fix.
-  Exporter adapter4a58e453 and shared/frozen writer d19459b0 reached an actual generation attempt.
-  **The attempt stalled in StyLua formatting, not show preparation**: prepare+JSON completed in9.0712seconds.
-  b1 stopped only that owned job cleanly (exit130, no child remaining), preserving
-  `/private/tmp/moonlight-show-export/first-shared-generation.log`. Do not restart that identical attempt.
-- Current critical path: exporter produces naturally formatter-compatible bounded-depth/chunked Luau and
-  reports raw/formatted bytes, then parity verifies the emitted artifact. Full44-entry generation remains held
-  until this first-song size/parity checkpoint passes. Do not optimize offline numerical prep merely because
-  the formatter stalled;9.1seconds offline is acceptable. No format/gate bypass.
-- New cold-load measurement must include first require/parse of index and payload modules, not hide work
-  before api.start. Report first-load and repeat-session costs, bytes and expensive-compiler call counts.
-  Keep isolated timing distinct from a real-rig smoke; confirm server position for any arrival test.
-- No implementation source has reached main/MOONLIGHT. Both Studio instances remain Edit; no new live
-  write/Play release. Director awaits first-song size/parity and integrated evidence before releasing delivery.
-
-Handoff support uses the existing repository director/club-area workflow requested by the director role;
-no second HANDOFF framework. On compaction keep Rojo/auto-pull running; on explicit close/pause/stop, settle
-workers and stop the task-owned serves/loop last under the project rules. Recheck PIDs and ownership first.
+- Director moved TestPlace to **d869ef0d985801cebac6134ff6ca58c40f54a3b2** after all forward-move checks.
+  A fresh Sol/high runner performed isolated current168-plan tests only; actual TestPlace rig remains72heads.
+  No rebuild or live168-fixture acceptance. One Start/Stop, cleanup verified Edit + nonnil Rojo lock, no probes.
+- Results `/private/tmp/moonlight-testplace-play-45.md`, `-raw.json`, `-console.txt`: explicit34 envelope6.643300s,
+  prepare sum6.379773s, min70.655ms/median186.174ms/max286.205ms; cloned-source cost9.266ms, code requires44.699ms,
+  registry0.262ms, first payload30.063ms separate. These are **contended diagnostics during the full suite**,
+  not a controlled loading-speedup claim. Expensive family.prepareData calls0,34ShowCompile/Transitions/Room
+  calls and34loadergets. Fresh first/current/next, seek60→10, comfort, forced API and re-entry returned168outputs
+  and room. Re-entry112.832ms. Production only prepares the requested current track.
+- Probe cue counter was incomplete because p.compile captures its original prepareCue. It must be corrected
+  offline for MOONLIGHT, or explicitly labeled not measured. Do not restart TestPlace solely for that counter.
+- TestPlace procedure misses: runner's full README output was truncated, and it made prohibited mirror-source
+  signatures. Record honestly; no repeat test solely for process. Fresh MOONLIGHT runner MUST read full README
+  in bounded chunks and use package presence/version/sourceDigest metadata plus released Rojo identity, NEVER
+  mirror checksums/signatures. All Play tests still use a fresh Sol/high agent, no Computer Use.
+- Exact TestPlace console contained Loading:69 nil subtraction, DataStore blocks and missing geometry/services.
+  No pre-run console baseline exists; origins are UNKNOWN, not proven pre-existing. Current/f3 checked-in Loading
+  wrapper has2lines; LoadingScreen:69 is a name constant, so the error does not map to that source. No prepared
+  module/probe errors occurred. This does not establish a generally clean TestPlace.
+- **Next:** let b1's required full suite/gate complete, resolve concrete failures without bypassing checks, then
+  release main integration/push (already user-authorized) and verify Rojo. Fresh MOONLIGHT runner uses the prepared
+  `smoke_ready_{sequence,server,client}.luau` scripts with corrected counters: real current168rig, server-confirmed
+  character arrival, current/next/seek, temporary LOCAL ReduceMotion toggle/restore, forced API (stadium has no
+  forced UI), and natural stream-out/re-entry only if actually observed. Never force unload/reparent/geometry.
+  Isolated fresh34 timing must run AFTER heavy jobs finish and be reported separately from natural arrival.
+  Cleanup probes/attributes, Stop and leave Edit. No save/publish through tools; user saves/publishes after delivery.
+- No main/MOONLIGHT implementation release yet. Both places are Edit and no current Studio write/Play release.
+  Persistent Rojo/auto-pull processes stay on through compaction; on explicit close/pause/stop, settle workers and
+  stop owned serves/loop last. Recheck exact PIDs/ownership, never restart existing processes unnecessarily.
 
 ## Live state (2026-11-04, brief 43 session, closed up): read this first
 
