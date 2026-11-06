@@ -2330,7 +2330,8 @@ Spec: `docs/prompts/46-stadium-lights-lasers.md`. The show client's calls.
    refactor - it makes no sense to have to maintain 3 systems". `ClubRigLasers` stays as a thin forward for the Build
    file `ClubRig.client.luau`.
 7. The deletes, the user's yes in brief 46 item 12: `studio/club/client/RaveRigLasers.luau` and
-   `studio/club/client/StadiumLasers.luau`. They stay on the branch until the director moves each place.
+   `studio/club/client/StadiumLasers.luau`. They land with b1's geometry candidate; the client work ships first with both
+   files in place and unrequired (item 16, the user: "can't you deploy the laser changes yet?").
 8. `DryZone` reads the plan's polygons as generated: `DryZone.DentTolerance` is the rounding dent that still reads as
    convex, and `DryZone.inside` is a ray-crossing test, in either winding.
 9. Three old ECLIPSE laser bugs fixed in the move (the user: "Stop carrying over old bugs/test errors, and fix them

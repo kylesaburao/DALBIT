@@ -23,15 +23,15 @@ b6's durable state for the club-show area (`docs/builders/README.md`). Started 2
 
 ## Brief 46 (the stadium's lights, colours and lasers; items 3-13)
 
-**State:** on branch `b2-46`, delivery pending: the regenerated numerics, the full suite, the gate, rave.sh, the serve
-plan for the two deletes and one Play remain. Peer b1 holds geometry and data (`docs/builders/s3.md`).
+**State:** the client work ships ahead of the geometry on branch `b2-46-ship` (brief 46 item 16), on today's 168 heads and
+28 lasers. The two deletes and the 72-laser pins come with b1's candidate. Peer b1 holds geometry and data (`docs/builders/s3.md`).
 Spec: `docs/prompts/46-stadium-lights-lasers.md`; calls in DECISIONS "Brief 46 (b2)".
 - Colours: the room frame's accent and roles through VenueColours; a level's rule from VenueHeadLevels.lasersTakeAccent.
 - Cones: each ribbon's length by the axis hit's plane and the plan's floor (ConeReach is the upper bound); SpotLight Range held to the height over the floor (ConeShape.spotRange).
 - Lasers: LaserSystem and BeamCast fire every venue's beams. Aims: LaserAims (club, rave, room), LaserFan (stadium).
   Stops: StadiumLaserStops. Streaming limit, on no hit only: BeamLimit over the plan's Roof.DryZone and floor.
-- Deleted (the user's yes, item 12): RaveRigLasers and StadiumLasers. Each place's serve is stopped by the director before
-  this reaches it.
+- Retired, unrequired and still in place: RaveRigLasers and StadiumLasers. The user's yes to delete them (item 12) lands
+  with b1's candidate, once the director has stopped each place's serve.
 - ECLIPSE: three old bugs fixed (DECISIONS item 9); laser_pin pins its writes frame by frame.
 - **Files:** `studio/club/client/` LaserSystem, BeamCast, LaserAims, LaserFan, StadiumLaserStops, BeamLimit, VenueColours,
   ClubRigLasers (forward), RigCache (trimmed), StadiumCones, ConeShape, VenueRigSession, StadiumRig, FixturePose;
