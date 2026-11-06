@@ -220,6 +220,10 @@ Settled by the director so nothing is left open:
     nothing to hit keep fading at their reach; the next Play checks whether a laser that misses is passing through a
     stand that isn't streamed in. b2's aim spread folds into the second delivery, so there is one data swap.
 
+32. **Aim spread answers** (b2's questions, the user, 2026-11-06, both the rec): Convergence spreads like every other
+    scene, a small spiral per head, with no exception. The stadium's `HeadRange` rises so ring heads reach the floor, so
+    they move in BASELINE; it also sets their real light's reach, which stays clamped to the floor.
+
 ## Checks and delivery
 
 - The focused suites (`run_suites.py --only prepared --only venue_wire --only rave_show`), `stadium_render`,
