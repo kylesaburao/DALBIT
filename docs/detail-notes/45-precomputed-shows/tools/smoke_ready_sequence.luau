@@ -1,0 +1,50 @@
+--!strict
+-- RELEASE-ONLY exact MCP sequence for ONE fresh Play runner. This file is instructions, not an executable probe.
+-- Read .claude/agents/playtest.md +docs/ops/studio-mcp.md +Workspace.README first. No computer/browser UI.
+-- 1 list_roblox_studios; select the RELEASED placeId (MOONLIGHT104997607967276 only when director grants smoke).
+--   get_studio_state must show Edit; verify released source/build metadata and PreparedNumerics/Index exist.
+--   start_stop_play Start once. If wrong rig/source, report FAIL and stop; no second Play or repairs.
+-- 2 Install smoke_ready_client.luau as temporary ModuleScript ReplicatedStorage.SmokeReady45Client on Client;
+--   install smoke_ready_server.luau as ReplicatedStorage.SmokeReady45Server on Server via multi_edit/source creation.
+--   Do not edit production modules. The modules yield no wait loops and connect no recurring recorder.
+-- 3 execute_luau Server: return require(game.ReplicatedStorage.SmokeReady45Server).begin()
+--   Save returned original server position. Server .enter() derives the published dance-floor annulus midpoint,
+--   confirms an actual server collision surface near floor height (below roof), moves only the character and returns
+--   floor hit path+actual rig ancestry BuildVersion. If no hit, fail; do not substitute guessed/roof coordinates.
+--   After every enter/leave/re-enter/navigation, Server .snapshot() confirms actual HumanoidRootPart position.
+-- 4 Client: return require(game.ReplicatedStorage.SmokeReady45Client).capture("natural current")
+--   Need real current rig +168 manifest fixtures +168 available fixture structures, session/head/room present.
+--   This is binding-availability evidence; private StadiumRig bound-count is NOT exposed or claimed.
+--   Read console for missing-binding errors. Natural preparation may already be warm: do not claim cold-arrival time.
+-- 5 Client: return require(game.ReplicatedStorage.SmokeReady45Client).isolatedStart()
+--   Return immediately; wait OUTSIDE Studio, then ONE short Client .result() after normal checklist actions.
+--   Isolated cloned sources load ONLY PreparedNumerics (no full PreparedData), time cold require/saved-load separately,
+--   prepare requested KEY, full/calm/forced API frames, fresh-session preparation; require familyPrepare==0.
+--   Report cue/transition/room/loader counters as retained work. Never call the old unbaked oracle live.
+-- 6 Server .pickFirst(); after existing music load signal/attribute transition, Client .capture("first track").
+--   Server .seek(60); capture Client .capture("seek forward"); Server .seek(10); capture("seek backward").
+--   Use current music player's Track/TimePosition, not guessed load completion; no long task.wait inside MCP.
+--   Server .next(); capture("next track") after Track actually changes; require track/head/room prepared.
+-- 7 Released optional LOCALcomfort check: Client .localComfort(true), next short call .capture("calm");
+--   Client .localComfort(false), next short call .capture("full"). These touch only local Player attribute, no remote,
+--   persistent store or Kit/settings/streaming properties. Cleanup restores original value including nil.
+--   The stadium has no live forced-scene UI path: isolated forcedAPI != real UI. Do not claim otherwise.
+--   Only if release adds an ECLIPSE forced-control item: use Client .eclipseForce("convergence") while its real
+--   session is present; the canonical player attribute is the existing RaveRigCones input. Observe its rig/console,
+--   then .eclipseForce(nil); cleanup restores the original. This exercises a control input, not clicking a UI.
+--   Do not set a fictitious stadium ForceScene attribute or mutate Kit. NoData is offline-proven, NOT another Play.
+-- 8 Real re-entry: Server .restoreCharacter() returns to the original confirmed safe character location; confirm
+--   Server .snapshot(). If the initial location is still at stadium, use a released existing safe remote floor.
+--   Client capture("away") must SHOW rig/session disappearance before declaring a streaming re-entry exercised.
+--   If atomic rig remains resident, label streaming re-entry NOT OBSERVED; do not force unload/reparent/remove tags.
+--   Server .enter() returns to the verified actual stadium floor, confirm Server position; Client capture("returned") must show
+--   sessionChanged when disappearance occurred. Isolated fresh-session test separately covers session rebuild cost.
+-- 9 Client .result(): status done, familyPrepare0; record measured coldRequire/coldSavedLoad/requestedPrepare/
+--   freshSessionPrepare seconds +retained counters. If running, leave async job to settle; no repeated polling loop.
+--   get_console_output for tested scripts; report PASS/FAIL/NOT OBSERVED per item with observed values.
+--10 Client .cleanup(); Server .cleanup(); destroy both temporary ModuleScripts on their respective models;
+--   confirm no SmokeReady45Isolated remains. stop Play once, get_studio_state Edit, leave unsaved.
+--   If any probe errors: cleanup in both models, stop Play, report exact error; no live repair/retry.
+-- LIMIT: source/API-checked only. Final release/source identity, streamed rig integration, music assets/transport,
+-- optional preference behavior, natural re-entry, clone Source capability, wall times and counters require live run.
+return table.freeze({})
