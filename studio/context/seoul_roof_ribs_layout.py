@@ -64,6 +64,8 @@ NODE_TENON_AT = 0.25      # each node tenon end stands this share of the plate's
 MAX_RESOLVE = 4           # rounds of the resolve pass
 FIT_STEPS = 24            # bisection steps fitting a fill's length clear of a part it meets (to a micro-stud)
 SAG_SPLIT_MAX = 64        # a station span splits into at most this many pieces (a guard)
+STATION_REACH_SHARE = 0.5 # two pieces of one rib whose facing ends' top centres lie within this share of the rib's
+                          # width meet at a station (a cut across a first family rib leaves at least its width)
 TOP_STEPS = 6             # samples per line over a fill's top
 TOP_PLANE_SHARE = 1e-6    # a corner this share of a rib's depth under its piece's top plane lies on it
 RISE_MIN_SHARE = 0.25     # a chord this share of the rib's width long is not split again for its rise (a guard)
@@ -538,7 +540,10 @@ def _bend_back(f1: Frame, f2: Frame, sz: Sizes) -> float:
     runs through its top centre, the station's point less the draw-back along its own piece."""
     far1 = max(_dot(off, f2.t) for _, _, off in _offsets(f1, sz.w / 2, 0.0, sz.h))
     far2 = max(-_dot(off, f1.t) for _, _, off in _offsets(f2, sz.w / 2, 0.0, sz.h))
-    return max(0.0, far1, far2) / (1.0 + _dot(f1.t, f2.t))
+    back = max(0.0, far1, far2) / (1.0 + _dot(f1.t, f2.t))
+    if 2 * back > sz.w * STATION_REACH_SHARE:     # a bend this sharp is no station to the checks: its ends must touch,
+        return max(0.0, back - JOINT_TOL)         # and S's roll across it keeps that corner off the other's end face
+    return back
 
 
 def _interval(g0: float, g1: float, lim: float) -> tuple[float, float]:

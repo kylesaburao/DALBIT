@@ -337,14 +337,16 @@ def _check_outside(ctx):
 
 
 def _check_hangers(prod, spines):
-    """Every ring hanger's top on a spine's Hang line, its foot in its ring's band, and every ring hung from every
+    """Every ring hanger's top (or its saddle's seat) on a spine's Hang line, its foot in its ring's band, and every ring hung from every
     spine."""
     rings = prod["Rig"]["Rings"]
     hung = {r["Id"]: 0 for r in rings}
     loose = []
     for h in prod["Rig"]["Hangers"]:
         top, foot = max(h["A"], h["B"], key=lambda p: p[2]), min(h["A"], h["B"], key=lambda p: p[2])
-        on = min(SPN["on_line"](top, s[SPN["SPINE_HANG"]]) for s in spines) <= SEAT_TOL
+        saddle = h.get(SPN["HANGER_SADDLE"])
+        seat = top if saddle is None else saddle[SPN["SADDLE_SEAT"]]
+        on = min(SPN["on_line"](seat, s[SPN["SPINE_HANG"]]) for s in spines) <= SEAT_TOL
         ring = next((r for r in rings if r["InnerR"] - SEAT_TOL <= math.dist(foot[:2], r["Centre"][:2])
                      <= r["OuterR"] + SEAT_TOL and r["ZMin"] <= foot[2] <= r["ZMax"]), None)
         if not on or ring is None:
