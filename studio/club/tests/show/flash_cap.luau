@@ -64,12 +64,12 @@ local function eq(a: any, b: any, what: string)
 	end
 end
 
-local warnings: { string } = {}
+-- the code's warnings, shown in the run
 local function warnLine(m: string)
-	table.insert(warnings, m)
+	print("warned: " .. m)
 end
 
--- the Luau built-ins the three loaded sources read
+-- the Luau built-ins the loaded sources read
 local GLOBALS = table.freeze({
 	assert = assert,
 	error = error,
