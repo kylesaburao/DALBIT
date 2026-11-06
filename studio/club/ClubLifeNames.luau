@@ -22,8 +22,8 @@
 --   ClubLifeNames.Class.<c>   -- class names made or checked (IsA)
 --   ClubLifeNames.Module.<m>  -- the other folders' modules ClubLifeDeps waits for by name, and their folders; the
 --                             -- sky's NightCount, found by name on first use (ClubLifeB2BLoop); ClubNames (the club's
---                             -- shared names, ClubLifeDeps, ClubLights and ClubThrow wait for it); LifeNames (the
---                             -- house life's names, whose Module.StaffSpeech ClubLifeDeps finds); ClubZone and
+--                             -- shared names, ClubLifeDeps and ClubLights wait for it); LifeNames (the
+--                             -- house life's names, whose Module.StaffSpeech ClubLifeDeps finds); VenueHere and
 --                             -- ClubThrowNames, which ClubThrow waits for; the LIGHTS cues' names and values,
 --                             -- which ClubLights waits for
 --   ClubLifeNames.Phase.<p>   -- the guest set's phases: Wait, In, Deck, Out (ClubLifeGuest)
@@ -107,7 +107,7 @@ ClubLifeNames.Module = keyed({
 	"GlassHold",
 	"DjPlan",
 	"DjGearTimes",
-	"ClubZone",
+	"VenueHere",
 	"ClubThrowNames",
 	"ClubLightsNames",
 	"ClubLightsConfig",

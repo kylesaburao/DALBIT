@@ -4,7 +4,7 @@
 --   ClubLightsNames.Kind.<k>    -- the cues the staff's LIGHTS row asks for: Blackout, Strobe, Sweep, Fog, Auto, Confetti
 --   ClubLightsNames.KINDS       -- the same kinds in the row's order
 --   ClubLightsNames.Label[kind] -- each kind's chip text (screen text: upper case)
---   ClubLightsNames.Attr.<a>    -- the attributes ClubLights publishes on ReplicatedStorage.ClubLife: the cue's Kind,
+--   ClubLightsNames.Attr.<a>    -- the attributes ClubLights publishes on a venue's Configuration: the cue's Kind,
 --                               -- its start At and its end Until (both workspace:GetServerTimeNow() seconds; none
 --                               -- while the show is the music's, AUTO); ConfettiAt, CONFETTI's own channel (the
 --                               -- server time of the last burst asked for), and FogAt, FOG BLAST's own channel (the
@@ -15,9 +15,10 @@
 --   ClubLightsNames.Class.<c>   -- class names checked with IsA
 --   ClubLightsNames.RigCue.<c>  -- the rig's Cue values the LIGHTS cues set (ClubRig's, Build/ClubRig.client.luau):
 --                               -- Strobe and Off are ClubNames.Cue's, Music is RaveNames'
---   ClubLightsNames.Player.<p>  -- the local player's attributes ClubLightsRig sets on its own client: Sweep (true while
---                               -- a LASER SWEEP runs; RaveRig reads it) and Running (the kind of the cue it shows while
---                               -- one runs, unset otherwise; the STAFF panel's LIGHTS row reads it)
+--   ClubLightsNames.Player.<p>  -- the local player's attributes on its own client: Sweep (ClubLightsRig's, true while
+--                               -- ECLIPSE's LASER SWEEP runs; RaveRig reads it) and Running (ClubLightsRig's and
+--                               -- StadiumLightsCues': the kind of the cue shown while one runs, unset otherwise; the
+--                               -- STAFF panel's LIGHTS row reads it)
 --   ClubLightsNames.Life.<l>    -- ReplicatedStorage.ClubLife's attributes ClubLightsRig reads (Kit.ClubLife.Client's
 --                               -- CueLead, ClubNames.Config's)
 -- export type Kind: one of Kind's values.
