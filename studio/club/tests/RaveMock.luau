@@ -25,6 +25,7 @@ local ClubLightsNames = require("../client/ClubLightsNames")
 local SoundNames = require("../../sound/client/SoundNames")
 local ClubNames = require("../client/ClubNames")
 local RaveNames = require("../client/RaveNames")
+local ClubSweep = require("../client/ClubSweep")
 local ClubWarn = require("../client/ClubWarn")
 local InlayTiles = require("../client/InlayTiles")
 local RaveShow = require("../client/RaveShow")
@@ -409,6 +410,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 				ClubFixtures = ClubFixtures,
 				ClubLightsNames = ClubLightsNames,
 				ClubNames = ClubNames,
+				ClubSweep = ClubSweep,
 				ClubWarn = ClubWarn,
 				InlayTiles = InlayTiles,
 				RaveShow = sceneShow(opts.scene),
