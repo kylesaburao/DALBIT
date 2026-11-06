@@ -2867,8 +2867,7 @@ check(
 	`the LED writer warns nothing of the stadium's missing Glass and Leak ({Mock.warnings[1]})`
 )
 check(warnedWith("RoomVip") == 0, `the VIP writer warns nothing of the stadium's missing inlay ({Mock.warnings[1]})`)
-check(warnedWith("no module turns") == 1, "the family check warns its one line")
-check(warnedWith("Strobes") == 0, "the family check doesn't name Strobes: StadiumStrobes reads bus.strobe")
+check(warnedWith("no module turns") == 0, "the family check warns nothing: every stadium family has its module")
 
 -- a frame's arch moves every strip and bar by level, and the accent colours every one whatever its share
 music.TimePosition = 20
@@ -4001,6 +4000,7 @@ do
 	StadiumStrobes.write(noBars, false)
 	check(warnedWith("StadiumStrobes") == 1, `no light bound warns once ({#Mock.warnings})`)
 	check(StadiumStrobes.count(noBars) == 0, "a rig with no bar binds no light")
+end
 
 -- the DJ front lights over a stub counter
 do
