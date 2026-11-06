@@ -5,10 +5,10 @@
 -- a carrier part in one client Folder under workspace (StadiumRigNames.ConesFolder, outside the rig, so the rig's
 -- DescendantAdded watch and StadiumHeads' lens beams never see it), anchored, with no collision, query, touch or shadow
 -- and fully transparent, carried at the lens by StadiumHeads.carry (moved with the Tilt in the frame's one BulkMoveTo).
--- It holds 2N Attachments and N Beams (N the venue's coneBeams, FaceCamera off, one segment, no curve, LightEmission,
--- LightInfluence, Brightness, ZOffset and texture the built core beam's): the ribbons round the cone's surface
--- (ConeShape.ribbons), each facing outward by FACE_AXIS, from the lens's radius (half the core's Width0) opening at the
--- venue's head angle. The cone's axis is the built core beam's Attachment0 to Attachment1, in the lens's own space. It
+-- It holds 2N Attachments and N Beams (N the venue's coneBeams, FaceCamera off, one segment, no curve, Brightness the
+-- venue's coneBrightness, LightEmission, LightInfluence, ZOffset and texture the built core beam's): the ribbons round
+-- the cone's surface (ConeShape.ribbons), each facing outward by FACE_AXIS, from the lens's radius (half the core's
+-- Width0) opening at the venue's head angle. The cone's axis is the built core beam's Attachment0 to Attachment1, in the lens's own space. It
 -- also holds the patch: a core disc (StadiumRigNames.Patch.Core, Neon) and a soft halo disc (Patch.Halo, Neon, its
 -- radius the core's times patchHaloScale) lying on the surface hit, a part each with a PATCH_MESH SpecialMesh filling
 -- its Size, lifted patchLift (the core a further patchThick above the halo, so they never fight), patchThick thick,
@@ -67,8 +67,8 @@ local UP = Vector3.new(0, 1, 0) -- the plan floor's normal
 
 -- the venue's cone values (StadiumRig's deps.cones; VenueRigSession reads them from VenueBeams): angle the full opening
 -- (degrees), count the ribbons, reach (studs) the length with no hit, refresh (seconds) a still head's casts, step
--- (studs) the least length or size change written, coneT, patchT and haloT the ribbons', patch core's and halo's
--- transparency at a full level, haloScale the halo's radius over the core's, lift and thick (studs) the patch's lift
+-- (studs) the least length or size change written, brightness the ribbons' Beam.Brightness, coneT, patchT and haloT the
+-- ribbons', patch core's and halo's transparency at a full level, haloScale the halo's radius over the core's, lift and thick (studs) the patch's lift
 -- off the surface and its thickness, stretchMax the ellipse's stretch at most, floorY the world height of the venue's
 -- plan floor
 export type Values = {
@@ -77,6 +77,7 @@ export type Values = {
 	reach: number,
 	refresh: number,
 	step: number,
+	brightness: number,
 	coneT: number,
 	patchT: number,
 	haloT: number,
@@ -214,7 +215,7 @@ local function ribbon(c: Cone, core: Beam, r: ConeShape.Ribbon, k: number, value
 	b.Segments = 1
 	b.CurveSize0, b.CurveSize1 = 0, 0
 	b.LightEmission, b.LightInfluence, b.Brightness, b.ZOffset =
-		core.LightEmission, core.LightInfluence, core.Brightness, core.ZOffset
+		core.LightEmission, core.LightInfluence, values.brightness, core.ZOffset
 	b.Texture, b.TextureLength, b.TextureMode, b.TextureSpeed =
 		core.Texture, core.TextureLength, core.TextureMode, core.TextureSpeed
 	b.Color, b.Transparency = core.Color, core.Transparency
