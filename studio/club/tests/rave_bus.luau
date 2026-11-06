@@ -453,7 +453,7 @@ local function samePrev(kit, check: ((opts: any, lines: { string }, what: string
 	for _, reversed in { false, true } do
 		for _, run0 in PREV_RUNS do
 			local opts: any = table.clone(run0)
-			opts.heads, opts.kit, opts.room = FLASH_HEADS, kit, true
+			opts.heads, opts.kit, opts.room, opts.floorCap = FLASH_HEADS, kit, true, true
 			local what = opts.track
 				.. (opts.tempo and " tempo" or "")
 				.. (opts.event and " event" or "")
@@ -499,7 +499,7 @@ test(
 		-- elsewhere (or nil throughout)
 		local on, off, beatOn, beatOff, BOOST, LEVEL = 10 * 60, 11 * 60, 15 * 60, 16 * 60, 2, 0.5
 		local function run1(src: string, scripted: boolean): { string }
-			local w = world({ track = TRACK_HARD, heads = FLASH_HEADS })
+			local w = world({ track = TRACK_HARD, heads = FLASH_HEADS, floorCap = true })
 			data[w.rig].attrs[CLIENT.Rave_Own] = CLIENT.Rave_OwnAll
 			run(w, "ClubRig", src)
 			local bus = ClubRave.bus
@@ -602,7 +602,13 @@ test(
 		-- a run of ClubRig (src) with RaveRig, Show.Heads on or off: its writes, the song times RaveRig had headDown true
 		-- and the frames it had any headDown
 		local function run1(src: string, heads: boolean): ({ string }, { number }, number, { number })
-			local w = world({ track = TRACK_HARD, tempo = 120, heads = FLASH_HEADS, kit = withHeads(heads) })
+			local w = world({
+				track = TRACK_HARD,
+				tempo = 120,
+				heads = FLASH_HEADS,
+				kit = withHeads(heads),
+				floorCap = true,
+			})
 			put(w.music, "TimeLength", FRAMES * DT)
 			run(w, "ClubRig", src)
 			run(w, "RaveRig", raveSrc)
@@ -716,7 +722,12 @@ local FLASH_GAP = 1 / Kit.Detail.FLASH_CAP_RATE
 local RAMP_GAP = 1 / Kit.Detail.FLASH_CALM_RATE
 
 test("room fields: with none set (and every one set under reduce motion) ClubRig writes what PREV's does", function()
-	sameLogs(busRun(rigSrc), busRun(prevSrc), "the scripted cones, no room field, beside PREV's")
+	local AT_FLOOR = { floorCap = true }
+	sameLogs(
+		busRun(rigSrc, nil, AT_FLOOR),
+		busRun(prevSrc, nil, AT_FLOOR),
+		"the scripted cones, no room field, beside PREV's"
+	)
 	local ROLE, LED = ClubRave.bus.ROLE, ClubRave.bus.LED
 	local function all(bus: any)
 		bus.strobe = true
@@ -726,7 +737,8 @@ test("room fields: with none set (and every one set under reduce motion) ClubRig
 		bus.haze = { pit = 3, field = 1, patch = 1, mist = 0, role = ROLE.White, burst = 1 }
 	end
 	-- reduce motion hands the room back: every field set, every write PREV's
-	sameLogs(busRun(rigSrc, all, { calm = true }), busRun(prevSrc, nil, { calm = true }), "reduce motion beside PREV's")
+	local calm = { calm = true, floorCap = true }
+	sameLogs(busRun(rigSrc, all, calm), busRun(prevSrc, nil, calm), "reduce motion beside PREV's")
 end)
 
 test("the split: under a scripted bus today's ClubRig writes what SPLIT's does, poses too", function()
@@ -769,7 +781,7 @@ test("the split: under a scripted bus today's ClubRig writes what SPLIT's does, 
 		for _, set in sets do
 			for _, o in { {}, { calm = true }, { cue = "Scan" }, { cue = "Hold" }, { cue = "Off" } } do
 				local opts = table.clone(o)
-				opts.angles = true
+				opts.angles, opts.floorCap = true, true
 				local what = set[1] .. (o.calm and " calm" or "") .. (o.cue and " " .. o.cue or "")
 				local now, before = busRun(rigSrc, set[2], opts), busRun(splitSrc, set[2], opts)
 				truthy(poseCount(now) > 0 and poseCount(before) > 0, what .. ": no poses logged")
