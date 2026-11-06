@@ -15,6 +15,93 @@ returns `TrackNumerics?`, selected through the `PreparedTracks` facade. Producti
 `PreparedData` oracle. That full artifact is behavioral evidence and must not be
 included in the shipped source selection.
 
+## Stage and fixture changes: required update procedure
+
+This procedure applies to **both ECLIPSE and Hanmadang**. The geometry owner
+updates the built stage/rig and its exported inputs; the shared show owner owns
+numerical preparation and validation; the integration owner generates the final
+package after those inputs are combined. One agent may hold more than one role.
+
+### Decide what changed
+
+| Change | Agent action |
+|---|---|
+| Stage/pit/floor elevation or footprint, target position, aiming-zone bounds, fixture placement/orientation, rest pose, capability or movement limit | Update the authoritative geometry and exported manifest inputs, then regenerate movement numerics. Reconcile the actual built rig with those inputs. |
+| Movement-family formulas, scene parameters, tempo/beat analysis, seed derivation, venue beam overrides, track membership or relevant Kit values | Regenerate using the authoritative compiler and current venue lists. Check affected normal, reduced-motion and forced outputs. |
+| Cosmetic geometry/material change or runtime-only control with no numerical input change | Run freshness validation. A passing hash check covers recorded inputs; separately check any changed obstruction or visible beam clearance. Regenerate if an exported calculation input changed. |
+
+ECLIPSE inputs include `studio/build/Plan.luau`, its plan sources, Kit, the
+`Build/ClubRig*` construction and `studio/club/client/EclipseManifest.luau` /
+`EclipseRoom.luau`. Hanmadang inputs include the `studio/context/seoul_stadium*`
+and `seoul_production*` generators, the exported
+`studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau`, Kit, and
+`SeoulManifest.luau` / `SeoulRoom.luau`. `VenueBeams` applies the venue overrides.
+Use each area's existing plan export/build procedure; generated plan files are
+outputs, not editing surfaces.
+
+### Update, regenerate and deliver
+
+1. **Reconcile the inputs.** Record the affected venue, fixture IDs/bindings,
+   transforms, limits and target zones. Change their owning generator/Kit source
+   and export the final geometry/show plans. Preserve functional bindings, tags
+   and moving hierarchies, or update their consumers together. Studio-only moves
+   must be represented in these sources before a durable delivery: the offline
+   compiler cannot discover an unexported change in the live place.
+2. **Regenerate once on the integrated inputs.** In an isolated worktree, run the
+   full `generate_numerics.py` command below, then its full `--check`. Generate
+   coverage from current Kit/venue lists and configured scenes for both venues;
+   do not use a fixed historical song/fixture count as the expected inventory.
+   Commit the complete `studio/club/client/PreparedNumerics/` output and
+   `tools/numerics_manifest.json` with the changed inputs. Keep numerical formulas
+   in their existing family/compiler owners. Generated modules/manifests are
+   never hand-edited. Geometry or calculation changes require ordinary generation;
+   `--from-saved` is only for the restricted emitter-only case described below.
+3. **Resolve a blocked generation explicitly.** Content-shared module names may
+   change when inputs change. If the generator reports obsolete mapped files,
+   have the director arrange the approved migration under
+   [Rojo's deletion/rename rules](../../ops/rojo.md#rojo-quirks-the-user-2026-10-31).
+   Keep delivery blocked until the actual directory inventory passes. Editing
+   hashes or leaving obsolete payloads mapped does not resolve stale data.
+4. **Validate the final candidate.** Run the generation/check commands below and
+   the focused suites:
+
+   ```sh
+   python3 studio/gates/run_suites.py --only prepared --only venue_wire --only rave_show
+   ```
+
+   Compare saved-data outputs with the authoritative compiler for affected
+   fixtures/scenes, cue and transition boundaries, full/reduced motion, forced
+   scenes, seeks and fresh sessions. Keep live BASELINE inputs and mutable cursors
+   session-local. Update legitimate geometry-dependent test expectations to the
+   new plan while preserving these assertions. Require zero expensive family
+   preparation calls on the shipped path. If a new input/dependency is introduced,
+   extend the generator's dependency/coverage discovery and invalidation checks.
+   Run the repository's normal final integration/quality checks once as required
+   by the build workflow; preserve valid results when later inputs are unchanged.
+5. **Deliver matching geometry and data.** Through the existing director/build
+   workflow, verify that the actual rig's bindings, pivot transforms and target
+   geometry match the exported manifest. Freshness hashes verify repository
+   inputs, not live Studio geometry. A geometry rebuild without regenerated data,
+   or regenerated data without its matching built rig, is incomplete. Use one
+   released, focused Play check for affected current/next playback, seek, comfort
+   and session re-entry; exercise existing forced controls where applicable.
+   Report first-load/preparation cost, generated bytes and any unobserved items;
+   keep natural arrival timing distinct. Stop once the scoped checks pass or a
+   concrete blocker is identified. The user saves/publishes the verified result.
+
+Keep generation offline. Clients select immutable saved scene constants and
+construct the lighter per-song cue/transition/room state with the existing
+compiler. Reintroducing a whole-playlist warm-up or masking stale shipped data
+with expensive fallback would undo this procedure's purpose.
+
+### Reading live playback state
+
+If MCP-required `VenueShows` / `Playlists` state is nil while actual audio or
+fixtures are active, confirm state from normal game LocalScript / server Script
+context before diagnosing an initialization bug. The delivered evidence records
+such an unresolved discrepancy; separate module-cache context remains a
+hypothesis. This maintenance procedure does not mark that live check complete.
+
 ## Generation and required validation
 
 Commands run from the repository root with `luau` and `stylua` on PATH:

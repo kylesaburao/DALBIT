@@ -51,6 +51,9 @@ Then open a topic doc only when your task needs it:
   before exploring or changing the place, and keep it current.
 - Layout changes go through `plans/render_plan.py` first, with both checks
   passing (`docs/ops/plan.md`).
+- **ECLIPSE or Hanmadang stage, fixture, movement, or repertoire changes:** follow
+  [the saved movement-data update procedure](docs/detail-notes/45-precomputed-shows/README.md#stage-and-fixture-changes-required-update-procedure)
+  before delivery. Geometry, exported show plans and generated movement data must agree.
 - Palette and Lighting are frozen: ask the user before changing them.
 - Code quality (`docs/ops/rules.md` "Code quality"): no magic strings (names come from a constant table),
   `--!strict` and typed APIs in new code, small composed modules, no globals; migrate older code when a
