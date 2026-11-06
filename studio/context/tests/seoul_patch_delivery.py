@@ -25,7 +25,7 @@ from machine_lock import FULL_RUN_LOCK, Pool  # noqa: E402
 
 # (the tree's folder and module key, the commit): the delivery's old and new sides
 SIDES = (("old", "d837fd3b"), ("new", "e09cb73c"))
-ARCHIVED = ("studio/context", "studio/build", "studio/club/client/VenueNames.luau")
+ARCHIVED = ("studio/context", "studio/build", "studio/club/client")
 TESTS = "studio/context/tests"
 OVERLAY = ("seoul_mock.luau", "seoul_patch_real.luau")
 DRIVER = "seoul_patch_delivery.luau"
