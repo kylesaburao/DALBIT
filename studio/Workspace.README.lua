@@ -7346,12 +7346,13 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                46), values in Kit.ShowVenues.hanmadang's Beams and Haze.
                Mostly colour, white on hits: violet, red and blue, one accent
                at a time across the stadium, through the room frame's accent
-               and roles and VenueColours, for heads (their lenses too),
+               and roles and VenueColours, for heads (their lenses and base
+               Displays too, each at LED_DIM * (1 - the head's level)),
                cones, floor patches, laser beams, strips, bars and tower
                lines, on BASELINE and under reduce motion too. The heads go
                white on the frames the lasers do (an accepted stab or
                heartbeat), the strips on an accepted arch flash (the room's
-               strobe strength). Laser lenses keep their built colour. Each head's light is a 14-degree cone of 6 ribbon
+               strobe strength). Each head's light is a 14-degree cone of 6 ribbon
                Beams (FaceCamera off) on a client carrier outside the rig,
                with one soft pool where the lens axis lands: a fan of 12
                wedge Beams on a see-through part, an ellipse along the lean,
@@ -7390,6 +7391,12 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                frame's wash colour; steady at HALO_GLOW_MIN on BASELINE and
                under reduce motion. Lit, each light's Range is the venue's
                Beams.WashRange, past the floor; released, the built one.
+               The 12 rig_sensor and 24 perimeter_monitor lenses (StadiumFixtures,
+               under the Sensors model beside the rig, each streaming whole)
+               take the frame's wash colour at LED_DIM * (1 - the level), with no
+               floor, so they sink in a quiet scene; steady at HALO_GLOW_MIN under
+               reduce motion, at LED_DIM under a dark cue or with no music, and
+               as built on release.
                A Play check forces a scene with the rig
                model's attribute named Show.ForceScene, set on that client
                (VenueRigSession); cleared, the plan plays.
@@ -7398,7 +7405,11 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                handing back; BeamCast casts a beam and places its end; the
                aims come in from LaserAims (ECLIPSE's club sweep, rave and
                room frames) and LaserFan (the stadium). ClubRigLasers is the
-               thin forward ClubRig requires. A stadium beam aims far beyond
+               thin forward ClubRig requires. A stadium lens follows its beams
+               by ECLIPSE's rule: Transparency LED_DIM * (1 - its brightest lit
+               beam's level), in the accent while a lit beam shows it (none lit,
+               while any of its rays' roles would), else white, and it goes dim
+               while the frame has no lasers; released, as built. A stadium beam aims far beyond
                its built fan (LaserScan): its pan centres on the bowl's centre
                from its lens, by the ray's x, LaserPanOut either way for Out
                and Down and LaserPanIn for Wall and Speaker, and the ray's y
