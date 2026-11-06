@@ -31,10 +31,13 @@
 --     (StadiumCones, from the Beams' cone and patch values) stand in for the built beams; the lasers' the venue's
 --     Show.RoomClub (LaserT, LaserBrightness, LaserWidth) in Kit.LightColorLed, the width times the Beams' laserWidth,
 --     the brightness the Beams' laserBrightness and LightEmission its laserEmission where set (nil: the room's, the
---     built emission); every level in Kit.Detail.BEAM_FADE_STEPS steps.
+--     built emission), a still beam's casts and its written lengths on the Beams' coneRefresh and coneStep; every level
+--     in Kit.Detail.BEAM_FADE_STEPS steps.
+--     The venue's plan is found once (the module the entry's Plan names in ReplicatedStorage's shared folder, by
+--     VenuePlans.find) and read by the haze and StadiumRig's lasers' stops, with the sky's DryZone
+--     (ReplicatedStorage.DalbitSky, found with no yield): either missing warns once and the casts run with no limit.
 --     The bowl's haze (StadiumHaze) starts with the rig: its values the venue entry's Haze (StadiumHaze.Values) and
---     its plan the module the entry's Plan names in ReplicatedStorage's shared folder (PlaceNames.Shared, found by
---     VenuePlans.find, as the runner finds it). Each frame it eases toward the session frame's energy
+--     its plan the venue's plan. Each frame it eases toward the session frame's energy
 --     (StadiumHaze.write after VenueStep.frame), and with no music toward thin (energy nil). An entry
 --     with no Haze, a Haze that isn't a table, no Plan, or a Plan module that isn't there or fails to load warns once
 --     with the reason and runs no haze; the rig runs as without it.
@@ -47,6 +50,7 @@
 -- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau (its header has the sources).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local ClubRave = require("./ClubRave")
@@ -54,6 +58,7 @@ local RaveRigSession = require("./RaveRigSession")
 local RaveShow = require("./RaveShow")
 local RaveRigVenue = require("./RaveRigVenue")
 local StadiumHeads = require("./StadiumHeads")
+local StadiumLaserStops = require("./StadiumLaserStops")
 local StadiumLasers = require("./StadiumLasers")
 local StadiumCones = require("./StadiumCones")
 local StadiumHaze = require("./StadiumHaze")
@@ -66,6 +71,10 @@ local VenuePlans = require("./VenuePlans")
 local ClubWarn = require("./ClubWarn")
 local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
+local SkyNames = require("../DalbitSky/SkyNames")
+
+-- the sky's dry zone's type from its static path; dryZoneOf finds it by name
+type DryZoneModule = typeof(require(ReplicatedStorage.DalbitSky.DryZone))
 
 local MODULE = "VenueRigSession"
 
@@ -151,6 +160,8 @@ local function values(
 		colour = Kit.LightColorLed,
 		steps = D.BEAM_FADE_STEPS,
 		emission = beams.laserEmission,
+		refresh = beams.coneRefresh,
+		step = beams.coneStep,
 	}
 	return headValues, laserValues, cones
 end
@@ -191,19 +202,44 @@ local function levelsOf(deps: Deps, show: RaveRigVenue.Handle): VenueHeadLevels.
 	})
 end
 
+-- the venue's plan module, or nil and why
+local function planOf(entry: HazeEntry): (unknown?, string?)
+	local name = entry.Plan
+	if name == nil then
+		return nil, "the venue names no Plan"
+	end
+	return VenuePlans.find(name)
+end
+
+-- the sky's DryZone module, or nil, warned
+local function dryZoneOf(deps: Deps): DryZoneModule?
+	local sky = ReplicatedStorage:FindFirstChild(SkyNames.Folder)
+	local found = if sky ~= nil then sky:FindFirstChild(SkyNames.Module.DryZone) else nil
+	if found == nil or not found:IsA("ModuleScript") then
+		deps.warn(MODULE .. " (" .. deps.venueId .. "): no DryZone module in the sky's folder")
+		return nil
+	end
+	local ok, loaded = pcall(require, found)
+	if not ok then
+		deps.warn(MODULE .. " (" .. deps.venueId .. "): DryZone failed to load (" .. tostring(loaded) .. ")")
+		return nil
+	end
+	return loaded :: DryZoneModule
+end
+
 -- the venue's haze values and plan, or nil and why (the header's)
-local function hazeInputs(entry: HazeEntry): (StadiumHaze.Values?, StadiumHaze.PlanInput?, string?)
-	local haze, name = entry.Haze, entry.Plan
+local function hazeInputs(
+	entry: HazeEntry,
+	plan: unknown?,
+	missing: string?
+): (StadiumHaze.Values?, StadiumHaze.PlanInput?, string?)
+	local haze = entry.Haze
 	if haze == nil then
 		return nil, nil, "the venue has no Haze"
 	end
 	if type(haze) ~= "table" then
 		return nil, nil, "the venue's Haze is not a table"
 	end
-	if name == nil then
-		return nil, nil, "the venue names no Plan"
-	end
-	local plan, missing = VenuePlans.find(name)
 	if plan == nil then
 		return nil, nil, missing
 	end
@@ -211,8 +247,8 @@ local function hazeInputs(entry: HazeEntry): (StadiumHaze.Values?, StadiumHaze.P
 end
 
 -- the bowl's haze, started, or nil, warned, when the venue's inputs are missing
-local function hazeOf(deps: Deps): StadiumHaze.Handle?
-	local haze, plan, why = hazeInputs(deps.venue)
+local function hazeOf(deps: Deps, venuePlan: unknown?, missing: string?): StadiumHaze.Handle?
+	local haze, plan, why = hazeInputs(deps.venue, venuePlan, missing)
 	if haze == nil or plan == nil then
 		local reason = if why ~= nil then why else "its haze inputs are missing"
 		deps.warn(MODULE .. " (" .. deps.venueId .. "): " .. reason .. "; the bowl has no haze")
@@ -315,15 +351,25 @@ function VenueRigSession.start(deps: Deps): Session
 	local scope = Scope.new()
 	local beams = VenueBeams.of(deps.venue, ClubWarn.new(MODULE, deps.warn))
 	local heads, lasers, cones = values(deps.venue, beams)
-	local rig = StadiumRig.new(
-		deps.rig,
-		{ manifest = show.manifest, heads = heads, lasers = lasers, cones = cones, warn = deps.warn }
-	)
+	local plan, missing = planOf(deps.venue)
+	if plan == nil then
+		local reason = if missing ~= nil then missing else "no plan"
+		deps.warn(MODULE .. " (" .. deps.venueId .. "): " .. reason .. "; the lasers cast with no limit")
+	end
+	local rig = StadiumRig.new(deps.rig, {
+		manifest = show.manifest,
+		heads = heads,
+		lasers = lasers,
+		cones = cones,
+		plan = if plan ~= nil then plan :: StadiumLaserStops.Plan else nil,
+		dryZone = dryZoneOf(deps),
+		warn = deps.warn,
+	})
 	scope:add(function()
 		StadiumRig.close(rig)
 	end)
 	StadiumRig.watch(rig, scope)
-	local haze = hazeOf(deps)
+	local haze = hazeOf(deps, plan, missing)
 	if haze ~= nil then
 		scope:add(function()
 			StadiumHaze.stop(haze)
