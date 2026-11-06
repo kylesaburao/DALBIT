@@ -96,6 +96,7 @@ local MODULES: { [string]: any } = {
 		end,
 	},
 	["./ClubRave"] = clubRave,
+	["./ClubSweep"] = require("../client/ClubSweep"),
 	["./LaserSystem"] = laserSystem,
 	["./RaveRigState"] = {},
 	["./RigCache"] = {},
