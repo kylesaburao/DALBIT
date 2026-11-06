@@ -2046,11 +2046,30 @@ ECLIPSE LIGHTS    The staff's LIGHTS cues (b4 features design item 1),
                   each have their own channel, LightsConfettiAt and
                   LightsFogAt (server time), and run beside the running
                   cue, never ending it. A kind that isn't one is
-                  refused (false, no warning). A CONFETTI or FOG BLAST
-                  pressed inside the stadium's Zone (VenueAt on the root part)
-                  stamps the same attributes on HanmadangLife, which
-                  StadiumBlasts shows; anywhere else, and every other kind,
-                  stays on ClubLife. On each client ClubLightsRig
+                  refused (false, no warning). Every kind follows the
+                  venue: pressed inside the stadium's Zone (VenueAt on the
+                  root part) it stamps the same attributes on HanmadangLife,
+                  which StadiumBlasts (CONFETTI, FOG BLAST) and
+                  StadiumLightsCues (the rest, AUTO clearing them) show;
+                  anywhere else it stays on ClubLife. In the stadium, over
+                  ClubLightsRules' timing and on the rig's own session:
+                  BLACKOUT DROP holds the heads (still moving with the
+                  show), cones, lasers, strips and bars dark, the washes
+                  and cabinets off, until the next
+                  mapped drop's lead (or its give-up), then all return at
+                  once; STROBE BURST flashes the strips and bars (the
+                  stadium has no strobes) for 4 s at the rig's 3-a-second
+                  cap, counted from its LightsAt, steady under reduce
+                  motion, and holds the heads, cones, lasers, washes and
+                  cabinets exactly as they stand (level, pose, colour) so
+                  that gate is the only flash there; LASER SWEEP lights every laser for 8 bars at the
+                  track's tempo (15 s with none), RaveLasers' unison at the
+                  Rave level (one swing, tilt and period), nothing under
+                  reduce motion. The show still steps beneath; no music or
+                  the session's end clears it, and a client arriving
+                  mid-cue takes it on the next frame. It sets
+                  ClubLightsRunning too, never ClubLightsSweep.
+                  On each client ClubLightsRig
                   (ReplicatedStorage.DalbitClub, RunContext Client) shows it
                   through ClubLightsRules, and is the only runtime writer of
                   the rig's Cue: BLACKOUT DROP sets Off until the next
@@ -2421,12 +2440,16 @@ Weather sounds (brief 34): WeatherSound (server) publishes the place areas and
 the drone hum points on ReplicatedStorage.SoundSync.Weather; the client
 WeatherSound wires four parts, all under AMBIENCE. ThunderSound plays thunder on
 SkySync FlashAt and FlashStrength, its reach by place: full in the portal, the
-Sky Garden, the street and the open air; muffled on the main floor; faint on
-the lower floor and in UMBRA; none in ECLIPSE. DroneHum hums at the portal's
+Sky Garden, the street, the stadium's open air and the open air; muffled on
+the main floor and under the stadium's roof; faint on the lower floor and in
+UMBRA; none in ECLIPSE. Under the roof is the rain's own rule: the sky's
+DryZoneLive over SeoulShowPlan.Roof.DryZone (WeatherPlace.roofedAt), so sound
+and rain agree. DroneHum hums at the portal's
 two open ends and the Sky Garden's guard lines from DronesStart to DronesEnd.
 BuskerSound plays the guitar on parts tagged DalbitBusker while their Playing
 attribute is true. WetSteps (the Footsteps script's) gives steps on outdoor
-floors with no roof overhead the wet group while it rains.
+floors with no roof overhead, and not under the stadium's roof, the wet group
+while it rains.
 Runtime scripts, not building geometry (Rojo maps them from studio/sound/):
   ServerScriptService.DalbitSound  Playlists (ModuleScript: the shuffle;
         skip, pick, pause, resume and setList for the staff and a phase 6
@@ -2516,7 +2539,18 @@ does not build them, so the Building snapshot is unchanged.
         change; with no change coming it walks back, warned. A play is the
         count of track changes, since the playlist shuffles; a change during
         a swap waits for it to end. A DJ's hype move differs from the others'
-        on stage while Dances has enough;
+        on stage while Dances has enough. Standing, each DJ carries the DjRole
+        attribute as ECLIPSE's do: DjPrimary on the headliner, for the clients'
+        drop hands-up (DjHandsUp), DjHype on a hype DJ, none on a walk or a
+        swap. On a drop each hype DJ plays its drop move and says its hype
+        line as the move starts (ClubLifeSpeech.hype);
+        VenueDance (the venue's crowd and DJs on one ClubDance controller and
+        its music tick, on the venue's shared beat: the crowd's moves,
+        moments, pairs and glowsticks by ClubDance's rules, each DJ's act
+        drawn by VenueStage at its controller's speed and beat lock; offline
+        test venuedance.luau), VenueConfig (publishes the venue's
+        Configuration, its tracks' tempos and cue maps, for its clients;
+        offline test venueconfig.luau),
         VenueSignals (the level attribute and the clock), VenueLooks (a
         venue's look list by name), ClubLifeLevel and ClubLifeExtras
         (ECLIPSE's level and its extras), ClubLifeExit (the lift front's
@@ -2532,11 +2566,24 @@ does not build them, so the Building snapshot is unchanged.
         restPose), Claims (who holds which seat or pit spot), ClubSpots
         (the pit's dancing spots) and Clubbers (the experienced clubbers'
         rules, below).
-  ReplicatedStorage.DalbitClub     ClubShake (camera shake, the DJs' drop
-        moves) and DanceHud (the DANCE disc, everywhere: every dance on
-        the tabs CLUB, HARD and MORE, RANDOM, GLOWSTICKS, the SPEED slider
-        and, in ECLIPSE, SHAKE) and DjGear (the DJs at their gear):
-        Scripts with RunContext Client. DjPlan (ModuleScript, pure): the
+  ReplicatedStorage.DalbitClub     ClubShake (camera shake in any show
+        venue, the primary DJ's drop hands-up, DjHandsUp) and DanceHud (the
+        DANCE disc, everywhere: every dance on the tabs CLUB, HARD and MORE,
+        RANDOM, GLOWSTICKS, the SPEED slider and, in any show venue, SHAKE)
+        and DanceBounce (the per-beat bounce in the venue the player is in)
+        and DjGear (the DJs at their gear): Scripts with RunContext Client.
+        Which venue a client is in is VenueHere's (over the pure
+        VenueHereRules: ECLIPSE first, then each Kit.ShowVenues entry with a
+        Names.Config, by the box and vestibule its Configuration publishes,
+        ReplicatedStorage.ClubLife for ECLIPSE, VenueConfig's for any other);
+        ClubThrow asks it too. VenueAt answers from a plan's Zone instead,
+        for the STAFF LIGHTS press (ClubLights), since a plan needs nothing
+        published and ECLIPSE has no plan Zone, and is the one home of the
+        rule for a venue's Configuration name. VenueSets holds a client
+        script's per-venue pieces, built on first use, and VenueMusic reads
+        a venue's AudioPlayer; DanceHudVenue keeps the venue the DANCE HUD
+        shows. A venue's own set runs only while the player is in it;
+        ECLIPSE's runs wherever the player is. DjPlan (ModuleScript, pure): the
         gear schedule; DjPlanGrid (ModuleScript, pure): its bar lines,
         on a beat map or a constant tempo from the first downbeat;
         DjGearTimes (ModuleScript, generated by
@@ -2552,7 +2599,7 @@ does not build them, so the Building snapshot is unchanged.
         Show/TrackData) and its semantic events (Show/Semantic), on the
         server (ClubLifeDeps) and on each client. ClubBeatPlace
         (ModuleScript): the clients' one Source per venue, built once
-        from ReplicatedStorage.ClubLife, shared by ClubShake,
+        from that venue's Configuration, shared by ClubShake,
         DanceBounce, DjGear and the players' DancePlay.
   ReplicatedStorage.ClubLife       Configuration of attributes ClubLife sets:
         one per Kit.ClubLife.Client entry (CueMap_<key> per ECLIPSE track:
@@ -2900,8 +2947,9 @@ does not build them, so the Building snapshot is unchanged.
         bar's downbeat for a loop of 4 beats or more), and every LockTick
         ClubDance's lock sets its rate again and, while hyped, nudges its
         speed back onto the beat (DanceTempo.steer, within LockClamp). While
-        hyped each client's DanceBounce (ReplicatedStorage.DalbitClub) dips
-        every dancer's root on each beat (DanceTempo.dip; none for an
+        the venue the player is in is hyped (outside them all, ECLIPSE) each
+        client's DanceBounce (ReplicatedStorage.DalbitClub) dips every
+        dancer's root in that venue on each beat (DanceTempo.dip; none for an
         airborne move, for the DJs' deck loops DjDecks and DjHeadphone,
         Kit.ClubLife.BounceSkip, so their hands stay on the decks, or with
         reduce motion on). With ShowBeat.Dancers on and a shared beat for
@@ -2936,16 +2984,17 @@ does not build them, so the Building snapshot is unchanged.
         ClubberHard times as much, always joins a moment and carries sticks
         StickClubber times as often. ClubDance never times a cue map: it
         hears the Drop signal. DECISIONS 16-1 to 16-17.
-  Glowstick throw   (b4 features item 6, club only) ClubThrow
+  Glowstick throw   (b4 features item 6, any show venue) ClubThrow
         (ServerScriptService.DalbitClub; values ClubThrowConfig, pure
         rules ClubThrowRules, names ReplicatedStorage.DalbitClub's
         ClubThrowNames; offline tests studio/club/tests/clubthrow.luau)
-        owns the thrown sticks. A player with GLOWSTICKS on in the club
-        (the club box less its vestibule) presses THROW in the DANCE
+        owns the thrown sticks. A player with GLOWSTICKS on in a show
+        venue (VenueHere.at: its box less its vestibule; a venue not
+        published holds nobody) presses THROW in the DANCE
         panel; the client sends the camera's look through the Sticks
         remote (Kit.Emotes.RemoteSticks, the player system's, which checks
         the verb, the aim and the player) to ClubThrow.throw, which refuses
-        outside the club or within Gap of that player's last throw.
+        outside every show venue or within Gap of that player's last throw.
         The OverarmThrow animation plays on the thrower's Animator and the
         stick leaves the right hand at its Release marker (ReleaseTime
         without one); while AnimId is 0 (not uploaded) it leaves at once.
@@ -2983,12 +3032,12 @@ does not build them, so the Building snapshot is unchanged.
         three default dances, Classic 1 to 3), the open tab a solid violet
         fill; a row with RANDOM at the left (a row action: random dances,
         changing as often as the NPCs do) and the GLOWSTICKS switch at the
-        right; in ECLIPSE with glowsticks on, THROW across the row under it
+        right; in a show venue with glowsticks on, THROW across the row under it
         (the glowstick throw, unavailable for the throw gap after a press);
         SPEED with its readout in X ("1X", "1.5X"), its rail labelled 0.5X,
-        1X, 1.5X and 2X and notched only at the stops (in ECLIPSE the
+        1X, 1.5X and 2X and notched only at the stops (in a show venue the
         move's on-beat steps, where a drag snaps; smooth outside); in
-        ECLIPSE only, SHAKE under SPEED, its readout a whole percent of
+        a show venue only, SHAKE under SPEED, its readout a whole percent of
         the tuned shake ("40%", 0% to 200%) and no rail labels, as the
         spec draws it (the player attribute ClubShakeScale, which scales
         the camera shake); then a
@@ -3000,11 +3049,12 @@ does not build them, so the Building snapshot is unchanged.
         own spans both columns on a row of its own after the tab's single
         chips, with its name, a lock and its price, unavailable in look; a
         tap on it opens the MOON panel's SHOP at that dance (its chip stays
-        pressable, ProfileState.openShop). In ECLIPSE (the LocalPlayer
-        attribute InEclipse, Kit.ClubLife.Client.InClubAttribute, which
-        DanceHud keeps from the club box) the dances follow the music, and
-        while the disc is lit with the Rig streamed in it breathes with the
-        Rig's Swell like the halo's glow (its violet ring from the halo's
+        pressable, ProfileState.openShop). In a show venue (DanceHudVenue,
+        from VenueHere.at; each venue's Names.InVenue LocalPlayer attribute
+        is true inside it alone, ECLIPSE's InEclipse,
+        Kit.ClubLife.Client.InClubAttribute) the dances follow that venue's
+        music, and while the disc is lit with the venue's rig streamed in it
+        breathes with that rig's Swell like the halo's glow (its violet ring from the halo's
         GlowMin to full; EdgeDisc.level). The
         player's own JOIN prompt for the pair is marked PromptOff
         (HudNames.Attr) as it arrives, so the house prompt look leaves it
@@ -3014,8 +3064,9 @@ does not build them, so the Building snapshot is unchanged.
         only.
   Rig signal   ClubRig sets client-local attributes on the Rig model: Swell
         (0..1), Beat (0..1 bass envelope), Burst (boolean) and Drop (+1 per
-        drop); DanceHud reads Swell for the DANCE disc's breath, and
-        ClubShake reads them while ShowBeat.Shake is off or the shared
+        drop); DanceHud reads Swell for the DANCE disc's breath (any other
+        venue's rig has no ClubRig: VenueRigSession writes its Swell from
+        the frame's energy), and in ECLIPSE ClubShake reads them while ShowBeat.Shake is off or the shared
         beat gives it no signal (no source, no song position, no Track
         for the key, each warned once, or no AudioPlayer streamed in).
         With it on and a playing track, the shake's pulse is the grid
@@ -3024,8 +3075,12 @@ does not build them, so the Building snapshot is unchanged.
         the semantic stream's energy (ClubBeat.state), and its jolt and
         the primary DJ's drop hands-up come on each peak event (a drop
         cue) a ClubBeat follower crosses, so a join or seek replays
-        none; that signal needs no Rig. The shake is club-only (not the
-        vestibule), strongest in the pit.
+        none; that signal needs no Rig. Any other venue has only that
+        signal: with its switch off or no grid it has no shake, warned once.
+        The shake runs in the venue the player is in (VenueHere.at, not a
+        vestibule), strongest in the pit; on a venue's peak its primary DJ
+        plays the hands-up (DjHandsUp, in the stadium the headliner while it
+        stands at a counter).
   Shared beat  ClubBeat (ReplicatedStorage.DalbitClub, brief 41 item 20;
         docs/detail-notes/show-control/b4-consumers-contract.md) gives
         the club's consumers the show's beat (Show/Beat over
@@ -3047,8 +3102,8 @@ does not build them, so the Building snapshot is unchanged.
             map, the B2B phrases from its drops and the track's tempo.
   Values       Kit.ClubLife holds every tunable (animation ids, timings,
         physics, shake, slider range) with its reason; geometry comes from
-        Plan. NPC animation is played on the server except the primary
-        DJ's drop hands-up (client-side, ClubShake).
+        Plan. NPC animation is played on the server except a venue's
+        primary DJ's drop hands-up (client-side, ClubShake's DjHandsUp).
 
 HOUSE LIFE (phase 6a)
 The house's customers and staff (docs/detail-notes/6a): runtime scripts,
@@ -3743,7 +3798,7 @@ the venue's setting or event, and the show system's crowds read it. The
 rows follow the Configuration, never the tap. The one set of rules is
 ReplicatedStorage.DalbitSky.VenueCrowdRules (offline test
 studio/sky/tests/venuecrowd.luau).
-LIGHTS (PanelLights), after CROWD (the spec doesn't draw it; brief 36 answer 12 keeps it, in the spec's components): BLACKOUT DROP, STROBE BURST, LASER SWEEP, FOG BLAST, AUTO, CONFETTI as card-footer actions two to a row in an equal grid, as TELEPORT (ClubLightsNames.KINDS and Label); an action sends ("Lights", kind) and /lights <kind> (LightsRow.Commands, any case) does the same, through the same request and checks, the kind checked against KINDS, to ServerScriptService.DalbitClub.ClubLights.request (section ECLIPSE LIGHTS); never locked, so event nights take it too; the running cue's action is lit as this client's ClubLightsRig shows it (the local player's ClubLightsRunning, the rig's own end: BLACKOUT DROP at its drop, LASER SWEEP after its bars), else AUTO, and the heading names it; FOG BLAST and CONFETTI are momentary actions beside it, each lit from its own channel's stamp (LightsFogAt, LightsConfettiAt) for its length (ClubLightsConfig.FogSeconds, ClubBlastsConfig.Confetti.Seconds; LightsRow.window), then at rest.
+LIGHTS (PanelLights), after CROWD (the spec doesn't draw it; brief 36 answer 12 keeps it, in the spec's components): BLACKOUT DROP, STROBE BURST, LASER SWEEP, FOG BLAST, AUTO, CONFETTI as card-footer actions two to a row in an equal grid, as TELEPORT (ClubLightsNames.KINDS and Label); an action sends ("Lights", kind) and /lights <kind> (LightsRow.Commands, any case) does the same, through the same request and checks, the kind checked against KINDS, to ServerScriptService.DalbitClub.ClubLights.request (section ECLIPSE LIGHTS); never locked, so event nights take it too; the kind follows the venue the player stands in (ClubLights.venueOf); the running cue's action is lit as this client shows it, ECLIPSE's ClubLightsRig or the stadium's StadiumLightsCues (the local player's ClubLightsRunning, the rig's own end: BLACKOUT DROP at its drop, LASER SWEEP after its bars), else AUTO, and the heading names it; FOG BLAST and CONFETTI are momentary actions beside it, each lit from its own channel's stamp (LightsFogAt, LightsConfettiAt) for its length (ClubLightsConfig.FogSeconds, ClubBlastsConfig.Confetti.Seconds; LightsRow.window), then at rest.
 BANNER: a full-width text field (HudInputs.field, the staff's own case; at
 most Kit.Atmosphere.Banner.Max, 100, characters), then SEND across the row
 (or Enter); the heading shows SHOWING while a banner is up (BannerAt over
@@ -3888,7 +3943,7 @@ uploads). The NPC diners use the same ids (b1).
 Players' dances (brief 18 items 16 and 34): the DANCE panel's dances (on its tabs
 CLUB, HARD and MORE, a grouping apart from the crowd's Kit.ClubLife.Moves sets)
 play through ReplicatedStorage.DalbitPlayer.DancePlay, by the crowd's rule
-(DanceTempo, brief 18 item 33): in ECLIPSE the panel's speed slider (the
+(DanceTempo, brief 18 item 33): in a show venue the panel's speed slider (the
 player attribute Kit.Emotes.SpeedAttribute) steps through the on-beat steps the
 move offers (DanceTempo.scales: Kit.ClubLife.SliderSteps 0.5x, 1x, 1.5x and,
 for a double-time move only (HardCycle under its own beats), DoubleStep 2x, its
@@ -6155,7 +6210,8 @@ Disc          MOON, between EMOTE and PHOTO among the right-edge discs
               slot (EdgeDisc scales its drawing to it). MoonRing sets its
               look (MoonRules.disc): lit while the panel is open; at rest it
               breathes (BreathePeriod); it pulses (PulsePeriod) while
-              something is new: an event is on (SkySync's Event) or the
+              something is new: an event is on (SkySync's Event, or a
+              venue's own: MoonVenueEvents, the stadium's) or the
               welcome runs (State's welcome, once a session, PulseBreaths
               (2) of Kit.Events' 3 s breaths). EdgeDisc holds it still with
               REDUCE MOTION on.
@@ -6294,6 +6350,10 @@ ALBUM         The star roster's cards in a grid AlbumColumns (3) across,
               width (a Footer action; answer 10), for the tapped card: lit
               while the character holds it, a tap putting it away;
               unavailable with no collected card tapped.
+VISIT         Each area once ever (Kit.Profile.VisitAreas; ProfileAreas' boxes):
+              the Stadium area is the plan's venue zone (Production.Spots.Zone),
+              tried before the Street. Its toast is VISIT and its points; each
+              counts in VENUES VISITED.
 STATS         State's statRows, one section per group under its heading (AT
               THE TABLE, ON SHIFT, OUT AND ABOUT), a rule between; fact rows
               FactHeight tall, RowGap apart, the label Secondary and the
@@ -6302,7 +6362,10 @@ STATS         State's statRows, one section per group under its heading (AT
 EVENTS        EVENT: ON or OFF on the heading (the state Secondary); while
               on, STARTED BY AUTOMATIC (SkySync's EventLocked: the event
               night's own) or STAFF (Event without the lock), and ENDS with
-              AT DAWN or UNTIL STAFF END IT.
+              AT DAWN or UNTIL STAFF END IT. A venue's own event
+              (MoonVenueEvents: Kit.ShowCrowd's ownEvent, the stadium's) also
+              turns the state ON, STAFF and UNTIL STAFF END IT with the
+              house's off, and shows a row while on: its label over ON.
               SCHEDULE: EVERY 3 NIGHTS on the heading (EventNights'
               Cadence); then the next ScheduleCount (3) event nights, each
               its number (NIGHT 6) and when: TONIGHT (that row Primary),
@@ -6313,7 +6376,8 @@ EVENTS        EVENT: ON or OFF on the heading (the state Secondary); while
               else CLEAR) and CROWD (ReplicatedStorage.DalbitNpcs.Crowd's
               Level, NORMAL while it is absent).
               While shown it updates every Refresh (0.5 s) and at once when
-              SkySync's Event, EventLocked or night count changes.
+              SkySync's Event, EventLocked or night count or a venue's own
+              event changes.
 Schedule      This server's own night count, the server's: SkySync's
               NightCount (EventNights' CountAttribute: the nights the sky
               has entered, 0 before its first dusk) and NightDark
@@ -7245,8 +7309,11 @@ Fixtures       364 rows: 72 heads (24 pylon, 16 on each of the three head
                by the three radial trusses and their mid-lines. Lights, beams
                and emitters are built dark until the show runs, except the
                LED strips (built steadily lit; the show drives them, "Show
-               look" below) and the Tower white strips on the megacolumns and
-               ring undersides (always lit). Fixture models
+               look" below), the Tower white lines under the rings (built
+               steadily lit in Frame's RingLines chunk; while the show runs
+               StadiumStrips moves and tints each with the side strip beside
+               it) and the Tower white strips on the megacolumns (always lit).
+               Fixture models
                carry FixtureId, FixtureFamily, FixtureGroup and FixtureSector;
                strip parts ShowDomain and ShowSample. SeoulProduction.luau
                marks the rig (VenueNames Tag.Rig, Attr.Venue) and each LED run
@@ -7256,8 +7323,8 @@ Show data      SeoulShowPlan.Production: Fixtures, Zones (floor, sector.1..6,
                ArchDomains (the 30 LED runs, radius a share of the widest
                ring's mid radius). The manifest builder
                SeoulManifest (studio/club/client) emits the heads only. The
-               venue id is hanmadang; its Kit.ShowVenues entry is on
-               seoul-s3-kit until b1's venue contract is on main.
+               venue id is hanmadang; its entry is
+               Kit.ShowVenues.hanmadang.
 Spots          Counters (10, in plan azimuth order: Station, Stand) and
                Approach (from the deck's centre opening to each Stand) for
                the DJs; Floor for the crowd (an annulus round the root, InnerR
@@ -7277,11 +7344,14 @@ Sound          SeoulProduction builds the stadium's music zone last, through
                missing input warns and builds no music.
 Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                46), values in Kit.ShowVenues.hanmadang's Beams and Haze.
-               Colours follow ECLIPSE's rules: white, violet, red and blue,
-               one accent at a time across the stadium, through the room
-               frame's accent and roles and VenueColours, for heads, cones,
-               floor patches and laser beams. Laser lenses keep their built
-               colour. Each head's light is a 14-degree cone of 6 ribbon
+               Mostly colour, white on hits: violet, red and blue, one accent
+               at a time across the stadium, through the room frame's accent
+               and roles and VenueColours, for heads (their lenses too),
+               cones, floor patches, laser beams, strips, bars and tower
+               lines, on BASELINE and under reduce motion too. The heads go
+               white on the frames the lasers do (an accepted stab or
+               heartbeat), the strips on an accepted arch flash (the room's
+               strobe strength). Laser lenses keep their built colour. Each head's light is a 14-degree cone of 6 ribbon
                Beams (FaceCamera off) on a client carrier outside the rig,
                with one soft pool where the lens axis lands: a fan of 12
                wedge Beams on a see-through part, an ellipse along the lean,
@@ -7295,9 +7365,12 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                a hit, its stop on the plane of what the axis hit. So no
                ribbon reaches the floor's surface at any tilt, streamed in
                or not.
-               The 30 LED strip runs, the 24 LED bars' lenses and the 10
+               The 30 LED strip runs, the 24 LED bars' lenses, the 10
                platform reveals (every part of a Reveal model, each a child
-               of the Stadium section, found by name) take ECLIPSE's one LED
+               of the Stadium section, found by name) and the rings' underside
+               lines (every part of Frame's RingLines chunk, found by name,
+               each on the sample of the side strip nearest it: UndersideMap)
+               take ECLIPSE's one LED
                path (StadiumStrips over ClubRigLed.show; RoomLed on a bus of
                the session's own): one room domain a run and a ring domain
                each for the bars and the reveals (SeoulRoom), each part's
@@ -7305,9 +7378,9 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                row, else the wall's own patterns on the level (the frame's
                energy over its running peak for the track, eased over
                LED_SMOOTH: VenueLevel, ClubRig's meaning); steady at LedPeak
-               under reduce motion. Their Color tints toward the frame's accent by
-               the domain's accent share in ColorSteps steps (StepTint, the
-               halo's rule too), built on BASELINE and under reduce motion.
+               under reduce motion. Their Color is the frame's accent in
+               ColorSteps steps (StepTint, the halo's rule too), and white on a
+               hit, reveals too.
                Every ShowFixture-tagged run of the venue is taken as it
                streams in, wherever it stands; a run whose domain has no
                fixture stays as built, warned once. With no music everything goes back as built.
@@ -7325,19 +7398,43 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                handing back; BeamCast casts a beam and places its end; the
                aims come in from LaserAims (ECLIPSE's club sweep, rave and
                room frames) and LaserFan (the stadium). ClubRigLasers is the
-               thin forward ClubRig requires. A stadium beam runs across its
-               built fan by the ray's x at its built rise and at most its
-               built reach (the ray's y isn't read), 5 times wider at
-               Brightness 10000 and LightEmission 1. It stops at the first
-               thing it hits: any part outside the rig, a Speaker fixture or
-               another pylon's Compound. Its own pylon's speakers and
-               Compound and the rig's whole Frame (Frame.PaSteel too) don't
-               stop it (StadiumLaserStops). A still beam recasts every
-               ConeRefresh seconds. Only where the cast hits nothing, BeamLimit
-               stands in for what isn't streamed in: the roof's dry zone
-               outline and the floor from the plan. Since the rise is fixed
-               and a cast only shortens a beam, none goes under the build's
-               LaserMinZ.
+               thin forward ClubRig requires. A stadium beam aims far beyond
+               its built fan (LaserScan): its pan centres on the bowl's centre
+               from its lens, by the ray's x, LaserPanOut either way for Out
+               and Down and LaserPanIn for Wall and Speaker, and the ray's y
+               takes its class's LaserPitch window, from just over heads up
+               onto the roof's underside. The lens never turns: only the end
+               attachment moves, so a beam can leave a lens built facing
+               elsewhere, and a Speaker lens has no aim at a speaker. It is at
+               most LaserReach long, 5 times wider at Brightness 10000 and
+               LightEmission 1; a beam showing a colour takes
+               LaserBrightnessColour instead, as a Beam washes to white at
+               high Brightness. It stops at the first thing it hits: any part
+               outside the rig, a Speaker fixture or another pylon's Compound.
+               Its own pylon's speakers and Compound and the rig's whole Frame
+               (Frame.PaSteel too) don't stop it (StadiumLaserStops). A still
+               beam recasts every ConeRefresh seconds. Only where the cast
+               hits nothing, BeamLimit stands in for what isn't streamed in:
+               the roof's dry zone outline, up to its ZTop for a lens above
+               ZMax, and the floor from the plan. A cast runs only as far as
+               BeamLimit.aboveHeads and clearOfLandings allow, so a beam aimed
+               down ends at the plan's LaserMinZ, still moving, and one that
+               would pass through a head on a pylon landing, its own pylon's
+               too, ends where it enters that landing's head height. The stadium
+               plays its own laser rows and tuning (brief 46 item 39,
+               Kit.ShowVenues.hanmadang.Show: Kit.ClubLife.Show with Rooms' laser
+               rows, Lasers and Families replaced, every other field the same
+               table; ECLIPSE's unchanged). Families is the stadium's own off
+               switches (brief 46 item 54), so one moves only this venue. Each scene keeps its pulse kind and its stab
+               or heartbeat period, so the flash plan's laser onsets are the same
+               as ECLIPSE's rows'. HAMMER's whole bowl swings as one and lands
+               at each end on the beat; HYPNOSIS, TIDAL, VOID and ORBIT chase
+               round the ring (the ring_chase relationship: a laser's phase
+               lags by its coordinate, one wave a period); ORBIT and AFTERGLOW
+               scan the roof's underside only (the roof_sweep look); VOID and
+               NOCTURNE stay slow with a beam on every laser. Its beams are
+               the show's accent (Lasers' accentRest), white only on an
+               accepted stab or heartbeat.
 Haze           36 emitter cells over the floor annulus, thin always and
                thicker with the set's energy (StadiumHaze, StadiumHazePlan). The
                8 cabinets' Outlet emitters run with the show (StadiumFixtures):
@@ -7355,7 +7452,7 @@ Blasts         CO2 jets, fog and confetti, particles on each client only
                RoomBlasts and on HanmadangLife's cue map peaks as ECLIPSE's do
                (BlastsPeakStep), the confetti on the stadium's own event
                (Event_hanmadang); the show's puffs blow the fog. STAFF's CONFETTI
-               and FOG BLAST pressed in the stadium stamp HanmadangLife.
+               and FOG BLAST pressed in the stadium stamp HanmadangLife, as every LIGHTS kind does.
 Values         Plan studs from the archive through s1's ctx (answer 39's
                transform); finishes Kit.Palette keys and
                K:SeoulTowers.TowerWhite only.
@@ -7591,5 +7688,7 @@ Rig (s3)       The roof reads the trusses and beam 002 from the archive
                an exposed member (its Exposed field) keeps dims.BEAM_GAP
                from the roof, every other member dims.FIXTURE_CLEAR.
 Rain           studio/sky's DryZone reads SeoulShowPlan.Roof.DryZone and
-               StreetRain scales its rate to zero under it (b1-dryroof).
+               StreetRain scales its rate to zero under it (b1-dryroof), through
+               DryZoneLive, which the weather sounds read too: muffled thunder
+               and dry steps under the roof.
 ]==]

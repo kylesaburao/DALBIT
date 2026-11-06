@@ -1,4 +1,7 @@
 --!strict
+-- Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulShow.luau studio/context/SeoulProduction.luau studio/context/SeoulProductionSound.luau studio/club/client/StadiumHeads.luau studio/club/client/LaserFan.luau studio/club/client/StadiumRig.luau studio/club/client/VenueRigSession.luau studio/context/seoul_production_fixtures.py studio/club/client/StadiumCones.luau studio/club/client/StadiumHaze.luau studio/club/client/VenuePlans.luau studio/club/client/BeamLimit.luau studio/club/client/StadiumLaserStops.luau studio/context/seoul_production_compounds.py studio/club/client/BeamCast.luau studio/club/client/LaserSystem.luau studio/context/seoul_production_rig.py studio/club/client/StadiumStrips.luau studio/club/client/ClubRigLed.luau studio/club/client/RigWatch.luau studio/club/client/StadiumFixtures.luau
+-- Prints PASS or FAIL per check, then "DONE ALL PASS" or errors on a failure.
 -- Offline test of the renderer for a show rig with no ClubRig script (brief 42 answers 143 and 144): StadiumRig, its
 -- StadiumHeads and LaserFan, and VenueRigSession, on the REAL stadium rig. SeoulProduction.build builds SeoulPlan's
 -- own Production (as studio/context/tests/seoul_production_real.luau does) on seoul_mock with the real Kit and
@@ -12,13 +15,17 @@
 --     (its light's face, +X) along its mount's forward (-Z), a positive pan turns it toward the mount's +X, tilt back
 --     to the rest points it straight down, and the slew moves at most the manifest's velocity a frame; lights and
 --     beams on and off with the intent's intensity, at Kit.Light.ClubHead's Brightness times the level, in
---     VenueColours' colour for it (a coloured intent the wash, a white one or the bus's white white), the SpotLight's
+--     VenueColours' colour for it (the wash, and white on a hit; the lens part too, its built Color back when dark), the SpotLight's
 --     angle from beamWidth (its built one without), every part moved in one BulkMoveTo a frame;
---   lasers: each beam on or off with its ray, its transparency, brightness and widths from the ray and the frame; with
---     no hit its end on the built line for its x, as long as built but for the streaming limit (BeamLimit); a stubbed
---     hit shortens a beam to the hit; another pylon's compound and speaker stop a beam, its own don't; a ring laser has
---     no own; a still beam doesn't recast before the refresh, a moved one does, a dark one doesn't and a relit one
---     does; a beam's end never lies under the lower of its origin and its built end at any x; an accent ray takes the accent where the level's lasers
+--   lasers: each beam on or off with its ray, its transparency, brightness and widths from the ray and the frame; on the
+--     real Kit's scan, at x 0 every class pans at the bowl's centre, x and y move yaw and pitch through the class's
+--     window, with no hit its end on that line at the reach but for the head clip and the streaming limit (BeamLimit),
+--     whose rules hold at the new angles (a pylon lens's rising beam at ZMax over the roof, a ring lens above ZMax at the
+--     radius, a floor never reached); a stubbed hit shortens a beam to the hit, at a moved aim too; another pylon's
+--     compound and speaker stop a beam, its own don't, at an inward aim too; a ring laser has no own; a still beam
+--     doesn't recast or write before the refresh, a moved one does, a y alone too, a dark one doesn't and a relit one
+--     does; at full down tilt no point of any beam goes under LaserMinZ, with or without a hit past it; over the x and y
+--     measured no point stands in a pylon landing's head height, the beam's own pylon's included; an accent ray takes the accent where the level's lasers
 --     take it, white otherwise, warning nothing, each colour's ColorSequence made once and rest clearing the colour memo;
 --   streaming: a head that leaves the rig is dropped and one that comes back is bound again;
 --   rest: every part back where built, every light and beam off, every laser end at its built place;
@@ -29,8 +36,8 @@
 --     music rests the rig dark and clears the bus's heads and wash, with one warning; stop disconnects everything, rests
 --     the rig and clears the bus's heads and wash; no show handle is idle, warned;
 --   a beam's lists hold a joining player's character, a respawned one and a body folder as each arrives;
---   the session's colours, Kit's by RoomSettings.Accents: heads, cones and patches follow frame.accent, a white intent
---     stays white, an accent ray takes the accent and a base ray white, and an ambient wash sample at the
+--   the session's colours, Kit's by RoomSettings.Accents: heads, cones and patches follow frame.accent whatever an intent's colour
+--     or the bus's white says, go white with a lit impact_white ray in the frame and only then, an accent ray takes the accent and a base ray white, and an ambient wash sample at the
 --     venue's floor gives exactly Kit's blue (off under reduce motion);
 --   the drawn cones (brief 44, StadiumCones over the session with hanmadang's Beams, every cone value set): every bound
 --     head has its carrier with N ribbons (the Beams' ConeBeams) and 2N attachments in the client cones folder outside
@@ -51,21 +58,26 @@
 --   the bowl's haze (brief 44, StadiumHaze over the session with hanmadang's Haze and its Plan module found in the shared
 --     folder): at start its folder is under workspace with one cell per StadiumHazePlan cell, each emitter at the thin
 --     rate; it stays thin with no energy, its rates rise frame by frame at an energy of 1, fall back to thin with no
---     music, and stop destroys the folder. The LED strips' and bars' checks are listed below the run line.
+--     music, and stop destroys the folder; the rig's Swell (the DANCE disc's breath) is a level in 0..1 at an energy of 1, unset with
+--     no music and at stop. The LED strips' and bars' checks are listed below the run line.
 -- The live path also needs Kit's switch-on (hanmadang's Show.Heads and Rave), a separate commit: the session's venue
 -- here is hanmadang's entry with ECLIPSE's Show and Rave, as answer 143 switches it on.
--- Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulShow.luau studio/context/SeoulProduction.luau studio/context/SeoulProductionSound.luau studio/club/client/StadiumHeads.luau studio/club/client/LaserFan.luau studio/club/client/StadiumRig.luau studio/club/client/VenueRigSession.luau studio/context/seoul_production_fixtures.py studio/club/client/StadiumCones.luau studio/club/client/StadiumHaze.luau studio/club/client/VenuePlans.luau studio/club/client/BeamLimit.luau studio/club/client/StadiumLaserStops.luau studio/context/seoul_production_compounds.py studio/club/client/BeamCast.luau studio/club/client/LaserSystem.luau studio/context/seoul_production_rig.py studio/club/client/StadiumStrips.luau studio/club/client/ClubRigLed.luau studio/club/client/RigWatch.luau studio/club/client/StadiumFixtures.luau
--- Prints PASS or FAIL per check, then "DONE ALL PASS" or errors on a failure.
 -- It also checks:
 --   the LED strips and bars (StadiumStrips, StepTint and ClubRigLed over the session, its fixtures SeoulRoom's): the part
 --     attributes' names are SeoulNames'; a stubbed frame's arch moves every strip's and bar's Transparency by its level and
---     tints its Color toward the frame's accent by its share, an accent change repaints, an unchanged step writes no
---     Color; a BASELINE frame runs the wall's own pattern in the built colour; reduce motion holds every part at LedPeak in
---     the built colour; a tagged model outside the rig and a tagged part alone are taken, another venue's aren't, with a
+--     gives every part the frame's accent, whatever the arch's shares, an accent change repaints, an unchanged step writes no
+--     Color, the room's strobe strength shows Kit's white for its frame (a reveal too) and no room shows the built colour; a BASELINE frame runs
+--     the wall's own pattern in the accent; reduce motion holds every part at LedPeak in the accent; a tagged model outside the rig and a tagged part alone are taken, another venue's aren't, with a
 --     rig that holds no run; a part or a whole run streaming out goes back as built and is rebound when it returns; bad
 --     attributes and a fixture with no part warn once; no music, and stop, restore Transparency and Color; LedWalls
 --     off leaves every part as built;
+--   the rings' underside lines (the real Frame's RingLines chunk, every Neon part of the Frame not in Columns, on the
+--     nearest side strip's sample by UndersideMap): the chunk names are the generator's; a frame's level and share move
+--     and tint them with that strip, all of allLit's checks above and below hold for them; the chunk or one line streaming
+--     out and back goes back as built and is rebound; the column-corner strips never change; on a small stand-in rig, a
+--     Frame arriving late, a line arriving before any strip, a nearer strip moving it and a strip leaving keeping it; no
+--     line warns once;
+--   UndersideMap alone: the nearest strip, an order of arrival changing nothing, a strip back again ignored, a line gone;
 --   the platform reveals (the real Stadium section's rows, its Reveal models streaming as the section's children): named by
 --     SeoulRoom.keys, every part moves, tints and restores with the strips above, and a model streaming out and back goes
 --     back as built and is rebound; the strips' level is the frame's energy over its peak, so a low energy passes the knee;
@@ -73,6 +85,12 @@
 --     the frame's wash colour at its breath and runs every cabinet at the frame's energy in the toned accent; BASELINE and
 --     reduce motion hold the washes at the floor, reduce motion the cabinets at Base; a wash or cabinet streaming out goes
 --     back as built and is rebound; no music, and stop, restore every value;
+--   the staff's LIGHTS cues (a stubbed StadiumLightsCues; their decisions studio/club/tests/show/stadium_lights.luau): render's
+--     over.dark holds every head and laser beam dark with the head moving on, over.lasers replace the room's; a dark
+--     cue leaves the washes and cabinets as built, a strips cue holds every strip, bar and reveal full or dark, and each comes
+--     back on the next frame; no music clears the cue and stop stops it; through a whole STROBE BURST on the real rules, over a
+--     frame whose heads and lasers pulse, no head, cone, laser, wash or cabinet changes (the same frames do without the cue)
+--     and the strips' flashes a second stay at or under the venue's Show.Flash.MaxRate;
 --   the forced scene: the rig's attribute (the venue's Show.ForceScene) reaches the frame's input as a SceneId, a bad
 --     value warns once and plays the plan, and clearing it returns to the plan.
 local kitSrc, partsSrc, readSrc, rowsSrc, showSrc, prodSrc, soundSrc, headsSrc, fanSrc, rigSrc, sessionSrc, pySrc, conesSrc, hazeSrc, plansSrc, limitSrc, stopsSrc, compoundsSrc, castSrc, systemSrc, framePySrc, stripsSrc, ledSrc, watchSrc, fixturesSrc =
@@ -106,12 +124,15 @@ local RoomWash = require("../client/RoomWash")
 local VenueColours = require("../client/VenueColours")
 local VenueHeadLevels = require("../client/VenueHeadLevels")
 local VenueBeams = require("../client/VenueBeams")
+local LaserScan = require("../client/LaserScan")
 local RoomBus = require("../client/RoomBus")
 local RoomLed = require("../client/RoomLed")
 local SeoulRoom = require("../client/SeoulRoom")
 local EclipseShow = require("../client/EclipseShow")
 local VenueLevel = require("../client/VenueLevel")
+local ClubNames = require("../client/ClubNames")
 local StepTint = require("../client/StepTint")
+local UndersideMap = require("../client/UndersideMap")
 local RoomNames = require("../client/Show/RoomNames")
 local ShowNames = require("../client/Show/ShowNames")
 local RoomTypes = require("../client/Show/RoomTypes")
@@ -154,6 +175,14 @@ check(
 check(
 	string.match(framePySrc, '\nPLACEMENT = "(%w+)"') == StadiumRigNames.FrameModel,
 	"the frame's PLACEMENT is StadiumRigNames.FrameModel"
+)
+check(
+	string.match(framePySrc, '\nCHUNK_RING_LINES = "(%w+)"') == StadiumRigNames.RingLinesChunk,
+	"the generator's CHUNK_RING_LINES is StadiumRigNames.RingLinesChunk"
+)
+check(
+	string.match(framePySrc, '\nCHUNK_SEP = "([^"]+)"') == StadiumRigNames.ChunkSep,
+	"the generator's CHUNK_SEP is StadiumRigNames.ChunkSep"
 )
 
 -- ---------------------------------------------------------------- the real build
@@ -291,6 +320,7 @@ modules.BeamCast = Mock.load(castSrc, "BeamCast", modules)
 modules.StadiumCones = Mock.load(conesSrc, "StadiumCones", modules)
 modules.BeamLimit = Mock.load(limitSrc, "BeamLimit", modules)
 modules.LaserSystem = Mock.load(systemSrc, "LaserSystem", modules)
+modules.LaserScan = LaserScan
 modules.LaserFan = Mock.load(fanSrc, "LaserFan", modules)
 modules.StadiumLaserStops = Mock.load(stopsSrc, "StadiumLaserStops", modules)
 local StadiumRig = Mock.load(rigSrc, "StadiumRig", modules)
@@ -310,6 +340,16 @@ local headValues = {
 	glowT = Kit.Detail.BEAM_GLOW_T,
 	steps = STEPS,
 }
+local realBeams = VenueBeams.of(
+	Kit.ShowVenues.hanmadang,
+	ClubWarn.new("stadium_render", function(message: string)
+		error(message)
+	end)
+)
+local scanClasses = VenueBeams.laserScan(realBeams)
+assert(scanClasses ~= nil, "the real Kit's stadium entry sets every scan field")
+local laserReach = realBeams.laserReach
+assert(laserReach ~= nil, "the real Kit's stadium entry sets LaserReach")
 local laserValues = {
 	laserT = Kit.ClubLife.Show.RoomClub.LaserT,
 	brightness = Kit.ClubLife.Show.RoomClub.LaserBrightness,
@@ -317,6 +357,8 @@ local laserValues = {
 	steps = STEPS,
 	refresh = 0.25,
 	step = 0.1,
+	scan = scanClasses,
+	reach = laserReach,
 }
 local sectionAdded, sectionRemoved = signal(), signal()
 section.ChildAdded, section.ChildRemoved = sectionAdded, sectionRemoved
@@ -342,7 +384,6 @@ local colours = VenueColours.new({
 	blue = BLUE,
 	accents = { [ACCENT_A] = VIOLET, [ACCENT_B] = RED },
 }, RaveBuses.new().ROLE, record)
-local whites: { [number]: boolean } = {}
 -- whether a Color3 shows the colour, in the level's steps per channel as a head's light writes it
 local function shows(c: any, v: ShowTypes.Vec3): boolean
 	return math.abs(c.R - FixturePose.level(v.x, STEPS)) < EPS
@@ -358,7 +399,6 @@ local rig = StadiumRig.new(rigModel, {
 	manifest = manifest,
 	heads = headValues,
 	lasers = laserValues,
-	headWhite = whites,
 	plan = SeoulShowPlan,
 	dryZone = DryZone,
 	bodies = { CROWD_ROOT },
@@ -560,7 +600,7 @@ local function laserFrame(fn: (k: number) -> RoomTypes.LaserRay, width: number, 
 	return {
 		heads = {},
 		headCount = 0,
-		room = { lasers = frames, hasLasers = true },
+		room = { lasers = frames, hasLasers = true, strobe = 0 },
 		row = {},
 		accent = ACCENT_A,
 		energy = 0,
@@ -590,11 +630,10 @@ StadiumRig.render(
 	colours,
 	1 / 60
 )
-local pattern, atBuilt, scaled = true, true, true
+local pattern, scaled = true, true
 for _, key in laserKeys do
 	for k, b in laserBeams(key) do
 		pattern = pattern and b.Enabled == (k % 2 == 1)
-		atBuilt = atBuilt and vecNear(b.Attachment1.Position, builtTargets[b.Attachment1], 1e-4)
 		if k % 2 == 1 then
 			scaled = scaled
 				and math.abs(b.Brightness - laserValues.brightness * 0.5) < EPS
@@ -604,6 +643,49 @@ for _, key in laserKeys do
 end
 check(pattern, "each laser beam is on or off with its ray")
 check(scaled, "a lit beam's brightness and transparency come from the frame and the room's values")
+
+-- a staff cue on top of the frame: dark holds every beam off, its laser frames replace the room's
+do
+	local function allBeams(on: boolean): boolean
+		for _, key in laserKeys do
+			for _, b in laserBeams(key) do
+				if b.Enabled ~= on then
+					return false
+				end
+			end
+		end
+		return true
+	end
+	local function rays(level: number): any
+		return laserFrame(function(k: number): RoomTypes.LaserRay
+			return { x = restX(k), y = 0.5, intensity = level, role = BASE, valid = true }
+		end, 2, 0.5)
+	end
+	local allLit, allOff = rays(1), rays(0)
+	StadiumRig.render(rig, allLit, colours, 1 / 60)
+	check(allBeams(true), "the room's frames light every beam")
+	StadiumRig.render(rig, allLit, colours, 1 / 60, { dark = true })
+	check(allBeams(false), "a dark cue holds every beam off over the room's frames")
+	StadiumRig.render(rig, allLit, colours, 1 / 60)
+	check(allBeams(true), "the frame after a dark cue every beam is back")
+	StadiumRig.render(rig, allOff, colours, 1 / 60, { dark = false, lasers = allLit.room.lasers })
+	check(allBeams(true), "a cue's laser frames replace the room's")
+	StadiumRig.render(rig, allOff, colours, 1 / 60, { dark = false })
+	check(allBeams(false), "a cue with no laser frames leaves the room's")
+	-- the heads under a dark cue: dark, still moving with the show, and lit where it stands the frame after
+	StadiumRig.render(rig, aimAll(0, 0, 1), colours, 1)
+	local lens = select(4, headParts(key1))
+	local aimed = lens.CFrame.RightVector
+	StadiumRig.render(rig, aimAll(0.5, 0, 1), colours, 1, { dark = true })
+	local turned = lens.CFrame.RightVector
+	check(spotOf(lens).Enabled == false, "a dark cue holds the heads dark")
+	check(
+		aimed.X ~= turned.X or aimed.Y ~= turned.Y or aimed.Z ~= turned.Z,
+		"a head moves on with its intent while dark"
+	)
+	StadiumRig.render(rig, aimAll(0.5, 0, 1), colours, 1)
+	check(spotOf(lens).Enabled == true, "the frame after a dark cue the heads are lit")
+end
 
 -- a laser's beam ends in the world, from its model's name and beam number
 local function laserEnd(key: string, k: number): (any, any, any)
@@ -616,21 +698,234 @@ end
 local BeamLimit = modules.BeamLimit
 local limit = rig.stops.limit
 check(limit ~= nil, "the plan and DryZone give the streaming limit")
--- with no hit: the beam's end is on its built line, the limit's allowed length along it
+-- the scan on the real plan: where a ray's x and y aim each laser
+local PROD = SeoulShowPlan.Production
+local FLOOR_CENTRE = PROD.Spots.Floor.Centre
+local ROOT_Z = SeoulShowPlan.Root.z
+local MIN_Y = ROOT_Z + PROD.LaserMinZ
+local TOP_Y = ROOT_Z + SeoulShowPlan.Roof.DryZone.ZMax
+local CEIL_Y = ROOT_Z + SeoulShowPlan.Roof.DryZone.ZTop
+local LANDINGS = BeamLimit.landings(PROD.Landings, ROOT_Z)
+local rowByKey: { [string]: any } = {}
+for _, row in PROD.Fixtures do
+	rowByKey[row.BindingKey] = row
+end
+local function windowOf(key: string): LaserScan.Window
+	local window = LaserScan.window(scanClasses, PROD.Names.LaserAim, rowByKey[key].Aim)
+	assert(window ~= nil, key)
+	return window
+end
+local ScanVector = Mock.load("return Vector3", "Vector3", {})
+-- the world line a laser's beam should run on at a ray's x and y
+local function lineOf(key: string, o: any, x: number, y: number): any
+	local window = windowOf(key)
+	local bearing = LaserScan.bearing(o.X, o.Z, FLOOR_CENTRE.x, FLOOR_CENTRE.y)
+	local dx, dy, dz = LaserScan.direction(bearing + x * window.pan, LaserScan.pitch(window, y))
+	return ScanVector.new(dx, dy, dz)
+end
+-- every ray lit at this x and y
+local function scanFrame(x: number, y: number): VenueShow.Frame
+	return laserFrame(function(_: number): RoomTypes.LaserRay
+		return { x = x, y = y, intensity = 1, role = BASE, valid = true }
+	end, 1, 1)
+end
+-- with no hit: the beam's end is on its scan line, at the reach but for the head clip and the limit
 local onLine, limited, cut = true, true, 0
-for _, key in laserKeys do
-	for k = 1, BEAMS, 2 do
-		local o, now, built = laserEnd(key, k)
-		local whole = built - o
-		local allowed = BeamLimit.allowed(limit, o.X, o.Y, o.Z, built.X, built.Y, built.Z)
-		onLine = onLine and vecNear(o + whole.Unit * (now - o).Magnitude, now, 1e-3)
-		limited = limited and math.abs((now - o).Magnitude - allowed) < 1e-3
-		cut += if allowed < whole.Magnitude - 1e-3 then 1 else 0
+for _, ray in { { 0, 0.5 }, { 1, 0.8 }, { -1, 0.2 }, { 0.5, 1 } } do
+	StadiumRig.render(rig, scanFrame(ray[1], ray[2]), colours, laserValues.refresh)
+	for _, key in laserKeys do
+		for k = 1, BEAMS, 2 do
+			local o, now = laserEnd(key, k)
+			local dir = lineOf(key, o, ray[1], ray[2])
+			local run = (now - o).Magnitude
+			local above = BeamLimit.aboveHeads(o.Y, dir.Y, laserReach, MIN_Y)
+			local whole = BeamLimit.clearOfLandings(LANDINGS, o.X, o.Y, o.Z, dir.X, dir.Y, dir.Z, above)
+			local at = dir * whole
+			local allowed = math.min(whole, BeamLimit.allowed(limit, o.X, o.Y, o.Z, o.X + at.X, o.Y + at.Y, o.Z + at.Z))
+			onLine = onLine and vecNear(o + dir * run, now, 1e-3)
+			limited = limited and math.abs(run - allowed) < 1e-3
+			cut += if allowed < whole - 1e-3 then 1 else 0
+		end
 	end
 end
-check(onLine, "with no hit a ray at its own fan place ends on its beam's built line")
-check(limited, "with no hit a beam is its built length but for the streaming limit")
+check(onLine, "with no hit a beam ends on its scan line")
+check(limited, "with no hit a beam runs to the reach but for the head clip and the streaming limit")
 check(cut > 0, `the streaming limit cuts beams the plan's roof or footprint stands in for ({cut})`)
+-- x 0 pans at the bowl's centre, for every class, whichever way the lens was built to face; the ends only move, no lens
+local atCentre, lensesStill = true, true
+local lensFrames: { [string]: any } = {}
+for _, key in laserKeys do
+	lensFrames[key] = models[key]:FindFirstChild(R.Lens).CFrame
+end
+StadiumRig.render(rig, scanFrame(0, 0.5), colours, laserValues.refresh)
+for _, key in laserKeys do
+	local lens = models[key]:FindFirstChild(R.Lens)
+	lensesStill = lensesStill and lens.CFrame == lensFrames[key]
+	for k = 1, BEAMS do
+		local o, now = laserEnd(key, k)
+		local d = now - o
+		local toCentre = math.atan2(o.Z + FLOOR_CENTRE.y, FLOOR_CENTRE.x - o.X)
+		local off = (math.atan2(-d.Z, d.X) - toCentre + math.pi) % (2 * math.pi) - math.pi
+		atCentre = atCentre and math.abs(off) < 1e-3
+	end
+end
+check(atCentre, "at x 0 every laser's beams pan at the bowl's centre")
+check(lensesStill, "the lens stays where it was built")
+-- the far ends of the windows: x the pan's half, y the class's low and high
+local panEdge, pitchEnds = true, true
+StadiumRig.render(rig, scanFrame(1, 1), colours, laserValues.refresh)
+for _, key in laserKeys do
+	local o, now = laserEnd(key, 1)
+	local d = (now - o).Unit
+	local window = windowOf(key)
+	local toCentre = math.atan2(o.Z + FLOOR_CENTRE.y, FLOOR_CENTRE.x - o.X)
+	local off = (math.atan2(-d.Z, d.X) - toCentre + math.pi) % (2 * math.pi) - math.pi
+	panEdge = panEdge and math.abs(off - window.pan) < 1e-3
+	pitchEnds = pitchEnds and math.abs(math.asin(d.Y) - window.high) < 1e-3
+end
+check(panEdge, "x 1 pans its class's half from the centre")
+check(pitchEnds, "y 1 tilts to its class's high")
+
+-- the plan's limits at the new angles, with no hit: at the steepest tilt a lens at or under ZMax whose beam crosses ZMax
+-- over the roof ends at it, and one above ZMax ends no further than the roof's top and the footprint's radius
+StadiumRig.render(rig, scanFrame(0, 1), colours, laserValues.refresh)
+local atTop, topCount, atRadius, radiusCount = true, 0, true, 0
+for _, key in laserKeys do
+	local o, now = laserEnd(key, 1)
+	if o.Y <= TOP_Y then
+		atTop = atTop and now.Y <= TOP_Y + 1e-3
+		topCount += 1
+	else
+		local dx, dz = now.X - limit.centreX, now.Z - limit.centreZ
+		atRadius = atRadius and math.sqrt(dx * dx + dz * dz) <= limit.radius + 1e-3 and now.Y <= CEIL_Y + 1e-3
+		radiusCount += 1
+	end
+end
+check(atTop and topCount > 0, `with no hit a rising beam from under ZMax ends at it over the roof ({topCount})`)
+check(atRadius and radiusCount > 0, `with no hit a lens above ZMax ends within the footprint and ZTop ({radiusCount})`)
+-- the landings on the real plan, over the angles measured: no sampled point of any beam stands in a landing's head height,
+-- and beams do end at landings, the beam's own pylon's among them
+local function inLanding(row: any, p: any): boolean
+	if p.Y > ROOT_Z + row.Limit then
+		return false
+	end
+	local yaw = math.rad(row.Yaw)
+	local ux, uy = math.cos(yaw), math.sin(yaw)
+	local rx, ry = p.X - row.C.x, -p.Z - row.C.y
+	-- a hair inside the box: a beam ends on its edge
+	return math.abs(rx * ux + ry * uy) < row.S.x / 2 - 1e-3 and math.abs(-rx * uy + ry * ux) < row.S.y / 2 - 1e-3
+end
+local clearOfHeads, shortByLanding, shortByOwn = true, 0, 0
+local PLATFORM_PYLON: { [number]: number } = {}
+for i = 1, #PROD.Landings do
+	-- the plan lists each pylon's landings in pylon order, the same number on each
+	PLATFORM_PYLON[i] = math.ceil(i / (#PROD.Landings / 8))
+end
+for _, x in { -1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1 } do
+	for _, y in { 0, 0.2, 0.4, 0.6, 0.8, 1 } do
+		StadiumRig.render(rig, scanFrame(x, y), colours, laserValues.refresh)
+		for _, key in laserKeys do
+			local o, now = laserEnd(key, 1)
+			local d, run = (now - o).Unit, (now - o).Magnitude
+			local at = 0
+			while at < run and o.Y + d.Y * at <= ROOT_Z + 72 do
+				for _, row in PROD.Landings do
+					clearOfHeads = clearOfHeads and not inLanding(row, o + d * at)
+				end
+				at += 2
+			end
+			local above = BeamLimit.aboveHeads(o.Y, d.Y, laserReach, MIN_Y)
+			if run < above - 1e-3 then
+				for i, row in PROD.Landings do
+					local one = BeamLimit.landings({ row }, ROOT_Z)
+					if math.abs(BeamLimit.clearOfLandings(one, o.X, o.Y, o.Z, d.X, d.Y, d.Z, above) - run) < 1e-3 then
+						shortByLanding += 1
+						shortByOwn += if PLATFORM_PYLON[i] == rowByKey[key].Pylon then 1 else 0
+					end
+				end
+			end
+		end
+	end
+end
+check(clearOfHeads, "no point of a beam stands in a landing's head height, at any x and y measured")
+check(
+	shortByLanding > shortByOwn and shortByOwn > 0,
+	`beams end at landings ({shortByLanding}), their own pylon's ({shortByOwn})`
+)
+-- full down tilt: above heads with no hit, and with a hit past the clip (the cast runs only to the clip); never under
+local aboveHeads, clipped = true, 0
+for _, stub in { "none", "floor" } do
+	laserHit = if stub == "floor"
+		then function(origin: any, dir: any): any
+			local toFloor = (ROOT_Z - origin.Y) / dir.Unit.Y
+			if dir.Unit.Y >= 0 or toFloor > dir.Magnitude then
+				return nil
+			end
+			return { Position = origin + dir.Unit * toFloor, Normal = dir.Unit, Distance = toFloor }
+		end
+		else nil
+	for _, x in { -1, -0.5, 0, 0.5, 1 } do
+		StadiumRig.render(rig, scanFrame(x, 0), colours, laserValues.refresh)
+		for _, key in laserKeys do
+			for k = 1, BEAMS do
+				local _, now = laserEnd(key, k)
+				aboveHeads = aboveHeads and now.Y >= MIN_Y - 1e-3
+				clipped += if math.abs(now.Y - MIN_Y) < 1e-3 then 1 else 0
+			end
+		end
+	end
+end
+laserHit = nil
+check(aboveHeads, "at full down tilt no point of a beam goes under LaserMinZ, with or without a hit past it")
+check(clipped > 0, `at full down tilt beams end at LaserMinZ, still on their line ({clipped})`)
+-- a clipped beam keeps moving: another x, its end moves at the same height
+local downKey: string? = nil
+for _, key in laserKeys do
+	if rowByKey[key].Aim == PROD.Names.LaserAim.Down then
+		downKey = key
+		break
+	end
+end
+assert(downKey ~= nil, "the plan has Down lasers")
+StadiumRig.render(rig, scanFrame(-0.5, 0), colours, laserValues.refresh)
+local _, clipA = laserEnd(downKey, 1)
+StadiumRig.render(rig, scanFrame(0.5, 0), colours, laserValues.refresh)
+local _, clipB = laserEnd(downKey, 1)
+check(
+	math.abs(clipA.Y - MIN_Y) < 1e-3 and math.abs(clipB.Y - MIN_Y) < 1e-3 and not vecNear(clipA, clipB),
+	"a beam clipped above heads still sweeps"
+)
+-- a stubbed hit shortens at a moved aim, nearer than any landing; the y alone moves it and casts; a still beam writes
+-- nothing before the refresh
+laserHit = function(origin: any, dir: any): any
+	return { Position = origin + dir.Unit * 2, Normal = dir.Unit, Distance = 2 }
+end
+StadiumRig.render(rig, scanFrame(0.7, 0.6), colours, laserValues.refresh)
+local shortAtMoved = true
+for _, key in laserKeys do
+	local o, now = laserEnd(key, 1)
+	shortAtMoved = shortAtMoved and math.abs((now - o).Magnitude - 2) < 1e-3
+end
+check(shortAtMoved, "a stubbed hit shortens a beam at a moved aim")
+laserCasts = 0
+StadiumRig.render(rig, scanFrame(0.7, 0.65), colours, 1 / 60)
+check(laserCasts == #laserKeys * BEAMS, `a y alone recasts ({laserCasts})`)
+local restingPositions: { [any]: any } = {}
+for _, key in laserKeys do
+	for _, b in laserBeams(key) do
+		restingPositions[b.Attachment1] = b.Attachment1.Position
+	end
+end
+laserCasts = 0
+StadiumRig.render(rig, scanFrame(0.7, 0.65), colours, laserValues.refresh / 2 - 1e-3)
+local unwritten = laserCasts == 0
+for _, key in laserKeys do
+	for _, b in laserBeams(key) do
+		unwritten = unwritten and b.Attachment1.Position == restingPositions[b.Attachment1]
+	end
+end
+check(unwritten, "a still beam on the scan neither casts nor moves before the refresh")
+laserHit = nil
 
 -- every ray lit at its own fan place at frame seconds dt
 local function fanFrame(x: ((k: number) -> number)?): VenueShow.Frame
@@ -770,6 +1065,46 @@ for _, key in pylons do
 	frameOut = frameOut and excluded(set, frameSteel)
 end
 check(frameOut, "the rig's frame doesn't stop a beam")
+-- the exclusion holds at an inward aim: a stub whose ray meets the caster's own compound 5 studs out and any other's 60 out
+-- answers each cast by its list, so every beam ends at the other's
+local OWN_AT, OTHER_AT = 5, 60
+local pylonOfParams: { [any]: number } = {}
+local listOf: { [any]: { [any]: boolean } } = {}
+for pylon, key in pylons do
+	local params = StadiumLaserStops.paramsFor(rig.stops, key)
+	pylonOfParams[params] = pylon
+	local set = {}
+	for _, inst in params.FilterDescendantsInstances do
+		set[inst] = true
+	end
+	listOf[params] = set
+end
+laserHit = function(origin: any, dir: any, params: any): any
+	local set, own = listOf[params], pylonOfParams[params]
+	local at: number? = nil
+	for p = 1, 8 do
+		if not excluded(set, compound(p)) then
+			at = if p == own then OWN_AT else OTHER_AT
+			if p == own then
+				break
+			end
+		end
+	end
+	if at == nil then
+		return nil
+	end
+	return { Position = origin + dir.Unit * at, Normal = dir.Unit, Distance = at }
+end
+StadiumRig.render(rig, scanFrame(0, 0.5), colours, laserValues.refresh)
+laserHit = nil
+local passesOwn = true
+for _, key in laserKeys do
+	for k = 1, BEAMS do
+		local o, now = laserEnd(key, k)
+		passesOwn = passesOwn and math.abs((now - o).Magnitude - OTHER_AT) < 1e-3
+	end
+end
+check(passesOwn, "at an inward aim a laser's own compound doesn't stop it and another's does")
 -- a fixture or compound streaming builds the lists again
 local leavingCompound = compound(1)
 local beforeList = #StadiumLaserStops.paramsFor(rig.stops, pylons[1]).FilterDescendantsInstances
@@ -839,7 +1174,7 @@ check(
 	"with no plan the rig and every compound are excluded, there is no limit, warned once"
 )
 
--- end height: every point stays on the built line, so never under the lower of the origin and the built end, at any x
+-- end height: every point stays at or over LaserMinZ, at any x and y and wherever a hit lands past it
 local steady = true
 for _, hitAt in { 2, 40, 500 } do
 	laserHit = function(origin: any, dir: any): any
@@ -849,24 +1184,19 @@ for _, hitAt in { 2, 40, 500 } do
 		return { Position = origin + dir.Unit * hitAt, Normal = dir.Unit, Distance = hitAt }
 	end
 	for _, x in { -1, -0.5, 0, 0.5, 1 } do
-		StadiumRig.render(
-			rig,
-			fanFrame(function(): number
-				return x
-			end),
-			colours,
-			1
-		)
-		for _, key in laserKeys do
-			for k = 1, BEAMS do
-				local o, now, built = laserEnd(key, k)
-				steady = steady and now.Y >= math.min(o.Y, built.Y) - 1e-3
+		for _, y in { 0, 0.2, 0.5, 0.8, 1 } do
+			StadiumRig.render(rig, scanFrame(x, y), colours, 1)
+			for _, key in laserKeys do
+				for k = 1, BEAMS do
+					local _, now = laserEnd(key, k)
+					steady = steady and now.Y >= MIN_Y - 1e-3
+				end
 			end
 		end
 	end
 end
 laserHit = nil
-check(steady, "no end lies under the lower of its origin and its built end, at any x")
+check(steady, "no end lies under LaserMinZ, at any x and y")
 StadiumRig.render(rig, fanFrame(), colours, 1)
 
 Mock.clearWarnings()
@@ -896,24 +1226,31 @@ check(#Mock.warnings == 0, `an accent ray warns nothing ({#Mock.warnings})`)
 
 -- ---------------------------------------------------------------- colours
 local core1 = beamsOf(lens1)[1]
+-- a laser frame on a hit: one lit impact_white ray
+local function hitRays(): RoomTypes.LaserFrame
+	local ray: RoomTypes.LaserRay =
+		{ x = 0, y = 0.5, intensity = 1, role = RoomNames.ColourRole.ImpactWhite, valid = true }
+	return { projectorId = laserKeys[1], rays = { ray }, width = 1, brightness = 1 }
+end
 local fix2 = manifest.fixtures[2]
 local _, _, _, lens2 = headParts(fix2.bindingKey)
 VenueColours.frame(colours, ACCENT_A, nil, true)
 StadiumRig.render(rig, aimAll(nil, REST.tilt, 1), colours, 1 / 60)
-check(shows(spotOf(lens1).Color, VIOLET), "a head with no white takes the frame's accent on its SpotLight")
+check(shows(spotOf(lens1).Color, VIOLET), "a head takes the frame's accent on its SpotLight")
 check(shows(core1.Color.Color, VIOLET), "and on its beams")
+check(shows(lens1.Color, VIOLET), "and on its lens part")
 VenueColours.frame(colours, ACCENT_B, nil, true)
 StadiumRig.render(rig, aimAll(nil, REST.tilt, 1, { color = COLOURED }), colours, 1 / 60)
 check(shows(spotOf(lens1).Color, RED), "a coloured intent takes the wash: the accent one at a time")
 StadiumRig.render(rig, aimAll(nil, REST.tilt, 1, { color = INTENT_WHITE }), colours, 1 / 60)
-check(shows(spotOf(lens1).Color, WHITE), "a white intent's flash stays white")
-whites[1] = true
+check(shows(spotOf(lens1).Color, RED), "a white intent takes the wash too: only a hit is white")
+VenueColours.hits(colours, { hitRays() }, 0)
 StadiumRig.render(rig, aimAll(nil, REST.tilt, 1), colours, 1 / 60)
-check(shows(spotOf(lens1).Color, WHITE), "no intent colour and the bus's white: white, by manifest index")
-check(shows(spotOf(lens2).Color, RED), "the head beside it keeps the wash")
-StadiumRig.render(rig, aimAll(nil, REST.tilt, 1, { color = COLOURED }), colours, 1 / 60)
-check(shows(spotOf(lens1).Color, RED), "a coloured intent takes the wash over the bus's white")
-table.clear(whites)
+check(shows(spotOf(lens1).Color, WHITE), "a laser's lit impact_white ray: the heads go white")
+check(shows(spotOf(lens2).Color, WHITE) and shows(lens2.Color, WHITE), "every head, its lens too")
+VenueColours.hits(colours, nil, 0)
+StadiumRig.render(rig, aimAll(nil, REST.tilt, 1), colours, 1 / 60)
+check(shows(spotOf(lens1).Color, RED), "the hit over: the wash again")
 
 local function raysFrame(role: RoomTypes.ColourRole): VenueShow.Frame
 	return laserFrame(function(): RoomTypes.LaserRay
@@ -1086,6 +1423,7 @@ modules["../DalbitSky/SkyNames"] = SkyNames
 modules.RoomBus = RoomBus
 modules.RoomLed = RoomLed
 modules.StepTint = StepTint
+modules.UndersideMap = UndersideMap
 modules.VenueNames = VenueNames
 -- ClubRigLed's requires are its types'; the strips read nothing of them
 modules.ClubRigFixtures = {}
@@ -1115,6 +1453,27 @@ modules.StadiumBlasts = {
 		blastCalls.stop += 1
 	end,
 }
+-- the staff's LIGHTS cues' calls and what step gives
+local StadiumLightsRules = require("../client/StadiumLightsRules")
+local ClubLightsNames = require("../client/ClubLightsNames")
+local ClubLightsConfig = require("../client/ClubLightsConfig")
+local cueCalls: any = { start = 0, clear = 0, stop = 0, over = nil }
+modules.StadiumLightsCues = {
+	start = function(deps: any): any
+		cueCalls.start += 1
+		cueCalls.deps = deps
+		return {}
+	end,
+	step = function(): any
+		return cueCalls.over
+	end,
+	clear = function()
+		cueCalls.clear += 1
+	end,
+	stop = function()
+		cueCalls.stop += 1
+	end,
+}
 local HazeNames = modules.StadiumHaze.Names
 local bus = RaveBuses.new()
 local GLOW: number = assert(ClubRave.params(Kit.ClubLife.Client)).cones.Glow
@@ -1132,6 +1491,7 @@ modules.RoomWash = RoomWash
 modules.EclipseShow = EclipseShow
 modules.SeoulRoom = SeoulRoom
 modules.VenueLevel = VenueLevel
+modules.ClubNames = ClubNames
 modules.StadiumFixtures = Mock.load(fixturesSrc, "StadiumFixtures", modules)
 local VenueRigSession = Mock.load(sessionSrc, "VenueRigSession", modules)
 local venue: any = table.clone(Kit.ShowVenues.hanmadang)
@@ -1159,6 +1519,30 @@ for _, run in rigRuns do
 		end
 	end
 end
+-- the generator's column chunk and the lit finish's material, as the mock prints it
+local COLUMNS_CHUNK = string.match(framePySrc, '\nCHUNK_COLUMNS = "(%w+)"')
+local NEON = "Enum.Material.Neon"
+-- the rig's steel: the Frame's signals, its underside lines (their Color able to lerp) and its column-corner strips
+local frameModel = section:FindFirstChild(StadiumRigNames.FrameModel)
+runSignals(frameModel)
+local lineChunk = frameModel:FindFirstChild(StadiumRigNames.RingLinesChunk)
+local lineParts: { any } = {}
+local cornerParts: { any } = {}
+local otherNeon = 0
+for _, chunk in frameModel:GetChildren() do
+	for _, d in chunk:GetDescendants() do
+		if d:IsA("BasePart") and tostring(d.Material) == NEON then
+			if chunk == lineChunk then
+				d.Color = lerpable(d.Color)
+				table.insert(lineParts, d)
+			elseif chunk.Name == COLUMNS_CHUNK then
+				table.insert(cornerParts, d)
+			else
+				otherNeon += 1
+			end
+		end
+	end
+end
 -- the reveal models: their signals, and their parts' Color able to lerp
 local REVEALS = assert(SeoulRoom.keys(SeoulShowPlan).reveals, "the plan has reveals")
 local revealModels: { any } = {}
@@ -1172,6 +1556,13 @@ for key in REVEALS.samples do
 				d.Color = lerpable(d.Color)
 			end
 		end
+	end
+end
+-- the fixtures' own lenses (the bars' among them) able to lerp, as a frame with a room tints the bars
+for _, m in models do
+	local lens = m:FindFirstChild(R.Lens)
+	if lens ~= nil then
+		lens.Color = lerpable(lens.Color)
 	end
 end
 local B = venue.Beams
@@ -1239,6 +1630,7 @@ check(
 	blastCalls.start == 1 and blastCalls.deps.entry == venue and blastCalls.deps.plan == SeoulShowPlan,
 	"the session starts the venue's blasts over its entry and plan"
 )
+check(cueCalls.start == 1 and cueCalls.deps.entry == venue, "the session starts the staff's cues over its entry")
 
 -- the haze's emitters' rates, in cell order, and whether each is its cell's rate at a step
 local H = venue.Haze
@@ -1322,11 +1714,18 @@ for _ = 1, RISE_FRAMES do
 	lastTotal = total
 end
 check(rising, `the haze's rates rise frame by frame at an energy of 1 ({lastTotal})`)
+local SWELL_ATTR = ClubNames.Signal.Swell
+local swellLift = rigModel:GetAttribute(SWELL_ATTR)
+check(
+	type(swellLift) == "number" and swellLift > 0 and swellLift <= 1,
+	`the rig's Swell is the frame's energy as a level, in 0..1 ({swellLift})`
+)
 -- time constants of the haze's Fade a no-music frame lasts: the level within e^-SETTLE of thin, under half a step
 local SETTLE = 10
 tagRemoved:Fire(music)
 render:Fire(SETTLE * H.Fade)
 check(hazeAt(0), "with no music the haze falls back to thin")
+check(rigModel:GetAttribute(SWELL_ATTR) == nil, "with no music the rig's Swell is unset")
 tagAdded:Fire(music)
 
 -- ---------------------------------------------------------------- the drawn cones (the session's)
@@ -1808,13 +2207,32 @@ check(headShows(RED), "accent B: Kit's red on the heads, cones and patches")
 frame = aimAll(REST.pan, REST.tilt, 1, { color = INTENT_WHITE })
 frame.accent = ACCENT_B
 render:Fire(1)
-check(headShows(WHITE), "a white flash stays Kit's white on the heads, cones and patches")
+check(headShows(RED), "a white intent (the cones' BASELINE white) keeps the accent on the heads, cones and patches")
+bus.headWhite[1] = true
+render:Fire(1)
+check(headShows(RED), "and so does the bus's white")
+local hitFrame: any = aimAll(REST.pan, REST.tilt, 1)
+hitFrame.accent, hitFrame.row = ACCENT_B, {}
+hitFrame.room = { lasers = { hitRays() }, hasLasers = true, strobe = 0 }
+frame = hitFrame
+render:Fire(1)
+check(headShows(WHITE), "a lit impact_white ray: Kit's white on the heads, cones and patches")
+hitFrame.room.lasers[1].rays[1].intensity = 0
+render:Fire(1)
+check(headShows(RED), "a dark impact_white ray is no hit")
 frame = laserFrame(function(): RoomTypes.LaserRay
 	return { x = 0, y = 0.5, intensity = 1, role = ACCENT, valid = true }
 end, 1, 1)
 frame.accent = ACCENT_B
 render:Fire(1)
 check(raysShow(RED), "an accent ray takes the session's accent")
+local tinted = true
+for _, key in laserKeys do
+	for _, b in laserBeams(key) do
+		tinted = tinted and b.Brightness == B.LaserBrightnessColour and b.LightEmission == B.LaserEmission
+	end
+end
+check(tinted, `a coloured laser's Brightness is {B.LaserBrightnessColour}, its LightEmission {B.LaserEmission}`)
 frame = laserFrame(function(): RoomTypes.LaserRay
 	return { x = 0, y = 0.5, intensity = 1, role = BASE, valid = true }
 end, 1, 1)
@@ -1830,6 +2248,7 @@ local function ambientFrame(): VenueShow.Frame
 		hasWash = true,
 		wash = { role = RoomNames.ColourRole.Ambient, mix = venue.Show.Arch.floor },
 		hasLasers = false,
+		strobe = 0,
 	}
 	return f
 end
@@ -1860,6 +2279,7 @@ check(blastCalls.stop == 0, "the blasts run until the session stops")
 s.scope:clean()
 check(blastCalls.stop == 1, "the session's stop stops the blasts")
 s.release()
+check(rigModel:GetAttribute(SWELL_ATTR) == nil, "the session's stop unsets the rig's Swell")
 check(
 	hazeFolder ~= nil
 		and hazeFolder.Parent == nil
@@ -1929,7 +2349,6 @@ end
 local bars: { Lit } = {}
 for key, sample in FX.bars.samples do
 	local lens = models[key]:FindFirstChild(R.Lens)
-	lens.Color = lerpable(lens.Color)
 	table.insert(bars, litOf(lens, BAR_KEY, sample))
 end
 check(#strips > 0 and type(strips[1].built) == "number", `the rig's strips ({#strips})`)
@@ -1946,9 +2365,55 @@ check(StadiumRigNames.StadiumSection == SeoulNames.Models.Stadium, "StadiumRigNa
 check(#revealModels == 10, `every reveal row names a Stadium section model ({#revealModels})`)
 -- Stage's facets per station times its rows per facet, the generator's: seoul_stadium_stage's check says the same
 check(#reveals == 180, `the reveals' parts ({#reveals})`)
+-- each underside line with the side strip nearest it, found here over every strip
+local function stripNear(part: any): Lit
+	local at, best, found = part.CFrame.Position, math.huge, strips[1]
+	for _, l in strips do
+		local q = l.part.CFrame.Position
+		local d = (at.X - q.X) ^ 2 + (at.Z - q.Z) ^ 2
+		if d < best then
+			best, found = d, l
+		end
+	end
+	return found
+end
+local lines: { Lit } = {}
+local lineStrip: { [any]: Lit } = {}
+for _, part in lineParts do
+	local neighbour = stripNear(part)
+	lineStrip[part] = neighbour
+	table.insert(lines, litOf(part, neighbour.key, neighbour.col))
+end
+check(lineChunk ~= nil and #lineParts > 0, `the Frame's chunk holds the rings' underside lines ({#lineParts})`)
+check(#lineChunk:GetChildren() == #lineParts, "every part of the chunk is a Neon line")
+check(otherNeon == 0, `the Frame's only other Neon parts are in Columns ({otherNeon})`)
+check(#cornerParts > 0, `the Frame's column-corner strips ({#cornerParts})`)
+local cornerBuilt: { [any]: { t: number, c: any } } = {}
+for _, part in cornerParts do
+	cornerBuilt[part] = { t = part.Transparency, c = part.Color }
+end
+local function cornersAtBuilt(): boolean
+	for part, b in cornerBuilt do
+		if part.Transparency ~= b.t or not rawequal(part.Color, b.c) then
+			return false
+		end
+	end
+	return true
+end
+-- every ring piece's side strip has a line: no ring's lines fall to another ring's strips
+local stripsUsed: { [any]: boolean } = {}
+for _, l in lines do
+	stripsUsed[lineStrip[l.part]] = true
+end
+local usedCount = 0
+for _ in stripsUsed do
+	usedCount += 1
+end
+check(usedCount == #strips, `every side strip has a line nearest it ({usedCount} of {#strips})`)
 local allLit = table.clone(strips)
 table.move(bars, 1, #bars, #allLit + 1, allLit)
 table.move(reveals, 1, #reveals, #allLit + 1, allLit)
+table.move(lines, 1, #lines, #allLit + 1, allLit)
 
 local function near(a: number, b: number): boolean
 	return math.abs(a - b) < EPS
@@ -1984,7 +2449,15 @@ local function roomFrame(scale: number, share: number, accent: any): any
 	local out = headsFrame(function(x: ShowTypes.Fixture): ShowTypes.FixtureIntent
 		return { fixtureId = x.id, intensity = 0, valid = true } :: any
 	end) :: any
-	out.room = { arch = arch, lasers = {}, hasArch = true, hasLasers = false, hasWash = false, hasAtmosphere = false }
+	out.room = {
+		arch = arch,
+		lasers = {},
+		hasArch = true,
+		hasLasers = false,
+		hasWash = false,
+		hasAtmosphere = false,
+		strobe = 0,
+	}
 	out.row = {}
 	out.accent = accent
 	out.energy = 0.5
@@ -2002,11 +2475,9 @@ local function showsLevels(list: { Lit }, scale: number): boolean
 	end
 	return true
 end
--- the steps' colour a part shows: its built one lerped toward the accent by the rounded share
-local function showsTint(list: { Lit }, share: number, accent: ShowTypes.Vec3): boolean
-	local colourSteps = venue.Rave.ColorSteps
+-- whether every part shows its built colour lerped toward the accent by t
+local function showsTint(list: { Lit }, t: number, accent: ShowTypes.Vec3): boolean
 	for _, l in list do
-		local t = math.round(shareAt(l.col, share) * colourSteps) / colourSteps
 		local c, b = l.part.Color, l.colour
 		if not near(c.R, b.R + (accent.x - b.R) * t) or not near(c.B, b.B + (accent.z - b.B) * t) then
 			return false
@@ -2032,16 +2503,23 @@ local builtStrips = litAtBuilt(allLit)
 check(builtStrips, "before the session every strip and bar is as built")
 local leds = startLeds(venue, handle)
 
--- a frame's arch moves every strip and bar by level, and tints them by share
+-- a frame's arch moves every strip and bar by level, and the accent colours every one whatever its share
 music.TimePosition = 20
 frame = roomFrame(1, 0.5, ACCENT_A)
 render:Fire(1 / 60)
 check(showsLevels(strips, 1), "a frame's arch moves every strip's Transparency by its level")
 check(showsLevels(bars, 1), "a frame's arch moves every bar's Lens Transparency by its level")
 check(showsLevels(reveals, 1), "a frame's arch moves every reveal part's Transparency by its level")
-check(showsTint(strips, 0.5, VIOLET), "a frame's shares tint the strips toward the accent")
-check(showsTint(bars, 0.5, VIOLET), "a frame's shares tint the bars toward the accent")
-check(showsTint(reveals, 0.5, VIOLET), "a frame's shares tint the reveals toward the accent")
+check(showsLevels(lines, 1), "a frame's arch moves every underside line by its nearest strip's sample")
+local withNeighbour = true
+for _, l in lines do
+	withNeighbour = withNeighbour and near(l.part.Transparency, lineStrip[l.part].part.Transparency)
+end
+check(withNeighbour, "every underside line's Transparency is its neighbour strip's")
+check(showsTint(strips, 1, VIOLET), "the strips take the accent, whatever the shares")
+check(showsTint(bars, 1, VIOLET), "the bars take the accent")
+check(showsTint(reveals, 1, VIOLET), "the reveals take the accent")
+check(showsTint(lines, 1, VIOLET), "the underside lines take the accent")
 frame = roomFrame(0.5, 0.5, ACCENT_A)
 render:Fire(1 / 60)
 check(showsLevels(allLit, 0.5), "the next frame's levels move them again")
@@ -2051,25 +2529,32 @@ local marked = strips[1]
 marked.part.Color = mark
 render:Fire(1 / 60)
 check(rawequal(marked.part.Color, mark), "an unchanged step writes no Color")
-local evenStrip: Lit? = nil
-for _, l in strips do
-	if shareAt(l.col, 1) > 0 then
-		evenStrip = l
-		break
-	end
-end
 marked.part.Color = lerpable(marked.colour)
 frame = roomFrame(0.5, 0.5, ACCENT_B)
 render:Fire(1 / 60)
-check(evenStrip ~= nil and showsTint({ evenStrip :: Lit }, 0.5, RED), "an accent change repaints a strip")
-check(showsTint(bars, 0.5, RED), "an accent change repaints the bars")
+check(showsTint(strips, 1, RED), "an accent change repaints the strips")
+check(showsTint(bars, 1, RED), "an accent change repaints the bars")
+check(showsTint(lines, 1, RED), "an accent change repaints the underside lines")
 frame = roomFrame(0.5, 0, ACCENT_A)
 render:Fire(1 / 60)
-check(showsTint(bars, 0, VIOLET), "a frame with no share gives the built colour")
+check(showsTint(bars, 1, VIOLET), "a frame with no share takes the accent as well")
+local flashFrame = roomFrame(0.5, 0, ACCENT_A)
+flashFrame.room.strobe = 0.5
+frame = flashFrame
+render:Fire(1 / 60)
+check(showsTint(allLit, 1, WHITE), "the room's strobe strength: every part goes Kit's white on the hit")
+check(showsTint(reveals, 1, WHITE), "a reveal goes white on the hit, not its built colour")
+frame = roomFrame(0.5, 0, ACCENT_A)
+render:Fire(1 / 60)
+check(showsTint(allLit, 1, VIOLET), "the hit over: the accent again")
+frame = aimAll(0, 0, 1) :: any
+render:Fire(1 / 60)
+check(showsTint(allLit, 0, VIOLET), "no room: the built colour")
 
--- BASELINE: no row, the wall's own pattern and lift in the built colour, moving with the song
+-- BASELINE: a room but no row, the wall's own pattern and lift in the accent, moving with the song
 local baseline = aimAll(0, 0, 1) :: any
 baseline.energy = 1
+baseline.room = { arch = {}, lasers = {}, hasArch = false, hasLasers = false, hasWash = false, strobe = 0 }
 frame = baseline
 -- a long frame eases the level all the way, so the wall's lift is at its peak
 render:Fire(100)
@@ -2093,9 +2578,9 @@ local firstT = strips[1].part.Transparency
 music.TimePosition = T2
 render:Fire(T2 - T1)
 check(showsWave(T2) and not near(firstT, strips[1].part.Transparency), "BASELINE moves them with the song")
-check(showsTint(allLit, 0, VIOLET), "BASELINE shows the built colour")
+check(showsTint(allLit, 1, VIOLET), "BASELINE shows the accent")
 
--- reduce motion: every part steady at LedPeak, in the built colour, whatever the frame or the song's time
+-- reduce motion: every part steady at LedPeak, in the accent, whatever the frame or the song's time
 localPlayer:SetAttribute(Kit.House.ReduceMotion, true)
 local held = true
 for _, f in { baseline, roomFrame(1, 1, ACCENT_A) } do
@@ -2109,7 +2594,7 @@ for _, f in { baseline, roomFrame(1, 1, ACCENT_A) } do
 	end
 end
 check(held, "reduce motion holds every strip and bar steady at LedPeak")
-check(showsTint(allLit, 0, VIOLET), "reduce motion shows the built colour")
+check(showsTint(allLit, 1, VIOLET), "reduce motion shows the accent")
 localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
 
 -- a part streaming out goes back as built and is rebound when it returns
@@ -2166,6 +2651,38 @@ do
 	render:Fire(1 / 60)
 	check(showsLevels(out, 1), "a reveal model streaming back is rebound")
 end
+-- an underside line alone, its whole chunk, and a line while its side strip is away
+do
+	local one = lines[1]
+	frameModel.DescendantRemoving:Fire(one.part)
+	check(litAtBuilt({ one }), "an underside line streaming out goes back as built")
+	render:Fire(1 / 60)
+	check(litAtBuilt({ one }), "an underside line streamed out isn't written")
+	frameModel.DescendantAdded:Fire(one.part)
+	render:Fire(1 / 60)
+	check(showsLevels({ one }, 1), "an underside line streaming back is rebound on its sample")
+	frameModel.DescendantRemoving:Fire(lineChunk)
+	for _, l in lines do
+		frameModel.DescendantRemoving:Fire(l.part)
+	end
+	check(litAtBuilt(lines), "the underside chunk streaming out goes back as built")
+	render:Fire(1 / 60)
+	check(litAtBuilt(lines), "the underside chunk streamed out isn't written")
+	frameModel.DescendantAdded:Fire(lineChunk)
+	for _, l in lines do
+		frameModel.DescendantAdded:Fire(l.part)
+	end
+	render:Fire(1 / 60)
+	check(showsLevels(lines, 1), "the underside chunk streaming back is rebound on the same samples")
+	local away = lineStrip[one.part]
+	away.part.Parent.DescendantRemoving:Fire(away.part)
+	render:Fire(1 / 60)
+	check(showsLevels({ one }, 1), "a line keeps its sample while its side strip is away")
+	away.part.Parent.DescendantAdded:Fire(away.part)
+	render:Fire(1 / 60)
+	check(showsLevels({ one, away }, 1), "the side strip back, both move together")
+end
+check(cornersAtBuilt(), "the column-corner strips never change while the show runs")
 -- no music: every part as built, with the rig
 tagRemoved:Fire(music)
 render:Fire(1 / 60)
@@ -2173,6 +2690,120 @@ check(litAtBuilt(allLit), "no music leaves every strip and bar as built")
 tagAdded:Fire(music)
 render:Fire(1 / 60)
 check(showsLevels(allLit, 1), "the music back, they move again")
+check(cueCalls.clear >= 1, "no music clears the staff's cue")
+-- a staff cue's strips: full or dark in place of the room's levels, the room's again the next frame
+local function allAt(t: number): boolean
+	for _, l in allLit do
+		if not near(l.part.Transparency, t) then
+			return false
+		end
+	end
+	return true
+end
+cueCalls.over = { dark = false, lit = true }
+render:Fire(1 / 60)
+check(allAt(ledT(D.LED_PEAK)), "a cue's lit holds every strip, bar and reveal full")
+local beforeCueTint = frame
+local cueFlash = roomFrame(0.5, 0, ACCENT_A)
+cueFlash.room.strobe = 0.5
+frame = cueFlash
+render:Fire(1 / 60)
+check(allAt(ledT(D.LED_PEAK)) and showsTint(allLit, 1, VIOLET), "a cue's lit holds the accent through the room's flash")
+frame = beforeCueTint
+cueCalls.over = { dark = false, lit = false }
+render:Fire(1 / 60)
+check(allAt(ledT(0)), "a cue's unlit holds every strip, bar and reveal dark")
+cueCalls.over = nil
+render:Fire(1 / 60)
+check(showsLevels(allLit, 1), "the cue over, the room's levels again")
+do
+	-- every head, cone, laser and wash light's level now
+	local function levelsNow(): { any }
+		local out: { any } = {}
+		local function take(root: any)
+			for _, d in root:GetDescendants() do
+				if d.ClassName == "Beam" or d.ClassName == "SpotLight" then
+					table.insert(out, d.Enabled)
+					table.insert(out, d.Brightness)
+					table.insert(out, d.Transparency or false)
+				end
+			end
+		end
+		take(rigModel)
+		local drawnCones = Mock.workspace:FindFirstChild(StadiumRigNames.ConesFolder)
+		if drawnCones ~= nil then
+			take(drawnCones)
+		end
+		return out
+	end
+	local function changes(a: { any }, b: { any }): number
+		local n = 0
+		for i, v in a do
+			n += if v ~= b[i] then 1 else 0
+		end
+		return n
+	end
+	-- a frame with the room's levels whose heads and lasers stand at level
+	local function pulsing(level: number): any
+		local f = roomFrame(1, 0, ACCENT_A)
+		local aimed: any = aimAll(0, 0, level)
+		f.heads, f.headCount = aimed.heads, aimed.headCount
+		f.room.lasers = (laserFrame(function(k: number): RoomTypes.LaserRay
+			return { x = restX(k), y = 0.5, intensity = level, role = BASE, valid = true }
+		end, 1, level) :: any).room.lasers
+		f.room.hasLasers = true
+		return f
+	end
+	local pulseUp, pulseDown = pulsing(1), pulsing(0.25)
+	frame = pulseUp
+	render:Fire(1 / 60)
+	local was = levelsNow()
+	frame = pulseDown
+	render:Fire(1 / 60)
+	check(changes(was, levelsNow()) > 0, "with no cue the frames' pulse changes the heads' and lasers' levels")
+
+	local cap = venue.Show.Flash.MaxRate
+	local cueAt = 2000
+	local span = ClubLightsConfig.Span[ClubLightsNames.Kind.Strobe]
+	local cueAttrs: { [string]: any } = {
+		[ClubLightsNames.Attr.Kind] = ClubLightsNames.Kind.Strobe,
+		[ClubLightsNames.Attr.At] = cueAt,
+		[ClubLightsNames.Attr.Until] = cueAt + span,
+	}
+	local function cueRead(name: string): unknown
+		return cueAttrs[name]
+	end
+	local rules = StadiumLightsRules.new({
+		flashGap = 1 / cap,
+		flashOn = D.FLASH_ON,
+		beat = venue.Rave.NominalBeat,
+		params = nil,
+		projectors = nil,
+		warn = function() end,
+	})
+	StadiumLightsRules.read(rules, cueRead)
+	local heldLevels = levelsNow()
+	local levelChanges, flashCount, litBefore = 0, 0, false
+	local burstFrames = 240
+	for i = 0, burstFrames - 1 do
+		local now = cueAt + span * i / burstFrames
+		frame = if i % 2 == 0 then pulseUp else pulseDown
+		cueCalls.over = StadiumLightsRules.step(rules, TRACK, 20, false, now, cueRead)
+		render:Fire(span / burstFrames)
+		local levels = levelsNow()
+		levelChanges += changes(heldLevels, levels)
+		heldLevels = levels
+		local litNow = near(strips[1].part.Transparency, ledT(D.LED_PEAK))
+		flashCount += if litNow and not litBefore then 1 else 0
+		litBefore = litNow
+	end
+	cueCalls.over = nil
+	check(levelChanges == 0, `a STROBE BURST changes no head, cone or laser level ({levelChanges})`)
+	check(flashCount > 0 and flashCount / span <= cap, `the strips flash within the cap ({flashCount} in {span} s)`)
+	frame = roomFrame(1, 1, ACCENT_A)
+	render:Fire(1 / 60)
+	check(showsLevels(allLit, 1), "the burst over, the room's levels again")
+end
 -- the stadium's tower lines have no parts in this rig, so their fixtures are the one thing StadiumStrips says
 local TOWER_GAP = `{#SeoulShowPlan.Towers.ArchDomains} of `
 local noWarn = true
@@ -2184,9 +2815,16 @@ end
 check(noWarn, `the rig's runs and bars warn nothing ({Mock.warnings[1]})`)
 
 -- stop: Transparency and Color as built, nothing left connected
+local cueStops = cueCalls.stop
 leds.scope:clean()
 leds.release()
+check(cueCalls.stop == cueStops + 1, "stop stops the staff's cues")
 check(litAtBuilt(allLit), "stop restores every strip's and bar's Transparency and Color")
+check(cornersAtBuilt(), "the column-corner strips are as built after stop")
+check(
+	live(frameModel.DescendantAdded) == 0 and live(frameModel.DescendantRemoving) == 0,
+	"stop disconnects the Frame's signals"
+)
 check(live(fixtureAdded) == 0 and live(fixtureRemoved) == 0, "stop disconnects the fixture tag")
 local runsOff = true
 for _, run in rigRuns do
@@ -2308,11 +2946,10 @@ if TOWER_FX ~= nil then
 	StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
 	check(near(linePieces.Transparency, ledT(0.5)), "a tower-line part moves with its domain's level")
 	local base = linePieces.Color
-	local arch = { { domainId = TOWER_FX.domainId, levels = { 1 }, accentShares = { 1 } } }
-	StadiumStrips.write(towerStrips, nil, arch :: any, ACCENT_A, 0, false, 0)
+	StadiumStrips.write(towerStrips, nil, 1, ACCENT_A, 0, false, 0)
 	check(
 		near(linePieces.Color.R, VIOLET.x) and near(linePieces.Color.B, VIOLET.z),
-		"a tower-line part tints toward the accent by its share"
+		"a tower-line part takes the accent at a full share"
 	)
 	check(not near(base.R, linePieces.Color.R) or not near(base.B, linePieces.Color.B), "the tint changed its Color")
 end
@@ -2350,6 +2987,132 @@ check(warnedWith("no LED fixture") == 1, `a domain with no fixture warns once ({
 towerScope:clean()
 StadiumStrips.rest(towerStrips)
 check(towerPart.Transparency == 0 and strips[1].part.Transparency == strips[1].built, "rest puts them all back")
+
+-- the underside lines on a small stand-in: a Frame arriving late, lines arriving before and after strips
+do
+	Mock.clearWarnings()
+	local home = Mock.new("Model")
+	home.ChildAdded = signal()
+	local standIn = Mock.new("Model")
+	standIn.DescendantAdded, standIn.DescendantRemoving = signal(), signal()
+	standIn.Parent = home
+	local underScope = Scope.new()
+	local underStrips = StadiumStrips.new({
+		venueId = venue.Id,
+		rig = standIn,
+		walls = runWalls,
+		look = look,
+		accents = { [ACCENT_A] = Kit.LightColorUv, [ACCENT_B] = Kit.ClubLife.Rave.RedLight },
+		colorSteps = venue.Rave.ColorSteps,
+		watch = RigWatch.new(standIn, underScope),
+		scope = underScope,
+		underside = true,
+		warn = record,
+	})
+	StadiumStrips.write(underStrips, levels, nil, nil, 0, false, 0)
+	StadiumStrips.write(underStrips, levels, nil, nil, 0, false, 0)
+	check(warnedWith("no ring underside line") == 1, "no underside line warns once, at the first write")
+	local steel = Mock.new("Model")
+	steel.Name = StadiumRigNames.FrameModel
+	runSignals(steel)
+	steel.Parent = home
+	home.ChildAdded:Fire(steel)
+	check(live(steel.DescendantAdded) == 1, "a Frame arriving late is watched")
+	local function chunkOf(name: string): any
+		local m = Mock.new("Model")
+		m.Name = name
+		m.Parent = steel
+		return m
+	end
+	-- the only thing StadiumStrips reads of these parts' place
+	local function frameAt(x: number): any
+		return { Position = { X = x, Y = 0, Z = 0 } }
+	end
+	local function linePartAt(chunk: any, x: number): any
+		local part = Mock.new("Part")
+		part.Transparency = 0
+		part.Color = lerpable(Kit.LightColorLed)
+		part.CFrame = frameAt(x)
+		part.Parent = chunk
+		steel.DescendantAdded:Fire(part)
+		return part
+	end
+	local function runStripAt(col: number, x: number): any
+		local run = tower(venue.Id)
+		run.Parent = standIn
+		local part = outsidePart(run, WALL1.domainId, col)
+		part.CFrame = frameAt(x)
+		fixtureAdded:Fire(run)
+		return part
+	end
+	local function levelled(col: number): { [string]: { number } }
+		local out = table.clone(levels)
+		local row = table.create(WALL1.cols, 0)
+		row[col] = 1
+		out[WALL1.key] = row
+		return out
+	end
+	local early = linePartAt(chunkOf(StadiumRigNames.RingLinesChunk), 10)
+	local overflow = linePartAt(chunkOf(StadiumRigNames.RingLinesChunk .. StadiumRigNames.ChunkSep .. "2"), 10)
+	local columnNeon = linePartAt(chunkOf(COLUMNS_CHUNK :: string), 10)
+	StadiumStrips.write(underStrips, levelled(1), nil, nil, 0, false, 0)
+	check(early.Transparency == 0 and overflow.Transparency == 0, "a line with no strip yet stays as built")
+	local far = runStripAt(1, 100)
+	StadiumStrips.write(underStrips, levelled(1), nil, nil, 0, false, 0)
+	check(near(early.Transparency, ledT(1)), "a side strip binding takes a waiting line")
+	check(near(overflow.Transparency, ledT(1)), "an overflow chunk's line is taken the same")
+	local nearer = runStripAt(2, 12)
+	StadiumStrips.write(underStrips, levelled(2), nil, nil, 0, false, 0)
+	check(near(early.Transparency, ledT(1)), "a nearer strip binding moves the line to its sample")
+	StadiumStrips.write(underStrips, levelled(1), nil, nil, 0, false, 0)
+	check(near(early.Transparency, ledT(0)), "the line no longer follows the far strip")
+	check(columnNeon.Transparency == 0, "a Neon part in another chunk of the Frame stays as built")
+	local late2 = linePartAt(early.Parent, 11)
+	StadiumStrips.write(underStrips, levelled(2), nil, nil, 0, false, 0)
+	check(near(late2.Transparency, ledT(1)), "a line arriving late takes its nearest strip at once")
+	steel.DescendantRemoving:Fire(early)
+	check(early.Transparency == 0, "a line leaving goes back as built")
+	local parts1 = select(1, StadiumStrips.counts(underStrips))
+	underScope:clean()
+	StadiumStrips.rest(underStrips)
+	check(overflow.Transparency == 0 and late2.Transparency == 0, "rest puts the lines back")
+	check(
+		parts1 > 0 and live(steel.DescendantAdded) == 0 and live(home.ChildAdded) == 0,
+		"the scope disconnects the Frame's signals"
+	)
+	far.Parent:Destroy()
+	nearer.Parent:Destroy()
+end
+
+-- UndersideMap alone
+do
+	local seated: { [string]: string? } = {}
+	local function moved(line: string, key: string, col: number)
+		seated[line] = `{key}{col}`
+	end
+	local a = UndersideMap.new(moved)
+	UndersideMap.addSide(a, "w", 1, 0, 0)
+	UndersideMap.addSide(a, "w", 2, 10, 0)
+	UndersideMap.addSide(a, "v", 1, 0, 20)
+	UndersideMap.addLine(a, "l", 8, 1)
+	check(seated.l == "w2", "a line takes its nearest strip, horizontally")
+	local b = UndersideMap.new(moved)
+	UndersideMap.addLine(b, "m", 8, 1)
+	check(seated.m == nil, "a line with no strip has no sample")
+	UndersideMap.addSide(b, "v", 1, 0, 20)
+	check(seated.m == "v1", "the first strip takes it")
+	UndersideMap.addSide(b, "w", 1, 0, 0)
+	check(seated.m == "w1", "a nearer one seated it")
+	seated.m = nil
+	UndersideMap.addSide(b, "w", 2, 10, 0)
+	check(seated.m == "w2", "and the nearest of all holds it, whatever the order")
+	seated.m = nil
+	UndersideMap.addSide(b, "v", 1, 8, 1)
+	check(seated.m == nil, "a sample seen before is ignored, streaming back")
+	UndersideMap.removeLine(b, "m")
+	UndersideMap.addSide(b, "x", 1, 8, 1)
+	check(seated.m == nil and UndersideMap.lineCount(b) == 0, "a line gone hears nothing")
+end
 
 -- a fixture with no part warns once, at the first write
 Mock.clearWarnings()
@@ -2487,6 +3250,22 @@ do
 	render:Fire(100)
 	check(washesAt(1), "a row at the track's peak energy lights every wash at full")
 	check(washesIn(VIOLET), "the washes take the frame's wash colour")
+	cueCalls.over = { dark = true, lit = false }
+	render:Fire(1 / 60)
+	check(allBuilt(), "a dark cue leaves every wash and cabinet off, as built")
+	cueCalls.over = nil
+	render:Fire(100)
+	check(washesAt(1), "the dark cue over, the washes light again")
+	cueCalls.over = { dark = false, hold = true, lit = false }
+	frame = roomFrame(1, 0, ACCENT_A)
+	frame.energy = 0.1
+	local heldRate = cabinets[1].e.Rate
+	render:Fire(1 / 60)
+	check(washesAt(1) and cabinets[1].e.Rate == heldRate, "a held cue leaves the washes and cabinets as they stand")
+	cueCalls.over = nil
+	frame = roomFrame(1, 0, ACCENT_A)
+	frame.energy = 0.25
+	render:Fire(100)
 	check(cabinetsAt(RATE * 0.25, 1), "the cabinets run at the frame's energy")
 	-- the toned accent: white toned HZ.Tone toward the accent, in the mock's one ColorSequence
 	local white = Kit.LightColorLed

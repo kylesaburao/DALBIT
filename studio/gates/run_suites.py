@@ -73,12 +73,25 @@ KNOWN = {
 }
 
 
+def command_match(path, line):
+    return COMMENT_COMMAND.match(line) or (path.endswith(".py") and DOCSTRING_COMMAND.match(line)) \
+        or INLINE_COMMAND.search(line)
+
+
+def late_commands(path):
+    """[(line number, text)] of the lines past HEADER_LINES that match the header command pattern, a placeholder
+    usage line aside; run_suites would not see such a command, so the file would silently not run."""
+    with open(path, encoding="utf-8", errors="replace") as f:
+        lines = f.read().splitlines()
+    return [(i + 1, line.strip()) for i, line in enumerate(lines)
+            if i >= HEADER_LINES and (m := command_match(path, line)) and not PLACEHOLDER.search(m.group(1))]
+
+
 def header_command(path):
     with open(path, encoding="utf-8", errors="replace") as f:
         lines = f.read().splitlines()[:HEADER_LINES]
     for i, line in enumerate(lines):
-        m = COMMENT_COMMAND.match(line) or (path.endswith(".py") and DOCSTRING_COMMAND.match(line)) \
-            or INLINE_COMMAND.search(line)
+        m = command_match(path, line)
         if not m:
             continue
         parts = [m.group(1).rstrip()]
@@ -96,11 +109,20 @@ def suite_name(cmd):
     return scripts[0][len(STUDIO) + 1:] if scripts else cmd
 
 
+def test_files():
+    out = subprocess.run(["git", "ls-files", "--", STUDIO], capture_output=True, text=True, check=True).stdout
+    return [p for p in out.splitlines() if p.endswith(SUITE_EXTS) and TESTS_SEGMENT in p.split("/")[:-1]]
+
+
+def late_command_problems():
+    """One line per test file whose run command sits past HEADER_LINES, naming the file and the line."""
+    return [f"FAIL {path}:{n} run command past line {HEADER_LINES}, move it into the header: {text}"
+            for path in sorted(test_files()) for n, text in late_commands(path)]
+
+
 def discover():
     """[(name, command)] in path order."""
-    out = subprocess.run(["git", "ls-files", "--", STUDIO], capture_output=True, text=True, check=True).stdout
-    files = [p for p in out.splitlines()
-             if p.endswith(SUITE_EXTS) and TESTS_SEGMENT in p.split("/")[:-1]]
+    files = test_files()
     commands = []
     for path in sorted(files):
         cmd = header_command(path)
@@ -266,6 +288,11 @@ def main():
         self_test_lock()
         return
     os.chdir(REPO)
+    late = late_command_problems()
+    for line in late:
+        print(line, flush=True)
+    if late:
+        sys.exit(1)
     suites = [(n, c) for n, c in discover()
               if (not args.only or any(o in n for o in args.only)) and not any(s in n for s in args.skip)]
     if args.list:

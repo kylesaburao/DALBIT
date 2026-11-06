@@ -76,6 +76,7 @@ WeatherSoundNames.Area = table.freeze({
 	HwaMain = "HwaMain",
 	HwaLower = "HwaLower",
 	SkyGarden = "SkyGarden",
+	Stadium = "Stadium",
 	Street = "Street",
 })
 

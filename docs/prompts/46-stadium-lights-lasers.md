@@ -313,6 +313,33 @@ Settled by the director so nothing is left open:
     on hits"). Most beams take the show's current accent, with white kept for flashes on hits and drops. Brightness comes down as
     far as needed for the colour to show, replacing brief 44's "full brightness" (`LaserBrightness` 10000, `LaserEmission` 1) for
     coloured beams. Stadium only; ECLIPSE doesn't change. Owner: the club builder, with item 39's rows.
+    Confirmed on real beams: 10000 is pure white. Coloured beams' brightness is 4 (the user, 2026-11-06, the rec: "4, true colours");
+    white flashes keep the full brightness.
 47. **The rings' undersides take colour too** (the user, 2026-11-06: "the LED strips on the underside of the rings are only white
     whereas the sides are colored"). Replaces brief 42 answer 63's steadily lit Tower white under the ring, if those are the
     strips meant. Owner: the club builder, with item 36's path.
+48. **Director's calls from b3's fix list, for the user to overrule (2026-11-06):** the sweep's finding 7 stops here. The crown gaps'
+    holes are fixed; what remains is stretches of parallel ribs with no crossing (widest gap 25.5 studs), and changing them means
+    a full roof rebuild. `HeadRest.Tilt` stays at -1.571 (0.06 studs at 300). Owner b3: the PROVISIONAL spines and shoe
+    (`docs/detail-notes/seoul/production.md:217` and `:245`, `seoul_roof_dims.py:88`) get settled or their fallbacks removed, and
+    `production.md:89`'s laser count is corrected.
+49. **The stadium's lights are mostly in colour too** (the user, 2026-11-06, the rec: "Mostly colour, like the lasers"). Heads, cones,
+    floor pools, strips, bars, tower lines and the rings' undersides take the accent most of the time, with white on hits. Today by
+    an offline count, heads are 35% coloured and strips 22%. Stadium only; ECLIPSE doesn't change. Owner: the club builder.
+50. **One renderer for both venues** (the user, 2026-11-06, the rec: "Merge into one renderer"). `VenueRigSession` and `RaveRigSession`
+    become one, so a new show feature reaches both venues and a missing one can't fail silently. The club builder scopes it first
+    and proves ECLIPSE stays identical with the existing comparisons. A gap's quick fix ships first only when it's safe to carry
+    across the merge. Owner: b2.
+51. **Show behaviour gaps** (the user, 2026-11-06, the rec, ticked; `docs/reviews/2026-11-06-stadium-gaps.md`): glowstick colour,
+    strobes on drops, special moments on peaks, lights responding to the stadium's event, Rave and Event laser looks, punchier head
+    flashes, lasers in BASELINE. Owner: b2.
+52. **Lights that never respond** (the same; ticked): head lenses and displays, monitor and sensor lenses go with the show; laser
+    lenses follow their beams; roof uplights and terrace bollards go off by day. Owner: b2.
+53. **DJs and crowd gaps** (the same; ticked): DJ gear and screens animate, a DJ front light, dancers drift and get pushed back, crowd
+    throws on peaks. Owner: b3, with b2 for the front light.
+54. **Smaller gaps** (the same; ticked): haze takes colour and LED lift on each hit (owner b2); no thunder or wet steps under the roof,
+    MOON EVENTS tab and VISIT stamp know the stadium, the stadium's own off switches (owner b3).
+55. **DJ consoles** (b3's questions, the user, 2026-11-06, both the rec): "Both venues animate": DJ screens in both venues get a
+    beat-driven level meter and waveform from one shared client module, a visible change to ECLIPSE that item 50's identity proof
+    must expect. "Add the laptop and headphones": the stadium's console gains them. Goes in the next batched rebuild, with the DJ
+    front light (item 53). Owner: b3; the director batches the rebuild.

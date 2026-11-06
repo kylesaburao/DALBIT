@@ -99,7 +99,7 @@ local K = {
 	Spill = { Free = 2 },
 	Meal = { MinBites = 3, AwaySeconds = 120 },
 	Shift = { MinMinutes = 15, MinJobs = 3 },
-	VisitAreas = { "HwaMain", "HwaLower", "Umbra", "Eclipse", "Terrace", "SkyGarden", "Street" },
+	VisitAreas = { "HwaMain", "HwaLower", "Umbra", "Eclipse", "Terrace", "SkyGarden", "Stadium", "Street" },
 	Stats = {
 		Table = { "meals", "perfectPieces", "burntPieces", "toasts", "refills" },
 		Work = { "shifts", "traysCarried", "drinksMixed", "guestsSeated", "tracksPlayed" },
@@ -977,7 +977,7 @@ test("Kit.Profile: the design's values", function()
 	eq(P.Meal.AwaySeconds, 120, "MEAL away")
 	eq(P.Shift.MinMinutes, 15, "SHIFT minutes")
 	eq(P.Shift.MinJobs, 3, "SHIFT jobs")
-	eq(table.concat(P.VisitAreas, ","), "HwaMain,HwaLower,Umbra,Eclipse,Terrace,SkyGarden,Street", "the areas")
+	eq(table.concat(P.VisitAreas, ","), "HwaMain,HwaLower,Umbra,Eclipse,Terrace,SkyGarden,Stadium,Street", "the areas")
 	for _, group in P.StatGroups do
 		eq(#P.Stats[group], 5, "stats in " .. group)
 	end

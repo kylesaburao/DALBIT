@@ -1,7 +1,7 @@
 --!strict
 -- Offline tests for the glowstick throw's pure parts: ClubThrowRules (studio/club/ClubThrowRules.luau: the gap, the
--- floor's cap oldest first, the launch velocity, the NPC count and aim), the club test it uses (ClubZone.inClub: the
--- club box less its vestibule), ClubThrowNames and ClubThrowConfig. Run from the repo root:
+-- floor's cap oldest first, the launch velocity, the NPC count and aim), the venue test it uses (VenueHereRules.at over
+-- ClubZone.inClub: any show venue's box less its vestibule), ClubThrowNames and ClubThrowConfig. Run from the repo root:
 --     luau studio/club/tests/clubthrow.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The numbers are the
 -- tests' own, hand-worked, not ClubThrowConfig's, so a tune doesn't move them.
@@ -10,6 +10,7 @@ local Rules = require("../ClubThrowRules")
 local Config = require("../ClubThrowConfig")
 local Names = require("../client/ClubThrowNames")
 local ClubZone = require("../client/ClubZone")
+local VenueHereRules = require("../client/VenueHereRules")
 
 local passed, failed = 0, {}
 
@@ -132,6 +133,31 @@ test("config: positive times and counts, a sane NPC range", function()
 	end
 	eq(Config.NpcThrows.min >= 1 and Config.NpcThrows.max >= Config.NpcThrows.min, true, "NpcThrows")
 	eq(Config.AnimId >= 0, true, "AnimId")
+end)
+
+test("venue box: a throw's zone is any show venue, the stadium's inverted vestibule refusing nobody", function()
+	local rows = VenueHereRules.rows({ club = {}, bowl = { Names = { Config = "BowlLife" } } }, "club", "ClubLife")
+	local boxes: { [string]: { ClubZone.Point } } = {
+		-- ECLIPSE's: a real vestibule at the box's corner
+		ClubLife = { vec(0, 0, 0), vec(10, 10, 10), vec(0, 0, 0), vec(2, 2, 2) },
+		-- the stadium's: VenueConfig.geometry's vestibule, the box's corners swapped
+		BowlLife = { vec(100, 0, 100), vec(200, 50, 200), vec(200, 50, 200), vec(100, 0, 100) },
+	}
+	local function boxOf(config: string): (ClubZone.Point?, ClubZone.Point?, ClubZone.Point?, ClubZone.Point?)
+		local box = boxes[config]
+		if box == nil then
+			return nil, nil, nil, nil
+		end
+		return box[1], box[2], box[3], box[4]
+	end
+	eq(VenueHereRules.at(vec(5, 5, 5), rows, boxOf), "club", "in ECLIPSE")
+	eq(VenueHereRules.at(vec(1, 1, 1), rows, boxOf), nil, "ECLIPSE's vestibule: no throw")
+	eq(VenueHereRules.at(vec(150, 25, 150), rows, boxOf), "bowl", "in the stadium")
+	eq(VenueHereRules.at(vec(100, 0, 100), rows, boxOf), "bowl", "on the stadium's corner: its vestibule holds nothing")
+	eq(VenueHereRules.at(vec(50, 5, 50), rows, boxOf), nil, "between the venues: no throw")
+	boxes.BowlLife = nil
+	eq(VenueHereRules.at(vec(150, 25, 150), rows, boxOf), nil, "a venue not published holds nobody")
+	eq(VenueHereRules.at(vec(5, 5, 5), rows, boxOf), "club", "ECLIPSE's throws go on without it")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
