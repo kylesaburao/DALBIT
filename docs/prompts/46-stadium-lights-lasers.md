@@ -208,6 +208,12 @@ Settled by the director so nothing is left open:
     (from 35), a new ribbon brightness of 1 (ribbons today copy the built core's 4), `ConeT` 0.9, and much softer floor
     spots (`PatchT` 0.8, `PatchHaloT` 0.93). The cones still reach the floor. ECLIPSE doesn't change. The user judges
     it live, and other values can follow without a rebuild.
+30. **Spread the overhead lights' aim** (the user, 2026-11-06: "Overlap is a bit too much, how could we deal with that",
+    then "Spread the aim"; the rec was softening the blend). The stadium's ring heads point at separate areas instead of
+    crossing, so each beam reads on its own, across the scenes, while still moving with the music. First find how much
+    each scene converges today, and report that to the director. Stadium only: ECLIPSE's scenes and data don't change.
+    This changes Hanmadang's movement data, so it follows the movement-data procedure with its own regeneration. The
+    user judges the result live; overlap isn't briefed as a number to hit.
 
 ## Checks and delivery
 
