@@ -1024,7 +1024,7 @@
     "studio/club/client/ClubBlastsLayout.luau": "cddca6043ea04803eed10b1ac291b707112ee43b789d9401eaac5871123aed94",
     "studio/club/client/ClubBlastsNames.luau": "be2f8c388092c564f157e0f445c07e281d08f9ba828d4eed52ea1867eb26300e",
     "studio/club/client/ClubCues.luau": "454f56f040d41f6f47637dbb5fcecc5a89e3c60f3fa1313b9616903b01be5712",
-    "studio/club/client/ClubNames.luau": "90320c9238d377fcaf605d59ce3d2fe3e11cc253931947a6abdf9fcf2db34d7f",
+    "studio/club/client/ClubNames.luau": "30c82d83b06c33a104d95e9f4df875f02ee8c9779fc76ff00d11f4d84af83492",
     "studio/club/client/ClubRave.luau": "9ceb525002dcaa9d39831caa33ca109b1b5a5bec1da173d6776fb435239961b0",
     "studio/club/client/ClubWarn.luau": "1f20de7705d7a5c9873f1b412eb7fb6cd9d63cec37fa66fb5b24e3ccfb20593f",
     "studio/club/client/DjGearTimes.luau": "b102c88fd17dc829b26219d0d2b5baf9070b6f72e6fbe54f09929405b45991b1",
@@ -1339,7 +1339,7 @@
     },
     "Index.luau": {
       "bytes": 6090,
-      "sha256": "cdbe6f6938879241a0e69b9c2c44d0264966a2eef45a8a73209c881b74214073"
+      "sha256": "09c254288cd432343ed90a039a6b3f80889df67c51a7d175b8debe901c31d9df"
     },
     "SharedFamilyScene085347e04d9b34a1.luau": {
       "bytes": 138367,
@@ -1433,7 +1433,7 @@
   "scope": "all",
   "sharedBytes": 1955670,
   "sharedModuleCount": 22,
-  "sourceDigest": "86121020bd66f32637ccdded867fc3f481dd512f0f50b38fbcafd8736df3f17d",
+  "sourceDigest": "53d594d535aba2e34ae29c94fa09908f15e150727aeeb03f92489455a42cc238",
   "tracks": [
     {
       "analysisRevision": 782053453.0,
