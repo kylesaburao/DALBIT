@@ -56,7 +56,8 @@ What it builds (house detail per answer 22; every size is a named constant below
   outer polygons' shared corners; and (underside_rows) a Tower white line along each piece's underside, broken round
   the mounts hung there, when the Finish table has the lit key.
 Every part carries its member's Meta (archive id, group, role, placement Frame). Steel and concrete are flagged "s";
-the Tower white strips (architecture, always lit by their Neon finish) "d" and "n"; nothing else.
+the Tower white strips (architecture, always lit by their Neon finish) "d" and "n"; nothing else. The section's
+seoul_production_rows.build then locks every part under Frame, the strips with them, once the last of them is written.
 
 The tables it reads (the contract's shapes, plan studs; one adapter, below):
     Rig = { Footings, Columns (boxes), Beams, Hangers, CrossMembers (beams), Trusses ({ Azimuth, Chords, Verticals,

@@ -404,6 +404,39 @@ def test_mirrors():
         check("VENUE_ID %s is a Kit.ShowVenues key" % sr.VENUE_ID, sr.VENUE_ID in keys, "keys %s" % keys)
 
 
+def test_structural_all():
+    flags_col = sr.FIELDS[sr.KEY_PARTS].index("flags")
+    w = sr.RowWriter()
+    top = w.model("Top")
+    child = w.model("Child", parent=top)
+    skipped = w.model("Skipped", parent=top)
+    other = w.model("Other")
+
+    def box(flags, model):
+        return w.box(0, 0, 0, 1, 1, 1, finish=P, flags=flags, model=model)
+
+    plain, decor, locked = box("", child), box(sr.FLAG_DECOR + sr.FLAG_NO_SHADOW, top), box(sr.FLAG_STRUCTURAL, top)
+    fixture, beside, loose = box("", skipped), box("", other), box("", 0)
+    check("structural_all under a model flags its rows, keeps the rest", w.structural_all(top, (skipped,)) == 2)
+
+    def flags(i):
+        return w.part(i)[flags_col]
+
+    check("a plain row is flagged", flags(plain) == sr.FLAG_STRUCTURAL)
+    check("a decor row stays decor and takes the flag",
+          set(flags(decor)) == {sr.FLAG_DECOR, sr.FLAG_NO_SHADOW, sr.FLAG_STRUCTURAL})
+    check("a locked row isn't flagged twice", flags(locked) == sr.FLAG_STRUCTURAL)
+    check("an excepted, a sibling and a section row are left",
+          (flags(fixture), flags(beside), flags(loose)) == ("", "", ""))
+    d = sr.reader(w.tables()).decoded()
+    check("the flagged tables read back and only the left rows are unlocked in the section",
+          sr.unlocked_rows(d[sr.KEY_MODELS], d[sr.KEY_PARTS]) == [fixture, beside, loose])
+    check("scope_rows leaves out the excepted model",
+          sr.scope_rows(d[sr.KEY_MODELS], d[sr.KEY_PARTS], top, (skipped,)) == [plain, decor, locked])
+    check("the whole section's pass flags what is left but the exception", w.structural_all(except_models=(skipped,)) == 2)
+    check("rejects an unknown model", raises(lambda: w.structural_all(99)))
+
+
 def main():
     test_interface()
     test_meta()
@@ -415,6 +448,7 @@ def main():
     test_bounds()
     test_member()
     test_parts_in()
+    test_structural_all()
     test_mirrors()
     failed = results.count(False)
     print("%s seoul_rows %d checks, %d failed" % ("PASS" if failed == 0 else "FAIL", len(results), failed))

@@ -590,7 +590,7 @@ class FlagValues(NamedTuple):
 
 MEMBER, GLOW, BRASS = "member", "glow", "brass"   # flag_lines' row kinds
 KINDS = (MEMBER, GLOW, BRASS)
-BAD, BOTH, UNSTAMPED = "bad ", "both", "unstamped"
+BAD, UNLOCKED, UNSTAMPED = "bad ", "unlocked", "unstamped"
 
 
 def top_centre(row: Sequence[Any]) -> Vec:
@@ -618,20 +618,20 @@ def _rows_of(found: list[int]) -> str:
 
 
 def flag_lines(rows: Sequence[Sequence[Any]], height: Callable[[float, float], float], v: FlagValues) -> list[Check]:
-    """Structural members flagged "s" and not "d"; glow rows "d" not "s"; brass rows not "s"; none both; every row
-    stamped with Meta."""
-    found: dict[str, list[int]] = {k: [] for k in KINDS + tuple(BAD + k for k in KINDS) + (BOTH, UNSTAMPED)}
+    """Every row locked (flagged "s", decor ones too); structural members not "d"; glow rows "d"; every row stamped with
+    Meta."""
+    found: dict[str, list[int]] = {k: [] for k in KINDS + tuple(BAD + k for k in KINDS) + (UNLOCKED, UNSTAMPED)}
     for i, row in enumerate(rows, start=1):
         flags, key = str(row[COL[F_FLAGS]]), _finish_key(row)
         s, d = sr.FLAG_STRUCTURAL in flags, sr.FLAG_DECOR in flags
-        if s and d:
-            found[BOTH].append(i)
+        if not s:
+            found[UNLOCKED].append(i)
         if row[COL[F_META]] == 0:
             found[UNSTAMPED].append(i)
         if key == v.glow:
-            kind, bad = GLOW, s or not d
+            kind, bad = GLOW, not d
         elif key == v.brass:
-            kind, bad = BRASS, s
+            kind, bad = BRASS, False
         elif is_member(row, height, v):
             kind, bad = MEMBER, not s or d
         else:
@@ -642,13 +642,12 @@ def flag_lines(rows: Sequence[Sequence[Any]], height: Callable[[float, float], f
     f = {k: len(x) for k, x in found.items()}
     return [(f[BAD + MEMBER] == 0, "roof structural flags: %d members on the deck line, %d not flagged structural or "
              "flagged decor%s" % (f[MEMBER], f[BAD + MEMBER], _rows_of(found[BAD + MEMBER]))),
-            (f[BAD + GLOW] + f[BAD + BRASS] + f[BOTH] == 0,
-             "roof decor flags: %d glow rows, %d not decor or flagged structural%s; %d brass rows, %d flagged "
-             "structural%s; %d rows both structural and decor%s"
-             % (f[GLOW], f[BAD + GLOW], _rows_of(found[BAD + GLOW]), f[BRASS], f[BAD + BRASS],
-                _rows_of(found[BAD + BRASS]), f[BOTH], _rows_of(found[BOTH]))),
+            (f[BAD + GLOW] == 0, "roof decor flags: %d glow rows, %d not decor%s; %d brass rows"
+             % (f[GLOW], f[BAD + GLOW], _rows_of(found[BAD + GLOW]), f[BRASS])),
             (f[UNSTAMPED] == 0, "roof meta: %d of %d Roof rows without a Meta row%s"
-             % (f[UNSTAMPED], len(rows), _rows_of(found[UNSTAMPED])))]
+             % (f[UNSTAMPED], len(rows), _rows_of(found[UNSTAMPED]))),
+            (f[UNLOCKED] == 0, "roof structural lock: %d of %d Roof rows without the flag%s"
+             % (f[UNLOCKED], len(rows), _rows_of(found[UNLOCKED])))]
 
 
 # --------------------------------------------------------------------------------------------- the runtime glue

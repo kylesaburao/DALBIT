@@ -79,6 +79,7 @@ TASK_LIGHT = "TaskLight%02d"
 ATTR_STATION = "Station"
 ATTR_FACING_YAW = "FacingYaw"
 RECORD_KEY = "StageRecord"
+UNLOCKED_MODELS = (MODEL_COUNTER, MODEL_REVEAL)   # fixtures: the only Stadium models the structural lock leaves editable
 OPENING_LIFT, OPENING_STAIR = 0, 1  # openings[OPENINGS_KEY]'s order: the lift, then the stair's pieces from here on
 OPENINGS_KEY = facade.OPEN_DECK
 
@@ -576,6 +577,11 @@ def _stations(ctx: Any) -> list[tuple[int, dict[str, Any], dict[str, Any]]]:
 def _station_deg(ctx: Any) -> float:
     """One station's share of the turn (36 degrees for the archive's ten)."""
     return FULL_TURN / len(ctx.role(ROLE_COUNTER))
+
+
+def unlocked_models(record: dict[str, Any]) -> list[int]:
+    """The Models indices of every station's UNLOCKED_MODELS, from build's record."""
+    return [record["models"][name % s["station"]] for s in record["stations"] for name in UNLOCKED_MODELS]
 
 
 def _reveal(ctx: Any, w: Any, n: int, facing: float) -> int:
