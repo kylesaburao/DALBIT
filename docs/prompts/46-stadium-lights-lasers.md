@@ -318,3 +318,8 @@ Settled by the director so nothing is left open:
 47. **The rings' undersides take colour too** (the user, 2026-11-06: "the LED strips on the underside of the rings are only white
     whereas the sides are colored"). Replaces brief 42 answer 63's steadily lit Tower white under the ring, if those are the
     strips meant. Owner: the club builder, with item 36's path.
+48. **Director's calls from b3's fix list, for the user to overrule (2026-11-06):** the sweep's finding 7 stops here. The crown gaps'
+    holes are fixed; what remains is stretches of parallel ribs with no crossing (widest gap 25.5 studs), and changing them means
+    a full roof rebuild. `HeadRest.Tilt` stays at -1.571 (0.06 studs at 300). Owner b3: the PROVISIONAL spines and shoe
+    (`docs/detail-notes/seoul/production.md:217` and `:245`, `seoul_roof_dims.py:88`) get settled or their fallbacks removed, and
+    `production.md:89`'s laser count is corrected.
