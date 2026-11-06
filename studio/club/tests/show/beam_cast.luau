@@ -1,7 +1,7 @@
 --!strict
 -- Offline tests for the one laser firing step (studio/club/client/BeamCast.luau): a ray's length at its hit, at its max
 -- and at a shorter limit with no hit, the ray it casts and its params, the ray running for max whatever the limit; the end placed in the lens's space; and
--- fire from a turned lens (the ray in the world, the end in the lens's space). Run from the repo root:
+-- fire from a turned lens (the ray in the world, the end in the lens's space); and characters' list. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/beam_cast.luau studio/club/client/BeamCast.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The vectors and
 -- lengths are the test's own, on its own small stand-ins for Vector3, CFrame and workspace.
@@ -58,7 +58,22 @@ end
 -- the rays cast and the hit point the stand-in answers with
 local rays: { any } = {}
 local hitAt: any = nil
+local folders: { [string]: any } = {}
+local playerList: { any } = {}
+local gameStub = {
+	GetService = function(_, name: string): any
+		assert(name == "Players", "beam_cast: unexpected service " .. name)
+		return {
+			GetPlayers = function(): { any }
+				return playerList
+			end,
+		}
+	end,
+}
 local workspaceStub = {
+	FindFirstChild = function(_, name: string): any
+		return folders[name]
+	end,
 	Raycast = function(_, from: any, ray: any, params: any): any
 		table.insert(rays, { from = from, ray = ray, params = params })
 		return if hitAt ~= nil then { Position = hitAt } else nil
@@ -66,7 +81,7 @@ local workspaceStub = {
 }
 local chunk: any = assert(loadstring(beamCastSrc, "BeamCast"))
 local fenv: any = setfenv
-fenv(chunk, setmetatable({ workspace = workspaceStub }, { __index = getfenv() }))
+fenv(chunk, setmetatable({ workspace = workspaceStub, game = gameStub }, { __index = getfenv() }))
 local BeamCast: any = chunk()
 
 local PARAMS = {}
@@ -109,6 +124,18 @@ local got = BeamCast.fire(target, frame(vec(100, 0, 0), true), vec(0, 2, 0), vec
 check(rays[1].from == vec(100, 2, 0) and rays[1].ray == vec(0, 0, -50), "fire: the ray in the world, the lens turned")
 check(got == 20, "fire returns the hit's length")
 check(target.Position == vec(20, 2, 0), "fire: the end in the lens's space")
+
+-- characters: every player's character, then each named folder that stands now, after what the list holds
+local body, crowd, own = {}, {}, {}
+playerList = { { Character = body }, { Character = nil } }
+folders = { Crowd = crowd }
+local list: { any } = { own }
+BeamCast.characters(list, { "Crowd", "NotThere" })
+check(#list == 3 and list[1] == own, "characters appends to the list; a missing folder adds nothing")
+check(list[2] == body and list[3] == crowd, "characters: the player with a character, then the folder")
+list = {}
+BeamCast.characters(list)
+check(#list == 1 and list[1] == body, "characters with no folders: the players' characters alone")
 
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then

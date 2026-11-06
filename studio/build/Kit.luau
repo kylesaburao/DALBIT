@@ -563,7 +563,7 @@ Kit.Motion = {
 -- On a touch screen an icon disc (EdgeDisc, Kit.Display.ButtonSize at the HUD scale) beside Roblox's jump button
 -- (PlayerGui.TouchGui's JumpButton) toggles sprint. The house prompt look (HousePrompts) reads PromptTapWord.
 Kit.Player = {
-	SprintScale = 1.33,     -- WalkSpeed while Shift is held (or the touch disc is on), as a multiple of the
+	SprintScale = 1.4,      -- WalkSpeed while Shift is held (or the touch disc is on), as a multiple of the
 	                        -- character's spawn WalkSpeed
 	SprintLabel = "Run",    -- the touch disc's hover label (the disc itself is icon-only), in capitals
 	SprintDiscGap = 0.2,    -- its gap left of the jump button, a share of the jump button's size: clear of a thumb on it
@@ -8344,7 +8344,8 @@ do
 		-- and the six hype DJs by their look names in SeoulLookData's DJ_LOOKS, placeholder until b4 wires the stadium's
 		-- cast; Rotation, the "counter" kind (b4's DjRotation.KIND.COUNTER) with the headliner moving every track
 		-- ("track", Kit.ShowVenueRotation.Track); DropMove, the hype DJs' move on each drop, ECLIPSE's; Count, the cast's
-		-- size; the walk's rule (answer 144: from the stage's geometry), LaneShare a half (the lane midway across the deck
+		-- size; OnStage, the DJs on stage (the user: the cast stays all seven, four on stage): the first of the cast, the
+		-- headliner then the hype DJs in Cast's order, the rest unspawned; the walk's rule (answer 144: from the stage's geometry), LaneShare a half (the lane midway across the deck
 		-- from the stands back to the stair's head, where each counter's approach starts) and StepShare one (a step for
 		-- each counter the headliner passes, so it walks behind each one). Names: the stadium's own, its event's attribute
 		-- names ECLIPSE's. Geometry: SeoulPlan's Production.Spots (b4's spots, studio/context/seoul_production.py), its z
@@ -8426,6 +8427,7 @@ do
 			}),
 			Djs = table.freeze({
 				Count = 1 + #STADIUM_CAST.Hype,
+				OnStage = 4,
 				Cast = STADIUM_CAST,
 				Rotation = table.freeze({ Kind = Kit.ShowVenueRotation.Counter, Every = Kit.ShowVenueRotation.Track }),
 				DropMove = CL.B2B.DropMove,
@@ -15070,7 +15072,7 @@ Kit.Updraft = {
 	                          -- user: "far enough out that a gust cannot reach it smoothly")
 	-- the carry (UpdraftRules.carry): out, hang, back, about 2 s in all (the user)
 	OutTime = 0.5,            -- s: the outward run braked to rest while the updraft lifts (a constant brake: a run at
-	                          -- v goes v * OutTime / 2 further, a walk's 16 about 4 and a sprint's about 5.3)
+	                          -- v goes v * OutTime / 2 further, a walk's 16 about 4 and a sprint's about 5.6)
 	OutMax = 6,               -- the furthest out past the guard's line the carry takes anyone not already further (the
 	                          -- user: "about 4-6 studs past the balustrade")
 	Lift = 3,                 -- studs the updraft lifts over the entry height (the user: "lifts them a few studs")

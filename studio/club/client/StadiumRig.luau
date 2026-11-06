@@ -11,14 +11,17 @@
 --     venue's manifest (its heads by bindingKey and fixture id), deps.heads and deps.lasers their values
 --     (StadiumHeads.Values, LaserFan.Values; each head bound with deps.heads.angle), deps.headWhite the bus's
 --     head whites by manifest index (the bus's numbering; read each frame), deps.cones the venue's cone
---     values (StadiumCones.Values; nil: no drawn cones, the heads' built beams as they are), deps.warn Roblox's warn
+--     values (StadiumCones.Values; nil: no drawn cones, the heads' built beams as they are), deps.bodies the NPC body
+--     folders' names, which no cone or laser ray stops on (with every character: BeamCast.characters), deps.warn Roblox's warn
 --     (each reason warned once). With cones, StadiumCones.new makes their folder now; each head bound gets its cone
 --     (StadiumCones.bind) and a head dropped loses it. deps.plan and deps.dryZone give the lasers' stops
 --     (StadiumLaserStops.new, its extra folder the cones')
 --   StadiumRig.watch(rig, scope)
 --     the rig's DescendantAdded and DescendantRemoving connected into scope: a fixture model whose parts change is
 --     bound again at the next frame (its pose kept), one that left the rig dropped; and the section's (the rig's
---     parent) ChildAdded and ChildRemoved, since a compound's streaming changes the lasers' stops
+--     parent) ChildAdded and ChildRemoved, since a compound's streaming changes the lasers' stops; and Players'
+--     PlayerAdded, each player's CharacterAdded and workspace's ChildAdded of a deps.bodies folder, which list the cones
+--     (StadiumCones.relist) and the lasers' stops again, so a ray's lists cost nothing per frame
 --   StadiumRig.render(rig, frame, colours, dt)
 --     binds what changed, then the frame (VenueShow.Frame) in this frame's colours (VenueColours.Colours): each head
 --     intent (frame.heads, frame.headCount) on the head whose manifest fixture id it names (StadiumHeads.step and light
@@ -36,6 +39,8 @@
 -- Allocation per frame: none but the moved parts' frames (CFrames), a NumberSequence per new level step and full
 -- transparency (ConeShape.transparency) and a ColorSequence per laser colour, each made once. State: each rig's own; the module holds none. ModuleScript at
 -- ReplicatedStorage.DalbitClub.StadiumRig. Mirror of studio/club/client/StadiumRig.luau.
+local Players = game:GetService("Players")
+
 local ConeShape = require("./ConeShape")
 local LaserFan = require("./LaserFan")
 local StadiumCones = require("./StadiumCones")
@@ -62,6 +67,7 @@ export type Deps = {
 	cones: StadiumCones.Values?,
 	plan: StadiumLaserStops.Plan?,
 	dryZone: StadiumLaserStops.DryZone?,
+	bodies: { string },
 	warn: (message: string) -> (),
 }
 export type Rig = {
@@ -118,12 +124,13 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 			deps.warn(MODULE .. ": " .. message)
 		end
 	end
-	local cones = if deps.cones ~= nil then StadiumCones.new(root, deps.cones, warnOnce) else nil
+	local cones = if deps.cones ~= nil then StadiumCones.new(root, deps.cones, warnOnce, deps.bodies) else nil
 	local stops = StadiumLaserStops.new({
 		root = root,
 		folder = if cones ~= nil then cones.folder else nil,
 		plan = deps.plan,
 		dryZone = deps.dryZone,
+		bodies = deps.bodies,
 		warn = warnOnce,
 	})
 	local function seq(t: number, level: number): NumberSequence
@@ -183,7 +190,34 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 	return rig
 end
 
+-- the rays' lists kept current: a joining player, a new character or a body folder arriving lists them again
+local function watchBodies(rig: Rig, scope: Scope.Scope)
+	local function stale()
+		StadiumLaserStops.invalidate(rig.stops)
+		local cones = rig.cones
+		if cones ~= nil then
+			StadiumCones.relist(cones)
+		end
+	end
+	local function watchPlayer(player: Player)
+		scope:add(player.CharacterAdded:Connect(stale))
+	end
+	scope:add(Players.PlayerAdded:Connect(function(player: Player)
+		watchPlayer(player)
+		stale()
+	end))
+	for _, player in Players:GetPlayers() do
+		watchPlayer(player)
+	end
+	scope:add(workspace.ChildAdded:Connect(function(child: Instance)
+		if table.find(rig.deps.bodies, child.Name) ~= nil then
+			stale()
+		end
+	end))
+end
+
 function StadiumRig.watch(rig: Rig, scope: Scope.Scope)
+	watchBodies(rig, scope)
 	scope:add(rig.root.DescendantAdded:Connect(function(d: Instance)
 		mark(rig, d)
 	end))

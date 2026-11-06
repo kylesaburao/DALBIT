@@ -61,7 +61,8 @@ local function colour(r: number, g: number, b: number): any
 		end,
 	}
 end
-local players: { any } = {}
+-- what the stand-in for BeamCast.characters appends (the real one: beam_cast and laser_pin)
+local CHARACTERS = {}
 local handedBack = 0
 local drives: { any }, colourCalls: { any } = {}, {}
 local beamScript = { g = 1, yaw = 0, tilt = 0, accented = false }
@@ -89,6 +90,11 @@ local laserSystem = {
 	end,
 }
 local MODULES: { [string]: any } = {
+	["./BeamCast"] = {
+		characters = function(list: { any })
+			table.insert(list, CHARACTERS)
+		end,
+	},
 	["./ClubRave"] = clubRave,
 	["./LaserSystem"] = laserSystem,
 	["./RaveRigState"] = {},
@@ -104,15 +110,6 @@ local env: any = {
 	require = function(path: string): any
 		return assert(MODULES[path], "laser_aims: unexpected require " .. path)
 	end,
-	game = {
-		GetService = function()
-			return {
-				GetPlayers = function()
-					return players
-				end,
-			}
-		end,
-	},
 	warn = function(message: string)
 		table.insert(warnings, message)
 	end,
@@ -450,18 +447,13 @@ test("the lens's key: its lit beams' accent, with none lit any beam's, else whit
 	eq(key(true, true, true), "White", "no accent")
 end)
 
-test("exclude: own and the characters; the list reused", function()
+test("exclude: own, then BeamCast's characters; the list reused", function()
 	local params_: any, list: { any }, own: any = {}, { "stale" }, {}
-	local body = {}
-	table.clear(players)
-	table.insert(players, { Character = body })
-	table.insert(players, { Character = nil })
 	LaserAims.exclude(params_, list, own)
-	eq(#list, 2, "own and one character")
+	eq(#list, 2, "own and the characters")
 	eq(list[1], own, "own first")
-	eq(list[2], body, "the character")
+	eq(list[2], CHARACTERS, "BeamCast.characters appended")
 	eq(params_.FilterDescendantsInstances, list, "set")
-	table.clear(players)
 end)
 
 print(string.format("%d passed, %d failed", passed, failed))

@@ -1,5 +1,5 @@
 --!strict
--- A show venue's DJs on their counters (brief 42 answer 39 item 8: the stadium's 7 DJs): one runner per venue whose
+-- A show venue's DJs on their counters (brief 42 answer 39 item 8: the stadium's DJs): one runner per venue whose
 -- Djs.Rotation.Kind is the counter kind (o.rotation.Counter, Kit.ShowVenueRotation's). It spawns the cast at the counters DjRotation gives, walks the
 -- headliner round the ring to a new counter at each track change, and plays the hype DJs' drop move on each drop.
 -- Pure Luau: every Roblox call goes through the adapters passed in, so the offline test (studio/club/tests/venuedjs.luau)
@@ -30,6 +30,9 @@
 -- Facing. A track change while a walk is under way finishes that walk at once (place onto its target, facing its
 -- Facing) and starts the new one from there; the superseded walk's late done is ignored. A failed ringPath places the
 -- headliner on its new Stand.
+-- On stage: o.djs.OnStage DJs spawn and rotate, the first of the cast (the headliner, then the hype DJs in Cast's order);
+-- the rest of the cast has no body or counter. nil puts the whole cast on stage. More than the cast warns and spawns the
+-- whole cast.
 -- Drops: each hype DJ plays o.dropMove (a Kit value, the venue's Djs drop move); the headliner keeps mixing.
 -- enabled() is read again at each track change and drop: off, the event is ignored.
 -- Warnings go through adapters.warn, each reason at most once per runner (they repeat every track otherwise).
@@ -51,6 +54,7 @@ VenueDjs.REASON = table.freeze({
 	UNKNOWN_KIND = "Djs.Rotation.Kind is not a known rotation kind",
 	UNKNOWN_EVERY = "Djs.Rotation.Every is not the track cadence (the counter rotation moves at each track change)",
 	UNSEATED = "a hype DJ has no counter and is not spawned",
+	STAGE_OVER_CAST = "Djs.OnStage is more than the cast: the whole cast is on stage",
 	UNKNOWN_TRACK = "a track change names an unknown key or an index that is not a positive integer",
 	NO_PATH = "no ring path for the headliner's walk: it is placed on its new counter",
 })
@@ -62,7 +66,7 @@ export type Rotation = { Kind: string, Every: string | number }
 -- the rotation kinds' and cadences' names (Kit.ShowVenueRotation): Handover (ECLIPSE's B2B), Counter, Track
 export type RotationNames = { Handover: string, Counter: string, Track: string }
 -- the venue's Kit.ShowVenues[id].Djs (Lane and Step: DjRotation.PathCfg's)
-export type Djs<Look> = { Cast: Cast<Look>, Rotation: Rotation, Lane: number, Step: number }
+export type Djs<Look> = { Cast: Cast<Look>, OnStage: number?, Rotation: Rotation, Lane: number, Step: number }
 export type TrackId = number | string
 export type Adapters<Look, Body> = {
 	enabled: () -> boolean,
@@ -142,9 +146,15 @@ local function counterMap(counters: { Counter }): ({ string }, { [string]: Count
 	return stations, byStation, ring
 end
 
--- the assignment for the start track: nil and the reason when DjRotation can't seat the cast
+-- the DJs on stage: Djs.OnStage, the whole cast with none or with more than the cast
+local function onStage<Look>(djs: Djs<Look>): number
+	local castSize = 1 + #djs.Cast.Hype
+	return if djs.OnStage == nil then castSize else math.min(djs.OnStage, castSize)
+end
+
+-- the assignment for the start track: nil and the reason when DjRotation can't seat the DJs on stage
 local function startAssignment<Look, Body>(o: Opts<Look, Body>, stations: { string }): (Assignment?, string?)
-	local castSize = 1 + #o.djs.Cast.Hype
+	local castSize = onStage(o.djs)
 	local start = FIRST_TRACK
 	if o.track ~= nil then
 		local index = indexOf(o.lists, o.track)
@@ -188,6 +198,9 @@ function VenueDjs.new<Look, Body>(o: Opts<Look, Body>): (Runner?, string?)
 	end
 	if reason ~= nil then
 		warnOnce(reason)
+	end
+	if o.djs.OnStage ~= nil and o.djs.OnStage > start.castSize then
+		warnOnce(VenueDjs.REASON.STAGE_OVER_CAST)
 	end
 	if not ad.enabled() then
 		return idleRunner(start)
