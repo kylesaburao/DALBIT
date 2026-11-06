@@ -47,7 +47,9 @@
 --     LightEmission its laserEmission where set (nil: the room's, the
 --     built emission), a still beam's casts and its written lengths on the Beams' coneRefresh and coneStep, its scan and
 --     longest length the Beams' VenueBeams.laserScan and laserReach (LaserFan); every level in Kit.Detail.BEAM_FADE_STEPS
---     steps.
+--     steps. At Rave and Event (VenueHeadLevels.level, each frame before the render) the lasers take the venue's
+--     Rave.Levels' LaserT, LaserWidth (times the Beams' laserWidth) and SweepScale (LaserFan.looks, ECLIPSE's span from
+--     Kit.Detail.LASER_FAN and LASER_SWEEP); their two brightnesses stay the Beams'.
 --     The venue's plan is the module the entry's Plan names in ReplicatedStorage's shared folder (PlaceNames.Shared,
 --     found once at start by VenuePlans.find, as the runner finds it); the cones, the haze and StadiumRig's lasers' stops
 --     share it, the stops with the sky's DryZone (ReplicatedStorage.DalbitSky, found with no yield): either missing
@@ -239,6 +241,15 @@ local function values(
 		scan = VenueBeams.laserScan(beams),
 		reach = beams.laserReach,
 	}
+	local levels = venue.Rave.Levels
+	laserValues.looks = LaserFan.looks(
+		laserValues,
+		{ [ClubRave.RAVE] = levels.Rave, [ClubRave.EVENT] = levels.Event },
+		room,
+		if width ~= nil then width else 1,
+		D.LASER_FAN / 2,
+		D.LASER_SWEEP
+	)
 	return headValues, laserValues, cones
 end
 
@@ -605,6 +616,7 @@ local function renderer(
 		else
 			VenueColours.hits(colours, (VenueStep.lasers(frame)), room.strobe)
 		end
+		StadiumRig.look(rig, if levels ~= nil then VenueHeadLevels.level(levels) else nil)
 		StadiumRig.render(rig, frame, colours, dt, over)
 		local level = VenueLevel.step(ledLevel, track, energy, dt, Kit.Detail.LED_SMOOTH)
 		ledsWrite(leds, frame, colours, pos, calm, level, if over ~= nil then over.lit else nil)
