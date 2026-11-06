@@ -120,6 +120,20 @@ test("above or below the z range: full rain", function()
 	near(at(one, 50, 50, Z_MAX), 0, "at the top of the range")
 end)
 
+test("dry is exactly cover at 0", function()
+	local function dry(zone: DryZone.Zone?, px: number, py: number, pz: number): boolean
+		return DryZone.dry(zone, px, GROUND + pz, -py)
+	end
+	truthy(dry(one, 50, 50, 10), "inside")
+	truthy(dry(one, 100, 50, 10), "on the edge")
+	truthy(not dry(one, 100.5, 50, 10), "on the fade band: rain is falling, so not dry")
+	truthy(not dry(one, 300, 50, 10), "past the fade")
+	truthy(not dry(one, 50, 50, 1000), "above the z range")
+	truthy(not dry(nil, 50, 50, 10), "no zone")
+	truthy(dry(one, 100.5, 50, 10) == (at(one, 100.5, 50, 10) == 0), "the fade band agrees with cover")
+	truthy(dry(one, 50, 50, 10) == (at(one, 50, 50, 10) == 0), "inside agrees with cover")
+end)
+
 test("no zone: full rain", function()
 	near(DryZone.cover(nil, 0, 0, 0, FADE), 1, "nil zone")
 end)

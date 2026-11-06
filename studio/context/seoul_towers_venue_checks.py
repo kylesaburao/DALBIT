@@ -30,10 +30,7 @@ The checks (each a (passed, message) line in seoul_towers.checks' PASS/FAIL styl
     stands outside it and over which heights.
 - (c) The radial trusses (Role TRUSS; answers 123 and 127: roof spines ending at bronze shoes on the facade): no truss
   reaches into its tower, its envelope's plan polygon overlapping the tower's outline by no more than SET at the
-  heights of its band, with its centre line's crossings of the outline (crossings) named. While RIG_TRUSSES_PENDING
-  is set, a truss that still reaches in is a NOTE, in (c) and in (a) alike.
-Envelopes of DROPPED_BEAMS (answer 137: beams s3 removes) are left out of (a) and (b), with one NOTE naming those
-still present.
+  heights of its band, with its centre line's crossings of the outline (crossings) named.
 A pending line (pending()) is the check's own line as a NOTE when it fails, so its measurements stay in the output;
 it passes as itself once the geometry is right.
 
@@ -84,14 +81,8 @@ RIG_INSIDE = (GUST,)
 RIG_FRONT = (NEEDLE, SKY_GATE)
 # Answer 118: NEEDLE's glass steps in behind each column from about the lobby's top up (seoul_towers_facade_recess).
 NEEDLE_GLASS_RECESS_PENDING = False
-# Answer 137: NEEDLE's and GUST's collecting beams are dropped from the rig, removed by s3. Until rig_envelopes stops
-# returning them they are skipped here, with one NOTE; delete this set once it no longer returns them.
-DROPPED_BEAMS = frozenset(("rigging.portal_collecting_beam.001", "rigging.portal_collecting_beam.003"))
 # Answers 117 and 118: SKY GATE's glass steps in behind its columns and beam the same way (seoul_towers_facade_recess).
 SKY_GATE_GLASS_RECESS_PENDING = False
-# Answers 123 and 127: the radial trusses become roof spines ending at bronze shoes on the facade, so none enters a
-# tower. Until s3's spines end at the shoes (seoul-roof), a truss reaching into its tower is a NOTE. Cleared then.
-RIG_TRUSSES_PENDING = True
 # The raft hosts the portal footings and the columns' feet (module docstring): the envelope roles a raft row may meet.
 RAFT_HOSTS = (PR.ENVELOPE_FOOTING, PR.ENVELOPE_COLUMN)
 TOWER_ROLES = (PR.ENVELOPE_COLUMN, PR.ENVELOPE_COLUMN_FOOT, PR.ENVELOPE_BEAM)   # (b)'s envelopes
@@ -188,10 +179,6 @@ def _front_pending(key):
     return False, "", ""
 
 
-def _trusses_pending(line):
-    return pending(line, RIG_TRUSSES_PENDING, "RIG_TRUSSES_PENDING", "answers 123 and 127, the spines end at the shoes")
-
-
 def _ids(view, parts):
     found = sorted({view.metas[view.col(i, "meta") - 1][0] if view.col(i, "meta") != 0 else NO_META for i in parts})
     return found[:LIST_MAX] + (["..."] if len(found) > LIST_MAX else [])
@@ -231,10 +218,10 @@ def check_rows(view, envelopes, towers, rafts, raft_top):
         found = row_hits(view, env, rafts, raft_top)
         hits.append(found)
         tower = tower_of(env[ENV_C][:2], towers)
-        line = (len(found) == 0, f"(a) rig envelope {_name(env, tower)} clear of the Towers rows (by SET {ST.SET}; "
-                                 f"RAFT_HOSTS: the raft holds the footings and the columns' feet): {len(found)} rows "
-                                 f"reach in {_ids(view, found)}")
-        out.append(_trusses_pending(line) if env[ENV_ROLE] == PR.ENVELOPE_TRUSS else line)
+        out.append((len(found) == 0, f"(a) rig envelope {_name(env, tower)} clear of the Towers rows (by SET "
+                                     f"{ST.SET}; "
+                                     f"RAFT_HOSTS: the raft holds the footings and the columns' feet): "
+                                     f"{len(found)} rows reach in {_ids(view, found)}"))
     return out, hits
 
 
@@ -337,11 +324,10 @@ def check_trusses(envelopes, towers):
         a, b, zc = truss_line(env)
         points = crossings(a, b, outline(tower, zc))
         where = ", ".join(f"({x:.2f}, {y:.2f})" for x, y in points)
-        line = (len(met) == 0, f"(c) {_name(env, tower)} ends outside its tower (answers 123, 127: a roof spine ending "
-                               f"at its shoe): reaches {reach:.3f} into the outline at {len(met)} of {len(zs)} heights "
-                               f"z {z0:.1f} to {z1:.1f}; its centre line crosses the outline {len(points)} times at z "
-                               f"{zc:.2f} [{where}]")
-        out.append(_trusses_pending(line))
+        out.append((len(met) == 0, f"(c) {_name(env, tower)} ends outside its tower (answers 123, 127: a roof spine ending "
+                               f"at its shoe): reaches {reach:.3f} into the outline at {len(met)} of {len(zs)} "
+                                   f"heights z {z0:.1f} to {z1:.1f}; its centre line crosses the outline {len(points)} "
+                                   f"times at z {zc:.2f} [{where}]"))
     return out
 
 
@@ -350,14 +336,9 @@ def rig_lines(ctx, tables, towers, envelopes):
     for key in RIG_INSIDE + RIG_FRONT:
         if key not in {tkey for tkey, *_ in ST.TOWERS}:
             raise ValueError(f"seoul_towers_venue_checks: {key} is no tower key of seoul_towers.TOWERS")
-    dropped = sorted(e[ENV_ID] for e in envelopes if e[ENV_ID] in DROPPED_BEAMS)
-    envelopes = [e for e in envelopes if e[ENV_ID] not in DROPPED_BEAMS]
     view = LY.View(tables)
     rafts, raft_top = _raft_rows(view), ST.foundation_top(ctx)
     out, hits = check_rows(view, envelopes, towers, rafts, raft_top)
-    if dropped:
-        out.insert(0, (True, f"{NOTE} answer 137: rig_envelopes still returns the dropped beams {dropped}; skipped "
-                             f"(DROPPED_BEAMS)"))
     out += check_columns(view, envelopes, towers, rafts, raft_top, hits, built_recess(ctx, tables, towers, envelopes))
     return out + check_trusses(envelopes, towers)
 

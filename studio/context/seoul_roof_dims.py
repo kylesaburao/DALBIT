@@ -86,8 +86,6 @@ UPLIGHT_PITCH = 24.0      # one uplight about this often along the spines and ed
 
 # --- the springs and the shoes (answer 127; b3 builds the shoes) ---------------------------------------------------
 SPRING_BOX_L = 6.0        # the member end a spring's gap is measured from: this long from the roof's edge
-SHOE_RIM = 0.6            # PROVISIONAL shoe (until seoul_towers_roof_seat.shoes): the end section plus this each side
-SHOE_IN = 3.0             # and this far into the tower behind the face
 # answer 137: the collecting beams at NEEDLE and GUST go with the trusses' tower ends (s3's task); the fit leaves them
 # out while rig_envelopes still holds them. SKY GATE's beam 002 stays, exposed, and the springs keep BEAM_GAP off it.
 DROPPED_RIG = ("rigging.portal_collecting_beam.001", "rigging.portal_collecting_beam.003")
