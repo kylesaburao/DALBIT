@@ -18,7 +18,7 @@ API (seoul_roof's module contract)
                      carrying Exposed: the columns and beam at a tower's glass, beside the seats) at least
                      dims.BEAM_GAP, and every other row (fixtures, speakers, pylons, columns, cross members) at least
                      dims.FIXTURE_CLEAR, a Roof row at a seat at least dims.BEAM_GAP from any; the primary hangers
-                     (the spine-hanger contacts) may touch; the radial trusses (the spines replace them) and answer
+                     and their saddles (the spine-hanger contacts) may touch; the radial trusses (the spines replace them) and answer
                      137's dropped beams (dims.DROPPED_RIG) are left out (INFO);
                    and every Roof row over a terrace (the hull of its joint's end points) at least
                      dims.TERRACE_HEADROOM over its floor (the joint's terrace z)
@@ -710,6 +710,8 @@ def production_tags(prod: dict[str, Any], dims: Any, exposed: Sequence[str] = ()
     tags = {i: PEER_EXPOSED for i in exposed}
     tags.update({e[ID]: PEER_RING for e in table.get(rig.RIG_RINGS, [])})
     tags.update({e[ID]: PEER_HANGER for e in table.get(rig.RIG_HANGERS, [])})
+    tags.update({e[rig.HANGER_SADDLE][rig.SADDLE_ID]: PEER_HANGER for e in table.get(rig.RIG_HANGERS, [])
+                 if rig.HANGER_SADDLE in e})
     for t in table.get(rig.RIG_TRUSSES, []):
         for key in (rig.TRUSS_CHORDS, rig.TRUSS_VERTICALS, rig.TRUSS_DIAGONALS):
             tags.update({e[ID]: PEER_TRUSS for e in t[key]})

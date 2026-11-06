@@ -99,6 +99,8 @@ def _split(b: Any, live: list[Optional[Part]], pick: int, other: Part, stations:
     if low is None or high is None:
         live[pick] = low if low is not None else high
         b.counts[N_FIT_PIECE] += 1
+        if (pick, low is None) in stations or (pick, low is not None) in stations:
+            _run_neighbour_on(live, pick, low is None, p.sx, other)
         return True
     spare = live.index(None, len(b.parts))
     if spare >= len(b.parts) + SPARE_SPLITS:
@@ -114,6 +116,21 @@ def _split(b: Any, live: list[Optional[Part]], pick: int, other: Part, stations:
     b.counts[N_PIECES] += 1
     b.counts[N_SPLIT] += 1
     return True
+
+
+def _run_neighbour_on(live: list[Optional[Part]], pick: int, cut_low: bool, reach: float, other: Part) -> None:
+    """The piece beside a stretch cut back from their shared station runs on along its own line to land on `other`,
+    the part that took the stretch's end, or, when its line passes that by within reach, on the stretch itself."""
+    k = pick - 1 if cut_low else pick + 1
+    q = live[k] if 0 <= k < len(live) else None
+    p = live[pick]
+    if q is None or p is None or q.component != C_RIB or q.sid != p.sid:
+        return
+    high = cut_low
+    target = other if meets(piece_length(q, q.sx + reach, high), other) else p
+    grown = _longest(q, target, lambda x, length: piece_length(x, length, high), q.sx + reach)
+    if grown is not None:
+        live[k] = grown
 
 
 def _loser(live: list[Optional[Part]], a: int, b: int) -> Optional[int]:

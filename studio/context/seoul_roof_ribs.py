@@ -54,8 +54,8 @@ API (seoul_roof's module contract)
         this module's seoul_roof.MODULE_ROWS range; never a rebuild), with the spine sections of
         seoul_roof.spine_curves_of(seoul_roof.inputs(ctx)) for the members' stand-ins: two pieces of one rib whose
         facing ends lie within STATION_REACH meet at a station (their top centre lines within JOINT_TOL of each other,
-        at a point on S); every other piece end touches a member's stand-in or another lattice part within JOINT_TOL
-        (but those at the crown hub's clearance, dims.HUB_CLEAR); every plate square to S's normal and at least RIB_H
+        at a point on S); every other piece end touches a member's stand-in or another lattice part (the exact
+        distance from the end to it at most JOINT_TOL, but those at the crown hub's clearance, dims.HUB_CLEAR); every plate square to S's normal and at least RIB_H
         and COPLANAR_SET under S; no coplanar overlap and no interpenetration among the lattice's parts; no lattice
         part inside a member's volume; every model at most seoul_plan.CHUNK parts; the part count by kind (INFO). With
         no lattice rows in the tables, one INFO line says so.
@@ -73,17 +73,16 @@ import seoul_rows as rows
 import seoul_stadium_checks as sc
 from seoul_roof_ribs_layout import (
     C_PLATE, C_RIB, COPLANAR_SET, END_CORNERS, END_TOP, GROUP, INFO, JOINT_TOL, MODEL_LATTICE, N_NO_FILL, N_NO_NODE,
-    N_NO_PIECE, N_NO_RUN, N_NO_STOP, N_OFF_SOLID, N_SHORT, N_UNRESOLVED, NORMAL_DOT, PEN_TOL, PENDING, TOP_CORNERS, WARN, X_AXIS, Y_AXIS,
+    N_NO_PIECE, N_NO_RUN, N_NO_STOP, N_OFF_SOLID, N_SHORT, N_UNRESOLVED, NORMAL_DOT, PEN_TOL, PENDING, STATION_REACH_SHARE, TOP_CORNERS, WARN, X_AXIS, Y_AXIS,
     Lattice, Members, Vec, angles, lattice, part_row, sizes)
 
 Check = tuple[bool, str]
-STATION_REACH_SHARE = 0.5   # two pieces of one rib whose facing ends' top centres lie within this share of the rib's
-                            # width meet at a station (a cut across a first family rib leaves at least its width)
 F_META, F_MODEL = "meta", "model"           # the Parts rows' fields (seoul_rows.FIELDS)
 META_SOURCE, META_COMPONENT = 0, 2          # a decoded Meta row's sourceId and component columns
 OWN_MODULE = os.path.splitext(os.path.basename(__file__))[0]   # this module's name in seoul_roof.MODULES
 PARALLEL_SQ = 1e-12         # two unit directions whose cross product's square is under this are parallel
 PROJECT_STEPS = 6           # fixed-point steps of a plate's up line onto S (each shrinks the miss by S's slope)
+BOX_CORNERS = 8              # a box row's corners (a wedge has fewer)
 CELL = 8.0                  # studs: the contact search's hash cell (over a piece's end and a node's reach)
 
 
@@ -269,10 +268,32 @@ def _box_of(points: Sequence[Vec]) -> tuple[list[float], list[float]]:
     return [min(p[k] for p in points) for k in range(3)], [max(p[k] for p in points) for k in range(3)]
 
 
+def _end_touches(corners: Sequence[Vec], high: bool, other: Sequence[Vec]) -> bool:
+    """Whether a piece's end lies within JOINT_TOL of a solid by the exact distance (edge to edge, or a solid's corner
+    on the end's face): the end as a slice of the piece JOINT_TOL thick."""
+    import seoul_roof_checks as whole   # its exact distance; it reads the facade, loaded by then
+    length = math.dist(corners[X_AXIS[0]], corners[X_AXIS[1]])
+    share = min(1.0, JOINT_TOL / length)
+    pts = list(corners)
+    for end, back in zip(END_CORNERS[high], END_CORNERS[not high]):
+        pts[back] = _at3(corners[end], _sub(corners[back], corners[end]), share)
+    return whole.convex_distance(_slice_solid(whole, pts), _slice_solid(whole, other)) <= JOINT_TOL
+
+
+def _at3(a: Sequence[float], d: Sequence[float], k: float) -> Vec:
+    return (a[0] + d[0] * k, a[1] + d[1] * k, a[2] + d[2] * k)
+
+
+def _slice_solid(whole: Any, points: Sequence[Vec]) -> Any:
+    pts = tuple(tuple(p) for p in points)
+    return whole.Solid(rows.SHAPE_BOX if len(pts) == BOX_CORNERS else rows.SHAPE_WEDGE, "", 0, pts, whole._box3(pts))
+
+
 def _ends(b: Built, ends: list[tuple[int, bool]], solids: list[Sequence[Vec]], shell: geom.Shell,
           hub: float) -> list[Check]:
-    """Every piece end that is not a station touches another solid (a member's stand-in or a lattice part): one of its
-    end corners lies within JOINT_TOL of a solid's every face plane; ends at the crown hub's clearance aside."""
+    """Every piece end that is not a station touches another solid (a member's stand-in or a lattice part): the exact
+    distance from the end to the solid is at most JOINT_TOL (an end corner within JOINT_TOL of a solid's every face
+    plane settles most at once); ends at the crown hub's clearance aside."""
     grid: dict[tuple[int, int, int], list[int]] = {}
     for k, pts in enumerate(solids):
         lo, hi = _box_of(pts)
@@ -296,7 +317,7 @@ def _ends(b: Built, ends: list[tuple[int, bool]], solids: list[Sequence[Vec]], s
             if any(max(_dot(_sub(c, q), m) for q, m in planes[k]) <= JOINT_TOL for c in corners):
                 touch = True
                 break
-        if not touch:
+        if not touch and not any(_end_touches(b.corners[i], high, solids[k]) for k in near - {own}):
             loose.append(i + 1)
     return [(len(loose) == 0, "every rib piece end off a station touches a member or another lattice part within "
              "JOINT_TOL (%d ends, %d at the crown hub's clearance; %d loose: %s)" % (len(ends), at_hub, len(loose),
