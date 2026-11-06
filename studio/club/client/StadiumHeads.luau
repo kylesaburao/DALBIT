@@ -31,6 +31,9 @@
 --   StadiumHeads.step(h, intent, dt, parts, frames) -> boolean
 --     the head's pose slewed toward the intent (FixturePose.step); when it moves (or after a bind or a carry) every
 --     part's frame at the new pose is appended to parts and frames, for the frame's one BulkMoveTo, and it says true
+--   StadiumHeads.shortWay(h, pan)
+--     the pose's pan moved by whole turns to within half a turn of pan (nil: none), which shows the same pose, so the next
+--     step turns the short way, as ClubRig's heads do (a special moment's aims: StadiumMoments)
 --   StadiumHeads.light(h, intent, tint, values, seq, boost?)
 --     the head's light from the intent, boost (the level's FlashBoost on a flash; nil: none) and its resolved colour tint
 --     (FixturePose.light, into h.lit), the lens's and the Display's Transparency values.dim * (1 - the level), ECLIPSE's lens
@@ -47,6 +50,7 @@
 --     the lens's and the Display's Transparency and Color as built; the next write lands whatever it is
 -- State: each record's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.StadiumHeads. Mirror
 -- of studio/club/client/StadiumHeads.luau.
+local Aim = require("./Show/Aim")
 local FixturePose = require("./FixturePose")
 local ShowTypes = require("./Show/ShowTypes")
 local StadiumRigNames = require("./StadiumRigNames")
@@ -322,6 +326,12 @@ function StadiumHeads.step(h: Head, intent: FixtureIntent, dt: number, parts: { 
 		return true
 	end
 	return false
+end
+
+function StadiumHeads.shortWay(h: Head, pan: number?)
+	if pan ~= nil then
+		h.pose.pan = pan + Aim.wrapAngle(h.pose.pan - pan)
+	end
 end
 
 function StadiumHeads.built(h: Head)

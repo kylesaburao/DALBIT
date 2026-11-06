@@ -7661,7 +7661,8 @@ last). Brief 42's answers:
   124  the design shell: S 180 at each mouth's crown, 220 over the stage
        (lowered by brief 43's answer 7, Heights below)
   125  each mouth's deep oak edge beam with a steady warm light line
-  126  steady warm uplights on the oak underside; the show plays on it
+  126  steady warm uplights on the oak underside, lit from dusk (the sky's
+       DayNight, as the terrace bollards); the show plays on it
   127  bronze shoes at each tower and a lit glass slot (b3, b4)
   128  raised tiles scattered evenly
   129  dry under the roof (the rain hook below)
