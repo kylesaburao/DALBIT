@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The stairs below the Seoul 2100 stadium (brief 42 answers 8, 44, 45 and 46; builder s5's contract): every Stair
-record (the stage pit's square spiral round the stage lift, the switchbacks, the straight concourse stairs), as rows
+record (the stage pit's square spiral round its core, the switchbacks, the straight concourse stairs), as rows
 in the writer w. Python 3, stdlib only; not run by Rojo (.py). Called by seoul_below.py as
 `build(ctx, layout, w, kit)`; every helper and house constant comes through `kit` (seoul_below_kit), so a test may pass
 a wrapper.
@@ -23,7 +23,7 @@ Reading a Stair record (contract "Layout records")
   there; the other element's wall carries the exits on that side. A well with beside or openings records cuts no foot or
   head exit of its own (its corridors' openings are its exits). openings (optional): [{side, s, width, z, height}], a
   plain opening cut in that side's wall (s from the side's middle along +u on a v side, +v on a u side; its sill z
-  absolute) where a corridor ends on the well's outer face. The core (the stage lift's shaft) is another owner's; the
+  absolute) where a corridor ends on the well's outer face. The core (the stage spiral's: the pit module's) is another owner's; the
   flights wrap it, and its faces count as walls.
 - The foot exit is an opening DOOR_H high, a flight wide, where the first flight's walking line runs back into the
   well wall; the head exit is the same where the last flight's line runs on into the wall, when the stair arrives
@@ -55,7 +55,7 @@ Reading a Stair record (contract "Layout records")
   switchback's eye stands between the two flight guards, glass to glass face and cap rail to cap rail face, its cap
   rail ramped from one flight's cap rail to the other's.
 - A landing's level plate stands AVATAR_H over it, or lower under a low head (plate_z), or not at all at the head.
-- Level names come from the lift stops (layout["Lifts"][i]["stops"], {ko, en, z}): a landing at a stop's level is
+- Level names come from the stage's levels and the lift stops (layout["StageLevels"], layout["Lifts"][i]["stops"], {ko, en, z}): a landing at a stop's level is
   signed with it, any other landing with the level the stair climbs to.
 
 The Pit and the Hub (the ring walls, floors, thresholds, the hub's sump and roof) are seoul_below_pit's; this module
@@ -294,7 +294,7 @@ def edge_state(s, x, y, z_s, surfs, well_f, well, core_f, core, floor_z, R, reac
 
 
 def _near_core(core_f, core, x, y, reach=0.0):
-    """Whether plan (x, y) lies inside the core (the stage lift's shaft) grown by reach."""
+    """Whether plan (x, y) lies inside the core grown by reach."""
     if core is None:
         return False
     u, v = _local(core_f, x, y)
@@ -876,7 +876,8 @@ def _check_openings(ops, side, name):
 
 
 def _levels(layout):
-    out = []
+    """The levels (z, ko, en) a plate may name, the stage's first: they win where a lift's stop stands as near."""
+    out = [(lv["z"], lv["ko"], lv["en"]) for lv in layout.get("StageLevels", [])]
     for lift in layout.get("Lifts", []):
         for st in lift.get("stops", []):
             out.append((st["z"], st["ko"], st["en"]))
@@ -892,7 +893,7 @@ def _level_name(levels, z):
 
 def _landing_dress(em, s, states, surfs, ceiling_z, levels, kit, H, core_f=None, core=None):
     """A landing's level plate on its first walled run long enough (else on the core's face beside the flight arriving
-    at it, as the spiral's round the stage lift), and its downlight under the flat soffit over it. Returns the
+    at it, as the spiral's round its core), and its downlight under the flat soffit over it. Returns the
     lights."""
     lit = 0
     cx, cy = s.f.pt((s.u0 + s.u1) / 2, (s.v0 + s.v1) / 2)
@@ -1093,12 +1094,14 @@ def _without_edge_steps(stair):
 
 
 def pit_cores(layout):
-    """The cores (the stage lift's shaft) of the stairs standing inside the Pit: the pit floor's holes."""
+    """The cores of the stairs standing inside the Pit: the pit floor's holes, each a solid block the pit builds up to
+    its stair's head (`top`, the upper floor's underside; the pit's own z1 for a stair with none)."""
     pit = layout.get("Pit")
     if pit is None:
         return []
     rg = ring(pit)
-    return [st["core"] for st in layout.get("Stairs", []) if _rect_in_pit(st.get("core"), pit, rg)]
+    return [dict(st["core"], top=st.get(KEY_HEAD, pit["z1"])) for st in layout.get("Stairs", [])
+            if _rect_in_pit(st.get("core"), pit, rg)]
 
 
 def build(ctx, layout, w, kit):

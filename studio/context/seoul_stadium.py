@@ -22,8 +22,8 @@ API (seoul_plan's section contract):
   MISSING_KEY (the missing interface's name, BELOW.STADIUM_HEADS), printing one line saying so.
 - peer_openings(ctx, log=print) -> Openings: plan-stud convex polygons (CCW vertex lists), a list per POLYGON_KEYS
   key: OPEN_RISERS (s3's eight service risers), OPEN_WELLS (s5's three concourse stair wells, in its records' name
-  order), OPEN_ARRIVAL (s5's arrival stair well), OPEN_DECK (the deck's openings: the stage lift head's footprint
-  first, then the spiral stair's opening as convex pieces whose union is the opening, none overlapping), and the
+  order), OPEN_ARRIVAL (s5's arrival stair well), OPEN_DECK (the deck's opening: the spiral stair's opening
+  as convex pieces whose union is the opening, none overlapping), and the
   step-offs, each list parallel to its polygons: OPEN_WELL_STEPS, OPEN_ARRIVAL_STEPS and OPEN_DECK_STEPS (the
   spiral's one), as StepOff records. The wells, the arrival well and the deck come only from s5's
   seoul_below.stadium_heads(ctx) (heads_openings); an absent seoul_below, or one without stadium_heads, raises
@@ -33,7 +33,7 @@ API (seoul_plan's section contract):
   outlines), [] while s4's lobby module is not here; `log` prints only LOBBY_PROVISIONAL then (the seam alone stops
   the slab).
 - heads_openings(heads) -> Openings: the wells', arrival's and deck's keys above from a stadium_heads record (s5's
-  contract: "concourse" and "arrival" records {name, poly, step_off {x, y, yaw}}, "deck_lift" {name, poly},
+  contract: "concourse" and "arrival" records {name, poly, step_off {x, y, yaw}},
   "deck_spiral" {name, poly, step_off, pieces}; the deck is cut by the spiral's pieces, never its non-convex poly).
 - tower_joint(ctx, name, log=None) -> dict: the joint record of the tower `name` (one of TOWER_NAMES, s4's keys) with
   the drum, plan studs: s4's seoul_towers.joint(ctx, name) when that module has it, else the PROVISIONAL stand-in
@@ -65,7 +65,7 @@ API (seoul_plan's section contract):
   section's (_section_checks: metas, the lock, coverage, models, budgets, signs, no coplanar overlap, no two parts
   interpenetrating, the deck's openings, the exit columns, seoul_stadium_joints' checks on every part (the joints'
   half-angles against s4's, the towers' footprints and foot rings clear, each joint's arc and lanes walkable, no slab
-  under a tower's lobby floor), and seoul_stadium_walk's walkability round every stair and lift head, and
+  under a tower's lobby floor), and seoul_stadium_walk's walkability round every stair head, and
   seoul_stadium_heads' match of each opening to its Heads points and its check that no part stands in a Below stair's
   treads), which read the encoded row tables only through seoul_rows.reader(tables).
 
@@ -99,7 +99,7 @@ Check = tuple[bool, str]
 FLOOR, DRUM, ENTRANCES, LOBBY, STAGE = ("seoul_stadium_floor", "seoul_stadium_drum", "seoul_stadium_entrances",
                                         "seoul_stadium_lobby", "seoul_stadium_stage")
 JOINTS_MODULE = "seoul_stadium_joints"   # the joints' geometry and checks (not a section module: it writes no rows)
-WALK_MODULE = "seoul_stadium_walk"       # the walkability round every stair and lift head (a check, writes no rows)
+WALK_MODULE = "seoul_stadium_walk"       # the walkability round every stair head (a check, writes no rows)
 HEADS_MODULE = "seoul_stadium_heads"     # each opening against s5's Heads points, and Below's treads clear (a check)
 SIBLINGS = (FLOOR, DRUM, ENTRANCES, LOBBY, STAGE)   # the lobby's ceiling reads the entrances' parts from the writer
 PENDING = "PENDING"
@@ -155,7 +155,7 @@ RISER_CENTRE, RISER_SIZE, RISER_YAW = "C", "S", "Yaw"  # riser_boxes' record fie
 BELOW = "seoul_below"
 STADIUM_HEADS = "stadium_heads"
 MISSING_KEY = "missing"   # the section table's key naming the missing interface when section() built nothing
-HEADS_CONCOURSE, HEADS_ARRIVAL, HEADS_DECK_LIFT, HEADS_DECK_SPIRAL = "concourse", "arrival", "deck_lift", "deck_spiral"
+HEADS_CONCOURSE, HEADS_ARRIVAL, HEADS_DECK_SPIRAL = "concourse", "arrival", "deck_spiral"
 HEAD_NAME, HEAD_POLY, HEAD_STEP_OFF, HEAD_PIECES = "name", "poly", "step_off", "pieces"
 STEP_X, STEP_Y, STEP_YAW = "x", "y", "yaw"
 
@@ -211,14 +211,14 @@ JOINT_ENDS = {"NEEDLE": (((1955.8, -224.13), (1945.06, -277.22)), ((1955.8, -175
 JOINT_TOP = 40.0          # studs: the foot ring's top and the terrace floor (s4's TERRACE_Z, the lobby's top)
 RING_ARC_STEP = 10.0      # degrees: the stand-in ring's arcs about the tower's centre, a point at least this often
 
-# --- the deck's stage lift (s5's: its working lift below the deck) -------------------------------------------------
-STAGE_LIFT_ID = "stage.access_lift.001"  # the archive's lift footprint
+# --- the stage spiral's core (s5's: the archive's access footprint below the deck) ---------------------------------
+STAGE_CORE_ID = "stage.access_lift.001"
 
 # --- the omitted list's settled ids and the section's own share of the archive -------------------------------------
 S2_PREFIXES = ("stadium.", "stage.", "operations.exit_threshold.")
 S2_IDS = ("site.grade_slab.001", "site.concourse_slab.001", "site.drainage_channel.001")
-# stage.* objects below the deck are s5's (the working lift and the pit, docs/builders/s2.md)
-S5_STAGE_IDS = (STAGE_LIFT_ID, "stage.stage_service_pit.001")
+# stage.* objects below the deck are s5's (the spiral's core and the pit, docs/builders/s2.md)
+S5_STAGE_IDS = (STAGE_CORE_ID, "stage.stage_service_pit.001")
 
 # --- answer 39 item 6's part budgets: (label, parts, the modules charged) -----------------------------------------
 BUDGETS = (("drum, concourse and entrances", 6500, (DRUM, ENTRANCES, LOBBY)),
@@ -380,13 +380,13 @@ def _step_off(record: dict[str, Any]) -> StepOff:
 def heads_openings(heads: dict[str, Any]) -> Openings:
     """The wells', arrival's and deck's openings and step-offs from s5's stadium_heads record (module docstring)."""
     wells = sorted(heads[HEADS_CONCOURSE], key=lambda r: r[HEAD_NAME])
-    arrival, lift, spiral = heads[HEADS_ARRIVAL], heads[HEADS_DECK_LIFT], heads[HEADS_DECK_SPIRAL]
+    arrival, spiral = heads[HEADS_ARRIVAL], heads[HEADS_DECK_SPIRAL]
     pieces = [_polygon(p, "%s piece %d" % (spiral[HEAD_NAME], n)) for n, p in enumerate(spiral[HEAD_PIECES], start=1)]
     return {OPEN_WELLS: [_polygon(r[HEAD_POLY], r[HEAD_NAME]) for r in wells],
             OPEN_WELL_STEPS: [_step_off(r) for r in wells],
             OPEN_ARRIVAL: [_polygon(arrival[HEAD_POLY], arrival[HEAD_NAME])],
             OPEN_ARRIVAL_STEPS: [_step_off(arrival)],
-            OPEN_DECK: [_polygon(lift[HEAD_POLY], lift[HEAD_NAME])] + pieces,
+            OPEN_DECK: pieces,
             OPEN_DECK_STEPS: [_step_off(spiral)]}
 
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline test of seoul_below_lifts (brief 42, s5's lifts): builds the five lifts from synthetic records (the stage
+"""Offline test of seoul_below_lifts (brief 42, s5's lifts): builds five lifts from synthetic records (the stage
 lift with its deck head, the goods lift over three levels with two lobbies, one turned a quarter, and the three
 service lifts, one facing plan -x) through the real RowWriter and seoul_below_kit, and checks:
 - every finish a valid key (a Palette entry the basement may use, or a Context.Finish entry), every flag a known one;
@@ -86,7 +86,7 @@ def records():
     gx, gy = 1900.0, -400.0
     goods_u = 16.0  # the goods shaft's size across its door face (shaft yaw 90: its d)
     return [
-        dict(id="StageLift", shaft=dict(cx=1700.0, cy=-200.0, yaw=0.0, w=SHAFT, d=SHAFT),
+        dict(id="HeadLift", shaft=dict(cx=1700.0, cy=-200.0, yaw=0.0, w=SHAFT, d=SHAFT),
              car=dict(w=8, d=7, h=12), door_yaw=180.0,
              stops=[stop("PIT", "무대 아래", "STAGE PIT", "B1", L1),
                     stop("DECK", "무대", "STAGE", "S", DECK, head=True, flush=True)]),

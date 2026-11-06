@@ -82,7 +82,7 @@ test("pulse: 0 at the start, 1 at half the period, back at the period", function
 end)
 
 -- the counter over every bank's floors: Moonlight's (G at the street), a tower's lobby to its sky floor, and two banks
--- below the street numbered from the street's counter (STREET): a stage lift with no stop at it, a goods lift with one
+-- below the street numbered from the street's counter (STREET): one with no stop at it, a goods lift with one
 local STREET = 0
 local CONFIG = {
 	Floors = "G,150,151,181",
