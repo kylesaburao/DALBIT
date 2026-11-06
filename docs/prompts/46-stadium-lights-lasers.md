@@ -103,6 +103,11 @@ Settled by the director so nothing is left open:
     renamed without the user's yes: a retired file stops being required, or stays as a thin forward where a Build
     file still requires it, and goes on the list for the user. `ClubRig.client.luau` is a Build file, so a change to it
     goes through the MOONLIGHT turn.
+12. **The deletes** (the user, 2026-11-06, both the rec): yes to deleting the 22 old `PreparedNumerics/SharedFamilyScene*`
+    files the regeneration replaces, and yes to deleting the retired `RaveRigLasers` and `StadiumLasers` once nothing
+    requires them and the tests pass. `ClubRigLasers` stays as a thin forward. All deletes stay on the branch until the
+    director moves each place: stop its serve (and for main the auto-pull), move, restart, and the user reconnects. The
+    branch doesn't merge to main until the director says the serve is stopped. These are the only deletes this allows.
 
 ## Checks and delivery
 
