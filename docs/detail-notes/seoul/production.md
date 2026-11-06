@@ -86,7 +86,7 @@ Each: `{ Id, SourceObjectId?, Family, Group, Sector, Station?, Pylon?, Position,
   outer floor; lasers level and outward-up, never below `Detail.LaserMinZ` along the beam).
 - `Mount`: the `Id` of the member it hangs from (a ring, a pylon column, a PA hang, the drum face for washes).
 
-Counts (checked): 72 heads (24 pylon, 48 ring), 28 lasers (16 pylon, 12 ring), 24 LED bars, 8 haze outputs (the
+Counts (checked): 72 heads (24 pylon, 48 ring), 72 lasers (48 pylon, 24 ring), 24 LED bars, 8 haze outputs (the
 haze cabinets' nozzles), 124 speaker modules (64 pylon, 60 ring PA), 24 drum washes (d2: mount radius and height from s2), 10 platform reveal
 segments (d2: the archive's lighting_reveal only, built by s2 as 10 segments; ids s3's, group `platform`).
 
@@ -213,14 +213,8 @@ logic is `seoul_production_spines.py` (its suite `tests/seoul_production_spines_
   `W` and `H` the section. For the roof to clad. The roof's functions and the towers' lofts this reads must not call
   `spine_lines`, `rig_envelopes` or the section, which read them. Nothing `spine_lines` or `rig_envelopes` calls
   imports or calls the towers' roof seat (`seoul_towers_roof_seat`), whose `face_band` reads `rig_envelopes`.
-- The seat, in order: the roof's spring (`seoul_roof.roof_springs(ctx)`, the springs whose role is
-  `seoul_roof.ROLE_SPINE`, each truss taking the spring nearest its axis; Source `roof`). Until the roof is here, per
-  truss, PROVISIONAL: where the truss's section (its envelope's half width each side of its axis) first meets the
-  drum-facing face of a kept collecting beam whose z band holds the truss's mid height (Source `beam`: answer 142,
-  SKY GATE's spine ends on exposed beam 002, where b3's bronze shoe sits on the beam, not on the glass); else where it
-  first meets a tower's loft outline at its underside, mid height and top (`seoul_towers_loft.loft(ctx, key)`, the
-  tower's own `SOURCE` as s4 builds it, interpolated by `seoul_towers_facade.envelope`; Source `outline`: NEEDLE's and
-  GUST's on their faces); else the truss's own outer face (Source `end`). The checks print the sources on one line.
+- The seat: the roof's spring (`seoul_roof.roof_springs(ctx)`, the springs whose role is `seoul_roof.ROLE_SPINE`, each
+  truss taking the spring nearest its axis; Source `roof`). The rig has no other seat: it raises if the roof isn't there.
 - The trim re-panels each truss along its plan axis so its outer face (its envelope's: the end vertical's half width
   past the chords) lies on the seat: every member's distance out from the inner end is scaled, its offset and z kept,
   every archive id and the counts kept. The inner end, where the production ring hangs, doesn't move.
@@ -241,8 +235,7 @@ logic is `seoul_production_spines.py` (its suite `tests/seoul_production_spines_
   `house.rigging.ring_hanger.NNN`. The 36 cross members between the secondary and production rings stay.
 - Checks: the seats' source; every truss's outer face at its seat within `SEAT_TOL` (or every curve starting at its
   seat); no beam or truss envelope inside a tower's loft outline but the exposed members' and the trusses seated on an
-  exposed beam (the columns, their feet and footings are the towers' to host by answer 90 or exposed; a passing
-  PROVISIONAL note while the towers' loft isn't here); the rings at the archive's heights; every hanger's top on a spine's `Hang` and its foot in its
+  exposed beam (the columns, their feet and footings are the towers' to host by answer 90 or exposed); the rings at the archive's heights; every hanger's top on a spine's `Hang` and its foot in its
   ring's band; every ring hung from every spine.
 
 ## Built tree (`Workspace.DalbitSeoul.Production`)
