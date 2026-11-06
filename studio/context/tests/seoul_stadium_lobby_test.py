@@ -140,8 +140,9 @@ def test_section(ctx: Any) -> None:
     backing, slats = _lobby_rows(d)
     finish, flags = rows.FIELDS[rows.KEY_PARTS].index(F_FINISH), rows.FIELDS[rows.KEY_PARTS].index(F_FLAGS)
     bad = [p for p in backing + slats
-           if set(p[flags]) != set(lobby.DECOR) or p[finish] != (lobby.BACKING if p in backing else lobby.WALNUT)]
-    check(len(bad) == 0, "every lobby part decor and shadowless, the backing %s and the slats %s (%d not)" % (
+           if set(p[flags]) != set(lobby.DECOR) | {rows.FLAG_STRUCTURAL}
+           or p[finish] != (lobby.BACKING if p in backing else lobby.WALNUT)]
+    check(len(bad) == 0, "every lobby part decor, shadowless and locked (brief 46 item 20), the backing %s and the slats %s (%d not)" % (
         lobby.BACKING, lobby.WALNUT, len(bad)))
     s = lobby.slat_set(ctx)
     lv = lobby.levels(s)
