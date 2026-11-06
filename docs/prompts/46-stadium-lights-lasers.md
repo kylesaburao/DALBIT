@@ -220,6 +220,10 @@ Settled by the director so nothing is left open:
     nothing to hit keep fading at their reach; the next Play checks whether a laser that misses is passing through a
     stand that isn't streamed in. b2's aim spread folds into the second delivery, so there is one data swap.
 
+32. **Aim spread answers** (b2's questions, the user, 2026-11-06, both the rec): Convergence spreads like every other
+    scene, a small spiral per head, with no exception. The stadium's `HeadRange` rises so ring heads reach the floor, so
+    they move in BASELINE; it also sets their real light's reach, which stays clamped to the floor.
+
 ## Checks and delivery
 
 - The focused suites (`run_suites.py --only prepared --only venue_wire --only rave_show`), `stadium_render`,
@@ -237,3 +241,8 @@ Settled by the director so nothing is left open:
 - Rules: never change `HttpEnabled`, never load code over HTTP. Don't delete or rename files under Rojo-mapped paths.
   No gate workarounds (`docs/ops/rules.md`). No look rounds; no performance checks. Update `Workspace.README`
   (`studio/readme/`), DECISIONS and both area files. The user saves and publishes.
+
+33. **Director's call, for the user to overrule (2026-11-06):** 3 of item 26's 119 misfit boards, `house.roof.deck.1.1.000.001`
+    to `.003`, sit about 4 past the outline at the crown of the Gust to SkyGate mouth, not at a step or spring. They are
+    accepted under item 26 and recorded by name, as long as their ends are hidden; ends that show come to the user. The
+    limit stays at 119 boards, with no new zone code.
