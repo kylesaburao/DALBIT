@@ -61,7 +61,7 @@
 -- code.
 -- The lasers and the loop on the room generators (brief 41 item 20): with Kit.ClubLife.Show.Families.Lasers or .Loop
 -- on, in every scene the heads' plan picks but BASELINE (answer 19), at Club, Rave and Event, RaveRigRoom gives the
--- room's frames (RoomLights) and RaveRigLasers and RaveRigLoop write them in place of ClubRave.lasers and HaloShow;
+-- room's frames (RoomLights) and LaserAims and RaveRigLoop write them in place of ClubRave.lasers and HaloShow;
 -- at Club this script asks Rave_OwnAll while the room drives the lasers (with no beat flashes: Club has no level
 -- values). Under BASELINE, a switch off or at Normal, today's code.
 -- Values: the rave's from ReplicatedStorage.ClubLife (Kit.ClubLife.Rave), the rig's from ClubRig's own build
@@ -73,7 +73,7 @@
 --   RaveRigState   the frame record and each field's writer
 --   RaveRigBeat    the beat clock, the sections and the special moments
 --   RaveRigCones   the cones on the bus, the heads through the show core (RaveShow, RaveHeadCues) with the flag on
---   RaveRigLasers  the lasers' colours, beams and lenses
+--   LaserAims      the lasers' aims and colours, on LaserSystem (the beams and lenses)
 --   RaveRigLoop    the overhead loop's glow and colour
 --   RaveRigRoom    the lasers' and the loop's room frames (RoomLights) and the scope they need at Club
 --   RaveRigHaze    the haze machines' puffs on a drop
@@ -104,7 +104,7 @@
 -- The venue show session and RaveRigSession take the venue's beam limits (VenueBeams.of its entry's Beams, a bad
 -- value warned once per venue): the heads' reach and tilt cap and the lasers' reach, today's where the venue sets none
 -- (ECLIPSE). VenueRigSession's deps take none: its heads get the tilt cap and reach through its venue show session's
--- manifest and Kit view, and its lasers keep their built reach (StadiumLasers).
+-- manifest and Kit view, and its lasers run at most their built reach and stop at their first hit (LaserFan).
 -- Nothing it sets replicates. Script (RunContext Client) at ReplicatedStorage.DalbitClub.RaveRig. Mirror of
 -- studio/club/client/RaveRig.client.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")

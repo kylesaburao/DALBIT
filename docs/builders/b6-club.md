@@ -21,6 +21,25 @@ b6's durable state for the club-show area (`docs/builders/README.md`). Started 2
 - **Held by** (2026-11-04): the session's b2, for brief 44 (closed out, live), offline; worktree `../k-bbq-roblox-b2-44`, branch `b2-44`
   (it folds `b2-44-kit`, `b2-44-cone` and `b2-44-haze`). Peer b1 holds the Seoul generators (brief 43).
 
+## Brief 46 (the stadium's lights, colours and lasers; items 3-13)
+
+**State:** on branch `b2-46`, delivery pending: the regenerated numerics, the full suite, the gate, rave.sh, the serve
+plan for the two deletes and one Play remain. Peer b1 holds geometry and data (`docs/builders/s3.md`).
+Spec: `docs/prompts/46-stadium-lights-lasers.md`; calls in DECISIONS "Brief 46 (b2)".
+- Colours: the room frame's accent and roles through VenueColours; a level's rule from VenueHeadLevels.lasersTakeAccent.
+- Cones: each ribbon's length by the axis hit's plane and the plan's floor (ConeReach is the upper bound); SpotLight Range held to the height over the floor (ConeShape.spotRange).
+- Lasers: LaserSystem and BeamCast fire every venue's beams. Aims: LaserAims (club, rave, room), LaserFan (stadium).
+  Stops: StadiumLaserStops. Streaming limit, on no hit only: BeamLimit over the plan's Roof.DryZone and floor.
+- Deleted (the user's yes, item 12): RaveRigLasers and StadiumLasers. Each place's serve is stopped by the director before
+  this reaches it.
+- ECLIPSE: three old bugs fixed (DECISIONS item 9); laser_pin pins its writes frame by frame.
+- **Files:** `studio/club/client/` LaserSystem, BeamCast, LaserAims, LaserFan, StadiumLaserStops, BeamLimit, VenueColours,
+  ClubRigLasers (forward), RigCache (trimmed), StadiumCones, ConeShape, VenueRigSession, StadiumRig, FixturePose;
+  `studio/sky/client/DryZone.luau`; tests `studio/club/tests/laser_aims.luau`,
+  `studio/club/tests/stadium_render.luau`, `studio/club/tests/show/{laser_pin,laser_system,laser_fan,beam_cast,beam_limit,venue_colours,cone_shape}.luau`,
+  `studio/sky/tests/dryzone.luau`.
+- Worktrees to clean up: `../k-bbq-roblox-b2-46-{colour,cones,lasers,core,eclipse,pins,dry}`.
+
 ## Brief 44 (the stadium's lasers, overhead lamps and haze; answers 1-10)
 
 Spec: `docs/prompts/44-stadium-beams.md`. All client-side on the stadium's VenueRigSession path; ECLIPSE unchanged.
@@ -29,14 +48,14 @@ Spec: `docs/prompts/44-stadium-beams.md`. All client-side on the stadium's Venue
   `hanmadang.Haze` (36 cells: Cells x Bands; thin and thick densities and transparencies; Fade). No Build or context
   constructor reads them, so they merge with the scripts.
 - Cones (StadiumCones, pure ConeShape): a client carrier per head outside the rig (StadiumRigNames.ConesFolder), moved in
-  the rig's one BulkMoveTo (StadiumHeads `carry`), 6 FaceCamera-off ribbons, length by a raycast along the built core
-  beam's axis (excluding the rig and the cones folder), ConeReach on no hit; Neon core and halo patches (SpecialMesh
+  the rig's one BulkMoveTo (StadiumHeads `carry`), 6 FaceCamera-off ribbons, each ribbon's length from one raycast along the built
+  core beam's axis (excluding the rig and the cones folder), brief 46's section below; Neon core and halo patches (SpecialMesh
   Sphere ellipses) at the hit; the built core/glow strips stay dark; SpotLight Angle 35. The ribbon facing is one
   constant `FACE_AXIS` (Y) in StadiumCones: if the user sees edge-on ribbons, change it.
-- Lasers: StadiumLasers.Values.emission; widths x LaserWidth, Brightness LaserBrightness.
+- Lasers: LaserFan.Values.emission; widths x LaserWidth, Brightness LaserBrightness.
 - Haze: StadiumHaze (+ pure StadiumHazePlan) over SeoulShowPlan's floor annulus, written each frame with the session
   frame's energy (nil with no music: thin). VenuePlans.find is the shared plan-module loader (RaveRig and the session).
-- New ring heads (brief 43): data-driven; 168 heads on main from d837fd3b; seoul_manifest pins 168.
+- Ring heads are data-driven; seoul_manifest pins the count (brief 46: 72).
 - Checks: Play in TestPlace2 on 0b853837 (playtest, numbers only) passed every item; ConeReach's no-hit branch is only
   covered offline.
 - **Live:** on main dd53a924 (2026-11-04), in MOONLIGHT through Rojo (no rebuild). rave.sh 96/0 on 72a4602f; the gate
@@ -89,17 +108,17 @@ All in b5's seoul train (seoul-train-below), proven offline only; the TestPlace5
   TrackData's add); only the 4 named stadium tracks change (2 of them drop from beat 0 for most of the song).
 - b6-144-render efb42f4e (contains b6-143, -run, -crowd, -base, -room): the runner builds over the venue's own Plan
   (VenueRigs.plan); venue-neutral BASELINE (heads by manifest order, EclipseShow.floorZone, speedScale from the
-  manifest builder); RoomSettings + SeoulRoom (28 laser projectors, Production.LaserBeams from b1); VenueGeometry
+  manifest builder); RoomSettings + SeoulRoom (a laser projector per plan row, Production.LaserBeams from b1); VenueGeometry
   (SeoulPlan's crowd shape to VenueRun's; Djs.Lane -3.75 = half the deck between stand ring 30.83 and stair heads
   23.33, Step 17.02 = one counter's arc on the lane ring) with hanmadang's Names; the renderer for a rig with no ClubRig
-  (VenueRigSession, StadiumRig/Heads/Lasers, FixturePose).
+  (VenueRigSession, StadiumRig, StadiumHeads, LaserFan, FixturePose).
 - b6-144-on 6dac2620 (BASELINE head levels, VenueHeadLevels) and 9304fe7a, THE SWITCH-ON as its own commit (hanmadang
   Show/Rave = ECLIPSE's tables, Room = SeoulRoom, Crowd/Djs Runners on).
 - b6-seoul-main b031d2b2: main 1cc0c6ce merged into the train, club conflicts resolved (16 club suites green).
 
 ## Open items
-- Stadium: lasers aim across the built fan only (ray y unread, Beams.LaserRange unread on the VenueRigSession path);
-  no Event level (no client reader of its event flag); no published HanmadangLife cue maps (one warning per track on the
+- Stadium: a laser's aim is its built fan by the ray's x (ray y unread, Beams.LaserRange unread on the VenueRigSession
+  path; the beams cast and stop, brief 46). No laser lens colours (brief 46: out of scope). No Event level (no client reader of its event flag); no published HanmadangLife cue maps (one warning per track on the
   DJs' beat); HeadRest.Tilt rounds to -1.571 (b5's plan core normalise; 0.01 deg, left).
 - rave.sh on main is still the one-file suite (1,675.9 s CPU). Branch club-test-perf 4f0937be (pushed, not merged)
   splits it into five suites that run_suites runs side by side, on -O2 --codegen. The 96 tests and their bodies are
