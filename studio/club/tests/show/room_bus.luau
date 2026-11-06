@@ -104,12 +104,18 @@ local function showWith(families: { [string]: boolean }): RoomBus.ShowInput
 	return { Families = merged, Arch = Kit.ClubLife.Show.Arch }
 end
 
+-- the house fixtures as the room families take them
+local function houseFixtures(bus: Bus): RoomBus.Fixtures
+	local f = EclipseRoom.fixtures(Plan, Kit, bus.LED)
+	return { led = f.led, vip = f.vip }
+end
+
 -- a bus and the room families on it, over the house fixtures (or none)
 local function busOf(show: RoomBus.ShowInput, fixtures: boolean, warnings: { string }): (RoomBus.Handle, Bus)
 	local bus = RaveBuses.new()
 	local h = RoomBus.new({
 		show = show,
-		fixtures = if fixtures then EclipseRoom.fixtures(Plan, Kit, bus.LED) else nil,
+		fixtures = if fixtures then houseFixtures(bus) else nil,
 		warn = collect(warnings),
 	}, bus)
 	return h, bus

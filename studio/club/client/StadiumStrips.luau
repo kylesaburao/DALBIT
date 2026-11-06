@@ -1,0 +1,349 @@
+--!strict
+-- A venue's LED strips and bars with no ClubRig script (brief 46 item 36): VenueRigSession's parts for ClubRigLed.show,
+-- ECLIPSE's one LED path. Thin Roblox glue, with no state beyond each handle's. It holds one ClubRigFixtures.Wall per
+-- LED fixture, its panels the parts present now, as they stream in and out:
+--   - every instance tagged VenueNames.Tag.Fixture whose VenueNames.Attr.Venue is the venue's, wherever it stands: a run
+--     model's parts, or a tagged part itself, each by StadiumStrips.Names' ShowDomain (the wall's key) and ShowSample
+--     (its column, 1 to cols). A part with neither isn't a sample and is left alone;
+--   - every part named BuildNames.Rig.Lens whose parent's name is in deps.bars' samples, under deps.rig.
+--   StadiumStrips.new(deps) -> Strips
+--     deps.venueId  the venue's id; deps.rig the rig model
+--     deps.walls    its LED fixtures (RoomLed.Fixture: key, cols), each a wall of 1 row
+--     deps.bars     its lit bars (RoomBus.Bars), nil with none; their key names one of deps.walls
+--     deps.look     ClubRigLed's values
+--     deps.accents  each room accent's colour, deps.colorSteps the tint's steps (StepTint)
+--     deps.scope    takes every connection (each run's own in a scope of its own, cleaned as the run leaves)
+--     deps.warn     Roblox's warn. Warned once each: the first part whose domain has no fixture; a part with bad
+--                   attributes (per part name or domain); a bars key with no fixture; and, at the first write, the
+--                   fixtures with no part yet
+--   StadiumStrips.write(s, led, arch, accent, t, steady, level)
+--     ClubRigLed.show over the walls: led the room's levels by key (nil: every wall's own pattern and lift), t the song
+--     time, steady ClubRigLed's, level the frame's energy, never off. Then each panel's colour by StepTint: its share
+--     arch's accentShares[col] for its domain (RoomLed.sharesOf) toward accent; arch nil gives the built colour. A panel's
+--     colour is written only on a step change. No allocation but a colour's first making
+--   StadiumStrips.rest(s): every bound part back at the Transparency and Color it had when bound. A part that leaves goes
+--     back too, so one that returns is bound at its built values
+--   StadiumStrips.counts(s) -> (parts, runs): the parts bound and the tagged runs held
+--   StadiumStrips.Names: the part attributes' names, mirroring SeoulNames.Attr (server-only; stadium_render checks them)
+-- ModuleScript at ReplicatedStorage.DalbitClub.StadiumStrips. Mirror of studio/club/client/StadiumStrips.luau.
+-- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau (its header has the sources).
+local CollectionService = game:GetService("CollectionService")
+
+local ClubRigLed = require("./ClubRigLed")
+local ClubWarn = require("./ClubWarn")
+local RoomBus = require("./RoomBus")
+local RoomLed = require("./RoomLed")
+local RoomTypes = require("./Show/RoomTypes")
+local StepTint = require("./StepTint")
+local VenueNames = require("./VenueNames")
+local BuildNames = require("../DalbitShared/BuildNames")
+local Scope = require("../DalbitShared/Scope")
+
+type Wall = ClubRigLed.Wall
+
+local MODULE = "StadiumStrips"
+local WALL_ROWS = 1
+local LENS = BuildNames.Rig.Lens
+
+export type Deps = {
+	venueId: string,
+	rig: Model,
+	walls: { RoomLed.Fixture },
+	bars: RoomBus.Bars?,
+	look: ClubRigLed.Look,
+	accents: { [string]: Color3 },
+	colorSteps: number,
+	scope: Scope.Scope,
+	warn: (message: string) -> (),
+}
+-- a tagged run: its connections and the parts bound through it
+type Run = { scope: Scope.Scope, parts: { [BasePart]: boolean } }
+-- a bound part: its wall, its panel's index there, its built Transparency, its tint (with its built Color) and the run
+-- it came through (nil: a bar)
+type Bound = { wall: Wall, index: number, built: number, tint: StepTint.Entry, run: Run? }
+export type Strips = {
+	deps: Deps,
+	walls: { Wall },
+	byKey: { [string]: Wall },
+	bound: { [BasePart]: Bound },
+	runs: { [Instance]: Run },
+	warnOnce: ClubWarn.Warner,
+	unknownSaid: boolean,
+	written: boolean,
+}
+
+local StadiumStrips = {}
+
+local NAMES = table.freeze({ ShowDomain = "ShowDomain", ShowSample = "ShowSample" })
+StadiumStrips.Names = NAMES
+
+local function attach(s: Strips, part: BasePart, wall: Wall, col: number, run: Run?)
+	if s.bound[part] ~= nil then
+		return
+	end
+	table.insert(wall.panels, { part = part, col = col, row = WALL_ROWS })
+	s.bound[part] = {
+		wall = wall,
+		index = #wall.panels,
+		built = part.Transparency,
+		tint = StepTint.new(part.Color),
+		run = run,
+	}
+	if run ~= nil then
+		run.parts[part] = true
+	end
+end
+
+-- the part back at its built values
+local function restore(part: BasePart, b: Bound)
+	part.Transparency = b.built
+	local col = StepTint.handBack(b.tint)
+	if col ~= nil then
+		part.Color = col
+	end
+end
+
+local function drop(s: Strips, part: BasePart)
+	local b = s.bound[part]
+	if b == nil then
+		return
+	end
+	local panels, index = b.wall.panels, b.index
+	local last = table.remove(panels)
+	if last ~= nil and last.part ~= part then
+		panels[index] = last
+		s.bound[last.part].index = index
+	end
+	restore(part, b)
+	s.bound[part] = nil
+	if b.run ~= nil then
+		b.run.parts[part] = nil
+	end
+end
+
+-- the wall a sample's part belongs on, or nil, warned once, when its domain has no fixture
+local function wallOf(s: Strips, domain: string): Wall?
+	local wall = s.byKey[domain]
+	if wall == nil and not s.unknownSaid then
+		s.unknownSaid = true
+		s.deps.warn(
+			MODULE
+				.. " ("
+				.. s.deps.venueId
+				.. "): a run's domain has no LED fixture; such parts stay as built: "
+				.. domain
+		)
+	end
+	return wall
+end
+
+-- the instance as a sample of the run's domain, if it is one
+local function takePart(s: Strips, inst: Instance, run: Run)
+	if not inst:IsA("BasePart") then
+		return
+	end
+	local domain, sample = inst:GetAttribute(NAMES.ShowDomain), inst:GetAttribute(NAMES.ShowSample)
+	if domain == nil and sample == nil then
+		return
+	end
+	if type(domain) ~= "string" or type(sample) ~= "number" then
+		s.warnOnce("a run's part has bad ShowDomain or ShowSample attributes; it stays as built", inst.Name)
+		return
+	end
+	local wall = wallOf(s, domain)
+	if wall == nil then
+		return
+	end
+	if sample % 1 ~= 0 or sample < 1 or sample > wall.cols then
+		s.warnOnce("a run's part has a ShowSample outside its domain; it stays as built", domain)
+		return
+	end
+	attach(s, inst, wall, sample, run)
+end
+
+local function takeRun(s: Strips, inst: Instance)
+	if s.runs[inst] ~= nil or inst:GetAttribute(VenueNames.Attr.Venue) ~= s.deps.venueId then
+		return
+	end
+	local run: Run = { scope = Scope.new(), parts = {} }
+	s.runs[inst] = run
+	takePart(s, inst, run)
+	if inst:IsA("BasePart") then
+		return
+	end
+	for _, d in inst:GetDescendants() do
+		takePart(s, d, run)
+	end
+	run.scope:add(inst.DescendantAdded:Connect(function(d: Instance)
+		takePart(s, d, run)
+	end))
+	run.scope:add(inst.DescendantRemoving:Connect(function(d: Instance)
+		if d:IsA("BasePart") then
+			drop(s, d)
+		end
+	end))
+end
+
+local function dropRun(s: Strips, inst: Instance)
+	local run = s.runs[inst]
+	if run == nil then
+		return
+	end
+	s.runs[inst] = nil
+	run.scope:clean()
+	for part in table.clone(run.parts) do
+		drop(s, part)
+	end
+end
+
+-- the instance as a bar's lens, if it is one
+local function takeLens(s: Strips, bars: RoomBus.Bars, wall: Wall, inst: Instance)
+	if inst.Name ~= LENS or not inst:IsA("BasePart") then
+		return
+	end
+	local parent = inst.Parent
+	local sample = if parent ~= nil then bars.samples[parent.Name] else nil
+	if sample ~= nil then
+		attach(s, inst, wall, sample, nil)
+	end
+end
+
+local function watchBars(s: Strips, bars: RoomBus.Bars)
+	local wall = s.byKey[bars.key]
+	if wall == nil then
+		s.warnOnce("the bars' key has no LED fixture; the bars stay as built", bars.key)
+		return
+	end
+	local rig, scope = s.deps.rig, s.deps.scope
+	for _, d in rig:GetDescendants() do
+		takeLens(s, bars, wall, d)
+	end
+	scope:add(rig.DescendantAdded:Connect(function(d: Instance)
+		takeLens(s, bars, wall, d)
+	end))
+	scope:add(rig.DescendantRemoving:Connect(function(d: Instance)
+		if d:IsA("BasePart") then
+			local b = s.bound[d]
+			if b ~= nil and b.run == nil then
+				drop(s, d)
+			end
+		end
+	end))
+end
+
+-- every run's connections off; the parts stay bound, for rest
+local function cleanRuns(s: Strips)
+	for inst in s.runs do
+		s.runs[inst].scope:clean()
+	end
+end
+
+function StadiumStrips.new(deps: Deps): Strips
+	local walls: { Wall } = {}
+	local byKey: { [string]: Wall } = {}
+	for i, f in deps.walls do
+		local wall: Wall = { key = f.key, cols = f.cols, rows = WALL_ROWS, panels = {}, light = nil }
+		walls[i] = wall
+		byKey[f.key] = wall
+	end
+	local s: Strips = {
+		deps = deps,
+		walls = walls,
+		byKey = byKey,
+		bound = {},
+		runs = {},
+		warnOnce = ClubWarn.new(MODULE, deps.warn),
+		unknownSaid = false,
+		written = false,
+	}
+	local scope, tag = deps.scope, VenueNames.Tag.Fixture
+	for _, inst in CollectionService:GetTagged(tag) do
+		takeRun(s, inst)
+	end
+	scope:add(CollectionService:GetInstanceAddedSignal(tag):Connect(function(inst: Instance)
+		takeRun(s, inst)
+	end))
+	scope:add(CollectionService:GetInstanceRemovedSignal(tag):Connect(function(inst: Instance)
+		dropRun(s, inst)
+	end))
+	scope:add(function()
+		cleanRuns(s)
+	end)
+	if deps.bars ~= nil then
+		watchBars(s, deps.bars)
+	end
+	return s
+end
+
+-- the fixtures with no part yet, said once at the first write: how many, and the first
+local function warnEmpty(s: Strips)
+	local empty, first = 0, ""
+	for _, wall in s.walls do
+		if #wall.panels == 0 then
+			empty += 1
+			first = if empty == 1 then wall.key else first
+		end
+	end
+	if empty > 0 then
+		s.warnOnce(
+			string.format(
+				"%d of %d LED fixtures have no part yet (not streamed in, or built with none)",
+				empty,
+				#s.walls
+			),
+			first
+		)
+	end
+end
+
+-- every panel's colour this frame (the header's)
+local function writeColours(s: Strips, arch: { RoomTypes.ArchFrame }?, accent: string?)
+	local bound, steps, colours = s.bound, s.deps.colorSteps, s.deps.accents
+	local toward = if arch ~= nil then accent else nil
+	for _, wall in s.walls do
+		local shares = if arch ~= nil then RoomLed.sharesOf(arch, wall.key) else nil
+		for _, q in wall.panels do
+			local share = if shares ~= nil then shares[q.col] else nil
+			local col = StepTint.next(bound[q.part].tint, toward, share, steps, colours)
+			if col ~= nil then
+				q.part.Color = col
+			end
+		end
+	end
+end
+
+function StadiumStrips.write(
+	s: Strips,
+	led: { [string]: { number } }?,
+	arch: { RoomTypes.ArchFrame }?,
+	accent: string?,
+	t: number,
+	steady: boolean,
+	level: number
+)
+	if not s.written then
+		s.written = true
+		warnEmpty(s)
+	end
+	ClubRigLed.show(s.walls, s.deps.look, t, false, steady, level, led)
+	writeColours(s, arch, accent)
+end
+
+function StadiumStrips.rest(s: Strips)
+	for part in s.bound do
+		restore(part, s.bound[part])
+	end
+end
+
+function StadiumStrips.counts(s: Strips): (number, number)
+	local parts, runs = 0, 0
+	for _ in s.bound do
+		parts += 1
+	end
+	for _ in s.runs do
+		runs += 1
+	end
+	return parts, runs
+end
+
+return table.freeze(StadiumStrips)

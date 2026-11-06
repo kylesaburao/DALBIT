@@ -182,6 +182,50 @@ end)
 
 local EVENT = { folder = "Show", event = "Event", count = "Count" }
 
+-- a mirror onto a target, before the sky has published
+local function mirrored(): (any, any)
+	local h = harness()
+	h.delays = {}
+	local target = newInstance("Target")
+	h.signals.mirror({
+		id = ID,
+		folder = FOLDER,
+		name = NAME,
+		attribute = ATTRIBUTE,
+		target = target,
+		targetAttribute = EVENT.event,
+		warn = ClubWarn.new("Test", function(message: string)
+			table.insert(h.warnings, message)
+		end),
+		connections = {},
+	})
+	return h, target
+end
+
+test("mirror follows the attribute once the Configuration appears, and on each change", function()
+	local h, target = mirrored()
+	eq(target:GetAttribute(EVENT.event), nil, "nothing written before the publish")
+	local folder = newInstance(FOLDER)
+	local config = newInstance(NAME)
+	config:SetAttribute(ATTRIBUTE, true)
+	folder.add(config)
+	h.rs.add(folder)
+	eq(target:GetAttribute(EVENT.event), true, "on as it appears")
+	config:SetAttribute(ATTRIBUTE, false)
+	eq(target:GetAttribute(EVENT.event), false, "off")
+	config:SetAttribute(ATTRIBUTE, true)
+	eq(target:GetAttribute(EVENT.event), true, "on")
+	h.delays[1].fn()
+	eq(#h.warnings, 0, "no warning once published")
+end)
+
+test("mirror says a Configuration still absent after the grace once", function()
+	local h = mirrored()
+	eq(h.delays[1].seconds, h.signals.PUBLISH_GRACE, "it waits the grace")
+	h.delays[1].fn()
+	eq(#h.warnings, 1, "one warning")
+end)
+
 test("stateFolder makes the folder once, its attributes set when unset; bindable makes its signal once", function()
 	local h = harness()
 	local folder = h.signals.stateFolder(h.rs, EVENT)

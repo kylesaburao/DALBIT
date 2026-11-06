@@ -37,8 +37,12 @@ export type Switches = {
 	Vip: boolean?,
 }
 export type ShowInput = { Families: Switches, Arch: { floor: number } }
--- a venue's LED groups and inlay (a Room builder's fixtures: EclipseRoom.Fixtures)
-export type Fixtures = { led: RoomLed.Groups, vip: RoomVip.Fixture }
+-- a venue's lit bars, read by the rig that binds them (StadiumStrips): the LED fixture key they show and each bar
+-- model's sample in it, by the model's name
+export type Bars = { key: string, samples: { [string]: number } }
+-- a venue's LED groups, inlay and lit bars (a Room builder's fixtures: EclipseRoom's and SeoulRoom's); an inlay or bars
+-- nil is a venue with none
+export type Fixtures = { led: RoomLed.Groups, vip: RoomVip.Fixture?, bars: Bars? }
 export type Deps = { show: ShowInput, fixtures: Fixtures?, warn: (message: string) -> () }
 
 export type Handle = {

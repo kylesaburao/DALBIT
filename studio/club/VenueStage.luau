@@ -19,11 +19,10 @@
 --       --   DJ list (VenueRun.cast; a name not found is warned and left out), a VenueDjs runner on the geometry's
 --       --   Counters, its walks on NpcWalk round the lane VenueGeometry.walk gives (Djs.Lane and Step, or the two
 --       --   derived from the geometry by Djs.LaneShare and StepShare), its drop move Djs.DropMove; its track changes
---       --   are the zone player's Track (ClubLifeMusic.playerOf) and its drops the section drops of the venue's shared
---       --   beat;
+--       --   are the zone player's Track (ClubLifeMusic.playerOf) and its drops the peaks of the venue's shared beat;
 --       --   each DJ's act, once it is in: a looped Action track kept on its body (the headliner one of Kit.ClubLife.DjLoops,
 --       --   a hype DJ one of its Dances, each keyed by the venue and the DJ's spawn), its draw this module's, its speed and
---       --   beat lock the controller's (VenueDance.enlist and perform), cleared for a walk and started again on arrival; the
+--       --   beat lock its own controller's, on ShowBeatDjs (VenueDance.enlist and perform), cleared for a walk and started again on arrival; the
 --       --   drop move plays once at Action2 over it at the track's rate, from the drop's beat plus ClubDance.lag
 --       --   (VenueDance.dropMove), its one track kept on the body. A body's tracks stop
 --       --   when the runner removes it, and a newer move (a later walk, a place) or a removal ends its walk under way.
@@ -54,6 +53,7 @@ local D = require("./ClubLifeDeps")
 local N = require("./ClubLifeNames")
 local Venue = require("./ClubLifeVenue")
 local Music = require("./ClubLifeMusic")
+local VenueConfig = require("./VenueConfig")
 local VenueCrowd = require("./VenueCrowd")
 local VenueDance = require("./VenueDance")
 local VenueDjs = require("./VenueDjs")
@@ -779,6 +779,7 @@ local function stageOf(owner: Script, entry: Entry, warner: Warner): Stage?
 	local function alive(): boolean
 		return owner.Parent ~= nil
 	end
+	local connections: { RBXScriptConnection } = {}
 	return {
 		venue = venue,
 		entry = entry,
@@ -799,8 +800,9 @@ local function stageOf(owner: Script, entry: Entry, warner: Warner): Stage?
 			venue = venue,
 			dalbit = workspace:WaitForChild(N.Inst.Dalbit),
 			warn = warner,
+			connections = connections,
 		}),
-		connections = {},
+		connections = connections,
 		stops = {},
 	}
 end
@@ -811,6 +813,7 @@ function VenueStage.start(owner: Script, entry: Entry)
 	if st == nil then
 		return
 	end
+	table.insert(st.stops, VenueConfig.publish(st.venue, st.geometry, D))
 	table.insert(
 		st.connections,
 		owner.Destroying:Connect(function()
