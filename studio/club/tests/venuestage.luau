@@ -19,6 +19,8 @@ local ClubLifeGeo = require("../ClubLifeGeo")
 local ClubLifeNames = require("../ClubLifeNames")
 local ClubLifeRules = require("../ClubLifeRules")
 local ClubCues = require("../client/ClubCues")
+local CueClock = require("../CueClock")
+local DjMix = require("../DjMix")
 local ClubLifeVenue = require("../ClubLifeVenue")
 local ClubNames = require("../client/ClubNames")
 local ClubSpots = require("../../npc/ClubSpots")
@@ -248,6 +250,9 @@ local function start(opts: any?): any
 		heartbeat = nil,
 		Enum = enumProxy("Enum"),
 		pos = 0, -- the track's place
+		length = 0, -- the zone player's TimeLength
+		mixSeconds = 0, -- ClubLifeMusic.swapAt's seconds into the track
+		configAttrs = {}, -- what the stage writes on the venue's Configuration
 		configs = {}, -- ReplicatedStorage's Configurations by name
 		stateAttrs = {}, -- the event folder's attributes
 		cues = {}, -- the drop signal's fires
@@ -579,6 +584,11 @@ local function start(opts: any?): any
 			end
 		end,
 	}
+	h.config = {
+		SetAttribute = function(_: any, name: string, value: any)
+			h.configAttrs[name] = value
+		end,
+	}
 	h.state = {
 		GetAttribute = function(_: any, name: string): any
 			return h.stateAttrs[name]
@@ -682,6 +692,7 @@ local function start(opts: any?): any
 		},
 		KeyedRandom = KeyedRandom,
 		ClubWarn = ClubWarn,
+		CueClock = CueClock,
 		VenueCrowdRules = {
 			levelAttribute = function(): string
 				return "Level"
@@ -751,6 +762,7 @@ local function start(opts: any?): any
 		},
 		["./VenueDance"] = VenueDance,
 		["./VenueFloor"] = VenueFloor,
+		["./DjMix"] = DjMix,
 		["./DjRoster"] = DjRoster,
 		["./DjSwapRoute"] = DjSwapRoute,
 		["./DjSwaps"] = DjSwaps,
@@ -772,13 +784,28 @@ local function start(opts: any?): any
 				}
 			end,
 			playingOf = function(): any
-				return { key = h.key(), pos = h.pos, now = 0, paused = false, nextStart = h.left }
+				return {
+					key = h.key(),
+					pos = h.pos,
+					now = 0,
+					paused = false,
+					length = h.length,
+					start = -h.pos,
+					nextStart = h.left,
+				}
 			end,
+			-- ClubLifeMusic.swapAt's seconds into the track of the mix's end; the Configuration it was given kept
+			swapAt = function(venue: any): (number?, number)
+				h.mixVenue = venue
+				return nil, h.mixSeconds
+			end,
+			PLAYERS = table.freeze(string.split(CL.Client.DjPlayers, ",")),
 		},
 		["./VenueConfig"] = {
-			publish = function(venue: any, geometry: any): () -> ()
+			publish = function(venue: any, geometry: any): (() -> (), any)
 				h.published = { venue = venue, geometry = geometry }
-				return function() end
+				local config = if o.noConfig == true then nil else h.config
+				return function() end, config
 			end,
 		},
 		["./VenueCrowd"] = VenueCrowd,
@@ -1012,6 +1039,64 @@ test("the headliner alone is the primary DJ, the others hype, standing: not on a
 	eq(npc.model:GetAttribute(attr), nil, "no role on the walk")
 	h.land()
 	eq(npc.model:GetAttribute(attr), primary, "primary again on arrival")
+end)
+
+test("the headliner's counter is its deck for the clients' gear: walking on a walk, no slot on a hype DJ", function()
+	local h = start()
+	h.pump()
+	h.tick()
+	local npc = h.bodies[HEADLINER]
+	local attr = CL.Client.DjSlot
+	eq(npc.model:GetAttribute(attr), CL.Client.DjDeck, "the deck at its counter")
+	for i, body in h.bodies do
+		if i ~= HEADLINER then
+			eq(body.model:GetAttribute(attr), nil, i .. " has no slot, so no gear acts")
+		end
+	end
+	walkOn(h)
+	eq(npc.model:GetAttribute(attr), CL.Client.DjWalking, "walking")
+	h.land()
+	eq(npc.model:GetAttribute(attr), CL.Client.DjDeck, "the deck where it stands now")
+end)
+
+test(
+	"the Configuration carries the mix's state: the other player on air each track, the mix's end each start",
+	function()
+		local h = start()
+		local on, mixEnd = CL.Client.DjOnAir, CL.Client.DjMixEnd
+		local players = string.split(CL.Client.DjPlayers, ",")
+		eq(h.configAttrs[on], players[1], "the first player on air, before any tick")
+		h.pump()
+		h.pos = 10
+		h.mixSeconds = 32
+		h.tick()
+		eq(h.configAttrs[on], players[1], "joining a track changes no player")
+		eq(h.configAttrs[mixEnd], -10 + 32, "the mix's end, its start plus swapAt's seconds")
+		eq(h.mixVenue.config, h.config, "swapAt reads the venue's Configuration")
+		h.track += 1
+		h.pos = 0
+		h.tick()
+		eq(h.configAttrs[on], players[2], "a new track: the other player")
+		eq(h.configAttrs[mixEnd], 32, "the new start's end")
+		h.track += 1
+		h.tick()
+		eq(h.configAttrs[on], players[1], "and back")
+		eq(#h.warnings, 0, "no warning: " .. table.concat(h.warnings, "; "))
+	end
+)
+
+test("no published Configuration: warned once, the DJs run on", function()
+	local h = start({ noConfig = true })
+	h.pump()
+	h.tick()
+	local found = 0
+	for _, line in h.warnings do
+		if string.find(line, "no published Configuration", 1, true) ~= nil then
+			found += 1
+		end
+	end
+	eq(found, 1, "warned once")
+	eq(h.bodies[HEADLINER] ~= nil, true, "the headliner spawns")
 end)
 
 test("a track change during a walk halts it: one walker, and one restart on the last arrival", function()

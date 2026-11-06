@@ -8361,7 +8361,21 @@ do
 		accentRest = true,
 	})
 	local STADIUM_ROOF_WIDTH = 1 -- roof_sweep's beam width scale, the other looks' own
-	-- CL.Show with the stadium's laser rows and tuning: every other field is CL.Show's own table
+	-- the stadium's own off switches (brief 46 item 54): hanmadang.Show.Families, set here so a switch moves only this
+	-- venue. The same families as CL.Show.Families (the venues test holds them to it)
+	local STADIUM_FAMILIES = table.freeze({
+		Lasers = true,
+		Loop = true,
+		Haze = true,
+		Blasts = true,
+		Strobes = true,
+		Wash = true,
+		LedWalls = true,
+		Glass = true,
+		Leak = true,
+		Vip = true,
+	})
+	-- CL.Show with the stadium's laser rows and tuning and its own Families: every other field is CL.Show's own table
 	local function stadiumShow()
 		local rooms = table.clone(CL.Show.Rooms)
 		for scene, laser in STADIUM_LASER_ROWS do
@@ -8379,6 +8393,7 @@ do
 		local show = table.clone(CL.Show)
 		show.Rooms = table.freeze(rooms)
 		show.Lasers = table.freeze(lasers)
+		show.Families = STADIUM_FAMILIES
 		return table.freeze(show)
 	end
 	Kit.ShowVenues = table.freeze({
@@ -8420,7 +8435,8 @@ do
 			GuestSet = CL.GuestSet,
 		}),
 		-- the Seoul 2100 stadium 한마당 CONVERGENCE (brief 42), live on ECLIPSE's settings (answers 143 and 144): its Show
-		-- and Rave are ECLIPSE's own tables (Kit.ClubLife.Show and Kit.ClubLife.Rave), so its rig's show (the heads and
+		-- is Kit.ClubLife.Show but for its laser rows and tuning and its own Families (stadiumShow), and its Rave is
+		-- Kit.ClubLife.Rave itself, so its rig's show (the heads and
 		-- the room's lasers, through VenueRigSession on each client) runs ECLIPSE's, and its server crowd and DJs run
 		-- through their Runner switches (VenueStage). Manifest: its manifest builder module in ReplicatedStorage.DalbitClub;
 		-- Room: its room builder module there (SeoulRoom: the laser rows' projectors, no emitters or haze zones); Plan: its
@@ -9914,7 +9930,7 @@ Kit.Profile = {
 	-- SHIFT (decision 18): clocked in MinMinutes with MinJobs jobs done at least
 	Shift = { MinMinutes = 15, MinJobs = 3 },
 	-- VISIT (decision 18): each area once ever, as the area tests name them
-	VisitAreas = { "HwaMain", "HwaLower", "Umbra", "Eclipse", "Terrace", "SkyGarden", "Street" },
+	VisitAreas = { "HwaMain", "HwaLower", "Umbra", "Eclipse", "Terrace", "SkyGarden", "Stadium", "Street" },
 	-- the STATS tab's three groups in its order (decision 21). shifts sums the per-role counts; venues, celebsMet,
 	-- photocards and umbraFound are read from the visits, the stars met, the album and the UMBRA discovery; the rest
 	-- are Counters

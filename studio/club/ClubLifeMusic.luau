@@ -64,6 +64,7 @@
 local CollectionService = game:GetService("CollectionService")
 
 local D = require("./ClubLifeDeps")
+local DjMix = require("./DjMix")
 local N = require("./ClubLifeNames")
 local State = require("./ClubLifeState")
 local Venue = require("./ClubLifeVenue")
@@ -101,6 +102,13 @@ type BeatTrack = D.BeatTrack
 type Follower = typeof(D.ClubBeat.follow())
 
 type S = State.State
+-- what a venue's mix's end reads (swapAt, cuesOf, beatOf): ECLIPSE's state or a show venue's own table (VenueStage)
+export type MixVenue = {
+	config: Configuration,
+	beatSource: D.BeatSource,
+	cues: { [string]: D.Cues },
+	warned: { [string]: boolean },
+}
 
 local ClubLifeMusic = {}
 
@@ -159,12 +167,12 @@ function ClubLifeMusic.playingOf(p: Instance): Playing?
 end
 
 -- the track's published cue map (<CueMapAttribute><key> on ReplicatedStorage.ClubLife, ClubLifeSetup's), or nil
-local function publishedMap(S: S, key: string): string?
+local function publishedMap(S: MixVenue, key: string): string?
 	local map = S.config:GetAttribute(C.CueMapAttribute .. key)
 	return if type(map) == "string" then map else nil
 end
 
-function ClubLifeMusic.cuesOf(S: S, key: string): D.Cues
+function ClubLifeMusic.cuesOf(S: MixVenue, key: string): D.Cues
 	if S.cues[key] == nil then
 		S.cues[key] = (ClubCues.parse(publishedMap(S, key)))
 	end
@@ -172,19 +180,19 @@ function ClubLifeMusic.cuesOf(S: S, key: string): D.Cues
 end
 
 -- the track's published BPM (<TempoAttribute><key> on ReplicatedStorage.ClubLife), or nil
-local function publishedBpm(S: S, key: string): number?
+local function publishedBpm(S: MixVenue, key: string): number?
 	local bpm = S.config:GetAttribute(C.TempoAttribute .. key)
 	return if type(bpm) == "number" and bpm > 0 then bpm else nil
 end
 
-function ClubLifeMusic.beatOf(S: S, key: string): number?
+function ClubLifeMusic.beatOf(S: MixVenue, key: string): number?
 	local bpm = publishedBpm(S, key)
 	return if bpm ~= nil then SECONDS_A_MINUTE / bpm else nil
 end
 
 -- track key's shared beat while the switch (an attribute of S.config) is true; nil for today's timing: the switch off,
 -- or the source without a Track for key (warned once per track)
-local function beatTrack(S: S, switch: string, key: string): BeatTrack?
+local function beatTrack(S: MixVenue, switch: string, key: string): BeatTrack?
 	if S.config:GetAttribute(switch) ~= true then
 		return nil
 	end
@@ -201,7 +209,7 @@ local function beatTrack(S: S, switch: string, key: string): BeatTrack?
 	return track
 end
 
-function ClubLifeMusic.swapAt(S: S, p: Playing): (number?, number)
+function ClubLifeMusic.swapAt(S: MixVenue, p: Playing): (number?, number)
 	local track = beatTrack(S, NPCS, p.key)
 	if track ~= nil then
 		return B2B.swapOn(p.length, ClubBeat.phrases(track), B, C.Gear.MixPhrases)
@@ -302,35 +310,37 @@ local function fireDrops(S: S, key: string, cues: { ClockCue }, track: BeatTrack
 end
 
 -- one tick of the drop signal: the cues passed, the player on air at a new track, the mix's end at a new start
-local function dropTick(S: S, clock: D.Clock, follower: Follower, mixFor: number?): number?
+local function dropTick(S: S, clock: D.Clock, follower: Follower, mix: DjMix.Mix)
 	local p = ClubLifeMusic.playing(S)
 	if p == nil then
-		return mixFor
+		return
 	end
 	local key = p.key
 	local track = beatTrack(S, NPCS, key)
 	local map = if track ~= nil then NO_CUES else ClubLifeMusic.cuesOf(S, key)
 	local cues, change = CueClock.step(clock, key, p.pos, p.now, p.paused, map, CL.SeekJump)
-	if change == N.Change.New then
-		S.onAir = Rules.otherPlayer(ClubLifeMusic.PLAYERS, S.onAir)
-		S.config:SetAttribute(CL.DjOnAir, S.onAir)
-	end
+	local mixDue = DjMix.step(mix, change, p.start, p.paused)
+	S.onAir = mix.onAir
 	fireDrops(S, key, cues, track, follower, p)
-	if not p.paused and p.start ~= mixFor then
+	if mixDue then
 		local _, mixEnd = ClubLifeMusic.swapAt(S, p)
-		S.config:SetAttribute(CL.DjMixEnd, p.start + mixEnd)
-		return p.start
+		DjMix.publishEnd(mix, p.start, mixEnd)
 	end
-	return mixFor
 end
 
 function ClubLifeMusic.dropLoop(S: S)
 	local clock = CueClock.new()
 	local follower = ClubBeat.follow()
-	local mixFor = nil -- the TrackStart DjMixEnd was published for
-	S.config:SetAttribute(CL.DjOnAir, S.onAir)
+	local mix = DjMix.new({
+		players = ClubLifeMusic.PLAYERS,
+		onAir = S.onAir,
+		names = { OnAir = CL.DjOnAir, MixEnd = CL.DjMixEnd },
+		set = function(name: string, value: string | number)
+			S.config:SetAttribute(name, value)
+		end,
+	})
 	while S.script.Parent ~= nil do
-		mixFor = dropTick(S, clock, follower, mixFor)
+		dropTick(S, clock, follower, mix)
 		task.wait(C.Tick)
 	end
 end
