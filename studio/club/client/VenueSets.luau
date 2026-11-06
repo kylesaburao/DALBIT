@@ -10,8 +10,10 @@
 --   VenueSets.entered(last, here, default) -> boolean
 --       -- whether here (a venue id or nil) is a venue other than default that last was not: a venue whose pieces rest
 --       -- while the player is away (default's run wherever the player is) starts afresh then
---   VenueSets.scanned(here, bodyVenue) -> boolean
---       -- whether a body standing in bodyVenue is one the local player in here needs: same venue, none outside them all
+--   VenueSets.scanVenue(here, default) -> string
+--       -- the venue whose bodies the local player needs: the one it is in (here, nil outside them all), else default
+--   VenueSets.scanned(venue, bodyVenue) -> boolean
+--       -- whether a body standing in bodyVenue (nil outside them all) belongs to venue
 --   VenueSets.hardOf(entry, party) -> { string }
 --       -- the venue's hard set: the Party list its entry's Lists.Hard names (a Kit.ShowVenues entry, Kit.Sound.Party);
 --       -- empty with no such list
@@ -52,8 +54,12 @@ function VenueSets.entered(last: string?, here: string?, default: string): boole
 	return here ~= nil and here ~= last and here ~= default
 end
 
-function VenueSets.scanned(here: string?, bodyVenue: string?): boolean
-	return here ~= nil and bodyVenue == here
+function VenueSets.scanVenue(here: string?, default: string): string
+	return if here ~= nil then here else default
+end
+
+function VenueSets.scanned(venue: string, bodyVenue: string?): boolean
+	return bodyVenue == venue
 end
 
 function VenueSets.hardOf(entry: Entry, party: { [string]: { string } }): { string }
