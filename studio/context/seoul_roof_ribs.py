@@ -5,8 +5,9 @@ The suite: python3 studio/context/tests/seoul_roof_ribs_test.py
 What it builds (plan studs, z above the street; every size from seoul_roof_dims, Kit.Detail or named below)
 - Ribs: both pencil families of each lobe (seoul_roof_geom.ribs, mouths sampled dims.EDGE_SAMPLES), each rib a run of
   straight oak pieces dims.RIB_W across and dims.RIB_H deep whose top centre runs on S between stations: its ends,
-  every crossing it runs through, and more wherever a piece's chord would sag more than RIB_SAG_SHARE of dims.DECK_T
-  under S, so the lattice reads curved. A piece's up is S's normal at its middle squared to its chord, so its top lies
+  every crossing it runs through, more wherever a piece's chord would sag more than RIB_SAG_SHARE of dims.DECK_T under
+  S, so the lattice reads curved, and one where a chord would stand more than RIB_RISE over S (over a hollow or a crease,
+  seoul_roof_ribs_follow), so no top stands into the deck. A piece's up is S's normal at its middle squared to its chord, so its top lies
   tangent to S. Where two pieces of one rib meet at a station their top centres share the station's point on S; where
   the rib turns, both ends draw back by the inner corner's depth times the tangent of half the turn, so their inner
   corners meet and nothing overlaps.
@@ -15,7 +16,8 @@ What it builds (plan studs, z above the street; every size from seoul_roof_dims,
   rib's built pieces and fills: each piece ends where its first corner lands on one (on a piece's side, or its end in
   a station's reveal), or on any member its section meets first. An oak wedge fills the gap
   between a piece's square end and what it meets, at whatever angle: its leg across the end's lagging side (a rib met
-  aslant in plan), or up its depth (a rib pitched against a plumb face).
+  aslant in plan), or up its depth (a rib pitched against a plumb face). It turns tip down until its top stands at most
+  RIB_RISE over S, the piece's end drawing back so their bottom edges stay met.
 - Nodes: under each crossing inside both ribs' runs a dark bronze steel plate (dims.NODE_W square, dims.NODE_T thick,
   square to S's normal there, along the first family's rib), its top COPLANAR_SET under the lowest rib underside over
   its corners, dims.NODE_BOLTS brass bolt caps on its underside at its corners (centres one cap's diameter in from its
@@ -30,8 +32,9 @@ What it builds (plan studs, z above the street; every size from seoul_roof_dims,
   included): a node whose plate would meet a member or another part is left out (its ribs still cut at the crossing);
   a fill that would meet another part or lie in one plane with one is shortened clear (its tip drawn back toward its
   rib's end), left out only when even COPLANAR_SET long it meets; failing those, the shorter of two meeting rib pieces
-  is shortened from its end toward the other until that end lands on it (not at a station), else left out. Each is
-  counted and printed (WARN).
+  is shortened from its end toward the other until that end lands on it (not at a station), else keeps what clears it
+  from each end, else left out. Each is counted and printed (WARN).
+- A rib whose whole line lies inside the member it meets (its faces past each other) is not built, counted (WARN).
 The members' faces come from the shell and dims alone (members are plumb, as RowWriter.member builds them): a spine is
   its section's w wide about tower i's spine line (the ray at its spine angle from the root); a mouth's edge beam lies
   dims.EDGE_W inside its edge line (Shell.mouth at dims.EDGE_SAMPLES, chord by chord); a tower edge member
