@@ -8,6 +8,11 @@ show contracts. The user explicitly authorized implementation on 2026-11-05:
 "Connect ROJO and begin delegating the fix for precomputing this state for
 publish. You are now a director."
 The user subsequently said "NO COMPUTER USE" and "ROJO is connected".
+The user then explicitly granted the workflow and requested expedited delivery:
+"Commit and approvals are granted - just expedite working and delivery to moonlight".
+Proceed through in-scope commits, pushes, integration and MOONLIGHT delivery
+without routine approval questions. Preserve meaningful correctness/freshness
+checks; this is not permission to change geometry/design or bypass a gate.
 Use CLI and Studio MCP only. No computer/browser UI automation.
 Use GPT-6.1 Sol for delegated work, with an explicit reasoning_effort and
 fork_turns:none; high effort for design, implementation and independent review.
