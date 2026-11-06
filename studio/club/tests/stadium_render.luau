@@ -30,8 +30,8 @@
 --     the rig and clears the bus's heads and wash; no show handle is idle, warned;
 --   a beam's lists hold a joining player's character, a respawned one and a body folder as each arrives;
 --   the session's colours, Kit's by RoomSettings.Accents: heads, cones and patches follow frame.accent, a white intent
---     stays white, an accent ray takes the accent and a base ray white, and an ambient wash sample gives Kit's blue (off
---     under reduce motion);
+--     stays white, an accent ray takes the accent and a base ray white, and an ambient wash sample at the
+--     venue's floor gives exactly Kit's blue (off under reduce motion);
 --   the drawn cones (brief 44, StadiumCones over the session with hanmadang's Beams, every cone value set): every bound
 --     head has its carrier with N ribbons (the Beams' ConeBeams) and 2N attachments in the client cones folder outside
 --     the rig, each ribbon's Brightness the Beams' ConeBrightness, the built core and glow beams off while lit, the
@@ -1706,12 +1706,17 @@ frame = laserFrame(function(): RoomTypes.LaserRay
 end, 1, 1)
 render:Fire(1)
 check(raysShow(WHITE), "a base ray is Kit's white")
--- an ambient wash sample at full mix: the wash reaches the bus and the heads show its blue
+-- an ambient wash sample at the venue's floor: the wash reaches the bus and the heads show Kit's blue, within the level
+-- steps
 local function ambientFrame(): VenueShow.Frame
 	local f: any = aimAll(REST.pan, REST.tilt, 1, { color = COLOURED })
 	f.accent = ACCENT_B
 	f.row = {}
-	f.room = { hasWash = true, wash = { role = RoomNames.ColourRole.Ambient, mix = 1 }, hasLasers = false }
+	f.room = {
+		hasWash = true,
+		wash = { role = RoomNames.ColourRole.Ambient, mix = venue.Show.Arch.floor },
+		hasLasers = false,
+	}
 	return f
 end
 frame = ambientFrame()
