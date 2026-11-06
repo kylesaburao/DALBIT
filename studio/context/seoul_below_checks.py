@@ -369,6 +369,15 @@ def check_heads_off_exits(L):
     return out
 
 
+def check_pit_stop(L):
+    """The pit's staff teleport on the open floor: inside the wall and an aisle clear of the spiral (its core inside)."""
+    p, s = L.pit_stop, L.spiral
+    gap = math.hypot(max(abs(p[0] - s["sc"][0]) - s["H"], 0.0), max(abs(p[1] - s["sc"][1]) - s["H"], 0.0))
+    wall = min(math.dist(L.pit["c"], q) for q in L.pit["inner"]) - math.dist(L.pit["c"], p)
+    return (gap >= AISLE and wall >= AISLE - 1e-6, f"the pit's staff teleport {gap:.2f} from the spiral's square and "
+            f"{wall:.2f} from the wall (at least {AISLE:g})")
+
+
 def check_doors(L):
     """Every door or opening joins two spaces of the network (no door into the earth)."""
     names = {n for n, *_ in spaces(L)} | set(LIFT_IDS.values())
@@ -580,6 +589,7 @@ def layout_checks(ctx, T):
         need = PRIMARY if c["cls"] == "primary" else AISLE
         out.append((c["width"] >= need - 1e-6, f"width {c['name']} ({c['cls']}) {c['width']:.2f} (>= {need:g})"))
     out += check_stairs(L)
+    out.append(check_pit_stop(L))
     out += check_ramp(L)
     out += yard_checks(L)
     out.append(check_overlaps(L))

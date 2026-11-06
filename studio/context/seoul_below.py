@@ -29,7 +29,8 @@ pads, risers, rig footings and megacolumns, s4's towers' footprints (ctx.footpri
 their agreed figures. House values come from Plan.luau's and Kit.luau's text and the district plate from
 district_plan.py's DETAIL_GROUND text; none is retyped.
 
-Exports: Levels, StageLevels ({z, ko, en}: the stage spiral's level names), Pit, Hub, Rooms, Corridors, Galleries, Stairs, Lifts, Risers, Dock, Structure, Drainage, Zones, Heads,
+Exports: Levels, StageLevels ({z, ko, en}: the stage spiral's level names), StaffStops ({key, label, en, x, y, z}: staff
+teleports that are no lift's, read by studio/lifts/LiftFields.stops), Pit, Hub, Rooms, Corridors, Galleries, Stairs, Lifts, Risers, Dock, Structure, Drainage, Zones, Heads,
 RaftSlots, PlateOpenings, StaffSpots, Lowest, PartEstimate, Choices. RaftSlots (answer 100, the towers' owner cuts the
 raft from it): raft_slots(ctx), per tower gallery its slot's rects {tower (its English name), poly (a plan rect,
 counter-clockwise), z0 (my L1 slab's underside), z1 (the lobby floor's top, the tower interiors' design_plan
@@ -47,7 +48,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
-    CHOICES, DOOR_H, S1_PLATE_CUT, STAGE_LEVELS, STOP_NAMES, grow, heading, DOCK_PASSAGE, RAMP_HEAD,
+    CHOICES, DOOR_H, PIT_STOP, S1_PLATE_CUT, STAGE_LEVELS, STOP_NAMES, grow, heading, DOCK_PASSAGE, RAMP_HEAD,
     RAMP_HEAD_KEY,
 )
 from seoul_below_yard import HEAD_DOOR, HEAD_DOOR_FROM, HEAD_DOOR_LINE, HEAD_DOOR_TO, NO_DOOR  # noqa: E402
@@ -330,6 +331,8 @@ def layout_table(ctx):
     table = dict(
         Choices=dict(CHOICES),
         Levels={k: v for k, v in L.H.items()},
+        StaffStops=[dict(key=PIT_STOP, label=STOP_NAMES["PIT"][2], en=STOP_NAMES["PIT"][1], x=E.p(L.pit_stop)[0],
+                         y=E.p(L.pit_stop)[1], z=L.pit["z0"])],
         StageLevels=[dict(z=z, ko=STOP_NAMES[k][0], en=STOP_NAMES[k][1])
                      for k, z in zip(STAGE_LEVELS, (L.pit["z0"], L.O["deck_top"]))],
         Pit=ring_record(E, L.pit), Hub=ring_record(E, L.hub),

@@ -5277,7 +5277,9 @@ Tower banks     Lift banks in other towers and below the street, declared
                 (LiftTowerRows; L LOBBY, an optional terrace stop (its
                 storey, 테라스 TERRACE) and the sky deck's storey, names
                 in Kit.Lifts.TowerFloors) and the four lifts below the
-                street from SeoulPlan.Below.LiftFields (LiftFields). Each bank has floors of
+                street from SeoulPlan.Below.LiftFields (LiftFields); the
+                staff panel's B1 PIT stop on the pit floor is no lift's
+                (Below.StaffStops, LiftFields.stops). Each bank has floors of
                 its own (each its level, lobby path, Korean and English
                 names, the figure its displays, panels and HUD show, its
                 counter number, framed doors or not, and a staff teleport
