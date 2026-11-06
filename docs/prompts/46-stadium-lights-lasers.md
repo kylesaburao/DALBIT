@@ -49,6 +49,10 @@ into character heads), and towards other speaker"
    speakers on other pylons. The rings get 12 more, aimed down and across at the walls. 72 lasers in all.
 4. **Every beam, old and new, stops at the first roof, tower, wall or speaker it hits, and stays above head height over
    anywhere a person can stand** (put to the user in the laser question).
+5. **The 12 new ring lasers hang on the outermost ring** (b1's question, the user, the rec): evenly spaced at about 149
+   studs out and 93 up, for a clear line to the walls. From the innermost ring, beams aimed at the walls stop on the
+   speaker hangs, pass through the LED bars, or reach the head-clearance limit first. This settles item 2's mounting
+   for these 12.
 
 ## Items
 
