@@ -97,9 +97,6 @@ function ClubLifeSetup.publish(S: S, owner: Script)
 	config:SetAttribute(GEOMETRY.VestibuleMax, geo.vestMax)
 	config:SetAttribute(GEOMETRY.PitCenter, geo.pitCenter)
 	config:SetAttribute(GEOMETRY.PitRadii, geo.pitRadii)
-	for name, id in C.Anim do
-		config:SetAttribute(SHARED.AnimPrefix .. name, id)
-	end
 	config.Parent = ReplicatedStorage
 	S.config = config
 	local crowd = Instance.new(N.Class.Folder) :: Folder
