@@ -2046,11 +2046,27 @@ ECLIPSE LIGHTS    The staff's LIGHTS cues (b4 features design item 1),
                   each have their own channel, LightsConfettiAt and
                   LightsFogAt (server time), and run beside the running
                   cue, never ending it. A kind that isn't one is
-                  refused (false, no warning). A CONFETTI or FOG BLAST
-                  pressed inside the stadium's Zone (VenueAt on the root part)
-                  stamps the same attributes on HanmadangLife, which
-                  StadiumBlasts shows; anywhere else, and every other kind,
-                  stays on ClubLife. On each client ClubLightsRig
+                  refused (false, no warning). Every kind follows the
+                  venue: pressed inside the stadium's Zone (VenueAt on the
+                  root part) it stamps the same attributes on HanmadangLife,
+                  which StadiumBlasts (CONFETTI, FOG BLAST) and
+                  StadiumLightsCues (the rest, AUTO clearing them) show;
+                  anywhere else it stays on ClubLife. In the stadium, over
+                  ClubLightsRules' timing and on the rig's own session:
+                  BLACKOUT DROP holds the heads, cones, lasers, strips and
+                  bars dark, the washes and cabinets off, until the next
+                  mapped drop's lead (or its give-up), then all return at
+                  once; STROBE BURST flashes the strips and bars (the
+                  stadium has no strobes) for 4 s at the rig's 3-a-second
+                  cap, counted from its LightsAt, steady under reduce
+                  motion; LASER SWEEP lights every laser for 8 bars at the
+                  track's tempo (15 s with none), RaveLasers' unison at the
+                  Rave level (one swing, tilt and period), nothing under
+                  reduce motion. The show still steps beneath; no music or
+                  the session's end clears it, and a client arriving
+                  mid-cue takes it on the next frame. It sets
+                  ClubLightsRunning too, never ClubLightsSweep.
+                  On each client ClubLightsRig
                   (ReplicatedStorage.DalbitClub, RunContext Client) shows it
                   through ClubLightsRules, and is the only runtime writer of
                   the rig's Cue: BLACKOUT DROP sets Off until the next
@@ -3743,7 +3759,7 @@ the venue's setting or event, and the show system's crowds read it. The
 rows follow the Configuration, never the tap. The one set of rules is
 ReplicatedStorage.DalbitSky.VenueCrowdRules (offline test
 studio/sky/tests/venuecrowd.luau).
-LIGHTS (PanelLights), after CROWD (the spec doesn't draw it; brief 36 answer 12 keeps it, in the spec's components): BLACKOUT DROP, STROBE BURST, LASER SWEEP, FOG BLAST, AUTO, CONFETTI as card-footer actions two to a row in an equal grid, as TELEPORT (ClubLightsNames.KINDS and Label); an action sends ("Lights", kind) and /lights <kind> (LightsRow.Commands, any case) does the same, through the same request and checks, the kind checked against KINDS, to ServerScriptService.DalbitClub.ClubLights.request (section ECLIPSE LIGHTS); never locked, so event nights take it too; the running cue's action is lit as this client's ClubLightsRig shows it (the local player's ClubLightsRunning, the rig's own end: BLACKOUT DROP at its drop, LASER SWEEP after its bars), else AUTO, and the heading names it; FOG BLAST and CONFETTI are momentary actions beside it, each lit from its own channel's stamp (LightsFogAt, LightsConfettiAt) for its length (ClubLightsConfig.FogSeconds, ClubBlastsConfig.Confetti.Seconds; LightsRow.window), then at rest.
+LIGHTS (PanelLights), after CROWD (the spec doesn't draw it; brief 36 answer 12 keeps it, in the spec's components): BLACKOUT DROP, STROBE BURST, LASER SWEEP, FOG BLAST, AUTO, CONFETTI as card-footer actions two to a row in an equal grid, as TELEPORT (ClubLightsNames.KINDS and Label); an action sends ("Lights", kind) and /lights <kind> (LightsRow.Commands, any case) does the same, through the same request and checks, the kind checked against KINDS, to ServerScriptService.DalbitClub.ClubLights.request (section ECLIPSE LIGHTS); never locked, so event nights take it too; the kind follows the venue the player stands in (ClubLights.venueOf); the running cue's action is lit as this client shows it, ECLIPSE's ClubLightsRig or the stadium's StadiumLightsCues (the local player's ClubLightsRunning, the rig's own end: BLACKOUT DROP at its drop, LASER SWEEP after its bars), else AUTO, and the heading names it; FOG BLAST and CONFETTI are momentary actions beside it, each lit from its own channel's stamp (LightsFogAt, LightsConfettiAt) for its length (ClubLightsConfig.FogSeconds, ClubBlastsConfig.Confetti.Seconds; LightsRow.window), then at rest.
 BANNER: a full-width text field (HudInputs.field, the staff's own case; at
 most Kit.Atmosphere.Banner.Max, 100, characters), then SEND across the row
 (or Enter); the heading shows SHOWING while a banner is up (BannerAt over
