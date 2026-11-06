@@ -144,7 +144,9 @@ ACCEPT_DECK_SKIN_COPLANAR = Accepted(3, 8.3)    # deck board and skin plate in o
 # Boards S strays from past the share. The count is the real bound here; the reach barely limits by place. 116 of them
 # lie within 116.2 of a mouth spring, and the farthest 3 are the run past the outline at the Gust to SkyGate mouth's
 # crown, which sets the reach. No one distance (spring point, spring or step ray, in from the outline) holds all of them
-# in a zone much smaller than this reach's.
+# in a zone much smaller than this reach's. Those 3 (house.roof.deck.1.1.000.001 to .003, thin oak rows just past the
+# skin's rim that show from overhead, the plaza and the mouth) are kept as they are by the user's "Keep them" (brief 46
+# item 33).
 ACCEPT_MISFIT_BOARDS = Accepted(119, 160.3)
 # Edges x skin and ribs x skin: the 3 pairs at SkyGate's step, plates off the surface reaching into what they cross (two
 # tower edge tops and a rib). Accepted under brief 46 item 26 and the director's decision of 2026-11-06 under Speed
