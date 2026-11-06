@@ -2,9 +2,10 @@
 -- Offline tests for the strobes and the wash on the show's scenes (studio/club/client/RoomStrobe.luau and
 -- RoomWash.luau) and the bus's colour roles (RoomRoles.luau): RoomRoles mapping every colour role; a fake session
 -- frame reaching bus.strobe (true at a strength above 0, false at 0) and bus.wash (from the room's own wash to each
--- colour role's bus role by the sample's mix, the one reused record), each nil on BASELINE (no row), under Normal or
--- reduce motion (calm), with its switch off or absent, with no room and while its family has no intent, the wash also
--- on a bus with no ROLE (warned once with the switch on); neither writing any other bus field; and a real venue
+-- colour role's bus role by the sample's mix, an ambient sample's rescaled by the venue's floor, a bad floor warned once
+-- and unscaled, the one reused record), each nil on BASELINE (no row), under Normal or reduce motion (calm), with its
+-- switch off or absent, with no room and while its family has no intent, the wash also on a bus with no ROLE (warned
+-- once with the switch on); neither writing any other bus field; and a real venue
 -- session over a logged track and the tests' room values (fixtures/roomvenue) driving both: the strobes on through
 -- the room's accepted onset windows and off between them, the wash following the frame's sample. Run from the repo
 -- root:
@@ -36,6 +37,8 @@ local FRAME = 1 / 30
 local NORMAL: ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = false }
 -- a fake strobe strength and wash mix
 local STRENGTH, MIX = 0.6, 0.35
+-- the venue's floor, the row intensity that shows the ambient wash in full
+local FLOOR = Kit.ClubLife.Show.Arch.floor
 local ROLES = table.freeze({ White = "W", Accent = "A", Blue = "B", Wash = "H" })
 local COLOUR = RoomNames.ColourRole
 -- every colour role and its bus role in ROLES
@@ -78,16 +81,20 @@ end
 local function washShow(on: boolean?): { Families: RoomWash.Switches }
 	return { Families = { Wash = on } }
 end
+-- the mix RoomWash writes for a sample of this role and mix at the venue's floor
+local function shownMix(role: ColourRole, mix: number): number
+	return if role == COLOUR.Ambient then math.min(mix / FLOOR, 1) else mix
+end
 
 -- a fake session frame: a room output with the strobe strength and wash sample given, hasArch and hasWash set, and
 -- a room row (row false: none, BASELINE)
-local function fakeFrame(strobe: number, role: ColourRole, row: boolean): Frame
+local function fakeFrame(strobe: number, role: ColourRole, row: boolean, mix: number?): Frame
 	local room = (
 		{
 			lasers = {},
 			arch = {},
 			atmosphere = {},
-			wash = { role = role, mix = MIX },
+			wash = { role = role, mix = if mix ~= nil then mix else MIX },
 			strobe = strobe,
 			hasLasers = true,
 			hasArch = true,
@@ -168,7 +175,7 @@ end)
 test("RoomWash: from the room's wash to each role's bus role by the mix, one record; no other field written", function()
 	local bus = RaveBuses.new()
 	local before = others(bus, "wash")
-	local h = RoomWash.new({ show = washShow(true), warn = failOnWarn }, bus)
+	local h = RoomWash.new({ show = washShow(true), floor = FLOOR, warn = failOnWarn }, bus)
 	local record: RaveBuses.Wash? = nil
 	for _, case in ROLE_CASES do
 		RoomWash.write(h, fakeFrame(0, case.role, true), false)
@@ -176,7 +183,7 @@ test("RoomWash: from the room's wash to each role's bus role by the mix, one rec
 		assert(wash ~= nil, "no wash for " .. case.role)
 		eq(wash.from, bus.ROLE.Wash, case.role .. ": from")
 		eq(wash.to, RoomRoles.of(bus.ROLE, case.role), case.role .. ": to")
-		eq(wash.mix, MIX, case.role .. ": mix")
+		eq(wash.mix, shownMix(case.role, MIX), case.role .. ": mix")
 		if record ~= nil then
 			assert(rawequal(record, wash), "a new record for " .. case.role)
 		end
@@ -187,9 +194,49 @@ test("RoomWash: from the room's wash to each role's bus role by the mix, one rec
 	eq(bus.wash, nil, "off")
 end)
 
+test("RoomWash: an ambient sample is full at the venue's floor; Base and Accent keep the sample's mix", function()
+	local bus = RaveBuses.new()
+	local h = RoomWash.new({ show = washShow(true), floor = FLOOR, warn = failOnWarn }, bus)
+	local function mixOf(role: ColourRole, mix: number): number
+		RoomWash.write(h, fakeFrame(0, role, true, mix), false)
+		local wash = bus.wash
+		assert(wash ~= nil, "no wash for " .. role)
+		return wash.mix
+	end
+	eq(mixOf(COLOUR.Ambient, FLOOR), 1, "ambient at the floor")
+	eq(mixOf(COLOUR.Ambient, FLOOR / 2), 0.5, "ambient at half the floor")
+	eq(mixOf(COLOUR.Ambient, 0), 0, "ambient at nothing")
+	local function keeps(role: ColourRole)
+		eq(mixOf(role, FLOOR), FLOOR, role .. " at the floor")
+		eq(mixOf(role, FLOOR / 2), FLOOR / 2, role .. " at half the floor")
+	end
+	keeps(COLOUR.Base)
+	keeps(COLOUR.Accent)
+end)
+
+test("RoomWash: a floor that isn't positive is warned once and the ambient mix stays unscaled", function()
+	local bus = RaveBuses.new()
+	for _, floor in { 0, -FLOOR, 0 / 0, math.huge } do
+		local warnings: { string } = {}
+		local h = RoomWash.new({
+			show = washShow(true),
+			floor = floor,
+			warn = function(m: string)
+				table.insert(warnings, m)
+			end,
+		}, bus)
+		RoomWash.write(h, fakeFrame(0, COLOUR.Ambient, true), false)
+		RoomWash.write(h, fakeFrame(0, COLOUR.Ambient, true), false)
+		local wash = bus.wash
+		assert(wash ~= nil, "no wash at floor " .. floor)
+		eq(wash.mix, MIX, "unscaled at floor " .. floor)
+		eq(#warnings, 1, "warned once at floor " .. floor)
+	end
+end)
+
 test("RoomWash: nil on BASELINE, calm, the switch off or absent, no room and no wash", function()
 	local bus = RaveBuses.new()
-	local on = RoomWash.new({ show = washShow(true), warn = failOnWarn }, bus)
+	local on = RoomWash.new({ show = washShow(true), floor = FLOOR, warn = failOnWarn }, bus)
 	local function after(h: RoomWash.Handle, frame: Frame, calm: boolean, what: string)
 		RoomWash.write(on, fakeFrame(0, COLOUR.Accent, true), false)
 		assert(bus.wash ~= nil, what .. ": set first")
@@ -198,9 +245,9 @@ test("RoomWash: nil on BASELINE, calm, the switch off or absent, no room and no 
 	end
 	after(on, fakeFrame(0, COLOUR.Accent, false), false, "BASELINE (no row)")
 	after(on, fakeFrame(0, COLOUR.Accent, true), true, "calm")
-	local off = RoomWash.new({ show = washShow(false), warn = failOnWarn }, bus)
+	local off = RoomWash.new({ show = washShow(false), floor = FLOOR, warn = failOnWarn }, bus)
 	after(off, fakeFrame(0, COLOUR.Accent, true), false, "off")
-	local absent = RoomWash.new({ show = washShow(nil), warn = failOnWarn }, bus)
+	local absent = RoomWash.new({ show = washShow(nil), floor = FLOOR, warn = failOnWarn }, bus)
 	after(absent, fakeFrame(0, COLOUR.Accent, true), false, "absent")
 	local noRoom = fakeFrame(0, COLOUR.Accent, true)
 	noRoom.room = nil
@@ -217,12 +264,12 @@ test("RoomWash: a bus with no ROLE keeps its own wash, warned once with the swit
 		table.insert(warnings, m)
 	end
 	local bus: RoomWash.WashBus = { wash = nil, ROLE = nil }
-	local h = RoomWash.new({ show = washShow(true), warn = collect }, bus)
+	local h = RoomWash.new({ show = washShow(true), floor = FLOOR, warn = collect }, bus)
 	RoomWash.write(h, fakeFrame(0, COLOUR.Accent, true), false)
 	RoomWash.write(h, fakeFrame(0, COLOUR.Accent, true), false)
 	eq(bus.wash, nil, "no ROLE")
 	eq(#warnings, 1, "warned once")
-	local quiet = RoomWash.new({ show = washShow(false), warn = collect }, bus)
+	local quiet = RoomWash.new({ show = washShow(false), floor = FLOOR, warn = collect }, bus)
 	RoomWash.write(quiet, fakeFrame(0, COLOUR.Accent, true), false)
 	eq(#warnings, 1, "no warning with the switch off")
 end)
@@ -283,7 +330,7 @@ test("a real session's frames: the strobes through the accepted onset windows, t
 	local trackKey = key :: string
 	local bus = RaveBuses.new()
 	local strobe = RoomStrobe.new({ show = strobeShow(true) }, bus)
-	local wash = RoomWash.new({ show = washShow(true), warn = failOnWarn }, bus)
+	local wash = RoomWash.new({ show = washShow(true), floor = FLOOR, warn = failOnWarn }, bus)
 	local input: VenueShow.Input = { trackKey = trackKey, songTime = 0, comfort = NORMAL, jumped = false }
 	local on, between, washed, none = 0, 0, 0, 0
 	local t = 0
@@ -309,7 +356,7 @@ test("a real session's frames: the strobes through the accepted onset windows, t
 			assert(w ~= nil, "no wash at " .. t)
 			eq(w.from, bus.ROLE.Wash, "from at " .. t)
 			eq(w.to, RoomRoles.of(bus.ROLE, room.wash.role), "to at " .. t)
-			eq(w.mix, room.wash.mix, "mix at " .. t)
+			eq(w.mix, shownMix(room.wash.role, room.wash.mix), "mix at " .. t)
 			washed += 1
 		else
 			eq(w, nil, "bus.wash with no row or wash at " .. t)

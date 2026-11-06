@@ -453,8 +453,11 @@ function VenueRigSession.start(deps: Deps): Session
 	end)
 	local music = musicOf(scope, deps.venue.Zone)
 	local levels = levelsOf(deps, show)
-	local wash =
-		RoomWash.new({ show = { Families = { Wash = deps.venue.Show.Families.Wash } }, warn = deps.warn }, deps.bus)
+	local wash = RoomWash.new({
+		show = { Families = { Wash = deps.venue.Show.Families.Wash } },
+		floor = deps.venue.Show.Arch.floor,
+		warn = deps.warn,
+	}, deps.bus)
 	local colours = VenueColours.new(paletteOf(), deps.bus.ROLE, deps.warn)
 	scope:add(RunService.RenderStepped:Connect(renderer(deps, show, rig, music, levels, haze, wash, colours)))
 	return {
