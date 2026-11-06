@@ -2,13 +2,14 @@
 -- The bounce (brief 18 item 33, the user: "plus a per-beat bounce layer for energy"; per venue, brief 46 item 42): while
 -- the venue the local player is in is hyped, every dancing body in that venue dips its root on each beat of the playing
 -- track's grid, laid on its dance on this client alone (no animation, nothing replicated). Outside every venue
--- (VenueHere.at nil: its vestibule too) nothing is scanned and nothing bounces. The dip is DanceTempo.dip's (Kit.ClubLife
+-- (VenueHere.at nil: ECLIPSE's vestibule too) the venue taken is ECLIPSE, whose crowd bounces wherever it is seen from. The dip is DanceTempo.dip's (Kit.ClubLife
 -- BounceDepth, BounceAttack, BounceDecay), none for an airborne move (DanceBeats' airborne), for a BounceSkip move (the
 -- DJs' deck loops, whose hands stay on the decks) or with reduce motion on (the player attribute ClubLife's ReduceMotion
 -- names).
 -- Hyped: in ECLIPSE DanceTempo.hyped (a hard track, or the event, SkySync's: DancePlay.eventOf). In any other venue a key
--- of its own hard set (VenueSets.hardOf: Kit.Sound.Party's list its Kit.ShowVenues entry's Lists.Hard names); it has no
--- event a client can read (its event folder is in ServerStorage).
+-- of its own hard set by the same rule, as its crowd reads it (DanceTempo.hyped's hard: VenueSets.hardOf, Kit.Sound.Party's
+-- list its Kit.ShowVenues entry's Lists.Hard names); it has no event a client can read (its event folder is in
+-- ServerStorage).
 -- Who dances: every BounceScan seconds, the models in Workspace.<CrowdFolder> (the venue's Configuration's: its crowd
 -- and DJs) and the players' characters VenueHere.at places in the same venue (tested here for every player since the
 -- InEclipse attribute is each client's own and does not replicate), each with an R15 LowerTorso Root joint (a Motor6D,
@@ -91,7 +92,7 @@ local function hypedOf(id: string): (key: string) -> boolean
 	end
 	local hard = VenueSets.hardOf(Kit.ShowVenues[id], Kit.Sound.Party)
 	return function(key: string): boolean
-		return table.find(hard, key) ~= nil
+		return DanceTempo.hyped(false, key, hard)
 	end
 end
 
@@ -170,10 +171,10 @@ local function venueOf(body: Model?): string?
 	return VenueHere.at((root :: BasePart).Position)
 end
 
--- the dancers of the local player's venue: its crowd folder and the players in it; none outside every venue
+-- the dancers of the local player's venue (ECLIPSE outside them all): its crowd folder and the players in it
 local function scan()
-	local here = venueOf(player.Character)
-	local v = if here ~= nil then venues.get(here) else nil
+	local here = VenueSets.scanVenue(venueOf(player.Character), VenueNames.Default)
+	local v = venues.get(here)
 	local found = {}
 	if v ~= nil then
 		local function add(body: Instance)
