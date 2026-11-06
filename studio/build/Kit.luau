@@ -2068,8 +2068,11 @@ Kit.Detail = {
 	                        -- SpotLight fades to nothing at its Range)
 	HEAD_MIN = 0.5,         -- head and laser brightness fraction at the set's quietest (smoothed, never a flash)
 	HEAD_FLASH = 2,         -- head brightness scale while it flashes on a drop
-	-- flashes: the user's cap for every flashing fixture in the rig, the strobes and the moving heads' drop flashes
-	FLASH_MAX_RATE = 3,     -- flashes per second at most, strobes and head flashes together
+	-- flashes: the user's caps for every flashing fixture in both venues, the strobes and the moving heads' flashes,
+	-- strobes and head flashes together (brief 46 item 61)
+	FLASH_CAP_RATE = 10,    -- flashes per second at most in normal play
+	FLASH_CALM_RATE = 3,    -- flashes per second at most under reduce motion, and the floor every fade, ramp and counted
+	                        -- beat keeps (their gap, 1 / this, is what "a flash gap" means to a fade)
 	FLASH_ON = 0.05,        -- seconds a flash stays lit
 	CLUB_PEAK_FALL = 0.5,   -- fraction per second the music's running peak falls: the beat scale adapts within seconds
 	CLUB_QUIET = 0.0001,    -- music level (RmsLevel) under which the rig reads no music: its beat scale runs full
@@ -2546,12 +2549,15 @@ do
 end
 -- The plaque's text is as sharp as the wordmark's.
 Kit.Detail.PLAQUE_PPS = Kit.Detail.WORDMARK_PPS
+-- The attribute Build writes on the built rig (ClubRig's FlashMaxRate). Only that built attribute reads this; no live
+-- code reads either, the live caps being FLASH_CAP_RATE and FLASH_CALM_RATE themselves.
+Kit.Detail.FLASH_MAX_RATE = Kit.Detail.FLASH_CALM_RATE
 -- The seconds the lasers' fan (and the heads' burst opening) fades out over after a burst ends: half the motion's
--- smoothing (the user: 0.75 s, so the lasers show about 32% of the set at the same burst rate); never under a flash
--- gap (1 / FLASH_MAX_RATE), so it never reads as a flash.
+-- smoothing (the user: 0.75 s, so the lasers show about 32% of the set at the same burst rate); never under the floor's
+-- gap (1 / FLASH_CALM_RATE), so it never reads as a flash.
 Kit.Detail.LASER_FADE = Kit.Detail.MOTION_SMOOTH / 2
-assert(Kit.Detail.LASER_FADE >= 1 / Kit.Detail.FLASH_MAX_RATE,
-	"Kit: LASER_FADE is shorter than a flash gap (1 / FLASH_MAX_RATE)")
+assert(Kit.Detail.LASER_FADE >= 1 / Kit.Detail.FLASH_CALM_RATE,
+	"Kit: LASER_FADE is shorter than the floor's gap (1 / FLASH_CALM_RATE)")
 -- The lasers' design floor: a standing head on a counter-height top on the VIP ledge (players climb; the
 -- highest standable surface in the club, level with the DJ console on its plinth), plus the head clearance.
 -- Every emitter's lens stands at or above it; the per-beam gate samples the real surfaces.
@@ -2586,15 +2592,15 @@ Kit.Detail.BEAM_REF_LEN = Plan.CLUB_RIG_MIN_Z - (Plan.Z_LOWER - Plan.PIT_DEPTH +
 Kit.Detail.BEAM_CAP_LEN = Kit.Detail.BEAM_CAP * Kit.Detail.BEAM_REF_LEN
 -- The soft head beams ease in and out over the motion's smoothing (MOTION_SMOOTH), never under a flash gap.
 Kit.Detail.HEAD_BEAM_EASE = Kit.Detail.MOTION_SMOOTH
-assert(Kit.Detail.HEAD_BEAM_EASE >= 1 / Kit.Detail.FLASH_MAX_RATE,
-	"Kit: HEAD_BEAM_EASE is shorter than a flash gap (1 / FLASH_MAX_RATE)")
+assert(Kit.Detail.HEAD_BEAM_EASE >= 1 / Kit.Detail.FLASH_CALM_RATE,
+	"Kit: HEAD_BEAM_EASE is shorter than the floor's gap (1 / FLASH_CALM_RATE)")
 Kit.Detail.HAZE_WASH_HI = Kit.Detail.HALO_Z
 assert(Kit.Detail.HAZE_WASH_HI > Kit.Detail.HAZE_WASH_LO, "Kit: the wash's haze band is empty")
 -- A bar's seconds at the nominal tempo (60 seconds a minute); the phrase bounds and the crossfade are bars of it.
 Kit.Detail.WASH_BAR = Kit.Detail.WASH_BEATS * 60 / Kit.Detail.WASH_BPM
 -- The crossfade never reads as a flash: it is longer than a flash gap.
-assert(Kit.Detail.WASH_FADE_BARS * Kit.Detail.WASH_BAR >= 1 / Kit.Detail.FLASH_MAX_RATE,
-	"Kit: the wash's crossfade is shorter than a flash gap (1 / FLASH_MAX_RATE)")
+assert(Kit.Detail.WASH_FADE_BARS * Kit.Detail.WASH_BAR >= 1 / Kit.Detail.FLASH_CALM_RATE,
+	"Kit: the wash's crossfade is shorter than the floor's gap (1 / FLASH_CALM_RATE)")
 -- The lounge's back top: as UMBRA's club chairs, below a seated chin.
 Kit.Detail.LOUNGE_BACK_H = Kit.Detail.CLUB_BACK_H
 -- A ledge's foot rail: as round as the bar foot rail is square.
@@ -6008,10 +6014,10 @@ end
 -- how far the lasers' fan (and the heads' burst opening) has opened when a cue's moment comes: a quarter, where it
 -- reads as on (docs/detail-notes/eclipse-cues/lag-report.txt)
 Kit.ClubLife.CueOpen = 0.25
--- seconds ahead of its time a cue's burst starts to rise: the fan rises linearly over a flash gap (1 / FLASH_MAX_RATE)
+-- seconds ahead of its time a cue's burst starts to rise: the fan rises linearly over the floor's gap (1 / FLASH_CALM_RATE)
 -- shown through a cosine ease, so it reaches CueOpen this long after the burst starts. A drop's instant parts (its
 -- flashes, the wash cut) wait for the time itself
-Kit.ClubLife.Client.CueLead = math.acos(1 - 2 * Kit.ClubLife.CueOpen) / math.pi / Kit.Detail.FLASH_MAX_RATE
+Kit.ClubLife.Client.CueLead = math.acos(1 - 2 * Kit.ClubLife.CueOpen) / math.pi / Kit.Detail.FLASH_CALM_RATE
 -- seconds the player's TimePosition may stray from a frame's advance before the cue reader takes it for a jump (a seek
 -- or a loop) and skips the cues it passed: half the smallest seek MusicSync makes (Kit.Sound.Sync.tolerance), far over
 -- a frame's drift
@@ -6854,7 +6860,7 @@ assert(Kit.ClubLife.Client.VipDanceFlash > Kit.Detail.LED_PEAK and Kit.ClubLife.
 -- the overhead loop (the halo's glow lines and the corona) to ReplicatedStorage.DalbitClub.RaveRig, which runs
 -- HaloShow's calm patterns on it, the rest staying ClubRig's; Rave (a hard track, one of Kit.Sound.Party.Eclipse, on a
 -- normal night) and Event (the staff's event mode, SkySync's Event) hand it the lasers too, which it fires beam by beam
--- on the beat, and flash the heads and strobes on the beat through ClubRig (at most FLASH_MAX_RATE a second, the
+-- on the beat, and flash the heads and strobes on the beat through ClubRig (at most FLASH_CAP_RATE a second, the
 -- user's cap, at every level). Every colour is the rig's own (the Palette is frozen): the loop's violet is the ClubUv
 -- lens's. Published on ReplicatedStorage.ClubLife as Rave_<Name> and Rave_<Level>_<Name> (HaloShow's own values,
 -- Halo, as RaveHalo_<Name> and RaveHalo_<Level>_<Name>), so tuning needs no rebuild.
@@ -6923,7 +6929,7 @@ Kit.ClubLife.Rave = {
 	-- the head, across the crowd through the haze (ClubRig keeps its tilt limit). Each mapped drop: dark for GapBeats
 	-- before it, then every cone flashes together for HitBeats (whole beats, at least a step). Seed: offsets the cones'
 	-- draws from the lasers', so their groups never fire in step. CapMode (brief 18 item 42): the flash cap on the whole
-	-- rig ("Rig": a level's Step doubles until a step lasts 1 / FLASH_MAX_RATE) or on each cone ("Cone": the Step kept,
+	-- rig ("Rig": a level's Step doubles until a step lasts 1 / FLASH_CAP_RATE) or on each cone ("Cone": the Step kept,
 	-- each group flashing only on its turn of the steps). VipJoin (item 42): the VIP heads in the looks; off, they keep
 	-- ClubRig's ledge sweep through its half of each VIP period. With reduce motion (Normal) the heads run ClubRig's
 	-- show at most CalmSpeed of their speeds. The DJ front light: the music's fill with a kick each beat, a chase through
@@ -6964,7 +6970,7 @@ Kit.ClubLife.Rave = {
 		-- drop's dark GapBeats, else MomentBlackBeats) and light on it already in the shape (the user: "a 0.1 snap
 		-- would not be possible"). It lasts MomentPhrases phrases, every cone on at MomentBase (a share of full) and
 		-- pulsing to the flash peak (ClubRave.conePeak) every MomentPulse beats (doubled until a pulse lasts
-		-- 1 / FLASH_MAX_RATE); then each head eases back into ClubRig's own scan over MomentEaseBeats, its aim blended
+		-- 1 / FLASH_CAP_RATE); then each head eases back into ClubRig's own scan over MomentEaseBeats, its aim blended
 		-- from the shape's to ClubRig's. Through a moment the heads move as a real fast beam fixture: at most
 		-- MomentPanSpeed and MomentTiltSpeed (degrees a second), speeding up and slowing down at most MomentAccel
 		-- (degrees a second a second; ClubRave.slew in ClubRig's hook), the lap the fewest whole beats in which the circle
@@ -7050,7 +7056,7 @@ Kit.ClubLife.Rave = {
 			SpeedSteps = 1,
 			Cap = 0.75,           -- up to about three quarters
 			LitFloor = 0.45,
-			FlashEvery = 1,       -- every beat (FLASH_MAX_RATE still caps it)
+			FlashEvery = 1,       -- every beat (FLASH_CAP_RATE still caps it)
 			FlashBeats = 32,      -- a whole phrase
 			RampDoublings = 2,
 			FlashBoost = 1.3,     -- over Rave's
@@ -7496,7 +7502,7 @@ Kit.ClubLife.Show = table.freeze({
 	-- ECLIPSE's knobs, each row's reason above it: SpreadShare the share of the pit's half size the pattern spans;
 	-- Groups the groups NeighborGroups, SpatialBanks and RadialSectors cut (the other groupings ignore it, 1 there);
 	-- PulseEvery and PulseWidth the pulsing envelopes' subdivision and width in beats, HAMMER's unless the row sets its
-	-- own (a whole beat is the densest pulse FLASH_MAX_RATE lets play as written at ECLIPSE's 120 to 151 bpm; the other
+	-- own (a whole beat is the densest pulse FLASH_CALM_RATE lets play as written at ECLIPSE's 120 to 151 bpm; the other
 	-- envelopes ignore them). Extras: the family's shape (Show/SceneExtras), by Show/ShowNames.Extra field name, only
 	-- the keys the row's own family declares, each at that family's default; a family with none has no Extras. The
 	-- adapter makes each a Show/ShowTypes SceneSpec over the pit, its rare the scene's Fits Rare and, for a MirrorPairs
@@ -8121,7 +8127,8 @@ Kit.ClubLife.Show = table.freeze({
 	-- the user's order by Show/RoomNames.RoomFamily field name, higher kept first: the heads, then the architecture tier
 	-- (strobes, halo impacts, VIP inlay), then the lasers, then the events (the jets); the atmosphere makes no flashes
 	Flash = table.freeze({
-		MaxRate = Kit.Detail.FLASH_MAX_RATE,
+		MaxRate = Kit.Detail.FLASH_CAP_RATE,
+		CalmRate = Kit.Detail.FLASH_CALM_RATE, -- comfort's rate under reduce motion, and the fades' and beats' floor
 		Window = 1,
 		ClusterWindow = SHOW_FLASH_CLUSTER,
 		Tolerance = SHOW_FLASH_CLUSTER / 2,
