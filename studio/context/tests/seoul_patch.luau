@@ -51,6 +51,7 @@ local function part(parent: any, name: string, x: number): any
 	p.Name = name
 	p.Size = { X = 1, Y = 1, Z = 1 }
 	p.Position = { X = x, Y = 0, Z = 0 }
+	p.Anchored = true -- Kit.structural errors on an unanchored part
 	p.Parent = parent
 	return p
 end
