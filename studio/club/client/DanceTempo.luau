@@ -254,7 +254,10 @@ local function fromPlace(): Deps
 			if started[id] == nil then
 				started[id] = true
 				task.spawn(function()
-					made[id] = placeGrid(id, configOf, warnOnce)
+					local grid = placeGrid(id, configOf, warnOnce)
+					if grid ~= nil then
+						made[id] = grid
+					end
 				end)
 			end
 			return nil
