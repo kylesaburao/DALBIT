@@ -9,7 +9,8 @@
 -- here yet) pulse on the club signal ClubRig sets on the rig: each drop's start (Drop counting up) flashes them to
 -- VipDanceFlash at once, and each burst's start (Burst turning on) CueLead seconds later, so a burst cue's flash lands
 -- on its time and a mapped drop's early rise (its burst starts CueLead ahead) gives way to the drop's own flash on its
--- time; at most FlashMaxRate flashes a second, each falling away over VipDanceDecay seconds (exponentially); between
+-- time; at most one a flash gap (cfg.flashGap, cfg.rampGap with reduce motion on), each falling away over VipDanceDecay
+-- seconds (exponentially); between
 -- flashes they breathe at VipDanceBase, lifted by VipDanceSwell of the swell (Swell) and VipDanceBeat of the bass beat
 -- (Beat). The track's cue map and the loudness detector both act through that signal, so on a track with no map the
 -- detector's drops and peaks flash them. Under the cue "Off" they are dark, under "Hold" steady at the top of their
@@ -18,9 +19,9 @@
 -- parts. The values come from ReplicatedStorage.ClubLife (Kit.ClubLife.Client); until they are here the tiles stay as
 -- built. The bus's tile levels (RaveBus.vip, ClubRigHook's s.vipLevels, by the Build's tile number: InlayTiles.index on
 -- the part's position over Plan.CLUB_VIP_DANCE's grid, worked out once per part, so the parts' child order and the
--- tiles not streamed in don't matter) take a tile's place through the inlay's own FlashMaxRate gate: a rise steeper than
--- a flash gap's ramp is a flash, at most one a flash gap across the inlay; a rise it holds back ramps over a flash gap
--- instead. A tile whose position is off the grid takes no bus level (it keeps the inlay's own glow), warned once.
+-- tiles not streamed in don't matter) take a tile's place through the inlay's own gate: a rise steeper than a
+-- cfg.rampGap's ramp (the floor, whatever the cap) is a flash, at most one a flash gap across the inlay; a rise it holds
+-- back ramps over a rampGap instead. A tile whose position is off the grid takes no bus level (it keeps the inlay's own glow), warned once.
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubRigInlay. Mirror of studio/club/client/ClubRigInlay.luau in the
 -- project folder.
 local Players = game:GetService("Players")
@@ -77,7 +78,7 @@ end
 -- a bus tile level through the gate: (the level shown, whether the inlay flashed)
 local function gate(
 	inlay: Inlay,
-	flashGap: number,
+	rampGap: number,
 	tile: number,
 	level: number,
 	ownGlow: number,
@@ -86,7 +87,7 @@ local function gate(
 	flashed: boolean
 ): (number, boolean)
 	local was = inlay.shown[tile] or ownGlow
-	local ramp = dt / flashGap
+	local ramp = dt / rampGap
 	local shown = level
 	if level - was > ramp then
 		if gateOpen then
@@ -130,7 +131,7 @@ local function flashes(inlay: Inlay, s: State, life: Instance, dt: number)
 	local pending = inlay.pending
 	if dropStarts or (pending ~= nil and inlay.clock >= pending) then
 		inlay.pending = nil
-		if inlay.clock - inlay.lastFlash >= s.cfg.flashGap then
+		if inlay.clock - inlay.lastFlash >= (if s.calm then s.cfg.rampGap else s.cfg.flashGap) then
 			inlay.flash, inlay.lastFlash = 1, inlay.clock
 		end
 	end
@@ -167,7 +168,8 @@ function ClubRigInlay.step(inlay: Inlay, s: State, dt: number)
 	end
 	flashes(inlay, s, life, dt)
 	local ownGlow = glowOf(inlay, s, life)
-	local flashGap, dim, vipLevels = s.cfg.flashGap, s.cfg.dim, s.vipLevels
+	local rampGap, dim, vipLevels = s.cfg.rampGap, s.cfg.dim, s.vipLevels
+	local flashGap = if s.calm then rampGap else s.cfg.flashGap
 	local gateOpen, flashed = inlay.clock - inlay.busFlash >= flashGap, false
 	if vipLevels == nil and next(inlay.shown) ~= nil then
 		table.clear(inlay.shown)
@@ -178,7 +180,7 @@ function ClubRigInlay.step(inlay: Inlay, s: State, dt: number)
 			local tile = if vipLevels ~= nil then tileOf(inlay, s, p) else nil
 			local level = if vipLevels ~= nil and tile ~= nil then vipLevels[tile] else nil
 			if tile ~= nil and level ~= nil then
-				danceGlow, flashed = gate(inlay, flashGap, tile, level, ownGlow, dt, gateOpen, flashed)
+				danceGlow, flashed = gate(inlay, rampGap, tile, level, ownGlow, dt, gateOpen, flashed)
 			end
 			p.Transparency = dim * (1 - danceGlow)
 		end

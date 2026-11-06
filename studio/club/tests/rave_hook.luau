@@ -49,7 +49,9 @@ test("Normal: reduce motion and staff cues write exactly what today's ClubRig wr
 		{ track = TRACK_HARD, cue = "Scan", kit = withHeads(true) },
 		{ track = TRACK_HARD, cue = "Hold", kit = withHeads(true) },
 	}
-	for _, opts in NORMAL_RUNS do
+	for _, run0 in NORMAL_RUNS do
+		local opts: any = table.clone(run0)
+		opts.floorCap = true
 		local what = (opts.track or "-")
 			.. (opts.tempo and " tempo" or "")
 			.. (opts.event and " event" or "")
@@ -119,7 +121,7 @@ test("Rave with the hook: RaveRig drives the lasers and the loop once ClubRig yi
 	end
 end)
 
-test("Rave with the hook: the strobes flash on the beats after a drop, never faster than FlashMaxRate", function()
+test("Rave with the hook: the strobes flash on the beats after a drop, never faster than FLASH_CAP_RATE", function()
 	local function flashes(lines: any, prefix: any): any
 		local starts, lit = {}, { on = false }
 		for _, line in lines do
@@ -141,7 +143,7 @@ test("Rave with the hook: the strobes flash on the beats after a drop, never fas
 	truthy(#rave > #base, "flashes: rave " .. #rave .. ", today " .. #base)
 	for k = 2, #rave do
 		truthy(
-			(rave[k] - rave[k - 1]) * DT >= 1 / RIG_ATTRS.FlashMaxRate - 1e-9,
+			(rave[k] - rave[k - 1]) * DT >= 1 / suite.Kit.Detail.FLASH_CAP_RATE - 1e-9,
 			"flashes at frames " .. rave[k - 1] .. " and " .. rave[k]
 		)
 	end
@@ -232,7 +234,11 @@ test(
 	"Club: every write off the loop is today's ClubRig's; the loop is RaveRig's (HaloShow), never ClubRig's",
 	function()
 		for _, opts in
-			{ { track = TRACK_CLUB }, { track = TRACK_CLUB, tempo = 128 }, { track = TRACK_CLUB, violet = 0.5 } }
+			{
+				{ track = TRACK_CLUB, floorCap = true },
+				{ track = TRACK_CLUB, tempo = 128, floorCap = true },
+				{ track = TRACK_CLUB, violet = 0.5, floorCap = true },
+			}
 		do
 			local base = baseWrites(opts)
 			for _, reversed in { false, true } do

@@ -135,7 +135,7 @@ local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
 	local function build(m: Model, cs: Instance): Cache
 		local rays = RaycastParams.new()
 		rays.FilterType = Enum.RaycastFilterType.Exclude
-		local cache = RigCache.build(m, cs, rays, warnOnce)
+		local cache = RigCache.build(m, cs, rays, warnOnce, Kit.ClubLife.Show.Flash)
 		cache.laserMax = VenueBeams.laserMax(deps.beams, cache.laserMax)
 		return cache
 	end
@@ -540,7 +540,7 @@ local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
 		local show = coneBus.show
 		input.track, input.pos, input.length, input.jumped = track, pos, music.TimeLength, jumped
 		input.forced = if show ~= nil then show.forcedScene() else nil
-		input.flashMaxRate = 1 / c.fastest
+		input.flashMaxRate = RigCache.flashRate(c, input.calm)
 		input.level, input.lease, input.writesBus = ctx.level, ctx.lease, mode == ClubRave.DRIVE.OWN
 		return input
 	end
@@ -585,6 +585,7 @@ local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
 	end)
 
 	return {
+		comfort = coneBus.comfort,
 		input = readInput,
 		rest = function()
 			resting()

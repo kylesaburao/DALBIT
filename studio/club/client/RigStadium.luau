@@ -22,7 +22,7 @@
 --     order (input the music and the comfort's values and forced scene; rest the no music below; heads the BASELINE levels;
 --     step the energy and the bus's level; render everything after the room writers): the
 --     comfort record (deps.show.comfort) takes the local player's reduce motion (Kit.House.ReduceMotion) and the
---     venue's Show.Flash.MaxRate; the frame's input is set (VenueStep.begin: the player's track, its TimePosition and
+--     venue's rate for it (Comfort.flashRate of Show.Flash); the frame's input is set (VenueStep.begin: the player's track, its TimePosition and
 --     TimeLength, whether it jumped by VenueStep.jumped at the venue's Rave.NominalBeat, the venue having no beat
 --     clock, and the forced scene: the rig model's attribute named the venue's Show.ForceScene, for a Play check, set
 --     locally on a client and read every frame, EclipseShow.sceneId of it, a value naming no scene warned once and playing
@@ -113,6 +113,7 @@ local RoomTypes = require("./Show/RoomTypes")
 local VenueStep = require("./VenueStep")
 local ClubWarn = require("./ClubWarn")
 local ShowTypes = require("./Show/ShowTypes")
+local Comfort = require("./Show/Comfort")
 local Kit = require("../DalbitShared/Kit")
 
 local MODULE = RigStadiumSetup.MODULE
@@ -211,6 +212,7 @@ type Built = {
 	sticks: VenueStickWash.Publisher,
 	moments: StadiumMoments.Moments?,
 	baseLasers: StadiumBaseLasers.Base?,
+	comfort: ShowTypes.ComfortPolicy,
 }
 
 -- the hooks over the parts the start built
@@ -299,6 +301,7 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 		input.track = if type(value) == "string" then value else nil
 		input.pos, input.length, input.jumped, input.forced = pos, m.TimeLength, jumped, forced
 		input.calm = player ~= nil and player:GetAttribute(Kit.House.ReduceMotion) == true
+		input.flashMaxRate = Comfort.flashRate(venue.Show.Flash, input.calm)
 		return input
 	end
 
@@ -360,7 +363,7 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 			beat,
 			dt,
 			Kit.Detail.LED_SMOOTH,
-			1 / venue.Show.Flash.MaxRate
+			1 / frameInput.flashMaxRate
 		)
 		stripsWrite(strips, deps.bus.led, frame, colours, pos, calm, level, if over ~= nil then over.lit else nil, hit)
 		if strobes ~= nil then
@@ -388,7 +391,15 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 		VenueStickWash.clear(built.sticks)
 	end
 
-	return { input = readInput, rest = rest, heads = heads, step = step, render = render, release = release }
+	return {
+		comfort = built.comfort,
+		input = readInput,
+		rest = rest,
+		heads = heads,
+		step = step,
+		render = render,
+		release = release,
+	}
 end
 
 -- builds the session's parts over its scope and room writers, and the drive over them
@@ -476,6 +487,7 @@ local function build(deps: Deps, show: RaveRigVenue.Handle, parts: RigSession.Pa
 		sticks = VenueStickWash.new(VenueAt.namedConfig(deps.venue), deps.warn),
 		moments = if levels ~= nil then StadiumMoments.new(show.manifest, levels.deps.params.cones, deps.warn) else nil,
 		baseLasers = RigStadiumSetup.baseLasersOf(deps, show, levels),
+		comfort = show.comfort,
 	})
 end
 

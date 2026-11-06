@@ -397,7 +397,7 @@ test("the rows are Kit's scenes but BASELINE, the lasers and the flash values Ki
 		eq(p.rayCount, D.LASER_BEAMS, "rays")
 	end
 	local F = Kit.ClubLife.Show.Flash
-	eq(ROOM.flash.maxRate, Kit.Detail.FLASH_MAX_RATE, "flash cap")
+	eq(ROOM.flash.maxRate, Kit.Detail.FLASH_CAP_RATE, "flash cap")
 	eq(ROOM.flash.clusterWindow, F.ClusterWindow, "cluster window")
 	assert(ROOM.flashTolerance <= F.ClusterWindow / 2, "the tolerance reaches past half the cluster window")
 	local R, rank = RoomNames.RoomFamily, ROOM.flash.rank
@@ -449,7 +449,7 @@ test("the venue's RoomShow compiles on every logged track", function()
 		end,
 	}
 	local warnOnce = ClubWarn.new("eclipse_room", deps.warn)
-	local comfort: ShowTypes.ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = false }
+	local comfort: ShowTypes.ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_CAP_RATE, reduceMotion = false }
 	local tracks = 0
 	for key, analysis in TrackData do
 		local t = VenueTrack.compile(deps, key, analysis.duration, comfort, warnOnce)

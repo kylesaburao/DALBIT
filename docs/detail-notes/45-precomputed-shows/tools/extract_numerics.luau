@@ -100,7 +100,7 @@ for _, venue in VENUES do
 	table.sort(keys)
 	local policies: { ShowTypes.ComfortPolicy } = {
 		{ flashMaxRate = venue.Show.Flash.MaxRate, reduceMotion = false },
-		{ flashMaxRate = venue.Show.Flash.MaxRate, reduceMotion = true },
+		{ flashMaxRate = venue.Show.Flash.CalmRate, reduceMotion = true },
 	}
 	local beams = VenueBeams.of(venue, fail)
 	local manifest = if venue.Id == FIRST_VENUE
