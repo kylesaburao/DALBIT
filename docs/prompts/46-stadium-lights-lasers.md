@@ -250,3 +250,5 @@ Settled by the director so nothing is left open:
     Also do not allow the spotline shine to project vertically like when on the side of a plane (the speaker trusses, the
     side of the DJ podium)."). The spotlight's pool on the ground gets dimmer. It lands only on upward-facing surfaces, so
     it never shows on the side of a truss or the DJ podium.
+    The user adds: "The shine reads as 2 circles, when it should read as a diffuse gradient". The pool is one soft gradient
+    that fades out to nothing at its edge, with no visible inner circle or rim.
