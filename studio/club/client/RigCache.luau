@@ -3,12 +3,17 @@
 -- reads the rig's parts and ClubRig's build attributes and writes nothing; RaveRig keeps and drives what it returns.
 -- It uses no Roblox global (only the instances and values it is given), so the offline tests
 -- (studio/club/tests/rave.luau) run it on their mock rig as it is.
---   RigCache.build(m, cs, rays, warn) -> Cache
+--   RigCache.build(m, cs, rays, warn, flash) -> Cache
 --     m the Rig model, cs its ClubRig script (the build attributes), rays the RaycastParams the lasers' rays use;
 --     warn(key, message) is called once per part it has to leave out (a laser with no lens part, a head with no tilt
---     pivot or number, a par with no lens, a wash with no haze emitter)
---   Cache: the rig's values (ClubRig's: Dim, GlowMin, CoronaGlow, CoronaBrightness, FlashOn, 1 / FlashMaxRate as
---     fastest, DropTime (a drop's flash time, in seconds) as dropTime, LaserT, the laser angles in radians, LaserMax,
+--     pivot or number, a par with no lens, a wash with no haze emitter); flash the venue's Show.Flash (its MaxRate and
+--     CalmRate, not ClubRig's built attribute)
+--   RigCache.gap(c, calm) -> number      the least time between flashes: c.slowGap with reduce motion on, else c.fastest
+--   RigCache.flashRate(c, calm) -> number  the comfort policy's flash rate (Comfort.flashRate of c.flash)
+--   Cache: flash as given, 1 / its MaxRate as fastest (the gate between flashes in normal play) and 1 / its CalmRate as
+--     slowGap (reduce motion's gate, and the floor the counted beats keep); the rig's values (ClubRig's: Dim, GlowMin,
+--     CoronaGlow, CoronaBrightness, FlashOn, DropTime (a drop's flash time, in seconds) as dropTime, LaserT, the laser
+--     angles in radians, LaserMax,
 --     LaserMinY, BeamFadeSteps, the white and violet light and lens colours, the pit's box and VipPeriod), and its parts:
 --       loop     the halo's and the corona's Glow parts, ring by ring in HaloShow.RINGS' order, each ring by its plan
 --                angle u (0..1, counter-clockwise from plan +x about the halo's centre), with its index i in its ring
@@ -28,6 +33,7 @@
 -- ModuleScript at ReplicatedStorage.DalbitClub.RigCache. Mirror of studio/club/client/RigCache.luau in the project
 -- folder.
 local ClubRave = require("./ClubRave")
+local Comfort = require("./Show/Comfort")
 local HaloShow = require("./HaloShow")
 local LaserSystem = require("./LaserSystem")
 local ConePlaces = require("./ConePlaces")
@@ -81,7 +87,9 @@ export type Cache = {
 	coronaGlow: number,
 	coronaBright: number,
 	flashOn: number,
+	flash: Comfort.FlashRates,
 	fastest: number,
+	slowGap: number,
 	dropTime: number,
 	laserT: number,
 	laserFan: number,
@@ -111,7 +119,7 @@ export type Cache = {
 export type Warn = (key: string, message: string) -> ()
 
 -- the rig's values (ClubRig's build attributes); the parts are added by the builders below
-local function readRig(cs: Instance, rays: RaycastParams): Cache
+local function readRig(cs: Instance, rays: RaycastParams, flash: Comfort.FlashRates): Cache
 	-- a build attribute: any, as each holds its own kind (a number, a Color3 or a Vector3)
 	local function a(name: string): any
 		return cs:GetAttribute(name)
@@ -131,7 +139,9 @@ local function readRig(cs: Instance, rays: RaycastParams): Cache
 		coronaGlow = a(R.CoronaGlow),
 		coronaBright = a(R.CoronaBrightness),
 		flashOn = a(R.FlashOn),
-		fastest = 1 / a(R.FlashMaxRate),
+		flash = flash,
+		fastest = 1 / flash.MaxRate,
+		slowGap = 1 / flash.CalmRate,
 		dropTime = a(R.DropTime),
 		laserT = a(R.LaserT),
 		laserFan = math.rad(a(R.LaserFan)),
@@ -348,8 +358,16 @@ local function findHaze(c: Cache, m: Model, warn: Warn)
 	end
 end
 
-function RigCache.build(m: Model, cs: Instance, rays: RaycastParams, warn: Warn): Cache
-	local c = readRig(cs, rays)
+function RigCache.gap(c: Cache, calm: boolean): number
+	return if calm then c.slowGap else c.fastest
+end
+
+function RigCache.flashRate(c: Cache, calm: boolean): number
+	return Comfort.flashRate(c.flash, calm)
+end
+
+function RigCache.build(m: Model, cs: Instance, rays: RaycastParams, warn: Warn, flash: Comfort.FlashRates): Cache
+	local c = readRig(cs, rays, flash)
 	buildLoop(c, m)
 	buildLasers(c, m, warn)
 	buildCones(c, m, warn)

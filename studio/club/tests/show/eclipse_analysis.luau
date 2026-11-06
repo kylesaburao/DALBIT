@@ -83,7 +83,7 @@ end
 -- RaveRig's beat length (RaveClock.tempoBeat at the flash cap) and its anchor, from Kit and the map
 local function raveClock(key: string): (number, number, { ClubRave.Cue })
 	local cues = ClubCues.parse(Kit.ClubLife.Cues[key])
-	return ClubRave.tempoBeat(Kit.ClubLife.Tempo[key], Kit.Detail.FLASH_MAX_RATE), ClubRave.anchor(cues), cues
+	return ClubRave.tempoBeat(Kit.ClubLife.Tempo[key], Kit.Detail.FLASH_CALM_RATE), ClubRave.anchor(cues), cues
 end
 
 -- the section holding beat b ([startBeat, endBeat), the last one closed)

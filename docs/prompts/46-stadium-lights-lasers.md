@@ -404,3 +404,8 @@ Settled by the director so nothing is left open:
     item 15. Every ring's structure, old and new, goes to 0.6x of today's section (1.8x the original, from 3x). The strips, side and
     underside, go to 3x their size (about 0.6 deep and 1.2 tall). Heads, lasers and hanging fixtures move with the rings. Needs a Production
     rebuild and a movement-data update. Owner: b8.
+    Strips stay centred on their bands on all five rings, and the secondary ring's strip breaks around its 10 PA carriers (the user, 2026-11-06:
+    "Break the strip at carriers"; against-rec, the rec was lowering every strip to a quarter of the band's depth).
+68. **The stadium DJ's laptop sits on the counter** (the user, 2026-11-06: "why is the laptop floating above air"; answer, the rec: "Move it onto the counter").
+    On all 10 counters the laptop and its stand sit fully on the counter top, with nothing past its edge, and the DJ's reach is adjusted to match. The check
+    proves every laptop part's plan position is on the counter, not just the legs. Needs a Stadium rebuild, batched with the next one. Owner: b3.

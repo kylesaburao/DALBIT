@@ -74,7 +74,7 @@ end
 
 local manifest = EclipseManifest.build(Plan, Kit)
 local SHOW = Kit.ClubLife.Show
-local comfort: ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = false }
+local comfort: ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_CAP_RATE, reduceMotion = false }
 
 local LIT: BaselineLight = table.freeze({ intensity = LIGHT })
 local function lit(_id: string, _t: number, _b: number): BaselineLight
