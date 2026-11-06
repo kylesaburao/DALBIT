@@ -9,8 +9,7 @@
 --   StadiumRig.new(root, deps) -> Rig
 --     the rig over root (the rig model), its fixture models present now bound at the first frame. deps.manifest is the
 --     venue's manifest (its heads by bindingKey and fixture id), deps.heads and deps.lasers their values
---     (StadiumHeads.Values, LaserFan.Values; each head bound with deps.heads.angle), deps.headWhite the bus's
---     head whites by manifest index (the bus's numbering; read each frame), deps.cones the venue's cone
+--     (StadiumHeads.Values, LaserFan.Values; each head bound with deps.heads.angle), deps.cones the venue's cone
 --     values (StadiumCones.Values; nil: no drawn cones, the heads' built beams as they are), deps.bodies the NPC body
 --     folders' names, which no cone or laser ray stops on (with every character: BeamCast.characters), deps.warn Roblox's warn
 --     (each reason warned once). With cones, StadiumCones.new makes their folder now; each head bound gets its cone
@@ -63,7 +62,6 @@ export type Deps = {
 	manifest: ShowTypes.Manifest,
 	heads: StadiumHeads.Values,
 	lasers: LaserFan.Values,
-	headWhite: { [number]: boolean },
 	cones: StadiumCones.Values?,
 	plan: StadiumLaserStops.Plan?,
 	dryZone: StadiumLaserStops.DryZone?,
@@ -293,7 +291,7 @@ local function darkHeads(rig: Rig)
 end
 
 local function heads(rig: Rig, frame: VenueShow.Frame, colours: VenueColours.Colours, dt: number)
-	local values, cones, whites = rig.deps.heads, rig.cones, rig.deps.headWhite
+	local values, cones = rig.deps.heads, rig.cones
 	if frame.headCount == 0 then
 		if rig.headsLit then
 			rig.headsLit = false
@@ -302,13 +300,13 @@ local function heads(rig: Rig, frame: VenueShow.Frame, colours: VenueColours.Col
 		return
 	end
 	rig.headsLit = true
+	local colour = VenueColours.head(colours)
 	for i = 1, frame.headCount do
 		local intent = frame.heads[i]
 		local index = rig.byId[intent.fixtureId]
 		local h = if index ~= nil then rig.heads[index] else nil
 		if index ~= nil and h ~= nil then
 			local moved = StadiumHeads.step(h, intent, dt, rig.parts, rig.frames)
-			local colour = VenueColours.head(colours, whites[index] == true, intent.color)
 			StadiumHeads.light(h, intent, colour, values, rig.seq)
 			if cones ~= nil then
 				StadiumCones.update(cones, index, h, moved, dt, rig.parts, rig.frames, rig.seq)
