@@ -419,7 +419,7 @@ def _flight(em, s, kit, H):
     """A flight's steps (solid to the floor, or a riser each on a sloped waist with wedges filling under each step;
     a solid flight's hollow treads on a waist of their own run), its nosings and the Led on its middle nosing."""
     g, f = s.fl, s.f
-    n, R, T, L, W, z0 = g["n"], g["R"], g["T"], g["L"], g["W"], g[FL_Z0]
+    n, R, T, W, z0 = g["n"], g["R"], g["T"], g["W"], g[FL_Z0]
     slab, S, FIN = H["LANDING_SLAB"], kit.FLAG_STRUCT, kit.FIN
     waisted = [k for k in range(1, n) if not s.solid or k in s.hollow]
     for k in range(1, n):
@@ -436,8 +436,8 @@ def _flight(em, s, kit, H):
         u_tl, u_end = (waisted[0] - 1) * T, waisted[-1] * T  # the run of the waisted treads
         z_tl = top0 + u_tl * R / T
         u_br, z_br = u_end + hp * sa, top0 + u_end * R / T - hp * ca
-        em.box(f, (u_tl + u_br) / 2, 0.0, (z_tl + z_br) / 2 - hp / 2, W, (u_end - u_tl) / ca, hp, FIN["wall"], "waist", S,
-               yaw=90.0, roll=-math.degrees(a))
+        em.box(f, (u_tl + u_br) / 2, 0.0, (z_tl + z_br) / 2 - hp / 2, W, (u_end - u_tl) / ca, hp, FIN["wall"], "waist",
+               S, yaw=90.0, roll=-math.degrees(a))
     gt, gw = H["DIFFUSER_T"], H["GLOW_W"]
     lights = 0
     for i in range(n):  # a Glow strip on the top of every riser face, the top one the upper landing's edge
