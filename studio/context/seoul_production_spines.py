@@ -39,7 +39,7 @@ API (plan studs, z above the street; a truss row {Azimuth, Chords, Verticals, Di
 
 A spine is {Azimuth, Source, Seat (x, y, z), Line [(x, y, z), ...] its centre line from the seat inward, Hang [(x, y,
 z), ...] the line hangers attach to, W, H (its section)}. A level truss's Line is its chords' mid height and its Hang
-its lower chord's centre line, both from its outer end to its inner end; a roof curve's Hang is its Line.
+its lower chord's centre line, both from its outer end to its inner end; a roof curve's Hang is its soffit, under its Line by half its depth.
 
 Ring hangers (answer 139: the rings hang from the spines at today's heights, on bronze hangers, all three rings): for
 every ring and every spine, one hanger. Where the spine's Hang passes over the ring's band (plan radius InnerR..OuterR
@@ -49,6 +49,10 @@ Hang's inner end down to the band's mid radius under that end's bearing. Each en
 archive primary hanger's own reach into the production ring), section the archive hanger's. The production ring's
 hangers keep the archive primary hangers' ids (each hanger the one whose top stands nearest its own top in plan: the
 roof's spines meet at the crown, so only a hanger's place on the ring tells them apart); the rest are house ids.
+A hanger under a sloped Hang (the user, brief 46 item 13: a sloped saddle part on each spine-hung hanger) stops short of
+it by the slope over the hanger's half diagonal, so no corner of its flat top enters the soffit, and carries a Saddle: a
+wedge in the hanger's finish, a square of that diagonal along the Hang's bearing, its flat underside on the hanger's top
+and its sloped top on the soffit (saddle_id numbers them from 1 in ring then spine order).
 
 The suite: python3 studio/context/tests/seoul_production_spines_test.py
 """
@@ -100,6 +104,12 @@ LOFT = dict(
 
 # ---------------------------------------------------------------------------------------------------- tolerances
 FIT_TOL = 1e-3     # studs: a point this far inside an outline still lies on it
+HANGER_SADDLE, SADDLE_ID, SADDLE_SEAT, SADDLE_C, SADDLE_SIZE, SADDLE_ANGLES = (
+    "Saddle", "Id", "Seat", "C", "Size", "Angles")
+SADDLE_ID_FORMAT = "house.rigging.hanger_saddle.%03d"
+SADDLE_SLOPE_MIN = 1e-6     # a Hang flatter than this takes no saddle (a level truss's chord)
+SADDLE_SET = 0.01           # studs: a saddle's sloped top stands this under the soffit line: the built bays leave the line by
+                            # about this much
 HANG_TOL = 1e-3    # studs: a Hang point this far past a ring's band edge still lies over the band
 CROSS_TOL = 1e-12  # a cross product this near zero: the axis runs along that facet
 
@@ -225,9 +235,11 @@ def level_spine(truss, centre, source, seat):
 
 
 def curve_spine(azimuth, points, section, source):
-    """A curve from its seat inward as a spine, hung from the curve itself."""
+    """A curve from its seat inward as a spine, hung from its soffit (the curve less half its depth, seoul_roof_spines'
+    hang_point)."""
     pts = [tuple(p) for p in points]
-    return {SPINE_AZIMUTH: azimuth, SPINE_SOURCE: source, SPINE_SEAT: pts[0], SPINE_LINE: pts, SPINE_HANG: pts,
+    soffit = [(p[0], p[1], p[2] - section[1] / 2) for p in pts]
+    return {SPINE_AZIMUTH: azimuth, SPINE_SOURCE: source, SPINE_SEAT: pts[0], SPINE_LINE: pts, SPINE_HANG: soffit,
             SPINE_W: section[0], SPINE_H: section[1]}
 
 
@@ -283,7 +295,7 @@ def ring_hangers(rings, spines, archive, production_role, house_id):
     production = next(r for r in rings if r["Role"] == production_role)
     first = archive[0]
     engage = production["ZMax"] - min(first["A"][2], first["B"][2])
-    out, n = [], 0
+    out, n, saddles = [], 0, 0
     for ring in rings:
         for spine in spines:
             a, b = _hanger_ends(ring, spine, engage)
@@ -292,8 +304,45 @@ def ring_hangers(rings, spines, archive, production_role, house_id):
             else:
                 n += 1
                 hid = house_id % n
-            out.append(dict(Id=hid, A=a, B=b, W=first["W"], H=first["H"]))
+            row = dict(Id=hid, A=a, B=b, W=first["W"], H=first["H"])
+            saddle = _saddle(spine[SPINE_HANG], a, first["W"], saddles + 1)
+            if saddle is not None:
+                saddles += 1
+                row[HANGER_SADDLE] = saddle
+                row["A"] = (a[0], a[1], saddle[SADDLE_C][2] - saddle[SADDLE_SIZE][1] / 2)
+            out.append(row)
     return out
+
+
+def _slope_at(hang, point):
+    """The Hang's segment nearest a plan point: (rise per plan stud uphill, the uphill plan unit direction)."""
+    best, out = math.inf, (0.0, (1.0, 0.0))
+    for a, b in zip(hang, hang[1:]):
+        length = math.dist(a[:2], b[:2])
+        if length <= 0.0:
+            continue
+        d = ((b[0] - a[0]) / length, (b[1] - a[1]) / length)
+        t = max(0.0, min(length, (point[0] - a[0]) * d[0] + (point[1] - a[1]) * d[1]))
+        gap = math.hypot(a[0] + d[0] * t - point[0], a[1] + d[1] * t - point[1])
+        if gap < best:
+            rise = (b[2] - a[2]) / length
+            best, out = gap, (abs(rise), d if rise >= 0 else (-d[0], -d[1]))
+    return out
+
+
+def _saddle(hang, seat, width, number):
+    """The saddle over a hanger whose top sits at `seat` on the Hang (module docstring), or None under a level Hang.
+    Local +Z (the wedge's flat face) points down and local +Y downhill, so its upright face stands uphill."""
+    from seoul_roof_ribs_layout import angles    # the row transform's angles from a part's local axes
+    slope, up = _slope_at(hang, seat)
+    if slope < SADDLE_SLOPE_MIN:
+        return None
+    side = width * math.sqrt(2.0)
+    ey = (-up[0], -up[1], 0.0)
+    ex = (-ey[1], ey[0], 0.0)
+    return {SADDLE_ID: SADDLE_ID_FORMAT % number, SADDLE_SEAT: tuple(seat),
+            SADDLE_C: (seat[0], seat[1], seat[2] - SADDLE_SET), SADDLE_SIZE: (side, slope * side, side),
+            SADDLE_ANGLES: angles(ex, ey)}
 
 
 # ---------------------------------------------------------------------------------------------------- geometry checks

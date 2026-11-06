@@ -47,7 +47,8 @@ What it builds (house detail per answer 22; every size is a named constant below
 - Radial trusses: every chord, vertical and diagonal as its own part, with a pair of gusset plates where each vertical
   meets a chord.
 - Ring hangers (Rig.Hangers: the archive's primary hangers and the house's, seoul_production_spines.ring_hangers):
-  one part each, in the structural finish (answer 139: bronze hangers). Cross members, PA carriers and PA hangers: the
+  one part each, in the structural finish (answer 139: bronze hangers), with its Saddle wedge when it has one (a sloped
+  soffit's bearing, seoul_production_spines). Cross members, PA carriers and PA hangers: the
   archive members.
 - Rings: in the ring's own archive material, Segments straight box pieces whose centre-line ends are the shared
   corners of a regular polygon on the ring's mid radius, each band stopping short of the corners so neighbours' inner
@@ -206,6 +207,8 @@ CHUNK_COLUMNS = "Columns"
 CHUNK_BEAMS = "Beams"
 CHUNK_TRUSSES = "Trusses"
 CHUNK_HANGERS = "Hangers"
+HANGER_SADDLE, SADDLE_ID, SADDLE_C, SADDLE_SIZE, SADDLE_ANGLES = "Saddle", "Id", "C", "Size", "Angles"   # a Hangers
+                                                                  # row's Saddle (seoul_production_spines' names)
 CHUNK_RINGS = "Rings"
 CHUNK_CROSS = "CrossMembers"
 CHUNK_PA = "PaSteel"
@@ -240,6 +243,7 @@ def _axes(a, b):
 
 SPEC_PART = "part"
 SPEC_MEMBER = "member"
+SPEC_TURNED = "turned"    # a wedge at (yaw, pitch, roll): (SPEC_TURNED, shape, centre, size, angles, finish, flags)
 
 
 def _spec(shape, c, s, yaw=0.0, pitch=0.0, *, finish, flags):
@@ -686,6 +690,10 @@ class _Chunks:
                 _, shape, a, b, w, h, finish, flags = spec
                 out.append(self.rs.member(a[0], a[1], a[2], b[0], b[1], b[2], w, h, shape=shape, finish=finish,
                                           meta=meta, flags=flags, model=model))
+            elif spec[0] == SPEC_TURNED:
+                _, shape, c, s, turn, finish, flags = spec
+                out.append(self.rs.wedge(c[0], c[1], c[2], s[0], s[1], s[2], turn[0], turn[1], turn[2], finish=finish,
+                                         meta=meta, flags=flags, model=model))
             else:
                 _, shape, c, s, yaw, pitch, finish, flags = spec
                 write = {sr.SHAPE_BOX: self.rs.box, sr.SHAPE_WEDGE: self.rs.wedge, sr.SHAPE_CYL: self.rs.cyl}[shape]
@@ -699,6 +707,16 @@ def _plain(chunks, name, beams, fin, members):
     for beam in beams:
         members[beam[0]] = chunks.write(name, beam[0], [_member_spec(beam[1], beam[2], beam[3], beam[4],
                                                                      finish=fin)])[0]
+
+
+def _saddles(chunks, hangers, fin, members):
+    """Each hanger's Saddle wedge, one part (seoul_production_spines.ring_hangers)."""
+    for row in hangers:
+        saddle = row.get(HANGER_SADDLE)
+        if saddle is not None:
+            members[saddle[SADDLE_ID]] = chunks.write(CHUNK_HANGERS, saddle[SADDLE_ID], [
+                (SPEC_TURNED, sr.SHAPE_WEDGE, saddle[SADDLE_C], saddle[SADDLE_SIZE], saddle[SADDLE_ANGLES], fin,
+                 FLAGS_STEEL)])[0]
 
 
 def _trusses(chunks, trusses, fin, members):
@@ -753,6 +771,7 @@ def rows(rs, tables):
         members[beam[0]] = chunks.write(CHUNK_BEAMS, beam[0], beam_parts(beam, structural))[0]
     low = _trusses(chunks, rig[RIG_TRUSSES], structural, members)
     _plain(chunks, CHUNK_HANGERS, [_beam(r) for r in rig[RIG_HANGERS]], structural, members)
+    _saddles(chunks, rig[RIG_HANGERS], structural, members)
     _rings(chunks, rig[RIG_RINGS], finish, report)
     _plain(chunks, CHUNK_CROSS, [_beam(r) for r in rig[RIG_CROSS]], structural, members)
     hangs = [_pa(r) for r in rig[RIG_PA]]

@@ -180,6 +180,11 @@ def test_heights():
     check(not rc.height_lines([box((0, 0, 230), (4, 4, 2))], [probe], skin, rc.HEIGHT_TOL)[0][0], "a top at 231 fails")
     line = rc.height_lines([box((50, 0, 219), (4, 4, 2))], [probe], skin, rc.HEIGHT_TOL)[0]
     check(line[0] and "no Roof row" in line[1], "no row at the probe: INFO")
+    tilted = [(x, y, 0.5 * x + h) for x in (-10.0, 10.0) for y in (-2.0, 2.0) for h in (0.0, 0.2)]
+    slab = rc.Solid(rc.sr.SHAPE_BOX, "a", 1, tuple(tilted), rc._box3(tilted))
+    check(abs(rc.built_top([slab], (0.0, 0.0), rc.HEIGHT_PROBE) - 0.2) < 1e-6,
+          "a tilted board's height is read at the probe, not its whole top")
+    check(abs(rc.top_at(slab, (11.0, 0.0)) - 5.2) < 1e-6, "a probe off the footprint reads its nearest point")
     row = box((0, 0, 110), (4, 4, 4))
     check(rc.lowest_lines([row], 108.0, 100.0, rc.JOINT_TOL)[0][0], "the Lowest is the rows' lowest z")
     check(not rc.lowest_lines([row], 100.0, 100.0, rc.JOINT_TOL)[0][0], "a Lowest off the rows fails")

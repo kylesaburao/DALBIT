@@ -179,11 +179,20 @@ def _portal(ctx):
     return dict(Footings=_all_of(ctx, Role.FOOTING, _box), Columns=columns, Beams=beams)
 
 
+def _rounded_hanger(h):
+    out = dict(h, A=_v(h["A"]), B=_v(h["B"]))
+    saddle = h.get(SPN["HANGER_SADDLE"])
+    if saddle is not None:
+        out[SPN["HANGER_SADDLE"]] = dict(saddle, **{SPN["SADDLE_SEAT"]: _v(saddle[SPN["SADDLE_SEAT"]]),
+                                                    SPN["SADDLE_C"]: _v(saddle[SPN["SADDLE_C"]])})
+    return out
+
+
 def rig(ctx):
     """The Rig table (module docstring)."""
     rings = _rings(ctx)
     _, lines, built = spines(ctx)
-    hangers = [dict(h, A=_v(h["A"]), B=_v(h["B"]))
+    hangers = [_rounded_hanger(h)
                for h in SPN["ring_hangers"](rings, lines, _all_of(ctx, Role.PRIMARY_HANGER, _beam),
                                             Role.PRODUCTION_RING, HANGER_ID)]
     return dict(_portal(ctx), Trusses=built, Hangers=hangers, Rings=rings, CrossMembers=_cross_members(ctx, rings),
