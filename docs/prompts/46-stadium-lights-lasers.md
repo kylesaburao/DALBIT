@@ -241,3 +241,8 @@ Settled by the director so nothing is left open:
 - Rules: never change `HttpEnabled`, never load code over HTTP. Don't delete or rename files under Rojo-mapped paths.
   No gate workarounds (`docs/ops/rules.md`). No look rounds; no performance checks. Update `Workspace.README`
   (`studio/readme/`), DECISIONS and both area files. The user saves and publishes.
+
+33. **Director's call, for the user to overrule (2026-11-06):** 3 of item 26's 119 misfit boards, `house.roof.deck.1.1.000.001`
+    to `.003`, sit about 4 past the outline at the crown of the Gust to SkyGate mouth, not at a step or spring. They are
+    accepted under item 26 and recorded by name, as long as their ends are hidden; ends that show come to the user. The
+    limit stays at 119 boards, with no new zone code.
