@@ -1,3 +1,4 @@
+--!strict
 -- Offline tests for ECLIPSE's rave, one part of the set rave.luau's header names: today's ClubRig (the facade over its
 -- ClubRig* parts) beside SPLIT's one-file ClubRig, write for write with the heads' poses, alone and with RaveRig, on
 -- the mock rig (RaveRoblox and RaveMock) through RaveSuite's runner. Run from the repo root:
@@ -26,7 +27,7 @@ local poseCount = mock.poseCount
 -- staff's cues, reduce motion, the event, the floods, Kit's cones off and the headDown Kit; then ClubRig alone under
 -- RaveRig's ask with the bus scripted (no field, every room field, the cones' aim, blend, slew and openings, headDown,
 -- white heads, the haze's and wash's roles, partial LED and VIP levels), with and without reduce motion.
-local SPLIT_RUNS = {
+local SPLIT_RUNS: { any } = {
 	{ track = TRACK_CLUB, heads = FLASH_HEADS, room = true },
 	{ track = TRACK_HARD, heads = FLASH_HEADS, room = true },
 	{ track = TRACK_HARD, tempo = 120, heads = FLASH_HEADS, room = true },
@@ -48,7 +49,7 @@ test(
 			for _, run0 in SPLIT_RUNS do
 				for _, reversed in { false, true } do
 					for _, withRave in { false, true } do
-						local opts = table.clone(run0)
+						local opts: any = table.clone(run0)
 						opts.angles, opts.showHeads = true, nil
 						if run0.showHeads then
 							opts.kit = withHeads(true)

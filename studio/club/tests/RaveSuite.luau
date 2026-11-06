@@ -1,3 +1,4 @@
+--!strict
 -- The rave tests' shared start (studio/club/tests/rave.luau's header names the set): the sources rave.sh hands every
 -- part as its `...`, the test runner and its checks, and Kit and Plan loaded from their sources. Not a suite: each part
 -- (rave.luau, rave_hook.luau, rave_bus.luau, rave_split.luau, rave_room.luau) requires it and names its own command.
@@ -13,6 +14,34 @@
 --     GLOBALS, the Luau built-ins a script run in a stand-in environment reads (the mock's and Kit's).
 -- The runner's counts are the Suite's own.
 local RaveSuite = {}
+
+-- a helper over the fake world, whose values are dynamic (RaveRoblox.Fake)
+export type Helper = (...any) -> ...any
+-- the suite one part runs on; Kit, Plan and CLIENT are loaded from their sources with loadstring, so any
+export type Suite = {
+	planSrc: string,
+	kitSrc: string,
+	rigSrc: string,
+	baseSrc: string,
+	raveSrc: string,
+	prevSrc: string,
+	splitSrc: string,
+	partSrcs: { string },
+	clubPartSrcs: { string },
+	clubPart: (name: string) -> string,
+	RAVE_PARTS: { string },
+	CLUB_PARTS: { string },
+	test: (name: string, fn: Helper) -> (),
+	truthy: (v: any, what: string) -> (),
+	near: (a: any, b: any, what: string) -> (),
+	finish: () -> (),
+	IMPORT_CHECK: string,
+	enumProxy: (path: string) -> any,
+	Kit: any,
+	Plan: any,
+	CLIENT: any,
+	GLOBALS: { [string]: any },
+}
 
 -- RaveRig's parts (its strict siblings, rave.sh's sources after PREV's ClubRig, in this order): each runs in the mock's
 -- globals, as RaveRig does, on its first require in a world
@@ -106,22 +135,22 @@ local function withoutHook(src: string): string
 	return table.concat(lines, "\n")
 end
 
-local function truthy(v, what: string)
+local function truthy(v: any, what: string)
 	if not v then
 		error(what, 2)
 	end
 end
 
-local function near(a: number, b: number, what: string)
+local function near(a: any, b: any, what: string)
 	if math.abs(a - b) > 1e-9 then
 		error(what .. ": " .. tostring(a) .. " ~= " .. tostring(b), 2)
 	end
 end
 
 -- ---------------------------------------------------------------- Kit
-local function enumProxy(path)
+local function enumProxy(path: string): any
 	return setmetatable({ Name = path }, {
-		__index = function(t, k)
+		__index = function(t: any, k: any)
 			local v = enumProxy(path .. "." .. tostring(k))
 			rawset(t, k, v)
 			return v
@@ -129,23 +158,23 @@ local function enumProxy(path)
 	})
 end
 -- a Kit-side source run behind the Roblox stand-ins Kit reads, its requires from modules
-local function loadKit(src, name, modules)
-	local env = setmetatable({
+local function loadKit(src: any, name: any, modules: any)
+	local env: any = setmetatable({
 		script = { Parent = { Plan = "Plan" } },
-		require = function(m)
+		require = function(m: any)
 			return assert(modules[m], "no module " .. tostring(m))
 		end,
 		Color3 = {
-			fromRGB = function(r, g, b)
+			fromRGB = function(r: any, g: any, b: any)
 				return { R = r / 255, G = g / 255, B = b / 255 }
 			end,
-			new = function(r, g, b)
+			new = function(r: any, g: any, b: any)
 				return { R = r, G = g, B = b }
 			end,
 		},
 		Enum = enumProxy("Enum"),
 		Vector3 = {
-			new = function(x, y, z)
+			new = function(x: any, y: any, z: any)
 				return { X = x or 0, Y = y or 0, Z = z or 0 }
 			end,
 		},
@@ -158,7 +187,7 @@ end
 -- the runner: test, its counts and finish
 local function runner(importsOnly: boolean)
 	local passed, failed = 0, {}
-	local function test(name: string, fn: () -> ())
+	local function test(name: string, fn: Helper)
 		if importsOnly and name ~= IMPORT_CHECK then
 			return
 		end
@@ -181,7 +210,7 @@ local function runner(importsOnly: boolean)
 	return test, finish
 end
 
-function RaveSuite.new(...)
+function RaveSuite.new(...: string): Suite
 	-- prevSrc: ClubRig at rave.sh's PREV, the hook before the bus's headDown (the headDown tests run it beside today's)
 	local planSrc, kitSrc, rigSrc, baseSrc, raveSrc, prevSrc = ...
 	assert(

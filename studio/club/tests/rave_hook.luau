@@ -1,3 +1,4 @@
+--!strict
 -- Offline tests for ECLIPSE's rave, one part of the set rave.luau's header names: Normal beside today's ClubRig (the
 -- template), the hook's hand-over at Rave and Club, the strobes' beat flashes and FlashBoost, on the mock rig
 -- (RaveRoblox and RaveMock) through RaveSuite's runner. Run from the repo root:
@@ -30,26 +31,25 @@ local byFrame = mock.byFrame
 local isLoop = mock.isLoop
 
 test("Normal: reduce motion and staff cues write exactly what today's ClubRig writes, with RaveRig running", function()
-	for _, opts in
-		{
-			{ track = TRACK_CLUB, calm = true },
-			{ track = TRACK_CLUB, tempo = 128, calm = true },
-			{ track = TRACK_HARD, calm = true },
-			{ track = TRACK_CLUB, event = true, calm = true },
-			{ track = TRACK_CLUB, cue = "Scan" },
-			{ track = TRACK_HARD, cue = "Hold" },
-			-- every show family switch off: Off and Strobe Normal, as Scan and Hold
-			{ track = TRACK_HARD, event = true, cue = "Strobe", kit = withHeads(false) },
-			{ track = TRACK_HARD, cue = "Off", kit = withHeads(false) },
-			{ track = TRACK_CLUB, tempo = 128, cue = "Strobe", kit = withHeads(false) },
-			-- a switch on: reduce motion keeps Normal under the leases
-			{ track = TRACK_HARD, cue = "Strobe", calm = true, kit = withHeads(true) },
-			{ track = TRACK_HARD, cue = "Off", calm = true, kit = withHeads(true) },
-			-- and Scan and Hold (no lease)
-			{ track = TRACK_HARD, cue = "Scan", kit = withHeads(true) },
-			{ track = TRACK_HARD, cue = "Hold", kit = withHeads(true) },
-		}
-	do
+	local NORMAL_RUNS: { any } = {
+		{ track = TRACK_CLUB, calm = true },
+		{ track = TRACK_CLUB, tempo = 128, calm = true },
+		{ track = TRACK_HARD, calm = true },
+		{ track = TRACK_CLUB, event = true, calm = true },
+		{ track = TRACK_CLUB, cue = "Scan" },
+		{ track = TRACK_HARD, cue = "Hold" },
+		-- every show family switch off: Off and Strobe Normal, as Scan and Hold
+		{ track = TRACK_HARD, event = true, cue = "Strobe", kit = withHeads(false) },
+		{ track = TRACK_HARD, cue = "Off", kit = withHeads(false) },
+		{ track = TRACK_CLUB, tempo = 128, cue = "Strobe", kit = withHeads(false) },
+		-- a switch on: reduce motion keeps Normal under the leases
+		{ track = TRACK_HARD, cue = "Strobe", calm = true, kit = withHeads(true) },
+		{ track = TRACK_HARD, cue = "Off", calm = true, kit = withHeads(true) },
+		-- and Scan and Hold (no lease)
+		{ track = TRACK_HARD, cue = "Scan", kit = withHeads(true) },
+		{ track = TRACK_HARD, cue = "Hold", kit = withHeads(true) },
+	}
+	for _, opts in NORMAL_RUNS do
 		local what = (opts.track or "-")
 			.. (opts.tempo and " tempo" or "")
 			.. (opts.event and " event" or "")
@@ -77,7 +77,7 @@ test("Normal: reduce motion and staff cues write exactly what today's ClubRig wr
 			end
 		end
 		for _, line in lines do
-			local rate = string.match(line, "%.HazePatch%.Rate=(.*)$")
+			local rate: any = string.match(line, "%.HazePatch%.Rate=(.*)$")
 			truthy(not rate or tonumber(rate) == 0, what .. ": a patch lit at Normal: " .. line)
 		end
 	end
@@ -111,7 +111,7 @@ test("Rave with the hook: RaveRig drives the lasers and the loop once ClubRig yi
 			truthy(raveLoop > 0 and raveBeam > 0, "RaveRig drove the loop " .. raveLoop .. ", beams " .. raveBeam)
 			-- every beam end at or above its lens (the mock's lenses are level): never below level
 			for _, line in lines do
-				local y = string.match(line, "Target%.Position=%(%S-,(%S-),")
+				local y: any = string.match(line, "Target%.Position=%(%S-,(%S-),")
 				truthy(not y or tonumber(y) >= 0, "a beam below level: " .. line)
 			end
 			truthy(data[w.rig].attrs[CLIENT.Rave_Yield] == CLIENT.Rave_OwnAll, "ClubRig yields all")
@@ -120,10 +120,11 @@ test("Rave with the hook: RaveRig drives the lasers and the loop once ClubRig yi
 end)
 
 test("Rave with the hook: the strobes flash on the beats after a drop, never faster than FlashMaxRate", function()
-	local function flashes(lines, prefix)
+	local function flashes(lines: any, prefix: any): any
 		local starts, lit = {}, { on = false }
 		for _, line in lines do
-			local f, v = string.match(line, "^(%d+) %S+ " .. prefix .. "Strobe_1%.Lens%.SpotLight%.Brightness=(%S+)")
+			local f: any, v: any =
+				string.match(line, "^(%d+) %S+ " .. prefix .. "Strobe_1%.Lens%.SpotLight%.Brightness=(%S+)")
 			if f then
 				local on = tonumber(v) > 0
 				if on and not lit.on then
@@ -157,7 +158,7 @@ test("FlashBoost: the beat flashes RaveRig starts are brighter; a drop's own fla
 	local raveTo = (4 + CLIENT.Rave_Rave_FlashBeats * 60 / 120) * 60
 	local own, rave = 0, 0
 	for _, line in writes({ track = TRACK_HARD, tempo = 120 }, { "ClubRig", "RaveRig" }) do
-		local f, v = string.match(line, "^(%d+) %S+ " .. strobe)
+		local f: any, v: any = string.match(line, "^(%d+) %S+ " .. strobe)
 		f, v = tonumber(f), tonumber(v)
 		if f and v > 0 and f >= 4 * 60 then
 			if f < ownTo then
@@ -181,7 +182,7 @@ end)
 local function without(lines: { string }, offTheLoop: boolean): { string }
 	local out = {}
 	for _, line in lines do
-		local target = string.match(line, "^%d+ %S+ ([^=]+)=")
+		local target: any = string.match(line, "^%d+ %S+ ([^=]+)=")
 		local rave = string.find(target, "@" .. CLIENT.Rave_Own, 1, true)
 			or string.find(target, "@" .. CLIENT.Rave_Yield, 1, true)
 		if not (offTheLoop and isLoop(target)) and not rave then
@@ -243,7 +244,7 @@ test(
 				)
 				local raveLoop = 0
 				for _, line in lines do
-					local f, who, target = string.match(line, "^(%d+) (%S+) ([^=]+)=")
+					local f: any, who: any, target: any = string.match(line, "^(%d+) (%S+) ([^=]+)=")
 					if isLoop(target) and not string.find(target, "@") then
 						if who == "RaveRig" then
 							raveLoop += 1

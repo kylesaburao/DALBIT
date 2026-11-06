@@ -1,3 +1,4 @@
+--!strict
 -- The rave tests' mock rig (rave.luau's header names the set; not a suite), over RaveRoblox's fake Roblox:
 --   RaveMock.new(suite) -> the mock for one part (suite: RaveSuite.new's), with
 --     world(opts): workspace's Dalbit.Building with the Rig (its ClubRig script and parts), ReplicatedStorage (ClubLife
@@ -11,6 +12,7 @@
 --       TRACK_HARD, TEST_MAP, RIG_ATTRS, LED_WHITE, BUILT_BLUE, BUILT_LENS, ROOM_TILES, tileAt, FLASH_HEADS) and the bus
 --       helpers (clearBus, withPoses).
 -- Its state is RaveRoblox.state and the world each run makes.
+local RaveSuite = require("./RaveSuite")
 local RaveRoblox = require("./RaveRoblox")
 local ClubRave = require("../client/ClubRave")
 local ClubCues = require("../client/ClubCues")
@@ -54,13 +56,56 @@ local Scope = require("../../services/ReplicatedStorage/DalbitShared/Scope")
 
 local RaveMock = {}
 
-function RaveMock.new(suite)
+type Helper = RaveSuite.Helper
+-- one part's mock: its constants, and the helpers over the fake world (RaveSuite.Helper)
+export type Mock = {
+	TRACK_CLUB: string,
+	TRACK_HARD: string,
+	TEST_MAP: string,
+	RIG_ATTRS: { [string]: any },
+	LED_WHITE: any,
+	BUILT_BLUE: any,
+	BUILT_LENS: any,
+	sceneShow: Helper,
+	roomModule: Helper,
+	withShow: Helper,
+	ROOM_OFF: any,
+	ROOM_ON: any,
+	KIT_TODAY: any,
+	ROOM_TILES: any,
+	tileAt: Helper,
+	world: Helper,
+	envFor: Helper,
+	run: Helper,
+	level: Helper,
+	DT: number,
+	play: Helper,
+	FRAMES: number,
+	writes: Helper,
+	baseWrites: Helper,
+	offHaze: Helper,
+	offStick: Helper,
+	offLens: Helper,
+	hazeWrites: Helper,
+	sameLogs: Helper,
+	withHeads: Helper,
+	byFrame: Helper,
+	isLoop: Helper,
+	FLASH_HEADS: any,
+	clearBus: Helper,
+	withPoses: Helper,
+	poseCount: Helper,
+	openLog: Helper,
+	closeLog: Helper,
+}
+
+function RaveMock.new(suite: RaveSuite.Suite): Mock
 	local state = RaveRoblox.state
 	local function openLog()
 		state.log = {}
 	end
 	local function closeLog(): { string }
-		local out = state.log
+		local out: any = state.log
 		state.log = nil
 		return out
 	end
@@ -195,15 +240,15 @@ function RaveMock.new(suite)
 
 	-- RaveShow, its show's scene the given one (a scene, or a function of the song time; nil: the plan's), so a run picks
 	-- the room's scene
-	local function sceneShow(scene)
+	local function sceneShow(scene: any): any
 		if scene == nil then
 			return RaveShow
 		end
 		return setmetatable({
-			new = function(deps)
+			new = function(deps: any)
 				local built = RaveShow.new(deps)
 				if built.ok then
-					built.value.sceneAt = function(_, t)
+					built.value.sceneAt = function(_: any, t: any)
 						return if type(scene) == "function" then scene(t) else scene
 					end
 				end
@@ -213,12 +258,12 @@ function RaveMock.new(suite)
 	end
 	-- RaveRigRoom, with frames (fake(h, c) -> lasers?, arch?) fed through its seam in place of the generators' after each
 	-- step (nil: the module as it is)
-	local function roomModule(frames)
+	local function roomModule(frames: any): any
 		if frames == nil then
 			return RaveRigRoom
 		end
 		return setmetatable({
-			step = function(h, ctx, c, ...)
+			step = function(h: any, ctx: any, c: any, ...)
 				RaveRigRoom.step(h, ctx, c, ...)
 				local lasers, arch = frames(h, c)
 				RaveRigRoom.feed(h, c, lasers, arch)
@@ -249,7 +294,7 @@ function RaveMock.new(suite)
 		return v3(r[1] + (column + 0.5) * s, 0, -(r[2] + (row + 0.5) * s))
 	end
 
-	local function world(opts)
+	local function world(opts: any)
 		local w = { handlers = {}, deferred = {}, time = 0 }
 		local game = new("DataModel", "game")
 		local ws = new("Workspace", "Workspace", game)
@@ -259,7 +304,7 @@ function RaveMock.new(suite)
 		function methods.Raycast()
 			return nil
 		end
-		function methods.BulkMoveTo(_, parts, frames)
+		function methods.BulkMoveTo(_: any, parts: any, frames: any)
 			local log = state.log
 			if state.posesOn and log then
 				for i, p in parts do
@@ -282,7 +327,7 @@ function RaveMock.new(suite)
 		-- removed signal for every tag (the tests use one tag, VenueNames.Tag.Rig)
 		local collection = new("CollectionService", "CollectionService", game)
 		w.tagged, w.tagAdded, w.tagRemoved = {}, signal(), signal()
-		function methods.GetTagged(_, tag)
+		function methods.GetTagged(_: any, tag: any)
 			return table.clone(w.tagged[tag] or {})
 		end
 		function methods.GetInstanceAddedSignal()
@@ -295,7 +340,7 @@ function RaveMock.new(suite)
 		w.warns = {}
 		local services =
 			{ RunService = runService, ReplicatedStorage = rs, Players = players, CollectionService = collection }
-		function methods.GetService(_, name)
+		function methods.GetService(_: any, name: any)
 			return assert(services[name], "GetService " .. name)
 		end
 		-- ClubLife: Kit's client values, the test's maps and tempo
@@ -308,9 +353,9 @@ function RaveMock.new(suite)
 		data[life].attrs.ClubMin, data[life].attrs.ClubMax = v3(-60, -2, -80), v3(60, 18, 80)
 		-- the cones' bus is the module's, shared by every world: none carried over from the last
 		ClubRave.bus.active = false
-		for _, t in
+		local busTables: { any } =
 			{ ClubRave.bus.heads, ClubRave.bus.aim, ClubRave.bus.headWhite, ClubRave.bus.pars, ClubRave.bus.parWhite }
-		do
+		for _, t in busTables do
 			table.clear(t)
 		end
 		-- the room's families (brief 41 item 20), nil: ClubRig's own
@@ -331,7 +376,7 @@ function RaveMock.new(suite)
 		data[lp].attrs[CLIENT.ReduceMotion] = opts.calm == true
 		local club = new("Folder", "DalbitClub", rs)
 		-- with opts.violet, HaloShow's violet is at least that (so the colour runs whatever its patterns give)
-		local haloModule = HaloShow
+		local haloModule: any = HaloShow
 		if opts.violet then
 			haloModule = {
 				RINGS = HaloShow.RINGS,
@@ -391,7 +436,7 @@ function RaveMock.new(suite)
 				},
 			}
 		do
-			local ms = new("ModuleScript", name, club)
+			local ms = new("ModuleScript", name :: any, club)
 			data[ms].module = m
 		end
 		-- RaveRig's parts and ClubRig's, from their sources (run in the mock's globals on their first require)
@@ -577,7 +622,7 @@ function RaveMock.new(suite)
 		w.scripts = { ClubRig = cs, RaveRig = raveScript }
 		w.analyzers = {}
 		if opts.angles then
-			w.angles = function(x, y, z)
+			w.angles = function(x: any, y: any, z: any)
 				return cframe(v3(x, y, z))
 			end
 		end
@@ -586,13 +631,13 @@ function RaveMock.new(suite)
 
 	-- the mock's globals in world w for the script or module s: its string requires resolve from s's parent, and a module
 	-- with a source (one of RAVE_PARTS) runs in the same globals, as s's sibling, on its first require
-	local envFor
-	envFor = function(w, s)
+	local envFor: Helper
+	envFor = function(w: any, s: any)
 		return setmetatable({
 			game = w.game,
 			workspace = w.ws,
 			script = s,
-			require = function(m)
+			require = function(m: any)
 				-- a string require ("./Name" a sibling, "../Folder/Name" one in the parent's folder), as Roblox's
 				if type(m) == "string" then
 					local at = s.Parent
@@ -614,7 +659,7 @@ function RaveMock.new(suite)
 				return assert(d and d.module, "require " .. tostring(m))
 			end,
 			Instance = {
-				new = function(class)
+				new = function(class: any)
 					local o = new(class, class)
 					if class == "AudioAnalyzer" then
 						put(o, "RmsLevel", 0)
@@ -635,7 +680,7 @@ function RaveMock.new(suite)
 				end,
 			},
 			NumberSequenceKeypoint = {
-				new = function(_, v)
+				new = function(_: any, v: any)
 					return v
 				end,
 			},
@@ -646,7 +691,7 @@ function RaveMock.new(suite)
 			},
 			Enum = enumProxy("Enum"),
 			task = {
-				defer = function(fn, ...)
+				defer = function(fn: any, ...)
 					local args = table.pack(...)
 					table.insert(w.deferred, {
 						fn = function()
@@ -658,14 +703,14 @@ function RaveMock.new(suite)
 				-- a yield is no wait offline: the deferred work runs on to its end
 				wait = function() end,
 			},
-			warn = function(message)
+			warn = function(message: any)
 				table.insert(w.warns, tostring(message))
 			end,
 		}, { __index = GLOBALS })
 	end
 
 	-- a script's source run in world w as `name`, its handlers labelled with it
-	local function run(w, name: string, src: string)
+	local function run(w: any, name: string, src: string)
 		local f = assert(loadstring(src, name))
 		setfenv(f, envFor(w, w.scripts[name]))
 		state.writer = name
@@ -683,7 +728,7 @@ function RaveMock.new(suite)
 	-- handlers in their connection order (or reversed), then the deferred work; `each(frame)` runs before each frame if
 	-- given
 	local DT = 1 / 60
-	local function play(w, from: number, frames: number, reversed: boolean?, each: ((number) -> ())?)
+	local function play(w: any, from: number, frames: number, reversed: boolean?, each: ((number) -> ())?)
 		for f = from, from + frames - 1 do
 			state.frame = f
 			w.time = f * DT
@@ -716,7 +761,7 @@ function RaveMock.new(suite)
 	local FRAMES = 40 * 60
 
 	-- every write of a run: today's ClubRig alone, or the hooked ClubRig with RaveRig
-	local function writes(opts, scripts: { string }, reversed: boolean?)
+	local function writes(opts: any, scripts: { string }, reversed: boolean?)
 		local w = world(opts)
 		for _, name in scripts do
 			-- today's ClubRig (Base), PREV's (Prev) and SPLIT's (Split) run as the ClubRig script
@@ -734,7 +779,7 @@ function RaveMock.new(suite)
 		return out, w
 	end
 	-- today's ClubRig alone, under ClubRig's name, so its log lines read the same
-	local function baseWrites(opts)
+	local function baseWrites(opts: any)
 		local w = world(opts)
 		run(w, "ClubRig", baseSrc)
 		openLog()
@@ -749,7 +794,7 @@ function RaveMock.new(suite)
 		local out = {}
 		for _, line in lines do
 			-- (a patch's writes before it is parented read from its own name)
-			local target = string.match(line, "^%d+ %S+ ([^=]+)=") or ""
+			local target: any = string.match(line, "^%d+ %S+ ([^=]+)=") or ""
 			if not (string.find(target, "%.Wash%.") or string.find(target, "^Haze%a+%.")) then
 				table.insert(out, line)
 			end
@@ -783,7 +828,7 @@ function RaveMock.new(suite)
 	local function hazeWrites(lines: { string }): { [string]: string }
 		local out = {}
 		for _, line in lines do
-			local f, prop, v = string.match(line, "^(%d+) %S+ [^=]*%.Wash%.HazeWash%.Haze%.(%a+)=(.*)$")
+			local f: any, prop: any, v: any = string.match(line, "^(%d+) %S+ [^=]*%.Wash%.HazeWash%.Haze%.(%a+)=(.*)$")
 			if f then
 				out[f .. " " .. prop] = v
 			end
@@ -811,7 +856,7 @@ function RaveMock.new(suite)
 
 	-- Kit with Kit.ClubLife.Show.Heads set to on (true: the heads through the show core, RaveShow; false: RaveRig's own
 	-- cone maths), the room's families off
-	local function withHeads(on)
+	local function withHeads(on: any)
 		return withShow({ Heads = on, Families = ROOM_OFF })
 	end
 
@@ -819,7 +864,7 @@ function RaveMock.new(suite)
 	local function byFrame(lines: { string })
 		local frames = {}
 		for _, line in lines do
-			local f, who, target = string.match(line, "^(%d+) (%S+) ([^=]+)=")
+			local f: any, who: any, target: any = string.match(line, "^(%d+) (%S+) ([^=]+)=")
 			if not string.find(target, "@") then
 				frames[f] = frames[f] or {}
 				frames[f][target] = frames[f][target] or {}
@@ -850,7 +895,7 @@ function RaveMock.new(suite)
 
 	-- runs fn with every BulkMoveTo logged (each part's path and its frame; world's BulkMoveTo writes them while posesOn),
 	-- as the split's compare sees the poses
-	local function withPoses(fn: () -> ())
+	local function withPoses(fn: Helper)
 		state.posesOn = true
 		local ok, err = pcall(fn)
 		state.posesOn = false
