@@ -1,6 +1,6 @@
 --!strict
 -- Offline tests for the glowstick throw's pure parts: ClubThrowRules (studio/club/ClubThrowRules.luau: the gap, the
--- floor's cap oldest first, the launch velocity, the NPC count and aim), the venue test it uses (VenueHereRules.at over
+-- floor's cap oldest first, the launch velocity, the NPC count and aim), a crowd's throw on a peak (ClubCrowdThrow), the venue test it uses (VenueHereRules.at over
 -- ClubZone.inClub: any show venue's box less its vestibule), ClubThrowNames and ClubThrowConfig. Run from the repo root:
 --     luau studio/club/tests/clubthrow.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The numbers are the
@@ -8,6 +8,7 @@
 -- Not covered: ClubThrow's runtime (the stick, its flight, the animation and the timers), which needs the place.
 local Rules = require("../ClubThrowRules")
 local Config = require("../ClubThrowConfig")
+local CrowdThrow = require("../ClubCrowdThrow")
 local Names = require("../client/ClubThrowNames")
 local ClubZone = require("../client/ClubZone")
 local VenueHereRules = require("../client/VenueHereRules")
@@ -158,6 +159,78 @@ test("venue box: a throw's zone is any show venue, the stadium's inverted vestib
 	boxes.BowlLife = nil
 	eq(VenueHereRules.at(vec(150, 25, 150), rows, boxOf), nil, "a venue not published holds nobody")
 	eq(VenueHereRules.at(vec(5, 5, 5), rows, boxOf), "club", "ECLIPSE's throws go on without it")
+end)
+
+-- a crowd of n holders around (0, 0): each npc's position, and the throws made
+local function crowdThrow(n: number): any
+	local h: any = { throws = {}, draws = {} }
+	local holders = {}
+	for i = 1, n do
+		table.insert(holders, { model = "model" .. i, root = { Position = { X = 10 * i, Z = 0 } } })
+	end
+	h.opts = {
+		holders = function(): any
+			return holders
+		end,
+		centre = { X = 0, Z = 0 },
+		rng = {
+			NextInteger = function(_: any, lo: number, hi: number): number
+				table.insert(h.draws, { lo, hi })
+				return lo
+			end,
+			NextNumber = function(): number
+				return 0
+			end,
+		},
+		throwFrom = function(model: any, aim: any): boolean
+			table.insert(h.throws, { model = model, aim = aim })
+			return true
+		end,
+		aim = function(x: number, y: number, z: number): any
+			return { x, y, z }
+		end,
+	}
+	return h
+end
+
+test("a crowd's throw: a peak throws NpcThrows' draw of the holders, each once, toward the centre, rising", function()
+	local h = crowdThrow(10)
+	CrowdThrow.onDrop({ peak = true }, h.opts)
+	eq(#h.throws, Config.NpcThrows.min, "the draw (this rng's lowest)")
+	eq(h.draws[1][1], Config.NpcThrows.min, "the draw's min")
+	eq(h.draws[1][2], Config.NpcThrows.max, "the draw's max")
+	eq(h.throws[1].model, "model1", "a holder")
+	eq(h.throws[2].model, "model2", "another")
+	assert(h.throws[1].aim[1] < 0, "toward the centre")
+	assert(h.throws[1].aim[2] > 0, "rising")
+end)
+
+test("a crowd's throw: never more than the holders, none with none, none on a drop that is no peak", function()
+	local h = crowdThrow(1)
+	CrowdThrow.onDrop({ peak = true }, h.opts)
+	eq(#h.throws, 1, "the one holder")
+	local none = crowdThrow(0)
+	CrowdThrow.onDrop({ peak = true }, none.opts)
+	eq(#none.throws, 0, "no holders")
+	local calm = crowdThrow(5)
+	CrowdThrow.onDrop({ peak = false }, calm.opts)
+	CrowdThrow.onDrop("not a cue", calm.opts)
+	eq(#calm.throws, 0, "no peak")
+end)
+
+test("holding: in the world with the stick in its hand", function()
+	local function modelWith(child: any, parent: any): any
+		return {
+			Parent = parent,
+			FindFirstChild = function(_: any, name: string): any
+				return if name == "Stick" then child else nil
+			end,
+		}
+	end
+	eq(CrowdThrow.holding({ model = modelWith("stick", "folder") }, "Stick"), true, "holding")
+	eq(CrowdThrow.holding({ model = modelWith(nil, "folder") }, "Stick"), false, "no stick")
+	eq(CrowdThrow.holding({ model = modelWith("stick", nil) }, "Stick"), false, "gone")
+	eq(CrowdThrow.holding({}, "Stick"), false, "no model")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
