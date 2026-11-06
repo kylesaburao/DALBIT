@@ -8366,8 +8366,9 @@ do
 				HeadTiltMax = 120,
 				-- studs: a laser beam's longest reach, ECLIPSE's (the rig's LaserMax)
 				LaserRange = Kit.Detail.LASER_MAX_REACH,
-				-- degrees: the heads' SpotLight Angle and the drawn cone's full opening, matched (brief 44 answer 3)
-				HeadAngle = 35,
+				-- degrees: the heads' SpotLight Angle and the drawn cone's full opening, matched: narrow, so the 72 heads'
+				-- cones don't fill the bowl (brief 46 item 29)
+				HeadAngle = 14,
 				-- ribbons round each cone's surface, FaceCamera off, so it reads round from the side and from below
 				-- (answer 4)
 				ConeBeams = 6,
@@ -8379,12 +8380,14 @@ do
 				-- studs: a cone's length is written only when it changes by at least this, so a still cone writes
 				-- nothing
 				ConeStep = 0.1,
-				-- the cone ribbons' transparency at a full level: today's head shaft core
-				ConeT = Kit.Detail.BEAM_T,
-				-- the floor patch's core transparency at a full level: a soft glow where the cone lands (answer 5)
-				PatchT = 0.55,
+				-- the cone ribbons' Beam.Brightness (brief 46 item 29)
+				ConeBrightness = 1,
+				-- the cone ribbons' transparency at a full level: faint, as they add up where cones cross (item 29)
+				ConeT = 0.9,
+				-- the floor patch's core transparency at a full level: a soft glow where the cone lands (item 29)
+				PatchT = 0.8,
 				-- the patch's soft outer ring's transparency at a full level, fainter than its core
-				PatchHaloT = 0.85,
+				PatchHaloT = 0.93,
 				-- the outer ring's radius over the core's
 				PatchHaloScale = 1.6,
 				-- studs the patch floats over the surface it lands on, so it never z-fights it

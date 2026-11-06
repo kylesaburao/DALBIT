@@ -34,8 +34,8 @@
 --     under reduce motion);
 --   the drawn cones (brief 44, StadiumCones over the session with hanmadang's Beams, every cone value set): every bound
 --     head has its carrier with N ribbons (the Beams' ConeBeams) and 2N attachments in the client cones folder outside
---     the rig, the built core and glow beams off while lit, the SpotLight's Angle the Beams' HeadAngle and its Range held
---     to the lens's height over the plan's floor; the raycast excludes the rig, that folder, every character and the NPC
+--     the rig, each ribbon's Brightness the Beams' ConeBrightness, the built core and glow beams off while lit, the
+--     SpotLight's Angle the Beams' HeadAngle whatever an intent's beamWidth says and its Range held to the lens's height over the plan's floor; the raycast excludes the rig, that folder, every character and the NPC
 --     body folders, so a character under the axis isn't its hit plane; over a stubbed floor at
 --     the plan's a head at rest gets a cone whose far end reaches the hit (within ConeStep) and a patch at the hit, lifted
 --     and sized from the cone; at full tilt, aimed above level with no hit, the cone is ConeReach long and the patch
@@ -1268,13 +1268,24 @@ for _, f in manifest.fixtures do
 			litCones = litCones
 				and c.Enabled == true
 				and c.FaceCamera == false
+				and c.Brightness == B.ConeBrightness
 				and math.abs(c.Transparency.Keypoints - B.ConeT) < EPS
 		end
 	end
 end
-check(litCones, "every ribbon is lit at the Beams' ConeT, FaceCamera off")
+check(litCones, "every ribbon is lit at the Beams' ConeBrightness and ConeT, FaceCamera off")
 check(builtOff, "the built core and glow beams stay off while the head is lit")
 check(angled, "every SpotLight's Angle is the Beams' HeadAngle")
+frame = aimAll(0, 0, 1, { beamWidth = math.rad(B.HeadAngle * 2) })
+render:Fire(1)
+local widthIgnored = true
+for _, f in manifest.fixtures do
+	local _, _, _, lens = headParts(f.bindingKey)
+	widthIgnored = widthIgnored and spotOf(lens).Angle == B.HeadAngle
+end
+check(widthIgnored, "with cones an intent's beamWidth leaves the SpotLight at the Beams' HeadAngle")
+frame = aimAll(0, 0, 1)
+render:Fire(1)
 local rangeOk, heldRanges, keptRanges = true, 0, 0
 local builtRange = Kit.Light.ClubHead.Range
 for _, f in manifest.fixtures do
@@ -1432,9 +1443,11 @@ local function lowestCorner(pose: VenueShow.Frame): number
 	end)
 	return lowest
 end
--- how far a corner may sit under its surface: a ribbon's length is rewritten only when it moves ConeStep, and a corner
+-- how far a corner may sit under its surface: floating-point error alone, since a shorter ribbon is written at once
+local UNDER_FLOOR = 1e-6
+-- how far the lowest corner may stay over its surface: a longer ribbon is written only once it grew ConeStep, and a corner
 -- falls at most (1 + the cone's opening per stud) per stud of its length
-local FLOOR_SLACK = B.ConeStep * (1 + ConeShape.tanHalf(B.HeadAngle))
+local OVER_FLOOR = B.ConeStep * (1 + ConeShape.tanHalf(B.HeadAngle))
 local TILT_45 = REST.tilt + math.pi / 4
 local tiltMin = (manifest.fixtures[1].limits :: ShowTypes.Limits).tiltMin
 local POSES: { [string]: number } = { rest = REST.tilt, ["45 degrees"] = TILT_45, ["full down"] = tiltMin }
@@ -1444,19 +1457,19 @@ for label, poseTilt in POSES do
 	floorStub = FLOOR_Y
 	local onFloor = lowestCorner(aimAll(0, poseTilt, 1))
 	check(
-		onFloor >= FLOOR_Y - FLOOR_SLACK and onFloor <= FLOOR_Y + FLOOR_SLACK,
+		onFloor >= FLOOR_Y - UNDER_FLOOR and onFloor <= FLOOR_Y + OVER_FLOOR,
 		`{label} over the floor: the lowest far corner is on the floor ({onFloor - FLOOR_Y})`
 	)
 	floorStub = FLOOR_Y + RAISED
 	local onRaised = lowestCorner(aimAll(0, poseTilt, 1))
 	check(
-		onRaised >= FLOOR_Y + RAISED - FLOOR_SLACK,
+		onRaised >= FLOOR_Y + RAISED - UNDER_FLOOR,
 		`{label} over a raised surface: no far corner is under the axis's hit plane ({onRaised - FLOOR_Y - RAISED})`
 	)
 	floorStub = nil
 	local noHit = lowestCorner(aimAll(0, poseTilt, 1))
 	check(
-		noHit >= FLOOR_Y - FLOOR_SLACK and noHit <= FLOOR_Y + FLOOR_SLACK,
+		noHit >= FLOOR_Y - UNDER_FLOOR and noHit <= FLOOR_Y + OVER_FLOOR,
 		`{label} with no hit: the cone stops at the plan's floor, not ConeReach ({noHit - FLOOR_Y})`
 	)
 	check(
@@ -1466,7 +1479,25 @@ for label, poseTilt in POSES do
 		`{label} with no hit: the patch is hidden`
 	)
 end
+-- a slow sweep out to the widest lean and back: each frame a ribbon's length moves less than ConeStep, and no far corner of
+-- any ribbon goes under the floor on any frame
+local SWEEP_LEAN, SWEEP_FRAMES = math.rad(88), 150
 floorStub = FLOOR_Y
+local sweepLowest = math.huge
+for i = -SWEEP_FRAMES, SWEEP_FRAMES do
+	frame = aimAll(0, REST.tilt + SWEEP_LEAN * (1 - math.abs(i) / SWEEP_FRAMES), 1)
+	render:Fire(1)
+	allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
+		eachRibbon(f, carrier, function(c0: any, c1: any)
+			sweepLowest = math.min(sweepLowest, c0.Y, c1.Y)
+		end)
+		return true
+	end)
+end
+check(
+	sweepLowest >= FLOOR_Y - UNDER_FLOOR,
+	`a slow sweep keeps every far corner on or over the floor ({sweepLowest - FLOOR_Y})`
+)
 lowestCorner(aimAll(0, TILT_45, 1))
 local spreadOk = allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
 	local from, dir = axisOf(f.bindingKey)

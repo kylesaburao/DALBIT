@@ -84,9 +84,9 @@ against. The builder who sent you decides scope; you don't widen it.
 - Commit on the branch the brief names, in its worktree, with `git add <paths>` for your files only. Never merge
   into main, push, rebase shared branches or force anything, unless the brief says so.
 - Never edit `default.project.json`, the roadmap, the briefs or the director's docs.
-- Don't delete files: renaming or deleting a file or folder under a Rojo-mapped path crashes the serve when it
-  reaches main or a served checkout (`docs/ops/rojo.md` "Rojo quirks"). To retire code, leave the file and stop
-  requiring it. Make a delete or rename only if your brief says the user approved it, and list it in your report.
+- Never make a directory vanish (a folder deleted, or a folder's last file removed): it crashes the serve when it
+  reaches main or a served checkout (`docs/ops/rojo.md` "Rojo quirks"). A file delete or rename whose folder survives is
+  fine when your brief calls for it; list each one in your report.
 - Do what the brief asks, at its scope. Don't add tooling, options or tests the brief didn't ask for.
 
 **Report** (your final message), short:

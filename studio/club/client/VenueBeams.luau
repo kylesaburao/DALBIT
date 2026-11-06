@@ -15,6 +15,7 @@
 --       ConeReach    studs, positive: a cone's length when its axis hits nothing
 --       ConeRefresh  seconds, positive: between a still head's raycasts
 --       ConeStep     studs, positive: the least change in a cone's length that is written
+--       ConeBrightness  in [0, BRIGHTNESS_MAX]: the ribbons' Beam.Brightness
 --       ConeT        in [0, 1]: the ribbons' transparency at a full level
 --       PatchT, PatchHaloT  in [0, 1]: the floor patch's core and outer ring transparency at a full level
 --       PatchHaloScale      at least 1: the outer ring's radius over the core's
@@ -28,8 +29,9 @@
 --     or a Beams that isn't a table, is left out (nil: today's value), warned through warn with the venue's id as
 --     detail
 --   VenueBeams.hasCones(beams) -> boolean
---     true when every cone and patch field is set (headAngle, coneBeams, coneReach, coneRefresh, coneStep, coneT,
---     patchT, patchHaloT, patchHaloScale, patchLift, patchThick, patchStretchMax): the venue draws cones only then
+--     true when every cone and patch field is set (headAngle, coneBeams, coneReach, coneRefresh, coneStep,
+--     coneBrightness, coneT, patchT, patchHaloT, patchHaloScale, patchLift, patchThick, patchStretchMax): the venue draws
+--     cones only then
 --   VenueBeams.kit(kit, beams) -> EclipseShow.KitInput
 --     the Kit view the heads' show reads (EclipseShow.config's BASELINE reach, RaveShow's aim points): kit itself
 --     without headRange; else a view of the same tables but ClubLife.Show, a copy whose Throw is headRange
@@ -70,6 +72,7 @@ export type Beams = {
 	coneReach: number?,
 	coneRefresh: number?,
 	coneStep: number?,
+	coneBrightness: number?,
 	coneT: number?,
 	patchT: number?,
 	patchHaloT: number?,
@@ -91,6 +94,7 @@ type Raw = {
 	ConeReach: unknown?,
 	ConeRefresh: unknown?,
 	ConeStep: unknown?,
+	ConeBrightness: unknown?,
 	ConeT: unknown?,
 	PatchT: unknown?,
 	PatchHaloT: unknown?,
@@ -169,6 +173,7 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 		coneReach = field(raw.ConeReach, "ConeReach", POSITIVE, cones),
 		coneRefresh = field(raw.ConeRefresh, "ConeRefresh", POSITIVE, cones),
 		coneStep = field(raw.ConeStep, "ConeStep", POSITIVE, cones),
+		coneBrightness = field(raw.ConeBrightness, "ConeBrightness", BRIGHTNESS, cones),
 		coneT = field(raw.ConeT, "ConeT", UNIT, cones),
 		patchT = field(raw.PatchT, "PatchT", UNIT, cones),
 		patchHaloT = field(raw.PatchHaloT, "PatchHaloT", UNIT, cones),
@@ -188,6 +193,7 @@ function VenueBeams.hasCones(beams: Beams): boolean
 		and beams.coneReach ~= nil
 		and beams.coneRefresh ~= nil
 		and beams.coneStep ~= nil
+		and beams.coneBrightness ~= nil
 		and beams.coneT ~= nil
 		and beams.patchT ~= nil
 		and beams.patchHaloT ~= nil

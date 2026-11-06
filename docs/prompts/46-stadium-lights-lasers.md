@@ -200,6 +200,20 @@ Settled by the director so nothing is left open:
     surroundings must pass the plan checks. It ships in the second delivery, not holding the rig delivery. Item 25's
     swaps use the stairs only, and the incoming DJ sets off the walk's length before the track change (the user, the
     rec), so a counter is empty as briefly as possible.
+28. **After the stage lift** (b1's questions, the user, 2026-11-06): the plain concrete core stays as built (the rec). Staff
+    keep a pit teleport (the user; the rec was removing it): a staff teleport stop on the open pit floor, separate from any
+    lift, labelled B1 PIT as today, alongside B1 DOCK and B2 PLANT. The stop must be clear of the stair and the core.
+29. **Narrow beams** (the user, 2026-11-06: "It's still washed out in the playtest", then the rec). It replaces item 9 for
+    the cones and partly reverses brief 44 answers 3 and 5. Starting values, in the stadium's `Beams`: `HeadAngle` 14
+    (from 35), a new ribbon brightness of 1 (ribbons today copy the built core's 4), `ConeT` 0.9, and much softer floor
+    spots (`PatchT` 0.8, `PatchHaloT` 0.93). The cones still reach the floor. ECLIPSE doesn't change. The user judges
+    it live, and other values can follow without a rebuild.
+30. **Spread the overhead lights' aim** (the user, 2026-11-06: "Overlap is a bit too much, how could we deal with that",
+    then "Spread the aim"; the rec was softening the blend). The stadium's ring heads point at separate areas instead of
+    crossing, so each beam reads on its own, across the scenes, while still moving with the music. First find how much
+    each scene converges today, and report that to the director. Stadium only: ECLIPSE's scenes and data don't change.
+    This changes Hanmadang's movement data, so it follows the movement-data procedure with its own regeneration. The
+    user judges the result live; overlap isn't briefed as a number to hit.
 
 ## Checks and delivery
 

@@ -105,6 +105,8 @@ type Fake = {
 	drop: (() -> ())?,
 	connected: number,
 	on: boolean,
+	onClock: ((number?, number) -> ())?,
+	legs: { any }?,
 }
 
 -- fake adapters: bodies are tables, a walk is recorded and finishes only when the test calls its done
@@ -455,6 +457,144 @@ test("too many DJs: the unseated hype DJs are not spawned and it warns once", fu
 	eq(#f.warnings, 3, "NO_FREE_COUNTER once")
 	fire(f, 3)
 	eq(#f.warnings, 3, "and not again")
+end)
+
+-- a straight way from a green room to the deck, for the swaps
+local function swapOpts(f: Fake, track: VenueDjs.TrackId?): any
+	local o: any = opts(f, "stadium")
+	local d = table.clone(o.djs)
+	d.OnStage = 4
+	o.djs = d
+	o.track = track
+	local spots = {}
+	for i = 1, HYPE + 1 - d.OnStage do
+		table.insert(spots, { at = { x = -100 - i, y = 0, z = 0 }, yaw = 0 })
+	end
+	f.onClock = nil
+	f.legs = {}
+	o.swap = {
+		route = {
+			spots = spots,
+			gate = { hinge = { x = -90, y = 0, z = 0 }, width = 8, at = { x = -90, y = 0, z = 0 } },
+			body = { { x = -80, y = 0, z = 0 }, { x = CENTRE.x, y = CENTRE.y, z = HEIGHT } },
+		},
+		doorTime = 0,
+		clock = function(callback: (number?, number) -> ()): () -> ()
+			f.onClock = callback
+			return function()
+				f.onClock = nil
+			end
+		end,
+		adapters = {
+			speedOf = function(): number
+				return 8
+			end,
+			walkLeg = function(b: Body, point: Point, _: boolean, done: (boolean) -> ())
+				b.at = point
+				done(true)
+			end,
+			place = function() end,
+			settle = function() end,
+			pickAct = function() end,
+			holdDoor = function(done: () -> ())
+				done()
+			end,
+			releaseDoor = function() end,
+			warn = function(message: string)
+				table.insert(f.warnings, message)
+			end,
+		},
+	}
+	return o
+end
+
+test(
+	"swaps: the whole cast spawns, the DJs waiting off the counters, and a restart at a play finds the same",
+	function()
+		local f = fake()
+		local r = VenueDjs.new(swapOpts(f, nil))
+		assert(r ~= nil, "a runner")
+		eq(#f.bodies, 1 + HYPE, "the whole cast")
+		eq(r.assignment().castSize, 4, "the counters seat those on stage")
+		eq(f.bodies[6].at.x < -100, true, "a waiter in the green room")
+		eq(r.onCounter(2), true, "the first hype DJ at a counter")
+		eq(r.onCounter(5), false, "the fourth waits")
+		r.stop()
+		local g = fake()
+		local again = VenueDjs.new(swapOpts(g, 4))
+		assert(again ~= nil, "a runner")
+		eq(again.onCounter(2), false, "at play 4 the first hype DJ waits")
+		eq(again.onCounter(5), true, "and the fourth is on")
+		again.stop()
+	end
+)
+
+test("swaps: a change swaps the DJs, the first signal only names the track, and only those at counters drop", function()
+	local f = fake()
+	local r = VenueDjs.new(swapOpts(f, nil))
+	assert(r ~= nil, "a runner")
+	local track = assert(f.track, "track signal")
+	track("a2")
+	eq(r.onCounter(2), true, "the first signal swaps no one")
+	track("b1")
+	eq(r.onCounter(2), false, "the one on longest went")
+	eq(r.onCounter(5), true, "the one off longest came")
+	assert(f.drop, "drop signal")()
+	eq(#f.bodies[2].played, 0, "the DJ gone plays no drop")
+	eq(#f.bodies[5].played, 1, "the DJ come does")
+	eq(#f.bodies[1].played, 0, "the headliner keeps mixing")
+	r.stop()
+	eq(f.onClock, nil, "the clock is disconnected")
+end)
+
+test(
+	"swaps: a clock before the first track signal sets no one off, and every set-off is followed by its swap",
+	function()
+		local f = fake()
+		local r = VenueDjs.new(swapOpts(f, nil))
+		assert(r ~= nil, "a runner")
+		local waiter = f.bodies[5]
+		local spot = waiter.at
+		assert(f.onClock, "the clock")(0, 0)
+		eq(waiter.at, spot, "no set-off before the track is named")
+		local track = assert(f.track, "track signal")
+		track("a2")
+		assert(f.onClock, "the clock")(0, 0)
+		ok(waiter.at ~= spot, "named, it sets off")
+		track("b1")
+		eq(r.onCounter(2), false, "the change that follows swaps")
+		eq(r.onCounter(5), true, "the DJ set off takes the counter")
+		r.stop()
+	end
+)
+
+test("swaps: a key the lists don't hold still counts as the track playing", function()
+	local f = fake()
+	local r = VenueDjs.new(swapOpts(f, nil))
+	assert(r ~= nil, "a runner")
+	local track = assert(f.track, "track signal")
+	track("no such key")
+	eq(r.onCounter(2), true, "it names the track")
+	track("a2")
+	eq(r.onCounter(2), false, "the next key is a change")
+	eq(#f.warnings, 1, "the key warned")
+	track("no such key either")
+	eq(r.onCounter(3), false, "a key the lists don't hold is a change too")
+	r.stop()
+end)
+
+test("swaps: a route that can't make its paths warns and the DJs stay", function()
+	local f = fake()
+	local o = swapOpts(f, nil)
+	local d = table.clone(o.djs)
+	d.Lane = -2 * RADIUS -- the lane's radius below zero
+	o.djs = d
+	local r = VenueDjs.new(o)
+	assert(r ~= nil, "a runner")
+	eq(#f.bodies, 4, "only those on stage")
+	eq(#f.warnings >= 1, true, "warned")
+	ok(string.find(f.warnings[1], VenueDjs.REASON.NO_SWAPS, 1, true) ~= nil, "named: " .. f.warnings[1])
+	r.stop()
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
