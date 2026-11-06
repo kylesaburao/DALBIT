@@ -156,6 +156,20 @@ def _same_box(row_corners, box):
     return len(want) == len(got) and all(math.dist(a, b) <= FIT_TOL * 10 for a, b in zip(want, got))
 
 
+def _shoe_built(view, parts, shoe, pieces):
+    """The shoe's rows build its pieces (seoul_towers_roof_seat.shoe_pieces): a whole shoe one row as its box; a cut one
+    its lower box and, over it, wedges inside the box up to the box's top."""
+    if len(pieces) == 1:
+        return len(parts) == 1 and _same_box(view.corners(parts[0]), shoe)
+    (cx, cy, _), size, (rect, z0, z1) = shoe[RS.ENV_C], shoe[RS.ENV_S], pieces[0]
+    lower = dict(shoe, **{RS.ENV_C: (cx, cy, (z0 + z1) / 2), RS.ENV_S: (size[0], size[1], z1 - z0)})
+    rows = [view.corners(i) for i in parts]
+    fits = [all(RS.plan_dist(rect, p[:2]) <= FIT_TOL * 10 or G.inside(p[:2], rect) for p in c) for c in rows]
+    tops = max(p[2] for c in rows for p in c)
+    return (sum(1 for c in rows if len(c) == BOX_CORNERS and _same_box(c, lower)) == 1 and all(fits)
+            and abs(tops - RS.box_z(shoe)[1]) <= FIT_TOL * 10)
+
+
 def tower_windows(tables, key):
     """The tower's facade windows in the section's Facade table (every module's)."""
     return next((f.get("windows", []) for f in tables.get("Facade", {}).get("towers", []) if f["key"] == key), [])
@@ -217,6 +231,7 @@ def check_shoes(ctx, roof, view, plans, tables):
     out = []
     springs = list(roof.roof_springs(ctx))
     built = {s[RS.ENV_ID]: (s, sp, p) for p in plans for s, sp in p[RS.P_SHOES]}
+    pieces = {i: piece for p in plans for i, piece in p[RS.P_PIECES].items()}
     by_source = _parts_by_source(view)
     shoes = RS.shoes(ctx, roof)
     missing, misfit, off = [], [], []
@@ -225,7 +240,7 @@ def check_shoes(ctx, roof, view, plans, tables):
             missing.append(f"{spring[RS.SP_TOWER]} {spring[RS.SP_ROLE]}")
             continue
         parts = by_source.get(shoe[RS.ENV_ID], [])
-        if len(parts) != 1 or not _same_box(view.corners(parts[0]), shoe):
+        if not _shoe_built(view, parts, shoe, pieces[shoe[RS.ENV_ID]]):
             misfit.append(shoe[RS.ENV_ID])
         (px, py, pz), (dx, dy) = spring[RS.SP_POINT], spring[RS.SP_DIR]
         front = (shoe[RS.ENV_C][0] + dx * shoe[RS.ENV_S][0] / 2, shoe[RS.ENV_C][1] + dy * shoe[RS.ENV_S][0] / 2)
@@ -233,7 +248,7 @@ def check_shoes(ctx, roof, view, plans, tables):
             off.append(shoe[RS.ENV_ID])
     out.append((len(shoes) == len(springs) and not missing and not misfit and not off,
                 f"roof seat: {len(springs)} springs, each with its shoe in the rows ({missing} without, {misfit} "
-                f"not as shoe_box, {off} off the bearing face)"))
+                f"not as shoe_box and its cut, {off} off the bearing face)"))
     for p in plans:
         tower = p[RS.P_TOWER]
         for shoe, spring in p[RS.P_SHOES]:
@@ -341,15 +356,16 @@ def check_slot(ctx, roof, plans):
                     lost += 1
                     continue
                 worst = max(worst, abs(e - q[2]))
-        gaps = [RS.slot_gap(_layer(layers, q[2])[0], q, reach) for q in edge
-                if RS.on_glass(_layer(layers, q[2])[0], q, reach)]
-        off = max(abs(g - RS.SLOT_W) for g in gaps) if gaps else 0.0
+        on = [(q, _layer(layers, q[2])[0]) for q in edge if RS.on_glass(_layer(layers, q[2])[0], q, reach)]
+        off = max((min(abs(RS.slot_gap(ln, q, reach) - RS.SLOT_W), abs(RS.bridged_gap(ln, q, reach) - RS.SLOT_W))
+                   for q, ln in on), default=0.0)   # SLOT_W off the outline, or off its pockets' straight line
         out.append((lost == 0 and worst <= SLOT_TOL and off <= SLOT_TOL,
                     f"{tower['key']} slot: lit glass under every roof edge sample on the glass ({lost} without, "
                     f"{shod} at a shoe, {cut} where its straight runs cut a corner off SLOT_W; {front} edge spans in "
                     f"front of a rig member and {spined} where a spine passes, no slot), its line at most "
                     f"{worst:.3f} off the edge's (SLOT_TOL {SLOT_TOL}); the edge's points on the glass {off:.3f} off "
-                    f"SLOT_W {RS.SLOT_W} from the (stepped) outline, the least over the roof's band {reach:.2f} below "
+                    f"SLOT_W {RS.SLOT_W} from the outline or, passing a pocket, its bridged line (brief 43 answer 11: \"Run "
+                    f"straight past\"), the least over the roof's band {reach:.2f} below "
                     f"the edge"))
     return out
 
