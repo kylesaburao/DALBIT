@@ -103,13 +103,15 @@ def test_tables(ctx, prod):
 
 
 def test_house_heads(prod):
-    """The house rings' heads: the production ring's count on each, ids and BindingKeys continuing the 72 heads'
-    numbering ring by ring, each hung under its house ring's underside, the archive heads keeping Head001..072."""
+    """Every ring keeps one head place in RING_HEAD_KEEP_EVERY: the house rings' ids and BindingKeys continuing the 72
+    places' numbering ring by ring, each hung under its house ring's underside; the pylon heads keep Head001..024, the
+    archive ring heads the numbers of their places from Head025."""
     house = [r for r in prod["Rig"]["Rings"] if r["Role"] == rings.NEW_RING_ROLE]
     heads = [f for f in prod["Fixtures"] if f["Family"] == sp.FAMILY["Head"]]
     per = sum(1 for f in heads if f["Mount"] == prod["Rig"]["Rings"][0]["Id"])
     mine = [f for f in heads if f["Mount"] in {r["Id"] for r in house}]
-    numbers = list(range(rings.NEW_HEAD_FIRST, rings.NEW_HEAD_FIRST + per * len(house)))
+    keep = rings.RING_HEAD_KEEP_EVERY
+    numbers = list(range(rings.NEW_HEAD_FIRST, rings.NEW_HEAD_FIRST + keep * per * len(house), keep))
     expect([f["Id"] for f in mine] == [rings.NEW_HEAD_ID % n for n in numbers], "house heads' ids in order")
     expect([f["BindingKey"] for f in mine] == [rings.NEW_HEAD_KEY % n for n in numbers], "house heads' BindingKeys")
     expect([f["Mount"] for f in mine] == [r["Id"] for r in house for _ in range(per)], "%d heads per house ring" % per)
@@ -117,8 +119,11 @@ def test_house_heads(prod):
     expect(all(f["Position"]["z"] < under[f["Mount"]] and f["Tilt"] == -90 for f in mine),
            "house heads hang under their rings, resting straight down")
     rest = [f["BindingKey"] for f in heads if f not in mine]
-    expect(rest == [sp.BINDING_KEY % (sp.FAMILY["Head"], n) for n in range(1, len(rest) + 1)],
+    pylon = sum(1 for f in heads if f["Group"] == sp.GROUP["Pylon"])
+    places = list(range(1, pylon + 1)) + list(range(pylon + 1, pylon + keep * per + 1, keep))
+    expect(rest == [sp.BINDING_KEY % (sp.FAMILY["Head"], n) for n in places],
            "the archive heads keep their BindingKeys")
+    expect(per == sum(1 for f in heads if f["Mount"] == house[0]["Id"]), "every ring keeps as many heads")
 
 
 def test_strips(prod):
@@ -231,12 +236,12 @@ def test_entrances():
 
 def test_client(data):
     for key in ("Names", "Fixtures", "Zones", "HeadLimits", "HeadRest", "SoundPoints", "Spots", "ArchDomains",
-                "LaserBeams"):
+                "LaserBeams", "LaserMinZ"):
         expect(key in data, "client has " + key)
     expect(data.get("LaserBeams") == fixtures.LASER["BEAMS"],
            "client LaserBeams is the laser fan's beam count, got %r" % (data.get("LaserBeams"),))
     row_keys = {"Id", "Family", "Group", "Sector", "Station", "Pylon", "Position", "Yaw", "Tilt", "Azimuth", "Mount",
-                "BindingKey", "Zone"}
+                "BindingKey", "Zone", "Aim", "Fan", "Rise", "Reach", "AimSpeaker"}
     expect(all(set(r) == row_keys for r in data["Fixtures"]), "client fixture rows share the contract's keys")
     expect(all((r["Pylon"] != sp.NO_PYLON) == (r["Group"] == "pylon") for r in data["Fixtures"]),
            "Pylon set on pylon rows only")
