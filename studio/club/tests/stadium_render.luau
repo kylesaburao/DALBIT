@@ -3972,6 +3972,7 @@ do
 	StadiumStrobes.write(noBars, false)
 	check(warnedWith("StadiumStrobes") == 1, `no light bound warns once ({#Mock.warnings})`)
 	check(StadiumStrobes.count(noBars) == 0, "a rig with no bar binds no light")
+end
 
 -- the DJ front lights over a stub counter
 do
