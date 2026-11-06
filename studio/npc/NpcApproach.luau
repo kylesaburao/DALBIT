@@ -11,8 +11,12 @@
 --                                        -- (2 the path agent's, 1 a body's, 0 none); the sides' points with room, the
 --                                        -- path agent's first, else the first ring's (ring(i), i = 1 to rings) with
 --                                        -- any, its first with the path agent's room or else its first with a body's
+--   NpcApproach.wayOut(x, z, radius)     -- where the path agent's box stands for an approach at flat offset x, z from its
+--                                        -- seat: radius further out along the offset (pure; below)
 --   NpcApproach.roomNear(npc)            -- where to step out to when npc stands in a pocket narrower than the path agent
 --                                        -- (a stool's side), or nil (below)
+--   NpcApproach.stageFor(goal, cfg, hasPath) -- the open floor to walk to for a goal the navmesh does not reach (a slot
+--                                        -- between two chairs), for a straight walk in from there, or nil (below)
 --
 -- A seat's floorBy points come from its furniture, floor and walls, which stay put, so each is found once (SeatMemo, per
 -- seat, offset and cfg) and kept while the seat's CFrame and Size are unchanged; a moved seat's are found again, and a
@@ -20,9 +24,12 @@
 -- they pass cfg.FloorExclude, every player's character and any other body they meet, so nothing that moves is kept.
 -- Bodies are checked live, by NpcCast.clear, each time.
 --
--- An approach point with room for the path agent (a 2 * AgentRadius box clear, so it is on the navmesh) is preferred to
--- one with room for a body alone (StandRoom): a walk from a point in a pocket narrower than the agent (a stool's side
--- against a rail) finds no path. A walker that found none from such a pocket steps out of it to roomNear's point.
+-- An approach point with room for the path agent is preferred to one with room for a body alone (StandRoom). The agent's
+-- 2 * AgentRadius box is measured from the point outward (wayOut), away from the seat, since a point ApproachGap off the
+-- seat's edge always has the seat inside a box centred on it: a walk ends on such a point from the navmesh just past it,
+-- while a pocket narrower than the agent (a stool's side against a rail) has no navmesh near and finds no path, to it or
+-- from it. A walker that found none from such a pocket steps out of it to roomNear's point. A goal in such a pocket is
+-- walked into from stageFor's point.
 -- Counts (WalkStats): approaches (calls), floorHits (floorBy calls answered from what was kept).
 -- Mirror of studio/npc/NpcApproach.luau in the project folder.
 local NpcBody = require("./NpcBody")
@@ -65,6 +72,14 @@ function NpcApproach.floorBy(seat: BasePart, off: Vector3, cfg: Cfg): Vector3?
 		WalkStats.stats.floorHits += 1
 	end
 	return p
+end
+
+function NpcApproach.wayOut(x: number, z: number, radius: number): (number, number)
+	local len = math.sqrt(x * x + z * z)
+	if len <= 0 then
+		return 0, 0
+	end
+	return x / len * radius, z / len * radius
 end
 
 function NpcApproach.choose<C, P>(sides: { C }, rings: number, ring: (number) -> { C }, fit: (C) -> (P?, number)): { P }
@@ -112,7 +127,7 @@ end
 -- offsets extra (the caller's: a curved bench's opening, SeatGroups.mouth) and ApproachGap past its front edge (its
 -- LookVector, the way a sitter faces), either side and its back, in that order (a front under a table, a side against
 -- the next chair or a back against the bench's own back has no room), those with room for the path agent (a
--- 2 * AgentRadius box) first; with none of those, the nearest ring round it with one (StandRings of them, the first
+-- 2 * AgentRadius box from the point outward, wayOut) first; with none of those, the nearest ring round it with one (StandRings of them, the first
 -- ApproachGap past its longest half-side, each next StandRoom further out, StandDirs points each: a seat inside a bench
 -- or booth is reached from its open end), its first point with room for the path agent, else its first with room for a
 -- body (choose). Empty when there is none. Its floorBy points are kept; the room is checked on every call
@@ -126,7 +141,8 @@ function NpcApproach.approaches(seat: BasePart, cfg: Cfg, extra: { Vector3 }?): 
 		if p == nil or not NpcCast.clear(p, cfg) then
 			return nil, ROOM.None
 		end
-		return p, if NpcCast.clear(p, cfg, wide) then ROOM.Agent else ROOM.Body
+		local ox, oz = NpcApproach.wayOut(off.X, off.Z, cfg.AgentRadius)
+		return p, if NpcCast.clear(p + Vector3.new(ox, 0, oz), cfg, wide) then ROOM.Agent else ROOM.Body
 	end
 	local sides: { Vector3 } = if extra ~= nil then table.clone(extra) else {}
 	-- each face's way out and its half-depth: front, either side, back
@@ -177,6 +193,45 @@ function NpcApproach.roomNear(npc: Npc): Vector3?
 	return NpcApproach.choose({}, cfg.StandRings, function(i: number): { Vector3 }
 		return ringAt(cfg, i * cfg.StandRoom)
 	end, fit)[1]
+end
+
+-- where to walk to for goal (a floor point) when no path reaches it, as in a slot between two chairs narrower than the
+-- navmesh's voxels can pass: the nearest floor point round it on StandRings rings VoxelSize apart from VoxelSize out,
+-- StandDirs points each, on goal's level, with room for the path agent and half a voxel more (so it is no slot itself),
+-- a body's box clear all the way straight to goal, and hasPath(point) true, asked of StandRings points at most (each a
+-- planned path); nil when none is
+function NpcApproach.stageFor(goal: Vector3, cfg: Cfg, hasPath: (Vector3) -> boolean): Vector3?
+	local room = 2 * cfg.AgentRadius + cfg.VoxelSize / 2
+	local above = cfg.AgentHeight / 2
+	local h = cfg.AgentHeight - cfg.StandStep
+	local body = Vector3.new(cfg.StandRoom, h, cfg.StandRoom)
+	local asked = 0
+	for i = 1, cfg.StandRings do
+		for _, off in ringAt(cfg, i * cfg.VoxelSize) do
+			local p = NpcCast.floorUnder(goal + off, above, cfg)
+			if
+				p ~= nil
+				and math.abs(p.Y - goal.Y) <= cfg.StandStep
+				and NpcCast.clear(p, cfg, room)
+				and NpcCast.castBlock(
+						CFrame.new(p + Vector3.new(0, cfg.StandStep + h / 2, 0)),
+						body,
+						goal - p - Vector3.new(0, goal.Y - p.Y, 0),
+						cfg
+					)
+					== nil
+			then
+				if hasPath(p) then
+					return p
+				end
+				asked += 1
+				if asked >= cfg.StandRings then
+					return nil
+				end
+			end
+		end
+	end
+	return nil
 end
 
 return table.freeze(NpcApproach)

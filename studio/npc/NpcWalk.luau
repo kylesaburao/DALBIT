@@ -60,6 +60,8 @@
 --   NpcWalk.roomNear(npc)            -- where to step out to when npc stands in a pocket narrower than the path agent
 --                                    -- (a stool's side): the nearest floor point round it with the path agent's room,
 --                                    -- in sight; nil when it has that room where it stands, or none is near (below)
+--   NpcWalk.stageFor(npc, goal)      -- the open floor to walk to for a goal no path reaches, for a straight walk in from
+--                                    -- there (NpcApproach.stageFor, each candidate planned from where npc stands), or nil
 --   NpcWalk.clear(p, cfg, room, pastPlayers) -- whether a body can stand at p (a floor point): no collidable part but
 --                                    -- the caller's NPCs (and players' characters when pastPlayers) in a box room wide
 --                                    -- (StandRoom when nil) from StandStep over the floor to AgentHeight
@@ -79,6 +81,8 @@
 --                                    -- the path agent's, 1 a body's, 0 none); the sides' points with room, the path
 --                                    -- agent's first, else the first ring's (ring(i), i = 1 to rings) with any, its
 --                                    -- first with the path agent's room or else its first with a body's
+--   NpcWalk.wayOut(x, z, radius)     -- where the path agent's box stands for an approach at flat offset x, z from its
+--                                    -- seat (NpcApproach.wayOut, pure)
 --   NpcWalk.stepOut(npc)             -- out of a pocket narrower than the path agent to roomNear's point (stepOff),
 --                                    -- counted as stepOuts; true when it stepped, false when it had room or none is
 --                                    -- near
@@ -218,6 +222,7 @@ NpcWalk.fitsWith = NpcCast.fitsWith
 NpcWalk.floorBy = NpcApproach.floorBy
 NpcWalk.choose = NpcApproach.choose
 NpcWalk.approaches = NpcApproach.approaches
+NpcWalk.wayOut = NpcApproach.wayOut
 NpcWalk.roomNear = NpcApproach.roomNear
 NpcWalk.party = NpcParty.party
 
@@ -339,6 +344,13 @@ function NpcWalk.waypoints(cfg, from, to)
 		return nil
 	end
 	return path:GetWaypoints()
+end
+
+function NpcWalk.stageFor(npc, goal)
+	local cfg = npc.cfg
+	return NpcApproach.stageFor(goal, cfg, function(p: Vector3): boolean
+		return NpcWalk.waypoints(cfg, npc.root.Position, p) ~= nil
+	end)
 end
 
 -- a step aside from the nearest player within AvoidRadius ahead of the walker, or nil
