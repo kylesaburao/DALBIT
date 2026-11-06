@@ -1,0 +1,257 @@
+{
+  "release": "43f0dd2458dc45d1f0000c385b83ac601f4ed358",
+  "placeId": 104997607967276,
+  "model": "GPT-6.1 Sol, high requested; explicit Sonnet waiver",
+  "readmeCoverage": "1-250,251-500,501-1000,1001-1500,1501-2000,2001-2500,2501-3000,3001-3500,3501-4000,4001-4500,4501-5000,5001-5500,5501-6000,6001-6500,6501-7000,7001-7484; refreshed1760-1784 after68561871; initial combined truncation resolved by full separate range rereads",
+  "results": {
+    "studios": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"studios\":[{\"id\":\"210641bd-9888-4220-b8f3-ba75848fe02f\",\"name\":\"MOONLIGHT (placeId: 104997607967276)\"},{\"id\":\"f3ab8759-a2cd-4416-afa9-f54486fef43e\",\"name\":\"TestPlace (placeId: 135283198056591)\"}]}"
+        }
+      ],
+      "isError": false
+    },
+    "stateBefore": {
+      "status": "fulfilled",
+      "value": {
+        "content": [
+          {
+            "type": "text",
+            "text": "- Current Studio Mode: Edit\n- Available DataModels: Edit\n- Focused DataModel in the viewport: Edit"
+          }
+        ],
+        "isError": false
+      }
+    },
+    "consoleBefore": {
+      "status": "fulfilled",
+      "value": {
+        "content": [
+          {
+            "type": "text",
+            "text": "[TRUNCATED DUE TO LENGTH LIMIT]\nClubLifeDancer: Nara set onto its spot: Stuck\nNpcWalk: Seojin Stuck at plan 107.5,103.4 to 155.1,184.0: waypoint 3 of 33 at plan 112.0,101.5, 0 bodies within 4.0 of it, formation Released, floor 151, 0 retries, no step out\nNpcWalk: Iris Stuck at plan 1681.8,-106.9 to 1720.0,-156.0: waypoint 3 of 18 at plan 1685.4,-111.5, 0 bodies within 4.0 of it, formation Alone, floor G, 0 retries, no step out\nNpcWalk: Nabi Stuck at plan 1696.6,-245.1 to 1704.0,-248.0: waypoint 3 of 4 at plan 1702.1,-247.2, 0 bodies within 4.0 of it, formation Alone, floor G, 0 retries, no step out\nNpcWalk: Yuki Stuck at plan 191.0,155.1 to 195.0,158.0: waypoint 3 of 3 at plan 195.0,158.0, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nClubLifeDancer: Yuki set onto its spot: Stuck\nNpcWalk: Leila Stuck at plan 1723.3,-158.7 to 1748.0,-204.0: waypoint 3 of 16 at plan 1726.7,-163.5, 0 bodies within 4.0 of it, formation Alone, floor G, 0 retries, no step out\nNpcWalk: Amara Stuck at plan 228.8,179.1 to 74.4,141.5: waypoint 3 of 66 at plan 228.8,173.0, 0 bodies within 4.0 of it, formation Released, floor 151, 0 retries, no step out\nLife: Amara set onto its place (Gather): Stuck (from plan 228.8,179.1 to plan 74.4,141.5, last venue Hwa)\nNpcWalk: Hana Stuck at plan 230.6,180.0 to 74.4,136.0: waypoint 3 of 65 at plan 230.1,172.2, 0 bodies within 4.0 of it, formation Released, floor 151, 0 retries, stepped out\nLife: Hana set onto its place (Gather): Stuck (from plan 230.6,180.0 to plan 74.4,136.0, last venue Hwa)\nNpcWalk: Dongwook Stuck at plan 24.9,172.2 to 91.5,207.4: waypoint 3 of 25 at plan 32.9,172.5, 2 bodies within 4.0 of it, formation Alone, floor 151, 0 retries, no step out\nNpcWalk: Nayeon Stuck at plan 61.3,132.5 to 61.6,120.5: waypoint 2 of 5 at plan 60.4,128.6, 1 bodies within 4.0 of it, formation Leader, floor 150, 0 retries, stepped out\nLife: Nayeon set onto its place (Gather): Stuck (from plan 61.3,132.5 to plan 61.6,120.5, last venue nil)\nNpcWalk: Ryota Stuck at plan 97.0,103.1 to 169.2,184.0: waypoint 2 of 39 at plan 101.0,102.9, 1 bodies within 4.0 of it, formation Alone, floor 151, 0 retries, no step out\nLife: Ryota set onto its place (Post): Stuck (from plan 97.0,103.1 to plan 169.2,184.0, last venue nil)\nNpcWalk: Hyunsu Stuck at plan 1944.9,-200.7 to 1744.0,-220.0: waypoint 3 of 54 at plan 1938.8,-200.0, 0 bodies within 4.0 of it, formation Alone, floor G, 0 retries, no step out\nNpcWalk: Chaewon Stuck at plan 61.8,137.9 to 61.6,131.0: waypoint 2 of 3 at plan 61.7,133.9, 0 bodies within 4.0 of it, formation Released, floor 150, 0 retries, no step out\nLife: Chaewon set onto its place (Gather): Stuck (from plan 61.8,137.9 to plan 61.6,131.0, last venue nil)\nNpcWalk: Minho Stuck at plan 48.6,43.7 to 25.0,171.0: waypoint 2 of 37 at plan 46.5,47.2, 0 bodies within 4.0 of it, formation Alone, floor 151, 0 retries, no step out\nLife: ServerSouth set onto its place (Post): Stuck (from plan 48.6,43.7 to plan 25.0,171.0, last venue nil)\nNpcWalk: Jungwoo Stuck at plan 102.2,151.8 to 33.0,171.0: waypoint 3 of 23 at plan 99.8,156.7, 0 bodies within 4.0 of it, formation Alone, floor 151, 0 retries, no step out\nLife: ServerTerrace set onto its place (Post): Stuck (from plan 102.2,151.8 to plan 33.0,171.0, last venue Hwa)\nNpcWalk: Ayaka Stuck at plan 187.0,176.3 to 187.0,178.0: waypoint 3 of 3 at plan 187.0,178.0, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nClubLifeDancer: Ayaka set onto its spot: Stuck\nNpcWalk: Gun Stuck at plan 61.6,129.2 to 61.6,125.5: waypoint 2 of 2 at plan 61.6,125.5, 0 bodies within 4.0 of it, formation Released, floor 150, 0 retries, no step out\nLife: Gun set onto its place (Gather): Stuck (from plan 61.6,129.2 to plan 61.6,125.5, last venue nil)\nNpcWalk: Jiseul Stuck at plan 202.1,158.2 to 231.4,197.3: waypoint 3 of 15 at plan 205.9,165.2, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nClubLifeDancer: Jiseul could not reach a seat: Stuck (from 202, 161 to 235, 192)\nNpcWalk: Tomas Stuck at plan 1948.7,-200.8 to 1708.0,-152.0: waypoint 3 of 65 at plan 1940.7,-200.8, 0 bodies within 4.0 of it, formation Alone, floor G, 0 retries, no step out\nNpcWalk: Wei Stuck at plan 193.9,194.7 to 199.5,220.8: waypoint 3 of 8 at plan 195.6,202.5, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nNpcWalk: Soomin Stuck at plan 185.1,108.1 to 184.0,107.0: waypoint 4 of 4 at plan 184.0,107.0, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nClubLifeDancer: Soomin set onto its spot: Stuck\nNpcWalk: Siwoo Stuck at plan 186.4,161.0 to 199.0,154.0: waypoint 3 of 6 at plan 191.4,158.3, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nLife: Siwoo set onto its place (Spot): Stuck (from plan 186.4,161.0 to plan 199.0,154.0, last venue nil)\nNpcWalk: Yejin Stuck at plan 23.3,170.2 to 21.0,171.0: waypoint 2 of 2 at plan 21.0,171.0, 0 bodies within 4.0 of it, formation Alone, floor 151, 0 retries, no step out\nNpcWalk: Yuki Stuck at plan 183.0,110.1 to 188.0,111.0: waypoint 3 of 3 at plan 188.0,111.0, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nClubLifeDancer: Yuki set onto its spot: Stuck\nNpcWalk: Noor Stuck at plan 51.9,123.0 to 73.5,111.0: waypoint 2 of 10 at plan 55.9,123.1, 0 bodies within 4.0 of it, formation Alone, floor 151, 0 retries, no step out\nLife: Noor set onto its place (Greet): Stuck (from plan 51.9,123.0 to plan 73.5,111.0, last venue nil)\nNpcWalk: Nina Stuck at plan 1630.1,-63.7 to 1680.0,-156.0: waypoint 3 of 28 at plan 1633.2,-69.3, 0 bodies within 4.0 of it, formation Alone, floor G, 0 retries, no step out\nNpcWalk: Doyun Stuck at plan 1888.7,-204.8 to 1656.0,-220.0: waypoint 3 of 66 at plan 1882.5,-206.1, 0 bodies within 4.0 of it, formation Alone, floor G, 0 retries, no step out\nNpcWalk: Lina Stuck at plan 196.6,187.6 to 199.0,190.0: waypoint 3 of 3 at plan 199.0,190.0, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nClubLifeDancer: Lina set onto its spot: Stuck\nNpcWalk: Sena Stuck at plan 199.0,183.7 to 199.0,182.0: waypoint 2 of 2 at plan 199.0,182.0, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nClubLifeDancer: Sena set onto its spot: Stuck\nNpcWalk: Jihoon Stuck at plan 185.6,109.4 to 188.0,107.0: waypoint 3 of 3 at plan 188.0,107.0, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nClubLifeDancer: Jihoon set onto its spot: Stuck\nNpcWalk: Taemin Stuck at plan 201.2,174.0 to 203.0,174.0: waypoint 2 of 2 at plan 203.0,174.0, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nClubLifeDancer: Taemin set onto its spot: Stuck\nNpcWalk: Yui Stuck at plan 188.7,171.7 to 191.0,174.0: waypoint 3 of 3 at plan 191.0,174.0, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nClubLifeDancer: Yui set onto its spot: Stuck\nNpcWalk: Minho Stuck at plan 68.9,167.0 to 41.0,212.6: waypoint 2 of 28 at plan 65.0,168.1, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nNpcWalk: Kaito Stuck at plan 195.0,151.8 to 195.0,146.0: waypoint 3 of 3 at plan 195.0,146.0, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nClubLifeDancer: Kaito set onto its spot: Stuck\nNpcWalk: Rina NoPath at plan 74.4,125.5 to 84.1,126.0: no waypoint (no path), 0 bodies within 4.0 of the goal, formation Alone, floor 151, 0 retries, no step out\nNpcWalk: Joonho NoPath at plan 74.4,131.0 to 84.1,120.0: no waypoint (no path), 0 bodies within 4.0 of the goal, formation Alone, floor 151, 0 retries, no step out\nNpcWalk: Kenta Stuck at plan 1948.6,-199.1 to 1692.0,-152.0: waypoint 2 of 68 at plan 1944.7,-200.1, 0 bodies within 4.0 of it, formation Alone, floor G, 0 retries, no step out\nNpcWalk: Amara NoPath at plan 73.6,139.6 to 87.1,123.0: no waypoint (no path), 0 bodies within 4.0 of the goal, formation Alone, floor 151, 0 retries, stepped out\nNpcWalk: Hana NoPath at plan 75.2,134.1 to 84.1,123.0: no waypoint (no path), 0 bodies within 4.0 of the goal, formation Alone, floor 151, 0 retries, stepped out\nNpcWalk: Haerin Stuck at plan 191.0,151.9 to 191.0,154.0: waypoint 2 of 2 at plan 191.0,154.0, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nClubLifeDancer: Haerin set onto its spot: Stuck\nNpcWalk: Nara Stuck at plan 187.5,160.3 to 187.0,158.0: waypoint 2 of 2 at plan 187.0,158.0, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nClubLifeDancer: Nara set onto its spot: Stuck\nNpcWalk: Hyewon Stuck at plan 189.0,162.0 to 187.0,162.0: waypoint 2 of 2 at plan 187.0,162.0, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nClubLifeDancer: Hyewon set onto its spot: Stuck\nNpcWalk: Wonho Stuck at plan 186.6,69.3 to 167.0,72.0: waypoint 3 of 6 at plan 178.7,70.4, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, stepped out\nNpcWalk: Dongwook Stuck at plan 102.1,164.8 to 58.4,167.0: waypoint 2 of 12 at plan 98.1,165.0, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nLife: ServerLowerA set onto its place (Post): Stuck (from plan 102.1,164.8 to plan 58.4,167.0, last venue nil)\nNpcWalk: Taeho Stuck at plan 109.0,101.1 to 154.8,184.0: waypoint 3 of 33 at plan 115.1,101.9, 0 bodies within 4.0 of it, formation Alone, floor 151, 0 retries, no step out\nLife: Taeho set onto its place (Post): Stuck (from plan 109.0,101.1 to plan 154.8,184.0, last venue nil)\nNpcWalk: Dongwook Stuck at plan 25.0,172.5 to 88.9,195.8: waypoint 3 of 21 at plan 33.0,172.6, 3 bodies within 4.0 of it, formation Alone, floor 151, 0 retries, no step out\nNpcWalk: Riko Stuck at plan 187.0,175.4 to 203.0,178.0: waypoint 3 of 6 at plan 192.9,176.4, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nLife: Riko set onto its place (Spot): Stuck (from plan 187.0,175.4 to plan 203.0,178.0, last venue nil)\nNpcWalk: Nayeon Stuck at plan 61.6,120.5 to 61.6,142.1: waypoint 3 of 7 at plan 61.6,128.5, 2 bodies within 4.0 of it, formation Leader, floor 150, 0 retries, no step out\nLife: Nayeon set onto its place (Gather): Stuck (from plan 61.6,120.5 to plan 61.6,142.1, last venue nil)\nNpcWalk: Sora Stuck at plan 30.0,172.1 to 21.0,171.0: waypoint 3 of 4 at plan 22.0,171.1, 3 bodies within 4.0 of it, formation Alone, floor 151, 0 retries, no step out\nNpcWalk: Kyungsoo Stuck at plan 22.4,161.7 to 41.0,156.0: waypoint 3 of 6 at plan 30.1,159.3, 0 bodies within 4.0 of it, formation Alone, floor 151, 0 retries, stepped out\nNpcWalk: Hyein Stuck at plan 102.9,37.9 to 74.4,120.5: waypoint 3 of 63 at plan 109.0,33.6, 0 bodies within 4.0 of it, formation Leader, floor 150, 0 retries, stepped out\nLife: Hyein set onto its place (Gather): Stuck (from plan 102.9,37.9 to plan 74.4,120.5, last venue Hwa)\nNpcWalk: Chaewon Stuck at plan 61.6,132.1 to 51.9,141.0: waypoint 3 of 8 at plan 61.9,139.0, 1 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nNpcWalk: Jungwoo Stuck at plan 33.0,171.0 to 154.1,180.0: waypoint 2 of 66 at plan 37.0,170.8, 1 bodies within 4.0 of it, formation Alone, floor 151, 0 retries, no step out\nNpcWalk: Seulgi Stuck at plan 79.4,166.5 to 63.1,167.0: waypoint 3 of 6 at plan 72.4,166.5, 2 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nLife: ServerLowerB set onto its place (Post): Stuck (from plan 79.4,166.5 to plan 63.1,167.0, last venue nil)\nNpcWalk: Minho Stuck at plan 24.3,170.7 to 21.0,171.0: waypoint 3 of 3 at plan 21.0,171.0, 1 bodies within 4.0 of it, formation Alone, floor 151, 0 retries, no step out\nNpcWalk: Dahee Stuck at plan 101.3,37.9 to 74.4,131.0: waypoint 3 of 64 at plan 107.9,34.3, 0 bodies within 4.0 of it, formation Released, floor 150, 0 retries, stepped out\nLife: Dahee set onto its place (Gather): Stuck (from plan 101.3,37.9 to plan 74.4,131.0, last venue Hwa)\nNpcWalk: Chaeyoung Stuck at plan 102.2,38.0 to 74.4,125.5: waypoint 3 of 62 at plan 108.7,33.8, 0 bodies within 4.0 of it, formation Released, floor 150, 0 retries, no step out\nLife: Chaeyoung set onto its place (Gather): Stuck (from plan 102.2,38.0 to plan 74.4,125.5, last venue Hwa)\nNpcWalk: Yusuf Stuck at plan 1947.7,-200.9 to 1652.0,-192.0: waypoint 3 of 88 at plan 1940.7,-200.8, 0 bodies within 4.0 of it, formation Alone, floor G, 0 retries, no step out\nDataStoreService: StudioAccessToApisNotAllowed: Studio access to APIs is not allowed. API: GetAsync, Data Store: DalbitProfile\nNpcWalk: Wonho Stuck at plan 186.6,69.3 to 188.0,67.9: waypoint 2 of 2 at plan 188.0,67.9, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nLife: UmbraBartender set onto its place (Post): Stuck (from plan 186.6,69.3 to plan 188.0,67.9, last venue nil)\nNpcWalk: Dongwook Stuck at plan 25.1,172.7 to 27.0,171.0: waypoint 2 of 2 at plan 27.0,171.0, 2 bodies within 4.0 of it, formation Alone, floor 151, 0 retries, no step out\nLife: ServerDining set onto its place (Post): Stuck (from plan 25.1,172.7 to plan 27.0,171.0, last venue nil)\nNpcWalk: Amara Stuck at plan 73.6,139.6 to 74.4,141.5: waypoint 2 of 2 at plan 74.4,141.5, 0 bodies within 4.0 of it, formation Released, floor 151, 0 retries, no step out\nLife: Amara set onto its place (Gather): Stuck (from plan 73.6,139.6 to plan 74.4,141.5, last venue nil)\nNpcWalk: Hana Stuck at plan 75.2,134.1 to 74.4,136.0: waypoint 2 of 2 at plan 74.4,136.0, 1 bodies within 4.0 of it, formation Released, floor 151, 0 retries, no step out\nLife: Hana set onto its place (Gather): Stuck (from plan 75.2,134.1 to plan 74.4,136.0, last venue nil)\nNpcWalk: Yejin Stuck at plan 22.8,170.2 to 21.0,171.0: waypoint 2 of 2 at plan 21.0,171.0, 1 bodies within 4.0 of it, formation Alone, floor 151, 0 retries, no step out\nNpcWalk: Gary Stuck at plan 50.1,133.7 to 87.0,110.5: waypoint 3 of 15 at plan 56.9,133.3, 0 bodies within 4.0 of it, formation Alone, floor 151, 0 retries, stepped out\nLife: Gary set onto its place (Photo): Stuck (from plan 50.1,133.7 to plan 87.0,110.5, last venue nil)\nNpcWalk: Hayoon Stuck at plan 51.9,133.5 to 61.6,146.5: waypoint 3 of 8 at plan 59.9,134.2, 0 bodies within 4.0 of it, formation Alone, floor 151, 0 retries, no step out\nLife: Hayoon set onto its place (Lobby): Stuck (from plan 51.9,133.5 to plan 61.6,146.5, last venue nil)\nNpcWalk: Kyungsoo Stuck at plan 22.4,161.7 to 21.0,163.1: waypoint 2 of 2 at plan 21.0,163.1, 0 bodies within 4.0 of it, formation Alone, floor 151, 0 retries, no step out\nLife: PassCook set onto its place (Post): Stuck (from plan 22.4,161.7 to plan 21.0,163.1, last venue nil)\nNpcWalk: Rin Stuck at plan 230.3,139.9 to 203.0,186.0: waypoint 3 of 16 at plan 224.3,145.1, 0 bodies within 4.0 of it, formation Alone, floor 150, 2 retries, stepped out\nClubLifeDancer: Rin set onto a dancing spot: Stuck (walked from 230,4,-140 to 203,-2,-186; room at its feet or none near)\nNpcWalk: Jimin Stuck at plan 53.3,135.1 to 61.6,142.1: waypoint 3 of 6 at plan 61.3,134.2, 0 bodies within 4.0 of it, formation Alone, floor 151, 0 retries, stepped out\nLife: Jimin set onto its place (Lobby): Stuck (from plan 53.3,135.1 to plan 61.6,142.1, last venue nil)\nNpcWalk: Jaebeom Stuck at plan 50.9,131.7 to 61.6,131.0: waypoint 3 of 4 at plan 58.5,131.3, 0 bodies within 4.0 of it, formation Alone, floor 151, 0 retries, stepped out\nLife: Jaebeom set onto its place (Lobby): Stuck (from plan 50.9,131.7 to plan 61.6,131.0, last venue nil)\nNpcWalk: Sora Stuck at plan 30.0,172.1 to 21.0,171.0: waypoint 3 of 4 at plan 22.0,171.1, 2 bodies within 4.0 of it, formation Alone, floor 151, 0 retries, no step out\nNpcWalk: Noor Stuck at plan 73.5,111.0 to 220.9,61.2: waypoint 2 of 59 at plan 77.4,109.9, 1 bodies within 4.0 of it, formation Alone, floor 151, 0 retries, no step out\nNpcWalk: Hyerin Stuck at plan 1948.6,-199.4 to 1652.0,-208.0: waypoint 3 of 85 at plan 1940.6,-199.3, 0 bodies within 4.0 of it, formation Alone, floor G, 0 retries, no step out\nNpcWalk: Yuki Stuck at plan 185.5,109.0 to 184.0,107.0: waypoint 3 of 3 at plan 184.0,107.0, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nClubLifeDancer: Yuki set onto its spot: Stuck\nNpcWalk: Soomin Stuck at plan 185.1,105.6 to 192.0,107.0: waypoint 2 of 3 at plan 189.0,107.0, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nClubLifeDancer: Soomin set onto its spot: Stuck\nNpcWalk: Xinyi Stuck at plan 193.7,119.8 to 195.0,166.0: waypoint 3 of 15 at plan 189.6,121.2, 0 bodies within 4.0 of it, formation Alone, floor 150, 2 retries, stepped out\nClubLifeDancer: Xinyi set onto a dancing spot: Stuck (walked from 194,5,-120 to 195,-2,-166; room at its feet or none near)\nNpcWalk: Wei Stuck at plan 194.2,201.6 to 178.5,220.8: waypoint 3 of 10 at plan 194.3,205.9, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nNpcWalk: Jihoon Stuck at plan 185.5,107.1 to 180.0,107.0: waypoint 3 of 3 at plan 180.0,107.0, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nClubLifeDancer: Jihoon set onto its spot: Stuck\nNpcWalk: Chaeyoung Stuck at plan 74.4,125.5 to 51.9,144.0: waypoint 3 of 10 at plan 69.7,131.9, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nNpcWalk: Hyein Stuck at plan 74.4,120.5 to 51.9,147.0: waypoint 3 of 11 at plan 70.5,127.5, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nNpcWalk: Gun Stuck at plan 61.6,130.6 to 61.6,146.5: waypoint 3 of 6 at plan 61.6,136.7, 0 bodies within 4.0 of it, formation Released, floor 150, 0 retries, no step out\nLife: Gun set onto its place (Gather): Stuck (from plan 61.6,130.6 to plan 61.6,146.5, last venue nil)\nNpcWalk: Hamza Stuck at plan 44.6,215.8 to 199.0,186.0: waypoint 3 of 61 at plan 48.5,212.2, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, stepped out\nLife: Hamza set onto its place (Spot): Stuck (from plan 44.6,215.8 to plan 199.0,186.0, last venue Hwa)\nNpcWalk: Dahee Stuck at plan 75.2,129.1 to 51.9,141.0: waypoint 2 of 10 at plan 72.4,132.0, 1 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, stepped out\nNpcWalk: Jihye Stuck at plan 33.7,213.9 to 199.0,166.0: waypoint 3 of 55 at plan 41.2,211.3, 0 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, stepped out\nLife: Jihye set onto its place (Spot): Stuck (from plan 33.7,213.9 to plan 199.0,166.0, last venue Hwa)\nNpcWalk: Jungwoo Stuck at plan 33.0,171.0 to 154.1,184.0: waypoint 2 of 67 at plan 37.0,170.8, 1 bodies within 4.0 of it, formation Alone, floor 151, 0 retries, no step out\nNpcWalk: Dongwook Stuck at plan 26.0,171.9 to 21.0,171.0: waypoint 3 of 3 at plan 21.0,171.0, 2 bodies within 4.0 of it, formation Alone, floor 151, 0 retries, no step out\nLife: a Carry job (party 16) failed 3 walks: its next taker is set onto the place if its walk fails\nClubLifeDeps: hanmadang has no published cue maps yet, so the shared beat has no peaks for StadiumPeakTimeTechno\nLife: party 24's star walks to its greeting place before the rest stand (StarHold)\nNpcWalk: Dongwook Stuck at plan 57.9,167.0 to 183.0,57.4: waypoint 2 of 65 at plan 61.9,167.0, 1 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out\nDataStoreService: StudioAccessToApisNotAllowed: Cannot write to DataStore from studio if API access is not enabled. API: UpdateAsync, Data Store: DalbitProfile\nDataStoreService: StudioAccessToApisNotAllowed: Cannot write to DataStore from studio if API access is not enabled. API: UpdateAsync, Data Store: DalbitProfile\nFoodTray: ticket 32: 2 pieces had no room on the trays; they ride unseen with the last and are laid with it\nDataStoreService: StudioAccessToApisNotAllowed: Cannot write to DataStore from studio if API access is not enabled. API: UpdateAsync, Data Store: DalbitProfile\nDalbitProfile: profile of notnorminal not saved on leaving (403: Cannot write to DataStore from studio if API access is not enabled.): its unsaved MOON and items are lost"
+          }
+        ],
+        "isError": false
+      }
+    },
+    "readiness": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"geometryBuild\":\"bf189b50a5df\",\"placeId\":104997607967276,\"schemaVersion\":1,\"buildIdentity\":\"5137 99175ff7\\n\",\"rojoLockClass\":\"ObjectValue\",\"rojoLockValue\":\"notnorminal\",\"packagePresent\":true,\"inputVersion\":1,\"sourceDigest\":\"09838d20c7f5be2c7767195633ec6063b1f35945f154229712251105e5e9b52c\",\"indexClass\":\"ModuleScript\",\"kind\":\"scene-numerics\",\"packageModules\":68}"
+        }
+      ],
+      "isError": false
+    },
+    "readinessIdentityResolved": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"identity\":\"5229 43f0dd24\\n\",\"lock\":\"notnorminal\"}"
+        }
+      ],
+      "isError": false
+    },
+    "start": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Game Started"
+        }
+      ],
+      "isError": false
+    },
+    "installClient": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"installed\":\"ReplicatedStorage.SmokeReady45Client\"}"
+        }
+      ],
+      "isError": false
+    },
+    "installServer": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"installed\":\"ReplicatedStorage.SmokeReady45Server\"}"
+        }
+      ],
+      "isError": false
+    },
+    "begin": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"planVersion\":\"bf189b50a5df\",\"userId\":1440971,\"serverTime\":1793947487.759537,\"playerPosition\":{\"y\":23.805049896240236,\"x\":68.00103759765625,\"z\":-137.99819946289063}}"
+        }
+      ],
+      "isError": false
+    },
+    "naturalStart": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"startedServerTime\":1793947494.102854,\"initial\":{\"intentCount\":0,\"sessionChanged\":false,\"roomPresent\":false,\"serverTime\":1793947494.102854,\"headsPresent\":false,\"litSpots\":0,\"trackPrepared\":false,\"sessionPresent\":false,\"reduceMotion\":false,\"rigCount\":0,\"fixtureStructures\":0,\"label\":\"natural observation start\",\"fixtureManifest\":168,\"missingFixtureStructures\":[]},\"initiallyReady\":false,\"label\":\"first observed output; separate from isolated34 and not a cold-arrival benchmark\"}"
+        }
+      ],
+      "isError": false
+    },
+    "enter": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"actualBuildVersions\":{\"Workspace.DalbitSeoul\":\"bf189b50a5df\"},\"arrival\":{\"planVersion\":\"bf189b50a5df\",\"userId\":1440971,\"serverTime\":1793947499.428886,\"playerPosition\":{\"y\":-1996.1959228515626,\"x\":1830.66650390625,\"z\":200}},\"source\":\"published Production.Spots.Floor annulus midpoint plus live server floor ray\",\"floorHit\":\"Workspace.DalbitSeoul.Stadium.Floor02.Wedge\",\"rig\":\"Workspace.DalbitSeoul.Production.Rig\"}"
+        }
+      ],
+      "isError": false
+    },
+    "naturalCurrent": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"label\":\"natural current\",\"serverTime\":1793947512.92364,\"fixtureManifest\":168,\"sessionChanged\":false,\"roomPresent\":false,\"trackPrepared\":false,\"headsPresent\":false,\"rigCount\":1,\"fixtureStructures\":168,\"sessionPresent\":false,\"reduceMotion\":false,\"position\":47.124,\"trackKey\":\"StadiumPlainHardstyle\",\"intentCount\":0,\"litSpots\":168,\"missingFixtureStructures\":[]}"
+        }
+      ],
+      "isError": false
+    },
+    "arrivalSnapshot": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"planVersion\":\"bf189b50a5df\",\"userId\":1440971,\"serverTime\":1793947518.977165,\"playerPosition\":{\"y\":-1996.1962890625,\"x\":1830.6668701171876,\"z\":200.00009155273438}}"
+        }
+      ],
+      "isError": false
+    },
+    "earlyClientLogs": {
+      "content": [
+        {
+          "type": "text",
+          "text": "[]"
+        }
+      ],
+      "isError": false
+    },
+    "isolatedStart": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"status\":\"running\",\"measurement\":\"isolated cloned-module path; not natural arrival\"}"
+        }
+      ],
+      "isError": false
+    },
+    "pickFirst": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"snapshot\":{\"planVersion\":\"bf189b50a5df\",\"userId\":1440971,\"serverTime\":1793947545.310849,\"playerPosition\":{\"y\":-1996.1962890625,\"x\":1830.6668701171876,\"z\":200.00009155273438}},\"zone\":\"Hanmadang\",\"requested\":\"StadiumBigRoomHouseD\"}"
+        }
+      ],
+      "isError": false
+    },
+    "firstTrack": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"label\":\"first track\",\"serverTime\":1793947556.051164,\"fixtureManifest\":168,\"sessionChanged\":false,\"roomPresent\":false,\"trackPrepared\":false,\"headsPresent\":false,\"rigCount\":1,\"fixtureStructures\":168,\"sessionPresent\":false,\"reduceMotion\":false,\"position\":90.25,\"trackKey\":\"StadiumPlainHardstyle\",\"intentCount\":0,\"litSpots\":168,\"missingFixtureStructures\":[]}"
+        }
+      ],
+      "isError": false
+    },
+    "earlyServerLogs": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"1\":{\"message\":\"DataStoreService: StudioAccessToApisNotAllowed: Studio access to APIs is not allowed. API: GetAsync, Data Store: DalbitProfile\",\"timestamp\":1793947465.236,\"messageType\":\"Enum.MessageType.MessageError\"},\"3\":{\"message\":\"DataStoreService: StudioAccessToApisNotAllowed: Studio access to APIs is not allowed. API: GetAsync, Data Store: DalbitSettings\",\"timestamp\":1793947467.524,\"messageType\":\"Enum.MessageType.MessageError\"},\"2\":{\"message\":\"DataStoreService: StudioAccessToApisNotAllowed: Studio access to APIs is not allowed. API: GetAsync, Data Store: DalbitSettings\",\"timestamp\":1793947465.236,\"messageType\":\"Enum.MessageType.MessageError\"},\"5\":{\"message\":\"DataStoreService: StudioAccessToApisNotAllowed: Cannot write to DataStore from studio if API access is not enabled. API: UpdateAsync, Data Store: DalbitProfile\",\"timestamp\":1793947475.643,\"messageType\":\"Enum.MessageType.MessageError\"},\"4\":{\"message\":\"DataStoreService: StudioAccessToApisNotAllowed: Studio access to APIs is not allowed. API: GetAsync, Data Store: DalbitProfile\",\"timestamp\":1793947467.525,\"messageType\":\"Enum.MessageType.MessageError\"},\"7\":{\"message\":\"DataStoreService: StudioAccessToApisNotAllowed: Studio access to APIs is not allowed. API: GetAsync, Data Store: DalbitProfile\",\"timestamp\":1793947527.739,\"messageType\":\"Enum.MessageType.MessageError\"},\"6\":{\"message\":\"DataStoreService: StudioAccessToApisNotAllowed: Cannot write to DataStore from studio if API access is not enabled. API: UpdateAsync, Data Store: DalbitProfile\",\"timestamp\":1793947507.844,\"messageType\":\"Enum.MessageType.MessageError\"}}"
+        }
+      ],
+      "isError": false
+    },
+    "isolatedResult": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"natural\":{\"startedServerTime\":1793947494.102854,\"initial\":{\"intentCount\":0,\"sessionChanged\":false,\"roomPresent\":false,\"serverTime\":1793947494.102854,\"headsPresent\":false,\"litSpots\":0,\"trackPrepared\":false,\"sessionPresent\":false,\"reduceMotion\":false,\"rigCount\":0,\"fixtureStructures\":0,\"label\":\"natural observation start\",\"fixtureManifest\":168,\"missingFixtureStructures\":[]},\"initiallyReady\":false,\"label\":\"first observed output; separate from isolated34 and not a cold-arrival benchmark\"},\"calm\":{\"roomPresent\":true,\"calm\":true,\"headCount\":168},\"full\":{\"roomPresent\":true,\"calm\":false,\"headCount\":168},\"afterReentry\":{\"cueCompileCalls\":0,\"room\":38,\"cueDataCalls\":1128,\"familyPrepare\":0,\"transitions\":35,\"gets\":35},\"forcedAPI\":{\"roomPresent\":true,\"forced\":\"convergence\",\"headCount\":168,\"calm\":false},\"inputVersion\":1,\"requestedTracks\":{\"29\":{\"familyPrepareCount\":0,\"seconds\":0.10567566666577477,\"key\":\"StadiumRisingBeyondTheStars\",\"familyPrepareDelta\":0},\"1\":{\"familyPrepareCount\":0,\"seconds\":0.1335255416634027,\"key\":\"EclipseAcidWasteland\",\"familyPrepareDelta\":0},\"3\":{\"familyPrepareCount\":0,\"seconds\":0.2024904583377065,\"key\":\"EclipseDarkMatter\",\"familyPrepareDelta\":0},\"2\":{\"familyPrepareCount\":0,\"seconds\":0.12335037499724422,\"key\":\"EclipseDarkHouse\",\"familyPrepareDelta\":0},\"5\":{\"familyPrepareCount\":0,\"seconds\":0.13031083332316485,\"key\":\"EclipseGravityPulse\",\"familyPrepareDelta\":0},\"4\":{\"familyPrepareCount\":0,\"seconds\":0.17223616667615716,\"key\":\"EclipseDarkTechno\",\"familyPrepareDelta\":0},\"7\":{\"familyPrepareCount\":0,\"seconds\":0.19917766665457749,\"key\":\"EclipseIndustrialHeartbeat\",\"familyPrepareDelta\":0},\"6\":{\"familyPrepareCount\":0,\"seconds\":0.12807220833201428,\"key\":\"EclipseHardstyle\",\"familyPrepareDelta\":0},\"9\":{\"familyPrepareCount\":0,\"seconds\":0.16493037500185893,\"key\":\"EclipseTechnoPulse\",\"familyPrepareDelta\":0},\"8\":{\"familyPrepareCount\":0,\"seconds\":0.09427912499813829,\"key\":\"EclipseMinimalTechno\",\"familyPrepareDelta\":0},\"27\":{\"familyPrepareCount\":0,\"seconds\":0.11628087499411777,\"key\":\"StadiumRave\",\"familyPrepareDelta\":0},\"17\":{\"familyPrepareCount\":0,\"seconds\":0.15033733333984856,\"key\":\"StadiumEuphoriaRide\",\"familyPrepareDelta\":0},\"13\":{\"familyPrepareCount\":0,\"seconds\":0.13536949999979698,\"key\":\"StadiumDreamySynthHouse\",\"familyPrepareDelta\":0},\"21\":{\"familyPrepareCount\":0,\"seconds\":0.13308133333339357,\"key\":\"StadiumIgniteTheHorizon\",\"familyPrepareDelta\":0},\"11\":{\"familyPrepareCount\":0,\"seconds\":0.10013920834171586,\"key\":\"StadiumBigRoomHouseD\",\"familyPrepareDelta\":0},\"23\":{\"familyPrepareCount\":0,\"seconds\":0.07860704166523647,\"key\":\"StadiumMelodicProgressive\",\"familyPrepareDelta\":0},\"34\":{\"familyPrepareCount\":0,\"seconds\":0.05134433333296329,\"key\":\"StadiumVoltageEuphoria\",\"familyPrepareDelta\":0},\"28\":{\"familyPrepareCount\":0,\"seconds\":0.11442466666630935,\"key\":\"StadiumReactorSurge\",\"familyPrepareDelta\":0},\"33\":{\"familyPrepareCount\":0,\"seconds\":0.1663902500004042,\"key\":\"StadiumUndergroundRave\",\"familyPrepareDelta\":0},\"32\":{\"familyPrepareCount\":0,\"seconds\":0.12769183333148249,\"key\":\"StadiumUndergroundMelodic\",\"familyPrepareDelta\":0},\"31\":{\"familyPrepareCount\":0,\"seconds\":0.13284749999002089,\"key\":\"StadiumTribalTechno\",\"familyPrepareDelta\":0},\"30\":{\"familyPrepareCount\":0,\"seconds\":0.2028016666736221,\"key\":\"StadiumTechnoRave\",\"familyPrepareDelta\":0},\"15\":{\"familyPrepareCount\":0,\"seconds\":0.12421091667783912,\"key\":\"StadiumEarthriseTrance\",\"familyPrepareDelta\":0},\"18\":{\"familyPrepareCount\":0,\"seconds\":0.11164520833699499,\"key\":\"StadiumFrostLine\",\"familyPrepareDelta\":0},\"19\":{\"familyPrepareCount\":0,\"seconds\":0.07169666666595731,\"key\":\"StadiumGlassHorizon\",\"familyPrepareDelta\":0},\"25\":{\"familyPrepareCount\":0,\"seconds\":0.1719122500071535,\"key\":\"StadiumPeakTimeTechno\",\"familyPrepareDelta\":0},\"14\":{\"familyPrepareCount\":0,\"seconds\":0.11308550000831019,\"key\":\"StadiumDrivingTechno\",\"familyPrepareDelta\":0},\"24\":{\"familyPrepareCount\":0,\"seconds\":0.19974470834131353,\"key\":\"StadiumOverdriveRave\",\"familyPrepareDelta\":0},\"16\":{\"familyPrepareCount\":0,\"seconds\":0.15133245833567345,\"key\":\"StadiumEtherealHardstyle\",\"familyPrepareDelta\":0},\"26\":{\"familyPrepareCount\":0,\"seconds\":0.11258595832623542,\"key\":\"StadiumPlainHardstyle\",\"familyPrepareDelta\":0},\"20\":{\"familyPrepareCount\":0,\"seconds\":0.17615441666566768,\"key\":\"StadiumHardstyle\",\"familyPrepareDelta\":0},\"12\":{\"familyPrepareCount\":0,\"seconds\":0.10325379166170024,\"key\":\"StadiumCelestialDance\",\"familyPrepareDelta\":0},\"22\":{\"familyPrepareCount\":0,\"seconds\":0.1297178333334159,\"key\":\"StadiumLegendaryHardstyle\",\"familyPrepareDelta\":0},\"10\":{\"familyPrepareCount\":0,\"seconds\":0.1080776250018971,\"key\":\"MusicEclipse\",\"familyPrepareDelta\":0}},\"sessionSetupSeconds\":0.000059458325267769399,\"venueStepUnpreparedInputGates\":{\"current\":\"EclipseAcidWasteland\",\"passed\":true,\"next\":\"EclipseDarkHouse\"},\"coldCodeRequireSeconds\":0.035782041668426248,\"cloneSeconds\":0.006754749992978759,\"requestedPrepareSeconds\":0.10013920834171586,\"isolatedKeys\":{\"29\":\"StadiumRisingBeyondTheStars\",\"1\":\"EclipseAcidWasteland\",\"3\":\"EclipseDarkMatter\",\"2\":\"EclipseDarkHouse\",\"5\":\"EclipseGravityPulse\",\"4\":\"EclipseDarkTechno\",\"7\":\"EclipseIndustrialHeartbeat\",\"6\":\"EclipseHardstyle\",\"9\":\"EclipseTechnoPulse\",\"8\":\"EclipseMinimalTechno\",\"27\":\"StadiumRave\",\"17\":\"StadiumEuphoriaRide\",\"13\":\"StadiumDreamySynthHouse\",\"21\":\"StadiumIgniteTheHorizon\",\"11\":\"StadiumBigRoomHouseD\",\"23\":\"StadiumMelodicProgressive\",\"34\":\"StadiumVoltageEuphoria\",\"28\":\"StadiumReactorSurge\",\"33\":\"StadiumUndergroundRave\",\"32\":\"StadiumUndergroundMelodic\",\"31\":\"StadiumTribalTechno\",\"30\":\"StadiumTechnoRave\",\"15\":\"StadiumEarthriseTrance\",\"18\":\"StadiumFrostLine\",\"19\":\"StadiumGlassHorizon\",\"25\":\"StadiumPeakTimeTechno\",\"14\":\"StadiumDrivingTechno\",\"24\":\"StadiumOverdriveRave\",\"16\":\"StadiumEtherealHardstyle\",\"26\":\"StadiumPlainHardstyle\",\"20\":\"StadiumHardstyle\",\"12\":\"StadiumCelestialDance\",\"22\":\"StadiumLegendaryHardstyle\",\"10\":\"MusicEclipse\"},\"status\":\"done\",\"firstColdPayloadKey\":\"EclipseAcidWasteland\",\"coldRegistrySeconds\":0.00021170833497308195,\"sourceDigest\":\"09838d20c7f5be2c7767195633ec6063b1f35945f154229712251105e5e9b52c\",\"completed\":34,\"schemaVersion\":1,\"freshSessionPrepareSeconds\":0.08121479167311918,\"warnings\":[],\"all34\":{\"prepareSumSeconds\":4.536781291681109,\"medianSeconds\":0.1288950208327151,\"count\":34,\"firstPayloadPlusPrepareSeconds\":4.556443500026944,\"afterExplicitRequests\":{\"cueCompileCalls\":0,\"room\":34,\"cueDataCalls\":1096,\"familyPrepare\":0,\"transitions\":34,\"gets\":34},\"scope\":\"artificial explicit34; production prepares only requested current track; not natural arrival\",\"maxSeconds\":0.2028016666736221,\"minSeconds\":0.05134433333296329},\"all34EnvelopeSeconds\":4.816208749994985,\"firstColdPayloadSeconds\":0.019662208345835098,\"afterForcedAPI\":{\"cueCompileCalls\":0,\"room\":37,\"cueDataCalls\":1098,\"familyPrepare\":0,\"transitions\":34,\"gets\":34}}"
+        }
+      ],
+      "isError": false
+    },
+    "consoleAfter": {
+      "content": [
+        {
+          "type": "text",
+          "text": "ClubLifeLevel eclipse: no crowd level published yet (the sky's Configuration or its attribute is absent): the level is Low (eclipse)\nVenueStage hanmadang: no crowd level published yet (the sky's Configuration or its attribute is absent): the level is Low (hanmadang)\nDalbitSound.Ambience: no ReplicatedStorage.SkySync; the rain stays silent until it is there\nDataStoreService: StudioAccessToApisNotAllowed: Studio access to APIs is not allowed. API: GetAsync, Data Store: DalbitProfile\nDataStoreService: StudioAccessToApisNotAllowed: Studio access to APIs is not allowed. API: GetAsync, Data Store: DalbitSettings\nRoomBlasts: Families.Blasts is on but no event source is wired, today's peaks\nClubBlastsWire: no venue show session runs for ECLIPSE (today's peak blasts)\nClubLifeDeps: hanmadang has no published cue maps yet, so the shared beat has no peaks for StadiumPlainHardstyle\nContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type\nContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type\nContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type\nDataStoreService: StudioAccessToApisNotAllowed: Studio access to APIs is not allowed. API: GetAsync, Data Store: DalbitSettings\nDataStoreService: StudioAccessToApisNotAllowed: Studio access to APIs is not allowed. API: GetAsync, Data Store: DalbitProfile\nDalbitPlayer.Settings: settings of notnorminal not loaded (502: API Services rejected request with error. Error code: 7 Reason: Studio access to APIs is not allowed.): the defaults, unsaved this session\nDalbitProfile: profile of notnorminal not loaded (502: API Services rejected request with error. Error code: 7 Reason: Studio access to APIs is not allowed.): this session's points and items work, saving off, retried every 60 s\nFoodClient: Workspace.Dalbit.Building.Lower.Communal.Grills has no smoke emitter and no sizzle fader: no smoke or sizzle follows its pieces\nDataStoreService: StudioAccessToApisNotAllowed: Cannot write to DataStore from studio if API access is not enabled. API: UpdateAsync, Data Store: DalbitProfile\nDalbitProfile: profile of notnorminal not saved (403: Cannot write to DataStore from studio if API access is not enabled.): tried again within 120 s while they stay, and on leaving\nStadiumRig: the venue's lasers have no accent colour; accent rays show white\nRoomBlasts: Families.Blasts is on but no event source is wired, today's peaks\nDataStoreService: StudioAccessToApisNotAllowed: Cannot write to DataStore from studio if API access is not enabled. API: UpdateAsync, Data Store: DalbitProfile\nDataStoreService: StudioAccessToApisNotAllowed: Studio access to APIs is not allowed. API: GetAsync, Data Store: DalbitProfile\nDalbitSound.Playlists: Hanmadang: pick skipped: no playlist started for that zone\nNpcWalk: Soyeon NoPath at plan 203.0,154.0 to 204.8,121.0: no waypoint (no path), 0 bodies within 4.0 of the goal, formation Alone, floor 150, 3 retries, no step out"
+        }
+      ],
+      "isError": false
+    },
+    "finalClientLogs": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"1\":{\"message\":\"RoomBlasts: Families.Blasts is on but no event source is wired, today's peaks\",\"timestamp\":1793947465.476,\"messageType\":\"Enum.MessageType.MessageWarning\"},\"3\":{\"message\":\"ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type\",\"timestamp\":1793947466.587,\"messageType\":\"Enum.MessageType.MessageWarning\"},\"2\":{\"message\":\"ClubBlastsWire: no venue show session runs for ECLIPSE (today's peak blasts)\",\"timestamp\":1793947465.5,\"messageType\":\"Enum.MessageType.MessageWarning\"},\"5\":{\"message\":\"StadiumRig: the venue's lasers have no accent colour; accent rays show white\",\"timestamp\":1793947500.266,\"messageType\":\"Enum.MessageType.MessageWarning\"},\"4\":{\"message\":\"FoodClient: Workspace.Dalbit.Building.Lower.Communal.Grills has no smoke emitter and no sizzle fader: no smoke or sizzle follows its pieces\",\"timestamp\":1793947468.71,\"messageType\":\"Enum.MessageType.MessageWarning\"},\"6\":{\"message\":\"RoomBlasts: Families.Blasts is on but no event source is wired, today's peaks\",\"timestamp\":1793947504.972,\"messageType\":\"Enum.MessageType.MessageWarning\"}}"
+        }
+      ],
+      "isError": false
+    },
+    "serverCleanup": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"originalPaused\":false,\"note\":\"Stop Play now; it restores original music transport state\",\"cleaned\":true}"
+        }
+      ],
+      "isError": false
+    },
+    "clientCleanup": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"cleaned\":true,\"isolatedAbsent\":true,\"clientProbeAbsent\":true,\"localPreferenceRestored\":true}"
+        }
+      ],
+      "isError": false
+    },
+    "probeRemoval": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"serverProbeAbsent\":true,\"restoredSnapshot\":{\"planVersion\":\"bf189b50a5df\",\"userId\":1440971,\"serverTime\":1793947599.250861,\"playerPosition\":{\"y\":23.805049896240236,\"x\":68.00103759765625,\"z\":-137.99819946289063}}}"
+        }
+      ],
+      "isError": false
+    },
+    "stop": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Game Stopped"
+        }
+      ],
+      "isError": false
+    },
+    "stateAfter": {
+      "content": [
+        {
+          "type": "text",
+          "text": "- Current Studio Mode: Edit\n- Available DataModels: Edit\n- Focused DataModel in the viewport: Edit"
+        }
+      ],
+      "isError": false
+    },
+    "editCleanup": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"isolatedAbsent\":true,\"lock\":\"notnorminal\",\"identity\":\"5229 43f0dd24\\n\",\"serverProbeAbsent\":true,\"clientProbeAbsent\":true}"
+        }
+      ],
+      "isError": false
+    }
+  }
+}
