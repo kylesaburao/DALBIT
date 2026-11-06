@@ -7,7 +7,8 @@
 --   VenueShow.new(deps: VenueTrack.Deps) -> Session
 --     a session over one venue
 --   session.prepare(trackKey, duration?, comfort) -> boolean
---     compiles the track (VenueTrack.compile) ahead of its frames, so no compile lands in a frame; true once compiled
+--     hydrates published tracks through deps.prepared; with no loader, uses VenueTrack.compile as the offline oracle.
+--     Unsupported development tracks compile only when requested. true once prepared
 --     (a family that failed is cached as failed, warned once). A logged track (deps.tracks) compiles once per key, its
 --     duration unused; any other track once per (key, duration), and not at all (false, no warning) while its duration
 --     is nil or not positive (an AudioPlayer before its asset loads). A track deps.tracks doesn't hold plays BASELINE
@@ -17,7 +18,7 @@
 --       - the track: input.trackKey's compiled track, compiled here on its first frame when prepare didn't run; no
 --         track (or one not compilable yet) gives an empty frame: headCount 0, room nil, no events. A comfort other
 --         than the one its room was compiled under (the player's flash rate or reduce motion) recompiles the room
---         (VenueTrack.compileRoom: the heads' onsets under it), a frame that allocates, and resets the cursors;
+--         (VenueTrack.compileRoom selects its saved variant for a prepared track), resetting the cursors;
 --       - the forced scene: input.scene when the track's config lists it (an unlisted one keeps the plan for the heads
 --         and the room, warned once per track and scene), else nil, the plan;
 --       - the heads, with deps.show.Heads on and a compiled Show: show.evaluate (or evaluateForced with the forced scene)
@@ -26,7 +27,7 @@
 --         the next onset, the frame evaluated under the held comfort (reduceMotion true, comfort's flashMaxRate) into a
 --         second intents table, frame.headsHeld true. Not under reduced motion (nothing pulses) or a forced scene;
 --       - the room, with a compiled RoomShow: the track's (the plan's), or under a forced scene its forced room
---         (VenueTrack.forcedRoom: the scene's row over the whole track, compiled on the scene's first frame, a frame
+--         (VenueTrack.forcedRoom: the saved scene row over the whole track, bound on the scene's first frame, a frame
 --         that allocates, then cached; none for a forced BASELINE or a forced room that failed, so the room has no
 --         intent and today's code runs). Beat.sample and Semantic.at at songTime give the inputs (the beat, its
 --         period, the semantic accent, allAccent and energy; the accent RoomShow's starting one where the policy has
@@ -304,7 +305,6 @@ function VenueShow.new(deps: Deps): Session
 			tracks[trackKey] = made
 			return made
 		end
-		warnOnce("development input uses the offline compiler for the requested track", trackKey)
 		local made = VenueTrack.compile(deps, trackKey, length, comfort, warnOnce)
 		tracks[trackKey] = made
 		return made

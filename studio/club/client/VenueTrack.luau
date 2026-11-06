@@ -1,8 +1,13 @@
 --!strict
--- One venue's compiled track (brief 41 items 16, 20 and 21): everything VenueShow's session compiles once per track, so
+-- One venue's track: offline compilation/export and runtime hydration share the same evaluators, so
 -- its frames only evaluate. Pure Luau, no Roblox API, no Kit and no module-level state: the venue's values arrive in
 -- deps (VenueShow's header) and everything compile builds is in the Track it returns.
+--   VenueTrack.prepare(deps, trackKey, duration, policies) -> Outcome<PreparedTrack>
+--     offline export of heads, transitions and all configured forced scenes/room policy variants.
+--   VenueTrack.hydrate(deps, data, comfort, warnOnce) -> Track
+--     binds saved values with fresh mutable state and a live baseline source; no planning.
 --   VenueTrack.compile(deps, trackKey, duration, comfort, warnOnce) -> Track
+--     offline oracle and explicit requested development-track fallback:
 --     in this order, each failure warned once (warnOnce, detail the track key) and leaving that family nil, never an
 --     error (each compile runs in pcall):
 --       - the heads' config: EclipseShow.config over deps.manifest and deps.kit (the venue's Kit view), then the
@@ -489,6 +494,9 @@ function VenueTrack.prepare(
 	duration: number,
 	policies: { ComfortPolicy }
 ): Outcome<PreparedTrackTypes.PreparedTrack>
+	if #policies == 0 then
+		return { ok = false, reason = ShowNames.Reason.InvalidInput }
+	end
 	local config = headsConfig(deps, trackKey, duration)
 	if not config.ok then
 		return { ok = false, reason = config.reason }
@@ -509,6 +517,9 @@ function VenueTrack.prepare(
 			t.scenes[scene] = true
 		end
 		VenueTrack.compileRoom(deps, t, policy, warnOnce)
+		if deps.room ~= nil and t.room == nil then
+			return { ok = false, reason = ShowNames.Reason.InvalidInput }
+		end
 		clock = t.clock
 		local tolerance = if deps.room ~= nil then deps.room.flashTolerance else 0
 		table.insert(variants, {
@@ -524,6 +535,9 @@ function VenueTrack.prepare(
 				forced[scene] = list
 			end
 			local r = VenueTrack.forcedRoom(deps, t, scene, warnOnce)
+			if deps.room ~= nil and scene ~= ShowNames.SceneId.Baseline and r == nil then
+				return { ok = false, reason = ShowNames.Reason.InvalidInput }
+			end
 			table.insert(list, {
 				policy = table.clone(policy),
 				room = if r ~= nil then RoomShow.export(r.room, tolerance) else nil,
@@ -559,6 +573,13 @@ function VenueTrack.hydrate(
 		"VenueTrack: stale prepared data"
 	)
 	assert(data.venueId == deps.venueId, "VenueTrack: prepared venue mismatch")
+	local analysis = deps.tracks[data.trackKey]
+	if analysis ~= nil then
+		assert(
+			analysis.revision == data.heads.config.analysis.revision and analysis.duration == data.duration,
+			"VenueTrack: stale prepared analysis"
+		)
+	end
 	local t = newTrack(deps, data.trackKey, data.duration, comfort)
 	t.prepared = data
 	t.config = PreparedShow.bindConfig(data.heads.config, deps.baselineSource)
