@@ -74,9 +74,11 @@ local function doorsOf(S: S): { State.HeldDoor }
 		if venue == S.venue.zone then
 			local kept = S.heldDoors[name]
 			local held = if kept ~= nil and kept.door.Parent ~= nil then kept else find(S, name)
-			S.heldDoors[name] = held
 			if held ~= nil then
+				S.heldDoors[name] = held
 				table.insert(out, held)
+			else
+				S.heldDoors[name] = nil
 			end
 		end
 	end
