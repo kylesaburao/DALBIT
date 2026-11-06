@@ -5,7 +5,7 @@
 -- API: StadiumLaserStops passes the plan's values and DryZone's inside in, and the offline test drives it.
 -- World terms are the Seoul data's: X = x, Y = input.ground + z, Z = -y (studio/sky/client/DryZone.luau).
 --   BeamLimit.new(input) -> Limit
---     input.polygons and .zMax are the plan's Roof.DryZone, .ground its Root.z, .inside DryZone.inside, .centreX,
+--     input.polygons, .zMax and .zTop are the plan's Roof.DryZone, .ground its Root.z, .inside DryZone.inside, .centreX,
 --     .centreY and .floorZ the plan's Floor.Centre and Floor.Z. The footprint's radius is precomputed: the largest distance from the
 --     centre to a polygon's vertex
 --   BeamLimit.allowed(limit, ox, oy, oz, ex, ey, ez) -> number
@@ -13,12 +13,19 @@
 --       the segment's whole length;
 --       a beam that starts at or below ZMax and rises past it, where it crosses ZMax over a polygon (over none it goes
 --         out into the open, and rule three leaves it alone);
---       any other beam, where it leaves the footprint's radius from the centre (none for a beam never inside it);
+--       any other beam, where it leaves the footprint's radius from the centre (none for a beam never inside it), and
+--         one that starts above ZMax and rises past ZTop, the roof's highest, where it crosses ZTop over a polygon;
 --       a beam that starts above the floor and reaches it, at the floor.
 --   BeamLimit.aboveHeads(oy, dy, max, minY) -> number
 --     the longest a beam from height oy, along a unit direction whose height part is dy, may be to stay at or over minY
 --     (the plan's LaserMinZ as a world height), at most max. Not a stand-in: it holds with a hit too, so the caller casts
 --     only this far. A beam that doesn't fall keeps max; a lens under minY has nothing to give and falls to 0
+--   BeamLimit.landings(rows, ground) -> { Landing }
+--     the plan's Production.Landings as the boxes clearOfLandings reads, each Limit as a world height
+--   BeamLimit.clearOfLandings(landings, ox, oy, oz, dx, dy, dz, max) -> number
+--     the longest a beam from the world point, along a unit direction, may be without entering a landing's head-height
+--     volume (over its box, at or under its Limit), at most max: a person may stand on any landing, the beam's own
+--     pylon's too. Like aboveHeads it holds with a hit, so the caller casts only this far
 -- Allocation: none. State: each Limit's own, read only; the module holds none. ModuleScript at
 -- ReplicatedStorage.DalbitClub.BeamLimit. Mirror of studio/club/client/BeamLimit.luau.
 -- Test: studio/club/tests/show/beam_limit.luau.
@@ -34,7 +41,17 @@ export type Input = {
 	centreX: number,
 	centreY: number,
 	floorZ: number,
+	zTop: number,
 }
+-- a plan's landing row: its box and the height a head on it needs
+export type LandingRow = {
+	C: { x: number, y: number, z: number },
+	S: { x: number, y: number, z: number },
+	Yaw: number,
+	Limit: number,
+}
+-- a landing in plan terms: its centre, its axes' unit vector, half sizes along and across, and its Limit as a world height
+export type Landing = { x: number, y: number, ux: number, uy: number, along: number, across: number, topY: number }
 export type Limit = {
 	polygons: { { Point } },
 	inside: Inside,
@@ -45,6 +62,8 @@ export type Limit = {
 	-- ZMax and the floor as world heights
 	topY: number,
 	floorY: number,
+	-- ZTop as a world height
+	ceilY: number,
 }
 
 local BeamLimit = {}
@@ -65,6 +84,7 @@ function BeamLimit.new(input: Input): Limit
 		radius = math.sqrt(far),
 		topY = input.ground + input.zMax,
 		floorY = input.ground + input.floorZ,
+		ceilY = input.ground + input.zTop,
 	})
 end
 
@@ -101,6 +121,12 @@ function BeamLimit.allowed(l: Limit, ox: number, oy: number, oz: number, ex: num
 		end
 	else
 		share = radiusShare(l, ox, oz, dx, dz)
+		if oy > l.topY and oy <= l.ceilY and ey > l.ceilY then
+			local t = (l.ceilY - oy) / dy
+			if overRoof(l, ox + dx * t, oz + dz * t) then
+				share = math.min(share, t)
+			end
+		end
 	end
 	if oy > l.floorY and ey < l.floorY then
 		share = math.min(share, (l.floorY - oy) / dy)
@@ -113,6 +139,70 @@ function BeamLimit.aboveHeads(oy: number, dy: number, max: number, minY: number)
 		return max
 	end
 	return math.clamp((minY - oy) / dy, 0, max)
+end
+
+function BeamLimit.landings(rows: { LandingRow }, ground: number): { Landing }
+	local out: { Landing } = table.create(#rows)
+	for i, row in rows do
+		local yaw = math.rad(row.Yaw)
+		out[i] = table.freeze({
+			x = row.C.x,
+			y = row.C.y,
+			ux = math.cos(yaw),
+			uy = math.sin(yaw),
+			along = row.S.x / 2,
+			across = row.S.y / 2,
+			topY = ground + row.Limit,
+		})
+	end
+	return table.freeze(out)
+end
+
+-- the stretch lo..hi of a line at p moving d per stud that stays within half of 0
+local function slab(p: number, d: number, half: number, lo: number, hi: number): (number, number)
+	if d == 0 then
+		if math.abs(p) > half then
+			return 1, 0
+		end
+		return lo, hi
+	end
+	local a, b = (-half - p) / d, (half - p) / d
+	return math.max(lo, math.min(a, b)), math.min(hi, math.max(a, b))
+end
+
+function BeamLimit.clearOfLandings(
+	landings: { Landing },
+	ox: number,
+	oy: number,
+	oz: number,
+	dx: number,
+	dy: number,
+	dz: number,
+	max: number
+): number
+	local out = max
+	-- plan y is world -Z
+	local px, py, vx, vy = ox, -oz, dx, -dz
+	for _, b in landings do
+		-- under its Limit at all before out?
+		if oy <= b.topY or oy + dy * out <= b.topY then
+			local rx, ry = px - b.x, py - b.y
+			local lo, hi = slab(rx * b.ux + ry * b.uy, vx * b.ux + vy * b.uy, b.along, 0, out)
+			lo, hi = slab(-rx * b.uy + ry * b.ux, -vx * b.uy + vy * b.ux, b.across, lo, hi)
+			-- the height's one sided: at or under the Limit
+			if dy > 0 then
+				hi = math.min(hi, (b.topY - oy) / dy)
+			elseif dy < 0 then
+				lo = math.max(lo, (b.topY - oy) / dy)
+			elseif oy > b.topY then
+				hi = -1
+			end
+			if lo <= hi then
+				out = lo
+			end
+		end
+	end
+	return out
 end
 
 return table.freeze(BeamLimit)

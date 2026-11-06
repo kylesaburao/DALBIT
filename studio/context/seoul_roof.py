@@ -42,9 +42,10 @@ API (seoul_plan's section contract; plan studs, z above the street):
 - spine_curves(ctx, n=SPINE_SAMPLES) -> [{tower, spring, points, section}]: per tower its spine's centre curve (n + 1
   points from the roof's edge to the stage's centre, on S less half the spine's depth: it rises with the shell, answer
   139), its spring on the face and its section (w, h); s3 hangs the rings from these.
-- dry_zone(ctx) -> {DZ_POLYGONS: [[{x, y}, ...], ...], DZ_ZMIN, DZ_ZMAX}: the roof's plan footprint inside the mouths
-  as convex CCW pieces sharing edges (plan studs, Fixtures' frame), the dry space from the street (DZ_ZMIN) up to the
-  roof's lowest underside (DZ_ZMAX); studio/sky's rain reads it (b1-dryroof).
+- dry_zone(ctx) -> {DZ_POLYGONS: [[{x, y}, ...], ...], DZ_ZMIN, DZ_ZMAX, DZ_ZTOP}: the roof's plan footprint inside the
+  mouths as convex CCW pieces sharing edges (plan studs, Fixtures' frame), the dry space from the street (DZ_ZMIN) up to
+  the roof's lowest underside (DZ_ZMAX); studio/sky's rain reads it (b1-dryroof). DZ_ZTOP is the shell's highest height
+  over the outline, which nothing of the roof's underside stands above: the lasers' BeamLimit stops there.
 - shell(ctx, log=None) -> seoul_roof_geom.Shell; inputs(ctx, log=None) -> Inputs: the towers, trusses and shell the
   checks read, built once per ctx (INPUTS_MEMO on the ctx); roof_band(ctx, trusses) -> (z0, z1): the heights the
   towers' outlines are read through.
@@ -111,7 +112,7 @@ K_TOWER, K_ROLE, K_POINT, K_DIR, K_SECTION, K_SPRING, K_POINTS = (
 ENV_SPINE, ENV_MOUTH, ENV_TOWER_EDGE, ENV_SHELL = envs.ENV_SPINE, envs.ENV_MOUTH, envs.ENV_TOWER_EDGE, envs.ENV_SHELL
 E_ID, E_ROLE, E_C, E_S, E_YAW = envs.E_ID, envs.E_ROLE, envs.E_C, envs.E_S, envs.E_YAW  # rig_envelopes' fields
 # the dry zone's keys: the same strings as SeoulNames.Roof's
-DRY_ZONE, DZ_POLYGONS, DZ_ZMIN, DZ_ZMAX, DZ_X, DZ_Y = "DryZone", "Polygons", "ZMin", "ZMax", "x", "y"
+DRY_ZONE, DZ_POLYGONS, DZ_ZMIN, DZ_ZMAX, DZ_ZTOP, DZ_X, DZ_Y = "DryZone", "Polygons", "ZMin", "ZMax", "ZTop", "x", "y"
 SPINE_SAMPLES = 32
 SPINE_OVER_S = 0.005          # a spine's top stands at most this over S (half the penetration tolerance)
 SPINE_UNDER_PASSES = 3        # passes of _under_s (a lowered point lowers its neighbours' chords a little)
@@ -710,7 +711,7 @@ def dry_zone_of(ins: Inputs) -> dict[str, Any]:
     pieces = geom.convex_pieces(s.root, outline)
     under = min(s.height(*p) for p in outline) - depth_max(ins)
     return {DZ_POLYGONS: [[{DZ_X: p[0], DZ_Y: p[1]} for p in piece] for piece in pieces],
-            DZ_ZMIN: dims.STREET_Z, DZ_ZMAX: under}
+            DZ_ZMIN: dims.STREET_Z, DZ_ZMAX: under, DZ_ZTOP: max(s.height(*p) for p in [s.root] + outline)}
 
 
 def dry_zone(ctx: Any) -> dict[str, Any]:

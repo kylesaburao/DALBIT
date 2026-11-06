@@ -7,7 +7,7 @@
 --     deps.values the laser values (Values), deps.seq a beam's Transparency by full transparency and level step,
 --     deps.paramsFor a laser's raycast params by its model's name (StadiumLaserStops.paramsFor), deps.limit the streaming
 --     limit (BeamLimit; nil: none), wrapped here once as the Drive's Limit, deps.plan the venue's plan (the rows' Aim by
---     BindingKey, the floor's centre and LaserMinZ); deps.warn says each reason once. With no values.scan or no plan it
+--     BindingKey, the floor's centre, LaserMinZ and Landings); deps.warn says each reason once. With no values.scan or no plan it
 --     warns once and every laser runs its built fan
 --   LaserFan.bind(fan, model) -> Laser?
 --     the laser's record: its beams by their Attachment1's number, each one's built end as a plan yaw, a level reach and
@@ -25,8 +25,10 @@
 --     the lens faces: all of this is the end attachment's place in lens space, so no built part turns. It casts when x or
 --     y changed, or values.refresh seconds (dt adds them up while lit; nil: only on a change) after its last cast, or on
 --     its first lit frame; a dark beam doesn't cast. Its end moves when the aim changed or the length moved by
---     values.step. The cast runs only as far as BeamLimit.aboveHeads allows at the plan's LaserMinZ, so a beam aimed down
---     ends there, still moving, and no point of a beam goes under it; a cast only shortens the line. With no scan its
+--     values.step. The cast runs only as far as BeamLimit.aboveHeads allows at the plan's LaserMinZ and
+--     BeamLimit.clearOfLandings at its landings, its own pylon's too, so a beam aimed down ends there, still moving, and
+--     no point of a beam goes through a standing head; a cast only shortens the line. A Speaker laser fires at this aim, not
+--     at its speaker. With no scan its
 --     line runs across the built fan at its built rise, as long as built, and y is not read
 --   LaserFan.dark(fan, l)
 --     every beam off, the ends kept; each casts again on its next lit frame
@@ -94,8 +96,8 @@ export type Laser = {
 	centre: number,
 	half: number,
 	scan: Scan?,
-	-- the origin's world height
-	fromY: number,
+	-- the origin in the world
+	from: Vector3,
 }
 export type Fan = {
 	warn: Warn,
@@ -103,8 +105,9 @@ export type Fan = {
 	plan: LaserScan.Plan?,
 	-- each row's Aim by BindingKey, from the plan once
 	aims: { [string]: string },
-	-- LaserMinZ as a world height (nil: no plan, no clip)
+	-- LaserMinZ as a world height (nil: no plan, no clip), and the plan's landings
 	minY: number?,
+	landings: { BeamLimit.Landing },
 	aim: LaserSystem.Aim,
 	drive: LaserSystem.Drive,
 	-- the one unit drive runs over, and what the aim reads during LaserFan.write
@@ -153,9 +156,11 @@ local function aimAt(fan: Fan, l: Laser, e: FanBeam, x: number, y: number): Vect
 		return dir
 	end
 	local world, max = worldAt(fan, l, e, x, y)
-	local minY = fan.minY
+	local minY, from = fan.minY, l.from
+	local above = if minY ~= nil then BeamLimit.aboveHeads(from.Y, world.Y, max, minY) else max
 	local made = l.unit.lens.CFrame:VectorToObjectSpace(world)
-	e.dir, e.max = made, if minY ~= nil then BeamLimit.aboveHeads(l.fromY, world.Y, max, minY) else max
+	e.dir = made
+	e.max = BeamLimit.clearOfLandings(fan.landings, from.X, from.Y, from.Z, world.X, world.Y, world.Z, above)
 	return made
 end
 
@@ -217,6 +222,7 @@ function LaserFan.new(deps: Deps): Fan
 		plan = plan,
 		aims = aimsOf(plan),
 		minY = if plan ~= nil then plan.Root.z + plan.Production.LaserMinZ else nil,
+		landings = if plan ~= nil then BeamLimit.landings(plan.Production.Landings, plan.Root.z) else {},
 		aim = function(out: LaserSystem.Shot, _: number, u: LaserSystem.Unit, k: number, _: number)
 			shoot(fan, values, seq, out, u, k)
 		end,
@@ -355,7 +361,7 @@ function LaserFan.bind(fan: Fan, model: Model): Laser?
 		centre = centre,
 		half = half,
 		scan = scanOf(fan, model.Name, from),
-		fromY = from.Y,
+		from = from,
 	}
 end
 

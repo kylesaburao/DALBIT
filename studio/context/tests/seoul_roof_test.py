@@ -150,7 +150,8 @@ def test_spines_and_dry(ctx):
         check(all(b[2] > a[2] for a, b in zip(pts, pts[1:])), "%s's spine rises to the crown" % s[roof.K_TOWER])
         check(abs(pts[-1][2] - (roof.heights(ctx)[0] - h / 2)) < TOL, "%s's spine ends at the crown" % s[roof.K_TOWER])
     dz = roof.dry_zone(ctx)
-    check(set(dz) == {roof.DZ_POLYGONS, roof.DZ_ZMIN, roof.DZ_ZMAX}, "the dry zone's keys")
+    check(set(dz) == {roof.DZ_POLYGONS, roof.DZ_ZMIN, roof.DZ_ZMAX, roof.DZ_ZTOP}, "the dry zone's keys")
+    check(dz[roof.DZ_ZMAX] < dz[roof.DZ_ZTOP], "the roof's top of underside stands over its lowest")
     check(dz[roof.DZ_ZMIN] < dz[roof.DZ_ZMAX], "the dry zone's z range")
     for poly in dz[roof.DZ_POLYGONS]:
         pts = [(p[roof.DZ_X], p[roof.DZ_Y]) for p in poly]
