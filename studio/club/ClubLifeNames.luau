@@ -92,6 +92,7 @@ ClubLifeNames.Module = keyed({
 	"DalbitBuild",
 	"Kit",
 	"Plan",
+	"BuildNames",
 	-- the club's shared ones (ReplicatedStorage.DalbitClub)
 	"DalbitClub",
 	"ClubNames",

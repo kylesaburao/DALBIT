@@ -14,10 +14,15 @@ local ClubLifeNames = require("../ClubLifeNames")
 local ClubLifeVenue = require("../ClubLifeVenue")
 local ClubNames = require("../client/ClubNames")
 local ClubSpots = require("../../npc/ClubSpots")
+local BuildNames = require("../../build/BuildNames")
 local ClubWarn = require("../client/ClubWarn")
+local DjRoster = require("../DjRoster")
+local DjSwapRoute = require("../DjSwapRoute")
+local DjSwaps = require("../DjSwaps")
 local KeyedRandom = require("../client/Show/KeyedRandom")
 local NpcDrive = require("../../npc/NpcDrive")
 local SeoulLookData = require("../SeoulLookData")
+local SeoulNames = require("../../context/SeoulNames")
 local SeoulPlan = require("../../context/SeoulPlan")
 local VenueCrowd = require("../VenueCrowd")
 local VenueDjs = require("../VenueDjs")
@@ -53,6 +58,7 @@ local function check(cond: boolean, what: string)
 end
 
 local CL = Kit.ClubLife
+local SEOUL_ROWS: any = SeoulNames.Rows
 local VENUE = Kit.ShowVenues.hanmadang
 local HEADLINER: string = VENUE.Djs.Cast.Headliner
 -- the hype DJs on stage: the cast's first OnStage less the headliner
@@ -89,6 +95,10 @@ FRAME.__add = function(cf: any, v: any): any
 end
 local function frameAt(p: any): any
 	return setmetatable({ Position = p }, FRAME)
+end
+
+local function typeOf(v: any): string
+	return if getmetatable(v) == V3 then "Vector3" else type(v)
 end
 
 -- an enum whose items compare equal however they are reached
@@ -184,10 +194,15 @@ local function start(opts: any?): any
 		tickers = {},
 		events = {},
 		track = 1,
-		walkers = 0,
+		walkers = 0, -- the headliner's walks under way
+		allWalkers = 0, -- every DJ's
+		goals = {}, -- each walk's goal, by the walking npc
 		halted = 0,
 		arrive = false,
+		failing = false, -- walks fail instead of arriving
 		waiting = {},
+		doorAttrs = {},
+		doorSets = 0,
 		Enum = enumProxy("Enum"),
 	}
 
@@ -204,6 +219,14 @@ local function start(opts: any?): any
 		wait = function()
 			table.insert(h.waiting, coroutine.running())
 			coroutine.yield()
+		end,
+		delay = function(_: number, fn: any)
+			table.insert(
+				h.waiting,
+				coroutine.create(function()
+					fn()
+				end)
+			)
 		end,
 	}
 	function h.pump()
@@ -225,6 +248,14 @@ local function start(opts: any?): any
 			h.pump()
 		end
 		eq(h.walkers, 0, "the walk ended")
+		h.arrive = false
+	end
+	-- lets every walk under way, and the legs after it, finish
+	function h.landAll()
+		h.arrive = true
+		for _ = 1, LAND_ROUNDS do
+			h.pump()
+		end
 		h.arrive = false
 	end
 	function h.tick()
@@ -255,16 +286,50 @@ local function start(opts: any?): any
 		return true
 	end
 	local context = newInstance()
-	function context.FindFirstChild(): any
-		return module
+	local namesModule = newInstance()
+	function namesModule.IsA(): boolean
+		return true
+	end
+	function context.FindFirstChild(_: any, name: string): any
+		return if name == DjSwapRoute.PLAN.Names then namesModule else module
 	end
 	local serverStorage = newInstance()
 	function serverStorage.FindFirstChild(): any
 		return context
 	end
 	local workspaceFake = newInstance()
-	function workspaceFake.FindFirstChild(): any
-		return nil
+	-- the green room's door leaf at the plan's hinge, alone in the Below section
+	local route = assert(DjSwapRoute.fromPlan(SeoulPlan.Below, SEOUL_ROWS, {
+		base = SeoulPlan.Root.z,
+		spots = #VENUE.Djs.Cast.Hype + 1 - VENUE.Djs.OnStage,
+		spacing = CL.SpotSpacing,
+		inset = CL.AgentRadius,
+		standStep = CL.StandStep,
+		agentHeight = CL.AgentHeight,
+	}))
+	h.route = route
+	local DOOR = BuildNames.Doors.Attr
+	h.DOOR = DOOR
+	h.doorAttrs[DOOR.Hinge] = kitView.world(route.gate.hinge.x, route.gate.hinge.y, route.gate.hinge.z)
+	h.doorAttrs[DOOR.SwingTime] = 1
+	local leaf: any = {}
+	function leaf.GetAttribute(_: any, name: string): any
+		return h.doorAttrs[name]
+	end
+	function leaf.SetAttribute(_: any, name: string, value: any)
+		h.doorAttrs[name] = value
+		h.doorSets += 1
+	end
+	local section: any = {}
+	function section.GetDescendants(): { any }
+		return if o.noDoor == true then {} else { leaf }
+	end
+	local seoulRoot: any = {}
+	function seoulRoot.FindFirstChild(): any
+		return section
+	end
+	function workspaceFake.FindFirstChild(_: any, name: string): any
+		return if name == SeoulNames.Root then seoulRoot else nil
 	end
 	function workspaceFake.WaitForChild(): any
 		return newInstance()
@@ -278,6 +343,7 @@ local function start(opts: any?): any
 		pcall = pcall,
 		tostring = tostring,
 		type = type,
+		typeof = typeOf,
 		game = {
 			GetService = function(): any
 				return serverStorage
@@ -307,6 +373,8 @@ local function start(opts: any?): any
 		env.require = function(m: any): any
 			if m == module then
 				return SeoulPlan
+			elseif m == namesModule then
+				return SeoulNames
 			end
 			return assert(requires[m], name .. " requires an unknown module: " .. tostring(m))
 		end
@@ -329,27 +397,47 @@ local function start(opts: any?): any
 
 	local deps = {
 		Kit = kitView,
+		BuildNames = BuildNames,
 		NpcBody = bodyView,
 		NpcWalk = {
 			walkTo = function(
 				npc: any,
-				_goal: any,
+				goal: any,
 				_reach: any,
 				_through: any,
 				_points: any,
 				keep: any
 			): (boolean, string?)
-				h.walkers += 1
+				local isHead = npc == h.bodies[HEADLINER]
+				h.goals[npc] = h.goals[npc] or {}
+				table.insert(h.goals[npc], goal)
+				h.allWalkers += 1
+				if isHead then
+					h.walkers += 1
+				end
+				local function ended()
+					h.allWalkers -= 1
+					if isHead then
+						h.walkers -= 1
+					end
+				end
 				while true do
 					taskFake.wait()
 					if keep ~= nil and not keep() then
-						h.walkers -= 1
-						h.halted += 1
+						ended()
+						if isHead then
+							h.halted += 1
+						end
 						return false, "Halted"
 					end
 					NpcBody.animate(npc)
+					if h.failing then
+						ended()
+						return false, "NoPath"
+					end
 					if h.arrive then
-						h.walkers -= 1
+						ended()
+						npc.root.Position = goal + V3.new(0, NpcBody.rootHeight(npc), 0)
 						return true
 					end
 				end
@@ -387,6 +475,9 @@ local function start(opts: any?): any
 	}
 	local Stage = load(stageSrc, "VenueStage", {
 		["./ClubLifeDeps"] = deps,
+		["./DjRoster"] = DjRoster,
+		["./DjSwapRoute"] = DjSwapRoute,
+		["./DjSwaps"] = DjSwaps,
 		["./ClubLifeNames"] = ClubLifeNames,
 		["./ClubLifeVenue"] = ClubLifeVenue,
 		["./ClubLifeMusic"] = {
@@ -395,7 +486,7 @@ local function start(opts: any?): any
 				return venue
 			end,
 			playingOf = function(): any
-				return { key = h.venue.lists[LIST][h.track], pos = 0, now = 0, paused = false }
+				return { key = h.venue.lists[LIST][h.track], pos = 0, now = 0, paused = false, nextStart = h.left }
 			end,
 		},
 		["./VenueCrowd"] = VenueCrowd,
@@ -473,6 +564,16 @@ local function playingCount(npc: any): number
 		end
 	end
 	return n
+end
+
+-- the DJs at counters: the hype cast the roster has on stage after n changes
+local function onStageAt(track: number): { string }
+	local names: { string } = {}
+	local hype = VENUE.Djs.Cast.Hype
+	for _, seat in DjRoster.at(track, #hype, VENUE.Djs.OnStage - 1).on do
+		table.insert(names, hype[seat.cast - 1])
+	end
+	return names
 end
 
 -- the next track that sends the headliner walking
@@ -679,6 +780,135 @@ test("a drop move with no animation is warned once across DJs and drops", functi
 	eq(act.isPlaying, true, "the act plays on")
 	eq(#h.warnings, 1, "one warning: " .. table.concat(h.warnings, "; "))
 	check(string.find(h.warnings[1], NO_MOVE, 1, true) ~= nil, "it names the move")
+end)
+
+test("the whole cast spawns, the DJs off stage in the green room", function()
+	local h = start()
+	h.pump()
+	for _, name in VENUE.Djs.Cast.Hype do
+		check(h.bodies[name] ~= nil, name .. " spawns")
+	end
+	local waiter = h.bodies[VENUE.Djs.Cast.Hype[VENUE.Djs.OnStage]]
+	local nearest = math.huge
+	for _, spot in h.route.spots do
+		local world = V3.new(spot.at.x, spot.at.z + h.NpcBody.rootHeight(waiter), -spot.at.y)
+		nearest = math.min(nearest, (waiter.root.Position - world).Magnitude)
+	end
+	check(nearest < CL.SpotReach, "a waiting DJ stands on a spot, off by " .. nearest)
+	eq(#h.warnings, 0, "warnings: " .. table.concat(h.warnings, "; "))
+end)
+
+test("a walk does not walk to the point the body stands on", function()
+	local h = start()
+	h.pump()
+	h.tick()
+	local npc = h.bodies[HEADLINER]
+	local stand = npc.root.Position - V3.new(0, h.NpcBody.rootHeight(npc), 0)
+	walkOn(h)
+	h.pump()
+	local goal = h.goals[npc][1]
+	check((goal - stand).Magnitude > CL.SpotReach, "its first leg goes somewhere")
+	h.land()
+end)
+
+test("a leg that fails sets the body on its end, warned once, and the walk arrives", function()
+	local h = start()
+	h.pump()
+	h.tick()
+	local npc = h.bodies[HEADLINER]
+	h.failing = true
+	walkOn(h)
+	for _ = 1, LAND_ROUNDS do
+		h.pump()
+	end
+	eq(h.walkers, 0, "no walk left")
+	eq(npc.root.Anchored, true, "anchored on arrival")
+	eq(npc.action ~= nil, true, "its act plays again")
+	local count = 0
+	for _, w in h.warnings do
+		if string.find(w, "set on the leg's end", 1, true) ~= nil then
+			count += 1
+		end
+	end
+	eq(count, 1, "one warning: " .. table.concat(h.warnings, "; "))
+end)
+
+test("the DJs on stage dance distinct moves, and a DJ swapped in takes one none of them uses", function()
+	local h = start()
+	h.pump()
+	h.tick()
+	local function assertDistinct(names: { string })
+		local seen: { [string]: boolean } = {}
+		for _, name in names do
+			local act = h.bodies[name].actName
+			check(act ~= nil, name .. " has a move")
+			check(not seen[act], name .. " shares " .. tostring(act))
+			seen[act] = true
+		end
+	end
+	assertDistinct(onStageAt(1))
+	for track = 2, 2 * #VENUE.Djs.Cast.Hype do
+		h.track = (track - 1) % #h.venue.lists[LIST] + 1
+		h.tick()
+		h.landAll()
+		assertDistinct(onStageAt(track))
+	end
+end)
+
+test("a swap: the DJ coming sets off before the change, the DJ going at it, the door held and let go", function()
+	local h = start()
+	h.pump()
+	h.tick()
+	local hype = VENUE.Djs.Cast.Hype
+	local going = h.bodies[hype[1]]
+	local coming = h.bodies[hype[VENUE.Djs.OnStage]]
+	local act = coming.action
+	check(act ~= nil, "the DJ coming dances while it waits")
+	h.left = math.huge
+	h.tick()
+	eq(h.goals[coming], nil, "not yet")
+	h.left = 0
+	h.tick()
+	eq(h.doorAttrs[h.DOOR.HoldOpen], true, "the door is held")
+	h.pump()
+	check(h.goals[coming] ~= nil, "it set off")
+	eq(coming.action, nil, "its act cleared for the walk")
+	eq(going.action ~= nil, true, "the DJ going still dances")
+	eq(going.root.Anchored, true, "the DJ going still stands")
+	h.left = nil
+	h.landAll()
+	eq(coming.root.Anchored, true, "it waits on its ready point")
+	eq(coming.action, act, "its act on while it waits")
+	eq(h.doorAttrs[h.DOOR.HoldOpen], nil, "the door let go behind it")
+	h.track += 1
+	h.tick()
+	h.pump()
+	eq(going.action, nil, "the DJ going leaves at the change")
+	check(h.goals[going] ~= nil, "it walks")
+	h.landAll()
+	eq(coming.root.Anchored, true, "the DJ coming stands at the counter")
+	check(coming.action ~= nil, "its act plays again")
+	eq(going.root.Anchored, true, "the DJ going stands in the green room")
+	check(going.action ~= nil, "its act plays again there")
+	eq(h.doorAttrs[h.DOOR.HoldOpen], nil, "the door let go at the end")
+	eq(h.doorSets, 4, "the door was held and let go twice")
+end)
+
+test("a door not found is warned once and the swap still walks", function()
+	local h = start({ noDoor = true })
+	h.pump()
+	h.tick()
+	local found = 0
+	for _, w in h.warnings do
+		if string.find(w, "door leaf", 1, true) ~= nil then
+			found += 1
+		end
+	end
+	eq(found, 1, "one warning")
+	h.left = 0
+	h.tick()
+	h.pump()
+	check(h.goals[h.bodies[VENUE.Djs.Cast.Hype[VENUE.Djs.OnStage]]] ~= nil, "it set off")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
