@@ -3,10 +3,10 @@
 synthetic slots on a turned raft (a rect across it at full depth, a rect inside it over part of its depth, a slot
 turned off the raft's axes and one within ALIGN_TOL, a slot that misses its raft in plan or in z, a slot naming a tower
 that isn't one, a slot ending a sliver short of a face); load_slots with no seoul_below, one without raft_slots and one
-with it; and on the plan core's real ctx, archive and design (switched on in this test only): the uncut raft is the
+with it; and on the plan core's real ctx, archive and design (each asked for by sources): the uncut raft is the
 foundation box exactly, add_foundation writes the one row it always wrote under the archive's id with no slots and the
-cut pieces under RAFT_PIECE house ids with one, and check_rafts passes the cut raft and fails a whole raft that a slot
-should open. Run from the repo root:
+cut pieces under RAFT_PIECE house ids with one, check_rafts passes the whole rafts when seoul_below's slots aren't
+available, and it passes the cut raft and fails a whole raft that a slot should open. Run from the repo root:
     python3 studio/context/tests/seoul_towers_raft_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -150,6 +150,18 @@ def check_load(ctx, report):
             sys.modules[RF.BELOW_MODULE] = had
 
 
+def with_below(call, fn=None):
+    """call() with a stand-in seoul_below whose raft_slots is fn (none with fn None), the real module put back after."""
+    had = sys.modules.pop(RF.BELOW_MODULE, None)
+    try:
+        fake_below(fn)
+        return call()
+    finally:
+        sys.modules.pop(RF.BELOW_MODULE, None)
+        if had is not None:
+            sys.modules[RF.BELOW_MODULE] = had
+
+
 def design_slots(ctx, towers):
     """A corridor-sized slot at the middle of each design raft, from its upper half up to the lobby's top."""
     out = []
@@ -162,9 +174,9 @@ def design_slots(ctx, towers):
 
 def check_real(ctx, report):
     top = ST.foundation_top(ctx)
-    for label, sources in (("archive", None), ("design", {k: TL.DESIGN for k in TL.SOURCE})):
+    for label, sources in (("archive", TL.ARCHIVE), ("design", TL.DESIGN)):
         rows = SR.RowWriter()
-        towers = ST.tower_records(ctx, rows, sources=sources)
+        towers = ST.tower_records(ctx, rows, sources=dict.fromkeys(TL.SOURCE, sources))
         for t, row in zip(towers, ST.TOWERS):
             raft = TL.foundation_box(ctx, t["key"], t["rings"], t["source"])
             (x, y), (sx, sy, sz), yaw = raft
@@ -182,7 +194,7 @@ def check_real(ctx, report):
                    f"{label} {t['key']}: add_foundation with no slots writes the one raft row under {row[5]}")
             ST.add_foundation(ctx, rows, t, row[5])
         tables = rows.tables()
-        res = ST.check_rafts(ctx, tables, towers)
+        res = with_below(lambda: ST.check_rafts(ctx, tables, towers))
         report(len(res) > 0 and all(r[0] for r in res), f"{label}: check_rafts passes the whole rafts with no slots")
     check_real_cut(ctx, report)
 
@@ -206,15 +218,8 @@ def check_real_cut(ctx, report):
     whole_towers = ST.tower_records(ctx, whole, sources=sources)
     for t, row in zip(whole_towers, ST.TOWERS):
         ST.add_foundation(ctx, whole, t, row[5])
-    had = sys.modules.pop(RF.BELOW_MODULE, None)
-    try:
-        fake_below(lambda c: slots)
-        cut_res = ST.check_rafts(ctx, rows.tables(), towers)
-        whole_res = ST.check_rafts(ctx, whole.tables(), whole_towers)
-    finally:
-        sys.modules.pop(RF.BELOW_MODULE, None)
-        if had is not None:
-            sys.modules[RF.BELOW_MODULE] = had
+    cut_res = with_below(lambda: ST.check_rafts(ctx, rows.tables(), towers), lambda c: slots)
+    whole_res = with_below(lambda: ST.check_rafts(ctx, whole.tables(), whole_towers), lambda c: slots)
     report(all(r[0] for r in cut_res), f"design: check_rafts passes the cut rafts "
                                        f"{[r[1] for r in cut_res if r[1].startswith('INFO')]}")
     report(not all(r[0] for r in whole_res), f"design: check_rafts fails a whole raft its slot should open "
