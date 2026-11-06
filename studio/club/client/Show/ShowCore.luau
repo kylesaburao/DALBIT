@@ -289,18 +289,14 @@ function ShowCore.prepare(config: ShowConfig): Outcome<PreparedShow.PreparedShow
 	if not map.ok then
 		return fail(map.reason)
 	end
-	local made = ShowCompile.compile(config, map.value, ShowCompile.zonesOf(config))
+	local made = ShowCompile.prepare(config, map.value, zones)
 	if not made.ok then
 		return fail(made.reason)
 	end
-	local c = made.value
+	local c = made.value.compiled
 	local forced: { [SceneId]: ShowCompile.PreparedCompiled } = {}
-	for _, scene: SceneId in config.scenes do
-		local compiled = ShowCompile.forced(c, scene)
-		if not compiled.ok then
-			return fail(compiled.reason)
-		end
-		forced[scene] = ShowCompile.export(compiled.value)
+	for scene: SceneId, compiled in made.value.forced do
+		forced[scene] = ShowCompile.export(compiled)
 	end
 	return {
 		ok = true,

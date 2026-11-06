@@ -112,6 +112,8 @@ export type Compiled = {
 -- a spec scene the cues play, prepared once
 export type PreparedSpecScene = { context: SceneContext, data: SceneData }
 type SpecScene = { spec: SceneSpec, grouped: Grouped, prepared: PreparedScene, saved: PreparedSpecScene }
+type ScenePreparation = { [string]: SpecScene }
+export type Prepared = { compiled: Compiled, forced: { [SceneId]: Compiled } }
 export type PreparedSpecCue = {
 	full: CueData,
 	calm: CueData,
@@ -284,7 +286,8 @@ local function specScenes(
 	zones: { [string]: Zone },
 	map: BeatMap,
 	rests: { RestPose },
-	scenes: { SceneId }
+	scenes: { SceneId },
+	cache: ScenePreparation?
 )
 	local out: { [string]: SpecScene } = {}
 	local fixtures = config.manifest.fixtures
@@ -293,6 +296,11 @@ local function specScenes(
 		aims[i] = Groupings.aims(f)
 	end
 	for _, scene: SceneId in scenes do
+		local cached = if cache ~= nil then cache[scene] else nil
+		if cached ~= nil then
+			out[scene] = cached
+			continue
+		end
 		local spec = specOf(config, scene)
 		local family = if spec ~= nil then Scenes.family(spec.pattern) else nil
 		if spec ~= nil and family ~= nil then
@@ -318,6 +326,9 @@ local function specScenes(
 				prepared = prepared,
 				saved = { context = context, data = data },
 			})
+			if cache ~= nil then
+				cache[scene] = out[scene]
+			end
 		end
 	end
 	return out
@@ -385,7 +396,8 @@ local function build(
 	map: BeatMap,
 	energy: EnergyTrack,
 	score: ShowScore,
-	cues: { ScoreCue }
+	cues: { ScoreCue },
+	cache: ScenePreparation?
 ): Outcome<Compiled>
 	local scenes = scenesOf(cues)
 	local groups: HammerGroups = { group = {}, slot = {}, partner = {} }
@@ -403,7 +415,7 @@ local function build(
 		map = map,
 		groups = groups,
 		rests = rests,
-		specs = specScenes(config, zones, map, rests, scenes),
+		specs = specScenes(config, zones, map, rests, scenes, cache),
 	}
 	local plans, starts = cuePlans(setup, cues)
 	local saved: { [string]: PreparedSpecScene } = {}
@@ -424,19 +436,51 @@ local function build(
 	return { ok = true, value = compiled }
 end
 
-function ShowCompile.compile(config: ShowConfig, map: BeatMap, zones: { [string]: Zone }): Outcome<Compiled>
+local function compile(
+	config: ShowConfig,
+	map: BeatMap,
+	zones: { [string]: Zone },
+	cache: ScenePreparation?
+): Outcome<Compiled>
 	local energy = Energy.build(config.analysis, map)
 	local score = ScenePlan.compile(config, map, energy)
-	return build(config, zones, map, energy, score, score.cues)
+	return build(config, zones, map, energy, score, score.cues, cache)
 end
 
-function ShowCompile.forced(compiled: Compiled, scene: SceneId): Outcome<Compiled>
+local function forced(compiled: Compiled, scene: SceneId, cache: ScenePreparation?): Outcome<Compiled>
 	local config = compiled.config
 	if table.find(config.scenes, scene) == nil then
 		return fail(REASON.InvalidInput)
 	end
 	local cue = ScenePlan.forcedCue(config, scene, compiled.map)
-	return build(config, compiled.zones, compiled.map, compiled.energy, compiled.score, { cue })
+	return build(config, compiled.zones, compiled.map, compiled.energy, compiled.score, { cue }, cache)
+end
+
+function ShowCompile.compile(config: ShowConfig, map: BeatMap, zones: { [string]: Zone }): Outcome<Compiled>
+	return compile(config, map, zones, nil)
+end
+
+function ShowCompile.forced(compiled: Compiled, scene: SceneId): Outcome<Compiled>
+	return forced(compiled, scene, nil)
+end
+
+-- One offline export shares each scene's geometry preparation across its ordinary and forced cues.
+-- The cache belongs to this exact config/map/zone call and never escapes into playback or another track.
+function ShowCompile.prepare(config: ShowConfig, map: BeatMap, zones: { [string]: Zone }): Outcome<Prepared>
+	local cache: ScenePreparation = {}
+	local made = compile(config, map, zones, cache)
+	if not made.ok then
+		return fail(made.reason)
+	end
+	local all: { [SceneId]: Compiled } = {}
+	for _, scene: SceneId in config.scenes do
+		local result = forced(made.value, scene, cache)
+		if not result.ok then
+			return fail(result.reason)
+		end
+		all[scene] = result.value
+	end
+	return { ok = true, value = { compiled = made.value, forced = all } }
 end
 
 -- Export only values; evaluators and their closures are rebound from the stored family payloads.
