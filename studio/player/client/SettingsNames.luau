@@ -41,6 +41,7 @@ SettingsNames.Attr = table.freeze({
 	CornerRadius = "CornerRadius",
 	DisplayOrder = "DisplayOrder",
 	EdgeSelf = "EdgeSelf",
+	Flags = "Flags",
 	LabelHeight = "LabelHeight",
 	MaxScale = "MaxScale",
 	MinScale = "MinScale",

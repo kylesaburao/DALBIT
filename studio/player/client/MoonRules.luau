@@ -69,11 +69,11 @@
 --                                          -- Pulse while something is new (an event is on, the welcome runs); else
 --                                          -- Breathe, MOON at rest
 --   MoonRules.welcomeUntil(now, T)         -- when the welcome pulse ends: PulseBreaths breaths of PulsePeriod
---   MoonRules.queue(), MoonRules.push(q, words, now, busy, T)
+--   MoonRules.queue(), MoonRules.push(q, words, now, busy, T, seconds?)
 --                                          -- the points toasts, one at a time: each starts when the one before has
 --                                          -- faded and the top of the screen is free (`busy`, MoonRules.bannerUntil),
---                                          -- shows ToastSeconds, then fades over ToastFade: { words, start, hide,
---                                          -- gone }
+--                                          -- shows `seconds` (nil: ToastSeconds), then fades over ToastFade: { words,
+--                                          -- start, hide, gone }
 --   MoonRules.bannerUntil(at, T)           -- when the staff banner sent at `at` (SkySync's BannerAt) has faded: at +
 --                                          -- BannerHold + BannerFade; 0 without one
 --   MoonRules.baselineLift(descent, big, small)
@@ -603,9 +603,9 @@ function MoonRules.queue(): Queue
 	return { free = -math.huge }
 end
 
-function MoonRules.push(q: Queue, words: string, now: number, busy: number, T: Words): Toast
+function MoonRules.push(q: Queue, words: string, now: number, busy: number, T: Words, seconds: number?): Toast
 	local start = math.max(now, q.free, busy)
-	local hide = start + T.ToastSeconds
+	local hide = start + (if seconds ~= nil then seconds else T.ToastSeconds)
 	local gone = hide + T.ToastFade
 	q.free = gone
 	return { words = words, start = start, hide = hide, gone = gone }
