@@ -42,7 +42,6 @@ AVATAR_H = SP["AVATAR_H"]
 SHOW_RUNS = SP["SHOW_RUNS"]  # the venue's run contract (seoul_show_runs.py)
 QUARTER_TURN, PRECISION = SP["QUARTER_TURN"], SP["PRECISION"]
 RW = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_rows.py"), run_name="notmain")
-LZ = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_lasers.py"), run_name="notmain")
 sr, fx, rig = RW["sr"], RW["fixtures"], RW["rig"]
 MON = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_monitors.py"), run_name="notmain")
 MONITOR_CLEAR, _pt = SP["MONITOR_CLEAR"], SP["_pt"]
