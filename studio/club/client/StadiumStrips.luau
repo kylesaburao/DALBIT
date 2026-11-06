@@ -288,24 +288,6 @@ local function watchSection(s: Strips, reveals: RoomBus.Bars, wall: Wall, sectio
 end
 
 -- found(child) with the parent's child of this name, now or as it arrives
-local function whenChild(s: Strips, parent: Instance, name: string, found: (child: Instance) -> ())
-	local child = parent:FindFirstChild(name)
-	if child ~= nil then
-		found(child)
-		return
-	end
-	local scope = Scope.new()
-	s.deps.scope:add(function()
-		scope:clean()
-	end)
-	scope:add(parent.ChildAdded:Connect(function(arrived: Instance)
-		if arrived.Name == name then
-			scope:clean()
-			found(arrived)
-		end
-	end))
-end
-
 local function watchReveals(s: Strips, reveals: RoomBus.Bars)
 	local wall = s.byKey[reveals.key]
 	if wall == nil then
@@ -318,7 +300,7 @@ local function watchReveals(s: Strips, reveals: RoomBus.Bars)
 		s.warnOnce("the rig's section has no root, so no Stadium section; the reveals stay as built", s.deps.venueId)
 		return
 	end
-	whenChild(s, root, StadiumRigNames.StadiumSection, function(section: Instance)
+	RigWatch.whenChild(s.deps.scope, root, StadiumRigNames.StadiumSection, function(section: Instance)
 		watchSection(s, reveals, wall, section)
 	end)
 end
@@ -362,7 +344,7 @@ local function watchLines(s: Strips, lines: UndersideMap.Map<BasePart>)
 		s.warnOnce("the rig has no section, so no Frame; the rings' underside lines stay as built", s.deps.venueId)
 		return
 	end
-	whenChild(s, home, StadiumRigNames.FrameModel, function(frame: Instance)
+	RigWatch.whenChild(s.deps.scope, home, StadiumRigNames.FrameModel, function(frame: Instance)
 		watchFrame(s, lines, frame)
 	end)
 end

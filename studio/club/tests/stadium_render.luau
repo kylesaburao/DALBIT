@@ -15,7 +15,8 @@
 --     (its light's face, +X) along its mount's forward (-Z), a positive pan turns it toward the mount's +X, tilt back
 --     to the rest points it straight down, and the slew moves at most the manifest's velocity a frame; lights and
 --     beams on and off with the intent's intensity, at Kit.Light.ClubHead's Brightness times the level, in
---     VenueColours' colour for it (the wash, and white on a hit; the lens part too, its built Color back when dark), the SpotLight's
+--     VenueColours' colour for it (the wash, and white on a hit; the lens and the Display too, at LED_DIM * (1 - level), their
+--     built Color back when dark, both as built at rest, a mid-show bind keeping that), the SpotLight's
 --     angle from beamWidth (its built one without), every part moved in one BulkMoveTo a frame;
 --   lasers: each beam on or off with its ray, its transparency, brightness and widths from the ray and the frame; on the
 --     real Kit's scan, at x 0 every class pans at the bowl's centre, x and y move yaw and pitch through the class's
@@ -84,7 +85,9 @@
 --   the drum washes and haze cabinets (StadiumFixtures over the session): built off; a frame with a row lights every wash in
 --     the frame's wash colour at its breath and runs every cabinet at the frame's energy in the toned accent; BASELINE and
 --     reduce motion hold the washes at the floor, reduce motion the cabinets at Base; a wash or cabinet streaming out goes
---     back as built and is rebound; no music, and stop, restore every value;
+--     back as built and is rebound; no music, and stop, restore every value; each sensor's and monitor's lens (the Sensors
+--     model beside the rig) takes the wash colour at the level with no floor, steady under reduce motion, dim under a dark cue
+--     and with no music, as built on release, and one streaming out goes back and is rebound;
 --   the staff's LIGHTS cues (a stubbed StadiumLightsCues; their decisions studio/club/tests/show/stadium_lights.luau): render's
 --     over.dark holds every head and laser beam dark with the head moving on, over.lasers replace the room's; a dark
 --     cue leaves the washes and cabinets as built, a strips cue holds every strip, bar and reveal full or dark, and each comes
@@ -167,6 +170,14 @@ check(pyName("ATT_ORIGIN") == R.Origin and pyName("ATT_END") == R.End, "ATT_ORIG
 check(pyName("PIVOT_ATTR") == BuildNames.Motion.Pivot, "PIVOT_ATTR is BuildNames.Motion.Pivot")
 check(pyName("PAN_MODEL") == R.Pan and pyName("TILT_MODEL") == R.Tilt, "PAN_MODEL and TILT_MODEL are BuildNames.Rig's")
 check(string.match(pySrc, '[ ,]LENS="(%w+)"') == R.Lens, "the Lens part is BuildNames.Rig.Lens")
+check(
+	string.match(pySrc, '\nSENSORS_MODEL = "(%w+)"') == StadiumRigNames.SensorsModel,
+	"SENSORS_MODEL is StadiumRigNames.SensorsModel"
+)
+check(
+	string.match(pySrc, '[ ,]DISPLAY="(%w+)"') == StadiumRigNames.Display,
+	"the Display part is StadiumRigNames.Display"
+)
 check(
 	string.match(compoundsSrc, '\nCOMPOUND_NAME = "([^"]+)"')
 		== StadiumRigNames.CompoundPrefix .. StadiumRigNames.CompoundDigits,
@@ -339,6 +350,7 @@ local headValues = {
 	coreT = Kit.Detail.BEAM_T,
 	glowT = Kit.Detail.BEAM_GLOW_T,
 	steps = STEPS,
+	dim = Kit.Detail.LED_DIM,
 }
 local realBeams = VenueBeams.of(
 	Kit.ShowVenues.hanmadang,
@@ -355,6 +367,7 @@ local laserValues = {
 	brightness = Kit.ClubLife.Show.RoomClub.LaserBrightness,
 	width = Kit.ClubLife.Show.RoomClub.LaserWidth,
 	steps = STEPS,
+	dim = Kit.Detail.LED_DIM,
 	refresh = 0.25,
 	step = 0.1,
 	scan = scanClasses,
@@ -412,12 +425,15 @@ check(live(sectionAdded) == 1 and live(sectionRemoved) == 1, "watch connects the
 -- every fixture model by name, and every part's built frame
 local models: { [string]: any } = {}
 local builtCF: { [any]: any } = {}
+-- each part's Transparency and Color as built, before any frame writes them
+local builtLook: { [any]: { t: number, c: any } } = {}
 for _, d in rigModel:GetDescendants() do
 	if d.ClassName == "Model" and d:GetAttribute(A.Family) ~= nil then
 		models[d.Name] = d
 	end
 	if d:IsA("BasePart") then
 		builtCF[d] = d.CFrame
+		builtLook[d] = { t = d.Transparency, c = d.Color }
 	end
 end
 local builtTargets: { [any]: any } = {}
@@ -586,6 +602,60 @@ check(
 	spotOf(lens1).Enabled == false and beamsOf(lens1)[2].Enabled == false,
 	"a frame with no intents darkens the heads"
 )
+
+-- the lens and the Display go with the head: each head's level and tint, dim and built Color when dark, built at rest
+do
+	local D = Kit.Detail
+	local display1 = models[key1]:FindFirstChild(StadiumRigNames.Display)
+	check(display1 ~= nil and display1:IsA("BasePart"), "the head's Display is a part of its model")
+	local displays, allDim = 0, true
+	for _, f in manifest.fixtures do
+		local _, _, _, lens = headParts(f.bindingKey)
+		local display = models[f.bindingKey]:FindFirstChild(StadiumRigNames.Display)
+		displays += if display ~= nil then 1 else 0
+		allDim = allDim
+			and display ~= nil
+			and math.abs(lens.Transparency - D.LED_DIM) < EPS
+			and math.abs(display.Transparency - D.LED_DIM) < EPS
+	end
+	check(displays == #manifest.fixtures, `every head has a Display ({displays})`)
+	check(allDim, "every dark head's lens and Display stand at LED_DIM")
+	local _, _, _, lens = headParts(key1)
+	local lensBuilt, displayBuilt = builtLook[lens], builtLook[display1]
+	StadiumRig.render(rig, aimAll(nil, REST.tilt, 0.5), colours, 1 / 60)
+	local want = D.LED_DIM * 0.5
+	check(
+		math.abs(lens.Transparency - want) < EPS and math.abs(display1.Transparency - want) < EPS,
+		"a lit head's lens and Display show its level"
+	)
+	local wash = VenueColours.head(colours)
+	check(
+		math.abs(display1.Color.R - wash.x) <= 1 / STEPS and rawequal(display1.Color, lens.Color),
+		"a lit head's Display takes the lens's colour"
+	)
+	StadiumRig.render(rig, aimAll(nil, REST.tilt, 1), colours, 1 / 60)
+	check(lens.Transparency == 0 and display1.Transparency == 0, "at full they stand at full")
+	-- a bind during the show keeps what was built
+	added:Fire(lens)
+	StadiumRig.render(rig, aimAll(nil, REST.tilt, 1), colours, 1 / 60)
+	StadiumRig.render(rig, { heads = {}, headCount = 0 } :: any, colours, 1 / 60)
+	check(
+		math.abs(display1.Transparency - D.LED_DIM) < EPS and rawequal(display1.Color, displayBuilt.c),
+		"after a mid-show bind, dark gives the built Color back"
+	)
+	StadiumRig.render(rig, aimAll(nil, REST.tilt, 1), colours, 1 / 60)
+	StadiumRig.rest(rig)
+	check(
+		display1.Transparency == displayBuilt.t
+			and lens.Transparency == lensBuilt.t
+			and rawequal(display1.Color, displayBuilt.c)
+			and rawequal(lens.Color, lensBuilt.c),
+		"rest: the lens and the Display as built"
+	)
+	StadiumRig.render(rig, aimAll(nil, REST.tilt, 1), colours, 1 / 60)
+	check(lens.Transparency == 0 and display1.Transparency == 0, "after rest the next frame writes them again")
+	StadiumRig.render(rig, { heads = {}, headCount = 0 } :: any, colours, 1 / 60)
+end
 
 -- ---------------------------------------------------------------- lasers
 local function laserFrame(fn: (k: number) -> RoomTypes.LaserRay, width: number, brightness: number): VenueShow.Frame
@@ -969,6 +1039,7 @@ StadiumRig.render(
 	laserFrame(function(): RoomTypes.LaserRay
 		return { x = 0, y = 0.5, intensity = 0, role = BASE, valid = true }
 	end, 1, 1),
+	colours,
 	1
 )
 check(laserCasts == 0, `a dark beam doesn't cast ({laserCasts})`)
@@ -1304,6 +1375,10 @@ removing:Fire(leaving)
 leaving.Parent = nil
 StadiumRig.render(rig, { heads = {}, headCount = 0 } :: any, colours, 1 / 60)
 check(select(1, StadiumRig.counts(rig)) == #manifest.fixtures - 1, "a head that leaves the rig is dropped")
+do
+	local gone = leaving:FindFirstChild(StadiumRigNames.Display)
+	check(gone.Transparency == builtLook[gone].t, "a head that leaves goes back as built, so it returns as built")
+end
 -- a head streams back in as the server built it: its parts at their built frames
 for _, d in leaving:GetDescendants() do
 	if d:IsA("BasePart") then
@@ -1524,6 +1599,8 @@ local COLUMNS_CHUNK = string.match(framePySrc, '\nCHUNK_COLUMNS = "(%w+)"')
 local NEON = "Enum.Material.Neon"
 -- the rig's steel: the Frame's signals, its underside lines (their Color able to lerp) and its column-corner strips
 local frameModel = section:FindFirstChild(StadiumRigNames.FrameModel)
+local sensorsModel = section:FindFirstChild(StadiumRigNames.SensorsModel)
+sensorsModel.DescendantAdded, sensorsModel.DescendantRemoving = signal(), signal()
 runSignals(frameModel)
 local lineChunk = frameModel:FindFirstChild(StadiumRigNames.RingLinesChunk)
 local lineParts: { any } = {}
@@ -3237,6 +3314,33 @@ do
 	check(#washes == 24 and #cabinets == 8, `the washes and cabinets are found ({#washes}, {#cabinets})`)
 	check(BuildNames.Rig.Haze == SeoulNames.Rows.HazeEmitter, "the cabinets' emitter name is SeoulNames'")
 	check(allBuilt(), "before the session every wash and cabinet is off, as built")
+	-- the sensors' and monitors' lenses, under their own model beside the rig; earlier sessions wrote and restored them
+	local sensorLenses: { { part: any, t: number, c: any } } = {}
+	for _, d in sensorsModel:GetDescendants() do
+		if d.Name == BuildNames.Rig.Lens and d:IsA("BasePart") then
+			table.insert(sensorLenses, { part = d, t = d.Transparency, c = d.Color })
+		end
+	end
+	check(#sensorLenses == 36, `the 12 sensors' and 24 monitors' lenses are found ({#sensorLenses})`)
+	local function sensorsAt(t: number, colour: ShowTypes.Vec3?): boolean
+		for _, s in sensorLenses do
+			if not near(s.part.Transparency, t) then
+				return false
+			end
+			if colour ~= nil and not near(s.part.Color.B, colour.z) then
+				return false
+			end
+		end
+		return true
+	end
+	local function sensorsBuilt(): boolean
+		for _, s in sensorLenses do
+			if s.part.Transparency ~= s.t or not rawequal(s.part.Color, s.c) then
+				return false
+			end
+		end
+		return true
+	end
 
 	localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
 	Mock.clearWarnings()
@@ -3250,12 +3354,16 @@ do
 	render:Fire(100)
 	check(washesAt(1), "a row at the track's peak energy lights every wash at full")
 	check(washesIn(VIOLET), "the washes take the frame's wash colour")
+	check(sensorsAt(0, VIOLET), "at the track's peak the sensors' lenses stand full in the wash colour")
 	cueCalls.over = { dark = true, lit = false }
 	render:Fire(1 / 60)
 	check(allBuilt(), "a dark cue leaves every wash and cabinet off, as built")
+	check(sensorsAt(D.LED_DIM), "a dark cue holds the sensors' lenses dim, not at their lit built look")
+	check(rawequal(sensorLenses[1].part.Color, sensorLenses[1].c), "dim in their built Color")
 	cueCalls.over = nil
 	render:Fire(100)
 	check(washesAt(1), "the dark cue over, the washes light again")
+	check(sensorsAt(0, VIOLET), "the dark cue over, the sensors' lenses light again")
 	cueCalls.over = { dark = false, hold = true, lit = false }
 	frame = roomFrame(1, 0, ACCENT_A)
 	frame.energy = 0.1
@@ -3298,6 +3406,10 @@ do
 	frame.energy = 0.25
 	render:Fire(100)
 	check(washesAt(floor), "reduce motion holds every wash at the floor")
+	check(
+		sensorsAt(D.LED_DIM * (1 - FixturePose.level(floor, STEPS))),
+		"reduce motion holds the sensors' lenses steady"
+	)
 	check(cabinetsAt(RATE * HZ.Base, floor), "reduce motion holds the cabinets at Base of their rate")
 	localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
 	render:Fire(100)
@@ -3314,6 +3426,26 @@ do
 	render:Fire(100)
 	check(washesAt(1) and c1.e.Enabled, "a wash and a cabinet streaming back are rebound")
 	check(w1.light.Enabled, "the wash's light comes back with its lens")
+	-- a quiet frame after a loud one: the lenses sink with the level, under the washes' floor
+	do
+		frame = roomFrame(1, 0, ACCENT_A)
+		frame.energy = 0
+		render:Fire(100)
+		check(sensorsAt(D.LED_DIM), "a silent scene's level sinks the sensors' lenses to dim, no floor")
+		check(washesAt(floor), "where the washes keep their floor")
+		frame = roomFrame(1, 0, ACCENT_A)
+		frame.energy = 0.25
+		render:Fire(100)
+		-- a lens streaming out goes back, and one streaming in is written on the next frame though nothing else changed
+		local s1 = sensorLenses[1]
+		sensorsModel.DescendantRemoving:Fire(s1.part)
+		check(s1.part.Transparency == s1.t, "a sensor's lens streaming out goes back as built")
+		render:Fire(1 / 60)
+		check(s1.part.Transparency == s1.t, "a lens streamed out isn't written")
+		sensorsModel.DescendantAdded:Fire(s1.part)
+		render:Fire(1 / 60)
+		check(near(s1.part.Transparency, 0), "a sensor's lens streaming back is rebound and written at once")
+	end
 
 	-- the forced scene: the rig's attribute through to the input, a bad one warned once, cleared back to the plan
 	local FORCE = venue.Show.ForceScene
@@ -3334,12 +3466,14 @@ do
 	tagRemoved:Fire(music)
 	render:Fire(1 / 60)
 	check(allBuilt(), "no music leaves every wash and cabinet as built")
+	check(sensorsAt(D.LED_DIM), "no music holds the sensors' lenses dim")
 	tagAdded:Fire(music)
 	render:Fire(100)
 	check(washesAt(1), "the music back, the washes light again")
 	session.scope:clean()
 	session.release()
 	check(allBuilt(), "stop restores every wash and cabinet")
+	check(sensorsBuilt(), "stop puts the sensors' lenses as built")
 	check(warnedWith("StadiumFixtures") == 0, `the washes and cabinets warn nothing ({Mock.warnings[1]})`)
 
 	-- each family's own switch off leaves it as built

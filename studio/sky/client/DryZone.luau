@@ -20,6 +20,9 @@
 --                                -- the range 0 in (or on the edge of) any polygon, rising linearly to 1 over fade studs
 --                                -- past the nearest polygon's edge (fade 0 is a hard edge), so polygons that share an
 --                                -- edge stay dry along it
+--   DryZone.dry(zone, x, y, z) -> boolean
+--                                -- whether world (x, y, z) is dry: exactly where cover is 0 (never with no zone), without
+--                                -- measuring any distance, for a caller that only asks yes or no
 --   DryZone.inside(pts, x, y) -> boolean
 --                                -- whether the plan point (x, y) is in (or on the edge of) the simple polygon pts, in
 --                                -- either winding, with no check of pts, so it reads the plan's polygons as they are.
@@ -258,6 +261,22 @@ function DryZone.cover(zone: Zone?, x: number, y: number, z: number, fade: numbe
 		end
 	end
 	return share
+end
+
+function DryZone.dry(zone: Zone?, x: number, y: number, z: number): boolean
+	if zone == nil then
+		return false
+	end
+	local px, py, pz = DryZone.toPlan(zone.ground, x, y, z)
+	if pz < zone.zMin or pz > zone.zMax then
+		return false
+	end
+	for _, pts in zone.polygons do
+		if DryZone.inside(pts, px, py) then
+			return true
+		end
+	end
+	return false
 end
 
 return table.freeze(DryZone)

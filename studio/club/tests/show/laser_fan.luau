@@ -4,7 +4,8 @@
 -- at its own fan place ends at its built end, one at x 0 at the fan's centre yaw at its built rise and reach; a lit beam's
 -- transparency, brightness (a coloured ray's own, a white ray's full), widths and colour from the frame; casts on the first lit frame, on a moved x and at the
 -- refresh, none while still or dark; a hit shortens a beam; the streaming limit only with no hit; a length within the step
--- isn't written; no lens writes; rest puts ends back and clears the memos. With no scan or no plan it warns and runs the
+-- isn't written; the lens follows the beams by ECLIPSE's rule (level and accent), dark dims it, a bind during the show keeps
+-- what was built; rest puts ends, the lens and colours back and clears the memos. With no scan or no plan it warns and runs the
 -- built fan with y unread. On a scan (LaserScan): the pan at the bowl's centre for any built facing and any turned lens, x
 -- and y through each class's window, the reach, the head clip at full down tilt (the end at LaserMinZ, still sweeping, a
 -- hit past it ignored, a nearer hit shortening), a y alone casting, no write on a still beam before the refresh; a row with
@@ -109,7 +110,8 @@ rawset(Mock.workspace, "Raycast", function(_, from: any, ray: any, params: any):
 	assert(params == PARAMS, "the laser's params")
 	return if hitAt ~= nil then { Position = from + ray.Unit * hitAt } else nil
 end)
-local VALUES = { laserT = 0.2, brightness = 3, width = 2, steps = 4, emission = 0.5, refresh = 0.25, step = 0.1 }
+local VALUES =
+	{ laserT = 0.2, brightness = 3, width = 2, steps = 4, dim = 0.8, emission = 0.5, refresh = 0.25, step = 0.1 }
 local function seq(t: number, level: number): any
 	return { t = t, level = level }
 end
@@ -172,7 +174,6 @@ local builtEnds = {}
 for k, b in beams do
 	builtEnds[k] = b.Attachment1.Position
 end
-local lensT, lensColour = l.unit.lens.Transparency, l.unit.lens.Color
 LaserFan.write(fan, l, frameOf(ownX, 1, BASE), colours, 1 / 60)
 check(casts == BEAMS, `the first lit frame casts every beam ({casts})`)
 check(paramNames[1] == "LaserA", "the params are asked for by the laser's name")
@@ -190,6 +191,10 @@ for k, b in beams do
 end
 check(atBuilt, "a ray at its own fan place ends at its built end")
 check(lit, "a lit beam's transparency, brightness, widths, emission and colour come from the frame and values")
+check(
+	near(l.unit.lens.Transparency, 0) and near(l.unit.lens.Color.R, WHITE.x),
+	"a lit white beam's lens: full, in white"
+)
 
 -- still: no cast before the refresh, one at it
 casts = 0
@@ -258,7 +263,76 @@ casts = 0
 beams[1].Color = nil
 LaserFan.write(fan, l, frameOf(ownX, 1, BASE), colours, 1 / 60)
 check(casts == BEAMS and beams[1].Color ~= nil, "after rest the first lit frame casts and writes the colour")
-check(l.unit.lens.Transparency == lensT and l.unit.lens.Color == lensColour, "the lens is never written")
+
+-- the lens, ECLIPSE's rule: its brightest lit beam's level, the accent while a lit beam shows it, else white
+do
+	local lensModel, lensBeams = laser("LaserLens")
+	local lensFan = newFan(nil)
+	local fixture = LaserFan.bind(lensFan, lensModel)
+	assert(fixture ~= nil, "the lens's laser binds")
+	local lens = fixture.unit.lens
+	local builtT, builtColour = lens.Transparency, lens.Color
+	local function isColour(c: ShowTypes.Vec3): boolean
+		return near(lens.Color.R, c.x) and near(lens.Color.G, c.y) and near(lens.Color.B, c.z)
+	end
+	LaserFan.dark(lensFan, fixture)
+	check(
+		near(lens.Transparency, VALUES.dim) and lens.Color == builtColour,
+		"dark before any frame: dim, the colour as built"
+	)
+	LaserFan.write(lensFan, fixture, frameOf(ownX, 0.5, BASE), colours, 1 / 60)
+	check(near(lens.Transparency, VALUES.dim * 0.5), "the lens lights as its beams' level")
+	check(isColour(WHITE), "white rays: a white lens")
+	local mixed = frameOf(ownX, 1, BASE)
+	mixed.rays[2].role = ACCENT
+	mixed.rays[2].intensity = 0.25
+	LaserFan.write(lensFan, fixture, mixed, colours, 1 / 60)
+	check(near(lens.Transparency, 0), "the brightest lit beam sets the lens")
+	check(isColour(VIOLET), "any lit accent beam: the accent")
+	local dimAccent = frameOf(ownX, 1, BASE)
+	dimAccent.rays[2].role = ACCENT
+	dimAccent.rays[2].intensity = 0
+	LaserFan.write(lensFan, fixture, dimAccent, colours, 1 / 60)
+	check(isColour(WHITE), "an accent beam that's dark doesn't tone a lit lens")
+	LaserFan.write(lensFan, fixture, frameOf(ownX, 0, ACCENT), colours, 1 / 60)
+	check(near(lens.Transparency, VALUES.dim) and isColour(VIOLET), "none lit, an accent role: dim in the accent")
+	VenueColours.frame(colours, ACCENT_A, nil, false)
+	LaserFan.write(lensFan, fixture, frameOf(ownX, 1, ACCENT), colours, 1 / 60)
+	check(isColour(WHITE), "an accent ray the level shows white: a white lens")
+	VenueColours.frame(colours, ACCENT_A, nil, true)
+	LaserFan.write(lensFan, fixture, frameOf(ownX, 1, ACCENT), colours, 1 / 60)
+	check(isColour(VIOLET), "the accent back on its next frame")
+
+	-- a bind during the show reads no written value as built
+	lensBeams[1].Width0 = 99
+	local again = LaserFan.bind(lensFan, lensModel, fixture)
+	assert(again ~= nil, "the laser binds again")
+	check(
+		again.unit.builtT == builtT and again.unit.builtColour == builtColour,
+		"a bind mid-show keeps the lens as built"
+	)
+	check(again.unit.beams[1].w0 == fixture.unit.beams[1].w0, "a bind mid-show keeps the beam's built width")
+	LaserFan.write(lensFan, again, frameOf(ownX, 1, ACCENT), colours, 1 / 60)
+	check(near(lensBeams[1].Width0, 2 * VALUES.width * 0.5) and isColour(VIOLET), "and it writes on from those")
+
+	LaserFan.dark(lensFan, again)
+	local off = true
+	for _, b in lensBeams do
+		off = off and b.Enabled == false
+	end
+	check(
+		off and near(lens.Transparency, VALUES.dim) and isColour(WHITE),
+		"dark: every beam off, the lens dim in white"
+	)
+	LaserFan.write(lensFan, again, frameOf(ownX, 1, ACCENT), colours, 1 / 60)
+	check(near(lens.Transparency, 0) and isColour(VIOLET), "lit again the lens follows")
+
+	LaserFan.rest(lensFan, again)
+	check(lens.Transparency == builtT and lens.Color == builtColour, "rest: the lens's Transparency and Color as built")
+	check(lensBeams[1].Width0 == 2 and lensBeams[1].Width1 == 1, "rest: the beam's widths as built")
+	LaserFan.write(lensFan, again, frameOf(ownX, 1, ACCENT), colours, 1 / 60)
+	check(isColour(VIOLET) and near(lens.Transparency, 0), "after rest the next frame writes the lens again")
+end
 
 -- the limit: only with no hit, and it shortens
 local limit = BeamLimit.new({
@@ -512,6 +586,7 @@ local colourFan = LaserFan.new({
 		brightnessColour = COLOUR_BRIGHT,
 		width = VALUES.width,
 		steps = VALUES.steps,
+		dim = VALUES.dim,
 	},
 	seq = seq,
 	paramsFor = function(_name: string): any

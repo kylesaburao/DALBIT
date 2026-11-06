@@ -189,6 +189,13 @@ test("status: off, automatic (locked) and staff, with when each ends", function(
 	eq(staff.source, W.Staff, "staff's source")
 	eq(staff.ends, W.EndsStaff, "staff runs until staff end it")
 	eq(EventsRules.status(false, true, W).state, W.Off, "a lock without the event reads off")
+	local venue = EventsRules.status(false, false, W, true)
+	eq(venue.state, W.On, "a venue's own event, the house's off: on")
+	eq(venue.source, W.Staff, "started by staff")
+	eq(venue.ends, W.EndsStaff, "until staff end it")
+	eq(EventsRules.status(false, true, W, true).source, W.Staff, "the house's lock says nothing of a venue's event")
+	eq(EventsRules.status(true, true, W, true).source, W.Automatic, "the event night's own, both on")
+	eq(EventsRules.status(false, false, W, false).state, W.Off, "no event at all")
 end)
 
 -- ---------------------------------------------------------------- the clock, the weather, the crowd
@@ -263,6 +270,10 @@ test("Kit: the words are upper-case English, no middle dot, and read through the
 	eq(rows[2].when, string.format(V.InNights, V.Cadence), "Kit's IN n NIGHTS")
 	eq(EventsRules.schedule(V.Cadence - 2, false, V.Cadence, 1, V)[1].when, V.Tomorrow, "Kit's TOMORROW")
 	eq(EventsRules.status(true, true, V).ends, V.EndsAutomatic, "Kit's ends at dawn")
+	for _, venue in Kit.ShowCrowd.Venues do
+		eq(venue.label, string.upper(venue.label), venue.id .. "'s label in capitals, the tab's row")
+		eq(string.find(venue.label, "·", 1, true), nil, venue.id .. "'s label: no middle dot")
+	end
 	truthy(type(V.EndsLabel) == "string" and V.EndsLabel ~= "", "Kit's ENDS label")
 	truthy(string.find(V.EndsAutomatic, V.EndsLabel, 1, true) == nil, "the ENDS value doesn't repeat its label")
 	eq(EventsRules.clock(21.25, V), "21:15", "Kit's clock")
