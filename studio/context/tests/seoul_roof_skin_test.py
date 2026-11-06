@@ -96,6 +96,14 @@ def test_levels():
     check(tile_top <= dims.skin_up() + TOL, "a raised tile on a high course stays under skin_up")
 
 
+def test_cuts():
+    """A head joint closer than MIN_PIECE to a strip's ends or the last joint is dropped: no sliver shingle."""
+    near = skin.MIN_PIECE / 2
+    joints = [(near, 1), (5.0, 2), (5.0 + near, 3), (10.0 - near, 4)]
+    cuts = [t for t, _ in skin._cuts(0.0, 10.0, joints, 100.0)]
+    check(cuts == [0.0, 5.0, 10.0], "cuts keep MIN_PIECE apart and off the ends (%s)" % cuts)
+
+
 def test_section(ctx):
     sh = roof.shell(ctx)
     tables = roof.section(ctx)
@@ -105,6 +113,12 @@ def test_section(ctx):
     check(all(r[finish] == FINISH for r in got.parts), "every skin part is %s" % FINISH)
     check(all(name == skin.CHUNK_NAME % (n + 1) for n, name in enumerate(sorted(got.chunks))),
           "the skin's chunks are numbered in order: %s" % sorted(got.chunks)[:3])
+    edge = sh.tower_edge(0)
+    moved = skin._off_towers(sh, dims, edge)
+    gap = min(math.dist(a, b) for a, b in zip(edge, moved))
+    check(abs(gap - skin.tower_set(dims)) < TOL, "a tower edge's points stand tower_set off it (%.3f)" % gap)
+    crown = sh.mouth_crown(0)[:2]
+    check(skin._off_towers(sh, dims, [crown]) == [crown], "a mouth's points stay where they are")
     lay = skin.layout(sh, dims)
     tiles = [p for p in lay.parts if p.kind == skin.K_RAISED]
     check(len(tiles) > 0 and all(geom.raised(p.course, p.cell, dims.TILE_A, dims.TILE_B, dims.TILE_MOD) for p in tiles),
@@ -119,6 +133,7 @@ def main():
     test_angles()
     test_wedge()
     test_levels()
+    test_cuts()
     test_section(make_ctx())
     if failures:
         sys.exit(1)

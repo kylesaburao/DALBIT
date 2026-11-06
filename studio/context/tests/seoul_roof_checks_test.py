@@ -88,6 +88,16 @@ def test_clearance():
     glass = box((50, 5, 5), (4, 4, 4), owner="Towers", tag=rc.PEER_TOWER)
     ok, msg = passes(rc.clearance_lines([loose], [glass], V), rc.LBL_TOWER)
     check(not ok, "a Roof row 1 stud off the glass away from the seats fails: " + msg)
+    shoe = box((50, 5, 5), (4, 4, 4), owner="Towers", tag=rc.PEER_SHOE)
+    check(passes(rc.clearance_lines([loose], [shoe], V), rc.LBL_TOWER_SEAT)[0],
+          "a row beside a shoe, off every seat zone, passes (answer 127: the members land in the shoes)")
+    shoe_in = box((5, 7, 5), (4, 4, 4), owner="Towers", tag=rc.PEER_SHOE)
+    check(not passes(rc.clearance_lines([seated], [shoe_in], V), rc.LBL_TOWER_SEAT)[0], "a row 2 into a shoe fails")
+    check(rc.tower_tag("house.skyscrapers.roofseat_shoe.001") == rc.PEER_SHOE
+          and rc.tower_tag("house.skyscrapers.roofseat_slab_edge.001") == rc.PEER_TOWER and rc.tower_tag("") == rc.PEER_TOWER,
+          "tower_tag tells a shoe's rows from the tower's others")
+    check(rc.grown_zones([(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)], 2.0) == [(-2.0, -2.0, -2.0, 3.0, 3.0, 3.0)],
+          "grown_zones grows a zone on every side")
     glass_far = box((50, 7, 5), (4, 4, 4), owner="Towers", tag=rc.PEER_TOWER)
     check(passes(rc.clearance_lines([loose], [glass_far], V), rc.LBL_TOWER)[0], "3 studs off the glass passes")
 
@@ -170,6 +180,11 @@ def test_heights():
     check(not rc.height_lines([box((0, 0, 230), (4, 4, 2))], [probe], skin, rc.HEIGHT_TOL)[0][0], "a top at 231 fails")
     line = rc.height_lines([box((50, 0, 219), (4, 4, 2))], [probe], skin, rc.HEIGHT_TOL)[0]
     check(line[0] and "no Roof row" in line[1], "no row at the probe: INFO")
+    tilted = [(x, y, 0.5 * x + h) for x in (-10.0, 10.0) for y in (-2.0, 2.0) for h in (0.0, 0.2)]
+    slab = rc.Solid(rc.sr.SHAPE_BOX, "a", 1, tuple(tilted), rc._box3(tilted))
+    check(abs(rc.built_top([slab], (0.0, 0.0), rc.HEIGHT_PROBE) - 0.2) < 1e-6,
+          "a tilted board's height is read at the probe, not its whole top")
+    check(abs(rc.top_at(slab, (11.0, 0.0)) - 5.2) < 1e-6, "a probe off the footprint reads its nearest point")
     row = box((0, 0, 110), (4, 4, 4))
     check(rc.lowest_lines([row], 108.0, 100.0, rc.JOINT_TOL)[0][0], "the Lowest is the rows' lowest z")
     check(not rc.lowest_lines([row], 100.0, 100.0, rc.JOINT_TOL)[0][0], "a Lowest off the rows fails")

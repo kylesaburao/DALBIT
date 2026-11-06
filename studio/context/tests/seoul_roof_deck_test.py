@@ -96,6 +96,13 @@ def test_pieces():
     check(outside < TOL, "a board's pieces stay inside its region (%.2g past it)" % outside)
 
 
+def test_sizes():
+    """A board at the share's stray keeps its top SKIN_DIP under the boards' line (the skin's plates dip that far)."""
+    sz = deck.sizes(dims)
+    check(sz.t > 0 and abs(sz.t + sz.sag + deck.SKIN_DIP - dims.DECK_T) < TOL,
+          "a board's thickness leaves the share's stray and SKIN_DIP in the layer (%g)" % sz.t)
+
+
 def test_build(ctx):
     ins = roof.inputs(ctx)
     w = ctx.rows()
@@ -118,6 +125,7 @@ def test_build(ctx):
     root = ins.shell.root
     near = min(math.dist(c[:2], root) for p in d.parts for c in rows.corners(deck.ribs.part_row(p)))
     check(near >= dims.HUB_CLEAR - deck.JOINT_TOL, "every deck part stays HUB_CLEAR off the root (%.3f)" % near)
+    check(len(deck._member_rows(ctx, ins.shell, dims, curves)) > 0, "the volume check reads the members' built rows")
     for ok, msg in deck.checks(ctx, {}, ins.shell, dims):
         check(ok, msg)
         if ok and (msg.startswith(INFO_PREFIX) or msg.startswith(deck.WARN)):
@@ -127,6 +135,7 @@ def test_build(ctx):
 def main():
     test_frame()
     test_pieces()
+    test_sizes()
     test_build(make_ctx())
     if failures:
         sys.exit(1)
