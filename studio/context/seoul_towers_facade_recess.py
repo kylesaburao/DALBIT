@@ -801,7 +801,8 @@ def _floor_band(w, zf, band, d_in, depth, outer_d, finish, role, regions, oak=No
             s, e = _edge_span(ref, i, lo, outer, inner)
             ln = math.dist(lo[i], lo[(i + 1) % len(lo)])
             pieces = _pieces(ref, lo, i, (s, e), shape.cuts.get(i), (pa, pb))
-            ends = FC.flush_ends(outer[i], outer[(i + 1) % len(lo)], oak) if FC.oak_meets(oak, pa, pb) else None
+            j = (i + 1) % len(lo)
+            ends = FC.flush_ends(outer[i], outer[j], oak, (inner[i], inner[j])) if FC.oak_meets(oak, pa, pb) else None
             if ends is not None:
                 pieces = FC.beyond(pieces, *sorted(FC.along(lo, i, q) for q in ends))
                 _flush_band(w, (ref, lo_at, hi_at), i, inner, ends, shape.cuts.get(i), (pa, pb), finish, role)

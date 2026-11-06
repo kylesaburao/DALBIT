@@ -73,6 +73,10 @@ def test_flush_along_oak():
     ends = FC.flush_ends((0.0, 0.0), (30.0, 0.0), oak)
     report(ends is not None and 8.0 <= ends[0][0] <= 10.0 and 20.0 <= ends[1][0] <= 22.0,
            f"flush_ends: the stretch within reach, a step past it ({ends})")
+    past = FC.flush_ends((12.0, 0.0), (18.0, 0.0), oak)
+    report(past[0][0] < 12.0 and past[1][0] > 18.0, f"flush_ends: past the line's ends when they're within reach ({past})")
+    back = FC.flush_ends((0.0, 9.0), (30.0, 9.0), oak, ((0.0, 2.0), (30.0, 2.0)))
+    report(back is not None, "flush_ends: the part's back line within reach counts")
     report(FC.flush_ends((0.0, 9.0), (30.0, 9.0), oak) is None, "flush_ends: None out of reach")
     report(FC.oak_meets(oak, 9.0, 10.0) and not FC.oak_meets(oak, 14.0, 15.0) and not FC.oak_meets(None, 9.0, 10.0),
            "oak_meets: by heights; no oak meets nothing")
