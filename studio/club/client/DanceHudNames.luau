@@ -10,7 +10,8 @@
 --   DanceHudNames.Emotes.<n>  -- attributes of ReplicatedStorage.DalbitPlayer.Emotes: Kit.Emotes' keys (Emotes.server
 --                             -- publishes them)
 --   DanceHudNames.Attr.<n>    -- attributes other scripts own: ClubShakeScale (the local player's, ClubShake reads it),
---                             -- GlowMin (the ClubRig script's) and Swell (the Rig model's, ClubRig writes it); and
+--                             -- GlowMin (the ClubRig script's) and Swell (a rig model's, ClubRig or VenueRigSession
+--                             -- writes it); and
 --                             -- the HUD's own VenueHere (the local player's: the show venue id they are in, unset
 --                             -- outside; DanceHudVenue writes it)
 --   DanceHudNames.Inst.<n>    -- instances found or made by name: the folders, the character's parts, the club's rig,
@@ -39,7 +40,6 @@ DanceHudNames.Config = table.freeze({
 	ChipHeight = "ChipHeight",
 	ChipPaddingX = "ChipPaddingX",
 	LabelHeight = "LabelHeight",
-	InClubAttribute = "InClubAttribute",
 	FadeTime = "FadeTime",
 	DisplayOrder = "DisplayOrder",
 	PanelTransparency = "PanelTransparency",

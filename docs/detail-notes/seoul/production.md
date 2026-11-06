@@ -3,7 +3,7 @@
 s3's contract for `SeoulPlan.Production` (written by `studio/context/seoul_production.py`), its constructor
 `studio/context/SeoulProduction.luau` and the venue's manifest builder `SeoulManifest.luau`. Brief 42 (answers 7, 22,
 24, 29, 32, 36, 39) is the spec; the archive (`archive/geometry/chunks/production.ndjson`, `rigging.ndjson`,
-`experience.ndjson`) is authoritative for construction. Questions still open with b1, b3 and b4 (through d2) are marked OPEN; until answered, the data follows s3's rec. The venue id is `hanmadang` (d2, 2026-11-02).
+`experience.ndjson`) is authoritative for construction. The venue id is `hanmadang` (d2, 2026-11-02).
 
 ## Conventions
 
@@ -77,7 +77,7 @@ Each: `{ Id, SourceObjectId?, Family, Group, Sector, Station?, Pylon?, Position,
 - `Id`: stable for the venue's life: the archive id for an archive fixture; `s3.drum_wash.NNN` (by azimuth) and
   `s3.platform_reveal.NN` (by station) for s3's.
 - `Family`: one of SeoulNames.Production.Family (Head, Laser, LedBar, Haze, Speaker, Wash, Reveal). The manifest
-  emits only the families the show contract has (today `moving_head`, OPEN 1).
+  emits only the families the show contract has (`moving_head`); `SeoulRoom` carries the room families.
 - `Group`: `ring`, `pylon`, `drum` or `platform`. `Sector` 1..6: the ring's 60 degree sectors bounded by the three
   radial trusses and their mid-lines, numbered clockwise in plan from the grand entrance side (d2, 2026-11-02); every fixture
   gets the sector its azimuth falls in. `Pylon` 1..8 for pylon fixtures, `Station` 1..10 for platform fixtures.
@@ -122,10 +122,10 @@ Kit.Sound.PlacedZoneAttribute is set; the roll-off comes from the Placed row (b3
   drum's inside face less a margin), Z the floor's level; `Exclusions` the eight compounds' fenced boxes and the
   monitor masts. Dancers face Centre.
 - `Entrances` (s2's 4 grand-entrance keys) and `Exits` (s2's 12 exit keys), separate lists of references, never copies
-  (placeholder keys in SeoulNames.Production until s2's table lands). Spawn and despawn happen there, out of sight.
+  (read from the Stadium section's entrance records). Spawn and despawn happen there, out of sight.
 - `Zone`: `{ Min, Max }`: the "in the venue" box (the shake, glowsticks, the DANCE HUD tab).
-- The behaviour values (crowd counts 60/90/120, StartDancing, Shake, the DJs' cast and rotation, the dormant Beat) are
-  the venue's Kit entry's (seoul-s3-kit), not plan data.
+- The behaviour values (crowd counts, StartDancing, Shake, the DJs' cast and rotation, Beat) are the venue's Kit
+  entry's, not plan data.
 
 ### Client data (`SeoulShowPlan`)
 
@@ -153,11 +153,11 @@ Kit.Sound.PlacedZoneAttribute is set; the roll-off comes from the Placed row (b3
 - `Show = { Venue, Rig, Runs }`: the venue id, the show rig's Models index, and `Runs = { { Model, Run } }`, each LED
   strip run's Models index and its stable run id. SeoulProduction.luau applies VenueNames' Tag.Rig and Attr.Venue to the
   rig and Tag.Fixture, Attr.Run and Attr.Venue to each run (SeoulShow's row form); the plan carries no show names.
-- LED white strips (show-driven, steadily lit until the stadium's show runs): one strip per ring piece on each of the
-  three rings' outer faces, 18 runs (one per ring per sector), run id = fixture id `house.rigging.led_strip.NNN` (family
+- LED white strips (built steadily lit, driven by the stadium's show through StadiumStrips): one strip per ring piece on
+  each of the three rings' outer faces, one run for a ring's pieces in one sector (`seoul_production_strips.runs`), run id = fixture id `house.rigging.led_strip.NNN` (family
   LedStrip, by ring then sector), each run a model `LedStripNNN` under the Rig's `led` group; each strip part carries
   ShowDomain (the run id) and ShowSample (1..n clockwise).
-- `ArchDomains`: 18 rows `{ id, group ("sector.<n>"), topology "path", sampleCount, origin 0, direction 1, radius (ring
+- `ArchDomains`: one row per run `{ id, group ("sector.<n>"), topology "path", sampleCount, origin 0, direction 1, radius (ring
   mid radius over the production ring's) }`, shaped for RoomTypes.ArchDomain; also in SeoulShowPlan.Production. A
   client maps samples through the ShowDomain/ShowSample attributes (Parts indices are not stable across regenerations).
 - Tower white strips (always lit, architecture): the megacolumns' four corners and a line under each ring piece, broken
@@ -178,7 +178,7 @@ imported), which both sections code against:
 - `validate(runs, domains, expected=None)` checks the id formats, ids unique across the runs and across the domains,
   runs and domains one to one, every row's fields complete and in range, sampleCount at least 1, and, given
   `expected` (TOWER_RUNS' shape), the tower runs exactly that table's ids and topologies. Production's checks run it on
-  its 18 runs.
+  its runs.
 - `venue_checks(ctx)` validates every venue section that has run (Production's Show.Runs, the Towers' ShowLines runs)
   together, with the towers' set against TOWER_RUNS. Production runs before Towers, so the towers' checks call it:
   `out += SHOW_RUNS.venue_checks(ctx)`.
@@ -249,29 +249,26 @@ logic is `seoul_production_spines.py` (its suite `tests/seoul_production_spines_
 
 - `Compound01`..`Compound08`: one Atomic model per compound, holding Ground, Fence, Cabinets, Pylon, Ladder and Gate.
 - `Frame`: the rig's structure in Atomic chunks (footings and columns, trusses, rings, PA steel).
-- `Rig`: the show rig model, attribute `ShowVenue` = the venue id and tag `ShowRig` (names from VenueNames once on
-  main; until then SeoulNames.Production), holding every fixture model in folders by Group. Each fixture model's Name
+- `Rig`: the show rig model, attribute `ShowVenue` = the venue id and tag `ShowRig` (names from VenueNames), holding every fixture model in folders by Group. Each fixture model's Name
   is its binding key (a family prefix and its index in family order) and carries `FixtureId`, `FixtureFamily`,
-  `FixtureGroup`, `SourceObjectId`. Lights and beams are built dark; the show runs them later.
+  `FixtureGroup`, `SourceObjectId`. Lights and beams are built dark; the client's VenueRigSession drives them.
 - Every part carries `SourceObjectId`, `SemanticGroup`, `ComponentType`, `PlacementGroup` and `BuildVersion` (s1's
   SeoulNames). Structure is locked (the 5s rule); fixtures, gates and lights stay unlocked.
 
 ## The manifest builder
 
-`studio/club/client/SeoulManifest.luau` (s3's file; b1 owns the contract, venues.md v1.2):
+`studio/club/client/SeoulManifest.luau` (s3's file; b1 owns the contract, venues.md):
 `SeoulManifest.build(plan, kit) -> ShowTypes.Manifest`, where `plan` is `SeoulShowPlan` (the runner passes the module
 the venue entry's `Plan` field names, in place of the house Plan). Pure, from the data, never loaded Instances. It
-emits only the 72 moving heads (`family = moving_head`); every other family stays as ids in the data (b1: room
-families reach the core through an optional `Room` module later; speakers are not show fixtures). Per head:
+emits only the 72 moving heads (`family = moving_head`); every other family stays as ids in the data (room
+families reach the core through the venue's `Room` module, `SeoulRoom`; speakers are not show fixtures). Per head:
 `bindingKey` the fixture model's Name, `zoneId` its ring sector or pylon zone, `coordinate.ringPhase` its azimuth in
 cycles for ring heads, `rest` straight down, `limits` from the venue's Kit values, rotation from Yaw (mount -Z the
 inward normal for ring heads, as EclipseManifest). Zones: one per ring sector, one per pylon, the floor.
 
-## The venue's Kit entry (`Kit.ShowVenues.hanmadang`, drafted on seoul-s3-kit)
+## The venue's Kit entry (`Kit.ShowVenues.hanmadang`)
 
-Minimal and dormant until the show is designed: Id, Zone, Lists, Manifest = "SeoulManifest", Plan = "SeoulShowPlan",
-Show = { Heads = false, Families = {} }, Beat = { Shake = false, Djs = false, Dancers = false, Npcs = false,
-EnergyStep = Kit.ClubLife.ShowBeat.EnergyStep, MaxLate = Kit.ClubLife.ShowBeat.MaxLate } (by reference), Crowd =
-{ Counts = { Low = 60, Night = 90, Full = 120 }, StartDancing, Shake = { Club, Pit, Rim } }, Djs = { Cast =
-{ Headliner, Hype (6) } (placeholder looks), Rotation = { Kind = "counter", Every = "track" } }; no Rave, no Room. All
-frozen. The crowd level attribute's name is b3's. Lands only after b1's contract is on main.
+The entry is the source of its values: Id, Zone, Lists, Manifest = "SeoulManifest", Room = "SeoulRoom", Plan =
+"SeoulShowPlan", Beams, Show and Rave (ECLIPSE's tables by reference), Beat (every value `Kit.ClubLife.ShowBeat`'s, its
+switches on), Crowd, Djs, Names, Geometry and Haze. Each field's meaning and reason are in Kit's comments and `venues.md`
+section 1.

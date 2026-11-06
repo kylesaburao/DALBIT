@@ -3,7 +3,9 @@
 
 client(ctx, tables) -> dict: Names, Fixtures rows, Zones, HeadLimits, HeadRest, SoundPoints, Spots, ArchDomains
 (the LED strip runs as the Room module's architecture domains, the Production table's rows as they are) and LaserBeams
-(a laser's fan of beams, seoul_production_fixtures.LASER["BEAMS"]) and LaserMinZ (Detail's). A Fixtures row's Aim, Fan,
+(a laser's fan of beams, seoul_production_fixtures.LASER["BEAMS"]), LaserMinZ (Detail's) and Landings: every pylon
+landing's box {Id, C, S, Yaw} with Limit, the height a head standing on it needs (seoul_production_lasers.landing_box at
+AVATAR_H plus LASER_HEAD_CLEAR), which the client's lasers shorten at (BeamLimit). A Fixtures row's Aim, Fan,
 Rise, Reach and AimSpeaker are a laser's own and SP's NO_LASER on any other row, so every row has one shape. Every point
 and size here is an {x, y, z} dict (the manifest's PlanVec); the server-side tables keep tuples. A strip part finds its
 domain and sample by its ShowDomain and ShowSample attributes, not by a Parts index: SeoulPlan is server-only and a
@@ -16,6 +18,7 @@ import runpy
 from pathlib import Path
 
 SP = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production.py"), run_name="notmain")
+LZ = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_lasers.py"), run_name="notmain")
 # the section's shared names
 (NAMES, FAMILY, GROUP, ZONE, AVATAR_H, ARRIVAL_AZIMUTH, SECTOR_COUNT, _tables, _r, _v, _xyz, _tuple, _mean,
  _plan_azimuth) = (
@@ -107,6 +110,13 @@ def _client_box(box):
     return dict(box, C=_xyz(box["C"]), S=_xyz(box["S"]))
 
 
+def _client_landings(prod):
+    """Every pylon landing's box and the height a head on it needs, whichever pylon it stands on."""
+    clearance = AVATAR_H + SP["LASER_HEAD_CLEAR"]
+    return [dict(_client_box(b), Limit=_r(LZ["landing_box"](b, clearance)["Limit"]))
+            for c in prod["Compounds"] for b in c["Pylon"]["Platforms"]]
+
+
 def _client_spots(spots):
     """Spots with every point and box as {x, y, z} dicts."""
     floor = spots["Floor"]
@@ -134,4 +144,4 @@ def client(ctx, tables):
         HeadRest=dict(Pan=0, Tilt=-quarter),
         SoundPoints=[dict(p, Position=_xyz(p["Position"])) for p in prod["SoundPoints"]],
         Spots=_client_spots(prod["Spots"]), ArchDomains=prod["ArchDomains"], LaserBeams=FIXTURES.LASER["BEAMS"],
-        LaserMinZ=prod["Detail"]["LaserMinZ"])
+        LaserMinZ=prod["Detail"]["LaserMinZ"], Landings=_client_landings(prod))
