@@ -268,7 +268,7 @@ local function bind(rig: Rig, model: Model)
 		return
 	end
 	local old = rig.lasers[model.Name]
-	local new = if inRig then LaserFan.bind(rig.fan, model) else nil
+	local new = if inRig then LaserFan.bind(rig.fan, model, old) else nil
 	rig.laserCount += (if new ~= nil then 1 else 0) - (if old ~= nil then 1 else 0)
 	if new ~= nil then
 		rig.lasers[model.Name] = new
