@@ -72,11 +72,9 @@ local function doorsOf(S: S): { State.HeldDoor }
 	local out: { State.HeldDoor } = {}
 	for name, venue in Kit.Npc.Doors do
 		if venue == S.venue.zone then
-			local held = S.heldDoors[name]
-			if held == nil or held.door.Parent == nil then
-				held = find(S, name)
-				S.heldDoors[name] = held
-			end
+			local kept = S.heldDoors[name]
+			local held = if kept ~= nil and kept.door.Parent ~= nil then kept else find(S, name)
+			S.heldDoors[name] = held
 			if held ~= nil then
 				table.insert(out, held)
 			end
@@ -106,7 +104,9 @@ function ClubLifeDoors.pass(S: S, walk: () -> ())
 	if wait > 0 then
 		task.wait(wait)
 	end
-	local ok, err = pcall(walk)
+	local ok, err = pcall(function()
+		walk()
+	end)
 	for _, held in doors do
 		held.hold.give()
 	end
