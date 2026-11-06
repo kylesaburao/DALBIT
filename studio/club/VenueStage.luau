@@ -25,22 +25,26 @@
 --       --   on arrival; the drop move plays once at Action2 over it, its one track kept on the body. A body's tracks stop
 --       --   when the runner removes it, and a newer move (a later walk, a place) or a removal ends its walk under way.
 --       --   A DJ's hype moves differ while Dances has enough (DjRoster.pickMove); a walk skips a point the body stands on,
---       --   and a leg that fails sets the body on its end (warned once) and goes on. The music's tick starts only once the
+--       --   and a leg of the headliner's that fails sets the body on its end (warned once) and goes on. The music's tick starts only once the
 --       --   runner has subscribed (spawning its bodies yields), so no track signal is lost;
 --       --   the swaps (brief 46 item 25, VenueDjs' o.swap): the route from the plan's Below (DjSwapRoute, warned once with
 --       --   no swaps when it can't be made), the green room's door leaf found once by its Hinge attribute at the gate row
---       --   and held open through HoldOpen for a pass (warned once and walked unheld when not found), each hold waiting the
---       --   door's swing and settle before the walk through, the seconds left the zone player's NextStart less now;
+--       --   and held open through HoldOpen for a pass (warned once and walked unheld when not found), the seconds left the
+--       --   zone player's NextStart less now; a swapping DJ's body is moved each frame along the route (DjSwapWalk), anchored
+--       --   and upright, its root its hip height over the plan's feet, facing along the leg, its gait the walk track at the
+--       --   speed's rate with no act over it;
 --       -- Each missing part (no venue names, no geometry or plan module, no look module or list, no DJ values) is warned
 --       -- once and runs nothing of what needs it
 -- Warnings go through one ClubWarn warner per venue (each reason and detail once). Plan points are Kit.world's (x
 -- east, y north, z the height). No module state: each venue's lives in its start call.
 -- Mirror of studio/club/VenueStage.luau in the project folder.
+local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local DjRoster = require("./DjRoster")
 local DjSwapRoute = require("./DjSwapRoute")
 local DjSwaps = require("./DjSwaps")
+local DjSwapWalk = require("./DjSwapWalk")
 local D = require("./ClubLifeDeps")
 local N = require("./ClubLifeNames")
 local Venue = require("./ClubLifeVenue")
@@ -560,8 +564,7 @@ local function findDoor(st: Stage, gate: DjSwapRoute.Gate, names: SeoulNames): I
 	return nil
 end
 
--- the door's hold and the seconds a hold takes (none with no door). A door already open may still be swinging, and the
--- navmesh may not have its doorway yet, so every hold waits the whole time
+-- the door's hold and the seconds a hold takes (none with no door)
 local function doorOf(door: Instance?)
 	local time = 0
 	if door ~= nil then
@@ -569,12 +572,9 @@ local function doorOf(door: Instance?)
 		time = (if type(swing) == "number" then swing else 0) + Kit.Npc.DoorSettle
 	end
 	return time,
-		function(done: () -> ())
-			if door == nil then
-				done()
-			else
+		function()
+			if door ~= nil then
 				door:SetAttribute(DOOR.HoldOpen, true)
-				task.delay(time, done)
 			end
 		end,
 		function()
@@ -584,8 +584,51 @@ local function doorOf(door: Instance?)
 		end
 end
 
--- a walking leg's adapters and the door's: VenueDjs' o.swap
+-- a swapping DJ moved along its route, at the frame's feet; its walk ends with its record's npc.walks moved on
+type Moving = { npc: Npc, mine: number, height: number, walk: DjSwapWalk.Walk, done: () -> () }
+
+-- moves each walk under way on dt seconds; those arrived or superseded leave the list
+local function moveWalks(moving: { Moving }, dt: number)
+	for i = #moving, 1, -1 do
+		local m = moving[i]
+		local w = m.walk
+		if m.npc.walks ~= m.mine or m.npc.model.Parent == nil then
+			table.remove(moving, i)
+		else
+			local arrived = DjSwapWalk.step(w, dt)
+			local feet = Kit.world(w.x, w.y, w.z)
+			m.npc.model:PivotTo(facing(feet, w.yaw) + Vector3.new(0, m.height, 0))
+			if arrived then
+				table.remove(moving, i)
+				m.done()
+			end
+		end
+	end
+end
+
+-- the body anchored with no act, its gait for speed playing
+local function startGait(npc: Npc, speed: number)
+	NpcBody.setAction(npc, nil)
+	NpcBody.hold(npc, true)
+	local cfg = npc.cfg
+	local name, rate =
+		NpcBody.gait(speed, npc.humanoid.HipHeight / cfg.StrideHipHeight, npc.baseTracks[NpcBody.Track.Run] ~= nil, cfg)
+	NpcBody.setBase(npc, name)
+	local track = npc.baseTracks[name]
+	if track ~= nil then
+		track:AdjustSpeed(rate)
+	end
+end
+
+-- a swap walk's adapters and the door's: VenueDjs' o.swap
 local function swapAdapters(st: Stage, holdDoor, releaseDoor): DjSwaps.Adapters<Npc>
+	local moving: { Moving } = {}
+	table.insert(
+		st.connections,
+		RunService.Heartbeat:Connect(function(dt: number)
+			moveWalks(moving, dt)
+		end)
+	)
 	return {
 		speedOf = function(npc: Npc): number
 			if npc.missing == true then
@@ -593,38 +636,29 @@ local function swapAdapters(st: Stage, holdDoor, releaseDoor): DjSwaps.Adapters<
 			end
 			return NpcBody.walkSpeed(npc, npc.humanoid.WalkSpeed)
 		end,
-		walkLeg = function(npc: Npc, point: Point, through: boolean, done: (arrived: boolean, why: string?) -> ())
+		walk = function(npc: Npc, points: { Point }, from: number, upto: number, speed: number, done: () -> ())
 			if npc.missing == true then
-				done(true)
+				done()
 				return
 			end
 			npc.walks += 1
 			local mine = npc.walks
-			local function isCurrent(): boolean
-				return npc.walks == mine
-			end
 			task.spawn(function()
 				waitIn(npc)
-				if not isCurrent() then
-					return
-				end
-				NpcBody.setAction(npc, nil)
-				local feet = world(point)
-				if standsOn(npc, feet) then
-					done(true)
-					return
-				end
-				local ok, arrived, why =
-					pcall(NpcWalk.walkTo, npc, feet, C.SpotReach, through, nil, isCurrent, nil, QUIET)
-				if isCurrent() then
-					done(ok and arrived == true, tostring(if ok then why else arrived))
+				if npc.walks == mine then
+					startGait(npc, speed)
+					table.insert(moving, {
+						npc = npc,
+						mine = mine,
+						height = NpcBody.rootHeight(npc),
+						walk = DjSwapWalk.new(points, from, upto, speed),
+						done = done,
+					})
 				end
 			end)
 		end,
-		place = function(npc: Npc, at: Point, yaw: number)
-			if npc.missing ~= true then
-				npc.model:PivotTo(facing(world(at), yaw) + Vector3.new(0, NpcBody.rootHeight(npc), 0))
-			end
+		delay = function(seconds: number, fn: () -> ())
+			task.delay(seconds, fn)
 		end,
 		settle = function(npc: Npc, yaw: number)
 			if npc.missing ~= true then
@@ -678,7 +712,7 @@ local function swapOf(st: Stage, cast: VenueRun.Cast<Look>, onStage: number?, on
 		spots = 1 + #cast.Hype - (if onStage ~= nil then onStage else 1 + #cast.Hype),
 		spacing = C.SpotSpacing,
 		inset = C.AgentRadius,
-		reach = C.SpotReach,
+		body = C.StandRoom / 2,
 		standStep = C.StandStep,
 		agentHeight = C.AgentHeight,
 	})

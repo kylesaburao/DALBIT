@@ -475,7 +475,8 @@ local function swapOpts(f: Fake, track: VenueDjs.TrackId?): any
 	o.swap = {
 		route = {
 			spots = spots,
-			gate = { hinge = { x = -90, y = 0, z = 0 }, width = 8, at = { x = -90, y = 0, z = 0 } },
+			inside = { x = -95, y = 0, z = 0 },
+			gate = { hinge = { x = -90, y = 0, z = 0 }, width = 8, at = { x = -90, y = 0, z = 0 }, openYaw = 90 },
 			body = { { x = -80, y = 0, z = 0 }, { x = CENTRE.x, y = CENTRE.y, z = HEIGHT } },
 		},
 		doorTime = 0,
@@ -489,16 +490,16 @@ local function swapOpts(f: Fake, track: VenueDjs.TrackId?): any
 			speedOf = function(): number
 				return 8
 			end,
-			walkLeg = function(b: Body, point: Point, _: boolean, done: (boolean) -> ())
-				b.at = point
-				done(true)
-			end,
-			place = function() end,
-			settle = function() end,
-			pickAct = function() end,
-			holdDoor = function(done: () -> ())
+			walk = function(b: Body, points: { Point }, _: number, upto: number, _: number, done: () -> ())
+				b.at = points[upto]
 				done()
 			end,
+			delay = function(_: number, fn: () -> ())
+				fn()
+			end,
+			settle = function() end,
+			pickAct = function() end,
+			holdDoor = function() end,
 			releaseDoor = function() end,
 			warn = function(message: string)
 				table.insert(f.warnings, message)
