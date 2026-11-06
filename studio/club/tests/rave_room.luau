@@ -1,3 +1,4 @@
+--!strict
 -- Offline tests for ECLIPSE's rave, one part of the set rave.luau's header names: the hand-offs, the lasers' accent and
 -- lenses, the silhouette haze, the room's scenes and families, and the venue runner, on the mock rig (RaveRoblox and
 -- RaveMock) through RaveSuite's runner. Run from the repo root:
@@ -71,11 +72,11 @@ end)
 -- its brightest beam shows (its transparency between 1 and a full beam's, the rig's LaserT or the level's); lit or not,
 -- it is in the lens colour the heads pair with its beams' light colour (its lit beams', or all of them with none lit;
 -- the accent's where they differ). Counts the unit frames lit and dark, and the lit ones' colours.
-local function lensCheck(w)
+local function lensCheck(w: any)
 	local a, life = RIG_ATTRS, data[w.life].attrs
 	local tone = life.Rave_ClubLaserTone
 	local lensOf = {}
-	local function pair(light, lens)
+	local function pair(light: any, lens: any)
 		lensOf[tostring(light)] = lens
 	end
 	pair(BUILT_BLUE.color, BUILT_LENS)
@@ -154,35 +155,35 @@ test(
 			end
 			return false
 		end
-		local function allWhite(what)
+		local function allWhite(what: any)
 			for _, g in glows do
 				truthy(rawequal(g.Color, LED_WHITE), what .. ": " .. tostring(g) .. " " .. tostring(g.Color))
 			end
 		end
 		openLog()
-		local steps = {
-			{ "Club", function() end },
+		local steps: { any } = {
+			{ "Club" :: any, function() end },
 			{
-				"Rave",
+				"Rave" :: any,
 				function()
 					data[w.music].attrs.Track = TRACK_HARD
 				end,
 			},
 			{
-				"Event",
+				"Event" :: any,
 				function()
 					data[w.sky].attrs.Event = true
 				end,
 			},
 			{
-				"Club again",
+				"Club again" :: any,
 				function()
 					data[w.sky].attrs.Event = false
 					data[w.music].attrs.Track = TRACK_CLUB
 				end,
 			},
 			{
-				"Normal",
+				"Normal" :: any,
 				function()
 					data[w.lp].attrs[CLIENT.ReduceMotion] = true
 				end,
@@ -218,7 +219,7 @@ test(
 		-- blue before Normal
 		local hue = {}
 		local function kind(text: string): string?
-			local r, g, b = string.match(text, "RGB%(([^,]+),([^,]+),([^)]+)%)")
+			local r: any, g: any, b: any = string.match(text, "RGB%(([^,]+),([^,]+),([^)]+)%)")
 			r, g, b = tonumber(r), tonumber(g), tonumber(b)
 			if not r then
 				return nil
@@ -233,14 +234,14 @@ test(
 		end
 		local frames, normalFrom = {}, (#steps - 1) * seg
 		for _, line in lines do
-			local f, target, value = string.match(line, "^(%d+) %S+ ([^=]+)=(.*)$")
+			local f: any, target: any, value: any = string.match(line, "^(%d+) %S+ ([^=]+)=(.*)$")
 			if string.find(target, "%.Color$") then
 				hue[target] = kind(value)
 			end
 			frames[tonumber(f)] = table.clone(hue)
 		end
 		local reds, violets = 0, 0
-		for f, hues in frames do
+		for f: any, hues: any in frames do
 			local has = {}
 			for _, h in hues do
 				has[h] = true
@@ -268,12 +269,15 @@ test(
 		-- the flashes across it all: at most FlashMaxRate a second
 		local last, lit = -math.huge, false
 		for _, line in lines do
-			local f, v = string.match(line, "^(%d+) %S+ %S-Strobe_1%.Lens%.SpotLight%.Brightness=(%S+)")
+			local f: any, v: any = string.match(line, "^(%d+) %S+ %S-Strobe_1%.Lens%.SpotLight%.Brightness=(%S+)")
 			if f then
 				local on = tonumber(v) > RIG_ATTRS.StrobeBrightness * 0.5
 				if on and not lit then
-					truthy((tonumber(f) - last) * DT >= 1 / RIG_ATTRS.FlashMaxRate - 1e-9, "flash at frame " .. f)
-					last = tonumber(f)
+					truthy(
+						(tonumber(f) :: number - last) * DT >= 1 / RIG_ATTRS.FlashMaxRate - 1e-9,
+						"flash at frame " .. f
+					)
+					last = tonumber(f) :: number
 				end
 				lit = on
 			end
@@ -284,21 +288,21 @@ test(
 
 test("Club: the lasers take the phrase's accent, toned, never blue, changing only with it", function()
 	local lines = writes({ track = TRACK_CLUB, tempo = 128 }, { "ClubRig", "RaveRig" })
-	local function rgb(text)
-		local r, g, b = string.match(text, "RGB%(([^,]+),([^,]+),([^)]+)%)")
+	local function rgb(text: any)
+		local r: any, g: any, b: any = string.match(text, "RGB%(([^,]+),([^,]+),([^)]+)%)")
 		return tonumber(r), tonumber(g), tonumber(b)
 	end
 	local accentAt, accentKind, beamWrites = {}, nil, 0
 	for _, line in lines do
-		local f, target, value = string.match(line, "^(%d+) %S+ ([^=]+)=(.*)$")
+		local f: any, target: any, value: any = string.match(line, "^(%d+) %S+ ([^=]+)=(.*)$")
 		f = tonumber(f)
 		if string.find(target, "@" .. CLIENT.Rave_AccentAttr .. "$") then
-			local r, _, b = rgb(value)
+			local r: any, _, b: any = rgb(value)
 			accentKind = r and (r >= b and "red" or "violet")
 			accentAt[f] = true
 		elseif string.find(target, "Beam%.Color$") then
 			beamWrites += 1
-			local r, g, b = rgb(value)
+			local r: any, g: any, b: any = rgb(value)
 			truthy(accentAt[f] or accentAt[f - 1], "a laser recoloured off the accent's change at frame " .. f)
 			if not (r > 0.97 and g > 0.97 and b > 0.97) then
 				truthy((r >= b and "red" or "violet") == accentKind, "a laser off the accent at frame " .. f)
@@ -317,7 +321,7 @@ test("no hook: RaveRig writes the lasers and the loop after today's ClubRig each
 		-- the last writer of each loop and beam property in each frame past HookWait is RaveRig
 		local last = {}
 		for _, line in lines do
-			local f, who, target = string.match(line, "^(%d+) (%S+) ([^=]+)=")
+			local f: any, who: any, target: any = string.match(line, "^(%d+) (%S+) ([^=]+)=")
 			if not string.find(target, "@") and (string.find(target, "Halo") or string.find(target, "Corona")) then
 				last[f .. " " .. target] = who
 			end
@@ -360,7 +364,7 @@ test(
 		local lines = closeLog()
 		local clubLasers = false
 		for _, line in lines do
-			local f, who, target = string.match(line, "^(%d+) (%S+) ([^=]+)=")
+			local f: any, who: any, target: any = string.match(line, "^(%d+) (%S+) ([^=]+)=")
 			if who == "RaveRig" and tonumber(f) > 10 * 60 then
 				truthy(
 					string.find(target, "@") ~= nil
@@ -386,7 +390,7 @@ test(
 )
 
 -- a run of the hooked ClubRig with RaveRig, the lenses checked every frame
-local function lensRun(opts, reversed: boolean?)
+local function lensRun(opts: any, reversed: boolean?)
 	local w = world(opts)
 	run(w, reversed and "RaveRig" or "ClubRig", reversed and raveSrc or rigSrc)
 	run(w, reversed and "ClubRig" or "RaveRig", reversed and rigSrc or raveSrc)
@@ -404,16 +408,16 @@ test(
 		for _, reversed in { false, true } do
 			for _, case in
 				{
-					{ "Normal", { track = TRACK_CLUB, calm = true } },
-					{ "Normal", { track = TRACK_HARD, cue = "Scan" } },
-					{ "Normal", { track = TRACK_HARD, cue = "Hold" } },
-					{ "Club", { track = TRACK_CLUB, tempo = 128 } },
-					{ "Club", { track = TRACK_CLUB, violet = 0.5 } },
-					{ "Rave", { track = TRACK_HARD, tempo = 120 } },
-					{ "Event", { track = TRACK_CLUB, event = true } },
+					{ "Normal", { track = TRACK_CLUB, calm = true } :: any },
+					{ "Normal", { track = TRACK_HARD, cue = "Scan" } :: any },
+					{ "Normal", { track = TRACK_HARD, cue = "Hold" } :: any },
+					{ "Club", { track = TRACK_CLUB, tempo = 128 } :: any },
+					{ "Club", { track = TRACK_CLUB, violet = 0.5 } :: any },
+					{ "Rave", { track = TRACK_HARD, tempo = 120 } :: any },
+					{ "Event", { track = TRACK_CLUB, event = true } :: any },
 				}
 			do
-				local look, opts = case[1], case[2]
+				local look: any, opts: any = case[1], case[2]
 				local what = look .. " " .. (opts.cue or "") .. (reversed and " reversed" or "")
 				local seen, lines = lensRun(opts, reversed)
 				truthy(seen.lit > 0, what .. ": no lens lit")
@@ -450,17 +454,16 @@ test("the silhouette haze: its patches lit at Club, Rave and Event, never violet
 	local function family(r: number, b: number): string?
 		return r > b + 1e-6 and "red" or b > r + 1e-6 and "violet" or nil
 	end
-	for _, opts in
-		{
-			{ track = TRACK_CLUB, tempo = 128 },
-			{ track = TRACK_HARD, tempo = 120 },
-			{ track = TRACK_CLUB, event = true },
-		}
-	do
+	local HAZE_RUNS: { any } = {
+		{ track = TRACK_CLUB, tempo = 128 },
+		{ track = TRACK_HARD, tempo = 120 },
+		{ track = TRACK_CLUB, event = true },
+	}
+	for _, opts in HAZE_RUNS do
 		local what = opts.track .. (opts.event and " event" or "")
 		local lines = writes(opts, { "ClubRig", "RaveRig" })
-		local now, seen, lit, last = {}, {}, false, nil
-		local function check(f)
+		local now: any, seen, lit, last = {}, {}, false, nil
+		local function check(f: any)
 			local fam = {}
 			for _, c in now do
 				local k = family(c[1], c[2])
@@ -481,7 +484,7 @@ test("the silhouette haze: its patches lit at Club, Rave and Event, never violet
 			if f then
 				now[target] = { tonumber(r), tonumber(b) }
 			end
-			local rate = string.match(line, "%.HazePatch%.Rate=(.*)$")
+			local rate: any = string.match(line, "%.HazePatch%.Rate=(.*)$")
 			lit = lit or (rate ~= nil and tonumber(rate) > 0)
 		end
 		check(last)
@@ -506,7 +509,7 @@ test(
 		local pit, skip = { -19, -36, 19, 36 }, { 40, 60, 60, 80 }
 		local cells = ClubRave.hazeField(-60, -80, 60, 80, pit, H.Cell, H.Spread, skip)
 		truthy(#cells > 0, "no field")
-		local function dist(c)
+		local function dist(c: any)
 			local dx, dz = math.max(pit[1] - c[1], 0, c[1] - pit[3]), math.max(pit[2] - c[2], 0, c[2] - pit[4])
 			return math.sqrt(dx * dx + dz * dz)
 		end
@@ -540,7 +543,7 @@ local ROOM_LEVELS = {
 	{ track = TRACK_HARD, tempo = 120 },
 	{ track = TRACK_CLUB, event = true },
 }
-local function roomRun(base, families, scene: string?, frames)
+local function roomRun(base: any, families: any, scene: string?, frames: any)
 	local opts = table.clone(base)
 	opts.kit, opts.scene, opts.frames = withShow({ Families = families }), scene, frames
 	local w = world(opts)
@@ -555,7 +558,7 @@ end
 local function lasersAndLoop(lines: { string }): { string }
 	local out = {}
 	for _, line in lines do
-		local target = string.match(line, "^%d+ %S+ ([^=]+)=") or ""
+		local target: any = string.match(line, "^%d+ %S+ ([^=]+)=") or ""
 		if isLoop(target) or string.find(target, "%.Lasers%.") then
 			table.insert(out, line)
 		end
@@ -607,7 +610,7 @@ test(
 					"Club today: not the loop"
 				)
 				for _, line in room do
-					local value = string.match(line, "@" .. CLIENT.Rave_Flash .. "=(%S+)$")
+					local value: any = string.match(line, "@" .. CLIENT.Rave_Flash .. "=(%S+)$")
 					truthy(value == nil or value == "false", "a beat flash at Club")
 				end
 			end
@@ -640,9 +643,9 @@ test(
 		truthy(asked(lines, CLIENT.Rave_OwnAll), "Rave_OwnAll never asked")
 		local rave, clubAfter = 0, 0
 		for _, line in lines do
-			local f, who, target = string.match(line, "^(%d+) (%S+) ([^=]+)=")
+			local f: any, who: any, target: any = string.match(line, "^(%d+) (%S+) ([^=]+)=")
 			if target ~= nil and string.find(target, "%.Lasers%..-%.Beam%.Enabled$") then
-				local t = tonumber(f) * DT
+				local t = tonumber(f) :: number * DT
 				if who == "RaveRig" and t >= 6 and t < 14 then
 					rave += 1
 				elseif who == "ClubRig" and t >= 15 then
@@ -680,7 +683,7 @@ end)
 -- fake frames for the seam: unit k's odd rays lit (ray 1 the accent's role, the rest base) at the middle of the tilt,
 -- the even ones invalid, the frame's brightness FAKE_BRIGHT; every loop sample at FAKE_LEVEL, white
 local FAKE_BRIGHT, FAKE_LEVEL = 0.5, 0.5
-local function fakeFrames(_h, c)
+local function fakeFrames(_h: any, c: any)
 	local lasers = {}
 	for k, l in c.lasers do
 		local rays = {}
@@ -803,7 +806,7 @@ test(
 			-- every laser colour written is white or the accent the room shows that frame, never two accents at once
 			local valuesAt = {}
 			for _, line in lines do
-				local f, who, target, value = string.match(line, "^(%d+) (%S+) ([^=]+)=(.*)$")
+				local f: any, who: any, target: any, value: any = string.match(line, "^(%d+) (%S+) ([^=]+)=(.*)$")
 				if who == "RaveRig" and string.find(target, "%.Lasers%..-%.Beam%.Color$") then
 					valuesAt[f] = valuesAt[f] or {}
 					valuesAt[f][value] = true
