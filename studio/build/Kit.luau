@@ -8180,7 +8180,7 @@ Kit.ClubLife.Show = table.freeze({
 			Priority = 0,
 		}),
 	}),
-	-- the lasers at Club on the room generators (RaveRigLasers: Rave and Event take their level's values): the club
+	-- the lasers at Club on the room generators (LaserAims: Rave and Event take their level's values): the club
 	-- show's own beam transparency, its full brightness and built width, and its sweep either way of the aim
 	RoomClub = table.freeze({ LaserT = Kit.Detail.LASER_T, LaserBrightness = 1, LaserWidth = 1, SweepScale = 1 }),
 	-- the atmosphere's calibration for ECLIPSE (Show/Atmosphere's AtmosphereParams, studio/club/client/RoomHaze.luau):
