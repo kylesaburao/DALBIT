@@ -29,6 +29,7 @@ export type Thunder = {
 	late: number, -- seconds past its time a thunder may still start (a late join or a hitch plays none)
 	reach: { [string]: Reach }, -- by WeatherSoundNames.Reach
 	places: { [string]: string }, -- each area's reach
+	roofed: string, -- the reach under the stadium's roof, whatever the area (WeatherPlace.roofedAt)
 	outside: string, -- the reach outside every area
 }
 
@@ -50,7 +51,8 @@ export type Wet = {
 	speed: number, -- and of its speed
 	places: { [string]: boolean }, -- the areas whose floors are outdoor
 	outside: boolean, -- whether a floor outside every area is outdoor
-	roof: number, -- studs a ray reaches up from a character's root for a roof over it (a roofed floor stays dry)
+	roof: number, -- studs a ray reaches up from a character's root for a roof over it (a roofed floor stays dry; the
+	-- stadium's roof stands far above this, so it is the rain's dry zone instead: WeatherPlace.roofedAt)
 	roofEvery: number, -- seconds between one character's roof checks
 	layer: { asset: number, volume: number, roll: Roll }, -- the splash bed that plays under a wet step
 	reach: number, -- studs from the listener within which a character's splash bed plays at all
@@ -72,8 +74,8 @@ local Config: Config = {
 	PublishWait = 10,
 
 	-- Thunder (b5 note item 9, "Club stays sealed"): after each flash, full in the main floor's open areas (the wind
-	-- portal, the terrace), the Sky Garden and the street; muffled inside the main floor; faint on the lower floor; not
-	-- heard in the club
+	-- portal, the terrace), the Sky Garden and the street; muffled inside the main floor and under the stadium's roof;
+	-- faint on the lower floor; not heard in the club
 	Thunder = {
 		near = 72113341430811, -- WX_Thunder_Rolling_01: a long close roll
 		far = 138412364654043, -- WX_Thunder_Muffled_02: thunder through walls, for a far or muffled roll
@@ -100,6 +102,7 @@ local Config: Config = {
 			[AREA.Eclipse] = REACH.None,
 		},
 		outside = REACH.Full,
+		roofed = REACH.Muffled,
 	},
 
 	-- The drone show's swarm hum (b5 note item 4): soft, at the portal's two open ends and on the Sky Garden's south and
@@ -120,7 +123,7 @@ local Config: Config = {
 
 	-- Wet footsteps (b5 note item 11): while it rains, steps on outdoor floors (the portal, the Sky Garden, the street)
 	-- are a little softer and slower, over a quiet splash bed. The roof ray stops below the portal's soffit and the
-	-- garden's ceiling, so a cabana or a street awning keeps its floor dry
+	-- garden's ceiling, so a cabana or a street awning keeps its floor dry; the stadium's bowl under its roof is dry too
 	Wet = {
 		volume = 0.9,
 		speed = 0.85,
