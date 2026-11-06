@@ -13,9 +13,10 @@
 --                 first half turn and +1 for the second, so the bowl's two halves mirror across its 0 to 180 axis
 --     domains     the Production.ArchDomains rows (the LED strip runs), each topology narrowed through
 --                 Show/RoomNames.DomainTopology, a row naming none left out, warned; then, last, the bars' domain
---                 (SeoulRoom.BarDomain): a ring of one sample per Production.Fixtures row whose Family is
---                 Names.Family.LedBar, in azimuth order (ties by BindingKey), origin 0, direction 1, radius 1. It ranks
---                 last overall and apart from the paths by topology, so the runs keep their ranks; a plan with no bars
+--                 (SeoulRoom.BarDomain) and the platform reveals' (SeoulRoom.RevealDomain): each a ring of one sample per
+--                 Production.Fixtures row of its Family (Names.Family.LedBar, Names.Family.Reveal), in azimuth order
+--                 (ties by BindingKey), origin 0, direction 1, radius 1. They rank last overall, the bars first, and
+--                 apart from the paths by topology, so the runs and the bars keep their ranks; a plan with no such rows
 --                 has no such domain
 --     emitters    none: the stadium has no jets, confetti or sparks
 --     zones       none: the stadium has no haze renderer, so RoomShow's hasAtmosphere stays false
@@ -24,7 +25,12 @@
 --     (domainId and key the id, cols its sampleCount, rows 1), led.Glass and led.Leak empty, no vip; bars the bars' domain
 --     id as key and each bar's BindingKey (its built model's Name) to its sample, nil with no bars. kit and led are
 --     unread: the runs key on their domain ids, not the bus's LED names
---   SeoulRoom.BarDomain: the bars' domain id
+--   SeoulRoom.keys(plan) -> Keys
+--     the built models' names VenueRigSession binds beyond the runs: reveals the reveals' domain id as key and each
+--     reveal's BindingKey (its Reveal model's Name, in the Stadium section) to its sample, nil with no reveals; washes and
+--     cabinets the BindingKeys of the rows of Names.Family.Wash and Names.Family.Haze (their fixture models' Names, in the
+--     rig), in the rows' order
+--   SeoulRoom.BarDomain, SeoulRoom.RevealDomain: the two rings' domain ids
 -- Values: SeoulShowPlan's Production (Names, Fixtures, LaserBeams, ArchDomains); Kit through RoomSettings.
 -- Test: studio/club/tests/show/seoul_room.luau. ModuleScript at ReplicatedStorage.DalbitClub.SeoulRoom. Mirror of
 -- studio/club/client/SeoulRoom.luau.
@@ -46,17 +52,19 @@ export type PlanInput = typeof(require("../DalbitShared/SeoulShowPlan"))
 export type FixtureRow = typeof(require("../DalbitShared/SeoulShowPlan").Production.Fixtures[1])
 export type DomainRow = typeof(require("../DalbitShared/SeoulShowPlan").Production.ArchDomains[1])
 export type KitInput = RoomSettings.KitInput
+export type Keys = { reveals: RoomBus.Bars?, washes: { string }, cabinets: { string } }
 
 local MODULE = "SeoulRoom"
 local TURN = 2 * math.pi -- radians in a turn: an Azimuth's share of a turn is its ring phase
 local HALF_TURN = 1 / 2 -- the ring phase that splits the bowl into its two mirrored halves
 local SIDE_FIRST, SIDE_SECOND = -1, 1 -- RoomTypes.Projector's two banks
--- the bars' ring: starts at its first bar, runs with the azimuth, outermost
-local BAR_ORIGIN, BAR_DIRECTION, BAR_RADIUS = 0, 1, 1
+-- a family's ring (the bars', the reveals'): starts at its first fixture, runs with the azimuth, outermost
+local RING_ORIGIN, RING_DIRECTION, RING_RADIUS = 0, 1, 1
 
 local SeoulRoom = {}
 
 SeoulRoom.BarDomain = "house.rigging.led_bar.ring"
+SeoulRoom.RevealDomain = "house.stage.platform_reveal.ring"
 
 local TOPOLOGIES: { [string]: RoomTypes.DomainTopology } = {}
 for _, v: RoomTypes.DomainTopology in table.clone(RoomNames.DomainTopology) :: { [string]: RoomTypes.DomainTopology } do
@@ -85,12 +93,11 @@ local function projectorsOf(plan: PlanInput): { Projector }
 	return out
 end
 
--- the bars' binding keys in azimuth order, ties by key
-local function barKeys(plan: PlanInput): { string }
-	local bar = plan.Production.Names.Family.LedBar
+-- a family's binding keys in azimuth order, ties by key
+local function ringKeys(plan: PlanInput, family: string): { string }
 	local rows: { FixtureRow } = {}
 	for _, row: FixtureRow in plan.Production.Fixtures do
-		if row.Family == bar then
+		if row.Family == family then
 			table.insert(rows, row)
 		end
 	end
@@ -105,6 +112,20 @@ local function barKeys(plan: PlanInput): { string }
 		keys[i] = row.BindingKey
 	end
 	return keys
+end
+
+-- a family's ring of samples at the domains' end, none with no samples
+local function addRing(out: { ArchDomain }, id: string, samples: number)
+	if samples > 0 then
+		table.insert(out, {
+			id = id,
+			topology = RoomNames.DomainTopology.Ring,
+			sampleCount = samples,
+			origin = RING_ORIGIN,
+			direction = RING_DIRECTION,
+			radius = RING_RADIUS,
+		})
+	end
 end
 
 local function domainsOf(plan: PlanInput, warn: Warn): { ArchDomain }
@@ -124,35 +145,53 @@ local function domainsOf(plan: PlanInput, warn: Warn): { ArchDomain }
 			warn(MODULE .. ": an ArchDomains row names no Show/RoomNames topology; left out: " .. row.id)
 		end
 	end
-	local bars = #barKeys(plan)
-	if bars > 0 then
-		table.insert(out, {
-			id = SeoulRoom.BarDomain,
-			topology = RoomNames.DomainTopology.Ring,
-			sampleCount = bars,
-			origin = BAR_ORIGIN,
-			direction = BAR_DIRECTION,
-			radius = BAR_RADIUS,
-		})
-	end
+	local family = plan.Production.Names.Family
+	addRing(out, SeoulRoom.BarDomain, #ringKeys(plan, family.LedBar))
+	addRing(out, SeoulRoom.RevealDomain, #ringKeys(plan, family.Reveal))
 	return out
 end
 
 local function noWarn(_message: string) end
+
+-- each key's azimuth-order sample
+local function samplesOf(keys: { string }): { [string]: number }
+	local samples: { [string]: number } = {}
+	for i, key in keys do
+		samples[key] = i
+	end
+	return samples
+end
+
+-- the binding keys of a family's rows, in the rows' order
+local function rowKeys(plan: PlanInput, family: string): { string }
+	local keys: { string } = {}
+	for _, row: FixtureRow in plan.Production.Fixtures do
+		if row.Family == family then
+			table.insert(keys, row.BindingKey)
+		end
+	end
+	return keys
+end
 
 function SeoulRoom.fixtures(plan: PlanInput, _kit: KitInput, _led: RaveBuses.LedGroups): RoomBus.Fixtures
 	local walls: { RoomLed.Fixture } = {}
 	for _, d in domainsOf(plan, noWarn) do
 		table.insert(walls, { domainId = d.id, key = d.id, cols = d.sampleCount, rows = 1 })
 	end
-	local keys = barKeys(plan)
-	local samples: { [string]: number } = {}
-	for i, key in keys do
-		samples[key] = i
-	end
+	local keys = ringKeys(plan, plan.Production.Names.Family.LedBar)
 	return {
 		led = { LedWalls = walls, Glass = {}, Leak = {} },
-		bars = if #keys > 0 then { key = SeoulRoom.BarDomain, samples = samples } else nil,
+		bars = if #keys > 0 then { key = SeoulRoom.BarDomain, samples = samplesOf(keys) } else nil,
+	}
+end
+
+function SeoulRoom.keys(plan: PlanInput): Keys
+	local family = plan.Production.Names.Family
+	local reveals = ringKeys(plan, family.Reveal)
+	return {
+		reveals = if #reveals > 0 then { key = SeoulRoom.RevealDomain, samples = samplesOf(reveals) } else nil,
+		washes = rowKeys(plan, family.Wash),
+		cabinets = rowKeys(plan, family.Haze),
 	}
 end
 

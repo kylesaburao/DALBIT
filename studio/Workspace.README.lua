@@ -7293,19 +7293,30 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                a hit, its stop on the plane of what the axis hit. So no
                ribbon reaches the floor's surface at any tilt, streamed in
                or not.
-               The 30 LED strip runs and the 24 LED bars' lenses take ECLIPSE's
-               one LED path (StadiumStrips over ClubRigLed.show; RoomLed on a
-               bus of the session's own): one room domain a run and a ring
-               domain for the bars (SeoulRoom), each part's Transparency its
-               sample's level while the frame has a room row, else the wall's
-               own patterns on the frame's energy; steady at LedPeak under
-               reduce motion. Their Color tints toward the frame's accent by
+               The 30 LED strip runs, the 24 LED bars' lenses and the 10
+               platform reveals (every part of a Reveal model, each a child
+               of the Stadium section, found by name) take ECLIPSE's one LED
+               path (StadiumStrips over ClubRigLed.show; RoomLed on a bus of
+               the session's own): one room domain a run and a ring domain
+               each for the bars and the reveals (SeoulRoom), each part's
+               Transparency its sample's level while the frame has a room
+               row, else the wall's own patterns on the level (the frame's
+               energy over its running peak for the track, eased over
+               LED_SMOOTH: VenueLevel, ClubRig's meaning); steady at LedPeak
+               under reduce motion. Their Color tints toward the frame's accent by
                the domain's accent share in ColorSteps steps (StepTint, the
                halo's rule too), built on BASELINE and under reduce motion.
                Every ShowFixture-tagged run of the venue is taken as it
                streams in, wherever it stands; a run whose domain has no
                fixture stays as built (the tower lines, which have none yet),
                warned once. With no music everything goes back as built.
+               The 24 drum washes follow ClubRigPars (StadiumFixtures): each
+               lens's Transparency and its ClubPar SpotLight's Brightness by
+               a breath from HALO_GLOW_MIN to full with that level, in the
+               frame's wash colour; steady at HALO_GLOW_MIN on BASELINE and
+               under reduce motion. A Play check forces a scene with the rig
+               model's attribute named Show.ForceScene, set on that client
+               (VenueRigSession); cleared, the plan plays.
 Lasers         One laser system on both venues: LaserSystem owns binding,
                level, colour, width, brightness, the lens, going dark and
                handing back; BeamCast casts a beam and places its end; the
@@ -7325,7 +7336,11 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                and a cast only shortens a beam, none goes under the build's
                LaserMinZ.
 Haze           36 emitter cells over the floor annulus, thin always and
-               thicker with the set's energy (StadiumHaze, StadiumHazePlan). Nothing
+               thicker with the set's energy (StadiumHaze, StadiumHazePlan). The
+               8 cabinets' Outlet emitters run with the show (StadiumFixtures):
+               a machine's Rave.Haze.Burst puffs over a puff's life at full,
+               times the frame's energy, at Base of that under reduce motion,
+               in white toned toward the frame's accent; off with no music. Nothing
                replicates per frame; the client folders are
                StadiumRigNames.ConesFolder and StadiumHaze.Names.
 Values         Plan studs from the archive through s1's ctx (answer 39's
