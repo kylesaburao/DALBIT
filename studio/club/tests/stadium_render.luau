@@ -15,7 +15,7 @@
 --     (its light's face, +X) along its mount's forward (-Z), a positive pan turns it toward the mount's +X, tilt back
 --     to the rest points it straight down, and the slew moves at most the manifest's velocity a frame; lights and
 --     beams on and off with the intent's intensity, at Kit.Light.ClubHead's Brightness times the level, in
---     VenueColours' colour for it (a coloured intent the wash, a white one or the bus's white white), the SpotLight's
+--     VenueColours' colour for it (the wash, and white on a hit; the lens part too, its built Color back when dark), the SpotLight's
 --     angle from beamWidth (its built one without), every part moved in one BulkMoveTo a frame;
 --   lasers: each beam on or off with its ray, its transparency, brightness and widths from the ray and the frame; on the
 --     real Kit's scan, at x 0 every class pans at the bowl's centre, x and y move yaw and pitch through the class's
@@ -36,8 +36,8 @@
 --     music rests the rig dark and clears the bus's heads and wash, with one warning; stop disconnects everything, rests
 --     the rig and clears the bus's heads and wash; no show handle is idle, warned;
 --   a beam's lists hold a joining player's character, a respawned one and a body folder as each arrives;
---   the session's colours, Kit's by RoomSettings.Accents: heads, cones and patches follow frame.accent, a white intent
---     stays white, an accent ray takes the accent and a base ray white, and an ambient wash sample at the
+--   the session's colours, Kit's by RoomSettings.Accents: heads, cones and patches follow frame.accent whatever an intent's colour
+--     or the bus's white says, go white with a lit impact_white ray in the frame and only then, an accent ray takes the accent and a base ray white, and an ambient wash sample at the
 --     venue's floor gives exactly Kit's blue (off under reduce motion);
 --   the drawn cones (brief 44, StadiumCones over the session with hanmadang's Beams, every cone value set): every bound
 --     head has its carrier with N ribbons (the Beams' ConeBeams) and 2N attachments in the client cones folder outside
@@ -65,9 +65,9 @@
 -- It also checks:
 --   the LED strips and bars (StadiumStrips, StepTint and ClubRigLed over the session, its fixtures SeoulRoom's): the part
 --     attributes' names are SeoulNames'; a stubbed frame's arch moves every strip's and bar's Transparency by its level and
---     tints its Color toward the frame's accent by its share, an accent change repaints, an unchanged step writes no
---     Color; a BASELINE frame runs the wall's own pattern in the built colour; reduce motion holds every part at LedPeak in
---     the built colour; a tagged model outside the rig and a tagged part alone are taken, another venue's aren't, with a
+--     gives every part the frame's accent, whatever the arch's shares, an accent change repaints, an unchanged step writes no
+--     Color, the room's strobe strength shows Kit's white for its frame (a reveal too) and no room shows the built colour; a BASELINE frame runs
+--     the wall's own pattern in the accent; reduce motion holds every part at LedPeak in the accent; a tagged model outside the rig and a tagged part alone are taken, another venue's aren't, with a
 --     rig that holds no run; a part or a whole run streaming out goes back as built and is rebound when it returns; bad
 --     attributes and a fixture with no part warn once; no music, and stop, restore Transparency and Color; LedWalls
 --     off leaves every part as built;
@@ -384,7 +384,6 @@ local colours = VenueColours.new({
 	blue = BLUE,
 	accents = { [ACCENT_A] = VIOLET, [ACCENT_B] = RED },
 }, RaveBuses.new().ROLE, record)
-local whites: { [number]: boolean } = {}
 -- whether a Color3 shows the colour, in the level's steps per channel as a head's light writes it
 local function shows(c: any, v: ShowTypes.Vec3): boolean
 	return math.abs(c.R - FixturePose.level(v.x, STEPS)) < EPS
@@ -400,7 +399,6 @@ local rig = StadiumRig.new(rigModel, {
 	manifest = manifest,
 	heads = headValues,
 	lasers = laserValues,
-	headWhite = whites,
 	plan = SeoulShowPlan,
 	dryZone = DryZone,
 	bodies = { CROWD_ROOT },
@@ -602,7 +600,7 @@ local function laserFrame(fn: (k: number) -> RoomTypes.LaserRay, width: number, 
 	return {
 		heads = {},
 		headCount = 0,
-		room = { lasers = frames, hasLasers = true },
+		room = { lasers = frames, hasLasers = true, strobe = 0 },
 		row = {},
 		accent = ACCENT_A,
 		energy = 0,
@@ -1228,24 +1226,31 @@ check(#Mock.warnings == 0, `an accent ray warns nothing ({#Mock.warnings})`)
 
 -- ---------------------------------------------------------------- colours
 local core1 = beamsOf(lens1)[1]
+-- a laser frame on a hit: one lit impact_white ray
+local function hitRays(): RoomTypes.LaserFrame
+	local ray: RoomTypes.LaserRay =
+		{ x = 0, y = 0.5, intensity = 1, role = RoomNames.ColourRole.ImpactWhite, valid = true }
+	return { projectorId = laserKeys[1], rays = { ray }, width = 1, brightness = 1 }
+end
 local fix2 = manifest.fixtures[2]
 local _, _, _, lens2 = headParts(fix2.bindingKey)
 VenueColours.frame(colours, ACCENT_A, nil, true)
 StadiumRig.render(rig, aimAll(nil, REST.tilt, 1), colours, 1 / 60)
-check(shows(spotOf(lens1).Color, VIOLET), "a head with no white takes the frame's accent on its SpotLight")
+check(shows(spotOf(lens1).Color, VIOLET), "a head takes the frame's accent on its SpotLight")
 check(shows(core1.Color.Color, VIOLET), "and on its beams")
+check(shows(lens1.Color, VIOLET), "and on its lens part")
 VenueColours.frame(colours, ACCENT_B, nil, true)
 StadiumRig.render(rig, aimAll(nil, REST.tilt, 1, { color = COLOURED }), colours, 1 / 60)
 check(shows(spotOf(lens1).Color, RED), "a coloured intent takes the wash: the accent one at a time")
 StadiumRig.render(rig, aimAll(nil, REST.tilt, 1, { color = INTENT_WHITE }), colours, 1 / 60)
-check(shows(spotOf(lens1).Color, WHITE), "a white intent's flash stays white")
-whites[1] = true
+check(shows(spotOf(lens1).Color, RED), "a white intent takes the wash too: only a hit is white")
+VenueColours.hits(colours, { hitRays() }, 0)
 StadiumRig.render(rig, aimAll(nil, REST.tilt, 1), colours, 1 / 60)
-check(shows(spotOf(lens1).Color, WHITE), "no intent colour and the bus's white: white, by manifest index")
-check(shows(spotOf(lens2).Color, RED), "the head beside it keeps the wash")
-StadiumRig.render(rig, aimAll(nil, REST.tilt, 1, { color = COLOURED }), colours, 1 / 60)
-check(shows(spotOf(lens1).Color, RED), "a coloured intent takes the wash over the bus's white")
-table.clear(whites)
+check(shows(spotOf(lens1).Color, WHITE), "a laser's lit impact_white ray: the heads go white")
+check(shows(spotOf(lens2).Color, WHITE) and shows(lens2.Color, WHITE), "every head, its lens too")
+VenueColours.hits(colours, nil, 0)
+StadiumRig.render(rig, aimAll(nil, REST.tilt, 1), colours, 1 / 60)
+check(shows(spotOf(lens1).Color, RED), "the hit over: the wash again")
 
 local function raysFrame(role: RoomTypes.ColourRole): VenueShow.Frame
 	return laserFrame(function(): RoomTypes.LaserRay
@@ -1551,6 +1556,13 @@ for key in REVEALS.samples do
 				d.Color = lerpable(d.Color)
 			end
 		end
+	end
+end
+-- the fixtures' own lenses (the bars' among them) able to lerp, as a frame with a room tints the bars
+for _, m in models do
+	local lens = m:FindFirstChild(R.Lens)
+	if lens ~= nil then
+		lens.Color = lerpable(lens.Color)
 	end
 end
 local B = venue.Beams
@@ -2195,7 +2207,19 @@ check(headShows(RED), "accent B: Kit's red on the heads, cones and patches")
 frame = aimAll(REST.pan, REST.tilt, 1, { color = INTENT_WHITE })
 frame.accent = ACCENT_B
 render:Fire(1)
-check(headShows(WHITE), "a white flash stays Kit's white on the heads, cones and patches")
+check(headShows(RED), "a white intent (the cones' BASELINE white) keeps the accent on the heads, cones and patches")
+bus.headWhite[1] = true
+render:Fire(1)
+check(headShows(RED), "and so does the bus's white")
+local hitFrame: any = aimAll(REST.pan, REST.tilt, 1)
+hitFrame.accent, hitFrame.row = ACCENT_B, {}
+hitFrame.room = { lasers = { hitRays() }, hasLasers = true, strobe = 0 }
+frame = hitFrame
+render:Fire(1)
+check(headShows(WHITE), "a lit impact_white ray: Kit's white on the heads, cones and patches")
+hitFrame.room.lasers[1].rays[1].intensity = 0
+render:Fire(1)
+check(headShows(RED), "a dark impact_white ray is no hit")
 frame = laserFrame(function(): RoomTypes.LaserRay
 	return { x = 0, y = 0.5, intensity = 1, role = ACCENT, valid = true }
 end, 1, 1)
@@ -2224,6 +2248,7 @@ local function ambientFrame(): VenueShow.Frame
 		hasWash = true,
 		wash = { role = RoomNames.ColourRole.Ambient, mix = venue.Show.Arch.floor },
 		hasLasers = false,
+		strobe = 0,
 	}
 	return f
 end
@@ -2324,7 +2349,6 @@ end
 local bars: { Lit } = {}
 for key, sample in FX.bars.samples do
 	local lens = models[key]:FindFirstChild(R.Lens)
-	lens.Color = lerpable(lens.Color)
 	table.insert(bars, litOf(lens, BAR_KEY, sample))
 end
 check(#strips > 0 and type(strips[1].built) == "number", `the rig's strips ({#strips})`)
@@ -2425,7 +2449,15 @@ local function roomFrame(scale: number, share: number, accent: any): any
 	local out = headsFrame(function(x: ShowTypes.Fixture): ShowTypes.FixtureIntent
 		return { fixtureId = x.id, intensity = 0, valid = true } :: any
 	end) :: any
-	out.room = { arch = arch, lasers = {}, hasArch = true, hasLasers = false, hasWash = false, hasAtmosphere = false }
+	out.room = {
+		arch = arch,
+		lasers = {},
+		hasArch = true,
+		hasLasers = false,
+		hasWash = false,
+		hasAtmosphere = false,
+		strobe = 0,
+	}
 	out.row = {}
 	out.accent = accent
 	out.energy = 0.5
@@ -2443,11 +2475,9 @@ local function showsLevels(list: { Lit }, scale: number): boolean
 	end
 	return true
 end
--- the steps' colour a part shows: its built one lerped toward the accent by the rounded share
-local function showsTint(list: { Lit }, share: number, accent: ShowTypes.Vec3): boolean
-	local colourSteps = venue.Rave.ColorSteps
+-- whether every part shows its built colour lerped toward the accent by t
+local function showsTint(list: { Lit }, t: number, accent: ShowTypes.Vec3): boolean
 	for _, l in list do
-		local t = math.round(shareAt(l.col, share) * colourSteps) / colourSteps
 		local c, b = l.part.Color, l.colour
 		if not near(c.R, b.R + (accent.x - b.R) * t) or not near(c.B, b.B + (accent.z - b.B) * t) then
 			return false
@@ -2473,7 +2503,7 @@ local builtStrips = litAtBuilt(allLit)
 check(builtStrips, "before the session every strip and bar is as built")
 local leds = startLeds(venue, handle)
 
--- a frame's arch moves every strip and bar by level, and tints them by share
+-- a frame's arch moves every strip and bar by level, and the accent colours every one whatever its share
 music.TimePosition = 20
 frame = roomFrame(1, 0.5, ACCENT_A)
 render:Fire(1 / 60)
@@ -2486,10 +2516,10 @@ for _, l in lines do
 	withNeighbour = withNeighbour and near(l.part.Transparency, lineStrip[l.part].part.Transparency)
 end
 check(withNeighbour, "every underside line's Transparency is its neighbour strip's")
-check(showsTint(strips, 0.5, VIOLET), "a frame's shares tint the strips toward the accent")
-check(showsTint(bars, 0.5, VIOLET), "a frame's shares tint the bars toward the accent")
-check(showsTint(reveals, 0.5, VIOLET), "a frame's shares tint the reveals toward the accent")
-check(showsTint(lines, 0.5, VIOLET), "a frame's shares tint the underside lines toward the accent")
+check(showsTint(strips, 1, VIOLET), "the strips take the accent, whatever the shares")
+check(showsTint(bars, 1, VIOLET), "the bars take the accent")
+check(showsTint(reveals, 1, VIOLET), "the reveals take the accent")
+check(showsTint(lines, 1, VIOLET), "the underside lines take the accent")
 frame = roomFrame(0.5, 0.5, ACCENT_A)
 render:Fire(1 / 60)
 check(showsLevels(allLit, 0.5), "the next frame's levels move them again")
@@ -2499,26 +2529,32 @@ local marked = strips[1]
 marked.part.Color = mark
 render:Fire(1 / 60)
 check(rawequal(marked.part.Color, mark), "an unchanged step writes no Color")
-local evenStrip: Lit? = nil
-for _, l in strips do
-	if shareAt(l.col, 1) > 0 then
-		evenStrip = l
-		break
-	end
-end
 marked.part.Color = lerpable(marked.colour)
 frame = roomFrame(0.5, 0.5, ACCENT_B)
 render:Fire(1 / 60)
-check(evenStrip ~= nil and showsTint({ evenStrip :: Lit }, 0.5, RED), "an accent change repaints a strip")
-check(showsTint(bars, 0.5, RED), "an accent change repaints the bars")
-check(showsTint(lines, 0.5, RED), "an accent change repaints the underside lines")
+check(showsTint(strips, 1, RED), "an accent change repaints the strips")
+check(showsTint(bars, 1, RED), "an accent change repaints the bars")
+check(showsTint(lines, 1, RED), "an accent change repaints the underside lines")
 frame = roomFrame(0.5, 0, ACCENT_A)
 render:Fire(1 / 60)
-check(showsTint(bars, 0, VIOLET), "a frame with no share gives the built colour")
+check(showsTint(bars, 1, VIOLET), "a frame with no share takes the accent as well")
+local flashFrame = roomFrame(0.5, 0, ACCENT_A)
+flashFrame.room.strobe = 0.5
+frame = flashFrame
+render:Fire(1 / 60)
+check(showsTint(allLit, 1, WHITE), "the room's strobe strength: every part goes Kit's white on the hit")
+check(showsTint(reveals, 1, WHITE), "a reveal goes white on the hit, not its built colour")
+frame = roomFrame(0.5, 0, ACCENT_A)
+render:Fire(1 / 60)
+check(showsTint(allLit, 1, VIOLET), "the hit over: the accent again")
+frame = aimAll(0, 0, 1) :: any
+render:Fire(1 / 60)
+check(showsTint(allLit, 0, VIOLET), "no room: the built colour")
 
--- BASELINE: no row, the wall's own pattern and lift in the built colour, moving with the song
+-- BASELINE: a room but no row, the wall's own pattern and lift in the accent, moving with the song
 local baseline = aimAll(0, 0, 1) :: any
 baseline.energy = 1
+baseline.room = { arch = {}, lasers = {}, hasArch = false, hasLasers = false, hasWash = false, strobe = 0 }
 frame = baseline
 -- a long frame eases the level all the way, so the wall's lift is at its peak
 render:Fire(100)
@@ -2542,9 +2578,9 @@ local firstT = strips[1].part.Transparency
 music.TimePosition = T2
 render:Fire(T2 - T1)
 check(showsWave(T2) and not near(firstT, strips[1].part.Transparency), "BASELINE moves them with the song")
-check(showsTint(allLit, 0, VIOLET), "BASELINE shows the built colour")
+check(showsTint(allLit, 1, VIOLET), "BASELINE shows the accent")
 
--- reduce motion: every part steady at LedPeak, in the built colour, whatever the frame or the song's time
+-- reduce motion: every part steady at LedPeak, in the accent, whatever the frame or the song's time
 localPlayer:SetAttribute(Kit.House.ReduceMotion, true)
 local held = true
 for _, f in { baseline, roomFrame(1, 1, ACCENT_A) } do
@@ -2558,7 +2594,7 @@ for _, f in { baseline, roomFrame(1, 1, ACCENT_A) } do
 	end
 end
 check(held, "reduce motion holds every strip and bar steady at LedPeak")
-check(showsTint(allLit, 0, VIOLET), "reduce motion shows the built colour")
+check(showsTint(allLit, 1, VIOLET), "reduce motion shows the accent")
 localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
 
 -- a part streaming out goes back as built and is rebound when it returns
@@ -2667,6 +2703,13 @@ end
 cueCalls.over = { dark = false, lit = true }
 render:Fire(1 / 60)
 check(allAt(ledT(D.LED_PEAK)), "a cue's lit holds every strip, bar and reveal full")
+local beforeCueTint = frame
+local cueFlash = roomFrame(0.5, 0, ACCENT_A)
+cueFlash.room.strobe = 0.5
+frame = cueFlash
+render:Fire(1 / 60)
+check(allAt(ledT(D.LED_PEAK)) and showsTint(allLit, 1, VIOLET), "a cue's lit holds the accent through the room's flash")
+frame = beforeCueTint
 cueCalls.over = { dark = false, lit = false }
 render:Fire(1 / 60)
 check(allAt(ledT(0)), "a cue's unlit holds every strip, bar and reveal dark")
@@ -2903,11 +2946,10 @@ if TOWER_FX ~= nil then
 	StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
 	check(near(linePieces.Transparency, ledT(0.5)), "a tower-line part moves with its domain's level")
 	local base = linePieces.Color
-	local arch = { { domainId = TOWER_FX.domainId, levels = { 1 }, accentShares = { 1 } } }
-	StadiumStrips.write(towerStrips, nil, arch :: any, ACCENT_A, 0, false, 0)
+	StadiumStrips.write(towerStrips, nil, 1, ACCENT_A, 0, false, 0)
 	check(
 		near(linePieces.Color.R, VIOLET.x) and near(linePieces.Color.B, VIOLET.z),
-		"a tower-line part tints toward the accent by its share"
+		"a tower-line part takes the accent at a full share"
 	)
 	check(not near(base.R, linePieces.Color.R) or not near(base.B, linePieces.Color.B), "the tint changed its Color")
 end

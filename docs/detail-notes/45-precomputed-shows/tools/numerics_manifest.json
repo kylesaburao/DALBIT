@@ -1057,7 +1057,7 @@
     "studio/club/client/RoomBlasts.luau": "3354c00e0355839e73b3bfa906abfa9c8789d8971cd054812038cc147ef5fa6e",
     "studio/club/client/RoomBus.luau": "632fe01d47f559e17518907f0ef0700c29e3aea700b786e37b08e603e7885389",
     "studio/club/client/RoomHaze.luau": "2727526be64167917c074c209e06b1bc9c6fd6157bee5b1d41069161272d334e",
-    "studio/club/client/RoomLed.luau": "2d70d129603f4a868f0d7606349189c3a3fac09a360ba8b10cbaf7eac56c6711",
+    "studio/club/client/RoomLed.luau": "4eeda87d9b7acf618d539aedb7fb853b5c6f7b926871ff741d47122c040d3eef",
     "studio/club/client/RoomLights.luau": "d2838fa22151ba646e22ca5d9c8c29d9bc2b85f714bda88ab8e9784e77bb9539",
     "studio/club/client/RoomRoles.luau": "c6dbfbc23179dbae51c526ae1379e2d6401ac481a8e23c04400f662f79dce0b6",
     "studio/club/client/RoomSettings.luau": "f71998f2cedea1c1f431cc5dbf6433b0bc6212d43d2b7e06563f26b30f175cab",
@@ -1341,7 +1341,7 @@
     },
     "Index.luau": {
       "bytes": 6090,
-      "sha256": "8ecc6bb112513a8a3cedbd95f5afafdc93aebb267abf3d0cd5bda7b1606acc34"
+      "sha256": "2b9b64000238767335a87ba872a20551a3072fc9e706e0e3d7f73ef092cd980b"
     },
     "SharedFamilyScene085347e04d9b34a1.luau": {
       "bytes": 138367,
@@ -1435,7 +1435,7 @@
   "scope": "all",
   "sharedBytes": 1955670,
   "sharedModuleCount": 22,
-  "sourceDigest": "7bed113a1ff640cc822f2a2e03a2feb0a66ac3650a4ca82272b91d08a4e2d50d",
+  "sourceDigest": "63a8c860e72b724059e976c0ba321da007f912f7328273673722081393a75b6f",
   "tracks": [
     {
       "analysisRevision": 782053453.0,

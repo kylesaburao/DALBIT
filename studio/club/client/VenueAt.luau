@@ -1,7 +1,12 @@
 --!strict
--- Which show venue a world point stands in, and which Configuration carries a venue's LIGHTS channels (brief 46 item 37:
--- STAFF's buttons fire at the venue the staff member stands in). Pure Luau, no Roblox API and no state: ClubLights passes
--- the staff member's root part's position, and it and PanelLights the Kit.ShowVenues values, in.
+-- Which show venue a world point stands in by the venues' plans, and the one home of the rule for which Configuration a
+-- Kit.ShowVenues entry names (brief 46 item 37: STAFF's buttons fire at the venue the staff member stands in). Pure Luau,
+-- no Roblox API and no state: ClubLights passes the staff member's root part's position, and it and PanelLights the
+-- Kit.ShowVenues values, in.
+-- VenueHere answers the same question from the boxes the venues publish, for readers that follow a venue's show floor.
+-- Both stay because they read different volumes: a plan's Zone needs nothing published, and a venue with no Plan (ECLIPSE)
+-- has none, so here a press in ECLIPSE finds no venue and fires at ClubLife; VenueHere's boxes exclude a vestibule and hold
+-- nobody until they arrive.
 --   VenueAt.of(point, plan) -> string?
 --     plan's venue id (Production.Names.Venue) when the world point lies in its Production.Spots.Zone box, ends included
 --     (plan x = X, plan y = -Z, plan z = Y - Root.z); else nil
@@ -10,6 +15,8 @@
 --     module that isn't there goes to warn(id, why) and counts as not holding it
 --   VenueAt.configFor(venues, id, default) -> string?
 --     configOf of the venue named id, nil when venues doesn't hold it
+--   VenueAt.namedConfig(entry) -> string?
+--     a Kit.ShowVenues entry's own Names.Config, nil when it names none (VenueHereRules leaves such a venue out)
 --   VenueAt.configOf(entry, default) -> string
 --     a Kit.ShowVenues entry's Names.Config; default (ClubLife's name) when the entry names none, as ECLIPSE's does
 --   VenueAt.channels(venues, default) -> { string }
@@ -60,9 +67,13 @@ function VenueAt.find(
 	return nil
 end
 
-function VenueAt.configOf(entry: Entry, default: string): string
+function VenueAt.namedConfig(entry: Entry): string?
 	local names = entry.Names
-	local config = if names ~= nil then names.Config else nil
+	return if names ~= nil then names.Config else nil
+end
+
+function VenueAt.configOf(entry: Entry, default: string): string
+	local config = VenueAt.namedConfig(entry)
 	return if config ~= nil then config else default
 end
 
