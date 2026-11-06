@@ -1,7 +1,7 @@
 --!strict
 -- One fresh-process numerical-stage experiment, not the behavior parity suite.
 -- Run from the repo root after extracting the original first-key seconds into the named text file:
--- python3 studio/gates/luau_bundle.py studio/club/tests/show/prepared_parity_measure.luau kit studio/npc/tests/kit.luau /private/tmp/prepared-parity-original-first-seconds.txt
+-- python3 studio/gates/luau_bundle.py studio/club/tests/show/prepared_parity_measure.luau kit studio/npc/tests/kit.luau <original_seconds_file>
 -- The text file is derived from the recorded profile, never a repeated original34 run.
 local bootstrapStarted = os.clock()
 local VenueShow = require("../../client/VenueShow")
