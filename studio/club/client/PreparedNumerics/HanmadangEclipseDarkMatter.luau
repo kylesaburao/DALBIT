@@ -3,7 +3,7 @@
 local Types = require("../PreparedSceneData")
 local Family = require("../Show/FamilyDataTypes")
 local deepFreeze = require("./Freeze")
-local scene1: Family.SceneData = require("./SharedFamilyScene204ffbc62f65c61d")
+local scene1: Family.SceneData = require("./SharedFamilyScene7008259a2f9936cc")
 local scene2: Family.SceneData = {
 	["breathingCrown"] = {
 		["depth"] = 0.47499999999999998,
@@ -15,19 +15,19 @@ local scene2: Family.SceneData = {
 		},
 		["shares"] = {
 			0,
-			0.0035764652081346658,
-			0.0071821306784393317,
-			0.010582241561085084,
+			0.0035764644981023039,
+			0.0071821294431670393,
+			0.010582239858456946,
 			0.013749699691197796,
 			0.017057456491581378,
 			0.020307502226342582,
-			0.023699900966597652,
-			0.027329701115816452,
-			0.031005163278641459,
-			0.034720159797964022,
-			0.038468203382362696,
-			0.042302068133282418,
-			0.046263606733971598,
+			0.023699858165352361,
+			0.027329654784784663,
+			0.031005114243763534,
+			0.03472010893825625,
+			0.038468151625448616,
+			0.042302067640071384,
+			0.046263606163622649,
 			0.050413633467114943,
 			0.056923680171133105,
 			0.06407384172008368,
@@ -65,7 +65,7 @@ local scene3: Family.SceneData = {
 		["start"] = 0.34999999999999998,
 	},
 }
-local scene4: Family.SceneData = require("./SharedFamilyScene591ff4f803e8d57e")
+local scene4: Family.SceneData = require("./SharedFamilyScene59021be2ff475362")
 local scene5: Family.SceneData = {
 	["breathingCrown"] = {
 		["depth"] = 0.45000000000000001,
@@ -79,20 +79,20 @@ local scene5: Family.SceneData = {
 			0,
 			0.001694047293410983,
 			0.0033732216561759101,
-			0.0050452121668738562,
-			0.0067587017305729621,
-			0.0084838744290165087,
-			0.010218081791142544,
-			0.011822561466975931,
-			0.01315669889994797,
+			0.0050452109643706515,
+			0.0067587002859975428,
+			0.0084838728273395232,
+			0.010218080120006535,
+			0.011822559559344348,
+			0.013156696724659333,
 			0.014552424925433474,
 			0.016049204412061629,
-			0.017683347198419342,
-			0.019453144393983969,
-			0.021240427371446415,
-			0.023042428041248043,
-			0.024856240261614933,
-			0.026678832186509342,
+			0.017683315765386492,
+			0.019453111868597828,
+			0.021240394157596619,
+			0.023042394564116359,
+			0.02485620696562639,
+			0.026678799532990558,
 			0.028648404820440499,
 			0.031902643862084794,
 			0.035732025856166173,
@@ -112,13 +112,13 @@ local scene5: Family.SceneData = {
 		},
 	},
 }
-local scene6: Family.SceneData = require("./SharedFamilyScene93e5c4bb0fa4d67c")
-local scene7: Family.SceneData = require("./SharedFamilySceneb6a3276d9dadd016")
-local scene8: Family.SceneData = require("./SharedFamilyScene585e5896cfb47d28")
-local scene9: Family.SceneData = require("./SharedFamilyScenee674d813a98dba3a")
-local scene10: Family.SceneData = require("./SharedFamilyScene37e415b7312fb7f5")
-local scene11: Family.SceneData = require("./SharedFamilyScene0468a08d2faeb7b1")
-local scene12: Family.SceneData = require("./SharedFamilyScene93ff9425c22af2ad")
+local scene6: Family.SceneData = require("./SharedFamilyScene3e76ea05dbe8cde2")
+local scene7: Family.SceneData = require("./SharedFamilySceneda8f4c53cb9d6412")
+local scene8: Family.SceneData = require("./SharedFamilyScenea734f2e4850e783b")
+local scene9: Family.SceneData = require("./SharedFamilyScened4f26cfaef5e6ef3")
+local scene10: Family.SceneData = require("./SharedFamilyScene9cee01b7b76d8c50")
+local scene11: Family.SceneData = require("./SharedFamilyScene8c9d498576021dd1")
+local scene12: Family.SceneData = require("./SharedFamilyScene54bc7aa4ff949fed")
 local scene13: Family.SceneData = { ["hold"] = true }
 local scene14: Family.SceneData = {
 	["radialCrown"] = {
@@ -132,7 +132,7 @@ local scene14: Family.SceneData = {
 		["worst"] = 0.50398367095387908,
 	},
 }
-local scene15: Family.SceneData = require("./SharedFamilyScenecdb6feb6e7261ad3")
+local scene15: Family.SceneData = require("./SharedFamilySceneddb79cfca38a8e1f")
 local scene16: Family.SceneData = { ["hold"] = true }
 local scenes: { [string]: Family.SceneData } = {
 	["afterglow"] = scene1,
