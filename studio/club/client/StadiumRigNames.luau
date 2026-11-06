@@ -17,6 +17,8 @@
 --                                     pylon number in the digits' string.format (seoul_production_compounds.py's
 --                                     COMPOUND_NAME)
 --   StadiumRigNames.FrameModel       -- the rig's steel, a model beside the rig (seoul_production_rig.py's PLACEMENT)
+--   StadiumRigNames.StadiumSection   -- the section model beside the rig's own that holds the platform's Reveal models,
+--                                     under the same root (SeoulNames.Models.Stadium)
 -- Test: studio/club/tests/stadium_render.luau (checks the Python mirror against this table).
 -- ModuleScript at ReplicatedStorage.DalbitClub.StadiumRigNames. Mirror of studio/club/client/StadiumRigNames.luau.
 
@@ -28,6 +30,7 @@ export type StadiumRigNames = {
 	CompoundPrefix: string,
 	CompoundDigits: string,
 	FrameModel: string,
+	StadiumSection: string,
 }
 
 local NAMES: StadiumRigNames = {
@@ -43,6 +46,7 @@ local NAMES: StadiumRigNames = {
 	CompoundPrefix = "Compound",
 	CompoundDigits = "%02d",
 	FrameModel = "Frame",
+	StadiumSection = "Stadium",
 }
 
 return table.freeze(NAMES)

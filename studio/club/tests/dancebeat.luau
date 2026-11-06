@@ -251,7 +251,7 @@ test("grid: the deps' lookup, nil without one", function()
 	useTempo()
 end)
 
-test("grid and hyped by venue: the venue reaches the lookups, and no venue is the published hard set", function()
+test("grid by venue: the venue reaches the lookup", function()
 	local only: DanceTempo.Grid = { bpm = NOMINAL, at = changing }
 	DanceTempo.use({
 		beats = DanceBeats,
@@ -259,7 +259,7 @@ test("grid and hyped by venue: the venue reaches the lookups, and no venue is th
 		transport = Transport,
 		music = SoundNames.Attr,
 		fold = CL.TempoFold,
-		hard = { "EclipseHard" },
+		hard = {},
 		cycles = CL.HardCycle,
 		maxRate = CL.MaxRate,
 		bar = CL.BarBeats,
@@ -275,18 +275,9 @@ test("grid and hyped by venue: the venue reaches the lookups, and no venue is th
 		grid = function(_key: string?, venue: string?): DanceTempo.Grid?
 			return if venue == "stadium" then only else nil
 		end,
-		hardOf = function(venue: string): { string }
-			return if venue == "stadium" then { "StadiumHard" } else { "EclipseHard" }
-		end,
 	})
 	truthy(DanceTempo.grid("Key", "stadium") == only, "the stadium's grid")
 	truthy(DanceTempo.grid("Key") == nil, "no venue: not the stadium's grid")
-	truthy(DanceTempo.hyped(false, "StadiumHard", "stadium"), "the stadium's hard track, in the stadium")
-	truthy(not DanceTempo.hyped(false, "EclipseHard", "stadium"), "ECLIPSE's hard track, in the stadium")
-	truthy(DanceTempo.hyped(false, "EclipseHard"), "no venue: the published hard set")
-	truthy(not DanceTempo.hyped(false, "StadiumHard"), "no venue: not the stadium's")
-	truthy(DanceTempo.hyped(true, "Other", "stadium"), "the event hypes any track")
-	truthy(not DanceTempo.hyped(false, nil, "stadium"), "no track, no event")
 	useTempo()
 end)
 

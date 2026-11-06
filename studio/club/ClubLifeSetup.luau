@@ -27,8 +27,9 @@
 --       -- sticks taken down (ClubThrow.stop)
 --   ClubLifeSetup.findBuilding(S)     -- waits for Workspace.Dalbit.Building and the venue's seat zone under it
 --       -- (names.seatZone: ECLIPSE's Lower.Eclipse); S.dalbit
---   ClubLifeSetup.startDance(S)       -- S.clubDance (ClubDance.start: the moves, crowd moments, pairs and glowsticks;
---       -- it hears the drop signal; its shared beat S.beatSource)
+--   ClubLifeSetup.startDance(S)       -- S.clubDance (ClubDance.start over ECLIPSE's values, its zone, hard list, names
+--       -- and event attribute: the moves, crowd moments, pairs and glowsticks; it hears the drop signal; its shared beat
+--       -- S.beatSource)
 --   ClubLifeSetup.listenDrops(S)      -- the DJs' drop moves on the drop signal (ClubLifeMusic.onDrop) and the pit's
 --       -- glowstick throws on a peak (ClubLifeDancer.throwOnDrop)
 -- Mirror of studio/club/ClubLifeSetup.luau in the project folder.
@@ -44,6 +45,7 @@ local Dancer = require("./ClubLifeDancer")
 local Doors = require("./ClubLifeDoors")
 local ClubThrow = require("./ClubThrow")
 local VenueConfig = require("./VenueConfig")
+local VenueSignals = require("./VenueSignals")
 
 local Kit, Claims, ClubDance, NpcBody = D.Kit, D.Claims, D.ClubDance, D.NpcBody
 local C = Kit.ClubLife
@@ -124,42 +126,10 @@ function ClubLifeSetup.floorExclude(S: S)
 	table.insert(S.connections, workspace.ChildAdded:Connect(excludeHouse))
 end
 
--- the folder's BindableEvent called name, made when missing
-local function signal(folder: Instance, name: string): BindableEvent
-	local found = folder:FindFirstChild(name)
-	if found ~= nil and found:IsA(N.Class.BindableEvent) then
-		return found :: BindableEvent
-	end
-	local made = Instance.new(N.Class.BindableEvent) :: BindableEvent
-	made.Name = name
-	made.Parent = folder
-	return made
-end
-
--- the venue's club event folder, made when missing (false, and no event dancers: the Life script brings those and
--- counts them)
-local function eventFolder(S: S): Folder
-	local EVENT = S.venue.names.event
-	local clubState = ServerStorage:FindFirstChild(EVENT.folder) :: Folder?
-	if clubState == nil then
-		local made = Instance.new(N.Class.Folder) :: Folder
-		made.Name = EVENT.folder
-		made.Parent = ServerStorage
-		clubState = made
-	end
-	local folder = clubState :: Folder
-	if folder:GetAttribute(EVENT.event) == nil then
-		folder:SetAttribute(EVENT.event, false)
-	end
-	if folder:GetAttribute(EVENT.count) == nil then
-		folder:SetAttribute(EVENT.count, 0)
-	end
-	return folder
-end
-
 function ClubLifeSetup.event(S: S)
 	local EVENT = S.venue.names.event
-	local clubState = eventFolder(S)
+	-- made when missing false, and no event dancers: the Life script brings those and counts them
+	local clubState = VenueSignals.stateFolder(ServerStorage, EVENT)
 	S.clubState = clubState
 	S.eventOn = clubState:GetAttribute(EVENT.event) == true
 	table.insert(
@@ -174,8 +144,8 @@ function ClubLifeSetup.event(S: S)
 			end
 		end)
 	)
-	S.dropSignal = signal(clubState, C.DropSignal)
-	S.guestEnded = signal(clubState, C.GuestSet.Ended)
+	S.dropSignal = VenueSignals.bindable(clubState, C.DropSignal)
+	S.guestEnded = VenueSignals.bindable(clubState, C.GuestSet.Ended)
 end
 
 function ClubLifeSetup.teardown(S: S)
@@ -212,6 +182,13 @@ function ClubLifeSetup.startDance(S: S)
 			loadTrack = NpcBody.loadTrack,
 			facing = NpcBody.facing,
 		},
+		venue = S.venue.id,
+		zone = C.SoundZone,
+		hard = Kit.Sound.Party[C.SoundZone],
+		config = S.venue.names.config,
+		gridSwitch = N.Attr.ShowBeatDancers,
+		eventAttribute = C.Event.event,
+		dropSignal = C.DropSignal,
 		clubState = S.clubState,
 		player = function(): Instance?
 			return Music.player(S)

@@ -4,38 +4,47 @@
 -- outside the venues; its changed signal is every venue change, a direct one between venues included) and each venue's
 -- Names.InVenue, true inside that venue alone (ECLIPSE's is Kit.ClubLife.Client.InClubAttribute, the stadium's
 -- InHanmadang); the InVenue attributes are written first, so a reader woken by the signal sees them current.
---   DanceHudVenue.new(deps) -> Venue   deps: { player; life (ReplicatedStorage.ClubLife); showVenues (Kit.ShowVenues);
---                                      musicOf (DancePlay.musicOf) }. All outside the venues to begin with
+--   DanceHudVenue.new(deps) -> Venue   deps: { player; life (ReplicatedStorage.ClubLife); houseEventOn (DancePlay.eventOf's
+--                                      first result) }. All outside the venues to begin with
 --   venue.id() -> string?              the venue the player is in
 --   venue.beat() -> string             the venue a dance follows: id(), else ECLIPSE
 --   venue.life() -> Instance           beat()'s published Configuration; ReplicatedStorage.ClubLife, warned once, while
 --                                      a venue's has gone
---   venue.music() -> Instance?         beat()'s zone AudioPlayer (DancePlay.musicOf's reader for each venue)
+--   venue.music() -> Instance?         beat()'s zone AudioPlayer (VenueMusic.of's reader for each venue)
+--   venue.hard() -> { string }?        beat()'s own hard set (VenueSets.hardOf, as the bounce's); nil for ECLIPSE, whose
+--                                      published one DanceTempo.hyped takes
+--   venue.eventOn() -> boolean         beat()'s event: ECLIPSE's the house's; another venue has none a client reads (as
+--                                      the bounce's rule), so false
 --   venue.changed                      the signal above
 --   venue.check(position?)             what the attributes say from now on: the venue position is in (VenueHere.at); nil
 --                                      position, no character: outside them
---   venue.destroy()                    ends the music readers' watches
+--   venue.destroy()                    ends the music readers' watches (their scope)
 -- The venue rule's pure part is tested by studio/club/tests/dancehud.luau; the rest needs the place.
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceHudVenue. Mirror of studio/club/client/DanceHudVenue.luau in the
 -- project folder.
 local DanceHudNames = require("./DanceHudNames")
 local DanceHudRules = require("./DanceHudRules")
 local VenueHere = require("./VenueHere")
+local VenueMusic = require("./VenueMusic")
 local VenueNames = require("./VenueNames")
+local VenueSets = require("./VenueSets")
+local Kit = require("../DalbitShared/Kit")
+local Scope = require("../DalbitShared/Scope")
 
 local ATTRIBUTE = DanceHudNames.Attr.VenueHere
 
 export type Deps = {
 	player: Player,
 	life: Instance,
-	showVenues: { [string]: DanceHudRules.VenueEntry },
-	musicOf: (venue: string?) -> (() -> Instance?, () -> ()),
+	houseEventOn: () -> boolean,
 }
 export type Venue = {
 	id: () -> string?,
 	beat: () -> string,
 	life: () -> Instance,
 	music: () -> Instance?,
+	hard: () -> { string }?,
+	eventOn: () -> boolean,
 	changed: RBXScriptSignal,
 	check: (position: Vector3?) -> (),
 	destroy: () -> (),
@@ -45,18 +54,20 @@ local DanceHudVenue = {}
 
 function DanceHudVenue.new(deps: Deps): Venue
 	local player = deps.player
+	local scope = Scope.new()
 	local readers: { [string]: () -> Instance? } = {}
-	local stops: { () -> () } = {}
-	for id in deps.showVenues do
+	local hards: { [string]: { string } } = {}
+	for id, entry in Kit.ShowVenues do
 		if VenueHere.configName(id) ~= nil then
-			local reader, stop = deps.musicOf(id)
-			readers[id] = reader
-			table.insert(stops, stop)
+			readers[id] = VenueMusic.of(id, scope)
+			if id ~= VenueNames.Default then
+				hards[id] = VenueSets.hardOf(entry, Kit.Sound.Party)
+			end
 		end
 	end
 
 	local function write(here: string?)
-		for name, on in DanceHudRules.venueAttributes(deps.showVenues, here) do
+		for name, on in DanceHudRules.venueAttributes(Kit.ShowVenues, here) do
 			player:SetAttribute(name, on)
 		end
 		player:SetAttribute(ATTRIBUTE, here)
@@ -92,6 +103,12 @@ function DanceHudVenue.new(deps: Deps): Venue
 			local reader = readers[beat()]
 			return if reader ~= nil then reader() else nil
 		end,
+		hard = function(): { string }?
+			return hards[beat()]
+		end,
+		eventOn = function(): boolean
+			return beat() == VenueNames.Default and deps.houseEventOn()
+		end,
 		changed = player:GetAttributeChangedSignal(ATTRIBUTE),
 		check = function(position: Vector3?)
 			local here = if position ~= nil then VenueHere.at(position) else nil
@@ -100,10 +117,7 @@ function DanceHudVenue.new(deps: Deps): Venue
 			end
 		end,
 		destroy = function()
-			for _, stop in stops do
-				stop()
-			end
-			table.clear(stops)
+			scope:clean()
 		end,
 	}
 end

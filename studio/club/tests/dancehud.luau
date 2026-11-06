@@ -52,13 +52,6 @@ test("names: Config are Kit.ClubLife.Client's keys", function()
 	owned(N.Config, Kit.ClubLife.Client, "Kit.ClubLife.Client")
 end)
 
-test("names: Geometry are ClubLife.server's own, not Kit's", function()
-	for key, name in (N.Geometry :: NameTable) do
-		eq(name, key, "Geometry name " .. key)
-		eq(Kit.ClubLife.Client[name], nil, "Kit.ClubLife.Client's " .. name)
-	end
-end)
-
 test("names: Display are Kit.Display's keys", function()
 	owned(N.Display, Kit.Display, "Kit.Display")
 end)
