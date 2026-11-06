@@ -7,10 +7,10 @@
 --       the Kit.ShowVenues id whose plan's Zone (VenueAt.of) holds the player's root part; nil anywhere else, or with no
 --       character. A venue with a Plan whose module can't be found warns once and is taken as not there
 --   ClubLights.request(kind, venueId?) -> boolean
---       kind one of ClubLightsNames.KINDS; venueId nil is ECLIPSE (VenueNames.Default). CONFETTI and FOG BLAST go to
---       venueId's Configuration (VenueAt.configOf); every other kind has no stadium receiver and goes to ClubLife whatever
---       venueId says. AUTO clears the cue (the show is the music's again); CONFETTI writes only
---       ConfettiAt and FOG BLAST only FogAt (workspace:GetServerTimeNow()), each its own channel, so a burst or a puff
+--       kind one of ClubLightsNames.KINDS; venueId nil is ECLIPSE (VenueNames.Default). Every kind goes to venueId's
+--       Configuration (VenueAt.configOf), ClubLife with no venueId (ClubLightsRig shows ClubLife's, StadiumLightsCues and
+--       StadiumBlasts a stadium's). AUTO clears that Configuration's cue (the show is the music's again); CONFETTI writes
+--       only ConfettiAt and FOG BLAST only FogAt (workspace:GetServerTimeNow()), each its own channel, so a burst or a puff
 --       runs beside the cue running and never ends it; any other kind replaces the cue now running: ClubLightsNames.Attr's Until (At + ClubLightsConfig.Span[kind]), Kind and At
 --       (workspace:GetServerTimeNow(), written last, so a client that sees a new At reads the cue whole). Works on
 --       event nights too. Returns false, with no warning, for a kind that isn't one (the panel shows its own refusal);
@@ -93,9 +93,9 @@ function ClubLights.venueOf(player: Player): string?
 	)
 end
 
--- the Configuration's name for a kind pressed in a venue: only the kinds with their own channel follow the venue
+-- the Configuration's name for a kind pressed in a venue: ClubLife with no venue
 local function configName(kind: string, venueId: string?): string?
-	if venueId == nil or CHANNEL[kind] == nil then
+	if venueId == nil then
 		return ClubNames.Inst.ClubLife
 	end
 	local name = VenueAt.configFor(Kit.ShowVenues, venueId, ClubNames.Inst.ClubLife)

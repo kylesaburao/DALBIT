@@ -30,9 +30,10 @@
 --   dance.enlist(npc)           -- once it is in: on o.djs' list (its stint with a role: no sticks, no moments or
 --                               -- pairs, never its play), so that controller's lock keeps its act on the beat every LockTick
 --   dance.perform(npc, name)    -- plays its act npc.dances[name] at the track's tempo from the beat (o.djs' perform)
---   dance.dropMove(npc, track, name) -- a one-shot on a drop: the last dance.drop's beat plus ClubDance.lag: still to
---                               -- come it waits (o.delay; a walk or a removal since, npc.walks moved on, cancels it);
---                               -- passed, it starts that far in. At o.djs' rate, as ClubLifeMusic's hype DJs
+--   dance.dropMove(npc, track, name, onPlay?) -- a one-shot on a drop: the last dance.drop's beat plus ClubDance.lag: still
+--                               -- to come it waits (o.delay; a walk or a removal since, npc.walks moved on, cancels it);
+--                               -- passed, it starts that far in. At o.djs' rate, as ClubLifeMusic's hype DJs; onPlay is
+--                               -- called as the move starts, never for one cancelled
 --   The music:
 --   dance.music(tick) -> stop   -- the venue's one music tick on tick (the stage's clock): the zone player's track and
 --                               -- place. A new track calls each of dance.onTrack (key); every tick each of dance.onClock
@@ -111,7 +112,7 @@ export type Dance = {
 	step: (now: number) -> (),
 	enlist: (npc: Npc) -> (),
 	perform: (npc: Npc, name: string) -> (),
-	dropMove: (npc: Npc, track: AnimationTrack, name: string) -> (),
+	dropMove: (npc: Npc, track: AnimationTrack, name: string, onPlay: (() -> ())?) -> (),
 	music: (tick: (callback: (now: number) -> ()) -> () -> ()) -> () -> (),
 	onTrack: { (key: string) -> () },
 	onDrop: { () -> () },
@@ -130,13 +131,16 @@ function VenueDance.new(o: Opts): Dance
 		return now + rng:NextNumber(C.MoveChange[1], C.MoveChange[2])
 	end
 
-	-- plays a one-shot at the rate now, into (track seconds of playback) seconds in when given
-	local function playShot(track: AnimationTrack, name: string, into: number?)
+	-- plays a one-shot at the rate now, into (track seconds of playback) seconds in when given, then calls onPlay
+	local function playShot(track: AnimationTrack, name: string, into: number?, onPlay: (() -> ())?)
 		local rate = djs:rate(name)
 		track:Play(C.Fade)
 		track:AdjustSpeed(rate)
 		if into ~= nil then
 			track.TimePosition = into * rate
+		end
+		if onPlay ~= nil then
+			onPlay()
 		end
 	end
 
@@ -194,7 +198,7 @@ function VenueDance.new(o: Opts): Dance
 		perform = function(npc: Npc, name: string)
 			djs:perform(npc, name)
 		end,
-		dropMove = function(npc: Npc, track: AnimationTrack, name: string)
+		dropMove = function(npc: Npc, track: AnimationTrack, name: string, onPlay: (() -> ())?)
 			local drop = lastDrop
 			local _, _, seconds = djs:music()
 			local late = if drop ~= nil and seconds ~= nil
@@ -204,11 +208,11 @@ function VenueDance.new(o: Opts): Dance
 				local mine = npc.walks
 				o.delay(-late, function()
 					if npc.walks == mine then
-						playShot(track, name, nil)
+						playShot(track, name, nil, onPlay)
 					end
 				end)
 			else
-				playShot(track, name, late)
+				playShot(track, name, late, onPlay)
 			end
 		end,
 		music = function(tick: (callback: (now: number) -> ()) -> () -> ()): () -> ()
