@@ -1,6 +1,6 @@
 --!strict
 -- Offline tests for ECLIPSE's blasts on the show core's events (studio/club/client/RoomBlasts.luau, brief 41 item 20)
--- with a fake event source, and Kit's rows (Kit.ClubLife.Show.Families and Rooms) against b3's catalogue fixture
+-- and one frame's peaks and paths (BlastsPeakStep.luau, shared by ClubBlastsWire and StadiumBlasts) with a fake event source, and Kit's rows (Kit.ClubLife.Show.Families and Rooms) against b3's catalogue fixture
 -- (show/fixtures/roomspecs.luau). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/blasts_room.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
@@ -10,6 +10,7 @@ local kitSrc, stubsHostSrc = ...
 local Kit = require("./KitShim")(kitSrc, stubsHostSrc)
 local Layout = require("../client/ClubBlastsLayout")
 local Config = require("../client/ClubBlastsConfig")
+local BlastsPeakStep = require("../client/BlastsPeakStep")
 local RoomBlasts = require("../client/RoomBlasts")
 local RoomNames = require("../client/Show/RoomNames")
 local RoomTypes = require("../client/Show/RoomTypes")
@@ -397,6 +398,86 @@ test("jumped: ClubCues' seek rule", function()
 	eq(RoomBlasts.jumped(1, 1, 0, 0.25), false, "a pause")
 	eq(RoomBlasts.jumped(5, 1, 0.1, 0.25), true, "a seek forward")
 	eq(RoomBlasts.jumped(0.5, 1, 0.1, 0.25), true, "a seek back")
+end)
+
+-- BlastsPeakStep over a blasts stub answering `mode`, with today's fires counted
+local PREFIX = "CueMap_"
+local PEAK_MAP = "10 drop peak"
+local SEEK = 0.25
+local function peakRig(mode: RoomBlasts.Mode)
+	local counts = { co2 = 0, confetti = 0, steps = 0 }
+	local frames: { RoomBlasts.Frame } = {}
+	local blasts: RoomBlasts.RoomBlasts = {
+		step = function(frame: RoomBlasts.Frame): RoomBlasts.Mode
+			counts.steps += 1
+			table.insert(frames, table.clone(frame))
+			return mode
+		end,
+		rows = {},
+	}
+	local today: BlastsPeakStep.Today = {
+		co2 = function()
+			counts.co2 += 1
+		end,
+		confetti = function()
+			counts.confetti += 1
+		end,
+	}
+	local step = BlastsPeakStep.new(PREFIX, function(_message: string) end)
+	return step, blasts, today, counts, frames
+end
+local function peakInput(pos: number, eventNight: boolean): BlastsPeakStep.Input
+	return {
+		track = "T",
+		map = PEAK_MAP,
+		pos = pos,
+		ran = FRAME,
+		seekJump = SEEK,
+		reduceMotion = false,
+		eventNight = eventNight,
+	}
+end
+
+test("BlastsPeakStep: a Today peak fires the jets, the confetti on an event night only", function()
+	local step, blasts, today, counts = peakRig(RoomBlasts.Mode.Today)
+	for t = 9.5, 10.5, FRAME do
+		BlastsPeakStep.step(step, blasts, today, peakInput(t, false))
+	end
+	eq(counts.co2, 1, "jets")
+	eq(counts.confetti, 0, "no confetti")
+	local night, b2, t2, c2 = peakRig(RoomBlasts.Mode.Today)
+	for t = 9.5, 10.5, FRAME do
+		BlastsPeakStep.step(night, b2, t2, peakInput(t, true))
+	end
+	eq(c2.co2, 1, "jets on an event night")
+	eq(c2.confetti, 1, "confetti on an event night")
+end)
+
+test("BlastsPeakStep: on Show the peak passes unfired and doesn't fire later on Today", function()
+	local step, blasts, today, counts = peakRig(RoomBlasts.Mode.Show)
+	for t = 9.5, 10.5, FRAME do
+		BlastsPeakStep.step(step, blasts, today, peakInput(t, true))
+	end
+	eq(counts.co2, 0, "the show drove them")
+	eq(counts.confetti, 0, "the show drove them")
+end)
+
+test("BlastsPeakStep: fills the frame, marks a jump, idles afresh, names the cue map once per track", function()
+	local step, blasts, today, _, frames = peakRig(RoomBlasts.Mode.Show)
+	BlastsPeakStep.step(step, blasts, today, peakInput(1, true))
+	eq(frames[1].trackKey, "T", "track")
+	eq(frames[1].discontinuity, true, "first frame")
+	eq(frames[1].eventNight, true, "event night")
+	BlastsPeakStep.step(step, blasts, today, peakInput(1 + FRAME, false))
+	eq(frames[2].discontinuity, false, "on time")
+	BlastsPeakStep.step(step, blasts, today, peakInput(50, false))
+	eq(frames[3].discontinuity, true, "a seek")
+	BlastsPeakStep.idle(step, blasts)
+	eq(frames[4].trackKey, nil, "no music")
+	BlastsPeakStep.step(step, blasts, today, peakInput(51, false))
+	eq(frames[5].discontinuity, true, "afresh after no music")
+	eq(BlastsPeakStep.mapName(step, "T"), PREFIX .. "T", "map name")
+	eq(BlastsPeakStep.mapName(step, nil), nil, "no track")
 end)
 
 print(("%d passed, %d failed"):format(passed, #failed))
