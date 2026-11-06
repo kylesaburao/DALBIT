@@ -289,11 +289,11 @@ def _slice_solid(whole: Any, points: Sequence[Vec]) -> Any:
     return whole.Solid(rows.SHAPE_BOX if len(pts) == BOX_CORNERS else rows.SHAPE_WEDGE, "", 0, pts, whole._box3(pts))
 
 
-def _ends(b: Built, ends: list[tuple[int, bool]], solids: list[Sequence[Vec]], shell: geom.Shell,
-          hub: float) -> list[Check]:
-    """Every piece end that is not a station touches another solid (a member's stand-in or a lattice part): the exact
-    distance from the end to the solid is at most JOINT_TOL (an end corner within JOINT_TOL of a solid's every face
-    plane settles most at once); ends at the crown hub's clearance aside."""
+def loose_ends(b: Any, ends: list[tuple[int, bool]], solids: list[Sequence[Vec]], shell: geom.Shell,
+               hub: float) -> tuple[list[tuple[int, bool]], int]:
+    """The piece ends touching no other solid (a member's stand-in or a lattice part: the exact distance from the end
+    to the solid at most JOINT_TOL, an end corner within JOINT_TOL of a solid's every face plane settling most at once),
+    and how many lie at the crown hub's clearance and aren't asked to. solids: the stand-ins, then b's parts."""
     grid: dict[tuple[int, int, int], list[int]] = {}
     for k, pts in enumerate(solids):
         lo, hi = _box_of(pts)
@@ -318,7 +318,15 @@ def _ends(b: Built, ends: list[tuple[int, bool]], solids: list[Sequence[Vec]], s
                 touch = True
                 break
         if not touch and not any(_end_touches(b.corners[i], high, solids[k]) for k in near - {own}):
-            loose.append(i + 1)
+            loose.append((i, high))
+    return loose, at_hub
+
+
+def _ends(b: Built, ends: list[tuple[int, bool]], solids: list[Sequence[Vec]], shell: geom.Shell,
+          hub: float) -> list[Check]:
+    """Every piece end that is not a station touches another solid (loose_ends)."""
+    found, at_hub = loose_ends(b, ends, solids, shell, hub)
+    loose = [i + 1 for i, _ in found]
     return [(len(loose) == 0, "every rib piece end off a station touches a member or another lattice part within "
              "JOINT_TOL (%d ends, %d at the crown hub's clearance; %d loose: %s)" % (len(ends), at_hub, len(loose),
                                                                                     loose[:8]))]
