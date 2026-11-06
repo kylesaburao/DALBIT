@@ -1,0 +1,4120 @@
+{
+  "arrival": 21.001645124997594,
+  "wall0": 1793940711075,
+  "running": false,
+  "samples": [
+    {
+      "rigPresent": false,
+      "audio": [],
+      "t": 1.7368684166722232,
+      "counts": {
+        "Site": {
+          "models": 1,
+          "parts": 0,
+          "instances": 1
+        },
+        "Below": {
+          "models": 6,
+          "parts": 0,
+          "instances": 6
+        },
+        "Roof": {
+          "models": 2,
+          "parts": 0,
+          "instances": 2
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 1,
+          "parts": 0,
+          "instances": 1
+        },
+        "Production": {
+          "models": 3,
+          "parts": 0,
+          "instances": 3
+        }
+      },
+      "pos": [
+        68,
+        23.8035945892334,
+        -138
+      ]
+    },
+    {
+      "rigPresent": false,
+      "audio": [],
+      "t": 3.7429350833408535,
+      "counts": {
+        "Site": {
+          "models": 1,
+          "parts": 0,
+          "instances": 1
+        },
+        "Below": {
+          "models": 6,
+          "parts": 0,
+          "instances": 6
+        },
+        "Roof": {
+          "models": 2,
+          "parts": 0,
+          "instances": 2
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 1,
+          "parts": 0,
+          "instances": 1
+        },
+        "Production": {
+          "models": 3,
+          "parts": 0,
+          "instances": 3
+        }
+      },
+      "pos": [
+        68,
+        23.8035945892334,
+        -138
+      ]
+    },
+    {
+      "rigPresent": false,
+      "audio": [],
+      "t": 5.7521182500058785,
+      "counts": {
+        "Site": {
+          "models": 1,
+          "parts": 0,
+          "instances": 1
+        },
+        "Below": {
+          "models": 6,
+          "parts": 0,
+          "instances": 6
+        },
+        "Roof": {
+          "models": 2,
+          "parts": 0,
+          "instances": 2
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 1,
+          "parts": 0,
+          "instances": 1
+        },
+        "Production": {
+          "models": 3,
+          "parts": 0,
+          "instances": 3
+        }
+      },
+      "pos": [
+        68,
+        23.8035945892334,
+        -138
+      ]
+    },
+    {
+      "rigPresent": false,
+      "audio": [],
+      "t": 7.759256916673621,
+      "counts": {
+        "Site": {
+          "models": 1,
+          "parts": 0,
+          "instances": 1
+        },
+        "Below": {
+          "models": 6,
+          "parts": 0,
+          "instances": 6
+        },
+        "Roof": {
+          "models": 2,
+          "parts": 0,
+          "instances": 2
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 1,
+          "parts": 0,
+          "instances": 1
+        },
+        "Production": {
+          "models": 3,
+          "parts": 0,
+          "instances": 3
+        }
+      },
+      "pos": [
+        68,
+        23.8035945892334,
+        -138
+      ]
+    },
+    {
+      "rigPresent": false,
+      "audio": [],
+      "t": 9.759679124996183,
+      "counts": {
+        "Site": {
+          "models": 1,
+          "parts": 0,
+          "instances": 1
+        },
+        "Below": {
+          "models": 6,
+          "parts": 0,
+          "instances": 6
+        },
+        "Roof": {
+          "models": 2,
+          "parts": 0,
+          "instances": 2
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 1,
+          "parts": 0,
+          "instances": 1
+        },
+        "Production": {
+          "models": 3,
+          "parts": 0,
+          "instances": 3
+        }
+      },
+      "pos": [
+        68,
+        23.8035945892334,
+        -138
+      ]
+    },
+    {
+      "rigPresent": false,
+      "audio": [],
+      "t": 11.76764316666231,
+      "counts": {
+        "Site": {
+          "models": 1,
+          "parts": 0,
+          "instances": 1
+        },
+        "Below": {
+          "models": 6,
+          "parts": 0,
+          "instances": 6
+        },
+        "Roof": {
+          "models": 2,
+          "parts": 0,
+          "instances": 2
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 1,
+          "parts": 0,
+          "instances": 1
+        },
+        "Production": {
+          "models": 3,
+          "parts": 0,
+          "instances": 3
+        }
+      },
+      "pos": [
+        68,
+        23.8035945892334,
+        -138
+      ]
+    },
+    {
+      "rigPresent": false,
+      "audio": [],
+      "t": 13.775650625000708,
+      "counts": {
+        "Site": {
+          "models": 1,
+          "parts": 0,
+          "instances": 1
+        },
+        "Below": {
+          "models": 6,
+          "parts": 0,
+          "instances": 6
+        },
+        "Roof": {
+          "models": 2,
+          "parts": 0,
+          "instances": 2
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 1,
+          "parts": 0,
+          "instances": 1
+        },
+        "Production": {
+          "models": 3,
+          "parts": 0,
+          "instances": 3
+        }
+      },
+      "pos": [
+        68,
+        23.8035945892334,
+        -138
+      ]
+    },
+    {
+      "rigPresent": false,
+      "audio": [],
+      "t": 15.783824333338998,
+      "counts": {
+        "Site": {
+          "models": 1,
+          "parts": 0,
+          "instances": 1
+        },
+        "Below": {
+          "models": 6,
+          "parts": 0,
+          "instances": 6
+        },
+        "Roof": {
+          "models": 2,
+          "parts": 0,
+          "instances": 2
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 1,
+          "parts": 0,
+          "instances": 1
+        },
+        "Production": {
+          "models": 3,
+          "parts": 0,
+          "instances": 3
+        }
+      },
+      "pos": [
+        68,
+        23.8035945892334,
+        -138
+      ]
+    },
+    {
+      "rigPresent": false,
+      "audio": [],
+      "t": 17.784273666664376,
+      "counts": {
+        "Site": {
+          "models": 1,
+          "parts": 0,
+          "instances": 1
+        },
+        "Below": {
+          "models": 6,
+          "parts": 0,
+          "instances": 6
+        },
+        "Roof": {
+          "models": 2,
+          "parts": 0,
+          "instances": 2
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 1,
+          "parts": 0,
+          "instances": 1
+        },
+        "Production": {
+          "models": 3,
+          "parts": 0,
+          "instances": 3
+        }
+      },
+      "pos": [
+        68,
+        23.8035945892334,
+        -138
+      ]
+    },
+    {
+      "rigPresent": false,
+      "audio": [],
+      "t": 19.79230600000301,
+      "counts": {
+        "Site": {
+          "models": 1,
+          "parts": 0,
+          "instances": 1
+        },
+        "Below": {
+          "models": 6,
+          "parts": 0,
+          "instances": 6
+        },
+        "Roof": {
+          "models": 2,
+          "parts": 0,
+          "instances": 2
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 1,
+          "parts": 0,
+          "instances": 1
+        },
+        "Production": {
+          "models": 3,
+          "parts": 0,
+          "instances": 3
+        }
+      },
+      "pos": [
+        68,
+        23.8035945892334,
+        -138
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": false
+        }
+      ],
+      "t": 23.036688958338345,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 3,
+          "parts": 1000,
+          "instances": 1003
+        },
+        "Below": {
+          "models": 9,
+          "parts": 470,
+          "instances": 493
+        },
+        "Site": {
+          "models": 19,
+          "parts": 10103,
+          "instances": 10293
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 0,
+          "instances": 1
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 9,
+          "parts": 2023,
+          "instances": 2064
+        },
+        "Production": {
+          "models": 754,
+          "parts": 6426,
+          "instances": 8423
+        }
+      },
+      "pos": [
+        74.5,
+        3.8035967350006104,
+        -133.5
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 27.75054045833531,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 15,
+          "parts": 12163,
+          "instances": 12208
+        },
+        "Below": {
+          "models": 9,
+          "parts": 470,
+          "instances": 493
+        },
+        "Site": {
+          "models": 19,
+          "parts": 10103,
+          "instances": 10293
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 0,
+          "instances": 1
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 9,
+          "parts": 2023,
+          "instances": 2064
+        },
+        "Production": {
+          "models": 754,
+          "parts": 6426,
+          "instances": 8423
+        }
+      },
+      "pos": [
+        74.5,
+        3.8035967350006104,
+        -133.5
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 33.862563791670254,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 15,
+          "parts": 12163,
+          "instances": 12208
+        },
+        "Below": {
+          "models": 9,
+          "parts": 470,
+          "instances": 493
+        },
+        "Site": {
+          "models": 19,
+          "parts": 10103,
+          "instances": 10293
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 0,
+          "instances": 1
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 9,
+          "parts": 2023,
+          "instances": 2064
+        },
+        "Production": {
+          "models": 754,
+          "parts": 6426,
+          "instances": 8423
+        }
+      },
+      "pos": [
+        74.5,
+        3.8035967350006104,
+        -133.5
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 36.41709979166626,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 15,
+          "parts": 12163,
+          "instances": 12208
+        },
+        "Below": {
+          "models": 9,
+          "parts": 470,
+          "instances": 493
+        },
+        "Site": {
+          "models": 19,
+          "parts": 10103,
+          "instances": 10293
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 9,
+          "parts": 2023,
+          "instances": 2064
+        },
+        "Production": {
+          "models": 754,
+          "parts": 6426,
+          "instances": 8423
+        }
+      },
+      "pos": [
+        74.5,
+        3.8035967350006104,
+        -133.5
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 42.05107920833689,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 15,
+          "parts": 12163,
+          "instances": 12208
+        },
+        "Below": {
+          "models": 9,
+          "parts": 470,
+          "instances": 493
+        },
+        "Site": {
+          "models": 19,
+          "parts": 10103,
+          "instances": 10293
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 9,
+          "parts": 2023,
+          "instances": 2064
+        },
+        "Production": {
+          "models": 754,
+          "parts": 6426,
+          "instances": 8423
+        }
+      },
+      "pos": [
+        74.5,
+        3.8035967350006104,
+        -133.5
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 46.49879700000747,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 15,
+          "parts": 12163,
+          "instances": 12208
+        },
+        "Below": {
+          "models": 9,
+          "parts": 470,
+          "instances": 493
+        },
+        "Site": {
+          "models": 19,
+          "parts": 10103,
+          "instances": 10293
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 9,
+          "parts": 2023,
+          "instances": 2064
+        },
+        "Production": {
+          "models": 754,
+          "parts": 6426,
+          "instances": 8423
+        }
+      },
+      "pos": [
+        74.5,
+        3.8035967350006104,
+        -133.5
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 51.10302925000724,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 15,
+          "parts": 12163,
+          "instances": 12208
+        },
+        "Below": {
+          "models": 9,
+          "parts": 470,
+          "instances": 493
+        },
+        "Site": {
+          "models": 19,
+          "parts": 10103,
+          "instances": 10293
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 9,
+          "parts": 2023,
+          "instances": 2064
+        },
+        "Production": {
+          "models": 754,
+          "parts": 6426,
+          "instances": 8423
+        }
+      },
+      "pos": [
+        74.5,
+        3.8035967350006104,
+        -133.5
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 54.42094612499932,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 15,
+          "parts": 12163,
+          "instances": 12208
+        },
+        "Below": {
+          "models": 9,
+          "parts": 470,
+          "instances": 493
+        },
+        "Site": {
+          "models": 19,
+          "parts": 10103,
+          "instances": 10293
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 9,
+          "parts": 2023,
+          "instances": 2064
+        },
+        "Production": {
+          "models": 754,
+          "parts": 6426,
+          "instances": 8423
+        }
+      },
+      "pos": [
+        74.5,
+        3.8035967350006104,
+        -133.5
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 59.665402791666565,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 49254,
+          "instances": 49486
+        },
+        "Below": {
+          "models": 257,
+          "parts": 22455,
+          "instances": 25694
+        },
+        "Site": {
+          "models": 29,
+          "parts": 16617,
+          "instances": 16843
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 59,
+          "parts": 8855,
+          "instances": 9020
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15044
+        }
+      },
+      "pos": [
+        74.5,
+        3.8035967350006104,
+        -133.5
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 64.59433445833565,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 49254,
+          "instances": 49486
+        },
+        "Below": {
+          "models": 257,
+          "parts": 22455,
+          "instances": 25694
+        },
+        "Site": {
+          "models": 29,
+          "parts": 16617,
+          "instances": 16843
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 59,
+          "parts": 8855,
+          "instances": 9020
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15044
+        }
+      },
+      "pos": [
+        74.5,
+        3.8035967350006104,
+        -133.5
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 69.92376666667406,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 49254,
+          "instances": 49486
+        },
+        "Below": {
+          "models": 257,
+          "parts": 22455,
+          "instances": 25694
+        },
+        "Site": {
+          "models": 29,
+          "parts": 16617,
+          "instances": 16843
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 59,
+          "parts": 8855,
+          "instances": 9020
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15044
+        }
+      },
+      "pos": [
+        74.5,
+        3.8035967350006104,
+        -133.5
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 75.06227662500169,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 49254,
+          "instances": 49486
+        },
+        "Below": {
+          "models": 257,
+          "parts": 22455,
+          "instances": 25694
+        },
+        "Site": {
+          "models": 29,
+          "parts": 16617,
+          "instances": 16843
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 59,
+          "parts": 8855,
+          "instances": 9020
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15044
+        }
+      },
+      "pos": [
+        74.5,
+        3.8035967350006104,
+        -133.5
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 79.12018795833865,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 49254,
+          "instances": 49486
+        },
+        "Below": {
+          "models": 257,
+          "parts": 22455,
+          "instances": 25694
+        },
+        "Site": {
+          "models": 29,
+          "parts": 16617,
+          "instances": 16843
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 59,
+          "parts": 8855,
+          "instances": 9020
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15044
+        }
+      },
+      "pos": [
+        74.5,
+        3.8035967350006104,
+        -133.5
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 82.89447908333386,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 49254,
+          "instances": 49486
+        },
+        "Below": {
+          "models": 257,
+          "parts": 22455,
+          "instances": 25694
+        },
+        "Site": {
+          "models": 29,
+          "parts": 16617,
+          "instances": 16843
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 59,
+          "parts": 8855,
+          "instances": 9020
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15044
+        }
+      },
+      "pos": [
+        74.5,
+        3.8035967350006104,
+        -133.5
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 89.10330524999881,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 49254,
+          "instances": 49486
+        },
+        "Below": {
+          "models": 257,
+          "parts": 22455,
+          "instances": 25694
+        },
+        "Site": {
+          "models": 29,
+          "parts": 16617,
+          "instances": 16843
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 59,
+          "parts": 8855,
+          "instances": 9020
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15044
+        }
+      },
+      "pos": [
+        74.5,
+        3.8035967350006104,
+        -133.5
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 93.8696071250015,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 49254,
+          "instances": 49486
+        },
+        "Below": {
+          "models": 257,
+          "parts": 22455,
+          "instances": 25694
+        },
+        "Site": {
+          "models": 29,
+          "parts": 16617,
+          "instances": 16843
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 59,
+          "parts": 8855,
+          "instances": 9020
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15044
+        }
+      },
+      "pos": [
+        74.5,
+        3.8035967350006104,
+        -133.5
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 96.3109002916608,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 49254,
+          "instances": 49486
+        },
+        "Below": {
+          "models": 257,
+          "parts": 22455,
+          "instances": 25694
+        },
+        "Site": {
+          "models": 29,
+          "parts": 16617,
+          "instances": 16843
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 59,
+          "parts": 8855,
+          "instances": 9020
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15044
+        }
+      },
+      "pos": [
+        74.5,
+        3.8035967350006104,
+        -133.5
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 98.6080692083342,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 49254,
+          "instances": 49486
+        },
+        "Below": {
+          "models": 257,
+          "parts": 22455,
+          "instances": 25694
+        },
+        "Site": {
+          "models": 29,
+          "parts": 16617,
+          "instances": 16843
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 59,
+          "parts": 8855,
+          "instances": 9020
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15044
+        }
+      },
+      "pos": [
+        74.5,
+        3.8035967350006104,
+        -133.5
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 101.3600614166644,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 49254,
+          "instances": 49486
+        },
+        "Below": {
+          "models": 257,
+          "parts": 22455,
+          "instances": 25694
+        },
+        "Site": {
+          "models": 29,
+          "parts": 16617,
+          "instances": 16843
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 59,
+          "parts": 8855,
+          "instances": 9020
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15044
+        }
+      },
+      "pos": [
+        74.5,
+        3.8035967350006104,
+        -133.5
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 104.87337070833019,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 49254,
+          "instances": 49486
+        },
+        "Below": {
+          "models": 257,
+          "parts": 22455,
+          "instances": 25694
+        },
+        "Site": {
+          "models": 29,
+          "parts": 16617,
+          "instances": 16843
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 59,
+          "parts": 8855,
+          "instances": 9020
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15044
+        }
+      },
+      "pos": [
+        74.5,
+        3.8035967350006104,
+        -133.5
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 107.62622345834097,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 49254,
+          "instances": 49486
+        },
+        "Below": {
+          "models": 257,
+          "parts": 22455,
+          "instances": 25694
+        },
+        "Site": {
+          "models": 29,
+          "parts": 16617,
+          "instances": 16843
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 59,
+          "parts": 8855,
+          "instances": 9020
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15044
+        }
+      },
+      "pos": [
+        74.5,
+        3.8035967350006104,
+        -133.5
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 111.22305412500282,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 49254,
+          "instances": 49486
+        },
+        "Below": {
+          "models": 257,
+          "parts": 22455,
+          "instances": 25694
+        },
+        "Site": {
+          "models": 29,
+          "parts": 16617,
+          "instances": 16843
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 59,
+          "parts": 8855,
+          "instances": 9020
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15044
+        }
+      },
+      "pos": [
+        74.5,
+        3.8035967350006104,
+        -133.5
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 115.56299954166752,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 49254,
+          "instances": 49486
+        },
+        "Below": {
+          "models": 257,
+          "parts": 22455,
+          "instances": 25694
+        },
+        "Site": {
+          "models": 29,
+          "parts": 16617,
+          "instances": 16843
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 59,
+          "parts": 8855,
+          "instances": 9020
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15044
+        }
+      },
+      "pos": [
+        74.5,
+        3.8035967350006104,
+        -133.5
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Sound.StadiumBigRoomHouseD",
+          "ready": false
+        }
+      ],
+      "t": 117.57581383333309,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 52,
+          "parts": 40848,
+          "instances": 41018
+        },
+        "Below": {
+          "models": 206,
+          "parts": 18894,
+          "instances": 21569
+        },
+        "Site": {
+          "models": 22,
+          "parts": 14272,
+          "instances": 14479
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 52,
+          "parts": 7987,
+          "instances": 8123
+        },
+        "Production": {
+          "models": 829,
+          "parts": 11552,
+          "instances": 13657
+        }
+      },
+      "pos": [
+        74.5,
+        3.8035964965820312,
+        -133.5
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 120.21653408333077,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 35,
+          "parts": 25760,
+          "instances": 25883
+        },
+        "Below": {
+          "models": 96,
+          "parts": 9782,
+          "instances": 10944
+        },
+        "Site": {
+          "models": 24,
+          "parts": 13655,
+          "instances": 13850
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 0,
+          "instances": 1
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 35,
+          "parts": 6427,
+          "instances": 6530
+        },
+        "Production": {
+          "models": 780,
+          "parts": 8406,
+          "instances": 10441
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 124.72506233333843,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 34,
+          "parts": 25460,
+          "instances": 25574
+        },
+        "Below": {
+          "models": 96,
+          "parts": 9782,
+          "instances": 10944
+        },
+        "Site": {
+          "models": 23,
+          "parts": 13039,
+          "instances": 13233
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 0,
+          "instances": 1
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 35,
+          "parts": 6427,
+          "instances": 6530
+        },
+        "Production": {
+          "models": 780,
+          "parts": 8406,
+          "instances": 10441
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 130.86708825000096,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 36,
+          "parts": 27825,
+          "instances": 27941
+        },
+        "Below": {
+          "models": 94,
+          "parts": 9632,
+          "instances": 10787
+        },
+        "Site": {
+          "models": 23,
+          "parts": 13039,
+          "instances": 13233
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 35,
+          "parts": 6427,
+          "instances": 6530
+        },
+        "Production": {
+          "models": 780,
+          "parts": 8406,
+          "instances": 10441
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 133.34603383333888,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 35,
+          "parts": 26825,
+          "instances": 26940
+        },
+        "Below": {
+          "models": 94,
+          "parts": 9632,
+          "instances": 10787
+        },
+        "Site": {
+          "models": 23,
+          "parts": 13039,
+          "instances": 13233
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 34,
+          "parts": 6110,
+          "instances": 6212
+        },
+        "Production": {
+          "models": 780,
+          "parts": 8406,
+          "instances": 10441
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 135.02836008333543,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 35,
+          "parts": 26825,
+          "instances": 26940
+        },
+        "Below": {
+          "models": 94,
+          "parts": 9632,
+          "instances": 10787
+        },
+        "Site": {
+          "models": 23,
+          "parts": 13039,
+          "instances": 13233
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 34,
+          "parts": 6110,
+          "instances": 6212
+        },
+        "Production": {
+          "models": 780,
+          "parts": 8406,
+          "instances": 10441
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 138.94867225000053,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 35,
+          "parts": 26825,
+          "instances": 26940
+        },
+        "Below": {
+          "models": 87,
+          "parts": 9104,
+          "instances": 10116
+        },
+        "Site": {
+          "models": 23,
+          "parts": 13039,
+          "instances": 13233
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 32,
+          "parts": 5831,
+          "instances": 5921
+        },
+        "Production": {
+          "models": 780,
+          "parts": 8406,
+          "instances": 10441
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 144.20934600000328,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 60,
+          "parts": 46427,
+          "instances": 46654
+        },
+        "Below": {
+          "models": 255,
+          "parts": 22452,
+          "instances": 26019
+        },
+        "Site": {
+          "models": 32,
+          "parts": 17645,
+          "instances": 17900
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 59,
+          "parts": 8357,
+          "instances": 8524
+        },
+        "Production": {
+          "models": 844,
+          "parts": 12235,
+          "instances": 14462
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 149.04312920833763,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 48365,
+          "instances": 48603
+        },
+        "Below": {
+          "models": 264,
+          "parts": 23130,
+          "instances": 26867
+        },
+        "Site": {
+          "models": 32,
+          "parts": 17645,
+          "instances": 17900
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 62,
+          "parts": 8953,
+          "instances": 9133
+        },
+        "Production": {
+          "models": 844,
+          "parts": 12235,
+          "instances": 14462
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 152.57790000000386,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 48365,
+          "instances": 48603
+        },
+        "Below": {
+          "models": 264,
+          "parts": 23130,
+          "instances": 26867
+        },
+        "Site": {
+          "models": 31,
+          "parts": 16682,
+          "instances": 16936
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 60,
+          "parts": 8839,
+          "instances": 9017
+        },
+        "Production": {
+          "models": 844,
+          "parts": 12235,
+          "instances": 14462
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 156.96778125000128,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 48727,
+          "instances": 48965
+        },
+        "Below": {
+          "models": 263,
+          "parts": 22895,
+          "instances": 26584
+        },
+        "Site": {
+          "models": 31,
+          "parts": 16682,
+          "instances": 16936
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 59,
+          "parts": 8767,
+          "instances": 8944
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15104
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 161.63970533333486,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 62,
+          "parts": 47727,
+          "instances": 47964
+        },
+        "Below": {
+          "models": 263,
+          "parts": 22895,
+          "instances": 26584
+        },
+        "Site": {
+          "models": 31,
+          "parts": 16682,
+          "instances": 16936
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 59,
+          "parts": 8767,
+          "instances": 8944
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15104
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 167.14449274999788,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 48362,
+          "instances": 48600
+        },
+        "Below": {
+          "models": 262,
+          "parts": 22983,
+          "instances": 26711
+        },
+        "Site": {
+          "models": 32,
+          "parts": 17645,
+          "instances": 17900
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 61,
+          "parts": 8596,
+          "instances": 8775
+        },
+        "Production": {
+          "models": 850,
+          "parts": 11866,
+          "instances": 14115
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 172.51404462500068,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 48362,
+          "instances": 48600
+        },
+        "Below": {
+          "models": 262,
+          "parts": 22983,
+          "instances": 26711
+        },
+        "Site": {
+          "models": 32,
+          "parts": 17645,
+          "instances": 17900
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 60,
+          "parts": 8362,
+          "instances": 8536
+        },
+        "Production": {
+          "models": 850,
+          "parts": 12818,
+          "instances": 15067
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 176.7786515833286,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 48362,
+          "instances": 48600
+        },
+        "Below": {
+          "models": 264,
+          "parts": 23130,
+          "instances": 26867
+        },
+        "Site": {
+          "models": 32,
+          "parts": 17645,
+          "instances": 17900
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 62,
+          "parts": 8953,
+          "instances": 9133
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15104
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 180.6496364166669,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 48362,
+          "instances": 48600
+        },
+        "Below": {
+          "models": 263,
+          "parts": 22921,
+          "instances": 26628
+        },
+        "Site": {
+          "models": 32,
+          "parts": 17645,
+          "instances": 17900
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 62,
+          "parts": 8953,
+          "instances": 9133
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15104
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 187.07047187500575,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 62,
+          "parts": 47362,
+          "instances": 47599
+        },
+        "Below": {
+          "models": 263,
+          "parts": 22921,
+          "instances": 26628
+        },
+        "Site": {
+          "models": 32,
+          "parts": 17645,
+          "instances": 17900
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 62,
+          "parts": 8953,
+          "instances": 9133
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15104
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 192.01232062499912,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 62,
+          "parts": 47362,
+          "instances": 47599
+        },
+        "Below": {
+          "models": 263,
+          "parts": 23039,
+          "instances": 26761
+        },
+        "Site": {
+          "models": 31,
+          "parts": 16982,
+          "instances": 17236
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 62,
+          "parts": 8953,
+          "instances": 9133
+        },
+        "Production": {
+          "models": 850,
+          "parts": 12849,
+          "instances": 15098
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 194.54310833333875,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 62,
+          "parts": 47362,
+          "instances": 47599
+        },
+        "Below": {
+          "models": 264,
+          "parts": 23130,
+          "instances": 26867
+        },
+        "Site": {
+          "models": 32,
+          "parts": 17645,
+          "instances": 17900
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 61,
+          "parts": 8935,
+          "instances": 9114
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15104
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 196.94440675000078,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 49195,
+          "instances": 49403
+        },
+        "Below": {
+          "models": 260,
+          "parts": 22633,
+          "instances": 26326
+        },
+        "Site": {
+          "models": 31,
+          "parts": 17225,
+          "instances": 17479
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 62,
+          "parts": 8953,
+          "instances": 9133
+        },
+        "Production": {
+          "models": 850,
+          "parts": 12849,
+          "instances": 15098
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 199.78352104166697,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 64,
+          "parts": 49362,
+          "instances": 49601
+        },
+        "Below": {
+          "models": 263,
+          "parts": 22983,
+          "instances": 26705
+        },
+        "Site": {
+          "models": 31,
+          "parts": 17225,
+          "instances": 17479
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 61,
+          "parts": 8549,
+          "instances": 8725
+        },
+        "Production": {
+          "models": 850,
+          "parts": 12849,
+          "instances": 15098
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://128186476216166",
+          "playing": false,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 203.34280533333367,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 48362,
+          "instances": 48600
+        },
+        "Below": {
+          "models": 261,
+          "parts": 22882,
+          "instances": 26589
+        },
+        "Site": {
+          "models": 31,
+          "parts": 17225,
+          "instances": 17479
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 61,
+          "parts": 8549,
+          "instances": 8725
+        },
+        "Production": {
+          "models": 850,
+          "parts": 12849,
+          "instances": 15098
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://85754762336568",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 206.22650862499722,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 61,
+          "parts": 47340,
+          "instances": 47554
+        },
+        "Below": {
+          "models": 259,
+          "parts": 22804,
+          "instances": 26502
+        },
+        "Site": {
+          "models": 32,
+          "parts": 17645,
+          "instances": 17900
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 60,
+          "parts": 8351,
+          "instances": 8523
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15104
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://85754762336568",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 210.05446400000073,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 48362,
+          "instances": 48600
+        },
+        "Below": {
+          "models": 260,
+          "parts": 22730,
+          "instances": 26429
+        },
+        "Site": {
+          "models": 32,
+          "parts": 17645,
+          "instances": 17900
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 61,
+          "parts": 8952,
+          "instances": 9125
+        },
+        "Production": {
+          "models": 850,
+          "parts": 12851,
+          "instances": 15100
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://85754762336568",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 214.57135391666088,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 63,
+          "parts": 48362,
+          "instances": 48600
+        },
+        "Below": {
+          "models": 263,
+          "parts": 22955,
+          "instances": 26678
+        },
+        "Site": {
+          "models": 31,
+          "parts": 17301,
+          "instances": 17555
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 62,
+          "parts": 8953,
+          "instances": 9133
+        },
+        "Production": {
+          "models": 850,
+          "parts": 12851,
+          "instances": 15100
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://85754762336568",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 216.5801925833366,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 64,
+          "parts": 49362,
+          "instances": 49601
+        },
+        "Below": {
+          "models": 264,
+          "parts": 23130,
+          "instances": 26923
+        },
+        "Site": {
+          "models": 32,
+          "parts": 17645,
+          "instances": 17900
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 62,
+          "parts": 8953,
+          "instances": 9133
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15104
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://85754762336568",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 218.5987962083309,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 64,
+          "parts": 49362,
+          "instances": 49601
+        },
+        "Below": {
+          "models": 264,
+          "parts": 23130,
+          "instances": 26923
+        },
+        "Site": {
+          "models": 32,
+          "parts": 17645,
+          "instances": 17900
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 62,
+          "parts": 8953,
+          "instances": 9133
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15104
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://85754762336568",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 220.60850762500195,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 64,
+          "parts": 49362,
+          "instances": 49601
+        },
+        "Below": {
+          "models": 264,
+          "parts": 23130,
+          "instances": 26923
+        },
+        "Site": {
+          "models": 32,
+          "parts": 17645,
+          "instances": 17900
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 62,
+          "parts": 8953,
+          "instances": 9133
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15104
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://85754762336568",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 222.61205245833844,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 64,
+          "parts": 49362,
+          "instances": 49601
+        },
+        "Below": {
+          "models": 264,
+          "parts": 23130,
+          "instances": 26923
+        },
+        "Site": {
+          "models": 32,
+          "parts": 17645,
+          "instances": 17900
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 62,
+          "parts": 8953,
+          "instances": 9133
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15104
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://85754762336568",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 224.61602283333195,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 64,
+          "parts": 49362,
+          "instances": 49601
+        },
+        "Below": {
+          "models": 264,
+          "parts": 23130,
+          "instances": 26923
+        },
+        "Site": {
+          "models": 32,
+          "parts": 17645,
+          "instances": 17900
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 62,
+          "parts": 8953,
+          "instances": 9133
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15104
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://85754762336568",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 226.6256473333342,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 64,
+          "parts": 49362,
+          "instances": 49601
+        },
+        "Below": {
+          "models": 264,
+          "parts": 23130,
+          "instances": 26923
+        },
+        "Site": {
+          "models": 32,
+          "parts": 17645,
+          "instances": 17900
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 62,
+          "parts": 8953,
+          "instances": 9133
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15104
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://85754762336568",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 228.637108875002,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 64,
+          "parts": 49362,
+          "instances": 49601
+        },
+        "Below": {
+          "models": 264,
+          "parts": 23130,
+          "instances": 26923
+        },
+        "Site": {
+          "models": 32,
+          "parts": 17645,
+          "instances": 17900
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 62,
+          "parts": 8953,
+          "instances": 9133
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15104
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://85754762336568",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 230.64270650000253,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 64,
+          "parts": 49362,
+          "instances": 49601
+        },
+        "Below": {
+          "models": 264,
+          "parts": 23130,
+          "instances": 26923
+        },
+        "Site": {
+          "models": 32,
+          "parts": 17645,
+          "instances": 17900
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 62,
+          "parts": 8953,
+          "instances": 9133
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15104
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://85754762336568",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 232.64988125000673,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 64,
+          "parts": 49362,
+          "instances": 49601
+        },
+        "Below": {
+          "models": 264,
+          "parts": 23130,
+          "instances": 26923
+        },
+        "Site": {
+          "models": 32,
+          "parts": 17645,
+          "instances": 17900
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 62,
+          "parts": 8953,
+          "instances": 9133
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15104
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://85754762336568",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 234.6584444166656,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 64,
+          "parts": 49362,
+          "instances": 49601
+        },
+        "Below": {
+          "models": 264,
+          "parts": 23130,
+          "instances": 26923
+        },
+        "Site": {
+          "models": 32,
+          "parts": 17645,
+          "instances": 17900
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 62,
+          "parts": 8953,
+          "instances": 9133
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15104
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://85754762336568",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 236.67871179166832,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 64,
+          "parts": 49362,
+          "instances": 49601
+        },
+        "Below": {
+          "models": 264,
+          "parts": 23130,
+          "instances": 26923
+        },
+        "Site": {
+          "models": 32,
+          "parts": 17645,
+          "instances": 17900
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 62,
+          "parts": 8953,
+          "instances": 9133
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15104
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://85754762336568",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 238.69478487499873,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 64,
+          "parts": 49362,
+          "instances": 49601
+        },
+        "Below": {
+          "models": 264,
+          "parts": 23130,
+          "instances": 26923
+        },
+        "Site": {
+          "models": 32,
+          "parts": 17645,
+          "instances": 17900
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 62,
+          "parts": 8953,
+          "instances": 9133
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15104
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    },
+    {
+      "rigPresent": true,
+      "audio": [
+        {
+          "asset": "rbxassetid://85754762336568",
+          "playing": true,
+          "name": "Workspace.DalbitSeoul.Production.Sound.StadiumBigRoomHouseD",
+          "ready": true
+        }
+      ],
+      "t": 240.70326645833848,
+      "counts": {
+        "StadiumHaze": {
+          "models": 0,
+          "parts": 36,
+          "instances": 73
+        },
+        "Roof": {
+          "models": 64,
+          "parts": 49362,
+          "instances": 49601
+        },
+        "Below": {
+          "models": 264,
+          "parts": 23130,
+          "instances": 26923
+        },
+        "Site": {
+          "models": 32,
+          "parts": 17645,
+          "instances": 17900
+        },
+        "StadiumCones": {
+          "models": 0,
+          "parts": 504,
+          "instances": 3865
+        },
+        "Towers": {
+          "models": 160,
+          "parts": 63996,
+          "instances": 64918
+        },
+        "Stadium": {
+          "models": 62,
+          "parts": 8953,
+          "instances": 9133
+        },
+        "Production": {
+          "models": 851,
+          "parts": 12854,
+          "instances": 15104
+        }
+      },
+      "pos": [
+        1454.6669921875,
+        -1966,
+        200
+      ]
+    }
+  ],
+  "events": [
+    {
+      "t": 0.5280312499962747,
+      "kind": "groupFirst",
+      "detail": "Stadium"
+    },
+    {
+      "t": 0.5280341250036145,
+      "kind": "groupFirst",
+      "detail": "Roof"
+    },
+    {
+      "t": 0.5280371666740393,
+      "kind": "groupFirst",
+      "detail": "Towers"
+    },
+    {
+      "t": 1.0713165000051958,
+      "kind": "groupFirst",
+      "detail": "Below"
+    },
+    {
+      "t": 1.0713266666716663,
+      "kind": "groupFirst",
+      "detail": "Site"
+    },
+    {
+      "t": 1.0713284999947064,
+      "kind": "groupFirst",
+      "detail": "Production"
+    },
+    {
+      "t": 1.736867750005331,
+      "kind": "initialScanDone",
+      "detail": 205354
+    },
+    {
+      "t": 21.001649833327974,
+      "kind": "arrivalRequested",
+      "detail": {
+        "target": [
+          1454.667,
+          -1966,
+          200
+        ],
+        "before": "68, 23.8035945892334, -138"
+      }
+    },
+    {
+      "t": 21.001759374994435,
+      "kind": "arrivalLocalPivot",
+      "detail": {
+        "pos": "1454.6669921875, -1966, 200"
+      }
+    },
+    {
+      "t": 21.382203000001027,
+      "kind": "rigPresent",
+      "detail": "Workspace.DalbitSeoul.Production.Rig"
+    },
+    {
+      "t": 22.992278666672064,
+      "kind": "groupFirst",
+      "detail": "StadiumCones"
+    },
+    {
+      "t": 22.992339958334924,
+      "kind": "groupFirst",
+      "detail": "StadiumHaze"
+    },
+    {
+      "t": 118.30820033334021,
+      "kind": "arrival2Requested",
+      "detail": {
+        "target": [
+          1454.667,
+          -1966,
+          200
+        ],
+        "held": true,
+        "before": "74.5, 3.8035964965820312, -133.5"
+      }
+    },
+    {
+      "t": 118.60121004167013,
+      "kind": "rigPresent",
+      "detail": "Workspace.DalbitSeoul.Production.Rig"
+    },
+    {
+      "t": 240.70376016666705,
+      "kind": "recorderEnd"
+    }
+  ],
+  "arrival2": 118.30819641666312
+}
