@@ -15,6 +15,10 @@
 --         out into the open, and rule three leaves it alone);
 --       any other beam, where it leaves the footprint's radius from the centre (none for a beam never inside it);
 --       a beam that starts above the floor and reaches it, at the floor.
+--   BeamLimit.aboveHeads(oy, dy, max, minY) -> number
+--     the longest a beam from height oy, along a unit direction whose height part is dy, may be to stay at or over minY
+--     (the plan's LaserMinZ as a world height), at most max. Not a stand-in: it holds with a hit too, so the caller casts
+--     only this far. A beam that doesn't fall keeps max; a lens under minY has nothing to give and falls to 0
 -- Allocation: none. State: each Limit's own, read only; the module holds none. ModuleScript at
 -- ReplicatedStorage.DalbitClub.BeamLimit. Mirror of studio/club/client/BeamLimit.luau.
 -- Test: studio/club/tests/show/beam_limit.luau.
@@ -102,6 +106,13 @@ function BeamLimit.allowed(l: Limit, ox: number, oy: number, oz: number, ex: num
 		share = math.min(share, (l.floorY - oy) / dy)
 	end
 	return share * math.sqrt(dx * dx + dy * dy + dz * dz)
+end
+
+function BeamLimit.aboveHeads(oy: number, dy: number, max: number, minY: number): number
+	if dy >= 0 then
+		return max
+	end
+	return math.clamp((minY - oy) / dy, 0, max)
 end
 
 return table.freeze(BeamLimit)

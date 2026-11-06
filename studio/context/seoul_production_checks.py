@@ -53,7 +53,7 @@ FIXTURE_COUNTS = dict(Head=72, Laser=72, LedBar=24, Haze=8, Speaker=124, Wash=24
 GROUP_COUNTS = dict(Head={"pylon": 24, "ring": 48}, Laser={"pylon": 48, "ring": 24},
                     Speaker={"pylon": 64, "ring": 60})
 LASER_SAMPLE_STEP = 1.0  # studs between the points a built or swept laser beam is sampled at
-LASER_SWEEP_STEP = 0.5   # degrees between the yaws a fan's sweep is checked at: the show sweeps across the whole fan
+LASER_SWEEP_STEP = 0.5   # degrees between the yaws a built fan's sweep is checked at
 LASER_CLEARANCE = AVATAR_H + SP["LASER_HEAD_CLEAR"]  # the height a head needs above a landing's top (Kit's laser rule)
 PYLON_COUNTS = dict(Columns=4, Horizontals=44, Diagonals=20, Stiles=2, Rungs=57, Platforms=2, Guards=2, Modules=8)
 TRUSS_ROLES = dict(Chords=Role.CHORD, Verticals=Role.VERTICAL, Diagonals=Role.TRUSS_DIAGONAL)  # a truss row's keys
@@ -159,7 +159,8 @@ def _check_fixtures(ctx, prod):
 
 
 def _added_laser_breaches(f, landings, min_z):
-    """What's wrong with an added laser's beams: its built beams and a sweep across its fan, each from lens to end."""
+    """What's wrong with an added laser's beams as built: its built beams and a sweep across its built fan, each from
+    lens to end. The running scan aims elsewhere (the client's LaserScan), clipped at LaserMinZ by BeamLimit.aboveHeads."""
     p = f["Position"]
     origin = (p["x"], p["y"], p["z"])
     elevation = f["Tilt"] + f["Rise"]
@@ -171,8 +172,8 @@ def _added_laser_breaches(f, landings, min_z):
 
 
 def _check_added_lasers(prod):
-    """Brief 46 item 4: every added laser's beams and fan sweep keep above LaserMinZ and, over any other pylon's landing,
-    above a head on it or end before it; each speaker lens names a Speaker row on another pylon, and no two of a pylon's
+    """Brief 46 item 4: every added laser's built beams and built fan sweep keep above LaserMinZ and, over any other
+    pylon's landing, above a head on it or end before it; each speaker lens names a Speaker row on another pylon, and no two of a pylon's
     aim at one pylon."""
     rows = prod["Fixtures"]
     aims = prod["Names"]["LaserAim"]

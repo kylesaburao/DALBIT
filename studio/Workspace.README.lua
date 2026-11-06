@@ -7311,19 +7311,26 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                handing back; BeamCast casts a beam and places its end; the
                aims come in from LaserAims (ECLIPSE's club sweep, rave and
                room frames) and LaserFan (the stadium). ClubRigLasers is the
-               thin forward ClubRig requires. A stadium beam runs across its
-               built fan by the ray's x at its built rise and at most its
-               built reach (the ray's y isn't read), 5 times wider at
-               Brightness 10000 and LightEmission 1. It stops at the first
-               thing it hits: any part outside the rig, a Speaker fixture or
-               another pylon's Compound. Its own pylon's speakers and
-               Compound and the rig's whole Frame (Frame.PaSteel too) don't
-               stop it (StadiumLaserStops). A still beam recasts every
-               ConeRefresh seconds. Only where the cast hits nothing, BeamLimit
-               stands in for what isn't streamed in: the roof's dry zone
-               outline and the floor from the plan. Since the rise is fixed
-               and a cast only shortens a beam, none goes under the build's
-               LaserMinZ.
+               thin forward ClubRig requires. A stadium beam aims far beyond
+               its built fan (LaserScan): its pan centres on the bowl's centre
+               from its lens, by the ray's x, LaserPanOut either way for Out
+               and Down and LaserPanIn for Wall and Speaker, and the ray's y
+               takes its class's LaserPitch window, from just over heads up
+               onto the roof's underside. The lens never turns: only the end
+               attachment moves, so a beam can leave a lens built facing
+               elsewhere, and a Speaker lens has no aim at a speaker. It is at
+               most LaserReach long, 5 times wider at Brightness 10000 and
+               LightEmission 1. It stops at the first thing it hits: any part
+               outside the rig, a Speaker fixture or another pylon's Compound.
+               Its own pylon's speakers and Compound and the rig's whole Frame
+               (Frame.PaSteel too) don't stop it (StadiumLaserStops). A still
+               beam recasts every ConeRefresh seconds. Only where the cast
+               hits nothing, BeamLimit stands in for what isn't streamed in:
+               the roof's dry zone outline and the floor from the plan. A cast
+               runs only as far as BeamLimit.aboveHeads allows, so a beam aimed
+               down ends at the plan's LaserMinZ, still moving, and none goes
+               under it. The client's plan has no landings, so a beam isn't
+               shortened over a pylon landing.
 Haze           36 emitter cells over the floor annulus, thin always and
                thicker with the set's energy (StadiumHaze, StadiumHazePlan). Nothing
                replicates per frame; the client folders are

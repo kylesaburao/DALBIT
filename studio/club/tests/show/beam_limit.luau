@@ -98,6 +98,25 @@ check(near(allowed(CX, CY, FLOOR_Z + 40, CX + 40, CY, FLOOR_Z - 40), slope / 2),
 check(near(allowed(CX, CY, FLOOR_Z - 5, CX, CY, FLOOR_Z - 20), 15), "a beam starting under the floor isn't cut by it")
 check(near(allowed(CX, CY, FLOOR_Z + 5, CX, CY, FLOOR_Z + 1), 4), "a beam ending above the floor isn't cut by it")
 
+-- e) the head clip: along a unit direction, whatever a hit would say
+local aboveHeads = BeamLimit.aboveHeads
+local HEAD_Y = 18
+check(aboveHeads(66, 0.5, 500, HEAD_Y) == 500, "a rising beam keeps its length")
+check(aboveHeads(66, 0, 500, HEAD_Y) == 500, "a level beam keeps its length")
+check(near(aboveHeads(66, -0.5, 500, HEAD_Y), 96), "a falling beam ends at the height")
+check(near(aboveHeads(66, -0.5, 50, HEAD_Y), 50), "a falling beam that ends above it keeps its length")
+check(aboveHeads(HEAD_Y - 1, -0.5, 500, HEAD_Y) == 0, "a lens under the height draws nothing downward")
+-- f) the rules at the scan's angles: rising and falling steeply from the lenses' heights, across the footprint
+local function along(oz: number, degrees: number, run: number): number
+	return allowed(CX, CY, oz, CX + run * math.cos(math.rad(degrees)), CY, oz + run * math.sin(math.rad(degrees)))
+end
+check(near(along(Z_MAX - 20, 40, 500), 20 / math.sin(math.rad(40))), "at 40 degrees up it stops at ZMax over the roof")
+check(near(along(Z_MAX + 5, 30, 50), 50), "at 30 degrees up from above ZMax nothing cuts it inside the radius")
+local steep = RADIUS / math.cos(math.rad(30))
+check(near(along(Z_MAX + 5, 30, steep + 300), steep), "above ZMax it stops at the footprint's radius")
+local toFloor = 30 / math.sin(math.rad(30))
+check(toFloor < RADIUS and near(along(FLOOR_Z + 30, -30, 500), toFloor), "at 30 degrees down it stops at the floor")
+
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then
 	error(`{failed} test(s) failed`)

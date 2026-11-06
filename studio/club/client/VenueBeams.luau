@@ -26,6 +26,12 @@
 --       LaserWidth   positive: the lasers' width scale over the room's
 --       LaserBrightness  in [0, BRIGHTNESS_MAX]: the lasers' Beam.Brightness
 --       LaserEmission    in [0, EMISSION_MAX]: the lasers' Beam.LightEmission
+--       LaserReach   studs, positive: a scanning laser beam's longest length
+--       LaserPanOut, LaserPanIn  degrees in (0, MAX_PAN_DEG]: the pan either side of the bowl's centre, for the classes
+--                    built to face out (Out, Down) and in (Wall, Speaker)
+--       LaserPitchOutLow, LaserPitchOutHigh, LaserPitchDownLow, LaserPitchDownHigh, LaserPitchInLow, LaserPitchInHigh
+--                    degrees of elevation in [-MAX_PITCH_DEG, MAX_PITCH_DEG]: what a ray's y runs between, per class (Out,
+--                    Down, and Wall with Speaker). A pair whose low isn't under its high is left out, warned
 --     as the same names in camelCase: headTiltMax in the show core's tilt (radians, 0 level, positive up, the degrees
 --     less a quarter turn, as EclipseManifest's tiltMax), the rest as given. A field that isn't a number in its range,
 --     or a Beams that isn't a table, is left out (nil: today's value), warned through warn with the venue's id as
@@ -34,6 +40,8 @@
 --     true when every cone and patch field is set (headAngle, coneBeams, coneReach, coneRefresh, coneStep,
 --     coneBrightness, coneT, patchT, patchHaloT, patchHaloScale, patchLift, patchThick, patchStretchMax): the venue draws
 --     cones only then
+--   VenueBeams.laserScan(beams) -> LaserScan.Classes?
+--     every class's window in radians when every pan and pitch field is set; else nil: the lasers run their built fans
 --   VenueBeams.kit(kit, beams) -> EclipseShow.KitInput
 --     the Kit view the heads' show reads (EclipseShow.config's BASELINE reach, RaveShow's aim points): kit itself
 --     without headRange; else a view of the same tables but ClubLife.Show, a copy whose Throw is headRange
@@ -46,6 +54,7 @@
 -- ModuleScript at ReplicatedStorage.DalbitClub.VenueBeams. Mirror of studio/club/client/VenueBeams.luau.
 local ClubWarn = require("./ClubWarn")
 local EclipseShow = require("./EclipseShow")
+local LaserScan = require("./LaserScan")
 local ShowTypes = require("./Show/ShowTypes")
 
 type KitInput = EclipseShow.KitInput
@@ -56,6 +65,8 @@ type Warner = ClubWarn.Warner
 local QUARTER = math.pi / 2 -- a quarter turn: the core's tilt of a beam straight down is -QUARTER
 local MAX_TILT_DEG = 180 -- the steepest cap from straight down: straight up
 local MAX_ANGLE_DEG = 180 -- a SpotLight's widest Angle (the SpotLight reference: 0 to 180)
+local MAX_PAN_DEG = 180 -- a pan's widest half: all the way round
+local MAX_PITCH_DEG = 90 -- an elevation's limit: straight up or straight down
 local CONE_BEAMS_MIN = 3 -- the fewest ribbons that read as a round cone rather than a flat strip
 local BRIGHTNESS_MAX = 10000 -- Beam.Brightness's top (the Beam reference: 0 to 10000)
 local EMISSION_MAX = 1 -- Beam.LightEmission's top (the Beam reference: 0 to 1)
@@ -85,6 +96,15 @@ export type Beams = {
 	laserWidth: number?,
 	laserBrightness: number?,
 	laserEmission: number?,
+	laserReach: number?,
+	laserPanOut: number?,
+	laserPanIn: number?,
+	laserPitchOutLow: number?,
+	laserPitchOutHigh: number?,
+	laserPitchDownLow: number?,
+	laserPitchDownHigh: number?,
+	laserPitchInLow: number?,
+	laserPitchInHigh: number?,
 }
 -- a Beams record before its checks
 type Raw = {
@@ -107,6 +127,15 @@ type Raw = {
 	LaserWidth: unknown?,
 	LaserBrightness: unknown?,
 	LaserEmission: unknown?,
+	LaserReach: unknown?,
+	LaserPanOut: unknown?,
+	LaserPanIn: unknown?,
+	LaserPitchOutLow: unknown?,
+	LaserPitchOutHigh: unknown?,
+	LaserPitchDownLow: unknown?,
+	LaserPitchDownHigh: unknown?,
+	LaserPitchInLow: unknown?,
+	LaserPitchInHigh: unknown?,
 }
 
 -- a field's range: a finite number over lo (or at it, when closed) up to hi, whole when whole; what names it in a
@@ -125,6 +154,8 @@ local UNIT = rangeOf(0, 1, true, false, "a transparency from 0 to 1")
 local SCALE = rangeOf(SCALE_MIN, INF, true, false, "a finite scale of at least " .. SCALE_MIN)
 local BRIGHTNESS = rangeOf(0, BRIGHTNESS_MAX, true, false, "a Beam brightness in its range")
 local EMISSION = rangeOf(0, EMISSION_MAX, true, false, "a Beam light emission in its range")
+local PAN = rangeOf(0, MAX_PAN_DEG, false, false, "a pan's half in degrees in its range")
+local PITCH = rangeOf(-MAX_PITCH_DEG, MAX_PITCH_DEG, true, false, "an elevation in degrees in its range")
 
 local VenueBeams = {}
 
@@ -165,6 +196,20 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 		return n
 	end
 	local cones, lasers = "its heads draw no cones", "its lasers keep the room's look"
+	local fans = "its lasers run their built fans"
+	-- a class's pitch pair checked: both nil (warned) when the low isn't under the high
+	local function pair(low: unknown, high: unknown, name: string): (number?, number?)
+		local lo = field(low, "LaserPitch" .. name .. "Low", PITCH, fans)
+		local hi = field(high, "LaserPitch" .. name .. "High", PITCH, fans)
+		if lo ~= nil and hi ~= nil and lo >= hi then
+			warn("the venue's Beams.LaserPitch" .. name .. "Low is not under its High; " .. fans, id)
+			return nil, nil
+		end
+		return lo, hi
+	end
+	local outLow, outHigh = pair(raw.LaserPitchOutLow, raw.LaserPitchOutHigh, "Out")
+	local downLow, downHigh = pair(raw.LaserPitchDownLow, raw.LaserPitchDownHigh, "Down")
+	local inLow, inHigh = pair(raw.LaserPitchInLow, raw.LaserPitchInHigh, "In")
 	local tilt = field(raw.HeadTiltMax, "HeadTiltMax", TILT, "its heads keep today's tilt cap")
 	return table.freeze({
 		headRange = field(raw.HeadRange, "HeadRange", POSITIVE, "its heads keep today's reach"),
@@ -186,6 +231,15 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 		laserWidth = field(raw.LaserWidth, "LaserWidth", POSITIVE, lasers),
 		laserBrightness = field(raw.LaserBrightness, "LaserBrightness", BRIGHTNESS, lasers),
 		laserEmission = field(raw.LaserEmission, "LaserEmission", EMISSION, lasers),
+		laserReach = field(raw.LaserReach, "LaserReach", POSITIVE, fans),
+		laserPanOut = field(raw.LaserPanOut, "LaserPanOut", PAN, fans),
+		laserPanIn = field(raw.LaserPanIn, "LaserPanIn", PAN, fans),
+		laserPitchOutLow = outLow,
+		laserPitchOutHigh = outHigh,
+		laserPitchDownLow = downLow,
+		laserPitchDownHigh = downHigh,
+		laserPitchInLow = inLow,
+		laserPitchInHigh = inHigh,
 	})
 end
 
@@ -203,6 +257,35 @@ function VenueBeams.hasCones(beams: Beams): boolean
 		and beams.patchLift ~= nil
 		and beams.patchThick ~= nil
 		and beams.patchStretchMax ~= nil
+end
+
+-- a class's window in radians from its degrees
+local function windowOf(pan: number, low: number, high: number): LaserScan.Window
+	return table.freeze({ pan = math.rad(pan), low = math.rad(low), high = math.rad(high) })
+end
+
+function VenueBeams.laserScan(beams: Beams): LaserScan.Classes?
+	local panOut, panIn = beams.laserPanOut, beams.laserPanIn
+	local outLow, outHigh = beams.laserPitchOutLow, beams.laserPitchOutHigh
+	local downLow, downHigh = beams.laserPitchDownLow, beams.laserPitchDownHigh
+	local inLow, inHigh = beams.laserPitchInLow, beams.laserPitchInHigh
+	if
+		panOut == nil
+		or panIn == nil
+		or outLow == nil
+		or outHigh == nil
+		or downLow == nil
+		or downHigh == nil
+		or inLow == nil
+		or inHigh == nil
+	then
+		return nil
+	end
+	return table.freeze({
+		out = windowOf(panOut, outLow, outHigh),
+		down = windowOf(panOut, downLow, downHigh),
+		inward = windowOf(panIn, inLow, inHigh),
+	})
 end
 
 function VenueBeams.kit(kit: KitInput, beams: Beams): KitInput

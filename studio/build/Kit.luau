@@ -8409,6 +8409,21 @@ do
 				-- the lasers' Beam.LightEmission: its top (the Beam reference: 0 to 1), the brightest a beam reads
 				-- (answer 1)
 				LaserEmission = 1,
+				-- studs: a scanning laser beam's longest length: past the far drum from any lens, so only a hit, the
+				-- plan's limits or the head clip end a beam
+				LaserReach = 500,
+				-- degrees: a laser's pan either side of the bowl's centre, for the classes built facing out (Out, Down)
+				-- and in (Wall, Speaker)
+				LaserPanOut = 60,
+				LaserPanIn = 45,
+				-- degrees of elevation a ray's y runs between: from a little down, which the head clip ends over heads,
+				-- up onto the roof's underside. Down hangs on the ring so takes the larger downward share
+				LaserPitchOutLow = -10,
+				LaserPitchOutHigh = 40,
+				LaserPitchDownLow = -30,
+				LaserPitchDownHigh = 30,
+				LaserPitchInLow = -5,
+				LaserPitchInHigh = 35,
 			}),
 			Show = CL.Show,
 			Rave = CL.Rave,
