@@ -3,13 +3,16 @@
 -- (Kit.Lifts.TeleportGroups, ExtraTeleports and the Panel's Teleports, TeleportLabels, TeleportGroupOf,
 -- TeleportGroupIds and TeleportGroupLabels), the panel's grouping (studio/sky/client/TeleportTargets.luau) and the
 -- server's acceptance by key (TeleportTargets.landable, then StaffRules.cue and word as Sky's TELEPORT target reads
--- a request and /tp). Kit is loaded twice in a shim environment (as studio/sky/tests/staff.luau's): as it is, and with
--- a mock ExtraTeleports table in place of its empty one. Run from the repo root:
+-- a request and /tp). Kit is loaded three times in a shim environment (as studio/sky/tests/staff.luau's): as it is, with
+-- a mock ExtraTeleports table in place of its empty one, and with the context plan beside it, as the place holds it,
+-- for the Hanmadang stops, which are also held to the real SeoulPlan. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/sky/tests/teleport.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local TeleportTargets = require("../client/TeleportTargets")
 local StaffRules = require("../StaffRules")
 local SkyNames = require("../client/SkyNames")
+local ContextPlan = require("../../context/ContextPlan")
+local SeoulPlan = require("../../context/SeoulPlan")
 
 local planSrc: string?, kitSrc: string? = ...
 assert(planSrc ~= nil and kitSrc ~= nil, "pass Plan.luau and Kit.luau source (see the header)")
@@ -27,12 +30,26 @@ end
 local function vector(x: number?, y: number?, z: number?)
 	return { X = x or 0, Y = y or 0, Z = z or 0 }
 end
-local modules: { [string]: any } = {}
+local modules: { [string]: any } = { ContextPlan = ContextPlan }
+-- the DalbitBuild folder's parent as the place holds it: a DalbitContext with its ContextPlan
+local CONTEXT_FOLDER, CONTEXT_MODULE = "DalbitContext", "ContextPlan"
+local buildParent = {
+	FindFirstChild = function(_, name: string): any
+		if name ~= CONTEXT_FOLDER then
+			return nil
+		end
+		return {
+			FindFirstChild = function(_, child: string): any
+				return if child == CONTEXT_MODULE then child else nil
+			end,
+		}
+	end,
+}
 -- the warnings a load printed, by text
 local warned: { string } = {}
-local function load(src: string, name: string): any
+local function load(src: string, name: string, up: any?): any
 	local env = setmetatable({
-		script = { Parent = { Plan = "Plan" } },
+		script = { Parent = { Plan = "Plan", Parent = up } },
 		require = function(m)
 			return assert(modules[m], "no module " .. tostring(m))
 		end,
@@ -75,6 +92,10 @@ assert(start ~= nil, "Kit holds its empty ExtraTeleports line")
 assert(string.find(kitSrc, EMPTY, start + 1, true) == nil, "Kit holds one ExtraTeleports line")
 warned = {}
 local mocked = load(string.sub(kitSrc, 1, start - 1) .. MOCK .. string.sub(kitSrc, start + #EMPTY), "KitMock")
+local mockWarned = warned
+warned = {}
+local live = load(kitSrc, "KitLive", buildParent)
+local liveWarned = warned
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -146,12 +167,12 @@ test("Kit: today's chips are Moonlight's floors lowest first, each its key and E
 	eq(P.Teleports, table.concat(keys, SEP), "the keys")
 	eq(P.TeleportLabels, table.concat(labels, SEP), "the labels")
 	eq(P.TeleportGroupOf, table.concat(groupOf, SEP), "every chip in Moonlight")
-	eq(#Kit.Lifts.ExtraTeleports, 0, "no extra target yet")
+	eq(#Kit.Lifts.ExtraTeleports, 0, "no extra target with no context plan")
 end)
 
 test("Kit: the groups in order, Moonlight first, each label in capitals with no middle dot", function()
 	local P, G = Kit.Atmosphere.Panel, Kit.Lifts.TeleportGroup
-	eq(P.TeleportGroupIds, table.concat({ G.Moonlight, G.Towers, G.Below }, SEP), "the order")
+	eq(P.TeleportGroupIds, table.concat({ G.Moonlight, G.Towers, G.Hanmadang, G.Below }, SEP), "the order")
 	for _, label in split(P.TeleportGroupLabels) do
 		eq(label, string.upper(label), "in capitals: " .. label)
 		eq(string.find(label, "\u{00B7}", 1, true), nil, "no middle dot: " .. label)
@@ -191,7 +212,7 @@ test("Kit, mock: the extra targets publish group by group in Kit's order, table 
 end)
 
 test("Kit, mock: a taken key, a label with the separator and an unknown group warn and are left out", function()
-	eq(#warned, 3, "three warnings")
+	eq(#mockWarned, 3, "three warnings")
 	local keys = split(mocked.Atmosphere.Panel.Teleports)
 	eq(table.find(keys, "BAD"), nil, "the comma label")
 	eq(table.find(keys, "NOWHERE"), nil, "the unknown group")
@@ -235,6 +256,122 @@ test("the server, mock: a teleport to an extra target's key is taken, an unknown
 	eq(StaffRules.cue(accepted, "NOWHERE"), nil, "a key Kit left out")
 	eq(StaffRules.cue(accepted, "nope"), nil, "an unknown key")
 	eq(StaffRules.cue(accepted, 3), nil, "not a string")
+end)
+
+-- ---------------------------------------------------------------- Kit with the context plan: the Hanmadang stops
+local FLOOR_KEY, ENTRY_KEY = "Hanmadang_FLOOR", "Hanmadang_ENTRY"
+-- the extra target with this key
+local function stopOf(key: string): any
+	for _, t in live.Lifts.ExtraTeleports do
+		if t.key == key then
+			return t
+		end
+	end
+	error("no stop " .. key)
+end
+
+test("Kit, live: the HANMADANG group after Moonlight's floors, its two chips in order, under sub-headings", function()
+	eq(#liveWarned, 0, "no warning")
+	local groups, skipped = groupsOf(live.Atmosphere.Panel)
+	eq(#skipped, 0, "nothing left out")
+	eq(#groups, 2, "two groups")
+	eq(groups[1].id, live.Lifts.TeleportGroup.Moonlight, "Moonlight first")
+	eq(#groups[1].chips, #floorKeys(live), "a chip per floor")
+	local stadium = groups[2]
+	eq(stadium.id, live.Lifts.TeleportGroup.Hanmadang, "Hanmadang second")
+	eq(stadium.label, "HANMADANG", "its sub-heading")
+	eq(#stadium.chips, 2, "two chips")
+	eq(stadium.chips[1].key, FLOOR_KEY, "the floor's key")
+	eq(stadium.chips[1].label, "STADIUM FLOOR", "the floor's chip")
+	eq(stadium.chips[2].key, ENTRY_KEY, "the entry's key")
+	eq(stadium.chips[2].label, "MAIN ENTRY", "the entry's chip")
+	for _, chip in stadium.chips do
+		eq(chip.label, string.upper(chip.label), "in capitals: " .. chip.label)
+		eq(string.find(chip.label, "\u{00B7}", 1, true), nil, "no middle dot: " .. chip.label)
+	end
+	eq(TeleportTargets.headed(groups), true, "sub-headings")
+end)
+
+test("the server, live: a chip and /tp both take the stops' keys, each with its world landing", function()
+	local accepted, missing = TeleportTargets.landable(split(live.Atmosphere.Panel.Teleports), spotsOf(live))
+	eq(#missing, 0, "every published key has a landing")
+	eq(StaffRules.cue(accepted, FLOOR_KEY), FLOOR_KEY, "the floor's chip")
+	eq(StaffRules.cue(accepted, ENTRY_KEY), ENTRY_KEY, "the entry's chip")
+	eq(StaffRules.word(accepted, " hanmadang_floor"), FLOOR_KEY, "/tp to the floor, any case")
+	eq(StaffRules.word(accepted, "HANMADANG_ENTRY"), ENTRY_KEY, "/tp to the entry, any case")
+	for _, key in { FLOOR_KEY, ENTRY_KEY } do
+		local stop = stopOf(key)
+		local spot = live.world(stop.x, stop.y, stop.z)
+		eq(stop.teleport.X, spot.X, key .. " world x")
+		eq(stop.teleport.Y, spot.Y, key .. " world height")
+		eq(stop.teleport.Z, spot.Z, key .. " world z")
+	end
+end)
+
+-- whether the plan point stands inside the exclusion box, grown by margin
+local function inBox(x: number, y: number, box: any, margin: number): boolean
+	local a = math.rad(box.Yaw)
+	local dx, dy = x - box.C[1], y - box.C[2]
+	local along = dx * math.cos(a) + dy * math.sin(a)
+	local across = -dx * math.sin(a) + dy * math.cos(a)
+	return math.abs(along) <= box.S[1] / 2 + margin and math.abs(across) <= box.S[2] / 2 + margin
+end
+
+-- each unpitched part row (shape, cx, cy, cz, sx, sy, sz, yaw, pitch, roll, as docs/detail-notes/seoul/rows.md) that
+-- stands in the column over the plan point within CLEAR studs, from over a flush inlay to head height
+local CLEAR, FLUSH, HEAD = 4, 0.1, 8
+local function standing(rows: { { number } }, x: number, y: number): number
+	local count = 0
+	for _, r in rows do
+		if r[9] == 0 and r[10] == 0 and r[4] + r[7] / 2 > FLUSH and r[4] - r[7] / 2 < HEAD then
+			local a = math.rad(r[8])
+			local dx, dy = x - r[2], y - r[3]
+			local along = math.abs(dx * math.cos(a) + dy * math.sin(a)) - r[5] / 2
+			local across = math.abs(-dx * math.sin(a) + dy * math.cos(a)) - r[6] / 2
+			if along <= CLEAR and across <= CLEAR then
+				count += 1
+			end
+		end
+	end
+	return count
+end
+
+local function clearOfParts(key: string, x: number, y: number)
+	eq(standing(SeoulPlan.Site.Parts, x, y), 0, key .. " clear of the site's parts")
+	eq(standing(SeoulPlan.Stadium.Parts, x, y), 0, key .. " clear of the stadium's parts")
+	eq(standing(SeoulPlan.Production.Parts, x, y), 0, key .. " clear of the production's parts")
+	for _, p in SeoulPlan.Site.Pieces do
+		assert(math.max(math.abs(p[2] - x), math.abs(p[3] - y)) > CLEAR, key .. " clear of a site piece")
+	end
+end
+
+test(
+	"the real plan: the floor's stop stands in the audience floor's ring, clear of the stage and the pylons",
+	function()
+		local floor = SeoulPlan.Production.Spots.Floor
+		local stop = stopOf(FLOOR_KEY)
+		eq(stop.z, floor.Z + SeoulPlan.Root.z, "on the floor's level")
+		local r = math.sqrt((stop.x - floor.Centre[1]) ^ 2 + (stop.y - floor.Centre[2]) ^ 2)
+		assert(r > floor.InnerR and r < floor.OuterR, "inside the floor's ring, at " .. r)
+		for _, box in floor.Exclusions do
+			eq(inBox(stop.x, stop.y, box, CLEAR), false, "clear of " .. box.Id)
+		end
+		eq(stop.y, floor.Centre[2], "on the arrival axis")
+		assert((floor.Centre[1] - stop.x) * live.Lifts.Teleport.toward > 0, "faces the stage")
+		clearOfParts(FLOOR_KEY, stop.x, stop.y)
+	end
+)
+
+test("the real plan: the entry's stop stands on the entry plaza on the axis, facing the entrance", function()
+	local road = SeoulPlan.Site.District.Boulevard
+	local stop = stopOf(ENTRY_KEY)
+	local entrance = SeoulPlan.Root.landmarks.entrance
+	eq(stop.z, SeoulPlan.Root.z, "on the street's level")
+	eq(stop.y, road.y, "on the boulevard's centre line")
+	eq(stop.y, entrance[2], "on the entrance's axis")
+	assert(stop.x > road.endX, "east of the boulevard's end")
+	assert((entrance[1] - stop.x) * live.Lifts.Teleport.toward > 0, "faces the entrance")
+	clearOfParts(ENTRY_KEY, stop.x, stop.y)
 end)
 
 -- ---------------------------------------------------------------- the pure rules, on their own lists
