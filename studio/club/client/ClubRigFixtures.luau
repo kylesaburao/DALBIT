@@ -9,7 +9,9 @@
 --              centre, for the wash's hot cores) and the floor its beams end over (the pit's until it aims elsewhere).
 --              The floods (Kit.Detail.HALO_FLOODS: the last ClubLife RaveCone_Floods heads by number) leave the show
 --              while Kit.ClubLife.Rave.Cones.Enabled is off: dark (no light, no beams, the lens unlit at Dim) and still
---     strobes, lasers  each fixture's lens and light; a laser's beams, its targets by Index and its Origin
+--     strobes  each fixture's lens and light
+--     lasers   each laser's LaserSystem unit: its lens, its Origin and its beams by their Target's Index
+--     laserAim the lasers' sweep (LaserAims.club of cfg)
 --     walls    the LED walls (LedWall, LedFace): their panels with column and row, and the backing's light
 --     lines, lineCount  the north glass's lines with their Order, and the highest Order
 --     glows    the halo's glow lines (the parts named Glow in the Halo model)
@@ -23,6 +25,8 @@
 -- project folder.
 local ClubRigNames = require("./ClubRigNames")
 local ClubRigConfig = require("./ClubRigConfig")
+local LaserAims = require("./LaserAims")
+local LaserSystem = require("./LaserSystem")
 local BuildNames = require("../DalbitShared/BuildNames")
 
 type Config = ClubRigConfig.Config
@@ -60,9 +64,6 @@ export type Head = {
 export type Lamp = {
 	part: BasePart,
 	light: Light?,
-	beams: { Beam },
-	targets: { [number]: Attachment },
-	origin: Attachment?,
 }
 export type Panel = { part: BasePart, col: number, row: number }
 export type Wall = { key: string, cols: number, rows: number, panels: { Panel }, light: Light? }
@@ -74,7 +75,8 @@ export type Par = { lens: BasePart, light: SpotLight? }
 export type Fixtures = {
 	heads: { Head },
 	strobes: { Lamp },
-	lasers: { Lamp },
+	lasers: { LaserSystem.Unit },
+	laserAim: LaserAims.Club,
 	walls: { Wall },
 	lines: { Line },
 	lineCount: number,
@@ -218,28 +220,26 @@ local function lampsOf(container: Instance?): { Lamp }
 		for _, m in container:GetChildren() do
 			local lens = partOf(m:FindFirstChild(R.Lens))
 			if lens ~= nil then
-				table.insert(
-					out,
-					{ part = lens, light = lens:FindFirstChildWhichIsA("Light"), beams = {}, targets = {} }
-				)
+				table.insert(out, { part = lens, light = lens:FindFirstChildWhichIsA("Light") })
 			end
 		end
 	end
 	return out
 end
 
-local function lasersOf(rig: Instance): { Lamp }
-	local lasers = lampsOf(rig:FindFirstChild(R.Lasers))
-	for _, l in lasers do
+local function lasersOf(rig: Instance): { LaserSystem.Unit }
+	local lasers: { LaserSystem.Unit } = {}
+	for _, l in lampsOf(rig:FindFirstChild(R.Lasers)) do
+		local beams: { LaserSystem.Bound } = {}
 		for _, c in l.part:GetChildren() do
-			if c:IsA("Beam") then
-				table.insert(l.beams, c)
-			elseif c:IsA("Attachment") and c:GetAttribute(R.Index) then
-				l.targets[attr(c, R.Index)] = c
-			elseif c:IsA("Attachment") and c.Name == R.Origin then
-				l.origin = c
+			local target = if c:IsA("Beam") then c.Attachment1 else nil
+			local k = if target ~= nil then target:GetAttribute(R.Index) else nil
+			if c:IsA("Beam") and target ~= nil and type(k) == "number" then
+				beams[k] = { beam = c, target = target }
 			end
 		end
+		local origin = attachmentOf(l.part:FindFirstChild(R.Origin))
+		table.insert(lasers, LaserSystem.unit(l.part, if origin ~= nil then origin.Position else Vector3.zero, beams))
 	end
 	return lasers
 end
@@ -347,6 +347,7 @@ function ClubRigFixtures.find(rig: Instance, script: Instance, clubLife: Instanc
 		heads = heads,
 		strobes = strobes,
 		lasers = lasers,
+		laserAim = LaserAims.club(cfg),
 		walls = walls,
 		lines = lines,
 		lineCount = lineCount,

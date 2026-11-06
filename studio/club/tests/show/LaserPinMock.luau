@@ -256,6 +256,13 @@ local function makeWorld(): (World, { [string]: any })
 		Vector3 = { new = v3, zero = v3(0, 0, 0) },
 		CFrame = { new = cframe },
 		Color3 = { new = rgb },
+		-- a warning is no write: the trace leaves it out
+		warn = function(_message: string) end,
+		RaycastParams = {
+			new = function(): any
+				return world.params("unset")
+			end,
+		},
 		NumberSequence = {
 			new = function(value: number): any
 				madeLevels += 1

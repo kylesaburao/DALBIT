@@ -4,7 +4,7 @@
 -- properties written with their last value that frame, sorted by name, each Raycast's from, direction and params, and
 -- how many sequences each frame made. Run from the
 -- repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_pin.luau studio/club/client/ClubRigLasers.luau studio/club/client/RaveRigLasers.luau
+--     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_pin.luau studio/club/client/ClubRigLasers.luau studio/club/client/LaserAims.luau studio/club/client/LaserSystem.luau studio/club/client/BeamCast.luau
 -- The runner passes the sources in as `...`, in SOURCE_ORDER's order. It prints one line per case and ends with the
 -- totals; it exits with an error when a case fails. On any failure it prints each failing case's first differing line,
 -- then today's whole trace between TRACE_BEGIN and TRACE_END, which is what GOLDEN holds. The rig's numbers are the
@@ -14,7 +14,7 @@ local ClubRave = require("../../client/ClubRave")
 local RoomNames = require("../../client/Show/RoomNames")
 local BuildNames = require("../../../build/BuildNames")
 
-local SOURCE_ORDER = { "ClubRigLasers", "RaveRigLasers" }
+local SOURCE_ORDER = { "ClubRigLasers", "LaserAims", "LaserSystem", "BeamCast" }
 local sourceTexts = { ... }
 local sources: { [string]: string } = {}
 for i, name in SOURCE_ORDER do
@@ -24,7 +24,8 @@ local modules, world = LaserPinMock.load(sources)
 
 -- the entries under test: the step ClubRig's Build file calls, and the functions of the rave's frames
 local Club = modules.ClubRigLasers
-local Rave = modules.RaveRigLasers
+local Rave = modules.LaserAims
+local LaserSystem = modules.LaserSystem
 
 local v3, cframe, rgb = world.v3, world.cframe, world.rgb
 local Role = RoomNames.ColourRole
@@ -59,7 +60,7 @@ local RIG = table.freeze({
 	white = rgb(1, 0.95, 0.9),
 	lensWhite = rgb(0.9, 0.9, 0.8),
 })
-local BUILT_BEAM = rgb(0.1, 0.25, 1)
+local BUILT_BEAM = "CS(built)"
 local BUILT_LENS = rgb(0.1, 0.2, 0.9)
 local BUILT_LENS_T = 0.15
 local W0, W1 = 0.2, 0.5
@@ -113,7 +114,7 @@ local function unit(name: string, at: any, origin: any?, beams: number): any
 	}
 	for k = 1, beams do
 		u.beams[k] = world.part(name .. ".B" .. k, { Color = BUILT_BEAM, Width0 = W0, Width1 = W1 })
-		u.targets[k] = world.part(name .. ".T" .. k, {})
+		u.targets[k] = world.part(name .. ".T" .. k, { Position = v3(0, 0, 0) })
 	end
 	return u
 end
@@ -140,19 +141,28 @@ local function crowd()
 	world.player("Ben", nil)
 end
 
+-- the parts' LaserSystem units
+local function laserUnits(units: { any }): { any }
+	local out = {}
+	for i, u in units do
+		local bound = {}
+		for k, beam in u.beams do
+			bound[k] = { beam = beam, target = u.targets[k] }
+		end
+		out[i] = LaserSystem.unit(u.lens, if u.origin ~= nil then u.origin.Position else v3(0, 0, 0), bound)
+	end
+	return out
+end
+
 -- ClubRig's record over units
 local function clubState(units: { any }, hasLasersModel: boolean): any
 	crowd()
-	local fx = {}
-	for i, u in units do
-		fx[i] = { part = u.lens, origin = u.origin, beams = u.beams, targets = u.targets }
-	end
 	local children = if hasLasersModel then { world.model(BuildNames.Rig.Lasers) } else {}
 	return {
 		cfg = RIG,
 		rig = world.model(BuildNames.Rig.Model, children),
 		script = world.model("ClubScript"),
-		fx = { lasers = fx },
+		fx = { lasers = laserUnits(units), laserAim = Rave.club(RIG) },
 		rays = world.params("clubRays"),
 		exclude = {},
 		t = 0,
@@ -177,14 +187,7 @@ local function raveRig(units: { any }, hasLasersModel: boolean): (any, any, any)
 	c.rays = world.params("raveRays")
 	c.exclude = {}
 	c.lasersModel = if hasLasersModel then world.model(BuildNames.Rig.Lasers) else nil
-	c.lasers = {}
-	for i, u in units do
-		local entries = {}
-		for k, beam in u.beams do
-			entries[k] = { beam = beam, target = u.targets[k], w0 = W0, w1 = W1, built = "CS(built)" }
-		end
-		c.lasers[i] = { lens = u.lens, origin = u.origin, beams = entries, built = BUILT_LENS, rest = BUILT_LENS_T }
-	end
+	c.units = laserUnits(units)
 	local h = Rave.new(world.model("RaveScript"))
 	local ctx: any = { state = {}, accentLight = ACCENT_LIGHT, accentLens = ACCENT_LENS, overLasers = false }
 	return h, ctx, c
