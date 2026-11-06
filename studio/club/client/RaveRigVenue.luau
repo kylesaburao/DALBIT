@@ -26,8 +26,8 @@
 --         deps.beams' headRange where the venue sets one), tracks: Show/TrackData, less the one track key
 --         Workspace's EclipseShowNames.Attr.NoData names (read once here, EclipseShow.withhold, its line warned), so a
 --         Play check runs that key as a listed track with no data.
---     Then every logged track compiles ahead of the frames (session.prepare under the handle's comfort), one a frame,
---     off the frame handler, as the heads' warm-up ran. nil, warned once, with venue.Show.Heads off (the heads keep
+--     The session loads published tracks lazily through PreparedTracks; startup performs no repertoire warm-up.
+--     nil, warned once, with venue.Show.Heads off (the heads keep
 --     today's code and nothing else reads a session yet), a Manifest module that isn't there or a BASELINE source
 --     that can't be made
 --   handle.session    the venue's VenueShow session
@@ -40,7 +40,7 @@
 --                     bus's LED names (EclipseRoom.fixtures for ECLIPSE), which the rig session's RoomBus writes; nil
 --                     with no Room builder (or its module missing) or one that exports no fixtures (SeoulRoom), so the
 --                     LED and VIP writers stay off
---   handle.stop()     the warm-up stops (between tracks)
+--   handle.stop()     the handle lifecycle hook (no background preparation to stop)
 -- State: each handle's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.RaveRigVenue. Mirror of
 -- studio/club/client/RaveRigVenue.luau.
 local ClubRave = require("./ClubRave")
