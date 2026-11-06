@@ -18,7 +18,8 @@
 --     ClubLightsRules.step says runs (nil once over), under reduce motion too. Over is what to show on top of the frame,
 --     nil for nothing, one record reused every frame:
 --       BLACKOUT DROP  dark true and lit false: heads, cones, lasers and strips dark until the rules hand back;
---       STROBE BURST   lit: the strips and bars full for flashOn of each flashGap counted from the cue's At, so every client
+--       STROBE BURST   hold true: the heads, cones, lasers, washes and cabinets stay as they stand, so nothing else flashes
+--                      (the cap counts the whole room); lit: the strips and bars full for flashOn of each flashGap counted from the cue's At, so every client
 --                      flashes together and the cap holds whatever the frame rate; under reduce motion lit stays true,
 --                      steady, with no flash;
 --       LASER SWEEP    lasers: one LaserFrame per projector, every ray lit, moved by RaveLasers.lasers with s.unison at the
@@ -26,7 +27,7 @@
 --                      unit, so every laser takes the same frame), on the track's beats at its tempo. Under reduce motion
 --                      nothing, as ECLIPSE's. No params or projectors warns once and shows nothing.
 -- Flashes: a live press isn't in the show's FlashGuard plan, which is compiled per track from the show's own onsets, so the
--- cap here is this gate, as ClubRig's Strobe cue has its own.
+-- cap here is this gate, the burst's only flash.
 -- Allocation per frame: none. State: each record's own; the module holds none. ModuleScript at
 -- ReplicatedStorage.DalbitClub.StadiumLightsRules. Mirror of studio/club/client/StadiumLightsRules.luau.
 local ClubClientNames = require("./ClubClientNames")
@@ -57,7 +58,7 @@ export type Values = {
 	projectors: { RoomTypes.Projector }?,
 	warn: ClubWarn.Warner,
 }
-export type Over = { dark: boolean, lit: boolean?, lasers: { RoomTypes.LaserFrame }? }
+export type Over = { dark: boolean, hold: boolean, lit: boolean?, lasers: { RoomTypes.LaserFrame }? }
 -- the rays of every projector with one ray count, and the rave state that moves them
 type Bank = { n: number, rays: { RoomTypes.LaserRay }, state: RaveFrame.State }
 export type State = {
@@ -118,7 +119,7 @@ function StadiumLightsRules.new(values: Values): State
 		mapText = nil,
 		banks = banks,
 		frames = frames,
-		over = { dark = false, lit = nil, lasers = nil },
+		over = { dark = false, hold = false, lit = nil, lasers = nil },
 	}
 end
 
@@ -195,13 +196,14 @@ function StadiumLightsRules.step(
 	local track = if s.published.kind ~= nil then trackOf(s, key, pos, read) else nil
 	local cue, kind = ClubLightsRules.step(s.latch, s.published, now, track, ClubLightsConfig)
 	local over = s.over
-	over.dark, over.lit, over.lasers = false, nil, nil
+	over.dark, over.hold, over.lit, over.lasers = false, false, nil, nil
 	if cue == CUE.Off then
 		over.dark, over.lit = true, false
 		return over, kind
 	elseif cue == CUE.Strobe then
 		local at = s.published.at
 		local v = s.values
+		over.hold = true
 		over.lit = calm or (at ~= nil and (now - at) % v.flashGap < v.flashOn)
 		return over, kind
 	elseif kind == K.Sweep and not calm then
