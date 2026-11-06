@@ -264,7 +264,7 @@ function Probe.isolatedStart(): { [string]: any }
 						.. child.Name
 						.. ")\n"
 						.. "local __prepare=__out.prepareData; __out.prepareData=function(...) __c.familyPrepare+=1; return __prepare(...) end\n"
-						.. "local __bind=__out.bind; __out.bind=function(...) local p=__bind(...); local b=table.clone(p); local f=p.prepareCue; b.prepareCue=function(...) __c.cues+=1; return f(...) end; return table.freeze(b) end\nreturn table.freeze(__out)\n"
+						.. "local __bind=__out.bind; __out.bind=function(...) local p=__bind(...); local b=table.clone(p); local f=p.compile; b.compile=function(...) __c.cues+=1; return f(...) end; return table.freeze(b) end\nreturn table.freeze(__out)\n"
 				end
 			end
 			wrapCounter(module(show, "Transitions"), "compile", "transitions", "script.Parent." .. N.Counter)
