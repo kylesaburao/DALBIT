@@ -1,5 +1,37 @@
 # Director handoff
 
+## Live state (2026-11-06, brief 46 active): read this first
+
+Scope: `docs/prompts/46-stadium-lights-lasers.md` (items 1-32). Process: `docs/DIRECTOR.md` "Speed first". It supersedes the
+stop record below, which is history.
+
+- **Rojo (running, connected; don't restart without a reason):** 34872 MOONLIGHT main + auto-pull
+  (`/private/tmp/moonlight-director/autopull.py`), 34873 TestPlace2 at e38c2d5e, 34874 TestPlace at e9c17e36 (obsolete
+  stadium, unused now). Moves: `docs/ops/rojo.md` "Rojo quirks" folder check, then compare a data folder with the disk.
+  `studio/sky/client/BuildVersion.txt` (ignored) is the director's; the auto-pull doesn't update it.
+- **Live in MOONLIGHT, unpublished:** main 96308822. The rig is swapped (e09cb73c): 72 heads, 72 lasers, part locks, song
+  gone. Also the laser system, colours, floor-stop cones, narrow beams (18024ab7), DJ acts, 4 on stage, run speed 1.4,
+  rain fix. **Tell the user not to publish yet:** the DJ swap walks on main fail (NoPath, teleports up to 47.5 studs, a
+  counter empty about 51 s) until b2's fix lands. The user may save.
+- **b2 (club, TestPlace2):** replacing swap walks with anchored bodies on the plan's route, then one Play on TestPlace2 (I
+  move it). Aim spread (items 30, 32): per-head footprints leaning round the ring, Convergence spread, `HeadRange` raised;
+  branch goes to b1, not main. ECLIPSE must stay byte-identical. At about 425k tokens; no replacement near close-out.
+- **b1 (geometry, delivery):** second delivery train, local `b1-46-train` 8cdda414: roof smoothing, item 26 limits,
+  lattice, towers, stage lift removal (item 27), staff B1 PIT stop on the open pit floor (item 28), 15 hanger saddles,
+  laser reach raised. Waits on b2's aim-spread sha, then one regeneration, `--check`, focused suites, gate, release request.
+- **Second delivery turn:** run the folder check; b1 merges; I compare `PreparedNumerics` in MOONLIGHT with disk and heal
+  missing adds with a probe file (reconnect if that fails); then release the writer (sections Production, Stadium, Roof,
+  Towers, Below, as b1 confirms); then one Play in MOONLIGHT, including why lasers 065, 066, 069 miss (streamed-out
+  compounds?), Laser058 clearance, and the expected-diff list. Then tell the user whether it's safe to publish.
+- **Open after that:** the old joints list (6,948 offenders, 1,266 coplanar: scratchpad `joints46/old_items.tsv`) has no
+  owner yet and the user hasn't decided it; b1 owes README, DECISIONS and area files for the rig; ROADMAP row for brief 46;
+  the 12+ `../k-bbq-roblox-b2-46*` worktrees can go after delivery. Unobserved in Play: rays ignoring a character, blue in
+  the stadium.
+- **Waiting on the user:** nothing. They judge the look live after the spread lands. If still bright: ribbon
+  `LightEmission` 1, SpotLight Brightness 3, lasers at 10000 and 5x width.
+- **Corrected claims:** brightness 4 was ECLIPSE's, not the stadium's; a crashed serve isn't lost for good; only a
+  vanishing folder crashes Rojo.
+
 ## STOPPED at the user's request — 2026-11-06
 
 This section supersedes the earlier active checkpoints below. Do not resume work without the user's request.
@@ -39,7 +71,7 @@ user asks the director to stop, or before the session ends or compacts.
 
 ## Next session's scope
 
-STOPPED. Wait for explicit user instruction. See the stop record above; do not automatically continue brief45.
+Brief 46: see the live state at the top.
 
 ## Current state (2026-11-05, brief 45 active)
 
