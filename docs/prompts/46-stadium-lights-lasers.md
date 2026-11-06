@@ -326,3 +326,28 @@ Settled by the director so nothing is left open:
 49. **The stadium's lights are mostly in colour too** (the user, 2026-11-06, the rec: "Mostly colour, like the lasers"). Heads, cones,
     floor pools, strips, bars, tower lines and the rings' undersides take the accent most of the time, with white on hits. Today by
     an offline count, heads are 35% coloured and strips 22%. Stadium only; ECLIPSE doesn't change. Owner: the club builder.
+50. **One renderer for both venues** (the user, 2026-11-06, the rec: "Merge into one renderer"). `VenueRigSession` and `RaveRigSession`
+    become one, so a new show feature reaches both venues and a missing one can't fail silently. The club builder scopes it first
+    and proves ECLIPSE stays identical with the existing comparisons. A gap's quick fix ships first only when it's safe to carry
+    across the merge. Owner: b2.
+51. **Show behaviour gaps** (the user, 2026-11-06, the rec, ticked; `docs/reviews/2026-11-06-stadium-gaps.md`): glowstick colour,
+    strobes on drops, special moments on peaks, lights responding to the stadium's event, Rave and Event laser looks, punchier head
+    flashes, lasers in BASELINE. Owner: b2.
+52. **Lights that never respond** (the same; ticked): head lenses and displays, monitor and sensor lenses go with the show; laser
+    lenses follow their beams; roof uplights and terrace bollards go off by day. Owner: b2.
+53. **DJs and crowd gaps** (the same; ticked): DJ gear and screens animate, a DJ front light, dancers drift and get pushed back, crowd
+    throws on peaks. Owner: b3, with b2 for the front light.
+54. **Smaller gaps** (the same; ticked): haze takes colour and LED lift on each hit (owner b2); no thunder or wet steps under the roof,
+    MOON EVENTS tab and VISIT stamp know the stadium, the stadium's own off switches (owner b3).
+55. **DJ consoles** (b3's questions, the user, 2026-11-06, both the rec): "Both venues animate": DJ screens in both venues get a
+    beat-driven level meter and waveform from one shared client module, a visible change to ECLIPSE that item 50's identity proof
+    must expect. "Add the laptop and headphones": the stadium's console gains them. Goes in the next batched rebuild, with the DJ
+    front light (item 53). Owner: b3; the director batches the rebuild.
+56. **The floor pool is one uploaded gradient image** (the user, 2026-11-06, the rec: "Upload a gradient image"). The Beam fan read as a
+    hard-edged star with dark wedges in Play, not item 34's diffuse gradient. A small radial gradient image replaces the fan. Owner: b2.
+    The user uploads the file; the id goes in `USER_REQUIRED_ACTIONS.md`.
+57. **The next batched rebuild** (the director's list, 2026-11-06): the DJ front light (item 53), the stadium console's laptop and
+    headphones (item 55), roof uplights and terrace bollards tagged for day and night (item 52, `b2-46-gaps52`; Roof and Towers).
+    Owner of the writer's turn: b3, once these are on branches. At the next serve restart: delete the stray
+    `studio/npc/tests/studio/npc/tests/.kitcheck/Kit.luau`, whose folder vanishes.
+58. **Filed from b3's report (2026-11-06):** other PROVISIONAL stand-ins in `seoul_roof`, `seoul_roof_fit` and `seoul_stadium` get settled or removed (owner b3, with item 48; any geometry change comes to the director). DJ screens use `Kit.Display` colours with no venue accent, for now, in both venues (the director's call, for the user to overrule). `ClubThrowConfig.MaxOnFloor` 30 stays shared across venues until a Play shows it's too few.

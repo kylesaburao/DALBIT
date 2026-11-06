@@ -42,7 +42,8 @@
 --   tick      -- (callback(now)) -> disconnect: the runner's clock, now in seconds
 --   adapter   -- the bodies: spawn(lookIndex, at) -> Body? (nil when it fails), walkTo(body, point, done) (a new walk
 --             -- replaces the body's current one; a replaced walk's done may still fire and is ignored), retire(body)
---             -- (out of sight at the exit it stands at), look(arrival) -> lookIndex (the looks provider)
+--             -- (out of sight at the exit it stands at), look(arrival) -> lookIndex (the looks provider); optional
+--             -- at(body) -> Point?: where a body that moves off its arrival spot dances now, for its exit (nil: that spot)
 --   warn      -- (reason, detail?) -> (): ClubWarn's Warner shape, which says each reason and detail once
 -- Leavers go newest arrival first, so the spots nearest the list's start (a ring's centre) keep their dancers; an
 -- arrival takes the first free spot in the list's order.
@@ -66,6 +67,7 @@ export type Adapter = {
 	walkTo: (body: Body, point: Point, done: () -> ()) -> (),
 	retire: (body: Body) -> (),
 	look: (arrival: number) -> number,
+	at: ((body: Body) -> Point?)?,
 }
 export type SpotOpts = { spots: { Point }?, floor: Floor?, spacing: number, inset: number }
 export type Opts = {
@@ -218,7 +220,9 @@ local function leave(d: RunnerData)
 	d.taken[entry.spot] = nil
 	entry.state = STATE.Leaving
 	table.insert(d.leaving, entry)
-	local exit = CrowdFlow.pickExit(o.exits, o.spots[entry.spot])
+	local at = o.adapter.at
+	local now = if at ~= nil then at(entry.body) else nil
+	local exit = CrowdFlow.pickExit(o.exits, if now ~= nil then now else o.spots[entry.spot])
 	if exit == nil then
 		o.warn(REASON.NoExit, o.id)
 		retireLeaver(d, entry)

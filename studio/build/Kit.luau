@@ -8361,7 +8361,21 @@ do
 		accentRest = true,
 	})
 	local STADIUM_ROOF_WIDTH = 1 -- roof_sweep's beam width scale, the other looks' own
-	-- CL.Show with the stadium's laser rows and tuning: every other field is CL.Show's own table
+	-- the stadium's own off switches (brief 46 item 54): hanmadang.Show.Families, set here so a switch moves only this
+	-- venue. The same families as CL.Show.Families (the venues test holds them to it)
+	local STADIUM_FAMILIES = table.freeze({
+		Lasers = true,
+		Loop = true,
+		Haze = true,
+		Blasts = true,
+		Strobes = true,
+		Wash = true,
+		LedWalls = true,
+		Glass = true,
+		Leak = true,
+		Vip = true,
+	})
+	-- CL.Show with the stadium's laser rows and tuning and its own Families: every other field is CL.Show's own table
 	local function stadiumShow()
 		local rooms = table.clone(CL.Show.Rooms)
 		for scene, laser in STADIUM_LASER_ROWS do
@@ -8379,6 +8393,7 @@ do
 		local show = table.clone(CL.Show)
 		show.Rooms = table.freeze(rooms)
 		show.Lasers = table.freeze(lasers)
+		show.Families = STADIUM_FAMILIES
 		return table.freeze(show)
 	end
 	Kit.ShowVenues = table.freeze({
@@ -8420,7 +8435,8 @@ do
 			GuestSet = CL.GuestSet,
 		}),
 		-- the Seoul 2100 stadium 한마당 CONVERGENCE (brief 42), live on ECLIPSE's settings (answers 143 and 144): its Show
-		-- and Rave are ECLIPSE's own tables (Kit.ClubLife.Show and Kit.ClubLife.Rave), so its rig's show (the heads and
+		-- is Kit.ClubLife.Show but for its laser rows and tuning and its own Families (stadiumShow), and its Rave is
+		-- Kit.ClubLife.Rave itself, so its rig's show (the heads and
 		-- the room's lasers, through VenueRigSession on each client) runs ECLIPSE's, and its server crowd and DJs run
 		-- through their Runner switches (VenueStage). Manifest: its manifest builder module in ReplicatedStorage.DalbitClub;
 		-- Room: its room builder module there (SeoulRoom: the laser rows' projectors, no emitters or haze zones); Plan: its
@@ -8537,6 +8553,9 @@ do
 				LeaveRate = LEAVE_RATE,
 				Looks = "SeoulLookData",
 				StartDancing = CL.StartDancing,
+				-- floor spots a drift may range over per dancer: the floor holds far more spots than dancers, so with more
+				-- the crowd would thin out over the bowl; half as many spots again leaves room to drift and keeps it dense
+				DriftRoom = 1.5,
 				Shake = table.freeze({
 					Club = CL.Client.ShakeClub,
 					Pit = CL.Client.ShakePit,
@@ -8655,6 +8674,32 @@ end
 -- the show venue ECLIPSE is (Kit.ShowVenues' key), for the house's NPC scripts, which can't reach VenueNames: the
 -- venue part of the Claims keys of ECLIPSE's dancing spots (ClubSpots.claimKey: "<venue>:<kind>:<index>")
 Kit.ClubLife.Venue = Kit.ShowVenues.eclipse.Id
+-- The DJ screens' level meter and waveform (brief 46 item 55, studio/club/client/DjScreens.client.luau; the rules are
+-- DjScreenLevels'). Read by that client alone, no Build. Spacing is the house's, in the screens' SurfaceGui px.
+Kit.DjScreens = {
+	Near = 60, -- studs from the camera within which a screen shows: the booth from the floor before it, not the room
+	Scan = 0.5, -- seconds between the checks of which screens are near
+	Stadium = Kit.ShowVenues.hanmadang.Id, -- the venue of the stadium's screens
+	CanvasHeight = 16 * Kit.Display.Unit, -- px of a screen's SurfaceGui across its short side; the long side keeps its shape
+	Margin = Kit.Display.Unit, -- px from the screen's edge to its section
+	Padding = Kit.Display.TrackPadding, -- px inside the section, round the row of bars
+	BarGap = Kit.Display.Hairline, -- px between bars
+	MeterBars = 16, -- the level meter's bars, lit out from the row's centre in pairs
+	WaveBars = 24, -- the waveform's bars
+	WaveSteps = 6, -- the heights a waveform bar steps through
+	ColumnsPerBeat = 4, -- waveform columns a beat: how fast the row scrolls
+	Rest = 0.125, -- the meter's level (a share of its row) a pulse falls to
+	Top = 0.875, -- its highest level at full energy: below 1, so a pulse never fills the row
+	EnergyBase = 0.4, -- the share of its height a pulse and a waveform bar keep at no energy
+	Decay = 0.35, -- the share of a pulse (of a beat, on the waveform) in which the level falls by e
+	Steady = 0.5, -- with reduce motion, the level between Rest and the energy's peak where the meter holds
+	WaveJitter = 0.5, -- the share of a waveform bar's height drawn at random, the rest the beat's shape
+}
+assert(
+	Kit.DjScreens.CanvasHeight > 2 * (Kit.DjScreens.Margin + Kit.DjScreens.Padding),
+	"Kit.DjScreens: a screen's margin and padding leave no room for its row"
+)
+assert(Kit.DjScreens.Top < 1, "Kit.DjScreens.Top: a pulse may not fill the meter's row")
 -- a rail spot's key in Claims: this with the spot's index, ClubSpots.railKey's prefix for ECLIPSE (the guest test,
 -- studio/club/tests/guest.luau, checks the two agree)
 Kit.ClubLife.GuestSet.RailKey = Kit.ClubLife.Venue .. ":Rail:"
@@ -9911,7 +9956,7 @@ Kit.Profile = {
 	-- SHIFT (decision 18): clocked in MinMinutes with MinJobs jobs done at least
 	Shift = { MinMinutes = 15, MinJobs = 3 },
 	-- VISIT (decision 18): each area once ever, as the area tests name them
-	VisitAreas = { "HwaMain", "HwaLower", "Umbra", "Eclipse", "Terrace", "SkyGarden", "Street" },
+	VisitAreas = { "HwaMain", "HwaLower", "Umbra", "Eclipse", "Terrace", "SkyGarden", "Stadium", "Street" },
 	-- the STATS tab's three groups in its order (decision 21). shifts sums the per-role counts; venues, celebsMet,
 	-- photocards and umbraFound are read from the visits, the stars met, the album and the UMBRA discovery; the rest
 	-- are Counters

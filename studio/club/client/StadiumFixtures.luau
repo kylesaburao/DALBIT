@@ -1,7 +1,10 @@
 --!strict
--- The stadium rig's drum washes and haze cabinets on the show's frame (brief 46 item 41), for VenueRigSession. Thin Roblox
--- glue over VenueLevel, with no state beyond each handle's. Both are bound by their fixture model's Name (the plan rows'
--- BindingKey, SeoulRoom.keys) through the session's RigWatch, as they stream in and out.
+-- The stadium rig's drum washes and haze cabinets (brief 46 item 41), and its sensors' and monitors' lenses (item 52), on
+-- the show's frame, for VenueRigSession. Thin Roblox glue over VenueLevel, with no state beyond each handle's. Washes and
+-- cabinets are bound by their fixture model's Name (the plan rows' BindingKey, SeoulRoom.keys) through the session's
+-- RigWatch, as they stream in and out. The lenses are every part named BuildNames.Rig.Lens under the model
+-- StadiumRigNames.SensorsModel beside the rig, through a RigWatch of their own: that model stands outside the Atomic rig,
+-- and each sensor's and monitor's own model streams whole, on its own.
 --   StadiumFixtures.new(deps) -> Fixtures
 --     deps.venueId, deps.venue  the venue's id and entry: its Show.Families' Wash and Haze switches (either off: that family
 --                               stays as built, unbound) and its Rave.Haze values
@@ -20,17 +23,24 @@
 --         Range deps.washRange;
 --       - each cabinet on, Rate VenueLevel.hazeRate of the frame's energy (Rave.Haze's Burst and Base, Kit.Detail.HAZE_LIFE),
 --         Brightness its built one * Rave.Haze.Glow * breath, LightEmission Rave.Haze.Emission, its colour Kit.LightColorLed
---         toned Rave.Haze.Tone toward frame.accent. Its shape, life, drift and size stay as built.
---     Warned once each: a family with no fixture bound at its first write, and a wash with no light then
---   StadiumFixtures.rest(f): every bound wash and cabinet back at the values it had when bound (off, as built). A fixture
---     that leaves goes back too, so one that returns is bound at its built values
+--         toned Rave.Haze.Tone toward frame.accent. Its shape, life, drift and size stay as built;
+--       - each sensor's and monitor's lens in the colour wash, Transparency Kit.Detail.LED_DIM * (1 - glow), glow the music's
+--         level in Kit.Detail.BEAM_FADE_STEPS steps with no floor, so they sink in a quiet scene, steady at
+--         Kit.Detail.HALO_GLOW_MIN under reduce motion; written only when it changes.
+--     Warned once each: a family with no fixture bound at its first write, a wash with no light then, and no lens bound then
+--   StadiumFixtures.dark(f): the rig dark or at rest in the show (a staff dark cue, no music): every wash and cabinet back at
+--     its built values, each sensor's and monitor's lens at Kit.Detail.LED_DIM in its built Color (their built look is lit)
+--   StadiumFixtures.rest(f): every bound wash, cabinet and lens back at the values it had when bound (a wash and a cabinet
+--     off, as built). A fixture that leaves goes back too, so one that returns is bound at its built values
 --   StadiumFixtures.counts(f) -> (washes, cabinets): those bound
 -- State: each handle's own; the module holds none. Nothing it sets replicates. ModuleScript at
 -- ReplicatedStorage.DalbitClub.StadiumFixtures. Mirror of studio/club/client/StadiumFixtures.luau.
 -- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau (its header has the sources).
 local ClubWarn = require("./ClubWarn")
+local FixturePose = require("./FixturePose")
 local RigWatch = require("./RigWatch")
 local ShowTypes = require("./Show/ShowTypes")
+local StadiumRigNames = require("./StadiumRigNames")
 local VenueLevel = require("./VenueLevel")
 local VenueShow = require("./VenueShow")
 local BuildNames = require("../DalbitShared/BuildNames")
@@ -67,12 +77,18 @@ type Cabinet = {
 	emission: number,
 	tone: ColorSequence?,
 }
+-- a sensor's or monitor's lens and its built values
+type Sensor = { part: BasePart, transparency: number, color: Color3 }
 export type Fixtures = {
 	deps: Deps,
 	washKeys: { [string]: boolean },
 	cabinetKeys: { [string]: boolean },
 	washes: { [BasePart]: Wash },
 	cabinets: { [ParticleEmitter]: Cabinet },
+	sensors: { [BasePart]: Sensor },
+	-- what the lenses last took (nil: the next write lands whatever it is)
+	sensorT: number?,
+	sensorColour: Color3?,
 	tones: { [string]: ColorSequence? },
 	warnOnce: ClubWarn.Warner,
 	written: boolean,
@@ -198,6 +214,41 @@ local function dropCabinet(f: Fixtures, inst: Instance)
 	end
 end
 
+local function takeSensor(f: Fixtures, inst: Instance)
+	if inst.Name == LENS and inst:IsA("BasePart") then
+		f.sensors[inst] = { part = inst, transparency = inst.Transparency, color = inst.Color }
+		f.sensorT = nil
+	end
+end
+
+local function restoreSensor(s: Sensor)
+	s.part.Transparency, s.part.Color = s.transparency, s.color
+end
+
+local function dropSensor(f: Fixtures, inst: Instance)
+	if inst:IsA("BasePart") and f.sensors[inst] ~= nil then
+		restoreSensor(f.sensors[inst])
+		f.sensors[inst] = nil
+	end
+end
+
+-- the lenses bound as the model beside the rig and its sensors stream in, or warned with no section to find it in
+local function watchSensors(f: Fixtures)
+	local watch = f.deps.watch
+	local home = watch.rig.Parent
+	if home == nil then
+		f.warnOnce("the rig has no section, so no sensors; their lenses stay as built", f.deps.venueId)
+		return
+	end
+	RigWatch.whenChild(watch.scope, home, StadiumRigNames.SensorsModel, function(model: Instance)
+		RigWatch.add(RigWatch.new(model, watch.scope), function(inst: Instance)
+			takeSensor(f, inst)
+		end, function(inst: Instance)
+			dropSensor(f, inst)
+		end)
+	end)
+end
+
 function StadiumFixtures.new(deps: Deps): Fixtures
 	local families = deps.venue.Show.Families
 	local f: Fixtures = {
@@ -206,6 +257,9 @@ function StadiumFixtures.new(deps: Deps): Fixtures
 		cabinetKeys = setOf(deps.keys.cabinets),
 		washes = {},
 		cabinets = {},
+		sensors = {},
+		sensorT = nil,
+		sensorColour = nil,
 		tones = tonesOf(deps.accents, deps.venue.Rave.Haze.Tone),
 		warnOnce = ClubWarn.new(MODULE, deps.warn),
 		written = false,
@@ -224,6 +278,7 @@ function StadiumFixtures.new(deps: Deps): Fixtures
 			dropCabinet(f, inst)
 		end)
 	end
+	watchSensors(f)
 	return f
 end
 
@@ -240,10 +295,29 @@ local function warnEmpty(f: Fixtures)
 	if families.Haze == true and cabinets == 0 then
 		f.warnOnce("no haze cabinet is bound yet (not streamed in, or built under other names)", f.deps.venueId)
 	end
+	if next(f.sensors) == nil then
+		f.warnOnce(
+			"no sensor or monitor lens is bound yet (not streamed in, or built under other names)",
+			f.deps.venueId
+		)
+	end
 	for _, wash in f.washes do
 		if wash.lit == nil then
 			f.warnOnce("a drum wash's lens has no SpotLight yet; it shows the lens alone", wash.lens.Name)
 		end
+	end
+end
+
+-- the lenses at glow in colour, written only when either changed
+local function writeSensors(f: Fixtures, colour: Color3, glow: number)
+	local D = Kit.Detail
+	local t = D.LED_DIM * (1 - FixturePose.level(glow, D.BEAM_FADE_STEPS))
+	if t == f.sensorT and colour == f.sensorColour then
+		return
+	end
+	f.sensorT, f.sensorColour = t, colour
+	for _, s in f.sensors do
+		s.part.Transparency, s.part.Color = t, colour
 	end
 end
 
@@ -278,14 +352,33 @@ function StadiumFixtures.write(f: Fixtures, frame: VenueShow.Frame, wash: ShowTy
 			c.tone, e.Color = tone, tone
 		end
 	end
+	writeSensors(f, colour, if calm then D.HALO_GLOW_MIN else level)
 end
 
-function StadiumFixtures.rest(f: Fixtures)
+-- every wash and cabinet at its built values
+local function restFamilies(f: Fixtures)
 	for _, w in f.washes do
 		restoreWash(w)
 	end
 	for _, c in f.cabinets do
 		restoreCabinet(c)
+	end
+end
+
+function StadiumFixtures.dark(f: Fixtures)
+	restFamilies(f)
+	f.sensorT, f.sensorColour = nil, nil
+	local dim = Kit.Detail.LED_DIM
+	for _, s in f.sensors do
+		s.part.Transparency, s.part.Color = dim, s.color
+	end
+end
+
+function StadiumFixtures.rest(f: Fixtures)
+	restFamilies(f)
+	f.sensorT, f.sensorColour = nil, nil
+	for _, s in f.sensors do
+		restoreSensor(s)
 	end
 end
 

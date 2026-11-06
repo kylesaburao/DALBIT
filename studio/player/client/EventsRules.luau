@@ -13,9 +13,11 @@
 --                                          -- count starts at 1, so none is 0) from tonight's on: { night, when,
 --                                          -- ahead }, `night` its NightNumber, `when` Tonight, Tomorrow or InNights
 --                                          -- and `ahead` the nights after tonight's (0: tonight)
---   EventsRules.status(on, locked, T)      -- the EVENT section: { state, source?, ends? }: Off alone while SkySync's
---                                          -- Event is off; on and locked (the event night's own) Automatic and
---                                          -- EndsAutomatic; on and not locked, Staff and EndsStaff
+--   EventsRules.status(on, locked, T, venueOn)
+--                                          -- the EVENT section: { state, source?, ends? }: Off alone while SkySync's
+--                                          -- Event is off and no venue's own event is on (venueOn); the house's on and
+--                                          -- locked (the event night's own) Automatic and EndsAutomatic; else, the
+--                                          -- house's or a venue's (staff start those), Staff and EndsStaff
 --                                          -- (`ends` the value of the tab's EndsLabel row)
 --   EventsRules.clock(clockTime, T)        -- Lighting.ClockTime (hours, 0..24) as ClockFormat's hour and minute
 --   EventsRules.weather(level, T)          -- the rain level (0..1) as Rain over RainAbove, else Clear
@@ -54,10 +56,10 @@ function EventsRules.schedule(count: number, dark: boolean, cadence: number, row
 	return out
 end
 
-function EventsRules.status(on: boolean, locked: boolean, T: Words): Status
-	if not on then
+function EventsRules.status(on: boolean, locked: boolean, T: Words, venueOn: boolean?): Status
+	if not on and venueOn ~= true then
 		return { state = T.Off }
-	elseif locked then
+	elseif on and locked then
 		return { state = T.On, source = T.Automatic, ends = T.EndsAutomatic }
 	end
 	return { state = T.On, source = T.Staff, ends = T.EndsStaff }

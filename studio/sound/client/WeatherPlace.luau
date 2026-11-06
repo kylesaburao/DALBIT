@@ -2,14 +2,17 @@
 -- Where a point is, for the weather sounds (brief 34 items 4 and 6): ProfileAreas' area for a world point, from the
 -- boxes the server publishes on ReplicatedStorage.SoundSync.Weather.Areas (ServerScriptService.DalbitSound
 -- .WeatherSound), tried in their Order. The boxes are read once, on the first call that finds them; until the server
--- has published them every point is unplaced.
+-- has published them every point is unplaced. Under the Seoul stadium's roof is the rain's own rule (the sky's
+-- DryZoneLive, brief 42 answer 129): no box, since the areas there also hold the site's open air.
 --   WeatherPlace.new(soundSync) -> Place
 --   place.areaAt(p) -> (area, ready)  the area's name (WeatherSoundNames.Area) or nil outside every box, and whether
 --                                     the boxes were there to ask (false: not published yet, the area is nil)
+--   place.roofedAt(p) -> boolean      whether p is under the stadium's roof, where the rain doesn't fall
 -- ModuleScript at ReplicatedStorage.DalbitSound.WeatherPlace. Mirror of studio/sound/client/WeatherPlace.luau in the
 -- project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local DryZoneLive = require("../DalbitSky/DryZoneLive")
 local N = require("./WeatherSoundNames")
 
 -- the profile's place helper's type from its static path; the runtime require below waits for it by name
@@ -20,6 +23,7 @@ local ProfileAreas =
 export type Box = { area: string, min: Vector3, max: Vector3 }
 export type Place = {
 	areaAt: (p: Vector3) -> (string?, boolean),
+	roofedAt: (p: Vector3) -> boolean,
 }
 
 local WeatherPlace = {}
@@ -61,7 +65,11 @@ function WeatherPlace.new(soundSync: Instance): Place
 		end
 		return ProfileAreas.areaOf(p, boxes), true
 	end
-	return { areaAt = areaAt }
+	local roof = DryZoneLive.new("DalbitSound.WeatherPlace")
+	local function roofedAt(p: Vector3): boolean
+		return roof.dry(p.X, p.Y, p.Z)
+	end
+	return { areaAt = areaAt, roofedAt = roofedAt }
 end
 
 return table.freeze(WeatherPlace)

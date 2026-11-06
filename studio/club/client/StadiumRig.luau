@@ -9,8 +9,7 @@
 --   StadiumRig.new(root, deps) -> Rig
 --     the rig over root (the rig model), its fixture models present now bound at the first frame. deps.manifest is the
 --     venue's manifest (its heads by bindingKey and fixture id), deps.heads and deps.lasers their values
---     (StadiumHeads.Values, LaserFan.Values; each head bound with deps.heads.angle), deps.headWhite the bus's
---     head whites by manifest index (the bus's numbering; read each frame), deps.cones the venue's cone
+--     (StadiumHeads.Values, LaserFan.Values; each head bound with deps.heads.angle), deps.cones the venue's cone
 --     values (StadiumCones.Values; nil: no drawn cones, the heads' built beams as they are), deps.bodies the NPC body
 --     folders' names, which no cone or laser ray stops on (with every character: BeamCast.characters), deps.warn Roblox's warn
 --     (each reason warned once). With cones, StadiumCones.new makes their folder now; each head bound gets its cone
@@ -18,7 +17,7 @@
 --     (StadiumLaserStops.new, its extra folder the cones'), and deps.plan their scan and head clip (LaserFan.new)
 --   StadiumRig.watch(rig, scope)
 --     the rig's DescendantAdded and DescendantRemoving connected into scope: a fixture model whose parts change is
---     bound again at the next frame (its pose kept), one that left the rig dropped; and the section's (the rig's
+--     bound again at the next frame (its pose and built looks kept), one that left the rig dropped, its look back as built; and the section's (the rig's
 --     parent) ChildAdded and ChildRemoved, since a compound's streaming changes the lasers' stops; and Players'
 --     PlayerAdded, each player's CharacterAdded and workspace's ChildAdded of a deps.bodies folder, which list the cones
 --     (StadiumCones.relist) and the lasers' stops again, so a ray's lists cost nothing per frame
@@ -33,7 +32,8 @@
 --     over.lasers are written in place of the room's laser frames; over.hold (STROBE BURST) writes no head, cone or laser
 --     at all, so each stays exactly as it stands, its level, pose and colour, and nothing there can pulse
 --   StadiumRig.rest(rig)
---     every head at its rest and dark (its cone dark), every laser dark with its beams' ends as built: the rig as built
+--     every head dark (its cone dark) and at its rest, its lens and Display as built, every laser dark with its beams' ends
+--     and its lens as built: the rig as built
 --   StadiumRig.close(rig)
 --     the cones' instances destroyed (StadiumCones.close), each carrier taken off its head; nothing for a rig with no
 --     cones. VenueRigSession's scope runs it at stop
@@ -70,7 +70,6 @@ export type Deps = {
 	manifest: ShowTypes.Manifest,
 	heads: StadiumHeads.Values,
 	lasers: LaserFan.Values,
-	headWhite: { [number]: boolean },
 	cones: StadiumCones.Values?,
 	plan: Plan?,
 	dryZone: StadiumLaserStops.DryZone?,
@@ -260,6 +259,9 @@ local function bind(rig: Rig, model: Model)
 			rig.heads[index] = new
 		else
 			rig.heads[index] = nil
+			if old ~= nil then
+				StadiumHeads.built(old)
+			end
 		end
 		local cones = rig.cones
 		if cones ~= nil and new ~= nil then
@@ -270,12 +272,15 @@ local function bind(rig: Rig, model: Model)
 		return
 	end
 	local old = rig.lasers[model.Name]
-	local new = if inRig then LaserFan.bind(rig.fan, model) else nil
+	local new = if inRig then LaserFan.bind(rig.fan, model, old) else nil
 	rig.laserCount += (if new ~= nil then 1 else 0) - (if old ~= nil then 1 else 0)
 	if new ~= nil then
 		rig.lasers[model.Name] = new
 	else
 		rig.lasers[model.Name] = nil
+		if old ~= nil then
+			LaserFan.rest(rig.fan, old)
+		end
 	end
 end
 
@@ -323,7 +328,7 @@ local function heads(rig: Rig, frame: VenueShow.Frame, colours: VenueColours.Col
 		headsDark(rig, frame, dt)
 		return
 	end
-	local values, cones, whites = rig.deps.heads, rig.cones, rig.deps.headWhite
+	local values, cones = rig.deps.heads, rig.cones
 	if frame.headCount == 0 then
 		if rig.headsLit then
 			rig.headsLit = false
@@ -332,13 +337,13 @@ local function heads(rig: Rig, frame: VenueShow.Frame, colours: VenueColours.Col
 		return
 	end
 	rig.headsLit = true
+	local colour = VenueColours.head(colours)
 	for i = 1, frame.headCount do
 		local intent = frame.heads[i]
 		local index = rig.byId[intent.fixtureId]
 		local h = if index ~= nil then rig.heads[index] else nil
 		if index ~= nil and h ~= nil then
 			local moved = StadiumHeads.step(h, intent, dt, rig.parts, rig.frames)
-			local colour = VenueColours.head(colours, whites[index] == true, intent.color)
 			StadiumHeads.light(h, intent, colour, values, rig.seq)
 			if cones ~= nil then
 				StadiumCones.update(cones, index, h, moved, dt, rig.parts, rig.frames, rig.seq)
@@ -408,10 +413,10 @@ end
 
 function StadiumRig.rest(rig: Rig)
 	refresh(rig)
+	darkHeads(rig)
 	for _, h in rig.heads do
 		StadiumHeads.rest(h, rig.parts, rig.frames)
 	end
-	darkHeads(rig)
 	for _, l in rig.lasers do
 		LaserFan.rest(rig.fan, l)
 	end

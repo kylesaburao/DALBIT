@@ -18,8 +18,8 @@ return table.freeze({
 	-- seconds into the throw where its Release marker sits: the stick leaves then if no marker fires first, or if the
 	-- animation does not load
 	ReleaseTime = 0.45,
-	NpcThrows = { min = 2, max = 4 }, -- pit dancers holding sticks who throw one on a peak drop
-	NpcSpread = math.rad(25), -- radians either side of the line to the pit's centre an NPC's throw may stray
+	NpcThrows = { min = 2, max = 4 }, -- a venue's dancers holding sticks who throw one on a peak drop
+	NpcSpread = math.rad(25), -- radians either side of the line to the floor's centre an NPC's throw may stray
 	NpcLift = 0.35, -- an NPC's aim rises this much per stud ahead (a camera look vector does the same for a player)
 	WarnGap = 30, -- seconds between two warnings for the same reason
 })
