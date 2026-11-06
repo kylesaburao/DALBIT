@@ -2336,3 +2336,5 @@ Spec: `docs/prompts/46-stadium-lights-lasers.md`. The show client's calls.
 9. Three old ECLIPSE laser bugs fixed in the move (the user: "Stop carrying over old bugs/test errors, and fix them
    too"): `clearColours` marks the written keys stale, so new values show at once; `writeClub` at Blue hands back the
    built colours, once; `write` sizes its arrays from the largest unit.
+10. One edge of the laser move differs from before and can't be seen: a club fan whose ease rounds to level 0 now turns its
+    beams off, where they stayed on at Transparency 1.
