@@ -6,22 +6,30 @@
 --   LaserFan.new(deps) -> Fan
 --     deps.values the laser values (Values), deps.seq a beam's Transparency by full transparency and level step,
 --     deps.paramsFor a laser's raycast params by its model's name (StadiumLaserStops.paramsFor), deps.limit the streaming
---     limit (BeamLimit; nil: none), wrapped here once as the Drive's Limit; deps.warn says each reason once
+--     limit (BeamLimit; nil: none), wrapped here once as the Drive's Limit, deps.plan the venue's plan (the rows' Aim by
+--     BindingKey, the floor's centre, LaserMinZ and Landings); deps.warn says each reason once. With no values.scan or no plan it
+--     warns once and every laser runs its built fan
 --   LaserFan.bind(fan, model) -> Laser?
 --     the laser's record: its beams by their Attachment1's number, each one's built end as a plan yaw, a level reach and
---     a rise from the Origin (world studs), and the fan from its first and last beams (FixturePose.fan). nil (not a
---     laser) when the model has no Lens with an Origin and a first target; warned once when it has a target its beams
---     don't reach in order
+--     a rise from the Origin (world studs), the fan from its first and last beams (FixturePose.fan), and its scan: the
+--     bearing from its lens to the bowl's centre and its class's window (LaserScan), read here once. A laser whose row
+--     has no class warns once and runs its built fan. nil (not a laser) when the model has no Lens with an Origin and a
+--     first target; warned once when it has a target its beams don't reach in order
 --   LaserFan.write(fan, l, f, colours, dt)
 --     the room's laser frame f on the laser through LaserSystem.drive. Beam k from ray k: its level FixturePose.rayLevel,
---     on while over 0. A lit beam's Transparency is seq(values.laserT, level), its Brightness values.brightness times
---     f.brightness, its width values.width times f.width, its colour VenueColours.ray of colours (a ColorSequence made
---     once per colour), with values.emission as its LightEmission where set. Its line runs from the origin along the
---     ray's x across the built fan (FixturePose.rayYaw) at its built rise over its built reach, as long as built; the
---     ray's y is not read. It casts when x changed, or values.refresh seconds (dt adds them up while lit; nil: only on a
---     change) after its last cast, or on its first lit frame; a dark beam doesn't cast. Its end moves when the yaw
---     changed or the length moved by values.step. The rise is fixed and a cast only shortens the line, so no point of a
---     beam goes under the lower of its origin and its built end, which the build clips at LaserMinZ
+--     on while over 0. A lit beam's Transparency is seq(values.laserT, level), its Brightness values.brightness (showing
+--     a colour, not the palette's white: values.brightnessColour where set) times f.brightness, its width values.width times f.width, its colour VenueColours.ray of colours (a ColorSequence made
+--     once per colour), with values.emission as its LightEmission where set. With a scan its line runs from the origin at
+--     the yaw from the ray's x across the window's pan either side of the bearing (FixturePose.rayYaw) and the elevation
+--     from the ray's y through the window (LaserScan.pitch), at most values.reach long (nil: as long as built), wherever
+--     the lens faces: all of this is the end attachment's place in lens space, so no built part turns. It casts when x or
+--     y changed, or values.refresh seconds (dt adds them up while lit; nil: only on a change) after its last cast, or on
+--     its first lit frame; a dark beam doesn't cast. Its end moves when the aim changed or the length moved by
+--     values.step. The cast runs only as far as BeamLimit.aboveHeads allows at the plan's LaserMinZ and
+--     BeamLimit.clearOfLandings at its landings, its own pylon's too, so a beam aimed down ends there, still moving, and
+--     no point of a beam goes through a standing head; a cast only shortens the line. A Speaker laser fires at this aim, not
+--     at its speaker. With no scan its
+--     line runs across the built fan at its built rise, as long as built, and y is not read
 --   LaserFan.dark(fan, l)
 --     every beam off, the ends kept; each casts again on its next lit frame
 --   LaserFan.rest(fan, l)
@@ -31,6 +39,7 @@
 -- Test: studio/club/tests/show/laser_fan.luau.
 local BeamLimit = require("./BeamLimit")
 local FixturePose = require("./FixturePose")
+local LaserScan = require("./LaserScan")
 local LaserSystem = require("./LaserSystem")
 local StadiumRigNames = require("./StadiumRigNames")
 local VenueColours = require("./VenueColours")
@@ -40,18 +49,23 @@ local BuildNames = require("../DalbitShared/BuildNames")
 
 local R = BuildNames.Rig
 local PREFIX = StadiumRigNames.TargetPrefix
-local NO_X = math.huge -- a ray x no ray has (rays run -1..1), so the first aim always lands
+local NO_RAY = math.huge -- a ray x and y no ray has (they run -1..1 and 0..1), so the first aim always lands
 
--- the values a laser's beams read: their Transparency at full, the Brightness and width scales, the level's steps,
--- their LightEmission (nil: the built one), a still beam's seconds between casts and the least length change written
+-- the values a laser's beams read: their Transparency at full, the Brightness and width scales (brightnessColour, a
+-- coloured beam's Brightness; nil: brightness), the level's steps,
+-- their LightEmission (nil: the built one), a still beam's seconds between casts, the least length change written, the
+-- classes' scans (nil: every laser's built fan) and a scanning beam's longest length (nil: as long as built)
 export type Values = {
 	laserT: number,
 	brightness: number,
+	brightnessColour: number?,
 	width: number,
 	steps: number,
 	emission: number?,
 	refresh: number?,
 	step: number?,
+	scan: LaserScan.Classes?,
+	reach: number?,
 }
 export type Seq = (t: number, level: number) -> NumberSequence
 export type Warn = (key: string, message: string) -> ()
@@ -60,27 +74,42 @@ export type Deps = {
 	seq: Seq,
 	paramsFor: (name: string) -> RaycastParams,
 	limit: BeamLimit.Limit?,
+	plan: LaserScan.Plan?,
 	warn: Warn,
 }
--- what the aim keeps per beam: the built reach, rise and length, the last x and its lens-local direction, and whether a
--- cast is due whatever x does
+-- what the aim keeps per beam: the built reach, rise and length, the last x and y with their lens-local direction and
+-- longest length, and whether a cast is due whatever the ray does
 type FanBeam = {
 	reach: number,
 	rise: number,
 	full: number,
 	x: number,
+	y: number,
 	dir: Vector3?,
+	max: number,
 	due: boolean,
 }
+-- a scanning laser's aim: the bearing to the bowl's centre and its class's window
+type Scan = { bearing: number, window: LaserScan.Window }
 export type Laser = {
 	name: string,
 	unit: LaserSystem.Unit,
 	beams: { FanBeam },
 	centre: number,
 	half: number,
+	scan: Scan?,
+	-- the origin in the world
+	from: Vector3,
 }
 export type Fan = {
 	warn: Warn,
+	values: Values,
+	plan: LaserScan.Plan?,
+	-- each row's Aim by BindingKey, from the plan once
+	aims: { [string]: string },
+	-- LaserMinZ as a world height (nil: no plan, no clip), and the plan's landings
+	minY: number?,
+	landings: { BeamLimit.Landing },
 	aim: LaserSystem.Aim,
 	drive: LaserSystem.Drive,
 	-- the one unit drive runs over, and what the aim reads during LaserFan.write
@@ -108,16 +137,32 @@ local function keyOf(fan: Fan, colour: ShowTypes.Vec3): string
 	return key
 end
 
--- beam k's lens-local direction at the ray's x, kept until x changes
-local function dirAt(l: Laser, e: FanBeam, x: number): Vector3
+-- the beam's world unit direction at the ray's x and y (y only with a scan), and its longest length before the clip
+local function worldAt(fan: Fan, l: Laser, e: FanBeam, x: number, y: number): (Vector3, number)
+	local scan = l.scan
+	if scan == nil then
+		local yaw = FixturePose.rayYaw(x, l.centre, l.half)
+		return Vector3.new(e.reach * math.cos(yaw), e.rise, -e.reach * math.sin(yaw)).Unit, e.full
+	end
+	local window = scan.window
+	local yaw = FixturePose.rayYaw(x, scan.bearing, window.pan)
+	local dx, dy, dz = LaserScan.direction(yaw, LaserScan.pitch(window, y))
+	local reach = fan.values.reach
+	return Vector3.new(dx, dy, dz), if reach ~= nil then reach else e.full
+end
+
+-- beam k's lens-local direction and longest length at the ray's x and y, kept until either changes
+local function aimAt(fan: Fan, l: Laser, e: FanBeam, x: number, y: number): Vector3
 	local dir = e.dir
-	if dir ~= nil and x == e.x then
+	if dir ~= nil and x == e.x and y == e.y then
 		return dir
 	end
-	local yaw = FixturePose.rayYaw(x, l.centre, l.half)
-	local world = Vector3.new(e.reach * math.cos(yaw), e.rise, -e.reach * math.sin(yaw)).Unit
+	local world, max = worldAt(fan, l, e, x, y)
+	local minY, from = fan.minY, l.from
+	local above = if minY ~= nil then BeamLimit.aboveHeads(from.Y, world.Y, max, minY) else max
 	local made = l.unit.lens.CFrame:VectorToObjectSpace(world)
 	e.dir = made
+	e.max = BeamLimit.clearOfLandings(fan.landings, from.X, from.Y, from.Z, world.X, world.Y, world.Z, above)
 	return made
 end
 
@@ -137,26 +182,52 @@ local function shoot(fan: Fan, values: Values, seq: Seq, out: LaserSystem.Shot, 
 	local b = u.beams[k]
 	b.since += fan.dt
 	local refresh = values.refresh
-	local fire = e.due or ray.x ~= e.x or (refresh ~= nil and b.since >= refresh)
-	out.dir = dirAt(l, e, ray.x)
-	e.x = ray.x
+	local y = if l.scan ~= nil then ray.y else e.y
+	local fire = e.due or ray.x ~= e.x or y ~= e.y or (refresh ~= nil and b.since >= refresh)
+	out.dir = aimAt(fan, l, e, ray.x, y)
+	e.x, e.y = ray.x, y
 	if fire then
 		b.since, e.due = 0, false
 	end
-	out.level, out.max, out.fire = q, e.full, fire
+	out.level, out.max, out.fire = q, e.max, fire
 	out.t = seq(values.laserT, q)
-	out.brightness = values.brightness * f.brightness
+	local colour = VenueColours.ray(colours, ray.role)
+	local tinted = values.brightnessColour
+	local brightness = if tinted ~= nil and colour ~= colours.palette.white then tinted else values.brightness
+	out.brightness = brightness * f.brightness
 	out.width = values.width * f.width
-	out.key = keyOf(fan, VenueColours.ray(colours, ray.role))
+	out.key = keyOf(fan, colour)
+end
+
+-- each row's Aim by BindingKey
+local function aimsOf(plan: LaserScan.Plan?): { [string]: string }
+	local aims: { [string]: string } = {}
+	if plan ~= nil then
+		for _, row in plan.Production.Fixtures do
+			local aim = row.Aim
+			if aim ~= nil then
+				aims[row.BindingKey] = aim
+			end
+		end
+	end
+	return aims
 end
 
 function LaserFan.new(deps: Deps): Fan
-	local values, seq, paramsFor, limit = deps.values, deps.seq, deps.paramsFor, deps.limit
+	local values, seq, paramsFor, limit, plan = deps.values, deps.seq, deps.paramsFor, deps.limit, deps.plan
 	local fan: Fan
 	local sequences: { [string]: ColorSequence } = {}
 	local step = values.step
+	if plan == nil or values.scan == nil then
+		deps.warn("scan", "the lasers have no scan values or no plan; each runs its built fan")
+	end
 	fan = {
 		warn = deps.warn,
+		values = values,
+		plan = plan,
+		aims = aimsOf(plan),
+		minY = if plan ~= nil then plan.Root.z + plan.Production.LaserMinZ else nil,
+		landings = if plan ~= nil then BeamLimit.landings(plan.Production.Landings, plan.Root.z) else {},
 		aim = function(out: LaserSystem.Shot, _: number, u: LaserSystem.Unit, k: number, _: number)
 			shoot(fan, values, seq, out, u, k)
 		end,
@@ -240,6 +311,22 @@ local function boundOf(fan: Fan, model: Model, lens: Instance): { LaserSystem.Bo
 	return bound
 end
 
+-- the laser's scan from a lens whose origin stands at from, or nil: the fan has none, or (warned) its row has no class
+local function scanOf(fan: Fan, name: string, from: Vector3): Scan?
+	local classes, plan = fan.values.scan, fan.plan
+	if classes == nil or plan == nil then
+		return nil
+	end
+	local aim: string? = fan.aims[name]
+	local window = if aim ~= nil then LaserScan.window(classes, plan.Production.Names.LaserAim, aim) else nil
+	if window == nil then
+		fan.warn(name .. ":scan", "laser " .. name .. " has no scan class in the plan; it runs its built fan")
+		return nil
+	end
+	local centre = plan.Production.Spots.Floor.Centre
+	return { bearing = LaserScan.bearing(from.X, from.Z, centre.x, centre.y), window = window }
+end
+
 function LaserFan.bind(fan: Fan, model: Model): Laser?
 	local lens = model:FindFirstChild(R.Lens)
 	local origin = if lens ~= nil then lens:FindFirstChild(R.Origin) else nil
@@ -264,8 +351,10 @@ function LaserFan.bind(fan: Fan, model: Model): Laser?
 			reach = math.sqrt(d.X * d.X + d.Z * d.Z),
 			rise = d.Y,
 			full = d.Magnitude,
-			x = NO_X,
+			x = NO_RAY,
+			y = NO_RAY,
 			dir = nil,
+			max = d.Magnitude,
 			due = true,
 		}
 	end
@@ -276,6 +365,8 @@ function LaserFan.bind(fan: Fan, model: Model): Laser?
 		beams = beams,
 		centre = centre,
 		half = half,
+		scan = scanOf(fan, model.Name, from),
+		from = from,
 	}
 end
 
@@ -297,7 +388,7 @@ function LaserFan.rest(fan: Fan, l: Laser)
 	fan.one[1] = l.unit
 	LaserSystem.rest(fan.one)
 	for k, e in l.beams do
-		e.x, e.dir, e.due = NO_X, nil, true
+		e.x, e.y, e.dir, e.due = NO_RAY, NO_RAY, nil, true
 		l.unit.beams[k].colour = nil
 	end
 end

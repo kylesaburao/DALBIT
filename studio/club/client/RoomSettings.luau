@@ -5,7 +5,7 @@
 -- place. Pure Luau, no Roblox API and no state: the caller passes Kit in.
 --   RoomSettings.room(kit, warn, rig) -> VenueTrack.RoomVenue
 --     the venue's room values: rig's own records (rig.projectors, rig.domains, rig.emitters, rig.zones) with these,
---     each from kit.ClubLife:
+--     each from kit.ClubLife, its Show the venue's own rig.show where set (nil: Kit.ClubLife.Show):
 --     rows        each scene's room row by Show/ShowNames.SceneId, from Show.Rooms (keyed by SceneId field name), every
 --                 string narrowed through Show/RoomNames; a row naming a value RoomNames lacks, or a key that is no
 --                 SceneId field name or is BASELINE (brief 41 answer 19: today's room), is left out, warned
@@ -89,12 +89,14 @@ export type RaveInput = {
 -- the Kit values the room reads
 export type KitInput = { ClubLife: { Show: ShowInput, Rave: RaveInput } }
 
--- a venue's own room records: its laser projectors, architecture domains, event emitters and atmosphere zones
+-- a venue's own room records: its laser projectors, architecture domains, event emitters and atmosphere zones, and its
+-- own Show values where it has them
 export type Rig = {
 	projectors: { RoomTypes.Projector },
 	domains: { RoomTypes.ArchDomain },
 	emitters: RoomTypes.EventEmitters,
 	zones: { RoomTypes.AtmosphereZone },
+	show: ShowInput?,
 }
 
 export type Warn = (message: string) -> ()
@@ -188,8 +190,8 @@ local function rowsOf(rooms: { [string]: RowInput }, warn: Warn): { [SceneId]: R
 	return out
 end
 
-local function semanticOf(kit: KitInput, warn: Warn): RoomTypes.SemanticParams
-	local rave, s = kit.ClubLife.Rave, kit.ClubLife.Show.Semantic
+local function semanticOf(kit: KitInput, show: ShowInput, warn: Warn): RoomTypes.SemanticParams
+	local rave, s = kit.ClubLife.Rave, show.Semantic
 	local level = rave.Levels.Event
 	local base: RoomAccent? = ACCENTS[level.Accent]
 	local drop: RoomAccent? = ACCENTS[level.DropAccent]
@@ -236,13 +238,13 @@ local function familyOf(e: EventInput, duration: number): RoomTypes.EventFamilyP
 	}
 end
 
-local function eventParamsOf(kit: KitInput, warn: Warn): RoomTypes.EventParams
+local function eventParamsOf(show: ShowInput, warn: Warn): RoomTypes.EventParams
 	local F = RoomNames.EventFamily
 	local co2, confetti = ClubBlastsConfig.Co2, ClubBlastsConfig.Confetti
 	local seconds: { [EventFamily]: number } =
 		{ [F.Jets] = co2.Seconds, [F.Confetti] = confetti.Seconds, [F.Sparks] = co2.Seconds }
 	local params: RoomTypes.EventParams = {}
-	for name, e in kit.ClubLife.Show.Events do
+	for name, e in show.Events do
 		local family: EventFamily? = EVENT_FAMILIES[name]
 		local duration = if family ~= nil then seconds[family] else nil
 		local p = if duration ~= nil then familyOf(e, duration) else nil
@@ -255,8 +257,8 @@ local function eventParamsOf(kit: KitInput, warn: Warn): RoomTypes.EventParams
 	return params
 end
 
-local function flashOf(kit: KitInput): RoomTypes.FlashParams
-	local f = kit.ClubLife.Show.Flash
+local function flashOf(show: ShowInput): RoomTypes.FlashParams
+	local f = show.Flash
 	local rank: RoomTypes.FlashRank = {}
 	for name: string, family: RoomTypes.RoomFamily in FAMILIES do
 		local r = f.Rank[name]
@@ -268,15 +270,15 @@ local function flashOf(kit: KitInput): RoomTypes.FlashParams
 end
 
 function RoomSettings.room(kit: KitInput, warn: Warn, rig: Rig): VenueTrack.RoomVenue
-	local show = kit.ClubLife.Show
+	local show: ShowInput = if rig.show ~= nil then rig.show else kit.ClubLife.Show
 	local zones, atmosphere = rig.zones, show.Atmosphere
 	return {
 		rows = rowsOf(show.Rooms, warn),
-		semantic = semanticOf(kit, warn),
+		semantic = semanticOf(kit, show, warn),
 		lasers = { projectors = rig.projectors, params = show.Lasers },
 		arch = { domains = rig.domains, params = show.Arch },
-		events = { emitters = rig.emitters, params = eventParamsOf(kit, warn) },
-		flash = flashOf(kit),
+		events = { emitters = rig.emitters, params = eventParamsOf(show, warn) },
+		flash = flashOf(show),
 		flashTolerance = show.Flash.Tolerance,
 		beatsPerBar = kit.ClubLife.Rave.BarBeats,
 		atmosphere = function(trackKey: string, clock: RoomTypes.BeatClock): RoomShow.AtmosphereConfig

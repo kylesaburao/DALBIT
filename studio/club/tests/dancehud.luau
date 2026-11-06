@@ -350,10 +350,21 @@ test("rules: spans", function()
 	eq(Rules.spans(solo, false), false, "a free dance")
 end)
 
+test("rules: venueRig, the rig of the venue the disc breathes with", function()
+	local east, west, unnamed = { venue = "east" }, { venue = "west" }, {}
+	local function venueOf(rig: { venue: string? }): string?
+		return rig.venue
+	end
+	eq(Rules.venueRig({ east, west }, "west", venueOf), west, "the venue's")
+	eq(Rules.venueRig({ unnamed, east }, "east", venueOf), east, "an unnamed rig passed over")
+	eq(Rules.venueRig({ east }, "west", venueOf), nil, "another venue's alone: not streamed in")
+	eq(Rules.venueRig({}, "west", venueOf), nil, "none streamed in")
+end)
+
 test("rules: showThrow and throwReady", function()
-	eq(Rules.showThrow(true, true), true, "in the club with sticks")
+	eq(Rules.showThrow(true, true), true, "in a venue with sticks")
 	eq(Rules.showThrow(true, false), false, "no sticks")
-	eq(Rules.showThrow(false, true), false, "outside the club")
+	eq(Rules.showThrow(false, true), false, "outside the venues")
 	eq(Rules.throwReady(nil, 5, 3), true, "never pressed")
 	eq(Rules.throwReady(10, 12, 3), false, "inside the gap")
 	eq(Rules.throwReady(10, 13, 3), true, "at the gap")
