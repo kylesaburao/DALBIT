@@ -7,19 +7,24 @@
 --   VenueSignals.level(o) -> Level
 --       -- the venue's resolved crowd level: the attribute o.attribute (VenueCrowdRules.levelAttribute(Kit.ShowCrowd,
 --       -- id)) on ReplicatedStorage.<o.folder>.<o.name> (Kit.ShowCrowd's folder and name, written by the sky server).
---       -- While that Configuration or its attribute is absent (the sky not started) the level reads nil, which the
---       -- crowd reads as Low, said once through o.warn. o: { id, folder, name, attribute, warn (a ClubWarn warner),
---       -- connections (the venue's list) }
+--       -- While that Configuration or its attribute is absent the level reads nil, which the crowd reads as Low. The
+--       -- sky's server may start after this reader and publishes when it does (changed fires), so an absence is only said
+--       -- through o.warn (once, a ClubWarn warner) from VenueSignals.PUBLISH_GRACE seconds after the reader was made.
+--       -- o: { id, folder, name, attribute, warn, connections (the venue's list) }
 --   level.read() -> string?                  -- the level now (nil: unset)
 --   level.changed(callback) -> disconnect    -- calls back on each change of the attribute, and when the
 --                                            -- Configuration appears
 --   VenueSignals.clock(alive, period) -> (callback(now)) -> disconnect
 --       -- one loop for the venue: every period seconds (Kit.ClubLife.Tick) while alive() it calls each subscriber with
 --       -- os.clock(); it starts with the first subscriber and ends once alive() is false
--- Mirror of studio/club/VenueSignals.luau in the project folder.
+-- Mirror of studio/club/VenueSignals.luau in the project folder. Tested by studio/club/tests/venuesignals.luau.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local VenueSignals = {}
+
+-- seconds a reader waits for the sky's first publish before an absence counts as a real gap: startup order alone, not a
+-- show value, so it lives here; well past a Play's server scripts all having started
+VenueSignals.PUBLISH_GRACE = 30
 
 export type Warner = (reason: string, detail: string?) -> ()
 export type LevelOpts = {
@@ -36,13 +41,14 @@ export type Level = {
 }
 
 local REASON = table.freeze({
-	NoLevel = "no crowd level published yet (the sky's Configuration or its attribute is absent): the level is Low",
+	NoLevel = "no crowd level published (the sky's Configuration or its attribute is still absent): the level is Low",
 })
 
 function VenueSignals.level(o: LevelOpts): Level
 	local attribute = o.attribute
 	local listeners: { () -> () } = {}
 	local config: Instance? = nil
+	local inGrace = true
 	local function fire()
 		for _, fn in table.clone(listeners) do
 			fn()
@@ -51,7 +57,9 @@ function VenueSignals.level(o: LevelOpts): Level
 	local function read(): string?
 		local value = if config ~= nil then config:GetAttribute(attribute) else nil
 		if type(value) ~= "string" then
-			o.warn(REASON.NoLevel, o.id)
+			if not inGrace then
+				o.warn(REASON.NoLevel, o.id)
+			end
 			return nil
 		end
 		return value
@@ -79,6 +87,10 @@ function VenueSignals.level(o: LevelOpts): Level
 	if folder ~= nil then
 		hookFolder(folder)
 	end
+	task.delay(VenueSignals.PUBLISH_GRACE, function()
+		inGrace = false
+		read()
+	end)
 	return table.freeze({
 		read = read,
 		changed = function(callback: () -> ()): () -> ()

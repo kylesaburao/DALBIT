@@ -22,10 +22,11 @@
 -- One swap runs at a time: a change while a swap is under way waits, and its swap starts, change passed, as that one ends.
 -- The walks are the server's (adapters.walk: DjSwapWalk along the route's points), so the timing is exact and no walk fails.
 -- The door: held by route position, doorTime before the walker reaches the Path's holdBefore point (a walker starting nearer
--- than that waits out the difference, which the lead counts), let go as the walker reaches its releaseAfter point; the count
--- of those holding it is kept here, so two walkers share one hold.
+-- than that waits out the difference, which the lead counts), let go as the walker reaches its releaseAfter point; a DoorHold
+-- counts those holding it, so two walkers share one hold.
 -- ModuleScript at ServerScriptService.DalbitClub.DjSwaps. Mirror of studio/club/DjSwaps.luau in the project folder.
 local DjRoster = require("./DjRoster")
+local DoorHold = require("./DoorHold")
 local DjRotation = require("./DjRotation")
 local DjSwapRoute = require("./DjSwapRoute")
 
@@ -100,7 +101,7 @@ function DjSwaps.new<Body>(o: Opts<Body>): Swaps
 	for _, seat in DjRoster.at(o.start, o.hype, o.onHype).on do
 		counters[seat.cast] = true
 	end
-	local holders = 0
+	local door = DoorHold.new(ad.holdDoor, ad.releaseDoor)
 	local leadPlay, lead = 0, 0
 	-- false from a walk back until the next start is beyond the lead, so a stale start doesn't send the DJ up again
 	local armed = true
@@ -123,20 +124,6 @@ function DjSwaps.new<Body>(o: Opts<Body>): Swaps
 			ad.delay(seconds, run)
 		else
 			run()
-		end
-	end
-
-	local function holdDoor()
-		holders += 1
-		if holders == 1 then
-			ad.holdDoor()
-		end
-	end
-
-	local function releaseDoor()
-		holders -= 1
-		if holders == 0 then
-			ad.releaseDoor()
 		end
 	end
 
@@ -167,8 +154,8 @@ function DjSwaps.new<Body>(o: Opts<Body>): Swaps
 		if throughDoor(path, from, upto) then
 			wait = doorWait(path, from, speed)
 			local toDoor = DjSwapRoute.length(path, path.holdBefore, from) / speed
-			after(toDoor + wait - o.doorTime, holdDoor)
-			after(DjSwapRoute.length(path, path.releaseAfter, from) / speed + wait, releaseDoor)
+			after(toDoor + wait - o.doorTime, door.take)
+			after(DjSwapRoute.length(path, path.releaseAfter, from) / speed + wait, door.give)
 		end
 		after(wait, function()
 			ad.walk(body, path.points, from, upto, speed, function()
@@ -342,10 +329,7 @@ function DjSwaps.new<Body>(o: Opts<Body>): Swaps
 			end
 			stopped = true
 			current = nil
-			if holders > 0 then
-				holders = 0
-				ad.releaseDoor()
-			end
+			door.drop()
 		end,
 	}
 end
