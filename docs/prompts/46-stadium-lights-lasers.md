@@ -93,6 +93,16 @@ Settled by the director so nothing is left open:
     at the hit or its limit and placing its end. `StadiumLasers`, `RaveRigLasers` and `ClubRigLasers` all call it, and
     item 3 doesn't add a third copy. What each decides stays its own: where a beam aims (ECLIPSE's sweep and pitch, the
     stadium's fan) and when it casts. ECLIPSE's behaviour and look don't change.
+11. **One laser system, the whole refactor** (the user, 2026-11-06: "Do the entire refactor - it makes no sense to have
+    to maintain 3 systems"). This widens item 10. One system owns everything a laser does on every venue: binding a
+    built laser, aiming and firing its beams, level, colour, width and brightness, the lens following its beams, going
+    dark and handing back. `ClubRigLasers`, `RaveRigLasers` and `StadiumLasers` stop holding laser logic. What differs
+    by venue or mode (ECLIPSE's club sweep, its rave and room frames, the stadium's built fan) comes in as data or a
+    small aim input, not a parallel implementation. ECLIPSE's behaviour and look don't change, and the full `rave.sh`
+    and one ECLIPSE laser item in the final Play are required for this. No file under a mapped path is deleted or
+    renamed without the user's yes: a retired file stops being required, or stays as a thin forward where a Build
+    file still requires it, and goes on the list for the user. `ClubRig.client.luau` is a Build file, so a change to it
+    goes through the MOONLIGHT turn.
 
 ## Checks and delivery
 
