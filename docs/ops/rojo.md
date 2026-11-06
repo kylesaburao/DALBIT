@@ -99,7 +99,9 @@ run detached and outlive the session otherwise.
   inside mapped directories never do.
 - **Rojo never deletes what it doesn't map** under the folders and services
   (`$ignoreUnknownInstances`). A script whose file is deleted is removed
-  from the place by Rojo while connected. Scripts that come from a mapped
+  from the place by Rojo while connected. A delete that lands while the serve is down leaves its instance behind when
+  the script sat directly under a project-mapped node (`$ignoreUnknownInstances: true`), so remove such leftovers after
+  the reconnect through the usual place-write path. Scripts that come from a mapped
   directory don't ignore unknown instances unless their meta file says
   `"ignoreUnknownInstances": true` (`Build/init.meta.json` does): an
   instance put under such a script in Studio, without a file, is deleted on
@@ -143,16 +145,34 @@ MOONLIGHT is on 34872 (main) only. The scratch places are described in
 - **WebSocket 400 is transient.** A Studio console line `Rojo Disconnected from an error: WebSocket error: 400`
   doesn't mean the place lost Rojo: the plugin stays connected. Don't act on it, restart a serve or ask the
   user to reconnect.
-- **Don't delete files.** A delete or rename of a file or folder under a mapped path crashes `rojo serve` once
-  it reaches a served checkout (main through the auto-pull, or a moved test checkout), and the place then has
-  no Rojo (below). To retire a module, leave its file in place and stop requiring it. A delete or rename needs
-  the user's explicit yes and the director's plan for the serves; implementers list any they make.
+- **A folder vanishing crashes the serve; a file delete doesn't** (the user, 2026-11-06, on the research below). Files
+  may be deleted or renamed and merged normally while their folder survives, with no restart or reconnect. Any range
+  where a directory disappears crashes `rojo serve` 7.7.x as it reaches a served checkout: deleting a folder, removing a
+  folder's last file, swapping `Mod/init.luau` for `Mod.luau`. Such a range needs the director's plan for the serves.
+  Check every range before it reaches a served checkout, over the whole tree, since ignored paths are watched too; any
+  output blocks it:
+
+  ```sh
+  git diff --name-only --no-renames --diff-filter=D <old> <new> | while IFS= read -r p; do git cat-file -e "<new>:$(dirname "$p")" 2>/dev/null || echo "VANISHES $(dirname "$p")"; done | sort -u
+  ```
+
+  Keep a folder at risk non-empty with an ignored placeholder such as `.gitkeep`. Rapid temp-file saves (five or more
+  temp + rename in a row) crash it as well, so never write that way inside a served checkout. Implementers list every
+  delete and rename they make.
+- **The cause** (`rojo-research`, 2026-11-06: reproduced with Rojo 7.7.1 and 7.6.1 outside Studio, source read at v7.7.1).
+  `src/change_processor.rs` lines 172 and 179 call `vfs.canonicalize(...).unwrap()` on the live disk for an event that
+  arrives after its 50 ms debounce, so a directory already gone panics, and the panic ends the process with
+  `called Result::unwrap() on an Err value: Os { code: 2, kind: NotFound }`. Rojo 7.6.1 lacks those calls. It's known
+  upstream (rojo-rbx/rojo #1305, #1309, #1314, #1321, #1324, #1338, #1349; fix PRs #1319, #1350 unmerged) and unfixed in
+  7.7.1. Move to a release whose changelog names the fix. No project setting prevents it.
+- **A crashed serve can come back.** It restarts on the same port at once, and the user presses Connect and accepts the
+  diff. The plugin doesn't retry by itself. Keeping connections up still saves the user that step.
 
 - **A new symlink doesn't sync under a running serve** (b6's TestPlace3 Play run, 2026-11-01): a symlink added under a mapped path after `rojo serve` started never reached the place (the regular file beside it did). Don't add symlinks under mapped paths; use a regular file. A new symlink needs the user's yes and a serve restart.
 
 ## No more disconnects (the user, 2026-10-31)
 
-"you cannot allow a disconnect again. If a disconnect occurs, consider the ROJO connection lost." Once a place is connected, nothing may stop or restart its serve. Test-place checkouts move only by a fast-forward along main whose range adds or edits files only under mapped paths (`git diff --name-status --diff-filter=DR <old> <new>` empty); otherwise they stay put and builders write sources through MCP. Changes to `default.project.json`, and renames or deletes of mapped files on main, need the user's explicit yes first. If a serve dies anyway, that place has no Rojo from then on: its writes go through MCP, and the director tells the user rather than asking for a reconnect.
+"you cannot allow a disconnect again. If a disconnect occurs, consider the ROJO connection lost." Once a place is connected, nothing may stop or restart its serve without a reason. Test-place checkouts move only by a fast-forward along main whose range passes the folder check in "Rojo quirks"; otherwise they stay put and builders write sources through MCP. Changes to `default.project.json`, and any range where a folder vanishes, need the user's explicit yes first. If a serve dies anyway, the director restarts it and asks the user to reconnect.
 
 ## Connected, and reconnecting
 
@@ -191,5 +211,5 @@ connection ends when Studio closes or `rojo serve` stops.
 
 Each test-place worktree serves an untracked `testplace.project.json`: its `default.project.json` with `servePlaceIds` pinned to that place. A director-run loop regenerates it within about 5 s whenever a checkout changes `default.project.json`. Rojo serve does not reload a changed project file: a branch that changes `default.project.json` (only the director's batched changes do; a new, moved or renamed file or directory in a mapped directory needs none) needs the director to restart that port, and the user then reconnects the place. The same holds for MOONLIGHT on 34872 when such a change merges to main: the director pauses the auto-pull loop, merges, restarts `rojo serve`, and asks the user to reconnect.
 
-- Only the director moves a test-place checkout, and it stops and restarts that place's serve in the same step: switching a checkout under a live `rojo serve` can crash it (change_processor NotFound when a watched file vanishes), which costs the user a reconnect. To try other code in a test place without moving the checkout, write the script sources through MCP; the test place isn't saved.
-- Renaming, moving or deleting a mapped file or folder on main can crash a live `rojo serve` the same way (a watched path vanishes), which costs the user a reconnect. Builders tell the director before merging such a change, and the director restarts 34872 straight after and asks the user to reconnect. Adding and editing files is safe.
+- Only the director moves a test-place checkout, after the folder check in "Rojo quirks" passes; a range that fails it means stopping and restarting that place's serve in the same step, which costs the user a reconnect. To try other code in a test place without moving the checkout, write the script sources through MCP; the test place isn't saved.
+- A folder vanishing on main crashes a live `rojo serve` the same way, which costs the user a reconnect. Builders tell the director before merging such a change. File deletes and renames that leave their folder in place, and adding and editing files, are safe.

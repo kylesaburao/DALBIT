@@ -2345,3 +2345,13 @@ Spec: `docs/prompts/46-stadium-lights-lasers.md`. The show client's calls.
     `Djs.OnStage` is 4, the first of the cast in order (Dain, Yeseo, Lumi, Ahyoung); the other three stay in `Kit` and
     `SeoulLookData`, unspawned. On the 10 counters the hype DJs hold C1, C4 and C7 and the headliner starts on C9.
 13. Stadium DJ swaps (items 25 and 27, the user: "They swap out by taking the elevator or walking the staircase", then "ONLY have the staircase"): the stairs alone; the DJ coming sets off the walk's length before the track change, the DJ going leaves at it; all 7 spawn, the waiters in the DJ green room.
+
+## Brief 46 (b1): the stadium's rig and movement data (2026-11-06)
+
+| Id | Decision | Options | Chosen |
+|---|---|---|---|
+| b46-g1 | Ring head ids after the cut | Renumber / **keep with gaps** | Survivors keep Id and BindingKey; rows iterate, no key is assumed contiguous |
+| b46-g2 | Ring lasers' ring (answer 5) | Tertiary / **outer house ring** | The user: yes to the outermost ring, every 30 degrees offset 3.75 |
+| b46-g3 | Wall lasers and landings | **Miss by bearing** / by height | The drum top (z 67) is under landing clearance (71.75), so each fan sits in a sector free of other landings |
+| b46-g4 | Laser columns on non-laser rows | Laser rows only / **sentinels on every row** | A union row type can't be read under strict Luau |
+| b46-g5 | Part lock scope (item 20) | **Stadium but counters and reveals, Roof, Frame** | Director's scope on the user's "Please part lock the stadium walls and structure" |

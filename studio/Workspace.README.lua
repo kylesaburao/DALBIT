@@ -7221,7 +7221,16 @@ Fixtures       364 rows: 72 heads (24 pylon, 16 on each of the three head
                ring), 24 LED bars, 8 haze, 124 speaker modules, 24 drum washes, 10
                platform reveal ids (s2 builds them) and 30 LED strip runs
                (one per ring per sector). Ring units hang under their
-               rings' tripled undersides. Each has a
+               rings' tripled undersides. Ring heads keep their numbers with
+               gaps: Head025, Head073 and Head121 plus 3k, k = 0..15, at
+               azimuth 270 + 22.5k on each ring. Lasers Laser029..060 are the
+               pylons' added four each: two Wall (lower lens, fans clear of
+               the other pylons' landings by bearing) and two Speaker (upper
+               lens, aimed at a line array on pylons n+3 and n+5); Laser061..072
+               are Down. Laser rows carry Aim, Fan, Rise, Reach and AimSpeaker,
+               sentinels on other families, and the client table has LaserMinZ.
+               Stadium (but Counter01..10 and Reveal01..10), Roof and
+               Production.Frame are part locked by the structural flag. Each has a
                stable Id, a Group (ring, pylon, drum, platform) and a Sector
                1..6: 60-degree arcs clockwise from the grand entrance, bounded
                by the three radial trusses and their mid-lines. Lights, beams
