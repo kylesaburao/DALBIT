@@ -123,6 +123,7 @@ export type Deps = {
 	room: RoomVenue?,
 	trackCues: CuesOf?,
 	warn: (message: string) -> (),
+	-- Offline full-payload comparison seam; production supplies only numerics.
 	prepared: ((trackKey: string) -> PreparedTrackTypes.PreparedTrack?)?,
 	numerics: ((trackKey: string) -> PreparedSceneData.TrackNumerics?)?,
 	-- Current shipped repertoire; an absent package for one of these keys is a publication error.

@@ -7,7 +7,8 @@
 --   VenueShow.new(deps: VenueTrack.Deps) -> Session
 --     a session over one venue
 --   session.prepare(trackKey, duration?, comfort) -> boolean
---     hydrates published tracks through deps.prepared; with no loader, uses VenueTrack.compile as the offline oracle.
+--     uses compact scene numerics through deps.numerics; deps.prepared is an offline full-payload comparison seam.
+--     With no loader it uses VenueTrack.compile as the offline oracle.
 --     Unsupported development tracks compile only when requested. true once prepared
 --     (a family that failed is cached as failed, warned once). A logged track (deps.tracks) compiles once per key, its
 --     duration unused; any other track once per (key, duration), and not at all (false, no warning) while its duration
@@ -313,7 +314,7 @@ function VenueShow.new(deps: Deps): Session
 			)
 		end
 		local load = deps.prepared
-		if load ~= nil and logged ~= nil then
+		if load ~= nil and numericLoad == nil and logged ~= nil then
 			local data = load(trackKey)
 			if data ~= nil then
 				local made = VenueTrack.hydrate(deps, data, comfort, warnOnce)

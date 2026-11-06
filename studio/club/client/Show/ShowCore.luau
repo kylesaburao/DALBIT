@@ -4,7 +4,9 @@
 -- no Roblox API, no Kit, no venue names, and no module-level state: everything a Show reads is in what new returns,
 -- so any number of Shows (venues) run side by side (evaluateForced's cache is the Show's own).
 --
---   ShowCore.new(config: ShowConfig) -> Outcome<Show>
+--   ShowCore.new(config: ShowConfig, sceneData?) -> Outcome<Show>
+--       optional published scene data replaces only family.prepareData; grouping, cue plans and transitions keep
+--       their original compiler, and lazy forced cues use the same scene data. With nil data this is the offline oracle.
 --       validates the manifest (Manifest.validate; its schemaVersion must be ShowNames.SchemaVersion) and the config
 --       (ShowCompile.valid: the seed, calmShare, hardMax, BASELINE's scan, eventBeats, transitionBeats and every listed
 --       scene's spec or parameters; a listed scene with no registered family or no spec is invalid), each failure
