@@ -19,6 +19,7 @@ local RaveBuses = require("../../client/RaveBuses")
 local RaveShow = require("../../client/RaveShow")
 local SeoulManifest = require("../../client/SeoulManifest")
 local VenueHeadLevels = require("../../client/VenueHeadLevels")
+local VenueLevel = require("../../client/VenueLevel")
 local VenueShow = require("../../client/VenueShow")
 local ShowNames = require("../../client/Show/ShowNames")
 local ShowTypes = require("../../client/Show/ShowTypes")
@@ -259,6 +260,26 @@ test("a beat flash's boost is the level's and no faster than Show.Flash.MaxRate,
 	truthy(VenueHeadLevels.flashBoost(levels, false, false) == nil, "a scene with no hit: none")
 	VenueHeadLevels.write(levels, bus, CLUB_KEY, START, 0, false, false)
 	truthy(VenueHeadLevels.flashBoost(levels, false, true) == nil, "Club: none, on a hit too")
+end)
+
+test("the LED strips' hits on the grid stay at or under Show.Flash.MaxRate, at Rave and Event", function()
+	local gap = 1 / SHOW.Flash.MaxRate
+	local top, count = 0, 0
+	for _, key in HARD_LIST do
+		if TrackData[key] ~= nil then
+			for _, event in { false, true } do
+				local hit = VenueLevel.newHit()
+				local rate, onsets = peakRate(key, event, function(levels: VenueHeadLevels.Levels): boolean
+					local beat = VenueHeadLevels.beat(levels)
+					return VenueLevel.hit(hit, false, false, beat, 1 / RATE_FPS, Kit.Detail.LED_SMOOTH, gap) == 1
+				end)
+				truthy(rate <= SHOW.Flash.MaxRate, key .. "'s lifts peak at " .. rate .. " a second")
+				top, count = math.max(top, rate), count + onsets
+			end
+		end
+	end
+	truthy(count > 0, "the hard tracks have lifts")
+	print("LIFT peak " .. top .. " a second over " .. count .. " onsets, cap " .. SHOW.Flash.MaxRate)
 end)
 
 test("under reduce motion every head holds the Glow on every frame", function()

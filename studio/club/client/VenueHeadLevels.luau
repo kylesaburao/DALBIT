@@ -37,6 +37,9 @@
 --     nearer the last than deps.flashMaxRate allows left out, as ClubRigLook holds a beat flash back.
 --     baseline false (a scene's frame): while hit, the frame's accepted heads' hit (VenueColours), so a scene's steady
 --     head never pulses on the grid
+--   VenueHeadLevels.beat(h) -> number?
+--     the last write's whole beat on the heads' grid (the flash cap's: a beat never comes faster than deps.flashMaxRate);
+--     nil with no grid (no write yet, no track, no tempo, reduce motion)
 --   VenueHeadLevels.clear(bus)
 --     the bus's head levels and whites cleared (the rig at rest)
 --   VenueHeadLevels.lasersTakeAccent(h) -> boolean
@@ -108,6 +111,7 @@ export type Levels = {
 	flashKey: number?,
 	flashDrop: number?,
 	flashEnds: number,
+	beat: number?,
 }
 
 local VenueHeadLevels = {}
@@ -130,6 +134,7 @@ function VenueHeadLevels.new(deps: Deps): Levels
 		flashKey = nil,
 		flashDrop = nil,
 		flashEnds = 0,
+		beat = nil,
 	}
 end
 
@@ -144,6 +149,10 @@ end
 
 function VenueHeadLevels.level(h: Levels): string?
 	return h.level
+end
+
+function VenueHeadLevels.beat(h: Levels): number?
+	return h.beat
 end
 
 function VenueHeadLevels.flashBoost(h: Levels, baseline: boolean, hit: boolean): number?
@@ -208,7 +217,7 @@ function VenueHeadLevels.write(
 )
 	local deps = h.deps
 	local P, heads = deps.params, deps.heads
-	h.lasersTake, h.level, h.boost, h.flashing = true, nil, nil, false
+	h.lasersTake, h.level, h.boost, h.flashing, h.beat = true, nil, nil, false, nil
 	if trackKey == nil then
 		steady(bus, heads, DARK)
 		return
@@ -223,6 +232,7 @@ function VenueHeadLevels.write(
 	f.level = ClubRave.level(trackKey, deps.hard, event, nil, false, nil, nil)
 	h.level = f.level
 	f.b, f.beatLen, f.pos = (songTime - grid.anchor) / grid.beatLen, grid.beatLen, songTime
+	h.beat = math.floor(f.b)
 	f.breath, f.base, f.phraseBase = swell, GRID_BASE, GRID_BASE
 	f.unison, f.forced, f.n, f.fastest, f.factor = nil, nil, heads, 1 / deps.flashMaxRate, OWN_LAP
 	local s = RaveHeadCues.frame(h.headCues, grid.cues, P, f)

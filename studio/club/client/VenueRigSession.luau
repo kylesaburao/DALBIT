@@ -71,7 +71,10 @@
 --     over the same fixtures and bars, the plan's platform reveals and the rings' underside lines. Each frame RoomLed.write (the frame, calm the
 --     player's reduce motion), then StadiumStrips.write: the bus's levels, the colours' stripTint, the music's TimePosition, steady under reduce
 --     motion (there at time 0, the level bars' pattern, whose every 1-row panel holds LedPeak), and the level: the frame's
---     energy over its running peak for the track, eased over Kit.Detail.LED_SMOOTH (VenueLevel.step). The look is
+--     energy over its running peak for the track, eased over Kit.Detail.LED_SMOOTH (VenueLevel.step), lifted on each hit
+--     (VenueLevel.hit: each accepted strobe where there's a room row, each beat of the heads' grid on BASELINE, at most
+--     Show.Flash.MaxRate a second, eased off over Kit.Detail.LED_SMOOTH; StadiumStrips.write). The washes and cabinets keep
+--     the level unlifted. The look is
 --     ECLIPSE's: Kit.Detail LED_DIM, LED_MODE, LED_WAVE, LED_BASE, LED_PEAK and LED_KNEE, and Kit.Light.ClubLedWall's
 --     Brightness for a wall's light (these have none). The colour: each panel tints toward frame.accent's colour (the rig's
 --     accents, as the heads' and lasers') in the venue's Rave.ColorSteps, on BASELINE and under reduce motion too, and shows
@@ -480,7 +483,8 @@ local function ledsWrite(
 	pos: number,
 	calm: boolean,
 	level: number,
-	lit: boolean?
+	lit: boolean?,
+	hit: number?
 )
 	if leds ~= nil then
 		RoomLed.write(leds.room, frame, calm)
@@ -489,7 +493,16 @@ local function ledsWrite(
 		if lit ~= nil then
 			StadiumStrips.write(leds.strips, nil, share, tint, STILL_TIME, lit, 0)
 		else
-			StadiumStrips.write(leds.strips, leds.bus.led, share, tint, if calm then STILL_TIME else pos, calm, level)
+			StadiumStrips.write(
+				leds.strips,
+				leds.bus.led,
+				share,
+				tint,
+				if calm then STILL_TIME else pos,
+				calm,
+				level,
+				hit
+			)
 		end
 	end
 end
@@ -541,6 +554,7 @@ local function renderer(
 	local lit, warned = false, false
 	local ledLevel = VenueLevel.new()
 	local swell = VenueLevel.new()
+	local ledHit = VenueLevel.newHit()
 	local warnOnce = ClubWarn.new(MODULE, deps.warn)
 	local event = VenueEvent.new(deps.venueId)
 	return function(dt: number)
@@ -553,6 +567,7 @@ local function renderer(
 				RoomWash.off(wash)
 				ledsOff(leds)
 				VenueLevel.clear(ledLevel)
+				VenueLevel.clearHit(ledHit)
 				VenueLevel.clear(swell)
 				deps.rig:SetAttribute(SWELL, nil)
 				if fixtures ~= nil then
@@ -623,7 +638,17 @@ local function renderer(
 			else nil
 		StadiumRig.render(rig, frame, colours, dt, over, boost)
 		local level = VenueLevel.step(ledLevel, track, energy, dt, Kit.Detail.LED_SMOOTH)
-		ledsWrite(leds, frame, colours, pos, calm, level, if over ~= nil then over.lit else nil)
+		local beat = if levels ~= nil then VenueHeadLevels.beat(levels) else nil
+		local hit = VenueLevel.hit(
+			ledHit,
+			frame.row ~= nil,
+			colours.stripHit,
+			beat,
+			dt,
+			Kit.Detail.LED_SMOOTH,
+			1 / venue.Show.Flash.MaxRate
+		)
+		ledsWrite(leds, frame, colours, pos, calm, level, if over ~= nil then over.lit else nil, hit)
 		if fixtures ~= nil then
 			if over ~= nil and over.dark then
 				StadiumFixtures.rest(fixtures)

@@ -30,11 +30,13 @@
 --                   attributes (per part name or domain); a bars or reveals key with no fixture; a rig with no section,
 --                   for the lines; and, at the first write, the fixtures with no part yet (no Stadium section is one such
 --                   case) and no underside line yet (not streamed in, or the generator's chunk name changed)
---   StadiumStrips.write(s, led, share, accent, t, steady, level)
+--   StadiumStrips.write(s, led, share, accent, t, steady, level, hit?)
 --     ClubRigLed.show over the walls: led the room's levels by key (nil: every wall's own pattern and lift), t the song
 --     time, steady ClubRigLed's, level the session's VenueLevel, never off. Then each panel's colour by StepTint: share of the way
 --     toward accent (the colour key VenueColours.stripTint gives), share nil giving the built colour. A panel's colour is written only on a step
---     change. No allocation but a colour's first making
+--     change. hit (VenueLevel.hit; nil: none, level as it is) lifts the strips: their pattern's level through
+--     VenueLevel.lifted at look.ledKnee, and led's own levels, which ClubRigLed shows in place of the pattern, held at least
+--     hit times look.ledPeak (led's lists are RoomLed's, filled again each frame). No allocation but a colour's first making
 --   StadiumStrips.rest(s): every bound part back at the Transparency and Color it had when bound. A part that leaves goes
 --     back too, so one that returns is bound at its built values
 --   StadiumStrips.counts(s) -> (parts, runs): the parts bound and the tagged runs held
@@ -49,6 +51,7 @@ local RoomBus = require("./RoomBus")
 local RigWatch = require("./RigWatch")
 local RoomLed = require("./RoomLed")
 local StadiumRigNames = require("./StadiumRigNames")
+local VenueLevel = require("./VenueLevel")
 local StepTint = require("./StepTint")
 local UndersideMap = require("./UndersideMap")
 local VenueNames = require("./VenueNames")
@@ -462,6 +465,17 @@ local function writeColours(s: Strips, share: number?, accent: string?)
 	end
 end
 
+-- every level in led at least floor
+local function raise(led: { [string]: { number } }, floor: number)
+	for _, list in led do
+		for i, value in list do
+			if value < floor then
+				list[i] = floor
+			end
+		end
+	end
+end
+
 function StadiumStrips.write(
 	s: Strips,
 	led: { [string]: { number } }?,
@@ -469,13 +483,22 @@ function StadiumStrips.write(
 	accent: string?,
 	t: number,
 	steady: boolean,
-	level: number
+	level: number,
+	hit: number?
 )
 	if not s.written then
 		s.written = true
 		warnEmpty(s)
 	end
-	ClubRigLed.show(s.walls, s.deps.look, t, false, steady, level, led)
+	local look = s.deps.look
+	local shown = level
+	if hit ~= nil then
+		shown = VenueLevel.lifted(level, hit, look.ledKnee)
+		if led ~= nil then
+			raise(led, hit * look.ledPeak)
+		end
+	end
+	ClubRigLed.show(s.walls, look, t, false, steady, shown, led)
 	writeColours(s, share, accent)
 end
 
