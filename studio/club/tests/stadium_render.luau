@@ -26,7 +26,8 @@
 --     compound and speaker stop a beam, its own don't, at an inward aim too; a ring laser has no own; the rig's steel is on
 --     no list, so on a stub ray that honours the list over the real built parts a pylon laser's and a ring laser's beams end
 --     on a ring, a ring laser's own ring beyond its lens stops it, and its own lens, which its origin stands in, doesn't; on the
---     real Kit a look's rest aims every class below level, a Down laser's top doesn't stop on a ring and a pylon laser's clears them; a still beam
+--     real Kit a look's rest aims every class below level, a Down laser's top doesn't stop on a ring and a pylon laser's clears them; with no
+--     hit the plan's ring band stops a ring laser's beam where the built ring does; a still beam
 --     doesn't recast or write before the refresh, a moved one does, a y alone too, a dark one doesn't and a relit one
 --     does; at full down tilt no point of any beam goes under LaserMinZ, with or without a hit past it; over the x and y
 --     measured no point stands in a pylon landing's head height, the beam's own pylon's included; an accent ray takes the accent where the level's lasers
@@ -1282,10 +1283,12 @@ do
 			return chunk ~= nil and string.sub(chunk.Name, 1, #RING_CHUNK) == RING_CHUNK and chunk.Parent == frameSteel
 		end
 		-- every beam of the laser ends at the distance
-		local function endsAt(key: string, at: number): boolean
+		local BAND_NEAR = 2 -- studs: a ring's chords and lines hang a little under the band the plan gives
+		local function endsAt(key: string, at: number, within: number?): boolean
+			local near = if within ~= nil then within else laserValues.step + 1e-3
 			for k = 1, BEAMS do
 				local o, now = laserEnd(key, k)
-				if math.abs((now - o).Magnitude - at) > laserValues.step + 1e-3 then
+				if math.abs((now - o).Magnitude - at) > near then
 					return false
 				end
 			end
@@ -1337,6 +1340,10 @@ do
 		check(not isRing(downHit), "a Down laser at the top of its tilt doesn't stop on a ring")
 		local roofHit = castOnSteel(pylonOut, 1)
 		check(not isRing(roofHit), "a pylon laser at the top of its tilt clears the rings")
+		-- a ring not streamed in: with no hit the plan's band stops a ring laser's beam about where the built ring does. A
+		-- pylon lens's rising beam ends sooner, at the roof's ZMax
+		StadiumRig.render(rig, scanFrame(0, yAtPitch(ringOut, RING_FAR_PITCH)), colours, laserValues.refresh)
+		check(endsAt(ringOut, farAt, BAND_NEAR), "with no hit a ring laser's beam stops at the plan's ring")
 	end
 	steelStops()
 end

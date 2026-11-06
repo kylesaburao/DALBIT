@@ -7475,7 +7475,8 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                beam recasts every ConeRefresh seconds. Only where the cast
                hits nothing, BeamLimit stands in for what isn't streamed in:
                the roof's dry zone outline, up to its ZTop for a lens above
-               ZMax, and the floor from the plan. A cast runs only as far as
+               ZMax, the floor from the plan and the rings' bands from its
+               Production.Rings. A cast runs only as far as
                BeamLimit.aboveHeads and clearOfLandings allow, so a beam aimed
                down ends at the plan's LaserMinZ, still moving, and one that
                would pass through a head on a pylon landing, its own pylon's

@@ -2,7 +2,9 @@
 -- Offline tests for a laser beam's streaming limit (studio/club/client/BeamLimit.luau) over the real DryZone: a rising
 -- beam stops at ZMax over a polygon and not over none; a beam starting above ZMax gets no height cut; a beam stops where
 -- it leaves the footprint's radius (the farthest polygon vertex from the centre, the centre off the origin), and one
--- outside it isn't cut; a beam stops at the floor; one inside every limit keeps its length; the world's Z is plan -y.
+-- outside it isn't cut; a beam stops at the floor; one inside every limit keeps its length; a beam stops where it first
+-- enters a ring's band, from outside, under or the hole, but not over or under one, or for a band it starts in; the
+-- world's Z is plan -y.
 -- Run from the repo root:
 --     luau studio/club/tests/show/beam_limit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The plan and its
@@ -32,6 +34,7 @@ local CX, CY = 100, -40
 -- one square polygon in plan x/y, 60 either way of the centre
 local HALF = 60
 local limit = BeamLimit.new({
+	rings = {},
 	polygons = {
 		{
 			{ x = CX - HALF, y = CY - HALF },
@@ -56,6 +59,35 @@ local function allowed(x0: number, y0: number, z0: number, x1: number, y1: numbe
 end
 
 check(near(limit.radius, RADIUS), "the footprint's radius is its farthest vertex from the centre")
+
+-- a ring's band stops a beam where it first enters it: an annulus 20 to 30 from the centre, Z 50 to 60
+local WIDE = 1000
+local ROOFLESS = { { { x = CX - WIDE, y = CY }, { x = CX + WIDE, y = CY }, { x = CX, y = CY + WIDE } } }
+local ringed = BeamLimit.new({
+	rings = { { Centre = { x = CX, y = CY }, InnerR = 20, OuterR = 30, ZMin = 50, ZMax = 60 } },
+	polygons = ROOFLESS,
+	zMax = 1000,
+	ground = GROUND,
+	inside = DryZone.inside,
+	centreX = CX,
+	centreY = CY,
+	floorZ = FLOOR_Z,
+	zTop = 2000,
+})
+local function ringAllowed(x0: number, z0: number, x1: number, z1: number): number
+	return BeamLimit.allowed(ringed, CX + x0, GROUND + z0, -CY, CX + x1, GROUND + z1, -CY)
+end
+check(near(ringAllowed(-50, 55, 50, 55), 20), "level at the band's height, from outside: at its outer face")
+check(near(ringAllowed(25, 40, 25, 80), 10), "rising under it: at its underside")
+check(near(ringAllowed(25, 90, 25, 70), 20), "a beam that ends over it keeps its length")
+check(near(ringAllowed(-50, 70, 50, 70), 100), "a beam over it isn't cut")
+check(near(ringAllowed(-50, 40, 50, 40), 100), "a beam under it isn't cut")
+check(near(ringAllowed(0, 55, 50, 55), 20), "from the hole: at its inner face")
+check(near(ringAllowed(25, 55, 50, 55), 25), "a beam that starts inside a band isn't stopped by it")
+check(
+	near(ringAllowed(-35, 40, 35, 40 + 70), math.sqrt(2) * 10),
+	"a sloped beam: where it reaches the band's height over it"
+)
 
 -- a) rising through ZMax over a polygon: straight up from the centre, from 40 under ZMax
 check(near(allowed(CX, CY, Z_MAX - 40, CX, CY, Z_MAX + 100), 40), "a rising beam stops at ZMax over a polygon")

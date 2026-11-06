@@ -336,6 +336,7 @@ end
 
 -- the limit: only with no hit, and it shortens
 local limit = BeamLimit.new({
+	rings = {},
 	polygons = {},
 	zMax = 1000,
 	ground = 0,
@@ -348,6 +349,7 @@ local limit = BeamLimit.new({
 	zTop = 2000,
 })
 local limited = newFan(table.freeze({
+	bands = limit.bands,
 	polygons = limit.polygons,
 	inside = limit.inside,
 	centreX = limit.centreX,
