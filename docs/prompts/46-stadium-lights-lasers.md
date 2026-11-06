@@ -177,6 +177,9 @@ Settled by the director so nothing is left open:
     1.33 to 1.4, the multiple of walk speed the player runs at (read by the director as "to 1.4 times walk"; walking
     doesn't change). Runtime only, so it ships right away under "Speed first". Kit is a numerics input, so the merge
     regenerates the data with the Kit edit, expecting no change to any data file but the manifest's fingerprints.
+25. **Four stadium DJs** (the user, 2026-11-06: "reduce down to 4", of the 7): the headliner Dain and three hype DJs,
+    Yeseo, Lumi and Ahyoung (the director's pick, the cast's first three). Saebom, Junho and Kai leave the cast; their
+    looks stay in `SeoulLookData`. Kit only, so it ships with the run speed change and the DJ animation fix.
 
 ## Checks and delivery
 
