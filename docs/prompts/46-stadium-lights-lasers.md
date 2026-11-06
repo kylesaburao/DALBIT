@@ -306,3 +306,6 @@ Settled by the director so nothing is left open:
     (roof ribs in the crown gaps), finding 9 (brief 41's test split and cache), answer 149's leftovers and the stale
     placeholder wording go on the fix list, owner b3 after items 40 and 42. Finding 6 (the floor pool's opacity) waits for
     the user's look.
+45. **Director's calls from item 42, for the user to overrule (2026-11-06):** THROW works in the stadium through a per-venue box in
+    `ClubThrow`'s server check, so players can throw sticks there, and the DANCE HUD disc's breath follows the stadium's rig
+    through a small seam. Owner: b3, ahead of its fix list.
