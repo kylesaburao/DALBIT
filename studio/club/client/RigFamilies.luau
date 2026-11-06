@@ -113,7 +113,7 @@ local Stadium: Coverage = table.freeze({
 		[Name.Wash] = "StadiumFixtures",
 		[Name.LedWalls] = "StadiumStrips",
 		[Name.DjLight] = "StadiumDjLights",
-		[Name.Swell] = "VenueRigSession",
+		[Name.Swell] = "RigStadium",
 		[Name.StickWash] = "VenueStickWash",
 	}),
 	absent = table.freeze({
