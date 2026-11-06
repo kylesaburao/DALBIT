@@ -1,7 +1,7 @@
 --!strict
 -- Offline tests for the venue show session's wiring into a rig's parts (brief 41 items 16, 20 and 21): VenueShows (the
 -- per-venue registry: set, read, cleared only by its own session, venues apart), VenueStep (one session step a frame
--- however many parts read it; a logged track the warm-up hasn't compiled steps as no track; the haze frame and the
+-- however many parts read it; first entry and song changes lazily prepare only the requested numerical track; the haze frame and the
 -- room's laser and arch frames from a session frame; a seek as a jump), and each family reading the session path:
 -- RaveRigRoom fed a fake session frame's lasers and loop with fromSession (and none without a room row), RoomHaze's
 -- bus haze and puffs from a session frame (a fake one, and a real session over the tests' room values), RoomBlasts
@@ -91,8 +91,8 @@ local function cuesOf(_key: string, analysis: ShowTypes.TrackAnalysis): { TrackC
 end
 
 -- a real session over ECLIPSE's manifest, with the tests' room values (and the drops) or none, its warnings collected
-local function sessionOf(room: boolean, warnings: { string }): Session
-	return VenueShow.new({
+local function depsOf(room: boolean, warnings: { string }): VenueShow.Deps
+	return {
 		venueId = "venue_wire",
 		show = { Heads = true },
 		kit = KIT,
@@ -107,7 +107,11 @@ local function sessionOf(room: boolean, warnings: { string }): Session
 		warn = function(message: string)
 			table.insert(warnings, message)
 		end,
-	})
+	}
+end
+
+local function sessionOf(room: boolean, warnings: { string }): Session
+	return VenueShow.new(depsOf(room, warnings))
 end
 
 -- a fake session: step counted, its frame the given record, every track compiled unless listed in cold
@@ -221,12 +225,12 @@ test("VenueStep: one session step a frame however many read it; a new frame step
 	eq(h.input.comfort, NORMAL, "the comfort record is the caller's")
 end)
 
-test("VenueStep: a logged track the warm-up hasn't compiled steps as no track; any other track steps", function()
+test("VenueStep: a cold logged key reaches the session immediately, as does an unlogged key", function()
 	local frame = emptyFrame()
 	local session = fakeSession(frame, { [KEY] = true, Unlogged = true })
 	local h = VenueStep.new(session, TrackData, NORMAL)
 	VenueStep.begin(h, KEY, 0, nil, false, nil)
-	eq(VenueStep.frame(h).trackKey, nil, "a cold logged track")
+	eq(VenueStep.frame(h).trackKey, KEY, "a cold logged track")
 	VenueStep.begin(h, "Unlogged", 0, 60, false, nil)
 	eq(VenueStep.frame(h).trackKey, "Unlogged", "an unlogged track")
 	local warm = VenueStep.new(fakeSession(emptyFrame(), {}), TrackData, NORMAL)
@@ -234,6 +238,61 @@ test("VenueStep: a logged track the warm-up hasn't compiled steps as no track; a
 	eq(VenueStep.frame(warm).trackKey, KEY, "a compiled logged track")
 	eq(warm.input.jumped, true, "the jump")
 	eq(warm.input.scene, ShowNames.SceneId.Orbit, "the forced scene")
+end)
+
+test("VenueStep: first entry and song change load only the requested numerical track", function()
+	local warnings: { string } = {}
+	local deps = depsOf(false, warnings)
+	local nextKey = trackKeys[2]
+	assert(nextKey ~= nil, "two logged fixture tracks required")
+	local normal = table.clone(NORMAL)
+	local full = VenueTrack.prepare(deps, KEY, TrackData[KEY].duration, { normal })
+	local fullNext = VenueTrack.prepare(deps, nextKey, TrackData[nextKey].duration, { normal })
+	assert(full.ok and fullNext.ok, "numerical fixture preparation failed")
+	local firstData = VenueTrack.extractNumerics(full.value)
+	local nextData = VenueTrack.extractNumerics(fullNext.value)
+	local loaded: { string } = {}
+	deps.requiredPrepared = { [KEY] = true, [nextKey] = true }
+	deps.numerics = function(key: string)
+		table.insert(loaded, key)
+		return if key == KEY then firstData elseif key == nextKey then nextData else nil
+	end
+	local session = VenueShow.new(deps)
+	local h = VenueStep.new(session, TrackData, normal)
+	eq(#loaded, 0, "nothing eagerly loaded")
+	VenueStep.begin(h, KEY, 3, nil, false, nil)
+	local first = VenueStep.frame(h)
+	eq(first.trackKey, KEY, "first entry key")
+	eq(first.headCount, #MANIFEST.fixtures, "first entry heads")
+	eq(#loaded, 1, "only current loaded")
+	eq(loaded[1], KEY, "requested current key")
+	assert(session.trackOf(KEY) ~= nil and session.trackOf(nextKey) == nil, "current only prepared")
+	VenueStep.frame(h)
+	VenueStep.begin(h, KEY, 4, nil, false, nil)
+	VenueStep.frame(h)
+	eq(#loaded, 1, "repeated readers and frames reuse current")
+	VenueStep.begin(h, nextKey, 3, nil, true, nil)
+	local changed = VenueStep.frame(h)
+	eq(changed.trackKey, nextKey, "next song key")
+	eq(changed.headCount, #MANIFEST.fixtures, "next song heads")
+	eq(#loaded, 2, "only requested next loaded")
+	eq(loaded[2], nextKey, "requested next key")
+	normal.reduceMotion = true
+	VenueStep.begin(h, nextKey, 4, nil, true, ShowNames.SceneId.Orbit)
+	eq(VenueStep.frame(h).headCount, #MANIFEST.fixtures, "comfort and forced frame heads")
+	eq(h.input.scene, ShowNames.SceneId.Orbit, "force preserved")
+	eq(h.input.jumped, true, "seek preserved")
+	eq(#loaded, 2, "comfort and force do not load another track")
+	-- Deliberate NoData takes the original warned BASELINE path even though the loader still has the key.
+	local withheld = table.clone(deps)
+	withheld.tracks = table.clone(TrackData)
+	withheld.tracks[KEY] = nil
+	local noData = VenueShow.new(withheld)
+	local noDataStep = VenueStep.new(noData, withheld.tracks, normal)
+	VenueStep.begin(noDataStep, KEY, 3, TrackData[KEY].duration, false, nil)
+	eq(VenueStep.frame(noDataStep).headCount, #MANIFEST.fixtures, "NoData heads")
+	eq(#loaded, 2, "NoData bypasses saved analysis")
+	assert(#warnings > 0, "NoData diagnostic missing")
 end)
 
 test("VenueStep.jumped: a seek is a jump; the first frame and the run aren't", function()

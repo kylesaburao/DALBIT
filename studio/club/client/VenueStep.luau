@@ -9,9 +9,8 @@
 --     session's deps.tracks) and the comfort record the rig writes each frame (the frames read it, never copy it)
 --   VenueStep.begin(h, trackKey, songTime, duration, jumped, scene)
 --     this frame's input: the playing track (nil: no music), its song time and length, whether the music jumped and
---     the forced scene (nil: the plan). A logged track the session hasn't compiled yet (its warm-up still running)
---     steps as no track, so no logged track compiles in a frame; any other track compiles on its first frame, as the
---     session does
+--     the forced scene (nil: the plan). The requested key reaches the session immediately, so its first frame
+--     prepares that track lazily and later frames reuse it; no other repertoire tracks are prepared.
 --   VenueStep.frame(h) -> VenueShow.Frame
 --     this frame's session frame: the session stepped on the first call after begin, the same frame after that. Before
 --     the first begin, the session's step on its empty input
@@ -73,9 +72,8 @@ function VenueStep.begin(
 	jumped: boolean,
 	scene: SceneId?
 )
-	local warming = trackKey ~= nil and h.tracks[trackKey] ~= nil and h.session.trackOf(trackKey) == nil
 	local input = h.input
-	input.trackKey = if warming then nil else trackKey
+	input.trackKey = trackKey
 	input.songTime, input.duration, input.jumped, input.scene = songTime, duration, jumped, scene
 	h.begun += 1
 end
