@@ -507,7 +507,8 @@ def _params(ctx: Any) -> geom.Params:
         mouth_r=ctx.studs(sdims.FIN_R1) + dims.MOUTH_SWELL, crown_power=dims.CROWN_POWER,
         arch_power=dims.MOUTH_ARCH_POWER, arch_ease=dims.MOUTH_ARCH_EASE, smooth_max=math.radians(dims.SMOOTH_MAX_DEG),
         smooth_grid=dims.SMOOTH_GRID, normal_step=dims.NORMAL_STEP, focus_back=dims.FAN_FOCUS_BACK,
-        rib_pitch=dims.RIB_PITCH, fan_ref=dims.FAN_REF_DIST, fan_max=dims.FAN_MAX_RIBS)
+        rib_pitch=dims.RIB_PITCH, fan_ref=dims.FAN_REF_DIST, fan_max=dims.FAN_MAX_RIBS,
+        outline_band=dims.OUTLINE_BAND, outline_slope=dims.OUTLINE_SLOPE)
 
 
 def plate_gap(outlines: Sequence[Sequence[geom.Point2]], point: geom.Point2, u: geom.Point2, w: float) -> float:
