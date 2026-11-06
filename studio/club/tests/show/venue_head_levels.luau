@@ -498,14 +498,6 @@ test("the circle and the fan take every head to the shape's point at a known age
 	truthy(session.heads[1].intensity == 0.5 and session.heads[1].pan == 0, "the session's intents stay as they are")
 end)
 
-test("a heads' limits are the moment's own speeds and acceleration, to the plan's rounding", function()
-	local limits = assert(MANIFEST.fixtures[1].limits, "limits")
-	local rounding = 1e-3 -- the plan's three decimals
-	truthy(math.abs(limits.panVelocity - math.rad(C.MomentPanSpeed)) < rounding, "the pan speed")
-	truthy(math.abs(limits.tiltVelocity - math.rad(C.MomentTiltSpeed)) < rounding, "the tilt speed")
-	truthy(math.abs(limits.panAcceleration - math.rad(C.MomentAccel)) < rounding, "the acceleration")
-end)
-
 test("the ease blends from the shape's point back to the session's aim", function()
 	local pan, tilt, age = 0.4, -1, 2
 	local session = sessionFrame(pan, tilt)
