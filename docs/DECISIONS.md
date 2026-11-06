@@ -2339,3 +2339,8 @@ Spec: `docs/prompts/46-stadium-lights-lasers.md`. The show client's calls.
    built colours, once; `write` sizes its arrays from the largest unit.
 10. One edge of the laser move differs from before and can't be seen: a club fan whose ease rounds to level 0 now turns its
     beams off, where they stayed on at Transparency 1.
+11. Player run speed (item 24, the user: "increase player run speed to 1.4x"): `Kit.Player.SprintScale` is 1.4, the
+    multiple of walk speed; walking doesn't change.
+12. Four stadium DJs on stage (item 25, the user: "reduce down to 4", then, through b2: the cast stays all 7, 4 on stage):
+    `Djs.OnStage` is 4, the first of the cast in order (Dain, Yeseo, Lumi, Ahyoung); the other three stay in `Kit` and
+    `SeoulLookData`, unspawned. On the 10 counters the hype DJs hold C1, C4 and C7 and the headliner starts on C9.

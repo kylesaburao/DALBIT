@@ -65,6 +65,7 @@ export type CrowdEntry = {
 }
 export type DjsEntry = {
 	Rotation: VenueDjs.Rotation,
+	OnStage: number?,
 	Lane: number?,
 	Step: number?,
 	DropMove: string?,
@@ -376,7 +377,7 @@ function VenueRun.djs<Look>(o: DjOpts<Look>): (DjData<Look>?, string?)
 		id = o.id,
 		counters = o.geometry.Counters,
 		centre = o.geometry.Floor.Centre,
-		djs = table.freeze({ Cast = o.cast, Rotation = d.Rotation, Lane = lane, Step = step }),
+		djs = table.freeze({ Cast = o.cast, OnStage = d.OnStage, Rotation = d.Rotation, Lane = lane, Step = step }),
 		lists = o.lists,
 		dropMove = dropMove,
 		rotation = o.rotation,
