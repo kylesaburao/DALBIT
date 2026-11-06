@@ -1,14 +1,13 @@
 --!strict
 -- How far a laser beam may run when its cast hit nothing (brief 46 item 6): where the roof or a tower isn't streamed in,
 -- the plan stands in for them. Only for a cast with no hit: the roof's real underside is above the dry zone's ZMax (its
--- lowest underside) in places, so this must never cut a beam the world would have stopped later. An unstreamed ring has
--- no stand-in: the client plan has no ring rows. Pure Luau, no Roblox API: StadiumLaserStops passes the plan's values and
--- DryZone's inside in, and the offline test drives it.
+-- lowest underside) in places, so this must never cut a beam the world would have stopped later. Pure Luau, no Roblox
+-- API: StadiumLaserStops passes the plan's values and DryZone's inside in, and the offline test drives it.
 -- World terms are the Seoul data's: X = x, Y = input.ground + z, Z = -y (studio/sky/client/DryZone.luau).
 --   BeamLimit.new(input) -> Limit
 --     input.polygons, .zMax and .zTop are the plan's Roof.DryZone, .ground its Root.z, .inside DryZone.inside, .centreX,
---     .centreY and .floorZ the plan's Floor.Centre and Floor.Z. The footprint's radius is precomputed: the largest distance from the
---     centre to a polygon's vertex
+--     .centreY and .floorZ the plan's Floor.Centre and Floor.Z, .rings the plan's Production.Rings. The footprint's radius is
+--     precomputed: the largest distance from the centre to a polygon's vertex
 --   BeamLimit.allowed(limit, ox, oy, oz, ex, ey, ez) -> number
 --     the studs of the world segment origin to end the beam may draw, the least of:
 --       the segment's whole length;
@@ -16,7 +15,8 @@
 --         out into the open, and rule three leaves it alone);
 --       any other beam, where it leaves the footprint's radius from the centre (none for a beam never inside it), and
 --         one that starts above ZMax and rises past ZTop, the roof's highest, where it crosses ZTop over a polygon;
---       a beam that starts above the floor and reaches it, at the floor.
+--       a beam that starts above the floor and reaches it, at the floor;
+--       where it first enters a ring's band (its annulus between ZMin and ZMax), but for a band it starts inside.
 --   BeamLimit.aboveHeads(oy, dy, max, minY) -> number
 --     the longest a beam from height oy, along a unit direction whose height part is dy, may be to stay at or over minY
 --     (the plan's LaserMinZ as a world height), at most max. Not a stand-in: it holds with a hit too, so the caller casts
@@ -34,7 +34,16 @@
 export type Point = { x: number, y: number }
 -- DryZone.inside: whether a plan point is in (or on the edge of) a simple polygon
 export type Inside = (pts: { Point }, x: number, y: number) -> boolean
+-- a plan's ring band
+export type RingRow = {
+	Centre: Point,
+	InnerR: number,
+	OuterR: number,
+	ZMin: number,
+	ZMax: number,
+}
 export type Input = {
+	rings: { RingRow },
 	polygons: { { Point } },
 	zMax: number,
 	ground: number,
@@ -53,7 +62,10 @@ export type LandingRow = {
 }
 -- a landing in plan terms: its centre, its axes' unit vector, half sizes along and across, and its Limit as a world height
 export type Landing = { x: number, y: number, ux: number, uy: number, along: number, across: number, topY: number }
+-- a ring's band in world terms: its centre, its radii squared and its heights
+export type Band = { x: number, z: number, innerSq: number, outerSq: number, lowY: number, highY: number }
 export type Limit = {
+	bands: { Band },
 	polygons: { { Point } },
 	inside: Inside,
 	-- the centre in world terms
@@ -77,7 +89,19 @@ function BeamLimit.new(input: Input): Limit
 			far = math.max(far, dx * dx + dy * dy)
 		end
 	end
+	local bands: { Band } = table.create(#input.rings)
+	for i, ring in input.rings do
+		bands[i] = table.freeze({
+			x = ring.Centre.x,
+			z = -ring.Centre.y,
+			innerSq = ring.InnerR * ring.InnerR,
+			outerSq = ring.OuterR * ring.OuterR,
+			lowY = input.ground + ring.ZMin,
+			highY = input.ground + ring.ZMax,
+		})
+	end
 	return table.freeze({
+		bands = table.freeze(bands),
 		polygons = input.polygons,
 		inside = input.inside,
 		centreX = input.centreX,
@@ -112,6 +136,42 @@ local function radiusShare(l: Limit, ox: number, oz: number, dx: number, dz: num
 	return math.min(1, (-b + math.sqrt(disc)) / a)
 end
 
+-- the share of the segment where it first enters the band, or 1: none, or it starts inside the band
+local function bandShare(b: Band, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number
+	local lo, hi = 0, 1
+	if dy == 0 then
+		if oy < b.lowY or oy > b.highY then
+			return 1
+		end
+	else
+		local at, to = (b.lowY - oy) / dy, (b.highY - oy) / dy
+		lo, hi = math.max(lo, math.min(at, to)), math.min(hi, math.max(at, to))
+	end
+	local rx, rz = ox - b.x, oz - b.z
+	local a = dx * dx + dz * dz
+	local q = rx * rx + rz * rz
+	if a == 0 then
+		-- straight up or down: its radius never changes
+		return if lo > 0 and lo <= hi and q >= b.innerSq and q <= b.outerSq then lo else 1
+	end
+	local half = rx * dx + rz * dz
+	local outer = half * half - a * (q - b.outerSq)
+	if outer <= 0 then
+		return 1
+	end
+	local root = math.sqrt(outer)
+	lo, hi = math.max(lo, (-half - root) / a), math.min(hi, (-half + root) / a)
+	local inner = half * half - a * (q - b.innerSq)
+	if inner > 0 then
+		-- inside the inner radius it's in the hole: on to where it leaves that
+		local through = math.sqrt(inner)
+		if lo > (-half - through) / a and lo < (-half + through) / a then
+			lo = (-half + through) / a
+		end
+	end
+	return if lo > 0 and lo <= hi then lo else 1
+end
+
 function BeamLimit.allowed(l: Limit, ox: number, oy: number, oz: number, ex: number, ey: number, ez: number): number
 	local dx, dy, dz = ex - ox, ey - oy, ez - oz
 	local share = 1
@@ -131,6 +191,9 @@ function BeamLimit.allowed(l: Limit, ox: number, oy: number, oz: number, ex: num
 	end
 	if oy > l.floorY and ey < l.floorY then
 		share = math.min(share, (l.floorY - oy) / dy)
+	end
+	for _, band in l.bands do
+		share = math.min(share, bandShare(band, ox, oy, oz, dx, dy, dz))
 	end
 	return share * math.sqrt(dx * dx + dy * dy + dz * dz)
 end

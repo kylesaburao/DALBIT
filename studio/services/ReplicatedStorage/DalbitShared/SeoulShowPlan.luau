@@ -113,6 +113,16 @@ export type SeoulShowPlan = {
 				Limit: number,
 			}
 		},
+		Rings: {
+			{
+				Id: string,
+				Centre: { x: number, y: number },
+				InnerR: number,
+				OuterR: number,
+				ZMin: number,
+				ZMax: number,
+			}
+		},
 	},
 	Towers: {
 		ArchDomains: {
@@ -136,7 +146,7 @@ local plan: SeoulShowPlan = {
 		y = -200,
 		z = -2000,
 		mPerStud = 0.3,
-		version = "4744d715409b",
+		version = "88fb0b2b5b28",
 	},
 	Production = {
 		Names = {
@@ -10574,6 +10584,63 @@ local plan: SeoulShowPlan = {
 				},
 				Yaw = -172,
 				Limit = 71.75,
+			},
+		},
+		Rings = {
+			{
+				Id = "rigging.production_annulus.001",
+				Centre = {
+					x = 1700,
+					y = -200,
+				},
+				InnerR = 87.5,
+				OuterR = 105,
+				ZMin = 96.333,
+				ZMax = 109.333,
+			},
+			{
+				Id = "rigging.secondary_annulus.001",
+				Centre = {
+					x = 1700,
+					y = -200,
+				},
+				InnerR = 60,
+				OuterR = 68,
+				ZMin = 101.333,
+				ZMax = 107.833,
+			},
+			{
+				Id = "rigging.tertiary_annulus.001",
+				Centre = {
+					x = 1700,
+					y = -200,
+				},
+				InnerR = 46.333,
+				OuterR = 52.333,
+				ZMin = 103,
+				ZMax = 108.5,
+			},
+			{
+				Id = "house.rigging.outer_annulus.001",
+				Centre = {
+					x = 1700,
+					y = -200,
+				},
+				InnerR = 111.25,
+				OuterR = 128.75,
+				ZMin = 96.333,
+				ZMax = 109.333,
+			},
+			{
+				Id = "house.rigging.outer_annulus.002",
+				Centre = {
+					x = 1700,
+					y = -200,
+				},
+				InnerR = 135,
+				OuterR = 152.5,
+				ZMin = 96.333,
+				ZMax = 109.333,
 			},
 		},
 	},
