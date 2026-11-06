@@ -18,6 +18,10 @@ encoded rows, read back through seoul_rows.reader) and the fit-out's Parts spans
 - every lift part at a deck stop (a Lift whose footprint, its shaft record's rect, lies inside a deck head, a stop at
   that head's floor) above the deck's floor inside the footprint grown by s2's deck trim (seoul_stadium_stage's
   TRIM_W): the deck's opening is the footprint and its trim, so nothing of the lift reaches s2's step-off lane;
+- every lift's every stop has a walkable exit (exit_blockers): out of the door, a lane an aisle wide and an aisle deep
+  (seoul_below_lifts.exit_lane, CLEAR_AISLE) with no collidable part of any section in it from a riser over the stop's
+  floor to DOOR_H over it, and a floor at the stop's level at the lane's middle (a stop at the street excepted: its
+  surface is its owner's, the street-surface check's, and the plaza's may be the district's plate, in no section);
 - every model at most MODEL_CAP parts (its own parts, as SeoulRows yields after each);
 - the part and light counts per module and in all against answer 39's PARTS_RANGE (under it a WARN, over it a FAIL);
 - each PlateOpenings rect a kerb's width (GALLERY_GAP) clear of every tower gallery's footprint (ctx.footprints()'
@@ -47,7 +51,7 @@ sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 import seoul_below_fitout as fitout  # noqa: E402
 import seoul_rows  # noqa: E402
 import seoul_stadium_stage  # noqa: E402 (s2's deck: TRIM_W, the trim round each deck opening)
-from seoul_below_base import GALLERY_GAP, PARTS_RANGE, RAMP_HEAD, grow, sat_depth  # noqa: E402
+from seoul_below_base import AISLE, GALLERY_GAP, PARTS_RANGE, RAMP_HEAD, grow, sat_depth  # noqa: E402
 from seoul_below_clear import inside  # noqa: E402
 from seoul_below_overlap import OVERLAP_TOL, overlaps  # noqa: E402
 from seoul_below_stair import (  # noqa: E402
@@ -292,6 +296,47 @@ def check_deck_lifts(ctx, T, boxes, spans, kit):
     return (not over and (not heads or bool(seen)), f"every lift part over a deck stop ({', '.join(seen)}) inside its "
             f"footprint grown by s2's deck trim {trim:.2f}" + (f": {len(over)} out, {over[:SHOW]}" if over else "")
             + (": no lift at a deck stop" if heads and not seen else ""))
+
+
+def _plan_hull(row):
+    return _hull([(p[0], p[1]) for p in seoul_rows.corners(row)])
+
+
+def exit_blockers(rec, stop, boxes, house):
+    """A lift stop's exit, pure (a Lift record, one of its stops, _boxes' rows): (the collidable parts in its lane from
+    a riser over the stop's floor to DOOR_H over it, whether a floor stands at the stop's level at the lane's middle)."""
+    lane = fitout.lifts.exit_lane(rec, AISLE, AISLE)
+    xs, ys = [p[0] for p in lane], [p[1] for p in lane]
+    mid = (sum(xs) / len(xs), sum(ys) / len(ys))
+    z, riser = stop["z"], house["STAIR_RISER"]
+    blockers, floored = [], False
+    for box in boxes:
+        _, row, lo, hi = box
+        if (row[_P["flags"]].find(seoul_rows.FLAG_DECOR) >= 0 or hi[0] <= min(xs) or lo[0] >= max(xs)
+                or hi[1] <= min(ys) or lo[1] >= max(ys)):
+            continue
+        hull = _plan_hull(row)
+        if abs(hi[2] - z) <= riser and len(hull) >= 3 and _inside(hull, mid):
+            floored = True
+        if hi[2] > z + riser + TOL and lo[2] < z + house["DOOR_H"] - TOL and sat_depth(hull, lane) > TOL:
+            blockers.append(box)
+    return blockers, floored
+
+
+def check_lift_exits(T, boxes, kit):
+    """A line per stop of every lift: its exit clear of every section's parts, onto a floor (the module docstring)."""
+    house, out = kit.house(), []
+    for rec in T.get(LIFTS, []):
+        for stop in rec["stops"]:
+            blockers, floored = exit_blockers(rec, stop, boxes, house)
+            shown = [(round(lo[0], 2), round(hi[0], 2), round(lo[1], 2), round(hi[1], 2), round(lo[2], 2), round(hi[2], 2))
+                     for _, _, lo, hi in blockers[:SHOW]]
+            floored = floored or stop["key"] in STREET_KEYS
+            out.append((not blockers and floored, f"lift {rec['id']} stop {stop['key']} z {stop['z']:.3f}: its exit "
+                        f"{AISLE:g} wide and deep, clear to DOOR_H {house['DOOR_H']:g}, onto a floor"
+                        + (f": {len(blockers)} parts in it (x, x, y, y, z, z) {shown}" if blockers else "")
+                        + ("" if floored else ": no floor at its middle")))
+    return out
 
 
 def check_models(r, rows):
@@ -675,13 +720,15 @@ def fit_checks(ctx, T, spans, kit, ramp_top):
     r = seoul_rows.reader({k: v for k, v in T.items() if k in fitout.ROW_KEYS})
     rows = r.decoded()[seoul_rows.KEY_PARTS]
     boxes = _boxes(rows)
+    all_rows = _all_rows(ctx, rows)
     out = [check_rooms(T), check_cross_overlaps(boxes, spans), check_envelope(T, boxes, spans, kit, ramp_top),
            check_deck_heads(T, boxes, spans, kit),
            check_deck_lifts(ctx, T, boxes, spans, kit), check_models(r, rows), check_counts(r, rows, spans)]
     out += check_galleries(ctx, T)
     out.append(check_setback(ctx, T))
     out += check_street_surfaces(ctx, T)
-    out += check_flight_heads(T, _all_rows(ctx, rows), kit)
+    out += check_flight_heads(T, all_rows, kit)
+    out += check_lift_exits(T, _boxes(all_rows), kit)
     out.append(check_coplanar_guards(r, rows))
     out.append(check_plates(r, rows))
     if T.get(DOCK) is not None:
