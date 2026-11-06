@@ -63,41 +63,41 @@ class GeneratorTests(unittest.TestCase):
             manifest, output = root / "manifest.json", root / "output"
             with patch.object(GENERATOR, "OUTPUT", output), patch.object(GENERATOR, "MANIFEST", manifest), patch.object(GENERATOR, "dependency_state", return_value=({"compiler": "hash"}, "digest")), patch.object(GENERATOR, "run_compiler", return_value=(coverage, [])):
                 with self.assertRaises(FileNotFoundError):
-                    GENERATOR.check_package(True)
-                GENERATOR.write_package(coverage, prepared, True)
+                    GENERATOR.check_oracle_reference(True)
+                GENERATOR.write_oracle_reference(coverage, prepared, True)
                 first_bytes = {p.name: p.read_bytes() for p in output.iterdir()}
                 first_manifest = manifest.read_bytes()
-                GENERATOR.write_package(coverage, prepared, True)
+                GENERATOR.write_oracle_reference(coverage, prepared, True)
                 self.assertEqual(first_bytes, {p.name: p.read_bytes() for p in output.iterdir()})
                 self.assertEqual(first_manifest, manifest.read_bytes())
-                GENERATOR.check_package(True)
+                GENERATOR.check_oracle_reference(True)
                 with self.assertRaisesRegex(ValueError, "first-slice"):
-                    GENERATOR.check_package(False)
+                    GENERATOR.check_oracle_reference(False)
                 with patch.object(GENERATOR, "dependency_state", return_value=({"compiler": "changed"}, "changed")):
                     with self.assertRaisesRegex(ValueError, "stale preparation"):
-                        GENERATOR.check_package(True)
+                        GENERATOR.check_oracle_reference(True)
                 with patch.object(GENERATOR, "run_compiler", return_value=([{"venueId": "hanmadang", "keys": ["new"]}], [])):
                     with self.assertRaisesRegex(ValueError, "coverage"):
-                        GENERATOR.check_package(True)
+                        GENERATOR.check_oracle_reference(True)
                 missing_policy = json.loads(first_manifest)
                 missing_policy["tracks"][0]["policies"] = [{"flashMaxRate": 3, "reduceMotion": False}]
                 manifest.write_text(json.dumps(missing_policy))
                 with self.assertRaisesRegex(ValueError, "policy variant"):
-                    GENERATOR.check_package(True)
+                    GENERATOR.check_oracle_reference(True)
                 missing_forced = json.loads(first_manifest)
                 missing_forced["tracks"][0]["headScenes"] = ["hold"]
                 missing_forced["tracks"][0]["forcedHeads"] = ["hold"]
                 manifest.write_text(json.dumps(missing_forced))
                 with self.assertRaisesRegex(ValueError, "forced-room policy variant"):
-                    GENERATOR.check_package(True)
+                    GENERATOR.check_oracle_reference(True)
                 manifest.write_bytes(first_manifest)
                 payload = output / "HanmadangStadiumBigRoomHouseD.luau"
                 payload.write_text("return {}\n")
                 with self.assertRaisesRegex(ValueError, "modified generated"):
-                    GENERATOR.check_package(True)
+                    GENERATOR.check_oracle_reference(True)
                 payload.unlink()
                 with self.assertRaises(FileNotFoundError):
-                    GENERATOR.check_package(True)
+                    GENERATOR.check_oracle_reference(True)
 
 
 if __name__ == "__main__":

@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""Generate/check saved show data using the authoritative offline Luau compiler.
+"""Exact serializer/transport helpers and test-only complete-oracle reference functions.
 
-python3 docs/detail-notes/45-precomputed-shows/tools/generate.py --first
-python3 docs/detail-notes/45-precomputed-shows/tools/generate.py --check [--first]
-No network, Studio, Rojo serve, source mutation, or runtime source hashing.
+Shipping generation/validation is exclusively generate_numerics.py. This module's
+CLI cannot emit a complete-track package. Its complete reference writer/checker
+serve offline serializer/invalidation tests, never publish acceptance.
 """
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
 import math
@@ -26,6 +25,8 @@ MANIFEST = TOOLS / "prepared_manifest.json"
 RUNNER = TOOLS / "prepare_shows.luau"
 VIRTUAL_RUNNER = "studio/club/tests/PreparedExport.luau"
 FORMAT_VERSION = 1
+MAX_FORMAT_PASSES = 3
+GENERATED_SINKS = tuple(REPO / "studio/club/client" / name for name in ("PreparedData", "PreparedNumerics", "PreparedNumericsExperiment"))
 RECORD_PREFIX = "PREPARED "
 NUMBER_TAG = "__preparedNumber"
 FIRST = ("hanmadang", "StadiumBigRoomHouseD")
@@ -65,6 +66,8 @@ def dependency_paths() -> list[Path]:
             # Roblox type-only paths may describe mapped siblings rather than disk siblings.
             if target is not None:
                 target = Path(os.path.normpath(target))
+                if any(target == sink or sink in target.parents for sink in GENERATED_SINKS):
+                    continue
                 if target not in paths:
                     paths.add(target)
                     pending.append(target)
@@ -76,9 +79,9 @@ def dependency_state() -> tuple[dict[str, str], str]:
     return dependencies, digest(json.dumps(dependencies, sort_keys=True, separators=(",", ":")).encode())
 
 
-def run_compiler(mode: str) -> tuple[list[dict], list[dict]]:
+def run_compiler(mode: str, runner: Path = RUNNER) -> tuple[list[dict], list[dict]]:
     """Reuse luau_bundle's source transport/mirror; the driver lives at the test-relative import location."""
-    source = RUNNER.read_text()
+    source = runner.read_text()
     bundled = luau_bundle.bundle_text(source, ["kit", "studio/npc/tests/kit.luau"])
     # Mode is a data argument, inserted before luau_bundle's closing call.
     bundled = bundled.removesuffix(luau_bundle.WRAP_END) + ",\n" + json.dumps(mode) + luau_bundle.WRAP_END
@@ -149,6 +152,15 @@ def format_luau(source: str, name: str = "module") -> bytes:
         raise ValueError(f"formatter exceeded 60 seconds for {name}; input preserved at {diagnostic / (name + '.luau')}") from error
     if result.returncode:
         raise ValueError("StyLua rejected generated module: " + result.stderr)
+    for _ in range(MAX_FORMAT_PASSES):
+        stable = subprocess.run(["stylua", "--config-path", str(REPO / "stylua.toml"), "-"], input=result.stdout, text=True, capture_output=True, timeout=60)
+        if stable.returncode:
+            raise ValueError("StyLua rejected generated module: " + stable.stderr)
+        if stable.stdout == result.stdout:
+            break
+        result = stable
+    else:
+        raise ValueError("StyLua output did not stabilize for " + name)
     print(f"PHASE format {name} done output_bytes={len(result.stdout.encode())} seconds={time.monotonic()-started:.6f}", flush=True)
     return result.stdout.encode()
 
@@ -198,7 +210,7 @@ def validate_variants(coverage: list[dict], tracks: list[dict]) -> None:
             raise ValueError("missing/extra prepared forced-room policy variant: " + what)
 
 
-def write_package(coverage: list[dict], prepared: list[dict], first: bool) -> None:
+def write_oracle_reference(coverage: list[dict], prepared: list[dict], first: bool) -> None:
     tracks = [track_record(record) for record in prepared]
     validate_variants(coverage, tracks)
     dependencies, source_digest = dependency_state()
@@ -246,7 +258,7 @@ def write_package(coverage: list[dict], prepared: list[dict], first: bool) -> No
     print(f"DONE generated {len(prepared)} tracks, {len(modules)} modules, {sum(map(len, modules.values()))} raw bytes")
 
 
-def check_package(first: bool) -> None:
+def check_oracle_reference(first: bool) -> None:
     metadata = json.loads(MANIFEST.read_text())
     dependencies, source_digest = dependency_state()
     if metadata["formatVersion"] != FORMAT_VERSION or metadata["sourceDigest"] != source_digest or metadata["dependencies"] != dependencies:
@@ -269,19 +281,8 @@ def check_package(first: bool) -> None:
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--first", action="store_true", help="stage the complete first song only; not publish acceptance")
-    parser.add_argument("--check", action="store_true", help="reject stale/missing shipped package without compiling shows")
-    args = parser.parse_args(argv)
-    try:
-        if args.check:
-            check_package(args.first)
-        else:
-            write_package(*run_compiler("first" if args.first else "all"), args.first)
-    except (OSError, ValueError, KeyError) as error:
-        print("FAIL prepared package: " + str(error), file=sys.stderr)
-        return 1
-    return 0
+    print("FAIL full-track export is test-only; use generate_numerics.py for the scene-numerics contract", file=sys.stderr)
+    return 2
 
 
 if __name__ == "__main__":

@@ -6,13 +6,14 @@ Run from the repo root:
 
 A missing/stale/incomplete shipped package fails. This never compiles show plans,
 regenerates data, changes gates, or accepts the first-song staging scope.
+The saved boundary is all configured family scene-data stages, shared by every runtime motion policy.
 """
 import importlib.util
 from pathlib import Path
 import sys
 
 REPO = Path(__file__).resolve().parents[3]
-GENERATOR = REPO / "docs/detail-notes/45-precomputed-shows/tools/generate.py"
+GENERATOR = REPO / "docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py"
 
 
 def main():
