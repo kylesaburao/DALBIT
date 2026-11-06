@@ -10,22 +10,25 @@
 --     StadiumRigNames.CompoundPrefix with its Pylon in CompoundDigits;
 --   the rig's steel, whole: the section's child StadiumRigNames.FrameModel (rings, ring lines, hangers, columns, the PA's
 --     steel);
---   the extra folder (the cones'). The haze's cells have CanQuery off, so its folder needs no entry.
+--   the extra folder (the cones'). The haze's cells have CanQuery off, so its folder needs no entry;
+--   every character and the NPC body folders (BeamCast.characters).
 -- So a roof, tower, wall, floor, another compound or a speaker stops the beam, and a ring laser (Pylon 0, Production's
 -- NO_PYLON) has no own speakers or compound. With no plan a laser's pylon is unknown: the whole rig, its
 -- steel and every compound are excluded, so no beam stops at its own lens, and no speaker or pylon stops one either, warned once.
 --   StadiumLaserStops.new(deps) -> Stops
 --     deps.root the rig model, deps.folder the extra excluded folder (nil: none), deps.plan the venue's plan (its
 --     BindingKey to Pylon map, and with deps.dryZone the limit: nil, warned once with the reason, runs with no limit),
---     deps.warn StadiumRig's warnOnce
+--     deps.bodies the NPC body folders' names, deps.warn StadiumRig's warnOnce
 --   StadiumLaserStops.invalidate(stops)
---     the lists are out of date (a fixture or a compound streamed): each is built again at its next paramsFor
+--     the lists are out of date (a fixture or a compound streamed, a character or body folder arrived): each is built
+--     again at its next paramsFor
 --   StadiumLaserStops.paramsFor(stops, name) -> RaycastParams
 --     the params for the laser whose model is named name
 --   stops.limit: BeamLimit.Limit?
 -- Allocation per frame: none; the lists when streaming changes them. State: each Stops record's own; the module holds
 -- none. ModuleScript at ReplicatedStorage.DalbitClub.StadiumLaserStops. Mirror of
 -- studio/club/client/StadiumLaserStops.luau. Test: studio/club/tests/stadium_render.luau.
+local BeamCast = require("./BeamCast")
 local BeamLimit = require("./BeamLimit")
 local StadiumRigNames = require("./StadiumRigNames")
 
@@ -50,11 +53,13 @@ export type Deps = {
 	folder: Instance?,
 	plan: Plan?,
 	dryZone: DryZone?,
+	bodies: { string },
 	warn: Warn,
 }
 export type Stops = {
 	root: Instance,
 	folder: Instance?,
+	bodies: { string },
 	pylonOf: { [string]: number }?,
 	speaker: string?,
 	limit: BeamLimit.Limit?,
@@ -94,6 +99,7 @@ function StadiumLaserStops.new(deps: Deps): Stops
 	local stops: Stops = {
 		root = deps.root,
 		folder = deps.folder,
+		bodies = deps.bodies,
 		pylonOf = nil,
 		speaker = nil,
 		limit = nil,
@@ -164,6 +170,7 @@ local function listOf(stops: Stops, own: number): { Instance }
 	if folder ~= nil then
 		table.insert(list, folder)
 	end
+	BeamCast.characters(list, stops.bodies)
 	if pylonOf == nil then
 		table.insert(list, stops.root)
 		if section ~= nil then

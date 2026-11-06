@@ -13,6 +13,9 @@ API
     hang_reach(family_key, size, tilt) -> how far a hung unit (a "Head" or "Laser", by Names.Family key) of that Size
         (x, y, z) and Tilt reaches above its Position at least: the data side sets a ring unit's Position this far
         under its band's underside, so the unit meets it at its archive size.
+    laser_ray(position, yaw, elevation, reach, min_z) -> (unit direction, length)   one built beam: from its lens along
+        that plan yaw and elevation, clipped so it never drops below min_z.
+    laser_rays(position, yaw, tilt, fan, rise, reach, min_z) -> [(unit direction, length)]   a laser row's built beams.
     Mounts (in tables): {mount id: surface}, the surface each fixture's Mount offers, built by the caller from what
         the section builds before the fixtures: {"Kind": MOUNT_UNDERSIDE, "Z": z} (a ring band's underside),
         {"Kind": MOUNT_BOX, "Corners": the member part's 8 plan corners} (a column, a hanger, a cabinet) or
@@ -41,8 +44,8 @@ What it builds
   the pan axis (the yoke's top) and the tilt axis (the row's Position). Built at rest straight down; local -Z (the
   frame's forward) faces the stadium centre by the row's mount Yaw.
 - Laser: base, yoke arms and hubs, emitter body, fins, lens; attachment Origin at the lens face and Target<n> per beam,
-  LASER["BEAMS"] beams fanned over LASER["FAN"] and risen by LASER["RISE"] above the aim, each clipped so it never
-  drops below Detail.LaserMinZ. A ring laser hangs (base above), a pylon laser stands.
+  LASER["BEAMS"] beams fanned over the row's Fan and risen by its Rise above the aim, reaching its Reach, each clipped
+  so it never drops below Detail.LaserMinZ. A ring laser hangs (base above), a pylon laser stands.
 - LedBar: housing along Yaw, end caps, hangers, the lens strip underneath with "kit:ClubStrobe" (a surface light).
 - Haze: flange, collar, nozzle and outlet on the cabinet top at Position (the cabinet box is the compound's), with a
   "haze" emitter on the outlet.
@@ -143,8 +146,8 @@ LASER = dict(
     YOKE_T=0.06, GAP=0.04, HUB_T=0.05, HUB_R=0.15,
     BASE_T=0.12, BASE_L=0.7,
     FINS=5, FIN_T=0.03, FIN_H=0.12, FIN_W=0.8,
-    BEAMS=5, FAN=40, RISE=10,  # beams; degrees across the fan; degrees each beam rises above the aim
-    MAX_REACH=300,  # studs: a beam's reach where nothing clips it
+    BEAMS=5, FAN=40, RISE=10,  # beams; an outward row's degrees across the fan and each beam's rise above the aim
+    MAX_REACH=300,  # studs: an outward row's reach where nothing clips it
 )
 
 # LED bar proportions (fractions of Size: sx its length along Yaw, sy across, sz up).
@@ -253,6 +256,7 @@ class _Row:
         self.size = _vec(f["Size"])
         self.mount = f["Mount"]
         self.key = f["BindingKey"]
+        self.fan, self.rise, self.reach = f.get("Fan"), f.get("Rise"), f.get("Reach")  # a laser's; the others hold none
         self.surface = mounts.get(self.mount)
 
 
@@ -612,23 +616,34 @@ def _head_body(u, tilt, f, size, kit):
     _head_beams(rs, lens, lt, lens_r, kit, u.data.finish[FINISH_LENS])
 
 
+def laser_ray(position, yaw, elevation, reach, min_z):
+    """The module docstring's laser_ray."""
+    d = _dir(yaw, elevation)
+    if d[2] < 0:
+        reach = min(reach, (position[2] - min_z) / -d[2])
+    return d, reach
+
+
+def laser_rays(position, yaw, tilt, fan, rise, reach, min_z):
+    """The module docstring's laser_rays."""
+    n = LASER["BEAMS"]
+    return [laser_ray(position, yaw + (-fan / 2 + (fan * i / (n - 1) if n > 1 else fan / 2)), tilt + rise, reach, min_z)
+            for i in range(n)]
+
+
 def _laser_targets(rs, lens, row, lens_pos, lt, data):
-    """Origin at the lens face and LASER["BEAMS"] targets, each beam clipped at LaserMinZ. Attachment offsets are in
-    the lens's own plan axes (rows.md): along sx, along sy, up."""
+    """Origin at the lens face and LASER["BEAMS"] targets on the row's Fan, Rise and Reach, each beam clipped at
+    LaserMinZ. Attachment offsets are in the lens's own plan axes (rows.md): along sx, along sy, up."""
+    if row.fan is None or row.rise is None or row.reach is None:
+        raise ValueError("seoul_production_fixtures: laser %s has no Fan, Rise or Reach" % (row.id,))
     if row.position[2] < data.laser_min_z:
         raise ValueError("seoul_production_fixtures: laser %s's lens z %r is under LaserMinZ %r"
                          % (row.id, row.position[2], data.laser_min_z))
-    l = LASER
     angles = (row.yaw, row.tilt, 0.0)
     origin = rs.attach(lens, ATT_ORIGIN, lt / 2, 0, 0)
     width = data.kit["laser_w"]
-    n = l["BEAMS"]
-    for i in range(n):
-        fan = -l["FAN"] / 2 + (l["FAN"] * i / (n - 1) if n > 1 else l["FAN"] / 2)
-        d = _dir(row.yaw + fan, row.tilt + l["RISE"])
-        reach = l["MAX_REACH"]
-        if d[2] < 0:
-            reach = min(reach, (row.position[2] - data.laser_min_z) / -d[2])
+    rays = laser_rays(row.position, row.yaw, row.tilt, row.fan, row.rise, row.reach, data.laser_min_z)
+    for i, (d, reach) in enumerate(rays):
         rel = tuple(row.position[k] + reach * d[k] - lens_pos[k] for k in range(3))
         px, py, pz = _to_part(rel, *angles)  # Roblox part space: X along sx, Y up, Z along sy toward plan -y
         target = rs.attach(lens, "%s%d" % (ATT_TARGET, i + 1), px, -pz, py)

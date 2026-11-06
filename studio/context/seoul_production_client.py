@@ -3,7 +3,8 @@
 
 client(ctx, tables) -> dict: Names, Fixtures rows, Zones, HeadLimits, HeadRest, SoundPoints, Spots, ArchDomains
 (the LED strip runs as the Room module's architecture domains, the Production table's rows as they are) and LaserBeams
-(a laser's fan of beams, seoul_production_fixtures.LASER["BEAMS"]). Every point
+(a laser's fan of beams, seoul_production_fixtures.LASER["BEAMS"]) and LaserMinZ (Detail's). A Fixtures row's Aim, Fan,
+Rise, Reach and AimSpeaker are a laser's own and SP's NO_LASER on any other row, so every row has one shape. Every point
 and size here is an {x, y, z} dict (the manifest's PlanVec); the server-side tables keep tuples. A strip part finds its
 domain and sample by its ShowDomain and ShowSample attributes, not by a Parts index: SeoulPlan is server-only and a
 built part carries no row index.
@@ -52,7 +53,8 @@ def _client_fixtures(prod):
         rows.append(dict(Id=f["Id"], Family=f["Family"], Group=f["Group"], Sector=f["Sector"],
                          Station=f["Station"], Pylon=f["Pylon"], Position=f["Position"], Yaw=_r(f["Yaw"] % 360),
                          Tilt=f["Tilt"], Azimuth=_r(_plan_azimuth(_tuple(f["Position"]), fc)), Mount=f["Mount"],
-                         BindingKey=key, Zone=_zone_of(f)))
+                         BindingKey=key, Zone=_zone_of(f), Aim=f["Aim"], Fan=f["Fan"], Rise=f["Rise"],
+                         Reach=f["Reach"], AimSpeaker=f["AimSpeaker"]))
     return rows
 
 
@@ -131,4 +133,5 @@ def client(ctx, tables):
                         PanAcceleration=math.radians(ACCEL_DEG), TiltAcceleration=math.radians(ACCEL_DEG)),
         HeadRest=dict(Pan=0, Tilt=-quarter),
         SoundPoints=[dict(p, Position=_xyz(p["Position"])) for p in prod["SoundPoints"]],
-        Spots=_client_spots(prod["Spots"]), ArchDomains=prod["ArchDomains"], LaserBeams=FIXTURES.LASER["BEAMS"])
+        Spots=_client_spots(prod["Spots"]), ArchDomains=prod["ArchDomains"], LaserBeams=FIXTURES.LASER["BEAMS"],
+        LaserMinZ=prod["Detail"]["LaserMinZ"])

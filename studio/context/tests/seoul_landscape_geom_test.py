@@ -363,6 +363,33 @@ def test_clip_fit():
     check(len(geom.clip_fit(R_STRIP, [], 0.0, 0.5)) == 1, "no polygons: [r]")
 
 
+@helper("fit_all")
+def test_fit_all():
+    apart = (0.0, 20.0, 10.0, 1.0, 0.0)                 # x -10..10, y 19..21: far from BLOCK_E and SLANT
+    check(geom.fit_all([], [BLOCK_E], 0.0, 0.5) == [], "no rects: []")
+    check(near(geom.fit_all([R_STRIP, apart], [], 0.0, 0.5), [R_STRIP, apart]), "no polygons: the rects, in order")
+    out = geom.fit_all([R_STRIP, apart], [BLOCK_E], 0.0, 0.5)
+    check(near(out, [(-2.5, 0, 7.5, 1, 0), apart]), "one flat list: the cut rect, then the one the block misses")
+    out = geom.fit_all([R_STRIP, apart], [BLOCK_E, BLOCK_W], 0.0, 0.5)
+    check(near(out, [(0, 0, 5, 1, 0), apart]), "a rect cut by each polygon in turn")
+    grown = geom.fit_all([R_STRIP], [BLOCK_E], 1.0, 1.5)
+    check(near(grown, [(-3, 0, 7, 1, 0)]), "grow 1, tol 1.5: one piece, its cut standing off the polygon by grow")
+    inside = (10.0, 0.0, 1.0, 1.0, 0.0)                 # wholly in BLOCK_E
+    check(near(geom.fit_all([inside, apart], [BLOCK_E], 0.0, 0.5), [apart]), "a rect wholly in a polygon goes")
+    # the slanted cut: over tol the strip's halved, its neighbour kept whole, and each piece is clip_fit's
+    rects = [R_STRIP, apart]
+    out = geom.fit_all(rects, [SLANT], 0.0, 1.0)
+    each = geom.clip_fit(R_STRIP, [SLANT], 0.0, 1.0)
+    check(len(each) > 1 and near(out, each + [apart]), f"a slant over tol: clip_fit's {len(each)} pieces flattened")
+    check(all(clear_of_slant(r) for r in each), "every slanted piece clear of the face")
+    # every cut end within tol: what's lost of the strip lies within tol (plus a sample's half step) of the face
+    pts = [(-9.95 + 0.1 * i, -0.95 + 0.1 * j) for i in range(200) for j in range(20)]
+    open_pts = [p for p in pts if (5 - (p[0] - p[1])) / math.sqrt(2) > 1.0 + 0.1
+                and not any(box_corners(r)[0] <= p[0] <= box_corners(r)[2]
+                            and box_corners(r)[1] <= p[1] <= box_corners(r)[3] for r in out)]
+    check(not open_pts, f"nothing of a rect more than tol off the face is left open ({open_pts[:3]})")
+
+
 @helper("disc_span")
 def test_disc_span():
     o, east = (-10.0, 0.0), (1.0, 0.0)      # n = (0, -1): d runs south of the line

@@ -120,7 +120,8 @@ FAMILY = dict(Head="Head", Laser="Laser", LedBar="LedBar", Haze="Haze", Speaker=
               Reveal="Reveal", LedStrip="LedStrip")
 GROUP = dict(Ring="ring", Pylon="pylon", Drum="drum", Platform="platform")
 ZONE = dict(Floor="floor", SectorPrefix="sector.", PylonPrefix="pylon.")
-NAMES = dict(Venue="hanmadang", Family=FAMILY, Group=GROUP, Zone=ZONE)
+NAMES = dict(Venue="hanmadang", Family=FAMILY, Group=GROUP, Zone=ZONE,
+             LaserAim=dict(Out="Out", Wall="Wall", Speaker="Speaker", Down="Down"))
 CABINET_KIND = {Role.DISTRIBUTION: "Distribution", Role.NETWORK: "Network", Role.HAZE: "Haze"}
 FAMILY_ORDER = ("Head", "Laser", "LedBar", "Haze", "Speaker", "Wash", "Reveal", "LedStrip")
 # Sentinels: rows in one list share one shape and the core's writer takes no None, so a field that doesn't apply
@@ -128,6 +129,9 @@ FAMILY_ORDER = ("Head", "Laser", "LedBar", "Haze", "Speaker", "Wash", "Reveal", 
 NO_STATION = 0      # a fixture's Station when it isn't a platform fixture (stations are 1..10)
 NO_PYLON = 0        # a fixture's Pylon when it isn't a pylon fixture (pylons are 1..8)
 NO_SOURCE = ""      # a fixture's SourceObjectId when it has no archive object (the drum washes)
+# A row's laser columns when it isn't a laser: Aim (a Names.LaserAim value), Fan and Rise (degrees), Reach (studs) and
+# AimSpeaker (the aimed Speaker row's Id).
+NO_LASER = dict(Aim="", Fan=0, Rise=0, Reach=0, AimSpeaker="")
 SOUND_PREFIX = dict(Pylon="Pylon", Pa="Pa")  # SoundPoints names: Pylon01..Pylon08, Pa01..Pa10
 
 # New ids (no archive object): "house.<archive group>.<role>.<nnn>", s1's form.
@@ -565,7 +569,7 @@ def _fixture(ctx, obj, family, group, position, yaw, tilt, mount, pylon=NO_PYLON
     return dict(Id=source, SourceObjectId=source,
                 Family=family, Group=group, Sector=sector_of(_azimuth(ctx, position)), Station=station,
                 Pylon=pylon, Position=_xyz(_pt(ctx, position)), Yaw=_r(ctx.yaw(yaw)), Tilt=tilt,
-                Size=_xyz(size if size is not None else _size(ctx, obj["geometry"]["size"])), Mount=mount)
+                Size=_xyz(size if size is not None else _size(ctx, obj["geometry"]["size"])), Mount=mount, **NO_LASER)
 
 
 def _xyz(p):
@@ -584,7 +588,15 @@ def _head_yaw(ctx, p):
     return _azimuth(ctx, p) + QUARTER_TURN
 
 
+def _outward(row, fixtures):
+    """An archive laser's row with its columns: aimed out, on the projector's fan, rise and reach."""
+    l = fixtures.LASER
+    row.update(Aim=NAMES["LaserAim"]["Out"], Fan=l["FAN"], Rise=l["RISE"], Reach=l["MAX_REACH"])
+    return row
+
+
 def _pylon_fixtures(ctx):
+    fixtures = _part("seoul_production_rows")["fixtures"]
     out = []
     for i, heads in _by_compound(ctx, Role.PYLON_HEAD).items():
         columns = _by_compound(ctx, Role.COLUMN)[i]
@@ -594,8 +606,8 @@ def _pylon_fixtures(ctx):
                                 _nearest(columns, p)["id"], pylon=i))
         for o in _by_compound(ctx, Role.PYLON_LASER)[i]:
             rot = o["geometry"]["rotation_z_deg"]
-            out.append(_fixture(ctx, o, FAMILY["Laser"], GROUP["Pylon"], _face(o, rot), rot, 0,
-                                _nearest(columns, _mid(o))["id"], pylon=i))
+            out.append(_outward(_fixture(ctx, o, FAMILY["Laser"], GROUP["Pylon"], _face(o, rot), rot, 0,
+                                         _nearest(columns, _mid(o))["id"], pylon=i), fixtures))
         for o in _by_compound(ctx, Role.HAZE)[i]:
             g = o["geometry"]
             nozzle = (g["center"][0], g["center"][1], g["center"][2] + g["size"][2] / 2)  # the cabinet's top centre
@@ -627,8 +639,8 @@ def _ring_of(ctx, rings, p):
 
 
 def _house_heads(ctx, fixtures, rig):
-    """The house rings' heads (seoul_production_rings): the production ring's head count on each, at its heads'
-    angles and radial offset from its mid, numbered NEW_HEAD_ID ring by ring in angle order, BindingKey NEW_HEAD_KEY."""
+    """The house rings' kept heads (seoul_production_rings): the production ring's places on each, at its heads' angles
+    and radial offset from its mid, numbered NEW_HEAD_ID ring by ring in angle order, BindingKey NEW_HEAD_KEY."""
     rings_mod = _part("seoul_production_rings")
     archive = sorted(ctx.role(Role.RING_HEAD), key=lambda o: o["id"])
     g = _one(ctx, Role.PRODUCTION_RING)["geometry"]
@@ -640,7 +652,9 @@ def _house_heads(ctx, fixtures, rig):
     out = []
     for k, ring in enumerate(house, 1):
         radius = _metres(ctx, (ring["InnerR"] + ring["OuterR"]) / 2) - offset
-        for n, a in zip(rings_mod["head_numbers"](k, len(archive)), angles):
+        for place, (n, a) in enumerate(zip(rings_mod["head_numbers"](k, len(archive)), angles)):
+            if not rings_mod["keeps_head"](place):
+                continue
             ux, uy = _unit(a)
             p = (cx + radius * ux, cy + radius * uy, archive[0]["geometry"]["center"][2])
             row = _fixture(ctx, None, FAMILY["Head"], GROUP["Ring"], p, _head_yaw(ctx, p), -90, ring["Id"], size=size)
@@ -649,8 +663,16 @@ def _house_heads(ctx, fixtures, rig):
     return out
 
 
+def dropped_ring_heads(ctx):
+    """The archive ring heads no fixture stands for (brief 46 answer 1): the places a ring doesn't keep, by id."""
+    keeps = _part("seoul_production_rings")["keeps_head"]
+    ids = sorted(o["id"] for o in ctx.role(Role.RING_HEAD))
+    return [i for k, i in enumerate(ids) if not keeps(k)]
+
+
 def _ring_fixtures(ctx, rig):
-    """The rings' units: the archive's heads, LED bars and lasers under their rings' tripled undersides (each LED bar
+    """The rings' units: the archive's heads (every place, since each takes its number; _fixtures drops those no ring
+    keeps), LED bars and lasers under their rings' tripled undersides (each LED bar
     lowered by the depth its ring gained), the house rings' heads, and the central PA's speaker modules."""
     rings = rig["Rings"]
     fixtures = _part("seoul_production_rows")["fixtures"]  # the fixture models' heights (hang_reach)
@@ -671,7 +693,7 @@ def _ring_fixtures(ctx, rig):
         rot = o["geometry"]["rotation_z_deg"]
         ring = _ring_of(ctx, rings, _mid(o))
         row = _fixture(ctx, o, FAMILY["Laser"], GROUP["Ring"], _face(o, rot), rot, 0, ring["Id"])
-        out.append(_hang(fixtures, row, ring, "Laser"))
+        out.append(_hang(fixtures, _outward(row, fixtures), ring, "Laser"))
     out += _house_heads(ctx, fixtures, rig)
     for hang in _pa_hangs(ctx):
         for row in hang["Modules"]:
@@ -739,12 +761,13 @@ def _reveals(ctx):
     return out
 
 
-def _fixtures(ctx, rig, led_rows):
+def _fixtures(ctx, rig, led_rows, compounds):
     """Every fixture row in table order (led_rows the LED strip runs' rows), each with its BindingKey: the reveals' s2
-    model names and the house heads' own keys (seoul_production_rings.NEW_HEAD_KEY), which sort after the rest of their
-    family; the rest BINDING_KEY by family and their count in that family so far (the fixture model's name and the
-    client's key)."""
+    model names, the house heads' own keys (seoul_production_rings.NEW_HEAD_KEY) and the added lasers', which sort after
+    the rest of their family; the rest BINDING_KEY by family and their count in that family so far (the fixture model's
+    name and the client's key), a dropped ring head still taking its number."""
     rows = _pylon_fixtures(ctx) + _ring_fixtures(ctx, rig) + _drum_washes(ctx) + _reveals(ctx) + led_rows
+    rows += _part("seoul_production_laserrows")["rows"](ctx, rig, compounds, rows)
     rows.sort(key=lambda f: (FAMILY_ORDER.index(f["Family"]), "BindingKey" in f, f["Id"]))
     counts = {}
     for f in rows:
@@ -752,7 +775,8 @@ def _fixtures(ctx, rig, led_rows):
             continue
         counts[f["Family"]] = counts.get(f["Family"], 0) + 1
         f["BindingKey"] = BINDING_KEY % (f["Family"], counts[f["Family"]])
-    return rows
+    dropped = set(dropped_ring_heads(ctx))
+    return [f for f in rows if f["Id"] not in dropped]
 
 
 def _fixture_sizes(ctx):
@@ -798,7 +822,7 @@ def _led_fixtures(ctx, rig, runs):
         out.append(dict(Id=run["Id"], SourceObjectId=NO_SOURCE, Family=FAMILY["LedStrip"], Group=GROUP["Ring"],
                         Sector=run["Sector"], Station=NO_STATION, Pylon=NO_PYLON, Position=_xyz(_v(point)),
                         Yaw=_r(ctx.yaw(angle - turn - QUARTER_TURN)), Tilt=LEVEL,
-                        Size=_xyz(_v(strips.strip_size(ring))), Mount=ring["Id"]))
+                        Size=_xyz(_v(strips.strip_size(ring))), Mount=ring["Id"], **NO_LASER))
     return out
 
 
@@ -922,7 +946,7 @@ def section(ctx):
     compounds = _compounds(ctx)
     rig = _rig(ctx)
     runs = _led_runs(ctx, rig)
-    fixtures = _fixtures(ctx, rig, _led_fixtures(ctx, rig, runs))
+    fixtures = _fixtures(ctx, rig, _led_fixtures(ctx, rig, runs), compounds)
     keys = {f["Id"]: f["BindingKey"] for f in fixtures}
     table = dict(
         Names=NAMES, Compounds=compounds, Rig=rig, Fixtures=fixtures, Sensors=_point_rows(ctx, Role.SENSOR),

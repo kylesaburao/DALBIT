@@ -47,7 +47,8 @@ from the ring's centre, within HANG_TOL) the hanger is plumb from the Hang point
 it doesn't (a level truss ends at the production ring's outer edge, short of the inner rings) it rakes from the
 Hang's inner end down to the band's mid radius under that end's bearing. Each ends `engage` below the ring's top (the
 archive primary hanger's own reach into the production ring), section the archive hanger's. The production ring's
-hangers keep the archive primary hangers' ids (each spine the one nearest its inner end); the rest are house ids.
+hangers keep the archive primary hangers' ids (each hanger the one whose top stands nearest its own top in plan: the
+roof's spines meet at the crown, so only a hanger's place on the ring tells them apart); the rest are house ids.
 
 The suite: python3 studio/context/tests/seoul_production_spines_test.py
 """
@@ -287,7 +288,7 @@ def ring_hangers(rings, spines, archive, production_role, house_id):
         for spine in spines:
             a, b = _hanger_ends(ring, spine, engage)
             if ring is production:
-                hid = _nearest_archive(archive, spine[SPINE_HANG][-1])
+                hid = _nearest_archive(archive, a)
             else:
                 n += 1
                 hid = house_id % n

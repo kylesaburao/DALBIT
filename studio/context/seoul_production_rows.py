@@ -11,8 +11,9 @@ API
         BindingKey}]. On one writer (ctx.rows()) it runs the compounds (seoul_production_compounds), the rig's
         structure (seoul_production_rig), the fixtures (seoul_production_fixtures), handing them the surfaces of the
         mounts written before them and every Fixtures row but the strips' (STRIP_FAMILY), then the rings' Tower white
-        underside lines (seoul_production_rig.underside_rows), broken round every part the fixtures wrote, then the
-        LED strips (seoul_production_strips) last, under the fixtures' Rig.
+        underside lines (seoul_production_rig.underside_rows), broken round every part the fixtures wrote, every part
+        under the rig's Frame locked (FLAG_STRUCTURAL, its lit lines too), then the LED strips
+        (seoul_production_strips) last, under the fixtures' Rig.
         show is {Venue: Names.Venue, Rig: the fixtures' Rig Models index, Runs: [{Model, Run}] each LED strip run's
         Models index and id}.
     mount_surfaces(table, decoded, fascia) -> {mount id: surface}: the surface each built fixture's Mount offers,
@@ -83,5 +84,6 @@ def build(ctx, table, fascia, runs):
     before = rs.count()
     report = fixtures.rows(rs, dict(hung, Mounts=mounts))
     rig.underside_rows(rs, table, structure, [rs.corners(i) for i in range(before + 1, rs.count() + 1)])
+    rs.structural_all(within=structure["frame"])
     show_runs = strips.rows(rs, table, report["Rig"], runs)
     return rs.tables(), dict(Venue=table["Names"]["Venue"], Rig=report["Rig"], Runs=show_runs)
