@@ -42,6 +42,7 @@ local Envelopes = require("./Envelopes")
 local Groupings = require("./Groupings")
 local Scenes = require("./Scenes")
 local Vec = require("./Vec")
+local PreparedSceneData = require("../PreparedSceneData")
 
 type ShowConfig = ShowTypes.ShowConfig
 type ShowScore = ShowTypes.ShowScore
@@ -98,6 +99,8 @@ export type CuePlan = { cue: ScoreCue, direction: number, full: HammerPlan?, cal
 
 -- everything an evaluator reads: the cue plans in order with their start beats (the score's, or one forced cue)
 export type Compiled = {
+	-- Optional compact numerical input is retained for lazy forced scenes; nil is the unbaked oracle.
+	sceneData: PreparedSceneData.SceneNumerics?,
 	config: ShowConfig,
 	zones: { [string]: Zone },
 	map: BeatMap,
@@ -287,7 +290,8 @@ local function specScenes(
 	map: BeatMap,
 	rests: { RestPose },
 	scenes: { SceneId },
-	cache: ScenePreparation?
+	cache: ScenePreparation?,
+	sceneData: PreparedSceneData.SceneNumerics?
 )
 	local out: { [string]: SpecScene } = {}
 	local fixtures = config.manifest.fixtures
@@ -318,7 +322,13 @@ local function specScenes(
 				shortestBeat = shortestBeat(map),
 				grouped = grouped,
 			})
-			local data = family.prepareData(context)
+			local data
+			if sceneData ~= nil then
+				data = sceneData[scene]
+				assert(data ~= nil, "ShowCompile: published scene numerics are missing for " .. scene)
+			else
+				data = family.prepareData(context)
+			end
 			local prepared = family.bind(context, data)
 			out[scene] = table.freeze({
 				spec = spec,
@@ -397,7 +407,8 @@ local function build(
 	energy: EnergyTrack,
 	score: ShowScore,
 	cues: { ScoreCue },
-	cache: ScenePreparation?
+	cache: ScenePreparation?,
+	sceneData: PreparedSceneData.SceneNumerics?
 ): Outcome<Compiled>
 	local scenes = scenesOf(cues)
 	local groups: HammerGroups = { group = {}, slot = {}, partner = {} }
@@ -415,7 +426,7 @@ local function build(
 		map = map,
 		groups = groups,
 		rests = rests,
-		specs = specScenes(config, zones, map, rests, scenes, cache),
+		specs = specScenes(config, zones, map, rests, scenes, cache, sceneData),
 	}
 	local plans, starts = cuePlans(setup, cues)
 	local saved: { [string]: PreparedSpecScene } = {}
@@ -424,6 +435,7 @@ local function build(
 	end
 	local compiled: Compiled = table.freeze({
 		config = config,
+		sceneData = sceneData,
 		zones = zones,
 		map = map,
 		energy = energy,
@@ -440,11 +452,12 @@ local function compile(
 	config: ShowConfig,
 	map: BeatMap,
 	zones: { [string]: Zone },
-	cache: ScenePreparation?
+	cache: ScenePreparation?,
+	sceneData: PreparedSceneData.SceneNumerics?
 ): Outcome<Compiled>
 	local energy = Energy.build(config.analysis, map)
 	local score = ScenePlan.compile(config, map, energy)
-	return build(config, zones, map, energy, score, score.cues, cache)
+	return build(config, zones, map, energy, score, score.cues, cache, sceneData)
 end
 
 local function forced(compiled: Compiled, scene: SceneId, cache: ScenePreparation?): Outcome<Compiled>
@@ -453,11 +466,25 @@ local function forced(compiled: Compiled, scene: SceneId, cache: ScenePreparatio
 		return fail(REASON.InvalidInput)
 	end
 	local cue = ScenePlan.forcedCue(config, scene, compiled.map)
-	return build(config, compiled.zones, compiled.map, compiled.energy, compiled.score, { cue }, cache)
+	return build(
+		config,
+		compiled.zones,
+		compiled.map,
+		compiled.energy,
+		compiled.score,
+		{ cue },
+		cache,
+		compiled.sceneData
+	)
 end
 
-function ShowCompile.compile(config: ShowConfig, map: BeatMap, zones: { [string]: Zone }): Outcome<Compiled>
-	return compile(config, map, zones, nil)
+function ShowCompile.compile(
+	config: ShowConfig,
+	map: BeatMap,
+	zones: { [string]: Zone },
+	sceneData: PreparedSceneData.SceneNumerics?
+): Outcome<Compiled>
+	return compile(config, map, zones, nil, sceneData)
 end
 
 function ShowCompile.forced(compiled: Compiled, scene: SceneId): Outcome<Compiled>
@@ -468,7 +495,7 @@ end
 -- The cache belongs to this exact config/map/zone call and never escapes into playback or another track.
 function ShowCompile.prepare(config: ShowConfig, map: BeatMap, zones: { [string]: Zone }): Outcome<Prepared>
 	local cache: ScenePreparation = {}
-	local made = compile(config, map, zones, cache)
+	local made = compile(config, map, zones, cache, nil)
 	if not made.ok then
 		return fail(made.reason)
 	end

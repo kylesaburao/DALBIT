@@ -123,3 +123,60 @@ missing.prepared = function(_requested: string)
 end
 assert(not VenueShow.new(missing).prepare(key, nil, normal), "missing required package was accepted")
 print("PASS bounded development track/policy fallback and required-package rejection")
+
+-- The compact experiment keeps the full prepared object only as an oracle.
+local compact = VenueTrack.extractNumerics(prepared.value)
+local before = os.clock()
+local candidate = VenueTrack.compileNumerics(deps, compact, normal, warnOnce)
+local residual = os.clock() - before
+assert(candidate.heads ~= nil, "compact candidate has no heads")
+local reference = VenueTrack.hydrate(deps, prepared.value, normal, warnOnce)
+assert(reference.heads ~= nil, "full oracle has no heads")
+local function sameHeads(left: { ShowTypes.FixtureIntent }, right: { ShowTypes.FixtureIntent })
+	assert(#left == #right, "compact fixture count")
+	for i, a in left do
+		local b = right[i]
+		assert(
+			a.fixtureId == b.fixtureId
+				and a.pan == b.pan
+				and a.tilt == b.tilt
+				and a.speed == b.speed
+				and a.intensity == b.intensity
+				and a.valid == b.valid
+				and a.reason == b.reason
+				and a.beamWidth == b.beamWidth,
+			"compact head differs"
+		)
+		local x, y = a.color, b.color
+		assert((x == nil) == (y == nil), "compact color presence")
+		if x ~= nil and y ~= nil then
+			assert(x.x == y.x and x.y == y.y and x.z == y.z, "compact color")
+		end
+	end
+end
+local forcedTotal, forcedMax = 0, 0
+for _, id: ShowTypes.SceneId in prepared.value.heads.config.scenes do
+	local started = os.clock()
+	candidate.heads.evaluateForced(id, 3, normal, candidate.out)
+	VenueTrack.forcedRoom(deps, candidate, id, warnOnce)
+	local elapsed = os.clock() - started
+	forcedTotal += elapsed
+	forcedMax = math.max(forcedMax, elapsed)
+	reference.heads.evaluateForced(id, 3, normal, reference.out)
+	sameHeads(candidate.out, reference.out)
+end
+for _, policy in { normal, { flashMaxRate = rate, reduceMotion = true } } do
+	for _, time in { 0, 3, 17.5, 41, 56.25, 70, 99 } do
+		candidate.heads.evaluate(time, policy, candidate.out)
+		reference.heads.evaluate(time, policy, reference.out)
+		sameHeads(candidate.out, reference.out)
+	end
+end
+print(
+	string.format(
+		"PASS compact scene numerics residual %.6fs; forced first-use sum %.6fs max %.6fs (in-memory data, cold require/decode excluded)",
+		residual,
+		forcedTotal,
+		forcedMax
+	)
+)
