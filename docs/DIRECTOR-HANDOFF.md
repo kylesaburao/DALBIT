@@ -4,11 +4,101 @@ The director's live state, so a new or compacted director session can carry
 on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
 
-**Last updated:** 2026-11-04, brief 43 session, closed up (see its live state). Earlier: 2026-11-03, stadium session, before compaction. Earlier: brief 41 session, closed up: all agents stopped, every Rojo serve and the auto-pull shut down (the user). Next session: start the serves and builders afresh per docs/ops/rojo.md (TestPlace to TestPlace8, ports 34874 to 34880, MOONLIGHT 34872).
+**Last updated:** 2026-11-05, brief 45 active: precomputed published show data. See the current state below before the historical closed sessions.
 
 ## Next session's scope
 
-None set. Ask the user (pass two waits on the user's word).
+Continue authorized brief 45, `docs/prompts/45-precomputed-shows.md`. This is implementation, not planning-only. General Seoul geometry pass two and part reductions remain outside the implementation scope.
+
+## Current state (2026-11-05, brief 45 active)
+
+- User: "Connect ROJO and begin delegating the fix for precomputing this state for publish. You are now a director."
+  Subsequent explicit constraints: "NO COMPUTER USE"; "ROJO is connected". Use CLI and Studio MCP only.
+- The user chose a fresh Codex playtest runner in place of unavailable Sonnet and specified GPT-6.1 Sol. Current
+  delegates use `gpt-6.1-sol`, explicit `reasoning_effort: high`, `fork_turns: none`. This records configuration,
+  not independently verified runtime effort. Every Play run still needs a fresh runner.
+- Main brief/evidence commit: **b61ef84d**, pushed to origin/main. Production code remains at the preceding
+  f3c5a13d state; no precomputation implementation is landed yet.
+- Builder **b1**, canonical agent `/root/b1`, owns the club-show phase. Worktree
+  `/private/tmp/moonlight-show-precompute`, branch `show-precompute-45`, created at b61ef84d. Implementation was
+  released after the brief push. Four helpers are active: `/root/b1/families`, `/root/b1/runtime`,
+  `/root/b1/export`, `/root/b1/parity`, all GPT-6.1 Sol/high. Their worktrees are
+  `/private/tmp/moonlight-show-{families,runtime,export,parity}`, with matching branches
+  `show-precompute-{families,runtime,export,parity}-45`. Parent owns briefs, ROADMAP, this file, all Rojo serves
+  and served checkout moves.
+- Other completed agents: `/root/seoul_measurements` found stale TestPlace; `/root/moonlight_measurements`
+  measured current MOONLIGHT and restored Edit; `/root/explain_show_warmup` traced the compiler. They are not
+  holding Studio or writing code. No Studio write/Play release is currently active.
+- Both Studio instances are open and in Edit: MOONLIGHT104997607967276 and TestPlace135283198056591. Both
+  `ServerStorage.__Rojo_SessionLock` values were verified set to Players.notnorminal by the reader after the
+  user confirmed connection. Both HTTP endpoints answered200.
+- Director-owned Rojo: port34872, PID48203, main checkout; port34874, PID48204, existing
+  `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-testplace`, detached at f3c5a13d before its serve started.
+  TestPlace's untracked testplace.project.json was regenerated with its own place ID before startup.
+  Logs/PID files are `/private/tmp/moonlight-director/rojo-<port>.log` and `.pid`.
+- Director-owned auto-pull: PID48925, `/private/tmp/moonlight-director/autopull.py`, log `autopull.log`,
+  PID file `autopull.pid`. It fetches origin/main and fast-forward merges every15seconds. Automatic review
+  initially rejected the combined push/loop action; the user then explicitly selected **Approve both** for
+  pushing the brief/evidence and starting this persistent loop. Do not restart or duplicate existing processes.
+- Computer Use was attempted once to find Rojo controls, denied, then explicitly prohibited by the user.
+  No UI action occurred. No further Computer Use is allowed.
+
+### Measurement facts and limits
+
+- Current MOONLIGHT Seoul BuildVersion **bf189b50a5df**: **175,940 parts / 182,306 instances / 1,434 models /
+  1,236 lights**, including complex/section roots. Rig is Atomic:5,851 parts /7,802 instances /747 models /168 heads.
+  Exact current section counts and classes are committed under
+  `docs/detail-notes/45-precomputed-shows/baseline/edit-census.json`.
+- A current-client isolated cold RaveRigVenue session prepared **34 songs in91.061464seconds**:
+  **90.651958seconds inside synchronous prepare calls**,0.409507seconds between calls;
+  individual0.502868–4.713834seconds, median2.734320. Session setup0.006448seconds.
+  `compile-data.json` and the temporary `compile-probe.luau` are committed in the baseline directory.
+- All34 songs are valid Hanmadang repertoire:24 Stadium and ten ECLIPSE tracks. Do not present removing the
+  latter as eliminating unused work. They consumed63.034733 and27.617224seconds respectively.
+- This proves expensive client preparation, not that precisely91seconds of a natural published-game arrival
+  comes from it. A client-only held teleport did not update the server avatar position; its geometry-arrival
+  timing is confounded and must not be a benchmark. Normal spawn already had all63,996 Persistent tower parts.
+- The runtime probe cloned only RaveRigVenue in Play, measured prepare calls, and did not replace the natural
+  session or build a second rig. Probes removed, avatar hold restored, Play stopped and Edit verified. No save,
+  publication, Edit source/geometry/settings change occurred during measurement.
+- TestPlace geometry is **obsolete**: BuildVersion ad75bcc6c21b, only Stadium+Production,72heads, and originally
+  missing the new runtime modules. Updating its served code has not rebuilt its geometry. Do not use that rig
+  to claim current full-world verification. No geometry rebuild is authorized by brief45.
+
+### Agreed implementation direction and next action
+
+- User asked why the client could not use state precomputed in a saved game. Answer: stable fixture plans,
+  song analysis, deterministic seeds and settings are build-time inputs. Current compiled objects mix numeric
+  plans with closures, live BASELINE readers and mutable cursors, so an explicit saved-data/hydration boundary
+  is needed. Saving the place does not save each client's populated cache.
+- b1 proposed a pure PreparedTrack format with version/input digest, venue/key/duration, heads plans,
+  room/comfort variants and forced scenes. Bind through existing family evaluators; keep mutable playback
+  state session-local. Use existing Luau runner/KitShim/bundling infrastructure and a deterministic generator
+  emitting regular Rojo modules. No project changes, mapped deletion/rename, symlink, uploaded asset or HTTP.
+- Director accepted the direction subject to **one complete-song parity and size check before repertoire
+  expansion**, avoiding duplicated identical geometry/family tables, preserving intentional numeric sentinels,
+  explicit freshness/versioning without expensive client hashing, and measuring bytes plus load/hydration cost.
+  Lazy require alone does not prove lower replication/download cost.
+- Planned delegate ownership: A family serialization/evaluator binding plus SceneTypes/Scenes; B shared
+  compiler/room/venue prepared contract and loader; C generator/artifacts; D independent parity tests only.
+  b1 must finalize names/interfaces and keep shared-file ownership exclusive. At most four helpers initially.
+- Next: receive b1's actual helper/worktree assignments and first complete-song evidence; resolve concrete
+  contract issues without expanding scope. Production merge/main sync waits for offline gates, evidence and
+  the director's integration release. Then use a fresh Play runner with server-confirmed positions; do not
+  repeat the invalid client-only arrival experiment. Save/publish remains the user's action.
+- Relevant checks: original compiler vs hydrated outputs at cue/transition boundaries and representative
+  times, all families, comfort/forced modes, seek, re-entry and session isolation; deterministic generation,
+  stale-source rejection, generated size, zero expensive preparation on the shipped cached path; existing
+  show suites and code-quality ratchet. No FPS/frame-time/MicroProfiler or gate tampering.
+- The original part investigation found838 additional lossless candidate joins (836 derived SKY GATE
+  facade members plus2 residual lobby-glazing joins), about0.476% of the complex. Brief43 already delivered
+  2,310 joins and66 hidden removals; its earlier3,600 estimate is not new savings. No part reduction was
+  implemented. Full offline component census remains `/private/tmp/seoul-audit/census.json`; recommendations
+  were not yet delivered as the user's priority moved to fixing precomputation.
+
+Handoff support uses the existing repository director/club-area workflow requested by the director role;
+no second HANDOFF framework. On compaction keep Rojo/auto-pull running; on explicit close/pause/stop, settle
+workers and stop the task-owned serves/loop last under the project rules. Recheck PIDs and ownership first.
 
 ## Live state (2026-11-04, brief 43 session, closed up): read this first
 
