@@ -26,6 +26,8 @@
 --                                     BuildNames.Rig.Lens part (seoul_production_fixtures.py's SENSORS_MODEL)
 --   StadiumRigNames.StadiumSection   -- the section model beside the rig's own that holds the platform's Reveal models,
 --                                     under the same root (SeoulNames.Models.Stadium)
+--   StadiumRigNames.DjFrontLight     -- each platform Counter's DJ front light in that section: its Kit.Light key, which
+--                                     Kit.light names it by
 -- Test: studio/club/tests/stadium_render.luau (checks the Python mirror against this table).
 -- ModuleScript at ReplicatedStorage.DalbitClub.StadiumRigNames. Mirror of studio/club/client/StadiumRigNames.luau.
 
@@ -42,6 +44,7 @@ export type StadiumRigNames = {
 	Display: string,
 	SensorsModel: string,
 	StadiumSection: string,
+	DjFrontLight: string,
 }
 
 local NAMES: StadiumRigNames = {
@@ -62,6 +65,7 @@ local NAMES: StadiumRigNames = {
 	Display = "Display",
 	SensorsModel = "Sensors",
 	StadiumSection = "Stadium",
+	DjFrontLight = "DjFront",
 }
 
 return table.freeze(NAMES)

@@ -350,6 +350,7 @@ Settled by the director so nothing is left open:
     headphones (item 55), roof uplights and terrace bollards tagged for day and night (item 52, `b2-46-gaps52`; Roof and Towers).
     Owner of the writer's turn: b3, once these are on branches. At the next serve restart: delete the stray
     `studio/npc/tests/studio/npc/tests/.kitcheck/Kit.luau`, whose folder vanishes.
+    Also in that rebuild: drop the built `FlashMaxRate` attribute (`Build/init.luau:3742`), per item 61.
 58. **Filed from b3's report (2026-11-06):** other PROVISIONAL stand-ins in `seoul_roof`, `seoul_roof_fit` and `seoul_stadium` get settled or removed (owner b3, with item 48; any geometry change comes to the director). DJ screens use `Kit.Display` colours with no venue accent, for now, in both venues (the director's call, for the user to overrule). `ClubThrowConfig.MaxOnFloor` 30 stays shared across venues until a Play shows it's too few.
 59. **STAFF teleports for the stadium** (the user, 2026-11-06: "Staff menu teleport section has a Hanmadang subsection with teleport to
     inside the stadium, and by the "main" entry next to the street"). A Hanmadang group in STAFF's TELEPORT section with two
@@ -362,6 +363,10 @@ Settled by the director so nothing is left open:
     3 a second, and a short flashing-lights notice shows on first entry to a venue, pointing to that setting (the rec). The
     user was told 3 a second is the common photosensitive threshold. ECLIPSE's show changes on purpose: its numerics and identity
     baselines move once, with item 50's proofs re-based on this change.
+    Answers after b5's measurements (the user, 2026-11-06, all the rec): STROBE BURST rises to 10 a second. Reduce motion keeps no flashes,
+    exactly as today, replacing "holds 3 a second". The notice reads "Flashing lights here. REDUCE MOTION in Settings calms them.",
+    once per venue per player, saved with their data, skipped with reduce motion on. Director's call, for the user to overrule: a new
+    runtime cap no constructor reads carries the 10, so no rebuild is needed; item 57's rebuild drops the stale built `FlashMaxRate`.
 62. **Rapid laser firing, a new stadium laser pattern** (the user, 2026-11-06: "they should also rapidly fire on and off in groups or
     individually like in raves. This should be an additional laser firing pattern"). Answers, all 2026-11-06: rate "16th notes on the
     beat, but also mix with energy as well" (the rec was 16ths alone): 16ths locked to the music, 8ths at lower energy, and 8ths
@@ -373,3 +378,11 @@ Settled by the director so nothing is left open:
     Cone strength rises and `HeadAngle` falls by a little. At most 2/3 of the overhead ring lamps are lit at any moment, and which
     ones changes with the show. The pylon heads aren't overhead lamps, so they aren't counted (the director's call, for the user to
     overrule). Owner: b2.
+64. **Tower shapes, another high-energy stadium laser pattern** (the user, 2026-11-06: lasers fire "against other laser truss towers to
+    collectively draw out a shape"; "The shape transitions by shutting off the lasers so when they refire, it's cleanly in the next
+    shape. While drawing the shape, they should still maintain movement like scanning up and down the targeted truss tower"). Answers,
+    all the rec, 2026-11-06, the shape list with an addition: the 8 towers in rotation draw an octagon (next neighbour), two squares
+    (every 2nd), an eight-point star (every 3rd) and a cross through the centre (added by the user). The scan is a wave round the
+    ring. Change every 4 bars: beams cut one beat before the bar and refire on the downbeat. It takes turns with rapid firing (item 62),
+    phrase by phrase. All other lasers go dark while heads, strips and other lights keep running. A fan of 5 beams per laser spreads up
+    the target tower from just above head height to its top. Colour is the show's accent, with white on the refire. Stadium only. Owner: b5.
