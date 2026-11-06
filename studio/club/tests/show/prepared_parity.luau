@@ -7,7 +7,8 @@
 local VenueShow = require("../../client/VenueShow")
 local VenueTrack = require("../../client/VenueTrack")
 local PreparedTypes = require("../../client/PreparedTrackTypes")
-local Index = require("../../client/PreparedData/Index")
+local Index = require("../../client/PreparedNumerics/Index")
+local NumericalTypes = require("../../client/PreparedSceneData")
 local SeoulManifest = require("../../client/SeoulManifest")
 local SeoulRoom = require("../../client/SeoulRoom")
 local SeoulPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
@@ -22,15 +23,16 @@ local RaveShow = require("../../client/RaveShow")
 local ClubWarn = require("../../client/ClubWarn")
 local Fixture = require("./prepared_parity_fixture")
 local Probe = require("./prepared_parity_probe")
-local kitSource, stubsSource, venueSource, trackSource, coreSource, compileSource = ...
+local kitSource, stubsSource, venueSource, trackSource, coreSource, compileSource, externalFullReference = ...
 local Kit = require("../KitShim")(kitSource, stubsSource)
 
 type Comfort = ShowTypes.ComfortPolicy
 type Session = VenueShow.Session
 type PreparedTrack = PreparedTypes.PreparedTrack
+type Numerics = NumericalTypes.TrackNumerics
 
 type Live = { intensity: number, color: ShowTypes.Vec3 }
-type Pair = { oracle: Session, hydrated: Session, live: Live, compileCalls: { count: number } }
+type Pair = { oracle: Session, hydrated: Session, reference: Session?, live: Live, compileCalls: { count: number } }
 
 local KEY = "StadiumBigRoomHouseD" -- first complete-song acceptance fixture from brief 45
 local VENUE = Kit.ShowVenues.hanmadang
@@ -48,7 +50,12 @@ local manifest = VenueBeams.manifest(SeoulManifest.build(SeoulPlan, Kit), beams,
 local kit = VenueBeams.kit({ Detail = Kit.Detail, ClubLife = Kit.ClubLife, Sound = Kit.Sound }, beams)
 local data = Index.get(VENUE.Id, KEY)
 assert(data ~= nil, "generated first-slice payload missing")
-local payload: PreparedTrack = data
+local payload: Numerics = data
+-- An external experiment driver may explicitly supply the preserved full artifact.
+-- Default repository tests require only the shipped numerical index and compiler.
+local fullReference: PreparedTrack? = externalFullReference
+local fullUntouched = Fixture.copy(fullReference)
+local legacy: { value: PreparedTrack? } = { value = fullReference }
 local untouched = Fixture.copy(payload)
 
 local function test(name: string, run: () -> ())
@@ -65,7 +72,7 @@ local function test(name: string, run: () -> ())
 	end
 end
 
-local function deps(live: Live, prepared: PreparedTrack?, compileCalls: { count: number }?): VenueShow.Deps
+local function deps(live: Live, prepared: Numerics?, compileCalls: { count: number }?): VenueShow.Deps
 	local room = SeoulRoom.build(SeoulPlan, Kit, warnCollect)
 	if compileCalls ~= nil then
 		local atmosphere = room.atmosphere
@@ -89,22 +96,32 @@ local function deps(live: Live, prepared: PreparedTrack?, compileCalls: { count:
 		room = room,
 		trackCues = RaveShow.showCues(VENUE.Show.Cues, ClubWarn.new("prepared_parity", warnCollect)),
 		warn = warnCollect,
-		prepared = if prepared ~= nil
-			then function(key: string): PreparedTrack?
+		numerics = if prepared ~= nil
+			then function(key: string): Numerics?
 				return if key == KEY then prepared else nil
 			end
 			else nil,
 	}
 end
 
-local function newPair(comfort: Comfort, custom: PreparedTrack?): Pair
+local function newPair(comfort: Comfort, custom: Numerics?): Pair
 	local live: Live = { intensity = 0.17, color = { x = 0.2, y = 0.4, z = 0.8 } }
 	local compileCalls = { count = 0 }
 	local oracle = VenueShow.new(deps(live, nil, nil))
 	local hydrated = VenueShow.new(deps(live, if custom ~= nil then custom else payload, compileCalls))
 	assert(oracle.prepare(KEY, nil, comfort), "oracle prepare failed")
 	assert(hydrated.prepare(KEY, nil, comfort), "hydrated prepare failed")
-	return { oracle = oracle, hydrated = hydrated, live = live, compileCalls = compileCalls }
+	local reference: Session? = nil
+	if fullReference ~= nil then
+		local referenceDeps = deps(live, nil, nil)
+		referenceDeps.prepared = function(_key: string): PreparedTrack?
+			return fullReference
+		end
+		local session = VenueShow.new(referenceDeps)
+		assert(session.prepare(KEY, nil, comfort), "external full reference prepare failed")
+		reference = session
+	end
+	return { oracle = oracle, hydrated = hydrated, reference = reference, live = live, compileCalls = compileCalls }
 end
 
 local function track(session: Session): VenueTrack.Track
@@ -121,6 +138,9 @@ local function compare(pair: Pair, time: number, comfort: Comfort, scene: ShowTy
 	local label =
 		string.format("%s @ %.17g calm=%s scene=%s", KEY, time, tostring(comfort.reduceMotion), tostring(scene))
 	Fixture.same(actual, expected, label .. ".frame")
+	if pair.reference ~= nil then
+		Fixture.same(Fixture.frame(pair.reference.step(input)), expected, label .. ".externalFullReference")
+	end
 	Fixture.same(Fixture.state(track(pair.hydrated)), Fixture.state(track(pair.oracle)), label .. ".state")
 	Fixture.same(pair.hydrated.sceneAt(KEY, time, scene), pair.oracle.sceneAt(KEY, time, scene), label .. ".sceneAt")
 end
@@ -139,6 +159,7 @@ end
 
 local function mutationCheck()
 	Fixture.same(payload, untouched, "serialized payload mutated")
+	Fixture.same(fullReference, fullUntouched, "external full reference mutated")
 end
 
 test("exact oracle comparison preserves nonfinite sentinels and rejects lossy values", function()
@@ -182,7 +203,10 @@ for _, initial in { NORMAL, REDUCED } do
 		for _, invalid in { -math.huge, math.huge, 0 / 0 } do
 			compare(pair, invalid, initial, nil, true)
 		end
-		assert(pair.compileCalls.count == 0, "matched generated policy invoked room planner")
+		assert(
+			pair.compileCalls.count == 3,
+			"supported policy changes did not retain exactly one room compile per change"
+		)
 		mutationCheck()
 		print(string.format("INFO  boundary cases=%d calm=%s", #times, tostring(initial.reduceMotion)))
 	end)
@@ -210,37 +234,56 @@ test("every configured forced scene agrees under both comfort modes and when cle
 			end
 			compare(pair, TrackData[KEY].duration / 2, policy, nil, true)
 		end
-		assert(pair.compileCalls.count == 0, "forced scene invoked room planner")
+		assert(pair.compileCalls.count == #Fixture.scenes(oracle), "forced room construction was not cached per scene")
 	end
 	mutationCheck()
 end)
 
 test("explicit custom sparse flash policy preserves the compiler's results", function()
-	-- A lower supported compiler input probes policy variation beyond the two
-	-- player settings values; this is development data, not a shipped cap claim.
 	local sparse: Comfort = { flashMaxRate = NORMAL.flashMaxRate / 12, reduceMotion = false }
-	local live: Live = { intensity = 0.17, color = { x = 0.2, y = 0.4, z = 0.8 } }
-	local made = VenueTrack.prepare(deps(live, nil, nil), KEY, TrackData[KEY].duration, { sparse })
-	assert(made.ok, "custom policy preparation failed")
-	local custom = made.value
-	local before = Fixture.copy(custom)
-	local pair = newPair(sparse, custom)
+	local pair = newPair(sparse)
 	compareStatic(pair)
 	for _, time in Fixture.times(track(pair.oracle)) do
 		compare(pair, time, sparse, nil, false)
 	end
+	assert(pair.compileCalls.count == 1, "sparse ordinary playback repeated room construction")
 	for _, scene: ShowTypes.SceneId in Fixture.scenes(track(pair.oracle)) do
 		compare(pair, TrackData[KEY].duration / 2, sparse, scene, true)
 	end
-	assert(pair.compileCalls.count == 0, "matching custom policy invoked room planner")
-	Fixture.same(custom, before, "custom prepared payload mutated")
 	mutationCheck()
 end)
+
+-- This legacy API control is constructed offline when no explicit full reference
+-- was supplied. It is not a shipped asset or the numerical candidate's load path.
+local function legacyPayload(): PreparedTrack
+	if legacy.value == nil then
+		local live: Live = { intensity = 0.17, color = { x = 0.2, y = 0.4, z = 0.8 } }
+		local made = VenueTrack.prepare(deps(live, nil, nil), KEY, TrackData[KEY].duration, { NORMAL, REDUCED })
+		assert(made.ok, "legacy full control preparation failed")
+		legacy.value = made.value
+	end
+	return legacy.value :: PreparedTrack
+end
 
 test("unsupported development comfort falls back once with a diagnostic and preserves output", function()
 	local unsupported: Comfort = { flashMaxRate = NORMAL.flashMaxRate / 12, reduceMotion = false }
 	local beforeWarnings = #warnings
-	local pair = newPair(unsupported)
+	local live: Live = { intensity = 0.17, color = { x = 0.2, y = 0.4, z = 0.8 } }
+	local compileCalls = { count = 0 }
+	local legacyDeps = deps(live, nil, compileCalls)
+	legacyDeps.prepared = function(_key: string): PreparedTrack?
+		return legacyPayload()
+	end
+	local pair: Pair = {
+		oracle = VenueShow.new(deps(live, nil, nil)),
+		hydrated = VenueShow.new(legacyDeps),
+		live = live,
+		compileCalls = compileCalls,
+	}
+	assert(
+		pair.oracle.prepare(KEY, nil, unsupported) and pair.hydrated.prepare(KEY, nil, unsupported),
+		"legacy fallback prepare failed"
+	)
 	assert(#warnings > beforeWarnings, "unsupported policy gave no diagnostic")
 	assert(pair.compileCalls.count == 1, "unsupported policy did not compile only the requested room")
 	compareStatic(pair)
@@ -257,6 +300,19 @@ test("unsupported development comfort falls back once with a diagnostic and pres
 		assert(pair.compileCalls.count == count, "development forced scene repeatedly compiled")
 	end
 	mutationCheck()
+end)
+
+test("the numerical loader rejects the full-payload contract explicitly", function()
+	local live: Live = { intensity = 0.5, color = { x = 0.1, y = 0.2, z = 0.3 } }
+	local invalid = (legacyPayload() :: unknown) :: Numerics
+	local ok, reason = pcall(function(): unknown
+		VenueTrack.compileNumerics(deps(live, nil, nil), invalid, NORMAL, ClubWarn.new("prepared_parity", warnCollect))
+		return nil
+	end)
+	assert(
+		not ok and string.find(tostring(reason), "expected compact scene-numerics contract", 1, true) ~= nil,
+		"old full shape was not explicitly rejected by the numerical loader"
+	)
 end)
 
 test("an unknown development requested track preserves BASELINE with an explicit bounded fallback", function()
@@ -295,7 +351,7 @@ test("a required shipped key missing from the package is rejected with no compil
 	local live: Live = { intensity = 0.5, color = { x = 0.1, y = 0.2, z = 0.3 } }
 	local calls = { count = 0 }
 	local required = deps(live, nil, calls)
-	required.prepared = function(_key: string): PreparedTrack?
+	required.numerics = function(_key: string): Numerics?
 		return nil
 	end
 	required.requiredPrepared = { [KEY] = true }
@@ -304,6 +360,53 @@ test("a required shipped key missing from the package is rejected with no compil
 	assert(not session.prepare(KEY, nil, NORMAL), "missing required shipped data was accepted")
 	assert(#warnings > beforeWarnings, "missing required shipped data gave no diagnostic")
 	assert(calls.count == 0 and session.trackOf(KEY) == nil, "required missing key silently ran compiler")
+	mutationCheck()
+end)
+
+test("NoData withholds saved shipped analysis and preserves the intentional live BASELINE", function()
+	local live: Live = { intensity = 0.4, color = { x = 0.7, y = 0.2, z = 0.1 } }
+	local analyses = table.clone(TrackData)
+	analyses[KEY] = nil
+	local calls, loads = { count = 0 }, { count = 0 }
+	local oracleDeps, candidateDeps = deps(live, nil, nil), deps(live, payload, calls)
+	oracleDeps.tracks, candidateDeps.tracks = analyses, analyses
+	candidateDeps.requiredPrepared = { [KEY] = true }
+	candidateDeps.numerics = function(key: string): Numerics?
+		loads.count += 1
+		return if key == KEY then payload else nil
+	end
+	local oracle, candidate = VenueShow.new(oracleDeps), VenueShow.new(candidateDeps)
+	local warned = #warnings
+	local duration = TrackData[KEY].duration
+	assert(oracle.prepare(KEY, duration, NORMAL) and candidate.prepare(KEY, duration, NORMAL), "NoData was rejected")
+	assert(loads.count == 0, "NoData consulted saved analysis")
+	local saidNoAnalysis = false
+	for i = warned + 1, #warnings do
+		if string.find(warnings[i], "has no Show/TrackData analysis", 1, true) ~= nil then
+			saidNoAnalysis = true
+		end
+	end
+	assert(saidNoAnalysis, "NoData lost its intentional no-analysis diagnostic")
+	local function compareNoData(time: number)
+		local input: VenueShow.Input =
+			{ trackKey = KEY, duration = duration, songTime = time, comfort = NORMAL, jumped = true }
+		local expected, actual = Fixture.frame(oracle.step(input)), candidate.step(input)
+		Fixture.same(Fixture.frame(actual), expected, "NoData exact frame")
+		assert(actual.headCount == #manifest.fixtures, "NoData lost baseline heads")
+		local a, b = candidate.trackOf(KEY), oracle.trackOf(KEY)
+		assert(a ~= nil and b ~= nil and a.heads ~= nil, "NoData has no track")
+		Fixture.same(Fixture.state(a), Fixture.state(b), "NoData exact state")
+		Fixture.same(candidate.sceneAt(KEY, time, nil), oracle.sceneAt(KEY, time, nil), "NoData sceneAt")
+		for _, cue in a.heads.score.cues do
+			assert(cue.sceneId == SCENE.Baseline, "NoData played saved choreography")
+		end
+	end
+	for _, share in { 0, 1 / 4, 3 / 4, 1 / 8, 1 } do
+		compareNoData(duration * share)
+	end
+	live.intensity, live.color = 0.8, { x = 0.2, y = 0.9, z = 0.4 }
+	compareNoData(duration / 2)
+	assert(loads.count == 0 and calls.count <= 1, "NoData eagerly prepared saved or unrelated work")
 	mutationCheck()
 end)
 
@@ -325,7 +428,7 @@ test("live BASELINE values remain bound after hydration and agree with a fresh c
 	local input: VenueShow.Input =
 		{ trackKey = KEY, songTime = at, comfort = NORMAL, jumped = true, scene = SCENE.Baseline }
 	Fixture.same(now, Fixture.frame(fresh.step(input)), "fresh compiler baseline")
-	assert(pair.compileCalls.count == 0, "BASELINE invoked room planner")
+	assert(pair.compileCalls.count == 1, "BASELINE repeated ordinary room construction")
 	mutationCheck()
 end)
 
@@ -353,13 +456,13 @@ test("forward/backward seeks, pause, interleaved sessions and fresh reentry rema
 	compare(reentry, duration / 2, NORMAL, SCENE.Baseline, true)
 	assert(not rawequal(track(reentry.hydrated), ta), "reentry reused the discarded track")
 	assert(
-		a.compileCalls.count + b.compileCalls.count + reentry.compileCalls.count == 0,
-		"reentry invoked room planner"
+		a.compileCalls.count == 1 and b.compileCalls.count == 2 and reentry.compileCalls.count == 1,
+		"interleaving or reentry repeated cached room construction"
 	)
 	mutationCheck()
 end)
 
-test("known serialized hydration and reentry call no heavy planner entry points", function()
+test("known numerical loading and reentry skip expensive scene preparation and retain cheap construction", function()
 	local probe = Probe.new({ venue = venueSource, track = trackSource, core = coreSource, compile = compileSource })
 	local live: Live = { intensity = 0.5, color = { x = 0.1, y = 0.2, z = 0.3 } }
 	local calibration = probe.module.new(deps(live, nil, nil))
@@ -396,11 +499,19 @@ test("known serialized hydration and reentry call no heavy planner entry points"
 			end
 		end
 	end
+	assert((probe.calls[Probe.EntryPoints.Family] or 0) == 0, "expensive family.prepareData ran on numerical path")
 	for name, count in probe.calls do
-		assert(count == 0, name .. " ran during known-song hydration/playback/reentry")
+		if string.sub(name, 1, #Probe.FamilyScenePrefix) == Probe.FamilyScenePrefix then
+			assert(count == 0, name .. " ran during numerical playback/reentry")
+		end
+	end
+	for _, name in Probe.EntryPoints do
+		if name ~= Probe.EntryPoints.Family then
+			print(string.format("INFO  retained construction %s calls=%d", name, probe.calls[name] or 0))
+		end
 	end
 	mutationCheck()
-	print(string.format("INFO  calibrated planner entry points=%d; hydrated calls=0", calibrated))
+	print(string.format("INFO  calibrated planner entry points=%d; expensive family preparation calls=0", calibrated))
 end)
 
 print(string.format("INFO  diagnostic warnings=%d", #warnings))

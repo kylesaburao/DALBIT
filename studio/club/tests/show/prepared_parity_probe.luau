@@ -17,6 +17,9 @@ export type Sources = { venue: string, track: string, core: string, compile: str
 export type Probe = { module: typeof(_VenueShow), calls: { [string]: number } }
 local Probe = {}
 
+local FAMILY_SCENE_PREFIX = "family.prepareData."
+Probe.FamilyScenePrefix = FAMILY_SCENE_PREFIX
+
 local ENTRY_POINTS: { [string]: string } = table.freeze({
 	Core = "ShowCore.new",
 	Compile = "ShowCompile.compile",
@@ -47,6 +50,7 @@ local NATIVE: { [string]: unknown } = {
 	["ClubWarn"] = require("../../client/ClubWarn"),
 	["EclipseShow"] = require("../../client/EclipseShow"),
 	["PreparedTrackTypes"] = require("../../client/PreparedTrackTypes"),
+	["PreparedSceneData"] = require("../../client/PreparedSceneData"),
 	["Show/PreparedShow"] = require("../../client/Show/PreparedShow"),
 	["Show/Comfort"] = require("../../client/Show/Comfort"),
 	["Show/Compositor"] = require("../../client/Show/Compositor"),
@@ -84,6 +88,7 @@ function Probe.new(sources: Sources): Probe
 		local counted = table.clone(family)
 		counted.prepareData = function(context)
 			hit(ENTRY_POINTS.Family)
+			hit(FAMILY_SCENE_PREFIX .. pattern)
 			return family.prepareData(context)
 		end
 		counted.bind = function(context, data)
@@ -135,9 +140,15 @@ function Probe.new(sources: Sources): Probe
 		assert(chunk ~= nil, reason)
 		local env = table.clone(getfenv())
 		env.require = function(path: string): unknown
-			local key = string.sub(path, 3)
-			if string.sub(moduleName, 1, 5) == "Show/" then
-				key = "Show/" .. key
+			local key: string
+			if string.sub(path, 1, 3) == "../" then
+				key = string.sub(path, 4)
+			else
+				assert(string.sub(path, 1, 2) == "./", "probe requires explicit relative imports")
+				key = string.sub(path, 3)
+				if string.sub(moduleName, 1, 5) == "Show/" then
+					key = "Show/" .. key
+				end
 			end
 			local override = overrides[key]
 			if override ~= nil then
@@ -163,9 +174,9 @@ function Probe.new(sources: Sources): Probe
 	overrides["Show/ShowCompile"] = countedCompile
 	local core = loadSource(sources.core, "Show/ShowCore") :: typeof(_ShowCore)
 	local countedCore = table.clone(core)
-	countedCore.new = function(config)
+	countedCore.new = function(...)
 		hit(ENTRY_POINTS.Core)
-		return core.new(config)
+		return core.new(...)
 	end
 	overrides["Show/ShowCore"] = countedCore
 	overrides["VenueTrack"] = loadSource(sources.track, "VenueTrack") :: typeof(_VenueTrack)
