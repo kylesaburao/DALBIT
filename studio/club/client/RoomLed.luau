@@ -25,7 +25,7 @@
 --   RoomLed.levelsOf(arch, domainId) -> { number }?
 --     the levels of the architecture frame with that domain id in a RoomShow output's arch list, nil when none has it
 --   RoomLed.sharesOf(arch, domainId) -> { number }?
---     that frame's accent shares (StadiumStrips' tint reads them), nil when none has it
+--     that frame's accent shares, nil when none has it
 --   RoomLed.isActive(h) -> boolean   whether the last write set bus.led
 --   RoomLed.off(h): bus.led nil, so nothing carries over a hand-off
 -- Allocation per frame: none. Test: studio/club/tests/show/room_led.luau.
