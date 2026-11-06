@@ -287,7 +287,7 @@ local function baseLasersOf(
 		params = levels.deps.params,
 		projectors = if show.room ~= nil then show.room.lasers.projectors else nil,
 		values = {
-			flashGap = 1 / venue.Show.Flash.MaxRate,
+			flashGap = 1 / venue.Show.Flash.CalmRate, -- a fade-in ramp, so the floor gap (ClubRigLook's rise), not the cap
 			fade = D.LASER_FADE,
 			fan = D.LASER_FAN,
 			sweep = D.LASER_SWEEP,
