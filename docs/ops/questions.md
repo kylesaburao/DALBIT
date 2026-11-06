@@ -5,6 +5,9 @@ arrives, or when the director updates the user.
 
 ## How questions route
 
+- Only what the user would see reaches them (the user, 2026-11-06; `DIRECTOR.md` "Speed first"): visible changes,
+  deletes and renames, Palette and Lighting. The director decides invisible matters, including check changes with a
+  clear reason, and lists each decision for the user to overrule.
 - Builders route their questions through the director. Design questions and
   proposals go to "director" as one numbered list, each item with options, a
   recommendation and the reasoning.

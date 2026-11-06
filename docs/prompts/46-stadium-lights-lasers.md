@@ -137,6 +137,29 @@ Settled by the director so nothing is left open:
     cones stopping at the floor, colours and the rain fix. It touches no numerics input and needs no rebuild, so it goes
     live through Rojo. The two laser file deletes wait for the later reconnect, so this needs none. The ring light
     removal, the new lasers, the old failures' fixes and the regenerated data stay in the later delivery.
+17. **Speed first reorders this delivery** (the user, 2026-11-06; `docs/DIRECTOR.md` "Speed first"). It amends items 13
+    and 16 and the checks below. The client work merges once focused suites and the gate pass, with `rave.sh` and Play
+    after it. The rig delivery (ring lights, new lasers, regenerated data, the deletes) ships as soon as it has no new
+    failures, without waiting for item 13's fixes. Those fixes carry on in parallel and ship straight after as a second
+    delivery. Check changes with a clear reason are the director's call:
+    - **Loose rib ends (the director):** the check measures the true distance from the end to the solid, keeping its
+      tolerance. The end at 0.0106 gets a nudge if it still fails.
+18. **Hanger tops** (b1's question, the user, 2026-11-06; the rec was lowering each top): a sloped saddle part on each of
+    the 9 spine-hung hangers, so there's no gap and no poke.
+19. **No trial for the rig delivery** (the user, 2026-11-06; `docs/DIRECTOR.md` "Speed first"): it skips the test place
+    trials and goes straight to the MOONLIGHT turn, with the sibling build and trial diff kept and the Play run after.
+    This replaces the trial line below and moves the Play run after the turn.
+20. **Part lock the stadium's walls and structure** (the user, 2026-11-06: "Please part lock the stadium walls and
+    structure"). MOONLIGHT read: Stadium 5,673 of 8,953 parts locked, Roof 37,574 of 49,362, `Production.Frame` 1,606 of
+    1,877. The rest are still unlocked: wall cladding, glass, trims, lines and roof skin and lattice. The director's
+    call on scope: every part of the Stadium section except the DJ counters and reveal gates, which are fixtures; every
+    part of Roof; and `Production.Frame`. Set through the generators' structural flag (`FLAG_STRUCTURAL`,
+    `Kit.structural`), never Studio-only, so the locks gate passes and a rebuild keeps them. Towers, Below and Site are
+    out of scope. It ships in the rig delivery's MOONLIGHT turn, which adds Stadium and Roof to its rebuilt sections.
+21. **Bug: the DJ staircase blocks the DJ lift's exit** (the user, 2026-11-06: "The stadium DJ staircase blocks the exit
+    of the DJ elevator"; "Document bug for a builder to handle, but not hold up delivery"). Not yet investigated. It
+    goes on the geometry builder's fix list and ships with the second delivery; the rig delivery doesn't wait for it.
+    If the fix moves the stair or the lift's doors visibly, it comes to the user as a question.
 
 ## Checks and delivery
 
