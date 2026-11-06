@@ -1,5 +1,5 @@
 --!strict
--- Independent serialized prepared-show parity over the current 168-head Seoul rig.
+-- Independent serialized prepared-show parity over the Seoul rig's heads in the generated plan.
 -- Run from the repository root:
 -- python3 studio/gates/luau_bundle.py studio/club/tests/show/prepared_parity.luau kit studio/npc/tests/kit.luau studio/club/client/VenueShow.luau studio/club/client/VenueTrack.luau studio/club/client/Show/ShowCore.luau studio/club/client/Show/ShowCompile.luau
 -- The authoritative VenueTrack compiler is the oracle. Every comparison checks exact
