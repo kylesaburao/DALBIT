@@ -343,3 +343,11 @@ Settled by the director so nothing is left open:
     beat-driven level meter and waveform from one shared client module, a visible change to ECLIPSE that item 50's identity proof
     must expect. "Add the laptop and headphones": the stadium's console gains them. Goes in the next batched rebuild, with the DJ
     front light (item 53). Owner: b3; the director batches the rebuild.
+56. **The floor pool is one uploaded gradient image** (the user, 2026-11-06, the rec: "Upload a gradient image"). The Beam fan read as a
+    hard-edged star with dark wedges in Play, not item 34's diffuse gradient. A small radial gradient image replaces the fan. Owner: b2.
+    The user uploads the file; the id goes in `USER_REQUIRED_ACTIONS.md`.
+57. **The next batched rebuild** (the director's list, 2026-11-06): the DJ front light (item 53), the stadium console's laptop and
+    headphones (item 55), roof uplights and terrace bollards tagged for day and night (item 52, `b2-46-gaps52`; Roof and Towers).
+    Owner of the writer's turn: b3, once these are on branches. At the next serve restart: delete the stray
+    `studio/npc/tests/studio/npc/tests/.kitcheck/Kit.luau`, whose folder vanishes.
+58. **Filed from b3's report (2026-11-06):** other PROVISIONAL stand-ins in `seoul_roof`, `seoul_roof_fit` and `seoul_stadium` get settled or removed (owner b3, with item 48; any geometry change comes to the director). DJ screens use `Kit.Display` colours with no venue accent, for now, in both venues (the director's call, for the user to overrule). `ClubThrowConfig.MaxOnFloor` 30 stays shared across venues until a Play shows it's too few.

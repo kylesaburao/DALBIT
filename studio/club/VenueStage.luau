@@ -14,7 +14,9 @@
 --       --   Entrances and Exits, at the venue's crowd level (VenueSignals.level), its bodies in Workspace.<Names.Crowd>,
 --       --   walked on the navmesh (NpcWalk) and dancing through the venue's controller from its arrival (VenueDance):
 --       --   its moves by ClubDance's draw at the music's tempo and on its beat, a new one every Kit.ClubLife.MoveChange,
---       --   moments, pairs and glowsticks at ECLIPSE's shares, its sticks gone as it walks out;
+--       --   moments, pairs and glowsticks at ECLIPSE's shares, its sticks gone as it walks out; its drift over the floor's
+--       --   spots (VenueFloor, up to Crowd.DriftRoom spots a dancer), pushed off its spot it walks back, all on ECLIPSE's one
+--       --   rule (DanceStint); on a peak some throw their sticks (ClubCrowdThrow), on ClubThrow's one floor;
 --       --   the DJs (Djs.Runner on, Rotation.Kind Kit.ShowVenueRotation.Counter): the cast named by Djs.Cast in the
 --       --   DJ list (VenueRun.cast; a name not found is warned and left out), a VenueDjs runner on the geometry's
 --       --   Counters, its walks on NpcWalk round the lane VenueGeometry.walk gives (Djs.Lane and Step, or the two
@@ -53,6 +55,7 @@ local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Spots = require("./ClubLifeSpots")
+local ClubThrow = require("./ClubThrow")
 local DjMix = require("./DjMix")
 local DjRoster = require("./DjRoster")
 local DjSwapRoute = require("./DjSwapRoute")
@@ -67,6 +70,7 @@ local VenueConfig = require("./VenueConfig")
 local VenueCrowd = require("./VenueCrowd")
 local VenueDance = require("./VenueDance")
 local VenueDjs = require("./VenueDjs")
+local VenueFloor = require("./VenueFloor")
 local VenueGeometry = require("./VenueGeometry")
 local VenueLooks = require("./VenueLooks")
 local VenueRun = require("./VenueRun")
@@ -89,7 +93,7 @@ type SeoulNames = { Root: string, Models: { Below: string }, Rows: DjSwapRoute.R
 type DjsEntry = VenueRun.DjsEntry & VenueGeometry.WalkEntry & { Runner: boolean?, Cast: VenueRun.CastNames? }
 -- the parts of a Kit.ShowVenues entry the stage reads (an entry other than ECLIPSE's names all of them)
 export type Entry = Venue.Entry & {
-	Crowd: VenueRun.CrowdEntry & { Runner: boolean?, Looks: string? },
+	Crowd: VenueRun.CrowdEntry & { Runner: boolean?, Looks: string?, DriftRoom: number? },
 	Djs: DjsEntry?,
 	Geometry: { Plan: string, Path: { string }, Base: { string }?, Gates: { string }? }?,
 }
@@ -119,6 +123,7 @@ local REASON = table.freeze({
 	NoVenue = "the venue's entry can't make a venue",
 	NoLooks = "no looks: the crowd or the DJs do not run",
 	NoCrowd = "the crowd does not run",
+	NoDriftRoom = "the entry's Crowd has no DriftRoom",
 	NoDjs = "the DJs do not run",
 	CastMissing = "a Djs.Cast name is not in the DJ looks",
 	MoveMissing = "a DJ's move has no animation in Kit.ClubLife.Anim: it does not play",
@@ -315,60 +320,37 @@ local function stopDj(npc: Npc)
 	table.clear(npc.moves)
 end
 
-local function crowdAdapter(st: Stage, looks: { Look }): VenueCrowd.Adapter
-	return {
-		spawn = function(lookIndex: number, at: Point): VenueCrowd.Body?
+local function crowdFloor(st: Stage, looks: { Look }, spots: { Point }, room: number): VenueFloor.Floor
+	return VenueFloor.new({
+		spots = spots,
+		world = world,
+		key = st.venue.keys.pit,
+		room = room,
+		claims = D.Claims,
+		release = Spots.release,
+		body = function(lookIndex: number, at: Point, onIn: (npc: Npc) -> (), prepare: (npc: Npc) -> ()): Npc?
 			local look = looks[(lookIndex - 1) % #looks + 1]
-			return spawnBody(st, look, CFrame.new(world(at)), false, st.dance.entered, function(npc: Npc)
-				npc.walks = 0
-				st.dance.named(npc, lookIndex)
-			end)
+			return spawnBody(st, look, CFrame.new(world(at)), false, onIn, prepare)
 		end,
-		walkTo = function(body: VenueCrowd.Body, point: Point, done: () -> ())
-			local npc = body :: Npc
-			npc.walks += 1
-			local mine = npc.walks
-			task.spawn(function()
-				waitIn(npc)
-				if npc.retired == true then
-					return
-				end
-				if mine > 1 then
-					st.dance.left(npc)
-				end
-				NpcBody.setAction(npc, nil)
-				npc.walking = true
-				local arrived = NpcWalk.walkTo(npc, world(point), C.SpotReach)
-				npc.walking = false
-				if npc.walks ~= mine or npc.model.Parent == nil or npc.retired == true then
-					return
-				end
-				-- a walk that failed (NpcWalk warned it) still ends on its spot, as ClubLifeDancer's does
-				if not arrived then
-					NpcWalk.setOnto(npc, world(point))
-				end
-				if mine == 1 then
-					st.dance.arrived(npc)
-				end
-				done()
-			end)
+		dance = st.dance,
+		walkTo = function(npc: Npc, feet: Vector3): boolean
+			return (NpcWalk.walkTo(npc, feet, C.SpotReach))
 		end,
-		retire = function(body: VenueCrowd.Body)
-			local npc = body :: Npc
-			npc.retired = true
-			st.dance.left(npc)
-			task.spawn(function()
-				-- a walk under way ends first: its body is never destroyed under it
-				while npc.walking == true do
-					task.wait(C.Tick)
-				end
-				npc.model:Destroy()
-			end)
+		setOnto = function(npc: Npc, feet: Vector3)
+			NpcWalk.setOnto(npc, feet)
 		end,
-		look = function(arrival: number): number
-			return arrival
+		setAction = function(npc: Npc, track: nil)
+			NpcBody.setAction(npc, track)
 		end,
-	}
+		spawn = function(fn: () -> ())
+			task.spawn(fn)
+		end,
+		wait = function()
+			task.wait(C.Tick)
+		end,
+		waitIn = waitIn,
+		warn = st.warn,
+	})
 end
 
 local function startCrowd(st: Stage, looks: { Look })
@@ -386,6 +368,12 @@ local function startCrowd(st: Stage, looks: { Look })
 		st.warn(REASON.NoCrowd, tostring(why))
 		return
 	end
+	local room = entry.Crowd.DriftRoom
+	if room == nil then
+		st.warn(REASON.NoCrowd, REASON.NoDriftRoom)
+		return
+	end
+	local floor = crowdFloor(st, looks, data.spots, room)
 	local level = VenueSignals.level({
 		id = entry.Id,
 		folder = SHOW.folder,
@@ -408,7 +396,8 @@ local function startCrowd(st: Stage, looks: { Look })
 		changed = level.changed,
 		enabled = st.alive,
 		tick = st.tick,
-		adapter = crowdAdapter(st, looks),
+		free = floor.free,
+		adapter = floor.adapter,
 		warn = st.warn,
 	})
 	runner:start()
@@ -869,6 +858,9 @@ local function stageOf(owner: Script, entry: Entry, warner: Warner): Stage?
 			dalbit = workspace:WaitForChild(N.Inst.Dalbit),
 			warn = warner,
 			connections = connections,
+			spots = Spots,
+			faces = world(geometry.Floor.Centre),
+			throwFrom = ClubThrow.throwFrom,
 		}),
 		connections = connections,
 		stops = {},

@@ -4,30 +4,32 @@
 -- untouched, and so are ECLIPSE's haze (ClubRigHaze), RoomHaze's bus and SeoulRoom's zones (which stay empty): this
 -- module alone makes and runs the stadium's haze. Runtime glue over StadiumHazePlan (the cells and the level maths).
 --   StadiumHaze.Names: the Instance names it makes (Folder, Cell, Emitter)
---   StadiumHaze.start(plan, haze, warn) -> Handle
+--   StadiumHaze.start(plan, haze, warn, toneShare) -> Handle
 --     plan the venue's SeoulShowPlan table (ReplicatedStorage.DalbitShared, the module the venue entry's Plan names),
---     haze Kit.ShowVenues.hanmadang.Haze, warn Roblox's warn. Makes one Folder (Names.Folder) under workspace, on this
+--     haze Kit.ShowVenues.hanmadang.Haze, warn Roblox's warn, toneShare how far write's wash tones the puffs from haze.Color
+--     (the venue's Rave.Haze.Tone, as the cabinets and puffs). Makes one Folder (Names.Folder) under workspace, on this
 --     client only (nothing replicates), holding one part per StadiumHazePlan cell (Names.Cell: anchored, CanCollide,
 --     CanQuery, CanTouch and CastShadow off, fully transparent, at the cell's centre turned by its yaw, its size), each
 --     with one ParticleEmitter (Names.Emitter: Shape Box, ShapeStyle Volume; Size, LifeMin..LifeMax, Drift any way,
 --     Spin, Brightness, Emission, Influence, Color, Texture; fading in and out over PuffFade of a puff's life), on at
 --     the thin level (step 0). No cells (the floor isn't an annulus, or Cells, Bands or Height isn't positive) warns
 --     once and leaves the folder empty
---   StadiumHaze.write(h, energy, dt)
+--   StadiumHaze.write(h, energy, dt, wash)
 --     each frame: energy is the session frame's (VenueShow.Frame.energy, 0..1), or nil with no music (thin); dt the
---     frame's seconds. Eases the level (StadiumHazePlan.advance) and, only when its step changes, sets every cell's
+--     frame's seconds; wash this frame's wash colour (VenueColours' wash, read and not kept; nil: haze.Color). Every cell's
+--     Color is haze.Color toned toward wash by toneShare (StadiumHazePlan.tone), set only when a channel moves one of haze.Steps. Eases the level (StadiumHazePlan.advance) and, only when its step changes, sets every cell's
 --     Rate (StadiumHazePlan.density times the cell's area) and Transparency (StadiumHazePlan.transparency, one
 --     NumberSequence for all the cells). A write after stop warns once and does nothing
 --   StadiumHaze.stop(h): destroys the folder and everything in it; later writes do nothing
 -- Wiring (VenueRigSession, b2): in start, after StadiumRig.new, `local haze = StadiumHaze.start(plan, values,
--- deps.warn)` and `scope:add(function() StadiumHaze.stop(haze) end)`; in the RenderStepped handler,
--- `StadiumHaze.write(haze, frame.energy, dt)` after VenueStep.frame, and `StadiumHaze.write(haze, nil, dt)` on the
--- no-music branch before its return, so the haze falls back to thin. The two arguments are not typed in the session
+-- deps.warn, toneShare)` and `scope:add(function() StadiumHaze.stop(haze) end)`; in the RenderStepped handler,
+-- `StadiumHaze.write(haze, frame.energy, dt, colours.wash)` after VenueColours.frame, and `StadiumHaze.write(haze, nil, dt,
+-- nil)` on the no-music branch before its return, so the haze falls back to thin and its own colour. The two arguments are not typed in the session
 -- today: RaveRigSession.Venue is typeof(Kit.ShowVenues.eclipse), which has no Haze or Plan, so `values` is the venue
 -- entry's Haze read through its own type (typeof(Kit.ShowVenues.hanmadang)), and `plan` is the module the entry's
 -- Plan names in ReplicatedStorage.DalbitShared, typed StadiumHaze.PlanInput (a P5 typed require, or VenueRigs.plan,
 -- generic over its plan's type, instantiated at StadiumHaze.PlanInput).
--- Allocation per frame: none; one NumberSequence when the level moves a step. State: each handle's own; the module
+-- Allocation per frame: none; one NumberSequence when the level moves a step, one ColorSequence when the tone does. State: each handle's own; the module
 -- holds none. ModuleScript at ReplicatedStorage.DalbitClub.StadiumHaze. Mirror of studio/club/client/StadiumHaze.luau.
 -- Test: the cells and the level are StadiumHazePlan's (studio/club/tests/show/stadium_haze.luau).
 local StadiumHazePlan = require("./StadiumHazePlan")
@@ -59,6 +61,10 @@ export type Handle = {
 	emitters: { Emitter },
 	haze: Values,
 	level: StadiumHazePlan.Level,
+	toneShare: number,
+	-- haze.Color as a Vec3, and the tone showing
+	base: StadiumHazePlan.Vec3,
+	tone: StadiumHazePlan.Vec3,
 	stopped: boolean,
 	warnedStopped: boolean,
 	warn: (message: string) -> (),
@@ -119,7 +125,7 @@ local function cellOf(folder: Folder, haze: Values, cell: StadiumHazePlan.Cell, 
 	return e
 end
 
-function StadiumHaze.start(plan: PlanInput, haze: Values, warn: (message: string) -> ()): Handle
+function StadiumHaze.start(plan: PlanInput, haze: Values, warn: (message: string) -> (), toneShare: number): Handle
 	local folder = Instance.new("Folder")
 	folder.Name = StadiumHaze.Names.Folder
 	local cells = StadiumHazePlan.cells(plan, haze)
@@ -132,18 +138,24 @@ function StadiumHaze.start(plan: PlanInput, haze: Values, warn: (message: string
 		table.insert(emitters, { e = cellOf(folder, haze, cell, fade), area = cell.area })
 	end
 	folder.Parent = workspace
+	local base = { x = haze.Color.R, y = haze.Color.G, z = haze.Color.B }
+	local tone = { x = 0, y = 0, z = 0 }
+	StadiumHazePlan.tone(tone, base, nil, toneShare, haze.Steps)
 	return {
 		folder = folder,
 		emitters = emitters,
 		haze = haze,
 		level = StadiumHazePlan.newLevel(),
+		toneShare = toneShare,
+		base = base,
+		tone = tone,
 		stopped = false,
 		warnedStopped = false,
 		warn = warn,
 	}
 end
 
-function StadiumHaze.write(h: Handle, energy: number?, dt: number)
+function StadiumHaze.write(h: Handle, energy: number?, dt: number, wash: StadiumHazePlan.Vec3?)
 	if h.stopped then
 		if not h.warnedStopped then
 			h.warnedStopped = true
@@ -152,6 +164,13 @@ function StadiumHaze.write(h: Handle, energy: number?, dt: number)
 		return
 	end
 	local haze = h.haze
+	local tone = h.tone
+	if StadiumHazePlan.tone(tone, h.base, wash, h.toneShare, haze.Steps) then
+		local colour = ColorSequence.new(Color3.new(tone.x, tone.y, tone.z))
+		for _, q in h.emitters do
+			q.e.Color = colour
+		end
+	end
 	if not StadiumHazePlan.advance(h.level, haze, energy, dt) then
 		return
 	end

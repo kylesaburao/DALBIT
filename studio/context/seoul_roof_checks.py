@@ -773,7 +773,7 @@ def _zone(c: Sequence[float], size: Sequence[float], yaw: float) -> Box3:
 
 
 def seat_zones(ctx: Any, ins: Any) -> list[Box3]:
-    """Each seat box (seoul_roof_fit.seat_boxes: every spring's end box and shoe, b3's when published) as its plan-
+    """Each seat box (seoul_roof_fit.seat_boxes: every spring's end box and shoe) as its plan-
     aligned bounding box."""
     return [_zone(c, size, yaw) for _, (c, size, yaw), _ in fit.seat_boxes(ctx, ins, roof.springs_of(ins))]
 

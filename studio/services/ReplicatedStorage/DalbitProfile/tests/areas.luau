@@ -9,6 +9,7 @@
 local ProfileAreas = require("../ProfileAreas")
 local ContextPlan = require("../../../../context/ContextPlan")
 local SkyGardenPlan = require("../../../../context/SkyGardenPlan")
+local SeoulShowPlan = require("../../DalbitShared/SeoulShowPlan")
 
 local planSrc, kitSrc = ...
 assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
@@ -94,6 +95,7 @@ local boxes = ProfileAreas.boxes({
 	Plan = Plan,
 	ContextPlan = ContextPlan,
 	SkyGardenPlan = SkyGardenPlan,
+	SeoulShowPlan = SeoulShowPlan,
 })
 
 -- the area at plan (x, y, z)
@@ -126,6 +128,21 @@ test("the plan values the points are worked from", function()
 	-- the bookcase door in the bar-lounge wall at y 27..33 and the partition's doorway at x 150..156
 	eq(table.concat(Plan.UMBRA_DOOR, ","), "27,33", "bookcase door")
 	eq(table.concat(Plan.SPEAK_DOOR, ","), "150,156", "partition doorway")
+end)
+
+-- ---------------------------------------------------------------- the stadium
+test("Stadium: the plan's venue zone, the street just past it", function()
+	local zone, ground = SeoulShowPlan.Production.Spots.Zone, SeoulShowPlan.Root.z
+	local x, y = (zone.Min.x + zone.Max.x) / 2, (zone.Min.y + zone.Max.y) / 2
+	is("Stadium", x, y, ground + zone.Min.z + 1, "the bowl's floor")
+	is("Stadium", x, y, ground + zone.Max.z, "the zone's top, ends included")
+	is("Stadium", zone.Min.x, zone.Min.y, ground + 1, "a corner")
+	is("Street", zone.Max.x + 1, y, ground + 1, "east of it")
+	is("Street", zone.Min.x - 1, y, ground + 1, "west of it")
+	is("Street", x, zone.Max.y + 1, ground + 1, "north of it")
+	is("Street", x, zone.Min.y - 1, ground + 1, "south of it")
+	is("Street", x, y, ground + zone.Min.z - 1, "below it")
+	is("Street", x, y, ground + zone.Max.z + 1, "above it")
 end)
 
 -- ---------------------------------------------------------------- Kit.umbraBox

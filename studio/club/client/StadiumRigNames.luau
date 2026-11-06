@@ -20,6 +20,10 @@
 --   StadiumRigNames.RingLinesChunk, .ChunkSep -- the Frame's chunk models holding the rings' underside lines: the first
 --                                     named RingLinesChunk, an overflow's with ChunkSep and its number after it
 --                                     (seoul_production_rig.py's CHUNK_RING_LINES and CHUNK_SEP)
+--   StadiumRigNames.Display          -- a head's lit plate on its fixed base, a part of the head's model
+--                                     (seoul_production_fixtures.py's DISPLAY)
+--   StadiumRigNames.SensorsModel     -- the model beside the rig holding each sensor's and monitor's own model, each with a
+--                                     BuildNames.Rig.Lens part (seoul_production_fixtures.py's SENSORS_MODEL)
 --   StadiumRigNames.StadiumSection   -- the section model beside the rig's own that holds the platform's Reveal models,
 --                                     under the same root (SeoulNames.Models.Stadium)
 -- Test: studio/club/tests/stadium_render.luau (checks the Python mirror against this table).
@@ -35,6 +39,8 @@ export type StadiumRigNames = {
 	FrameModel: string,
 	RingLinesChunk: string,
 	ChunkSep: string,
+	Display: string,
+	SensorsModel: string,
 	StadiumSection: string,
 }
 
@@ -53,6 +59,8 @@ local NAMES: StadiumRigNames = {
 	FrameModel = "Frame",
 	RingLinesChunk = "RingLines",
 	ChunkSep = "_",
+	Display = "Display",
+	SensorsModel = "Sensors",
 	StadiumSection = "Stadium",
 }
 

@@ -4,8 +4,8 @@
 -- FlashAt this plays the thunder WeatherSoundRules.thunderDelay after the flash (a stronger flash is closer: sooner),
 -- unless its time passed more than Config.Thunder.late ago (a late join hears no old thunder). It plays where the
 -- listener is then (the character, else the camera): full in the portal, the Sky Garden, the street and the open air;
--- muffled through a low-pass inside the main floor; faint on the lower floor and in UMBRA; nothing in ECLIPSE
--- (WeatherSoundRules.thunder, Config.Thunder's places). Two takes, the close roll and the far one, each a local
+-- muffled through a low-pass inside the main floor and under the stadium's roof; faint on the lower floor and in UMBRA;
+-- nothing in ECLIPSE (WeatherSoundRules.thunder, Config.Thunder's places and roofed). Two takes, the close roll and the far one, each a local
 -- AudioPlayer in `folder` wired through one AudioFilter to the device output, not placed in the world. An asset not
 -- loaded after Config.Thunder.loadTimeout gives way to the fallback, warned. A FlashAt or FlashStrength that isn't a
 -- number warns (once per kind) and plays nothing; FlashAt unset is no storm, silent.
@@ -27,6 +27,7 @@ export type Deps = {
 	sync: Instance, -- ReplicatedStorage.SkySync
 	folder: Instance, -- the client's local weather folder, under SoundService
 	areaAt: (p: Vector3) -> (string?, boolean),
+	roofedAt: (p: Vector3) -> boolean,
 	listener: () -> Vector3?,
 }
 
@@ -70,14 +71,15 @@ function ThunderSound.start(deps: Deps): () -> ()
 
 	local function play(strength: number)
 		local p = deps.listener()
-		local area: string?, ready = nil, true
+		local area: string?, ready, roofed = nil, true, false
 		if p ~= nil then
 			area, ready = deps.areaAt(p)
+			roofed = deps.roofedAt(p)
 		end
 		if not ready then
 			warnOnce("place", "the places aren't published yet; thunder plays as in the open")
 		end
-		local heard = Rules.thunder(T, strength, area)
+		local heard = Rules.thunder(T, strength, area, roofed)
 		if heard == nil then
 			return -- not heard here (ECLIPSE, or a flash of strength 0)
 		end
