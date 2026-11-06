@@ -125,6 +125,13 @@ Settled by the director so nothing is left open:
     - **Crown check:** reads a board's height at the probe point, not the whole board's top.
     - **Slivers:** sliver shingles are removed (smallest piece 0.5 studs). Normal shingles and all fasteners stay. This
       narrows brief 43's keep-every-shingle rule for these offcuts only.
+15. **Tower fixes** (b1's questions, the user, 2026-11-06, all the rec):
+    - **Seat check:** Towers rows within two slot widths of a seat count as at that seat.
+    - **Slab edges:** the 22 slab edges at z 100 are pulled flush along the oak, so the geometry has the 2.0 gap, and the
+      2 Needle pocket corners with it. The roof edge doesn't move.
+    - **Gust's shoes:** a corner inside the outline counts as seated. No geometry change.
+    - **Slot glass:** a sample within the fill's merge distance of a shoe's opening counts as at the shoe. The glass
+      doesn't change.
 
 ## Checks and delivery
 
