@@ -3699,8 +3699,8 @@ do
 	off2.release()
 end
 
--- ---------------------------------------------------------------- the overhead lamps' cap (brief 46 item 63)
-do
+-- ---------------------------------------------------------------- the overhead lamps' cap (brief 46 item 63), in a function as the file's top level is at Luau's register limit
+local function checkHeadCap()
 	local capValues = assert(VenueBeams.headCap(realBeams), "the stadium has no head cap")
 	local isRing: { [string]: boolean } = {}
 	local ringCount = 0
@@ -3712,18 +3712,18 @@ do
 	end
 	local capCount = math.floor(capValues.share * ringCount + EPS)
 	-- how many ring and pylon heads show this frame, by the built core beam a head with no cones lights
-	local function shown(): (number, number)
-		local rings, others = 0, 0
+	local function capShown(): (number, number)
+		local capRings, capOthers = 0, 0
 		for _, f in manifest.fixtures do
 			if coreOf(f.bindingKey).Enabled then
 				if isRing[f.id] then
-					rings += 1
+					capRings += 1
 				else
-					others += 1
+					capOthers += 1
 				end
 			end
 		end
-		return rings, others
+		return capRings, capOthers
 	end
 	local capRig = StadiumRig.new(rigModel, {
 		manifest = manifest,
@@ -3735,71 +3735,131 @@ do
 		bodies = { CROWD_ROOT },
 		warn = record,
 	})
-	local lit = aimAll(nil, REST.tilt, 1)
+	local capLit = aimAll(nil, REST.tilt, 1)
 	local BEAT_FRAME = 1 / 60
-	StadiumRig.render(capRig, lit, colours, BEAT_FRAME, nil, nil, 0)
-	local rings, others = shown()
-	check(rings == capCount, `all lit shows {rings} ring heads, the cap's {capCount}`)
-	check(others == #manifest.fixtures - ringCount, `every pylon head stays lit ({others})`)
+	StadiumRig.render(capRig, capLit, colours, BEAT_FRAME, nil, nil, 0)
+	local capRings, capOthers = capShown()
+	check(capRings == capCount, `all capLit shows {capRings} ring heads, the cap's {capCount}`)
+	check(capOthers == #manifest.fixtures - ringCount, `every pylon head stays capLit ({capOthers})`)
 	-- a held cue writes nothing; a dark cue holds all dark; the frame after, the cap's heads are back at once
-	StadiumRig.render(capRig, lit, colours, BEAT_FRAME, { dark = false, hold = true }, nil, 0)
-	check(shown() == capCount, "a held cue leaves the lit ring heads as they stand")
-	StadiumRig.render(capRig, lit, colours, BEAT_FRAME, { dark = true }, nil, 0)
-	check(shown() == 0, "a dark cue holds every ring head dark")
-	StadiumRig.render(capRig, lit, colours, BEAT_FRAME, nil, nil, 0)
-	check(shown() == capCount, "the frame after a dark cue the cap's ring heads are back at once")
+	StadiumRig.render(capRig, capLit, colours, BEAT_FRAME, { dark = false, hold = true }, nil, 0)
+	check(capShown() == capCount, "a held cue leaves the lit ring heads as they stand")
+	StadiumRig.render(capRig, capLit, colours, BEAT_FRAME, { dark = true }, nil, 0)
+	check(capShown() == 0, "a dark cue holds every ring head dark")
+	StadiumRig.render(capRig, capLit, colours, BEAT_FRAME, nil, nil, 0)
+	check(capShown() == capCount, "the frame after a dark cue the cap's ring heads are back at once")
 	-- a flash holds the cap; the selection moves on the beat, never over the cap, a head fading rather than popping
-	StadiumRig.render(capRig, lit, colours, BEAT_FRAME, nil, venue.Rave.Levels.Event.FlashBoost, 0)
-	check(shown() == capCount, "a flash lights no ring head past the cap")
+	StadiumRig.render(capRig, capLit, colours, BEAT_FRAME, nil, venue.Rave.Levels.Event.FlashBoost, 0)
+	check(capShown() == capCount, "a flash lights no ring head past the cap")
 	local beat = capValues.stepBeats * capValues.groups
 	local neverOver, sawFade, biggest = true, false, 0
-	local before: { [string]: number } = {}
+	local capBefore: { [string]: number } = {}
 	for _, f in manifest.fixtures do
-		before[f.id] = coreOf(f.bindingKey).Transparency.Keypoints
+		capBefore[f.id] = coreOf(f.bindingKey).Transparency.Keypoints
 	end
 	for _ = 1, math.ceil(2 * capValues.fade / BEAT_FRAME) do
-		StadiumRig.render(capRig, lit, colours, BEAT_FRAME, nil, nil, beat)
-		neverOver = neverOver and shown() <= capCount
+		StadiumRig.render(capRig, capLit, colours, BEAT_FRAME, nil, nil, beat)
+		neverOver = neverOver and capShown() <= capCount
 		for _, f in manifest.fixtures do
 			local core = coreOf(f.bindingKey)
 			if core.Enabled and isRing[f.id] then
 				local t = core.Transparency.Keypoints
-				local moved = math.abs(t - before[f.id])
-				sawFade = sawFade or (moved > 0 and t > headValues.coreT)
-				biggest = math.max(biggest, if before[f.id] < 1 then moved else 0)
-				before[f.id] = t
+				local capMoved = math.abs(t - capBefore[f.id])
+				sawFade = sawFade or (capMoved > 0 and t > headValues.coreT)
+				biggest = math.max(biggest, if capBefore[f.id] < 1 then capMoved else 0)
+				capBefore[f.id] = t
 			else
-				before[f.id] = 1
+				capBefore[f.id] = 1
 			end
 		end
 	end
 	check(neverOver, "the selection's step never shows more ring heads than the cap")
 	check(sawFade, "a head that stands down or comes back fades through the level's steps")
 	check(biggest < (1 - headValues.coreT) / 2, `no head pops at a selection's step (its largest move {biggest})`)
-	check(shown() == capCount, "the step's fades done, the cap's ring heads are lit")
+	check(capShown() == capCount, "the step's fades done, the cap's ring heads are lit")
 	StadiumRig.rest(capRig)
-	check(shown() == 0, "rest leaves every head dark")
+	check(capShown() == 0, "rest leaves every head dark")
 	StadiumRig.close(capRig)
-	-- the session reads the real Beams' cap
+	-- the session on the real Beams reaches the cap: its cones, its flash boost and the heads' beat, on a new cones folder
 	local capSession = startLeds(Kit.ShowVenues.hanmadang, handle)
-	frame = lit
-	render:Fire(BEAT_FRAME)
-	local litCones = 0
-	for _, f in manifest.fixtures do
-		local carrier = carrierOf(f.bindingKey)
-		if carrier ~= nil and isRing[f.id] then
-			for _, c in carrier:GetChildren() do
+	check(
+		Kit.ShowVenues.hanmadang.Rave == Kit.ClubLife.Rave,
+		"the stadium's Rave is the published one, so its heads have the beat grid that moves the selection"
+	)
+	local folder = Mock.workspace:FindFirstChild(StadiumRigNames.ConesFolder)
+	-- each lit cone's first ribbon by fixture id; how many ring heads and others are lit
+	local function capCones(): ({ [string]: any }, number, number)
+		local out: { [string]: any } = {}
+		local capLitRings, capLitOthers = 0, 0
+		for _, f in manifest.fixtures do
+			local carrier = folder:FindFirstChild(f.bindingKey)
+			for _, c in if carrier ~= nil then carrier:GetChildren() else {} do
 				if c.ClassName == "Beam" and c.Enabled then
-					litCones += 1
+					out[f.id] = c
+					capLitRings += if isRing[f.id] then 1 else 0
+					capLitOthers += if isRing[f.id] then 0 else 1
 					break
 				end
 			end
 		end
+		return out, capLitRings, capLitOthers
 	end
-	check(litCones == capCount, `the session's real Beams cap the ring heads' cones ({litCones})`)
+	local realBeat = levelsSeen.beat
+	local forcedBeat: number? = 0
+	levelsSeen.beat = function(_: any): number?
+		return forcedBeat
+	end
+	localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
+	frame = capLit
+	render:Fire(BEAT_FRAME)
+	local capFirst, capLitRings, capLitOthers = capCones()
+	check(capLitRings == capCount, `the session's real Beams cap the ring heads' cones ({capLitRings})`)
+	check(
+		capLitOthers == #manifest.fixtures - ringCount,
+		`the session keeps every pylon head's cone lit ({capLitOthers})`
+	)
+	local capFull = true
+	for _, c in capFirst do
+		capFull = capFull and c.Brightness == realBeams.coneBrightness
+		capFull = capFull and math.abs(c.Transparency.Keypoints - realBeams.coneT) < EPS
+	end
+	check(capFull, "the session's lit cones stand at the Beams' ConeBrightness and ConeT")
+	forceBoost = venue.Rave.Levels.Event.FlashBoost
+	render:Fire(BEAT_FRAME)
+	local capBoosted = FixturePose.level(1, STEPS, forceBoost)
+	local flashed, _, _ = capCones()
+	local allBoosted = true
+	for id, c in flashed do
+		allBoosted = allBoosted and capFirst[id] ~= nil
+		allBoosted = allBoosted and math.abs(c.Brightness - realBeams.coneBrightness * capBoosted) < EPS
+	end
+	check(allBoosted, "a flash boosts the lit cones and lights none past the cap")
+	forceBoost = nil
+	render:Fire(BEAT_FRAME)
+	-- the song's beat moves the selection through the session; no beat holds it
+	forcedBeat = capValues.stepBeats * capValues.groups
+	render:Fire(capValues.fade)
+	render:Fire(capValues.fade)
+	local capMoved, movedRings = capCones()
+	local swapped = 0
+	for id in capMoved do
+		swapped += if isRing[id] and capFirst[id] == nil then 1 else 0
+	end
+	check(swapped > 0 and movedRings == capCount, `the session's beat moves the selection ({swapped} heads swapped)`)
+	forcedBeat = nil
+	render:Fire(capValues.fade)
+	render:Fire(capValues.fade)
+	local capHeld = capCones()
+	local same = true
+	for id in capMoved do
+		same = same and capHeld[id] ~= nil
+	end
+	check(same, "no beat, as under reduce motion, holds the selection")
+	levelsSeen.beat = realBeat
 	capSession.scope:clean()
 	capSession.release()
 end
+checkHeadCap()
 
 if failures > 0 then
 	error(`{failures} check(s) failed`)
