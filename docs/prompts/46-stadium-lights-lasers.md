@@ -168,6 +168,10 @@ Settled by the director so nothing is left open:
     stadium's playlists and `Kit.Sound`, and its generated `PreparedNumerics/HanmadangStadiumDrivingTechno.luau` is
     deleted with the rig delivery's other deletes (the user's request covers this file). Its Kit edit is a numerics
     input, so it goes into that delivery's one regeneration. "Peak Time Techno" and "Peak-Time Tribal Techno" stay.
+24. **Player run speed** (the user, 2026-11-06: "increase player run speed to 1.4x"): `Kit.Player.SprintScale` goes from
+    1.33 to 1.4, the multiple of walk speed the player runs at (read by the director as "to 1.4 times walk"; walking
+    doesn't change). Runtime only, so it ships right away under "Speed first". Kit is a numerics input, so the merge
+    regenerates the data with the Kit edit, expecting no change to any data file but the manifest's fingerprints.
 
 ## Checks and delivery
 
