@@ -258,6 +258,48 @@ test("the explicit failures", function()
 	end
 end)
 
+test("a footprint moves a target's plan x and z into the head's own area, its height kept", function()
+	local plain = head(Vec.new(0, 10, 0), IDENTITY, limits({ -7, 7 }, { -2, 2 }))
+	local own = table.clone(plain)
+	own.footprint = { pivot = Vec.new(100, 0, 200), centre = Vec.new(3, 0, -4), scale = 1 / 4 }
+	local rest: ShowTypes.RestPose = { pan = 0, tilt = -1 }
+	local cases = {
+		{ Vec.new(100, 0, 200), Vec.new(3, 0, -4) },
+		{ Vec.new(108, 0, 192), Vec.new(5, 0, -6) },
+		{ Vec.new(92, 2, 200), Vec.new(1, 2, -4) },
+	}
+	for k, case in cases do
+		local x, z = Aim.footprintXZ(assert(own.footprint, "footprint"), case[1].x, case[1].z)
+		near(x, case[2].x, "x " .. k)
+		near(z, case[2].z, "z " .. k)
+		local moved = Aim.aimAt(own, case[1], rest)
+		local direct = Aim.aimAtWorld(plain, case[2], rest)
+		assert(moved.ok and direct.ok, "aimed " .. k)
+		eq(moved.value.pan, direct.value.pan, "pan " .. k)
+		eq(moved.value.tilt, direct.value.tilt, "tilt " .. k)
+		local final = Aim.aimAtWorld(own, case[2], rest)
+		assert(final.ok, "final " .. k)
+		eq(final.value.pan, direct.value.pan, "aimAtWorld applies no footprint, pan " .. k)
+	end
+end)
+
+test("without a footprint aimAt is localTarget then inverse, exactly", function()
+	local rand = sequence(30)
+	local wide = limits({ -7, 7 }, { -7, 7 })
+	for k = 1, 200 do
+		local f = head(Vec.new(rand() * 20 - 10, rand() * 8, rand() * 20 - 10), IDENTITY, wide)
+		local point = Vec.new(rand() * 40 - 20, rand() * 8, rand() * 40 - 20)
+		local rest: ShowTypes.RestPose = { pan = rand() * 2 - 1, tilt = rand() * 2 - 1 }
+		local aimed = Aim.aimAt(f, point, rest)
+		local dir = Aim.localTarget(f, point)
+		assert(aimed.ok and dir.ok, "aimed " .. k)
+		local direct = Aim.inverse(dir.value, rest, wide)
+		assert(direct.ok, "inverse " .. k)
+		eq(aimed.value.pan, direct.value.pan, "pan " .. k)
+		eq(aimed.value.tilt, direct.value.tilt, "tilt " .. k)
+	end
+end)
+
 test("the module is frozen", function()
 	eq(table.isfrozen(Aim), true, "Aim frozen")
 	eq(table.isfrozen(Vec), true, "Vec frozen")

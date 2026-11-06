@@ -8,7 +8,8 @@
 --   - fixtures: unique ids; a zoneId that names a zone; a finite position and phase; a rotation of finite entries with
 --     R^T R = I and det R = +1, each within ROTATION_TOLERANCE; limits when capabilities hold Aim (MissingCapability
 --     otherwise); limits with finite ordered ranges (min <= max) and positive finite velocity, acceleration and jerk
---     caps; a rest pose that is finite and inside the limits.
+--     caps; a rest pose that is finite and inside the limits; a footprint, when set, with a finite pivot and centre and
+--     a positive finite scale.
 -- Every failure but the missing limits is InvalidInput. The manifest is returned unchanged when it passes.
 --
 -- API:
@@ -23,6 +24,7 @@ local Vec = require("./Vec")
 
 type Manifest = ShowTypes.Manifest
 type Fixture = ShowTypes.Fixture
+type Footprint = ShowTypes.Footprint
 type Zone = ShowTypes.Zone
 type Mat3 = ShowTypes.Mat3
 type Limits = ShowTypes.Limits
@@ -105,8 +107,15 @@ local function zoneReason(zone: Zone, zones: { [string]: Zone }): Reason?
 	return nil
 end
 
+local function footprintValid(footprint: Footprint): boolean
+	return Vec.isFinite(footprint.pivot) and Vec.isFinite(footprint.centre) and positive(footprint.scale)
+end
+
 local function fixtureReason(f: Fixture, zones: { [string]: Zone }): Reason?
 	if zones[f.zoneId] == nil or not Vec.isFinite(f.position) or not finite(f.phase) then
+		return REASON.InvalidInput
+	end
+	if f.footprint ~= nil and not footprintValid(f.footprint) then
 		return REASON.InvalidInput
 	end
 	if not rotationValid(f.rotation) then

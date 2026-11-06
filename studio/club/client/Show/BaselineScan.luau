@@ -13,7 +13,9 @@
 --     to the target and r = sqrt(max(reach^2 - dy^2, 0)), a target with d > r moves along the floor plane, toward the
 --     fixture's floor point (o.x, y, o.z) in its own plan direction, to plan distance r, so its beam is exactly reach
 --     long. Where |dy| >= reach no floor point is in reach and the target is the fixture's floor point, the nearest
---     the floor offers. The bound applies to the final target, after the alternate blend, on every zone; a target
+--     the floor offers. A fixture's footprint (Aim.footprintXZ) moves the target after the alternate blend and before
+--     this bound, so the aim takes the bounded point as final (Aim.aimAtWorld) and the footprint applies once. The
+--     bound applies to the final target, after the alternate blend, on every zone; a target
 --     already in reach is untouched. This is ClubRig's HeadRange floor approach (ClubRig.client.luau: a pit target
 --     beyond the head's Range comes in along the floor to sqrt(Range^2 - reach.Y^2) from the point under the head,
 --     same strict comparison, same height kept); ClubRig skips it for a VIP target, which its box keeps in reach, so
@@ -25,7 +27,7 @@
 --     clamped pose (I12); another aim failure passes its own reason through;
 --   - the rate check, an opt-in on while scan.limitSpread is true: at prepare, each zone's scan is measured at LEVELS
 --     spreads k / LEVELS, each over a GRID by GRID mesh of the two sine phases with the path's analytic velocity
---     (PathRate.instantRates; samples inside PathRate.SINGULAR_COSINE's cone round the pan axis are skipped, so those
+--     (the footprint applied as the aim applies it, then PathRate.worldRates; samples inside PathRate.SINGULAR_COSINE's cone round the pan axis are skipped, so those
 --     passes are left to the renderer, and unreachable samples are skipped as aim reports them), and
 --     keeps the worst share of the caps per level, made nondecreasing in the spread (PathRate.levelShares). Per frame
 --     the allowed spread is PathRate.allowedScale: the largest whose share (linear between levels) is at most speed,
@@ -174,6 +176,12 @@ local function meshPoint(
 	local wx, wz = TAU / scan.period, TAU / (scan.period * scan.ratio)
 	local point = Vec.new(c.x + h.x * spread * math.sin(a), c.y - h.y, c.z + h.z * spread * math.sin(b))
 	local velocity = Vec.new(h.x * spread * wx * math.cos(a), 0, h.z * spread * wz * math.cos(b))
+	local footprint = fixture.footprint
+	if footprint ~= nil then
+		local x, z = Aim.footprintXZ(footprint, point.x, point.z)
+		point = Vec.new(x, point.y, z)
+		velocity = Vec.new(velocity.x * footprint.scale, velocity.y, velocity.z * footprint.scale)
+	end
 	return boundedMesh(fixture.position, point, velocity, scan.reach)
 end
 
@@ -188,7 +196,7 @@ local function shareAt(fixture: Fixture, scan: ScanParams, zone: Zone, spread: n
 		for j = 0, BaselineScan.GRID - 1 do
 			local a, b = TAU * i / BaselineScan.GRID, TAU * j / BaselineScan.GRID
 			local point, velocity = meshPoint(fixture, scan, zone, a, b, spread)
-			local pan, tilt, cosTilt = PathRate.instantRates(fixture, point, velocity)
+			local pan, tilt, cosTilt = PathRate.worldRates(fixture, point, velocity)
 			if pan ~= nil and tilt ~= nil and cosTilt >= PathRate.SINGULAR_COSINE then
 				worst = math.max(worst, PathRate.ratio(limits, pan, tilt))
 			end
@@ -293,8 +301,12 @@ function BaselineScan.aim(
 		y += (c.y - h.y - y) * w
 		z += (c.z + h.z * sz - z) * w
 	end
+	local footprint = prepared.fixture.footprint
+	if footprint ~= nil then
+		x, z = Aim.footprintXZ(footprint, x, z)
+	end
 	x, y, z = bounded(prepared.fixture.position, x, y, z, scan.reach)
-	local pose = Aim.aimAt(prepared.fixture, Vec.new(x, y, z), prepared.rest)
+	local pose = Aim.aimAtWorld(prepared.fixture, Vec.new(x, y, z), prepared.rest)
 	if not pose.ok then
 		return nil, nil, speed, pose.reason
 	end
