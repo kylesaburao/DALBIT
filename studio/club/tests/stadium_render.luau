@@ -28,13 +28,15 @@
 --     (VenueHeadLevels: every head at the cones' Glow under reduce motion); the VenueShows entry set and cleared; no
 --     music rests the rig dark and clears the bus's heads and wash, with one warning; stop disconnects everything, rests
 --     the rig and clears the bus's heads and wash; no show handle is idle, warned;
+--   a beam's lists hold a joining player's character, a respawned one and a body folder as each arrives;
 --   the session's colours, Kit's by RoomSettings.Accents: heads, cones and patches follow frame.accent, a white intent
 --     stays white, an accent ray takes the accent and a base ray white, and an ambient wash sample gives Kit's blue (off
 --     under reduce motion);
 --   the drawn cones (brief 44, StadiumCones over the session with hanmadang's Beams, every cone value set): every bound
 --     head has its carrier with N ribbons (the Beams' ConeBeams) and 2N attachments in the client cones folder outside
 --     the rig, the built core and glow beams off while lit, the SpotLight's Angle the Beams' HeadAngle and its Range held
---     to the lens's height over the plan's floor; the raycast excludes the rig and that folder; over a stubbed floor at
+--     to the lens's height over the plan's floor; the raycast excludes the rig, that folder, every character and the NPC
+--     body folders, so a character under the axis isn't its hit plane; over a stubbed floor at
 --     the plan's a head at rest gets a cone whose far end reaches the hit (within ConeStep) and a patch at the hit, lifted
 --     and sized from the cone; at full tilt, aimed above level with no hit, the cone is ConeReach long and the patch
 --     hidden; aimed down with no hit it stops at the plan's floor, patch hidden; at rest, 45 degrees and full down every
@@ -206,6 +208,18 @@ local function live(s: Signal): number
 	return n
 end
 
+-- the Players service and the workspace's signals, which the rig's watch connects; playerList is GetPlayers' answer
+local players = Mock.new("Players")
+players.Parent = Mock.game
+local localPlayer = Mock.new("Player")
+players.LocalPlayer = localPlayer
+local playerList: { any } = {}
+rawset(players, "GetPlayers", function(): { any }
+	return playerList
+end)
+local playerAdded, workspaceAdded = signal(), signal()
+players.PlayerAdded = playerAdded
+Mock.workspace.ChildAdded = workspaceAdded
 local added, removing = signal(), signal()
 rigModel.DescendantAdded, rigModel.DescendantRemoving = added, removing
 local moves = 0
@@ -235,8 +249,8 @@ local modules = {
 	["../DalbitShared/Kit"] = Kit,
 }
 modules.StadiumHeads = Mock.load(headsSrc, "StadiumHeads", modules)
-modules.StadiumCones = Mock.load(conesSrc, "StadiumCones", modules)
 modules.BeamCast = Mock.load(castSrc, "BeamCast", modules)
+modules.StadiumCones = Mock.load(conesSrc, "StadiumCones", modules)
 modules.BeamLimit = Mock.load(limitSrc, "BeamLimit", modules)
 modules.LaserSystem = Mock.load(systemSrc, "LaserSystem", modules)
 modules.LaserFan = Mock.load(fanSrc, "LaserFan", modules)
@@ -301,6 +315,7 @@ end
 local COLOURED: ShowTypes.Vec3 = { x = 0, y = 0, z = 1 }
 local INTENT_WHITE: ShowTypes.Vec3 = { x = 1, y = 1, z = 1 }
 Mock.clearWarnings()
+local CROWD_ROOT = Kit.ShowVenues.hanmadang.Names.Crowd
 local rig = StadiumRig.new(rigModel, {
 	manifest = manifest,
 	heads = headValues,
@@ -308,6 +323,7 @@ local rig = StadiumRig.new(rigModel, {
 	headWhite = whites,
 	plan = SeoulShowPlan,
 	dryZone = DryZone,
+	bodies = { CROWD_ROOT },
 	warn = record,
 })
 local scope = Scope.new()
@@ -726,10 +742,47 @@ sectionAdded:Fire(leavingCompound)
 local back = #StadiumLaserStops.paramsFor(rig.stops, pylons[1]).FilterDescendantsInstances
 check(gone == beforeList - 1 and back == beforeList, "a compound's streaming builds its laser's list again")
 
+-- what a beam never stops on: a player's character and an NPC body folder, listed as they arrive; a new character too
+local function inBeamList(inst: any): boolean
+	return table.find(StadiumLaserStops.paramsFor(rig.stops, pylons[1]).FilterDescendantsInstances, inst) ~= nil
+end
+local function bodyModel(name: string): any
+	local m = Mock.new("Model")
+	m.Name = name
+	m.Parent = Mock.workspace
+	return m
+end
+local characterAdded = signal()
+local walker = Mock.new("Player")
+walker.CharacterAdded = characterAdded
+walker.Character = bodyModel("WalkerBody")
+check(not inBeamList(walker.Character), "a player not joined yet isn't in a beam's list")
+table.insert(playerList, walker)
+playerAdded:Fire(walker)
+check(inBeamList(walker.Character), "a joining player's character is in a beam's list")
+local firstBody = walker.Character
+walker.Character = bodyModel("WalkerBody2")
+check(not inBeamList(walker.Character), "a new character waits for its CharacterAdded")
+characterAdded:Fire(walker.Character)
+check(inBeamList(walker.Character), "a respawned character is in a beam's list")
+firstBody.Parent = nil
+local crowdRoot = bodyModel(CROWD_ROOT)
+local otherChild = bodyModel("NotABodyFolder")
+workspaceAdded:Fire(otherChild)
+check(not inBeamList(crowdRoot), "another workspace child lists nothing again")
+workspaceAdded:Fire(crowdRoot)
+check(inBeamList(crowdRoot), "a crowd folder arriving is in a beam's list")
+check(not inBeamList(otherChild), "a workspace child that isn't a body folder stays out of a beam's list")
+local standing = bodyModel("StandingBody")
+local standingPlayer = Mock.new("Player")
+standingPlayer.Character = standing
+standingPlayer.CharacterAdded = signal()
+
 -- no plan: the whole rig and every compound excluded, warned once, no limit
 Mock.clearWarnings()
 local planless = StadiumLaserStops.new({
 	root = rigModel,
+	bodies = {},
 	warn = function(_, message: string)
 		record(message)
 	end,
@@ -905,12 +958,12 @@ check(dark, "rest darkens every head")
 check(lasersBack, "rest darkens every laser and puts its ends back")
 scope:clean()
 check(live(added) == 0 and live(removing) == 0, "the scope disconnects the rig's signals")
+check(
+	live(playerAdded) == 0 and live(workspaceAdded) == 0 and live(characterAdded) == 0,
+	"the scope disconnects the players' and workspace's signals"
+)
 
 -- ---------------------------------------------------------------- VenueRigSession
-local players = Mock.new("Players")
-players.Parent = Mock.game
-local localPlayer = Mock.new("Player")
-players.LocalPlayer = localPlayer
 local runService = Mock.new("RunService")
 runService.Parent = Mock.game
 local render = signal()
@@ -1017,10 +1070,15 @@ local Vector3Mock = Mock.load("return Vector3", "Vector3", {})
 local UP = Vector3Mock.new(0, 1, 0)
 local FLOOR_Y = SeoulShowPlan.Root.z + SeoulShowPlan.Production.Spots.Floor.Z
 local floorStub: number? = FLOOR_Y
+-- a character under every head's axis while set: the surface a cast meets unless its params exclude the character
+local standingY: number? = nil
 local casts: { any } = {}
 rawset(Mock.workspace, "Raycast", function(_, origin: any, dir: any, params: any): any
 	table.insert(casts, params)
 	local surface = floorStub
+	if standingY ~= nil and table.find(params.FilterDescendantsInstances, standing) == nil then
+		surface = standingY
+	end
 	if dir.Y >= 0 or surface == nil then
 		return nil
 	end
@@ -1305,6 +1363,40 @@ for key, p in leanAt do
 end
 check(leanOk and panOk, "a leaning head's patch lies on its axis's hit, stretched along its lean")
 check(followed, "the patch follows the head as it pans")
+
+-- a character under the axis: unlisted it would be the hit plane; a cast whose list holds it ends on the floor
+local CHARACTER_HEIGHT = 6
+standingY = FLOOR_Y + CHARACTER_HEIGHT
+frame = aimAll(0.25, REST.tilt + LEAN, 1)
+render:Fire(1)
+render:Fire(1)
+local onCharacter = allHeads(function(_f: ShowTypes.Fixture, carrier: any): boolean
+	local y = carrier:FindFirstChild(P.Core).CFrame.Position.Y
+	return math.abs(y - (FLOOR_Y + CHARACTER_HEIGHT + lifted)) < 1e-4
+end)
+check(onCharacter, "a character not in the list is the hit plane (the stand-in's ray stops on it)")
+table.insert(playerList, standingPlayer)
+playerAdded:Fire(standingPlayer)
+frame = aimAll(0.5, REST.tilt + LEAN, 1)
+render:Fire(1)
+render:Fire(1)
+check((patchesOnAxis()), "a character under a cone's axis isn't its hit plane: the patch stays on the floor")
+local coneList = casts[#casts].FilterDescendantsInstances
+check(table.find(coneList, standing) ~= nil, "the cones' raycast excludes every player's character")
+check(table.find(coneList, crowdRoot) ~= nil, "the cones' raycast excludes the venue's crowd folder")
+local streetsRoot = bodyModel(Kit.Streets.Folder)
+workspaceAdded:Fire(streetsRoot)
+frame = aimAll(0.25, REST.tilt + LEAN, 1)
+render:Fire(1)
+render:Fire(1)
+check(
+	table.find(casts[#casts].FilterDescendantsInstances, streetsRoot) ~= nil,
+	"the session's body folders hold Kit.Npc.BodyFolders' streets"
+)
+standingY = nil
+frame = aimAll(0.5, REST.tilt + LEAN, 1)
+render:Fire(1)
+render:Fire(1)
 
 -- every ribbon's far corners, from the positions alone (the mock's attachments keep no axes): its far attachment half
 -- its far width either way across the axis; each with the ribbon's length along the axis

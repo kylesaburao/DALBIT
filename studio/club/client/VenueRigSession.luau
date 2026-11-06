@@ -108,6 +108,14 @@ type FloorPlan = { Root: { z: number }?, Production: { Spots: { Floor: { Z: numb
 
 local VenueRigSession = {}
 
+-- the Workspace folders of every NPC body the venue's rays can meet: the house's, ECLIPSE's and the streets' (DJs walk
+-- in their venue's crowd folder), and this venue's
+local function bodiesOf(venue: Venue): { string }
+	local bodies = table.clone(Kit.Npc.BodyFolders)
+	table.insert(bodies, venue.Names.Crowd)
+	return bodies
+end
+
 -- the venue's cone values, or nil when any is unset (VenueBeams.hasCones: the venue draws no cones) or the plan gives
 -- no floor (start warns it)
 local function conesOf(b: VenueBeams.Beams, floorY: number?): StadiumCones.Values?
@@ -422,6 +430,7 @@ function VenueRigSession.start(deps: Deps): Session
 		cones = cones,
 		plan = if plan ~= nil then plan :: StadiumLaserStops.Plan else nil,
 		dryZone = dryZoneOf(deps),
+		bodies = bodiesOf(deps.venue),
 		warn = deps.warn,
 	})
 	scope:add(function()

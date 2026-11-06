@@ -55,7 +55,8 @@ end
 local CL = Kit.ClubLife
 local VENUE = Kit.ShowVenues.hanmadang
 local HEADLINER: string = VENUE.Djs.Cast.Headliner
-local HYPE: { string } = VENUE.Djs.Cast.Hype
+-- the hype DJs on stage: the cast's first OnStage less the headliner
+local HYPE: { string } = table.move(VENUE.Djs.Cast.Hype, 1, VENUE.Djs.OnStage - 1, 1, {})
 local DROP_MOVE: string = VENUE.Djs.DropMove
 local DROP = "drop" -- the fake beat's drop event
 local PUMPS = 4 -- scheduler rounds that let every waiting thread go on as far as it can

@@ -34,6 +34,7 @@ export type Cast = { Headliner: string, Hype: { string } }
 export type Rotation = { Kind: string, Every: number | string }
 export type Djs = {
 	Cast: Cast,
+	OnStage: number?,
 	Rotation: Rotation,
 	Lane: number,
 	Step: number,
@@ -197,6 +198,7 @@ local venue: Venue = table.freeze({
 			Headliner = "Headliner",
 			Hype = table.freeze({ "HypeA", "HypeB", "HypeC", "HypeD", "HypeE", "HypeF" }),
 		}),
+		OnStage = 4,
 		Rotation = table.freeze({ Kind = ROTATION.Counter, Every = ROTATION.Track }),
 		Lane = -3,
 		Step = 2,
