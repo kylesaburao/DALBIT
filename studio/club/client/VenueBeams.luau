@@ -5,7 +5,7 @@
 -- reach and tilt. Pure Luau, no Roblox API and no Kit: the entry, the Kit view, the manifest and a warner are passed
 -- in. A venue with no Beams (ECLIPSE) gets every value back unchanged, the very same tables.
 --   VenueBeams.of(entry, warn) -> Beams
---     entry.Beams (each field optional; no Beams is VenueBeams.NONE), every number finite:
+--     entry.Beams (each field optional; no Beams is VenueBeams.NONE), every number finite, PatchImage a string:
 --       HeadRange    studs, positive: the heads' reach, the show core's Throw (Kit.ClubLife.Show.Throw)
 --       HeadTiltMax  degrees from straight down (ClubRig's TiltMax and Kit.Detail.HEAD_TILT_MAX's convention: 90 is
 --                    level), in (0, MAX_TILT_DEG]: the heads' tilt cap
@@ -17,8 +17,8 @@
 --       ConeStep     studs, positive: the least change in a cone's length that is written
 --       ConeBrightness  in [0, BRIGHTNESS_MAX]: the ribbons' Beam.Brightness
 --       ConeT        in [0, 1]: the ribbons' transparency at a full level
---       PatchT, PatchHaloT  in [0, 1]: the floor pool's transparency at its centre and at the cone's own radius, at a full
---                           level
+--       PatchT              in [0, 1]: the floor pool's transparency at a full level, uniform over its image
+--       PatchImage          the pool's image's content id; empty is none (the cones draw and StadiumCones warns of no pools)
 --       PatchHaloScale      at least 1: the pool's rim radius over the cone's own radius
 --       PatchLift, PatchThick  studs, positive: the pool's height over the surface hit (and the ribbons' over the plan's
 --                           floor), the size of its part
@@ -37,11 +37,11 @@
 --     as the same names in camelCase: headTiltMax in the show core's tilt (radians, 0 level, positive up, the degrees
 --     less a quarter turn, as EclipseManifest's tiltMax), the rest as given. A field that isn't a number in its range,
 --     or a Beams that isn't a table, is left out (nil: today's value), warned through warn with the venue's id as
---     detail
+--     detail; a PatchImage that isn't a string likewise
 --   VenueBeams.hasCones(beams) -> boolean
 --     true when every cone and patch field is set (headAngle, coneBeams, coneReach, coneRefresh, coneStep,
---     coneBrightness, coneT, patchT, patchHaloT, patchHaloScale, patchLift, patchThick, patchStretchMax): the venue draws
---     cones only then
+--     coneBrightness, coneT, patchT, patchHaloScale, patchLift, patchThick, patchStretchMax): the venue draws cones only
+--     then; patchImage isn't among them, as it says only whether they have pools
 --   VenueBeams.laserScan(beams) -> LaserScan.Classes?
 --     every class's window in radians when every pan and pitch field is set; else nil: the lasers run their built fans
 --   VenueBeams.kit(kit, beams) -> EclipseShow.KitInput
@@ -91,7 +91,7 @@ export type Beams = {
 	coneBrightness: number?,
 	coneT: number?,
 	patchT: number?,
-	patchHaloT: number?,
+	patchImage: string?,
 	patchHaloScale: number?,
 	patchLift: number?,
 	patchThick: number?,
@@ -124,7 +124,7 @@ type Raw = {
 	ConeBrightness: unknown?,
 	ConeT: unknown?,
 	PatchT: unknown?,
-	PatchHaloT: unknown?,
+	PatchImage: unknown?,
 	PatchHaloScale: unknown?,
 	PatchLift: unknown?,
 	PatchThick: unknown?,
@@ -181,6 +181,17 @@ local function within(v: unknown, r: Range): number?
 	return v
 end
 
+-- the pool's image: a non-empty string, else nil (warned when it is anything but a string or nothing)
+local function imageOf(v: unknown, id: string, warn: Warner): string?
+	if type(v) == "string" then
+		return if v ~= "" then v else nil
+	end
+	if v ~= nil then
+		warn("the venue's Beams.PatchImage is not a string; its cones draw no floor pools", id)
+	end
+	return nil
+end
+
 function VenueBeams.of(entry: Entry, warn: Warner): Beams
 	local beams = entry.Beams
 	if beams == nil then
@@ -231,7 +242,7 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 		coneBrightness = field(raw.ConeBrightness, "ConeBrightness", BRIGHTNESS, cones),
 		coneT = field(raw.ConeT, "ConeT", UNIT, cones),
 		patchT = field(raw.PatchT, "PatchT", UNIT, cones),
-		patchHaloT = field(raw.PatchHaloT, "PatchHaloT", UNIT, cones),
+		patchImage = imageOf(raw.PatchImage, id, warn),
 		patchHaloScale = field(raw.PatchHaloScale, "PatchHaloScale", SCALE, cones),
 		patchLift = field(raw.PatchLift, "PatchLift", POSITIVE, cones),
 		patchThick = field(raw.PatchThick, "PatchThick", POSITIVE, cones),
@@ -262,7 +273,6 @@ function VenueBeams.hasCones(beams: Beams): boolean
 		and beams.coneBrightness ~= nil
 		and beams.coneT ~= nil
 		and beams.patchT ~= nil
-		and beams.patchHaloT ~= nil
 		and beams.patchHaloScale ~= nil
 		and beams.patchLift ~= nil
 		and beams.patchThick ~= nil

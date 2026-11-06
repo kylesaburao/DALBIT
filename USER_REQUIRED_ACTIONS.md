@@ -11,15 +11,15 @@ DALBIT group, and send the director each animation's name and id.
 
 ## Ready now
 
-Stadium floor pool image (brief 46 item 56, 2026-11-06): upload
-`/Users/kyle/Documents/MOONLIGHT/uploads/SoftRadialGlow/SoftRadialGlow.png` to Roblox as an image named `SoftRadialGlow`, under the DALBIT group,
-and send the director its id. It goes in `Kit`'s `PatchImage`. The file looks like a plain white square in a viewer that ignores transparency.
+Nothing right now.
 
 ## Coming (not ready yet)
 
 Nothing right now.
 
 ## Done
+
+Stadium floor pool image (2026-11-06, brief 46 item 56): `SoftRadialGlow`, image id 138008987916418, uploaded by the user; goes in `Kit`'s `PatchImage`.
 
 Living photocards (2026-11-01, for b1, celebrity visits): 11 looped portrait poses in
 `ServerStorage.DalbitAnims.portraits` (repo `studio/anim/out/portraits`). Save each to Roblox under its own name and
