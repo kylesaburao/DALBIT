@@ -304,7 +304,8 @@ def _plan_hull(row):
 
 def exit_blockers(rec, stop, boxes, house):
     """A lift stop's exit, pure (a Lift record, one of its stops, _boxes' rows): (the collidable parts in its lane from
-    a riser over the stop's floor to DOOR_H over it, whether a floor stands at the stop's level at the lane's middle)."""
+    a riser over the stop's floor to DOOR_H over it, whether a floor stands at the stop's level at the lane's
+    middle)."""
     lane = fitout.lifts.exit_lane(rec, AISLE, AISLE)
     xs, ys = [p[0] for p in lane], [p[1] for p in lane]
     mid = (sum(xs) / len(xs), sum(ys) / len(ys))
@@ -329,8 +330,7 @@ def check_lift_exits(T, boxes, kit):
     for rec in T.get(LIFTS, []):
         for stop in rec["stops"]:
             blockers, floored = exit_blockers(rec, stop, boxes, house)
-            shown = [(round(lo[0], 2), round(hi[0], 2), round(lo[1], 2), round(hi[1], 2), round(lo[2], 2), round(hi[2], 2))
-                     for _, _, lo, hi in blockers[:SHOW]]
+            shown = [tuple(round(v, 2) for k in range(3) for v in (lo[k], hi[k])) for _, _, lo, hi in blockers[:SHOW]]
             floored = floored or stop["key"] in STREET_KEYS
             out.append((not blockers and floored, f"lift {rec['id']} stop {stop['key']} z {stop['z']:.3f}: its exit "
                         f"{AISLE:g} wide and deep, clear to DOOR_H {house['DOOR_H']:g}, onto a floor"

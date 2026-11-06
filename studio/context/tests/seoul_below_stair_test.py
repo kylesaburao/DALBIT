@@ -663,7 +663,7 @@ EXIT_LANE_U = 2 * H["STAIR_TREAD"]    # the lane's middle along the flight: over
 def exit_stair(z0):
     fl = dict(a=(0.0, 0.0), b=(0.0, -EXIT_REACH), width=EXIT_W, z0=z0, z1=z0 + EXIT_RISERS * H["STAIR_RISER"],
               risers=EXIT_RISERS)
-    foot = dict(cx=40.0, cy=0.0, yaw=0.0, w=EXIT_W, d=EXIT_W, z=EXIT_FLOOR)   # sets the stair's floor, clear of the door
+    foot = dict(cx=40.0, cy=0.0, yaw=0.0, w=EXIT_W, d=EXIT_W, z=EXIT_FLOOR)   # the stair's floor, clear of the door
     return dict(name="ExitStair", kind="straight", flights=[fl], landings=[foot], core=None)
 
 
