@@ -8407,6 +8407,9 @@ do
 				-- the lasers' Beam.LightEmission: its top (the Beam reference: 0 to 1), the brightest a beam reads
 				-- (answer 1)
 				LaserEmission = 1,
+				-- studs: a lit drum wash's SpotLight Range (StadiumFixtures). The built ClubPar's stops short of the floor:
+				-- the highest wash reaches the floor about 37 along its aim, so this is comfortably past that
+				WashRange = 45,
 			}),
 			Show = CL.Show,
 			Rave = CL.Rave,
@@ -8496,6 +8499,46 @@ do
 				Fade = 4,
 				-- the level is kept in this many steps, so the emitters are written only when it moves a step
 				Steps = Kit.Detail.BEAM_FADE_STEPS,
+			}),
+			-- the stadium's CO2 jets, fog and confetti (StadiumBlastsPlan, StadiumBlasts; brief 46 item 37): only what
+			-- differs from ECLIPSE's (ClubBlastsConfig, Kit.ClubLife.Rave.Haze, ClubLightsConfig). No Build or context
+			-- constructor reads it
+			Blasts = table.freeze({
+				-- the stage parapet, which SeoulShowPlan doesn't carry: stage.parapet.001 in docs/detail-notes/seoul/
+				-- archive/geometry/chunks/stage.ndjson, centreline 11.78 m and top 3.7 m, over Root.mPerStud
+				ParapetR = 39.267,
+				ParapetTop = 12.333,
+				Co2 = table.freeze({
+					-- studs a second straight up: under ClubBlastsConfig's Drag and Life, a column about 30 studs high
+					Speed = table.freeze({ 66, 86 }),
+					-- studs across at the nozzle and at the end of its life: ECLIPSE's three times, as the column is
+					Size = table.freeze({ 3.6, 15 }),
+				}),
+				Confetti = table.freeze({
+					-- studs across a ring's band, centred on its heads' radius: the three outer rings' bands, which
+					-- SeoulShowPlan doesn't carry (Rig.Rings in studio/context/SeoulPlanProduction.luau)
+					BandWidth = 17.5,
+					-- emit boxes round each ring, each a wedge's share of its band
+					Wedges = 16,
+					-- studs from the heads' height down to the emit plane
+					BelowRing = 1,
+					-- seconds a piece takes from the rings to the floor at the middle speed; each lives that long
+					Land = 8,
+					-- each piece's speed, this share either side of the middle speed
+					SpeedSpread = 0.1,
+					-- studs across a piece
+					Size = 0.8,
+					-- the share of its life over which a piece fades out: it is just over the floor by then
+					Fade = 0.05,
+					-- pieces a second per square stud of band, in each colour
+					Density = 0.012,
+				}),
+				Fog = table.freeze({
+					-- studs across a puff: about three times ECLIPSE's
+					Size = 3 * Kit.Detail.HAZE_SIZE,
+					-- puffs a second from each point through a FOG BLAST: fewer than ECLIPSE's machines, each being wider
+					Rate = 10,
+				}),
 			}),
 		}),
 	})

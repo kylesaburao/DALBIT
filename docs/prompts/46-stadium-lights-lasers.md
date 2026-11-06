@@ -289,6 +289,9 @@ Settled by the director so nothing is left open:
     and the quiet scenes get more light. The cross-bowl scans land first, then the new stadium-only rows. ECLIPSE doesn't change.
     Moving heads on the roof (brief 42 answers 126 and 140; the sweep's finding 5) stay open: the user decides after seeing
     the lasers there (the rec: "Lasers first, decide after").
+    Director's call, for the user to overrule: the cross-bowl scans merge with a clip against plan data for the roof, so a
+    streamed-out roof can't let beams past it (item 3 stands). The pylon landings' head-height clip follows straight after, in
+    the next commit (owner: the club builder), since it's rare: about 1% of aim directions, or 8% near a laser's own lens.
 40. **The stadium's crowd and DJs follow the music** (undelivered from brief 41 answers 15 and 23, and brief 42 answer 29; the
     sweep's finding 1, `docs/reviews/2026-11-06-undelivered-promises.md`; the user, 2026-11-06, the rec, ticked). Dancers
     follow the beat and the drops, not one looped move. Owner: b3.
