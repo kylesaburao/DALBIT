@@ -191,6 +191,15 @@ Settled by the director so nothing is left open:
     prototype, 29 skin plates off the surface, a widest joint of 0.508, 65 skin overlaps, 285 deck overlaps, 119 misfit
     boards and 3 coplanar pairs. Those checks' limits record this answer and the final merged numbers. The acceptance
     covers those lines at those places only: a value past the recorded numbers, or a failure elsewhere, still fails.
+27. **Delete the stage lift; the stairs are the only way** (the user, 2026-11-06: "Pivot: delete the elevator and ONLY have
+    the staircase in the stadium podium"). `StageLift` goes entirely: car, doors, shaft, signs, its displays and
+    teleport stops, and its plan and lift field rows. The spiral stair stays as the only route between the stage and
+    the pit. This replaces item 21's blocked exit, since the door it blocked goes too, and the lift half of item 25.
+    The openings it leaves are closed up in the matching finish, at the stage and in the pit, with nothing left hanging
+    or open; the geometry builder settles how from the plan and brings the user any visible choice. The lift's
+    surroundings must pass the plan checks. It ships in the second delivery, not holding the rig delivery. Item 25's
+    swaps use the stairs only, and the incoming DJ sets off the walk's length before the track change (the user, the
+    rec), so a counter is empty as briefly as possible.
 
 ## Checks and delivery
 
