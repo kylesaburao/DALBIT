@@ -27,10 +27,14 @@
 --     and clears the bus's heads; no show handle is idle, warned;
 --   the drawn cones (brief 44, StadiumCones over the session with hanmadang's Beams, every cone value set): every bound
 --     head has its carrier with N ribbons (the Beams' ConeBeams) and 2N attachments in the client cones folder outside
---     the rig, the built core and glow beams off while lit, the SpotLight's Angle the Beams' HeadAngle; the raycast
---     excludes the rig and that folder; over a stubbed floor a head at rest gets a cone whose far end reaches the hit
---     (within ConeStep) and a patch at the hit, lifted and sized from the cone; at full tilt with no hit the cone is
---     ConeReach long and the patch hidden; a leaning head's patch follows it as it pans, on its axis's hit; a dark frame
+--     the rig, the built core and glow beams off while lit, the SpotLight's Angle the Beams' HeadAngle and its Range held
+--     to the lens's height over the plan's floor; the raycast excludes the rig and that folder; over a stubbed floor at
+--     the plan's a head at rest gets a cone whose far end reaches the hit (within ConeStep) and a patch at the hit, lifted
+--     and sized from the cone; at full tilt, aimed above level with no hit, the cone is ConeReach long and the patch
+--     hidden; aimed down with no hit it stops at the plan's floor, patch hidden; at rest, 45 degrees and full down every
+--     far corner of every ribbon is on or above the surface, the floor's or a raised hit's, with a leaning head's high
+--     ribbons past its axis's hit and its low ones short of it; a leaning head's patch follows it as it pans, on its
+--     axis's hit; with no Plan a venue warns once and draws no cones; a dark frame
 --     turns the ribbons off and hides the patches; the lasers draw at the Beams' LaserWidth times today's width, the
 --     Beams' LaserBrightness and LaserEmission; stop destroys every cone, the folder, and moves none of them;
 --   the bowl's haze (brief 44, StadiumHaze over the session with hanmadang's Haze and its Plan module found in the shared
@@ -630,22 +634,20 @@ venue.Show, venue.Rave = Kit.ClubLife.Show, Kit.ClubLife.Rave
 local B = venue.Beams
 check(VenueBeams.hasCones(VenueBeams.of(venue, ClubWarn.new("stadium_render", record))), "hanmadang's Beams draw cones")
 
--- the floor the stubbed raycast hits: level, some way under the lowest lens; the casts' params recorded
+-- the surface the stubbed raycast hits: level, at the plan's floor (the cones stop there whatever the cast finds), or
+-- none when floorStub is nil (the floor not streamed in); the casts' params recorded
 local Vector3Mock = Mock.load("return Vector3", "Vector3", {})
 local UP = Vector3Mock.new(0, 1, 0)
-local lowest = math.huge
-for _, f in manifest.fixtures do
-	local _, _, _, lens = headParts(f.bindingKey)
-	lowest = math.min(lowest, lens.CFrame.Position.Y)
-end
-local FLOOR_Y = lowest - 40
+local FLOOR_Y = SeoulShowPlan.Root.z + SeoulShowPlan.Production.Spots.Floor.Z
+local floorStub: number? = FLOOR_Y
 local casts: { any } = {}
 rawset(Mock.workspace, "Raycast", function(_, origin: any, dir: any, params: any): any
 	table.insert(casts, params)
-	if dir.Y >= 0 then
+	local surface = floorStub
+	if dir.Y >= 0 or surface == nil then
 		return nil
 	end
-	local t = (FLOOR_Y - origin.Y) / dir.Y
+	local t = (surface - origin.Y) / dir.Y
 	if t < 0 or t > 1 then
 		return nil
 	end
@@ -838,13 +840,27 @@ end
 check(litCones, "every ribbon is lit at the Beams' ConeT, FaceCamera off")
 check(builtOff, "the built core and glow beams stay off while the head is lit")
 check(angled, "every SpotLight's Angle is the Beams' HeadAngle")
+local rangeOk, heldRanges, keptRanges = true, 0, 0
+local builtRange = Kit.Light.ClubHead.Range
+for _, f in manifest.fixtures do
+	local _, _, _, lens = headParts(f.bindingKey)
+	local height = builtCF[lens].Position.Y - FLOOR_Y
+	rangeOk = rangeOk and math.abs(spotOf(lens).Range - math.min(builtRange, height)) < EPS
+	heldRanges += if height < builtRange then 1 else 0
+	keptRanges += if height >= builtRange then 1 else 0
+end
+check(rangeOk, "every SpotLight's Range is its built one, held to its lens's height over the plan's floor")
+check(
+	heldRanges > 0 and keptRanges > 0,
+	`low pylon heads are held and high heads keep theirs ({heldRanges}, {keptRanges})`
+)
 local excludes = casts[1] ~= nil and casts[1].FilterDescendantsInstances or {}
 check(
 	#casts > 0 and table.find(excludes, rigModel) ~= nil and table.find(excludes, conesFolder) ~= nil,
 	"the cones' raycast excludes the rig and the cones' folder"
 )
 
--- full tilt: the axis above level hits nothing
+-- full tilt: the axis above level hits nothing, and the cone's lowest edge is still above level, so no plane stops it
 local tiltMax = (manifest.fixtures[1].limits :: ShowTypes.Limits).tiltMax
 frame = aimAll(nil, tiltMax, 1)
 render:Fire(1)
@@ -913,6 +929,87 @@ end
 check(leanOk and panOk, "a leaning head's patch lies on its axis's hit, stretched along its lean")
 check(followed, "the patch follows the head as it pans")
 
+-- every ribbon's far corners, from the positions alone (the mock's attachments keep no axes): its far attachment half
+-- its far width either way across the axis; each with the ribbon's length along the axis
+local function vdot(a: any, b: any): number
+	return a.X * b.X + a.Y * b.Y + a.Z * b.Z
+end
+local function vcross(a: any, b: any): any
+	return Vector3Mock.new(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X)
+end
+local function eachRibbon(f: ShowTypes.Fixture, carrier: any, fn: (c0: any, c1: any, length: number) -> ())
+	local from, dir = axisOf(f.bindingKey)
+	for _, c in carrier:GetChildren() do
+		if c.ClassName == "Beam" then
+			local far = carrier.CFrame * c.Attachment1.Position
+			local run = far - from
+			local length = vdot(run, dir)
+			local across = vcross(dir, (run - dir * length).Unit) * (c.Width1 / 2)
+			fn(far + across, far - across, length)
+		end
+	end
+end
+-- the lowest far corner of any ribbon of any head at this frame's pose
+local function lowestCorner(pose: VenueShow.Frame): number
+	frame = pose
+	render:Fire(1)
+	render:Fire(1)
+	local lowest = math.huge
+	allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
+		eachRibbon(f, carrier, function(c0: any, c1: any)
+			lowest = math.min(lowest, c0.Y, c1.Y)
+		end)
+		return true
+	end)
+	return lowest
+end
+-- how far a corner may sit under its surface: a ribbon's length is rewritten only when it moves ConeStep, and a corner
+-- falls at most (1 + the cone's opening per stud) per stud of its length
+local FLOOR_SLACK = B.ConeStep * (1 + ConeShape.tanHalf(B.HeadAngle))
+local TILT_45 = REST.tilt + math.pi / 4
+local tiltMin = (manifest.fixtures[1].limits :: ShowTypes.Limits).tiltMin
+local POSES: { [string]: number } = { rest = REST.tilt, ["45 degrees"] = TILT_45, ["full down"] = tiltMin }
+-- studs a surface sits over the plan's floor when the cast finds one higher up, under the lowest pylon head
+local RAISED = 10
+for label, poseTilt in POSES do
+	floorStub = FLOOR_Y
+	local onFloor = lowestCorner(aimAll(0, poseTilt, 1))
+	check(
+		onFloor >= FLOOR_Y - FLOOR_SLACK and onFloor <= FLOOR_Y + FLOOR_SLACK,
+		`{label} over the floor: the lowest far corner is on the floor ({onFloor - FLOOR_Y})`
+	)
+	floorStub = FLOOR_Y + RAISED
+	local onRaised = lowestCorner(aimAll(0, poseTilt, 1))
+	check(
+		onRaised >= FLOOR_Y + RAISED - FLOOR_SLACK,
+		`{label} over a raised surface: no far corner is under the axis's hit plane ({onRaised - FLOOR_Y - RAISED})`
+	)
+	floorStub = nil
+	local noHit = lowestCorner(aimAll(0, poseTilt, 1))
+	check(
+		noHit >= FLOOR_Y - FLOOR_SLACK and noHit <= FLOOR_Y + FLOOR_SLACK,
+		`{label} with no hit: the cone stops at the plan's floor, not ConeReach ({noHit - FLOOR_Y})`
+	)
+	check(
+		allHeads(function(_, carrier: any): boolean
+			return carrier:FindFirstChild(P.Core).Transparency == 1
+		end),
+		`{label} with no hit: the patch is hidden`
+	)
+end
+floorStub = FLOOR_Y
+lowestCorner(aimAll(0, TILT_45, 1))
+local spreadOk = allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
+	local from, dir = axisOf(f.bindingKey)
+	local axisLength = (FLOOR_Y - from.Y) / dir.Y
+	local shortest, longest = math.huge, 0
+	eachRibbon(f, carrier, function(_, _, length: number)
+		shortest, longest = math.min(shortest, length), math.max(longest, length)
+	end)
+	return shortest < axisLength and longest > axisLength
+end)
+check(spreadOk, "at 45 degrees each head's high ribbons run past its axis's hit and its low ones stop short of it")
+
 -- a dark frame
 frame = { heads = {}, headCount = 0, room = nil, row = nil } :: any
 render:Fire(1)
@@ -963,6 +1060,29 @@ check(live(added) == 0 and live(removing) == 0, "stop disconnects the rig's sign
 check(VenueShows.of(venue.Id) == nil and stopped == 1, "stop clears the VenueShows entry and stops the warm-up")
 check(allAtBuilt() and spotOf(lens1).Enabled == false, "stop rests the rig as built")
 check(next(bus.heads) == nil and next(bus.headWhite) == nil, "stop clears the bus's heads")
+
+-- a venue with no Plan: warned once, no cones (and no haze, its own warning)
+Mock.clearWarnings()
+local noPlan: any = table.clone(venue)
+noPlan.Plan = nil
+local bare = VenueRigSession.start({
+	rig = rigModel,
+	venueId = noPlan.Id,
+	venue = noPlan,
+	show = handle,
+	bus = bus,
+	track = SoundNames.Attr.Track,
+	warn = record,
+})
+render:Fire(1)
+local noCones = 0
+for _, message in Mock.warnings do
+	noCones += if string.find(message, "draws no cones", 1, true) ~= nil then 1 else 0
+end
+check(noCones == 1, `a venue with no Plan warns once that it draws no cones ({noCones})`)
+check(Mock.workspace:FindFirstChild(StadiumRigNames.ConesFolder) == nil, "a venue with no Plan makes no cones' folder")
+bare.scope:clean()
+bare.release()
 
 if failures > 0 then
 	error(`{failures} check(s) failed`)

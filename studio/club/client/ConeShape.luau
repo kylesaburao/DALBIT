@@ -1,13 +1,18 @@
 --!strict
 -- A stadium head's drawn light cone (brief 44 answers 2 to 5), the pure half of StadiumCones: the cone's far radius,
--- the ring of ribbons round its surface, its floor patch and a level's transparency. Pure Luau, no Roblox API: the
+-- the ring of ribbons round its surface, where they stop on a plane, its floor patch, a level's transparency and a
+-- head's SpotLight range. Pure Luau, no Roblox API: the
 -- lens radius, the angle, the counts and the vectors are passed in as plain numbers.
 -- The cone runs from the lens (radius r0, the built core beam's half Width0) along its axis for a length L, opening at
 -- its full angle. Its N ribbons are the faces of the N-sided prism-like cone inscribed in it: ribbon k's centre line
 -- sits at the polygon's apothem off the axis, its edges at the cone's radius, so neighbouring ribbons meet edge to edge.
+-- A ribbon's far edge runs between two corners on the cone's surface; each ribbon has its own length, set by the corner
+-- that meets a plane first, so no point of that edge is below the plane.
 --   ConeShape.Axis            the attachment axes a ribbon's face normal may lie along (X, Y or Z)
 --   ConeShape.farRadius(r0, angle, length) -> number
 --     the cone's radius at length: r0 + length * tan(angle / 2), angle the full opening in degrees
+--   ConeShape.tanHalf(angle) -> number
+--     the cone's radius gained per stud along its axis: tan(angle / 2), angle the full opening in degrees
 --   ConeShape.chord(r, n) -> number
 --     a ribbon's width at a ring of radius r with n ribbons: 2 r sin(pi / n)
 --   ConeShape.apothem(r, n) -> number
@@ -17,7 +22,15 @@
 --     vector from the axis to its centre line), its slant (its centre line's unit direction from the lens outward), its
 --     normal (its face's outward normal, at right angles to the slant and to the ribbon's width) and the attachment
 --     axes that put that normal on face: axis (an attachment's X) and secondary (its Y). The slant and normal don't
---     depend on r0 or the length, so they are made once
+--     depend on r0 or the length, so they are made once. Its corner is the unit radial at angle - pi / n, where its
+--     edge meets the previous ribbon's; its other edge is the next ribbon's corner
+--   ConeShape.planeLength(gap, along, radial, r0, tanHalf) -> number
+--     the axial length L at which a corner O + d L + u (r0 + L tanHalf) meets a plane through P with normal m, for
+--     gap = (P - O).m, along = d.m and radial = u.m: (gap - r0 radial) / (along + tanHalf radial), never below 0, and
+--     math.huge
+--     (no limit) when the corner moves off the plane (that denominator >= 0)
+--   ConeShape.ribbonLength(a, b) -> number
+--     a ribbon's length from its two corners' lengths: the smaller, so neither end of its far edge is below the plane
 --   ConeShape.stretch(dx, dy, dz, nx, ny, nz, max) -> number
 --     the patch's stretch along the beam's lean: 1 / |cos(incidence)| held to 1..max, the incidence the angle between
 --     the unit axis d and the hit surface's unit normal n (max for an axis along the surface)
@@ -26,7 +39,10 @@
 --     on to the surface (no lean) any unit direction across it
 --   ConeShape.transparency(t, level) -> number
 --     a part's or a beam's Transparency at a level (0..1) for its transparency t at a full level: 1 - (1 - t) * level
--- Allocation: farRadius, chord, apothem, stretch, lean and transparency allocate nothing; ribbons makes its records.
+--   ConeShape.spotRange(built, lensY, floorY) -> number
+--     a head's SpotLight Range that lights nothing under the floor: its built Range, held to the lens's height over the
+--     floor (a Range is a distance from the lens, so it can't reach further down than that), never below 0
+-- Allocation: only ribbons allocates (its records); every other function takes and returns plain numbers.
 -- Test: studio/club/tests/show/cone_shape.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.ConeShape. Mirror of studio/club/client/ConeShape.luau.
 
@@ -39,6 +55,7 @@ export type Ribbon = {
 	normal: Vec,
 	axis: Vec,
 	secondary: Vec,
+	corner: Vec,
 }
 
 local TURN = 2 * math.pi -- a full turn round the axis, radians
@@ -85,8 +102,12 @@ local function across(d: Vec): Vec
 	return vec(acrossXYZ(d.x, d.y, d.z))
 end
 
+function ConeShape.tanHalf(angle: number): number
+	return math.tan(math.rad(angle) / 2)
+end
+
 function ConeShape.farRadius(r0: number, angle: number, length: number): number
-	return r0 + length * math.tan(math.rad(angle) / 2)
+	return r0 + length * ConeShape.tanHalf(angle)
 end
 
 function ConeShape.chord(r: number, n: number): number
@@ -107,24 +128,49 @@ local function axes(face: Axis, normal: Vec, slant: Vec): (Vec, Vec)
 	return slant, cross(normal, slant)
 end
 
+-- the unit radial at angle a round the axis whose unit helpers are u and v
+local function round(u: Vec, v: Vec, a: number): Vec
+	local c, s = math.cos(a), math.sin(a)
+	return vec(c * u.x + s * v.x, c * u.y + s * v.y, c * u.z + s * v.z)
+end
+
 function ConeShape.ribbons(dir: Vec, angle: number, n: number, face: Axis): { Ribbon }
 	local d = unit(dir)
 	local u = across(d)
 	local v = cross(d, u)
 	-- a centre line's outward run per stud along the axis
-	local spread = math.tan(math.rad(angle) / 2) * math.cos(math.pi / n)
+	local spread = ConeShape.tanHalf(angle) * math.cos(math.pi / n)
 	local out: { Ribbon } = table.create(n)
 	for k = 1, n do
 		local a = TURN * (k - 1) / n
-		local c, s = math.cos(a), math.sin(a)
-		local radial = vec(c * u.x + s * v.x, c * u.y + s * v.y, c * u.z + s * v.z)
+		local radial = round(u, v, a)
 		local slant = unit(vec(d.x + spread * radial.x, d.y + spread * radial.y, d.z + spread * radial.z))
 		local along = dot(radial, slant)
 		local normal = unit(vec(radial.x - along * slant.x, radial.y - along * slant.y, radial.z - along * slant.z))
 		local x, y = axes(face, normal, slant)
-		out[k] = { angle = a, radial = radial, slant = slant, normal = normal, axis = x, secondary = y }
+		out[k] = {
+			angle = a,
+			radial = radial,
+			slant = slant,
+			normal = normal,
+			axis = x,
+			secondary = y,
+			corner = round(u, v, a - math.pi / n),
+		}
 	end
 	return out
+end
+
+function ConeShape.planeLength(gap: number, along: number, radial: number, r0: number, tanHalf: number): number
+	local rate = along + tanHalf * radial
+	if rate >= 0 then
+		return math.huge
+	end
+	return math.max(0, (gap - r0 * radial) / rate)
+end
+
+function ConeShape.ribbonLength(a: number, b: number): number
+	return math.min(a, b)
 end
 
 function ConeShape.stretch(dx: number, dy: number, dz: number, nx: number, ny: number, nz: number, max: number): number
@@ -154,6 +200,10 @@ end
 
 function ConeShape.transparency(t: number, level: number): number
 	return 1 - (1 - t) * level
+end
+
+function ConeShape.spotRange(built: number, lensY: number, floorY: number): number
+	return math.min(built, math.max(0, lensY - floorY))
 end
 
 return table.freeze(ConeShape)
