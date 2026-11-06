@@ -28,7 +28,7 @@
 --     part's frame at the new pose is appended to parts and frames, for the frame's one BulkMoveTo, and it says true
 --   StadiumHeads.light(h, intent, tint, values, seq)
 --     the head's light from the intent and its resolved colour tint (FixturePose.light, into h.lit): the SpotLight on while
---     lit, its Brightness values.brightness times the level, its Angle from the intent's beamWidth (the record's angle
+--     lit, except with values.cones, when it stays off whatever the level, its Brightness values.brightness times the level, its Angle from the intent's beamWidth (the record's angle
 --     for an intent without one, and always with values.cones, so the light matches the drawn cone), and its Color and the beams' tint (Vec3, linear RGB); the beams on while lit, their Transparency seq(values.coreT or values.glowT, level), except with values.cones, when
 --     the drawn cones (StadiumCones) stand in for them and they stay off. Each property is written only when its value
 --     changes; a colour is made only then
@@ -301,7 +301,7 @@ local function level(h: Head, on: boolean, value: number, values: Values, seq: S
 	h.level = value
 	local spot, core, glow = h.spot, h.core, h.glow
 	if spot ~= nil then
-		spot.Enabled, spot.Brightness = on, values.brightness * value
+		spot.Enabled, spot.Brightness = on and values.cones ~= true, values.brightness * value
 	end
 	if core ~= nil and glow ~= nil then
 		local shown = on and values.cones ~= true

@@ -3,7 +3,7 @@
 -- attributes on each fixture model (studio/context/seoul_production_fixtures.py writes them, mirroring this table:
 -- ATTR_ID, ATTR_FAMILY, ATTR_GROUP, ATTR_SECTOR) and a laser lens's beam targets' name prefix (its ATT_TARGET: a
 -- laser's k-th beam ends at the attachment TargetPrefix .. k), and the client folder under workspace that holds the
--- stadium heads' drawn cones and floor patches (StadiumCones, brief 44). The rest of a fixture's names are BuildNames' (Rig.Pan,
+-- stadium heads' drawn cones and floor pools (StadiumCones, brief 44). The rest of a fixture's names are BuildNames' (Rig.Pan,
 -- Rig.Tilt, Rig.Lens, Rig.Origin, Rig.End, Motion.Pivot), which the moving heads of both venues share. Pure Luau, no
 -- Roblox API.
 --   StadiumRigNames.Attr.Id      -- the fixture's stable id (the manifest's fixture id for a head)
@@ -11,8 +11,8 @@
 --   StadiumRigNames.Attr.Group   -- its group (ring, pylon, drum)
 --   StadiumRigNames.Attr.Sector  -- its sector number
 --   StadiumRigNames.TargetPrefix -- a laser beam's target attachment's name before its number
---   StadiumRigNames.ConesFolder  -- the client folder of the heads' cones and patches (made and destroyed by StadiumCones)
---   StadiumRigNames.Patch.Core, .Halo -- a cone's floor patch discs, under its carrier part in that folder
+--   StadiumRigNames.ConesFolder  -- the client folder of the heads' cones and pools (made and destroyed by StadiumCones)
+--   StadiumRigNames.Pool  -- a cone's floor pool part (its fan of wedges), under its carrier part in that folder
 --   StadiumRigNames.CompoundPrefix, .CompoundDigits -- a pylon compound's model, beside the rig: the prefix with its
 --                                     pylon number in the digits' string.format (seoul_production_compounds.py's
 --                                     COMPOUND_NAME)
@@ -24,7 +24,7 @@ export type StadiumRigNames = {
 	Attr: { Id: string, Family: string, Group: string, Sector: string },
 	TargetPrefix: string,
 	ConesFolder: string,
-	Patch: { Core: string, Halo: string },
+	Pool: string,
 	CompoundPrefix: string,
 	CompoundDigits: string,
 	FrameModel: string,
@@ -39,7 +39,7 @@ local NAMES: StadiumRigNames = {
 	}),
 	TargetPrefix = "Target",
 	ConesFolder = "StadiumCones",
-	Patch = table.freeze({ Core = "PatchCore", Halo = "PatchHalo" }),
+	Pool = "Pool",
 	CompoundPrefix = "Compound",
 	CompoundDigits = "%02d",
 	FrameModel = "Frame",

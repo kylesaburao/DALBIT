@@ -17,10 +17,12 @@
 --       ConeStep     studs, positive: the least change in a cone's length that is written
 --       ConeBrightness  in [0, BRIGHTNESS_MAX]: the ribbons' Beam.Brightness
 --       ConeT        in [0, 1]: the ribbons' transparency at a full level
---       PatchT, PatchHaloT  in [0, 1]: the floor patch's core and outer ring transparency at a full level
---       PatchHaloScale      at least 1: the outer ring's radius over the core's
---       PatchLift, PatchThick  studs, positive: the patch's height over the surface hit, its thickness
---       PatchStretchMax     at least 1: the patch ellipse's stretch along the beam's lean at most
+--       PatchT, PatchHaloT  in [0, 1]: the floor pool's transparency at its centre and at the cone's own radius, at a full
+--                           level
+--       PatchHaloScale      at least 1: the pool's rim radius over the cone's own radius
+--       PatchLift, PatchThick  studs, positive: the pool's height over the surface hit (and the ribbons' over the plan's
+--                           floor), the size of its part
+--       PatchStretchMax     at least 1: the pool ellipse's stretch along the beam's lean at most
 --       LaserWidth   positive: the lasers' width scale over the room's
 --       LaserBrightness  in [0, BRIGHTNESS_MAX]: the lasers' Beam.Brightness
 --       LaserEmission    in [0, EMISSION_MAX]: the lasers' Beam.LightEmission

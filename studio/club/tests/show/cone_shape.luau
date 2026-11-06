@@ -6,7 +6,9 @@
 -- the two rings) and its attachment axes for each face choice; the patch's stretch (1 for a beam straight on, 1 / cos
 -- of the incidence when leaning, held to the max) and its lean across the surface; the level's transparency; each
 -- ribbon's corner radials against its edges, its stop on a plane (no point of its far edge below the plane, one corner on
--- it, no limit moving off it, never negative); and a head's SpotLight range.
+-- it, no limit moving off it, never negative); which faces a pool lands on; a pool's wedges (the circle's apothem and
+-- chord, neighbours meeting on one corner's ray on an ellipse) and its gradient (from the centre's transparency through
+-- the ring's, eased with no bump, to exactly 1 at the rim at every level).
 -- Run from the repo root:
 --     luau studio/club/tests/show/cone_shape.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The radii, angles,
@@ -216,12 +218,92 @@ check(ConeShape.planeLength(-60, 0, 0, R0, TAN) == math.huge, "a corner running 
 check(ConeShape.planeLength(60, -1, 0, R0, TAN) == 0, "a plane behind the lens stops the corner at 0, never below")
 check(ConeShape.ribbonLength(3, 7) == 3 and ConeShape.ribbonLength(7, 3) == 3, "a ribbon takes its smaller corner")
 
--- ---------------------------------------------------------------- a head's SpotLight range
-local RANGE = 60
-check(ConeShape.spotRange(RANGE, 28, 0) == 28, "a lens under its Range off the floor is held to its height")
-check(ConeShape.spotRange(RANGE, 94, 0) == RANGE, "a lens over its Range off the floor keeps its built Range")
-check(ConeShape.spotRange(RANGE, 10, 10) == 0, "a lens on the floor reaches nothing")
-check(ConeShape.spotRange(RANGE, 5, 10) == 0, "a lens under the floor reaches nothing, never a negative Range")
+-- ---------------------------------------------------------------- which faces a pool lands on
+local LAND = ConeShape.LAND_MIN_NY
+check(ConeShape.landsOn(1, LAND), "a level floor, stand tier or podium top takes a pool")
+check(ConeShape.landsOn(math.cos(math.rad(20)), LAND), "a shallow slope takes a pool")
+check(ConeShape.landsOn(LAND, LAND), "a slope at the threshold takes a pool")
+check(not ConeShape.landsOn(math.cos(math.rad(31)), LAND), "a slope past the threshold doesn't")
+check(not ConeShape.landsOn(0, LAND), "a truss's or the podium's vertical side doesn't")
+check(not ConeShape.landsOn(-1, LAND), "an underside doesn't")
+
+-- ---------------------------------------------------------------- a pool's wedges
+local WEDGES = ConeShape.POOL_WEDGES
+local RIM = 12
+local circle = true
+for k = 1, WEDGES do
+	local dx, dz, length, width = ConeShape.wedge(RIM, RIM, k, WEDGES)
+	local mid = math.pi * (2 * k - 1) / WEDGES
+	circle = circle
+		and near(dx, math.cos(mid))
+		and near(dz, math.sin(mid))
+		and near(length, ConeShape.apothem(RIM, WEDGES))
+		and near(width, ConeShape.chord(RIM, WEDGES))
+end
+check(circle, "on a circle each wedge's length is the apothem and its width the chord, on its middle's angle")
+-- the far edge's end on the wedge's side toward corner side (+1 the next corner, -1 its own)
+local function farEnd(a: number, b: number, k: number, side: number): (number, number)
+	local dx, dz, length, width = ConeShape.wedge(a, b, k, WEDGES)
+	return dx * length - side * dz * width / 2, dz * length + side * dx * width / 2
+end
+local MAJOR, MINOR = 3 * RIM, RIM
+local meets, turned = true, 0
+for k = 1, WEDGES do
+	local dx, dz = ConeShape.wedge(MAJOR, MINOR, k, WEDGES)
+	local nx, nz = ConeShape.wedge(MAJOR, MINOR, k % WEDGES + 1, WEDGES)
+	turned += math.acos(math.clamp(dx * nx + dz * nz, -1, 1))
+	local t = 2 * math.pi * k / WEDGES
+	local rx, rz = MAJOR * math.cos(t), MINOR * math.sin(t)
+	local ax, az = farEnd(MAJOR, MINOR, k, 1)
+	local bx, bz = farEnd(MAJOR, MINOR, k % WEDGES + 1, -1)
+	meets = meets
+		and near(ax * rz - az * rx, 0, 1e-6)
+		and near(bx * rz - bz * rx, 0, 1e-6)
+		and ax * rx + az * rz > 0
+		and bx * rx + bz * rz > 0
+end
+check(meets, "on an ellipse a wedge's edge and its neighbour's lie on their shared corner's ray")
+check(near(turned, 2 * math.pi, 1e-6), "the wedges go once round")
+local xFirst = select(3, ConeShape.wedge(MAJOR, MINOR, 1, WEDGES))
+local zFirst = select(3, ConeShape.wedge(MAJOR, MINOR, WEDGES // 4 + 1, WEDGES))
+check(xFirst > zFirst, "a wedge toward the major axis is longer than one toward the minor")
+local x0, z0, l0, w0 = ConeShape.wedge(0, 0, 1, WEDGES)
+check(x0 == 0 and z0 == 0 and l0 == 0 and w0 == 0, "a corner at the centre gives an empty wedge")
+
+-- ---------------------------------------------------------------- a pool's gradient
+local CORE_T, RING_T, RATIO = 0.7, 0.9, 0.625
+for _, level in { 1, 0.5, 0.25 } do
+	local keys = ConeShape.poolKeys(CORE_T, RING_T, RATIO, level)
+	local rising, ascending, ring = true, true, false
+	for i, key in keys do
+		ring = ring or (key.time == RATIO and near(key.value, ConeShape.transparency(RING_T, level)))
+		if i > 1 then
+			ascending = ascending and key.time > keys[i - 1].time
+			rising = rising and key.value >= keys[i - 1].value
+		end
+	end
+	check(
+		keys[1].time == 0 and near(keys[1].value, ConeShape.transparency(CORE_T, level)),
+		`level {level}: the centre is the core's transparency`
+	)
+	check(keys[#keys].time == 1 and keys[#keys].value == 1, `level {level}: the rim is exactly 1`)
+	check(ring, `level {level}: the cone's own radius is the ring's transparency`)
+	check(ascending and rising, `level {level}: times ascend and the gradient only fades`)
+	check(
+		#keys - 1 <= ConeShape.POOL_SEGMENTS and #keys <= 20,
+		`level {level}: the keys fit the segments and a sequence`
+	)
+end
+local noRing = ConeShape.poolKeys(CORE_T, RING_T, 1, 1)
+check(
+	noRing[1].value == CORE_T and noRing[#noRing].time == 1 and noRing[#noRing].value == 1,
+	"a rim at the cone's own radius has no ring key and still ends at exactly 1"
+)
+local flipped = ConeShape.poolKeys(RING_T, CORE_T, RATIO, 1)
+check(flipped[#flipped].value == 1, "a ring brighter than the centre still ends at exactly 1")
+for _, key in ConeShape.poolKeys(CORE_T, RING_T, RATIO, 0) do
+	check(key.value == 1, `level 0: all see-through at time {key.time}`)
+end
 
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then
