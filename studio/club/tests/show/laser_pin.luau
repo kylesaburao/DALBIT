@@ -1,7 +1,8 @@
 --!strict
 -- Pins what ECLIPSE's lasers write, frame by frame, on a small fake rig (LaserPinMock, beside this test): every
--- Enabled, Transparency, Brightness, Width0, Width1, Color, target Position, lens Transparency and Color, in the order
--- written per object, each Raycast's from, direction and params, and how many sequences each frame made. Run from the
+-- Enabled, Transparency, Brightness, Width0, Width1, Color, target Position, lens Transparency and Color, per object the
+-- properties written with their last value that frame, sorted by name, each Raycast's from, direction and params, and
+-- how many sequences each frame made. Run from the
 -- repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_pin.luau studio/club/client/ClubRigLasers.luau studio/club/client/RaveRigLasers.luau
 -- The runner passes the sources in as `...`, in SOURCE_ORDER's order. It prints one line per case and ends with the
@@ -459,13 +460,13 @@ end)
 local GOLDEN = [==[
 == club fan rising, then held
 -- fan=0.25 t=1 hold=false raving=false
-U1.B1 Enabled=true Brightness=0.600 Transparency=NS(0.897)
-U1.B2 Enabled=true Brightness=0.600 Transparency=NS(0.897)
+U1.B1 Brightness=0.600 Enabled=true Transparency=NS(0.897)
+U1.B2 Brightness=0.600 Enabled=true Transparency=NS(0.897)
 U1.L Transparency=0.512
 U1.T1 Position=v(95.947,11.753,25.378)
 U1.T2 Position=v(85.052,11.753,-51.147)
-U2.B1 Enabled=true Brightness=0.600 Transparency=NS(0.897)
-U2.B2 Enabled=true Brightness=0.600 Transparency=NS(0.897)
+U2.B1 Brightness=0.600 Enabled=true Transparency=NS(0.897)
+U2.B2 Brightness=0.600 Enabled=true Transparency=NS(0.897)
 U2.L Transparency=0.512
 U2.T1 Position=v(95.947,12.253,25.378)
 U2.T2 Position=v(85.052,12.253,-51.147)
@@ -475,13 +476,13 @@ ray from=v(10.000,20.000,-5.000) dir=v(25.378,12.253,-95.947) clubRays[Lasers,An
 ray from=v(10.000,20.000,-5.000) dir=v(-51.147,12.253,-85.052) clubRays[Lasers,AnaBody]
 made colours=0 levels=1
 -- fan=0.5 t=2 hold=false raving=false
-U1.B1 Enabled=true Brightness=0.600 Transparency=NS(0.650)
-U1.B2 Enabled=true Brightness=0.600 Transparency=NS(0.650)
+U1.B1 Brightness=0.600 Enabled=true Transparency=NS(0.650)
+U1.B2 Brightness=0.600 Enabled=true Transparency=NS(0.650)
 U1.L Transparency=0.300
 U1.T1 Position=v(96.282,18.176,19.517)
 U1.T2 Position=v(81.081,18.176,-55.471)
-U2.B1 Enabled=true Brightness=0.600 Transparency=NS(0.650)
-U2.B2 Enabled=true Brightness=0.600 Transparency=NS(0.650)
+U2.B1 Brightness=0.600 Enabled=true Transparency=NS(0.650)
+U2.B2 Brightness=0.600 Enabled=true Transparency=NS(0.650)
 U2.L Transparency=0.300
 U2.T1 Position=v(96.282,18.676,19.517)
 U2.T2 Position=v(81.081,18.676,-55.471)
@@ -491,13 +492,13 @@ ray from=v(10.000,20.000,-5.000) dir=v(19.517,18.676,-96.282) clubRays[Lasers,An
 ray from=v(10.000,20.000,-5.000) dir=v(-55.471,18.676,-81.081) clubRays[Lasers,AnaBody]
 made colours=0 levels=1
 -- fan=0.5 t=3 hold=false raving=false
-U1.B1 Enabled=true Brightness=0.600
-U1.B2 Enabled=true Brightness=0.600
+U1.B1 Brightness=0.600 Enabled=true
+U1.B2 Brightness=0.600 Enabled=true
 U1.L Transparency=0.300
 U1.T1 Position=v(92.770,27.634,24.538)
 U1.T2 Position=v(82.236,27.634,-49.454)
-U2.B1 Enabled=true Brightness=0.600
-U2.B2 Enabled=true Brightness=0.600
+U2.B1 Brightness=0.600 Enabled=true
+U2.B2 Brightness=0.600 Enabled=true
 U2.L Transparency=0.300
 U2.T1 Position=v(92.770,28.134,24.538)
 U2.T2 Position=v(82.236,28.134,-49.454)
@@ -507,13 +508,13 @@ ray from=v(10.000,20.000,-5.000) dir=v(24.538,28.134,-92.770) clubRays[Lasers,An
 ray from=v(10.000,20.000,-5.000) dir=v(-49.454,28.134,-82.236) clubRays[Lasers,AnaBody]
 == club fan full, a hit and no hit, narrowed
 -- fan=1 t=4 hold=false raving=false
-U1.B1 Enabled=true Brightness=0.600 Transparency=NS(0.300)
-U1.B2 Enabled=true Brightness=0.600 Transparency=NS(0.300)
+U1.B1 Brightness=0.600 Enabled=true Transparency=NS(0.300)
+U1.B2 Brightness=0.600 Enabled=true Transparency=NS(0.300)
 U1.L Transparency=0.000
 U1.T1 Position=v(42.418,18.971,17.934)
 U1.T2 Position=v(84.835,38.442,-35.868)
-U2.B1 Enabled=true Brightness=0.600 Transparency=NS(0.300)
-U2.B2 Enabled=true Brightness=0.600 Transparency=NS(0.300)
+U2.B1 Brightness=0.600 Enabled=true Transparency=NS(0.300)
+U2.B2 Brightness=0.600 Enabled=true Transparency=NS(0.300)
 U2.L Transparency=0.000
 U2.T1 Position=v(21.209,9.735,8.967)
 U2.T2 Position=v(42.418,19.471,-17.934)
@@ -523,13 +524,13 @@ ray from=v(10.000,20.000,-5.000) dir=v(35.868,38.942,-84.835) clubRays[Lasers,An
 ray from=v(10.000,20.000,-5.000) dir=v(-35.868,38.942,-84.835) clubRays[Lasers,AnaBody]
 made colours=0 levels=1
 -- fan=1 t=5 hold=false raving=false
-U1.B1 Enabled=true Brightness=1.000
-U1.B2 Enabled=true Brightness=1.000
+U1.B1 Brightness=1.000 Enabled=true
+U1.B2 Brightness=1.000 Enabled=true
 U1.L Transparency=0.000
 U1.T1 Position=v(82.015,48.737,29.143)
 U1.T2 Position=v(21.722,11.809,-1.274)
-U2.B1 Enabled=true Brightness=1.000
-U2.B2 Enabled=true Brightness=1.000
+U2.B1 Brightness=1.000 Enabled=true
+U2.B2 Brightness=1.000 Enabled=true
 U2.L Transparency=0.000
 U2.T1 Position=v(41.007,24.618,14.571)
 U2.T2 Position=v(86.890,49.237,-5.096)
@@ -539,105 +540,105 @@ ray from=v(10.000,20.000,-5.000) dir=v(29.143,49.237,-82.015) clubRays[Lasers,An
 ray from=v(10.000,20.000,-5.000) dir=v(-5.096,49.237,-86.890) clubRays[Lasers,AnaBody]
 == club fan falling to dark
 -- fan=1 t=0 hold=false raving=false
-U1.B1 Enabled=true Brightness=0.600 Transparency=NS(0.300)
+U1.B1 Brightness=0.600 Enabled=true Transparency=NS(0.300)
 U1.L Transparency=0.000
 U1.T1 Position=v(91.646,9.483,38.747)
-U2.B1 Enabled=true Brightness=0.600 Transparency=NS(0.300)
+U2.B1 Brightness=0.600 Enabled=true Transparency=NS(0.300)
 U2.L Transparency=0.000
 U2.T1 Position=v(91.646,9.983,38.747)
 ray from=v(0.000,19.500,0.000) dir=v(91.646,9.983,38.747) clubRays[Lasers,AnaBody]
 ray from=v(10.000,20.000,-5.000) dir=v(38.747,9.983,-91.646) clubRays[Lasers,AnaBody]
 made colours=0 levels=1
 -- fan=0.75 t=1 hold=false raving=false
-U1.B1 Enabled=true Brightness=0.600 Transparency=NS(0.403)
+U1.B1 Brightness=0.600 Enabled=true Transparency=NS(0.403)
 U1.L Transparency=0.088
 U1.T1 Position=v(95.947,11.753,25.378)
-U2.B1 Enabled=true Brightness=0.600 Transparency=NS(0.403)
+U2.B1 Brightness=0.600 Enabled=true Transparency=NS(0.403)
 U2.L Transparency=0.088
 U2.T1 Position=v(95.947,12.253,25.378)
 ray from=v(0.000,19.500,0.000) dir=v(95.947,12.253,25.378) clubRays[Lasers,AnaBody]
 ray from=v(10.000,20.000,-5.000) dir=v(25.378,12.253,-95.947) clubRays[Lasers,AnaBody]
 made colours=0 levels=1
 -- fan=0.25 t=2 hold=false raving=false
-U1.B1 Enabled=true Brightness=0.600 Transparency=NS(0.897)
+U1.B1 Brightness=0.600 Enabled=true Transparency=NS(0.897)
 U1.L Transparency=0.512
 U1.T1 Position=v(96.282,18.176,19.517)
-U2.B1 Enabled=true Brightness=0.600 Transparency=NS(0.897)
+U2.B1 Brightness=0.600 Enabled=true Transparency=NS(0.897)
 U2.L Transparency=0.512
 U2.T1 Position=v(96.282,18.676,19.517)
 ray from=v(0.000,19.500,0.000) dir=v(96.282,18.676,19.517) clubRays[Lasers,AnaBody]
 ray from=v(10.000,20.000,-5.000) dir=v(19.517,18.676,-96.282) clubRays[Lasers,AnaBody]
 made colours=0 levels=1
 -- fan=0 t=3 hold=false raving=false
-U1.B1 Enabled=false Brightness=0.600 Transparency=NS(1.000)
+U1.B1 Brightness=0.600 Enabled=false Transparency=NS(1.000)
 U1.L Transparency=0.600
-U2.B1 Enabled=false Brightness=0.600 Transparency=NS(1.000)
+U2.B1 Brightness=0.600 Enabled=false Transparency=NS(1.000)
 U2.L Transparency=0.600
 made colours=0 levels=1
 -- fan=0 t=4 hold=false raving=false
-U1.B1 Enabled=false Brightness=0.600
+U1.B1 Brightness=0.600 Enabled=false
 U1.L Transparency=0.600
-U2.B1 Enabled=false Brightness=0.600
+U2.B1 Brightness=0.600 Enabled=false
 U2.L Transparency=0.600
 == club hold stops the beams where they are
 -- fan=1 t=1 hold=false raving=false
-U1.B1 Enabled=true Brightness=0.600 Transparency=NS(0.300)
+U1.B1 Brightness=0.600 Enabled=true Transparency=NS(0.300)
 U1.L Transparency=0.000
 U1.T1 Position=v(95.947,11.753,25.378)
-U2.B1 Enabled=true Brightness=0.600 Transparency=NS(0.300)
+U2.B1 Brightness=0.600 Enabled=true Transparency=NS(0.300)
 U2.L Transparency=0.000
 U2.T1 Position=v(95.947,12.253,25.378)
 ray from=v(0.000,19.500,0.000) dir=v(95.947,12.253,25.378) clubRays[Lasers,AnaBody]
 ray from=v(10.000,20.000,-5.000) dir=v(25.378,12.253,-95.947) clubRays[Lasers,AnaBody]
 made colours=0 levels=1
 -- fan=1 t=2 hold=true raving=false
-U1.B1 Enabled=true Brightness=0.600
+U1.B1 Brightness=0.600 Enabled=true
 U1.L Transparency=0.000
-U2.B1 Enabled=true Brightness=0.600
+U2.B1 Brightness=0.600 Enabled=true
 U2.L Transparency=0.000
 -- fan=0.5 t=3 hold=true raving=false
-U1.B1 Enabled=true Brightness=0.600 Transparency=NS(0.650)
+U1.B1 Brightness=0.600 Enabled=true Transparency=NS(0.650)
 U1.L Transparency=0.300
-U2.B1 Enabled=true Brightness=0.600 Transparency=NS(0.650)
+U2.B1 Brightness=0.600 Enabled=true Transparency=NS(0.650)
 U2.L Transparency=0.300
 made colours=0 levels=1
 -- fan=0 t=4 hold=true raving=false
-U1.B1 Enabled=false Brightness=0.600 Transparency=NS(1.000)
+U1.B1 Brightness=0.600 Enabled=false Transparency=NS(1.000)
 U1.L Transparency=0.600
-U2.B1 Enabled=false Brightness=0.600 Transparency=NS(1.000)
+U2.B1 Brightness=0.600 Enabled=false Transparency=NS(1.000)
 U2.L Transparency=0.600
 made colours=0 levels=1
 == club lens under LaserMinY
 -- fan=1 t=1 hold=false raving=false
-U1.B1 Enabled=true Brightness=0.600 Transparency=NS(0.300)
-U1.B2 Enabled=true Brightness=0.600 Transparency=NS(0.300)
+U1.B1 Brightness=0.600 Enabled=true Transparency=NS(0.300)
+U1.B2 Brightness=0.600 Enabled=true Transparency=NS(0.300)
 U1.L Transparency=0.000
 U1.T1 Position=v(95.947,11.753,25.378)
 U1.T2 Position=v(85.052,11.753,-51.147)
-U2.B1 Enabled=false Brightness=0.600 Transparency=NS(0.300)
-U2.B2 Enabled=false Brightness=0.600 Transparency=NS(0.300)
+U2.B1 Brightness=0.600 Enabled=false Transparency=NS(0.300)
+U2.B2 Brightness=0.600 Enabled=false Transparency=NS(0.300)
 U2.L Transparency=0.600
 ray from=v(0.000,19.500,0.000) dir=v(95.947,12.253,25.378) clubRays[Lasers,AnaBody]
 ray from=v(0.000,19.500,0.000) dir=v(85.052,12.253,-51.147) clubRays[Lasers,AnaBody]
 made colours=0 levels=1
 -- fan=0.5 t=2 hold=false raving=false
-U1.B1 Enabled=true Brightness=0.600 Transparency=NS(0.650)
-U1.B2 Enabled=true Brightness=0.600 Transparency=NS(0.650)
+U1.B1 Brightness=0.600 Enabled=true Transparency=NS(0.650)
+U1.B2 Brightness=0.600 Enabled=true Transparency=NS(0.650)
 U1.L Transparency=0.300
 U1.T1 Position=v(96.282,18.176,19.517)
 U1.T2 Position=v(81.081,18.176,-55.471)
-U2.B1 Enabled=false Brightness=0.600 Transparency=NS(0.650)
-U2.B2 Enabled=false Brightness=0.600 Transparency=NS(0.650)
+U2.B1 Brightness=0.600 Enabled=false Transparency=NS(0.650)
+U2.B2 Brightness=0.600 Enabled=false Transparency=NS(0.650)
 U2.L Transparency=0.600
 ray from=v(0.000,19.500,0.000) dir=v(96.282,18.676,19.517) clubRays[Lasers,AnaBody]
 ray from=v(0.000,19.500,0.000) dir=v(81.081,18.676,-55.471) clubRays[Lasers,AnaBody]
 made colours=0 levels=1
 == club rig without a Lasers model
 -- fan=1 t=1 hold=false raving=false
-U1.B1 Enabled=true Brightness=0.600 Transparency=NS(0.300)
+U1.B1 Brightness=0.600 Enabled=true Transparency=NS(0.300)
 U1.L Transparency=0.000
 U1.T1 Position=v(95.947,11.753,25.378)
-U2.B1 Enabled=true Brightness=0.600 Transparency=NS(0.300)
+U2.B1 Brightness=0.600 Enabled=true Transparency=NS(0.300)
 U2.L Transparency=0.000
 U2.T1 Position=v(95.947,12.253,25.378)
 ray from=v(0.000,19.500,0.000) dir=v(95.947,12.253,25.378) clubRays[ClubScript,AnaBody]
@@ -645,10 +646,10 @@ ray from=v(10.000,20.000,-5.000) dir=v(25.378,12.253,-95.947) clubRays[ClubScrip
 made colours=0 levels=1
 == club raving writes nothing and forgets its fan
 -- fan=1 t=1 hold=false raving=false
-U1.B1 Enabled=true Brightness=0.600 Transparency=NS(0.300)
+U1.B1 Brightness=0.600 Enabled=true Transparency=NS(0.300)
 U1.L Transparency=0.000
 U1.T1 Position=v(95.947,11.753,25.378)
-U2.B1 Enabled=true Brightness=0.600 Transparency=NS(0.300)
+U2.B1 Brightness=0.600 Enabled=true Transparency=NS(0.300)
 U2.L Transparency=0.000
 U2.T1 Position=v(95.947,12.253,25.378)
 ray from=v(0.000,19.500,0.000) dir=v(95.947,12.253,25.378) clubRays[Lasers,AnaBody]
@@ -657,10 +658,10 @@ made colours=0 levels=1
 -- fan=0.5 t=2 hold=false raving=true
 -- fan=0.25 t=3 hold=false raving=true
 -- fan=1 t=4 hold=false raving=false
-U1.B1 Enabled=true Brightness=0.600 Transparency=NS(0.300)
+U1.B1 Brightness=0.600 Enabled=true Transparency=NS(0.300)
 U1.L Transparency=0.000
 U1.T1 Position=v(84.835,38.442,35.868)
-U2.B1 Enabled=true Brightness=0.600 Transparency=NS(0.300)
+U2.B1 Brightness=0.600 Enabled=true Transparency=NS(0.300)
 U2.L Transparency=0.000
 U2.T1 Position=v(84.835,38.942,35.868)
 ray from=v(0.000,19.500,0.000) dir=v(84.835,38.942,35.868) clubRays[Lasers,AnaBody]
@@ -712,15 +713,15 @@ made colours=1 levels=0
 == write Rave: white beams, one group dark, then the other
 -- write rave b=0 accent=Violet
 U1.B1 Color=CSc(1.000,0.950,0.900) Enabled=false
-U1.B2 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
-U1.B3 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
-U1.L Transparency=0.000 Color=c(0.900,0.900,0.800)
+U1.B2 Brightness=2.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
+U1.B3 Brightness=2.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
+U1.L Color=c(0.900,0.900,0.800) Transparency=0.000
 U1.T2 Position=v(44.030,22.367,-6.205)
 U1.T3 Position=v(85.940,45.234,-22.862)
-U2.B1 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
-U2.B2 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
+U2.B1 Brightness=2.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
+U2.B2 Brightness=2.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
 U2.B3 Color=CSc(1.000,0.950,0.900) Enabled=false
-U2.L Transparency=0.000 Color=c(0.900,0.900,0.800)
+U2.L Color=c(0.900,0.900,0.800) Transparency=0.000
 U2.T1 Position=v(42.970,22.867,11.431)
 U2.T2 Position=v(88.059,45.734,12.409)
 ray from=v(0.000,19.500,0.000) dir=v(88.059,45.734,-12.409) raveRays[Lasers,AnaBody]
@@ -729,14 +730,14 @@ ray from=v(10.000,20.000,-5.000) dir=v(22.862,45.734,-85.940) raveRays[Lasers,An
 ray from=v(10.000,20.000,-5.000) dir=v(12.409,45.734,-88.059) raveRays[Lasers,AnaBody]
 made colours=1 levels=1
 -- write rave b=1.5 accent=Violet
-U1.B1 Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
+U1.B1 Brightness=2.000 Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
 U1.B2 Enabled=false
 U1.B3 Enabled=false
 U1.L Transparency=0.000
 U1.T1 Position=v(45.135,18.971,-9.149)
 U2.B1 Enabled=false
 U2.B2 Enabled=false
-U2.B3 Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
+U2.B3 Brightness=2.000 Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
 U2.L Transparency=0.000
 U2.T3 Position=v(90.270,38.942,18.299)
 ray from=v(0.000,19.500,0.000) dir=v(90.270,38.942,-18.299) raveRays[Lasers,AnaBody]
@@ -744,15 +745,15 @@ ray from=v(10.000,20.000,-5.000) dir=v(18.299,38.942,-90.270) raveRays[Lasers,An
 == write Event: accented and white beams, a beam dark, a hit and no hit
 -- write event b=0 accent=Red
 U1.B1 Color=CSc(1.000,0.950,0.900) Enabled=false
-U1.B2 Color=CSc(1.000,0.000,0.100) Enabled=true Transparency=NS(0.200) Brightness=4.000 Width0=0.400 Width1=1.000
-U1.B3 Color=CSc(1.000,0.000,0.100) Enabled=true Transparency=NS(0.200) Brightness=4.000 Width0=0.400 Width1=1.000
-U1.L Transparency=0.000 Color=c(1.000,0.100,0.200)
+U1.B2 Brightness=4.000 Color=CSc(1.000,0.000,0.100) Enabled=true Transparency=NS(0.200) Width0=0.400 Width1=1.000
+U1.B3 Brightness=4.000 Color=CSc(1.000,0.000,0.100) Enabled=true Transparency=NS(0.200) Width0=0.400 Width1=1.000
+U1.L Color=c(1.000,0.100,0.200) Transparency=0.000
 U1.T2 Position=v(88.325,45.234,-10.352)
 U1.T3 Position=v(21.713,10.933,-4.779)
-U2.B1 Color=CSc(1.000,0.000,0.100) Enabled=true Transparency=NS(0.200) Brightness=4.000 Width0=0.400 Width1=1.000
-U2.B2 Color=CSc(1.000,0.000,0.100) Enabled=true Transparency=NS(0.200) Brightness=4.000 Width0=0.400 Width1=1.000
+U2.B1 Brightness=4.000 Color=CSc(1.000,0.000,0.100) Enabled=true Transparency=NS(0.200) Width0=0.400 Width1=1.000
+U2.B2 Brightness=4.000 Color=CSc(1.000,0.000,0.100) Enabled=true Transparency=NS(0.200) Width0=0.400 Width1=1.000
 U2.B3 Color=CSc(1.000,0.950,0.900) Enabled=false
-U2.L Transparency=0.000 Color=c(1.000,0.100,0.200)
+U2.L Color=c(1.000,0.100,0.200) Transparency=0.000
 U2.T1 Position=v(86.850,45.734,19.118)
 U2.T2 Position=v(22.081,11.433,2.588)
 ray from=v(0.000,19.500,0.000) dir=v(88.325,45.734,-10.352) raveRays[Lasers,AnaBody]
@@ -761,27 +762,27 @@ ray from=v(10.000,20.000,-5.000) dir=v(19.118,45.734,-86.850) raveRays[Lasers,An
 ray from=v(10.000,20.000,-5.000) dir=v(10.352,45.734,-88.325) raveRays[Lasers,AnaBody]
 made colours=2 levels=1
 -- write event b=1.25 accent=Red
-U1.B1 Enabled=true Transparency=NS(0.200) Brightness=4.000 Width0=0.400 Width1=1.000
+U1.B1 Brightness=4.000 Enabled=true Transparency=NS(0.200) Width0=0.400 Width1=1.000
 U1.B2 Enabled=false
 U1.B3 Enabled=false
-U1.L Transparency=0.000 Color=c(0.900,0.900,0.800)
+U1.L Color=c(0.900,0.900,0.800) Transparency=0.000
 U1.T1 Position=v(91.043,40.162,-7.605)
 U2.B1 Enabled=false
 U2.B2 Enabled=false
-U2.B3 Enabled=true Transparency=NS(0.200) Brightness=4.000 Width0=0.400 Width1=1.000
-U2.L Transparency=0.000 Color=c(0.900,0.900,0.800)
+U2.B3 Brightness=4.000 Enabled=true Transparency=NS(0.200) Width0=0.400 Width1=1.000
+U2.L Color=c(0.900,0.900,0.800) Transparency=0.000
 U2.T3 Position=v(22.761,10.165,1.901)
 ray from=v(0.000,19.500,0.000) dir=v(91.043,40.662,-7.605) raveRays[Lasers,AnaBody]
 ray from=v(10.000,20.000,-5.000) dir=v(7.605,40.662,-91.043) raveRays[Lasers,AnaBody]
 -- write event b=2.25 accent=nil
 U1.B1 Enabled=false
-U1.B2 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.200) Brightness=4.000 Width0=0.400 Width1=1.000
-U1.B3 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.200) Brightness=4.000 Width0=0.400 Width1=1.000
+U1.B2 Brightness=4.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.200) Width0=0.400 Width1=1.000
+U1.B3 Brightness=4.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.200) Width0=0.400 Width1=1.000
 U1.L Transparency=0.000
 U1.T2 Position=v(77.661,59.520,-19.142)
 U1.T3 Position=v(18.840,14.505,-6.700)
-U2.B1 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.200) Brightness=4.000 Width0=0.400 Width1=1.000
-U2.B2 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.200) Brightness=4.000 Width0=0.400 Width1=1.000
+U2.B1 Brightness=4.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.200) Width0=0.400 Width1=1.000
+U2.B2 Brightness=4.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.200) Width0=0.400 Width1=1.000
 U2.B3 Enabled=false
 U2.L Transparency=0.000
 U2.T1 Position=v(75.362,60.020,26.800)
@@ -792,17 +793,17 @@ ray from=v(10.000,20.000,-5.000) dir=v(26.800,60.020,-75.362) raveRays[Lasers,An
 ray from=v(10.000,20.000,-5.000) dir=v(19.142,60.020,-77.661) raveRays[Lasers,AnaBody]
 == write in unison: every beam lit at the level's steps
 -- write unison accent=Violet
-U1.B1 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
-U1.B2 Color=CSc(0.500,0.000,1.000) Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
-U1.B3 Color=CSc(0.500,0.000,1.000) Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
-U1.L Transparency=0.000 Color=c(0.600,0.100,1.000)
+U1.B1 Brightness=2.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
+U1.B2 Brightness=2.000 Color=CSc(0.500,0.000,1.000) Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
+U1.B3 Brightness=2.000 Color=CSc(0.500,0.000,1.000) Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
+U1.L Color=c(0.600,0.100,1.000) Transparency=0.000
 U1.T1 Position=v(87.931,45.234,13.289)
 U1.T2 Position=v(88.919,45.234,-1.334)
 U1.T3 Position=v(88.120,45.234,-11.969)
-U2.B1 Color=CSc(0.500,0.000,1.000) Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
-U2.B2 Color=CSc(0.500,0.000,1.000) Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
-U2.B3 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
-U2.L Transparency=0.000 Color=c(0.600,0.100,1.000)
+U2.B1 Brightness=2.000 Color=CSc(0.500,0.000,1.000) Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
+U2.B2 Brightness=2.000 Color=CSc(0.500,0.000,1.000) Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
+U2.B3 Brightness=2.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
+U2.L Color=c(0.600,0.100,1.000) Transparency=0.000
 U2.T1 Position=v(88.120,45.734,11.969)
 U2.T2 Position=v(88.919,45.734,1.334)
 U2.T3 Position=v(87.931,45.734,-13.289)
@@ -814,16 +815,16 @@ ray from=v(10.000,20.000,-5.000) dir=v(1.334,45.734,-88.919) raveRays[RaveScript
 ray from=v(10.000,20.000,-5.000) dir=v(-13.289,45.734,-87.931) raveRays[RaveScript,AnaBody]
 made colours=2 levels=1
 -- write unison again accent=Violet
-U1.B1 Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
-U1.B2 Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
-U1.B3 Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
+U1.B1 Brightness=2.000 Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
+U1.B2 Brightness=2.000 Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
+U1.B3 Brightness=2.000 Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
 U1.L Transparency=0.000
 U1.T1 Position=v(87.931,45.234,13.289)
 U1.T2 Position=v(88.919,45.234,-1.334)
 U1.T3 Position=v(88.120,45.234,-11.969)
-U2.B1 Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
-U2.B2 Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
-U2.B3 Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
+U2.B1 Brightness=2.000 Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
+U2.B2 Brightness=2.000 Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
+U2.B3 Brightness=2.000 Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
 U2.L Transparency=0.000
 U2.T1 Position=v(88.120,45.734,11.969)
 U2.T2 Position=v(88.919,45.734,1.334)
@@ -836,31 +837,31 @@ ray from=v(10.000,20.000,-5.000) dir=v(1.334,45.734,-88.919) raveRays[RaveScript
 ray from=v(10.000,20.000,-5.000) dir=v(-13.289,45.734,-87.931) raveRays[RaveScript,AnaBody]
 == write with a lens under LaserMinY
 -- write low accent=Violet
-U1.B1 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.200) Brightness=4.000 Width0=0.400 Width1=1.000
-U1.B2 Color=CSc(0.500,0.000,1.000) Enabled=true Transparency=NS(0.200) Brightness=4.000 Width0=0.400 Width1=1.000
-U1.B3 Color=CSc(0.500,0.000,1.000) Enabled=true Transparency=NS(0.200) Brightness=4.000 Width0=0.400 Width1=1.000
-U1.L Transparency=0.000 Color=c(0.600,0.100,1.000)
+U1.B1 Brightness=4.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.200) Width0=0.400 Width1=1.000
+U1.B2 Brightness=4.000 Color=CSc(0.500,0.000,1.000) Enabled=true Transparency=NS(0.200) Width0=0.400 Width1=1.000
+U1.B3 Brightness=4.000 Color=CSc(0.500,0.000,1.000) Enabled=true Transparency=NS(0.200) Width0=0.400 Width1=1.000
+U1.L Color=c(0.600,0.100,1.000) Transparency=0.000
 U1.T1 Position=v(88.235,45.234,11.087)
 U1.T2 Position=v(88.922,45.234,-1.112)
 U1.T3 Position=v(88.367,45.234,-9.983)
 U2.B1 Color=CSc(0.500,0.000,1.000) Enabled=false
 U2.B2 Color=CSc(0.500,0.000,1.000) Enabled=false
 U2.B3 Color=CSc(1.000,0.950,0.900) Enabled=false
-U2.L Transparency=0.600 Color=c(0.600,0.100,1.000)
+U2.L Color=c(0.600,0.100,1.000) Transparency=0.600
 ray from=v(0.000,19.500,0.000) dir=v(88.235,45.734,11.087) raveRays[Lasers,AnaBody]
 ray from=v(0.000,19.500,0.000) dir=v(88.922,45.734,-1.112) raveRays[Lasers,AnaBody]
 ray from=v(0.000,19.500,0.000) dir=v(88.367,45.734,-9.983) raveRays[Lasers,AnaBody]
 made colours=2 levels=1
 == writeRoom: accent role where the level's lasers take accents
 -- writeRoom level takes White accent=Violet
-U1.B1 Color=CSc(0.500,0.000,1.000) Enabled=true Transparency=NS(0.500) Brightness=1.500 Width0=0.600 Width1=1.500
-U1.B2 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.875) Brightness=1.500 Width0=0.600 Width1=1.500
-U1.L Transparency=0.000 Color=c(0.600,0.100,1.000)
+U1.B1 Brightness=1.500 Color=CSc(0.500,0.000,1.000) Enabled=true Transparency=NS(0.500) Width0=0.600 Width1=1.500
+U1.B2 Brightness=1.500 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.875) Width0=0.600 Width1=1.500
+U1.L Color=c(0.600,0.100,1.000) Transparency=0.000
 U1.T1 Position=v(44.621,18.971,-11.394)
 U1.T2 Position=v(93.879,24.240,23.971)
-U2.B1 Color=CSc(0.500,0.000,1.000) Enabled=true Transparency=NS(0.500) Brightness=3.000 Width0=0.300 Width1=0.750
-U2.B2 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.875) Brightness=3.000 Width0=0.300 Width1=0.750
-U2.L Transparency=0.000 Color=c(0.600,0.100,1.000)
+U2.B1 Brightness=3.000 Color=CSc(0.500,0.000,1.000) Enabled=true Transparency=NS(0.500) Width0=0.300 Width1=0.750
+U2.B2 Brightness=3.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.875) Width0=0.300 Width1=0.750
+U2.L Color=c(0.600,0.100,1.000) Transparency=0.000
 U2.T1 Position=v(44.621,19.471,-11.394)
 U2.T2 Position=v(93.879,24.740,23.971)
 ray from=v(0.000,19.500,0.000) dir=v(89.243,38.942,-22.787) raveRays[Lasers,AnaBody]
@@ -869,14 +870,14 @@ ray from=v(10.000,20.000,-5.000) dir=v(-22.787,38.942,-89.243) raveRays[Lasers,A
 ray from=v(10.000,20.000,-5.000) dir=v(23.971,24.740,-93.879) raveRays[Lasers,AnaBody]
 made colours=2 levels=2
 -- writeRoom level takes White accent=nil
-U1.B1 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.500) Brightness=1.500 Width0=0.600 Width1=1.500
-U1.B2 Enabled=true Transparency=NS(0.875) Brightness=1.500 Width0=0.600 Width1=1.500
-U1.L Transparency=0.000 Color=c(0.900,0.900,0.800)
+U1.B1 Brightness=1.500 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.500) Width0=0.600 Width1=1.500
+U1.B2 Brightness=1.500 Enabled=true Transparency=NS(0.875) Width0=0.600 Width1=1.500
+U1.L Color=c(0.900,0.900,0.800) Transparency=0.000
 U1.T1 Position=v(44.621,18.971,-11.394)
 U1.T2 Position=v(93.879,24.240,23.971)
-U2.B1 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.500) Brightness=3.000 Width0=0.300 Width1=0.750
-U2.B2 Enabled=true Transparency=NS(0.875) Brightness=3.000 Width0=0.300 Width1=0.750
-U2.L Transparency=0.000 Color=c(0.900,0.900,0.800)
+U2.B1 Brightness=3.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.500) Width0=0.300 Width1=0.750
+U2.B2 Brightness=3.000 Enabled=true Transparency=NS(0.875) Width0=0.300 Width1=0.750
+U2.L Color=c(0.900,0.900,0.800) Transparency=0.000
 U2.T1 Position=v(44.621,19.471,-11.394)
 U2.T2 Position=v(93.879,24.740,23.971)
 ray from=v(0.000,19.500,0.000) dir=v(89.243,38.942,-22.787) raveRays[Lasers,AnaBody]
@@ -885,9 +886,9 @@ ray from=v(10.000,20.000,-5.000) dir=v(-22.787,38.942,-89.243) raveRays[Lasers,A
 ray from=v(10.000,20.000,-5.000) dir=v(23.971,24.740,-93.879) raveRays[Lasers,AnaBody]
 == writeRoom: accent role where the level's lasers don't
 -- writeRoom level refuses Accent accent=Violet
-U1.B1 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.500) Brightness=3.000 Width0=0.300 Width1=0.750
-U1.B2 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.875) Brightness=3.000 Width0=0.300 Width1=0.750
-U1.L Transparency=0.000 Color=c(0.900,0.900,0.800)
+U1.B1 Brightness=3.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.500) Width0=0.300 Width1=0.750
+U1.B2 Brightness=3.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.875) Width0=0.300 Width1=0.750
+U1.L Color=c(0.900,0.900,0.800) Transparency=0.000
 U1.T1 Position=v(89.243,38.442,-22.787)
 U1.T2 Position=v(93.879,24.240,23.971)
 ray from=v(0.000,19.500,0.000) dir=v(89.243,38.942,-22.787) raveRays[Lasers,AnaBody]
@@ -895,18 +896,18 @@ ray from=v(0.000,19.500,0.000) dir=v(93.879,24.740,23.971) raveRays[Lasers,AnaBo
 made colours=1 levels=2
 == writeRoom at Club: by Rave_ClubLaserColor
 -- writeRoom club Accent accent=Red
-U1.B1 Color=CSc(1.000,0.000,0.100) Enabled=true Transparency=NS(0.500) Brightness=3.000 Width0=0.300 Width1=0.750
-U1.B2 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.875) Brightness=3.000 Width0=0.300 Width1=0.750
-U1.L Transparency=0.000 Color=c(1.000,0.100,0.200)
+U1.B1 Brightness=3.000 Color=CSc(1.000,0.000,0.100) Enabled=true Transparency=NS(0.500) Width0=0.300 Width1=0.750
+U1.B2 Brightness=3.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.875) Width0=0.300 Width1=0.750
+U1.L Color=c(1.000,0.100,0.200) Transparency=0.000
 U1.T1 Position=v(89.243,38.442,-22.787)
 U1.T2 Position=v(93.879,24.240,23.971)
 ray from=v(0.000,19.500,0.000) dir=v(89.243,38.942,-22.787) raveRays[Lasers,AnaBody]
 ray from=v(0.000,19.500,0.000) dir=v(93.879,24.740,23.971) raveRays[Lasers,AnaBody]
 made colours=2 levels=2
 -- writeRoom club White accent=Red
-U1.B1 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.500) Brightness=3.000 Width0=0.300 Width1=0.750
-U1.B2 Enabled=true Transparency=NS(0.875) Brightness=3.000 Width0=0.300 Width1=0.750
-U1.L Transparency=0.000 Color=c(0.900,0.900,0.800)
+U1.B1 Brightness=3.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.500) Width0=0.300 Width1=0.750
+U1.B2 Brightness=3.000 Enabled=true Transparency=NS(0.875) Width0=0.300 Width1=0.750
+U1.L Color=c(0.900,0.900,0.800) Transparency=0.000
 U1.T1 Position=v(89.243,38.442,-22.787)
 U1.T2 Position=v(93.879,24.240,23.971)
 ray from=v(0.000,19.500,0.000) dir=v(89.243,38.942,-22.787) raveRays[Lasers,AnaBody]
@@ -916,13 +917,13 @@ ray from=v(0.000,19.500,0.000) dir=v(93.879,24.740,23.971) raveRays[Lasers,AnaBo
 U1.B1 Color=CSc(0.500,0.000,1.000) Enabled=false
 U1.B2 Color=CSc(0.500,0.000,1.000) Enabled=false
 U1.B3 Color=CSc(1.000,0.950,0.900) Enabled=false
-U1.L Transparency=0.600 Color=c(0.600,0.100,1.000)
+U1.L Color=c(0.600,0.100,1.000) Transparency=0.600
 made colours=2 levels=0
 == writeRoom: x and y held to their limits
 -- writeRoom limits White accent=nil
-U1.B1 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.500) Brightness=3.000 Width0=0.300 Width1=0.750
-U1.B2 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.500) Brightness=3.000 Width0=0.300 Width1=0.750
-U1.L Transparency=0.000 Color=c(0.900,0.900,0.800)
+U1.B1 Brightness=3.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.500) Width0=0.300 Width1=0.750
+U1.B2 Brightness=3.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.500) Width0=0.300 Width1=0.750
+U1.L Color=c(0.900,0.900,0.800) Transparency=0.000
 U1.T1 Position=v(67.121,63.922,-36.668)
 U1.T2 Position=v(87.320,9.483,47.703)
 ray from=v(0.000,19.500,0.000) dir=v(67.121,64.422,-36.668) raveRays[Lasers,AnaBody]
@@ -930,20 +931,20 @@ ray from=v(0.000,19.500,0.000) dir=v(87.320,9.983,47.703) raveRays[Lasers,AnaBod
 made colours=1 levels=1
 == writeRoom with a lens under LaserMinY
 -- writeRoom low Accent accent=Violet
-U1.B1 Color=CSc(0.500,0.000,1.000) Enabled=true Transparency=NS(0.500) Brightness=3.000 Width0=0.300 Width1=0.750
-U1.L Transparency=0.000 Color=c(0.600,0.100,1.000)
+U1.B1 Brightness=3.000 Color=CSc(0.500,0.000,1.000) Enabled=true Transparency=NS(0.500) Width0=0.300 Width1=0.750
+U1.L Color=c(0.600,0.100,1.000) Transparency=0.000
 U1.T1 Position=v(99.500,9.483,0.000)
 U2.B1 Color=CSc(0.500,0.000,1.000) Enabled=false
-U2.L Transparency=0.600 Color=c(0.600,0.100,1.000)
+U2.L Color=c(0.600,0.100,1.000) Transparency=0.600
 ray from=v(0.000,19.500,0.000) dir=v(99.500,9.983,0.000) raveRays[Lasers,AnaBody]
 made colours=1 levels=1
 == handBack: built widths only, unless over
 -- write lit accent=Violet
-U1.B1 Color=CSc(0.500,0.000,1.000) Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
-U1.L Transparency=0.000 Color=c(0.600,0.100,1.000)
+U1.B1 Brightness=2.000 Color=CSc(0.500,0.000,1.000) Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
+U1.L Color=c(0.600,0.100,1.000) Transparency=0.000
 U1.T1 Position=v(99.056,13.207,0.000)
-U2.B1 Color=CSc(0.500,0.000,1.000) Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
-U2.L Transparency=0.000 Color=c(0.600,0.100,1.000)
+U2.B1 Brightness=2.000 Color=CSc(0.500,0.000,1.000) Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
+U2.L Color=c(0.600,0.100,1.000) Transparency=0.000
 U2.T1 Position=v(99.056,13.707,0.000)
 ray from=v(0.000,19.500,0.000) dir=v(99.056,13.707,0.000) raveRays[Lasers,AnaBody]
 ray from=v(10.000,20.000,-5.000) dir=v(0.000,13.707,-99.056) raveRays[Lasers,AnaBody]
@@ -952,18 +953,18 @@ made colours=1 levels=1
 U1.B1 Width0=0.200 Width1=0.500
 U2.B1 Width0=0.200 Width1=0.500
 -- write lit again accent=Violet
-U1.B1 Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
+U1.B1 Brightness=2.000 Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
 U1.L Transparency=0.000
 U1.T1 Position=v(99.056,13.207,0.000)
-U2.B1 Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
+U2.B1 Brightness=2.000 Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
 U2.L Transparency=0.000
 U2.T1 Position=v(99.056,13.707,0.000)
 ray from=v(0.000,19.500,0.000) dir=v(99.056,13.707,0.000) raveRays[Lasers,AnaBody]
 ray from=v(10.000,20.000,-5.000) dir=v(0.000,13.707,-99.056) raveRays[Lasers,AnaBody]
 -- handBack over
-U1.B1 Width0=0.200 Width1=0.500 Transparency=NS(0.300)
+U1.B1 Transparency=NS(0.300) Width0=0.200 Width1=0.500
 U1.L Transparency=0.150
-U2.B1 Width0=0.200 Width1=0.500 Transparency=NS(0.300)
+U2.B1 Transparency=NS(0.300) Width0=0.200 Width1=0.500
 U2.L Transparency=0.150
 made colours=0 levels=1
 == handBackColours: built colours once, keys forgotten
@@ -1050,49 +1051,49 @@ U2.L Color=c(0.540,0.740,0.480)
 made colours=1 levels=0
 == clearLevels: the level's transparency steps made once until cleared
 -- write first accent=nil
-U1.B1 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
-U1.L Transparency=0.000 Color=c(0.900,0.900,0.800)
+U1.B1 Brightness=2.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
+U1.L Color=c(0.900,0.900,0.800) Transparency=0.000
 U1.T1 Position=v(99.056,13.207,0.000)
-U2.B1 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
-U2.L Transparency=0.000 Color=c(0.900,0.900,0.800)
+U2.B1 Brightness=2.000 Color=CSc(1.000,0.950,0.900) Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
+U2.L Color=c(0.900,0.900,0.800) Transparency=0.000
 U2.T1 Position=v(99.056,13.707,0.000)
 ray from=v(0.000,19.500,0.000) dir=v(99.056,13.707,0.000) raveRays[Lasers,AnaBody]
 ray from=v(10.000,20.000,-5.000) dir=v(0.000,13.707,-99.056) raveRays[Lasers,AnaBody]
 made colours=1 levels=1
 -- write new LaserT, same values table accent=nil
-U1.B1 Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
+U1.B1 Brightness=2.000 Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
 U1.L Transparency=0.000
 U1.T1 Position=v(99.056,13.207,0.000)
-U2.B1 Enabled=true Transparency=NS(0.400) Brightness=2.000 Width0=0.240 Width1=0.600
+U2.B1 Brightness=2.000 Enabled=true Transparency=NS(0.400) Width0=0.240 Width1=0.600
 U2.L Transparency=0.000
 U2.T1 Position=v(99.056,13.707,0.000)
 ray from=v(0.000,19.500,0.000) dir=v(99.056,13.707,0.000) raveRays[Lasers,AnaBody]
 ray from=v(10.000,20.000,-5.000) dir=v(0.000,13.707,-99.056) raveRays[Lasers,AnaBody]
 -- clearLevels
 -- write after clearLevels accent=nil
-U1.B1 Enabled=true Transparency=NS(0.800) Brightness=2.000 Width0=0.240 Width1=0.600
+U1.B1 Brightness=2.000 Enabled=true Transparency=NS(0.800) Width0=0.240 Width1=0.600
 U1.L Transparency=0.000
 U1.T1 Position=v(99.056,13.207,0.000)
-U2.B1 Enabled=true Transparency=NS(0.800) Brightness=2.000 Width0=0.240 Width1=0.600
+U2.B1 Brightness=2.000 Enabled=true Transparency=NS(0.800) Width0=0.240 Width1=0.600
 U2.L Transparency=0.000
 U2.T1 Position=v(99.056,13.707,0.000)
 ray from=v(0.000,19.500,0.000) dir=v(99.056,13.707,0.000) raveRays[Lasers,AnaBody]
 ray from=v(10.000,20.000,-5.000) dir=v(0.000,13.707,-99.056) raveRays[Lasers,AnaBody]
 made colours=0 levels=1
 -- writeRoom room White accent=nil
-U1.B1 Enabled=true Transparency=NS(0.500) Brightness=3.000 Width0=0.300 Width1=0.750
+U1.B1 Brightness=3.000 Enabled=true Transparency=NS(0.500) Width0=0.300 Width1=0.750
 U1.L Transparency=0.000
 U1.T1 Position=v(92.106,38.442,0.000)
 ray from=v(0.000,19.500,0.000) dir=v(92.106,38.942,0.000) raveRays[Lasers,AnaBody]
 made colours=0 levels=1
 -- writeRoom room again White accent=nil
-U1.B1 Enabled=true Transparency=NS(0.500) Brightness=3.000 Width0=0.300 Width1=0.750
+U1.B1 Brightness=3.000 Enabled=true Transparency=NS(0.500) Width0=0.300 Width1=0.750
 U1.L Transparency=0.000
 U1.T1 Position=v(92.106,38.442,0.000)
 ray from=v(0.000,19.500,0.000) dir=v(92.106,38.942,0.000) raveRays[Lasers,AnaBody]
 -- clearLevels
 -- writeRoom room after clearLevels White accent=nil
-U1.B1 Enabled=true Transparency=NS(0.500) Brightness=3.000 Width0=0.300 Width1=0.750
+U1.B1 Brightness=3.000 Enabled=true Transparency=NS(0.500) Width0=0.300 Width1=0.750
 U1.L Transparency=0.000
 U1.T1 Position=v(92.106,38.442,0.000)
 ray from=v(0.000,19.500,0.000) dir=v(92.106,38.942,0.000) raveRays[Lasers,AnaBody]
