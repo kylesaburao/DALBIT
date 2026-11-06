@@ -1,4 +1,7 @@
 --!strict
+-- prepareData returns immutable numerical scene constants; bind restores evaluator records without sampling.
+-- The prepared scene separates prepareCue (pure data) from bindCue (closures and fresh playback scratch).
+-- prepare and compile compose those same operations for the authoritative unbaked path.
 -- The tidal pattern's PatternFamily (brief 41 item 15): a thin adapter over Tide, so a scene whose heads row is
 -- pattern tidal (TIDAL on spatial_banks, AFTERGLOW on distributed) runs as a spec. Each Aim fixture is prepared once
 -- per scene at its slot's u (Tide.prepare, its rate check at the beat map's shortest beat); each cue compiles to its

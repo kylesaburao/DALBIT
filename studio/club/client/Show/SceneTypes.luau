@@ -6,10 +6,12 @@
 -- A family's life in one show:
 --   - Scenes.valid checks a SceneSpec once (the shared fields, then the family's own valid);
 --   - ShowCore.new forms the scene's grouping (Groupings.form), then calls family.prepare(scene) once per scene with
---     its SceneContext, for the per-scene work (per-fixture constants, rate checks);
+--     its SceneContext, for the per-scene work (per-fixture constants, rate checks). prepareData saves that numerical
+--     work and bind restores the evaluator records from saved data without those rate checks;
 --   - each cue playing the scene (the score's cues, any span: a phrase or part of one, and the scene's whole-track
 --     forced cue) is compiled by prepared.compile(cue, motionScale) twice, at full motion (1) and at the config's
---     calm share, as HAMMER is; the frame uses the compiled cue for its comfort motion scale;
+--     calm share, as HAMMER is; the frame uses the compiled cue for its comfort motion scale. prepareCue saves its
+--     pure numerical cue plan, and bindCue constructs the same evaluator from that plan without numerical planning;
 --   - per frame, compiled.aim(index, songTime, beat, motionScale) gives manifest fixture index's pan, tilt, speed share
 --     and reason, allocating nothing beyond what Aim.aimAt returns. pan and tilt nil with Unreachable is an
 --     unreachable target (I12); a lowered move is Downgraded. The core only calls aim for Aim fixtures;
