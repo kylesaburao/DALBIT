@@ -1044,12 +1044,6 @@ do
 			"peak-time techno for the stadium's hard set",
 		},
 		{
-			"StadiumDrivingTechno",
-			70851901337232,
-			"Peak-Time Driving Techno (DistroKid)",
-			"driving peak-time techno for the stadium's hard set",
-		},
-		{
 			"StadiumTribalTechno",
 			131897447813172,
 			"Peak-Time Tribal Techno (DistroKid)",

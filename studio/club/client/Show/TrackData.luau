@@ -1925,54 +1925,6 @@ add({
 })
 
 add({
-	key = "StadiumDrivingTechno",
-	revision = 336844675,
-	duration = 133.653,
-	beats = TrackCodec.decodeTimes(
-		0.434,
-		"LRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRpLRp"
-	),
-	firstBeat = 0,
-	downbeats = TrackCodec.steps(3, 4, 288),
-	phrases = TrackCodec.steps(27, 32, 288),
-	sections = {
-		section(0, 55, Label.Main, 0.42, 1),
-		section(55, 67, Label.Main, 0.308, 0.87),
-		section(67, 123, Label.Drop, 0.417, 1),
-		section(123, 131, Label.Main, 0.249, 0.227),
-		section(131, 183, Label.Drop, 0.415, 0.979),
-		section(183, 195, Label.Main, 0.296, 0.999),
-		section(195, 251, Label.Drop, 0.41, 1),
-		section(251, 287, Label.Main, 0.252, 0.117),
-		section(287, 288, Label.Outro, 0.1, 1),
-	},
-	curves = {
-		rms = curve(
-			"lekkhlhhgmgngmikihlhnekdljmmhfjiklgmelfmilkfkdkenfkdZWbUeVSmdkjhjjkijhnglglgilimgkclinmigjhklhmgkdoinjhlfkfnhldAAAFJKTkfliikkkijjmimilgilkmikbkhnojdkgmkinikcnhnkijihgmhnhZaaYdYWmfkhkikiliklimhlejkmmjldkfmnkelflkkljkfnioijkikjmjlfIAAAHJMjhkglhljmilkhmfmfkllmjlfkgnmlcngnjkkkkfkhohkijhjkjmhXadeYbTjijflgmimgllkmkjYljlkklhkgmlmdmfojkkkkgkjnhkgkhjmklhJEDJMLMfhjflflimhmokkileminkkjgkhnmlgbdnimjklhkkmikikgkklmiafXgXgVgjjhmgmhogmklljmgkiojmkiiimmmgjenimkmjjjlmjlhmgklmljWLNJQQTZcbYeXdWcWWYVYWWWXVVXXXWXUbaXVbXVVYYaYRXSbUVTVXVZYZbYWXVUWXVNEB",
-			{ span(72.25, 72.5), span(77.25, 77.5) }
-		),
-		bass = curve(
-			"kflmjniginhphnklkinjpememlookhjkmniofnfnknlgmflfohldaVbWeUNoelljljmjmiqgmjmhknjofndnkpokikjmmioflepkolhmglgphldAAAAAEOmeljklklkmjoinhmhjmlohldmipplelhnlknhlepipljkiihpioeYaXabXOmfmhlkjjljloimhngkmmoimemhnolenfnllmimgnipiklikhoileDAAAADLkglgmilinjlkingnelmmnimemgooldmfoklmjlfohphljihjmkmeUVXeWbLihkfngminilmknpqZmlmmjmemfonnekfoikmikgmipilijhjnlmdCAAAAFJdilfofmhnhnpklgndmjokjjglhonmgYaoinkkmilkoilikglllmhXdTeVgMdjkfmenepgmllmhnflgoklkjjhonnglcohnjlijjlohmgmekkllfRAEADFNWbbZfXeXeYXZXZYXXXWWZXZXXWcbWXaVUWZZaZRWScXUWVYWaabbbXZXVXWVODA",
-			{ span(72.25, 72.5), span(77.25, 77.5) }
-		),
-		mid = curve(
-			"QaLQLQdcYOZWaTWUVSQSVgRcQUWPIQSaONPZeLbSSTWNPVTPWVbgXXeNcSeRcSVMVdRVVUTTVTPXQLTYfNaWWVVNWRcTSUbgTcaYYdXbadYbeigAJAYUWgdeaeTdjgaYeWeejacaZbbpYbYgZdXZfgZZUdpXYbfXfedddcSdjqafhTgclgfbhXfkjaacXefkdeccddoddbfhgcfgidffhogfgjglkljkkiklqXRHSSSWfmakachmabjiechjkdidanhkaiefeeoncgccncbZjcfdgkhhddfrdinhhbikociZhgoacheifilhciedmjmbkfigdonfigemgddkdjgimlhiihrVaZheXZjhehZijpceddjmnhifickoofejekgjenhkclnjgfiejinflefijqjljmhklpkgkfnjtggjikjniifoilpohhkhlhljnjohnookklhnkrlolpnntjheeifhjggabVfbaaXbTaTaUcYZXdaXdUZcdSidcYaXdcVdXaPaPZZYZSXdUXXRYZXYNNO",
-			{ span(72.25, 72.5), span(77.25, 77.5) }
-		),
-		high = curve(
-			"fljbhZkcmQkToiafLdCeFgNeXTXQAQmfiNiXiLhgVidgUiTiWgcfhejJkhgfmjegbiSjXgVohfgZfPjXgRgfaaZOYlhjSidkRkidijjakdkUmifAMEcfggkojmijlclamXphlhcjUiamShciceWVnilZcflUihjhmkdnekUlonhmmZmjijmgmfhjaiZhWogmheiYkcmVjbgggZalkmclimblhkhpmhmjnboknNEARcfUkrgoeljhjcmbnfkhhgaiYkanXmceRNrlkchflUifiapjdqhiYjemdimegihlshqbpiiiembpkjjbghjckaraocjZXrmniqimYlfpbqkjrimeohpPVDAceWhphoZnhijejVomoZjedeelXhXkUhYUPgjifjlYielWpimijibmhmeljkfmijnfnYoemhelbojnbjamfjlalcmZnchinjoeondlindpgqinlinlpYYLXfgfedZVPNKKABAAAAAAAAAAAAAAAAAAAAWTTLFBEAAAAAAAAAAAAAAAAAAAAAATCAA",
-			{ span(72.25, 72.5), span(77.25, 77.5) }
-		),
-		energy = curve(
-			"aZedbfaWaeXdXdabdabZfYcYfcaaaacdbcYcXdXdacbZdYdXdXbYVSWTaRMjYfdcdadceZeXcZcabbXcYeXfcdabadcbcYdXcXgacZYcadYdXbcAAAAADMiYdbddbbdfZdYcYcZbbZcZcWdacaaYebdbZcYcYgYcabaccXdYeZUVTXYULhZeZdcacbcbcYcZcYccacadXfYcZbYfYeZabZcZeYdXabbdZcZcZCAAAACJgZdZebbbebaaYdYcYddbcadYfZcabWeYfaaaacZfXdXbbbaacZcYRRSZTYJeZdZfadaecccZbZXVecbbadXeXcZdWbYdYVZZbZdYdXcZabbcadZCAAAAEHaadYeXcZdaddaXVcYfZcYabZdZcYbZXVfYcYZbbdZcYdacadaacZRXPYRbKZbcYcXdXfZeaacYbafYdacbbcacacYdWfXcZbabbZcYdYdYdaabYQAEADELSTTTXSURVSSSQQQPQRPRSQQPQPUTPPTPQRRRSUOSPTPPRQSPTSSSSQRQRSOOKDA",
-			{ span(72.25, 72.5), span(77.25, 77.75), span(96, 96.25) }
-		),
-	},
-	missing = {},
-	confidence = 0.879,
-})
-
-add({
 	key = "StadiumTribalTechno",
 	revision = 3930754280,
 	duration = 156.875,
