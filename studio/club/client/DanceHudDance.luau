@@ -21,7 +21,7 @@
 -- (Emotes.server), so this client marks it as it arrives (the character's DescendantAdded): its Style Custom, which
 -- draws nothing, and HudNames.Attr.PromptOff true, which the house prompt look (HousePrompts) leaves alone or, if it
 -- took the prompt first, stops drawing.
--- While a dance plays in ECLIPSE with a glass in the hand (the character's HeldKind is Kit.Bars.HeldKind: the champagne
+-- While a dance plays in a show venue with a glass in the hand (the character's HeldKind is Kit.Bars.HeldKind: the champagne
 -- tower's coupe, builder2's glasses), the GlassHold arm override plays over it (GlassHold, Kit.Bars.GlassHold), on as
 -- either starts and off as either ends.
 --

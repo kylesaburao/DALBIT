@@ -24,6 +24,9 @@
 --                                                   as the halo's glow: the halo's own GlowMin at no swell, 1 at full
 --                                                   swell, held to 0..1; nil (no breath) while either is unknown
 --   DanceHudRules.showThrow(inClub, sticksOn) -> boolean   the THROW pill shows: in the club with glowsticks on
+--       (DanceHudLook passes ECLIPSE's InClubAttribute: the server's ClubThrow takes throws in ECLIPSE alone)
+--   DanceHudRules.venueAttributes(showVenues, venue) -> { [name]: boolean }
+--       each Kit.ShowVenues entry's Names.InVenue, true for the entry whose key is venue (nil: outside them all)
 --   DanceHudRules.throwReady(lastPress, now, gap) -> boolean   the THROW pill is ready (display only; the server keeps
 --                                                   the real gap): never pressed, or gap seconds or more since; ready
 --                                                   when the gap is unknown (nil)
@@ -130,6 +133,21 @@ end
 
 function DanceHudRules.showThrow(inClub: boolean, sticksOn: boolean): boolean
 	return inClub and sticksOn
+end
+
+-- the part of a Kit.ShowVenues entry venueAttributes reads
+export type VenueEntry = { Names: { InVenue: string? }? }
+
+function DanceHudRules.venueAttributes(showVenues: { [string]: VenueEntry }, venue: string?): { [string]: boolean }
+	local out: { [string]: boolean } = {}
+	for id, entry in showVenues do
+		local names = entry.Names
+		local name = if names ~= nil then names.InVenue else nil
+		if name ~= nil then
+			out[name] = id == venue
+		end
+	end
+	return out
 end
 
 function DanceHudRules.throwReady(lastPress: number?, now: number, gap: number?): boolean
