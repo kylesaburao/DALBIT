@@ -13,7 +13,8 @@
 --          hits                                             the rays' scripted hits, cycled by cast: a share of the ray
 --                                                           where it hits, or false for no hit; empty: no ray hits
 --          begin(name), frame(label), text() -> string      a case's header, a new frame, the trace so far
--- The trace, one frame at a time: each written object's line in name order with its writes in the order made, each
+-- The trace, one frame at a time: each written object's line in name order with the properties written, sorted by name,
+-- each at its last value that frame (write order inside a frame can't be seen in the game), each
 -- Raycast in the order cast (from, direction, the params' name and its filter by name), and how many ColorSequences and
 -- NumberSequences the frame made. Numbers are rounded to ROUNDING. Nothing here reads a clock or writes a file.
 local LaserPinMock = {}
@@ -120,7 +121,7 @@ local modelMeta: any = {
 
 local function makeWorld(): (World, { [string]: any })
 	local out: { string } = {}
-	local writes: { [string]: { string } } = {}
+	local writes: { [string]: { [string]: string } } = {}
 	local rays: { string } = {}
 	local madeColours, madeLevels, cast = 0, 0, 0
 	local players: { any } = {}
@@ -134,7 +135,12 @@ local function makeWorld(): (World, { [string]: any })
 		end
 		table.sort(names)
 		for _, name in names do
-			table.insert(out, name .. " " .. table.concat(writes[name], " "))
+			local fields: { string } = {}
+			for key, value in writes[name] do
+				table.insert(fields, key .. "=" .. value)
+			end
+			table.sort(fields)
+			table.insert(out, name .. " " .. table.concat(fields, " "))
 		end
 		for _, ray in rays do
 			table.insert(out, ray)
@@ -176,7 +182,7 @@ local function makeWorld(): (World, { [string]: any })
 					line = {}
 					writes[name] = line
 				end
-				table.insert(line, key .. "=" .. show(value))
+				line[key] = show(value)
 				store[key] = value
 			end,
 			__tostring = namedMeta.__tostring,
