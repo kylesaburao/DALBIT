@@ -121,6 +121,19 @@ test("assign: seven DJs on seven different counters, hype spread round the ring"
 	eq(a.seats[1], "C3", "the headliner on the first free counter as far as any from a hype DJ")
 end)
 
+test("assign: four on stage across the ten counters", function()
+	local a, reason = DjRotation.assign(stations, 4, COUNTER_KIND)
+	assert(a ~= nil, "assigned")
+	eq(reason, nil, "no fallback")
+	distinctSeats(a, "four on stage")
+	local expected = { "C1", "C4", "C7" } -- floor((j - 1) * 10 / 3) + 1
+	for j, s in expected do
+		eq(a.seats[1 + j], s, "hype DJ " .. j)
+	end
+	eq(a.seats[1], "C9", "the headliner on the free counter farthest from a hype DJ")
+	eq(a.seats[5], nil, "no fifth seat")
+end)
+
 test("next: the headliner moves every track, never to its last counter or a hype DJ's", function()
 	local shows = run()
 	local hype = table.clone(shows[1].seats)

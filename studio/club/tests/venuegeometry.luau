@@ -354,7 +354,8 @@ test("the stadium's whole data path runs with no warning", function()
 		},
 	})
 	check(runner ~= nil, "the DJs' runner: " .. tostring(reason))
-	eq(spawned, HANMADANG.Djs.Count, "every DJ spawned on a counter")
+	eq(spawned, HANMADANG.Djs.OnStage, "every DJ on stage spawned on a counter")
+	check(HANMADANG.Djs.OnStage < HANMADANG.Djs.Count, "the rest of the cast stays off stage")
 	local started = runner :: VenueDjs.Runner
 	started.stop()
 	eq(#warnings, 0, "no warning: " .. table.concat(warnings, "; "))

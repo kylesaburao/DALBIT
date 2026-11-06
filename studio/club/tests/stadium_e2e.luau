@@ -13,7 +13,7 @@
 --     spot and is retired there, and every dancer walks to a FloorSpots spot inside the ring and outside every
 --     compound box (grown by the inset);
 --   - VenueDjs across the track changes: the headliner leaves its counter at each change for one no hype DJ holds
---     (DjRotation.at's for that track), walking the ring lane in steps no longer than Djs.Step, and the six hype DJs
+--     (DjRotation.at's for that track), walking the ring lane in steps no longer than Djs.Step, and the hype DJs
 --     keep their counters and play the drop move once on each drop the follower fires, the headliner never;
 --   - an ECLIPSE-shaped second venue alongside (its own oval spots, lift-front entrance and exit, the handover kind,
 --     its own ClubBeat Source): it holds its own count through the stadium's changes, and the two share no spot
@@ -658,8 +658,8 @@ test("the headliner takes a new counter each track, along the ring", function()
 	check(dist2(headliner.at, last.Stand) < EPS and math.abs(headliner.yaw - last.Facing) < EPS, "the last walk's end")
 end)
 
-test("the six hype DJs keep their counters and play every drop", function()
-	eq(#stadiumDjs.bodies, 1 + #VENUE.Djs.Cast.Hype, "DJ bodies")
+test("the hype DJs keep their counters and play every drop", function()
+	eq(#stadiumDjs.bodies, VENUE.Djs.OnStage, "DJ bodies")
 	for _, c in changes do
 		for j, station in c.hypeBefore do
 			eq(c.hypeAfter[j], station, "track " .. c.track .. ": hype DJ " .. j .. " moved")

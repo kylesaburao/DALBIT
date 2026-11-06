@@ -4,7 +4,9 @@
 -- the cone's circle at both ends, its neighbour's edge the same point); each ribbon's radial, slant and face normal
 -- (unit, the normal outward and at right angles to the slant and the width, the slant on the cone's surface between
 -- the two rings) and its attachment axes for each face choice; the patch's stretch (1 for a beam straight on, 1 / cos
--- of the incidence when leaning, held to the max) and its lean across the surface; and the level's transparency.
+-- of the incidence when leaning, held to the max) and its lean across the surface; the level's transparency; each
+-- ribbon's corner radials against its edges, its stop on a plane (no point of its far edge below the plane, one corner on
+-- it, no limit moving off it, never negative); and a head's SpotLight range.
 -- Run from the repo root:
 --     luau studio/club/tests/show/cone_shape.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The radii, angles,
@@ -128,6 +130,98 @@ check(near(sx * sx + sy * sy + sz * sz, 1) and near(sy, 0), "straight on, the le
 check(near(ConeShape.transparency(0.4, 1), 0.4), "a full level shows the full transparency")
 check(near(ConeShape.transparency(0.4, 0), 1), "level 0 is invisible")
 check(near(ConeShape.transparency(0.4, 0.5), 0.7), "half a level is halfway to invisible")
+
+-- ---------------------------------------------------------------- where a ribbon stops on a plane
+local TAN = ConeShape.tanHalf(ANGLE)
+check(near(TAN, math.tan(math.rad(ANGLE / 2))), "tanHalf is the tangent of half the full angle")
+
+local function unitOf(a: Vec): Vec
+	local m = len(a)
+	return { x = a.x / m, y = a.y / m, z = a.z / m }
+end
+local ZERO: Vec = { x = 0, y = 0, z = 0 }
+-- a corner's offset from the lens at length L
+local function cornerAt(d: Vec, u: Vec, length: number): Vec
+	return add(add(ZERO, d, length), u, R0 + length * TAN)
+end
+
+-- the ribbon's far corners as ribbons' geometry places them: the centre line at the apothem, half a chord across
+local function cornerChecks(dir: Vec, label: string)
+	local d = unitOf(dir)
+	local ribbons = ConeShape.ribbons(dir, ANGLE, N, ConeShape.Axis.Y)
+	local onEdges, units = true, true
+	for k, r in ribbons do
+		local nextCorner = ribbons[k % N + 1].corner
+		units = units and near(len(r.corner), 1) and near(dot(r.corner, d), 0)
+		local centre = add(add(ZERO, d, L), r.radial, ConeShape.apothem(R1, N))
+		local width = cross(d, r.radial)
+		local before = add(centre, width, -ConeShape.chord(R1, N) / 2)
+		local after = add(centre, width, ConeShape.chord(R1, N) / 2)
+		local tol = 1e-6
+		onEdges = onEdges
+			and len(add(before, cornerAt(d, r.corner, L), -1)) <= tol
+			and len(add(after, cornerAt(d, nextCorner, L), -1)) <= tol
+	end
+	check(units, `{label}: the corner radials are unit and across the axis`)
+	check(onEdges, `{label}: the corner formula lands on each ribbon's far edge's two ends`)
+end
+cornerChecks({ x = 1, y = 0, z = 0 }, "along +X")
+cornerChecks({ x = 0.3, y = -2, z = 0.5 }, "a leaning axis")
+
+-- how far a computed corner may sit off its plane through rounding, studs
+local PLANE_TOLERANCE = 1e-6
+-- points checked along a far edge between its corners
+local EDGE_SAMPLES = 8
+-- each ribbon stopped on the plane: above it along its whole far edge, its lower corner on it
+local function planeChecks(dir: Vec, point: Vec, normal: Vec, label: string)
+	local d, m = unitOf(dir), unitOf(normal)
+	local gap, along = dot(point, m), dot(d, m)
+	local ribbons = ConeShape.ribbons(dir, ANGLE, N, ConeShape.Axis.Y)
+	local above, onIt = true, true
+	for k, r in ribbons do
+		local nextCorner = ribbons[k % N + 1].corner
+		local a = ConeShape.planeLength(gap, along, dot(r.corner, m), R0, TAN)
+		local b = ConeShape.planeLength(gap, along, dot(nextCorner, m), R0, TAN)
+		local length = ConeShape.ribbonLength(a, b)
+		if length < math.huge then
+			local p, q = cornerAt(d, r.corner, length), cornerAt(d, nextCorner, length)
+			local lowest = math.huge
+			for i = 0, EDGE_SAMPLES do
+				local x = add(p, add(q, p, -1), i / EDGE_SAMPLES)
+				lowest = math.min(lowest, dot(add(x, point, -1), m))
+			end
+			above = above and lowest >= -PLANE_TOLERANCE
+			onIt = onIt and near(lowest, 0, PLANE_TOLERANCE)
+		end
+	end
+	check(above, `{label}: no point of a ribbon's far edge is below the plane`)
+	check(onIt, `{label}: each stopped ribbon's lower corner is on the plane`)
+end
+local BELOW: Vec = { x = 0, y = -60, z = 0 }
+local UP: Vec = { x = 0, y = 1, z = 0 }
+planeChecks({ x = 0, y = -1, z = 0 }, BELOW, UP, "straight down")
+planeChecks({ x = 1, y = -1, z = 0 }, BELOW, UP, "45 degrees down")
+planeChecks({ x = 0.3, y = -2, z = 0.5 }, BELOW, UP, "a leaning axis")
+planeChecks({ x = 1, y = -0.1, z = 0 }, BELOW, UP, "nearly level")
+planeChecks({ x = 1, y = -1, z = 0 }, { x = 40, y = 0, z = 0 }, { x = -1, y = 0, z = 0 }, "onto a wall")
+
+local straight = ConeShape.ribbons({ x = 0, y = -1, z = 0 }, ANGLE, N, ConeShape.Axis.Y)
+local even = true
+for _, r in straight do
+	even = even and near(ConeShape.planeLength(-60, -1, dot(r.corner, UP), R0, TAN), 60)
+end
+check(even, "straight down, every corner stops at the axis's own distance")
+check(ConeShape.planeLength(-60, 0.5, 0, R0, TAN) == math.huge, "a corner moving off the plane has no limit")
+check(ConeShape.planeLength(-60, 0, 0, R0, TAN) == math.huge, "a corner running along the plane has no limit")
+check(ConeShape.planeLength(60, -1, 0, R0, TAN) == 0, "a plane behind the lens stops the corner at 0, never below")
+check(ConeShape.ribbonLength(3, 7) == 3 and ConeShape.ribbonLength(7, 3) == 3, "a ribbon takes its smaller corner")
+
+-- ---------------------------------------------------------------- a head's SpotLight range
+local RANGE = 60
+check(ConeShape.spotRange(RANGE, 28, 0) == 28, "a lens under its Range off the floor is held to its height")
+check(ConeShape.spotRange(RANGE, 94, 0) == RANGE, "a lens over its Range off the floor keeps its built Range")
+check(ConeShape.spotRange(RANGE, 10, 10) == 0, "a lens on the floor reaches nothing")
+check(ConeShape.spotRange(RANGE, 5, 10) == 0, "a lens under the floor reaches nothing, never a negative Range")
 
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then

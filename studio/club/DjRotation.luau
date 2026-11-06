@@ -1,5 +1,5 @@
 --!strict
--- A venue's DJ counters, the "counter" rotation kind (brief 42 answer 39 item 8: the stadium's 7 DJs): who stands at
+-- A venue's DJ counters, the "counter" rotation kind (brief 42 answer 39 item 8: the stadium's DJs): who stands at
 -- which counter, where the headliner goes at each track change, and the way it walks there. Pure Luau, plain numbers,
 -- strings and tables, so the runtime runs it on the server and the offline tests (studio/club/tests/djrotation.luau)
 -- drive it. ECLIPSE's one-counter booth is the handover kind (B2B.luau), not this one. The kinds' names are Kit's
@@ -7,7 +7,8 @@
 --
 -- A venue has N counters, listed IN ORDER ROUND THE RING (the venue data's Counters, Counters[i].Station): assign
 -- spreads the DJs by list index, ringPath walks by angle, and the two agree only in ring order. Its cast is one
--- headliner and H hype DJs, cast index 1 the headliner and 2..H + 1 the hype DJs in the cast's order.
+-- headliner and H hype DJs, cast index 1 the headliner and 2..H + 1 the hype DJs in the cast's order; castSize is the
+-- DJs on stage, so a venue's H counts only those.
 --   - assign: the hype DJs take fixed counters spread evenly round the ring (hype j of H on list index
 --     floor((j - 1) * N / H) + 1); the headliner takes the free counter farthest round the ring from its nearest hype
 --     DJ (the lowest index on a tie; index 1 with no hype DJs). That is the first track's assignment (track 1).

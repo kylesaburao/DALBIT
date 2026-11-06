@@ -2152,7 +2152,10 @@ Street rain       StreetRain (ReplicatedStorage.DalbitSky, RunContext
                   (SeoulShowPlan's Roof DryZone, read by DryZone, pure;
                   test studio/sky/tests/dryzone.luau) no rain falls; it
                   fades back in over Street.dryFade studs past the roof's
-                  mouths. With no dry zone in the plan it rains everywhere.
+                  mouths. DryZone reads the plan's polygons as generated:
+                  a rounding dent up to DryZone.DentTolerance still reads
+                  as convex, and a point's test is a ray crossing. With no
+                  dry zone in the plan it rains everywhere.
                   The walkers' umbrellas are section 23.
 Drones            ReplicatedStorage.DalbitSky's DroneConfig, DroneShow and
 (brief 34)        DroneFlight (pure), Drones (RunContext Client) and
@@ -7236,18 +7239,43 @@ Sound          SeoulProduction builds the stadium's music zone last, through
                carries Kit.Sound.PlacedZoneAttribute, then the tag
                Kit.Sound.PlacedTag, so DalbitSound's placed zones play it. A
                missing input warns and builds no music.
-Show look      Client-side, on each client's VenueRigSession (brief 44),
-               values in Kit.ShowVenues.hanmadang's Beams and Haze; ECLIPSE
-               unchanged. Each head's light is a 35-degree cone of 6 ribbon
+Show look      Client-side, on each client's VenueRigSession (briefs 44 and
+               46), values in Kit.ShowVenues.hanmadang's Beams and Haze.
+               Colours follow ECLIPSE's rules: white, violet, red and blue,
+               one accent at a time across the stadium, through the room
+               frame's accent and roles and VenueColours, for heads, cones,
+               floor patches and laser beams. Laser lenses keep their built
+               colour. Each head's light is a 35-degree cone of 6 ribbon
                Beams (FaceCamera off) on a client carrier outside the rig,
-               cast along the lens axis to whatever it hits first (ConeReach
-               when nothing), with a soft Neon patch (core and halo, an
-               ellipse along the lean) where it lands; the built core and
-               glow strips stay dark and the SpotLight opens to 35
-               (StadiumCones, ConeShape). The lasers draw 5 times wider at
-               Brightness 10000 and LightEmission 1. A haze of 36 emitter
-               cells over the floor annulus is thin always and thickens with
-               the set's energy (StadiumHaze, StadiumHazePlan). Nothing
+               with a soft Neon patch (core and halo, an ellipse along the
+               lean) where the lens axis lands; the built core and glow
+               strips stay dark and the SpotLight opens to 35 (StadiumCones,
+               ConeShape). Each ribbon has its own length: the least of
+               ConeReach, its stop on the plan's floor and, with a hit, its
+               stop on the plane of what the axis hit. So no ribbon draws
+               under the floor at any tilt, streamed in or not. A head's
+               SpotLight Range is held to the lens's height over the plan's
+               floor, so it doesn't light the levels below.
+Lasers         One laser system on both venues: LaserSystem owns binding,
+               level, colour, width, brightness, the lens, going dark and
+               handing back; BeamCast casts a beam and places its end; the
+               aims come in from LaserAims (ECLIPSE's club sweep, rave and
+               room frames) and LaserFan (the stadium). ClubRigLasers is the
+               thin forward ClubRig requires. A stadium beam runs across its
+               built fan by the ray's x at its built rise and at most its
+               built reach (the ray's y isn't read), 5 times wider at
+               Brightness 10000 and LightEmission 1. It stops at the first
+               thing it hits: any part outside the rig, a Speaker fixture or
+               another pylon's Compound. Its own pylon's speakers and
+               Compound and the rig's whole Frame (Frame.PaSteel too) don't
+               stop it (StadiumLaserStops). A still beam recasts every
+               ConeRefresh seconds. Only where the cast hits nothing, BeamLimit
+               stands in for what isn't streamed in: the roof's dry zone
+               outline and the floor from the plan. Since the rise is fixed
+               and a cast only shortens a beam, none goes under the build's
+               LaserMinZ.
+Haze           36 emitter cells over the floor annulus, thin always and
+               thicker with the set's energy (StadiumHaze, StadiumHazePlan). Nothing
                replicates per frame; the client folders are
                StadiumRigNames.ConesFolder and StadiumHaze.Names.
 Values         Plan studs from the archive through s1's ctx (answer 39's

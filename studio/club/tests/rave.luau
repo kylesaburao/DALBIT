@@ -63,7 +63,9 @@ local RAVE_PARTS = {
 	"RaveRigState",
 	"RaveRigBeat",
 	"RaveRigCones",
-	"RaveRigLasers",
+	"BeamCast",
+	"LaserSystem",
+	"LaserAims",
 	"RaveRigLoop",
 	"RaveRigHaze",
 	"RaveRigDj",
@@ -2179,7 +2181,7 @@ local function world(opts)
 	-- the show core's logged analyses (RaveRig builds the heads' show from them with Kit.ClubLife.Show.Heads)
 	local showFolder = new("Folder", "Show", club)
 	data[new("ModuleScript", "TrackData", showFolder)].module = TrackData
-	-- the room generators' types (RaveRigLasers requires them for its room frames)
+	-- the room generators' types (LaserAims requires them for its room frames)
 	data[new("ModuleScript", "RoomTypes", showFolder)].module = RoomTypes
 	-- the show core's types (RaveRigVenue requires them for the session's records)
 	data[new("ModuleScript", "ShowTypes", showFolder)].module = ShowTypes
@@ -4438,7 +4440,7 @@ test("room: a beat flash on when the level drops from Rave to Club while the roo
 	truthy(not after, "the scope fell back to Rave_OwnLoop at Club: the test doesn't hold the lasers")
 end)
 
-test("room: frames fed through the seam reach RaveRigLasers' and RaveRigLoop's writes, white or the one accent", function()
+test("room: frames fed through the seam reach LaserSystem's and RaveRigLoop's writes, white or the one accent", function()
 	for _, base in ROOM_LEVELS do
 		local lines, w = roomRun(base, ROOM_ON, ShowNames.SceneId.Orbit, fakeFrames)
 		local what = base.track .. (if base.event then ", Event" else "")
