@@ -357,3 +357,8 @@ Settled by the director so nothing is left open:
 60. **Lasers stop at the rings and aim lower** (the user, 2026-11-06: "stadium lasers are not hit-colliding with the stadium rings. They
     should also not always aim above the rings - they should be aiming lower"). Beams stop on the overhead rings, and much more of
     the aim sits below the rings, over the bowl and crowd, still above head height. Roof scans stay, as part of the mix. Owner: b2.
+61. **The flash cap rises to 10 a second in both venues** (the user, 2026-11-06: "Lets raise the flash cap first"; 10 a second, the rec;
+    "Both venues, everything", against-rec, the rec was stadium lasers only; replaces DECISIONS 6f's 3 a second). Reduce motion holds
+    3 a second, and a short flashing-lights notice shows on first entry to a venue, pointing to that setting (the rec). The
+    user was told 3 a second is the common photosensitive threshold. ECLIPSE's show changes on purpose: its numerics and identity
+    baselines move once, with item 50's proofs re-based on this change.
