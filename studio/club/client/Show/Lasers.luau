@@ -23,8 +23,9 @@
 --   - relationships per projector: identical (the same field); mirrored (x negated on side -1); inverted (x negated
 --     and, on side -1, a masked look's mask is 1 - mask and an alternating look's groups swap); counterphase (side -1
 --     half a period later); independent (a keyed phase offset and leader per projector, and a per-projector chase
---     order, from KeyedRandom keyed by ctx.variation and the projector id). Pulses stay on the room's one schedule
---     whatever the relationship, so onsets needs no rig;
+--     order, from KeyedRandom keyed by ctx.variation and the projector id); ring_chase (a projector's phase lags by its
+--     coordinate, so one wave runs round the ring toward rising coordinate each period, whatever its side). Pulses stay
+--     on the room's one schedule whatever the relationship, so onsets needs no rig;
 --   - pulses: each look's PulseKind; a pulse whose onset is outside the cue, whose onset time the gate rejects, or any
 --     pulse under reduced motion (Comfort.allowsPulse) holds at floor. evaluate asks gate about
 --     songTime + (onsetBeat - beat) * beatSeconds: exact under the current tempo, and within one beat's tempo drift of
@@ -37,7 +38,8 @@
 --     activeShare 0 is fully dark;
 --   - a ray outside the domain (x outside [-1, 1] or y outside [0, 1], or not a number) is dark and valid = false,
 --     never clamped;
---   - roles: base, accent where the look uses it, impact_white on an accepted stab; every ray accent under allAccent;
+--   - roles: base, accent where the look uses it, impact_white on an accepted stab; every ray accent under allAccent.
+--     With params.accentRest: accent, and impact_white on an accepted stab or heartbeat, allAccent or not;
 --   - a frame's brightness is the cue-edge fade: smooth5 of the beats from the nearer cue edge over fadeBeats, so a
 --     cue fades in over its first fadeBeats and out over its last; its width is params.widths[look].
 -- The rig memoises the KeyedRandom values (the hashes of ctx.variation) and recomputes them when the variation or the
@@ -151,6 +153,7 @@ local VALID_RELATIONSHIP: { [Relationship]: boolean } = table.freeze({
 	[REL.Inverted] = true,
 	[REL.Counterphase] = true,
 	[REL.Independent] = true,
+	[REL.RingChase] = true,
 })
 
 local function invalid(): Outcome<LaserRig>
@@ -475,6 +478,8 @@ local function relate(rig: LaserRig, j: number, relationship: Relationship)
 		offset = HALF_PERIOD
 	elseif own then
 		offset = rig.phaseOffsets[j]
+	elseif relationship == REL.RingChase then
+		offset = -rig.projectors[j].coordinate
 	end
 	s.phase = st.timePhase + offset
 	s.calmPhase = st.motion * st.timePhase + offset
@@ -497,7 +502,17 @@ local function rayLevel(spec: LookSpec, st: FrameState, group: number, p: LaserP
 	return p.floor
 end
 
-local function rayRole(spec: LookSpec, st: FrameState, group: number, allAccent: boolean): ColourRole
+local function rayRole(
+	spec: LookSpec,
+	st: FrameState,
+	group: number,
+	allAccent: boolean,
+	accentRest: boolean
+): ColourRole
+	if accentRest then
+		local hit = st.accepted and (spec.pulse == PULSE.Stab or spec.pulse == PULSE.Heartbeat)
+		return if hit then ROLE.ImpactWhite else ROLE.Accent
+	end
 	if allAccent or spec.accent == ACCENT_USE.All or (spec.accent == ACCENT_USE.Group and group == GROUP.B) then
 		return ROLE.Accent
 	end
@@ -542,7 +557,7 @@ local function fillProjector(rig: LaserRig, j: number, spec: LookSpec, row: Lase
 		ray.y = s.y
 		ray.valid = inside
 		ray.intensity = if inside and chosen then mask * rayLevel(spec, st, group, p) else 0
-		ray.role = rayRole(spec, st, group, ctx.allAccent)
+		ray.role = rayRole(spec, st, group, ctx.allAccent, p.accentRest == true)
 	end
 end
 

@@ -57,9 +57,10 @@ export type LaserFrame = { projectorId: string, rays: { LaserRay }, width: numbe
 --   fadeBeats: a cue fades in over its first fadeBeats and out over its last (looks change in the dark), > 0;
 --   floor, peak: a pulse's resting and top intensity (0 <= floor <= peak <= 1); a steady look holds peak;
 --   spreadShare: a fan's half-width in x; curtainSpread: a curtain's or a bundle's half-width in x;
---   scanAmplitude: the sweep of the pendulum, counter-sweep and scissors in x; driftAmplitude: the slow common
+--   scanAmplitude: the sweep of the pendulum, counter-sweep, scissors and roof sweep in x; driftAmplitude: the slow common
 --     translation of the calm looks in x;
---   baseTilt: the lowest y a look rests at; tiltAmplitude: how far above baseTilt a look rises;
+--   baseTilt: the lowest y a look rests at; tiltAmplitude: how far above baseTilt a look rises (a roof sweep: how far
+--     below y 1 it falls);
 --   fanClosing: the share of its spread a fan closes by between its stabs, in [0, 1];
 --   latticeCrossing: the tilt difference across the fan between a lattice's two planes;
 --   tunnelRadius, tunnelCenterY: the tunnel's ring radius and centre height in the (x, y) plane (centre x 0);
@@ -72,7 +73,9 @@ export type LaserFrame = { projectorId: string, rays: { LaserRay }, width: numbe
 --   bloomStartShare, bloomEndShare: a collapse or bloom's spread in x at the cue's start and end;
 --   calmShare: the motion share under reduced motion (Comfort.motionScale), in (0, 1];
 --   onsetPriority: the priority each laser flash onset carries to the flash guard;
---   widths: each look's beam width scale, > 0.
+--   widths: each look's beam width scale, > 0;
+--   accentRest: true, every ray is accent but an accepted stab's or heartbeat's, which is impact white; nil, each look's
+--     own accent use (Lasers' roles).
 export type LaserParams = {
 	fadeBeats: number,
 	floor: number,
@@ -99,6 +102,7 @@ export type LaserParams = {
 	calmShare: number,
 	onsetPriority: number,
 	widths: { [LaserLook]: number },
+	accentRest: boolean?,
 }
 
 -- one architecture domain: origin is u of sample 1, direction (-1 or +1) the way u runs, and radius in [0, 1] its

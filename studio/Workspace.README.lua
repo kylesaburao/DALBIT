@@ -7334,7 +7334,9 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                attachment moves, so a beam can leave a lens built facing
                elsewhere, and a Speaker lens has no aim at a speaker. It is at
                most LaserReach long, 5 times wider at Brightness 10000 and
-               LightEmission 1. It stops at the first thing it hits: any part
+               LightEmission 1; a beam showing a colour takes
+               LaserBrightnessColour instead, as a Beam washes to white at
+               high Brightness. It stops at the first thing it hits: any part
                outside the rig, a Speaker fixture or another pylon's Compound.
                Its own pylon's speakers and Compound and the rig's whole Frame
                (Frame.PaSteel too) don't stop it (StadiumLaserStops). A still
@@ -7345,7 +7347,20 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                BeamLimit.aboveHeads and clearOfLandings allow, so a beam aimed
                down ends at the plan's LaserMinZ, still moving, and one that
                would pass through a head on a pylon landing, its own pylon's
-               too, ends where it enters that landing's head height.
+               too, ends where it enters that landing's head height. The stadium
+               plays its own laser rows and tuning (brief 46 item 39,
+               Kit.ShowVenues.hanmadang.Show: Kit.ClubLife.Show with Rooms' laser
+               rows and Lasers replaced, every other field the same table;
+               ECLIPSE's unchanged). Each scene keeps its pulse kind and its stab
+               or heartbeat period, so the flash plan's laser onsets are the same
+               as ECLIPSE's rows'. HAMMER's whole bowl swings as one and lands
+               at each end on the beat; HYPNOSIS, TIDAL, VOID and ORBIT chase
+               round the ring (the ring_chase relationship: a laser's phase
+               lags by its coordinate, one wave a period); ORBIT and AFTERGLOW
+               scan the roof's underside only (the roof_sweep look); VOID and
+               NOCTURNE stay slow with a beam on every laser. Its beams are
+               the show's accent (Lasers' accentRest), white only on an
+               accepted stab or heartbeat.
 Haze           36 emitter cells over the floor annulus, thin always and
                thicker with the set's energy (StadiumHaze, StadiumHazePlan). The
                8 cabinets' Outlet emitters run with the show (StadiumFixtures):
