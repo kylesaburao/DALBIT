@@ -11,8 +11,8 @@
 --   Swaps.stop()                 -- ends everything: no adapter is called after, and a door held is let go
 --
 -- The swap into play t (DjRoster.change):
---   the DJ coming up sets off when left <= the walk to its ready point / its body's speed + o.doorTime; if the change comes
---   first (a skip, or no next start published), it sets off at the change;
+--   the DJ coming up sets off when left <= the walk to its ready point / its body's speed, and any wait for the door; if the
+--   change comes first (a skip, or no next start published), it sets off at the change;
 --   it walks to its ready point (DjSwapRoute's Path.ready), and if the change has not come it stands there with its act on;
 --   it walks back to its spot (warned once) when no change is coming: the next start moved beyond the lead, or the start has
 --   been unknown or past for the lead's seconds. It sets off again once the next start is beyond the lead, or at a change.
@@ -20,10 +20,10 @@
 --   Arriving restarts a DJ's act (adapters.settle); the one coming first takes a move no DJ at a counter uses
 --   (adapters.pickAct).
 -- One swap runs at a time: a change while a swap is under way waits, and its swap starts, change passed, as that one ends.
--- A leg that fails places the body on the leg's end (adapters.place, warned once a leg: its number, point and why) and the
--- walk goes on.
--- The door: held on the first walker's way to it (its count kept here), a walker waiting until it has swung, let go when
--- the last is through.
+-- The walks are the server's (adapters.walk: DjSwapWalk along the route's points), so the timing is exact and no walk fails.
+-- The door: held by route position, doorTime before the walker reaches the Path's holdBefore point (a walker starting nearer
+-- than that waits out the difference, which the lead counts), let go as the walker reaches its releaseAfter point; the count
+-- of those holding it is kept here, so two walkers share one hold.
 -- ModuleScript at ServerScriptService.DalbitClub.DjSwaps. Mirror of studio/club/DjSwaps.luau in the project folder.
 local DjRoster = require("./DjRoster")
 local DjRotation = require("./DjRotation")
@@ -35,24 +35,23 @@ type Point = DjRotation.Point
 type Path = DjSwapRoute.Path
 
 DjSwaps.REASON = table.freeze({
-	LEG_FAILED = "a swapping DJ's walk failed a leg: it is placed on the leg's end and walks on",
-	NO_SPEED = "a swapping DJ's body has no walk speed: it sets off at the change",
+	NO_SPEED = "a swapping DJ's body has no walk speed: it arrives at once, setting off at the change",
 	NO_CHANGE = "no track change came for the DJ waiting at its ready point: it walks back to its spot",
 })
 
 export type Adapters<Body> = {
 	-- body's walking speed, studs a second
 	speedOf: (body: Body) -> number,
-	-- walks body to point, then done(arrived, why it failed) (not after a stop); through: arrive still walking
-	walkLeg: (body: Body, point: Point, through: boolean, done: (arrived: boolean, why: string?) -> ()) -> (),
-	-- sets body onto at, facing yaw, at once
-	place: (body: Body, at: Point, yaw: number) -> (),
+	-- moves body along points[from] .. points[upto] at speed (DjSwapWalk), then done
+	walk: (body: Body, points: { Point }, from: number, upto: number, speed: number, done: () -> ()) -> (),
+	-- calls fn after seconds
+	delay: (seconds: number, fn: () -> ()) -> (),
 	-- stands body still facing yaw with its act on
 	settle: (body: Body, yaw: number) -> (),
 	-- gives body a move none of others is using, when it has to
 	pickAct: (body: Body, others: { Body }) -> (),
-	-- holds the door open, then done once it has swung
-	holdDoor: (done: () -> ()) -> (),
+	-- holds the door open; it has swung o.doorTime later
+	holdDoor: () -> (),
 	releaseDoor: () -> (),
 	warn: (message: string) -> (),
 }
@@ -91,12 +90,6 @@ type Swap = {
 
 local MODULE = "DjSwaps "
 
--- the yaw of the leg ending at points[i], radians from plan +x
-local function legYaw(points: { Point }, i: number): number
-	local a, b = points[i - 1], points[i]
-	return math.atan2(b.y - a.y, b.x - a.x)
-end
-
 function DjSwaps.new<Body>(o: Opts<Body>): Swaps
 	local ad = o.adapters
 	local played, done = o.start, o.start
@@ -107,8 +100,7 @@ function DjSwaps.new<Body>(o: Opts<Body>): Swaps
 	for _, seat in DjRoster.at(o.start, o.hype, o.onHype).on do
 		counters[seat.cast] = true
 	end
-	local holders, open = 0, false
-	local waiting: { () -> () } = {}
+	local holders = 0
 	local leadPlay, lead = 0, 0
 	-- false from a walk back until the next start is beyond the lead, so a stale start doesn't send the DJ up again
 	local armed = true
@@ -120,83 +112,71 @@ function DjSwaps.new<Body>(o: Opts<Body>): Swaps
 		end
 	end
 
-	local function holdDoor(go: () -> ())
-		holders += 1
-		if open then
-			go()
-			return
+	-- calls fn after seconds, unless stopped by then
+	local function after(seconds: number, fn: () -> ())
+		local function run()
+			if not stopped then
+				fn()
+			end
 		end
-		table.insert(waiting, go)
+		if seconds > 0 then
+			ad.delay(seconds, run)
+		else
+			run()
+		end
+	end
+
+	local function holdDoor()
+		holders += 1
 		if holders == 1 then
-			ad.holdDoor(function()
-				if stopped then
-					return
-				end
-				open = true
-				local ready = waiting
-				waiting = {}
-				for _, fn in ready do
-					fn()
-				end
-			end)
+			ad.holdDoor()
 		end
 	end
 
 	local function releaseDoor()
 		holders -= 1
 		if holders == 0 then
-			open = false
 			ad.releaseDoor()
 		end
 	end
 
-	-- walks body along path's legs to from + 1 .. upto, then arrived()
-	local function walk(body: Body, path: Path, from: number, upto: number, arrived: () -> ())
-		local function leg(i: number)
-			if stopped then
-				return
-			end
-			if i > upto then
-				arrived()
-				return
-			end
-			local function go()
-				if stopped then
-					return
-				end
-				ad.walkLeg(body, path.points[i], i < upto, function(ok: boolean, why: string?)
-					if stopped then
-						return
-					end
-					if not ok then
-						local p = path.points[i]
-						warnOnce(
-							string.format(
-								"%s (leg %d of %d to %.1f, %.1f, %.1f: %s)",
-								DjSwaps.REASON.LEG_FAILED,
-								i,
-								#path.points,
-								p.x,
-								p.y,
-								p.z,
-								tostring(why)
-							)
-						)
-						ad.place(body, path.points[i], legYaw(path.points, i))
-					end
-					if i == path.releaseAfter then
-						releaseDoor()
-					end
-					leg(i + 1)
-				end)
-			end
-			if i == path.holdBefore then
-				holdDoor(go)
-			else
-				go()
-			end
+	-- whether a walk along path's points from + 1 .. upto goes through the door
+	local function throughDoor(path: Path, from: number, upto: number): boolean
+		return from < path.holdBefore and path.releaseAfter <= upto
+	end
+
+	-- the seconds a walker starting at point from waits for the door, walking at speed
+	local function doorWait(path: Path, from: number, speed: number): number
+		return math.max(0, o.doorTime - DjSwapRoute.length(path, path.holdBefore, from) / speed)
+	end
+
+	-- the body's speed; none is warned, and the walk arrives at once
+	local function speedOf(body: Body): number
+		local speed = ad.speedOf(body)
+		if speed > 0 then
+			return speed
 		end
-		leg(from + 1)
+		warnOnce(DjSwaps.REASON.NO_SPEED)
+		return math.huge
+	end
+
+	-- walks body along path's points from + 1 .. upto, the door held for it, then arrived()
+	local function walk(body: Body, path: Path, from: number, upto: number, arrived: () -> ())
+		local speed = speedOf(body)
+		local wait = 0
+		if throughDoor(path, from, upto) then
+			wait = doorWait(path, from, speed)
+			local toDoor = DjSwapRoute.length(path, path.holdBefore, from) / speed
+			after(toDoor + wait - o.doorTime, holdDoor)
+			after(DjSwapRoute.length(path, path.releaseAfter, from) / speed + wait, releaseDoor)
+		end
+		after(wait, function()
+			ad.walk(body, path.points, from, upto, speed, function()
+				if not stopped then
+					arrived()
+				end
+			end)
+		end)
 	end
 
 	local kick: () -> ()
@@ -282,17 +262,16 @@ function DjSwaps.new<Body>(o: Opts<Body>): Swaps
 		end
 	end
 
-	-- the seconds the next swap's DJ coming up needs: its walk to the ready point and the door's swing
+	-- the seconds the next swap's DJ coming up needs: any wait for the door and its walk to the ready point
 	local function leadOf(track: number): number
 		if leadPlay ~= track then
 			local c = DjRoster.change(track, o.hype, o.onHype)
 			local up = o.ways[c.slot][c.spot].up
-			local speed = ad.speedOf(o.bodies[c.coming])
+			local speed = speedOf(o.bodies[c.coming])
 			leadPlay = track
-			if speed > 0 then
-				lead = DjSwapRoute.length(up, up.ready) / speed + o.doorTime
+			if speed < math.huge then
+				lead = doorWait(up, 1, speed) + DjSwapRoute.length(up, up.ready) / speed
 			else
-				warnOnce(DjSwaps.REASON.NO_SPEED)
 				lead = 0
 			end
 		end
