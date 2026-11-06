@@ -133,6 +133,8 @@ local VenueNames = require("../client/VenueNames")
 local VenueShow = require("../client/VenueShow")
 local VenueShows = require("../client/VenueShows")
 local VenueStep = require("../client/VenueStep")
+local Aim = require("../client/Show/Aim")
+local StadiumMoments = require("../client/StadiumMoments")
 local ClubRave = require("../client/ClubRave")
 local ClubWarn = require("../client/ClubWarn")
 local RaveBuses = require("../client/RaveBuses")
@@ -336,6 +338,8 @@ local modules = {
 	VenueShows = VenueShows,
 	VenueStep = VenueStep,
 	VenueColours = VenueColours,
+	StadiumMoments = StadiumMoments,
+	["Show/Aim"] = Aim,
 	["Show/ShowTypes"] = ShowTypes,
 	["Show/RoomNames"] = RoomNames,
 	["Show/RoomTypes"] = RoomTypes,
@@ -627,11 +631,11 @@ do
 		return math.abs(a - b) < EPS
 	end
 	local session = aimAll(0.5, 0, 1)
-	local moment = aimAll(1.5, 0, 0.25).heads
+	local moment = aimAll(1.5, 0, 0.5).heads
 	StadiumRig.render(rig, session, colours, 1, nil, nil, moment)
 	check(near(head1.pose.pan, 1.5), "a moment's intents take the head in place of the frame's")
 	check(
-		math.abs(spotOf(lens1).Brightness - Kit.Light.ClubHead.Brightness * 0.25) < EPS,
+		math.abs(spotOf(lens1).Brightness - Kit.Light.ClubHead.Brightness * 0.5) < EPS,
 		"a moment's level shows in place of the frame's"
 	)
 	StadiumRig.render(rig, session, colours, 1, { dark = true }, nil, moment)
@@ -645,7 +649,8 @@ do
 	StadiumRig.render(rig, session, colours, 1 / 60, nil, nil, aimAll(-3, 0, 1).heads)
 	local shortWay = 2 * math.pi - 6
 	check(
-		math.abs(head1.pose.pan + 3) <= shortWay and math.cos(head1.pose.pan - 3) > math.cos(lim.panVelocity / 60 + 1e-6),
+		math.abs(head1.pose.pan + 3) <= shortWay
+			and math.cos(head1.pose.pan - 3) > math.cos(lim.panVelocity / 60 + 1e-6),
 		"a moment's pan turns the head the short way across the half turn"
 	)
 	StadiumRig.render(rig, { heads = {}, headCount = 0 } :: any, colours, 1 / 60)
