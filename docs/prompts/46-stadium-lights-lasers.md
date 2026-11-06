@@ -118,6 +118,25 @@ Settled by the director so nothing is left open:
     cites that decision. A fix that would visibly change the design goes to the director as a question. Plan-changing
     fixes land before the one numerics regeneration. The MOONLIGHT turn rebuilds every section these fixes change, with
     the expected diff covering them.
+14. **Roof fixes** (b1's questions, the user, 2026-11-06, all the rec):
+    - **Surface:** smooth the roof surface near the outline, keeping the outline in place, then re-measure. Anything
+      still failing comes back to the user with numbers, to choose between softening SkyGate's step and accepting it.
+    - **Deck check:** `no deck part into another` tests the real spine and edge rows, not the unbuilt plumb stand-ins.
+    - **Crown check:** reads a board's height at the probe point, not the whole board's top.
+    - **Slivers:** sliver shingles are removed (smallest piece 0.5 studs). Normal shingles and all fasteners stay. This
+      narrows brief 43's keep-every-shingle rule for these offcuts only.
+15. **Tower fixes** (b1's questions, the user, 2026-11-06, all the rec):
+    - **Seat check:** Towers rows within two slot widths of a seat count as at that seat.
+    - **Slab edges:** the 22 slab edges at z 100 are pulled flush along the oak, so the geometry has the 2.0 gap, and the
+      2 Needle pocket corners with it. The roof edge doesn't move.
+    - **Gust's shoes:** a corner inside the outline counts as seated. No geometry change.
+    - **Slot glass:** a sample within the fill's merge distance of a shoe's opening counts as at the shoe. The glass
+      doesn't change.
+16. **The laser and client work ships first** (the user, 2026-11-06: "can't you deploy the laser changes yet?"): b2's
+    client work goes to main ahead of the geometry, on today's 168 heads and 28 lasers: the one laser system, hit tests,
+    cones stopping at the floor, colours and the rain fix. It touches no numerics input and needs no rebuild, so it goes
+    live through Rojo. The two laser file deletes wait for the later reconnect, so this needs none. The ring light
+    removal, the new lasers, the old failures' fixes and the regenerated data stay in the later delivery.
 
 ## Checks and delivery
 
