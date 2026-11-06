@@ -34,6 +34,7 @@
 local ShowTypes = require("./ShowTypes")
 local ShowNames = require("./ShowNames")
 local SceneTypes = require("./SceneTypes")
+local FamilyDataTypes = require("./FamilyDataTypes")
 local Aim = require("./Aim")
 local BeatMap = require("./BeatMap")
 local Hammer = require("./Hammer")
@@ -52,6 +53,8 @@ type SceneContext = SceneTypes.SceneContext
 type CompiledCue = SceneTypes.CompiledCue
 type PreparedScene = SceneTypes.PreparedScene
 type PatternFamily = SceneTypes.PatternFamily
+type SceneData = FamilyDataTypes.SceneData
+type CueData = FamilyDataTypes.CueData
 type HammerHold = Hammer.HammerHold
 type HammerPlan = Hammer.HammerPlan
 type ExtraDef = SceneExtras.ExtraDef
@@ -60,7 +63,7 @@ type ExtraDef = SceneExtras.ExtraDef
 export type MarchPose = { turns: number, shiftX: number, shiftZ: number }
 
 -- a fixture's part in the march: a fan slot o, or the partner whose target it mirrors
-type Role = { slot: number?, partner: number? }
+type Role = FamilyDataTypes.Role
 
 -- where the march plays: the zone, the spread share, the poses' shift share and the mirror plane
 type Layout = { zone: Zone, spread: number, shift: number, mirror: MirrorPlane? }
@@ -222,11 +225,22 @@ local function capAt(plan: HammerPlan, floor: number, index: number, time: numbe
 	return if time >= start and time < start + nextHold.moveDuration then floor else UNCAPPED
 end
 
-local function prepare(scene: SceneContext): PreparedScene
-	local roles = rolesOf(scene)
-	local floor = scene.spec.floor
-	local function compile(cue: ScoreCue, motionScale: number): CompiledCue
+local function prepareData(scene: SceneContext): SceneData
+	return table.freeze({ mechanicalMarch = table.freeze({ roles = rolesOf(scene), floor = scene.spec.floor }) })
+end
+
+local function bind(scene: SceneContext, data: SceneData): PreparedScene
+	local constants = data.mechanicalMarch
+	assert(constants ~= nil, "MechanicalMarchFamily: missing scene data")
+	local roles, floor = constants.roles, constants.floor
+	local function prepareCue(cue: ScoreCue, motionScale: number): CueData
 		local plan = compileCue(scene, roles, cue, motionScale)
+		return table.freeze({ mechanicalMarch = plan })
+	end
+	local function bindCue(_cue: ScoreCue, cueData: CueData): CompiledCue
+		local plan = cueData.mechanicalMarch
+		assert(plan ~= nil, "MechanicalMarchFamily: missing cue data")
+
 		return table.freeze({
 			cap = function(index: number, songTime: number, beat: number): number
 				return capAt(plan, floor, index, songTime, beat)
@@ -241,9 +255,17 @@ local function prepare(scene: SceneContext): PreparedScene
 			end,
 		})
 	end
-	return table.freeze({ compile = compile })
+	local function compile(cue: ScoreCue, motionScale: number): CompiledCue
+		return bindCue(cue, prepareCue(cue, motionScale))
+	end
+	return table.freeze({ compile = compile, prepareCue = prepareCue, bindCue = bindCue })
 end
 
-local MechanicalMarchFamily: PatternFamily = table.freeze({ valid = valid, prepare = prepare })
+local function prepare(scene: SceneContext): PreparedScene
+	return bind(scene, prepareData(scene))
+end
+
+local MechanicalMarchFamily: PatternFamily =
+	table.freeze({ valid = valid, prepare = prepare, prepareData = prepareData, bind = bind })
 
 return MechanicalMarchFamily

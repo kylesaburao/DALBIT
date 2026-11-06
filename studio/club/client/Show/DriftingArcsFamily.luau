@@ -28,6 +28,7 @@
 local ShowTypes = require("./ShowTypes")
 local ShowNames = require("./ShowNames")
 local SceneTypes = require("./SceneTypes")
+local FamilyDataTypes = require("./FamilyDataTypes")
 local Aim = require("./Aim")
 local KeyedRandom = require("./KeyedRandom")
 local PathRate = require("./PathRate")
@@ -45,13 +46,15 @@ type SceneContext = SceneTypes.SceneContext
 type CompiledCue = SceneTypes.CompiledCue
 type PreparedScene = SceneTypes.PreparedScene
 type PatternFamily = SceneTypes.PatternFamily
+type SceneData = FamilyDataTypes.SceneData
+type CueData = FamilyDataTypes.CueData
 
 -- one Aim fixture's drift constants: its footprint's floor centre and full half extents (spreadShare of the zone's),
 -- and its worst share of the caps per drift level (shares[k + 1] at factor k / LEVELS; empty without limits)
-type Drifter = { center: Vec3, spreadX: number, spreadZ: number, shares: { number } }
+type Drifter = FamilyDataTypes.Drifter
 
 -- one fixture's noise keys in a cue, one per octave on each axis
-type Keys = { x: { string }, z: { string } }
+type Keys = FamilyDataTypes.Keys
 
 local REASON = ShowNames.Reason
 -- the key fields naming each horizontal axis
@@ -155,19 +158,32 @@ local function factor(d: Drifter, motionScale: number): (number, boolean)
 	return f, f < motionScale
 end
 
-local function prepare(scene: SceneContext): PreparedScene
+local function prepareData(scene: SceneContext): SceneData
 	local drifters: { [number]: Drifter } = {}
 	for i, f in scene.fixtures do
 		if scene.aims[i] then
 			drifters[i] = drifter(scene, f)
 		end
 	end
+	return table.freeze({ driftingArcs = table.freeze({ fixtures = table.freeze(drifters) }) })
+end
+
+local function bind(scene: SceneContext, data: SceneData): PreparedScene
+	local constants = data.driftingArcs
+	assert(constants ~= nil, "DriftingArcsFamily: missing scene data")
+	local drifters = constants.fixtures
 	local periodBeats = scene.spec.periodBeats
-	local function compile(cue: ScoreCue, _motionScale: number): CompiledCue
+	local function prepareCue(cue: ScoreCue, _motionScale: number): CueData
 		local keys: { [number]: Keys } = {}
 		for i in drifters do
 			keys[i] = keysOf(cue.variationKey, scene.fixtures[i].id)
 		end
+		return table.freeze({ driftingArcs = table.freeze({ keys = table.freeze(keys) }) })
+	end
+	local function bindCue(_cue: ScoreCue, cueData: CueData): CompiledCue
+		local plan = cueData.driftingArcs
+		assert(plan ~= nil, "DriftingArcsFamily: missing cue data")
+		local keys = plan.keys
 		local scratch = Vec.new(0, 0, 0)
 		return table.freeze({
 			aim = function(
@@ -192,9 +208,17 @@ local function prepare(scene: SceneContext): PreparedScene
 			end,
 		})
 	end
-	return table.freeze({ compile = compile })
+	local function compile(cue: ScoreCue, motionScale: number): CompiledCue
+		return bindCue(cue, prepareCue(cue, motionScale))
+	end
+	return table.freeze({ compile = compile, prepareCue = prepareCue, bindCue = bindCue })
 end
 
-local DriftingArcsFamily: PatternFamily = table.freeze({ valid = valid, prepare = prepare })
+local function prepare(scene: SceneContext): PreparedScene
+	return bind(scene, prepareData(scene))
+end
+
+local DriftingArcsFamily: PatternFamily =
+	table.freeze({ valid = valid, prepare = prepare, prepareData = prepareData, bind = bind })
 
 return DriftingArcsFamily

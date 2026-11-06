@@ -24,6 +24,7 @@
 local ShowTypes = require("./ShowTypes")
 local ShowNames = require("./ShowNames")
 local SceneTypes = require("./SceneTypes")
+local FamilyDataTypes = require("./FamilyDataTypes")
 local PathRate = require("./PathRate")
 local RingPath = require("./RingPath")
 local SceneExtras = require("./SceneExtras")
@@ -38,6 +39,8 @@ type SceneContext = SceneTypes.SceneContext
 type CompiledCue = SceneTypes.CompiledCue
 type PreparedScene = SceneTypes.PreparedScene
 type PatternFamily = SceneTypes.PatternFamily
+type SceneData = FamilyDataTypes.SceneData
+type CueData = FamilyDataTypes.CueData
 type Ring = RingPath.Ring
 type ExtraDef = SceneExtras.ExtraDef
 
@@ -111,19 +114,40 @@ local function measure(scene: SceneContext, ring: Ring, inner: number, depth: nu
 	return table.freeze(worst)
 end
 
-local function prepare(scene: SceneContext): PreparedScene
+local function prepareData(scene: SceneContext): SceneData
 	local spec = scene.spec
 	local ring = RingPath.of(scene.zone)
 	local inner = spec.spreadShare * SceneExtras.value(spec, INNER_SHARE_DEF)
 	local depth = spec.spreadShare - inner
-	local shares = measure(scene, ring, inner, depth)
-	local slots = scene.grouped.slots
-	local period = spec.periodBeats
-	local function compile(cue: ScoreCue, motionScale: number): CompiledCue
+	return table.freeze({
+		breathingCrown = table.freeze({
+			ring = ring,
+			inner = inner,
+			depth = depth,
+			shares = measure(scene, ring, inner, depth),
+		}),
+	})
+end
+
+local function bind(scene: SceneContext, data: SceneData): PreparedScene
+	local constants = data.breathingCrown
+	assert(constants ~= nil, "BreathingCrownFamily: missing scene data")
+	local ring, inner, depth, shares = constants.ring, constants.inner, constants.depth, constants.shares
+	local slots, period = scene.grouped.slots, scene.spec.periodBeats
+	local function prepareCue(cue: ScoreCue, motionScale: number): CueData
 		local g = math.min(motionScale, PathRate.allowedScale(shares, motionScale, motionScale))
 		local reason: Reason? = if g < motionScale then REASON.Downgraded else nil
 		local breath = depth * g
 		local startBeat = cue.startBeat
+		return table.freeze({
+			breathingCrown = table.freeze({ breath = breath, startBeat = startBeat, reason = reason }),
+		})
+	end
+	local function bindCue(_cue: ScoreCue, cueData: CueData): CompiledCue
+		local plan = cueData.breathingCrown
+		assert(plan ~= nil, "BreathingCrownFamily: missing cue data")
+		local breath, startBeat = plan.breath, plan.startBeat
+		local reason: Reason? = plan.reason
 		return table.freeze({
 			aim = function(
 				index: number,
@@ -139,9 +163,17 @@ local function prepare(scene: SceneContext): PreparedScene
 			end,
 		})
 	end
-	return table.freeze({ compile = compile })
+	local function compile(cue: ScoreCue, motionScale: number): CompiledCue
+		return bindCue(cue, prepareCue(cue, motionScale))
+	end
+	return table.freeze({ compile = compile, prepareCue = prepareCue, bindCue = bindCue })
 end
 
-local BreathingCrownFamily: PatternFamily = table.freeze({ valid = valid, prepare = prepare })
+local function prepare(scene: SceneContext): PreparedScene
+	return bind(scene, prepareData(scene))
+end
+
+local BreathingCrownFamily: PatternFamily =
+	table.freeze({ valid = valid, prepare = prepare, prepareData = prepareData, bind = bind })
 
 return BreathingCrownFamily

@@ -21,6 +21,7 @@
 -- ModuleScript at ReplicatedStorage.DalbitClub.Show.SceneTypes. Mirror of studio/club/client/Show/SceneTypes.luau.
 local ShowTypes = require("./ShowTypes")
 local BeatMap = require("./BeatMap")
+local FamilyDataTypes = require("./FamilyDataTypes")
 
 type Fixture = ShowTypes.Fixture
 type RestPose = ShowTypes.RestPose
@@ -62,14 +63,25 @@ export type CompiledCue = {
 	cap: ((index: number, songTime: number, beat: number) -> number)?,
 }
 
--- a scene prepared once: compile binds one cue at one motion scale (1, or the config's calm share)
-export type PreparedScene = { compile: (cue: ScoreCue, motionScale: number) -> CompiledCue }
+-- Plain immutable family plans; none contains closures or mutable playback scratch.
+export type PreparedFamilyScene = FamilyDataTypes.SceneData
+export type PreparedFamilyCue = FamilyDataTypes.CueData
+
+-- prepareCue performs numerical planning; bindCue only constructs evaluators and fresh scratch.
+-- compile composes those same authoritative operations for unbaked/offline consumers.
+export type PreparedScene = {
+	compile: (cue: ScoreCue, motionScale: number) -> CompiledCue,
+	prepareCue: (cue: ScoreCue, motionScale: number) -> PreparedFamilyCue,
+	bindCue: (cue: ScoreCue, data: PreparedFamilyCue) -> CompiledCue,
+}
 
 -- a head pattern family: valid checks the family's own spec needs (Scenes.valid has checked the shared fields),
 -- prepare does its per-scene work. Each family module returns its PatternFamily, frozen.
 export type PatternFamily = {
 	valid: (spec: SceneSpec, zones: { [string]: Zone }) -> boolean,
 	prepare: (scene: SceneContext) -> PreparedScene,
+	prepareData: (scene: SceneContext) -> PreparedFamilyScene,
+	bind: (scene: SceneContext, data: PreparedFamilyScene) -> PreparedScene,
 }
 
 return table.freeze({})
