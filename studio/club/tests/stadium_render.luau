@@ -1413,7 +1413,18 @@ modules.RaveRigVenue = {}
 modules.ClubRave = ClubRave
 modules.ClubWarn = ClubWarn
 modules.RaveShow = RaveShow
-modules.VenueHeadLevels = VenueHeadLevels
+-- the real levels, with the frame's event seen and the flash boost forced while forceBoost is set
+local forceBoost: number? = nil
+local lastEvent: boolean? = nil
+local levelsSeen: any = table.clone(VenueHeadLevels)
+levelsSeen.write = function(h: any, bus: any, key: any, t: number, swell: number, calm: boolean, event: boolean)
+	lastEvent = event
+	VenueHeadLevels.write(h, bus, key, t, swell, calm, event)
+end
+levelsSeen.flashBoost = function(h: any, baseline: boolean, hit: boolean): number?
+	return if forceBoost ~= nil then forceBoost else VenueHeadLevels.flashBoost(h, baseline, hit)
+end
+modules.VenueHeadLevels = levelsSeen
 -- the venue's own event, a Configuration read: the test's switch stands in for it
 local eventOn = false
 modules.VenueEvent = {
@@ -1863,6 +1874,41 @@ end
 check(litCones, "every ribbon is lit at the Beams' ConeBrightness and ConeT, FaceCamera off")
 check(builtOff, "every head's SpotLight and its built core and glow beams stay off while the head is lit")
 check(angled, "every SpotLight's Angle is the Beams' HeadAngle")
+-- a flash's boost: the ribbons' Transparency and Brightness take it, and it goes with the flash
+local BOOST = venue.Rave.Levels.Event.FlashBoost
+forceBoost = BOOST
+render:Fire(1 / 60)
+local boostedLevel = math.round(BOOST * Kit.Detail.BEAM_FADE_STEPS) / Kit.Detail.BEAM_FADE_STEPS
+local boosted = true
+for _, f in manifest.fixtures do
+	local carrier = carrierOf(f.bindingKey)
+	for _, c in if carrier ~= nil then carrier:GetChildren() else {} do
+		if c.ClassName == "Beam" then
+			boosted = boosted
+				and math.abs(c.Brightness - B.ConeBrightness * boostedLevel) < EPS
+				and math.abs(c.Transparency.Keypoints - (1 - (1 - B.ConeT) * boostedLevel)) < EPS
+		end
+	end
+end
+check(boosted, "a flash's boost lifts every ribbon's Brightness and Transparency by the level's FlashBoost")
+forceBoost = nil
+render:Fire(1 / 60)
+local unboosted = true
+for _, f in manifest.fixtures do
+	local carrier = carrierOf(f.bindingKey)
+	for _, c in if carrier ~= nil then carrier:GetChildren() else {} do
+		if c.ClassName == "Beam" then
+			unboosted = unboosted and c.Brightness == B.ConeBrightness
+		end
+	end
+end
+check(unboosted, "with the flash gone every ribbon is back at the Beams' ConeBrightness")
+eventOn = true
+render:Fire(1 / 60)
+check(lastEvent == true, "the venue's event reaches the head levels")
+eventOn = false
+render:Fire(1 / 60)
+check(lastEvent == false, "and goes with the event")
 frame = aimAll(0, 0, 1, { beamWidth = math.rad(B.HeadAngle * 2) })
 render:Fire(1)
 local widthIgnored = true
