@@ -30,11 +30,11 @@
 --                   attributes (per part name or domain); a bars or reveals key with no fixture; a rig with no section,
 --                   for the lines; and, at the first write, the fixtures with no part yet (no Stadium section is one such
 --                   case) and no underside line yet (not streamed in, or the generator's chunk name changed)
---   StadiumStrips.write(s, led, arch, accent, t, steady, level)
+--   StadiumStrips.write(s, led, share, accent, t, steady, level)
 --     ClubRigLed.show over the walls: led the room's levels by key (nil: every wall's own pattern and lift), t the song
---     time, steady ClubRigLed's, level the session's VenueLevel, never off. Then each panel's colour by StepTint: its share
---     arch's accentShares[col] for its domain (RoomLed.sharesOf) toward accent; arch nil gives the built colour. A panel's
---     colour is written only on a step change. No allocation but a colour's first making
+--     time, steady ClubRigLed's, level the session's VenueLevel, never off. Then each panel's colour by StepTint: share of the way
+--     toward accent (the colour key VenueColours.stripTint gives), share nil giving the built colour. A panel's colour is written only on a step
+--     change. No allocation but a colour's first making
 --   StadiumStrips.rest(s): every bound part back at the Transparency and Color it had when bound. A part that leaves goes
 --     back too, so one that returns is bound at its built values
 --   StadiumStrips.counts(s) -> (parts, runs): the parts bound and the tagged runs held
@@ -48,7 +48,6 @@ local ClubWarn = require("./ClubWarn")
 local RoomBus = require("./RoomBus")
 local RigWatch = require("./RigWatch")
 local RoomLed = require("./RoomLed")
-local RoomTypes = require("./Show/RoomTypes")
 local StadiumRigNames = require("./StadiumRigNames")
 local StepTint = require("./StepTint")
 local UndersideMap = require("./UndersideMap")
@@ -451,14 +450,11 @@ local function warnEmpty(s: Strips)
 end
 
 -- every panel's colour this frame (the header's)
-local function writeColours(s: Strips, arch: { RoomTypes.ArchFrame }?, accent: string?)
+local function writeColours(s: Strips, share: number?, accent: string?)
 	local bound, steps, colours = s.bound, s.deps.colorSteps, s.deps.accents
-	local toward = if arch ~= nil then accent else nil
 	for _, wall in s.walls do
-		local shares = if arch ~= nil then RoomLed.sharesOf(arch, wall.key) else nil
 		for _, q in wall.panels do
-			local share = if shares ~= nil then shares[q.col] else nil
-			local col = StepTint.next(bound[q.part].tint, toward, share, steps, colours)
+			local col = StepTint.next(bound[q.part].tint, accent, share, steps, colours)
 			if col ~= nil then
 				q.part.Color = col
 			end
@@ -469,7 +465,7 @@ end
 function StadiumStrips.write(
 	s: Strips,
 	led: { [string]: { number } }?,
-	arch: { RoomTypes.ArchFrame }?,
+	share: number?,
 	accent: string?,
 	t: number,
 	steady: boolean,
@@ -480,7 +476,7 @@ function StadiumStrips.write(
 		warnEmpty(s)
 	end
 	ClubRigLed.show(s.walls, s.deps.look, t, false, steady, level, led)
-	writeColours(s, arch, accent)
+	writeColours(s, share, accent)
 end
 
 function StadiumStrips.rest(s: Strips)

@@ -27,13 +27,14 @@
 --     the head's pose slewed toward the intent (FixturePose.step); when it moves (or after a bind or a carry) every
 --     part's frame at the new pose is appended to parts and frames, for the frame's one BulkMoveTo, and it says true
 --   StadiumHeads.light(h, intent, tint, values, seq)
---     the head's light from the intent and its resolved colour tint (FixturePose.light, into h.lit): the SpotLight on while
+--     the head's light from the intent and its resolved colour tint (FixturePose.light, into h.lit), the lens part's Color
+--     taking the tint while lit: the SpotLight on while
 --     lit, except with values.cones, when it stays off whatever the level, its Brightness values.brightness times the level, its Angle from the intent's beamWidth (the record's angle
 --     for an intent without one, and always with values.cones, so the light matches the drawn cone), and its Color and the beams' tint (Vec3, linear RGB); the beams on while lit, their Transparency seq(values.coreT or values.glowT, level), except with values.cones, when
 --     the drawn cones (StadiumCones) stand in for them and they stay off. Each property is written only when its value
 --     changes; a colour is made only then
 --   StadiumHeads.dark(h, values, seq)
---     the light off (the head's pose kept)
+--     the light off and the lens back in its built Color (the head's pose kept)
 --   StadiumHeads.rest(h, parts, frames)
 --     the pose back to the manifest's rest, every part's frame appended (the carried parts' too)
 -- State: each record's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.StadiumHeads. Mirror
@@ -85,6 +86,8 @@ export type Head = {
 	core: Beam?,
 	glow: Beam?,
 	lit: FixturePose.Light,
+	-- the lens's built Color, which dark puts back (nil: no lens)
+	lensBuilt: Color3?,
 	-- the SpotLight's Angle for an intent with no beamWidth or with cones: the venue's head angle, else its built one
 	builtAngle: number?,
 	-- what was last written: the level, the colour's channels and the angle
@@ -184,6 +187,8 @@ function StadiumHeads.bind(model: Model, fixture: Fixture, old: Head?, warn: War
 	local tiltOff = (panRest :: CFrame):ToObjectSpace(tiltRest)
 	local _, tiltCF = frames(pose, restPose, panRest, tiltOff)
 	local builtAngle = restAngle(spot, old, angle)
+	local kept = if old ~= nil and old.lens == lens then old.lensBuilt else nil
+	local lensBuilt = if kept ~= nil then kept elseif lens ~= nil then lens.Color else nil
 	local h: Head = {
 		model = model,
 		limits = limits,
@@ -202,6 +207,7 @@ function StadiumHeads.bind(model: Model, fixture: Fixture, old: Head?, warn: War
 		glow = glow,
 		builtAngle = builtAngle,
 		lit = { on = false, level = 0, r = 0, g = 0, b = 0, angle = nil },
+		lensBuilt = lensBuilt,
 		level = NEVER,
 		r = NEVER,
 		g = NEVER,
@@ -277,7 +283,7 @@ function StadiumHeads.rest(h: Head, parts: { BasePart }, out: { CFrame })
 	place(h, parts, out)
 end
 
--- the colour on the light and the beams, made only when a channel moved a step
+-- the colour on the light, the beams and the lens, made only when a channel moved a step
 local function colour(h: Head, lit: FixturePose.Light)
 	if lit.r == h.r and lit.g == h.g and lit.b == h.b then
 		return
@@ -286,6 +292,9 @@ local function colour(h: Head, lit: FixturePose.Light)
 	local c = Color3.new(lit.r, lit.g, lit.b)
 	if h.spot ~= nil then
 		h.spot.Color = c
+	end
+	if h.lens ~= nil then
+		h.lens.Color = c
 	end
 	if h.core ~= nil and h.glow ~= nil then
 		local s = ColorSequence.new(c)
@@ -327,6 +336,11 @@ end
 
 function StadiumHeads.dark(h: Head, values: Values, seq: Seq)
 	level(h, false, 0, values, seq)
+	local lens, built = h.lens, h.lensBuilt
+	if lens ~= nil and built ~= nil and h.r ~= NEVER then
+		lens.Color = built
+		h.r, h.g, h.b = NEVER, NEVER, NEVER
+	end
 end
 
 return table.freeze(StadiumHeads)
