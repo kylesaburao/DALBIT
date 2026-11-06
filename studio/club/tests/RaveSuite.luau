@@ -54,6 +54,7 @@ local RAVE_PARTS = table.freeze({
 	"LaserAims",
 	"RaveRigLoop",
 	"RaveRigHaze",
+	"DjLight",
 	"RaveRigDj",
 	"RaveRigSession",
 	"RigClub",

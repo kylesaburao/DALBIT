@@ -182,14 +182,17 @@ test("the venue's event takes the level to Event; level is nil with no track and
 	local bus, _, levels = rig({})
 	VenueHeadLevels.write(levels, bus, HARD_KEY, START, 0, false, true)
 	truthy(VenueHeadLevels.level(levels) == ClubRave.EVENT, "the event's level is Event")
+	truthy(VenueHeadLevels.state(levels) == levels.headCues.state, "state is the heads' own with a level")
 	VenueHeadLevels.write(levels, bus, HARD_KEY, START, 0, false, false)
 	truthy(VenueHeadLevels.level(levels) == ClubRave.RAVE, "no event: a hard track's level is Rave")
 	VenueHeadLevels.write(levels, bus, CLUB_KEY, START, 0, false, false)
 	truthy(VenueHeadLevels.level(levels) == ClubRave.CLUB, "no event: a festival track's level is Club")
 	VenueHeadLevels.write(levels, bus, HARD_KEY, START, 0, true, true)
 	truthy(VenueHeadLevels.level(levels) == nil, "reduce motion has no level")
+	truthy(VenueHeadLevels.state(levels) == nil, "reduce motion has no state")
 	VenueHeadLevels.write(levels, bus, nil, START, 0, false, true)
 	truthy(VenueHeadLevels.level(levels) == nil, "no track has no level")
+	truthy(VenueHeadLevels.state(levels) == nil, "no track has no state")
 end)
 
 -- the heads' levels alone over a whole track at the level (one head: the flash grid is every head's): the most onsets of
