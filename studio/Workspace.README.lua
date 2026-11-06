@@ -2550,7 +2550,17 @@ does not build them, so the Building snapshot is unchanged.
         drawn by VenueStage at its controller's speed and beat lock; offline
         test venuedance.luau), VenueConfig (publishes the venue's
         Configuration, its tracks' tempos and cue maps, for its clients;
-        offline test venueconfig.luau),
+        offline test venueconfig.luau), VenueFloor (the crowd's walks and
+        spots: dancers drift among free spots, walk back when pushed past
+        SpotReach and face the floor's centre, on DanceStint, ClubLifeDancer's
+        one stint rule; Crowd.DriftRoom limits the spots a drift uses so the
+        crowd stays dense), ClubCrowdThrow (a dancer's throw on a peak, both
+        venues), DjMix (DjOnAir and DjMixEnd for the deck DJ's gear acts,
+        both venues; the clients' DjGear follows the player's venue through
+        DjGearVenue and DjGearConfig), DjScreens and DjScreenLevels (each DJ
+        screen near the camera shows a level meter and a scrolling waveform
+        from the venue's shared beat, both venues, Kit.DjScreens, held under
+        Kit.Detail.FLASH_MAX_RATE: a pulse decays and never fills its row),
         VenueSignals (the level attribute and the clock), VenueLooks (a
         venue's look list by name), ClubLifeLevel and ClubLifeExtras
         (ECLIPSE's level and its extras), ClubLifeExit (the lift front's
