@@ -12,7 +12,8 @@
 --     projectors  one per Production.Fixtures row whose Family is Names.Family.Laser, in the rows' order: id its
 --                 BindingKey (the built fixture model's Name), rayCount Production.LaserBeams (the built fan's Target
 --                 count), coordinate its Azimuth as a share of a turn (SeoulManifest's ring phase), side -1 for the
---                 first half turn and +1 for the second, so the bowl's two halves mirror across its 0 to 180 axis
+--                 first half turn and +1 for the second, so the bowl's two halves mirror across its 0 to 180 axis; tower
+--                 its Pylon on a Wall or Speaker row (Names.LaserAim), the lasers that draw tower shapes, else nil
 --     domains     the Production.ArchDomains rows (the rig's LED strip runs), then the Towers.ArchDomains rows (the
 --                 tower lines), each topology narrowed through
 --                 Show/RoomNames.DomainTopology, a row naming none left out, warned; then, last, the bars' domain
@@ -85,7 +86,8 @@ local function phaseOf(azimuth: number): number
 end
 
 local function projectorsOf(plan: PlanInput): { Projector }
-	local laser, rays = plan.Production.Names.Family.Laser, plan.Production.LaserBeams
+	local names = plan.Production.Names
+	local laser, rays = names.Family.Laser, plan.Production.LaserBeams
 	local out: { Projector } = {}
 	for _, row: FixtureRow in plan.Production.Fixtures do
 		if row.Family == laser then
@@ -95,6 +97,7 @@ local function projectorsOf(plan: PlanInput): { Projector }
 				rayCount = rays,
 				coordinate = phase,
 				side = if phase < HALF_TURN then SIDE_FIRST else SIDE_SECOND,
+				tower = if row.Aim == names.LaserAim.Wall or row.Aim == names.LaserAim.Speaker then row.Pylon else nil,
 			})
 		end
 	end

@@ -1,0 +1,563 @@
+--!strict
+-- Offline tests for the high-energy laser patterns (studio/club/client/Show/PatternPlan.luau, and rapid_fire and
+-- tower_shapes in Lasers.luau and LaserLooks.luau): which phrases take a pattern, the turns, the short stretch and
+-- BASELINE keeping their own look, 16ths slowed at the cap, onsets on a span's grid; rapid_fire's four groups, its white
+-- hits, a refused step staying dark, reduced motion's steady form, and that it allocates nothing; tower_shapes' cut, refire,
+-- order, wave, dark projectors and reduced motion. Run from the repo root:
+--     luau studio/club/tests/show/patternplan.luau
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. The tests use their
+-- own small parameters, so the expectations don't move when the venue's Kit is tuned.
+local Beat = require("../../client/Show/Beat")
+local Lasers = require("../../client/Show/Lasers")
+local PatternPlan = require("../../client/Show/PatternPlan")
+local RoomCue = require("../../client/Show/RoomCue")
+local RoomNames = require("../../client/Show/RoomNames")
+local RoomTypes = require("../../client/Show/RoomTypes")
+local ShowNames = require("../../client/Show/ShowNames")
+local ShowTypes = require("../../client/Show/ShowTypes")
+
+type LaserRow = RoomTypes.LaserRow
+type LaserParams = RoomTypes.LaserParams
+type LaserPatternParams = RoomTypes.LaserPatternParams
+type RoomContext = RoomTypes.RoomContext
+type Projector = RoomTypes.Projector
+type Onset = RoomTypes.Onset
+
+local LOOK = RoomNames.LaserLook
+local REL = RoomNames.Relationship
+local ROLE = RoomNames.ColourRole
+local GROUP = RoomNames.FireGroup
+local LABEL = ShowNames.SectionLabel
+local SCENE = ShowNames.SceneId
+
+-- the tests' tempo: seconds a beat at 120, 16ths within a cap of CAP_FAST and past CAP_SLOW
+local BEAT_SECONDS = 0.5
+local CAP_FAST, CAP_SLOW = 10, 6
+local PHRASE = 32
+local BAR = 4
+local TRACK_BEATS = 256
+local ALLOC_RUNS = 2000
+local ALLOC_MARGIN_KB = 1
+local TOLERANCE = 1e-9
+
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(function(): unknown
+		fn()
+		return nil
+	end)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function check(cond: boolean, what: string)
+	if not cond then
+		error(what, 2)
+	end
+end
+
+local PATTERNS: LaserPatternParams = {
+	minEnergy = 0.8,
+	fastEnergy = 0.9,
+	dropShare = 0.5,
+	minBeats = 8,
+	fastStep = 0.25,
+	slowStep = 0.5,
+	fireDuty = 0.5,
+	hitEvery = 2,
+	firePeriod = 8,
+	fireRelationship = REL.RingChase,
+	fireGroups = { GROUP.Chase, GROUP.Alternate, GROUP.Random, GROUP.Burst },
+	groupBars = 2,
+	chaseSectors = 4,
+	alternateSectors = 4,
+	randomShare = 0.3,
+	shapeOffsets = { 1, 2, 3, 4 },
+	shapeBars = 4,
+	cutBeats = 1,
+	whiteBeats = 0.25,
+	scanBeats = 8,
+	calmDim = 0.25,
+	calmFadeBeats = 2,
+}
+
+local function laserParams(): LaserParams
+	local widths: { [RoomTypes.LaserLook]: number } = { [LOOK.RapidFire] = 1, [LOOK.TowerShapes] = 1 }
+	return {
+		fadeBeats = 2,
+		floor = 0.2,
+		peak = 0.9,
+		spreadShare = 0.4,
+		curtainSpread = 0.1,
+		scanAmplitude = 0.5,
+		driftAmplitude = 0.1,
+		baseTilt = 0.2,
+		tiltAmplitude = 0.3,
+		fanClosing = 0.5,
+		latticeCrossing = 0.3,
+		tunnelRadius = 0.3,
+		tunnelCenterY = 0.5,
+		gateStepBeats = 1,
+		gateWidthBeats = 0.5,
+		stabAttackBeats = 0.25,
+		stabDecayBeats = 1,
+		heartbeatSpacingBeats = 0.5,
+		chaseGroupSize = 2,
+		stackEdge = 0.25,
+		bloomStartShare = 0.1,
+		bloomEndShare = 0.6,
+		calmShare = 0.25,
+		onsetPriority = 1,
+		widths = widths,
+		accentRest = true,
+		patterns = PATTERNS,
+	}
+end
+
+-- a 120 BPM track of 8 phrases, with these (startBeat, endBeat, label, energy) sections
+local function analysisOf(sections: { ShowTypes.Section }): ShowTypes.TrackAnalysis
+	local beats: { number } = {}
+	for i = 0, TRACK_BEATS do
+		beats[i + 1] = i * BEAT_SECONDS
+	end
+	local downbeats: { number }, phrases: { number } = {}, {}
+	for b = 0, TRACK_BEATS - 1, BAR do
+		table.insert(downbeats, b)
+	end
+	for b = 0, TRACK_BEATS - 1, PHRASE do
+		table.insert(phrases, b)
+	end
+	return {
+		key = "test",
+		revision = 1,
+		duration = TRACK_BEATS * BEAT_SECONDS,
+		beats = beats,
+		firstBeat = 0,
+		downbeats = downbeats,
+		phrases = phrases,
+		sections = sections,
+		curves = {} :: any,
+		missing = {},
+	}
+end
+
+local function section(a: number, b: number, label: ShowTypes.SectionLabel, energy: number): ShowTypes.Section
+	return { startBeat = a, endBeat = b, label = label, energy = energy, confidence = 1 }
+end
+
+local function roomRow(rapid: RoomTypes.LaserRapid?): RoomTypes.RoomRow
+	local row: any = {
+		laser = {
+			look = LOOK.Pendulum,
+			relationship = REL.Identical,
+			periodBeats = 4,
+			activeShare = 0.4,
+			rapid = rapid,
+		},
+	}
+	return row
+end
+
+local function scoreOf(cues: { { any } }): ShowTypes.ShowScore
+	local list: { ShowTypes.ScoreCue } = {}
+	for i, c in cues do
+		list[i] = {
+			id = "c" .. i,
+			sceneId = c[1],
+			startBeat = c[2],
+			endBeat = c[3],
+			variation = 0,
+			variationKey = "k",
+		}
+	end
+	local score: any = { cues = list }
+	return score
+end
+
+local function planOf(
+	sections: { ShowTypes.Section },
+	cues: { { any } },
+	rows: { [ShowTypes.SceneId]: RoomTypes.RoomRow },
+	hard: boolean,
+	peaks: { number },
+	maxRate: number
+): (PatternPlan.Plan, RoomTypes.BeatClock)
+	local analysis = analysisOf(sections)
+	local clock = Beat.build(analysis, BAR)
+	assert(clock.ok, "clock")
+	local made = RoomCue.new(scoreOf(cues), clock.value.map, rows)
+	assert(made.ok, "cues")
+	local plan = PatternPlan.compile({
+		analysis = analysis,
+		clock = clock.value,
+		cues = made.value,
+		peakBeats = peaks,
+		hard = hard,
+		params = PATTERNS,
+		maxRate = maxRate,
+	})
+	assert(plan.ok, "plan")
+	return plan.value, clock.value
+end
+
+-- a plain row over the whole track, the sections' energy 1 in drops and low elsewhere
+local ROWS = { [SCENE.Tidal] = roomRow(nil), [SCENE.Hammer] = roomRow({ minEnergy = 0.5 }) }
+local WHOLE = { { SCENE.Tidal, 0, TRACK_BEATS } }
+
+local function patternAt(plan: PatternPlan.Plan, beat: number): RoomTypes.LaserLook?
+	local row = PatternPlan.rowAt(plan, beat)
+	return if row ~= nil then row.look else nil
+end
+
+test("pick reads a peak, a rapid row's bar, and drop or hard at minEnergy", function()
+	check(PatternPlan.pick(PATTERNS, nil, false, false, true, 0), "a peak always")
+	check(PatternPlan.pick(PATTERNS, { minEnergy = 0.5 }, false, false, false, 0.5), "rapid at its bar")
+	check(not PatternPlan.pick(PATTERNS, { minEnergy = 0.5 }, false, false, false, 0.49), "rapid under it")
+	check(PatternPlan.pick(PATTERNS, nil, false, true, false, 0.8), "drop at the bar")
+	check(not PatternPlan.pick(PATTERNS, nil, false, true, false, 0.79), "drop under it")
+	check(PatternPlan.pick(PATTERNS, nil, true, false, false, 0.8), "hard at the bar")
+	check(not PatternPlan.pick(PATTERNS, nil, false, false, false, 1), "a plain club phrase never")
+end)
+
+test("drop phrases take turns, the rest keep their look, and the energy is a share of the track's top", function()
+	local plan = planOf({
+		section(0, 64, LABEL.Main, 0.1),
+		section(64, 128, LABEL.Drop, 0.5),
+		section(128, 160, LABEL.Main, 0.5),
+		section(160, 256, LABEL.Drop, 0.2),
+	}, WHOLE, ROWS, false, {}, CAP_FAST)
+	check(patternAt(plan, 10) == nil, "a quiet main")
+	check(patternAt(plan, 70) == LOOK.RapidFire, "first turn fires")
+	check(patternAt(plan, 100) == LOOK.TowerShapes, "second turn draws")
+	check(patternAt(plan, 130) == nil, "a loud main in a club track")
+	check(patternAt(plan, 170) == nil, "a drop under the bar of the track's top")
+end)
+
+test("a hard track's loud phrases take turns; a rapid row plays under the bar; a peak plays at any energy", function()
+	local sections = { section(0, 128, LABEL.Main, 0.5), section(128, 256, LABEL.Main, 0.3) }
+	local hard = planOf(sections, WHOLE, ROWS, true, {}, CAP_FAST)
+	check(patternAt(hard, 10) == LOOK.RapidFire and patternAt(hard, 40) == LOOK.TowerShapes, "hard's turns")
+	check(patternAt(hard, 130) == nil, "hard under the bar")
+	local rapid = planOf(sections, { { SCENE.Hammer, 0, TRACK_BEATS } }, ROWS, false, {}, CAP_FAST)
+	check(patternAt(rapid, 130) ~= nil, "a rapid row at 0.6 of the top")
+	local peak = planOf(sections, WHOLE, ROWS, false, { 140 }, CAP_FAST)
+	check(patternAt(peak, 130) == LOOK.RapidFire and patternAt(peak, 170) == nil, "the peak's phrase alone")
+end)
+
+test("a short stretch and BASELINE keep their own look, and a phrase's stretches share a turn", function()
+	local cues = {
+		{ SCENE.Baseline, 0, 32 },
+		{ SCENE.Ignition, 32, 36 },
+		{ SCENE.Tidal, 36, 64 },
+		{ SCENE.Hammer, 64, TRACK_BEATS },
+	}
+	local rows = table.clone(ROWS)
+	rows[SCENE.Ignition] = roomRow(nil)
+	local plan = planOf({ section(0, TRACK_BEATS, LABEL.Drop, 0.5) }, cues, rows, false, {}, CAP_FAST)
+	check(patternAt(plan, 5) == nil, "BASELINE")
+	check(patternAt(plan, 33) == nil, "the landing")
+	check(patternAt(plan, 40) == LOOK.RapidFire, "the rest of its phrase")
+	check(patternAt(plan, 70) == LOOK.TowerShapes, "the next phrase's turn")
+	local row = PatternPlan.rowAt(plan, 40) :: LaserRow
+	local span = row.span :: RoomTypes.LaserSpan
+	check(span.anchorBeat == 32 and span.startBeat == 36 and span.endBeat == 64, "the stretch's span")
+	check(span.restShare == 0.4, "the scene's own share")
+end)
+
+test("the step: 16ths at high energy, 8ths lower, and a 16th past the cap plays as an 8th", function()
+	local sections =
+		{ section(0, 128, LABEL.Drop, 1), section(128, 192, LABEL.Drop, 0.85), section(192, 256, LABEL.Main, 0) }
+	local plan = planOf(sections, WHOLE, ROWS, false, {}, CAP_FAST)
+	local fast = (PatternPlan.rowAt(plan, 5) :: LaserRow).span :: RoomTypes.LaserSpan
+	check(fast.stepBeats == PATTERNS.fastStep, "16ths inside the cap")
+	local low = (PatternPlan.rowAt(plan, 130) :: LaserRow).span :: RoomTypes.LaserSpan
+	check(low.stepBeats == PATTERNS.slowStep, "8ths at the lower energy")
+	local capped = planOf(sections, WHOLE, ROWS, false, {}, CAP_SLOW)
+	local slowed = (PatternPlan.rowAt(capped, 5) :: LaserRow).span :: RoomTypes.LaserSpan
+	check(slowed.stepBeats == PATTERNS.slowStep, "16ths at 8 a second past a cap of 6")
+end)
+
+test("invalid params and a zero cap are refused; the plan is seek-free and frozen", function()
+	local analysis = analysisOf({ section(0, TRACK_BEATS, LABEL.Drop, 1) })
+	local clock = Beat.build(analysis, BAR)
+	assert(clock.ok, "clock")
+	local made = RoomCue.new(scoreOf(WHOLE), clock.value.map, ROWS)
+	assert(made.ok, "cues")
+	local bad = table.clone(PATTERNS)
+	bad.fireGroups = {}
+	local input: PatternPlan.PlanInput = {
+		analysis = analysis,
+		clock = clock.value,
+		cues = made.value,
+		peakBeats = {},
+		hard = false,
+		params = bad,
+		maxRate = CAP_FAST,
+	}
+	check(not PatternPlan.compile(input).ok, "no groups")
+	input.params, input.maxRate = PATTERNS, 0
+	check(not PatternPlan.compile(input).ok, "no cap")
+	input.maxRate = CAP_FAST
+	local plan = PatternPlan.compile(input)
+	assert(plan.ok, "plan")
+	check(table.isfrozen(plan.value.spans), "frozen")
+end)
+
+-- the rig: 4 projectors round the ring, 2 of them on towers, 4 rays each
+local PROJECTORS: { Projector } = {
+	{ id = "a", rayCount = 4, coordinate = 0, side = -1, tower = 1 },
+	{ id = "b", rayCount = 4, coordinate = 0.25, side = -1 },
+	{ id = "c", rayCount = 4, coordinate = 0.5, side = 1, tower = 2 },
+	{ id = "d", rayCount = 4, coordinate = 0.75, side = 1 },
+}
+
+local function newRig(): Lasers.LaserRig
+	local rig = Lasers.new(PROJECTORS)
+	assert(rig.ok, "rig")
+	return rig.value
+end
+
+local function context(beat: number, reduce: boolean): RoomContext
+	return {
+		songTime = beat * BEAT_SECONDS,
+		beat = beat,
+		beatSeconds = BEAT_SECONDS,
+		cueStartBeat = 0,
+		cueEndBeat = TRACK_BEATS,
+		variation = 0,
+		accent = RoomNames.Accent.AccentA,
+		allAccent = false,
+		energy = 1,
+		reduceMotion = reduce,
+		flashMaxRate = CAP_FAST,
+	}
+end
+
+local function spanRow(
+	look: RoomTypes.LaserLook,
+	step: number,
+	startBeat: number,
+	endBeat: number,
+	first: number
+): LaserRow
+	local span: RoomTypes.LaserSpan = {
+		anchorBeat = 32,
+		startBeat = startBeat,
+		endBeat = endBeat,
+		stepBeats = step,
+		groupBeats = 8,
+		firstShape = first,
+		restShare = 0.5,
+	}
+	return { look = look, relationship = REL.RingChase, periodBeats = 8, activeShare = 1, span = span }
+end
+
+local FIRE = spanRow(LOOK.RapidFire, 0.25, 32, 64, 0)
+
+local function litCount(rig: Lasers.LaserRig): number
+	local lit = 0
+	for _, frame in Lasers.frames(rig) do
+		for _, ray in frame.rays do
+			if ray.intensity > 0 then
+				lit += 1
+			end
+		end
+	end
+	return lit
+end
+
+-- a beat of the group the variation's offset leaves at this many group holds in, inside a step's on share
+local function groupsSeen(rig: Lasers.LaserRig, p: LaserParams): { [string]: boolean }
+	local seen: { [string]: boolean } = {}
+	for hold = 0, 3 do
+		local beat = 32 + hold * 8
+		check(Lasers.evaluate(rig, FIRE, context(beat, false), p, nil), "evaluates")
+		seen[rig.state.fireGroup] = true
+	end
+	return seen
+end
+
+test("rapid_fire's groups: all four in turn, each lighting its own rays and moving by step", function()
+	local rig, p = newRig(), laserParams()
+	local seen = groupsSeen(rig, p)
+	for _, name in { GROUP.Chase, GROUP.Alternate, GROUP.Random, GROUP.Burst } do
+		check(seen[name] == true, "plays " .. name)
+	end
+	-- pick each group's beat and read the rays
+	for hold = 0, 3 do
+		local beat = 32 + hold * 8
+		Lasers.evaluate(rig, FIRE, context(beat, false), p, nil)
+		local group = rig.state.fireGroup
+		local total = litCount(rig)
+		if group == GROUP.Burst then
+			check(total == 16, "burst lights every ray")
+		elseif group == GROUP.Chase then
+			check(total == 4, "the chase lights one sector of four")
+		elseif group == GROUP.Alternate then
+			check(total == 8, "alternate lights half")
+		end
+		local first = Lasers.frames(rig)[1].rays[1].intensity
+		Lasers.evaluate(rig, FIRE, context(beat + 0.25, false), p, nil)
+		if group == GROUP.Chase or group == GROUP.Alternate then
+			check(Lasers.frames(rig)[1].rays[1].intensity ~= first, group .. " moves on the next step")
+		end
+	end
+end)
+
+test("rapid_fire: off between steps, sweeping while it fires, white on hits, the rest accent; seekable", function()
+	local rig, p = newRig(), laserParams()
+	local burst = 32
+	for hold = 0, 3 do
+		Lasers.evaluate(rig, FIRE, context(32 + hold * 8, false), p, nil)
+		if rig.state.fireGroup == GROUP.Burst then
+			burst = 32 + hold * 8
+		end
+	end
+	Lasers.evaluate(rig, FIRE, context(burst + 0.2, false), p, nil)
+	check(litCount(rig) == 0, "off after fireDuty of the step")
+	Lasers.evaluate(rig, FIRE, context(burst + 0.26, false), p, nil)
+	local x1 = Lasers.frames(rig)[1].rays[1].x
+	check(litCount(rig) == 16, "on at the next step")
+	local onRole = Lasers.frames(rig)[1].rays[1].role
+	check(onRole == ROLE.Accent, "an off-hit step in the accent")
+	Lasers.evaluate(rig, FIRE, context(burst + 1.01, false), p, nil)
+	check(Lasers.frames(rig)[1].rays[1].x ~= x1, "the beams sweep on")
+	local atHit = burst + (2 - (burst - 32) % 2) % 2
+	Lasers.evaluate(rig, FIRE, context(atHit + 0.01, false), p, nil)
+	check(Lasers.frames(rig)[1].rays[1].role == ROLE.ImpactWhite, "white on a hit")
+	check(Lasers.frames(rig)[1].shape == nil, "fire has no shape")
+	Lasers.evaluate(rig, FIRE, context(burst + 0.26, false), p, nil)
+	local again = newRig()
+	Lasers.evaluate(again, FIRE, context(burst + 0.26, false), p, nil)
+	check(again.frames[1].rays[1].x == Lasers.frames(rig)[1].rays[1].x, "the same beat reads the same")
+end)
+
+test("rapid_fire: a refused step stays dark; reduced motion is steady with no onset and calm motion", function()
+	local rig, p = newRig(), laserParams()
+	Lasers.evaluate(rig, FIRE, context(32.01, false), p, function(_t: number): boolean
+		return false
+	end)
+	check(litCount(rig) == 0, "refused")
+	local lits: { number } = {}
+	for i = 0, 8 do
+		Lasers.evaluate(rig, FIRE, context(32 + i * 0.11, true), p, function(_t: number): boolean
+			return false
+		end)
+		lits[i + 1] = litCount(rig)
+		check(Lasers.frames(rig)[1].rays[1].role == ROLE.Accent, "no white")
+	end
+	for _, lit in lits do
+		check(lit == 8, "restShare of the rays hold steady")
+	end
+	local calm = newRig()
+	Lasers.evaluate(calm, FIRE, context(32, true), p, nil)
+	check(calm.frames[1].brightness == 1, "no fade")
+end)
+
+test("rapid_fire and tower_shapes allocate nothing per frame", function()
+	local rig, p = newRig(), laserParams()
+	local shapes = spanRow(LOOK.TowerShapes, 16, 32, 64, 0)
+	local ctx = context(32, false)
+	Lasers.evaluate(rig, FIRE, ctx, p, nil)
+	Lasers.evaluate(rig, shapes, ctx, p, nil)
+	collectgarbage("collect")
+	local before = collectgarbage("count")
+	for i = 1, ALLOC_RUNS do
+		ctx.beat = 32 + (i % 128) * 0.25
+		ctx.songTime = ctx.beat * BEAT_SECONDS
+		Lasers.evaluate(rig, if i % 2 == 0 then FIRE else shapes, ctx, p, nil)
+	end
+	local grown = collectgarbage("count") - before
+	check(grown <= ALLOC_MARGIN_KB, "allocated " .. grown .. " KB")
+end)
+
+test("the onsets: one per step on the anchor's grid, inside the span", function()
+	local p = laserParams()
+	local out: { Onset } = {}
+	local function beatTime(b: number): number
+		return b * BEAT_SECONDS
+	end
+	local row = spanRow(LOOK.RapidFire, 0.5, 36, 40, 0)
+	check(Lasers.onsets(row, p, 36, 40, beatTime, out) == 8, "8 8ths in 4 beats")
+	check(out[1].time == 36 * BEAT_SECONDS, "from the span's start")
+	local shapes: { Onset } = {}
+	local draw = spanRow(LOOK.TowerShapes, 16, 36, 64, 0)
+	check(Lasers.onsets(draw, p, 36, 64, beatTime, shapes) == 2, "the span's start and its one change")
+	check(shapes[1].time == 36 * BEAT_SECONDS and shapes[2].time == 48 * BEAT_SECONDS, "on the anchor's grid")
+end)
+
+test(
+	"tower_shapes: the order, cut a beat before the bar, white on the refire, others dark, a wave round the ring",
+	function()
+		local rig, p = newRig(), laserParams()
+		local row = spanRow(LOOK.TowerShapes, 16, 32, 80, 1)
+		local frames = Lasers.frames(rig)
+		local function at(beat: number): RoomTypes.LaserShape
+			check(Lasers.evaluate(rig, row, context(beat, false), p, nil), "evaluates")
+			return frames[1].shape :: RoomTypes.LaserShape
+		end
+		local refire = at(32.1)
+		check(refire.offset == 2 and refire.level == 1 and refire.white, "the refire")
+		check(frames[1].rays[1].role == ROLE.ImpactWhite and frames[1].rays[1].intensity == 1, "its rays carry it")
+		check(frames[2].shape == nil and frames[2].brightness == 0 and not frames[2].rays[1].valid, "others dark")
+		check(frames[4].rays[2].intensity == 0, "others have every ray dark")
+		local held = at(40)
+		check(held.level == 1 and not held.white and frames[1].rays[1].role == ROLE.Accent, "held in the accent")
+		local a = (frames[1].shape :: RoomTypes.LaserShape).scan
+		local c = (frames[3].shape :: RoomTypes.LaserShape).scan
+		check(math.abs(a - c) > TOLERANCE, "the two towers scan on different phases")
+		check(a >= 0 and a <= 1 and c >= 0 and c <= 1, "scan in [0, 1]")
+		check(at(46.9).level == 1, "still lit before the cut")
+		local cut = at(47.5)
+		check(cut.level == 0 and cut.offset == 2, "the cut keeps the shape")
+		local next = at(48)
+		check(next.offset == 3 and next.level == 1 and next.white, "the next refires on the downbeat")
+		check(at(79.5).level == 1, "no cut at the span's end")
+		local other = at(70)
+		check(other.offset == 4, "in order, from the span's first")
+		Lasers.evaluate(rig, spanRow(LOOK.RapidFire, 0.25, 32, 64, 0), context(40, false), p, nil)
+		check(frames[1].shape == nil, "another look clears the shape")
+	end
+)
+
+test("tower_shapes: a refused refire has no cut and no white", function()
+	local rig, p = newRig(), laserParams()
+	local row = spanRow(LOOK.TowerShapes, 16, 32, 80, 0)
+	local function no(_t: number): boolean
+		return false
+	end
+	Lasers.evaluate(rig, row, context(47.5, false), p, no)
+	check((rig.frames[1].shape :: RoomTypes.LaserShape).level == 1, "no cut")
+	Lasers.evaluate(rig, row, context(48.1, false), p, no)
+	check(not (rig.frames[1].shape :: RoomTypes.LaserShape).white, "no white")
+end)
+
+test("tower_shapes under reduced motion: no cut, no white, a dim change, a slower scan", function()
+	local rig, p = newRig(), laserParams()
+	local row = spanRow(LOOK.TowerShapes, 16, 32, 80, 0)
+	local frames = rig.frames
+	local lowest = 1
+	for i = 0, 96 do
+		Lasers.evaluate(rig, row, context(32 + i * 0.5, true), p, nil)
+		local shape = frames[1].shape :: RoomTypes.LaserShape
+		check(not shape.white, "no white")
+		lowest = math.min(lowest, shape.level)
+	end
+	check(math.abs(lowest - PATTERNS.calmDim) < TOLERANCE, "dims to calmDim at a change, no lower")
+	Lasers.evaluate(rig, row, context(40, true), p, nil)
+	local calm = (frames[1].shape :: RoomTypes.LaserShape).scan
+	Lasers.evaluate(rig, row, context(40, false), p, nil)
+	local full = (frames[1].shape :: RoomTypes.LaserShape).scan
+	check(calm ~= full, "comfort's motion scales the scan")
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("patternplan: " .. table.concat(failed, ", "))
+end
