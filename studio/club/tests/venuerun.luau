@@ -8,7 +8,7 @@
 --   - the stadium glue from StadiumFixture: the geometry read from the plan module's table at the entry's path (list
 --     points too, raised by a base height), its malformed fields refused, the venue from the entry (ClubLifeVenue.new
 --     on the fixture's sound), the cast resolved by look name (a missing name reported), and both runners built from
---     the data and run: the crowd ramps to the fixture's Low and the seven DJs stand at their counters;
+--     the data and run: the crowd ramps to the fixture's Low and the DJs on stage stand at their counters;
 --   - the one seed rule: the crowd's seed is KeyedRandom.hash of the venue id, the DJs' the id itself.
 -- Run from the repo root:
 --     luau studio/club/tests/venuerun.luau
@@ -394,7 +394,7 @@ test("the stadium glue: the venue, the cast by name and both runners from Stadiu
 		},
 	})
 	check(djRunner ~= nil, "the DJs' runner: " .. tostring(reason))
-	eq(spawned, 1 + #VENUE.Djs.Cast.Hype, "the seven DJs stand at their counters")
+	eq(spawned, VENUE.Djs.OnStage, "the DJs on stage stand at their counters")
 	local noValues = VenueRun.djs({
 		id = VENUE.Id,
 		djs = { Rotation = VENUE.Djs.Rotation },
