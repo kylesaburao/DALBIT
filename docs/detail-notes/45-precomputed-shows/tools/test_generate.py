@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Generator-specific checks: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s docs/detail-notes/45-precomputed-shows/tools -p 'test_*.py'."""
+import importlib.util
+import json
+import math
+from pathlib import Path
+import struct
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+SPEC = importlib.util.spec_from_file_location("generate", Path(__file__).with_name("generate.py"))
+GENERATOR = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(GENERATOR)
+
+
+class GeneratorTests(unittest.TestCase):
+    def test_luau_literals_preserve_double_values_and_sentinels(self):
+        numbers = [0.0, -0.0, math.nextafter(1.0, 2.0), 5e-324, 1.7976931348623157e308, -3.141592653589793]
+        expression = GENERATOR.literal(numbers)
+        source = "local values=" + expression + '\nfor _,value in values do print(string.format("%.17g",value)) end\n'
+        source += "local inf=" + GENERATOR.literal({GENERATOR.NUMBER_TAG: "positiveInfinity"}) + "\nassert(inf==math.huge)\n"
+        source += "local inf=" + GENERATOR.literal({GENERATOR.NUMBER_TAG: "negativeInfinity"}) + "\nassert(inf==-math.huge)\n"
+        source += "local text=" + GENERATOR.literal('line\ncontrol\x01 달빛 " \\') + '\nassert(string.byte(text,13)==1)\n'
+        with tempfile.TemporaryDirectory() as temp:
+            script = Path(temp) / "numbers.luau"
+            script.write_text(source)
+            result = subprocess.run(["luau", str(script)], text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        actual = [float(value) for value in result.stdout.splitlines()]
+        self.assertEqual([struct.pack("d", value) for value in actual], [struct.pack("d", value) for value in numbers])
+        with self.assertRaises(ValueError):
+            GENERATOR.literal(float("nan"))
+
+    def test_dependency_digest_changes_with_input_bytes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "compiler.luau"
+            source.write_text("return 1\n")
+            with patch.object(GENERATOR, "REPO", root), patch.object(GENERATOR, "dependency_paths", return_value=[source]):
+                first = GENERATOR.dependency_state()
+                self.assertEqual(first, GENERATOR.dependency_state())
+                source.write_text("return 2\n")
+                self.assertNotEqual(first[1], GENERATOR.dependency_state()[1])
+
+    def test_check_rejects_missing_stale_modified_and_incomplete_packages(self):
+        coverage = [{"venueId": "hanmadang", "keys": ["StadiumBigRoomHouseD"], "policies": []}]
+        prepared = [{"data": {"venueId": "hanmadang", "trackKey": "StadiumBigRoomHouseD", "duration": 1}, "analysisRevision": 2}]
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest, output = root / "manifest.json", root / "output"
+            with patch.object(GENERATOR, "OUTPUT", output), patch.object(GENERATOR, "MANIFEST", manifest), patch.object(GENERATOR, "dependency_state", return_value=({"compiler": "hash"}, "digest")), patch.object(GENERATOR, "run_compiler", return_value=(coverage, [])):
+                with self.assertRaises(FileNotFoundError):
+                    GENERATOR.check_package(True)
+                GENERATOR.write_package(coverage, prepared, True)
+                first_bytes = {p.name: p.read_bytes() for p in output.iterdir()}
+                first_manifest = manifest.read_bytes()
+                GENERATOR.write_package(coverage, prepared, True)
+                self.assertEqual(first_bytes, {p.name: p.read_bytes() for p in output.iterdir()})
+                self.assertEqual(first_manifest, manifest.read_bytes())
+                GENERATOR.check_package(True)
+                with self.assertRaisesRegex(ValueError, "first-slice"):
+                    GENERATOR.check_package(False)
+                with patch.object(GENERATOR, "dependency_state", return_value=({"compiler": "changed"}, "changed")):
+                    with self.assertRaisesRegex(ValueError, "stale preparation"):
+                        GENERATOR.check_package(True)
+                with patch.object(GENERATOR, "run_compiler", return_value=([{"venueId": "hanmadang", "keys": ["new"]}], [])):
+                    with self.assertRaisesRegex(ValueError, "coverage"):
+                        GENERATOR.check_package(True)
+                payload = output / "HanmadangStadiumBigRoomHouseD.luau"
+                payload.write_text("return {}\n")
+                with self.assertRaisesRegex(ValueError, "modified generated"):
+                    GENERATOR.check_package(True)
+                payload.unlink()
+                with self.assertRaises(FileNotFoundError):
+                    GENERATOR.check_package(True)
+
+
+if __name__ == "__main__":
+    unittest.main()
