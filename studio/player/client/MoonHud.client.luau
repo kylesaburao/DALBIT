@@ -40,7 +40,8 @@
 -- Connections: the ones this script makes for its own lifetime are held in `connections`, the camera's and the
 -- character's replaced with them, and all of them (the modules' too) end when the HUD's GUI is destroyed (it never
 -- resets); a tab's rows' are MoonLook's, ended when the tab is drawn anew.
--- Values: ReplicatedStorage.DalbitPlayer.Moon (Kit.MoonPanel) and .Events (Kit.Events); the look:
+-- Values: ReplicatedStorage.DalbitPlayer.Moon (Kit.MoonPanel) and .Events (Kit.Events), the client's Kit's ShowCrowd
+-- for the EVENTS tab; the look:
 -- ReplicatedStorage.DalbitDisplay. Names: MoonNames; the sky's (its folder, SkySync, RainLevel): SkyNames.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.MoonHud. Mirror of
 -- studio/player/client/MoonHud.client.luau in the project folder.
@@ -53,6 +54,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 -- the shared PlaceNames' and the sky's RainLevel's types from their static paths; the runtime requires below wait for
 -- them by name
 type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
+type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
 type RainLevelT = typeof(require(ReplicatedStorage.DalbitSky.RainLevel))
 
 local player = Players.LocalPlayer
@@ -88,6 +90,7 @@ local config = folder:WaitForChild(PlayerNames.Config.Moon)
 local events = folder:WaitForChild(PlayerNames.Config.Events)
 local SHARED = PlayerNames.Shared
 local P = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
+local Kit = require(ReplicatedStorage:WaitForChild(P.Shared):WaitForChild(P.Kit)) :: KitT
 local display = ReplicatedStorage:WaitForChild(P.Display)
 local skyFolder = ReplicatedStorage:WaitForChild(SkyNames.Folder)
 local sync = ReplicatedStorage:WaitForChild(SkyNames.Inst.SkySync)
@@ -136,7 +139,7 @@ local function tabTapped(name: string)
 end
 panel = MoonPanel.new(V, D, look, TABS, tabTapped)
 local requests = MoonRequests.new(V.RequestGap)
-local eventsTab = MoonEventsTab.new(panel.tabBoxes[ALWAYS], look, E, sync, rainLevel)
+local eventsTab = MoonEventsTab.new(panel.tabBoxes[ALWAYS], look, E, sync, rainLevel, Kit.ShowCrowd)
 local album = MoonAlbumTab.new(look, player)
 local ring = MoonRing.new(panel.disc, state, V, sync)
 local scroll = MoonScroll.new(state, panel.body, panel.tabBoxes, V.ScrollSettleFrames)
