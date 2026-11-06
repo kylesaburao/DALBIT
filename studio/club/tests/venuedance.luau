@@ -28,6 +28,7 @@ local SHARE_TOLERANCE = 0.03
 local CLOSE = 1e-9
 local HIGH_ROLL = 0.999 -- a draw over every chance: no sticks, no moment's share
 local LOW_ROLL = 0 -- a draw under every chance
+local NEVER = 1e9 -- seconds: past every test's clock
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
@@ -105,8 +106,16 @@ local function newNpc(name: string): any
 		dances = {},
 		walks = 0,
 		align = { Enabled = false, CFrame = "unset" },
-		humanoid = { AutoRotate = true },
-		root = { CFrame = { Rotation = "as it stands" } },
+		spot = 1,
+		area = { spots = { { X = 0, Z = 0 }, { X = 4, Z = 0 } }, key = tostring },
+		humanoid = {
+			AutoRotate = true,
+			WalkSpeed = 0,
+			MoveTo = function(self: any, to: any)
+				self.movedTo = to
+			end,
+		},
+		root = { CFrame = { Rotation = "as it stands" }, Position = { X = 0, Z = 0 } },
 	}
 end
 
@@ -120,7 +129,12 @@ local function harness(hard: { string }?): any
 		event = false,
 		roll = HIGH_ROLL,
 		gap = CL.MoveChange[1],
+		stintFor = NEVER, -- each stint's seconds
+		driftIn = NEVER, -- each drift gap's seconds
 		cues = {},
+		walkBacks = {}, -- the walks back under way, each a thread
+		throws = {}, -- the crowd's throws
+		free = nil, -- the spot a drift finds
 		delays = {},
 		sticks = 0,
 		events = {},
@@ -129,6 +143,11 @@ local function harness(hard: { string }?): any
 	}
 	local rng: any = {
 		NextNumber = function(_: any, lo: number?, _hi: number?): number
+			if lo == CL.DanceTime[1] then
+				return h.stintFor
+			elseif lo == CL.DriftGap[1] then
+				return h.driftIn
+			end
 			return if lo ~= nil then h.gap else h.roll
 		end,
 		NextInteger = function(_: any, lo: number): number
@@ -256,6 +275,48 @@ local function harness(hard: { string }?): any
 			end,
 		} :: never,
 		seekJump = CL.Client.SeekJump,
+		eventOn = function(): boolean
+			return h.event
+		end,
+		hold = function(npc: any, anchored: boolean)
+			npc.anchored = anchored
+		end,
+		setAction = function(npc: any)
+			npc.action = nil
+		end,
+		animate = function() end,
+		freeSpot = function(): number?
+			return h.free
+		end,
+		release = function(key: string)
+			h.released = key
+		end,
+		facing = function(): any
+			return { Rotation = "faces the stage" }
+		end,
+		walkBack = function(npc: any): (boolean, string?)
+			table.insert(h.walkBacks, coroutine.running())
+			coroutine.yield()
+			npc.humanoid.AutoRotate, npc.align.Enabled = false, true -- the walk puts them back as they were
+			if h.walkBackFails == true then
+				error("no path")
+			end
+			return true, nil
+		end,
+		spawn = function(fn: () -> ())
+			assert(coroutine.resume(coroutine.create(fn)))
+		end,
+		warn = function(reason: string)
+			h.warned = reason
+		end,
+		faces = { X = 0, Z = 0 },
+		throwFrom = function(model: any): boolean
+			table.insert(h.throws, model)
+			return true
+		end,
+		aim = function(x: number, y: number, z: number): any
+			return { x, y, z }
+		end,
 	})
 	return h
 end
@@ -307,7 +368,7 @@ test("arrived: on the controller's list, in a stint, playing a move at the tempo
 	check(table.find(CL.Dances, npc.club.name) ~= nil, "a move of Dances: " .. tostring(npc.club.name))
 	near(npc.action.Speed, DanceTempo.rate(npc.club.name, BPM, false), "its rate")
 	eq(npc.align.Enabled, true, "the facing held")
-	eq(npc.align.CFrame, npc.root.CFrame.Rotation, "as it stands")
+	eq(npc.align.CFrame, "faces the stage", "the facing the stage's")
 	eq(npc.humanoid.AutoRotate, false, "no turning of its own")
 end)
 
@@ -347,6 +408,12 @@ test("step: a dancer a moment holds takes no new move, and its gap starts again"
 	local h = harness()
 	local npc = arrive(h, "A")
 	npc.club.busy = DanceCrowd.BUSY.Moment
+	npc.club.busyTrack = npc.action
+	local name = npc.club.name
+	h.dance.step(h.gap)
+	eq(npc.club.name, name, "held")
+	eq(npc.club.busy, DanceCrowd.BUSY.Moment, "still held")
+	npc.club.busy, npc.club.busyTrack = nil, nil
 	local plays = 0
 	local crowd = h.crowd
 	local realPlay = crowd.play
@@ -354,14 +421,125 @@ test("step: a dancer a moment holds takes no new move, and its gap starts again"
 		plays += 1
 		realPlay(self, who)
 	end
-	h.dance.step(h.gap)
-	eq(plays, 0, "held")
-	npc.club.busy = nil
 	h.dance.step(h.gap + 1)
 	eq(plays, 0, "a fresh gap from the held step")
 	h.dance.step(2 * h.gap)
 	eq(plays, 1, "free again")
 	crowd.play = nil
+end)
+
+test("step: a drift due takes the spot the rule finds and walks to it; a moment holds it", function()
+	local h = harness()
+	h.driftIn = 5
+	h.free = 2
+	local npc = arrive(h, "A")
+	npc.club.busy = DanceCrowd.BUSY.Moment
+	npc.club.busyTrack = npc.action
+	h.dance.step(5)
+	eq(npc.spot, 1, "held: no drift")
+	npc.club.busy, npc.club.busyTrack = nil, nil
+	h.now = 5
+	h.dance.step(11)
+	eq(npc.spot, 2, "the drift's spot")
+	eq(h.released, "1", "the old one given up")
+	eq(npc.humanoid.movedTo, npc.area.spots[2], "walks to it")
+end)
+
+test("step: pushed past WalkBackReach it walks back off the tick, unticked till it ends, npc.walking set", function()
+	local h = harness()
+	local npc = arrive(h, "A")
+	npc.root.Position = { X = CL.WalkBackReach + 1, Z = 0 }
+	h.dance.step(1)
+	eq(#h.walkBacks, 1, "walking back, and the tick went on")
+	eq(npc.walking, true, "npc.walking keeps a walk or a removal off it")
+	h.dance.step(2)
+	eq(#h.walkBacks, 1, "unticked")
+	npc.root.Position = { X = 0, Z = 0 }
+	coroutine.resume(h.walkBacks[1])
+	eq(npc.walking, false, "ended")
+	check(npc.action ~= nil, "dancing again")
+	h.dance.step(3)
+	eq(#h.walkBacks, 1, "no second walk")
+end)
+
+test("left during a walk back: the stint is finished only as the walk ends, its posture let go", function()
+	local h = harness()
+	h.roll = LOW_ROLL
+	local npc = arrive(h, "A")
+	npc.root.Position = { X = CL.WalkBackReach + 1, Z = 0 }
+	h.dance.step(1)
+	h.dance.left(npc)
+	eq(npc.walking, true, "still walking")
+	coroutine.resume(h.walkBacks[1])
+	eq(npc.walking, false, "ended")
+	eq(npc.align.Enabled, false, "the facing let go")
+	eq(npc.humanoid.AutoRotate, true, "it turns as it walks")
+	eq(npc.action, nil, "no move")
+	eq(h.sticks, 0, "sticks gone")
+end)
+
+test("a walk back that errors is warned, and the dancer is ticked again", function()
+	local h = harness()
+	h.walkBackFails = true
+	local npc = arrive(h, "A")
+	npc.root.Position = { X = CL.WalkBackReach + 1, Z = 0 }
+	h.dance.step(1)
+	coroutine.resume(h.walkBacks[1])
+	check(h.warned ~= nil, "warned")
+	eq(npc.walking, false, "not stuck walking")
+end)
+
+test("step: a stint run out starts the next at once, its sticks drawn again, the dancer on its spot", function()
+	local h = harness()
+	h.stintFor = 50
+	h.roll = LOW_ROLL
+	local npc = arrive(h, "A")
+	eq(h.sticks, 1, "sticks")
+	h.roll = HIGH_ROLL
+	h.now = 50
+	h.dance.step(50)
+	eq(h.sticks, 0, "drawn again, none this time")
+	eq(npc.club.stint, true, "in a new stint")
+	eq(npc.align.Enabled, true, "still faced")
+	eq(npc.spot, 1, "on its spot")
+	check(npc.action ~= nil, "dancing")
+end)
+
+test("the event holds a stint past its stop", function()
+	local h = harness()
+	h.stintFor = 50
+	h.roll = LOW_ROLL
+	arrive(h, "A")
+	h.event = true
+	h.now = 60
+	h.dance.step(60)
+	eq(h.sticks, 1, "the same stint's sticks")
+end)
+
+test("a model gone leaves the stint list; a peak's throw is its dancers' with sticks, only on a peak", function()
+	local h = harness()
+	local function withStick(npc: any)
+		npc.model.FindFirstChild = function(): any
+			return "stick"
+		end
+	end
+	local a, b = arrive(h, "A"), arrive(h, "B")
+	withStick(a)
+	withStick(b)
+	local c = arrive(h, "C")
+	c.model.FindFirstChild = function(): any
+		return nil
+	end
+	h.dance.throwOnDrop({ peak = false })
+	eq(#h.throws, 0, "no peak")
+	h.dance.throwOnDrop({ peak = true })
+	eq(#h.throws, 2, "the two holders (a draw over them, capped)")
+	b.model.Parent = nil
+	h.dance.step(1)
+	table.clear(h.throws)
+	h.dance.throwOnDrop({ peak = true })
+	eq(#h.throws, 1, "a body gone throws nothing")
+	eq(h.throws[1], a.model, "the one left")
 end)
 
 test("left: off the move changes, its sticks gone, its facing let go; said twice it is the same", function()

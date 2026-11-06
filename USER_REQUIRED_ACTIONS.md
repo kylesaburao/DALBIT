@@ -19,6 +19,8 @@ Nothing right now.
 
 ## Done
 
+Stadium floor pool image (2026-11-06, brief 46 item 56): `SoftRadialGlow`, image id 138008987916418, uploaded by the user; goes in `Kit`'s `PatchImage`.
+
 Living photocards (2026-11-01, for b1, celebrity visits): 11 looped portrait poses in
 `ServerStorage.DalbitAnims.portraits` (repo `studio/anim/out/portraits`). Save each to Roblox under its own name and
 send the director the 11 ids by name. Uploaded by the user 2026-11-01; wired in Kit.Celeb.Living.Anim (main 84c3d8b2).

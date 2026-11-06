@@ -17,14 +17,14 @@
 --     a positive pan turns the beam toward +X) and the Tilt model about its Pivot's X (theta = tilt - rest.tilt). True
 --     for a head built at its rest with its Pivots in the mount frame, as the stadium's heads are (rest pan 0, straight
 --     down)
---   FixturePose.light(intent, colour, steps, out) -> Light
+--   FixturePose.light(intent, colour, steps, out, boost?) -> Light
 --     the head's light into out (no allocation), returned: level the intent's intensity held to 0..1 in 1 / steps
---     steps (0 for an intent that isn't valid), on while level > 0, the colour (r, g, b) the one given (linear RGB, the
+--     steps, times boost (the level's FlashBoost on a flash, so over 1 then; nil: 1) (0 for an intent that isn't valid), on while level > 0, the colour (r, g, b) the one given (linear RGB, the
 --     caller's resolved colour: VenueColours.head) in the same steps per channel, angle the SpotLight angle in degrees
 --     from the intent's beamWidth (radians, its full cone, held to 0..180), nil when the intent gives none (the built
 --     angle stays)
---   FixturePose.level(intensity, steps) -> number
---     an intensity held to 0..1, in 1 / steps steps
+--   FixturePose.level(intensity, steps, boost?) -> number
+--     an intensity held to 0..1, times boost (nil: 1), in 1 / steps steps
 --   FixturePose.rayLevel(ray, steps) -> number
 --     a laser ray's level: level(ray.intensity, steps), 0 for no ray or one that isn't valid
 --   FixturePose.fan(first, last) -> (centre, half)
@@ -90,12 +90,13 @@ function FixturePose.joints(pose: Pose, rest: RestPose): (number, number)
 	return -(pose.pan - rest.pan), pose.tilt - rest.tilt
 end
 
-function FixturePose.level(intensity: number, steps: number): number
-	return math.round(math.clamp(intensity, 0, 1) * steps) / steps
+function FixturePose.level(intensity: number, steps: number, boost: number?): number
+	local held = math.clamp(intensity, 0, 1)
+	return math.round((if boost ~= nil then held * boost else held) * steps) / steps
 end
 
-function FixturePose.light(intent: FixtureIntent, colour: Vec3, steps: number, out: Light): Light
-	local level = if intent.valid then FixturePose.level(intent.intensity, steps) else 0
+function FixturePose.light(intent: FixtureIntent, colour: Vec3, steps: number, out: Light, boost: number?): Light
+	local level = if intent.valid then FixturePose.level(intent.intensity, steps, boost) else 0
 	out.on, out.level = level > 0, level
 	out.r, out.g, out.b =
 		FixturePose.level(colour.x, steps), FixturePose.level(colour.y, steps), FixturePose.level(colour.z, steps)

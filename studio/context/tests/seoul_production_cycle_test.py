@@ -2,14 +2,12 @@
 """Offline check that s3's rig never reaches the towers' roof seat (brief 42): seoul_towers_roof_seat.face_band reads
 seoul_production.rig_envelopes, so rig_envelopes and spine_lines (and everything they call) must never import or call
 it. The archive's ctx from s1's plan core, a stub seoul_towers_roof_seat served by a finder that records every import
-of it (its face_band raises if called), and four cases:
-- no roof (seoul_roof hidden), the towers' loft as it is here (absent, or s4's real one);
-- no roof and a stub seoul_towers_loft putting a square tower across each truss: every truss seats on the beam or on
-  its tower's drum face (Source outline at the face's distance), at least one on the outline;
+of it (its face_band raises if called), and three cases:
+- no roof (seoul_roof hidden): spine_lines raises rather than seat the trusses anywhere else;
 - a stub seoul_roof with roof_springs only: every spine seated on the roof's springs, the trusses boxed;
 - a stub seoul_roof with spine_curves too: the curves are the spines, no truss envelope, and rig_envelopes calls
   nothing of the roof.
-Each case: the roof seat never imported nor called, three spines of spine_lines' shape. Prints a FAIL line per failed
+Each case with a roof: the roof seat never imported nor called, three spines of spine_lines' shape. Prints a FAIL line per failed
 check and one DONE line; exits nonzero on a failure.
 Run from the repo root: python3 studio/context/tests/seoul_production_cycle_test.py
 """
@@ -25,21 +23,17 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import seoul_production as sp  # noqa: E402
 import seoul_production_rig as rig  # noqa: E402
-from seoul_towers_values import TOWERS  # noqa: E402
 
 GENERATOR = HERE.parent / "seoul_plan.py"
 RT = runpy.run_path(str(HERE.parent / "seoul_production_rigtable.py"), run_name="notmain")
 SPN = RT["SPN"]
-ROOF, LOFT = SPN["ROOF"], SPN["LOFT"]
+ROOF = SPN["ROOF"]
 SEAT_STEM = "seoul_towers_roof_seat"   # the module that must stay out of the rig's reach
 FACE_BAND = "face_band"                # its function reading rig_envelopes
 SPINE_KEYS = {SPN[k] for k in ("SPINE_AZIMUTH", "SPINE_SOURCE", "SPINE_SEAT", "SPINE_LINE", "SPINE_HANG", "SPINE_W",
                                "SPINE_H")}
-STUB_SPRING_SHARE = 0.8   # a stub spring or tower face this share of the truss's length out from its inner end
-STUB_HALF = 30.0          # studs: a stub tower's half width across the truss's axis
-STUB_TOP = 4000.0         # studs: a stub tower's loft top, far over the rig
+STUB_SPRING_SHARE = 0.8   # a stub spring this share of the truss's length out from its inner end
 STUB_SECTION = (2.0, 3.0)  # a stub spine curve's section (w, h)
-SEAT_TOL = 1e-2           # studs: a seat this near the stub face lies on it (the spines are rounded to PRECISION)
 FAILS = []
 CALLS = []                # (module, function or event) per stub use
 
@@ -92,8 +86,8 @@ def frame(ctx):
     return trusses, centre, [SPN["axis"](t, centre) for t in trusses]
 
 
-def out_at(ax, s, lateral=0.0):
-    return (ax.inner[0] + s * ax.out[0] - lateral * ax.out[1], ax.inner[1] + s * ax.out[1] + lateral * ax.out[0])
+def out_at(ax, s):
+    return (ax.inner[0] + s * ax.out[0], ax.inner[1] + s * ax.out[1])
 
 
 def stub_roof(ctx, with_curves):
@@ -113,22 +107,6 @@ def stub_roof(ctx, with_curves):
     if with_curves:
         attrs[ROOF["Curves"]] = recorded(ROOF["Stem"], spine_curves)
     return stub(ROOF["Stem"], **attrs)
-
-
-def stub_loft(ctx):
-    """A square tower per truss (TOWERS order), its drum face square to the truss at STUB_SPRING_SHARE of its length."""
-    _, _, axes = frame(ctx)
-    faces = [STUB_SPRING_SHARE * ax.length for ax in axes]
-    rings = {}
-    for row, ax, s in zip(TOWERS, axes, faces):
-        sq = [out_at(ax, s, -STUB_HALF), out_at(ax, s + 2 * STUB_HALF, -STUB_HALF),
-              out_at(ax, s + 2 * STUB_HALF, STUB_HALF), out_at(ax, s, STUB_HALF)]
-        rings[row[LOFT["KeyCol"]]] = [(0.0, sq), (STUB_TOP, sq)]
-
-    def loft(_ctx, key, source=None):
-        return None, rings[key]
-
-    return stub(LOFT["Stem"], **{LOFT["Loft"]: recorded(LOFT["Stem"], loft)}), faces
 
 
 def run_case(label, ctx, modules):
@@ -154,6 +132,22 @@ def run_case(label, ctx, modules):
     return boxes, env_calls, lines
 
 
+def expect_no_roof_raises(ctx):
+    """With seoul_roof hidden, spine_lines raises: the spines have no other seat."""
+    saved = sys.modules.get(ROOF["Stem"])
+    sys.modules[ROOF["Stem"]] = None
+    try:
+        sp.spine_lines(ctx)
+        expect(False, "no roof: spine_lines raises")
+    except RuntimeError as err:
+        expect(ROOF["Stem"] in str(err), "no roof: the error names the roof (%s)" % err)
+    finally:
+        if saved is None:
+            sys.modules.pop(ROOF["Stem"], None)
+        else:
+            sys.modules[ROOF["Stem"]] = saved
+
+
 def truss_boxes(boxes):
     return [b for b in boxes if b["Role"] == rig.ENVELOPE_TRUSS]
 
@@ -165,22 +159,7 @@ def main():
     sys.meta_path.insert(0, SeatFinder())
     source = SPN["SPINE_SOURCE"]
 
-    boxes, _, lines = run_case("no roof", ctx, {ROOF["Stem"]: None})
-    expect(len(truss_boxes(boxes)) == 3, "no roof: the three trusses are boxed")
-    expect(all(s[source] != SPN["SEAT_ROOF"] for s in lines), "no roof: no spine seated on the roof")
-
-    loft, faces = stub_loft(ctx)
-    _, _, lines = run_case("stub loft", ctx, {ROOF["Stem"]: None, LOFT["Stem"]: loft})
-    trusses, centre, _ = frame(ctx)
-    got = [s[source] for s in lines]
-    expect(all(g in (SPN["SEAT_BEAM"], SPN["SEAT_OUTLINE"]) for g in got) and SPN["SEAT_OUTLINE"] in got,
-           "stub loft: every truss seats on the beam or its tower's face, one at least on the face (%s)" % got)
-    for truss, spine, face in zip(trusses, lines, faces):
-        if spine[source] == SPN["SEAT_OUTLINE"]:
-            s = SPN["seat_along"](truss, centre, spine[SPN["SPINE_SEAT"]])[0]
-            expect(abs(s - face) <= SEAT_TOL, "stub loft: azimuth %s seats on its tower's face at %.3f, got %.3f"
-                   % (truss["Azimuth"], face, s))
-    expect((LOFT["Stem"], LOFT["Loft"]) in CALLS, "stub loft: the seats read the loft")
+    expect_no_roof_raises(ctx)
 
     boxes, _, lines = run_case("stub roof, springs", ctx, {ROOF["Stem"]: stub_roof(ctx, False)})
     expect(all(s[source] == SPN["SEAT_ROOF"] for s in lines), "stub roof, springs: every spine on the roof's springs")
