@@ -19,6 +19,7 @@ local ClubWarn = require("../client/ClubWarn")
 local DjRoster = require("../DjRoster")
 local DjSwapRoute = require("../DjSwapRoute")
 local DjSwaps = require("../DjSwaps")
+local DjSwapWalk = require("../DjSwapWalk")
 local KeyedRandom = require("../client/Show/KeyedRandom")
 local NpcDrive = require("../../npc/NpcDrive")
 local SeoulLookData = require("../SeoulLookData")
@@ -69,6 +70,7 @@ local PUMPS = 4 -- scheduler rounds that let every waiting thread go on as far a
 local NO_MOVE = "NoSuchMove" -- a move name Kit does not have
 local LIST = 1 -- the venue's list the tracks are read from
 local LAND_ROUNDS = 100 -- pumps a walk is given to finish
+local LAND_FRAME = 1 -- seconds each of those rounds moves the swap walks and delays on
 
 -- ---------------------------------------------------------------- Roblox fakes
 local V3: any = {}
@@ -203,6 +205,9 @@ local function start(opts: any?): any
 		waiting = {},
 		doorAttrs = {},
 		doorSets = 0,
+		delays = {}, -- task.delay's: run by h.frame at their time
+		now = 0,
+		heartbeat = nil,
 		Enum = enumProxy("Enum"),
 	}
 
@@ -220,13 +225,8 @@ local function start(opts: any?): any
 			table.insert(h.waiting, coroutine.running())
 			coroutine.yield()
 		end,
-		delay = function(_: number, fn: any)
-			table.insert(
-				h.waiting,
-				coroutine.create(function()
-					fn()
-				end)
-			)
+		delay = function(seconds: number, fn: any)
+			table.insert(h.delays, { at = h.now + seconds, fn = fn })
 		end,
 	}
 	function h.pump()
@@ -255,8 +255,29 @@ local function start(opts: any?): any
 		h.arrive = true
 		for _ = 1, LAND_ROUNDS do
 			h.pump()
+			h.frame(LAND_FRAME)
 		end
 		h.arrive = false
+	end
+	-- one frame of dt seconds: the delays due, then the Heartbeat
+	function h.frame(dt: number)
+		h.now += dt
+		local due: { any } = {}
+		for i = #h.delays, 1, -1 do
+			if h.delays[i].at <= h.now then
+				table.insert(due, table.remove(h.delays, i))
+			end
+		end
+		table.sort(due, function(a: any, b: any): boolean
+			return a.at < b.at
+		end)
+		for _, d in due do
+			d.fn()
+		end
+		if h.heartbeat ~= nil then
+			h.heartbeat(dt)
+		end
+		h.pump()
 	end
 	function h.tick()
 		local tickers: { any } = table.clone(h.tickers)
@@ -304,7 +325,7 @@ local function start(opts: any?): any
 		spots = #VENUE.Djs.Cast.Hype + 1 - VENUE.Djs.OnStage,
 		spacing = CL.SpotSpacing,
 		inset = CL.AgentRadius,
-		reach = CL.SpotReach,
+		body = CL.StandRoom / 2,
 		standStep = CL.StandStep,
 		agentHeight = CL.AgentHeight,
 	}))
@@ -336,6 +357,18 @@ local function start(opts: any?): any
 		return newInstance()
 	end
 
+	local runService: any = {
+		Heartbeat = {
+			Connect = function(_: any, fn: any): any
+				h.heartbeat = fn
+				return {
+					Disconnect = function()
+						h.heartbeat = nil
+					end,
+				}
+			end,
+		},
+	}
 	local env: any = {
 		-- the standard library the two modules read
 		math = math,
@@ -346,8 +379,8 @@ local function start(opts: any?): any
 		type = type,
 		typeof = typeOf,
 		game = {
-			GetService = function(): any
-				return serverStorage
+			GetService = function(_: any, name: string): any
+				return if name == "RunService" then runService else serverStorage
 			end,
 		},
 		workspace = workspaceFake,
@@ -486,6 +519,7 @@ local function start(opts: any?): any
 		["./DjRoster"] = DjRoster,
 		["./DjSwapRoute"] = DjSwapRoute,
 		["./DjSwaps"] = DjSwaps,
+		["./DjSwapWalk"] = DjSwapWalk,
 		["./ClubLifeNames"] = ClubLifeNames,
 		["./ClubLifeVenue"] = ClubLifeVenue,
 		["./ClubLifeMusic"] = {
@@ -863,6 +897,11 @@ test("the DJs on stage dance distinct moves, and a DJ swapped in takes one none 
 	end
 end)
 
+-- whether the body's on its spot still, as it spawned
+local function moved(h: any, npc: any, from: any): boolean
+	return (npc.root.Position - from).Magnitude > h.NpcBody.rootHeight(npc) / 4
+end
+
 test("a swap: the DJ coming sets off before the change, the DJ going at it, the door held and let go", function()
 	local h = start()
 	h.pump()
@@ -871,15 +910,17 @@ test("a swap: the DJ coming sets off before the change, the DJ going at it, the 
 	local going = h.bodies[hype[1]]
 	local coming = h.bodies[hype[VENUE.Djs.OnStage]]
 	local act = coming.action
+	local spot, stand = coming.root.Position, going.root.Position
 	check(act ~= nil, "the DJ coming dances while it waits")
 	h.left = math.huge
 	h.tick()
-	eq(h.goals[coming], nil, "not yet")
+	check(not moved(h, coming, spot), "not yet")
 	h.left = 0
 	h.tick()
-	eq(h.doorAttrs[h.DOOR.HoldOpen], true, "the door is held")
-	h.pump()
-	check(h.goals[coming] ~= nil, "it set off")
+	eq(h.doorAttrs[h.DOOR.HoldOpen], true, "the door held")
+	h.frame(2)
+	h.frame(1)
+	check(moved(h, coming, spot), "it set off")
 	eq(coming.action, nil, "its act cleared for the walk")
 	eq(going.action ~= nil, true, "the DJ going still dances")
 	eq(going.root.Anchored, true, "the DJ going still stands")
@@ -892,7 +933,8 @@ test("a swap: the DJ coming sets off before the change, the DJ going at it, the 
 	h.tick()
 	h.pump()
 	eq(going.action, nil, "the DJ going leaves at the change")
-	check(h.goals[going] ~= nil, "it walks")
+	h.frame(1)
+	check(moved(h, going, stand), "it walks")
 	h.landAll()
 	eq(coming.root.Anchored, true, "the DJ coming stands at the counter")
 	check(coming.action ~= nil, "its act plays again")
@@ -909,50 +951,66 @@ test("the track playing while the bodies spawn is not lost: the first change aft
 	local hype = VENUE.Djs.Cast.Hype
 	local going = h.bodies[hype[1]]
 	local coming = h.bodies[hype[VENUE.Djs.OnStage]]
+	local spot, stand = coming.root.Position, going.root.Position
 	h.left = 0
 	h.tick()
 	h.landAll()
-	check(h.goals[coming] ~= nil, "the DJ coming set off")
-	eq(h.goals[going], nil, "the DJ going waits for the change")
+	check(moved(h, coming, spot), "the DJ coming set off")
+	check(not moved(h, going, stand), "the DJ going waits for the change")
 	h.track += 1
 	h.tick()
-	h.pump()
-	check(h.goals[going] ~= nil, "the first change sends the DJ going")
+	h.frame(1)
+	check(moved(h, going, stand), "the first change sends the DJ going")
 	h.landAll()
 	eq(going.root.Anchored, true, "it stands in the green room")
 end)
 
-test("a door already open still waits its swing and settle before the walk through", function()
+test(
+	"a swapping DJ walks anchored, upright at its hip height over the route's feet, on its walk track with no act",
+	function()
+		local h = start()
+		h.pump()
+		h.tick()
+		local coming = h.bodies[VENUE.Djs.Cast.Hype[VENUE.Djs.OnStage]]
+		local walk = coming.baseTracks[h.NpcBody.Track.Walk]
+		h.left = 0
+		h.tick()
+		h.frame(2)
+		h.frame(1)
+		eq(coming.root.Anchored, true, "anchored")
+		eq(coming.action, nil, "no act")
+		eq(walk.isPlaying, true, "its walk track")
+		local speed = coming.humanoid.WalkSpeed
+		check(
+			math.abs(walk.Speed - speed / (CL.WalkStride * coming.humanoid.HipHeight / CL.StrideHipHeight)) < 1e-9,
+			"at the speed's rate"
+		)
+		-- the feet are on the green room's floor, the root its height above
+		local feet = coming.root.Position.Y - h.NpcBody.rootHeight(coming)
+		check(math.abs(feet - h.route.inside.z) < 1e-6, "its feet on the plan's floor: " .. feet)
+		h.left = nil
+		h.landAll()
+		eq(walk.isPlaying, false, "the walk track stops on arrival")
+		check(coming.action ~= nil, "and its act plays")
+		eq(#h.warnings, 0, "no warning: " .. table.concat(h.warnings, "; "))
+	end
+)
+
+test("a stop during a swap walk ends it, and nothing moves after", function()
 	local h = start()
 	h.pump()
 	h.tick()
 	local coming = h.bodies[VENUE.Djs.Cast.Hype[VENUE.Djs.OnStage]]
-	h.doorAttrs[h.DOOR.Open] = true
-	h.left = 0
-	local tickers: { any } = table.clone(h.tickers)
-	for _, fn in tickers do
-		fn(0)
-	end
-	eq(h.doorAttrs[h.DOOR.HoldOpen], true, "the door is held")
-	eq(h.goals[coming], nil, "no leg through it yet")
-	h.pump()
-	check(h.goals[coming] ~= nil, "it walks once the door has settled")
-end)
-
-test("a swap leg that fails warns why", function()
-	local h = start()
-	h.pump()
-	h.tick()
-	h.failing = true
 	h.left = 0
 	h.tick()
-	h.pump()
-	local named = false
-	for _, w in h.warnings do
-		named = named
-			or (string.find(w, DjSwaps.REASON.LEG_FAILED, 1, true) ~= nil and string.find(w, "NoPath", 1, true) ~= nil)
-	end
-	check(named, "the leg's why is in the warning: " .. table.concat(h.warnings, "; "))
+	h.frame(2)
+	h.frame(1)
+	local at = coming.root.Position
+	h.stop()
+	eq(h.heartbeat, nil, "the frame disconnected")
+	eq(h.doorAttrs[h.DOOR.HoldOpen], nil, "the door let go")
+	h.frame(1)
+	eq(coming.root.Position, at, "it stays")
 end)
 
 test("a door not found is warned once and the swap still walks", function()
@@ -966,10 +1024,12 @@ test("a door not found is warned once and the swap still walks", function()
 		end
 	end
 	eq(found, 1, "one warning")
+	local coming = h.bodies[VENUE.Djs.Cast.Hype[VENUE.Djs.OnStage]]
+	local spot = coming.root.Position
 	h.left = 0
 	h.tick()
-	h.pump()
-	check(h.goals[h.bodies[VENUE.Djs.Cast.Hype[VENUE.Djs.OnStage]]] ~= nil, "it set off")
+	h.frame(1)
+	check(moved(h, coming, spot), "it set off")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
