@@ -49,7 +49,9 @@ test("Normal: reduce motion and staff cues write exactly what today's ClubRig wr
 		{ track = TRACK_HARD, cue = "Scan", kit = withHeads(true) },
 		{ track = TRACK_HARD, cue = "Hold", kit = withHeads(true) },
 	}
-	for _, opts in NORMAL_RUNS do
+	for _, run0 in NORMAL_RUNS do
+		local opts: any = table.clone(run0)
+		opts.floorCap = true
 		local what = (opts.track or "-")
 			.. (opts.tempo and " tempo" or "")
 			.. (opts.event and " event" or "")
@@ -232,7 +234,11 @@ test(
 	"Club: every write off the loop is today's ClubRig's; the loop is RaveRig's (HaloShow), never ClubRig's",
 	function()
 		for _, opts in
-			{ { track = TRACK_CLUB }, { track = TRACK_CLUB, tempo = 128 }, { track = TRACK_CLUB, violet = 0.5 } }
+			{
+				{ track = TRACK_CLUB, floorCap = true },
+				{ track = TRACK_CLUB, tempo = 128, floorCap = true },
+				{ track = TRACK_CLUB, violet = 0.5, floorCap = true },
+			}
 		do
 			local base = baseWrites(opts)
 			for _, reversed in { false, true } do
