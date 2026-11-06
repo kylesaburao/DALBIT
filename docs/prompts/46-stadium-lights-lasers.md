@@ -354,3 +354,6 @@ Settled by the director so nothing is left open:
 59. **STAFF teleports for the stadium** (the user, 2026-11-06: "Staff menu teleport section has a Hanmadang subsection with teleport to
     inside the stadium, and by the "main" entry next to the street"). A Hanmadang group in STAFF's TELEPORT section with two
     stops: the stadium's floor, and the entry plaza on the arrival axis where Dalbit-daero ends.
+60. **Lasers stop at the rings and aim lower** (the user, 2026-11-06: "stadium lasers are not hit-colliding with the stadium rings. They
+    should also not always aim above the rings - they should be aiming lower"). Beams stop on the overhead rings, and much more of
+    the aim sits below the rings, over the bowl and crowd, still above head height. Roof scans stay, as part of the mix. Owner: b2.
