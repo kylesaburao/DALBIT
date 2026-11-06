@@ -522,6 +522,16 @@ test("the toast queue: one at a time, each after the last has faded and after a 
 	eq(MoonRules.push(MoonRules.queue(), "X", 50, MoonRules.bannerUntil(10, W), W).start, 50, "a banner long gone")
 end)
 
+test("the toast queue: a toast with its own seconds holds the next back for them", function()
+	local q = MoonRules.queue()
+	local a = MoonRules.push(q, "A NOTICE", 10, 0, W, W.ToastSeconds + 4)
+	eq(a.hide, 10 + W.ToastSeconds + 4, "shown its own seconds")
+	eq(a.gone, a.hide + W.ToastFade, "faded after ToastFade")
+	local b = MoonRules.push(q, "+5 MOON TOAST", 11, 0, W)
+	eq(b.start, a.gone, "the next once it has faded")
+	eq(b.hide, b.start + W.ToastSeconds, "and shown ToastSeconds")
+end)
+
 -- ---------------------------------------------------------------- layout
 test("layout: chips up to Unit, the album's cards on the grid", function()
 	eq(MoonRules.chipWidth(30, W), 56, "30 + 24 = 54, up to 56")

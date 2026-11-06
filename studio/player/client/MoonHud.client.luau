@@ -9,7 +9,7 @@
 --   MoonShopTab, MoonOwnedTab, MoonAlbumTab, MoonStatsTab, MoonEventsTab
 --                 the tabs (Kit.MoonPanel.Tabs; MoonNames.Tab)
 --   MoonRing      the disc's look (EdgeDisc lit and motion); MoonToast the points toast; MoonScroll a shop request's scroll; MoonRequests the
---                 requests to the profile server
+--                 requests to the profile server; FlashNotice the flashing-lights notice, shown through the toast
 --   MoonHudState  the panel's state, one record this script owns and hands to the others
 -- The disc. MOON on the right edge (Kit.MoonPanel.EdgeSelf among Kit.Display.EdgeButtons, between EMOTE and PHOTO),
 -- placed among the discs present on every rescale and whenever a disc comes or goes (EdgeSlot.watch). It is lit while
@@ -69,6 +69,7 @@ local EDGE_BOX = "EdgeBox" -- the module beside this script that publishes the p
 folder:WaitForChild(EDGE_BOX)
 local EdgeBox = require("./EdgeBox")
 local EdgeSlot = require("./EdgeSlot")
+local FlashNotice = require("./FlashNotice")
 local MoonAlbumTab = require("./MoonAlbumTab")
 local MoonEventsTab = require("./MoonEventsTab")
 local MoonHudState = require("./MoonHudState")
@@ -149,6 +150,15 @@ local toast = MoonToast.new(panel.gui, look, state, V, sync, function(): number?
 	return panel.left(state)
 end)
 panel.gui.Parent = player:WaitForChild(PlayerNames.Roblox.PlayerGui)
+local flashNotice = FlashNotice.new({
+	player = player,
+	folder = folder,
+	notice = Kit.Settings.FlashNotice,
+	remote = Kit.Settings.Client.Remote,
+	prefix = Kit.Settings.Client.Prefix,
+	reduceMotion = Kit.House.ReduceMotion,
+	show = toast.notice,
+})
 
 -- ---------------------------------------------------------------- the shown tab
 local renderers: { [string]: (Frame, MoonLook.Draw) -> () } = {
@@ -387,4 +397,5 @@ panel.gui.Destroying:Once(function()
 	end
 	eventsTab.setShown(false)
 	album.destroy()
+	flashNotice.destroy()
 end)

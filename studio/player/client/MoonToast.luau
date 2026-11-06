@@ -13,6 +13,7 @@
 --       gui the panel's ScreenGui, look MoonLook's, state MoonHudState's (its HUD scale), V Kit.MoonPanel by name, sync
 --       ReplicatedStorage.SkySync, panelLeft() the open panel's left edge in screen px (nil while closed: MoonPanel.left)
 --   toast.show(words)   queues the server's words (the Toast RemoteEvent's argument)
+--   toast.notice(words, seconds)   queues a client's own words, shown `seconds` instead of ToastSeconds (FlashNotice)
 --   toast.place()       the toast on screen placed anew (on a rescale, the panel's opening and closing)
 -- Kit.Profile's toast formats (PointsToast, DebitToast, GiftToast) are read from the shared Kit (DalbitShared).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonToast. Mirror of studio/player/client/MoonToast.luau in the
@@ -41,6 +42,7 @@ local MoonToast = {}
 
 export type Toast = {
 	show: (words: any) -> (),
+	notice: (words: string, seconds: number) -> (),
 	place: () -> (),
 }
 
@@ -132,6 +134,12 @@ function MoonToast.new(
 		p:Destroy()
 	end
 
+	local function enqueue(words: string, seconds: number?)
+		local now = workspace:GetServerTimeNow()
+		local busy = MoonRules.bannerUntil(sync:GetAttribute(V.BannerAttribute), V)
+		task.spawn(play, MoonRules.push(queue, words, now, busy, V, seconds), now)
+	end
+
 	function toast.show(words: any)
 		if type(words) ~= "string" then
 			local kind = type(words)
@@ -141,9 +149,11 @@ function MoonToast.new(
 			end
 			return
 		end
-		local now = workspace:GetServerTimeNow()
-		local t = MoonRules.push(queue, words, now, MoonRules.bannerUntil(sync:GetAttribute(V.BannerAttribute), V), V)
-		task.spawn(play, t, now)
+		enqueue(words, nil)
+	end
+
+	function toast.notice(words: string, seconds: number)
+		enqueue(words, seconds)
 	end
 	return toast
 end

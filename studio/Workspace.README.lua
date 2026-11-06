@@ -6038,7 +6038,9 @@ Store         The DataStore DalbitSettings, key u<UserId>, the value
               access too) gives the defaults (every volume 1, reduce motion
               off) with one warning, and nothing is saved that session.
               Saved by UpdateAsync 10 s after a player's last change, on
-              leaving and at shutdown.
+              leaving and at shutdown. The same value holds one hidden flag
+              per show venue (Kit.Settings.Client.Flags, section 30's
+              flashing-lights notice), with no panel row.
 Changes       SettingsChange (name, value): a known name, its type, a
               volume clamped to 0..1 and on its step; at most one applied
               each 0.25 s per player (a faster one waits for the gap, the
@@ -6409,6 +6411,17 @@ Toast         Each Toast ("+20 MOON MEAL", "GIFT FROM <NAME>", the name in
               over ToastFade (the staff banner's 1 s) and shown
               ToastSeconds (3 s); one at a time in order, and none while
               the staff's banner holds the top of the screen.
+Flashing      FlashNotice (wired by MoonHud; rule in FlashNoticeRules, tests
+lights        studio/player/tests/flash_notice.luau) shows
+notice        Kit.Settings.FlashNotice.Words through the same pill and
+              queue, no icon, for its own Seconds, on a player's first entry
+              to each show venue (ECLIPSE, the stadium), read from the
+              LocalPlayer's VenueHere attribute. Skipped and not marked while
+              REDUCE MOTION is on, so a later entry with it off still shows
+              it. It waits for the player's settings to load, then marks the
+              venue's hidden flag through SettingsChange (a flag's known
+              name, only true; section 29's store). A failed load or save
+              may show it again in a later session, never twice in one.
 31. THE FOOD LOOP (phase 6b1; brief 22; docs/detail-notes/6b-design.md)
 -----------------------------------------------------------------------
 The runtime contract every 6b and 6c builder builds against is
