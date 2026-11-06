@@ -17,8 +17,8 @@
 --                              -- (Kit.Celeb.Sidestep); true while it is stepping or back from it
 --   Visit.withGuards(p, make, final) -- a visit's walk: its guards follow the leader, each ending at final(m, k)
 --   Visit.standsAt(p, group, venue) -- member index -> a Walk want onto its stand at the table of group (what Post);
---                              -- a guard's stand with no clear floor (a booth's bench, past glass) moves to the nearest
---                              -- clear floor (StandSearch), else is left out, warned
+--                              -- a guard's stand with no clear floor (a booth's bench, past glass, a table's end at a
+--                              -- wall) moves to the nearest clear floor (StandSearch), else is left out, warned
 --   Visit.gesture(p, name, starId, weight), Visit.pose(p, starId, name, seconds) -- an animation over its stars, a pose
 --   Visit.tableKeyOf(group), Visit.playersNear(group) -- a table's key for its toasts (builder2's GrillKey, else the
 --                              -- group's), the players seated at it or the nearest other table
@@ -32,7 +32,8 @@
 --   Visit.handleFor(p)         -- the visit's party as the runtime sees it (CelebRuntime's handle)
 --   Visit.lobbyStep(p)         -- its fans and photographer go to their places in the lobby (HouseRules.lobbyPlaces)
 --   Visit.clubSeek(p, venue, now) -- its places in the club (LifeClub.clubRoom); too few even in the pit: moves on
--- Kit values: Kit.Celeb (Sidestep, Food, ArriveAnim, StandSteps), Kit.Npc (Tick, SpotReach, StandRoom, Anim, Fade),
+-- Kit values: Kit.Celeb (Sidestep, Food, ArriveAnim, StandSteps), Kit.Npc (Tick, SpotReach, StandRoom, AgentRadius, Anim,
+-- Fade),
 -- Kit.Lifts (CarName, FrontStep, SpotGap, SpotRow).
 -- Mirror of studio/npc/LifeCelebParty.luau in the project folder.
 local Players = game:GetService("Players")
@@ -266,11 +267,11 @@ function Visit.withGuards(
 	end
 end
 
--- whether a stand (a floor point) at the table of group is on clear floor: a floor under it, a body's room clear
+-- whether a stand (a floor point) at the table of group is on clear floor: a floor under it, room studs across clear
 -- (NpcWalk.clear, past the players: no bench or chair there) and nothing tall between it and the table's nearest seat
 -- (no glass)
-local function clearStand(group: any, at: any): boolean
-	if NpcWalk.floorUnder(at, SNAP_ABOVE, S.cfg) == nil or not NpcWalk.clear(at, S.cfg, C.StandRoom, true) then
+local function clearStand(group: any, at: any, room: number): boolean
+	if NpcWalk.floorUnder(at, SNAP_ABOVE, S.cfg) == nil or not NpcWalk.clear(at, S.cfg, room, true) then
 		return false
 	end
 	local nearest, best = nil, math.huge
@@ -284,24 +285,24 @@ local function clearStand(group: any, at: any): boolean
 end
 
 -- a bodyguard's stand (st: Celeb.stands', plan) on the floor at the table of group: where it is when its floor is clear
--- (clearStand), else the nearest clear floor up to Kit.Celeb.StandSteps StandRoom steps out from the table and across
--- (StandSearch: a table's end over a patio heater, or short of its top), and its plan point; nil when none is
+-- (clearStand), else the nearest floor up to Kit.Celeb.StandSteps StandRoom steps round it (StandSearch: a table's end
+-- over a patio heater, short of its top, or against a wall) with room for the path agent, so the guard can walk there,
+-- else the nearest with a body's, and its plan point; nil when none is
 local function guardFloor(group: any, st: any, floor: string): (any?, { number }?)
 	local at = floorPoint(st.at, floor)
-	if clearStand(group, at) then
+	if clearStand(group, at, C.StandRoom) then
 		return at, st.at
 	end
 	local out = { st.face[1] - st.at[1], st.face[2] - st.at[2] }
-	local found: any = nil
-	local plan = StandSearch.find(st.at, out, C.StandRoom, CELEB.StandSteps, function(p: { number }): boolean
-		local q = floorPoint(p, floor)
-		if clearStand(group, q) then
-			found = q
-			return true
+	for _, room in { 2 * C.AgentRadius, C.StandRoom } do
+		local plan = StandSearch.find(st.at, out, C.StandRoom, CELEB.StandSteps, function(p: { number }): boolean
+			return clearStand(group, floorPoint(p, floor), room)
+		end)
+		if plan ~= nil then
+			return floorPoint(plan, floor), plan
 		end
-		return false
-	end)
-	return found, plan
+	end
+	return nil, nil
 end
 
 -- a visit's stands at the table of group (Celeb.stands, decision 48): member index -> a Walk want onto it (what Post),

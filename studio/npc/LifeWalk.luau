@@ -107,6 +107,26 @@ local function quiet(opts: any): { [string]: any }
 	return q
 end
 
+-- into a goal no path reaches (a slot between two chairs, off the navmesh): a walk to the open floor by it
+-- (NpcWalk.stageFor), then straight in from there as a kept path, without manners. walkTo's pcall results, or nil when
+-- there is no such floor or that walk found no path either, for go to try again
+local function walkIn(npc: any, goal: any, reach: number, keep: (() -> boolean)?, opts: any): (boolean?, any, any, any)
+	local stage = NpcWalk.stageFor(npc, goal)
+	if stage == nil then
+		return nil, nil, nil, nil
+	end
+	local ok, arrived, why, fail = pcall(NpcWalk.walkTo, npc, stage, C.SpotReach, nil, nil, keep, nil, quiet(opts))
+	if ok and not arrived and why == N.Why.NoPath then
+		return nil, nil, nil, nil
+	end
+	if not ok or not arrived then
+		return ok, arrived, why, fail
+	end
+	local feet = npc.root.Position - Vector3.new(0, rootHeight(npc), 0)
+	local straight = { { Position = feet }, { Position = goal } }
+	return pcall(NpcWalk.walkTo, npc, goal, reach, nil, straight, keep, nil, quiet({ manners = false }))
+end
+
 -- walk r (a guest or a server) to goal, from the venue it is in (r.at) toward venue `to`, while keep() (when given)
 -- says so, along path (a route's floor points to goal, Vector3s: FoodBus.route's, or a run of followRoute's)
 -- instead of a planned one when given, as NpcWalk.walkTo's kept waypoints (records with a Position, the walker's own
@@ -117,7 +137,8 @@ end
 -- (standing within reach of goal, StandStep of its height) has arrived without a plan, as a plan from its goal can find
 -- no path. Each try's walk steps out of a pocket before its first plan (NpcWalk.walkTo); one that found no path on a
 -- re-plan from a pocket narrower than the path agent (a chair's end against a rail) steps out of it once a go
--- (NpcWalk.stepOut) and plans again at once. Its tries walk quiet (walkTo's opts.quiet), and the walk-failure
+-- (NpcWalk.stepOut) and plans again at once. A goal itself in such a pocket (no path to it, from anywhere) is walked
+-- into from the open floor by it (walkIn), once a go. Its tries walk quiet (walkTo's opts.quiet), and the walk-failure
 -- line is warned once, after the last try, only when it finally gave up Stuck or NoPath (NpcWalk.reportFail, with its
 -- retries and whether it stepped out): a walk a retry recovers warns nothing.
 -- opts: NpcWalk.walkTo's (manners, party); a party's handle is for its first try only, the tries after it walk alone.
@@ -166,7 +187,8 @@ local function go(
 	end
 	-- out: whether go has looked for a way out of a pocket; stepped: whether any try stepped out of one (go's or the
 	-- walk's own, its Fail record's)
-	local since, tries, out, stepped = os.clock(), 0, false, false
+	-- walkedIn: whether go has tried walking into the goal from the open floor by it (walkIn)
+	local since, tries, out, stepped, walkedIn = os.clock(), 0, false, false, false
 	local ok, arrived, why, fail
 	while true do
 		ok, arrived, why, fail = pcall(NpcWalk.walkTo, npc, goal, reach, nil, waypoints, keep, direct, quiet(opts))
@@ -183,6 +205,15 @@ local function go(
 			if NpcWalk.stepOut(npc) then
 				stepped = true
 				continue
+			end
+		end
+		if not walkedIn and path == nil and S.alive and npc.model.Parent and (not keep or keep()) then
+			walkedIn = true
+			local inOk, inArrived, inWhy, inFail = walkIn(npc, goal, reach, keep, opts)
+			if inOk ~= nil then
+				ok, arrived, why, fail = inOk, inArrived, inWhy, inFail
+				tries += 1
+				break
 			end
 		end
 		local wait = HouseRules.retryWait(tries, os.clock() - since, C)

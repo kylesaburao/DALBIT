@@ -313,13 +313,46 @@ test("StandSearch.find: a step out and across to the first clear floor", functio
 	near(p[2], 55.5, "y")
 end)
 
-test("StandSearch.near: nearest first, never back toward the table, never the spot itself", function()
+-- GrillTable_102_220 and its pair at x 138 (Plan.NORTH_ROOMS' { 94, 144, 102 } and NORTH_ROOM_EXTRA_TABLES' 138, y 220,
+-- both tables taken together by a group's visit): the east table's bbox x 134 to 142, y 214.7 to 225.3, the room's east
+-- wall from x 143.2 (ROOM_WALL 0.8). The pair's seats at x 100 to 140 and SeatInset 1.8 give a rect to x 138.2, so the
+-- east guard's stand (TableGap 4.3) is at (142.5, 220), facing east: its only floor is back along the table, past the
+-- chairs.
+local PAIR_EAST = { 134, 214.7, 142, 225.3 }
+-- the room's east wall, and the floor past it, which clearStand's sight check turns down
+local ROOM_EAST_WALL = { 143.2, 204, 160, 235 }
+local function clearOfRoomEnd(room: number): (p: { number }) -> boolean
+	return function(p: { number }): boolean
+		return not overlaps(p, room, PAIR_EAST) and not overlaps(p, room, ROOM_EAST_WALL)
+	end
+end
+
+test(
+	"StandSearch.find: a table's end at a wall: back along it and past its chairs, with the path agent's room",
+	function()
+		eq(clearOfRoomEnd(STAND_ROOM)({ 142.5, 220 }), false, "the stand as Celeb gives it")
+		eq(
+			StandSearch.find({ 142.5, 220 }, { 1, 0 }, STAND_ROOM, 2, clearOfRoomEnd(STAND_ROOM)),
+			nil,
+			"2 steps: no floor"
+		)
+		-- one step back and four across, the lower j first: the nearest with a 4 wide box clear of the chairs and the wall
+		local p = StandSearch.find({ 142.5, 220 }, { 1, 0 }, STAND_ROOM, 4, clearOfRoomEnd(4))
+		if p == nil then
+			error("no clear floor found")
+		end
+		near(p[1], 140.5, "x")
+		near(p[2], 212, "y")
+	end
+)
+
+test("StandSearch.near: nearest first, out before across before back, never the spot itself", function()
 	local list = StandSearch.near({ 0, 0 }, { 0, -2 }, 1, 1)
-	eq(#list, 5, "i 0 to 1, j -1 to 1, less the spot itself")
+	eq(#list, 8, "i and j -1 to 1, less the spot itself")
 	near(list[1][2], -1, "one step out first")
 	near(list[1][1], 0, "straight out")
+	near(list[4][2], 1, "one step back after the steps across")
 	for _, p in list do
-		eq(p[2] <= 0, true, "never toward the table")
 		eq(p[1] == 0 and p[2] == 0, false, "never the spot itself")
 	end
 	eq(#StandSearch.near({ 0, 0 }, { 0, 0 }, 1, 1), 0, "no direction")
