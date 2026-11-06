@@ -9911,7 +9911,7 @@ Kit.Profile = {
 	-- SHIFT (decision 18): clocked in MinMinutes with MinJobs jobs done at least
 	Shift = { MinMinutes = 15, MinJobs = 3 },
 	-- VISIT (decision 18): each area once ever, as the area tests name them
-	VisitAreas = { "HwaMain", "HwaLower", "Umbra", "Eclipse", "Terrace", "SkyGarden", "Street" },
+	VisitAreas = { "HwaMain", "HwaLower", "Umbra", "Eclipse", "Terrace", "SkyGarden", "Stadium", "Street" },
 	-- the STATS tab's three groups in its order (decision 21). shifts sums the per-role counts; venues, celebsMet,
 	-- photocards and umbraFound are read from the visits, the stars met, the album and the UMBRA discovery; the rest
 	-- are Counters

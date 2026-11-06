@@ -74,7 +74,7 @@ local Config: Config = {
 	PublishWait = 10,
 
 	-- Thunder (b5 note item 9, "Club stays sealed"): after each flash, full in the main floor's open areas (the wind
-	-- portal, the terrace), the Sky Garden and the street; muffled inside the main floor and under the stadium's roof;
+	-- portal, the terrace), the Sky Garden, the street and the stadium's open air; muffled inside the main floor and under the stadium's roof;
 	-- faint on the lower floor; not heard in the club
 	Thunder = {
 		near = 72113341430811, -- WX_Thunder_Rolling_01: a long close roll
@@ -95,6 +95,7 @@ local Config: Config = {
 		places = {
 			[AREA.Terrace] = REACH.Full,
 			[AREA.SkyGarden] = REACH.Full,
+			[AREA.Stadium] = REACH.Full,
 			[AREA.Street] = REACH.Full,
 			[AREA.HwaMain] = REACH.Muffled,
 			[AREA.HwaLower] = REACH.Faint,
@@ -121,7 +122,7 @@ local Config: Config = {
 		roll = { near = 10, far = 40 },
 	},
 
-	-- Wet footsteps (b5 note item 11): while it rains, steps on outdoor floors (the portal, the Sky Garden, the street)
+	-- Wet footsteps (b5 note item 11): while it rains, steps on outdoor floors (the portal, the Sky Garden, the street, the stadium's site)
 	-- are a little softer and slower, over a quiet splash bed. The roof ray stops below the portal's soffit and the
 	-- garden's ceiling, so a cabana or a street awning keeps its floor dry; the stadium's bowl under its roof is dry too
 	Wet = {
@@ -130,6 +131,7 @@ local Config: Config = {
 		places = {
 			[AREA.Terrace] = true,
 			[AREA.SkyGarden] = true,
+			[AREA.Stadium] = true,
 			[AREA.Street] = true,
 		},
 		outside = true,

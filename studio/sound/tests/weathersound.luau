@@ -56,7 +56,7 @@ end)
 
 -- ---------------------------------------------------------------- the thunder's reach
 test("full in the portal, the Sky Garden, the street and outside every area", function()
-	for _, place in { A.Terrace, A.SkyGarden, A.Street } do
+	for _, place in { A.Terrace, A.SkyGarden, A.Stadium, A.Street } do
 		local h = Rules.thunder(T, 1, place)
 		assert(h ~= nil, place .. ": heard")
 		eq(h.cutoff, nil, place .. ": unfiltered")
@@ -132,7 +132,7 @@ end)
 
 -- ---------------------------------------------------------------- wet footsteps
 test("wet outdoors in rain, the street included", function()
-	for _, place in { A.Terrace, A.SkyGarden, A.Street } do
+	for _, place in { A.Terrace, A.SkyGarden, A.Stadium, A.Street } do
 		eq(Rules.isWet(W, 1, place, false), true, place)
 	end
 	eq(Rules.isWet(W, 0.01, A.Street, false), true, "a light shower")
@@ -144,6 +144,7 @@ test("dry indoors, under a roof and with no rain", function()
 		eq(Rules.isWet(W, 1, place, false), false, place)
 	end
 	eq(Rules.isWet(W, 1, A.Street, true), false, "under a roof")
+	eq(Rules.isWet(W, 1, A.Stadium, true), false, "on the bowl's floor under the stadium's roof")
 	eq(Rules.isWet(W, 0, A.Street, false), false, "no rain")
 end)
 
