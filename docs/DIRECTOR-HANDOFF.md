@@ -419,6 +419,12 @@ auto-pull at close-up, so the next session starts them again.
 
 ## Open items for the next session (candidates; ask the user)
 
+- **Bug logged 2026-11-06, found during brief 46, not in its scope; owner `studio/sky`, not started:** rain probably
+  isn't kept out from under the stadium roof. Found by a code read and an offline run on the real plan, not seen in
+  Play. `DryZone.fromPlan` (`studio/sky/client/DryZone.luau`) rejects `SeoulShowPlan` with "polygon 1 isn't convex": 17
+  of the 147 polygons have rounding dents of up to 0.0009 stud. Likely fix: a small tolerance in `fromPlan`. Check in
+  Play that rain stops under the roof.
+
 - **Bug logged 2026-11-04 (the user), brief 44's stadium overhead lamps (b2's area, b6-club):** "the stadium overhead
   light ... its way too strong and just washes out everything." The user's screenshot
   (`docs/bug-captures/2026-11-04-stadium-cones-washout.png`, local only) looks across the bowl from a pylon deck
