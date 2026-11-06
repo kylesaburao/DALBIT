@@ -355,6 +355,7 @@ local laserValues = {
 	brightness = Kit.ClubLife.Show.RoomClub.LaserBrightness,
 	width = Kit.ClubLife.Show.RoomClub.LaserWidth,
 	steps = STEPS,
+	dim = Kit.Detail.LED_DIM,
 	refresh = 0.25,
 	step = 0.1,
 	scan = scanClasses,
@@ -969,6 +970,7 @@ StadiumRig.render(
 	laserFrame(function(): RoomTypes.LaserRay
 		return { x = 0, y = 0.5, intensity = 0, role = BASE, valid = true }
 	end, 1, 1),
+	colours,
 	1
 )
 check(laserCasts == 0, `a dark beam doesn't cast ({laserCasts})`)

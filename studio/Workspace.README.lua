@@ -7338,7 +7338,7 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                lines, on BASELINE and under reduce motion too. The heads go
                white on the frames the lasers do (an accepted stab or
                heartbeat), the strips on an accepted arch flash (the room's
-               strobe strength). Laser lenses keep their built colour. Each head's light is a 14-degree cone of 6 ribbon
+               strobe strength). Each head's light is a 14-degree cone of 6 ribbon
                Beams (FaceCamera off) on a client carrier outside the rig,
                with one soft pool where the lens axis lands: a fan of 12
                wedge Beams on a see-through part, an ellipse along the lean,
@@ -7385,7 +7385,11 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                handing back; BeamCast casts a beam and places its end; the
                aims come in from LaserAims (ECLIPSE's club sweep, rave and
                room frames) and LaserFan (the stadium). ClubRigLasers is the
-               thin forward ClubRig requires. A stadium beam aims far beyond
+               thin forward ClubRig requires. A stadium lens follows its beams
+               by ECLIPSE's rule: Transparency LED_DIM * (1 - its brightest lit
+               beam's level), in the accent while a lit beam shows it (none lit,
+               while any of its rays' roles would), else white, and it goes dim
+               while the frame has no lasers; released, as built. A stadium beam aims far beyond
                its built fan (LaserScan): its pan centres on the bowl's centre
                from its lens, by the ray's x, LaserPanOut either way for Out
                and Down and LaserPanIn for Wall and Speaker, and the ray's y

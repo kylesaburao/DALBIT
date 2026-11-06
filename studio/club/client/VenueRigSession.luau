@@ -43,7 +43,8 @@
 --     Production.Spots.Floor.Z of the venue's plan module) stand in for the built beams, and a plan that is missing or
 --     has no floor warns once and draws no cones; the lasers' the venue's
 --     Show.RoomClub (LaserT, LaserBrightness, LaserWidth), the width times the Beams' laserWidth,
---     the brightness the Beams' laserBrightness, a coloured beam's its laserBrightnessColour (nil: the same) and
+--     the brightness the Beams' laserBrightness, a coloured beam's its laserBrightnessColour (nil: the same), the lens's dim
+--     Kit.Detail.LED_DIM and
 --     LightEmission its laserEmission where set (nil: the room's, the
 --     built emission), a still beam's casts and its written lengths on the Beams' coneRefresh and coneStep, its scan and
 --     longest length the Beams' VenueBeams.laserScan and laserReach (LaserFan); every level in Kit.Detail.BEAM_FADE_STEPS
@@ -230,6 +231,7 @@ local function values(
 		laserT = room.LaserT,
 		brightness = if brightness ~= nil then brightness else room.LaserBrightness,
 		brightnessColour = beams.laserBrightnessColour,
+		dim = D.LED_DIM,
 		width = if width ~= nil then room.LaserWidth * width else room.LaserWidth,
 		steps = D.BEAM_FADE_STEPS,
 		emission = beams.laserEmission,
