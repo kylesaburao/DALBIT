@@ -10,10 +10,10 @@ API (seoul_roof's module contract)
       MODULE_ROWS). The lines:
       clearance  every Roof row's least distance (exact, between the parts' convex solids) to the peers' rows:
                    Stadium (the drum's fin crown, cornice and end screens) at least dims.OPEN_BAND_MIN;
-                   Towers (terraces, end screens, glass) at least the slot (seoul_roof.slot_w); a Roof row and a
-                     Towers row meeting the same seat (seoul_roof_fit.seat_boxes: a spring's shoe and member end) may
-                     touch,
-                     overlapping at most JOINT_TOL;
+                   Towers (terraces, end screens, glass) at least the slot (seoul_roof.slot_w); a shoe's rows (answer
+                     127: the members land in them) and, a Roof row meeting a seat (seoul_roof_fit.seat_boxes: a
+                     spring's shoe and member end), a Towers row within two slot widths of that seat (brief 46 item
+                     15) may touch, overlapping at most JOINT_TOL;
                    Production: the rings at least dims.RING_CLEAR, the exposed members' rows (s3's rig_envelopes
                      carrying Exposed: the columns and beam at a tower's glass, beside the seats) at least
                      dims.BEAM_GAP, and every other row (fixtures, speakers, pylons, columns, cross members) at least
@@ -86,7 +86,8 @@ META_SOURCE = 0           # a decoded Meta row's source id column (seoul_rows.FI
 ID, CENTRE, SIZE, YAW = "Id", "C", "S", "Yaw"   # the rig tables' and b3's shoes' fields (rig_envelopes' shape)
 
 # a peer row's class (Solid.tag)
-PEER_DRUM, PEER_TOWER = "drum", "tower"
+PEER_DRUM, PEER_TOWER, PEER_SHOE = "drum", "tower", "shoe"
+ID_SEP = "."              # an archive or house id's separator: house.skyscrapers.<role>.<nnn>
 PEER_RIG, PEER_RING, PEER_HANGER, PEER_TRUSS, PEER_DROPPED, PEER_EXPOSED = (
     "rig", "ring", "hanger", "truss", "dropped", "exposed")
 EXEMPT = (PEER_TRUSS, PEER_DROPPED)
@@ -285,6 +286,8 @@ def rule_of(v: Values, r: Solid, p: Solid) -> Optional[Rule]:
         return None
     if p.tag == PEER_DRUM:
         return Rule(LBL_DRUM, v.drum, False)
+    if p.tag == PEER_SHOE:
+        return Rule(LBL_TOWER_SEAT, 0.0, True)
     if p.tag == PEER_TOWER:
         if len(r.seats & p.seats) > 0:
             return Rule(LBL_TOWER_SEAT, 0.0, True)
@@ -701,6 +704,18 @@ def seat_zones(ctx: Any, ins: Any) -> list[Box3]:
     return [_zone(c, size, yaw) for _, (c, size, yaw), _ in fit.seat_boxes(ctx, ins, roof.springs_of(ins))]
 
 
+def tower_tag(source: str) -> str:
+    """A Towers row's peer class by its archive id: a shoe (seoul_towers_roof_seat.SHOE_ROLE, a house id's role) or any
+    other tower row."""
+    role = importlib.import_module(fit.ROOF_SEAT).SHOE_ROLE
+    return PEER_SHOE if source.split(ID_SEP)[-2:-1] == [role] else PEER_TOWER
+
+
+def grown_zones(zones: Sequence[Box3], pad: float) -> list[Box3]:
+    """The seat zones grown by pad on every side."""
+    return [(z[0] - pad, z[1] - pad, z[2] - pad, z[3] + pad, z[4] + pad, z[5] + pad) for z in zones]
+
+
 def production_tags(prod: dict[str, Any], dims: Any, exposed: Sequence[str] = ()) -> dict[str, str]:
     """Archive id -> peer class for the Production rows the rules tell apart (any other is PEER_RIG); exposed the ids
     of the rig envelopes carrying s3's Exposed field. s3's rig module is read here, in the checks only."""
@@ -762,9 +777,11 @@ def _clearance(ctx: Any, ins: Any, dims: Any, solids: list[Solid], zones: list[B
                   max(s.box[3] for s in solids), max(s.box[4] for s in solids), max(s.box[5] for s in solids))
         exposed = [e[ID] for e in roof.rig_envelopes(ctx) if fit.EXPOSED in e]
         tags = production_tags(ctx.tables.get(PRODUCTION, {}), dims, exposed)
-        for key, tag_of in ((STADIUM, lambda _: PEER_DRUM), (TOWERS, lambda _: PEER_TOWER),
-                            (PRODUCTION, lambda source: tags.get(source, PEER_RIG))):
-            peers += peer_solids(ctx.tables.get(key, {}), key, tag_of, region, reach(v), zones)
+        near_seats = grown_zones(zones, 2 * v.slot)   # brief 46 item 15: Towers rows within two slot widths of a
+                                                      # seat count as at that seat
+        for key, tag_of, seats in ((STADIUM, lambda _: PEER_DRUM, zones), (TOWERS, tower_tag, near_seats),
+                                   (PRODUCTION, lambda source: tags.get(source, PEER_RIG), zones)):
+            peers += peer_solids(ctx.tables.get(key, {}), key, tag_of, region, reach(v), seats)
     return clearance_lines(solids, peers, v) + terrace_lines(solids, _terraces(ins), dims.TERRACE_HEADROOM)
 
 
