@@ -114,7 +114,7 @@ local plan: SeoulShowPlan = {
 		y = -200,
 		z = -2000,
 		mPerStud = 0.3,
-		version = "23d289a52c8a",
+		version = "c7b0d5f61bc1",
 	},
 	Production = {
 		Names = {
@@ -2569,7 +2569,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Wall",
 				Fan = 15,
 				Rise = 0,
-				Reach = 369.196,
+				Reach = 419.196,
 				AimSpeaker = "",
 			},
 			{
@@ -2593,7 +2593,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Wall",
 				Fan = 15,
 				Rise = 0,
-				Reach = 357.195,
+				Reach = 407.195,
 				AimSpeaker = "",
 			},
 			{
@@ -2665,7 +2665,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Wall",
 				Fan = 15,
 				Rise = 0,
-				Reach = 407.88,
+				Reach = 457.88,
 				AimSpeaker = "",
 			},
 			{
@@ -2689,7 +2689,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Wall",
 				Fan = 15,
 				Rise = 0,
-				Reach = 362.945,
+				Reach = 412.945,
 				AimSpeaker = "",
 			},
 			{
@@ -2761,7 +2761,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Wall",
 				Fan = 15,
 				Rise = 0,
-				Reach = 379.375,
+				Reach = 429.375,
 				AimSpeaker = "",
 			},
 			{
@@ -2785,7 +2785,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Wall",
 				Fan = 15,
 				Rise = 0,
-				Reach = 376.23,
+				Reach = 426.23,
 				AimSpeaker = "",
 			},
 			{
@@ -2857,7 +2857,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Wall",
 				Fan = 15,
 				Rise = 0,
-				Reach = 365.086,
+				Reach = 415.086,
 				AimSpeaker = "",
 			},
 			{
@@ -2881,7 +2881,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Wall",
 				Fan = 15,
 				Rise = 0,
-				Reach = 406.983,
+				Reach = 456.983,
 				AimSpeaker = "",
 			},
 			{
@@ -2953,7 +2953,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Wall",
 				Fan = 15,
 				Rise = 0,
-				Reach = 406.066,
+				Reach = 456.066,
 				AimSpeaker = "",
 			},
 			{
@@ -2977,7 +2977,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Wall",
 				Fan = 15,
 				Rise = 0,
-				Reach = 367.131,
+				Reach = 417.131,
 				AimSpeaker = "",
 			},
 			{
@@ -3049,7 +3049,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Wall",
 				Fan = 15,
 				Rise = 0,
-				Reach = 373.138,
+				Reach = 423.138,
 				AimSpeaker = "",
 			},
 			{
@@ -3073,7 +3073,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Wall",
 				Fan = 15,
 				Rise = 0,
-				Reach = 392.928,
+				Reach = 442.928,
 				AimSpeaker = "",
 			},
 			{
@@ -3145,7 +3145,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Wall",
 				Fan = 15,
 				Rise = 0,
-				Reach = 365.086,
+				Reach = 415.086,
 				AimSpeaker = "",
 			},
 			{
@@ -3169,7 +3169,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Wall",
 				Fan = 15,
 				Rise = 0,
-				Reach = 408.674,
+				Reach = 458.674,
 				AimSpeaker = "",
 			},
 			{
@@ -3241,7 +3241,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Wall",
 				Fan = 15,
 				Rise = 0,
-				Reach = 373.11,
+				Reach = 423.11,
 				AimSpeaker = "",
 			},
 			{
@@ -3265,7 +3265,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Wall",
 				Fan = 15,
 				Rise = 0,
-				Reach = 362.945,
+				Reach = 412.945,
 				AimSpeaker = "",
 			},
 			{
@@ -3337,7 +3337,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Down",
 				Fan = 40,
 				Rise = 0,
-				Reach = 112.277,
+				Reach = 300,
 				AimSpeaker = "",
 			},
 			{
@@ -3361,7 +3361,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Down",
 				Fan = 40,
 				Rise = 0,
-				Reach = 112.278,
+				Reach = 300,
 				AimSpeaker = "",
 			},
 			{
@@ -3385,7 +3385,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Down",
 				Fan = 40,
 				Rise = 0,
-				Reach = 112.278,
+				Reach = 300,
 				AimSpeaker = "",
 			},
 			{
@@ -3409,7 +3409,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Down",
 				Fan = 40,
 				Rise = 0,
-				Reach = 112.277,
+				Reach = 300,
 				AimSpeaker = "",
 			},
 			{
@@ -3433,7 +3433,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Down",
 				Fan = 40,
 				Rise = 0,
-				Reach = 112.278,
+				Reach = 300,
 				AimSpeaker = "",
 			},
 			{
@@ -3457,7 +3457,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Down",
 				Fan = 40,
 				Rise = 0,
-				Reach = 112.278,
+				Reach = 300,
 				AimSpeaker = "",
 			},
 			{
@@ -3481,7 +3481,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Down",
 				Fan = 40,
 				Rise = 0,
-				Reach = 112.277,
+				Reach = 300,
 				AimSpeaker = "",
 			},
 			{
@@ -3505,7 +3505,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Down",
 				Fan = 40,
 				Rise = 0,
-				Reach = 112.278,
+				Reach = 300,
 				AimSpeaker = "",
 			},
 			{
@@ -3529,7 +3529,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Down",
 				Fan = 40,
 				Rise = 0,
-				Reach = 112.278,
+				Reach = 300,
 				AimSpeaker = "",
 			},
 			{
@@ -3553,7 +3553,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Down",
 				Fan = 40,
 				Rise = 0,
-				Reach = 112.277,
+				Reach = 300,
 				AimSpeaker = "",
 			},
 			{
@@ -3577,7 +3577,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Down",
 				Fan = 40,
 				Rise = 0,
-				Reach = 112.278,
+				Reach = 300,
 				AimSpeaker = "",
 			},
 			{
@@ -3601,7 +3601,7 @@ local plan: SeoulShowPlan = {
 				Aim = "Down",
 				Fan = 40,
 				Rise = 0,
-				Reach = 112.278,
+				Reach = 300,
 				AimSpeaker = "",
 			},
 			{
