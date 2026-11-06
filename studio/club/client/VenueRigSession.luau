@@ -2,7 +2,8 @@
 -- A show rig's session for a rig with no ClubRig script (brief 42 answers 143 and 144: the Seoul stadium's), on each
 -- client: RaveRig's runner starts it in place of RaveRigSession for such a rig, with the same start, idle and stop
 -- shape (RaveRigSession.Session). There is no ClubRig handshake: the venue's show session alone drives the rig, rendered
--- by StadiumRig, and the session's one bus write is the heads' BASELINE levels (VenueHeadLevels).
+-- by StadiumRig, and the session's one bus write is the heads' BASELINE levels (VenueHeadLevels). The LED levels stay
+-- off that bus (a LedBus of its own, below), so no ClubRig or other reader sees them.
 --   VenueRigSession.start(deps) -> RaveRigSession.Session
 --     deps.rig      the rig model (tagged VenueNames.Tag.Rig; its fixture models stream in with it)
 --     deps.venueId  the rig's venue id (a Kit.ShowVenues key); deps.venue its entry
@@ -22,8 +23,8 @@
 --     steps once (VenueStep.frame); the bus's wash takes the frame (RoomWash.write under the venue's Show.Families.Wash,
 --     calm the player's reduce motion); the session's colours take the frame's accent, that wash and whether the
 --     level's lasers take the accent (VenueColours.frame, VenueHeadLevels.lasersTakeAccent; true with no levels), and
---     StadiumRig renders the frame in them. With no music player the rig rests dark, its head levels and wash cleared,
---     warned once. The head levels run on ECLIPSE's published rave values (ClubRave.params of
+--     StadiumRig renders the frame in them; then the LED strips and bars (below). With no music player the rig rests dark,
+--     its head levels and wash cleared and the strips and bars as built, warned once. The head levels run on ECLIPSE's published rave values (ClubRave.params of
 --     Kit.ClubLife.Client, Kit's publishing of Kit.ClubLife.Rave), the venue's hard list (Kit.Sound.Party of its
 --     Lists.Hard), Kit.ClubLife.Tempo, the heads' cue list of the venue's Show.Cues (RaveShow.trackCues) and its
 --     Show.Flash.MaxRate; a venue whose Rave isn't Kit.ClubLife.Rave (published values of its own don't exist) or
@@ -47,11 +48,20 @@
 --     (StadiumHaze.write after VenueStep.frame), and with no music toward thin (energy nil). An entry
 --     with no Haze, a Haze that isn't a table, no Plan, or a Plan module that isn't there or fails to load warns once
 --     with the reason and runs no haze; the rig runs as without it.
+--     The LED strips and bars, with the venue's Show.Families.LedWalls true (else, or with no deps.show.fixtures, warned,
+--     they stay as built): a RoomLed over deps.show.fixtures' led, on a plain LedBus of the session's own, and StadiumStrips
+--     over the same fixtures and bars. Each frame RoomLed.write (the frame, calm the player's reduce motion), then
+--     StadiumStrips.write: the bus's levels, the music's TimePosition, steady under reduce motion (there at time 0, the
+--     level bars' pattern, whose every 1-row panel holds LedPeak), and the frame's energy as the level. The look is
+--     ECLIPSE's: Kit.Detail LED_DIM, LED_MODE, LED_WAVE, LED_BASE, LED_PEAK and LED_KNEE, and Kit.Light.ClubLedWall's
+--     Brightness for a wall's light (these have none). The colour: while the bus has levels, each panel tints toward
+--     frame.accent's colour (the rig's accents, as the heads' and lasers') by its domain's accentShares, in the venue's
+--     Rave.ColorSteps; on BASELINE, under reduce motion and with no room, the built colour.
 --     With no show session (deps.show nil: the venue's heads off or its manifest missing) it warns and runs nothing
 --     (RaveRigSession.idle)
 --   RaveRigSession.stop(session) stops it: its connections off, the cones and the haze destroyed (its Scope cleaned:
---     StadiumRig.close, StadiumHaze.stop), the rig back as built (StadiumRig.rest) and the bus's head levels and wash
---     cleared
+--     StadiumRig.close, StadiumHaze.stop, StadiumStrips' watches), the rig back as built (StadiumRig.rest,
+--     StadiumStrips.rest, RoomLed.off) and the bus's head levels and wash cleared
 -- State: each session's own; the module holds none. Nothing it sets replicates. ModuleScript at
 -- ReplicatedStorage.DalbitClub.VenueRigSession. Mirror of studio/club/client/VenueRigSession.luau.
 -- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau (its header has the sources).
@@ -64,6 +74,7 @@ local ClubRave = require("./ClubRave")
 local RaveRigSession = require("./RaveRigSession")
 local RaveShow = require("./RaveShow")
 local RaveRigVenue = require("./RaveRigVenue")
+local RoomLed = require("./RoomLed")
 local RoomSettings = require("./RoomSettings")
 local RoomWash = require("./RoomWash")
 local LaserFan = require("./LaserFan")
@@ -72,9 +83,11 @@ local StadiumLaserStops = require("./StadiumLaserStops")
 local StadiumCones = require("./StadiumCones")
 local StadiumHaze = require("./StadiumHaze")
 local StadiumRig = require("./StadiumRig")
+local StadiumStrips = require("./StadiumStrips")
 local VenueBeams = require("./VenueBeams")
 local VenueColours = require("./VenueColours")
 local VenueHeadLevels = require("./VenueHeadLevels")
+local VenueShow = require("./VenueShow")
 local VenueShows = require("./VenueShows")
 local VenueStep = require("./VenueStep")
 local VenuePlans = require("./VenuePlans")
@@ -88,6 +101,8 @@ local SkyNames = require("../DalbitSky/SkyNames")
 type DryZoneModule = typeof(require(ReplicatedStorage.DalbitSky.DryZone))
 
 local MODULE = "VenueRigSession"
+-- the song time the strips stand at under reduce motion: the level bars' pattern, every 1-row panel full
+local STILL_TIME = 0
 
 type Session = RaveRigSession.Session
 type Venue = RaveRigSession.Venue
@@ -105,6 +120,8 @@ export type Deps = {
 type HazeEntry = { Id: string, Plan: string?, Haze: unknown? }
 -- the fields of a venue's plan module the cones read, each checked as it is read
 type FloorPlan = { Root: { z: number }?, Production: { Spots: { Floor: { Z: number }? }? }? }
+-- the LED strips' and bars' writers: the room's levels on the session's own bus, and the parts
+type Leds = { room: RoomLed.Handle, bus: RoomLed.LedBus, strips: StadiumStrips.Strips }
 
 local VenueRigSession = {}
 
@@ -195,15 +212,24 @@ local function vec(c: Color3): ShowTypes.Vec3
 	return { x = c.R, y = c.G, z = c.B }
 end
 
--- the rig's colours, ECLIPSE's (the header's): each room accent's through RoomSettings.Accents' pairing
-local function paletteOf(): VenueColours.Palette
+-- each room accent's colour, ECLIPSE's (the header's), through RoomSettings.Accents' pairing
+local function accentColours(): { [string]: Color3 }
 	local byName: { [string]: Color3 } = {
 		[ClubRave.VIOLET] = Kit.LightColorUv,
 		[ClubRave.RED] = Kit.ClubLife.Rave.RedLight,
 	}
-	local accents: { [string]: ShowTypes.Vec3 } = {}
+	local out: { [string]: Color3 } = {}
 	for name, accent in RoomSettings.Accents do
-		accents[accent] = vec(byName[name])
+		out[accent] = byName[name]
+	end
+	return out
+end
+
+-- the rig's colours
+local function paletteOf(): VenueColours.Palette
+	local accents: { [string]: ShowTypes.Vec3 } = {}
+	for accent, colour in accentColours() do
+		accents[accent] = vec(colour)
 	end
 	return { white = vec(Kit.LightColorLed), blue = vec(Kit.LightColorBlue), accents = accents }
 end
@@ -337,6 +363,69 @@ local function musicOf(scope: Scope.Scope, zone: string): () -> AudioPlayer?
 	end
 end
 
+-- the venue's LED writers (the header's), watching in scope, or nil when its LED walls are off or, warned, it has no
+-- fixtures
+local function ledsOf(deps: Deps, show: RaveRigVenue.Handle, scope: Scope.Scope): Leds?
+	local on = deps.venue.Show.Families.LedWalls
+	if on ~= true then
+		return nil
+	end
+	local fixtures = show.fixtures
+	if fixtures == nil then
+		deps.warn(MODULE .. " (" .. deps.venueId .. "): the venue has no LED fixtures; its strips stay as built")
+		return nil
+	end
+	local D = Kit.Detail
+	local bus: RoomLed.LedBus = { led = nil }
+	return {
+		bus = bus,
+		room = RoomLed.new({ show = { Families = { LedWalls = on } }, groups = fixtures.led, warn = deps.warn }, bus),
+		strips = StadiumStrips.new({
+			venueId = deps.venueId,
+			rig = deps.rig,
+			walls = fixtures.led.LedWalls,
+			bars = fixtures.bars,
+			look = {
+				dim = D.LED_DIM,
+				ledMode = D.LED_MODE,
+				ledWave = D.LED_WAVE,
+				ledBright = Kit.Light.ClubLedWall.Brightness,
+				ledBase = D.LED_BASE,
+				ledPeak = D.LED_PEAK,
+				ledKnee = D.LED_KNEE,
+			},
+			accents = accentColours(),
+			colorSteps = deps.venue.Rave.ColorSteps,
+			scope = scope,
+			warn = deps.warn,
+		}),
+	}
+end
+
+local function ledsOff(leds: Leds?)
+	if leds ~= nil then
+		RoomLed.off(leds.room)
+		StadiumStrips.rest(leds.strips)
+	end
+end
+
+local function ledsWrite(leds: Leds?, frame: VenueShow.Frame, pos: number, calm: boolean)
+	if leds ~= nil then
+		RoomLed.write(leds.room, frame, calm)
+		local levels, room = leds.bus.led, frame.room
+		local arch = if levels ~= nil and room ~= nil then room.arch else nil
+		StadiumStrips.write(
+			leds.strips,
+			levels,
+			arch,
+			frame.accent,
+			if calm then STILL_TIME else pos,
+			calm,
+			frame.energy
+		)
+	end
+end
+
 -- the frame handler over the rig, the show and the music
 local function renderer(
 	deps: Deps,
@@ -346,7 +435,8 @@ local function renderer(
 	levels: VenueHeadLevels.Levels?,
 	haze: StadiumHaze.Handle?,
 	wash: RoomWash.Handle,
-	colours: VenueColours.Colours
+	colours: VenueColours.Colours,
+	leds: Leds?
 )
 	local player = Players.LocalPlayer
 	local venue, comfort, stepper = deps.venue, show.comfort, show.stepper
@@ -362,6 +452,7 @@ local function renderer(
 				StadiumRig.rest(rig)
 				VenueHeadLevels.clear(deps.bus)
 				RoomWash.off(wash)
+				ledsOff(leds)
 			end
 			if not warned then
 				warned = true
@@ -401,6 +492,7 @@ local function renderer(
 		local takes = if levels ~= nil then VenueHeadLevels.lasersTakeAccent(levels) else true
 		VenueColours.frame(colours, frame.accent, deps.bus.wash, takes)
 		StadiumRig.render(rig, frame, colours, dt)
+		ledsWrite(leds, frame, pos, calm)
 		lit = true
 	end
 end
@@ -459,13 +551,15 @@ function VenueRigSession.start(deps: Deps): Session
 		warn = deps.warn,
 	}, deps.bus)
 	local colours = VenueColours.new(paletteOf(), deps.bus.ROLE, deps.warn)
-	scope:add(RunService.RenderStepped:Connect(renderer(deps, show, rig, music, levels, haze, wash, colours)))
+	local leds = ledsOf(deps, show, scope)
+	scope:add(RunService.RenderStepped:Connect(renderer(deps, show, rig, music, levels, haze, wash, colours, leds)))
 	return {
 		scope = scope,
 		release = function()
 			StadiumRig.rest(rig)
 			VenueHeadLevels.clear(deps.bus)
 			RoomWash.off(wash)
+			ledsOff(leds)
 		end,
 	}
 end
