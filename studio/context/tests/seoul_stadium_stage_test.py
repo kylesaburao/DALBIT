@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """Offline test of studio/context/seoul_stadium_stage.py (the DJ platform) on the plan core's real ctx and rows
-writer, with faked deck openings (the archive lift footprint, stage.access_lift.001's 2.6 x 2.7 m at (1.6, -1.0), and
-a 3.6 m square stair opening at (-2.6, -1.0), its step-off the middle of its archive-west side), then again with the
-deck of a fake seoul_below.stadium_heads record (seoul_stadium_test.fake_heads: s5's values today, the spiral's opening a U of six rectangles wrapped round the lift
-head's footprint, its step-off on the U's edge beside the lift): each time the module's own checks all pass; the
+writer, with a faked deck opening (a 3.6 m square stair opening at (-2.6, -1.0), its step-off the middle of its archive-west side), then again with the
+deck of a fake seoul_below.stadium_heads record (seoul_stadium_test.fake_heads: s5's values today, the spiral's opening a U of six rectangles round the core, its
+step-off on one piece's edge, the U's straight edge running on past it): each time the module's own checks all pass; the
 rebuild matches; no two parts interpenetrate; the deck covers the 60-gon less the openings' trimmed union exactly and
 the trims fill the band; the guard stands beside every guarded stretch of the stair opening's outline and beside none
-of the step-off side or the lift's open side, and tops at the parapet's height. Every counter's task strip is named;
+of the step-off side, and tops at the parapet's height. Every counter's task strip is named;
 the checks fail on a missing record and on openings outside dims.OPENINGS_INSIDE_R; build refuses a stair opening
 that is not a rectangle, and one without its step-off. Prints the parts per model.
 Run from the repo root: python3 studio/context/tests/seoul_stadium_stage_test.py
@@ -28,7 +27,6 @@ import seoul_stadium_geom as geom  # noqa: E402
 import seoul_stadium_stage as stage  # noqa: E402
 import seoul_stadium_test as facade_test  # noqa: E402  (fake_heads and its grid)
 
-LIFT_ID = "stage.access_lift.001"
 STAIR_CENTRE = (-2.6, -1.0)  # the brief's fake spiral opening (archive metres)
 STAIR_SIDE = 3.6
 FAR_SHIFT = -3.0  # metres: moves the stair opening west until its far corners pass OPENINGS_INSIDE_R
@@ -46,11 +44,10 @@ def check(ok: bool, what: str) -> None:
 
 
 def openings(ctx: Any, shift: float = 0.0) -> dict[str, Any]:
-    lift = ctx.outline(ctx.objects[LIFT_ID])
     x, y = ctx.xy(STAIR_CENTRE[0] + shift, STAIR_CENTRE[1])
     side = ctx.studs(STAIR_SIDE)
     sx, sy = ctx.xy(STAIR_CENTRE[0] + shift - STAIR_SIDE / 2, STAIR_CENTRE[1])   # the west side's middle
-    return {stage.OPENINGS_KEY: [lift, geom.rect(x, y, side, side, ctx.yaw(0.0))],
+    return {stage.OPENINGS_KEY: [geom.rect(x, y, side, side, ctx.yaw(0.0))],
             facade.OPEN_DECK_STEPS: [facade.StepOff(sx, sy, ctx.yaw(0.0))]}   # stepping down eastward
 
 
@@ -148,15 +145,15 @@ def square_edges(record: dict[str, Any]) -> tuple[list, list]:
 
 def u_edges() -> tuple[list, list]:
     """The fake U's outline edges beside the deck (CCW, the opening on the left): guarded, then bare (the step-off
-    side, and the lift's open side beside the U's end)."""
+    side, one piece's edge; the straight edge running on past it is guarded)."""
     xs, ys = facade_test.SPIRAL_XS, facade_test.SPIRAL_YS
 
     def at(i: int, j: int) -> geom.Point:
         return (xs[i], ys[j])
 
-    guarded = [(at(1, 1), at(1, 0)), (at(1, 0), at(3, 0)), (at(3, 0), at(3, 3)), (at(3, 3), at(0, 3)),
-               (at(0, 3), at(0, 2))]
-    return guarded, [(at(0, 2), at(1, 2)), (at(1, 2), at(1, 1))]
+    guarded = [(at(1, 2), at(2, 2)), (at(2, 2), at(2, 1)), (at(2, 1), at(1, 1)), (at(1, 1), at(1, 0)),
+               (at(1, 0), at(3, 0)), (at(3, 0), at(3, 3)), (at(3, 3), at(0, 3)), (at(0, 3), at(0, 2))]
+    return guarded, [(at(0, 2), at(1, 2))]
 
 
 def test_names(ctx: Any, r: stage.Recorder) -> None:
@@ -171,13 +168,13 @@ def test_failures(ctx: Any) -> None:
     check(not all(ok for ok, _ in stage.checks(ctx, {})), "the checks fail without build's record")
     moved = openings(ctx, FAR_SHIFT)
     centre = ctx.xy(0.0, 0.0)
-    reach = max(math.dist(centre, p) for p in moved[stage.OPENINGS_KEY][stage.OPENING_STAIR])
+    reach = max(math.dist(centre, p) for p in moved[stage.OPENINGS_KEY][0])
     check(reach > ctx.studs(dims.OPENINGS_INSIDE_R), "the moved stair opening reaches past r")
     far = stage.build(ctx, ctx.rows(), moved)
     results = stage.checks(ctx, far)
     check(any(not ok and "inside r" in msg for ok, msg in results), "the checks fail on an opening outside r")
     tri = openings(ctx)
-    tri[stage.OPENINGS_KEY][stage.OPENING_STAIR] = tri[stage.OPENINGS_KEY][stage.OPENING_STAIR][:3]
+    tri[stage.OPENINGS_KEY][0] = tri[stage.OPENINGS_KEY][0][:3]
     try:
         stage.build(ctx, ctx.rows(), tri)
         check(False, "build refuses a stair opening that is not a rectangle")

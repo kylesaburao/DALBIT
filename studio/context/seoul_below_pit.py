@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The stage pit and the hub below the Seoul 2100 stadium (brief 42 answers 8, 43 and 45; builder s5's contract): the
-Pit record (the stage pit's 60-gon retaining wall, its gallery openings, its floor round the stage lift's core, and a
+Pit record (the stage pit's 60-gon retaining wall, its gallery openings, its floor round the stage spiral's core, the core, and a
 threshold wedge at each gallery entry where the pit's floor stands over the gallery's), and the Hub record (the round
 L2 hall under the pit, Pit-shaped: its wall, its floor round the Hub sump, the sump itself and its roof). Python 3,
 stdlib only; not run by Rojo (.py). Called by seoul_below.py as `build(ctx, layout, w, kit)`; the ring geometry, the
@@ -18,11 +18,13 @@ the corridor's walls a cheek from z0 to z1, across its clear width the floor (sl
 and the lintel (over the opening to z1), as boxes and right wedges, so the corridor's layers stop flush on it.
 - The pit (model StagePit): the wall to z1 (s2's slab); the floor (a FINISH_T BlackStone finish over a LANDING_SLAB
   slab, in strips inside the outer face, so the thresholds run through) cut round every stair core inside the pit;
+  each such core (seoul_below_stair.pit_cores) stands in its hole, one solid block of the walls' finish from the
+  slab's underside to its stair's head, the wall its stair's flights run along;
   at each opening whose `to` is a Corridor record with a lower floor, a threshold wedge on that floor from the wall's
   outer face (the portal's line when it has one), the opening's width, rising the step over THRESHOLD_RUN times its
   height.
 - The hub (model Hub): z1 is its roof's top: the wall stops under the roof, a LANDING_SLAB slab with the ceiling's
-  FINISH_T lining under it spans the ring (the slab cut round the pit's cores reaching down into it); the floor is cut
+  FINISH_T lining under it spans the ring; the floor is cut
   round each Drainage sump inside the ring, and each such sump is built: its bottom slab, CORE_WALL walls up to the
   floor's finish and a Grate cover flush with the floor.
 Lights: a HwaWalkDown wash under the wall's head on every PIT_WASH_EVERY-th whole facet.
@@ -367,16 +369,20 @@ def _holes(rec, cores):
     return yaw, holes
 
 
-def _roof(em, kit, H, rec, rg, wall_top, cores):
-    """The roof over the ring: its ceiling lining from wall_top and a LANDING_SLAB slab over it to the record's z1,
-    the slab cut round each core reaching down into it (the stage lift's shaft over the hub)."""
+def _roof(em, kit, H, rec, rg, wall_top):
+    """The roof over the ring: its ceiling lining from wall_top and a LANDING_SLAB slab over it to the record's z1."""
     ft, slab = H["FINISH_T"], H["LANDING_SLAB"]
-    yaw, holes = _holes(rec, cores)
-    pf = kit.Frame(rec["cx"], rec["cy"], 0.0, yaw)
-    for (z, t, fin, comp), cuts in (((wall_top, ft, kit.FIN["ceiling"], "ceiling"), []),
-                                    ((wall_top + ft, slab, kit.FIN["slab"], "slab"), holes)):
-        for u0, v0, u1, v1 in floor_strips(rec, rg, cuts, yaw, H["LOWER_TILE"] / 2):
+    pf = kit.Frame(rec["cx"], rec["cy"], 0.0, 0.0)
+    for z, t, fin, comp in ((wall_top, ft, kit.FIN["ceiling"], "ceiling"), (wall_top + ft, slab, kit.FIN["slab"], "slab")):
+        for u0, v0, u1, v1 in floor_strips(rec, rg, [], 0.0, H["LOWER_TILE"] / 2):
             em.box(pf, (u0 + u1) / 2, (v0 + v1) / 2, z, u1 - u0, v1 - v0, t, fin, comp, kit.FLAG_STRUCT)
+
+
+def _core_block(em, kit, H, pit, core):
+    """A stair core (pit_cores' record) in the pit floor's hole: a solid block to its stair's head."""
+    z0 = pit["z0"] - H["FINISH_T"] - H["LANDING_SLAB"]
+    f = kit.Frame(core["cx"], core["cy"], 0.0, core["yaw"])
+    em.box(f, 0.0, 0.0, z0, core["w"], core["d"], core["top"] - z0, kit.FIN["wall"], "core", kit.FLAG_STRUCT)
 
 
 def _inside(rec, rg, p):
@@ -394,7 +400,10 @@ def build(ctx, layout, w, kit):
     corridors = {c["name"]: c for c in layout.get(CORRIDORS, [])}
     pit = layout.get(PIT)
     if pit is not None:
-        em, rg, _ = _ring_room(w, kit, H, pit, pit_cores(layout), counter, PIT_MODEL, ROLE_PIT, pit["z1"])
+        cores = pit_cores(layout)
+        em, rg, _ = _ring_room(w, kit, H, pit, cores, counter, PIT_MODEL, ROLE_PIT, pit["z1"])
+        for core in cores:
+            _core_block(em, kit, H, pit, core)
         _thresholds(em, kit, pit, rg, corridors)
         _portals(em, kit, H, pit, rg)
     hub = layout.get(HUB)
@@ -403,7 +412,7 @@ def build(ctx, layout, w, kit):
         sumps = [s for s in (layout.get(DRAINAGE) or {}).get(SUMPS, []) if _inside(hub, rg, s)]
         wall_top = hub["z1"] - H["LANDING_SLAB"] - H["FINISH_T"]
         em, rg, _ = _ring_room(w, kit, H, hub, sumps, counter, HUB_MODEL, ROLE_HUB, wall_top)
-        _roof(em, kit, H, hub, rg, wall_top, [c for c in pit_cores(layout) if _inside(hub, rg, c)])
+        _roof(em, kit, H, hub, rg, wall_top)
         for s in sumps:
             _sump(em, kit, H, s, hub["z0"])
         _thresholds(em, kit, hub, rg, corridors)

@@ -5259,7 +5259,7 @@ Tower banks     Lift banks in other towers and below the street, declared
                 three towers' banks from SeoulPlan.Towers.Lifts
                 (LiftTowerRows; L LOBBY, an optional terrace stop (its
                 storey, 테라스 TERRACE) and the sky deck's storey, names
-                in Kit.Lifts.TowerFloors) and the five lifts below the
+                in Kit.Lifts.TowerFloors) and the four lifts below the
                 street from SeoulPlan.Below.LiftFields (LiftFields). Each bank has floors of
                 its own (each its level, lobby path, Korean and English
                 names, the figure its displays, panels and HUD show, its
@@ -7065,10 +7065,11 @@ Exits          Exit01..12 (answer 64) at 15 + 30(n - 1) degrees: one clear
                panel signed 출구 EXIT n on both faces; attribute RouteId.
                Exit03, 04, 07, 08, 11 and 12 open into the joints (above).
 DJ platform    Stage (r 12.0): a faceted BlackStone base, the PolishedBlack
-               deck (2.2 to 2.5) and the parapet with a Brass cap line. Two
-               deck openings inside r 7.0 (s5's lift head and spiral stair),
-               trimmed in brass; a glass guard round the stair's on every side
-               but the step-off. Reveal01..10: the lighting reveal, a recessed
+               deck (2.2 to 2.5) and the parapet with a Brass cap line. One
+               deck opening inside r 7.0 (s5's spiral stair, the only way
+               between the stage and the pit, winding round a solid concrete
+               core the deck closes over), trimmed in brass; a glass guard
+               round it on every side but the step-off. Reveal01..10: the lighting reveal, a recessed
                Glow strip in the parapet's face, six facets a station.
                Counter01..10, 36 degrees apart from 90: Fin bronze edged in
                Brass, a Glow task strip (parts TaskLightNN), a console with
@@ -7118,9 +7119,9 @@ Checks         seoul_plan.py prints: every s2 archive id built or omitted, the
                seam and its face), and no slab row at the lobby floor's z
                overlapping its outline by more than Kit.Detail.COPLANAR_TOL
                squared (no result while s4's lobby module is not here); a
-               walkability line per stair or lift head
-               (the concourse wells, the arrival well, the deck's lift and
-               spiral stair; one head where the two touch) with its least
+               walkability line per stair head
+               (the concourse wells, the arrival well, the deck's spiral
+               stair) with its least
                clearance: nothing standing from the floor to the door height
                (10 studs) within 12 studs of a well head's guard (6, the
                aisle, on the deck), the step-off side clear 12 studs out, and

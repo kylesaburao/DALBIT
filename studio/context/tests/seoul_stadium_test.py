@@ -14,7 +14,7 @@ seoul_below.stadium_heads record (fake_heads: s5's values today, plan studs, the
 stadium_heads; the floor's and the stage's tests build on it too) and step_edge(), builds section(ctx) with
 whichever section modules exist (the others print PENDING), runs checks(ctx, tables), prints
 the parts per model and the totals, and ends `ALL PASS` (exit 0) or lists each FAIL (exit 1). The walkability round
-the stair and lift heads (seoul_stadium_checks.walk_round) is tested on hand-made rows (a box inside the walkway, in
+the stair heads (seoul_stadium_checks.walk_round) is tested on hand-made rows (a box inside the walkway, in
 the step-off lane or another opening fails; flush, overhead and the head's own parts don't count; another
 section's part on the guard band is not the head's own unless the head has peer_inside, when every other section's
 row inside its outline is; a lane reaching into the outline is clipped to outside it), on other sections' tables
@@ -50,7 +50,7 @@ import seoul_stadium_walk as walk  # noqa: E402
 FINISH = rows.FINISH_PALETTE + "Concrete"  # any finish key; the check reads geometry only
 UNIT = 4.0                                 # the hand-made boxes' size, studs
 STAND_OFF = sc.kit_detail("COPLANAR_SET")  # the house's one offset that keeps two faces out of one plane
-MIN_DECK = 2                               # the lift's opening and at least one piece of the spiral's
+MIN_DECK = 1                               # at least one piece of the spiral's opening
 DEEP = UNIT / 4                            # the offending boxes' overlap, studs: far past the tolerance
 TURN = 30.0                                # the crossing box's yaw, degrees: off every axis of the other
 P = seoul_plan.CP["P"]
@@ -60,14 +60,13 @@ FLUSH = sc.kit_detail("INLAY_STEP")        # its flush height: an inlay's step
 NEAR = WALK / 3                            # a box this far off the head stands inside the walkway
 GUARD = UNIT / 4                           # the hand-made head's guard band: outline to opening
 
-# s5's stadium_heads today (plan studs and plan degrees), for fake_heads: the deck's spiral U and the lift head round
-# which it wraps, on the grid SPIRAL_XS by SPIRAL_YS; the 180-degree concourse well (the other two are it turned about
+# s5's stadium_heads today (plan studs and plan degrees), for fake_heads: the deck's spiral U round its core, on
+# the grid SPIRAL_XS by SPIRAL_YS; the 180-degree concourse well (the other two are it turned about
 # the stadium's centre). The arrival well is s5's own record, read from seoul_below.stadium_heads.
 SPIRAL_XS = (1683.2, 1690.2, 1703.2, 1710.2)
 SPIRAL_YS = (-218.8, -211.7, -199.0, -191.8)
 SPIRAL_PIECES = ((1, 0, 2, 1), (2, 0, 3, 1), (2, 1, 3, 2), (2, 2, 3, 3), (1, 2, 2, 3), (0, 2, 1, 3))  # grid x0 y0 x1 y1
 SPIRAL_OUTLINE = ((0, 3), (0, 2), (2, 2), (2, 1), (1, 1), (1, 0), (3, 0), (3, 3))                   # the U, CCW
-LIFT_CELL = (1, 1, 2, 2)
 SPIRAL_STEP = (1686.7, -199.0, -90.0)
 CONCOURSE_BOX, CONCOURSE_STEP = (1690.5, 13.6, 1733.0, 25.6), (1733.0, 19.6, 180.0)
 CONCOURSE_TURNS = (("Concourse180", 0.0), ("Concourse060", -120.0), ("Concourse300", 120.0))  # plan degrees, unsorted
@@ -173,7 +172,6 @@ def fake_heads(ctx: Any) -> dict[str, Any]:
     return {
         h.HEADS_CONCOURSE: concourse,
         h.HEADS_ARRIVAL: copy.deepcopy(_s5_heads(ctx)[h.HEADS_ARRIVAL]),
-        h.HEADS_DECK_LIFT: {h.HEAD_NAME: "DeckLift", h.HEAD_POLY: _cell(LIFT_CELL)},
         h.HEADS_DECK_SPIRAL: {h.HEAD_NAME: "DeckSpiral", h.HEAD_POLY: [[SPIRAL_XS[i], SPIRAL_YS[j]] for i, j in
                                                                         SPIRAL_OUTLINE],
                               h.HEAD_STEP_OFF: _step(*SPIRAL_STEP), h.HEAD_PIECES: [_cell(c) for c in SPIRAL_PIECES]},
@@ -192,7 +190,7 @@ def test_openings(ctx: Any) -> None:
     heads = _s5_heads(ctx)
     check(len(openings[seoul_stadium.OPEN_WELLS]) == len(heads[seoul_stadium.HEADS_CONCOURSE]),
           "openings: a stair well per s5 concourse head (%d)" % len(openings[seoul_stadium.OPEN_WELLS]))
-    check(len(openings[seoul_stadium.OPEN_DECK]) >= MIN_DECK, "openings: the deck's lift and stair openings")
+    check(len(openings[seoul_stadium.OPEN_DECK]) >= MIN_DECK, "openings: the deck's stair opening")
     steps = [(seoul_stadium.OPEN_WELL_STEPS, seoul_stadium.OPEN_WELLS),
              (seoul_stadium.OPEN_ARRIVAL_STEPS, seoul_stadium.OPEN_ARRIVAL)]
     present = [key in openings for key, _ in steps] + [seoul_stadium.OPEN_DECK_STEPS in openings]
@@ -249,8 +247,7 @@ def test_heads(ctx: Any) -> None:
     check(yaws == sorted(yaws) and len(ops[seoul_stadium.OPEN_WELLS]) == len(CONCOURSE_TURNS),
           "heads: the concourse wells in their names' order (step-off yaws %s)" % yaws)
     deck = ops[seoul_stadium.OPEN_DECK]
-    check(len(deck) == 1 + len(SPIRAL_PIECES) and deck[0] == [tuple(p) for p in _cell(LIFT_CELL)],
-          "heads: the deck's openings are the lift's, then the spiral's %d pieces" % len(SPIRAL_PIECES))
+    check(len(deck) == len(SPIRAL_PIECES), "heads: the deck's openings are the spiral's %d pieces" % len(SPIRAL_PIECES))
     arrival = _s5_heads(ctx)[seoul_stadium.HEADS_ARRIVAL][seoul_stadium.HEAD_STEP_OFF]
     arrival_step = seoul_stadium.StepOff(*(float(arrival[k]) for k in (seoul_stadium.STEP_X, seoul_stadium.STEP_Y,
                                                                         seoul_stadium.STEP_YAW)))
@@ -260,7 +257,7 @@ def test_heads(ctx: Any) -> None:
     check(all(geom._signed_area(p) > 0 for key in seoul_stadium.POLYGON_KEYS[1:] for p in ops[key]),
           "heads: every polygon CCW")
     flipped = fake_heads(ctx)
-    flipped[seoul_stadium.HEADS_DECK_LIFT][seoul_stadium.HEAD_POLY].reverse()
+    flipped[seoul_stadium.HEADS_ARRIVAL][seoul_stadium.HEAD_POLY].reverse()
     try:
         seoul_stadium.heads_openings(flipped)
         check(False, "heads: a clockwise polygon is refused")
@@ -325,7 +322,7 @@ def test_walk_round() -> None:
 
 def test_walk_peer_inside(head: sc.WalkHead, guard: list[Any]) -> None:
     """With peer_inside (the deck's heads), another section's rows inside the outline are the head's own, over its
-    opening too (s5's lift head on the lift footprint); one reaching past the outline still blocks."""
+    opening too; one reaching past the outline still blocks."""
     half, owner = UNIT / 2, _peer_keys()[0]
     deck = head._replace(peer_inside=True)
     over = _box(0, 0, UNIT / 2, GUARD, GUARD, UNIT)

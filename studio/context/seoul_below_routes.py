@@ -1,6 +1,6 @@
 """Seoul 2100 (brief 42), s5's Below section: the circulation's layout steps (seoul_below.py is the entry).
 
-The stage pit with its square spiral, the stage lift and the hub under it; galleries A to D; the riser vestibules and
+The stage pit with its square spiral and solid core, and the hub under it; galleries A to D; the riser vestibules and
 their branches; the rooms along the galleries; the L1 to L2 switchbacks; the concourse stairs and their arcs. Each step
 adds records to the Layout (seoul_below_base) in the local frame; seoul_below_layout.layout(ctx) runs them in order.
 """
@@ -15,17 +15,18 @@ sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_clear import OTHER_SOLIDS, axis_entry, blocks, clear, l12_reserve, towers_clear  # noqa: E402
 from seoul_below_stair import KEY_HEAD  # noqa: E402
 from seoul_below_base import (  # noqa: E402
-    AISLE, BOH, BRANCH_LEGS, CHOICES, DOOR_H, DOOR_OFF, FLUSH, GALLERY_ROUTES, GRID, GUARD_T, HEAD_MARGIN, JUNCTIONS,
-    L12_STAIRS, LEAD_IN, LEG1, LEG1_MAX, LIFT_IDS, LIFT_VALUES, PIT_SIDES, PRIMARY, RING_SIGNS, ROOMS, SPIRAL_PER_SIDE,
+    AISLE, BOH, BRANCH_LEGS, CHOICES, DOOR_H, DOOR_OFF, GALLERY_ROUTES, GRID, GUARD_T, HEAD_MARGIN, JUNCTIONS,
+    L12_STAIRS, LEAD_IN, LEG1, LEG1_MAX, LIFT_IDS, LIFT_VALUES, PIT_SIDES, PIT_SPOT_YAW, PRIMARY, RING_SIGNS, ROOMS,
+    SPIRAL_LAYOUT, SPIRAL_PER_SIDE,
     STAIR_RISER, STAIR_T, STAIR_TREAD, STEP, SUMP, TURN_MAX, TURN_STEP, VEST, add, angle_gap, at, box_poly,
     chord_corridors, corridor, cpoly, dirv, gallery_yaw, grow, heading, inside_convex, level_z, ngon, open_corridor,
     patch, project, rect_poly, ring_reach, room, room_on, rpoly, sat_depth, seg_poly, side_point, side_yaw, DOOR_OPENING,
 )
 
-# ---- the stage pit, its square spiral, the stage lift and the hub --------------------------------------------------
+# ---- the stage pit, its square spiral and the hub ------------------------------------------------------------------
 def stage(L):
-    """The pit (the archive's retaining wall as s2's 60-gon), the stage lift (the archive's shaft) in its core, the
-    largest square spiral round it inside the wall's inner face, and the round L2 hub under the pit."""
+    """The pit (the archive's retaining wall as s2's 60-gon), the core (the archive's access footprint in the kit's
+    walls), the largest square spiral round it inside the wall's inner face, and the round L2 hub under the pit."""
     ctx, O, H = L.ctx, L.O, L.H
     pw = ctx.objects["basement.stage_pit_retaining.001"]["geometry"]
     pc = (ctx.studs(pw["center_xy"][0]), ctx.studs(pw["center_xy"][1]))
@@ -40,17 +41,19 @@ def stage(L):
                  outer=outer, openings=[])
     L.floors.append(("pit", inner, "L1", "aisle"))
     L.solids.append(("pit", outer, H["L1Slab"], O["slab_under"], "pit"))
-    lift = O["lift"]
-    core = (lift["w"] + 2 * L.RWT, lift["d"] + 2 * L.RWT)
+    foot = O["stage_core"]
+    core = (foot["w"] + 2 * L.RWT, foot["d"] + 2 * L.RWT)
     lo, hi = max(core) / 2, r_c
     for _ in range(60):
         mid = (lo + hi) / 2
-        if all(inside_convex(p, inner) for p in rect_poly(lift["c"], 0, 2 * mid, 2 * mid)):
+        if all(inside_convex(p, inner) for p in rect_poly(foot["c"], 0, 2 * mid, 2 * mid)):
             lo = mid
         else:
             hi = mid
-    spiral(L, lift["c"], core, math.floor(lo / GRID) * GRID)
-    L.obstacles.append(("stage lift core", rect_poly(lift["c"], 0, *core), "L1"))
+    spiral(L, foot["c"], core, math.floor(lo / GRID) * GRID)
+    L.obstacles.append(("stage spiral core", rect_poly(foot["c"], 0, *core), "L1"))
+    spot = at(pc, PIT_SPOT_YAW, min(math.dist(pc, q) for q in inner) - AISLE, 0)
+    L.spots.append(("L1 stage pit", spot, L.pit["z0"], 0.0))
     L.hub = dict(c=pc, r=r_c, t=t, z0=H["L2"], z1=H["L2RoofTop"], inner=inner, outer=outer, openings=[])
     L.floors.append(("hub", inner, "L2", "primary"))
     L.solids.append(("hub", outer, H["L2Slab"], H["L2RoofTop"], "hub"))
@@ -116,10 +119,9 @@ def spiral_layouts(L, sc, core, Hs):
             del per0
 
 
-def spiral_fails(L, pieces, riser, door_side):
+def spiral_fails(L, pieces, riser):
     """Why a spiral can't be built (an empty list when it can): headroom over every piece from the one above it,
-    the head (pieces under DOOR_H of the deck's underside) inside s2's radius, and in front of the lift's door
-    headroom at L1 and plain deck at the top."""
+    the head (pieces under DOOR_H of the deck's underside) inside s2's radius."""
     O, H = L.O, L.H
     why = []
     pc = L.pit["c"]
@@ -131,33 +133,19 @@ def spiral_fails(L, pieces, riser, door_side):
         head = O["deck_under"] - p[4] < DOOR_H and p[4] < O["deck_top"] - 1e-6
         if head and max(math.dist(pc, c) for c in p[2]) > O["head_r"] + 1e-6:
             why.append(f"head piece {p[0]} {p[1]} reaches r {max(math.dist(pc, c) for c in p[2]):.2f}")
-        if p[0] == "flight" and p[1] == door_side:
-            if p[3] - riser - STAIR_T < L.pit["z0"] + DOOR_H - 1e-6:
-                why.append(f"under DOOR_H over the lift door at L1 ({p[3] - riser - STAIR_T - L.pit['z0']:.2f})")
-            if head:
-                why.append("the deck in front of the lift door is in the head")
     return why
 
 
 def spiral(L, sc, core, Hs):
-    """The square spiral round the stage lift's core: the first buildable layout (spiral_layouts' order) with the
-    lift's door toward gallery A (archive +v, plan +x), else toward -v (b3: a lift door faces plan +x or -x)."""
+    """The square spiral round its core: the layout SPIRAL_LAYOUT names; a ValueError when spiral_layouts has none such
+    (the stair's check reports one that fails spiral_fails)."""
     O, H = L.O, L.H
-    found = None
-    for door_side, door_yaw in ((1, 90.0), (3, -90.0)):
-        for start, turn, m0, pieces, riser, (bu, bv), corner in spiral_layouts(L, sc, core, Hs):
-            if not spiral_fails(L, pieces, riser, door_side):
-                found = (door_side, door_yaw, start, turn, m0, pieces, riser, (bu, bv), corner)
-                break
-        if found is not None:
-            break
-        L.notes.append(f"stage spiral: no layout with the lift door toward archive {door_yaw:+.0f} deg")
-    if found is None:
-        door_side, door_yaw = 3, -90.0
-        start, turn, m0, pieces, riser, (bu, bv), corner = next(spiral_layouts(L, sc, core, Hs))
-        L.notes.append("stage spiral: no layout passes; " + "; ".join(spiral_fails(L, pieces, riser, 3)[:3]))
-    L.spiral = dict(sc=sc, core=core, H=Hs, band=(bu, bv), riser=riser, pieces=pieces, door_side=door_side,
-                    door_yaw=door_yaw, start=SPIRAL_CORNERS[start], turn="ccw" if turn > 0 else "cw", m0=m0)
+    found = [g for g in spiral_layouts(L, sc, core, Hs) if (SPIRAL_CORNERS[g[0]], g[1], g[2]) == SPIRAL_LAYOUT]
+    if len(found) == 0:
+        raise ValueError(f"seoul_below: the spiral has no layout {SPIRAL_LAYOUT}")
+    start, turn, m0, pieces, riser, (bu, bv), corner = found[0]
+    L.spiral = dict(sc=sc, core=core, H=Hs, band=(bu, bv), riser=riser, pieces=pieces,
+                    start=SPIRAL_CORNERS[start], turn="ccw" if turn > 0 else "cw", m0=m0)
     flights = [p[5] for p in pieces if p[0] == "flight"]
     landings = spiral_landings(sc, pieces, corner, (bu, bv))
     for p in pieces:
@@ -168,20 +156,16 @@ def spiral(L, sc, core, Hs):
     L.arrivals.append(("stage spiral foot", fc, "L1", "aisle"))
     L.targets.append(("stage spiral foot", fc, "L1", "aisle"))
     L.floors.append(("stage spiral foot", foot[2], "L1", "aisle"))
-    lift = O["lift"]
     for p in pieces:
         if O["deck_under"] - p[4] < DOOR_H and p[4] < O["deck_top"] - 1e-6:
             L.heads.append(dict(name=f"Stage spiral {p[0]} {p[1]} at riser {round(p[4] - L.pit['z0'])}", owner="s2",
                                 poly=p[2],
                                 z=O["deck_top"], limit="stage"))
-    L.heads.append(dict(name="Stage lift deck footprint", owner="s2", poly=rect_poly(lift["c"], 0, *core),
-                        z=O["deck_top"], limit="stage"))
     # no well: the spiral arrives through s2's deck, whose underside is its head (seoul_below_stair's KEY_HEAD)
     L.stairs.append(dict(name="Stage spiral", kind="spiral", level="L1", flights=flights, landings=landings,
                          well=None, core=dict(c=sc, yaw=0.0, w=core[0], d=core[1]),
                          width=min(f["width"] for f in flights), cls="aisle", **{KEY_HEAD: O["deck_under"]}))
     L.solids.append(("stage spiral", rect_poly(sc, 0, 2 * Hs, 2 * Hs), H["L1"], O["deck_top"], "spiral"))
-    stage_lift(L, core, door_yaw)
 
 
 def spiral_landings(sc, pieces, corner, band):
@@ -206,22 +190,6 @@ def spiral_landings(sc, pieces, corner, band):
         out.append(dict(c=c, yaw=0.0, w=w, d=d, z=p[4]))
         prev = None
     return out
-
-
-def stage_lift(L, core, door_yaw):
-    """The stage lift: the archive's shaft as its void in a core of the kit's walls, its one door toward door_yaw,
-    stops PIT (L1) and STAGE (the deck, its glass head s2's). STAGE is flush (the lifts module): its door face is the
-    edge of s2's deck opening, the lift's footprint and its trim."""
-    O = L.O
-    lift = O["lift"]
-    front = at(lift["c"], door_yaw, core[1] / 2 + AISLE / 2 + GRID, 0)
-    deck = "STAGE"
-    add_lift(L, "stage", lift["c"], lift["w"], lift["d"], door_yaw, [
-        ("PIT", L.pit["z0"], None, False, front), (deck, O["deck_top"], None, True, None)], players_only=True)
-    L.lifts[-1][FLUSH] = (deck,)
-    L.targets.append(("stage lift door", front, "L1", "aisle"))
-    spot = at(L.pit["c"], door_yaw - 90, min(math.dist(L.pit["c"], q) for q in L.pit["inner"]) - AISLE, 0)
-    L.spots.append(("L1 stage pit", spot, L.pit["z0"], door_yaw + 90))
 
 
 def add_lift(L, key, c, void_face, void_deep, door_yaw, stops, players_only=False):
