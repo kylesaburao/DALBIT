@@ -105,13 +105,17 @@ test("entered: only on the crossing into a venue other than the default", functi
 	eq(VenueSets.entered(OTHER, HOME, HOME), false, "back to the default")
 end)
 
-test("scanned: only bodies in the local player's venue, none outside them all", function()
+test("scanVenue: the venue the player is in, the default outside them all", function()
+	eq(VenueSets.scanVenue(OTHER, HOME), OTHER, "in the other venue")
+	eq(VenueSets.scanVenue(HOME, HOME), HOME, "in the default")
+	eq(VenueSets.scanVenue(nil, HOME), HOME, "outside: the default")
+end)
+
+test("scanned: only bodies in that venue", function()
 	eq(VenueSets.scanned(HOME, HOME), true, "same venue")
 	eq(VenueSets.scanned(OTHER, OTHER), true, "same other venue")
 	eq(VenueSets.scanned(HOME, OTHER), false, "another venue")
 	eq(VenueSets.scanned(HOME, nil), false, "a body outside")
-	eq(VenueSets.scanned(nil, HOME), false, "the player outside")
-	eq(VenueSets.scanned(nil, nil), false, "both outside is not a venue")
 end)
 
 test("hardOf: the list the entry names, empty with none", function()
