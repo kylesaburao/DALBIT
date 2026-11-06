@@ -25,11 +25,12 @@
 --       --   on arrival; the drop move plays once at Action2 over it, its one track kept on the body. A body's tracks stop
 --       --   when the runner removes it, and a newer move (a later walk, a place) or a removal ends its walk under way.
 --       --   A DJ's hype moves differ while Dances has enough (DjRoster.pickMove); a walk skips a point the body stands on,
---       --   and a leg that fails sets the body on its end (warned once) and goes on;
+--       --   and a leg that fails sets the body on its end (warned once) and goes on. The music's tick starts only once the
+--       --   runner has subscribed (spawning its bodies yields), so no track signal is lost;
 --       --   the swaps (brief 46 item 25, VenueDjs' o.swap): the route from the plan's Below (DjSwapRoute, warned once with
 --       --   no swaps when it can't be made), the green room's door leaf found once by its Hinge attribute at the gate row
---       --   and held open through HoldOpen for a pass (warned once and walked unheld when not found), the seconds left the
---       --   zone player's NextStart less now;
+--       --   and held open through HoldOpen for a pass (warned once and walked unheld when not found), each hold waiting the
+--       --   door's swing and settle before the walk through, the seconds left the zone player's NextStart less now;
 --       -- Each missing part (no venue names, no geometry or plan module, no look module or list, no DJ values) is warned
 --       -- once and runs nothing of what needs it
 -- Warnings go through one ClubWarn warner per venue (each reason and detail once). Plan points are Kit.world's (x
@@ -381,7 +382,7 @@ local function music(
 	dalbit: Instance,
 	onTrack: { (VenueDjs.TrackId) -> () },
 	onDrop: { () -> () },
-	onClock: { (left: number?) -> () }
+	onClock: { (left: number?, now: number) -> () }
 )
 	local v = st.venue
 	local source = D.sourceFor({
@@ -411,7 +412,7 @@ local function music(
 		local nextStart = playing.nextStart
 		local left = if type(nextStart) == "number" then nextStart - playing.now else nil
 		for _, fn in onClock do
-			fn(left)
+			fn(left, playing.now)
 		end
 		local track = source:track(playing.key)
 		for _, e in follower:step(track, playing.pos, playing.now, playing.paused, CL.SeekJump) do
@@ -559,7 +560,8 @@ local function findDoor(st: Stage, gate: DjSwapRoute.Gate, names: SeoulNames): I
 	return nil
 end
 
--- the door's hold and the seconds a hold takes (none with no door)
+-- the door's hold and the seconds a hold takes (none with no door). A door already open may still be swinging, and the
+-- navmesh may not have its doorway yet, so every hold waits the whole time
 local function doorOf(door: Instance?)
 	local time = 0
 	if door ~= nil then
@@ -569,9 +571,6 @@ local function doorOf(door: Instance?)
 	return time,
 		function(done: () -> ())
 			if door == nil then
-				done()
-			elseif door:GetAttribute(DOOR.Open) == true then
-				door:SetAttribute(DOOR.HoldOpen, true)
 				done()
 			else
 				door:SetAttribute(DOOR.HoldOpen, true)
@@ -594,7 +593,7 @@ local function swapAdapters(st: Stage, holdDoor, releaseDoor): DjSwaps.Adapters<
 			end
 			return NpcBody.walkSpeed(npc, npc.humanoid.WalkSpeed)
 		end,
-		walkLeg = function(npc: Npc, point: Point, through: boolean, done: (arrived: boolean) -> ())
+		walkLeg = function(npc: Npc, point: Point, through: boolean, done: (arrived: boolean, why: string?) -> ())
 			if npc.missing == true then
 				done(true)
 				return
@@ -615,9 +614,10 @@ local function swapAdapters(st: Stage, holdDoor, releaseDoor): DjSwaps.Adapters<
 					done(true)
 					return
 				end
-				local ok, arrived = pcall(NpcWalk.walkTo, npc, feet, C.SpotReach, through, nil, isCurrent, nil, QUIET)
+				local ok, arrived, why =
+					pcall(NpcWalk.walkTo, npc, feet, C.SpotReach, through, nil, isCurrent, nil, QUIET)
 				if isCurrent() then
-					done(ok and arrived == true)
+					done(ok and arrived == true, tostring(if ok then why else arrived))
 				end
 			end)
 		end,
@@ -678,6 +678,7 @@ local function swapOf(st: Stage, cast: VenueRun.Cast<Look>, onStage: number?, on
 		spots = 1 + #cast.Hype - (if onStage ~= nil then onStage else 1 + #cast.Hype),
 		spacing = C.SpotSpacing,
 		inset = C.AgentRadius,
+		reach = C.SpotReach,
 		standStep = C.StandStep,
 		agentHeight = C.AgentHeight,
 	})
@@ -730,8 +731,7 @@ local function startDjs(st: Stage, dalbit: Instance, looks: { Look }, djs: DjsEn
 	end
 	local onTrack: { (VenueDjs.TrackId) -> () } = {}
 	local onDrop: { () -> () } = {}
-	local onClock: { (left: number?) -> () } = {}
-	local stopMusic = music(st, dalbit, onTrack, onDrop, onClock)
+	local onClock: { (left: number?, now: number) -> () } = {}
 	local runner, reason = VenueDjs.new({
 		id = data.id,
 		counters = data.counters,
@@ -746,10 +746,10 @@ local function startDjs(st: Stage, dalbit: Instance, looks: { Look }, djs: DjsEn
 		swap = swapOf(st, cast, djs.OnStage, onClock),
 	})
 	if runner == nil then
-		stopMusic()
 		st.warn(REASON.NoDjs, tostring(reason))
 		return
 	end
+	local stopMusic = music(st, dalbit, onTrack, onDrop, onClock)
 	table.insert(st.stops, function()
 		runner.stop()
 		stopMusic()

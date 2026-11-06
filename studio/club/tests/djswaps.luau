@@ -80,7 +80,7 @@ local function harness(): any
 			speedOf = function(_: Body): number
 				return SPEED
 			end,
-			walkLeg = function(body: Body, point: any, _through: boolean, done: (boolean) -> ())
+			walkLeg = function(body: Body, point: any, _through: boolean, done: (boolean, string?) -> ())
 				note("leg " .. body.cast .. " " .. point.x)
 				table.insert(h.legs, { body = body, point = point, done = done })
 			end,
@@ -107,10 +107,10 @@ local function harness(): any
 		},
 	})
 	-- lets the oldest leg under way finish; ok false fails it
-	function h.step(ok: boolean?)
+	function h.step(ok: boolean?, why: string?)
 		local leg = table.remove(h.legs, 1)
 		assert(leg ~= nil, "a leg is under way")
-		leg.done(ok ~= false)
+		leg.done(ok ~= false, why)
 	end
 	function h.openDoor()
 		local done = table.remove(h.doorDones, 1)
@@ -144,14 +144,14 @@ end
 
 test("no one sets off while the track's end is further than the walk", function()
 	local h = harness()
-	h.swaps.clock(LEAD + 1)
-	h.swaps.clock(nil)
+	h.swaps.clock(LEAD + 1, 0)
+	h.swaps.clock(nil, 0)
 	eq(#h.log, 0, "nothing happens")
 end)
 
 test("the DJ coming sets off the walk's length before the change; the DJ going stays until it", function()
 	local h = harness()
-	h.swaps.clock(LEAD)
+	h.swaps.clock(LEAD, 0)
 	check(h.has("hold"), "it holds the door first")
 	h.openDoor()
 	eq(h.log[#h.log], "leg " .. COMING .. " 10", "its first leg")
@@ -166,7 +166,7 @@ end)
 
 test("a swap's order: leave at the change, walk, arrive, the act restarts, on a move free of the others", function()
 	local h = harness()
-	h.swaps.clock(LEAD)
+	h.swaps.clock(LEAD, 0)
 	h.openDoor()
 	h.step()
 	h.step()
@@ -200,7 +200,7 @@ end)
 
 test("the door is held once for two walkers and let go when the last is through", function()
 	local h = harness()
-	h.swaps.clock(LEAD)
+	h.swaps.clock(LEAD, 0)
 	eq(h.doorHolds, 1, "one hold")
 	h.openDoor()
 	h.step() -- to the gate
@@ -233,18 +233,20 @@ test("two walkers at the door share one hold", function()
 	eq(#h.legs, 2, "both walk through")
 end)
 
-test("a failed leg places the body on its end, warned once, and the walk goes on", function()
+test("a failed leg places the body on its end, warned once a leg with its why, and the walk goes on", function()
 	local h = harness()
-	h.swaps.clock(LEAD)
+	h.swaps.clock(LEAD, 0)
 	h.openDoor()
-	h.step(false)
+	h.step(false, "NoPath")
 	check(h.has("place " .. COMING .. " 10"), "placed on the gate")
 	eq(h.log[#h.log], "leg " .. COMING .. " 20", "and walks on")
 	h.step(false)
 	check(h.has("place " .. COMING .. " 20"), "placed again")
 	check(h.has("release"), "a placed leg still lets the door go")
-	eq(#h.warns, 1, "one warning")
+	eq(#h.warns, 2, "one warning a leg")
 	check(string.find(h.warns[1], "DjSwaps", 1, true) ~= nil, "it names the module")
+	check(string.find(h.warns[1], "leg 2 of 5 to 10.0", 1, true) ~= nil, "it names the leg: " .. h.warns[1])
+	check(string.find(h.warns[1], "NoPath", 1, true) ~= nil, "it names the why: " .. h.warns[1])
 end)
 
 test("a change during a walk waits for that swap, and then starts, change passed", function()
@@ -265,19 +267,84 @@ test("no set-off while a swap walks", function()
 	local h = harness()
 	h.swaps.trackChanged()
 	local legs = #h.log
-	h.swaps.clock(0)
+	h.swaps.clock(0, 0)
 	eq(#h.log, legs, "nothing new")
+end)
+
+-- the DJ coming, set off and standing on its ready point
+local function standing(h: any)
+	h.swaps.clock(LEAD, 0)
+	h.openDoor()
+	h.step()
+	h.step()
+	h.step()
+	h.log = {}
+end
+
+-- lets the DJ walking back down arrive on its spot, through the door
+local function walkBack(h: any)
+	eq(h.log[1], "leg " .. COMING .. " 20", "it walks back down from its ready point")
+	h.step()
+	eq(h.log[#h.log], "hold", "it holds the door at the point outside")
+	h.openDoor()
+	h.step()
+	h.step()
+	check(h.has("release"), "the door let go")
+	check(h.has("settle " .. COMING .. " 4"), "it stands on its spot with its act on")
+end
+
+test(
+	"a next start moved beyond the walk sends the DJ waiting back to its spot, warned, and it comes up again",
+	function()
+		local h = harness()
+		standing(h)
+		h.swaps.clock(LEAD - 1, 1)
+		eq(#h.log, 0, "it stands while the start is near")
+		h.swaps.clock(LEAD + 1, 2)
+		walkBack(h)
+		eq(h.swaps.onCounter(GOING), true, "the DJ going never left")
+		eq(#h.warns, 1, "warned")
+		check(string.find(h.warns[1], DjSwaps.REASON.NO_CHANGE, 1, true) ~= nil, "named: " .. h.warns[1])
+		h.log = {}
+		h.swaps.clock(LEAD - 1, 3)
+		eq(#h.log, 0, "no set-off until a start is beyond the walk again")
+		h.swaps.clock(LEAD + 1, 4)
+		h.swaps.clock(LEAD, 5)
+		check(h.has("hold"), "it sets off for the next one")
+	end
+)
+
+test("a start unknown or past stands the DJ only the walk's length, and a late change still swaps", function()
+	local h = harness()
+	standing(h)
+	h.swaps.clock(nil, 10)
+	h.swaps.clock(-1, 10 + LEAD / 2)
+	eq(#h.log, 0, "it stands a while: a skip's next start is coming")
+	h.swaps.clock(1, 10 + LEAD)
+	eq(#h.log, 0, "a start published again clears the wait")
+	h.swaps.clock(nil, 20 + LEAD)
+	eq(#h.log, 0, "a new wait")
+	h.swaps.clock(nil, 20 + 2 * LEAD)
+	h.swaps.trackChanged()
+	eq(h.swaps.onCounter(GOING), true, "the change waits for the walk back")
+	h.swaps.clock(0, 21 + 2 * LEAD)
+	walkBack(h)
+	eq(h.swaps.onCounter(GOING), false, "then its swap runs")
+	check(h.has("leg " .. GOING .. " 30"), "the DJ going walks")
+	h.log = {}
+	finish(h)
+	eq(h.swaps.onCounter(COMING), true, "and the DJ coming takes the counter")
 end)
 
 test("a stop lets a held door go and nothing runs after", function()
 	local h = harness()
-	h.swaps.clock(LEAD)
+	h.swaps.clock(LEAD, 0)
 	h.swaps.stop()
 	check(h.has("release"), "let go")
 	local n = #h.log
 	h.openDoor()
 	h.swaps.trackChanged()
-	h.swaps.clock(0)
+	h.swaps.clock(0, 0)
 	eq(#h.log, n, "nothing after the stop")
 end)
 

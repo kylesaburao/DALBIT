@@ -6,7 +6,7 @@
 --   DjSwaps.REASON
 --   DjSwaps.new(o) -> Swaps
 --   Swaps.trackChanged()         -- the show's next play started: its swap's DJ going leaves now
---   Swaps.clock(left)            -- each tick: left, the seconds to the next track's start, nil while unknown
+--   Swaps.clock(left, now)       -- each tick: left, the seconds to the next track's start, nil while unknown; now, seconds
 --   Swaps.onCounter(cast) -> boolean -- whether hype DJ cast stands at its counter now
 --   Swaps.stop()                 -- ends everything: no adapter is called after, and a door held is let go
 --
@@ -14,11 +14,14 @@
 --   the DJ coming up sets off when left <= the walk to its ready point / its body's speed + o.doorTime; if the change comes
 --   first (a skip, or no next start published), it sets off at the change;
 --   it walks to its ready point (DjSwapRoute's Path.ready), and if the change has not come it stands there with its act on;
+--   it walks back to its spot (warned once) when no change is coming: the next start moved beyond the lead, or the start has
+--   been unknown or past for the lead's seconds. It sets off again once the next start is beyond the lead, or at a change.
 --   at the change the DJ going walks down to the spot the other left, and the one coming walks onto the counter.
 --   Arriving restarts a DJ's act (adapters.settle); the one coming first takes a move no DJ at a counter uses
 --   (adapters.pickAct).
 -- One swap runs at a time: a change while a swap is under way waits, and its swap starts, change passed, as that one ends.
--- A leg that fails places the body on the leg's end (adapters.place, warned once) and the walk goes on.
+-- A leg that fails places the body on the leg's end (adapters.place, warned once a leg: its number, point and why) and the
+-- walk goes on.
 -- The door: held on the first walker's way to it (its count kept here), a walker waiting until it has swung, let go when
 -- the last is through.
 -- ModuleScript at ServerScriptService.DalbitClub.DjSwaps. Mirror of studio/club/DjSwaps.luau in the project folder.
@@ -34,13 +37,14 @@ type Path = DjSwapRoute.Path
 DjSwaps.REASON = table.freeze({
 	LEG_FAILED = "a swapping DJ's walk failed a leg: it is placed on the leg's end and walks on",
 	NO_SPEED = "a swapping DJ's body has no walk speed: it sets off at the change",
+	NO_CHANGE = "no track change came for the DJ waiting at its ready point: it walks back to its spot",
 })
 
 export type Adapters<Body> = {
 	-- body's walking speed, studs a second
 	speedOf: (body: Body) -> number,
-	-- walks body to point, then done(arrived) (not after a stop); through: arrive still walking
-	walkLeg: (body: Body, point: Point, through: boolean, done: (arrived: boolean) -> ()) -> (),
+	-- walks body to point, then done(arrived, why it failed) (not after a stop); through: arrive still walking
+	walkLeg: (body: Body, point: Point, through: boolean, done: (arrived: boolean, why: string?) -> ()) -> (),
 	-- sets body onto at, facing yaw, at once
 	place: (body: Body, at: Point, yaw: number) -> (),
 	-- stands body still facing yaw with its act on
@@ -68,7 +72,7 @@ export type Opts<Body> = {
 }
 export type Swaps = {
 	trackChanged: () -> (),
-	clock: (left: number?) -> (),
+	clock: (left: number?, now: number) -> (),
 	onCounter: (cast: number) -> boolean,
 	stop: () -> (),
 }
@@ -81,6 +85,8 @@ type Swap = {
 	ready: boolean, -- the DJ coming up stands on its ready point
 	comingIn: boolean,
 	goingIn: boolean,
+	overdue: number?, -- when the start the DJ waits for became unknown or past
+	recalled: boolean, -- it is walking back to its spot
 }
 
 local MODULE = "DjSwaps "
@@ -104,6 +110,8 @@ function DjSwaps.new<Body>(o: Opts<Body>): Swaps
 	local holders, open = 0, false
 	local waiting: { () -> () } = {}
 	local leadPlay, lead = 0, 0
+	-- false from a walk back until the next start is beyond the lead, so a stale start doesn't send the DJ up again
+	local armed = true
 
 	local function warnOnce(why: string)
 		if not warned[why] then
@@ -156,12 +164,24 @@ function DjSwaps.new<Body>(o: Opts<Body>): Swaps
 				if stopped then
 					return
 				end
-				ad.walkLeg(body, path.points[i], i < upto, function(ok: boolean)
+				ad.walkLeg(body, path.points[i], i < upto, function(ok: boolean, why: string?)
 					if stopped then
 						return
 					end
 					if not ok then
-						warnOnce(DjSwaps.REASON.LEG_FAILED)
+						local p = path.points[i]
+						warnOnce(
+							string.format(
+								"%s (leg %d of %d to %.1f, %.1f, %.1f: %s)",
+								DjSwaps.REASON.LEG_FAILED,
+								i,
+								#path.points,
+								p.x,
+								p.y,
+								p.z,
+								tostring(why)
+							)
+						)
 						ad.place(body, path.points[i], legYaw(path.points, i))
 					end
 					if i == path.releaseAfter then
@@ -226,7 +246,10 @@ function DjSwaps.new<Body>(o: Opts<Body>): Swaps
 			ready = false,
 			comingIn = false,
 			goingIn = false,
+			overdue = nil,
+			recalled = false,
 		}
+		armed = true
 		current = s
 		if s.changed then
 			leave(s)
@@ -250,7 +273,7 @@ function DjSwaps.new<Body>(o: Opts<Body>): Swaps
 			if done < played then
 				begin(done + 1)
 			end
-		elseif not s.changed and played >= s.change.track then
+		elseif not s.recalled and not s.changed and played >= s.change.track then
 			s.changed = true
 			leave(s)
 			if s.ready then
@@ -276,6 +299,35 @@ function DjSwaps.new<Body>(o: Opts<Body>): Swaps
 		return lead
 	end
 
+	-- the DJ coming up, standing on its ready point, back down to its spot (Path.down's points from the ready point on)
+	local function recall(s: Swap)
+		warnOnce(DjSwaps.REASON.NO_CHANGE)
+		s.recalled = true
+		armed = false
+		local body = o.bodies[s.change.coming]
+		walk(body, s.down, 2, #s.down.points, function()
+			ad.settle(body, o.spotYaw[s.change.spot])
+			current = nil
+			kick()
+		end)
+	end
+
+	-- whether the DJ standing on its ready point has a change coming; recalled when not
+	local function checkStanding(s: Swap, left: number?, now: number)
+		local wait = leadOf(s.change.track)
+		if left ~= nil and left > wait then
+			recall(s)
+		elseif left ~= nil and left > 0 then
+			s.overdue = nil
+		else
+			local since = if s.overdue ~= nil then s.overdue else now
+			s.overdue = since
+			if now - since >= wait then
+				recall(s)
+			end
+		end
+	end
+
 	return {
 		trackChanged = function()
 			if stopped then
@@ -284,12 +336,22 @@ function DjSwaps.new<Body>(o: Opts<Body>): Swaps
 			played += 1
 			kick()
 		end,
-		clock = function(left: number?)
-			if stopped or left == nil or current ~= nil or done ~= played then
+		clock = function(left: number?, now: number)
+			if stopped then
 				return
 			end
-			if left <= leadOf(played + 1) then
-				begin(played + 1)
+			local s = current
+			if s ~= nil then
+				if s.ready and not s.changed and not s.recalled then
+					checkStanding(s, left, now)
+				end
+			elseif left ~= nil and done == played then
+				local wait = leadOf(played + 1)
+				if left > wait then
+					armed = true
+				elseif armed then
+					begin(played + 1)
+				end
 			end
 		end,
 		onCounter = function(cast: number): boolean

@@ -36,8 +36,9 @@
 -- Swaps (o.swap, with a route and fewer on stage than the cast; brief 46 item 25): the whole cast spawns, the DJs
 -- DjRoster.at gives for the start play at their counters and the rest at their waiting spots, and DjSwaps runs each change.
 -- A play is the count of the show's changes, from the start track's index: the playlist shuffles, so a key's index says
--- nothing of the order. The first track signal after a start with no o.track only names the track playing. Walking and
--- waiting DJs take no counter and no drop move. A route whose paths can't be made warns and runs no swaps, as with no o.swap.
+-- nothing of the order. The first track signal after a start with no o.track only names the track playing, and no DJ sets
+-- off before it, so a set-off is always followed by a counted change; a key the lists don't hold still names or changes the
+-- track (only the headliner's rotation needs its index). Walking and waiting DJs take no counter and no drop move. A route whose paths can't be made warns and runs no swaps, as with no o.swap.
 -- Drops: each hype DJ at a counter plays o.dropMove (a Kit value, the venue's Djs drop move); the headliner keeps mixing.
 -- enabled() is read again at each track change and drop: off, the event is ignored.
 -- Warnings go through adapters.warn, each reason at most once per runner (they repeat every track otherwise).
@@ -96,8 +97,9 @@ export type Adapters<Look, Body> = {
 export type Swap<Body> = {
 	route: DjSwapRoute.Route,
 	doorTime: number,
-	-- subscribes to the seconds to the next track's start (nil while unknown), called each tick; returns its disconnect
-	clock: (callback: (left: number?) -> ()) -> () -> (),
+	-- subscribes to the seconds to the next track's start (nil while unknown) and the seconds now, called each tick; returns
+	-- its disconnect
+	clock: (callback: (left: number?, now: number) -> ()) -> () -> (),
 	adapters: DjSwaps.Adapters<Body>,
 }
 export type Opts<Look, Body> = {
@@ -360,16 +362,16 @@ function VenueDjs.new<Look, Body>(o: Opts<Look, Body>): (Runner?, string?)
 		if stopped or not ad.enabled() then
 			return
 		end
-		local index = indexOf(o.lists, track)
-		if index == nil then
-			warnOnce(VenueDjs.REASON.UNKNOWN_TRACK)
-			return
-		end
 		if lastTrack ~= track then
 			if lastTrack ~= nil and swaps ~= nil then
 				swaps.trackChanged()
 			end
 			lastTrack = track
+		end
+		local index = indexOf(o.lists, track)
+		if index == nil then
+			warnOnce(VenueDjs.REASON.UNKNOWN_TRACK)
+			return
 		end
 		if index == current.track then
 			return
@@ -414,7 +416,15 @@ function VenueDjs.new<Look, Body>(o: Opts<Look, Body>): (Runner?, string?)
 
 	local disconnects = { ad.trackChanged(onTrack), ad.onDrop(onDrop) }
 	if swaps ~= nil and o.swap ~= nil then
-		table.insert(disconnects, o.swap.clock(swaps.clock))
+		local running = swaps
+		table.insert(
+			disconnects,
+			o.swap.clock(function(left: number?, now: number)
+				if lastTrack ~= nil then
+					running.clock(left, now)
+				end
+			end)
+		)
 	end
 
 	return {

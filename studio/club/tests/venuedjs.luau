@@ -105,7 +105,7 @@ type Fake = {
 	drop: (() -> ())?,
 	connected: number,
 	on: boolean,
-	onClock: ((number?) -> ())?,
+	onClock: ((number?, number) -> ())?,
 	legs: { any }?,
 }
 
@@ -479,7 +479,7 @@ local function swapOpts(f: Fake, track: VenueDjs.TrackId?): any
 			body = { { x = -80, y = 0, z = 0 }, { x = CENTRE.x, y = CENTRE.y, z = HEIGHT } },
 		},
 		doorTime = 0,
-		clock = function(callback: (number?) -> ()): () -> ()
+		clock = function(callback: (number?, number) -> ()): () -> ()
 			f.onClock = callback
 			return function()
 				f.onClock = nil
@@ -508,23 +508,26 @@ local function swapOpts(f: Fake, track: VenueDjs.TrackId?): any
 	return o
 end
 
-test("swaps: the whole cast spawns, the DJs waiting off the counters, and a restart at a play finds the same", function()
-	local f = fake()
-	local r = VenueDjs.new(swapOpts(f, nil))
-	assert(r ~= nil, "a runner")
-	eq(#f.bodies, 1 + HYPE, "the whole cast")
-	eq(r.assignment().castSize, 4, "the counters seat those on stage")
-	eq(f.bodies[6].at.x < -100, true, "a waiter in the green room")
-	eq(r.onCounter(2), true, "the first hype DJ at a counter")
-	eq(r.onCounter(5), false, "the fourth waits")
-	r.stop()
-	local g = fake()
-	local again = VenueDjs.new(swapOpts(g, 4))
-	assert(again ~= nil, "a runner")
-	eq(again.onCounter(2), false, "at play 4 the first hype DJ waits")
-	eq(again.onCounter(5), true, "and the fourth is on")
-	again.stop()
-end)
+test(
+	"swaps: the whole cast spawns, the DJs waiting off the counters, and a restart at a play finds the same",
+	function()
+		local f = fake()
+		local r = VenueDjs.new(swapOpts(f, nil))
+		assert(r ~= nil, "a runner")
+		eq(#f.bodies, 1 + HYPE, "the whole cast")
+		eq(r.assignment().castSize, 4, "the counters seat those on stage")
+		eq(f.bodies[6].at.x < -100, true, "a waiter in the green room")
+		eq(r.onCounter(2), true, "the first hype DJ at a counter")
+		eq(r.onCounter(5), false, "the fourth waits")
+		r.stop()
+		local g = fake()
+		local again = VenueDjs.new(swapOpts(g, 4))
+		assert(again ~= nil, "a runner")
+		eq(again.onCounter(2), false, "at play 4 the first hype DJ waits")
+		eq(again.onCounter(5), true, "and the fourth is on")
+		again.stop()
+	end
+)
 
 test("swaps: a change swaps the DJs, the first signal only names the track, and only those at counters drop", function()
 	local f = fake()
@@ -542,6 +545,42 @@ test("swaps: a change swaps the DJs, the first signal only names the track, and 
 	eq(#f.bodies[1].played, 0, "the headliner keeps mixing")
 	r.stop()
 	eq(f.onClock, nil, "the clock is disconnected")
+end)
+
+test(
+	"swaps: a clock before the first track signal sets no one off, and every set-off is followed by its swap",
+	function()
+		local f = fake()
+		local r = VenueDjs.new(swapOpts(f, nil))
+		assert(r ~= nil, "a runner")
+		local waiter = f.bodies[5]
+		local spot = waiter.at
+		assert(f.onClock, "the clock")(0, 0)
+		eq(waiter.at, spot, "no set-off before the track is named")
+		local track = assert(f.track, "track signal")
+		track("a2")
+		assert(f.onClock, "the clock")(0, 0)
+		ok(waiter.at ~= spot, "named, it sets off")
+		track("b1")
+		eq(r.onCounter(2), false, "the change that follows swaps")
+		eq(r.onCounter(5), true, "the DJ set off takes the counter")
+		r.stop()
+	end
+)
+
+test("swaps: a key the lists don't hold still counts as the track playing", function()
+	local f = fake()
+	local r = VenueDjs.new(swapOpts(f, nil))
+	assert(r ~= nil, "a runner")
+	local track = assert(f.track, "track signal")
+	track("no such key")
+	eq(r.onCounter(2), true, "it names the track")
+	track("a2")
+	eq(r.onCounter(2), false, "the next key is a change")
+	eq(#f.warnings, 1, "the key warned")
+	track("no such key either")
+	eq(r.onCounter(3), false, "a key the lists don't hold is a change too")
+	r.stop()
 end)
 
 test("swaps: a route that can't make its paths warns and the DJs stay", function()
