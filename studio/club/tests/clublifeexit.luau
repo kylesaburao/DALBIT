@@ -2,12 +2,14 @@
 -- Offline tests of the club's door on the way out and in (studio/club/ClubLifeExit.luau, studio/club/ClubLifeDoors.luau): the
 -- real modules, DoorHold, Kit.Npc.Doors and BuildNames, with a fake door and walks that end when a test lets them. A walk
 -- out holds the door before its path through and lets go after; overlapping walkers keep it open until the last; the way in
--- holds it and a walk in the club does not; the house's writes of HoldOpen and a door that isn't there. Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/clublifeexit.luau kit studio/npc/tests/kit.luau studio/club/ClubLifeExit.luau studio/club/ClubLifeDoors.luau
--- The Luau command line can't give a required module globals (studio/npc/tests/kit.luau), so both modules come in as text and
+-- holds it and a walk in the club does not; a B2B DJ's trip (studio/club/ClubLifeTrip.luau) holds it for its door legs alone;
+-- the house's writes of HoldOpen and a door that isn't there. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/club/tests/clublifeexit.luau kit studio/npc/tests/kit.luau studio/club/ClubLifeExit.luau studio/club/ClubLifeDoors.luau studio/club/ClubLifeTrip.luau
+-- The Luau command line can't give a required module globals (studio/npc/tests/kit.luau), so the modules come in as text and
 -- load here behind a fake environment; task.wait is a clock the tests pump.
-local kitSrc, stubsHostSrc, exitSrc, doorsSrc = ...
+local kitSrc, stubsHostSrc, exitSrc, doorsSrc, tripSrc = ...
 local Kit = require("./KitShim")(kitSrc, stubsHostSrc)
+local B2B = require("../B2B")
 local BuildNames = require("../../build/BuildNames")
 local ClubLifeNames = require("../ClubLifeNames")
 local ClubLifeRules = require("../ClubLifeRules")
@@ -47,6 +49,8 @@ for name, venue in Kit.Npc.Doors do
 end
 local SWING = 2
 local READY = SWING + Kit.Npc.DoorSettle
+-- a route of walked points: the lift front, the door's outside, the vestibule, the DJ's front, one more
+local VESTIBULE, ROUTE_POINTS = 3, 5
 
 -- a point: only added to and scaled by the module
 local function point(): any
@@ -70,9 +74,7 @@ local function fakeDoor(): any
 	function door.SetAttribute(_: any, key: string, value: any)
 		attrs[key] = value
 		if key == DOOR.HoldOpen then
-			if value == true then
-				attrs[DOOR.Open] = true
-			end
+			attrs[DOOR.Open] = value
 			for _, fn in table.clone(listeners) do
 				fn()
 			end
@@ -108,8 +110,12 @@ local function harness(found: boolean?): any
 		Kit = Kit,
 		BuildNames = BuildNames,
 		LifeState = h.life,
+		B2B = B2B,
 		NpcBody = {
 			setAction = function() end,
+			loadTrack = function(): any
+				return nil
+			end,
 			facing = function(): any
 				return {}
 			end,
@@ -127,6 +133,8 @@ local function harness(found: boolean?): any
 		Claims = {
 			releaseAll = function() end,
 		},
+		EarlyDjs = {},
+		GuestSet = {},
 	}
 	local env: any = {
 		type = type,
@@ -156,7 +164,7 @@ local function harness(found: boolean?): any
 				return {}
 			end,
 		},
-		Enum = { RaycastFilterType = { Include = 0 } },
+		Enum = { RaycastFilterType = { Include = 0 }, AnimationPriority = { Action = 0 } },
 		Vector3 = { new = point },
 		workspace = {
 			GetPartBoundsInRadius = function(): any
@@ -195,6 +203,27 @@ local function harness(found: boolean?): any
 		["./ClubLifeFrontRow"] = FrontRow,
 		["./ClubLifeDoors"] = doors,
 	})
+	h.trip = load(tripSrc, "ClubLifeTrip", {
+		["./ClubLifeDeps"] = deps,
+		["./ClubLifeNames"] = ClubLifeNames,
+		["./ClubLifeState"] = {},
+		["./ClubLifeRules"] = ClubLifeRules,
+		["./ClubLifeSpots"] = {
+			spawnNpc = function(_: any, key: string): any
+				return h.npc(key)
+			end,
+			enter = function() end,
+		},
+		["./ClubLifeDj"] = {},
+		["./ClubLifeBooth"] = {},
+		["./ClubLifeCast"] = {},
+		["./ClubLifeSight"] = {
+			unseen = function(): boolean
+				return true
+			end,
+		},
+		["./ClubLifeDoors"] = doors,
+	})
 	h.S = {
 		venue = { id = "eclipse", zone = ZONE },
 		dalbit = {
@@ -208,10 +237,24 @@ local function harness(found: boolean?): any
 		heldDoors = {},
 		npcs = {},
 		cfg = { FloorExclude = {} },
+		eventOn = false,
+		kinds = {},
+		benched = {},
+		early = {},
+		djs = {},
+		gapLegs = {},
+		trips = {},
+		bodies = {},
+		tripSide = {},
 		geo = {
+			Route = { Vestibule = VESTIBULE, Front = VESTIBULE + 1, Handover = ROUTE_POINTS },
 			liftDoor = { 0, 0, 10, 0 },
 			route = function(): any
-				return { {} }
+				local route = {}
+				for _ = 1, ROUTE_POINTS do
+					table.insert(route, { walk = true })
+				end
+				return route
 			end,
 			routeFeet = point,
 			worldDir = point,
@@ -221,9 +264,11 @@ local function harness(found: boolean?): any
 		return {
 			name = name,
 			model = {
+				Parent = {},
 				IsDescendantOf = function(): boolean
 					return false
 				end,
+				Destroy = function() end,
 			},
 		}
 	end
@@ -353,6 +398,43 @@ test("a body outside walks in through a hold; once in, its walks leave the door 
 	end)
 	eq(walked, 2, "a walk in the club goes at once")
 	eq(h.held(), nil, "with the door left alone")
+end)
+
+test("a B2B DJ's trip holds the door for its door legs alone, in and out", function()
+	local h = harness()
+	h.S.eventOn = true
+	local dj = "dj"
+	local ended = false
+	coroutine.wrap(function()
+		h.trip.trip(h.S, dj, 1)
+		ended = true
+	end)()
+	local npc = { name = dj }
+	local function walkHeld(what: string): any
+		local line = h.log[#h.log]
+		check(string.find(line, "walk " .. dj, 1, true) == 1, what .. " is a walk: " .. line)
+		return h.held()
+	end
+	eq(walkHeld("the lift front to the door"), nil, "not held on the way to the door")
+	h.land(npc)
+	eq(h.log[#h.log], "wait " .. READY, "the swing and the settle before the door leg")
+	eq(h.walks[dj], nil, "no path yet")
+	h.pass(READY)
+	eq(walkHeld("the door leg in"), true, "held for the door leg in")
+	h.land(npc)
+	eq(walkHeld("the vestibule to the front"), nil, "let go past the door")
+	h.S.eventOn = false
+	h.land(npc)
+	eq(walkHeld("the front back to the vestibule"), nil, "not held in the club")
+	h.land(npc)
+	eq(h.log[#h.log], "wait " .. READY, "the swing and the settle on the way out")
+	h.pass(READY)
+	eq(walkHeld("the door leg out"), true, "held for the door leg out")
+	h.land(npc)
+	eq(walkHeld("the door to the lift front"), nil, "let go past the door")
+	h.land(npc)
+	eq(ended, true, "the trip is over at the lift front")
+	eq(#h.warnings, 0, "no warning: " .. table.concat(h.warnings, "; "))
 end)
 
 test("the house clearing a door held here is set again; letting go leaves a door the house holds", function()
