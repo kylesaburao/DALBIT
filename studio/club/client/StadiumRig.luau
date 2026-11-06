@@ -31,6 +31,8 @@
 --     head, cone and laser dark, each head still moving with its intent, so all come back where the show stands, and
 --     over.lasers are written in place of the room's laser frames; over.hold (STROBE BURST) writes no head, cone or laser
 --     at all, so each stays exactly as it stands, its level, pose and colour, and nothing there can pulse
+--   StadiumRig.look(rig, level)
+--     the lasers' look for this frame's level (LaserFan.look: VenueHeadLevels.level's; nil: Club's)
 --   StadiumRig.rest(rig)
 --     every head at its rest and dark (its cone dark), every laser dark with its beams' ends as built: the rig as built
 --   StadiumRig.close(rig)
@@ -402,6 +404,10 @@ function StadiumRig.render(rig: Rig, frame: VenueShow.Frame, colours: VenueColou
 	heads(rig, frame, colours, dt, over ~= nil and over.dark)
 	lasers(rig, laserFrames(frame, over), colours, dt)
 	move(rig)
+end
+
+function StadiumRig.look(rig: Rig, level: string?)
+	LaserFan.look(rig.fan, level)
 end
 
 function StadiumRig.rest(rig: Rig)
