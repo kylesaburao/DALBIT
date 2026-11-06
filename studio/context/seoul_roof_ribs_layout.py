@@ -17,10 +17,11 @@ from typing import Any, NamedTuple, Optional, Sequence
 
 import seoul_memo
 import seoul_roof_geom as geom
+import seoul_roof_ribs_follow as follow
+from seoul_roof_ribs_follow import Vec, _add, _at, _cross, _dot, _mid, _mul, _sub, _unit
 import seoul_rows as rows
 import seoul_stadium_checks as sc
 
-Vec = tuple[float, float, float]
 Check = tuple[bool, str]
 Owner = tuple[str, int, int]              # (component, lobe, the rib's or node's number in its lobe's order)
 
@@ -52,6 +53,8 @@ N_GRAZE = "ends at a spine they pass"
 N_HUB = "ends at the crown hub's clearance"
 N_NO_STOP = "ends running toward none of their face's planes, left at their stations"
 N_OFF_SOLID = "ends meeting none of their face's solids, left at its plane"
+N_SPLIT = "rib pieces split either side of another"
+N_NO_RUN = "ribs wholly inside the member they meet"
 
 # --- sizes (each derived from dims or Kit; the shares are the design's proportions) ---------------------------------
 RIB_SAG_SHARE = 0.5       # a piece's chord sags at most this share of the deck boards' thickness (dims.DECK_T) under S
@@ -61,6 +64,9 @@ NODE_TENON_AT = 0.25      # each node tenon end stands this share of the plate's
 MAX_RESOLVE = 4           # rounds of the resolve pass
 FIT_STEPS = 24            # bisection steps fitting a fill's length clear of a part it meets (to a micro-stud)
 SAG_SPLIT_MAX = 64        # a station span splits into at most this many pieces (a guard)
+TOP_STEPS = 6             # samples per line over a fill's top
+TOP_PLANE_SHARE = 1e-6    # a corner this share of a rib's depth under its piece's top plane lies on it
+RISE_MIN_SHARE = 0.25     # a chord this share of the rib's width long is not split again for its rise (a guard)
 SPINE_PASSES = 3          # refinements of where a rib's section clears a spine it passes (its tilt at that point)
 FAMILY_STRIDE = 1000      # an owner's number: family * FAMILY_STRIDE + rib index (over dims.FAN_MAX_RIBS)
 CORNER_SIGNS = ((-1, -1), (1, -1), (1, 1), (-1, 1))   # a square's corners, CCW
@@ -72,6 +78,7 @@ LATTICE_MEMO = "roof_lattice"   # seoul_memo.on_object's name for lattice's part
 JOINT_TOL = sc.kit_detail("JOINT_TOL")
 COPLANAR_SET = sc.kit_detail("COPLANAR_SET")
 PEN_TOL = sc.PENETRATION_TOL
+RIB_RISE = PEN_TOL / 2    # a rib's chord stands at most this over S: under the deck's tolerance, the rest for its width
 NORMAL_DOT = sc.NORMAL_DOT
 
 # box corner indices (seoul_rows.corners: 4 * (+X) + 2 * (+Y) + (+Z)): each end's four, and its top pair
@@ -79,44 +86,6 @@ END_CORNERS = {False: (0, 1, 2, 3), True: (4, 5, 6, 7)}
 END_TOP = {False: (2, 3), True: (6, 7)}
 TOP_CORNERS = (2, 3, 6, 7)
 X_AXIS, Y_AXIS = (0, 4), (0, 2)           # corner pairs along local +X and local +Y
-
-
-# --------------------------------------------------------------------------------------------- vectors
-def _add(a: Vec, b: Vec) -> Vec:
-    return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
-
-
-def _sub(a: Vec, b: Vec) -> Vec:
-    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
-
-
-def _mul(a: Vec, k: float) -> Vec:
-    return (a[0] * k, a[1] * k, a[2] * k)
-
-
-def _dot(a: Vec, b: Vec) -> float:
-    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-
-
-def _cross(a: Vec, b: Vec) -> Vec:
-    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
-
-
-def _unit(a: Vec) -> Vec:
-    n = math.sqrt(_dot(a, a))
-    return (a[0] / n, a[1] / n, a[2] / n)
-
-
-def _at(o: Vec, *terms: tuple[Vec, float]) -> Vec:
-    """o plus each vector times its factor."""
-    x, y, z = o
-    for v, k in terms:
-        x, y, z = x + v[0] * k, y + v[1] * k, z + v[2] * k
-    return (x, y, z)
-
-
-def _mid(a: Sequence[float], b: Sequence[float]) -> Vec:
-    return ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)
 
 
 def angles(ex: Vec, ey: Vec) -> tuple[float, float, float]:
@@ -543,13 +512,19 @@ def _xy(r: RibLine, s: float) -> geom.Point2:
     return (r.line.a[0] + r.d[0] * s, r.line.a[1] + r.d[1] * s)
 
 
-def _sag_split(sh: geom.Shell, r: RibLine, s0: float, s1: float, sag: float) -> list[float]:
-    """s0, the stations between, s1: the fewest equal pieces whose chords sag at most `sag` under S."""
+def _sag_split(sh: geom.Shell, r: RibLine, s0: float, s1: float, sag: float, least: float) -> list[float]:
+    """s0, the stations between, s1: the fewest equal pieces whose chords sag at most `sag` under S, each then split
+    at the point it stands highest over S while that passes RIB_RISE, so no top stands into the deck."""
+    ss = [s0 + (s1 - s0) * k / SAG_SPLIT_MAX for k in range(SAG_SPLIT_MAX + 1)]
     for n in range(1, SAG_SPLIT_MAX + 1):
-        ss = [s0 + (s1 - s0) * k / n for k in range(n + 1)]
-        if all(_sag(sh, _xy(r, a), _xy(r, b)) <= sag for a, b in zip(ss, ss[1:])):
-            return ss
-    return [s0 + (s1 - s0) * k / SAG_SPLIT_MAX for k in range(SAG_SPLIT_MAX + 1)]
+        even = [s0 + (s1 - s0) * k / n for k in range(n + 1)]
+        if all(_sag(sh, _xy(r, a), _xy(r, b)) <= sag for a, b in zip(even, even[1:])):
+            ss = even
+            break
+    out = [ss[0]]
+    for a, b in zip(ss, ss[1:]):
+        out += follow.rise_split(sh.height, lambda s: _xy(r, s), a, b, least, RIB_RISE)[1:]
+    return out
 
 
 def _sag(sh: geom.Shell, p: geom.Point2, q: geom.Point2) -> float:
@@ -558,15 +533,12 @@ def _sag(sh: geom.Shell, p: geom.Point2, q: geom.Point2) -> float:
 
 
 def _bend_back(f1: Frame, f2: Frame, sz: Sizes) -> float:
-    """How far both ends draw back where piece f1 meets the next piece f2 at a station, so their inner corners meet."""
-    k = _at(f2.t, (f1.t, -_dot(f2.t, f1.t)))
-    kn = math.sqrt(_dot(k, k))
-    if kn < PARALLEL:
-        return 0.0
-    k = _mul(k, 1 / kn)
-    beta = math.acos(max(-1.0, min(1.0, _dot(f1.t, f2.t))))
-    depth = max(max(_dot(off, k) for _, _, off in _offsets(f, sz.w / 2, 0.0, sz.h)) for f in (f1, f2))
-    return max(0.0, depth) * math.tan(beta / 2)
+    """How far both ends draw back where piece f1 meets the next piece f2 at a station: the least that keeps every
+    corner of each end behind the other's end plane, so the corner that reaches furthest lies on it. Each end's plane
+    runs through its top centre, the station's point less the draw-back along its own piece."""
+    far1 = max(_dot(off, f2.t) for _, _, off in _offsets(f1, sz.w / 2, 0.0, sz.h))
+    far2 = max(-_dot(off, f1.t) for _, _, off in _offsets(f2, sz.w / 2, 0.0, sz.h))
+    return max(0.0, far1, far2) / (1.0 + _dot(f1.t, f2.t))
 
 
 def _interval(g0: float, g1: float, lim: float) -> tuple[float, float]:
@@ -600,7 +572,7 @@ class Builder:
         self.first_extent: dict[tuple[int, int], tuple[float, float]] = {}   # (lobe, rib) -> its built plan range
         self.counts = {k: 0 for k in (N_RIBS, N_PIECES, N_FILLS, N_NODES, N_NODE_PARTS, N_NO_NODE, N_NO_FILL, N_SHORT,
                                       N_SKIPPED, N_UNRESOLVED, N_GRAZE, N_HUB, N_NO_STOP, N_NO_PIECE, N_OFF_SOLID,
-                                      N_FIT_FILL, N_FIT_PIECE)}
+                                      N_FIT_FILL, N_FIT_PIECE, N_NO_RUN, N_SPLIT)}
         self.quads = [_foot(m) for m in self.members.boxes()]
         self.quad_boxes = [geom.plan_box(q) for q in self.quads]
         self.slack = self.sz.w + self.sz.h      # past a run's end guess its corners can still reach this far
@@ -703,7 +675,7 @@ class Builder:
         ss: list[float] = [stations[0]]
         at: dict[int, int] = {}
         for k, (s0, s1) in enumerate(zip(stations, stations[1:])):
-            ss += _sag_split(self.sh, r, s0, s1, self.sz.sag)[1:]
+            ss += _sag_split(self.sh, r, s0, s1, self.sz.sag, self.sz.w * RISE_MIN_SHARE)[1:]
             if k < len(inner):
                 at[inner[k][1]] = len(ss) - 1
         frames = [_frame(self.sh, _xy(r, s0), _xy(r, s1)) for s0, s1 in zip(ss, ss[1:])]
@@ -754,20 +726,24 @@ class Builder:
             if not landed and len(face.solids) > 0:
                 self.counts[N_OFF_SOLID] += 1
             s, met = got.s, got.met
-            if (s <= pc.lo + COPLANAR_SET) if high else (s >= pc.hi - COPLANAR_SET):
+            wedge, back = None, 0.0
+            if got.fill > COPLANAR_SET:
+                wedge, back = self.fill(pc.f, got, high, sid, owner)
+            cut = s - back if high else s + back
+            if (cut <= pc.lo + COPLANAR_SET) if high else (cut >= pc.hi - COPLANAR_SET):
                 pieces[k] = None
                 self.counts[N_SHORT] += 1
                 continue
-            pieces[k] = pc._replace(hi=s) if high else pc._replace(lo=s)
+            pieces[k] = pc._replace(hi=cut) if high else pc._replace(lo=cut)
             face_joints.append((k, high, met))
             if face.kind == KIND_RIB:
                 self.second_frames.setdefault((r.lobe, face.key), []).append(pc.f)
-            if got.fill > COPLANAR_SET:
-                extras.append(self.fill(pc.f, got, high, sid, owner))
+            if wedge is not None:
+                extras.append(wedge)
                 if r.family == FIRST:
-                    w = extras[-1]
                     self.first_fills.setdefault((r.lobe, r.index), []).append(
-                        ((w.c[0], w.c[1]), math.hypot(w.sx, w.sy, w.sz) / 2, _wedge_solid(w, got.across)))
+                        ((wedge.c[0], wedge.c[1]), math.hypot(wedge.sx, wedge.sy, wedge.sz) / 2,
+                         _wedge_solid(wedge, got.across)))
             return
 
     def emit(self, pieces: list[Optional[Piece]], backs: list[float], face_joints: list[tuple[int, bool, Plane]],
@@ -799,10 +775,13 @@ class Builder:
         self.counts[N_FILLS] += len(extras)
         return index
 
-    def fill(self, f: Frame, stop: Stop, high: bool, sid: str, owner: Owner) -> Part:
+    def fill(self, f: Frame, stop: Stop, high: bool, sid: str, owner: Owner) -> tuple[Part, float]:
         """The oak wedge between a piece's square end at stop.s and the face: its right angle along the lagging edge,
         one leg across the end from it (the rib's width, or its depth), the other stop.fill along the rib, its
-        thickness the end's other side (seoul_rows' wedge: local +Y leg, local -Z leg, local +X its thickness)."""
+        thickness the end's other side (seoul_rows' wedge: local +Y leg, local -Z leg, local +X its thickness). It
+        runs straight on from the piece over S's curve, so it turns tip down (seoul_roof_ribs_follow.Turn) until its
+        top stands at most RIB_RISE over S, the rib's own rule. Returns the wedge and how far the piece's end draws back
+        to stay clear of it."""
         sz = self.sz
         if stop.across:
             edge = _at(f.o, (f.t, stop.s), (f.b, stop.far), (f.up, -sz.h / 2))
@@ -812,9 +791,16 @@ class Builder:
             ey, leg, thick = _mul(f.up, 1.0 if stop.far > 0 else -1.0), sz.h, sz.w
         along = f.t if high else _mul(f.t, -1.0)
         ez = _mul(along, -1.0)
-        ex = _cross(ey, ez)
         c = _at(edge, (ey, leg / 2), (along, stop.fill / 2))
-        return _part(rows.SHAPE_WEDGE, c, (thick, stop.fill, leg), ex, ey, sz.oak, LOCKED, C_FILL, sid, owner)
+        part = _part(rows.SHAPE_WEDGE, c, (thick, stop.fill, leg), _cross(ey, ez), ey, sz.oak, LOCKED, C_FILL, sid,
+                     owner)
+        pivot = _at(f.o, (f.t, stop.s), (f.up, -sz.h))
+        angle = follow.pitch_down(self.sh.height, _top_points(part, f, sz.h), pivot, along, f.up, RIB_RISE)
+        if angle <= 0.0:
+            return part, 0.0
+        turn = follow.Turn(pivot, along, f.up, angle, sz.h)
+        ey2 = ey if stop.across else _mul(turn.up2(), 1.0 if stop.far > 0 else -1.0)
+        return part._replace(c=turn.centre(stop.fill), ex=_cross(ey2, _mul(turn.along2(), -1.0)), ey=ey2), turn.back()
 
     # --- a node
     def node_depth(self, lobe: int, number: int, p: Vec, n: Vec, ta: Vec, ba: Vec) -> float:
@@ -880,6 +866,9 @@ class Builder:
                 self.counts[N_SKIPPED] += 1
         for i, r in enumerate(ribs[FIRST]):
             s0, s1, f0, f1 = spans[FIRST][i]
+            if s0 >= s1:
+                self.counts[N_NO_RUN] += 1
+                continue
             inner = [(sa, number) for number, (node, sa, _) in enumerate(kept, start=1) if node.first == i]
             self.run(r, Run(s0, s1, End(f0), End(f1), inner))
         numbers = {(node.first, node.second): number for number, (node, _, _) in enumerate(kept, start=1)}
@@ -892,6 +881,9 @@ class Builder:
                 hole = self.hole(r, first, extent, numbers.get((i, j), 0))
                 if hole is not None:
                     holes.append(hole)
+            if spans[SECOND][j][0] >= spans[SECOND][j][1]:
+                self.counts[N_NO_RUN] += 1
+                continue
             for run in self.second_runs(spans[SECOND][j], holes):
                 self.run(r, run)
         self.counts[N_RIBS] += len(ribs[FIRST]) + len(ribs[SECOND])
@@ -952,6 +944,14 @@ class Builder:
         if s < span[1]:
             runs.append(Run(s, span[1], End(face), End(end), []))
         return runs
+
+
+def _top_points(p: Part, f: Frame, depth: float) -> list[Vec]:
+    """Points on a fill's top: along the lines between its corners that lie on its piece's top plane (a corner within
+    the depth's share of it)."""
+    tops = [q for q in rows.corners(part_row(p)) if _dot(_sub(q, f.o), f.up) >= -depth * TOP_PLANE_SHARE]
+    return [_at(a, (_sub(b, a), k / TOP_STEPS)) for i, a in enumerate(tops) for b in tops[i + 1:]
+            for k in range(TOP_STEPS + 1)]
 
 
 def _foot(p: Part) -> list[geom.Point2]:
