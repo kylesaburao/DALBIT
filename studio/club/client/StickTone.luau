@@ -9,11 +9,22 @@
 --   StickTone.birth(inside) -> number            -- a new stick's mix: 1 inside, 0 outside
 --   StickTone.step(mix, inside, dt, fade, calm) -> number -- the mix after dt seconds
 --   StickTone.colour(base, wash, mix) -> Color3  -- the colour at the mix
+--   StickTone.source(here, default, life, configOf) -> T
+--       -- whose box and wash the sticks read, for the venue the player is in: configOf(here) in a venue other than
+--       -- default, life (ECLIPSE's ClubLife) anywhere else and while that venue's Configuration hasn't arrived
 -- ModuleScript at ReplicatedStorage.DalbitClub.StickTone. Mirror of studio/club/client/StickTone.luau in the project
 -- folder. Tested by studio/club/tests/stick.luau.
 local ClubZone = require("./ClubZone")
 
 local StickTone = {}
+
+function StickTone.source<T>(here: string?, default: string, life: T, configOf: (id: string) -> T?): T
+	if here == nil or here == default then
+		return life
+	end
+	local config = configOf(here)
+	return if config ~= nil then config else life
+end
 
 -- whether the point is in the box (its faces count as in): ClubZone.inside
 function StickTone.inside(p: ClubZone.Point, lo: ClubZone.Point, hi: ClubZone.Point): boolean

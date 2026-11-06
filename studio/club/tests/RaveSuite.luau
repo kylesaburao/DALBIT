@@ -155,6 +155,10 @@ local function enumProxy(path: string): any
 			rawset(t, k, v)
 			return v
 		end,
+		-- its path, so a logged enum reads the same in every process
+		__tostring = function()
+			return path
+		end,
 	})
 end
 -- a Kit-side source run behind the Roblox stand-ins Kit reads, its requires from modules

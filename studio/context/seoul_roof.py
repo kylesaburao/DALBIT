@@ -720,8 +720,7 @@ def dry_zone(ctx: Any) -> dict[str, Any]:
 
 def roof_envelopes(ctx: Any) -> list[dict[str, Any]]:
     """The roof's boxes: the spines along spine_curves_of from their springs; the shell's tiles split near the towers'
-    outlines through the shell's height near them; none reaches into a shoe (seoul_roof_fit.seat_boxes' shoes: b3's,
-    else the stand-in boxes round the springs). Built once per ctx while its tables stay the same (seoul_memo.on_ctx,
+    outlines through the shell's height near them; none reaches into a shoe (seoul_roof_fit.seat_boxes' shoes). Built once per ctx while its tables stay the same (seoul_memo.on_ctx,
     ENVELOPES_MEMO); a copy each call."""
     return seoul_memo.on_ctx(ctx, ENVELOPES_MEMO, lambda: _build_envelopes(ctx))
 

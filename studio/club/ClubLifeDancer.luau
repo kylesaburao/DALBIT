@@ -2,7 +2,7 @@
 -- The club's dancers (ClubLife): the pit's Dancers' dance -> sit -> dance cycle and the VIP floor's VipDancers' endless
 -- dancing, each in its own area (npc.area). State in the venue's ClubLifeState (S.eventOn, S.clubDance), S first in
 -- every call; spots and seats through
--- ClubLifeSpots; the stint's per-tick decision is ClubLifeStint's.
+-- ClubLifeSpots; the stint itself is DanceStint's, the rule a show venue's crowd dances by too.
 --
 --   ClubLifeDancer.dancerLoop(S, npc, dancing, first)
 --       -- a pit dancer for ever (no sitting during the club event): dancing (or seated when not), first the time left
@@ -23,9 +23,8 @@
 --   ClubLifeDancer.danceTrack(S, npc) -> (action, name)
 --       -- npc's next move from ClubDance, at its tempo, beat and hype (a DJ's too), and the track and name playing
 --   ClubLifeDancer.throwOnDrop(S, payload)
---       -- the drop signal's listener for the glowstick throw: on a peak, ClubThrowConfig.NpcThrows' draw of the pit's
---       -- dancers holding sticks (ClubThrowRules.npcCount) each throw one through ClubThrow.throwFrom, toward the pit's
---       -- centre turned up to NpcSpread either way and rising by NpcLift (ClubThrowRules.aimToward)
+--       -- the drop signal's listener for the glowstick throw: on a peak, some of the pit's dancers holding sticks each
+--       -- throw one toward the pit's centre (ClubCrowdThrow's rule, ClubThrow.throwFrom)
 --
 -- A stint (dance): on npc.spot for its duration (held while the club event is on; when it ends the stint runs on
 -- part-way through a new one, so the dancers leave the floor one at a time), facing the DJ (an AlignOrientation,
@@ -42,17 +41,15 @@ local N = require("./ClubLifeNames")
 local State = require("./ClubLifeState")
 local Geo = require("./ClubLifeGeo")
 local Spots = require("./ClubLifeSpots")
-local Stint = require("./ClubLifeStint")
+local DanceStint = require("./DanceStint")
+local ClubCrowdThrow = require("./ClubCrowdThrow")
 local ClubThrow = require("./ClubThrow")
-local ThrowConfig = require("./ClubThrowConfig")
-local ThrowRules = require("./ClubThrowRules")
 
 local Exit = require("./ClubLifeExit")
 
 local Kit, NpcBody, NpcWalk, Claims, SeatGroups, GlassHold =
 	D.Kit, D.NpcBody, D.NpcWalk, D.Claims, D.SeatGroups, D.GlassHold
 local C = Kit.ClubLife
-local ACTION = Stint.Action
 local flat = Geo.flat
 -- goDance's NpcWalk.walkTo opts: quiet, its walk-failure line warned once after its last try (NpcWalk.reportFail)
 local QUIET = table.freeze({ quiet = true })
@@ -96,101 +93,58 @@ local function glassArm(npc: State.Npc, dancing: boolean)
 	npc.glass.sync(GlassHold.wants(dancing, true, held, Kit.Bars.HeldKind), G.Fade)
 end
 
-local function driftGap(S: S): number
-	return os.clock() + S.rng:NextNumber(C.DriftGap[1], C.DriftGap[2])
-end
-
-local function moveGap(S: S, now: number): number
-	return now + S.rng:NextNumber(C.MoveChange[1], C.MoveChange[2])
-end
-
--- off its spot further than a shuffle will do: stop dancing, walk back on the navmesh (NpcWalk.walkBack, set onto the
--- spot only when stuck, the reason warned), dance again
-local function walkBack(S: S, npc: State.Npc, goal: Vector3)
-	NpcBody.setAction(npc, nil)
-	local arrived, why = NpcWalk.walkBack(npc, goal, C.SpotReach, npc.align.CFrame.Rotation)
-	if not arrived then
-		warn("ClubLifeDancer: " .. tostring(npc.name) .. " set onto its spot: " .. tostring(why))
-	end
-	ClubLifeDancer.danceTrack(S, npc)
-end
-
--- a drift falls due: a free spot DriftReach from goal, given up for, faced and walked to; none: a fresh gap
-local function drift(S: S, npc: State.Npc, st: Stint.Stint, now: number, goal: Vector3)
-	local spots, key = npc.area.spots, npc.area.key
-	local i = Spots.freeSpot(S, npc, goal)
-	if i ~= nil then
-		Claims.release(key(npc.spot), npc)
-		npc.spot = i
-		npc.align.CFrame = Spots.danceFacing(S, spots[i]).Rotation
-		Stint.moving(st, now)
-		npc.humanoid:MoveTo(spots[i])
-	else
-		st.nextDrift = driftGap(S)
-	end
-end
-
--- what the stint's answer says
-local function act(S: S, npc: State.Npc, st: Stint.Stint, action: string, now: number, goal: Vector3)
-	local h: Humanoid = npc.humanoid
-	if action == ACTION.WalkBack or action == ACTION.Timeout then
-		walkBack(S, npc, goal)
-		st.nextDrift = driftGap(S)
-	elseif action == ACTION.Arrive then
-		h:MoveTo(npc.root.Position)
-		st.nextDrift = driftGap(S)
-	elseif action == ACTION.Steer or action == ACTION.Shuffle then
-		h:MoveTo(goal)
-	elseif action == ACTION.Held then
-		if now >= st.nextDrift then
-			st.nextDrift = driftGap(S)
-		end
-	elseif action == ACTION.Drift then
-		drift(S, npc, st, now, goal)
-	end
-end
-
--- one Tick of a stint
-local function stintTick(S: S, npc: State.Npc, st: Stint.Stint)
-	local now = os.clock()
-	if Stint.hold(st, S.eventOn) then
-		st.stop = math.max(st.stop, now + S.rng:NextNumber(C.StartMin, C.DanceTime[2]))
-	end
-	if now >= st.nextMove then
-		ClubLifeDancer.danceTrack(S, npc)
-		st.nextMove = moveGap(S, now)
-	end
-	local goal = npc.area.spots[npc.spot]
-	local off = (flat(npc.root.Position) - flat(goal)).Magnitude
-	act(S, npc, st, Stint.step(st, now, off, S.clubDance:held(npc), C), now, goal)
-	NpcBody.animate(npc)
-	glassArm(npc, true)
+-- the stint's calls on this venue's state (DanceStint's Floor)
+local function floorOf(S: S): DanceStint.Floor
+	return {
+		C = C,
+		rng = S.rng,
+		clock = os.clock,
+		eventOn = function(): boolean
+			return S.eventOn
+		end,
+		play = function(npc: State.Npc)
+			ClubLifeDancer.danceTrack(S, npc)
+		end,
+		held = function(npc: State.Npc): boolean
+			return S.clubDance:held(npc)
+		end,
+		stint = function(npc: State.Npc)
+			S.clubDance:stint(npc)
+		end,
+		rest = function(npc: State.Npc)
+			S.clubDance:rest(npc)
+		end,
+		hold = NpcBody.hold,
+		setAction = NpcBody.setAction,
+		animate = NpcBody.animate,
+		freeSpot = function(npc: State.Npc, near: Vector3): number?
+			return Spots.freeSpot(S, npc, near)
+		end,
+		release = Claims.release,
+		facing = function(feet: Vector3): CFrame
+			return Spots.danceFacing(S, feet)
+		end,
+		walkBack = NpcWalk.walkBack,
+		walkOff = function(_npc: State.Npc, fn: () -> ())
+			fn() -- on the dancer's own thread: the walk yields there
+		end,
+		warn = function(message: string)
+			warn(message)
+		end,
+	}
 end
 
 -- Dance on npc.spot for duration (the header's "A stint")
 local function dance(S: S, npc: State.Npc, duration: number)
-	local h: Humanoid = npc.humanoid
-	NpcBody.hold(npc, false)
-	h.AutoRotate = false
-	h.WalkSpeed = C.DriftSpeed
-	npc.align.CFrame = Spots.danceFacing(S, npc.area.spots[npc.spot]).Rotation
-	npc.align.Enabled = true
-	ClubLifeDancer.danceTrack(S, npc)
-	S.clubDance:stint(npc)
-	local now = os.clock()
-	local stop = now + duration
-	local st = Stint.new(stop, moveGap(S, now), driftGap(S))
-	while Stint.running(st, os.clock(), S.eventOn) and npc.model.Parent ~= nil and staying(S, npc) do
+	local floor = floorOf(S)
+	local st = DanceStint.begin(floor, npc, duration)
+	while DanceStint.running(floor, st, os.clock()) and npc.model.Parent ~= nil and staying(S, npc) do
 		task.wait(C.Tick)
-		stintTick(S, npc, st)
+		DanceStint.tick(floor, npc, st, os.clock())
+		glassArm(npc, true)
 	end
 	glassArm(npc, false)
-	h:MoveTo(npc.root.Position)
-	npc.align.Enabled = false
-	h.AutoRotate = true
-	h.WalkSpeed = C.WalkSpeed
-	NpcBody.setAction(npc, nil)
-	S.clubDance:rest(npc)
+	DanceStint.finish(floor, npc)
 end
 
 -- how goDance's warning names the last walk's step out of a pocket, which NpcWalk.walkTo takes before its first plan
@@ -470,13 +424,7 @@ end
 local function stickHolders(S: S): { State.Npc }
 	local holders = {}
 	for _, npc in S.npcs do
-		local model = npc.model
-		if
-			npc.area == S.geo.pitArea
-			and model ~= nil
-			and model.Parent ~= nil
-			and model:FindFirstChild(C.StickName) ~= nil
-		then
+		if npc.area == S.geo.pitArea and ClubCrowdThrow.holding(npc, C.StickName) then
 			table.insert(holders, npc)
 		end
 	end
@@ -485,26 +433,15 @@ end
 
 function ClubLifeDancer.throwOnDrop(S: S, payload: unknown)
 	-- a payload with no cue table is warned by ClubLifeMusic.onDrop, which hears the same signal
-	if type(payload) ~= "table" then
-		return
-	end
-	local cue = payload :: { peak: boolean? }
-	if cue.peak ~= true then
-		return
-	end
-	local holders = stickHolders(S)
-	local function draw(min: number, max: number): number
-		return S.rng:NextInteger(min, max)
-	end
-	local n = ThrowRules.npcCount(#holders, ThrowConfig.NpcThrows.min, ThrowConfig.NpcThrows.max, draw)
-	local centre = S.geo.pitCenter
-	for _ = 1, n do
-		local npc = table.remove(holders, S.rng:NextInteger(1, #holders)) :: State.Npc
-		local at = npc.root.Position
-		local angle = S.rng:NextNumber(-ThrowConfig.NpcSpread, ThrowConfig.NpcSpread)
-		local x, y, z = ThrowRules.aimToward(at.X, at.Z, centre.X, centre.Z, angle, ThrowConfig.NpcLift)
-		ClubThrow.throwFrom(npc.model, Vector3.new(x, y, z))
-	end
+	ClubCrowdThrow.onDrop(payload, {
+		holders = function(): { State.Npc }
+			return stickHolders(S)
+		end,
+		centre = S.geo.pitCenter,
+		rng = S.rng,
+		throwFrom = ClubThrow.throwFrom,
+		aim = Vector3.new,
+	})
 end
 
 return table.freeze(ClubLifeDancer)

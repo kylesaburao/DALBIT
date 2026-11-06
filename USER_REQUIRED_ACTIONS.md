@@ -11,7 +11,9 @@ DALBIT group, and send the director each animation's name and id.
 
 ## Ready now
 
-Nothing right now.
+Stadium floor pool image (brief 46 item 56, 2026-11-06): upload
+`/Users/kyle/Documents/MOONLIGHT/uploads/SoftRadialGlow/SoftRadialGlow.png` to Roblox as an image named `SoftRadialGlow`, under the DALBIT group,
+and send the director its id. It goes in `Kit`'s `PatchImage`. The file looks like a plain white square in a viewer that ignores transparency.
 
 ## Coming (not ready yet)
 
