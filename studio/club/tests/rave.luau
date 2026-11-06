@@ -46,6 +46,7 @@ local PlaceNames = require("../../build/PlaceNames")
 local VenueNames = require("../client/VenueNames")
 local VenueRigs = require("../client/VenueRigs")
 local RaveBuses = require("../client/RaveBuses")
+local StepTint = require("../client/StepTint")
 local VenueShow = require("../client/VenueShow")
 local VenueShows = require("../client/VenueShows")
 local VenueStep = require("../client/VenueStep")
@@ -2148,6 +2149,7 @@ local function world(opts)
 		VenueNames = VenueNames,
 		VenueRigs = VenueRigs,
 		RaveBuses = RaveBuses,
+		StepTint = StepTint,
 		VenueShow = VenueShow,
 		VenueShows = VenueShows,
 		VenueStep = VenueStep,
