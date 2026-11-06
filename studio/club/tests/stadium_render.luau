@@ -609,7 +609,7 @@ StadiumRig.render(rig, fanFrame(), colours, laserValues.refresh / 2 + 2e-3)
 check(laserCasts == LIT, `a still beam recasts at the refresh ({laserCasts} of {LIT})`)
 laserCasts = 0
 local function nudged(k: number): number
-	return restX(k) * 0.9
+	return restX(k) * 0.9 + 0.02 -- every ray moves, the fan's middle one too
 end
 StadiumRig.render(rig, fanFrame(nudged), colours, 1 / 60)
 check(laserCasts == LIT, `a moved beam recasts ({laserCasts} of {LIT})`)
