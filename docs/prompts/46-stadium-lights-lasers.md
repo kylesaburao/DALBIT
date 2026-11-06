@@ -132,6 +132,11 @@ Settled by the director so nothing is left open:
     - **Gust's shoes:** a corner inside the outline counts as seated. No geometry change.
     - **Slot glass:** a sample within the fill's merge distance of a shoe's opening counts as at the shoe. The glass
       doesn't change.
+16. **The laser and client work ships first** (the user, 2026-11-06: "can't you deploy the laser changes yet?"): b2's
+    client work goes to main ahead of the geometry, on today's 168 heads and 28 lasers: the one laser system, hit tests,
+    cones stopping at the floor, colours and the rain fix. It touches no numerics input and needs no rebuild, so it goes
+    live through Rojo. The two laser file deletes wait for the later reconnect, so this needs none. The ring light
+    removal, the new lasers, the old failures' fixes and the regenerated data stay in the later delivery.
 
 ## Checks and delivery
 
