@@ -21,6 +21,7 @@
 --                   then keep today's cone maths and the room's families today's code
 --     deps.beams    the venue's beam limits (VenueBeams.of its entry): the lasers' reach is its laserRange, else the
 --                   rig's LaserMax (VenueBeams.laserMax)
+--     deps.warn     Roblox's warn: the family check's output (RigFamilies.check over RigFamilies.Club, at the start)
 --   RaveRigSession.idle() -> Session
 --     a session that runs nothing (a rig whose venue runs no RaveRig session, VenueRigs.idle): nothing to clean or
 --     hand back
@@ -70,6 +71,7 @@ local ClubWarn = require("./ClubWarn")
 local RoomHaze = require("./RoomHaze")
 local RoomBus = require("./RoomBus")
 local RaveRigVenue = require("./RaveRigVenue")
+local RigFamilies = require("./RigFamilies")
 local VenueShows = require("./VenueShows")
 local VenueStep = require("./VenueStep")
 local VenueBeams = require("./VenueBeams")
@@ -93,12 +95,14 @@ export type Deps = {
 	track: string,
 	show: RaveRigVenue.Handle?,
 	beams: VenueBeams.Beams,
+	warn: (message: string) -> (),
 }
 export type Session = { scope: Scope.Scope, release: () -> () }
 
 local RaveRigSession = {}
 
 function RaveRigSession.start(deps: Deps): Session
+	RigFamilies.check(deps.venueId, deps.venue.Show, RigFamilies.Club, deps.warn)
 	local player = Players.LocalPlayer
 	local scope = Scope.new()
 	local venue, bus, rigModel = deps.venue, deps.bus, deps.rig
