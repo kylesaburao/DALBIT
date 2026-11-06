@@ -14,8 +14,9 @@ The rules
   from the lens, so a sweep across the fan stays on the array.
 - RING_DOWN_COUNT lasers hang on RING_DOWN_RING's band, on its outer half, aimed outward and down at the drum.
 - A wall or ring beam runs on past the drum, since some pass through its openings: a wall lens's Reach is drum_reach plus
-  BEHIND_DRUM, to the towers set back behind it, and a ring lens's is RING_REACH, which its tilt clips at LaserMinZ. The
-  client's cast stops each at the first thing it hits.
+  BEHIND_DRUM, to the towers set back behind it, and a ring lens's is RING_REACH, which laser_rays clips at
+  LaserMinZ for its built beams. In a show the client's scan sets each beam's aim (LaserScan) and its cast stops it at
+  the first thing it hits.
 
 API
     WALL_OFF, WALL_TILT, WALL_FAN, RING_TILT, RING_DOWN_RING and the constants below   the aims, named once here
@@ -59,7 +60,7 @@ RING_DOWN_FIRST = 273.75  # archive degrees: between the kept heads, clear of th
 RING_DOWN_OUT = 5      # studs: a ring lens's radius past its band's mid radius, on the band's outer half
 DRUM_MARGIN = 2        # studs drum_reach runs past the drum's glazing line, so a beam there ends in the wall
 BEHIND_DRUM = 50       # studs a wall beam runs on past drum_reach: the towers it can meet through an opening lie within this
-RING_REACH = fixtures.LASER["MAX_REACH"]  # a ring lens's reach: past its LaserMinZ clip on every bearing
+RING_REACH = fixtures.LASER["MAX_REACH"]  # a ring lens's built reach: past laser_rays' LaserMinZ clip on every bearing
 SPEAKER_STEPS = (3, 5)  # the pylons a pylon's speaker lenses aim at, counted on from its own
 SPEAKER_RANK = 1       # the aimed module's place from its array's top: 0 the top one
 SPEAKER_RISE = 0
