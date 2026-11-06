@@ -209,6 +209,7 @@ local function harness(hard: { string }?): any
 		id = ID,
 		C = CL,
 		crowd = crowd,
+		djs = crowd,
 		rng = rng,
 		clock = function(): number
 			return h.now
@@ -252,9 +253,6 @@ local function harness(hard: { string }?): any
 			end,
 			isMajor = function(e: any): boolean
 				return e.major == true
-			end,
-			isDrop = function(e: any): boolean
-				return e.kind == "drop"
 			end,
 		} :: never,
 		seekJump = CL.Client.SeekJump,
@@ -414,7 +412,7 @@ test("a peak fires the drop signal's shape, which the controller reads: a major 
 	eq(h.cues[2].peak, false, "a minor peak's flag")
 end)
 
-test("a section drop calls the DJs' listeners and no drop signal; a peak calls no listener", function()
+test("a peak calls the DJs' listeners and the drop signal; no other event does either", function()
 	local h = harness()
 	h.dance.music(function(callback: any): () -> ()
 		h.tickFn = callback
@@ -424,14 +422,14 @@ test("a section drop calls the DJs' listeners and no drop signal; a peak calls n
 	table.insert(h.dance.onDrop, function()
 		drops += 1
 	end)
-	table.insert(h.events, { kind = "drop", time = 1 })
+	table.insert(h.events, { kind = "section", time = 1 })
 	h.tickFn(0)
-	eq(drops, 1, "a listener called")
-	eq(#h.cues, 0, "no signal")
+	eq(drops, 0, "no listener on a section")
+	eq(#h.cues, 0, "no signal on a section")
 	table.insert(h.events, { kind = "peak", time = 2 })
 	h.tickFn(0)
-	eq(drops, 1, "no listener on a peak")
-	eq(#h.cues, 1, "the signal")
+	eq(drops, 1, "a listener on a peak")
+	eq(#h.cues, 1, "the signal on a peak")
 end)
 
 test("the music tick: a track change once, the clock each tick, nothing with no player", function()
@@ -520,7 +518,7 @@ test("a DJ's drop move: passed its lag it starts that far in at the rate; to com
 	end)
 	-- passed
 	h.seconds = 10
-	table.insert(h.events, { kind = "drop", time = 9 })
+	table.insert(h.events, { kind = "peak", time = 9 })
 	h.tickFn(0)
 	eq(shot.plays, 1, "played at once")
 	near(shot.Speed, rate, "at its rate")
@@ -528,7 +526,7 @@ test("a DJ's drop move: passed its lag it starts that far in at the rate; to com
 	-- to come
 	shot.TimePosition = 0
 	h.seconds = 20
-	table.insert(h.events, { kind = "drop", time = 20 })
+	table.insert(h.events, { kind = "peak", time = 20 })
 	h.tickFn(0)
 	eq(shot.plays, 1, "it waits")
 	eq(#h.delays, 1, "one delay")
@@ -537,7 +535,7 @@ test("a DJ's drop move: passed its lag it starts that far in at the rate; to com
 	eq(shot.plays, 2, "it plays")
 	eq(shot.TimePosition, 0, "from its start")
 	-- to come, and a walk starts meanwhile
-	table.insert(h.events, { kind = "drop", time = 20 })
+	table.insert(h.events, { kind = "peak", time = 20 })
 	h.tickFn(0)
 	dj.walks += 1
 	h.delays[2].fn()

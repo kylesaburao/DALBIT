@@ -73,9 +73,8 @@ local HEADLINER: string = VENUE.Djs.Cast.Headliner
 -- the hype DJs on stage: the cast's first OnStage less the headliner
 local HYPE: { string } = table.move(VENUE.Djs.Cast.Hype, 1, VENUE.Djs.OnStage - 1, 1, {})
 local DROP_MOVE: string = VENUE.Djs.DropMove
-local DROP_KIND = "drop" -- the fake beat's section drop
 local PEAK_KIND = "peak" -- the fake beat's peak
-local DROP = table.freeze({ kind = DROP_KIND, time = -100 }) -- a section drop long past, its move at once
+local DROP = table.freeze({ kind = PEAK_KIND, time = -100 }) -- a peak long past, its move at once
 local PUMPS = 4 -- scheduler rounds that let every waiting thread go on as far as it can
 local NO_MOVE = "NoSuchMove" -- a move name Kit does not have
 local LIST = 1 -- the venue's list the tracks are read from
@@ -518,9 +517,13 @@ local function start(opts: any?): any
 	})
 	local danceView = table.clone(Dance)
 	function danceView.start(options: any): any
-		h.danceOptions = options
-		h.crowd = Dance.start(options)
-		return h.crowd
+		local crowd = Dance.start(options)
+		if options.gridSwitch == ClubLifeNames.Attr.ShowBeatDancers then
+			h.danceOptions, h.crowd = options, crowd
+		else
+			h.djOptions = options
+		end
+		return crowd
 	end
 	-- a drop's lag on a Random the fake environment gives
 	function danceView.lag(C: any, key: string, time: number, who: string): number
@@ -620,9 +623,6 @@ local function start(opts: any?): any
 					end,
 				}
 			end,
-			isDrop = function(e: any): boolean
-				return e.kind == DROP_KIND
-			end,
 			isPeak = function(e: any): boolean
 				return e.kind == PEAK_KIND
 			end,
@@ -635,6 +635,9 @@ local function start(opts: any?): any
 		VenueCrowdRules = {
 			levelAttribute = function(): string
 				return "Level"
+			end,
+			eventAttribute = function(_: any, id: string): string
+				return "Event_" .. id
 			end,
 		},
 		VenueNames = VenueNames,
@@ -651,7 +654,10 @@ local function start(opts: any?): any
 			}
 		end,
 	}
-	local VenueDance = load(venueDanceSrc, "VenueDance", { ["./DanceCrowd"] = DanceCrowd })
+	local VenueDance = load(venueDanceSrc, "VenueDance", {
+		["./ClubLifeNames"] = ClubLifeNames,
+		["./DanceCrowd"] = DanceCrowd,
+	})
 	local Stage = load(stageSrc, "VenueStage", {
 		-- ClubDance.start's, required as it runs
 		DanceTempo = DanceTempo,
@@ -688,6 +694,12 @@ local function start(opts: any?): any
 				return { key = h.key(), pos = h.pos, now = 0, paused = false, nextStart = h.left }
 			end,
 		},
+		["./VenueConfig"] = {
+			publish = function(venue: any, geometry: any): () -> ()
+				h.published = { venue = venue, geometry = geometry }
+				return function() end
+			end,
+		},
 		["./VenueCrowd"] = VenueCrowd,
 		["./VenueDjs"] = VenueDjs,
 		["./VenueGeometry"] = VenueGeometry,
@@ -719,6 +731,9 @@ local function start(opts: any?): any
 						return function() end
 					end,
 				}
+			end,
+			mirror = function(mirrored: any)
+				h.mirrored = mirrored
 			end,
 			stateFolder = function(_: any, event: any): any
 				h.stateNames = event
@@ -825,6 +840,12 @@ test("the real stadium starts its whole cast, with no warning", function()
 	h.pump()
 	h.tick()
 	eq(#h.warnings, 0, "warnings: " .. table.concat(h.warnings, "; "))
+end)
+
+test("the venue's Configuration is published from the stage's venue and geometry", function()
+	local h = start()
+	eq(h.published.venue.id, VENUE.Id, "the venue")
+	eq(h.published.geometry.Zone ~= nil, true, "the geometry's Zone")
 end)
 
 test("no act plays before the body is in", function()
@@ -1232,6 +1253,14 @@ test("the controller starts on the venue's zone, hard list, Configuration and ev
 	eq(o.dropSignal, CL.DropSignal, "the drop signal")
 	eq(o.clubState, h.state, "its event folder")
 	eq(h.stateNames, VENUE.Names.Event, "by its names")
+	eq(o.gridSwitch, ClubLifeNames.Attr.ShowBeatDancers, "the crowd on the Dancers switch")
+	eq(h.djOptions.gridSwitch, ClubLifeNames.Attr.ShowBeatDjs, "the DJs on theirs")
+	local m = h.mirrored
+	eq(m.folder, Kit.ShowCrowd.folder, "the sky's event read from its folder")
+	eq(m.name, Kit.ShowCrowd.name, "and Configuration")
+	eq(m.attribute, "Event_" .. VENUE.Id, "by the rules' name for the venue")
+	eq(m.target, h.state, "onto the event folder")
+	eq(m.targetAttribute, VENUE.Names.Event.event, "its event attribute")
 end)
 
 test("each DJ's act keeps its draw and plays at the track's rate; a new tempo retimes it on the lock", function()
@@ -1293,7 +1322,7 @@ test("a drop's move plays at the rate, after the DJ's lag when the drop is still
 	local key = h.key()
 	publishTempo(h, key)
 	h.pos = 10
-	table.insert(h.events, { kind = DROP_KIND, time = 10 })
+	table.insert(h.events, { kind = PEAK_KIND, time = 10 })
 	h.tick()
 	local drop = npc.animator.tracks[loaded + 1]
 	eq(drop.isPlaying, false, "it waits for its lag")
@@ -1309,7 +1338,7 @@ test("a stop while a drop's move waits for its lag plays nothing", function()
 	local npc = h.bodies[HYPE[1]]
 	local loaded = #npc.animator.tracks
 	h.pos = 10
-	table.insert(h.events, { kind = DROP_KIND, time = 10 })
+	table.insert(h.events, { kind = PEAK_KIND, time = 10 })
 	h.tick()
 	local drop = npc.animator.tracks[loaded + 1]
 	h.stop()
@@ -1317,7 +1346,7 @@ test("a stop while a drop's move waits for its lag plays nothing", function()
 	eq(drop.isPlaying, false, "nothing plays")
 end)
 
-test("a peak fires the drop signal in its shape, a section drop does not", function()
+test("a peak fires the drop signal in its shape, and no other event does", function()
 	local h = start()
 	h.pump()
 	h.tick()
@@ -1329,9 +1358,9 @@ test("a peak fires the drop signal in its shape, a section drop does not", funct
 	eq(cue.kind, ClubCues.KIND.drop, "the drop kind")
 	eq(cue.time, 42, "its time")
 	eq(cue.peak, true, "the major flag")
-	table.insert(h.events, DROP)
+	table.insert(h.events, { kind = "section", time = 43 })
 	h.tick()
-	eq(#h.cues, 1, "no cue for the section drop")
+	eq(#h.cues, 1, "no cue for a section")
 end)
 
 test("the Dancers switch is read on the venue's Configuration at each lookup, its warnings naming the venue", function()
@@ -1341,7 +1370,7 @@ test("the Dancers switch is read on the venue's Configuration at each lookup, it
 	local asks = h.trackAsks
 	h.pump()
 	eq(h.trackAsks, asks, "off: the lock asks the source for no track")
-	-- no Track for the key: with the switch on the grid asks for it, and warns once
+	-- no Track for the key: with a switch on the grid asks for it, and warns once
 	publish(h, { [ClubLifeNames.Attr.ShowBeatDancers] = true })
 	h.noBeatTrack = true
 	h.pump()

@@ -7,11 +7,14 @@
 --   VenueDance.start(s) -> Dance
 --       -- the venue's dancing, s = { D (ClubLifeDeps), Music (ClubLifeMusic), Signals (VenueSignals), loadDances
 --       -- (ClubLifeSpots.loadDances), storage (ServerStorage), owner (the ClubLife Script), venue (ClubLifeVenue's),
---       -- dalbit (Workspace.Dalbit), warn (the venue's warner) }: its beat source (ClubLifeDeps.sourceFor over its
---       -- values and its Configuration's cue maps; absent: warned once, no peaks for the tracks built meanwhile), its
---       -- event folder and drop signal (VenueSignals, ServerStorage.<names.event.folder>.<Kit.ClubLife.DropSignal>, made
---       -- when missing) and its one controller (ClubDance.start over its zone, its Kit.Sound.Party list, its
---       -- Configuration's name, that folder and that source)
+--       -- dalbit (Workspace.Dalbit), warn (the venue's warner), connections (the stage's list) }: its beat source
+--       -- (ClubLifeDeps.sourceFor over its values and its Configuration's cue maps; absent: warned once, no peaks for the
+--       -- tracks built meanwhile), its event folder and drop signal (VenueSignals,
+--       -- ServerStorage.<names.event.folder>.<Kit.ClubLife.DropSignal>, made when missing), the folder's event attribute
+--       -- following the sky's own event for the venue (VenueSignals.mirror of VenueCrowdRules.eventAttribute on
+--       -- Kit.ShowCrowd's Configuration), and two ClubDance.start controllers over its zone, its Kit.Sound.Party list, its
+--       -- Configuration's name, that folder and that source: the crowd's on the ShowBeatDancers switch and the DJs' on
+--       -- ShowBeatDjs. Nothing reads the folder's count at a show venue: it stays 0
 --   VenueDance.new(o) -> Dance  -- o: Opts below
 --   The crowd's bodies:
 --   dance.named(npc, arrival)   -- before it is parented: its name unique in the venue (ClubDance.lag and the warnings
@@ -24,28 +27,29 @@
 --   dance.step(now)             -- one stage tick: each dancer due takes its next move (crowd:play) unless crowd:held,
 --                               -- and a fresh gap either way, as ClubLifeDancer's stint does
 --   The DJs' acts (their moves stay VenueStage's draw, DjRoster.pickMove over C.Dances; the controller only times them):
---   dance.enlist(npc)           -- once it is in: on the controller's list (crowd:stint with a role: no sticks, no
---                               -- moments or pairs, never crowd:play), so lock() keeps its act on the grid every LockTick
---   dance.perform(npc, name)    -- plays its act npc.dances[name] at the track's tempo from the beat (crowd:perform)
+--   dance.enlist(npc)           -- once it is in: on o.djs' list (its stint with a role: no sticks, no moments or
+--                               -- pairs, never its play), so that controller's lock keeps its act on the beat every LockTick
+--   dance.perform(npc, name)    -- plays its act npc.dances[name] at the track's tempo from the beat (o.djs' perform)
 --   dance.dropMove(npc, track, name) -- a one-shot on a drop: the last dance.drop's beat plus ClubDance.lag: still to
 --                               -- come it waits (o.delay; a walk or a removal since, npc.walks moved on, cancels it);
---                               -- passed, it starts that far in. At crowd:rate, as ClubLifeMusic's hype DJs
+--                               -- passed, it starts that far in. At o.djs' rate, as ClubLifeMusic's hype DJs
 --   The music:
 --   dance.music(tick) -> stop   -- the venue's one music tick on tick (the stage's clock): the zone player's track and
 --                               -- place. A new track calls each of dance.onTrack (key); every tick each of dance.onClock
 --                               -- (seconds to the next start or nil, now); o.beat's follower steps along o.source's
---                               -- track, a peak firing the drop signal { track, kind = o.dropKind, time, peak =
---                               -- beat.isMajor } (ClubLifeMusic's shape, which the controller hears), a section drop
---                               -- kept for dropMove and calling each of dance.onDrop
+--                               -- track, each peak (a drop, ClubLifeMusic's one rule) firing the drop signal { track,
+--                               -- kind = o.dropKind, time, peak = beat.isMajor } (its shape, which the crowd's controller
+--                               -- hears), kept for dropMove and calling each of dance.onDrop
 --   dance.onTrack, onDrop, onClock -- those listener lists, VenueDjs' subscribing through the stage
 --
--- Opts: id (the venue's), C (Kit.ClubLife: the controller's Values, MoveChange, ClubberShare, Fade), crowd (the
--- controller), rng (a Random), clock (() -> seconds, the stage tick's), unit (KeyedRandom.unit), fromInt
+-- Opts: id (the venue's), C (Kit.ClubLife: the controller's Values, MoveChange, ClubberShare, Fade), crowd (the crowd's
+-- controller), djs (the DJs'), rng (a Random), clock (() -> seconds, the stage tick's), unit (KeyedRandom.unit), fromInt
 -- (KeyedRandom.fromInt), lag (ClubDance.lag), loadDances (ClubLifeSpots.loadDances), role (the DJs' npc.role,
 -- Kit.ClubLife.Client.DjHype), dropKind (ClubCues.KIND.drop), fire (cue) (the drop signal's Fire), delay (task.delay),
 -- player (() -> Instance?, the zone player), playing (player) -> Playing? (ClubLifeMusic.playingOf), source (the beat
--- source), beat (ClubBeat: follow, isPeak, isMajor, isDrop), seekJump (Kit.ClubLife.Client.SeekJump).
+-- source), beat (ClubBeat: follow, isPeak, isMajor), seekJump (Kit.ClubLife.Client.SeekJump).
 -- Mirror of studio/club/VenueDance.luau in the project folder.
+local ClubLifeNames = require("./ClubLifeNames")
 local DanceCrowd = require("./DanceCrowd")
 
 local VenueDance = {}
@@ -70,6 +74,7 @@ export type Opts = {
 	id: string,
 	C: Values,
 	crowd: DanceCrowd.Crowd,
+	djs: DanceCrowd.Crowd,
 	rng: Random,
 	clock: () -> number,
 	unit: (fields: { string }) -> number,
@@ -96,6 +101,7 @@ export type StartOpts = {
 	venue: Venue,
 	dalbit: Instance,
 	warn: (reason: string, detail: string?) -> (),
+	connections: { RBXScriptConnection },
 }
 export type Dance = {
 	named: (npc: Npc, arrival: number) -> (),
@@ -113,7 +119,7 @@ export type Dance = {
 }
 
 function VenueDance.new(o: Opts): Dance
-	local C, crowd, rng = o.C, o.crowd, o.rng
+	local C, crowd, djs, rng = o.C, o.crowd, o.djs, o.rng
 	local nextMove: { [Npc]: number } = {} -- the dancers on their spots, and when each changes move
 	local lastDrop: { track: string, time: number }? = nil
 	local onTrack: { (key: string) -> () } = {}
@@ -126,7 +132,7 @@ function VenueDance.new(o: Opts): Dance
 
 	-- plays a one-shot at the rate now, into (track seconds of playback) seconds in when given
 	local function playShot(track: AnimationTrack, name: string, into: number?)
-		local rate = crowd:rate(name)
+		local rate = djs:rate(name)
 		track:Play(C.Fade)
 		track:AdjustSpeed(rate)
 		if into ~= nil then
@@ -140,7 +146,6 @@ function VenueDance.new(o: Opts): Dance
 		for _, e in events do
 			if beat.isPeak(e) then
 				o.fire({ track = key, kind = o.dropKind, time = e.time, peak = beat.isMajor(e) })
-			elseif beat.isDrop(e) then
 				lastDrop = { track = key, time = e.time }
 				for _, fn in table.clone(onDrop) do
 					fn()
@@ -184,14 +189,14 @@ function VenueDance.new(o: Opts): Dance
 		end,
 		enlist = function(npc: Npc)
 			npc.role = o.role
-			crowd:stint(npc)
+			djs:stint(npc)
 		end,
 		perform = function(npc: Npc, name: string)
-			crowd:perform(npc, name)
+			djs:perform(npc, name)
 		end,
 		dropMove = function(npc: Npc, track: AnimationTrack, name: string)
 			local drop = lastDrop
-			local _, _, seconds = crowd:music()
+			local _, _, seconds = djs:music()
 			local late = if drop ~= nil and seconds ~= nil
 				then seconds - (drop.time + o.lag(C, drop.track, drop.time, npc.name))
 				else nil
@@ -255,36 +260,52 @@ function VenueDance.start(s: StartOpts): Dance
 	})
 	local clubState = s.Signals.stateFolder(s.storage, names.event)
 	local signal = s.Signals.bindable(clubState, C.DropSignal)
+	local SHOW = Kit.ShowCrowd
+	s.Signals.mirror({
+		id = venue.id,
+		folder = SHOW.folder,
+		name = SHOW.name,
+		attribute = D.VenueCrowdRules.eventAttribute(SHOW, venue.id),
+		target = clubState,
+		targetAttribute = names.event.event,
+		warn = s.warn,
+		connections = s.connections,
+	})
 	local rng = Random.new()
 	local party = Kit.Sound.Party[venue.zone] -- a venue with no party list has no hard tracks
 	local function player(): Instance?
 		return s.Music.playerOf(s.dalbit, venue)
 	end
-	local crowd = D.ClubDance.start({
-		Kit = Kit,
-		NpcBody = {
-			setAction = function(npc: DanceCrowd.Npc, track: DanceCrowd.Track?)
-				NpcBody.setAction(npc :: Npc, track)
-			end,
-			loadTrack = NpcBody.loadTrack,
-			facing = NpcBody.facing,
-		},
-		venue = venue.id,
-		zone = venue.zone,
-		hard = if party ~= nil then party else {},
-		config = names.config,
-		eventAttribute = names.event.event,
-		dropSignal = C.DropSignal,
-		clubState = clubState,
-		player = player,
-		rng = rng,
-		owner = s.owner,
-		beatSource = source,
-	})
+	local function controller(gridSwitch: string)
+		return D.ClubDance.start({
+			Kit = Kit,
+			NpcBody = {
+				setAction = function(npc: DanceCrowd.Npc, track: DanceCrowd.Track?)
+					NpcBody.setAction(npc :: Npc, track)
+				end,
+				loadTrack = NpcBody.loadTrack,
+				facing = NpcBody.facing,
+			},
+			venue = venue.id,
+			zone = venue.zone,
+			hard = if party ~= nil then party else {},
+			config = names.config,
+			gridSwitch = gridSwitch,
+			eventAttribute = names.event.event,
+			dropSignal = C.DropSignal,
+			clubState = clubState,
+			player = player,
+			rng = rng,
+			owner = s.owner,
+			beatSource = source,
+		})
+	end
+	local Attr = ClubLifeNames.Attr
 	return VenueDance.new({
 		id = venue.id,
 		C = C,
-		crowd = crowd,
+		crowd = controller(Attr.ShowBeatDancers),
+		djs = controller(Attr.ShowBeatDjs),
 		rng = rng,
 		clock = os.clock,
 		unit = D.KeyedRandom.unit,

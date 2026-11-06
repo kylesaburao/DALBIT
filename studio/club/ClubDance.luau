@@ -5,8 +5,10 @@
 -- Kit.ClubLife.
 --   ClubDance.start(o)        -- in the place: one venue's controller, from o = { Kit, NpcBody, venue (its id, in the
 --                             -- warnings), zone (its music zone), hard (its hard track keys), config (the name of its
---                             -- Configuration in ReplicatedStorage, read for its Dancers switch and its published
---                             -- tempos), eventAttribute (the event's attribute on clubState), dropSignal (its name in
+--                             -- Configuration in ReplicatedStorage, read for its switch and its published tempos),
+--                             -- gridSwitch (the attribute there that puts this controller on the shared beat:
+--                             -- ShowBeatDancers, or ShowBeatDjs for a venue's DJs' own controller), eventAttribute
+--                             -- (the event's attribute on clubState), dropSignal (its name in
 --                             -- clubState), clubState (ServerStorage.<its event folder>), player (the venue's zone
 --                             -- player, ClubLifeMusic.playerOf: nil while it is absent), rng (a Random), owner (the
 --                             -- ClubLife script), beatSource (ClubLifeDeps' ClubBeat source; nil: the cue map's grid,
@@ -98,8 +100,6 @@ local ClubDance = {}
 local DanceCrowd = require("./DanceCrowd")
 -- one glowstick's look (the held sticks' and the thrown ones') and the rig's hands
 local ClubStick = require("./ClubStick")
--- the club life's names: ReplicatedStorage.ClubLife's switch attributes
-local ClubLifeNames = require("./ClubLifeNames")
 -- the Kit ClubStick builds from (the place's, as ClubDance.sticks requires it)
 type StickKit = ClubStick.Kit
 
@@ -161,6 +161,7 @@ export type Options = {
 	zone: string?, -- its music zone (nil: warned, the dancers at speed 1)
 	hard: { string }, -- its hard track keys
 	config: string, -- the name of its Configuration in ReplicatedStorage
+	gridSwitch: string, -- the attribute there that puts this controller on the shared beat
 	eventAttribute: string, -- its event's attribute on clubState
 	dropSignal: string?, -- the drop signal's name in clubState (nil: warned, no drop boost and no moments)
 	clubState: Instance,
@@ -233,12 +234,12 @@ local function venueTempo(DanceTempo: PlaceTempo, hard: { string }): PlaceTempo
 	return view
 end
 
--- the crowd's shared beat while the ShowBeatDancers attribute on the venue's Configuration is true (DanceTempo.grids over
+-- the crowd's shared beat while the o.gridSwitch attribute on the venue's Configuration is true (DanceTempo.grids over
 -- o.beatSource); nil without a source (warned once while the switch is on): the cue map's grid
 local function sharedGrid(o: Options, DanceTempo: PlaceTempo): ((string) -> DanceCrowd.Grid?)?
 	local isOn = function()
 		local life = lifeConfig(o)
-		return life ~= nil and life:GetAttribute(ClubLifeNames.Attr.ShowBeatDancers) == true
+		return life ~= nil and life:GetAttribute(o.gridSwitch) == true
 	end
 	local source = o.beatSource
 	if source == nil then

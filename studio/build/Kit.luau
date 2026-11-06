@@ -8337,15 +8337,13 @@ do
 		-- generated plan data module in ReplicatedStorage.DalbitShared (venues.md v1.2). Beams (VenueBeams checks and
 		-- reads them): the heads' reach and tilt cap and the lasers' reach (brief 42), the heads' cones and floor patches
 		-- and the lasers' width, brightness and glow (brief 44), each field's unit and reason beside it. Beat: every
-		-- switch off, EnergyStep and MaxLate
-		-- ShowBeat's. Crowd: Counts, the dancers at each crowd level (the user's answers 32 and 36); ArriveRate,
+		-- value ShowBeat's, published on its Configuration (VenueConfig). Crowd: Counts, the dancers at each crowd level (the user's answers 32 and 36); ArriveRate,
 		-- LeaveRate, StartDancing and Shake (the camera shake's Club and Pit strengths and Rim falloff) ECLIPSE's; Looks,
 		-- the stadium's look data (studio/club/SeoulLookData.luau, a ClubLifeNames.Looks entry). Djs: Cast, the headliner
-		-- and the six hype DJs by their look names in SeoulLookData's DJ_LOOKS, placeholder until b4 wires the stadium's
-		-- cast; Rotation, the "counter" kind (b4's DjRotation.KIND.COUNTER) with the headliner moving every track
+		-- and the six hype DJs by their look names in SeoulLookData's DJ_LOOKS; Rotation, the "counter" kind (b4's DjRotation.KIND.COUNTER) with the headliner moving every track
 		-- ("track", Kit.ShowVenueRotation.Track); DropMove, the hype DJs' move on each drop, ECLIPSE's; Count, the cast's
 		-- size; OnStage, the DJs on stage (the user: the cast stays all seven, four on stage): the first of the cast, the
-		-- headliner then the hype DJs in Cast's order, the rest unspawned; the walk's rule (answer 144: from the stage's geometry), LaneShare a half (the lane midway across the deck
+		-- headliner then the hype DJs in Cast's order, the rest spawned off stage for the swaps (VenueDjs); the walk's rule (answer 144: from the stage's geometry), LaneShare a half (the lane midway across the deck
 		-- from the stands back to the stair's head, where each counter's approach starts) and StepShare one (a step for
 		-- each counter the headliner passes, so it walks behind each one). Names: the stadium's own, its event's attribute
 		-- names ECLIPSE's. Geometry: SeoulPlan's Production.Spots (b4's spots, studio/context/seoul_production.py), its z
@@ -8413,10 +8411,10 @@ do
 			Show = CL.Show,
 			Rave = CL.Rave,
 			Beat = table.freeze({
-				Shake = false,
-				Djs = false,
-				Dancers = false,
-				Npcs = false,
+				Shake = CL.ShowBeat.Shake,
+				Djs = CL.ShowBeat.Djs,
+				Dancers = CL.ShowBeat.Dancers,
+				Npcs = CL.ShowBeat.Npcs,
 				EnergyStep = CL.ShowBeat.EnergyStep,
 				MaxLate = CL.ShowBeat.MaxLate,
 			}),

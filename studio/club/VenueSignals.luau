@@ -17,6 +17,11 @@
 --   VenueSignals.clock(alive, period) -> (callback(now)) -> disconnect
 --       -- one loop for the venue: every period seconds (Kit.ClubLife.Tick) while alive() it calls each subscriber with
 --       -- os.clock(); it starts with the first subscriber and ends once alive() is false
+--   VenueSignals.mirror(o)
+--       -- keeps o.target's attribute o.targetAttribute true while the boolean attribute o.attribute on
+--       -- ReplicatedStorage.<o.folder>.<o.name> is true, and false otherwise, on that attribute's change signal, the
+--       -- Configuration found as level finds it. A Configuration still absent after PUBLISH_GRACE is said once through
+--       -- o.warn. o: { id, folder, name, attribute, target, targetAttribute, warn, connections }
 --   VenueSignals.stateFolder(storage, event) -> Folder
 --       -- a venue's club event folder, storage.<event.folder> (event: ClubLifeVenue's EventNames), made when missing,
 --       -- its event attribute false and its count 0 when unset. Nothing yields between the look and the make, so two
@@ -44,6 +49,16 @@ export type LevelOpts = {
 	warn: Warner,
 	connections: { RBXScriptConnection },
 }
+export type MirrorOpts = {
+	id: string,
+	folder: string,
+	name: string,
+	attribute: string,
+	warn: Warner,
+	connections: { RBXScriptConnection },
+	target: Instance,
+	targetAttribute: string,
+}
 export type Level = {
 	read: () -> string?,
 	changed: (callback: () -> ()) -> () -> (),
@@ -51,7 +66,38 @@ export type Level = {
 
 local REASON = table.freeze({
 	NoLevel = "no crowd level published (the sky's Configuration or its attribute is still absent): the level is Low",
+	NoMirror = "the sky's Configuration is still absent: the venue's event stays off",
 })
+
+-- finds ReplicatedStorage.<o.folder>.<o.name> whenever it appears: onConfig(it) when it does, fire on each change of
+-- o.attribute and as it appears. Every connection goes in o.connections
+local function watch(o: LevelOpts | MirrorOpts, onConfig: (Instance) -> (), fire: () -> ())
+	local config: Instance? = nil
+	local function hookConfig(child: Instance)
+		if child.Name ~= o.name or config == child then
+			return
+		end
+		config = child
+		onConfig(child)
+		table.insert(o.connections, child:GetAttributeChangedSignal(o.attribute):Connect(fire))
+		fire()
+	end
+	local function hookFolder(child: Instance)
+		if child.Name ~= o.folder then
+			return
+		end
+		table.insert(o.connections, child.ChildAdded:Connect(hookConfig))
+		local found = child:FindFirstChild(o.name)
+		if found ~= nil then
+			hookConfig(found)
+		end
+	end
+	table.insert(o.connections, ReplicatedStorage.ChildAdded:Connect(hookFolder))
+	local folder = ReplicatedStorage:FindFirstChild(o.folder)
+	if folder ~= nil then
+		hookFolder(folder)
+	end
+end
 
 function VenueSignals.level(o: LevelOpts): Level
 	local attribute = o.attribute
@@ -73,29 +119,9 @@ function VenueSignals.level(o: LevelOpts): Level
 		end
 		return value
 	end
-	local function hookConfig(child: Instance)
-		if child.Name ~= o.name or config == child then
-			return
-		end
+	watch(o, function(child: Instance)
 		config = child
-		table.insert(o.connections, child:GetAttributeChangedSignal(attribute):Connect(fire))
-		fire()
-	end
-	local function hookFolder(child: Instance)
-		if child.Name ~= o.folder then
-			return
-		end
-		table.insert(o.connections, child.ChildAdded:Connect(hookConfig))
-		local found = child:FindFirstChild(o.name)
-		if found ~= nil then
-			hookConfig(found)
-		end
-	end
-	table.insert(o.connections, ReplicatedStorage.ChildAdded:Connect(hookFolder))
-	local folder = ReplicatedStorage:FindFirstChild(o.folder)
-	if folder ~= nil then
-		hookFolder(folder)
-	end
+	end, fire)
 	task.delay(VenueSignals.PUBLISH_GRACE, function()
 		inGrace = false
 		read()
@@ -112,6 +138,21 @@ function VenueSignals.level(o: LevelOpts): Level
 			end
 		end,
 	})
+end
+
+function VenueSignals.mirror(o: MirrorOpts)
+	local config: Instance? = nil
+	watch(o, function(child: Instance)
+		config = child
+	end, function()
+		local c = config :: Instance
+		o.target:SetAttribute(o.targetAttribute, c:GetAttribute(o.attribute) == true)
+	end)
+	task.delay(VenueSignals.PUBLISH_GRACE, function()
+		if config == nil then
+			o.warn(REASON.NoMirror, o.id)
+		end
+	end)
 end
 
 function VenueSignals.clock(alive: () -> boolean, period: number): (callback: (now: number) -> ()) -> () -> ()
