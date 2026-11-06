@@ -7279,15 +7279,18 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                floor patches and laser beams. Laser lenses keep their built
                colour. Each head's light is a 35-degree cone of 6 ribbon
                Beams (FaceCamera off) on a client carrier outside the rig,
-               with a soft Neon patch (core and halo, an ellipse along the
-               lean) where the lens axis lands; the built core and glow
-               strips stay dark and the SpotLight opens to 35 (StadiumCones,
-               ConeShape). Each ribbon has its own length: the least of
-               ConeReach, its stop on the plan's floor and, with a hit, its
-               stop on the plane of what the axis hit. So no ribbon draws
-               under the floor at any tilt, streamed in or not. A head's
-               SpotLight Range is held to the lens's height over the plan's
-               floor, so it doesn't light the levels below.
+               with one soft pool where the lens axis lands: a fan of 12
+               wedge Beams on a see-through part, an ellipse along the lean,
+               its gradient fading from PatchT through PatchHaloT to nothing
+               at the rim. A pool lands only on upward faces (ConeShape.
+               LAND_MIN_NY, a slope up to 30 degrees); on a truss's or the
+               podium's side it hides and the ribbons still stop there. The
+               built core and glow strips and the heads' SpotLights stay off
+               while the cones draw (StadiumCones, ConeShape). Each ribbon has its own length: the least of
+               ConeReach, its stop PatchLift over the plan's floor and, with
+               a hit, its stop on the plane of what the axis hit. So no
+               ribbon reaches the floor's surface at any tilt, streamed in
+               or not.
 Lasers         One laser system on both venues: LaserSystem owns binding,
                level, colour, width, brightness, the lens, going dark and
                handing back; BeamCast casts a beam and places its end; the
