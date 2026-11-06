@@ -22,13 +22,15 @@
 --     parent) ChildAdded and ChildRemoved, since a compound's streaming changes the lasers' stops; and Players'
 --     PlayerAdded, each player's CharacterAdded and workspace's ChildAdded of a deps.bodies folder, which list the cones
 --     (StadiumCones.relist) and the lasers' stops again, so a ray's lists cost nothing per frame
---   StadiumRig.render(rig, frame, colours, dt)
+--   StadiumRig.render(rig, frame, colours, dt, over)
 --     binds what changed, then the frame (VenueShow.Frame) in this frame's colours (VenueColours.Colours): each head
 --     intent (frame.heads, frame.headCount) on the head whose manifest fixture id it names (StadiumHeads.step and light
 --     in VenueColours.head's colour, then its cone: StadiumCones.update), every head and cone dark while the frame has
 --     none; the room's laser frames (VenueStep.lasers) on their lasers (LaserFan.write), every laser dark while the
 --     frame has none; then one workspace:BulkMoveTo of every head part (and cone patch) that moved. An intent or laser frame naming no bound fixture is skipped,
---     warned once
+--     warned once. over (nil: none) is a staff LIGHTS cue on top of the frame (StadiumLightsCues): over.dark holds every
+--     head, cone and laser dark as with no intents, each head staying where it stands, and over.lasers are written in
+--     place of the room's laser frames
 --   StadiumRig.rest(rig)
 --     every head at its rest and dark (its cone dark), every laser dark with its beams' ends as built: the rig as built
 --   StadiumRig.close(rig)
@@ -50,6 +52,7 @@ local StadiumRigNames = require("./StadiumRigNames")
 local VenueColours = require("./VenueColours")
 local VenueShow = require("./VenueShow")
 local VenueStep = require("./VenueStep")
+local RoomTypes = require("./Show/RoomTypes")
 local ShowTypes = require("./Show/ShowTypes")
 local Scope = require("../DalbitShared/Scope")
 
@@ -70,6 +73,8 @@ export type Deps = {
 	bodies: { string },
 	warn: (message: string) -> (),
 }
+-- a staff LIGHTS cue on top of a frame (render's over)
+export type Over = { dark: boolean, lasers: { RoomTypes.LaserFrame }? }
 export type Rig = {
 	root: Model,
 	deps: Deps,
@@ -292,9 +297,9 @@ local function darkHeads(rig: Rig)
 	end
 end
 
-local function heads(rig: Rig, frame: VenueShow.Frame, colours: VenueColours.Colours, dt: number)
+local function heads(rig: Rig, frame: VenueShow.Frame, colours: VenueColours.Colours, dt: number, dark: boolean)
 	local values, cones, whites = rig.deps.heads, rig.cones, rig.deps.headWhite
-	if frame.headCount == 0 then
+	if dark or frame.headCount == 0 then
 		if rig.headsLit then
 			rig.headsLit = false
 			darkHeads(rig)
@@ -322,8 +327,7 @@ local function heads(rig: Rig, frame: VenueShow.Frame, colours: VenueColours.Col
 	end
 end
 
-local function lasers(rig: Rig, frame: VenueShow.Frame, colours: VenueColours.Colours, dt: number)
-	local list = VenueStep.lasers(frame)
+local function lasers(rig: Rig, list: { RoomTypes.LaserFrame }?, colours: VenueColours.Colours, dt: number)
 	if list == nil then
 		if rig.lasersLit then
 			rig.lasersLit = false
@@ -356,10 +360,21 @@ local function move(rig: Rig)
 	table.clear(rig.frames)
 end
 
-function StadiumRig.render(rig: Rig, frame: VenueShow.Frame, colours: VenueColours.Colours, dt: number)
+-- the laser frames to write: none while dark, the cue's while it has them, else the room's
+local function laserFrames(frame: VenueShow.Frame, over: Over?): { RoomTypes.LaserFrame }?
+	if over == nil then
+		return (VenueStep.lasers(frame))
+	elseif over.dark then
+		return nil
+	end
+	local list = over.lasers
+	return if list ~= nil then list else (VenueStep.lasers(frame))
+end
+
+function StadiumRig.render(rig: Rig, frame: VenueShow.Frame, colours: VenueColours.Colours, dt: number, over: Over?)
 	refresh(rig)
-	heads(rig, frame, colours, dt)
-	lasers(rig, frame, colours, dt)
+	heads(rig, frame, colours, dt, over ~= nil and over.dark)
+	lasers(rig, laserFrames(frame, over), colours, dt)
 	move(rig)
 end
 
