@@ -905,6 +905,24 @@ test("a walk clears the act and the same track starts again on arrival", functio
 	eq(npc.base, nil, "no base track under the act")
 end)
 
+test("the headliner alone is the primary DJ, standing: not on a walk, and again on arrival", function()
+	local h = start()
+	h.pump()
+	h.tick()
+	local npc = h.bodies[HEADLINER]
+	local attr, primary = CL.Client.DjRole, CL.Client.DjPrimary
+	eq(npc.model:GetAttribute(attr), primary, "primary at its counter")
+	for i, body in h.bodies do
+		if i ~= HEADLINER then
+			eq(body.model:GetAttribute(attr), nil, "a hype DJ carries no role attribute")
+		end
+	end
+	walkOn(h)
+	eq(npc.model:GetAttribute(attr), nil, "no role on the walk")
+	h.land()
+	eq(npc.model:GetAttribute(attr), primary, "primary again on arrival")
+end)
+
 test("a track change during a walk halts it: one walker, and one restart on the last arrival", function()
 	local h = start()
 	h.pump()
