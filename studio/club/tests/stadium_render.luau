@@ -4064,21 +4064,21 @@ end
 local function baselineLasers()
 	local StadiumBaseLasers = require("../client/StadiumBaseLasers")
 	local ClubSweep = require("../client/ClubSweep")
-	local P = assert(ClubRave.params(Kit.ClubLife.Client))
-	local D = Kit.Detail
+	local raveP = assert(ClubRave.params(Kit.ClubLife.Client))
+	local detail = Kit.Detail
 	local GAP = 1 / venue.Show.Flash.MaxRate
 	local DT = 1 / 60
 	local BEAT = 0.5
 	local baseValues: StadiumBaseLasers.Values = {
 		flashGap = GAP,
-		fade = D.LASER_FADE,
-		fan = D.LASER_FAN,
-		sweep = D.LASER_SWEEP,
-		span = D.LASER_FAN / 2 + D.LASER_SWEEP,
-		period = D.LASER_PERIOD,
-		tiltPeriod = D.LASER_TILT_PERIOD,
-		spreadMin = D.HEAD_SPREAD_MIN,
-		dropTime = D.DROP_TIME,
+		fade = detail.LASER_FADE,
+		fan = detail.LASER_FAN,
+		sweep = detail.LASER_SWEEP,
+		span = detail.LASER_FAN / 2 + detail.LASER_SWEEP,
+		period = detail.LASER_PERIOD,
+		tiltPeriod = detail.LASER_TILT_PERIOD,
+		spreadMin = detail.HEAD_SPREAD_MIN,
+		dropTime = detail.DROP_TIME,
 		lead = Kit.ClubLife.Client.CueLead,
 	}
 	local projectors: { RoomTypes.Projector } = {}
@@ -4088,7 +4088,7 @@ local function baselineLasers()
 	local said: { string } = {}
 	local function newBase(list: { RoomTypes.Projector }?): StadiumBaseLasers.Base
 		return StadiumBaseLasers.new({
-			params = P,
+			params = raveP,
 			projectors = list,
 			values = baseValues,
 			warn = function(m: string)
@@ -4099,8 +4099,8 @@ local function baselineLasers()
 	-- the heads' State at song time pos on a track with one drop at dropAt, at the level
 	local function stateAt(level: string, pos: number, dropAt: number): any
 		local sec = ClubRave.newSection()
-		ClubRave.section(sec, { { t = dropAt, kind = ClubRave.CUE.DROP, peak = false } }, pos, BEAT, P.RampBeats)
-		return ClubRave.frame({}, P, level, pos / BEAT, BEAT, sec, 0.5, 0, 0, nil)
+		ClubRave.section(sec, { { t = dropAt, kind = ClubRave.CUE.DROP, peak = false } }, pos, BEAT, raveP.RampBeats)
+		return ClubRave.frame({}, raveP, level, pos / BEAT, BEAT, sec, 0.5, 0, 0, nil)
 	end
 	local EMPTY: any = { heads = {}, headCount = 0, room = nil, row = nil, accent = ACCENT_A, energy = 0 }
 	local function litBeams(): number
@@ -4121,10 +4121,10 @@ local function baselineLasers()
 		end
 		return out
 	end
-	local function movedSince(before: { [any]: any }): number
+	local function movedSince(endsThen: { [any]: any }): number
 		local count = 0
 		for name, was in endsOf() do
-			count += if was ~= before[name] then 1 else 0
+			count += if was ~= endsThen[name] then 1 else 0
 		end
 		return count
 	end
@@ -4135,41 +4135,43 @@ local function baselineLasers()
 	-- Rave, just after a drop (RaveLasers: inside DropFanBeats every group is on): the ease rises over one flash gap
 	local base = newBase(projectors)
 	local at = 20.1
-	local s = stateAt(ClubRave.RAVE, at, 20)
+	local heads = stateAt(ClubRave.RAVE, at, 20)
 	local lastShare = 0
-	local rising = true
+	local climbing = true
 	local frames
 	for _ = 1, math.ceil(GAP / DT) do
-		frames = StadiumBaseLasers.step(base, s, true, false, false, at, DT)
+		frames = StadiumBaseLasers.step(base, heads, true, false, false, at, DT)
 		local peak = 0
 		for _, ray in (assert(frames, "BASELINE at Rave gives frames"))[1].rays do
 			peak = math.max(peak, ray.intensity)
 		end
-		rising = rising and peak >= lastShare
+		climbing = climbing and peak >= lastShare
 		lastShare = peak
 	end
-	check(rising and lastShare > 0, "BASELINE's lasers ease up from dark")
+	check(climbing and lastShare > 0, "BASELINE's lasers ease up from dark")
 	check(base.ease == 1, `the ease is full after one flash gap ({base.ease})`)
-	check(s.beamG == nil, "the lasers leave the heads' State alone")
+	check(heads.beamG == nil, "the lasers leave the heads' State alone")
 	local own = base.own
-	local a, b = (assert(frames))[1].rays, (assert(frames))[2].rays
+	local a, b =
+		(assert(frames, "BASELINE at Rave gives frames"))[1].rays,
+		(assert(frames, "BASELINE at Rave gives frames"))[2].rays
 	local g1, yaw1, tilt1 = ClubRave.beam(own, 1, 1, BEAMS)
 	check(a[1].x == yaw1 and a[1].y == tilt1 and a[1].intensity == g1, "a ray is ClubRave.beam's, at the full ease")
 	check(b[1].x == -a[BEAMS].x, "the second unit mirrors the first")
 	StadiumRig.render(rig, EMPTY, colours, DT, nil, nil, frames)
 	check(litBeams() > 0, `a BASELINE frame at Rave lights the lasers ({litBeams()})`)
-	local before = endsOf()
-	s = stateAt(ClubRave.RAVE, at + 0.25, 20)
-	frames = StadiumBaseLasers.step(base, s, true, false, false, at + 0.25, DT)
+	local endsThen = endsOf()
+	heads = stateAt(ClubRave.RAVE, at + 0.25, 20)
+	frames = StadiumBaseLasers.step(base, heads, true, false, false, at + 0.25, DT)
 	StadiumRig.render(rig, EMPTY, colours, DT, nil, nil, frames)
-	check(movedSince(before) > 0, "their aims move from frame to frame")
+	check(movedSince(endsThen) > 0, "their aims move from frame to frame")
 
 	-- a dark cue and reduce motion (no state): dark at once
-	check(StadiumBaseLasers.step(base, s, true, false, true, at, DT) == nil, "a dark cue gives no frames")
+	check(StadiumBaseLasers.step(base, heads, true, false, true, at, DT) == nil, "a dark cue gives no frames")
 	check(base.ease == 0, "a dark cue ends the ease")
 	StadiumRig.render(rig, EMPTY, colours, DT, { dark = true })
 	check(litBeams() == 0, "a dark cue holds every laser dark")
-	frames = StadiumBaseLasers.step(base, s, true, false, false, at, 1)
+	frames = StadiumBaseLasers.step(base, heads, true, false, false, at, 1)
 	StadiumRig.render(rig, EMPTY, colours, DT, { dark = true }, nil, frames)
 	check(litBeams() == 0, "a dark cue wins over BASELINE's frames")
 	check(StadiumBaseLasers.step(base, nil, true, false, false, at, DT) == nil, "reduce motion gives no frames")
@@ -4177,7 +4179,7 @@ local function baselineLasers()
 	check(litBeams() == 0, "reduce motion leaves every laser dark")
 
 	-- LASER SWEEP's frames win over BASELINE's
-	frames = StadiumBaseLasers.step(base, s, true, false, false, at, 1)
+	frames = StadiumBaseLasers.step(base, heads, true, false, false, at, 1)
 	local swept = laserFrame(function(_: number): RoomTypes.LaserRay
 		return { x = 0, y = 0, intensity = 0, role = BASE, valid = true }
 	end, 1, 1) :: any
@@ -4188,13 +4190,13 @@ local function baselineLasers()
 	local function framesToDark(roomWaits: boolean): number
 		local count = 0
 		base.ease = 1
-		while StadiumBaseLasers.step(base, s, false, roomWaits, false, at, DT) ~= nil do
+		while StadiumBaseLasers.step(base, heads, false, roomWaits, false, at, DT) ~= nil do
 			count += 1
 		end
 		return count
 	end
 	check(
-		math.abs(framesToDark(false) - D.LASER_FADE / DT) <= 1,
+		math.abs(framesToDark(false) - detail.LASER_FADE / DT) <= 1,
 		`the lasers ease out over LASER_FADE ({framesToDark(false)} frames)`
 	)
 	check(math.abs(framesToDark(true) - GAP / DT) <= 1, "with the room's frames waiting they ease out over a flash gap")
@@ -4203,7 +4205,7 @@ local function baselineLasers()
 	check(base.ease == 0, "clear ends the ease")
 
 	-- a level whose fixtures leave the accent off the lasers: lit, white (LaserAims' rule, VenueColours.ray's)
-	frames = StadiumBaseLasers.step(base, s, true, false, false, at, 1)
+	frames = StadiumBaseLasers.step(base, heads, true, false, false, at, 1)
 	VenueColours.frame(colours, ACCENT_A, nil, false)
 	StadiumRig.render(rig, EMPTY, colours, DT, nil, nil, frames)
 	check(litBeams() > 0, "a level whose fixtures leave the accent off the lasers keeps them lit")
@@ -4230,33 +4232,36 @@ local function baselineLasers()
 	frames = StadiumBaseLasers.step(club, burst, true, false, false, 20.5, 1)
 	local rays = (assert(frames, "a burst at Club gives frames"))[1].rays
 	local turn = 2 * math.pi
-	local spread = D.HEAD_SPREAD_MIN + (1 - D.HEAD_SPREAD_MIN) * swell
-	local sway = D.LASER_SWEEP * math.sin(turn * 20.5 / D.LASER_PERIOD)
-	local span = D.LASER_FAN / 2 + D.LASER_SWEEP
+	local spread = detail.HEAD_SPREAD_MIN + (1 - detail.HEAD_SPREAD_MIN) * swell
+	local sway = detail.LASER_SWEEP * math.sin(turn * 20.5 / detail.LASER_PERIOD)
+	local span = detail.LASER_FAN / 2 + detail.LASER_SWEEP
 	check(
-		near(rays[1].x, (sway - spread * D.LASER_FAN / 2) / span),
+		near(rays[1].x, (sway - spread * detail.LASER_FAN / 2) / span),
 		"a burst's first ray stands at the fan's edge, swung"
 	)
-	check(near(rays[BEAMS].x, (sway + spread * D.LASER_FAN / 2) / span), "its last ray at the other edge")
-	check(near(rays[1].y, (1 - math.cos(turn * 20.5 / D.LASER_TILT_PERIOD)) / 2), "its y the tilt's share")
+	check(near(rays[BEAMS].x, (sway + spread * detail.LASER_FAN / 2) / span), "its last ray at the other edge")
+	check(near(rays[1].y, (1 - math.cos(turn * 20.5 / detail.LASER_TILT_PERIOD)) / 2), "its y the tilt's share")
 	check(rays[1].intensity == 1 and rays[1].role == ACCENT, "at the full ease, in the accent")
 	check(near(ClubSweep.ease(1, 1), 1) and near(ClubSweep.ease(1, 0), 0), "the ease runs 0 to 1")
 	local lead = stateAt(ClubRave.CLUB, 20 - Kit.ClubLife.Client.CueLead / 2, 20)
 	check(StadiumBaseLasers.step(club, lead, true, false, false, 20, 1) ~= nil, "the lead before a drop is a burst too")
-	local late = stateAt(ClubRave.CLUB, 20 + D.DROP_TIME + 1, 20)
-	check(StadiumBaseLasers.step(club, late, true, false, false, 20, DT) ~= nil, "after the burst the fan eases down")
+	local afterBurst = stateAt(ClubRave.CLUB, 20 + detail.DROP_TIME + 1, 20)
+	check(
+		StadiumBaseLasers.step(club, afterBurst, true, false, false, 20, DT) ~= nil,
+		"after the burst the fan eases down"
+	)
 	check(club.ease < 1, "it has begun to")
 
 	-- no projectors: warned once on BASELINE, nothing shown
 	local none = newBase(nil)
-	check(StadiumBaseLasers.step(none, s, true, false, false, at, DT) == nil, "no projectors gives no frames")
-	StadiumBaseLasers.step(none, s, true, false, false, at, DT)
+	check(StadiumBaseLasers.step(none, heads, true, false, false, at, DT) == nil, "no projectors gives no frames")
+	StadiumBaseLasers.step(none, heads, true, false, false, at, DT)
 	check(#said == 1 and string.find(said[1], "StadiumBaseLasers", 1, true) ~= nil, "no projectors warns once")
 
 	-- the session: its heads' State and room's projectors reach the rig; the venue's Lasers family off gives none
 	StadiumRig.render(rig, EMPTY, colours, DT)
 	local realState = levelsSeen.state
-	local liveState = s
+	local liveState = heads
 	levelsSeen.state = function(_: any): any
 		return liveState
 	end
@@ -4276,10 +4281,10 @@ local function baselineLasers()
 		for _ = 1, 3 do
 			render:Fire(GAP)
 		end
-		local lit = litBeams()
+		local shown = litBeams()
 		session.scope:clean()
 		session.release()
-		return lit
+		return shown
 	end
 	check(runSession(venue) > 0, "the session lights the lasers on a BASELINE frame")
 	check(litBeams() == 0, "its stop rests them")
