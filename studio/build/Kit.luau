@@ -8409,6 +8409,9 @@ do
 				-- the lasers' Beam.LightEmission: its top (the Beam reference: 0 to 1), the brightest a beam reads
 				-- (answer 1)
 				LaserEmission = 1,
+				-- studs: a lit drum wash's SpotLight Range (StadiumFixtures). The built ClubPar's stops short of the floor:
+				-- the highest wash reaches the floor about 37 along its aim, so this is comfortably past that
+				WashRange = 45,
 			}),
 			Show = CL.Show,
 			Rave = CL.Rave,

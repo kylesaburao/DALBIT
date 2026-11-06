@@ -8,6 +8,7 @@
 --     deps.keys                 the rows' keys (SeoulRoom.keys)
 --     deps.watch                the session's RigWatch
 --     deps.accents              each room accent's colour
+--     deps.washRange            a lit wash's light Range (VenueBeams' washRange); nil keeps the built one, warned once
 --     deps.warn                 Roblox's warn
 --     A wash: its model's part named BuildNames.Rig.Lens and that lens's SpotLight (Kit.light's ClubPar, built off). A
 --     cabinet: the ParticleEmitter named BuildNames.Rig.Haze on a part of its model (the Outlet; built off)
@@ -15,7 +16,8 @@
 --     this frame, ECLIPSE's rules (ClubRigPars.pars, RaveRigHaze):
 --       - each wash at VenueLevel.breath of level, low under reduce motion or with no room row (BASELINE), over
 --         Kit.Detail.HALO_GLOW_MIN: the lens's Transparency Kit.Detail.LED_DIM * (1 - breath) in the colour wash (the frame's
---         VenueColours wash, read here and not kept), its light on, Brightness Kit.Light.ClubPar.Brightness * breath;
+--         VenueColours wash, read here and not kept), its light on, Brightness Kit.Light.ClubPar.Brightness * breath,
+--         Range deps.washRange;
 --       - each cabinet on, Rate VenueLevel.hazeRate of the frame's energy (Rave.Haze's Burst and Base, Kit.Detail.HAZE_LIFE),
 --         Brightness its built one * Rave.Haze.Glow * breath, LightEmission Rave.Haze.Emission, its colour Kit.LightColorLed
 --         toned Rave.Haze.Tone toward frame.accent. Its shape, life, drift and size stay as built.
@@ -48,10 +50,11 @@ export type Deps = {
 	keys: { washes: { string }, cabinets: { string } },
 	watch: RigWatch.Watch,
 	accents: { [string]: Color3 },
+	washRange: number?,
 	warn: (message: string) -> (),
 }
 -- a wash's light and its built values
-type WashLight = { light: SpotLight, enabled: boolean, brightness: number, color: Color3 }
+type WashLight = { light: SpotLight, enabled: boolean, brightness: number, color: Color3, range: number }
 -- a wash's lens and its built values
 type Wash = { lens: BasePart, transparency: number, color: Color3, lit: WashLight? }
 -- a cabinet's emitter and its built values
@@ -102,13 +105,20 @@ local function tonesOf(accents: { [string]: Color3 }, tone: number): { [string]:
 end
 
 local function bindLight(wash: Wash, light: SpotLight)
-	wash.lit = { light = light, enabled = light.Enabled, brightness = light.Brightness, color = light.Color }
+	wash.lit = {
+		light = light,
+		enabled = light.Enabled,
+		brightness = light.Brightness,
+		color = light.Color,
+		range = light.Range,
+	}
 end
 
 local function restoreLight(wash: Wash)
 	local lit = wash.lit
 	if lit ~= nil then
 		lit.light.Enabled, lit.light.Brightness, lit.light.Color = lit.enabled, lit.brightness, lit.color
+		lit.light.Range = lit.range
 	end
 end
 
@@ -221,6 +231,9 @@ end
 local function warnEmpty(f: Fixtures)
 	local families = f.deps.venue.Show.Families
 	local washes, cabinets = StadiumFixtures.counts(f)
+	if families.Wash == true and f.deps.washRange == nil then
+		f.warnOnce("the venue has no valid Beams.WashRange; the drum washes keep their built reach", f.deps.venueId)
+	end
 	if families.Wash == true and washes == 0 then
 		f.warnOnce("no drum wash is bound yet (not streamed in, or built under other names)", f.deps.venueId)
 	end
@@ -243,12 +256,16 @@ function StadiumFixtures.write(f: Fixtures, frame: VenueShow.Frame, wash: ShowTy
 	local haze = f.deps.venue.Rave.Haze
 	local breath = VenueLevel.breath(level, D.HALO_GLOW_MIN, calm or frame.row == nil)
 	local colour = Color3.new(wash.x, wash.y, wash.z)
+	local washRange = f.deps.washRange
 	for _, w in f.washes do
 		w.lens.Transparency, w.lens.Color = D.LED_DIM * (1 - breath), colour
 		local lit = w.lit
 		if lit ~= nil then
 			lit.light.Enabled, lit.light.Color = true, colour
 			lit.light.Brightness = Kit.Light.ClubPar.Brightness * breath
+			if washRange ~= nil then
+				lit.light.Range = washRange
+			end
 		end
 	end
 	local rate = VenueLevel.hazeRate(haze.Burst, haze.Base, D.HAZE_LIFE, frame.energy, calm)

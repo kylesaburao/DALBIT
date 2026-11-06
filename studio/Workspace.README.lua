@@ -7315,7 +7315,9 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                lens's Transparency and its ClubPar SpotLight's Brightness by
                a breath from HALO_GLOW_MIN to full with that level, in the
                frame's wash colour; steady at HALO_GLOW_MIN on BASELINE and
-               under reduce motion. A Play check forces a scene with the rig
+               under reduce motion. Lit, each light's Range is the venue's
+               Beams.WashRange, past the floor; released, the built one.
+               A Play check forces a scene with the rig
                model's attribute named Show.ForceScene, set on that client
                (VenueRigSession); cleared, the plan plays.
 Lasers         One laser system on both venues: LaserSystem owns binding,
