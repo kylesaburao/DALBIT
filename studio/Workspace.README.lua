@@ -2517,6 +2517,13 @@ does not build them, so the Building snapshot is unchanged.
         count of track changes, since the playlist shuffles; a change during
         a swap waits for it to end. A DJ's hype move differs from the others'
         on stage while Dances has enough;
+        VenueDance (the venue's crowd and DJs on one ClubDance controller and
+        its music tick, on the venue's shared beat: the crowd's moves,
+        moments, pairs and glowsticks by ClubDance's rules, each DJ's act
+        drawn by VenueStage at its controller's speed and beat lock; offline
+        test venuedance.luau), VenueConfig (publishes the venue's
+        Configuration, its tracks' tempos and cue maps, for its clients;
+        offline test venueconfig.luau),
         VenueSignals (the level attribute and the clock), VenueLooks (a
         venue's look list by name), ClubLifeLevel and ClubLifeExtras
         (ECLIPSE's level and its extras), ClubLifeExit (the lift front's
@@ -7256,8 +7263,8 @@ Show data      SeoulShowPlan.Production: Fixtures, Zones (floor, sector.1..6,
                ArchDomains (the 30 LED runs, radius a share of the widest
                ring's mid radius). The manifest builder
                SeoulManifest (studio/club/client) emits the heads only. The
-               venue id is hanmadang; its Kit.ShowVenues entry is on
-               seoul-s3-kit until b1's venue contract is on main.
+               venue id is hanmadang; its entry is
+               Kit.ShowVenues.hanmadang.
 Spots          Counters (10, in plan azimuth order: Station, Stand) and
                Approach (from the deck's centre opening to each Stand) for
                the DJs; Floor for the crowd (an annulus round the root, InnerR
