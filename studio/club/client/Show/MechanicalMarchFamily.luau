@@ -1,4 +1,7 @@
 --!strict
+-- prepareData returns immutable numerical scene constants; bind restores evaluator records without sampling.
+-- The prepared scene separates prepareCue (pure data) from bindCue (closures and fresh playback scratch).
+-- prepare and compile compose those same operations for the authoritative unbaked path.
 -- The mechanical_march pattern's PatternFamily (brief 41 item 15; archive docs/07 "Mechanical march": discrete poses
 -- joined by constrained motion in dark or dim intervals), for MACHINE (mirror_pairs, alternating light, period 8).
 -- Every value is a pure function of (beat, song time) and the cue's compiled plan, so a seek or a late join agrees with

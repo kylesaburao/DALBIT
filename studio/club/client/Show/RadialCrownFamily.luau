@@ -1,4 +1,7 @@
 --!strict
+-- prepareData returns immutable numerical scene constants; bind restores evaluator records without sampling.
+-- The prepared scene separates prepareCue (pure data) from bindCue (closures and fresh playback scratch).
+-- prepare and compile compose those same operations for the authoritative unbaked path.
 -- The radial_crown pattern's PatternFamily (brief 41 item 15; archive docs/12 SUPERNOVA): a wide crown, every head
 -- thrown out to the spread's rim at its radial sector's angle, the whole crown turning slowly, so the impact lands on
 -- a decisive, open shape. In a cue from beat b0:

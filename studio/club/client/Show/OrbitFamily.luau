@@ -1,4 +1,7 @@
 --!strict
+-- prepareData returns immutable numerical scene constants; bind restores evaluator records without sampling.
+-- The prepared scene separates prepareCue (pure data) from bindCue (closures and fresh playback scratch).
+-- prepare and compile compose those same operations for the authoritative unbaked path.
 -- The orbit pattern's PatternFamily (brief 41 item 15): a thin adapter over Orbit, so a scene whose heads row is
 -- pattern orbit (ORBIT, COUNTERPOINT) runs as a spec. The spec maps to Orbit's parameters as
 -- { zoneId, periodBeats, radiusShare = spreadShare, floor, peak, breathBeats = periodBeats }; each Aim fixture is
@@ -48,11 +51,17 @@ end
 local function prepareData(scene: SceneContext): SceneData
 	local params = table.freeze(paramsOf(scene.spec))
 	local prepared: { [number]: FamilyDataTypes.OrbitConstants } = {}
+	local center: ShowTypes.Vec3? = nil
 	for i, f in scene.fixtures do
 		if scene.aims[i] then
 			local p = Orbit.prepare(f, scene.rests[i], params, scene.zone, scene.shortestBeat)
+			if center == nil then
+				center = table.freeze(p.center)
+			end
+			local commonCenter = center
+			assert(commonCenter ~= nil, "OrbitFamily: missing prepared center")
 			prepared[i] =
-				table.freeze({ center = p.center, radiusX = p.radiusX, radiusZ = p.radiusZ, shares = p.shares })
+				table.freeze({ center = commonCenter, radiusX = p.radiusX, radiusZ = p.radiusZ, shares = p.shares })
 		end
 	end
 	return table.freeze({ orbit = table.freeze({ params = params, fixtures = table.freeze(prepared) }) })

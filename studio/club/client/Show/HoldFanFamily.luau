@@ -1,4 +1,7 @@
 --!strict
+-- prepareData returns immutable numerical scene constants; bind restores evaluator records without sampling.
+-- The prepared scene separates prepareCue (pure data) from bindCue (closures and fresh playback scratch).
+-- prepare and compile compose those same operations for the authoritative unbaked path.
 -- The hold_fan pattern's PatternFamily (brief 41 item 15): a thin adapter over Hammer's plans, so a scene whose heads
 -- row is pattern hold_fan (HAMMER, FRACTURE, IGNITION) runs as a spec. The spec maps to Hammer's parameters with
 -- holdBeats = periodBeats and spreadShare; the fan's groups come from the scene's grouping, not Hammer.groups: a
@@ -85,7 +88,10 @@ local function groupsOf(scene: SceneContext): HammerGroups
 			end
 		end
 	end
-	return groups
+	table.freeze(groups.group)
+	table.freeze(groups.slot)
+	table.freeze(groups.partner)
+	return table.freeze(groups)
 end
 
 local function prepareData(scene: SceneContext): SceneData

@@ -1,4 +1,7 @@
 --!strict
+-- prepareData returns immutable numerical scene constants; bind restores evaluator records without sampling.
+-- The prepared scene separates prepareCue (pure data) from bindCue (closures and fresh playback scratch).
+-- prepare and compile compose those same operations for the authoritative unbaked path.
 -- The breathing_crown pattern's PatternFamily (brief 41 item 15; archive docs/07 "Breathing crown", docs/12 BLOOM and
 -- FINALE): a fan of heads round the zone, each on a ring at its radial sector's angle, the ring breathing out and in.
 -- In a cue from beat b0:

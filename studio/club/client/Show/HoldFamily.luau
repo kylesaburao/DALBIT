@@ -1,4 +1,7 @@
 --!strict
+-- prepareData returns immutable numerical scene constants; bind restores evaluator records without sampling.
+-- The prepared scene separates prepareCue (pure data) from bindCue (closures and fresh playback scratch).
+-- prepare and compile compose those same operations for the authoritative unbaked path.
 -- The hold pattern's PatternFamily (brief 41 item 15; archive docs/12 "REST" and "VOID"): a fixed pose per cue. Each
 -- Aim fixture holds one target over the spec's zone for the whole cue, whatever its length (a phrase, part of one or
 -- the whole-track forced cue):

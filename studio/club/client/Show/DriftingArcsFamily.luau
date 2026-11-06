@@ -1,4 +1,7 @@
 --!strict
+-- prepareData returns immutable numerical scene constants; bind restores evaluator records without sampling.
+-- The prepared scene separates prepareCue (pure data) from bindCue (closures and fresh playback scratch).
+-- prepare and compile compose those same operations for the authoritative unbaked path.
 -- The drifting_arcs pattern's PatternFamily (brief 41 item 15; archive docs/12 "NOCTURNE", docs/07 "Sparse drifting
 -- arcs"): each head's target drifts in slow arcs over the zone's floor, a sum of low-frequency stateless smooth noise
 -- fields in target coordinates, never an integrated random walk, so every frame is a pure function of the beat (A04,
@@ -109,10 +112,9 @@ local function shareAt(fixture: Fixture, limits: Limits, d: Drifter, vx: number,
 	return worst
 end
 
-local function drifter(scene: SceneContext, fixture: Fixture): Drifter
-	local c, h, s = scene.zone.center, scene.zone.halfExtents, scene.spec.spreadShare
-	local d: Drifter =
-		{ center = Vec.new(c.x, c.y - h.y, c.z), spreadX = s * h.x, spreadZ = s * h.z, shares = NO_SHARES }
+local function drifter(scene: SceneContext, fixture: Fixture, center: Vec3): Drifter
+	local h, s = scene.zone.halfExtents, scene.spec.spreadShare
+	local d: Drifter = { center = center, spreadX = s * h.x, spreadZ = s * h.z, shares = NO_SHARES }
 	local limits = fixture.limits
 	if limits ~= nil then
 		local perSecond = slopeBound(scene.spec.periodBeats) / scene.shortestBeat
@@ -159,10 +161,12 @@ local function factor(d: Drifter, motionScale: number): (number, boolean)
 end
 
 local function prepareData(scene: SceneContext): SceneData
+	local c, h = scene.zone.center, scene.zone.halfExtents
+	local center = table.freeze(Vec.new(c.x, c.y - h.y, c.z))
 	local drifters: { [number]: Drifter } = {}
 	for i, f in scene.fixtures do
 		if scene.aims[i] then
-			drifters[i] = drifter(scene, f)
+			drifters[i] = drifter(scene, f, center)
 		end
 	end
 	return table.freeze({ driftingArcs = table.freeze({ fixtures = table.freeze(drifters) }) })
