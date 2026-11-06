@@ -31,6 +31,7 @@ the stage lift is being removed, brief 46 item 27). Swap walks are anchored bodi
 Checks: rave.sh 97/0 on the laser move; Play PASS on e05fdbbf (lasers, cones, colours, ECLIPSE, rain) and b88d36ca (DJ acts,
 drops, sprint). Not seen in Play: rays ignoring a character; blue on the stadium (only through a wash's ambient role).
 Narrow cones live (18024ab7). The aim spread (footprints, HeadRange 220) is on b2-46-spread 9f1a4e86, folded by b1 for its one regeneration.
+Item 34 live (a8050af5): one soft Beam-fan pool on upward faces, head SpotLights off with cones; item 35 live (2f78aee6): true blue at the ambient floor, both venues; ECLIPSE doors live (6060a635): ClubLifeDoors and DoorHold hold the flush door for leavers, arrivals and B2B trips, quieter level and cue warnings. rave.sh 97/0 on 2f78aee6. To see in the next Play: the pool's seams and wedge rotation (FACE_AXIS), blue, the door walks with no NoPath, a character under a cone, a laser's own-pylon stop.
 Open: a restarted server restarts the DJ roster at play 1 (no persistence, not asked for); ECLIPSE's laser rays exclude players only (as asked); worktrees ../k-bbq-roblox-b2-46{,-colour,-cones,
 -lasers,-core,-eclipse,-pins,-dry,-ship,-sprint,-djs,-swaps} can go.
 
