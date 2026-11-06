@@ -353,6 +353,8 @@
   "studio/club/client/StadiumLaserStops.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/club/client/StadiumRig.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/club/client/StadiumRigNames.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
+  "studio/club/client/StadiumStrips.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
+  "studio/club/client/StepTint.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/club/client/StickColor.client.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/club/client/StickTone.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/club/client/VenueBeams.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},

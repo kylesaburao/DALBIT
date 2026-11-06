@@ -10,7 +10,9 @@
 --                               -- server time of the last burst asked for), and FogAt, FOG BLAST's own channel (the
 --                               -- server time of the last puff asked for), each beside the running cue, never ending it
 --   ClubLightsNames.Module.<m>  -- modules found by name: ClubLights (ServerScriptService.DalbitClub, the server's
---                               -- request API) and ClubBlasts (ReplicatedStorage.DalbitClub, the confetti burst)
+--                               -- request API); ClubBlasts (the confetti burst), VenueAt, VenuePlans and
+--                               -- ClubClientNames (ReplicatedStorage.DalbitClub; the venue a press stands in)
+--   ClubLightsNames.Class.<c>   -- class names checked with IsA
 --   ClubLightsNames.RigCue.<c>  -- the rig's Cue values the LIGHTS cues set (ClubRig's, Build/ClubRig.client.luau):
 --                               -- Strobe and Off are ClubNames.Cue's, Music is RaveNames'
 --   ClubLightsNames.Player.<p>  -- the local player's attributes ClubLightsRig sets on its own client: Sweep (true while
@@ -53,7 +55,14 @@ local ClubLightsNames = table.freeze({
 		ConfettiAt = "LightsConfettiAt",
 		FogAt = "LightsFogAt",
 	}),
-	Module = table.freeze({ ClubLights = "ClubLights", ClubBlasts = "ClubBlasts" }),
+	Module = table.freeze({
+		ClubLights = "ClubLights",
+		ClubBlasts = "ClubBlasts",
+		VenueAt = "VenueAt",
+		VenuePlans = "VenuePlans",
+		ClubClientNames = "ClubClientNames",
+	}),
+	Class = table.freeze({ BasePart = "BasePart" }),
 	RigCue = table.freeze({ Music = RaveNames.MUSIC, Strobe = ClubNames.Cue.Strobe, Off = ClubNames.Cue.Off }),
 	Player = table.freeze({ Sweep = "ClubLightsSweep", Running = "ClubLightsRunning" }),
 	Life = table.freeze({ CueLead = ClubNames.Config.CueLead }),

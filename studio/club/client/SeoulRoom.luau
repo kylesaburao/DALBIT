@@ -11,14 +11,16 @@
 --                 BindingKey (the built fixture model's Name), rayCount Production.LaserBeams (the built fan's Target
 --                 count), coordinate its Azimuth as a share of a turn (SeoulManifest's ring phase), side -1 for the
 --                 first half turn and +1 for the second, so the bowl's two halves mirror across its 0 to 180 axis
---     domains     the Production.ArchDomains rows (the LED strip runs), each topology narrowed through
+--     domains     the Production.ArchDomains rows (the rig's LED strip runs), then the Towers.ArchDomains rows (the
+--                 tower lines), each topology narrowed through
 --                 Show/RoomNames.DomainTopology, a row naming none left out, warned; then, last, the bars' domain
 --                 (SeoulRoom.BarDomain) and the platform reveals' (SeoulRoom.RevealDomain): each a ring of one sample per
 --                 Production.Fixtures row of its Family (Names.Family.LedBar, Names.Family.Reveal), in azimuth order
 --                 (ties by BindingKey), origin 0, direction 1, radius 1. They rank last overall, the bars first, and
---                 apart from the paths by topology, so the runs and the bars keep their ranks; a plan with no such rows
+--                 apart from the paths by topology, so the runs and the bars keep their ranks (the tower paths rank after
+--                 the rig's, by radius with ties by declaration); a plan with no such rows
 --                 has no such domain
---     emitters    none: the stadium has no jets, confetti or sparks
+--     emitters    StadiumBlastsPlan.emitters: the jets round the bowl and the one confetti id; no sparks
 --     zones       none: the stadium has no haze renderer, so RoomShow's hasAtmosphere stays false
 --   SeoulRoom.fixtures(plan, kit, led) -> RoomBus.Fixtures
 --     EclipseRoom.fixtures' shape, for VenueRigSession's own RoomLed: led.LedWalls one RoomLed.Fixture per domain above
@@ -31,7 +33,7 @@
 --     cabinets the BindingKeys of the rows of Names.Family.Wash and Names.Family.Haze (their fixture models' Names, in the
 --     rig), in the rows' order
 --   SeoulRoom.BarDomain, SeoulRoom.RevealDomain: the two rings' domain ids
--- Values: SeoulShowPlan's Production (Names, Fixtures, LaserBeams, ArchDomains); Kit through RoomSettings.
+-- Values: SeoulShowPlan's Production (Names, Fixtures, LaserBeams, ArchDomains) and Towers.ArchDomains; Kit through RoomSettings.
 -- Test: studio/club/tests/show/seoul_room.luau. ModuleScript at ReplicatedStorage.DalbitClub.SeoulRoom. Mirror of
 -- studio/club/client/SeoulRoom.luau.
 local RaveBuses = require("./RaveBuses")
@@ -40,6 +42,7 @@ local RoomLed = require("./RoomLed")
 local RoomNames = require("./Show/RoomNames")
 local RoomSettings = require("./RoomSettings")
 local RoomTypes = require("./Show/RoomTypes")
+local StadiumBlastsPlan = require("./StadiumBlastsPlan")
 local VenueTrack = require("./VenueTrack")
 
 type Projector = RoomTypes.Projector
@@ -51,6 +54,7 @@ type Warn = RoomSettings.Warn
 export type PlanInput = typeof(require("../DalbitShared/SeoulShowPlan"))
 export type FixtureRow = typeof(require("../DalbitShared/SeoulShowPlan").Production.Fixtures[1])
 export type DomainRow = typeof(require("../DalbitShared/SeoulShowPlan").Production.ArchDomains[1])
+type DomainRows = typeof(require("../DalbitShared/SeoulShowPlan").Production.ArchDomains)
 export type KitInput = RoomSettings.KitInput
 export type Keys = { reveals: RoomBus.Bars?, washes: { string }, cabinets: { string } }
 
@@ -130,19 +134,22 @@ end
 
 local function domainsOf(plan: PlanInput, warn: Warn): { ArchDomain }
 	local out: { ArchDomain } = {}
-	for _, row: DomainRow in plan.Production.ArchDomains do
-		local topology: RoomTypes.DomainTopology? = TOPOLOGIES[row.topology]
-		if topology ~= nil then
-			table.insert(out, {
-				id = row.id,
-				topology = topology,
-				sampleCount = row.sampleCount,
-				origin = row.origin,
-				direction = row.direction,
-				radius = row.radius,
-			})
-		else
-			warn(MODULE .. ": an ArchDomains row names no Show/RoomNames topology; left out: " .. row.id)
+	local rows: { DomainRows } = { plan.Production.ArchDomains, plan.Towers.ArchDomains }
+	for _, group in rows do
+		for _, row: DomainRow in group do
+			local topology: RoomTypes.DomainTopology? = TOPOLOGIES[row.topology]
+			if topology ~= nil then
+				table.insert(out, {
+					id = row.id,
+					topology = topology,
+					sampleCount = row.sampleCount,
+					origin = row.origin,
+					direction = row.direction,
+					radius = row.radius,
+				})
+			else
+				warn(MODULE .. ": an ArchDomains row names no Show/RoomNames topology; left out: " .. row.id)
+			end
 		end
 	end
 	local family = plan.Production.Names.Family
@@ -200,7 +207,7 @@ function SeoulRoom.build(plan: PlanInput, kit: KitInput, warn: Warn?): VenueTrac
 	return RoomSettings.room(kit, say, {
 		projectors = projectorsOf(plan),
 		domains = domainsOf(plan, say),
-		emitters = {},
+		emitters = StadiumBlastsPlan.emitters(plan),
 		zones = {},
 	})
 end

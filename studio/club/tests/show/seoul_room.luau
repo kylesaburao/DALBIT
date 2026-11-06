@@ -2,12 +2,13 @@
 -- Offline tests for the Seoul 2100 stadium's room builder (studio/club/client/SeoulRoom.luau) on the real generated
 -- data, studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau, and the house Kit: one projector per laser
 -- row with the row's binding key, the data's beam count, its azimuth's share of a turn and its half of the bowl;
--- the ArchDomains rows as domains, then the bars' ring and the reveals' last, the rows' and the bars' ranks and senses
--- unchanged by them; the fixtures (one RoomLed fixture per domain, each bar's BindingKey its azimuth-order sample); the
--- keys (each reveal's BindingKey its azimuth-order sample, the washes' and the cabinets'); every scene's arch row moving
--- RoomLed's levels for the rig's, the bars' and the reveals' domains on a real session's frames; a forced scene reaching
--- the frame's room row and clearing back to the plan; the strips' level passing the knee at a real track's biggest
--- energy, which itself never does; no emitters and no haze zones; every Kit-sourced value (rows, semantic, flash, beats a
+-- the ArchDomains rows then the Towers.ArchDomains rows as domains, then the bars' ring and the reveals' last, the rows'
+-- and the bars' ranks and senses unchanged by them; the fixtures (one RoomLed fixture per domain, each bar's BindingKey its
+-- azimuth-order sample); the keys (each reveal's BindingKey its azimuth-order sample, the washes' and the cabinets'); every
+-- scene's arch row moving RoomLed's levels for the rig's, the bars' and the reveals' domains on a real session's frames; a
+-- forced scene reaching the frame's room row and clearing back to the plan; the strips' level passing the knee at a real
+-- track's biggest energy, which itself never does; the blasts' emitters (StadiumBlastsPlan) and no haze zones; every
+-- Kit-sourced value (rows, semantic, flash, beats a
 -- bar, the families' params) ECLIPSE's own, as EclipseRoom builds them over the house Plan; and the venue's RoomShow
 -- compiling on a logged stadium track through the venue session (VenueTrack) with no warning, its lasers evaluating
 -- every projector's rays in a cue with a row and its atmosphere off. The session's heads are ECLIPSE's (EclipseManifest
@@ -25,6 +26,7 @@ local BeatMap = require("../../client/Show/BeatMap")
 local RoomNames = require("../../client/Show/RoomNames")
 local RoomShow = require("../../client/Show/RoomShow")
 local ShowTypes = require("../../client/Show/ShowTypes")
+local StadiumBlastsPlan = require("../../client/StadiumBlastsPlan")
 local TrackCues = require("../../client/Show/TrackCues")
 local TrackData = require("../../client/Show/TrackData")
 local VenueShow = require("../../client/VenueShow")
@@ -132,10 +134,15 @@ test("one projector per laser row: its binding key, the data's beams, its azimut
 	eq(sides[1], LASERS / 2, "projectors in the second half")
 end)
 
-test("the domains are the ArchDomains rows, then the bars' ring, then the reveals'", function()
+local TOWER_ROWS = SeoulPlan.Towers.ArchDomains
+local RIG = #P.ArchDomains
+local PATHS = RIG + #TOWER_ROWS -- the rig's and the towers' domains, ahead of the two rings
+
+test("the domains are the ArchDomains rows, the tower rows, then the bars' ring, then the reveals'", function()
 	local domains = ROOM.arch.domains
-	eq(#domains, #P.ArchDomains + 2, "domains")
-	for k, row in P.ArchDomains do
+	eq(#domains, PATHS + 2, "domains")
+	local rows = table.move(TOWER_ROWS, 1, #TOWER_ROWS, RIG + 1, table.move(P.ArchDomains, 1, RIG, 1, {}))
+	for k, row in rows do
 		local d = domains[k]
 		eq(d.id, row.id, "domain " .. k .. " id")
 		eq(d.topology, row.topology, row.id .. " topology")
@@ -144,14 +151,14 @@ test("the domains are the ArchDomains rows, then the bars' ring, then the reveal
 		eq(d.direction, row.direction, row.id .. " direction")
 		eq(d.radius, row.radius, row.id .. " radius")
 	end
-	local bars = domains[#P.ArchDomains + 1]
+	local bars = domains[PATHS + 1]
 	eq(bars.id, SeoulRoom.BarDomain, "the bars' id")
 	eq(bars.topology, RoomNames.DomainTopology.Ring, "the bars' topology")
 	eq(bars.sampleCount, BARS, "the bars' samples")
 	eq(bars.origin, 0, "the bars' origin")
 	eq(bars.direction, 1, "the bars' direction")
 	eq(bars.radius, 1, "the bars' radius")
-	local reveals = domains[#P.ArchDomains + 2]
+	local reveals = domains[PATHS + 2]
 	eq(reveals.id, SeoulRoom.RevealDomain, "the reveals' id")
 	eq(reveals.topology, RoomNames.DomainTopology.Ring, "the reveals' topology")
 	eq(reveals.sampleCount, REVEALS, "the reveals' samples")
@@ -175,12 +182,33 @@ local function ranksHold(count: number)
 	end
 end
 
+test("the tower paths rank after every rig path (radius 1 ties by declaration)", function()
+	local whole, rig = ArchFields.new(ROOM.arch.domains), ArchFields.new(table.move(ROOM.arch.domains, 1, RIG, 1, {}))
+	assert(whole.ok and rig.ok, "the rigs build")
+	if whole.ok and rig.ok then
+		local top = 0
+		for k = 1, RIG do
+			top = math.max(top, rig.value.slots[k].rank)
+		end
+		for k = RIG + 1, PATHS do
+			local slot = whole.value.slots[k]
+			eq(slot.id, TOWER_ROWS[k - RIG].id, "tower slot " .. k)
+			assert(slot.rank > top, slot.id .. " ranks after the rig's")
+			top = slot.rank
+		end
+	end
+end)
+
 test("the rig's domains keep their ranks and senses beside the bars' and the reveals' rings", function()
-	ranksHold(#P.ArchDomains)
+	ranksHold(RIG)
+end)
+
+test("the rig's and the towers' domains keep their ranks and senses beside the two rings", function()
+	ranksHold(PATHS)
 end)
 
 test("the bars keep their rank and sense beside the reveals' ring", function()
-	ranksHold(#P.ArchDomains + 1)
+	ranksHold(PATHS + 1)
 end)
 
 test("the keys: each reveal's sample in azimuth order, the washes' and the cabinets' rows", function()
@@ -218,6 +246,7 @@ test("the fixtures: one per domain, no glass, leak or inlay, each bar's key its 
 	local fx = SeoulRoom.fixtures(SeoulPlan, Kit, RaveBuses.new().LED)
 	local domains = ROOM.arch.domains
 	eq(#fx.led.LedWalls, #domains, "LED fixtures")
+	eq(#fx.led.LedWalls, PATHS + 2, "rig, tower, bars and reveals fixtures")
 	for k, d in domains do
 		local f = fx.led.LedWalls[k]
 		eq(f.domainId, d.id, "fixture " .. k .. " domain")
@@ -250,8 +279,10 @@ test("the fixtures: one per domain, no glass, leak or inlay, each bar's key its 
 	end
 end)
 
-test("no emitters", function()
-	eq(next(ROOM.events.emitters), nil, "emitters")
+test("the emitters are the blasts plan's: the jets round the bowl and one confetti id, no sparks", function()
+	local F = RoomNames.EventFamily
+	same(ROOM.events.emitters, StadiumBlastsPlan.emitters(SeoulPlan), "emitters")
+	eq(ROOM.events.emitters[F.Sparks], nil, "sparks")
 end)
 
 test("every Kit-sourced value is ECLIPSE's", function()
@@ -498,13 +529,13 @@ test(
 					scene,
 					intensity,
 					strips,
-					#P.ArchDomains,
+					RIG + #TOWER_ROWS,
 					tostring(barsMoved),
 					tostring(sharesMoved)
 				)
 			)
 			local right = written == #LEVEL_TIMES
-				and strips == (if flat then 0 else #P.ArchDomains)
+				and strips == (if flat then 0 else PATHS)
 				and barsMoved == not flat
 				and revealsMoved == not flat
 			if not right then

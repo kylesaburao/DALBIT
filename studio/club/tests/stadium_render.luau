@@ -1097,6 +1097,24 @@ modules.StadiumStrips = Mock.load(stripsSrc, "StadiumStrips", modules)
 local StadiumStrips = modules.StadiumStrips
 modules.VenuePlans = Mock.load(plansSrc, "VenuePlans", modules)
 modules.StadiumHaze = Mock.load(hazeSrc, "StadiumHaze", modules)
+-- the blasts' calls the session makes (their parts are ClubBlasts'; their plan studio/club/tests/show/stadium_blasts.luau)
+local blastCalls = { start = 0, frame = 0, idle = 0, stop = 0 }
+modules.StadiumBlasts = {
+	start = function(deps: any): any
+		blastCalls.start += 1
+		blastCalls.deps = deps
+		return {}
+	end,
+	frame = function()
+		blastCalls.frame += 1
+	end,
+	idle = function()
+		blastCalls.idle += 1
+	end,
+	stop = function()
+		blastCalls.stop += 1
+	end,
+}
 local HazeNames = modules.StadiumHaze.Names
 local bus = RaveBuses.new()
 local GLOW: number = assert(ClubRave.params(Kit.ClubLife.Client)).cones.Glow
@@ -1217,6 +1235,10 @@ local s = VenueRigSession.start({
 	warn = record,
 })
 check(VenueShows.of(venue.Id) == fakeSession, "the session is the venue's VenueShows entry")
+check(
+	blastCalls.start == 1 and blastCalls.deps.entry == venue and blastCalls.deps.plan == SeoulShowPlan,
+	"the session starts the venue's blasts over its entry and plan"
+)
 
 -- the haze's emitters' rates, in cell order, and whether each is its cell's rate at a step
 local H = venue.Haze
@@ -1833,7 +1855,10 @@ for _, c in carriers do
 	table.insert(pools, poolOf(c))
 end
 local hazeBoxes = if hazeFolder ~= nil then hazeFolder:GetChildren() else {}
+check(blastCalls.frame > 0 and blastCalls.idle > 0, "the session steps the blasts each frame, with music and without")
+check(blastCalls.stop == 0, "the blasts run until the session stops")
 s.scope:clean()
+check(blastCalls.stop == 1, "the session's stop stops the blasts")
 s.release()
 check(
 	hazeFolder ~= nil
@@ -2148,9 +2173,13 @@ check(litAtBuilt(allLit), "no music leaves every strip and bar as built")
 tagAdded:Fire(music)
 render:Fire(1 / 60)
 check(showsLevels(allLit, 1), "the music back, they move again")
+-- the stadium's tower lines have no parts in this rig, so their fixtures are the one thing StadiumStrips says
+local TOWER_GAP = `{#SeoulShowPlan.Towers.ArchDomains} of `
 local noWarn = true
 for _, message in Mock.warnings do
-	noWarn = noWarn and string.find(message, "StadiumStrips", 1, true) == nil
+	local towerGap = string.find(message, TOWER_GAP, 1, true) ~= nil
+		and string.find(message, "LED fixtures have no part yet", 1, true) ~= nil
+	noWarn = noWarn and (towerGap or string.find(message, "StadiumStrips", 1, true) == nil)
 end
 check(noWarn, `the rig's runs and bars warn nothing ({Mock.warnings[1]})`)
 
@@ -2257,7 +2286,36 @@ check(
 	near(latePart.Transparency, ledT(0.5)) and near(arrived.Transparency, ledT(0.5)),
 	"a run tagged later and a part arriving in it are taken"
 )
-check(#Mock.warnings == 0, `good runs warn nothing ({Mock.warnings[1]})`)
+check(
+	#Mock.warnings == 1 and string.find(Mock.warnings[1], TOWER_GAP, 1, true) ~= nil,
+	`good runs warn only of the tower lines' fixtures with no part yet ({Mock.warnings[1]})`
+)
+
+-- a tower-line domain (Towers.ArchDomains): a Fixture-tagged model outside the rig, parts named Part
+local TOWER_ID = SeoulShowPlan.Towers.ArchDomains[1].id
+local TOWER_FX = nil
+for _, f in FX.led.LedWalls do
+	if f.domainId == TOWER_ID then
+		TOWER_FX = f
+	end
+end
+check(TOWER_FX ~= nil, "SeoulRoom.fixtures covers a tower-line domain")
+if TOWER_FX ~= nil then
+	local lineRun = tower(venue.Id)
+	local linePieces = outsidePart(lineRun, TOWER_FX.domainId, 1)
+	fixtureAdded:Fire(lineRun)
+	fullLevels(0.5)
+	StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
+	check(near(linePieces.Transparency, ledT(0.5)), "a tower-line part moves with its domain's level")
+	local base = linePieces.Color
+	local arch = { { domainId = TOWER_FX.domainId, levels = { 1 }, accentShares = { 1 } } }
+	StadiumStrips.write(towerStrips, nil, arch :: any, ACCENT_A, 0, false, 0)
+	check(
+		near(linePieces.Color.R, VIOLET.x) and near(linePieces.Color.B, VIOLET.z),
+		"a tower-line part tints toward the accent by its share"
+	)
+	check(not near(base.R, linePieces.Color.R) or not near(base.B, linePieces.Color.B), "the tint changed its Color")
+end
 
 -- bad attributes warn once and crash nothing
 local function warnedWith(text: string): number
