@@ -213,7 +213,7 @@ function RaveRigVenue.start(deps: Deps): Handle?
 		room = room,
 		trackCues = RaveShow.showCues(venue.Show.Cues, warnOnce),
 		warn = deps.warn,
-		prepared = function(key: string)
+		numerics = function(key: string)
 			return PreparedTracks.get(deps.venueId, key)
 		end,
 	})
