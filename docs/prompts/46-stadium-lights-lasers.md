@@ -254,3 +254,7 @@ Settled by the director so nothing is left open:
     that fades out to nothing at its edge, with no visible inner circle or rim.
     The real SpotLights in the stadium's moving heads go off while the cones draw (b2's question, the user, 2026-11-06, the
     rec): "Turn them all off". The drawn beams and pools carry the look.
+35. **True blue in quiet moments** (b2's question, the user, 2026-11-06, the rec: "True blue in quiet moments"). The ambient
+    wash's mix rescales so its floor value is full `Kit.LightColorBlue`, in both venues and on glowsticks: near-full blue in
+    Orbit, Hypnosis, Counterpoint and Afterglow, about half the time in Nocturne, a little in Void. Violet stays the main
+    colour elsewhere.
