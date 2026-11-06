@@ -2355,3 +2355,7 @@ Spec: `docs/prompts/46-stadium-lights-lasers.md`. The show client's calls.
 | b46-g3 | Wall lasers and landings | **Miss by bearing** / by height | The drum top (z 67) is under landing clearance (71.75), so each fan sits in a sector free of other landings |
 | b46-g4 | Laser columns on non-laser rows | Laser rows only / **sentinels on every row** | A union row type can't be read under strict Luau |
 | b46-g5 | Part lock scope (item 20) | **Stadium but counters and reveals, Roof, Frame** | Director's scope on the user's "Please part lock the stadium walls and structure" |
+| b46-g6 | Roof residual after smoothing (items 14, 26) | Soften SkyGate's step / **accept at the steps and springs** | The user chose accept; counts and distances in `seoul_roof_dims.py`. The director accepted 3 more pairs at SkyGate's step under it, for the user to overrule |
+| b46-g7 | Three deck rows past the rim at the Gust to SkyGate crown (item 33) | Fix / **keep** | The user: "Keep them". They show from overhead, the plaza and the mouth |
+| b46-g8 | Hanger tops on sloped soffits (Q9) | Lower the tops / **sloped saddles** / leave | The user chose saddles; 15 spine-hung hangers |
+| b46-g9 | Stage lift (items 27, 28) | **Delete, spiral only; concrete core; B1 PIT staff stop kept on the open floor** | The user |
