@@ -11,10 +11,8 @@
 --       -- (ClubLifeDeps.sourceFor: its id, TrackData, Kit.ClubLife.Tempo, BarBeats, its Beat values' EnergyStep and
 --       -- MaxLate, its maps the CueMap_<key> on its Configuration); the old client values and crowd removed; the
 --       -- Configuration made with one attribute per Kit.ClubLife.Client entry (same name and value) but each of the
---       -- venue's tracks' (S.venue.lists, its Kit.ShowVenues Lists) CueMap_<key>, which is CueMaps.resolve's: its hand
---       -- map (Kit.ClubLife.Cues), else its analysis's cues (Show/TrackData), else "" (each of CueMaps' warning lines
---       -- warned once), and each of its tracks' <TempoAttribute><key> where Kit.ClubLife.Tempo has none, BeatMap.meanBpm
---       -- of its TrackData (a track with no Kit tempo and no TrackData has none); the club's geometry (S.geo: ClubMin and
+--       -- venue's tracks' (S.venue.lists, its Kit.ShowVenues Lists) tempos and cue maps (VenueConfig.publishTracks over
+--       -- them, each of its warning lines warned once); the club's geometry (S.geo: ClubMin and
 --       -- ClubMax: the club box; VestibuleMin and VestibuleMax; PitCenter; PitRadii) and one Anim_<Name> per
 --       -- Kit.ClubLife.Anim id; the crowd folder made; the thrown sticks' floor (ClubThrow.start)
 --   ClubLifeSetup.floorExclude(S)     -- S.cfg: Kit.ClubLife's values, with the floor raycast ignoring the crowd and
@@ -29,8 +27,9 @@
 --       -- sticks taken down (ClubThrow.stop)
 --   ClubLifeSetup.findBuilding(S)     -- waits for Workspace.Dalbit.Building and the venue's seat zone under it
 --       -- (names.seatZone: ECLIPSE's Lower.Eclipse); S.dalbit
---   ClubLifeSetup.startDance(S)       -- S.clubDance (ClubDance.start: the moves, crowd moments, pairs and glowsticks;
---       -- it hears the drop signal; its shared beat S.beatSource)
+--   ClubLifeSetup.startDance(S)       -- S.clubDance (ClubDance.start over ECLIPSE's values, its zone, hard list, names
+--       -- and event attribute: the moves, crowd moments, pairs and glowsticks; it hears the drop signal; its shared beat
+--       -- S.beatSource)
 --   ClubLifeSetup.listenDrops(S)      -- the DJs' drop moves on the drop signal (ClubLifeMusic.onDrop) and the pit's
 --       -- glowstick throws on a peak (ClubLifeDancer.throwOnDrop)
 -- Mirror of studio/club/ClubLifeSetup.luau in the project folder.
@@ -45,6 +44,8 @@ local Booth = require("./ClubLifeBooth")
 local Dancer = require("./ClubLifeDancer")
 local Doors = require("./ClubLifeDoors")
 local ClubThrow = require("./ClubThrow")
+local VenueConfig = require("./VenueConfig")
+local VenueSignals = require("./VenueSignals")
 
 local Kit, Claims, ClubDance, NpcBody = D.Kit, D.Claims, D.ClubDance, D.NpcBody
 local C = Kit.ClubLife
@@ -54,36 +55,6 @@ local GEOMETRY = SHARED.Geometry
 type S = State.State
 
 local ClubLifeSetup = {}
-
--- each of the venue's tracks' cue map on config: its hand map, else its analysis's cues, else none (CueMaps.resolve)
-local function publishCueMaps(S: S, config: Configuration)
-	local maps, lines = D.CueMaps.resolve(S.venue.lists, C.Cues, D.TrackData, D.CueMaps.params(C.Show.Cues))
-	for _, line in lines do
-		warn(line)
-	end
-	for key, map in maps do
-		config:SetAttribute(C.CueMapAttribute .. key, map)
-	end
-end
-
--- each of the venue's tracks' tempo on config where Kit has none (Kit's are Client entries): its analysis's own,
--- BeatMap.meanBpm of its TrackData; a track with neither has no tempo attribute, which the B2B reads as none, and is
--- warned
-local function publishTempos(S: S, config: Configuration)
-	for _, list in S.venue.lists do
-		for _, key in list do
-			local analysis = D.TrackData[key]
-			if C.Tempo[key] == nil and analysis ~= nil then
-				local bpm = D.BeatMap.meanBpm(analysis)
-				if bpm ~= nil then
-					config:SetAttribute(C.TempoAttribute .. key, bpm)
-				else
-					warn("ClubLifeSetup: " .. key .. " has no Kit tempo and its beat knots give none")
-				end
-			end
-		end
-	end
-end
 
 local function cleanOld(parent: Instance, name: string)
 	local old = parent:FindFirstChild(name)
@@ -119,8 +90,7 @@ function ClubLifeSetup.publish(S: S, owner: Script)
 	for name, value in C.Client do
 		config:SetAttribute(name, value)
 	end
-	publishTempos(S, config)
-	publishCueMaps(S, config)
+	VenueConfig.publishTracks(config, S.venue.lists, D)
 	config:SetAttribute(GEOMETRY.ClubMin, geo.clubMin)
 	config:SetAttribute(GEOMETRY.ClubMax, geo.clubMax)
 	config:SetAttribute(GEOMETRY.VestibuleMin, geo.vestMin)
@@ -156,42 +126,10 @@ function ClubLifeSetup.floorExclude(S: S)
 	table.insert(S.connections, workspace.ChildAdded:Connect(excludeHouse))
 end
 
--- the folder's BindableEvent called name, made when missing
-local function signal(folder: Instance, name: string): BindableEvent
-	local found = folder:FindFirstChild(name)
-	if found ~= nil and found:IsA(N.Class.BindableEvent) then
-		return found :: BindableEvent
-	end
-	local made = Instance.new(N.Class.BindableEvent) :: BindableEvent
-	made.Name = name
-	made.Parent = folder
-	return made
-end
-
--- the venue's club event folder, made when missing (false, and no event dancers: the Life script brings those and
--- counts them)
-local function eventFolder(S: S): Folder
-	local EVENT = S.venue.names.event
-	local clubState = ServerStorage:FindFirstChild(EVENT.folder) :: Folder?
-	if clubState == nil then
-		local made = Instance.new(N.Class.Folder) :: Folder
-		made.Name = EVENT.folder
-		made.Parent = ServerStorage
-		clubState = made
-	end
-	local folder = clubState :: Folder
-	if folder:GetAttribute(EVENT.event) == nil then
-		folder:SetAttribute(EVENT.event, false)
-	end
-	if folder:GetAttribute(EVENT.count) == nil then
-		folder:SetAttribute(EVENT.count, 0)
-	end
-	return folder
-end
-
 function ClubLifeSetup.event(S: S)
 	local EVENT = S.venue.names.event
-	local clubState = eventFolder(S)
+	-- made when missing false, and no event dancers: the Life script brings those and counts them
+	local clubState = VenueSignals.stateFolder(ServerStorage, EVENT)
 	S.clubState = clubState
 	S.eventOn = clubState:GetAttribute(EVENT.event) == true
 	table.insert(
@@ -206,8 +144,8 @@ function ClubLifeSetup.event(S: S)
 			end
 		end)
 	)
-	S.dropSignal = signal(clubState, C.DropSignal)
-	S.guestEnded = signal(clubState, C.GuestSet.Ended)
+	S.dropSignal = VenueSignals.bindable(clubState, C.DropSignal)
+	S.guestEnded = VenueSignals.bindable(clubState, C.GuestSet.Ended)
 end
 
 function ClubLifeSetup.teardown(S: S)
@@ -244,6 +182,13 @@ function ClubLifeSetup.startDance(S: S)
 			loadTrack = NpcBody.loadTrack,
 			facing = NpcBody.facing,
 		},
+		venue = S.venue.id,
+		zone = C.SoundZone,
+		hard = Kit.Sound.Party[C.SoundZone],
+		config = S.venue.names.config,
+		gridSwitch = N.Attr.ShowBeatDancers,
+		eventAttribute = C.Event.event,
+		dropSignal = C.DropSignal,
 		clubState = S.clubState,
 		player = function(): Instance?
 			return Music.player(S)

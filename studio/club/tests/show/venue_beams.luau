@@ -484,6 +484,15 @@ local FIELDS: { FieldCase } = {
 		bad = { -0.1, 1.1 },
 		cone = false,
 	},
+	{
+		name = "WashRange",
+		get = function(b: Beams): number?
+			return b.washRange
+		end,
+		good = { 1, 60 },
+		bad = { 0, -1, 61 },
+		cone = false,
+	},
 }
 -- values no field takes: not finite numbers, or not numbers
 local NOT_NUMBERS: { unknown } = { 0 / 0, math.huge, -math.huge, "1", true, {} }

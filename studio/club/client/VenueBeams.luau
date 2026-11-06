@@ -32,6 +32,7 @@
 --       LaserPitchOutLow, LaserPitchOutHigh, LaserPitchDownLow, LaserPitchDownHigh, LaserPitchInLow, LaserPitchInHigh
 --                    degrees of elevation in [-MAX_PITCH_DEG, MAX_PITCH_DEG]: what a ray's y runs between, per class (Out,
 --                    Down, and Wall with Speaker). A pair whose low isn't under its high is left out, warned
+--       WashRange    studs in (0, LIGHT_RANGE_MAX]: a lit drum wash's SpotLight Range
 --     as the same names in camelCase: headTiltMax in the show core's tilt (radians, 0 level, positive up, the degrees
 --     less a quarter turn, as EclipseManifest's tiltMax), the rest as given. A field that isn't a number in its range,
 --     or a Beams that isn't a table, is left out (nil: today's value), warned through warn with the venue's id as
@@ -71,6 +72,7 @@ local CONE_BEAMS_MIN = 3 -- the fewest ribbons that read as a round cone rather 
 local BRIGHTNESS_MAX = 10000 -- Beam.Brightness's top (the Beam reference: 0 to 10000)
 local EMISSION_MAX = 1 -- Beam.LightEmission's top (the Beam reference: 0 to 1)
 local SCALE_MIN = 1 -- a scale that may not shrink: a halo no smaller than its core, a stretch no shorter than a circle
+local LIGHT_RANGE_MAX = 60 -- a SpotLight's longest Range (the SpotLight reference: 0 to 60)
 local INF = math.huge
 
 -- the parts of a Kit.ShowVenues entry it reads: its id and its Beams (unknown until checked)
@@ -105,6 +107,7 @@ export type Beams = {
 	laserPitchDownHigh: number?,
 	laserPitchInLow: number?,
 	laserPitchInHigh: number?,
+	washRange: number?,
 }
 -- a Beams record before its checks
 type Raw = {
@@ -136,6 +139,7 @@ type Raw = {
 	LaserPitchDownHigh: unknown?,
 	LaserPitchInLow: unknown?,
 	LaserPitchInHigh: unknown?,
+	WashRange: unknown?,
 }
 
 -- a field's range: a finite number over lo (or at it, when closed) up to hi, whole when whole; what names it in a
@@ -156,6 +160,7 @@ local BRIGHTNESS = rangeOf(0, BRIGHTNESS_MAX, true, false, "a Beam brightness in
 local EMISSION = rangeOf(0, EMISSION_MAX, true, false, "a Beam light emission in its range")
 local PAN = rangeOf(0, MAX_PAN_DEG, false, false, "a pan's half in degrees in its range")
 local PITCH = rangeOf(-MAX_PITCH_DEG, MAX_PITCH_DEG, true, false, "an elevation in degrees in its range")
+local LIGHT_RANGE = rangeOf(0, LIGHT_RANGE_MAX, false, false, "a number of studs in a SpotLight's Range")
 
 local VenueBeams = {}
 
@@ -240,6 +245,7 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 		laserPitchDownHigh = downHigh,
 		laserPitchInLow = inLow,
 		laserPitchInHigh = inHigh,
+		washRange = field(raw.WashRange, "WashRange", LIGHT_RANGE, "its drum washes keep their built reach"),
 	})
 end
 

@@ -1,21 +1,27 @@
 --!strict
--- Offline tests of the stadium DJs' acts in VenueStage (studio/club/VenueStage.luau): the real VenueStage, NpcBody,
--- VenueDjs, VenueRun, VenueGeometry and ClubLifeVenue over the real Kit.ShowVenues.hanmadang, SeoulPlan and DJ looks,
--- every Roblox call a fake. Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/venuestage.luau kit studio/npc/tests/kit.luau studio/club/VenueStage.luau studio/npc/NpcBody.luau
--- The Luau command line can't give a required module globals (studio/npc/tests/kit.luau), so VenueStage and NpcBody come
--- in as text and load here behind a fake environment; `task` is a scheduler the tests pump, the walks are NpcWalk's
--- fake (they end when a test lets them, or when their keep answers false), and the music is the tests' own: a track
--- number and a queue of drops read on each tick of VenueSignals' fake clock.
+-- Offline tests of the stadium's crowd and DJs in VenueStage (studio/club/VenueStage.luau): the real VenueStage, VenueDance,
+-- ClubDance, DanceCrowd, DanceTempo, NpcBody, VenueCrowd, VenueDjs, VenueRun, VenueGeometry and ClubLifeVenue over the real
+-- Kit.ShowVenues.hanmadang, SeoulPlan and DJ looks, every Roblox call a fake. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/club/tests/venuestage.luau kit studio/npc/tests/kit.luau studio/club/VenueStage.luau studio/npc/NpcBody.luau studio/club/ClubDance.luau studio/club/VenueDance.luau
+-- The Luau command line can't give a required module globals (studio/npc/tests/kit.luau), so VenueStage, NpcBody, ClubDance
+-- and VenueDance come in as text and load here behind a fake environment; `task` is a scheduler the tests pump, the walks are
+-- NpcWalk's fake (they end when a test lets them, or when their keep answers false), and the music is the tests' own: a
+-- track number, a place and a queue of beat events read on each tick of VenueSignals' fake clock. The crowd is off but in
+-- the tests that say so (o.crowd). Left for Play: the real AlignOrientation, a pair's turn, the sticks in the hands, the
+-- animation tracks' playback, the real ClubBeat and published cue maps.
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
-local kitSrc, stubsHostSrc, stageSrc, bodySrc = ...
+local kitSrc, stubsHostSrc, stageSrc, bodySrc, danceSrc, venueDanceSrc = ...
 local Kit = require("./KitShim")(kitSrc, stubsHostSrc)
 local ClubLifeNames = require("../ClubLifeNames")
+local ClubCues = require("../client/ClubCues")
 local ClubLifeVenue = require("../ClubLifeVenue")
 local ClubNames = require("../client/ClubNames")
 local ClubSpots = require("../../npc/ClubSpots")
 local BuildNames = require("../../build/BuildNames")
 local ClubWarn = require("../client/ClubWarn")
+local DanceBeats = require("../client/DanceBeats")
+local DanceCrowd = require("../DanceCrowd")
+local DanceTempo = require("../client/DanceTempo")
 local DjRoster = require("../DjRoster")
 local DjSwapRoute = require("../DjSwapRoute")
 local DjSwaps = require("../DjSwaps")
@@ -25,6 +31,8 @@ local NpcDrive = require("../../npc/NpcDrive")
 local SeoulLookData = require("../SeoulLookData")
 local SeoulNames = require("../../context/SeoulNames")
 local SeoulPlan = require("../../context/SeoulPlan")
+local SoundNames = require("../../sound/client/SoundNames")
+local Transport = require("../../sound/client/Transport")
 local VenueCrowd = require("../VenueCrowd")
 local VenueDjs = require("../VenueDjs")
 local VenueGeometry = require("../VenueGeometry")
@@ -65,12 +73,15 @@ local HEADLINER: string = VENUE.Djs.Cast.Headliner
 -- the hype DJs on stage: the cast's first OnStage less the headliner
 local HYPE: { string } = table.move(VENUE.Djs.Cast.Hype, 1, VENUE.Djs.OnStage - 1, 1, {})
 local DROP_MOVE: string = VENUE.Djs.DropMove
-local DROP = "drop" -- the fake beat's drop event
+local PEAK_KIND = "peak" -- the fake beat's peak
+local DROP = table.freeze({ kind = PEAK_KIND, time = -100 }) -- a peak long past, its move at once
 local PUMPS = 4 -- scheduler rounds that let every waiting thread go on as far as it can
 local NO_MOVE = "NoSuchMove" -- a move name Kit does not have
 local LIST = 1 -- the venue's list the tracks are read from
 local LAND_ROUNDS = 100 -- pumps a walk is given to finish
 local LAND_FRAME = 1 -- seconds each of those rounds moves the swap walks and delays on
+local BPM = 128 -- the tests' published tempo
+local CLOSE = 1e-9
 
 -- ---------------------------------------------------------------- Roblox fakes
 local V3: any = {}
@@ -127,6 +138,7 @@ local function newTrack(id: string): any
 	return {
 		id = id,
 		Speed = 1,
+		TimePosition = 0,
 		isPlaying = false,
 		plays = 0,
 		Play = function(self: any)
@@ -162,6 +174,7 @@ local function buildBody(): any
 	end
 	function humanoid.SetStateEnabled() end
 	local root: any = {
+		CFrame = { Rotation = "rotation" },
 		Position = V3.new(),
 		Size = V3.new(2, 2, 1),
 		Anchored = false,
@@ -177,6 +190,9 @@ local function buildBody(): any
 		return root
 	end
 	function model.GetDescendants(): { any }
+		return {}
+	end
+	function model.GetChildren(): { any }
 		return {}
 	end
 	function model.PivotTo(_: any, cf: any)
@@ -209,6 +225,13 @@ local function start(opts: any?): any
 		now = 0,
 		heartbeat = nil,
 		Enum = enumProxy("Enum"),
+		pos = 0, -- the track's place
+		configs = {}, -- ReplicatedStorage's Configurations by name
+		stateAttrs = {}, -- the event folder's attributes
+		cues = {}, -- the drop signal's fires
+		spawned = {}, -- every body, in order
+		level = nil, -- the crowd level (nil: Low)
+		trackAsks = 0, -- the beat source's lookups
 	}
 
 	local function resume(co: thread, ...: any)
@@ -279,12 +302,15 @@ local function start(opts: any?): any
 		end
 		h.pump()
 	end
-	function h.tick()
+	function h.tickAt(at: number)
 		local tickers: { any } = table.clone(h.tickers)
 		for _, fn in tickers do
-			fn(0)
+			fn(at)
 		end
 		h.pump()
+	end
+	function h.tick()
+		h.tickAt(0)
 	end
 
 	local club: any = table.clone(CL)
@@ -294,6 +320,26 @@ local function start(opts: any?): any
 			club.Anim[name] = nil
 		end
 	end
+	DanceTempo.use({
+		beats = DanceBeats,
+		cues = { parse = ClubCues.parse },
+		transport = Transport,
+		music = SoundNames.Attr,
+		fold = CL.TempoFold,
+		hard = Kit.Sound.Party[CL.SoundZone],
+		cycles = CL.HardCycle,
+		maxRate = CL.MaxRate,
+		bar = CL.BarBeats,
+		steps = CL.SliderSteps,
+		double = CL.DoubleStep,
+		gain = CL.LockGain,
+		clamp = CL.LockClamp,
+		tolerance = CL.LockTolerance,
+		bounce = { depth = CL.BounceDepth, attack = CL.BounceAttack, decay = CL.BounceDecay, skip = CL.BounceSkip },
+		now = function(): number
+			return 0
+		end,
+	})
 	local kitView: any = setmetatable({
 		ClubLife = club,
 		world = function(x: number, y: number, z: number): any
@@ -318,6 +364,14 @@ local function start(opts: any?): any
 	function serverStorage.FindFirstChild(): any
 		return context
 	end
+	serverStorage.DalbitBuild = { Kit = "Kit" }
+	local replicatedStorage: any = {
+		-- the modules ClubDance.start requires by path
+		DalbitClub = { DanceTempo = "DanceTempo", ClubCues = "ClubCues", ClubWarn = "ClubWarn" },
+		FindFirstChild = function(_: any, name: string): any
+			return h.configs[name]
+		end,
+	}
 	local workspaceFake = newInstance()
 	-- the green room's door leaf at the plan's hinge, alone in the Below section
 	local route = assert(DjSwapRoute.fromPlan(SeoulPlan.Below, SEOUL_ROWS, {
@@ -370,16 +424,35 @@ local function start(opts: any?): any
 		},
 	}
 	local env: any = {
-		-- the standard library the two modules read
+		-- the standard library the modules read
 		math = math,
 		string = string,
 		table = table,
+		os = os,
+		Random = {
+			new = function(): any
+				return {
+					NextNumber = function(_: any, lo: number?, hi: number?): number
+						if lo ~= nil and hi ~= nil then
+							return lo + math.random() * (hi - lo)
+						end
+						return math.random()
+					end,
+					NextInteger = function(_: any, lo: number, hi: number): number
+						return math.random(lo, hi)
+					end,
+				}
+			end,
+		},
 		pcall = pcall,
 		tostring = tostring,
 		type = type,
 		typeof = typeOf,
 		game = {
 			GetService = function(_: any, name: string): any
+				if name == "ReplicatedStorage" then
+					return replicatedStorage
+				end
 				return if name == "RunService" then runService else serverStorage
 			end,
 		},
@@ -424,6 +497,7 @@ local function start(opts: any?): any
 		local npc, err = NpcBody.spawn(look, build, cfg)
 		if npc ~= nil then
 			h.bodies[look.name] = npc
+			table.insert(h.spawned, npc)
 		end
 		-- building a body yields, in the place: the venue's tick may run meanwhile
 		if o.tickDuringSpawn == true then
@@ -436,8 +510,62 @@ local function start(opts: any?): any
 	end
 	h.NpcBody = NpcBody
 
+	local Dance = load(danceSrc, "ClubDance", {
+		["./DanceCrowd"] = DanceCrowd,
+		["./ClubStick"] = { HANDS = {} },
+		["./ClubLifeNames"] = ClubLifeNames,
+	})
+	local danceView = table.clone(Dance)
+	function danceView.start(options: any): any
+		local crowd = Dance.start(options)
+		if options.gridSwitch == ClubLifeNames.Attr.ShowBeatDancers then
+			h.danceOptions, h.crowd = options, crowd
+		else
+			h.djOptions = options
+		end
+		return crowd
+	end
+	-- a drop's lag on a Random the fake environment gives
+	function danceView.lag(C: any, key: string, time: number, who: string): number
+		return DanceCrowd.lag(C, key, time, who, env.Random.new)
+	end
+	-- the event folder and its drop signal, whose fire reaches its listeners as a BindableEvent's does
+	local signalListeners: { any } = {}
+	h.signal = {
+		Name = CL.DropSignal,
+		IsA = function(): boolean
+			return true
+		end,
+		Event = {
+			Connect = function(_: any, fn: any): any
+				table.insert(signalListeners, fn)
+				return { Disconnect = function() end }
+			end,
+		},
+		Fire = function(_: any, cue: any)
+			table.insert(h.cues, cue)
+			for _, fn in signalListeners do
+				fn(cue)
+			end
+		end,
+	}
+	h.state = {
+		GetAttribute = function(_: any, name: string): any
+			return h.stateAttrs[name]
+		end,
+		FindFirstChild = function(_: any, name: string): any
+			return if name == CL.DropSignal then h.signal else nil
+		end,
+		ChildAdded = {
+			Connect = function(): any
+				return { Disconnect = function() end }
+			end,
+		},
+	}
 	local deps = {
 		Kit = kitView,
+		ClubDance = danceView,
+		ClubCues = ClubCues,
 		BuildNames = BuildNames,
 		NpcBody = bodyView,
 		NpcWalk = {
@@ -495,13 +623,23 @@ local function start(opts: any?): any
 					end,
 				}
 			end,
-			isDrop = function(e: string): boolean
-				return e == DROP
+			isPeak = function(e: any): boolean
+				return e.kind == PEAK_KIND
+			end,
+			isMajor = function(e: any): boolean
+				return e.major == true
 			end,
 		},
 		KeyedRandom = KeyedRandom,
 		ClubWarn = ClubWarn,
-		VenueCrowdRules = {},
+		VenueCrowdRules = {
+			levelAttribute = function(): string
+				return "Level"
+			end,
+			eventAttribute = function(_: any, id: string): string
+				return "Event_" .. id
+			end,
+		},
 		VenueNames = VenueNames,
 		ClubNames = ClubNames,
 		ClubSpots = ClubSpots,
@@ -510,13 +648,29 @@ local function start(opts: any?): any
 			h.beatVenue = venue
 			return {
 				track = function(): any
-					return {}
+					h.trackAsks += 1
+					return if h.noBeatTrack == true then nil else {}
 				end,
 			}
 		end,
 	}
+	local VenueDance = load(venueDanceSrc, "VenueDance", {
+		["./ClubLifeNames"] = ClubLifeNames,
+		["./DanceCrowd"] = DanceCrowd,
+	})
 	local Stage = load(stageSrc, "VenueStage", {
+		-- ClubDance.start's, required as it runs
+		DanceTempo = DanceTempo,
+		ClubCues = ClubCues,
+		ClubWarn = ClubWarn,
+		Kit = kitView,
 		["./ClubLifeDeps"] = deps,
+		["./ClubLifeSpots"] = {
+			loadDances = function(npc: any)
+				npc.dances = bodyView.loadSet(npc, CL.Dances, h.Enum.AnimationPriority.Action, true)
+			end,
+		},
+		["./VenueDance"] = VenueDance,
 		["./DjRoster"] = DjRoster,
 		["./DjSwapRoute"] = DjSwapRoute,
 		["./DjSwaps"] = DjSwaps,
@@ -526,10 +680,24 @@ local function start(opts: any?): any
 		["./ClubLifeMusic"] = {
 			playerOf = function(_: any, venue: any): any
 				h.venue = venue
-				return venue
+				return {
+					-- what DanceTempo.track reads: on the fake clock's zero, its start the place back from it
+					GetAttribute = function(_: any, name: string): any
+						if name == SoundNames.Attr.Track then
+							return h.key()
+						end
+						return if name == SoundNames.Attr.TrackStart then -h.pos else nil
+					end,
+				}
 			end,
 			playingOf = function(): any
-				return { key = h.venue.lists[LIST][h.track], pos = 0, now = 0, paused = false, nextStart = h.left }
+				return { key = h.key(), pos = h.pos, now = 0, paused = false, nextStart = h.left }
+			end,
+		},
+		["./VenueConfig"] = {
+			publish = function(venue: any, geometry: any): () -> ()
+				h.published = { venue = venue, geometry = geometry }
+				return function() end
 			end,
 		},
 		["./VenueCrowd"] = VenueCrowd,
@@ -553,28 +721,58 @@ local function start(opts: any?): any
 					end
 				end
 			end,
+			level = function(): any
+				return {
+					read = function(): string?
+						return h.level
+					end,
+					changed = function(callback: any): () -> ()
+						h.levelChanged = callback
+						return function() end
+					end,
+				}
+			end,
+			mirror = function(mirrored: any)
+				h.mirrored = mirrored
+			end,
+			stateFolder = function(_: any, event: any): any
+				h.stateNames = event
+				return h.state
+			end,
+			bindable = function(_: any, name: string): any
+				eq(name, CL.DropSignal, "the drop signal's name")
+				return h.signal
+			end,
 		},
 	})
 
 	local entry: any = table.clone(VENUE)
 	entry.Crowd = table.clone(VENUE.Crowd)
-	entry.Crowd.Runner = false
+	entry.Crowd.Runner = o.crowd == true
+	entry.Djs = table.clone(VENUE.Djs)
+	entry.Djs.Runner = o.noDjs ~= true
 	if o.dropMove ~= nil then
-		entry.Djs = table.clone(VENUE.Djs)
 		entry.Djs.DropMove = o.dropMove
 	end
-	local destroying: any = nil
+	-- the track key playing: a test's own, else the track number's on the first list
+	function h.key(): string
+		return if h.keyOverride ~= nil then h.keyOverride else h.venue.lists[LIST][h.track]
+	end
+	local destroying: { any } = {}
 	local owner: any = {
 		Parent = newInstance(),
 		Destroying = {
 			Connect = function(_: any, fn: any): any
-				destroying = fn
+				table.insert(destroying, fn)
 				return { Disconnect = function() end }
 			end,
 		},
 	}
 	function h.stop()
-		destroying()
+		for _, fn in destroying do
+			fn()
+		end
+		owner.Parent = nil
 		h.pump()
 	end
 	Stage.start(owner, entry)
@@ -642,6 +840,12 @@ test("the real stadium starts its whole cast, with no warning", function()
 	h.pump()
 	h.tick()
 	eq(#h.warnings, 0, "warnings: " .. table.concat(h.warnings, "; "))
+end)
+
+test("the venue's Configuration is published from the stage's venue and geometry", function()
+	local h = start()
+	eq(h.published.venue.id, VENUE.Id, "the venue")
+	eq(h.published.geometry.Zone ~= nil, true, "the geometry's Zone")
 end)
 
 test("no act plays before the body is in", function()
@@ -997,12 +1201,247 @@ test(
 	end
 )
 
-test("the venue's beat source reads no published cue maps, so it warns of none", function()
+test(
+	"the venue's beat source reads the cue maps on its Configuration, its absence warned through the venue's warner",
+	function()
+		local h = start()
+		h.pump()
+		h.tick()
+		check(h.beatVenue ~= nil, "a beat source was asked for")
+		eq(h.beatVenue.config, VENUE.Names.Config, "the venue's Configuration")
+		check(h.beatVenue.warn ~= nil, "its warner")
+		h.beatVenue.warn("the reason", VENUE.Names.Config)
+		h.beatVenue.warn("the reason", VENUE.Names.Config)
+		local said = 0
+		for _, w in h.warnings do
+			if string.find(w, "the reason", 1, true) ~= nil then
+				said += 1
+			end
+		end
+		eq(said, 1, "said once")
+	end
+)
+
+-- the fake Configuration of the venue, its attributes attrs
+local function publish(h: any, attrs: { [string]: any })
+	h.configs[VENUE.Names.Config] = {
+		GetAttribute = function(_: any, name: string): any
+			return attrs[name]
+		end,
+	}
+end
+
+-- a key's published tempo, on the venue's Configuration
+local function publishTempo(h: any, key: string)
+	publish(h, { [CL.TempoAttribute .. key] = BPM })
+end
+
+local function near(a: number, b: number, what: string)
+	if math.abs(a - b) > CLOSE then
+		error(string.format("%s: expected %.6f, got %.6f", what, b, a), 2)
+	end
+end
+
+test("the controller starts on the venue's zone, hard list, Configuration and event folder", function()
+	local h = start()
+	local o = h.danceOptions
+	eq(o.venue, VENUE.Id, "its venue")
+	eq(o.zone, VENUE.Zone, "its zone")
+	eq(o.hard, Kit.Sound.Party[VENUE.Zone], "its Kit.Sound.Party list")
+	eq(o.config, VENUE.Names.Config, "its Configuration")
+	eq(o.eventAttribute, VENUE.Names.Event.event, "its event attribute")
+	eq(o.dropSignal, CL.DropSignal, "the drop signal")
+	eq(o.clubState, h.state, "its event folder")
+	eq(h.stateNames, VENUE.Names.Event, "by its names")
+	eq(o.gridSwitch, ClubLifeNames.Attr.ShowBeatDancers, "the crowd on the Dancers switch")
+	eq(h.djOptions.gridSwitch, ClubLifeNames.Attr.ShowBeatDjs, "the DJs on theirs")
+	local m = h.mirrored
+	eq(m.folder, Kit.ShowCrowd.folder, "the sky's event read from its folder")
+	eq(m.name, Kit.ShowCrowd.name, "and Configuration")
+	eq(m.attribute, "Event_" .. VENUE.Id, "by the rules' name for the venue")
+	eq(m.target, h.state, "onto the event folder")
+	eq(m.targetAttribute, VENUE.Names.Event.event, "its event attribute")
+end)
+
+test("each DJ's act keeps its draw and plays at the track's rate; a new tempo retimes it on the lock", function()
 	local h = start()
 	h.pump()
 	h.tick()
-	check(h.beatVenue ~= nil, "a beat source was asked for")
-	eq(h.beatVenue.config, nil, "no config")
+	local dances = idsOf(CL.Dances, CL.Anim)
+	local loops = idsOf(CL.DjLoops, CL.Anim)
+	local dj, head = h.bodies[HYPE[1]], h.bodies[HEADLINER]
+	check(dances[dj.action.id] == true, "a hype DJ's act from Dances")
+	check(loops[head.action.id] == true, "the headliner's from DjLoops")
+	publishTempo(h, h.key())
+	h.pump()
+	near(dj.action.Speed, DanceTempo.rate(dj.actName, BPM, false), "the hype DJ's rate")
+	near(head.action.Speed, DanceTempo.rate(head.actName, BPM, false), "the headliner's rate")
+end)
+
+test("a track on the venue's own hard list hypes the DJs' rate; its event does too", function()
+	local h = start()
+	h.pump()
+	h.tick()
+	local dj = h.bodies[HYPE[1]]
+	local hard = Kit.Sound.Party[VENUE.Zone][1]
+	eq(DanceTempo.hyped(false, hard), false, "not ECLIPSE's hard set")
+	h.keyOverride = hard
+	publishTempo(h, hard)
+	h.pump()
+	near(dj.action.Speed, DanceTempo.rate(dj.actName, BPM, true), "hyped on the hard track")
+	h.keyOverride = h.venue.lists[LIST][1]
+	publishTempo(h, h.keyOverride)
+	h.pump()
+	near(dj.action.Speed, DanceTempo.rate(dj.actName, BPM, false), "a club track: not hyped")
+	h.stateAttrs[VENUE.Names.Event.event] = true
+	h.pump()
+	near(dj.action.Speed, DanceTempo.rate(dj.actName, BPM, true), "hyped in the event")
+end)
+
+test("a walk clears the act and the lock leaves it; on arrival it is retimed", function()
+	local h = start()
+	h.pump()
+	h.tick()
+	local npc = h.bodies[HEADLINER]
+	local track = npc.action
+	walkOn(h)
+	eq(npc.action, nil, "no act on the walk")
+	publishTempo(h, h.key())
+	h.pump()
+	h.land()
+	eq(npc.action, track, "the same track")
+	near(track.Speed, DanceTempo.rate(npc.actName, BPM, false), "retimed on arrival")
+end)
+
+test("a drop's move plays at the rate, after the DJ's lag when the drop is still in its lag", function()
+	local h = start()
+	h.pump()
+	h.tick()
+	local npc = h.bodies[HYPE[1]]
+	local loaded = #npc.animator.tracks
+	local key = h.key()
+	publishTempo(h, key)
+	h.pos = 10
+	table.insert(h.events, { kind = PEAK_KIND, time = 10 })
+	h.tick()
+	local drop = npc.animator.tracks[loaded + 1]
+	eq(drop.isPlaying, false, "it waits for its lag")
+	h.frame(CL.MomentLag.cap + 1)
+	eq(drop.isPlaying, true, "then plays")
+	near(drop.Speed, DanceTempo.rate(DROP_MOVE, BPM, false), "at the track's rate")
+end)
+
+test("a stop while a drop's move waits for its lag plays nothing", function()
+	local h = start()
+	h.pump()
+	h.tick()
+	local npc = h.bodies[HYPE[1]]
+	local loaded = #npc.animator.tracks
+	h.pos = 10
+	table.insert(h.events, { kind = PEAK_KIND, time = 10 })
+	h.tick()
+	local drop = npc.animator.tracks[loaded + 1]
+	h.stop()
+	h.frame(CL.MomentLag.cap + 1)
+	eq(drop.isPlaying, false, "nothing plays")
+end)
+
+test("a peak fires the drop signal in its shape, and no other event does", function()
+	local h = start()
+	h.pump()
+	h.tick()
+	table.insert(h.events, { kind = PEAK_KIND, time = 42, major = true })
+	h.tick()
+	eq(#h.cues, 1, "one cue")
+	local cue = h.cues[1]
+	eq(cue.track, h.key(), "its track")
+	eq(cue.kind, ClubCues.KIND.drop, "the drop kind")
+	eq(cue.time, 42, "its time")
+	eq(cue.peak, true, "the major flag")
+	table.insert(h.events, { kind = "section", time = 43 })
+	h.tick()
+	eq(#h.cues, 1, "no cue for a section")
+end)
+
+test("the Dancers switch is read on the venue's Configuration at each lookup, its warnings naming the venue", function()
+	local h = start()
+	h.pump()
+	h.tick()
+	local asks = h.trackAsks
+	h.pump()
+	eq(h.trackAsks, asks, "off: the lock asks the source for no track")
+	-- no Track for the key: with a switch on the grid asks for it, and warns once
+	publish(h, { [ClubLifeNames.Attr.ShowBeatDancers] = true })
+	h.noBeatTrack = true
+	h.pump()
+	check(h.trackAsks > asks, "on: the grid asks")
+	local said = 0
+	for _, w in h.warnings do
+		if string.find(w, VENUE.Id, 1, true) ~= nil and string.find(w, "shared beat", 1, true) ~= nil then
+			said += 1
+		end
+	end
+	eq(said, 1, "one warning, naming the venue: " .. table.concat(h.warnings, "; "))
+end)
+
+-- a crowd stadium running: the arrivals' first bodies on their spots
+local function crowdUp(o: any?): any
+	local opts: any = if o ~= nil then o else {}
+	opts.crowd = true
+	local h = start(opts)
+	h.pump()
+	-- CrowdFlow's first step only starts its clock
+	h.tickAt(0)
+	h.tickAt(1 / VENUE.Crowd.ArriveRate)
+	check(#h.spawned > 0, "an arrival")
+	h.arrive = true
+	h.pump()
+	h.arrive = false
+	return h
+end
+
+test("with the crowd alone the music tick runs and a dancer dances through the controller", function()
+	local h = crowdUp({ noDjs = true })
+	local npc = h.spawned[1]
+	eq(h.crowd.npcs[1], npc, "on the controller's list")
+	check(npc.action ~= nil, "it dances")
+	check(table.find(CL.Dances, npc.club.name) ~= nil, "a move of Dances")
+	eq(npc.align.Enabled, true, "its facing held")
+	eq(npc.humanoid.AutoRotate, false, "no turning of its own")
+	check(string.find(npc.name, "#", 1, true) ~= nil, "a unique name: " .. npc.name)
+	table.insert(h.events, { kind = PEAK_KIND, time = 1, major = false })
+	h.tick()
+	eq(#h.cues, 1, "the music tick fired the signal")
+	eq(#h.warnings, 0, "no warning: " .. table.concat(h.warnings, "; "))
+end)
+
+test("a dancer that leaves goes off the moves as it walks, and the controller's list when it is gone", function()
+	local h = crowdUp({ noDjs = true })
+	local npc = h.spawned[1]
+	h.level = Kit.ShowCrowd.Level.Off
+	h.levelChanged()
+	h.tickAt(2 / VENUE.Crowd.ArriveRate)
+	h.tickAt(2 / VENUE.Crowd.ArriveRate + 1 / VENUE.Crowd.LeaveRate)
+	h.pump()
+	eq(npc.club.stint, nil, "the stint over as it walks")
+	eq(npc.action, nil, "no move on the way out")
+	eq(npc.align.Enabled, false, "its facing let go")
+	h.arrive = true
+	for _ = 1, PUMPS do
+		h.pump()
+	end
+	h.arrive = false
+	eq(npc.model.destroyed, true, "retired")
+	h.pump()
+	eq(table.find(h.crowd.npcs, npc), nil, "off the list")
+end)
+
+test("a stop retires the dancers and ends their sticks' stints", function()
+	local h = crowdUp({ noDjs = true })
+	local npc = h.spawned[1]
+	h.stop()
+	eq(npc.club.stint, nil, "the stint over")
+	eq(npc.model.destroyed, true, "removed")
 end)
 
 test("a stop during a swap walk ends it, and nothing moves after", function()
