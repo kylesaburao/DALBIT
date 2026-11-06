@@ -16,6 +16,9 @@
 --                                -- the range 0 in (or on the edge of) any polygon, rising linearly to 1 over fade studs
 --                                -- past the nearest polygon's edge (fade 0 is a hard edge), so polygons that share an
 --                                -- edge stay dry along it
+--   DryZone.inside(pts, x, y) -> boolean
+--                                -- whether the plan point (x, y) is in (or on the edge of) the convex polygon pts, in
+--                                -- either winding, with no check of pts; so it reads the plan's polygons as they are
 -- The data the roof emits at plan[Keys.Section][Keys.Zone] is DryZoneData: Polygons, a list of one or more convex
 -- polygons, each three or more { x, y } points in plan studs (either winding, no repeated point); ZMin and ZMax, plan
 -- studs above the street (ZMin < ZMax), the height range the polygons cover.
@@ -154,6 +157,21 @@ local function outside(pts: { Point }, px: number, py: number): number
 		best = math.min(best, math.sqrt(dx * dx + dy * dy))
 	end
 	return best
+end
+
+function DryZone.inside(pts: { Point }, x: number, y: number): boolean
+	local n = #pts
+	local left, right = false, false
+	for i, a in pts do
+		local b = pts[i % n + 1]
+		local side = (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x)
+		left = left or side > 0
+		right = right or side < 0
+		if left and right then
+			return false
+		end
+	end
+	return true
 end
 
 function DryZone.cover(zone: Zone?, x: number, y: number, z: number, fade: number): number

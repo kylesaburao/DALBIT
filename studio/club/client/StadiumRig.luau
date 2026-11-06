@@ -12,14 +12,17 @@
 --     (StadiumHeads.Values, StadiumLasers.Values; each head bound with deps.heads.angle), deps.cones the venue's cone
 --     values (StadiumCones.Values; nil: no drawn cones, the heads' built beams as they are), deps.warn Roblox's warn
 --     (each reason warned once). With cones, StadiumCones.new makes their folder now; each head bound gets its cone
---     (StadiumCones.bind) and a head dropped loses it
+--     (StadiumCones.bind) and a head dropped loses it. deps.plan and deps.dryZone give the lasers' stops
+--     (StadiumLaserStops.new, its extra folder the cones')
 --   StadiumRig.watch(rig, scope)
 --     the rig's DescendantAdded and DescendantRemoving connected into scope: a fixture model whose parts change is
---     bound again at the next frame (its pose kept), one that left the rig dropped
+--     bound again at the next frame (its pose kept), one that left the rig dropped; and the section's (the rig's
+--     parent) ChildAdded and ChildRemoved, since a compound's streaming changes the lasers' stops
 --   StadiumRig.render(rig, frame, dt)
 --     binds what changed, then the frame (VenueShow.Frame): each head intent (frame.heads, frame.headCount) on the head
 --     whose manifest fixture id it names (StadiumHeads.step and light, then its cone: StadiumCones.update), every head
---     and cone dark while the frame has none; the room's laser frames (VenueStep.lasers) on their lasers, every laser
+--     and cone dark while the frame has none; the room's laser frames (VenueStep.lasers) on their lasers
+--     (StadiumLasers.write with dt, the laser's params from StadiumLaserStops and the stored limit), every laser
 --     dark while the frame has none; then one workspace:BulkMoveTo of every head part (and cone patch) that moved. An intent or laser frame naming no bound fixture is skipped,
 --     warned once
 --   StadiumRig.rest(rig)
@@ -32,9 +35,11 @@
 -- Allocation per frame: none but the moved parts' frames (CFrames) and a NumberSequence per new level step and full
 -- transparency (ConeShape.transparency), made once. State: each rig's own; the module holds none. ModuleScript at
 -- ReplicatedStorage.DalbitClub.StadiumRig. Mirror of studio/club/client/StadiumRig.luau.
+local BeamCast = require("./BeamCast")
 local ConeShape = require("./ConeShape")
 local StadiumCones = require("./StadiumCones")
 local StadiumHeads = require("./StadiumHeads")
+local StadiumLaserStops = require("./StadiumLaserStops")
 local StadiumLasers = require("./StadiumLasers")
 local StadiumRigNames = require("./StadiumRigNames")
 local VenueShow = require("./VenueShow")
@@ -53,6 +58,8 @@ export type Deps = {
 	heads: StadiumHeads.Values,
 	lasers: StadiumLasers.Values,
 	cones: StadiumCones.Values?,
+	plan: StadiumLaserStops.Plan?,
+	dryZone: StadiumLaserStops.DryZone?,
 	warn: (message: string) -> (),
 }
 export type Rig = {
@@ -64,6 +71,8 @@ export type Rig = {
 	heads: { [number]: Head },
 	lasers: { [string]: Laser },
 	cones: StadiumCones.Cones?,
+	stops: StadiumLaserStops.Stops,
+	laserLimit: BeamCast.Limit?,
 	headCount: number,
 	laserCount: number,
 	dirty: { [Model]: boolean },
@@ -99,17 +108,33 @@ local function mark(rig: Rig, inst: Instance)
 end
 
 function StadiumRig.new(root: Model, deps: Deps): Rig
-	local rig: Rig
 	local warned: { [string]: boolean } = {}
 	local seqs: { [number]: { [number]: NumberSequence } } = {}
-	rig = {
+	local function warnOnce(key: string, message: string)
+		if warned[key] == nil then
+			warned[key] = true
+			deps.warn(MODULE .. ": " .. message)
+		end
+	end
+	local cones = if deps.cones ~= nil then StadiumCones.new(root, deps.cones, warnOnce) else nil
+	local stops = StadiumLaserStops.new({
+		root = root,
+		folder = if cones ~= nil then cones.folder else nil,
+		plan = deps.plan,
+		dryZone = deps.dryZone,
+		warn = warnOnce,
+	})
+	local limit = stops.limit
+	local rig: Rig = {
 		root = root,
 		deps = deps,
 		byKey = {},
 		byId = {},
 		heads = {},
 		lasers = {},
-		cones = nil,
+		cones = cones,
+		stops = stops,
+		laserLimit = if limit ~= nil then StadiumLasers.limitFrom(limit) else nil,
 		headCount = 0,
 		laserCount = 0,
 		dirty = {},
@@ -134,18 +159,13 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 			byLevel[level] = made
 			return made
 		end,
-		warnOnce = function(key: string, message: string)
-			if warned[key] == nil then
-				warned[key] = true
-				deps.warn(MODULE .. ": " .. message)
-			end
-		end,
+		warnOnce = warnOnce,
 	}
 	for i, f in deps.manifest.fixtures do
 		rig.byKey[f.bindingKey], rig.byId[f.id] = i, i
 	end
-	if deps.cones ~= nil then
-		rig.cones = StadiumCones.new(root, deps.cones, rig.warnOnce)
+	if deps.lasers.refresh == nil then
+		warnOnce("refresh", "the lasers have no refresh seconds; a still beam casts only on a change")
 	end
 	for _, d in root:GetDescendants() do
 		mark(rig, d)
@@ -160,6 +180,14 @@ function StadiumRig.watch(rig: Rig, scope: Scope.Scope)
 	scope:add(rig.root.DescendantRemoving:Connect(function(d: Instance)
 		mark(rig, d)
 	end))
+	local section = rig.root.Parent
+	if section ~= nil then
+		local function stale()
+			StadiumLaserStops.invalidate(rig.stops)
+		end
+		scope:add(section.ChildAdded:Connect(stale))
+		scope:add(section.ChildRemoved:Connect(stale))
+	end
 end
 
 -- one changed fixture model bound again, or dropped when it left the rig
@@ -203,6 +231,7 @@ local function refresh(rig: Rig)
 	end
 	local dirty = rig.dirty
 	rig.dirty = {}
+	StadiumLaserStops.invalidate(rig.stops)
 	for model in dirty do
 		bind(rig, model)
 	end
@@ -248,7 +277,7 @@ local function heads(rig: Rig, frame: VenueShow.Frame, dt: number)
 	end
 end
 
-local function lasers(rig: Rig, frame: VenueShow.Frame)
+local function lasers(rig: Rig, frame: VenueShow.Frame, dt: number)
 	local list = VenueStep.lasers(frame)
 	if list == nil then
 		if rig.lasersLit then
@@ -263,7 +292,8 @@ local function lasers(rig: Rig, frame: VenueShow.Frame)
 	for _, f in list do
 		local l = rig.lasers[f.projectorId]
 		if l ~= nil then
-			StadiumLasers.write(l, f, rig.deps.lasers, rig.seq, rig.warnOnce)
+			local params = StadiumLaserStops.paramsFor(rig.stops, f.projectorId)
+			StadiumLasers.write(l, f, rig.deps.lasers, rig.seq, rig.warnOnce, dt, params, rig.laserLimit)
 		else
 			rig.warnOnce(
 				"laser",
@@ -285,7 +315,7 @@ end
 function StadiumRig.render(rig: Rig, frame: VenueShow.Frame, dt: number)
 	refresh(rig)
 	heads(rig, frame, dt)
-	lasers(rig, frame)
+	lasers(rig, frame, dt)
 	move(rig)
 end
 
