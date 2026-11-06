@@ -160,6 +160,11 @@ Settled by the director so nothing is left open:
     of the DJ elevator"; "Document bug for a builder to handle, but not hold up delivery"). Not yet investigated. It
     goes on the geometry builder's fix list and ships with the second delivery; the rig delivery doesn't wait for it.
     If the fix moves the stair or the lift's doors visibly, it comes to the user as a question.
+    The user's screenshot (not saved to the repo), captioned "stadium elevator blocked at underground level": standing
+    in the lift car with its panel reading B1 and the stops S STAGE and B1 PIT, doors open under a "B1 피트 PIT" sign with
+    an orange door frame. A solid concrete wall fills the doorway from the sill to about chest height, with black
+    above it, so the player can't walk out at B1. Whether this concrete is the staircase's underside is for the
+    investigation to settle.
 22. **Bug: the stadium DJs aren't animated** (the user, 2026-11-06: "the stadium DJs aren't animated. They're just
     standing"). Not yet diagnosed. Goes to the club builder as a code-only fix, shipped as soon as it's ready under
     "Speed first"; it doesn't wait for either geometry delivery.
@@ -168,6 +173,24 @@ Settled by the director so nothing is left open:
     stadium's playlists and `Kit.Sound`, and its generated `PreparedNumerics/HanmadangStadiumDrivingTechno.luau` is
     deleted with the rig delivery's other deletes (the user's request covers this file). Its Kit edit is a numerics
     input, so it goes into that delivery's one regeneration. "Peak Time Techno" and "Peak-Time Tribal Techno" stay.
+24. **Player run speed** (the user, 2026-11-06: "increase player run speed to 1.4x"): `Kit.Player.SprintScale` goes from
+    1.33 to 1.4, the multiple of walk speed the player runs at (read by the director as "to 1.4 times walk"; walking
+    doesn't change). Runtime only, so it ships right away under "Speed first". Kit is a numerics input, so the merge
+    regenerates the data with the Kit edit, expecting no change to any data file but the manifest's fingerprints.
+25. **Four DJs on stage, swapping** (the user, 2026-11-06: "reduce down to 4", then "They swap out by taking the elevator
+    or walking the staircase", then the rec: 4 on stage, others swap in). The cast stays all 7, with 4 on stage at a
+    time, a new Kit value.
+    - **First step, shipped with the run speed change and the animation fix:** Dain, Yeseo, Lumi and Ahyoung on stage,
+      no swaps yet.
+    - **Then the swaps (the director's proposal, the user may overrule):** Dain stays on and keeps walking the deck. At
+      each track change the hype DJ longest on stage leaves and the one longest off comes up. One takes the stage lift
+      and the other the stairs, turn about. Off-stage DJs wait in the DJ green room below the stage. The swaps use the
+      stairs only until the blocked B1 lift exit (item 21) is fixed.
+26. **The roof's leftovers are accepted** (b1's question, the user, 2026-11-06, the rec): the roof stays as smoothed, and
+    SkyGate's step isn't softened. What remains at the steps and springs after smoothing is accepted: on the implementer's
+    prototype, 29 skin plates off the surface, a widest joint of 0.508, 65 skin overlaps, 285 deck overlaps, 119 misfit
+    boards and 3 coplanar pairs. Those checks' limits record this answer and the final merged numbers. The acceptance
+    covers those lines at those places only: a value past the recorded numbers, or a failure elsewhere, still fails.
 
 ## Checks and delivery
 
