@@ -49,6 +49,7 @@ local D = require("./ClubLifeDeps")
 local N = require("./ClubLifeNames")
 local Venue = require("./ClubLifeVenue")
 local Music = require("./ClubLifeMusic")
+local VenueConfig = require("./VenueConfig")
 local VenueCrowd = require("./VenueCrowd")
 local VenueDjs = require("./VenueDjs")
 local VenueGeometry = require("./VenueGeometry")
@@ -848,6 +849,7 @@ function VenueStage.start(owner: Script, entry: Entry)
 	if st == nil then
 		return
 	end
+	table.insert(st.stops, VenueConfig.publish(st.venue, st.geometry, D))
 	table.insert(
 		st.connections,
 		owner.Destroying:Connect(function()

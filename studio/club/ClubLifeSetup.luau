@@ -11,10 +11,8 @@
 --       -- (ClubLifeDeps.sourceFor: its id, TrackData, Kit.ClubLife.Tempo, BarBeats, its Beat values' EnergyStep and
 --       -- MaxLate, its maps the CueMap_<key> on its Configuration); the old client values and crowd removed; the
 --       -- Configuration made with one attribute per Kit.ClubLife.Client entry (same name and value) but each of the
---       -- venue's tracks' (S.venue.lists, its Kit.ShowVenues Lists) CueMap_<key>, which is CueMaps.resolve's: its hand
---       -- map (Kit.ClubLife.Cues), else its analysis's cues (Show/TrackData), else "" (each of CueMaps' warning lines
---       -- warned once), and each of its tracks' <TempoAttribute><key> where Kit.ClubLife.Tempo has none, BeatMap.meanBpm
---       -- of its TrackData (a track with no Kit tempo and no TrackData has none); the club's geometry (S.geo: ClubMin and
+--       -- venue's tracks' (S.venue.lists, its Kit.ShowVenues Lists) tempos and cue maps (VenueConfig.publishTracks over
+--       -- them, each of its warning lines warned once); the club's geometry (S.geo: ClubMin and
 --       -- ClubMax: the club box; VestibuleMin and VestibuleMax; PitCenter; PitRadii) and one Anim_<Name> per
 --       -- Kit.ClubLife.Anim id; the crowd folder made; the thrown sticks' floor (ClubThrow.start)
 --   ClubLifeSetup.floorExclude(S)     -- S.cfg: Kit.ClubLife's values, with the floor raycast ignoring the crowd and
@@ -45,6 +43,7 @@ local Booth = require("./ClubLifeBooth")
 local Dancer = require("./ClubLifeDancer")
 local Doors = require("./ClubLifeDoors")
 local ClubThrow = require("./ClubThrow")
+local VenueConfig = require("./VenueConfig")
 
 local Kit, Claims, ClubDance, NpcBody = D.Kit, D.Claims, D.ClubDance, D.NpcBody
 local C = Kit.ClubLife
@@ -54,36 +53,6 @@ local GEOMETRY = SHARED.Geometry
 type S = State.State
 
 local ClubLifeSetup = {}
-
--- each of the venue's tracks' cue map on config: its hand map, else its analysis's cues, else none (CueMaps.resolve)
-local function publishCueMaps(S: S, config: Configuration)
-	local maps, lines = D.CueMaps.resolve(S.venue.lists, C.Cues, D.TrackData, D.CueMaps.params(C.Show.Cues))
-	for _, line in lines do
-		warn(line)
-	end
-	for key, map in maps do
-		config:SetAttribute(C.CueMapAttribute .. key, map)
-	end
-end
-
--- each of the venue's tracks' tempo on config where Kit has none (Kit's are Client entries): its analysis's own,
--- BeatMap.meanBpm of its TrackData; a track with neither has no tempo attribute, which the B2B reads as none, and is
--- warned
-local function publishTempos(S: S, config: Configuration)
-	for _, list in S.venue.lists do
-		for _, key in list do
-			local analysis = D.TrackData[key]
-			if C.Tempo[key] == nil and analysis ~= nil then
-				local bpm = D.BeatMap.meanBpm(analysis)
-				if bpm ~= nil then
-					config:SetAttribute(C.TempoAttribute .. key, bpm)
-				else
-					warn("ClubLifeSetup: " .. key .. " has no Kit tempo and its beat knots give none")
-				end
-			end
-		end
-	end
-end
 
 local function cleanOld(parent: Instance, name: string)
 	local old = parent:FindFirstChild(name)
@@ -119,8 +88,7 @@ function ClubLifeSetup.publish(S: S, owner: Script)
 	for name, value in C.Client do
 		config:SetAttribute(name, value)
 	end
-	publishTempos(S, config)
-	publishCueMaps(S, config)
+	VenueConfig.publishTracks(config, S.venue.lists, D)
 	config:SetAttribute(GEOMETRY.ClubMin, geo.clubMin)
 	config:SetAttribute(GEOMETRY.ClubMax, geo.clubMax)
 	config:SetAttribute(GEOMETRY.VestibuleMin, geo.vestMin)
