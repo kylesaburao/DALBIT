@@ -2494,23 +2494,26 @@ does not build them, so the Building snapshot is unchanged.
         VenueRun (their data from the entry and the plan), all pure, with
         offline tests studio/club/tests/crowdflow.luau, venuecrowd.luau,
         djrotation.luau, venuedjs.luau, venuerun.luau and stadium_e2e.luau;
-        DjRoster, DjSwapRoute and DjSwaps (the stadium's DJ swaps, all pure,
-        tests djroster.luau, djswaproute.luau, djswaps.luau): Kit.ShowVenues
-        .hanmadang.Djs.OnStage DJs are at counters from the cast of 7, the
-        rest wait in the plan's DJ green room. Dain, the headliner, stays on
-        and keeps walking the deck. At each track change the hype DJ on
-        longest walks down and the one off longest takes its counter, by the
-        DJ green room's door (held open through HoldOpen for a pass), Gallery
-        A, the pit floor, the Stage spiral and the deck's lane: all read from
-        SeoulPlan. The DJ coming sets off the walk's length before the change
-        (the plan route's run over its body's WalkSpeed, plus the door's
-        swing, against the zone player's NextStart) and waits a step from the
-        counter until the DJ going leaves, at the change. A play is the count
-        of track changes, since the playlist shuffles; a change during a swap
-        waits for it to end. A failed leg sets the body on the leg's end,
-        warned once; a route that can't be built warns once and runs no
-        swaps. A DJ's hype move differs from the others' on stage while
-        Dances has enough;
+        DjRoster, DjSwapRoute, DjSwapWalk and DjSwaps (the stadium's DJ swaps,
+        all pure, tests djroster.luau, djswaproute.luau, djswaps.luau):
+        Kit.ShowVenues.hanmadang.Djs.OnStage DJs are at counters from the cast
+        of 7, the rest wait in the plan's DJ green room. Dain, the headliner,
+        stays on and keeps walking the deck. At each track change the hype DJ
+        on longest walks down and the one off longest takes its counter, by
+        the DJ green room's door (held open through HoldOpen for a pass, by
+        route position), Gallery A, the pit floor round the Stage spiral's
+        landings, the spiral's treads and the deck's lane: all read from
+        SeoulPlan. A swapping DJ is an anchored body the server moves along
+        that route at its WalkSpeed, upright, feet on the plan's line, on its
+        walk track, since pathfinding can't take the spiral; a route that
+        can't be built warns once and runs no swaps. The DJ coming sets off
+        the walk's length before the change (the route's length over the
+        speed, plus any door wait, against the zone player's NextStart) and
+        waits a step from the counter until the DJ going leaves, at the
+        change; with no change coming it walks back, warned. A play is the
+        count of track changes, since the playlist shuffles; a change during
+        a swap waits for it to end. A DJ's hype move differs from the others'
+        on stage while Dances has enough;
         VenueSignals (the level attribute and the clock), VenueLooks (a
         venue's look list by name), ClubLifeLevel and ClubLifeExtras
         (ECLIPSE's level and its extras), ClubLifeExit (the lift front's
