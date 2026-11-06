@@ -41,7 +41,7 @@
 -- character's replaced with them, and all of them (the modules' too) end when the HUD's GUI is destroyed (it never
 -- resets); a tab's rows' are MoonLook's, ended when the tab is drawn anew.
 -- Values: ReplicatedStorage.DalbitPlayer.Moon (Kit.MoonPanel) and .Events (Kit.Events), the client's Kit's ShowCrowd
--- for the EVENTS tab; the look:
+-- for the venues' own events (MoonVenueEvents: the disc's and the EVENTS tab's one reading); the look:
 -- ReplicatedStorage.DalbitDisplay. Names: MoonNames; the sky's (its folder, SkySync, RainLevel): SkyNames.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.MoonHud. Mirror of
 -- studio/player/client/MoonHud.client.luau in the project folder.
@@ -77,6 +77,7 @@ local MoonOwnedTab = require("./MoonOwnedTab")
 local MoonPanel = require("./MoonPanel")
 local MoonRequests = require("./MoonRequests")
 local MoonRing = require("./MoonRing")
+local MoonVenueEvents = require("./MoonVenueEvents")
 local MoonRules = require("./MoonRules")
 local MoonScroll = require("./MoonScroll")
 local MoonShopTab = require("./MoonShopTab")
@@ -139,9 +140,10 @@ local function tabTapped(name: string)
 end
 panel = MoonPanel.new(V, D, look, TABS, tabTapped)
 local requests = MoonRequests.new(V.RequestGap)
-local eventsTab = MoonEventsTab.new(panel.tabBoxes[ALWAYS], look, E, sync, rainLevel, Kit.ShowCrowd)
+local venueEvents = MoonVenueEvents.new(Kit.ShowCrowd)
+local eventsTab = MoonEventsTab.new(panel.tabBoxes[ALWAYS], look, E, sync, rainLevel, venueEvents)
 local album = MoonAlbumTab.new(look, player)
-local ring = MoonRing.new(panel.disc, state, V, sync)
+local ring = MoonRing.new(panel.disc, state, V, sync, venueEvents)
 local scroll = MoonScroll.new(state, panel.body, panel.tabBoxes, V.ScrollSettleFrames)
 local toast = MoonToast.new(panel.gui, look, state, V, sync, function(): number?
 	return panel.left(state)
