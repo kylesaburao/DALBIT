@@ -9,10 +9,13 @@
 -- venue's coneBrightness, LightEmission, LightInfluence, ZOffset and texture the built core beam's): the ribbons round
 -- the cone's surface (ConeShape.ribbons), each facing outward by FACE_AXIS, from the lens's radius (half the core's
 -- Width0) opening at the venue's head angle. The cone's axis is the built core beam's Attachment0 to Attachment1, in the lens's own space. It
--- also holds the patch: a core disc (StadiumRigNames.Patch.Core, Neon) and a soft halo disc (Patch.Halo, Neon, its
--- radius the core's times patchHaloScale) lying on the surface hit, a part each with a PATCH_MESH SpecialMesh filling
--- its Size, lifted patchLift (the core a further patchThick above the halo, so they never fight), patchThick thick,
--- the core's radius the cone's far radius, both stretched along the beam's lean (ConeShape.stretch and lean).
+-- also holds the pool, one soft gradient where the axis lands on an upward face: a see-through part (StadiumRigNames.Pool,
+-- patchThick across) lying on the surface hit, lifted patchLift, its X along the beam's lean and its Y the surface's
+-- normal, holding one centre Attachment, ConeShape.POOL_WEDGES rim Attachments and a Beam from the centre to each rim one
+-- (FaceCamera off, facing up by FACE_AXIS, Width0 0, Segments ConeShape.POOL_SEGMENTS, dressed as the ribbons). The fan
+-- fills an ellipse (ConeShape.wedge): its rim radius the cone's far radius times patchHaloScale, stretched along the lean
+-- (ConeShape.stretch and lean). Its Transparency is ConeShape.poolKeys of patchT, patchHaloT and 1 / patchHaloScale, one
+-- NumberSequence per level step, made once.
 --   StadiumCones.new(root, values, warn, bodies) -> Cones
 --     the cones' folder made under workspace and the raycast's params: Exclude the rig root, that folder, every
 --     character and the NPC body folders named by bodies (BeamCast.characters), so the cones end on whatever else the
@@ -22,28 +25,30 @@
 --   StadiumCones.bind(cones, index, h)
 --     the head h (StadiumHeads' record, manifest index index) given its cone: the one it had if its model is the same
 --     (its carrier carried again on the new record), else a new one (the old destroyed). A head with no lens, core beam
---     or core attachments gets none, warned once per head. Its SpotLight's Range is held to the lens's height over the
---     floor (ConeShape.spotRange), since the built light casts no shadows and would light the levels below
+--     or core attachments gets none, warned once per head. Its SpotLight is off from now on (StadiumHeads.light keeps it
+--     off with values.cones)
 --   StadiumCones.drop(cones, index)
 --     that head's cone destroyed (it left the rig)
 --   StadiumCones.update(cones, index, h, moved, dt, parts, frames, seq)
 --     after StadiumHeads.step and light: the cone's light from h.lit (the ribbons on while lit, their Color the head's
---     colour and Transparency seq(coneT, level); the patch discs' Color the head's colour and their Transparency
---     ConeShape.transparency of patchT and patchHaloT at the level), each written only when the level step or colour
+--     colour and Transparency seq(coneT, level); the wedges' Color the head's colour and their Transparency the
+--     level's gradient), each written only when the level step or colour
 --     changes. While lit it casts workspace:Raycast from the lens along the axis for coneReach when the head moved
 --     this frame (moved: StadiumHeads.step's answer) or coneRefresh seconds after its last cast or on its first lit
 --     frame. Each ribbon has its own length, the smallest of coneReach, its stop on the plan's floor plane (world Y
---     floorY, normal up, always) and its stop on the axis hit's plane (when there is a hit), by ConeShape.planeLength at
+--     floorY plus lift, normal up, always, so no attachment reaches the floor's surface) and its stop on the axis hit's plane (when there is a hit), by ConeShape.planeLength at
 --     its far edge's two corners, so no ribbon is drawn under either; a high-side ribbon runs on past the axis's length
 --     to the plane. A ribbon's far attachment and width are written at once when its length is shorter than the one
 --     written, so its far edge is never under a plane, and when longer only once it grew by coneStep or more. With
---     a hit the patch's frames go into parts and frames and its sizes are written when either diameter moved by coneStep
---     or more; with none the patch is hidden
+--     a hit on an upward face (ConeShape.landsOn at ConeShape.LAND_MIN_NY) the pool's frame goes into parts and frames and
+--     its fan is written when either diameter moved by coneStep or more; with no hit or any other face every wedge is
+--     disabled and the pool stays where it was
 --   StadiumCones.dark(cones, index)
---     the ribbons off and the patch hidden (the head is dark)
+--     the ribbons and the wedges off (the head is dark)
 --   StadiumCones.close(cones, heads)
 --     every cone destroyed, each carrier first taken off its head (heads: StadiumRig's by index), and the folder
--- Allocation per frame: none but the patches' and moved heads' frames; the colour sequence once per colour change.
+-- Allocation per frame: none but the pools' and moved heads' frames and a fan's frames when its size moved a step; the
+-- colour sequence once per colour change.
 -- State: each Cones record's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.StadiumCones.
 -- Mirror of studio/club/client/StadiumCones.luau. Test: studio/club/tests/stadium_render.luau.
 local BeamCast = require("./BeamCast")
@@ -58,21 +63,19 @@ type Head = StadiumHeads.Head
 -- document which axis a FaceCamera-off Beam faces, so the choice is held here alone; the Y axis (the attachment's
 -- UpVector, its SecondaryAxis). The Play run checks it: a wrong axis shows ribbons edge-on round the axis
 local FACE_AXIS: ConeShape.Axis = ConeShape.Axis.Y
--- the patch discs' mesh: a SpecialMesh Sphere fills its part's Size on each axis (an ellipsoid), so a flat part reads as
--- an elliptic disc with no axis convention to get wrong (a Part's own Cylinder and Ball keep a round section). The
--- Play run checks it
-local PATCH_MESH = Enum.MeshType.Sphere
 local HIDDEN = 1 -- a part's Transparency when fully see-through (Roblox's top)
 local NEVER = -1 -- a written level, channel or size no cone ever has, so the first write always lands
 local UP = Vector3.new(0, 1, 0) -- the plan floor's normal
+-- a pool's normal and its X in its own part's space: the part's Y is the surface's normal, its X the beam's lean
+local POOL_NORMAL: ConeShape.Vec = table.freeze({ x = 0, y = 1, z = 0 })
+local POOL_LEAN: ConeShape.Vec = table.freeze({ x = 1, y = 0, z = 0 })
 
 -- the venue's cone values (StadiumRig's deps.cones; VenueRigSession reads them from VenueBeams): angle the full opening
 -- (degrees), count the ribbons, reach (studs) the length with no hit, refresh (seconds) a still head's casts, step
--- (studs) the least growth in a length, or change in a size, written, brightness the ribbons' Beam.Brightness, coneT, patchT
--- and haloT the ribbons', patch core's and halo's transparency at a full level, haloScale the halo's radius over the core's,
--- lift and thick (studs) the patch's lift
--- off the surface and its thickness, stretchMax the ellipse's stretch at most, floorY the world height of the venue's
--- plan floor
+-- (studs) the least growth in a length, or change in a size, written, brightness the ribbons' Beam.Brightness, coneT the
+-- ribbons' transparency at a full level, patchT and haloT the pool's at its centre and at the cone's own radius, haloScale
+-- its rim radius over the cone's own, lift and thick (studs) its lift off the surface (and the ribbons' off the plan floor)
+-- and its part's size, stretchMax the ellipse's stretch at most, floorY the world height of the venue's plan floor
 export type Values = {
 	angle: number,
 	count: number,
@@ -105,9 +108,11 @@ export type Cone = {
 	dir: Vector3,
 	r0: number,
 	tanHalf: number,
-	core: Part,
-	halo: Part,
-	-- what was last written: each ribbon's length, the core disc's diameters, the level, the colour, the discs' transparency
+	pool: Part,
+	wedges: { Beam },
+	rims: { Attachment },
+	-- what was last written: each ribbon's length, the pool's cone-radius diameters, the level, the colour, the level the
+	-- wedges' gradient shows and whether they are on
 	lengths: { number },
 	major: number,
 	minor: number,
@@ -115,8 +120,8 @@ export type Cone = {
 	r: number,
 	g: number,
 	b: number,
-	coreT: number,
-	haloT: number,
+	poolLevel: number,
+	shown: boolean,
 	hit: boolean,
 	since: number,
 	due: boolean,
@@ -128,6 +133,8 @@ export type Cones = {
 	params: RaycastParams,
 	values: Values,
 	byIndex: { [number]: Cone },
+	-- the pool's gradient by level step, each made once
+	poolSeqs: { [number]: NumberSequence },
 	warn: StadiumHeads.Warn,
 }
 
@@ -145,8 +152,16 @@ function StadiumCones.new(root: Instance, values: Values, warn: StadiumHeads.War
 	folder.Parent = workspace
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	local cones: Cones =
-		{ root = root, bodies = bodies, folder = folder, params = params, values = values, byIndex = {}, warn = warn }
+	local cones: Cones = {
+		root = root,
+		bodies = bodies,
+		folder = folder,
+		params = params,
+		values = values,
+		byIndex = {},
+		poolSeqs = {},
+		warn = warn,
+	}
 	StadiumCones.relist(cones)
 	return cones
 end
@@ -190,15 +205,18 @@ local function part(size: Vector3, frame: CFrame, name: string): Part
 	return p
 end
 
--- a patch disc under the carrier: Neon, its mesh filling its Size
-local function disc(carrier: Part, frame: CFrame, thick: number, name: string): Part
-	local p = part(Vector3.new(thick, thick, thick), frame, name)
-	p.Material = Enum.Material.Neon
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = PATCH_MESH
-	mesh.Parent = p
-	p.Parent = carrier
-	return p
+-- a new Beam dressed as the core beam, the venue's brightness, one that stays off until lit
+local function dressed(core: Beam, values: Values): Beam
+	local b = Instance.new("Beam")
+	b.FaceCamera = false
+	b.CurveSize0, b.CurveSize1 = 0, 0
+	b.LightEmission, b.LightInfluence, b.Brightness, b.ZOffset =
+		core.LightEmission, core.LightInfluence, values.brightness, core.ZOffset
+	b.Texture, b.TextureLength, b.TextureMode, b.TextureSpeed =
+		core.Texture, core.TextureLength, core.TextureMode, core.TextureSpeed
+	b.Color, b.Transparency = core.Color, core.Transparency
+	b.Enabled = false
+	return b
 end
 
 -- one ribbon: its two attachments at the lens's ring (its far one put by length) and its Beam, like the core
@@ -212,17 +230,9 @@ local function ribbon(c: Cone, core: Beam, r: ConeShape.Ribbon, k: number, value
 	local far = Instance.new("Attachment")
 	far.CFrame = CFrame.fromMatrix(c.origin + c.dir * values.reach, x, y)
 	far.Parent = c.carrier
-	local b = Instance.new("Beam")
-	b.FaceCamera = false
+	local b = dressed(core, values)
 	b.Segments = 1
-	b.CurveSize0, b.CurveSize1 = 0, 0
-	b.LightEmission, b.LightInfluence, b.Brightness, b.ZOffset =
-		core.LightEmission, core.LightInfluence, values.brightness, core.ZOffset
-	b.Texture, b.TextureLength, b.TextureMode, b.TextureSpeed =
-		core.Texture, core.TextureLength, core.TextureMode, core.TextureSpeed
-	b.Color, b.Transparency = core.Color, core.Transparency
 	b.Width0 = ConeShape.chord(c.r0, values.count)
-	b.Enabled = false
 	b.Attachment0, b.Attachment1 = near, far
 	b.Parent = c.carrier
 	c.radials[k], c.far[k], c.beams[k] = radial, far, b
@@ -237,6 +247,36 @@ local function lengthen(c: Cone, k: number, length: number, values: Values)
 	c.beams[k].Width1 = ConeShape.chord(r1, values.count)
 end
 
+-- an attachment's frame in the pool's part at (x, z) on the surface, its X along (dx, dz) and FACE_AXIS the surface's normal
+local function onPool(x: number, z: number, along: ConeShape.Vec): CFrame
+	local ax, ay = ConeShape.faceAxes(FACE_AXIS, POOL_NORMAL, along)
+	return CFrame.fromMatrix(Vector3.new(x, 0, z), Vector3.new(ax.x, ax.y, ax.z), Vector3.new(ay.x, ay.y, ay.z))
+end
+
+-- the pool's see-through part under the carrier, holding its fan of wedges, each off until the cone lands
+local function fan(carrier: Part, core: Beam, frame: CFrame, values: Values): (Part, { Beam }, { Attachment })
+	local thick = values.thick
+	local pool = part(Vector3.new(thick, thick, thick), frame, StadiumRigNames.Pool)
+	local centre = Instance.new("Attachment")
+	centre.CFrame = onPool(0, 0, POOL_LEAN)
+	centre.Parent = pool
+	local wedges: { Beam } = table.create(ConeShape.POOL_WEDGES)
+	local rims: { Attachment } = table.create(ConeShape.POOL_WEDGES)
+	for k = 1, ConeShape.POOL_WEDGES do
+		local rim = Instance.new("Attachment")
+		rim.CFrame = onPool(0, 0, POOL_LEAN)
+		rim.Parent = pool
+		local b = dressed(core, values)
+		b.Segments = ConeShape.POOL_SEGMENTS
+		b.Width0, b.Width1 = 0, 0
+		b.Attachment0, b.Attachment1 = centre, rim
+		b.Parent = pool
+		wedges[k], rims[k] = b, rim
+	end
+	pool.Parent = carrier
+	return pool, wedges, rims
+end
+
 -- a new cone for h: its carrier at the lens, its ribbons and its patch, or nil (warned)
 local function make(cones: Cones, h: Head): Cone?
 	local lens, origin, dir, offset = axisOf(cones, h)
@@ -247,6 +287,7 @@ local function make(cones: Cones, h: Head): Cone?
 	local values = cones.values
 	local frame = StadiumHeads.tiltFrame(h) * offset
 	local carrier = part(lens.Size, frame, h.model.Name)
+	local pool, wedges, rims = fan(carrier, core, frame, values)
 	local c: Cone = {
 		model = h.model,
 		carrier = carrier,
@@ -260,8 +301,9 @@ local function make(cones: Cones, h: Head): Cone?
 		dir = dir,
 		r0 = core.Width0 / 2,
 		tanHalf = ConeShape.tanHalf(values.angle),
-		core = disc(carrier, frame, values.thick, StadiumRigNames.Patch.Core),
-		halo = disc(carrier, frame, values.thick, StadiumRigNames.Patch.Halo),
+		pool = pool,
+		wedges = wedges,
+		rims = rims,
 		lengths = table.create(values.count),
 		major = NEVER,
 		minor = NEVER,
@@ -269,8 +311,8 @@ local function make(cones: Cones, h: Head): Cone?
 		r = NEVER,
 		g = NEVER,
 		b = NEVER,
-		coreT = HIDDEN,
-		haloT = HIDDEN,
+		poolLevel = NEVER,
+		shown = false,
 		hit = false,
 		since = 0,
 		due = true,
@@ -285,9 +327,8 @@ local function make(cones: Cones, h: Head): Cone?
 end
 
 function StadiumCones.bind(cones: Cones, index: number, h: Head)
-	local spot, spotLens = h.spot, h.lens
-	if spot ~= nil and spotLens ~= nil then
-		spot.Range = ConeShape.spotRange(spot.Range, spotLens.CFrame.Position.Y, cones.values.floorY)
+	if h.spot ~= nil then
+		h.spot.Enabled = false
 	end
 	local old = cones.byIndex[index]
 	local same = old ~= nil and old.model == h.model
@@ -312,22 +353,42 @@ function StadiumCones.drop(cones: Cones, index: number)
 	end
 end
 
--- the patch shown at the cone's level while it has a hit, else hidden; each disc written only when it changes
-local function show(c: Cone, values: Values)
-	local shown = c.hit and c.level > 0
-	local coreT = if shown then ConeShape.transparency(values.patchT, c.level) else HIDDEN
-	local haloT = if shown then ConeShape.transparency(values.haloT, c.level) else HIDDEN
-	if coreT ~= c.coreT then
-		c.coreT = coreT
-		c.core.Transparency = coreT
+-- the pool's gradient at a level step, made once
+local function poolSeq(cones: Cones, level: number): NumberSequence
+	local found: NumberSequence? = cones.poolSeqs[level]
+	if found ~= nil then
+		return found
 	end
-	if haloT ~= c.haloT then
-		c.haloT = haloT
-		c.halo.Transparency = haloT
+	local v = cones.values
+	local keys = ConeShape.poolKeys(v.patchT, v.haloT, 1 / v.haloScale, level)
+	local points: { NumberSequenceKeypoint } = table.create(#keys)
+	for i, key in keys do
+		points[i] = NumberSequenceKeypoint.new(key.time, key.value)
+	end
+	local made = NumberSequence.new(points)
+	cones.poolSeqs[level] = made
+	return made
+end
+
+-- the wedges on at the cone's level while it landed on an upward face, else off; each written only when it changes
+local function show(cones: Cones, c: Cone)
+	local shown = c.hit and c.level > 0
+	if shown and c.poolLevel ~= c.level then
+		c.poolLevel = c.level
+		local s = poolSeq(cones, c.level)
+		for _, w in c.wedges do
+			w.Transparency = s
+		end
+	end
+	if shown ~= c.shown then
+		c.shown = shown
+		for _, w in c.wedges do
+			w.Enabled = shown
+		end
 	end
 end
 
--- the ribbons' level and the head's colour on the ribbons and the patch, each written only when it moved a step
+-- the ribbons' level and the head's colour on the ribbons and the wedges, each written only when it moved a step
 local function light(c: Cone, lit: FixturePose.Light, values: Values, seq: StadiumHeads.Seq)
 	local level = if lit.on then lit.level else 0
 	if level ~= c.level then
@@ -349,10 +410,21 @@ local function light(c: Cone, lit: FixturePose.Light, values: Values, seq: Stadi
 	for _, b in c.beams do
 		b.Color = s
 	end
-	c.core.Color, c.halo.Color = colour, colour
+	for _, w in c.wedges do
+		w.Color = s
+	end
 end
 
--- the patch's sizes (when a diameter moved a step) and its two frames on the surface hit
+-- the fan on the ellipse of the rim's semi-axes a (along the pool's X) and b
+local function spread(c: Cone, a: number, b: number)
+	for k, rim in c.rims do
+		local dx, dz, length, width = ConeShape.wedge(a, b, k, ConeShape.POOL_WEDGES)
+		rim.CFrame = onPool(dx * length, dz * length, { x = dx, y = 0, z = dz })
+		c.wedges[k].Width1 = width
+	end
+end
+
+-- the fan's sizes (when a diameter moved a step) and the pool's frame on the surface hit
 local function patch(c: Cone, result: RaycastResult, dir: Vector3, parts: { BasePart }, frames: { CFrame }, v: Values)
 	local n = result.Normal
 	local stretch = ConeShape.stretch(dir.X, dir.Y, dir.Z, n.X, n.Y, n.Z, v.stretchMax)
@@ -360,16 +432,11 @@ local function patch(c: Cone, result: RaycastResult, dir: Vector3, parts: { Base
 	local major = minor * stretch
 	if math.abs(major - c.major) >= v.step or math.abs(minor - c.minor) >= v.step then
 		c.major, c.minor = major, minor
-		c.core.Size = Vector3.new(major, v.thick, minor)
-		c.halo.Size = Vector3.new(major * v.haloScale, v.thick, minor * v.haloScale)
+		spread(c, major * v.haloScale / 2, minor * v.haloScale / 2)
 	end
 	local lean = Vector3.new(ConeShape.lean(dir.X, dir.Y, dir.Z, n.X, n.Y, n.Z))
-	-- the halo's middle half its thickness over the lift, the core's one thickness higher
-	local base = result.Position + n * (v.lift + v.thick / 2)
-	table.insert(parts, c.halo)
-	table.insert(frames, CFrame.fromMatrix(base, lean, n))
-	table.insert(parts, c.core)
-	table.insert(frames, CFrame.fromMatrix(base + n * v.thick, lean, n))
+	table.insert(parts, c.pool)
+	table.insert(frames, CFrame.fromMatrix(result.Position + n * v.lift, lean, n))
 end
 
 -- each corner's length held to its stop on a plane: normal the plane's unit normal in the lens's space, gap and along
@@ -391,7 +458,7 @@ local function fit(c: Cone, lens: CFrame, from: Vector3, dir: Vector3, result: R
 	for k in c.limits do
 		c.limits[k] = v.reach
 	end
-	clip(c, v.floorY - from.Y, dir.Y, inFrame(lens, from, c.origin, UP))
+	clip(c, v.floorY + v.lift - from.Y, dir.Y, inFrame(lens, from, c.origin, UP))
 	if result ~= nil then
 		local n = result.Normal
 		local to = result.Position - from
@@ -406,7 +473,8 @@ local function fit(c: Cone, lens: CFrame, from: Vector3, dir: Vector3, result: R
 	end
 end
 
--- the ribbons' lengths and the patch from a cast along the axis this frame
+-- the ribbons' lengths and the pool from a cast along the axis this frame; the ribbons stop on any hit's plane, the pool
+-- lands only on an upward face
 local function cast(cones: Cones, c: Cone, h: Head, parts: { BasePart }, frames: { CFrame })
 	local v = cones.values
 	local lens = StadiumHeads.tiltFrame(h) * c.offset
@@ -414,8 +482,9 @@ local function cast(cones: Cones, c: Cone, h: Head, parts: { BasePart }, frames:
 	local dir = lens * (c.origin + c.dir) - from
 	local result = workspace:Raycast(from, dir * v.reach, cones.params)
 	fit(c, lens, from, dir, result, v)
-	c.hit = result ~= nil
-	if result ~= nil then
+	local landed = result ~= nil and ConeShape.landsOn(result.Normal.Y, ConeShape.LAND_MIN_NY)
+	c.hit = landed
+	if result ~= nil and landed then
 		patch(c, result, dir, parts, frames, v)
 	end
 end
@@ -445,7 +514,7 @@ function StadiumCones.update(
 	else
 		c.due = true
 	end
-	show(c, values)
+	show(cones, c)
 end
 
 function StadiumCones.dark(cones: Cones, index: number)
@@ -460,7 +529,7 @@ function StadiumCones.dark(cones: Cones, index: number)
 		end
 	end
 	c.due = true
-	show(c, cones.values)
+	show(cones, c)
 end
 
 function StadiumCones.close(cones: Cones, heads: { [number]: Head })

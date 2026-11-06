@@ -35,16 +35,19 @@
 --   the drawn cones (brief 44, StadiumCones over the session with hanmadang's Beams, every cone value set): every bound
 --     head has its carrier with N ribbons (the Beams' ConeBeams) and 2N attachments in the client cones folder outside
 --     the rig, each ribbon's Brightness the Beams' ConeBrightness, the built core and glow beams off while lit, the
---     SpotLight's Angle the Beams' HeadAngle whatever an intent's beamWidth says and its Range held to the lens's height over the plan's floor; the raycast excludes the rig, that folder, every character and the NPC
+--     SpotLight off while lit and its Angle the Beams' HeadAngle whatever an intent's beamWidth says; the raycast excludes the rig, that folder, every character and the NPC
 --     body folders, so a character under the axis isn't its hit plane; over a stubbed floor at
---     the plan's a head at rest gets a cone whose far end reaches the hit (within ConeStep) and a patch at the hit, lifted
---     and sized from the cone; at full tilt, aimed above level with no hit, the cone is ConeReach long and the patch
---     hidden; aimed down with no hit it stops at the plan's floor, patch hidden; at rest, 45 degrees and full down every
---     far corner of every ribbon is on or above the surface, the floor's or a raised hit's, with a leaning head's high
---     ribbons past its axis's hit and its low ones short of it; a leaning head's patch follows it as it pans, on its
---     axis's hit; with no Plan a venue warns once and draws no cones; a dark frame
---     turns the ribbons off and hides the patches; the lasers draw at the Beams' LaserWidth times today's width, the
---     Beams' LaserBrightness and LaserEmission; stop destroys every cone, the folder, and moves none of them;
+--     the plan's a head at rest gets a cone whose far end reaches the hit (within ConeStep) and a pool of POOL_WEDGES wedges
+--     at the hit, lifted, sized from the cone, its gradient ending at exactly 1 at every level, with no disc part left; at
+--     full tilt, aimed above level with no hit, the cone is ConeReach long and the pool hidden; aimed down with no hit it
+--     stops PatchLift over the plan's floor, pool hidden; at rest, 45 degrees and full down every far corner of every
+--     ribbon is on or above the surface, PatchLift over the floor or on a raised hit, with a leaning head's high
+--     ribbons past its axis's hit and its low ones short of it; a leaning head's pool follows it as it pans, on its
+--     axis's hit, an ellipse along its lean; a stubbed vertical hit hides the pool and doesn't move it, the ribbons still
+--     stop on its plane, and a following floor hit shows it again; with no Plan a venue warns once and draws no cones; a
+--     dark frame turns the ribbons off and hides the pools, and under reduce motion the fan follows the same level (level 0
+--     hides it); the lasers draw at the Beams' LaserWidth times today's width, the
+--     Beams' LaserBrightness and LaserEmission; stop destroys every cone, its pool, the folder, and moves none of them;
 --   the bowl's haze (brief 44, StadiumHaze over the session with hanmadang's Haze and its Plan module found in the shared
 --     folder): at start its folder is under workspace with one cell per StadiumHazePlan cell, each emitter at the thin
 --     rate; it stays thin with no energy, its rates rise frame by frame at an energy of 1, fall back to thin with no
@@ -1072,9 +1075,19 @@ local FLOOR_Y = SeoulShowPlan.Root.z + SeoulShowPlan.Production.Spots.Floor.Z
 local floorStub: number? = FLOOR_Y
 -- a character under every head's axis while set: the surface a cast meets unless its params exclude the character
 local standingY: number? = nil
+-- while set, every cast hits a vertical face this many studs along its axis, facing back along the axis's bearing
+local wallStub: number? = nil
 local casts: { any } = {}
 rawset(Mock.workspace, "Raycast", function(_, origin: any, dir: any, params: any): any
 	table.insert(casts, params)
+	if wallStub ~= nil then
+		local along = dir.Unit
+		return {
+			Position = origin + along * wallStub,
+			Normal = Vector3Mock.new(-along.X, 0, -along.Z).Unit,
+			Distance = wallStub,
+		}
+	end
 	local surface = floorStub
 	if standingY ~= nil and table.find(params.FilterDescendantsInstances, standing) == nil then
 		surface = standingY
@@ -1160,7 +1173,8 @@ check(
 	comfort.reduceMotion == true and comfort.flashMaxRate == venue.Show.Flash.MaxRate,
 	"the comfort record is the player's and the venue's"
 )
-check(spotOf(lens1).Enabled == true, "the session lights the heads from the session frame")
+check(spotOf(lens1).Brightness > 0, "the session lights the heads from the session frame")
+check(spotOf(lens1).Enabled == false, "a head's SpotLight stays off while the cones draw")
 check(busAt(GLOW), "under reduce motion every head's BASELINE level on the bus is the cones' Glow")
 music.TimePosition = 11
 render:Fire(1)
@@ -1180,7 +1194,7 @@ check(next(bus.heads) == nil, "no music clears the bus's heads")
 check(#Mock.warnings == 1, `no music warns once ({#Mock.warnings})`)
 tagAdded:Fire(music)
 render:Fire(1)
-check(#inputs == steps + 1 and spotOf(lens1).Enabled == true, "the music back, the rig runs again")
+check(#inputs == steps + 1 and spotOf(lens1).Brightness > 0, "the music back, the rig runs again")
 check(hazeAt(0), "the haze stays thin with no energy")
 
 -- the haze thickens with the frame's energy and thins with no music
@@ -1203,7 +1217,38 @@ tagAdded:Fire(music)
 
 -- ---------------------------------------------------------------- the drawn cones (the session's)
 local conesFolder = Mock.workspace:FindFirstChild(StadiumRigNames.ConesFolder)
-local P = StadiumRigNames.Patch
+local P = StadiumRigNames.Pool
+-- a carrier's pool part, its wedge Beams and the rim attachments' frames in the part
+local function poolOf(carrier: any): any
+	return carrier:FindFirstChild(P)
+end
+local function wedgesOf(carrier: any): { any }
+	local out = {}
+	for _, c in poolOf(carrier):GetChildren() do
+		if c.ClassName == "Beam" then
+			table.insert(out, c)
+		end
+	end
+	return out
+end
+local function poolHidden(carrier: any): boolean
+	local wedges = wedgesOf(carrier)
+	for _, w in wedges do
+		if w.Enabled then
+			return false
+		end
+	end
+	return #wedges == ConeShape.POOL_WEDGES
+end
+local function poolShown(carrier: any): boolean
+	local wedges = wedgesOf(carrier)
+	for _, w in wedges do
+		if not w.Enabled then
+			return false
+		end
+	end
+	return #wedges == ConeShape.POOL_WEDGES
+end
 -- a head's carrier (by its model's name), its lens's core beam start in the world and its beam's world direction
 local function carrierOf(key: string): any
 	return if conesFolder ~= nil then conesFolder:FindFirstChild(key) else nil
@@ -1249,18 +1294,37 @@ local shaped = allHeads(function(_, carrier: any): boolean
 		beams += if c.ClassName == "Beam" then 1 else 0
 		atts += if c.ClassName == "Attachment" then 1 else 0
 	end
+	local pool = poolOf(carrier)
 	return beams == B.ConeBeams
 		and atts == 2 * B.ConeBeams
 		and not carrier:IsDescendantOf(rigModel)
-		and carrier:FindFirstChild(P.Core) ~= nil
-		and carrier:FindFirstChild(P.Halo) ~= nil
+		and pool ~= nil
+		and #carrier:GetChildren() == beams + atts + 1
 end)
-check(shaped, `every bound head has its carrier with {B.ConeBeams} ribbons and its patch, outside the rig`)
+check(shaped, `every bound head has its carrier with {B.ConeBeams} ribbons and its pool, outside the rig`)
+local fanned = allHeads(function(_, carrier: any): boolean
+	local pool, wedges = poolOf(carrier), wedgesOf(carrier)
+	local centre = wedges[1].Attachment0
+	local ok = #wedges == ConeShape.POOL_WEDGES
+		and #pool:GetChildren() == 2 * ConeShape.POOL_WEDGES + 1
+		and centre.Parent == pool
+	for _, w in wedges do
+		ok = ok
+			and w.FaceCamera == false
+			and w.Attachment0 == centre
+			and w.Attachment1.Parent == pool
+			and w.Segments == ConeShape.POOL_SEGMENTS
+			and w.Width0 == 0
+			and w.Brightness == B.ConeBrightness
+	end
+	return ok
+end)
+check(fanned, `each pool is a fan of {ConeShape.POOL_WEDGES} wedges from one centre, FaceCamera off, Width0 0`)
 local litCones, builtOff, angled = true, true, true
 for _, f in manifest.fixtures do
 	local _, _, _, lens = headParts(f.bindingKey)
 	local spot, beams = spotOf(lens), beamsOf(lens)
-	builtOff = builtOff and spot.Enabled == true and beams[1].Enabled == false and beams[2].Enabled == false
+	builtOff = builtOff and spot.Enabled == false and beams[1].Enabled == false and beams[2].Enabled == false
 	angled = angled and spot.Angle == B.HeadAngle
 	local carrier = carrierOf(f.bindingKey)
 	for _, c in if carrier ~= nil then carrier:GetChildren() else {} do
@@ -1274,7 +1338,7 @@ for _, f in manifest.fixtures do
 	end
 end
 check(litCones, "every ribbon is lit at the Beams' ConeBrightness and ConeT, FaceCamera off")
-check(builtOff, "the built core and glow beams stay off while the head is lit")
+check(builtOff, "every head's SpotLight and its built core and glow beams stay off while the head is lit")
 check(angled, "every SpotLight's Angle is the Beams' HeadAngle")
 frame = aimAll(0, 0, 1, { beamWidth = math.rad(B.HeadAngle * 2) })
 render:Fire(1)
@@ -1286,20 +1350,6 @@ end
 check(widthIgnored, "with cones an intent's beamWidth leaves the SpotLight at the Beams' HeadAngle")
 frame = aimAll(0, 0, 1)
 render:Fire(1)
-local rangeOk, heldRanges, keptRanges = true, 0, 0
-local builtRange = Kit.Light.ClubHead.Range
-for _, f in manifest.fixtures do
-	local _, _, _, lens = headParts(f.bindingKey)
-	local height = builtCF[lens].Position.Y - FLOOR_Y
-	rangeOk = rangeOk and math.abs(spotOf(lens).Range - math.min(builtRange, height)) < EPS
-	heldRanges += if height < builtRange then 1 else 0
-	keptRanges += if height >= builtRange then 1 else 0
-end
-check(rangeOk, "every SpotLight's Range is its built one, held to its lens's height over the plan's floor")
-check(
-	heldRanges > 0 and keptRanges > 0,
-	`low pylon heads are held and high heads keep theirs ({heldRanges}, {keptRanges})`
-)
 local excludes = casts[1] ~= nil and casts[1].FilterDescendantsInstances or {}
 check(
 	#casts > 0 and table.find(excludes, rigModel) ~= nil and table.find(excludes, conesFolder) ~= nil,
@@ -1313,50 +1363,63 @@ render:Fire(1)
 render:Fire(1)
 local reachOk = allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
 	local from = axisOf(f.bindingKey)
-	return math.abs((farMiddle(carrier) - from).Magnitude - B.ConeReach) <= B.ConeStep
-		and carrier:FindFirstChild(P.Core).Transparency == 1
-		and carrier:FindFirstChild(P.Halo).Transparency == 1
+	return math.abs((farMiddle(carrier) - from).Magnitude - B.ConeReach) <= B.ConeStep and poolHidden(carrier)
 end)
-check(reachOk, "at full tilt with no hit the cone is ConeReach long and the patch hidden")
+check(reachOk, "at full tilt with no hit the cone is ConeReach long and the pool hidden")
 
 -- at rest (straight down) over the floor
 frame = aimAll(REST.pan, REST.tilt, 1)
 render:Fire(1)
 render:Fire(1)
-local lifted = B.PatchLift + B.PatchThick * 3 / 2
+local lifted = B.PatchLift
+-- a rim attachment's place in its pool's part
+local function rimOf(w: any): any
+	return w.Attachment1.CFrame.Position
+end
 local floorOk, patchOk, sizeOk = true, true, true
 allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
 	local from, dir = axisOf(f.bindingKey)
 	local t = (FLOOR_Y - from.Y) / dir.Y
 	local hit = from + dir * t
 	floorOk = floorOk and (farMiddle(carrier) - hit).Magnitude <= B.ConeStep
-	local core, halo = carrier:FindFirstChild(P.Core), carrier:FindFirstChild(P.Halo)
+	local expected = ConeShape.poolKeys(B.PatchT, B.PatchHaloT, 1 / B.PatchHaloScale, 1)
 	patchOk = patchOk
-		and (core.CFrame.Position - (hit + UP * lifted)).Magnitude < 1e-4
-		and math.abs(core.Transparency - ConeShape.transparency(B.PatchT, 1)) < EPS
-		and math.abs(halo.Transparency - ConeShape.transparency(B.PatchHaloT, 1)) < EPS
+		and (poolOf(carrier).CFrame.Position - (hit + UP * lifted)).Magnitude < 1e-4
+		and poolShown(carrier)
 	local r1 = ConeShape.farRadius(coreOf(f.bindingKey).Width0 / 2, B.HeadAngle, t)
-	sizeOk = sizeOk
-		and math.abs(core.Size.X - 2 * r1) <= B.ConeStep
-		and math.abs(core.Size.Z - 2 * r1) <= B.ConeStep
-		and math.abs(halo.Size.Z - 2 * r1 * B.PatchHaloScale) <= B.ConeStep * B.PatchHaloScale
-		and core.Size.Y == B.PatchThick
+	local rim = r1 * B.PatchHaloScale
+	local tolerance = B.ConeStep * B.PatchHaloScale
+	for _, w in wedgesOf(carrier) do
+		local keys = w.Transparency.Keypoints
+		patchOk = patchOk
+			and #keys == #expected
+			and math.abs(keys[1].Value - ConeShape.transparency(B.PatchT, 1)) < EPS
+			and keys[#keys].Value == 1
+			and keys[#keys].Time == 1
+		sizeOk = sizeOk
+			and math.abs(rimOf(w).Magnitude - ConeShape.apothem(rim, ConeShape.POOL_WEDGES)) <= tolerance
+			and math.abs(w.Width1 - ConeShape.chord(rim, ConeShape.POOL_WEDGES)) <= tolerance
+	end
 	return true
 end)
 check(floorOk, "a head at rest gets a cone whose far end reaches the floor's hit (within ConeStep)")
-check(patchOk, "its patch lies at the hit, lifted, at the Beams' PatchT and PatchHaloT")
-check(sizeOk, "the patch's core is the cone's far radius across (unstretched straight down), the halo PatchHaloScale")
+check(patchOk, "its pool lies at the hit, lifted, its gradient from the Beams' PatchT to exactly 1 at the rim")
+check(sizeOk, "the pool's rim is the cone's far radius times PatchHaloScale (unstretched straight down)")
 
--- leaning, then panned: the patch follows the axis's hit
+-- leaning, then panned: the pool follows the axis's hit
 local LEAN = 0.4
 local function patchesOnAxis(): (boolean, { [string]: any })
 	local at: { [string]: any } = {}
 	local ok = allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
 		local from, dir = axisOf(f.bindingKey)
 		local hit = from + dir * ((FLOOR_Y - from.Y) / dir.Y)
-		local core = carrier:FindFirstChild(P.Core)
-		at[f.bindingKey] = core.CFrame.Position
-		return (core.CFrame.Position - (hit + UP * lifted)).Magnitude < 1e-4 and core.Size.X > core.Size.Z
+		local pool = poolOf(carrier)
+		at[f.bindingKey] = pool.CFrame.Position
+		local alongX, alongZ = 0, 0
+		for _, w in wedgesOf(carrier) do
+			alongX, alongZ = math.max(alongX, math.abs(rimOf(w).X)), math.max(alongZ, math.abs(rimOf(w).Z))
+		end
+		return (pool.CFrame.Position - (hit + UP * lifted)).Magnitude < 1e-4 and alongX > alongZ and poolShown(carrier)
 	end)
 	return ok, at
 end
@@ -1372,8 +1435,8 @@ local followed = true
 for key, p in leanAt do
 	followed = followed and (panAt[key] - p).Magnitude > 1
 end
-check(leanOk and panOk, "a leaning head's patch lies on its axis's hit, stretched along its lean")
-check(followed, "the patch follows the head as it pans")
+check(leanOk and panOk, "a leaning head's pool lies on its axis's hit, an ellipse along its lean")
+check(followed, "the pool follows the head as it pans")
 
 -- a character under the axis: unlisted it would be the hit plane; a cast whose list holds it ends on the floor
 local CHARACTER_HEIGHT = 6
@@ -1382,7 +1445,7 @@ frame = aimAll(0.25, REST.tilt + LEAN, 1)
 render:Fire(1)
 render:Fire(1)
 local onCharacter = allHeads(function(_f: ShowTypes.Fixture, carrier: any): boolean
-	local y = carrier:FindFirstChild(P.Core).CFrame.Position.Y
+	local y = poolOf(carrier).CFrame.Position.Y
 	return math.abs(y - (FLOOR_Y + CHARACTER_HEIGHT + lifted)) < 1e-4
 end)
 check(onCharacter, "a character not in the list is the hit plane (the stand-in's ray stops on it)")
@@ -1391,7 +1454,7 @@ playerAdded:Fire(standingPlayer)
 frame = aimAll(0.5, REST.tilt + LEAN, 1)
 render:Fire(1)
 render:Fire(1)
-check((patchesOnAxis()), "a character under a cone's axis isn't its hit plane: the patch stays on the floor")
+check((patchesOnAxis()), "a character under a cone's axis isn't its hit plane: the pool stays on the floor")
 local coneList = casts[#casts].FilterDescendantsInstances
 check(table.find(coneList, standing) ~= nil, "the cones' raycast excludes every player's character")
 check(table.find(coneList, crowdRoot) ~= nil, "the cones' raycast excludes the venue's crowd folder")
@@ -1457,8 +1520,8 @@ for label, poseTilt in POSES do
 	floorStub = FLOOR_Y
 	local onFloor = lowestCorner(aimAll(0, poseTilt, 1))
 	check(
-		onFloor >= FLOOR_Y - UNDER_FLOOR and onFloor <= FLOOR_Y + OVER_FLOOR,
-		`{label} over the floor: the lowest far corner is on the floor ({onFloor - FLOOR_Y})`
+		onFloor >= FLOOR_Y + B.PatchLift - UNDER_FLOOR and onFloor <= FLOOR_Y + B.PatchLift + OVER_FLOOR,
+		`{label} over the floor: the lowest far corner is PatchLift over the floor ({onFloor - FLOOR_Y})`
 	)
 	floorStub = FLOOR_Y + RAISED
 	local onRaised = lowestCorner(aimAll(0, poseTilt, 1))
@@ -1469,14 +1532,14 @@ for label, poseTilt in POSES do
 	floorStub = nil
 	local noHit = lowestCorner(aimAll(0, poseTilt, 1))
 	check(
-		noHit >= FLOOR_Y - UNDER_FLOOR and noHit <= FLOOR_Y + OVER_FLOOR,
-		`{label} with no hit: the cone stops at the plan's floor, not ConeReach ({noHit - FLOOR_Y})`
+		noHit >= FLOOR_Y + B.PatchLift - UNDER_FLOOR and noHit <= FLOOR_Y + B.PatchLift + OVER_FLOOR,
+		`{label} with no hit: the cone stops PatchLift over the plan's floor, not ConeReach ({noHit - FLOOR_Y})`
 	)
 	check(
 		allHeads(function(_, carrier: any): boolean
-			return carrier:FindFirstChild(P.Core).Transparency == 1
+			return poolHidden(carrier)
 		end),
-		`{label} with no hit: the patch is hidden`
+		`{label} with no hit: the pool is hidden`
 	)
 end
 -- a slow sweep out to the widest lean and back: each frame a ribbon's length moves less than ConeStep, and no far corner of
@@ -1495,8 +1558,8 @@ for i = -SWEEP_FRAMES, SWEEP_FRAMES do
 	end)
 end
 check(
-	sweepLowest >= FLOOR_Y - UNDER_FLOOR,
-	`a slow sweep keeps every far corner on or over the floor ({sweepLowest - FLOOR_Y})`
+	sweepLowest >= FLOOR_Y + B.PatchLift - UNDER_FLOOR,
+	`a slow sweep keeps every far corner PatchLift or more over the floor ({sweepLowest - FLOOR_Y})`
 )
 lowestCorner(aimAll(0, TILT_45, 1))
 local spreadOk = allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
@@ -1510,6 +1573,72 @@ local spreadOk = allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
 end)
 check(spreadOk, "at 45 degrees each head's high ribbons run past its axis's hit and its low ones stop short of it")
 
+-- a vertical face under the axis: the pool hides where it was, the ribbons stop on the face's plane; the floor again shows it
+local WALL_AT = 5
+frame = aimAll(0, REST.tilt + LEAN, 1)
+render:Fire(1)
+render:Fire(1)
+local beforeWall: { [string]: any } = {}
+allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
+	beforeWall[f.bindingKey] = poolOf(carrier).CFrame.Position
+	return true
+end)
+wallStub = WALL_AT
+frame = aimAll(0.5, REST.tilt + LEAN, 1)
+render:Fire(1)
+render:Fire(1)
+local wallHidden, wallStill, wallStops, wallReached = true, true, true, true
+allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
+	wallHidden = wallHidden and poolHidden(carrier)
+	wallStill = wallStill and poolOf(carrier).CFrame.Position == beforeWall[f.bindingKey]
+	local from, dir = axisOf(f.bindingKey)
+	local face = from + dir * WALL_AT
+	local normal = Vector3Mock.new(-dir.X, 0, -dir.Z).Unit
+	local nearest = math.huge
+	eachRibbon(f, carrier, function(c0: any, c1: any)
+		nearest = math.min(nearest, vdot(c0 - face, normal), vdot(c1 - face, normal))
+	end)
+	wallStops = wallStops and nearest >= -UNDER_FLOOR
+	wallReached = wallReached and nearest <= OVER_FLOOR
+	return true
+end)
+check(wallHidden, "a vertical hit hides the pool: every wedge off")
+check(wallStill, "a vertical hit doesn't move the pool")
+check(wallStops and wallReached, "the ribbons still stop on a vertical hit's plane")
+wallStub = nil
+render:Fire(1)
+render:Fire(1)
+check((patchesOnAxis()), "a following floor hit shows the pool again, on its axis's hit")
+
+-- the fan follows the head's one level under reduce motion as without it: its gradient at the level, level 0 hides it
+local function fanAt(level: number, label: string)
+	frame = aimAll(REST.pan, REST.tilt, level)
+	render:Fire(1)
+	render:Fire(1)
+	local shown = FixturePose.level(level, STEPS)
+	local following = allHeads(function(_, carrier: any): boolean
+		if shown == 0 then
+			return poolHidden(carrier)
+		end
+		local keys = wedgesOf(carrier)[1].Transparency.Keypoints
+		return poolShown(carrier)
+			and math.abs(keys[1].Value - ConeShape.transparency(B.PatchT, shown)) < EPS
+			and keys[#keys].Value == 1
+	end)
+	check(following, `{label} at level {level}: the fan's gradient follows the level, ending at exactly 1, or it hides`)
+end
+for _, calm in { true, false } do
+	localPlayer:SetAttribute(Kit.House.ReduceMotion, calm)
+	local label = if calm then "reduce motion" else "full motion"
+	fanAt(1, label)
+	fanAt(0.5, label)
+	fanAt(0, label)
+end
+localPlayer:SetAttribute(Kit.House.ReduceMotion, true)
+frame = aimAll(REST.pan, REST.tilt, 1)
+render:Fire(1)
+render:Fire(1)
+
 -- a dark frame
 frame = { heads = {}, headCount = 0, room = nil, row = nil, accent = ACCENT_A } :: any
 render:Fire(1)
@@ -1519,9 +1648,9 @@ local darkOk = allHeads(function(_, carrier: any): boolean
 			return false
 		end
 	end
-	return carrier:FindFirstChild(P.Core).Transparency == 1 and carrier:FindFirstChild(P.Halo).Transparency == 1
+	return poolHidden(carrier)
 end)
-check(darkOk, "a dark frame turns every ribbon off and hides every patch")
+check(darkOk, "a dark frame turns every ribbon off and hides every pool")
 
 -- the lasers through the session: the Beams' width scale, brightness and emission
 frame = laserFrame(function(k: number): RoomTypes.LaserRay
@@ -1541,7 +1670,7 @@ check(brightest, `the lasers' Brightness is {B.LaserBrightness} and LightEmissio
 
 -- ---------------------------------------------------------------- the session's colours
 localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
--- whether head 1 shows the colour on its SpotLight, its cone's ribbons and its floor patch
+-- whether head 1 shows the colour on its SpotLight, its cone's ribbons and its pool's wedges
 local function headShows(v: ShowTypes.Vec3): boolean
 	local carrier = carrierOf(key1)
 	local ribbonsOk = true
@@ -1550,10 +1679,10 @@ local function headShows(v: ShowTypes.Vec3): boolean
 			ribbonsOk = ribbonsOk and shows(c.Color.Color, v)
 		end
 	end
-	return ribbonsOk
-		and shows(spotOf(lens1).Color, v)
-		and shows(carrier:FindFirstChild(P.Core).Color, v)
-		and shows(carrier:FindFirstChild(P.Halo).Color, v)
+	for _, w in wedgesOf(carrier) do
+		ribbonsOk = ribbonsOk and shows(w.Color.Color, v)
+	end
+	return ribbonsOk and shows(spotOf(lens1).Color, v)
 end
 frame = aimAll(REST.pan, REST.tilt, 1, { color = COLOURED })
 render:Fire(1)
@@ -1602,6 +1731,10 @@ render:Fire(1)
 check(bus.wash ~= nil and headShows(BLUE), "the music back, the wash again")
 
 local carriers = if conesFolder ~= nil then conesFolder:GetChildren() else {}
+local pools = {}
+for _, c in carriers do
+	table.insert(pools, poolOf(c))
+end
 local hazeBoxes = if hazeFolder ~= nil then hazeFolder:GetChildren() else {}
 s.scope:clean()
 s.release()
@@ -1616,7 +1749,10 @@ local gone = conesFolder ~= nil and conesFolder.Parent == nil and #carriers == #
 for _, c in carriers do
 	gone = gone and c.Parent == nil and table.find(lastMoved, c) == nil
 end
-check(gone, "stop destroys every cone and the folder, and moves none of them")
+for _, pool in pools do
+	gone = gone and not pool:IsDescendantOf(Mock.workspace) and table.find(lastMoved, pool) == nil
+end
+check(gone and #pools == #carriers, "stop destroys every cone, its pool and the folder, and moves none of them")
 check(live(render) == 0 and live(tagAdded) == 0 and live(tagRemoved) == 0, "stop disconnects the frame and the tags")
 check(live(added) == 0 and live(removing) == 0, "stop disconnects the rig's signals")
 check(VenueShows.of(venue.Id) == nil and stopped == 1, "stop clears the VenueShows entry and stops the warm-up")
