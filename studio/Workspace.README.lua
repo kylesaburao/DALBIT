@@ -1291,7 +1291,7 @@ ECLIPSE           The one zone exception, inside the club only (B3, F14;
                   over the floor it aims at. On a drop the heads flash
                   white where they point and the six strobes (ClubStrobe,
                   no shadows) flash straight down; flashes come at most
-                  FLASH_MAX_RATE (3) a second, the user's cap. The two
+                  FLASH_CAP_RATE a second, the user's cap. The two
                   lasers on the DJ stacks fan 7 blue Beam lines each: dark
                   between bursts, full through a burst, fading over
                   LASER_FADE; every beam tilts upward, stays at or above
@@ -1784,8 +1784,8 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   that frame (the loop's built colours exactly, the beams'
                   built widths). Under All, while RaveRig sets RaveFlash
                   (FlashOn seconds on each flash beat) ClubRig flashes the
-                  heads and strobes as on a drop, within FlashMaxRate (3 a
-                  second, the user's cap, at every level; a beat flash the cap
+                  heads and strobes as on a drop, within FLASH_CAP_RATE a
+                  second (the user's cap, at every level; a beat flash the cap
                   holds back is left out); RaveFlash carries the level's
                   FlashBoost, so those beat flashes, not a drop's own, light
                   the heads and strobes that many times as bright (Rave 1.15,
@@ -1798,7 +1798,7 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   on its cue map's first drop (the track's start with no
                   drop); any other on ClubRig's Beat onsets, re-anchored on
                   each drop. A phrase is 32 beats. A beat faster than
-                  FlashMaxRate is counted half time. The sections come from
+                  FLASH_CALM_RATE is counted half time. The sections come from
                   the cue map (ClubCues; a drop flagged peak runs at Event's
                   values), else from ClubRig's detector (its Drop and Burst):
                   drop (from a drop to the next break; a burst inside one
@@ -1933,9 +1933,7 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   with no map from SwellPeak of it to full with the swell. The
                   flash grid: Club half time (Step 2), Rave the
                   beat, Event the half-beat, each doubled until a step lasts 1
-                  / FLASH_MAX_RATE (CapMode "Rig", brief 18 item 42: at club
-                  tempos Event flashes on the beat, its double time in its
-                  faster sweeps and snaps and its density; "Cone" keeps the
+                  / FLASH_CAP_RATE (CapMode "Rig", brief 18 item 42; "Cone" keeps the
                   half-beat and gives each group a turn, so no cone flashes
                   faster than the cap). At most Cap of the cones flash in a
                   step (Club 0.35, Rave 0.5, Event 0.75, never under the
@@ -1983,7 +1981,7 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   already in it. The moment lasts MomentPhrases (one phrase, 8
                   bars) from the drop, every cone on at MomentBase and pulsing
                   to the flash peak (conePeak) every beat, doubled until a
-                  pulse lasts 1 / FLASH_MAX_RATE; its aims up at Air of the
+                  pulse lasts 1 / FLASH_CAP_RATE; its aims up at Air of the
                   heads' height. Then over MomentEaseBeats (two bars) each
                   head's aim blends on a half cosine from the shape's into
                   ClubRig's own scan target (ClubRave.bus.blend, read by
@@ -2560,7 +2558,7 @@ does not build them, so the Building snapshot is unchanged.
         DjGearVenue and DjGearConfig), DjScreens and DjScreenLevels (each DJ
         screen near the camera shows a level meter and a scrolling waveform
         from the venue's shared beat, both venues, Kit.DjScreens, held under
-        Kit.Detail.FLASH_MAX_RATE: a pulse decays and never fills its row),
+        Kit.Detail.FLASH_CALM_RATE: a pulse decays and never fills its row),
         VenueSignals (the level attribute and the clock), VenueLooks (a
         venue's look list by name), ClubLifeLevel and ClubLifeExtras
         (ECLIPSE's level and its extras), ClubLifeExit (the lift front's
@@ -4385,7 +4383,7 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
      lasers     Kit LASER_BEAMS, LASER_FAN, LASER_SWEEP, LASER_PERIOD,
                 LASER_TILT, LASER_TILT_PERIOD, LASER_WIDTH, LASER_T and
                 LASER_HEAD_CLEAR; derived LASER_FADE (MOTION_SMOOTH / 2,
-                at least 1 / FLASH_MAX_RATE), LASER_RISE, LASER_MIN_Z
+                at least 1 / FLASH_CALM_RATE), LASER_RISE, LASER_MIN_Z
                 (VIP_RISE + COUNTER_Z + AVATAR_H + LASER_HEAD_CLEAR) and
                 LASER_MAX_REACH (the club box's diagonal).
      pucks      PUCK_R, PUCK_H, PUCK_GAP, PUCK_SET and PUCK_REACH;
@@ -4393,7 +4391,7 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
      the rest   Plan CLUB_RIG_MIN_Z (twice AVATAR_H), CLUB_RIG_GRID (the
                 rigging grid the line arrays and the VIP speakers stand
                 on) and CLUB_ARRAYS; Kit HEAD_* (sizes, speeds, scan, the
-                VIP heads), FLASH_MAX_RATE, FLASH_ON, LEVEL_SMOOTH,
+                VIP heads), FLASH_MAX_RATE (the built attribute only), FLASH_ON, LEVEL_SMOOTH,
                 MOTION_SMOOTH, CLOCK_RESYNC, CLUB_PEAK_FALL, CLUB_QUIET,
                 LED_BASE, LED_PEAK, LED_KNEE and LED_DIM.
    Lights: every fixture builds its light (Kit.light from Kit.Light); no

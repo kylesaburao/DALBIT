@@ -340,6 +340,7 @@ local modules = {
 	VenueStep = VenueStep,
 	VenueColours = VenueColours,
 	["Show/ShowTypes"] = ShowTypes,
+	["Show/Comfort"] = require("../client/Show/Comfort"),
 	["Show/RoomNames"] = RoomNames,
 	["Show/RoomTypes"] = RoomTypes,
 	["../DalbitShared/BuildNames"] = BuildNames,
