@@ -293,6 +293,18 @@ function VenueShow.new(deps: Deps): Session
 				trackKey
 			)
 		end
+		local load = deps.prepared
+		if load ~= nil and logged ~= nil then
+			local data = load(trackKey)
+			if data == nil then
+				warnOnce("the shipped track has no prepared show; preparation rejected", trackKey)
+				return nil
+			end
+			local made = VenueTrack.hydrate(deps, data, comfort, warnOnce)
+			tracks[trackKey] = made
+			return made
+		end
+		warnOnce("development input uses the offline compiler for the requested track", trackKey)
 		local made = VenueTrack.compile(deps, trackKey, length, comfort, warnOnce)
 		tracks[trackKey] = made
 		return made

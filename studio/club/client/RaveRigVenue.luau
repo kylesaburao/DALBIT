@@ -55,6 +55,7 @@ local VenueBeams = require("./VenueBeams")
 local VenueShow = require("./VenueShow")
 local VenueStep = require("./VenueStep")
 local VenueTrack = require("./VenueTrack")
+local PreparedTracks = require("./PreparedTracks")
 local Kit = require("../DalbitShared/Kit")
 
 -- a venue's manifest builder module, typed by ECLIPSE's from its fixed place beside this module (a type only, never
@@ -153,27 +154,6 @@ local function hardOf(venue: Venue, warnOnce: ClubWarn.Warner): { string }
 	return hard
 end
 
--- every logged track compiled ahead of the frames, one a frame, until stopped
-local function warm(
-	session: VenueShow.Session,
-	tracks: { [string]: TrackAnalysis },
-	comfort: ShowTypes.ComfortPolicy,
-	stopped: { value: boolean }
-)
-	local keys: { string } = {}
-	for key in tracks do
-		table.insert(keys, key)
-	end
-	table.sort(keys)
-	for _, key in keys do
-		if stopped.value then
-			return
-		end
-		session.prepare(key, nil, comfort)
-		task.wait()
-	end
-end
-
 function RaveRigVenue.start(deps: Deps): Handle?
 	local venue = deps.venue
 	local warnOnce = ClubWarn.new(MODULE, deps.warn)
@@ -215,9 +195,10 @@ function RaveRigVenue.start(deps: Deps): Handle?
 		room = room,
 		trackCues = RaveShow.showCues(venue.Show.Cues, warnOnce),
 		warn = deps.warn,
+		prepared = function(key: string)
+			return PreparedTracks.get(deps.venueId, key)
+		end,
 	})
-	local stopped = { value = false }
-	task.defer(warm, session, tracks, comfort, stopped)
 	return {
 		session = session,
 		stepper = VenueStep.new(session, tracks, comfort),
@@ -227,9 +208,7 @@ function RaveRigVenue.start(deps: Deps): Handle?
 		room = room,
 		fixtures = fixtures,
 		comfort = comfort,
-		stop = function()
-			stopped.value = true
-		end,
+		stop = function() end,
 	}
 end
 

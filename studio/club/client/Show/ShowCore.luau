@@ -71,6 +71,7 @@ local CueFrame = require("./CueFrame")
 local Transitions = require("./Transitions")
 local HeadOnsets = require("./HeadOnsets")
 local Vec = require("./Vec")
+local PreparedShow = require("./PreparedShow")
 
 type ShowConfig = ShowTypes.ShowConfig
 type Show = ShowTypes.Show
@@ -212,13 +213,21 @@ end
 
 -- evaluateForced: each scene's forced cue compiled on its first ask and kept in this Show's own table, a failure
 -- kept too, so a scene compiles once and answers the same ever after
-local function forcedEvaluator(c: Compiled): (SceneId, number, ComfortPolicy, { FixtureIntent }) -> number
+local function forcedEvaluator(
+	c: Compiled,
+	ready: { [string]: Compiled }?
+): (SceneId, number, ComfortPolicy, { FixtureIntent }) -> number
 	local forced: { [string]: Outcome<Compiled> } = {}
+	if ready ~= nil then
+		for id, compiled in ready do
+			forced[id] = { ok = true, value = compiled }
+		end
+	end
 	local layers = capLayers()
 	return function(sceneId: SceneId, songTime: number, comfort: ComfortPolicy, out: { FixtureIntent }): number
 		local made = forced[sceneId]
 		if made == nil then
-			made = ShowCompile.forced(c, sceneId)
+			made = if ready ~= nil then fail(REASON.InvalidInput) else ShowCompile.forced(c, sceneId)
 			forced[sceneId] = made
 		end
 		local beat = BeatMap.beatAt(c.map, songTime)
@@ -264,6 +273,61 @@ function ShowCore.new(config: ShowConfig): Outcome<Show>
 		end,
 	})
 	return { ok = true, value = show }
+end
+
+-- Offline preparation retains the compiler as the single source of planning formulas.
+function ShowCore.prepare(config: ShowConfig): Outcome<PreparedShow.PreparedShow>
+	local checked = Manifest.validate(config.manifest)
+	local zones = ShowCompile.zonesOf(config)
+	if not checked.ok then
+		return fail(checked.reason)
+	end
+	if config.manifest.schemaVersion ~= ShowNames.SchemaVersion or not ShowCompile.valid(config, zones) then
+		return fail(REASON.InvalidInput)
+	end
+	local map = BeatMap.fromAnalysis(config.analysis)
+	if not map.ok then
+		return fail(map.reason)
+	end
+	local made = ShowCompile.compile(config, map.value, ShowCompile.zonesOf(config))
+	if not made.ok then
+		return fail(made.reason)
+	end
+	local c = made.value
+	local forced: { [SceneId]: ShowCompile.PreparedCompiled } = {}
+	for _, scene: SceneId in config.scenes do
+		local compiled = ShowCompile.forced(c, scene)
+		if not compiled.ok then
+			return fail(compiled.reason)
+		end
+		forced[scene] = ShowCompile.export(compiled.value)
+	end
+	return {
+		ok = true,
+		value = {
+			config = PreparedShow.config(config),
+			compiled = ShowCompile.export(c),
+			windows = Transitions.compile(c),
+			forced = forced,
+		},
+	}
+end
+
+function ShowCore.hydrate(data: PreparedShow.PreparedShow, baselineSource: ShowTypes.BaselineSource): Show
+	local config = PreparedShow.bindConfig(data.config, baselineSource)
+	local c = ShowCompile.hydrate(config, data.compiled)
+	local forced: { [string]: Compiled } = {}
+	for scene, saved in data.forced do
+		forced[scene] = ShowCompile.hydrate(config, saved)
+	end
+	return table.freeze({
+		score = c.score,
+		evaluate = evaluator(c, data.windows),
+		evaluateForced = forcedEvaluator(c, forced),
+		onsets = function(comfort: ComfortPolicy): Outcome<{ Onset }>
+			return HeadOnsets.fromCompiled(c, data.windows, comfort)
+		end,
+	})
 end
 
 return table.freeze(ShowCore)

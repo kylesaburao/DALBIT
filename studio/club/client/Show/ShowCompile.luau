@@ -65,6 +65,9 @@ type GroupSlot = SceneTypes.GroupSlot
 type Grouped = SceneTypes.Grouped
 type CompiledCue = SceneTypes.CompiledCue
 type PreparedScene = SceneTypes.PreparedScene
+type SceneContext = SceneTypes.SceneContext
+type SceneData = SceneTypes.PreparedFamilyScene
+type CueData = SceneTypes.PreparedFamilyCue
 
 -- one fixture's compiled constants; scan and orbit are nil without Aim (orbit also when ORBIT isn't listed or has a
 -- spec)
@@ -79,6 +82,8 @@ export type FixturePlan = {
 -- one spec cue: its family's cue at full motion and at the calm share, its envelope, the grouping's slots, which
 -- fixtures are lit, and the grouping's Downgraded reason
 export type SpecCue = {
+	fullData: CueData,
+	calmData: CueData,
 	full: CompiledCue,
 	calm: CompiledCue,
 	envelope: EnvelopeCue,
@@ -101,10 +106,36 @@ export type Compiled = {
 	fixtures: { FixturePlan },
 	cues: { CuePlan },
 	starts: { number },
+	scenes: { [string]: PreparedSpecScene },
 }
 
 -- a spec scene the cues play, prepared once
-type SpecScene = { spec: SceneSpec, grouped: Grouped, prepared: PreparedScene }
+export type PreparedSpecScene = { context: SceneContext, data: SceneData }
+type SpecScene = { spec: SceneSpec, grouped: Grouped, prepared: PreparedScene, saved: PreparedSpecScene }
+export type PreparedSpecCue = {
+	full: CueData,
+	calm: CueData,
+	envelope: EnvelopeCue,
+	slots: { GroupSlot },
+	lit: { boolean },
+	reason: Reason?,
+}
+export type PreparedCuePlan = {
+	cue: ScoreCue,
+	direction: number,
+	full: HammerPlan?,
+	calm: HammerPlan?,
+	spec: PreparedSpecCue?,
+}
+export type PreparedCompiled = {
+	map: BeatMap,
+	energy: EnergyTrack,
+	score: ShowScore,
+	fixtures: { FixturePlan },
+	cues: { PreparedCuePlan },
+	starts: { number },
+	scenes: { [string]: PreparedSpecScene },
+}
 
 -- what the cue plans are built from
 type Setup = {
@@ -267,7 +298,7 @@ local function specScenes(
 		if spec ~= nil and family ~= nil then
 			local zone = zones[spec.zoneId]
 			local grouped = Groupings.form(fixtures, spec.grouping, zone, spec.groups, spec.mirror)
-			local prepared = family.prepare(table.freeze({
+			local context: SceneContext = table.freeze({
 				sceneId = scene,
 				spec = spec,
 				fixtures = fixtures,
@@ -278,8 +309,15 @@ local function specScenes(
 				map = map,
 				shortestBeat = shortestBeat(map),
 				grouped = grouped,
-			}))
-			out[scene] = table.freeze({ spec = spec, grouped = grouped, prepared = prepared })
+			})
+			local data = family.prepareData(context)
+			local prepared = family.bind(context, data)
+			out[scene] = table.freeze({
+				spec = spec,
+				grouped = grouped,
+				prepared = prepared,
+				saved = { context = context, data = data },
+			})
 		end
 	end
 	return out
@@ -287,9 +325,13 @@ end
 
 local function specCue(setup: Setup, scene: SpecScene, cue: ScoreCue): SpecCue
 	local fixtures = setup.config.manifest.fixtures
+	local full = scene.prepared.prepareCue(cue, FULL_MOTION)
+	local calm = scene.prepared.prepareCue(cue, setup.config.calmShare)
 	return table.freeze({
-		full = scene.prepared.compile(cue, FULL_MOTION),
-		calm = scene.prepared.compile(cue, setup.config.calmShare),
+		fullData = full,
+		calmData = calm,
+		full = scene.prepared.bindCue(cue, full),
+		calm = scene.prepared.bindCue(cue, calm),
 		envelope = Envelopes.compile(scene.spec, cue, setup.config.eventBeats),
 		slots = scene.grouped.slots,
 		lit = table.freeze(Groupings.lit(fixtures, scene.grouped, scene.spec.activeShare, cue.variationKey)),
@@ -364,6 +406,10 @@ local function build(
 		specs = specScenes(config, zones, map, rests, scenes),
 	}
 	local plans, starts = cuePlans(setup, cues)
+	local saved: { [string]: PreparedSpecScene } = {}
+	for id, scene in setup.specs do
+		saved[id] = scene.saved
+	end
 	local compiled: Compiled = table.freeze({
 		config = config,
 		zones = zones,
@@ -373,6 +419,7 @@ local function build(
 		fixtures = fixtures,
 		cues = plans,
 		starts = starts,
+		scenes = saved,
 	})
 	return { ok = true, value = compiled }
 end
@@ -390,6 +437,79 @@ function ShowCompile.forced(compiled: Compiled, scene: SceneId): Outcome<Compile
 	end
 	local cue = ScenePlan.forcedCue(config, scene, compiled.map)
 	return build(config, compiled.zones, compiled.map, compiled.energy, compiled.score, { cue })
+end
+
+-- Export only values; evaluators and their closures are rebound from the stored family payloads.
+function ShowCompile.export(c: Compiled): PreparedCompiled
+	local cues: { PreparedCuePlan } = {}
+	for i, plan in c.cues do
+		local spec = plan.spec
+		cues[i] = {
+			cue = plan.cue,
+			direction = plan.direction,
+			full = plan.full,
+			calm = plan.calm,
+			spec = if spec ~= nil
+				then {
+					full = spec.fullData,
+					calm = spec.calmData,
+					envelope = spec.envelope,
+					slots = spec.slots,
+					lit = spec.lit,
+					reason = spec.reason,
+				}
+				else nil,
+		}
+	end
+	return {
+		map = c.map,
+		energy = c.energy,
+		score = c.score,
+		fixtures = c.fixtures,
+		cues = cues,
+		starts = c.starts,
+		scenes = c.scenes,
+	}
+end
+
+function ShowCompile.hydrate(config: ShowConfig, data: PreparedCompiled): Compiled
+	local scenes: { [string]: PreparedScene } = {}
+	for id, saved in data.scenes do
+		local family = Scenes.family(saved.context.spec.pattern)
+		assert(family ~= nil, "ShowCompile: prepared scene family is missing")
+		scenes[id] = family.bind(saved.context, saved.data)
+	end
+	local cues: { CuePlan } = {}
+	for i, plan in data.cues do
+		local spec = plan.spec
+		local bound: SpecCue? = nil
+		if spec ~= nil then
+			local scene = scenes[plan.cue.sceneId]
+			assert(scene ~= nil, "ShowCompile: prepared cue scene is missing")
+			bound = {
+				fullData = spec.full,
+				calmData = spec.calm,
+				full = scene.bindCue(plan.cue, spec.full),
+				calm = scene.bindCue(plan.cue, spec.calm),
+				envelope = spec.envelope,
+				slots = spec.slots,
+				lit = spec.lit,
+				reason = spec.reason,
+			}
+		end
+		cues[i] = { cue = plan.cue, direction = plan.direction, full = plan.full, calm = plan.calm, spec = bound }
+	end
+	return {
+		config = config,
+		zones = ShowCompile.zonesOf(config),
+		map = data.map,
+		energy = data.energy,
+		score = data.score,
+		fixtures = data.fixtures,
+		cues = cues,
+		starts = data.starts,
+		scenes = data.scenes,
+	}
 end
 
 return table.freeze(ShowCompile)
