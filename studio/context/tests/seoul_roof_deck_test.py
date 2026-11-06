@@ -96,6 +96,13 @@ def test_pieces():
     check(outside < TOL, "a board's pieces stay inside its region (%.2g past it)" % outside)
 
 
+def test_sizes():
+    """A board at the share's stray keeps its top SKIN_DIP under the boards' line (the skin's plates dip that far)."""
+    sz = deck.sizes(dims)
+    check(sz.t > 0 and abs(sz.t + sz.sag + deck.SKIN_DIP - dims.DECK_T) < TOL,
+          "a board's thickness leaves the share's stray and SKIN_DIP in the layer (%g)" % sz.t)
+
+
 def test_build(ctx):
     ins = roof.inputs(ctx)
     w = ctx.rows()
@@ -127,6 +134,7 @@ def test_build(ctx):
 def main():
     test_frame()
     test_pieces()
+    test_sizes()
     test_build(make_ctx())
     if failures:
         sys.exit(1)
