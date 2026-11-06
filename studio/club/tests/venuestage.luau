@@ -182,6 +182,13 @@ local function buildBody(): any
 	}
 	function root.SetNetworkOwner() end
 	local model = newInstance()
+	local attributes: { [string]: any } = {}
+	function model.GetAttribute(_: any, name: string): any
+		return attributes[name]
+	end
+	function model.SetAttribute(_: any, name: string, value: any)
+		attributes[name] = value
+	end
 	function model.ScaleTo() end
 	function model.FindFirstChildOfClass(): any
 		return humanoid
