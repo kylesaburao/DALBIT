@@ -35,7 +35,7 @@ local function prepareData(scene: SceneContext): SceneData
 			local p =
 				Pendulum.prepare(f, scene.rests[i], scene.grouped.slots[i], scene.spec, scene.zone, scene.shortestBeat)
 			prepared[i] = table.freeze({
-				centre = p.centre,
+				centre = table.freeze({ pan = p.centre.pan, tilt = p.centre.tilt }),
 				fallback = p.fallback,
 				side = p.side,
 				u = p.u,
