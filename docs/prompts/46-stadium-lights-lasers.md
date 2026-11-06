@@ -258,3 +258,6 @@ Settled by the director so nothing is left open:
     wash's mix rescales so its floor value is full `Kit.LightColorBlue`, in both venues and on glowsticks: near-full blue in
     Orbit, Hypnosis, Counterpoint and Afterglow, about half the time in Nocturne, a little in Void. Violet stays the main
     colour elsewhere.
+36. **Stadium LED strips don't animate** (the user, 2026-11-06, a bug: "the stadium overhead LED strips don't seem to be
+    animating at all. The 3 building LED strips should also have been animating. No LED strip is animating in the stadium").
+    Every LED strip in the stadium animates with the show: the overhead ones and the 3 on the building.
