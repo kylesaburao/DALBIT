@@ -542,6 +542,43 @@ test("a DJ's drop move: passed its lag it starts that far in at the rate; to com
 	eq(shot.plays, 2, "the walk cancels it")
 end)
 
+test("a DJ's drop move calls onPlay as it starts, after the lag, and not when a walk cancels it", function()
+	local h = harness()
+	local dj = enlisted(h, "Dj", CL.DjLoops[1])
+	local move = CL.B2B.DropMove
+	local shot = newTrack(move)
+	shot.Looped = false
+	local said = 0
+	h.dance.music(function(callback: any): () -> ()
+		h.tickFn = callback
+		return function() end
+	end)
+	table.insert(h.dance.onDrop, function()
+		h.dance.dropMove(dj, shot, move, function()
+			said += 1
+			eq(shot.plays, said, "the move is started first")
+		end)
+	end)
+	-- passed
+	h.seconds = 10
+	table.insert(h.events, { kind = "peak", time = 9 })
+	h.tickFn(0)
+	eq(said, 1, "at once")
+	-- to come
+	h.seconds = 20
+	table.insert(h.events, { kind = "peak", time = 20 })
+	h.tickFn(0)
+	eq(said, 1, "it waits with the move")
+	h.delays[1].fn()
+	eq(said, 2, "as the move starts")
+	-- to come, and a walk starts meanwhile
+	table.insert(h.events, { kind = "peak", time = 20 })
+	h.tickFn(0)
+	dj.walks += 1
+	h.delays[2].fn()
+	eq(said, 2, "the walk cancels it")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("FAILED: " .. table.concat(failed, ", "))

@@ -306,3 +306,23 @@ Settled by the director so nothing is left open:
     (roof ribs in the crown gaps), finding 9 (brief 41's test split and cache), answer 149's leftovers and the stale
     placeholder wording go on the fix list, owner b3 after items 40 and 42. Finding 6 (the floor pool's opacity) waits for
     the user's look.
+45. **Director's calls from item 42, for the user to overrule (2026-11-06):** THROW works in the stadium through a per-venue box in
+    `ClubThrow`'s server check, so players can throw sticks there, and the DANCE HUD disc's breath follows the stadium's rig
+    through a small seam. Owner: b3, ahead of its fix list.
+46. **Stadium lasers mostly in colour** (the user, 2026-11-06: "why are the lasers still only white"; the rec: "Mostly colour, white
+    on hits"). Most beams take the show's current accent, with white kept for flashes on hits and drops. Brightness comes down as
+    far as needed for the colour to show, replacing brief 44's "full brightness" (`LaserBrightness` 10000, `LaserEmission` 1) for
+    coloured beams. Stadium only; ECLIPSE doesn't change. Owner: the club builder, with item 39's rows.
+    Confirmed on real beams: 10000 is pure white. Coloured beams' brightness is 4 (the user, 2026-11-06, the rec: "4, true colours");
+    white flashes keep the full brightness.
+47. **The rings' undersides take colour too** (the user, 2026-11-06: "the LED strips on the underside of the rings are only white
+    whereas the sides are colored"). Replaces brief 42 answer 63's steadily lit Tower white under the ring, if those are the
+    strips meant. Owner: the club builder, with item 36's path.
+48. **Director's calls from b3's fix list, for the user to overrule (2026-11-06):** the sweep's finding 7 stops here. The crown gaps'
+    holes are fixed; what remains is stretches of parallel ribs with no crossing (widest gap 25.5 studs), and changing them means
+    a full roof rebuild. `HeadRest.Tilt` stays at -1.571 (0.06 studs at 300). Owner b3: the PROVISIONAL spines and shoe
+    (`docs/detail-notes/seoul/production.md:217` and `:245`, `seoul_roof_dims.py:88`) get settled or their fallbacks removed, and
+    `production.md:89`'s laser count is corrected.
+49. **The stadium's lights are mostly in colour too** (the user, 2026-11-06, the rec: "Mostly colour, like the lasers"). Heads, cones,
+    floor pools, strips, bars, tower lines and the rings' undersides take the accent most of the time, with white on hits. Today by
+    an offline count, heads are 35% coloured and strips 22%. Stadium only; ECLIPSE doesn't change. Owner: the club builder.
