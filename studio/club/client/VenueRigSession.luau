@@ -37,7 +37,8 @@
 --     whose values don't parse warns once and its heads' BASELINE stays dark. The venue's Beams are read once at start
 --     (VenueBeams.of, a bad value warned once). Colours, ECLIPSE's: white Kit.LightColorLed, blue Kit.LightColorBlue,
 --     each room accent's by RoomSettings.Accents (violet Kit.LightColorUv, red Kit.ClubLife.Rave.RedLight). Values: the
---     heads' light Kit.Light.ClubHead's Brightness, its beams' Kit.Detail.BEAM_T and BEAM_GLOW_T, its SpotLight Angle the Beams' headAngle
+--     heads' light Kit.Light.ClubHead's Brightness, its beams' Kit.Detail.BEAM_T and BEAM_GLOW_T, its lens's and Display's dim
+--     Kit.Detail.LED_DIM, its SpotLight Angle the Beams' headAngle
 --     (nil: the built one); with every cone value set (VenueBeams.hasCones) the drawn cones and floor patches
 --     (StadiumCones, from the Beams' cone and patch values and the plan floor's world height, Root.z +
 --     Production.Spots.Floor.Z of the venue's plan module) stand in for the built beams, and a plan that is missing or
@@ -224,6 +225,7 @@ local function values(
 		coreT = D.BEAM_T,
 		glowT = D.BEAM_GLOW_T,
 		steps = D.BEAM_FADE_STEPS,
+		dim = D.LED_DIM,
 		angle = beams.headAngle,
 		cones = cones ~= nil,
 	}

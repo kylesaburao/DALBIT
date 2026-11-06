@@ -7333,7 +7333,8 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                46), values in Kit.ShowVenues.hanmadang's Beams and Haze.
                Mostly colour, white on hits: violet, red and blue, one accent
                at a time across the stadium, through the room frame's accent
-               and roles and VenueColours, for heads (their lenses too),
+               and roles and VenueColours, for heads (their lenses and base
+               Displays too, each at LED_DIM * (1 - the head's level)),
                cones, floor patches, laser beams, strips, bars and tower
                lines, on BASELINE and under reduce motion too. The heads go
                white on the frames the lasers do (an accepted stab or
