@@ -27,9 +27,7 @@ Start here, then "Brief 46" below. Nothing of b2's is running or half-merged; ev
 handover: 46219d97. The brief is `docs/prompts/46-stadium-lights-lasers.md` (items 1-36); `docs/DECISIONS.md`'s "Brief 46 (b2)"
 block has the choices with the user's words.
 
-**rave.sh on 8c9c99b8 (final client code): 97 passed, 0 failed.** The gate on 8c9c99b8 was still running at this write; its
-log is the session scratchpad's `b2/final-gate.log` (ephemeral), and the pool commit under it passed ALL PASS before the crowd
-fix joined it. Run it once if in doubt.
+**rave.sh on 8c9c99b8 (final client code): 97 passed, 0 failed.** The gate on 8c9c99b8: ALL PASS.
 
 **Item 36: the stadium's LED strips don't animate. Not started in code; next job, top priority.** All from reading the code at
 7f0397a4 by a helper, no Studio read. The user's words: "the stadium overhead LED strips don't seem to be animating at all";
