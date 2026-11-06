@@ -17,8 +17,8 @@
 --     first target; warned once when it has a target its beams don't reach in order
 --   LaserFan.write(fan, l, f, colours, dt)
 --     the room's laser frame f on the laser through LaserSystem.drive. Beam k from ray k: its level FixturePose.rayLevel,
---     on while over 0. A lit beam's Transparency is seq(values.laserT, level), its Brightness values.brightness times
---     f.brightness, its width values.width times f.width, its colour VenueColours.ray of colours (a ColorSequence made
+--     on while over 0. A lit beam's Transparency is seq(values.laserT, level), its Brightness values.brightness (showing
+--     a colour, not the palette's white: values.brightnessColour where set) times f.brightness, its width values.width times f.width, its colour VenueColours.ray of colours (a ColorSequence made
 --     once per colour), with values.emission as its LightEmission where set. With a scan its line runs from the origin at
 --     the yaw from the ray's x across the window's pan either side of the bearing (FixturePose.rayYaw) and the elevation
 --     from the ray's y through the window (LaserScan.pitch), at most values.reach long (nil: as long as built), wherever
@@ -51,12 +51,14 @@ local R = BuildNames.Rig
 local PREFIX = StadiumRigNames.TargetPrefix
 local NO_RAY = math.huge -- a ray x and y no ray has (they run -1..1 and 0..1), so the first aim always lands
 
--- the values a laser's beams read: their Transparency at full, the Brightness and width scales, the level's steps,
+-- the values a laser's beams read: their Transparency at full, the Brightness and width scales (brightnessColour, a
+-- coloured beam's Brightness; nil: brightness), the level's steps,
 -- their LightEmission (nil: the built one), a still beam's seconds between casts, the least length change written, the
 -- classes' scans (nil: every laser's built fan) and a scanning beam's longest length (nil: as long as built)
 export type Values = {
 	laserT: number,
 	brightness: number,
+	brightnessColour: number?,
 	width: number,
 	steps: number,
 	emission: number?,
@@ -189,9 +191,12 @@ local function shoot(fan: Fan, values: Values, seq: Seq, out: LaserSystem.Shot, 
 	end
 	out.level, out.max, out.fire = q, e.max, fire
 	out.t = seq(values.laserT, q)
-	out.brightness = values.brightness * f.brightness
+	local colour = VenueColours.ray(colours, ray.role)
+	local tinted = values.brightnessColour
+	local brightness = if tinted ~= nil and colour ~= colours.palette.white then tinted else values.brightness
+	out.brightness = brightness * f.brightness
 	out.width = values.width * f.width
-	out.key = keyOf(fan, VenueColours.ray(colours, ray.role))
+	out.key = keyOf(fan, colour)
 end
 
 -- each row's Aim by BindingKey

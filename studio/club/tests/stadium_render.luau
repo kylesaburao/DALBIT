@@ -2080,6 +2080,13 @@ end, 1, 1)
 frame.accent = ACCENT_B
 render:Fire(1)
 check(raysShow(RED), "an accent ray takes the session's accent")
+local tinted = true
+for _, key in laserKeys do
+	for _, b in laserBeams(key) do
+		tinted = tinted and b.Brightness == B.LaserBrightnessColour and b.LightEmission == B.LaserEmission
+	end
+end
+check(tinted, `a coloured laser's Brightness is {B.LaserBrightnessColour}, its LightEmission {B.LaserEmission}`)
 frame = laserFrame(function(): RoomTypes.LaserRay
 	return { x = 0, y = 0.5, intensity = 1, role = BASE, valid = true }
 end, 1, 1)

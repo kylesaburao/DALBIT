@@ -2,7 +2,7 @@
 -- Offline tests for the stadium's aim on the one laser system (studio/club/client/LaserFan.luau), under seoul_mock's
 -- instances with a stubbed workspace:Raycast: binding (beams by target number, a gap warned, no lens not a laser); a ray
 -- at its own fan place ends at its built end, one at x 0 at the fan's centre yaw at its built rise and reach; a lit beam's
--- transparency, brightness, widths and colour from the frame; casts on the first lit frame, on a moved x and at the
+-- transparency, brightness (a coloured ray's own, a white ray's full), widths and colour from the frame; casts on the first lit frame, on a moved x and at the
 -- refresh, none while still or dark; a hit shortens a beam; the streaming limit only with no hit; a length within the step
 -- isn't written; no lens writes; rest puts ends back and clears the memos. With no scan or no plan it warns and runs the
 -- built fan with y unread. On a scan (LaserScan): the pan at the bowl's centre for any built facing and any turned lens, x
@@ -502,6 +502,37 @@ for _, ray in yMoved.rays do
 end
 LaserFan.write(fan, builtFan, yMoved, colours, 1 / 60)
 check(#rays == 0 and builtBeams[1].Attachment1.Position == built1, "on the built fan y neither casts nor moves a beam")
+
+-- a coloured beam's Brightness: values.brightnessColour for a colour, values.brightness for the palette's white
+local COLOUR_BRIGHT, WHITE_BRIGHT = 4, 10000
+local colourFan = LaserFan.new({
+	values = {
+		laserT = VALUES.laserT,
+		brightness = WHITE_BRIGHT,
+		brightnessColour = COLOUR_BRIGHT,
+		width = VALUES.width,
+		steps = VALUES.steps,
+	},
+	seq = seq,
+	paramsFor = function(_name: string): any
+		return PARAMS
+	end,
+	warn = warnOnce,
+})
+local colourModel, colourBeams = laser("LaserColour")
+local colourLaser = LaserFan.bind(colourFan, colourModel)
+assert(colourLaser ~= nil, "the colour laser binds")
+local function brightnessOf(role: RoomTypes.ColourRole): number
+	local f = frameOf(zeroX, 1, role)
+	f.brightness = 1
+	LaserFan.write(colourFan, colourLaser, f, colours, 1 / 60)
+	return colourBeams[1].Brightness
+end
+check(near(brightnessOf(ACCENT), COLOUR_BRIGHT), "a coloured ray writes the colour brightness")
+check(near(brightnessOf(RoomNames.ColourRole.ImpactWhite), WHITE_BRIGHT), "a white ray writes the full brightness")
+VenueColours.frame(colours, ACCENT_A, nil, false)
+check(near(brightnessOf(ACCENT), WHITE_BRIGHT), "an accent ray the level shows white writes the full brightness")
+VenueColours.frame(colours, ACCENT_A, nil, true)
 
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then
