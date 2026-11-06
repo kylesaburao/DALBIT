@@ -3,8 +3,8 @@
 -- client: RaveRig's runner starts it in place of RaveRigSession for such a rig, with the same start, idle and stop
 -- shape (RaveRigSession.Session). There is no ClubRig handshake: the venue's show session alone drives the rig, rendered
 -- by StadiumRig, and the session is the venue bus's one writer: the heads' BASELINE levels (VenueHeadLevels) and the room's
--- strobe, wash, LED and VIP fields (RoomBus, the writer path ECLIPSE's session runs too). The strips read the bus's led and
--- the session's colours its wash; nothing on the stadium reads its strobe or vip.
+-- strobe, wash, LED and VIP fields (RoomBus, the writer path ECLIPSE's session runs too). The strips read the bus's led,
+-- the session's colours its wash and the bars' strobe lights its strobe; nothing on the stadium reads its vip.
 --   VenueRigSession.start(deps) -> RaveRigSession.Session
 --     deps.rig      the rig model (tagged VenueNames.Tag.Rig; its fixture models stream in with it)
 --     deps.venueId  the rig's venue id (a Kit.ShowVenues key); deps.venue its entry
@@ -69,10 +69,13 @@
 --     (StadiumBlasts.frame) and with no music StadiumBlasts.idle; an entry with no Blasts warns once and runs none.
 --     The staff's LIGHTS cues (StadiumLightsCues, its sweep over the handle's room's projectors) step each frame after
 --     VenueStep.frame, on top of it: the session still steps and the haze, blasts and wash still run. A dark cue holds the
---     heads, cones and lasers dark (StadiumRig.render's over), the strips and bars at dark and the washes and cabinets as
---     built; a strips cue shows them full or dark in place of the bus's levels and the wall's pattern; a held cue (STROBE
---     BURST) leaves the heads, cones, lasers, washes and cabinets as they stand, so the strips' gate is the only flash in the
---     stadium, with no recompile of the room; a sweep's laser frames replace the room's. With no music the cue is cleared, and the session's stop stops it.
+--     heads, cones and lasers dark (StadiumRig.render's over), the strips and bars at dark, the bars' strobe lights off and
+--     the washes and cabinets as built; a strips cue shows them full or dark in place of the bus's levels and the wall's
+--     pattern; a held cue (STROBE BURST) leaves the heads, cones, lasers, washes and cabinets as they stand, so the strips'
+--     gate, which the bars' strobe lights share, is the only flash in the stadium, with no recompile of the room; a sweep's
+--     laser frames replace the room's. With no music the cue is cleared, and the session's stop stops it.
+--     The LED bars' strobe lights (StadiumStrobes over deps.show.fixtures' bars; no bars warned, none bound): each frame after
+--     the strips, on the bus's strobe, or a staff cue's lit in its place (StadiumStrobes.lit). Off with no music.
 --     The LED strips and bars, with the venue's Show.Families.LedWalls true (else, or with no deps.show.fixtures, warned,
 --     they stay as built): StadiumStrips over deps.show.fixtures' led and bars, the plan's platform reveals and the rings'
 --     underside lines. Each frame StadiumStrips.write: the bus's led levels, the colours' stripTint, the music's TimePosition, steady under reduce
@@ -94,7 +97,7 @@
 --     (RaveRigSession.idle)
 --   RaveRigSession.stop(session) stops it: its connections off, the cones and the haze destroyed (its Scope cleaned:
 --     StadiumRig.close, StadiumHaze.stop, StadiumStrips' watches), the rig back as built (StadiumRig.rest,
---     StadiumStrips.rest, StadiumFixtures.rest), its Swell unset and the bus's head levels and room fields cleared
+--     StadiumStrips.rest, StadiumStrobes.rest, StadiumFixtures.rest), its Swell unset and the bus's head levels and room fields cleared
 -- State: each session's own; the module holds none. Nothing it sets replicates. ModuleScript at
 -- ReplicatedStorage.DalbitClub.VenueRigSession. Mirror of studio/club/client/VenueRigSession.luau.
 -- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau (its header has the sources).
@@ -123,6 +126,7 @@ local StadiumFixtures = require("./StadiumFixtures")
 local StadiumHaze = require("./StadiumHaze")
 local StadiumRig = require("./StadiumRig")
 local StadiumStrips = require("./StadiumStrips")
+local StadiumStrobes = require("./StadiumStrobes")
 local VenueBeams = require("./VenueBeams")
 local VenueColours = require("./VenueColours")
 local VenueEvent = require("./VenueEvent")
@@ -473,11 +477,25 @@ local function stripsOf(
 	})
 end
 
--- the room's fields off the bus and the strips and bars as built
-local function roomOff(roomBus: RoomBus.Handle, strips: StadiumStrips.Strips?)
+-- the venue's LED bars' strobe lights, watching through watch, or nil, warned, with no bars
+local function strobesOf(deps: Deps, show: RaveRigVenue.Handle, watch: RigWatch.Watch): StadiumStrobes.Strobes?
+	local fixtures = show.fixtures
+	local bars = if fixtures ~= nil then fixtures.bars else nil
+	if bars == nil then
+		deps.warn(MODULE .. " (" .. deps.venueId .. "): the venue has no LED bars; it has no strobe lights")
+		return nil
+	end
+	return StadiumStrobes.new({ venueId = deps.venueId, bars = bars, watch = watch, warn = deps.warn })
+end
+
+-- the room's fields off the bus, the strips and bars as built and the strobe lights off
+local function roomOff(roomBus: RoomBus.Handle, strips: StadiumStrips.Strips?, strobes: StadiumStrobes.Strobes?)
 	RoomBus.off(roomBus)
 	if strips ~= nil then
 		StadiumStrips.rest(strips)
+	end
+	if strobes ~= nil then
+		StadiumStrobes.rest(strobes)
 	end
 end
 
@@ -552,6 +570,7 @@ local function renderer(
 	colours: VenueColours.Colours,
 	blasts: StadiumBlasts.Handle?,
 	strips: StadiumStrips.Strips?,
+	strobes: StadiumStrobes.Strobes?,
 	fixtures: StadiumFixtures.Fixtures?,
 	cues: StadiumLightsCues.Handle?,
 	sticks: VenueStickWash.Publisher
@@ -574,7 +593,7 @@ local function renderer(
 				lit = false
 				StadiumRig.rest(rig)
 				VenueHeadLevels.clear(deps.bus)
-				roomOff(roomBus, strips)
+				roomOff(roomBus, strips, strobes)
 				VenueLevel.clear(ledLevel)
 				VenueLevel.clearHit(ledHit)
 				VenueLevel.clear(swell)
@@ -659,6 +678,9 @@ local function renderer(
 			1 / venue.Show.Flash.MaxRate
 		)
 		stripsWrite(strips, deps.bus.led, frame, colours, pos, calm, level, if over ~= nil then over.lit else nil, hit)
+		if strobes ~= nil then
+			StadiumStrobes.write(strobes, StadiumStrobes.lit(deps.bus.strobe, over, calm))
+		end
 		if fixtures ~= nil then
 			if over ~= nil and over.dark then
 				StadiumFixtures.dark(fixtures)
@@ -745,6 +767,7 @@ function VenueRigSession.start(deps: Deps): Session
 	local watch = RigWatch.new(deps.rig, scope)
 	local keys = if plan ~= nil then SeoulRoom.keys(plan :: SeoulRoom.PlanInput) else nil
 	local strips = stripsOf(deps, show, scope, watch, keys)
+	local strobes = strobesOf(deps, show, watch)
 	local fixtures = fixturesOf(deps, watch, keys, beams.washRange)
 	local cues = StadiumLightsCues.start({
 		venueId = deps.venueId,
@@ -760,7 +783,22 @@ function VenueRigSession.start(deps: Deps): Session
 	local sticks = VenueStickWash.new(VenueAt.namedConfig(deps.venue), deps.warn)
 	scope:add(
 		RunService.RenderStepped:Connect(
-			renderer(deps, show, rig, music, levels, haze, roomBus, colours, blasts, strips, fixtures, cues, sticks)
+			renderer(
+				deps,
+				show,
+				rig,
+				music,
+				levels,
+				haze,
+				roomBus,
+				colours,
+				blasts,
+				strips,
+				strobes,
+				fixtures,
+				cues,
+				sticks
+			)
 		)
 	)
 	return {
@@ -768,7 +806,7 @@ function VenueRigSession.start(deps: Deps): Session
 		release = function()
 			StadiumRig.rest(rig)
 			VenueHeadLevels.clear(deps.bus)
-			roomOff(roomBus, strips)
+			roomOff(roomBus, strips, strobes)
 			if fixtures ~= nil then
 				StadiumFixtures.rest(fixtures)
 			end
