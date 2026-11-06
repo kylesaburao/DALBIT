@@ -7277,7 +7277,7 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                one accent at a time across the stadium, through the room
                frame's accent and roles and VenueColours, for heads, cones,
                floor patches and laser beams. Laser lenses keep their built
-               colour. Each head's light is a 35-degree cone of 6 ribbon
+               colour. Each head's light is a 14-degree cone of 6 ribbon
                Beams (FaceCamera off) on a client carrier outside the rig,
                with one soft pool where the lens axis lands: a fan of 12
                wedge Beams on a see-through part, an ellipse along the lean,
