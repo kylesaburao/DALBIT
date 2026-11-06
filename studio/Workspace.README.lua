@@ -7245,8 +7245,11 @@ Fixtures       364 rows: 72 heads (24 pylon, 16 on each of the three head
                by the three radial trusses and their mid-lines. Lights, beams
                and emitters are built dark until the show runs, except the
                LED strips (built steadily lit; the show drives them, "Show
-               look" below) and the Tower white strips on the megacolumns and
-               ring undersides (always lit). Fixture models
+               look" below), the Tower white lines under the rings (built
+               steadily lit in Frame's RingLines chunk; while the show runs
+               StadiumStrips moves and tints each with the side strip beside
+               it) and the Tower white strips on the megacolumns (always lit).
+               Fixture models
                carry FixtureId, FixtureFamily, FixtureGroup and FixtureSector;
                strip parts ShowDomain and ShowSample. SeoulProduction.luau
                marks the rig (VenueNames Tag.Rig, Attr.Venue) and each LED run
@@ -7295,9 +7298,12 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                a hit, its stop on the plane of what the axis hit. So no
                ribbon reaches the floor's surface at any tilt, streamed in
                or not.
-               The 30 LED strip runs, the 24 LED bars' lenses and the 10
+               The 30 LED strip runs, the 24 LED bars' lenses, the 10
                platform reveals (every part of a Reveal model, each a child
-               of the Stadium section, found by name) take ECLIPSE's one LED
+               of the Stadium section, found by name) and the rings' underside
+               lines (every part of Frame's RingLines chunk, found by name,
+               each on the sample of the side strip nearest it: UndersideMap)
+               take ECLIPSE's one LED
                path (StadiumStrips over ClubRigLed.show; RoomLed on a bus of
                the session's own): one room domain a run and a ring domain
                each for the bars and the reveals (SeoulRoom), each part's
