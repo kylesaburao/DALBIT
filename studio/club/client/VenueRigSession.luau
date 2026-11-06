@@ -76,8 +76,9 @@
 --     Brightness for a wall's light (these have none). The colour: each panel tints toward frame.accent's colour (the rig's
 --     accents, as the heads' and lasers') in the venue's Rave.ColorSteps, on BASELINE and under reduce motion too, and shows
 --     Kit.LightColorLed on a hit (VenueColours.stripTint), the built colour with no room.
---     The drum washes and haze cabinets (StadiumFixtures, their keys SeoulRoom.keys of the plan, warned and left as built
---     with no plan): each frame after the strips, on the session's colours' wash, that level, calm the reduce motion.
+--     The drum washes, haze cabinets and sensor and monitor lenses (StadiumFixtures, the first two's keys SeoulRoom.keys of the
+--     plan; all warned and left as built with no plan): each frame after the strips, on the session's colours' wash, that
+--     level, calm the reduce motion; StadiumFixtures.dark with no music and under a dark cue.
 --     With no show session (deps.show nil: the venue's heads off or its manifest missing) it warns and runs nothing
 --     (RaveRigSession.idle)
 --   RaveRigSession.stop(session) stops it: its connections off, the cones and the haze destroyed (its Scope cleaned:
@@ -546,7 +547,7 @@ local function renderer(
 				VenueLevel.clear(swell)
 				deps.rig:SetAttribute(SWELL, nil)
 				if fixtures ~= nil then
-					StadiumFixtures.rest(fixtures)
+					StadiumFixtures.dark(fixtures)
 				end
 				if cues ~= nil then
 					StadiumLightsCues.clear(cues)
@@ -612,7 +613,7 @@ local function renderer(
 		ledsWrite(leds, frame, colours, pos, calm, level, if over ~= nil then over.lit else nil)
 		if fixtures ~= nil then
 			if over ~= nil and over.dark then
-				StadiumFixtures.rest(fixtures)
+				StadiumFixtures.dark(fixtures)
 			elseif over == nil or over.hold ~= true then
 				StadiumFixtures.write(fixtures, frame, colours.wash, level, calm)
 			end

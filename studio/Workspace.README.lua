@@ -7378,6 +7378,12 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                frame's wash colour; steady at HALO_GLOW_MIN on BASELINE and
                under reduce motion. Lit, each light's Range is the venue's
                Beams.WashRange, past the floor; released, the built one.
+               The 12 rig_sensor and 24 perimeter_monitor lenses (StadiumFixtures,
+               under the Sensors model beside the rig, each streaming whole)
+               take the frame's wash colour at LED_DIM * (1 - the level), with no
+               floor, so they sink in a quiet scene; steady at HALO_GLOW_MIN under
+               reduce motion, at LED_DIM under a dark cue or with no music, and
+               as built on release.
                A Play check forces a scene with the rig
                model's attribute named Show.ForceScene, set on that client
                (VenueRigSession); cleared, the plan plays.
