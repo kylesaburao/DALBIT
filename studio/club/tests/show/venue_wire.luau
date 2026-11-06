@@ -6,7 +6,7 @@
 -- RaveRigRoom fed a fake session frame's lasers and loop with fromSession (and none without a room row), RoomHaze's
 -- bus haze and puffs from a session frame (a fake one, and a real session over the tests' room values), RoomBlasts
 -- over a session's blastsSource (a source with no events yet asked again until it has them; a real session's jets
--- fired), and the session's heads' scene with no room (a listed forced scene, an unlisted one keeping the plan with one
+-- fired; the stadium's room's jets firing the blasts plan's ids), and the session's heads' scene with no room (a listed forced scene, an unlisted one keeping the plan with one
 -- warning). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/venue_wire.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...` (KitShim). It prints
@@ -27,6 +27,9 @@ local HaloShow = require("../../client/HaloShow")
 local RoomNames = require("../../client/Show/RoomNames")
 local RoomShow = require("../../client/Show/RoomShow")
 local RoomTypes = require("../../client/Show/RoomTypes")
+local SeoulRoom = require("../../client/SeoulRoom")
+local StadiumBlastsPlan = require("../../client/StadiumBlastsPlan")
+local SeoulPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local ShowNames = require("../../client/Show/ShowNames")
 local ShowTypes = require("../../client/Show/ShowTypes")
 local TrackData = require("../../client/Show/TrackData")
@@ -599,6 +602,56 @@ test("RoomBlasts on a real session's blastsSource: jets fire from the session's 
 	end
 	assert(jets > 0, "the room has no jets")
 	assert(#fired > 0, "the room's jets never fired")
+end)
+
+test("RoomBlasts on a session over the stadium's room: a track's jets fire the blasts plan's ids", function()
+	local warnings: { string } = {}
+	local room = SeoulRoom.build(SeoulPlan, Kit)
+	local known: { [string]: boolean } = {}
+	for _, id in StadiumBlastsPlan.jetIds(SeoulPlan) do
+		known[id] = true
+	end
+	local fired: { string } = {}
+	for _, key in Kit.Sound.Party.Hanmadang do
+		local deps = depsOf(true, warnings)
+		deps.room = room
+		local session = VenueShow.new(deps)
+		assert(session.prepare(key, nil, NORMAL), key .. ": prepare failed")
+		local track = session.trackOf(key)
+		local compiled = if track ~= nil then track.room else nil
+		assert(compiled ~= nil, key .. ": no room")
+		local blasts = blastsOn(session.blastsSource(), fired)
+		local frame: RoomBlasts.Frame =
+			{ trackKey = key, songTime = 0, discontinuity = true, reduceMotion = false, eventNight = false }
+		local input: VenueShow.Input = { trackKey = key, songTime = 0, comfort = NORMAL, jumped = false }
+		local firstJet: number? = nil
+		for _, e in compiled.events do
+			if e.family == RoomNames.EventFamily.Jets and firstJet == nil then
+				firstJet = e.time
+			end
+		end
+		if firstJet ~= nil then
+			local t = math.max(0, firstJet - FRAME)
+			local last = firstJet + 2
+			while t < last do
+				frame.songTime, input.songTime = t, t
+				session.step(input)
+				blasts.step(frame)
+				frame.discontinuity = false
+				t += FRAME
+			end
+			if #fired > 0 then
+				break
+			end
+		end
+	end
+	assert(#fired > 0, "no stadium track's jets fired")
+	-- blastsOn joins one call's ids with a space
+	for _, ids in fired do
+		for _, id in string.split(ids, " ") do
+			eq(known[id], true, "a fired id: " .. id)
+		end
+	end
 end)
 
 test(

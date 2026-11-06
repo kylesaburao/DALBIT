@@ -16,7 +16,8 @@
 -- Families.Blasts is on. The set's player is DancePlay.musicOf's (ClubRig's Music value);
 -- while it is not streamed in nothing fires, and the frame after it returns starts afresh (a cue or event it passed
 -- never fires). The emitters and the staff's on-demand confetti (ClubLightsRig, an override on either path) are
--- ClubBlasts'; this script starts it and stops it when the script goes. Every name is ClubBlastsNames',
+-- ClubBlasts'; this script starts it and stops it when the script goes. One frame's peaks and blasts are BlastsPeakStep's,
+-- shared with StadiumBlasts. Every name is ClubBlastsNames',
 -- ClubClientNames', RaveRigNames' or another system's own table.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitClub.ClubBlastsWire. Mirror of
 -- studio/club/client/ClubBlastsWire.client.luau in the project folder.
@@ -24,8 +25,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local BlastsPeakStep = require("./BlastsPeakStep")
 local ClubBlasts = require("./ClubBlasts")
-local ClubPeaks = require("./ClubPeaks")
 local ClubWarn = require("./ClubWarn")
 local RoomBlasts = require("./RoomBlasts")
 local VenueNames = require("./VenueNames")
@@ -82,22 +83,21 @@ local function follow()
 	session, blasts = now, blastsOf(now)
 end
 local enabled = RoomBlasts.enabledOf(show)
--- the one frame record RoomBlasts reads, filled in place each Heartbeat
-local frame: RoomBlasts.Frame =
-	{ trackKey = nil, songTime = 0, discontinuity = true, reduceMotion = false, eventNight = false }
-
 -- whether the player's reduce motion is on (the player attribute ClubLife's ReduceMotion names)
 local function calm(): boolean
 	local name = life:GetAttribute(CN.Config.ReduceMotion)
 	return type(name) == "string" and Players.LocalPlayer:GetAttribute(name) == true
 end
 
-local reader = ClubPeaks.new(function(message: string)
+local peaks = BlastsPeakStep.new(R.Life.CueMapPrefix, function(message: string)
 	warn(message)
 end)
-local prev: number? = nil
--- the playing track's cue map attribute's name, made again only when the track changes
-local mapTrack: string?, mapName: string? = nil, nil
+local today: BlastsPeakStep.Today = {
+	co2 = ClubBlasts.co2,
+	confetti = function()
+		task.defer(ClubBlasts.confetti)
+	end,
+}
 
 local function onHeartbeat(dt: number)
 	follow()
@@ -106,36 +106,29 @@ local function onHeartbeat(dt: number)
 	end
 	local audio = music()
 	if audio == nil or not audio:IsA(N.Class.AudioPlayer) then
-		prev = nil
-		frame.trackKey = nil
-		blasts.step(frame)
+		BlastsPeakStep.idle(peaks, blasts)
 		return
 	end
 	local player = audio :: AudioPlayer
 	local key = player:GetAttribute(SoundNames.Attr.Track)
 	local track = if type(key) == "string" then key else nil
-	if track ~= mapTrack then
-		mapTrack, mapName = track, if track ~= nil then R.Life.CueMapPrefix .. track else nil
-	end
-	local map = if mapName ~= nil then life:GetAttribute(mapName) else nil
+	local name = BlastsPeakStep.mapName(peaks, track)
+	local map = if name ~= nil then life:GetAttribute(name) else nil
 	local seekJump = life:GetAttribute(N.Life.SeekJump)
 	if type(seekJump) ~= "number" then
 		warnOnce("ClubLife has no SeekJump", "no peak blasts")
 		return
 	end
-	local pos = player.TimePosition
 	local ran = if player.IsPlaying then dt * player.PlaybackSpeed else 0
-	local peaks = ClubPeaks.step(reader, track, if type(map) == "string" then map else nil, pos, prev, ran, seekJump)
-	frame.trackKey, frame.songTime = track, pos
-	frame.discontinuity = RoomBlasts.jumped(pos, prev, ran, seekJump)
-	frame.reduceMotion, frame.eventNight = calm(), eventOn()
-	prev = pos
-	if blasts.step(frame) == RoomBlasts.Mode.Today and peaks > 0 then
-		ClubBlasts.co2()
-		if eventOn() then
-			task.defer(ClubBlasts.confetti)
-		end
-	end
+	BlastsPeakStep.step(peaks, blasts, today, {
+		track = track,
+		map = if type(map) == "string" then map else nil,
+		pos = player.TimePosition,
+		ran = ran,
+		seekJump = seekJump,
+		reduceMotion = calm(),
+		eventNight = eventOn(),
+	})
 end
 local heartbeat = RunService.Heartbeat:Connect(onHeartbeat)
 

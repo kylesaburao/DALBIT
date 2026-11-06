@@ -18,6 +18,9 @@
 --               density times the floor (the overlap of neighbouring boxes moves puffs, never adds them)
 --     none when the floor isn't an annulus (OuterR not above InnerR, InnerR below 0) or Cells, Bands or Height isn't
 --     positive; the caller warns
+--   StadiumHazePlan.ring(out, plan, n, r0, r1, y, height)
+--     appends one ring's n wedges between radii r0 and r1 round the floor's Centre to out: the Cell shape above, centred
+--     at world height y, height studs tall (the haze's bands and StadiumBlastsPlan's confetti bands)
 --   StadiumHazePlan.target(energy) -> number
 --     the level the haze heads for: energy held to 0..1 (VenueShow.Frame.energy, 0..1); nil (no track, no music) is 0
 --   StadiumHazePlan.newLevel() -> Level
@@ -60,24 +63,35 @@ local HALF = 1 / 2 -- the middle of a span
 
 local StadiumHazePlan = {}
 
--- one band's wedges: n round it between radii r0 and r1, appended to out
-local function band(out: { Cell }, plan: PlanInput, haze: Input, r0: number, r1: number)
-	local floor = plan.Production.Spots.Floor
-	local c, n = floor.Centre, math.floor(haze.Cells)
+function StadiumHazePlan.ring(
+	out: { Cell },
+	plan: PlanInput,
+	n: number,
+	r0: number,
+	r1: number,
+	y: number,
+	height: number
+)
+	local c = plan.Production.Spots.Floor.Centre
 	local wedge = TURN / n
 	local mid = (r0 + r1) * HALF
 	local chord = 2 * r1 * math.sin(wedge * HALF)
 	local area = wedge * HALF * (r1 * r1 - r0 * r0)
-	local y = plan.Root.z + floor.Z + haze.Height * HALF
 	for k = 1, n do
 		local yaw = (k - HALF) * wedge
 		table.insert(out, {
 			centre = { x = c.x + mid * math.cos(yaw), y = y, z = -(c.y + mid * math.sin(yaw)) },
-			size = { x = r1 - r0, y = haze.Height, z = chord },
+			size = { x = r1 - r0, y = height, z = chord },
 			yaw = yaw,
 			area = area,
 		})
 	end
+end
+
+-- one band's wedges, appended to out
+local function band(out: { Cell }, plan: PlanInput, haze: Input, r0: number, r1: number)
+	local y = plan.Root.z + plan.Production.Spots.Floor.Z + haze.Height * HALF
+	StadiumHazePlan.ring(out, plan, math.floor(haze.Cells), r0, r1, y, haze.Height)
 end
 
 function StadiumHazePlan.cells(plan: PlanInput, haze: Input): { Cell }
