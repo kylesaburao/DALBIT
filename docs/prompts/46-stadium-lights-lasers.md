@@ -284,6 +284,11 @@ Settled by the director so nothing is left open:
 39. **Stadium lasers move far more** (the user, 2026-11-06: "The stadium Lasers need to be far more animated, like in an actual
     rave or concert. They largely just stay pointing within a fixed cone and don't move much at all"). Owner: the club builder.
     Lasers keep stopping at what they hit and stay above head height (earlier items).
+    Answer (the user, 2026-11-06, the rec: "Festival rig"): beams cross overhead from all round the bowl and scan onto the
+    roof's underside; fast sweeps chase round the ring, the whole bowl flips on the beat, the pattern changes each section,
+    and the quiet scenes get more light. The cross-bowl scans land first, then the new stadium-only rows. ECLIPSE doesn't change.
+    Moving heads on the roof (brief 42 answers 126 and 140; the sweep's finding 5) stay open: the user decides after seeing
+    the lasers there (the rec: "Lasers first, decide after").
 40. **The stadium's crowd and DJs follow the music** (undelivered from brief 41 answers 15 and 23, and brief 42 answer 29; the
     sweep's finding 1, `docs/reviews/2026-11-06-undelivered-promises.md`; the user, 2026-11-06, the rec, ticked). Dancers
     follow the beat and the drops, not one looped move. Owner: b3.
