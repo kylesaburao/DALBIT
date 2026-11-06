@@ -58,12 +58,12 @@ def test_head_openings() -> None:
     spiral = rec("DeckSpiral", 20)
     spiral[facade.HEAD_PIECES] = [rect(20, 0, 22, 2), rect(22, 0, 24, 2)]
     heads = {facade.HEADS_CONCOURSE: [rec("Concourse300", 0), rec("Concourse060", 5)],
-             facade.HEADS_ARRIVAL: rec("Arrival270", 10), facade.HEADS_DECK_LIFT: rec("DeckLift", 15),
+             facade.HEADS_ARRIVAL: rec("Arrival270", 10),
              facade.HEADS_DECK_SPIRAL: spiral}
     got = sh.head_openings(heads)
-    check([h.name for h in got] == ["Concourse060", "Concourse300", "Arrival270", "DeckLift", "DeckSpiral"],
-          "head_openings: the concourse wells by name, the arrival, the deck's lift, its spiral")
-    check([h.floor for h in got] == [sh.FLOOR_SLAB] * 3 + [sh.FLOOR_DECK] * 2, "head_openings: each head's floor")
+    check([h.name for h in got] == ["Concourse060", "Concourse300", "Arrival270", "DeckSpiral"],
+          "head_openings: the concourse wells by name, the arrival, the deck's spiral")
+    check([h.floor for h in got] == [sh.FLOOR_SLAB] * 3 + [sh.FLOOR_DECK], "head_openings: each head's floor")
     check(len(got[-1].pieces) == 2 and got[-1].outline == rect(20, 0, 24, 2),
           "head_openings: the spiral cut by its pieces, its outline its poly")
 

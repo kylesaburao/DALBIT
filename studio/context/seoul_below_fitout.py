@@ -22,8 +22,8 @@ Junctions: one owner each (the checks' cross-module overlap test holds every pai
 - A stair well beside corridors (the L1 to L2 switchbacks) has their walls as its own on that side
   (the well's `beside`: the stair builds its wall only outside the corridors' heights and stops its slabs at the
   clear face); the corridors' openings are its exits.
-- The spiral's guards and cap rails stop on the stage lift's shaft and landing faces (an edge within a guard's reach
-  of the core is walled by it); the pit's floor and the hub's roof slab are cut round the shaft.
+- The spiral's guards and cap rails stop on its core's faces (an edge within a guard's reach of the core is walled
+  by it); the pit module builds the core, standing in the hole cut for it in the pit's floor.
 - The goods lift stands past the dock hall's end, its door wall in the hall's end wall (a kit.DOOR_LIFT door: a plain
   full-height opening); the hall's slabs are cut round the shaft and round the dock sump (the structure module's).
 - Slabs and roofs that meet: one owner per contact; a corridor's slab stops at a room's floor edge (the room's stops
@@ -90,7 +90,7 @@ def build(ctx, layout):
 
 
 def lift_fields(layout):
-    """LiftFields: b3's Kit.Lifts.Towers records for the five lifts (seoul_below_lifts.lift_fields)."""
+    """LiftFields: b3's Kit.Lifts.Towers records for the lifts (seoul_below_lifts.lift_fields)."""
     return lifts.lift_fields(layout, kit)
 
 

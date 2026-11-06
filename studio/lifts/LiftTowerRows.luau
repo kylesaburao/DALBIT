@@ -36,7 +36,7 @@
 --       all when plan has no Towers.Lifts
 --   LiftTowerRows.seoul(plan, cfg) -> ({ Tower }, { LiftFields.Chip }, { string })   every bank the Seoul plan gives
 --       (the towers' banks, then LiftFields.towers' lifts below the street), their staff teleport chips (the Towers
---       group's, then the Below group's) and every problem line
+--       group's, then the Below group's, its lift-free stops first) and every problem line
 -- Types: Role, Cfg. LiftTowers.check judges the banks at server start (LiftBanks.towers), not here.
 -- ModuleScript at ServerScriptService.DalbitLifts.LiftTowerRows. Mirror of studio/lifts/LiftTowerRows.luau in the
 -- project folder.
@@ -524,6 +524,9 @@ function LiftTowerRows.seoul(plan: unknown, cfg: Cfg): ({ Tower }, { LiftFields.
 	table.move(below, 1, #below, #towers + 1, towers)
 	table.move(belowProblems, 1, #belowProblems, #problems + 1, problems)
 	local chips = LiftFields.chips(towers, cfg.group)
+	local stops, stopProblems = LiftFields.stops(plan, cfg.below)
+	table.move(stops, 1, #stops, #chips + 1, chips)
+	table.move(stopProblems, 1, #stopProblems, #problems + 1, problems)
 	local belowChips = LiftFields.chips(towers, cfg.below)
 	table.move(belowChips, 1, #belowChips, #chips + 1, chips)
 	return towers, chips, problems

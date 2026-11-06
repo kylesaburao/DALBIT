@@ -31,7 +31,7 @@ DISTRICT_TEXT = (HERE / "district_plan.py").read_text()
 CHOICES = dict(
     level2="compact",          # answer 43: three corridors and plant rooms off a hub under the pit
     lifts="working",           # answer 44: every lift a shaft with landings and doors at each stop, for b3
-    stage_stair="square_spiral",   # answer 45: a square spiral round the stage lift
+    stage_stair="square_spiral",   # answer 45: a square spiral round a solid core, the one way between pit and stage
     spur_d=True,               # answer 46: gallery D from the pit to the grand entrance's arrival stair
     loading="ramp",            # answer 47: a truck ramp from the yard down to a dock hall at L1
     interiors="LiftHall",      # answer 48: each space's interior zone takes the LiftHall entry
@@ -162,7 +162,10 @@ SUMP = dict(w=6, depth=4)   # why: a 1.8 m square drainage sump, 1.2 m deep
 DRAIN_W = 1            # why: a 30 cm grated trench along one wall of every gallery
 DRAIN_FALL = 1 / 200   # why: a trench's fall toward its sump
 PIT_SIDES = 60         # s2: the pit retaining wall is a 60-gon, a vertex at archive 0 deg
-SPIRAL_PER_SIDE = 4    # why: s5's spiral, four whole risers (three treads) a side round the stage lift's core
+SPIRAL_PER_SIDE = 4    # why: s5's spiral, four whole risers (three treads) a side round its core
+SPIRAL_LAYOUT = ("+-", 1, 3)   # why: the spiral as designed: its foot corner, turn (1 counter-clockwise) and first
+                               # flight's risers, one of seoul_below_routes.spiral_layouts
+PIT_SPOT_YAW = 180.0   # why: the pit's staff spot stands on the side away from gallery A, facing back over the pit
 CHORD_DEG = 4          # why: an arc corridor's chords turn at most this much (a wall joint under a stud)
 LEAD_IN = 12           # why: an arc's straight lead-in off a stair's foot, a primary route's width, so the walk leaves
                        # the stair square before the arc turns
@@ -217,12 +220,14 @@ LEG1_MAX = 120         # why: the farthest leg 1 runs on to clear a pad before i
 SHOW_CONTROL = dict(side=1, length=32, depth=48)   # the crew module's 48 x 32, its door on a short wall
 NE_SERVICE = dict(side=1)            # A's left (archive -u, plan north): its passage leaves A there
 STEP = 1               # why: the placement searches step a stud at a time (the ramp's axis stays on whole studs)
-STOP_NAMES = dict(   # b3 (answers 59 to 61): each stop's names, Korean over English, and its display figure
+STOP_NAMES = dict(   # b3 (answers 59 to 61): each stop's or level's names, Korean over English, and its display figure
     STAGE=("무대", "STAGE", "S"), PIT=("피트", "PIT", "B1"), DOCK=("하역장", "DOCK", "B1"), PLAZA=("광장", "PLAZA", "L"),
     PLANT=("기계층", "PLANT", "B2"), SERVICE=("서비스층", "SERVICE", "B1"), LOBBY=("로비", "LOBBY", "L"))
-TELEPORT_STOPS = ("PIT", "DOCK", "PLANT")   # answer 61: the staff teleport's three stops
+TELEPORT_STOPS = ("DOCK", "PLANT")   # the staff teleport's stops
+PIT_STOP = "StagePit_PIT"           # the staff teleport on the pit floor, no lift's (the panel's key), at the pit's spot
+STAGE_LEVELS = ("PIT", "STAGE")     # the stage spiral's two levels, named by STOP_NAMES: no lift stops at them
 ENTRANCE_COLUMN = "stadium.perimeter_column.017"   # answer 14: the grand entrance stands in its place
-LIFT_IDS = dict(stage="StageLift", goods="GoodsLift", A="ServiceLiftA", B="ServiceLiftB", C="ServiceLiftC")
+LIFT_IDS = dict(goods="GoodsLift", A="ServiceLiftA", B="ServiceLiftB", C="ServiceLiftC")
 FLUSH = LIFTS["FLUSH"]   # a Lift record stop's flush flag (the lifts module's), and a layout lift's flush stop keys
 ENCLOSED = LIFTS["ENCLOSED"]   # a Lift record stop's flag that another section builds its landing (the lifts
                               # module's), and a layout lift's enclosed stop keys
@@ -411,7 +416,7 @@ def _others(ctx):
         foot_margin_found=FOOT_MARGIN is not None,
         columns=columns, free_columns=[c for c in columns if c["id"] not in omitted],
         plaza_r=max(ctx.studs(conc["outer_radius_m"]), stadium.get("finR", 0.0)) + GALLERY_GAP,
-        lift=_archive_box(ctx, ctx.objects["stage.access_lift.001"]),
+        stage_core=_archive_box(ctx, ctx.objects["stage.access_lift.001"]),   # the footprint the spiral winds round
         slab_under=ctx.z(grade["z_min"]), slab_top=ctx.z(grade["z_max"]), disc_r=ctx.studs(conc["outer_radius_m"]),
         concourse_top=ctx.z(conc["z_max"]),
         perim=dict(r0=ctx.studs(perim["inner_radius_m"]), r1=ctx.studs(perim["outer_radius_m"]),

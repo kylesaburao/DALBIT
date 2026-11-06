@@ -4,7 +4,7 @@ section checks (seoul_stadium). The facade loads this module where its checks ru
 The rule (b1's brief, after b2's survey of seoul-s5-int): each opening s2 cuts for a head is exactly that head's points
 in s5's seoul_below.stadium_heads record (nothing grown, on the arrival edge or anywhere), and no stadium part stands in
 the volume of any tread of any Below stair, so every top tread stays whole and every flight keeps its full headroom.
-- The openings: per Heads entry (the concourse wells, the arrival well, the deck's lift and spiral stair), the floor's
+- The openings: per Heads entry (the concourse wells, the arrival well, the deck's spiral stair), the floor's
   material is every box and wedge row of the section whose z range holds its floor's mid-depth (the slab,
   dims.SLAB_BOTTOM to dims.SLAB_TOP, for the wells and the arrival; the deck, dims.DECK_BOTTOM to dims.STAGE_TOP, for
   the deck's two), by its plan footprint. Samples every seoul_stadium_checks.RING_STEP round the entry's outline stand
@@ -25,7 +25,7 @@ API
   Below's table is not in ctx.tables), on the section's rows through `read` (seoul_rows.reader) and its decoded rows.
 - Pure, for the offline test (plan studs; no ctx):
   - head_openings(heads) -> list[HeadOpening]: the Heads entries of a stadium_heads record, in the facade's order (the
-    concourse wells by name, the arrival, the deck's lift, the deck's spiral by its pieces).
+    concourse wells by name, the arrival, the deck's spiral by its pieces).
   - material(parts, corners, z) -> list[Polygon]: the plan footprints of the box and wedge rows whose z range holds z.
   - match(head, material, others, tol) -> Match: the samples round the head's outline and its mismatches (above).
   - tread_volumes(stair, door_h) -> list[Tread]: a stair record's treads, each with its volume's eight corners.
@@ -104,9 +104,7 @@ def head_openings(heads: dict[str, Any]) -> list[HeadOpening]:
     for r in sorted(heads[facade.HEADS_CONCOURSE], key=lambda r: r[facade.HEAD_NAME]) + [heads[facade.HEADS_ARRIVAL]]:
         out.append(HeadOpening(r[facade.HEAD_NAME], FLOOR_SLAB, _points(r[facade.HEAD_POLY]),
                                [_points(r[facade.HEAD_POLY])]))
-    lift, spiral = heads[facade.HEADS_DECK_LIFT], heads[facade.HEADS_DECK_SPIRAL]
-    out.append(HeadOpening(lift[facade.HEAD_NAME], FLOOR_DECK, _points(lift[facade.HEAD_POLY]),
-                           [_points(lift[facade.HEAD_POLY])]))
+    spiral = heads[facade.HEADS_DECK_SPIRAL]
     out.append(HeadOpening(spiral[facade.HEAD_NAME], FLOOR_DECK, _points(spiral[facade.HEAD_POLY]),
                            [_points(p) for p in spiral[facade.HEAD_PIECES]]))
     return out

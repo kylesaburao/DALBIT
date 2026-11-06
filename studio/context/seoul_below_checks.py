@@ -189,7 +189,6 @@ def joined_pairs(L):
         for key, z, lobby, head, staff in lf["stops"]:
             if lobby:
                 pairs.add(frozenset((lf["id"], lobby)))
-    pairs.add(frozenset((LIFT_IDS["stage"], "pit")))
     if L.dock is not None:
         pairs.add(frozenset((LIFT_IDS["goods"], L.dock["hall"]["name"])))
     for st in L.stairs:
@@ -306,7 +305,7 @@ def check_stairs(L):
                     if not any(inside_convex(q, h) for h in heads) and ceiling - z < DOOR_H - 1e-6:
                         why.append(f"headroom {ceiling - z:.2f} at riser {k + 1} outside the head")
         if st["kind"] == "spiral":
-            why += spiral_fails(L, L.spiral["pieces"], L.spiral["riser"], L.spiral["door_side"])
+            why += spiral_fails(L, L.spiral["pieces"], L.spiral["riser"])
             turn = sum(f["risers"] for f in st["flights"][:4]) * L.spiral["riser"]
             if turn < DOOR_H + STAIR_T:
                 why.append(f"a turn rises {turn:.2f}")
@@ -368,6 +367,15 @@ def check_heads_off_exits(L):
         out.append((g >= SITE_HEAD_MARGIN - 1e-6, f"head {h['name']} {g:.1f} off the nearest exit band ({rid}; s1's "
                     f"pavilion margin {SITE_HEAD_MARGIN:g}, {len(bands)} exits)"))
     return out
+
+
+def check_pit_stop(L):
+    """The pit's staff teleport on the open floor: inside the wall and an aisle clear of the spiral (its core inside)."""
+    p, s = L.pit_stop, L.spiral
+    gap = math.hypot(max(abs(p[0] - s["sc"][0]) - s["H"], 0.0), max(abs(p[1] - s["sc"][1]) - s["H"], 0.0))
+    wall = min(math.dist(L.pit["c"], q) for q in L.pit["inner"]) - math.dist(L.pit["c"], p)
+    return (gap >= AISLE and wall >= AISLE - 1e-6, f"the pit's staff teleport {gap:.2f} from the spiral's square and "
+            f"{wall:.2f} from the wall (at least {AISLE:g})")
 
 
 def check_doors(L):
@@ -581,6 +589,7 @@ def layout_checks(ctx, T):
         need = PRIMARY if c["cls"] == "primary" else AISLE
         out.append((c["width"] >= need - 1e-6, f"width {c['name']} ({c['cls']}) {c['width']:.2f} (>= {need:g})"))
     out += check_stairs(L)
+    out.append(check_pit_stop(L))
     out += check_ramp(L)
     out += yard_checks(L)
     out.append(check_overlaps(L))
