@@ -156,6 +156,10 @@ Settled by the director so nothing is left open:
     part of Roof; and `Production.Frame`. Set through the generators' structural flag (`FLAG_STRUCTURAL`,
     `Kit.structural`), never Studio-only, so the locks gate passes and a rebuild keeps them. Towers, Below and Site are
     out of scope. It ships in the rig delivery's MOONLIGHT turn, which adds Stadium and Roof to its rebuilt sections.
+21. **Bug: the DJ staircase blocks the DJ lift's exit** (the user, 2026-11-06: "The stadium DJ staircase blocks the exit
+    of the DJ elevator"; "Document bug for a builder to handle, but not hold up delivery"). Not yet investigated. It
+    goes on the geometry builder's fix list and ships with the second delivery; the rig delivery doesn't wait for it.
+    If the fix moves the stair or the lift's doors visibly, it comes to the user as a question.
 
 ## Checks and delivery
 
