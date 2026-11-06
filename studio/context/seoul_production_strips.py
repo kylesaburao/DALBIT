@@ -57,7 +57,7 @@ STRIP_T = 0.6                  # studs: the strip's thickness out from the band'
 STRIP_H = 1.2                  # studs: its height, centred on the band's mid height
 STRIP_END_GAP = 0.2            # studs: the clear gap between a strip's end and the joint collar
 STRIP_BREAK_CLEAR = 0.2        # studs: the clear gap each side between a broken strip's end and the carrier through it
-STRIP_MIN_RUN = STRIP_H        # studs: a remnant of a broken strip shorter than this is dropped
+STRIP_MIN_RUN = rig.LIT_MIN_RUN  # studs: a remnant of a broken strip shorter than this is dropped
 
 FLAGS_STRIP = sr.FLAG_DECOR + sr.FLAG_NO_SHADOW
 FULL_TURN = 360.0
