@@ -12,7 +12,7 @@
 --   StadiumRigNames.Attr.Sector  -- its sector number
 --   StadiumRigNames.TargetPrefix -- a laser beam's target attachment's name before its number
 --   StadiumRigNames.ConesFolder  -- the client folder of the heads' cones and pools (made and destroyed by StadiumCones)
---   StadiumRigNames.Pool  -- a cone's floor pool part (its fan of wedges), under its carrier part in that folder
+--   StadiumRigNames.Pool  -- a cone's floor pool part (its quad of the image), under its carrier part in that folder
 --   StadiumRigNames.CompoundPrefix, .CompoundDigits -- a pylon compound's model, beside the rig: the prefix with its
 --                                     pylon number in the digits' string.format (seoul_production_compounds.py's
 --                                     COMPOUND_NAME)

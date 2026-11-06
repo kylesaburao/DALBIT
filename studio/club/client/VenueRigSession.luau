@@ -172,8 +172,8 @@ local function conesOf(b: VenueBeams.Beams, floorY: number?): StadiumCones.Value
 	end
 	local angle, count, reach, refresh, step, brightness, coneT =
 		b.headAngle, b.coneBeams, b.coneReach, b.coneRefresh, b.coneStep, b.coneBrightness, b.coneT
-	local patchT, haloT, haloScale, lift, thick, stretchMax =
-		b.patchT, b.patchHaloT, b.patchHaloScale, b.patchLift, b.patchThick, b.patchStretchMax
+	local patchT, haloScale, lift, thick, stretchMax =
+		b.patchT, b.patchHaloScale, b.patchLift, b.patchThick, b.patchStretchMax
 	if
 		angle == nil
 		or count == nil
@@ -183,7 +183,6 @@ local function conesOf(b: VenueBeams.Beams, floorY: number?): StadiumCones.Value
 		or brightness == nil
 		or coneT == nil
 		or patchT == nil
-		or haloT == nil
 		or haloScale == nil
 		or lift == nil
 		or thick == nil
@@ -200,7 +199,7 @@ local function conesOf(b: VenueBeams.Beams, floorY: number?): StadiumCones.Value
 		brightness = brightness,
 		coneT = coneT,
 		patchT = patchT,
-		haloT = haloT,
+		image = b.patchImage,
 		haloScale = haloScale,
 		lift = lift,
 		thick = thick,
