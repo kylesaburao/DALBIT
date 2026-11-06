@@ -118,6 +118,88 @@ Settled by the director so nothing is left open:
     cites that decision. A fix that would visibly change the design goes to the director as a question. Plan-changing
     fixes land before the one numerics regeneration. The MOONLIGHT turn rebuilds every section these fixes change, with
     the expected diff covering them.
+14. **Roof fixes** (b1's questions, the user, 2026-11-06, all the rec):
+    - **Surface:** smooth the roof surface near the outline, keeping the outline in place, then re-measure. Anything
+      still failing comes back to the user with numbers, to choose between softening SkyGate's step and accepting it.
+    - **Deck check:** `no deck part into another` tests the real spine and edge rows, not the unbuilt plumb stand-ins.
+    - **Crown check:** reads a board's height at the probe point, not the whole board's top.
+    - **Slivers:** sliver shingles are removed (smallest piece 0.5 studs). Normal shingles and all fasteners stay. This
+      narrows brief 43's keep-every-shingle rule for these offcuts only.
+15. **Tower fixes** (b1's questions, the user, 2026-11-06, all the rec):
+    - **Seat check:** Towers rows within two slot widths of a seat count as at that seat.
+    - **Slab edges:** the 22 slab edges at z 100 are pulled flush along the oak, so the geometry has the 2.0 gap, and the
+      2 Needle pocket corners with it. The roof edge doesn't move.
+    - **Gust's shoes:** a corner inside the outline counts as seated. No geometry change.
+    - **Slot glass:** a sample within the fill's merge distance of a shoe's opening counts as at the shoe. The glass
+      doesn't change.
+16. **The laser and client work ships first** (the user, 2026-11-06: "can't you deploy the laser changes yet?"): b2's
+    client work goes to main ahead of the geometry, on today's 168 heads and 28 lasers: the one laser system, hit tests,
+    cones stopping at the floor, colours and the rain fix. It touches no numerics input and needs no rebuild, so it goes
+    live through Rojo. The two laser file deletes wait for the later reconnect, so this needs none. The ring light
+    removal, the new lasers, the old failures' fixes and the regenerated data stay in the later delivery.
+17. **Speed first reorders this delivery** (the user, 2026-11-06; `docs/DIRECTOR.md` "Speed first"). It amends items 13
+    and 16 and the checks below. The client work merges once focused suites and the gate pass, with `rave.sh` and Play
+    after it. The rig delivery (ring lights, new lasers, regenerated data, the deletes) ships as soon as it has no new
+    failures, without waiting for item 13's fixes. Those fixes carry on in parallel and ship straight after as a second
+    delivery. Check changes with a clear reason are the director's call:
+    - **Loose rib ends (the director):** the check measures the true distance from the end to the solid, keeping its
+      tolerance. The end at 0.0106 gets a nudge if it still fails.
+18. **Hanger tops** (b1's question, the user, 2026-11-06; the rec was lowering each top): a sloped saddle part on each of
+    the 9 spine-hung hangers, so there's no gap and no poke.
+19. **No trial for the rig delivery** (the user, 2026-11-06; `docs/DIRECTOR.md` "Speed first"): it skips the test place
+    trials and goes straight to the MOONLIGHT turn, with the sibling build and trial diff kept and the Play run after.
+    This replaces the trial line below and moves the Play run after the turn.
+20. **Part lock the stadium's walls and structure** (the user, 2026-11-06: "Please part lock the stadium walls and
+    structure"). MOONLIGHT read: Stadium 5,673 of 8,953 parts locked, Roof 37,574 of 49,362, `Production.Frame` 1,606 of
+    1,877. The rest are still unlocked: wall cladding, glass, trims, lines and roof skin and lattice. The director's
+    call on scope: every part of the Stadium section except the DJ counters and reveal gates, which are fixtures; every
+    part of Roof; and `Production.Frame`. Set through the generators' structural flag (`FLAG_STRUCTURAL`,
+    `Kit.structural`), never Studio-only, so the locks gate passes and a rebuild keeps them. Towers, Below and Site are
+    out of scope. It ships in the rig delivery's MOONLIGHT turn, which adds Stadium and Roof to its rebuilt sections.
+21. **Bug: the DJ staircase blocks the DJ lift's exit** (the user, 2026-11-06: "The stadium DJ staircase blocks the exit
+    of the DJ elevator"; "Document bug for a builder to handle, but not hold up delivery"). Not yet investigated. It
+    goes on the geometry builder's fix list and ships with the second delivery; the rig delivery doesn't wait for it.
+    If the fix moves the stair or the lift's doors visibly, it comes to the user as a question.
+    The user's screenshot (not saved to the repo), captioned "stadium elevator blocked at underground level": standing
+    in the lift car with its panel reading B1 and the stops S STAGE and B1 PIT, doors open under a "B1 피트 PIT" sign with
+    an orange door frame. A solid concrete wall fills the doorway from the sill to about chest height, with black
+    above it, so the player can't walk out at B1. Whether this concrete is the staircase's underside is for the
+    investigation to settle.
+22. **Bug: the stadium DJs aren't animated** (the user, 2026-11-06: "the stadium DJs aren't animated. They're just
+    standing"). Not yet diagnosed. Goes to the club builder as a code-only fix, shipped as soon as it's ready under
+    "Speed first"; it doesn't wait for either geometry delivery.
+23. **Remove a song** (the user, 2026-11-06: "delete \"Peak-Time Driving Techno\" song from the set"): the track is
+    `StadiumDrivingTechno` (Kit's "Peak-Time Driving Techno (DistroKid)"), the only title that matches. It leaves the
+    stadium's playlists and `Kit.Sound`, and its generated `PreparedNumerics/HanmadangStadiumDrivingTechno.luau` is
+    deleted with the rig delivery's other deletes (the user's request covers this file). Its Kit edit is a numerics
+    input, so it goes into that delivery's one regeneration. "Peak Time Techno" and "Peak-Time Tribal Techno" stay.
+24. **Player run speed** (the user, 2026-11-06: "increase player run speed to 1.4x"): `Kit.Player.SprintScale` goes from
+    1.33 to 1.4, the multiple of walk speed the player runs at (read by the director as "to 1.4 times walk"; walking
+    doesn't change). Runtime only, so it ships right away under "Speed first". Kit is a numerics input, so the merge
+    regenerates the data with the Kit edit, expecting no change to any data file but the manifest's fingerprints.
+25. **Four DJs on stage, swapping** (the user, 2026-11-06: "reduce down to 4", then "They swap out by taking the elevator
+    or walking the staircase", then the rec: 4 on stage, others swap in). The cast stays all 7, with 4 on stage at a
+    time, a new Kit value.
+    - **First step, shipped with the run speed change and the animation fix:** Dain, Yeseo, Lumi and Ahyoung on stage,
+      no swaps yet.
+    - **Then the swaps (the director's proposal, the user may overrule):** Dain stays on and keeps walking the deck. At
+      each track change the hype DJ longest on stage leaves and the one longest off comes up. One takes the stage lift
+      and the other the stairs, turn about. Off-stage DJs wait in the DJ green room below the stage. The swaps use the
+      stairs only until the blocked B1 lift exit (item 21) is fixed.
+26. **The roof's leftovers are accepted** (b1's question, the user, 2026-11-06, the rec): the roof stays as smoothed, and
+    SkyGate's step isn't softened. What remains at the steps and springs after smoothing is accepted: on the implementer's
+    prototype, 29 skin plates off the surface, a widest joint of 0.508, 65 skin overlaps, 285 deck overlaps, 119 misfit
+    boards and 3 coplanar pairs. Those checks' limits record this answer and the final merged numbers. The acceptance
+    covers those lines at those places only: a value past the recorded numbers, or a failure elsewhere, still fails.
+27. **Delete the stage lift; the stairs are the only way** (the user, 2026-11-06: "Pivot: delete the elevator and ONLY have
+    the staircase in the stadium podium"). `StageLift` goes entirely: car, doors, shaft, signs, its displays and
+    teleport stops, and its plan and lift field rows. The spiral stair stays as the only route between the stage and
+    the pit. This replaces item 21's blocked exit, since the door it blocked goes too, and the lift half of item 25.
+    The openings it leaves are closed up in the matching finish, at the stage and in the pit, with nothing left hanging
+    or open; the geometry builder settles how from the plan and brings the user any visible choice. The lift's
+    surroundings must pass the plan checks. It ships in the second delivery, not holding the rig delivery. Item 25's
+    swaps use the stairs only, and the incoming DJ sets off the walk's length before the track change (the user, the
+    rec), so a counter is empty as briefly as possible.
 
 ## Checks and delivery
 
