@@ -7364,10 +7364,12 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                heartbeat), the strips on an accepted arch flash (the room's
                strobe strength). Each head's light is a 14-degree cone of 6 ribbon
                Beams (FaceCamera off) on a client carrier outside the rig,
-               with one soft pool where the lens axis lands: a fan of 12
-               wedge Beams on a see-through part, an ellipse along the lean,
-               its gradient fading from PatchT through PatchHaloT to nothing
-               at the rim. A pool lands only on upward faces (ConeShape.
+               with one soft pool where the lens axis lands: one flat Beam quad
+               on a see-through part, unlit and additive, showing PatchImage
+               (the user's uploaded white radial gradient, which fades to
+               nothing at its rim) tinted the head's colour, an ellipse along
+               the lean, uniform PatchT at a full level. With no PatchImage
+               the cones draw no pools, warned once. A pool lands only on upward faces (ConeShape.
                LAND_MIN_NY, a slope up to 30 degrees); on a truss's or the
                podium's side it hides and the ribbons still stop there. The
                built core and glow strips and the heads' SpotLights stay off
