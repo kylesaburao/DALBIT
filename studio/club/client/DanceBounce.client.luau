@@ -15,7 +15,7 @@
 -- InEclipse attribute is each client's own and does not replicate), each with an R15 LowerTorso Root joint (a Motor6D,
 -- or an AnimationConstraint on Roblox's newer rigs, which the place's characters and crowd have; both carry Transform),
 -- whose Animator plays a track whose animation id is a DanceBeats animation's (ClubLife's Anim_<Name>: the ids are one
--- set, so the other venues' Configurations carry none); the first such track playing is its dance. A body streamed out
+-- set, every venue's Configuration the same); the first such track playing is its dance. A body streamed out
 -- isn't in the folder, and one walking in plays no dance, so neither is held. Each frame (RunService.Stepped, after the
 -- Animator has written the joints' Transform) a dancer whose dance still plays has its Root joint's Transform lowered by
 -- the dip. A scan's dancers and venue change together, so a crossing never lays one venue's beat on another's bodies.
