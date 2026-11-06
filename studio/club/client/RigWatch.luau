@@ -7,6 +7,9 @@
 --   RigWatch.add(w, take, drop)
 --     take(inst) for every descendant present now and each one added after; drop(inst) for each one leaving. Every
 --     reader hears every descendant and picks its own
+--   RigWatch.whenChild(scope, parent, name, found)
+--     found(child) once, for parent's child of that name: at once when it is there, else when it arrives. scope ends the
+--     wait. A model beside the rig streams in on its own, so its reader starts here
 -- State: each Watch's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.RigWatch. Mirror of
 -- studio/club/client/RigWatch.luau. Test: studio/club/tests/stadium_render.luau.
 local Scope = require("../DalbitShared/Scope")
@@ -43,6 +46,24 @@ function RigWatch.add(w: Watch, take: Reader, drop: Reader)
 	if not w.connected then
 		connect(w)
 	end
+end
+
+function RigWatch.whenChild(scope: Scope.Scope, parent: Instance, name: string, found: Reader)
+	local child = parent:FindFirstChild(name)
+	if child ~= nil then
+		found(child)
+		return
+	end
+	local waiting = Scope.new()
+	scope:add(function()
+		waiting:clean()
+	end)
+	waiting:add(parent.ChildAdded:Connect(function(arrived: Instance)
+		if arrived.Name == name then
+			waiting:clean()
+			found(arrived)
+		end
+	end))
 end
 
 return table.freeze(RigWatch)
