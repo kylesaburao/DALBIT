@@ -17,6 +17,10 @@
 --   VenueSets.hardOf(entry, party) -> { string }
 --       -- the venue's hard set: the Party list its entry's Lists.Hard names (a Kit.ShowVenues entry, Kit.Sound.Party);
 --       -- empty with no such list
+--   VenueSets.eventOf(storage, crowd, attribute, warnOnce) -> boolean
+--       -- whether a venue's own event is on: the attribute (VenueCrowdRules.eventAttribute's) on
+--       -- storage.<crowd.folder>.<crowd.name> (ReplicatedStorage and Kit.ShowCrowd in the place), the sky server's
+--       -- Configuration. Not there yet: false, warned once (warnOnce, a ClubWarn). No yield and no allocation once found
 -- State: each Sets' own built values; the module holds none.
 -- ModuleScript at ReplicatedStorage.DalbitClub.VenueSets. Mirror of studio/club/client/VenueSets.luau in the project
 -- folder.
@@ -24,6 +28,14 @@ export type Sets<T> = { get: (id: string) -> T? }
 export type Warn = (reason: string, detail: string?) -> ()
 -- the part of a Kit.ShowVenues entry hardOf reads
 export type Entry = { Lists: { Hard: string? } }
+
+-- what eventOf reads: an Instance in the place, a stand-in offline
+export type Found = {
+	FindFirstChild: (self: any, name: string) -> any,
+	GetAttribute: (self: any, name: string) -> any,
+}
+-- the part of Kit.ShowCrowd eventOf reads
+export type Crowd = { folder: string, name: string }
 
 local NONE: { string } = table.freeze({})
 
@@ -66,6 +78,16 @@ function VenueSets.hardOf(entry: Entry, party: { [string]: { string } }): { stri
 	local key = entry.Lists.Hard
 	local list = if key ~= nil then party[key] else nil
 	return if list ~= nil then list else NONE
+end
+
+function VenueSets.eventOf(storage: Found, crowd: Crowd, attribute: string, warnOnce: Warn): boolean
+	local folder = storage:FindFirstChild(crowd.folder)
+	local config = if folder ~= nil then folder:FindFirstChild(crowd.name) else nil
+	if config == nil then
+		warnOnce("the venue's event Configuration is not there, so its event reads as off", attribute)
+		return false
+	end
+	return config:GetAttribute(attribute) == true
 end
 
 return table.freeze(VenueSets)

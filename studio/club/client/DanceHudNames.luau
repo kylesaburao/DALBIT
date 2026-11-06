@@ -6,13 +6,13 @@
 --
 --   DanceHudNames.Config.<n>  -- attributes of ReplicatedStorage.ClubLife: Kit.ClubLife.Client's keys (ClubLife
 --                             -- publishes them), the house spacing system's sizes among them (Kit.displaySpacing)
---   DanceHudNames.Geometry.<n> -- attributes of ReplicatedStorage.ClubLife that ClubLife.server sets itself: the club box
---                             -- and the vestibule in world space
 --   DanceHudNames.Display.<n> -- attributes of ReplicatedStorage.DalbitDisplay: Kit.Display's keys
 --   DanceHudNames.Emotes.<n>  -- attributes of ReplicatedStorage.DalbitPlayer.Emotes: Kit.Emotes' keys (Emotes.server
 --                             -- publishes them)
 --   DanceHudNames.Attr.<n>    -- attributes other scripts own: ClubShakeScale (the local player's, ClubShake reads it),
---                             -- GlowMin (the ClubRig script's) and Swell (the Rig model's, ClubRig writes it)
+--                             -- GlowMin (the ClubRig script's) and Swell (the Rig model's, ClubRig writes it); and
+--                             -- the HUD's own VenueHere (the local player's: the show venue id they are in, unset
+--                             -- outside; DanceHudVenue writes it)
 --   DanceHudNames.Inst.<n>    -- instances found or made by name: the folders, the character's parts, the club's rig,
 --                             -- the GUI
 --   DanceHudNames.Class.<n>   -- class names the HUD makes text instances of or tells children apart by
@@ -25,13 +25,6 @@ local ClubNames = require("./ClubNames")
 local RaveRigNames = require("./RaveRigNames")
 
 local DanceHudNames = {}
-
-DanceHudNames.Geometry = table.freeze({
-	ClubMin = ClubNames.Geometry.ClubMin,
-	ClubMax = ClubNames.Geometry.ClubMax,
-	VestibuleMin = ClubNames.Geometry.VestibuleMin,
-	VestibuleMax = ClubNames.Geometry.VestibuleMax,
-})
 
 DanceHudNames.Config = table.freeze({
 	PanelColor = "PanelColor",
@@ -104,6 +97,7 @@ DanceHudNames.Attr = table.freeze({
 	ClubShakeScale = ClubNames.Player.ClubShakeScale,
 	GlowMin = RaveRigNames.RigAttr.GlowMin,
 	Swell = ClubNames.Signal.Swell,
+	VenueHere = "DanceVenueHere",
 })
 
 DanceHudNames.Inst = table.freeze({
