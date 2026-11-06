@@ -177,6 +177,15 @@ Settled by the director so nothing is left open:
     1.33 to 1.4, the multiple of walk speed the player runs at (read by the director as "to 1.4 times walk"; walking
     doesn't change). Runtime only, so it ships right away under "Speed first". Kit is a numerics input, so the merge
     regenerates the data with the Kit edit, expecting no change to any data file but the manifest's fingerprints.
+25. **Four DJs on stage, swapping** (the user, 2026-11-06: "reduce down to 4", then "They swap out by taking the elevator
+    or walking the staircase", then the rec: 4 on stage, others swap in). The cast stays all 7, with 4 on stage at a
+    time, a new Kit value.
+    - **First step, shipped with the run speed change and the animation fix:** Dain, Yeseo, Lumi and Ahyoung on stage,
+      no swaps yet.
+    - **Then the swaps (the director's proposal, the user may overrule):** Dain stays on and keeps walking the deck. At
+      each track change the hype DJ longest on stage leaves and the one longest off comes up. One takes the stage lift
+      and the other the stairs, turn about. Off-stage DJs wait in the DJ green room below the stage. The swaps use the
+      stairs only until the blocked B1 lift exit (item 21) is fixed.
 
 ## Checks and delivery
 
