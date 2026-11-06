@@ -25,11 +25,10 @@
 --   StadiumHeads.step(h, intent, dt, parts, frames) -> boolean
 --     the head's pose slewed toward the intent (FixturePose.step); when it moves (or after a bind or a carry) every
 --     part's frame at the new pose is appended to parts and frames, for the frame's one BulkMoveTo, and it says true
---   StadiumHeads.light(h, intent, values, seq)
---     the head's light from the intent (FixturePose.light, into h.lit): the SpotLight on while lit, its Brightness
---     values.brightness times the level, its Angle from the intent's beamWidth (the record's angle for an intent
---     without one), and its Color and the beams' the intent's colour (values.venue, the venue's own, for none); the
---     beams on while lit, their Transparency seq(values.coreT or values.glowT, level), except with values.cones, when
+--   StadiumHeads.light(h, intent, tint, values, seq)
+--     the head's light from the intent and its resolved colour tint (FixturePose.light, into h.lit): the SpotLight on while
+--     lit, its Brightness values.brightness times the level, its Angle from the intent's beamWidth (the record's angle
+--     for an intent without one), and its Color and the beams' tint (Vec3, linear RGB); the beams on while lit, their Transparency seq(values.coreT or values.glowT, level), except with values.cones, when
 --     the drawn cones (StadiumCones) stand in for them and they stay off. Each property is written only when its value
 --     changes; a colour is made only then
 --   StadiumHeads.dark(h, values, seq)
@@ -53,13 +52,12 @@ local PIVOT = BuildNames.Motion.Pivot
 local NEVER = -1 -- a written level no light ever has, so the first write always lands
 
 -- the values a head's light reads: the SpotLight's full Brightness, the core's and the glow's Transparency at full,
--- the venue's own colour (linear RGB) and the level's steps; angle the venue's head angle (degrees, StadiumRig passes it
+-- and the level's steps; angle the venue's head angle (degrees, StadiumRig passes it
 -- to bind; nil: the built one) and cones whether the drawn cones stand in for the built beams (nil: they don't)
 export type Values = {
 	brightness: number,
 	coreT: number,
 	glowT: number,
-	venue: Vec3,
 	steps: number,
 	angle: number?,
 	cones: boolean?,
@@ -313,8 +311,8 @@ local function level(h: Head, on: boolean, value: number, values: Values, seq: S
 	end
 end
 
-function StadiumHeads.light(h: Head, intent: FixtureIntent, values: Values, seq: Seq)
-	local lit = FixturePose.light(intent, values.venue, values.steps, h.lit)
+function StadiumHeads.light(h: Head, intent: FixtureIntent, tint: Vec3, values: Values, seq: Seq)
+	local lit = FixturePose.light(intent, tint, values.steps, h.lit)
 	level(h, lit.on, lit.level, values, seq)
 	if lit.on then
 		colour(h, lit)

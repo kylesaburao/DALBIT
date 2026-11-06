@@ -3,8 +3,8 @@
 -- joints' signs against the show core's frame (Show/Aim.direction: the built head straight down turned by the Pan
 -- model about Y and the Tilt model about X lands on the core's beam for every pan and tilt), the slew under the
 -- limits (velocity and acceleration caps, the speed share, a target past a limit clamped), a nil pan or tilt keeping
--- the last aim, an intent that isn't valid keeping the aim and going dark, the light's steps and colour (the venue's
--- own for a nil colour) and angle, and a laser's ray levels and its yaw across the built fan. Run from the repo root:
+-- the last aim, an intent that isn't valid keeping the aim and going dark, the light's steps, the colour it's
+-- given and the angle, and a laser's ray levels and its yaw across the built fan. Run from the repo root:
 --     luau studio/club/tests/show/fixture_pose.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The limits, steps
 -- and colours are the test's own values.
@@ -30,7 +30,7 @@ local LIMITS: Limits = {
 	tiltAcceleration = 10 * math.pi,
 }
 local REST = { pan = 0, tilt = -math.pi / 2 }
-local VENUE: Vec3 = { x = 1, y = 0.9, z = 0.8 }
+local COLOUR: Vec3 = { x = 1, y = 0.9, z = 0.8 }
 local FRAME = 1 / 60
 
 local passed, failed = 0, {}
@@ -175,34 +175,34 @@ test("an intent that isn't valid keeps the aim and is dark", function()
 	local p = FixturePose.rest(REST)
 	local bad: FixtureIntent = { fixtureId = "h1", pan = 1, tilt = 0, intensity = 1, valid = false }
 	eq(FixturePose.step(p, bad, LIMITS, FRAME), false, "holds")
-	local out = FixturePose.light(bad, VENUE, STEPS, { on = true, level = 1, r = 0, g = 0, b = 0, angle = nil })
+	local out = FixturePose.light(bad, COLOUR, STEPS, { on = true, level = 1, r = 0, g = 0, b = 0, angle = nil })
 	eq(out.on, false, "dark")
 	eq(out.level, 0, "level 0")
 end)
 
-test("the light: intensity 0 is off, levels in steps, the venue's colour for nil, the angle from beamWidth", function()
+test("the light: intensity 0 is off, levels in steps, the colour given, the angle from beamWidth", function()
 	local out: FixturePose.Light = { on = false, level = 0, r = 0, g = 0, b = 0, angle = nil }
 	local i = intent(nil, nil)
 	i.intensity = 0
-	eq(FixturePose.light(i, VENUE, STEPS, out), out, "fills the caller's record")
+	eq(FixturePose.light(i, COLOUR, STEPS, out), out, "fills the caller's record")
 	eq(out.on, false, "intensity 0 is off")
 	i.intensity = 0.503
-	FixturePose.light(i, VENUE, STEPS, out)
+	FixturePose.light(i, COLOUR, STEPS, out)
 	eq(out.on, true, "on")
 	near(out.level, 0.5, "the level in steps")
-	near(out.r, VENUE.x, "venue red")
-	near(out.g, VENUE.y, "venue green")
-	near(out.b, VENUE.z, "venue blue")
+	near(out.r, COLOUR.x, "given red")
+	near(out.g, COLOUR.y, "given green")
+	near(out.b, COLOUR.z, "given blue")
 	eq(out.angle, nil, "no beamWidth keeps the built angle")
-	i.intensity, i.color, i.beamWidth = 2, { x = 0.111, y = 0.5, z = -1 }, math.rad(30)
-	FixturePose.light(i, VENUE, STEPS, out)
+	i.intensity, i.color, i.beamWidth = 2, { x = 0, y = 0, z = 1 }, math.rad(30)
+	FixturePose.light(i, { x = 0.111, y = 0.5, z = -1 }, STEPS, out)
 	eq(out.level, 1, "an intensity past 1 is full")
 	near(out.r, 0.12, "red in steps")
 	near(out.g, 0.5, "green")
 	eq(out.b, 0, "a channel under 0 is 0")
 	near(out.angle :: number, 30, "the angle in degrees")
 	i.beamWidth = 4 * math.pi
-	FixturePose.light(i, VENUE, STEPS, out)
+	FixturePose.light(i, COLOUR, STEPS, out)
 	eq(out.angle, 180, "the angle held to the SpotLight's range")
 end)
 
