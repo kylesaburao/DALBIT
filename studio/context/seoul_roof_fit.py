@@ -30,7 +30,7 @@ API
                     dropped beams (dims.DROPPED_RIG, an INFO line while they are there), and every show fixture, at
                     least dims.FIXTURE_CLEAR under the underside;
                     an exposed member (s3's Exposed field, at a tower's face beside the seats) at least dims.BEAM_GAP
-          seats     each spring's end box and shoe (b3's shoes(ctx), else a box round the spring) at least
+          seats     each spring's end box and shoe (seoul_towers_roof_seat.shoes(ctx)) at least
                     dims.BEAM_GAP from every rig envelope but the trusses and the dropped beams (beam 002 included)
           estimate  the lattice's ribs, nodes and shingle cells and the part estimate against answers 130 and 145 (INFO)
     seat_boxes(ctx, ins, springs) -> [(name, (centre, size, yaw), spring)]: each spring's end box and shoe (the seats
@@ -359,8 +359,7 @@ def _prism(c: Sequence[float], size: Sequence[float], yaw: float) -> tuple[list[
 
 def seat_boxes(ctx: Any, ins: Any, springs: list[dict[str, Any]]) -> list[tuple[str, Box, dict[str, Any]]]:
     """Per spring (roof_springs' records, in their order) its end box, SPRING_BOX_L along dir from the roof's edge
-    (slot_w out), and its shoe: b3's (seoul_towers_roof_seat.shoes(ctx), in the springs' order) when published, else a
-    stand-in from dims.SHOE_IN behind the spring to the end face, the section grown by dims.SHOE_RIM each side. Each
+    (slot_w out), and its shoe (seoul_towers_roof_seat.shoes(ctx), in the springs' order). Each
     entry is (name, (centre, size, yaw), spring); the checks module's seat zones are these boxes."""
     out: list[tuple[str, Box, dict[str, Any]]] = []
     for r in springs:
@@ -368,16 +367,12 @@ def seat_boxes(ctx: Any, ins: Any, springs: list[dict[str, Any]]) -> list[tuple[
         yaw = math.degrees(math.atan2(d[1], d[0]))
         a = ins.slot_w + dims.SPRING_BOX_L / 2
         end = ((p[0] + d[0] * a, p[1] + d[1] * a, p[2]), (dims.SPRING_BOX_L, w, h), yaw)
-        b = (ins.slot_w - dims.SHOE_IN) / 2
-        shoe = ((p[0] + d[0] * b, p[1] + d[1] * b, p[2]),
-                (ins.slot_w + dims.SHOE_IN, w + 2 * dims.SHOE_RIM, h + 2 * dims.SHOE_RIM), yaw)
-        out += [("%s %s %s" % (r[K_TOWER], r[K_ROLE], END_SUFFIX), end, r),
-                ("%s %s shoe" % (r[K_TOWER], r[K_ROLE]), shoe, r)]
-    seat = importlib.import_module(ROOF_SEAT) if importlib.util.find_spec(ROOF_SEAT) is not None else None
-    if seat is not None and hasattr(seat, SEAT_SHOES):
-        out = [o for o in out if o[0].endswith(END_SUFFIX)]
-        out += [("shoe %s" % e[E_ID], (e[E_C], e[E_S], e[E_YAW]), r)
-                for e, r in zip(getattr(seat, SEAT_SHOES)(ctx), springs)]   # b3's shoes follow the springs' order
+        out.append(("%s %s %s" % (r[K_TOWER], r[K_ROLE], END_SUFFIX), end, r))
+    shoes = getattr(_seat_module(), SEAT_SHOES)(ctx)
+    if len(shoes) != len(springs):
+        raise ValueError("seoul_roof_fit.seat_boxes: %d shoes for %d springs" % (len(shoes), len(springs)))
+    out += [("shoe %s" % e[E_ID], (e[E_C], e[E_S], e[E_YAW]), r)
+            for e, r in zip(shoes, springs)]   # the shoes follow the springs' order
     return out
 
 

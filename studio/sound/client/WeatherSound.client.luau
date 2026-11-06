@@ -47,7 +47,13 @@ BuskerSound.start({ folder = folder })
 local skySync = ReplicatedStorage:WaitForChild(SkyNames.Inst.SkySync)
 local soundSync = ReplicatedStorage:WaitForChild(SN.Inst.SoundSync)
 local place = WeatherPlace.new(soundSync)
-ThunderSound.start({ sync = skySync, folder = folder, areaAt = place.areaAt, listener = listener })
+ThunderSound.start({
+	sync = skySync,
+	folder = folder,
+	areaAt = place.areaAt,
+	roofedAt = place.roofedAt,
+	listener = listener,
+})
 
 local weather = soundSync:WaitForChild(N.Inst.Weather, Config.PublishWait)
 if weather == nil then

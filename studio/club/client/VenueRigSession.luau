@@ -37,13 +37,15 @@
 --     whose values don't parse warns once and its heads' BASELINE stays dark. The venue's Beams are read once at start
 --     (VenueBeams.of, a bad value warned once). Colours, ECLIPSE's: white Kit.LightColorLed, blue Kit.LightColorBlue,
 --     each room accent's by RoomSettings.Accents (violet Kit.LightColorUv, red Kit.ClubLife.Rave.RedLight). Values: the
---     heads' light Kit.Light.ClubHead's Brightness, its beams' Kit.Detail.BEAM_T and BEAM_GLOW_T, its SpotLight Angle the Beams' headAngle
+--     heads' light Kit.Light.ClubHead's Brightness, its beams' Kit.Detail.BEAM_T and BEAM_GLOW_T, its lens's and Display's dim
+--     Kit.Detail.LED_DIM, its SpotLight Angle the Beams' headAngle
 --     (nil: the built one); with every cone value set (VenueBeams.hasCones) the drawn cones and floor patches
 --     (StadiumCones, from the Beams' cone and patch values and the plan floor's world height, Root.z +
 --     Production.Spots.Floor.Z of the venue's plan module) stand in for the built beams, and a plan that is missing or
 --     has no floor warns once and draws no cones; the lasers' the venue's
 --     Show.RoomClub (LaserT, LaserBrightness, LaserWidth), the width times the Beams' laserWidth,
---     the brightness the Beams' laserBrightness, a coloured beam's its laserBrightnessColour (nil: the same) and
+--     the brightness the Beams' laserBrightness, a coloured beam's its laserBrightnessColour (nil: the same), the lens's dim
+--     Kit.Detail.LED_DIM and
 --     LightEmission its laserEmission where set (nil: the room's, the
 --     built emission), a still beam's casts and its written lengths on the Beams' coneRefresh and coneStep, its scan and
 --     longest length the Beams' VenueBeams.laserScan and laserReach (LaserFan); every level in Kit.Detail.BEAM_FADE_STEPS
@@ -79,8 +81,9 @@
 --     Brightness for a wall's light (these have none). The colour: each panel tints toward frame.accent's colour (the rig's
 --     accents, as the heads' and lasers') in the venue's Rave.ColorSteps, on BASELINE and under reduce motion too, and shows
 --     Kit.LightColorLed on a hit (VenueColours.stripTint), the built colour with no room.
---     The drum washes and haze cabinets (StadiumFixtures, their keys SeoulRoom.keys of the plan, warned and left as built
---     with no plan): each frame after the strips, on the session's colours' wash, that level, calm the reduce motion.
+--     The drum washes, haze cabinets and sensor and monitor lenses (StadiumFixtures, the first two's keys SeoulRoom.keys of the
+--     plan; all warned and left as built with no plan): each frame after the strips, on the session's colours' wash, that
+--     level, calm the reduce motion; StadiumFixtures.dark with no music and under a dark cue.
 --     The glowsticks' wash: each frame after VenueColours.frame the colours' wash goes on the venue's Configuration
 --     (VenueStickWash, for StickColor), held with no music, cleared at stop.
 --     With no show session (deps.show nil: the venue's heads off or its manifest missing) it warns and runs nothing
@@ -233,6 +236,7 @@ local function values(
 		coreT = D.BEAM_T,
 		glowT = D.BEAM_GLOW_T,
 		steps = D.BEAM_FADE_STEPS,
+		dim = D.LED_DIM,
 		angle = beams.headAngle,
 		cones = cones ~= nil,
 	}
@@ -240,6 +244,7 @@ local function values(
 		laserT = room.LaserT,
 		brightness = if brightness ~= nil then brightness else room.LaserBrightness,
 		brightnessColour = beams.laserBrightnessColour,
+		dim = D.LED_DIM,
 		width = if width ~= nil then room.LaserWidth * width else room.LaserWidth,
 		steps = D.BEAM_FADE_STEPS,
 		emission = beams.laserEmission,
@@ -576,7 +581,7 @@ local function renderer(
 				VenueLevel.clear(swell)
 				deps.rig:SetAttribute(SWELL, nil)
 				if fixtures ~= nil then
-					StadiumFixtures.rest(fixtures)
+					StadiumFixtures.dark(fixtures)
 				end
 				if cues ~= nil then
 					StadiumLightsCues.clear(cues)
@@ -657,7 +662,7 @@ local function renderer(
 		ledsWrite(leds, frame, colours, pos, calm, level, if over ~= nil then over.lit else nil, hit)
 		if fixtures ~= nil then
 			if over ~= nil and over.dark then
-				StadiumFixtures.rest(fixtures)
+				StadiumFixtures.dark(fixtures)
 			elseif over == nil or over.hold ~= true then
 				StadiumFixtures.write(fixtures, frame, colours.wash, level, calm)
 			end

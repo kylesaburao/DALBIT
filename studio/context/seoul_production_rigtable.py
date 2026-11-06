@@ -154,7 +154,7 @@ def spines(ctx):
     if curves is not None:
         return SPN["SEAT_ROOF"], [_rounded_spine(s) for s in curves], []
     built, out = [], []
-    for truss, (s, seat, source) in zip(trusses, SPN["seats"](ctx, trusses, centre, _beams(ctx))):
+    for truss, (s, seat, source) in zip(trusses, SPN["seats"](ctx, trusses, centre)):
         cut = _rounded_truss(SPN["trim"](truss, centre, s))
         built.append(cut)
         out.append(_rounded_spine(SPN["level_spine"](cut, centre, source, seat)))

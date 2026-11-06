@@ -22,6 +22,7 @@ local ClubNames = require("../client/ClubNames")
 local ClubSpots = require("../../npc/ClubSpots")
 local ClubZone = require("../client/ClubZone")
 local CueMaps = require("../client/CueMaps")
+local DjGearConfig = require("../client/DjGearConfig")
 local DanceHudLayout = require("../client/DanceHudLayout")
 local TrackData = require("../client/Show/TrackData")
 local Venue = require("../ClubLifeVenue")
@@ -229,6 +230,32 @@ test("attributes: the stadium has every Client entry, its overrides, tracks and 
 end)
 
 -- ---------------------------------------------------------------- geometry
+test("DjGear: every value it reads is on the stadium's Configuration, the same as ECLIPSE's", function()
+	local attributes = VenueConfig.attributes(venueOf(STADIUM, {}), STADIUM, stadiumGeometry(), VECTORS, DEPS)
+	for key, name: string in DjGearConfig.Life do
+		check(attributes[name] ~= nil, key .. " (" .. name .. ")")
+	end
+	local eclipse: { [string]: unknown } = table.clone(C.Client)
+	for name, id in VenueConfig.anims(DEPS) do
+		eclipse[name] = id
+	end
+	local function reader(from: { [string]: unknown }): DjGearConfig.Read
+		return function(name: string): any
+			return from[name]
+		end
+	end
+	local here, there = DjGearConfig.read(reader(attributes)), DjGearConfig.read(reader(eclipse))
+	for _, key in { "stepGap", "phonesHold", "mixPhrases", "peakDrop", "dropClear", "phraseBeats", "barBeats" } do
+		check(here[key] ~= nil, key)
+		eq(here[key], there[key], key)
+	end
+	for name in there.idle do
+		check(here.idle[name] ~= nil, "idle " .. name)
+	end
+	check(next(here.idle) ~= nil, "an idle pool")
+	eq(table.concat(DjGearConfig.players(reader(attributes)), ","), C.Client.DjPlayers, "the players")
+end)
+
 test("geometry: the Zone's world box, ordered, with no vestibule; the floor's centre and radius", function()
 	local geometry = stadiumGeometry()
 	local out: any = VenueConfig.geometry(geometry, VECTORS, G)

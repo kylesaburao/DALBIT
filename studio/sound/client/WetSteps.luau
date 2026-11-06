@@ -4,8 +4,8 @@
 -- the wet group (WeatherSoundNames.Wet: Config.Wet's volume and speed in place of the floor material's group) over a
 -- quiet splash bed that plays while its footstep plays. Outdoor: the character's root in an outdoor area (WeatherPlace,
 -- Config.Wet.places, or outside every area) with no roof within Config.Wet.roof studs above it (a ray that respects
--- CanCollide, so the camera's rain carriers and other no-collide parts aren't roofs), checked every
--- Config.Wet.roofEvery seconds per character. The splash bed (an AudioPlayer and an emitter in the root, made the
+-- CanCollide, so the camera's rain carriers and other no-collide parts aren't roofs) and not under the stadium's roof
+-- (WeatherPlace.roofedAt), checked every Config.Wet.roofEvery seconds per character. The splash bed (an AudioPlayer and an emitter in the root, made the
 -- first time it plays) plays only within Config.Wet.reach of the camera. Until the server has published the places
 -- no floor is wet, warned once while it rains; without ReplicatedStorage.SkySync (SkyNames) none is, warned once.
 --   WetSteps.new(soundSync) -> Wet
@@ -92,7 +92,7 @@ function WetSteps.new(soundSync: Instance): Wet
 		if now - state.roofAt >= W.roofEvery then
 			state.roofAt = now
 			params.FilterDescendantsInstances = { model }
-			state.roofed = workspace:Raycast(root.Position, UP, params) ~= nil
+			state.roofed = workspace:Raycast(root.Position, UP, params) ~= nil or place.roofedAt(root.Position)
 		end
 		return Rules.isWet(W, level, area, state.roofed)
 	end

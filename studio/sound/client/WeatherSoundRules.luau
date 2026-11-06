@@ -5,8 +5,10 @@
 --   thunderDelay(cfg, strength)        seconds from a flash to its thunder: delayNear at strength 1, delayFar at 0
 --   thunderDue(cfg, flashAt, strength, now)  seconds from now until that flash's thunder starts, or nil when its time
 --                                      has passed by more than cfg.late (a late join or a hitch hears none)
---   thunder(cfg, strength, place)      what a listener in `place` hears of a flash: the asset key ("near" or "far"),
---                                      the volume and the low-pass cut-off (nil: none), or nil when nothing is heard
+--   thunder(cfg, strength, place, roofed)
+--                                      what a listener in `place` hears of a flash: the asset key ("near" or "far"),
+--                                      the volume and the low-pass cut-off (nil: none), or nil when nothing is heard.
+--                                      roofed (under the stadium's roof) takes cfg.roofed's reach in place of the area's
 --   dronesLive(start, finish, now)     whether a drone show runs: start and finish both numbers, start <= now < finish
 --   dronesNext(start, finish, now)     seconds until the show's next edge (its start, else its end), or nil for none
 --   isWet(cfg, level, place, roofed)   whether a floor in `place` sounds wet at rain level `level` (0..1)
@@ -42,15 +44,18 @@ function WeatherSoundRules.thunderDue(cfg: Thunder, flashAt: number, strength: n
 	return math.max(due, 0)
 end
 
--- the reach of `place`: its entry in cfg.places, or cfg.outside for a point in no area
-local function reachOf(cfg: Thunder, place: string?): string
+-- the reach of `place`: cfg.roofed under the roof, else its entry in cfg.places, or cfg.outside for a point in no area
+local function reachOf(cfg: Thunder, place: string?, roofed: boolean?): string
+	if roofed == true then
+		return cfg.roofed
+	end
 	local named = if place ~= nil then cfg.places[place] else nil
 	return if named ~= nil then named else cfg.outside
 end
 
-function WeatherSoundRules.thunder(cfg: Thunder, strength: number, place: string?): Heard?
+function WeatherSoundRules.thunder(cfg: Thunder, strength: number, place: string?, roofed: boolean?): Heard?
 	local s = math.clamp(strength, 0, 1)
-	local reach = cfg.reach[reachOf(cfg, place)]
+	local reach = cfg.reach[reachOf(cfg, place, roofed)]
 	if reach == nil or reach.volume <= 0 or s <= 0 then
 		return nil
 	end

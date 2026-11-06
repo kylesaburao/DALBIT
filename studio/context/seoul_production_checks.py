@@ -318,8 +318,7 @@ def _seated_on_exposed(ctx, boxes):
 
 def _check_outside(ctx):
     """Nothing of the rig's beams and trusses inside a tower's loft outline at its height (as s4 builds it), but the
-    exposed members (EXPOSED) and the trusses seated on them; PROVISIONAL (a passing note) while the towers' loft isn't
-    here to give the outline."""
+    exposed members (EXPOSED) and the trusses seated on them."""
     every = RT["envelopes"](ctx)
     engaged = _seated_on_exposed(ctx, every)
     boxes = [e for e in every if e["Role"] in CLEAR_ROLES and EXPOSED_KEY not in e and e["Id"] not in engaged]
@@ -327,9 +326,6 @@ def _check_outside(ctx):
     if len(points) == 0:
         return [(True, "spines: no beam or truss envelope to keep out of the towers")]
     outline_at = SPN["tower_outlines"](ctx)
-    if outline_at is None:
-        return [(True, "spines: PROVISIONAL, the towers' loft outline (%s) isn't here: the rig's beams and trusses "
-                 "aren't checked against the towers" % SPN["LOFT"]["Stem"])]
     inside = [e["Id"] for e in boxes if any(SPN["inside"](p[:2], poly) for p in _box_corners(e)
                                             for poly in outline_at(p[2]))]
     return [(not inside, "spines: no beam or truss of the rig inside a tower's outline but the exposed members and "
@@ -375,12 +371,11 @@ def _moved_rings(ctx, rings):
 
 
 def _check_spines(ctx, prod):
-    """The spines (seoul_production_spines): their seats' source (a note, PROVISIONAL until the roof), each truss
+    """The spines (seoul_production_spines): their seats' source (a note), each truss
     ending at its seat, nothing inside a tower but the exposed members, the rings at the archive's heights and the
     hangers between the spines and the rings."""
     source, spines, _ = RT["spines"](ctx)
-    out = [(True, "spines: %d, seats from %s%s" % (len(spines), source, "" if source == SPN["SEAT_ROOF"] else
-                                                   " (PROVISIONAL until seoul_roof's springs)"))]
+    out = [(True, "spines: %d, seats from %s" % (len(spines), source))]
     out += _seat_ends(prod, spines)
     out += _check_outside(ctx)
     moved = _moved_rings(ctx, prod["Rig"]["Rings"])
