@@ -527,6 +527,19 @@ def _under(kids, root):
     return out
 
 
+LOCK_LISTED = 5   # unlocked rows named by the Frame's lock check
+
+
+def _check_frame_locked(t):
+    """Every part under the rig's Frame carries the structural flag, its lit lines too; no exceptions."""
+    models, parts = t[sr.KEY_MODELS], t[sr.KEY_PARTS]
+    name = sr.FIELDS[sr.KEY_MODELS].index("name")
+    frame = next(i for i, m in enumerate(models, 1) if m[name] == rig.PLACEMENT)
+    bad = sr.unlocked_rows(models, parts, within=frame)
+    return [(len(bad) == 0, "structural lock: every part under %s carries the flag (%d rows, %d without: %s)"
+             % (rig.PLACEMENT, len(sr.scope_rows(models, parts, within=frame)), len(bad), bad[:LOCK_LISTED]))]
+
+
 def _check_parts(ctx, prod, t):
     P = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}
     models, parts = t[sr.KEY_MODELS], t[sr.KEY_PARTS]
@@ -798,7 +811,7 @@ def _aabb(points):
 
 def _check_rows(ctx, prod):
     t = sr.reader(prod).decoded()
-    return (_check_parts(ctx, prod, t) + _check_dark(t) + _check_mounts(ctx, prod, t)
+    return (_check_parts(ctx, prod, t) + _check_frame_locked(t) + _check_dark(t) + _check_mounts(ctx, prod, t)
             + _check_ring_clearance(prod, t) + _check_strip_runs(prod, t) + _check_strip_parts(prod, t)
             + _check_tower_white(prod, t) + _check_strips_clear(prod, t) + _check_ring_neighbours(prod, t))
 

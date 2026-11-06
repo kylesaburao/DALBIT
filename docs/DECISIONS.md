@@ -2344,3 +2344,4 @@ Spec: `docs/prompts/46-stadium-lights-lasers.md`. The show client's calls.
 12. Four stadium DJs on stage (item 25, the user: "reduce down to 4", then, through b2: the cast stays all 7, 4 on stage):
     `Djs.OnStage` is 4, the first of the cast in order (Dain, Yeseo, Lumi, Ahyoung); the other three stay in `Kit` and
     `SeoulLookData`, unspawned. On the 10 counters the hype DJs hold C1, C4 and C7 and the headliner starts on C9.
+13. Stadium DJ swaps (items 25 and 27, the user: "They swap out by taking the elevator or walking the staircase", then "ONLY have the staircase"): the stairs alone; the DJ coming sets off the walk's length before the track change, the DJ going leaves at it; all 7 spawn, the waiters in the DJ green room.

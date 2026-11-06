@@ -8,7 +8,8 @@ API (seoul_plan's section contract):
   tower_joint, printing a PROVISIONAL line per tower while s4's is not here); then seoul_stadium_floor,
   seoul_stadium_drum, seoul_stadium_entrances, seoul_stadium_lobby and seoul_stadium_stage, each
   `build(ctx, w, openings) -> dict` of extra tables, in that order. Returns w.tables() plus every module's extra tables
-  (a key two modules return is an error, except OMITTED, whose lists are joined), plus:
+  (a key two modules return is an error, except OMITTED, whose lists are joined), every part locked (FLAG_STRUCTURAL)
+  but the stage's fixtures (seoul_stadium_stage.UNLOCKED_MODELS: the DJ counters and reveals), plus:
     entrances   the entrances module's records {key, sourceId, kind, x, y, inX, inY, yaw, width} ([] until it exists)
     interfaces  plan studs peers read: washR, washZ0, washZ1 (s3's wash mounts on the concourse roof's inner fascia),
                 drumTop, finR (the fins' outer radius), glazingR (the glazing's outer face), slabBottom, deckTop,
@@ -61,7 +62,7 @@ API (seoul_plan's section contract):
   ValueError when none lies within STEP_OFF_TOL of it (the floor's and the stage's open side).
 - checks(ctx, tables) -> list[(bool, str)]: when the table carries MISSING_KEY, exactly one FAIL naming the missing
   interface (seoul_below.stadium_heads) and nothing else; otherwise each module's checks(ctx, tables), then the
-  section's (_section_checks: metas, coverage, models, budgets, signs, no coplanar overlap, no two parts
+  section's (_section_checks: metas, the lock, coverage, models, budgets, signs, no coplanar overlap, no two parts
   interpenetrating, the deck's openings, the exit columns, seoul_stadium_joints' checks on every part (the joints'
   half-angles against s4's, the towers' footprints and foot rings clear, each joint's arc and lanes walkable, no slab
   under a tower's lobby floor), and seoul_stadium_walk's walkability round every stair head, and
@@ -327,6 +328,7 @@ def section(ctx: Any) -> dict[str, Any]:
         before = w.count()
         _merge(extras, mod.build(ctx, w, openings), name)
         built.append({BUILT_MODULE: name, BUILT_PARTS: w.count() - before})
+    w.structural_all(except_models=_unlocked_models(extras))
     out: dict[str, Any] = w.tables()
     out[ENTRANCES_KEY] = []
     out[INTERFACES_KEY] = interfaces(ctx)
@@ -614,6 +616,21 @@ def _check_metas(d: Decoded) -> list[Check]:
     return [(len(bad) == 0, "every part carries a Meta row (%d without: %s)" % (len(bad), bad[:MAX_LISTED]))]
 
 
+def _unlocked_models(table: dict[str, Any]) -> list[int]:
+    """The Models the structural lock leaves editable, from the stage's record in table (none without the stage)."""
+    stage = sibling(STAGE, log=None)
+    record = table.get(stage.RECORD_KEY) if stage is not None else None
+    return stage.unlocked_models(record) if record is not None else []
+
+
+def _check_locked(tables: dict[str, Any], d: Decoded) -> list[Check]:
+    models, parts, excepted = d[rows.KEY_MODELS], d[rows.KEY_PARTS], _unlocked_models(tables)
+    bad = rows.unlocked_rows(models, parts, except_models=excepted)
+    return [(len(bad) == 0, "structural lock: every part carries the flag but the %d fixture models' (%d of %d rows in "
+             "scope, %d without: %s)" % (len(excepted), len(rows.scope_rows(models, parts, except_models=excepted)),
+                                         len(parts), len(bad), bad[:MAX_LISTED]))]
+
+
 def _s2_ids(ctx: Any) -> set[str]:
     return {k for k in ctx.objects if (k.startswith(S2_PREFIXES) or k in S2_IDS) and k not in S5_STAGE_IDS}
 
@@ -732,7 +749,7 @@ def _section_checks(ctx: Any, tables: dict[str, Any], complete: bool) -> list[Ch
     walk = importlib.import_module(WALK_MODULE)  # likewise
     heads = importlib.import_module(HEADS_MODULE)  # likewise
     read, d = _decode(tables)
-    return (_check_metas(d) + _check_coverage(ctx, tables, d, complete) + _check_models(d)
+    return (_check_metas(d) + _check_locked(tables, d) + _check_coverage(ctx, tables, d, complete) + _check_models(d)
             + _check_budgets(tables, read) + _check_signs(d) + _check_coplanar(read, d)
             + _check_solids(read, d) + _check_deck_openings(ctx) + _check_exit_columns(ctx)
             + joints.checks(ctx, read, d) + walk.checks(ctx, tables, read, d) + heads.checks(ctx, read, d))
