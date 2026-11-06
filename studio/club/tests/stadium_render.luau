@@ -34,8 +34,8 @@
 --     under reduce motion);
 --   the drawn cones (brief 44, StadiumCones over the session with hanmadang's Beams, every cone value set): every bound
 --     head has its carrier with N ribbons (the Beams' ConeBeams) and 2N attachments in the client cones folder outside
---     the rig, the built core and glow beams off while lit, the SpotLight's Angle the Beams' HeadAngle and its Range held
---     to the lens's height over the plan's floor; the raycast excludes the rig, that folder, every character and the NPC
+--     the rig, each ribbon's Brightness the Beams' ConeBrightness, the built core and glow beams off while lit, the
+--     SpotLight's Angle the Beams' HeadAngle whatever an intent's beamWidth says and its Range held to the lens's height over the plan's floor; the raycast excludes the rig, that folder, every character and the NPC
 --     body folders, so a character under the axis isn't its hit plane; over a stubbed floor at
 --     the plan's a head at rest gets a cone whose far end reaches the hit (within ConeStep) and a patch at the hit, lifted
 --     and sized from the cone; at full tilt, aimed above level with no hit, the cone is ConeReach long and the patch
@@ -1268,13 +1268,24 @@ for _, f in manifest.fixtures do
 			litCones = litCones
 				and c.Enabled == true
 				and c.FaceCamera == false
+				and c.Brightness == B.ConeBrightness
 				and math.abs(c.Transparency.Keypoints - B.ConeT) < EPS
 		end
 	end
 end
-check(litCones, "every ribbon is lit at the Beams' ConeT, FaceCamera off")
+check(litCones, "every ribbon is lit at the Beams' ConeBrightness and ConeT, FaceCamera off")
 check(builtOff, "the built core and glow beams stay off while the head is lit")
 check(angled, "every SpotLight's Angle is the Beams' HeadAngle")
+frame = aimAll(0, 0, 1, { beamWidth = math.rad(B.HeadAngle * 2) })
+render:Fire(1)
+local widthIgnored = true
+for _, f in manifest.fixtures do
+	local _, _, _, lens = headParts(f.bindingKey)
+	widthIgnored = widthIgnored and spotOf(lens).Angle == B.HeadAngle
+end
+check(widthIgnored, "with cones an intent's beamWidth leaves the SpotLight at the Beams' HeadAngle")
+frame = aimAll(0, 0, 1)
+render:Fire(1)
 local rangeOk, heldRanges, keptRanges = true, 0, 0
 local builtRange = Kit.Light.ClubHead.Range
 for _, f in manifest.fixtures do
