@@ -58,6 +58,7 @@ seoul_towers_sky, seoul_towers_lines, seoul_towers_facade_recess, seoul_towers_r
     windows_overlap(a, b) -> bool: two facade windows share a facet over overlapping heights
     checks(ctx, tables) -> [(passed, message)], each module's `checks(ctx, tables)` after the section's own, then
         seoul_towers_venue_checks.checks (s3's venue run checks and the towers against the rig's envelopes)
+    client(ctx, tables) -> {ArchDomains}: SeoulShowPlan.Towers, the section's ArchDomains rows as they are, in their order
     add_foundation(ctx, rows, record, fid, ids=None, slots=()) -> the first piece's Parts index: the tower's raft less
         its slots' openings (seoul_towers_raft.cut), every piece Meta component FOUNDATION_COMPONENT, placement the
         tower's key; the first piece (the whole raft with no slots) under the archive's id fid, each further one under
@@ -529,6 +530,11 @@ def check_rows(tables):
     return [(len(big) == 0, f"part sizes in [{MIN_SIZE}, {MAX_SIZE}]: {len(big)} outside"),
             (len(bad_ref) == 0, f"every part has a valid meta and model: {len(bad_ref)} without"),
             (len(full) == 0, f"models within {CHUNK_CAP} parts: {len(full)} over {full}")]
+
+
+def client(ctx, tables):
+    """The module docstring's client."""
+    return {ARCH_DOMAINS: tables.get(ARCH_DOMAINS, [])}
 
 
 def checks(ctx, tables):

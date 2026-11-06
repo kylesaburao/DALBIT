@@ -63,8 +63,9 @@
 --                                  -- player is the AudioPlayer, or offline an Attributed stand-in
 --   DanceTempo.downbeat(cueMap)    -- the map's first cue time (ClubCues.parse; cues land on downbeats), 0 (the
 --                                  -- track's start) for an empty map
---   DanceTempo.hyped(eventOn, key) -- whether the club is at its hype: the event on, or track key in the club's hard
---                                  -- set (the rate's rule, the lock's, the bounce's and the drop lift's)
+--   DanceTempo.hyped(eventOn, key, hard?) -- whether the club is at its hype: the event on, or track key in the club's
+--                                  -- hard set (the rate's rule, the lock's, the bounce's and the drop lift's); hard, a
+--                                  -- venue's own hard set in place of ECLIPSE's published one (ClubDance.start's)
 --   DanceTempo.use(deps)           -- offline only (the tests): Deps below, from Kit.ClubLife and DanceBeats (grid
 --                                  -- optional: a test's own Grid lookup)
 -- In the place its values come from the modules beside it (DanceBeats, ClubCues), ReplicatedStorage.DalbitSound's
@@ -517,8 +518,8 @@ function DanceTempo.downbeat(cueMap: string?): number
 	return if cues[1] ~= nil then cues[1].t else 0
 end
 
-function DanceTempo.hyped(eventOn: boolean, key: string?): boolean
-	return eventOn or (key ~= nil and table.find(get().hard, key) ~= nil)
+function DanceTempo.hyped(eventOn: boolean, key: string?, hard: { string }?): boolean
+	return eventOn or (key ~= nil and table.find(if hard ~= nil then hard else get().hard, key) ~= nil)
 end
 
 return DanceTempo
