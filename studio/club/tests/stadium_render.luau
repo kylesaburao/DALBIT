@@ -1414,6 +1414,16 @@ modules.ClubRave = ClubRave
 modules.ClubWarn = ClubWarn
 modules.RaveShow = RaveShow
 modules.VenueHeadLevels = VenueHeadLevels
+-- the venue's own event, a Configuration read: the test's switch stands in for it
+local eventOn = false
+modules.VenueEvent = {
+	new = function(_: string): any
+		return {}
+	end,
+	on = function(_: any): boolean
+		return eventOn
+	end,
+}
 modules.VenueBeams = VenueBeams
 modules.StadiumHazePlan = StadiumHazePlan
 modules["../DalbitShared/PlaceNames"] = PlaceNames
