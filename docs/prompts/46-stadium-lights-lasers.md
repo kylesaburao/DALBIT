@@ -262,3 +262,10 @@ Settled by the director so nothing is left open:
     animating at all. The 3 building LED strips should also have been animating. No LED strip is animating in the stadium").
     Every LED strip in the stadium animates with the show: the overhead ones and those on the 3 towers (the user: "there
     aren't 3 building led strips, but rather the 3 towers have LED strips on them").
+    The stadium's 24 LED bars animate too, on the same path as the strips (the user, 2026-11-06, the rec: "Yes, animate the
+    bars too").
+37. **Confetti, CO2 jets and fog blast come to the stadium** (the user, 2026-11-06, the rec: "Add all three"; they said they
+    had raised confetti and fog blast earlier, with no record of what was wrong). The stadium had no emitters, and STAFF's
+    buttons had no venue. Confetti falls from the overhead rings; CO2 and fog blast come from the stage front and the speaker
+    towers. They fire on the show's big moments as in ECLIPSE, and the STAFF buttons fire at the venue the staff member
+    stands in.
