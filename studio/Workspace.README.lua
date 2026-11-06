@@ -7242,8 +7242,9 @@ Fixtures       364 rows: 72 heads (24 pylon, 16 on each of the three head
                1..6: 60-degree arcs clockwise from the grand entrance, bounded
                by the three radial trusses and their mid-lines. Lights, beams
                and emitters are built dark until the show runs, except the
-               LED strips (steadily lit) and the Tower white strips on the
-               megacolumns and ring undersides (always lit). Fixture models
+               LED strips (built steadily lit; the show drives them, "Show
+               look" below) and the Tower white strips on the megacolumns and
+               ring undersides (always lit). Fixture models
                carry FixtureId, FixtureFamily, FixtureGroup and FixtureSector;
                strip parts ShowDomain and ShowSample. SeoulProduction.luau
                marks the rig (VenueNames Tag.Rig, Attr.Venue) and each LED run
@@ -7292,6 +7293,19 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                a hit, its stop on the plane of what the axis hit. So no
                ribbon reaches the floor's surface at any tilt, streamed in
                or not.
+               The 30 LED strip runs and the 24 LED bars' lenses take ECLIPSE's
+               one LED path (StadiumStrips over ClubRigLed.show; RoomLed on a
+               bus of the session's own): one room domain a run and a ring
+               domain for the bars (SeoulRoom), each part's Transparency its
+               sample's level while the frame has a room row, else the wall's
+               own patterns on the frame's energy; steady at LedPeak under
+               reduce motion. Their Color tints toward the frame's accent by
+               the domain's accent share in ColorSteps steps (StepTint, the
+               halo's rule too), built on BASELINE and under reduce motion.
+               Every ShowFixture-tagged run of the venue is taken as it
+               streams in, wherever it stands; a run whose domain has no
+               fixture stays as built (the tower lines, which have none yet),
+               warned once. With no music everything goes back as built.
 Lasers         One laser system on both venues: LaserSystem owns binding,
                level, colour, width, brightness, the lens, going dark and
                handing back; BeamCast casts a beam and places its end; the

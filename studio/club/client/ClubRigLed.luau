@@ -1,10 +1,13 @@
 --!strict
 -- ECLIPSE's light rig: the LED parts, each shown by the rig's LED rule (Transparency = Dim * (1 - glow)).
---   ClubRigLed.walls(s)   -- the LED wall and the console's LED face run their patterns in turn, LedMode seconds each
---       (level bars, a wave crossing the wall, the whole wall breathing); they sit at LedBase and rise toward LedPeak
---       only as the walls' level (s.ledLvl, the music over LedSmooth) passes LedKnee (a peak); steady at LedPeak under
---       "Hold" and "Scan", dark under "Off". The backing's light follows. The bus's led levels (RaveBus.led, by the
---       walls' model names) take a panel's place while set; a panel it leaves out keeps the wall's own pattern and lift.
+--   ClubRigLed.walls(s)   -- the LED wall and the console's LED face: ClubRigLed.show over the rig's walls, config, time,
+--       level (s.ledLvl, the music over LedSmooth), "Off" and steady ("Hold" and "Scan") and the bus's led levels
+--       (RaveBus.led, by the walls' model names)
+--   ClubRigLed.show(walls, look, t, off, steady, level, led)  -- every venue's walls (StadiumStrips' too), with no rig
+--       state: they run their patterns in turn, look.ledMode seconds each (level bars, a wave crossing the wall, the whole
+--       wall breathing); they sit at look.ledBase and rise toward look.ledPeak only as level passes look.ledKnee (a peak);
+--       the lift holds at ledPeak and the glow at full under steady, dark under off. A wall's light follows. led's levels (by
+--       wall key; nil: none) take a panel's place while set; a panel it leaves out keeps the wall's own pattern and lift.
 --   ClubRigLed.glass(s)   -- the north glass: a wave chasing along its lines (GlassChase seconds a lap) with the glow; the
 --       bus's glass levels (by line Order) take a line's place while set
 --   ClubRigLed.leak(s, door)  -- the light under the flush door (the ObjectValue door names it; it streams in with HWA,
@@ -15,7 +18,17 @@ local ClubRigFixtures = require("./ClubRigFixtures")
 local ClubRigState = require("./ClubRigState")
 
 type State = ClubRigState.State
-type Wall = ClubRigFixtures.Wall
+export type Wall = ClubRigFixtures.Wall
+-- the values ClubRigLed.show reads (ClubRigConfig.Config's, for ECLIPSE)
+export type Look = {
+	dim: number,
+	ledMode: number,
+	ledWave: number,
+	ledBright: number,
+	ledBase: number,
+	ledPeak: number,
+	ledKnee: number,
+}
 
 local TURN = 2 * math.pi -- a full turn, in radians
 
@@ -37,17 +50,22 @@ local PATTERNS: { Pattern } = {
 }
 table.freeze(PATTERNS)
 
-function ClubRigLed.walls(s: State)
-	local c, t, off, steady = s.cfg, s.t, s.off, s.steady
+function ClubRigLed.show(
+	walls: { Wall },
+	c: Look,
+	t: number,
+	off: boolean,
+	steady: boolean,
+	level: number,
+	led: { [string]: { number } }?
+)
 	local pattern = PATTERNS[math.floor(t / c.ledMode) % #PATTERNS + 1]
 	-- the walls sit at LedBase and rise toward LedPeak only as the level passes LedKnee (a peak)
-	local ledGlow = if off then 0 elseif steady then 1 else s.ledLvl
+	local ledGlow = if off then 0 elseif steady then 1 else level
 	local lift = if steady
 		then c.ledPeak
 		else c.ledBase + (c.ledPeak - c.ledBase) * math.clamp((ledGlow - c.ledKnee) / (1 - c.ledKnee), 0, 1)
-	local room = s.room
-	local led = if room ~= nil then room.led else nil
-	for _, w in s.fx.walls do
+	for _, w in walls do
 		local levels = if led ~= nil then led[w.key] else nil
 		for _, q in w.panels do
 			-- the bus's level for the panel, else the wall's own pattern and lift
@@ -60,6 +78,11 @@ function ClubRigLed.walls(s: State)
 			light.Brightness = c.ledBright * ledGlow * lift
 		end
 	end
+end
+
+function ClubRigLed.walls(s: State)
+	local room = s.room
+	ClubRigLed.show(s.fx.walls, s.cfg, s.t, s.off, s.steady, s.ledLvl, if room ~= nil then room.led else nil)
 end
 
 function ClubRigLed.glass(s: State)
