@@ -187,8 +187,9 @@ def test_flags():
     w, m = writer()
     w.member(0, 0, flat - dims.RIB_H / 2, 8, 0, flat - dims.RIB_H / 2, dims.RIB_W, dims.RIB_H, finish=OAK, meta=m,
              flags=sr.FLAG_STRUCTURAL, model=0)
-    w.box(0, 0, 100, 0.2, 0.2, 0.2, finish=GLOW, meta=m, flags=sr.FLAG_DECOR + sr.FLAG_NO_SHADOW, model=0)
-    w.box(0, 0, 100, 0.4, 0.4, 0.2, finish=BRASS, meta=m, flags=sr.FLAG_DECOR, model=0)
+    w.box(0, 0, 100, 0.2, 0.2, 0.2, finish=GLOW, meta=m, flags=sr.FLAG_DECOR + sr.FLAG_NO_SHADOW + sr.FLAG_STRUCTURAL,
+          model=0)
+    w.box(0, 0, 100, 0.4, 0.4, 0.2, finish=BRASS, meta=m, flags=sr.FLAG_DECOR + sr.FLAG_STRUCTURAL, model=0)
     check(all(ok for ok, _ in rc.flag_lines(rows_of(w), height, fv)), "a flagged member, glow and cap pass")
     check("1 members" in rc.flag_lines(rows_of(w), height, fv)[0][1], "the member is found on the deck line")
     w, m = writer()
@@ -198,8 +199,9 @@ def test_flags():
     w.box(0, 0, 100, 0.4, 0.4, 0.2, finish=BRASS + sr.FINISH_TONE_SEP + "2", flags=sr.FLAG_STRUCTURAL, model=0)
     lines = rc.flag_lines(rows_of(w), height, fv)
     check(not lines[0][0], "an unflagged member fails")
-    check(not lines[1][0], "a structural glow row and a structural toned cap fail")
+    check(not lines[1][0], "a glow row that isn't decor fails")
     check(not lines[2][0], "a row without Meta fails")
+    check(not lines[3][0] and "1 of 3" in lines[3][1], "the unflagged member fails the lock")
 
 
 def test_owners():

@@ -6,7 +6,7 @@ assembly through the roof's modules and its checks.
 API (seoul_plan's section contract; plan studs, z above the street):
 - section(ctx) -> dict: w = ctx.rows(); the inputs (inputs(ctx, log=print), printing a PROVISIONAL line per stand-in)
   and their spine curves (spine_curves_of); then each of MODULES in order, `build(w, shell, dims, curves)`; a module
-  whose file is not yet written prints `PENDING`.
+  whose file is not yet written prints `PENDING`; then every part is locked (FLAG_STRUCTURAL).
   Returns w.tables() with LOWEST_KEY (the lowest built z) and MODULE_ROWS ({module: [first, last]}, the 1-based Parts
   rows each present module wrote, first > last when none; seoul_roof_checks names the rows by it) once any part is
   written, else {} (Roof left empty).
@@ -726,6 +726,7 @@ def section(ctx: Any) -> dict[str, Any]:
             ranges[name] = [first, w.count()]
     if w.count() == 0:
         return {}
+    w.structural_all()
     tables = w.tables()
     tables[LOWEST_KEY] = w.bounds()[BOUNDS_Z0]
     tables[MODULE_ROWS] = ranges
