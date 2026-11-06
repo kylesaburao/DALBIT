@@ -386,3 +386,7 @@ Settled by the director so nothing is left open:
     ring. Change every 4 bars: beams cut one beat before the bar and refire on the downbeat. It takes turns with rapid firing (item 62),
     phrase by phrase. All other lasers go dark while heads, strips and other lights keep running. A fan of 5 beams per laser spreads up
     the target tower from just above head height to its top. Colour is the show's accent, with white on the refire. Stadium only. Owner: b5.
+65. **Stadium lasers may fire at heads and hit the ground** (the user, 2026-11-06: "Remove the constraint to not fire at heads. Let the
+    stadium lasers hit the ground"). This replaces every earlier above-head-height rule for the stadium's lasers (items 39, 60, 62 and 64):
+    the head-height clip and the landings' clip go, and beams may stop on the floor. They still stop at what they hit, and they still
+    pass through characters rather than stopping on them. ECLIPSE doesn't change. Owner: b2, with b5 for items 62 and 64.
