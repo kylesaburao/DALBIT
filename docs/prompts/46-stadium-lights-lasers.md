@@ -144,6 +144,11 @@ Settled by the director so nothing is left open:
     delivery. Check changes with a clear reason are the director's call:
     - **Loose rib ends (the director):** the check measures the true distance from the end to the solid, keeping its
       tolerance. The end at 0.0106 gets a nudge if it still fails.
+18. **Hanger tops** (b1's question, the user, 2026-11-06; the rec was lowering each top): a sloped saddle part on each of
+    the 9 spine-hung hangers, so there's no gap and no poke.
+19. **No trial for the rig delivery** (the user, 2026-11-06; `docs/DIRECTOR.md` "Speed first"): it skips the test place
+    trials and goes straight to the MOONLIGHT turn, with the sibling build and trial diff kept and the Play run after.
+    This replaces the trial line below and moves the Play run after the turn.
 
 ## Checks and delivery
 
