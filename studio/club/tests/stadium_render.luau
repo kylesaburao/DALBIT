@@ -4377,12 +4377,12 @@ local function baselineLasers()
 	local g1, yaw1, tilt1 = ClubRave.beam(own, 1, 1, BEAMS)
 	check(a[1].x == yaw1 and a[1].y == tilt1 and a[1].intensity == g1, "a ray is ClubRave.beam's, at the full ease")
 	check(b[1].x == -a[BEAMS].x, "the second unit mirrors the first")
-	StadiumRig.render(rig, EMPTY, colours, DT, nil, nil, frames)
+	StadiumRig.render(rig, EMPTY, colours, DT, nil, nil, nil, frames)
 	check(litBeams() > 0, `a BASELINE frame at Rave lights the lasers ({litBeams()})`)
 	local endsThen = endsOf()
 	heads = stateAt(ClubRave.RAVE, at + 0.25, 20)
 	frames = StadiumBaseLasers.step(base, heads, true, false, false, at + 0.25, DT)
-	StadiumRig.render(rig, EMPTY, colours, DT, nil, nil, frames)
+	StadiumRig.render(rig, EMPTY, colours, DT, nil, nil, nil, frames)
 	check(movedSince(endsThen) > 0, "their aims move from frame to frame")
 
 	-- a dark cue and reduce motion (no state): dark at once
@@ -4391,7 +4391,7 @@ local function baselineLasers()
 	StadiumRig.render(rig, EMPTY, colours, DT, { dark = true })
 	check(litBeams() == 0, "a dark cue holds every laser dark")
 	frames = StadiumBaseLasers.step(base, heads, true, false, false, at, 1)
-	StadiumRig.render(rig, EMPTY, colours, DT, { dark = true }, nil, frames)
+	StadiumRig.render(rig, EMPTY, colours, DT, { dark = true }, nil, nil, frames)
 	check(litBeams() == 0, "a dark cue wins over BASELINE's frames")
 	check(StadiumBaseLasers.step(base, nil, true, false, false, at, DT) == nil, "reduce motion gives no frames")
 	StadiumRig.render(rig, EMPTY, colours, DT)
@@ -4402,7 +4402,7 @@ local function baselineLasers()
 	local swept = laserFrame(function(_: number): RoomTypes.LaserRay
 		return { x = 0, y = 0, intensity = 0, role = BASE, valid = true }
 	end, 1, 1) :: any
-	StadiumRig.render(rig, EMPTY, colours, DT, { dark = false, lasers = swept.room.lasers }, nil, frames)
+	StadiumRig.render(rig, EMPTY, colours, DT, { dark = false, lasers = swept.room.lasers }, nil, nil, frames)
 	check(litBeams() == 0, "a cue's sweep frames replace BASELINE's")
 
 	-- out of BASELINE: down over the fade to dark, over one flash gap where the room's frames wait
@@ -4426,7 +4426,7 @@ local function baselineLasers()
 	-- a level whose fixtures leave the accent off the lasers: lit, white (LaserAims' rule, VenueColours.ray's)
 	frames = StadiumBaseLasers.step(base, heads, true, false, false, at, 1)
 	VenueColours.frame(colours, ACCENT_A, nil, false)
-	StadiumRig.render(rig, EMPTY, colours, DT, nil, nil, frames)
+	StadiumRig.render(rig, EMPTY, colours, DT, nil, nil, nil, frames)
 	check(litBeams() > 0, "a level whose fixtures leave the accent off the lasers keeps them lit")
 	local allWhite = true
 	for _, key in laserKeys do
