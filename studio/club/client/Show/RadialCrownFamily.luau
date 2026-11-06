@@ -22,6 +22,7 @@
 local ShowTypes = require("./ShowTypes")
 local ShowNames = require("./ShowNames")
 local SceneTypes = require("./SceneTypes")
+local FamilyDataTypes = require("./FamilyDataTypes")
 local Orbit = require("./Orbit")
 local RingPath = require("./RingPath")
 local SceneExtras = require("./SceneExtras")
@@ -35,6 +36,8 @@ type SceneContext = SceneTypes.SceneContext
 type CompiledCue = SceneTypes.CompiledCue
 type PreparedScene = SceneTypes.PreparedScene
 type PatternFamily = SceneTypes.PatternFamily
+type SceneData = FamilyDataTypes.SceneData
+type CueData = FamilyDataTypes.CueData
 type Ring = RingPath.Ring
 type ExtraDef = SceneExtras.ExtraDef
 
@@ -83,19 +86,38 @@ local function measure(scene: SceneContext, ring: Ring, rim: number, rotation: n
 	return worst
 end
 
-local function prepare(scene: SceneContext): PreparedScene
+local function prepareData(scene: SceneContext): SceneData
 	local spec = scene.spec
 	local ring = RingPath.of(scene.zone)
 	local rim = spec.spreadShare
 	local rotation = SceneExtras.value(spec, ROTATION_DEF)
-	local worst = measure(scene, ring, rim, rotation)
-	local slots = scene.grouped.slots
-	local period = spec.periodBeats
-	local function compile(cue: ScoreCue, motionScale: number): CompiledCue
+	return table.freeze({
+		radialCrown = table.freeze({
+			ring = ring,
+			rim = rim,
+			rotation = rotation,
+			worst = measure(scene, ring, rim, rotation),
+		}),
+	})
+end
+
+local function bind(scene: SceneContext, data: SceneData): PreparedScene
+	local constants = data.radialCrown
+	assert(constants ~= nil, "RadialCrownFamily: missing scene data")
+	local ring, rim, rotation, worst = constants.ring, constants.rim, constants.rotation, constants.worst
+	local slots, period = scene.grouped.slots, scene.spec.periodBeats
+	local function prepareCue(cue: ScoreCue, motionScale: number): CueData
 		local turn, slowed = RingPath.rateScale(worst, motionScale, motionScale)
 		local reason: Reason? = if slowed then REASON.Downgraded else nil
 		local spin = Orbit.direction(cue.variationKey) * turn * rotation / period
 		local startBeat = cue.startBeat
+		return table.freeze({ radialCrown = table.freeze({ spin = spin, startBeat = startBeat, reason = reason }) })
+	end
+	local function bindCue(_cue: ScoreCue, cueData: CueData): CompiledCue
+		local plan = cueData.radialCrown
+		assert(plan ~= nil, "RadialCrownFamily: missing cue data")
+		local spin, startBeat = plan.spin, plan.startBeat
+		local reason: Reason? = plan.reason
 		return table.freeze({
 			aim = function(
 				index: number,
@@ -111,9 +133,17 @@ local function prepare(scene: SceneContext): PreparedScene
 			end,
 		})
 	end
-	return table.freeze({ compile = compile })
+	local function compile(cue: ScoreCue, motionScale: number): CompiledCue
+		return bindCue(cue, prepareCue(cue, motionScale))
+	end
+	return table.freeze({ compile = compile, prepareCue = prepareCue, bindCue = bindCue })
 end
 
-local RadialCrownFamily: PatternFamily = table.freeze({ valid = valid, prepare = prepare })
+local function prepare(scene: SceneContext): PreparedScene
+	return bind(scene, prepareData(scene))
+end
+
+local RadialCrownFamily: PatternFamily =
+	table.freeze({ valid = valid, prepare = prepare, prepareData = prepareData, bind = bind })
 
 return RadialCrownFamily

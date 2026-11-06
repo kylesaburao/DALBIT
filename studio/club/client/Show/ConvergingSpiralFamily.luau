@@ -34,6 +34,7 @@
 local ShowTypes = require("./ShowTypes")
 local ShowNames = require("./ShowNames")
 local SceneTypes = require("./SceneTypes")
+local FamilyDataTypes = require("./FamilyDataTypes")
 local Orbit = require("./Orbit")
 local RingPath = require("./RingPath")
 local SceneExtras = require("./SceneExtras")
@@ -48,6 +49,8 @@ type SceneContext = SceneTypes.SceneContext
 type CompiledCue = SceneTypes.CompiledCue
 type PreparedScene = SceneTypes.PreparedScene
 type PatternFamily = SceneTypes.PatternFamily
+type SceneData = FamilyDataTypes.SceneData
+type CueData = FamilyDataTypes.CueData
 type Ring = RingPath.Ring
 type ExtraDef = SceneExtras.ExtraDef
 
@@ -74,15 +77,7 @@ local EXTRAS: { ExtraDef } = table.freeze({ FLOOR_SHARE_DEF, RADIAL_BUDGET_DEF, 
 -- the scene's path constants: the start and floor radius shares, its turns per period and shrink budget, and the
 -- worst shares of the caps (the scene's fixtures' max) of the rotation alone and of the shrink alone at their full
 -- rates
-type Spiral = {
-	ring: Ring,
-	start: number,
-	floor: number,
-	rotation: number,
-	radialBudget: number,
-	rotationShare: number,
-	shrinkShare: number,
-}
+type Spiral = FamilyDataTypes.Spiral
 
 local function positive(x: number): boolean
 	return Vec.finite(x) and x > 0
@@ -144,12 +139,16 @@ local function measure(scene: SceneContext): Spiral
 	})
 end
 
-local function prepare(scene: SceneContext): PreparedScene
-	local spec = scene.spec
-	local spiral = measure(scene)
+local function prepareData(scene: SceneContext): SceneData
+	return table.freeze({ convergingSpiral = measure(scene) })
+end
+
+local function bind(scene: SceneContext, data: SceneData): PreparedScene
+	local spiral = data.convergingSpiral
+	assert(spiral ~= nil, "ConvergingSpiralFamily: missing scene data")
 	local slots = scene.grouped.slots
-	local duration, period = spec.durationBeats, spec.periodBeats
-	local function compile(cue: ScoreCue, motionScale: number): CompiledCue
+	local duration, period = scene.spec.durationBeats, scene.spec.periodBeats
+	local function prepareCue(cue: ScoreCue, motionScale: number): CueData
 		local direction = Orbit.direction(cue.variationKey)
 		local startBeat = cue.startBeat
 		local budget = spiral.radialBudget * motionScale
@@ -159,6 +158,15 @@ local function prepare(scene: SceneContext): PreparedScene
 		local reason: Reason? = if slowed or spanFactor < 1 then REASON.Downgraded else nil
 		local span = (spiral.start - spiral.floor) * spanFactor
 		local spin = direction * spiral.rotation * turn / period
+		return table.freeze({
+			convergingSpiral = table.freeze({ span = span, spin = spin, startBeat = startBeat, reason = reason }),
+		})
+	end
+	local function bindCue(_cue: ScoreCue, cueData: CueData): CompiledCue
+		local plan = cueData.convergingSpiral
+		assert(plan ~= nil, "ConvergingSpiralFamily: missing cue data")
+		local span, spin, startBeat = plan.span, plan.spin, plan.startBeat
+		local reason: Reason? = plan.reason
 		return table.freeze({
 			aim = function(
 				index: number,
@@ -177,9 +185,17 @@ local function prepare(scene: SceneContext): PreparedScene
 			end,
 		})
 	end
-	return table.freeze({ compile = compile })
+	local function compile(cue: ScoreCue, motionScale: number): CompiledCue
+		return bindCue(cue, prepareCue(cue, motionScale))
+	end
+	return table.freeze({ compile = compile, prepareCue = prepareCue, bindCue = bindCue })
 end
 
-local ConvergingSpiralFamily: PatternFamily = table.freeze({ valid = valid, prepare = prepare })
+local function prepare(scene: SceneContext): PreparedScene
+	return bind(scene, prepareData(scene))
+end
+
+local ConvergingSpiralFamily: PatternFamily =
+	table.freeze({ valid = valid, prepare = prepare, prepareData = prepareData, bind = bind })
 
 return ConvergingSpiralFamily

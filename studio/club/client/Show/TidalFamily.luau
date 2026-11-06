@@ -11,7 +11,9 @@
 local ShowTypes = require("./ShowTypes")
 local ShowNames = require("./ShowNames")
 local SceneTypes = require("./SceneTypes")
+local FamilyDataTypes = require("./FamilyDataTypes")
 local Tide = require("./Tide")
+local Vec = require("./Vec")
 
 type Reason = ShowTypes.Reason
 type ScoreCue = ShowTypes.ScoreCue
@@ -19,22 +21,57 @@ type SceneContext = SceneTypes.SceneContext
 type CompiledCue = SceneTypes.CompiledCue
 type PreparedScene = SceneTypes.PreparedScene
 type PatternFamily = SceneTypes.PatternFamily
+type SceneData = FamilyDataTypes.SceneData
+type CueData = FamilyDataTypes.CueData
 type TideFixture = Tide.TideFixture
 
 local REASON = ShowNames.Reason
 
-local function prepare(scene: SceneContext): PreparedScene
-	local spec = scene.spec
-	local shape = Tide.shape(spec)
-	local prepared: { [number]: TideFixture } = {}
+local function prepareData(scene: SceneContext): SceneData
+	local shape = Tide.shape(scene.spec)
+	local prepared: { [number]: FamilyDataTypes.TideConstants } = {}
 	for i, f in scene.fixtures do
 		if scene.aims[i] then
-			local u = scene.grouped.slots[i].u
-			prepared[i] = Tide.prepare(f, scene.rests[i], u, spec, scene.zone, scene.shortestBeat)
+			local p =
+				Tide.prepare(f, scene.rests[i], scene.grouped.slots[i].u, scene.spec, scene.zone, scene.shortestBeat)
+			prepared[i] = table.freeze({
+				u = p.u,
+				place = p.place,
+				alongX = p.alongX,
+				amplitude = p.amplitude,
+				shares = p.shares,
+			})
 		end
 	end
-	local function compile(cue: ScoreCue, _motionScale: number): CompiledCue
+	return table.freeze({ tidal = table.freeze({ shape = shape, fixtures = table.freeze(prepared) }) })
+end
+
+local function bind(scene: SceneContext, data: SceneData): PreparedScene
+	local constants = data.tidal
+	assert(constants ~= nil, "TidalFamily: missing scene data")
+	local spec, shape = scene.spec, constants.shape
+	local prepared: { [number]: TideFixture } = {}
+	for i, p in constants.fixtures do
+		prepared[i] = table.freeze({
+			fixture = scene.fixtures[i],
+			rest = scene.rests[i],
+			u = p.u,
+			place = p.place,
+			alongX = p.alongX,
+			amplitude = p.amplitude,
+			shares = p.shares,
+			shape = shape,
+			scratch = Vec.new(0, 0, 0),
+		})
+	end
+	local function prepareCue(cue: ScoreCue, _motionScale: number): CueData
 		local tide = Tide.compile(cue.startBeat, cue.variationKey, spec.periodBeats, shape)
+		return table.freeze({ tidal = tide })
+	end
+	local function bindCue(_cue: ScoreCue, cueData: CueData): CompiledCue
+		local plan = cueData.tidal
+		assert(plan ~= nil, "TidalFamily: missing cue data")
+		local tide = plan
 		return table.freeze({
 			aim = function(
 				index: number,
@@ -50,9 +87,17 @@ local function prepare(scene: SceneContext): PreparedScene
 			end,
 		})
 	end
-	return table.freeze({ compile = compile })
+	local function compile(cue: ScoreCue, motionScale: number): CompiledCue
+		return bindCue(cue, prepareCue(cue, motionScale))
+	end
+	return table.freeze({ compile = compile, prepareCue = prepareCue, bindCue = bindCue })
 end
 
-local TidalFamily: PatternFamily = table.freeze({ valid = Tide.valid, prepare = prepare })
+local function prepare(scene: SceneContext): PreparedScene
+	return bind(scene, prepareData(scene))
+end
+
+local TidalFamily: PatternFamily =
+	table.freeze({ valid = Tide.valid, prepare = prepare, prepareData = prepareData, bind = bind })
 
 return TidalFamily

@@ -12,6 +12,7 @@
 local ShowTypes = require("./ShowTypes")
 local ShowNames = require("./ShowNames")
 local SceneTypes = require("./SceneTypes")
+local FamilyDataTypes = require("./FamilyDataTypes")
 local Orbit = require("./Orbit")
 
 type SceneSpec = ShowTypes.SceneSpec
@@ -23,6 +24,8 @@ type SceneContext = SceneTypes.SceneContext
 type CompiledCue = SceneTypes.CompiledCue
 type PreparedScene = SceneTypes.PreparedScene
 type PatternFamily = SceneTypes.PatternFamily
+type SceneData = FamilyDataTypes.SceneData
+type CueData = FamilyDataTypes.CueData
 type OrbitFixture = Orbit.OrbitFixture
 
 local REASON = ShowNames.Reason
@@ -42,17 +45,43 @@ local function valid(spec: SceneSpec, zones: { [string]: Zone }): boolean
 	return Orbit.valid(paramsOf(spec), zones)
 end
 
-local function prepare(scene: SceneContext): PreparedScene
+local function prepareData(scene: SceneContext): SceneData
 	local params = table.freeze(paramsOf(scene.spec))
-	local prepared: { [number]: OrbitFixture } = {}
+	local prepared: { [number]: FamilyDataTypes.OrbitConstants } = {}
 	for i, f in scene.fixtures do
 		if scene.aims[i] then
-			prepared[i] = Orbit.prepare(f, scene.rests[i], params, scene.zone, scene.shortestBeat)
+			local p = Orbit.prepare(f, scene.rests[i], params, scene.zone, scene.shortestBeat)
+			prepared[i] =
+				table.freeze({ center = p.center, radiusX = p.radiusX, radiusZ = p.radiusZ, shares = p.shares })
 		end
 	end
-	local function compile(cue: ScoreCue, _motionScale: number): CompiledCue
+	return table.freeze({ orbit = table.freeze({ params = params, fixtures = table.freeze(prepared) }) })
+end
+
+local function bind(scene: SceneContext, data: SceneData): PreparedScene
+	local constants = data.orbit
+	assert(constants ~= nil, "OrbitFamily: missing scene data")
+	local params = constants.params
+	local prepared: { [number]: OrbitFixture } = {}
+	for i, p in constants.fixtures do
+		prepared[i] = table.freeze({
+			fixture = scene.fixtures[i],
+			rest = scene.rests[i],
+			center = p.center,
+			radiusX = p.radiusX,
+			radiusZ = p.radiusZ,
+			shares = p.shares,
+		})
+	end
+	local function prepareCue(cue: ScoreCue, _motionScale: number): CueData
 		local direction = Orbit.direction(cue.variationKey)
 		local startBeat = cue.startBeat
+		return table.freeze({ orbit = table.freeze({ direction = direction, startBeat = startBeat }) })
+	end
+	local function bindCue(_cue: ScoreCue, cueData: CueData): CompiledCue
+		local plan = cueData.orbit
+		assert(plan ~= nil, "OrbitFamily: missing cue data")
+		local direction, startBeat = plan.direction, plan.startBeat
 		return table.freeze({
 			aim = function(
 				index: number,
@@ -68,9 +97,17 @@ local function prepare(scene: SceneContext): PreparedScene
 			end,
 		})
 	end
-	return table.freeze({ compile = compile })
+	local function compile(cue: ScoreCue, motionScale: number): CompiledCue
+		return bindCue(cue, prepareCue(cue, motionScale))
+	end
+	return table.freeze({ compile = compile, prepareCue = prepareCue, bindCue = bindCue })
 end
 
-local OrbitFamily: PatternFamily = table.freeze({ valid = valid, prepare = prepare })
+local function prepare(scene: SceneContext): PreparedScene
+	return bind(scene, prepareData(scene))
+end
+
+local OrbitFamily: PatternFamily =
+	table.freeze({ valid = valid, prepare = prepare, prepareData = prepareData, bind = bind })
 
 return OrbitFamily

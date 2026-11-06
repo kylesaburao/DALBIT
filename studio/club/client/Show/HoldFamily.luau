@@ -18,6 +18,7 @@
 local ShowTypes = require("./ShowTypes")
 local ShowNames = require("./ShowNames")
 local SceneTypes = require("./SceneTypes")
+local FamilyDataTypes = require("./FamilyDataTypes")
 local Aim = require("./Aim")
 local KeyedRandom = require("./KeyedRandom")
 local Vec = require("./Vec")
@@ -32,9 +33,11 @@ type SceneContext = SceneTypes.SceneContext
 type CompiledCue = SceneTypes.CompiledCue
 type PreparedScene = SceneTypes.PreparedScene
 type PatternFamily = SceneTypes.PatternFamily
+type SceneData = FamilyDataTypes.SceneData
+type CueData = FamilyDataTypes.CueData
 
 -- one fixture's held pose in a cue: pan and tilt nil with reason when it can't be held
-type Held = { pan: number?, tilt: number?, reason: Reason? }
+type Held = FamilyDataTypes.Held
 
 local REASON = ShowNames.Reason
 -- the key fields naming each horizontal axis of the target's keyed offset
@@ -82,13 +85,24 @@ local function held(scene: SceneContext, index: number, variationKey: string): H
 	return table.freeze({ pan = pose.value.pan, tilt = pose.value.tilt, reason = nil })
 end
 
-local function prepare(scene: SceneContext): PreparedScene
-	local function compile(cue: ScoreCue, _motionScale: number): CompiledCue
+local function prepareData(_scene: SceneContext): SceneData
+	return table.freeze({ hold = true })
+end
+
+local function bind(scene: SceneContext, data: SceneData): PreparedScene
+	assert(data.hold == true, "HoldFamily: missing scene data")
+	local function prepareCue(cue: ScoreCue, _motionScale: number): CueData
 		local poses: { Held } = table.create(#scene.fixtures)
 		for i in scene.fixtures do
 			poses[i] = held(scene, i, cue.variationKey)
 		end
 		table.freeze(poses)
+		return table.freeze({ hold = table.freeze({ poses = poses }) })
+	end
+	local function bindCue(_cue: ScoreCue, cueData: CueData): CompiledCue
+		local plan = cueData.hold
+		assert(plan ~= nil, "HoldFamily: missing cue data")
+		local poses = plan.poses
 		return table.freeze({
 			aim = function(
 				index: number,
@@ -104,9 +118,17 @@ local function prepare(scene: SceneContext): PreparedScene
 			end,
 		})
 	end
-	return table.freeze({ compile = compile })
+	local function compile(cue: ScoreCue, motionScale: number): CompiledCue
+		return bindCue(cue, prepareCue(cue, motionScale))
+	end
+	return table.freeze({ compile = compile, prepareCue = prepareCue, bindCue = bindCue })
 end
 
-local HoldFamily: PatternFamily = table.freeze({ valid = valid, prepare = prepare })
+local function prepare(scene: SceneContext): PreparedScene
+	return bind(scene, prepareData(scene))
+end
+
+local HoldFamily: PatternFamily =
+	table.freeze({ valid = valid, prepare = prepare, prepareData = prepareData, bind = bind })
 
 return HoldFamily

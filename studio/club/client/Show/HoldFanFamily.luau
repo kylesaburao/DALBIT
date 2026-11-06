@@ -11,6 +11,7 @@
 -- studio/club/client/Show/HoldFanFamily.luau.
 local ShowTypes = require("./ShowTypes")
 local SceneTypes = require("./SceneTypes")
+local FamilyDataTypes = require("./FamilyDataTypes")
 local Hammer = require("./Hammer")
 local Patterns = require("./Patterns")
 local Vec = require("./Vec")
@@ -25,6 +26,8 @@ type SceneContext = SceneTypes.SceneContext
 type CompiledCue = SceneTypes.CompiledCue
 type PreparedScene = SceneTypes.PreparedScene
 type PatternFamily = SceneTypes.PatternFamily
+type SceneData = FamilyDataTypes.SceneData
+type CueData = FamilyDataTypes.CueData
 type HammerGroups = Hammer.HammerGroups
 
 local GROUP = Patterns.PairGroup
@@ -85,12 +88,25 @@ local function groupsOf(scene: SceneContext): HammerGroups
 	return groups
 end
 
-local function prepare(scene: SceneContext): PreparedScene
-	local params = table.freeze(paramsOf(scene.spec))
-	local groups = groupsOf(scene)
-	local function compile(cue: ScoreCue, motionScale: number): CompiledCue
+local function prepareData(scene: SceneContext): SceneData
+	return table.freeze({
+		holdFan = table.freeze({ params = table.freeze(paramsOf(scene.spec)), groups = groupsOf(scene) }),
+	})
+end
+
+local function bind(scene: SceneContext, data: SceneData): PreparedScene
+	local constants = data.holdFan
+	assert(constants ~= nil, "HoldFanFamily: missing scene data")
+	local params, groups = constants.params, constants.groups
+	local function prepareCue(cue: ScoreCue, motionScale: number): CueData
 		local plan =
 			Hammer.compile(scene.fixtures, scene.rests, groups, params, scene.zone, scene.map, cue, motionScale)
+		return table.freeze({ holdFan = plan })
+	end
+	local function bindCue(_cue: ScoreCue, cueData: CueData): CompiledCue
+		local plan = cueData.holdFan
+		assert(plan ~= nil, "HoldFanFamily: missing cue data")
+
 		return table.freeze({
 			aim = function(
 				index: number,
@@ -102,9 +118,17 @@ local function prepare(scene: SceneContext): PreparedScene
 			end,
 		})
 	end
-	return table.freeze({ compile = compile })
+	local function compile(cue: ScoreCue, motionScale: number): CompiledCue
+		return bindCue(cue, prepareCue(cue, motionScale))
+	end
+	return table.freeze({ compile = compile, prepareCue = prepareCue, bindCue = bindCue })
 end
 
-local HoldFanFamily: PatternFamily = table.freeze({ valid = valid, prepare = prepare })
+local function prepare(scene: SceneContext): PreparedScene
+	return bind(scene, prepareData(scene))
+end
+
+local HoldFanFamily: PatternFamily =
+	table.freeze({ valid = valid, prepare = prepare, prepareData = prepareData, bind = bind })
 
 return HoldFanFamily
