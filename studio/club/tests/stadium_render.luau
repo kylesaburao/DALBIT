@@ -3467,6 +3467,16 @@ do
 		near(latePart.Transparency, ledT(0.5)) and near(arrived.Transparency, ledT(0.5)),
 		"a run tagged later and a part arriving in it are taken"
 	)
+	-- a sample broken in two parts: each its own panel, both lit as one
+	local half = outsidePart(late, WALL1.domainId, 4)
+	late.DescendantAdded:Fire(half)
+	StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
+	check(
+		near(arrived.Transparency, ledT(0.5)) and near(half.Transparency, ledT(0.5)),
+		"both parts of one sample light as that sample"
+	)
+	late.DescendantRemoving:Fire(half)
+	half.Parent = nil
 	check(
 		#Mock.warnings == 1 and string.find(Mock.warnings[1], TOWER_GAP, 1, true) ~= nil,
 		`good runs warn only of the tower lines' fixtures with no part yet ({Mock.warnings[1]})`
@@ -3646,11 +3656,45 @@ do
 		UndersideMap.addSide(b, "w", 2, 10, 0)
 		check(seated.m == "w2", "and the nearest of all holds it, whatever the order")
 		seated.m = nil
-		UndersideMap.addSide(b, "v", 1, 8, 1)
-		check(seated.m == nil, "a sample seen before is ignored, streaming back")
+		local held = #b.sides
+		UndersideMap.addSide(b, "w", 2, 10, 0)
+		check(seated.m == nil and #b.sides == held, "a sample seen at that place is ignored, streaming back")
 		UndersideMap.removeLine(b, "m")
 		UndersideMap.addSide(b, "x", 1, 8, 1)
 		check(seated.m == nil and UndersideMap.lineCount(b) == 0, "a line gone hears nothing")
+		-- a sample broken in two: each half a side at its own place, whatever the order
+		local arrivals = {
+			{ { "w", 1, 0, 0 }, { "w", 1, 10, 0 }, { "v", 1, 8, 0 } },
+			{ { "w", 1, 10, 0 }, { "w", 1, 0, 0 }, { "v", 1, 8, 0 } },
+			{ { "v", 1, 8, 0 }, { "w", 1, 0, 0 }, { "w", 1, 10, 0 } },
+			{ { "v", 1, 8, 0 }, { "w", 1, 10, 0 }, { "w", 1, 0, 0 } },
+		}
+		for n, order in arrivals do
+			local onHalves: { [string]: string? } = {}
+			local c = UndersideMap.new(function(line: string, key: string, col: number)
+				onHalves[line] = `{key}{col}`
+			end)
+			UndersideMap.addLine(c, "far", 10, 1)
+			UndersideMap.addLine(c, "near", 1, 1)
+			UndersideMap.addLine(c, "other", 7.5, 0)
+			for _, side in order do
+				UndersideMap.addSide(c, side[1] :: string, side[2] :: number, side[3] :: number, side[4] :: number)
+			end
+			local late = "late"
+			UndersideMap.addLine(c, late, 10, 1)
+			check(
+				onHalves.far == "w1" and onHalves.near == "w1" and onHalves.other == "v1" and onHalves[late] == "w1",
+				`a line takes its nearest half of a broken sample, in any order ({n})`
+			)
+		end
+		local told = 0
+		local d = UndersideMap.new(function()
+			told += 1
+		end)
+		UndersideMap.addLine(d, "l", 9, 0)
+		UndersideMap.addSide(d, "w", 1, 0, 0)
+		UndersideMap.addSide(d, "w", 1, 10, 0)
+		check(told == 1, "a line moving between a sample's halves isn't a change")
 	end
 
 	-- a fixture with no part warns once, at the first write

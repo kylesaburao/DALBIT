@@ -6,8 +6,9 @@
 --   UndersideMap.new(moved) -> Map
 --     moved(line, key, col): the line's sample is now column col of the wall named key. Called only on a change
 --   UndersideMap.addSide(m, key, col, x, z)
---     a side strip at world (x, z): a sample already seen is ignored (a strip streaming back), else every line it is
---     nearer to than that line's current sample moves to it. A line with no sample yet takes the first it hears
+--     a side strip at world (x, z): a sample already seen at that place is ignored (a strip streaming back), else every
+--     line it is nearer to than that line's current strip moves to it. A sample may stand at several places (a strip
+--     broken in parts, each a side at its own place). A line with no sample yet takes the first it hears
 --   UndersideMap.addLine(m, line, x, z): the line at world (x, z) takes its nearest seen strip, if there is one yet
 --   UndersideMap.removeLine(m, line): the line left; it hears nothing more
 --   UndersideMap.lineCount(m) -> the lines held
@@ -16,10 +17,10 @@
 -- Test: studio/club/tests/stadium_render.luau (its header has the run command).
 
 type Side = { key: string, col: number, x: number, z: number }
-type Line = { x: number, z: number, best: number }
+type Line = { x: number, z: number, best: number, key: string?, col: number? }
 export type Map<L> = {
 	sides: { Side },
-	seen: { [string]: { [number]: boolean } },
+	seen: { [string]: { [number]: { Side } } },
 	lines: { [L]: Line },
 	moved: (line: L, key: string, col: number) -> (),
 }
@@ -36,12 +37,20 @@ local function distance(line: Line, x: number, z: number): number
 	return dx * dx + dz * dz
 end
 
--- the line moves to the side if the side is nearer than its sample
+-- the line is on the side's sample, told only if that changes its sample
+local function seat<L>(m: Map<L>, id: L, line: Line, side: Side, d: number)
+	line.best = d
+	if line.key ~= side.key or line.col ~= side.col then
+		line.key, line.col = side.key, side.col
+		m.moved(id, side.key, side.col)
+	end
+end
+
+-- the line moves to the side if the side is nearer than its current one
 local function offer<L>(m: Map<L>, id: L, line: Line, side: Side)
 	local d = distance(line, side.x, side.z)
 	if d < line.best then
-		line.best = d
-		m.moved(id, side.key, side.col)
+		seat(m, id, line, side, d)
 	end
 end
 
@@ -51,11 +60,18 @@ function UndersideMap.addSide<L>(m: Map<L>, key: string, col: number, x: number,
 		cols = {}
 		m.seen[key] = cols
 	end
-	if cols[col] == true then
-		return
+	local places = cols[col]
+	if places == nil then
+		places = {}
+		cols[col] = places
 	end
-	cols[col] = true
+	for _, seen in places do
+		if seen.x == x and seen.z == z then
+			return
+		end
+	end
 	local side: Side = { key = key, col = col, x = x, z = z }
+	table.insert(places, side)
 	table.insert(m.sides, side)
 	for id, line in m.lines do
 		offer(m, id, line, side)
@@ -66,17 +82,18 @@ function UndersideMap.addLine<L>(m: Map<L>, id: L, x: number, z: number)
 	if m.lines[id] ~= nil then
 		return
 	end
-	local line: Line = { x = x, z = z, best = math.huge }
+	local line: Line = { x = x, z = z, best = math.huge, key = nil, col = nil }
 	m.lines[id] = line
 	local nearest: Side? = nil
+	local best = line.best
 	for _, side in m.sides do
 		local d = distance(line, side.x, side.z)
-		if d < line.best then
-			line.best, nearest = d, side
+		if d < best then
+			best, nearest = d, side
 		end
 	end
 	if nearest ~= nil then
-		m.moved(id, nearest.key, nearest.col)
+		seat(m, id, line, nearest, best)
 	end
 end
 
