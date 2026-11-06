@@ -1,15 +1,15 @@
 --!strict
 -- The rave tests' fake Roblox (rave.luau's header names the set; not a suite): instances with properties, children
 -- and attributes, signals, and the datatypes the scripts use (Vector3, CFrame with no turn, Color3, NumberSequence,
--- ColorSequence). Every property and attribute write is logged as "<frame> <writer> <path>.<name>=<value>" while a log
+-- ColorSequence, NumberRange, Vector2). Every property and attribute write is logged as "<frame> <writer> <path>.<name>=<value>" while a log
 -- is open; the writer is the script whose handler is running.
 --   RaveRoblox.state: the log's state (log, writer, frame, posesOn), set by RaveMock's runs; this module owns it, and
 --     each part's process requires it once
 --   RaveRoblox.new(class, name, parent?, props?) an instance; .data[o] its record (class, name, parent, children, attrs,
 --     props, its signals); .methods its methods (RaveMock's world adds the services'); .put(o, k, v) a property the
 --     harness sets, not logged; .path(o) its path; .fmt(v) a value as the log writes it; .linePrefix() a line's start
---   RaveRoblox.signal(), .v3, .Vector3, .cframe, .color, .NumberSequence, .ColorSequence and their metatables (V3, CF, C3,
---     seqMeta)
+--   RaveRoblox.signal(), .v3, .Vector3, .cframe, .color, .NumberSequence, .ColorSequence, .NumberRange, .Vector2 and their
+--     metatables (V3, CF, C3, seqMeta)
 -- A path is kept on its instance until a Parent or Name write; a line's "<frame> <writer> " start until either changes.
 local RaveRoblox = {}
 
@@ -349,6 +349,18 @@ local ColorSequence = {
 	end,
 }
 
+-- the haze machines' puffs set these (RaveRigHaze), and a write logs them as their text
+local NumberRange = {
+	new = function(a: any, b: any)
+		return setmetatable({ text = "NR(" .. fmt(a) .. "," .. fmt(b or a) .. ")", Min = a, Max = b or a }, seqMeta)
+	end,
+}
+local Vector2 = {
+	new = function(x: any, y: any)
+		return setmetatable({ text = "V2(" .. fmt(x) .. "," .. fmt(y) .. ")", X = x, Y = y }, seqMeta)
+	end,
+}
+
 RaveRoblox.data = data
 RaveRoblox.Inst = Inst
 RaveRoblox.ISA = ISA
@@ -368,5 +380,7 @@ RaveRoblox.color = color
 RaveRoblox.seqMeta = seqMeta
 RaveRoblox.NumberSequence = NumberSequence
 RaveRoblox.ColorSequence = ColorSequence
+RaveRoblox.NumberRange = NumberRange
+RaveRoblox.Vector2 = Vector2
 
 return RaveRoblox

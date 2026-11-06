@@ -2550,7 +2550,17 @@ does not build them, so the Building snapshot is unchanged.
         drawn by VenueStage at its controller's speed and beat lock; offline
         test venuedance.luau), VenueConfig (publishes the venue's
         Configuration, its tracks' tempos and cue maps, for its clients;
-        offline test venueconfig.luau),
+        offline test venueconfig.luau), VenueFloor (the crowd's walks and
+        spots: dancers drift among free spots, walk back when pushed past
+        SpotReach and face the floor's centre, on DanceStint, ClubLifeDancer's
+        one stint rule; Crowd.DriftRoom limits the spots a drift uses so the
+        crowd stays dense), ClubCrowdThrow (a dancer's throw on a peak, both
+        venues), DjMix (DjOnAir and DjMixEnd for the deck DJ's gear acts,
+        both venues; the clients' DjGear follows the player's venue through
+        DjGearVenue and DjGearConfig), DjScreens and DjScreenLevels (each DJ
+        screen near the camera shows a level meter and a scrolling waveform
+        from the venue's shared beat, both venues, Kit.DjScreens, held under
+        Kit.Detail.FLASH_MAX_RATE: a pulse decays and never fills its row),
         VenueSignals (the level attribute and the clock), VenueLooks (a
         venue's look list by name), ClubLifeLevel and ClubLifeExtras
         (ECLIPSE's level and its extras), ClubLifeExit (the lift front's
@@ -7346,12 +7356,13 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                46), values in Kit.ShowVenues.hanmadang's Beams and Haze.
                Mostly colour, white on hits: violet, red and blue, one accent
                at a time across the stadium, through the room frame's accent
-               and roles and VenueColours, for heads (their lenses too),
+               and roles and VenueColours, for heads (their lenses and base
+               Displays too, each at LED_DIM * (1 - the head's level)),
                cones, floor patches, laser beams, strips, bars and tower
                lines, on BASELINE and under reduce motion too. The heads go
                white on the frames the lasers do (an accepted stab or
                heartbeat), the strips on an accepted arch flash (the room's
-               strobe strength). Laser lenses keep their built colour. Each head's light is a 14-degree cone of 6 ribbon
+               strobe strength). Each head's light is a 14-degree cone of 6 ribbon
                Beams (FaceCamera off) on a client carrier outside the rig,
                with one soft pool where the lens axis lands: one flat Beam quad
                on a see-through part, unlit and additive, showing PatchImage
@@ -7380,7 +7391,12 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                row, else the wall's own patterns on the level (the frame's
                energy over its running peak for the track, eased over
                LED_SMOOTH: VenueLevel, ClubRig's meaning); steady at LedPeak
-               under reduce motion. Their Color is the frame's accent in
+               under reduce motion. On each hit they lift (VenueLevel.hit,
+               StadiumStrips.write): with a room row each accepted strobe holds
+               every level at least LED_PEAK, with none each beat of the heads'
+               grid takes the pattern's level past LED_KNEE as far as the section
+               is loud, easing off over LED_SMOOTH, at most Flash.MaxRate a
+               second. Their Color is the frame's accent in
                ColorSteps steps (StepTint, the halo's rule too), and white on a
                hit, reveals too.
                Every ShowFixture-tagged run of the venue is taken as it
@@ -7392,6 +7408,22 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                frame's wash colour; steady at HALO_GLOW_MIN on BASELINE and
                under reduce motion. Lit, each light's Range is the venue's
                Beams.WashRange, past the floor; released, the built one.
+               The level follows ECLIPSE's rule (VenueHeadLevels): Event during
+               the stadium's own event (VenueEvent, Event_hanmadang), Rave on its
+               hard tracks, and it picks the head flashes' FlashBoost, on a
+               BASELINE flash or a scene's accepted hit (the ribbons' Brightness
+               and Transparency carry it, and the heads' lenses and Displays
+               take that level; levels only, no new onset), and the
+               lasers' look (below). The bowl's haze takes the wash, toned by
+               Rave.Haze.Tone, and the glowsticks in the bowl take it too
+               (VenueStickWash on the venue's Configuration; StickColor reads the
+               venue the player is in).
+               The 12 rig_sensor and 24 perimeter_monitor lenses (StadiumFixtures,
+               under the Sensors model beside the rig, each streaming whole)
+               take the frame's wash colour at LED_DIM * (1 - the level), with no
+               floor, so they sink in a quiet scene; steady at HALO_GLOW_MIN under
+               reduce motion, at LED_DIM under a dark cue or with no music, and
+               as built on release.
                A Play check forces a scene with the rig
                model's attribute named Show.ForceScene, set on that client
                (VenueRigSession); cleared, the plan plays.
@@ -7400,14 +7432,23 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                handing back; BeamCast casts a beam and places its end; the
                aims come in from LaserAims (ECLIPSE's club sweep, rave and
                room frames) and LaserFan (the stadium). ClubRigLasers is the
-               thin forward ClubRig requires. A stadium beam aims far beyond
+               thin forward ClubRig requires. A stadium lens follows its beams
+               by ECLIPSE's rule: Transparency LED_DIM * (1 - its brightest lit
+               beam's level), in the accent while a lit beam shows it (none lit,
+               while any of its rays' roles would), else white, and it goes dim
+               while the frame has no lasers; released, as built. A stadium beam aims far beyond
                its built fan (LaserScan): its pan centres on the bowl's centre
                from its lens, by the ray's x, LaserPanOut either way for Out
                and Down and LaserPanIn for Wall and Speaker, and the ray's y
                takes its class's LaserPitch window, from just over heads up
                onto the roof's underside. The lens never turns: only the end
                attachment moves, so a beam can leave a lens built facing
-               elsewhere, and a Speaker lens has no aim at a speaker. It is at
+               elsewhere, and a Speaker lens has no aim at a speaker. At Rave and Event a beam
+               takes that level's LaserT and LaserWidth, and its pan widens by
+               ECLIPSE's span (LaserFan.looks: LASER_FAN / 2 + LASER_SWEEP *
+               SweepScale over Club's). A coloured beam's Brightness stays
+               LaserBrightnessColour at any level, its Transparency fading it; a
+               white beam's is LaserBrightness times the frame's share. It is at
                most LaserReach long, 5 times wider at Brightness 10000 and
                LightEmission 1; a beam showing a colour takes
                LaserBrightnessColour instead, as a Beam washes to white at

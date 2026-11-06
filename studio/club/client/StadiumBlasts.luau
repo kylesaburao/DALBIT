@@ -12,8 +12,7 @@
 --     accent is its wash, the club's violet (Kit.LightColorUv) while the wash is the rig's white, so the two colours stay
 --     apart), deps.warn. An entry with no Blasts, no Haze or no plan warns once and returns nil: the stadium has no blasts.
 --     It yields nothing: the venue's Config (ReplicatedStorage, deps.entry.Names.Config) and the stadium's own event
---     (Kit.ShowCrowd's Configuration, VenueCrowdRules.eventAttribute's Event_<id>) are taken as they arrive; a Config
---     not there on a frame warns once and the frame's blasts wait for it
+--     (VenueEvent) are taken as they arrive; a Config not there on a frame warns once and the frame's blasts wait for it
 --   StadiumBlasts.frame(h, music, track, calm, dt, puffs)
 --     one frame with music (music its AudioPlayer, track its Track attribute's key, calm the player's reduce motion, puffs
 --     the session frame's fired puffs): the show's events through RoomBlasts, today's peaks of the Config's CueMap_<key>
@@ -44,10 +43,10 @@ local RoomTypes = require("./Show/RoomTypes")
 local StadiumBlastsPlan = require("./StadiumBlastsPlan")
 local StadiumHaze = require("./StadiumHaze")
 local VenueColours = require("./VenueColours")
+local VenueEvent = require("./VenueEvent")
 local VenueShow = require("./VenueShow")
 local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
-local VenueCrowdRules = require("../DalbitSky/VenueCrowdRules")
 
 local MODULE = "StadiumBlasts"
 local A = ClubLightsNames.Attr
@@ -76,8 +75,7 @@ export type Handle = {
 	scope: Scope.Scope,
 	warnOnce: ClubWarn.Warner,
 	config: Instance?,
-	crowd: Instance?,
-	eventAttribute: string,
+	event: VenueEvent.Event,
 	accent: () -> Color3,
 	peakPuff: number,
 	stopped: boolean,
@@ -225,7 +223,7 @@ local function hookConfig(h: Handle, config: Instance)
 	readFog()
 end
 
--- the venue's Config and the crowd Configuration, each taken as it arrives, with no yield on start's thread
+-- the venue's Config, taken as it arrives
 local function follow(h: Handle, configName: string)
 	local function take(inst: Instance)
 		if inst ~= h.config and inst.Name == configName then
@@ -237,13 +235,6 @@ local function follow(h: Handle, configName: string)
 	if found ~= nil then
 		take(found)
 	end
-	local waiting = task.spawn(function()
-		local C = Kit.ShowCrowd
-		h.crowd = ReplicatedStorage:WaitForChild(C.folder):WaitForChild(C.name)
-	end)
-	h.scope:add(function()
-		task.cancel(waiting)
-	end)
 end
 
 -- the venue's values, or nil and why
@@ -302,8 +293,7 @@ function StadiumBlasts.start(deps: Deps): Handle?
 		scope = Scope.new(),
 		warnOnce = ClubWarn.new(MODULE, deps.warn),
 		config = nil,
-		crowd = nil,
-		eventAttribute = VenueCrowdRules.eventAttribute(Kit.ShowCrowd, deps.venueId),
+		event = VenueEvent.new(deps.venueId),
 		accent = accent,
 		peakPuff = Kit.ClubLife.Show.Atmosphere.Puffs.PeakPuff,
 		stopped = false,
@@ -335,7 +325,6 @@ function StadiumBlasts.frame(
 	end
 	local name = BlastsPeakStep.mapName(h.peaks, track)
 	local map = if name ~= nil then config:GetAttribute(name) else nil
-	local crowd = h.crowd
 	BlastsPeakStep.step(h.peaks, h.events, h.today, {
 		track = track,
 		map = if type(map) == "string" then map else nil,
@@ -343,7 +332,7 @@ function StadiumBlasts.frame(
 		ran = if music.IsPlaying then dt * music.PlaybackSpeed else 0,
 		seekJump = seekJump,
 		reduceMotion = calm,
-		eventNight = crowd ~= nil and crowd:GetAttribute(h.eventAttribute) == true,
+		eventNight = VenueEvent.on(h.event),
 	})
 	if not calm then
 		for _, puff in puffs do
