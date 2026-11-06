@@ -378,3 +378,15 @@ Settled by the director so nothing is left open:
     Cone strength rises and `HeadAngle` falls by a little. At most 2/3 of the overhead ring lamps are lit at any moment, and which
     ones changes with the show. The pylon heads aren't overhead lamps, so they aren't counted (the director's call, for the user to
     overrule). Owner: b2.
+64. **Tower shapes, another high-energy stadium laser pattern** (the user, 2026-11-06: lasers fire "against other laser truss towers to
+    collectively draw out a shape"; "The shape transitions by shutting off the lasers so when they refire, it's cleanly in the next
+    shape. While drawing the shape, they should still maintain movement like scanning up and down the targeted truss tower"). Answers,
+    all the rec, 2026-11-06, the shape list with an addition: the 8 towers in rotation draw an octagon (next neighbour), two squares
+    (every 2nd), an eight-point star (every 3rd) and a cross through the centre (added by the user). The scan is a wave round the
+    ring. Change every 4 bars: beams cut one beat before the bar and refire on the downbeat. It takes turns with rapid firing (item 62),
+    phrase by phrase. All other lasers go dark while heads, strips and other lights keep running. A fan of 5 beams per laser spreads up
+    the target tower from just above head height to its top. Colour is the show's accent, with white on the refire. Stadium only. Owner: b5.
+65. **Stadium lasers may fire at heads and hit the ground** (the user, 2026-11-06: "Remove the constraint to not fire at heads. Let the
+    stadium lasers hit the ground"). This replaces every earlier above-head-height rule for the stadium's lasers (items 39, 60, 62 and 64):
+    the head-height clip and the landings' clip go, and beams may stop on the floor. They still stop at what they hit, and they still
+    pass through characters rather than stopping on them. ECLIPSE doesn't change. Owner: b2, with b5 for items 62 and 64.
