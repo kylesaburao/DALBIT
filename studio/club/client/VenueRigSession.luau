@@ -47,6 +47,8 @@
 --     (StadiumHaze.write after VenueStep.frame), and with no music toward thin (energy nil). An entry
 --     with no Haze, a Haze that isn't a table, no Plan, or a Plan module that isn't there or fails to load warns once
 --     with the reason and runs no haze; the rig runs as without it.
+--     The stadium's CO2 jets, fog and confetti (StadiumBlasts) start with the rig too, each frame's after VenueStep.frame
+--     (StadiumBlasts.frame) and with no music StadiumBlasts.idle; an entry with no Blasts warns once and runs none.
 --     With no show session (deps.show nil: the venue's heads off or its manifest missing) it warns and runs nothing
 --     (RaveRigSession.idle)
 --   RaveRigSession.stop(session) stops it: its connections off, the cones and the haze destroyed (its Scope cleaned:
@@ -69,6 +71,7 @@ local RoomWash = require("./RoomWash")
 local LaserFan = require("./LaserFan")
 local StadiumHeads = require("./StadiumHeads")
 local StadiumLaserStops = require("./StadiumLaserStops")
+local StadiumBlasts = require("./StadiumBlasts")
 local StadiumCones = require("./StadiumCones")
 local StadiumHaze = require("./StadiumHaze")
 local StadiumRig = require("./StadiumRig")
@@ -346,7 +349,8 @@ local function renderer(
 	levels: VenueHeadLevels.Levels?,
 	haze: StadiumHaze.Handle?,
 	wash: RoomWash.Handle,
-	colours: VenueColours.Colours
+	colours: VenueColours.Colours,
+	blasts: StadiumBlasts.Handle?
 )
 	local player = Players.LocalPlayer
 	local venue, comfort, stepper = deps.venue, show.comfort, show.stepper
@@ -378,6 +382,9 @@ local function renderer(
 			if haze ~= nil then
 				StadiumHaze.write(haze, nil, dt)
 			end
+			if blasts ~= nil then
+				StadiumBlasts.idle(blasts)
+			end
 			return
 		end
 		local value = m:GetAttribute(deps.track)
@@ -396,6 +403,9 @@ local function renderer(
 		energy = frame.energy
 		if haze ~= nil then
 			StadiumHaze.write(haze, energy, dt)
+		end
+		if blasts ~= nil then
+			StadiumBlasts.frame(blasts, m, track, calm, dt, frame.puffs)
 		end
 		RoomWash.write(wash, frame, calm)
 		local takes = if levels ~= nil then VenueHeadLevels.lasersTakeAccent(levels) else true
@@ -459,7 +469,21 @@ function VenueRigSession.start(deps: Deps): Session
 		warn = deps.warn,
 	}, deps.bus)
 	local colours = VenueColours.new(paletteOf(), deps.bus.ROLE, deps.warn)
-	scope:add(RunService.RenderStepped:Connect(renderer(deps, show, rig, music, levels, haze, wash, colours)))
+	local blasts = StadiumBlasts.start({
+		venueId = deps.venueId,
+		entry = deps.venue,
+		plan = plan,
+		missing = missing,
+		session = session,
+		colours = colours,
+		warn = deps.warn,
+	})
+	if blasts ~= nil then
+		scope:add(function()
+			StadiumBlasts.stop(blasts)
+		end)
+	end
+	scope:add(RunService.RenderStepped:Connect(renderer(deps, show, rig, music, levels, haze, wash, colours, blasts)))
 	return {
 		scope = scope,
 		release = function()

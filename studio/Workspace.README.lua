@@ -2048,7 +2048,11 @@ ECLIPSE LIGHTS    The staff's LIGHTS cues (b4 features design item 1),
                   each have their own channel, LightsConfettiAt and
                   LightsFogAt (server time), and run beside the running
                   cue, never ending it. A kind that isn't one is
-                  refused (false, no warning). On each client ClubLightsRig
+                  refused (false, no warning). A CONFETTI or FOG BLAST
+                  pressed inside the stadium's Zone (VenueAt on the root part)
+                  stamps the same attributes on HanmadangLife, which
+                  StadiumBlasts shows; anywhere else, and every other kind,
+                  stays on ClubLife. On each client ClubLightsRig
                   (ReplicatedStorage.DalbitClub, RunContext Client) shows it
                   through ClubLightsRules, and is the only runtime writer of
                   the rig's Cue: BLACKOUT DROP sets Off until the next
@@ -7314,6 +7318,16 @@ Haze           36 emitter cells over the floor annulus, thin always and
                thicker with the set's energy (StadiumHaze, StadiumHazePlan). Nothing
                replicates per frame; the client folders are
                StadiumRigNames.ConesFolder and StadiumHaze.Names.
+Blasts         CO2 jets, fog and confetti, particles on each client only
+               (StadiumBlasts over StadiumBlastsPlan and ClubBlasts.new; brief 46
+               item 37; values Kit.ShowVenues.hanmadang.Blasts over ECLIPSE's). Jets
+               and fog stand on the stage parapet at the 10 Reveal stations and on
+               the 8 Haze cabinets at the pylons' feet; confetti falls from wedges
+               under the 3 big rings. They fire on ECLIPSE's event rows through
+               RoomBlasts and on HanmadangLife's cue map peaks as ECLIPSE's do
+               (BlastsPeakStep), the confetti on the stadium's own event
+               (Event_hanmadang); the show's puffs blow the fog. STAFF's CONFETTI
+               and FOG BLAST pressed in the stadium stamp HanmadangLife.
 Values         Plan studs from the archive through s1's ctx (answer 39's
                transform); finishes Kit.Palette keys and
                K:SeoulTowers.TowerWhite only.

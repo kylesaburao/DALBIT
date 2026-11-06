@@ -4,7 +4,7 @@
 -- ClubClientNames' (the reduce motion and wash attributes, ClubLife) and RaveRigNames' (the cue map prefix, the sound
 -- system's folder); the music player's attributes SoundNames'; the player system's modules EmoteNames'.
 --   ClubBlastsNames.Made.<m>   -- what ClubBlasts makes on this client: its folder in Workspace, the nozzle parts (by
---                              -- prefix and number), the confetti part and the emitters
+--                              -- prefix and number), the confetti part, the fog points and the emitters
 --   ClubBlastsNames.Life.<l>   -- the ReplicatedStorage.ClubLife attributes read here (Kit.ClubLife.Client's SeekJump,
 --                              -- ClubNames.Config's)
 --   ClubBlastsNames.Module.<m> -- the player system's folder and its names module, found by name before requiring
@@ -21,6 +21,9 @@ local ClubBlastsNames = table.freeze({
 		Confetti = "Confetti",
 		ConfettiWhite = "ConfettiWhite",
 		ConfettiAccent = "ConfettiAccent",
+		Fog = "BlastFog",
+		FogBlast = "BlastFogStream",
+		FogPuff = "BlastFogPuff",
 	}),
 	Life = table.freeze({ SeekJump = ClubNames.Config.SeekJump }),
 	Module = table.freeze({ PlayerFolder = "DalbitPlayer", EmoteNames = "EmoteNames" }),
