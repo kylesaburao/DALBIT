@@ -1,12 +1,12 @@
 --!strict
 -- Offline tests for the one laser system (studio/club/client/LaserSystem.luau over BeamCast): the exact property writes,
 -- in order, of each way a laser is driven:
---   RaveRigLasers' (rewrite, step 0): per beam its colour on a change, Enabled, end, Transparency, Brightness, widths,
+--   LaserAims' Rave and room (rewrite, step 0): per beam its colour on a change, Enabled, end, Transparency, Brightness, widths,
 --     then the lens's Transparency and colour; no memo on a repeat; a dark beam writes what its aim gives and Enabled,
 --     with no ray; the aim is told when the unit is unsafe, and an aim that ignores it stays dark;
 --   ClubRigLasers' (endsFirst, no steps, no colour): every end, then each beam's Enabled, Brightness, Transparency on
 --     lit and dark beams alike, then the lens; Hold (no dir) places nothing and still writes the rest;
---   StadiumLasers' (no rewrite, step > 0, no lens): values on a change only, the emission with the colour; a cast that
+--   LaserFan's (no rewrite, step > 0, no lens): values on a change only, the emission with the colour; a cast that
 --     moves less than the step writes nothing; firing false keeps the last length, a changed dir still places at it;
 -- and the lens rule, the Shot's reset, paramsOf and the limit, colours, dark, rest, handBack and
 -- handBackColours. Run from the repo root:
@@ -167,7 +167,7 @@ do
 	same("", "unit writes nothing")
 end
 
--- ---------------------------------------------------------------- RaveRigLasers' writes
+-- ---------------------------------------------------------------- LaserAims' Rave and room writes
 do
 	local u = makeUnit(2, ORIGIN)
 	local lens = {
@@ -346,7 +346,7 @@ do
 	check(#rays == 0, "club dark: no ray")
 end
 
--- ---------------------------------------------------------------- StadiumLasers' writes
+-- ---------------------------------------------------------------- LaserFan's writes
 do
 	local u = makeUnit(1, ORIGIN)
 	local shot: any = { level = 0.5, dir = X, fire = true, t = "T", brightness = 3, width = 2 }

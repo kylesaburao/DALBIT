@@ -20,7 +20,7 @@
 -- Test: studio/club/tests/show/beam_limit.luau.
 
 export type Point = { x: number, y: number }
--- DryZone.inside: whether a plan point is in a convex polygon
+-- DryZone.inside: whether a plan point is in (or on the edge of) a simple polygon
 export type Inside = (pts: { Point }, x: number, y: number) -> boolean
 export type Input = {
 	polygons: { { Point } },

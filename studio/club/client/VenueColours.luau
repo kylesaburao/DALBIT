@@ -1,7 +1,7 @@
 --!strict
 -- A venue rig's colours on ECLIPSE's rules (brief 46 item 7), for a rig with no ClubRig script (StadiumRig,
 -- VenueRigSession): one frame's wash, each head's colour and each laser ray's. It carries over ClubRigLook.wash and
--- busWash, ClubRigHook.roleColor, RaveShow's head rule and RaveRigLasers.writeRoom's ray rule. Pure Luau, no Roblox API:
+-- busWash, ClubRigHook.roleColor, RaveShow's head rule and LaserAims.writeRoom's ray rule. Pure Luau, no Roblox API:
 -- the colours (Vec3, linear RGB), the bus's role names and the warn are passed in.
 --   VenueColours.new(colours, roles, warn) -> Colours
 --     colours.white and colours.blue the rig's white and the wash's blue, colours.accents each room accent's colour

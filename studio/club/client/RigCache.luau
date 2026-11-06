@@ -14,10 +14,9 @@
 --                angle u (0..1, counter-clockwise from plan +x about the halo's centre), with its index i in its ring
 --                and its glow scale (the corona's CoronaGlow, else 1)
 --       lights   the corona's lights, each at its carrier's u
---       lasers   the Lasers model's units in name order: each lens with its colour and transparency as built, its
---                Origin, and its beams by their Target's Index, each with its widths and colour as built; each holds
---                its LaserSystem unit (LaserSystem.unit on those beams)
---       units    the same units' LaserSystem records, in that order, for LaserSystem's calls
+--       lasers   the Lasers model's units in name order: each one's beams by their Target's Index
+--       units    the same units' LaserSystem records (LaserSystem.unit on those beams), in that order, for LaserSystem's
+--                calls
 --       heads    each head by its number (Club's Head_<n>), at its tilt's Pivot, whether it is a VIP head (VipLo),
 --                and its place round the rig (ConePlaces: side, pair, own, around); pars each by its lens and place
 --       half, count  ConePlaces' places with and without Kit's Mirror
@@ -64,17 +63,7 @@ export type CoronaLight = {
 	step: number?,
 	accent: string?,
 }
-export type BeamEntry =
-	{ beam: Beam, target: Attachment, w0: number, w1: number, built: ColorSequence, colour: string? }
-export type Laser = {
-	lens: BasePart,
-	origin: Attachment?,
-	beams: { [number]: BeamEntry },
-	built: Color3,
-	rest: number,
-	colour: string?,
-	unit: LaserSystem.Unit,
-}
+export type Laser = { beams: { [number]: LaserSystem.Bound } }
 export type Head =
 	{ index: number, pos: Vector3, vip: boolean, side: number, pair: number?, own: number, around: number }
 export type Par = { lens: BasePart, pos: Vector3, pair: number?, own: number }
@@ -244,13 +233,13 @@ local function buildLoop(c: Cache, m: Model)
 end
 
 -- a laser's beams by their Target's Index
-local function beamsOf(lens: BasePart): { [number]: BeamEntry }
-	local beams: { [number]: BeamEntry } = {}
+local function beamsOf(lens: BasePart): { [number]: LaserSystem.Bound }
+	local beams: { [number]: LaserSystem.Bound } = {}
 	for _, b in lens:GetChildren() do
 		local target = if b:IsA("Beam") then b.Attachment1 else nil
 		local k = if target ~= nil then target:GetAttribute(N.PartAttr.Index) else nil
 		if b:IsA("Beam") and target ~= nil and type(k) == "number" then
-			beams[k] = { beam = b, target = target, w0 = b.Width0, w1 = b.Width1, built = b.Color }
+			beams[k] = { beam = b, target = target }
 		end
 	end
 	return beams
@@ -273,20 +262,8 @@ local function buildLasers(c: Cache, m: Model, warn: Warn)
 			local origin = lens:FindFirstChild(N.Rig.Origin)
 			local at = if origin ~= nil and origin:IsA("Attachment") then origin else nil
 			local beams = beamsOf(lens)
-			local bound: { LaserSystem.Bound } = {}
-			for k, e in beams do
-				bound[k] = { beam = e.beam, target = e.target }
-			end
-			local unit = LaserSystem.unit(lens, if at ~= nil then at.Position else Vector3.zero, bound)
-			table.insert(c.units, unit)
-			table.insert(c.lasers, {
-				lens = lens,
-				origin = at,
-				beams = beams,
-				built = lens.Color,
-				rest = lens.Transparency,
-				unit = unit,
-			})
+			table.insert(c.units, LaserSystem.unit(lens, if at ~= nil then at.Position else Vector3.zero, beams))
+			table.insert(c.lasers, { beams = beams })
 		else
 			warn(N.Rig.Lasers .. lm.Name, "laser " .. lm.Name .. " has no lens part; it stays ClubRig's")
 		end

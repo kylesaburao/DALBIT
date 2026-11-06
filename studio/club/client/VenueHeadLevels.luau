@@ -29,7 +29,7 @@
 --   VenueHeadLevels.clear(bus)
 --     the bus's head levels and whites cleared (the rig at rest)
 --   VenueHeadLevels.lasersTakeAccent(h) -> boolean
---     whether the last write's level's fixtures take the accent on the lasers (RaveRigLasers.writeRoom's rule); true
+--     whether the last write's level's fixtures take the accent on the lasers (LaserAims.writeRoom's rule); true
 --     with no level (no write yet, no track, no grid, or a level with no values: Club)
 -- With the cones' Mirror on (ECLIPSE's halo pairs, which a manifest doesn't carry) every head keeps its own place,
 -- warned once. A cue list that can't be made (RaveShow.trackCues gives nil, warned there) runs the track with no cues:
