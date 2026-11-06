@@ -393,3 +393,7 @@ Settled by the director so nothing is left open:
     aim limit for all of them, at that wall top's height. Nothing fires into the floor. The aim itself is limited, so a beam isn't
     just cut short in mid-air. Beams still stop at what they hit and pass through characters. ECLIPSE doesn't change. Owner: b2, with b5
     for items 62 and 64.
+66. **Overhead lamps with ECLIPSE's shape and contrast** (the user, 2026-11-06: "Third correction or update to the prior request on improving
+    the stadium overhead lamp lights: I want them to have the same concrete shape and contrast as ECLIPSE"). This updates item 63:
+    the stadium's cones read with the same defined edge and contrast against the dark as ECLIPSE's. Brief 44's items (cones reach the
+    floor, read as 3D) stand unless the user says otherwise. Owner: b2.
