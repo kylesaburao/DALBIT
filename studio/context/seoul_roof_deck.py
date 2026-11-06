@@ -39,10 +39,10 @@ API (seoul_roof's module contract)
     build(w, shell, dims, curves=None) -> None: writes the deck through w. curves: seoul_roof.spine_curves' records
         (each spine's section, in the shell's order); without them nothing is written and a PENDING line is printed.
     checks(ctx, tables, shell, dims) -> [(passed, message)]: on the deck built with the spine sections of
-        seoul_roof.spine_curves_of(seoul_roof.inputs(ctx)), against seoul_roof_ribs.lattice's parts and its members'
-        stand-ins: every board corner inside the layer within LAYER_TOL; every point of the cover on a COVER_STEP
+        seoul_roof.spine_curves_of(seoul_roof.inputs(ctx)), against seoul_roof_ribs.lattice's parts and the rows the
+        spines and edges modules (MEMBER_MODULES) build (brief 46 item 14: the real members): every board corner inside the layer within LAYER_TOL; every point of the cover on a COVER_STEP
         grid under a board, a rib's top or within COVER_TOL of a board; no coplanar overlap and no interpenetration
-        beyond PEN_TOL among the deck's parts or with the lattice's parts and the members' stand-ins; every model at
+        beyond PEN_TOL among the deck's parts or with the lattice's parts and the members' rows; every model at
         most seoul_plan.CHUNK parts; the part count (INFO). What another owner's geometry causes is listed by place
         (WARN) instead of failing: parts of misfit boards and points open within BOARD_MIN of one (S's creases),
         meetings with lattice parts standing over S (the deck line every member's top keeps to), and open points on a
@@ -54,6 +54,7 @@ API (seoul_roof's module contract)
 """
 from __future__ import annotations
 
+import importlib
 import math
 from typing import Any, NamedTuple, Optional, Sequence
 
@@ -73,6 +74,7 @@ MODEL_DECK = "Deck%02d"
 DECK_MEMO = "roof_deck"   # seoul_memo.on_object's name for deck's boards on its shell
 BOARD_ID = "house.roof.deck.%d.%d.%03d.%03d"   # lobe, pass (PASS_FAN or PASS_STRIP), bay, board from the run's start
 C_BOARD, C_BOARD_CUT = "deck_board", "deck_board_cut"
+MEMBER_MODULES = ("seoul_roof_spines", "seoul_roof_edges")   # the modules whose rows are the members the boards run over
 PASS_FAN, PASS_STRIP = 0, 1                   # the first family's bays, the strips past its last rib
 PENDING, WARN, INFO = ribs.PENDING, ribs.WARN, ribs.INFO
 LOCKED = rows.FLAG_STRUCTURAL
@@ -111,6 +113,8 @@ FIT_MARGIN = 2 * LAYER_TOL   # the fit keeps this much of the layer spare for S 
 SLICE_MIN = COPLANAR_SET  # a board piece thinner than this is left out
 FACE_SET = COPLANAR_SET   # a board stops this short of a cover face: flush to the eye, never in its plane
 MEMBER_DEPTH = 0.0        # a cover face's depth inside its lobe boundary: on it, the boards over the members' tops
+TOWER_DEPTH = 4 * COPLANAR_SET   # and at a tower edge this far inside it: a board's height spans the tower's lean, and
+                                 # the slot to the tower's glass stays whole
 BOX_CORNERS = 8           # seoul_rows.corners of a box (4 * (+X) + 2 * (+Y) + (+Z)); its underside's are at local -Y
 BOX_BOTTOM = (0, 1, 4, 5)
 
@@ -272,11 +276,11 @@ def _foot(f: Face2, v: P2) -> P2:
 
 def _faces(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]], k: int, hub: float) -> list[Face2]:
     """Lobe k's inner faces in order round it: the hub's chords, then each boundary edge's face on the edge itself (the
-    spines' lines, the edge lines and the tower edges: every member's top is on S, so the boards run over it and the
+    spines' lines, the edge lines and, TOWER_DEPTH in, the tower edges: every member's top is on S, so the boards run over it and the
     skin never stands off the deck there), a step between two near-parallel faces at different depths, one face for
-    two on one line. spines (each seat's (w, h)) is accepted for the contract and not read."""
+    two on one line. A tower edge's faces stand TOWER_DEPTH inside it. spines (each seat's (w, h)) is accepted for the contract and not read."""
     bounds = geom.lobe_bounds(shell, k, dims.EDGE_SAMPLES)
-    faces = [_face_on(b.a, b.b, MEMBER_DEPTH) for b in bounds]
+    faces = [_face_on(b.a, b.b, TOWER_DEPTH if b.kind == geom.TOWER_KIND else MEMBER_DEPTH) for b in bounds]
     dirs = [geom.unit2((b.b[0] - b.a[0], b.b[1] - b.a[1])) for b in bounds]
     out = _hub(shell.root, faces[-1], dirs[-1], faces[0], dirs[0], hub)
     for i, f in enumerate(faces):
@@ -918,12 +922,21 @@ def _above(shell: geom.Shell, cs: Sequence[Vec]) -> float:
     return max(_dot(_sub(c, shell.point(c[0], c[1])), shell.normal(c[0], c[1])) for c in pts)
 
 
-def _check_volumes(shell: geom.Shell, d: Deck, prs: list[list[Any]], lat: ribs.Lattice) -> list[Check]:
+def _member_rows(ctx: Any, shell: geom.Shell, dims: Any, curves: Any) -> list[list[Any]]:
+    """The rows MEMBER_MODULES build (each module's own, on a scratch writer)."""
+    w = ctx.rows()
+    for name in MEMBER_MODULES:
+        importlib.import_module(name).build(w, shell, dims, curves)
+    return [w.part(i) for i in range(1, w.count() + 1)]
+
+
+def _check_volumes(shell: geom.Shell, d: Deck, prs: list[list[Any]], lat: ribs.Lattice,
+                   members: list[list[Any]]) -> list[Check]:
     """Coplanar faces and interpenetration of the deck's parts; a meeting is the deck's unless its board is a misfit
     or the lattice part it meets stands over S (the deck line every member's top keeps to), each listed by place."""
     of, misfit = _owners(d)
     mine, ribs_n = len(prs), len(lat.parts)
-    others = [ribs.part_row(p) for p in lat.parts] + [ribs.part_row(m) for m in lat.members]
+    others = [ribs.part_row(p) for p in lat.parts] + members
     allp = list(prs) + others
     flat_all = [o for o in sc.coplanar(allp, rows.corners)["offenders"] if o[0] <= mine]
     flat = [o for o in flat_all if of[o[0] - 1] not in misfit and (o[1] > mine or of[o[1] - 1] not in misfit)]
@@ -938,8 +951,8 @@ def _check_volumes(shell: geom.Shell, d: Deck, prs: list[list[Any]], lat: ribs.L
         else:
             hard.append((o, where))
     return [(len(flat) == 0, "no coplanar overlap among the deck's %d parts or with the lattice's %d parts and the "
-             "members' stand-ins outside misfit boards (%s)" % (mine, len(others), flat[:6])),
-            (len(hard) == 0, "no deck part into another, a lattice part under S or a member's stand-in beyond %.3f "
+             "members' rows outside misfit boards (%s)" % (mine, len(others), flat[:6])),
+            (len(hard) == 0, "no deck part into another, a lattice part under S or a member's row beyond %.3f "
              "outside misfit boards (%d: %s)" % (PEN_TOL, len(hard), hard[:6])),
             (INFO, "%s deck volumes: %d meetings and %d coplanar overlaps at misfit boards (%s)"
              % (WARN, len(at_misfit), len(flat_all) - len(flat), at_misfit[:8])),
@@ -949,7 +962,8 @@ def _check_volumes(shell: geom.Shell, d: Deck, prs: list[list[Any]], lat: ribs.L
 
 def checks(ctx: Any, tables: Any, shell: geom.Shell, dims: Any) -> list[Check]:
     import seoul_roof as roof   # the facade, loaded before its modules
-    spines = ribs.sections(roof.spine_curves_of(roof.inputs(ctx)))
+    curves = roof.spine_curves_of(roof.inputs(ctx))
+    spines = ribs.sections(curves)
     d = deck(shell, dims, spines)
     lat = ribs.lattice(shell, dims, spines)
     w = ctx.rows()
@@ -961,7 +975,7 @@ def checks(ctx: Any, tables: Any, shell: geom.Shell, dims: Any) -> list[Check]:
     for p in d.parts:
         by_kind[p.component] = by_kind.get(p.component, 0) + 1
     return (_check_layer(shell, dims, d, corners) + _check_cover(shell, dims, d, corners, lat)
-            + _check_volumes(shell, d, prs, lat)
+            + _check_volumes(shell, d, prs, lat, _member_rows(ctx, shell, dims, curves))
             + [(all(w.parts_in(m) <= chunk for m in models), "every Deck model at most %d parts (%d models)"
                 % (chunk, len(models))),
                (INFO, "roof deck: %d parts (%s); %s" % (len(d.parts), _counts_line(by_kind), _counts_line(d.counts)))])

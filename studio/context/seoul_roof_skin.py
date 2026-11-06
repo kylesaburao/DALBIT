@@ -24,8 +24,8 @@ What it owns
   low (their underside on that line) and odd courses high (high_lift more), and each high course is dims.SHINGLE_LAP
   wider each side than its strip, so it laps both low neighbours; a high course's underside clears a low course's top
   by high_lift - SHINGLE_T.
-- The ends: every strip runs to its lobe's boundary (the tower edges, the mouth, and spine_setback short of each
-  spine's line, under its cap), so the skin stops on the tower edges' and edge beams' tops at the outline. Where the
+- The ends: every strip runs to its lobe's boundary (tower_set short of the tower edges, the mouth, and spine_setback
+  short of each spine's line, under its cap), so the skin stops on the tower edges' and edge beams' tops at the outline. Where the
   boundary crosses a strip at a slant the shingle stops square where both its edges are still inside and a wedge of
   the same plate fills the triangle to the boundary (a triangle longer than END_MAX_OF_PITCH rib pitches tapers in
   plates of that length, each on its own frame), so the skin closes (answer 120: no opening over the stage).
@@ -106,6 +106,7 @@ CLIP_INSET = 1e-4         # a strip's edge is clipped this far inside it, so an 
 MIN_PIECE = 0.5           # a cut closer than this to the last one or to the strip's squared ends is dropped: no sliver
                           # shingle, shorter than a head joint's opening, whose ends would cross
 WEDGE_MIN = COPLANAR_SET  # an end triangle whose legs are shorter than this is left out (under the house's step)
+MIN_STRETCH = 0.05        # a strip's whole stretch shorter than this is left out: under a head joint's seam, nothing opens
 EPS = 1e-9
 LAYOUT_MEMO = "roof_skin_layout"   # seoul_memo.on_object's name for layout's plan on its shell
 
@@ -194,6 +195,13 @@ def spine_setback(d: Any) -> float:
     """How far each lobe's shingles stop short of a spine's line, under its cap: a plate's thickness, as far as a
     plate tilted up to 45 degrees on the shell reaches past its plan edge."""
     return d.SHINGLE_T
+
+
+def tower_set(d: Any) -> float:
+    """How far the skin stops short of a tower edge: half a plate's thickness, as far as its corners lean past their
+    mid-plane on the steepest shell, and twice COPLANAR_SET more for the tower's lean over a plate's height, so the slot
+    to the tower's glass stays whole."""
+    return d.SHINGLE_T / 2 + 2 * COPLANAR_SET
 
 
 def crown_t(d: Any) -> float:
@@ -472,7 +480,7 @@ def _stretches(strip: _Strip, poly: Sequence[Point2]) -> list[tuple[float, float
     out: list[tuple[float, float, Optional[Ends]]] = []
     for c0, c1 in _spans(poly, strip.o, strip.d):
         c0 = max(c0, strip.t_min)
-        if c1 - c0 < MIN_PIECE:
+        if c1 - c0 < MIN_STRETCH:
             continue
         e0, e1 = (_edge_ends(strip, poly, k, c0, c1) for k in (0, 1))
         out.append((c0, c1, None if e0 is None or e1 is None else (e0, e1)))
@@ -494,7 +502,7 @@ def _lay(lay: _Lay, strip: _Strip, poly: Sequence[Point2]) -> None:
         e0, e1 = ends
         t0 = max(strip.t_of(e0[0]), strip.t_of(e1[0]), strip.t_min)
         t1 = min(strip.t_of(e0[1]), strip.t_of(e1[1]))
-        if t1 - t0 < MIN_PIECE:
+        if t1 - t0 < MIN_STRETCH:
             lay.dropped.append("%s %s: no full-width stretch at t %.1f" % (strip.kind, strip.tag[0], c0))
             continue
         cuts = _refine(lay, strip, _cuts(t0, t1, lay.joints, PIECE_MAX_OF_PITCH * lay.d.RIB_PITCH))
@@ -700,9 +708,28 @@ def _clip(poly: Sequence[Point2], o: Point2, e: Point2, off: float) -> list[Poin
     return out
 
 
+def _off_towers(shell: geom.Shell, d: Any, poly: Sequence[Point2], feet: Sequence[Point2] = ()) -> list[Point2]:
+    """The points on a tower edge moved tower_set(d) in toward the root, the mouths' points and those within twice CAP_W of
+    one of the feet (spine feet, where a course's end triangle would otherwise cut the corner open beside the cap) as
+    they are."""
+    set_back = tower_set(d)
+    out: list[Point2] = []
+    for p in poly:
+        r = math.dist(p, shell.root)
+        if (r > EPS and shell.sector(shell.bearing(p))[0] == geom.TOWER_KIND
+                and all(math.dist(p, f) > 2 * CAP_W for f in feet)):
+            k = set_back / r
+            out.append((p[0] + (shell.root[0] - p[0]) * k, p[1] + (shell.root[1] - p[1]) * k))
+        else:
+            out.append(p)
+    return out
+
+
 def _lobe_poly(shell: geom.Shell, k: int, d: Any) -> list[Point2]:
-    """Lobe k's outline (seoul_roof_geom.lobe_bounds) less spine_setback along both its spines' lines."""
-    poly = [b.a for b in geom.lobe_bounds(shell, k, d.EDGE_SAMPLES)]
+    """Lobe k's outline (seoul_roof_geom.lobe_bounds) off the tower edges (tower_set) and less spine_setback along both
+    its spines' lines."""
+    feet = [shell.spine_foot(i) for i in range(len(shell.seats))]
+    poly = _off_towers(shell, d, [b.a for b in geom.lobe_bounds(shell, k, d.EDGE_SAMPLES)], feet)
     for i, side in ((k, 1.0), ((k + 1) % len(shell.seats), -1.0)):
         e = geom.unit2((shell.spine_foot(i)[0] - shell.root[0], shell.spine_foot(i)[1] - shell.root[1]))
         poly = _clip(poly, shell.root, (side * e[0], side * e[1]), spine_setback(d))
@@ -727,7 +754,7 @@ def _lobe(lay: _Lay, k: int, count: list[int]) -> None:
 def _caps(lay: _Lay, crown: _Crown) -> None:
     shell, d = lay.shell, lay.d
     hc = CAP_W / 2
-    outline = shell.outline(d.EDGE_SAMPLES)
+    outline = _off_towers(shell, d, shell.outline(d.EDGE_SAMPLES))
     seg = CAP_SEG_OF_PITCH * d.RIB_PITCH
     for i, (root, foot) in enumerate(crown.spines):
         dd = geom.unit2((foot[0] - root[0], foot[1] - root[1]))

@@ -125,6 +125,7 @@ def test_build(ctx):
     root = ins.shell.root
     near = min(math.dist(c[:2], root) for p in d.parts for c in rows.corners(deck.ribs.part_row(p)))
     check(near >= dims.HUB_CLEAR - deck.JOINT_TOL, "every deck part stays HUB_CLEAR off the root (%.3f)" % near)
+    check(len(deck._member_rows(ctx, ins.shell, dims, curves)) > 0, "the volume check reads the members' built rows")
     for ok, msg in deck.checks(ctx, {}, ins.shell, dims):
         check(ok, msg)
         if ok and (msg.startswith(INFO_PREFIX) or msg.startswith(deck.WARN)):
