@@ -1,5 +1,36 @@
 # Director handoff
 
+## STOPPED at the user's request — 2026-11-06
+
+This section supersedes the earlier active checkpoints below. Do not resume work without the user's request.
+
+- User: "Can you just stop now?" / "I never asked you to solve world hunger". All agents stopped;
+  historical builder `/root/b1` confirmed no jobs and both places in Edit with probes removed.
+- Implementation **43f0dd2458dc45d1f0000c385b83ac601f4ed358** is pushed and synced to MOONLIGHT through Rojo.
+  It is NOT saved/published by the assistant. Main was clean at stop. TestPlace is at d869ef0d.
+- MOONLIGHT isolated34/current168-plan test passed: prepare sum4.536781s, envelope4.816209s,
+  expensive family.prepareData calls0; original live isolated baseline91.061464s. This is preparation,
+  not a measured natural-arrival speedup. Real168 fixture structures were visible.
+- Live current/next/seek integration remains unverified: MCP-required VenueShows/Playlists registries were empty
+  while the actual AudioPlayer advanced. The normal-game-context follow-up was prepared but CANCELLED BEFORE
+  ANY STUDIO CALL. Do not describe it as executed. No source repair was made for this ambiguous probe result.
+- Source review has no open findings. Rave97, focused60, corrected RaveShow19 passed. Quality registration passed
+  down-only:73 new strict modules with zero debt. Ten unchanged known geometry-suite failures remain outside scope;
+  do not claim an entirely green repository suite. No heavy jobs remain.
+- Package:44 venue/track pairs,68 modules,47,823,810 formatted source bytes; source size is not network payload.
+  No geometry/streaming changes or part reductions. Investigation: `docs/detail-notes/45-precomputed-shows/stadium-investigation.md`.
+- Durable live evidence and review: `docs/detail-notes/45-precomputed-shows/delivery/`.
+- Unmerged diagnostic bridge commits remain in the task worktrees: d902eac1 (families), b872e10f+81ae6301
+  (runtime), installer `/private/tmp/game-context-install.luau`. They are NOT installed. Worktrees remain
+  `/private/tmp/moonlight-show-{precompute,families,runtime,export,parity}`; do not delete them casually.
+- Director is shutting down only owned Rojo34872/PID48203, Rojo34874/PID48204, and auto-pull/PID48925 as the
+  final stop action. Check actual process state before any future resume; no auto-resume is authorized.
+- STAFF metadata was corrected via director-owned ignored BuildVersion.txt to5229/43f0dd24. The current
+  auto-pull script only fetches/fast-forwards; it does not update that stamp automatically.
+- If the user later resumes, first decide whether they want the remaining normal-game-context playback check.
+  Otherwise no additional optimization, tests or documentation work is queued. Only the user saves/publishes.
+
+
 The director's live state, so a new or compacted director session can carry
 on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
@@ -8,7 +39,7 @@ user asks the director to stop, or before the session ends or compacts.
 
 ## Next session's scope
 
-Continue authorized brief 45, `docs/prompts/45-precomputed-shows.md`. This is implementation, not planning-only. General Seoul geometry pass two and part reductions remain outside the implementation scope.
+STOPPED. Wait for explicit user instruction. See the stop record above; do not automatically continue brief45.
 
 ## Current state (2026-11-05, brief 45 active)
 
