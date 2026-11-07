@@ -8787,9 +8787,9 @@ do
 				Base = table.freeze({ "Root", "z" }),
 				Gates = table.freeze({ "Stadium", "entrances" }),
 			}),
-			-- the haze's budget: the floor annulus is about 149,000 square studs, so a puff a second per 5,000 square
-			-- studs (ThinDensity) at a mean life of 12 s (LifeMin..LifeMax) keeps about 360 puffs alive, and
-			-- ThickDensity about 1,070: ECLIPSE's order (its mist keeps about 150 alive over 11,000 square studs, its
+			-- the haze's budget: the floor annulus is about 149,000 square studs, so a puff a second per 10,000 square
+			-- studs (ThinDensity) at a mean life of 12 s (LifeMin..LifeMax) keeps about 180 puffs alive, and
+			-- ThickDensity about 535: ECLIPSE's order (its mist keeps about 150 alive over 11,000 square studs, its
 			-- pit haze more), with puffs Size across (ECLIPSE's are Kit.Detail.HAZE_SIZE) so fewer cover the bowl
 			Haze = table.freeze({
 				-- studs of haze above the floor: over the dancers' heads, far under the head rings
@@ -8799,9 +8799,9 @@ do
 				-- rings of boxes across the annulus, so each box stays near its wedge's shape
 				Bands = 3,
 				-- puffs a second per square stud of floor with no energy: a thin haze always hangs
-				ThinDensity = 0.0002,
+				ThinDensity = 0.0001,
 				-- puffs a second per square stud of floor at full energy: drops and loud passages
-				ThickDensity = 0.0006,
+				ThickDensity = 0.0003,
 				-- a puff's transparency with no energy: ECLIPSE's subtle white mist
 				ThinT = Kit.Detail.HAZE_MIST_T,
 				-- a puff's transparency at full energy: ECLIPSE's pit haze at full
