@@ -1,15 +1,28 @@
 --!strict
--- LaserDraw: what the laser engine's preparation (LaserSelect), its per-track plan (LaserPlan) and its per-frame
--- evaluation (LaserFrame) share (brief 51 items 58 and 79): the prepared venue's record, a shape's key by its level,
--- the one dispatch from a level to the module that draws it, and the one test a drawn beam takes before it lights.
+-- LaserDraw: what the laser engine's venue record and per-track plan (LaserPlan) and its per-frame evaluation
+-- (LaserFrame) share (brief 51 items 58, 79 and 92): the venue's record, a shape's key by its level, the one dispatch
+-- from a level to the module that draws it, the one test a drawn beam takes before it lights, and the renderer's
+-- contract (Out, BeamOut).
 --
--- A drawn beam lights only when its target is inside its emitter's aim span (LaserAimWorld.solve, no clamp). A span whose
--- window has no Low (today's stadium classes: their lowest is the old far-wall rule, LaserScan.lowest) is opened
+-- The engine selects nothing (item 92): a layer's members are the lasers the layout assigns to its level (LaserPlan),
+-- and a drawn beam lights only when its target is inside its emitter's aim span (LaserAimWorld.solve, no clamp). A span
+-- whose window has no Low (today's stadium classes: their lowest is the old far-wall rule, LaserScan.lowest) is opened
 -- straight down by openSpans: item 79 lets a ray run under that rule where its first hit is the stands band. No ray is
--- traced in game (item 87): the engine's suite proves every lit beam of every track's frames meets item 79's first-hit
--- rule (studio/club/tests/show/LaserRay.luau).
+-- traced here: the renderer's per-beam cast (BeamCast) draws each lit beam to its first hit and is the hit test.
+--
+-- The renderer's contract (item 92), on Out every frame:
+--   Out.epoch      -- a number that changes exactly when any layer's shape changes on a bar line: a new stretch or
+--                  -- step shape (a build's last-bar sweep included), the start or end of a STAFF force, a REDUCE
+--                  -- MOTION stretch change, entering or leaving between tracks. It is constant within a shape (hold
+--                  -- blanks, a build's dark beat and the burst's star to sunburst on its second beat don't move it).
+--                  -- A renderer darkens a laser and its mirror partner whose cast hits the rig's frame steel or a
+--                  -- pylon, or dips under item 69's clearance, until epoch changes
+--   BeamOut.layer  -- the layer that lit the beam: Layers.Hero (the hero, or the only layer), Layers.Accent (a drop's
+--                  -- accent), Layers.None when unlit
+--   Out.hero, Out.accent -- the layers' shape names
 --
 -- API:
+--   LaserDraw.Layers                                 { None, Hero, Accent }: BeamOut.layer's values
 --   LaserDraw.key(level, shape) -> string           a shape's key at a level (the venue sweep is the sweep at the venue
 --                                                   level, item 39)
 --   LaserDraw.draw(level, shape, layout, frame, members) -> boolean
@@ -37,9 +50,9 @@ type Span = LaserAimWorld.Span
 type Level = LaserNames.Level
 type Shape = LaserNames.Shape
 
--- a shape's selection on a venue: the emitters that throw it (indices, in azimuth order, mirror partners together) and
--- the most beams one of them lights at once
-export type Pick = { level: string, shape: string, members: { number }, perEmitter: number }
+-- a shape's members on a venue (item 92: the layout's, no selection): the lasers its level draws with (indices, in
+-- azimuth order, mirror partners together) and the most beams one of them lights at once (the beam cap's divisor)
+export type Members = { level: string, shape: string, members: { number }, perEmitter: number }
 -- Kit.LaserEngine.Engine
 export type Tuning = {
 	BeamCap: { [string]: number },
@@ -48,33 +61,50 @@ export type Tuning = {
 	IntroLevel: number,
 	BetweenLevel: number,
 	ReduceFadeBeats: number,
-	Select: { Turns: number, Progress: number, Beats: number, StepFrames: number },
 	Check: { StillDegrees: number },
 }
--- a venue prepared once (LaserSelect.prepare): its layout, opened spans, beam cap and every shape's pick
+-- a venue's input (LaserPlan.rig): its emitters, anchors, Kit rig and names, each emitter's span by its index
+-- (LaserAimWorld.spans; windows without a Low are opened here), the shape fields' and the engine's tuning, the bar's beats
+export type RigInput = {
+	venue: string,
+	emitters: { RigTypes.Emitter },
+	anchors: RigTypes.Anchors,
+	rig: RigTypes.KitRig,
+	names: RigTypes.KitNames,
+	spans: { Span? },
+	shapes: LaserField.Tuning,
+	tuning: Tuning,
+	barBeats: number,
+	warn: LaserField.Warn,
+}
+-- a venue's record (LaserPlan.rig, cheap and pure: no cast, no sampling): its layout, opened spans, beam cap and every
+-- shape's members by key
 export type Rig = {
 	venue: string,
 	layout: Layout,
 	spans: { Span? },
 	cap: number,
-	picks: { [string]: Pick },
+	members: { [string]: Members },
 	tuning: Tuning,
 	barBeats: number,
 	warn: LaserField.Warn,
 }
 
--- one layer of a stretch: a shape at its level drawn by its members, in a colour role at a brightness (0 to 1)
+-- one layer of a stretch: a shape at its level drawn by its members, in a colour role at a brightness (0 to 1), and
+-- which layer it is (Layers.Hero or Layers.Accent: BeamOut.layer)
 export type Layer = {
 	level: string,
 	shape: string,
 	members: { number },
 	colour: LaserNames.Colour,
 	bright: number,
+	index: number,
 }
 -- one stretch of a track's plan, [startBeat, endBeat) over SectionMap bars startBar .. endBar: its layers (hero, a drop's
 -- accent; nil when dark), the burst's star and sunburst (a peak drop's first bar), the narrowing sweep of a build's last
 -- bar, the build's dark beat, and the frame's timing: shapeBar and shapeBars (the bar its shape counts from and its
--- length), turnBars (item 34) and holdBars (item 22)
+-- length), turnBars (item 34) and holdBars (item 22). epoch is Out.epoch while its hero and accent draw, burstEpoch
+-- over the burst's bar and sweepEpoch over the narrowing sweep's bar (each set only with its layers)
 export type Step = {
 	phase: LaserNames.Phase,
 	startBeat: number,
@@ -93,15 +123,21 @@ export type Step = {
 	darkBeat: number?,
 	dropStart: boolean,
 	whiteHits: boolean,
+	epoch: number,
+	burstEpoch: number?,
+	sweepEpoch: number?,
 	-- the stretch's shape at each level, for a force that names none
 	atLevel: { [string]: Layer },
 }
--- REDUCE MOTION's stretch (item 52): one still layer, its colour fading in from the last stretch's over ReduceFadeBeats
-export type Reduced = { startBeat: number, endBeat: number, layer: Layer?, from: LaserNames.Colour }
+-- REDUCE MOTION's stretch (item 52): one still layer, its colour fading in from the last stretch's over ReduceFadeBeats;
+-- epoch its Out.epoch
+export type Reduced = { startBeat: number, endBeat: number, layer: Layer?, from: LaserNames.Colour, epoch: number }
 -- one beam of the evaluated frame (item 1 of slice 4): its target and the unit world direction from its lens, whether
--- it is lit, its brightness, colour role (white on a flash) and whether it is in a flash
+-- it is lit, its brightness, colour role (white on a flash), whether it is in a flash and the layer that lit it (the
+-- header's contract)
 export type BeamOut = {
 	lit: boolean,
+	layer: number,
 	bright: number,
 	colour: LaserNames.Colour,
 	flash: boolean,
@@ -113,10 +149,12 @@ export type BeamOut = {
 	dz: number,
 }
 -- the evaluated frame, the same tables every frame: beams[i][k] emitter i's beam k (the rig's emitters' order), the lit
--- count, the stretch's phase and shapes, and a REDUCE MOTION fade (blend from colourFrom to the beams' colour, 0 to 1)
+-- count, the shapes' epoch (the header's contract), the stretch's phase and shapes, and a REDUCE MOTION fade (blend from
+-- colourFrom to the beams' colour, 0 to 1)
 export type Out = {
 	beams: { { BeamOut } },
 	lit: number,
+	epoch: number,
 	phase: LaserNames.Phase,
 	hero: string?,
 	accent: string?,
@@ -127,8 +165,9 @@ export type Out = {
 -- untilBeat, its shape (nil: the stretch's own shape at that level)
 export type Force = { level: Level, shape: Shape?, atBeat: number, untilBeat: number }
 export type Context = { beat: number, songTime: number, reduceMotion: boolean, force: Force? }
--- a track's compiled engine (LaserPlan.compile): the prepared venue, its colour pair, the section map, the plan, the
--- beats' times, the flash onsets, every forceable layer by key, and the frame's buffers
+-- a track's compiled engine (LaserPlan.compile): the venue's record, its colour pair, the section map, the plan, the
+-- beats' times, the flash onsets, every forceable layer by key with its epoch, between's epoch, and the frame's
+-- buffers
 export type Engine = {
 	rig: Rig,
 	trackKey: string,
@@ -143,7 +182,9 @@ export type Engine = {
 	reduced: { Reduced },
 	reducedStarts: { number },
 	between: Layer?,
+	betweenEpoch: number,
 	forced: { [string]: Layer },
+	forcedEpoch: { [string]: number },
 	sweepBars: number,
 	-- the hold a force blanks on (Score.HoldBars.Edm)
 	forceHold: number,
@@ -153,16 +194,12 @@ export type Engine = {
 	onsetBeats: { number },
 	onsetTimes: { number },
 	onsetShapes: { string },
-	fallbacks: { Fallback },
 	out: Out,
 	frame: Frame,
 	owner: { Layer? },
 	-- the context LaserFrame.hitAt evaluates with
 	scan: Context,
 }
--- a shape the venue couldn't throw and what took its place (nil: the stretch's layer stays dark)
-export type Fallback = { startBar: number, phase: LaserNames.Phase, from: string, to: string? }
-
 local LEVEL = LaserNames.Level
 local KEY = "%s:%s"
 -- every shape and level by its text, so a name held as text (a Layer's) reaches its typed value
@@ -179,6 +216,8 @@ DRAW[LEVEL.Venue] = LaserVenueShapes.evaluate
 table.freeze(DRAW)
 
 local LaserDraw = {}
+
+LaserDraw.Layers = table.freeze({ None = 0, Hero = 1, Accent = 2 })
 
 function LaserDraw.key(level: string, shape: string): string
 	return string.format(KEY, level, shape)
