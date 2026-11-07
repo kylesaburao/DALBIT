@@ -5,7 +5,8 @@ Area: the stadium's floor pools, the white on hits, the CO2 jets and the peak pu
 Worktree: `<session scratchpad>/b15/wt`, branch `b15-looks`.
 
 ## Live on main
-- Item 83: `PatchT` 0.45 (c949aca4). The compiler doesn't read it. Not seen in Play at this value.
+- Item 83: `PatchT` 0.45 (c949aca4). The compiler doesn't read it.
+- Item 78's puff: `Rave.Haze.Emission` on the puff emitter and `Blasts.Fog.PuffShare` 0.5 (4af479cf). In Play X, forced and at a real peak, no white core and the far side stays visible.
 
 ## Findings, read offline at main 7e37ec5e (a probe over RoomShow.evaluate and the real VenueColours and RoomWash)
 - Heads, cones and pools share one colour, `VenueColours.head`: white while any lit ray is impact_white, else the wash. PeakTime's heads are white 3.4% of the time, BigRoom's 2.8%, longest run 0.583 s. A white wash can't occur.
@@ -19,5 +20,4 @@ Worktree: `<session scratchpad>/b15/wt`, branch `b15-looks`.
 - `LightEmission` 0.3 on the puffs: no white, a violet haze, but about 65% of the frame across from the floor. The sky had darkened by then, so those captures aren't like for like.
 
 ## Open
-- The user's answer on the puff fix. Candidate, not made: stadium-own `Blasts.Fog` values (Emission, and Burst if the haze is still too wide), read in `StadiumBlasts`. `Rave.Haze` is ECLIPSE's table, and `Haze.Emission` is the ambient cells' too.
-- Whether the thinned jets still read as columns.
+- Item 78's jets: in Play X, about 6 grey wisps from the floor, none readable from the raised view, with all 18 emitters on. They were thinned when the blob was blamed on them. Whether to bring them back up is the user's answer.
