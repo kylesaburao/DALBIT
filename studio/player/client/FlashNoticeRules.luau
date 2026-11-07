@@ -9,10 +9,12 @@
 --   FlashNoticeRules.shouldShow(venue, seen, reduceMotion, loaded) -> boolean
 --       whether an entry to venue (nil: outside them all) shows the notice: never before the load, never with reduce
 --       motion on, once per venue
---   FlashNoticeRules.pick(forms, fullW, tightW, room, panelOpen) -> words?
---       which of forms { full, tight } a pill shows on one row: the first whose width (fullW, tightW) fits
---       room, all in the px of room (MoonRules.toastWidth, MoonRules.toastRoom). None fitting: nil to hold it while an edge
---       panel is open (closing the panel gives it the screen), and tight with none open, since nothing would ever release it
+--   FlashNoticeRules.pick(forms, fullW, tightW, tightSmallW, room, panelOpen) -> (words?, small)
+--       which of forms { full, tight } a pill shows on one row and whether at the house's smaller text size: the first to
+--       fit room of full (fullW), tight (tightW), then tight at the smaller size (tightSmallW, small true), all in the px
+--       of room (MoonRules.toastWidth, MoonRules.toastRoom). None fitting: nil to hold it while an edge panel is open
+--       (closing the panel gives it the screen), and tight at the Chip size with none open, since nothing would ever
+--       release it
 --   FlashNoticeRules.sighting(minimum) -> Sighting
 --       one notice's time in view, added up over its spells: sighting.note(visible, now) records whether it is in view
 --       at the time now and returns the seconds left until it has been for minimum (at or below 0: it counts as seen, and
@@ -54,14 +56,27 @@ function FlashNoticeRules.shouldShow(
 	return venue ~= nil and loaded and not reduceMotion and seen[venue] ~= true
 end
 
-function FlashNoticeRules.pick(forms: Forms, fullW: number, tightW: number, room: number, panelOpen: boolean): string?
+function FlashNoticeRules.pick(
+	forms: Forms,
+	fullW: number,
+	tightW: number,
+	tightSmallW: number,
+	room: number,
+	panelOpen: boolean
+): (string?, boolean)
 	if fullW <= room then
-		return forms.full
+		return forms.full, false
 	end
-	if tightW <= room or not panelOpen then
-		return forms.tight
+	if tightW <= room then
+		return forms.tight, false
 	end
-	return nil
+	if tightSmallW <= room then
+		return forms.tight, true
+	end
+	if panelOpen then
+		return nil, false
+	end
+	return forms.tight, false
 end
 
 function FlashNoticeRules.sighting(minimum: number): Sighting

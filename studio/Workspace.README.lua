@@ -6424,7 +6424,8 @@ lights        studio/player/tests/flash_notice.luau) shows
 notice        Kit.Settings.FlashNotice.Words through the same pill and
               queue on one row, no icon (TightWords where Words' measured
               pill exceeds the screen or the strip left of the open MOON
-              panel), for its own
+              panel, at Kit.Display's Label text size where only that
+              fits), for its own
               Seconds, on a player's first entry
               to each show venue (ECLIPSE, the stadium), read from the
               LocalPlayer's VenueHere attribute. Skipped and not marked while
@@ -6432,8 +6433,8 @@ notice        Kit.Settings.FlashNotice.Words through the same pill and
               it. While no form fits beside the open panel it holds,
               unmarked, until the panel closes; a panel opening over a shown
               notice swaps or hides it. No form fitting a screen with no
-              panel shows TightWords past the margins with a warning (a screen
-              narrower than a phone's, as a folding phone's cover). It waits for the player's settings
+              panel, even at the Label size, shows TightWords at the Chip size
+              past the margins with a warning. It waits for the player's settings
               to load. Once the pill has been in view for the toast's
               ToastSeconds in all, it marks the venue's hidden flag through
               SettingsChange (a flag's known name, only true; section 29's
