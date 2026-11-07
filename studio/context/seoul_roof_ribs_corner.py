@@ -84,7 +84,8 @@ from typing import Any, Callable, NamedTuple, Optional, Sequence, Union
 
 Vec = tuple[float, float, float]
 
-BACK_SHARE = 0.5   # a turn whose draw-back cuts a piece back past this share of its length keeps them even (below)
+BACK_SHARE = 0.5   # a construction parameter: a turn whose draw-back cuts a piece back past this share of its length
+                   # keeps them even (below), since past half the piece the turn would take more of it than it leaves
 
 
 def _add(a: Vec, b: Vec) -> Vec:

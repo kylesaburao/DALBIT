@@ -40,11 +40,13 @@ import seoul_roof_ribs_layout as layout   # its records and Builder (it imports 
 Point2 = tuple[float, float]
 Bearing = Optional[Point2]
 
-UNCROSSED_PITCHES = 5      # a stretch with no crossing for this many rib pitches is uncrossed: the lattice's diamonds
-                           # cross a first family rib at most four pitches apart outside the band
+UNCROSSED_PITCHES = 5      # a construction parameter, where the diamond pieces start (the user's "Continue the
+                           # diamonds"): a stretch with no crossing for this many rib pitches is uncrossed, since the
+                           # lattice's diamonds cross a first family rib at most four pitches apart outside the band
 CROSS_REACH_PITCHES = 12   # a cross piece reaches its neighbouring rib within this many pitches along its bearing
-CROSS_CLEAR_WIDTHS = 2     # cross pieces a pitch apart along their rib stand at least this many rib widths apart
-                           # square to their bearing (a width of oak, one of clear): the bearing's least sine to the rib
+CROSS_CLEAR_WIDTHS = 2     # a construction parameter, the diamond angle's least sine: cross pieces a pitch apart
+                           # along their rib stand at least this many rib widths apart square to their bearing (a width
+                           # of oak, one of clear), so neighbouring pieces never touch
 
 
 def _cross2(a: Point2, b: Point2) -> float:
