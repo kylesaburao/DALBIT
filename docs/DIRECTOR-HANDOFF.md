@@ -4,7 +4,7 @@
 
 The user asked to close up (2026-11-07: "just start focusing on closing up, further optimization pass can be done later if any exist"; then "why are you still adding scope"). Add nothing. Specs: `docs/prompts/46-stadium-lights-lasers.md` (items 1 to 83), `47-partial-rebuilds.md`, `48-tool-optimization.md`, `49-staff-pending.md`.
 
-**Delivery state.** Main at the commit carrying this section. MOONLIGHT `210641bd-9888-4220-b8f3-ba75848fe02f`, main checkout, Edit. Items 81 (rams) and the lift signs are written in place; the user saved after those writes. The two backups were deleted after that save, and that deletion needs the final save. The user saves and publishes.
+**Delivery state.** Main at the commit carrying this section. MOONLIGHT `210641bd-9888-4220-b8f3-ba75848fe02f`, main checkout, Edit. Items 81 (rams) and the lift signs are written in place; the user saved after those writes. The two backups were deleted after that save, and that deletion needs the final save. Published by the user, final save included.
 
 **Checks.** Full suite 468 passed, 0 failed at f8515765. ECLIPSE proofs on plain against 8f69fed7 at f8515765: `eclipse_dump` same, `flash_probe` 98 lines differ (stadium, as intended); GOLDEN SAME. After that: `Rate` at cf2567b0, 137 focused suites and the gate passed; `--check --plain` PASS at 2c6ce8bc. The full suite and proofs were not rerun after f8515765.
 
@@ -23,7 +23,7 @@ The user asked to close up (2026-11-07: "just start focusing on closing up, furt
 - Open with the user: failed saved-data load and reduce motion; roof heads; item 48's rib crossings; joints list owner; the bowl's haze; 11 flashes in a sampled second; burst strobing inside fire and the STROBE BURST probe.
 - Clean-up: about 300 worktrees under the scratchpad, ROADMAP row, TestPlace2's backups, `studio/npc/tests/studio/npc/tests/.kitcheck/Kit.luau` (its folder's last file, so it needs a serve plan), Python 3.15 (moves 18 Seoul plan files), `docs/builders/b16-staff-panel.md` still says "Not seen live".
 
-**Serves.** Rojo 34872, 34873, 34874 and the main auto-pull stay up until the user has published; then shut them down (`docs/PAUSE.md` step 3.5).
+**Serves.** The user published on 2026-11-07, at main 2e832d24. Rojo 34872, 34873, 34874 and the main auto-pull are shut down; a new director starts them again (`docs/ops/rojo.md`).
 
 ## STOPPED at the user's request — 2026-11-06
 
