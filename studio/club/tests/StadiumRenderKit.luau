@@ -518,6 +518,8 @@ local function loadRenderer(K: World)
 		["Show/Comfort"] = require("../client/Show/Comfort"),
 		["Show/RoomNames"] = K.RoomNames,
 		["Show/RoomTypes"] = K.RoomTypes,
+		["Show/Laser/LaserDraw"] = require("../client/Show/Laser/LaserDraw"),
+		["Show/Laser/LaserNames"] = require("../client/Show/Laser/LaserNames"),
 		["../DalbitShared/BuildNames"] = K.BuildNames,
 		["../DalbitShared/Scope"] = K.Scope,
 		["../DalbitShared/Kit"] = K.Kit,
