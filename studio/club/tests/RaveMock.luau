@@ -110,6 +110,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 	local closeLog = RaveRoblox.closeLog
 	local logWrite = RaveRoblox.logWrite
 	local wanted = RaveRoblox.wanted
+	local propTarget = RaveRoblox.propTarget
 	local targetsOf = RaveRoblox.targetsOf
 	local targetFilter = RaveRoblox.targetFilter
 	local lineHead = RaveRoblox.lineHead
@@ -321,7 +322,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 			local log = state.log
 			if state.posesOn and log then
 				for i, p in parts do
-					local target = path(p) .. ".Pose"
+					local target = propTarget(p, "Pose")
 					if wanted(target) then
 						logWrite(log, target, tostring(frames[i]))
 					end
