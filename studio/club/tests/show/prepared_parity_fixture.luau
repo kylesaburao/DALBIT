@@ -13,20 +13,40 @@ export type Observation = { [string]: unknown }
 local Fixture = {}
 
 -- This is deliberately exact: equal infinities pass, finite rounding and NaN do not.
-function Fixture.same(actual: unknown, expected: unknown, path: string)
+-- Returns the text after the caller's path for the first difference, or nil. The path is
+-- assembled only as a failure unwinds, so a passing comparison builds no strings.
+local function difference(actual: unknown, expected: unknown): string?
 	if type(actual) == "table" and type(expected) == "table" then
 		local a, b = actual :: Plain, expected :: Plain
 		for key, value in b do
-			Fixture.same(a[key], value, path .. "." .. tostring(key))
+			local found = difference(a[key], value)
+			if found ~= nil then
+				return "." .. tostring(key) .. found
+			end
 		end
 		for key in a do
-			assert(b[key] ~= nil, path .. "." .. tostring(key) .. ": unexpected key")
+			if b[key] == nil then
+				return "." .. tostring(key) .. ": unexpected key"
+			end
 		end
-	else
-		assert(actual == expected, string.format("%s: expected %s, got %s", path, tostring(expected), tostring(actual)))
-		if type(actual) == "number" and type(expected) == "number" and actual == 0 and expected == 0 then
-			assert(1 / actual == 1 / expected, path .. ": signed zero differs")
+		return nil
+	end
+	if actual ~= expected then
+		return string.format(": expected %s, got %s", tostring(expected), tostring(actual))
+	end
+	if type(actual) == "number" and type(expected) == "number" and actual == 0 and expected == 0 then
+		if 1 / actual ~= 1 / expected then
+			return ": signed zero differs"
 		end
+	end
+	return nil
+end
+
+-- The raised text carries the chunk:line position prefix Luau's error and assert both add.
+function Fixture.same(actual: unknown, expected: unknown, path: string)
+	local found = difference(actual, expected)
+	if found ~= nil then
+		error(path .. found)
 	end
 end
 
