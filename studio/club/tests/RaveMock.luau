@@ -49,6 +49,7 @@ local VenueNames = require("../client/VenueNames")
 local PreparedTracks = require("../client/PreparedTracks")
 local VenueRigs = require("../client/VenueRigs")
 local RaveBuses = require("../client/RaveBuses")
+local BusColour = require("../client/BusColour")
 local StepTint = require("../client/StepTint")
 local VenueShow = require("../client/VenueShow")
 local VenueShows = require("../client/VenueShows")
@@ -434,6 +435,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 				PreparedTracks = PreparedTracks,
 				VenueRigs = VenueRigs,
 				RaveBuses = RaveBuses,
+				BusColour = BusColour,
 				StepTint = StepTint,
 				VenueShow = VenueShow,
 				VenueShows = VenueShows,

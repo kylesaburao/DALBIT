@@ -1,9 +1,10 @@
 --!strict
--- A venue rig's colours for a rig with no ClubRig script (StadiumRig, RigStadium, brief 46 items 7 and 49): one
--- frame's wash, each head's colour, each laser ray's and the LED strips' tint. The wash is the bus's colour rule's
--- (BusColour, which ClubRigHook shares) with the accent as the venue's own wash, and the ray carries over
--- LaserAims.writeRoom's ray rule; the heads and strips are mostly colour with white on hits (the user: "Mostly colour, like the lasers"), which only this rig has. Pure Luau, no Roblox API: the colours (Vec3,
--- linear RGB), the bus's role names and the warn are passed in.
+-- A venue rig's colours for a rig with no ClubRig script (StadiumRig, RigStadium, brief 46 items 7 and 49): one frame's
+-- wash, each head's colour, each laser ray's and the LED strips' tint. The wash is the bus's colour rule's (BusColour,
+-- which ClubRigHook shares) with the accent as the venue's own wash, and the ray carries over LaserAims.writeRoom's ray
+-- rule; the heads and strips are mostly colour with white on hits (the user: "Mostly colour, like the lasers"), which
+-- only this rig has. Pure Luau, no Roblox API: the colours (Vec3, linear RGB), the bus's role names and the warn are
+-- passed in.
 --   VenueColours.new(colours, roles, warn) -> Colours
 --     colours.white and colours.blue the rig's white and the wash's blue, colours.accents each room accent's colour
 --     (RoomSettings.Accents' pairing, the caller's); roles the bus's colour roles (its ROLE); warn prints one warning
