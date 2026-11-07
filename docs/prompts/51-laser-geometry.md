@@ -14,3 +14,10 @@ Not yet a spec: the user is discussing it. The director's reading of today's cod
 6. **Mirroring:** "Default, not forced". Neighbour and venue-wide looks mirror by default; looks that run round the ring (waves, halos) may go one way.
 7. **Beams in a fan:** 5.
 8. **REDUCE MOTION:** "One steady shape": a still venue-wide shape (a sheet or halo) that changes only on phrase lines with a slow fade; no firing, no flashes.
+
+## The shape menu (the user, 2026-11-07)
+
+9. **A laser's fan (5 beams):** all four moves: open and close (spread wide, snap narrow on the beat); sweep (the whole fan swings as one, side to side or up and down); ripple (beams light one after another across the fan and back); scissor (two halves swing past each other and cross).
+10. **A neighbour group:** all four shapes: converge on one point in the air; a parallel sheet; one wide fan joined from the group's fans; an X with the next group, mirrored.
+11. **The whole venue:** all four: a star over the stage (every beam meets one point above it); a laser ceiling (a flat sheet over the crowd's heads, slowly rising and dipping); a halo round the bowl with a wave of lit beams running round it; the tower columns (today's tower shapes).
+12. **ECLIPSE's neighbour groups:** "Lasers on one truss or wall" (the rec): groups follow how the club's lasers are mounted.
