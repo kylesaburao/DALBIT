@@ -10,7 +10,8 @@ What it owns
   whole lobe (every ray from the focus that crosses it, also those entering by the mouth or the next tower's edge).
   Each strip is cut into shingles where the second family's rays cross its centre line, on every HEAD_STRIDE-th ray
   of that family's course pencil (still on every rib), so the head joints follow the second rib family; a cut that
-  would leave an end piece shorter than END_PIECE_OF_WIDTH of the strip's width (or MIN_PIECE) is dropped. A shingle
+  would leave an end piece shorter than END_PIECE_MIN is dropped when the neighbouring shingle then grows by less
+  than half the strip's width (_end_pieces), and cuts stay MIN_PIECE apart. A shingle
   is at most PIECE_MAX_OF_PITCH rib pitches long and is halved (down to SAG_MIN_PIECE) while S's sagitta along it
   passes SAG_MAX. A strip with a stretch where an edge is never inside its lobe (a sliver along the boundary) is laid
   as its two halves, at most SPLIT_DEPTH times.
@@ -113,10 +114,10 @@ RAISED_LIP = 0.15         # the shingle's margin left showing round a raised til
 MIN_PLATE = 2 * RAISED_LIP   # a raised tile narrower or shorter than this is left out
 CLIP_INSET = 1e-4         # a strip's edge is clipped this far inside it, so an edge on a spine's line counts as inside
 JOINT_ASPECT = sc.kit_detail("JOINT_ASPECT")   # the joints gate reads a block this many times as long as wide as a bar
-END_PIECE_OF_WIDTH = 2 / JOINT_ASPECT   # an end piece is at least this share of the strip's width long (twice what
-                                        # keeps it from reading as a bar across the strip), else its cut is dropped
-MIN_PIECE = 0.5           # a cut closer than this to the last one or to the strip's squared ends is dropped: no sliver
-                          # shingle, shorter than a head joint's opening, whose ends would cross
+END_PIECE_MIN = 1.0       # a strip's end piece shorter than this has its cut dropped, when the neighbouring shingle then
+                          # grows by less than half the strip's width (the user, brief 50 item 34: "Allow it")
+MIN_PIECE = 0.5           # a cut closer than this to the last one is dropped: no sliver shingle, shorter than a head
+                          # joint's opening, whose ends would cross
 WEDGE_MIN = COPLANAR_SET  # an end triangle whose legs are shorter than this is left out (under the house's step)
 MIN_STRETCH = 0.05        # a strip's whole stretch shorter than this is left out: under a head joint's seam, nothing opens
 EPS = 1e-9
@@ -456,13 +457,19 @@ def _edge_ends(strip: _Strip, poly: Sequence[Point2], k: int, c0: float, c1: flo
     return min(found, key=strip.t_of), max(found, key=strip.t_of)
 
 
-def _cuts(t0: float, t1: float, joints: Sequence[tuple[float, int]], piece_max: float,
-          ends: tuple[float, float] = (MIN_PIECE, MIN_PIECE)) -> list[tuple[float, Optional[int]]]:
+def _end_pieces(strip: _Strip, t0: float, t1: float) -> tuple[float, float]:
+    """The shortest end piece kept at each end of the stretch t0..t1: a shorter one's cut is dropped only when it is
+    under END_PIECE_MIN and its neighbour grows by less than half the strip's width there (brief 50 item 34)."""
+    return min(END_PIECE_MIN, strip.half(t0)), min(END_PIECE_MIN, strip.half(t1))
+
+
+def _cuts(t0: float, t1: float, joints: Sequence[tuple[float, int]], piece_max: float, ends: tuple[float, float]
+          ) -> list[tuple[float, Optional[int]]]:
     """t0, the head joints strictly inside (MIN_PIECE apart, and the end pieces at least ends[0] and ends[1] long), t1,
     each with its head ray (None at an end or a split); a stretch longer than piece_max is split evenly."""
     out: list[tuple[float, Optional[int]]] = [(t0, None)]
     for t, j in joints:
-        if t0 + ends[0] < t < t1 - ends[1] and t - out[-1][0] > MIN_PIECE:
+        if t - t0 >= ends[0] and t1 - t >= ends[1] and t - out[-1][0] > MIN_PIECE:
             out.append((t, j))
     out.append((t1, None))
     split: list[tuple[float, Optional[int]]] = [out[0]]
@@ -548,8 +555,8 @@ def _lay(lay: _Lay, strip: _Strip, poly: Sequence[Point2]) -> None:
         if t1 - t0 < MIN_STRETCH:
             lay.dropped.append("%s %s: no full-width stretch at t %.1f" % (strip.kind, strip.tag[0], c0))
             continue
-        short = tuple(max(MIN_PIECE, 2 * strip.half(t) * END_PIECE_OF_WIDTH) for t in (t0, t1))
-        cuts = _refine(lay, strip, _cuts(t0, t1, lay.joints, PIECE_MAX_OF_PITCH * lay.d.RIB_PITCH, short))
+        cuts = _refine(lay, strip, _cuts(t0, t1, lay.joints, PIECE_MAX_OF_PITCH * lay.d.RIB_PITCH,
+                                         _end_pieces(strip, t0, t1)))
         specs = _joints(lay, _chain(lay, strip, ends, cuts, t0))
         for sp in specs:
             _box(lay.out, strip.kind, sp.pl, (sp.x0, sp.x1), (-sp.hz, sp.hz), lay.d.SHINGLE_T, 0.0, strip.tag)
