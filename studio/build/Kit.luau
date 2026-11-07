@@ -8436,7 +8436,9 @@ do
 		fireGroups = table.freeze({ "chase", "alternate", "random", "burst" }),
 		groupBars = 2,
 		chaseSectors = 8,
-		alternateSectors = 8,
+		-- quadrants: each laser group's mirror pairs fall half in the odd quadrants and half in the even, so the alternate
+		-- turns light even halves of the group (item 16, the user: "Even halves"; 45-degree slices split them unevenly)
+		alternateSectors = 4,
 		randomShare = 0.3,
 		turnBeats = STADIUM_LASER_STEP_BEATS,
 		shapeOffsets = table.freeze({ 1, 2, 3, 4 }),
