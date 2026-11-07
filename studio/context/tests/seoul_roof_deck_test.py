@@ -20,6 +20,8 @@ CONTEXT = os.path.dirname(HERE)
 sys.path.insert(0, CONTEXT)
 import seoul_roof as roof  # noqa: E402
 import seoul_roof_deck as deck  # noqa: E402
+import seoul_roof_deck_joints as joints  # noqa: E402
+import seoul_roof_ribs_corner as corner  # noqa: E402
 import seoul_roof_dims as dims  # noqa: E402
 import seoul_roof_geom as geom  # noqa: E402
 import seoul_roof_ribs as ribs  # noqa: E402
@@ -194,7 +196,35 @@ def test_build(ctx):
             print("INFO " + msg)
 
 
+LIFTS = {"a": 0.0, "b": 0.05, "d": 0.012}   # test_joints' run: a board, a lifted one, one absent (0), a slight lift
+BOARD = (16.0, 3.6, 0.14)                    # test_joints' boards: length, width, thickness
+TURNS = (0.001, 0.08)                        # test_joints' turn sines: one the gate snaps, one it reads as a corner
+ROLL = 0.15                                  # radians: the boards' roll about their runs (S's cross slope)
+
+
+def test_joints():
+    """seoul_roof_deck_joints: along a run consecutive lifts end within the step, only raised; a turn between two bars
+    the gate reads as a corner is found and one it snaps is not."""
+    step = deck.LIFT_STEP
+    lifts = dict(LIFTS)
+    rose = joints.even([["a", "b", "c", "d"]], lifts, step)
+    got = [lifts.get(k, 0.0) for k in ("a", "b", "c", "d")]
+    check(rose and all(abs(x - y) <= step + 1e-12 for x, y in zip(got, got[1:])),
+          "consecutive lifts within the step (%s)" % got)
+    check(all(lifts.get(k, 0.0) >= v for k, v in LIFTS.items()), "evening only raises a lift")
+    check(not joints.even([["a", "b", "c", "d"]], lifts, step), "evened lifts stay put")
+    length, width, t = BOARD
+    boxes = []
+    for sine in (0.0,) + TURNS:
+        run = (math.sqrt(1 - sine * sine), 0.0, -sine)
+        up = (sine * math.cos(ROLL), -math.sin(ROLL), run[0] * math.cos(ROLL))   # square to run, rolled about it
+        boxes.append(corner.box((0.0, 0.0, 0.0), run, up, length, width, t))
+    found = joints.corner_turns(boxes, deck.BAR_ASPECT, deck.JOINT_TOL)
+    check(found == [1], "the turn past the gate's snap is found, the slight one is not (%s)" % found)
+
+
 def main():
+    test_joints()
     test_frame()
     test_pieces()
     test_sizes()
