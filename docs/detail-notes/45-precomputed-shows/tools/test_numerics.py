@@ -163,7 +163,7 @@ print(table.concat(trace.paths(), " "))
         self.assertNotIn('Kit.Frozen.other',result.stdout.split())
 
     def test_clone_write_stays_on_the_clone(self):
-        # Catches VenueBeams.kit's clone-then-write of a Kit table failing, or reaching the original.
+        # Catches VenueHeadLimits.kit's clone-then-write of a Kit table failing, or reaching the original.
         result=self.run_driver('''
 local kit, plan, frozen = fresh()
 KitReads.trace(kit, plan, frozen)

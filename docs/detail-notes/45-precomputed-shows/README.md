@@ -28,14 +28,14 @@ package after those inputs are combined. One agent may hold more than one role.
 |---|---|
 | Stage/pit/floor elevation or footprint, target position, aiming-zone bounds, fixture placement/orientation, rest pose, capability or movement limit | Update the authoritative geometry and exported manifest inputs, then regenerate movement numerics. Reconcile the actual built rig with those inputs. |
 | Movement-family formulas, scene parameters, tempo/beat analysis, seed derivation, venue beam overrides, track membership or relevant Kit values | Regenerate using the authoritative compiler and current venue lists. Check affected normal, reduced-motion and forced outputs. |
-| Cosmetic geometry/material change, runtime-only control or Kit value the compiler doesn't read | Run freshness validation. A pass means every recorded input file and every Kit value the compiler read is unchanged; separately check any changed obstruction or visible beam clearance. A failure names the changed file or Kit read: regenerate. A venue's `Beams` fields regenerate even when only the runtime uses them (see the freshness section below). |
+| Cosmetic geometry/material change, runtime-only control or Kit value the compiler doesn't read | Run freshness validation. A pass means every recorded input file and every Kit value the compiler read is unchanged; separately check any changed obstruction or visible beam clearance. A failure names the changed file or Kit read: regenerate. A venue's `Beams` fields other than `HeadRange` and `HeadTiltMax` are runtime-only: the compile doesn't read them. |
 
 ECLIPSE inputs include `studio/build/Plan.luau`, its plan sources, Kit, the
 `Build/ClubRig*` construction and `studio/club/client/EclipseManifest.luau` /
 `EclipseRoom.luau`. Hanmadang inputs include the `studio/context/seoul_stadium*`
 and `seoul_production*` generators, the exported
 `studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau`, Kit, and
-`SeoulManifest.luau` / `SeoulRoom.luau`. `VenueBeams` applies the venue overrides.
+`SeoulManifest.luau` / `SeoulRoom.luau`. `VenueHeadLimits` applies the venue overrides the compile reads, `HeadRange` and `HeadTiltMax`.
 Use each area's existing plan export/build procedure; generated plan files are
 outputs, not editing surfaces.
 
@@ -172,11 +172,12 @@ applied. Raw `next`/`pairs` on a traced table gets a trap entry that errors when
 used, and any write to a Kit table errors. `--check` evaluates Kit untraced inside
 its coverage run and recomputes each saved path's value.
 
-A read is any access, not only a value that reaches the output. The compile's
-range checks count: `VenueBeams.of` checks every field of a venue's `Beams` and an
-invalid value aborts the compile, so all those fields are reads, and editing one
-regenerates even when only the runtime uses it (for example the stadium pool's
-`PatchT`). Fields the compile never touches, such as a venue's `Haze`, don't.
+A read is any access, not only a value that reaches the output, and the compile's
+range checks count. The compile checks a venue's `Beams` through `VenueHeadLimits`,
+which reads only `HeadRange` and `HeadTiltMax` and aborts on an invalid one. Every
+other `Beams` field, such as the stadium pool's `PatchT`, is checked by
+`VenueBeams.of` for the runtime and by `studio/club/tests/show/venue_beams.luau`, so
+editing one doesn't regenerate and an invalid one fails that suite, not the compile.
 
 A read function has no value to hash, so it hashes its source (`tools/kit_reads.py`):
 its `function Kit.x` statement and the top-level locals it names, transitively,
