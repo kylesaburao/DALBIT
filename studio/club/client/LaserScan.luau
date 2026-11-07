@@ -29,14 +29,12 @@ export type Names = { Out: string, Wall: string, Speaker: string, Down: string }
 -- a truss tower in the plan (Production.Pylons): its ring Index and each column's top as a point
 export type Column = { x: number, y: number, z: number }
 export type Pylon = { Index: number, Columns: { Column } }
--- the plan fields a laser's scan, tower shapes and own ring read (the venue's SeoulShowPlan; a row's Mount is the Id of
--- the ring it hangs on, if any)
+-- the plan fields a laser's scan and tower shapes read (the venue's SeoulShowPlan)
 export type Plan = {
 	Root: { z: number },
 	Production: {
 		Names: { LaserAim: Names },
-		Fixtures: { { BindingKey: string, Aim: string?, Pylon: number, Mount: string? } },
-		Rings: { { Id: string } }?,
+		Fixtures: { { BindingKey: string, Aim: string?, Pylon: number } },
 		Pylons: { Pylon },
 		Spots: { Floor: { Centre: { x: number, y: number, z: number } } },
 		LaserWall: { R: number, Z: number },
