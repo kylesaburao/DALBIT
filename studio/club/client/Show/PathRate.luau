@@ -238,14 +238,30 @@ function PathRate.worstSumShare(
 		px, pz = footprintXZ(footprint, px, pz)
 		ax, az, bx, bz = ax * scale, az * scale, bx * scale, bz * scale
 	end
-	local x, y, z = mountPoint(fixture, px, py, pz)
+	-- Written out as worstShare is, for DriftingArcsFamily's mesh at each level.
+	local r, l = fixture.rotation, fixture.position
+	local r00, r01, r02 = r.r00, r.r01, r.r02
+	local r10, r11, r12 = r.r10, r.r11, r.r12
+	local r20, r21, r22 = r.r20, r.r21, r.r22
+	local ox, oy, oz = px - l.x, py - l.y, pz - l.z
+	local x = r00 * ox + r10 * oy + r20 * oz
+	local y = r01 * ox + r11 * oy + r21 * oz
+	local z = r02 * ox + r12 * oy + r22 * oz
 	local flat = x * x + z * z
 	local rho = math.sqrt(flat)
-	local r = fixture.rotation
-	local panA, tiltA = jointRates(r, x, y, z, flat, rho, ax, ay, az)
-	local panB, tiltB = jointRates(r, x, y, z, flat, rho, bx, by, bz)
+	local squared = flat + y * y
+	local mx = r00 * ax + r10 * ay + r20 * az
+	local my = r01 * ax + r11 * ay + r21 * az
+	local mz = r02 * ax + r12 * ay + r22 * az
+	local rhoRate = (x * mx + z * mz) / rho
+	local panA, tiltA = math.abs(x * mz - z * mx) / flat, math.abs(rho * my - y * rhoRate) / squared
+	mx = r00 * bx + r10 * by + r20 * bz
+	my = r01 * bx + r11 * by + r21 * bz
+	mz = r02 * bx + r12 * by + r22 * bz
+	rhoRate = (x * mx + z * mz) / rho
+	local panB, tiltB = math.abs(x * mz - z * mx) / flat, math.abs(rho * my - y * rhoRate) / squared
 	local share = ratio(limits, panA + panB, tiltA + tiltB)
-	if share > worst and counts(limits, x, y, z, rho, flat + y * y) then
+	if share > worst and counts(limits, x, y, z, rho, squared) then
 		return share
 	end
 	return worst
