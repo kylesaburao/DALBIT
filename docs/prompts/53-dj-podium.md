@@ -19,3 +19,9 @@ The user, 2026-11-07: "rescale the dj podium for 4 djs. determine how much small
 10. Checks: the stage's own checks, the walkway clearance from the opening per lane, the clearance check of brief 51, and a Play run of a swap.
 
 Owner: b3 (the stadium shell and stage, s2's files), after brief 52's turn; the director's call.
+
+## b3's survey (2026-11-07; render `<scratchpad>/s53/deck-10.5-two-sets.png`)
+
+11. 10.5 m fits with the stair where it is: the opening is a U reaching 6.42 m only at its north-east corner, away from both sets (main set clear by 2.95 m, second 4.95 m, walks 4.13 and 3.32 m, against CLEAR_AISLE 1.8). Item 6 (moving the stair) isn't triggered; no Below rebuild. The main set sits at archive 270 (plan yaw 180, on the boulevard axis toward the entrance), the second at archive 90. The change is a named override in s2's files (seoul_stadium_dims: STAGE_R 10.5, the parapet and reveal radii derived from it, DJ_SETS), published through `interfaces()`, not edits to the archive chunks.
+12. **Floor bands** (the user, 2026-11-07): "Keep the bands where they are" (the rec). The floor's bands and joints stay anchored where they are today (a named constant for today's 12.0 m), so only the podium's edge moves.
+13. **The director's calls, for the user to overrule:** the DJs' walk between the sets runs along the stand ring and the 180 side (4.13 m clear), not VenueGeometry's ring at the lane share (0.81 m from the guard at 10.5); one reveal per set; each set spans 36 degrees (six 6-degree facets, a 5.35 m counter); the hand literals `Blasts.ParapetR`, `ParapetTop` and `Spread.Inner` become derived values; brief 51's deck laser ring is re-planned by its owner in the two walk sectors outside the walkway ring.
