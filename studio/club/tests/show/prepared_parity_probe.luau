@@ -2,19 +2,29 @@
 -- Bounded test-only loader: run the real session/core source with counted planner
 -- dependencies. No production source or frozen module is changed. Main parity's
 -- documented command supplies these four source strings through luau_bundle.
+-- A SceneMemo keeps each distinct scene context's first real family.prepareData result for one process, so repeated
+-- oracle compiles still run every other compile step on the real sources. Sharing relies on prepareData being a pure
+-- function of its SceneContext (SceneTypes): no comfort or session value enters it, and a hit needs an exact deep match
+-- of the whole context against a copy taken at the first call, so a changed or mutated manifest, spec, analysis or
+-- grouping misses. A kept result is deep-frozen, as the shipped numerics are, so a compile writing into one raises.
 local _VenueShow = require("../../client/VenueShow")
 local _VenueTrack = require("../../client/VenueTrack")
 local _ShowCore = require("../../client/Show/ShowCore")
 local _ShowCompile = require("../../client/Show/ShowCompile")
+local SceneTypes = require("../../client/Show/SceneTypes")
 local Scenes = require("../../client/Show/Scenes")
 local RoomShow = require("../../client/Show/RoomShow")
 local Transitions = require("../../client/Show/Transitions")
 local ScenePlan = require("../../client/Show/ScenePlan")
 local Groupings = require("../../client/Show/Groupings")
 local HeadOnsets = require("../../client/Show/HeadOnsets")
+local Fixture = require("./prepared_parity_fixture")
 
 export type Sources = { venue: string, track: string, core: string, compile: string }
-export type Probe = { module: typeof(_VenueShow), calls: { [string]: number } }
+export type Probe = { module: typeof(_VenueShow), track: typeof(_VenueTrack), calls: { [string]: number } }
+type MemoEntry = { context: unknown, data: SceneTypes.PreparedFamilyScene }
+-- entries by scene id, then by the context's shortest beat, so a lookup only deep-compares likely matches
+export type SceneMemo = { [string]: { [number]: { MemoEntry } } }
 local Probe = {}
 
 local FAMILY_SCENE_PREFIX = "family.prepareData."
@@ -74,7 +84,34 @@ local NATIVE: { [string]: unknown } = {
 	["VenueShowNames"] = require("../../client/VenueShowNames"),
 }
 
-function Probe.new(sources: Sources): Probe
+-- context's result from memo, or family's real one, kept for the next equal context
+local function remembered(
+	memo: SceneMemo,
+	family: SceneTypes.PatternFamily,
+	context: SceneTypes.SceneContext
+): SceneTypes.PreparedFamilyScene
+	local byBeat = memo[context.sceneId]
+	if byBeat == nil then
+		byBeat = {}
+		memo[context.sceneId] = byBeat
+	end
+	local entries = byBeat[context.shortestBeat]
+	if entries == nil then
+		entries = {}
+		byBeat[context.shortestBeat] = entries
+	end
+	for _, entry in entries do
+		if Fixture.difference(context, entry.context) == nil then
+			return entry.data
+		end
+	end
+	local data = family.prepareData(context)
+	Fixture.freezeAll(data)
+	table.insert(entries, { context = Fixture.copy(context), data = data })
+	return data
+end
+
+function Probe.new(sources: Sources, memo: SceneMemo?): Probe
 	local calls: { [string]: number } = {}
 	local function hit(name: string)
 		calls[name] = (calls[name] or 0) + 1
@@ -89,7 +126,7 @@ function Probe.new(sources: Sources): Probe
 		counted.prepareData = function(context)
 			hit(ENTRY_POINTS.Family)
 			hit(FAMILY_SCENE_PREFIX .. pattern)
-			return family.prepareData(context)
+			return if memo ~= nil then remembered(memo, family, context) else family.prepareData(context)
 		end
 		counted.bind = function(context, data)
 			local bound = family.bind(context, data)
@@ -179,8 +216,9 @@ function Probe.new(sources: Sources): Probe
 		return core.new(...)
 	end
 	overrides["Show/ShowCore"] = countedCore
-	overrides["VenueTrack"] = loadSource(sources.track, "VenueTrack") :: typeof(_VenueTrack)
-	return { module = loadSource(sources.venue, "VenueShow") :: typeof(_VenueShow), calls = calls }
+	local track = loadSource(sources.track, "VenueTrack") :: typeof(_VenueTrack)
+	overrides["VenueTrack"] = track
+	return { module = loadSource(sources.venue, "VenueShow") :: typeof(_VenueShow), track = track, calls = calls }
 end
 
 return table.freeze(Probe)
