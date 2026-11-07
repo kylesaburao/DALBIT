@@ -32,7 +32,9 @@ advancing. Lasers, strips, Swell and ECLIPSE's ask ran; no RigFamilies line; no 
 lead from 99.267 and lit from 99.704. Under a room row a drop's strobes fire in the stadium, where ECLIPSE's room row wins.
 
 **Open items:**
-- Not yet seen live: item 80's floor shape, an ECLIPSE peak blast (by reading it can fire; its startup console lines aren't a break).
+- Item 80's separate pools (hanmadang `Beams` `MomentPools` 8, `MomentChain` 0.9, `MomentPoolWidth` 36, `MomentPatchT` 0.6) measured
+  offline in `stadium_render_moment`: circle's edge gap 82.6 against a width of 36, eight's 38.5, fan's 8.3.
+- Not yet seen live: item 80's separate pools, an ECLIPSE peak blast (by reading it can fire; its startup console lines aren't a break).
   A moment's beam can stop on what stands inside `InnerR` 40 for about 7.5% of the eight's samples. `Emit` isn't readable
   from a property, and `VenueShows.of` read from `execute_luau` returned nil while ECLIPSE's session ran, so that read can't
   prove the wire.

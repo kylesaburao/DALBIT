@@ -13,8 +13,8 @@
 --       which of forms { full, tight } a pill shows on one row and whether at the house's smaller text size: the first to
 --       fit room of full (fullW), tight (tightW), then tight at the smaller size (tightSmallW, small true), all in the px
 --       of room (MoonRules.toastWidth, MoonRules.toastRoom). None fitting: nil to hold it while an edge panel is open
---       (closing the panel gives it the screen), and tight at the Chip size with none open, since nothing would ever
---       release it
+--       (closing the panel gives it the screen), and tight at the smaller size with none open, where it spills least,
+--       since nothing would ever release it
 --   FlashNoticeRules.sighting(minimum) -> Sighting
 --       one notice's time in view, added up over its spells: sighting.note(visible, now) records whether it is in view
 --       at the time now and returns the seconds left until it has been for minimum (at or below 0: it counts as seen, and
@@ -70,13 +70,10 @@ function FlashNoticeRules.pick(
 	if tightW <= room then
 		return forms.tight, false
 	end
-	if tightSmallW <= room then
-		return forms.tight, true
-	end
-	if panelOpen then
+	if tightSmallW > room and panelOpen then
 		return nil, false
 	end
-	return forms.tight, false
+	return forms.tight, true
 end
 
 function FlashNoticeRules.sighting(minimum: number): Sighting

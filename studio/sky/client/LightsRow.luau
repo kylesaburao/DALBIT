@@ -12,6 +12,10 @@
 --   LightsRow.window(at, seconds, now) -> number?
 --     a momentary action's lit window from its own channel's time stamp (ClubLightsNames.Attr's FogAt or ConfettiAt, as
 --     read, and now, server time): the seconds left while now is before at + seconds, else nil (no stamp, or over)
+--   LightsRow.pends(kind, lit, auto) -> boolean
+--     whether a press on `kind` starts its pending outline, with `lit` the cue chip lit now (LightsRow.lit): not AUTO
+--     while AUTO is lit, which asks for the state in force; a lit cue or a momentary action does, since the server stamps
+--     it again and something comes back.
 -- ModuleScript at ReplicatedStorage.DalbitSky.LightsRow. Mirror of studio/sky/client/LightsRow.luau in the project
 -- folder.
 local LightsRow = {}
@@ -28,6 +32,10 @@ function LightsRow.window(at: unknown, seconds: number, now: number): number?
 	end
 	local left = at + seconds - now
 	return if left > 0 then left else nil
+end
+
+function LightsRow.pends(kind: string, lit: string, auto: string): boolean
+	return kind ~= auto or lit ~= auto
 end
 
 return table.freeze(LightsRow)

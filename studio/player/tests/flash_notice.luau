@@ -353,8 +353,8 @@ test(
 )
 
 -- catches the smaller size taken while the Chip size fits (needlessly small words), not taken when only it fits (the
--- notice spilling or held), or kept on a spill or a hold
-test("pick: the smaller size only where the tight words fit at it and not at the Chip size", function()
+-- notice spilling or held), not taken on a spill (wider past the margins than it need be), or kept on a hold
+test("pick: the smaller size only where the tight words don't fit at the Chip size, and none on a hold", function()
 	local fullW = row(NOTICE.Words, 844, 390, false)
 	local tightW = row(NOTICE.TightWords, 844, 390, false)
 	local smallW = rowAt(DISPLAY.LabelTextSize, NOTICE.TightWords, 844, 390, false)
@@ -365,7 +365,13 @@ test("pick: the smaller size only where the tight words fit at it and not at the
 		{ room = tightW, open = true, words = FORMS.tight, small = false, what = "tight fits at Chip, panel open" },
 		{ room = tightW - ONE_PX, open = false, words = FORMS.tight, small = true, what = "only Label fits" },
 		{ room = smallW, open = true, words = FORMS.tight, small = true, what = "only Label fits, panel open" },
-		{ room = smallW - ONE_PX, open = false, words = FORMS.tight, small = false, what = "none fits: spills" },
+		{
+			room = smallW - ONE_PX,
+			open = false,
+			words = FORMS.tight,
+			small = true,
+			what = "none fits: spills at Label",
+		},
 		{ room = smallW - ONE_PX, open = true, words = nil :: string?, small = false, what = "none fits: held" },
 	}
 	for _, case in cases do
@@ -407,6 +413,13 @@ test(
 	end
 )
 
+-- the narrowest screen of height screenH the tight words fit at the Label size; the HUD scale follows the height alone,
+-- so the pill's width holds at any width of this screen
+local function narrowestAt(screenH: number): number
+	local w, _, s = rowAt(DISPLAY.LabelTextSize, NOTICE.TightWords, screenH, screenH, false)
+	return math.ceil(w + 2 * DISPLAY.ScreenMargin * s)
+end
+
 -- catches the notice spilling past the margins on a folding phone's cover screen, where the Chip size doesn't fit
 test("344 by 882, panel closed: the tight words at the Label size, inside the margins", function()
 	local words, small = pickOn(344, 882, false)
@@ -426,10 +439,26 @@ test("344 by 882, panel closed: the tight words at the Label size, inside the ma
 	)
 	truthy(chipW > room, "the Chip size doesn't fit here")
 	truthy(w <= room, string.format("%.1f px on %.1f of room", w, room))
-	-- the HUD scale follows the height alone, so the pill's width holds at any width of this screen
-	local narrowest = math.ceil(w + 2 * DISPLAY.ScreenMargin * s)
-	print(string.format("      height 882: the Label size fits down to %d wide", narrowest))
+	print(string.format("      height 882: the Label size fits down to %d wide", narrowestAt(882)))
 end)
+
+-- catches a screen too narrow for every form drawing the Chip size, which spills further, or holding the notice with no
+-- panel to release it; and the boundary drifting from the room's own sum, which would leave this case fitting
+test(
+	"narrower than the Label size's fit, panel closed: the tight words still at the Label size, past the room",
+	function()
+		local narrowest = narrowestAt(882)
+		local fitW, fitRoom = rowAt(DISPLAY.LabelTextSize, NOTICE.TightWords, narrowest, 882, false)
+		truthy(fitW <= fitRoom, "the narrowest width fits")
+		local narrower = narrowest - ONE_PX
+		local words, small = pickOn(narrower, 882, false)
+		truthy(words == NOTICE.TightWords, "the tight words")
+		truthy(small, "at the Label size")
+		local w, room = rowAt(DISPLAY.LabelTextSize, NOTICE.TightWords, narrower, 882, false)
+		truthy(w > room, string.format("spills: %.1f px on %.1f of room", w, room))
+		print(string.format("      %dx882: the tight words %.1f px at Label on %.1f of room", narrower, w, room))
+	end
+)
 
 test("portrait phones, MOON panel open: it covers the screen, the notice held", function()
 	truthy(pickOn(375, 667, true) == nil, "375 wide")
