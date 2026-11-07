@@ -26,10 +26,10 @@
 --     compound and speaker stop a beam, its own don't, at an inward aim too; a ring laser has no own; the rig's steel is on
 --     no list, so on a stub ray that honours the list over the real built parts a pylon laser's and a ring laser's beams end
 --     on a ring, a ring laser's own ring beyond its lens stops it, and its own lens, which its origin stands in, doesn't; on the
---     real Kit a look's rest aims every class below level, a Down laser's top doesn't stop on a ring and a pylon laser's clears them; a still beam
+--     real Kit a look's rest aims every class below level, a Down laser's top doesn't stop on a ring and a pylon laser's clears them; with no
+--     hit the plan's ring band stops a ring laser's beam where the built ring does; a still beam
 --     doesn't recast or write before the refresh, a moved one does, a y alone too, a dark one doesn't and a relit one
---     does; at full down tilt no point of any beam goes under LaserMinZ, with or without a hit past it; over the x and y
---     measured no point stands in a pylon landing's head height, the beam's own pylon's included; an accent ray takes the accent where the level's lasers
+--     does; at full down tilt every beam's line meets the plan's LaserWall at its top, on any yaw; an accent ray takes the accent where the level's lasers
 --     take it, white otherwise, warning nothing, each colour's ColorSequence made once and rest clearing the colour memo;
 --   a special moment's intents (StadiumMoments): they take the head in place of the frame's, a staff cue (dark or not) wins
 --     over them, and each pan turns the head the short way;
@@ -119,8 +119,9 @@
 --     back on the next frame; no music clears the cue and stop stops it; through a whole STROBE BURST on the real rules, over a
 --     frame whose heads and lasers pulse, no head, cone, laser, wash or cabinet changes (the same frames do without the cue)
 --     and the strips' flashes a second stay at or under the venue's Show.Flash.MaxRate;
---   the bars' strobe lights (StadiumStrobes over the session): every bar's lens has one SurfaceLight, Kit.Light.ClubStrobe's,
---     built off; on while bus.strobe is true, off on false and on nil (reduce motion, BASELINE, the Strobes switch off);
+--   the bars' strobe lights (StadiumStrobes over the session; ECLIPSE's own flashes where the bus's strobe is nil: strobesOwn
+--     below): every bar's lens has one SurfaceLight, Kit.Light.ClubStrobe's,
+--     built off; on while bus.strobe is true, off on false and, with no drop or beat flash, on nil (reduce motion, BASELINE, the Strobes switch off);
 --     written only on a change; a staff dark cue holds them off, STROBE BURST follows its lit and stays off under reduce
 --     motion, LASER SWEEP leaves the bus's; a light streaming out goes off, one streaming in mid-flash takes the flash, its
 --     lens arriving first or itself; off with no music and on release; no light bound warns once;
@@ -842,10 +843,10 @@ check(limit ~= nil, "the plan and DryZone give the streaming limit")
 local PROD = SeoulShowPlan.Production
 local FLOOR_CENTRE = PROD.Spots.Floor.Centre
 local ROOT_Z = SeoulShowPlan.Root.z
-local MIN_Y = ROOT_Z + PROD.LaserMinZ
+local LASER_FLOOR_Y = ROOT_Z + PROD.Spots.Floor.Z
+local WALL_Y = ROOT_Z + PROD.LaserWall.Z
 local TOP_Y = ROOT_Z + SeoulShowPlan.Roof.DryZone.ZMax
 local CEIL_Y = ROOT_Z + SeoulShowPlan.Roof.DryZone.ZTop
-local LANDINGS = BeamLimit.landings(PROD.Landings, ROOT_Z)
 local rowByKey: { [string]: any } = {}
 for _, row in PROD.Fixtures do
 	rowByKey[row.BindingKey] = row
@@ -860,7 +861,9 @@ local ScanVector = Mock.load("return Vector3", "Vector3", {})
 local function lineOf(key: string, o: any, x: number, y: number): any
 	local window = windowOf(key)
 	local bearing = LaserScan.bearing(o.X, o.Z, FLOOR_CENTRE.x, FLOOR_CENTRE.y)
-	local dx, dy, dz = LaserScan.direction(bearing + x * window.pan, LaserScan.pitch(window, y))
+	local yaw = bearing + x * window.pan
+	local low = LaserScan.lowest(o.X, o.Y, o.Z, yaw, FLOOR_CENTRE.x, FLOOR_CENTRE.y, PROD.LaserWall.R, WALL_Y)
+	local dx, dy, dz = LaserScan.direction(yaw, LaserScan.pitch(window, low, y))
 	return ScanVector.new(dx, dy, dz)
 end
 -- every ray lit at this x and y
@@ -870,7 +873,7 @@ local function scanFrame(x: number, y: number): VenueShow.Frame
 	end, 1, 1)
 end
 do
-	-- with no hit: the beam's end is on its scan line, at the reach but for the head clip and the limit
+	-- with no hit: the beam's end is on its scan line, at the reach but for the limit
 	local onLine, limited, cut = true, true, 0
 	for _, ray in { { 0, 0.5 }, { 1, 0.8 }, { -1, 0.2 }, { 0.5, 1 } } do
 		StadiumRig.render(rig, scanFrame(ray[1], ray[2]), colours, laserValues.refresh)
@@ -879,8 +882,7 @@ do
 				local o, now = laserEnd(key, k)
 				local dir = lineOf(key, o, ray[1], ray[2])
 				local run = (now - o).Magnitude
-				local above = BeamLimit.aboveHeads(o.Y, dir.Y, laserReach, MIN_Y)
-				local whole = BeamLimit.clearOfLandings(LANDINGS, o.X, o.Y, o.Z, dir.X, dir.Y, dir.Z, above)
+				local whole = laserReach
 				local at = dir * whole
 				local allowed =
 					math.min(whole, BeamLimit.allowed(limit, o.X, o.Y, o.Z, o.X + at.X, o.Y + at.Y, o.Z + at.Z))
@@ -891,7 +893,7 @@ do
 		end
 	end
 	check(onLine, "with no hit a beam ends on its scan line")
-	check(limited, "with no hit a beam runs to the reach but for the head clip and the streaming limit")
+	check(limited, "with no hit a beam runs to the reach but for the streaming limit")
 	check(cut > 0, `the streaming limit cuts beams the plan's roof or footprint stands in for ({cut})`)
 	-- x 0 pans at the bowl's centre, for every class, whichever way the lens was built to face; the ends only move, no lens
 	local atCentre, lensesStill = true, true
@@ -948,85 +950,28 @@ do
 		atRadius and radiusCount > 0,
 		`with no hit a lens above ZMax ends within the footprint and ZTop ({radiusCount})`
 	)
-	-- the landings on the real plan, over the angles measured: no sampled point of any beam stands in a landing's head height,
-	-- and beams do end at landings, the beam's own pylon's among them
-	local function inLanding(row: any, p: any): boolean
-		if p.Y > ROOT_Z + row.Limit then
-			return false
-		end
-		local yaw = math.rad(row.Yaw)
-		local ux, uy = math.cos(yaw), math.sin(yaw)
-		local rx, ry = p.X - row.C.x, -p.Z - row.C.y
-		-- a hair inside the box: a beam ends on its edge
-		return math.abs(rx * ux + ry * uy) < row.S.x / 2 - 1e-3 and math.abs(-rx * uy + ry * ux) < row.S.y / 2 - 1e-3
-	end
-	local clearOfHeads, shortByLanding, shortByOwn = true, 0, 0
-	local PLATFORM_PYLON: { [number]: number } = {}
-	for i = 1, #PROD.Landings do
-		-- the plan lists each pylon's landings in pylon order, the same number on each
-		PLATFORM_PYLON[i] = math.ceil(i / (#PROD.Landings / 8))
-	end
-	for _, x in { -1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1 } do
-		for _, y in { 0, 0.2, 0.4, 0.6, 0.8, 1 } do
-			StadiumRig.render(rig, scanFrame(x, y), colours, laserValues.refresh)
-			for _, key in laserKeys do
-				local o, now = laserEnd(key, 1)
-				local d, run = (now - o).Unit, (now - o).Magnitude
-				local at = 0
-				while at < run and o.Y + d.Y * at <= ROOT_Z + 72 do
-					for _, row in PROD.Landings do
-						clearOfHeads = clearOfHeads and not inLanding(row, o + d * at)
-					end
-					at += 2
-				end
-				local above = BeamLimit.aboveHeads(o.Y, d.Y, laserReach, MIN_Y)
-				if run < above - 1e-3 then
-					for i, row in PROD.Landings do
-						local one = BeamLimit.landings({ row }, ROOT_Z)
-						if
-							math.abs(BeamLimit.clearOfLandings(one, o.X, o.Y, o.Z, d.X, d.Y, d.Z, above) - run) < 1e-3
-						then
-							shortByLanding += 1
-							shortByOwn += if PLATFORM_PYLON[i] == rowByKey[key].Pylon then 1 else 0
-						end
-					end
-				end
-			end
-		end
-	end
-	check(clearOfHeads, "no point of a beam stands in a landing's head height, at any x and y measured")
-	check(
-		shortByLanding > shortByOwn and shortByOwn > 0,
-		`beams end at landings ({shortByLanding}), their own pylon's ({shortByOwn})`
-	)
 end
--- full down tilt: above heads with no hit, and with a hit past the clip (the cast runs only to the clip); never under
-local aboveHeads, clipped = true, 0
-for _, stub in { "none", "floor" } do
-	laserHit = if stub == "floor"
-		then function(origin: any, dir: any): any
-			local toFloor = (ROOT_Z - origin.Y) / dir.Unit.Y
-			if dir.Unit.Y >= 0 or toFloor > dir.Magnitude then
-				return nil
-			end
-			return { Position = origin + dir.Unit * toFloor, Normal = dir.Unit, Distance = toFloor }
-		end
-		else nil
-	for _, x in { -1, -0.5, 0, 0.5, 1 } do
-		StadiumRig.render(rig, scanFrame(x, 0), colours, laserValues.refresh)
-		for _, key in laserKeys do
-			for k = 1, BEAMS do
-				local _, now = laserEnd(key, k)
-				aboveHeads = aboveHeads and now.Y >= MIN_Y - 1e-3
-				clipped += if math.abs(now.Y - MIN_Y) < 1e-3 then 1 else 0
-			end
+-- full down tilt: every beam's line meets the wall at its top, on any yaw, and no end lies on the floor; a beam there still
+-- sweeps
+local atWallTop, wallTopped = true, 0
+for _, x in { -1, -0.5, 0, 0.5, 1 } do
+	StadiumRig.render(rig, scanFrame(x, 0), colours, laserValues.refresh)
+	for _, key in laserKeys do
+		for k = 1, BEAMS do
+			local o, now = laserEnd(key, k)
+			local d = (now - o).Unit
+			-- along the line to the wall in plan
+			local rx, rz = o.X - FLOOR_CENTRE.x, o.Z + FLOOR_CENTRE.y
+			local a = d.X * d.X + d.Z * d.Z
+			local b = rx * d.X + rz * d.Z
+			local c = rx * rx + rz * rz - PROD.LaserWall.R * PROD.LaserWall.R
+			local toWall = (-b + math.sqrt(b * b - a * c)) / a
+			atWallTop = atWallTop and math.abs(o.Y + d.Y * toWall - WALL_Y) < 1e-3 and now.Y > LASER_FLOOR_Y
+			wallTopped += 1
 		end
 	end
 end
-laserHit = nil
-check(aboveHeads, "at full down tilt no point of a beam goes under LaserMinZ, with or without a hit past it")
-check(clipped > 0, `at full down tilt beams end at LaserMinZ, still on their line ({clipped})`)
--- a clipped beam keeps moving: another x, its end moves at the same height
+check(atWallTop and wallTopped > 0, "at full down tilt every beam's line meets the first inner wall at its top")
 local downKey: string? = nil
 for _, key in laserKeys do
 	if rowByKey[key].Aim == PROD.Names.LaserAim.Down then
@@ -1036,15 +981,12 @@ for _, key in laserKeys do
 end
 assert(downKey ~= nil, "the plan has Down lasers")
 StadiumRig.render(rig, scanFrame(-0.5, 0), colours, laserValues.refresh)
-local _, clipA = laserEnd(downKey, 1)
+local _, lowA = laserEnd(downKey, 1)
 StadiumRig.render(rig, scanFrame(0.5, 0), colours, laserValues.refresh)
-local _, clipB = laserEnd(downKey, 1)
-check(
-	math.abs(clipA.Y - MIN_Y) < 1e-3 and math.abs(clipB.Y - MIN_Y) < 1e-3 and not vecNear(clipA, clipB),
-	"a beam clipped above heads still sweeps"
-)
+local _, lowB = laserEnd(downKey, 1)
+check(not vecNear(lowA, lowB), "a beam at its lowest aim still sweeps")
 do
-	-- a stubbed hit shortens at a moved aim, nearer than any landing; the y alone moves it and casts; a still beam writes
+	-- a stubbed hit shortens at a moved aim; the y alone moves it and casts; a still beam writes
 	-- nothing before the refresh
 	laserHit = function(origin: any, dir: any): any
 		return { Position = origin + dir.Unit * 2, Normal = dir.Unit, Distance = 2 }
@@ -1326,17 +1268,33 @@ do
 		local function yAtPitch(key: string, degrees: number): number
 			local window = LaserScan.window(scanClasses, SeoulShowPlan.Production.Names.LaserAim, rowOf[key].Aim)
 			assert(window ~= nil, key)
-			return (math.rad(degrees) - window.low) / (window.high - window.low)
+			local lens = models[key]:FindFirstChild(R.Lens)
+			local o = lens.CFrame * lens:FindFirstChild(R.Origin).Position
+			local prod = SeoulShowPlan.Production
+			local centre = prod.Spots.Floor.Centre
+			local low = LaserScan.lowest(
+				o.X,
+				o.Y,
+				o.Z,
+				LaserScan.bearing(o.X, o.Z, centre.x, centre.y),
+				centre.x,
+				centre.y,
+				prod.LaserWall.R,
+				SeoulShowPlan.Root.z + prod.LaserWall.Z
+			)
+			return ((math.rad(degrees) - low) / (window.high - low)) ^ (1 / window.curve)
 		end
 		local function isRing(part: any): boolean
 			local chunk = if part ~= nil then part.Parent else nil
 			return chunk ~= nil and string.sub(chunk.Name, 1, #RING_CHUNK) == RING_CHUNK and chunk.Parent == frameSteel
 		end
 		-- every beam of the laser ends at the distance
-		local function endsAt(key: string, at: number): boolean
+		local BAND_NEAR = 2 -- studs: a ring's chords and lines hang a little under the band the plan gives
+		local function endsAt(key: string, at: number, within: number?): boolean
+			local near = if within ~= nil then within else laserValues.step + 1e-3
 			for k = 1, BEAMS do
 				local o, now = laserEnd(key, k)
-				if math.abs((now - o).Magnitude - at) > laserValues.step + 1e-3 then
+				if math.abs((now - o).Magnitude - at) > near then
 					return false
 				end
 			end
@@ -1373,9 +1331,11 @@ do
 		-- the stadium's aim on the real values: a look's rest aims below level, a Down lens never rises into its own band, and
 		-- a roof sweep's top takes a pylon lens over the rings
 		local rest = Kit.ShowVenues.hanmadang.Show.Lasers.baseTilt
-		for _, window in { scanClasses.out, scanClasses.down, scanClasses.inward } do
-			check(LaserScan.pitch(window, rest) < 0, "a look's rest aims every class below level")
+		local allLow = true
+		for _, key in laserKeys do
+			allLow = allLow and yAtPitch(key, 0) > rest
 		end
+		check(allLow, "a look's rest aims every laser below level")
 		local ringDown: string? = nil
 		for _, key in laserKeys do
 			if rowOf[key].Aim == SeoulShowPlan.Production.Names.LaserAim.Down then
@@ -1388,6 +1348,10 @@ do
 		check(not isRing(downHit), "a Down laser at the top of its tilt doesn't stop on a ring")
 		local roofHit = castOnSteel(pylonOut, 1)
 		check(not isRing(roofHit), "a pylon laser at the top of its tilt clears the rings")
+		-- a ring not streamed in: with no hit the plan's band stops a ring laser's beam about where the built ring does. A
+		-- pylon lens's rising beam ends sooner, at the roof's ZMax
+		StadiumRig.render(rig, scanFrame(0, yAtPitch(ringOut, RING_FAR_PITCH)), colours, laserValues.refresh)
+		check(endsAt(ringOut, farAt, BAND_NEAR), "with no hit a ring laser's beam stops at the plan's ring")
 	end
 	steelStops()
 end
@@ -1461,9 +1425,9 @@ do
 		"with no plan the rig and every compound are excluded, there is no limit, warned once"
 	)
 end
--- end height: every point stays at or over LaserMinZ, at any x and y and wherever a hit lands past it
+-- end height: every point stays over the floor, at any x and y: hits short of it, then no hit, where the limit ends a beam
 local steady = true
-for _, hitAt in { 2, 40, 500 } do
+for _, hitAt in { 2, 40, math.huge } do
 	laserHit = function(origin: any, dir: any): any
 		if hitAt >= dir.Magnitude then
 			return nil
@@ -1476,14 +1440,14 @@ for _, hitAt in { 2, 40, 500 } do
 			for _, key in laserKeys do
 				for k = 1, BEAMS do
 					local _, now = laserEnd(key, k)
-					steady = steady and now.Y >= MIN_Y - 1e-3
+					steady = steady and now.Y >= LASER_FLOOR_Y - 1e-3
 				end
 			end
 		end
 	end
 end
 laserHit = nil
-check(steady, "no end lies under LaserMinZ, at any x and y")
+check(steady, "no end lies under the floor, at any x and y")
 StadiumRig.render(rig, fanFrame(), colours, 1)
 
 Mock.clearWarnings()
@@ -2559,7 +2523,8 @@ local function runFarRing()
 					end
 					return poolShown(carrier)
 						and math.abs(
-								quadOf(carrier).Transparency.Keypoints[1].Value - ConeShape.transparency(B.PatchT, shown)
+								quadOf(carrier).Transparency.Keypoints[1].Value
+									- ConeShape.transparency(B.PatchT, shown)
 							)
 							< EPS
 				end)
@@ -4812,6 +4777,218 @@ local function baselineLasers()
 	check(runSession(venue) == 0, "with no state (reduce motion, no grid) the session's lasers stay dark")
 end
 baselineLasers()
+
+do
+	-- the strobe lights' own flashes where the bus's strobe is nil: ECLIPSE's rule, through the real session and head levels
+	local function strobesOwn()
+		local DROP_AT, DT = 20, 1 / 60
+		local DROP_SECONDS, FLASH_ON = Kit.Detail.DROP_TIME, Kit.Detail.FLASH_ON
+		local MAX_RATE = venue.Show.Flash.MaxRate
+		local GAP = 1 / MAX_RATE
+		local EPS = 1e-6
+		local SLOW_BEAT = 0.5
+		local cues = { { t = DROP_AT, kind = ClubRave.CUE.DROP, peak = false } }
+		-- the session's levels run this grid and hard set; the track is otherwise unknown to them
+		local grid = { cues = cues, anchor = 0, beatLen = SLOW_BEAT }
+		local hard = false
+		local realWrite = levelsSeen.write
+		levelsSeen.write = function(
+			h: any,
+			target: any,
+			key: any,
+			t: number,
+			swell: number,
+			calm: boolean,
+			event: boolean
+		)
+			h.grids[TRACK] = grid
+			h.deps.hard = if hard then { [TRACK] = true } else {}
+			realWrite(h, target, key, t, swell, calm, event)
+		end
+		local lights: { any } = {}
+		for _, l in bars do
+			for _, child in l.part:GetChildren() do
+				if child:IsA(Kit.Light.ClubStrobe.class) then
+					table.insert(lights, child)
+				end
+			end
+		end
+		check(#lights > 0, "strobes' own: the bars' lights found")
+		local function allAre(on: boolean): boolean
+			for _, light in lights do
+				if light.Enabled ~= on then
+					return false
+				end
+			end
+			return true
+		end
+		local BASELINE: any = { heads = {}, headCount = 0, room = nil, row = nil, accent = ACCENT_A, energy = 0 }
+		-- runs the session from song time from to upto with no room row: { starts, seconds lit each, mixed lights seen }
+		local function run(v: any, from: number, upto: number, shown: any, dt: number?): any
+			local step = if dt ~= nil then dt else DT
+			local session = startLeds(v, handle)
+			local starts, spans, mixed = {}, {}, false
+			local t, was, began = from, false, 0
+			while t < upto do
+				music.TimePosition = t
+				frame = shown
+				render:Fire(step)
+				local on = allAre(true)
+				mixed = mixed or (not on and not allAre(false))
+				if on and not was then
+					table.insert(starts, t)
+					began = t
+				elseif was and not on then
+					table.insert(spans, t - began)
+				end
+				was = on
+				t += step
+			end
+			session.scope:clean()
+			session.release()
+			check(allAre(false), "strobes' own: the session's stop leaves every light off")
+			return { starts = starts, spans = spans, mixed = mixed }
+		end
+		local function closest(starts: { number }): number
+			local least = math.huge
+			for i = 2, #starts do
+				least = math.min(least, starts[i] - starts[i - 1])
+			end
+			return least
+		end
+		local function longest(spans: { number }): number
+			local most = 0
+			for _, span in spans do
+				most = math.max(most, span)
+			end
+			return most
+		end
+		-- the most flash starts inside any one second
+		local function busiest(starts: { number }): number
+			local most = 0
+			for i, at in starts do
+				local inside = 0
+				for j = i, #starts do
+					inside += if starts[j] < at + 1 then 1 else 0
+				end
+				most = math.max(most, inside)
+			end
+			return most
+		end
+		localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
+		forceBoost = nil
+
+		-- the rule alone: the bus's true or false decides, nil leaves the own flash but for calm and any staff cue
+		local litRule = modules.StadiumStrobes.lit
+		check(litRule(nil, nil, false, true) == true, "lit: nil on the bus shows the own flash")
+		check(litRule(nil, nil, false, false) == false, "lit: nil on the bus and no flash is off")
+		check(litRule(false, nil, false, true) == false, "lit: the bus's false wins over the own flash")
+		check(litRule(true, nil, false, false) == true, "lit: the bus's true wins with no own flash")
+		check(litRule(nil, nil, true, true) == false, "lit: calm holds the own flash off")
+		check(litRule(nil, { lit = false }, false, true) == false, "lit: a dark cue holds the own flash off")
+		check(litRule(nil, {}, false, true) == false, "lit: a cue with no lit holds the own flash off")
+
+		-- a drop at Club, where no level's beat flash joins: flashes from its time through its drop seconds, then none
+		local club = run(venue, DROP_AT - 2, DROP_AT + DROP_SECONDS + 2, BASELINE)
+		check(#club.starts > 0 and not club.mixed, `a drop at Club flashes every light together ({#club.starts})`)
+		check(
+			club.starts[1] >= DROP_AT - EPS and club.starts[1] < DROP_AT + DT + EPS,
+			`the first flash stands on the drop's time ({club.starts[1]})`
+		)
+		local lastClub = club.starts[#club.starts]
+		check(
+			lastClub < DROP_AT + DROP_SECONDS and lastClub > DROP_AT + DROP_SECONDS - 2 * GAP,
+			`the flashes run the whole drop time and stop there ({lastClub})`
+		)
+		check(
+			#club.starts >= math.floor(DROP_SECONDS / (GAP + DT)) and #club.starts <= DROP_SECONDS * MAX_RATE + 1,
+			`a drop strobes at about the cap ({#club.starts} flashes in {DROP_SECONDS} s)`
+		)
+		check(longest(club.spans) <= FLASH_ON + DT + EPS, `each flash holds its flash-on time ({longest(club.spans)})`)
+
+		-- at Rave past the drop's time: the level's flash keys alone, one each FlashEvery beats through FlashBeats
+		hard = true
+		local L = Kit.ClubLife.Rave.Levels.Rave
+		local pastDrop = DROP_AT + DROP_SECONDS
+		local flashesEnd = DROP_AT + L.FlashBeats * SLOW_BEAT
+		local rave = run(venue, pastDrop, flashesEnd + 2, BASELINE)
+		local expected = {}
+		local beat = DROP_SECONDS / SLOW_BEAT
+		while beat < L.FlashBeats do
+			if beat % L.FlashEvery == 0 then
+				table.insert(expected, DROP_AT + beat * SLOW_BEAT)
+			end
+			beat += 1
+		end
+		check(
+			#expected > 0 and #rave.starts == #expected,
+			`one flash a flash key at Rave ({#rave.starts} of {#expected})`
+		)
+		local onKeys = true
+		for i, at in expected do
+			onKeys = onKeys and rave.starts[i] ~= nil and math.abs(rave.starts[i] - at) <= DT + EPS
+		end
+		check(onKeys, "each flash stands on its flash key's beat")
+		check(
+			longest(rave.spans) <= FLASH_ON + DT + EPS,
+			`a beat flash holds its flash-on time ({longest(rave.spans)})`
+		)
+
+		-- the rate: keys far faster than the cap (the grid's beat shorter than the gap), at three frame rates
+		grid.beatLen = GAP / 4
+		for _, step in { 1 / 240, 1 / 60, 1 / 25 } do
+			local fast = run(venue, DROP_AT - 1, DROP_AT + DROP_SECONDS + 4, BASELINE, step)
+			check(
+				#fast.starts > 1 and closest(fast.starts) >= GAP - EPS,
+				`flashes at least the gap apart ({closest(fast.starts)})`
+			)
+			check(busiest(fast.starts) <= MAX_RATE + 1, `at most the flash rate in any second ({busiest(fast.starts)})`)
+		end
+		grid.beatLen = SLOW_BEAT
+
+		-- the bus's false wins over a drop and its true over no drop
+		local noFlash = roomFrame(1, 0, ACCENT_A)
+		check(#run(venue, DROP_AT, DROP_AT + 1, noFlash).starts == 0, "the bus's false holds them off through a drop")
+		check(bus.strobe == nil, "and the stop clears the bus")
+		local flashing = roomFrame(1, 0, ACCENT_A)
+		flashing.room.strobe = 0.5
+		local held = run(venue, DROP_AT - 2, DROP_AT - 1, flashing)
+		check(#held.starts == 1 and #held.spans == 0, "the bus's true holds them on, off any drop")
+
+		-- reduce motion, a staff cue and the Strobes switch
+		localPlayer:SetAttribute(Kit.House.ReduceMotion, true)
+		check(#run(venue, DROP_AT, DROP_AT + 1, BASELINE).starts == 0, "reduce motion: no flash through a drop")
+		localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
+		cueCalls.over = { dark = true, hold = false, lit = false }
+		check(#run(venue, DROP_AT, DROP_AT + 1, BASELINE).starts == 0, "a dark cue: no flash through a drop")
+		cueCalls.over = { dark = false, hold = false, lit = nil, lasers = {} }
+		check(#run(venue, DROP_AT, DROP_AT + 1, BASELINE).starts == 0, "a cue with no lit: no flash through a drop")
+		cueCalls.over = nil
+		local switchedOff = table.clone(venue)
+		switchedOff.Show = table.clone(venue.Show)
+		switchedOff.Show.Families = table.clone(venue.Show.Families)
+		switchedOff.Show.Families.Strobes = false
+		check(
+			#run(switchedOff, DROP_AT, DROP_AT + 1, BASELINE).starts == 0,
+			"the Strobes switch off: no flash through a drop"
+		)
+
+		-- writes only on a change: a light moved by hand stays through a frame that keeps the state
+		local session = startLeds(venue, handle)
+		frame = BASELINE
+		music.TimePosition = DROP_AT - 2
+		render:Fire(DT)
+		lights[1].Enabled = true
+		render:Fire(DT)
+		check(lights[1].Enabled == true, "an unchanged off frame writes no light")
+		lights[1].Enabled = false
+		session.scope:clean()
+		session.release()
+		hard = false
+		levelsSeen.write = realWrite
+	end
+	strobesOwn()
+end
 
 if failures > 0 then
 	error(`{failures} check(s) failed`)
