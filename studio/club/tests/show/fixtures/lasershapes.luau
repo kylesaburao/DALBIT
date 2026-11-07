@@ -10,9 +10,10 @@
 --                    -- Rig.Aims for the new sets
 --   ECLIPSE today    -- the stacks (Plan.CLUB_LASERS), the only live set, and the fixture's anchors
 --   ECLIPSE built    -- the stacks and the fixture's booth and wall sets, every set live
--- ECLIPSE's emitters are built here from the plan's tuples until RigRows has ECLIPSE's adapter (b1): a stack's lens at
--- Kit.Detail.LASER_MIN_Z facing the floor's centre, as the build stands it; a partner the same set's emitter nearest the
--- mirror image (Kit's Across rule); clusters the set, or a wall's face.
+-- ECLIPSE's emitters are built here from the plan's tuples until RigRows has ECLIPSE's adapter (b1): a stack's lens where
+-- Build places it (stackLens, the same sum Kit's ECLIPSE rig checks against the clearance band) facing the floor's
+-- centre; a partner the same set's emitter nearest the mirror image (Kit's Across rule); clusters the set, or a wall's
+-- face.
 local Fixture = require("./laserrig")
 local LaserAimWorld = require("../../../client/Show/Laser/LaserAimWorld")
 local LaserHeadroom = require("../../../client/Show/Laser/LaserHeadroom")
@@ -66,12 +67,14 @@ local Shapes = {}
 
 -- the spans with today's stadium classes' low opened to straight down: the reading in which a beam ends at its target
 -- and LaserHeadroom alone keeps it off the crowd, so the scan's lowest (a beam running on to its first hit) no longer
--- binds. The new sets' windows (Rig.Aims) stand as they are
+-- binds. Today's classes are those whose span comes from the scan (no Rig.Aims window, or one without a Low); the new
+-- sets' windows (Rig.Aims, with a Low) stand as they are
 function Shapes.openLow(emitters: { Emitter }, spans: { Span? }, rig: RigTypes.KitRig): { Span? }
 	local out: { Span? } = {}
 	for i, e in emitters do
 		local s = spans[i]
-		if s ~= nil and rig.Aims[e.aim] == nil then
+		local w = rig.Aims[e.aim]
+		if s ~= nil and (w == nil or w.Low == nil) then
 			out[i] = { centre = s.centre, pan = s.pan, low = -math.pi / 2, high = s.high }
 		else
 			out[i] = s
@@ -133,6 +136,12 @@ local function stadiumCases(Kit: any, warn: (string, string?) -> ()): { Case }
 	return { case("stadium today", true, today, rig), case("stadium built", false, built, builtRig) }
 end
 
+-- a stack's lens over the club's floor, as Build places it (Club.laser on a speaker stack's top over the DJ plinth: the
+-- base's yoke plate, then half the emitter)
+local function stackLens(Kit: any, Plan: any): number
+	return Plan.DJ_PLINTH + Plan.SPEAKER_H + Kit.Detail.HEAD_YOKE_T + Kit.Detail.LASER_H / 2
+end
+
 -- ECLIPSE's emitters from the plan's tuples (the header)
 local function eclipseEmitters(Kit: any, Plan: any): { Emitter }
 	local names: RigTypes.KitNames = Kit.LaserRigNames
@@ -155,10 +164,11 @@ local function eclipseEmitters(Kit: any, Plan: any): { Emitter }
 			stage = s.Stage,
 		})
 	end
+	local lens = stackLens(Kit, Plan)
 	for k, t in Plan.CLUB_LASERS do
 		local x, y = t[TUPLE.X], t[TUPLE.Y]
 		local yaw = math.atan2(floor[TUPLE.Y] - y, floor[TUPLE.X] - x)
-		add(names.Set.Stacks, names.Set.Stacks, k, x, y, Kit.Detail.LASER_MIN_Z, yaw)
+		add(names.Set.Stacks, names.Set.Stacks, k, x, y, lens, yaw)
 	end
 	for k, t in plan.CLUB_LASERS_BOOTH :: { { number } } do
 		add(names.Set.Booth, names.Set.Booth, k, t[TUPLE.X], t[TUPLE.Y], t[TUPLE.Z], math.rad(t[TUPLE.Yaw]))
