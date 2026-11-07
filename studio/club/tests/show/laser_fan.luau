@@ -7,8 +7,8 @@
 -- isn't written; the lens follows the beams by ECLIPSE's rule (level and accent), dark dims it, a bind during the show keeps
 -- what was built; rest puts ends, the lens and colours back and clears the memos. With no scan or no plan it warns and runs the
 -- built fan with y unread. On a scan (LaserScan): the pan at the bowl's centre for any built facing and any turned lens, x
--- and y through each class's window, the reach, the head clip at full down tilt (the end at LaserMinZ, still sweeping, a
--- hit past it ignored, a nearer hit shortening), a y alone casting, no write on a still beam before the refresh; a row with
+-- and y through each class's window, the reach, the lowest aim at the plan's LaserWall at full down tilt (still sweeping,
+-- a nearer hit shortening), a y alone casting, no write on a still beam before the refresh; a row with
 -- no class warns and runs its built fan; LaserScan.window's classes.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_fan.luau studio/club/client/LaserFan.luau studio/club/client/LaserSystem.luau studio/club/client/BeamCast.luau
@@ -336,6 +336,7 @@ end
 
 -- the limit: only with no hit, and it shortens
 local limit = BeamLimit.new({
+	rings = {},
 	polygons = {},
 	zMax = 1000,
 	ground = 0,
@@ -348,6 +349,7 @@ local limit = BeamLimit.new({
 	zTop = 2000,
 })
 local limited = newFan(table.freeze({
+	bands = limit.bands,
 	polygons = limit.polygons,
 	inside = limit.inside,
 	centreX = limit.centreX,
@@ -368,9 +370,9 @@ check(near(lengthOf(limitedBeams[1]), FULL - 1), "a hit past the limit is the hi
 -- ---------------------------------------------------------------- the scan
 local rad = math.rad
 local CLASSES: LaserScan.Classes = {
-	out = { pan = rad(60), low = rad(-10), high = rad(40) },
-	down = { pan = rad(60), low = rad(-30), high = rad(30) },
-	inward = { pan = rad(45), low = rad(-5), high = rad(35) },
+	out = { pan = rad(60), high = rad(40), curve = 1 },
+	down = { pan = rad(60), high = rad(30), curve = 1 },
+	inward = { pan = rad(45), high = rad(35), curve = 1 },
 }
 local NAMES: LaserScan.Names = { Out = "O", Wall = "W", Speaker = "S", Down = "D" }
 check(
@@ -382,14 +384,16 @@ check(
 	"each aim names its class's window, an unknown one none"
 )
 check(
-	near(LaserScan.pitch(CLASSES.out, 0), rad(-10))
-		and near(LaserScan.pitch(CLASSES.out, 1), rad(40))
-		and near(LaserScan.pitch(CLASSES.out, 0.5), rad(15)),
-	"y runs from the window's low to its high"
+	near(LaserScan.pitch(CLASSES.out, rad(-10), 0), rad(-10))
+		and near(LaserScan.pitch(CLASSES.out, rad(-10), 1), rad(40))
+		and near(LaserScan.pitch(CLASSES.out, rad(-10), 0.5), rad(15))
+		and near(LaserScan.pitch({ pan = 0, high = rad(40), curve = 2 }, rad(-10), 0.5), rad(2.5))
+		and near(LaserScan.pitch({ pan = 0, high = rad(-20), curve = 1 }, rad(-10), 0.5), rad(-10)),
+	"y climbs from the low to the window's high by its curve, and a high under the low holds at the low"
 )
--- the bowl's centre: 100 along plan +y (world -Z) of AT, so the bearing is a quarter turn; LaserMinZ under AT, ground 0
+-- the bowl's centre: 100 along plan +y (world -Z) of AT, so the bearing is a quarter turn
 local REACH_SCAN = 200
-local MIN_Z = AT.Y - 15
+local WALL_R = 200
 local PLAN: LaserScan.Plan = {
 	Root = { z = 0 },
 	Production = {
@@ -402,11 +406,8 @@ local PLAN: LaserScan.Plan = {
 			{ BindingKey = "NoClass", Aim = "?" },
 		},
 		Spots = { Floor = { Centre = { x = AT.X, y = -AT.Z + 100 } } },
-		LaserMinZ = MIN_Z,
-		-- a landing 40 along plan x of the lens, its head height just over the lens: own or another's, the same
-		Landings = {
-			{ C = { x = AT.X + 40, y = -AT.Z, z = 0 }, S = { x = 4, y = 4, z = 0 }, Yaw = 0, Limit = AT.Y + 5 },
-		},
+		-- the wall 200 from the centre: 300 straight on from the lens, whose lowest aim there is 10 degrees down
+		LaserWall = { R = WALL_R, Z = AT.Y - (WALL_R + 100) * math.tan(rad(10)) },
 	},
 }
 local SCAN_VALUES = table.clone(VALUES) :: any
@@ -478,64 +479,30 @@ check(
 	near(bearingOf(dSpeaker), QUARTER + rad(45)) and near(math.asin(dSpeaker.Y), rad(35)),
 	"a Speaker laser has the inward window and pans off its speaker"
 )
--- the head clip: LaserMinZ with no hit and with a hit past it; a nearer hit stops first
-LaserFan.write(scanFan, down, scanFrame(0.3, 0), colours, 1 / 60)
-local clip = 15 / math.sin(rad(30))
-local _, clipped = worldOf(downModel:FindFirstChild(R.Lens), downBeams[1])
-check(near(clipped, clip), "at full down tilt a beam ends at LaserMinZ")
+-- the lowest aim: its line meets the wall at the wall's height, on any yaw; it runs the reach with no hit, a nearer hit
+-- stops it, and it still sweeps
+LaserFan.write(scanFan, down, scanFrame(0, 0), colours, 1 / 60)
+local dLow, downRun = worldOf(downModel:FindFirstChild(R.Lens), downBeams[1])
+check(near(math.asin(dLow.Y), rad(-10)) and near(downRun, REACH_SCAN), "at y 0 a beam aims at the wall's top, 10 down")
+LaserFan.write(scanFan, down, scanFrame(1, 0), colours, 1 / 60)
+local dAside = worldOf(downModel:FindFirstChild(R.Lens), downBeams[1])
+check(math.asin(dAside.Y) < rad(-10), "panned aside the wall is nearer, so the aim is steeper")
+check(near(LaserScan.lowest(300, 0, 0, 0, 0, 0, WALL_R, 0), 0), "a lens past the wall aims no lower than level")
 local rays: { number } = {}
 rawset(Mock.workspace, "Raycast", function(_, from: any, ray: any, _: any): any
 	table.insert(rays, ray.Magnitude)
 	return if hitAt ~= nil and hitAt <= ray.Magnitude then { Position = from + ray.Unit * hitAt } else nil
 end)
-hitAt = clip + 50
-LaserFan.write(scanFan, down, scanFrame(0.31, 0), colours, 1 / 60)
-local _, pastHit = worldOf(downModel:FindFirstChild(R.Lens), downBeams[1])
-check(
-	near(pastHit, clip) and near(rays[1], clip),
-	"the cast runs only to the clip, so a hit past it can't take the beam under"
-)
 hitAt = 7
 LaserFan.write(scanFan, down, scanFrame(0.32, 0), colours, 1 / 60)
 local _, nearHit = worldOf(downModel:FindFirstChild(R.Lens), downBeams[1])
-check(near(nearHit, 7), "a hit before the clip shortens the beam at the new aim")
+check(near(nearHit, 7) and near(rays[1], REACH_SCAN), "the cast runs the reach and a hit shortens the beam")
 hitAt = nil
 LaserFan.write(scanFan, down, scanFrame(0.33, 0), colours, 1 / 60)
 local before1 = downBeams[1].Attachment1.Position
 LaserFan.write(scanFan, down, scanFrame(0.7, 0), colours, 1 / 60)
 local after1 = downBeams[1].Attachment1.Position
-check(
-	near(after1.Y, before1.Y) and (after1 - before1).Magnitude > 1,
-	"a clipped beam keeps sweeping at the clip's height"
-)
--- a landing: the beam that would cross its head height ends at its edge, and a raised one passes it. An Out window a
--- quarter turn wide reaches the box's bearing at x -1
-local wide = LaserFan.new({
-	values = (function(): any
-		local v = table.clone(SCAN_VALUES) :: any
-		v.scan = {
-			out = { pan = QUARTER, low = 0, high = rad(45) },
-			down = CLASSES.down,
-			inward = CLASSES.inward,
-		}
-		return v
-	end)(),
-	seq = seq,
-	paramsFor = function(_: string): any
-		return PARAMS
-	end,
-	plan = PLAN,
-	warn = warnOnce,
-})
-local wideModel, wideBeams = laser("ScanO")
-local w = LaserFan.bind(wide, wideModel)
-hitAt = nil
-LaserFan.write(wide, w, scanFrame(-1, 0), colours, 1 / 60)
-local _, atLanding = worldOf(wideModel:FindFirstChild(R.Lens), wideBeams[1])
-check(near(atLanding, 38), "a level beam at a landing ends at its edge")
-LaserFan.write(wide, w, scanFrame(-1, 1), colours, 1 / 60)
-local _, overLanding = worldOf(wideModel:FindFirstChild(R.Lens), wideBeams[1])
-check(overLanding > 38 + 1, "a beam over the landing's head height passes it")
+check((after1 - before1).Magnitude > 1, "a beam at its lowest aim keeps sweeping")
 -- casts: y alone casts; a still beam writes nothing before the refresh, and casts at it; rest forgets y
 table.clear(rays)
 LaserFan.write(scanFan, s, scanFrame(0.5, 0.75), colours, 1 / 60)

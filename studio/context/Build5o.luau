@@ -1,3 +1,4 @@
+--!strict
 -- Phase 5o's place build (docs/detail-notes/5o/place-runbook.md): the builder runs it in Edit through execute_luau;
 -- nothing requires it at server start. require caches a module per instance for the whole Edit session, so the build
 -- runs from a fresh tree: a Folder holding clones of ServerStorage.DalbitBuild and ServerStorage.DalbitContext,
@@ -21,13 +22,16 @@
 -- Build5o.spawn(kind, folder) runs one of them in its own thread so each Studio call stays short, and
 -- Build5o.status(kind) reports it (the job lives in _G.Build5oJobs, which persists between execute_luau calls).
 -- Build5o.swap(kind, built) moves the live model to ServerStorage as a backup and parents the new one where it is
--- expected (Kit.Lifts.Floors' lobby paths; for seoul, Workspace), a chunk per write with a task.wait() after each.
+-- expected (Kit.Lifts.Floors' lobby paths; for seoul, Workspace). Every kind moves through SwapMover, its limit its own
+-- plan's chunk plus Kit.SeoulSwap.overCap (limitOf below): no single write and no stretch between yields carries more,
+-- across every tree of the swap.
 -- Build5o.settings() sets Workspace.FallenPartsDestroyHeight from ContextPlan.FALL_Z.
 -- Nothing here runs long without a yield (the user's rule): the constructors yield after every chunk (Kit.chunk's
--- flush), the swap after every write, the counts after every chunk's worth of parts.
+-- flush), the swap whenever a stretch would pass its limit (SwapMover), the counts after every chunk's worth of parts.
 -- Mirror of studio/context/Build5o.luau in the project folder (ServerStorage.DalbitContext.Build5o).
 local ServerStorage = game:GetService("ServerStorage")
 local DalbitBuild = require(script.Parent.BuildRoot)
+local SwapMover = require("./SwapMover")
 -- this DalbitContext (the constructors) and the folder holding it, held while the module lives (a module required from
 -- an unparented clone can lose script.Parent once nothing holds the clone; TOOLING, phase 5a)
 local Modules = script.Parent
@@ -57,9 +61,9 @@ local JOB = table.freeze({
 	failed = "failed",
 })
 
--- the Kit the constructors require
+-- the Kit the constructors require, in the DalbitBuild beside this DalbitContext (BuildRoot's first choice)
 local function kit()
-	return require(DalbitBuild.Kit)
+	return require(script.Parent.Parent.DalbitBuild.Kit)
 end
 
 -- The district's root (the street lobby's path starts at it) and the Sky Garden's model (the one lobby path under the
@@ -79,16 +83,10 @@ local function rootNames()
 	return street[1], garden
 end
 
--- The parts one write may carry: the largest chunk a 5o constructor builds (SkyGardenPlan.CHUNK, the brief's about
--- 1,000), so every constructor's chunk moves whole.
-local function chunkSize()
-	return require(Modules.SkyGardenPlan).CHUNK
-end
-
--- Calls fn on every descendant of root, yielding (task.wait) after each chunk's worth of them, so no Studio call runs
--- long without a yield (the user's rule).
-local function walk(root, fn)
-	local cap = chunkSize()
+-- Calls fn on every descendant of root, yielding (task.wait) after each SkyGardenPlan.CHUNK of them, so no Studio call
+-- runs long without a yield (the user's rule).
+local function walk(root: Instance, fn: (Instance) -> ())
+	local cap = require("./SkyGardenPlan").CHUNK
 	for i, d in root:GetDescendants() do
 		fn(d)
 		if i % cap == 0 then
@@ -99,10 +97,19 @@ end
 
 -- Counts under root, one line: parts, lights, structural (marked by Kit.structural), locked, unanchored, seats,
 -- models, scripts (client motion and sound scripts cloned in) and audio players.
-function Build5o.counts(root)
+function Build5o.counts(root: Instance): string
 	local mark = kit().STRUCTURAL
-	local n = { parts = 0, lights = 0, structural = 0, locked = 0, unanchored = 0, seats = 0, models = 0, scripts = 0,
-		audio = 0 }
+	local n = {
+		parts = 0,
+		lights = 0,
+		structural = 0,
+		locked = 0,
+		unanchored = 0,
+		seats = 0,
+		models = 0,
+		scripts = 0,
+		audio = 0,
+	}
 	walk(root, function(d)
 		if d:IsA("BasePart") then
 			n.parts += 1
@@ -128,14 +135,25 @@ function Build5o.counts(root)
 			n.audio += 1
 		end
 	end)
-	return string.format("%s parts %d lights %d structural %d locked %d unanchored %d seats %d models %d scripts %d "
-		.. "audio players %d", root:GetFullName(), n.parts, n.lights, n.structural, n.locked, n.unanchored, n.seats,
-		n.models, n.scripts, n.audio)
+	return string.format(
+		"%s parts %d lights %d structural %d locked %d unanchored %d seats %d models %d scripts %d "
+			.. "audio players %d",
+		root:GetFullName(),
+		n.parts,
+		n.lights,
+		n.structural,
+		n.locked,
+		n.unanchored,
+		n.seats,
+		n.models,
+		n.scripts,
+		n.audio
+	)
 end
 
 -- A new Folder holding clones of ServerStorage.DalbitBuild and ServerStorage.DalbitContext, unparented: a fresh tree
 -- to require Build5o from (header). The caller holds it in _G.
-function Build5o.fresh()
+function Build5o.fresh(): Folder
 	local tree = Instance.new("Folder")
 	tree.Name = "Build5oTree"
 	ServerStorage.DalbitBuild:Clone().Parent = tree
@@ -145,40 +163,48 @@ end
 
 -- The DalbitBuild the constructors build with: "fresh clone <path>" when it is the clone beside this DalbitContext
 -- outside the DataModel, else "live <path>" (cached for the Edit session: require Build5o from a fresh tree, header).
-function Build5o.kit()
+function Build5o.kit(): string
 	local fresh = DalbitBuild.Parent == Tree and not DalbitBuild:IsDescendantOf(game)
 	return (fresh and "fresh clone " or "live ") .. DalbitBuild:GetFullName()
 end
 
 -- ---------------------------------------------------------------- builds (unparented)
-function Build5o.context(folder)
+function Build5o.context(folder: Instance): string
 	require(Modules.Context).build(folder)
 	return Build5o.counts(folder)
 end
 
-function Build5o.district(folder)
+function Build5o.district(folder: Instance): string
 	require(Modules.District).build(folder)
 	return Build5o.counts(folder)
 end
 
 -- The Sky Garden model SkyGarden.build makes inside folder.
-function Build5o.garden(folder)
+function Build5o.garden(folder: Instance): string
 	return Build5o.counts(require(Modules.SkyGarden).build(folder))
 end
 
 -- The Seoul development's root model SeoulBuild.build makes inside folder.
-function Build5o.seoul(folder)
+function Build5o.seoul(folder: Instance): string
 	return Build5o.counts(require(Modules.SeoulBuild).build(folder))
 end
 
+-- The build function of each kind.
+local BUILDS: { [string]: (Instance) -> string } = table.freeze({
+	[KINDS.context] = Build5o.context,
+	[KINDS.district] = Build5o.district,
+	[KINDS.garden] = Build5o.garden,
+	[KINDS.seoul] = Build5o.seoul,
+})
+
 -- One build in its own thread: Build5o.spawn("district", folder), then Build5o.status("district") until it reads done.
-function Build5o.spawn(kind, folder)
-	assert(KINDS[kind] ~= nil, "Build5o.spawn: no build " .. tostring(kind))
+function Build5o.spawn(kind: string, folder: Instance): string
+	assert(BUILDS[kind] ~= nil, "Build5o.spawn: no build " .. tostring(kind))
 	_G.Build5oJobs = _G.Build5oJobs or {}
 	local job = { state = JOB.running, folder = folder, t0 = os.clock() }
 	_G.Build5oJobs[kind] = job
 	task.spawn(function()
-		local ok, res = pcall(Build5o[kind], folder)
+		local ok, res = pcall(BUILDS[kind], folder)
 		job.state = if ok then JOB.done else JOB.failed
 		job.result = res
 		job.seconds = os.clock() - job.t0
@@ -186,7 +212,7 @@ function Build5o.spawn(kind, folder)
 	return Build5o.status(kind)
 end
 
-function Build5o.status(kind)
+function Build5o.status(kind: string): string
 	local job = (_G.Build5oJobs or {})[kind]
 	if job == nil then
 		return kind .. ": no job"
@@ -204,63 +230,45 @@ function Build5o.status(kind)
 end
 
 -- ---------------------------------------------------------------- swap into the place
--- Moves inst into parent (nil: out of the DataModel) a chunk per write, with a task.wait() after each: a container holding more than cap parts and holding containers moves empty, its children
--- following one by one (a live one's children leave first); anything else (a constructor's chunk, a part) moves whole.
-local function partsIn(inst, cap)
-	local n = 0
-	for _, d in inst:GetDescendants() do
-		if d:IsA("BasePart") then
-			n += 1
-			if n > cap then
-				break
-			end
-		end
-	end
-	return n
+-- The limit of a kind's swap: its own plan's chunk (DistrictPlan's GROUND.D.chunk, SkyGardenPlan.CHUNK) plus
+-- Kit.SeoulSwap.overCap. The context's plan has no chunk value, so it takes SkyGardenPlan's.
+local function limitOf(kind: string): number
+	local chunk = if kind == KINDS.district
+		then require("./DistrictPlan").GROUND.D.chunk
+		else require("./SkyGardenPlan").CHUNK
+	return chunk + kit().SeoulSwap.overCap
 end
 
-local function holdsContainers(inst)
-	for _, c in inst:GetChildren() do
-		if c:IsA("Model") or c:IsA("Folder") then
-			return true
-		end
+-- What a swap moves when given built: built itself if it carries the name, else its child of that name.
+local function builtModel(built: Instance, name: string): Instance
+	if built.Name == name then
+		return built
 	end
-	return false
+	local child = built:FindFirstChild(name)
+	assert(child ~= nil, "Build5o.swap: no " .. name .. " model in what was built")
+	return child
 end
 
-local function live(inst)
-	return inst ~= nil and inst:IsDescendantOf(game)
+-- The seoul swap: SeoulBuild.swap's own, with built the root model or the folder Build5o.seoul built into.
+local function swapSeoul(built: Instance): string
+	local root = builtModel(built, require("./SeoulNames").Root)
+	assert(root:IsA("Model"), "Build5o.swap: the built " .. root.Name .. " isn't a Model")
+	return Build5o.counts(require("./SeoulBuild").swap(root))
 end
 
-local function move(inst, parent, cap)
-	if partsIn(inst, cap) <= cap or not holdsContainers(inst) then
-		inst.Parent = parent
-		task.wait()
-		return
+-- Where a kind's root goes: its parent and its name.
+local function placeOf(kind: string): (Instance, string)
+	local districtName, gardenName = rootNames()
+	if kind == KINDS.context then
+		return workspace, CONTEXT
+	elseif kind == KINDS.district then
+		return workspace, districtName
+	elseif kind == KINDS.garden then
+		local context = workspace:FindFirstChild(CONTEXT)
+		assert(context ~= nil, "Build5o.swap: no Workspace." .. CONTEXT .. " for the garden: swap the context first")
+		return context, gardenName
 	end
-	local kids = inst:GetChildren()
-	local primary = inst:IsA("Model") and inst.PrimaryPart or nil
-	for _, k in kids do
-		move(k, nil, cap)
-	end
-	inst.Parent = parent
-	task.wait()
-	for _, k in kids do
-		move(k, inst, cap)
-	end
-	if primary then
-		inst.PrimaryPart = primary
-	end
-end
-
--- The seoul swap: SeoulBuild.swap's own chunked move, with built the root model or the folder Build5o.seoul built into.
-local function swapSeoul(built)
-	local root = require(Modules.SeoulNames).Root
-	if built.Name ~= root then
-		built = built:FindFirstChild(root)
-	end
-	assert(built ~= nil, "Build5o.swap: no " .. root .. " model in what was built")
-	return Build5o.counts(require(Modules.SeoulBuild).swap(built))
+	error("Build5o.swap: no swap " .. tostring(kind))
 end
 
 -- Moves the live root to ServerStorage as a backup (refusing an existing one) and parents built in its place.
@@ -274,30 +282,24 @@ end
 --               SeoulBuild.swap, which backs the live one up as ServerStorage.DalbitSeoul<SeoulNames.BackupSuffix>
 --               and refuses a Workspace holding more than one root
 -- Returns the new root's counts.
-function Build5o.swap(kind, built)
+function Build5o.swap(kind: string, built: Instance): string
 	if kind == KINDS.seoul then
 		return swapSeoul(built)
 	end
-	local districtName, gardenName = rootNames()
-	local cap = chunkSize()
-	local parent, name
-	if kind == KINDS.context then
-		parent, name = workspace, CONTEXT
-	elseif kind == KINDS.district then
-		parent, name = workspace, districtName
-	elseif kind == KINDS.garden then
-		parent, name = workspace:FindFirstChild(CONTEXT), gardenName
-		assert(parent ~= nil, "Build5o.swap: no Workspace." .. CONTEXT .. " for the garden: swap the context first")
-		if built.Name ~= gardenName then
-			built = built:FindFirstChild(gardenName)
-		end
-		assert(built ~= nil, "Build5o.swap: no " .. gardenName .. " model in what was built")
-	else
-		error("Build5o.swap: no swap " .. tostring(kind))
+	local parent, name = placeOf(kind)
+	local _, gardenName = rootNames()
+	if kind == KINDS.garden then
+		built = builtModel(built, gardenName)
 	end
-	assert(not live(built), "Build5o.swap: the new " .. name .. " must be outside the DataModel (built by Build5o)")
+	assert(
+		not built:IsDescendantOf(game),
+		"Build5o.swap: the new " .. name .. " must be outside the DataModel (built by Build5o)"
+	)
+	local limit = limitOf(kind)
+	local builtMove = SwapMover.plan(built, limit)
+	local pace = SwapMover.pacer(limit)
 	local old = parent:FindFirstChild(name)
-	local keep = nil
+	local keep: SwapMover.Move? = nil
 	if old ~= nil then
 		local backup = name .. BACKUP
 		assert(
@@ -305,19 +307,25 @@ function Build5o.swap(kind, built)
 			"Build5o.swap: ServerStorage." .. backup .. " exists already: delete it or keep the live " .. name
 		)
 		if kind == KINDS.context then
-			keep = old:FindFirstChild(gardenName)
+			local garden = old:FindFirstChild(gardenName)
+			if garden ~= nil then
+				assert(
+					built:FindFirstChild(gardenName) == nil,
+					"Build5o.swap: the new context already holds a " .. gardenName
+				)
+				local gardenMove = SwapMover.plan(garden, limit)
+				SwapMover.run(gardenMove, nil, pace)
+				keep = gardenMove
+			end
 		end
-		if keep ~= nil then
-			move(keep, nil, cap)
-		end
+		local oldMove = SwapMover.plan(old, limit)
 		old.Name = backup
-		move(old, ServerStorage, cap)
+		SwapMover.run(oldMove, ServerStorage, pace)
 	end
 	built.Name = name
-	move(built, parent, cap)
+	SwapMover.run(builtMove, parent, pace)
 	if keep ~= nil then
-		assert(built:FindFirstChild(gardenName) == nil, "Build5o.swap: the new context already holds a " .. gardenName)
-		move(keep, built, cap)
+		SwapMover.run(keep, built, pace)
 	end
 	return Build5o.counts(built)
 end
@@ -326,18 +334,24 @@ end
 -- Workspace.FallenPartsDestroyHeight at ContextPlan.FALL_Z (context_plan.py: under the district's lowest floor), read
 -- back. execute_luau may not write every Workspace property: on a refusal it says so, for the user to set it in the
 -- Properties window.
-function Build5o.settings()
+function Build5o.settings(): string
 	local CP = require(Modules.ContextPlan)
 	local y = kit().world(0, 0, CP.FALL_Z).Y
 	local ok, err = pcall(function()
 		workspace.FallenPartsDestroyHeight = y
 	end)
 	if not ok then
-		return string.format("FallenPartsDestroyHeight not written (%s): set it to %s in Workspace's Properties", err,
-			tostring(y))
+		return string.format(
+			"FallenPartsDestroyHeight not written (%s): set it to %s in Workspace's Properties",
+			err,
+			tostring(y)
+		)
 	end
-	return string.format("FallenPartsDestroyHeight %s (ContextPlan.FALL_Z %s)", tostring(workspace.FallenPartsDestroyHeight),
-		tostring(CP.FALL_Z))
+	return string.format(
+		"FallenPartsDestroyHeight %s (ContextPlan.FALL_Z %s)",
+		tostring(workspace.FallenPartsDestroyHeight),
+		tostring(CP.FALL_Z)
+	)
 end
 
 return Build5o

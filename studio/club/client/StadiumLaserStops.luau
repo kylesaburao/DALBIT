@@ -28,7 +28,7 @@
 --   stops.limit: BeamLimit.Limit?
 -- Allocation per frame: none; the lists when streaming changes them. State: each Stops record's own; the module holds
 -- none. ModuleScript at ReplicatedStorage.DalbitClub.StadiumLaserStops. Mirror of
--- studio/club/client/StadiumLaserStops.luau. Test: studio/club/tests/stadium_render.luau.
+-- studio/club/client/StadiumLaserStops.luau. Test: studio/club/tests/stadium_render_lasers.luau.
 local BeamCast = require("./BeamCast")
 local BeamLimit = require("./BeamLimit")
 local StadiumRigNames = require("./StadiumRigNames")
@@ -41,6 +41,7 @@ export type Plan = {
 	Root: { z: number },
 	Production: {
 		Names: { Family: { Speaker: string } },
+		Rings: { BeamLimit.RingRow },
 		Fixtures: { { BindingKey: string, Pylon: number } },
 		Spots: { Floor: { Centre: { x: number, y: number }, Z: number } },
 	},
@@ -75,16 +76,17 @@ local StadiumLaserStops = {}
 -- the limit from the plan's dry zone and floor, or nil, warned
 local function limitOf(plan: Plan, dryZone: DryZone?, warn: Warn): BeamLimit.Limit?
 	if dryZone == nil then
-		warn("limit", "no DryZone module; an unstreamed roof or tower doesn't stop a laser's beam")
+		warn("limit", "no DryZone module; an unstreamed roof, tower or ring doesn't stop a laser's beam")
 		return nil
 	end
 	local roof = plan.Roof
 	if roof == nil then
-		warn("limit", "the plan has no Roof; an unstreamed roof or tower doesn't stop a laser's beam")
+		warn("limit", "the plan has no Roof; an unstreamed roof, tower or ring doesn't stop a laser's beam")
 		return nil
 	end
 	local floor = plan.Production.Spots.Floor
 	return BeamLimit.new({
+		rings = plan.Production.Rings,
 		polygons = roof.DryZone.Polygons,
 		zMax = roof.DryZone.ZMax,
 		zTop = roof.DryZone.ZTop,
