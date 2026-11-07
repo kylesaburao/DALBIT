@@ -279,6 +279,7 @@ local function roomOf(
 		flash = room.flash,
 		flashTolerance = room.flashTolerance,
 		headOnsets = headOnsets,
+		hard = config.set == ShowNames.SetKind.Hard,
 	})
 	if not ok then
 		warnOnce("the room's compile raised; the room keeps today's code", what .. ": " .. tostring(result))

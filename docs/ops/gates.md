@@ -35,7 +35,8 @@ and its two dumps, whose header reads `Usage:` or `Run by:` first). It prints `P
 and exits nonzero on a failure. `--list` names the suites; `--only` and
 `--skip` pick them by name or part of it; `python3 studio/gates/which_suites.py
 [<base-ref>]` lists the suites a diff's files and Kit fields reach, as a ready
-`--only` line. A suite that fails on main for a
+`--only` line, with a wider line for suites that may read a changed Kit key
+generically. A suite that fails on main for a
 reason outside the task goes in the script's `KNOWN` table with the reason
 (printed `KNOWN`, not failing the run) until its fix lands. Suites run in
 parallel on one machine-wide pool of thread slots, `/private/tmp/moonlight-full-suite.lock`

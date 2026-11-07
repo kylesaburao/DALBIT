@@ -387,7 +387,7 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 			else nil
 		local base = baseFrames(baseLasers, levels, frame, over, pos, dt)
 		local beat = if levels ~= nil then VenueHeadLevels.beat(levels) else nil
-		StadiumRig.render(rig, frame, colours, dt, over, boost, moment, base, beat)
+		StadiumRig.render(rig, frame, colours, dt, over, boost, moment, base, beat, calm)
 		local level = VenueLevel.step(ledLevel, track, energy, dt, Kit.Detail.LED_SMOOTH)
 		local hit = VenueLevel.hit(
 			ledHit,
@@ -465,6 +465,7 @@ local function build(deps: Deps, show: RaveRigVenue.Handle, parts: RigSession.Pa
 		lasers = lasers,
 		cones = cones,
 		headCap = VenueBeams.headCap(beams),
+		groupStep = beams.laserStepBeats,
 		plan = if plan ~= nil then plan :: StadiumRig.Plan else nil,
 		dryZone = RigStadiumSetup.dryZoneOf(deps),
 		bodies = RigStadiumSetup.bodiesOf(deps.venue),

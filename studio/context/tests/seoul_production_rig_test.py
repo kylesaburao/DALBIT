@@ -162,6 +162,31 @@ def check_underside_breaks():
     fin = sr.FIELDS[sr.KEY_PARTS].index("finish")
     lines = [i for i in range(1, rs.count() + 1) if rs.part(i)[fin] == LIT and rs.source(i) == ring["Id"]]
     check("underside_rows writes the split line", len(lines) == ring["Segments"] + 1, str(len(lines)))
+    check("underside lines are RING_LINE_W square",
+          all(abs(rs.part(i)[COL[c]] - rig.RING_LINE_W) <= TOL for i in lines for c in ("sy", "sz")))
+
+
+def check_free_runs():
+    """free_runs: the stretches left between cuts, in order, the short ones dropped."""
+    check("free_runs: no cut leaves the whole", rig.free_runs(-5, 5, [], 1) == [(-5, 5)])
+    check("free_runs: cuts in any order", rig.free_runs(-5, 5, [(2, 3), (-3, -2)], 1) == [(-5, -3), (-2, 2), (3, 5)])
+    check("free_runs: a short remnant dropped", rig.free_runs(-5, 5, [(-4.5, 0)], 1) == [(0, 5)])
+    check("free_runs: overlapping cuts", rig.free_runs(-5, 5, [(-1, 1), (0, 2)], 1) == [(-5, -1), (2, 5)])
+    check("free_runs: a cut past the end", rig.free_runs(-5, 5, [(4, 7)], 1) == [(-5, 4)])
+    check("free_runs: all taken", rig.free_runs(-5, 5, [(-6, 6)], 1) == [])
+
+
+def check_line_widths():
+    """The underside lines take RING_LINE_W; the column strips and COLUMN_PROUD stay on LIT_W."""
+    check("RING_LINE_W is three LIT_W", rig.RING_LINE_W == 3 * rig.LIT_W)
+    check("LIT_W stays the column strips' width, under RING_LINE_W", rig.LIT_W < rig.RING_LINE_W)
+    check("COLUMN_PROUD doesn't read the ring lines' width",
+          rig.COLUMN_PROUD == max(rig.SPLICE_T + rig.SPLICE_BOLT_L, rig.LIT_W / 2, rig.CAP_OVERHANG))
+    column = box("rigging.portal_column.001", (0, 0, 50), (10, 10, 100), 0)
+    specs = rig.column_parts((column["Id"], tuple(column["C"]), tuple(column["S"]), 0), 100.0, P + "Fin", LIT)
+    lit = [s[3] for s in specs if s[0] == rig.SPEC_PART and s[6] == LIT]
+    check("column strips are LIT_W square", len(lit) == COLUMN_STRIPS and all(s[:2] == (rig.LIT_W, rig.LIT_W)
+                                                                               for s in lit), repr(lit[:1]))
 
 
 def check_members(rs, tables, report, tag):
@@ -362,6 +387,8 @@ def check_envelopes(rs, tables, tag):
 
 
 def main():
+    check_free_runs()
+    check_line_widths()
     rs, tables, report = run(lit=True)
     check_members(rs, tables, report, "lit")
     check_rings(tables, report, "lit")

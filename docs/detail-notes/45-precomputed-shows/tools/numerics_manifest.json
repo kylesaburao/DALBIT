@@ -1012,12 +1012,12 @@
   ],
   "dependencies": {
     "docs/detail-notes/45-precomputed-shows/tools/extract_numerics.luau": "54d4a7766e8ba7c87e383d3d8fae0b115f1d263e73dc26960c0b078215953d21",
-    "docs/detail-notes/45-precomputed-shows/tools/generate.py": "fea8b97dd19ab1cdca6c59c42b1631fa614d32f434d4b802ee8b5dfab2d1a0ef",
-    "docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py": "e1dc732fd384e6c2b053f2c8f4e7752c57d42d4026a57a7974094fe5ec36426d",
+    "docs/detail-notes/45-precomputed-shows/tools/generate.py": "86bf88a4d7efd79bab00fe58ab6771531e851cbfe15cf8f06fd77c3d40ebf11c",
+    "docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py": "a522520d148424a51e3889f2c4915d0ac1aca20fe757c07c1ceb86b3dd8dfec2",
     "docs/detail-notes/45-precomputed-shows/tools/kit_reads.py": "511e5e9e95071fc6dc10b819ec7dad969d135fc0c4ecde3ebea8fe37aea568a2",
     "docs/detail-notes/45-precomputed-shows/tools/prepare_shows.luau": "f5a22675c814f05626ecfc598c1fa40c6782fa4fa1f8f6f4f852f25249943adc",
     "docs/detail-notes/45-precomputed-shows/tools/sharing.py": "308f76c2450ad9ed733058c61c2cda4744d5ab3f8df043613e1bd5b28ec47170",
-    "studio/build/Kit.luau#reads": "d7e1735ad0232c990be8d556cb61619ac6954877c27a873b7ed51da146f647b3",
+    "studio/build/Kit.luau#reads": "3c4a676f41a7ea5d213344219c211efebe369971ef6bb7eb3ab0af7871dde440",
     "studio/build/Plan.luau": "42eb10bdd6afe39e957fc4539c14764402cd56eff1222182059d4b3c9b55d821",
     "studio/club/ClubLookData.luau": "4a908b7cd9e4fc461dd2a75ba02f3d85a60be2be1833edd479c30cb562037479",
     "studio/club/ClubberLookData.luau": "e1d28aaa37d145f4c9d666aefbcfe6e8b1a177a4b25e16832c3e9251048df942",
@@ -1037,7 +1037,8 @@
     "studio/club/client/EclipseShowNames.luau": "c805a4ebf37196ce9f92fc0baa77dc405afa12713ab1348a3ad7f03caff6652d",
     "studio/club/client/FixturePose.luau": "674f4d8cd8dc610dc77b43fbdc75a7071bc77cf3e9249c27906244df86a6cf38",
     "studio/club/client/HaloShow.luau": "6d4f129b26c36d74c215b64bf013a408775f424fb523856c17be32e806c3bf23",
-    "studio/club/client/LaserScan.luau": "7a95900dcebf4f9ee109155439a9bcdd21b75a2b7bc3a1742c89bfed7df49983",
+    "studio/club/client/LaserGroups.luau": "2f8a690b1bfcc4c18acd97fe0f469fd0fa48ddfd15bf8b5c1dae00dc20ded80f",
+    "studio/club/client/LaserScan.luau": "09f0c1d7f9d3ffe3f1b7b53f7b528700014859a4e1a8a8e449145f699471e132",
     "studio/club/client/PreparedSceneData.luau": "344af5472882b4f52dcfe23d976a6dd49bee5bc0bc47568ed1f2a7788e0cb08a",
     "studio/club/client/PreparedTrackTypes.luau": "3a24ec6fbac09d7295681de4e880261eab8ae9d91d0601be703ef6ed15a5d4cd",
     "studio/club/client/RaveBus.luau": "9263422de24a7864a4e0ef441aa0bd7852d89d8e3a9117cfc60d517f9e18ffa4",
@@ -1061,12 +1062,12 @@
     "studio/club/client/RoomLed.luau": "4eeda87d9b7acf618d539aedb7fb853b5c6f7b926871ff741d47122c040d3eef",
     "studio/club/client/RoomLights.luau": "e46fe10d543b80503491ae245d6da29a56caea17db19d4cbb5eb7a4fcfea6c72",
     "studio/club/client/RoomRoles.luau": "c6dbfbc23179dbae51c526ae1379e2d6401ac481a8e23c04400f662f79dce0b6",
-    "studio/club/client/RoomSettings.luau": "f71998f2cedea1c1f431cc5dbf6433b0bc6212d43d2b7e06563f26b30f175cab",
+    "studio/club/client/RoomSettings.luau": "ca06b0003b0919d1f814c315fda42f1f28f3b71861da30ece123ce52d5708a2c",
     "studio/club/client/RoomStrobe.luau": "b0c0767905c2181a8ea47df2f6db4c36dec775faec7a6a56735eba97eeb2c9c6",
     "studio/club/client/RoomVip.luau": "11a5537a638a087f692eb69ac625c31670696e6deaf545232ca8461d63ba9eea",
     "studio/club/client/RoomWash.luau": "69e5b22e2a60e856f5df99c7c67c29b29b7c64e6edbeab4515055970ba4e8a1d",
     "studio/club/client/SeoulManifest.luau": "e201e0ed09a3668b62e6bc03bf6d46a41cce112f98d5140e6e6303ab62707e1a",
-    "studio/club/client/SeoulRoom.luau": "5b381ba741c739f52727d62ba16f90319a16914de6311eaded07017849cf645c",
+    "studio/club/client/SeoulRoom.luau": "ab779f88e5019b0792c5c1bcc9ab4d153ee48e56a904fbb0a93d5c73091c2375",
     "studio/club/client/Show/Aim.luau": "628ae9618370bc1334bcef20db35444e607ae53e3da1faaf1295a5445feded7f",
     "studio/club/client/Show/ArchFields.luau": "63cf33bd88f4089e822d1383ca924b3237487a2b47b9b04ae01533200f7aa8b0",
     "studio/club/client/Show/ArchLooks.luau": "a08bb93f5fc75e3cea2cff89c59a886f6a117432f6a8f3a49709b250baff2936",
@@ -1086,15 +1087,15 @@
     "studio/club/client/Show/Envelopes.luau": "134847784bffd8916ddda11fcc38674fc1b6476dfe1195c88fecc07d76dac8e9",
     "studio/club/client/Show/EventCursor.luau": "266e0b5f0f4261476ff0d9be2b69a340178452532bfe49b224646e5eaa37072c",
     "studio/club/client/Show/FamilyDataTypes.luau": "a2996cba036f2d559111b20893de88f88d5349d241b2a3127eb5d33c67b2b3ad",
-    "studio/club/client/Show/FlashGuard.luau": "15ebdc00f5f3d8bf4668569846496dc668d0ccfc4e454b95683ffb3cbe82cbc4",
+    "studio/club/client/Show/FlashGuard.luau": "16c87a670e206b88210e12c5fcb2252998bab4ad11b9d403a5ddf1cf0269447d",
     "studio/club/client/Show/Groupings.luau": "b3e5fc1291ce60417871af6d8a7de38fd0b6cdba25f209593dad5fe149ebf955",
     "studio/club/client/Show/Hammer.luau": "9ffc77c6b6fffd4d737a69c5fa40136362ee677069916195a59dc41745a9ce1d",
     "studio/club/client/Show/HeadOnsets.luau": "5eaf96fe57fdf4feaafc6bc9569fd0a99537a0f2237ab00fc66c9cd8ddd24922",
     "studio/club/client/Show/HoldFamily.luau": "d43ec2fb16effe6bad19fcef30eca05187a1c9be2837520d7dcb6f467317b33e",
     "studio/club/client/Show/HoldFanFamily.luau": "867e89e7e36c96679fd1e7c573856c95039bf4b9d5ff50884727865e42c58569",
-    "studio/club/client/Show/KeyedRandom.luau": "6c6255687d4136231ebe3177819499b35df9937bfa8028447b7c36a441fcd216",
-    "studio/club/client/Show/LaserLooks.luau": "6cbf70f3be78955620bff4bf350416f16b7395592303371a552c7f63cb3a3f9b",
-    "studio/club/client/Show/Lasers.luau": "de8dc5a1d75c1fde24dabe86486273577f7ae30c6fc7b8aaa49658d39377d826",
+    "studio/club/client/Show/KeyedRandom.luau": "4e3ee165bc1815ef288b35a226debec7be41a75a0c88096dd5134ddee806939a",
+    "studio/club/client/Show/LaserLooks.luau": "66fc45456c5f07f08711d2ae6758fd960065f198853350cd54041f1b2f69ad57",
+    "studio/club/client/Show/Lasers.luau": "902825ec5eedef7e30f4655c3c97bfd7e2475e51c1683c16d0dd2c6d9d448e94",
     "studio/club/client/Show/Manifest.luau": "60aef458e533bd51ffdedbcf798e95ea7402c23897846185d718f083c5f93076",
     "studio/club/client/Show/MechanicalMarchFamily.luau": "1a1e997f992e441b27f51921fe7e7d91f60927b0adb18e95362b44e429b88fd7",
     "studio/club/client/Show/Mirror.luau": "8bc7d005b36178676f5c9de180dced6b6aa3addcd2cc8f5bdc5355ac7f228211",
@@ -1102,6 +1103,7 @@
     "studio/club/client/Show/Orbit.luau": "ca95920dac83f584b078e2fbc592ddf78d52055fcf34ee0f37c9de15b0650fd3",
     "studio/club/client/Show/OrbitFamily.luau": "ebc676287bd807f019c2eee1148f430697c74ad47c895081ed0450e0af1ca419",
     "studio/club/client/Show/PathRate.luau": "f94168e4613a2b1296dff71f1ce606f0cbac46d5291e71eeaeb167f557c8486e",
+    "studio/club/client/Show/PatternPlan.luau": "45e16ae4ffb91c244d7180081fa5485671c4a4dbdb2cbc16bb431a50da0c1c66",
     "studio/club/client/Show/Patterns.luau": "db10e0aeadc67e17192ec5a339433e5a89e1e9df6bfcf32453a8d3cf782be9c7",
     "studio/club/client/Show/Pendulum.luau": "ac1eec99827d46cf85323a513238a39fcb6f370fa0421b70b7b48dfbaffaee04",
     "studio/club/client/Show/PendulumFamily.luau": "1f533e5e93fec21f84eb16d667907a37c041300125a6c78e8f56ddfd397fdd48",
@@ -1111,9 +1113,9 @@
     "studio/club/client/Show/RoomCue.luau": "c772491d43fba54e18c06ac96d7e1e8aefed51ea60566d9ed5c7b24961f459bd",
     "studio/club/client/Show/RoomEvents.luau": "722fd131f32777d9bff4e42af4edb774c0182df8acc0823dc329ed8d1e6a4b9e",
     "studio/club/client/Show/RoomMath.luau": "47b90ba446d331a39a912d592d71c1332626c7adca1cc62988c206c0495d18da",
-    "studio/club/client/Show/RoomNames.luau": "4cffd03da81c1c5973e75680c9fa17de0474cc84b462c871b99dd933970132cd",
-    "studio/club/client/Show/RoomShow.luau": "d8e80e2f0d625eef697c2c05313c183313a5b3fde10deeca6d6bf142885c9429",
-    "studio/club/client/Show/RoomTypes.luau": "4c17d847639c3eb6f200287128c60940ed9db552babe6332523c1f778ae2c7e2",
+    "studio/club/client/Show/RoomNames.luau": "25d9c1926eb5acfca73d2119fd8a40780c0a21b0be444c331e719622abb52345",
+    "studio/club/client/Show/RoomShow.luau": "d02e44a7dbe503d4acefaa4a48a2f87803f670a1fbb52fea0a7d3df482c09f0d",
+    "studio/club/client/Show/RoomTypes.luau": "de0860213c49d6841310c1507e04684fe56ac9af3d69f67bc6edc92ecfde0c52",
     "studio/club/client/Show/SceneExtras.luau": "2464e834d68db8b5b6ce71968a1c899fa5e7b2885f7136b76ddfd655eb2097a0",
     "studio/club/client/Show/ScenePlan.luau": "37747a2b67ef447cede6857c8b02ba2535a5105b584409fe91ea382cbb02d40e",
     "studio/club/client/Show/SceneRules.luau": "186c1077277d8f17147e910dcc563f83e09da59a0027578b1ae02c6108664047",
@@ -1136,16 +1138,17 @@
     "studio/club/client/StadiumBlastsPlan.luau": "ed40aafecb597dd955cade54e885f8c5237adba213920028b928b5c8fc44f036",
     "studio/club/client/StadiumHazePlan.luau": "28979f59296856575dd8e76ad755fabdf62194928757847ad8254ec70b079612",
     "studio/club/client/StadiumHeadCap.luau": "20e84d68a064db24ae58afb450a17e473532747d8b19817ed160c97abf5a1815",
-    "studio/club/client/VenueBeams.luau": "caa25e7387dc96c3d3d9783195211537721a3cbb683a0ee0b761742f55c16bc3",
+    "studio/club/client/TowerShapes.luau": "afa39dee4e784b13da0e579e4884f367cf7a5ee69deb4b8204d739b76003b916",
+    "studio/club/client/VenueBeams.luau": "b4bba1fc22f28f5af9ded20615432a2cee4561e4f7b70d298b891547ffdcd8df",
     "studio/club/client/VenueLists.luau": "a58dcdd543d3249aa2e29c7dd949567aea062c86dfecdaae7faa35ce805b64ca",
     "studio/club/client/VenueNames.luau": "f3dc12fe46a93a319f45f4b4ac24c363d7f659f6e710b684cf855259586acc1c",
     "studio/club/client/VenueShow.luau": "689c264333784641ddd63c19dd9236dc7f25b5b3540e8111d7e7480e3cb0d38e",
     "studio/club/client/VenueShowNames.luau": "7fe4baf9d44834fba0b76b48e108e371143ffaa113b4f1a3b3484425fa7dee24",
-    "studio/club/client/VenueTrack.luau": "e139f2fa1505c38fef53b6d97b2c053f4633680947c627f453bf88335ec7ec56",
+    "studio/club/client/VenueTrack.luau": "ebbdb14ac66ff12674527c848d4d1388298d88d49e9182a59deadce01729a3b9",
     "studio/club/tests/KitReads.luau": "fb80bce7e0212d271e54d5f8ae0c7ef5e8c8b2a3ab2549280ee1466f63c415b6",
     "studio/club/tests/KitShim.luau": "468a4f089541d1e05f2b9ea1dcbd3be44523a4d0719d5a761f079001b84c57bd",
     "studio/gates/kit_source.py": "4576a8a81f7df1c45f4ca46ae84dd46da3dcc0f98e5a79ea53fa6bd40791996a",
-    "studio/gates/luau_bundle.py": "c6dee029e5e6a8b4abe9a54827b199056013a372a351a786ba0a9ff422e8c9f8",
+    "studio/gates/luau_bundle.py": "a2bf5a5febaf1f794feb3c80f11bad36421629158914cfe1974c98874876be81",
     "studio/gates/tests/build_mock_test.py": "58fef243af3a75101b3760f7cccb94cf6a37389c0a6ab4ec88f8113c66429811",
     "studio/npc/ClubSpots.luau": "405c56c9a4cde1138cf351fff40160d2a47d884725125454b4875c1c6655f96d",
     "studio/npc/Clubbers.luau": "d6af1106409276fd581c9c3603143b51de9a9be1bff757ead8f89c55defc337a",
@@ -1160,7 +1163,7 @@
     "studio/npc/tests/kitload.luau": "8e55aa3054995ec652c72e81048f6ea3ec7bee61e4ec449132f443e44e8a6f30",
     "studio/player/client/SprintRules.luau": "6ee3bbc5e2bb7f3f331c1ad67489d24a655f9916141c804918c609f68c16bb29",
     "studio/player/client/Tipsy.luau": "c01a27af6eb87c88e2300161b33a146c9e4bec363495ed9adaae664a40c76e27",
-    "studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau": "4144b8aae8166858558fa9c44c45951275840f0bc69bf367da31cd251cb01a18"
+    "studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau": "4ea1e651e0c0236e4f0321ecbb6cb7a8c12f8f361b080987591229c8f218e94c"
   },
   "formatVersion": 1,
   "kitReads": {
@@ -1432,6 +1435,7 @@
     "Kit.ClubLife.Show.Lasers.gateWidthBeats": "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84",
     "Kit.ClubLife.Show.Lasers.heartbeatSpacingBeats": "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84",
     "Kit.ClubLife.Show.Lasers.onsetPriority": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+    "Kit.ClubLife.Show.Lasers.patterns": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Lasers.peak": "ca428a715e77f5f23f55c2c02a61e68a1abb9c8b5a33eb85f58ce79402f51add",
     "Kit.ClubLife.Show.Lasers.stabAttackBeats": "a30a043314fa89294fa2c1c989a01fbb5329e5c085a5c5a8d27317656de24ae0",
     "Kit.ClubLife.Show.Lasers.stabDecayBeats": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
@@ -1481,8 +1485,10 @@
     "Kit.ClubLife.Show.Rooms.Afterglow.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ClubLife.Show.Rooms.Afterglow.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Afterglow.laser.activeShare": "7f8e1a4d498a9be8a09d1fb72b01eef90499cf3932e60b5d012b5ef8fbb61f8e",
+    "Kit.ClubLife.Show.Rooms.Afterglow.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Afterglow.laser.look": "a8f83d25d3be5b19ebda5de913c09b6f4efcbf3e6848dbfd1a69256c9af75aae",
     "Kit.ClubLife.Show.Rooms.Afterglow.laser.periodBeats": "e29c9c180c6279b0b02abd6a1801c7c04082cf486ec027aa13515e4f3884bb6b",
+    "Kit.ClubLife.Show.Rooms.Afterglow.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Afterglow.laser.relationship": "acddbd67df31d78eb4ad3562056f6738f7a5cafb86ddca54939122dd8068d51d",
     "Kit.ClubLife.Show.Rooms.Bloom": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Bloom.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -1499,8 +1505,10 @@
     "Kit.ClubLife.Show.Rooms.Bloom.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ClubLife.Show.Rooms.Bloom.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Bloom.laser.activeShare": "bfb5869cac597ebd15478c7fbe977ae99dddf1771559bfbfd860c695fe03f2c6",
+    "Kit.ClubLife.Show.Rooms.Bloom.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Bloom.laser.look": "356394769e0d11b8a2a8b88e45b601c100f8b514f3a0970c46ba206c689f224b",
     "Kit.ClubLife.Show.Rooms.Bloom.laser.periodBeats": "b17ef6d19c7a5b1ee83b907c595526dcb1eb06db8227d650d5dda0a9f4ce8cd9",
+    "Kit.ClubLife.Show.Rooms.Bloom.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Bloom.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ClubLife.Show.Rooms.Convergence": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Convergence.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -1517,8 +1525,10 @@
     "Kit.ClubLife.Show.Rooms.Convergence.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ClubLife.Show.Rooms.Convergence.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Convergence.laser.activeShare": "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84",
+    "Kit.ClubLife.Show.Rooms.Convergence.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Convergence.laser.look": "c10cc54b7907ff113705a2b26491a8c9f362d6852ab9df8941e713088dffbe69",
     "Kit.ClubLife.Show.Rooms.Convergence.laser.periodBeats": "b17ef6d19c7a5b1ee83b907c595526dcb1eb06db8227d650d5dda0a9f4ce8cd9",
+    "Kit.ClubLife.Show.Rooms.Convergence.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Convergence.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ClubLife.Show.Rooms.Counterpoint": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Counterpoint.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -1535,8 +1545,10 @@
     "Kit.ClubLife.Show.Rooms.Counterpoint.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ClubLife.Show.Rooms.Counterpoint.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Counterpoint.laser.activeShare": "5930aea48a9d07becd19565eb78deefda90febf3875474e45dc556bae3fdd6d7",
+    "Kit.ClubLife.Show.Rooms.Counterpoint.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Counterpoint.laser.look": "89fc73e06dcd576b74c510bd075e2f069fbbd42e46a0cd361391b04eb155c990",
     "Kit.ClubLife.Show.Rooms.Counterpoint.laser.periodBeats": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+    "Kit.ClubLife.Show.Rooms.Counterpoint.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Counterpoint.laser.relationship": "acddbd67df31d78eb4ad3562056f6738f7a5cafb86ddca54939122dd8068d51d",
     "Kit.ClubLife.Show.Rooms.Finale": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Finale.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -1553,8 +1565,10 @@
     "Kit.ClubLife.Show.Rooms.Finale.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ClubLife.Show.Rooms.Finale.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Finale.laser.activeShare": "1e520c2b8caa800d6ad381bee7140df8ddba82fc5c1c16e2fa1d31ea52626c3b",
+    "Kit.ClubLife.Show.Rooms.Finale.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Finale.laser.look": "c10cc54b7907ff113705a2b26491a8c9f362d6852ab9df8941e713088dffbe69",
     "Kit.ClubLife.Show.Rooms.Finale.laser.periodBeats": "e29c9c180c6279b0b02abd6a1801c7c04082cf486ec027aa13515e4f3884bb6b",
+    "Kit.ClubLife.Show.Rooms.Finale.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Finale.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ClubLife.Show.Rooms.Fracture": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Fracture.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -1571,8 +1585,10 @@
     "Kit.ClubLife.Show.Rooms.Fracture.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ClubLife.Show.Rooms.Fracture.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Fracture.laser.activeShare": "1e520c2b8caa800d6ad381bee7140df8ddba82fc5c1c16e2fa1d31ea52626c3b",
+    "Kit.ClubLife.Show.Rooms.Fracture.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Fracture.laser.look": "94963a46dd37b99b34da4ea939411f2810a334aa47755eb356fd57ae8395d310",
     "Kit.ClubLife.Show.Rooms.Fracture.laser.periodBeats": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+    "Kit.ClubLife.Show.Rooms.Fracture.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Fracture.laser.relationship": "acddbd67df31d78eb4ad3562056f6738f7a5cafb86ddca54939122dd8068d51d",
     "Kit.ClubLife.Show.Rooms.Hammer": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Hammer.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -1589,8 +1605,10 @@
     "Kit.ClubLife.Show.Rooms.Hammer.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ClubLife.Show.Rooms.Hammer.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Hammer.laser.activeShare": "a5a6a70dcab71d320f123acc66b36ccdd7ec7e6e99da905f5dcf9ccf9e0a876b",
+    "Kit.ClubLife.Show.Rooms.Hammer.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Hammer.laser.look": "428281f65d33d9be8385be1bd510ddd4ba842bbe4879e161514dfcc7dfb695df",
     "Kit.ClubLife.Show.Rooms.Hammer.laser.periodBeats": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+    "Kit.ClubLife.Show.Rooms.Hammer.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Hammer.laser.relationship": "34cdf84b260feba561ef40158397fe338f510c17bbc9415470f59e3fa53928e4",
     "Kit.ClubLife.Show.Rooms.Hypnosis": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Hypnosis.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -1607,8 +1625,10 @@
     "Kit.ClubLife.Show.Rooms.Hypnosis.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ClubLife.Show.Rooms.Hypnosis.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Hypnosis.laser.activeShare": "1e520c2b8caa800d6ad381bee7140df8ddba82fc5c1c16e2fa1d31ea52626c3b",
+    "Kit.ClubLife.Show.Rooms.Hypnosis.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Hypnosis.laser.look": "68794f9d86132d29d1f37db0b3798f6ebe0aa5189f7174324bf17070498c105c",
     "Kit.ClubLife.Show.Rooms.Hypnosis.laser.periodBeats": "b17ef6d19c7a5b1ee83b907c595526dcb1eb06db8227d650d5dda0a9f4ce8cd9",
+    "Kit.ClubLife.Show.Rooms.Hypnosis.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Hypnosis.laser.relationship": "34cdf84b260feba561ef40158397fe338f510c17bbc9415470f59e3fa53928e4",
     "Kit.ClubLife.Show.Rooms.Ignition": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Ignition.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -1625,8 +1645,10 @@
     "Kit.ClubLife.Show.Rooms.Ignition.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ClubLife.Show.Rooms.Ignition.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Ignition.laser.activeShare": "320f04ad7f35eb772440e545674b4c829b65bb89862a7bc2091ec230c0083ad2",
+    "Kit.ClubLife.Show.Rooms.Ignition.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Ignition.laser.look": "f186dec3d8c742fe665d1c94e1b8e7c5018cb095bb7bcd9fcb813711b91e1aed",
     "Kit.ClubLife.Show.Rooms.Ignition.laser.periodBeats": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+    "Kit.ClubLife.Show.Rooms.Ignition.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Ignition.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ClubLife.Show.Rooms.Machine": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Machine.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -1643,8 +1665,10 @@
     "Kit.ClubLife.Show.Rooms.Machine.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ClubLife.Show.Rooms.Machine.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Machine.laser.activeShare": "83c4b0bd6f566b49e1b8d89042f8042013aabecb2a6a764066c4d71d3438a74c",
+    "Kit.ClubLife.Show.Rooms.Machine.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Machine.laser.look": "ef9233d8569888b4b26bbca1b03e2b3128ca907568efcfe6d6721bd8939da70e",
     "Kit.ClubLife.Show.Rooms.Machine.laser.periodBeats": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+    "Kit.ClubLife.Show.Rooms.Machine.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Machine.laser.relationship": "7a5f8812af12981cbe017e9c712c35749b64c4ce5f6c6094be3cdef7f23f6eb0",
     "Kit.ClubLife.Show.Rooms.Nocturne": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Nocturne.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -1661,8 +1685,10 @@
     "Kit.ClubLife.Show.Rooms.Nocturne.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ClubLife.Show.Rooms.Nocturne.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Nocturne.laser.activeShare": "3d11630f53b1f7c090b7bfcdb103de3ebf5eb58a304ec325d2ec3d63f8f589ff",
+    "Kit.ClubLife.Show.Rooms.Nocturne.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Nocturne.laser.look": "067087026d0c11000f221d47e94130fcdad0954d6dc2a65deae20155dbf883c7",
     "Kit.ClubLife.Show.Rooms.Nocturne.laser.periodBeats": "a68b412c4282555f15546cf6e1fc42893b7e07f271557ceb021821098dd66c1b",
+    "Kit.ClubLife.Show.Rooms.Nocturne.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Nocturne.laser.relationship": "acddbd67df31d78eb4ad3562056f6738f7a5cafb86ddca54939122dd8068d51d",
     "Kit.ClubLife.Show.Rooms.Orbit": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Orbit.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -1679,8 +1705,10 @@
     "Kit.ClubLife.Show.Rooms.Orbit.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ClubLife.Show.Rooms.Orbit.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Orbit.laser.activeShare": "a30a043314fa89294fa2c1c989a01fbb5329e5c085a5c5a8d27317656de24ae0",
+    "Kit.ClubLife.Show.Rooms.Orbit.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Orbit.laser.look": "a8f83d25d3be5b19ebda5de913c09b6f4efcbf3e6848dbfd1a69256c9af75aae",
     "Kit.ClubLife.Show.Rooms.Orbit.laser.periodBeats": "e29c9c180c6279b0b02abd6a1801c7c04082cf486ec027aa13515e4f3884bb6b",
+    "Kit.ClubLife.Show.Rooms.Orbit.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Orbit.laser.relationship": "34cdf84b260feba561ef40158397fe338f510c17bbc9415470f59e3fa53928e4",
     "Kit.ClubLife.Show.Rooms.Rest": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Rest.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -1697,8 +1725,10 @@
     "Kit.ClubLife.Show.Rooms.Rest.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ClubLife.Show.Rooms.Rest.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Rest.laser.activeShare": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+    "Kit.ClubLife.Show.Rooms.Rest.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Rest.laser.look": "067087026d0c11000f221d47e94130fcdad0954d6dc2a65deae20155dbf883c7",
     "Kit.ClubLife.Show.Rooms.Rest.laser.periodBeats": "a68b412c4282555f15546cf6e1fc42893b7e07f271557ceb021821098dd66c1b",
+    "Kit.ClubLife.Show.Rooms.Rest.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Rest.laser.relationship": "2c57837d4d542c7c8219d0257d5705b81697b5bc83bcf2636f378179f32fcd44",
     "Kit.ClubLife.Show.Rooms.Supernova": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Supernova.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -1715,8 +1745,10 @@
     "Kit.ClubLife.Show.Rooms.Supernova.events.sparks": "0c387c7bc72f19eb6b4ec2759a9568bcb71cb21b28c9cd21b31498a1ae086c4f",
     "Kit.ClubLife.Show.Rooms.Supernova.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Supernova.laser.activeShare": "ce5d3aa79ae56155078af52e8fac68eb2d0a78489f82bc26c1e1bbc667ba9fde",
+    "Kit.ClubLife.Show.Rooms.Supernova.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Supernova.laser.look": "797333bd26465b28e661829a9e9c48f808510091996baf35a85203db01a68558",
     "Kit.ClubLife.Show.Rooms.Supernova.laser.periodBeats": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+    "Kit.ClubLife.Show.Rooms.Supernova.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Supernova.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ClubLife.Show.Rooms.Tidal": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Tidal.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -1733,8 +1765,10 @@
     "Kit.ClubLife.Show.Rooms.Tidal.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ClubLife.Show.Rooms.Tidal.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Tidal.laser.activeShare": "5930aea48a9d07becd19565eb78deefda90febf3875474e45dc556bae3fdd6d7",
+    "Kit.ClubLife.Show.Rooms.Tidal.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Tidal.laser.look": "4346dd306f5d05958a9a903fbf886c8755bb9e3a471f42adc8726e182f18e3c1",
     "Kit.ClubLife.Show.Rooms.Tidal.laser.periodBeats": "e29c9c180c6279b0b02abd6a1801c7c04082cf486ec027aa13515e4f3884bb6b",
+    "Kit.ClubLife.Show.Rooms.Tidal.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Tidal.laser.relationship": "34cdf84b260feba561ef40158397fe338f510c17bbc9415470f59e3fa53928e4",
     "Kit.ClubLife.Show.Rooms.Void": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Void.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -1751,8 +1785,10 @@
     "Kit.ClubLife.Show.Rooms.Void.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ClubLife.Show.Rooms.Void.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ClubLife.Show.Rooms.Void.laser.activeShare": "e7039c84bfb23bb7cbf12f77bc3af4311226f7526aaa1c4ad74e55dec53f4aaf",
+    "Kit.ClubLife.Show.Rooms.Void.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Void.laser.look": "067087026d0c11000f221d47e94130fcdad0954d6dc2a65deae20155dbf883c7",
     "Kit.ClubLife.Show.Rooms.Void.laser.periodBeats": "b17ef6d19c7a5b1ee83b907c595526dcb1eb06db8227d650d5dda0a9f4ce8cd9",
+    "Kit.ClubLife.Show.Rooms.Void.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ClubLife.Show.Rooms.Void.laser.relationship": "2c57837d4d542c7c8219d0257d5705b81697b5bc83bcf2636f378179f32fcd44",
     "Kit.ClubLife.Show.Scenes": "fa04dc0a6613873239c6703983111911729ffc367775ea3c58408a055889de08",
     "Kit.ClubLife.Show.Semantic": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -2352,6 +2388,7 @@
     "Kit.ShowVenues.eclipse.Show.Lasers.gateWidthBeats": "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84",
     "Kit.ShowVenues.eclipse.Show.Lasers.heartbeatSpacingBeats": "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84",
     "Kit.ShowVenues.eclipse.Show.Lasers.onsetPriority": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+    "Kit.ShowVenues.eclipse.Show.Lasers.patterns": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Lasers.peak": "ca428a715e77f5f23f55c2c02a61e68a1abb9c8b5a33eb85f58ce79402f51add",
     "Kit.ShowVenues.eclipse.Show.Lasers.stabAttackBeats": "a30a043314fa89294fa2c1c989a01fbb5329e5c085a5c5a8d27317656de24ae0",
     "Kit.ShowVenues.eclipse.Show.Lasers.stabDecayBeats": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
@@ -2401,8 +2438,10 @@
     "Kit.ShowVenues.eclipse.Show.Rooms.Afterglow.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Afterglow.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Afterglow.laser.activeShare": "7f8e1a4d498a9be8a09d1fb72b01eef90499cf3932e60b5d012b5ef8fbb61f8e",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Afterglow.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Afterglow.laser.look": "a8f83d25d3be5b19ebda5de913c09b6f4efcbf3e6848dbfd1a69256c9af75aae",
     "Kit.ShowVenues.eclipse.Show.Rooms.Afterglow.laser.periodBeats": "e29c9c180c6279b0b02abd6a1801c7c04082cf486ec027aa13515e4f3884bb6b",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Afterglow.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Afterglow.laser.relationship": "acddbd67df31d78eb4ad3562056f6738f7a5cafb86ddca54939122dd8068d51d",
     "Kit.ShowVenues.eclipse.Show.Rooms.Bloom": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Bloom.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -2419,8 +2458,10 @@
     "Kit.ShowVenues.eclipse.Show.Rooms.Bloom.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Bloom.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Bloom.laser.activeShare": "bfb5869cac597ebd15478c7fbe977ae99dddf1771559bfbfd860c695fe03f2c6",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Bloom.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Bloom.laser.look": "356394769e0d11b8a2a8b88e45b601c100f8b514f3a0970c46ba206c689f224b",
     "Kit.ShowVenues.eclipse.Show.Rooms.Bloom.laser.periodBeats": "b17ef6d19c7a5b1ee83b907c595526dcb1eb06db8227d650d5dda0a9f4ce8cd9",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Bloom.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Bloom.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ShowVenues.eclipse.Show.Rooms.Convergence": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Convergence.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -2437,8 +2478,10 @@
     "Kit.ShowVenues.eclipse.Show.Rooms.Convergence.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Convergence.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Convergence.laser.activeShare": "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Convergence.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Convergence.laser.look": "c10cc54b7907ff113705a2b26491a8c9f362d6852ab9df8941e713088dffbe69",
     "Kit.ShowVenues.eclipse.Show.Rooms.Convergence.laser.periodBeats": "b17ef6d19c7a5b1ee83b907c595526dcb1eb06db8227d650d5dda0a9f4ce8cd9",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Convergence.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Convergence.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ShowVenues.eclipse.Show.Rooms.Counterpoint": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Counterpoint.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -2455,8 +2498,10 @@
     "Kit.ShowVenues.eclipse.Show.Rooms.Counterpoint.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Counterpoint.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Counterpoint.laser.activeShare": "5930aea48a9d07becd19565eb78deefda90febf3875474e45dc556bae3fdd6d7",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Counterpoint.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Counterpoint.laser.look": "89fc73e06dcd576b74c510bd075e2f069fbbd42e46a0cd361391b04eb155c990",
     "Kit.ShowVenues.eclipse.Show.Rooms.Counterpoint.laser.periodBeats": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Counterpoint.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Counterpoint.laser.relationship": "acddbd67df31d78eb4ad3562056f6738f7a5cafb86ddca54939122dd8068d51d",
     "Kit.ShowVenues.eclipse.Show.Rooms.Finale": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Finale.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -2473,8 +2518,10 @@
     "Kit.ShowVenues.eclipse.Show.Rooms.Finale.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Finale.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Finale.laser.activeShare": "1e520c2b8caa800d6ad381bee7140df8ddba82fc5c1c16e2fa1d31ea52626c3b",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Finale.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Finale.laser.look": "c10cc54b7907ff113705a2b26491a8c9f362d6852ab9df8941e713088dffbe69",
     "Kit.ShowVenues.eclipse.Show.Rooms.Finale.laser.periodBeats": "e29c9c180c6279b0b02abd6a1801c7c04082cf486ec027aa13515e4f3884bb6b",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Finale.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Finale.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ShowVenues.eclipse.Show.Rooms.Fracture": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Fracture.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -2491,8 +2538,10 @@
     "Kit.ShowVenues.eclipse.Show.Rooms.Fracture.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Fracture.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Fracture.laser.activeShare": "1e520c2b8caa800d6ad381bee7140df8ddba82fc5c1c16e2fa1d31ea52626c3b",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Fracture.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Fracture.laser.look": "94963a46dd37b99b34da4ea939411f2810a334aa47755eb356fd57ae8395d310",
     "Kit.ShowVenues.eclipse.Show.Rooms.Fracture.laser.periodBeats": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Fracture.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Fracture.laser.relationship": "acddbd67df31d78eb4ad3562056f6738f7a5cafb86ddca54939122dd8068d51d",
     "Kit.ShowVenues.eclipse.Show.Rooms.Hammer": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Hammer.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -2509,8 +2558,10 @@
     "Kit.ShowVenues.eclipse.Show.Rooms.Hammer.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Hammer.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Hammer.laser.activeShare": "a5a6a70dcab71d320f123acc66b36ccdd7ec7e6e99da905f5dcf9ccf9e0a876b",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Hammer.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Hammer.laser.look": "428281f65d33d9be8385be1bd510ddd4ba842bbe4879e161514dfcc7dfb695df",
     "Kit.ShowVenues.eclipse.Show.Rooms.Hammer.laser.periodBeats": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Hammer.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Hammer.laser.relationship": "34cdf84b260feba561ef40158397fe338f510c17bbc9415470f59e3fa53928e4",
     "Kit.ShowVenues.eclipse.Show.Rooms.Hypnosis": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Hypnosis.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -2527,8 +2578,10 @@
     "Kit.ShowVenues.eclipse.Show.Rooms.Hypnosis.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Hypnosis.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Hypnosis.laser.activeShare": "1e520c2b8caa800d6ad381bee7140df8ddba82fc5c1c16e2fa1d31ea52626c3b",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Hypnosis.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Hypnosis.laser.look": "68794f9d86132d29d1f37db0b3798f6ebe0aa5189f7174324bf17070498c105c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Hypnosis.laser.periodBeats": "b17ef6d19c7a5b1ee83b907c595526dcb1eb06db8227d650d5dda0a9f4ce8cd9",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Hypnosis.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Hypnosis.laser.relationship": "34cdf84b260feba561ef40158397fe338f510c17bbc9415470f59e3fa53928e4",
     "Kit.ShowVenues.eclipse.Show.Rooms.Ignition": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Ignition.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -2545,8 +2598,10 @@
     "Kit.ShowVenues.eclipse.Show.Rooms.Ignition.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Ignition.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Ignition.laser.activeShare": "320f04ad7f35eb772440e545674b4c829b65bb89862a7bc2091ec230c0083ad2",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Ignition.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Ignition.laser.look": "f186dec3d8c742fe665d1c94e1b8e7c5018cb095bb7bcd9fcb813711b91e1aed",
     "Kit.ShowVenues.eclipse.Show.Rooms.Ignition.laser.periodBeats": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Ignition.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Ignition.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ShowVenues.eclipse.Show.Rooms.Machine": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Machine.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -2563,8 +2618,10 @@
     "Kit.ShowVenues.eclipse.Show.Rooms.Machine.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Machine.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Machine.laser.activeShare": "83c4b0bd6f566b49e1b8d89042f8042013aabecb2a6a764066c4d71d3438a74c",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Machine.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Machine.laser.look": "ef9233d8569888b4b26bbca1b03e2b3128ca907568efcfe6d6721bd8939da70e",
     "Kit.ShowVenues.eclipse.Show.Rooms.Machine.laser.periodBeats": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Machine.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Machine.laser.relationship": "7a5f8812af12981cbe017e9c712c35749b64c4ce5f6c6094be3cdef7f23f6eb0",
     "Kit.ShowVenues.eclipse.Show.Rooms.Nocturne": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Nocturne.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -2581,8 +2638,10 @@
     "Kit.ShowVenues.eclipse.Show.Rooms.Nocturne.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Nocturne.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Nocturne.laser.activeShare": "3d11630f53b1f7c090b7bfcdb103de3ebf5eb58a304ec325d2ec3d63f8f589ff",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Nocturne.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Nocturne.laser.look": "067087026d0c11000f221d47e94130fcdad0954d6dc2a65deae20155dbf883c7",
     "Kit.ShowVenues.eclipse.Show.Rooms.Nocturne.laser.periodBeats": "a68b412c4282555f15546cf6e1fc42893b7e07f271557ceb021821098dd66c1b",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Nocturne.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Nocturne.laser.relationship": "acddbd67df31d78eb4ad3562056f6738f7a5cafb86ddca54939122dd8068d51d",
     "Kit.ShowVenues.eclipse.Show.Rooms.Orbit": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Orbit.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -2599,8 +2658,10 @@
     "Kit.ShowVenues.eclipse.Show.Rooms.Orbit.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Orbit.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Orbit.laser.activeShare": "a30a043314fa89294fa2c1c989a01fbb5329e5c085a5c5a8d27317656de24ae0",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Orbit.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Orbit.laser.look": "a8f83d25d3be5b19ebda5de913c09b6f4efcbf3e6848dbfd1a69256c9af75aae",
     "Kit.ShowVenues.eclipse.Show.Rooms.Orbit.laser.periodBeats": "e29c9c180c6279b0b02abd6a1801c7c04082cf486ec027aa13515e4f3884bb6b",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Orbit.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Orbit.laser.relationship": "34cdf84b260feba561ef40158397fe338f510c17bbc9415470f59e3fa53928e4",
     "Kit.ShowVenues.eclipse.Show.Rooms.Rest": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Rest.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -2617,8 +2678,10 @@
     "Kit.ShowVenues.eclipse.Show.Rooms.Rest.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Rest.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Rest.laser.activeShare": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Rest.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Rest.laser.look": "067087026d0c11000f221d47e94130fcdad0954d6dc2a65deae20155dbf883c7",
     "Kit.ShowVenues.eclipse.Show.Rooms.Rest.laser.periodBeats": "a68b412c4282555f15546cf6e1fc42893b7e07f271557ceb021821098dd66c1b",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Rest.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Rest.laser.relationship": "2c57837d4d542c7c8219d0257d5705b81697b5bc83bcf2636f378179f32fcd44",
     "Kit.ShowVenues.eclipse.Show.Rooms.Supernova": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Supernova.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -2635,8 +2698,10 @@
     "Kit.ShowVenues.eclipse.Show.Rooms.Supernova.events.sparks": "0c387c7bc72f19eb6b4ec2759a9568bcb71cb21b28c9cd21b31498a1ae086c4f",
     "Kit.ShowVenues.eclipse.Show.Rooms.Supernova.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Supernova.laser.activeShare": "ce5d3aa79ae56155078af52e8fac68eb2d0a78489f82bc26c1e1bbc667ba9fde",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Supernova.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Supernova.laser.look": "797333bd26465b28e661829a9e9c48f808510091996baf35a85203db01a68558",
     "Kit.ShowVenues.eclipse.Show.Rooms.Supernova.laser.periodBeats": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Supernova.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Supernova.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ShowVenues.eclipse.Show.Rooms.Tidal": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Tidal.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -2653,8 +2718,10 @@
     "Kit.ShowVenues.eclipse.Show.Rooms.Tidal.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Tidal.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Tidal.laser.activeShare": "5930aea48a9d07becd19565eb78deefda90febf3875474e45dc556bae3fdd6d7",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Tidal.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Tidal.laser.look": "4346dd306f5d05958a9a903fbf886c8755bb9e3a471f42adc8726e182f18e3c1",
     "Kit.ShowVenues.eclipse.Show.Rooms.Tidal.laser.periodBeats": "e29c9c180c6279b0b02abd6a1801c7c04082cf486ec027aa13515e4f3884bb6b",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Tidal.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Tidal.laser.relationship": "34cdf84b260feba561ef40158397fe338f510c17bbc9415470f59e3fa53928e4",
     "Kit.ShowVenues.eclipse.Show.Rooms.Void": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Void.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -2671,8 +2738,10 @@
     "Kit.ShowVenues.eclipse.Show.Rooms.Void.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Void.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Show.Rooms.Void.laser.activeShare": "e7039c84bfb23bb7cbf12f77bc3af4311226f7526aaa1c4ad74e55dec53f4aaf",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Void.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Void.laser.look": "067087026d0c11000f221d47e94130fcdad0954d6dc2a65deae20155dbf883c7",
     "Kit.ShowVenues.eclipse.Show.Rooms.Void.laser.periodBeats": "b17ef6d19c7a5b1ee83b907c595526dcb1eb06db8227d650d5dda0a9f4ce8cd9",
+    "Kit.ShowVenues.eclipse.Show.Rooms.Void.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Show.Rooms.Void.laser.relationship": "2c57837d4d542c7c8219d0257d5705b81697b5bc83bcf2636f378179f32fcd44",
     "Kit.ShowVenues.eclipse.Show.Scenes": "fa04dc0a6613873239c6703983111911729ffc367775ea3c58408a055889de08",
     "Kit.ShowVenues.eclipse.Show.Semantic": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -3000,7 +3069,8 @@
     "Kit.ShowVenues.hanmadang.Beams.LaserPitchOutHigh": "108c995b953c8a35561103e2014cf828eb654a99e310f87fab94c2f4b7d2a04f",
     "Kit.ShowVenues.hanmadang.Beams.LaserRange": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.hanmadang.Beams.LaserReach": "0604cd3138feed202ef293e062da2f4720f77a05d25ee036a7a01c9cfcdd1f0a",
-    "Kit.ShowVenues.hanmadang.Beams.LaserWidth": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+    "Kit.ShowVenues.hanmadang.Beams.LaserStepBeats": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+    "Kit.ShowVenues.hanmadang.Beams.LaserWidth": "32209ccbf8a8e509b9027698cc173343a2695e8ecdbe899bf5335a3100c956fc",
     "Kit.ShowVenues.hanmadang.Beams.PatchBrightness": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
     "Kit.ShowVenues.hanmadang.Beams.PatchHaloScale": "66704c760cb9e11cd8ed11d1698786d92931afcd7ec22caa56c187c14d56d328",
     "Kit.ShowVenues.hanmadang.Beams.PatchImage": "97030fd0f029c1a1c867cab9502ab927bb7dfc3fcd186670a5a851ffc77d4495",
@@ -3271,6 +3341,31 @@
     "Kit.ShowVenues.hanmadang.Show.Lasers.gateWidthBeats": "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84",
     "Kit.ShowVenues.hanmadang.Show.Lasers.heartbeatSpacingBeats": "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84",
     "Kit.ShowVenues.hanmadang.Show.Lasers.onsetPriority": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.alternateSectors": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.calmDim": "a30a043314fa89294fa2c1c989a01fbb5329e5c085a5c5a8d27317656de24ae0",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.calmFadeBeats": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.chaseSectors": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.cutBeats": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.dropShare": "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.fastEnergy": "ca428a715e77f5f23f55c2c02a61e68a1abb9c8b5a33eb85f58ce79402f51add",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.fastStep": "a30a043314fa89294fa2c1c989a01fbb5329e5c085a5c5a8d27317656de24ae0",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.fireDuty": "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.fireGroups": "61585d34d2f3d083291b9f17aff64643e3b82ead5e1b738c5ce64fb9528fb959",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.firePeriod": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.fireRelationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.groupBars": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.hardShare": "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.hitEvery": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.minBeats": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.minEnergy": "29355bfbf75f9f5d0c9c5856dcf36565257e78e6d7c0877835d078b4d0acd3b2",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.randomShare": "5930aea48a9d07becd19565eb78deefda90febf3875474e45dc556bae3fdd6d7",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.scanBeats": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.shapeBars": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.shapeOffsets": "2057e7a44ce170677c292772b9fe6bd553aa63e9c1e590545a3c98ebbf0a8f9b",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.slowStep": "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.turnBeats": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.whiteBeats": "a30a043314fa89294fa2c1c989a01fbb5329e5c085a5c5a8d27317656de24ae0",
     "Kit.ShowVenues.hanmadang.Show.Lasers.peak": "ca428a715e77f5f23f55c2c02a61e68a1abb9c8b5a33eb85f58ce79402f51add",
     "Kit.ShowVenues.hanmadang.Show.Lasers.stabAttackBeats": "a30a043314fa89294fa2c1c989a01fbb5329e5c085a5c5a8d27317656de24ae0",
     "Kit.ShowVenues.hanmadang.Show.Lasers.stabDecayBeats": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
@@ -3285,8 +3380,10 @@
     "Kit.ShowVenues.hanmadang.Show.Lasers.widths.negative_space": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
     "Kit.ShowVenues.hanmadang.Show.Lasers.widths.pendulum": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
     "Kit.ShowVenues.hanmadang.Show.Lasers.widths.progressive_stack": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.widths.rapid_fire": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
     "Kit.ShowVenues.hanmadang.Show.Lasers.widths.rhythmic_gate": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
     "Kit.ShowVenues.hanmadang.Show.Lasers.widths.roof_sweep": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.widths.tower_shapes": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
     "Kit.ShowVenues.hanmadang.Show.Lasers.widths.tunnel": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
     "Kit.ShowVenues.hanmadang.Show.Orbit.BreathBeats": "b17ef6d19c7a5b1ee83b907c595526dcb1eb06db8227d650d5dda0a9f4ce8cd9",
     "Kit.ShowVenues.hanmadang.Show.Orbit.Floor": "5930aea48a9d07becd19565eb78deefda90febf3875474e45dc556bae3fdd6d7",
@@ -3314,9 +3411,11 @@
     "Kit.ShowVenues.hanmadang.Show.Rooms.Afterglow.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Afterglow.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Afterglow.laser.activeShare": "80d5a8462d340066131822424a1300ea2527996177ed8cd38d91d51cac17e3dc",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Afterglow.laser.calm": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Afterglow.laser.look": "e550a01c9cab55744cc47b5620aca5d99649feb1ae64c2f9e0a7ea8bfb53db70",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Afterglow.laser.periodBeats": "e29c9c180c6279b0b02abd6a1801c7c04082cf486ec027aa13515e4f3884bb6b",
-    "Kit.ShowVenues.hanmadang.Show.Rooms.Afterglow.laser.relationship": "acddbd67df31d78eb4ad3562056f6738f7a5cafb86ddca54939122dd8068d51d",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Afterglow.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Afterglow.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Bloom": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Bloom.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Bloom.arch.field": "7bb5d9fda1d69ac5ce5f6eff80aaad43f208c1f160d440c6ea604c9236e0e565",
@@ -3332,8 +3431,10 @@
     "Kit.ShowVenues.hanmadang.Show.Rooms.Bloom.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Bloom.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Bloom.laser.activeShare": "bfb5869cac597ebd15478c7fbe977ae99dddf1771559bfbfd860c695fe03f2c6",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Bloom.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Bloom.laser.look": "356394769e0d11b8a2a8b88e45b601c100f8b514f3a0970c46ba206c689f224b",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Bloom.laser.periodBeats": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Bloom.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Bloom.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Convergence": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Convergence.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -3350,8 +3451,10 @@
     "Kit.ShowVenues.hanmadang.Show.Rooms.Convergence.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Convergence.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Convergence.laser.activeShare": "bfb5869cac597ebd15478c7fbe977ae99dddf1771559bfbfd860c695fe03f2c6",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Convergence.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Convergence.laser.look": "c10cc54b7907ff113705a2b26491a8c9f362d6852ab9df8941e713088dffbe69",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Convergence.laser.periodBeats": "b17ef6d19c7a5b1ee83b907c595526dcb1eb06db8227d650d5dda0a9f4ce8cd9",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Convergence.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Convergence.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Counterpoint": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Counterpoint.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -3368,9 +3471,11 @@
     "Kit.ShowVenues.hanmadang.Show.Rooms.Counterpoint.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Counterpoint.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Counterpoint.laser.activeShare": "a5a6a70dcab71d320f123acc66b36ccdd7ec7e6e99da905f5dcf9ccf9e0a876b",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Counterpoint.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Counterpoint.laser.look": "89fc73e06dcd576b74c510bd075e2f069fbbd42e46a0cd361391b04eb155c990",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Counterpoint.laser.periodBeats": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
-    "Kit.ShowVenues.hanmadang.Show.Rooms.Counterpoint.laser.relationship": "acddbd67df31d78eb4ad3562056f6738f7a5cafb86ddca54939122dd8068d51d",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Counterpoint.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Counterpoint.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Finale": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Finale.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Finale.arch.field": "ae5c441479950cd74cbe247dcdb1007cebfeef671a9eb1b1ec950c68692b2555",
@@ -3386,8 +3491,10 @@
     "Kit.ShowVenues.hanmadang.Show.Rooms.Finale.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Finale.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Finale.laser.activeShare": "a5a6a70dcab71d320f123acc66b36ccdd7ec7e6e99da905f5dcf9ccf9e0a876b",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Finale.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Finale.laser.look": "c10cc54b7907ff113705a2b26491a8c9f362d6852ab9df8941e713088dffbe69",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Finale.laser.periodBeats": "b17ef6d19c7a5b1ee83b907c595526dcb1eb06db8227d650d5dda0a9f4ce8cd9",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Finale.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Finale.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Fracture": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Fracture.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -3404,9 +3511,11 @@
     "Kit.ShowVenues.hanmadang.Show.Rooms.Fracture.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Fracture.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Fracture.laser.activeShare": "a5a6a70dcab71d320f123acc66b36ccdd7ec7e6e99da905f5dcf9ccf9e0a876b",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Fracture.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Fracture.laser.look": "94963a46dd37b99b34da4ea939411f2810a334aa47755eb356fd57ae8395d310",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Fracture.laser.periodBeats": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
-    "Kit.ShowVenues.hanmadang.Show.Rooms.Fracture.laser.relationship": "acddbd67df31d78eb4ad3562056f6738f7a5cafb86ddca54939122dd8068d51d",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Fracture.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Fracture.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Hammer": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Hammer.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Hammer.arch.field": "bebe6cdd3f5202587d8bdba8d1b212517f9630b2c69fd6ab0351337edbd80413",
@@ -3422,9 +3531,12 @@
     "Kit.ShowVenues.hanmadang.Show.Rooms.Hammer.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Hammer.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Hammer.laser.activeShare": "a5a6a70dcab71d320f123acc66b36ccdd7ec7e6e99da905f5dcf9ccf9e0a876b",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Hammer.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Hammer.laser.look": "4346dd306f5d05958a9a903fbf886c8755bb9e3a471f42adc8726e182f18e3c1",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Hammer.laser.periodBeats": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
-    "Kit.ShowVenues.hanmadang.Show.Rooms.Hammer.laser.relationship": "2c57837d4d542c7c8219d0257d5705b81697b5bc83bcf2636f378179f32fcd44",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Hammer.laser.rapid": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Hammer.laser.rapid.minEnergy": "bfb5869cac597ebd15478c7fbe977ae99dddf1771559bfbfd860c695fe03f2c6",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Hammer.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Hypnosis": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Hypnosis.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Hypnosis.arch.field": "05c48ef0e4fc96801d32ac6bf76c608db4e3ee5af49c0720a633d7196a48486b",
@@ -3440,9 +3552,11 @@
     "Kit.ShowVenues.hanmadang.Show.Rooms.Hypnosis.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Hypnosis.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Hypnosis.laser.activeShare": "a5a6a70dcab71d320f123acc66b36ccdd7ec7e6e99da905f5dcf9ccf9e0a876b",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Hypnosis.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Hypnosis.laser.look": "68794f9d86132d29d1f37db0b3798f6ebe0aa5189f7174324bf17070498c105c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Hypnosis.laser.periodBeats": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
-    "Kit.ShowVenues.hanmadang.Show.Rooms.Hypnosis.laser.relationship": "b3ca9c0db6a728672726bb797352a2c89657cd95a23ac917798fcbb45c66d97e",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Hypnosis.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Hypnosis.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Ignition": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Ignition.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Ignition.arch.field": "88466691830a89d36cfd43bf51e0e8ca7b99004565aa12029389bfdfb96d1aed",
@@ -3458,8 +3572,10 @@
     "Kit.ShowVenues.hanmadang.Show.Rooms.Ignition.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Ignition.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Ignition.laser.activeShare": "bfb5869cac597ebd15478c7fbe977ae99dddf1771559bfbfd860c695fe03f2c6",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Ignition.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Ignition.laser.look": "f186dec3d8c742fe665d1c94e1b8e7c5018cb095bb7bcd9fcb813711b91e1aed",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Ignition.laser.periodBeats": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Ignition.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Ignition.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Machine": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Machine.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -3476,9 +3592,12 @@
     "Kit.ShowVenues.hanmadang.Show.Rooms.Machine.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Machine.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Machine.laser.activeShare": "bfb5869cac597ebd15478c7fbe977ae99dddf1771559bfbfd860c695fe03f2c6",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Machine.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Machine.laser.look": "ef9233d8569888b4b26bbca1b03e2b3128ca907568efcfe6d6721bd8939da70e",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Machine.laser.periodBeats": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
-    "Kit.ShowVenues.hanmadang.Show.Rooms.Machine.laser.relationship": "7a5f8812af12981cbe017e9c712c35749b64c4ce5f6c6094be3cdef7f23f6eb0",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Machine.laser.rapid": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Machine.laser.rapid.minEnergy": "bfb5869cac597ebd15478c7fbe977ae99dddf1771559bfbfd860c695fe03f2c6",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Machine.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Nocturne": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Nocturne.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Nocturne.arch.field": "3af1703f7866045e41b248437dc18e03f74f1fd8fd82247e982de8fcf695df59",
@@ -3494,9 +3613,11 @@
     "Kit.ShowVenues.hanmadang.Show.Rooms.Nocturne.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Nocturne.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Nocturne.laser.activeShare": "80d5a8462d340066131822424a1300ea2527996177ed8cd38d91d51cac17e3dc",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Nocturne.laser.calm": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Nocturne.laser.look": "a8f83d25d3be5b19ebda5de913c09b6f4efcbf3e6848dbfd1a69256c9af75aae",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Nocturne.laser.periodBeats": "e29c9c180c6279b0b02abd6a1801c7c04082cf486ec027aa13515e4f3884bb6b",
-    "Kit.ShowVenues.hanmadang.Show.Rooms.Nocturne.laser.relationship": "acddbd67df31d78eb4ad3562056f6738f7a5cafb86ddca54939122dd8068d51d",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Nocturne.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Nocturne.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Orbit": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Orbit.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Orbit.arch.field": "05c48ef0e4fc96801d32ac6bf76c608db4e3ee5af49c0720a633d7196a48486b",
@@ -3512,9 +3633,11 @@
     "Kit.ShowVenues.hanmadang.Show.Rooms.Orbit.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Orbit.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Orbit.laser.activeShare": "a5a6a70dcab71d320f123acc66b36ccdd7ec7e6e99da905f5dcf9ccf9e0a876b",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Orbit.laser.calm": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Orbit.laser.look": "e550a01c9cab55744cc47b5620aca5d99649feb1ae64c2f9e0a7ea8bfb53db70",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Orbit.laser.periodBeats": "b17ef6d19c7a5b1ee83b907c595526dcb1eb06db8227d650d5dda0a9f4ce8cd9",
-    "Kit.ShowVenues.hanmadang.Show.Rooms.Orbit.laser.relationship": "b3ca9c0db6a728672726bb797352a2c89657cd95a23ac917798fcbb45c66d97e",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Orbit.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Orbit.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Rest": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Rest.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Rest.arch.field": "1ec7ff67ba75efb5c59a09ce2f9a5e182b1c251043fb6e2505a6b3d6a17f9f95",
@@ -3530,9 +3653,11 @@
     "Kit.ShowVenues.hanmadang.Show.Rooms.Rest.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Rest.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Rest.laser.activeShare": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Rest.laser.calm": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Rest.laser.look": "067087026d0c11000f221d47e94130fcdad0954d6dc2a65deae20155dbf883c7",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Rest.laser.periodBeats": "a68b412c4282555f15546cf6e1fc42893b7e07f271557ceb021821098dd66c1b",
-    "Kit.ShowVenues.hanmadang.Show.Rooms.Rest.laser.relationship": "2c57837d4d542c7c8219d0257d5705b81697b5bc83bcf2636f378179f32fcd44",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Rest.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Rest.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Supernova": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Supernova.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Supernova.arch.field": "88466691830a89d36cfd43bf51e0e8ca7b99004565aa12029389bfdfb96d1aed",
@@ -3548,8 +3673,11 @@
     "Kit.ShowVenues.hanmadang.Show.Rooms.Supernova.events.sparks": "0c387c7bc72f19eb6b4ec2759a9568bcb71cb21b28c9cd21b31498a1ae086c4f",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Supernova.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Supernova.laser.activeShare": "29355bfbf75f9f5d0c9c5856dcf36565257e78e6d7c0877835d078b4d0acd3b2",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Supernova.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Supernova.laser.look": "797333bd26465b28e661829a9e9c48f808510091996baf35a85203db01a68558",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Supernova.laser.periodBeats": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Supernova.laser.rapid": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Supernova.laser.rapid.minEnergy": "bfb5869cac597ebd15478c7fbe977ae99dddf1771559bfbfd860c695fe03f2c6",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Supernova.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Tidal": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Tidal.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -3566,9 +3694,11 @@
     "Kit.ShowVenues.hanmadang.Show.Rooms.Tidal.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Tidal.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Tidal.laser.activeShare": "a5a6a70dcab71d320f123acc66b36ccdd7ec7e6e99da905f5dcf9ccf9e0a876b",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Tidal.laser.calm": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Tidal.laser.look": "4346dd306f5d05958a9a903fbf886c8755bb9e3a471f42adc8726e182f18e3c1",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Tidal.laser.periodBeats": "b17ef6d19c7a5b1ee83b907c595526dcb1eb06db8227d650d5dda0a9f4ce8cd9",
-    "Kit.ShowVenues.hanmadang.Show.Rooms.Tidal.laser.relationship": "b3ca9c0db6a728672726bb797352a2c89657cd95a23ac917798fcbb45c66d97e",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Tidal.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Tidal.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Void": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Void.arch": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Void.arch.field": "183b2fc74140c6200cb5dd7dcd447bf64c4b60ddb71151c77f5a948e7eccb146",
@@ -3584,9 +3714,11 @@
     "Kit.ShowVenues.hanmadang.Show.Rooms.Void.events.sparks": "f00b35cf3006af6926bbdc7daf02948fc38b282378b355260f4c4f183d81a98c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Void.laser": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Void.laser.activeShare": "80d5a8462d340066131822424a1300ea2527996177ed8cd38d91d51cac17e3dc",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Void.laser.calm": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Void.laser.look": "a8f83d25d3be5b19ebda5de913c09b6f4efcbf3e6848dbfd1a69256c9af75aae",
     "Kit.ShowVenues.hanmadang.Show.Rooms.Void.laser.periodBeats": "b17ef6d19c7a5b1ee83b907c595526dcb1eb06db8227d650d5dda0a9f4ce8cd9",
-    "Kit.ShowVenues.hanmadang.Show.Rooms.Void.laser.relationship": "b3ca9c0db6a728672726bb797352a2c89657cd95a23ac917798fcbb45c66d97e",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Void.laser.rapid": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
+    "Kit.ShowVenues.hanmadang.Show.Rooms.Void.laser.relationship": "f7de52a66b78a74de5c418b509ec019fde8937db010b70464ed9c80015780c2b",
     "Kit.ShowVenues.hanmadang.Show.Semantic": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Show.Semantic.EnergyStep": "80d5a8462d340066131822424a1300ea2527996177ed8cd38d91d51cac17e3dc",
     "Kit.ShowVenues.hanmadang.Show.Semantic.MaxLate": "a5a6a70dcab71d320f123acc66b36ccdd7ec7e6e99da905f5dcf9ccf9e0a876b",
@@ -3871,6 +4003,8 @@
     "Kit.ShowVenues.hanmadang.Show.Specs.Void.PulseEvery": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
     "Kit.ShowVenues.hanmadang.Show.Specs.Void.PulseWidth": "dc08a4e8bbdd4019572c30507de074a79e24846715cd9028fb82bda6f3f8f9d7",
     "Kit.ShowVenues.hanmadang.Show.Specs.Void.SpreadShare": "5930aea48a9d07becd19565eb78deefda90febf3875474e45dc556bae3fdd6d7",
+    "Kit.ShowVenues.hanmadang.Show.TowerShapes": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
+    "Kit.ShowVenues.hanmadang.Show.TowerShapes.perTower": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
     "Kit.ShowVenues.hanmadang.Show.TransitionBeats": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
     "Kit.Sound": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.Sound.Party": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
@@ -3881,7 +4015,7 @@
     "Kit.Sound.Playlists.Hanmadang": "11b3240fb2276fd3586a3d8d252ca512b3cadd05e682f789b7bbc3bbb9657208",
     "Kit.Y0": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
   },
-  "moduleBytes": 20593484,
+  "moduleBytes": 20600657,
   "modules": {
     "EclipseEclipseAcidWasteland.luau": {
       "bytes": 117096,
@@ -3928,234 +4062,234 @@
       "sha256": "0b2e3e5ea84f9fecd55c634bc119166d04bfb5fd3c041116904e6dc1ea0ef0df"
     },
     "HanmadangEclipseAcidWasteland.luau": {
-      "bytes": 645211,
-      "sha256": "8f453f072d74bec11c64864f7ec9c96bbe6180ca8460479836916b215dd67c1b"
+      "bytes": 645704,
+      "sha256": "2c5d689002dc3852c870581954a059485d2305dbfe59eeff53aade0d163bea5a"
     },
     "HanmadangEclipseDarkHouse.luau": {
-      "bytes": 646623,
-      "sha256": "5f49865e48b7f5684d3990607148cd1317a4285f3d8ea8625ccccda980267dc8"
+      "bytes": 647411,
+      "sha256": "3a277dd15fcf4ee0f4ad18fcb43f97e7c10f63ca69c248820f64a06392d22cda"
     },
     "HanmadangEclipseDarkMatter.luau": {
-      "bytes": 4715,
-      "sha256": "be2218b2300c859f751da84998e13b86a2a56ea5fd1af38f876be55352186af3"
+      "bytes": 4714,
+      "sha256": "d0a6944500eb49e4f61e72fff565c97ab11c9d17aa87e27c3eba74e4ec94e52a"
     },
     "HanmadangEclipseDarkTechno.luau": {
       "bytes": 4726,
-      "sha256": "7f27e617fb33b2758b8f74971c9471ceddeafb684e3ca5e1d558209ad12231d5"
+      "sha256": "709c243e8d8ddea1e87840b94c45c9a5d5af99cac7fe645e2ea234ce149d72c2"
     },
     "HanmadangEclipseGravityPulse.luau": {
-      "bytes": 645318,
-      "sha256": "debb4480adcd4418e074d11d3ec3f67ab2a77bea0edff16d29c855eeb0dd2c60"
+      "bytes": 645368,
+      "sha256": "9dd9b181fca89d77f7e0f6d294d82ce981b8e8921a9db470ec64eac73d8ca09f"
     },
     "HanmadangEclipseHardstyle.luau": {
-      "bytes": 644600,
-      "sha256": "abbbae64923af4c303aaca3b21e7cfafe3b0a1515fce752671f3003038d8b15c"
+      "bytes": 644936,
+      "sha256": "e270c2e319bd42fb49490192fae681c1b5616bab058ed2bf550819612063696c"
     },
     "HanmadangEclipseIndustrialHeartbeat.luau": {
-      "bytes": 645797,
-      "sha256": "e6324043cbff76e4bc0335c2674209bb6cf9214f41e3d429aabd344b5354e63d"
+      "bytes": 646155,
+      "sha256": "34fff4f892f84aaaf63e1bdd3a79608664181181a2db6afe61065da087cc6fdd"
     },
     "HanmadangEclipseMinimalTechno.luau": {
-      "bytes": 646200,
-      "sha256": "c7bda024c830d652c49966834a35b75f1fc39cc1628a25fb98be311dec267233"
+      "bytes": 645939,
+      "sha256": "c524e443d221dc709a72681b94c1b246b28644d1532e6891e3da8be3879f9c4d"
     },
     "HanmadangEclipseTechnoPulse.luau": {
-      "bytes": 646741,
-      "sha256": "625ee5af75a75db832f0ba181861d4e186573dfb95eb3b1cd81e1142301249be"
+      "bytes": 646960,
+      "sha256": "e76ff533a133dcc73a70514be9d62342acf70cb8cea48896718aff1dfcfebb17"
     },
     "HanmadangMusicEclipse.luau": {
-      "bytes": 647595,
-      "sha256": "77e999b9b4f859ef1e15c1491650457a7c8d75f244b90fda92122f3c0773124f"
+      "bytes": 647859,
+      "sha256": "43c68f96b657b3ab337971112ed4d0a35b257623a72b9ca62fd80309319bed42"
     },
     "HanmadangStadiumBigRoomHouseD.luau": {
-      "bytes": 645316,
-      "sha256": "0bda6b1d67c1525a4dd26946bf4d63ec5385faf93b402dd47b66f7d927a90724"
+      "bytes": 645516,
+      "sha256": "73538609b2fecc333dd8dcd763a92627d409927bb14521f23c4d3118da65eec5"
     },
     "HanmadangStadiumCelestialDance.luau": {
-      "bytes": 645847,
-      "sha256": "0673ce2b7a219d8f8fe0ad06c700f7f2c016cf99ef4ca111b8219f34035c3271"
+      "bytes": 646110,
+      "sha256": "16c18227672cbeff68d21f94ce92e15fdebf3da0a274936db695609785afb210"
     },
     "HanmadangStadiumDreamySynthHouse.luau": {
-      "bytes": 646547,
-      "sha256": "66dbb757998d7331c44e47fb80348d871f04b31d85cf27873ff910b9bccccef8"
+      "bytes": 647242,
+      "sha256": "7b29cfa5ad52f703f67c04b1f6966d063ac606cb1908707b82e0ff2ae7af5e55"
     },
     "HanmadangStadiumEarthriseTrance.luau": {
-      "bytes": 645842,
-      "sha256": "cd9ef06d8cc28a109e29738343949252c6f38e12f3f7eb36883e335802193824"
+      "bytes": 645891,
+      "sha256": "2b25f2a24d22ba03cc5e22765ab808ba7f01d208db33a0fb786862571701953e"
     },
     "HanmadangStadiumEtherealHardstyle.luau": {
-      "bytes": 4733,
-      "sha256": "fd03c70dc4f497ec27d92b83ab5a719e2b196570878130efcec267d2f88c70de"
+      "bytes": 4732,
+      "sha256": "41066b233ce2bbbd2b99d5883286d9e606b64c92dd50a9eb0219adbefae5c2c1"
     },
     "HanmadangStadiumEuphoriaRide.luau": {
-      "bytes": 645936,
-      "sha256": "ab1b5ea628f9f4eb1df15ad87e317e80aa19525fef2b664a2d3402165181d87b"
+      "bytes": 646041,
+      "sha256": "415920a7ddeacd4a290dbf3f990dc23641b6f8d7f67d550a72b28bf7f1e78c25"
     },
     "HanmadangStadiumFrostLine.luau": {
-      "bytes": 646137,
-      "sha256": "235e223fd44502fb66b51b26cee4794435bcdb23d09377efc6a67f7ea6ecb589"
+      "bytes": 646386,
+      "sha256": "94dc372452d46a5b7b05e2126dc5414da66149551e9ea3be91513848e89d7374"
     },
     "HanmadangStadiumGlassHorizon.luau": {
-      "bytes": 645744,
-      "sha256": "c41f91fab7b091b250e6ee6956d64fd1fa409c007eaf2f4dc0fa25eda3d730bc"
+      "bytes": 645727,
+      "sha256": "81b98bcbd75c92769f62dc1091f5e25b4dd978aa2c8d59095baa9fcf9932e928"
     },
     "HanmadangStadiumHardstyle.luau": {
-      "bytes": 644980,
-      "sha256": "4acfe41530754b920cb91d1fd69e2b677bf1c4bc28a1f781c03a33d47dcb6b5e"
+      "bytes": 644935,
+      "sha256": "1c5b2bff31c9cb28246089dd316c504d7cc5f1d6103f7b3ea1ecf3a1d65b1709"
     },
     "HanmadangStadiumIgniteTheHorizon.luau": {
-      "bytes": 645744,
-      "sha256": "10d0a823346d171b4d04b01bd0c3c2744bf754f374dcedd948038fe42c9d3b55"
+      "bytes": 645602,
+      "sha256": "dffb3083e357dd5dacbc0e2c2dd5e39a4adf7ee9e070702f76d434d14ff6e40a"
     },
     "HanmadangStadiumLegendaryHardstyle.luau": {
-      "bytes": 644497,
-      "sha256": "181f01b5d670c4f6893ebddd5e2aaa6f9a5328e7021fda9a64bbc120116b7c4c"
+      "bytes": 644837,
+      "sha256": "abb5f36ea6afb7e3b263c4c7d6abbfcbacf6f5816a9c8624b6e11979df123270"
     },
     "HanmadangStadiumMelodicProgressive.luau": {
-      "bytes": 646337,
-      "sha256": "e0a8e8e90d2c7647154b5d39660f5d1b2d3a6ad1f2a775c999f2e466dd5b8a77"
+      "bytes": 647572,
+      "sha256": "4e797fc3ea39bd3e9a99926f4d6e9043c29178e92aeb62e29be24716702f4d07"
     },
     "HanmadangStadiumOverdriveRave.luau": {
-      "bytes": 644684,
-      "sha256": "0ab39b1dd366e7ebe7adda4cc79a95272ed7b35e0c9ef825de3f090189f5f3fc"
+      "bytes": 644715,
+      "sha256": "f7830b6c81857056aa07204c4f55818d8f31c84af35481d990a5b1b9f1e0b8b4"
     },
     "HanmadangStadiumPeakTimeTechno.luau": {
-      "bytes": 646207,
-      "sha256": "763963832fcfce65b8eefaa0a10348e4a1efefd6308a121bde788fb9cadaacf6"
+      "bytes": 645608,
+      "sha256": "1ff751b0c02f18f70f904117ca4c20e9a99d8722b29c974948bbb6c7ab122b2a"
     },
     "HanmadangStadiumPlainHardstyle.luau": {
       "bytes": 4729,
-      "sha256": "35b2af0954c6ecb9cae6baa9b380065f2dc8b7df2b4e42e349097b13d4e46acb"
+      "sha256": "afba68f5db149d882ecd8da162f512829ab91bfa19cc504d6454380e50691e98"
     },
     "HanmadangStadiumRave.luau": {
-      "bytes": 646383,
-      "sha256": "d5928f48e6e9436b58456a5561d7ba43d7ed6d57caf9eec4a2e85b045926e2f3"
+      "bytes": 647290,
+      "sha256": "8b516bd64943b9f758642416cb4bf345d5c1504ec2b12323782c0ec1e666db4b"
     },
     "HanmadangStadiumReactorSurge.luau": {
-      "bytes": 643446,
-      "sha256": "475481df0251a7ef239113e305a12f9d669a28ff68f9b521ebf0a78e5e5f6b25"
+      "bytes": 644039,
+      "sha256": "f7916bc20e1bbe5276423c8bf946015889d575d9910f9492469d73fa6c46fe76"
     },
     "HanmadangStadiumRisingBeyondTheStars.luau": {
       "bytes": 4735,
-      "sha256": "f7e7fccc4719a793d5c2cb354e3c1d8439aa6e428f8609ed5906cfe925b8b014"
+      "sha256": "aebd0bab673644a58b960279891016e8bcf9a899d7db37f5ededcef5d3ef4edd"
     },
     "HanmadangStadiumTechnoRave.luau": {
-      "bytes": 643829,
-      "sha256": "20e9e2a903d319c39268ef6fe079f5054e621a0e88d527a5b8cd611fd3972f65"
+      "bytes": 644386,
+      "sha256": "c4b925c7610adc56e45a86bde047f04616abc9ae2303396e4be8cea0bd2403ac"
     },
     "HanmadangStadiumTribalTechno.luau": {
-      "bytes": 646041,
-      "sha256": "8a753e4fe7f6fbc0cb61a182885e3a5b60aaac2b3ddf00bc3d8289a95f96288f"
+      "bytes": 646091,
+      "sha256": "4b793be351cc553d23b499a3398b13e3e938147a9130d400e46b7cce84b457a8"
     },
     "HanmadangStadiumUndergroundMelodic.luau": {
       "bytes": 4745,
-      "sha256": "c398a39dbb235629a864831dad62866b0004632da283ba311c679292c6359894"
+      "sha256": "a7e65ca5c11fcf2d145f2ea56d2de6b49710fec677d99b145fd497df57b76d22"
     },
     "HanmadangStadiumUndergroundRave.luau": {
-      "bytes": 643152,
-      "sha256": "ce94e8f74d2b7b6d1c4ef0b27808197416a6603a3309df68cb75a8472e596d01"
+      "bytes": 643032,
+      "sha256": "7c0e9fc6c32c3ebc9cd9ede17aff51f71f9766e813863b7585f917b0727abcfc"
     },
     "HanmadangStadiumVoltageEuphoria.luau": {
-      "bytes": 646281,
-      "sha256": "01ae03d74927736b75bb9d6f649fe4a0db89bd139eae7fbcad964063d81ffee6"
+      "bytes": 646157,
+      "sha256": "c4346cd72b91a693265714958528255574b92b64f95f1e60a4cb7395237d0ffe"
     },
     "Index.luau": {
       "bytes": 6090,
-      "sha256": "379c04f6bc679d9fb5cef578ba56bef6956c784c6f3aa953a5a140948b467278"
+      "sha256": "8166fc7ca5b85efde6c1ac13315a04b74070cc547d7ef612eb3e59d9c1e7f227"
     },
-    "SharedFamilyScene085347e04d9b34a1.luau": {
-      "bytes": 138367,
-      "sha256": "472f15d16db96a52944434fc4c22d17bcc141e05b63e43fc889f3842f1a0b053"
+    "SharedFamilyScene15604287ed3a8657.luau": {
+      "bytes": 73194,
+      "sha256": "91cb1be0230111acc6062ffc5e3fcd37d7df002ad9b0e0d20b28b9231e1ff444"
     },
-    "SharedFamilyScene2a0a64f21cc3b13c.luau": {
-      "bytes": 134334,
-      "sha256": "cc01f3928a832f2b28dd04ca946c8afa839504e7533265bb1b83c33e29a21fdb"
+    "SharedFamilyScene2bad1074a1bb25cb.luau": {
+      "bytes": 25739,
+      "sha256": "a7305ae681562fea783160d94689b98634e16f785da4df96fed5bf9577cfb515"
     },
-    "SharedFamilyScene2a3e41c82733c70c.luau": {
-      "bytes": 73294,
-      "sha256": "2f71b84940bb3ceda6fe7338dcbb20f76c55a3897f88409535bf8e555d3ef6a5"
-    },
-    "SharedFamilyScene2df8e9dce3b43989.luau": {
-      "bytes": 134809,
-      "sha256": "49952505b996a53631f0dbdfbef57664dde107adeb2bc00dc2aa3decc49c297a"
-    },
-    "SharedFamilyScene3dbcb675b0df71fb.luau": {
-      "bytes": 137454,
-      "sha256": "eb7be23f1161a93acb19efe5193ce9a91922fbbe4cd904b1fdaa8fd53c5f8ede"
-    },
-    "SharedFamilyScene3e76ea05dbe8cde2.luau": {
+    "SharedFamilyScene2be8d6b015dadc70.luau": {
       "bytes": 7968,
-      "sha256": "5509ffa87470ceba0c96d027dab92c1fe1d8b5e31c1cc23860537f2a2c15a211"
+      "sha256": "589c34f49d476e0b45a6e04c8c0330144634af4a04d74b24938031dd11cfe1a9"
     },
-    "SharedFamilyScene446002d3247f590c.luau": {
-      "bytes": 133818,
-      "sha256": "eaf3be8ff83475c607e631432e017878330bf92531a9fbfecbbe51424ac38ab8"
+    "SharedFamilyScene2e536278b3a992f3.luau": {
+      "bytes": 138323,
+      "sha256": "e51fa1f05e6d309911edcc318b6cde26a78db880ed8e8015bbaa766e5fc47b46"
     },
-    "SharedFamilyScene4d16041b0b7989c9.luau": {
-      "bytes": 135334,
-      "sha256": "32285d68ee0bbc3e0bc333a5671a0c3327fa3679970cad63ef21f5b5a5008ab6"
+    "SharedFamilyScene34216ffae97b4304.luau": {
+      "bytes": 137949,
+      "sha256": "a89e0987462bdf3897a69ab87ea0c2c8b908dc01cda39062695b5e7ce0eed615"
     },
-    "SharedFamilyScene605f52c7f696abff.luau": {
-      "bytes": 133722,
-      "sha256": "d45bf6e7780921c8aa76fefe0b07dd977a6fdc148cebf7f1318695dd1f022c51"
+    "SharedFamilyScene40c7948c326b5a9e.luau": {
+      "bytes": 135359,
+      "sha256": "eb62327821759d33a526da56dfb9556b8966f77d3db287809491dd4c0b48e4f7"
     },
-    "SharedFamilyScene6ebeaf1ee3f52d18.luau": {
-      "bytes": 25745,
-      "sha256": "96231a34319712f755789c281bd1957e3463c7e41b230f70a53764db513b94e0"
+    "SharedFamilyScene46073cfc4eb28f02.luau": {
+      "bytes": 134678,
+      "sha256": "c7f163d24501fbb21b46171caf7642d54242713ab9fddbdbc9d6784e3ad1f008"
     },
-    "SharedFamilyScene7772a391089b1db3.luau": {
-      "bytes": 137066,
-      "sha256": "b5fde558c1acebf144456a497de33bf264d7f71203692279f543e1ef735afceb"
+    "SharedFamilyScene5a2412e0e3bedea2.luau": {
+      "bytes": 133903,
+      "sha256": "9a3c1552c9405b8006bc76984cc3590e415654fbde6287d9483e4e14dcdd33cb"
     },
-    "SharedFamilyScene8c6347783f462133.luau": {
-      "bytes": 25745,
-      "sha256": "6b44185229e40c3b01bb312ec1d2ae0a9739247c807f6f7227d1e0baea5c0807"
+    "SharedFamilyScene77b14e546cf67cbd.luau": {
+      "bytes": 25739,
+      "sha256": "70d03755e4b3fa124e4d3d8d2c8984ce798cc646c2ec95335cbfa96489af25f5"
+    },
+    "SharedFamilyScene785d4c4f035d0241.luau": {
+      "bytes": 137520,
+      "sha256": "94531c9e223d3e18e20a203ab8f511dbb122bf8dbec165ca60360d08257e65cb"
     },
     "SharedFamilyScene9cee01b7b76d8c50.luau": {
       "bytes": 3049,
       "sha256": "3164d062638098f38169ab0a1d055472445bc4a4fff2c8b32ab71c641fb986e7"
     },
-    "SharedFamilyScene9f7fc2ad09f520f4.luau": {
-      "bytes": 134190,
-      "sha256": "1c734612258f7bbccdd985071031004326a207656527f17bc9bf35dc57509a46"
+    "SharedFamilyScene9e8f1e07f0b6dc0d.luau": {
+      "bytes": 136976,
+      "sha256": "8e48469130464ca460818a122a77e4b9534b901538862a4327a5ec607899413d"
     },
-    "SharedFamilyScenec4a11883e53d69f3.luau": {
-      "bytes": 136959,
-      "sha256": "eb77e3489a5caf0dd84eb4e350f838b4c437443238022b3ef0feaaefd84e6c52"
+    "SharedFamilyScenea2d3160e4457fc40.luau": {
+      "bytes": 73298,
+      "sha256": "b4753115c6967c07a8e7e59363cc074a12c7ccad2db59632dc0b457855aed854"
     },
-    "SharedFamilyScenec95fa3c2428ca27a.luau": {
-      "bytes": 137958,
-      "sha256": "4cf5b0573d494069ccde7e7f0867d59e45cffa86e960a24223a228766e66a864"
-    },
-    "SharedFamilyScenec9e9e3c401c822f3.luau": {
-      "bytes": 25745,
-      "sha256": "4eef43a060178c7ea57819d1d56815a9409e3a57ec11e514ddb3b5472a8ac612"
+    "SharedFamilyScenecf222a612eb7948c.luau": {
+      "bytes": 138096,
+      "sha256": "ff007978337242951f1b474ba58aa40c6a85344768fa27055edecd60d0c4b990"
     },
     "SharedFamilyScened4f26cfaef5e6ef3.luau": {
       "bytes": 7950,
       "sha256": "4d52981e28d9d7c7441c1fd47f0a786fd8939b19a8ea8aaee3a066cac04a2e00"
     },
+    "SharedFamilyScened6ca54fca4a8229e.luau": {
+      "bytes": 25739,
+      "sha256": "571facf765784509f218440e9c3989cd3e91658355a2742ef0d4bca273dc5067"
+    },
     "SharedFamilySceneda8f4c53cb9d6412.luau": {
       "bytes": 7999,
       "sha256": "c7df0c92dfe70cd82399a993a0fc24aea5bafea070047e4cb5244a6847085ee5"
     },
-    "SharedFamilyScenedbc22911cebff6bd.luau": {
-      "bytes": 73016,
-      "sha256": "643a3d1007830c02837560c11240fa8bca62f86297963e81975665b32f37422c"
+    "SharedFamilyScenede3b9fc08b115016.luau": {
+      "bytes": 134697,
+      "sha256": "907360443b0fb7b878d6efe497fc359bcd0388d1d4886e1729536b3d0ccc3feb"
     },
-    "SharedFamilyScenee31cae38e76f0fc5.luau": {
-      "bytes": 73041,
-      "sha256": "3c79e8d7aa8677a736b1d0205508fe0b0e86af19458453f0aac32548f084b51b"
+    "SharedFamilyScenededd199403cde4ad.luau": {
+      "bytes": 134345,
+      "sha256": "e98cad16a0287923d202bac26f895faea7210f610e98e723c8be59edcd9ddd70"
     },
-    "SharedFamilyScenefcd4ce2833ade044.luau": {
-      "bytes": 138107,
-      "sha256": "f42c2a07c38c65399709b280e4217af2a19537ea8fcd31c6eda1ab62f79f89e2"
+    "SharedFamilyScenee46c64b1db05e24a.luau": {
+      "bytes": 133752,
+      "sha256": "21aeb7e4e5a01ad28825fb1ecf8267b271c41092a401f68a943f6a3309e164b1"
+    },
+    "SharedFamilyScenee6f9b91f92888092.luau": {
+      "bytes": 137078,
+      "sha256": "cc834859ad1f068c9fb194aeed23577e796942125e77673db27c9bdca84258df"
+    },
+    "SharedFamilyScenef745665bc0ea4a87.luau": {
+      "bytes": 73020,
+      "sha256": "5665318478c68e4d1ead86a7a1e8e6a3225c1a9a15dd2377e49ae8ea0bc4568d"
     }
   },
   "scope": "all",
-  "sharedBytes": 1955670,
+  "sharedBytes": 1956371,
   "sharedModuleCount": 22,
-  "sourceDigest": "067d5c09eeece994f035c48d5a238c6f96f25ca45bbe00596356439db075c36d",
+  "sourceDigest": "aad0f922dc80048852a53b5dbc9962d9ba4e2a7de58a175b23b053d6a2576417",
   "tracks": [
     {
       "analysisRevision": 782053453.0,
@@ -5319,5 +5453,5 @@
       "venueId": "hanmadang"
     }
   ],
-  "transportBytes": 17535040
+  "transportBytes": 17542914
 }
