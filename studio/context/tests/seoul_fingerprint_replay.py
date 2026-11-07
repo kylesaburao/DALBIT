@@ -10,8 +10,9 @@ machine pool. That process builds all six sections at both commits, each from it
 It compares them with seoul_plan_diff's chunks, per section: PASS when the count and names agree with the report's table
 and the plan diff, FAIL with the extra and missing names otherwise. A loose unit counts under its parent's name, as the
 plan diff's chunk of a model's direct parts does; the raw unit count is printed beside it. An unchanged section must stay
-equal, except CONSTRUCTOR_ONLY's chunks, which print as EXPLAINED with their names. The tag case, d7687fa3 against its parent, must differ only by tags (SeoulPatch.plan's counts). A last DONE line
-ends the output; the exit status is 0 only with no FAIL.
+equal. In the console range, which holds d7687fa3, extra chunks print as EXPLAINED only when their names are exactly the
+chunks the tag case finds in that section. The tag case, d7687fa3 against its parent, must differ only by tags
+(SeoulPatch.plan's counts). A last DONE line ends the output; the exit status is 0 only with no FAIL.
 """
 from __future__ import annotations
 
@@ -46,9 +47,9 @@ EXPECTED = {
     BELOW_TURN: {"Below": 1},
     CONSOLE: {"Stadium": 10},
 }
-# Differences the plan diff can't see, by section: d7687fa3 (below) lies inside the console range and changed a
-# constructor, not rows, so its tagged Roof and Towers chunks differ there too.
-CONSTRUCTOR_ONLY = {CONSOLE: {"Roof": 9, "Towers": 3}}
+# The range holding d7687fa3 (TAGS below), which changed a constructor and no rows, so the plan diff can't see its
+# chunks: there, the tag case's own chunks are the only extras allowed.
+HOLDS_TAG_CHANGE = CONSOLE
 # the report's tag counts for d7687fa3, by section
 EXPECTED_TAGS = {"Roof": 139, "Towers": 51}
 ARCHIVED = ("studio/context", "studio/build", "studio/club/client")
@@ -177,19 +178,18 @@ def plan_chunks(store, pair):
     return out
 
 
-def report_delivery(pair, sections, store):
+def report_delivery(pair, sections, store, explained):
     """Prints a delivery's sections against the report and the plan diff; returns the FAIL count."""
     planned = plan_chunks(store, pair)
     expected = EXPECTED.get(pair, {})
-    explained = CONSTRUCTOR_ONLY.get(pair, {})
     failed = 0
     for name in sorted(planned):
         got = sections[name]
         want = expected.get(name, 0)
         extra, missing = sorted(got.names - planned[name]), sorted(planned[name] - got.names)
         ok = len(got.names) == want and len(extra) == 0 and len(missing) == 0
-        expect_extra = explained.get(name)
-        is_explained = expect_extra is not None and len(extra) == expect_extra and len(missing) == 0
+        allowed = explained.get(name)
+        is_explained = allowed is not None and set(extra) == allowed.names and len(missing) == 0
         failed += 0 if ok or is_explained else 1
         verdict = "PASS" if ok else ("EXPLAINED" if is_explained else "FAIL")
         print(f"{verdict} {pair[0]}>{pair[1]} {name}: {len(got.names)} chunks ({got.raw} units), "
@@ -231,6 +231,8 @@ def main():
         with concurrent.futures.ThreadPoolExecutor(max_workers=len(pairs)) as pool:
             runs = list(pool.map(lambda pair: run_pair(pair, temp), pairs))
         store = seoul_plan_diff.PlanStore()
+        tag_run = runs[pairs.index(TAGS)]
+        tagged = parse(tag_run.stdout)[0] if tag_run.returncode == 0 else {}
         for pair, run in zip(pairs, runs):
             print(f"-- {pair[0]}>{pair[1]} exit {run.returncode}", flush=True)
             if run.returncode != 0:
@@ -241,7 +243,8 @@ def main():
             for line in unknown + cross:
                 print(f"FAIL {line}")
             failed += len(unknown) + len(cross)
-            failed += report_tags(run.stdout) if pair == TAGS else report_delivery(pair, sections, store)
+            failed += report_tags(run.stdout) if pair == TAGS else report_delivery(
+                pair, sections, store, tagged if pair == HOLDS_TAG_CHANGE else {})
     finally:
         shutil.rmtree(temp)
     print(f"DONE {failed} failures", flush=True)
