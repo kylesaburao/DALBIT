@@ -12,7 +12,7 @@
 --   StepTint.handBack(e) -> Color3?
 --     the built colour to write and the entry forgotten, nil when next has not written since the last hand-back
 -- State: each entry's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.StepTint. Mirror of
--- studio/club/client/StepTint.luau. Test: studio/club/tests/stadium_render.luau and rave.sh.
+-- studio/club/client/StepTint.luau. Test: studio/club/tests/stadium_render_leds.luau and rave.sh.
 
 export type Ramp = { [string]: { [number]: Color3 } }
 export type Entry = { built: Color3, ramp: Ramp, step: number?, accent: string? }

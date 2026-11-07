@@ -27,17 +27,26 @@ root), the commits being deployed, the release from the director, and the gates 
 - Build in Edit mode from a fresh clone of the kit, into a sibling (`<Root>_Kit`) or an unparented folder, in
   chunks: one system, zone or props group per `execute_luau` call, with a `task.wait()` per step. Never rebuild
   the live root in place, and keep every call short.
+- **Seoul (`Workspace.DalbitSeoul`) uses the chunk route** (`docs/ops/build.md` "Seoul: swap only the chunks that
+  differ"), a section per call; the district and the Sky Garden take the same route ("The district and the Sky
+  Garden", no stamp) and the rest of the context stays a root-level swap. Seoul's expected list is
+  `python3 studio/context/seoul_plan_diff.py <last-live-sha> <new> --chunks` plus every constructor, Kit or
+  `SeoulProductionSound` commit. `SeoulGraft.plan`'s `paths` and the trial diff must both fit it. Then `SeoulGraft.apply`:
+  `result.equal` must be true, or stop. Its gates run on the section, and old chunks (`SeoulGraft_<label>`) stay in
+  ServerStorage until the director says the user has saved. `plan.refused` or a section that is itself the unit goes to
+  `SeoulBuild.swap`, and tag or Locked changes with no geometry go to `SeoulPatch`.
 - Trial diff: `S.diff(live, kit, false)`. Compare it with the expected diff line by line. **Stop and report** on
   any change outside the expected diff, an unanchored part, a change outside `Workspace.Dalbit` (or the context
   root), a part-cap breach (the cap in `docs/ops/rules.md` "The part cap"), or a script error. Don't improvise a fix on the live
   place: leave the kit unparented or remove it, and report.
-- Swap: move the old root to ServerStorage as `<Root>_<turn name>` (the backup), then rename the kit to the live
+- Swap, for a root-level swap: move the old root to ServerStorage as `<Root>_<turn name>` (the backup), then rename the kit to the live
   name, so two copies never overlap in Workspace.
 - Gates on the live root: the snapshot rows against `studio/snapshots/`, the locks and joints gates, anchoring,
   nothing stray in Workspace, and the console clean. Numbers only, never whole snapshot text. Joints on a whole
   district run offline only.
 - A Play smoke check, if the brief asks for one, goes to a new `playtest` subagent on MOONLIGHT, short.
-- Delete your own backups only after the gates pass, and only if the brief says so. Never delete anything else.
+- Delete your own backups only after the gates pass, and only if the brief says so (Seoul's old chunks: only after
+  the director says the user has saved). Never delete anything else.
 - Never change Palette, Finish or Lighting. Never save: the user saves.
 - No captures or look-checks unless the brief says the user asked; the turn ends with the gates and the console.
 - If Studio must restart, stop at a safe point and report `READY FOR STUDIO RESTART` with the live snapshot line;

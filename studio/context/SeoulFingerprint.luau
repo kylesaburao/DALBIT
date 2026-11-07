@@ -1,11 +1,12 @@
 --!strict
--- The fingerprint of a Seoul section (brief 47): compares a live section with a sibling kit section and names the chunks
+-- The fingerprint of one section (brief 47; SeoulGraft's header says what a section can be): compares a live section with a sibling kit section and names the chunks
 -- that differ, seeing what Snapshot can't (tags, Locked, attributes, attachments, beams, emitters, signs, prompts and the
 -- rest of FIELDS). Read-only and pure: it writes nothing and uses no service, so it runs on
 -- studio/context/tests/seoul_mock.luau as in Studio. Run in Edit through execute_luau from a fresh clone of
 -- DalbitContext, as Build5o's builds; nothing requires it at server start and nothing runs at require time. Nothing Build
 -- reads changes.
---   Deps { Snapshot, cap }: studio/build/Snapshot.luau from the caller's fresh clone, and the caller's SeoulPlan.Root.chunk.
+--   Deps { Snapshot, cap }: studio/build/Snapshot.luau from the caller's fresh clone, and the chunk value of the plan the
+--     section is built from.
 --   SeoulFingerprint.take(section, deps) -> Print { root, cap, instances, parts, refs, gaps }: the tree of hashes. It
 --     yields with task.wait() after every YIELD_EVERY instances, so a Studio call stays short.
 --   SeoulFingerprint.compare(livePrint, kitPrint) -> Comparison { changed, onlyLive, onlyKit, unknownClasses, total,
@@ -26,9 +27,11 @@
 -- typed values, then FIELDS' values for its class and its references. A reference is written as its target's path from the
 -- section, class and own values and its parent's Snapshot line, so a repeated name can't hide which target it means; a
 -- target outside the section is written by its full name. Numbers round to NUMBER_FORMAT, as Snapshot's.
+-- The root's section versions (SeoulNames.Attr.SectionVersion) sit above the section, so no print of a section reads them.
 -- A node's hash: Snapshot.sum over its own line and its children's (name, hash) entries, sorted, so order never matters.
 -- A gap never passes as equal: a class FIELDS doesn't know, an unreadable property (GUARDED fields, read in pcall) or a
 -- value of a type ENCODE doesn't know makes its unit changed, even against itself, and names itself in unknownClasses.
+-- A named limit: a union's geometry is seen only by its Snapshot line, the bounding box, so a new cut inside it reads as equal.
 -- Units are this module's own chunks, walked over both trees together, because a chunk can cross the cap between live and
 -- kit: a pair of containers (Model or Folder) descends when either holds more than cap parts and both hold containers;
 -- anything else is one unit. Each child of a descended pair is matched by name; same-name siblings pair by sorted hash, so
@@ -180,19 +183,34 @@ end
 
 local NONE = fieldSet({})
 -- What Snapshot's part line doesn't read and a constructor sets: Kit.finish's surfaces, Kit.Audio.carrier's
--- AudioCanCollide, CanQuery as Kit's lift pieces set it. Locked is in every BasePart's own line.
-local PART = fieldSet({ "TopSurface", "BottomSurface", "AudioCanCollide", "CanQuery" })
+-- AudioCanCollide, CanQuery as Kit's lift pieces set it, PivotOffset as Traffic's cars set it. Locked is in every
+-- BasePart's own line.
+local PART_VALUES = table.freeze({ "TopSurface", "BottomSurface", "AudioCanCollide", "CanQuery", "PivotOffset" })
+
+-- A part class's fields: every part's, and the one its own class adds.
+local function partFields(extra: string?): FieldSet
+	local values = table.clone(PART_VALUES)
+	if extra ~= nil then
+		table.insert(values, extra)
+	end
+	return fieldSet(values)
+end
+
+local PART = partFields()
 -- Snapshot's light line reads the rest of what SeoulRows and Kit.light set.
 local LIGHT = fieldSet({ "Enabled" })
 
--- Every class a section constructor makes, Kit.light, Kit.Audio, Kit.fitLine, Kit.tabletPlace, Kit.tabletSeat, StreetKit
--- and Walls.swing included, with what each sets that Snapshot.line doesn't read.
+-- Every class a constructor in Build, Kit or the context makes, Kit.light, Kit.Audio, Kit.fitLine, Kit.tabletPlace,
+-- Kit.tabletSeat, StreetKit and Walls.swing included, with what each sets that Snapshot.line doesn't read.
 local FIELDS: { [string]: FieldSet } = table.freeze({
 	Model = fieldSet({ "ModelStreamingMode" }, { "PrimaryPart" }),
 	Folder = NONE,
 	Part = PART,
 	WedgePart = PART,
-	Seat = fieldSet({ "TopSurface", "BottomSurface", "AudioCanCollide", "CanQuery", "Disabled" }),
+	-- Kit.subtract's result: UsePartColor is in Snapshot's part line
+	UnionOperation = PART,
+	Seat = partFields("Disabled"),
+	SpawnLocation = partFields("Duration"),
 	PointLight = LIGHT,
 	SpotLight = LIGHT,
 	SurfaceLight = LIGHT,
@@ -207,6 +225,10 @@ local FIELDS: { [string]: FieldSet } = table.freeze({
 		"Color",
 		"Transparency",
 		"Enabled",
+		"Brightness",
+		"Texture",
+		"TextureMode",
+		"TextureLength",
 	}, { "Attachment0", "Attachment1" }),
 	ParticleEmitter = fieldSet({
 		"Shape",
@@ -225,6 +247,7 @@ local FIELDS: { [string]: FieldSet } = table.freeze({
 		"Brightness",
 		"Texture",
 		"Enabled",
+		"EmissionDirection",
 	}),
 	SurfaceGui = fieldSet({ "Face", "SizingMode", "PixelsPerStud", "LightInfluence" }),
 	TextLabel = fieldSet({
@@ -236,9 +259,15 @@ local FIELDS: { [string]: FieldSet } = table.freeze({
 		"TextScaled",
 		"Size",
 		"Position",
+		"TextSize",
+		"LineHeight",
+		"TextXAlignment",
+		"Rotation",
 	}),
+	-- the sign panels' row and column boxes
+	Frame = fieldSet({ "Size", "Position", "BackgroundTransparency" }),
 	UITextSizeConstraint = fieldSet({ "MaxTextSize" }),
-	ProximityPrompt = fieldSet({ "ActionText", "RequiresLineOfSight" }),
+	ProximityPrompt = fieldSet({ "ActionText", "RequiresLineOfSight", "ObjectText", "MaxActivationDistance" }),
 	ObjectValue = fieldSet({}, { "Value" }),
 	-- Snapshot's audio line reads what Kit.Audio sets on these, and a Wire's ends only by what they are
 	AudioPlayer = NONE,
@@ -246,8 +275,10 @@ local FIELDS: { [string]: FieldSet } = table.freeze({
 	AudioFader = NONE,
 	AudioFilter = NONE,
 	Wire = fieldSet({}, { "SourceInstance", "TargetInstance" }),
-	-- Walls.swing's clone of the DoorSwing template
+	-- the clones of the script templates, Walls.swing's DoorSwing among them
 	Script = fieldSet({ "Enabled", "RunContext" }, nil, { "Source" }),
+	-- the modules Traffic and SkyCeiling clone beside their scripts
+	ModuleScript = fieldSet({}, nil, { "Source" }),
 })
 
 local SeoulFingerprint = {}

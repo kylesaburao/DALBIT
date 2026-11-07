@@ -458,12 +458,93 @@ local FIELDS: { FieldCase } = {
 		cone = true,
 	},
 	{
-		name = "ConeShaft",
+		name = "ConeRestT",
 		get = function(b: Beams): number?
-			return b.coneShaft
+			return b.coneRestT
 		end,
-		good = { 0.1, 2.5 },
-		bad = { 0, -1 },
+		good = { 0, 0.72, 1 },
+		bad = { -0.01, 1.01 },
+		cone = true,
+	},
+	{
+		name = "ConePeakT",
+		get = function(b: Beams): number?
+			return b.conePeakT
+		end,
+		good = { 0, 0.35, 1 },
+		bad = { -0.01, 1.01 },
+		cone = true,
+	},
+	{
+		name = "ConeRestLevel",
+		get = function(b: Beams): number?
+			return b.coneRestLevel
+		end,
+		good = { 0.12, 1 },
+		bad = { 0, -0.1, 1.01 },
+		cone = true,
+	},
+	{
+		name = "ConeFadePower",
+		get = function(b: Beams): number?
+			return b.coneFadePower
+		end,
+		good = { 2, 0.5 },
+		bad = { 0, -2 },
+		cone = true,
+	},
+	{
+		name = "ConeSegments",
+		get = function(b: Beams): number?
+			return b.coneSegments
+		end,
+		good = { 8, 1 },
+		bad = { 0, -1, 1.5 },
+		cone = true,
+	},
+	{
+		name = "ConeWidthCapLength",
+		get = function(b: Beams): number?
+			return b.coneWidthCapLength
+		end,
+		good = { 60, 0.5 },
+		bad = { 0, -60 },
+		cone = true,
+	},
+	{
+		name = "ConeCloseNear",
+		get = function(b: Beams): number?
+			return b.coneCloseNear
+		end,
+		good = { 20, 0.5 },
+		bad = { 0, -20 },
+		cone = true,
+	},
+	{
+		name = "ConeCloseFar",
+		get = function(b: Beams): number?
+			return b.coneCloseFar
+		end,
+		good = { 60, 0.5 },
+		bad = { 0, -60 },
+		cone = true,
+	},
+	{
+		name = "ConeCloseMin",
+		get = function(b: Beams): number?
+			return b.coneCloseMin
+		end,
+		good = { 0.15, 1 },
+		bad = { 0, -0.15, 1.01 },
+		cone = true,
+	},
+	{
+		name = "ConeCloseSteps",
+		get = function(b: Beams): number?
+			return b.coneCloseSteps
+		end,
+		good = { 8, 1 },
+		bad = { 0, -1, 1.5 },
 		cone = true,
 	},
 	{
@@ -733,7 +814,8 @@ test("the stadium's cone values are ECLIPSE's, and the pool's brightness its own
 	eq(b.ConeGlowWidth, D.BEAM_GLOW_W, "ConeGlowWidth")
 	eq(b.ConeBrightness, D.BEAM_BRIGHTNESS, "ConeBrightness")
 	eq(b.ConeGlowTexture, D.HAZE_TEXTURE, "ConeGlowTexture")
-	eq(b.ConeShaft, Kit.ClubLife.Rave.Cones.Shaft, "ConeShaft")
+	assert(b.ConePeakT < b.ConeRestT, "the peak isn't brighter than the rest")
+	assert(b.ConeCloseNear < b.ConeCloseFar, "the close distances are out of order")
 	-- the pool's look is pinned: this literal is the check, the brightness PatchT and its image were set at
 	eq(b.PatchBrightness, 1, "PatchBrightness")
 end)
