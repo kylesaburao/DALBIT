@@ -10,12 +10,18 @@
 --     harness sets, not logged; .path(o) its path; .fmt(v) a value as the log writes it; .linePrefix() a line's start
 --   RaveRoblox.signal(), .v3, .Vector3, .cframe, .color, .NumberSequence, .ColorSequence, .NumberRange, .Vector2 and their
 --     metatables (V3, CF, C3, seqMeta)
---   RaveRoblox.openLog(keep?) and .closeLog() -> its lines: a log whose lines keep their targets beside them, and with a
---     keep (a filter or a target pass) only the writes whose target it passes (a skipped write isn't formatted);
---     .wanted(target) whether the open log keeps a write's target; .logWrite(log, target, value) one write's line
+--   RaveRoblox.openLog(keep?) and .closeLog() -> its lines: a log that holds each write as its line's parts and makes a
+--     line's text when it is read, and with a keep (a filter or a target pass) only the writes whose target it passes (a
+--     skipped write isn't formatted). It and a targetFilter's output read with #lines, lines[i] and `for i, line in lines`;
+--     table.concat, table.find, ipairs and the like read raw and see nothing, so they take a plain list.
+--     .wanted(target) whether the open log keeps a write's target; .logWrite(log, target, value) one write's line, as
+--     parts in an openLog log and as text in a plain list (rave_golden's, with state.targets nil)
+--   RaveRoblox.firstDifference(a, b) -> the first i where the lists' lines differ, or nil: the same answer as comparing
+--     their texts, without making them where both are parts
 --   RaveRoblox.targetsOf(lines) a list's targets, one per line, each what "^%d+ %S+ ([^=]+)=" captures in its line or ""
---     when that doesn't match: kept beside a closed log and a targetFilter's output, parsed from the lines for any other
---     list; .targetFilter(pass) -> (lines) -> lines, the lines whose target passes, pass asked once per distinct target;
+--     when that doesn't match: kept in a closed log and a targetFilter's output, parsed from the lines for any other
+--     list; .targetFilter(pass) -> (lines) -> lines, the lines whose target passes as a view of their log, pass asked once
+--     per distinct target;
 --     .onTarget(pattern) that filter for the targets the pattern finds; .memoTarget(pass) pass asked once per distinct
 --     target; .lineHead(line, target) -> a line's frame, writer and where
 --     its value starts, for a line and its target from targetsOf (all nil for the target "")
@@ -46,9 +52,6 @@ local state: {
 } =
 	{ log = nil, targets = nil, keep = nil, writer = "-", frame = 0, posesOn = false }
 RaveRoblox.state = state
--- a list of lines' targets, by the list; a list gone from memory takes its targets with it
-local logTargets: { [{ string }]: { string } } = {}
-setmetatable(logTargets, { __mode = "k" })
 -- a filter's pass, by the filter
 local filterPass: { [any]: TargetPass } = {}
 setmetatable(filterPass, { __mode = "k" })
@@ -187,13 +190,93 @@ RaveRoblox.linePrefix = linePrefix
 local function lineTarget(line: string): string
 	return string.match(line, LINE_TARGET) or ""
 end
+-- whether a target holds no "=", so its line's target pattern stops where the target ends; each target is searched once
+local plainTargets: { [string]: boolean } = {}
+local function plainTarget(target: string): boolean
+	local plain = plainTargets[target]
+	if plain == nil then
+		plain = string.find(target, "=", 1, true) == nil
+		plainTargets[target] = plain
+	end
+	return plain
+end
+-- an openLog log: per row (a write) the line's start, target and value, its text made when read, or for a row whose
+-- text those don't give back (a start or target that holds what the target pattern stops on) its whole text, with the
+-- target the pattern reads from it. A filter's view shares its log's rows through picks, the rows it keeps (false: all
+-- of them). In a log without whole texts, two rows' texts are equal exactly when their three parts are, since a start
+-- ends at its second space and a target at the first "=".
+local LineLog: any = {}
+local function newLog(): any
+	return setmetatable({
+		starts = {},
+		targets = {},
+		values = {},
+		wholes = {},
+		hasWholes = false,
+		picks = false,
+		viewTargets = false,
+		count = 0,
+	}, LineLog)
+end
+local function rowText(log: any, row: number): string
+	local whole = log.wholes[row]
+	if whole ~= nil then
+		return whole
+	end
+	return log.starts[row] .. log.targets[row] .. "=" .. log.values[row]
+end
+LineLog.__index = function(log: any, i: any): string?
+	local picks = log.picks
+	local row = if picks ~= false then picks[i] else i
+	if row == nil or log.targets[row] == nil then
+		return nil
+	end
+	return rowText(log, row)
+end
+LineLog.__newindex = function(_: any, i: any)
+	error("RaveRoblox: a log's lines are read-only, written at " .. tostring(i))
+end
+LineLog.__len = function(log: any): number
+	return log.count
+end
+local function nextLine(log: any, i: number): (number?, string?)
+	i += 1
+	if i > log.count then
+		return nil, nil
+	end
+	local picks = log.picks
+	return i, rowText(log, if picks ~= false then picks[i] else i)
+end
+LineLog.__iter = function(log: any)
+	return nextLine, log, 0
+end
+-- a list as a log: itself if it is one, else its lines as whole texts, their targets parsed
+local function asLog(lines: any): any
+	if getmetatable(lines) == LineLog then
+		return lines
+	end
+	local log = newLog()
+	for i, line in lines do
+		log.targets[i], log.wholes[i] = lineTarget(line), line
+		log.count = i
+	end
+	log.hasWholes = log.count > 0
+	return log
+end
 local function logWrite(log: { string }, target: string, value: string)
-	local line = linePrefix() .. target .. "=" .. value
-	table.insert(log, line)
-	local targets = state.targets
-	if targets ~= nil then
-		local plain = lineStartPlain and string.find(target, "=", 1, true) == nil
-		table.insert(targets, if plain then target else lineTarget(line))
+	local start = linePrefix()
+	if state.targets == nil then
+		table.insert(log, start .. target .. "=" .. value)
+		return
+	end
+	local parts: any = log
+	local row = parts.count + 1
+	parts.count = row
+	if lineStartPlain and plainTarget(target) then
+		parts.starts[row], parts.targets[row], parts.values[row] = start, target, value
+	else
+		local line = start .. target .. "=" .. value
+		parts.targets[row], parts.wholes[row], parts.hasWholes = lineTarget(line), line, true
 	end
 end
 RaveRoblox.logWrite = logWrite
@@ -204,7 +287,7 @@ local function wanted(target: string): boolean
 		return true
 	end
 	local lineStartNow = linePrefix()
-	local carried = lineStartPlain and string.find(target, "=", 1, true) == nil
+	local carried = lineStartPlain and plainTarget(target)
 	return keep(if carried then target else lineTarget(lineStartNow .. target .. "="))
 end
 RaveRoblox.wanted = wanted
@@ -218,27 +301,35 @@ local function record(o: any, d: any, k: any, v: any)
 	end
 end
 local function openLog(keep: any?)
-	state.log = {}
-	state.targets = {}
+	local log = newLog()
+	state.log = log
+	state.targets = log.targets
 	state.keep = if keep ~= nil then filterPass[keep] or keep else nil
 end
 local function closeLog(): { string }
 	local out: any = state.log
-	local targets = state.targets
 	state.log = nil
 	state.targets = nil
 	state.keep = nil
-	if out ~= nil and targets ~= nil then
-		logTargets[out] = targets
-	end
 	return out
 end
 RaveRoblox.openLog = openLog
 RaveRoblox.closeLog = closeLog
 local function targetsOf(lines: { string }): { string }
-	local targets = logTargets[lines]
-	if targets ~= nil and #targets == #lines then
-		return targets
+	local log: any = lines
+	if getmetatable(log) == LineLog then
+		local picks = log.picks
+		if picks == false then
+			return log.targets
+		end
+		if log.viewTargets == false then
+			local targets = table.create(log.count)
+			for i, row in picks do
+				targets[i] = log.targets[row]
+			end
+			log.viewTargets = targets
+		end
+		return log.viewTargets
 	end
 	local parsed = table.create(#lines)
 	for i, line in lines do
@@ -247,6 +338,34 @@ local function targetsOf(lines: { string }): { string }
 	return parsed
 end
 RaveRoblox.targetsOf = targetsOf
+RaveRoblox.firstDifference = function(a: { string }, b: { string }): number?
+	local logA: any, logB: any = a, b
+	local countA, countB = #a, #b
+	local shared = math.min(countA, countB)
+	if
+		getmetatable(logA) == LineLog
+		and getmetatable(logB) == LineLog
+		and not logA.hasWholes
+		and not logB.hasWholes
+	then
+		local startsA, targetsA, valuesA, picksA = logA.starts, logA.targets, logA.values, logA.picks
+		local startsB, targetsB, valuesB, picksB = logB.starts, logB.targets, logB.values, logB.picks
+		for i = 1, shared do
+			local rowA = if picksA ~= false then picksA[i] else i
+			local rowB = if picksB ~= false then picksB[i] else i
+			if valuesA[rowA] ~= valuesB[rowB] or targetsA[rowA] ~= targetsB[rowB] or startsA[rowA] ~= startsB[rowB] then
+				return i
+			end
+		end
+	else
+		for i = 1, shared do
+			if a[i] ~= b[i] then
+				return i
+			end
+		end
+	end
+	return if countA ~= countB then shared + 1 else nil
+end
 RaveRoblox.memoTarget = function(pass: TargetPass): TargetPass
 	local memo: { [string]: boolean } = {}
 	return function(target: string): boolean
@@ -261,20 +380,25 @@ end
 RaveRoblox.targetFilter = function(pass: TargetPass): LogFilter
 	local memo: { [string]: boolean } = {}
 	local function filter(lines: { string }): { string }
-		local out, outTargets = {}, {}
-		for i, target in targetsOf(lines) do
+		local log = asLog(lines)
+		local targets, picks = log.targets, log.picks
+		local kept, count = {}, 0
+		for i = 1, log.count do
+			local row = if picks ~= false then picks[i] else i
+			local target = targets[row]
 			local keep = memo[target]
 			if keep == nil then
 				keep = pass(target)
 				memo[target] = keep
 			end
 			if keep then
-				table.insert(out, lines[i])
-				table.insert(outTargets, target)
+				count += 1
+				kept[count] = row
 			end
 		end
-		logTargets[out] = outTargets
-		return out
+		local view = table.clone(log)
+		view.picks, view.viewTargets, view.count = kept, false, count
+		return view
 	end
 	filterPass[filter] = function(target: string): boolean
 		local keep = memo[target]
