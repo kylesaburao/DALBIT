@@ -364,7 +364,7 @@ Settled by the director so nothing is left open:
     user was told 3 a second is the common photosensitive threshold. ECLIPSE's show changes on purpose: its numerics and identity
     baselines move once, with item 50's proofs re-based on this change.
     Answers after b5's measurements (the user, 2026-11-06, all the rec): STROBE BURST rises to 10 a second. Reduce motion keeps no flashes,
-    exactly as today, replacing "holds 3 a second". The notice reads "Flashing lights here. REDUCE MOTION in Settings calms them.",
+    exactly as today, replacing "holds 3 a second". The notice reads "Flashing lights: REDUCE MOTION in Settings",
     once per venue per player, saved with their data, skipped with reduce motion on. Director's call, for the user to overrule: a new
     runtime cap no constructor reads carries the 10, so no rebuild is needed; item 57's rebuild drops the stale built `FlashMaxRate`.
 62. **Rapid laser firing, a new stadium laser pattern** (the user, 2026-11-06: "they should also rapidly fire on and off in groups or
