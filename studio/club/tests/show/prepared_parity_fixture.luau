@@ -42,6 +42,8 @@ local function difference(actual: unknown, expected: unknown): string?
 	return nil
 end
 
+Fixture.difference = difference
+
 -- The raised text carries the chunk:line position prefix Luau's error and assert both add.
 function Fixture.same(actual: unknown, expected: unknown, path: string)
 	local found = difference(actual, expected)
@@ -75,6 +77,24 @@ function Fixture.assertFrozen(value: unknown)
 		assert(table.isfrozen(item :: Plain), "generated payload contains mutable table")
 		for _, child in item :: Plain do
 			visit(child)
+		end
+	end
+	visit(value)
+end
+
+-- Freezes value and every table under it, including those under an already frozen parent.
+function Fixture.freezeAll(value: unknown)
+	local seen: { [unknown]: boolean } = {}
+	local function visit(item: unknown)
+		if type(item) ~= "table" or seen[item] then
+			return
+		end
+		seen[item] = true
+		for _, child in item :: Plain do
+			visit(child)
+		end
+		if not table.isfrozen(item :: Plain) then
+			table.freeze(item :: Plain)
 		end
 	end
 	visit(value)

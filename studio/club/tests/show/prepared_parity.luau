@@ -45,6 +45,10 @@ local warnings: { string } = {}
 local function warnCollect(message: string)
 	table.insert(warnings, message)
 end
+-- Every oracle shares one scene memo (prepared_parity_probe's contract); the candidates stay on the required modules.
+local sources: Probe.Sources = { venue = venueSource, track = trackSource, core = coreSource, compile = compileSource }
+local sceneMemo: Probe.SceneMemo = {}
+local oracleProbe = Probe.new(sources, sceneMemo)
 local beams = VenueBeams.of(VENUE, ClubWarn.new("prepared_parity", warnCollect))
 local manifest = VenueBeams.manifest(SeoulManifest.build(SeoulPlan, Kit), beams, warnCollect)
 local kit = VenueBeams.kit({ Detail = Kit.Detail, ClubLife = Kit.ClubLife, Sound = Kit.Sound }, beams)
@@ -107,7 +111,7 @@ end
 local function newPair(comfort: Comfort, custom: Numerics?): Pair
 	local live: Live = { intensity = 0.17, color = { x = 0.2, y = 0.4, z = 0.8 } }
 	local compileCalls = { count = 0 }
-	local oracle = VenueShow.new(deps(live, nil, nil))
+	local oracle = oracleProbe.module.new(deps(live, nil, nil))
 	local hydrated = VenueShow.new(deps(live, if custom ~= nil then custom else payload, compileCalls))
 	assert(oracle.prepare(KEY, nil, comfort), "oracle prepare failed")
 	assert(hydrated.prepare(KEY, nil, comfort), "hydrated prepare failed")
@@ -280,7 +284,7 @@ end)
 local function legacyPayload(): PreparedTrack
 	if legacy.value == nil then
 		local live: Live = { intensity = 0.17, color = { x = 0.2, y = 0.4, z = 0.8 } }
-		local made = VenueTrack.prepare(deps(live, nil, nil), KEY, TrackData[KEY].duration, { NORMAL, REDUCED })
+		local made = oracleProbe.track.prepare(deps(live, nil, nil), KEY, TrackData[KEY].duration, { NORMAL, REDUCED })
 		assert(made.ok, "legacy full control preparation failed")
 		legacy.value = made.value
 	end
@@ -297,7 +301,7 @@ test("unsupported development comfort falls back once with a diagnostic and pres
 		return legacyPayload()
 	end
 	local pair: Pair = {
-		oracle = VenueShow.new(deps(live, nil, nil)),
+		oracle = oracleProbe.module.new(deps(live, nil, nil)),
 		hydrated = VenueShow.new(legacyDeps),
 		live = live,
 		compileCalls = compileCalls,
@@ -446,7 +450,7 @@ test("live BASELINE values remain bound after hydration and agree with a fresh c
 		pair.hydrated.step({ trackKey = KEY, songTime = at, comfort = NORMAL, jumped = true, scene = SCENE.Baseline })
 	)
 	assert(not pcall(Fixture.same, now, before, "baseline must change"), "live baseline did not affect output")
-	local fresh = VenueShow.new(deps(pair.live, nil, nil))
+	local fresh = oracleProbe.module.new(deps(pair.live, nil, nil))
 	local input: VenueShow.Input =
 		{ trackKey = KEY, songTime = at, comfort = NORMAL, jumped = true, scene = SCENE.Baseline }
 	Fixture.same(now, Fixture.frame(fresh.step(input)), "fresh compiler baseline")
@@ -485,7 +489,7 @@ test("forward/backward seeks, pause, interleaved sessions and fresh reentry rema
 end)
 
 test("known numerical loading and reentry skip expensive scene preparation and retain cheap construction", function()
-	local probe = Probe.new({ venue = venueSource, track = trackSource, core = coreSource, compile = compileSource })
+	local probe = Probe.new(sources, sceneMemo)
 	local live: Live = { intensity = 0.5, color = { x = 0.1, y = 0.2, z = 0.3 } }
 	local calibration = probe.module.new(deps(live, nil, nil))
 	assert(calibration.prepare(KEY, nil, NORMAL), "counter calibration compile failed")
