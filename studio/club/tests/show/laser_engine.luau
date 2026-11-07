@@ -27,11 +27,11 @@
 --     drop's burst bar; every shape's members are the layout's (the live lasers, the core for a roof shape);
 --   - clearance and the rig (items 46 and 69): every lit beam's target keeps LaserHeadroom's rule from its lens (over the
 --     crowd's clearance, under the ring rig, a roof beam through a gap);
---   - genre holds (item 22): no lit beam still (its direction within Check.StillDegrees) longer than the hold of the
---     stretch it is in, or of the one its still run began in when that was longer;
---   - bar lines (items 16 and 92): the hero and accent shapes change only on bar lines (the burst's star to sunburst on
---     its second beat aside); Out.epoch changes only on bar lines, and wherever the shapes change on one; BeamOut.layer
---     names the layer that lit each beam; a STAFF force's start and end move the epoch;
+--   - genre holds (item 22): no lit beam still (its direction exactly unchanged from sample to sample) longer than the
+--     hold of the stretch it is in, or of the one its still run began in when that was longer;
+--   - bar lines (items 16, 41 and 92): the hero and accent shapes change only on bar lines (the burst's star to sunburst
+--     on its second beat aside); Out.epoch changes only where the shapes may (bar lines and the burst's turn), and
+--     wherever they do; BeamOut.layer names the layer that lit each beam; a STAFF force's start and end move the epoch;
 --   - no random draw (item 59): no random source in LaserFrame's require graph, none but LaserScore's keyed pick in
 --     LaserEngine's, and two compiles of one track give the same frames;
 --   - the flash cap (item 61): REDUCE MOTION's frames hold no flash, a gate that refuses every onset leaves no flash,
@@ -102,7 +102,6 @@ end
 
 local ENGINE = Kit.LaserEngine
 local TUNING: LaserDraw.Tuning = ENGINE.Engine
-local CHECK = TUNING.Check
 local BAR_BEATS: number = ENGINE.Sections.BarBeats
 -- the checks' sample step in beats: item 27's fast chase step (a share of a bar), the finest step a shape moves on
 local STEP_BEATS: number = ENGINE.Score.ChaseStep.Fast * BAR_BEATS
@@ -296,11 +295,6 @@ local function compile(venue: Venue, key: string): Engine
 	return outcome.value
 end
 
--- the unit direction's angle to another, degrees
-local function angle(ax: number, ay: number, az: number, bx: number, by: number, bz: number): number
-	return math.deg(math.acos(math.clamp(ax * bx + ay * by + az * bz, -1, 1)))
-end
-
 local function isBarStart(engine: Engine, beat: number): boolean
 	return table.find(engine.barStarts, beat) ~= nil
 end
@@ -366,7 +360,8 @@ local function beamsInto(
 				runs[id] = nil
 			else
 				m.breaks += if keeps(rig, i, b) then 0 else 1
-				if run == nil or angle(run.dx, run.dy, run.dz, b.dx, b.dy, b.dz) >= CHECK.StillDegrees then
+				-- still means exactly the same direction (item 22): no tolerance
+				if run == nil or run.dx ~= b.dx or run.dy ~= b.dy or run.dz ~= b.dz then
 					runs[id] = { dx = b.dx, dy = b.dy, dz = b.dz, beat = beat, hold = hold }
 				elseif beat - run.beat > math.max(hold, run.hold) then
 					m.stillOver += 1
@@ -415,11 +410,12 @@ local function measure(venue: Venue, engine: Engine): Measure
 		if changed and not onBar and not burstTurn then
 			m.offBar += 1
 		end
+		local mayChange = onBar or burstTurn
 		if lastEpoch ~= nil and out.epoch ~= lastEpoch then
 			m.epochs += 1
-			m.epochOffBar += if onBar then 0 else 1
-		elseif changed and onBar then
-			-- the shapes changed on a bar line with the epoch held
+			m.epochOffBar += if mayChange then 0 else 1
+		elseif changed and mayChange then
+			-- the shapes changed (on a bar line or at the burst's turn) with the epoch held
 			m.epochMissed += 1
 		end
 		if out.hero ~= nil then
@@ -454,7 +450,7 @@ for _, venue in VENUES do
 		if m.epochOffBar > 0 or m.epochMissed > 0 or m.epochs == 0 then
 			table.insert(
 				bad.epoch,
-				`{key} ({m.epochOffBar} off a bar line, {m.epochMissed} missed, {m.epochs} changes)`
+				`{key} ({m.epochOffBar} where the shapes may not change, {m.epochMissed} missed, {m.epochs} changes)`
 			)
 		end
 		if m.badLayer > 0 then
@@ -479,7 +475,7 @@ for _, venue in VENUES do
 	check(#bad.bar == 0, `{venue.name}: shapes change only on bar lines (the burst's turn aside){named(bad.bar)}`)
 	check(
 		#bad.epoch == 0,
-		`{venue.name}: the epoch changes on bar lines only, wherever the shapes do{named(bad.epoch)}`
+		`{venue.name}: the epoch changes where the shapes may only (bar lines, the burst's turn), wherever they do{named(bad.epoch)}`
 	)
 	check(#bad.layer == 0, `{venue.name}: every lit beam names its layer and every dark one none{named(bad.layer)}`)
 	check(

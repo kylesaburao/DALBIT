@@ -107,9 +107,9 @@ local function drawStep(engine: Engine, step: Step, beat: number): boolean
 	out.phase = step.phase
 	local first = engine.bars[step.startBar]
 	local inSweep = step.sweep ~= nil and beat >= engine.bars[step.endBar].startBeat
-	local burstEpoch, sweepEpoch = step.burstEpoch, step.sweepEpoch
-	if burstEpoch ~= nil and beat < first.endBeat then
-		out.epoch = burstEpoch
+	local starEpoch, sunburstEpoch, sweepEpoch = step.starEpoch, step.sunburstEpoch, step.sweepEpoch
+	if starEpoch ~= nil and sunburstEpoch ~= nil and beat < first.endBeat then
+		out.epoch = if beat < first.startBeat + 1 then starEpoch else sunburstEpoch
 	elseif inSweep and sweepEpoch ~= nil then
 		out.epoch = sweepEpoch
 	else
