@@ -57,7 +57,10 @@
 --     gate, which the bars' strobe lights share, is the only flash in the stadium, with no recompile of the room; a sweep's
 --     laser frames replace the room's. With no music the cue is cleared, and the session's stop stops it.
 --     The LED bars' strobe lights (StadiumStrobes over deps.show.fixtures' bars; no bars warned, none bound): each frame after
---     the strips, on the bus's strobe, or a staff cue's lit in its place (StadiumStrobes.lit). Off with no music.
+--     the strips, on the bus's strobe, or a staff cue's lit in its place (StadiumStrobes.lit). With the bus's strobe nil and
+--     the venue's Show.Families.Strobes on, ECLIPSE's own flashes (StadiumStrobes.own): through a drop's first
+--     Kit.Detail.DROP_TIME seconds (VenueHeadLevels.dropping) and on the level's beat flashes (VenueHeadLevels.flashBoost at
+--     Rave and Event), each Kit.Detail.FLASH_ON seconds, spaced by the venue's Comfort.flashRate. Off with no music.
 --     The LED strips and bars (RigStadiumSetup): each frame StadiumStrips.write: the bus's led levels, the colours' stripTint, the music's TimePosition, steady under reduce
 --     motion (there at time 0, the level bars' pattern, whose every 1-row panel holds LedPeak), and the level: the frame's
 --     energy over its running peak for the track, eased over Kit.Detail.LED_SMOOTH (VenueLevel.step), lifted on each hit
@@ -194,6 +197,23 @@ local function baseFrames(
 	local state = VenueHeadLevels.state(levels)
 	local roomWaits = (VenueStep.lasers(frame)) ~= nil
 	return StadiumBaseLasers.step(base, state, frame.row == nil, roomWaits, over ~= nil and over.dark, pos, dt)
+end
+
+-- this frame's own flash of the strobe lights (StadiumStrobes.own): switched the venue's Strobes switch, rate its flash rate
+local function ownFlash(
+	strobes: StadiumStrobes.Strobes,
+	levels: VenueHeadLevels.Levels?,
+	switched: boolean,
+	rate: number,
+	dt: number
+): boolean
+	local wanted = switched
+		and levels ~= nil
+		and (
+			VenueHeadLevels.dropping(levels, Kit.Detail.DROP_TIME)
+			or VenueHeadLevels.flashBoost(levels, true, false) ~= nil
+		)
+	return StadiumStrobes.own(strobes, wanted, 1 / rate, Kit.Detail.FLASH_ON, dt)
 end
 
 -- what the start built, for the hooks
@@ -367,7 +387,8 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 		)
 		stripsWrite(strips, deps.bus.led, frame, colours, pos, calm, level, if over ~= nil then over.lit else nil, hit)
 		if strobes ~= nil then
-			StadiumStrobes.write(strobes, StadiumStrobes.lit(deps.bus.strobe, over, calm))
+			local own = ownFlash(strobes, levels, venue.Show.Families.Strobes == true, frameInput.flashMaxRate, dt)
+			StadiumStrobes.write(strobes, StadiumStrobes.lit(deps.bus.strobe, over, calm, own))
 		end
 		if fixtures ~= nil then
 			if over ~= nil and over.dark then
