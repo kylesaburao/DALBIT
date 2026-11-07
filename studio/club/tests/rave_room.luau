@@ -266,7 +266,7 @@ test(
 				truthy(not (who.ClubRig and who.RaveRig), "frame " .. f .. ": both wrote " .. target)
 			end
 		end
-		-- the flashes across it all: at most FlashMaxRate a second
+		-- the flashes across it all: at most FLASH_CAP_RATE a second
 		local last, lit = -math.huge, false
 		for _, line in lines do
 			local f: any, v: any = string.match(line, "^(%d+) %S+ %S-Strobe_1%.Lens%.SpotLight%.Brightness=(%S+)")
@@ -274,7 +274,7 @@ test(
 				local on = tonumber(v) > RIG_ATTRS.StrobeBrightness * 0.5
 				if on and not lit then
 					truthy(
-						(tonumber(f) :: number - last) * DT >= 1 / RIG_ATTRS.FlashMaxRate - 1e-9,
+						(tonumber(f) :: number - last) * DT >= 1 / Kit.Detail.FLASH_CAP_RATE - 1e-9,
 						"flash at frame " .. f
 					)
 					last = tonumber(f) :: number

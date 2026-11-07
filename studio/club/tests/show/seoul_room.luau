@@ -493,7 +493,7 @@ test("the room compiles on a stadium track and its lasers play every projector's
 	assert(analysis ~= nil, key .. ": no logged analysis")
 	local d = deps()
 	local warnOnce = ClubWarn.new("seoul_room", d.warn)
-	local comfort: ShowTypes.ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = false }
+	local comfort: ShowTypes.ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_CAP_RATE, reduceMotion = false }
 	local t = VenueTrack.compile(d, key, analysis.duration, comfort, warnOnce)
 	local show, beats = t.room, t.beats
 	assert(show ~= nil, key .. ": no room (" .. table.concat(said, "; ") .. ")")
@@ -530,7 +530,7 @@ test("a forced scene reaches the frame's room row, and clearing it returns to th
 	local key = Kit.Sound.Party.Hanmadang[1]
 	local analysis = TrackData[key]
 	assert(analysis ~= nil, key .. ": no logged analysis")
-	local comfort: ShowTypes.ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = false }
+	local comfort: ShowTypes.ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_CAP_RATE, reduceMotion = false }
 	local session = VenueShow.new(deps())
 	local stepper = VenueStep.new(session, TrackData, comfort)
 	local at = analysis.duration / 2
@@ -568,7 +568,7 @@ test("the strips' level passes the knee at a real track's biggest energy, which 
 	local key = Kit.Sound.Party.Hanmadang[1]
 	local analysis = TrackData[key]
 	assert(analysis ~= nil, key .. ": no logged analysis")
-	local comfort: ShowTypes.ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = false }
+	local comfort: ShowTypes.ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_CAP_RATE, reduceMotion = false }
 	local stepper = VenueStep.new(VenueShow.new(deps()), TrackData, comfort)
 	local D = Kit.Detail
 	local STEP = 0.1 -- seconds of song a frame here: fine against LED_SMOOTH
@@ -617,7 +617,7 @@ test(
 		local key = Kit.Sound.Party.Hanmadang[1]
 		local analysis = TrackData[key]
 		assert(analysis ~= nil, key .. ": no logged analysis")
-		local comfort: ShowTypes.ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = false }
+		local comfort: ShowTypes.ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_CAP_RATE, reduceMotion = false }
 		local session = VenueShow.new(deps())
 		local stepper = VenueStep.new(session, TrackData, comfort)
 		local fx = SeoulRoom.fixtures(SeoulPlan, Kit, RaveBuses.new().LED)
