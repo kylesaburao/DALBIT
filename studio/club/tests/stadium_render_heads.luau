@@ -34,7 +34,7 @@
 --     at the level, one quad a head and no more; at
 --     full tilt, aimed above level with no hit, the cone is ConeReach long and the pool hidden; aimed down with no hit it
 --     stops PatchLift over the plan's floor, pool hidden; at rest, 45 degrees and full down the cone's one length puts every
---     sampled far corner on or above the surface, the lowest PatchLift over the floor or on a raised hit, with a leaning
+--     point of a sampled far ring on or above the surface, the lowest PatchLift over the floor or on a raised hit, with a leaning
 --     head's length short of its axis's hit; a leaning head's pool follows it as it pans, on its
 --     axis's hit, an ellipse along its lean; a stubbed vertical hit hides the pool and doesn't move it, the cone still
 --     stops on its plane, and a following floor hit shows it again; a dark frame turns both beams off and hides the pools, and
@@ -447,15 +447,14 @@ local function runFarRing()
 		return core, K.ConeShape.glowOpacity(core, K.B.ConeCoreT, K.B.ConeGlowT)
 	end
 	-- whether the carrier's two beams stand at a level with share of their opacity left, each Brightness its ConeBrightness
-	-- times a boost
-	local function lensEnds(carrier: any, level: number, boost: number, share: number?): boolean
+	local function lensEnds(carrier: any, level: number, share: number?): boolean
 		local core, glow = coneBeams(carrier)
 		local left = if share ~= nil then share else 1
 		local coreO, glowO = opacities(level)
 		return fadesFrom(core.Transparency, coreO * left)
 			and fadesFrom(glow.Transparency, glowO * left)
-			and math.abs(core.Brightness - K.B.ConeBrightness * boost) < K.EPS
-			and math.abs(glow.Brightness - K.B.ConeBrightness * boost) < K.EPS
+			and math.abs(core.Brightness - K.B.ConeBrightness) < K.EPS
+			and math.abs(glow.Brightness - K.B.ConeBrightness) < K.EPS
 	end
 	local litCones, builtOff, angled = true, true, true
 	for _, f in K.manifest.fixtures do
@@ -465,7 +464,7 @@ local function runFarRing()
 		angled = angled and spot.Angle == K.B.HeadAngle
 		local carrier = K.carrierOf(f.bindingKey)
 		local core, glow = coneBeams(carrier)
-		litCones = litCones and core.Enabled == true and glow.Enabled == true and lensEnds(carrier, 1, 1)
+		litCones = litCones and core.Enabled == true and glow.Enabled == true and lensEnds(carrier, 1)
 	end
 	check(
 		litCones,
@@ -473,25 +472,25 @@ local function runFarRing()
 	)
 	check(builtOff, "every head's SpotLight and its built core and glow beams stay off while the head is lit")
 	check(angled, "every SpotLight's Angle is the Beams' HeadAngle")
-	-- a flash's boost: the beams' Brightness takes it, their opacity stays at the peak, and it goes with the flash
+	-- a flash's boost: the beams' Brightness ignores it, their opacity stays at the peak, and it goes with the flash
 	local BOOST = K.venue.Rave.Levels.Event.FlashBoost
 	K.forceBoost = BOOST
 	K.render:Fire(1 / 60)
 	local boostedLevel = math.round(BOOST * K.Kit.Detail.BEAM_FADE_STEPS) / K.Kit.Detail.BEAM_FADE_STEPS
 	local boosted = true
 	for _, f in K.manifest.fixtures do
-		boosted = boosted and lensEnds(K.carrierOf(f.bindingKey), boostedLevel, boostedLevel)
+		boosted = boosted and lensEnds(K.carrierOf(f.bindingKey), boostedLevel)
 		boosted = boosted and K.quadOf(K.carrierOf(f.bindingKey)).Brightness == K.B.PatchBrightness
 	end
 	check(
 		boosted,
-		"a flash's boost lifts both beams' Brightness by the level's FlashBoost at the peak's opacity, not the pool's"
+		"a flash's boost leaves both beams' Brightness at ConeBrightness at the peak's opacity, and the pool's as before"
 	)
 	K.forceBoost = nil
 	K.render:Fire(1 / 60)
 	local unboosted = true
 	for _, f in K.manifest.fixtures do
-		unboosted = unboosted and lensEnds(K.carrierOf(f.bindingKey), 1, 1)
+		unboosted = unboosted and lensEnds(K.carrierOf(f.bindingKey), 1)
 	end
 	check(unboosted, "with the flash gone both beams are back at the Beams' ConeBrightness")
 	K.eventOn = true
@@ -636,16 +635,22 @@ local function runFarRing()
 			local function vdot(a: any, b: any): number
 				return a.X * b.X + a.Y * b.Y + a.Z * b.Z
 			end
-			-- each corner the cone samples round its far ring, in the world: the corners ConeShape.ribbons gives round its axis
-			-- in the carrier's own space (where StadiumCones takes them), out by the cone's true radius from the far end
+			-- radials the test samples round a cone's far ring: fine enough that the sampled lowest point sits within
+			-- OVER_FLOOR of the true one
+			local RING_RADIALS = 64
+			-- each point of a ring of radials round the cone's far end, in the world: out by the cone's true radius, in the
+			-- carrier's own space
 			local function eachCorner(carrier: any, fn: (corner: any) -> ())
 				local core = coneBeams(carrier)
 				local near, far = core.Attachment0.Position, core.Attachment1.Position
 				local dir = (far - near).Unit
-				local axis: StadiumRenderKit.Vec = { x = dir.X, y = dir.Y, z = dir.Z }
-				for _, r in K.ConeShape.ribbons(axis, K.B.HeadAngle, K.B.ConeBeams, K.ConeShape.Axis.Y) do
-					local radius = K.ConeShape.farRadius(core.Width0 / 2, K.B.HeadAngle, (far - near).Magnitude)
-					local out = K.Vector3Mock.new(r.corner.x, r.corner.y, r.corner.z) * radius
+				local radius = K.ConeShape.farRadius(core.Width0 / 2, K.B.HeadAngle, (far - near).Magnitude)
+				local ux, uy, uz = K.ConeShape.lean(1, 0, 0, dir.X, dir.Y, dir.Z)
+				local vx, vy, vz = dir.Y * uz - dir.Z * uy, dir.Z * ux - dir.X * uz, dir.X * uy - dir.Y * ux
+				for k = 1, RING_RADIALS do
+					local a = 2 * math.pi * k / RING_RADIALS
+					local c, s = math.cos(a) * radius, math.sin(a) * radius
+					local out = K.Vector3Mock.new(c * ux + s * vx, c * uy + s * vy, c * uz + s * vz)
 					fn(carrier.CFrame * (far + out))
 				end
 			end
@@ -726,7 +731,10 @@ local function runFarRing()
 				local axisLength = (K.FLOOR_Y - from.Y) / dir.Y
 				return (farMiddle(carrier) - from).Magnitude < axisLength
 			end)
-			check(shortOk, "at 45 degrees the cone's one length, its lowest corner's, stops short of its axis's hit")
+			check(
+				shortOk,
+				"at 45 degrees the cone's one length, its far ring's lowest point's, stops short of its axis's hit"
+			)
 
 			-- a vertical face under the axis: the pool hides where it was, the cone stops on the face's plane; the floor again shows it
 			local WALL_AT = 5
@@ -860,10 +868,7 @@ local function runFarRing()
 				K.render:Fire(1 / 60)
 			end
 			viewFrom(0)
-			check(
-				lensEnds(closeCarrier, 1, 1, K.B.ConeCloseMin),
-				"a cone with the camera on its axis is at ConeCloseMin"
-			)
+			check(lensEnds(closeCarrier, 1, K.B.ConeCloseMin), "a cone with the camera on its axis is at ConeCloseMin")
 			check(
 				rawequal(K.quadOf(closeCarrier).Transparency, closePool),
 				"the camera's closeness leaves the pool as it was"
@@ -878,7 +883,7 @@ local function runFarRing()
 				K.B.ConeCloseSteps
 			)
 			check(
-				lensEnds(closeCarrier, 1, 1, midShare),
+				lensEnds(closeCarrier, 1, midShare),
 				"a camera between the two distances dims the cone in a step between"
 			)
 			viewFrom(K.B.ConeCloseFar + 1)
@@ -1051,15 +1056,14 @@ local function checkHeadCap()
 	check(capFull, "the session's lit cones stand at the Beams' ConeBrightness and ConePeakT")
 	K.forceBoost = K.venue.Rave.Levels.Event.FlashBoost
 	K.render:Fire(BEAT_FRAME)
-	local capBoosted = K.FixturePose.level(1, K.STEPS, K.forceBoost)
 	local flashed, _, _ = capCones()
 	local allBoosted = true
 	local capConeBrightness = assert(K.realBeams.coneBrightness, "the stadium has no ConeBrightness")
 	for id, c in flashed do
 		allBoosted = allBoosted and capFirst[id] ~= nil
-		allBoosted = allBoosted and math.abs(c.Brightness - capConeBrightness * capBoosted) < K.EPS
+		allBoosted = allBoosted and math.abs(c.Brightness - capConeBrightness) < K.EPS
 	end
-	check(allBoosted, "a flash boosts the lit cones and lights none past the cap")
+	check(allBoosted, "a flash leaves the lit cones at ConeBrightness and lights none past the cap")
 	K.forceBoost = nil
 	K.render:Fire(BEAT_FRAME)
 	-- the song's beat moves the selection through the session; no beat holds it

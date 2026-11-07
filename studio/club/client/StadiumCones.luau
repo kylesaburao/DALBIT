@@ -40,19 +40,18 @@
 --     that head's cone destroyed, its beams and pool with its carrier (it left the rig)
 --   StadiumCones.update(cones, index, h, moved, dt, parts, frames, seq)
 --     after StadiumHeads.step and light: the cone's light from h.lit (both beams on while lit, their Color the head's
---     colour, their Brightness coneBrightness times the level when a boost lifts it over 1; the pool's quad's Color the
+--     colour, their Brightness coneBrightness at any level; the pool's quad's Color the
 --     head's colour and its Transparency seq(patchT, level), which the viewer's distance never touches), each written only
 --     when the level step or colour changes, and both beams' Transparency written only when the level step or the
 --     viewer's close step changes. The viewer is workspace.CurrentCamera, read once per sweep of the cones; with no camera
 --     a beam doesn't dim, warned once. While lit it casts workspace:Raycast from the lens along the axis for coneReach when the head moved
 --     this frame (moved: StadiumHeads.step's answer) or coneRefresh seconds after its last cast or on its first lit
---     frame. The cone has one length, the smallest over its count corners round the far ring (ConeShape.ribbons,
---     ConeShape.coneLength) of coneReach, the corner's stop on the plan's floor plane (world Y floorY plus lift, normal up,
---     always, so no corner reaches the floor's surface) and its stop on the axis hit's plane (when there is a hit), by
---     ConeShape.planeLength with the cone's true radius, which is never under the drawn width's, so a leaning cone stops
---     short of its axis's hit and fades out above the floor. The far
---     attachment and both Width1s are written at once when the length is shorter than the one written, so no corner is
---     ever under a plane, and when longer only once it grew by coneStep or more. With
+--     frame. The cone has one length, the smallest of coneReach, its stop on the plan's floor plane (world Y floorY plus
+--     lift, normal up, always, so its far ring never reaches the floor's surface) and its stop on the axis hit's plane
+--     (when there is a hit), each by ConeShape.planeStop with the cone's true radius, which is never under the drawn
+--     width's, so a leaning cone stops short of its axis's hit and fades out above the floor. The far attachment and both
+--     Width1s are written at once when the length is shorter than the one written, so the far ring is never under a plane,
+--     and when longer only once it grew by coneStep or more. With
 --     a hit on an upward face (ConeShape.landsOn at ConeShape.LAND_MIN_NY) the pool's frame goes into parts and frames and
 --     its quad's size is written when either diameter moved by coneStep or more; with no hit or any other face the quad
 --     is disabled and the pool stays where it was
@@ -73,13 +72,11 @@ local StadiumRigNames = require("./StadiumRigNames")
 
 type Head = StadiumHeads.Head
 
--- which attachment axis carries a flat Beam's face normal (the pool's, and what ConeShape.ribbons is asked for): Roblox
--- doesn't document which axis a FaceCamera-off Beam faces, so the choice is held here alone; the Y axis (the attachment's
--- UpVector, its SecondaryAxis). The Play run checks it: a wrong axis shows the pool edge-on
+-- which attachment axis carries a flat Beam's face normal (the pool's): Roblox doesn't document which axis a FaceCamera-off
+-- Beam faces, so the choice is held here alone; the Y axis (the attachment's UpVector, its SecondaryAxis). The Play run checks it: a wrong axis shows the pool edge-on
 local FACE_AXIS: ConeShape.Axis = ConeShape.Axis.Y
 local HIDDEN = 1 -- a part's Transparency when fully see-through (Roblox's top)
 local NEVER = -1 -- a written level, channel or size no cone ever has, so the first write always lands
-local UP = Vector3.new(0, 1, 0) -- the plan floor's normal
 local POOL_IMAGE_WARNING = "pool:image" -- the once-only key of the warning that the venue has no pool image
 local CAMERA_WARNING = "cones:camera" -- the once-only key of the warning that there is no camera to dim the beams for
 -- a pool's normal and its X in its own part's space: the part's Y is the surface's normal, its X the beam's lean
@@ -110,16 +107,15 @@ export type Look = {
 	closeSteps: number,
 }
 -- the venue's cone values (StadiumRig's deps.cones; RigStadium reads them from VenueBeams): angle the full opening
--- (degrees), count the corners sampled round the far ring, reach (studs) the length with no hit, refresh (seconds) a
--- still head's casts, step (studs) the least growth in a length, or change in a size, written, brightness the two beams'
--- Beam.Brightness, coreT and glowT the transparencies whose opacities' ratio sets the glow against the core, glowWidth the
--- glow's widths over the core's, look the beams' look, glowTexture the glow's texture, patchT the pool's transparency,
--- patchBrightness its Beam.Brightness, image its Beam.Texture (nil: no pools), haloScale its rim radius over the cone's
--- own, lift and thick (studs) its lift off the surface (and the corners' off the plan floor) and its part's size,
--- stretchMax the ellipse's stretch at most, floorY the world height of the venue's plan floor
+-- (degrees), reach (studs) the length with no hit, refresh (seconds) a still head's casts, step (studs) the least growth in
+-- a length, or change in a size, written, brightness the two beams' Beam.Brightness, coreT and glowT the transparencies
+-- whose opacities' ratio sets the glow against the core, glowWidth the glow's widths over the core's, look the beams' look,
+-- glowTexture the glow's texture, patchT the pool's transparency, patchBrightness its Beam.Brightness, image its
+-- Beam.Texture (nil: no pools), haloScale its rim radius over the cone's own, lift and thick (studs) its lift off the
+-- surface (and the cone's stop off the plan floor) and its part's size, stretchMax the ellipse's stretch at most, floorY
+-- the world height of the venue's plan floor
 export type Values = {
 	angle: number,
-	count: number,
 	reach: number,
 	refresh: number,
 	step: number,
@@ -152,9 +148,6 @@ export type Cone = {
 	far: Attachment,
 	core: Beam,
 	glow: Beam,
-	-- each sampled corner's radial in the lens's space and its length this cast, reused so a cast allocates nothing
-	corners: { Vector3 },
-	limits: { number },
 	-- the axis in the lens's space: its start at the lens and its unit direction
 	origin: Vector3,
 	dir: Vector3,
@@ -364,8 +357,6 @@ local function make(cones: Cones, h: Head): Cone?
 		far = far,
 		core = coreBeam,
 		glow = glow,
-		corners = table.create(values.count),
-		limits = table.create(values.count),
 		origin = origin,
 		dir = dir,
 		r0 = core.Width0 / 2,
@@ -388,10 +379,6 @@ local function make(cones: Cones, h: Head): Cone?
 		due = true,
 		sweep = cones.sweep,
 	}
-	local shape = ConeShape.ribbons({ x = dir.X, y = dir.Y, z = dir.Z }, values.angle, values.count, FACE_AXIS)
-	for k, r in shape do
-		c.corners[k], c.limits[k] = Vector3.new(r.corner.x, r.corner.y, r.corner.z), values.reach
-	end
 	lengthen(c, values.reach, values)
 	carrier.Parent = cones.folder
 	return c
@@ -502,7 +489,7 @@ local function dim(cones: Cones, c: Cone)
 	end
 end
 
--- the beams' on and Brightness, the pool's quad's level and the head's colour on them, each written only when it moved a step
+-- the beams' on, the pool's quad's level and the head's colour on them, each written only when it moved a step
 local function light(cones: Cones, c: Cone, lit: FixturePose.Light, seq: StadiumHeads.Seq)
 	local values = cones.values
 	local level = if lit.on then lit.level else 0
@@ -511,11 +498,6 @@ local function light(cones: Cones, c: Cone, lit: FixturePose.Light, seq: Stadium
 		c.level = level
 		local on = level > 0
 		c.core.Enabled, c.glow.Enabled = on, on
-		if on then
-			-- a boosted flash's level is over 1: the beams take it in Brightness, as their opacity holds at its peak
-			local brightness = values.brightness * math.max(level, 1)
-			c.core.Brightness, c.glow.Brightness = brightness, brightness
-		end
 		if on and pool ~= nil then
 			pool.quad.Transparency = seq(values.patchT, level)
 		end
@@ -562,33 +544,15 @@ local function patch(
 	table.insert(frames, CFrame.fromMatrix(result.Position + n * v.lift, lean, n))
 end
 
--- each corner's length held to its stop on a plane: normal the plane's unit normal in the lens's space, gap and along
--- the plane's distance from the lens along it and the axis's run along it
-local function clip(c: Cone, gap: number, along: number, normal: Vector3)
-	for k, u in c.corners do
-		local dot = u.X * normal.X + u.Y * normal.Y + u.Z * normal.Z
-		c.limits[k] = math.min(c.limits[k], ConeShape.planeLength(gap, along, dot, c.r0, c.tanHalf))
-	end
-end
-
--- a world direction in the lens's space, from the lens's frame and the axis's start in the world and in that frame
-local function inFrame(lens: CFrame, from: Vector3, origin: Vector3, direction: Vector3): Vector3
-	return lens:PointToObjectSpace(from + direction) - origin
-end
-
 -- the cone's one length from the floor's plane and the hit's: a shorter one written at once, a longer one after a step
-local function fit(c: Cone, lens: CFrame, from: Vector3, dir: Vector3, result: RaycastResult?, v: Values)
-	for k in c.limits do
-		c.limits[k] = v.reach
-	end
-	clip(c, v.floorY + v.lift - from.Y, dir.Y, inFrame(lens, from, c.origin, UP))
+local function fit(c: Cone, from: Vector3, dir: Vector3, result: RaycastResult?, v: Values)
+	local length = math.min(v.reach, ConeShape.planeStop(v.floorY + v.lift - from.Y, dir.Y, c.r0, c.tanHalf))
 	if result ~= nil then
 		local n = result.Normal
 		local to = result.Position - from
 		local gap = to.X * n.X + to.Y * n.Y + to.Z * n.Z
-		clip(c, gap, dir.X * n.X + dir.Y * n.Y + dir.Z * n.Z, inFrame(lens, from, c.origin, n))
+		length = math.min(length, ConeShape.planeStop(gap, dir.X * n.X + dir.Y * n.Y + dir.Z * n.Z, c.r0, c.tanHalf))
 	end
-	local length = ConeShape.coneLength(c.limits)
 	if length < c.length or length - c.length >= v.step then
 		lengthen(c, length, v)
 	end
@@ -603,7 +567,7 @@ local function cast(cones: Cones, c: Cone, h: Head, parts: { BasePart }, frames:
 	local dir = lens * (c.origin + c.dir) - from
 	c.from, c.along = from, dir
 	local result = workspace:Raycast(from, dir * v.reach, cones.params)
-	fit(c, lens, from, dir, result, v)
+	fit(c, from, dir, result, v)
 	local landed = result ~= nil and ConeShape.landsOn(result.Normal.Y, ConeShape.LAND_MIN_NY)
 	local pool = c.pool
 	c.hit = landed
