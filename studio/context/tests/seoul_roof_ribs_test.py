@@ -24,11 +24,13 @@ import seoul_roof_dims as dims  # noqa: E402
 import seoul_roof_edges as edges  # noqa: E402
 import seoul_roof_geom as geom  # noqa: E402
 import seoul_roof_ribs as ribs  # noqa: E402
+import seoul_roof_ribs_corner as corner  # noqa: E402
 import seoul_roof_ribs_cross as cross  # noqa: E402
 import seoul_roof_ribs_follow as follow  # noqa: E402
 import seoul_roof_ribs_layout as layout  # noqa: E402
 import seoul_rows as rows  # noqa: E402
 import seoul_stadium_checks as sc  # noqa: E402
+from seoul_plan_luau import DIGITS  # noqa: E402
 
 TOL = 1e-6
 SEED = 121                # the random frames' seed (answer 121's lattice)
@@ -178,6 +180,83 @@ def check_crossed(shell, lat):
           % (limit, len(bad), bad[:6]))
 
 
+CAP_SINE = 0.04          # test_caps' turn (a slight one, as the lattice's are)
+CAP_ROLL = 0.05          # radians: the second bar's roll about its run, so the two reaches across the turn differ
+BAR = (12.0, 1.6, 3.2)   # test_caps' bars: length, width, depth (the rib's section)
+CELL = 8.0               # studs: test_stations' hash cell
+
+
+def test_caps():
+    """A slight turn whose two bars' reaches across it differ: the larger's end pokes past the other's outer face
+    (corner.pokes); corner.caps draws it back by the poke over the turn's sine, after which neither end pokes and a cap
+    of the bar's section over the length drawn back holds that end's shortfall probe (the gate's corner gap 0)."""
+    t1, t2 = (1.0, 0.0, 0.0), _unit((1.0, 0.0, -CAP_SINE))
+    up1 = (0.0, 0.0, 1.0)
+    up2 = _unit(_cross(_cross(t2, up1), t2))
+    b2 = _cross(t2, up2)
+    up2 = _unit(tuple(u * math.cos(CAP_ROLL) + b * math.sin(CAP_ROLL) for u, b in zip(up2, b2)))
+    length, w, h = BAR
+    M = corner.box(tuple(-length / 2 * c for c in t1), t1, up1, length, w, h)
+    N = corner.box(tuple(length / 2 * c for c in t2), t2, up2, length, w, h)
+    g = corner.corner(M, N, layout.JOINT_TOL, corner.BACK_SHARE)
+    check(g is not None and max(corner.pokes(g)[:2]) > layout.JOINT_TOL, "test_caps' turn pokes before its cap")
+    cuts = corner.caps(M, N, layout.JOINT_TOL, corner.BACK_SHARE)
+    check(sum(1 for c in cuts if c > 0.0) == 1, "one end draws back (%s)" % (cuts,))
+    k = 0 if cuts[0] > 0.0 else 1
+    bar, cut = (M, N)[k], cuts[k]
+    run = bar.axes[0] if k == 0 else tuple(-c for c in bar.axes[0])
+    short = corner.Box(tuple(c - r * cut / 2 for c, r in zip(bar.c, run)), bar.axes, (bar.size[0] - cut,) + bar.size[1:])
+    cap = corner.Box(tuple(c + r * (bar.size[0] - cut) / 2 for c, r in zip(bar.c, run)), bar.axes, (cut,) + bar.size[1:])
+    M2, N2 = (short, N) if k == 0 else (M, short)
+    pad = sc.kit_detail("COPLANAR_SET")
+    closers = corner.closers(M, N, layout.JOINT_TOL, corner.BACK_SHARE, pad, (M2, N2), [cap])
+    solids = [cap] + [(corner.box(c, ex, ey, *size), True) for c, ex, ey, size in closers]
+    for g2 in (corner.corner(M2, N2, layout.JOINT_TOL, corner.BACK_SHARE),
+               corner.corner(N2, M2, layout.JOINT_TOL, corner.BACK_SHARE)):
+        check(g2 is not None and max(corner.pokes(g2)[:2]) <= layout.JOINT_TOL + TOL, "no end pokes once capped")
+        check(g2 is not None and g2.gap(solids) <= layout.JOINT_TOL, "the cap and the mitre's closers close the turn "
+              "(gap %.4f)" % (-1.0 if g2 is None else g2.gap(solids)))
+
+
+def _read(p):
+    """A lattice part as the plan holds it and the gate reads it: its box (rounded) and whether it is a wedge."""
+    row = layout.part_row(p)
+    if p.shape == rows.SHAPE_BOX:
+        return corner.read(row, rows.corners, DIGITS), False
+    return corner.box(p.c, p.ex, p.ey, p.sx, p.sy, p.sz), True
+
+
+def test_stations(lat):
+    """Every station between two pieces the joints gate reads as members (bars JOINT_ASPECT times their section) is
+    closed under the gate's corner measure on the rows as written (corner.corner: its gap with the lattice's other
+    parts as solids, and its poke), or reads as straight on."""
+    aspect = sc.kit_detail("JOINT_ASPECT")
+    cells = {}
+    for i, p in enumerate(lat.parts):
+        cells.setdefault(tuple(int(c // CELL) for c in p.c), []).append(i)
+    bad, n = [], 0
+    for j1, j2 in zip(lat.joints, lat.joints[1:]):
+        if j1.point is None or j2.point is None or not j1.high or j2.high or j1.point != j2.point:
+            continue
+        pa, pb = lat.parts[j1.part], lat.parts[j2.part]
+        if min(pa.sx, pb.sx) < aspect * max(pa.sy, pa.sz):
+            continue
+        M, N = _read(pa)[0], _read(pb)[0]
+        seen = [g for g in (corner.corner(M, N, layout.JOINT_TOL, corner.BACK_SHARE),
+                            corner.corner(N, M, layout.JOINT_TOL, corner.BACK_SHARE)) if g is not None]
+        if len(seen) == 0:
+            continue
+        n += 1
+        at = tuple(int(c // CELL) for c in seen[0].P)
+        near = [_read(lat.parts[i]) for d in [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)]
+                for i in cells.get(tuple(a + b for a, b in zip(at, d)), []) if i not in (j1.part, j2.part)]
+        worst = max(max(g.gap(near), max(corner.pokes(g)[:2])) for g in seen)
+        if worst > layout.JOINT_TOL:
+            bad.append((j1.part, j2.part, round(worst, 4)))
+    check(n > 0 and len(bad) == 0, "every member station of the lattice closes under the gate's corner (%d stations, "
+          "%d open: %s)" % (n, len(bad), bad[:6]))
+
+
 def test_build(ctx):
     ins = roof.inputs(ctx)
     w = ctx.rows()
@@ -202,8 +281,9 @@ def test_build(ctx):
     check(all(w.parts_in(i + 1) <= chunk for i in range(len(models))),
           "every Lattice model at most %d parts" % chunk)
     check(all(m[0] == layout.MODEL_LATTICE % (i + 1) for i, m in enumerate(models)), "the models are LatticeNN in order")
+    test_stations(lat)
     kinds = {p.component for p in lat.parts}
-    check(kinds == {layout.C_RIB, layout.C_FILL, layout.C_PLATE, layout.C_BOLT, layout.C_NODE_TENON},
+    check(kinds == {layout.C_RIB, layout.C_FILL, layout.C_CAP, layout.C_PLATE, layout.C_BOLT, layout.C_NODE_TENON},
           "every kind of lattice part is built (%s)" % sorted(kinds))
     root = ins.shell.root
     outside = [p.c for p in lat.parts if p.component == layout.C_RIB and not ins.shell.inside(p.c[0], p.c[1])]
@@ -235,6 +315,7 @@ def main():
     test_node_clearance()
     test_follow()
     test_uncrossed()
+    test_caps()
     test_build(make_ctx())
     if failures:
         sys.exit(1)
