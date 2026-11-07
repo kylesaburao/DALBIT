@@ -7,7 +7,8 @@
 --   LaserFan.new(deps) -> Fan
 --     deps.values the laser values (Values), deps.seq a beam's Transparency by full transparency and level step,
 --     deps.paramsFor a laser's raycast params by its model's name (StadiumLaserStops.paramsFor), deps.limit the streaming
---     limit (BeamLimit; nil: none), wrapped here once as the Drive's Limit, deps.plan the venue's plan (the rows' Aim by
+--     limit (BeamLimit; nil: none), wrapped here once as the Drive's Limit, deps.ringOf the plan ring a laser hangs on by
+--     its model's name (StadiumLaserStops.ringOf; nil: none), deps.plan the venue's plan (the rows' Aim by
 --     BindingKey, the floor's centre and LaserWall); deps.warn says each reason once. With no values.scan or no plan it
 --     warns once and every laser runs its built fan
 --   LaserFan.looks(values, levels, club, widthScale, fanHalf, sweep) -> { [string]: Values }
@@ -45,7 +46,8 @@
 --     once per colour), with values.emission as its LightEmission where set. With a scan its line runs from the origin at
 --     the yaw from the ray's x across the window's pan (times values.sweep, nil: 1) either side of the bearing (FixturePose.rayYaw) and the elevation
 --     from the ray's y, from the lowest its yaw may aim (LaserScan.lowest: its line meets the plan's LaserWall at the wall's
---     height, so nothing fires into the floor) to the window's high (LaserScan.pitch), at most values.reach long (nil: as long as built), wherever
+--     height, so nothing fires into the floor) to the window's high (LaserScan.pitch), held under the band of the ring
+--     the laser hangs on (BeamLimit.under from the built origin, with deps.limit), so no beam fires into its own ring, at most values.reach long (nil: as long as built), wherever
 --     the lens faces: all of this is the end attachment's place in lens space, so no built part turns. It casts when x or
 --     y changed, or values.refresh seconds (dt adds them up while lit; nil: only on a change) after its last cast, or on
 --     its first lit frame; a dark beam doesn't cast. Its end moves when the aim changed or the length moved by
@@ -115,6 +117,7 @@ export type Deps = {
 	seq: Seq,
 	paramsFor: (name: string) -> RaycastParams,
 	limit: BeamLimit.Limit?,
+	ringOf: ((name: string) -> number?)?,
 	plan: LaserScan.Plan?,
 	warn: Warn,
 }
@@ -158,6 +161,8 @@ export type Laser = {
 	drop: number,
 	-- its row's tower (nil: none), and the target column for columnOffset (NO_OFFSET: none asked yet)
 	tower: number?,
+	-- the plan ring it hangs on (nil: none), whose band its scan stays under
+	ring: number?,
 	column: TowerShapes.Column?,
 	columnOffset: number,
 }
@@ -189,6 +194,9 @@ export type Fan = {
 	gate: Gate?,
 	-- each plan ring's drop (nil: no ride), which the limit reads
 	drops: { number }?,
+	-- the limit (nil: none) and each laser's ring by its model's name (nil: none)
+	limit: BeamLimit.Limit?,
+	ringOf: ((name: string) -> number?)?,
 	-- each colour's key, its ColorSequence and its Color3, made once
 	keys: { [ShowTypes.Vec3]: string },
 	sequences: { [string]: ColorSequence },
@@ -224,6 +232,11 @@ local function worldAt(fan: Fan, l: Laser, e: FanBeam, x: number, y: number): (V
 	local from = l.from
 	local low = LaserScan.lowest(from.X, from.Y, from.Z, yaw, scan.centreX, scan.centreY, scan.wallR, scan.wallY)
 	local pitch = RingRipple.laserPitch(LaserScan.pitch(window, low, y), low, l.drop, scan.wallY - from.Y)
+	local ring, limit = l.ring, fan.limit
+	if ring ~= nil and limit ~= nil then
+		-- the lens and its ring fall together, so the built origin under the built band holds at any drop
+		pitch = BeamLimit.under(limit, ring, from.X, from.Y, from.Z, yaw, pitch)
+	end
 	local dx, dy, dz = LaserScan.direction(yaw, pitch)
 	local reach = fan.values.reach
 	return Vector3.new(dx, dy, dz), if reach ~= nil then reach else e.full
@@ -495,6 +508,8 @@ function LaserFan.new(deps: Deps): Fan
 		dt = 0,
 		gate = nil,
 		drops = nil,
+		limit = limit,
+		ringOf = deps.ringOf,
 		keys = {},
 		sequences = sequences,
 		lensColours = lensColours,
@@ -665,6 +680,7 @@ function LaserFan.bind(fan: Fan, model: Model, old: Laser?): Laser?
 		from = from,
 		drop = drop,
 		tower = fan.towers[model.Name],
+		ring = if fan.ringOf ~= nil then fan.ringOf(model.Name) else nil,
 		column = nil,
 		columnOffset = NO_OFFSET,
 	}
