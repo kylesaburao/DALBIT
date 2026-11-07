@@ -57,3 +57,6 @@ Not yet a spec: the user is discussing it. The director's reading of today's cod
 40. **The stadium roof:** "Sunburst and vortex" (the rec) reach across the roof's oak underside; other shapes stay lower. Supersedes brief 46 items 39 and 44's roof lasers.
 41. **Peak-drop bursts:** "Star then sunburst" (the rec): every laser hits the star over the stage, then bursts into a full sunburst on the next beat. Supersedes brief 50 item 11 ("Keep it", the full strobe).
 42. **More emitters** (the user, 2026-11-07: "Add in additional laser emitters if required to improve shape generation"): new laser emitters may be added in either venue where a shape needs them; placement comes to the user.
+43. **Stadium centre cluster:** "Yes, on the DJ platform" (the rec): about 8 lasers in a ring on the DJ platform's top, aiming outward and up; the sunburst's spokes, the vortex and the star's centre come from here.
+44. **Stadium edge ring:** "Yes, at the floor's edge" (the rec): about 12 lasers round the floor's rim, mounted at ceiling height (11 studs or more over a player), throwing level sheets across the bowl and upright walls.
+45. **ECLIPSE emitters:** "Yes, same idea, smaller" (the rec): a few behind the DJ booth for the star and sunburst, and a few along the walls at ceiling height for sheets.
