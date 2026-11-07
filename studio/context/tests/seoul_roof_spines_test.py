@@ -3,8 +3,10 @@
 Run from the repo root: python3 studio/context/tests/seoul_roof_spines_test.py
 
 It checks the boxes and wedges land where the rows' transform puts them (seoul_rows.corners), a synthetic spine (a
-steep, rising, falling and level centre line) for plumb ends, flush joints and no interpenetration, hang_point, build
-writing nothing without curves, and on the real archive (seoul_plan's ctx, with the Production section's tables) the
+steep, rising, falling and level centre line) for plumb ends, flush joints and no interpenetration, its web (each
+diagonal cut square on its vertical's side with a wedge to the face, its work point clear of the vertical's end for the
+joints gate's angled T, the verticals on the chords' faces, the gussets flush with the oak), hang_point, build writing
+nothing without curves, and on the real archive (seoul_plan's ctx, with the Production section's tables) the
 spines built from seoul_roof.spine_curves and every one of the module's checks passing, on a fresh build and on the
 built tables. Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -90,6 +92,45 @@ def _synthetic():
     return {roof.K_TOWER: "Syn", roof.K_SPRING: SYN_SPRING, roof.K_POINTS: pts, roof.K_SECTION: SYN_SECTION}
 
 
+def _web(sp, w, m, fin):
+    """Writes the synthetic spine's web and checks its joints (module docstring)."""
+    points = spines.work_points(sp)
+    nodes = spines._nodes(sp)
+    hw = spines.DIAGONAL_D / 2
+    for bay in sp.bays:
+        a, b = points[bay.index - 1], points[bay.index]
+        cos_ = abs(math.cos(spines._pitch(a, b)))
+        for p, node in ((a, nodes[bay.index - 1]), (b, nodes[bay.index])):
+            clear = abs(node.edge - p[1]) * cos_
+            check(clear >= hw + spines.COPLANAR_SET - TOL, "bay %d's diagonal: its work point at t %.2f is %.4f clear of "
+                  "the vertical's end across it (at least %g)" % (bay.index, p[0], clear, hw + spines.COPLANAR_SET))
+        sols = spines.diagonal_solids(sp, bay, points)
+        idx = [w.box(*s.args, finish=fin, model=m) if s.shape == rows.SHAPE_BOX else w.wedge(*s.args, finish=fin, model=m)
+               for s in sols]
+        check(len(sols) == 3, "bay %d's diagonal is a box and a wedge an end" % bay.index)
+        faces = (a[0] + nodes[bay.index - 1].hv, b[0] - nodes[bay.index].hv)
+        box = w.corners(idx[0])
+        for face in faces:
+            check(any(abs(p[0] - face) <= TOL for p in box), "bay %d's diagonal touches its face at t %.2f"
+                  % (bay.index, face))
+        pts = [p for i in idx for p in w.corners(i)]
+        check(all(faces[0] - TOL <= p[0] <= faces[1] + TOL for p in pts), "bay %d's diagonal stays between its faces"
+              % bay.index)
+        if bay.inner_b:
+            idx = [w.box(*s.args, finish=fin, model=m) if s.shape == rows.SHAPE_BOX
+                   else w.wedge(*s.args, finish=fin, model=m) for s in spines.vertical_solids(sp, bay.tb)]
+            pts = [p for i in idx for p in w.corners(i)]
+            chord = sp.section.ht - spines.CHORD_H
+            top = max(p[2] - spines.centre(sp, p[0]) for p in pts)
+            low = min(p[2] - spines.centre(sp, p[0]) for p in pts)
+            check(top <= chord + TOL and low >= -chord - TOL, "the vertical at t %.2f stays between the chords' faces"
+                  % bay.tb)
+            straight = abs(spines.centre(sp, bay.tb) - (spines.centre(sp, bay.ta) + spines.centre(sp, sp.bays[
+                bay.index].tb)) / 2) <= TOL and math.isclose(bay.tb - bay.ta, sp.bays[bay.index].tb - bay.tb)
+            check(not straight or (math.isclose(top, chord, abs_tol=TOL) and math.isclose(low, -chord, abs_tol=TOL)),
+                  "the vertical at t %.2f, where the centre line runs straight on, reaches both chords' faces" % bay.tb)
+
+
 def test_synthetic():
     curve = _synthetic()
     sp = spines.layout(curve, SYN_ROOT, dims.SPINE_CLAD)
@@ -114,6 +155,12 @@ def test_synthetic():
                 check(ok, "bay %d %s: its plumb end at t %.2f spans the section's band" % (bay.index, pc.component, t))
             out = [p for p in pts if not pc.t0 - TOL <= p[0] <= pc.t1 + TOL]
             check(len(out) == 0, "bay %d %s stays between its plumb ends" % (bay.index, pc.component))
+    for bay in sp.bays:
+        for pc in spines.bay_pieces(sp, bay, fin, oak):
+            if pc.component == spines.C_GUSSET:
+                check(math.isclose(max(abs(pc.v0), abs(pc.v1)), sp.section.wh) and pc.t1 - pc.t0 <= spines.JOINT_W / 2
+                      + TOL, "bay %d's gusset reaches the side face, flush with the oak, in its joint band" % bay.index)
+    _web(sp, w, m, fin)
     parts = w.decoded()[rows.KEY_PARTS]
     check(len(house.solids(parts, rows.corners)["offenders"]) == 0, "the synthetic spine's layers don't interpenetrate")
     check(len(house.coplanar(parts, rows.corners)["offenders"]) == 0, "the synthetic spine's layers share no face")

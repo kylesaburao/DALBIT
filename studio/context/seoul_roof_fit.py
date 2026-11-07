@@ -13,11 +13,10 @@ API
                     it inside the outlines, the nearest on them, within dims.FIT_TOL), SKY GATE's too (brief 43 answer
                     10); each edge's spring (its beam's end face less slot_w along dir) outside its tower's outline at
                     its height and its end face (the point plus slot_w along dir) at least slot_w outside it
-          soffit    over SKY GATE's spine seat: the recess soffit (the lowest height above the spring where the facets
-                    recessed at the spring stop being recessed in face_band's edges_at) at least the higher of the
-                    spine's top plus the seat's SHOE_MARGIN and the slot band's top (the deck line plus half
-                    seoul_towers_fill_cuts.SLOT_H); while it is lower, a FAIL once the roof seat publishes its soffit
-                    (SEAT_SOFFIT, face_band's field), else a PROVISIONAL line (b4's raise of the soffit is to land)
+          soffit    over SKY GATE's spine seat: the roof seat's recess soffit (face_band's SEAT_SOFFIT field, the
+                    built recess's soffit z, None when nothing roofs the seat) at least the higher of the spine's top
+                    plus the seat's SHOE_MARGIN and the slot band's top (the deck line plus half
+                    seoul_towers_fill_cuts.SLOT_H); a lower soffit FAILs
           towers    every roof point near a tower (its edge's points and chord midpoints, the mouths' first and last
                     stretch with their chord midpoints, the shell just inside) at least slot_w outside the tower's
                     outline at every height of the roof's band there
@@ -41,7 +40,7 @@ from __future__ import annotations
 import importlib
 import importlib.util
 import math
-from typing import Any, Optional, Sequence
+from typing import Any, Sequence
 
 import seoul_roof_dims as dims
 import seoul_roof_geom as geom
@@ -51,7 +50,6 @@ import seoul_stadium_dims as sdims
 Check = tuple[bool, str]
 Box = tuple[Sequence[float], Sequence[float], float]   # (centre, size, yaw): rig_envelopes' C, S and Yaw
 INFO = True
-PROVISIONAL = stadium.PROVISIONAL
 PRODUCTION, RIG, RINGS, FIXTURES = "Production", "Rig", "Rings", "Fixtures"
 RING_ID, RING_IN, RING_OUT, RING_TOP = "Id", "InnerR", "OuterR", "ZMax"
 FX_ID, FX_POS, FX_SIZE = "Id", "Position", "Size"
@@ -62,7 +60,7 @@ ROLE_SPINE = "spine"      # seoul_roof.ROLE_SPINE
 ROOF_MODULE = "seoul_roof"   # its plate_gap and band_outlines, read in the checks (it loads this module lazily)
 ROOF_SEAT, SEAT_SHOES = "seoul_towers_roof_seat", "shoes"
 SEAT_SOFFIT = "FB_SOFFIT"   # the roof seat's name for face_band's soffit() -> the built recess's soffit z over a seat
-FILL_CUTS, RECESS = "seoul_towers_fill_cuts", "seoul_towers_facade_recess"   # b4's SLOT_H and Z_STEP
+FILL_CUTS = "seoul_towers_fill_cuts"   # b4's SLOT_H
 RIG_MODULE = "seoul_production_rig"
 ANGLE_STEP = 1.0          # degrees between the samples round the fins and the rings
 NEAR_TOWER = 60.0         # studs: the mouths' stretch and the shell's depth checked against a tower
@@ -152,33 +150,6 @@ def _plate_on_face(tower: Any, r: dict[str, Any]) -> Check:
                 r[K_TOWER], r[K_ROLE], gap, p[2] - h / 2, p[2] + h / 2, dims.FIT_TOL, back, p[2]))
 
 
-def _recessed(band: dict[str, Any], z: float) -> set[int]:
-    """The loft's facets face_band's edges_at recesses at z (an edge on the facet some depth in from it)."""
-    return {k for k, depth in band[_seat_module().FB_EDGES_AT](z) if depth is not None and depth > 0}
-
-
-def _soffit_at(band: dict[str, Any], z0: float, z1: float) -> Optional[float]:
-    """The recess soffit over a seat at z0: the lowest height to z1 where a facet recessed at z0 stops being recessed
-    (sampled on the recess's Z_STEP, then halved to dims.FIT_TOL); None when it holds to z1 or nothing is recessed."""
-    held = _recessed(band, z0)
-    if len(held) == 0:
-        return None
-    step = importlib.import_module(RECESS).Z_STEP
-    lo, hi = z0, None
-    while hi is None and lo < z1:
-        z = min(lo + step, z1)
-        if held <= _recessed(band, z):
-            lo = z
-        else:
-            hi = z
-    if hi is None:
-        return None
-    while hi - lo > dims.FIT_TOL:
-        mid = (lo + hi) / 2
-        lo, hi = (mid, hi) if held <= _recessed(band, mid) else (lo, mid)
-    return hi
-
-
 def _soffit(ins: Any, springs: list[dict[str, Any]], band: dict[str, Any]) -> list[Check]:
     """SKY GATE's recess soffit over its spine's seat clears the spine's top plus SHOE_MARGIN and the slot band's
     top."""
@@ -189,17 +160,12 @@ def _soffit(ins: Any, springs: list[dict[str, Any]], band: dict[str, Any]) -> li
     slot = deck + importlib.import_module(FILL_CUTS).SLOT_H / 2
     need = max(top, slot)
     z1 = ins.shell.params.mouth_crown_z + dims.skin_up()
-    published = hasattr(seat, SEAT_SOFFIT) and getattr(seat, SEAT_SOFFIT) in band
-    soffit = band[getattr(seat, SEAT_SOFFIT)]() if published else _soffit_at(band, r[K_POINT][2], z1)
-    what = "%s soffit over %s's spine seat: %s; the spine's top plus SHOE_MARGIN %.2f, the slot band's top %.2f" % (
-        "the roof seat's" if published else "face_band's recess", r[K_TOWER],
-        "none up to z %.2f" % z1 if soffit is None else "z %.2f" % soffit, top, slot)
+    soffit = band[getattr(seat, SEAT_SOFFIT)]()
+    what = "the roof seat's soffit over %s's spine seat: %s; the spine's top plus SHOE_MARGIN %.2f, the slot band's " \
+        "top %.2f" % (r[K_TOWER], "none up to z %.2f" % z1 if soffit is None else "z %.2f" % soffit, top, slot)
     if soffit is None or soffit >= need - dims.FIT_TOL:
         return [(True, "roof %s (clear)" % what)]
-    if published:
-        return [(False, "roof %s: %.2f studs too low" % (what, need - soffit))]
-    return [(INFO, "%s roof %s: %.2f studs too low until b4's recess raise lands (%s.%s)"
-             % (PROVISIONAL, what, need - soffit, ROOF_SEAT, SEAT_SOFFIT))]
+    return [(False, "roof %s: %.2f studs too low" % (what, need - soffit))]
 
 
 # --------------------------------------------------------------------------------------------- the towers

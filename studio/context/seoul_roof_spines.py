@@ -16,9 +16,17 @@ What it owns (one spine per tower, on seoul_roof.spine_curves' records; the rig'
                     steel shows in that band (answer 123), with BOLTS_PER_SIDE brass bolt caps on each gusset there
                     and one on the bottom chord's underside either side of the point
     the core        a bronze steel truss girder inside the cladding (w - 2c by h - 2c): top and bottom chords (CHORD_H
-                    plumb) along the centre line, GUSSET_T gusset plates outside them on both sides at every inner
-                    panel point (GUSSET_L long, plumb-cut like the rest), a vertical at every inner panel point and one
-                    diagonal a bay, alternating
+                    plumb) along the centre line; at every inner panel point a gusset plate either side, from the
+                    chords' sides out to the side face (GUSSET_T + c thick, flush with the oak) and filling the joint
+                    band (JOINT_W long, plumb-cut like the rest), and a plumb vertical from chord to chord (its top and
+                    bottom wedged to the chords' slope); and one web diagonal a bay, alternating (rising in odd bays,
+                    falling in even), so the two diagonals at a panel point meet at its vertical, top or bottom
+- The web (Kit.Joint.plan's angled T, DECISIONS 5j-2): every diagonal's centre line runs through a work point on each
+  end's vertical's centre line (on the end plate's or hub's face at the spine's ends), set in from the vertical's end
+  (the chord's face at the spine's ends) far enough that the diagonal's outer face, and so its end, stays clear of
+  it: (DIAGONAL_D / 2 + COPLANAR_SET) / cos(pitch) plumb. The two diagonals at a panel point share its work point.
+  Each diagonal stops square where its leading corner touches the vertical's side (or the plumb face), and one bronze
+  wedge per end fills the rest of the angled cut to that face, so every web joint closes on the vertical.
 - The spring end: a square end plate (END_PLATE_T thick, the record's section) whose outer face lies plumb on the
   spring's bearing face, centred on the spring (b3's shoe receives it; roof_springs' section), then, where the roof's
   edge lies further in, a bronze heel of the same section across the lit slot (answer 127), so the oak starts at the
@@ -33,7 +41,8 @@ Where peers meet it
   (the centre line's z less h / 2) at plan share s from the spring (0) to the stage's centre (1). The soffit is flat
   across the full width w; inside a joint band (JOINT_W about each inner panel point) the bottom chord's underside
   shows SPINE_CLAD higher.
-- The ribs' tenons (answer 121) meet the side faces: the vertical planes w / 2 either side of the spine's plan line.
+- The ribs' tenons (answer 121) meet the side faces: the vertical planes w / 2 either side of the spine's plan line
+  (oak along the bays, the gussets' bronze in each joint band, flush with it).
 - b3's shoe receives the end plate: its outer face through the spring point, square to roof_springs' dir.
 
 API
@@ -47,7 +56,9 @@ API
         no coplanar overlap or interpenetration among the spines' parts or against the roof's other parts, every model
         within the core's CHUNK, and the clearance over the rig's rings, its members and the show's fixtures.
     hang_point(curve, s) -> (x, y, z); layout(curve, root, clad) -> Spine: the pure layout (centre line and bays);
-    bay_pieces(sp, bay), piece_solids(sp, piece): a bay's plumb-cut pieces and their boxes and wedges.
+    bay_pieces(sp, bay), piece_solids(sp, piece): a bay's plumb-cut pieces and their boxes and wedges;
+    work_points(sp) -> [(t, z)]: the web's work points; vertical_solids(sp, t), diagonal_solids(sp, bay, points): the
+        web's parts.
 """
 from __future__ import annotations
 
@@ -86,14 +97,13 @@ MIN_BAY = 2.0             # no bay shorter than this (plan): a record point this
 JOINT_W = 1.0             # the bronze band about each inner panel point, between two bays' oak (plan)
 END_PLATE_T = 0.5         # the end plate on the spring's bearing face (plan, along the spine)
 CHORD_H = 1.6             # each chord's plumb depth
-GUSSET_T = 0.25           # the gusset plates' thickness, outside the chords on both sides
-GUSSET_L = 3.0            # a gusset's length about its panel point (plan)
+GUSSET_T = 0.25           # the steel between the chords' sides and the oak (a gusset is this plus SPINE_CLAD thick)
 VERTICAL_W = 0.8          # a vertical's width along the spine (plan)
 DIAGONAL_D = 0.8          # a diagonal's depth square to its own line
 BOLTS_PER_SIDE = 3        # brass bolt caps on each gusset in its joint band, in a plumb column
 BOLT_SPREAD = 0.6         # the column's outer caps at this share of the core's half-depth from the centre line
 SOFFIT_BOLT_AT = 0.25     # each this share of JOINT_W from the panel point
-FIT_STEPS = 40            # bisection steps fitting a diagonal inside its panel
+FIT_STEPS = 40            # passes settling the web's work points (each pass only moves them away from the chords)
 SPINE_MODEL_BAYS = 16     # bays per model, so each spine's chunks stay within the core's CHUNK
 
 # --- the crown node (answer 121's node detail at the centre) -------------------------------------------------------
@@ -129,6 +139,7 @@ STEEL_FLAGS = rows.FLAG_STRUCTURAL
 OAK_FLAGS = rows.FLAG_STRUCTURAL
 TRIM_FLAGS = rows.FLAG_DECOR
 EPS = 1e-9
+WARN = "WARN"             # the line's head when a piece can't be written
 META_SOURCE, META_COMPONENT = "source_id", "component"   # RowReader.meta's keys
 META_FIELD = rows.FIELDS[rows.KEY_PARTS].index("meta")     # a decoded Parts row's meta and model columns
 MODEL_FIELD = rows.FIELDS[rows.KEY_PARTS].index("model")
@@ -272,7 +283,7 @@ def end_pieces(sp: Spine, fin: str) -> list[Piece]:
 
 def bay_pieces(sp: Spine, bay: Bay, fin: str, oak: str) -> list[Piece]:
     """The bay's plumb-cut layers: the flange and the chords end to end, the oak short of its joint bands, and the
-    halves of the gussets at its inner panel points."""
+    halves of the gussets at its inner panel points, filling the joint bands between its oak and the next bay's."""
     s = sp.section
     a = bay.ta + (JOINT_W / 2 if bay.inner_a else 0.0)
     b = bay.tb - (JOINT_W / 2 if bay.inner_b else 0.0)
@@ -284,10 +295,10 @@ def bay_pieces(sp: Spine, bay: Bay, fin: str, oak: str) -> list[Piece]:
         Piece(C_OAK_SIDE, oak, OAK_FLAGS, a, b, -s.wh, -s.wt, -s.ht, s.ht),
         Piece(C_OAK_SOFFIT, oak, OAK_FLAGS, a, b, -s.wh, s.wh, -s.hh, -s.ht),
     ]
-    for inner, t0, t1 in ((bay.inner_a, bay.ta, bay.ta + GUSSET_L / 2), (bay.inner_b, bay.tb - GUSSET_L / 2, bay.tb)):
+    for inner, t0, t1 in ((bay.inner_a, bay.ta, a), (bay.inner_b, b, bay.tb)):
         if inner:
             out += [Piece(C_GUSSET, fin, STEEL_FLAGS, t0, t1, v0, v1, -s.ht, s.ht)
-                    for v0, v1 in ((s.wc, s.wt), (-s.wt, -s.wc))]
+                    for v0, v1 in ((s.wc, s.wh), (-s.wh, -s.wc))]
     return out
 
 
@@ -410,61 +421,141 @@ def piece_solids(sp: Spine, pc: Piece) -> list[Solid]:
     return out
 
 
-# --------------------------------------------------------------------------------------------- the core's bars
-def _band(sp: Spine, t: float, inset: float) -> tuple[float, float]:
-    """The open core between the chords at plan t, inset more each side."""
-    c, s = centre(sp, t), sp.section
-    return c - s.ht + CHORD_H + inset, c + s.ht - CHORD_H - inset
+# --------------------------------------------------------------------------------------------- the web
+class Node(NamedTuple):
+    """A diagonal end's node: t its work point's line (a vertical's centre line, or the plumb face at a spine end),
+    hv the vertical's half-width (0 at a spine end), top whether the diagonals meet it under the top chord, edge the
+    plumb z it is set in from (the vertical's end, or the chord's face at a spine end)."""
+    t: float
+    hv: float
+    top: bool
+    edge: float
 
 
-def vertical_solid(sp: Spine, t: float) -> Solid:
-    """The plumb vertical at an inner panel point, between the chords over its whole width."""
-    a, b = t - VERTICAL_W / 2, t + VERTICAL_W / 2
-    lo = max(_band(sp, x, COPLANAR_SET)[0] for x in (a, t, b))
-    hi = min(_band(sp, x, COPLANAR_SET)[1] for x in (a, t, b))
-    f = sp.frame
-    return box_solid(f.at(t, 0.0, (lo + hi) / 2), (f.u[0], f.u[1], 0.0), (0.0, 0.0, 1.0), VERTICAL_W,
-                     2 * (sp.section.wc - COPLANAR_SET), hi - lo)
+def _web_half(sp: Spine) -> float:
+    """The web's half-width across: inside the chords' sides by COPLANAR_SET."""
+    return sp.section.wc - COPLANAR_SET
 
 
-def _inside_panel(sp: Spine, ta: float, tb: float, pts: Sequence[TZ]) -> bool:
-    for t, z in pts:
-        lo, hi = _band(sp, t, COPLANAR_SET)
-        if not (ta <= t <= tb and lo <= z <= hi):
-            return False
-    return True
+def _kinked_line(face: Any, t: float, hv: float, sign: float) -> tuple[float, float]:
+    """The z at t - hv and t + hv of a straight line on the near side (sign 1: under, -1: over) of a chord face
+    (face(t) -> z) that may turn at t: through the turn at the mean slope when it bends away (so the line touches
+    it there), else through the face at both ends."""
+    z0, zt, z1 = face(t - hv), face(t), face(t + hv)
+    sl, sr = (zt - z0) / hv, (z1 - zt) / hv
+    if sign * (sr - sl) >= -EPS:
+        s = (sl + sr) / 2
+        return zt - s * hv, zt + s * hv
+    return z0, z1
 
 
-def diagonal_solid(sp: Spine, bay: Bay) -> Optional[Solid]:
-    """The bay's diagonal, from the foot of one end of its open panel to the head of the other (rising in odd bays,
-    falling in even), shortened until its depth fits the panel; None when the panel is too small for it."""
-    ta = bay.ta + (VERTICAL_W / 2 if bay.inner_a else 0.0) + COPLANAR_SET
-    tb = bay.tb - (VERTICAL_W / 2 if bay.inner_b else 0.0) - COPLANAR_SET
-    rising = bay.index % 2 == 1
-    p0 = (ta, _band(sp, ta, COPLANAR_SET)[0 if rising else 1])
-    p1 = (tb, _band(sp, tb, COPLANAR_SET)[1 if rising else 0])
-    d = geom.unit2((p1[0] - p0[0], p1[1] - p0[1]))
-    n = (-d[1] * DIAGONAL_D / 2, d[0] * DIAGONAL_D / 2)
+def _vertical_ends(sp: Spine, t: float) -> tuple[TZ, TZ, TZ, TZ]:
+    """The vertical's profile corners at an inner panel point, (bl, tl, br, tr): its plumb sides VERTICAL_W apart,
+    its top and bottom on the chords' faces (straight, on the near side where the centre line turns at t)."""
+    hv, chord = VERTICAL_W / 2, sp.section.ht - CHORD_H
+    tl, tr = _kinked_line(lambda x: centre(sp, x) + chord, t, hv, 1.0)
+    bl, br = _kinked_line(lambda x: centre(sp, x) - chord, t, hv, -1.0)
+    return (t - hv, bl), (t - hv, tl), (t + hv, br), (t + hv, tr)
 
-    def ends(k: float) -> tuple[TZ, TZ, list[TZ]]:
-        a = (p0[0] + (p1[0] - p0[0]) * k, p0[1] + (p1[1] - p0[1]) * k)
-        b = (p1[0] - (p1[0] - p0[0]) * k, p1[1] - (p1[1] - p0[1]) * k)
-        return a, b, [(q[0] + sg * n[0], q[1] + sg * n[1]) for q in (a, b) for sg in (-1.0, 1.0)]
 
-    lo, hi = 0.0, 0.5
-    if not _inside_panel(sp, ta, tb, ends(hi - EPS)[2]):
-        return None
+def vertical_solids(sp: Spine, t: float) -> list[Solid]:
+    """The plumb vertical at an inner panel point, chord to chord: a plumb box over its sides' common height and a
+    wedge to each chord's slope."""
+    bl, tl, br, tr = _vertical_ends(sp, t)
+    lo, hi = max(bl[1], br[1]), min(tl[1], tr[1])
+    f, thick = sp.frame, 2 * _web_half(sp)
+    out = [box_solid(f.at(t, 0.0, (lo + hi) / 2), (f.u[0], f.u[1], 0.0), (0.0, 0.0, 1.0), VERTICAL_W, thick, hi - lo)]
+    high, low = (tl, tr) if tl[1] > tr[1] else (tr, tl)
+    deep, shallow = (bl, br) if bl[1] < br[1] else (br, bl)
+    for c, a, b in (((high[0], hi), high, low), ((deep[0], lo), deep, shallow)):
+        got = _tri(sp, 0.0, thick, c, a, b)
+        if got is not None:
+            out.append(got)
+    return out
+
+
+def _nodes(sp: Spine) -> list[Node]:
+    """Each panel point's node in order, the spine's ends included: a top node where an odd bay ends (its diagonal
+    rises into it), else a bottom one."""
+    chord, out = sp.section.ht - CHORD_H, []
+    stations = [sp.bays[0].ta] + [b.tb for b in sp.bays]
+    for k, t in enumerate(stations):
+        top = k % 2 == 1
+        if 0 < k < len(stations) - 1:
+            bl, tl, br, tr = _vertical_ends(sp, t)
+            edge = min(tl[1], tr[1]) if top else max(bl[1], br[1])
+            out.append(Node(t, VERTICAL_W / 2, top, edge))
+        else:
+            out.append(Node(t, 0.0, top, centre(sp, t) + (chord if top else -chord)))
+    return out
+
+
+def _pitch(a: TZ, b: TZ) -> float:
+    return math.atan2(b[1] - a[1], b[0] - a[0])
+
+
+def work_points(sp: Spine) -> list[TZ]:
+    """The web's work points, one a node (module docstring): each set in from its node's edge by the plumb depth
+    (DIAGONAL_D / 2 + COPLANAR_SET) / cos(pitch) of the steeper diagonal it carries. Starting at the edges and moving
+    only away from them, every pass leaves each diagonal shallower, so each point clears both of its diagonals."""
+    nodes = _nodes(sp)
+    sign = [-1.0 if n.top else 1.0 for n in nodes]
+    clear = DIAGONAL_D / 2 + COPLANAR_SET
+    zs = [n.edge + sg * clear for n, sg in zip(nodes, sign)]
     for _ in range(FIT_STEPS):
-        mid = (lo + hi) / 2
-        lo, hi = (lo, mid) if _inside_panel(sp, ta, tb, ends(mid)[2]) else (mid, hi)
-    a, b, _ = ends(hi)
+        pts = [(n.t, z) for n, z in zip(nodes, zs)]
+        cos_ = [abs(math.cos(_pitch(a, b))) for a, b in zip(pts, pts[1:])]
+        steep = [min(cos_[max(k - 1, 0):k + 1]) for k in range(len(nodes))]
+        nxt = [n.edge + sg * clear / c for n, sg, c in zip(nodes, sign, steep)]
+        moved = [min(z, x) if n.top else max(z, x) for n, z, x in zip(nodes, zs, nxt)]
+        if all(abs(x - z) <= EPS for x, z in zip(moved, zs)):
+            break
+        zs = moved
+    return [(n.t, z) for n, z in zip(nodes, zs)]
+
+
+def _diagonal_end(p: TZ, d: TZ, face: float, hw: float) -> tuple[float, tuple[TZ, TZ, TZ]]:
+    """Where a diagonal (centre line p + s d, half-depth hw) stops square on the plumb face at t = face, ahead along d:
+    s of its end, and the wedge's profile (its right angle at the end's trailing corner, then the leading corner on the
+    face, then the trailing face's point on the face)."""
+    n = (-d[1], d[0])
+    hits = [((face - p[0] - k * hw * n[0]) / d[0], k) for k in (1.0, -1.0)]
+    (s_end, lead), (s_far, _) = min(hits), max(hits)
+
+    def at(s: float, k: float) -> TZ:
+        return (p[0] + s * d[0] + k * hw * n[0], p[1] + s * d[1] + k * hw * n[1])
+
+    return s_end, (at(s_end, -lead), at(s_end, lead), at(s_far, -lead))
+
+
+def diagonal_solids(sp: Spine, bay: Bay, points: list[TZ]) -> list[Solid]:
+    """The bay's diagonal through its two work points (points: work_points(sp), one per panel point in order), cut
+    square on its ends' plumb faces (the verticals' sides, or the end plate's and hub's faces), with one wedge an end
+    filling the cut to the face; [] (with a warning) when the bay is too short for it."""
+    a, b = points[bay.index - 1], points[bay.index]
+    nodes = _nodes(sp)
+    fa, fb = a[0] + nodes[bay.index - 1].hv, b[0] - nodes[bay.index].hv
+    th, run = _pitch(a, b), math.dist(a, b)
+    d = (math.cos(th), math.sin(th))
+    hw = DIAGONAL_D / 2
+    back, tri0 = _diagonal_end(b, (-d[0], -d[1]), fa, hw)
+    ahead, tri1 = _diagonal_end(a, d, fb, hw)
+    s0 = run - back
+    length = ahead - s0
+    if length <= COPLANAR_TOL:
+        print("%s seoul_roof_spines: %s bay %d is too short for its web diagonal (%.3f studs between its cuts); "
+              "none written" % (WARN, sp.tower, bay.index, length))
+        return []
     f = sp.frame
-    pa, pb = f.at(a[0], 0.0, a[1]), f.at(b[0], 0.0, b[1])
-    c = ((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, (pa[2] + pb[2]) / 2)
-    axis = _sub3(pb, pa)
-    th = math.atan2(b[1] - a[1], b[0] - a[0])
-    up = (-f.u[0] * math.sin(th), -f.u[1] * math.sin(th), math.cos(th))
-    return box_solid(c, axis, up, _norm3(axis), 2 * (sp.section.wc - COPLANAR_SET), DIAGONAL_D)
+    mid = (a[0] + d[0] * (s0 + ahead) / 2, a[1] + d[1] * (s0 + ahead) / 2)
+    axis = (f.u[0] * d[0], f.u[1] * d[0], d[1])
+    up = (-f.u[0] * d[1], -f.u[1] * d[1], d[0])
+    out = [box_solid(f.at(mid[0], 0.0, mid[1]), axis, up, length, 2 * _web_half(sp), DIAGONAL_D)]
+    for c, x, y in (tri0, tri1):
+        got = _tri(sp, 0.0, 2 * _web_half(sp), c, x, y)
+        if got is not None:
+            out.append(got)
+    return out
 
 
 def bolt_points(sp: Spine, t: float, bays: tuple[Bay, Bay]) -> list[tuple[Point3, Point3]]:
@@ -477,7 +568,7 @@ def bolt_points(sp: Spine, t: float, bays: tuple[Bay, Bay]) -> list[tuple[Point3
     for side in (1.0, -1.0):
         for k in range(BOLTS_PER_SIDE):
             q = BOLT_SPREAD * (2 * k / (BOLTS_PER_SIDE - 1) - 1) if BOLTS_PER_SIDE > 1 else 0.0
-            out.append((f.at(t, side * s.wt, c + q * s.ht), (side * f.p[0], side * f.p[1], 0.0)))
+            out.append((f.at(t, side * s.wh, c + q * s.ht), (side * f.p[0], side * f.p[1], 0.0)))
     for bay, sign in zip(bays, (-1.0, 1.0)):
         tb = t + sign * SOFFIT_BOLT_AT * JOINT_W
         th = math.atan2(centre(sp, bay.tb) - centre(sp, bay.ta), bay.tb - bay.ta)
@@ -526,6 +617,7 @@ class _Out:
 def _write_spine(o: _Out, sp: Spine, dims: Any) -> None:
     fin, oak, brass = _palette(dims.BRONZE), _palette(dims.OAK), _palette(dims.BRASS)
     first = o.model(MODEL_SPINE % (sp.tower, 1))
+    points = work_points(sp)
     for pc in end_pieces(sp, fin):
         for sol in piece_solids(sp, pc):
             o.solid((sp.tower, END_BAY, pc.component), SPINE_ID % (sp.tower, END_BAY), sol, pc.finish, pc.flags, first)
@@ -535,11 +627,11 @@ def _write_spine(o: _Out, sp: Spine, dims: Any) -> None:
         for pc in bay_pieces(sp, bay, fin, oak):
             for sol in piece_solids(sp, pc):
                 o.solid((sp.tower, bay.index, pc.component), src, sol, pc.finish, pc.flags, model)
-        diag = diagonal_solid(sp, bay)
-        if diag is not None:
-            o.solid((sp.tower, bay.index, C_DIAGONAL), src, diag, fin, STEEL_FLAGS, model)
+        for sol in diagonal_solids(sp, bay, points):
+            o.solid((sp.tower, bay.index, C_DIAGONAL), src, sol, fin, STEEL_FLAGS, model)
         if bay.inner_b:
-            o.solid((sp.tower, bay.index, C_VERTICAL), src, vertical_solid(sp, bay.tb), fin, STEEL_FLAGS, model)
+            for sol in vertical_solids(sp, bay.tb):
+                o.solid((sp.tower, bay.index, C_VERTICAL), src, sol, fin, STEEL_FLAGS, model)
             for base, out in bolt_points(sp, bay.tb, (bay, sp.bays[k + 1])):
                 o.cap((sp.tower, bay.index, C_BOLT), src, base, out, dims.BOLT_CAP_D, dims.BOLT_CAP_H, brass,
                       TRIM_FLAGS, model)

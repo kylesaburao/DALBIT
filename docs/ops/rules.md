@@ -358,6 +358,10 @@ or changing the place; confirm before modifying the user's game (an answered
 brief is the standing yes within its scope); no magic values in code;
 current-state comments only.
 
+## No invented checks (the user, 2026-11-07)
+
+"Please stop all of these arbitrary checks", on a 90% beam pass share and a 0.54 lit-share floor that no brief asked for. A check, threshold, floor, share or tolerance goes into code, tests or a gate only when it enforces a rule the user answered, or the code-quality gate. Don't invent a number to judge a look or to accept partial failure. If a rule seems to need a number the user never gave, bring it to the director as a question instead of picking one. Don't add in-game work (casting, sampling, preparation) to settle something the data already fixes.
+
 ## When a rule gets in the way
 
 Process rules serve the work. When a documented rule forces a slow or clumsy
