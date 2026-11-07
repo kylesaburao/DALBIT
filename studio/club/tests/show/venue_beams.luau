@@ -359,6 +359,24 @@ local FIELDS: { FieldCase } = {
 		cone = false,
 	},
 	{
+		name = "MomentRing",
+		get = function(b: Beams): number?
+			return b.momentRing
+		end,
+		good = { 0.5, 1 },
+		bad = { 0, -0.5, 1.5 },
+		cone = false,
+	},
+	{
+		name = "MomentAir",
+		get = function(b: Beams): number?
+			return b.momentAir
+		end,
+		good = { 0, 0.5, 1 },
+		bad = { -0.5, 1.5 },
+		cone = false,
+	},
+	{
 		name = "HeadRestStepBeats",
 		get = function(b: Beams): number?
 			return b.headRestStepBeats

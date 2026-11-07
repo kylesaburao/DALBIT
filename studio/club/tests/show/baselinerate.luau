@@ -16,6 +16,7 @@ local Aim = require("../../client/Show/Aim")
 local BaselineScan = require("../../client/Show/BaselineScan")
 local PathRate = require("../../client/Show/PathRate")
 local Vec = require("../../client/Show/Vec")
+local RateReference = require("./rate_reference")
 local Rig = require("./rig")
 
 type Vec3 = ShowTypes.Vec3
@@ -201,18 +202,18 @@ test("PathRate measures a target crossing behind the head by the wrapped differe
 	assert(pan < 2, "a small pan rate, not a 2 pi jump: " .. pan)
 end)
 
-test("PathRate.instantRates agrees with the difference measure and skips what aim can't reach", function()
+test("the reference instantRates agrees with the difference measure and skips what aim can't reach", function()
 	local f = Rig.fixture("probe", Rig.RING_INNER, Rig.INNER, 135, 0)
 	local rest = f.rest :: RestPose
 	local cases = { { Vec.new(2, 0, 1), Vec.new(3, 0, -1) }, { Vec.new(-3, 0, 3.2), Vec.new(-1, 0, 4) } }
 	for k, case in cases do
 		local pan, tilt = PathRate.exactRates(f, rest, case[1], case[2])
-		local ip, it = PathRate.instantRates(f, case[1], case[2])
+		local ip, it = RateReference.instantRates(f, case[1], case[2])
 		assert(pan ~= nil and tilt ~= nil and ip ~= nil and it ~= nil, "measured " .. k)
 		near(ip, pan, "pan rate " .. k, 1e-2 * math.max(1, pan))
 		near(it, tilt, "tilt rate " .. k, 1e-2 * math.max(1, tilt))
 	end
-	local up = PathRate.instantRates(f, Vec.new(0, 20, 0), Vec.new(1, 0, 0))
+	local up = RateReference.instantRates(f, Vec.new(0, 20, 0), Vec.new(1, 0, 0))
 	assert(up == nil, "a target above the tilt range is unreachable")
 	assert(not Aim.reachable(f.limits :: ShowTypes.Limits, 0, 0.5), "tilt up is outside the limits")
 	assert(Aim.reachable(f.limits :: ShowTypes.Limits, 0, -0.5), "tilt down is inside")
@@ -227,12 +228,12 @@ test(
 		local rest = f.rest :: RestPose
 		for k, case in { { Vec.new(2, 0, 1), Vec.new(3, 0, -1) }, { Vec.new(-3, 0, 3.2), Vec.new(-1, 0, 4) } } do
 			local pan, tilt = PathRate.exactRates(f, rest, case[1], case[2])
-			local ip, it = PathRate.instantRates(f, case[1], case[2])
+			local ip, it = RateReference.instantRates(f, case[1], case[2])
 			assert(pan ~= nil and tilt ~= nil and ip ~= nil and it ~= nil, "measured " .. k)
 			near(ip, pan, "pan rate " .. k, 1e-2 * math.max(1, pan))
 			near(it, tilt, "tilt rate " .. k, 1e-2 * math.max(1, tilt))
-			local p0, t0, c0 = PathRate.instantRates(plain, case[1], case[2])
-			local p1, t1, c1 = PathRate.worldRates(plain, case[1], case[2])
+			local p0, t0, c0 = RateReference.instantRates(plain, case[1], case[2])
+			local p1, t1, c1 = RateReference.worldRates(plain, case[1], case[2])
 			assert(p0 == p1 and t0 == t1 and c0 == c1, "no footprint, the same rates " .. k)
 		end
 	end
@@ -272,14 +273,14 @@ test("the worst-share forms match testing every sample, with an unreachable samp
 			sumForm = PathRate.worstSumShare(f, limits, sumForm, a.x, a.y, a.z, v.x, 0, 0, 0, v.y, v.z)
 		end
 		local wantWorld = everySample(function(a: Vec3, v: Vec3)
-			return PathRate.worldRates(f, a, v)
+			return RateReference.worldRates(f, a, v)
 		end)
 		local wantFootprint = everySample(function(a: Vec3, v: Vec3)
-			return PathRate.instantRates(f, a, v)
+			return RateReference.instantRates(f, a, v)
 		end)
 		local wantSum = everySample(function(a: Vec3, v: Vec3)
-			local panA, tiltA, cosTilt = PathRate.instantRates(f, a, Vec.new(v.x, 0, 0))
-			local panB, tiltB = PathRate.instantRates(f, a, Vec.new(0, v.y, v.z))
+			local panA, tiltA, cosTilt = RateReference.instantRates(f, a, Vec.new(v.x, 0, 0))
+			local panB, tiltB = RateReference.instantRates(f, a, Vec.new(0, v.y, v.z))
 			if panA == nil or tiltA == nil or panB == nil or tiltB == nil then
 				return nil, nil, cosTilt
 			end
@@ -292,9 +293,12 @@ test("the worst-share forms match testing every sample, with an unreachable samp
 		local unlimited = table.clone(f)
 		unlimited.limits = open
 		local fast = samples[2]
-		local pan, tilt = PathRate.instantRates(unlimited, fast[1], fast[2])
+		local pan, tilt = RateReference.instantRates(unlimited, fast[1], fast[2])
 		assert(pan ~= nil and tilt ~= nil, name .. ": measured with open limits")
-		assert(PathRate.instantRates(f, fast[1], fast[2]) == nil, name .. ": unreachable under the fixture's limits")
+		assert(
+			RateReference.instantRates(f, fast[1], fast[2]) == nil,
+			name .. ": unreachable under the fixture's limits"
+		)
 		assert(
 			PathRate.ratio(limits, pan, tilt) > footprintForm,
 			name .. ": its ratio is above the worst it didn't set"

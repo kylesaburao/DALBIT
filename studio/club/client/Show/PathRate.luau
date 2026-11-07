@@ -20,24 +20,18 @@
 --       nil when either end is unreachable
 --   PathRate.rates(fixture, rest, point, velocity) -> (number?, number?)
 --       exactRates, and nil too when the beam is inside the singular cone
---   PathRate.instantRates(fixture, point, velocity) -> (number?, number?, number)
---       the same rates by the exact derivative of the aim (no difference step, no wrap, the same on both branches)
---       and |cos tilt|; nil rates when the target is unreachable, on the pan axis or at the fixture. A fixture's
---       footprint moves the point (Aim.footprintXZ) and scales the velocity's plan x and z the same way, as Aim.aimAt
---       moves the target; without one both are used as given. Allocates nothing, so a scene can measure a dense mesh at
---       compile time
---   PathRate.worldRates(fixture, point, velocity) -> (number?, number?, number)
---       instantRates with the point and velocity taken as final (no footprint applied), for a caller that has already
---       moved them, as BaselineScan does before its reach bound
 --   PathRate.ratio(limits, panRate, tiltRate) -> number
 --       max(panRate / panVelocity, tiltRate / tiltVelocity): the share of the caps the rates use
 --   PathRate.worstShare(fixture, limits, worst, px, py, pz, vx, vy, vz) -> number
---       worst, or the ratio of instantRates' rates at the point and velocity when that is larger and the sample counts:
---       the target is reachable, off the pan axis and outside the SINGULAR_COSINE cone. Reachability is asked only of a
---       ratio above worst, the one case it can change the result, so a loop over samples returns the same worst as
---       testing every sample. Allocates nothing
+--       worst, or the ratio of the exact derivative's rates at the point and velocity (no difference step, no wrap, the
+--       same on both branches) when that is larger and the sample counts: the target is reachable, off the pan axis and
+--       outside the SINGULAR_COSINE cone. A fixture's footprint moves the point (Aim.footprintXZ) and scales the
+--       velocity's plan x and z the same way, as Aim.aimAt moves the target; without one both are used as given. Those
+--       are asked only of a ratio above worst, the one case they can change the result, so a loop over samples returns
+--       the same worst as testing every sample. Allocates nothing, so a scene can measure a dense mesh at compile time
 --   PathRate.worstWorldShare(fixture, limits, worst, px, py, pz, vx, vy, vz) -> number
---       worstShare with the point and velocity taken as final, as worldRates takes them
+--       worstShare with the point and velocity taken as final (no footprint applied), for a caller that has already
+--       moved them, as BaselineScan does before its reach bound
 --   PathRate.worstSumShare(fixture, limits, worst, px, py, pz, ax, ay, az, bx, by, bz) -> number
 --       worstShare with each joint's rate the sum of its rates along the velocities a and b at one point
 --   PathRate.headroom(limits, panRate, tiltRate) -> number
@@ -67,10 +61,15 @@ type RestPose = ShowTypes.RestPose
 
 local PathRate = {}
 
+-- the per-sample route's calls, read once here instead of through Aim's table on each sample
+local footprintXZ = Aim.footprintXZ
+local reachable = Aim.reachable
+
 -- the forward difference's step in seconds: short against any beat, long against rounding
 PathRate.STEP = 1e-3
 -- |cos tilt| below this is within about 5.7 degrees of the pan axis, where the pan rate is skipped
-PathRate.SINGULAR_COSINE = 0.1
+local SINGULAR_COSINE = 0.1
+PathRate.SINGULAR_COSINE = SINGULAR_COSINE
 
 -- the pose at point and the rates following it, or nil when either end is unreachable
 local function measured(fixture: Fixture, rest: RestPose, point: Vec3, velocity: Vec3): (RestPose?, number, number)
@@ -136,48 +135,6 @@ local function jointRates(
 	return math.abs(x * vz - z * vx) / flat, math.abs(rho * vy - y * rhoRate) / (flat + y * y)
 end
 
--- the exact rates at a target (px, py, pz) moving at (wx, wy, wz)
-local function ratesAt(
-	fixture: Fixture,
-	px: number,
-	py: number,
-	pz: number,
-	wx: number,
-	wy: number,
-	wz: number
-): (number?, number?, number)
-	local limits = fixture.limits
-	if limits == nil then
-		return nil, nil, 0
-	end
-	local x, y, z = mountPoint(fixture, px, py, pz)
-	local flat = x * x + z * z
-	local rho = math.sqrt(flat)
-	local length = math.sqrt(flat + y * y)
-	if not offAxis(rho, length) then
-		return nil, nil, 0
-	end
-	if not Aim.reachable(limits, math.atan2(x, -z), math.atan2(y, rho)) then
-		return nil, nil, rho / length
-	end
-	local pan, tilt = jointRates(fixture.rotation, x, y, z, flat, rho, wx, wy, wz)
-	return pan, tilt, rho / length
-end
-
-function PathRate.worldRates(fixture: Fixture, point: Vec3, velocity: Vec3): (number?, number?, number)
-	return ratesAt(fixture, point.x, point.y, point.z, velocity.x, velocity.y, velocity.z)
-end
-
-function PathRate.instantRates(fixture: Fixture, point: Vec3, velocity: Vec3): (number?, number?, number)
-	local footprint = fixture.footprint
-	if footprint == nil then
-		return ratesAt(fixture, point.x, point.y, point.z, velocity.x, velocity.y, velocity.z)
-	end
-	local x, z = Aim.footprintXZ(footprint, point.x, point.z)
-	local scale = footprint.scale
-	return ratesAt(fixture, x, point.y, z, velocity.x * scale, velocity.y, velocity.z * scale)
-end
-
 local function ratio(limits: Limits, panRate: number, tiltRate: number): number
 	return math.max(panRate / limits.panVelocity, tiltRate / limits.tiltVelocity)
 end
@@ -186,23 +143,14 @@ PathRate.ratio = ratio
 -- whether a mount-frame point counts for a worst share: off the pan axis and outside the SINGULAR_COSINE cone (>=, so a
 -- NaN cosine doesn't count)
 local function outsideCone(rho: number, length: number): boolean
-	return offAxis(rho, length) and rho / length >= PathRate.SINGULAR_COSINE
+	return offAxis(rho, length) and rho / length >= SINGULAR_COSINE
 end
 
--- worst, or share when it is larger and the target at the mount-frame point is reachable
-local function raised(
-	limits: Limits,
-	worst: number,
-	share: number,
-	x: number,
-	y: number,
-	z: number,
-	rho: number
-): number
-	if share > worst and Aim.reachable(limits, math.atan2(x, -z), math.atan2(y, rho)) then
-		return share
-	end
-	return worst
+-- whether a mount-frame point (squared = x^2 + y^2 + z^2, rho = sqrt(x^2 + z^2)) counts for a worst share: outside the
+-- cone and reachable. Asked only of a share above worst, the one case it can change the result, since a sample's result
+-- is worst unless all three hold; so a sample at or below worst takes no square root, division or reach check here
+local function counts(limits: Limits, x: number, y: number, z: number, rho: number, squared: number): boolean
+	return outsideCone(rho, math.sqrt(squared)) and reachable(limits, math.atan2(x, -z), math.atan2(y, rho))
 end
 
 function PathRate.worstWorldShare(
@@ -219,12 +167,12 @@ function PathRate.worstWorldShare(
 	local x, y, z = mountPoint(fixture, px, py, pz)
 	local flat = x * x + z * z
 	local rho = math.sqrt(flat)
-	local length = math.sqrt(flat + y * y)
-	if not outsideCone(rho, length) then
-		return worst
-	end
 	local pan, tilt = jointRates(fixture.rotation, x, y, z, flat, rho, vx, vy, vz)
-	return raised(limits, worst, ratio(limits, pan, tilt), x, y, z, rho)
+	local share = ratio(limits, pan, tilt)
+	if share > worst and counts(limits, x, y, z, rho, flat + y * y) then
+		return share
+	end
+	return worst
 end
 
 function PathRate.worstShare(
@@ -239,12 +187,35 @@ function PathRate.worstShare(
 	vz: number
 ): number
 	local footprint = fixture.footprint
-	if footprint == nil then
-		return PathRate.worstWorldShare(fixture, limits, worst, px, py, pz, vx, vy, vz)
+	if footprint ~= nil then
+		local scale = footprint.scale
+		px, pz = footprintXZ(footprint, px, pz)
+		vx, vz = vx * scale, vz * scale
 	end
-	local x, z = Aim.footprintXZ(footprint, px, pz)
-	local scale = footprint.scale
-	return PathRate.worstWorldShare(fixture, limits, worst, x, py, z, vx * scale, vy, vz * scale)
+	-- Each target of Orbit's, Tide's and RingPath's families at each level comes through here, so this writes out
+	-- mountPoint and jointRates, which the compiler won't inline, with their operand order; they stay the formula's
+	-- owners. flat + y * y is computed once.
+	local r, l = fixture.rotation, fixture.position
+	local r00, r01, r02 = r.r00, r.r01, r.r02
+	local r10, r11, r12 = r.r10, r.r11, r.r12
+	local r20, r21, r22 = r.r20, r.r21, r.r22
+	local ox, oy, oz = px - l.x, py - l.y, pz - l.z
+	local x = r00 * ox + r10 * oy + r20 * oz
+	local y = r01 * ox + r11 * oy + r21 * oz
+	local z = r02 * ox + r12 * oy + r22 * oz
+	local flat = x * x + z * z
+	local rho = math.sqrt(flat)
+	local squared = flat + y * y
+	local mx = r00 * vx + r10 * vy + r20 * vz
+	local my = r01 * vx + r11 * vy + r21 * vz
+	local mz = r02 * vx + r12 * vy + r22 * vz
+	local rhoRate = (x * mx + z * mz) / rho
+	local pan, tilt = math.abs(x * mz - z * mx) / flat, math.abs(rho * my - y * rhoRate) / squared
+	local share = ratio(limits, pan, tilt)
+	if share > worst and counts(limits, x, y, z, rho, squared) then
+		return share
+	end
+	return worst
 end
 
 function PathRate.worstSumShare(
@@ -264,20 +235,20 @@ function PathRate.worstSumShare(
 	local footprint = fixture.footprint
 	if footprint ~= nil then
 		local scale = footprint.scale
-		px, pz = Aim.footprintXZ(footprint, px, pz)
+		px, pz = footprintXZ(footprint, px, pz)
 		ax, az, bx, bz = ax * scale, az * scale, bx * scale, bz * scale
 	end
 	local x, y, z = mountPoint(fixture, px, py, pz)
 	local flat = x * x + z * z
 	local rho = math.sqrt(flat)
-	local length = math.sqrt(flat + y * y)
-	if not outsideCone(rho, length) then
-		return worst
-	end
 	local r = fixture.rotation
 	local panA, tiltA = jointRates(r, x, y, z, flat, rho, ax, ay, az)
 	local panB, tiltB = jointRates(r, x, y, z, flat, rho, bx, by, bz)
-	return raised(limits, worst, ratio(limits, panA + panB, tiltA + tiltB), x, y, z, rho)
+	local share = ratio(limits, panA + panB, tiltA + tiltB)
+	if share > worst and counts(limits, x, y, z, rho, flat + y * y) then
+		return share
+	end
+	return worst
 end
 
 function PathRate.headroom(limits: Limits, panRate: number, tiltRate: number): number
