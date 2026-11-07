@@ -93,11 +93,15 @@ local function shareAt(prepared: OrbitFixture, periodSeconds: number, f: number,
 	local worst = floor
 	local w = TAU / periodSeconds
 	local rx, rz = prepared.radiusX * f, prepared.radiusZ * f
+	local center = prepared.center
 	for i = 0, Orbit.SAMPLES - 1 do
 		local a = TAU * i / Orbit.SAMPLES
-		local point = Patterns.orbit(prepared.center, rx, rz, i / Orbit.SAMPLES, 0)
+		-- Patterns.orbit's point at phase i / SAMPLES and height 0, with its operand order: this angle divides first, so
+		-- it can round differently from a
+		local phaseAngle = TAU * (i / Orbit.SAMPLES)
+		local px, py, pz = center.x + rx * math.cos(phaseAngle), center.y + 0, center.z + rz * math.sin(phaseAngle)
 		local vx, vz = -rx * w * math.sin(a), rz * w * math.cos(a)
-		worst = PathRate.worstShare(prepared.fixture, limits, worst, point.x, point.y, point.z, vx, 0, vz)
+		worst = PathRate.worstShare(prepared.fixture, limits, worst, px, py, pz, vx, 0, vz)
 	end
 	return worst
 end
