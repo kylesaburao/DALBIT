@@ -6,7 +6,8 @@ toward running more, never a gate; it reads text only, and runs no luau and no s
 
 The default base is the merge-base with origin/main, and uncommitted and untracked files count. The first line printed is a
 ready-to-paste run_suites.py line; then how many suites of the total, one short reason per suite, and the reminders the
-diff calls for (numerics, ECLIPSE's two proofs). It prints "run the full suite" when a change can't be attributed.
+diff calls for (numerics, ECLIPSE's two proofs). It prints "run the full suite" when a change can't be attributed. When a
+Kit change narrows (below), the second line is the wider set with its own command.
 
 A suite is what run_suites.discover() finds, and what it reads is, walked transitively:
 - its command's source arguments (luau_bundle's paths, `kit`, `ls:<dir>`, `git:<ref>:<path>`);
@@ -25,6 +26,13 @@ quoted "X" in Luau, the word X in Python and sh. A Python or sh file reads Kit b
 for it too, and such a reader needs no block name. Otherwise it is listed for every hunk when: a hunk reaches no block, its
 closure names no block at all, its Luau indexes Kit by a variable or iterates it, it reads a whole tree, or EVERY_KIT_FIELD
 names it. The Kit loader and the stubs' host don't count as naming fields.
+
+Kit, by key: when every changed Kit line is attributed to a key (which_suites_kit.py says how, with what they derive), the
+run command's kit-field suites are only those whose closure's text names one of those keys, those in EVERY_KIT_FIELD, and
+the readers of a block holding a comment-only hunk. The set above follows on the line `wider, if the field is read
+generically`: a suite that iterates Kit or a table, or names only the block, reads the field by no name text can see. A hunk
+that can't be attributed makes the set above the run command, with no wider line. The ECLIPSE proofs' reminders use the set
+above either way.
 
 Shared test infrastructure (FULL_SUITE_FILES) means the full suite, and so does a changed code or data file no suite is
 found to read, since that can't be attributed. Other docs and assets say nothing.
@@ -408,6 +416,26 @@ class KitReaders:
     def __init__(self, tree):
         self.tree = tree
         self.memo = {}
+        self.suite_memo = {}
+
+    def of_suite(self, suite):
+        """(names, regex names, a reader of Kit's text, the first file reading Kit whole or None) over suite's closure."""
+        if suite.name not in self.suite_memo:
+            paths = set(suite.files)
+            for folder, _ in suite.reach_folders:
+                paths.update(self.tree.in_folder(folder, False))
+            names, regex_names = set(), set()
+            reads_text, whole_path = False, None
+            for path in sorted(paths - NOT_WALKED):  # the loader and the stubs' host name Kit's fields for every suite
+                file_names, whole, regex_reader = self.names(path)
+                reads_text = reads_text or regex_reader
+                names |= file_names
+                if regex_reader:
+                    regex_names |= file_names
+                if whole and whole_path is None:
+                    whole_path = path
+            self.suite_memo[suite.name] = (names, regex_names, reads_text, whole_path)
+        return self.suite_memo[suite.name]
 
     def names(self, path):
         """(names, whole, regex reader): the fields it names, whether it reads Kit whole, whether it reads Kit's text."""
@@ -423,7 +451,7 @@ class KitReaders:
         return self.memo[path]
 
 
-def kit_hit(suite, readers, tree, change, all_blocks):
+def kit_hit(suite, readers, change, all_blocks):
     """The reason this Kit-taking suite is listed for change, or None."""
     if suite.name in EVERY_KIT_FIELD:
         return "reads every Kit field"
@@ -431,21 +459,9 @@ def kit_hit(suite, readers, tree, change, all_blocks):
         return "a Kit change reaches no one block"
     if any(recursive for _, recursive in suite.reach_folders):
         return "reads a whole tree that holds Kit"
-    paths = set(suite.files)
-    for folder, _ in suite.reach_folders:
-        paths.update(tree.in_folder(folder, False))
-    names, regex_names = set(), set()
-    reads_text = False
-    for path in paths:
-        if path in NOT_WALKED:  # the loader and the stubs' host name Kit's fields for every suite that passes them
-            continue
-        file_names, whole, regex_reader = readers.names(path)
-        reads_text = reads_text or regex_reader
-        if whole:
-            return "indexes or iterates Kit (" + path + ")"
-        names |= file_names
-        if regex_reader:
-            regex_names |= file_names
+    names, regex_names, reads_text, whole_path = readers.of_suite(suite)
+    if whole_path is not None:
+        return "indexes or iterates Kit (" + whole_path + ")"
     hits = sorted(change.blocks & names)
     if hits:
         return "Kit." + ", Kit.".join(hits)
@@ -457,8 +473,21 @@ def kit_hit(suite, readers, tree, change, all_blocks):
     return None
 
 
+def field_hit(suite, readers, change):
+    """The reason this Kit-taking suite is on the run command for a change that narrows, or None."""
+    if suite.name in EVERY_KIT_FIELD:
+        return "reads every Kit field"
+    names = readers.of_suite(suite)[0]
+    fields = sorted(change.fields & names)
+    if fields:
+        return "names " + ", ".join(fields)
+    blocks = sorted(change.comment_blocks & names)
+    return "Kit." + ", Kit.".join(blocks) + " (a comment-only hunk)" if blocks else None
+
+
 Pick = namedtuple("Pick", "name tier reason")
-Result = namedtuple("Result", "picks total full unread kit_change extras")
+# picks: the run command. wider: the whole wider set when a Kit change narrows and it holds more, else empty.
+Result = namedtuple("Result", "picks total full unread kit_change extras wider wider_extras")
 
 
 def _one_reason(paths):
@@ -479,16 +508,30 @@ def analyze(tree, suite_list, changed, kit_changes=None):
     change = kit_changes if kit_changes is not None else kit_map.EVERY
     all_blocks = kit_map.block_names(_kit_text(tree))
     readers = KitReaders(tree)
-    picks, read_paths = [], set(real_changed & FULL_SUITE_FILES)
+    narrow = len(kit_touched) > 0 and kit_map.narrows(change)
+    picks, wide_picks, read_paths = [], [], set(real_changed & FULL_SUITE_FILES)
     for suite in suites:
-        pick = _pick(suite, plain, kit_touched, change, reader, readers, tree, all_blocks, read_paths)
+        wide_reason, main_reason = None, None
+        if kit_touched and takes_kit(suite, reader):
+            wide_reason = kit_hit(suite, readers, change, all_blocks)
+            main_reason = field_hit(suite, readers, change) if narrow else wide_reason
+        pick = _pick(suite, plain, main_reason, read_paths)
+        wide = _pick(suite, plain, wide_reason if wide_reason is not None else main_reason, read_paths)
         if pick is not None:
             picks.append(pick)
+        if wide is not None:
+            wide_picks.append(wide)
     unread = sorted(p for p in plain - read_paths if _needs_a_reader(p))
     names = {s.name for s in suites}
+    wider = wide_picks if len(wide_picks) > len(picks) else []
+    return Result(picks, len(suites), full, unread, change if kit_touched else None, _extras(names, picks), wider,
+                  _extras(names, wider))
+
+
+def _extras(names, picks):
+    """Suites --only would also run for picks: those whose name holds a selected name."""
     selected = {p.name for p in picks}
-    extras = sorted(n for n in names - selected if any(s in n for s in selected))
-    return Result(picks, len(suites), full, unread, change if kit_touched else None, extras)
+    return sorted(n for n in names - selected if any(s in n for s in selected))
 
 
 def _needs_a_reader(path):
@@ -501,7 +544,7 @@ def _kit_text(tree):
     return tree.text(KIT_MODULES[0])
 
 
-def _pick(suite, plain, kit_touched, change, reader, readers, tree, all_blocks, read_paths):
+def _pick(suite, plain, kit_reason, read_paths):
     direct = plain & suite.roots
     if direct:
         read_paths |= direct
@@ -510,10 +553,8 @@ def _pick(suite, plain, kit_touched, change, reader, readers, tree, all_blocks, 
     if closure:
         read_paths |= closure
         return Pick(suite.name, TIER_CLOSURE, _one_reason(closure))
-    if kit_touched and takes_kit(suite, reader):
-        hit = kit_hit(suite, readers, tree, change, all_blocks)
-        if hit is not None:
-            return Pick(suite.name, TIER_KIT, hit)
+    if kit_reason is not None:
+        return Pick(suite.name, TIER_KIT, kit_reason)
     in_folder = {p for p in plain if _under(p, suite.reach_folders)}
     if in_folder:
         read_paths |= in_folder
@@ -543,6 +584,8 @@ def report_lines(result):
         lines = [run_line(result.picks)]
     else:
         lines = ["no suites to run"]
+    if result.wider and not result.full and not result.unread:
+        lines.append("wider, if the field is read generically: %d suites: %s" % (len(result.wider), run_line(result.wider)))
     counts = ", ".join("%d %s" % (sum(p.tier == t for p in result.picks), t) for t in TIERS)
     lines.append("%d of %d suites: %s" % (len(result.picks), result.total, counts))
     if result.kit_change is not None:
@@ -550,8 +593,12 @@ def report_lines(result):
             lines.append("Kit: a change reaches no one block, so every suite that takes Kit")
         else:
             lines.append("Kit blocks changed: " + (", ".join(sorted(result.kit_change.blocks)) or "none"))
+        if kit_map.narrows(result.kit_change):
+            lines.append("Kit fields changed, derived ones included: " + ", ".join(sorted(result.kit_change.fields)))
     for name in result.extras:
         lines.append("note: --only also matches " + name)
+    for name in result.wider_extras:
+        lines.append("note: the wider line's --only also matches " + name)
     for tier in TIERS:
         for pick in result.picks:
             if pick.tier == tier:
@@ -593,7 +640,7 @@ def proof_lines(tree, changed, kit_change, base):
         if reason is None and real & KIT_FILES:
             probe = Suite(script, frozenset([dump]), frozenset(), True, frozenset(files), frozenset(folders))
             change = kit_change if kit_change is not None else kit_map.EVERY
-            reason = kit_hit(probe, readers, tree, change, all_blocks)
+            reason = kit_hit(probe, readers, change, all_blocks)
             note = STADIUM_NOTE
         if reason is not None:
             lines.append("reminder, not run: sh %s %s (the diff touches what ECLIPSE runs: %s)%s"
@@ -625,7 +672,7 @@ def parse_hunks(diff):
 def kit_change_between(base, head):
     """The KitChange of Kit's sources between base and head (None: the working tree), or EVERY if git can't say."""
     diff_args = ["diff", "-U0", base] + ([head] if head is not None else [])
-    change = kit_map.KitChange(frozenset(), frozenset(), False)
+    change = kit_map.NO_CHANGE
     for path in KIT_MODULES:
         diff = git(diff_args + ["--", path])
         if diff.returncode != 0:

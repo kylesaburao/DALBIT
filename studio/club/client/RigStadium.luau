@@ -57,10 +57,12 @@
 --     gate, which the bars' strobe lights share, is the only flash in the stadium, with no recompile of the room; a sweep's
 --     laser frames replace the room's. With no music the cue is cleared, and the session's stop stops it.
 --     The LED bars' strobe lights (StadiumStrobes over deps.show.fixtures' bars; no bars warned, none bound): each frame after
---     the strips, on the bus's strobe, or a staff cue's lit in its place (StadiumStrobes.lit). With the bus's strobe nil and
---     the venue's Show.Families.Strobes on, ECLIPSE's own flashes (StadiumStrobes.own): through a drop's first
---     Kit.Detail.DROP_TIME seconds (VenueHeadLevels.dropping) and on the level's beat flashes (VenueHeadLevels.flashBoost at
---     Rave and Event), each Kit.Detail.FLASH_ON seconds, spaced by the venue's Comfort.flashRate. Off with no music.
+--     the strips, on the bus's strobe, or a staff cue's lit in its place (StadiumStrobes.lit). With the venue's
+--     Show.Families.Strobes on, the stadium's own flashes (StadiumStrobes.own): through a drop's first Kit.Detail.DROP_TIME
+--     seconds (VenueHeadLevels.dropping) under any bus strobe, unlike ECLIPSE's ClubRigLook where a room row's strobe overrides
+--     a drop's, and with the bus's strobe nil on the level's beat flashes (VenueHeadLevels.flashBoost at Rave and Event), each
+--     Kit.Detail.FLASH_ON seconds. Room and own flashes together keep the venue's Comfort.flashRate (StadiumStrobes.room). Off
+--     with no music.
 --     The LED strips and bars (RigStadiumSetup): each frame StadiumStrips.write: the bus's led levels, the colours' stripTint, the music's TimePosition, steady under reduce
 --     motion (there at time 0, the level bars' pattern, whose every 1-row panel holds LedPeak), and the level: the frame's
 --     energy over its running peak for the track, eased over Kit.Detail.LED_SMOOTH (VenueLevel.step), lifted on each hit
@@ -200,11 +202,13 @@ local function baseFrames(
 	return StadiumBaseLasers.step(base, state, frame.row == nil, roomWaits, over ~= nil and over.dark, pos, dt)
 end
 
--- this frame's own flash of the strobe lights (StadiumStrobes.own): switched the venue's Strobes switch, rate its flash rate
+-- this frame's own flash of the strobe lights (StadiumStrobes.own): switched the venue's Strobes switch, strobe the bus's
+-- field (a level's beat flash stands only where it is nil, a drop's under any), rate its flash rate
 local function ownFlash(
 	strobes: StadiumStrobes.Strobes,
 	levels: VenueHeadLevels.Levels?,
 	switched: boolean,
+	strobe: boolean?,
 	rate: number,
 	dt: number
 ): boolean
@@ -212,7 +216,7 @@ local function ownFlash(
 		and levels ~= nil
 		and (
 			VenueHeadLevels.dropping(levels, Kit.Detail.DROP_TIME)
-			or VenueHeadLevels.flashBoost(levels, true, false) ~= nil
+			or (strobe == nil and VenueHeadLevels.flashBoost(levels, true, false) ~= nil)
 		)
 	return StadiumStrobes.own(strobes, wanted, 1 / rate, Kit.Detail.FLASH_ON, dt)
 end
@@ -383,7 +387,7 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 			else nil
 		local base = baseFrames(baseLasers, levels, frame, over, pos, dt)
 		local beat = if levels ~= nil then VenueHeadLevels.beat(levels) else nil
-		StadiumRig.render(rig, frame, colours, dt, over, boost, moment, base, beat)
+		StadiumRig.render(rig, frame, colours, dt, over, boost, moment, base, beat, calm)
 		local level = VenueLevel.step(ledLevel, track, energy, dt, Kit.Detail.LED_SMOOTH)
 		local hit = VenueLevel.hit(
 			ledHit,
@@ -396,8 +400,16 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 		)
 		stripsWrite(strips, deps.bus.led, frame, colours, pos, calm, level, if over ~= nil then over.lit else nil, hit)
 		if strobes ~= nil then
-			local own = ownFlash(strobes, levels, venue.Show.Families.Strobes == true, frameInput.flashMaxRate, dt)
-			StadiumStrobes.write(strobes, StadiumStrobes.lit(deps.bus.strobe, over, calm, own))
+			local own = ownFlash(
+				strobes,
+				levels,
+				venue.Show.Families.Strobes == true,
+				deps.bus.strobe,
+				frameInput.flashMaxRate,
+				dt
+			)
+			local roomStrobe = StadiumStrobes.room(strobes, deps.bus.strobe, 1 / frameInput.flashMaxRate)
+			StadiumStrobes.write(strobes, StadiumStrobes.lit(roomStrobe, over, calm, own))
 		end
 		if fixtures ~= nil then
 			if over ~= nil and over.dark then
@@ -453,6 +465,7 @@ local function build(deps: Deps, show: RaveRigVenue.Handle, parts: RigSession.Pa
 		lasers = lasers,
 		cones = cones,
 		headCap = VenueBeams.headCap(beams),
+		groupStep = beams.laserStepBeats,
 		plan = if plan ~= nil then plan :: StadiumRig.Plan else nil,
 		dryZone = RigStadiumSetup.dryZoneOf(deps),
 		bodies = RigStadiumSetup.bodiesOf(deps.venue),

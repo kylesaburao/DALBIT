@@ -6,11 +6,10 @@
 -- without its hook lines), every property and attribute write logged. The mock's ReplicatedStorage holds the modules
 -- ClubRig requires: DalbitClub (ClubNames, ClubRig's parts and the club's) and DalbitShared.BuildNames and PlaceNames,
 -- as in the place.
--- The tests run in five parts, each its own luau process, so run_suites.py runs them side by side:
+-- The tests run in four parts, each its own luau process, so run_suites.py runs them side by side:
 --   rave.luau        the pure module, Kit, and the moments on the mock rig (this file);
 --   rave_hook.luau   Normal beside today's ClubRig, the hook at Rave and Club, FlashBoost;
 --   rave_bus.luau    the cones, the leases, headDown beside PREV's ClubRig, the room's fields on a scripted bus;
---   rave_split.luau  today's ClubRig beside SPLIT's one-file ClubRig, alone and with RaveRig;
 --   rave_room.luau   the hand-offs, the lasers' lenses, the silhouette haze, the room's scenes, the venues.
 -- They share RaveSuite (the sources, the runner, Kit), RaveRoblox (the fake Roblox and its write log) and RaveMock (the
 -- rig's world, its runs and the log filters). Run this part from the repo root:
