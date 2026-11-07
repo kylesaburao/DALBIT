@@ -78,6 +78,8 @@ local Scope = require("../DalbitShared/Scope")
 
 type Head = StadiumHeads.Head
 type Laser = LaserFan.Laser
+-- a laser frame with the fields that exempt it from the turns
+type GateFrame = RoomTypes.LaserFrame & LaserGroups.Exempting
 
 local MODULE = "StadiumRig"
 local A = StadiumRigNames.Attr
@@ -430,7 +432,7 @@ end
 local function burstLevelOf(list: { RoomTypes.LaserFrame }, steps: number): number
 	local most = 0
 	for _, f in list do
-		if not LaserGroups.exempt(f) then
+		if not LaserGroups.exempt(f :: GateFrame) then
 			for _, ray in f.rays do
 				most = math.max(most, FixturePose.rayLevel(ray, steps))
 			end
@@ -442,7 +444,7 @@ end
 -- the gate for this laser's frame, its turn set; nil when the frame is written whole
 local function gateFor(rig: Rig, f: RoomTypes.LaserFrame, burstLevel: number?): LaserFan.Gate?
 	local groups, step = rig.groups, rig.deps.groupStep
-	if groups == nil or step == nil or LaserGroups.exempt(f) then
+	if groups == nil or step == nil or LaserGroups.exempt(f :: GateFrame) then
 		return nil
 	end
 	local entry = groups[f.projectorId]

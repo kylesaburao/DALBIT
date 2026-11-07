@@ -35,6 +35,9 @@
 --     over them, and each pan turns the head the short way;
 --   streaming: a head that leaves the rig is dropped and one that comes back is bound again;
 --   rest: every part back where built, every light and beam off, every laser end at its built place;
+--   the lasers' turns (LaserGroups through StadiumRig and LaserFan's gate): a room or BASELINE frame on a third of the rig on
+--     its middle three beams, the next group each beat, a nil beat holding; a burst on every laser and valid ray; reduce motion
+--     holding the group with no burst; a cue's sweep, a tower shape and a limited frame whole;
 --   a BASELINE frame's lasers (StadiumBaseLasers over StadiumRig, then the session): at Rave they light with their aims moving
 --     frame to frame, rays ClubRave's with even units mirrored and the heads' State left alone, easing up from dark and
 --     down to it, faster when the room's frames wait; at Club dark but for a burst, there the club sweep's sums; dark at once with no state
@@ -340,6 +343,11 @@ rawset(Mock.workspace, "BulkMoveTo", function(_, parts: { any }, frames: { any }
 	end
 end)
 
+-- a beam's flat Transparency (ConeShape.transparency's number, a sequence of two equal keypoints)
+local function levelT(beam: any): number
+	return beam.Transparency.Keypoints[1].Value
+end
+
 -- ---------------------------------------------------------------- the renderer
 local modules = {
 	ConeShape = ConeShape,
@@ -589,7 +597,7 @@ end
 check(forward, "tilt 0 points every lens's beam along its mount's forward (-Z)")
 check(lit, "intensity 1 lights every SpotLight and both beams")
 check(bright, "the SpotLight's Brightness is Kit.Light.ClubHead's at full")
-local seq = beamsOf(lens1)[1].Transparency.Keypoints
+local seq = levelT(beamsOf(lens1)[1])
 check(type(seq) == "number" and math.abs(seq - Kit.Detail.BEAM_T) < EPS, "a full beam's transparency is its built one")
 
 StadiumRig.render(rig, aimAll(0.5, 0, 1), colours, 1)
@@ -735,7 +743,10 @@ local function laserFrame(fn: (k: number) -> RoomTypes.LaserRay, width: number, 
 		for k = 1, SeoulShowPlan.Production.LaserBeams do
 			rays[k] = fn(k)
 		end
-		table.insert(frames, { projectorId = key, rays = rays, width = width, brightness = brightness, limited = true } :: any)
+		table.insert(
+			frames,
+			{ projectorId = key, rays = rays, width = width, brightness = brightness, limited = true } :: any
+		)
 	end
 	return {
 		heads = {},
@@ -777,7 +788,7 @@ for _, key in laserKeys do
 		if k % 2 == 1 then
 			scaled = scaled
 				and math.abs(b.Brightness - laserValues.brightness * 0.5) < EPS
-				and math.abs(b.Transparency.Keypoints - laserValues.laserT) < EPS
+				and math.abs(levelT(b) - laserValues.laserT) < EPS
 		end
 	end
 end
@@ -867,7 +878,10 @@ do
 	end
 	show(full, nil, nil, 0)
 	local lit0, beams0, first0 = counts()
-	check(lit0 == TURN_LIT and beams0 == TURN_LIT * TURN_BEAMS, `a room frame lights {TURN_LIT} lasers on 3 beams ({lit0}, {beams0})`)
+	check(
+		lit0 == TURN_LIT and beams0 == TURN_LIT * TURN_BEAMS,
+		`a room frame lights {TURN_LIT} lasers on 3 beams ({lit0}, {beams0})`
+	)
 	local middle = true
 	for _, key in laserKeys do
 		local b = laserBeams(key)
@@ -901,7 +915,10 @@ do
 	burst.allAccent = true
 	show(burst, nil, nil, 0)
 	local litBurst, beamsBurst = counts()
-	check(litBurst == WHOLE and beamsBurst == WHOLE * BEAMS, `a burst fires every laser on every beam ({litBurst}, {beamsBurst})`)
+	check(
+		litBurst == WHOLE and beamsBurst == WHOLE * BEAMS,
+		`a burst fires every laser on every beam ({litBurst}, {beamsBurst})`
+	)
 	local sameLevel = true
 	for _, key in laserKeys do
 		for _, b in laserBeams(key) do
@@ -2284,7 +2301,7 @@ local function runFarRing()
 					and c.Enabled == true
 					and c.FaceCamera == false
 					and c.Brightness == B.ConeBrightness
-					and math.abs(c.Transparency.Keypoints - B.ConeT) < EPS
+					and math.abs(levelT(c) - B.ConeT) < EPS
 			end
 		end
 	end
@@ -2303,7 +2320,7 @@ local function runFarRing()
 			if c.ClassName == "Beam" then
 				boosted = boosted
 					and math.abs(c.Brightness - B.ConeBrightness * boostedLevel) < EPS
-					and math.abs(c.Transparency.Keypoints - (1 - (1 - B.ConeT) * boostedLevel)) < EPS
+					and math.abs(levelT(c) - (1 - (1 - B.ConeT) * boostedLevel)) < EPS
 			end
 		end
 	end
@@ -2371,7 +2388,7 @@ local function runFarRing()
 		local r1 = ConeShape.farRadius(coreOf(f.bindingKey).Width0 / 2, B.HeadAngle, t)
 		local rim = r1 * B.PatchHaloScale
 		local tolerance = B.ConeStep * B.PatchHaloScale
-		patchOk = patchOk and math.abs(quad.Transparency.Keypoints - ConeShape.transparency(B.PatchT, 1)) < EPS
+		patchOk = patchOk and math.abs(levelT(quad) - ConeShape.transparency(B.PatchT, 1)) < EPS
 		sizeOk = sizeOk
 			and math.abs(quad.Attachment0.Position.X + rim) <= tolerance
 			and math.abs(quad.Attachment1.Position.X - rim) <= tolerance
@@ -2610,10 +2627,7 @@ local function runFarRing()
 						return poolHidden(carrier)
 					end
 					return poolShown(carrier)
-						and math.abs(
-								quadOf(carrier).Transparency.Keypoints - ConeShape.transparency(B.PatchT, shown)
-							)
-							< EPS
+						and math.abs(levelT(quadOf(carrier)) - ConeShape.transparency(B.PatchT, shown)) < EPS
 				end)
 				check(following, `{label} at level {level}: the quad's Transparency follows the level, or it hides`)
 			end
@@ -4507,7 +4521,7 @@ do
 			local neverOver, sawFade, biggest = true, false, 0
 			local capBefore: { [string]: number } = {}
 			for _, f in manifest.fixtures do
-				capBefore[f.id] = coreOf(f.bindingKey).Transparency.Keypoints
+				capBefore[f.id] = levelT(coreOf(f.bindingKey))
 			end
 			for _ = 1, math.ceil(2 * capValues.fade / BEAT_FRAME) do
 				StadiumRig.render(capRig, capLit, colours, BEAT_FRAME, nil, nil, nil, nil, beat)
@@ -4515,7 +4529,7 @@ do
 				for _, f in manifest.fixtures do
 					local core = coreOf(f.bindingKey)
 					if core.Enabled and isRing[f.id] then
-						local t = core.Transparency.Keypoints
+						local t = levelT(core)
 						local capMoved = math.abs(t - capBefore[f.id])
 						sawFade = sawFade or (capMoved > 0 and t > headValues.coreT)
 						biggest = math.max(biggest, if capBefore[f.id] < 1 then capMoved else 0)
@@ -4576,7 +4590,7 @@ do
 			local capFull = true
 			for _, c in capFirst do
 				capFull = capFull and c.Brightness == realBeams.coneBrightness
-				capFull = capFull and math.abs(c.Transparency.Keypoints - realBeams.coneT) < EPS
+				capFull = capFull and math.abs(levelT(c) - realBeams.coneT) < EPS
 			end
 			check(capFull, "the session's lit cones stand at the Beams' ConeBrightness and ConeT")
 			forceBoost = venue.Rave.Levels.Event.FlashBoost
@@ -4647,7 +4661,7 @@ local function baselineLasers()
 	}
 	local projectors: { RoomTypes.Projector } = {}
 	for i, key in laserKeys do
-		projectors[i] = { id = key, rayCount = BEAMS, coordinate = i, side = 1 }
+		projectors[i] = { id = key, rayCount = BEAMS, coordinate = i, side = if i % 2 == 0 then -1 else 1 }
 	end
 	local said: { string } = {}
 	local function newBase(list: { RoomTypes.Projector }?): StadiumBaseLasers.Base
@@ -4721,7 +4735,16 @@ local function baselineLasers()
 		(assert(frames, "BASELINE at Rave gives frames"))[2].rays
 	local g1, yaw1, tilt1 = ClubRave.beam(own, 1, 1, BEAMS)
 	check(a[1].x == yaw1 and a[1].y == tilt1 and a[1].intensity == g1, "a ray is ClubRave.beam's, at the full ease")
-	check(b[1].x == -a[BEAMS].x, "the second unit mirrors the first")
+	check(b[1].x == -a[BEAMS].x, "a side -1 projector mirrors a side 1 projector")
+	do
+		local sameSide = newBase({
+			{ id = laserKeys[1], rayCount = BEAMS, coordinate = 1, side = 1 },
+			{ id = laserKeys[2], rayCount = BEAMS, coordinate = 2, side = 1 },
+		})
+		local both =
+			assert(StadiumBaseLasers.step(sameSide, heads, true, false, false, at, 1), "two on one side give frames")
+		check(both[2].rays[1].x == both[1].rays[1].x, "two projectors on one side move alike, whatever their index")
+	end
 	StadiumRig.render(rig, EMPTY, colours, DT, nil, nil, nil, frames)
 	check(litBeams() > 0, `a BASELINE frame at Rave lights the lasers ({litBeams()})`)
 	local endsThen = endsOf()
