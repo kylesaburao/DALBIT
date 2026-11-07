@@ -4,9 +4,10 @@
 -- the cone's circle at both ends, its neighbour's edge the same point); each ribbon's radial, slant and face normal
 -- (unit, the normal outward and at right angles to the slant and the width, the slant on the cone's surface between
 -- the two rings) and its attachment axes for each face choice; the patch's stretch (1 for a beam straight on, 1 / cos
--- of the incidence when leaning, held to the max) and its lean across the surface; the level's transparency; each
+-- of the incidence when leaning, held to the max) and its lean across the surface; the level's transparency; a cone
+-- beam's fade at the lens (the level and shaft times its opacity, floored at 0 when boosted) and at its far end; each
 -- ribbon's corner radials against its edges, its stop on a plane (no point of its far edge below the plane, one corner on
--- it, no limit moving off it, never negative); which faces a pool lands on.
+-- it, no limit moving off it, never negative); the cone's one length, its smallest corner's; which faces a pool lands on.
 -- Run from the repo root:
 --     luau studio/club/tests/show/cone_shape.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The radii, angles,
@@ -131,6 +132,14 @@ check(near(ConeShape.transparency(0.4, 1), 0.4), "a full level shows the full tr
 check(near(ConeShape.transparency(0.4, 0), 1), "level 0 is invisible")
 check(near(ConeShape.transparency(0.4, 0.5), 0.7), "half a level is halfway to invisible")
 
+-- ---------------------------------------------------------------- a cone beam's fade
+check(near(ConeShape.shaftTransparency(0.4, 1, 1), 0.4), "a full level with no shaft shows the full transparency")
+check(near(ConeShape.shaftTransparency(0.8, 1, 2), 0.6), "a shaft over 1 makes the lens end hotter")
+check(near(ConeShape.shaftTransparency(0.8, 0.5, 2), 0.8), "the level and the shaft multiply")
+check(near(ConeShape.shaftTransparency(0.4, 0, 2), 1), "level 0 is invisible, whatever the shaft")
+check(ConeShape.shaftTransparency(0.4, 2, 2) == 0, "a boost past full is floored at 0")
+check(ConeShape.SHAFT_END_T == 1, "the far end is fully see-through, so no far edge shows")
+
 -- ---------------------------------------------------------------- where a ribbon stops on a plane
 local TAN = ConeShape.tanHalf(ANGLE)
 check(near(TAN, math.tan(math.rad(ANGLE / 2))), "tanHalf is the tangent of half the full angle")
@@ -215,6 +224,10 @@ check(ConeShape.planeLength(-60, 0.5, 0, R0, TAN) == math.huge, "a corner moving
 check(ConeShape.planeLength(-60, 0, 0, R0, TAN) == math.huge, "a corner running along the plane has no limit")
 check(ConeShape.planeLength(60, -1, 0, R0, TAN) == 0, "a plane behind the lens stops the corner at 0, never below")
 check(ConeShape.ribbonLength(3, 7) == 3 and ConeShape.ribbonLength(7, 3) == 3, "a ribbon takes its smaller corner")
+check(ConeShape.coneLength({ 7, 3, 5 }) == 3, "a cone takes its smallest corner")
+check(ConeShape.coneLength({ 4 }) == 4, "one corner is the cone's length")
+check(ConeShape.coneLength({ math.huge, 9 }) == 9, "a corner with no limit doesn't set the length")
+check(ConeShape.coneLength({}) == math.huge, "no corners, no limit")
 
 -- ---------------------------------------------------------------- which faces a pool lands on
 local LAND = ConeShape.LAND_MIN_NY
