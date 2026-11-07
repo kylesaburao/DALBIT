@@ -13,9 +13,10 @@
 --
 -- The engine's records:
 --   Emitter  -- one laser: id (its plan key: the stadium row's BindingKey), set (a LaserRigNames.Set name), cluster (its
---            -- neighbour group's key, item 10), position, yaw and tilt (its lens as built), aim (its aim class: a new set's
---            -- LaserRigNames.Aim name, or today's stadium row's plan class), beams (rays in its fan), partner (its mirror
---            -- partner's id; nil: none), stage (true: a stage set's emitter, aiming only upward)
+--            -- neighbour group's key, item 10), position, yaw and tilt (its lens as built), aim (its aim class, a
+--            -- LaserRigNames.Aim name: a new set's, or one of today's stadium classes Out, Wall, Speaker and Down), beams
+--            -- (rays in its fan), partner (its mirror partner's id; nil: none), stage (true: a stage set's emitter,
+--            -- aiming only upward)
 --   Anchors  -- the shapes' world anchors (item 58, LaserRigNames.Anchor): stage (the point the star meets at),
 --            -- floorCentre, halo (the ring round the bowl or floor: an ellipse, round where rx equals ry), ceiling (the
 --            -- clearance plane's height), ringGaps and stands (the stadium's; nil in ECLIPSE)
@@ -36,7 +37,8 @@
 --                  -- ring counter-clockwise, so partners and runs follow the ids
 --   StadiumAnchors -- Production.Anchors: Stage and FloorCentre points; Halo { Centre, Radius, Z }; Ceiling { Z };
 --                  -- RingGaps, StadiumGap rows { InnerR, OuterR, From, To (degrees), Z { Built, Lowest } }; Stands
---                  -- { InnerR, OuterR, ZMin, ZMax }, the terraces' band about the floor's centre
+--                  -- { InnerR, OuterR, ZMin, ZMax }, the concourse roof band inside the bowl about the floor's
+--                  -- centre (r washR to the glazing's outer face, z the concourse roof's top to the drum's top)
 --
 -- ECLIPSE's plan shapes (Plan, from render_plan.py): tuples of numbers, read by RigTypes.TUPLE and RigTypes.HALO:
 --   CLUB_LASERS          -- today's stacks: { x, y } each (their lens height and yaw are the build's)

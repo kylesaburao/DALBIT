@@ -18,7 +18,7 @@
 --       down, from CLUB_RIG_MIN_Z to the ceiling (its cables);
 --     - the mega-columns inside the room (Plan.COLS, radius COL_R), floor to ceiling;
 --     - crowd: the room's footprint from the pit's floor to Clearance.OverFloor over the club's floor (the pit, lower,
---       only gains margin under it);
+--       only gains margin under it), its top open (LaserClearance.under: a beam at exactly the clearance is clear);
 --     - band: the room's footprint from Clearance.Under over the club's floor to the ceiling (a rig without Under
 --       errors, naming this module).
 --     Not included: the DJ booth, the speaker stacks and the LED wall (behind the booth's lenses), the banquettes and
@@ -194,7 +194,7 @@ function EclipseClearance.venue(p: ClubPlan, d: ClubDetail, rig: RigTypes.KitRig
 		end
 	end
 	local clearance = rig.Clearance
-	local crowd = LaserClearance.aabb({ x = x0, y = y0, z = pit }, { x = x1, y = y1, z = floor + clearance.OverFloor })
+	local crowd = LaserClearance.under({ x = x0, y = y0, z = pit }, { x = x1, y = y1, z = floor + clearance.OverFloor })
 	local under = clearance.Under
 	if under == nil then
 		error("EclipseClearance: the rig has no Clearance.Under, so its overhead band can't be held")

@@ -17,7 +17,8 @@
 --     - the DJ platform, its own group: the part rows of every model in SeoulPlan.Stadium.StageRecord (the stage with
 --       its deck and parapet, the DJ counters, the reveals), a wedge, cylinder or ball as its bounding box;
 --     - crowd: the floor's annulus (Spots.Floor InnerR..OuterR about its Centre), from its Z to Clearance.OverFloor
---       over it. No band: the ring rig bounds what rises.
+--       over it, its top open (LaserClearance.slabUnder: a beam at exactly the clearance is clear). No band: the ring
+--       rig bounds what rises.
 --     Not included: the roof's underside (Roof.DryZone gives its footprint and its lowest and highest heights, not its
 --     surface: a beam meant to end on the roof ends there), the portal's footings (under the floor), the compounds'
 --     cabinets, fences, pads and risers (on the floor, outside the crowd's annulus), the PA (the plan's Rig.Pa lists
@@ -206,7 +207,8 @@ function StadiumClearance.venue(rig: RigTypes.KitRig, travel: number): LaserClea
 		shape = slab(cx, cy, face.washR, face.washR, face.glazingR, face.glazingR, floor.Z, face.drumTop),
 	})
 	local over = floor.Z + rig.Clearance.OverFloor
-	local crowd = slab(cx, cy, floor.InnerR, floor.InnerR, floor.OuterR, floor.OuterR, floor.Z, over)
+	local crowd =
+		LaserClearance.slabUnder(cx, cy, floor.InnerR, floor.InnerR, floor.OuterR, floor.OuterR, floor.Z, over)
 	return {
 		groups = { { obstacles = obstacles }, stageGroup(cx, cy) },
 		crowd = { { id = ID.Crowd, kind = KIND.Crowd, shape = crowd } },
