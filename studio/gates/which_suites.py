@@ -22,11 +22,12 @@ in that folder counts; those folders are listed but not walked).
 Kit, by field: which_suites_kit.py maps a diff's Kit hunks to top-level blocks. A suite that takes Kit (the `kit` source,
 kit_source.py, a Kit file, or a folder holding one) is listed when its closure's text names a changed block: `.X` or a
 quoted "X" in Luau, the word X in Python and sh. A Python or sh file reads Kit by regex, so a changed key's name counts
-for it too. It is listed for every hunk when: a hunk reaches no block, its closure names no block at all, its Luau indexes
-Kit by a variable or iterates it, it reads a whole tree, or EVERY_KIT_FIELD names it.
+for it too, and such a reader needs no block name. Otherwise it is listed for every hunk when: a hunk reaches no block, its
+closure names no block at all, its Luau indexes Kit by a variable or iterates it, it reads a whole tree, or EVERY_KIT_FIELD
+names it. The Kit loader and the stubs' host don't count as naming fields.
 
-Shared test infrastructure (FULL_SUITE_FILES) means the full suite. Other changed files no suite reads are named plainly:
-the full suite wouldn't run them either.
+Shared test infrastructure (FULL_SUITE_FILES) means the full suite, and so does a changed code or data file no suite is
+found to read, since that can't be attributed. Other docs and assets say nothing.
 
 --only matches any name containing its argument, so a selected name inside another suite's name would run that one too; the
 output names any such extra. analyze() is the pure core: it takes a Tree and the changed files, for the offline test.
@@ -58,7 +59,9 @@ PY_EXT = ".py"
 SH_EXT = ".sh"
 SCANNED_EXTS = (LUAU_EXT, PY_EXT, SH_EXT)
 READABLE_EXTS = SCANNED_EXTS + (".json", ".md", ".txt", ".csv")
-UNREADERED_QUIET_EXTS = (".md", ".png", ".jpg", ".txt")
+ATTRIBUTED_EXTS = SCANNED_EXTS + (".json", ".csv")  # a changed file of these that no suite reads can't be attributed
+DOCS_PREFIX = "docs/"
+DOCS_TOOLS = "/tools/"  # the one place under docs/ that holds code
 MAX_SCAN_BYTES = 512 * 1024  # larger files are generated data: they count as read but aren't walked for reads
 STEM_MATCHES_MAX = 6  # a stem this common across the repo says nothing: the read counts against the folder instead
 SHORTEST_KEY = 3  # a changed key shorter than this (x, y) would match any Python file's word
@@ -97,7 +100,12 @@ NUMERICS_MANIFEST = NUMERICS_TOOLS + "/numerics_manifest.json"
 NUMERICS_DEPENDENCIES = "dependencies"
 NUMERICS_README = "docs/detail-notes/45-precomputed-shows/README.md"
 NUMERICS_COMMAND = re.compile(r"^PYTHONDONTWRITEBYTECODE=1 python3 \S*generate_numerics\.py(?: --check)?$", re.M)
-PROOF_SCRIPTS = ("studio/club/tests/show/eclipse_proofs.sh", "studio/club/tests/rave_golden.sh")
+# Each proof with the dump that holds ECLIPSE's own entry points. eclipse_proofs.sh's other dump, flash_probe, is Hanmadang's
+# and requires the stadium's modules, so it doesn't say what ECLIPSE runs.
+PROOFS = (("studio/club/tests/show/eclipse_proofs.sh", "studio/club/tests/show/eclipse_dump.luau"),
+          ("studio/club/tests/rave_golden.sh", "studio/club/tests/rave_golden.luau"))
+STADIUM_DATA = ("studio/club/client/PreparedNumerics/Hanmadang", "studio/club/client/PreparedNumerics/Index.luau")
+STADIUM_NOTE = " (skip if stadium-only: see the numerics README)"
 
 REPO_TOPS = "(?:studio|docs|plans|tools)"
 SH_PATH = re.compile(r"(?<![\w/.-])" + REPO_TOPS + r"/[\w./$*{}+-]*")
@@ -118,7 +126,8 @@ SCOPE_ROOT_ALL = "studio"
 REQUIRE = re.compile(r"\brequire\(((?:[^()]|\([^()]*\))*)\)")
 REQUIRE_RELATIVE = re.compile(r"""["'](\.\.?/[^"']+)["']""")
 LUAU_FIELD = re.compile(r"""[.](\w+)|["'](\w+)["']""")
-LUAU_WHOLE_KIT = re.compile(r"\b[Kk]it\s*\[|\b(?:in|pairs\(|ipairs\()\s*[Kk]it\s*(?:\)|do\b)")
+LUAU_WHOLE_KIT = re.compile(r"(?<![\w.])[Kk]it\s*\[[^\"'\]]|\b(?:in|pairs\(|ipairs\()\s*[Kk]it\s*(?:\)|do\b)")
+LUAU_COMMENT = re.compile(r"--.*")
 PY_READS_KIT = re.compile(r"\bkit_(?:text|files|chunk)\b|\bKit\.luau\b|KIT_MODULES")
 LUAU_MODULE_SUFFIXES = (".luau", ".client.luau", ".server.luau", ".lua", "/init.luau")
 
@@ -152,13 +161,14 @@ class Tree:
         return os.path.normpath(path) if resolved.startswith("..") else resolved
 
     def text(self, path):
-        """The file's text, or "" when it's absent, too large to be anything but data, or not a text file we scan."""
+        """The file's text, or "" when it's absent or too large to be anything but data. Kit's size is no limit: it's
+        the one large file whose text is read."""
         if path in self.texts:
             return self.texts[path]
         text = ""
         full = os.path.join(self.root, path)
         try:
-            if os.path.getsize(full) <= MAX_SCAN_BYTES:
+            if path in KIT_MODULES or os.path.getsize(full) <= MAX_SCAN_BYTES:
                 with open(full, encoding="utf-8", errors="replace") as f:
                     text = f.read()
         except OSError:
@@ -404,7 +414,8 @@ class KitReaders:
         if path not in self.memo:
             text = self.tree.text(path)
             if path.endswith(LUAU_EXT):
-                self.memo[path] = (_luau_names(text), LUAU_WHOLE_KIT.search(text) is not None, False)
+                code = LUAU_COMMENT.sub("", text)
+                self.memo[path] = (_luau_names(text), LUAU_WHOLE_KIT.search(code) is not None, False)
             elif path.endswith((PY_EXT, SH_EXT)):
                 self.memo[path] = (set(WORD.findall(text)), False, PY_READS_KIT.search(text) is not None)
             else:
@@ -424,10 +435,12 @@ def kit_hit(suite, readers, tree, change, all_blocks):
     for folder, _ in suite.reach_folders:
         paths.update(tree.in_folder(folder, False))
     names, regex_names = set(), set()
+    reads_text = False
     for path in paths:
-        if path in KIT_FILES:
+        if path in NOT_WALKED:  # the loader and the stubs' host name Kit's fields for every suite that passes them
             continue
         file_names, whole, regex_reader = readers.names(path)
+        reads_text = reads_text or regex_reader
         if whole:
             return "indexes or iterates Kit (" + path + ")"
         names |= file_names
@@ -439,7 +452,7 @@ def kit_hit(suite, readers, tree, change, all_blocks):
     keys = sorted(k for k in change.keys & regex_names if len(k) >= SHORTEST_KEY)
     if keys:
         return "reads Kit's text and names " + ", ".join(keys)
-    if not names & all_blocks:
+    if not names & all_blocks and not reads_text:
         return "takes Kit and names no block"
     return None
 
@@ -471,11 +484,17 @@ def analyze(tree, suite_list, changed, kit_changes=None):
         pick = _pick(suite, plain, kit_touched, change, reader, readers, tree, all_blocks, read_paths)
         if pick is not None:
             picks.append(pick)
-    unread = sorted(p for p in plain - read_paths if not p.endswith(UNREADERED_QUIET_EXTS))
+    unread = sorted(p for p in plain - read_paths if _needs_a_reader(p))
     names = {s.name for s in suites}
     selected = {p.name for p in picks}
     extras = sorted(n for n in names - selected if any(s in n for s in selected))
     return Result(picks, len(suites), full, unread, change if kit_touched else None, extras)
+
+
+def _needs_a_reader(path):
+    if not path.endswith(ATTRIBUTED_EXTS):
+        return False
+    return not path.startswith(DOCS_PREFIX) or DOCS_TOOLS in path
 
 
 def _kit_text(tree):
@@ -518,6 +537,8 @@ def report_lines(result):
     """The lines to print, the run line first."""
     if result.full:
         lines = [RUN_LINE, "run the full suite: shared test infrastructure changed: " + ", ".join(result.full)]
+    elif result.unread:
+        lines = [RUN_LINE, "run the full suite: no suite reads " + ", ".join(result.unread)]
     elif result.picks:
         lines = [run_line(result.picks)]
     else:
@@ -535,8 +556,6 @@ def report_lines(result):
         for pick in result.picks:
             if pick.tier == tier:
                 lines.append("  %s %s: %s" % (tier, pick.name, pick.reason))
-    for path in result.unread:
-        lines.append("no suite reads " + path)
     return lines
 
 
@@ -558,22 +577,27 @@ def numerics_lines(repo, changed):
 
 def proof_lines(tree, changed, kit_change, base):
     """eclipse_proofs.sh and rave_golden.sh, per the numerics README's "When these two run", when the diff touches what
-    they run. Listed, never run."""
+    ECLIPSE's dumps read. Listed, never run. Text can't tell a Kit block's stadium fields from ECLIPSE's, so a Kit reason
+    carries the README's skip; the stadium's generated numerics don't count."""
     reader = Reader(tree)
     readers = KitReaders(tree)
     all_blocks = kit_map.block_names(_kit_text(tree))
     real = {tree.real(p) for p in changed}
+    code = {p for p in real - KIT_FILES if not p.startswith(STADIUM_DATA)}
     lines = []
-    for script in PROOF_SCRIPTS:
-        files, folders = reader.closure([script])
-        hits = sorted((real - KIT_FILES) & files)
+    for script, dump in PROOFS:
+        files, folders = reader.closure([dump])
+        hits = sorted(code & files)
         reason = _one_reason(hits) if hits else None
+        note = ""
         if reason is None and real & KIT_FILES:
-            probe = Suite(script, frozenset([script]), frozenset(), True, frozenset(files), frozenset(folders))
+            probe = Suite(script, frozenset([dump]), frozenset(), True, frozenset(files), frozenset(folders))
             change = kit_change if kit_change is not None else kit_map.EVERY
             reason = kit_hit(probe, readers, tree, change, all_blocks)
+            note = STADIUM_NOTE
         if reason is not None:
-            lines.append("reminder, not run: sh %s %s (the diff touches what ECLIPSE runs: %s)" % (script, base, reason))
+            lines.append("reminder, not run: sh %s %s (the diff touches what ECLIPSE runs: %s)%s"
+                         % (script, base, reason, note))
     return lines
 
 

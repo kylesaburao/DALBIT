@@ -138,6 +138,11 @@ def main():
         check("a block computed from a changed key is listed, or its readers miss the changed value",
               "a/tests/reads_delta.luau" in got and "a/tests/reads_alpha.luau" in got, got)
 
+        change = kit_map.kit_change(KIT, [(line_of("Deep = 2"), 1)])
+        got, _ = picks(tree, [KIT_PATH], change)
+        check("a changed key doesn't spread to a block reading another key, or one field reaches every block",
+              "a/tests/reads_alpha.luau" in got and "a/tests/reads_delta.luau" not in got, got)
+
         got, _ = picks(tree, ["studio/b/Leaf.luau"])
         check("a transitive require is found (a relative one, then script.Parent), or a shared module's reader is left out",
               got == {"b/tests/transitive.luau": ws.TIER_CLOSURE}, got)
@@ -155,7 +160,13 @@ def main():
               lines[0] == ws.RUN_LINE and "run the full suite" in lines[1], lines)
 
         _, result = picks(tree, ["studio/f/Unread.luau"])
-        check("a file no suite reads is named plainly, not dropped", result.unread == ["studio/f/Unread.luau"], result)
+        lines = ws.report_lines(result)
+        check("a code file no suite reads says run the full suite, or a change nothing covers looks safe",
+              lines[0] == ws.RUN_LINE and "run the full suite" in lines[1] and "studio/f/Unread.luau" in lines[1], lines)
+
+        _, result = picks(tree, ["docs/notes.md"])
+        check("a doc no suite reads says nothing, or every doc edit asks for the full suite",
+              result.unread == [] and ws.report_lines(result)[0] != ws.RUN_LINE, ws.report_lines(result))
 
         _, result = picks(tree, ["studio/b/Leaf.luau"])
         check("the first line is a ready-to-paste --only line for the picked suites",
