@@ -57,16 +57,25 @@ check(K.lineChunk ~= nil and #K.lineParts > 0, `the Frame's chunk holds the ring
 check(#K.lineChunk:GetChildren() == #K.lineParts, "every part of the chunk is a Neon line")
 check(K.otherNeon == 0, `the Frame's only other Neon parts are in Columns ({K.otherNeon})`)
 check(#K.cornerParts > 0, `the Frame's column-corner strips ({#K.cornerParts})`)
--- every ring piece's side strip has a line: no ring's lines fall to another ring's strips
-local stripsUsed: { [any]: boolean } = {}
+-- every ring piece's side strip has a line: no ring's lines fall to another ring's strips. A sample a PA carrier breaks
+-- in two has its line at the nearer half, so this counts samples, not parts
+local samplesUsed: { [string]: boolean } = {}
 for _, l in K.lines do
-	stripsUsed[K.lineStrip[l.part]] = true
+	local strip = K.lineStrip[l.part]
+	samplesUsed[`{strip.key}:{strip.col}`] = true
 end
-local usedCount = 0
-for _ in stripsUsed do
+local samplesAll: { [string]: boolean } = {}
+for _, l in K.strips do
+	samplesAll[`{l.key}:{l.col}`] = true
+end
+local usedCount, sampleCount = 0, 0
+for _ in samplesUsed do
 	usedCount += 1
 end
-check(usedCount == #K.strips, `every side strip has a line nearest it ({usedCount} of {#K.strips})`)
+for _ in samplesAll do
+	sampleCount += 1
+end
+check(usedCount == sampleCount, `every side strip's sample has a line nearest it ({usedCount} of {sampleCount})`)
 local builtStrips = K.litAtBuilt(K.allLit)
 check(builtStrips, "before the session every strip and bar is as built")
 local leds = K.startSession(K.venue, K.handle)
@@ -556,6 +565,16 @@ check(
 	K.near(latePart.Transparency, K.ledT(0.5)) and K.near(arrived.Transparency, K.ledT(0.5)),
 	"a run tagged later and a part arriving in it are taken"
 )
+-- a sample broken in two parts: each its own panel, both lit as one
+local half = outsidePart(late, WALL1.domainId, 4)
+late.DescendantAdded:Fire(half)
+K.StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0)
+check(
+	K.near(arrived.Transparency, K.ledT(0.5)) and K.near(half.Transparency, K.ledT(0.5)),
+	"both parts of one sample light as that sample"
+)
+late.DescendantRemoving:Fire(half)
+half.Parent = nil
 check(
 	#K.Mock.warnings == 1 and string.find(K.Mock.warnings[1], TOWER_GAP, 1, true) ~= nil,
 	`good runs warn only of the tower lines' fixtures with no part yet ({K.Mock.warnings[1]})`
@@ -735,11 +754,44 @@ do
 	K.UndersideMap.addSide(b, "w", 2, 10, 0)
 	check(seated.m == "w2", "and the nearest of all holds it, whatever the order")
 	seated.m = nil
-	K.UndersideMap.addSide(b, "v", 1, 8, 1)
-	check(seated.m == nil, "a sample seen before is ignored, streaming back")
+	local held = #b.sides
+	K.UndersideMap.addSide(b, "w", 2, 10, 0)
+	check(seated.m == nil and #b.sides == held, "a sample seen at that place is ignored, streaming back")
 	K.UndersideMap.removeLine(b, "m")
 	K.UndersideMap.addSide(b, "x", 1, 8, 1)
 	check(seated.m == nil and K.UndersideMap.lineCount(b) == 0, "a line gone hears nothing")
+	-- a sample broken in two: each half a side at its own place, whatever the order
+	local arrivals = {
+		{ { "w", 1, 0, 0 }, { "w", 1, 10, 0 }, { "v", 1, 8, 0 } },
+		{ { "w", 1, 10, 0 }, { "w", 1, 0, 0 }, { "v", 1, 8, 0 } },
+		{ { "v", 1, 8, 0 }, { "w", 1, 0, 0 }, { "w", 1, 10, 0 } },
+		{ { "v", 1, 8, 0 }, { "w", 1, 10, 0 }, { "w", 1, 0, 0 } },
+	}
+	for n, order in arrivals do
+		local onHalves: { [string]: string? } = {}
+		local c = K.UndersideMap.new(function(line: string, key: string, col: number)
+			onHalves[line] = `{key}{col}`
+		end)
+		K.UndersideMap.addLine(c, "far", 10, 1)
+		K.UndersideMap.addLine(c, "near", 1, 1)
+		K.UndersideMap.addLine(c, "other", 7.5, 0)
+		for _, side in order do
+			K.UndersideMap.addSide(c, side[1] :: string, side[2] :: number, side[3] :: number, side[4] :: number)
+		end
+		K.UndersideMap.addLine(c, "late", 10, 1)
+		check(
+			onHalves.far == "w1" and onHalves.near == "w1" and onHalves.other == "v1" and onHalves.late == "w1",
+			`a line takes its nearest half of a broken sample, in any order ({n})`
+		)
+	end
+	local told = 0
+	local d = K.UndersideMap.new(function()
+		told += 1
+	end)
+	K.UndersideMap.addLine(d, "l", 9, 0)
+	K.UndersideMap.addSide(d, "w", 1, 0, 0)
+	K.UndersideMap.addSide(d, "w", 1, 10, 0)
+	check(told == 1, "a line moving between a sample's halves isn't a change")
 end
 
 -- a fixture with no part warns once, at the first write
