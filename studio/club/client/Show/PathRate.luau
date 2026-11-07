@@ -26,10 +26,9 @@
 --       worst, or the ratio of the exact derivative's rates at the point and velocity (no difference step, no wrap, the
 --       same on both branches) when that is larger and the sample counts: the target is reachable, off the pan axis and
 --       outside the SINGULAR_COSINE cone. A fixture's footprint moves the point (Aim.footprintXZ) and scales the
---       velocity's plan x and z the same way, as Aim.aimAt moves the target; without one both are used as given.
---       Reachability is asked only of a ratio above worst, the one case it can change the result, so a loop over
---       samples returns the same worst as testing every sample. Allocates nothing, so a scene can measure a dense mesh
---       at compile time
+--       velocity's plan x and z the same way, as Aim.aimAt moves the target; without one both are used as given. Those
+--       are asked only of a ratio above worst, the one case they can change the result, so a loop over samples returns
+--       the same worst as testing every sample. Allocates nothing, so a scene can measure a dense mesh at compile time
 --   PathRate.worstWorldShare(fixture, limits, worst, px, py, pz, vx, vy, vz) -> number
 --       worstShare with the point and velocity taken as final (no footprint applied), for a caller that has already
 --       moved them, as BaselineScan does before its reach bound
@@ -147,20 +146,11 @@ local function outsideCone(rho: number, length: number): boolean
 	return offAxis(rho, length) and rho / length >= SINGULAR_COSINE
 end
 
--- worst, or share when it is larger and the target at the mount-frame point is reachable
-local function raised(
-	limits: Limits,
-	worst: number,
-	share: number,
-	x: number,
-	y: number,
-	z: number,
-	rho: number
-): number
-	if share > worst and reachable(limits, math.atan2(x, -z), math.atan2(y, rho)) then
-		return share
-	end
-	return worst
+-- whether a mount-frame point (squared = x^2 + y^2 + z^2, rho = sqrt(x^2 + z^2)) counts for a worst share: outside the
+-- cone and reachable. Asked only of a share above worst, the one case it can change the result, since a sample's result
+-- is worst unless all three hold; so most samples never take the square root, the division or the reach check
+local function counts(limits: Limits, x: number, y: number, z: number, rho: number, squared: number): boolean
+	return outsideCone(rho, math.sqrt(squared)) and reachable(limits, math.atan2(x, -z), math.atan2(y, rho))
 end
 
 local function worstWorldShare(
@@ -187,15 +177,16 @@ local function worstWorldShare(
 	local flat = x * x + z * z
 	local rho = math.sqrt(flat)
 	local squared = flat + y * y
-	if not outsideCone(rho, math.sqrt(squared)) then
-		return worst
-	end
 	local mx = r00 * vx + r10 * vy + r20 * vz
 	local my = r01 * vx + r11 * vy + r21 * vz
 	local mz = r02 * vx + r12 * vy + r22 * vz
 	local rhoRate = (x * mx + z * mz) / rho
 	local pan, tilt = math.abs(x * mz - z * mx) / flat, math.abs(rho * my - y * rhoRate) / squared
-	return raised(limits, worst, ratio(limits, pan, tilt), x, y, z, rho)
+	local share = ratio(limits, pan, tilt)
+	if share > worst and counts(limits, x, y, z, rho, squared) then
+		return share
+	end
+	return worst
 end
 PathRate.worstWorldShare = worstWorldShare
 
@@ -242,14 +233,14 @@ function PathRate.worstSumShare(
 	local x, y, z = mountPoint(fixture, px, py, pz)
 	local flat = x * x + z * z
 	local rho = math.sqrt(flat)
-	local length = math.sqrt(flat + y * y)
-	if not outsideCone(rho, length) then
-		return worst
-	end
 	local r = fixture.rotation
 	local panA, tiltA = jointRates(r, x, y, z, flat, rho, ax, ay, az)
 	local panB, tiltB = jointRates(r, x, y, z, flat, rho, bx, by, bz)
-	return raised(limits, worst, ratio(limits, panA + panB, tiltA + tiltB), x, y, z, rho)
+	local share = ratio(limits, panA + panB, tiltA + tiltB)
+	if share > worst and counts(limits, x, y, z, rho, flat + y * y) then
+		return share
+	end
+	return worst
 end
 
 function PathRate.headroom(limits: Limits, panRate: number, tiltRate: number): number
