@@ -21,7 +21,7 @@ API
 """
 from __future__ import annotations
 
-from typing import Optional
+from typing import NamedTuple, Optional
 
 import seoul_roof_ribs_corner as corner   # the gate's corner measure and the joint block
 import seoul_roof_ribs_layout as layout   # its records and stop search (it imports this module back for its fills)
@@ -31,6 +31,7 @@ from seoul_plan_luau import DIGITS   # the plan's decimal places: the gate reads
 from seoul_roof_ribs_follow import _at, _cross, _mul
 
 JOINT_SECTION = sc.kit_detail("JOINT_SECTION")   # two bars one family when their sections match within this share
+JOINT_ASPECT = sc.kit_detail("JOINT_ASPECT")     # a block this many times as long as its section is a joint member
 ROW_NUMBERS = 10      # a Parts row's shape then its nine numbers (centre, sizes, angles: seoul_rows FIELDS)
 PAD = sc.kit_detail("COPLANAR_SET")   # a turn's pad is this long along its piece and across it (seoul_roof_ribs_corner.pad)
 
@@ -50,25 +51,82 @@ def wedge(f: layout.Frame, sz: layout.Sizes, stop: layout.Stop, high: bool, sid:
                         layout.LOCKED, layout.C_FILL, sid, owner)
 
 
-def _piece_box(pc: layout.Piece, sz: layout.Sizes) -> tuple[corner.Box, corner.Box]:
-    """A piece as Builder.emit writes it, as the gate reads it: exact, and as the plan holds it (its row's numbers
-    rounded)."""
+def _read(part: layout.Part) -> corner.Box:
+    """A box part as the plan holds it (its row's numbers rounded), as the gate reads it."""
+    row = layout.part_row(part)
+    written = row[:1] + [round(v, DIGITS) for v in row[1:ROW_NUMBERS]] + row[ROW_NUMBERS:]
+    return corner.from_corners(rows.corners(written), written[4], written[5], written[6])
+
+
+def _piece_part(pc: layout.Piece, sz: layout.Sizes, component: str, sid: str, owner: layout.Owner) -> layout.Part:
+    """A piece's box as Builder.emit writes it (component C_RIB), or the same box over a stretch of its run (C_CAP)."""
     f = pc.f
     c = _at(f.o, (f.t, (pc.lo + pc.hi) / 2), (f.up, -sz.h / 2))
-    row = layout.part_row(layout._part(rows.SHAPE_BOX, c, (pc.hi - pc.lo, sz.w, sz.h), f.t, f.up, sz.oak, layout.LOCKED,
-                                       layout.C_RIB, "", ("", 0, 0)))
-    written = row[:1] + [round(v, DIGITS) for v in row[1:ROW_NUMBERS]] + row[ROW_NUMBERS:]
-    return (corner.box(c, f.t, f.up, pc.hi - pc.lo, sz.w, sz.h),
-            corner.from_corners(rows.corners(written), written[4], written[5], written[6]))
+    return layout._part(rows.SHAPE_BOX, c, (pc.hi - pc.lo, sz.w, sz.h), f.t, f.up, sz.oak, layout.LOCKED, component,
+                        sid, owner)
 
 
-def mitre(p1: Optional[layout.Piece], p2: Optional[layout.Piece], sz: layout.Sizes, sid: str, owner: layout.Owner
-          ) -> list[layout.Part]:
-    """The mitre wedges closing the turn from p1 to p2 (module docstring)."""
-    if p1 is None or p2 is None or min(p1.hi - p1.lo, p2.hi - p2.lo) < layout.COPLANAR_SET:
+def _exact(pc: layout.Piece, sz: layout.Sizes) -> corner.Box:
+    f = pc.f
+    return corner.box(_at(f.o, (f.t, (pc.lo + pc.hi) / 2), (f.up, -sz.h / 2)), f.t, f.up, pc.hi - pc.lo, sz.w, sz.h)
+
+
+def _live(p1: Optional[layout.Piece], p2: Optional[layout.Piece]) -> bool:
+    return p1 is not None and p2 is not None and min(p1.hi - p1.lo, p2.hi - p2.lo) >= layout.COPLANAR_SET
+
+
+class Capped(NamedTuple):
+    """A turn's caps (caps): the two pieces, an end drawn back where it would poke, the caps refilling them, and how
+    many poking ends had no room for one."""
+    pieces: tuple[Optional[layout.Piece], Optional[layout.Piece]]
+    caps: list[layout.Part]
+    no_room: int
+
+
+def _room(pc: layout.Piece, cut: float, sz: layout.Sizes) -> bool:
+    """Whether a cap cut long fits: under a joint member's length (JOINT_ASPECT times the section), and the piece keeps
+    COPLANAR_SET."""
+    return cut < JOINT_ASPECT * max(sz.w, sz.h) and pc.hi - pc.lo - cut >= layout.COPLANAR_SET
+
+
+def caps(p1: Optional[layout.Piece], p2: Optional[layout.Piece], sz: layout.Sizes, sid: str, owner: layout.Owner
+         ) -> Capped:
+    """Each end of the turn from p1 to p2 that would poke past the other's outer face (module docstring) drawn back,
+    with its cap."""
+    if p1 is None or p2 is None or not _live(p1, p2):
+        return Capped((p1, p2), [], 0)
+    cuts = corner.caps(_read(_piece_part(p1, sz, layout.C_RIB, "", ("", 0, 0))),
+                       _read(_piece_part(p2, sz, layout.C_RIB, "", ("", 0, 0))), layout.JOINT_TOL, JOINT_SECTION)
+    pieces: list[layout.Piece] = [p1, p2]
+    out: list[layout.Part] = []
+    no_room = 0
+    for k, cut in enumerate(cuts):
+        if cut <= 0.0:
+            continue
+        cut = max(cut, layout.COPLANAR_SET)
+        pc = pieces[k]
+        if not _room(pc, cut, sz):
+            no_room += 1
+            continue
+        high = k == 0
+        stretch = pc._replace(lo=pc.hi - cut) if high else pc._replace(hi=pc.lo + cut)
+        out.append(_piece_part(stretch, sz, layout.C_CAP, sid, owner))
+        pieces[k] = pc._replace(hi=pc.hi - cut) if high else pc._replace(lo=pc.lo + cut)
+    return Capped((pieces[0], pieces[1]), out, no_room)
+
+
+def mitre(full: tuple[Optional[layout.Piece], Optional[layout.Piece]],
+          built: tuple[Optional[layout.Piece], Optional[layout.Piece]], held: list[layout.Part], sz: layout.Sizes,
+          sid: str, owner: layout.Owner) -> list[layout.Part]:
+    """The mitre wedges closing the turn (module docstring): shaped on the two pieces at their full ends (full), its
+    corner points found on them as built (built, after every station's caps) with the turn's caps (held) as solids."""
+    if not _live(*full) or not _live(*built):
         return []
-    (M, Mw), (N, Nw) = _piece_box(p1, sz), _piece_box(p2, sz)
-    out = corner.closers(M, N, layout.JOINT_TOL, JOINT_SECTION, PAD, (Mw, Nw))
+    p1, p2 = full
+    b1, b2 = built
+    assert p1 is not None and p2 is not None and b1 is not None and b2 is not None
+    out = corner.closers(_exact(p1, sz), _exact(p2, sz), layout.JOINT_TOL, JOINT_SECTION, PAD,
+                         (_read(_piece_part(b1, sz, layout.C_RIB, "", ("", 0, 0))),
+                          _read(_piece_part(b2, sz, layout.C_RIB, "", ("", 0, 0)))), [_read(c) for c in held])
     return [layout._part(rows.SHAPE_WEDGE, c, size, ex, ey, sz.oak, layout.LOCKED, layout.C_FILL, sid, owner)
             for c, ex, ey, size in out]
-

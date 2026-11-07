@@ -34,6 +34,7 @@ GROUP = "roof"
 RIB_ID = "house.roof.rib.%d.%d.%03d"      # lobe, family (FIRST, SECOND or CROSS), rib or cross piece index
 NODE_ID = "house.roof.node.%d.%04d"       # lobe, node number from 1
 C_RIB, C_FILL = "rib", "rib_fill"
+C_CAP = "rib_cap"                         # a piece's end drawn back off a turn's poke, refilled in its own section
 C_PLATE, C_BOLT, C_NODE_TENON = "node_plate", "node_bolt", "node_tenon"
 C_MEMBER = "member"                       # a member's stand-in box (the checks' only; never written)
 FIRST, SECOND = 0, 1                      # a lobe's families: its first tower's, the next tower's
@@ -60,6 +61,8 @@ N_OFF_SOLID = "ends meeting none of their face's solids, left at its plane"
 N_SPLIT = "rib pieces split either side of another"
 N_NO_RUN = "ribs wholly inside the member they meet"
 N_MITRES = "mitre fills closing a turn's outer corner at a station"
+N_CAPS = "caps refilling an end drawn back off a turn's poke"
+N_NO_CAP = "ends poking at a turn with no room for a cap"
 N_CROSS = "diamond-angle cross pieces in uncrossed stretches"
 N_CROSS_LEFT = "diamond-angle cross pieces left out (no neighbouring rib on their bearing)"
 
@@ -603,7 +606,7 @@ class Builder:
         self.rib_extent: dict[tuple[int, int], tuple[float, float]] = {}   # its built plan range
         self.counts = {k: 0 for k in (N_RIBS, N_PIECES, N_FILLS, N_NODES, N_NODE_PARTS, N_NO_NODE, N_NO_FILL, N_SHORT,
                                       N_SKIPPED, N_UNRESOLVED, N_GRAZE, N_HUB, N_NO_STOP, N_NO_PIECE, N_OFF_SOLID,
-                                      N_FIT_FILL, N_FIT_PIECE, N_NO_RUN, N_SPLIT, N_MITRES,
+                                      N_FIT_FILL, N_FIT_PIECE, N_NO_RUN, N_SPLIT, N_MITRES, N_CAPS, N_NO_CAP,
                                       N_CROSS, N_CROSS_LEFT)}
         self.quads = [_foot(m) for m in self.members.boxes()]
         self.quad_boxes = [geom.plan_box(q) for q in self.quads]
@@ -730,8 +733,19 @@ class Builder:
         for high, end in ((False, run.start), (True, run.end)):
             if end.face is not None:
                 self.end_at(pieces, end.face, high, r, sid, owner, extras, face_joints)
+        full = list(pieces)
+        held: list[list[Part]] = []
         for k in range(len(backs)):
-            for part in wedges.mitre(pieces[k], pieces[k + 1], self.sz, sid, owner):
+            turn = wedges.caps(pieces[k], pieces[k + 1], self.sz, sid, owner)
+            pieces[k], pieces[k + 1] = turn.pieces
+            held.append(turn.caps)
+            for part in turn.caps:
+                extras.append(part)
+                self.seat_cap(r, part)
+                self.counts[N_CAPS] += 1
+            self.counts[N_NO_CAP] += turn.no_room
+        for k in range(len(backs)):
+            for part in wedges.mitre((full[k], full[k + 1]), (pieces[k], pieces[k + 1]), held[k], self.sz, sid, owner):
                 extras.append(part)
                 self.seat_fill(r, part, False)
                 self.counts[N_MITRES] += 1
@@ -787,6 +801,12 @@ class Builder:
         if r.family != CROSS:
             self.rib_fills.setdefault(rib_key(r), []).append(
                 ((wedge.c[0], wedge.c[1]), math.hypot(wedge.sx, wedge.sy, wedge.sz) / 2, _wedge_solid(wedge, across)))
+
+    def seat_cap(self, r: RibLine, cap: Part) -> None:
+        """A first or second family rib's cap, kept as a solid other ribs' ends land on, as its piece's end was."""
+        if r.family != CROSS:
+            self.rib_fills.setdefault(rib_key(r), []).append(
+                ((cap.c[0], cap.c[1]), math.hypot(cap.sx, cap.sy, cap.sz) / 2, _box_solid(cap)))
 
     def emit(self, pieces: list[Optional[Piece]], backs: list[tuple[float, float]], face_joints: list[tuple[int, bool, Plane]],
              extras: list[Part], sid: str, owner: Owner) -> dict[int, int]:

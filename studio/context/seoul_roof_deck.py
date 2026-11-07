@@ -1115,7 +1115,7 @@ def _check_cover(shell: geom.Shell, dims: Any, d: Deck, corners: list[list[Vec]]
     feet = [[(q[0], q[1]) for q in sc.hull([(c[0], c[1]) for c in cs])] for cs in corners]
     tops = []
     for p in lat.parts:
-        if p.component == ribs.C_RIB:
+        if p.component in (ribs.C_RIB, rlay.C_CAP):   # a cap is its piece's end, drawn back off a turn
             cs = rows.corners(ribs.part_row(p))
             tops.append([(q[0], q[1]) for q in sc.hull([(cs[x][0], cs[x][1]) for x in ribs.TOP_CORNERS])])
     fh, th = _hash(feet), _hash(tops)

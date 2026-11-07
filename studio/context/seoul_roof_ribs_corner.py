@@ -182,6 +182,32 @@ class Corner(NamedTuple):
         return g
 
 
+def pokes(g: Corner) -> tuple[float, float, float]:
+    """The gate's poke at corner g (its plane reading): how far M's end corners stand past N's outer face, and N's
+    past M's (each the larger of an end's two corners across the turn), and the turn's sine, the rate at which an end's
+    poke falls as it draws back."""
+    e_m, _, _ = g.ends[0]
+    e_n, u_n, _ = g.ends[1]
+    i_n = _across(_mul(g.u, -1.0), u_n)
+    hw_n = half_along(g.N, i_n)
+    p_m = max(-_dot(_sub(_add(e_m, _mul(g.i_m, sg * g.hw_m)), g.P), i_n) - hw_n for sg in (-1.0, 1.0))
+    p_n = max(-_dot(_sub(_add(e_n, _mul(i_n, sg * hw_n)), g.P), g.i_m) - g.hw_m for sg in (-1.0, 1.0))
+    return p_m, p_n, -_dot(g.u, i_n)
+
+
+def caps(M: Box, N: Box, tol: float, section: float) -> tuple[float, float]:
+    """How far M's end and N's end at their turn draw back so that neither pokes past the other's outer face under the
+    gate (pokes): 0 where an end does not poke past tol, else its whole poke over the turn's sine. A cap of the piece's
+    own section fills the length drawn back, so the rib reads unchanged and the cap holds the end's shortfall probe."""
+    g = corner(M, N, tol, section)
+    if g is None:
+        return 0.0, 0.0
+    p_m, p_n, sine = pokes(g)
+    if sine <= 0.0:
+        return 0.0, 0.0
+    return tuple(0.0 if p <= tol else p / sine for p in (p_m, p_n))   # type: ignore[return-value]
+
+
 def _closest(M: Box, a: Vec, N: Box, b: Vec) -> tuple[float, float, Vec, Vec]:
     w0 = _sub(M.c, N.c)
     B, Dm, En = _dot(a, b), _dot(a, w0), _dot(b, w0)
@@ -309,8 +335,13 @@ def pad(b: Box, p: Vec, size: float, tol: float) -> Optional[tuple[Vec, Vec, Vec
 Shape = tuple[Vec, Vec, Vec, Vec]
 
 
+def _fills(s: Solid, p: Vec, tol: float) -> bool:
+    b, w = (s, False) if isinstance(s, Box) else s
+    return dist_to(b, p, w) <= tol
+
+
 def closers(M: Box, N: Box, tol: float, section: float, pad_size: float,
-            written: Optional[tuple[Box, Box]] = None) -> list[Shape]:
+            written: Optional[tuple[Box, Box]] = None, held: Sequence[Box] = ()) -> list[Shape]:
     """The wedges closing the turn between bars M and N under the gate's corner measure: the mitre wedge (wedge) between
     the two end planes, and the pads (pad) for O or I where the gate finds them off both pieces and the wedge; none
     when the gate reads no corner there. written: M and N as the plan holds them (rounded), where the gate's points
@@ -323,16 +354,16 @@ def closers(M: Box, N: Box, tol: float, section: float, pad_size: float,
         return []
     w = wedge(max(got, key=back), thickness)
     out = [] if w is None else [w]
-    solids: list[Solid] = [(box(c, ex, ey, *size), True) for c, ex, ey, size in out]
+    solids: list[Solid] = list(held) + [(box(c, ex, ey, *size), True) for c, ex, ey, size in out]
     Mw, Nw = written if written is not None else (M, N)
     seen = [g for g in (corner(Mw, Nw, tol, section), corner(Nw, Mw, tol, section)) if g is not None]
     for g in seen:
         for point in (g.O, g.I):
             if g.gap(solids) <= tol:
                 break
-            if min(dist_to(Mw, point), dist_to(Nw, point)) <= tol or any(dist_to(b, point, True) <= tol for b, _ in solids):   # type: ignore[misc]
+            if min(dist_to(Mw, point), dist_to(Nw, point)) <= tol or any(_fills(s, point, tol) for s in solids):
                 continue
-            near = min((Mw, Nw), key=lambda b: dist_to(b, point))
+            near = min([Mw, Nw, *held], key=lambda b: dist_to(b, point))
             got_pad = pad(near, point, pad_size, tol)
             if got_pad is not None:
                 out.append(got_pad)
