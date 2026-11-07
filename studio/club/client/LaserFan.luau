@@ -63,7 +63,8 @@
 --     colour VenueColours.laser of its role and pair (the track's LaserNames.ColourPair). It aims along the beam's plan
 --     direction (dx, dy, dz) as the world's (dx, dz, -dy), held under the band of the ring the laser hangs on
 --     (BeamLimit.under from the built origin, with deps.limit), cast from the lens as it stands (a ring laser's live mount),
---     at most values.reach long (nil: as long as built), to its first hit. It casts when the direction changed, at the
+--     at most BeamLimit.reach of deps.limit long (the bowl's longest line; with no limit values.reach, nil: as long as
+--     built), to its first hit. It casts when the direction changed, at the
 --     refresh, or on its first lit frame. An engine beam missing for beam k leaves it dark. The lens as write's
 --   LaserFan.dark(fan, l)
 --     every beam off, the ends kept; each casts again on its next lit frame. The lens at values.dim in white (as built
@@ -412,7 +413,8 @@ local function shootEngine(
 	if moved then
 		e.world = world
 		e.dir = u.lens.CFrame:VectorToObjectSpace(world)
-		local reach = values.reach
+		local limit = fan.limit
+		local reach = if limit ~= nil then BeamLimit.reach(limit) else values.reach
 		e.max = if reach ~= nil then reach else e.full
 		e.x, e.y = NO_RAY, NO_RAY
 	end
