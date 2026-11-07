@@ -15,7 +15,9 @@
 --     radius, a floor never reached); a stubbed hit shortens a beam to the hit, at a moved aim too; another pylon's
 --     compound and speaker stop a beam, its own don't, at an inward aim too; a ring laser has no own; the rig's steel is on
 --     no list, so on a stub ray that honours the list over the real built parts a pylon laser's and a ring laser's beams end
---     on a ring, a ring laser's own ring beyond its lens stops it, and its own lens, which its origin stands in, doesn't; on the
+--     on a ring, a ring laser's own ring over its lens never stops it at any pitch (its scan stays under that band), and its
+--     own lens, which its origin stands in, doesn't; every hung ring Out laser over its whole scan, with no hit, runs past
+--     its own fixture and ring (a ring laser's scan aimed up and in ended on its own band at its lens); on the
 --     real Kit a look's rest aims every class below level, a Down laser's top doesn't stop on a ring and a pylon laser's clears them; with no
 --     hit the plan's ring band stops a ring laser's beam where the built ring does; a still beam
 --     doesn't recast or write before the refresh, a moved one does, a y alone too, a dark one doesn't and a relit one
@@ -258,13 +260,18 @@ local function windowOf(key: string): StadiumRenderKit.Window
 	return window
 end
 local ScanVector = K.Mock.load("return Vector3", "Vector3", {})
+-- a laser's elevation held under the band of the ring it hangs on (BeamLimit.under), from its origin o at rest
+local function underOwn(key: string, o: any, yaw: number, pitch: number): number
+	local ring = K.modules.StadiumLaserStops.ringOf(K.rig.stops, key)
+	return if ring ~= nil and limit ~= nil then BeamLimit.under(limit, ring, o.X, o.Y, o.Z, yaw, pitch) else pitch
+end
 -- the world line a laser's beam should run on at a ray's x and y
 local function lineOf(key: string, o: any, x: number, y: number): any
 	local window = windowOf(key)
 	local bearing = K.LaserScan.bearing(o.X, o.Z, FLOOR_CENTRE.x, FLOOR_CENTRE.y)
 	local yaw = bearing + x * window.pan
 	local low = K.LaserScan.lowest(o.X, o.Y, o.Z, yaw, FLOOR_CENTRE.x, FLOOR_CENTRE.y, PROD.LaserWall.R, WALL_Y)
-	local dx, dy, dz = K.LaserScan.direction(yaw, K.LaserScan.pitch(window, low, y))
+	local dx, dy, dz = K.LaserScan.direction(yaw, underOwn(key, o, yaw, K.LaserScan.pitch(window, low, y)))
 	return ScanVector.new(dx, dy, dz)
 end
 -- every ray lit at this x and y
@@ -272,6 +279,37 @@ local function scanFrame(x: number, y: number): StadiumRenderKit.Frame
 	return K.laserFrame(function(_: number): StadiumRenderKit.LaserRay
 		return { x = x, y = y, intensity = 1, role = K.BASE, valid = true }
 	end, 1, 1)
+end
+-- the plan ring a laser hangs on (its row's Mount), or nil
+local ringIdOf: { [string]: number } = {}
+for i, ring in PROD.Rings do
+	ringIdOf[ring.Id] = i
+end
+local function ownRing(key: string): any
+	local i = ringIdOf[rowByKey[key].Mount]
+	return if i ~= nil then PROD.Rings[i] else nil
+end
+-- how far (level) the beam from o along the world direction d runs over its own ring's annulus from where it starts or
+-- first meets it to where it leaves that span: the steel the lens hangs under; 0 when it never passes under the ring
+local function ownSpan(key: string, o: any, d: any): number
+	local ring = ownRing(key)
+	local level = math.sqrt(d.X * d.X + d.Z * d.Z)
+	if ring == nil or level == 0 then
+		return 0
+	end
+	local ux, uz = d.X / level, d.Z / level
+	local rx, rz = o.X - ring.Centre.x, o.Z + ring.Centre.y
+	local half = rx * ux + rz * uz
+	local q = rx * rx + rz * rz
+	local outer = half * half - (q - ring.OuterR ^ 2)
+	if outer <= 0 then
+		return 0
+	end
+	local inner = half * half - (q - ring.InnerR ^ 2)
+	if inner > 0 and -half - math.sqrt(inner) > 0 then
+		return -half - math.sqrt(inner)
+	end
+	return math.max(0, -half + math.sqrt(outer))
 end
 do
 	-- with no hit: the beam's end is on its scan line, at the reach but for the limit
@@ -296,6 +334,38 @@ do
 	check(onLine, "with no hit a beam ends on its scan line")
 	check(limited, "with no hit a beam runs to the reach but for the streaming limit")
 	check(cut > 0, `the streaming limit cuts beams the plan's roof or footprint stands in for ({cut})`)
+end
+do
+	-- every hung ring Out laser over its whole scan (pan and pitch across the window, every beam), with no hit: no beam
+	-- ends within its own fixture or its own ring. The failure it catches: a ring laser hangs under its ring's band, and
+	-- its scan aimed up and in ended every beam about 2 studs from its lens, on that band (Play, Laser018's Target3)
+	local OUT = PROD.Names.LaserAim.Out
+	local hung, bad, worst = 0, 0, math.huge
+	local X_STEPS, Y_STEPS = 8, 10 -- the scan's grid: x from -1 to 1 and y from 0 to 1 in these many steps
+	for xi = 0, X_STEPS do
+		for yi = 0, Y_STEPS do
+			K.StadiumRig.render(K.rig, scanFrame(2 * xi / X_STEPS - 1, yi / Y_STEPS), K.colours, K.laserValues.refresh)
+			for _, key in K.laserKeys do
+				if rowByKey[key].Aim == OUT and ownRing(key) ~= nil then
+					hung += if xi == 0 and yi == 0 then 1 else 0
+					local lens = K.models[key]:FindFirstChild(K.R.Lens)
+					for k = 1, K.BEAMS do
+						local o, now = laserEnd(key, k)
+						local d = now - o
+						local run = math.sqrt(d.X * d.X + d.Z * d.Z)
+						local own = math.max(ownSpan(key, o, d), lens.Size.Magnitude)
+						worst = math.min(worst, run - own)
+						bad += if run <= own then 1 else 0
+					end
+				end
+			end
+		end
+	end
+	check(
+		hung > 0 and bad == 0,
+		`{hung} hung ring Out lasers' beams run past their own fixture and ring over the whole scan ({bad} don't, least `
+			.. `margin {worst})`
+	)
 	-- x 0 pans at the bowl's centre, for every class, whichever way the lens was built to face; the ends only move, no lens
 	local atCentre, lensesStill = true, true
 	local lensFrames: { [string]: any } = {}
@@ -326,10 +396,11 @@ do
 		local toCentre = math.atan2(o.Z + FLOOR_CENTRE.y, FLOOR_CENTRE.x - o.X)
 		local off = (math.atan2(-d.Z, d.X) - toCentre + math.pi) % (2 * math.pi) - math.pi
 		panEdge = panEdge and math.abs(off - window.pan) < 1e-3
-		pitchEnds = pitchEnds and math.abs(math.asin(d.Y) - window.high) < 1e-3
+		local high = underOwn(key, o, toCentre + window.pan, window.high)
+		pitchEnds = pitchEnds and math.abs(math.asin(d.Y) - high) < 1e-3
 	end
 	check(panEdge, "x 1 pans its class's half from the centre")
-	check(pitchEnds, "y 1 tilts to its class's high")
+	check(pitchEnds, "y 1 tilts to its class's high, or under the band of the ring it hangs on")
 
 	-- the plan's limits at the new angles, with no hit: at the steepest tilt a lens at or under ZMax whose beam crosses ZMax
 	-- over the roof ends at it, and one above ZMax ends no further than the roof's top and the footprint's radius
@@ -701,7 +772,7 @@ do
 			end
 			return true
 		end
-		local PYLON_PITCH, RING_FAR_PITCH, RING_OWN_PITCH = 20, 2, 30
+		local PYLON_PITCH, RING_FAR_PITCH = 20, 2
 		local pylonOut: string?, ringOut: string? = nil, nil
 		for _, key in K.laserKeys do
 			if rowOf[key].Aim == K.SeoulShowPlan.Production.Names.LaserAim.Out then
@@ -722,10 +793,24 @@ do
 			isRing(farHit) and endsAt(ringOut, farAt) and farAt > ownLens.Size.Magnitude,
 			`a ring laser's beam passes under its own ring and ends on another ring across the bowl ({farAt})`
 		)
-		local ownHit, ownAt = castOnSteel(ringOut, yAtPitch(ringOut, RING_OWN_PITCH))
+		-- a ring laser's scan stays under its own ring's band (BeamLimit.under), so on the built steel no pitch up the
+		-- window ends its beam on that ring over its lens; the stadium's tower shapes stay under the rig (item 46)
+		-- a stop on a ring before the line is the lens's hang past the span over its lens is on that ring
+		local hang = ownRing(ringOut).ZMin - rowByKey[ringOut].Position.z
+		local clearOwn, nearest = true, math.huge
+		for yi = 0, 10 do
+			local ownHit, ownAt = castOnSteel(ringOut, yi / 10)
+			local o, now = laserEnd(ringOut, 3)
+			local d = now - o
+			local level = math.sqrt(d.X * d.X + d.Z * d.Z) / d.Magnitude
+			if isRing(ownHit) then
+				nearest = math.min(nearest, ownAt)
+				clearOwn = clearOwn and ownAt * level > ownSpan(ringOut, o, d) + hang
+			end
+		end
 		check(
-			isRing(ownHit) and endsAt(ringOut, ownAt) and ownAt > 0,
-			`a ring laser's own ring beyond its lens stops its beam there ({ownAt})`
+			clearOwn,
+			`a ring laser's own ring over its lens never stops its beam, at any pitch (nearest ring stop {nearest})`
 		)
 		local inOwnLens = slabHit(ownLens, ownOrigin, ownLens.CFrame.LookVector)
 		check(inOwnLens == 0, "a ring laser's origin stands in its own lens, which doesn't stop its beam")
