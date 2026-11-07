@@ -1,5 +1,5 @@
 --!strict
--- The stadium_render suites' shared world (stadium_render_heads, _lasers, _session, _leds and _fixtures in this folder, each
+-- The stadium_render suites' shared world (stadium_render_heads, _lasers, _shapes, _session, _leds and _fixtures in this folder, each
 -- naming its own command). Not a suite. It loads the sources each suite hands in as its `...`, builds the REAL stadium rig
 -- (SeoulProduction.build over SeoulPlan's own Production, as studio/context/tests/seoul_production_real.luau does, on
 -- seoul_mock with the real Kit and VenueNames) and the renderer's real modules over it, with fake signals a suite fires
@@ -202,6 +202,7 @@ export type World = {
 	kit: any,
 	kitSrc: any,
 	laserBeams: any,
+	laserEnd: any,
 	laserCasts: any,
 	laserCount: any,
 	laserFrame: any,
@@ -738,6 +739,14 @@ local function addLaserHelpers(K: World)
 			end
 		end
 		return out
+	end
+	-- a laser's beam k ends in the world: its origin, the end now and the end as built
+	function K.laserEnd(key: string, k: number): (any, any, any)
+		local lens = K.models[key]:FindFirstChild(K.R.Lens)
+		local b = K.laserBeams(key)[k]
+		return lens.CFrame * lens:FindFirstChild(K.R.Origin).Position,
+			lens.CFrame * b.Attachment1.Position,
+			lens.CFrame * K.builtTargets[b.Attachment1]
 	end
 	K.BASE = K.RoomNames.ColourRole.Base :: RoomTypes.ColourRole
 	K.ACCENT = K.RoomNames.ColourRole.Accent :: RoomTypes.ColourRole
