@@ -191,14 +191,16 @@ test("a hand-made 7-bar build steps 1,1,2,2,3,3,4 and goes dark on its last beat
 	check(bars[8].dropStart, "drop start")
 end)
 
-test("a long high stretch rests, never on a drop's landing or a build (catches 16+ bars at full tilt)", function()
+test("a long high stretch rests, never early in a drop or on a build (catches 16+ bars at full tilt)", function()
 	local rests = 0
 	eachMap(function(key, map)
-		local run = 0
+		local run, sinceLanding = 0, math.huge
 		for _, bar in map.bars do
+			sinceLanding = if bar.dropStart then 1 elseif bar.high then sinceLanding + 1 else math.huge
 			if bar.rest then
 				rests += 1
 				check(bar.high and not bar.dropStart and bar.label ~= LABEL.Build, key .. ": rest on the wrong bar")
+				check(sinceLanding > PARAMS.RestAfterBars, key .. ": rest inside a drop's first bars")
 				run = 0
 			elseif bar.high and not bar.dropStart then
 				run += 1
