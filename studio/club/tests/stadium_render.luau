@@ -4532,16 +4532,16 @@ local function towerShapes()
 	local shapes = Kit.ShowVenues.hanmadang.Show.TowerShapes
 	laserHit = nil
 	local function frameFor(level: number, white: boolean): VenueShow.Frame
-		local frame = laserFrame(function(_: number): RoomTypes.LaserRay
+		local made = laserFrame(function(_: number): RoomTypes.LaserRay
 			return { x = 0, y = 0, intensity = 0, role = BASE, valid = true }
 		end, 1, 1)
-		for _, f in (frame :: any).room.lasers do
+		for _, f in (made :: any).room.lasers do
 			local aim = rowOf[f.projectorId].Aim
 			if aim == AIM.Wall or aim == AIM.Speaker then
 				(f :: any).shape = { offset = 3, level = level, white = white, scan = 0.5 }
 			end
 		end
-		return frame
+		return made
 	end
 	-- whether a beam's ColorSequence holds the colour, exactly as the fan writes it
 	local function holds(beam: any, v: ShowTypes.Vec3): boolean
@@ -4551,13 +4551,13 @@ local function towerShapes()
 	VenueColours.frame(colours, ACCENT_A, nil, true)
 	local warned = #Mock.warnings
 	StadiumRig.render(rig, frameFor(1, false), colours, 1 / 60)
-	local shaped, onColumn, inColour, darkOthers = 0, 0, 0, 0
-	local others = 0
+	local shapeLasers, onColumn, inColour, darkOthers = 0, 0, 0, 0
+	local otherLasers = 0
 	for _, key in laserKeys do
 		local row = rowOf[key]
 		local beams = laserBeams(key)
 		if row.Aim == AIM.Wall or row.Aim == AIM.Speaker then
-			shaped += 1
+			shapeLasers += 1
 			local o, now = laserEnd(key, 1)
 			local column = assert(TowerShapes.column(PLAN.Pylons, row.Pylon, 3, o.X, -o.Z))
 			local low = TowerShapes.low(shapes, (PLAN :: any).LaserWall)
@@ -4571,27 +4571,27 @@ local function towerShapes()
 				inColour += 1
 			end
 		else
-			others += 1
+			otherLasers += 1
 			if not beams[1].Enabled then
 				darkOthers += 1
 			end
 		end
 	end
-	check(shaped == 4 * #PLAN.Pylons, "a shape's frame has every Wall and Speaker laser")
-	check(onColumn == shaped, "each ends past the target's nearest column at its fan's height: " .. onColumn)
-	check(inColour == shaped, "each lit in the accent: " .. inColour)
-	check(darkOthers == others and #Mock.warnings == warned, "the other lasers dark, nothing warned")
+	check(shapeLasers == 4 * #PLAN.Pylons, "a shape's frame has every Wall and Speaker laser")
+	check(onColumn == shapeLasers, "each ends past the target's nearest column at its fan's height: " .. onColumn)
+	check(inColour == shapeLasers, "each lit in the accent: " .. inColour)
+	check(darkOthers == otherLasers and #Mock.warnings == warned, "the other lasers dark, nothing warned")
 	StadiumRig.render(rig, frameFor(1, true), colours, 1 / 60)
-	local first = laserKeys[1]
+	local wallKey = laserKeys[1]
 	for _, key in laserKeys do
 		if rowOf[key].Aim == AIM.Wall then
-			first = key
+			wallKey = key
 			break
 		end
 	end
-	check(holds(laserBeams(first)[1], WHITE), "its refire shows white")
+	check(holds(laserBeams(wallKey)[1], WHITE), "its refire shows white")
 	StadiumRig.render(rig, frameFor(0, false), colours, 1 / 60)
-	check(not laserBeams(first)[1].Enabled, "its cut leaves the beam dark")
+	check(not laserBeams(wallKey)[1].Enabled, "its cut leaves the beam dark")
 end
 towerShapes()
 
