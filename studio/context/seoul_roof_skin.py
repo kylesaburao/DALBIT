@@ -104,7 +104,8 @@ PIECE_MAX_OF_PITCH = 1.5  # a shingle is at most this many rib pitches long (pla
 SAG_MAX = 4 * COPLANAR_SET   # a plate is halved while S's sagitta along it passes this (it strays half of it)
 SAG_MIN_PIECE = 2.0       # but not below this long (where S creases, by the tower edges' corners, it stays off more)
 JOINT_GAP = sc.COPLANAR_TOL  # an end triangle's tapered plates stand this far apart, so no two share a face
-JOINT_HAIR = sc.kit_detail("JOINT_TOL") / 2   # a head joint opens this much past its plates' end faces' overhang:
+JOINT_TOL = sc.kit_detail("JOINT_TOL")    # the joints gate's tolerance
+JOINT_HAIR = JOINT_TOL / 2   # a head joint opens this much past its plates' end faces' overhang:
                                               # flush to the eye, and the joints gate's end gap within its tolerance
 END_MAX_OF_PITCH = 0.5    # an end triangle longer than this many rib pitches tapers in plates of at most that length
 SPLIT_DEPTH = 2           # a strip with an edge never inside the lobe (a sliver at the boundary) halves this often
@@ -578,8 +579,8 @@ def _overhang(a: _Spec, b: _Spec, t: float) -> float:
 def _joints(lay: _Lay, specs: list[_Spec]) -> list[_Spec]:
     """Each head joint, where two plates of a chain meet with their centre lines through one joint point, opened at
     that point by the mean of how far each plate's end face reaches back past the other's (_overhang, so their faces
-    neither cross nor overlap) and JOINT_HAIR more, shared between the two ends; the opening at the joint's farther
-    corners is recorded."""
+    neither cross nor overlap) and JOINT_HAIR more, shared between the two ends; the opening at the joint's
+    farther corners is recorded."""
     out = list(specs)
     t = lay.d.SHINGLE_T
     for k in range(len(out) - 1):
@@ -643,13 +644,61 @@ def _chain(lay: _Lay, strip: _Strip, ends: Ends, cuts: Sequence[tuple[float, Opt
               + [_joint_point(lay.shell, strip.point(pieces[n][0][0]), c, _joint_raise(strip, sags[n - 1], sags[n]))
                  for n in range(1, len(pieces))]
               + [_add(end.o, end.x, end.half)])
+    hps = [_half_width(strip, ext) for ext, _, _, _ in pieces]
+    plates = [_chord(lay.shell, joints[n], joints[n + 1], hps[n]) for n in range(len(pieces))]
+    _folds(lay, joints, plates, hps)
     specs = []
     for n, ((ta, _, _), (tb, _, _)) in enumerate(zip(cuts, cuts[1:])):
         ext, at_ends, tapers, cell = pieces[n]
-        hp = _half_width(strip, ext)
-        pl = _chord(lay.shell, joints[n], joints[n + 1], hp)
-        specs.append(_piece(lay, strip, ends, (pl, pl.half_across(hp)), (ta, tb), (at_ends, tapers), cell))
+        pl = plates[n]
+        spec = _piece(lay, strip, ends, (pl, pl.half_across(hps[n])), (ta, tb), (at_ends, tapers), cell)
+        specs.append(spec)
     return specs
+
+
+def _half_along(pl: _Plate, hz: float, t: float, u: Vec) -> float:
+    """A plate box's half extent along u (its half length, t / 2 up and hz across): the joints gate's halfAlong."""
+    return abs(_dot(pl.x, u)) * pl.half + abs(_dot(pl.y, u)) * t / 2 + abs(_dot(pl.z, u)) * hz
+
+
+def _reads_turned(a: _Plate, b: _Plate, hz: tuple[float, float], t: float) -> bool:
+    """Whether the joints gate reads two chained plates as turned (a corner) rather than straight on: both are bars to
+    it (JOINT_ASPECT), and their centre lines turn apart by more than JOINT_TOL over the larger half extent square to
+    both lines' normal (its lines rule)."""
+    cr = _cross(a.x, b.x)
+    sn = math.sqrt(_dot(cr, cr))
+    if sn < EPS or min(a.half / hz[0], b.half / hz[1]) < JOINT_ASPECT:
+        return False
+    n = (cr[0] / sn, cr[1] / sn, cr[2] / sn)
+    wide = max(_half_along(a, hz[0], t, _cross(n, a.x)), _half_along(b, hz[1], t, _cross(n, b.x)))
+    return wide * sn > JOINT_TOL * (1 + abs(_dot(a.x, b.x)))
+
+
+def _framed(pl: _Plate, ja: Vec, jb: Vec, z: Vec) -> _Plate:
+    """pl's plate on the centre line ja to jb, turned about it so its across axis is z (square to that line)."""
+    x = _unit(_add(jb, ja, -1.0))
+    centre = ((ja[0] + jb[0]) / 2, (ja[1] + jb[1]) / 2, (ja[2] + jb[2]) / 2)
+    return pl._replace(o=centre, x=x, y=_cross(z, x), z=z, half=math.dist(ja, jb) / 2)
+
+
+def _folds(lay: _Lay, joints: list[Vec], plates: list[_Plate], hps: Sequence[float]) -> None:
+    """Each joint the gate reads as turned (where S creases under the chain) made a fold, in place: both plates take
+    one across axis (their mean, square to the line between their far joint points) and the joint point moves
+    sideways into their common plane, so the gate reads them straight on (their end faces turn only in that plane, and
+    _joints opens the joint by that turn). A plate folded at its start keeps that frame at its end."""
+    t = lay.d.SHINGLE_T
+    last = 0       # the last fold's joint (none at 0, a chain's free start)
+    for k in range(1, len(plates)):
+        a, b = plates[k - 1], plates[k]
+        if last == k - 1 > 0 or not _reads_turned(a, b, (a.half_across(hps[k - 1]), b.half_across(hps[k])), t):
+            continue
+        ja, jb = joints[k - 1], joints[k + 1]
+        span = _unit(_add(jb, ja, -1.0))
+        z = _add(a.z, b.z)
+        z = _unit(_add(z, span, -_dot(z, span)))
+        joints[k] = _add(joints[k], z, -_dot(_add(joints[k], ja, -1.0), z))
+        plates[k - 1], plates[k] = _framed(a, ja, joints[k], z), _framed(b, joints[k], jb, z)
+        last = k
 
 
 def _joint_raise(strip: _Strip, sag_a: float, sag_b: float) -> float:
