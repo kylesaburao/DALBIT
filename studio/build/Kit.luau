@@ -8799,6 +8799,29 @@ do
 				-- the level is kept in this many steps, so the emitters are written only when it moves a step
 				Steps = Kit.Detail.BEAM_FADE_STEPS,
 			}),
+			-- the five top rings' sine ripple, inner to outer (RingRipple, StadiumRings; brief 46 item 77). Client only: no Build or
+			-- context constructor and no show compile reads it
+			Ripple = table.freeze({
+				-- studs a ring falls from its built height at the wave's trough; the built height is the top of its travel
+				Travel = 6,
+				-- cycles each ring runs behind the next ring in: half a wave across the five
+				LagCycles = 1 / 8,
+				-- bars per cycle at or under EnergyCalm and at or over EnergyHigh; between them the rate in cycles per bar
+				-- runs linearly
+				CalmBarsPerCycle = 16,
+				HighBarsPerCycle = 4,
+				-- the show's saved energy at a downbeat (Show/Energy, in Beat.EnergyStep buckets): the stadium's tracks read
+				-- 0 to 0.6 but for two bars at 0.8 in one ECLIPSE track
+				EnergyCalm = 0,
+				EnergyHigh = 0.6,
+				-- bars the rings take to ease down from the top at a song's first downbeat, and back up before its last beat
+				EaseBars = 4,
+				-- studs a ring's shown drop must move before anything is written again
+				DropStep = 0.02,
+				-- studs a second a ring may move toward its place after a seek, a skip or a reduce motion change: over the
+				-- fastest the wave itself moves (pi * Travel per cycle, at HighBarsPerCycle and any track's tempo)
+				SlewMax = 8,
+			}),
 			-- the stadium's CO2 jets, fog and confetti (StadiumBlastsPlan, StadiumBlasts; brief 46 item 37): only what
 			-- differs from ECLIPSE's (ClubBlastsConfig, Kit.ClubLife.Rave.Haze, ClubLightsConfig). No Build or context
 			-- constructor reads it

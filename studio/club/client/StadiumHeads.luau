@@ -8,7 +8,8 @@
 -- maths.
 --   StadiumHeads.bind(model, fixture, old, warn, angle?) -> Head?
 --     the head's record: each part's offset from its Pan or Tilt Pivot (the parts of old, the record it replaces, keep
---     theirs; a part new to the record is at rest, as it streams in), the lens part, its SpotLight, and its two Beams,
+--     theirs, and it keeps old's drop; a part new to the record is at rest, as it streams in: StadiumRings puts a leaving
+--     part back at its built frame), the lens part, its SpotLight, and its two Beams,
 --     the core the narrower (its glow is Kit.Detail.BEAM_GLOW_W of it), and its Display. The lens's and the Display's built
 --     Color and Transparency are old's for a part old holds (read here for one new to the record), so a bind during the
 --     show never takes the show's for built. Its pose carries on from old (else the
@@ -30,7 +31,16 @@
 --     frame, before the frame's BulkMoveTo lands
 --   StadiumHeads.step(h, intent, dt, parts, frames) -> boolean
 --     the head's pose slewed toward the intent (FixturePose.step); when it moves (or after a bind or a carry) every
---     part's frame at the new pose is appended to parts and frames, for the frame's one BulkMoveTo, and it says true
+--     part's frame at the new pose is appended to parts and frames, for the frame's one BulkMoveTo, and it says true. A
+--     ride alone (StadiumHeads.ride) appends them too, and says false: the head's beam still lands where it did
+--   StadiumHeads.ride(h, drop, floorY)
+--     the head's ring has fallen drop from its built height (floorY the floor's world height): every Pan and Tilt part and
+--     carried part lowered with it at the next placing, the tilt aimed so its beam crosses the floor where it did at the
+--     built height (RingRipple.headTilt, past the slew, so the slew limits never lag it). The head's fixed parts are
+--     StadiumRings' to move
+--   StadiumHeads.settle(h, parts, frames)
+--     every part's frame appended if the ride still waits to be placed: a head with no step this frame (no intents, or a
+--     held cue)
 --   StadiumHeads.shortWay(h, pan)
 --     the pose's pan moved by whole turns to within half a turn of pan (nil: none), which shows the same pose, so the next
 --     step turns the short way, as ClubRig's heads do (a special moment's aims: StadiumMoments)
@@ -45,13 +55,15 @@
 --   StadiumHeads.dark(h, values, seq)
 --     the light off, the lens and the Display at values.dim in their built Color (the head's pose kept)
 --   StadiumHeads.rest(h, parts, frames)
---     the pose back to the manifest's rest, every part's frame appended (the carried parts' too), and StadiumHeads.built
+--     the pose back to the manifest's rest at the built height, every part's frame appended (the carried parts' too), and
+--     StadiumHeads.built
 --   StadiumHeads.built(h)
 --     the lens's and the Display's Transparency and Color as built; the next write lands whatever it is
 -- State: each record's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.StadiumHeads. Mirror
 -- of studio/club/client/StadiumHeads.luau.
 local Aim = require("./Show/Aim")
 local FixturePose = require("./FixturePose")
+local RingRipple = require("./RingRipple")
 local ShowTypes = require("./Show/ShowTypes")
 local StadiumRigNames = require("./StadiumRigNames")
 local BuildNames = require("../DalbitShared/BuildNames")
@@ -90,6 +102,12 @@ export type Head = {
 	pose: FixturePose.Pose,
 	panRest: CFrame,
 	tiltOff: CFrame,
+	-- how far its ring has fallen, the Tilt Pivot's built height over the floor, its built world height, and whether the
+	-- ride waits to be placed
+	drop: number,
+	height: number,
+	tiltY: number,
+	rode: boolean,
 	offsets: { [BasePart]: CFrame },
 	panParts: { BasePart },
 	tiltParts: { BasePart },
@@ -158,10 +176,22 @@ local function collect(h: Head, pan: Instance, tilt: Instance, tiltRest: CFrame,
 	end
 end
 
--- the Pan's and the Tilt's frames at pose
-local function frames(pose: FixturePose.Pose, restPose: RestPose, panRest: CFrame, tiltOff: CFrame): (CFrame, CFrame)
+-- the Pan's and the Tilt's frames at the head's pose and drop
+local function frames(
+	pose: FixturePose.Pose,
+	restPose: RestPose,
+	panRest: CFrame,
+	tiltOff: CFrame,
+	drop: number,
+	height: number
+): (CFrame, CFrame)
 	local phi, theta = FixturePose.joints(pose, restPose)
-	local panCF = panRest * CFrame.Angles(0, phi, 0)
+	local base = panRest
+	if drop ~= 0 then
+		base = CFrame.new(0, -drop, 0) * panRest
+		theta = RingRipple.headTilt(pose.tilt, drop, height) - restPose.tilt
+	end
+	local panCF = base * CFrame.Angles(0, phi, 0)
 	return panCF, panCF * tiltOff * CFrame.Angles(theta, 0, 0)
 end
 
@@ -228,7 +258,11 @@ function StadiumHeads.bind(model: Model, fixture: Fixture, old: Head?, warn: War
 	local spot, core, glow = lensParts(lens)
 	local pose = if old ~= nil then old.pose else FixturePose.rest(restPose)
 	local tiltOff = (panRest :: CFrame):ToObjectSpace(tiltRest)
-	local _, tiltCF = frames(pose, restPose, panRest, tiltOff)
+	local drop, height = 0, 0
+	if old ~= nil then
+		drop, height = old.drop, old.height
+	end
+	local _, tiltCF = frames(pose, restPose, panRest, tiltOff, drop, height)
 	local builtAngle = restAngle(spot, old, angle)
 	local shown: { Shown } = {}
 	if lens ~= nil then
@@ -245,6 +279,10 @@ function StadiumHeads.bind(model: Model, fixture: Fixture, old: Head?, warn: War
 		pose = pose,
 		panRest = panRest,
 		tiltOff = tiltOff,
+		drop = drop,
+		height = height,
+		tiltY = (tiltRest :: CFrame).Position.Y,
+		rode = false,
 		offsets = {},
 		panParts = {},
 		tiltParts = {},
@@ -277,7 +315,7 @@ end
 
 -- every part's frame at the head's pose (the carried parts' too), appended
 local function place(h: Head, parts: { BasePart }, out: { CFrame })
-	local panCF, tiltCF = frames(h.pose, h.restPose, h.panRest, h.tiltOff)
+	local panCF, tiltCF = frames(h.pose, h.restPose, h.panRest, h.tiltOff, h.drop, h.height)
 	h.tiltCF = tiltCF
 	for _, p in h.panParts do
 		table.insert(parts, p)
@@ -291,7 +329,7 @@ local function place(h: Head, parts: { BasePart }, out: { CFrame })
 		table.insert(parts, p)
 		table.insert(out, tiltCF * h.offsets[p])
 	end
-	h.stale = false
+	h.stale, h.rode = false, false
 end
 
 function StadiumHeads.carry(h: Head, part: BasePart, offset: CFrame)
@@ -320,12 +358,23 @@ function StadiumHeads.tiltFrame(h: Head): CFrame
 end
 
 function StadiumHeads.step(h: Head, intent: FixtureIntent, dt: number, parts: { BasePart }, out: { CFrame }): boolean
-	local moved = FixturePose.step(h.pose, intent, h.limits, dt)
-	if moved or h.stale then
+	local moved = FixturePose.step(h.pose, intent, h.limits, dt) or h.stale
+	if moved or h.rode then
 		place(h, parts, out)
-		return true
 	end
-	return false
+	return moved
+end
+
+function StadiumHeads.ride(h: Head, drop: number, floorY: number)
+	if drop ~= h.drop then
+		h.drop, h.height, h.rode = drop, h.tiltY - floorY, true
+	end
+end
+
+function StadiumHeads.settle(h: Head, parts: { BasePart }, out: { CFrame })
+	if h.rode then
+		place(h, parts, out)
+	end
 end
 
 function StadiumHeads.shortWay(h: Head, pan: number?)
@@ -344,6 +393,7 @@ end
 
 function StadiumHeads.rest(h: Head, parts: { BasePart }, out: { CFrame })
 	h.pose = FixturePose.rest(h.restPose)
+	h.drop = 0
 	place(h, parts, out)
 	StadiumHeads.built(h)
 end
