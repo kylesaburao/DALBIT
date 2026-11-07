@@ -21,10 +21,12 @@ layout(ctx, prod) -> dict: the new sets as placed, whether or not Kit has them l
       section is a mast's clear square (MONITOR_CLEAR) turned square to its ring (its unit's Yaw), its foot on the
       floor, its top the unit's underside;
     - numbers continue today's: Ids PYLON_ID's from the pylon lasers' last, BindingKeys from the ring lasers' last;
-    - neighbour groups by Kit's Cluster rule (seoul_production_emitters.group_key): Set, a set on one mount (the deck),
-      is one group, number SET_GROUP; Zone, a set whose emitters each stand on their own post, groups by the side of
-      the bowl, numbered by the emitter's ring sector (sector_of its archive azimuth, the arcs between the radial
-      trusses). Wall isn't placed here.
+    - neighbour groups by Kit's Cluster rule (seoul_production_emitters.group_key): Set, a set on one mount, is one
+      group, number SET_GROUP; Half, the deck's ring, groups by the side of the DJ sets' axis (the arrival axis,
+      ARRIVAL_AZIMUTH and half a turn on, where the two DJ sets stand), 1 counter-clockwise of ARRIVAL_AZIMUTH (an
+      emitter on the axis at ARRIVAL_AZIMUTH included) and 2 past half a turn; Zone, a set whose emitters each stand on
+      their own post, groups by the side of the bowl, numbered by the emitter's ring sector (sector_of its archive
+      azimuth, the arcs between the radial trusses). Wall isn't placed here.
 rig_rows(ctx) -> list: the Fixtures rows of the sets Kit has live (Live), [] while none is; each a ring row (Pylon
     NO_PYLON, Group Ring) with Set and Cluster, on today's projector (its size, fan, rise and reach). The deck's units
     mount on the stage (its archive object), the posts' on their post (POST_ID): built when the set is.
@@ -55,6 +57,7 @@ UNIT = "LaserProjector"          # Detail.Fixture's key of the unit every new se
 FULL_TURN = 360
 HALF_TURN = 180
 SET_GROUP = 1  # the one group's number of a set whose Cluster rule is Set
+HALF_GROUPS = (1, 2)  # a Half set's groups: counter-clockwise of ARRIVAL_AZIMUTH, then past half a turn
 
 
 def _signed_yaw(deg):
@@ -139,10 +142,13 @@ def _rim_ring(prod, kset, aim, unit):
 def _group(ctx, names, name, kset, emitter):
     """The emitter's neighbour group's number by its set's Cluster rule (module docstring)."""
     rule = kset["Cluster"]
+    archive = (emitter["Azimuth"] - ctx.yaw(0)) % FULL_TURN
     if rule == names["Cluster"]["Set"]:
         return SET_GROUP
+    if rule == names["Cluster"]["Half"]:
+        return HALF_GROUPS[int((archive - SP["ARRIVAL_AZIMUTH"]) % FULL_TURN >= HALF_TURN)]
     if rule == names["Cluster"]["Zone"]:
-        return sector_of((emitter["Azimuth"] - ctx.yaw(0)) % FULL_TURN)
+        return sector_of(archive)
     raise ValueError("seoul_production_laserrows: %s's Cluster rule %s isn't placed here" % (name, rule))
 
 

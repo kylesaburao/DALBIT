@@ -240,7 +240,7 @@ for _, name in { NAMES.Set.Centre, NAMES.Set.Edge } do
 		-- each cluster's sector and each sector's cluster, for the Zone rule's one group per side
 		local clusterSector: { [string]: number } = {}
 		local sectorCluster: { [number]: string } = {}
-		local keys: { [string]: boolean } = {}
+		local keys: { [string]: number } = {}
 		local step = TURN / #list
 		for k, e in list do
 			aims = aims
@@ -250,25 +250,40 @@ for _, name in { NAMES.Set.Centre, NAMES.Set.Edge } do
 				and e.beams == set.Beams
 			local p = if e.partner ~= nil then byId[e.partner] else nil
 			partners = partners and p ~= nil and p.set == name and near(azimuth(p), azimuth(e) + TURN / 2)
-			keys[e.cluster] = true
+			keys[e.cluster] = (keys[e.cluster] or 0) + 1
 			local sector = sectorOf[e.id]
 			if set.Cluster == NAMES.Cluster.Zone then
 				local had, held = clusterSector[e.cluster], sectorCluster[sector]
 				clusters = clusters and (had == nil or had == sector) and (held == nil or held == e.cluster)
 				clusterSector[e.cluster], sectorCluster[sector] = sector, e.cluster
 			end
+			if set.Cluster == NAMES.Cluster.Half then
+				clusters = clusters and p ~= nil and p.cluster ~= e.cluster
+			end
 			if set.LensMin ~= nil then
 				lenses = lenses and e.position.z - centre.z >= set.LensMin
 			end
 			even = even and near(azimuth(e), azimuth(list[1]) + (k - 1) * step)
 		end
+		local count = 0
+		for _, n in keys do
+			count += 1
+			-- the Half rule's two sides each hold one of every mirror pair
+			if set.Cluster == NAMES.Cluster.Half then
+				clusters = clusters and n * 2 == #list
+			end
+		end
 		if set.Cluster == NAMES.Cluster.Set then
-			local first = next(keys)
-			clusters = clusters and first ~= nil and next(keys, first) == nil
+			clusters = clusters and count == 1
+		elseif set.Cluster == NAMES.Cluster.Half then
+			clusters = clusters and count == 2
 		end
 		check(aims, `stadium {name}: every emitter's aim, stage and beams are its set's, the aim in the plan's names`)
 		check(partners, `stadium {name}: every emitter's partner is in its set, half a turn round`)
-		check(clusters, `stadium {name}: one cluster per mount (Set) or per side of the bowl (Zone)`)
+		check(
+			clusters,
+			`stadium {name}: one cluster per mount (Set), per side of the DJ sets' axis (Half) or per side of the bowl (Zone)`
+		)
 		check(lenses, `stadium {name}: every lens stands at or over LensMin`)
 		check(even, `stadium {name}: evenly round the floor's centre`)
 	end

@@ -32,10 +32,10 @@
 --   PlanRow        -- a Fixtures row as the plan types it today
 --   StadiumRow     -- a Fixtures row: today's fields, and for a new set's row Set (its LaserRigNames.Set name) and
 --                  -- Cluster (its neighbour group's key, by the set's Cluster rule: the set's name in lower case, a dot
---                  -- and the group's number; Zone's number is the row's Sector). Today's rows carry neither: their set
---                  -- is Towers and their cluster their Zone. A new set's row has Pylon 0 (a ring row, so LaserGroups pairs
---                  -- it half a turn round in its class) and its set's Aim; the generator numbers a set's rows round its
---                  -- ring counter-clockwise, so partners follow the ids
+--                  -- and the group's number; Zone's number is the row's Sector, Half's its side of the DJ sets' axis).
+--                  -- Today's rows carry neither: their set is Towers and their cluster their Zone. A new set's row has
+--                  -- Pylon 0 (a ring row, so LaserGroups pairs it half a turn round in its class) and its set's Aim;
+--                  -- the generator numbers a set's rows round its ring counter-clockwise, so partners follow the ids
 --   StadiumAnchors -- Production.Anchors: Stage and FloorCentre points; Halo { Centre, Radius, Z }; Ceiling { Z };
 --                  -- RingGaps, StadiumGap rows { InnerR, OuterR, From, To (degrees), Z { Built, Lowest } }; Stands
 --                  -- { InnerR, OuterR, ZMin, ZMax }, the concourse roof band inside the bowl about the floor's
@@ -116,7 +116,7 @@ export type KitNames = {
 		Booth: string,
 		Sheet: string,
 	},
-	Cluster: { Zone: string, Set: string, Wall: string },
+	Cluster: { Zone: string, Half: string, Set: string, Wall: string },
 	Mirror: { Round: string, Across: string },
 	On: { Deck: string, Rim: string, Booth: string, Walls: string },
 	Anchor: {
