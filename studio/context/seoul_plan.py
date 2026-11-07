@@ -186,7 +186,7 @@ GALLERY_ROLE = "podium_gallery"
 TOWER_META = "tower"                   # a foundation's metadata key: its tower's archive id
 LOWEST_KEY = "Lowest"
 
-# parts per chunk model, at most (the brief's "about 1,000"); SeoulBuild.swap's limit is this plus Kit.SwapMover.overCap
+# parts per chunk model, at most (the brief's "about 1,000"); SeoulBuild.swap's limit is this plus Kit.SeoulSwap.overCap
 CHUNK = 1000
 RIM_SAMPLES = 72      # outline samples per full turn of a round footprint
 FULL_TURN = 360.0

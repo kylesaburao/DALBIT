@@ -286,7 +286,7 @@ never overlap, the live root goes to `ServerStorage.DalbitSeoul_PreSeoul`, and t
 new root carries `BuildVersion` and all six section versions. It takes seconds
 (measured: Towers, 305 writes, about 2.8 s in and 1 s out). `Build5o.swap` moves every
 kind through the same mover, `SwapMover`, its limit that plan's chunk plus
-`Kit.SwapMover.overCap`.
+`Kit.SeoulSwap.overCap`.
 
 ## Shared constructors and the Ambient API
 

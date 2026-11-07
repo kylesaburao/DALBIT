@@ -4,7 +4,7 @@
 -- Build5o.swap("seoul", ...) takes the folder or the root model and hands it to SeoulBuild.swap
 -- (the second swap keeps the first root as the backup); Build5o.status reads "no job" before a spawn; spawn and swap
 -- refuse a kind Build5o.Kinds doesn't name. The district, garden and context kinds go through SwapMover under a meter of
--- every Parent write: the write count of a known tree, no write or stretch over that kind's plan chunk plus Kit.SwapMover.overCap, the backups and
+-- every Parent write: the write count of a known tree, no write or stretch over that kind's plan chunk plus Kit.SeoulSwap.overCap, the backups and
 -- refusals, a split Model's PrimaryPart, and a context rebuild keeping the live garden. SeoulBuild runs with the real SeoulPlan and Kit and no section modules
 -- (SeoulBuild.deps needs Studio, so the stand-in's build is buildWith with no sections).
 -- Run from the repo root:
@@ -128,8 +128,8 @@ local DISTRICT, GARDEN, CONTEXT = Build5o.Kinds.district, Build5o.Kinds.garden, 
 local BACKUP_SUFFIX = "_Pre5o"
 local PARENT, PRIMARY = "Parent", "PrimaryPart"
 local FOLDER, MODEL, PART = "Folder", "Model", "Part"
-local DISTRICT_LIMIT: number = DistrictPlan.GROUND.D.chunk + seoulKit.Kit.SwapMover.overCap
-local GARDEN_LIMIT: number = SkyGardenPlan.CHUNK + seoulKit.Kit.SwapMover.overCap
+local DISTRICT_LIMIT: number = DistrictPlan.GROUND.D.chunk + seoulKit.Kit.SeoulSwap.overCap
+local GARDEN_LIMIT: number = SkyGardenPlan.CHUNK + seoulKit.Kit.SeoulSwap.overCap
 
 local meta: any = getmetatable(Mock.new(FOLDER))
 local setProp = meta.__newindex

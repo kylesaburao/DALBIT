@@ -38,7 +38,7 @@ local SeoulBuild = Mock.load(buildSrc, "SeoulBuild", {
 	[KIT] = Kit,
 })
 
-local LIMIT: number = SeoulPlan.Root.chunk + Kit.SwapMover.overCap
+local LIMIT: number = SeoulPlan.Root.chunk + Kit.SeoulSwap.overCap
 -- what the margin is there to fit: Gust's RoofSeat, over Root.chunk by this many parts (seoul_towers_roof_seat.py)
 local ROOF_SEAT_OVER = 80
 local ROOT = SeoulNames.Root
@@ -262,7 +262,7 @@ end
 
 -- ---------------------------------------------------------------- a just-over container
 do
-	check(Kit.SwapMover.overCap >= ROOF_SEAT_OVER, "the margin fits RoofSeat's overshoot")
+	check(Kit.SeoulSwap.overCap >= ROOF_SEAT_OVER, "the margin fits RoofSeat's overshoot")
 	local top = Mock.new(MODEL)
 	local seat = fill(make(MODEL, "RoofSeat", top), LIMIT - SMALL)
 	local inner = fill(make(MODEL, "inner", seat), SMALL)

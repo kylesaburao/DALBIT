@@ -4,8 +4,9 @@
 -- the cone's circle at both ends, its neighbour's edge the same point); each ribbon's radial, slant and face normal
 -- (unit, the normal outward and at right angles to the slant and the width, the slant on the cone's surface between
 -- the two rings) and its attachment axes for each face choice; the patch's stretch (1 for a beam straight on, 1 / cos
--- of the incidence when leaning, held to the max) and its lean across the surface; the level's transparency; a cone
--- beam's fade at the lens (the level and shaft times its opacity, floored at 0 when boosted) and at its far end; each
+-- of the incidence when leaning, held to the max) and its lean across the surface; the level's transparency; the core's
+-- opacity from a head's level (zero, up to rest, rest to peak, held over 1) and the glow's from it; a beam's fade along its
+-- length to a clear far end; the width cap; a point's distance from a cone's axis, the close share and its steps; each
 -- ribbon's corner radials against its edges, its stop on a plane (no point of its far edge below the plane, one corner on
 -- it, no limit moving off it, never negative); the cone's one length, its smallest corner's; which faces a pool lands on.
 -- Run from the repo root:
@@ -132,13 +133,88 @@ check(near(ConeShape.transparency(0.4, 1), 0.4), "a full level shows the full tr
 check(near(ConeShape.transparency(0.4, 0), 1), "level 0 is invisible")
 check(near(ConeShape.transparency(0.4, 0.5), 0.7), "half a level is halfway to invisible")
 
--- ---------------------------------------------------------------- a cone beam's fade
-check(near(ConeShape.shaftTransparency(0.4, 1, 1), 0.4), "a full level with no shaft shows the full transparency")
-check(near(ConeShape.shaftTransparency(0.8, 1, 2), 0.6), "a shaft over 1 makes the lens end hotter")
-check(near(ConeShape.shaftTransparency(0.8, 0.5, 2), 0.8), "the level and the shaft multiply")
-check(near(ConeShape.shaftTransparency(0.4, 0, 2), 1), "level 0 is invisible, whatever the shaft")
-check(ConeShape.shaftTransparency(0.4, 2, 2) == 0, "a boost past full is floored at 0")
-check(ConeShape.SHAFT_END_T == 1, "the far end is fully see-through, so no far edge shows")
+-- ---------------------------------------------------------------- a beam's opacity from the level
+local REST_LEVEL, REST_T, PEAK_T = 0.2, 0.8, 0.4
+local function coreAt(level: number): number
+	return ConeShape.coreOpacity(level, REST_LEVEL, REST_T, PEAK_T)
+end
+check(coreAt(0) == 0, "level 0 gives no opacity")
+check(near(coreAt(REST_LEVEL / 2), (1 - REST_T) / 2), "under the rest level the opacity climbs linearly from 0")
+check(near(coreAt(REST_LEVEL), 1 - REST_T), "the rest level gives the rest opacity")
+check(
+	near(coreAt((REST_LEVEL + 1) / 2), ((1 - REST_T) + (1 - PEAK_T)) / 2),
+	"between the rest level and 1 the opacity climbs linearly to the peak"
+)
+check(near(coreAt(1), 1 - PEAK_T), "a full level gives the peak opacity")
+check(near(coreAt(1.8), 1 - PEAK_T), "a boosted level over 1 stays at the peak")
+check(
+	near(ConeShape.coreOpacity(0.5, 1, REST_T, PEAK_T), (1 - REST_T) / 2)
+		and near(ConeShape.coreOpacity(1, 1, REST_T, PEAK_T), 1 - PEAK_T),
+	"a rest level of 1 has no second slope to divide by"
+)
+check(near(ConeShape.glowOpacity(0.5, 0.6, 0.9), 0.5 * 0.1 / 0.4), "the glow keeps the two transparencies' ratio")
+check(ConeShape.glowOpacity(0.9, 0.9, 0) == 1, "the glow's opacity is held to 1")
+check(ConeShape.glowOpacity(0.5, 1, 0.9) == 0, "a core transparency of 1 leaves the glow nothing to scale")
+
+-- ---------------------------------------------------------------- a beam's fade along its length
+local FADE_POWER = 2
+local points = ConeShape.FADE_POINTS
+check(points[1] == 0 and points[#points] == 1, "the fade's points run from the lens to the far end")
+local rising = true
+for k = 2, #points do
+	rising = rising and points[k] > points[k - 1]
+end
+check(rising, "the fade's points rise along the length")
+check(near(ConeShape.fadeTransparency(0.6, 0, FADE_POWER), 0.4), "at the lens the fade shows the whole opacity")
+check(near(ConeShape.fadeTransparency(0.6, 0.5, FADE_POWER), 1 - 0.6 * 0.25), "halfway, a power of 2 leaves a quarter")
+check(ConeShape.fadeTransparency(0.6, 1, FADE_POWER) == ConeShape.SHAFT_END_T, "the far end is fully clear")
+check(ConeShape.SHAFT_END_T == 1, "fully clear is Roblox's top")
+check(
+	ConeShape.fadeTransparency(0.6, 0.5, FADE_POWER) > ConeShape.fadeTransparency(0.6, 0.5, 1),
+	"a power of 2 falls faster than linear"
+)
+
+-- ---------------------------------------------------------------- the width cap
+local CAP = 60
+check(
+	near(ConeShape.farWidth(R0, ANGLE, CAP / 2, CAP), 2 * ConeShape.farRadius(R0, ANGLE, CAP / 2)),
+	"under the cap the width is the cone's own diameter"
+)
+check(near(ConeShape.farWidth(R0, ANGLE, CAP, CAP), 2 * ConeShape.farRadius(R0, ANGLE, CAP)), "at the cap likewise")
+check(
+	near(ConeShape.farWidth(R0, ANGLE, 3 * CAP, CAP), 2 * ConeShape.farRadius(R0, ANGLE, CAP)),
+	"past the cap the width stops growing"
+)
+
+-- ---------------------------------------------------------------- how close the viewer is
+local function axisGap(x: number, y: number, z: number): number
+	return ConeShape.axisDistance(x, y, z, 1, 2, 3, 0, -1, 0, 10)
+end
+check(near(axisGap(4, -3, 3), 3), "beside the segment the distance is square to the axis")
+check(near(axisGap(1, -3, 3), 0), "on the segment the distance is 0")
+check(near(axisGap(1, 6, 3), 4), "behind the lens the distance is to the lens")
+check(near(axisGap(1, -11, 3), 3), "past the far end the distance is to the far end")
+check(near(axisGap(4, 6, 3), 5), "off the end and off the axis the distance is to the end")
+local NEAR, FAR, MIN, STEPS = 20, 60, 0.2, 8
+local function shareAt(distance: number): number
+	return ConeShape.closeShare(distance, NEAR, FAR, MIN)
+end
+check(shareAt(FAR) == 1 and shareAt(FAR + 1) == 1, "at or over the far distance a beam keeps its whole opacity")
+check(shareAt(NEAR) == MIN and shareAt(0) == MIN, "at or under the near distance a beam is at the least share")
+check(near(shareAt((NEAR + FAR) / 2), (MIN + 1) / 2), "between them the share climbs linearly")
+check(
+	ConeShape.closeShare(30, 30, 30, MIN) == 1 and ConeShape.closeShare(29, 30, 30, MIN) == MIN,
+	"near and far equal has no slope to divide by"
+)
+check(ConeShape.closeStep(MIN, MIN, STEPS) == 0, "the least share is step 0")
+check(ConeShape.closeStep(1, MIN, STEPS) == STEPS, "the whole share is the top step")
+check(ConeShape.closeStep(1, 1, STEPS) == STEPS, "a least share of 1 has only the top step")
+check(ConeShape.stepShare(0, MIN, STEPS) == MIN and ConeShape.stepShare(STEPS, MIN, STEPS) == 1, "the steps' ends")
+local nearestStep = true
+for step = 0, STEPS do
+	nearestStep = nearestStep and ConeShape.closeStep(ConeShape.stepShare(step, MIN, STEPS), MIN, STEPS) == step
+end
+check(nearestStep, "each step's share comes back to its own step")
 
 -- ---------------------------------------------------------------- where a ribbon stops on a plane
 local TAN = ConeShape.tanHalf(ANGLE)
