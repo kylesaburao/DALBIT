@@ -19,9 +19,9 @@ What it owns
   recessed kick and a panel joint, a Glow task strip under the top's lip, parts named TaskLight<nn>) and console
   (stage.dj_console.00n: a body with two media players, a mixer and their details), beside it on the counter top an
   open laptop on its stand on the DJ's right and headphones lying on the DJ's left (ECLIPSE's booth's, Build/Club's
-  djGear, in Kit.Detail's sizes). The trackpad is where DjgLoad's hand lands from the DJ's stand, the distances
-  ECLIPSE's DJ has to it: it stands past the counter's edge, the stand cantilevered from legs on the counter top. No
-  move touches the headphones (the gestures hold a cup to the ear), so they lie on the top at ECLIPSE's distance along
+  djGear, in Kit.Detail's sizes). The laptop and its stand sit wholly on the counter top, their DJ side DESK_EDGE_CLEAR
+  past the brass edge, and the DJ's stand ring (dj_stand_r, the archive's dj_location radius moved outward to it) keeps
+  ECLIPSE's distances from the DJ to the trackpad, where DjgLoad's hand lands. No move touches the headphones (the gestures hold a cup to the ear), so they lie on the top at ECLIPSE's distance along
   the row. Attributes
   Station and FacingYaw (the plan yaw of the station's facing azimuth). One Kit.Light.DjFront light (Kit.light names it
   DJ_FRONT) on the DJ-side face of the cabinet facet just counter-clockwise of the station's centre, lighting the DJ's
@@ -42,10 +42,12 @@ API
   rebuilds the stage from the record's openings into a fresh writer through Recorder (each part's model, source id,
   component and corners by the writer's own composition), never reading the tables' rows, and checks: every
   stage.* id built in its own models (s5's two named as s5's); the ten reveals and counters; the consoles on their
-  counters with the gear inside the archive's box; every station's laptop and headphones on its counter top, each on
-  its side of the DJ; one DJ front light per counter, on a cabinet part, facing the stage's centre; the openings inside dims.OPENINGS_INSIDE_R, cut and none overlapping another; parts per model at
+  counters with the gear inside the archive's box; every part of every station's laptop over its counter top past the
+  brass edge, its headphones likewise, each on its side of the DJ; one DJ front light per counter, on a cabinet part, facing the stage's centre; the openings inside dims.OPENINGS_INSIDE_R, cut and none overlapping another; parts per model at
   most MODEL_PART_CAP; no coplanar overlap and no overlapping volume among its parts (seoul_stadium_checks.coplanar
   and solids).
+- dj_stand_r(ctx) -> float: the plan-stud radius a DJ stands at, from the stage's centre (seoul_stadium's interface
+  djStandR, seoul_production's Spots.Counters).
 - gear_layout(console_h), desk_layout(frame), DeskFrame, Recorder, rebuild(ctx, record) and model_counts(recorder): for the
   offline test.
 
@@ -75,7 +77,6 @@ PARAPET_ID = "stage.parapet.001"
 REVEAL_ID = "stage.lighting_reveal.001"
 ROLE_COUNTER = "dj_counter"
 ROLE_CONSOLE = "dj_console"
-ROLE_STAND = "dj_location"  # the point a DJ stands on at a station
 S5_IDS = ("stage.access_lift.001", "stage.stage_service_pit.001")  # s5's: built below the street
 TRIM_ID = "house.stage.deck_trim.002"  # the stair opening's trim
 GUARD_ID = "house.stage.stair_guard.001"
@@ -191,7 +192,7 @@ GROMMET_T = 0.005         # its stand-off proud of the top
 GROMMET_GAP = 0.04        # between the console's far edge and the grommet
 
 # --- the laptop and headphones beside the console: Kit.Detail's sizes (studs) and these shares of them ---------------
-DESK_EDGE_CLEAR = 0.05    # archive metres: the stand's legs' and cups' DJ side off the counter's brass edge
+DESK_EDGE_CLEAR = 0.05    # archive metres: the laptop's and cups' DJ side off the counter's brass edge
 # ECLIPSE's DJ to its gear, which DjgLoad's hand targets are authored from. Kit.ClubLife.Gear.WorkGap and Plan.COUNTER_Z
 # are out of seoul_stadium_checks.kit_number's reach, so they stay here; the offline test holds them to gear_points'.
 ECLIPSE_WORK_GAP = 0.9    # studs: Kit.ClubLife.Gear.WorkGap
@@ -759,11 +760,10 @@ def _row_offset() -> float:
 
 
 class DeskFrame(NamedTuple):
-    """Where the desk gear goes round a console, in studs: stand_b from the console's centre toward the DJ to its stand;
-    near_b likewise to DESK_EDGE_CLEAR past the counter's brass edge at the console's centre; top_over_deck the counter
-    top over the DJ's floor; radial the console's centre from the stage's centre; edge_r the radius near_b stands on."""
+    """Where the desk gear goes round a console, in studs: near_b from the console's centre toward the DJ to
+    DESK_EDGE_CLEAR past the counter's brass edge on the console's line; top_over_deck the counter top over the DJ's
+    floor; radial the console's centre from the stage's centre; edge_r the radius near_b stands on."""
 
-    stand_b: float
     near_b: float
     top_over_deck: float
     radial: float
@@ -778,28 +778,39 @@ def trackpad_from_dj() -> tuple[float, float, float]:
     return _row_offset() + d("LAPTOP_W") / 2, ahead, ECLIPSE_COUNTER_Z + d("LAPTOP_STAND_H") + 2 * d("LAPTOP_T")
 
 
+def _laptop_near(edge_r: float) -> float:
+    """Studs along a console's line from the stage's centre to the laptop's DJ side: its corner nearest the console
+    (the row's nearest to the centre for its depth) on the radius edge_r."""
+    right = trackpad_from_dj()[0]
+    return math.sqrt(edge_r ** 2 - (right - sc.kit_detail("LAPTOP_W") / 2) ** 2)
+
+
+def _desk_edge_r(ctx: Any, counter: dict[str, Any]) -> float:
+    """The radius, studs, DESK_EDGE_CLEAR past the counter's brass edge."""
+    return ctx.studs(_geom(ctx, counter["id"])["inner_radius_m"] + EDGE_W + DESK_EDGE_CLEAR)
+
+
+def dj_stand_r(ctx: Any) -> float:
+    """The radius, plan studs, a DJ stands at: the trackpad's radius on the counter less ECLIPSE's reach to it."""
+    near = _laptop_near(_desk_edge_r(ctx, ctx.role(ROLE_COUNTER)[0]))
+    return near + sc.kit_detail("LAPTOP_D") / 4 - trackpad_from_dj()[1]
+
+
 def _laptop(frame: DeskFrame) -> list[DeskPiece]:
-    """The laptop on the DJ's right (a < 0), its trackpad at trackpad_from_dj from the stand: a stand of two legs on the
-    counter top behind the brass edge and a top reaching from them under the base, the base with its keys and trackpad,
-    the lid hinged on the far edge and open LAPTOP_OPEN, its screen toward the DJ. Each part is inset from the one it
+    """The laptop on the DJ's right (a < 0), its DJ side on _laptop_near and its trackpad trackpad_from_dj's distance
+    along the row: a stand of two legs and a top, the base with its keys and trackpad, the lid hinged on the far edge and open LAPTOP_OPEN, its screen toward the DJ. Each part is inset from the one it
     stands on, so no two share a face plane; the lid clears the base by COPLANAR_SET."""
     d = sc.kit_detail
     lw, ld, lt, seam = d("LAPTOP_W"), d("LAPTOP_D"), d("LAPTOP_T"), d("SEAM_W")
     leg, line, plate = d("HANDLE_H"), d("CLUB_LINE"), d("COPLANAR_SET")
-    right, ahead, height = trackpad_from_dj()
-    a, b = -right, frame.stand_b - ahead - ld / 4
+    right, _, height = trackpad_from_dj()
+    a, b = -right, frame.radial - _laptop_near(frame.edge_r) - ld / 2
     top = height - frame.top_over_deck
     sh = top - 2 * lt
     leg_a = lw / 2 - 2 * seam - leg / 2
-    leg_in = right - leg_a - leg / 2
-    leg_near = frame.radial - math.sqrt(frame.edge_r ** 2 - leg_in ** 2)
-    leg_far = leg_near - ld
     box = rows.SHAPE_BOX
-    leg_b = (leg_near + leg_far) / 2
-    out = [DeskPiece(C_STAND_LEG, box, a + s * leg_a, leg_b, sh / 2, leg, ld, sh, GEAR_FADER) for s in (-1, 1)]
-    top_near, top_far = b + ld / 2 - seam, leg_far - seam
-    out.append(DeskPiece(C_STAND_TOP, box, a, (top_near + top_far) / 2, sh + lt / 2, lw - 2 * seam, top_near - top_far,
-                         lt, GEAR_FADER))
+    out = [DeskPiece(C_STAND_LEG, box, a + s * leg_a, b, sh / 2, leg, ld - 4 * seam, sh, GEAR_FADER) for s in (-1, 1)]
+    out.append(DeskPiece(C_STAND_TOP, box, a, b, sh + lt / 2, lw - 2 * seam, ld - 2 * seam, lt, GEAR_FADER))
     out.append(DeskPiece(C_LAPTOP, box, a, b, sh + 3 * lt / 2, lw, ld, lt, GEAR_STEEL))
     half = ld / 2 - 2 * seam
     out.append(DeskPiece(C_LAPTOP_KEYS, box, a, b - ld / 4, top + plate / 2, lw - 2 * seam, half, plate, GEAR))
@@ -858,15 +869,12 @@ def desk_layout(frame: DeskFrame) -> list[DeskPiece]:
     return _laptop(frame) + _phones(frame.near_b)
 
 
-def _desk_frame(ctx: Any, n: int, counter: dict[str, Any], console: dict[str, Any]) -> DeskFrame:
-    """Station n's DeskFrame."""
+def _desk_frame(ctx: Any, counter: dict[str, Any], console: dict[str, Any]) -> DeskFrame:
+    """A station's DeskFrame."""
     g, cg = _geom(ctx, counter["id"]), _geom(ctx, console["id"])
-    stands = {o["metadata"][META_STATION]: o for o in ctx.role(ROLE_STAND)}
-    stand = stands[n]["geometry"]["position_m"]
     radial = math.dist(g["center_xy"], cg["center"][:2])
-    edge = g["inner_radius_m"] + EDGE_W + DESK_EDGE_CLEAR
-    return DeskFrame(ctx.studs(math.dist(stand[:2], cg["center"][:2])), ctx.studs(radial - edge),
-                     ctx.z(g["z_max"]) - ctx.z(dims.STAGE_TOP), ctx.studs(radial), ctx.studs(edge))
+    edge_r = _desk_edge_r(ctx, counter)
+    return DeskFrame(ctx.studs(radial) - edge_r, ctx.z(g["z_max"]) - ctx.z(dims.STAGE_TOP), ctx.studs(radial), edge_r)
 
 
 def _console(ctx: Any, w: Any, n: int, counter: dict[str, Any], console: dict[str, Any],
@@ -892,7 +900,7 @@ def _console(ctx: Any, w: Any, n: int, counter: dict[str, Any], console: dict[st
         else:
             w.box(px, py, pz, ctx.studs(la), ctx.studs(lb), ph, yaw, finish=finish, meta=meta, flags=flags,
                   model=model)
-    for p in desk_layout(_desk_frame(ctx, n, counter, console)):
+    for p in desk_layout(_desk_frame(ctx, counter, console)):
         px = x + p.a * u[0] + p.b * v[0]
         py = y + p.a * u[1] + p.b * v[1]
         meta = w.meta(console["id"], GROUP, p.component, MODEL_COUNTER % n)
@@ -1067,10 +1075,11 @@ def _check_counters(ctx: Any, r: Recorder) -> list[Check]:
                                        len(bad), bad))]
 
 
-def _on_counter(ctx: Any, counter: dict[str, Any], pts: Sequence[Sequence[float]]) -> bool:
+def _on_counter(ctx: Any, counter: dict[str, Any], pts: Sequence[Sequence[float]], inset: float = 0.0) -> bool:
+    """Every point over the counter's sector, at least inset archive metres out from its inner radius."""
     g = _geom(ctx, counter["id"])
     centre = _plan_centre(ctx)
-    lo, hi = ctx.studs(g["inner_radius_m"]), ctx.studs(g["outer_radius_m"])
+    lo, hi = ctx.studs(g["inner_radius_m"] + inset), ctx.studs(g["outer_radius_m"])
     mid = g["start_deg"] + g["sweep_deg"] / 2
     return (all(lo - LENGTH_TOL <= math.dist(centre, p[:2]) <= hi + LENGTH_TOL for p in pts)
             and all(abs(_wrap(_plan_deg(ctx, p) - ctx.yaw(mid))) <= g["sweep_deg"] / 2 for p in pts))
@@ -1106,8 +1115,8 @@ def _check_consoles(ctx: Any, r: Recorder) -> list[Check]:
 
 
 def _desk_ok(ctx: Any, r: Recorder, counter: dict[str, Any], console: dict[str, Any]) -> bool:
-    """The stand's legs and the headphones on the counter top, inside its sector, the rest of the laptop above the top;
-    the laptop on the right of a DJ facing the station's azimuth, the headphones on its left."""
+    """Every part of the laptop and headphones in the plan over the counter top past its brass edge and inside its sector,
+    and above the top; the laptop on the right of a DJ facing the station's azimuth, the headphones on its left."""
     mine = [p for p in r.parts if p["source"] == console["id"]]
     laptop = [c for p in mine if p["component"] in C_LAPTOP_PARTS for c in p["corners"]]
     phones = [c for p in mine if p["component"] in C_PHONES_PARTS for c in p["corners"]]
@@ -1123,9 +1132,8 @@ def _desk_ok(ctx: Any, r: Recorder, counter: dict[str, Any], console: dict[str, 
     def along(c: Sequence[float]) -> float:
         return (c[0] - x) * right[0] + (c[1] - y) * right[1]
 
-    legs = [c for p in mine if p["component"] == C_STAND_LEG for c in p["corners"]]
     above = all(c[2] >= foot - LENGTH_TOL for c in laptop + phones)
-    return (above and len(legs) > 0 and _on_counter(ctx, counter, legs + phones) and all(along(c) > 0 for c in laptop)
+    return (above and _on_counter(ctx, counter, laptop + phones, EDGE_W) and all(along(c) > 0 for c in laptop)
             and all(along(c) < 0 for c in phones))
 
 
