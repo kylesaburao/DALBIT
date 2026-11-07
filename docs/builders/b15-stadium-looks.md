@@ -2,7 +2,7 @@
 
 Area: the stadium's floor pools, the white on hits, the CO2 jets and the peak puffs, as they read to the eye. Files in play: `Kit.ShowVenues.hanmadang.Beams` (Patch values) and `.Blasts`, `StadiumBlasts`, `StadiumBlastsPlan`, `ClubBlasts`, `VenueColours`. Off limits: `MomentRing` and related (b4), the laser looks (b5, b14), Bloom, Palette, Lighting. Earlier state: `b6-club.md`, `b6-cones.md`.
 
-Worktree: `<session scratchpad>/b15/wt`, branch `b15-looks`.
+Closed: no worktree.
 
 ## Live on main
 - Item 83: `PatchT` 0.45 (c949aca4). The compiler doesn't read it.
@@ -19,6 +19,7 @@ Worktree: `<session scratchpad>/b15/wt`, branch `b15-looks`.
 - Jets alone, three or four forces: no glow, and no columns seen from either view, at ages 2.0 and 1.2 s. Whether the jets were showing wasn't read.
 - `LightEmission` 0.3 on the puffs: no white, a violet haze, but about 65% of the frame across from the floor. The sky had darkened by then, so those captures aren't like for like.
 
-## Open
-- Item 78's jets: at `Size` {2, 8}, `Brightness` 1, `LightInfluence` 0.2 (409623e7), Play Z shows a few small white puffs on the stage wall from the floor and nothing from the raised view, with all 18 emitters on. `Rate` is still 45. Whether to go further is the user's answer.
-- Item 83: a floor pool at a full level hasn't been captured. Play Z reached T 0.497 at BigRoom 116.53, but the Pause landed at T 0.648.
+## Closed (the user asked to close this up)
+- Item 78's jets: `Blasts.Co2` `Size` {2, 8}, `Brightness` 1, `LightInfluence` 0.2, and `Rate` is ECLIPSE's (cf2567b0). Not seen in Play at this rate.
+- Item 83: a floor pool at a full level was never captured. The closest read was T 0.648, a faint red wash at night.
+- The moment stays as it is, by the user's choice.
