@@ -2,8 +2,9 @@
 -- The STAFF panel's controls (brief 54 items 7 and 9; README section 15): what the rail and the detail pane are drawn
 -- from, through the shared components (HudChips, HudText) and laid out by StaffLayout.flow. Every chip and pill is
 -- sized from its measured label (ui.width: HudText's measure) plus ChipPaddingX each side, ChipHeight tall, RowGap apart,
--- wrapping to a new row in the pane's content width (ui.paneW) rather than squeezing; a label wider than the column is
--- cut short at its end, so no label passes its control's edge. Measuring yields: build at start, never per frame.
+-- wrapping to a new row in the pane's content width (ui.paneW) rather than squeezing; only a label wider than the
+-- column is cut short at its end (StaffLayout.flow's clipped), so no label passes its control's edge. Measuring
+-- yields: build at start, never per frame.
 --   PanelControls.Kind.<k>         Setting (an outlined chip; selected: the full ring and a light fill) or Action (a
 --                                  filled pill: a one-shot action; lit while what it started runs)
 --   PanelControls.page(ui, parent) -> Frame   a category's controls, its groups SectionGap apart; hidden until shown
@@ -19,8 +20,9 @@
 --                                  a press (or choice.choose(i)) chooses it and calls onChoose(i)
 --   PanelControls.title(ui, parent, text, px) -> TextLabel   a title at px (the Panel's RailTitleTextSize or
 --                                  PaneTitleTextSize), Primary
---   PanelControls.close(ui, parent, icons) -> Chip   the close button: a Square chip, HudIcons' plus turned to a cross,
---                                  at its parent's right, centred on its height (its press is the caller's)
+--   PanelControls.close(ui, parent, icons) -> Chip   the close button: a Square chip, HudIcons' plus with each stroke
+--                                  turned an eighth of a turn to a cross, at its parent's right, centred on its height
+--                                  (its press is the caller's)
 --   PanelControls.row(ui, parent, height) -> Row   a row button `height` tall, fully round, ChipPaddingX inside, its
 --                                  ring (Lit) shown only while selected; PanelControls.selectRow(ui, row, on)
 --   PanelControls.list(ui, parent, opts) -> List   list rows (tracks, acts) CategoryHeight tall, RailGap apart: the
@@ -67,7 +69,7 @@ export type Choice = { chips: { PanelUi.Chip }, index: () -> number, choose: (in
 local CLEAR = 1 -- a face fully clear
 local ROUND = UDim.new(0.5, 0) -- a corner half the height: fully round ends
 local HALF = 0.5 -- centred on the cross axis
-local CROSS_TURN = 45 -- degrees: HudIcons' plus turned an eighth of a turn is the close button's cross
+local CROSS_TURN = 45 -- degrees: HudIcons' plus strokes turned an eighth of a turn are the close button's cross
 
 -- a frame of rows stacked `gap` apart, as tall as they are, the next in order under parent
 local function stack(ui: PanelUi.Ui, parent: Instance, gap: number): Frame
@@ -166,6 +168,10 @@ local function placed(
 		chip.root.AutomaticSize = Enum.AutomaticSize.None
 		chip.root.Size = UDim2.fromOffset(rect.w, rect.h)
 		chip.root.Position = UDim2.fromOffset(rect.x + shift, rect.y)
+		-- a label that fits by its measure is never cut short: under the panel's UIScale its text draws at a scaled
+		-- size whose width can pass the scaled measure by a fraction of a px, which would ellipsize a box sized exactly
+		-- to it; that fraction lies inside ChipPaddingX. Only a label wider than the column is cut short at its end.
+		chip.label.TextTruncate = if rect.clipped then Enum.TextTruncate.AtEnd else Enum.TextTruncate.None
 		out[i] = chip
 	end
 	frame.Parent = parent
@@ -259,8 +265,16 @@ function PanelControls.close(ui: PanelUi.Ui, parent: Instance, icons: HudIconsAp
 	chip.root.AnchorPoint = Vector2.new(1, HALF)
 	chip.root.Position = UDim2.fromScale(1, HALF)
 	local icon = chip.icon
-	if icon ~= nil then
-		icon.Rotation = CROSS_TURN
+	if icon == nil then
+		warn("PanelControls.close: the chip drew no icon, so the close button shows no cross")
+		return chip
+	end
+	-- each stroke turned about its own centre (both of the plus's strokes are centred on the icon's); the icon frame's
+	-- own Rotation doesn't show on its strokes in Play, so the plus would stay upright
+	for _, stroke in icon:GetChildren() do
+		if stroke:IsA("GuiObject") then
+			stroke.Rotation += CROSS_TURN
+		end
 	end
 	return chip
 end

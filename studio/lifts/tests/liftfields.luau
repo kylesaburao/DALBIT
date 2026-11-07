@@ -586,17 +586,17 @@ test("check: the three banks pass LiftTowers.check alongside the five below and 
 end)
 
 test(
-	"chips: each tower's lobby and sky deck in the Towers group, figure and English name, then the levels below",
+	"chips: each tower's lobby and sky deck in the Towers group, the tower's and the floor's English names, then the levels below",
 	function()
 		local _, chips = LiftTowerRows.seoul(towersPlan(true), SEOUL_CFG)
 		for k, t in FIX do
 			local lobby, sky = chips[2 * k - 1], chips[2 * k]
 			eq(lobby.key, t.key .. "_Lobby", t.key .. "'s lobby chip")
 			eq(lobby.group, TOWERS, t.key .. "'s lobby group")
-			eq(lobby.label, "L LOBBY", t.key .. "'s lobby text")
+			eq(lobby.label, t.en .. " LOBBY", t.key .. "'s lobby text")
 			eq(sky.key, t.key .. "_SkyFloor", t.key .. "'s sky chip")
 			eq(sky.group, TOWERS, t.key .. "'s sky group")
-			eq(sky.label, t.storey .. " SKY DECK", t.key .. "'s sky text")
+			eq(sky.label, t.en .. " SKY DECK", t.key .. "'s sky text")
 			eq(sky.x, t.tpX, t.key .. "'s sky landing x")
 			eq(sky.y, t.dirY, t.key .. "'s sky landing y")
 			near(sky.z, ROOT_Z + t.skyZ, t.key .. "'s sky landing z")
@@ -840,16 +840,16 @@ test("terrace: the floors go Lobby, Terrace, SkyFloor, and the directory lists t
 	end
 end)
 
-test("terrace: the chips are L LOBBY, 3 TERRACE and <storey> SKY DECK, tower by tower", function()
+test("terrace: the chips are <tower> LOBBY, <tower> TERRACE and <tower> SKY DECK, tower by tower", function()
 	local _, chips = LiftTowerRows.seoul(towersPlan(true, true), SEOUL_CFG)
 	for k, t in FIX do
 		local lobby, terrace, sky = chips[3 * k - 2], chips[3 * k - 1], chips[3 * k]
-		eq(lobby.label, "L LOBBY", t.key .. "'s lobby chip")
+		eq(lobby.label, t.en .. " LOBBY", t.key .. "'s lobby chip")
 		eq(terrace.key, t.key .. "_Terrace", t.key .. "'s terrace chip key")
 		eq(terrace.group, TOWERS, t.key .. "'s terrace chip group")
-		eq(terrace.label, TERRACE_STOREY .. " TERRACE", t.key .. "'s terrace chip")
+		eq(terrace.label, t.en .. " TERRACE", t.key .. "'s terrace chip")
 		near(terrace.z, ROOT_Z + TERRACE_Z, t.key .. "'s terrace landing z")
-		eq(sky.label, t.storey .. " SKY DECK", t.key .. "'s sky chip")
+		eq(sky.label, t.en .. " SKY DECK", t.key .. "'s sky chip")
 	end
 end)
 

@@ -34,7 +34,12 @@
 --     phone mode: true on a touch-first device (touchFirst, the caller's reading of its input) or when isPhone says
 --     the footprint doesn't fit.
 --   StaffLayout.inset(rect, pad) -> Rect   rect less pad on every side (never below zero)
--- Types: Rect, Chip, Flow, Band, RailGroup, RailGroupBands, RailBands, Screen, Disc, Values, Column, Frame.
+--   StaffLayout.scroll(columnH, contentH, pad, fadeH) -> Scroll
+--     a column's scrolling view: while its content and pad over and under it fit columnH, the view is the whole column
+--     and nothing scrolls. A taller content scrolls: the view stops pad above the column's foot (its bottom inset, as
+--     on every other side), the fade (fadeH tall) stands at the view's foot, and the canvas holds pad over the content
+--     and fadeH under it, so the last line scrolls clear of the fade.
+-- Types: Rect, Chip, Flow, Band, RailGroup, RailGroupBands, RailBands, Screen, Disc, Values, Column, Frame, Scroll.
 -- ModuleScript at ReplicatedStorage.DalbitSky.StaffLayout. Mirror of studio/sky/client/StaffLayout.luau in the project
 -- folder.
 local StaffLayout = {}
@@ -70,6 +75,9 @@ export type Column = { rect: Rect, content: Rect }
 -- the panel's box on the screen, its columns in the panel (nil when not shown), whether the pane stands left of the
 -- rail (desktop open) and whether the pane shows its back chip (phone open)
 export type Frame = { panel: Rect, rail: Column?, pane: Column?, paneLeft: boolean, back: boolean }
+-- a column's scrolling view: the view's height from the column's top, the canvas's height, the canvas's padding under
+-- the content, and whether it scrolls (its fade shown)
+export type Scroll = { viewH: number, canvasH: number, padBottom: number, scrolls: boolean }
 
 function StaffLayout.flow(widths: { number }, contentW: number, gap: number, padX: number, height: number): Flow
 	local rects: { Chip } = {}
@@ -118,6 +126,13 @@ function StaffLayout.inset(rect: Rect, pad: number): Rect
 		w = math.max(0, rect.w - pad * 2),
 		h = math.max(0, rect.h - pad * 2),
 	}
+end
+
+function StaffLayout.scroll(columnH: number, contentH: number, pad: number, fadeH: number): Scroll
+	if contentH + 2 * pad <= columnH then
+		return { viewH = columnH, canvasH = contentH + 2 * pad, padBottom = pad, scrolls = false }
+	end
+	return { viewH = math.max(0, columnH - pad), canvasH = pad + contentH + fadeH, padBottom = fadeH, scrolls = true }
 end
 
 -- from the disc's screen edge to the panel's near edge
