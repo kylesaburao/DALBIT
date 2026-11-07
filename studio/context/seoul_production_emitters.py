@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""Seoul 2100 (brief 51 items 43, 44, 46, 49, 58, 62 and 70): the stadium's new laser sets and the shapes' anchors, as
+geometry. Pure Python over values passed in (plan studs, plan degrees counter-clockwise from +x, z over the street); the
+glue that reads the plan and Kit is seoul_production_laserrows.layout (the sets) and seoul_production_client (the
+anchors).
+
+The rules
+- A set stands evenly round a ring about the floor's centre, numbered counter-clockwise from its first azimuth, so a
+  set's runs and half-turn partners follow its numbers. A lens faces OUTWARD (its yaw its azimuth) or INWARD.
+- A set's neighbour groups (Kit's Cluster rule Run): runs of ClusterSize neighbours in number order, keyed
+  RUN_KEY % (the set's name in lower case, the run's number from 1).
+- The ring rig's gaps: each radial band between two neighbouring ring bands, cut at every azimuth a cross member or a
+  hanger stands over; what is left is the band's clear windows. A member's footprint is its plan rectangle (a level
+  member A to B, W wide); a hanging member (A over B) is the square that holds its section turned any way (side the
+  section's diagonal). A window's Z: Built is the higher of its two rings' tops as built (ZMax), the plane a beam has
+  cleared both rings at; Lowest is that less the ripple's travel, both rings at the wave's trough. A window that would
+  cross azimuth 0 is cut there, so every window runs From < To inside one turn.
+- The stage point: over the floor's centre, midway up the clear volume from the clearance plane to the rings' lowest
+  reach (the lowest underside, ZMin, at the ripple's trough).
+- The stands: the concourse roof's band about the floor's centre, from the first inner wall out to the glazing and
+  from the roof's top to the drum's top; a band that doesn't run outward and upward is refused.
+
+API
+    OUTWARD, INWARD                       a lens's yaw off its azimuth
+    share_between(a, b, share) -> float   a + share of the way to b
+    azimuth(centre, p) -> degrees in [0, 360)
+    ring(centre, radius, z, first, count, facing, tilt) -> [emitter]   {Position (x, y, z), Azimuth, Yaw, Tilt}
+    grid_phase(azimuths, count, tol) -> degrees in [0, step): the grid every azimuth stands on, within tol degrees
+                                          (ValueError when one is off)
+    run_keys(name, count, size) -> [key]  each emitter's run key, in number order
+    unit_footprint(emitter, size) -> polygon   a unit's plan rectangle (size x along its yaw)
+    member_footprint(member) -> polygon   a cross member's or hanger's plan footprint {A, B, W, H}
+    angular_extent(poly, centre, r0, r1) -> (lo, hi) or None   the azimuths poly covers inside the band r0..r1
+    free_windows(blocked) -> [(from, to)]   the azimuths of a turn left by blocked (lo, hi) intervals
+    ring_gaps(rings, members, travel) -> [gap]   {InnerR, OuterR, From, To, Z {Built, Lowest}}: every clear window
+    sector(centre, r0, r1, a0, a1, step) -> polygon   an annular sector, its arcs sampled at least every step degrees
+    segment_gap(poly, a, b) -> studs      a convex polygon to a segment's distance, 0 when they meet
+    stage_z(ceiling_z, rings, travel) -> z
+    stands(wall_r, glazing_r, roof_z, drum_z) -> {InnerR, OuterR, ZMin, ZMax}   (ValueError when it inverts)
+Run its test from the repo root: python3 studio/context/tests/seoul_production_emitters_test.py
+"""
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import seoul_production_monitors as monitors  # noqa: E402  (its convex gap)
+import seoul_stadium_geom as geom  # noqa: E402
+
+MODULE = "seoul_production_emitters"
+FULL_TURN = 360.0
+HALF_TURN = 180.0
+OUTWARD, INWARD = 0.0, HALF_TURN
+RUN_KEY = "%s.%d"
+HALF = 0.5         # the middle of an interval
+
+
+def share_between(a, b, share):
+    """The module docstring's share_between."""
+    return a + share * (b - a)
+
+
+def azimuth(centre, p):
+    """The module docstring's azimuth."""
+    return math.degrees(math.atan2(p[1] - centre[1], p[0] - centre[0])) % FULL_TURN
+
+
+def _signed(deg):
+    """An angle in [-HALF_TURN, HALF_TURN)."""
+    return (deg + HALF_TURN) % FULL_TURN - HALF_TURN
+
+
+def ring(centre, radius, z, first, count, facing, tilt):
+    """The module docstring's ring."""
+    out = []
+    for k in range(count):
+        a = (first + k * FULL_TURN / count) % FULL_TURN
+        p = (centre[0] + radius * math.cos(math.radians(a)), centre[1] + radius * math.sin(math.radians(a)), z)
+        out.append(dict(Position=p, Azimuth=a, Yaw=(a + facing) % FULL_TURN, Tilt=tilt))
+    return out
+
+
+def grid_phase(azimuths, count, tol):
+    """The module docstring's grid_phase: tol the degrees an azimuth may stand off the grid."""
+    step = FULL_TURN / count
+    phase = azimuths[0] % step
+    off = [a for a in azimuths if min((a - phase) % step, step - (a - phase) % step) > tol]
+    if len(off) > 0:
+        raise ValueError("%s: %d azimuths off the %g-degree grid at %g: %r" % (MODULE, len(off), step, phase, off[:3]))
+    return phase
+
+
+def run_keys(name, count, size):
+    """The module docstring's run_keys."""
+    if count % size != 0:
+        raise ValueError("%s: %s's %d emitters don't fall into runs of %d" % (MODULE, name, count, size))
+    return [RUN_KEY % (name.lower(), k // size + 1) for k in range(count)]
+
+
+def unit_footprint(emitter, size):
+    """The module docstring's unit_footprint."""
+    p = emitter["Position"]
+    return geom.rect(p[0], p[1], size[0], size[1], emitter["Yaw"])
+
+
+def member_footprint(member):
+    """The module docstring's member_footprint."""
+    a, b = member["A"], member["B"]
+    run = math.hypot(b[0] - a[0], b[1] - a[1])
+    if run <= geom.LENGTH_EPS:
+        side = math.hypot(member["W"], member["H"])
+        return geom.rect(a[0], a[1], side, side, 0.0)
+    yaw = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+    return geom.rect((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, run, member["W"], yaw)
+
+
+def _circle_hits(p, q, centre, r):
+    """Where the segment p..q crosses the circle of radius r about centre."""
+    dx, dy = q[0] - p[0], q[1] - p[1]
+    fx, fy = p[0] - centre[0], p[1] - centre[1]
+    a, b, c = dx * dx + dy * dy, 2 * (fx * dx + fy * dy), fx * fx + fy * fy - r * r
+    disc = b * b - 4 * a * c
+    if a <= 0 or disc < 0:
+        return []
+    root = math.sqrt(disc)
+    ts = ((-b - root) / (2 * a), (-b + root) / (2 * a))
+    return [(p[0] + t * dx, p[1] + t * dy) for t in ts if 0 <= t <= 1]
+
+
+def angular_extent(poly, centre, r0, r1):
+    """The module docstring's angular_extent: lo in [0, 360), hi past lo by under a half turn."""
+    points = [p for p in poly if r0 <= math.hypot(p[0] - centre[0], p[1] - centre[1]) <= r1]
+    for i, p in enumerate(poly):
+        q = poly[(i + 1) % len(poly)]
+        points += _circle_hits(p, q, centre, r0) + _circle_hits(p, q, centre, r1)
+    if len(points) == 0:
+        return None
+    mx = sum(p[0] for p in poly) / len(poly)
+    my = sum(p[1] for p in poly) / len(poly)
+    ref = azimuth(centre, (mx, my))
+    offs = [_signed(azimuth(centre, p) - ref) for p in points]
+    lo = (ref + min(offs)) % FULL_TURN
+    return lo, lo + max(offs) - min(offs)
+
+
+def free_windows(blocked):
+    """The module docstring's free_windows: intervals (lo, hi), lo in [0, 360), hi past lo; each cut at 360."""
+    parts = []
+    for lo, hi in blocked:
+        if hi > FULL_TURN:
+            parts += [(lo, FULL_TURN), (0.0, hi - FULL_TURN)]
+        else:
+            parts.append((lo, hi))
+    out, at = [], 0.0
+    for lo, hi in sorted(parts):
+        if lo > at:
+            out.append((at, lo))
+        at = max(at, hi)
+    if at < FULL_TURN:
+        out.append((at, FULL_TURN))
+    return out
+
+
+def ring_gaps(rings, members, travel):
+    """The module docstring's ring_gaps, band by band outward, each band's windows counter-clockwise."""
+    bands = sorted(rings, key=lambda r: r["InnerR"])
+    feet = [member_footprint(m) for m in members]
+    out = []
+    for a, b in zip(bands, bands[1:]):
+        r0, r1 = a["OuterR"], b["InnerR"]
+        if r1 <= r0:
+            continue
+        centre = a["Centre"]
+        blocked = [e for e in (angular_extent(f, centre, r0, r1) for f in feet) if e is not None]
+        built = max(a["ZMax"], b["ZMax"])
+        for lo, hi in free_windows(blocked):
+            out.append(dict(InnerR=r0, OuterR=r1, From=lo, To=hi, Z=dict(Built=built, Lowest=built - travel)))
+    return out
+
+
+def sector(centre, r0, r1, a0, a1, step):
+    """The module docstring's sector: the outer arc a0 to a1, then the inner arc back."""
+    n = max(1, math.ceil((a1 - a0) / step))
+    angles = [math.radians(a0 + (a1 - a0) * k / n) for k in range(n + 1)]
+    outer = [(centre[0] + r1 * math.cos(t), centre[1] + r1 * math.sin(t)) for t in angles]
+    inner = [(centre[0] + r0 * math.cos(t), centre[1] + r0 * math.sin(t)) for t in reversed(angles)]
+    return outer + inner
+
+
+def _crosses(p, q, a, b):
+    def side(o, s, t):
+        return (s[0] - o[0]) * (t[1] - o[1]) - (s[1] - o[1]) * (t[0] - o[0])
+    return side(p, q, a) * side(p, q, b) <= 0 and side(a, b, p) * side(a, b, q) <= 0
+
+
+def segment_gap(poly, a, b):
+    """The module docstring's segment_gap."""
+    if geom.inside_convex(poly, a, 0.0) or any(_crosses(poly[i], poly[(i + 1) % len(poly)], a, b)
+                                                for i in range(len(poly))):
+        return 0.0
+    return monitors.gap(poly, [a, b])
+
+
+def stage_z(ceiling_z, rings, travel):
+    """The module docstring's stage_z."""
+    return share_between(ceiling_z, min(r["ZMin"] for r in rings) - travel, HALF)
+
+
+def stands(wall_r, glazing_r, roof_z, drum_z):
+    """The module docstring's stands: wall_r the first inner wall's radius, glazing_r the glazing's, roof_z the
+    concourse roof's top, drum_z the drum's top."""
+    if wall_r >= glazing_r or roof_z >= drum_z:
+        raise ValueError("seoul_production_emitters: the stands' band inverts (r %r to %r, z %r to %r)"
+                         % (wall_r, glazing_r, roof_z, drum_z))
+    return dict(InnerR=wall_r, OuterR=glazing_r, ZMin=roof_z, ZMax=drum_z)
