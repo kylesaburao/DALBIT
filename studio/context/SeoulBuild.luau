@@ -16,7 +16,7 @@
 --     <Root><SeoulNames.BackupSuffix> (refusing an existing backup) and built takes its place. It refuses a built root
 --     already in the DataModel and a Workspace holding more than one root, so there is never a duplicate. The result
 --     is the same tree with the same names; a Model it splits keeps its PrimaryPart.
--- The move is SwapMover's. Its limit is Root.chunk + Kit.SwapMover.overCap parts: no single write and no stretch between
+-- The move is SwapMover's. Its limit is Root.chunk + Kit.SeoulSwap.overCap parts: no single write and no stretch between
 -- yields moves more, across both trees of a swap, and each tree is scanned once, before anything moves.
 -- ModuleScript at ServerStorage.DalbitContext.SeoulBuild. Mirror of studio/context/SeoulBuild.luau in the project
 -- folder.
@@ -126,7 +126,7 @@ local function roots(): { Instance }
 end
 
 function SeoulBuild.swap(built: Model): Model
-	local limit = require("./SeoulPlan").Root.chunk + requireKit().SwapMover.overCap
+	local limit = require("./SeoulPlan").Root.chunk + requireKit().SeoulSwap.overCap
 	assert(not built:IsDescendantOf(game), `SeoulBuild.swap: the new {SeoulNames.Root} must be outside the DataModel`)
 	local live = roots()
 	assert(#live <= 1, `SeoulBuild.swap: Workspace holds {#live} {SeoulNames.Root} models; keep one before a swap`)

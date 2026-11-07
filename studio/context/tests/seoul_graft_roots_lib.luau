@@ -17,7 +17,7 @@
 --   Lib.garden(ctx, tree) -> Model: SkyGarden.build's model, in a new unparented Folder.
 --   Lib.districtName(ctx, tree) -> string: the district root's name, from Kit.Lifts' street lobby path.
 --   Lib.districtCap(tree), Lib.gardenCap(tree) -> number: DistrictPlan.GROUND.D.chunk and SkyGardenPlan.CHUNK.
---   Lib.overCap(ctx, tree) -> number: Kit.SwapMover.overCap.
+--   Lib.overCap(ctx, tree) -> number: Kit.SeoulSwap.overCap.
 --   Lib.measured(root, Snapshot) -> { rows, parts, lights, locked }.
 local Lib = {}
 
@@ -261,7 +261,7 @@ local function kitOf(ctx: any, tree: Tree): any
 end
 
 function Lib.overCap(ctx: any, tree: Tree): number
-	return kitOf(ctx, tree).SwapMover.overCap
+	return kitOf(ctx, tree).SeoulSwap.overCap
 end
 
 function Lib.districtName(ctx: any, tree: Tree): string
