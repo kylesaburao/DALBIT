@@ -28,10 +28,14 @@ with a log, before every merge) runs every offline suite in turn: each test
 file under a `tests` directory whose header names its command
 (`-- luau studio/...`, `# sh studio/...`, an indented `python3 studio/...` in
 a docstring, or "Run from the repo root: <command>"). A new suite joins by
-writing its command in its header. It prints `PASS <name> (<last line>)` or
+writing its command in its header; a test with no command is run by another
+suite's script, is a Studio script, or is a tool run by hand (`eclipse_proofs.sh`
+and its two dumps, whose header reads `Usage:` or `Run by:` first). It prints `PASS <name> (<last line>)` or
 `FAIL <name>` with the tail of the output, then `DONE <n> passed, <m> failed`,
 and exits nonzero on a failure. `--list` names the suites; `--only` and
-`--skip` pick them by name or part of it. A suite that fails on main for a
+`--skip` pick them by name or part of it; `python3 studio/gates/which_suites.py
+[<base-ref>]` lists the suites a diff's files and Kit fields reach, as a ready
+`--only` line. A suite that fails on main for a
 reason outside the task goes in the script's `KNOWN` table with the reason
 (printed `KNOWN`, not failing the run) until its fix lands. Suites run in
 parallel on one machine-wide pool of thread slots, `/private/tmp/moonlight-full-suite.lock`

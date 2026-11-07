@@ -152,15 +152,14 @@ local function conesOf(b: VenueBeams.Beams, floorY: number?): StadiumCones.Value
 	if not VenueBeams.hasCones(b) or floorY == nil then
 		return nil
 	end
-	local angle, count, reach, refresh, step, brightness =
-		b.headAngle, b.coneBeams, b.coneReach, b.coneRefresh, b.coneStep, b.coneBrightness
+	local angle, reach, refresh, step, brightness =
+		b.headAngle, b.coneReach, b.coneRefresh, b.coneStep, b.coneBrightness
 	local coreT, glowT, glowWidth, glowTexture = b.coneCoreT, b.coneGlowT, b.coneGlowWidth, b.coneGlowTexture
 	local look = coneLookOf(b)
 	local patchT, patchBrightness, haloScale, lift, thick, stretchMax =
 		b.patchT, b.patchBrightness, b.patchHaloScale, b.patchLift, b.patchThick, b.patchStretchMax
 	if
 		angle == nil
-		or count == nil
 		or reach == nil
 		or refresh == nil
 		or step == nil
@@ -181,7 +180,6 @@ local function conesOf(b: VenueBeams.Beams, floorY: number?): StadiumCones.Value
 	end
 	return {
 		angle = angle,
-		count = count,
 		reach = reach,
 		refresh = refresh,
 		step = step,
