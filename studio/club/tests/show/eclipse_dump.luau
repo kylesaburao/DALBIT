@@ -9,6 +9,7 @@
 --     FRAMES: the laser ray count and a hash of the rays' x, y and intensity, from RoomShow.evaluate at SAMPLE_RATE;
 --     OUTPUT: a hash of RoomShow's whole output over the same samples (context, lasers, architecture, wash, strobe,
 --     atmosphere).
+-- Every hash step's operand stays where % is exact, so the plain interpreter and native code print the same text.
 -- It does not cover reduced motion, forced scenes, the moving heads' evaluate or what the Roblox renderers do with these
 -- values. It compares nothing itself: it exits nonzero only on an error, and ends with DONE. To run it alone, from the
 -- repo root, give luau_bundle.py this file and the sources `kit studio/npc/tests/kit.luau`.
@@ -29,6 +30,9 @@ local Kit, Plan = require("../KitShim")(kitSrc, stubsSrc)
 local SAMPLE_RATE = 10 -- samples a second of song time
 local HASH_MOD = 2147483647
 local HASH_BASE = 31
+-- Below this magnitude, x % HASH_MOD has an exact product; past it, native code and the VM round that product differently.
+local HASH_EXACT = 2 ^ 53 - HASH_MOD
+local NUMBER_TEXT = "%.17g"
 local RAY_SCALE = 1e6
 local RAY_Y_WEIGHT = 7
 local RAY_INTENSITY_WEIGHT = 13
@@ -57,14 +61,28 @@ local function canon(v: any): string
 		end
 		return "{" .. table.concat(out, ",") .. "}"
 	elseif type(v) == "number" then
-		return string.format("%.17g", v)
+		return string.format(NUMBER_TEXT, v)
 	elseif type(v) == "function" then
 		return "fn"
 	end
 	return tostring(v)
 end
 
--- h folded with v's whole value: table keys in sorted order, numbers to OUTPUT_SCALE, strings byte by byte
+-- h folded with s, byte by byte
+local function foldText(h: number, s: string): number
+	for i = 1, #s do
+		h = (h * HASH_BASE + string.byte(s, i)) % HASH_MOD
+	end
+	return h
+end
+
+-- h folded with the integer n, which is below HASH_EXACT in magnitude
+local function foldInteger(h: number, n: number): number
+	return (h * HASH_BASE + n % HASH_MOD) % HASH_MOD
+end
+
+-- h folded with v's whole value: table keys in sorted order, strings byte by byte, numbers to OUTPUT_SCALE, or by their
+-- NUMBER_TEXT when the scaled number passes HASH_EXACT
 local function digest(h: number, v: any): number
 	local kind = type(v)
 	if kind == "table" then
@@ -73,19 +91,34 @@ local function digest(h: number, v: any): number
 		end
 		return h
 	elseif kind == "string" then
-		for i = 1, #v do
-			h = (h * HASH_BASE + string.byte(v, i)) % HASH_MOD
-		end
-		return h
+		return foldText(h, v)
 	end
 	local n = TOKEN_OTHER
 	if kind == "number" then
 		local finite = v == v and v ~= math.huge and v ~= -math.huge
 		n = if finite then math.floor(v * OUTPUT_SCALE) else TOKEN_NONFINITE
+		if math.abs(n) >= HASH_EXACT then
+			return foldText(h, string.format(NUMBER_TEXT, v))
+		end
 	elseif kind == "boolean" then
 		n = if v then TOKEN_TRUE else TOKEN_FALSE
 	end
-	return (h * HASH_BASE + n) % HASH_MOD
+	return foldInteger(h, n)
+end
+
+-- h folded with a ray's x, y and intensity as one weighted sum, or by their NUMBER_TEXT when the sum passes HASH_EXACT
+-- (or is NaN, which also fails the comparison)
+local function foldRay(h: number, ray: any): number
+	local x = math.floor(ray.x * RAY_SCALE)
+	local y = RAY_Y_WEIGHT * math.floor(ray.y * RAY_SCALE)
+	local level = RAY_INTENSITY_WEIGHT * math.floor(ray.intensity * RAY_SCALE)
+	local sum = x + y + level
+	if math.abs(sum) < HASH_EXACT then
+		return foldInteger(h, sum)
+	end
+	h = foldText(h, string.format(NUMBER_TEXT, ray.x))
+	h = foldText(h, string.format(NUMBER_TEXT, ray.y))
+	return foldText(h, string.format(NUMBER_TEXT, ray.intensity))
 end
 
 local function warnLine(m: string)
@@ -132,10 +165,7 @@ for _, key in Kit.Sound.Party.Eclipse do
 			RoomShow.evaluate(r, song, inputs)
 			for _, f in r.output.lasers do
 				for _, ray in f.rays do
-					local x = math.floor(ray.x * RAY_SCALE)
-					local y = RAY_Y_WEIGHT * math.floor(ray.y * RAY_SCALE)
-					local level = RAY_INTENSITY_WEIGHT * math.floor(ray.intensity * RAY_SCALE)
-					rays = (rays * HASH_BASE + x + y + level) % HASH_MOD
+					rays = foldRay(rays, ray)
 					n += 1
 				end
 			end
