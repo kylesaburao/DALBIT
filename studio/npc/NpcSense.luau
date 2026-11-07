@@ -9,7 +9,9 @@
 --   NpcSense.nearBodies(cfg, M, self, p) -- the bodies (NpcSense.Body) within Look of p on its level (within
 --                                        -- AgentHeight), but self
 --   NpcSense.bodies(npc)                 -- where every other body stands: the tagged bodies and walkers (for a cfg with
---                                        -- Manners) and the players' characters, npc's own model left out
+--                                        -- Manners), else the bodies in cfg.CrowdFolders (for a cfg that names them: a
+--                                        -- show venue's), and the players' characters, npc's own model left out
+--   NpcSense.folderBodies(folders, self) -- where each model with a root in folders stands, self left out
 --   NpcSense.crowdZones(M)               -- the crowd zones' world boxes (NpcSense.Zone), at most ZoneRefresh old
 --   NpcSense.probe(feet, dir, cfg, M)    -- the free distance from feet along dir (flat, unit) to the first solid
 --                                        -- within Probe, past bodies; nil when none
@@ -167,6 +169,19 @@ function NpcSense.nearBodies(cfg: Cfg, M: Manners, self: Model, p: Vector3): { B
 	return out
 end
 
+function NpcSense.folderBodies(folders: { Instance }, self: Instance): { Vector3 }
+	local out = {}
+	for _, folder in folders do
+		for _, model in folder:GetChildren() do
+			local root = if model ~= self then model:FindFirstChild(NAMES.Root) else nil
+			if root ~= nil and root:IsA(NAMES.Part) then
+				table.insert(out, (root :: BasePart).Position)
+			end
+		end
+	end
+	return out
+end
+
 function NpcSense.bodies(npc: Npc): { Vector3 }
 	local cfg = npc.cfg
 	local out = {}
@@ -178,6 +193,8 @@ function NpcSense.bodies(npc: Npc): { Vector3 }
 				end
 			end
 		end
+	elseif cfg.CrowdFolders ~= nil then
+		out = NpcSense.folderBodies(cfg.CrowdFolders, npc.model)
 	end
 	for _, root in NpcCast.playerRoots(cfg) do
 		table.insert(out, root.Position)
