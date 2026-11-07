@@ -7,8 +7,8 @@
 --       its frames at 60 a second;
 --     writes(opts, scripts, reversed?) and baseWrites(opts): every write of a run; openLog() and closeLog() around a
 --       test's own run;
---     the log filters and checks the parts share (offHaze, offStick, offLens, hazeWrites, sameLogs, byFrame, isLoop,
---       poseCount), the Kit views (withShow, withHeads, KIT_TODAY, ROOM_OFF, ROOM_ON), the rig's values (TRACK_CLUB,
+--     the log filters and checks the parts share, over RaveRoblox's targets (offHaze, offStick, offLens, hazeWrites,
+--       sameLogs, byFrame, isLoop, poseCount), the Kit views (withShow, withHeads, KIT_TODAY, ROOM_OFF, ROOM_ON), the rig's values (TRACK_CLUB,
 --       TRACK_HARD, TEST_MAP, RIG_ATTRS, LED_WHITE, BUILT_BLUE, BUILT_LENS, ROOM_TILES, tileAt, FLASH_HEADS) and the bus
 --       helpers (clearBus, withPoses).
 -- Its state is RaveRoblox.state and the world each run makes.
@@ -103,14 +103,12 @@ export type Mock = {
 
 function RaveMock.new(suite: RaveSuite.Suite): Mock
 	local state = RaveRoblox.state
-	local function openLog()
-		state.log = {}
-	end
-	local function closeLog(): { string }
-		local out: any = state.log
-		state.log = nil
-		return out
-	end
+	local openLog = RaveRoblox.openLog
+	local closeLog = RaveRoblox.closeLog
+	local logWrite = RaveRoblox.logWrite
+	local targetsOf = RaveRoblox.targetsOf
+	local targetFilter = RaveRoblox.targetFilter
+	local lineHead = RaveRoblox.lineHead
 	local rigSrc = suite.rigSrc
 	local baseSrc = suite.baseSrc
 	local raveSrc = suite.raveSrc
@@ -130,7 +128,6 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 	local methods = RaveRoblox.methods
 	local new = RaveRoblox.new
 	local path = RaveRoblox.path
-	local linePrefix = RaveRoblox.linePrefix
 	local put = RaveRoblox.put
 	local v3 = RaveRoblox.v3
 	local Vector3 = RaveRoblox.Vector3
@@ -320,7 +317,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 			local log = state.log
 			if state.posesOn and log then
 				for i, p in parts do
-					table.insert(log, linePrefix() .. path(p) .. ".Pose=" .. tostring(frames[i]))
+					logWrite(log, path(p) .. ".Pose", tostring(frames[i]))
 				end
 			end
 		end
@@ -808,44 +805,24 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 
 	-- the lines off the pit's haze (the Wash model: its emitters and the accent's patches), which the silhouette haze
 	-- (brief 18 item 50) runs at Density times today's rate at every level
-	local function offHaze(lines: { string }): { string }
-		local out = {}
-		for _, line in lines do
-			-- (a patch's writes before it is parented read from its own name)
-			local target: any = string.match(line, "^%d+ %S+ ([^=]+)=") or ""
-			if not (string.find(target, "%.Wash%.") or string.find(target, "^Haze%a+%.")) then
-				table.insert(out, line)
-			end
-		end
-		return out
-	end
+	local offHaze = targetFilter(function(target: string): boolean
+		-- (a patch's writes before it is parented read from its own name)
+		return not (string.find(target, "%.Wash%.") ~= nil or string.find(target, "^Haze%a+%.") ~= nil)
+	end)
 	-- the lines off the wash colour ClubRig publishes for the glowsticks (brief 27: ClubLife's StickWashAttribute)
-	local function offStick(lines: { string }): { string }
-		local out = {}
-		local mark = "%.ClubLife@" .. Kit.ClubLife.StickWashAttribute .. "$"
-		for _, line in lines do
-			if not string.find(string.match(line, "^%d+ %S+ ([^=]+)=") or "", mark) then
-				table.insert(out, line)
-			end
-		end
-		return out
-	end
+	local STICK_MARK = "%.ClubLife@" .. Kit.ClubLife.StickWashAttribute .. "$"
+	local offStick = targetFilter(function(target: string): boolean
+		return string.find(target, STICK_MARK) == nil
+	end)
 	-- the lines off the laser lenses' transparency, which ClubRig's hook writes with their beams (brief 19 item 12)
-	local function offLens(lines: { string }): { string }
-		local out = {}
-		for _, line in lines do
-			if
-				not string.find(string.match(line, "^%d+ %S+ ([^=]+)=") or "", "%.Lasers%.[^%.]+%.Lens%.Transparency$")
-			then
-				table.insert(out, line)
-			end
-		end
-		return out
-	end
+	local offLens = targetFilter(function(target: string): boolean
+		return string.find(target, "%.Lasers%.[^%.]+%.Lens%.Transparency$") == nil
+	end)
 	-- the haze emitter's writes in a log, keyed by frame and property ("<frame> <prop>"), the patches' aside
+	local onHazeEmitter = RaveRoblox.onTarget("%.Wash%.HazeWash%.Haze%.%a+$")
 	local function hazeWrites(lines: { string }): { [string]: string }
 		local out = {}
-		for _, line in lines do
+		for _, line in onHazeEmitter(lines) do
 			local f: any, prop: any, v: any = string.match(line, "^(%d+) %S+ [^=]*%.Wash%.HazeWash%.Haze%.(%a+)=(.*)$")
 			if f then
 				out[f .. " " .. prop] = v
@@ -879,11 +856,16 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 	end
 
 	-- per frame, the properties each writer set (attributes aside)
+	local isAttribute = RaveRoblox.memoTarget(function(target: string): boolean
+		return string.find(target, "@") ~= nil
+	end)
 	local function byFrame(lines: { string })
 		local frames = {}
-		for _, line in lines do
-			local f: any, who: any, target: any = string.match(line, "^(%d+) (%S+) ([^=]+)=")
-			if not string.find(target, "@") then
+		local targets = targetsOf(lines)
+		for i, line in lines do
+			local target = targets[i]
+			if not isAttribute(target) then
+				local f: any, who: any = lineHead(line, target)
 				frames[f] = frames[f] or {}
 				frames[f][target] = frames[f][target] or {}
 				frames[f][target][who] = true
@@ -893,9 +875,9 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 	end
 
 	-- a write's target is the loop's (a halo glow line or the corona)
-	local function isLoop(target: string): boolean
+	local isLoop = RaveRoblox.memoTarget(function(target: string): boolean
 		return string.find(target, "%.Halo%.") ~= nil or string.find(target, "%.Corona%.") ~= nil
-	end
+	end)
 	-- ---------------------------------------------------------------- the heads' own drop flash (the bus's headDown)
 	-- heads at plan places round the mock rig (x, z), for ClubRig and RaveRig both (world's opts.heads)
 	local FLASH_HEADS = { { 10, 0 }, { 8, -10 }, { 8, 10 }, { 0, -14 }, { 0, 14 }, { -8, -10 }, { -8, 10 } }
