@@ -86,7 +86,7 @@ export type RoomRow = { laser: LaserRow, arch: ArchRow, atmosphere: AtmosphereRo
 -- 1-based index by ring order when it draws tower_shapes (nil: it goes dark for them), towerPlace its 1-based order among
 -- that tower's rows, set with tower. group: its turn among the rig's
 -- lasers (LaserGroups; nil: rapid_fire holds it to no turns). pair: the key it and its mirror partner share, so rapid_fire's
--- random draw lights them together (LaserGroups; nil: its own id, a draw of its own)
+-- random draw and chase light them together (LaserGroups; nil: its own id, a draw and a place of its own)
 export type Projector = {
 	id: string,
 	rayCount: number,
