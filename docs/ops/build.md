@@ -107,7 +107,9 @@ To rebuild one zone later, destroy its folder (props included) and run
 MusicRooms without UMBRA's bookcase door (the UMBRA zone adds it) and
 ClubRig's Music reference on the old player: rebuild the Lower/Eclipse and
 Lower/Umbra zones after it. Those zones need a Sound folder beside them, so
-they can't be built without the systems.
+they can't be built without the systems. A chunk graft of the whole Building
+(below) needs none of this: its kit is a full build and it repoints the
+references.
 
 **ClubRig in the live Rig** is a copy of its template: copy the Source after
 changing the template.
@@ -194,12 +196,68 @@ local result = require(ctx.SeoulGraft).apply(_G.seoulPlan, {
   cap = deps.plan.Root.chunk,
   storage = game.ServerStorage,
   label = "<turn>_Stadium",
-  version = deps.plan.Root.version,
+  stamp = require(ctx.SeoulGraft).sectionStamp(deps.plan.Root.version),
 })
 _G.seoulResult = result
 return tostring(result.equal) .. " moves " .. #result.moves .. " differs " .. #result.differs
   .. " refused " .. table.concat(result.refused, " | ") .. " failed " .. tostring(result.failed)
 ```
+
+**The district and the Sky Garden: the same chunk route.** Steps 1 and 3 to 6 and 8
+above hold, with these differences. The section is `Workspace.<district root>` (the
+first name in the street lobby's path, `Kit.Lifts`) or `Workspace.DalbitContext.SkyGarden`,
+built by `Build5o.spawn` into a folder (wait for `Build5o.status` to read done). `cap` is
+that plan's chunk: `DistrictPlan.GROUND.D.chunk` or `SkyGardenPlan.CHUNK`. Neither root
+has a version attribute, so `apply` takes no `stamp` and writes nothing outside the
+section. The kit root must have the live root's name: a differently named district folder
+lists as one changed unit, the whole root. The expected list is `git log <last-live-sha>..main -- studio/build studio/context`;
+`Traffic` holds a clone of `DistrictPlan`, so any plan change also lists
+`Traffic > DistrictPlan`. A root-level refusal goes to `Build5o.swap`, as the Seoul route's
+goes to `SeoulBuild.swap`.
+
+The context's root is not a section: Skyline, OwnTower and the garden are separate things
+under it, so the garden never lists as `onlyLive`. The rest of the context stays a
+whole-root `Build5o.swap("context", built)`, which keeps the live garden, until it is
+sectioned.
+
+```lua
+-- call 2, in place of Seoul's: the district; spawn first, then this once status reads done
+local ctx, S = _G.seoulTree.DalbitContext, require(_G.seoulTree.DalbitBuild.Snapshot)
+local L = require(_G.seoulTree.DalbitBuild.Kit).Lifts
+local name = string.split(L.Floors[L.STREET].lobby, ".")[1]
+-- before this call: local kit = Instance.new("Folder"); kit.Name = name; _G.kit = kit
+-- require(ctx.Build5o).spawn("district", kit)
+local kit, live = _G.kit, workspace[name]
+local plan = require(ctx.SeoulGraft).plan(live, kit,
+  { Snapshot = S, cap = require(ctx.DistrictPlan).GROUND.D.chunk })
+-- the garden: spawn("garden", folder), kit = folder.SkyGarden, live = workspace.DalbitContext.SkyGarden,
+-- cap = require(ctx.SkyGardenPlan).CHUNK
+
+-- call 3: as Seoul's, with no stamp
+local result = require(ctx.SeoulGraft).apply(plan,
+  { Snapshot = S, cap = plan.livePrint.cap, storage = game.ServerStorage, label = "<turn>_District" })
+```
+
+**The Building: the same chunk route, with references kept right.** Steps 1 and 3 to 6
+and 8 of the Seoul route hold, with no stamp. The section is `Workspace.Dalbit.Building`;
+the kit is `Build.building` of a fresh clone into an unparented Folder named `Building`
+(one call per group, as "Build the fit-out and swap"), never a parented or differently
+named one, since the fingerprint compares paths from the section's name. `cap` is
+`SeoulGraft.BUILDING_CAP`. The expected list is `git log <last-live-sha>..main --
+studio/build`, plus every unit holding a union.
+
+- **Unions always swap.** A union's cut can't be read, only its bounding box, so a unit
+  holding one lists in `plan.paths` with `SeoulFingerprint.Reason.Union` on every plan,
+  and it doesn't stop `result.equal`. A changed cut is proved only by the new kit's box.
+- **References follow.** ObjectValues (and any other reference field) cross units here,
+  and a stale one fails silently at Play. `SeoulGraft.plan` works out, from the kit's
+  references, each write that keeps them right (`plan.rewire.writes`), and `apply` performs
+  them after its moves; `revert` restores the old values. A change in the Sound system is
+  no special case on this route. The compare after the moves reads a target outside the
+  section, a stale or kit one, as a difference.
+- **Fallback.** `plan.refused` (a target outside the section, a holder or target with no
+  partner or a twin no pairing can tell apart, a gap no unit holds) goes to the whole
+  swap, "Build the fit-out and swap" above.
 
 **Seoul: patch with no geometry.** A change that is only tags or Locked (with
 `Kit.STRUCTURAL`) goes through `SeoulPatch`. Build the section unparented as in
@@ -227,7 +285,9 @@ changed unit, or a large change: `SeoulBuild.build` unparented, then
 `SeoulBuild.swap` (`Build5o.swap("seoul", built)` is the same call). Two copies
 never overlap, the live root goes to `ServerStorage.DalbitSeoul_PreSeoul`, and the
 new root carries `BuildVersion` and all six section versions. It takes seconds
-(measured: Towers, 305 writes, about 2.8 s in and 1 s out).
+(measured: Towers, 305 writes, about 2.8 s in and 1 s out). `Build5o.swap` moves every
+kind through the same mover, `SwapMover`, its limit that plan's chunk plus
+`Kit.SeoulSwap.overCap`.
 
 ## Shared constructors and the Ambient API
 

@@ -8496,9 +8496,6 @@ do
 				HeadRestGroups = 4,
 				-- seconds a head standing down fades out, and its replacement in, so neither pops
 				HeadRestFade = 0.6,
-				-- corners sampled round each cone's far ring (ConeShape.ribbons) for its one length, the smallest corner's
-				-- stop on a plane; the cone draws two beams whatever this says (brief 46 item 66)
-				ConeBeams = 6,
 				-- studs: a cone's length when its axis hits nothing (aimed above level, or the floor not streamed in):
 				-- past the bowl's far side (SeoulPlan's floor OuterR from the centre)
 				ConeReach = 450,
@@ -8550,7 +8547,7 @@ do
 				PatchImage = "rbxassetid://138008987916418",
 				-- the pool's rim radius (the image's edge) over the cone's own radius
 				PatchHaloScale = 2.2,
-				-- studs the pool floats over the surface it lands on and the cone's corners stop over the plan's floor, so
+				-- studs the pool floats over the surface it lands on and the cone's far ring stops over the plan's floor, so
 				-- neither z-fights it
 				PatchLift = 0.05,
 				-- studs: the size of the see-through part that holds the pool's image

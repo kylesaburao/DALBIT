@@ -1,15 +1,16 @@
 --!strict
--- The fingerprint of a Seoul section (brief 47): compares a live section with a sibling kit section and names the chunks
+-- The fingerprint of one section (brief 47; SeoulGraft's header says what a section can be): compares a live section with a sibling kit section and names the chunks
 -- that differ, seeing what Snapshot can't (tags, Locked, attributes, attachments, beams, emitters, signs, prompts and the
 -- rest of FIELDS). Read-only and pure: it writes nothing and uses no service, so it runs on
 -- studio/context/tests/seoul_mock.luau as in Studio. Run in Edit through execute_luau from a fresh clone of
 -- DalbitContext, as Build5o's builds; nothing requires it at server start and nothing runs at require time. Nothing Build
 -- reads changes.
---   Deps { Snapshot, cap }: studio/build/Snapshot.luau from the caller's fresh clone, and the caller's SeoulPlan.Root.chunk.
+--   Deps { Snapshot, cap }: studio/build/Snapshot.luau from the caller's fresh clone, and the chunk value of the plan the
+--     section is built from.
 --   SeoulFingerprint.take(section, deps) -> Print { root, cap, instances, parts, refs, gaps }: the tree of hashes. It
 --     yields with task.wait() after every YIELD_EVERY instances, so a Studio call stays short.
 --   SeoulFingerprint.compare(livePrint, kitPrint) -> Comparison { changed, onlyLive, onlyKit, unknownClasses, total,
---     crossReferences, equal }. It errors when the two prints' caps differ. It doesn't yield.
+--     crossReferences, partners, unitRoots, equal }. It errors when the two prints' caps differ. It doesn't yield.
 --     changed: { path, reason, partsLive, partsKit, loose, parent, live, kit, parentLive }, sorted by path; reason is a
 --       SeoulFingerprint.Reason. live and kit are the unit's two instances; parentLive is the instance of the live unit's
 --       parent, nil when the section itself is the unit. A unit is addressed by these, since twins share a path.
@@ -19,9 +20,13 @@
 --     unknownClasses: sorted names of what the fingerprint can't read, from both prints: a class FIELDS doesn't know, or
 --       <class>.<field> for a property that couldn't be read or an attribute or field whose value type ENCODE doesn't know.
 --     total: { live, kit }: how many units each side has.
---     crossReferences: { side, from, field, to }, each reference (a REFS field or a target outside the section) whose
---       target isn't in its own unit, since chunk swaps rely on none existing. side is a SeoulFingerprint.Side.
---     equal: no changed unit and no unit on one side only.
+--     crossReferences: { side, from, field, to, holder, target }, each reference (a REFS field or a target outside the
+--       section) whose target isn't in its own unit. side is a SeoulFingerprint.Side; holder and target are the instances
+--       (SeoulRewire keeps these right across a graft).
+--     partners: each matched pair's two instances, both ways: every unit with a partner, every descended container and the
+--       two roots.
+--     unitRoots: the instance of every unit, on both sides, one-sided ones included.
+--     equal: no unit on one side only and no changed unit, other than one whose only reason is Reason.Union.
 -- A node's own line: ClassName, Name, Snapshot.line(d) where there is one, Locked, sorted tags, sorted attributes with
 -- typed values, then FIELDS' values for its class and its references. A reference is written as its target's path from the
 -- section, class and own values and its parent's Snapshot line, so a repeated name can't hide which target it means; a
@@ -30,7 +35,9 @@
 -- A node's hash: Snapshot.sum over its own line and its children's (name, hash) entries, sorted, so order never matters.
 -- A gap never passes as equal: a class FIELDS doesn't know, an unreadable property (GUARDED fields, read in pcall) or a
 -- value of a type ENCODE doesn't know makes its unit changed, even against itself, and names itself in unknownClasses.
--- A named limit: a union's geometry is seen only by its Snapshot line, the bounding box, so a new cut inside it reads as equal.
+-- A union's geometry can't be read: its Snapshot line holds only the bounding box, so a new cut inside it could read as
+-- equal. So a unit holding a UnionOperation, equal in everything readable, is listed in changed with Reason.Union and always
+-- swaps, and that row alone doesn't stop equal: the union itself is proved only by the new kit's bounding box.
 -- Units are this module's own chunks, walked over both trees together, because a chunk can cross the cap between live and
 -- kit: a pair of containers (Model or Folder) descends when either holds more than cap parts and both hold containers;
 -- anything else is one unit. Each child of a descended pair is matched by name; same-name siblings pair by sorted hash, so
@@ -59,13 +66,24 @@ export type Node = {
 	-- a gap in the own line, and anywhere in the subtree
 	ownGap: boolean,
 	gap: boolean,
+	-- a UnionOperation anywhere in the subtree
+	union: boolean,
 	-- a kept container's children; anything under a non-container is in its holder's hash and isn't kept
 	children: { Node },
 	parent: Node?,
 }
 
--- A reference in the section: its holder and target as kept nodes, to nil for a target outside the section.
-export type Ref = { from: Node, fromPath: string, field: string, to: Node?, toPath: string }
+-- A reference in the section: its holder and target as kept nodes, to nil for a target outside the section, and as the
+-- instances themselves, which may sit below a kept node.
+export type Ref = {
+	from: Node,
+	fromPath: string,
+	field: string,
+	to: Node?,
+	toPath: string,
+	holder: Instance,
+	target: Instance,
+}
 
 export type Print = {
 	root: Node,
@@ -102,7 +120,14 @@ export type OneSided = {
 	parentLive: Instance,
 }
 
-export type CrossReference = { side: string, from: string, field: string, to: string }
+export type CrossReference = {
+	side: string,
+	from: string,
+	field: string,
+	to: string,
+	holder: Instance,
+	target: Instance,
+}
 
 export type Comparison = {
 	changed: { Changed },
@@ -111,6 +136,8 @@ export type Comparison = {
 	unknownClasses: { string },
 	total: { live: number, kit: number },
 	crossReferences: { CrossReference },
+	partners: { [Instance]: Instance },
+	unitRoots: { [Instance]: boolean },
 	equal: boolean,
 }
 
@@ -138,6 +165,8 @@ type Partition = {
 	onlyLive: { OneSided },
 	onlyKit: { OneSided },
 	units: { [Node]: boolean },
+	partners: { [Instance]: Instance },
+	unitRoots: { [Instance]: boolean },
 	totalLive: number,
 	totalKit: number,
 }
@@ -162,12 +191,14 @@ local Class = table.freeze({
 	Model = "Model",
 	Folder = "Folder",
 	BasePart = "BasePart",
+	Union = "UnionOperation",
 })
 
 local Reason = table.freeze({
 	Content = "content",
 	OwnLine = "own line",
 	Unknown = "unknown class or field",
+	Union = "holds a union",
 })
 
 local Side = table.freeze({ Live = "live", Kit = "kit" })
@@ -341,6 +372,9 @@ local ENCODE: { [string]: (any) -> string } = table.freeze({
 	Color3 = encodeColor,
 	UDim2 = function(u: UDim2): string
 		return numbers({ u.X.Scale, u.X.Offset, u.Y.Scale, u.Y.Offset })
+	end,
+	Rect = function(r: Rect): string
+		return numbers({ r.Min.X, r.Min.Y, r.Max.X, r.Max.Y })
 	end,
 	NumberRange = function(r: NumberRange): string
 		return numbers({ r.Min, r.Max })
@@ -535,6 +569,7 @@ local function visit(d: Instance, parent: Node?, keep: boolean, walk: Walk): Nod
 		holdsContainers = false,
 		ownGap = ownGap,
 		gap = ownGap,
+		union = d.ClassName == Class.Union,
 		children = {},
 		parent = parent,
 	}
@@ -548,6 +583,7 @@ local function visit(d: Instance, parent: Node?, keep: boolean, walk: Walk): Nod
 		table.insert(entries, c.Name .. FIELD_JOIN .. tostring(child.hash))
 		node.parts += child.parts
 		node.gap = node.gap or child.gap
+		node.union = node.union or child.union
 		node.holdsContainers = node.holdsContainers or child.isContainer
 		if keepChildren then
 			table.insert(node.children, child)
@@ -586,6 +622,8 @@ local function resolveRefs(walk: Walk): { Ref }
 			field = r.field,
 			to = if toPath ~= nil then keptAt(r.target, walk) else nil,
 			toPath = toPath or r.target:GetFullName(),
+			holder = r.from,
+			target = r.target,
 		})
 	end
 	return out
@@ -636,9 +674,17 @@ local function noteChanged(p: Partition, a: Node, b: Node, path: string, parent:
 	})
 end
 
+local function notePartners(p: Partition, a: Node, b: Node)
+	p.partners[a.instance] = b.instance
+	p.partners[b.instance] = a.instance
+end
+
 local function addUnit(p: Partition, a: Node, b: Node)
 	p.units[a] = true
 	p.units[b] = true
+	p.unitRoots[a.instance] = true
+	p.unitRoots[b.instance] = true
+	notePartners(p, a, b)
 	p.totalLive += 1
 	p.totalKit += 1
 end
@@ -728,6 +774,8 @@ local function partition(a: Node, b: Node, path: string, parent: string?, p: Par
 			noteChanged(p, a, b, path, parent, Reason.Unknown)
 		elseif a.hash ~= b.hash then
 			noteChanged(p, a, b, path, parent, Reason.Content)
+		elseif a.union or b.union then
+			noteChanged(p, a, b, path, parent, Reason.Union)
 		end
 		return
 	end
@@ -736,6 +784,7 @@ local function partition(a: Node, b: Node, path: string, parent: string?, p: Par
 		noteChanged(p, a, b, path, parent, if a.ownGap or b.ownGap then Reason.Unknown else Reason.OwnLine)
 		return
 	end
+	notePartners(p, a, b)
 	local left, right = byName(a.children), byName(b.children)
 	for _, name in sortedNames(left, right) do
 		local childPath = SeoulTree.child(path, name)
@@ -745,11 +794,13 @@ local function partition(a: Node, b: Node, path: string, parent: string?, p: Par
 		end
 		for _, n in onlyA do
 			p.units[n] = true
+			p.unitRoots[n.instance] = true
 			p.totalLive += 1
 			table.insert(p.onlyLive, oneSided(n, childPath, path, a.instance, Side.Live))
 		end
 		for _, n in onlyB do
 			p.units[n] = true
+			p.unitRoots[n.instance] = true
 			p.totalKit += 1
 			table.insert(p.onlyKit, oneSided(n, childPath, path, a.instance, Side.Kit))
 		end
@@ -774,7 +825,14 @@ local function crossReferences(print_: Print, side: string, units: { [Node]: boo
 		local to = ref.to
 		local toUnit = if to ~= nil then unitOf(to, units) else nil
 		if fromUnit == nil or toUnit == nil or fromUnit ~= toUnit then
-			table.insert(out, { side = side, from = ref.fromPath, field = ref.field, to = ref.toPath })
+			table.insert(out, {
+				side = side,
+				from = ref.fromPath,
+				field = ref.field,
+				to = ref.toPath,
+				holder = ref.holder,
+				target = ref.target,
+			})
 		end
 	end
 end
@@ -805,6 +863,8 @@ function SeoulFingerprint.compare(live: Print, kit: Print): Comparison
 		onlyLive = {},
 		onlyKit = {},
 		units = {},
+		partners = {},
+		unitRoots = {},
 		totalLive = 0,
 		totalKit = 0,
 	}
@@ -815,6 +875,10 @@ function SeoulFingerprint.compare(live: Print, kit: Print): Comparison
 	local refs: { CrossReference } = {}
 	crossReferences(live, Side.Live, p.units, refs)
 	crossReferences(kit, Side.Kit, p.units, refs)
+	local unionOnly = true
+	for _, row in p.changed do
+		unionOnly = unionOnly and row.reason == Reason.Union
+	end
 	return {
 		changed = p.changed,
 		onlyLive = p.onlyLive,
@@ -822,7 +886,9 @@ function SeoulFingerprint.compare(live: Print, kit: Print): Comparison
 		unknownClasses = gapNames(live.gaps, kit.gaps),
 		total = { live = p.totalLive, kit = p.totalKit },
 		crossReferences = refs,
-		equal = #p.changed == 0 and #p.onlyLive == 0 and #p.onlyKit == 0,
+		partners = p.partners,
+		unitRoots = p.unitRoots,
+		equal = unionOnly and #p.onlyLive == 0 and #p.onlyKit == 0,
 	}
 end
 

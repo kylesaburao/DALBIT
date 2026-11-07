@@ -7,10 +7,10 @@
 -- twice into the mock Workspace (the second keeps the first as the backup) and a third, refused. The root carries all
 -- six section versions and no section model carries an attribute.
 -- Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_core.luau kit studio/context/SeoulParts.luau studio/context/SeoulBuild.luau
+--     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_core.luau kit studio/context/SeoulParts.luau studio/context/SwapMover.luau studio/context/SeoulBuild.luau
 -- Prints PASS or FAIL per check, then "ALL PASS" or the failures; errors on a failure.
-local kitSrc, partsSrc, buildSrc = ...
-assert(kitSrc and partsSrc and buildSrc, "pass Kit, SeoulParts.luau and SeoulBuild.luau as sources (see the header)")
+local kitSrc, partsSrc, moverSrc, buildSrc = ...
+assert(kitSrc and partsSrc and moverSrc and buildSrc, "pass the sources the header names")
 local Mock = require("./seoul_mock")
 local SeoulNames = require("../SeoulNames")
 local SeoulPlan = require("../SeoulPlan")
@@ -29,9 +29,11 @@ local kit = Mock.seoulKit(kitSrc)
 local KIT = "Kit"
 local dalbitBuild = Mock.new("Folder")
 dalbitBuild[KIT] = KIT
+local SwapMover = Mock.load(moverSrc, "SwapMover", {})
 local SeoulBuild = Mock.load(buildSrc, "SeoulBuild", {
 	SeoulNames = SeoulNames,
 	SeoulParts = SeoulParts,
+	SwapMover = SwapMover,
 	SeoulPlan = SeoulPlan,
 	DalbitBuild = dalbitBuild,
 	[KIT] = kit.Kit,
