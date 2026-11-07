@@ -32,7 +32,7 @@
 --   PlanRow        -- a Fixtures row as the plan types it today
 --   StadiumRow     -- a Fixtures row: today's fields, and for a new set's row Set (its LaserRigNames.Set name) and
 --                  -- Cluster (its neighbour group's key, by the set's Cluster rule). Today's rows carry neither: their set
---                  -- is Towers and their cluster their Zone. A new set's row has Pylon 0 (a ring row, so LaserGroups pairs
+--                  -- is Towers and their cluster their Zone. A new set's row has Pylon 0 (a ring row, so RigRows.partners pairs
 --                  -- it half a turn round in its class) and its set's Aim; the generator numbers a set's rows round its
 --                  -- ring counter-clockwise, so partners and runs follow the ids
 --   StadiumAnchors -- Production.Anchors: Stage and FloorCentre points; Halo { Centre, Radius, Z }; Ceiling { Z };
