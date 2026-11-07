@@ -8343,7 +8343,8 @@ Kit.ShowVenueRotation = table.freeze({ Handover = "handover", Counter = "counter
 --           -- booth), Walls (the club's walls)
 --   Anchor  -- the world anchors a venue's plan carries for the shapes (item 58): Stage (the point over the stage the
 --           -- star meets at), FloorCentre, Halo (the ring round the bowl or floor), Ceiling (the clearance plane),
---           -- RingGaps (the ring rig's clear windows, the stadium's), Stands (the terraces' band, the stadium's)
+--           -- RingGaps (the ring rig's clear windows, the stadium's), Stands (the concourse roof band inside the bowl,
+--           -- r washR to the glazing's outer face, z the concourse roof's top to the drum's top, the stadium's)
 Kit.LaserRigNames = table.freeze({
 	Set = table.freeze({
 		Towers = "Towers",
