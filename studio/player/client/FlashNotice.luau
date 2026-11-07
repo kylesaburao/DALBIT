@@ -27,7 +27,6 @@ local REMOTE_EVENT = "RemoteEvent"
 
 export type Values = {
 	Words: string,
-	ShortWords: string,
 	TightWords: string,
 	Seconds: number,
 	Seen: { [string]: string },
@@ -50,8 +49,7 @@ function FlashNotice.new(deps: Deps): Notice
 	local player = deps.player
 	local values = deps.notice
 	local names: FlashNoticeRules.Names = { seen = values.Seen, prefix = deps.prefix, reduce = deps.reduceMotion }
-	local forms: FlashNoticeRules.Forms =
-		table.freeze({ full = values.Words, short = values.ShortWords, tight = values.TightWords })
+	local forms: FlashNoticeRules.Forms = table.freeze({ full = values.Words, tight = values.TightWords })
 	local session: { [string]: boolean } = {} -- the venues seen or with a notice out: no repeat, whatever the save does
 	local held: { [string]: boolean } = {} -- the venues whose hold has warned
 	local missed: { [string]: boolean } = {} -- the venues whose uncounted notice has warned
