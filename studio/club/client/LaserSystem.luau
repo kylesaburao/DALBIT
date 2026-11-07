@@ -20,6 +20,13 @@
 --     d.endsFirst is ClubRig's order, which rave.luau's log compare reads index by index: every beam's end, then each
 --       beam's colour, Enabled, brightness, t and widths. The aim is asked twice for a beam that frame, so it answers
 --       the same both times
+--   LaserSystem.cast(units, aim, d) and LaserSystem.show(units, aim, d)
+--     drive in two halves, for a renderer that decides from the casts before anything shows (brief 51 item 92): cast
+--       asks each beam and, while q > 0, casts and places it as drive does, writing nothing else; show asks each beam
+--       again and writes its colour, Enabled, t, brightness and widths and the lens as drive does, with no cast. The aim
+--       answers the same both times
+--     d.hit (nil: none) hears every cast, in drive and cast alike: unit u's beam k, the ray's first hit (nil: none), the
+--       ray's world start and unit direction and the beam's length
 --   LaserSystem.colours(units, key, colourOf, lensOf?)
 --     colours only, on a change: every beam's colourOf(key) and, with lensOf, every lens's lensOf(key)
 --   LaserSystem.dark(units)
@@ -77,6 +84,8 @@ export type Shot = {
 	accented: boolean, -- this beam shows the accent, for the lens rule
 }
 export type Aim = (out: Shot, i: number, u: Unit, k: number, n: number) -> ()
+-- a cast heard (Drive.hit): unit u's beam k, the ray's first hit (nil: none), from and dir in the world, its length
+export type Hit = (u: Unit, k: number, result: RaycastResult?, from: Vector3, dir: Vector3, length: number) -> ()
 export type Lens = {
 	dim: number,
 	key: (lit: boolean, toned: boolean, anyToned: boolean) -> string?,
@@ -94,6 +103,7 @@ export type Drive = {
 	colour: (key: string) -> ColorSequence, -- made once per key by the caller's cache
 	emission: number?, -- LightEmission written with each colour change; nil keeps the built one
 	lens: Lens?, -- nil: the lens is not touched
+	hit: Hit?, -- hears every cast; nil: none
 }
 
 local LaserSystem = {}
@@ -159,7 +169,16 @@ local function writeLevel(b: LaserBeam, shot: Shot, q: number, d: Drive)
 end
 
 -- beam b's cast and end: a changed dir always places, an unchanged one when the cast moved the length by d.step
-local function aimBeam(b: LaserBeam, shot: Shot, u: Unit, cf: CFrame, from: Vector3, params: RaycastParams, d: Drive)
+local function aimBeam(
+	b: LaserBeam,
+	k: number,
+	shot: Shot,
+	u: Unit,
+	cf: CFrame,
+	from: Vector3,
+	params: RaycastParams,
+	d: Drive
+)
 	local dir = shot.dir
 	if dir == nil then
 		return
@@ -167,8 +186,14 @@ local function aimBeam(b: LaserBeam, shot: Shot, u: Unit, cf: CFrame, from: Vect
 	local length = b.length
 	local moved = false
 	if shot.fire then
-		length = BeamCast.length(from, cf:VectorToWorldSpace(dir), shot.max, params, d.limit)
+		local world = cf:VectorToWorldSpace(dir)
+		local result: RaycastResult?
+		length, result = BeamCast.cast(from, world, shot.max, params, d.limit)
 		moved = d.step == 0 or math.abs(length - b.length) >= d.step
+		local hit = d.hit
+		if hit ~= nil then
+			hit(u, k, result, from, world, length)
+		end
 	end
 	if moved or dir ~= b.dir then
 		BeamCast.place(b.target, u.origin, dir, length)
@@ -226,10 +251,54 @@ local function driveInOrder(i: number, u: Unit, aim: Aim, d: Drive)
 		lit = math.max(lit, q)
 		toned, anyToned = toned or (shot.accented and q > 0), anyToned or shot.accented
 		if q > 0 then
-			aimBeam(b, shot, u, cf, from, params, d)
+			aimBeam(b, k, shot, u, cf, from, params, d)
 		end
 		writeT(b, shot, q, rewrite)
 		writeBrightness(b, shot, rewrite)
+		writeWidth(b, shot, rewrite)
+	end
+	local lens = d.lens
+	if lens ~= nil then
+		followLens(u, lens, lit, toned, anyToned)
+	end
+end
+
+-- unit i's casts: each beam with q > 0 cast and placed, nothing else written
+local function castUnit(i: number, u: Unit, aim: Aim, d: Drive)
+	local shot = d.shot
+	local cf = u.lens.CFrame
+	local from = cf * u.origin
+	local safe = from.Y >= d.minY
+	local paramsOf = d.paramsOf
+	local params = if paramsOf ~= nil then paramsOf(u) else d.params
+	local n = #u.beams
+	for k, b in u.beams do
+		ask(shot, safe, aim, i, u, k, n)
+		if safe and shot.level > 0 then
+			aimBeam(b, k, shot, u, cf, from, params, d)
+		end
+	end
+end
+
+-- unit i's writes with no cast: drive's in-order write order, or with endsFirst ClubRig's (brightness before t)
+local function showUnit(i: number, u: Unit, aim: Aim, d: Drive, endsFirst: boolean)
+	local shot, rewrite = d.shot, d.rewrite
+	local safe = (u.lens.CFrame * u.origin).Y >= d.minY
+	local n = #u.beams
+	local lit, toned, anyToned = 0, false, false
+	for k, b in u.beams do
+		ask(shot, safe, aim, i, u, k, n)
+		local q = if safe then shot.level else 0
+		writeLevel(b, shot, q, d)
+		lit = math.max(lit, q)
+		toned, anyToned = toned or (shot.accented and q > 0), anyToned or shot.accented
+		if endsFirst then
+			writeBrightness(b, shot, rewrite)
+			writeT(b, shot, q, rewrite)
+		else
+			writeT(b, shot, q, rewrite)
+			writeBrightness(b, shot, rewrite)
+		end
 		writeWidth(b, shot, rewrite)
 	end
 	local lens = d.lens
@@ -240,34 +309,8 @@ end
 
 -- unit i in ClubRig's order: every end, then each beam's level and values
 local function driveEndsFirst(i: number, u: Unit, aim: Aim, d: Drive)
-	local shot, rewrite = d.shot, d.rewrite
-	local cf = u.lens.CFrame
-	local from = cf * u.origin
-	local safe = from.Y >= d.minY
-	local paramsOf = d.paramsOf
-	local params = if paramsOf ~= nil then paramsOf(u) else d.params
-	local n = #u.beams
-	for k, b in u.beams do
-		ask(shot, safe, aim, i, u, k, n)
-		if safe and shot.level > 0 then
-			aimBeam(b, shot, u, cf, from, params, d)
-		end
-	end
-	local lit, toned, anyToned = 0, false, false
-	for k, b in u.beams do
-		ask(shot, safe, aim, i, u, k, n)
-		local q = if safe then shot.level else 0
-		writeLevel(b, shot, q, d)
-		lit = math.max(lit, q)
-		toned, anyToned = toned or (shot.accented and q > 0), anyToned or shot.accented
-		writeBrightness(b, shot, rewrite)
-		writeT(b, shot, q, rewrite)
-		writeWidth(b, shot, rewrite)
-	end
-	local lens = d.lens
-	if lens ~= nil then
-		followLens(u, lens, lit, toned, anyToned)
-	end
+	castUnit(i, u, aim, d)
+	showUnit(i, u, aim, d, true)
 end
 
 function LaserSystem.drive(units: { Unit }, aim: Aim, d: Drive)
@@ -277,6 +320,18 @@ function LaserSystem.drive(units: { Unit }, aim: Aim, d: Drive)
 		else
 			driveInOrder(i, u, aim, d)
 		end
+	end
+end
+
+function LaserSystem.cast(units: { Unit }, aim: Aim, d: Drive)
+	for i, u in units do
+		castUnit(i, u, aim, d)
+	end
+end
+
+function LaserSystem.show(units: { Unit }, aim: Aim, d: Drive)
+	for i, u in units do
+		showUnit(i, u, aim, d, false)
 	end
 end
 

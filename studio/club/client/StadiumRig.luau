@@ -34,9 +34,15 @@
 --     in VenueColours.head's colour, then its cone: StadiumCones.update), every head and cone dark while the frame has
 --     none. moment (nil: none; StadiumMoments.write) is a special moment's intents, in frame.heads' order, shown in place of
 --     frame.heads' each turning the short way (StadiumHeads.shortWay); a staff cue (over) wins over it. engine (nil: none)
---     is the laser engine's frame (brief 51; Lasers: its Out, its emitters' ids in its order and the track's colour pair):
---     emitter i's beams Out.beams[i] on the laser whose name is ids[i] (LaserFan.writeEngine), every laser dark while
---     there is none and every bound laser no emitter names dark. Then one workspace:BulkMoveTo of every head part (and
+--     is the laser engine's frame (brief 51; Lasers: its Out, its emitters' ids in its order, the track's colour pair and
+--     the venue's layout data): emitter i's beams Out.beams[i] on the laser whose name is ids[i], every laser dark while
+--     there is none and every bound laser no emitter names dark. The hit test (item 92) runs before any beam shows: every
+--     laser not dark casts first (LaserFan.castEngine), each cast classed (StadiumLaserStops.classOf: the rig's steel or a
+--     pylon; else LaserHeadroom.dips on the drawn beam, the lens to its end in plan space, by the frame's bounds and
+--     the emitter's stage flag: under the crowd clearance) into the rig's LaserLatch, which darkens a laser and its
+--     mirror partner (the frame's partner) until Out.epoch changes; then each laser shows (LaserFan.showEngine) or is
+--     dark (LaserFan.dark). A layer every laser of which that lit it this epoch is dark warns once (ClubWarn: the
+--     layer's shape, Out.hero or Out.accent, and the venue); with no plan the clearance isn't read, warned once. Then one workspace:BulkMoveTo of every head part (and
 --     cone patch) that moved. An intent naming no bound head is skipped, warned once. over (nil: none) is a staff LIGHTS
 --     cue on top of the frame (StadiumLightsCues): over.dark holds every head, cone and laser dark, each head still moving
 --     with its intent, so all come back where the show stands; over.hold (STROBE BURST) writes no head, cone or laser
@@ -63,10 +69,14 @@
 local Players = game:GetService("Players")
 
 local ConeShape = require("./ConeShape")
+local ClubWarn = require("./ClubWarn")
 local LaserFan = require("./LaserFan")
 local LaserEngine = require("./Show/Laser/LaserEngine")
+local LaserHeadroom = require("./Show/Laser/LaserHeadroom")
+local LaserLatch = require("./LaserLatch")
 local LaserNames = require("./Show/Laser/LaserNames")
 local LaserScan = require("./LaserScan")
+local RigTypes = require("./RigTypes")
 local RingRipple = require("./RingRipple")
 local StadiumCones = require("./StadiumCones")
 local StadiumHeadCap = require("./StadiumHeadCap")
@@ -83,6 +93,10 @@ type Laser = LaserFan.Laser
 
 local MODULE = "StadiumRig"
 local A = StadiumRigNames.Attr
+local LAYERS = LaserEngine.Layers
+local HIT = LaserLatch.Hit
+-- the layers whose all-dark state warns (BeamOut.layer's lit values)
+local DARK_LAYERS = table.freeze({ LAYERS.Hero, LAYERS.Accent })
 
 -- the plan fields the lasers' stops and their scan read
 export type Plan = StadiumLaserStops.Plan & LaserScan.Plan
@@ -99,8 +113,18 @@ export type Deps = {
 }
 -- a staff LIGHTS cue on top of a frame (render's over)
 export type Over = { dark: boolean, hold: boolean? }
--- the laser engine's frame for render: its Out, emitter i's id ids[i] (its laser's model name), the track's colour pair
-export type Lasers = { out: LaserEngine.Out, ids: { string }, pair: LaserNames.ColourPair }
+-- the laser engine's frame for render: its Out, emitter i's id ids[i] (its laser's model name), the track's colour pair,
+-- and the venue's layout data the hit test reads (the engine's record's venue, and its layout's emitters, mirror partners
+-- by index and clearance bounds)
+export type Lasers = {
+	out: LaserEngine.Out,
+	ids: { string },
+	pair: LaserNames.ColourPair,
+	venue: string,
+	emitters: { RigTypes.Emitter },
+	partner: { [number]: number },
+	bounds: LaserHeadroom.Bounds,
+}
 export type Rig = {
 	root: Model,
 	deps: Deps,
@@ -129,6 +153,14 @@ export type Rig = {
 	warnOnce: StadiumHeads.Warn,
 	-- the rings' ride, nil with none
 	carried: RingRipple.Carry?,
+	-- the hit test: its latch, the frame and emitter index being cast, the lens in plan space (reused), the world
+	-- height of plan z 0 (nil: no plan) and the ClubWarn its layer warnings go through
+	latch: LaserLatch.Latch,
+	casting: Lasers?,
+	castIndex: number,
+	lens: RigTypes.Point,
+	rootZ: number?,
+	warnLayer: ClubWarn.Warner,
 }
 
 local StadiumRig = {}
@@ -150,6 +182,26 @@ local function mark(rig: Rig, inst: Instance)
 	if model ~= nil then
 		rig.dirty[model] = true
 	end
+end
+
+-- one engine beam's cast heard (brief 51 item 92): the rig's steel or a pylon, else a drawn beam (the lens to its end)
+-- dipping under the crowd clearance, darkens the laser being cast and its mirror partner in the latch
+local function hitTest(rig: Rig, result: RaycastResult?, from: Vector3, dir: Vector3, length: number)
+	local frame, i = rig.casting, rig.castIndex
+	if frame == nil then
+		return
+	end
+	local class = StadiumLaserStops.classOf(rig.stops, if result ~= nil then result.Instance else nil)
+	local rootZ = rig.rootZ
+	if class == HIT.Clear and rootZ ~= nil then
+		local lens = rig.lens
+		lens.x, lens.y, lens.z = from.X, -from.Z, from.Y - rootZ
+		local tx, ty, tz = from.X + dir.X * length, -(from.Z + dir.Z * length), from.Y + dir.Y * length - rootZ
+		if LaserHeadroom.dips(frame.bounds, lens, tx, ty, tz, frame.emitters[i].stage) then
+			class = HIT.Dip
+		end
+	end
+	LaserLatch.hit(rig.latch, i, class, frame.partner[i])
 end
 
 function StadiumRig.new(root: Model, deps: Deps): Rig
@@ -184,7 +236,11 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 		byLevel[level] = made
 		return made
 	end
-	local rig: Rig = {
+	local rig: Rig
+	local function onHit(_: Laser, _: number, result: RaycastResult?, from: Vector3, dir: Vector3, length: number)
+		hitTest(rig, result, from, dir, length)
+	end
+	rig = {
 		root = root,
 		deps = deps,
 		byKey = {},
@@ -206,6 +262,7 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 			end,
 			plan = deps.plan,
 			warn = warnOnce,
+			hit = onHit,
 		}),
 		written = {},
 		renders = 0,
@@ -222,7 +279,16 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 		seq = seq,
 		warnOnce = warnOnce,
 		carried = nil,
+		latch = LaserLatch.new(),
+		casting = nil,
+		castIndex = 0,
+		lens = { x = 0, y = 0, z = 0 },
+		rootZ = if deps.plan ~= nil then deps.plan.Root.z else nil,
+		warnLayer = ClubWarn.new(MODULE, deps.warn),
 	}
+	if deps.plan == nil then
+		warnOnce("clearance", "no plan: a laser's beams aren't held to the crowd clearance")
+	end
 	for i, f in deps.manifest.fixtures do
 		rig.byKey[f.bindingKey], rig.byId[f.id] = i, i
 	end
@@ -422,7 +488,42 @@ local function heads(
 	end
 end
 
--- the engine's frame on the lasers its emitters name; every other bound laser dark
+-- every laser not dark casts its lit beams, each cast heard by hitTest, with each lit beam's layer recorded first
+local function castLasers(rig: Rig, frame: Lasers, colours: VenueColours.Colours, dt: number)
+	local latch, beams = rig.latch, frame.out.beams
+	LaserLatch.begin(latch, frame.out, frame.out.epoch)
+	rig.casting = frame
+	for i, id in frame.ids do
+		for _, b in beams[i] do
+			if b.lit and b.layer ~= LAYERS.None then
+				LaserLatch.lights(latch, i, b.layer)
+			end
+		end
+		local l = rig.lasers[id]
+		if l ~= nil and not LaserLatch.isDark(latch, i) then
+			rig.castIndex = i
+			LaserFan.castEngine(rig.fan, l, beams[i], frame.pair, colours, dt)
+		end
+	end
+	rig.casting = nil
+end
+
+-- a layer every laser of which that lit it this epoch is dark: warned once, with its shape and the venue
+local function warnDarkLayers(rig: Rig, frame: Lasers)
+	local latch, out = rig.latch, frame.out
+	for _, layer in DARK_LAYERS do
+		if LaserLatch.layerDark(latch, layer) then
+			local shape = if layer == LAYERS.Hero then out.hero else out.accent
+			rig.warnLayer(
+				"every laser that lit a layer went dark on the rig's steel, a pylon or the crowd clearance; the layer "
+					.. "stays dark until the next shape",
+				if shape ~= nil then shape .. " at " .. frame.venue else frame.venue
+			)
+		end
+	end
+end
+
+-- the engine's frame on the lasers its emitters name, every cast before any beam shows; every other bound laser dark
 local function lasers(rig: Rig, frame: Lasers?, colours: VenueColours.Colours, dt: number)
 	if frame == nil then
 		if rig.lasersLit then
@@ -435,11 +536,16 @@ local function lasers(rig: Rig, frame: Lasers?, colours: VenueColours.Colours, d
 	end
 	rig.lasersLit = true
 	rig.renders += 1
-	local renders, written, beams = rig.renders, rig.written, frame.out.beams
+	castLasers(rig, frame, colours, dt)
+	local renders, written, beams, latch = rig.renders, rig.written, frame.out.beams, rig.latch
 	for i, id in frame.ids do
 		local l = rig.lasers[id]
 		if l ~= nil then
-			LaserFan.writeEngine(rig.fan, l, beams[i], frame.pair, colours, dt)
+			if LaserLatch.isDark(latch, i) then
+				LaserFan.dark(rig.fan, l)
+			else
+				LaserFan.showEngine(rig.fan, l, beams[i], frame.pair, colours)
+			end
 			written[id] = renders
 		end
 	end
@@ -448,6 +554,7 @@ local function lasers(rig: Rig, frame: Lasers?, colours: VenueColours.Colours, d
 			LaserFan.dark(rig.fan, l)
 		end
 	end
+	warnDarkLayers(rig, frame)
 end
 
 -- each head and laser on a ring takes its ring's drop

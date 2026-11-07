@@ -1106,7 +1106,7 @@
     "studio/club/client/Show/Laser/LaserField.luau": "2ca0921a13a1fd4e6ee357d4e4d9a6510e8836a579cc93d6c868f1fe2e823662",
     "studio/club/client/Show/Laser/LaserFrame.luau": "7d8130dfb2a02012b11d4e28997b376ae7ca45ca3fda796f03f5d007bd6e108a",
     "studio/club/client/Show/Laser/LaserGroupShapes.luau": "8ca10c61b0b31dff4cdd354c834080a59c97d8340e19fbec64f2ac0a5db1ef7c",
-    "studio/club/client/Show/Laser/LaserHeadroom.luau": "96b8bc773271ea93014e95befa9a953633bf1e7f350bb43cacfca505b7a07cb8",
+    "studio/club/client/Show/Laser/LaserHeadroom.luau": "22c6d58789773315159ab4830aed00dc910f4d7f2cdec43e35702f125e07e364",
     "studio/club/client/Show/Laser/LaserHost.luau": "80d82a7944e1376cac0af5f2facbb314c391d3fb01b4fe2f0a3659268afcbbdd",
     "studio/club/client/Show/Laser/LaserNames.luau": "9a314d0b4c5fe97b7bf03f20268e1a0c2abf674aec53cbaf670f54fe2e1291e3",
     "studio/club/client/Show/Laser/LaserPlan.luau": "f94b8a5adade6167f59635cb22d420078136671b4db19accb59f1a69ced9c2c5",
@@ -4272,7 +4272,7 @@
     },
     "Index.luau": {
       "bytes": 6090,
-      "sha256": "31b9dbe4593ebe87524ce42b82509e38d1305ed0411bf2f96d065ee871cf254b"
+      "sha256": "04962913ce8458392ec74baa6aa10e26f0d135d306888555a42bd5b473150bdd"
     },
     "SharedFamilyScene15604287ed3a8657.luau": {
       "bytes": 73194,
@@ -4366,7 +4366,7 @@
   "scope": "all",
   "sharedBytes": 1956371,
   "sharedModuleCount": 22,
-  "sourceDigest": "a63032609e02a1ab631b17000b3fed745e37d6e6cee01687de6a783b9f87aba8",
+  "sourceDigest": "f0daa6c8d4eb7e9ab729e9f8d31ca9a3daadc0ae3a1cfc6a0c105be463b9ba61",
   "tracks": [
     {
       "analysisRevision": 782053453.0,

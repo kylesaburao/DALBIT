@@ -9,7 +9,9 @@
 --     deps.paramsFor a laser's raycast params by its model's name (StadiumLaserStops.paramsFor), deps.limit the streaming
 --     limit (BeamLimit; nil: none), wrapped here once as the Drive's Limit, deps.ringOf the plan ring a laser hangs on by
 --     its model's name (StadiumLaserStops.ringOf; nil: none), deps.plan the venue's plan (its Root, the world height of
---     plan z 0; nil: a ring laser aims from its built mount, warned once); deps.warn says each reason once
+--     plan z 0; nil: a ring laser aims from its built mount, warned once); deps.warn says each reason once; deps.hit (nil:
+--     none) hears each engine beam's cast (Hit: the laser, the beam's number, the ray's first hit, its world start and
+--     unit direction, the beam's length), the renderer's hit test (brief 51 item 92)
 --   LaserFan.looks(values, levels, widthScale) -> { [string]: Values }
 --     each level's look over values (Rave and Event: Kit's Rave.Levels entries), put in values.looks by the caller, made
 --     once: a look's laserT is its LaserT and its width its LaserWidth times widthScale. The brightnesses stay values'
@@ -39,6 +41,11 @@
 --     one. An engine beam missing for beam k leaves it dark. The lens: Transparency values.dim * (1 - the brightest lit
 --     level), Color the accent while a lit beam shows a colour (with none lit, while any of its beams would), else the
 --     palette's white; each Color made once per colour
+--   LaserFan.castEngine(fan, l, beams, pair, colours, dt) and LaserFan.showEngine(fan, l, beams, pair, colours)
+--     writeEngine in two halves, so a renderer decides from every laser's casts before any beam shows (item 92):
+--     castEngine aims, casts and places each lit beam (deps.hit hears each cast) and writes nothing else; showEngine
+--     writes the frame's level, Transparency, Brightness, width, colour and lens with no cast. writeEngine is the two in
+--     turn
 --   LaserFan.dark(fan, l)
 --     every beam off, the ends kept; each casts again on its next lit frame. The lens at values.dim in white (as built
 --     before any write)
@@ -84,6 +91,9 @@ export type Values = {
 export type Look = { LaserT: number, LaserWidth: number }
 export type Seq = (t: number, level: number) -> NumberSequence
 export type Warn = (key: string, message: string) -> ()
+-- an engine beam's cast: the laser, the beam's number, the ray's first hit (nil: none), its world start and unit
+-- direction, and the beam's length
+export type Hit = (l: Laser, k: number, result: RaycastResult?, from: Vector3, dir: Vector3, length: number) -> ()
 -- the plan fields read here: the world height of plan z 0
 export type Plan = { Root: { z: number } }
 export type Deps = {
@@ -94,6 +104,7 @@ export type Deps = {
 	ringOf: ((name: string) -> number?)?,
 	plan: Plan?,
 	warn: Warn,
+	hit: Hit?,
 }
 -- what the aim keeps per beam: its built length, its lens-local direction and longest length, the world direction it
 -- last aimed along, the look it last showed (the fan's era) and whether a cast is due whatever the beam does
@@ -129,6 +140,8 @@ export type Fan = {
 	one: { LaserSystem.Unit },
 	laser: Laser?,
 	engine: { LaserDraw.BeamOut }?,
+	-- whether the aim is answering castEngine's half (aim and cast) or showEngine's (looks only)
+	casting: boolean,
 	pair: LaserNames.ColourPair?,
 	colours: VenueColours.Colours?,
 	dt: number,
@@ -189,7 +202,36 @@ local function engineWorld(fan: Fan, l: Laser, b: LaserDraw.BeamOut): Vector3
 	return Vector3.new(LaserScan.direction(yaw, held))
 end
 
--- the Shot for beam k of the laser being written
+-- the cast half of beam k's Shot: its direction, longest length and whether it casts this frame
+local function aimShot(
+	fan: Fan,
+	values: Values,
+	out: LaserSystem.Shot,
+	u: LaserSystem.Unit,
+	k: number,
+	l: Laser,
+	b: LaserDraw.BeamOut
+)
+	local e = l.beams[k]
+	local beam = u.beams[k]
+	beam.since += fan.dt
+	local world = engineWorld(fan, l, b)
+	local moved = e.world ~= world or e.dir == nil
+	if moved then
+		e.world = world
+		e.dir = u.lens.CFrame:VectorToObjectSpace(world)
+		local limit = fan.limit
+		e.max = if limit ~= nil then BeamLimit.reach(limit) else e.full
+	end
+	local refresh = values.refresh
+	local fire = e.due or moved or (refresh ~= nil and beam.since >= refresh)
+	if fire then
+		beam.since, e.due = 0, false
+	end
+	out.dir, out.max, out.fire = e.dir, e.max, fire
+end
+
+-- the Shot for beam k of the laser being written: its looks, and while casting its aim
 local function shoot(fan: Fan, values: Values, seq: Seq, out: LaserSystem.Shot, u: LaserSystem.Unit, k: number)
 	local l, beams, colours, pair = fan.laser, fan.engine, fan.colours, fan.pair
 	if l == nil or beams == nil or colours == nil or pair == nil then
@@ -208,22 +250,9 @@ local function shoot(fan: Fan, values: Values, seq: Seq, out: LaserSystem.Shot, 
 	end
 	local colour = VenueColours.laser(colours, b.colour, pair)
 	out.accented = colour ~= colours.palette.white
-	local beam = u.beams[k]
-	beam.since += fan.dt
-	local world = engineWorld(fan, l, b)
-	local moved = e.world ~= world or e.dir == nil
-	if moved then
-		e.world = world
-		e.dir = u.lens.CFrame:VectorToObjectSpace(world)
-		local limit = fan.limit
-		e.max = if limit ~= nil then BeamLimit.reach(limit) else e.full
+	if fan.casting then
+		aimShot(fan, values, out, u, k, l, b)
 	end
-	local refresh = values.refresh
-	local fire = e.due or moved or (refresh ~= nil and beam.since >= refresh)
-	if fire then
-		beam.since, e.due = 0, false
-	end
-	out.dir, out.max, out.fire = e.dir, e.max, fire
 	out.level = q
 	out.t = seq(values.laserT, q)
 	local tinted = values.brightnessColour
@@ -245,6 +274,7 @@ end
 
 function LaserFan.new(deps: Deps): Fan
 	local values, seq, paramsFor, limit, plan = deps.values, deps.seq, deps.paramsFor, deps.limit, deps.plan
+	local onHit = deps.hit
 	local fan: Fan
 	local sequences: { [string]: ColorSequence } = {}
 	local lensColours: { [string]: Color3 } = {}
@@ -291,6 +321,21 @@ function LaserFan.new(deps: Deps): Fan
 				return sequences[key]
 			end,
 			emission = values.emission,
+			hit = if onHit ~= nil
+				then function(
+					_: LaserSystem.Unit,
+					k: number,
+					result: RaycastResult?,
+					from: Vector3,
+					dir: Vector3,
+					length: number
+				)
+					local l = fan.laser
+					if l ~= nil then
+						onHit(l, k, result, from, dir, length)
+					end
+				end
+				else nil,
 			lens = {
 				dim = values.dim,
 				key = function(lit: boolean, toned: boolean, anyToned: boolean): string?
@@ -304,6 +349,7 @@ function LaserFan.new(deps: Deps): Fan
 		one = {},
 		laser = nil,
 		engine = nil,
+		casting = true,
 		pair = nil,
 		colours = nil,
 		dt = 0,
@@ -426,7 +472,7 @@ function LaserFan.bind(fan: Fan, model: Model, old: Laser?): Laser?
 	}
 end
 
-function LaserFan.writeEngine(
+function LaserFan.castEngine(
 	fan: Fan,
 	l: Laser,
 	beams: { LaserDraw.BeamOut },
@@ -436,8 +482,33 @@ function LaserFan.writeEngine(
 )
 	fan.laser, fan.engine, fan.pair, fan.colours, fan.dt = l, beams, pair, colours, dt
 	fan.one[1] = l.unit
-	LaserSystem.drive(fan.one, fan.aim, fan.drive)
+	LaserSystem.cast(fan.one, fan.aim, fan.drive)
 	fan.engine = nil
+end
+
+function LaserFan.showEngine(
+	fan: Fan,
+	l: Laser,
+	beams: { LaserDraw.BeamOut },
+	pair: LaserNames.ColourPair,
+	colours: VenueColours.Colours
+)
+	fan.laser, fan.engine, fan.pair, fan.colours, fan.casting = l, beams, pair, colours, false
+	fan.one[1] = l.unit
+	LaserSystem.show(fan.one, fan.aim, fan.drive)
+	fan.engine, fan.casting = nil, true
+end
+
+function LaserFan.writeEngine(
+	fan: Fan,
+	l: Laser,
+	beams: { LaserDraw.BeamOut },
+	pair: LaserNames.ColourPair,
+	colours: VenueColours.Colours,
+	dt: number
+)
+	LaserFan.castEngine(fan, l, beams, pair, colours, dt)
+	LaserFan.showEngine(fan, l, beams, pair, colours)
 end
 
 function LaserFan.dark(fan: Fan, l: Laser)
