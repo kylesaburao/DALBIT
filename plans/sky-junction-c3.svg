@@ -1570,6 +1570,26 @@
 <rect x="2099.00" y="409.50" width="2.75" height="66.00" fill="#f4f6f8" opacity="0.85"/>
 <circle cx="2082.50" cy="489.25" r="2.20" fill="#9b7bd8"/>
 <circle cx="2082.50" cy="395.75" r="2.20" fill="#9b7bd8"/>
+<line x1="2086.62" y1="467.25" x2="2081.12" y2="467.25" stroke="#9b7bd8" stroke-width="0.4"/>
+<circle cx="2086.62" cy="467.25" r="2.20" fill="#9b7bd8"/>
+<line x1="2086.62" y1="450.75" x2="2081.12" y2="450.75" stroke="#9b7bd8" stroke-width="0.4"/>
+<circle cx="2086.62" cy="450.75" r="2.20" fill="#9b7bd8"/>
+<line x1="2086.62" y1="434.25" x2="2081.12" y2="434.25" stroke="#9b7bd8" stroke-width="0.4"/>
+<circle cx="2086.62" cy="434.25" r="2.20" fill="#9b7bd8"/>
+<line x1="2086.62" y1="417.75" x2="2081.12" y2="417.75" stroke="#9b7bd8" stroke-width="0.4"/>
+<circle cx="2086.62" cy="417.75" r="2.20" fill="#9b7bd8"/>
+<line x1="1851.50" y1="492.00" x2="1857.00" y2="492.00" stroke="#9b7bd8" stroke-width="0.4"/>
+<circle cx="1851.50" cy="492.00" r="2.20" fill="#9b7bd8"/>
+<line x1="1851.50" y1="393.00" x2="1857.00" y2="393.00" stroke="#9b7bd8" stroke-width="0.4"/>
+<circle cx="1851.50" cy="393.00" r="2.20" fill="#9b7bd8"/>
+<line x1="1870.75" y1="258.25" x2="1870.75" y2="263.75" stroke="#9b7bd8" stroke-width="0.4"/>
+<circle cx="1870.75" cy="258.25" r="2.20" fill="#9b7bd8"/>
+<line x1="1917.50" y1="258.25" x2="1917.50" y2="263.75" stroke="#9b7bd8" stroke-width="0.4"/>
+<circle cx="1917.50" cy="258.25" r="2.20" fill="#9b7bd8"/>
+<line x1="1870.75" y1="684.50" x2="1870.75" y2="679.00" stroke="#9b7bd8" stroke-width="0.4"/>
+<circle cx="1870.75" cy="684.50" r="2.20" fill="#9b7bd8"/>
+<line x1="1917.50" y1="684.50" x2="1917.50" y2="679.00" stroke="#9b7bd8" stroke-width="0.4"/>
+<circle cx="1917.50" cy="684.50" r="2.20" fill="#9b7bd8"/>
 <circle cx="2066.00" cy="406.75" r="1.92" fill="#9a9389"/>
 <circle cx="2060.50" cy="489.25" r="1.92" fill="#9a9389"/>
 <text x="1964.25" y="263.75" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="5.5" font-weight="500" fill="#b9a98f" text-anchor="middle" dominant-baseline="middle" letter-spacing="0.3">sunken lounge −1</text>
