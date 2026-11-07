@@ -8353,8 +8353,8 @@ do
 		}),
 	})
 	-- the lasers' tuning the stadium changes from Show.Lasers. spreadShare + scanAmplitude reaches x 1 and no further, as a
-	-- ray past it goes dark: a scan of 0.6 sweeps Out by 72 degrees of its 120. baseTilt rests every look low over the
-	-- crowd in the Beams' pitch windows; tiltAmplitude lifts one to the rings' height and drops a roof sweep from the top;
+	-- ray past it goes dark: a scan of 0.6 sweeps Out by 72 degrees of its 120. baseTilt rests every look low across
+	-- the bowl in the Beams' pitch windows; tiltAmplitude lifts one to the rings' height and drops a roof sweep from the top;
 	-- tunnelRadius and tunnelCenterY keep SUPERNOVA's ring wide, from the bottom of the tilt range to a little short of the
 	-- top; accentRest colours every beam, white only on a hit (the user: "Mostly colour, white on hits"). Pulse timings and
 	-- levels stay ECLIPSE's
@@ -8552,22 +8552,20 @@ do
 				-- (answer 1)
 				LaserEmission = 1,
 				-- studs: a scanning laser beam's longest length: past the far drum from any lens, so only a hit, the
-				-- plan's limits or the head clip end a beam
+				-- plan's limits end a beam
 				LaserReach = 500,
 				-- degrees: a laser's pan either side of the bowl's centre, for the classes built facing out (Out, Down)
 				-- and in (Wall, Speaker)
 				LaserPanOut = 60,
 				LaserPanIn = 45,
-				-- degrees of elevation a ray's y runs between. A look's rest (Show.Lasers' baseTilt) aims down over the
-				-- bowl and crowd, where the head clip ends the beam; its lift reaches the rings' height; a roof sweep's
-				-- top is steep enough for a pylon lens to clear the outermost ring. Down hangs under that ring, so it
-				-- stops at level: any rise would end on its own band
-				LaserPitchOutLow = -40,
+				-- degrees of elevation a ray's y climbs to, from the lowest its lens and yaw may aim: the top of the first
+				-- inner wall (the plan's LaserWall). A roof sweep's top is steep enough for a pylon lens to clear the
+				-- outermost ring. Down hangs under that ring, so it stops at level: any rise would end on its own band
 				LaserPitchOutHigh = 65,
-				LaserPitchDownLow = -60,
 				LaserPitchDownHigh = 0,
-				LaserPitchInLow = -40,
 				LaserPitchInHigh = 80,
+				-- the power y climbs by: a look's rest and lift stay near level, and only a roof sweep is steep
+				LaserPitchCurve = 2,
 				-- studs: a lit drum wash's SpotLight Range (StadiumFixtures). The built ClubPar's stops short of the floor:
 				-- the highest wash reaches the floor about 37 along its aim, so this is comfortably past that
 				WashRange = 45,
