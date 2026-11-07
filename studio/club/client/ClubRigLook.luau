@@ -27,7 +27,8 @@
 --   ClubRigLook.wash(s)     -- the wash's colour (item 17): one colour fills the club at a time, WashA (violet) or WashB
 --       (blue). Under the default cue it changes on a drop's start (a cut; a crossfade with reduce motion on), on a
 --       burst's start once it has held PhraseMin seconds, or after PhraseMax (a crossfade over WashFade seconds); the
---       other cues hold it. The rave's accent takes its place, and the bus's wash (from, to, mix by role) while set.
+--       other cues hold it. The rave's accent takes its place, and the bus's wash (from, to, mix by role,
+--       ClubRigHook.wash) while set.
 --       s.washColor and s.lensColor are the lights' and lenses' colour, s.washSeq its ColorSequence when it changed this
 --       frame; the colour goes to ClubLife's StickWashAttribute (on this client only) for the glowsticks
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubRigLook. Mirror of studio/club/client/ClubRigLook.luau in the
@@ -138,14 +139,7 @@ local function busWash(s: State, washColor: Color3, lensColor: Color3): (Color3,
 	if wash == nil then
 		return washColor, lensColor
 	end
-	local accent, accentLens = s.raveAccent, s.raveAccentLens
-	local fromC, fromL = ClubRigHook.roleColor(s, wash.from, washColor, lensColor, accent, accentLens)
-	local toC, toL = ClubRigHook.roleColor(s, wash.to, washColor, lensColor, accent, accentLens)
-	if fromC ~= nil and fromL ~= nil and toC ~= nil and toL ~= nil then
-		local m = math.clamp(wash.mix, 0, 1)
-		return fromC:Lerp(toC, m), fromL:Lerp(toL, m)
-	end
-	return washColor, lensColor
+	return ClubRigHook.wash(s, wash, washColor, lensColor)
 end
 
 -- the wash's mix (0 = WashA .. 1 = WashB) at time t
