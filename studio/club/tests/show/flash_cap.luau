@@ -4,8 +4,9 @@
 -- (Show.Flash.CalmRate) none are accepted and RoomShow's strobe is 0 at every sample. ClubRigLook gives no flash under
 -- reduce motion with the Strobe cue, and without it starts at the cap's average at 60, 30 and 24 frames a second, carrying
 -- each frame's overshoot, the rises staying on rampGap; STROBE BURST flashes at the cap by its own clock at those frame
--- rates (its line in the run gives each count, and what a frame longer than FLASH_ON gives) and holds lit steady under
--- reduce motion, the stadium's strobes off; VenueLevel.hit gives no strip hit; the comfort pair
+-- rates (its line in the run gives each count, and what a frame longer than FLASH_ON gives), its flashes reach a bar's
+-- strobe light as edges on uneven frames, and it holds lit steady under reduce motion, the stadium's strobes off;
+-- VenueLevel.hit gives no strip hit; the comfort pair
 -- is recompiled on a live toggle; the fades' floors don't move with the cap; a real RigCache and StadiumLightsCues take the
 -- cap's gap; DjScreens' pulse stays on the floor's rate. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/flash_cap.luau kit studio/npc/tests/kit.luau studio/club/client/ClubRigLook.luau studio/club/client/ClubRigConfig.luau studio/club/client/StadiumStrobes.luau studio/club/client/StadiumLightsCues.luau studio/club/client/DjScreens.client.luau
@@ -110,7 +111,7 @@ local ClubRigLook = loaded(lookSrc, "ClubRigLook", {
 })
 local StadiumStrobes = loaded(strobesSrc, "StadiumStrobes", {
 	["./ClubWarn"] = ClubWarn,
-	["./RigWatch"] = {},
+	["./RigWatch"] = { add = function() end },
 	["./RoomBus"] = {},
 	["../DalbitShared/BuildNames"] = BuildNames,
 })
@@ -479,6 +480,48 @@ test("STROBE BURST: a frame longer than FLASH_ON can miss a window, and stays un
 	)
 	assert(missed > 0, "this rate misses windows")
 	assert(rises <= D.FLASH_CAP_RATE * span, rises .. " flashes in " .. span .. " seconds")
+end)
+
+test("STROBE BURST: every flash of an uneven run reaches a bar's strobe light as an edge", function()
+	local K = ClubLightsNames.Kind
+	local A = ClubLightsNames.Attr
+	local AT, TRACK = 1000, "TestTrack"
+	local venue = Kit.ShowVenues.hanmadang
+	local span = ClubLightsConfig.Span[K.Strobe]
+	local s = StadiumLightsRules.new({
+		flashGap = 1 / venue.Show.Flash.MaxRate,
+		flashOn = D.FLASH_ON,
+		beat = venue.Rave.NominalBeat,
+		params = assert(ClubRave.params(Kit.ClubLife.Client)),
+		warn = function(_reason: string, _what: string?) end,
+	} :: any)
+	local attrs: { [string]: any } = { [A.Kind] = K.Strobe, [A.At] = AT, [A.Until] = AT + span }
+	local function read(name: string): unknown
+		return attrs[name]
+	end
+	StadiumLightsRules.read(s, read)
+	local edges = 0
+	local light: any = setmetatable({}, {
+		__newindex = function(_: any, key: string, on: boolean)
+			eq(key, "Enabled", "the property written")
+			if on then
+				edges += 1
+			end
+		end,
+	})
+	local strobes =
+		StadiumStrobes.new({ venueId = venue.Id, bars = { samples = {} }, watch = {}, warn = warnLine } :: any)
+	strobes.lights[light] = true
+	local frames = { FRAME, FRAME, 4 * FRAME } -- the long frame is longer than FLASH_ON
+	local t, k = 0, 1
+	while t < span - SLACK do
+		local over = StadiumLightsRules.step(s, TRACK, 0, false, AT + t, read)
+		StadiumStrobes.write(strobes, StadiumStrobes.lit(nil, over, false, nil))
+		t += frames[k]
+		k = k % #frames + 1
+	end
+	print(string.format("      burst on the light, uneven frames: %d edges in %.1f s", edges, span))
+	assert(math.abs(edges - D.FLASH_CAP_RATE * span) <= 1, edges .. " edges")
 end)
 
 test("VenueLevel.hit: no strip hit under reduce motion", function()
