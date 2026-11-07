@@ -8,7 +8,8 @@
 --   ONSETS: per flash family, and for the two pattern looks, the onsets the guard accepts and refuses, and the highest
 --     accepted rate over the venue's flash window;
 --   RATE: per family of the lit beams (each fire group, shapes, and the scenes' own looks) the seconds it plays, and over
---     them, per beam, the off-to-on changes a second and the share of frames lit;
+--     them, per beam, the off-to-on changes a second, the share of frames lit, and the share of frames with a lit white ray
+--     (VenueColours.hits: the heads' white);
 --   SECTIONS: per pattern the beats it plays in each section label, and in each scene.
 local kitSrc, stubsSrc = ...
 local Beat = require("../../client/Show/Beat")
@@ -37,6 +38,10 @@ local FAMILIES = {
 local LOOK = RoomNames.LaserLook
 local OWN = "own_look"
 local LOOK_PATTERN = "^([%w_]+):"
+local ONSET_LOOKS: { string } = {}
+table.insert(ONSET_LOOKS, LOOK.RapidFire)
+table.insert(ONSET_LOOKS, LOOK.TowerShapes)
+table.insert(ONSET_LOOKS, OWN)
 
 local function warnLine(m: string)
 	print("WARN " .. m)
@@ -83,10 +88,10 @@ local function printOnsets(key: string, room: any)
 	local row = { key }
 	local byLook: { [string]: { number } } = {}
 	local maxCount = 0
-	for _, family in FAMILIES do
+	for _, family: any in FAMILIES do
 		local accepted, refused = 0, 0
 		for _, onset in room.onsets[family] or {} do
-			local ok = FlashGuard.accepted(room.flash, RoomShow.requestId(family :: any, onset.id))
+			local ok = FlashGuard.accepted(room.flash, RoomShow.requestId(family, onset.id))
 			if ok then
 				accepted += 1
 				maxCount = math.max(maxCount, FlashGuard.count(room.flash, onset.time - flash.Window, onset.time))
@@ -94,7 +99,7 @@ local function printOnsets(key: string, room: any)
 				refused += 1
 			end
 			if family == RoomNames.RoomFamily.Lasers then
-				local look = string.match(onset.id, LOOK_PATTERN) or OWN
+				local look: any = string.match(onset.id, LOOK_PATTERN) or OWN
 				local name = if look == LOOK.RapidFire or look == LOOK.TowerShapes then look else OWN
 				local counts = byLook[name]
 				if counts == nil then
@@ -106,7 +111,7 @@ local function printOnsets(key: string, room: any)
 		end
 		table.insert(row, family .. "=" .. accepted .. "/" .. refused)
 	end
-	for _, name in { LOOK.RapidFire, LOOK.TowerShapes, OWN } do
+	for _, name: string in ONSET_LOOKS do
 		local c = byLook[name] or { 0, 0 }
 		table.insert(row, name .. "=" .. c[1] .. "/" .. c[2])
 	end
@@ -115,7 +120,7 @@ local function printOnsets(key: string, room: any)
 end
 
 -- each pattern's beats by section label and by scene
-local function printSections(key: string, t: any, room: any)
+local function printSections(key: string, room: any)
 	local data = TrackData[key]
 	local beats: { [string]: { [string]: number } } = {}
 	local function add(pattern: string, name: string, n: number)
@@ -179,21 +184,26 @@ local function sampleTrack(key: string, t: any, room: any, totals: { [string]: {
 					familyOf(room.laserRig, if plan ~= nil then PatternPlan.rowAt(plan, inputs.beat) else nil)
 				local s = stats[family]
 				if s == nil then
-					s = { 0, 0, 0 }
+					s = { 0, 0, 0, 0 }
 					stats[family] = s
 				end
 				s[1] += 1
+				local white = false
 				for j, f in room.output.lasers do
 					for k, ray in f.rays do
 						local on = ray.valid and ray.intensity > 0
 						if on then
 							s[2] += 1
+							white = white or ray.role == RoomNames.ColourRole.ImpactWhite
 							if not last[j][k] then
 								s[3] += 1
 							end
 						end
 						last[j][k] = on
 					end
+				end
+				if white then
+					s[4] += 1
 				end
 			end
 		end
@@ -210,13 +220,15 @@ local function sampleTrack(key: string, t: any, room: any, totals: { [string]: {
 				.. fmt(s[3] / beamCount / (s[1] / SAMPLE_RATE))
 				.. "\tlitShare="
 				.. fmt(s[2] / (beamCount * s[1]))
+				.. "\twhite="
+				.. fmt(s[4] / s[1])
 		)
 		local total = totals[family]
 		if total == nil then
-			total = { 0, 0, 0 }
+			total = { 0, 0, 0, 0 }
 			totals[family] = total
 		end
-		for n = 1, 3 do
+		for n = 1, 4 do
 			total[n] += s[n]
 		end
 	end
@@ -257,7 +269,7 @@ for _, key in list do
 				.. fmt((shares.shapes or 0) / beats)
 		)
 		printOnsets(key, room)
-		printSections(key, t, room)
+		printSections(key, room)
 		sampleTrack(key, t, room, totals)
 		beamTotal = 0
 		for _, f in room.output.lasers do
@@ -281,6 +293,8 @@ for _, name in names do
 			.. fmt(s[3] / beamTotal / (s[1] / SAMPLE_RATE))
 			.. "\tlitShare="
 			.. fmt(s[2] / (beamTotal * s[1]))
+			.. "\twhite="
+			.. fmt(s[4] / s[1])
 	)
 end
 print("DONE")
