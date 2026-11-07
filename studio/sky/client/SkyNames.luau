@@ -19,8 +19,9 @@
 --                           -- Kit.Atmosphere.EventNights' CountAttribute, DarkAttribute and LockAttribute) and the Rain
 --                           -- Configuration's inS and outS (Kit.Atmosphere.Rain's); the drone show's DronesStart and
 --                           -- DronesEnd, and its Drones Configuration's (DroneConfig.Attributes); and the weather's
---                           -- own (WeatherConfig.Attributes: Storm, FlashStrength, FlashAt, MistNight); ForcePhone, the
---                           -- STAFF panel's phone-mode override on its SkyPanel ScreenGui (PanelFrame)
+--                           -- own (WeatherConfig.Attributes: Storm, FlashStrength, FlashAt, MistNight)
+--   SkyNames.PanelAttr.<a>  -- the STAFF panel's own attributes on its SkyPanel ScreenGui: ForcePhone, the phone-mode
+--                           -- override (PanelFrame)
 --   SkyNames.Request.<r>    -- the staff requests on SkySync's RemoteEvent (Kit.Atmosphere.Staff.remote): the first
 --                           -- argument a client fires (VenueCrowd and VenueEvent: a show venue's CROWD row,
 --                           -- VenueCrowdRules), and Fade, VisitAnswer and BannerAnswer, the ones the server fires back
@@ -160,6 +161,9 @@ SkyNames.Attr = table.freeze({
 	MistNight = "MistNight",
 	inS = "inS",
 	outS = "outS",
+})
+
+SkyNames.PanelAttr = table.freeze({
 	ForcePhone = "ForcePhone",
 })
 
