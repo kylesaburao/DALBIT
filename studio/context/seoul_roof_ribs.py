@@ -11,9 +11,10 @@ What it builds (plan studs, z above the street; every size from seoul_roof_dims,
   tangent to S. Where two pieces of one rib meet at a station their centre lines share the station's centre point:
   half the rib's depth under S's point there, along the mean of the two pieces' ups, so the centre lines meet whatever
   S's roll between them (seoul_roof_ribs_layout._centred); each piece runs between its two centre points keeping its
-  own up. Where the rib turns, both ends draw back until their inner corners meet and nothing overlaps, and oak wedges
-  close the outer corner on the plane bisecting the turn (seoul_roof_ribs_wedge.mitre), but where the joints gate
-  reads the turn as straight on.
+  own up. Where the rib turns, each end draws back until its end plane passes through the joints gate's inner corner
+  (seoul_roof_ribs_corner.backs), so the two touch and nothing overlaps, and an oak wedge closes the outer corner
+  between the two end planes, with small oak pads where the gate's corner points stand off a face
+  (seoul_roof_ribs_wedge.mitre), but where the gate reads the turn as straight on.
 - Crossings: the lobe's first family (FIRST, fanning from the lobe's first tower) runs through; a second family rib
   stops wherever its section meets a first family rib's (at a crossing, or where the two only come close), on that
   rib's built pieces and fills: each piece ends where its first corner lands on one (on a piece's side, or its end in
@@ -90,6 +91,7 @@ OWN_MODULE = os.path.splitext(os.path.basename(__file__))[0]   # this module's n
 PROJECT_STEPS = 6           # fixed-point steps of a plate's up line onto S (each shrinks the miss by S's slope)
 BOX_CORNERS = 8              # a box row's corners (a wedge has fewer)
 CELL = 8.0                  # studs: the contact search's hash cell (over a piece's end and a node's reach)
+PARALLEL_SIN = 1e-6         # two pieces turning less than this (sine) meet on one line: no crossing to find
 
 
 def _sub(a: Sequence[float], b: Sequence[float]) -> Vec:
@@ -227,18 +229,29 @@ def _up(c: Sequence[Vec]) -> Vec:
 
 def station_error(shell: geom.Shell, ci: Sequence[Vec], cj: Sequence[Vec]) -> float:
     """How far piece i's high end and piece j's low end miss a shared station: both centre lines through one centre
-    point, each end drawn back from it alike along its own piece (the miss of the two end centres from that), and the
-    point half the rib's depth under S along the pieces' mean up (its miss of S)."""
+    point (the miss of the two lines from each other: each end drawn back from it alike along its own piece, or by its
+    own draw-back where the turn's reaches differ, seoul_roof_ribs_corner.backs), and the point half the rib's depth
+    under S along the pieces' mean up (its miss of S)."""
     ti, tj = _axis(ci), _axis(cj)
     ei, ej = _end_centre(ci, True), _end_centre(cj, False)
+    up = _unit(_at(_up(ci), (_up(cj), 1.0)))
+    depth = math.dist(ci[Y_AXIS[0]], ci[Y_AXIS[1]]) / 2
+
+    def err(miss: float, point: Vec) -> float:
+        top = _at(point, (up, depth))
+        return max(miss, abs(top[2] - shell.height(top[0], top[1])))
+
     s = _at(ti, (tj, 1.0))
     d = _sub(ej, ei)
     back = _dot(d, s) / _dot(s, s)
-    miss = math.dist(d, _mul(s, back))
-    up = _unit(_at(_up(ci), (_up(cj), 1.0)))
-    depth = math.dist(ci[Y_AXIS[0]], ci[Y_AXIS[1]]) / 2
-    top = _at(ei, (ti, back), (up, depth))
-    return max(miss, abs(top[2] - shell.height(top[0], top[1])))
+    alike = err(math.dist(d, _mul(s, back)), _at(ei, (ti, back)))
+    c = _dot(ti, tj)
+    if 1.0 - c * c <= PARALLEL_SIN * PARALLEL_SIN:
+        return alike
+    a = (_dot(d, ti) - c * _dot(d, tj)) / (1.0 - c * c)
+    b = (c * _dot(d, ti) - _dot(d, tj)) / (1.0 - c * c)
+    pi, pj = _at(ei, (ti, a)), _at(ej, (tj, b))
+    return min(alike, err(math.dist(pi, pj), _mul(_at(pi, (pj, 1.0)), 0.5)))
 
 
 def _stations(b: Built, shell: geom.Shell, reach: float) -> tuple[list[Check], list[tuple[int, bool]]]:
