@@ -1,11 +1,14 @@
 --!strict
 -- Offline tests for the STAFF panel's pending rule (the pure module studio/sky/client/PendingRules.luau): what ends a
--- press's pending state and what leaves it. Each test's name says the state it holds and its comment the failure it
+-- press's pending state and what leaves it, with the rows' own pending decisions (LightsRow.target and read, which
+-- Configuration a LIGHTS press waits on; PanelLayout.skipPends, when SKIP pulses). Each test's name says the state it holds and its comment the failure it
 -- catches. The slots and states are the tests' own; no tuning value is read here.
 -- Run from the repo root:
 --     luau studio/sky/tests/pendingrules.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local PendingRules = require("../client/PendingRules")
+local LightsRow = require("../client/LightsRow")
+local PanelLayout = require("../client/PanelLayout")
 
 local passed, failed = 0, {}
 
@@ -144,6 +147,52 @@ test("a token tells apart nil, position and value", function()
 	eq(token("a", "b") ~= token("b", "a"), true, "the order counts")
 	eq(token("ab", "c") ~= token("a", "bc"), true, "the separator keeps values apart")
 	eq(token(1.5, nil), token(1.5, nil), "equal values give equal tokens")
+end)
+
+-- two venues' Configurations, as attribute tables by name, and the venues' Configuration names by id
+local CLUB_LIFE, STADIUM_LIFE, STADIUM, AT = "club-life", "stadium-life", "stadium", "at"
+local CONFIG_OF: { [string]: string } = { [STADIUM] = STADIUM_LIFE }
+
+local function configFor(id: string): string?
+	return CONFIG_OF[id]
+end
+
+-- catches: a LIGHTS press's wait reading every venue's Configuration, so another venue's cue ends its pulse early
+test("a LIGHTS wait ends on its own venue's change only", function()
+	local lives: { [string]: { [string]: unknown } } = { [CLUB_LIFE] = { [AT] = 1 }, [STADIUM_LIFE] = { [AT] = 2 } }
+	local function get(config: string, attr: string): unknown
+		local life = lives[config]
+		return if life ~= nil then life[attr] else nil
+	end
+	local target = LightsRow.target(STADIUM, CLUB_LIFE, configFor)
+	eq(target, STADIUM_LIFE, "a press in the stadium waits on the stadium's Configuration")
+	local read = LightsRow.read(target :: string, AT, get, PendingRules.token)
+	local book, c = PendingRules.new(), control("")
+	PendingRules.press(book, SLOT_A, read, c.draw)
+	lives[CLUB_LIFE][AT] = 3
+	PendingRules.sweep(book)
+	eq(c.stops, 0, "another venue's change leaves it pending")
+	lives[STADIUM_LIFE][AT] = 4
+	PendingRules.sweep(book)
+	eq(c.stops, 1, "its own venue's change ends it")
+end)
+
+-- catches: a press outside every venue waiting on no Configuration, or one in a venue Kit doesn't hold waiting on
+-- one the server never writes
+test("a LIGHTS press outside every venue waits on ClubLife, an unknown venue on none", function()
+	eq(LightsRow.target(nil, CLUB_LIFE, configFor), CLUB_LIFE, "no venue is ClubLife")
+	eq(LightsRow.target("nowhere", CLUB_LIFE, configFor), nil, "an id with no Configuration")
+end)
+
+-- catches: SKIP pulsing on a one-track list, where the server starts the same track and nothing comes back, or not
+-- pulsing where something does
+test("SKIP pulses only where something comes back", function()
+	local ONE, TWO = "one", "two"
+	eq(PanelLayout.skipPends({ ONE }, ONE, false), false, "one track playing")
+	eq(PanelLayout.skipPends({ ONE, TWO }, ONE, false), true, "two tracks")
+	eq(PanelLayout.skipPends({ ONE }, ONE, true), true, "one track paused: the start clears the pause")
+	eq(PanelLayout.skipPends({ ONE }, TWO, false), true, "one track, another playing")
+	eq(PanelLayout.skipPends({}, nil, false), false, "no list")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

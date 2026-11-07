@@ -12,7 +12,8 @@
 -- the same way). Each asks the sky server on SkySync's Request for ("Music", "<zone> <verb>"), a row ("Music",
 -- "<zone> Pick <key>"); the sky server hands it to the sound's playlists. A rule stands between two zones' sections.
 -- SKIP lights for nothing. A press's outline pends (ui.pending, one per zone): SKIP's and a row's until Track_<zone> or
--- Paused_<zone> changes, PAUSE's until Paused_<zone> does. Each show venue's CROWD row (PanelVenueCrowd, made by venues.build) stands right after its
+-- Paused_<zone> changes, PAUSE's until Paused_<zone> does; SKIP starts none where nothing would come back (no list, or
+-- one track playing unpaused; PanelLayout.skipPends). Each show venue's CROWD row (PanelVenueCrowd, made by venues.build) stands right after its
 -- music zone's section, a rule between, and a venue whose zone has no section here (its zone not yet a staff zone)
 -- after the last one, with a warning (PanelLayout.musicSlots).
 --   PanelMusic.new(ui, parent, titles, changed, venues) -> PanelUi.Section
@@ -44,13 +45,14 @@ local WORD_SEPARATOR = " " -- between the words of a music request, and of a zon
 type Reads = { play: (zone: string) -> string, paused: (zone: string) -> string }
 
 -- a zone's section: its heading's state label, its SKIP and PAUSE halves, its list box, the list's keys in order, its
--- pause
+-- playing key and its pause
 type Zone = {
 	now: TextLabel,
 	skip: PanelUi.Chip,
 	hold: PanelUi.Chip,
 	list: PanelUi.List,
 	keys: { string },
+	track: unknown,
 	paused: boolean,
 	scrolled: number?, -- the row last scrolled into view (nil after the items change)
 }
@@ -78,7 +80,9 @@ local function zoneOf(
 	local skip, hold, pair = ui.hudChips.pair(box, {
 		text = v.MusicSkip,
 		onActivated = function()
-			ui.pending.chip(box, z.skip, readPlay)
+			if PanelLayout.skipPends(z.keys, z.track, z.paused) then
+				ui.pending.chip(box, z.skip, readPlay)
+			end
 			ask(zone, v.MusicSkip)
 		end,
 	}, {
@@ -101,7 +105,7 @@ local function zoneOf(
 		end,
 	})
 	ui.place(list.root)
-	z = { now = now, skip = skip, hold = hold, list = list, keys = {}, paused = false, scrolled = nil }
+	z = { now = now, skip = skip, hold = hold, list = list, keys = {}, track = nil, paused = false, scrolled = nil }
 	return z
 end
 
@@ -224,6 +228,7 @@ function PanelMusic.new(
 		for zone, z in rows do
 			z.paused = soundSync ~= nil and soundSync:GetAttribute(PAUSED .. zone) == true
 			local track = if soundSync ~= nil then soundSync:GetAttribute(TRACK .. zone) else nil
+			z.track = track
 			local view = PanelLayout.music(z.keys, titleOf, track, z.paused, PanelUi.WORDS, v.MusicPause, v.MusicResume)
 			tracks.choose(z.list, view.selected, view.rowState)
 			local selected = view.selected
