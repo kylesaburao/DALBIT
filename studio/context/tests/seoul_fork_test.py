@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Offline test of studio/context/seoul_fork.py: run_ordered hands back each job's value in job order, writes what the
 jobs print (stdout and stderr) in job order whichever finishes first, leaves the parent's state as it was when a job
-edits it, raises JobError for a job that raises after writing the output of the jobs before it, and runs a single job
-in this process.
+edits it, keeps one job's edits from every other job when the jobs outnumber the workers, raises JobError for a job
+that raises after writing the output of the jobs before it, and runs a single job in this process.
 Run from the repo root: python3 studio/context/tests/seoul_fork_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -40,6 +40,11 @@ def job(i: int) -> int:
     return i * i
 
 
+def edits_and_reads() -> int:
+    STATE["edits"] += 1
+    return STATE["edits"]
+
+
 def failing(i: int) -> int:
     print("out %d" % i)
     if i == FAIL_AT:
@@ -64,6 +69,8 @@ def main() -> None:
     check(out == "".join("out %d\n" % i for i in range(JOBS)), "run_ordered: stdout in job order")
     check(err == "".join("err %d\n" % i for i in range(JOBS)), "run_ordered: stderr in job order")
     check(STATE["edits"] == 0, "run_ordered: a job's edits stay in its child")
+    values, _, _, _ = captured([edits_and_reads] * (seoul_fork.WORKERS_MAX * 2))
+    check(values == [1] * (seoul_fork.WORKERS_MAX * 2), "run_ordered: more jobs than workers, no job sees another's edits")
     values, out, _, raised = captured([functools.partial(failing, i) for i in range(JOBS)])
     check(raised is not None and "job %d fails" % FAIL_AT in str(raised), "run_ordered: a raising job raises JobError")
     check(out.startswith("".join("out %d\n" % i for i in range(FAIL_AT))), "run_ordered: the jobs before it are written")
