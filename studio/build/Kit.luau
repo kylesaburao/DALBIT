@@ -8354,9 +8354,11 @@ Kit.ShowVenueRotation = table.freeze({ Handover = "handover", Counter = "counter
 --   Aim     -- the new sets' aim classes, each with its own window in its venue's Rig.Aims. Today's stadium classes are
 --           -- the plan's own (SeoulShowPlan's Production.Names.LaserAim: Out, Wall, Speaker, Down); Stack is ECLIPSE's
 --           -- stacks' scan. ECLIPSE's wall set aims as Sheet, since the stadium plan's Wall already names a tower class
---   Cluster -- how a set's emitters fall into neighbour groups (item 10): Zone, by the plan row's Zone (a tower, or a
---           -- ring sector); Run, runs of the set's ClusterSize neighbours round its ring, as the generator numbers them;
---           -- Set, the whole set; Wall, by the wall each is on (item 12)
+--   Cluster -- how a set's emitters fall into neighbour groups (items 10 and 89: the neighbouring lasers on one mount
+--           -- or one side): Zone, by the side of the bowl each stands on (today's rows by their plan Zone, a tower or a
+--           -- ring sector; a new set's by its ring sector, keyed within its set); Half, by the side of the DJ sets'
+--           -- axis each stands on (item 84's mirrored halves of the deck); Set, the whole set, on one mount; Wall, by
+--           -- the wall each is on (item 12)
 --   Mirror  -- a venue's mirror rule: Round, partners half a turn apart about the floor's centre, in the same set and
 --           -- class; Across, partners reflected across the line through the stage point and the floor's centre
 --   On      -- where a new set mounts: Deck (the DJ platform's top), Rim (posts at the floor's rim), Booth (behind the DJ
@@ -8385,7 +8387,7 @@ Kit.LaserRigNames = table.freeze({
 		Booth = "Booth",
 		Sheet = "Sheet",
 	}),
-	Cluster = table.freeze({ Zone = "Zone", Run = "Run", Set = "Set", Wall = "Wall" }),
+	Cluster = table.freeze({ Zone = "Zone", Half = "Half", Set = "Set", Wall = "Wall" }),
 	Mirror = table.freeze({ Round = "Round", Across = "Across" }),
 	On = table.freeze({ Deck = "Deck", Rim = "Rim", Booth = "Booth", Walls = "Walls" }),
 	Anchor = table.freeze({
@@ -8432,9 +8434,9 @@ do
 	-- are studio/club/client/RigTypes.luau's). Kit holds the names, counts, rules and windows; the plan generators emit
 	-- every position (the stadium's SeoulShowPlan rows and Anchors, ECLIPSE's Plan tuples). No live code reads Rig yet.
 	--   Sets      -- by Kit.LaserRigNames.Set: Count (nil for today's sets, whose plan rows are their count), Aim (the
-	--             -- set's aim class; nil where each row carries its own), Cluster (a LaserRigNames.Cluster rule) and
-	--             -- ClusterSize (Run's neighbours), Beams (rays in each fan), Live (the generator emits the set's rows
-	--             -- only while true: at the set's rebuild), Stage (a stage set: low on the deck and aiming only upward,
+	--             -- set's aim class; nil where each row carries its own), Cluster (a LaserRigNames.Cluster rule), Beams
+	--             -- (rays in each fan), Live (the generator emits the set's rows only while true: at the set's
+	--             -- rebuild), Stage (a stage set: low on the deck and aiming only upward,
 	--             -- the plan's laser lens-height rule's named exception; the clearance check still holds its beams over
 	--             -- the crowd at Clearance), On (where it mounts, LaserRigNames.On), LensMin (studs over the floor every
 	--             -- lens stands at or above; nil for a stage set), Lens (studs over the floor every lens stands at, for a
@@ -8469,28 +8471,27 @@ do
 				Live = true,
 				Stage = false,
 			}),
-			-- the DJ platform's ring: pairs of neighbours, four clusters, each facing a quarter of the bowl. RadiusShare:
+			-- the DJ platform's ring on the deck: a neighbour group per walk side, either side of the DJ sets'
+			-- axis. RadiusShare:
 			-- the ring's radius as a share of the way from the deck's opening (deckOpeningR) out to the DJs' stand
 			-- (djStandR), so the lenses stand clear of both
 			[RIG.Set.Centre] = table.freeze({
 				Count = STADIUM_CENTRE_COUNT,
 				Aim = RIG.Aim.Deck,
-				Cluster = RIG.Cluster.Run,
-				ClusterSize = 2,
+				Cluster = RIG.Cluster.Half,
 				Beams = FAN_BEAMS,
 				Live = false,
 				Stage = true,
 				On = RIG.On.Deck,
 				RadiusShare = 0.5,
 			}),
-			-- the floor rim's posts (item 49), evenly round, runs of three neighbours, four clusters, a quarter of the
-			-- rim each. MastShare: the posts' offset from the monitor masts' grid as a share of the masts' step (the
+			-- the floor rim's posts (item 49), evenly round, each on its own post: a neighbour group is the posts on
+			-- one side of the bowl (its ring sector, between the radial trusses). MastShare: the posts' offset from the monitor masts' grid as a share of the masts' step (the
 			-- plan's Monitors, a turn over their count), half a step so every post stands midway between two masts
 			[RIG.Set.Edge] = table.freeze({
 				Count = STADIUM_EDGE_COUNT,
 				Aim = RIG.Aim.Rim,
-				Cluster = RIG.Cluster.Run,
-				ClusterSize = 3,
+				Cluster = RIG.Cluster.Zone,
 				Beams = FAN_BEAMS,
 				Live = false,
 				Stage = false,

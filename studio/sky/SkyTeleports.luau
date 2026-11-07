@@ -5,7 +5,9 @@
 -- TeleportLabels and TeleportGroupOf) under Kit's rules for ExtraTeleports (TeleportTargets.extend). Kit reads no
 -- SeoulPlan, so the sky's server adds them before it publishes the Panel.
 --   SkyTeleports.extend(Kit, panel) -> { Landing }   sets panel's (a clone of Kit.Atmosphere.Panel) three chip lists
---     with the Seoul chips after Kit's, and returns each added target's key and world landing (Kit.world), for
+--     with the Seoul chips after Kit's, each named tower's chips in its own group headed by the tower's name
+--     (TeleportTargets.towerGroups: NEEDLE, GUST and SKY GATE in place of SEOUL TOWERS; TeleportGroupIds and
+--     TeleportGroupLabels set with them), and returns each added target's key and world landing (Kit.world), for
 --     SkyStaff; none where no SeoulPlan is. A chip refused warns, naming its key; the banks' and records' own problems
 --     are the lifts' to warn of (LiftBanks.towers), so they are not repeated here.
 -- Types: Landing.
@@ -52,7 +54,15 @@ function SkyTeleports.extend(Kit: KitApi, panel: { [string]: any }): { Landing }
 		labels = split(panel.TeleportLabels),
 		groupOf = split(panel.TeleportGroupOf),
 	}
-	local out, accepted, refused = TeleportTargets.extend(published, chips, split(panel.TeleportGroupIds), SEP)
+	local towers =
+		TeleportTargets.towerGroups(chips, split(panel.TeleportGroupIds), split(panel.TeleportGroupLabels), SEP)
+	if #towers.unheaded > 0 then
+		warn(
+			"DalbitSky: Seoul teleports whose tower's id or name holds the list separator stay under their group: "
+				.. table.concat(towers.unheaded, " ")
+		)
+	end
+	local out, accepted, refused = TeleportTargets.extend(published, towers.extras, towers.ids, SEP)
 	if #refused > 0 then
 		warn(
 			"DalbitSky: Seoul teleports with a taken or unreadable key, label, group or landing: "
@@ -62,6 +72,8 @@ function SkyTeleports.extend(Kit: KitApi, panel: { [string]: any }): { Landing }
 	panel.Teleports = table.concat(out.keys, SEP)
 	panel.TeleportLabels = table.concat(out.labels, SEP)
 	panel.TeleportGroupOf = table.concat(out.groupOf, SEP)
+	panel.TeleportGroupIds = table.concat(towers.ids, SEP)
+	panel.TeleportGroupLabels = table.concat(towers.labels, SEP)
 	local landings: { Landing } = {}
 	for _, extra in accepted do
 		table.insert(landings, { key = extra.key, teleport = Kit.world(extra.x, extra.y, extra.z) })

@@ -15,8 +15,8 @@ checks(ctx, prod) -> list of (passed, message):
   inside the floor's rim band, from the compounds' fences' outermost reach to the floor's outer edge; every lens at or
   over Kit's LensMin over the floor and the plan's LaserMinZ;
 - the ring rig's gaps: every window's band strictly between two ring bands; every window clear of every cross member and
-  hanger, measured apart from the windows' own cut: each window as an annular sector (its arcs sampled every
-  SECTOR_STEP degrees) overlaps no member's footprint; every band between two rings has a window.
+  hanger, measured apart from the windows' own cut: each window as an annular sector overlaps no member's footprint
+  (seoul_production_emitters.sector_overlaps, exact); every band between two rings has a window.
 live_lasers(rig) -> int: the laser rows the new sets Kit has live add to the Fixtures.
 stage_exempt(row, rig) -> bool: a row (a Fixtures row or a layout emitter) of a set Kit marks Stage whose aim's Low is
 over level: the plan's laser lens-height rule (LaserMinZ) doesn't hold it, since it only aims upward (brief 51 item 70).
@@ -37,7 +37,6 @@ GEOM = SP["_part"]("seoul_stadium_geom")
 PARAPET_INNER_R = SP["_part"]("seoul_stadium_dims")["PARAPET_INNER_R"]  # s2's: metres from the stage's centre
 LANE_W = SP["_part"]("seoul_stadium_floor")["LANE_W"]  # s2's walking lane, the house's primary route
 Role, _stadium_value = SP["Role"], SP["_stadium_value"]
-SECTOR_STEP = 0.25   # degrees between a window's arc samples: a chord's sag on the largest band under a hundredth of a stud
 SET_FIELD = "Set"    # a row's or emitter's set (RigTypes.StadiumRow)
 LEVEL = 0            # an aim's elevation when level
 LISTED = 5           # offenders named per failing check
@@ -129,9 +128,8 @@ def _check_gaps(prod):
     stray = [g for g in gaps if (g["InnerR"], g["OuterR"]) not in between]
     blocked = []
     for g in gaps:
-        window = EM["sector"](centre, g["InnerR"], g["OuterR"], g["From"], g["To"], SECTOR_STEP)
         blocked += ["%.1f..%.1f at r %.1f: %s" % (g["From"], g["To"], g["InnerR"], i) for i, f in feet
-                    if GEOM["polygon_area"](GEOM["clip_convex"](window, f)) > GEOM["AREA_EPS"]]
+                    if EM["sector_overlaps"](centre, g["InnerR"], g["OuterR"], g["From"], g["To"], f)]
     empty = [b for b in between if not any((g["InnerR"], g["OuterR"]) == b for g in gaps)]
     return [
         (not stray, "ring gaps: every window's band between two ring bands (%d windows in %d bands)"

@@ -3697,8 +3697,9 @@ columns: the rail, a column of categories (PanelRail, RailWidth wide), and
 one detail pane (PaneWidth wide) that opens beside the rail on the side away
 from the edge discs, so the panel grows outward. Each column has
 ColumnPadding inside on every side and scrolls when its content is taller
-than the panel, with a FadeHeight fade at its foot as the cue that more lies
-below; the panel is its content's height, at most the screen less
+than the panel: its view then stops ColumnPadding above the panel's foot,
+with a FadeHeight fade at the view's foot as the cue that more lies below,
+and its last line scrolls clear of the fade (StaffLayout.scroll); the panel is its content's height, at most the screen less
 ScreenMargin over and under it, centred on the disc as far as that margin
 allows (StaffLayout.frame). The rail's header holds the title STAFF (the
 Panel's RailTitleTextSize) and a close button that closes the whole panel;
@@ -3739,12 +3740,15 @@ jumps in the day's order (Kit.Atmosphere.Panel.Keys: SUNRISE NOON GOLDEN
 SUNSET BLUE NIGHT) then CYCLE; RAIN: ON OFF AUTO STORM (STORM,
 WeatherConfig.Storm.cue, is a thunderstorm from now with no end, as ON is
 rain; section 9); DRONES: one action pill, START and, while a drone light
-show is live, STOP (it ends the show now) with LIVE on the rail; TELEPORT:
+show is live, STOP (it ends the show now) with LIVE on the rail (READY
+while none is); TELEPORT:
 an action pill per target, group by group (Kit.Lifts.TeleportGroups:
 MOONLIGHT, SEOUL TOWERS, HANMADANG, BELOW), each group's pills in a flow:
 MOONLIGHT's lift floors lowest first, G STREET 150 LOWER 151 MOONLIGHT 181
 SKY GARDEN (from Kit.Lifts.Floors' keys and English names, as the lift HUD
-shows each floor), then the Seoul towers' floors, Hanmadang's FLOOR
+shows each floor), then each Seoul tower's floors under its own heading in
+SEOUL TOWERS' place (NEEDLE, GUST, SKY GATE, each with LOBBY, TERRACE and
+SKY DECK: LiftFields.chips, TeleportTargets.towerGroups), Hanmadang's FLOOR
 (on the audience floor, west of the stage) and MAIN ENTRY (on the entry
 plaza, where Dalbit-daero ends), and its levels below
 (Kit.Lifts.ExtraTeleports, then the Seoul banks' teleport points that

@@ -12,8 +12,10 @@
 -- HudLines rule between; on a phone (StaffLayout.phone: a touch-first device, TouchEnabled without KeyboardEnabled,
 -- or a screen too narrow for the footprint) one column at a time, the rail while closed, the pane while
 -- open. Each column is a ScrollingFrame (its thin bar ScrollBarWidth in its padding) with ColumnPadding inside on every
--- side, its canvas its content's height; a column taller than the panel scrolls, with a FadeHeight fade at its foot
--- (the glass over its content, clear to GlassTransparency) as the cue that more lies below; rows never shrink.
+-- side, its canvas its content's height; a column taller than the panel scrolls (StaffLayout.scroll): its view stops
+-- ColumnPadding above the panel's foot, a FadeHeight fade (the glass over its content, clear to GlassTransparency)
+-- stands at the view's foot as the cue that more lies below, and the canvas ends FadeHeight under the content, so the
+-- last line (the rail's build version) scrolls clear of the fade; rows never shrink.
 -- The pane's header: its title (PaneTitleTextSize) on the left on a desktop; on a phone the back chip (the Panel's Title,
 -- STAFF) left, the title centred and the close button right.
 --   PanelFrame.new(ui, player, edge) -> Shell
@@ -26,6 +28,8 @@
 --   frame.back, frame.close        the phone's back chip and the pane's close button (their presses are the caller's)
 --   frame.open(isOpen)             the pane shown or not, and the panel placed again
 --   frame.railHeight(h)            the rail's content height (PanelRail's height), and the panel placed again
+--   frame.revealRail(band)         the rail scrolled the least that shows a row (its band, PanelRail.band) whole,
+--                                  its ring clear of the view's top and of the foot's fade (StaffLayout.reveal)
 --   frame.rescale()                the UIScale by the viewport's height, the disc's place and the panel's
 --   frame.refreshDisc()            the disc lit while the panel is open, at rest otherwise (EdgeDisc.lit)
 -- The force seam: the SkyPanel ScreenGui's boolean attribute ForcePhone (SkyNames.PanelAttr.ForcePhone) overrides
@@ -64,12 +68,13 @@ export type Shell = {
 	close: TextButton,
 	open: (isOpen: boolean) -> (),
 	railHeight: (h: number) -> (),
+	revealRail: (band: StaffLayout.Band) -> (),
 	rescale: () -> (),
 	refreshDisc: () -> (),
 }
 
--- a column: its scrolling frame, its content and its foot's fade
-type Column = { scroll: ScrollingFrame, content: Frame, fade: Frame }
+-- a column: its scrolling frame, its canvas padding, its content and its foot's fade
+type Column = { scroll: ScrollingFrame, padding: UIPadding, content: Frame, fade: Frame }
 
 local PanelFrame = {}
 
@@ -108,7 +113,7 @@ local function columnOf(ui: PanelUi.Ui, panel: Frame): Column
 	scroll.ScrollBarImageColor3 = k.Ring
 	scroll.ScrollBarImageTransparency = k.RingTransparency
 	scroll.CanvasSize = UDim2.new()
-	ui.pad(scroll, v.ColumnPadding, v.ColumnPadding)
+	local padding = ui.pad(scroll, v.ColumnPadding, v.ColumnPadding)
 	scroll.Parent = panel
 	local content = Instance.new("Frame")
 	content.BackgroundTransparency = CLEAR
@@ -124,7 +129,7 @@ local function columnOf(ui: PanelUi.Ui, panel: Frame): Column
 	gradient.Transparency = NumberSequence.new(CLEAR, k.GlassTransparency)
 	gradient.Parent = fade
 	fade.Parent = panel
-	return { scroll = scroll, content = content, fade = fade }
+	return { scroll = scroll, padding = padding, content = content, fade = fade }
 end
 
 -- the pane's header: the title, the phone's back chip (STAFF) and close button
@@ -143,21 +148,30 @@ local function headerOf(ui: PanelUi.Ui, pane: Frame, icons: HudIconsApi): (Frame
 	return head, title, back.root, close.root
 end
 
--- a column at its place, its canvas its content's height and its fade shown while it scrolls; hidden when not shown
-local function place(col: Column, at: StaffLayout.Column?, contentH: number, v: PanelUi.PanelValues)
+-- a column at its place, its view and canvas by StaffLayout.scroll and its fade shown while it scrolls; hidden when not
+-- shown. Its view, nil when hidden.
+local function place(
+	col: Column,
+	at: StaffLayout.Column?,
+	contentH: number,
+	v: PanelUi.PanelValues
+): StaffLayout.Scroll?
 	col.scroll.Visible = at ~= nil
 	if at == nil then
 		col.fade.Visible = false
-		return
+		return nil
 	end
 	local r = at.rect
+	local view = StaffLayout.scroll(r.h, contentH, v.ColumnPadding, v.FadeHeight)
 	col.scroll.Position = UDim2.fromOffset(r.x, r.y)
-	col.scroll.Size = UDim2.fromOffset(r.w, r.h)
-	col.scroll.CanvasSize = UDim2.fromOffset(0, contentH + 2 * v.ColumnPadding)
+	col.scroll.Size = UDim2.fromOffset(r.w, view.viewH)
+	col.padding.PaddingBottom = UDim.new(0, view.padBottom)
+	col.scroll.CanvasSize = UDim2.fromOffset(0, view.canvasH)
 	col.content.Size = UDim2.new(1, 0, 0, contentH)
-	col.fade.Position = UDim2.fromOffset(r.x, r.y + r.h - v.FadeHeight)
+	col.fade.Position = UDim2.fromOffset(r.x, r.y + view.viewH - v.FadeHeight)
 	col.fade.Size = UDim2.fromOffset(r.w, v.FadeHeight)
-	col.fade.Visible = contentH + 2 * v.ColumnPadding > r.h
+	col.fade.Visible = view.scrolls
+	return view
 end
 
 -- phone mode: the gui's ForcePhone attribute while it is a boolean, else StaffLayout.phone on the device's input
@@ -202,6 +216,7 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 	-- the phone's title stands between the back chip and the close button, each side kept as wide as the wider
 	local side = math.max(ui.width(v.Title) + 2 * v.ChipPaddingX, v.ChipHeight) + v.RowGap
 	local isOpen, railH = false, 0
+	local railView: StaffLayout.Scroll? = nil -- the rail's view as last placed; nil while hidden
 	local spacing =
 		{ ScreenMargin = v.ScreenMargin, ButtonSize = v.ButtonSize, ButtonGap = v.ButtonGap, RowGap = v.RowGap }
 
@@ -229,7 +244,7 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 		local f = StaffLayout.frame(screen, at, v, isOpen, phone, contentH)
 		panel.Position = UDim2.fromOffset(f.panel.x, f.panel.y)
 		panel.Size = UDim2.fromOffset(f.panel.w, f.panel.h)
-		place(rail, f.rail, railH, v)
+		railView = place(rail, f.rail, railH, v)
 		place(paneCol, f.pane, paneH, v)
 		back.Visible, close.Visible = f.back, f.back
 		title.TextXAlignment = if f.back then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
@@ -264,6 +279,14 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 		railHeight = function(h: number)
 			railH = h
 			rescale()
+		end,
+		revealRail = function(band: StaffLayout.Band)
+			local view = railView
+			if view == nil then
+				return -- the rail is hidden (a phone's open pane): its scroll stays, shown again as it was
+			end
+			local y = StaffLayout.reveal(view, rail.scroll.CanvasPosition.Y, band, v.ColumnPadding, k.RingWidth)
+			rail.scroll.CanvasPosition = Vector2.new(0, y)
 		end,
 		rescale = rescale,
 		refreshDisc = function()

@@ -1,9 +1,10 @@
 --!strict
 -- The STAFF panel's rail (brief 54 items 6 and 11; README section 15): the column of categories. Its header holds the
 -- STAFF title (the Panel's Title at RailTitleTextSize) and the close button (a Square chip, HudIcons' plus turned to a
--- cross), which closes the whole panel. Then each group's heading (PanelLayout.GROUPS: EVERYWHERE, VENUES, PEOPLE;
--- GroupHeadHeight, LabelTextSize, Secondary) and its category rows (PanelControls.row, CategoryHeight tall, RailGap
--- apart): the name left at ChipTextSize, its state right at LabelTextSize in Secondary, cut short at its end when long;
+-- cross), which closes the whole panel. Then each group's heading (PanelLayout.GROUPS: EVERYWHERE, VENUES, PEOPLE; a
+-- LabelHeight line of LabelTextSize in Secondary at the foot of its GroupHeadHeight band, raised RingWidth so a lit
+-- first row's ring, which stands RingWidth outside its row, keeps RailGap clear of it as of the row beside it) and its
+-- category rows (PanelControls.row, CategoryHeight tall, RailGap apart): the name left at ChipTextSize, its state right at LabelTextSize in Secondary, cut short at its end when long;
 -- the open category's row outlined (its ring and a light fill). The build version stands small at the foot (a
 -- LabelTextSize line SectionGap under the last row, filled in by PanelVersion). Every place comes from
 -- StaffLayout.rail; the rail's content is `rail.height` tall, from its column's content top.
@@ -13,6 +14,7 @@
 --     onPress(section): a category row pressed; onClose(): the close button pressed. Measures the names (yields).
 --   rail.state(section, text)   the row's state on the right ("" for none)
 --   rail.select(section?)       the outlined row: the open category's, or none
+--   rail.band(section) -> Band? a category row's band in the rail's content (PanelFrame.revealRail scrolls to it)
 --   rail.version: TextLabel     the foot's build line (PanelVersion's label)
 --   rail.height: number         the content's height, the version line included
 -- Every connection is in ui.scope. Types: Rail.
@@ -33,6 +35,7 @@ local ROLE, CLASS, SIZE = N.Role, N.Class, N.Size
 export type Rail = {
 	state: (section: string, text: string) -> (),
 	select: (section: string?) -> (),
+	band: (section: string) -> StaffLayout.Band?,
 	version: TextLabel,
 	height: number,
 }
@@ -97,14 +100,16 @@ function PanelRail.new(
 	header(ui, at(parent, bands.head), icons, onClose)
 	local rows: { [string]: PanelControls.Row } = {}
 	local states: { [string]: TextLabel } = {}
+	local rowBands: { [string]: StaffLayout.Band } = {}
 	for g, group in PanelLayout.GROUPS do
 		local gb = bands.groups[g]
-		local head = ui.label(at(parent, gb.head), groupWords[group.name], UDim2.fromScale(1, 1), ROLE.Secondary)
+		local line = UDim2.new(1, 0, 0, v.LabelHeight)
+		local head = ui.label(at(parent, gb.head), groupWords[group.name], line, ROLE.Secondary)
+		head.Position = UDim2.fromOffset(0, gb.head.h - ui.look.RingWidth - v.LabelHeight)
 		head.TextXAlignment = Enum.TextXAlignment.Left
-		head.TextYAlignment = Enum.TextYAlignment.Bottom
 		for r, section in group.sections do
 			local row, state = categoryRow(ui, at(parent, gb.rows[r]), titles[section])
-			rows[section], states[section] = row, state
+			rows[section], states[section], rowBands[section] = row, state, gb.rows[r]
 			ui.scope:add(row.button.Activated:Connect(function()
 				onPress(section)
 			end))
@@ -125,6 +130,9 @@ function PanelRail.new(
 			for name, row in rows do
 				PanelControls.selectRow(ui, row, name == section)
 			end
+		end,
+		band = function(section: string): StaffLayout.Band?
+			return rowBands[section]
 		end,
 		version = version,
 		height = foot.y + foot.h,
