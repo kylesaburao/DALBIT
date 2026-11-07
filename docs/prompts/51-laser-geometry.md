@@ -1,0 +1,16 @@
+# Brief 51: lasers with a geometric anchor (discussion; answers so far)
+
+The user, 2026-11-07: "there are patterns that look like a complete random mess and have no geometric anchor. I want laser effects that line up with actual raves on geometry and firing pattern, rather than lasers that randomly aim and hold the beam for very long durations. The geometry should be under levels such as multi laser groups from the emitter itself (fan out arc) or coordinated between emitters nearby, or the entire stadium as a whole".
+
+Not yet a spec: the user is discussing it. The director's reading of today's code: looks are fields in each projector's own pan and tilt plane (`LaserLooks`), item 71 cut each laser to 1 beam so a fan look shows one ray of its fan, neighbours share no world target (only mirrored pairs and the ring chase relate projectors; tower shapes is the one world-anchored look), slow looks (negative space, curtain, rhythmic gate) hold for a whole cue, and rapid fire's random family and the independent relationship draw keyed random picks.
+
+## The user's answers (2026-11-07, all the rec except item 4)
+
+1. **The clutter limit:** "Limit beams, not lasers". About 40 beams on screen at most (for example 8 lasers with 5-beam fans, or 24 lasers with 1 beam for a stadium-wide shape); whole-rig bursts on peak drops stay. Replaces item 71's "1 beam per laser" and "at most 24".
+2. **Three levels, by section:** an emitter's fan, a neighbour group (a tower's lasers or adjacent towers), the whole venue. Breakdowns: slow venue-wide sheets or halos. Build-ups: neighbour groups converging, speeding up. Drops: fans firing on the beat, venue-wide hits on downbeats.
+3. **Longest still hold:** "About 2 bars": a still beam moves, blanks or changes shape within about 2 bars; shapes change on bar or phrase lines.
+4. **Scope:** "Both venues", against the rec (stadium only). ECLIPSE takes the same three-level system; its proofs and golden change on purpose.
+5. **Rapid fire and tower shapes:** "Fold them in". Rapid fire becomes fans firing in ordered chases on the beat, with no random picks; tower shapes stays as a venue-wide shape.
+6. **Mirroring:** "Default, not forced". Neighbour and venue-wide looks mirror by default; looks that run round the ring (waves, halos) may go one way.
+7. **Beams in a fan:** 5.
+8. **REDUCE MOTION:** "One steady shape": a still venue-wide shape (a sheet or halo) that changes only on phrase lines with a slow fade; no firing, no flashes.
