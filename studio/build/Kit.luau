@@ -7846,7 +7846,7 @@ Kit.ClubLife.Show = table.freeze({
 	-- at once. Under the player's reduce motion every family keeps today's code. Lasers: both laser units' beams
 	-- (studio/club/client/RoomLights.luau); Loop: the halo's two glow lines and the corona (glow parts and lights); the
 	-- heads' scene plan picks the scene, so both need Heads on. Haze: the haze and mist; the venue session feeds RoomHaze
-	-- (studio/club/client/RoomHaze.luau) its RoomShow each frame (RaveRigSession builds it and fills it through
+	-- (studio/club/client/RoomHaze.luau) its RoomShow each frame (RigClub builds it and fills it through
 	-- VenueStep.haze), and ClubRig shows bus.haze (ClubRigHaze). Blasts: the CO2 jets and confetti (RoomBlasts, wired by
 	-- ClubBlastsWire), from the session's blastsSource() (its compiled rooms' events, its heads' scenes and the room
 	-- flash guard). Strobes (bus.strobe, ClubRigLook), Wash (bus.wash, ClubRigLook), LedWalls (bus.led's LED wall and
@@ -8447,7 +8447,7 @@ do
 		-- the Seoul 2100 stadium 한마당 CONVERGENCE (brief 42), live on ECLIPSE's settings (answers 143 and 144): its Show
 		-- is Kit.ClubLife.Show but for its laser rows and tuning and its own Families (stadiumShow), and its Rave is
 		-- Kit.ClubLife.Rave itself, so its rig's show (the heads and
-		-- the room's lasers, through VenueRigSession on each client) runs ECLIPSE's, and its server crowd and DJs run
+		-- the room's lasers, through RigStadium on each client) runs ECLIPSE's, and its server crowd and DJs run
 		-- through their Runner switches (VenueStage). Manifest: its manifest builder module in ReplicatedStorage.DalbitClub;
 		-- Room: its room builder module there (SeoulRoom: the laser rows' projectors, no emitters or haze zones); Plan: its
 		-- generated plan data module in ReplicatedStorage.DalbitShared (venues.md v1.2). Beams (VenueBeams checks and

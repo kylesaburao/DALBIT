@@ -244,7 +244,7 @@ logic is `seoul_production_spines.py` (its suite `tests/seoul_production_spines_
 - `Frame`: the rig's structure in Atomic chunks (footings and columns, trusses, rings, PA steel).
 - `Rig`: the show rig model, attribute `ShowVenue` = the venue id and tag `ShowRig` (names from VenueNames), holding every fixture model in folders by Group. Each fixture model's Name
   is its binding key (a family prefix and its index in family order) and carries `FixtureId`, `FixtureFamily`,
-  `FixtureGroup`, `SourceObjectId`. Lights and beams are built dark; the client's VenueRigSession drives them.
+  `FixtureGroup`, `SourceObjectId`. Lights and beams are built dark; the client's RigStadium drives them.
 - Every part carries `SourceObjectId`, `SemanticGroup`, `ComponentType`, `PlacementGroup` and `BuildVersion` (s1's
   SeoulNames). Structure is locked (the 5s rule); fixtures, gates and lights stay unlocked.
 
