@@ -1,7 +1,10 @@
 --!strict
 -- Offline scene-numerics adapter for generate_numerics.py, executed at studio/club/tests/PreparedExport.luau by luau_bundle's mirror.
 -- It extracts the existing family SceneData contract from authoritative preparation or the saved full oracle.
--- Inputs (...): Kit chunk, Roblox stubs host, mode (coverage/first/all/oracle). No planning in coverage/oracle mode.
+-- Inputs (...): Kit chunk, Roblox stubs host, mode (coverage/first/all/oracle/verify), read paths (newline-joined).
+-- No planning in coverage/oracle mode. Coverage mode reports the given read paths' values on a plain Kit. A generating
+-- mode traces Kit (KitReads) and reports what the compile read. Verify mode compiles all tracks on a Kit pruned to the
+-- given read paths.
 local EclipseManifest = require("../client/EclipseManifest")
 local EclipseRoom = require("../client/EclipseRoom")
 local SeoulManifest = require("../client/SeoulManifest")
@@ -17,14 +20,34 @@ local TrackCues = require("../client/Show/TrackCues")
 local VenueBeams = require("../client/VenueBeams")
 local VenueLists = require("../client/VenueLists")
 local VenueTrack = require("../client/VenueTrack")
-local kitSrc, stubsHostSrc, mode = ...
-local Kit, Plan = require("./KitShim")(kitSrc, stubsHostSrc)
+local KitLoad = require("../../npc/tests/kitload")
+local KitReads = require("./KitReads")
+local Plan = require("../../build/Plan")
+local kitSrc, stubsHostSrc, mode, readPathsText = ...
 
 local RECORD = "PREPARED "
 local FIRST_VENUE, FIRST_TRACK = "hanmadang", "StadiumBigRoomHouseD"
-local MODE_COVERAGE, MODE_FIRST, MODE_ORACLE = "coverage", "first", "oracle"
+local MODE_COVERAGE, MODE_FIRST, MODE_ORACLE, MODE_VERIFY = "coverage", "first", "oracle", "verify"
 local NUMBER_TAG = "__preparedNumber"
 local POSITIVE_INFINITY, NEGATIVE_INFINITY = "positiveInfinity", "negativeInfinity"
+local READ_PATH_SEPARATOR = "\n"
+local readPaths = if readPathsText ~= "" then string.split(readPathsText, READ_PATH_SEPARATOR) else {}
+
+-- Kit for this mode, and the trace of a generating mode.
+local function loadKit(): (any, KitReads.Trace?)
+	if mode == MODE_COVERAGE then
+		return KitLoad.load(kitSrc, stubsHostSrc, Plan), nil
+	end
+	local stand, frozen = KitReads.deferFreeze()
+	local kit = KitLoad.load(kitSrc, stubsHostSrc, Plan, { table = stand })
+	if mode == MODE_VERIFY then
+		print("PHASE verify reads pruned keys=" .. KitReads.prune(kit, Plan, frozen, readPaths))
+		return kit, nil
+	end
+	return kit, KitReads.trace(kit, Plan, frozen)
+end
+
+local Kit, kitTrace = loadKit()
 local VENUES = { Kit.ShowVenues.eclipse, Kit.ShowVenues.hanmadang }
 
 local function quote(value: string): string
@@ -193,4 +216,10 @@ for _, venue in VENUES do
 		)
 		print(RECORD .. encoded)
 	end
+end
+
+if mode ~= MODE_VERIFY then
+	local paths = if kitTrace ~= nil then kitTrace.paths() else readPaths
+	local plainKit = KitLoad.load(kitSrc, stubsHostSrc, Plan)
+	print(RECORD .. json({ kitReads = KitReads.evaluate(plainKit, Plan, paths) }))
 end
