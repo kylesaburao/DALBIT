@@ -77,8 +77,7 @@ local RADIAL_BUDGET_DEF = SceneExtras.def(EXTRA.SpiralRadialBudget, RADIAL_BUDGE
 local ROTATION_DEF = SceneExtras.def(EXTRA.SpiralRotation, ROTATION, 0, UNBOUNDED, CLOSED, OPEN)
 local EXTRAS: { ExtraDef } = table.freeze({ FLOOR_SHARE_DEF, RADIAL_BUDGET_DEF, ROTATION_DEF })
 
--- the rate check's per-sample routes, read once here instead of through RingPath's table on each sample
-local direction = RingPath.direction
+-- the rate check's per-sample route, read once here instead of through RingPath's table on each sample
 local worstPairShare = RingPath.worstPairShare
 
 -- the scene's path constants: the start and floor radius shares, its turns per period and shrink budget, and the
@@ -100,7 +99,7 @@ local function valid(spec: SceneSpec, zones: { [string]: Zone }): boolean
 end
 
 -- the worst shares over the annulus, at least the worst so far: the rotation alone at turnRate, the shrink alone at
--- rhoRate
+-- rhoRate; cosTurn[i + 1] and sinTurn[i + 1] are the ring's direction at turns i / SAMPLES
 local function fixtureShares(
 	f: Fixture,
 	ring: Ring,
@@ -109,13 +108,15 @@ local function fixtureShares(
 	turnRate: number,
 	rhoRate: number,
 	rotationSoFar: number,
-	shrinkSoFar: number
+	shrinkSoFar: number,
+	cosTurn: { number },
+	sinTurn: { number }
 ): (number, number)
 	local rotation, shrink = rotationSoFar, shrinkSoFar
 	for k = 0, RINGS do
 		local rho = floor + (start - floor) * k / RINGS
-		for i = 0, SAMPLES - 1 do
-			local c, s = direction(i / SAMPLES)
+		for i = 1, SAMPLES do
+			local c, s = cosTurn[i], sinTurn[i]
 			rotation, shrink = worstPairShare(f, ring, c, s, rho, turnRate, 0, rotation, 0, rhoRate, shrink)
 		end
 	end
@@ -132,9 +133,14 @@ local function measure(scene: SceneContext): Spiral
 	local turnRate = rotation / (spec.periodBeats * scene.shortestBeat)
 	local rhoRate = (start - floor) * math.pi / (2 * spec.durationBeats * scene.shortestBeat)
 	local turning, shrink = 0, 0
+	-- each sample's direction depends on no radius or fixture: built once here, dropped when this returns
+	local cosTurn: { number }, sinTurn: { number } = table.create(SAMPLES), table.create(SAMPLES)
+	for i = 0, SAMPLES - 1 do
+		cosTurn[i + 1], sinTurn[i + 1] = RingPath.direction(i / SAMPLES)
+	end
 	for i, f in scene.fixtures do
 		if scene.aims[i] then
-			turning, shrink = fixtureShares(f, ring, floor, start, turnRate, rhoRate, turning, shrink)
+			turning, shrink = fixtureShares(f, ring, floor, start, turnRate, rhoRate, turning, shrink, cosTurn, sinTurn)
 		end
 	end
 	return table.freeze({
