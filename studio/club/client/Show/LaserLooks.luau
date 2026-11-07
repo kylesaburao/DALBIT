@@ -10,8 +10,8 @@
 -- periodBeats plus the relationship's offset); calmPhase the same with its time part scaled by motion; progress the
 -- cue's progress in [0, 1]; motion the comfort motion scale; step the current gate step; chaseOffset and chaseStride
 -- the fragmented chase's keyed walk; swap whether the projector leads with its other group; ring the projector's
--- coordinate, seed its keyed draw (its mirror pair's, Projector.pair, so both partners draw alike), fireGroup the rapid_fire step's group and calm whether reduced motion holds a pulse
--- look steady; beat the frame's beat, burst the frame's whole-rig burst and laserGroup the projector's turn (NO_GROUP: none).
+-- coordinate, seed its keyed draw (its mirror pair's, Projector.pair, so both partners draw alike), fireGroup the
+-- rapid_fire step's group and calm whether reduced motion holds a pulse look steady; beat the frame's beat, burst the frame's whole-rig burst and laserGroup the projector's turn (NO_GROUP: none).
 -- Outputs: x, y; mask in
 -- [0, 1] (the ray's share of its look's intensity); group 0 or 1 (which pulse or colour group the ray is in).
 -- Every motion term is multiplied by motion (the tunnel scales its rotation speed instead); progress-driven growth is

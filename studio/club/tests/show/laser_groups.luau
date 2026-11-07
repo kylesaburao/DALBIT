@@ -1,7 +1,7 @@
 --!strict
 -- Offline tests for the stadium's laser turns (studio/club/client/LaserGroups.luau), on the real plan's rows and the real
--- room's projector sides: every laser in one group, partners in one group and pair key, in one class, at one height and radius, on
--- opposite sides; 24 lit at every beat and 2 on every tower; every laser on a burst; a nil beat answers one group; keep
+-- room's projector sides: every laser in one group, partners in one group and pair key, in one class, at one height and
+-- radius, on opposite sides; 24 lit at every beat and 2 on every tower; every laser on a burst; a nil beat answers one group; keep
 -- gives min(lit, 1) nearest the middle; the gate's level; the exempt frames. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_groups.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
