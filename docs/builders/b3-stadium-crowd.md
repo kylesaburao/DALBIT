@@ -50,7 +50,7 @@ Warnings printed while the character is at spawn are warn-once startup states (`
 - `screen_capture` ignores a client Scriptable camera: pass `camera_position` and `look_at_position`.
 - Lit laser = any `Beam.Enabled` on its `Lens`; the rig's 504 beams include heads'.
 - ECLIPSE has no `ShowRig` tag and its music is an AudioPlayer: `workspace.Dalbit.Building.Lower.Eclipse.Rig`, `workspace.Dalbit.Building.Sound.Sound_Eclipse.MusicEclipse`. Atomic rig: wait near it.
-- The Settings row toggles by mouse at x772.8, y486, not by instance path.
+- The Settings row toggles by mouse, not by instance path; read its position in the viewport (x772.8,y486 in one, x986.6,y519.5 in another).
 - Cuts come only at a shape change inside a shapes span, never at a fire/shape hand-over. Whole-rig bursts inside shapes are exempt, so Legendary has none; PeakTime 239.42-240.33 and BigRoom 27.63-28.48, 99.65-100.50 have one.
 
 **Passed:**
@@ -59,14 +59,15 @@ Warnings printed while the character is at spawn are warn-once startup states (`
 - b4's strobes (at most 9 in a sliding second), forced baseline 133.883-136.613.
 - Jump against peaks. DjgLoad: Hina right 1.63, left 4.36, root 6.10; headliner right 1.84, left 4.29, stand 5.3: about the same, so it closes as the animation's limit.
 
-**Open from it:**
-1. ECLIPSE STROBE BURST reads 3.0 a lens a second against 10, lockstep, Cue Strobe throughout; with b5. Lead: `rampGap`.
-2. Item 71: full-firing capture, mirrored crossings and rapid-firing counts get retaken at 1 beam (the user's choice) after the director's TestPlace2 move, same camera [1913,-1968,240], look [1500,-1950,200]. A burst capture needs a lit frame: lit alternates 72 and 0.
-3. Pool: both quad ends turned 90 about X give a soft wash; as built a straight-edged band; with b9.
-4. A white-violet blob over the stage at BigRoom's peak, `docs/46-captures/b12b-burst.jpg` (ephemeral); song time not pinned; with b9.
-5. Moment's aim shape: pool positions read scattered, no movement; with b4, not a proven failure.
-6. Not checked: ECLIPSE blast (`Emit` isn't readable), early panel close, one-pill count, portrait, crowd throws on a peak, sticks against every peak (4 at +0.59 on 99.64, none on 133.93), bounce's per-phase curve, stadium VISIT +25.
-7. The shove walks back to about 2 studs, not 0 (`SpotReach`).
+**Open from it** (with the retake in MOONLIGHT on 8f69fed7, `scratchpad/b12/playE.md`, `playR.md`, ephemeral):
+1. TestPlace2's built ECLIPSE `ClubRig` is an old full script at `FlashMaxRate` 3, so its ECLIPSE flash rates aren't evidence of main. MOONLIGHT read 9.7 a lens a second; item 61's burst is closed by b5. Sliding-second highest 11 in both venues, read by b5 as frame rounding; with the director.
+2. Item 76 passes; 1 beam passes on counts. Mirrored crossings: beam direction against the partner's reflected through the centre, median about 67 degrees, in rapid fire; with b9 and b5, the metric may be wrong.
+3. Pool: soft after b9's axis fix (cff65ee7), not seen on the bowl floor at a real level; a dark straight-edged diamond in one above shot, source unknown; with b9. T isn't a function of song time.
+4. A white-violet blob: PeakTime about 101.7, bloom-driven, gone with Bloom off; source unknown, lead haze cells or quads; with b9.
+5. Item 75: dancers keep their colours; rings barely visible at floor level under a crimson wash, clear from raised; with b8 and the director.
+6. Moment's aim shape: heads swing about every 6 s, aims scattered, no one shape seen; with b4, not a proven failure.
+7. Not checked: ECLIPSE blast (`Emit` isn't readable; b4 reads the console lines as startup prints), early panel close, one-pill count, portrait, crowd throws on a peak, sticks against every peak (4 at +0.59 on 99.64, none on 133.93), bounce's per-phase curve, stadium VISIT +25.
+8. The shove walks back to about 2 studs, not 0 (`SpotReach`).
 
 ## Open
 
