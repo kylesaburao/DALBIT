@@ -49,6 +49,19 @@ local sameLogs = mock.sameLogs
 local withHeads = mock.withHeads
 local byFrame = mock.byFrame
 local isLoop = mock.isLoop
+local targetFilter = RaveRoblox.targetFilter
+local targetsOf = RaveRoblox.targetsOf
+local lineHead = RaveRoblox.lineHead
+local memoTarget = RaveRoblox.memoTarget
+-- a pit patch's rate writes, ClubRig and RaveRig's beam colours, and RaveRig's Rave_Own asks
+local isPatchRate = memoTarget(function(target: string): boolean
+	return string.find(target, "%.HazePatch%.Rate$") ~= nil
+end)
+local onBeamColour = RaveRoblox.onTarget("%.Lasers%..-%.Beam%.Color$")
+local OWN_MARK = "@" .. CLIENT.Rave_Own
+local onOwn = targetFilter(function(target: string): boolean
+	return string.sub(target, -#OWN_MARK) == OWN_MARK
+end)
 local openLog = mock.openLog
 local closeLog = mock.closeLog
 local envFor = mock.envFor
@@ -233,10 +246,15 @@ test(
 			return "blue"
 		end
 		local frames, normalFrom = {}, (#steps - 1) * seg
-		for _, line in lines do
-			local f: any, target: any, value: any = string.match(line, "^(%d+) %S+ ([^=]+)=(.*)$")
-			if string.find(target, "%.Color$") then
-				hue[target] = kind(value)
+		local isColour = memoTarget(function(target: string): boolean
+			return string.find(target, "%.Color$") ~= nil
+		end)
+		local written = targetsOf(lines)
+		for i, line in lines do
+			local target = written[i]
+			local f: any, _, valueAt: any = lineHead(line, target)
+			if isColour(target) then
+				hue[target] = kind(string.sub(line, valueAt))
 			end
 			frames[tonumber(f)] = table.clone(hue)
 		end
@@ -268,7 +286,8 @@ test(
 		end
 		-- the flashes across it all: at most FLASH_CAP_RATE a second
 		local last, lit = -math.huge, false
-		for _, line in lines do
+		local onStrobe = RaveRoblox.onTarget("^%S-Strobe_1%.Lens%.SpotLight%.Brightness$")
+		for _, line in onStrobe(lines) do
 			local f: any, v: any = string.match(line, "^(%d+) %S+ %S-Strobe_1%.Lens%.SpotLight%.Brightness=(%S+)")
 			if f then
 				local on = tonumber(v) > RIG_ATTRS.StrobeBrightness * 0.5
@@ -293,7 +312,11 @@ test("Club: the lasers take the phrase's accent, toned, never blue, changing onl
 		return tonumber(r), tonumber(g), tonumber(b)
 	end
 	local accentAt, accentKind, beamWrites = {}, nil, 0
-	for _, line in lines do
+	local onAccentOrBeam = targetFilter(function(target: string): boolean
+		return string.find(target, "@" .. CLIENT.Rave_AccentAttr .. "$") ~= nil
+			or string.find(target, "Beam%.Color$") ~= nil
+	end)
+	for _, line in onAccentOrBeam(lines) do
 		local f: any, target: any, value: any = string.match(line, "^(%d+) %S+ ([^=]+)=(.*)$")
 		f = tonumber(f)
 		if string.find(target, "@" .. CLIENT.Rave_AccentAttr .. "$") then
@@ -316,15 +339,17 @@ test("Club: the lasers take the phrase's accent, toned, never blue, changing onl
 end)
 
 test("no hook: RaveRig writes the lasers and the loop after today's ClubRig each frame, past HookWait", function()
+	local onLoopName = targetFilter(function(target: string): boolean
+		return string.find(target, "@") == nil
+			and (string.find(target, "Halo") ~= nil or string.find(target, "Corona") ~= nil)
+	end)
 	for _, reversed in { false, true } do
 		local lines = writes({ track = TRACK_HARD }, { "Base", "RaveRig" }, reversed)
 		-- the last writer of each loop and beam property in each frame past HookWait is RaveRig
 		local last = {}
-		for _, line in lines do
+		for _, line in onLoopName(lines) do
 			local f: any, who: any, target: any = string.match(line, "^(%d+) (%S+) ([^=]+)=")
-			if not string.find(target, "@") and (string.find(target, "Halo") or string.find(target, "Corona")) then
-				last[f .. " " .. target] = who
-			end
+			last[f .. " " .. target] = who
 		end
 		local after = math.ceil(CLIENT.Rave_HookWait / DT) + 2
 		local raveLast = 0
@@ -363,16 +388,18 @@ test(
 		play(w, 10 * 60, 10 * 60)
 		local lines = closeLog()
 		local clubLasers = false
-		for _, line in lines do
-			local f: any, who: any, target: any = string.match(line, "^(%d+) (%S+) ([^=]+)=")
+		local isRaveClubWrite = memoTarget(function(target: string): boolean
+			return string.find(target, "@") ~= nil
+				or isLoop(target)
+				or string.find(target, "Beam%.Color$") ~= nil
+				or string.find(target, "Lens%.Color$") ~= nil
+		end)
+		local targets = targetsOf(lines)
+		for i, line in lines do
+			local target = targets[i]
+			local f: any, who: any = lineHead(line, target)
 			if who == "RaveRig" and tonumber(f) > 10 * 60 then
-				truthy(
-					string.find(target, "@") ~= nil
-						or isLoop(target)
-						or string.find(target, "Beam%.Color$") ~= nil
-						or string.find(target, "Lens%.Color$") ~= nil,
-					"RaveRig wrote " .. target .. " in frame " .. f
-				)
+				truthy(isRaveClubWrite(target), "RaveRig wrote " .. target .. " in frame " .. f)
 			end
 			clubLasers = clubLasers or (who == "ClubRig" and string.find(target, "Lasers") ~= nil)
 			truthy(not (who == "ClubRig" and isLoop(target) and tonumber(f) > 10 * 60 + 1), "ClubRig wrote the loop")
@@ -427,7 +454,8 @@ test(
 						seen.colours[blue] and next(seen.colours, (next(seen.colours))) == nil,
 						what .. ": not the built blue"
 					)
-					for _, line in lines do
+					local onLensColour = RaveRoblox.onTarget("%.Lasers%.%S-%.Lens%.Color$")
+					for _, line in onLensColour(lines) do
 						truthy(
 							not string.find(line, "%.Lasers%.%S-%.Lens%.Color="),
 							what .. ": a lens recoloured at Normal: " .. line
@@ -473,10 +501,17 @@ test("the silhouette haze: its patches lit at Club, Rave and Event, never violet
 			end
 			truthy(not (fam.red and fam.violet), what .. ": violet and red together in the haze at frame " .. f)
 		end
-		for _, line in lines do
-			local f, target, r, b =
-				string.match(line, "^(%d+) %S+ ([^=]*%.Wash%.[^=]*)%.Color=CSRGB%(([^,]+),[^,]+,([^%)]+)%)")
-			local f2 = f or string.match(line, "^(%d+) ")
+		local isWashColour = memoTarget(function(target: string): boolean
+			return string.find(target, "%.Wash%.[^=]*%.Color$") ~= nil
+		end)
+		local written = targetsOf(lines)
+		for i, line in lines do
+			local f: any, target: any, r: any, b: any
+			if isWashColour(written[i]) then
+				f, target, r, b =
+					string.match(line, "^(%d+) %S+ ([^=]*%.Wash%.[^=]*)%.Color=CSRGB%(([^,]+),[^,]+,([^%)]+)%)")
+			end
+			local f2 = lineHead(line, written[i])
 			if last and f2 ~= last then
 				check(last)
 			end
@@ -484,8 +519,10 @@ test("the silhouette haze: its patches lit at Club, Rave and Event, never violet
 			if f then
 				now[target] = { tonumber(r), tonumber(b) }
 			end
-			local rate: any = string.match(line, "%.HazePatch%.Rate=(.*)$")
-			lit = lit or (rate ~= nil and tonumber(rate) > 0)
+			if isPatchRate(written[i]) then
+				local rate: any = string.match(line, "%.HazePatch%.Rate=(.*)$")
+				lit = lit or (rate ~= nil and tonumber(rate) > 0)
+			end
 		end
 		check(last)
 		truthy(lit, what .. ": no patch lit")
@@ -555,19 +592,12 @@ local function roomRun(base: any, families: any, scene: string?, frames: any)
 	return out, w
 end
 -- the lines on the lasers or the loop
-local function lasersAndLoop(lines: { string }): { string }
-	local out = {}
-	for _, line in lines do
-		local target: any = string.match(line, "^%d+ %S+ ([^=]+)=") or ""
-		if isLoop(target) or string.find(target, "%.Lasers%.") then
-			table.insert(out, line)
-		end
-	end
-	return out
-end
+local lasersAndLoop = targetFilter(function(target: string): boolean
+	return isLoop(target) or string.find(target, "%.Lasers%.") ~= nil
+end)
 -- whether RaveRig asked a scope (the Rave_Own attribute's value) in the lines
 local function asked(lines: { string }, scope: string): boolean
-	for _, line in lines do
+	for _, line in onOwn(lines) do
 		if string.find(line, "@" .. CLIENT.Rave_Own .. "=" .. scope, 1, true) then
 			return true
 		end
@@ -609,7 +639,11 @@ test(
 					asked(today, CLIENT.Rave_OwnLoop) and not asked(today, CLIENT.Rave_OwnAll),
 					"Club today: not the loop"
 				)
-				for _, line in room do
+				local flashMark = "@" .. CLIENT.Rave_Flash
+				local onFlash = targetFilter(function(target: string): boolean
+					return string.sub(target, -#flashMark) == flashMark
+				end)
+				for _, line in onFlash(room) do
 					local value: any = string.match(line, "@" .. CLIENT.Rave_Flash .. "=(%S+)$")
 					truthy(value == nil or value == "false", "a beat flash at Club")
 				end
@@ -642,15 +676,14 @@ test(
 		truthy(dropped == 0, "the cones dropped " .. dropped .. " frames at a scene's turn")
 		truthy(asked(lines, CLIENT.Rave_OwnAll), "Rave_OwnAll never asked")
 		local rave, clubAfter = 0, 0
-		for _, line in lines do
-			local f: any, who: any, target: any = string.match(line, "^(%d+) (%S+) ([^=]+)=")
-			if target ~= nil and string.find(target, "%.Lasers%..-%.Beam%.Enabled$") then
-				local t = tonumber(f) :: number * DT
-				if who == "RaveRig" and t >= 6 and t < 14 then
-					rave += 1
-				elseif who == "ClubRig" and t >= 15 then
-					clubAfter += 1
-				end
+		local onBeamEnabled = RaveRoblox.onTarget("%.Lasers%..-%.Beam%.Enabled$")
+		for _, line in onBeamEnabled(lines) do
+			local f: any, who: any = string.match(line, "^(%d+) (%S+) ")
+			local t = tonumber(f) :: number * DT
+			if who == "RaveRig" and t >= 6 and t < 14 then
+				rave += 1
+			elseif who == "ClubRig" and t >= 15 then
+				clubAfter += 1
 			end
 		end
 		truthy(rave > 0, "RaveRig never drove the lasers in the scene")
@@ -745,7 +778,7 @@ test(
 		truthy(stuck == 0, "the flash flag stayed on " .. stuck .. " frames at Club")
 		-- the room kept the lasers at Club: no hand-back to Rave_OwnLoop after the drop
 		local after = false
-		for _, line in lines do
+		for _, line in onOwn(lines) do
 			local f = tonumber(string.match(line, "^(%d+) "))
 			if
 				f ~= nil
@@ -805,9 +838,9 @@ test(
 			end
 			-- every laser colour written is white or the accent the room shows that frame, never two accents at once
 			local valuesAt = {}
-			for _, line in lines do
-				local f: any, who: any, target: any, value: any = string.match(line, "^(%d+) (%S+) ([^=]+)=(.*)$")
-				if who == "RaveRig" and string.find(target, "%.Lasers%..-%.Beam%.Color$") then
+			for _, line in onBeamColour(lines) do
+				local f: any, who: any, _, value: any = string.match(line, "^(%d+) (%S+) ([^=]+)=(.*)$")
+				if who == "RaveRig" then
 					valuesAt[f] = valuesAt[f] or {}
 					valuesAt[f][value] = true
 				end
