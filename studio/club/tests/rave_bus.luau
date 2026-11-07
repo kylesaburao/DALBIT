@@ -378,6 +378,87 @@ test("leases: with Show.Heads on, Strobe keeps the level; ClubRig flashes the he
 	end
 end)
 
+-- whole-rig truth for the Strobe cue: each strobe lens's and its SpotLight's flash starts over STROBE_SECONDS at frame time dt
+local STROBE_SECONDS = 4
+local function strobeStarts(w: any, dt: number): { { lens: number, light: number, apart: number } }
+	local out = {}
+	local fixtures = {}
+	for i, m in w.rig.Strobes:GetChildren() do
+		out[i] = { lens = 0, light = 0, apart = 0 }
+		fixtures[i] = m.Lens
+	end
+	local wasLens, wasLight = {}, {}
+	local frames = math.round(STROBE_SECONDS / dt)
+	-- a frame's writes are read before the next frame; one more frame reads the last
+	play(w, 0, frames + 1, false, function(f: number)
+		if f == 0 then
+			return
+		end
+		for i, lens in fixtures do
+			local on, bright = lens.Transparency == 0, lens.SpotLight.Brightness > 0
+			if on and not wasLens[i] then
+				out[i].lens += 1
+			end
+			if bright and not wasLight[i] then
+				out[i].light += 1
+			end
+			if on ~= (fixtures[1].Transparency == 0) then
+				out[i].apart += 1
+			end
+			wasLens[i], wasLight[i] = on, bright
+		end
+	end, dt)
+	return out
+end
+
+for _, dt in { 1 / 60, 1 / 30 } do
+	local fps = math.round(1 / dt)
+	for _, case in
+		{
+			{ name = "ClubRig alone", rave = false, track = TRACK_CLUB },
+			{ name = "with RaveRig", rave = true, track = TRACK_HARD },
+		}
+	do
+		test(
+			string.format("the Strobe cue at %d, %s: every lens flashes at the cap, all together", fps, case.name),
+			function()
+				local w
+				if case.rave then
+					w = leaseWorld({ track = case.track, tempo = 120, cue = "Strobe", kit = withHeads(true) })
+				else
+					w = world({ track = case.track, tempo = 120, cue = "Strobe" })
+					run(w, "ClubRig", rigSrc)
+				end
+				local counts = strobeStarts(w, dt)
+				truthy(#counts > 0, "no strobes")
+				for i, c in counts do
+					print(
+						string.format(
+							"      %d, %s, lens %d: %d lens starts, %d light starts in %d s, %d frames apart",
+							fps,
+							case.name,
+							i,
+							c.lens,
+							c.light,
+							STROBE_SECONDS,
+							c.apart
+						)
+					)
+					truthy(
+						math.abs(c.lens - Kit.Detail.FLASH_CAP_RATE * STROBE_SECONDS) <= 1,
+						"lens " .. i .. ": " .. c.lens
+					)
+					truthy(
+						math.abs(c.light - Kit.Detail.FLASH_CAP_RATE * STROBE_SECONDS) <= 1,
+						"light " .. i .. ": " .. c.light
+					)
+					truthy(c.apart == 0, "lens " .. i .. " flashes apart on " .. c.apart .. " frames")
+				end
+			end
+		)
+	end
+end
+
 test("leases: with every show switch off, Off and Strobe ask nothing and leave the bus off", function()
 	for _, cue in { "Off", "Strobe" } do
 		local w = leaseWorld({ track = TRACK_HARD, tempo = 120, cue = cue, kit = withHeads(false) })

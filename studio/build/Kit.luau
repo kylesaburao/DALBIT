@@ -7846,7 +7846,7 @@ Kit.ClubLife.Show = table.freeze({
 	-- at once. Under the player's reduce motion every family keeps today's code. Lasers: both laser units' beams
 	-- (studio/club/client/RoomLights.luau); Loop: the halo's two glow lines and the corona (glow parts and lights); the
 	-- heads' scene plan picks the scene, so both need Heads on. Haze: the haze and mist; the venue session feeds RoomHaze
-	-- (studio/club/client/RoomHaze.luau) its RoomShow each frame (RaveRigSession builds it and fills it through
+	-- (studio/club/client/RoomHaze.luau) its RoomShow each frame (RigClub builds it and fills it through
 	-- VenueStep.haze), and ClubRig shows bus.haze (ClubRigHaze). Blasts: the CO2 jets and confetti (RoomBlasts, wired by
 	-- ClubBlastsWire), from the session's blastsSource() (its compiled rooms' events, its heads' scenes and the room
 	-- flash guard). Strobes (bus.strobe, ClubRigLook), Wash (bus.wash, ClubRigLook), LedWalls (bus.led's LED wall and
@@ -8301,10 +8301,11 @@ do
 	-- the stadium's own lasers (brief 46 item 39, the festival rig): hanmadang.Show is CL.Show but for these. Each scene's
 	-- laser row, as Rooms' above; a look here keeps its scene's pulse kind, and a stab or heartbeat its period, so the
 	-- room's flash plan sees the same laser onsets as ECLIPSE's rows. Shares are multiples of a fifth, so with a laser's
-	-- five rays every laser lights the same count and no arc of the ring goes dark. Big scenes run short periods: HAMMER's
-	-- whole bowl swings as one and lands at each end on the beat; HYPNOSIS and TIDAL chase round the ring. Quiet scenes
-	-- float: VOID and NOCTURNE stay slow with a beam on every laser; ORBIT and AFTERGLOW alone stay aimed up (the
-	-- pylon lasers clearing the rings onto the roof's underside at the top of their tilt, the rest stopping on the rings).
+	-- five rays every laser lights the same count and no arc of the ring goes dark. Every look moves in mirrored pairs, so
+	-- crossings form clean X and V shapes (LaserGroups' partners). Big scenes run short periods: HAMMER swings and lands at
+	-- each end on the beat. Quiet scenes float: VOID and NOCTURNE stay slow with a beam on every laser; ORBIT and AFTERGLOW
+	-- alone stay aimed up (the pylon lasers clearing the rings onto the roof's underside at the top of their tilt, the rest
+	-- stopping on the rings).
 	-- rapid (Show/PatternPlan, items 62 and 64): the hard scenes take the high-energy patterns anywhere, at this lower
 	-- bar of their track's top phrase energy. calm (item 72): the quiet scenes that float take them only inside a drop
 	local STADIUM_RAPID = table.freeze({ minEnergy = 0.6 })
@@ -8312,49 +8313,49 @@ do
 		-- ECLIPSE's dark Rest row, calm so that its share of 0 stays dark outside a drop
 		Rest = table.freeze({
 			look = "negative_space",
-			relationship = "identical",
+			relationship = "mirrored",
 			periodBeats = 64,
 			activeShare = 0,
 			calm = true,
 		}),
 		Nocturne = table.freeze({
 			look = "curtain",
-			relationship = "independent",
+			relationship = "mirrored",
 			periodBeats = 32,
 			activeShare = 0.2,
 			calm = true,
 		}),
 		Orbit = table.freeze({
 			look = "roof_sweep",
-			relationship = "ring_chase",
+			relationship = "mirrored",
 			periodBeats = 16,
 			activeShare = 0.4,
 			calm = true,
 		}),
-		Tidal = table.freeze({ look = "pendulum", relationship = "ring_chase", periodBeats = 16, activeShare = 0.4 }),
+		Tidal = table.freeze({ look = "pendulum", relationship = "mirrored", periodBeats = 16, activeShare = 0.4 }),
 		Hypnosis = table.freeze({
 			look = "counter_sweep",
-			relationship = "ring_chase",
+			relationship = "mirrored",
 			periodBeats = 8,
 			activeShare = 0.4,
 		}),
 		Machine = table.freeze({
 			look = "lattice",
-			relationship = "inverted",
+			relationship = "mirrored",
 			periodBeats = 4,
 			activeShare = 0.6,
 			rapid = STADIUM_RAPID,
 		}),
 		Hammer = table.freeze({
 			look = "pendulum",
-			relationship = "identical",
+			relationship = "mirrored",
 			periodBeats = 4,
 			activeShare = 0.4,
 			rapid = STADIUM_RAPID,
 		}),
 		Fracture = table.freeze({
 			look = "fragmented_chase",
-			relationship = "independent",
+			relationship = "mirrored",
 			periodBeats = 4,
 			activeShare = 0.4,
 		}),
@@ -8366,7 +8367,7 @@ do
 		}),
 		Void = table.freeze({
 			look = "curtain",
-			relationship = "ring_chase",
+			relationship = "mirrored",
 			periodBeats = 16,
 			activeShare = 0.2,
 			calm = true,
@@ -8382,14 +8383,14 @@ do
 		}),
 		Afterglow = table.freeze({
 			look = "roof_sweep",
-			relationship = "independent",
+			relationship = "mirrored",
 			periodBeats = 32,
 			activeShare = 0.2,
 			calm = true,
 		}),
 		Counterpoint = table.freeze({
 			look = "rhythmic_gate",
-			relationship = "independent",
+			relationship = "mirrored",
 			periodBeats = 4,
 			activeShare = 0.4,
 		}),
@@ -8538,7 +8539,7 @@ do
 		-- the Seoul 2100 stadium 한마당 CONVERGENCE (brief 42), live on ECLIPSE's settings (answers 143 and 144): its Show
 		-- is Kit.ClubLife.Show but for its laser rows and tuning and its own Families (stadiumShow), and its Rave is
 		-- Kit.ClubLife.Rave itself, so its rig's show (the heads and
-		-- the room's lasers, through VenueRigSession on each client) runs ECLIPSE's, and its server crowd and DJs run
+		-- the room's lasers, through RigStadium on each client) runs ECLIPSE's, and its server crowd and DJs run
 		-- through their Runner switches (VenueStage). Manifest: its manifest builder module in ReplicatedStorage.DalbitClub;
 		-- Room: its room builder module there (SeoulRoom: the laser rows' projectors, no emitters or haze zones); Plan: its
 		-- generated plan data module in ReplicatedStorage.DalbitShared (venues.md v1.2). Beams (VenueBeams checks and
@@ -8587,9 +8588,6 @@ do
 				HeadRestGroups = 4,
 				-- seconds a head standing down fades out, and its replacement in, so neither pops
 				HeadRestFade = 0.6,
-				-- corners sampled round each cone's far ring (ConeShape.ribbons) for its one length, the smallest corner's
-				-- stop on a plane; the cone draws two beams whatever this says (brief 46 item 66)
-				ConeBeams = 6,
 				-- studs: a cone's length when its axis hits nothing (aimed above level, or the floor not streamed in):
 				-- past the bowl's far side (SeoulPlan's floor OuterR from the centre)
 				ConeReach = 450,
@@ -8602,13 +8600,31 @@ do
 				-- glow, each fading to nothing at its far end, so no far edge shows and the pool marks where it lands (item 66).
 				-- Each one's Beam.Brightness:
 				ConeBrightness = Kit.Detail.BEAM_BRIGHTNESS,
-				-- the core's and the glow's transparency at the lens, at a full level before ConeShaft
+				-- ECLIPSE's core and glow transparencies: their opacities' ratio sets the glow's opacity against the core's
 				ConeCoreT = Kit.Detail.BEAM_T,
 				ConeGlowT = Kit.Detail.BEAM_GLOW_T,
 				-- the glow's widths over the core's
 				ConeGlowWidth = Kit.Detail.BEAM_GLOW_W,
-				-- the level's multiple at the lens, ECLIPSE's Rave cones': over 1, so the lens end runs hot
-				ConeShaft = Kit.ClubLife.Rave.Cones.Shaft,
+				-- the core's transparency at the lens between bursts (at ConeRestLevel) and at a full level: the rests read
+				-- against the dark, the peaks stop short so violet keeps its colour (brief 46 item 66)
+				ConeRestT = 0.72,
+				ConePeakT = 0.35,
+				-- the head's level between the show's bursts, read in Play
+				ConeRestLevel = 0.12,
+				-- the power of (1 - t) the beams' opacity falls by along their length: over 1 dies off faster than linear
+				ConeFadePower = 2,
+				-- each beam's Beam.Segments: enough to show the fade's keypoints, which a Beam applies by segment
+				ConeSegments = 8,
+				-- studs along a beam past which its width stops growing, so a long one doesn't read as a flat panel
+				ConeWidthCapLength = 60,
+				-- studs: a viewer's distance from a beam's axis at or over which it stands undimmed, and at or under which
+				-- it dims to ConeCloseMin, so walking into a beam doesn't fill the screen
+				ConeCloseFar = 60,
+				ConeCloseNear = 20,
+				-- the share of a beam's opacity left at ConeCloseNear
+				ConeCloseMin = 0.15,
+				-- the steps that dimming moves in, so a walking viewer rewrites a beam's fade only now and then
+				ConeCloseSteps = 8,
 				-- the glow's texture, stretched once along it, so its edges fade
 				ConeGlowTexture = Kit.Detail.HAZE_TEXTURE,
 				-- the floor pool's transparency at a full level, uniform over its image: a glow where the cone lands,
@@ -8623,7 +8639,7 @@ do
 				PatchImage = "rbxassetid://138008987916418",
 				-- the pool's rim radius (the image's edge) over the cone's own radius
 				PatchHaloScale = 2.2,
-				-- studs the pool floats over the surface it lands on and the cone's corners stop over the plan's floor, so
+				-- studs the pool floats over the surface it lands on and the cone's far ring stops over the plan's floor, so
 				-- neither z-fights it
 				PatchLift = 0.05,
 				-- studs: the size of the see-through part that holds the pool's image
@@ -10004,6 +10020,7 @@ Kit.Settings = {
 	FlashNotice = {
 		Words = "Flashing lights here. REDUCE MOTION in Settings calms them.", -- in its own case: the toast keeps it
 		ShortWords = "Flashing lights. REDUCE MOTION calms them.", -- where Words' pill exceeds its row (FlashNoticeRules.pick)
+		TightWords = "Flashing lights: REDUCE MOTION", -- where ShortWords' pill exceeds it too: a tall portrait phone's row
 		Seconds = 7, -- its time on screen: a sentence and a pointer to a setting, read once, longer than a points toast
 		SeenPrefix = "FlashSeen_", -- a venue's flag: SeenPrefix .. its Kit.ShowVenues id
 		Seen = {}, -- a venue's id -> its flag's name, filled below

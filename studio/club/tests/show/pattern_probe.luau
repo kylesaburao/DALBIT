@@ -9,12 +9,14 @@
 --     accepted rate over the venue's flash window;
 --   RATE: per family of the lit beams (each fire group, shapes, and the scenes' own looks) the seconds it plays, and over
 --     them, per beam, the off-to-on changes a second, the share of frames lit, the share of frames with a lit white ray
---     (VenueColours.hits: the heads' white), the most lasers lit in any frame and the most beams lit on any laser;
+--     (VenueColours.hits: the heads' white), and, as StadiumRig writes them through LaserGroups' gate, the most lasers lit in
+--     any frame and the most beams lit on any laser (an own look's whole-rig bursts, allAccent, count under own_burst);
 --   SECTIONS: per pattern the beats it plays in each section label, and in each scene.
 local kitSrc, stubsSrc = ...
 local Beat = require("../../client/Show/Beat")
 local ClubWarn = require("../../client/ClubWarn")
 local FlashGuard = require("../../client/Show/FlashGuard")
+local LaserGroups = require("../../client/LaserGroups")
 local PatternPlan = require("../../client/Show/PatternPlan")
 local RaveShow = require("../../client/RaveShow")
 local RoomNames = require("../../client/Show/RoomNames")
@@ -37,6 +39,7 @@ local FAMILIES = {
 }
 local LOOK = RoomNames.LaserLook
 local OWN = "own_look"
+local OWN_BURST = "own_burst"
 local LOOK_PATTERN = "^([%w_]+):"
 local ONSET_LOOKS: { string } = {}
 table.insert(ONSET_LOOKS, LOOK.RapidFire)
@@ -67,6 +70,39 @@ local deps: any = {
 	warn = warnLine,
 }
 local comfort: any = { flashMaxRate = flash.MaxRate, reduceMotion = false }
+local groups = LaserGroups.assign(SeoulPlan.Production.Fixtures)
+local groupStep = assert(beams.laserStepBeats, "the stadium's beams set laserStepBeats")
+
+local function isOn(ray: any): boolean
+	return ray.valid and ray.intensity > 0
+end
+
+-- the beams the rig writes lit for frame f: an exempt frame's own, a burst's every ray, else the gate's
+local function gatedBeams(f: any, beat: number, burst: boolean): number
+	local count, mask = 0, 0
+	for k, ray in f.rays do
+		if isOn(ray) then
+			count += 1
+			mask = LaserGroups.with(mask, k)
+		end
+	end
+	if LaserGroups.exempt(f) then
+		return count
+	elseif burst then
+		return #f.rays
+	end
+	local entry = groups[f.projectorId]
+	if entry == nil or not LaserGroups.lit(entry.group, math.floor(beat), groupStep, false) then
+		return 0
+	end
+	count = 0
+	for k in f.rays do
+		if mask ~= 0 and LaserGroups.keep(k, mask) then
+			count += 1
+		end
+	end
+	return count
+end
 
 -- the family a frame plays: the group's for rapid_fire, the look's name for shapes, else the scene's own
 local function familyOf(rig: any, row: any): string
@@ -182,6 +218,9 @@ local function sampleTrack(key: string, t: any, room: any, totals: { [string]: {
 				local plan = room.patterns
 				local family =
 					familyOf(room.laserRig, if plan ~= nil then PatternPlan.rowAt(plan, inputs.beat) else nil)
+				if family == OWN and inputs.allAccent then
+					family = OWN_BURST
+				end
 				local s = stats[family]
 				if s == nil then
 					s = { 0, 0, 0, 0, 0, 0 }
@@ -193,7 +232,7 @@ local function sampleTrack(key: string, t: any, room: any, totals: { [string]: {
 				for j, f in room.output.lasers do
 					local beamsLit = 0
 					for k, ray in f.rays do
-						local on = ray.valid and ray.intensity > 0
+						local on = isOn(ray)
 						if on then
 							beamsLit += 1
 							s[2] += 1
@@ -204,8 +243,9 @@ local function sampleTrack(key: string, t: any, room: any, totals: { [string]: {
 						end
 						last[j][k] = on
 					end
-					lasersLit += if beamsLit > 0 then 1 else 0
-					s[6] = math.max(s[6], beamsLit)
+					local gated = gatedBeams(f, inputs.beat, inputs.allAccent)
+					lasersLit += if gated > 0 then 1 else 0
+					s[6] = math.max(s[6], gated)
 				end
 				s[5] = math.max(s[5], lasersLit)
 				if white then

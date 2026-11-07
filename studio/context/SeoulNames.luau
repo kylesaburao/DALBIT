@@ -44,14 +44,27 @@ local Plan = table.freeze({
 	Roof = "Roof",
 })
 
+-- each section's version attribute on the root, by section model name: the Root.version of the plan the section last
+-- matched. It sits on the root because SeoulFingerprint reads a section model's own attributes.
+local SectionVersion: { [string]: string } = table.freeze({
+	[Models.Site] = "BuildVersion_Site",
+	[Models.Stadium] = "BuildVersion_Stadium",
+	[Models.Production] = "BuildVersion_Production",
+	[Models.Towers] = "BuildVersion_Towers",
+	[Models.Below] = "BuildVersion_Below",
+	[Models.Roof] = "BuildVersion_Roof",
+})
+
 -- the attributes every built object carries (answer 39 item 7): its archive object id, the archive's group, the
--- piece's component type, the placement group it belongs to; and the root's plan version
+-- piece's component type, the placement group it belongs to; and the root's: the plan version of its last whole build
+-- and each section's version
 local Attr = table.freeze({
 	SourceObjectId = "SourceObjectId",
 	SemanticGroup = "SemanticGroup",
 	ComponentType = "ComponentType",
 	PlacementGroup = "PlacementGroup",
 	BuildVersion = "BuildVersion",
+	SectionVersion = SectionVersion,
 	-- a lit strip's show data domain (b3's RoomTypes.ArchDomain id, the section's ArchDomains row) and its 1-based
 	-- sample index in that domain (answer 63)
 	ShowDomain = "ShowDomain",

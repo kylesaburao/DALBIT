@@ -7,10 +7,10 @@
 -- than the limit, across both trees of a swap; one scan per tree, before any write; a tree identical after the swap, as
 -- the live root and as the backup; a split Model keeps its PrimaryPart; the refusals, each with nothing moved.
 -- Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_swap.luau kit studio/context/SeoulParts.luau studio/context/SeoulBuild.luau
+--     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_swap.luau kit studio/context/SeoulParts.luau studio/context/SwapMover.luau studio/context/SeoulBuild.luau
 -- Prints PASS or FAIL per check, then "ALL PASS" or the failures; errors on a failure.
-local kitSrc, partsSrc, buildSrc = ...
-assert(kitSrc and partsSrc and buildSrc, "pass Kit, SeoulParts.luau and SeoulBuild.luau as sources (see the header)")
+local kitSrc, partsSrc, moverSrc, buildSrc = ...
+assert(kitSrc and partsSrc and moverSrc and buildSrc, "pass the sources the header names")
 local Mock = require("./seoul_mock")
 local SeoulNames = require("../SeoulNames")
 local SeoulPlan = require("../SeoulPlan")
@@ -28,9 +28,11 @@ local Kit = Mock.kit(kitSrc)
 local dalbitBuild = Mock.new("Folder")
 dalbitBuild[KIT] = KIT
 local SeoulParts = Mock.load(partsSrc, "SeoulParts", { SeoulNames = SeoulNames, SeoulPlan = SeoulPlan })
+local SwapMover = Mock.load(moverSrc, "SwapMover", {})
 local SeoulBuild = Mock.load(buildSrc, "SeoulBuild", {
 	SeoulNames = SeoulNames,
 	SeoulParts = SeoulParts,
+	SwapMover = SwapMover,
 	SeoulPlan = SeoulPlan,
 	DalbitBuild = dalbitBuild,
 	[KIT] = Kit,
@@ -352,7 +354,10 @@ do
 		SeoulBuild.swap(chunks)
 	end)
 	local paced = Mock.waits - c.waitsAtStart - (c.waitsBeforeWrite :: number)
-	check(paced <= 2, `small writes share a stretch instead of a yield each ({paced} yields, {c.liveWrites} live writes)`)
+	check(
+		paced <= 2,
+		`small writes share a stretch instead of a yield each ({paced} yields, {c.liveWrites} live writes)`
+	)
 	clearPlace()
 end
 
