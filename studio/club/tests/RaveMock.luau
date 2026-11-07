@@ -435,11 +435,11 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 				VenueShows = VenueShows,
 				VenueStep = VenueStep,
 				VenueBeams = VenueBeams,
-				-- the session for a rig with no ClubRig (the stadium's); every rig here carries ClubRig, so RaveRig never
-				-- starts it, and a start fails the test
-				VenueRigSession = {
+				-- the drive for a rig with no ClubRig (the stadium's): opts.stadium (rave_runner's stand-in), else none, every
+				-- rig here carrying ClubRig, so RaveRig never starts it and a start fails the test
+				RigStadium = opts.stadium or {
 					start = function()
-						error("RaveRig started VenueRigSession for a rig carrying ClubRig")
+						error("RaveRig started RigStadium for a rig carrying ClubRig")
 					end,
 				},
 				-- the venue plan finder; no rig here names a Plan (every venue runs on the house Plan), so a lookup fails the test
