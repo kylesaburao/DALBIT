@@ -1212,9 +1212,12 @@ local function shelter(B)
 	-- the glass back along the walk's back edge, between the posts
 	W.box(m, "ShelterGlass", r[1] + S.post, r[4] - S.post, 0, r[3] - S.post, r[4], S.h - S.roof_t, F.Glass)
 	local p = B:sink(name, "PlazaProps", false, true)
+	-- the bench along the glass, its sitter facing the street (south, away from the glass)
 	local seatZ = Plan.SEAT_Z
-	W.box(p, "Seat", r[1] + S.post, r[4] - S.post - D.bench.d, seatZ - KD.SEAT_T, r[3] - S.post, r[4] - S.post, seatZ,
-		F.Seat, { className = "Seat" })
+	local sx0, sx1 = r[1] + S.post, r[3] - S.post
+	local sy0, sy1 = r[4] - S.post - D.bench.d, r[4] - S.post
+	W.boxAt(p, "Seat", (sx0 + sx1) / 2, (sy0 + sy1) / 2, seatZ - KD.SEAT_T / 2, sx1 - sx0, sy1 - sy0, KD.SEAT_T,
+		Fitout.FACING.S, F.Seat, { className = "Seat" })
 	-- the route board: an unlit painted panel at the west end, facing the street
 	local B_ = S.board
 	local board = W.box(p, "RouteBoard", r[1] + S.post, r[2] + S.post, B_.h / 2, r[1] + S.post + B_.w,
