@@ -58,8 +58,8 @@ local scan: LaserAimWorld.Scan = {
 }
 local spans = LaserAimWorld.spans(emitters, STADIUM, scan, warn)
 
--- every emitter has a span: today's classes through the scan, the new sets through Rig.Aims (catches a class neither
--- source knows, which would leave a laser with no reach)
+-- every emitter has a span: today's classes through the scan (their Rig.Aims windows carry no Low), the new sets
+-- through Rig.Aims (catches a class neither source knows, which would leave a laser with no reach)
 do
 	local all, today, windows = #said == 0, true, true
 	for i, e in emitters do
@@ -67,17 +67,26 @@ do
 		all = all and s ~= nil
 		if s ~= nil then
 			local w = STADIUM.Aims[e.aim]
-			if w ~= nil then
+			if w ~= nil and w.Low ~= nil then
 				windows = windows and math.abs(s.centre - e.yaw) < EPS and math.abs(s.pan - math.rad(w.Pan)) < EPS
 			else
 				local c = scan.centre
 				local bearing = math.atan2(c.y - e.position.y, c.x - e.position.x)
 				today = today and math.abs(s.centre - bearing) < EPS and s.low <= s.high
+				-- a today's class with a Rig.Aims window (no Low): its pan and highest are the window's
+				if w ~= nil then
+					today = today
+						and math.abs(s.pan - math.rad(w.Pan)) < EPS
+						and math.abs(s.high - math.max(math.rad(w.High), s.low)) < EPS
+				end
 			end
 		end
 	end
 	check(all, "every stadium emitter has a span, with no warning")
-	check(today, "today's classes centre on the bearing to the bowl's centre, low at or under high")
+	check(
+		today,
+		"today's classes centre on the bearing to the bowl's centre, low at or under high, pan and high Rig.Aims'"
+	)
 	check(windows, "a new set's span is its Rig.Aims window about the emitter's yaw")
 end
 
