@@ -46,7 +46,9 @@ MAX_CPU_CORES - 2 parallel "threads" could be happening at the same time", the u
 its slots. One slot is one running heavy process: each suite process (full and `--only`
 runs alike), the code-quality gate's one-shot sourcemap and each of its luau-lsp
 processes. Every suite builds its own Kit, Plan and temp files (its own `mktemp -d`, never
-a shared generated copy), so all suites run in parallel and none depends on another; the
+a shared generated copy; a bundled test gets its own private copy-on-write clone of
+`studio/` from `luau_bundle.py`, a full copy where cloning isn't possible), so all suites
+run in parallel and none depends on another; the
 `PASS`/`FAIL` lines print in suite order. When no slot is free a run prints
 `waiting for lock <path> (<free> of <size> slots free; held by <holders>)` once, each
 holder named as `pid <pid> in <worktree> since <start> (<n> slots)`, then `lock taken`.
