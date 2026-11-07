@@ -57,8 +57,17 @@ local function quote(value: string): string
 	return '"' .. escaped .. '"'
 end
 
-local function json(value: unknown, path: string?): string
-	local here = if path ~= nil then path else "root"
+-- Sort order for keys that don't arrive as 1..n: numbers numerically, anything else by text.
+local function keyOrder(a: string | number, b: string | number): boolean
+	if type(a) == "number" and type(b) == "number" then
+		return a < b
+	end
+	return tostring(a) < tostring(b)
+end
+
+-- Returns the encoded text, or nil, the type of a non-data value and its path below `value`.
+-- The path is assembled only as a failure unwinds, so a successful encode builds no path strings.
+local function encode(value: unknown): (string?, string?, string?)
 	if type(value) == "string" then
 		return quote(value)
 	elseif type(value) == "boolean" then
@@ -73,35 +82,52 @@ local function json(value: unknown, path: string?): string
 				.. "}"
 		end
 		return string.format("%.17g", value)
+	elseif type(value) ~= "table" then
+		return nil, type(value), ""
 	end
-	assert(type(value) == "table", "prepare_shows: non-data value " .. type(value) .. " at " .. here)
 	local record = value :: { [string | number]: unknown }
 	local keys: { string | number } = {}
-	local numeric = true
+	local count = 0
+	local numeric, ascending = true, true
 	for key in record do
 		assert(type(key) == "string" or type(key) == "number", "prepare_shows: unsupported table key")
 		numeric = numeric and type(key) == "number"
-		table.insert(keys, key)
+		count += 1
+		ascending = ascending and key == count
+		keys[count] = key
 	end
-	table.sort(keys, function(a: string | number, b: string | number): boolean
-		if type(a) == "number" and type(b) == "number" then
-			return a < b
-		end
-		return tostring(a) < tostring(b)
-	end)
+	if not ascending then
+		table.sort(keys, keyOrder)
+	end
 	local parts: { string } = {}
-	if numeric and #keys > 0 then
+	if numeric and count > 0 then
 		for i, key in keys do
 			assert(key == i, "prepare_shows: sparse or mixed numeric table")
-			table.insert(parts, json(record[key], here .. "." .. tostring(key)))
+			local text, kind, below = encode(record[key])
+			if text == nil then
+				return nil, kind, "." .. tostring(key) .. tostring(below)
+			end
+			parts[i] = text
 		end
 		return "[" .. table.concat(parts, ",") .. "]"
 	end
-	for _, key in keys do
+	for i, key in keys do
 		assert(type(key) == "string", "prepare_shows: mixed table")
-		table.insert(parts, quote(key) .. ":" .. json(record[key], here .. "." .. tostring(key)))
+		local text, kind, below = encode(record[key])
+		if text == nil then
+			return nil, kind, "." .. key .. tostring(below)
+		end
+		parts[i] = quote(key) .. ":" .. text
 	end
 	return "{" .. table.concat(parts, ",") .. "}"
+end
+
+local function json(value: unknown): string
+	local text, kind, path = encode(value)
+	if text == nil then
+		error("prepare_shows: non-data value " .. tostring(kind) .. " at root" .. tostring(path))
+	end
+	return text
 end
 
 local function fail(message: string, detail: string?)
