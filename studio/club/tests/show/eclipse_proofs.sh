@@ -9,12 +9,14 @@
 # over the ref's sources (through the ref's own luau_bundle.py, which reads Kit beside itself, so the ref needs only that
 # runner, KitShim and the modules the dumps require), runs them on the working tree, uncommitted changes included, and
 # compares. It ends with ECLIPSE PROOFS SAME, or with the first differences and ECLIPSE PROOFS DIFF.
+# Each dump takes one slot of the machine pool (machine_slot.py).
 # Exit 0: same, or printed. 1: different. 2: a dump did not finish (also ECLIPSE PROOFS DIFF), or a bad argument.
 set -u
 
 SHOW=studio/club/tests/show
 DUMPS="eclipse_dump flash_probe"
 SOURCES="kit studio/npc/tests/kit.luau"
+MACHINE_SLOT=studio/gates/machine_slot.py
 LAST_LINE=DONE
 FAILURE_TAIL=5
 FAILURE_WIDTH=400
@@ -38,7 +40,7 @@ trap 'exit $EXIT_ERROR' INT TERM
 
 # run_dump <tree> <dump> <output file>: 0 when the dump exits 0 and its last line is LAST_LINE
 run_dump() {
-	(cd "$1" && python3 studio/gates/luau_bundle.py "$SHOW/$2.luau" $SOURCES) >"$3" 2>&1
+	python3 "$MACHINE_SLOT" --cwd "$1" --output "$3" -- python3 studio/gates/luau_bundle.py "$SHOW/$2.luau" $SOURCES
 	status=$?
 	if [ $status -ne 0 ] || [ "$(tail -n 1 "$3")" != "$LAST_LINE" ]; then
 		echo "$2 on $1 did not reach $LAST_LINE (exit $status):"
