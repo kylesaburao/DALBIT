@@ -2,26 +2,22 @@
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render_lasers.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulShow.luau studio/context/SeoulProduction.luau studio/context/SeoulProductionSound.luau studio/club/client/StadiumHeads.luau studio/club/client/LaserFan.luau studio/club/client/StadiumRig.luau studio/context/seoul_production_fixtures.py studio/club/client/StadiumCones.luau studio/club/client/StadiumHaze.luau studio/club/client/VenuePlans.luau studio/club/client/BeamLimit.luau studio/club/client/StadiumLaserStops.luau studio/context/seoul_production_compounds.py studio/club/client/BeamCast.luau studio/club/client/LaserSystem.luau studio/context/seoul_production_rig.py studio/club/client/StadiumStrips.luau studio/club/client/ClubRigLed.luau studio/club/client/RigWatch.luau studio/club/client/StadiumFixtures.luau studio/club/client/DjLight.luau studio/club/client/StadiumDjLights.luau studio/club/client/StadiumStrobes.luau studio/club/client/RigStadiumSetup.luau studio/club/client/RigStadium.luau studio/club/client/RigSession.luau studio/club/client/StadiumRings.luau
 -- Prints PASS or FAIL per check, then "DONE ALL PASS" or errors on a failure.
--- Offline test of the lasers on the real stadium rig: LaserFan and BeamLimit, what stops a beam and the rest, through StadiumRig
--- directly. StadiumRenderKit builds the world; the colours, tower shapes and BASELINE lasers are stadium_render_shapes.
--- It checks:
---   the lasers' turns (LaserGroups through StadiumRig and LaserFan's gate): a room or BASELINE frame on a third of the rig on
---     its middle beam, the next group each beat, a nil beat holding; a burst on every laser and valid ray, at full on a
---     frame with no lit ray; reduce motion holding the group with no burst; a cue's sweep, a tower shape and a limited frame whole;
---   lasers: each beam on or off with its ray, its transparency, brightness and widths from the ray and the frame; on the
---     real Kit's scan, at x 0 every class pans at the bowl's centre, x and y move yaw and pitch through the class's
---     window, with no hit its end on that line at the reach but for the head clip and the streaming limit (BeamLimit),
---     whose rules hold at the new angles (a pylon lens's rising beam at ZMax over the roof, a ring lens above ZMax at the
---     radius, a floor never reached); a stubbed hit shortens a beam to the hit, at a moved aim too; another pylon's
---     compound and speaker stop a beam, its own don't, at an inward aim too; a ring laser has no own; the rig's steel is on
---     no list, so on a stub ray that honours the list over the real built parts a pylon laser's and a ring laser's beams end
---     on a ring, a ring laser's own ring over its lens never stops it at any pitch (its scan stays under that band), and its
---     own lens, which its origin stands in, doesn't; every hung ring Out laser over its whole scan, with no hit, runs past
---     its own fixture and ring (a ring laser's scan aimed up and in ended on its own band at its lens); on the
---     real Kit a look's rest aims every class below level, a Down laser's top doesn't stop on a ring and a pylon laser's clears them; with no
---     hit the plan's ring band stops a ring laser's beam where the built ring does; a still beam
---     doesn't recast or write before the refresh, a moved one does, a y alone too, a dark one doesn't and a relit one
---     does; at full down tilt every beam's line meets the plan's LaserWall at its top, on any yaw;
+-- Offline test of the lasers on the real stadium rig: the laser engine's frames (StadiumRig.Lasers) through StadiumRig and
+-- LaserFan, BeamLimit, what stops a beam and the rest, through StadiumRig directly. StadiumRenderKit builds the world. Each
+-- frame aims a laser's beams by the old scan's yaw and pitch from its lens (its class's window about the bowl's centre),
+-- as the engine's world directions. It checks:
+--   lasers: each beam on or off with its engine beam, its transparency and brightness from the values; a staff cue's dark
+--     holds every beam off; the frame with no engine frame darkens every laser; with no hit a beam's end is on its line, at
+--     the reach (BeamLimit.reach) but for the streaming limit (BeamLimit), whose rules hold at steep angles (a pylon lens's
+--     rising beam at ZMax over the roof, a ring lens above ZMax within the footprint); every hung ring Out laser over its
+--     class's whole window, with no hit, runs past its own fixture and ring; a stubbed hit shortens a beam to the hit; a still
+--     beam doesn't recast before the refresh, a moved one does, a dark one doesn't and a relit one does; a hit within the step
+--     writes nothing; another pylon's compound and speaker stop a beam, its own don't, at an inward aim too; a ring laser has
+--     no own; the rig's steel is on no list, so on a stub ray that honours the list over the real built parts a pylon
+--     laser's and a ring laser's beams end on a ring, a ring laser's own ring over its lens never stops it at any pitch (its
+--     beams stay under that band, BeamLimit.under), and its own lens, which its origin stands in, doesn't; a Down laser's top
+--     doesn't stop on a ring and a pylon laser's clears them; with no hit the plan's ring band stops a ring laser's beam
+--     where the built ring does; no end lies under the floor;
 --   rest: every part back where built, every light and beam off, every laser end at its built place;
 --   a beam's lists hold a joining player's character, a respawned one and a body folder as each arrives.
 local StadiumRenderKit = require("./StadiumRenderKit")
@@ -30,29 +26,29 @@ local K = StadiumRenderKit.new(...)
 local check = K.check
 StadiumRenderKit.directRig(K)
 
-K.StadiumRig.render(
-	K.rig,
-	K.laserFrame(function(k: number): StadiumRenderKit.LaserRay
-		return { x = K.restX(k), y = 0.5, intensity = if k % 2 == 1 then 1 else 0, role = K.BASE, valid = true }
-	end, 2, 0.5),
-	K.colours,
+-- odd beams lit at half, even beams dark, along their built lines
+K.renderLasers(
+	K.engineFrame(function(key: string, k: number): (number, any)
+		return if k % 2 == 1 then 0.5 else 0, K.builtDir(key, k)
+	end),
 	1 / 60
 )
 local pattern, scaled = true, true
+local halfLevel = K.FixturePose.level(0.5, K.STEPS)
 for _, key in K.laserKeys do
 	for k, b in K.laserBeams(key) do
 		pattern = pattern and b.Enabled == (k % 2 == 1)
 		if k % 2 == 1 then
 			scaled = scaled
-				and math.abs(b.Brightness - K.laserValues.brightness * 0.5) < K.EPS
-				and math.abs(b.Transparency.Keypoints[1].Value - K.laserValues.laserT) < K.EPS
+				and math.abs(b.Brightness - K.laserValues.brightness) < K.EPS
+				and b.Transparency == K.rig.seq(K.laserValues.laserT, halfLevel)
 		end
 	end
 end
-check(pattern, "each laser beam is on or off with its ray")
-check(scaled, "a lit beam's brightness and transparency come from the frame and the room's values")
+check(pattern, "each laser beam is on or off with its engine beam")
+check(scaled, "a lit beam's brightness and transparency come from the values and its level")
 
--- a staff cue on top of the frame: dark holds every beam off, its laser frames replace the room's
+-- a staff cue on top of the frame: dark holds every beam off
 do
 	local function allBeams(on: boolean): boolean
 		for _, key in K.laserKeys do
@@ -64,22 +60,25 @@ do
 		end
 		return true
 	end
-	local function rays(level: number): any
-		return K.laserFrame(function(k: number): StadiumRenderKit.LaserRay
-			return { x = K.restX(k), y = 0.5, intensity = level, role = K.BASE, valid = true }
-		end, 2, 0.5)
-	end
-	local allLit, allOff = rays(1), rays(0)
-	K.StadiumRig.render(K.rig, allLit, K.colours, 1 / 60)
-	check(allBeams(true), "the room's frames light every beam")
-	K.StadiumRig.render(K.rig, allLit, K.colours, 1 / 60, { dark = true })
-	check(allBeams(false), "a dark cue holds every beam off over the room's frames")
-	K.StadiumRig.render(K.rig, allLit, K.colours, 1 / 60)
+	local allLit = K.builtFrame(1)
+	K.renderLasers(allLit, 1 / 60)
+	check(allBeams(true), "the engine's frame lights every beam")
+	K.renderLasers(allLit, 1 / 60, { dark = true })
+	check(allBeams(false), "a dark cue holds every beam off over the engine's frame")
+	K.renderLasers(allLit, 1 / 60)
 	check(allBeams(true), "the frame after a dark cue every beam is back")
-	K.StadiumRig.render(K.rig, allOff, K.colours, 1 / 60, { dark = false, lasers = allLit.room.lasers })
-	check(allBeams(true), "a cue's laser frames replace the room's")
-	K.StadiumRig.render(K.rig, allOff, K.colours, 1 / 60, { dark = false })
-	check(allBeams(false), "a cue with no laser frames leaves the room's")
+	K.renderLasers(nil, 1 / 60)
+	check(allBeams(false), "a frame with no engine frame darkens every laser")
+	local one = K.builtFrame(1)
+	one.ids = { K.laserKeys[1] }
+	K.renderLasers(one, 1 / 60)
+	local others = true
+	for i, key in K.laserKeys do
+		for _, b in K.laserBeams(key) do
+			others = others and b.Enabled == (i == 1)
+		end
+	end
+	check(others, "a bound laser the engine's emitters don't name stays dark")
 	-- the heads under a dark cue: dark, still moving with the show, and lit where it stands the frame after
 	K.StadiumRig.render(K.rig, K.aimAll(0, 0, 1), K.colours, 1)
 	local lens = select(4, K.headParts(K.key1))
@@ -93,148 +92,6 @@ do
 	)
 	K.StadiumRig.render(K.rig, K.aimAll(0.5, 0, 1), K.colours, 1)
 	check(K.spotOf(lens).Enabled == true, "the frame after a dark cue the heads are lit")
-end
-
--- the turns (LaserGroups): at most a third of the rig on one beam each, whole on a burst, a cue's sweep and exempt frames whole
-do
-	local LaserGroups = K.modules.LaserGroups
-	local TURN_LIT, TURN_BEAMS, WHOLE = #K.laserKeys // LaserGroups.COUNT, 1, #K.laserKeys
-	-- a room frame the gate applies to, each ray from fn
-	local function turnFrame(fn: (k: number) -> StadiumRenderKit.LaserRay): any
-		local f: any = K.laserFrame(fn, 2, 0.5)
-		for _, one in f.room.lasers do
-			one.limited = nil
-		end
-		return f
-	end
-	local function ray(level: number, valid: boolean?): (k: number) -> StadiumRenderKit.LaserRay
-		return function(k: number): StadiumRenderKit.LaserRay
-			return { x = K.restX(k), y = 0.5, intensity = level, role = K.BASE, valid = valid ~= false }
-		end
-	end
-	-- lasers with a beam on, the beams on, and the first laser lit
-	local function counts(): (number, number, string?)
-		local lit, beams, first = 0, 0, nil
-		for _, key in K.laserKeys do
-			local on = 0
-			for _, b in K.laserBeams(key) do
-				on += if b.Enabled then 1 else 0
-			end
-			if on > 0 then
-				lit += 1
-				first = if first == nil then key else first
-			end
-			beams += on
-		end
-		return lit, beams, first
-	end
-	local dt = 1 / 60
-	local full = turnFrame(ray(1))
-	local function show(frame: any, over: any?, base: any?, beat: number?, calm: boolean?)
-		K.StadiumRig.render(K.rig, frame, K.colours, dt, over, nil, nil, base, beat, calm)
-	end
-	show(full, nil, nil, 0)
-	local lit0, beams0, first0 = counts()
-	check(
-		lit0 == TURN_LIT and beams0 == TURN_LIT * TURN_BEAMS,
-		`a room frame lights {TURN_LIT} lasers on {TURN_BEAMS} beam each ({lit0}, {beams0})`
-	)
-	local middle = true
-	for _, key in K.laserKeys do
-		local b = K.laserBeams(key)
-		middle = middle and not b[1].Enabled and not b[2].Enabled and not b[4].Enabled and not b[5].Enabled
-	end
-	check(middle, "the kept beam is the fan's middle one")
-	show(full, nil, nil, 1)
-	local lit1, _, first1 = counts()
-	check(lit1 == TURN_LIT and first1 ~= first0, "the next beat is another group's turn")
-	show(full, nil, nil, nil)
-	local _, _, firstHeld = counts()
-	check(firstHeld == first1, "a nil beat holds the group")
-	show(full, nil, nil, LaserGroups.COUNT)
-	local _, _, firstBack = counts()
-	check(firstBack == first0, "the turns come round")
-	show(full, nil, nil, 0)
-	local one = turnFrame(function(k: number): StadiumRenderKit.LaserRay
-		return { x = K.restX(k), y = 0.5, intensity = if k == 1 then 1 else 0, role = K.BASE, valid = true }
-	end)
-	show(one, nil, nil, 0)
-	local litOne, beamsOne = counts()
-	check(litOne == TURN_LIT and beamsOne == TURN_LIT, "a laser lighting one ray keeps it")
-	-- base's frames take turns too
-	show(turnFrame(ray(0)), nil, full.room.lasers, 0)
-	local litBase, beamsBase = counts()
-	check(litBase == TURN_LIT and beamsBase == TURN_LIT * TURN_BEAMS, "BASELINE's frames take turns")
-	-- a burst
-	local burst = turnFrame(function(k: number): StadiumRenderKit.LaserRay
-		return { x = K.restX(k), y = 0.5, intensity = if k == 3 then 0.5 else 0, role = K.BASE, valid = true }
-	end)
-	burst.allAccent = true
-	show(burst, nil, nil, 0)
-	local litBurst, beamsBurst = counts()
-	check(
-		litBurst == WHOLE and beamsBurst == WHOLE * K.BEAMS,
-		`a burst fires every laser on every beam ({litBurst}, {beamsBurst})`
-	)
-	local sameLevel = true
-	for _, key in K.laserKeys do
-		for _, b in K.laserBeams(key) do
-			sameLevel = sameLevel and b.Enabled
-		end
-	end
-	check(sameLevel, "a burst lights the rays the row left dark")
-	local noneLit = turnFrame(ray(0))
-	noneLit.allAccent = true
-	show(noneLit, nil, nil, 0)
-	local litNone, beamsNone = counts()
-	check(litNone == WHOLE and beamsNone == WHOLE * K.BEAMS, "a burst on a frame with no lit ray still fires, at full")
-	local unsafe = turnFrame(function(k: number): StadiumRenderKit.LaserRay
-		return { x = K.restX(k), y = 0.5, intensity = if k == 3 then 1 else 0, role = K.BASE, valid = k ~= 1 }
-	end)
-	unsafe.allAccent = true
-	show(unsafe, nil, nil, 0)
-	local _, beamsUnsafe = counts()
-	check(beamsUnsafe == WHOLE * (K.BEAMS - 1), "a burst leaves an invalid ray dark")
-	-- reduce motion: one group held, no burst
-	show(full, nil, nil, 0)
-	local _, _, firstCalm = counts()
-	show(full, nil, nil, 1, true)
-	local litCalm, _, heldCalm = counts()
-	check(litCalm == TURN_LIT and heldCalm == firstCalm, "reduce motion holds the group through the beats")
-	show(burst, nil, nil, 2, true)
-	local litCalmBurst = counts()
-	check(litCalmBurst == TURN_LIT, "reduce motion takes no burst")
-	-- exempt
-	show(turnFrame(ray(0)), { dark = false, lasers = full.room.lasers }, nil, 0)
-	local litSweep, beamsSweep = counts()
-	check(litSweep == WHOLE and beamsSweep == WHOLE * K.BEAMS, "a cue's sweep stays whole-rig on every beam")
-	local limited = turnFrame(ray(1))
-	for _, f in limited.room.lasers do
-		f.limited = true
-	end
-	show(limited, nil, nil, 0)
-	local litLimited = counts()
-	check(litLimited == WHOLE, "a limited frame selects itself")
-	local shaped = turnFrame(ray(0))
-	local towers = K.SeoulShowPlan.Production.Pylons
-	local onTowers = 0
-	for _, row in K.SeoulShowPlan.Production.Fixtures do
-		for _, f in shaped.room.lasers do
-			if f.projectorId == row.BindingKey and towers[row.Pylon] ~= nil then
-				f.shape = { offset = 1, level = 1, white = false }
-				onTowers += 1
-			end
-		end
-	end
-	show(shaped, nil, nil, 0)
-	local litShaped, beamsShaped = counts()
-	check(
-		litShaped == onTowers and litShaped > TURN_LIT and beamsShaped == onTowers * K.BEAMS,
-		"a tower shape keeps its five beams on every laser it names"
-	)
-	show(turnFrame(ray(0)), nil, nil, 0)
-	local dark = counts()
-	check(dark == 0, "the turns leave a dark frame dark")
 end
 
 -- a laser's beam ends in the world, from its model's name and beam number
@@ -274,11 +131,24 @@ local function lineOf(key: string, o: any, x: number, y: number): any
 	local dx, dy, dz = K.LaserScan.direction(yaw, underOwn(key, o, yaw, K.LaserScan.pitch(window, low, y)))
 	return ScanVector.new(dx, dy, dz)
 end
--- every ray lit at this x and y
-local function scanFrame(x: number, y: number): StadiumRenderKit.Frame
-	return K.laserFrame(function(_: number): StadiumRenderKit.LaserRay
-		return { x = x, y = y, intensity = 1, role = K.BASE, valid = true }
-	end, 1, 1)
+-- the aim at a scan's x and y, before any band holds it
+local function aimOf(key: string, o: any, x: number, y: number): any
+	local window = windowOf(key)
+	local bearing = K.LaserScan.bearing(o.X, o.Z, FLOOR_CENTRE.x, FLOOR_CENTRE.y)
+	local yaw = bearing + x * window.pan
+	local low = K.LaserScan.lowest(o.X, o.Y, o.Z, yaw, FLOOR_CENTRE.x, FLOOR_CENTRE.y, PROD.LaserWall.R, WALL_Y)
+	local dx, dy, dz = K.LaserScan.direction(yaw, K.LaserScan.pitch(window, low, y))
+	return ScanVector.new(dx, dy, dz)
+end
+-- the engine frame with every beam lit at this x and y of the scan
+local function scanFrame(x: number, y: number): any
+	return K.engineFrame(function(key: string, _: number, o: any): (number, any)
+		return 1, aimOf(key, o, x, y)
+	end)
+end
+-- the rig rendered with the engine frame at this x and y, at frame seconds dt
+local function scanAt(x: number, y: number, dt: number)
+	K.renderLasers(scanFrame(x, y), dt)
 end
 -- the plan ring a laser hangs on (its row's Mount), or nil
 local ringIdOf: { [string]: number } = {}
@@ -315,13 +185,13 @@ do
 	-- with no hit: the beam's end is on its scan line, at the reach but for the limit
 	local onLine, limited, cut = true, true, 0
 	for _, ray in { { 0, 0.5 }, { 1, 0.8 }, { -1, 0.2 }, { 0.5, 1 } } do
-		K.StadiumRig.render(K.rig, scanFrame(ray[1], ray[2]), K.colours, K.laserValues.refresh)
+		scanAt(ray[1], ray[2], K.laserValues.refresh)
 		for _, key in K.laserKeys do
 			for k = 1, K.BEAMS, 2 do
 				local o, now = laserEnd(key, k)
 				local dir = lineOf(key, o, ray[1], ray[2])
 				local run = (now - o).Magnitude
-				local whole = K.laserReach
+				local whole = BeamLimit.reach(limit)
 				local at = dir * whole
 				local allowed =
 					math.min(whole, BeamLimit.allowed(limit, o.X, o.Y, o.Z, o.X + at.X, o.Y + at.Y, o.Z + at.Z))
@@ -331,8 +201,8 @@ do
 			end
 		end
 	end
-	check(onLine, "with no hit a beam ends on its scan line")
-	check(limited, "with no hit a beam runs to the reach but for the streaming limit")
+	check(onLine, "with no hit a beam ends on its line")
+	check(limited, "with no hit a beam runs to the limit's reach but for the streaming limit")
 	check(cut > 0, `the streaming limit cuts beams the plan's roof or footprint stands in for ({cut})`)
 end
 do
@@ -344,7 +214,7 @@ do
 	local X_STEPS, Y_STEPS = 8, 10 -- the scan's grid: x from -1 to 1 and y from 0 to 1 in these many steps
 	for xi = 0, X_STEPS do
 		for yi = 0, Y_STEPS do
-			K.StadiumRig.render(K.rig, scanFrame(2 * xi / X_STEPS - 1, yi / Y_STEPS), K.colours, K.laserValues.refresh)
+			scanAt(2 * xi / X_STEPS - 1, yi / Y_STEPS, K.laserValues.refresh)
 			for _, key in K.laserKeys do
 				if rowByKey[key].Aim == OUT and ownRing(key) ~= nil then
 					hung += if xi == 0 and yi == 0 then 1 else 0
@@ -366,45 +236,9 @@ do
 		`{hung} hung ring Out lasers' beams run past their own fixture and ring over the whole scan ({bad} don't, least `
 			.. `margin {worst})`
 	)
-	-- x 0 pans at the bowl's centre, for every class, whichever way the lens was built to face; the ends only move, no lens
-	local atCentre, lensesStill = true, true
-	local lensFrames: { [string]: any } = {}
-	for _, key in K.laserKeys do
-		lensFrames[key] = K.models[key]:FindFirstChild(K.R.Lens).CFrame
-	end
-	K.StadiumRig.render(K.rig, scanFrame(0, 0.5), K.colours, K.laserValues.refresh)
-	for _, key in K.laserKeys do
-		local lens = K.models[key]:FindFirstChild(K.R.Lens)
-		lensesStill = lensesStill and lens.CFrame == lensFrames[key]
-		for k = 1, K.BEAMS do
-			local o, now = laserEnd(key, k)
-			local d = now - o
-			local toCentre = math.atan2(o.Z + FLOOR_CENTRE.y, FLOOR_CENTRE.x - o.X)
-			local off = (math.atan2(-d.Z, d.X) - toCentre + math.pi) % (2 * math.pi) - math.pi
-			atCentre = atCentre and math.abs(off) < 1e-3
-		end
-	end
-	check(atCentre, "at x 0 every laser's beams pan at the bowl's centre")
-	check(lensesStill, "the lens stays where it was built")
-	-- the far ends of the windows: x the pan's half, y the class's low and high
-	local panEdge, pitchEnds = true, true
-	K.StadiumRig.render(K.rig, scanFrame(1, 1), K.colours, K.laserValues.refresh)
-	for _, key in K.laserKeys do
-		local o, now = laserEnd(key, 1)
-		local d = (now - o).Unit
-		local window = windowOf(key)
-		local toCentre = math.atan2(o.Z + FLOOR_CENTRE.y, FLOOR_CENTRE.x - o.X)
-		local off = (math.atan2(-d.Z, d.X) - toCentre + math.pi) % (2 * math.pi) - math.pi
-		panEdge = panEdge and math.abs(off - window.pan) < 1e-3
-		local high = underOwn(key, o, toCentre + window.pan, window.high)
-		pitchEnds = pitchEnds and math.abs(math.asin(d.Y) - high) < 1e-3
-	end
-	check(panEdge, "x 1 pans its class's half from the centre")
-	check(pitchEnds, "y 1 tilts to its class's high, or under the band of the ring it hangs on")
-
-	-- the plan's limits at the new angles, with no hit: at the steepest tilt a lens at or under ZMax whose beam crosses ZMax
+	-- the plan's limits at steep angles, with no hit: at the steepest tilt a lens at or under ZMax whose beam crosses ZMax
 	-- over the roof ends at it, and one above ZMax ends no further than the roof's top and the footprint's radius
-	K.StadiumRig.render(K.rig, scanFrame(0, 1), K.colours, K.laserValues.refresh)
+	scanAt(0, 1, K.laserValues.refresh)
 	local atTop, topCount, atRadius, radiusCount = true, 0, true, 0
 	for _, key in K.laserKeys do
 		local o, now = laserEnd(key, 1)
@@ -423,56 +257,19 @@ do
 		`with no hit a lens above ZMax ends within the footprint and ZTop ({radiusCount})`
 	)
 end
--- full down tilt: every beam's line meets the wall at its top, on any yaw, and no end lies on the floor; a beam there still
--- sweeps
-local atWallTop, wallTopped = true, 0
-for _, x in { -1, -0.5, 0, 0.5, 1 } do
-	K.StadiumRig.render(K.rig, scanFrame(x, 0), K.colours, K.laserValues.refresh)
-	for _, key in K.laserKeys do
-		for k = 1, K.BEAMS do
-			local o, now = laserEnd(key, k)
-			local d = (now - o).Unit
-			-- along the line to the wall in plan
-			local rx, rz = o.X - FLOOR_CENTRE.x, o.Z + FLOOR_CENTRE.y
-			local a = d.X * d.X + d.Z * d.Z
-			local b = rx * d.X + rz * d.Z
-			local c = rx * rx + rz * rz - PROD.LaserWall.R * PROD.LaserWall.R
-			local toWall = (-b + math.sqrt(b * b - a * c)) / a
-			atWallTop = atWallTop and math.abs(o.Y + d.Y * toWall - WALL_Y) < 1e-3 and now.Y > LASER_FLOOR_Y
-			wallTopped += 1
-		end
-	end
-end
-check(atWallTop and wallTopped > 0, "at full down tilt every beam's line meets the first inner wall at its top")
-local downKey: string? = nil
-for _, key in K.laserKeys do
-	if rowByKey[key].Aim == PROD.Names.LaserAim.Down then
-		downKey = key
-		break
-	end
-end
-assert(downKey ~= nil, "the plan has Down lasers")
-K.StadiumRig.render(K.rig, scanFrame(-0.5, 0), K.colours, K.laserValues.refresh)
-local _, lowA = laserEnd(downKey, 1)
-K.StadiumRig.render(K.rig, scanFrame(0.5, 0), K.colours, K.laserValues.refresh)
-local _, lowB = laserEnd(downKey, 1)
-check(not K.vecNear(lowA, lowB), "a beam at its lowest aim still sweeps")
 do
-	-- a stubbed hit shortens at a moved aim; the y alone moves it and casts; a still beam writes
-	-- nothing before the refresh
+	-- a stubbed hit shortens at a moved aim; a still beam writes nothing before the refresh
 	K.laserHit = function(origin: any, dir: any): any
 		return { Position = origin + dir.Unit * 2, Normal = dir.Unit, Distance = 2 }
 	end
-	K.StadiumRig.render(K.rig, scanFrame(0.7, 0.6), K.colours, K.laserValues.refresh)
+	scanAt(0.7, 0.6, K.laserValues.refresh)
 	local shortAtMoved = true
 	for _, key in K.laserKeys do
 		local o, now = laserEnd(key, 1)
 		shortAtMoved = shortAtMoved and math.abs((now - o).Magnitude - 2) < 1e-3
 	end
 	check(shortAtMoved, "a stubbed hit shortens a beam at a moved aim")
-	K.laserCasts = 0
-	K.StadiumRig.render(K.rig, scanFrame(0.7, 0.65), K.colours, 1 / 60)
-	check(K.laserCasts == #K.laserKeys * K.BEAMS, `a y alone recasts ({K.laserCasts})`)
+	scanAt(0.7, 0.65, 1 / 60)
 	local restingPositions: { [any]: any } = {}
 	for _, key in K.laserKeys do
 		for _, b in K.laserBeams(key) do
@@ -480,22 +277,22 @@ do
 		end
 	end
 	K.laserCasts = 0
-	K.StadiumRig.render(K.rig, scanFrame(0.7, 0.65), K.colours, K.laserValues.refresh / 2 - 1e-3)
+	scanAt(0.7, 0.65, K.laserValues.refresh / 2 - 1e-3)
 	local unwritten = K.laserCasts == 0
 	for _, key in K.laserKeys do
 		for _, b in K.laserBeams(key) do
 			unwritten = unwritten and b.Attachment1.Position == restingPositions[b.Attachment1]
 		end
 	end
-	check(unwritten, "a still beam on the scan neither casts nor moves before the refresh")
+	check(unwritten, "a still beam neither casts nor moves before the refresh")
 	K.laserHit = nil
 end
--- every ray lit at its own fan place at frame seconds dt
-local function fanFrame(x: ((k: number) -> number)?): StadiumRenderKit.Frame
-	return K.laserFrame(function(k: number): StadiumRenderKit.LaserRay
-		return { x = if x ~= nil then x(k) else K.restX(k), y = 0.5, intensity = 1, role = K.BASE, valid = true }
-	end, 1, 1)
-end
+-- every beam lit along its built line, or nudged off it
+local builtLit = K.builtFrame(1)
+local NUDGE = 0.02
+local nudgedLit = K.engineFrame(function(key: string, k: number): (number, any)
+	return 1, (K.builtDir(key, k) + ScanVector.new(NUDGE, NUDGE, 0)).Unit
+end)
 local KEY = K.laserKeys[1]
 -- a hit HIT studs along every line: its end is there
 local HIT = 20
@@ -503,7 +300,7 @@ K.laserHit = function(origin: any, dir: any): any
 	local at = origin + dir.Unit * HIT
 	return { Position = at, Normal = dir.Unit, Distance = HIT }
 end
-K.StadiumRig.render(K.rig, fanFrame(), K.colours, K.laserValues.refresh)
+K.renderLasers(builtLit, K.laserValues.refresh)
 local shortened = true
 for _, key in K.laserKeys do
 	for k = 1, K.BEAMS do
@@ -516,27 +313,17 @@ check(shortened, "a stubbed hit shortens a beam to the hit")
 -- the casts per lit beam: a still one waits for the refresh, a moved one casts, a dark one doesn't
 local LIT = #K.laserKeys * K.BEAMS
 K.laserCasts = 0
-K.StadiumRig.render(K.rig, fanFrame(), K.colours, K.laserValues.refresh / 2 - 1e-3)
+K.renderLasers(builtLit, K.laserValues.refresh / 2 - 1e-3)
 check(K.laserCasts == 0, `a still beam doesn't recast before the refresh ({K.laserCasts})`)
-K.StadiumRig.render(K.rig, fanFrame(), K.colours, K.laserValues.refresh / 2 + 2e-3)
+K.renderLasers(builtLit, K.laserValues.refresh / 2 + 2e-3)
 check(K.laserCasts == LIT, `a still beam recasts at the refresh ({K.laserCasts} of {LIT})`)
 K.laserCasts = 0
-local function nudged(k: number): number
-	return K.restX(k) * 0.9 + 0.02 -- every ray moves, the fan's middle one too
-end
-K.StadiumRig.render(K.rig, fanFrame(nudged), K.colours, 1 / 60)
+K.renderLasers(nudgedLit, 1 / 60)
 check(K.laserCasts == LIT, `a moved beam recasts ({K.laserCasts} of {LIT})`)
 K.laserCasts = 0
-K.StadiumRig.render(
-	K.rig,
-	K.laserFrame(function(): StadiumRenderKit.LaserRay
-		return { x = 0, y = 0.5, intensity = 0, role = K.BASE, valid = true }
-	end, 1, 1),
-	K.colours,
-	1
-)
+K.renderLasers(K.builtFrame(0), 1)
 check(K.laserCasts == 0, `a dark beam doesn't cast ({K.laserCasts})`)
-K.StadiumRig.render(K.rig, fanFrame(nudged), K.colours, 1 / 60)
+K.renderLasers(nudgedLit, 1 / 60)
 check(K.laserCasts == LIT, `a beam casts on its first lit frame ({K.laserCasts} of {LIT})`)
 -- a hit within the step writes nothing
 local _, before = laserEnd(KEY, 1)
@@ -544,7 +331,7 @@ local HIT_NEAR = HIT + K.laserValues.step / 2
 K.laserHit = function(origin: any, dir: any): any
 	return { Position = origin + dir.Unit * HIT_NEAR, Normal = dir.Unit, Distance = HIT_NEAR }
 end
-K.StadiumRig.render(K.rig, fanFrame(nudged), K.colours, K.laserValues.refresh)
+K.renderLasers(nudgedLit, K.laserValues.refresh)
 local _, after = laserEnd(KEY, 1)
 check(K.vecNear(before, after), "a length that moved less than the step isn't written")
 
@@ -660,7 +447,7 @@ do
 		end
 		return { Position = origin + dir.Unit * at, Normal = dir.Unit, Distance = at }
 	end
-	K.StadiumRig.render(K.rig, scanFrame(0, 0.5), K.colours, K.laserValues.refresh)
+	scanAt(0, 0.5, K.laserValues.refresh)
 	K.laserHit = nil
 	local passesOwn = true
 	for _, key in K.laserKeys do
@@ -732,7 +519,7 @@ do
 					then { Position = origin + dir.Unit * hitAt, Normal = dir.Unit, Distance = hitAt }
 					else nil
 			end
-			K.StadiumRig.render(K.rig, scanFrame(0, y), K.colours, K.laserValues.refresh)
+			scanAt(0, y, K.laserValues.refresh)
 			K.laserHit = nil
 			return hitPart, hitAt
 		end
@@ -814,14 +601,7 @@ do
 		)
 		local inOwnLens = slabHit(ownLens, ownOrigin, ownLens.CFrame.LookVector)
 		check(inOwnLens == 0, "a ring laser's origin stands in its own lens, which doesn't stop its beam")
-		-- the stadium's aim on the real values: a look's rest aims below level, a Down lens never rises into its own band, and
-		-- a roof sweep's top takes a pylon lens over the rings
-		local rest = K.Kit.ShowVenues.hanmadang.Show.Lasers.baseTilt
-		local allLow = true
-		for _, key in K.laserKeys do
-			allLow = allLow and yAtPitch(key, 0) > rest
-		end
-		check(allLow, "a look's rest aims every laser below level")
+		-- a Down lens never rises into its own band, and a pylon lens's top takes it over the rings
 		local ringDown: string? = nil
 		for _, key in K.laserKeys do
 			if rowOf[key].Aim == K.SeoulShowPlan.Production.Names.LaserAim.Down then
@@ -836,7 +616,7 @@ do
 		check(not isRing(roofHit), "a pylon laser at the top of its tilt clears the rings")
 		-- a ring not streamed in: with no hit the plan's band stops a ring laser's beam about where the built ring does. A
 		-- pylon lens's rising beam ends sooner, at the roof's ZMax
-		K.StadiumRig.render(K.rig, scanFrame(0, yAtPitch(ringOut, RING_FAR_PITCH)), K.colours, K.laserValues.refresh)
+		scanAt(0, yAtPitch(ringOut, RING_FAR_PITCH), K.laserValues.refresh)
 		check(endsAt(ringOut, farAt, BAND_NEAR), "with no hit a ring laser's beam stops at the plan's ring")
 	end
 	steelStops()
@@ -912,7 +692,7 @@ for _, hitAt in { 2, 40, math.huge } do
 	end
 	for _, x in { -1, -0.5, 0, 0.5, 1 } do
 		for _, y in { 0, 0.2, 0.5, 0.8, 1 } do
-			K.StadiumRig.render(K.rig, scanFrame(x, y), K.colours, 1)
+			scanAt(x, y, 1)
 			for _, key in K.laserKeys do
 				for k = 1, K.BEAMS do
 					local _, now = laserEnd(key, k)
@@ -924,7 +704,7 @@ for _, hitAt in { 2, 40, math.huge } do
 end
 K.laserHit = nil
 check(steady, "no end lies under the floor, at any x and y")
-K.StadiumRig.render(K.rig, fanFrame(), K.colours, 1)
+K.renderLasers(builtLit, 1)
 
 -- ---------------------------------------------------------------- rest
 K.StadiumRig.render(K.rig, K.aimAll(1, 0, 1), K.colours, 1)
