@@ -8855,7 +8855,7 @@ do
 				SlewMax = 8,
 			}),
 			-- the stadium's CO2 jets, fog and confetti (StadiumBlastsPlan, StadiumBlasts; brief 46 item 37): only what
-			-- differs from ECLIPSE's (ClubBlastsConfig, Kit.ClubLife.Rave.Haze, ClubLightsConfig). No Build or context
+			-- differs from ECLIPSE's, whose jet Rate the stadium keeps (ClubBlastsConfig, Kit.ClubLife.Rave.Haze, ClubLightsConfig). No Build or context
 			-- constructor reads it
 			Blasts = table.freeze({
 				-- the stage parapet, which SeoulShowPlan doesn't carry: stage.parapet.001 in docs/detail-notes/seoul/
@@ -8868,8 +8868,6 @@ do
 					-- studs across at the nozzle and at the end of its life: slim white columns that stand as separate
 					-- jets round the stage and read from both views
 					Size = table.freeze({ 2, 8 }),
-					-- puffs a second from each jet: half of ECLIPSE's, thinning each column
-					Rate = 45,
 					-- full colour, so a jet reads white
 					Brightness = 1,
 					-- the share of the room's light a puff takes, lower than ECLIPSE's so the dim night light doesn't
