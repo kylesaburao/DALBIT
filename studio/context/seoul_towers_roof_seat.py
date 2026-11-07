@@ -127,6 +127,7 @@ API (plan studs; z above the street; a tower is its key, "Needle", "Gust" or "Sk
         check_shoe_fronts
 The suite: python3 studio/context/tests/seoul_towers_roof_seat_test.py
 """
+import functools
 import importlib
 import math
 import sys
@@ -162,6 +163,7 @@ FB_OUTLINE_AT, FB_SIDES, FB_RINGS, FB_GLASS_IN, FB_GLASS_T = "outline_at", "side
 FB_MULLION_D, FB_FIN_D, FB_SLAB_OUT, FB_SET, FB_SLABS = "mullion_d", "fin_d", "slab_out", "set", "slabs"
 FB_DRUM_SIDE, FB_CENTRE = "drum_side", "centre"
 FB_EDGES_AT, FB_MEMBER_FACES, FB_SOFFIT = "edges_at", "member_faces", "soffit"
+OUTLINE_MEMO = 8   # outlines a band holds: its callers ask each part's few heights in a row (all a larger one would catch)
 ROOF_ENV_SPINE = "ENV_SPINE"   # the roof module's name for its spines' envelope role (roof_envelopes' ENV_ROLE)
 ROOF_DIMS, ROOF_OAK_H = "dims", "TOWER_EDGE_H"   # the roof module's dims and their tower edge member's depth
 MF_ID, MF_A, MF_B, MF_Z0, MF_Z1, MF_OUT = "id", "a", "b", "z0", "z1", "out"   # a member face's fields
@@ -237,11 +239,17 @@ def face_band(ctx, tower, z0, z1):
     envelopes = RC.rig_envelopes(ctx)
     recess = RC.plan(t, envelopes)   # the roof reads this outline: its head before the roof's spring band raises it
 
-    def outline_at(z, t=t, recess=recess):
-        return RC.stepped(t, recess, z)[0]
+    # z is the key's only part as t and recess are this band's. Exact: z enters by comparison and by z - za, so equal
+    # values give the same bits; 0.0 and -0.0 never meet, as the heights asked are the roof's, over LOBBY_TOP.
+    @functools.lru_cache(maxsize=OUTLINE_MEMO)
+    def held_outline(z):
+        return tuple(RC.stepped(t, recess, z)[0])
 
-    def edges_at(z, t=t, recess=recess):
-        return RC.stepped(t, recess, z)[1]
+    def outline_at(z):
+        return list(held_outline(z))   # a list of its own: the points are tuples, so no caller's edit reaches the memo
+
+    def edges_at(z):
+        return RC.stepped_edges(t, recess, z)
 
     faces = [member_face(ctx, e) for e, _ in RC.exposed(t, envelopes)
              if RC.zrange(e)[0] < z1 and RC.zrange(e)[1] > z0]
