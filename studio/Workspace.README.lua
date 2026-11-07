@@ -6419,15 +6419,16 @@ lights        studio/player/tests/flash_notice.luau) shows
 notice        Kit.Settings.FlashNotice.Words through the same pill and
               queue on one row, no icon (ShortWords where Words' measured
               pill exceeds the screen or the strip left of the open MOON
-              panel), for its own Seconds, on a player's first entry
+              panel, TightWords where ShortWords' does too), for its own
+              Seconds, on a player's first entry
               to each show venue (ECLIPSE, the stadium), read from the
               LocalPlayer's VenueHere attribute. Skipped and not marked while
               REDUCE MOTION is on, so a later entry with it off still shows
-              it. While neither form fits beside the open panel it holds,
+              it. While no form fits beside the open panel it holds,
               unmarked, until the panel closes; a panel opening over a shown
-              notice swaps or hides it. Neither form fitting a screen with no
-              panel shows ShortWords past the margins with a warning (a tall
-              portrait phone's HUD scale). It waits for the player's settings
+              notice swaps or hides it. No form fitting a screen with no
+              panel shows TightWords past the margins with a warning (a screen
+              narrower than a phone's, as a folding phone's cover). It waits for the player's settings
               to load. Once the pill has been in view for the toast's
               ToastSeconds in all, it marks the venue's hidden flag through
               SettingsChange (a flag's known name, only true; section 29's
@@ -6817,7 +6818,10 @@ Axis           Arrival runs straight east along the boulevard to the grand
                (SeoulPlan.Root.landmarks). The archive's objects span plan x
                1335 to 2273 and y -742 to 342 (Root.bounds).
 Root           Workspace.DalbitSeoul (SeoulNames.Root), a Model carrying
-               BuildVersion (SeoulPlan.Root.version), with six section
+               BuildVersion (SeoulPlan.Root.version, the last whole-root
+               build) and one version per section (SeoulNames.Attr.
+               SectionVersion, for example BuildVersion_Stadium: the plan the
+               section last matched), with six section
                models in this order, each built by its module in
                ServerStorage.DalbitContext (SeoulNames.Models, .Modules):
                  Site        SeoulSite        plaza, grounds, exits' paving,
@@ -6878,7 +6882,15 @@ Build          Build5o's seoul kind: Build5o.seoul(folder) runs SeoulBuild.
                Build5o.swap("seoul", built) is SeoulBuild.swap: the live
                Workspace.DalbitSeoul goes to ServerStorage.DalbitSeoul_PreSeoul
                (an existing backup refuses it) and the sibling build takes its
-               place a chunk per write; a Workspace holding two roots refuses.
+               place, no write moving more than Root.chunk +
+               Kit.SeoulSwap.overCap parts; a Workspace holding two roots
+               refuses. The default for a Seoul change is smaller: SeoulGraft
+               compares a section built unparented with the live one
+               (SeoulFingerprint) and swaps only the chunks that differ, keeping
+               the old chunks in ServerStorage as SeoulGraft_<label> until after
+               the user saves, and SeoulPatch copies tags and Locked with no
+               swap (docs/ops/build.md "Seoul: swap only the chunks that
+               differ").
 District       district_plan.py takes the Site's district-facing values
                (seoul_site.district, through seoul_plan.district_interface):
                  Boulevard   Dalbit-daero runs on east of Saebyeok-gil (a
