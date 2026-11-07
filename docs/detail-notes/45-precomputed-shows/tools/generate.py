@@ -26,6 +26,9 @@ RUNNER = TOOLS / "prepare_shows.luau"
 VIRTUAL_RUNNER = "studio/club/tests/PreparedExport.luau"
 FORMAT_VERSION = 1
 MAX_FORMAT_PASSES = 3
+FORMAT_TIMEOUT_SECONDS = 60  # One StyLua run on one module.
+STYLUA = ("stylua", "--config-path", str(REPO / "stylua.toml"))
+STYLUA_BATCH = (*STYLUA, "--num-threads", "1")  # StyLua's thread pool costs more CPU than the batch saves.
 GENERATED_SINKS = tuple(REPO / "studio/club/client" / name for name in ("PreparedData", "PreparedNumerics", "PreparedNumericsExperiment"))
 RECORD_PREFIX = "PREPARED "
 NUMBER_TAG = "__preparedNumber"
@@ -47,7 +50,7 @@ def digest(data: bytes) -> str:
 def dependency_paths() -> list[Path]:
     """Conservative closure: every show family, adapter imports, Kit, plans and offline host."""
     paths = set((REPO / "studio/club/client/Show").glob("*.luau"))
-    roots = ["EclipseManifest", "EclipseRoom", "SeoulManifest", "SeoulRoom", "VenueBeams", "VenueLists", "VenueTrack", "PreparedTrackTypes"]
+    roots = ["EclipseManifest", "EclipseRoom", "SeoulManifest", "SeoulRoom", "VenueHeadLimits", "VenueLists", "VenueTrack", "PreparedTrackTypes"]
     paths.update(REPO / "studio/club/client" / (name + ".luau") for name in roots)
     paths.update(REPO / path for path, _ in kit_source.kit_files(str(REPO)))
     paths.update([REPO / "studio/build/Plan.luau", REPO / "studio/club/tests/KitShim.luau",
@@ -80,7 +83,7 @@ def dependency_state() -> tuple[dict[str, str], str]:
 
 
 def run_compiler(mode: str, runner: Path = RUNNER, extra: tuple[str, ...] = ()) -> tuple[list[dict], list[dict]]:
-    """Reuse luau_bundle's source transport/mirror; the driver lives at the test-relative import location."""
+    """Reuse luau_bundle's source transport/mirror and luau flags; the driver lives at the test-relative import location."""
     source = runner.read_text()
     bundled = luau_bundle.bundle_text(source, ["kit", "studio/npc/tests/kit.luau"])
     # Mode and any extra strings are data arguments, inserted before luau_bundle's closing call.
@@ -90,7 +93,7 @@ def run_compiler(mode: str, runner: Path = RUNNER, extra: tuple[str, ...] = ()) 
         script = Path(luau_bundle.mirror(temp, VIRTUAL_RUNNER))
         script.write_text(bundled)
         coverage, prepared = [], []
-        with subprocess.Popen(["luau", str(script)], cwd=REPO, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
+        with subprocess.Popen([luau_bundle.LUAU, *luau_bundle.luau_flags(), str(script)], cwd=REPO, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
             assert process.stdout is not None
             for line in process.stdout:
                 if line.startswith(RECORD_PREFIX):
@@ -148,13 +151,13 @@ def format_luau(source: str, name: str = "module") -> bytes:
     diagnostic.mkdir(exist_ok=True)
     (diagnostic / (name + ".luau")).write_text(source)
     try:
-        result = subprocess.run(["stylua", "--config-path", str(REPO / "stylua.toml"), "-"], input=source, text=True, capture_output=True, timeout=60)
+        result = subprocess.run([*STYLUA, "-"], input=source, text=True, capture_output=True, timeout=FORMAT_TIMEOUT_SECONDS)
     except subprocess.TimeoutExpired as error:
-        raise ValueError(f"formatter exceeded 60 seconds for {name}; input preserved at {diagnostic / (name + '.luau')}") from error
+        raise ValueError(f"formatter exceeded {FORMAT_TIMEOUT_SECONDS} seconds for {name}; input preserved at {diagnostic / (name + '.luau')}") from error
     if result.returncode:
         raise ValueError("StyLua rejected generated module: " + result.stderr)
     for _ in range(MAX_FORMAT_PASSES):
-        stable = subprocess.run(["stylua", "--config-path", str(REPO / "stylua.toml"), "-"], input=result.stdout, text=True, capture_output=True, timeout=60)
+        stable = subprocess.run([*STYLUA, "-"], input=result.stdout, text=True, capture_output=True, timeout=FORMAT_TIMEOUT_SECONDS)
         if stable.returncode:
             raise ValueError("StyLua rejected generated module: " + stable.stderr)
         if stable.stdout == result.stdout:
@@ -164,6 +167,57 @@ def format_luau(source: str, name: str = "module") -> bytes:
         raise ValueError("StyLua output did not stabilize for " + name)
     print(f"PHASE format {name} done output_bytes={len(result.stdout.encode())} seconds={time.monotonic()-started:.6f}", flush=True)
     return result.stdout.encode()
+
+
+def preserve_format_inputs(sources: dict[str, str]) -> Path:
+    """Keeps a failed batch's unformatted modules for diagnosis, in a directory of their own."""
+    kept = Path(tempfile.mkdtemp(prefix="moonlight-prepared-format-"))
+    for name, source in sources.items():
+        (kept / name).write_bytes(source.encode())
+    return kept
+
+
+def run_stylua_files(paths: dict[str, Path]) -> None:
+    """Formats the named files in place. A directory argument would let an ignore file in any parent skip every module
+    with exit status 0, so each file is named. The timeout gives each module its own budget, as one run per module does."""
+    timeout = FORMAT_TIMEOUT_SECONDS * len(paths)
+    try:
+        result = subprocess.run([*STYLUA_BATCH, *map(str, paths.values())], capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as error:
+        raise ValueError(f"formatter exceeded {timeout} seconds for {len(paths)} modules") from error
+    if result.returncode:
+        rejected = [name for name, path in paths.items() if f"{path}:" in result.stderr]
+        raise ValueError(f"StyLua rejected generated modules {rejected}: {result.stderr}")
+
+
+def format_luau_batch(sources: dict[str, str]) -> dict[str, bytes]:
+    """Formats file-named modules with one StyLua process per pass; same bytes as format_luau, in the given order.
+
+    A pass rewrites only the modules the previous pass changed, because a module that came out unchanged has settled.
+    """
+    started = time.monotonic()
+    print(f"PHASE format batch start modules={len(sources)} input_bytes={sum(len(source.encode()) for source in sources.values())}", flush=True)
+    with tempfile.TemporaryDirectory(prefix="moonlight-format-batch-") as temp:
+        paths = {name: Path(temp) / name for name in sources}
+        for name, source in sources.items():
+            paths[name].write_bytes(source.encode())
+        try:
+            run_stylua_files(paths)
+            formatted = {name: path.read_bytes() for name, path in paths.items()}
+            pending = paths
+            for _ in range(MAX_FORMAT_PASSES):
+                run_stylua_files(pending)
+                current = {name: path.read_bytes() for name, path in pending.items()}
+                pending = {name: path for name, path in pending.items() if current[name] != formatted[name]}
+                formatted.update(current)
+                if not pending:
+                    break
+            else:
+                raise ValueError(f"StyLua output did not stabilize for {sorted(pending)}")
+        except ValueError as error:
+            raise ValueError(f"{error}; inputs preserved at {preserve_format_inputs(sources)}") from error
+    print(f"PHASE format batch done output_bytes={sum(map(len, formatted.values()))} seconds={time.monotonic()-started:.6f}", flush=True)
+    return {name: formatted[name] for name in sources}
 
 
 FREEZE_SOURCE = HEADER + '''

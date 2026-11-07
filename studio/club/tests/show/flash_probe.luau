@@ -1,5 +1,5 @@
 --!strict
--- Run by: sh studio/club/tests/show/eclipse_proofs.sh [ref]
+-- Run by: sh studio/club/tests/show/eclipse_proofs.sh [--plain] [ref]
 -- Prints the flash limits' outcome on the Hanmadang show, so two trees can be compared byte for byte (ECLIPSE's own
 -- accepted flashes are eclipse_dump's ACCEPTED lines). eclipse_proofs.sh runs it on the working tree and on a ref and
 -- compares the two. For every track of Kit.Sound.Party.Hanmadang and of the venue's club playlist, through

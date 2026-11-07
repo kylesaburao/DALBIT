@@ -7559,7 +7559,7 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                tower, the next group on each LaserStepBeats of the heads' whole
                beat (VenueHeadLevels.beat, counted half time above FLASH_CALM_RATE; no
                beat holds the group). A lit laser
-               shows up to 3 of the rays its frame lit, nearest the fan's middle,
+               shows 1 of the rays its frame lit, the nearest the fan's middle,
                the others off with no rebuild. On a peak drop's PeakRedBeats
                (frame.allAccent) a burst fires every laser on all 5 rays at the
                frame's brightest level (full with none lit), valid rays only. LASER SWEEP stays
@@ -7582,19 +7582,22 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                off while the beams keep sweeping, 16ths at high energy and 8ths
                at lower or where 16ths would pass the flash cap, each step an
                onset under FlashGuard: its groups change through a chase round
-               the ring, alternating groups, random individuals and whole fan
-               bursts, accent with white on hits, and it keeps within LaserGroups'
-               24 lasers and 3 beams itself (its frames are limited). Reduce
+               the ring, alternating groups, random individuals and all of the
+               turn's lasers, accent with white on hits, and it keeps within LaserGroups'
+               24 lasers and 1 beam each itself (its frames are limited), every
+               ray only in a peak drop's burst. Reduce
                motion holds a steady calm sweep with no onset. tower_shapes has 3
                Wall or Speaker lasers on each of the 8 towers (TowerShapes.perTower,
-               24 lasers) fire 5 beams each at another tower's nearest column: an
-               octagon, two squares, a star and a cross in turn, changing every 4
-               bars. The beams cut one beat before the bar and refire white on
-               the downbeat (a FlashGuard onset), and scan in a wave round the
-               ring over the height from the plan's LaserWall to the column's
-               top; every other laser is dark while heads, strips and
-               other lights keep running. Reduce motion has no cut and no white,
-               a dim crossfade and a slow scan. Its beams are
+               24 lasers) take turns firing 5 still beams, evenly spread over the
+               top third of another tower's nearest column: an octagon, two
+               squares, a star and a cross in turn, changing every 4 bars. One
+               laser per tower is lit, all 8 towers changing together on 8ths from
+               the refire (each a FlashGuard onset; a refused one keeps the laser
+               before it), so 8 lasers and 40 beams draw the shape. The beams cut
+               one beat before the bar and refire white on the downbeat; every
+               other laser is dark while heads, strips and other lights keep
+               running. Reduce motion has no sequence, no cut and no white: the
+               first laser of each tower stays lit, with a dim crossfade. Its beams are
                the show's accent (Lasers' accentRest), white only on an
                accepted stab or heartbeat. On a BASELINE phrase they show
                ECLIPSE's look for the level as laser frames (StadiumBaseLasers):
@@ -7614,7 +7617,8 @@ Blasts         CO2 jets, fog and confetti, particles on each client only
                item 37; values Kit.ShowVenues.hanmadang.Blasts over ECLIPSE's). Jets
                and fog stand on the stage parapet at the 10 Reveal stations and on
                the 8 Haze cabinets at the pylons' feet; confetti falls from wedges
-               under the 3 big rings. They fire on ECLIPSE's event rows through
+               under the 3 big rings. The jets are thin, separate white columns
+               (their own Size, Rate and Brightness). They fire on ECLIPSE's event rows through
                RoomBlasts and on HanmadangLife's cue map peaks as ECLIPSE's do
                (BlastsPeakStep), the confetti on the stadium's own event
                (Event_hanmadang); the show's puffs blow the fog. STAFF's CONFETTI

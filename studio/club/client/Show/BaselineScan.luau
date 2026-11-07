@@ -27,7 +27,7 @@
 --     clamped pose (I12); another aim failure passes its own reason through;
 --   - the rate check, an opt-in on while scan.limitSpread is true: at prepare, each zone's scan is measured at LEVELS
 --     spreads k / LEVELS, each over a GRID by GRID mesh of the two sine phases with the path's analytic velocity
---     (the footprint applied as the aim applies it, then PathRate.worldRates; samples inside PathRate.SINGULAR_COSINE's cone round the pan axis are skipped, so those
+--     (the footprint applied as the aim applies it, then PathRate.worstWorldShare; samples inside PathRate.SINGULAR_COSINE's cone round the pan axis are skipped, so those
 --     passes are left to the renderer, and unreachable samples are skipped as aim reports them), and
 --     keeps the worst share of the caps per level, made nondecreasing in the spread (PathRate.levelShares). Per frame
 --     the allowed spread is PathRate.allowedScale: the largest whose share (linear between levels) is at most speed,
@@ -185,21 +185,19 @@ local function meshPoint(
 	return boundedMesh(fixture.position, point, velocity, scan.reach)
 end
 
--- the worst share of the caps over the mesh at one spread
-local function shareAt(fixture: Fixture, scan: ScanParams, zone: Zone, spread: number): number
+-- the worst share of the caps over the mesh at one spread, at least floor
+local function shareAt(fixture: Fixture, scan: ScanParams, zone: Zone, spread: number, floor: number): number
 	local limits = fixture.limits
 	if limits == nil then
 		return 0
 	end
-	local worst = 0
+	local worst = floor
 	for i = 0, BaselineScan.GRID - 1 do
 		for j = 0, BaselineScan.GRID - 1 do
 			local a, b = TAU * i / BaselineScan.GRID, TAU * j / BaselineScan.GRID
 			local point, velocity = meshPoint(fixture, scan, zone, a, b, spread)
-			local pan, tilt, cosTilt = PathRate.worldRates(fixture, point, velocity)
-			if pan ~= nil and tilt ~= nil and cosTilt >= PathRate.SINGULAR_COSINE then
-				worst = math.max(worst, PathRate.ratio(limits, pan, tilt))
-			end
+			local vx, vy, vz = velocity.x, velocity.y, velocity.z
+			worst = PathRate.worstWorldShare(fixture, limits, worst, point.x, point.y, point.z, vx, vy, vz)
 		end
 	end
 	return worst
@@ -210,8 +208,8 @@ local function sharesOf(fixture: Fixture, scan: ScanParams, zone: Zone?): { numb
 	if zone == nil or scan.limitSpread ~= true then
 		return table.freeze({})
 	end
-	return PathRate.levelShares(BaselineScan.LEVELS, function(spread: number): number
-		return shareAt(fixture, scan, zone, spread)
+	return PathRate.levelShares(BaselineScan.LEVELS, function(spread: number, floor: number): number
+		return shareAt(fixture, scan, zone, spread, floor)
 	end)
 end
 

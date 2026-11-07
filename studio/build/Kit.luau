@@ -8410,7 +8410,8 @@ do
 	-- on a club track a phrase takes them at 0.8 of its track's top phrase energy, 16ths from 0.9, a stretch of at least 8
 	-- beats, which leaves a drop's 4-beat landing alone; a hard track gives them its peaks, its drops, then its other phrases, each
 	-- loudest first, up to hardShare of its phrase time (item 72, the user: "About half of a hard track"); each fire group holds 2 bars, each shape 4 (the user's answer), the shapes
-	-- in the user's order, offset 1 the octagon, 2 squares, 3 the star, 4 the cross
+	-- in the user's order, offset 1 the octagon, 2 squares, 3 the star, 4 the cross; one laser per tower takes each
+	-- sequenceStep (item 76: 8ths)
 	-- the beats of each laser group's turn, for the room's looks and for rapid_fire alike (item 71, LaserGroups)
 	local STADIUM_LASER_STEP_BEATS = 1
 	local STADIUM_LASER_PATTERNS = table.freeze({
@@ -8435,7 +8436,7 @@ do
 		shapeBars = 4,
 		cutBeats = 1,
 		whiteBeats = 0.25,
-		scanBeats = 8,
+		sequenceStep = 0.5,
 		calmDim = 0.25,
 		calmFadeBeats = 2,
 	})
@@ -8467,12 +8468,12 @@ do
 		Leak = true,
 		Vip = true,
 	})
-	-- the tower shapes' fan (brief 46 item 64, TowerShapes), hanmadang.Show.TowerShapes, from the plan's LaserWall up a
-	-- column: fanShare, the share of the height from there to the column's top that the fan's beams span,
-	-- which the scan moves it through; past, the studs a beam reaches beyond its column's axis, to meet the column in a cast;
+	-- the tower shapes' fan (brief 46 items 64 and 76, TowerShapes), hanmadang.Show.TowerShapes: topShare, the share of a
+	-- tower's height from the floor it stands on, down from its top, that the fan's still beams span evenly (the user:
+	-- "distribute evenly across the top third of the target tower"), never below the plan's LaserWall; past, the studs a beam reaches beyond its column's axis, to meet the column in a cast;
 	-- perTower, how many of each tower's Wall and Speaker lasers draw the shape, in their rows' order (item 71: "3 per
 	-- tower, 24 lasers"), the rest going dark with the other lasers
-	local STADIUM_TOWER_SHAPES = table.freeze({ fanShare = 0.5, past = 1, perTower = 3 })
+	local STADIUM_TOWER_SHAPES = table.freeze({ topShare = 1 / 3, past = 1, perTower = 3 })
 	-- CL.Show with the stadium's laser rows and tuning, its own Families and its TowerShapes: every other field is
 	-- CL.Show's own table
 	local function stadiumShow()
@@ -8629,7 +8630,7 @@ do
 				ConeGlowTexture = Kit.Detail.HAZE_TEXTURE,
 				-- the floor pool's transparency at a full level, uniform over its image: a glow where the cone lands,
 				-- strong since HeadLitShare keeps too many from firing at once (items 34 and 69)
-				PatchT = 0.5,
+				PatchT = 0.35,
 				-- the pool's Beam.Brightness, its own since the cone's beams run at ConeBrightness: PatchT and its image set
 				-- its look at this
 				PatchBrightness = 1,
@@ -8809,8 +8810,13 @@ do
 				Co2 = table.freeze({
 					-- studs a second straight up: under ClubBlastsConfig's Drag and Life, a column about 30 studs high
 					Speed = table.freeze({ 66, 86 }),
-					-- studs across at the nozzle and at the end of its life: ECLIPSE's three times, as the column is
-					Size = table.freeze({ 3.6, 15 }),
+					-- studs across at the nozzle and at the end of its life: thin, so the jets stand as separate columns
+					-- round the stage and never merge into one oval
+					Size = table.freeze({ 1.2, 5 }),
+					-- puffs a second from each jet: half of ECLIPSE's, thinning each column
+					Rate = 45,
+					-- under ECLIPSE's: with the thin columns, a jet reads white under Bloom and not as a glow
+					Brightness = 0.7,
 				}),
 				Confetti = table.freeze({
 					-- studs across a ring's band, centred on its heads' radius: the three outer rings' bands, which

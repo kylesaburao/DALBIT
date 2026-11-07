@@ -1,16 +1,17 @@
 --!strict
 -- The stadium's tower shapes (brief 46 item 64): where a truss tower's laser aims while the towers draw a shape on each
 -- other. Each lens fires across the ring at the tower a rotation step away, at that tower's column nearest the lens, with a
--- fan of beams up the column that the show's scan moves. The aim is direct, not through a class's scan window. Pure Luau,
+-- still fan of beams evenly up the column's top share. The aim is direct, not through a class's scan window. Pure Luau,
 -- no Roblox API: values are passed in, and world terms are the Seoul data's: X = x, Z = -y, Y = Root.z + z.
 --   TowerShapes.target(index, offset, count) -> number
 --     the Index of the tower offset steps round a ring of count towers from tower index
 --   TowerShapes.column(pylons, index, offset, planX, planY) -> Column?
 --     the column of tower index's target nearest the plan point; nil when pylons has no such tower or it has no columns
---   TowerShapes.height(values, low, top, scan, k, n) -> number
---     beam k of n's plan z up a column whose top is at top, from low, the plan's Production.LaserWall.Z, the lowest a stadium
---     laser fires: the fan spans values.fanShare of the height from low to top,
---     and scan (held to 0..1) places it there: at 0 beam 1 stands at low, at 1 beam n at top
+--   TowerShapes.low(values, base, wall, top) -> number
+--     the fan's low end on a column whose top is at top, on a tower standing at base: values.topShare of the height from
+--     base, measured down from top, held at wall, the plan's Production.LaserWall.Z, the lowest a stadium laser fires
+--   TowerShapes.height(values, base, wall, top, k, n) -> number
+--     beam k of n's plan z, evenly from the low end (beam 1) to top (beam n)
 --   TowerShapes.aim(fromX, fromY, fromZ, column, worldY, past) -> (x, y, z, reach)
 --     the world unit direction from a world point to the column's axis at the world height, and the beam's longest length:
 --     the distance plus past
@@ -22,7 +23,7 @@ local LaserScan = require("./LaserScan")
 
 export type Column = LaserScan.Column
 export type Pylon = LaserScan.Pylon
-export type Values = { fanShare: number, past: number, perTower: number }
+export type Values = { topShare: number, past: number, perTower: number }
 
 local TowerShapes = {}
 
@@ -47,11 +48,14 @@ function TowerShapes.column(pylons: { Pylon }, index: number, offset: number, pl
 	return nearest
 end
 
-function TowerShapes.height(values: Values, low: number, top: number, scan: number, k: number, n: number): number
-	local share = values.fanShare
-	local place = (1 - share) * math.clamp(scan, 0, 1)
-	local across = if n > 1 then share * (k - 1) / (n - 1) else share / 2
-	return low + (top - low) * (place + across)
+function TowerShapes.low(values: Values, base: number, wall: number, top: number): number
+	return math.max(wall, top - values.topShare * (top - base))
+end
+
+function TowerShapes.height(values: Values, base: number, wall: number, top: number, k: number, n: number): number
+	local low = TowerShapes.low(values, base, wall, top)
+	local across = if n > 1 then (k - 1) / (n - 1) else 1 / 2
+	return low + (top - low) * across
 end
 
 function TowerShapes.aim(
