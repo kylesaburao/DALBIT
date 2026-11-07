@@ -9,7 +9,8 @@ What it builds, in the Model `Lobby` (stream default) of the tower's Persistent 
 - Shell: the stone floor at s2's slab (its top s2's SLAB_TOP), from the ring's outer face to s2's seam over the
   opening, cut round the core's shafts and each megacolumn's foot zone (s3's base plate and stiffeners, which stand on
   it); the neck's roof at s2's opening head; the cove along the ring's glass; downlights under the neck's roof; a
-  brass ring round the core.
+  brass ring round the core. The apron (apron): the same stone from the raft's top to the floor's top over the
+  tower's published footprint (seoul_towers.footprints) less the floor, so the ground meets the tower with no gap.
 - Ceiling: the hall's oak ceiling slab (ZC to TOP_GLASS) over the base and the ring.
 - Ring: the ring's roof layer from TOP_GLASS to TERRACE_Z (flat: the terrace's floor, answer 96, built on next) and its
   outer face's fins and foot band (s2's section and finishes, answers 57 and 87): Stainless fins at s2's pitch from the
@@ -36,13 +37,13 @@ What it builds, in the Model `Lobby` (stream default) of the tower's Persistent 
 The street entrance's canopy (Shell) stands on the side away from the drum, where the axis crosses the ring.
 
 API
-    build_design_lobby(ctx, rows, tower, ids, site) -> (Lifts row, the Terrace Lifts row, LobbyOpenings rows,
-        Arrivals row, Terraces row, BelowHeads row): site is seoul_towers_lobby_design_plan.site_obstacles(ctx), read
-        once per section
+    build_design_lobby(ctx, rows, tower, ids, site, footprint) -> (Lifts row, the Terrace Lifts row, LobbyOpenings
+        rows, Arrivals row, Terraces row, BelowHeads row): site is seoul_towers_lobby_design_plan.site_obstacles(ctx)
+        and footprint the tower's FOOTPRINT_TOWER points from seoul_towers.footprints(ctx), each read once per section
     add_design(ctx, rows, towers, ids) -> {KEY_LIFTS, KEY_OPENINGS, KEY_ARRIVALS, KEY_TERRACES, KEY_BELOW_HEADS} for the
         design towers (seoul_towers_lobby.add merges them with the archive towers')
-    slabs, stair_guard(rows, plan, stair, kw, trim_kw), service_shaft(rows, plan, shaft, kw, door_kw) and the rest:
-        the pieces build_design_lobby calls
+    slabs, trapezoids(rings, yaw), apron(ctx, rows, plan, footprint, kw), stair_guard(rows, plan, stair, kw,
+        trim_kw), service_shaft(rows, plan, shaft, kw, door_kw) and the rest: the pieces build_design_lobby calls
 
 The `Arrivals` table (answer 100, for s5): per tower key {x0, y0, x1, y1, z, stairW, liftW, depth}: the plan rect
 round the below-street heads (s4 publishes the heads' rects in BelowHeads; Below fits under them), z the floor's top,
@@ -79,8 +80,8 @@ from seoul_towers_layout import (  # noqa: E402
     FIN2_W, FIN_BLACKSTONE, FIN_BRASS, FIN_CONCRETE, FIN_GLASS, FIN_GLOW, FIN_OAK, FIN_STAINLESS, FIN_STONE, FLOOR,
     FLOOR_LOBBY, GLASS_T, GROUP, KEY_ARRIVALS, KEY_LIFTS, KEY_OPENINGS, KEY_TERRACES, LIGHT_COVE, LIGHT_DOWN,
     LOBBY_H, M_CEILING, M_CORE, M_FITOUT, M_GLAZING, M_LOBBY, M_RING, M_SHELL, N_COVE, N_SHAFT, N_WALL, PATH_SEP,
-    RECESS, ROLE, S, SET, STADIUM_EN, STADIUM_KO, ZC, Chain, box_at, ccw, clip, dedupe, facing, offset_chain, plate,
-    region_plate, vdot, vlen, vlerp, vsub, vunit)
+    RECESS, ROLE, S, SET, STADIUM_EN, STADIUM_KO, ZC, Chain, box_at, ccw, clip, dedupe, facing, hull, offset_chain,
+    plate, region_plate, vdot, vlen, vlerp, vsub, vunit)
 from seoul_towers_lift import door_leaves, lift_layout, lift_lobby, local_box, local_rect  # noqa: E402
 
 HEAD_H = L.HEAD_H              # the entrance's head member (seoul_towers_lobby's)
@@ -122,6 +123,68 @@ def slabs(rows, plan, lay, site, heads, well, kw):
             (plan["neck"], [], DP.ENV, z["head"], z["neck_top"], FIN_CONCRETE, kw["neck"])):
         region_plate(rows, [region] + holes + DP.column_holes(region, site, field), z0, z1, yaw, finish=finish,
                      flags=S, **row_kw)
+
+
+def trapezoids(rings, yaw):
+    """A region of closed polygons read even-odd as convex quads (plan points, CCW) in the frame turned yaw: swept
+    across levels at every ring's vertices as region_plate sweeps them, a band's pair of edges carried on across the
+    levels while the same two edges bound it, so a level set by a far vertex doesn't split it. Quads narrower than
+    seoul_towers_rows.MIN_LEG at both ends (two rings' shared edges) are left out."""
+    ax = (math.cos(math.radians(yaw)), math.sin(math.radians(yaw)))
+    ay = (-ax[1], ax[0])
+    locs = [[(vdot(p, ax), vdot(p, ay)) for p in ring] for ring in rings]
+    levels = []
+    for t in sorted(p[1] for loc in locs for p in loc):
+        if len(levels) == 0 or t - levels[-1] > TR.MIN_LEG:
+            levels.append(t)
+    edges = [((r, k), loc[k], loc[(k + 1) % len(loc)]) for r, loc in enumerate(locs) for k in range(len(loc))]
+    runs, out = {}, []
+
+    def close(key, t1):
+        t0, left, right = runs.pop(key)
+        quad = [(_s_at(left, t0), t0), (_s_at(right, t0), t0), (_s_at(right, t1), t1), (_s_at(left, t1), t1)]
+        if quad[1][0] - quad[0][0] > TR.MIN_LEG or quad[2][0] - quad[3][0] > TR.MIN_LEG:
+            out.append([(ax[0] * u + ay[0] * v, ax[1] * u + ay[1] * v) for u, v in quad])
+
+    for t0, t1 in zip(levels, levels[1:]):
+        mid = (t0 + t1) / 2
+        hits = sorted(((_s_at((a, b), mid), key, (a, b)) for key, a, b in edges if (a[1] - mid) * (b[1] - mid) < 0),
+                      key=lambda h: h[0])
+        if len(hits) % 2 != 0:
+            raise ValueError("seoul_towers_lobby_design: a region's rings cross a level an odd number of times")
+        now = {(a[1], b[1]): (a[2], b[2]) for a, b in zip(hits[0::2], hits[1::2])}
+        for key in [k for k in runs if k not in now]:
+            close(key, t0)
+        for key, (left, right) in now.items():
+            if key not in runs:
+                runs[key] = (t0, left, right)
+    for key in list(runs):
+        close(key, levels[-1])
+    return out
+
+
+def _s_at(edge, t):
+    (a, b) = edge
+    return a[0] + (b[0] - a[0]) * (t - a[1]) / (b[1] - a[1])
+
+
+def apron(ctx, rows, plan, footprint, kw):
+    """The stone apron: the tower's published footprint (seoul_towers.footprints) less the lobby's floor, from the
+    raft's top (seoul_towers.foundation_top) to the floor's top, so the ground meets the tower everywhere the footprint
+    keeps the Site's paving off. The lobby is first cut to the footprint (its convex hull's half-planes, then outside
+    the drum's outer line, as footprints cuts it), so the two rings read even-odd leave exactly the footprint less the
+    floor. Their trapezoids (swept on the tower's bearing) are each one plate along its longest edge (_yaw_long)."""
+    edges = hull(footprint)
+    inner = list(plan["lobby"])
+    for k in range(len(edges)):
+        a, b = edges[k], edges[(k + 1) % len(edges)]
+        inner = clip(inner, (a[1] - b[1], b[0] - a[0]), a[0] * (a[1] - b[1]) + a[1] * (b[0] - a[0]))
+        if len(inner) == 0:
+            raise ValueError(f"seoul_towers_lobby_design: {plan['key']}'s lobby lies outside its footprint")
+    inner = DL.cut_outside(ctx, inner, DL.outer_line(ctx))
+    for quad in trapezoids([footprint, inner], plan["bearing"]):
+        plate(rows, ccw(quad), ST.foundation_top(ctx), plan["z"]["floor_top"], _yaw_long(quad), finish=FIN_STONE,
+              flags=S, **kw)
 
 
 def core_inlay(rows, lay, kw):
@@ -461,7 +524,7 @@ def fitout(rows, plan, lay, spots, tower, meta):
 
 
 # ---------------------------------------------------------------------------------------------------- the lobby
-def build_design_lobby(ctx, rows, tower, ids, site):
+def build_design_lobby(ctx, rows, tower, ids, site, footprint):
     plan = DP.design_plan(ctx, tower)
     lay = lift_layout(ctx, tower)
     mine = DP.near(site, plan)
@@ -473,6 +536,7 @@ def build_design_lobby(ctx, rows, tower, ids, site):
     slabs(rows, plan, lay, mine, heads, st["well"], dict(floor=meta("floor", M_SHELL),
                                                          ceiling=meta("ceiling", M_CEILING), roof=meta("roof", M_RING),
                                                          neck=meta("neck", M_SHELL)))
+    apron(ctx, rows, plan, footprint, meta("floor", M_SHELL))
     stair_guard(rows, plan, heads[DP.HEAD_STAIR], meta("guard", DP.M_HEADS), meta("guard", DP.M_HEADS))
     service_shaft(rows, plan, heads[DP.HEAD_SHAFT], meta("shaft", DP.M_HEADS), meta("shaft_door", DP.M_HEADS))
     foot_band(rows, plan, meta("foot", M_RING))
@@ -500,9 +564,11 @@ def build_design_lobby(ctx, rows, tower, ids, site):
 
 def add_design(ctx, rows, towers, ids):
     site = DP.site_obstacles(ctx)
+    feet = {f["name"]: f["points"] for f in ST.footprints(ctx) if f["part"] == ST.FOOTPRINT_TOWER}
     out = {KEY_LIFTS: {}, KEY_OPENINGS: {}, KEY_ARRIVALS: {}, KEY_TERRACES: {}, DP.KEY_BELOW_HEADS: {}}
     for tower in towers:
-        row, terrace_row, opens, arrival, terrace, heads = build_design_lobby(ctx, rows, tower, ids, site)
+        row, terrace_row, opens, arrival, terrace, heads = build_design_lobby(ctx, rows, tower, ids, site,
+                                                                              feet[tower["nameEn"]])
         out[KEY_LIFTS][tower["key"]] = {FLOOR_LOBBY: row, T.FLOOR_TERRACE: terrace_row}
         out[KEY_OPENINGS][tower["key"]] = opens
         out[KEY_ARRIVALS][tower["key"]] = arrival
