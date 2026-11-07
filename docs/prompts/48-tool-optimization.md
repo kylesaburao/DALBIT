@@ -64,3 +64,34 @@ The user asked for a repo `.python-version` on 3.15. It stays out until the Seou
 ## Close-out
 
 Before and after: Seoul plan calls and CPU from one uncontended run; which fixes landed; each review round's counts and the clean final round; anything sent to the user's decision. Report in `docs/reviews/`.
+
+## Answer check
+
+Read at main fc83bc81 (b1, 2026-11-07, brief 50 item 5), from the code, not earlier reports. Live: read working in the code, naming what drives it; the sha is where it landed on main, and for `studio/build` or `studio/context` the delivery that took it to MOONLIGHT. A decision is live at the sha that enacted it. The last column is what a Play run still has to show (none where offline tests or the code read show it, or where it was seen in Play).
+
+| Item | What | Status | Sha | How read working | Play |
+|---|---|---|---|---|---|
+| R1 | Structures stay computationally generated | live (decision) | 463be91b | Every Seoul fix speeds up generation or its checks; nothing replaces generation. | N |
+| R2 | Nothing new persisted to disk as a speedup | live (decision) | 463be91b, 3e1346ce | Only in-process memos landed; 7a807fe0 reverted in 3e1346ce. | N |
+| R3 | Measure, don't claim | live | 46622dc0, 1365b9ef | Both close-outs give measured pairs and a "Not measured" section. | N |
+| R4 | Output stays identical | live | 2a42f80f, 8024fdcf, 0e0ca74d, 955017c6, 46622dc0 | Seoul real writes left git clean; numerics regenerated on plain with only manifest and digest lines changed; PROOFS SAME, GOLDEN SAME. | N |
+| R5 | No check removed or weakened | live | a42382eb | The two weakening savings refused (the user: "Allow neither"). | N |
+| R6 | One heavy job at a time | live (decision) | 463be91b | `one_at_a_time.py` bound in `b10-tools.md`; no full-suite timing. | N |
+| R7 | Stay on Python 3.9.6 | live (decision) | 463be91b | No `.python-version` in the repo. | N |
+| R8 | Order by measured cost | live | 3c7dead7, 7d768550, ce2581fa, b5a86b18 | Four groups landed in turn, each with a measured pair. | N |
+| R9 | Small commits with focused suites and the gate | live | as R8, 00359ce7, a27d1952, 2bf8b01e | Each landing records `which_suites.py`'s counts and the gate. | N |
+| S1 | `_depth` | live | 20ee992d (in 3c7dead7) | `seoul_stadium_checks.py:523`. | N |
+| S2 | `_pair_overlap` | live | 16a00405, e3eedb0a (in 3c7dead7) | `seoul_stadium_checks.py:390`. | N |
+| S3 | `_rounds` retests changed parts | live | 73d275c3, 3072c4d7 (in 3c7dead7) | `seoul_roof_ribs_resolve.py:128`, `PairSweep` (`seoul_stadium_checks.py:564`). | N |
+| S4 | `_row_gap` bound | live | 078c5f04 (in 3c7dead7) | `seoul_roof_checks.py:477`. | N |
+| S5 | Coverage and underside checks | live | e0cd42ca (in 7d768550) | `seoul_landscape_checks.py:130, 170`. | N |
+| S6 | `seoul_memo` and repeated work | live in part; the rest dropped | 22e472a7, c856bbfa, 685a9e59 | Below layout built once per process for equal inputs (`seoul_below_layout.py:214`). `deepcopy`, `plate_openings` and `ramp`: dropped (the user: "just start focusing on closing up, further optimization pass can be done later if any exist"). | N |
+| S7 | Towers checks | live in part; the rest dropped | 2d665884, 54703244 (in 7d768550) | `rule_hits` and the clearance grids. Lobby checks and the rest: dropped (the user: "Stop after this round"). | N |
+| S8 | Roof deck fitting | live | 40fd8f25, 1522ecd1, 7c728236 | `seoul_roof_deck.py:660` `_fit`, `Shell.height`, `boundary_distance`. | N |
+| S9 | A plan-only mode | dropped | | The user: "just start focusing on closing up, further optimization pass can be done later if any exist". | N |
+| S10 | Compiled overlap batch | dropped | | The same words. | N |
+| Show tools | b11's area | live in part; moved in part | see the close-out | Landed savings in `docs/reviews/2026-11-07-show-tool-speed.md`; `b13-r1b` (5219a54e) moved to brief 50 item 6; `b13-r1c` to `-r1e` dropped ("just start focusing on closing up ..."). | N |
+| Native | Native everyday, plain at delivery | live | 2c211556, be8dd324, ec766ce1, a93d491a, 1b8f8b31 | `studio/gates/luau_bundle.py:46-49`, `studio/club/tests/rave.sh:27`, `eclipse_proofs.sh --plain`; the hash fold below 2^53 (`eclipse_dump.luau:31-34, 111`). | N |
+| Python 3.15 | `.python-version` on 3.15 | none | | Not started; no owner in brief 50 (finding). | N |
+| Review loop | Rounds until clean | dropped | | Ended early (the user: "Stop after this round"). | N |
+| Close-out | Report in `docs/reviews/` | live | 46622dc0, 1365b9ef | Both reports exist; neither has one uncontended whole-plan before and after run (each says so). | N |
