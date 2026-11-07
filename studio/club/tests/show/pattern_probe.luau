@@ -70,7 +70,7 @@ local deps: any = {
 	warn = warnLine,
 }
 local comfort: any = { flashMaxRate = flash.MaxRate, reduceMotion = false }
-local groups = LaserGroups.assign(SeoulPlan.Production.Fixtures)
+local groups = LaserGroups.assign(SeoulPlan.Production.Fixtures :: any)
 local groupStep = assert(beams.laserStepBeats, "the stadium's beams set laserStepBeats")
 
 local function isOn(ray: any): boolean
