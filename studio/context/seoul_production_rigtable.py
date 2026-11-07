@@ -8,7 +8,7 @@ shared roles, shapes and helpers.
 API
     rig(ctx) -> dict          the Rig table: Footings, Columns (each with its built top Top), Beams (less
                               DROPPED_BEAMS), Trusses (trimmed to their seats; none while the roof's spine curves carry
-                              the rings), Hangers (the ring hangers), Rings (the archive's three, tripled, then the
+                              the rings), Hangers (the ring hangers), Rings (the archive's three, thickened, then the
                               house rings: seoul_production_rings), CrossMembers (trimmed to the rings' faces), Pa
     spines(ctx) -> (sources, [spine], [truss])   the seats' distinct sources (seoul_production_spines.SEAT_*,
                               comma-joined), each truss's spine and the trusses as built
@@ -77,7 +77,7 @@ def _archive_mid(ctx, role):
 
 
 def _rings(ctx):
-    """Rig.Rings: the archive's rings in RING_ROLES' order with their tripled sections, then the house rings outward
+    """Rig.Rings: the archive's rings in RING_ROLES' order with their thickened sections, then the house rings outward
     (seoul_production_rings: answers 13 to 20)."""
     sag = _sag_limit(ctx)
     out = []
@@ -89,9 +89,9 @@ def _rings(ctx):
         out.append(_ring_row(o["id"], role, o["material"], ctx.xy(*g["center_xy"]), section, sag))
     production = _one(ctx, Role.PRODUCTION_RING)
     g = production["geometry"]
-    tripled = next(r for r in out if r["Role"] == Role.PRODUCTION_RING)
+    thick = next(r for r in out if r["Role"] == Role.PRODUCTION_RING)
     step = _archive_mid(ctx, Role.PRODUCTION_RING) - _archive_mid(ctx, Role.SECONDARY_RING)
-    for n, mid in enumerate(RINGS["new_mids"](step, (tripled["InnerR"] + tripled["OuterR"]) / 2), 1):
+    for n, mid in enumerate(RINGS["new_mids"](step, (thick["InnerR"] + thick["OuterR"]) / 2), 1):
         section = RINGS["new_section"](mid, ctx.studs(g["outer_radius_m"] - g["inner_radius_m"]),
                                        ctx.studs(g["z_max"] - g["z_min"]), ctx.z(g["z_max"]))
         out.append(_ring_row(RINGS["NEW_RING_ID"] % n, RINGS["NEW_RING_ROLE"], production["material"],

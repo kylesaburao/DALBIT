@@ -33,14 +33,13 @@ Brief: `docs/prompts/46-stadium-lights-lasers.md`. Choices with the user's words
 | 63 | Stronger, narrower cones; at most 2/3 of the 48 ring heads lit (`StadiumHeadCap`); pylons aren't counted | 884d8915 |
 | 65 | Lowest aim: `Production.LaserWall` {R 223.333, Z 30} through `LaserScan.lowest`, near-level rests by `LaserPitchCurve`. Head and landing clips removed | 693579d5 |
 | 69 | Pool starting values `PatchT` 0.5, `PatchHaloScale` 2.2, for the user's eye | 68105873 |
+| 71 | `LaserGroups`, called from `StadiumRig`: 3 groups of 12 mirror pairs, 2 lasers per tower, at most 24 lit at every energy, swapping on the beat; every laser only on `allAccent` bursts; 3 beams, 5 only for tower shapes and bursts; `mirrored` rows in the stadium; `LaserWidth` 4.5; reduce motion holds one group. Exempt: STAFF's sweep, `f.shape`, `f.limited`. Client only, no rebuild | 776fc79f |
 
 rave.sh on 884d8915: 97 passed, 0 failed.
 
 **Item 65's limit.** z 30, the top of the band above the first inner wall. From the built rows: inner wall and opening heads 26.67 at R 223.6-223.7; the 24 wash lamps' round LED lenses 27.31-29.48 at R 222.3 (read as the user's "circle LED"; the Glow cove ring at z 27.31-27.48, R 235.6 is on the concourse soffit behind the wall); fascia 26.67-30, brass line 30.02-30.19. The real doors are outside this wall, R 248.6, head 12. The director took z 30 and told the user they may overrule it; the value is one line in `seoul_production_client.py` plus a regeneration. Built fans (`laser_rays`) still clip at the built `LaserMinZ`; they show only with scanning off.
 
 ## In flight
-
-**Item 71, less clutter from the lasers:** branch `b9-46-71`, worktree `../k-bbq-roblox-b9-71`, not on main yet. `LaserGroups` (64e55bf1), called from `StadiumRig`: 3 groups of 12 mirror pairs, 2 lasers per tower, 24 lit at every energy; every laser only on `allAccent` bursts; 3 beams, 5 only for tower shapes and bursts; `mirrored` rows in the stadium; `LaserWidth` 4.5; reduce motion holds one group. Exempt: STAFF's sweep, `f.shape`, `f.limited` (b5's). All client side, no rebuild.
 
 **The floor pool isn't settled (item 69).** Reads: quads Enabled, image fetch Success, ends on the floor. From above, with item 66's beams hidden, only a soft curved rim showed at a frame's edge, at a very low level, so flat is supported, not proven. No capture yet has a pool at a real level with the stadium's own music confirmed; that item is in b3's Play batch. The capture decides `PatchT` and `PatchHaloScale`.
 
@@ -106,5 +105,6 @@ All in b5's seoul train (seoul-train-below), proven offline only; the TestPlace5
 
 ## Open items
 - Stadium: no Event level (no client reader of its event flag); no published HanmadangLife cue maps (one warning per track on the DJs' beat); HeadRest.Tilt rounds to -1.571 (0.01 deg, left).
-- Item 71's swaps aren't counted in FlashGuard's plan; report the number with the item.
+- Item 71's swaps aren't counted in FlashGuard's plan: at most 2.74 a second on the fastest track, on top of the plan's own count.
+- Item 71: Club BASELINE (`fillClub`) isn't mirrored and has no frames outside its burst window. `keep` isn't exactly mirrored on BASELINE when 4 rays tie.
 - Brief 41 answer 28: a compiled-show cache in VenueShow or VenueTrack. Not started.
