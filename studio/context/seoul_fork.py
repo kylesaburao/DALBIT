@@ -4,11 +4,13 @@ is held and written out in job order, so the output reads as if the jobs had run
 
 API
     run_ordered(jobs) -> [value]: jobs a list of callables taking no arguments; each value in job order. Each job runs
-        in a child forked from this process (at most WORKERS_MAX at once, never more than the jobs or the CPUs), its
-        stdout and stderr captured; after all finish, each job's stdout, then its stderr, is written to this process's
-        streams in job order. A job that raises makes run_ordered raise JobError (its traceback in the message) once
-        the output of the jobs before it is written. Where fork is unavailable, or for a single job, the jobs run here
-        in order, unchanged. Edits a job makes to the parent's objects stay in its child.
+        in a child of its own forked from this process (at most WORKERS_MAX at once, never more than the jobs or the
+        CPUs), its stdout and stderr captured; after all finish, each job's stdout, then its stderr, is written to this
+        process's streams in job order. A job that raises makes run_ordered raise JobError (its traceback in the
+        message) once the output of the jobs before it is written. Where fork is unavailable, or for a single job, the
+        jobs run here in order, unchanged. Edits a job makes to the parent's objects stay in its child, and no other job
+        sees them. A pool worker is daemonic and can't start children, so a job never calls run_ordered: a caller
+        with sub-jobs lists them all in one call (seoul_plan.run_sections).
 
 The suite: python3 studio/context/tests/seoul_fork_test.py
 """
@@ -23,6 +25,7 @@ from typing import Any, Callable, Optional, Sequence
 
 FORK = "fork"           # the start method: children share the parent's state as it stands
 WORKERS_MAX = 8         # children at once, at most
+TASKS_PER_CHILD = 1     # a worker runs one job and is replaced, so more jobs than workers never share a process
 _JOBS: Optional[Sequence[Callable[[], Any]]] = None   # the jobs of the run_ordered call in progress (forked children read it)
 
 
@@ -61,7 +64,7 @@ def run_ordered(jobs: Sequence[Callable[[], Any]]) -> list[Any]:
     sys.stderr.flush()
     _JOBS = jobs
     try:
-        with context.Pool(min(len(jobs), WORKERS_MAX, os.cpu_count() or 1)) as pool:
+        with context.Pool(min(len(jobs), WORKERS_MAX, os.cpu_count() or 1), maxtasksperchild=TASKS_PER_CHILD) as pool:
             done = pool.map(_run, range(len(jobs)), chunksize=1)
     finally:
         _JOBS = None

@@ -4,11 +4,13 @@
 s1's seoul_plan.py loads this file with runpy and calls:
     section(ctx) -> dict            the Below table: plan studs (x east, y north), z studs above the street
     checks(ctx, tables) -> list     (passed, message) pairs
-    plate_openings(ctx) -> list     the district plate's openings for this section (reads no section table)
-    raft_slots(ctx) -> list         the towers' raft slots, the Below table's RaftSlots (reads no section table)
-    stadium_heads(ctx) -> dict      s2's slab cuts over my stairs (reads no section table)
+    plate_openings(ctx) -> list     the district plate's openings for this section
+    raft_slots(ctx) -> list         the towers' raft slots, the Below table's RaftSlots
+    stadium_heads(ctx) -> dict      s2's slab cuts over my stairs
     layout(ctx) -> Layout           the layout in the local frame (seoul_below_layout's; the render and the tests)
     luau_types(ctx) -> dict         LiftFields' Luau type (seoul_below_lifts.LIFT_FIELDS_TYPE), which the module exports
+plate_openings, raft_slots and stadium_heads come from layout(ctx), which needs no section table and reads those ctx holds
+(Sources, below), so what each returns follows the tables present when it's called.
 
 The section is split over siblings, each loaded by import with this folder on sys.path:
     seoul_below_base     house values, choices, constants, geometry, the adapter to the other sections, the Layout
@@ -23,7 +25,7 @@ plan point, ctx.yaw(angle) for a plan yaw (a pure rotation, so a record's left s
 origin (cx, cy), u along yaw, v 90 degrees to its left, z its finished floor.
 
 Sources. Archive objects come through ctx; every other section's solid or datum (s2's slabs, deck and head limits, s3's
-pads, risers, rig footings and megacolumns, s4's towers' footprints (ctx.footprints()), s1's yard) only through
+pads, risers, rig footings and megacolumns, s4's towers' footprints (ctx.footprints()) and Korean names (the Towers table), s1's yard) only through
 `_others(ctx)`
 (seoul_below_base), which reads their tables when present and otherwise derives the same shapes from the archive or
 their agreed figures. House values come from Plan.luau's and Kit.luau's text and the district plate from
@@ -151,7 +153,8 @@ def step_off(E, f):
 
 
 def stadium_heads(ctx):
-    """s2's slab cuts, the one source of the Heads s2 owns (it reads no section table): each straight stair's cut
+    """s2's slab cuts, the one source of the Heads s2 owns (needing no section table, since Stadium's section calls it
+    before its own table exists, and on the layout of the tables ctx holds): each straight stair's cut
     over its treads lacking DOOR_H under the slab plus the guard line, the spiral's opening over its pieces lacking
     DOOR_H under the deck. Plan studs, counter-clockwise vertices."""
     L = layout(ctx)
@@ -187,8 +190,9 @@ def plate_openings(ctx):
     s4 takes in its tower lobby's floor, with my walls round it, as a plan rect {x0, y0, x1, y1, name}; a head with a
     door (the north-east and yard stairs') gives its face (door: W, S, E or N) and its span along that edge (door_from <
     door_to, plan y on a W or E edge, x on an N or S edge; a head without one door NO_DOOR, 0 to 0), and the truck
-    ramp's adds head {x, y}. Reads no section table, so
-    district_plan.py can call it before the sections run."""
+    ramp's adds head {x, y}. Needs no section table and never calls ctx.district() or ctx.section(), so district_plan.py
+    can call it before the sections run, on the archive's shapes; a later call is on the layout of the tables ctx holds
+    (check_ramp_stable compares the two)."""
     L = layout(ctx)
     E = Exporter(ctx)
     x0, y0, x1, y1 = S1_PLATE_CUT
@@ -270,8 +274,10 @@ def check_s1_heads_off_towers(ctx, T):
 
 def raft_slots(ctx):
     """The towers' raft slots (answer 100; the module docstring's RaftSlots), plan studs: per tower gallery its rects
-    {tower, poly (CCW), z0, z1}, in gallery key order (seoul_towers_raft cuts a raft by every rect naming its tower). Reads no section table, so the towers' owner calls it from its own
-    section (seoul_towers_raft.load_slots)."""
+    {tower, poly (CCW), z0, z1}, in gallery key order (seoul_towers_raft cuts a raft by every rect naming its tower).
+    On the layout of the tables ctx holds, needing none: the towers' owner calls it from its own section
+    (seoul_towers_raft.load_slots), with Stadium's and Production's tables and without Towers', and the Below table's
+    RaftSlots with all three."""
     L = layout(ctx)
     E = Exporter(ctx)
     return [dict(tower=sl["tower"], poly=ccw(E.poly(r)), z0=sl["z0"], z1=sl["z1"])

@@ -15,7 +15,7 @@
 --                 first half turn and +1 for the second, so the bowl's two halves mirror across its 0 to 180 axis; tower
 --                 its Pylon on the first Show.TowerShapes.perTower Wall or Speaker rows (Names.LaserAim) of that Pylon,
 --                 the lasers that draw tower shapes, else nil (no TowerShapes: all of them, warned; a Pylon short of
---                 perTower warns); towerPlace its order among those rows; group its turn among the lasers (LaserGroups.assign over the rows)
+--                 perTower warns); towerPlace its order among those rows; group its turn among the lasers and pair its mirror pair's key (LaserGroups.assign over the rows)
 --     domains     the Production.ArchDomains rows (the rig's LED strip runs), then the Towers.ArchDomains rows (the
 --                 tower lines), each topology narrowed through
 --                 Show/RoomNames.DomainTopology, a row naming none left out, warned; then, last, the bars' domain
@@ -139,6 +139,7 @@ local function projectorsOf(plan: PlanInput, perTower: number?, say: Warn): { Pr
 				towerPlace = if tower ~= nil then place else nil
 			end
 			local phase = phaseOf(row.Azimuth)
+			local entry = groups[row.BindingKey]
 			table.insert(out, {
 				id = row.BindingKey,
 				rayCount = rays,
@@ -146,7 +147,8 @@ local function projectorsOf(plan: PlanInput, perTower: number?, say: Warn): { Pr
 				side = if phase < HALF_TURN then SIDE_FIRST else SIDE_SECOND,
 				tower = tower,
 				towerPlace = towerPlace,
-				group = if groups[row.BindingKey] ~= nil then groups[row.BindingKey].group else nil,
+				group = if entry ~= nil then entry.group else nil,
+				pair = if entry ~= nil then entry.pair else nil,
 			})
 		end
 	end

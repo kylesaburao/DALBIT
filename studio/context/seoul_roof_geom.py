@@ -611,7 +611,11 @@ class Shell:
     def _k(self, theta: float) -> float:
         t = wrap(theta)
         sector = self.sector(t)
-        return (self._height_in(sector) - self.params.centre_z) / self._radius_in(sector, t) ** self.params.crown_power
+        return self._k_in(sector, self._radius_in(sector, t))
+
+    def _k_in(self, sector: tuple[str, int, float], radius: float) -> float:
+        """K in a sector (sector(theta)'s) whose R at the bearing is radius."""
+        return (self._height_in(sector) - self.params.centre_z) / radius ** self.params.crown_power
 
     def _grid_radii(self) -> list[float]:
         n = self.params.smooth_grid
@@ -644,15 +648,22 @@ class Shell:
 
     def _window(self, theta: float, r: float) -> float:
         """The smoothing window's half-width in bearing at (theta, r) (module docstring)."""
+        return self._window_in(self.edge_radius(theta), r)
+
+    def _window_in(self, edge_r: float, r: float) -> float:
+        """_window at radius r on a bearing whose R is edge_r."""
         w = self.params.smooth_max * (1.0 - r / self.r_in) ** SMOOTH_POWER if r < self.r_in else 0.0
-        reach = self.edge_radius(theta) - r
+        reach = edge_r - r
         if reach <= 0.0:
             return w
         return max(w, self.params.outline_slope * min(self.params.outline_band, reach) / r)
 
     def _k_smooth(self, theta: float, r: float) -> float:
-        exact = self._k(theta)
-        w = self._window(theta, r)
+        t = wrap(theta)
+        sector = self.sector(t)
+        radius = self._radius_in(sector, t)   # one bearing's: _k's radius and _window's edge_radius are the same value
+        exact = self._k_in(sector, radius)
+        w = self._window_in(radius, r)
         if w <= 0.0:
             return exact
         blend = BLEND_STEPS * self._step

@@ -10,8 +10,8 @@
 -- periodBeats plus the relationship's offset); calmPhase the same with its time part scaled by motion; progress the
 -- cue's progress in [0, 1]; motion the comfort motion scale; step the current gate step; chaseOffset and chaseStride
 -- the fragmented chase's keyed walk; swap whether the projector leads with its other group; ring the projector's
--- coordinate, seed its keyed hash, fireGroup the rapid_fire step's group and calm whether reduced motion holds a pulse
--- look steady; beat the frame's beat, burst the frame's whole-rig burst and laserGroup the projector's turn (NO_GROUP: none).
+-- coordinate, chaseRing its place in the chase (LaserGroups.chaseRings: its mirror pair's, so both partners light together), seed its keyed draw (its mirror pair's, Projector.pair, so both partners draw alike), fireGroup the
+-- rapid_fire step's group and calm whether reduced motion holds a pulse look steady; beat the frame's beat, burst the frame's whole-rig burst and laserGroup the projector's turn (NO_GROUP: none).
 -- Outputs: x, y; mask in
 -- [0, 1] (the ray's share of its look's intensity); group 0 or 1 (which pulse or colour group the ray is in).
 -- Every motion term is multiplied by motion (the tunnel scales its rotation speed instead); progress-driven growth is
@@ -35,8 +35,10 @@
 --   rhythmic_gate: a held fan with a slow drift, gated every gate step;
 --   roof_sweep: the pendulum's fan and sweep at the top of the tilt range: y starts at 1 and falls by tiltAmplitude,
 --     so tiltAmplitude alone sets how low it reaches;
---   rapid_fire: the pendulum's fan and sweep, its mask the step's group: a sector of chaseSectors chasing round the ring,
---     alternate sectors of alternateSectors, each ray by a keyed draw per step under randomShare (seekable), or all (burst);
+--   rapid_fire: the pendulum's fan and sweep, its mask the step's group: a sector of chaseSectors chasing round chaseRing, so
+--     mirror partners light together,
+--     alternate sectors of alternateSectors, each ray by a keyed draw per mirror pair and step under randomShare (seekable,
+--     and a lit laser's partner is lit on the same ray), or all (burst);
 --     all under calm. A projector with a laserGroup (LaserGroups) lights these only on its turn of turnBeats, and at most
 --     the one ray LaserGroups keeps, nearest the middle; the frame's burst lights every ray of every laser; calm holds one
 --     group steady on that ray with no burst;
@@ -104,6 +106,7 @@ export type RaySample = {
 	chaseStride: number,
 	swap: boolean,
 	ring: number,
+	chaseRing: number,
 	seed: number,
 	fireGroup: RoomTypes.FireGroup,
 	calm: boolean,
@@ -284,7 +287,7 @@ local function firePicks(s: RaySample, p: RoomTypes.LaserPatternParams, k: numbe
 	if s.calm or group == FIRE_GROUP.Burst then
 		return true
 	elseif group == FIRE_GROUP.Chase then
-		return math.floor(s.ring * p.chaseSectors) == s.step % p.chaseSectors
+		return math.floor(s.chaseRing * p.chaseSectors) == s.step % p.chaseSectors
 	elseif group == FIRE_GROUP.Alternate then
 		return math.floor(s.ring * p.alternateSectors) % GROUPS == s.step % GROUPS
 	end

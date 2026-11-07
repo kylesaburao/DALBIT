@@ -859,20 +859,19 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 	end
 
 	local function sameLogs(a: { string }, b: { string }, what: string)
-		for i = 1, math.max(#a, #b) do
-			if a[i] ~= b[i] then
-				error(
-					what
-						.. ": first difference at write "
-						.. i
-						.. ": '"
-						.. tostring(a[i])
-						.. "' vs '"
-						.. tostring(b[i])
-						.. "'",
-					2
-				)
-			end
+		local i = RaveRoblox.firstDifference(a, b)
+		if i ~= nil then
+			error(
+				what
+					.. ": first difference at write "
+					.. i
+					.. ": '"
+					.. tostring(a[i])
+					.. "' vs '"
+					.. tostring(b[i])
+					.. "'",
+				2
+			)
 		end
 	end
 

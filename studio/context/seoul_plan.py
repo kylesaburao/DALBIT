@@ -24,6 +24,9 @@ one's tables (ctx.section); every checks() and client() runs after all the secti
 tables in ctx.tables. A section script exposes:
     section(ctx) -> dict            its plan table, in plan studs (SeoulPlan.<Key>)
     checks(ctx, tables) -> list     of (passed, message), printed after the core's
+    check_jobs(ctx, tables) -> list optional: checks() as independent callables returning such lists, whose results
+                                    joined in order are checks()'s; each runs in a process of its own forked from the
+                                    state after the last section, so none may read what another writes
     client(ctx, tables) -> dict     optional: its client-readable table (fixtures, zones, spots), SeoulShowPlan.<Key>
     plate_openings(ctx) -> list     optional: rects {x0, y0, x1, y1} the district's ground plate leaves open for it
                                     (wells, the truck ramp), from the archive alone: it never calls ctx.district() or
@@ -169,6 +172,7 @@ DISTRICT_PLAN = HERE / "district_plan.py"
 DISTRICT_FN = "district"               # seoul_site's district-facing function
 OPENINGS_FN = "plate_openings"         # a section's optional ground plate openings
 TYPES_FN = "luau_types"                # a section's optional typed tables (typed_tables)
+CHECK_JOBS_FN = "check_jobs"           # a section's optional checks() as independent jobs
 COMPACT_KEEP = "COMPACT_KEEP"          # a section's optional Meta components the part compaction never removes or joins
 OPENINGS_KEY = "PlateOpenings"
 # The footprints protocol (the module docstring): a section's function, its entries' keys and parts, the tower names by
@@ -721,7 +725,8 @@ def run_sections(ctx, log):
     """Runs every section's section() in order, then every section's checks() and client(), so each check sees every
     section's tables in ctx.tables: (tables by key, client tables by key, check results as (key, passed, msg)). The
     sections' checks and clients are independent of each other, so each section's run in a forked process
-    (seoul_fork.run_ordered), their output and results taken in SECTIONS order."""
+    (seoul_fork.run_ordered), a section with CHECK_JOBS_FN one per job, all in one call so WORKERS_MAX bounds the whole
+    run; their output and results taken in SECTIONS order."""
     clients, results, mods = {}, [], []
     for key, stem in SECTIONS:
         mod = load_section(stem, log)
@@ -736,8 +741,12 @@ def run_sections(ctx, log):
             ctx.luau_types[key] = section_types(stem, tables, mod[TYPES_FN](ctx))
         ctx.compact_keep[key] = tuple(mod.get(COMPACT_KEEP, ()))
         mods.append((key, stem, mod))
-    for (key, stem, mod), (checked, client) in zip(mods, FORK.run_ordered([
-            functools.partial(_check_section, ctx, key, mod) for key, _, mod in mods])):
+    owners, jobs = [], []
+    for key, stem, mod in mods:
+        section_jobs = _section_jobs(ctx, key, mod)
+        owners += [(key, stem)] * len(section_jobs)
+        jobs += section_jobs
+    for (key, stem), (checked, client) in zip(owners, FORK.run_ordered(jobs)):
         results += [(key, passed, msg) for passed, msg in checked]
         if client is not None:
             if not isinstance(client, dict):
@@ -746,12 +755,20 @@ def run_sections(ctx, log):
     return dict(ctx.tables), clients, results
 
 
-def _check_section(ctx, key, mod):
-    """A section's checks() then its client() (None without one), run_sections' job for it: ([(passed, msg)], client).
-    Each section's job runs in its own forked process (seoul_fork.run_ordered), reading every table."""
+def _section_jobs(ctx, key, mod):
+    """A section's jobs for run_sections: its check_jobs(), else its checks() as one job; its client() (None without
+    one) runs after its last job's checks, in that job's process."""
     tables = ctx.tables[key]
-    checked = [(bool(passed), msg) for passed, msg in mod["checks"](ctx, tables)]
-    return checked, (mod["client"](ctx, tables) if "client" in mod else None)
+    checks = (mod[CHECK_JOBS_FN](ctx, tables) if CHECK_JOBS_FN in mod
+              else [functools.partial(mod["checks"], ctx, tables)])
+    client = functools.partial(mod["client"], ctx, tables) if "client" in mod else None
+    return [functools.partial(_check_job, job, client if job is checks[-1] else None) for job in checks]
+
+
+def _check_job(checks, client):
+    """A check job and the client after it, if any: ([(passed, msg)], client's table or None)."""
+    checked = [(bool(passed), msg) for passed, msg in checks()]
+    return checked, (client() if client is not None else None)
 
 
 def section_types(stem, tables, types):

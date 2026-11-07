@@ -8,7 +8,9 @@
 --     render; with no input, rest alone;
 --   each rig writes only its venue's bus, and resting or releasing one leaves the other's writes going;
 --   stopping either rig's session (its tag removed) clears its bus and its VenueShows entry and leaves the other running;
---   a family no writer covers warns once, naming it, through RigSession at its start, and only then.
+--   a family no writer covers warns once, naming it, through RigSession at its start, and only then;
+--   the mock's log: a line reads as its text however it is stored, and comparing logs by their parts finds every
+--     difference comparing their texts does (frame, writer, target, value, length), so a sameLogs can't pass on a change.
 -- Run from the repo root (a part of the set rave.luau's header names; rave.sh passes the sources):
 --     sh studio/club/tests/rave_runner.sh
 -- Prints PASS or FAIL per test, then its totals; exits with an error when a test fails.
@@ -369,6 +371,70 @@ test("with no show the drive's own comfort takes the input's before the heads, a
 	RigSession.stop(session)
 	truthy(seen ~= nil and seen.reduceMotion == true and seen.flashMaxRate == FLASH_RATE, "the comfort by the heads")
 	truthy(frameSeen == nil, "no show, no frame")
+end)
+
+test("the mock's log: lines read as their text, and a compare by parts finds what a compare of texts finds", function()
+	local state = RaveRoblox.state
+	local function logged(rows: { { any } }): { string }
+		RaveRoblox.openLog()
+		for _, row in rows do
+			state.frame, state.writer = row[1], row[2]
+			RaveRoblox.logWrite(state.log :: any, row[3], row[4])
+		end
+		state.writer = "-"
+		return RaveRoblox.closeLog()
+	end
+	local ROWS: { { any } } =
+		{ { 3, "ClubRig", "a.b", "1" }, { 3, "RaveRig", "a.c", "x=y" }, { 4, "RaveRig", "a.b", "2" } }
+	local TEXTS = { "3 ClubRig a.b=1", "3 RaveRig a.c=x=y", "4 RaveRig a.b=2" }
+	local lines = logged(ROWS)
+	truthy(#lines == #TEXTS and lines[#TEXTS + 1] == nil, "a log's length")
+	local seen = 0
+	for i, line in lines do
+		seen += 1
+		truthy(line == TEXTS[i] and lines[i] == TEXTS[i], "line " .. i .. ": " .. line)
+	end
+	truthy(seen == #TEXTS, "a log's iteration")
+	local first = RaveRoblox.firstDifference
+	truthy(
+		first(lines, logged(ROWS)) == nil and first(lines, TEXTS) == nil and first(TEXTS, lines) == nil,
+		"same lines"
+	)
+	for part, changed in { 5, "Writer", "z", "9" } :: { any } do
+		local rows = table.clone(ROWS)
+		rows[2] = table.clone(ROWS[2])
+		rows[2][part] = changed
+		truthy(first(lines, logged(rows)) == 2, "a change to part " .. part)
+	end
+	truthy(first(lines, logged({ ROWS[1] })) == 2 and first(logged({ ROWS[1] }), lines) == 2, "a shorter log")
+	-- a target holding "=" and a start the target pattern doesn't read: their text and the target that pattern reads
+	local odd = logged({ { 1, "Club Rig", "a.b", "1" }, { 1, "ClubRig", "c=d", "2" } })
+	truthy(odd[1] == "1 Club Rig a.b=1" and odd[2] == "1 ClubRig c=d=2", "whole lines")
+	local oddTargets = RaveRoblox.targetsOf(odd)
+	truthy(oddTargets[1] == "Rig a.b" and oddTargets[2] == "c", "whole lines' targets")
+	truthy(first(odd, { "1 Club Rig a.b=1", "1 ClubRig c=d=2" }) == nil, "whole lines compare as text")
+	truthy(
+		first(odd, logged({ { 1, "Club Rig", "a.b", "1" }, { 1, "ClubRig", "c=e", "2" } })) == 2,
+		"a whole line's change"
+	)
+	-- filters: of a log, of a view and of a plain list, the same lines and targets, in order
+	local onB = RaveRoblox.onTarget("%.b$")
+	local offC = RaveRoblox.targetFilter(function(target: string): boolean
+		return target ~= "a.c"
+	end)
+	for _, view in { onB(lines), onB(offC(lines)), onB(TEXTS) } do
+		truthy(#view == 2 and view[1] == TEXTS[1] and view[2] == TEXTS[3] and view[3] == nil, "a filter's lines")
+		truthy(table.concat(RaveRoblox.targetsOf(view), " ") == "a.b a.b", "a filter's targets")
+		truthy(first(view, { TEXTS[1], TEXTS[3] }) == nil, "a filter's lines as text")
+	end
+	truthy(first(onB(lines), onB(logged(ROWS))) == nil, "two views the same")
+	truthy(first(onB(lines), offC(lines)) == nil, "two filters, the same lines")
+	truthy(first(onB(lines), RaveRoblox.onTarget("%.c$")(lines)) == 1, "two views apart")
+	local ok, err = pcall(mock.sameLogs, onB(lines), lines, "views")
+	truthy(
+		not ok and string.find(tostring(err), "write 2: '4 RaveRig a.b=2' vs '3 RaveRig a.c=x=y'", 1, true) ~= nil,
+		tostring(err)
+	)
 end)
 
 suite.finish()

@@ -21,7 +21,7 @@ What it owns
   - the arrival runner on the arrival axis: BlackStone edged in Brass, from the slab's edge in to dims.CONCOURSE_R0,
     either side of the arrival well (Moonlight's G hall runner).
 - Inlays laid on the slab's top, Kit.Detail.INLAY_STEP or two proud (flush to the eye, never sunk into the slab or
-  into each other): the warm Brass bands every RING_PITCH (BAND_LAYER steps; each piece a facet's common span, its
+  into each other): the warm matte bands every RING_PITCH (BAND_LAYER steps; each piece a facet's common span, its
   ends cut back to the sides of the radial joint between it and the next); the radial joints (F_JOINT) on every
   JOINT_EVERY-th facet line, running on between the band pieces; the concourse's brass lines every BRASS_LINE_EVERY
   bays, mid-way between the columns, from the inner glazed wall's kick to the drum's glazing; the channel's slot
@@ -123,7 +123,7 @@ STRIP_MIN = sc.kit_detail("COPLANAR_SET")   # a fill's strip lower than this is 
 
 # --- finishes (Kit.Palette, frozen) --------------------------------------------------------------------------------
 F_FIELD = rows.FINISH_PALETTE + "BlackStone"
-F_BAND = rows.FINISH_PALETTE + "Brass"
+F_BAND = rows.FINISH_KIT + "SeoulStadium" + rows.FINISH_KIT_SEP + "FloorBand"  # matte, Palette Brass's colour
 F_JOINT = rows.FINISH_PALETTE + "Hood"     # one step darker than BlackStone, matte: a shadowed joint
 F_SLOT = rows.FINISH_PALETTE + "Hood"      # the channel's slot: the dark under the grate
 F_GRATE = rows.FINISH_PALETTE + "Grate"
