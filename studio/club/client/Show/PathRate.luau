@@ -148,7 +148,7 @@ end
 
 -- whether a mount-frame point (squared = x^2 + y^2 + z^2, rho = sqrt(x^2 + z^2)) counts for a worst share: outside the
 -- cone and reachable. Asked only of a share above worst, the one case it can change the result, since a sample's result
--- is worst unless all three hold; so most samples never take the square root, the division or the reach check
+-- is worst unless all three hold; so a sample at or below worst takes no square root, division or reach check here
 local function counts(limits: Limits, x: number, y: number, z: number, rho: number, squared: number): boolean
 	return outsideCone(rho, math.sqrt(squared)) and reachable(limits, math.atan2(x, -z), math.atan2(y, rho))
 end
@@ -192,8 +192,9 @@ function PathRate.worstShare(
 		px, pz = footprintXZ(footprint, px, pz)
 		vx, vz = vx * scale, vz * scale
 	end
-	-- Every family's target at every level comes through here, so this writes out mountPoint and jointRates, which the
-	-- compiler won't inline, with their operand order; they stay the formula's owners. flat + y * y is computed once.
+	-- Each target of Orbit's, Tide's and RingPath's families at each level comes through here, so this writes out
+	-- mountPoint and jointRates, which the compiler won't inline, with their operand order; they stay the formula's
+	-- owners. flat + y * y is computed once.
 	local r, l = fixture.rotation, fixture.position
 	local r00, r01, r02 = r.r00, r.r01, r.r02
 	local r10, r11, r12 = r.r10, r.r11, r.r12
