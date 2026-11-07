@@ -1,12 +1,13 @@
 --!strict
 -- Offline tests for the show core's ring paths (studio/club/client/Show/RingPath.luau) and the converging_spiral
 -- family (studio/club/client/Show/ConvergingSpiralFamily.luau), CONVERGENCE's catalogue row on the tests' synthetic
--- rig (rig.luau, 1, 2, 5 and 12 heads) and on ECLIPSE's heads (fixtures/ringscenes.luau): RingPath's analytic share
--- against a finite difference, its rate scale; the spiral deterministic in any evaluation order, every frame within
--- the caps times the speed share (or Downgraded), a slow rig downgraded and still within them, comfort only lowering,
--- the radius falling monotonically from the spread to a floor above zero and holding it after the scene's duration,
--- the heads spaced round the circle by their slot, every head aimed whatever their count, and the spiral's extras (a
--- wider floor, a still ring, a tiny shrink budget downgraded) shaping it, out-of-range and foreign ones refused. Run
+-- rig (rig.luau, 1, 2, 5 and 12 heads) and on ECLIPSE's heads (fixtures/ringscenes.luau): RingPath's worst share
+-- against the reference (rate_reference.luau) and that against a finite difference, its rate scale; the spiral
+-- deterministic in any evaluation order, every frame within the caps times the speed share (or Downgraded), a slow rig
+-- downgraded and still within them, comfort only lowering, the radius falling monotonically from the spread to a floor
+-- above zero and holding it after the scene's duration, the heads spaced round the circle by their slot, every head
+-- aimed whatever their count, and the spiral's extras (a wider floor, a still ring, a tiny shrink budget downgraded)
+-- shaping it, out-of-range and foreign ones refused. Run
 -- from the repo root:
 --     luau studio/club/tests/show/spiral.luau
 -- It prints one line per test, each venue's sweep (its worst share and Downgraded frames: ECLIPSE's four inner heads
@@ -20,6 +21,7 @@ local RingPath = require("../../client/Show/RingPath")
 local Family = require("../../client/Show/ConvergingSpiralFamily")
 local RingScenes = require("./fixtures/ringscenes")
 local SpecExtras = require("./fixtures/specextras")
+local RateReference = require("./rate_reference")
 local Rig = require("./rig")
 
 type Fixture = ShowTypes.Fixture
@@ -83,7 +85,7 @@ local function phraseCue(key: string): ScoreCue
 	return RingScenes.cue(SCENE, Rig.PHRASE, 2 * Rig.PHRASE, key)
 end
 
-test("RingPath's share matches a finite difference along the moving ring", function()
+test("the reference ring share matches a finite difference along the moving ring", function()
 	local v = RingScenes.rig()
 	local ring = RingPath.of(v.zones[v.zoneId])
 	local f = v.fixtures[1]
@@ -92,17 +94,22 @@ test("RingPath's share matches a finite difference along the moving ring", funct
 		local a = RingPath.point(ring, turns, rho)
 		local b = RingPath.point(ring, turns + turnRate * DIFF_STEP, rho + rhoRate * DIFF_STEP)
 		local velocity = { x = (b.x - a.x) / DIFF_STEP, y = (b.y - a.y) / DIFF_STEP, z = (b.z - a.z) / DIFF_STEP }
-		local pan, tilt = PathRate.instantRates(f, a, velocity)
+		local pan, tilt = RateReference.instantRates(f, a, velocity)
 		assert(pan ~= nil and tilt ~= nil, "reachable")
 		local want = PathRate.ratio(f.limits :: ShowTypes.Limits, pan, tilt)
-		near(RingPath.share(f, ring, turns, turnRate, rho, rhoRate), want, "share", DIFF_TOLERANCE)
+		near(RateReference.ringShare(f, ring, turns, turnRate, rho, rhoRate), want, "share", DIFF_TOLERANCE)
 		-- worstShare writes the point out without RingPath.point's records, so any change in rounding fails this
 		assert(
 			RingPath.worstShare(f, ring, turns, turnRate, rho, rhoRate, 0)
-				== RingPath.share(f, ring, turns, turnRate, rho, rhoRate),
-			"worstShare from 0 is exactly the share"
+				== RateReference.ringShare(f, ring, turns, turnRate, rho, rhoRate),
+			"worstShare from 0 is exactly the reference share"
 		)
-		near(RingPath.share(f, ring, turns, 2 * turnRate, rho, 2 * rhoRate), 2 * want, "linear", DIFF_TOLERANCE)
+		near(
+			RateReference.ringShare(f, ring, turns, 2 * turnRate, rho, 2 * rhoRate),
+			2 * want,
+			"linear",
+			DIFF_TOLERANCE
+		)
 	end
 end)
 

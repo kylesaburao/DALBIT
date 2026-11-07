@@ -3,8 +3,7 @@
 The area: brief 46 items 61, 62, 64 and 72 (`docs/prompts/46-stadium-lights-lasers.md`). Item 71's groups are `LaserGroups`,
 from the club area. Peers' laser and show knowledge: `docs/builders/b6-club.md`. `docs/builders/b5.md` is another area's.
 
-**State:** everything is on main at fb9dd03b, reaching MOONLIGHT through Rojo, with no rebuild. Items 62, 64 and 72 have
-no Play yet.
+**State:** items 61, 62, 64, 72, 76 and 79 are on main, reaching MOONLIGHT through Rojo with no rebuild. Seen in Play: items 62, 64, 72 (one track), item 76 (one track, MOONLIGHT, 8f69fed7) and STROBE BURST in both venues. TestPlace2's built ClubRig is an old full script reading `FlashMaxRate` 3, so its ECLIPSE flash rates aren't valid until a rebuild.
 
 ## What's live
 
@@ -17,6 +16,8 @@ no Play yet.
 - **Rapid firing and tower shapes (items 62, 64).** `Show/PatternPlan` picks phrases; `rapid_fire` and `tower_shapes` are
   looks in `Show/Lasers` and `LaserLooks`; `TowerShapes` aims 5 still beams at the top third of the target's nearest column, from the floor's height
   (never below `Production.LaserWall.Z`); each tower's 3 lasers take turns on 8ths (`sequenceStep`, item 76). Frames with `shape` or `limited` skip item 71's render gate.
+- **Item 76.** Each tower's 3 lasers take turns on 8ths (`patterns.sequenceStep`), one lit, all 8 towers together: 8 lit, 40 beams. Fans hold still across the top third (`TowerShapes.topShare`, base z 0, top z 83.333, low end z 55.555). A refused step holds the previous laser. Reduce motion: laser 1 of each tower, steady.
+- **Item 79.** `fire_random` draws per mirror pair (`Projector.pair`, from `LaserGroups.Entry.pair`), so partners light together. A mirror is -x per pair across that pair's own plane: offline 0.0000 degrees against the mirror plane, about 40-60 against a point reflection through the centre, which is the wrong test.
 - **Share (item 72).** `hardShare` 0.5: on a hard track, peak phrases, then drops loudest first, then others loudest first;
   calm rows (Rest, Nocturne, Orbit, Void, Afterglow) only inside a drop.
 
@@ -34,17 +35,13 @@ no Play yet.
 
 ## Open
 
-- **Play, items 62, 64, 72, nothing seen yet:** patterns play in drops, 24 lasers, mirrored X and V, the cut one beat before
-  the bar and refire on the downbeat, beams stopping on real columns, a target tower not streamed in.
-- **Play, item 61:** ECLIPSE STROBE BURST read 2.0 per lens per second in TestPlace2 against 40 starts in 4 s offline,
-  cause unproven; rerun with the recipe: all lenses in one callback, log the rig's Cue. Stadium's rate after a3f4d4ba, the
-  early panel close, the one-pill count and portrait emulation are unseen.
+- **Post-delivery list (the user deferred these for item 76):** `pattern_probe` for the sequence and 1 beam; 8 and 40 across all hard tracks; room-wide accepted and refused onsets during shapes. Rates under "Measured offline" predate item 71's 1 beam.
+- **Play, item 61:** early panel close, one-pill count and portrait emulation are unseen.
 - **For a later Building rebuild (filed by the director):** drop the built `FlashMaxRate` attribute at
   `Build/init.luau:3742` and `Kit.Detail.FLASH_MAX_RATE`.
-- `stadium_render_lasers.luau` is 1,269 lines, over the split limit for a suite: split it.
 - A failed DataStore load gives a player default settings for that session, so reduce motion off; existing behaviour.
 
 ## Branches
 
-All merged: `b5-46-flash`, `-notice`, `-seen`, `-burst`, `-burst2`, `-land`, `-fire`, `-shapes`. Worktrees under the
+All merged: `b5-46-flash`, `-notice`, `-seen`, `-burst`, `-burst2`, `-land`, `-fire`, `-shapes`, `-turns`, `-pair`. Worktrees under the
 session's scratchpad can go.

@@ -41,7 +41,7 @@ rave.sh on 884d8915: 97 passed, 0 failed.
 
 ## In flight
 
-**The floor pool's values aren't settled (item 69).** The quad stood edge-on until cff65ee7 (`POOL_FACE`); it now draws a soft gradient with no wedges (MOONLIGHT 8f69fed7, on a pylon's platform). `PatchT` 0.5 and `PatchHaloScale` 2.2 were set before that. No capture yet shows a pool on the bowl floor at a real level, and how often pools land there is unknown (0 of 15 at one read). A capture or the user's eye sets the values.
+**Item 78, on main:** the white-violet blob was the CO2 jets (`StadiumBlasts`, forced with `BlastsForceCo2At`), so `Blasts.Co2` is thinned: Size { 1.2, 5 }, Rate 45, Brightness 0.7 (5c6cc2cd). Floor pool `PatchT` 0.35, `PatchHaloScale` 2.2 (2e5be8a9), set from captures at 0.5; the quad lies flat since cff65ee7. Not yet seen in Play at these values. MOONLIGHT's Bloom reads Threshold 0.5 and Intensity 1.8, TestPlace2's 2 and 1, so judge look in MOONLIGHT.
 
 ## Next Play list
 
