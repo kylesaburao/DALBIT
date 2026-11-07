@@ -22,7 +22,8 @@
 --   RaveRoblox.keepAny(...) and .keepAll(...) a keep that passes a target when any or all of its arguments do, each a
 --     targetFilter's or onTarget's filter (its own pass, so a keep can't drift from the filter it stands for) or a
 --     target pass. A run logged under keepAny(f1, ..., fn) gives each fi the lines it gives on the full log, in order.
--- A path is kept on its instance until a Parent or Name write; a line's "<frame> <writer> " start until either changes.
+-- A path and its property and attribute targets are kept on the instance until a Parent or Name write; a line's
+-- "<frame> <writer> " start until either changes.
 local RaveRoblox = {}
 
 -- the fake instances and their records are as dynamic as the scripts that read them, so a fake's value is any
@@ -113,8 +114,40 @@ local function path(o: any): string
 		return d.path
 	end
 	local p = if d.parent ~= nil then path(d.parent) .. "." .. d.name else d.name
-	d.path, d.pathEpoch = p, pathEpoch
+	d.path, d.pathEpoch, d.propTargets, d.attrTargets = p, pathEpoch, nil, nil
 	return p
+end
+-- a write's target, "<path>.<property>" or "<path>@<attribute>", kept on the instance with its path
+local function propTarget(o: any, d: any, k: any): string
+	local p = if d.pathEpoch == pathEpoch then d.path else path(o)
+	local made = d.propTargets
+	if made == nil then
+		made = {}
+		d.propTargets = made
+	end
+	local target = made[k]
+	if target == nil then
+		target = p .. "." .. k
+		made[k] = target
+	end
+	return target
+end
+local function attrTarget(o: any, d: any, k: any): string
+	local p = if d.pathEpoch == pathEpoch then d.path else path(o)
+	local made = d.attrTargets
+	if made == nil then
+		made = {}
+		d.attrTargets = made
+	end
+	local target = made[k]
+	if target == nil then
+		target = p .. "@" .. k
+		made[k] = target
+	end
+	return target
+end
+RaveRoblox.propTarget = function(o: any, k: any): string
+	return propTarget(o, data[o], k)
 end
 -- a log line's start, "<frame> <writer> ", made again only when the frame or the writer changes; lineStartPlain: that
 -- start is what the target's pattern reads up to, so the target a write names is the line's unless it holds "="
@@ -155,10 +188,10 @@ local function wanted(target: string): boolean
 	return keep(if carried then target else lineTarget(lineStartNow .. target .. "="))
 end
 RaveRoblox.wanted = wanted
-local function record(o: any, k: any, v: any)
+local function record(o: any, d: any, k: any, v: any)
 	local log = state.log
 	if log then
-		local target = path(o) .. "." .. k
+		local target = propTarget(o, d, k)
 		if wanted(target) then
 			logWrite(log, target, fmt(v))
 		end
@@ -324,7 +357,7 @@ Inst.__newindex = function(o: any, k: any, v: any)
 		d.name = v
 	end
 	d.props[k] = v
-	record(o, k, v)
+	record(o, d, k, v)
 end
 Inst.__tostring = function(o: any)
 	return path(o)
@@ -391,10 +424,11 @@ function methods.GetAttributes(o: any)
 	return table.clone(data[o].attrs)
 end
 function methods.SetAttribute(o: any, name: any, v: any)
-	data[o].attrs[name] = v
+	local d = data[o]
+	d.attrs[name] = v
 	local log = state.log
 	if log then
-		local target = path(o) .. "@" .. name
+		local target = attrTarget(o, d, name)
 		if wanted(target) then
 			logWrite(log, target, fmt(v))
 		end
