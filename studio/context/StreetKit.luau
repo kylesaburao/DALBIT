@@ -9,7 +9,8 @@
 -- Every constructor builds into the model it is given at plan point (x, y) on the world plan height z of the floor
 -- under it (the district's GROUND_Z plus its level), facing f = {fx, fy} (a plan unit vector) where it has a front: a
 -- lamp's head reaches that way, a bench's sitters and a front's street life look that way. Locks are the caller's:
--- the grate is built into structural chunks, the rest into the district's furniture chunks.
+-- the grate is built into structural chunks, the rest into the district's furniture chunks. A Seat looks along f, its
+-- sitter facing away from the back. StreetKit.Names: the Seat's, the backs' and the cafe table top's part names.
 -- Mirror of studio/context/StreetKit.luau in the project folder.
 local DalbitBuild = require(script.Parent.BuildRoot)
 local Kit = require(DalbitBuild.Kit)
@@ -35,10 +36,20 @@ local F = {
 	Parcel = { P.Oak, P.Paving }, Tyre = P.Hood,
 }
 StreetKit.Finish = F
+-- The part names a sitter's facing is read from (the seat-facing test pairs each Seat with its back and its table).
+local NAMES = table.freeze({
+	Seat = "Seat",
+	BenchUpright = "BenchUpright",
+	BenchBack = "BenchBack",
+	ChairBack = "ChairBack",
+	TableTop = "TableTop",
+})
+StreetKit.Names = NAMES
 -- Out of reach (heads, canopies, lettering): no collision. Uprights a walker meets: collide, without shadows.
 local DECOR = { decor = true, CastShadow = false }
 local CROWN = { decor = true }   -- a tree's limbs and leaves: out of reach, no collision, their shade cast
 local TURN = 2 * math.pi         -- a full turn, in radians
+local HALF_TURN_DEG = math.deg(TURN) / 2
 local HALF_CUBE = math.sqrt(3) / 2   -- a turned cube's reach from its centre, per unit of side
 
 local function hypot(a, b)
@@ -61,6 +72,16 @@ end
 local function lbox(m, name, fr, u0, u1, v0, v1, z0, z1, finish, opts)
 	local cx, cy = at(fr, (u0 + u1) / 2, (v0 + v1) / 2)
 	return Kit.boxAt(m, name, cx, cy, fr.z + (z0 + z1) / 2, u1 - u0, v1 - v0, z1 - z0, fr.yaw, finish, opts)
+end
+
+-- the Seat over u0..u1 across, v0..v1 along, z0..z1: lbox's box turned a half turn about its centre, so it looks along
+-- the frame's f (a frame's yaw looks along -f) and its sitter faces away from the back at -v
+local function lseat(m, fr, u0, u1, v0, v1, z0, z1, finish)
+	local cx, cy = at(fr, (u0 + u1) / 2, (v0 + v1) / 2)
+	local yaw = fr.yaw + HALF_TURN_DEG
+	return Kit.boxAt(m, NAMES.Seat, cx, cy, fr.z + (z0 + z1) / 2, u1 - u0, v1 - v0, z1 - z0, yaw, finish, {
+		className = NAMES.Seat,
+	})
 end
 
 -- the plan rect of the frame's u0..u1 by v0..v1 (the pieces stand square to the plan axes)
@@ -135,7 +156,7 @@ end
 -- ---------------------------------------------------------------------------------------- furniture
 -- The bench: two cast bronze end frames (a front leg up to the armrest, a back upright, a seat rail between them,
 -- a broad armrest), oak seat slats between the frames (the second from the front the Seat, at the house's seat
--- height) and oak back slats between the uprights.
+-- height, looking along f) and oak back slats between the uprights.
 function StreetKit.bench(m, x, y, z, f)
 	local B = S.bench
 	local fr = frame(x, y, z, f)
@@ -146,7 +167,7 @@ function StreetKit.bench(m, x, y, z, f)
 	for _, s in { -1, 1 } do
 		local u0, u1 = s > 0 and l2 - t or -l2, s > 0 and l2 or -l2 + t
 		lbox(m, "BenchLeg", fr, u0, u1, d2 - t, d2, 0, zs + B.arm, F.Bronze)
-		lbox(m, "BenchUpright", fr, u0, u1, -d2, -d2 + t, 0, zs + B.back, F.Bronze)
+		lbox(m, NAMES.BenchUpright, fr, u0, u1, -d2, -d2 + t, 0, zs + B.back, F.Bronze)
 		lbox(m, "BenchRail", fr, u0, u1, -d2 + t, d2 - t, zb - t, zb, F.Bronze)
 		-- the armrest from inside the upright to the front leg's face, wider than the frame
 		lbox(m, "BenchArm", fr, u0 - aw, u1 + aw, -d2 + t / 2, d2, zs + B.arm, zs + B.arm + t, F.Bronze)
@@ -155,16 +176,18 @@ function StreetKit.bench(m, x, y, z, f)
 	local sw = (B.d - t - (n - 1) * g) / n
 	for i = 1, n do
 		local v1 = d2 - (i - 1) * (sw + g)
-		local seat = i == B.seat_slat
-		lbox(m, seat and "Seat" or "BenchSlat", fr, -l2 + t, l2 - t, v1 - sw, v1, zb, zs, F.Oak,
-			seat and { className = "Seat" } or nil)
+		if i == B.seat_slat then
+			lseat(m, fr, -l2 + t, l2 - t, v1 - sw, v1, zb, zs, F.Oak)
+		else
+			lbox(m, "BenchSlat", fr, -l2 + t, l2 - t, v1 - sw, v1, zb, zs, F.Oak)
+		end
 	end
 	local nb = B.back_slats
 	local z0 = zs + B.arm / 2
 	local bh = (zs + B.back - z0 - (nb - 1) * g) / nb
 	for i = 1, nb do
 		local zt = zs + B.back - (i - 1) * (bh + g)
-		lbox(m, "BenchBack", fr, -l2 + t, l2 - t, -d2 + t / 2 - B.back_t / 2, -d2 + t / 2 + B.back_t / 2, zt - bh, zt,
+		lbox(m, NAMES.BenchBack, fr, -l2 + t, l2 - t, -d2 + t / 2 - B.back_t / 2, -d2 + t / 2 + B.back_t / 2, zt - bh, zt,
 			F.Oak)
 	end
 end
@@ -335,7 +358,8 @@ function StreetKit.trough(m, r, z, t)
 end
 
 -- ------------------------------------------------------------------------------------------- street life
--- A chair facing along its frame's f: four bronze legs, the oak seat (a Seat at the house's height), an oak back.
+-- A chair facing along its frame's f: four bronze legs, the oak seat (a Seat at the house's height, looking along f),
+-- an oak back at -f.
 local function chair(m, fr)
 	local C = S.cafe
 	local s2 = C.seat / 2
@@ -345,8 +369,8 @@ local function chair(m, fr)
 			lcyl(m, "ChairLeg", fr, su * (s2 - C.leg), sv * (s2 - C.leg), 0, zs - C.seat_t, C.leg, F.Bronze)
 		end
 	end
-	lbox(m, "Seat", fr, -s2, s2, -s2, s2, zs - C.seat_t, zs, F.Oak, { className = "Seat" })
-	lbox(m, "ChairBack", fr, -s2, s2, -s2, -s2 + C.back_t, zs, zs + C.back_h, F.Oak)
+	lseat(m, fr, -s2, s2, -s2, s2, zs - C.seat_t, zs, F.Oak)
+	lbox(m, NAMES.ChairBack, fr, -s2, s2, -s2, -s2 + C.back_t, zs, zs + C.back_h, F.Oak)
 end
 
 -- The cafe set: a round bistro table (bronze foot and column, a brass rim under a dark stone top) with a chair each
@@ -357,7 +381,7 @@ function StreetKit.cafe(m, x, y, z, f)
 	lcyl(m, "TableFoot", fr, 0, 0, 0, C.foot_t, C.foot_r, F.Bronze)
 	lcyl(m, "TableColumn", fr, 0, 0, C.foot_t, C.z - C.top_t - C.rim_t, C.col_r, F.Bronze)
 	lcyl(m, "TableRim", fr, 0, 0, C.z - C.top_t - C.rim_t, C.z - C.top_t, C.rim_r, F.Brass)
-	lcyl(m, "TableTop", fr, 0, 0, C.z - C.top_t, C.z, C.top_r, F.Dark)
+	lcyl(m, NAMES.TableTop, fr, 0, 0, C.z - C.top_t, C.z, C.top_r, F.Dark)
 	local off = C.top_r + C.gap + C.seat / 2
 	for _, s in { -1, 1 } do
 		local cx, cy = at(fr, s * off, 0)
