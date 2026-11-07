@@ -138,7 +138,7 @@ local plan: SeoulShowPlan = {
 		y = -200,
 		z = -2000,
 		mPerStud = 0.3,
-		version = "b9ade50695bb",
+		version = "797f1342363d",
 	},
 	Production = {
 		Names = {

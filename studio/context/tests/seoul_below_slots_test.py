@@ -20,6 +20,9 @@ raft_slots on the archive's ctx (seoul_plan), with no section table in it:
   seoul_towers_lobby_design_plan.design_lobby);
 - the same records as the Below table's RaftSlots (seoul_below.layout_table), and the same on a second call;
 - each tower's rects holding each of the interiors' three heads (lobby_heads) grown by my wall.
+layout(ctx) rebuilds when a section table its inputs read arrives, so the Below section never reads a layout that
+raft_slots cached before the Towers table existed: the same layout while the tables stay, a new one per table, the
+tower's Korean name in its inputs and its way sign once Towers is there, Stadium's fin radius in the plaza's.
 Exits nonzero on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_below_slots_test.py
 """
@@ -36,6 +39,8 @@ import seoul_below_slots as slots  # noqa: E402
 import seoul_plan as sp  # noqa: E402
 
 TOL = 1e-6  # why: a rect's corners square to float rounding
+KO_NAME = "시험"        # a tower's Korean name in the synthetic Towers table
+FIN_PAST_DISC = 2.0     # how far past the concourse disc the synthetic Stadium table's fins reach
 KEYS = ("tower", "poly", "z0", "z1")  # seoul_towers_raft's SLOT_TOWER, SLOT_POLY, SLOT_Z0, SLOT_Z1
 results = []
 
@@ -161,11 +166,38 @@ def beside_checks():
           lf)
 
 
+def stale_checks(objs, consts):
+    ctx = sp.Ctx(objs, consts)
+    bare = below.layout(ctx)
+    check("layout: the same object while the tables stay", below.layout(ctx) is bare)
+    towers = bare.O["towers"]
+    check("layout: no tower's Korean name without a Towers table", not any(tw["ko"] for tw in towers.values()))
+    ctx.tables[base.PRODUCTION_KEY] = {}
+    check("layout: rebuilt once a Production table arrives", below.layout(ctx) is not bare)
+    wider = bare.O["disc_r"] + FIN_PAST_DISC
+    before = below.layout(ctx)
+    ctx.tables[base.STADIUM_KEY] = {"interfaces": {"finR": wider}}
+    after = below.layout(ctx)
+    check("layout: rebuilt once a Stadium table arrives", after is not before)
+    check("layout: Stadium's fin radius reaches the plaza", after.O["plaza_r"] > before.O["plaza_r"],
+          (before.O["plaza_r"], after.O["plaza_r"]))
+    ctx.tables[base.TOWERS_KEY] = {"Facade": {"towers": [{"nameEn": tw["name"], "nameKo": KO_NAME}
+                                                         for tw in towers.values()]}}
+    named = below.layout(ctx)
+    check("layout: rebuilt once a Towers table arrives", named is not after)
+    check("layout: every tower's Korean name from the Towers table",
+          all(tw["ko"] == KO_NAME for tw in named.O["towers"].values()))
+    signs = [o["sign"]["ko"] for c in named.corridors for o in c["openings"]
+             if any(o["to"] == f"Service lift passage {key}" for key in named.O["towers"])]
+    check("layout: each way to a tower's service lift signs the tower", signs and all(s == KO_NAME for s in signs), signs)
+
+
 def main():
     fit_checks()
     three_checks()
     beside_checks()
     objs, consts, _ = sp.load_archive()
+    stale_checks(objs, consts)
     ctx = sp.Ctx(objs, consts)
     recs = below.raft_slots(ctx)
     L = below.layout(ctx)

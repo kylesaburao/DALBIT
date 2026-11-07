@@ -15,8 +15,8 @@ sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 import seoul_memo  # noqa: E402 (one build per process for a set of inputs: layout)
 from seoul_below_base import (  # noqa: E402
     AISLE, BOH, CHOICES, CHORD_DEG, COL, DRAIN_FALL, DRAIN_W, ENCLOSED, EST, FINISH_T, FLUSH, GOODS_PLAZA, IMPLEMENTED,
-    L12_STAIRS, LANDING, LIFT_DOOR, LOBBY, Layout, M_PER_STUD, PIT_SIDES, PLANT_L2, PRIMARY, SLAB_SPAN, SLAB_T,
-    STAIR_RISER, STAIR_TREAD, STOP_NAMES, TELEPORT_STOPS, WIDE, add, angle_gap, at, box_poly, corridor, cpoly, dirv, grow,
+    L12_STAIRS, LANDING, LIFT_DOOR, LOBBY, Layout, M_PER_STUD, OTHERS_TABLES, PIT_SIDES, PLANT_L2, PRIMARY, SLAB_SPAN,
+    SLAB_T, STAIR_RISER, STAIR_TREAD, STOP_NAMES, TELEPORT_STOPS, WIDE, add, angle_gap, at, box_poly, corridor, cpoly, dirv, grow,
     heading, level_table, level_z, open_corridor, patch, project, rect_poly, ring_reach, room, room_on, rpoly, _others,
 )
 from seoul_below_yard import yard_stair  # noqa: E402
@@ -211,12 +211,13 @@ def columns(L):
 
 # ---- the layout ----------------------------------------------------------------------------------------------------
 def layout(ctx):
-    """The whole layout in the local frame, cached on ctx for the Production table it was made with (plate_openings
-    runs before the sections, on the archive's shapes; section() after s3's). Each ctx holds its own copy of the build
-    (_built)."""
-    key = id(ctx.tables.get("Production"))
+    """The whole layout in the local frame, cached on ctx for the section tables its inputs read (OTHERS_TABLES, each
+    the same object): plate_openings runs on the archive's shapes before the sections, stadium_heads through Stadium's
+    and Production's sections, raft_slots in Towers' section without its own table, section() with all three. Each ctx
+    holds its own copy of the build (_built)."""
+    tables = tuple(ctx.tables.get(name) for name in OTHERS_TABLES)
     cache = getattr(ctx, "_below_layout", None)
-    if cache is not None and cache[0] == key:
+    if cache is not None and all(held is now for held, now in zip(cache[0], tables)):
         return cache[1]
     for k, v in CHOICES.items():
         if v not in IMPLEMENTED[k]:
@@ -229,7 +230,7 @@ def layout(ctx):
     built = seoul_memo.process(LAYOUT_MEMO, repr((ctx.objects, ctx.constants, ctx.root, O, H)),
                                lambda: _built(ctx, O, H))
     built.ctx = ctx
-    ctx._below_layout = (key, built)
+    ctx._below_layout = (tables, built)
     return built
 
 
