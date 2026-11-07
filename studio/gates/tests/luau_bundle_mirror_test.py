@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Offline test of luau_bundle.mirror, the private tree each bundled suite runs in. Run from the repo root:
+"""Offline test of luau_bundle.mirror, the private tree each bundled suite runs in, and of its flags. Run from the repo
+root:
     python3 studio/gates/tests/luau_bundle_mirror_test.py
 
 It catches a mirror whose content differs from a full copy (a file missing, untracked or ignored files dropped, a mode
@@ -190,6 +191,23 @@ def check_real_tree(work, repo, failures):
     expect(failures, read(os.path.join(second, REAL_LINK)) == repo_link, "real: a link write reached another tree")
 
 
+def check_flags(failures):
+    """Catches the default losing native code or the plain switch not reaching the flags."""
+    saved = os.environ.pop(luau_bundle.PLAIN_ENV, None)
+    try:
+        expect(failures, luau_bundle.luau_flags() == luau_bundle.LUAU_FLAGS, "flags: the default is not LUAU_FLAGS")
+        expect(failures, luau_bundle.luau_mode() == luau_bundle.MODE_NATIVE, "flags: the default mode is not native")
+        os.environ[luau_bundle.PLAIN_ENV] = ""
+        expect(failures, luau_bundle.luau_flags() == luau_bundle.LUAU_FLAGS, "flags: an empty switch turned plain on")
+        luau_bundle.use_plain()
+        expect(failures, luau_bundle.luau_flags() == luau_bundle.PLAIN_FLAGS, "flags: the switch did not turn plain on")
+        expect(failures, luau_bundle.luau_mode() == luau_bundle.MODE_PLAIN, "flags: the switched mode is not plain")
+    finally:
+        os.environ.pop(luau_bundle.PLAIN_ENV, None)
+        if saved is not None:
+            os.environ[luau_bundle.PLAIN_ENV] = saved
+
+
 def main():
     repo = luau_bundle.REPO
     failures = []
@@ -199,6 +217,7 @@ def main():
         check_fallbacks(work, failures)
         check_real_tree(work, repo, failures)
         check_clone_works(work, repo, failures)
+        check_flags(failures)
     finally:
         shutil.rmtree(work)
     for failure in failures:
