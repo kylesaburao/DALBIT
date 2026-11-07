@@ -3,9 +3,9 @@
 The searches that place the raft slots, show control, the north-east service stair, the dock and the gallery rooms
 ask the same questions: which of my elements already stand on a level (`blocks`), whether a polygon is clear of them
 (`clear`), how far it stands from the towers' footprints (`gap`, `tower_gap`), whether it lies on the plaza outside the
-drum (`on_plaza`), how far it stands from the public exits' paved bands (`exit_bands`, `exit_gap`), and where a tower's
-axis enters its footprint (`axis_entry`). Pure geometry on the Layout
-(seoul_below_base) in the local frame; nothing here places anything.
+drum (`on_plaza`), how far it stands from the public exits' paved bands (`exit_bands`, `exit_gap`, `exits_under`), and
+where a tower's axis enters its footprint (`axis_entry`). Pure geometry on the Layout (seoul_below_base) in the local
+frame; nothing here places anything.
 """
 import math
 import sys
@@ -183,6 +183,12 @@ def exit_bands(L, reach_r=SITE_PLAZA_R):
 def exit_gap(bands, poly):
     """The least gap from poly to the exit bands (exit_bands'): (gap, route id); (inf, None) with none."""
     return min([(gap(poly, band), rid) for rid, band in bands] + [(math.inf, None)])
+
+
+def exits_under(bands, poly, limit):
+    """Whether exit_gap(bands, poly)'s gap is under a finite limit. Exact: the least gap is under it just when one
+    band's is, which gap_under answers without measuring every pair; the empty least, inf, is not."""
+    return any(gap_under(poly, band, limit) for _, band in bands)
 
 
 def axis_entry(poly, origin, yaw):
