@@ -435,6 +435,6 @@ Settled by the director so nothing is left open:
 75. **The stadium's floor rings dim to a warm line** (the user, 2026-11-06, seeing `docs/46-captures/b12c-floor-rings.jpg`, "Dim to a warm line", the rec): from floor level the rings were near-white with a strong glow and dancers beside them washed to glowing white. They read as a warm line on the floor and dancers keep their colours; they stay visible from above. The DJ's laptop and deck screens stay as they are (the user: "Leave them"). Owner: b8.
 76. **Tower shapes fire in sequence instead of scanning** (the user, 2026-11-06: "replace the up and down motion with a sequence of firing on and off between lasers coming from the source tower"; all the rec). This replaces item 64's scan and its wave round the ring.
     - Each tower's 3 lasers take turns on 8th notes, one lit at a time; all 8 towers change together, so the shape stays complete: 8 lasers and 40 beams lit at once, not 24 and 120.
-    - Every laser's 5-beam fan holds still at full height, from the wall top to the tower top. No beam moves.
+    - Every laser's 5-beam fan holds still, evenly spread across the top third of the target tower (the user, 2026-11-06: "distribute evenly across the top third of the target tower"). No beam moves.
     - Everything else in item 64 stays: shapes rotate every 4 bars, beams cut one beat before the bar, refire white on the downbeat, then the accent. The first 8th after the refire starts with laser 1.
     - Reduce motion: one laser per tower stays lit and steady, no sequence. Owner: b5.
