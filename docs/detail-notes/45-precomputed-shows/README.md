@@ -129,6 +129,8 @@ python3 studio/gates/run_suites.py --only prepared_freshness
 
 Any change that could change what ECLIPSE writes also runs `sh studio/club/tests/show/eclipse_proofs.sh <ref>` against its base. `ECLIPSE PROOFS SAME` proves the show core's compile-level values in normal motion are unchanged, with ECLIPSE's flashes through `eclipse_dump`'s `ACCEPTED` lines and Hanmadang's through `flash_probe`; it does not cover reduced motion, forced scenes or the session's write order. A change to the rig session also runs `sh studio/club/tests/rave_golden.sh <ref>`: `GOLDEN SAME` proves ECLIPSE's bus fields, rig attributes, writes and warnings are unchanged across its matrix of tracks, staff cues, calm and both handler orders. Blasts aren't in it; ClubBlastsWire is checked in Play.
 
+When these two run (the director, 2026-11-06): only when the diff touches code ECLIPSE runs, or its show's data inputs. A stadium-only change skips both, and shows that with a `git diff --name-only` against its base. Each runs once per change, on the final candidate; merging main doesn't repeat them unless the merge brought in code ECLIPSE runs. The full suite and a change that's meant to move ECLIPSE aren't affected.
+
 The full suite correctly fails for a first-song experiment. Its inventory follows
 the actual saved scene-stage contract, not the complete oracle's room/forced-cue
 inventory. Expected scene IDs come from the authoritative `EclipseShow.config`

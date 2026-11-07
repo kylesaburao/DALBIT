@@ -8579,9 +8579,35 @@ do
 				LeaveRate = LEAVE_RATE,
 				Looks = "SeoulLookData",
 				StartDancing = CL.StartDancing,
-				-- floor spots a drift may range over per dancer: the floor holds far more spots than dancers, so with more
-				-- the crowd would thin out over the bowl; half as many spots again leaves room to drift and keeps it dense
-				DriftRoom = 1.5,
+				-- floor spots a drift may range over per dancer: at the Low count, every spot Spread makes (a dancer's own and
+				-- its Pod, for each of the Full count), so every level's dancers have their pods to drift over
+				DriftRoom = 10,
+				-- the crowd's spots over the floor (FloorSpots.spread; brief 46 item 70, the user: "Spread across the floor"):
+				-- no band at the stage's front, walkers pass between the dancers, and a smaller crowd is a thinner one
+				Spread = table.freeze({
+					-- studs from the floor's centre every spot keeps within: the stage's solids end about 45 out and the
+					-- rim's rails begin about 203 out, each cleared by CL.SpotInset
+					Inner = 52,
+					Outer = 196,
+					-- studs: the spacing a dancer keeps at Inner and at Outer, a falloff so the front stays denser
+					Near = 12,
+					Far = 40,
+					-- draws a dancer's spot is the best of: enough for an even spread with no grid in it
+					Candidates = 40,
+					-- spots round each dancer's own, a drift's next spots: so a dancer drifts where it arrived and the
+					-- crowd's shape holds over a night
+					Pod = 4,
+					-- studs a pod's spot stands from its dancer's: inside the drift's reach, and any two a quarter turn
+					-- apart in reach of each other
+					PodR = table.freeze({ 4.5, 5.5 }),
+					-- draws a pod's spots or a partner's spot may take before it goes without
+					PodTries = 40,
+					Reach = CL.DriftReach,
+					-- every this-many-th dancer stands a pair's gap from the one before, so pairs still form on a floor
+					-- where no others stand that near
+					PairEvery = 10,
+					PairGap = CL.PairGap,
+				}),
 				Shake = table.freeze({
 					Club = CL.Client.ShakeClub,
 					Pit = CL.Client.ShakePit,
