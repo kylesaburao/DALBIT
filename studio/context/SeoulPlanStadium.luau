@@ -3885,6 +3885,7 @@ return {
 		deckTop = 8.333,
 		deckBottom = 7.333,
 		deckOpeningR = 23.333,
+		djStandR = 31.965,
 	},
 	built = {
 		{

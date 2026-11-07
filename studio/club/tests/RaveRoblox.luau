@@ -3,24 +3,38 @@
 -- and attributes, signals, and the datatypes the scripts use (Vector3, CFrame with no turn, Color3, NumberSequence,
 -- ColorSequence, NumberRange, Vector2). Every property and attribute write is logged as "<frame> <writer> <path>.<name>=<value>" while a log
 -- is open; the writer is the script whose handler is running.
---   RaveRoblox.state: the log's state (log, writer, frame, posesOn), set by RaveMock's runs; this module owns it, and
+--   RaveRoblox.state: the log's state (log, targets, writer, frame, posesOn), set by RaveMock's runs; this module owns it, and
 --     each part's process requires it once
 --   RaveRoblox.new(class, name, parent?, props?) an instance; .data[o] its record (class, name, parent, children, attrs,
 --     props, its signals); .methods its methods (RaveMock's world adds the services'); .put(o, k, v) a property the
 --     harness sets, not logged; .path(o) its path; .fmt(v) a value as the log writes it; .linePrefix() a line's start
 --   RaveRoblox.signal(), .v3, .Vector3, .cframe, .color, .NumberSequence, .ColorSequence, .NumberRange, .Vector2 and their
 --     metatables (V3, CF, C3, seqMeta)
+--   RaveRoblox.openLog() and .closeLog() -> its lines: a log whose lines keep their targets beside them; .logWrite(log,
+--     target, value) one write's line
+--   RaveRoblox.targetsOf(lines) a list's targets, one per line, each what "^%d+ %S+ ([^=]+)=" captures in its line or ""
+--     when that doesn't match: kept beside a closed log and a targetFilter's output, parsed from the lines for any other
+--     list; .targetFilter(pass) -> (lines) -> lines, the lines whose target passes, pass asked once per distinct target;
+--     .onTarget(pattern) that filter for the targets the pattern finds; .memoTarget(pass) pass asked once per distinct
+--     target; .lineHead(line, target) -> a line's frame, writer and where
+--     its value starts, for a line and its target from targetsOf (all nil for the target "")
 -- A path is kept on its instance until a Parent or Name write; a line's "<frame> <writer> " start until either changes.
 local RaveRoblox = {}
 
 -- the fake instances and their records are as dynamic as the scripts that read them, so a fake's value is any
 export type Fake = any
+-- whether a write's target passes a filter
+export type TargetPass = (target: string) -> boolean
 
--- the log's state, which RaveMock's runs set and every write reads: the open log (nil: closed), the writer (the script
--- whose handler is running, "-" between) and the frame; posesOn adds the BulkMoveTo lines (RaveMock's withPoses)
-local state: { log: { string }?, writer: string, frame: number, posesOn: boolean } =
-	{ log = nil, writer = "-", frame = 0, posesOn = false }
+-- the log's state, which RaveMock's runs set and every write reads: the open log (nil: closed), its targets (nil: this
+-- log keeps none, as rave_golden's own logs), the writer (the script whose handler is running, "-" between) and the
+-- frame; posesOn adds the BulkMoveTo lines (RaveMock's withPoses)
+local state: { log: { string }?, targets: { string }?, writer: string, frame: number, posesOn: boolean } =
+	{ log = nil, targets = nil, writer = "-", frame = 0, posesOn = false }
 RaveRoblox.state = state
+-- a list of lines' targets, by the list; a list gone from memory takes its targets with it
+local logTargets: { [{ string }]: { string } } = {}
+setmetatable(logTargets, { __mode = "k" })
 local data: { [any]: any } = {}
 setmetatable(data, { __mode = "k" })
 local Inst = {}
@@ -86,21 +100,110 @@ local function path(o: any): string
 	d.path, d.pathEpoch = p, pathEpoch
 	return p
 end
--- a log line's start, "<frame> <writer> ", made again only when the frame or the writer changes
-local lineFrame, lineWriter, lineStart = -1, "", ""
+-- a log line's start, "<frame> <writer> ", made again only when the frame or the writer changes; lineStartPlain: that
+-- start is what the target's pattern reads up to, so the target a write names is the line's unless it holds "="
+local LINE_START = "^%d+ %S+ $"
+local LINE_TARGET = "^%d+ %S+ ([^=]+)="
+local lineFrame, lineWriter, lineStart, lineStartPlain = -1, "", "", false
 local function linePrefix(): string
 	if state.frame ~= lineFrame or state.writer ~= lineWriter then
 		lineFrame, lineWriter = state.frame, state.writer
 		lineStart = lineFrame .. " " .. lineWriter .. " "
+		lineStartPlain = string.find(lineStart, LINE_START) ~= nil
 	end
 	return lineStart
 end
 RaveRoblox.linePrefix = linePrefix
+-- a line's target, parsed
+local function lineTarget(line: string): string
+	return string.match(line, LINE_TARGET) or ""
+end
+local function logWrite(log: { string }, target: string, value: string)
+	local line = linePrefix() .. target .. "=" .. value
+	table.insert(log, line)
+	local targets = state.targets
+	if targets ~= nil then
+		local plain = lineStartPlain and string.find(target, "=", 1, true) == nil
+		table.insert(targets, if plain then target else lineTarget(line))
+	end
+end
+RaveRoblox.logWrite = logWrite
 local function record(o: any, k: any, v: any)
 	local log = state.log
 	if log then
-		table.insert(log, linePrefix() .. path(o) .. "." .. k .. "=" .. fmt(v))
+		logWrite(log, path(o) .. "." .. k, fmt(v))
 	end
+end
+local function openLog()
+	state.log = {}
+	state.targets = {}
+end
+local function closeLog(): { string }
+	local out: any = state.log
+	local targets = state.targets
+	state.log = nil
+	state.targets = nil
+	if out ~= nil and targets ~= nil then
+		logTargets[out] = targets
+	end
+	return out
+end
+RaveRoblox.openLog = openLog
+RaveRoblox.closeLog = closeLog
+local function targetsOf(lines: { string }): { string }
+	local targets = logTargets[lines]
+	if targets ~= nil and #targets == #lines then
+		return targets
+	end
+	local parsed = table.create(#lines)
+	for i, line in lines do
+		parsed[i] = lineTarget(line)
+	end
+	return parsed
+end
+RaveRoblox.targetsOf = targetsOf
+RaveRoblox.targetFilter = function(pass: TargetPass): ({ string }) -> { string }
+	local memo: { [string]: boolean } = {}
+	return function(lines: { string }): { string }
+		local out, outTargets = {}, {}
+		for i, target in targetsOf(lines) do
+			local keep = memo[target]
+			if keep == nil then
+				keep = pass(target)
+				memo[target] = keep
+			end
+			if keep then
+				table.insert(out, lines[i])
+				table.insert(outTargets, target)
+			end
+		end
+		logTargets[out] = outTargets
+		return out
+	end
+end
+RaveRoblox.onTarget = function(pattern: string): ({ string }) -> { string }
+	return RaveRoblox.targetFilter(function(target: string): boolean
+		return string.find(target, pattern) ~= nil
+	end)
+end
+RaveRoblox.memoTarget = function(pass: TargetPass): TargetPass
+	local memo: { [string]: boolean } = {}
+	return function(target: string): boolean
+		local keep = memo[target]
+		if keep == nil then
+			keep = pass(target)
+			memo[target] = keep
+		end
+		return keep
+	end
+end
+RaveRoblox.lineHead = function(line: string, target: string): (string?, string?, number?)
+	if target == "" then
+		return nil, nil, nil
+	end
+	local frameEnd = assert(string.find(line, " ", 1, true))
+	local writerEnd = assert(string.find(line, " ", frameEnd + 1, true))
+	return string.sub(line, 1, frameEnd - 1), string.sub(line, frameEnd + 1, writerEnd - 1), writerEnd + #target + 2
 end
 Inst.__index = function(o: any, k: any)
 	local d = data[o]
@@ -219,7 +322,7 @@ function methods.SetAttribute(o: any, name: any, v: any)
 	data[o].attrs[name] = v
 	local log = state.log
 	if log then
-		table.insert(log, linePrefix() .. path(o) .. "@" .. name .. "=" .. fmt(v))
+		logWrite(log, path(o) .. "@" .. name, fmt(v))
 	end
 end
 function methods.Emit() end

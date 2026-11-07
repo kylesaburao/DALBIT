@@ -13,7 +13,8 @@ API (seoul_plan's section contract):
     entrances   the entrances module's records {key, sourceId, kind, x, y, inX, inY, yaw, width} ([] until it exists)
     interfaces  plan studs peers read: washR, washZ0, washZ1 (s3's wash mounts on the concourse roof's inner fascia),
                 drumTop, finR (the fins' outer radius), glazingR (the glazing's outer face), slabBottom, deckTop,
-                deckBottom, deckOpeningR (s5's heads stay inside it)
+                deckBottom, deckOpeningR (s5's heads stay inside it), djStandR (the DJs' stand ring,
+                seoul_stadium_stage.dj_stand_r)
     omitted     [{id, reason}]: archive objects deliberately not built (omitted(ctx))
     built       [{module, parts}]: the modules that ran, in order, and the Parts rows each added (rows are appended
                 in that order, so module k owns the rows after the first k - 1 modules' counts)
@@ -289,6 +290,8 @@ def _check_exit_columns(ctx: Any) -> list[Check]:
 
 def interfaces(ctx: Any) -> dict[str, float]:
     """The numbers peers read, in plan studs (s3's keys)."""
+    import seoul_stadium_stage as stage  # here: it imports this module for its opening keys
+
     return {
         "washR": ctx.studs(dims.INNER_FASCIA_R),
         "washZ0": ctx.z(dims.CONCOURSE_CLEAR),
@@ -300,6 +303,7 @@ def interfaces(ctx: Any) -> dict[str, float]:
         "deckTop": ctx.z(dims.STAGE_TOP),
         "deckBottom": ctx.z(dims.DECK_BOTTOM),
         "deckOpeningR": ctx.studs(dims.OPENINGS_INSIDE_R),
+        "djStandR": stage.dj_stand_r(ctx),
     }
 
 

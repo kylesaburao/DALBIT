@@ -220,6 +220,7 @@ BINDING_KEY = "%s%03d"        # every other fixture's BindingKey: its family and
 # turns the archive by a quarter turn, a multiple of the step, so the vertices fall on the same multiples in plan.
 FASCIA_FACET_DEG = 3
 WASH_MOUNT_ID = "house.stadium.inner_fascia.001"  # the washes' Mount: s2's inner fascia, a placeholder id
+DJ_STAND_KEY = "djStandR"     # s2's DJ stand ring; until it lands, each Stand is its archive point
 DECK_TOP_KEY = "deckTop"      # s2's deck top; until it lands, the archive's stage top
 L1_FLOOR_M = -6.0             # s5's L1 finished floor (the archive's -6 m level): every riser's foot
 
@@ -672,7 +673,7 @@ def dropped_ring_heads(ctx):
 
 def _ring_fixtures(ctx, rig):
     """The rings' units: the archive's heads (every place, since each takes its number; _fixtures drops those no ring
-    keeps), LED bars and lasers under their rings' tripled undersides (each LED bar
+    keeps), LED bars and lasers under their rings' thickened undersides (each LED bar
     lowered by the depth its ring gained), the house rings' heads, and the central PA's speaker modules."""
     rings = rig["Rings"]
     fixtures = _part("seoul_production_rows")["fixtures"]  # the fixture models' heights (hang_reach)
@@ -883,7 +884,8 @@ def _floor(ctx):
 
 def _spots(ctx):
     """b4's spots. Counters run round the ring by plan azimuth ascending (b4 spreads DJs by index and walks by angle);
-    each Approach runs from the deck's centre opening (the stair's head) across the deck to its Stand."""
+    each Approach runs from the deck's centre opening (the stair's head) across the deck to its Stand. A Stand is on the
+    station's azimuth at s2's djStandR, or its archive point while s2 gives none."""
     stage = _one(ctx, Role.STAGE)["geometry"]
     cx, cy = stage["center_xy"]
     have = _interfaces(ctx)
@@ -892,7 +894,9 @@ def _spots(ctx):
     rows = []
     for station, a, o in _stations(ctx):
         ux, uy = _unit(a)
-        stand = _pt(ctx, o["geometry"]["position_m"])
+        pos = o["geometry"]["position_m"]
+        stand_r = _metres(ctx, have[DJ_STAND_KEY]) if DJ_STAND_KEY in have else None
+        stand = _pt(ctx, pos if stand_r is None else (cx + stand_r * ux, cy + stand_r * uy, pos[2]))
         rim = _pt(ctx, (cx + opening * ux, cy + opening * uy, deck))
         rows.append((ctx.yaw(a) % 360, station, o["id"], stand, rim))
     rows.sort()

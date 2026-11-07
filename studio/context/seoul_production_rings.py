@@ -5,28 +5,27 @@ angle in degrees. seoul_production_rigtable.py builds the Rig table's Rings and 
 seoul_production.py places the house rings' heads with it.
 
 The rule
-- Every ring's section is THICKEN times the archive's (answer 15). Its width grows from one face, which stays where
-  it is: outward from the inner face for a ring the PA hangs inside (answer 19: the production ring), inward from the
-  outer face otherwise (the secondary keeps the PA carriers' seat on its outer side; answer 20). Its depth grows down
-  from its top, which stays at the archive's height (answer 8): whatever hangs under a ring hangs lower by the depth
-  it gains.
+- Every ring's section is THICKEN times the archive's (BRIEF43_THICKEN by answer 15, THIN by brief 46 item 67). Its
+  width grows from one face, which stays where it is: outward from the inner face for a ring the PA hangs inside
+  (answer 19: the production ring), inward from the outer face otherwise (the secondary keeps the PA carriers' seat on
+  its outer side; answer 20). Its depth grows down from its top, which stays at the archive's height (answer 8):
+  whatever hangs under a ring hangs lower by the depth it gains.
 - NEW_RINGS house rings stand past the production ring (answers 16 and 19), concentric with it, keeping the archive's
-  outermost spacing from the tripled production ring: tripled production mid + k (archive production mid - archive
-  secondary mid), k = 1..NEW_RINGS. Each takes the production ring's tripled section, centred on its mid radius, and
-  its heights.
+  outermost spacing from the thickened production ring: its mid + k (archive production mid - archive secondary mid),
+  k = 1..NEW_RINGS. Each takes the production ring's thickened section, centred on its mid radius, and its heights.
 - Each house ring carries as many heads as the production ring, at the same angles (answer 18: 48 places at 7.5
   degrees from the production ring's first), on the production heads' radial offset from their ring's mid.
 - Every ring keeps one place in RING_HEAD_KEEP_EVERY by azimuth (brief 46 answer 1), the same places on each ring, so
   each stays evenly spaced. A kept head keeps its place's number.
 
 API
-    THICKEN, NEW_RINGS                     the factor and the house ring count
+    BRIEF43_THICKEN, THIN, THICKEN, NEW_RINGS   the factor (their product) and the house ring count
     NEW_RING_ROLE, NEW_RING_ID             the house rings' role and id format, numbered from 1 outward
     NEW_HEAD_ID, NEW_HEAD_KEY, NEW_HEAD_FIRST   the house heads' id and BindingKey formats and the first number (b2's
                                            contract: they continue the 72 heads' numbering)
-    thickened(inner, outer, z_min, z_max, keep_inner) -> (inner, outer, z_min, z_max)   a ring's tripled section, its
+    thickened(inner, outer, z_min, z_max, keep_inner) -> (inner, outer, z_min, z_max)   a ring's thickened section, its
                                            inner face kept when keep_inner, else its outer face
-    new_mids(step, production_mid) -> [mid]   the house rings' mid radii, inner first: production_mid (the tripled
+    new_mids(step, production_mid) -> [mid]   the house rings' mid radii, inner first: production_mid (the thickened
                                            production ring's) plus k steps (the archive's outermost spacing)
     new_section(mid, width, depth, z_max) -> (inner, outer, z_min, z_max)   a house ring's section from the production
                                            ring's archive width, depth and top
@@ -51,7 +50,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import seoul_landscape_geom as plan_geom  # noqa: E402  (convex_hull)
 import seoul_roof_geom as roof_geom  # noqa: E402  (prism_distance)
 
-THICKEN = 3       # every ring's section width and depth, times the archive's (answer 15)
+BRIEF43_THICKEN = 3   # brief 43 answer 15's factor on the archive's section
+THIN = 0.6            # brief 46 item 67's factor on that section
+THICKEN = BRIEF43_THICKEN * THIN   # every ring's section width and depth, times the archive's
 NEW_RINGS = 2     # house rings past the production ring (answer 16)
 NEW_RING_ROLE = "outer_annulus"
 NEW_RING_ID = "house.rigging.outer_annulus.%03d"

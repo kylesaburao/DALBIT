@@ -7319,20 +7319,20 @@ Rig            Six portal megacolumns founded at grade. SKY GATE's two
                the truss's own end), re-panelled to it with
                every archive member kept. Five rings (brief 43 answers 15
                to 20, seoul_production_rings): the archive's three, each
-               section three times the archive's (THICKEN), grown down
+               section 1.8 times the archive's (THICKEN), grown down
                from its kept top and across from one kept face: the
                production ring outward from its inner face (the PA hangs
                inside it), the others inward from their outer faces. Two
                house rings (house.rigging.outer_annulus.001, 002, mid
-               radii 120.0 and 143.75 studs) keep the archive's outermost
-               spacing from the tripled production ring, with its section
+               radii 116.5 and 140.25 studs) keep the archive's outermost
+               spacing from the thickened production ring, with its section
                and heights. The rings and their units keep FIXTURE_CLEAR
                from the PA and the compounds, except the secondary ring,
                which carries the PA: its hangers and modules may come to
                2.6 (answer 20). Fifteen bronze hangers hang them from the spines,
                their tops at the archive's heights (the production ring
                plumb from the trusses' inner ends, the others raking from
-               them). The cross members end at the tripled rings' faces.
+               them). The cross members end at the thickened rings' faces.
                The PA hangs stay where they are. Contract: production.md
                "Spines".
 Players        Each compound's gate is a working swing gate any player opens
@@ -7346,7 +7346,7 @@ Fixtures       364 rows: 72 heads (24 pylon, 16 on each of the three head
                ring), 24 LED bars, 8 haze, 124 speaker modules, 24 drum washes, 10
                platform reveal ids (s2 builds them) and 30 LED strip runs
                (one per ring per sector). Ring units hang under their
-               rings' tripled undersides. Ring heads keep their numbers with
+               rings' thickened undersides. Ring heads keep their numbers with
                gaps: Head025, Head073 and Head121 plus 3k, k = 0..15, at
                azimuth 270 + 22.5k on each ring. Lasers Laser029..060 are the
                pylons' added four each: two Wall (lower lens, fans clear of
