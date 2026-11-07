@@ -19,7 +19,7 @@ The user asked to close up (2026-11-07: "just start focusing on closing up, furt
 - Rapid fire's alternate pattern lights 16 then 8 lasers; nobody has decided whether that's wanted.
 - LIGHTS' pending pulse took 3.8 s once, unexplained, under its 5 s cap.
 - One lonely-laser frame at `StadiumPeakTimeTechno` 108.42, inferred to be the last shape frame.
-- The STAFF console line "commit failed ... Publish Assets - Http status error (500)" seen in MOONLIGHT; time unknown, reported to the user.
+- The console line "commit failed ... Publish Assets - Http status error (500)" seen in MOONLIGHT; time unknown, reported to the user.
 - Open with the user: failed saved-data load and reduce motion; roof heads; item 48's rib crossings; joints list owner; the bowl's haze; 11 flashes in a sampled second; burst strobing inside fire and the STROBE BURST probe.
 - Clean-up: about 300 worktrees under the scratchpad, ROADMAP row, TestPlace2's backups, `studio/npc/tests/studio/npc/tests/.kitcheck/Kit.luau` (its folder's last file, so it needs a serve plan), Python 3.15 (moves 18 Seoul plan files), `docs/builders/b16-staff-panel.md` still says "Not seen live".
 
