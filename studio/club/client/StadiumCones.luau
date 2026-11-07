@@ -23,7 +23,8 @@
 -- dark floor and LightInfluence POOL_INFLUENCE keeps the scene's light off it, Color tints the white image, and a new size
 -- is two attachments and a width, with no part to resize (FaceCamera off, lying flat by POOL_FACE, Segments POOL_SEGMENTS,
 -- Brightness the venue's patchBrightness). Its rim radius is the cone's far radius times patchHaloScale, stretched
--- along the lean (ConeShape.stretch and lean). Its Transparency is uniform: seq(patchT, level). With no image the cones
+-- along the lean (ConeShape.stretch and lean). Its Transparency is uniform: seq(patchT, level), the level held at a full
+-- one as the beams' is, so a flash's boost never makes a pool brighter than its peak. With no image the cones
 -- draw no pools, warned once.
 --   StadiumCones.poolAxes() -> (x, y)
 --     a pool attachment's X and Y in its part's space: X along the part's and Y across the floor, the Beam's width
@@ -43,7 +44,8 @@
 --   StadiumCones.update(cones, index, h, moved, dt, parts, frames, seq, look)
 --     after StadiumHeads.step and light: the cone's light from h.lit (both beams on while lit, their Color the head's
 --     colour, their Brightness coneBrightness at any level; the pool's quad's Color the
---     head's colour and its Transparency seq(patchT, level), which the viewer's distance never touches), each written only
+--     head's colour and its Transparency seq(patchT, level) at the peak's level at most, which the viewer's distance never
+--     touches), each written only
 --     when the level step or colour changes, and both beams' Transparency written only when the level step or the
 --     viewer's close step changes. The viewer is workspace.CurrentCamera, read once per sweep of the cones; with no camera
 --     a beam doesn't dim, warned once. While lit it casts workspace:Raycast from the lens along the axis for coneReach when the head moved
@@ -482,8 +484,13 @@ local function viewerOf(cones: Cones, c: Cone): Vector3?
 	return cones.viewer
 end
 
+-- a level held at a full one: a flash's boost makes neither the beams nor the pool brighter than their peak
+local function peak(level: number): number
+	return math.min(level, 1)
+end
+
 -- the beams' fades at the level and the viewer's close step, written only when either moved a step; a boost's level is
--- held at a full one, as its opacity is
+-- held at a full one (peak), as its opacity is
 local function dim(cones: Cones, c: Cone)
 	local look = cones.values.look
 	local share = 1
@@ -493,7 +500,7 @@ local function dim(cones: Cones, c: Cone)
 		local distance = ConeShape.axisDistance(viewer.X, viewer.Y, viewer.Z, o.X, o.Y, o.Z, d.X, d.Y, d.Z, c.length)
 		share = ConeShape.closeShare(distance, look.closeNear, look.closeFar, look.closeMin)
 	end
-	local level = math.min(c.level, 1)
+	local level = peak(c.level)
 	local step = ConeShape.closeStep(share, look.closeMin, look.closeSteps)
 	if level ~= c.fadeLevel or step ~= c.closeStep then
 		c.fadeLevel, c.closeStep = level, step
@@ -510,7 +517,7 @@ local function light(cones: Cones, c: Cone, lit: FixturePose.Light, seq: Stadium
 	local on = level > 0
 	if on and pool ~= nil and (level ~= c.level or patchT ~= c.patchT) then
 		c.patchT = patchT
-		pool.quad.Transparency = seq(patchT, level)
+		pool.quad.Transparency = seq(patchT, peak(level))
 	end
 	if level ~= c.level then
 		c.level = level
