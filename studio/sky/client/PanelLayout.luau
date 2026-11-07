@@ -113,7 +113,7 @@ PanelLayout.ORDER = table.freeze({
 	S.Music,
 	S.Crowd,
 	S.Lights,
-	S.Lasers,
+	-- S.Lasers joins here, right after LIGHTS, once the laser engine reads its force (brief 51 slice 5)
 	S.Banner,
 	S.Visit,
 	S.Teleport,
