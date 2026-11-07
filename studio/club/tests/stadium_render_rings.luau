@@ -12,7 +12,8 @@
 --     their lenses; with no intents and under a held
 --     cue (STROBE BURST) the ride goes on, parts and heads together, and one BulkMoveTo a frame;
 --   the ring lasers ride the ripple (brief 51): through LaserFan's own beams, each lit beam's line from its lens as the ring
---     holds it passes through the engine beam's target at the top and at depth, a rebind mid-ride keeps the built origin;
+--     holds it passes through the engine beam's target at the top and at depth (each ray stopped short, over the crowd
+--     clearance), a rebind mid-ride keeps the built origin;
 --     BeamLimit lowers the bands;
 --   the steps: reduce motion, a real track's drops, a first step landing at once, a seek capped; a track with no grid warned;
 --   streaming: a part leaving goes back as built and rejoins lowered; rest restores frames and sizes; the session's wiring;
@@ -484,9 +485,12 @@ local function worstMiss(): number
 	end
 	return worst
 end
+-- each ray stops HIT_RUN studs out, so every beam stays over the crowd clearance: a beam running on down to the floor
+-- dips under it and darkens its laser (brief 51 item 92). The checks read only each beam's line
+local HIT_RUN = 5
 K.laserHit = nil
-K.Mock.workspace.Raycast = function(): any
-	return nil
+K.Mock.workspace.Raycast = function(_, origin: any, dir: any): any
+	return { Position = origin + dir.Unit * HIT_RUN, Normal = dir.Unit, Distance = HIT_RUN }
 end
 frameNow(FLAT, nil, nil, engine)
 check(worstMiss() < 1e-3, "at the top every ring laser's beam runs through its target")

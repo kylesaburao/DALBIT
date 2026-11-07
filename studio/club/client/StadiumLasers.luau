@@ -11,7 +11,8 @@
 --     ctx.force the staff's laser force (StadiumLightsCues.laserForce, cues nil: none), its press times placed on the
 --     song by the server clock now against pos; the flash gate the room's laser gate (roomShow.laserGate, the RoomShow
 --     playing), or with no room one that accepts no flash, so nothing flashes outside the room's flash plan. The record
---     and its Out are the same tables every frame
+--     and its Out are the same tables every frame; the record carries the engine's venue and its layout's emitters,
+--     mirror partners and clearance bounds, which StadiumRig's hit test reads (brief 51 item 92)
 --     The local player's ClubLightsNames.Player.LaserForce (client only, never replicated; StadiumLasers its one writer)
 --     holds the level the force plays (LaserForce.running at the beat), unset otherwise and with no track or engine;
 --     written only when it changes, for the STAFF panel's LASERS row
@@ -93,18 +94,28 @@ function StadiumLasers.new(
 	return s
 end
 
--- the emitters' ids in the prepared venue's order, as StadiumRig.Lasers' ids
+-- the emitters' ids in the prepared venue's order, as StadiumRig.Lasers' ids, with the venue's layout data its hit test
+-- reads (the venue, the layout's emitters, mirror partners and clearance bounds)
 local function framed(s: Lasers, engine: LaserEngine.Engine): StadiumRig.Lasers
 	local frame = s.frame
 	if frame ~= nil and frame.out == engine.out then
 		frame.pair = engine.colourPair
 		return frame
 	end
+	local layout = engine.rig.layout
 	local ids: { string } = {}
-	for i, e in engine.rig.layout.emitters do
+	for i, e in layout.emitters do
 		ids[i] = e.id
 	end
-	local made: StadiumRig.Lasers = { out = engine.out, ids = ids, pair = engine.colourPair }
+	local made: StadiumRig.Lasers = {
+		out = engine.out,
+		ids = ids,
+		pair = engine.colourPair,
+		venue = engine.rig.venue,
+		emitters = layout.emitters,
+		partner = layout.partner,
+		bounds = layout.bounds,
+	}
 	s.frame = made
 	return made
 end

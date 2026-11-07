@@ -28,6 +28,10 @@
 --     tz moved into range; ok as range's
 --   LaserHeadroom.holds(bounds, from, tx, ty, tz, stage, roof) -> boolean
 --     whether the beam keeps the rule, within HOLD_EPS; a roof beam must also thread a gap where gaps exist
+--   LaserHeadroom.dips(bounds, from, tx, ty, tz, stage) -> boolean
+--     whether the segment from the lens to (tx, ty, tz) dips under the clearance plane over the crowd's floor (by more than
+--     HOLD_EPS): either end of its stretch over the floor under it, a stage emitter's only at the stretch's end. The
+--     renderer's hit test reads it on a drawn beam, the lens to its end (brief 51 item 92)
 --   LaserHeadroom.threads(bounds, from, tx, ty, tz) -> boolean
 --     whether the beam passes the ring rig's heights inside one gap window; true without gaps or when the beam stays
 --     under the rig
@@ -194,6 +198,18 @@ function LaserHeadroom.fit(
 		return tz, false
 	end
 	return math.clamp(tz, low, high), true
+end
+
+function LaserHeadroom.dips(b: Bounds, from: Point, tx: number, ty: number, tz: number, stage: boolean): boolean
+	local ta, tb, crosses = LaserHeadroom.over(b, from, tx, ty)
+	if not crosses then
+		return false
+	end
+	local floor = b.low - HOLD_EPS
+	if from.z + tb * (tz - from.z) < floor then
+		return true
+	end
+	return not stage and from.z + ta * (tz - from.z) < floor
 end
 
 -- whether a plan point lies in a gap window

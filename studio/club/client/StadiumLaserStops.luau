@@ -28,12 +28,18 @@
 --   StadiumLaserStops.ringOf(stops, name) -> number?
 --     the plan ring (Production.Rings' index, the limit's) the laser named name hangs on: its row's Mount is that ring's
 --     Id. nil for a laser on no ring, or with no plan
+--   StadiumLaserStops.classOf(stops, inst) -> LaserLatch.Class
+--     what a beam's ray stopped on (inst the RaycastResult's Instance, nil: none), for the renderer's hit test (brief 51
+--     item 92): LaserLatch.Hit.Steel inside the rig's steel (the section's child StadiumRigNames.FrameModel), .Pylon
+--     inside a pylon's compound (a section child named with StadiumRigNames.CompoundPrefix), else .Clear (a roof, tower,
+--     wall, the stands, the floor, a speaker, or no hit)
 --   stops.limit: BeamLimit.Limit?
 -- Allocation per frame: none; the lists when streaming changes them. State: each Stops record's own; the module holds
 -- none. ModuleScript at ReplicatedStorage.DalbitClub.StadiumLaserStops. Mirror of
 -- studio/club/client/StadiumLaserStops.luau. Test: studio/club/tests/stadium_render_lasers.luau.
 local BeamCast = require("./BeamCast")
 local BeamLimit = require("./BeamLimit")
+local LaserLatch = require("./LaserLatch")
 local StadiumRigNames = require("./StadiumRigNames")
 
 local A = StadiumRigNames.Attr
@@ -219,6 +225,24 @@ function StadiumLaserStops.paramsFor(stops: Stops, name: string): RaycastParams
 		params.FilterDescendantsInstances = listOf(stops, own)
 	end
 	return params
+end
+
+function StadiumLaserStops.classOf(stops: Stops, inst: Instance?): LaserLatch.Class
+	local section = stops.root.Parent
+	local x = inst
+	while x ~= nil and x.Parent ~= section do
+		x = x.Parent
+	end
+	if x == nil or section == nil then
+		return LaserLatch.Hit.Clear
+	end
+	if x.Name == StadiumRigNames.FrameModel then
+		return LaserLatch.Hit.Steel
+	end
+	if string.find(x.Name, StadiumRigNames.CompoundPrefix, 1, true) == 1 then
+		return LaserLatch.Hit.Pylon
+	end
+	return LaserLatch.Hit.Clear
 end
 
 function StadiumLaserStops.ringOf(stops: Stops, name: string): number?

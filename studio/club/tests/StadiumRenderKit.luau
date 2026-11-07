@@ -212,6 +212,9 @@ export type World = {
 	PAIR: any,
 	laserOrigin: any,
 	engineFrame: any,
+	epochs: any,
+	latchData: any,
+	LaserLatch: any,
 	builtDir: any,
 	builtFrame: any,
 	renderLasers: any,
@@ -526,6 +529,10 @@ local function loadRenderer(K: World)
 		["Show/Laser/LaserDraw"] = require("../client/Show/Laser/LaserDraw"),
 		["Show/Laser/LaserNames"] = require("../client/Show/Laser/LaserNames"),
 		["Show/Laser/LaserEngine"] = require("../client/Show/Laser/LaserEngine"),
+		["Show/Laser/LaserHeadroom"] = require("../client/Show/Laser/LaserHeadroom"),
+		ClubWarn = K.ClubWarn,
+		LaserLatch = require("../client/LaserLatch"),
+		RigTypes = require("../client/RigTypes"),
 		["../DalbitShared/BuildNames"] = K.BuildNames,
 		["../DalbitShared/Scope"] = K.Scope,
 		["../DalbitShared/Kit"] = K.Kit,
@@ -538,6 +545,7 @@ local function loadRenderer(K: World)
 	K.modules.LaserScan = K.LaserScan
 	K.modules.LaserFan = K.Mock.load(K.fanSrc, "LaserFan", K.modules)
 	K.modules.StadiumLaserStops = K.Mock.load(K.stopsSrc, "StadiumLaserStops", K.modules)
+	K.LaserLatch = K.modules.LaserLatch
 	K.StadiumRig = K.Mock.load(K.rigSrc, "StadiumRig", K.modules)
 	K.modules.StadiumRig = K.StadiumRig
 
@@ -717,10 +725,51 @@ local function addLaserHelpers(K: World)
 		local lens = K.models[key]:FindFirstChild(K.R.Lens)
 		return lens.CFrame * lens:FindFirstChild(K.R.Origin).Position
 	end
+	-- the hit test's venue data (StadiumRig.Lasers' venue, emitters, partner and bounds), as the engine's layout has them
+	-- on the real plan and Kit: RigRows' emitters in K.laserKeys' order, their mirror partners by index, and the clearance
+	-- bounds of the plan's anchors under the venue's Rig.Clearance
+	do
+		local RigRows = require("../client/RigRows")
+		local LaserHeadroom = require("../client/Show/Laser/LaserHeadroom")
+		local venueId = K.SeoulRoom.Venue
+		local P = K.SeoulShowPlan.Production
+		local rig = K.Kit.ShowVenues[venueId].Rig
+		local rows = RigRows.stadium(
+			{ Names = { Family = { Laser = P.Names.Family.Laser } }, Fixtures = P.Fixtures, Anchors = P.Anchors } :: any,
+			rig,
+			K.Kit.LaserRigNames,
+			K.ClubWarn.new("StadiumRenderKit", K.record)
+		)
+		local byId: { [string]: any } = {}
+		for _, e in rows do
+			byId[e.id] = e
+		end
+		local index: { [string]: number } = {}
+		local emitters: { any } = {}
+		for i, key in K.laserKeys do
+			index[key] = i
+			emitters[i] = assert(byId[key], key)
+		end
+		local partner: { [number]: number } = {}
+		for i, e in emitters do
+			local j = if e.partner ~= nil then index[e.partner] else nil
+			if j ~= nil then
+				partner[i] = j
+			end
+		end
+		K.latchData = {
+			venue = venueId,
+			emitters = emitters,
+			partner = partner,
+			bounds = LaserHeadroom.bounds(RigRows.stadiumAnchors(P.Anchors), rig.Clearance),
+		}
+	end
 	-- an engine frame (StadiumRig.Lasers) over every laser of the plan, in its rows' order: fn gives beam k of the laser
 	-- at world origin o its level (0: dark), world unit direction and world target (nil: TARGET_RUN studs along it);
-	-- colour its role (nil: white), flash whether it is in a flash
+	-- colour its role (nil: white), flash whether it is in a flash. Each frame made is a new shape (its own Out and
+	-- epoch), each lit beam on the hero layer; K.latchData gives its venue data
 	local TARGET_RUN = 100
+	K.epochs = 0
 	function K.engineFrame(
 		fn: (key: string, k: number, o: any) -> (number, any, any?),
 		colour: string?,
@@ -736,6 +785,9 @@ local function addLaserHelpers(K: World)
 				local at = if target ~= nil then target else o + d * TARGET_RUN
 				row[k] = {
 					lit = level > 0,
+					layer = if level > 0
+						then K.modules["Show/Laser/LaserEngine"].Layers.Hero
+						else K.modules["Show/Laser/LaserEngine"].Layers.None,
 					bright = level,
 					colour = if colour ~= nil then colour else K.LaserNames.Colour.White,
 					flash = flash == true,
@@ -749,7 +801,17 @@ local function addLaserHelpers(K: World)
 			end
 			beams[i] = row
 		end
-		return { out = { beams = beams }, ids = K.laserKeys, pair = K.PAIR }
+		K.epochs += 1
+		local data = K.latchData
+		return {
+			out = { beams = beams, epoch = K.epochs },
+			ids = K.laserKeys,
+			pair = K.PAIR,
+			venue = data.venue,
+			emitters = data.emitters,
+			partner = data.partner,
+			bounds = data.bounds,
+		}
 	end
 	-- beam k's built line from its origin, as a world unit direction
 	function K.builtDir(key: string, k: number): any
