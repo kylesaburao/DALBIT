@@ -2,7 +2,7 @@
 
 ## Live state (2026-11-06, briefs 46, 47 and 48 active): read this first
 
-Specs: `docs/prompts/46-stadium-lights-lasers.md` (items 1 to 75), `docs/prompts/47-partial-rebuilds.md`, `docs/prompts/48-tool-optimization.md`. The user's top complaint: "It takes way too long to get anything done"; everything is blocked on CPU contention.
+Specs: `docs/prompts/46-stadium-lights-lasers.md` (items 1 to 77), `docs/prompts/47-partial-rebuilds.md`, `docs/prompts/48-tool-optimization.md`. The user's top complaint: "It takes way too long to get anything done"; everything is blocked on CPU contention.
 
 **Places and serves.** MOONLIGHT `210641bd-9888-4220-b8f3-ba75848fe02f`: main checkout, Edit, published by the user after items 67 and 68. TestPlace2 `9dc08133-d961-4d7f-a016-b7fb994ae384`: checkout 81a92085, all five Seoul sections grafted, no save, backups `SeoulGraft_sync053bfb12_*` in ServerStorage. TestPlace `f3ab8759-a2cd-4416-afa9-f54486fef43e`: checkout 7ff37e83, free. Serves 34872, 34873, 34874 and the auto-pull are up and stay up through compaction.
 
