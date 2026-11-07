@@ -8916,6 +8916,42 @@ end
 -- the show venue ECLIPSE is (Kit.ShowVenues' key), for the house's NPC scripts, which can't reach VenueNames: the
 -- venue part of the Claims keys of ECLIPSE's dancing spots (ClubSpots.claimKey: "<venue>:<kind>:<index>")
 Kit.ClubLife.Venue = Kit.ShowVenues.eclipse.Id
+-- The laser engine's per-track data and tuning (brief 51 items 22 to 25, 27, 37, 50, 54, 59 and 60), one table for both
+-- show venues: the engine is venue-agnostic and a track keeps its signature wherever it plays, so no venue's Show holds
+-- a copy. Read by the club clients' laser engine (Show/Laser: SectionMap, LaserScore) alone; no Build or context
+-- constructor reads either table.
+-- LaserTracks: a track's genre is techno when its Kit.Sound.Assets key holds TechnoMarker, else EDM (EDM and house).
+-- Overrides, by track key, may set any of: genre (a Show/Laser/LaserNames Genre value), hero (its signature drop hero, a
+-- LaserNames Shape value from its genre's drop heroes) and colourPair (an index into LaserNames.ColourPairs); the rest
+-- comes from the score's keyed pick on the key (laser_score.luau checks every override).
+Kit.LaserTracks = table.freeze({
+	TechnoMarker = "Techno",
+	Overrides = table.freeze({}),
+})
+-- LaserEngine: the section map's and the score's tuning. Shares are of a track's bars, energies of its loudest bar's.
+Kit.LaserEngine = table.freeze({
+	Sections = table.freeze({
+		BarBeats = Kit.ClubLife.BarBeats,
+		BuildStepBars = 2, -- a build's speed and density step up every this many bars (item 23)
+		RestAfterBars = 16, -- high bars in a row before a rest (item 25)
+		RestBars = 4, -- a rest's calm bars (item 25)
+		HighEnergy = 0.85, -- a bar at least this loud counts as high energy, as a drop bar does
+		QuietEnergy = 0.6, -- a bar at most this loud may go dark
+		DarkShare = 1 / 3, -- the most of a track's bars that go dark: lasers on for about two thirds (item 25)
+		MinDarkBars = 4, -- the shortest dark stretch; shorter ones stay lit
+	}),
+	Score = table.freeze({
+		-- a shape's length in bars (items 54 and 60): Fast in EDM drops, Default elsewhere, Slow in calm stretches and on
+		-- techno tracks; a shape changes only on these bar lines
+		ShapeBars = table.freeze({ Fast = 2, Default = 4, Slow = 8 }),
+		-- the longest a beam stays still, in bars, by genre (item 22): techno's only while another layer moves
+		HoldBars = table.freeze({ Edm = 1, Techno = 4 }),
+		-- a chase's step as a share of a bar (item 27): Fast at FastBpm and over, Slow under it
+		ChaseStep = table.freeze({ Fast = 1 / 16, Slow = 1 / 8, FastBpm = 135 }),
+		-- bars either side of a drop's downbeat within which a peak beat makes it a peak drop (item 41's burst)
+		PeakBars = 1,
+	}),
+})
 -- The DJ screens' level meter and waveform (brief 46 item 55, studio/club/client/DjScreens.client.luau; the rules are
 -- DjScreenLevels'). Read by that client alone, no Build. Spacing is the house's, in the screens' SurfaceGui px.
 Kit.DjScreens = {
