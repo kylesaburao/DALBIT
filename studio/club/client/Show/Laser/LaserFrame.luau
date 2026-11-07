@@ -16,8 +16,10 @@
 -- one stretch into the next still blanks in time; a force blanks on the EDM hold. A drop's first HitBeats of a beat are one shared hit on every lit beam
 -- (item 55). A hit is a flash (white, item 47) only where the stretch has white hits, REDUCE MOTION is off and the
 -- flash gate (the room's FlashGuard, item 61) accepts the hit's onset; otherwise the beam keeps its layer's colour. A
--- lit beam LaserDraw.aim refuses (its target outside its aim span) stays dark, warned with the emitter's id; the engine's
--- suite fails on any such warning, so no track's frame relies on it.
+-- lit beam LaserDraw.aim refuses (its target outside its aim span) stays dark (item 92), warned with the emitter's id
+-- (the caller's warn says each reason and detail once). Each lit beam carries its layer's index (BeamOut.layer) and
+-- every frame its shapes' epoch (Out.epoch, the stretch part's, REDUCE MOTION stretch's, force's or between's;
+-- LaserDraw's contract).
 --
 -- API:
 --   LaserFrame.evaluate(engine, ctx, gate) -> Out     the frame, in engine.out (the same tables every frame)
@@ -41,6 +43,7 @@ type Out = LaserDraw.Out
 
 local PHASE = LaserNames.Phase
 local COLOUR = LaserNames.Colour
+local LAYERS = LaserDraw.Layers
 
 local LaserFrame = {}
 
@@ -102,11 +105,20 @@ end
 local function drawStep(engine: Engine, step: Step, beat: number): boolean
 	local out = engine.out
 	out.phase = step.phase
+	local first = engine.bars[step.startBar]
+	local inSweep = step.sweep ~= nil and beat >= engine.bars[step.endBar].startBeat
+	local burstEpoch, sweepEpoch = step.burstEpoch, step.sweepEpoch
+	if burstEpoch ~= nil and beat < first.endBeat then
+		out.epoch = burstEpoch
+	elseif inSweep and sweepEpoch ~= nil then
+		out.epoch = sweepEpoch
+	else
+		out.epoch = step.epoch
+	end
 	local darkBeat = step.darkBeat
 	if darkBeat ~= nil and beat >= darkBeat and beat < darkBeat + 1 then
 		return false
 	end
-	local first = engine.bars[step.startBar]
 	local star, sunburst = step.star, step.sunburst
 	if star ~= nil and sunburst ~= nil and beat < first.endBeat then
 		local layer = if beat < first.startBeat + 1 then star else sunburst
@@ -118,8 +130,7 @@ local function drawStep(engine: Engine, step: Step, beat: number): boolean
 		drawLayer(engine, layer)
 		return beat - first.startBeat < engine.hitBeats
 	end
-	local sweep = step.sweep
-	local hero = if sweep ~= nil and beat >= engine.bars[step.endBar].startBeat then sweep else step.hero
+	local hero = if inSweep then step.sweep else step.hero
 	drawIn(engine, hero, step, beat)
 	drawIn(engine, step.accent, step, beat)
 	out.hero = if hero ~= nil then hero.shape else nil
@@ -145,6 +156,8 @@ local function drawForce(engine: Engine, ctx: LaserDraw.Context): boolean
 		return false
 	end
 	engine.out.hero = layer.shape
+	local epoch = engine.forcedEpoch[LaserDraw.key(layer.level, layer.shape)]
+	engine.out.epoch = if epoch ~= nil then epoch else engine.betweenEpoch
 	if blanked(engine, engine.forceHold, ctx.beat) then
 		return true
 	end
@@ -161,6 +174,7 @@ local function drawReduced(engine: Engine, beat: number)
 	local k = indexAt(engine.reducedStarts, engine.endBeat, beat)
 	local stretch = engine.reduced[k]
 	local layer = if stretch ~= nil then stretch.layer else engine.between
+	out.epoch = if stretch ~= nil then stretch.epoch else engine.betweenEpoch
 	if layer == nil then
 		return
 	end
@@ -176,6 +190,7 @@ end
 local function drawBetween(engine: Engine, beat: number)
 	local layer = engine.between
 	engine.out.phase = PHASE.Between
+	engine.out.epoch = engine.betweenEpoch
 	if layer ~= nil then
 		time(engine, beat, 1, 1, engine.rig.layout.tuning.TurnBars.Calm, false)
 		drawLayer(engine, layer)
@@ -189,11 +204,11 @@ local function reset(engine: Engine)
 	for i, beams in out.beams do
 		engine.owner[i] = nil
 		for _, b in beams do
-			b.lit, b.flash, b.bright = false, false, 0
+			b.lit, b.flash, b.bright, b.layer = false, false, 0, LAYERS.None
 		end
 	end
 	out.lit, out.hero, out.accent, out.blend = 0, nil, nil, 1
-	out.phase = PHASE.Between
+	out.phase, out.epoch = PHASE.Between, engine.betweenEpoch
 end
 
 -- draws the beat's layers; whether the drop's shared hit is on
@@ -231,11 +246,11 @@ local function emit(engine: Engine, i: number, k: number, shared: boolean, flash
 	local layer = engine.owner[i]
 	local ok, dx, dy, dz = LaserDraw.aim(rig, i, beam)
 	if not ok or layer == nil then
-		rig.warn("a drawn beam's target is outside its aim span; it stays dark", rig.layout.emitters[i].id)
+		rig.warn("a drawn beam's target is outside its laser's aim span; it stays dark", rig.layout.emitters[i].id)
 		return
 	end
 	b.x, b.y, b.z, b.dx, b.dy, b.dz = beam.x, beam.y, beam.z, dx, dy, dz
-	b.lit, b.bright, b.colour = true, layer.bright, layer.colour
+	b.lit, b.bright, b.colour, b.layer = true, layer.bright, layer.colour, layer.index
 	if (beam.hit or shared) and flashOk then
 		b.flash, b.colour = true, COLOUR.White
 	end
