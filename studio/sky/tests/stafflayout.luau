@@ -3,8 +3,8 @@
 -- controls' flow (wrapping, never squeezing, no label past its control's edge, an over-wide label capped and marked),
 -- the column padding on every side, the category rail's rows, the panel closed and open with the pane away from the
 -- discs on the right and on the left, its height from its content, one column at a time on a phone, and which
--- viewports are phones with Kit's own values (Kit.Atmosphere.Panel and Kit.Display, loaded offline through
--- studio/npc/tests/kitload.luau). The other tests' widths and values are their own. Run from the repo root:
+-- viewports are phones (by width alone) with Kit's own values (Kit.Atmosphere.Panel and Kit.Display, loaded offline
+-- through studio/npc/tests/kitload.luau). The other tests' widths and values are their own. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/sky/tests/stafflayout.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local StaffLayout = require("../client/StaffLayout")
@@ -194,15 +194,12 @@ test("phone: one column at a time, the pane with its back chip", function()
 	eq(pane.rect.w, open.panel.w, "the pane fills the panel")
 end)
 
-test("isPhone: too narrow for both columns, or too short for the whole rail", function()
-	local railH = 100
+test("isPhone: by width alone, too narrow for both columns side by side", function()
 	local wide = V.RailWidth + V.PaneWidth + DISC + GAP + 2 * MARGIN
-	local high = railH + 2 * PAD + 2 * MARGIN
-	eq(StaffLayout.isPhone({ w = wide, h = high }, 1, V, railH), false, "both fit exactly")
-	eq(StaffLayout.isPhone({ w = wide - 1, h = high }, 1, V, railH), true, "a px too narrow")
-	eq(StaffLayout.isPhone({ w = wide, h = high - 1 }, 1, V, railH), true, "a px too short")
-	eq(StaffLayout.isPhone({ w = 2 * wide, h = 2 * high }, 2, V, railH), false, "in the GUI's units at the scale")
-	eq(StaffLayout.isPhone({ w = wide, h = high }, 2, V, railH), true, "the same px at twice the scale")
+	eq(StaffLayout.isPhone({ w = wide, h = 1 }, 1, V), false, "both fit exactly, however short")
+	eq(StaffLayout.isPhone({ w = wide - 1, h = 10 * wide }, 1, V), true, "a px too narrow, however tall")
+	eq(StaffLayout.isPhone({ w = 2 * wide, h = 1 }, 2, V), false, "in the GUI's units at the scale")
+	eq(StaffLayout.isPhone({ w = wide, h = 1 }, 2, V), true, "the same px at twice the scale")
 end)
 
 test("isPhone with Kit's values: 844 by 390 a phone, 1280 by 720 and 1920 by 1080 desktops", function()
@@ -215,17 +212,9 @@ test("isPhone with Kit's values: 844 by 390 a phone, 1280 by 720 and 1920 by 108
 		ButtonSize = D.ButtonSize,
 		ButtonGap = D.ButtonGap,
 	}
-	-- the brief's rail (item 6): EVERYWHERE's four categories, VENUES' four, PEOPLE's two; its header a chip tall
-	local bands = StaffLayout.rail(
-		{ { rows = 4 }, { rows = 4 }, { rows = 2 } },
-		P.CategoryHeight,
-		D.ChipHeight,
-		P.GroupHeadHeight,
-		P.RailGap
-	)
 	local function phone(w: number, h: number): boolean
 		local s = math.clamp(h / D.ReferenceHeight, D.MinScale, D.MaxScale)
-		return StaffLayout.isPhone({ w = w, h = h }, s, values, bands.height)
+		return StaffLayout.isPhone({ w = w, h = h }, s, values)
 	end
 	eq(phone(844, 390), true, "844 by 390")
 	eq(phone(1280, 720), false, "1280 by 720")
