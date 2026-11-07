@@ -153,7 +153,7 @@ def write_package(coverage, prepared, first, kit_read_digests=None):
 
 def build_modules(prepared, source_digest):
     """The package's module sources from the prepared tracks; writes nothing."""
-    modules = {'Freeze.luau': export.format_luau(export.FREEZE_SOURCE, 'NumericsFreeze')}
+    sources = {'Freeze.luau': export.FREEZE_SOURCE}
     names = {}
     sharing = export.ShowSharing()
     saved = [{**record, 'data': {**record['data'], 'scenes': {scene: sharing.intern('FamilyScene', 'FamilyDataTypes', 'SceneData', value) for scene,value in record['data']['scenes'].items()}}} for record in prepared]
@@ -169,11 +169,11 @@ def build_modules(prepared, source_digest):
             entries.append('[' + export.literal(scene) + ']=' + local)
         source += 'local scenes: {[string]: Family.SceneData} = {' + ','.join(entries) + '}\n'
         source += 'local data: Types.TrackNumerics = {' + ','.join('[' + export.literal(key) + ']=' + export.literal(value) for key,value in sorted(data.items()) if key != 'scenes') + ',scenes=scenes}\nreturn deepFreeze(data)\n'
-        modules[name+'.luau'] = export.format_luau(source, 'Numerics'+name)
+        sources[name+'.luau'] = source
     for entry in sharing.shared_entries():
         shared = export.HEADER + 'local Family = require("../Show/FamilyDataTypes")\nlocal deepFreeze = require("./Freeze")\n'
         shared += 'local data: Family.SceneData = ' + export.literal(entry.value) + '\nreturn deepFreeze(data)\n'
-        modules[entry.name+'.luau'] = export.format_luau(shared, 'Numerics'+entry.name)
+        sources[entry.name+'.luau'] = shared
     source = export.HEADER + 'local Types = require("../PreparedSceneData")\nlocal deepFreeze = require("./Freeze")\ntype Loader = () -> Types.TrackNumerics\nlocal LOADERS: {[string]: {[string]: Loader}} = {\n'
     for venue in sorted({pair[0] for pair in names}):
         source += '[' + export.literal(venue) + ']={\n'
@@ -184,8 +184,8 @@ def build_modules(prepared, source_digest):
     source += '}\ndeepFreeze(LOADERS)\nlocal Index = {}\nIndex.SourceDigest = ' + export.literal(source_digest) + '\nIndex.Kind=Types.Kind\nIndex.SchemaVersion=Types.SchemaVersion\nIndex.InputVersion=Types.InputVersion\n'
     source += 'function Index.supported(venueId:string,trackKey:string):boolean\nlocal venue=LOADERS[venueId]\nreturn venue~=nil and venue[trackKey]~=nil\nend\n'
     source += 'function Index.get(venueId:string,trackKey:string):Types.TrackNumerics?\nlocal venue=LOADERS[venueId]\nlocal load=if venue~=nil then venue[trackKey] else nil\nreturn if load~=nil then load() else nil\nend\nreturn table.freeze(Index)\n'
-    modules['Index.luau'] = export.format_luau(source, 'NumericsIndex')
-    return modules
+    sources['Index.luau'] = source
+    return export.format_luau_batch(sources)
 
 
 def check_package(first=False):
