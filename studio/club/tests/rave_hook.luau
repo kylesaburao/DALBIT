@@ -29,6 +29,14 @@ local sameLogs = mock.sameLogs
 local withHeads = mock.withHeads
 local byFrame = mock.byFrame
 local isLoop = mock.isLoop
+local targetFilter = RaveRoblox.targetFilter
+local targetsOf = RaveRoblox.targetsOf
+local lineHead = RaveRoblox.lineHead
+
+-- a pit patch's rate writes, a beam end's position writes and the first strobe's brightness writes
+local onPatchRate = RaveRoblox.onTarget("%.HazePatch%.Rate$")
+local onBeamEnd = RaveRoblox.onTarget("Target%.Position$")
+local onStrobe = RaveRoblox.onTarget("Strobe_1%.Lens%.SpotLight%.Brightness$")
 
 test("Normal: reduce motion and staff cues write exactly what today's ClubRig writes, with RaveRig running", function()
 	local NORMAL_RUNS: { any } = {
@@ -78,7 +86,7 @@ test("Normal: reduce motion and staff cues write exactly what today's ClubRig wr
 				truthy(now[key] == v, what .. ": haze " .. key .. " " .. tostring(now[key]) .. " vs " .. v)
 			end
 		end
-		for _, line in lines do
+		for _, line in onPatchRate(lines) do
 			local rate: any = string.match(line, "%.HazePatch%.Rate=(.*)$")
 			truthy(not rate or tonumber(rate) == 0, what .. ": a patch lit at Normal: " .. line)
 		end
@@ -112,7 +120,7 @@ test("Rave with the hook: RaveRig drives the lasers and the loop once ClubRig yi
 			end
 			truthy(raveLoop > 0 and raveBeam > 0, "RaveRig drove the loop " .. raveLoop .. ", beams " .. raveBeam)
 			-- every beam end at or above its lens (the mock's lenses are level): never below level
-			for _, line in lines do
+			for _, line in onBeamEnd(lines) do
 				local y: any = string.match(line, "Target%.Position=%(%S-,(%S-),")
 				truthy(not y or tonumber(y) >= 0, "a beam below level: " .. line)
 			end
@@ -124,9 +132,9 @@ end)
 test("Rave with the hook: the strobes flash on the beats after a drop, never faster than FLASH_CAP_RATE", function()
 	local function flashes(lines: any, prefix: any): any
 		local starts, lit = {}, { on = false }
-		for _, line in lines do
-			local f: any, v: any =
-				string.match(line, "^(%d+) %S+ " .. prefix .. "Strobe_1%.Lens%.SpotLight%.Brightness=(%S+)")
+		local pattern = "^(%d+) %S+ " .. prefix .. "Strobe_1%.Lens%.SpotLight%.Brightness=(%S+)"
+		for _, line in onStrobe(lines) do
+			local f: any, v: any = string.match(line, pattern)
 			if f then
 				local on = tonumber(v) > 0
 				if on and not lit.on then
@@ -159,7 +167,7 @@ test("FlashBoost: the beat flashes RaveRig starts are brighter; a drop's own fla
 	local ownTo = (4 + RIG_ATTRS.DropTime) * 60
 	local raveTo = (4 + CLIENT.Rave_Rave_FlashBeats * 60 / 120) * 60
 	local own, rave = 0, 0
-	for _, line in writes({ track = TRACK_HARD, tempo = 120 }, { "ClubRig", "RaveRig" }) do
+	for _, line in onStrobe(writes({ track = TRACK_HARD, tempo = 120 }, { "ClubRig", "RaveRig" })) do
 		local f: any, v: any = string.match(line, "^(%d+) %S+ " .. strobe)
 		f, v = tonumber(f), tonumber(v)
 		if f and v > 0 and f >= 4 * 60 then
@@ -174,28 +182,23 @@ test("FlashBoost: the beat flashes RaveRig starts are brighter; a drop's own fla
 	end
 	truthy(own > 0 and rave > 0, "flash frames: own " .. own .. ", rave " .. rave)
 	-- at Normal every flash stays at the strobes' own brightness
-	for _, line in baseWrites({ track = TRACK_CLUB }) do
+	for _, line in onStrobe(baseWrites({ track = TRACK_CLUB })) do
 		local v = tonumber((string.match(line, strobe)))
 		truthy(not v or v == 0 or v == base, "Normal flash " .. tostring(v))
 	end
 end)
 
--- the lines that are not the rave's rig attributes (and, with offTheLoop, not the loop's)
-local function without(lines: { string }, offTheLoop: boolean): { string }
-	local out = {}
-	for _, line in lines do
-		local target: any = string.match(line, "^%d+ %S+ ([^=]+)=")
-		local rave = string.find(target, "@" .. CLIENT.Rave_Own, 1, true)
-			or string.find(target, "@" .. CLIENT.Rave_Yield, 1, true)
-		if not (offTheLoop and isLoop(target)) and not rave then
-			table.insert(out, line)
-		end
-	end
-	return out
+local function isRaveAttribute(target: string): boolean
+	return string.find(target, "@" .. CLIENT.Rave_Own, 1, true) ~= nil
+		or string.find(target, "@" .. CLIENT.Rave_Yield, 1, true) ~= nil
 end
-local function offLoop(lines: { string }): { string }
-	return without(lines, true)
-end
+-- the lines that are not the rave's rig attributes, and those that are not the loop's either
+local offRaveAttributes = targetFilter(function(target: string): boolean
+	return not isRaveAttribute(target)
+end)
+local offLoop = targetFilter(function(target: string): boolean
+	return not isLoop(target) and not isRaveAttribute(target)
+end)
 -- the colour writes the accent changes at Club: the wash's (the heads', the haze's, the pars'), the lasers', the hook's
 -- attribute; the pars' levels stay today's ClubRig's (Kit.ClubLife.Rave.Cones.Enabled off)
 local function colourWrite(target: string): boolean
@@ -211,24 +214,19 @@ local function colourWrite(target: string): boolean
 	) or string.find(target, "@" .. CLIENT.Rave_AccentAttr, 1, true) ~= nil
 end
 -- the lines that are not the cones' (the pars': with Kit's Cones.Enabled RaveRig sets their levels and colours)
-local function offCones(lines: { string }): { string }
-	local out = {}
-	for _, line in lines do
-		if not string.find(string.match(line, "^%d+ %S+ ([^=]+)=") or "", "%.Pars%.") then
-			table.insert(out, line)
-		end
-	end
-	return out
-end
-local function offColour(lines: { string }): { string }
-	local out = {}
-	for _, line in lines do
-		if not colourWrite(string.match(line, "^%d+ %S+ ([^=]+)=") :: string) then
-			table.insert(out, line)
-		end
-	end
-	return out
-end
+local offCones = targetFilter(function(target: string): boolean
+	return string.find(target, "%.Pars%.") == nil
+end)
+local offColour = targetFilter(function(target: string): boolean
+	return not colourWrite(target)
+end)
+-- the loop's own writes (its attributes aside), and the beat flash's attribute
+local onLoopWrite = targetFilter(function(target: string): boolean
+	return isLoop(target) and string.find(target, "@") == nil
+end)
+local onFlash = targetFilter(function(target: string): boolean
+	return string.find(target, "@" .. CLIENT.Rave_Flash, 1, true) ~= nil
+end)
 
 test(
 	"Club: every write off the loop is today's ClubRig's; the loop is RaveRig's (HaloShow), never ClubRig's",
@@ -249,24 +247,25 @@ test(
 					"Club, off the loop, the accent's colours and the cones" .. (reversed and ", reversed" or "")
 				)
 				local raveLoop = 0
-				for _, line in lines do
-					local f: any, who: any, target: any = string.match(line, "^(%d+) (%S+) ([^=]+)=")
-					if isLoop(target) and not string.find(target, "@") then
-						if who == "RaveRig" then
-							raveLoop += 1
-						else
-							truthy(tonumber(f) <= 1, "ClubRig wrote " .. target .. " in frame " .. f)
-						end
+				local loopLines = onLoopWrite(lines)
+				local loopTargets = targetsOf(loopLines)
+				for i, line in loopLines do
+					local target = loopTargets[i]
+					local f: any, who: any = lineHead(line, target)
+					if who == "RaveRig" then
+						raveLoop += 1
+					else
+						truthy(tonumber(f) <= 1, "ClubRig wrote " .. target .. " in frame " .. f)
 					end
-					truthy(not string.find(target, "@" .. CLIENT.Rave_Flash, 1, true), "RaveFlash at Club")
 				end
+				truthy(#onFlash(lines) == 0, "RaveFlash at Club")
 				truthy(raveLoop > 0, "RaveRig lit the loop")
 				truthy(data[w.rig].attrs[CLIENT.Rave_Yield] == CLIENT.Rave_OwnLoop, "ClubRig yields the loop")
 			end
 		end
 		-- a ClubRig without the hook keeps its own show at Club
 		sameLogs(
-			without(writes({ track = TRACK_CLUB }, { "Base", "RaveRig" }), false),
+			offRaveAttributes(writes({ track = TRACK_CLUB }, { "Base", "RaveRig" })),
 			baseWrites({ track = TRACK_CLUB }),
 			"Club, no hook"
 		)
