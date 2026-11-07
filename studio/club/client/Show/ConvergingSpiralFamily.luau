@@ -77,6 +77,10 @@ local RADIAL_BUDGET_DEF = SceneExtras.def(EXTRA.SpiralRadialBudget, RADIAL_BUDGE
 local ROTATION_DEF = SceneExtras.def(EXTRA.SpiralRotation, ROTATION, 0, UNBOUNDED, CLOSED, OPEN)
 local EXTRAS: { ExtraDef } = table.freeze({ FLOOR_SHARE_DEF, RADIAL_BUDGET_DEF, ROTATION_DEF })
 
+-- the rate check's per-sample routes, read once here instead of through RingPath's table on each sample
+local direction = RingPath.direction
+local worstPairShare = RingPath.worstPairShare
+
 -- the scene's path constants: the start and floor radius shares, its turns per period and shrink budget, and the
 -- worst shares of the caps (the scene's fixtures' max) of the rotation alone and of the shrink alone at their full
 -- rates
@@ -111,9 +115,8 @@ local function fixtureShares(
 	for k = 0, RINGS do
 		local rho = floor + (start - floor) * k / RINGS
 		for i = 0, SAMPLES - 1 do
-			local turns = i / SAMPLES
-			rotation = RingPath.worstShare(f, ring, turns, turnRate, rho, 0, rotation)
-			shrink = RingPath.worstShare(f, ring, turns, 0, rho, rhoRate, shrink)
+			local c, s = direction(i / SAMPLES)
+			rotation, shrink = worstPairShare(f, ring, c, s, rho, turnRate, 0, rotation, 0, rhoRate, shrink)
 		end
 	end
 	return rotation, shrink
