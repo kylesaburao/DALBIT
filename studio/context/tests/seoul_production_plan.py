@@ -310,7 +310,7 @@ def test_entrances():
 
 def test_client(data):
     for key in ("Names", "Fixtures", "Zones", "HeadLimits", "HeadRest", "SoundPoints", "Spots", "ArchDomains",
-                "LaserBeams", "LaserMinZ", "Landings"):
+                "LaserBeams", "LaserWall", "Rings"):
         expect(key in data, "client has " + key)
     expect(data.get("LaserBeams") == fixtures.LASER["BEAMS"],
            "client LaserBeams is the laser fan's beam count, got %r" % (data.get("LaserBeams"),))
@@ -324,10 +324,11 @@ def test_client(data):
     zone_keys = {"Id", "Topology", "Center", "HalfExtents", "FocusHeight", "ParentId"}
     expect(all(set(z) == zone_keys for z in data["Zones"]), "zone rows share one shape")
     expect(not has_none(data), "no None in the client table")
-    landings = data["Landings"]
-    expect(len(landings) > 0 and all(set(b) == {"Id", "C", "S", "Yaw", "Limit"} for b in landings),
-           "client landing rows share one shape")
-    expect(all(b["Limit"] > b["C"]["z"] + b["S"]["z"] / 2 for b in landings), "a landing's limit stands over its top")
+    wall = data["LaserWall"]
+    expect(set(wall) == {"R", "Z"} and wall["R"] > 0 and wall["Z"] > 0, "the laser wall has a radius and a height")
+    rings = data["Rings"]
+    expect(len(rings) > 0 and all(set(r) == {"Id", "Centre", "InnerR", "OuterR", "ZMin", "ZMax"} for r in rings),
+           "client ring rows share one shape")
     spots = data["Spots"]
     points = [c["Stand"] for c in spots["Counters"]] + [p for a in spots["Approach"] for p in a["Points"]] + [
         spots["Floor"]["Centre"], spots["Zone"]["Min"], spots["Zone"]["Max"]] + [
