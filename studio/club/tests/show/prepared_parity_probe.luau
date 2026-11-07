@@ -75,6 +75,7 @@ local NATIVE: { [string]: unknown } = {
 	["PreparedTrackTypes"] = require("../../client/PreparedTrackTypes"),
 	["PreparedSceneData"] = require("../../client/PreparedSceneData"),
 	["Show/PreparedShow"] = require("../../client/Show/PreparedShow"),
+	["Show/Laser/LaserHost"] = require("../../client/Show/Laser/LaserHost"),
 	["Show/Comfort"] = require("../../client/Show/Comfort"),
 	["Show/Compositor"] = require("../../client/Show/Compositor"),
 	["Show/Energy"] = require("../../client/Show/Energy"),

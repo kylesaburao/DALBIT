@@ -577,15 +577,14 @@ end)
 local STADIUM = Kit.ShowVenues.hanmadang
 
 test(
-	"the stadium is live: ECLIPSE's Show but its lasers' and its off switches, ECLIPSE's Rave, its Room SeoulRoom, its runners on",
+	"the stadium is live: ECLIPSE's Show but its off switches, ECLIPSE's Rave, its Room SeoulRoom, its runners on",
 	function()
 		eq(Kit.ShowVenues[SeoulRoom.Venue], STADIUM, "SeoulRoom.Venue's entry")
 		for field, value in Kit.ClubLife.Show do
-			if field ~= "Rooms" and field ~= "Lasers" and field ~= "Families" then
+			if field ~= "Families" then
 				assert(rawequal(STADIUM.Show[field], value), "Show." .. field .. " is not Kit.ClubLife.Show's")
 			end
 		end
-		assert(STADIUM.Show.Lasers ~= Kit.ClubLife.Show.Lasers, "the stadium has no laser tuning of its own")
 		local own, eclipse = STADIUM.Show.Families, Kit.ClubLife.Show.Families
 		assert(own ~= eclipse, "the stadium has no off switches of its own")
 		for family, on in eclipse do
@@ -625,65 +624,71 @@ local function rowTime(show: RoomShow.RoomShow): number?
 	return nil
 end
 
-test("the stadium's session compiles a stadium track with no warning and plays heads and lasers in a scene", function()
-	-- the session RaveRigVenue starts for the stadium: its manifest and room over SeoulShowPlan, its Show, its hard
-	-- list, the heads' BASELINE over a bus's levels, the room's drops from the Show's cues; its warnings collected
-	local said: { string } = {}
-	local function collect(message: string)
-		table.insert(said, message)
-	end
-	local manifest = SeoulManifest.build(SeoulShowPlan, Kit)
-	local bus = RaveBuses.new()
-	local source = RaveShow.baselineSource(manifest, function(n: number): (number?, boolean)
-		return bus.heads[n], bus.headWhite[n] == true
-	end, collect)
-	assert(source ~= nil, "no BASELINE source")
-	local session = VenueShow.new({
-		venueId = STADIUM.Id,
-		show = STADIUM.Show,
-		kit = { Detail = Kit.Detail, ClubLife = Kit.ClubLife, Sound = Kit.Sound },
-		manifest = manifest,
-		hardTracks = Kit.Sound.Party[STADIUM.Lists.Hard],
-		tracks = TrackData,
-		baselineSource = source,
-		room = SeoulRoom.build(SeoulShowPlan, Kit, collect),
-		trackCues = RaveShow.showCues(STADIUM.Show.Cues, ClubWarn.new("venues", collect)),
-		warn = collect,
-	})
-	local key = Kit.Sound.Party[STADIUM.Lists.Hard][1]
-	assert(TrackData[key] ~= nil, key .. ": no logged analysis")
-	assert(session.prepare(key, nil, comfort), key .. ": the session doesn't compile it")
-	local track = session.trackOf(key)
-	local room = if track ~= nil then track.room else nil
-	assert(room ~= nil, key .. ": no room show")
-	local at = rowTime(room)
-	assert(at ~= nil, key .. ": no cue with a room row")
-	local scene: ShowTypes.SceneId = ShowNames.SceneId.Orbit
-	local frame = session.step({
-		trackKey = key,
-		songTime = at,
-		duration = nil,
-		comfort = comfort,
-		jumped = false,
-		scene = scene,
-	})
-	eq(session.sceneAt(key, at, scene), scene, "the forced scene")
-	eq(frame.headCount, #manifest.fixtures, "the frame's heads")
-	local aimed, lit = 0, 0
-	for i = 1, frame.headCount do
-		local intent = frame.heads[i]
-		if intent.pan ~= nil and intent.tilt ~= nil then
-			aimed += 1
+test(
+	"the stadium's session compiles a stadium track with no warning and plays heads in a scene, its room's laser rows none",
+	function()
+		-- the session RaveRigVenue starts for the stadium: its manifest and room over SeoulShowPlan, its Show, its hard
+		-- list, the heads' BASELINE over a bus's levels, the room's drops from the Show's cues; its warnings collected
+		local said: { string } = {}
+		local function collect(message: string)
+			table.insert(said, message)
 		end
-		if intent.intensity > 0 then
-			lit += 1
+		local manifest = SeoulManifest.build(SeoulShowPlan, Kit)
+		local bus = RaveBuses.new()
+		local source = RaveShow.baselineSource(manifest, function(n: number): (number?, boolean)
+			return bus.heads[n], bus.headWhite[n] == true
+		end, collect)
+		assert(source ~= nil, "no BASELINE source")
+		local session = VenueShow.new({
+			venueId = STADIUM.Id,
+			show = STADIUM.Show,
+			kit = { Detail = Kit.Detail, ClubLife = Kit.ClubLife, Sound = Kit.Sound },
+			manifest = manifest,
+			hardTracks = Kit.Sound.Party[STADIUM.Lists.Hard],
+			tracks = TrackData,
+			baselineSource = source,
+			room = SeoulRoom.build(SeoulShowPlan, Kit, collect),
+			trackCues = RaveShow.showCues(STADIUM.Show.Cues, ClubWarn.new("venues", collect)),
+			warn = collect,
+		})
+		local key = Kit.Sound.Party[STADIUM.Lists.Hard][1]
+		assert(TrackData[key] ~= nil, key .. ": no logged analysis")
+		assert(session.prepare(key, nil, comfort), key .. ": the session doesn't compile it")
+		local track = session.trackOf(key)
+		local room = if track ~= nil then track.room else nil
+		assert(room ~= nil, key .. ": no room show")
+		local at = rowTime(room)
+		assert(at ~= nil, key .. ": no cue with a room row")
+		local scene: ShowTypes.SceneId = ShowNames.SceneId.Orbit
+		local frame = session.step({
+			trackKey = key,
+			songTime = at,
+			duration = nil,
+			comfort = comfort,
+			jumped = false,
+			scene = scene,
+		})
+		eq(session.sceneAt(key, at, scene), scene, "the forced scene")
+		eq(frame.headCount, #manifest.fixtures, "the frame's heads")
+		local aimed, lit = 0, 0
+		for i = 1, frame.headCount do
+			local intent = frame.heads[i]
+			if intent.pan ~= nil and intent.tilt ~= nil then
+				aimed += 1
+			end
+			if intent.intensity > 0 then
+				lit += 1
+			end
 		end
+		assert(aimed > 0 and lit > 0, "the scene's heads aim and light (" .. aimed .. " aimed, " .. lit .. " lit)")
+		local lasers = VenueStep.lasers(frame)
+		assert(
+			lasers == nil or #lasers == 0,
+			"the room's laser rows draw nothing: the laser engine draws the stadium's lasers"
+		)
+		eq(#said, 0, "warnings (" .. table.concat(said, "; ") .. ")")
 	end
-	assert(aimed > 0 and lit > 0, "the scene's heads aim and light (" .. aimed .. " aimed, " .. lit .. " lit)")
-	local lasers = VenueStep.lasers(frame)
-	assert(lasers ~= nil and #lasers > 0, "the room plays its lasers")
-	eq(#said, 0, "warnings (" .. table.concat(said, "; ") .. ")")
-end)
+)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
