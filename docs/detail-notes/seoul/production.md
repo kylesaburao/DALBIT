@@ -154,9 +154,9 @@ Kit.Sound.PlacedZoneAttribute is set; the roll-off comes from the Placed row (b3
   strip run's Models index and its stable run id. SeoulProduction.luau applies VenueNames' Tag.Rig and Attr.Venue to the
   rig and Tag.Fixture, Attr.Run and Attr.Venue to each run (SeoulShow's row form); the plan carries no show names.
 - LED white strips (built steadily lit, driven by the stadium's show through StadiumStrips): one strip per ring piece on
-  each of the three rings' outer faces, one run for a ring's pieces in one sector (`seoul_production_strips.runs`), run id = fixture id `house.rigging.led_strip.NNN` (family
+  each of the five rings' outer faces (0.6 deep, 1.2 tall, on the band's mid height), one run for a ring's pieces in one sector (`seoul_production_strips.runs`), run id = fixture id `house.rigging.led_strip.NNN` (family
   LedStrip, by ring then sector), each run a model `LedStripNNN` under the Rig's `led` group; each strip part carries
-  ShowDomain (the run id) and ShowSample (1..n clockwise).
+  ShowDomain (the run id) and ShowSample (1..n clockwise). Where a PA carrier crosses a strip (the secondary ring) the strip is cut round it, STRIP_BREAK_CLEAR each side; a piece cut in two keeps one ShowSample on both parts, so samples and runs are one per piece.
 - `ArchDomains`: one row per run `{ id, group ("sector.<n>"), topology "path", sampleCount, origin 0, direction 1, radius (ring
   mid radius over the production ring's) }`, shaped for RoomTypes.ArchDomain; also in SeoulShowPlan.Production. A
   client maps samples through the ShowDomain/ShowSample attributes (Parts indices are not stable across regenerations).

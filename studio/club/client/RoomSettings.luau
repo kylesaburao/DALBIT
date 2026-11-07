@@ -45,7 +45,14 @@ type EventSequence = RoomTypes.EventSequence
 
 -- one scene's rows as Kit writes them (Show/RoomNames' values as strings)
 export type RowInput = {
-	laser: { look: string, relationship: string, periodBeats: number, activeShare: number },
+	laser: {
+		look: string,
+		relationship: string,
+		periodBeats: number,
+		activeShare: number,
+		rapid: RoomTypes.LaserRapid?,
+		calm: boolean?,
+	},
 	arch: { field: string, intensity: number, periodBeats: number },
 	atmosphere: { preset: string, multiplier: number, responseSeconds: number },
 	events: { jets: string, confetti: string, sparks: string },
@@ -165,7 +172,14 @@ local function rowOf(r: RowInput): RoomRow?
 		return nil
 	end
 	return {
-		laser = { look = look, relationship = rel, periodBeats = l.periodBeats, activeShare = l.activeShare },
+		laser = {
+			look = look,
+			relationship = rel,
+			periodBeats = l.periodBeats,
+			activeShare = l.activeShare,
+			rapid = l.rapid,
+			calm = l.calm,
+		},
 		arch = { field = field, intensity = a.intensity, periodBeats = a.periodBeats },
 		atmosphere = { preset = preset, multiplier = at.multiplier, responseSeconds = at.responseSeconds },
 		events = { jets = jets, confetti = confetti, sparks = sparks },

@@ -18,8 +18,11 @@ KIT = """-- the fixture's Kit
 local Plan = require(script.Parent.Plan)
 local Kit = {}
 local SHARED = 4
+local BASE = 5
+local DOUBLED = BASE * 2
 
 Kit.Alpha = {
+	-- a note on Alpha
 	Value = 1,
 	Nested = {
 		Deep = 2,
@@ -38,6 +41,24 @@ Kit.Delta = {
 	FromAlpha = Kit.Alpha.Value,
 }
 
+Kit.Epsilon = {
+	Doubled = DOUBLED,
+	List = {
+		7,
+		8,
+	},
+}
+
+Kit.Zeta = {
+	Twice = Kit.Delta.FromAlpha * 2,
+}
+
+do
+	Kit.Eta = table.freeze({
+		InDo = 9,
+	})
+end
+
 function Kit.helper(x)
 	return x
 end
@@ -49,6 +70,12 @@ READS_ALPHA = "studio/a/tests/reads_alpha.luau"
 READS_BETA = "studio/a/tests/reads_beta.luau"
 READS_GAMMA = "studio/a/tests/reads_gamma.luau"
 READS_DELTA = "studio/a/tests/reads_delta.luau"
+READS_DEEP = "studio/a/tests/reads_deep.luau"
+READS_DOUBLED = "studio/a/tests/reads_doubled.luau"
+READS_EPSILON_BLOCK = "studio/a/tests/reads_epsilon_block.luau"
+READS_TWICE = "studio/a/tests/reads_twice.luau"
+READS_IN_DO = "studio/a/tests/reads_in_do.luau"
+READS_ETA_BLOCK = "studio/a/tests/reads_eta_block.luau"
 NAMES_NOTHING = "studio/a/tests/names_nothing.luau"
 TRANSITIVE = "studio/b/tests/transitive.luau"
 NO_KIT = "studio/c/tests/no_kit.luau"
@@ -61,6 +88,12 @@ FILES = {
     READS_BETA: "local Kit = ...\nprint(Kit.Beta.Other)\n",
     READS_GAMMA: "local Kit = ...\nprint(Kit.Gamma.FromShared)\n",
     READS_DELTA: "local Kit = ...\nprint(Kit.Delta.FromAlpha)\n",
+    READS_DEEP: "local Kit = ...\nprint(Kit.Alpha.Nested.Deep)\n",
+    READS_DOUBLED: "local Kit = ...\nprint(Kit.Epsilon.Doubled)\n",
+    READS_EPSILON_BLOCK: "local Kit = ...\nfor _, v in Kit.Epsilon do print(v) end\n",
+    READS_TWICE: "local Kit = ...\nprint(Kit.Zeta.Twice)\n",
+    READS_IN_DO: "local Kit = ...\nprint(Kit.Eta.InDo)\n",
+    READS_ETA_BLOCK: "local Kit = ...\nfor _, v in Kit.Eta do print(v) end\n",
     NAMES_NOTHING: "local Kit = ...\nprint(Kit)\n",
     TRANSITIVE: 'local Mid = require("../Mid")\nprint(Mid)\n',
     "studio/b/Mid.luau": "return require(script.Parent.Leaf)\n",
@@ -75,12 +108,18 @@ SUITES = [
     ("a/tests/reads_beta.luau", BUNDLE + READS_BETA + " kit"),
     ("a/tests/reads_gamma.luau", BUNDLE + READS_GAMMA + " kit"),
     ("a/tests/reads_delta.luau", BUNDLE + READS_DELTA + " kit"),
+    ("a/tests/reads_deep.luau", BUNDLE + READS_DEEP + " kit"),
+    ("a/tests/reads_doubled.luau", BUNDLE + READS_DOUBLED + " kit"),
+    ("a/tests/reads_epsilon_block.luau", BUNDLE + READS_EPSILON_BLOCK + " kit"),
+    ("a/tests/reads_twice.luau", BUNDLE + READS_TWICE + " kit"),
+    ("a/tests/reads_in_do.luau", BUNDLE + READS_IN_DO + " kit"),
+    ("a/tests/reads_eta_block.luau", BUNDLE + READS_ETA_BLOCK + " kit"),
     ("a/tests/names_nothing.luau", BUNDLE + NAMES_NOTHING + " kit"),
     ("b/tests/transitive.luau", "luau " + TRANSITIVE),
     ("c/tests/no_kit.luau", "luau " + NO_KIT),
     ("d/tests/globs.py", "python3 " + GLOB_DRIVER),
 ]
-KIT_TAKERS = {name for name, _ in SUITES[:5]}
+KIT_TAKERS = {name for name, cmd in SUITES if cmd.endswith(" kit")}
 
 
 def line_of(needle):
@@ -101,6 +140,16 @@ def picks(tree, changed, change=None):
     return {p.name: p.tier for p in result.picks}, result
 
 
+def wider_names(result):
+    return {p.name for p in result.wider}
+
+
+def old_new(old_needle, new_needle=None):
+    """A KitChange of the fixture's old side at old_needle and its new side at new_needle (None: a deletion there)."""
+    new_range = (line_of(new_needle), 1) if new_needle is not None else (line_of(old_needle), 0)
+    return kit_map.merge(kit_map.kit_change(KIT, [(line_of(old_needle), 1)]), kit_map.kit_change(KIT, [new_range]))
+
+
 def main():
     with tempfile.TemporaryDirectory() as root:
         for path, text in FILES.items():
@@ -111,14 +160,14 @@ def main():
         tree = ws.Tree(root, list(FILES))
 
         change = kit_map.kit_change(KIT, [(line_of("Other = 3"), 1)])
-        got, _ = picks(tree, [KIT_PATH], change)
+        got, result = picks(tree, [KIT_PATH], change)
         check("a Kit hunk lists a reader by field, or a change to one block runs every Kit reader",
               got.get("a/tests/reads_beta.luau") == ws.TIER_KIT, got)
         check("a Kit hunk leaves out a suite that doesn't name the block, or the helper suggests everything",
               "a/tests/reads_alpha.luau" not in got and "a/tests/reads_gamma.luau" not in got, got)
         check("a suite that takes no Kit isn't listed for a Kit hunk", "c/tests/no_kit.luau" not in got, got)
-        check("a Kit reader naming no block is listed for every hunk, or a suite passing Kit whole is left out",
-              "a/tests/names_nothing.luau" in got, got)
+        check("a Kit reader naming no block is on the wider line for a key's hunk, or a suite passing Kit whole is lost",
+              "a/tests/names_nothing.luau" not in got and "a/tests/names_nothing.luau" in wider_names(result), result.wider)
 
         change = kit_map.kit_change(KIT, [(line_of("return Kit"), 1)])
         got, _ = picks(tree, [KIT_PATH], change)
@@ -139,9 +188,61 @@ def main():
               "a/tests/reads_delta.luau" in got and "a/tests/reads_alpha.luau" in got, got)
 
         change = kit_map.kit_change(KIT, [(line_of("Deep = 2"), 1)])
-        got, _ = picks(tree, [KIT_PATH], change)
+        got, result = picks(tree, [KIT_PATH], change)
         check("a changed key doesn't spread to a block reading another key, or one field reaches every block",
-              "a/tests/reads_alpha.luau" in got and "a/tests/reads_delta.luau" not in got, got)
+              "a/tests/reads_delta.luau" not in wider_names(result), result.wider)
+
+        check("a key edit lists a reader naming it and leaves out a block reader that doesn't, or a one-field edit "
+              "suggests the whole block",
+              "a/tests/reads_deep.luau" in got and "a/tests/reads_alpha.luau" not in got
+              and "a/tests/reads_alpha.luau" in wider_names(result), got)
+        lines = ws.report_lines(result)
+        check("a key edit's second line is the wider set with its own command, or the block's readers can't be reached",
+              lines[0].endswith(ws.ONLY + " a/tests/reads_deep.luau")
+              and lines[1].startswith("wider, if the field is read generically: %d suites: " % len(result.wider))
+              and ws.ONLY + " a/tests/reads_alpha.luau" in lines[1], lines[:2])
+
+        change = kit_map.kit_change(KIT, [(line_of("Value = 1"), 1)])
+        got, result = picks(tree, [KIT_PATH], change)
+        check("derivation through a Kit line lists the derived keys' readers, transitively, or a computed field's "
+              "reader is left out",
+              "a/tests/reads_delta.luau" in got and "a/tests/reads_twice.luau" in got
+              and "a/tests/reads_beta.luau" not in got, got)
+
+        change = kit_map.kit_change(KIT, [(line_of("local BASE"), 1)])
+        got, result = picks(tree, [KIT_PATH], change)
+        check("derivation through a top-level local lists the key it reaches, or a value set by a local loses its reader",
+              "a/tests/reads_doubled.luau" in got and "a/tests/reads_epsilon_block.luau" not in got
+              and "a/tests/reads_beta.luau" not in got, got)
+
+        got, result = picks(tree, [KIT_PATH], kit_map.kit_change(KIT, [(line_of("InDo = 9"), 1)]))
+        check("a key in a table a `do` writes to Kit is attributed, or a Kit table inside `do` never narrows",
+              "a/tests/reads_in_do.luau" in got and "a/tests/reads_eta_block.luau" not in got
+              and "a/tests/reads_eta_block.luau" in wider_names(result), got)
+
+        block_set, _ = picks(tree, [KIT_PATH], kit_map.KitChange(frozenset({"Epsilon"}), frozenset(), False,
+                                                                frozenset(), False, frozenset()))
+        got, result = picks(tree, [KIT_PATH], old_new("\t\t7,", "\t\t8,"))
+        check("an array element falls back to the block set with no wider line, or a read of the list is missed",
+              got == block_set and "a/tests/reads_epsilon_block.luau" in got and result.wider == [], got)
+        got, result = picks(tree, [KIT_PATH], kit_map.kit_change(KIT, [(line_of("return x"), 1)]))
+        check("a function body falls back to the block set, or the function's callers are missed",
+              not kit_map.narrows(kit_map.kit_change(KIT, [(line_of("return x"), 1)])) and result.wider == [], got)
+        check("a renamed block falls back to the block set, or its old name's readers are missed",
+              not kit_map.narrows(old_new("Kit.Beta = {", "Kit.Gamma = {")), old_new("Kit.Beta = {", "Kit.Gamma = {"))
+
+        got, result = picks(tree, [KIT_PATH], kit_map.kit_change(KIT, [(line_of("a note on Alpha"), 1)]))
+        check("a comment-only hunk lists its block as before, or a comment edit changes what's suggested",
+              "a/tests/reads_alpha.luau" in got and "a/tests/reads_beta.luau" not in got and result.wider == [], got)
+        mixed = kit_map.kit_change(KIT, [(line_of("a note on Alpha"), 1), (line_of("Other = 3"), 1)])
+        got, _ = picks(tree, [KIT_PATH], mixed)
+        check("a comment-only hunk beside a key's hunk still lists its block, or that hunk loses its treatment",
+              kit_map.narrows(mixed) and "a/tests/reads_alpha.luau" in got and "a/tests/reads_beta.luau" in got
+              and "a/tests/reads_gamma.luau" not in got, got)
+
+        deleted = old_new("Other = 3")
+        check("a deleted key's empty new side leaves the deletion attributed, or the line beside it forces a fallback",
+              kit_map.narrows(deleted) and deleted.fields == {"Other"}, deleted)
 
         got, _ = picks(tree, ["studio/b/Leaf.luau"])
         check("a transitive require is found (a relative one, then script.Parent), or a shared module's reader is left out",

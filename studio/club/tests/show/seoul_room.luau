@@ -168,6 +168,63 @@ local TOWER_ROWS = SeoulPlan.Towers.ArchDomains
 local RIG = #P.ArchDomains
 local PATHS = RIG + #TOWER_ROWS -- the rig's and the towers' domains, ahead of the two rings
 
+-- each pylon's towers given and the laser rows' Wall and Speaker places, checked against perTower
+local function checkTowers(projectors: { RoomTypes.Projector }, perTower: number)
+	local byId: { [string]: RoomTypes.Projector } = {}
+	for _, p in projectors do
+		byId[p.id] = p
+	end
+	local aims = P.Names.LaserAim
+	local places: { [number]: number } = {}
+	local drawn = 0
+	for _, row in laserRows() do
+		local p = byId[row.BindingKey]
+		local place = 0
+		if row.Aim == aims.Wall or row.Aim == aims.Speaker then
+			place = (places[row.Pylon] or 0) + 1
+			places[row.Pylon] = place
+		end
+		local draws = place >= 1 and place <= perTower
+		eq(p.tower, if draws then row.Pylon else nil, row.BindingKey .. "'s tower")
+		eq(p.rayCount, P.LaserBeams, row.BindingKey .. "'s beams")
+		drawn += if draws then 1 else 0
+	end
+	eq(drawn, perTower * #P.Pylons, "the lasers that draw a shape")
+end
+
+test("the quiet scenes are calm rows, off the hard scenes' rapid, and rapid_fire mirrors", function()
+	local calm = { "Void", "Nocturne", "Afterglow", "Rest", "Orbit" }
+	local isCalm: { [string]: boolean } = {}
+	for _, scene in calm do
+		isCalm[scene] = true
+	end
+	local show = Kit.ShowVenues.hanmadang.Show
+	for scene, row in show.Rooms do
+		eq(row.laser.calm == true, isCalm[scene] == true, scene .. "'s calm")
+		if isCalm[scene] == true then
+			eq(row.laser.rapid, nil, scene .. "'s rapid")
+		end
+	end
+	eq(show.Lasers.patterns.fireRelationship, RoomNames.Relationship.Mirrored, "rapid_fire's relationship")
+end)
+
+test("tower shapes: Kit's perTower of each tower's Wall and Speaker lasers draw, one value moves it", function()
+	local show = Kit.ShowVenues.hanmadang.Show
+	checkTowers(ROOM.lasers.projectors, show.TowerShapes.perTower)
+	-- the same Kit with every one of a tower's four
+	local shapes = table.clone(show.TowerShapes)
+	shapes.perTower = 4
+	local nextShow = table.clone(show)
+	nextShow.TowerShapes = shapes
+	local nextVenue = table.clone(Kit.ShowVenues.hanmadang)
+	nextVenue.Show = nextShow
+	local venues = table.clone(Kit.ShowVenues)
+	venues.hanmadang = nextVenue
+	local nextKit: any = table.clone(Kit)
+	nextKit.ShowVenues = venues
+	checkTowers(SeoulRoom.build(SeoulPlan, nextKit, collect).lasers.projectors, shapes.perTower)
+end)
+
 test("the domains are the ArchDomains rows, the tower rows, then the bars' ring, then the reveals'", function()
 	local domains = ROOM.arch.domains
 	eq(#domains, PATHS + 2, "domains")
