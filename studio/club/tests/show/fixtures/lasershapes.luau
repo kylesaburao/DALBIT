@@ -10,9 +10,8 @@
 --                    -- Rig.Aims for the new sets
 --   ECLIPSE today    -- the stacks (Plan.CLUB_LASERS), the only live set, and the fixture's anchors
 --   ECLIPSE built    -- the stacks and the fixture's booth and wall sets, every set live
--- ECLIPSE's emitters are built here from the plan's tuples until RigRows has ECLIPSE's adapter (b1): a stack's lens where
--- Build places it (stackLens, the same sum Kit's ECLIPSE rig checks against the clearance band) facing the floor's
--- centre; a partner the same set's emitter nearest the mirror image (Kit's Across rule); clusters the set, or a wall's
+-- ECLIPSE's emitters are built here from the plan's tuples until RigRows has ECLIPSE's adapter (b1): a stack's lens at
+-- Kit's Rig stacks set's Lens (where Build places it) facing the floor's centre; a partner the same set's emitter nearest the mirror image (Kit's Across rule); clusters the set, or a wall's
 -- face.
 local Fixture = require("./laserrig")
 local LaserAimWorld = require("../../../client/Show/Laser/LaserAimWorld")
@@ -136,12 +135,6 @@ local function stadiumCases(Kit: any, warn: (string, string?) -> ()): { Case }
 	return { case("stadium today", true, today, rig), case("stadium built", false, built, builtRig) }
 end
 
--- a stack's lens over the club's floor, as Build places it (Club.laser on a speaker stack's top over the DJ plinth: the
--- base's yoke plate, then half the emitter)
-local function stackLens(Kit: any, Plan: any): number
-	return Plan.DJ_PLINTH + Plan.SPEAKER_H + Kit.Detail.HEAD_YOKE_T + Kit.Detail.LASER_H / 2
-end
-
 -- ECLIPSE's emitters from the plan's tuples (the header)
 local function eclipseEmitters(Kit: any, Plan: any): { Emitter }
 	local names: RigTypes.KitNames = Kit.LaserRigNames
@@ -164,7 +157,8 @@ local function eclipseEmitters(Kit: any, Plan: any): { Emitter }
 			stage = s.Stage,
 		})
 	end
-	local lens = stackLens(Kit, Plan)
+	local lens = rig.Sets[names.Set.Stacks].Lens
+	assert(lens ~= nil, "lasershapes: Kit's ECLIPSE Rig has no stacks Lens")
 	for k, t in Plan.CLUB_LASERS do
 		local x, y = t[TUPLE.X], t[TUPLE.Y]
 		local yaw = math.atan2(floor[TUPLE.Y] - y, floor[TUPLE.X] - x)
