@@ -44,6 +44,12 @@ b11's CPU-s below are one run each on a loaded machine and quote as rough. A bas
   - `run_compiler` reports a failed child's own error text over any unparsable record, confirmed with a fake runner; a real bad `HeadRange` generation wasn't run.
   - `instantRates`, `worldRates` and `RingPath.share` moved to `tests/show/rate_reference.luau`, an independent reference with its own copy of the rate math; assertions unchanged (63 and 42).
 
+- 8024fdcf (b13), `PathRate`'s per-sample path: one call per sample, written out in `worstShare` with its operand order, and the cone asked only of a share above worst. `flash_probe` back to back: native 8.12 to 6.21 (load 11 to 14) and 11.21 to 8.21 (load 23 to 28); plain 30.57 to 23.17 (load 31 to 33) and 30.10 to 21.75 (load 23 to 26); output identical. Numerics changed only the manifest and Index's digest lines. PROOFS SAME on plain, GOLDEN SAME, 56 of 56 focused suites, gate included. The other compile suites and a whole plain generation weren't timed. Aim stays the only owner of its footprint formula (the director).
+
+## Latest profile
+
+Plain, main 8024fdcf, one run each, percentages only. Numerics: `levelShares` 65% inclusive, `PathRate.worstShare` 34% self, `Orbit.shareAt` 8%, `footprintXZ` 7%, `ShowCompile.forced` 44% inclusive. `prepared_parity_repertoire`: `levelShares` 54%, compare 39%, both inclusive.
+
 ## Ruled out
 
 - Lazy rate shares: 88 to 100% of computed share tables are read.
@@ -61,14 +67,14 @@ Everyday suites run `-O2 --codegen`; each delivery's final numerics generation a
 
 Worktrees under `<scratchpad>/b13/`, branches `b13-*`:
 
-- `b13-hot` (`hot/`): `PathRate`'s per-sample path. Needs numerics, proofs and `rave_golden` at landing.
 - `b13-ravemock` (`ravemock/`): the rave mock's write log. Needs `rave_golden` at landing.
+- `b13-raveshow` (`raveshow/`): `rave_show`'s calm test shares the every-head test's ECLIPSE adapter, if that's a few lines. The route through `deps.numerics` is out: those tests would stop exercising the real compile.
 
 Tools in `<scratchpad>/b13/`: `compare_cpu.py`, `compare_cpu_rave.py`, `land.sh`, `fold.sh`. `exp/` is instrumented, never profile it. `hotbase/` is an unchanged tree at 4ce1c390.
 
 ## Next
 
-Land those two; re-profile; a test-side route for `rave_show`'s repeated compiles if it's cheap; then the review loop (a new `reviewer` each round, brief 48).
+Land those two, then the review loop (a new `reviewer` each round, brief 48), without waiting for further micro-fixes.
 
 ## Open
 
