@@ -282,7 +282,7 @@ test("Kit, live: the HANMADANG group after Moonlight's floors, its two chips in 
 	eq(stadium.label, "HANMADANG", "its sub-heading")
 	eq(#stadium.chips, 2, "two chips")
 	eq(stadium.chips[1].key, FLOOR_KEY, "the floor's key")
-	eq(stadium.chips[1].label, "STADIUM FLOOR", "the floor's chip")
+	eq(stadium.chips[1].label, "FLOOR", "the floor's chip")
 	eq(stadium.chips[2].key, ENTRY_KEY, "the entry's key")
 	eq(stadium.chips[2].label, "MAIN ENTRY", "the entry's chip")
 	for _, chip in stadium.chips do
