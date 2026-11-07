@@ -39,19 +39,16 @@ local BUILT_LENS = mock.BUILT_LENS
 local withShow = mock.withShow
 local ROOM_OFF = mock.ROOM_OFF
 local ROOM_ON = mock.ROOM_ON
-local world = mock.world
-local run = mock.run
-local DT = mock.DT
-local play = mock.play
+local world, run = mock.world, mock.run
+local DT, play = mock.DT, mock.play
 local FRAMES = mock.FRAMES
-local writes = mock.writes
+local writes, once = mock.writes, mock.once
 local sameLogs = mock.sameLogs
 local withHeads = mock.withHeads
 local byFrame = mock.byFrame
 local isLoop = mock.isLoop
-local targetFilter = RaveRoblox.targetFilter
-local targetsOf = RaveRoblox.targetsOf
-local lineHead = RaveRoblox.lineHead
+local targetFilter, keepAny = RaveRoblox.targetFilter, RaveRoblox.keepAny
+local targetsOf, lineHead = RaveRoblox.targetsOf, RaveRoblox.lineHead
 local memoTarget = RaveRoblox.memoTarget
 -- a pit patch's rate writes, ClubRig and RaveRig's beam colours, and RaveRig's Rave_Own asks
 local isPatchRate = memoTarget(function(target: string): boolean
@@ -277,8 +274,6 @@ test(
 			violets += has.violet and 1 or 0
 		end
 		truthy(reds > 0 and violets > 0, "the run showed red " .. reds .. " and violet " .. violets .. " frames")
-		do
-		end
 		for f, targets in byFrame(lines) do
 			for target, who in targets do
 				truthy(not (who.ClubRig and who.RaveRig), "frame " .. f .. ": both wrote " .. target)
@@ -306,7 +301,6 @@ test(
 )
 
 test("Club: the lasers take the phrase's accent, toned, never blue, changing only with it", function()
-	local lines = writes({ track = TRACK_CLUB, tempo = 128 }, { "ClubRig", "RaveRig" })
 	local function rgb(text: any)
 		local r: any, g: any, b: any = string.match(text, "RGB%(([^,]+),([^,]+),([^)]+)%)")
 		return tonumber(r), tonumber(g), tonumber(b)
@@ -316,6 +310,7 @@ test("Club: the lasers take the phrase's accent, toned, never blue, changing onl
 		return string.find(target, "@" .. CLIENT.Rave_AccentAttr .. "$") ~= nil
 			or string.find(target, "Beam%.Color$") ~= nil
 	end)
+	local lines = writes({ track = TRACK_CLUB, tempo = 128 }, { "ClubRig", "RaveRig" }, nil, onAccentOrBeam)
 	for _, line in onAccentOrBeam(lines) do
 		local f: any, target: any, value: any = string.match(line, "^(%d+) %S+ ([^=]+)=(.*)$")
 		f = tonumber(f)
@@ -344,7 +339,7 @@ test("no hook: RaveRig writes the lasers and the loop after today's ClubRig each
 			and (string.find(target, "Halo") ~= nil or string.find(target, "Corona") ~= nil)
 	end)
 	for _, reversed in { false, true } do
-		local lines = writes({ track = TRACK_HARD }, { "Base", "RaveRig" }, reversed)
+		local lines = writes({ track = TRACK_HARD }, { "Base", "RaveRig" }, reversed, onLoopName)
 		-- the last writer of each loop and beam property in each frame past HookWait is RaveRig
 		local last = {}
 		for _, line in onLoopName(lines) do
@@ -416,13 +411,14 @@ test(
 	end
 )
 
--- a run of the hooked ClubRig with RaveRig, the lenses checked every frame
+-- a run of the hooked ClubRig with RaveRig, the lenses checked every frame; its log the lens colours alone
+local onLensColour = RaveRoblox.onTarget("%.Lasers%.%S-%.Lens%.Color$")
 local function lensRun(opts: any, reversed: boolean?)
 	local w = world(opts)
 	run(w, reversed and "RaveRig" or "ClubRig", reversed and raveSrc or rigSrc)
 	run(w, reversed and "ClubRig" or "RaveRig", reversed and rigSrc or raveSrc)
 	local check, seen = lensCheck(w)
-	openLog()
+	openLog(onLensColour)
 	play(w, 0, FRAMES, false, check)
 	local lines = closeLog()
 	return seen, lines, w
@@ -454,7 +450,6 @@ test(
 						seen.colours[blue] and next(seen.colours, (next(seen.colours))) == nil,
 						what .. ": not the built blue"
 					)
-					local onLensColour = RaveRoblox.onTarget("%.Lasers%.%S-%.Lens%.Color$")
 					for _, line in onLensColour(lines) do
 						truthy(
 							not string.find(line, "%.Lasers%.%S-%.Lens%.Color="),
@@ -482,6 +477,9 @@ test("the silhouette haze: its patches lit at Club, Rave and Event, never violet
 	local function family(r: number, b: number): string?
 		return r > b + 1e-6 and "red" or b > r + 1e-6 and "violet" or nil
 	end
+	local isWashColour = memoTarget(function(target: string): boolean
+		return string.find(target, "%.Wash%.[^=]*%.Color$") ~= nil
+	end)
 	local HAZE_RUNS: { any } = {
 		{ track = TRACK_CLUB, tempo = 128 },
 		{ track = TRACK_HARD, tempo = 120 },
@@ -489,7 +487,7 @@ test("the silhouette haze: its patches lit at Club, Rave and Event, never violet
 	}
 	for _, opts in HAZE_RUNS do
 		local what = opts.track .. (opts.event and " event" or "")
-		local lines = writes(opts, { "ClubRig", "RaveRig" })
+		local lines = writes(opts, { "ClubRig", "RaveRig" }, nil, keepAny(isWashColour, isPatchRate))
 		local now: any, seen, lit, last = {}, {}, false, nil
 		local function check(f: any)
 			local fam = {}
@@ -501,9 +499,6 @@ test("the silhouette haze: its patches lit at Club, Rave and Event, never violet
 			end
 			truthy(not (fam.red and fam.violet), what .. ": violet and red together in the haze at frame " .. f)
 		end
-		local isWashColour = memoTarget(function(target: string): boolean
-			return string.find(target, "%.Wash%.[^=]*%.Color$") ~= nil
-		end)
 		local written = targetsOf(lines)
 		for i, line in lines do
 			local f: any, target: any, r: any, b: any
@@ -580,13 +575,13 @@ local ROOM_LEVELS = {
 	{ track = TRACK_HARD, tempo = 120 },
 	{ track = TRACK_CLUB, event = true },
 }
-local function roomRun(base: any, families: any, scene: string?, frames: any)
+local function roomRun(base: any, families: any, scene: string?, frames: any, keep: any?)
 	local opts = table.clone(base)
 	opts.kit, opts.scene, opts.frames = withShow({ Families = families }), scene, frames
 	local w = world(opts)
 	run(w, "ClubRig", rigSrc)
 	run(w, "RaveRig", raveSrc)
-	openLog()
+	openLog(keep)
 	play(w, 0, ROOM_FRAMES)
 	local out = closeLog()
 	return out, w
@@ -594,6 +589,11 @@ end
 -- the lines on the lasers or the loop
 local lasersAndLoop = targetFilter(function(target: string): boolean
 	return isLoop(target) or string.find(target, "%.Lasers%.") ~= nil
+end)
+-- the families-off runs several tests read: BASELINE whole, and any other scene's lasers, loop and asks
+local READ_SCENE = keepAny(lasersAndLoop, onOwn)
+local roomOff = once(function(base: any, scene: string)
+	return roomRun(base, ROOM_OFF, scene, nil, if scene == ShowNames.SceneId.Baseline then nil else READ_SCENE)
 end)
 -- whether RaveRig asked a scope (the Rave_Own attribute's value) in the lines
 local function asked(lines: { string }, scope: string): boolean
@@ -607,7 +607,7 @@ end
 
 test("room: BASELINE with the families on is today's code, write for write, at Club, Rave and Event", function()
 	for _, base in ROOM_LEVELS do
-		local off = roomRun(base, ROOM_OFF, ShowNames.SceneId.Baseline)
+		local off = roomOff(base, ShowNames.SceneId.Baseline)
 		local on = roomRun(base, ROOM_ON, ShowNames.SceneId.Baseline)
 		sameLogs(on, off, "BASELINE, " .. base.track .. (if base.event then ", Event" else ""))
 	end
@@ -615,8 +615,8 @@ end)
 
 test("room: with the families off the lasers and the loop are today's in any scene", function()
 	for _, base in ROOM_LEVELS do
-		local baseline = roomRun(base, ROOM_OFF, ShowNames.SceneId.Baseline)
-		local orbit = roomRun(base, ROOM_OFF, ShowNames.SceneId.Orbit)
+		local baseline = roomOff(base, ShowNames.SceneId.Baseline)
+		local orbit = roomOff(base, ShowNames.SceneId.Orbit)
 		sameLogs(lasersAndLoop(orbit), lasersAndLoop(baseline), "families off, " .. base.track)
 	end
 end)
@@ -625,8 +625,12 @@ test(
 	"room: a scene with a row drives the lasers and the loop; at Club RaveRig asks Rave_OwnAll and never flashes",
 	function()
 		for _, base in ROOM_LEVELS do
-			local today = roomRun(base, ROOM_OFF, ShowNames.SceneId.Orbit)
-			local room = roomRun(base, ROOM_ON, ShowNames.SceneId.Orbit)
+			local flashMark = "@" .. CLIENT.Rave_Flash
+			local onFlash = targetFilter(function(target: string): boolean
+				return string.sub(target, -#flashMark) == flashMark
+			end)
+			local today = roomOff(base, ShowNames.SceneId.Orbit)
+			local room = roomRun(base, ROOM_ON, ShowNames.SceneId.Orbit, nil, keepAny(READ_SCENE, onFlash))
 			local a, b = lasersAndLoop(room), lasersAndLoop(today)
 			local same = #a == #b
 			for i = 1, math.min(#a, #b) do
@@ -639,10 +643,6 @@ test(
 					asked(today, CLIENT.Rave_OwnLoop) and not asked(today, CLIENT.Rave_OwnAll),
 					"Club today: not the loop"
 				)
-				local flashMark = "@" .. CLIENT.Rave_Flash
-				local onFlash = targetFilter(function(target: string): boolean
-					return string.sub(target, -#flashMark) == flashMark
-				end)
 				for _, line in onFlash(room) do
 					local value: any = string.match(line, "@" .. CLIENT.Rave_Flash .. "=(%S+)$")
 					truthy(value == nil or value == "false", "a beat flash at Club")
@@ -662,7 +662,8 @@ test(
 		local w = world(opts)
 		run(w, "ClubRig", rigSrc)
 		run(w, "RaveRig", raveSrc)
-		openLog()
+		local onBeamEnabled = RaveRoblox.onTarget("%.Lasers%..-%.Beam%.Enabled$")
+		openLog(keepAny(onOwn, onBeamEnabled))
 		local bus, on, dropped = ClubRave.bus, false, 0
 		play(w, 0, ROOM_FRAMES, false, function()
 			if bus.active then
@@ -676,7 +677,6 @@ test(
 		truthy(dropped == 0, "the cones dropped " .. dropped .. " frames at a scene's turn")
 		truthy(asked(lines, CLIENT.Rave_OwnAll), "Rave_OwnAll never asked")
 		local rave, clubAfter = 0, 0
-		local onBeamEnabled = RaveRoblox.onTarget("%.Lasers%..-%.Beam%.Enabled$")
 		for _, line in onBeamEnabled(lines) do
 			local f: any, who: any = string.match(line, "^(%d+) (%S+) ")
 			local t = tonumber(f) :: number * DT
@@ -699,7 +699,7 @@ test("room: at Club a scene with a row but no room intent from the session keeps
 	data[w.ws].attrs[EclipseShowNames.Attr.NoData] = TRACK_CLUB
 	run(w, "ClubRig", rigSrc)
 	run(w, "RaveRig", raveSrc)
-	openLog()
+	openLog(onOwn)
 	play(w, 0, ROOM_FRAMES)
 	local lines = closeLog()
 	local withheld, held = false, false
@@ -758,7 +758,7 @@ test(
 		data[w.lp].attrs[sweep] = true
 		run(w, "ClubRig", rigSrc)
 		run(w, "RaveRig", raveSrc)
-		openLog()
+		openLog(onOwn)
 		local dropped: number? = nil
 		local stuck = 0
 		play(w, 0, ROOM_FRAMES, false, function(f: number)
@@ -797,7 +797,7 @@ test(
 	"room: frames fed through the seam reach LaserSystem's and RaveRigLoop's writes, white or the one accent",
 	function()
 		for _, base in ROOM_LEVELS do
-			local lines, w = roomRun(base, ROOM_ON, ShowNames.SceneId.Orbit, fakeFrames)
+			local lines, w = roomRun(base, ROOM_ON, ShowNames.SceneId.Orbit, fakeFrames, keepAny(onBeamColour, onOwn))
 			local what = base.track .. (if base.event then ", Event" else "")
 			local white = "CS" .. tostring(RIG_ATTRS.White)
 			for _, unit in w.rig.Lasers:GetChildren() do
