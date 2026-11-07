@@ -19,9 +19,10 @@ What it owns
   strip's centre line, its mid-plane's level over S along S's normal there, raised by the two plates' rise (S's mean
   over a plate's footprint, its ends, centre and edge midpoints, over the chord at its middle): the larger on a high
   course, their mean on a low one, so the laps stay clear. A chain's free ends are where its end plate, fitted to S's
-  mean over its own footprint, ends. So neighbours meet in line. Each plate is turned about its centre line to S's secant
-  across its middle and is as wide as its strip at the stretch's wider end, or on a high course at its narrower end,
-  so on a tapering strip it never reaches past its laps toward the next high course. Each head joint is opened at
+  mean over its own footprint, ends. So neighbours meet in line. Each plate is turned about its centre line to S's
+  secant across its middle, except at a joint the joints gate reads as turned (a crease in S), where both plates fold
+  in one plane (_folds), and is as wide as its strip at the stretch's wider end, or on a high course at its narrower
+  end, so on a tapering strip it never reaches past its laps toward the next high course. Each head joint is opened at
   its joint point by the mean of how far each plate's end face, turned a little from the other's, reaches back past
   it, and JOINT_HAIR more; a joint's widest opening, at its farther corners, is a hairline (Layout.joint_max,
   reported).
@@ -114,8 +115,8 @@ RAISED_LIP = 0.15         # the shingle's margin left showing round a raised til
 MIN_PLATE = 2 * RAISED_LIP   # a raised tile narrower or shorter than this is left out
 CLIP_INSET = 1e-4         # a strip's edge is clipped this far inside it, so an edge on a spine's line counts as inside
 JOINT_ASPECT = sc.kit_detail("JOINT_ASPECT")   # the joints gate reads a block this many times as long as wide as a bar
-END_PIECE_MIN = 1.0       # a strip's end piece shorter than this has its cut dropped, when the neighbouring shingle then
-                          # grows by less than half the strip's width (the user, brief 50 item 34: "Allow it")
+END_PIECE_MIN = 1.0       # a strip's end piece shorter than this has its cut dropped, when the neighbouring shingle
+                          # then grows by less than half the strip's width (the user, brief 50 item 34: "Allow it")
 MIN_PIECE = 0.5           # a cut closer than this to the last one is dropped: no sliver shingle, shorter than a head
                           # joint's opening, whose ends would cross
 WEDGE_MIN = COPLANAR_SET  # an end triangle whose legs are shorter than this is left out (under the house's step)
