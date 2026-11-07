@@ -1,5 +1,5 @@
 --!strict
--- The stadium's staff LIGHTS cues on each client (brief 46 item 38): VenueRigSession's receiver for the cue ClubLights
+-- The stadium's staff LIGHTS cues on each client (brief 46 item 38): RigStadium's receiver for the cue ClubLights
 -- publishes on the venue's Configuration (ClubLightsNames.Attr: Kind, At, Until). Thin runtime glue over StadiumLightsRules,
 -- which says what each kind shows; the session shows it on its own rig. CONFETTI and FOG BLAST are StadiumBlasts'.
 --   StadiumLightsCues.start(deps) -> Handle?

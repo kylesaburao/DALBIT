@@ -1754,7 +1754,7 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   lines and the corona) to RaveRig
                   (ReplicatedStorage.DalbitClub, RunContext Client) for
                   HaloShow's calm show. RaveRig is the venue runner: one
-                  RaveRigSession per show rig (the rig model's CollectionService
+                  RigSession per show rig (the rig model's CollectionService
                   tag ShowRig, and until the build turn the untagged ECLIPSE
                   rig), the rig's ShowVenue attribute (unset: eclipse) naming
                   its Kit.ShowVenues entry; each session writes only its
@@ -2055,10 +2055,11 @@ ECLIPSE LIGHTS    The staff's LIGHTS cues (b4 features design item 1),
                   show), cones, lasers, strips and bars dark, the washes
                   and cabinets off, until the next
                   mapped drop's lead (or its give-up), then all return at
-                  once; STROBE BURST flashes the strips and bars (the
-                  stadium has no strobes) for 4 s at the rig's 3-a-second
-                  cap, counted from its LightsAt, steady under reduce
-                  motion, and holds the heads, cones, lasers, washes and
+                  once; STROBE BURST flashes the strips and bars and the
+                  bars' strobe lights (StadiumStrobes) for 4 s at the rig's
+                  3-a-second cap, counted from its LightsAt (under reduce
+                  motion the strips and bars hold steady and the strobe
+                  lights stay off), and holds the heads, cones, lasers, washes and
                   cabinets exactly as they stand (level, pose, colour) so
                   that gate is the only flash there; LASER SWEEP lights every laser for 8 bars at the
                   track's tempo (15 s with none), RaveLasers' unison at the
@@ -3074,7 +3075,7 @@ does not build them, so the Building snapshot is unchanged.
   Rig signal   ClubRig sets client-local attributes on the Rig model: Swell
         (0..1), Beat (0..1 bass envelope), Burst (boolean) and Drop (+1 per
         drop); DanceHud reads Swell for the DANCE disc's breath (any other
-        venue's rig has no ClubRig: VenueRigSession writes its Swell from
+        venue's rig has no ClubRig: RigStadium writes its Swell from
         the frame's energy), and in ECLIPSE ClubShake reads them while ShowBeat.Shake is off or the shared
         beat gives it no signal (no source, no song position, no Track
         for the key, each warned once, or no AudioPlayer streamed in).
@@ -7387,7 +7388,7 @@ Sound          SeoulProduction builds the stadium's music zone last, through
                carries Kit.Sound.PlacedZoneAttribute, then the tag
                Kit.Sound.PlacedTag, so DalbitSound's placed zones play it. A
                missing input warns and builds no music.
-Show look      Client-side, on each client's VenueRigSession (briefs 44 and
+Show look      Client-side, on each client's RigStadium (briefs 44 and
                46), values in Kit.ShowVenues.hanmadang's Beams and Haze.
                Mostly colour, white on hits: violet, red and blue, one accent
                at a time across the stadium, through the room frame's accent
@@ -7480,7 +7481,7 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                as built on release.
                A Play check forces a scene with the rig
                model's attribute named Show.ForceScene, set on that client
-               (VenueRigSession); cleared, the plan plays.
+               (RigStadium); cleared, the plan plays.
 Lasers         One laser system on both venues: LaserSystem owns binding,
                level, colour, width, brightness, the lens, going dark and
                handing back; BeamCast casts a beam and places its end; the
