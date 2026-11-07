@@ -19,7 +19,7 @@
 --     change keeps the phase (Comfort.motionScale never exceeds 1). allowed is the rate check: at prepare each
 --     fixture's wave segment (its slot's place, the across offset over [-f b, f b] at SAMPLES + 1 even points) is
 --     measured at LEVELS factors f = k / LEVELS with the speed bound f b (2 pi / P + (1 - swellFloor) pi /
---     (swellPeriods P)) per beat at the beat map's shortest beat, along e2 (PathRate.instantRates, singular and
+--     (swellPeriods P)) per beat at the beat map's shortest beat, along e2 (PathRate.worstShare, singular and
 --     unreachable samples skipped as Orbit's, PathRate.levelShares). Per frame allowed is PathRate.allowedScale at
 --     speed motionScale; reason Downgraded means exactly that allowed is below motionScale, so a wave the caps can't
 --     follow is shrunk explicitly (I12);
@@ -191,26 +191,23 @@ function Tide.swell(s: number, periodBeats: number, shape: TideShape?): number
 end
 
 -- the worst share of the caps along the fixture's wave segment at amplitude factor f, the target moving at most speed
--- units per second per unit amplitude across the zone
-local function shareAt(prepared: TideFixture, speed: number, f: number): number
+-- units per second per unit amplitude across the zone, at least floor
+local function shareAt(prepared: TideFixture, speed: number, f: number, floor: number): number
 	local limits = prepared.fixture.limits
 	if limits == nil then
 		return 0
 	end
 	local b = prepared.amplitude * f
 	local v = speed * b
-	local velocity = if prepared.alongX then Vec.new(0, 0, v) else Vec.new(v, 0, 0)
+	local alongX = prepared.alongX
+	local vx, vz = if alongX then 0 else v, if alongX then v else 0
 	local place = prepared.place
-	local worst = 0
+	local worst = floor
 	for i = 0, Tide.SAMPLES do
 		local across = b * (2 * i / Tide.SAMPLES - 1)
-		local point = if prepared.alongX
-			then Vec.new(place.x, place.y, place.z + across)
-			else Vec.new(place.x + across, place.y, place.z)
-		local pan, tilt, cosTilt = PathRate.instantRates(prepared.fixture, point, velocity)
-		if pan ~= nil and tilt ~= nil and cosTilt >= PathRate.SINGULAR_COSINE then
-			worst = math.max(worst, PathRate.ratio(limits, pan, tilt))
-		end
+		local px = if alongX then place.x else place.x + across
+		local pz = if alongX then place.z + across else place.z
+		worst = PathRate.worstShare(prepared.fixture, limits, worst, px, place.y, pz, vx, 0, vz)
 	end
 	return worst
 end
@@ -243,8 +240,8 @@ function Tide.prepare(
 		local p, shape = spec.periodBeats, prepared.shape
 		-- the across speed per unit amplitude, per second at the shortest beat: the wave's and the swell's maxima
 		local speed = (TAU / p + (1 - shape.swellFloor) * math.pi / (shape.swellPeriods * p)) / shortestBeat
-		prepared.shares = PathRate.levelShares(Tide.LEVELS, function(f: number): number
-			return shareAt(prepared, speed, f)
+		prepared.shares = PathRate.levelShares(Tide.LEVELS, function(f: number, floor: number): number
+			return shareAt(prepared, speed, f, floor)
 		end)
 	end
 	return table.freeze(prepared)

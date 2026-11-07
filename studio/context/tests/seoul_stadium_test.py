@@ -7,7 +7,8 @@ It unit-tests seoul_stadium_checks.coplanar() on hand-made rows (an overlapping 
 touching but facing opposite ways, and a Kit.Detail.COPLANAR_SET stand-off, are fine) and solids() (boxes overlapping
 by a quarter of their side, or one turned 30 degrees across another, are offenders; boxes touching face to face or
 overlapping by half the tolerance, and a box above a wedge's slope inside its bounding box, are fine; a cylinder is
-left out and counted), then checks peer_openings() (the risers one per seoul_production.riser_boxes record, and an
+left out and counted), PairSweep (a row edited in place is tested again), a negative sliver raising, then checks peer_openings() (the risers one
+per seoul_production.riser_boxes record, and an
 ImportError without riser_boxes; every key present from s5's stadium_heads, and without it HeadsMissing, a section of
 no module and exactly one FAIL from checks naming seoul_below.stadium_heads), heads_openings() on a fake
 seoul_below.stadium_heads record (fake_heads: s5's values today, plan studs, the arrival read from s5's own
@@ -134,6 +135,51 @@ def test_solids() -> None:
     counted = sc.solids(deep + [rod], rows.corners)
     check(counted["skipped"] == 1 and counted["checked"] == len(deep) and len(counted["offenders"]) == 1,
           "solids: a cylinder through two boxes is left out and counted")
+
+
+def _raises_on_negative_sliver(call: Any) -> bool:
+    try:
+        call()
+    except ValueError:
+        return True
+    return False
+
+
+def test_negative_sliver() -> None:
+    """The failure this catches: faces _pair_overlap skips have area 0, which a negative sliver would report as a hit."""
+    parts = [_box(0, 0, 0, UNIT, UNIT, UNIT), _box(0, 0, UNIT, UNIT, UNIT, UNIT)]
+    check(_raises_on_negative_sliver(lambda: sc.coplanar(parts, rows.corners, sliver=-UNIT)),
+          "coplanar: a negative sliver raises")
+    check(_raises_on_negative_sliver(lambda: sc.PairSweep(rows.corners, sliver=-UNIT)),
+          "PairSweep: a negative sliver raises")
+
+
+def test_pair_sweep() -> None:
+    """The failure this catches: a sweep that keys on row identity would keep a pair's old result after an in-place
+    edit, and a check would pass on a stale answer."""
+    far = UNIT * 3
+    parts = {1: _box(0, 0, 0, UNIT, UNIT, UNIT), 2: _box(UNIT - DEEP, 0, 0, UNIT, UNIT, UNIT),
+             3: _box(far, far, far, UNIT, UNIT, UNIT)}
+
+    def agrees(label: str) -> None:
+        listed = [parts[k] for k in sorted(parts)]
+        deep, flat = sweep.offenders(parts)
+        keys = sorted(parts)
+        want_deep = [(keys[i - 1], keys[j - 1], v) for i, j, v in sc.solids(listed, rows.corners)["offenders"]]
+        want_flat = [(keys[i - 1], keys[j - 1], v) for i, j, v in sc.coplanar(listed, rows.corners)["offenders"]]
+        check(deep == want_deep and flat == want_flat, "PairSweep: %s, as solids and coplanar say %s" % (label, deep))
+
+    sweep = sc.PairSweep(rows.corners)
+    agrees("the first call")
+    check(sweep.offenders(parts)[0][0][:2] == (1, 2), "PairSweep: an unchanged pair's offence stands")
+    parts[2][1] = far      # the same list object, moved clear
+    check(len(sweep.offenders(parts)[0]) == 0, "PairSweep: a row moved clear in place is tested again")
+    agrees("after the in-place move")
+    parts[3][1], parts[3][2], parts[3][3] = far + DEEP, 0, 0   # moved onto row 2 in place
+    check(sweep.offenders(parts)[0][0][:2] == (2, 3), "PairSweep: a row moved onto another in place is tested again")
+    agrees("after the second in-place move")
+    del parts[3]
+    agrees("after a row leaves")
 
 
 def _corners(x0: float, y0: float, x1: float, y1: float) -> list[list[float]]:
@@ -426,6 +472,8 @@ def test_section(ctx: Any) -> None:
 def main() -> int:
     test_coplanar()
     test_solids()
+    test_negative_sliver()
+    test_pair_sweep()
     test_walk_round()
     objects, constants, _ = seoul_plan.load_archive()
     ctx = seoul_plan.Ctx(objects, constants)

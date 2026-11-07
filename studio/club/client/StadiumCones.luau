@@ -21,10 +21,12 @@
 -- shows the venue's image (values.image, a white radial gradient) once over its length and width (TextureMode Stretch),
 -- so the image's own alpha is the falloff. A Beam, not a Decal or a SurfaceGui: LightEmission POOL_EMISSION adds it to the
 -- dark floor and LightInfluence POOL_INFLUENCE keeps the scene's light off it, Color tints the white image, and a new size
--- is two attachments and a width, with no part to resize (FaceCamera off, facing up by FACE_AXIS, Segments POOL_SEGMENTS,
+-- is two attachments and a width, with no part to resize (FaceCamera off, lying flat by POOL_FACE, Segments POOL_SEGMENTS,
 -- Brightness the venue's patchBrightness). Its rim radius is the cone's far radius times patchHaloScale, stretched
 -- along the lean (ConeShape.stretch and lean). Its Transparency is uniform: seq(patchT, level). With no image the cones
 -- draw no pools, warned once.
+--   StadiumCones.poolAxes() -> (x, y)
+--     a pool attachment's X and Y in its part's space: X along the part's and Y across the floor, the Beam's width
 --   StadiumCones.new(root, values, warn, bodies) -> Cones
 --     the cones' folder made under workspace and the raycast's params: Exclude the rig root, that folder, every
 --     character and the NPC body folders named by bodies (BeamCast.characters), so the cones end on whatever else the
@@ -72,9 +74,9 @@ local StadiumRigNames = require("./StadiumRigNames")
 
 type Head = StadiumHeads.Head
 
--- which attachment axis carries a flat Beam's face normal (the pool's): Roblox doesn't document which axis a FaceCamera-off
--- Beam faces, so the choice is held here alone; the Y axis (the attachment's UpVector, its SecondaryAxis). The Play run checks it: a wrong axis shows the pool edge-on
-local FACE_AXIS: ConeShape.Axis = ConeShape.Axis.Y
+-- which attachment axis carries the pool's face normal: a FaceCamera-off Beam's width runs along its attachments' Y (Play
+-- showed it, and Roblox doesn't document it), so the normal goes on Z and the width lies in the floor
+local POOL_FACE: ConeShape.Axis = ConeShape.Axis.Z
 local HIDDEN = 1 -- a part's Transparency when fully see-through (Roblox's top)
 local NEVER = -1 -- a written level, channel or size no cone ever has, so the first write always lands
 local POOL_IMAGE_WARNING = "pool:image" -- the once-only key of the warning that the venue has no pool image
@@ -305,9 +307,13 @@ local function lengthen(c: Cone, length: number, values: Values)
 	c.core.Width1, c.glow.Width1 = width, width * values.glowWidth
 end
 
--- an attachment on the pool's part, at its centre until spread, its X along the part's and FACE_AXIS the surface's normal
+function StadiumCones.poolAxes(): (ConeShape.Vec, ConeShape.Vec)
+	return ConeShape.faceAxes(POOL_FACE, POOL_NORMAL, POOL_LEAN)
+end
+
+-- an attachment on the pool's part, at its centre until spread, on StadiumCones.poolAxes
 local function poolEnd(pool: Part): Attachment
-	local ax, ay = ConeShape.faceAxes(FACE_AXIS, POOL_NORMAL, POOL_LEAN)
+	local ax, ay = StadiumCones.poolAxes()
 	local a = Instance.new("Attachment")
 	a.CFrame = CFrame.fromMatrix(Vector3.new(0, 0, 0), Vector3.new(ax.x, ax.y, ax.z), Vector3.new(ay.x, ay.y, ay.z))
 	a.Parent = pool

@@ -30,17 +30,20 @@ Everyday suites run `-O2 --codegen`; each delivery's final numerics generation a
 
 ## In flight
 
-All held on the director's word until the user has saved, one regeneration covering them:
-- `b11-tools` (worktree `wt`): mirror clone, flags, StyLua batch on one thread, the dump's fold below 2^53, the plain route.
-- `b11-headlimits`: `VenueHeadLimits`, approved on three conditions; condition 1 needs a recheck against b10's narrowed `which_suites.py`.
-- `b11-rates`: proofs running.
+Worktrees are under `<scratchpad>/b11/`; heavy runs go through `b11/one_at_a_time.py`. An implementer whose run ends doesn't always wake, so check its log and resume it.
 
-Not held: `b11-golden`, b10's streaming comparison, under an implementer.
+**Land next, in this order:**
+1. `b11-candidate` (worktree `cand`, logs `cand-scratch/`): rates, head limits, tools (flags, mirror clone, StyLua, fold, `--plain`), golden, b9's 45013591, b8's a31768cf, the one plain regeneration and `--rebaseline`. ECLIPSE PROOFS SAME, GOLDEN SAME and numerics identical are measured; the full suite (`cand-scratch/full.log`), `test_numerics.py` and `test_generate.py` must pass. Then merge main, run the folder check, push to main, and send the director the sha with the full suite's result. Tell b8 the sha. If main moved numerics inputs, regenerate on the plain route once more.
+2. `b11-ravelog` (worktree `ravelog`), the rave log's keep filters: `rave_room` 21.3 to 12.6, `rave_hook` 25.0 to 21.9, `rave_bus` 44.1 to 41.5 CPU-s before its later ideas. Needs its implementer's report, then `which_suites.py` and the gate.
+
+Superseded, nothing to land by themselves: `b11-rates`, `b11-headlimits`, `b11-tools`, `b11-golden`, `b11-flashcap`.
+
+`b11-golden` saves no measured CPU: 86.1 and 113.2 CPU-s for two runs of the same dumps, against 106.6 on the old form. It saves about 2.5 GB of temporary disk, by reading the code.
 
 ## Next
 
-Re-profile after the group lands; the log-side costs in the rave suites; a share memo for a repeat compile of one track if the profile still justifies it; then the review loop.
+Combined candidate, then re-profile; a share memo for a repeat compile of one track if the profile still justifies it; profile `eclipse_proofs`, the other `prepared_*` suites and the numerics child; then the review loop (a new `reviewer` each round, brief 48).
 
 ## Open
 
-`PathRate.instantRates`, `worldRates` and `RingPath.share` have only test callers once `b11-rates` lands. Decide at the review loop. Each regeneration renames hash-named numerics modules, so the gate's baseline needs a `--rebaseline` with it.
+A bad `HeadRange` aborts a full generation with a JSON parse error instead of the range warning (`--check` shows the warning); the likely cause, unconfirmed, is the abort's text landing in a record in `run_compiler`. `PathRate.instantRates`, `worldRates` and `RingPath.share` have only test callers once `b11-rates` lands. Decide at the review loop. Each regeneration renames hash-named numerics modules, so the gate's baseline needs a `--rebaseline` with it. `rave.sh` keeps its own `-O2 --codegen`, outside the plain route, as the user's decision covers numerics and `eclipse_proofs` only.

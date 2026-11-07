@@ -3,8 +3,9 @@ seoul_roof_ribs_layout.lattice over the Builder's parts, after every lobe is lai
 ctx; seoul_roof_ribs_layout's docstring is the lattice's design (its "Conflicts" are this pass).
 The suite: python3 studio/context/tests/seoul_roof_ribs_test.py
 
-What it does: up to MAX_RESOLVE rounds over the parts' volumes and faces (seoul_stadium_checks.solids and coplanar,
-the members' stand-in boxes included, never two stand-ins against each other). Of each meeting pair it fits or leaves
+What it does: up to MAX_RESOLVE rounds over the parts' volumes and faces (seoul_stadium_checks.PairSweep, the solids and
+coplanar tests retesting only the pairs with a part changed since the last round, the members' stand-in boxes included,
+never two stand-ins against each other). Of each meeting pair it fits or leaves
 out one part (loser): a fill that clears a node when shortened, else a node (its plate, bolt caps and tenon ends
 together), else a fill (shortened clear when it can be, its tip drawn back toward its rib's end), else the shorter rib
 piece. A rib piece is shortened from its end toward
@@ -45,9 +46,10 @@ def resolve(b: Any) -> None:
     live: list[Optional[Part]] = list(b.parts) + [None] * SPARE_SPLITS + list(b.members.boxes())
     stations = {(j.part, j.high) for j in b.joints if j.point is not None}
     after: dict[int, int] = {}     # a piece's index -> the second stretch split from it (built right after it)
-    _rounds(b, live, mine, stations, after)
+    sweep = sc.PairSweep(rows.corners, sliver=FIT_SLIVER)
+    _rounds(b, live, mine, stations, after, sweep)
     if _close_ends(b, live, mine, after):
-        _rounds(b, live, mine, stations, after)
+        _rounds(b, live, mine, stations, after, sweep)
     _fit_built_edges(b, live, mine)
     _compact(b, live[:mine], after)
 
@@ -123,16 +125,13 @@ def _close_ends(b: Any, live: list[Optional[Part]], mine: int, after: dict[int, 
     return changed
 
 
-def _rounds(b: Any, live: list[Optional[Part]], mine: int, stations: set[tuple[int, bool]], after: dict[int, int]
-            ) -> None:
+def _rounds(b: Any, live: list[Optional[Part]], mine: int, stations: set[tuple[int, bool]], after: dict[int, int],
+            sweep: sc.PairSweep) -> None:
     for _ in range(MAX_RESOLVE):
-        idx = [i for i, p in enumerate(live) if p is not None]
-        prs = [part_row(p) for p in live if p is not None]
-        pairs = sc.solids(prs, rows.corners)["offenders"] + sc.coplanar(prs, rows.corners, sliver=FIT_SLIVER)["offenders"]
+        deep, flat = sweep.offenders({i: part_row(p) for i, p in enumerate(live) if p is not None})
         changed = False
         unresolved = 0
-        for i, j, _ in pairs:
-            x, y = idx[i - 1], idx[j - 1]
+        for x, y, _ in deep + flat:
             if live[x] is None or live[y] is None or x >= mine:   # x < y: two members' stand-ins
                 continue
             pick = _loser(live, x, y)

@@ -40,8 +40,8 @@
 --     (StadiumHeadCap.step and boost, at beat, the heads' whole beat, VenueHeadLevels.beat; nil holds the selection); a dark
 --     or held cue moves no gain, and the rig going dark resets them. base (nil: none) is this frame's BASELINE laser frames
 --     (StadiumBaseLasers), written in place of the room's; a cue's dark or sweep wins over them. The room's and base's
---     frames take turns (LaserGroups, by the laser's group and beat): only a third of the rig lit, each laser on its three
---     rays nearest the middle of those its frame lit. A frame with frame.allAccent is a burst: every laser, every valid ray at
+--     frames take turns (LaserGroups, by the laser's group and beat): only a third of the rig lit, each laser on the one
+--     ray nearest the middle of those its frame lit. A frame with frame.allAccent is a burst: every laser, every valid ray at
 --     the frame's brightest level (full with none lit). A cue's sweep and an exempt frame (LaserGroups.exempt) are written whole. calm (the
 --     player's reduce motion) holds the group and takes no burst; with a nil beat the group holds too
 --   StadiumRig.look(rig, level)

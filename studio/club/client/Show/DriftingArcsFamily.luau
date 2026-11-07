@@ -17,7 +17,7 @@
 --     DIVISORS[k] / periodBeats, and at the beat map's shortest beat the target moves at most f spreadShare h_a D /
 --     shortestBeat units a second on each axis. At prepare, per Aim fixture, PathRate.levelShares measures LEVELS
 --     drift factors, each over a GRID by GRID mesh of its footprint: the joints' rates are linear in the velocity, so
---     PathRate.instantRates along each axis at its bound, summed per joint, is the worst velocity in that box (samples
+--     PathRate.worstSumShare along each axis at its bound, summed per joint, is the worst velocity in that box (samples
 --     inside PathRate.SINGULAR_COSINE's cone of the pan axis and unreachable samples are skipped, left to the
 --     renderer's caps, as Orbit's). Per frame allowed is PathRate.allowedScale at speed motionScale; reason Downgraded
 --     means exactly that allowed is below motionScale, so a drift the caps can't follow is shrunk explicitly (I12);
@@ -88,25 +88,25 @@ local function slopeBound(periodBeats: number): number
 	return d
 end
 
--- the worst share of the caps over the footprint at drift factor f, the target moving at most (vx, 0, vz) at f = 1
-local function shareAt(fixture: Fixture, limits: Limits, d: Drifter, vx: number, vz: number, f: number): number
-	local worst = 0
-	local alongX, alongZ = Vec.new(vx * f, 0, 0), Vec.new(0, 0, vz * f)
+-- the worst share of the caps over the footprint at drift factor f, the target moving at most (vx, 0, vz) at f = 1,
+-- at least floor
+local function shareAt(
+	fixture: Fixture,
+	limits: Limits,
+	d: Drifter,
+	vx: number,
+	vz: number,
+	f: number,
+	floor: number
+): number
+	local worst = floor
+	local alongX, alongZ = vx * f, vz * f
+	local cx, cy, cz = d.center.x, d.center.y, d.center.z
 	for i = 0, GRID - 1 do
 		for j = 0, GRID - 1 do
 			local u, w = SIGNED_SCALE * i / (GRID - 1) - SIGNED_SHIFT, SIGNED_SCALE * j / (GRID - 1) - SIGNED_SHIFT
-			local point = Vec.new(d.center.x + f * d.spreadX * u, d.center.y, d.center.z + f * d.spreadZ * w)
-			local panX, tiltX, cosTilt = PathRate.instantRates(fixture, point, alongX)
-			local panZ, tiltZ = PathRate.instantRates(fixture, point, alongZ)
-			if
-				panX ~= nil
-				and tiltX ~= nil
-				and panZ ~= nil
-				and tiltZ ~= nil
-				and cosTilt >= PathRate.SINGULAR_COSINE
-			then
-				worst = math.max(worst, PathRate.ratio(limits, panX + panZ, tiltX + tiltZ))
-			end
+			local px, pz = cx + f * d.spreadX * u, cz + f * d.spreadZ * w
+			worst = PathRate.worstSumShare(fixture, limits, worst, px, cy, pz, alongX, 0, 0, 0, 0, alongZ)
 		end
 	end
 	return worst
@@ -119,8 +119,8 @@ local function drifter(scene: SceneContext, fixture: Fixture, center: Vec3): Dri
 	if limits ~= nil then
 		local perSecond = slopeBound(scene.spec.periodBeats) / scene.shortestBeat
 		local vx, vz = d.spreadX * perSecond, d.spreadZ * perSecond
-		d.shares = PathRate.levelShares(LEVELS, function(f: number): number
-			return shareAt(fixture, limits, d, vx, vz, f)
+		d.shares = PathRate.levelShares(LEVELS, function(f: number, floor: number): number
+			return shareAt(fixture, limits, d, vx, vz, f, floor)
 		end)
 	end
 	return table.freeze(d)

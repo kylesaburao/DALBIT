@@ -31,7 +31,7 @@
 --     body folders, so a character under the axis isn't its hit plane; over a stubbed floor at
 --     the plan's a head at rest gets a cone whose far end reaches the hit (within ConeStep) and a pool of one Beam quad of the
 --     venue's image (a stub here) at the hit, lifted, sized from the cone, unlit and additive, its uniform Transparency PatchT
---     at the level, one quad a head and no more; at
+--     at the level, one quad a head and no more, its attachments' Y, the quad's width, in the floor; at
 --     full tilt, aimed above level with no hit, the cone is ConeReach long and the pool hidden; aimed down with no hit it
 --     stops PatchLift over the plan's floor, pool hidden; at rest, 45 degrees and full down the cone's one length puts every
 --     point of a sampled far ring on or above the surface, the lowest PatchLift over the floor or on a raised hit, with a leaning
@@ -419,6 +419,15 @@ local function runFarRing()
 	check(
 		quadded,
 		"each pool is one flat Beam quad of the image once over, unlit and additive, at the Beams' PatchBrightness"
+	)
+	-- the mock's CFrame.fromMatrix keeps only the position, so the axes poolEnd builds from are read at their source
+	local poolX, poolY = K.modules.StadiumCones.poolAxes()
+	check(
+		math.abs(poolX.x - 1) < K.EPS
+			and math.abs(poolY.y) < K.EPS
+			and math.abs(poolX.x * poolY.x + poolX.z * poolY.z) < K.EPS
+			and math.abs(poolY.x ^ 2 + poolY.z ^ 2 - 1) < K.EPS,
+		"a pool attachment's X runs along its part's X and its Y, the quad's width, lies in the floor, not along the normal"
 	)
 	local poolBeams, poolEnds = 0, 0
 	for _, f in K.manifest.fixtures do

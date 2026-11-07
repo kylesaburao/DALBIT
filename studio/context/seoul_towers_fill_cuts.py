@@ -41,6 +41,8 @@ neighbours, where the roof edge stands off the glass)
         half width on the bisector, the shell's depth across the mitre, SET)
     shell_cut(poly, i, rect, margins) -> plan polygon: a convex plan rectangle's part in edge i's facade shell (SLAB_OUT
         outside the edge to the glass's inner face DEEP, along the edge grown by margins (m0, m1) at its ends)
+    shell_band_misses(poly, i, rect) -> bool: whether rect lies wholly outside edge i's depth band, where shell_cut is
+        empty whatever its margins
     nearest(line, p) -> (i, u): the edge and fraction of a closed line's point nearest plan point p, u clamped
     slot_lines(lines, n, edge, on=None, keep=None, laid=None) -> {i: [(u, z), ...]}: a roof edge [(x, y, z), ...] on
         the glass line per edge, by rising u (lines.at(z, depth) the closed line at z, lines.chord(i, z) its edge's
@@ -351,6 +353,17 @@ def shell_cut(poly, i, rect, margins):
               lambda p: s_of(p) + margins[0], lambda p: ln + margins[1] - s_of(p)):
         cut = _clip(cut, f) if cut else []
     return cut
+
+
+def shell_band_misses(poly, i, rect):
+    """Whether shell_cut(poly, i, rect, margins) is empty by its depth clips alone. Exact, no slack: these are the clips'
+    own values; every corner below 0 on the first clip leaves nothing, and every corner below 0 on the second has the
+    first keep them all (DEEP is over -SLAB_OUT), so it leaves nothing; rounding keeps max(d) + c the largest d + c."""
+    o, b = poly[i], poly[(i + 1) % len(poly)]
+    ln = math.hypot(b[0] - o[0], b[1] - o[1])
+    nx, ny = -((b[1] - o[1]) / ln), (b[0] - o[0]) / ln
+    depths = [(p[0] - o[0]) * nx + (p[1] - o[1]) * ny for p in rect]
+    return max(depths) + SLAB_OUT < 0 or DEEP - min(depths) < 0
 
 
 # ---------------------------------------------------------------------------------------------------- the slot's line
