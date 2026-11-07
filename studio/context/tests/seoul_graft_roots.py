@@ -23,6 +23,7 @@ TOOLS = {
     "SeoulTree": "studio/context/SeoulTree.luau",
     "SeoulFingerprint": "studio/context/SeoulFingerprint.luau",
     "SeoulNames": "studio/context/SeoulNames.luau",
+    "SeoulRewire": "studio/context/SeoulRewire.luau",
     "SeoulGraft": "studio/context/SeoulGraft.luau",
     "SwapMover": "studio/context/SwapMover.luau",
 }
