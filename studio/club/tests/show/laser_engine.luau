@@ -2,7 +2,7 @@
 -- Offline checks for the laser engine (studio/club/client/Show/Laser/LaserEngine.luau and its parts, brief 51 items 1,
 -- 22, 46, 51, 59, 61, 69 and 92) on its logic, one check per rule the user answered (item 88): the beam limits, the
 -- clearance and the rig, the genre holds, bar-line changes, no random draw and the flash cap. The venues: the stadium's
--- real SeoulShowPlan lasers (RigRows, through fixtures/lasershapes.luau's "stadium today" case, the plan's anchors) and
+-- input as the game builds it (LaserVenueInput.stadium on the real SeoulShowPlan and Kit) and
 -- the fixture's "ECLIPSE built" case (its Booth and Walls sets Live, the fixture's anchors). The tracks: one EDM and
 -- one techno track of each venue's lists (TrackData), not every track. Each check names the failure it catches. Run
 -- from the repo root:
@@ -45,8 +45,8 @@ local LaserEngine = require("../../client/Show/Laser/LaserEngine")
 local LaserField = require("../../client/Show/Laser/LaserField")
 local LaserHeadroom = require("../../client/Show/Laser/LaserHeadroom")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
+local LaserVenueInput = require("../../client/Show/Laser/LaserVenueInput")
 local LaserVenueShapes = require("../../client/Show/Laser/LaserVenueShapes")
-local RigRows = require("../../client/RigRows")
 local RigTypes = require("../../client/RigTypes")
 local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local Shapes = require("./fixtures/lasershapes")
@@ -228,23 +228,16 @@ local function tracksOf(venue: KitVenue): { string }
 	return keys
 end
 
+-- the stadium's name in the checks' lines
+local STADIUM_NAME = "stadium today"
 local VENUES: { Venue } = {}
 do
 	local stadium, eclipse = Kit.ShowVenues.hanmadang, Kit.ShowVenues.eclipse
-	local sCase, eCase = CASES["stadium today"], CASES["ECLIPSE built"]
-	local planned = SeoulShowPlan.Production.Anchors
-	local sAnchors = RigRows.stadiumAnchors({
-		Stage = planned.Stage,
-		FloorCentre = planned.FloorCentre,
-		Halo = planned.Halo,
-		Ceiling = planned.Ceiling,
-		RingGaps = planned.RingGaps,
-		Stands = planned.Stands,
-	})
+	local eCase = CASES["ECLIPSE built"]
 	local eAnchors = eCase.build().anchors
-	local sRig = rigOf(sCase.name, rigInput(stadium, sCase, sAnchors))
+	local sRig = rigOf(STADIUM_NAME, LaserVenueInput.stadium(SeoulShowPlan, Kit, stadium.Id, warn))
 	local eRig = rigOf(eCase.name, rigInput(eclipse, eCase, eAnchors))
-	table.insert(VENUES, { id = stadium.Id, name = sCase.name, rig = sRig, keys = tracksOf(stadium) })
+	table.insert(VENUES, { id = stadium.Id, name = STADIUM_NAME, rig = sRig, keys = tracksOf(stadium) })
 	table.insert(VENUES, { id = eclipse.Id, name = eCase.name, rig = eRig, keys = tracksOf(eclipse) })
 end
 

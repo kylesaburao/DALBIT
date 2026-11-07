@@ -210,8 +210,9 @@ test("an engine beam takes its pair's hero or accent colour, or white", function
 	eq(VenueColours.laser(c, LaserNames.Colour.Accent, pair), VIOLET, "accent")
 	eq(VenueColours.laser(c, LaserNames.Colour.White, pair), WHITE, "white")
 	eq(#warnings, 0, "no warning")
-	eq(VenueColours.laser(c, LaserNames.Colour.Hero, nil), VIOLET, "no pair: the frame's accent")
-	eq(#warnings, 1, "no pair warned")
+	c.palette.accents[ACCENT_B] = nil
+	eq(VenueColours.laser(c, LaserNames.Colour.Hero, pair), VIOLET, "an accent with no colour: the frame's accent")
+	eq(#warnings, 1, "an accent with no colour warned")
 end)
 
 test("an engine flash is the heads' hit", function()

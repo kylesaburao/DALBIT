@@ -100,7 +100,7 @@ export type Deps = {
 -- a staff LIGHTS cue on top of a frame (render's over)
 export type Over = { dark: boolean, hold: boolean? }
 -- the laser engine's frame for render: its Out, emitter i's id ids[i] (its laser's model name), the track's colour pair
-export type Lasers = { out: LaserEngine.Out, ids: { string }, pair: LaserNames.ColourPair? }
+export type Lasers = { out: LaserEngine.Out, ids: { string }, pair: LaserNames.ColourPair }
 export type Rig = {
 	root: Model,
 	deps: Deps,

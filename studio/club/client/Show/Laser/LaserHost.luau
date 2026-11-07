@@ -1,18 +1,17 @@
 --!strict
--- LaserHost: one venue's laser engine as its show uses it (brief 51 items 61, 64 and 83): the venue prepared once, the
--- playing track compiled on it, the flash onsets the room's flash plan takes and the frame the renderer draws. The room
+-- LaserHost: one venue's laser engine as its show uses it (brief 51 items 61, 64, 83 and 92): the venue's record built
+-- once, the playing track compiled on it, the flash onsets the room's flash plan takes and the frame the renderer draws. The room
 -- (VenueTrack, through the venue's RoomVenue.laserOnsets) and the rig (RigStadium) share one host, so the onsets the
 -- room's FlashGuard plans are the ones the frames' hits ask its gate about.
 --   LaserHost.new(input, kit, warn) -> Host
---     a host over the venue's PrepareInput (LaserVenueInput's); nothing is prepared yet
+--     a host over the venue's RigInput (LaserVenueInput's); nothing is built yet
 --   LaserHost.rig(host) -> Rig?
---     the prepared venue: LaserEngine.job(input) stepped to its outcome on the first ask (item 87's preparation casts
---     nothing), then kept. nil, warned once, when the engine declines the venue or refuses its input; asked again it
---     stays nil
+--     the venue's record: LaserEngine.rig(input) on the first ask (cheap and pure, no cast), then kept. nil, warned
+--     once, when the engine declines the venue (no live laser) or refuses its input; asked again it stays nil
 --   LaserHost.engine(host, key, analysis) -> (Engine?, BeatMap?)
 --     the track's engine and its beat map (BeatMap.fromAnalysis), compiled on the first ask for key
 --     (LaserVenueInput.track, LaserEngine.compile) and held while key plays; one track is held at a time. nil, warned
---     once per track, with no prepared venue, no beat map or a compile that refuses the track
+--     once per track, with no venue record, no beat map or a compile that refuses the track
 --   LaserHost.onsets(host, key, analysis, priority) -> { Onset }?
 --     the track's laser flash onsets (LaserEngine.onsets over the whole track at the beat map's times, each at priority),
 --     in the form RoomShow's flash plan takes; nil with no engine
@@ -28,10 +27,10 @@ type Rig = LaserEngine.Rig
 type Engine = LaserEngine.Engine
 
 export type Host = {
-	input: LaserEngine.PrepareInput,
+	input: LaserEngine.RigInput,
 	kit: LaserVenueInput.Kit,
 	warn: LaserVenueInput.Warn,
-	prepared: boolean,
+	built: boolean,
 	rig: Rig?,
 	key: string?,
 	engine: Engine?,
@@ -40,12 +39,12 @@ export type Host = {
 
 local LaserHost = {}
 
-function LaserHost.new(input: LaserEngine.PrepareInput, kit: LaserVenueInput.Kit, warn: LaserVenueInput.Warn): Host
+function LaserHost.new(input: LaserEngine.RigInput, kit: LaserVenueInput.Kit, warn: LaserVenueInput.Warn): Host
 	return {
 		input = input,
 		kit = kit,
 		warn = warn,
-		prepared = false,
+		built = false,
 		rig = nil,
 		key = nil,
 		engine = nil,
@@ -53,22 +52,12 @@ function LaserHost.new(input: LaserEngine.PrepareInput, kit: LaserVenueInput.Kit
 	}
 end
 
--- a preparation stepped to its outcome
-local function finish(job: LaserEngine.Job): ShowTypes.Outcome<Rig>
-	while true do
-		local outcome = job.step()
-		if outcome ~= nil then
-			return outcome
-		end
-	end
-end
-
 function LaserHost.rig(host: Host): Rig?
-	if host.prepared then
+	if host.built then
 		return host.rig
 	end
-	host.prepared = true
-	local outcome = finish(LaserEngine.job(host.input))
+	host.built = true
+	local outcome = LaserEngine.rig(host.input)
 	if outcome.ok then
 		host.rig = outcome.value
 	else

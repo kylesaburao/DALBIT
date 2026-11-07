@@ -119,7 +119,7 @@ test("no laser projectors: the room's lasers are the laser engine's, its host ov
 	assert(host ~= nil, "the room has a laser engine")
 	eq(host.input.venue, SeoulRoom.Venue, "the host's venue")
 	eq(#host.input.emitters, #laserRows(), "an emitter per laser row")
-	eq(host.prepared, false, "the build prepares nothing")
+	eq(host.built, false, "the build builds no engine record yet")
 end)
 
 local TOWER_ROWS = SeoulPlan.Towers.ArchDomains

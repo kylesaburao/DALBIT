@@ -1,15 +1,19 @@
 --!strict
 -- LaserVenueInput: the laser engine's inputs for a venue, built in one place from its plan and Kit (brief 51 items 58,
--- 62 and 64). The runtime (LaserHost), the room's flash plan and the offline suites take their inputs from here, so the
--- engine is prepared and compiled the same way everywhere.
---   LaserVenueInput.stadium(plan, kit, venueId, warn) -> PrepareInput
---     the stadium's venue (LaserEngine.prepare's input; venueId its Kit.ShowVenues key, SeoulRoom.Venue): its emitters
+-- 62, 64 and 83). The runtime (LaserHost), the room's flash plan and the offline suites take their inputs from here, so
+-- the engine's venue record is built and each track compiled the same way everywhere.
+--   LaserVenueInput.stadium(plan, kit, venueId, warn) -> RigInput
+--     the stadium's venue (LaserEngine.rig's input; venueId its Kit.ShowVenues key, SeoulRoom.Venue): its emitters
 --     RigRows.stadium over SeoulShowPlan's Production rows with the venue's Rig and Kit.LaserRigNames, its anchors RigRows.stadiumAnchors of Production.Anchors,
 --     each emitter's span LaserAimWorld.spans (today's classes on their LaserScan windows: VenueBeams.laserScan of the
---     venue's Beams, about the floor's centre, under Production.LaserWall), and Kit.LaserEngine's Shapes, Engine,
---     Score.ShapeBars.Default and Sections.BarBeats
+--     venue's Beams, about the floor's centre, under Production.LaserWall), and Kit.LaserEngine's Shapes, Engine and
+--     Sections.BarBeats
+--   LaserVenueInput.eclipseLive(rig, names) -> boolean
+--     whether the engine takes over ECLIPSE's lasers (item 83): true only when ECLIPSE's Booth and Walls sets are both
+--     live (rig.Sets[names.Set.Booth].Live and rig.Sets[names.Set.Walls].Live, item 70's Kit switch per new set, rig
+--     Kit.ShowVenues.eclipse.Rig). While false, ECLIPSE keeps today's laser looks: its room builds no LaserHost
 --   LaserVenueInput.track(rig, analysis, kit) -> CompileInput?
---     a track's compile input on a prepared venue (LaserEngine.compile's): its tempo BeatMap.meanBpm, its peak beats
+--     a track's compile input on a venue's record (LaserEngine.compile's): its tempo BeatMap.meanBpm, its peak beats
 --     the beats of TrackCues.fromAnalysis's peak cues (CueMaps.params of Kit.ClubLife.Show.Cues) on its beat map,
 --     Kit.LaserTracks, Kit.LaserEngine's Sections and Score, and the venue sweep's length ClubLightsConfig.SweepBars.
 --     nil when the analysis has no beat map
@@ -51,7 +55,7 @@ export type Warn = (reason: string, detail: string?) -> ()
 
 local LaserVenueInput = {}
 
-function LaserVenueInput.stadium(plan: StadiumPlan, kit: Kit, venueId: string, warn: Warn): LaserEngine.PrepareInput
+function LaserVenueInput.stadium(plan: StadiumPlan, kit: Kit, venueId: string, warn: Warn): LaserEngine.RigInput
 	local P = plan.Production
 	local venue = kit.ShowVenues[venueId]
 	local names, rig = kit.LaserRigNames, venue.Rig
@@ -82,10 +86,14 @@ function LaserVenueInput.stadium(plan: StadiumPlan, kit: Kit, venueId: string, w
 		spans = LaserAimWorld.spans(emitters, rig, scan, warn),
 		shapes = engine.Shapes,
 		tuning = engine.Engine,
-		shapeBars = engine.Score.ShapeBars.Default,
 		barBeats = engine.Sections.BarBeats,
 		warn = warn,
 	}
+end
+
+function LaserVenueInput.eclipseLive(rig: RigTypes.KitRig, names: RigTypes.KitNames): boolean
+	local booth, walls = rig.Sets[names.Set.Booth], rig.Sets[names.Set.Walls]
+	return booth ~= nil and booth.Live and walls ~= nil and walls.Live
 end
 
 function LaserVenueInput.track(
