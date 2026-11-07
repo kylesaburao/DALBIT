@@ -4,7 +4,8 @@
 --   LaserGroups.COUNT
 --     how many groups take turns: a third of the rig fires at a time
 --   LaserGroups.assign(rows) -> { [id]: Entry }
---     every laser's group (1 to COUNT) and its mirror partner, by BindingKey. rows are the plan's Production.Fixtures; a
+--     every laser's group (1 to COUNT), its mirror partner and pair (the lower of the partners' two BindingKeys, the same
+--     on both, which keys what they draw together), by BindingKey. rows are the plan's Production.Fixtures; a
 --     row with no Aim isn't a laser and is left out. A partner stands across the bowl in the same class and at the same
 --     height. A tower's rows pair with the tower half the towers on (sorted by Pylon), rows of a class at one height in
 --     crossed order (the first with the last, by id); a ring's (Pylon RING) with the same class half way round, by id.
@@ -42,7 +43,7 @@ local KEY_JOIN = "|"
 LaserGroups.COUNT = COUNT
 
 export type Row = { BindingKey: string, Pylon: number, Aim: string?, Position: { z: number } }
-export type Entry = { group: number, partner: string }
+export type Entry = { group: number, partner: string, pair: string }
 export type Assignment = { [string]: Entry }
 -- the fields of a laser frame the gate reads
 export type Exempting = { shape: unknown?, limited: boolean? }
@@ -52,8 +53,9 @@ local function byId(a: Row, b: Row): boolean
 end
 
 local function pairUp(out: Assignment, a: Row, b: Row, group: number)
-	out[a.BindingKey] = { group = group, partner = b.BindingKey }
-	out[b.BindingKey] = { group = group, partner = a.BindingKey }
+	local pair = if a.BindingKey < b.BindingKey then a.BindingKey else b.BindingKey
+	out[a.BindingKey] = { group = group, partner = b.BindingKey, pair = pair }
+	out[b.BindingKey] = { group = group, partner = a.BindingKey, pair = pair }
 end
 
 -- a tower's rows of a class at one height, in id order, by class and height
