@@ -1,6 +1,6 @@
 --!strict
 -- Offline tests for the STAFF panel's layout and states (the pure module studio/sky/client/PanelLayout.luau): the
--- content width in the fixed panel, the scrolling list's geometry, the sections' order, the action rows two to a row,
+-- content width in the fixed panel, the scrolling list's geometry, the sections' order (LASERS held out until the laser engine reads it), the action rows two to a row,
 -- the MUSIC zones' rows and headings, the MUSIC sections and the show venues' CROWD rows in order, a list box's current row kept in view, VISIT's rows, RANDOM and heading, DRONES' START or STOP and BANNER's time left.
 -- The widths, keys and words are the tests' own.
 -- Run from the repo root:
@@ -11,7 +11,7 @@ local PanelLayout = require("../client/PanelLayout")
 local passed, failed = 0, {}
 
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok: boolean, err: unknown = pcall(fn)
 	if ok then
 		passed += 1
 		print("PASS  " .. name)
@@ -56,20 +56,30 @@ test("the list: children exactly the content wide, the bar centred in the right 
 	eq(g.right >= clip, true, "room for a chip's hairline right")
 end)
 
-test("the sections' order: TIME first, TELEPORT last, every section once", function()
+test("the sections' order: TIME first, TELEPORT last, every section once but LASERS, held out", function()
 	local S, order = PanelLayout.Section, PanelLayout.ORDER
+	-- LASERS is held out of the panel until the laser engine reads its force (brief 51 slice 5): every other section
+	-- stands in the order exactly once, and LASERS not at all
+	local HELD_OUT = { [S.Lasers] = true }
 	eq(order[1], S.Time, "first")
 	eq(order[#order], S.Teleport, "last")
 	local seen, count = {}, 0
 	for _, name in order do
 		eq(seen[name], nil, name .. " once")
+		eq(HELD_OUT[name], nil, name .. " is held out of the order")
 		seen[name] = true
 		count += 1
 	end
-	for _, name in S do
-		eq(seen[name], true, name .. " in the order")
+	local sections: { [string]: string } = S
+	local expected = 0
+	for _, name in sections do
+		if HELD_OUT[name] == nil then
+			eq(seen[name], true, name .. " in the order")
+			expected += 1
+		end
 	end
-	eq(count, 9, "nine sections")
+	eq(count, expected, "every section but the held-out ones")
+	eq(count, 9, "nine sections in the panel")
 end)
 
 test("actions two to a row; an odd last one alone", function()
@@ -260,7 +270,7 @@ end)
 test("music slots: the panel's sections' order is unchanged, the restaurant's CROWD after MUSIC", function()
 	local S, order = PanelLayout.Section, PanelLayout.ORDER
 	eq(table.find(order, S.Crowd), table.find(order, S.Music) :: number + 1, "CROWD right after the MUSIC sections")
-	eq(#order, 9, "nine sections, none added for the venues' rows (they stand inside MUSIC)")
+	eq(#order, 9, "nine sections, none added for the venues' rows (they stand inside MUSIC); LASERS held out")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

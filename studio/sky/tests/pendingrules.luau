@@ -1,7 +1,7 @@
 --!strict
 -- Offline tests for the STAFF panel's pending rule (the pure module studio/sky/client/PendingRules.luau): what ends a
 -- press's pending state and what leaves it, with the rows' own pending decisions (LightsRow.target and read, which
--- Configuration a LIGHTS press waits on; PanelLayout.skipPends, when SKIP pulses). Each test's name says the state it holds and its comment the failure it
+-- Configuration a LIGHTS or LASERS press waits on; PanelLayout.skipPends, when SKIP pulses). Each test's name says the state it holds and its comment the failure it
 -- catches. The slots and states are the tests' own; no tuning value is read here.
 -- Run from the repo root:
 --     luau studio/sky/tests/pendingrules.luau
@@ -182,6 +182,31 @@ end)
 test("a LIGHTS press outside every venue waits on ClubLife, an unknown venue on none", function()
 	eq(LightsRow.target(nil, CLUB_LIFE, configFor), CLUB_LIFE, "no venue is ClubLife")
 	eq(LightsRow.target("nowhere", CLUB_LIFE, configFor), nil, "an id with no Configuration")
+end)
+
+-- catches: a LASERS press ending on a LIGHTS cue (its own row's LaserAt is what it waits on), on another venue's press,
+-- or never ending when the same level is pressed again (the server stamps a new time each press)
+test("a LASERS wait ends on its own venue's laser press only", function()
+	local LASER_AT, LEVEL = "laser-at", "level"
+	local lives: { [string]: { [string]: unknown } } = {
+		[CLUB_LIFE] = { [AT] = 1, [LASER_AT] = 1, [LEVEL] = "fan" },
+		[STADIUM_LIFE] = { [AT] = 2, [LASER_AT] = 2, [LEVEL] = "fan" },
+	}
+	local function get(config: string, attr: string): unknown
+		local life = lives[config]
+		return if life ~= nil then life[attr] else nil
+	end
+	local target = LightsRow.target(nil, CLUB_LIFE, configFor) :: string
+	local read = LightsRow.read(target, LASER_AT, get, PendingRules.token)
+	local book, c = PendingRules.new(), control("")
+	PendingRules.press(book, SLOT_A, read, c.draw)
+	lives[CLUB_LIFE][AT] = 5
+	lives[STADIUM_LIFE][LASER_AT] = 5
+	PendingRules.sweep(book)
+	eq(c.stops, 0, "a LIGHTS cue and another venue's press leave it pending")
+	lives[CLUB_LIFE][LASER_AT] = 6 -- the same level again: only the time moves
+	PendingRules.sweep(book)
+	eq(c.stops, 1, "its own venue's new press time ends it")
 end)
 
 -- catches: SKIP pulsing on a one-track list, where the server starts the same track and nothing comes back, or not

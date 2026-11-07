@@ -1,6 +1,25 @@
 # Director handoff
 
-## Live state (2026-11-07, closing up briefs 46 to 49): read this first
+## Live state (2026-11-07, briefs 50 to 54 active; written before compaction): read this first
+
+**Places and serves (on; compaction keeps them on).** MOONLIGHT (db955fd2..., placeId 104997607967276) on Rojo 34872 from the main checkout, plus the main auto-pull loop. TestPlace 34874 (checkout at 91fd9a35, b1's), TestPlace2 34873 (at 2b4bba18, b2's), TestPlace3 34875 (at 2b4bba18, b3's). All four connected by the user this session. Stale duplicate scripts: removed in TestPlace (4 identical pairs left) and TestPlace3; one identical pair each left in TestPlace2 (StaffBus) and TestPlace3 (StreetKit) until the next serve restart.
+
+**Builders (subagents of this session; message by name).** b1 is a replacement (ref 1408f5; the first b1 hit its limit, area file `docs/builders/b1.md`): brief 51's rig, clearance and new emitters, and now brief 54 (STAFF dashboard). b2: brief 51's laser engine (slices 0 to 7) and the STAFF LASERS row (slice 6). b3 (about 240k): the roof (brief 50 items 9, 14, 22, 23, 27, 30 to 35), brief 52 follow-ups, then brief 53 (DJ podium). Replace a builder near 350 to 400k from its area file.
+
+**User rules added this session** (also in memory and docs): no save gates, never ask the user to save ("Do not require me to save moonlight, continue operations"); visual reviews are screenshots sent with SendUserFile, never AskUserQuestion; screenshot and check padding and text fit before proposing any visual.
+
+**Briefs.**
+- 50 (`docs/prompts/50-leftovers.md`): answer-check table at its end. Live: haze half (681e9aae), pool cap, BusColour, LIGHTS pending per venue, ring-laser tilt cap (3090e34a), tool speed (d16161d1), joint-gate coplanar and lap fixes. Open: the roof (b3 integrating; about 55,860 of a 57,000 budget, closing every joint), the `.kitcheck` delete (b3-50-kitcheck 8d9adb04, a folder vanishes: land at the next planned serve restart, user reconnects), and next-stadium-rebuild items (item 27).
+- 51 (`docs/prompts/51-laser-geometry.md`, items 1 to 84): lasers with a geometric anchor. Engine slices 0 to 3 on main; slice 4 built, stadium lit share low (2 of 15 hard tracks over 0.54) and b2 is reshaping ceilings/sheets/meeting points then re-running; slice 6 landing; slice 5 (the swap, first visible change) next, then a Play per venue. ECLIPSE keeps today's looks until its Booth/Walls rebuild (item 83). New emitters' data on main, not Live; DJ-platform set re-planned for brief 53's deck (item 84: 8 lasers on 1.2 m posts, render sent to the user, no reply yet). ECLIPSE positions held on b1-eclipse-emitters-2 (f63097e0) for its turn.
+- 52 (`docs/prompts/52-outside-fixes.md`): live in MOONLIGHT (Towers +243 apron parts, 183 seats turned); Play passed seats and found the tower joints have no bed under them; b3 adds the bed and a stricter feet test in the roof's turn.
+- 53 (`docs/prompts/53-dj-podium.md`): podium R 10.5 m, two CDJ sets (west main on the entry axis, east), all 4 DJs at one set, swap after random 1 to 4 tracks; stair stays; floor bands stay. b3 builds after the roof.
+- 54 (`docs/prompts/54-staff-dashboard.md`): STAFF panel accepted as v5 (category rail + one detail pane, phone one column at a time) and the Hanmadang naming pass; b1 building. Sketch canvas https://claude.ai/artifact/JuMzfESiCokB8ysYvDjA6n; renders and generator `<scratchpad>/staffshot/` (shot.sh renders .dc.html with headless Chrome).
+
+**Play (brief 50 batch, done in 4 runs):** passes recorded in the answer table; not seen: DJs walking the spiral, floor-band warmth, flash notice, beat-aligned DJ acts, crowd spread (14 to 248 includes DJs; unresolved), roof streamed out, ripple far ends, rams streaming.
+
+**Next actions:** release the roof turn when b3 sends the expected diff and part count (moonlight-writer; no save wait); b2's slice 4 re-run then slice 5 and Plays; b1's brief 54 captures (send to the user as photos); brief 53 after the roof; land `.kitcheck` at a planned serve restart.
+
+## Live state (2026-11-07, closing up briefs 46 to 49): historical
 
 The user asked to close up (2026-11-07: "just start focusing on closing up, further optimization pass can be done later if any exist"; then "why are you still adding scope"). Add nothing. Specs: `docs/prompts/46-stadium-lights-lasers.md` (items 1 to 83), `47-partial-rebuilds.md`, `48-tool-optimization.md`, `49-staff-pending.md`.
 

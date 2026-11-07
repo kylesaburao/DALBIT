@@ -12,6 +12,8 @@
 local kitSrc, stubsSrc = ...
 local RigRows = require("../../client/RigRows")
 local RigTypes = require("../../client/RigTypes")
+local LaserScan = require("../../client/LaserScan")
+local VenueBeams = require("../../client/VenueBeams")
 local SeoulPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local Fixture = require("./fixtures/laserrig")
 local Kit, Plan = require("../KitShim")(kitSrc, stubsSrc)
@@ -89,11 +91,13 @@ local function rigChecks(label: string, rig: KitRig)
 			lenses = lenses and set.LensMin >= rig.Clearance.OverFloor
 		end
 		if set.Stage and set.Aim ~= nil then
-			stage = stage and rig.Aims[set.Aim].Low > 0 and set.LensMin == nil
+			local low = rig.Aims[set.Aim].Low
+			stage = stage and low ~= nil and low > 0 and set.LensMin == nil
 		end
 	end
 	for aim, w in rig.Aims do
-		windows = windows and AIMS[aim] == true and w.Pan > 0 and w.Low <= w.High
+		local low = w.Low
+		windows = windows and AIMS[aim] == true and w.Pan > 0 and (low == nil or low <= w.High)
 	end
 	local anchored = MIRRORS[rig.Mirror.Rule] == true
 	for _, a in rig.Anchors do
@@ -102,13 +106,34 @@ local function rigChecks(label: string, rig: KitRig)
 	check(named, label .. ": every set, cluster rule, aim and mount names a Kit.LaserRigNames entry")
 	check(live, label .. ": today's set is live and every new set is off until its rebuild")
 	check(sized, label .. ": every run's ClusterSize divides its set's Count")
-	check(windows, label .. ": every aim window names an aim class, with a pan and Low at or under High")
+	check(windows, label .. ": every aim window names an aim class, with a pan and any Low at or under High")
 	check(lenses, label .. ": every set's LensMin is at or over the venue's clearance")
 	check(stage, label .. ": a stage set aims only upward and has no lens floor")
 	check(anchored, label .. ": the mirror rule and every anchor name a Kit.LaserRigNames entry")
 end
 rigChecks("stadium", STADIUM)
 rigChecks("ECLIPSE", ECLIPSE)
+
+-- today's stadium classes: each Rig window is the scan LaserScan.window gives its plan Aim from the venue's Beams, with
+-- no Low (each lens's lowest is LaserScan.lowest's, from the plan at run time)
+do
+	local w, s = collect()
+	local classes = VenueBeams.laserScan(VenueBeams.of(Kit.ShowVenues.hanmadang, w))
+	local planAims = SeoulPlan.Production.Names.LaserAim
+	local ok = classes ~= nil and #s == 0
+	for _, aim in { planAims.Out, planAims.Down, planAims.Wall, planAims.Speaker } do
+		local mine = STADIUM.Aims[aim]
+		local scan = if classes ~= nil then LaserScan.window(classes, planAims, aim) else nil
+		ok = ok
+			and (NAMES.Aim :: { [string]: string })[aim] == aim
+			and mine ~= nil
+			and scan ~= nil
+			and mine.Low == nil
+			and math.abs(math.rad(mine.Pan) - scan.pan) < EPS
+			and math.abs(math.rad(mine.High) - scan.high) < EPS
+	end
+	check(ok, "stadium: the Out, Down, Wall and Speaker windows are LaserScan.window's for today's Beams, with no Low")
+end
 
 -- beams per fan: every new set's the stadium plan's (item 7), today's ECLIPSE stacks' their build's
 do
@@ -131,12 +156,38 @@ do
 		"stadium: beams over the crowd stay the club rig's clearance over a standing head"
 	)
 	local e = ECLIPSE.Clearance
+	local under = e.Under :: number
 	check(
-		e.OverFloor == Plan.CLUB_RIG_MIN_Z - Plan.Z_LOWER
-			and e.Under == Kit.Detail.HALO_Z - Plan.Z_LOWER
-			and e.OverFloor < (e.Under :: number),
-		"ECLIPSE: beams over the crowd stay between the rig's lowest point and the halo's underside"
+		e.OverFloor == Plan.CLUB_RIG_MIN_Z + math.max(Plan.VIP_RISE, Plan.DJ_PLINTH) - Plan.Z_LOWER
+			and under == Kit.Detail.HALO_Z - Plan.Z_LOWER
+			and e.OverFloor < under,
+		"ECLIPSE: beams over the crowd stay between the rig's clearance over the highest floor and the halo's underside"
 	)
+	-- the stacks' window: from the built lens (a stack's top over the plinth, the yoke plate, half the emitter), no beam
+	-- rises past the halo's underside or dips under OverFloor before it meets the club box's walls, and the farthest
+	-- corner's beams touch both
+	local lens = Plan.DJ_PLINTH + Plan.SPEAKER_H + Kit.Detail.HEAD_YOKE_T + Kit.Detail.LASER_H / 2
+	check(ECLIPSE.Sets[NAMES.Set.Stacks].Lens == lens, "ECLIPSE stacks: the set's Lens is the built lens's height")
+	local w = ECLIPSE.Aims[NAMES.Aim.Stack]
+	local low = w.Low
+	check(low ~= nil, "ECLIPSE stacks: the aim window has a fixed Low")
+	if low ~= nil then
+		local west, south = Plan.INT_X + Plan.INT_WALL, Plan.PARTITION_Y + Plan.PARTITION_T
+		local glass = Plan.PLATE - Plan.GLASS_IN
+		local inside, touches = true, false
+		for _, q in Plan.CLUB_LASERS do
+			for _, corner in { { west, south }, { west, glass }, { glass, south }, { glass, glass } } do
+				local run = math.sqrt((corner[1] - q[1]) ^ 2 + (corner[2] - q[2]) ^ 2)
+				local hi, lo = lens + run * math.tan(math.rad(w.High)), lens + run * math.tan(math.rad(low))
+				inside = inside and hi <= under + EPS and lo >= e.OverFloor - EPS
+				touches = touches or (math.abs(hi - under) < EPS and math.abs(lo - e.OverFloor) < EPS)
+			end
+		end
+		check(
+			w.Pan == Kit.Detail.LASER_SWEEP and low < 0 and w.High > 0 and inside and touches,
+			"ECLIPSE stacks: the aim window keeps every beam between OverFloor and the halo's underside across the club"
+		)
+	end
 end
 
 -- the stadium: today's rows and the fixture's as emitters
