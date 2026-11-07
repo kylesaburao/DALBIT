@@ -26,12 +26,16 @@ export type Classes = { out: Window, down: Window, inward: Window }
 -- the plan's Names.LaserAim
 export type Names = { Out: string, Wall: string, Speaker: string, Down: string }
 
--- the plan fields a laser's scan reads (the venue's SeoulShowPlan)
+-- a truss tower in the plan (Production.Pylons): its ring Index and each column's top as a point
+export type Column = { x: number, y: number, z: number }
+export type Pylon = { Index: number, Columns: { Column } }
+-- the plan fields a laser's scan and tower shapes read (the venue's SeoulShowPlan)
 export type Plan = {
 	Root: { z: number },
 	Production: {
 		Names: { LaserAim: Names },
-		Fixtures: { { BindingKey: string, Aim: string? } },
+		Fixtures: { { BindingKey: string, Aim: string?, Pylon: number } },
+		Pylons: { Pylon },
 		Spots: { Floor: { Centre: { x: number, y: number } } },
 		LaserWall: { R: number, Z: number },
 	},

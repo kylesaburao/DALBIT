@@ -5,6 +5,9 @@
 -- Offline test of the lasers on the real stadium rig: LaserFan and BeamLimit, what stops a beam, the rays' colours and rest, through StadiumRig
 -- directly, then the session's BASELINE lasers. StadiumRenderKit builds the world.
 -- It checks:
+--   the lasers' turns (LaserGroups through StadiumRig and LaserFan's gate): a room or BASELINE frame on a third of the rig on
+--     its middle three beams, the next group each beat, a nil beat holding; a burst on every laser and valid ray, at full on a
+--     frame with no lit ray; reduce motion holding the group with no burst; a cue's sweep, a tower shape and a limited frame whole;
 --   lasers: each beam on or off with its ray, its transparency, brightness and widths from the ray and the frame; on the
 --     real Kit's scan, at x 0 every class pans at the bowl's centre, x and y move yaw and pitch through the class's
 --     window, with no hit its end on that line at the reach but for the head clip and the streaming limit (BeamLimit),
@@ -20,6 +23,8 @@
 --     take it, white otherwise, warning nothing, each colour's ColorSequence made once and rest clearing the colour memo;
 --   rest: every part back where built, every light and beam off, every laser end at its built place;
 --   a beam's lists hold a joining player's character, a respawned one and a body folder as each arrives;
+--   a frame's tower shape (TowerShapes): every Wall and Speaker laser lit in the accent up the target's nearest column, white on
+--     its onset, dark in the cut, every other laser dark;
 --   a BASELINE frame's lasers (StadiumBaseLasers over StadiumRig, then the session): at Rave they light with their aims moving
 --     frame to frame, rays ClubRave's with even units mirrored and the heads' State left alone, easing up from dark and
 --     down to it, faster when the room's frames wait; at Club dark but for a burst, there the club sweep's sums; dark at once with no state
@@ -95,6 +100,148 @@ do
 	)
 	K.StadiumRig.render(K.rig, K.aimAll(0.5, 0, 1), K.colours, 1)
 	check(K.spotOf(lens).Enabled == true, "the frame after a dark cue the heads are lit")
+end
+
+-- the turns (LaserGroups): at most a third of the rig on three beams each, whole on a burst, a cue's sweep and exempt frames whole
+do
+	local LaserGroups = K.modules.LaserGroups
+	local TURN_LIT, TURN_BEAMS, WHOLE = #K.laserKeys // LaserGroups.COUNT, 3, #K.laserKeys
+	-- a room frame the gate applies to, each ray from fn
+	local function turnFrame(fn: (k: number) -> StadiumRenderKit.LaserRay): any
+		local f: any = K.laserFrame(fn, 2, 0.5)
+		for _, one in f.room.lasers do
+			one.limited = nil
+		end
+		return f
+	end
+	local function ray(level: number, valid: boolean?): (k: number) -> StadiumRenderKit.LaserRay
+		return function(k: number): StadiumRenderKit.LaserRay
+			return { x = K.restX(k), y = 0.5, intensity = level, role = K.BASE, valid = valid ~= false }
+		end
+	end
+	-- lasers with a beam on, the beams on, and the first laser lit
+	local function counts(): (number, number, string?)
+		local lit, beams, first = 0, 0, nil
+		for _, key in K.laserKeys do
+			local on = 0
+			for _, b in K.laserBeams(key) do
+				on += if b.Enabled then 1 else 0
+			end
+			if on > 0 then
+				lit += 1
+				first = if first == nil then key else first
+			end
+			beams += on
+		end
+		return lit, beams, first
+	end
+	local dt = 1 / 60
+	local full = turnFrame(ray(1))
+	local function show(frame: any, over: any?, base: any?, beat: number?, calm: boolean?)
+		K.StadiumRig.render(K.rig, frame, K.colours, dt, over, nil, nil, base, beat, calm)
+	end
+	show(full, nil, nil, 0)
+	local lit0, beams0, first0 = counts()
+	check(
+		lit0 == TURN_LIT and beams0 == TURN_LIT * TURN_BEAMS,
+		`a room frame lights {TURN_LIT} lasers on 3 beams ({lit0}, {beams0})`
+	)
+	local middle = true
+	for _, key in K.laserKeys do
+		local b = K.laserBeams(key)
+		middle = middle and not b[1].Enabled and not b[5].Enabled
+	end
+	check(middle, "the kept beams are the fan's middle three")
+	show(full, nil, nil, 1)
+	local lit1, _, first1 = counts()
+	check(lit1 == TURN_LIT and first1 ~= first0, "the next beat is another group's turn")
+	show(full, nil, nil, nil)
+	local _, _, firstHeld = counts()
+	check(firstHeld == first1, "a nil beat holds the group")
+	show(full, nil, nil, LaserGroups.COUNT)
+	local _, _, firstBack = counts()
+	check(firstBack == first0, "the turns come round")
+	show(full, nil, nil, 0)
+	local one = turnFrame(function(k: number): StadiumRenderKit.LaserRay
+		return { x = K.restX(k), y = 0.5, intensity = if k == 1 then 1 else 0, role = K.BASE, valid = true }
+	end)
+	show(one, nil, nil, 0)
+	local litOne, beamsOne = counts()
+	check(litOne == TURN_LIT and beamsOne == TURN_LIT, "a laser lighting one ray keeps it")
+	-- base's frames take turns too
+	show(turnFrame(ray(0)), nil, full.room.lasers, 0)
+	local litBase, beamsBase = counts()
+	check(litBase == TURN_LIT and beamsBase == TURN_LIT * TURN_BEAMS, "BASELINE's frames take turns")
+	-- a burst
+	local burst = turnFrame(function(k: number): StadiumRenderKit.LaserRay
+		return { x = K.restX(k), y = 0.5, intensity = if k == 3 then 0.5 else 0, role = K.BASE, valid = true }
+	end)
+	burst.allAccent = true
+	show(burst, nil, nil, 0)
+	local litBurst, beamsBurst = counts()
+	check(
+		litBurst == WHOLE and beamsBurst == WHOLE * K.BEAMS,
+		`a burst fires every laser on every beam ({litBurst}, {beamsBurst})`
+	)
+	local sameLevel = true
+	for _, key in K.laserKeys do
+		for _, b in K.laserBeams(key) do
+			sameLevel = sameLevel and b.Enabled
+		end
+	end
+	check(sameLevel, "a burst lights the rays the row left dark")
+	local noneLit = turnFrame(ray(0))
+	noneLit.allAccent = true
+	show(noneLit, nil, nil, 0)
+	local litNone, beamsNone = counts()
+	check(litNone == WHOLE and beamsNone == WHOLE * K.BEAMS, "a burst on a frame with no lit ray still fires, at full")
+	local unsafe = turnFrame(function(k: number): StadiumRenderKit.LaserRay
+		return { x = K.restX(k), y = 0.5, intensity = if k == 3 then 1 else 0, role = K.BASE, valid = k ~= 1 }
+	end)
+	unsafe.allAccent = true
+	show(unsafe, nil, nil, 0)
+	local _, beamsUnsafe = counts()
+	check(beamsUnsafe == WHOLE * (K.BEAMS - 1), "a burst leaves an invalid ray dark")
+	-- reduce motion: one group held, no burst
+	show(full, nil, nil, 0)
+	local _, _, firstCalm = counts()
+	show(full, nil, nil, 1, true)
+	local litCalm, _, heldCalm = counts()
+	check(litCalm == TURN_LIT and heldCalm == firstCalm, "reduce motion holds the group through the beats")
+	show(burst, nil, nil, 2, true)
+	local litCalmBurst = counts()
+	check(litCalmBurst == TURN_LIT, "reduce motion takes no burst")
+	-- exempt
+	show(turnFrame(ray(0)), { dark = false, lasers = full.room.lasers }, nil, 0)
+	local litSweep, beamsSweep = counts()
+	check(litSweep == WHOLE and beamsSweep == WHOLE * K.BEAMS, "a cue's sweep stays whole-rig on every beam")
+	local limited = turnFrame(ray(1))
+	for _, f in limited.room.lasers do
+		f.limited = true
+	end
+	show(limited, nil, nil, 0)
+	local litLimited = counts()
+	check(litLimited == WHOLE, "a limited frame selects itself")
+	local shaped = turnFrame(ray(0))
+	local towers = K.SeoulShowPlan.Production.Pylons
+	local onTowers = 0
+	for _, row in K.SeoulShowPlan.Production.Fixtures do
+		for _, f in shaped.room.lasers do
+			if f.projectorId == row.BindingKey and towers[row.Pylon] ~= nil then
+				f.shape = { offset = 1, level = 1, white = false, scan = 0.5 }
+				onTowers += 1
+			end
+		end
+	end
+	show(shaped, nil, nil, 0)
+	local litShaped, beamsShaped = counts()
+	check(
+		litShaped == onTowers and litShaped > TURN_LIT and beamsShaped == onTowers * K.BEAMS,
+		"a tower shape keeps its five beams on every laser it names"
+	)
+	show(turnFrame(ray(0)), nil, nil, 0)
+	local dark = counts()
+	check(dark == 0, "the turns leave a dark frame dark")
 end
 
 -- a laser's beam ends in the world, from its model's name and beam number
@@ -818,7 +965,7 @@ local function baselineLasers()
 	}
 	local projectors: { StadiumRenderKit.Projector } = {}
 	for i, key in K.laserKeys do
-		projectors[i] = { id = key, rayCount = K.BEAMS, coordinate = i, side = 1 }
+		projectors[i] = { id = key, rayCount = K.BEAMS, coordinate = i, side = if i % 2 == 0 then -1 else 1 }
 	end
 	local said: { string } = {}
 	local function newBase(list: { StadiumRenderKit.Projector }?): StadiumBaseLasers.Base
@@ -898,7 +1045,16 @@ local function baselineLasers()
 		(assert(frames, "BASELINE at Rave gives frames"))[2].rays
 	local g1, yaw1, tilt1 = K.ClubRave.beam(own, 1, 1, K.BEAMS)
 	check(a[1].x == yaw1 and a[1].y == tilt1 and a[1].intensity == g1, "a ray is ClubRave.beam's, at the full ease")
-	check(b[1].x == -a[K.BEAMS].x, "the second unit mirrors the first")
+	check(b[1].x == -a[K.BEAMS].x, "a side -1 projector mirrors a side 1 projector")
+	do
+		local sameSide = newBase({
+			{ id = K.laserKeys[1], rayCount = K.BEAMS, coordinate = 1, side = 1 },
+			{ id = K.laserKeys[2], rayCount = K.BEAMS, coordinate = 2, side = 1 },
+		})
+		local both =
+			assert(StadiumBaseLasers.step(sameSide, heads, true, false, false, at, 1), "two on one side give frames")
+		check(both[2].rays[1].x == both[1].rays[1].x, "two projectors on one side move alike, whatever their index")
+	end
 	K.StadiumRig.render(K.rig, EMPTY, K.colours, DT, nil, nil, nil, frames)
 	check(litBeams() > 0, `a BASELINE frame at Rave lights the lasers ({litBeams()})`)
 	local endsThen = endsOf()
@@ -1038,4 +1194,76 @@ local function baselineLasers()
 	check(runSession(K.venue) == 0, "with no state (reduce motion, no grid) the session's lasers stay dark")
 end
 baselineLasers()
+
+-- a frame's tower shape on the real plan and Kit: every Wall and Speaker laser lit in the accent, its beams up the
+-- target's nearest column, stopped by a cast that names no clip; white on its onset; a cut leaves it dark; the others' frames
+-- stay dark and warn nothing
+local function towerShapes()
+	local TowerShapes = K.modules.TowerShapes
+	local PLAN = K.SeoulShowPlan.Production
+	local AIM = PLAN.Names.LaserAim
+	local shapes = K.Kit.ShowVenues.hanmadang.Show.TowerShapes
+	K.laserHit = nil
+	local function frameFor(level: number, white: boolean): StadiumRenderKit.Frame
+		local made = K.laserFrame(function(_: number): StadiumRenderKit.LaserRay
+			return { x = 0, y = 0, intensity = 0, role = K.BASE, valid = true }
+		end, 1, 1)
+		for _, f in (made :: any).room.lasers do
+			local aim = rowOf[f.projectorId].Aim
+			if aim == AIM.Wall or aim == AIM.Speaker then
+				(f :: any).shape = { offset = 3, level = level, white = white, scan = 0.5 }
+			end
+		end
+		return made
+	end
+	-- whether a beam's ColorSequence holds the colour, exactly as the fan writes it
+	local function holds(beam: any, v: any): boolean
+		local c = beam.Color.Color
+		return math.abs(c.R - v.x) < K.EPS and math.abs(c.G - v.y) < K.EPS and math.abs(c.B - v.z) < K.EPS
+	end
+	K.VenueColours.frame(K.colours, K.ACCENT_A, nil, true)
+	local warned = #K.Mock.warnings
+	K.StadiumRig.render(K.rig, frameFor(1, false), K.colours, 1 / 60)
+	local shapeLasers, onColumn, inColour, darkOthers = 0, 0, 0, 0
+	local otherLasers = 0
+	for _, key in K.laserKeys do
+		local row = rowOf[key]
+		local beams = K.laserBeams(key)
+		if row.Aim == AIM.Wall or row.Aim == AIM.Speaker then
+			shapeLasers += 1
+			local o, now = laserEnd(key, 1)
+			local column = assert(TowerShapes.column(PLAN.Pylons, row.Pylon, 3, o.X, -o.Z))
+			local z = TowerShapes.height(shapes, PLAN.LaserWall.Z, column.z, 0.5, 1, PLAN.LaserBeams)
+			local x, y, w, reach = TowerShapes.aim(o.X, o.Y, o.Z, column, K.SeoulShowPlan.Root.z + z, shapes.past)
+			local want = o + ScanVector.new(x, y, w) * reach
+			if (now - want).Magnitude < 1e-3 then
+				onColumn += 1
+			end
+			if beams[1].Enabled and holds(beams[1], K.VIOLET) then
+				inColour += 1
+			end
+		else
+			otherLasers += 1
+			if not beams[1].Enabled then
+				darkOthers += 1
+			end
+		end
+	end
+	check(shapeLasers == 4 * #PLAN.Pylons, "a shape's frame has every Wall and Speaker laser")
+	check(onColumn == shapeLasers, "each ends past the target's nearest column at its fan's height: " .. onColumn)
+	check(inColour == shapeLasers, "each lit in the accent: " .. inColour)
+	check(darkOthers == otherLasers and #K.Mock.warnings == warned, "the other lasers dark, nothing warned")
+	K.StadiumRig.render(K.rig, frameFor(1, true), K.colours, 1 / 60)
+	local wallKey = K.laserKeys[1]
+	for _, key in K.laserKeys do
+		if rowOf[key].Aim == AIM.Wall then
+			wallKey = key
+			break
+		end
+	end
+	check(holds(K.laserBeams(wallKey)[1], K.WHITE), "its refire shows white")
+	K.StadiumRig.render(K.rig, frameFor(0, false), K.colours, 1 / 60)
+	check(not K.laserBeams(wallKey)[1].Enabled, "its cut leaves the beam dark")
+end
+towerShapes()
 K.finish()
