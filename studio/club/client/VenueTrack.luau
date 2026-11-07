@@ -24,7 +24,9 @@
 --     heads' Show:
 --       - the heads' flash onsets: show.onsets(comfort) (a failure or a raise warned, read as none);
 --       - RoomShow.compile of the venue's room values over the config's analysis, its clock (Beat.build at
---         deps.room.beatsPerBar), the heads' score, deps.trackCues' cues (nil: no drops) and the heads' onsets;
+--         deps.room.beatsPerBar), the heads' score, deps.trackCues' cues (nil: no drops), the heads' onsets and
+--         with deps.room.laserHost the laser engine's onsets for the track (LaserHost.onsets; none when the engine has
+--         no frames for it, a raise warned once; the laser rows' own without a host);
 --         show.cues.missing warned once in one line. Each onset's fate under the guard is read once here through
 --         room.headsGate at its time (track.refused[i], track.onsetTimes[i]);
 --       - the event cursors: one per list (room.events, room.calmEvents, room.puffs) over RoomEvents.cursorEvents,
@@ -64,6 +66,7 @@ local EclipseShow = require("./EclipseShow")
 local PreparedTrackTypes = require("./PreparedTrackTypes")
 local PreparedShow = require("./Show/PreparedShow")
 local PreparedSceneData = require("./PreparedSceneData")
+local LaserHost = require("./Show/Laser/LaserHost")
 
 type Show = ShowTypes.Show
 type ShowConfig = ShowTypes.ShowConfig
@@ -97,6 +100,9 @@ export type RoomVenue = {
 	flashTolerance: number,
 	beatsPerBar: number,
 	atmosphere: (trackKey: string, clock: RoomTypes.BeatClock) -> RoomShow.AtmosphereConfig,
+	-- the venue's laser engine (the stadium's, brief 51 item 61): its onsets for the track (LaserHost.onsets at the laser
+	-- params' onsetPriority) take the place of the laser rows' in the room's flash plan; nil: the rows' (ECLIPSE)
+	laserHost: LaserHost.Host?,
 }
 
 -- a track's cues for the semantic stream's drops (RaveShow.trackCues' shape); nil: no drops
@@ -251,6 +257,28 @@ local function clearRoom(t: Track)
 	table.clear(t.forced)
 end
 
+-- the laser engine's onsets for the track (nil with no engine: the laser rows' own); a raise is warned once, detail what,
+-- and plans no laser onset, so the engine's hits flash nowhere
+local function laserOnsetsOf(
+	room: RoomVenue,
+	key: string,
+	analysis: TrackAnalysis,
+	what: string,
+	warnOnce: ClubWarn.Warner
+): { Onset }?
+	local host = room.laserHost
+	if host == nil then
+		return nil
+	end
+	local ok, result = pcall(LaserHost.onsets, host, key, analysis, room.lasers.params.onsetPriority)
+	if not ok then
+		warnOnce("the laser engine's onsets raised; the room plans no laser flash", what .. ": " .. tostring(result))
+		return {}
+	end
+	local listed: { Onset }? = result
+	return if listed ~= nil then listed else {}
+end
+
 -- the venue's RoomShow over score with the heads' onsets, or nil (warned once, detail what)
 local function roomOf(
 	deps: Deps,
@@ -264,6 +292,7 @@ local function roomOf(
 	local room, config = deps.room :: RoomVenue, t.config :: ShowConfig
 	local key = t.key
 	local cuesOf = deps.trackCues
+	local laserOnsets = laserOnsetsOf(room, key, config.analysis, what, warnOnce)
 	local ok, result = pcall(RoomShow.compile, {
 		trackKey = key,
 		analysis = config.analysis,
@@ -279,7 +308,7 @@ local function roomOf(
 		flash = room.flash,
 		flashTolerance = room.flashTolerance,
 		headOnsets = headOnsets,
-		hard = config.set == ShowNames.SetKind.Hard,
+		laserOnsets = laserOnsets,
 	})
 	if not ok then
 		warnOnce("the room's compile raised; the room keeps today's code", what .. ": " .. tostring(result))

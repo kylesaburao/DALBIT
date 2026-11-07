@@ -11,8 +11,9 @@
 --   a ring head's parts ride with its ring and hold its floor crossing, a pylon head stays, a session's 48 cone carriers ride at
 --     their lenses; with no intents and under a held
 --     cue (STROBE BURST) the ride goes on, parts and heads together, and one BulkMoveTo a frame;
---   item 65: every ring laser, every yaw and y, and every drop in 0..Travel crossing the wall at or over its top, by the plan's
---     values and through LaserFan's own beams, a still beam, a held cue and a rebind mid-ride; BeamLimit lowers the bands;
+--   the ring lasers ride the ripple (brief 51): through LaserFan's own beams, each lit beam's line from its lens as the ring
+--     holds it passes through the engine beam's target at the top and at depth, a rebind mid-ride keeps the built origin;
+--     BeamLimit lowers the bands;
 --   the steps: reduce motion, a real track's drops, a first step landing at once, a seek capped; a track with no grid warned;
 --   streaming: a part leaving goes back as built and rejoins lowered; rest restores frames and sizes; the session's wiring;
 --   the PA rams (item 81): their names mirror the generator's; a build without them runs with no warning; at sampled drops each
@@ -186,7 +187,7 @@ end
 check(speakers == 60, `the 60 PA speakers in the ring group ride nothing: their Mount is a PA hanger ({speakers})`)
 
 -- ---------------------------------------------------------------- what's where at sampled drops
-local function frameNow(drop: { number }, over: any?, frame: any?)
+local function frameNow(drop: { number }, over: any?, frame: any?, engine: any?)
 	for p in drops do
 		drops[p] = drop[p]
 	end
@@ -196,7 +197,10 @@ local function frameNow(drop: { number }, over: any?, frame: any?)
 		if frame ~= nil then frame else K.aimAll(K.REST.pan, K.REST.tilt, 0),
 		K.colours,
 		1 / 60,
-		over
+		over,
+		nil,
+		nil,
+		engine
 	)
 end
 
@@ -439,19 +443,7 @@ check(
 )
 frameNow(FLAT)
 
--- ---------------------------------------------------------------- item 65
-local WALL_R, WALL_Y = PROD.LaserWall.R, ROOT_Z + PROD.LaserWall.Z
-local F = PROD.Spots.Floor.Centre
--- a line's height where it crosses the wall's cylinder, by its own plan values
-local function wallHeight(o: any, dir: any): number
-	local rx, ry = o.X - F.x, -o.Z - F.y
-	local dx, dy = dir.X, -dir.Z
-	local a = dx * dx + dy * dy
-	local b = rx * dx + ry * dy
-	local c = rx * rx + ry * ry - WALL_R * WALL_R
-	local t = (-b + math.sqrt(b * b - a * c)) / a
-	return o.Y + dir.Y * t
-end
+-- ---------------------------------------------------------------- the ring lasers on the ripple (brief 51)
 local ringLasers: { string } = {}
 for _, key in K.laserKeys do
 	if ringOfKey[key] ~= nil then
@@ -459,90 +451,57 @@ for _, key in K.laserKeys do
 	end
 end
 check(#ringLasers == 24, `the ring lasers ({#ringLasers})`)
-
--- by the plan's values, the maths LaserFan runs: every laser, its window's every yaw and y, every drop
-local rowOf: { [string]: any } = {}
-for _, row in PROD.Fixtures do
-	rowOf[row.BindingKey] = row
-end
-local worst = math.huge
-local cases = 0
-for _, key in ringLasers do
+-- each beam's target: TARGET_RUN studs out along its built line's bearing from the built origin and TARGET_FALL under
+-- it, so the beam aims down from any drop and no band holds it
+local TARGET_RUN, TARGET_FALL = 30, 20
+local targets: { [string]: { any } } = {}
+for _, key in K.laserKeys do
 	local builtLens = K.models[key]:FindFirstChild(K.R.Lens)
 	local origin = builtFrame[builtLens] * builtLens:FindFirstChild(K.R.Origin).Position
-	local window = K.LaserScan.window(K.scanClasses, PROD.Names.LaserAim, rowOf[key].Aim)
-	local bearing = K.LaserScan.bearing(origin.X, origin.Z, F.x, F.y)
-	for x = -1, 1, 0.1 do
-		local yaw = K.FixturePose.rayYaw(x, bearing, window.pan)
-		local low = K.LaserScan.lowest(origin.X, origin.Y, origin.Z, yaw, F.x, F.y, WALL_R, WALL_Y)
-		for y = 0, 1, 0.1 do
-			local pitch = K.LaserScan.pitch(window, low, y)
-			for d = 0, V.Travel, 0.25 do
-				local after = RingRipple.laserPitch(pitch, low, d, WALL_Y - origin.Y)
-				local dx, dy, dz = K.LaserScan.direction(yaw, after)
-				local at = origin - K.Vector3Mock.new(0, d, 0)
-				worst = math.min(worst, wallHeight(at, K.Vector3Mock.new(dx, dy, dz)) - WALL_Y)
-				cases += 1
-			end
-		end
+	local list = {}
+	for k = 1, K.BEAMS do
+		local d = K.builtDir(key, k)
+		local level = K.Vector3Mock.new(d.X, 0, d.Z).Unit
+		list[k] = origin + level * TARGET_RUN - K.Vector3Mock.new(0, TARGET_FALL, 0)
 	end
+	targets[key] = list
 end
-check(
-	worst >= -1e-6,
-	`item 65: {cases} cases of laser, yaw, y and drop all cross at or over the wall top (least {worst})`
-)
-
--- through LaserFan's own beams: each lit beam's line from its lens as it stands
-local function scanFrame(x: number, y: number): any
-	return K.laserFrame(function(_: number): any
-		return { x = x, y = y, intensity = 1, role = K.BASE, valid = true }
-	end, 1, 1)
-end
-local function leastCrossing(): (number, number)
-	local least, most = math.huge, -math.huge
+-- the engine frame aimed at the targets from the built origins
+local engine = K.engineFrame(function(key: string, k: number, o: any): (number, any, any)
+	return 1, (targets[key][k] - o).Unit, targets[key][k]
+end)
+-- the least distance from a target to its beam's line, over every ring laser's beams
+local function worstMiss(): number
+	local worst = 0
 	for _, key in ringLasers do
 		for k = 1, K.BEAMS do
 			local o, now = K.laserEnd(key, k)
-			local height = wallHeight(o, now - o) - WALL_Y
-			least, most = math.min(least, height), math.max(most, height)
+			local d = (now - o).Unit
+			local toTarget = targets[key][k] - o
+			local along = toTarget.X * d.X + toTarget.Y * d.Y + toTarget.Z * d.Z
+			worst = math.max(worst, (toTarget - d * along).Magnitude)
 		end
 	end
-	return least, most
+	return worst
 end
 K.laserHit = nil
 K.Mock.workspace.Raycast = function(): any
 	return nil
 end
-for _, x in { -1, -0.4, 0, 0.7, 1 } do
-	local still = scanFrame(x, 0)
-	frameNow(FLAT, nil, still)
-	local atTop = leastCrossing()
-	frameNow(DEEP, nil, still)
-	local least, most = leastCrossing()
-	check(
-		math.abs(atTop) < 1e-3 and math.abs(least) < 1e-3,
-		`a still beam at y 0, x {x}: at the wall top at the top and at the full drop ({least})`
-	)
-	check(most < 1e-3, `every beam at y 0, x {x} crosses at the wall top, not over it ({most})`)
-	-- a held cue: no write, and the aim still corrects
-	frameNow({ 3, 3, 3, 3, 3 }, held, still)
-	local heldLeast = leastCrossing()
-	check(math.abs(heldLeast) < 1e-3, `a held beam corrects as it rides ({heldLeast})`)
-	frameNow(FLAT, nil, still)
-end
-
+frameNow(FLAT, nil, nil, engine)
+check(worstMiss() < 1e-3, "at the top every ring laser's beam runs through its target")
+frameNow(DEEP, nil, nil, engine)
+local deep = worstMiss()
+check(deep < 1e-3, `at depth every ring laser aims from its lowered mount through its target ({deep})`)
 -- a rebind mid-ride takes the built height back
-local still = scanFrame(0, 0)
-frameNow(DEEP, nil, still)
 local anyLaser = ringLasers[1]
 local boundBefore = K.rig.lasers[anyLaser].from
 local lensOf = K.models[anyLaser]:FindFirstChild(K.R.Lens)
 K.added:Fire(lensOf)
-frameNow(DEEP, nil, still)
+frameNow(DEEP, nil, nil, engine)
 check(K.rig.lasers[anyLaser].from == boundBefore, "a rebind mid-ride keeps the built origin")
-local afterRebind = leastCrossing()
-check(math.abs(afterRebind) < 1e-3, `a rebound beam stays at the wall top at depth ({afterRebind})`)
-frameNow(FLAT, nil, still)
+check(worstMiss() < 1e-3, "a rebound beam still runs through its target at depth")
+frameNow(FLAT)
 
 -- BeamLimit: a ring's band lowered with its drop
 local limit = K.rig.stops.limit

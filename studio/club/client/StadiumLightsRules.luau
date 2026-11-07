@@ -6,9 +6,6 @@
 --   StadiumLightsRules.new(values) -> State
 --     values.flashGap   seconds between flashes (1 / the flash cap)
 --     values.flashOn    seconds a flash stays lit
---     values.beat       the sweep's seconds a beat for a track with no tempo
---     values.params     ECLIPSE's rave values (ClubRave.params), whose Rave level LASER SWEEP moves at; nil: no sweep
---     values.projectors the room's laser projectors; nil: no sweep
 --     values.warn       says each reason once (ClubWarn)
 --   StadiumLightsRules.read(s, read)
 --     the published cue read again through read (an attribute by name; ClubLightsNames.Attr's Kind, At and Until)
@@ -26,10 +23,8 @@
 --                      or the next. So one flash a period at most, and every period gets one while the frames leave a dark
 --                      frame between flashes; frames longer than half a flashGap flash every other frame. Under reduce motion
 --                      lit stays true, steady, with no flash;
---       LASER SWEEP    lasers: one LaserFrame per projector, every ray lit, moved by RaveLasers.lasers with s.unison at the
---                      Rave level (ECLIPSE's one swing, tilt and period, each ray in its place; RaveLasers.beam's first
---                      unit, so every laser takes the same frame), on the track's beats at its tempo. Under reduce motion
---                      nothing, as ECLIPSE's. No params or projectors warns once and shows nothing.
+--       LASER SWEEP    nothing on top: the laser engine plays it as a venue sweep force (brief 51 items 39 and 82;
+--                      Show/Laser/LaserForce reads the cue's Kind and At), so the rest of the frame stands.
 -- Flashes: a live press isn't in the show's FlashGuard plan, which is compiled per track from the show's own onsets, so the
 -- cap here is this gate, the burst's only flash.
 -- Allocation per frame: none. State: each record's own; the module holds none. ModuleScript at
@@ -40,31 +35,17 @@ local ClubLightsConfig = require("./ClubLightsConfig")
 local ClubLightsNames = require("./ClubLightsNames")
 local ClubLightsRules = require("./ClubLightsRules")
 local ClubWarn = require("./ClubWarn")
-local RaveFrame = require("./RaveFrame")
-local RaveLasers = require("./RaveLasers")
-local RaveNames = require("./RaveNames")
-local RaveParams = require("./RaveParams")
 local RaveRigNames = require("./RaveRigNames")
-local RoomNames = require("./Show/RoomNames")
-local RoomTypes = require("./Show/RoomTypes")
 
-local K, A, CUE = ClubLightsNames.Kind, ClubLightsNames.Attr, ClubLightsNames.RigCue
-local SECONDS_PER_MINUTE = 60
-local FULL = 1 -- a sweep's frames' width scale and brightness, as built
-local FIRST_UNIT = 1 -- RaveLasers.beam's unit: the first, which no other mirrors here
+local A, CUE = ClubLightsNames.Attr, ClubLightsNames.RigCue
 
 export type Read = (name: string) -> unknown
 export type Values = {
 	flashGap: number,
 	flashOn: number,
-	beat: number,
-	params: RaveParams.Params?,
-	projectors: { RoomTypes.Projector }?,
 	warn: ClubWarn.Warner,
 }
-export type Over = { dark: boolean, hold: boolean, lit: boolean?, lasers: { RoomTypes.LaserFrame }? }
--- the rays of every projector with one ray count, and the rave state that moves them
-type Bank = { n: number, rays: { RoomTypes.LaserRay }, state: RaveFrame.State }
+export type Over = { dark: boolean, hold: boolean, lit: boolean? }
 -- STROBE BURST's flashes: the cue's At they count from, the last period that started one, and whether last frame was lit
 type Burst = { at: number?, period: number?, lit: boolean }
 export type State = {
@@ -77,44 +58,13 @@ export type State = {
 	mapName: string,
 	tempoName: string,
 	mapText: string?,
-	banks: { Bank },
-	frames: { RoomTypes.LaserFrame },
 	over: Over,
 	burst: Burst,
 }
 
 local StadiumLightsRules = {}
 
--- a bank of n rays
-local function bankOf(n: number): Bank
-	local rays: { RoomTypes.LaserRay } = {}
-	for k = 1, n do
-		rays[k] = { x = 0, y = 0, intensity = 0, role = RoomNames.ColourRole.Base, valid = true }
-	end
-	local state: RaveFrame.State = { unison = true, allRed = false, lsection = RaveNames.MAIN, lbuildProgress = 0 }
-	return { n = n, rays = rays, state = state }
-end
-
--- each projector's frame over its ray count's bank
-local function framesOf(projectors: { RoomTypes.Projector }): ({ Bank }, { RoomTypes.LaserFrame })
-	local banks: { Bank } = {}
-	local byCount: { [number]: Bank } = {}
-	local frames: { RoomTypes.LaserFrame } = {}
-	for _, p in projectors do
-		local bank = byCount[p.rayCount]
-		if bank == nil then
-			bank = bankOf(p.rayCount)
-			byCount[p.rayCount] = bank
-			table.insert(banks, bank)
-		end
-		table.insert(frames, { projectorId = p.id, rays = bank.rays, width = FULL, brightness = FULL })
-	end
-	return banks, frames
-end
-
 function StadiumLightsRules.new(values: Values): State
-	local projectors = values.projectors
-	local banks, frames = framesOf(if projectors ~= nil then projectors else {})
 	return {
 		values = values,
 		published = { kind = nil, at = nil, untilAt = nil },
@@ -124,9 +74,7 @@ function StadiumLightsRules.new(values: Values): State
 		mapName = "",
 		tempoName = "",
 		mapText = nil,
-		banks = banks,
-		frames = frames,
-		over = { dark = false, hold = false, lit = nil, lasers = nil },
+		over = { dark = false, hold = false, lit = nil },
 		burst = { at = nil, period = nil, lit = false },
 	}
 end
@@ -169,30 +117,6 @@ local function trackOf(s: State, key: string?, pos: number, read: Read): ClubLig
 	return track
 end
 
--- the sweep's frames at this beat, or nil, warned once, with no rave values or no projectors
-local function sweepFrames(s: State, pos: number, bpm: number?): { RoomTypes.LaserFrame }?
-	local P = s.values.params
-	local L = if P ~= nil then P.levels[RaveNames.RAVE] else nil
-	if P == nil or L == nil or #s.frames == 0 then
-		s.values.warn("no rave values or no laser projectors", "LASER SWEEP isn't shown")
-		return nil
-	end
-	local b = if bpm ~= nil and bpm > 0 then pos * bpm / SECONDS_PER_MINUTE else pos / s.values.beat
-	local phrase = math.floor(b / P.PhraseBeats)
-	for _, bank in s.banks do
-		local state, n = bank.state, bank.n
-		state.L, state.b, state.phrase = L, b, phrase
-		state.dir = if phrase % 2 == 0 then 1 else -1
-		RaveLasers.lasers(state, P, n)
-		for k, ray in bank.rays do
-			local level, yaw, tilt, accent = RaveLasers.beam(state, FIRST_UNIT, k, n)
-			ray.x, ray.y, ray.intensity = yaw, tilt, level
-			ray.role = if accent then RoomNames.ColourRole.Accent else RoomNames.ColourRole.Base
-		end
-	end
-	return s.frames
-end
-
 -- whether STROBE BURST's strips and bars are lit this frame, for the cue pressed at at
 local function burstLit(s: State, at: number, now: number): boolean
 	local v, b = s.values, s.burst
@@ -224,7 +148,7 @@ function StadiumLightsRules.step(
 	local track = if s.published.kind ~= nil then trackOf(s, key, pos, read) else nil
 	local cue, kind = ClubLightsRules.step(s.latch, s.published, now, track, ClubLightsConfig)
 	local over = s.over
-	over.dark, over.hold, over.lit, over.lasers = false, false, nil, nil
+	over.dark, over.hold, over.lit = false, false, nil
 	if cue == CUE.Off then
 		over.dark, over.lit = true, false
 		return over, kind
@@ -238,9 +162,6 @@ function StadiumLightsRules.step(
 			over.lit = at ~= nil and burstLit(s, at, now)
 		end
 		return over, kind
-	elseif kind == K.Sweep and not calm then
-		over.lasers = sweepFrames(s, pos, if track ~= nil then track.bpm else nil)
-		return if over.lasers ~= nil then over else nil, kind
 	end
 	return nil, kind
 end

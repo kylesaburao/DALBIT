@@ -13,10 +13,9 @@
 --         - the atmosphere: Atmosphere.compile over one span per cue of non-zero length (row nil for a cue with no
 --           room row), each span's puffTimes the song times of config.atmosphere.puffBeats that fall inside it;
 --         - the events: RoomEvents.compile over the cues' event rows and the peaks;
---         - the laser patterns: with lasers.params.patterns, PatternPlan.compile over the cues, the clock, the semantic
---           stream's major drops and config.hard (nil params: no plan, every cue plays its own look);
 --         - the flash plan: every family's onsets (Lasers.onsets and ArchFields.onsets per cue with a row, at the beat
---           map's times, a pattern's span's own in place of its cue's look's over it; RoomEvents.onsets;
+--           map's times; with config.laserOnsets, the laser engine's for the whole track in place of Lasers.onsets
+--           (brief 51 item 61: the stadium's); RoomEvents.onsets;
 --           config.headOnsets, the heads' own, tagged heads) as FlashRequests to
 --           FlashGuard.compile with config.flash. A request's id is its family and its onset's id (REQUEST_ID), so two
 --           families' onset ids never collide. A second plan is compiled under reduced motion (nothing flashes);
@@ -36,8 +35,7 @@
 --       (Lasers.evaluate), the architecture frames (ArchFields.evaluate), the wash (ArchFields.wash), the strobe
 --       strength (ArchFields.strobe) and one atmosphere sample per zone (Atmosphere.sample, role the wash's role, or
 --       base when the wash has none; hasAtmosphere false for a venue with no zones). A has* flag is false when its family returned false on a row: an invalid row
---       or params, which the adapter warns about. Where the plan has a pattern at the frame's beat, its row is the one
---       the lasers evaluate. It allocates nothing (beyond what a family documents) and reads
+--       or params, which the adapter warns about. It allocates nothing (beyond what a family documents) and reads
 --       and writes only what show holds, so two venues' shows evaluate independently.
 --   RoomShow.requestId(family: RoomFamily, onsetId: string) -> string
 --       the flash request id compile gives a family's onset, so FlashGuard.accepted(show.flash, id) reads its fate.
@@ -48,7 +46,6 @@ local Atmosphere = require("./Atmosphere")
 local BeatMap = require("./BeatMap")
 local FlashGuard = require("./FlashGuard")
 local Lasers = require("./Lasers")
-local PatternPlan = require("./PatternPlan")
 local RoomCue = require("./RoomCue")
 local RoomEvents = require("./RoomEvents")
 local RoomNames = require("./RoomNames")
@@ -96,8 +93,8 @@ export type EventConfig = { emitters: RoomTypes.EventEmitters, params: RoomTypes
 
 -- one track's composer input: the track's key, analysis, beat clock (Beat.build), score and track cues (nil: no drops,
 -- so no peaks), each scene's room row, the semantic params, each family's venue values, the flash guard's params and
--- the gates' tolerance in seconds, and the heads' flash onsets from the heads' own compiler. hard: the track is in the
--- venue's hard set (nil: no), which the laser patterns read
+-- the gates' tolerance in seconds, and the heads' flash onsets from the heads' own compiler. laserOnsets: the laser engine's flash onsets for the whole track, in place of the laser
+-- rows' (nil: the rows', Lasers.onsets)
 export type RoomConfig = {
 	trackKey: string,
 	analysis: ShowTypes.TrackAnalysis,
@@ -113,7 +110,7 @@ export type RoomConfig = {
 	flash: RoomTypes.FlashParams,
 	flashTolerance: number,
 	headOnsets: { ShowTypes.Onset },
-	hard: boolean?,
+	laserOnsets: { ShowTypes.Onset }?,
 }
 
 -- the frame's room outputs, filled in place by evaluate: the context every family read, the laser and architecture
@@ -148,7 +145,6 @@ export type RoomShow = {
 	atmosphereTrack: AtmosphereTrack,
 	laserParams: RoomTypes.LaserParams,
 	archParams: RoomTypes.ArchParams,
-	patterns: PatternPlan.Plan?,
 	laserGate: RoomTypes.FlashGate,
 	archGate: RoomTypes.FlashGate,
 	headsGate: RoomTypes.FlashGate,
@@ -170,7 +166,6 @@ export type PreparedRoom = {
 	atmosphereTrack: AtmosphereTrack,
 	laserParams: RoomTypes.LaserParams,
 	archParams: RoomTypes.ArchParams,
-	patterns: PatternPlan.Plan?,
 	flashTolerance: number,
 }
 
@@ -251,55 +246,23 @@ local function beatTimeOf(map: BeatMap.BeatMap): (beat: number) -> number
 	end
 end
 
--- the lasers' onsets of a cue under the plan: its look's outside the plan's spans, each span's inside them
-local function laserOnsets(
-	config: RoomConfig,
-	entry: RoomTypes.RoomCueEntry,
-	own: RoomTypes.LaserRow,
-	plan: PatternPlan.Plan,
-	beatTime: (beat: number) -> number,
-	out: { Onset }
-)
-	local params = config.lasers.params
-	local listed: { Onset } = {}
-	Lasers.onsets(own, params, entry.startBeat, entry.endBeat, beatTime, listed)
-	local inside: { RoomTypes.LaserSpan } = {}
-	for _, s in plan.spans do
-		local span = s.row.span
-		if span ~= nil and span.startBeat < entry.endBeat and span.endBeat > entry.startBeat then
-			table.insert(inside, span)
-			Lasers.onsets(s.row, params, span.startBeat, span.endBeat, beatTime, out)
-		end
-	end
-	for _, onset in listed do
-		local kept = true
-		for _, span in inside do
-			kept = kept and not (onset.time >= beatTime(span.startBeat) and onset.time < beatTime(span.endBeat))
-		end
-		if kept then
-			table.insert(out, onset)
-		end
-	end
-end
-
 -- each family's onsets: the lasers' and the architecture's per cue with a row, the events', and the heads' passed in
-local function familyOnsets(
-	config: RoomConfig,
-	cues: RoomCues,
-	events: { RoomEvent },
-	plan: PatternPlan.Plan?
-): { [RoomFamily]: { Onset } }
+local function familyOnsets(config: RoomConfig, cues: RoomCues, events: { RoomEvent }): { [RoomFamily]: { Onset } }
 	local beatTime = beatTimeOf(config.clock.map)
 	local lasers: { Onset }, arch: { Onset }, eventOnsets: { Onset } = {}, {}, {}
 	for _, entry in cues.entries do
 		local row = entry.row
 		if row ~= nil then
-			if plan ~= nil then
-				laserOnsets(config, entry, row.laser, plan, beatTime, lasers)
-			else
+			if config.laserOnsets == nil then
 				Lasers.onsets(row.laser, config.lasers.params, entry.startBeat, entry.endBeat, beatTime, lasers)
 			end
 			ArchFields.onsets(row.arch, config.arch.params, entry.startBeat, entry.endBeat, beatTime, arch)
+		end
+	end
+	local engine = config.laserOnsets
+	if engine ~= nil then
+		for _, onset in engine do
+			table.insert(lasers, { id = onset.id, time = onset.time, priority = onset.priority })
 		end
 	end
 	RoomEvents.onsets(events, config.events.params, eventOnsets)
@@ -384,19 +347,7 @@ type Parts = {
 	archParams: RoomTypes.ArchParams,
 	atmosphereTrack: AtmosphereTrack,
 	events: { RoomEvent },
-	patterns: PatternPlan.Plan?,
 }
-
--- the semantic stream's major drops' beats
-local function majorBeats(stream: SemanticStream): { number }
-	local beats: { number } = {}
-	for _, ev in Semantic.events(stream) do
-		if ev.kind == RoomNames.SemanticKind.Peak and ev.major == true then
-			table.insert(beats, ev.beat)
-		end
-	end
-	return beats
-end
 
 local function compileParts(config: RoomConfig): Outcome<Parts>
 	local cues = RoomCue.new(config.score, config.clock.map, config.rows)
@@ -442,23 +393,6 @@ local function compileParts(config: RoomConfig): Outcome<Parts>
 	if not events.ok then
 		return failWith(events.reason)
 	end
-	local patterns: PatternPlan.Plan? = nil
-	local patternParams = config.lasers.params.patterns
-	if patternParams ~= nil then
-		local plan = PatternPlan.compile({
-			analysis = config.analysis,
-			clock = config.clock,
-			cues = cues.value,
-			peakBeats = majorBeats(semantic.value),
-			hard = config.hard == true,
-			params = patternParams,
-			maxRate = config.flash.maxRate,
-		})
-		if not plan.ok then
-			return failWith(plan.reason)
-		end
-		patterns = plan.value
-	end
 	return {
 		ok = true,
 		value = {
@@ -469,7 +403,6 @@ local function compileParts(config: RoomConfig): Outcome<Parts>
 			archParams = archParams.value,
 			atmosphereTrack = track.value,
 			events = events.value,
-			patterns = patterns,
 		},
 	}
 end
@@ -483,7 +416,7 @@ function RoomShow.compile(config: RoomConfig): Outcome<RoomShow>
 		return failWith(made.reason)
 	end
 	local parts = made.value
-	local onsets = familyOnsets(config, parts.cues, parts.events, parts.patterns)
+	local onsets = familyOnsets(config, parts.cues, parts.events)
 	local requests = flashRequests(onsets)
 	local plan = FlashGuard.compile(requests, config.flash, false)
 	local calmPlan = FlashGuard.compile(requests, config.flash, true)
@@ -507,7 +440,6 @@ function RoomShow.compile(config: RoomConfig): Outcome<RoomShow>
 		atmosphereTrack = parts.atmosphereTrack,
 		laserParams = config.lasers.params,
 		archParams = parts.archParams,
-		patterns = parts.patterns,
 		laserGate = FlashGuard.gate(plan.value, FAMILY.Lasers, tolerance),
 		archGate = FlashGuard.gate(plan.value, FAMILY.Architecture, tolerance),
 		headsGate = FlashGuard.gate(plan.value, FAMILY.Heads, tolerance),
@@ -539,7 +471,6 @@ function RoomShow.export(r: RoomShow, flashTolerance: number): PreparedRoom
 		atmosphereTrack = r.atmosphereTrack,
 		laserParams = r.laserParams,
 		archParams = r.archParams,
-		patterns = r.patterns,
 		flashTolerance = flashTolerance,
 	}
 end
@@ -604,7 +535,6 @@ function RoomShow.hydrate(data: PreparedRoom): RoomShow
 		atmosphereTrack = data.atmosphereTrack,
 		laserParams = data.laserParams,
 		archParams = data.archParams,
-		patterns = data.patterns,
 		laserGate = FlashGuard.gate(data.flash, FAMILY.Lasers, data.flashTolerance),
 		archGate = FlashGuard.gate(data.flash, FAMILY.Architecture, data.flashTolerance),
 		headsGate = FlashGuard.gate(data.flash, FAMILY.Heads, data.flashTolerance),
@@ -629,10 +559,7 @@ function RoomShow.evaluate(show: RoomShow, songTime: number, inputs: RoomInputs)
 	end
 	local ctx = out.context
 	local arch = show.archParams
-	local plan = show.patterns
-	local pattern = if plan ~= nil then PatternPlan.rowAt(plan, ctx.beat) else nil
-	local laser = if pattern ~= nil then pattern else row.laser
-	out.hasLasers = Lasers.evaluate(show.laserRig, laser, ctx, show.laserParams, show.laserGate)
+	out.hasLasers = Lasers.evaluate(show.laserRig, row.laser, ctx, show.laserParams, show.laserGate)
 	out.hasArch = ArchFields.evaluate(show.archRig, row.arch, ctx, arch, show.archGate)
 	out.hasWash = ArchFields.wash(row.arch, ctx, arch, out.wash)
 	out.strobe = ArchFields.strobe(row.arch, ctx, arch, show.archGate)
