@@ -39,7 +39,11 @@ local EXPECTED: { [string]: { string } } = {
 		"tunnel",
 		"rhythmic_gate",
 		"roof_sweep",
+		"rapid_fire",
+		"tower_shapes",
 	},
+	LaserPattern = { "fire", "shapes" },
+	FireGroup = { "chase", "alternate", "random", "burst" },
 	Relationship = { "identical", "mirrored", "inverted", "counterphase", "independent", "ring_chase" },
 	ArchField = {
 		"breathing_halo",
