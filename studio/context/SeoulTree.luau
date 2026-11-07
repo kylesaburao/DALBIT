@@ -8,6 +8,8 @@
 --     unmatched: readable paths, sorted, of the instances with no partner, each ending in ONLY_IN_A or ONLY_IN_B. A
 --       container whose contents differ is listed itself, once per side, without going inside it.
 --   SeoulTree.child(path, name) -> string: a child's readable path. The root's path is its own Name.
+--   SeoulTree.twinned(d, Snapshot) -> boolean: a sibling of d has the same class, name and subtree contents, so a pairing
+--     can't tell the two apart.
 -- Siblings match by key: ClassName, Name and content, where content is Snapshot.line(d) for a part, light or audio
 -- instance and, for anything else, the checksum of its sorted Snapshot.lines. Sibling order never matters: keys are
 -- walked in sorted order. Siblings with one key have equal geometry, so any pairing is correct; they pair in the order
@@ -16,7 +18,7 @@
 -- A path is for reading only and is never split: names can hold "/" (Gallery A/1), and SEPARATOR is a display choice.
 -- What Snapshot doesn't read isn't compared by a key (an Attachment's position, an emitter's rate).
 -- ModuleScript at ServerStorage.DalbitContext.SeoulTree. Mirror of studio/context/SeoulTree.luau in the project folder.
--- Test: studio/context/tests/seoul_patch.luau.
+-- Test: studio/context/tests/seoul_patch.luau; twinned in studio/context/tests/seoul_graft.luau.
 
 -- What these modules read from studio/build/Snapshot.luau.
 export type SnapshotApi = {
@@ -89,6 +91,23 @@ local function signature(d: Instance, snapshot: SnapshotApi): string
 		table.concat(sortedAttributes(d), FIELD_JOIN),
 		table.concat(kids, RECORD_JOIN),
 	}, RECORD_JOIN)
+end
+
+function SeoulTree.twinned(d: Instance, snapshot: SnapshotApi): boolean
+	local parent = d.Parent
+	if parent == nil then
+		return false
+	end
+	local mine: string? = nil
+	for _, sibling in parent:GetChildren() do
+		if sibling ~= d and sibling.ClassName == d.ClassName and sibling.Name == d.Name then
+			mine = mine or signature(d, snapshot)
+			if signature(sibling, snapshot) == mine then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 local function sortTwins(list: { Instance }, snapshot: SnapshotApi)

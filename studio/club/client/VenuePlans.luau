@@ -8,7 +8,7 @@
 --     RigStadiumSetup to StadiumHaze.PlanInput). The reason names the module, ready for the caller's warning.
 -- State: none. Nothing it sets replicates. ModuleScript at ReplicatedStorage.DalbitClub.VenuePlans. Mirror of
 -- studio/club/client/VenuePlans.luau.
--- Test: studio/club/tests/stadium_render.luau drives it through RigStadium (its header has the sources).
+-- Test: studio/club/tests/stadium_render_session.luau drives it through RigStadium (its header has the sources).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local PlaceNames = require("../DalbitShared/PlaceNames")

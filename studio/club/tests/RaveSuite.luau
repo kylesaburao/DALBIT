@@ -7,6 +7,7 @@
 --     planSrc, kitSrc, rigSrc (ClubRig), baseSrc (ClubRig at rave.sh's BASE, its hook lines stripped: the template),
 --     raveSrc (RaveRig), prevSrc (ClubRig at PREV), splitSrc (ClubRig at SPLIT), partSrcs (RaveRig's parts, in
 --     RAVE_PARTS' order), clubPartSrcs (ClubRig's parts, in CLUB_PARTS' order), clubPart(name) (one of them by name);
+--     BASE, PREV and SPLIT each take today's carried flash gate (withCarriedGate), so they differ from it only as written;
 --     test(name, fn) runs fn and prints its PASS or FAIL line; truthy(v, what) and near(a, b, what) fail the test;
 --     IMPORT_CHECK, the name of the one test `rave.sh --imports-only` runs (rave_room's; a last source "imports-only"
 --     asks for it, and test then skips every other name);
@@ -122,6 +123,24 @@ local GLOBALS = table.freeze({
 })
 
 -- ClubRig without its rave hook lines: the (begin)...(end) blocks and the lines ending "-- rave hook" or "-- stick wash".
+-- the lines that set lastFlash in each reference ClubRig (rave.sh's BASE, PREV and SPLIT): the strobes', and SPLIT's heads'
+local BASE_GATES, PREV_GATES, SPLIT_GATES = 1, 1, 2
+
+-- The reference ClubRigs' flash gate, carried as ClubRigLook.flashes carries today's, so a comparison beside one holds on
+-- every other write. It errors unless it finds count lines that set lastFlash.
+local function withCarriedGate(src: string, name: string, count: number): string
+	local carried, found = string.gsub(
+		src,
+		"%f[%w]lastFlash = clock",
+		"lastFlash = if clock - lastFlash - flashGap < dt and clock - lastFlash - flashGap < flashGap "
+			.. "then lastFlash + flashGap else clock"
+	)
+	if found ~= count then
+		error(name .. "'s flash gate: " .. found .. " lines set lastFlash, not " .. count)
+	end
+	return carried
+end
+
 -- The template (baseSrc) is ClubRig at BASE through this.
 local function withoutHook(src: string): string
 	local stripped = string.gsub(
@@ -249,10 +268,10 @@ function RaveSuite.new(...: string): Suite
 		planSrc = planSrc,
 		kitSrc = kitSrc,
 		rigSrc = rigSrc,
-		baseSrc = withoutHook(baseSrc),
+		baseSrc = withoutHook(withCarriedGate(baseSrc, "BASE", BASE_GATES)),
 		raveSrc = raveSrc,
-		prevSrc = prevSrc,
-		splitSrc = splitSrc,
+		prevSrc = withCarriedGate(prevSrc, "PREV", PREV_GATES),
+		splitSrc = withCarriedGate(splitSrc, "SPLIT", SPLIT_GATES),
 		partSrcs = partSrcs,
 		clubPartSrcs = clubPartSrcs,
 		clubPart = clubPart,
