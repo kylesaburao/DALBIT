@@ -3969,7 +3969,7 @@
     "Kit.Sound.Playlists.Hanmadang": "11b3240fb2276fd3586a3d8d252ca512b3cadd05e682f789b7bbc3bbb9657208",
     "Kit.Y0": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
   },
-  "luauMode": "plain",
+  "luauMode": "native",
   "moduleBytes": 20600657,
   "modules": {
     "EclipseEclipseAcidWasteland.luau": {
