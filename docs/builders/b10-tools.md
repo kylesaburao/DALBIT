@@ -13,13 +13,14 @@ Spec: `docs/prompts/48-tool-optimization.md`. b11 owns the show tools.
 ## Landed on main
 
 - d324e641: `seoul_plan_check` generates once; `eclipse_proofs.sh` no-ref form out of the suite.
-- f01478de: `studio/gates/which_suites.py`.
+- f01478de, d0d26f5a: `studio/gates/which_suites.py`, narrowed to the changed Kit key.
 - c567c06c: the numerics fingerprint covers the Kit values the compiler reads, with the path list in `numerics_manifest.json`. `--verify-reads` is the hand-run check of that read set.
+- 7927fe6e: the user-approved test deletions, cases moved to `laser_aims.luau`.
+- 3c7dead7: brief 48 items 1 to 4 (`_depth`, `_pair_overlap`, `_rounds`, `_row_gap`). `seoul_plan.py` write, user + sys: 377.2 to 331.3 s, loaded, one run each.
 
-## In flight (worktrees under the session scratchpad's `b10/`)
+## In flight
 
-- `stadium`, branch `b10-stadiumchecks`: brief 48 items 1 to 3 (`_depth`, `_pair_overlap`, `_rounds`), implementer `ab9e65c23724cdd10`. Items 4 to 10 follow, re-profiling with forked children merged in; the 17:46 profile is in `scratchpad/prof/`.
-- `delete`, branch `b10-delete` at eaf8050c: the user-approved test deletions (rave_split, laser_pin with its mock, seoul_ctx_stub, prepared_parity_measure, closing_pass), cases moved to `laser_aims.luau`; suite log `delete-scratch/suites.log`. It lands separately once that log is clean.
+Worktree `stadium` under the session scratchpad's `b10/`, branch `b10-stadiumchecks`: the next group by re-profile (`scratchpad/p3.py`), then brief 48 items 9 and 10 by measured cost, then the review loop. Landing needs a merged-main candidate: real write clean on Python 3.9.6, numerics `--check`, `which_suites.py`'s list, the gate. A plan page or Kit change waits while a MOONLIGHT writer runs.
 
 ## Handed to b11
 
