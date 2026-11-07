@@ -17,6 +17,7 @@ from typing import Any, NamedTuple, Optional, Sequence
 
 import seoul_memo
 import seoul_roof_geom as geom
+import seoul_roof_ribs_corner as corner   # the joints gate's corner measure (a station's draw-backs)
 import seoul_roof_ribs_cross as cross   # the diamond-angle pieces (it reads this module's records back)
 import seoul_roof_ribs_follow as follow
 import seoul_roof_ribs_wedge as wedges   # the fills' and mitres' wedges (it reads this module's records back)
@@ -560,16 +561,14 @@ def _centred(frames: list[Frame], depth: float) -> list[Frame]:
     return out
 
 
-def _bend_back(f1: Frame, f2: Frame, sz: Sizes) -> float:
-    """How far both ends draw back where piece f1 meets the next piece f2 at a station: the least that keeps every
-    corner of each end behind the other's end plane, so the corner that reaches furthest lies on it. Each end's plane
-    runs through its centre, the station's centre point (_centred) less the draw-back along its own piece."""
-    far1 = max(_dot(off, f2.t) for _, _, off in _offsets(f1, sz.w / 2, -sz.h / 2, sz.h / 2))
-    far2 = max(-_dot(off, f1.t) for _, _, off in _offsets(f2, sz.w / 2, -sz.h / 2, sz.h / 2))
-    back = max(0.0, far1, far2) / (1.0 + _dot(f1.t, f2.t))
-    if 2 * back > sz.w * STATION_REACH_SHARE:     # a bend this sharp is no station to the checks: its ends must touch,
-        return max(0.0, back - JOINT_TOL)         # and S's roll across it keeps that corner off the other's end face
-    return back
+def _bend_back(f1: Frame, f2: Frame, sz: Sizes) -> tuple[float, float]:
+    """How far each end draws back where piece f1 meets the next piece f2 at a station: until its end plane passes through
+    the joints gate's inner corner (seoul_roof_ribs_corner.backs), so the corner of each that reaches furthest lies on
+    the other's end plane. Each end's plane runs square to its piece, that far short of the station's centre point."""
+    b1, b2 = corner.backs(f1.t, (f1.b, f1.up), f1.length, f2.t, (f2.b, f2.up), f2.length, sz.w, sz.h)
+    if b1 + b2 > sz.w * STATION_REACH_SHARE:      # a bend this sharp is no station to the checks: its ends must touch,
+        return b1 - JOINT_TOL, b2 - JOINT_TOL     # and S's roll across it keeps that corner off the other's end face
+    return b1, b2
 
 
 def _interval(g0: float, g1: float, lim: float) -> tuple[float, float]:
@@ -720,10 +719,10 @@ class Builder:
                 (s0, s1, f) for s0, s1, f in zip(ss, ss[1:], frames))
         pieces: list[Optional[Piece]] = [Piece(f, 0.0, f.length) for f in frames]
         backs = [_bend_back(f1, f2, self.sz) for f1, f2 in zip(frames, frames[1:])]
-        for k, back in enumerate(backs):
+        for k, (back0, back1) in enumerate(backs):
             p0, p1 = pieces[k], pieces[k + 1]
             assert p0 is not None and p1 is not None
-            pieces[k], pieces[k + 1] = p0._replace(hi=p0.hi - back), p1._replace(lo=back)
+            pieces[k], pieces[k + 1] = p0._replace(hi=p0.hi - back0), p1._replace(lo=back1)
         sid = RIB_ID % (r.lobe, r.family, r.index)
         owner = (C_RIB, r.lobe, r.family * FAMILY_STRIDE + r.index)
         extras: list[Part] = []
@@ -789,7 +788,7 @@ class Builder:
             self.rib_fills.setdefault(rib_key(r), []).append(
                 ((wedge.c[0], wedge.c[1]), math.hypot(wedge.sx, wedge.sy, wedge.sz) / 2, _wedge_solid(wedge, across)))
 
-    def emit(self, pieces: list[Optional[Piece]], backs: list[float], face_joints: list[tuple[int, bool, Plane]],
+    def emit(self, pieces: list[Optional[Piece]], backs: list[tuple[float, float]], face_joints: list[tuple[int, bool, Plane]],
              extras: list[Part], sid: str, owner: Owner) -> dict[int, int]:
         """Appends a run's pieces, fills and joints; returns each built piece's part index by its place in the run."""
         sz = self.sz
@@ -806,11 +805,11 @@ class Builder:
             self.parts.append(_part(rows.SHAPE_BOX, c, (pc.hi - pc.lo, sz.w, sz.h), f.t, f.up, sz.oak, LOCKED, C_RIB,
                                     sid, owner))
             self.counts[N_PIECES] += 1
-        for k, back in enumerate(backs):
+        for k, (back0, back1) in enumerate(backs):
             nxt = pieces[k + 1]
             if k in index and k + 1 in index and nxt is not None:
-                self.joints.append(Joint(index[k], True, nxt.f.o, back, None))
-                self.joints.append(Joint(index[k + 1], False, nxt.f.o, back, None))
+                self.joints.append(Joint(index[k], True, nxt.f.o, back0, None))
+                self.joints.append(Joint(index[k + 1], False, nxt.f.o, back1, None))
         for k, high, plane in face_joints:
             if k in index:
                 self.joints.append(Joint(index[k], high, None, 0.0, plane))
