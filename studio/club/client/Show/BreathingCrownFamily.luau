@@ -106,10 +106,10 @@ local function breathShare(
 	return worst
 end
 
--- each depth level's worst share over the scene's Aim fixtures
+-- each depth level's worst share over the scene's Aim fixtures: a fixture's floor is the level's worst so far, as only a
+-- sample above that can change the level
 local function measure(scene: SceneContext, ring: Ring, inner: number, depth: number): { number }
 	local period = scene.spec.periodBeats * scene.shortestBeat
-	local worst: { number } = table.create(LEVELS + 1, 0)
 	-- each sample's phase depends on no depth or fixture: built once here, dropped when this returns
 	local rise: { number }, sinPsi: { number } = table.create(SAMPLES), table.create(SAMPLES)
 	for i = 0, SAMPLES - 1 do
@@ -117,18 +117,23 @@ local function measure(scene: SceneContext, ring: Ring, inner: number, depth: nu
 		rise[i + 1] = 1 - math.cos(psi)
 		sinPsi[i + 1] = math.sin(psi)
 	end
+	local heads: { Fixture }, cosTurn: { number }, sinTurn: { number } = {}, {}, {}
 	for i, f in scene.fixtures do
 		if scene.aims[i] and f.limits ~= nil then
 			local c, s = RingPath.direction(scene.grouped.slots[i].u)
-			local shares = PathRate.levelShares(LEVELS, function(g: number, floor: number): number
-				return breathShare(f, ring, c, s, inner, depth * g, period, floor, rise, sinPsi)
-			end)
-			for k, share in shares do
-				worst[k] = math.max(worst[k], share)
-			end
+			table.insert(heads, f)
+			table.insert(cosTurn, c)
+			table.insert(sinTurn, s)
 		end
 	end
-	return table.freeze(worst)
+	return PathRate.levelShares(LEVELS, function(g: number, floor: number): number
+		local worst = floor
+		local breath = depth * g
+		for h, f in heads do
+			worst = breathShare(f, ring, cosTurn[h], sinTurn[h], inner, breath, period, worst, rise, sinPsi)
+		end
+		return worst
+	end)
 end
 
 local function prepareData(scene: SceneContext): SceneData
