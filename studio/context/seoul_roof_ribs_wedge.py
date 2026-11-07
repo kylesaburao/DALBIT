@@ -21,7 +21,7 @@ API
 """
 from __future__ import annotations
 
-from typing import NamedTuple, Optional
+from typing import NamedTuple, Optional, Sequence
 
 import seoul_roof_ribs_corner as corner   # the gate's corner measure and the joint block
 import seoul_roof_ribs_layout as layout   # its records and stop search (it imports this module back for its fills)
@@ -33,6 +33,7 @@ from seoul_roof_ribs_follow import _at, _cross, _mul
 JOINT_SECTION = sc.kit_detail("JOINT_SECTION")   # two bars one family when their sections match within this share
 JOINT_ASPECT = sc.kit_detail("JOINT_ASPECT")     # a block this many times as long as its section is a joint member
 ROW_NUMBERS = 10      # a Parts row's shape then its nine numbers (centre, sizes, angles: seoul_rows FIELDS)
+FIT_SLIVER = sc.SLIVER_AREA / 2   # the resolve pass's coplanar area (seoul_roof_ribs_resolve.FIT_SLIVER)
 PAD = sc.kit_detail("COPLANAR_SET")   # a turn's pad is this long along its piece and across it (seoul_roof_ribs_corner.pad)
 
 
@@ -125,8 +126,18 @@ def mitre(full: tuple[Optional[layout.Piece], Optional[layout.Piece]],
     p1, p2 = full
     b1, b2 = built
     assert p1 is not None and p2 is not None and b1 is not None and b2 is not None
+    pieces = [_piece_part(b, sz, layout.C_RIB, sid, owner) for b in (b1, b2)]
+
+    def fill(shape: corner.Shape) -> layout.Part:
+        c, ex, ey, size = shape
+        return layout._part(rows.SHAPE_WEDGE, c, size, ex, ey, sz.oak, layout.LOCKED, layout.C_FILL, sid, owner)
+
+    def clear(shape: corner.Shape, laid: Sequence[corner.Shape]) -> bool:
+        """Whether a pad meets none of the turn's pieces, caps and wedges (seoul_roof_ribs_resolve's test)."""
+        rws = [layout.part_row(fill(shape))] + [layout.part_row(p) for p in pieces + held + [fill(x) for x in laid]]
+        return not any(1 in pair[:2] for pair in sc.solids(rws, rows.corners)["offenders"] + 
+                       sc.coplanar(rws, rows.corners, sliver=FIT_SLIVER)["offenders"])
+
     out = corner.closers(_exact(p1, sz), _exact(p2, sz), layout.JOINT_TOL, JOINT_SECTION, PAD,
-                         (_read(_piece_part(b1, sz, layout.C_RIB, "", ("", 0, 0))),
-                          _read(_piece_part(b2, sz, layout.C_RIB, "", ("", 0, 0)))), [_read(c) for c in held])
-    return [layout._part(rows.SHAPE_WEDGE, c, size, ex, ey, sz.oak, layout.LOCKED, layout.C_FILL, sid, owner)
-            for c, ex, ey, size in out]
+                         (_read(pieces[0]), _read(pieces[1])), [_read(c) for c in held], clear)
+    return [fill(x) for x in out]

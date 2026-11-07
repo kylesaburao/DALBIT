@@ -61,7 +61,7 @@ API
 from __future__ import annotations
 
 import math
-from typing import NamedTuple, Optional, Sequence, Union
+from typing import Callable, NamedTuple, Optional, Sequence, Union
 
 Vec = tuple[float, float, float]
 
@@ -197,7 +197,7 @@ def pokes(g: Corner) -> tuple[float, float, float]:
 
 def caps(M: Box, N: Box, tol: float, section: float) -> tuple[float, float]:
     """How far M's end and N's end at their turn draw back so that neither pokes past the other's outer face under the
-    gate (pokes): 0 where an end does not poke past tol, else its whole poke over the turn's sine. A cap of the piece's
+    gate (pokes): 0 where an end pokes no more than tol, else its whole poke over the turn's sine. A cap of the piece's
     own section fills the length drawn back, so the rib reads unchanged and the cap holds the end's shortfall probe."""
     g = corner(M, N, tol, section)
     if g is None:
@@ -259,6 +259,17 @@ def _raw(t1: Vec, axes1: tuple[Vec, Vec], t2: Vec, axes2: tuple[Vec, Vec], w: fl
     return (hw2 - c * hw1) / sn, (hw1 - c * hw2) / sn
 
 
+def straight(t1: Vec, axes1: tuple[Vec, Vec], t2: Vec, axes2: tuple[Vec, Vec], w: float, h: float, tol: float) -> bool:
+    """Whether the gate reads two pieces running along t1 then t2 (axes and w, h as backs') as straight on (its snap):
+    neither section's reach square to its run in the pair's plane turns past tol over the turn."""
+    x = _cross(t1, t2)
+    sn, c = _len(x), abs(_dot(t1, t2))
+    if sn == 0.0:
+        return True
+    n = _mul(x, 1.0 / sn)
+    return max(_reach(axes1, _cross(n, t1), w, h), _reach(axes2, _cross(n, t2), w, h)) * sn <= tol * (1 + c)
+
+
 def backs(t1: Vec, axes1: tuple[Vec, Vec], len1: float, t2: Vec, axes2: tuple[Vec, Vec], len2: float, w: float, h: float
           ) -> tuple[float, float]:
     """Each end's draw-back from the crossing (module docstring)."""
@@ -318,16 +329,21 @@ def wedge(g: Corner, thickness: float) -> Optional[tuple[Vec, Vec, Vec, Vec]]:
     return c, _cross(g.i_m, _mul(g.u, -1.0)), g.i_m, (thickness, fill, hi - lo)
 
 
-def pad(b: Box, p: Vec, size: float, tol: float) -> Optional[tuple[Vec, Vec, Vec, Vec]]:
+PAD_WAYS = 4   # a pad's ways on its face: along either of the face's two axes, either way
+
+
+def pad(b: Box, p: Vec, size: float, tol: float, way: int = 0) -> Optional[tuple[Vec, Vec, Vec, Vec]]:
     """A pad holding point p off b's face (module docstring): (centre, local +X, local +Y, size along X, Z, Y); None
-    when p lies within tol of b."""
+    when p lies within tol of b. way (below PAD_WAYS): which of the face's axes the pad's full face runs along from p
+    (b's run first, else its next axis), and which way."""
     if dist_to(b, p) <= tol:
         return None
     q = _sub(p, b.c)
     out = [abs(_dot(q, a)) - s / 2 for a, s in zip(b.axes, b.size)]
     k = max(range(3), key=lambda i: out[i])
     up = _mul(b.axes[k], 1.0 if _dot(q, b.axes[k]) > 0 else -1.0)
-    run = b.axes[0] if k != 0 else b.axes[1]
+    along = [b.axes[i] for i in range(3) if i != k]
+    run = _mul(along[way // 2], 1.0 if way % 2 == 0 else -1.0)
     c = _add(p, _add(_mul(up, -out[k] / 2), _mul(run, size / 2)))   # p on the top edge of its full face
     return c, _cross(run, up), up, (size, size, out[k])
 
@@ -341,7 +357,8 @@ def _fills(s: Solid, p: Vec, tol: float) -> bool:
 
 
 def closers(M: Box, N: Box, tol: float, section: float, pad_size: float,
-            written: Optional[tuple[Box, Box]] = None, held: Sequence[Box] = ()) -> list[Shape]:
+            written: Optional[tuple[Box, Box]] = None, held: Sequence[Box] = (),
+            clear: Optional[Callable[[Shape, Sequence[Shape]], bool]] = None) -> list[Shape]:
     """The wedges closing the turn between bars M and N under the gate's corner measure: the mitre wedge (wedge) between
     the two end planes, and the pads (pad) for O or I where the gate finds them off both pieces and the wedge; none
     when the gate reads no corner there. written: M and N as the plan holds them (rounded), where the gate's points
@@ -364,7 +381,9 @@ def closers(M: Box, N: Box, tol: float, section: float, pad_size: float,
             if min(dist_to(Mw, point), dist_to(Nw, point)) <= tol or any(_fills(s, point, tol) for s in solids):
                 continue
             near = min([Mw, Nw, *held], key=lambda b: dist_to(b, point))
-            got_pad = pad(near, point, pad_size, tol)
+            ways = [x for x in (pad(near, point, pad_size, tol, way) for way in range(PAD_WAYS)) if x is not None]
+            fit = [x for x in ways if clear is None or clear(x, out)]
+            got_pad = fit[0] if len(fit) > 0 else None
             if got_pad is not None:
                 out.append(got_pad)
                 c, ex, ey, size = got_pad
