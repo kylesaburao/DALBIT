@@ -140,6 +140,10 @@ local function show(name: string?)
 		section.opened()
 	end
 	frame.open(name ~= nil)
+	local band = if name ~= nil then rail.band(name) else nil
+	if band ~= nil then
+		frame.revealRail(band) -- after open places the panel, so the view is the one shown
+	end
 	refresh()
 end
 local closePanel: () -> () = function() end -- the edge panel's close, once EdgeSlot.panel has made it

@@ -1,7 +1,7 @@
 --!strict
 -- Offline tests for the STAFF panel's dashboard geometry (the pure module studio/sky/client/StaffLayout.luau): the
 -- controls' flow (wrapping, never squeezing, no label past its control's edge, an over-wide label capped and marked),
--- the column padding on every side, the category rail's rows, the panel closed and open with the pane away from the
+-- the column padding on every side, a scrolling column's view, fade and canvas, a chosen row scrolled clear, the category rail's rows, the panel closed and open with the pane away from the
 -- discs on the right and on the left, its height from its content, one column at a time on a phone, phone mode
 -- (touch-first, or the footprint), and which viewports are phones (by width alone, against the side-by-side
 -- footprint, printed in its test's line) with Kit's own values (Kit.Atmosphere.Panel and Kit.Display, loaded offline
@@ -175,6 +175,38 @@ test("the height: its content's, capped by the screen's margins, centred on the 
 	local high: StaffLayout.Disc = { inset = MARGIN, rise = SCREEN.h, size = DISC, right = true }
 	local raised = StaffLayout.frame(SCREEN, high, V, true, false, CONTENT)
 	eq(raised.panel.y, MARGIN, "a high disc: the panel stops at the top margin")
+end)
+
+test(
+	"scroll: a fitting column shows whole; a taller one stops ColumnPadding above its foot, the fade on the view",
+	function()
+		local FADE = 20 -- the tests' own fade height
+		local fits = StaffLayout.scroll(CONTENT + 2 * PAD, CONTENT, PAD, FADE)
+		eq(fits.scrolls, false, "content and padding fit: no scroll, no fade")
+		eq(fits.viewH, CONTENT + 2 * PAD, "the view is the whole column")
+		eq(fits.canvasH, fits.viewH, "the canvas fits the view")
+		eq(fits.padBottom, PAD, "ColumnPadding under the content")
+		local columnH = CONTENT + 2 * PAD - 1
+		local tall = StaffLayout.scroll(columnH, CONTENT, PAD, FADE)
+		eq(tall.scrolls, true, "a px too tall: it scrolls, the fade shown")
+		eq(tall.viewH, columnH - PAD, "the view stops ColumnPadding above the column's foot")
+		eq(tall.padBottom, FADE, "the fade's height under the content")
+		eq(tall.canvasH, PAD + CONTENT + FADE, "the canvas: padding over, the content, the fade's room under")
+		local endOffset = tall.canvasH - tall.viewH -- scrolled to the end
+		eq(PAD + CONTENT - endOffset, tall.viewH - FADE, "scrolled to the end, the last line stands clear of the fade")
+	end
+)
+
+test("reveal: a selected row under the foot's fade or above the view scrolls whole into the clear", function()
+	-- the failure it catches: the lit last row left behind the fade (or cut at the top) when it is chosen
+	local FADE, ROW = 20, 44
+	local view = StaffLayout.scroll(CONTENT, 2 * CONTENT, PAD, FADE)
+	local low: StaffLayout.Band = { y = 2 * CONTENT - 2 * ROW, h = ROW } -- a low row, under the fade at the top
+	local y = StaffLayout.reveal(view, 0, low, PAD, RING)
+	eq(PAD + low.y + low.h + RING - y, view.viewH - FADE, "its ring's foot at the fade's top")
+	local high: StaffLayout.Band = { y = 0, h = ROW } -- the first row, above the view once scrolled down
+	eq(StaffLayout.reveal(view, y, high, PAD, RING), PAD - RING, "its ring's top at the view's top")
+	eq(StaffLayout.reveal(view, PAD - RING, high, PAD, RING), PAD - RING, "a row in the clear: no move")
 end)
 
 test("phone: one column at a time, the pane with its back chip", function()

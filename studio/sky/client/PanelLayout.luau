@@ -36,7 +36,7 @@
 --     while one is in, WAITING while only waits stand, else "") and randomLit (RANDOM's VIP waiting).
 --   PanelLayout.states(items) -> string   the rows' states as one key, to tell when a list's items need setting
 --   PanelLayout.drones(live, words, on, off) -> Drones   while a show is live STOP asking for off and LIVE as its state,
---     else START asking for on (on and off: DroneConfig's request values)
+--     else START asking for on and READY as its state (on and off: DroneConfig's request values)
 --   PanelLayout.bannerLeft(at, now, hold, fade) -> number?   seconds the banner sent at `at` still shows, nil if none
 --   PanelLayout.laserState(active, labels, auto) -> string
 --     LASERS' rail state for its chosen venue: the label of the forced level in force there (active, one of
@@ -81,6 +81,7 @@ export type Words = {
 	OnStage: string,
 	Waiting: string,
 	Live: string,
+	Ready: string,
 	Start: string,
 	Stop: string,
 }
@@ -235,7 +236,7 @@ function PanelLayout.drones(live: boolean, words: Words, on: string, off: string
 	if live then
 		return { text = words.Stop, heading = words.Live, value = off }
 	end
-	return { text = words.Start, heading = "", value = on }
+	return { text = words.Start, heading = words.Ready, value = on }
 end
 
 function PanelLayout.bannerLeft(at: unknown, now: number, hold: number, fade: number): number?
