@@ -8530,8 +8530,10 @@ do
 				-- the pool ellipse's longest stretch along the beam's lean (1 / cos of the incidence, held here so a
 				-- grazing beam's pool stays a pool)
 				PatchStretchMax = 3,
-				-- the stadium lasers' width over the room's (answer 1: five times as thick)
-				LaserWidth = 5,
+				-- the stadium lasers' width over the room's
+				LaserWidth = 4.5,
+				-- beats each group of lasers fires before the next group's turn (LaserGroups)
+				LaserStepBeats = 1,
 				-- the lasers' Beam.Brightness: its documented top (the Beam reference: 0 to 10000) (answer 1)
 				LaserBrightness = 10000,
 				-- the Beam.Brightness of a laser showing a colour; white keeps LaserBrightness. A Beam washes to white at
