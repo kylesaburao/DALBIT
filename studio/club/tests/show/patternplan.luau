@@ -66,6 +66,7 @@ local PATTERNS: LaserPatternParams = {
 	minEnergy = 0.8,
 	fastEnergy = 0.9,
 	dropShare = 0.5,
+	hardShare = 0.5,
 	minBeats = 8,
 	fastStep = 0.25,
 	slowStep = 0.5,
@@ -225,16 +226,19 @@ local function patternAt(plan: PatternPlan.Plan, beat: number): RoomTypes.LaserL
 end
 
 test("pick reads a peak, a rapid row's bar, and drop or hard at minEnergy", function()
-	check(PatternPlan.pick(PATTERNS, nil, false, false, true, 0), "a peak always")
-	check(PatternPlan.pick(PATTERNS, { minEnergy = 0.5 }, false, false, false, 0.5), "rapid at its bar")
-	check(not PatternPlan.pick(PATTERNS, { minEnergy = 0.5 }, false, false, false, 0.49), "rapid under it")
-	check(PatternPlan.pick(PATTERNS, nil, false, true, false, 0.8), "drop at the bar")
-	check(not PatternPlan.pick(PATTERNS, nil, false, true, false, 0.79), "drop under it")
-	check(PatternPlan.pick(PATTERNS, nil, true, false, false, 0.8), "hard at the bar")
-	check(not PatternPlan.pick(PATTERNS, nil, false, false, false, 1), "a plain club phrase never")
-	check(not PatternPlan.pick(PATTERNS, nil, true, false, false, 1, true), "a calm row off a drop, on a hard track")
-	check(PatternPlan.pick(PATTERNS, nil, false, true, false, 0, true), "a calm row in a drop phrase, any energy")
-	check(PatternPlan.pick(PATTERNS, nil, false, false, true, 0, true), "a calm row with a major drop")
+	check(PatternPlan.pick(PATTERNS, nil, false, true, 0), "a peak always")
+	check(PatternPlan.pick(PATTERNS, { minEnergy = 0.5 }, false, false, 0.5), "rapid at its bar")
+	check(not PatternPlan.pick(PATTERNS, { minEnergy = 0.5 }, false, false, 0.49), "rapid under it")
+	check(PatternPlan.pick(PATTERNS, nil, true, false, 0.8), "drop at the bar")
+	check(not PatternPlan.pick(PATTERNS, nil, true, false, 0.79), "drop under it")
+	check(not PatternPlan.pick(PATTERNS, nil, false, false, 1), "a plain club phrase never")
+	check(not PatternPlan.pick(PATTERNS, { minEnergy = 0.5 }, false, false, 1, true), "a calm row off a drop")
+	check(PatternPlan.pick(PATTERNS, nil, true, false, 0.8, true), "a calm row in a drop at the bar")
+	check(
+		not PatternPlan.pick(PATTERNS, nil, true, false, 0.79, true),
+		"a calm row in a drop under it: only ever narrower"
+	)
+	check(PatternPlan.pick(PATTERNS, nil, false, true, 0, true), "a calm row with a major drop")
 end)
 
 test("drop phrases take turns, the rest keep their look, and the energy is a share of the track's top", function()
@@ -260,6 +264,43 @@ test("a hard track's loud phrases take turns; a rapid row plays under the bar; a
 	check(patternAt(rapid, 130) ~= nil, "a rapid row at 0.6 of the top")
 	local peak = planOf(sections, WHOLE, ROWS, false, { 140 }, CAP_FAST)
 	check(patternAt(peak, 130) == LOOK.RapidFire and patternAt(peak, 170) == nil, "the peak's phrase alone")
+end)
+
+test("a hard track gives its drops, then its loudest phrases, up to hardShare; drops past it stay", function()
+	local plan = planOf({
+		section(0, 64, LABEL.Drop, 0.2),
+		section(64, 128, LABEL.Main, 0.5),
+		section(128, 192, LABEL.Main, 0.4),
+		section(192, 256, LABEL.Main, 0.3),
+	}, WHOLE, ROWS, true, {}, CAP_FAST)
+	check(patternAt(plan, 10) ~= nil, "a quiet drop plays first")
+	check(patternAt(plan, 70) ~= nil, "the loudest phrases bring it to the share")
+	check(patternAt(plan, 130) == nil and patternAt(plan, 200) == nil, "the rest keep their own look")
+	local drops = planOf({
+		section(0, 192, LABEL.Drop, 0.3),
+		section(192, 256, LABEL.Main, 0.5),
+	}, WHOLE, ROWS, true, {}, CAP_FAST)
+	check(patternAt(drops, 150) ~= nil, "every drop stays past the share")
+	check(patternAt(drops, 200) == nil, "nothing joins them, however loud")
+end)
+
+test("on a hard track a calm row fires only in a drop, and its stretches don't count toward the share", function()
+	local calm = table.clone(roomRow(nil))
+	calm.laser = table.clone(calm.laser)
+	calm.laser.calm = true
+	local rows = table.clone(ROWS)
+	rows[SCENE.Void] = calm
+	local plan = planOf({
+		section(0, 32, LABEL.Drop, 0.2),
+		section(32, 64, LABEL.Main, 0.9),
+		section(64, 128, LABEL.Main, 0.6),
+		section(128, 160, LABEL.Main, 0.5),
+		section(160, 256, LABEL.Main, 0.3),
+	}, { cue(SCENE.Void, 0, 64), cue(SCENE.Tidal, 64, TRACK_BEATS) }, rows, true, {}, CAP_FAST)
+	check(patternAt(plan, 10) ~= nil, "the calm row in a drop")
+	check(patternAt(plan, 40) == nil, "the calm row off a drop, the loudest phrase")
+	check(patternAt(plan, 70) ~= nil and patternAt(plan, 130) ~= nil, "the other rows take the share")
+	check(patternAt(plan, 170) == nil, "up to the share")
 end)
 
 test("a short stretch and BASELINE keep their own look, and a phrase's stretches share a turn", function()

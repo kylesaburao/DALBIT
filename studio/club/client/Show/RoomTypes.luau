@@ -104,6 +104,7 @@ export type LaserFrame = {
 --   minEnergy: the share a phrase needs to take a pattern, for a scene with no rapid; fastEnergy: the share at and above
 --     which rapid_fire asks for fastStep, not slowStep;
 --   dropShare: the share of a phrase's beats in drop sections that makes it a drop phrase;
+--   hardShare: the share of a hard-set track's phrase time its patterns aim for, past which only its drops play them;
 --   minBeats: a stretch shorter than this keeps the scene's own look (a drop's four-beat landing);
 --   fastStep, slowStep: rapid_fire's asked-for step in beats, slowed by Comfort.subdivision past the flash cap;
 --   fireDuty: the share of a step its rays stay on, in (0, 1]; hitEvery: the beats between rapid_fire's white hits;
@@ -119,6 +120,7 @@ export type LaserPatternParams = {
 	minEnergy: number,
 	fastEnergy: number,
 	dropShare: number,
+	hardShare: number,
 	minBeats: number,
 	fastStep: number,
 	slowStep: number,
