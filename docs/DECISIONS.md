@@ -2361,3 +2361,15 @@ Spec: `docs/prompts/46-stadium-lights-lasers.md`. The show client's calls.
 | b46-g7 | Three deck rows past the rim at the Gust to SkyGate crown (item 33) | Fix / **keep** | The user: "Keep them". They show from overhead, the plaza and the mouth |
 | b46-g8 | Hanger tops on sloped soffits (Q9) | Lower the tops / **sloped saddles** / leave | The user chose saddles; 15 spine-hung hangers |
 | b46-g9 | Stage lift (items 27, 28) | **Delete, spiral only; concrete core; B1 PIT staff stop kept on the open floor** | The user |
+
+## Brief 50 (b3): the stadium roof's ribs and joints (2026-11-07)
+| Id | Decision | Options | Why |
+|---|---|---|---|
+| b50-r1 | Roof rebuilt with cross ribs (brief 46 item 48) | Leave the gaps / **rebuild the roof** | The user: "Rebuild the roof" (brief 50 item 9) |
+| b50-r2 | Cross rib bearing | **Continue the diamonds**, then **diamond-angle pieces** | The user: "Continue the diamonds" (item 22). The missing family runs parallel in the uncrossed band, so the user chose "Diamond-angle pieces" (item 30): short pieces every RIB_PITCH along the uncrossed rib at the other family's bearing at a diamond's angle (the nearest steep crossing in the lobe where the band has none), ending as SECOND's ends do |
+| b50-r3 | Roof joints | Close the rib corners only / **close everything** | The user: "Close everything" (item 23): the roof passes `studio/gates/joints.luau` with no open joints and no coplanar pairs, with no EXEMPT rows and no pieces shortened under the gate's 4x member rule to escape it (the director, 2026-11-07) |
+| b50-r4 | Roof part budget (`seoul_roof_dims.BUDGET_MAX`) | 52,000 / **57,000** | The user: "Raise to about 57,000" (item 31), so that every joint closes |
+| b50-r5 | Mouth light lines | Breaks at stations / **unbroken line** | The user: "Unbroken line" (item 32) |
+| b50-r6 | Skin end pieces: an exception to brief 43 answer 3 ("No shingle is joined or enlarged") | Keep slivers / **drop end pieces under 1 stud** | The user: "Allow it" (item 34): at those ends only, the neighbouring shingle grows by less than half the strip's width |
+| b50-r7 | Deck ends, spines, tower edges | **Butt the board ends; a bronze wedge per web-diagonal end (option B); the oak band's bronze flush; tower-edge slivers merged into chords of at least 2** | The director's yeses (item 33), for the user to overrule |
+| b50-r8 | `Kit.Joint.coplanar` and the lap reading | **Measure the real gap** (along a face's normal; between the solids for laps) | Both gave false hits that depended on world position (faces 0.16 to 0.9 apart read as coplanar at about 1,800 studs). The director's call (2026-11-07), for the user to overrule; the slab probe's own misses are filed in `docs/builders/s3.md` for a later brief |
