@@ -7846,7 +7846,7 @@ Kit.ClubLife.Show = table.freeze({
 	-- at once. Under the player's reduce motion every family keeps today's code. Lasers: both laser units' beams
 	-- (studio/club/client/RoomLights.luau); Loop: the halo's two glow lines and the corona (glow parts and lights); the
 	-- heads' scene plan picks the scene, so both need Heads on. Haze: the haze and mist; the venue session feeds RoomHaze
-	-- (studio/club/client/RoomHaze.luau) its RoomShow each frame (RaveRigSession builds it and fills it through
+	-- (studio/club/client/RoomHaze.luau) its RoomShow each frame (RigClub builds it and fills it through
 	-- VenueStep.haze), and ClubRig shows bus.haze (ClubRigHaze). Blasts: the CO2 jets and confetti (RoomBlasts, wired by
 	-- ClubBlastsWire), from the session's blastsSource() (its compiled rooms' events, its heads' scenes and the room
 	-- flash guard). Strobes (bus.strobe, ClubRigLook), Wash (bus.wash, ClubRigLook), LedWalls (bus.led's LED wall and
@@ -8353,8 +8353,8 @@ do
 		}),
 	})
 	-- the lasers' tuning the stadium changes from Show.Lasers. spreadShare + scanAmplitude reaches x 1 and no further, as a
-	-- ray past it goes dark: a scan of 0.6 sweeps Out by 72 degrees of its 120. baseTilt rests every look low over the
-	-- crowd in the Beams' pitch windows; tiltAmplitude lifts one to the rings' height and drops a roof sweep from the top;
+	-- ray past it goes dark: a scan of 0.6 sweeps Out by 72 degrees of its 120. baseTilt rests every look low across
+	-- the bowl in the Beams' pitch windows; tiltAmplitude lifts one to the rings' height and drops a roof sweep from the top;
 	-- tunnelRadius and tunnelCenterY keep SUPERNOVA's ring wide, from the bottom of the tilt range to a little short of the
 	-- top; accentRest colours every beam, white only on a hit (the user: "Mostly colour, white on hits"). Pulse timings and
 	-- levels stay ECLIPSE's
@@ -8447,7 +8447,7 @@ do
 		-- the Seoul 2100 stadium 한마당 CONVERGENCE (brief 42), live on ECLIPSE's settings (answers 143 and 144): its Show
 		-- is Kit.ClubLife.Show but for its laser rows and tuning and its own Families (stadiumShow), and its Rave is
 		-- Kit.ClubLife.Rave itself, so its rig's show (the heads and
-		-- the room's lasers, through VenueRigSession on each client) runs ECLIPSE's, and its server crowd and DJs run
+		-- the room's lasers, through RigStadium on each client) runs ECLIPSE's, and its server crowd and DJs run
 		-- through their Runner switches (VenueStage). Manifest: its manifest builder module in ReplicatedStorage.DalbitClub;
 		-- Room: its room builder module there (SeoulRoom: the laser rows' projectors, no emitters or haze zones); Plan: its
 		-- generated plan data module in ReplicatedStorage.DalbitShared (venues.md v1.2). Beams (VenueBeams checks and
@@ -8552,22 +8552,20 @@ do
 				-- (answer 1)
 				LaserEmission = 1,
 				-- studs: a scanning laser beam's longest length: past the far drum from any lens, so only a hit, the
-				-- plan's limits or the head clip end a beam
+				-- plan's limits end a beam
 				LaserReach = 500,
 				-- degrees: a laser's pan either side of the bowl's centre, for the classes built facing out (Out, Down)
 				-- and in (Wall, Speaker)
 				LaserPanOut = 60,
 				LaserPanIn = 45,
-				-- degrees of elevation a ray's y runs between. A look's rest (Show.Lasers' baseTilt) aims down over the
-				-- bowl and crowd, where the head clip ends the beam; its lift reaches the rings' height; a roof sweep's
-				-- top is steep enough for a pylon lens to clear the outermost ring. Down hangs under that ring, so it
-				-- stops at level: any rise would end on its own band
-				LaserPitchOutLow = -40,
+				-- degrees of elevation a ray's y climbs to, from the lowest its lens and yaw may aim: the top of the first
+				-- inner wall (the plan's LaserWall). A roof sweep's top is steep enough for a pylon lens to clear the
+				-- outermost ring. Down hangs under that ring, so it stops at level: any rise would end on its own band
 				LaserPitchOutHigh = 65,
-				LaserPitchDownLow = -60,
 				LaserPitchDownHigh = 0,
-				LaserPitchInLow = -40,
 				LaserPitchInHigh = 80,
+				-- the power y climbs by: a look's rest and lift stay near level, and only a roof sweep is steep
+				LaserPitchCurve = 2,
 				-- studs: a lit drum wash's SpotLight Range (StadiumFixtures). The built ClubPar's stops short of the floor:
 				-- the highest wash reaches the floor about 37 along its aim, so this is comfortably past that
 				WashRange = 45,

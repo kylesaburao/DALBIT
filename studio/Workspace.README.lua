@@ -1754,7 +1754,7 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   lines and the corona) to RaveRig
                   (ReplicatedStorage.DalbitClub, RunContext Client) for
                   HaloShow's calm show. RaveRig is the venue runner: one
-                  RaveRigSession per show rig (the rig model's CollectionService
+                  RigSession per show rig (the rig model's CollectionService
                   tag ShowRig, and until the build turn the untagged ECLIPSE
                   rig), the rig's ShowVenue attribute (unset: eclipse) naming
                   its Kit.ShowVenues entry; each session writes only its
@@ -2055,10 +2055,11 @@ ECLIPSE LIGHTS    The staff's LIGHTS cues (b4 features design item 1),
                   show), cones, lasers, strips and bars dark, the washes
                   and cabinets off, until the next
                   mapped drop's lead (or its give-up), then all return at
-                  once; STROBE BURST flashes the strips and bars (the
-                  stadium has no strobes) for 4 s at the rig's 3-a-second
-                  cap, counted from its LightsAt, steady under reduce
-                  motion, and holds the heads, cones, lasers, washes and
+                  once; STROBE BURST flashes the strips and bars and the
+                  bars' strobe lights (StadiumStrobes) for 4 s at the rig's
+                  3-a-second cap, counted from its LightsAt (under reduce
+                  motion the strips and bars hold steady and the strobe
+                  lights stay off), and holds the heads, cones, lasers, washes and
                   cabinets exactly as they stand (level, pose, colour) so
                   that gate is the only flash there; LASER SWEEP lights every laser for 8 bars at the
                   track's tempo (15 s with none), RaveLasers' unison at the
@@ -3074,7 +3075,7 @@ does not build them, so the Building snapshot is unchanged.
   Rig signal   ClubRig sets client-local attributes on the Rig model: Swell
         (0..1), Beat (0..1 bass envelope), Burst (boolean) and Drop (+1 per
         drop); DanceHud reads Swell for the DANCE disc's breath (any other
-        venue's rig has no ClubRig: VenueRigSession writes its Swell from
+        venue's rig has no ClubRig: RigStadium writes its Swell from
         the frame's energy), and in ECLIPSE ClubShake reads them while ShowBeat.Shake is off or the shared
         beat gives it no signal (no source, no song position, no Track
         for the key, each warned once, or no AudioPlayer streamed in).
@@ -7336,7 +7337,7 @@ Fixtures       364 rows: 72 heads (24 pylon, 16 on each of the three head
                the other pylons' landings by bearing) and two Speaker (upper
                lens, aimed at a line array on pylons n+3 and n+5); Laser061..072
                are Down. Laser rows carry Aim, Fan, Rise, Reach and AimSpeaker,
-               sentinels on other families, and the client table has LaserMinZ.
+               sentinels on other families, and the client table has LaserWall.
                Stadium (but Counter01..10 and Reveal01..10), Roof and
                Production.Frame are part locked by the structural flag. Each has a
                stable Id, a Group (ring, pylon, drum, platform) and a Sector
@@ -7377,7 +7378,7 @@ Sound          SeoulProduction builds the stadium's music zone last, through
                carries Kit.Sound.PlacedZoneAttribute, then the tag
                Kit.Sound.PlacedTag, so DalbitSound's placed zones play it. A
                missing input warns and builds no music.
-Show look      Client-side, on each client's VenueRigSession (briefs 44 and
+Show look      Client-side, on each client's RigStadium (briefs 44 and
                46), values in Kit.ShowVenues.hanmadang's Beams and Haze.
                Mostly colour, white on hits: violet, red and blue, one accent
                at a time across the stadium, through the room frame's accent
@@ -7470,7 +7471,7 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                as built on release.
                A Play check forces a scene with the rig
                model's attribute named Show.ForceScene, set on that client
-               (VenueRigSession); cleared, the plan plays.
+               (RigStadium); cleared, the plan plays.
 Lasers         One laser system on both venues: LaserSystem owns binding,
                level, colour, width, brightness, the lens, going dark and
                handing back; BeamCast casts a beam and places its end; the
@@ -7484,9 +7485,12 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                its built fan (LaserScan): its pan centres on the bowl's centre
                from its lens, by the ray's x, LaserPanOut either way for Out
                and Down and LaserPanIn for Wall and Speaker, and the ray's y
-               takes its class's LaserPitch window: most of a show aims down
-               over the bowl and crowd, where the head clip ends the beam, and a
-               look's lift reaches the rings. The lens never turns: only the end
+               climbs from the lowest its lens and yaw may aim, whose line meets
+               the first inner wall's top (the plan's LaserWall: the concourse
+               roof's fascia, over the doors, where the wash LEDs sit), to its
+               class's LaserPitch high, along y to LaserPitchCurve. Nothing
+               fires into the floor. Most of a show aims low across the bowl and
+               a look's lift reaches the rings. The lens never turns: only the end
                attachment moves, so a beam can leave a lens built facing
                elsewhere, and a Speaker lens has no aim at a speaker. At Rave and Event a beam
                takes that level's LaserT and LaserWidth, and its pan widens by
@@ -7506,11 +7510,9 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                beam recasts every ConeRefresh seconds. Only where the cast
                hits nothing, BeamLimit stands in for what isn't streamed in:
                the roof's dry zone outline, up to its ZTop for a lens above
-               ZMax, and the floor from the plan. A cast runs only as far as
-               BeamLimit.aboveHeads and clearOfLandings allow, so a beam aimed
-               down ends at the plan's LaserMinZ, still moving, and one that
-               would pass through a head on a pylon landing, its own pylon's
-               too, ends where it enters that landing's head height. The stadium
+               ZMax, the floor from the plan and the rings' bands from its
+               Production.Rings. A beam passes through anyone in its
+               way. The stadium
                plays its own laser rows and tuning (brief 46 item 39,
                Kit.ShowVenues.hanmadang.Show: Kit.ClubLife.Show with Rooms' laser
                rows, Lasers and Families replaced, every other field the same
