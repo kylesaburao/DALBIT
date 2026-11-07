@@ -22,6 +22,9 @@ API
         than LIT_MIN_RUN is left out. Its parts go in chunk CHUNK_RING_LINES under report's Frame, and report's chunks
         gain that chunk.
     underside_segments(ring, pieces, k, clear) -> (yaw, [(centre, length)]): piece k's underside line runs.
+    free_runs(start, end, cuts, min_run) -> [(lo, hi)]: the stretches of start..end left between the cuts [(lo, hi)],
+        each at least min_run long, in order.
+    carrier_corners(row) -> a PA carrier row's (Rig.Pa[n].Carrier) part's corners, as rows() writes it.
     column_top(box, beams) -> a column's built top: its shaft's, or the top flange's top of a beam whose end stands on
         it (seoul_production's adapter writes it as each Columns row's Top).
     collar_reach(ring) -> how far a ring's joint collar reaches along a band piece from the piece's corner (the part a
@@ -176,7 +179,8 @@ SPLICE_BOLT_UP = 0.25        # bolt offset up and down, a fraction of the band's
 CAP_OVERHANG = 0.6
 CAP_T = 0.8
 HEAD_TOL = 1e-3              # a beam end this near a column's centre in plan stands on it; a head this short is none
-LIT_W = 0.3                  # the Tower white strips' square section (column corners, ring undersides)
+LIT_W = 0.3                  # the Tower white column corner strips' square section
+RING_LINE_W = 3 * LIT_W      # the rings' Tower white underside lines' square section
 LIT_CLEAR = 0.2              # the clear gap each side between a ring's underside line and a mount hung across it
 LIT_MIN_RUN = 0.6            # an underside line run shorter than this between two mounts is left out
 
@@ -486,7 +490,7 @@ def ring_piece_parts(ring, pieces, k, fin):
 def _blocked(corners, mid, along, across, half):
     """The (lo, hi) stretch along a piece's underside line (from its mid) that a part with these corners keeps clear,
     LIT_CLEAR each side of its reach; None when the part stays LIT_CLEAR clear of the line's section or its length."""
-    reach = LIT_W / 2 + LIT_CLEAR
+    reach = RING_LINE_W / 2 + LIT_CLEAR
     rel = [(p[0] - mid[0], p[1] - mid[1], p[2] - mid[2]) for p in corners]
     cs = [q[0] * across[0] + q[1] * across[1] for q in rel]
     zs = [q[2] for q in rel]
@@ -498,20 +502,25 @@ def _blocked(corners, mid, along, across, half):
     return min(ts) - LIT_CLEAR, max(ts) + LIT_CLEAR
 
 
+def free_runs(start, end, cuts, min_run):
+    """The module docstring's free_runs."""
+    runs, at = [], start
+    for lo, hi in sorted(cuts) + [(end, end)]:
+        if lo - at >= min_run:
+            runs.append((at, min(lo, end)))
+        at = max(at, hi)
+    return [(lo, hi) for lo, hi in runs if hi - lo >= min_run]
+
+
 def underside_segments(ring, pieces, k, clear):
     """Piece k's underside line: (its yaw, [(centre, length)] the runs left between the parts in clear)."""
     _, _, _, _, z0, _, n = _ring(ring)
     a, b = pieces[k]
     yaw, _, length, along, across, _ = _axes(a, b)
     mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z0)
-    half = (length - LIT_W * math.tan(math.pi / n)) / 2
-    cuts = sorted(c for c in (_blocked(corners, mid, along, across, half) for corners in clear) if c is not None)
-    runs, start = [], -half
-    for lo, hi in cuts + [(half, half)]:
-        if lo - start >= LIT_MIN_RUN:
-            runs.append((start, min(lo, half)))
-        start = max(start, hi)
-    return yaw, [(_add(mid, along, (lo + hi) / 2), hi - lo) for lo, hi in runs if hi - lo >= LIT_MIN_RUN]
+    half = (length - RING_LINE_W * math.tan(math.pi / n)) / 2
+    cuts = [c for c in (_blocked(corners, mid, along, across, half) for corners in clear) if c is not None]
+    return yaw, [(_add(mid, along, (lo + hi) / 2), hi - lo) for lo, hi in free_runs(-half, half, cuts, LIT_MIN_RUN)]
 
 
 # ---------------------------------------------------------------------------------------------------- envelopes
@@ -552,6 +561,12 @@ def _member_corners(a, b, w, h, lift=0.0):
     mid = _add(tuple((a[i] + b[i]) / 2 for i in range(3)), up, lift)
     return [_add(_add(_add(mid, along, i * length / 2), across, j * w / 2), up, k * h / 2)
             for i in (-1, 1) for j in (-1, 1) for k in (-1, 1)]
+
+
+def carrier_corners(row):
+    """The module docstring's carrier_corners."""
+    _, a, b, w, h = _beam(row)
+    return _member_corners(a, b, w, h)
 
 
 def _box_around(eid, role, points, yaw):
@@ -786,7 +801,7 @@ def rows(rs, tables):
 def _near_underside(ring, corners):
     """Whether a part reaches the band of heights round a ring's underside where it could meet the line."""
     z0 = _ring(ring)[4]
-    reach = LIT_W / 2 + LIT_CLEAR
+    reach = RING_LINE_W / 2 + LIT_CLEAR
     return min(p[2] for p in corners) < z0 + reach and max(p[2] for p in corners) > z0 - reach
 
 
@@ -803,7 +818,7 @@ def underside_rows(rs, tables, report, clear):
         pieces = ring_pieces(ring)
         for k in range(len(pieces)):
             yaw, runs = underside_segments(ring, pieces, k, near)
-            specs = [_spec(sr.SHAPE_BOX, c, (length, LIT_W, LIT_W), yaw, finish=lit, flags=FLAGS_LIT)
+            specs = [_spec(sr.SHAPE_BOX, c, (length, RING_LINE_W, RING_LINE_W), yaw, finish=lit, flags=FLAGS_LIT)
                      for c, length in runs]
             if len(specs) > 0:
                 out += chunks.write(CHUNK_RING_LINES, rid, specs)
