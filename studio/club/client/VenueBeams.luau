@@ -3,7 +3,9 @@
 -- stay as they are; brief 44: the stadium's heads draw cones with floor patches, its lasers thicker and brighter): the
 -- optional Beams record of a venue's Kit.ShowVenues entry, read and checked once, and applied where the show takes its
 -- reach and tilt. Pure Luau, no Roblox API and no Kit: the entry, the Kit view, the manifest and a warner are passed
--- in. A venue with no Beams (ECLIPSE) gets every value back unchanged, the very same tables.
+-- in. A venue with no Beams (ECLIPSE) gets every value back unchanged, the very same tables. VenueHeadLimits owns the
+-- HeadRange and HeadTiltMax checks and kit and manifest, which the offline show compile uses alone; this module checks
+-- every other field and delegates those.
 --   VenueBeams.of(entry, warn) -> Beams
 --     entry.Beams (each field optional; no Beams is VenueBeams.NONE), every number finite, PatchImage a string:
 --       HeadRange    studs, positive: the heads' reach, the show core's Throw (Kit.ClubLife.Show.Throw)
@@ -75,18 +77,12 @@
 -- State: none. Test: studio/club/tests/show/venue_beams.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.VenueBeams. Mirror of studio/club/client/VenueBeams.luau.
 local ClubWarn = require("./ClubWarn")
-local EclipseShow = require("./EclipseShow")
 local LaserScan = require("./LaserScan")
-local ShowTypes = require("./Show/ShowTypes")
 local StadiumHeadCap = require("./StadiumHeadCap")
+local VenueHeadLimits = require("./VenueHeadLimits")
 
-type KitInput = EclipseShow.KitInput
-type Manifest = ShowTypes.Manifest
-type Fixture = ShowTypes.Fixture
 type Warner = ClubWarn.Warner
 
-local QUARTER = math.pi / 2 -- a quarter turn: the core's tilt of a beam straight down is -QUARTER
-local MAX_TILT_DEG = 180 -- the steepest cap from straight down: straight up
 local MAX_ANGLE_DEG = 180 -- a SpotLight's widest Angle (the SpotLight reference: 0 to 180)
 local MAX_PAN_DEG = 180 -- a pan's widest half: all the way round
 local MAX_PITCH_DEG = 90 -- an elevation's limit: straight up or straight down
@@ -96,8 +92,7 @@ local SCALE_MIN = 1 -- a scale that may not shrink: a halo no smaller than its c
 local LIGHT_RANGE_MAX = 60 -- a SpotLight's longest Range (the SpotLight reference: 0 to 60)
 local INF = math.huge
 
--- the parts of a Kit.ShowVenues entry it reads: its id and its Beams (unknown until checked)
-export type Entry = { Id: string, Beams: unknown? }
+export type Entry = VenueHeadLimits.Entry
 -- the venue's checked limits and looks; nil: today's value (VenueBeams.of gives each one's unit and range)
 export type Beams = {
 	headRange: number?,
@@ -195,16 +190,8 @@ type Raw = {
 	WashRange: unknown?,
 }
 
--- a field's range: a finite number over lo (or at it, when closed) up to hi, whole when whole; what names it in a
--- warning
-type Range = { lo: number, hi: number, closed: boolean, whole: boolean, what: string }
-
-local function rangeOf(lo: number, hi: number, closed: boolean, whole: boolean, what: string): Range
-	return table.freeze({ lo = lo, hi = hi, closed = closed, whole = whole, what = what })
-end
-
-local POSITIVE = rangeOf(0, INF, false, false, "a finite positive number")
-local TILT = rangeOf(0, MAX_TILT_DEG, false, false, "a number of degrees from straight down in its range")
+local rangeOf = VenueHeadLimits.rangeOf
+local POSITIVE = VenueHeadLimits.POSITIVE
 local ANGLE = rangeOf(0, MAX_ANGLE_DEG, false, false, "a number of degrees in a SpotLight's range")
 local UNIT = rangeOf(0, 1, true, false, "a transparency from 0 to 1")
 local SHARE = rangeOf(0, 1, false, false, "a share over 0 and up to 1")
@@ -220,17 +207,6 @@ local VenueBeams = {}
 
 -- a venue with no Beams: every value today's
 VenueBeams.NONE = table.freeze({}) :: Beams
-
--- v as a finite number in r, or nil
-local function within(v: unknown, r: Range): number?
-	if type(v) ~= "number" or v ~= v or v == INF or v == -INF or v > r.hi then
-		return nil
-	end
-	if v < r.lo or (v == r.lo and not r.closed) or (r.whole and v % 1 ~= 0) then
-		return nil
-	end
-	return v
-end
 
 -- the pool's image: a non-empty string, else nil (warned when it is anything but a string or nothing)
 local function imageOf(v: unknown, id: string, warn: Warner): string?
@@ -255,26 +231,15 @@ local function glowTextureOf(v: unknown, id: string, warn: Warner): string?
 end
 
 function VenueBeams.of(entry: Entry, warn: Warner): Beams
-	local beams = entry.Beams
-	if beams == nil then
+	local record = VenueHeadLimits.record(entry, warn)
+	if record == nil then
 		return VenueBeams.NONE
 	end
 	local id = entry.Id
-	if type(beams) ~= "table" then
-		warn("the venue's Beams is not a table; its heads and lasers keep today's limits", id)
-		return VenueBeams.NONE
-	end
-	local raw = beams :: Raw
+	local raw = record :: Raw
 	-- field v named name checked into r: nil when absent, nil and warned (with what keeps today's) when out of r
-	local function field(v: unknown, name: string, r: Range, keeps: string): number?
-		if v == nil then
-			return nil
-		end
-		local n = within(v, r)
-		if n == nil then
-			warn("the venue's Beams." .. name .. " is not " .. r.what .. "; " .. keeps, id)
-		end
-		return n
+	local function field(v: unknown, name: string, r: VenueHeadLimits.Range, keeps: string): number?
+		return VenueHeadLimits.field(v, name, r, keeps, id, warn)
 	end
 	local cones, lasers = "its heads draw no cones", "its lasers keep the room's look"
 	local fans = "its lasers run their built fans"
@@ -283,10 +248,10 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 	local downHigh = field(raw.LaserPitchDownHigh, "LaserPitchDownHigh", PITCH, fans)
 	local inHigh = field(raw.LaserPitchInHigh, "LaserPitchInHigh", PITCH, fans)
 	local curve = field(raw.LaserPitchCurve, "LaserPitchCurve", POSITIVE, fans)
-	local tilt = field(raw.HeadTiltMax, "HeadTiltMax", TILT, "its heads keep today's tilt cap")
+	local head = VenueHeadLimits.check(record, id, warn)
 	return table.freeze({
-		headRange = field(raw.HeadRange, "HeadRange", POSITIVE, "its heads keep today's reach"),
-		headTiltMax = if tilt ~= nil then math.rad(tilt) - QUARTER else nil,
+		headRange = head.headRange,
+		headTiltMax = head.headTiltMax,
 		laserRange = field(raw.LaserRange, "LaserRange", POSITIVE, "its lasers keep today's reach"),
 		headAngle = field(raw.HeadAngle, "HeadAngle", ANGLE, cones),
 		headLitShare = field(raw.HeadLitShare, "HeadLitShare", SHARE, uncapped),
@@ -389,52 +354,8 @@ function VenueBeams.laserScan(beams: Beams): LaserScan.Classes?
 	})
 end
 
-function VenueBeams.kit(kit: KitInput, beams: Beams): KitInput
-	local range = beams.headRange
-	if range == nil then
-		return kit
-	end
-	local life = kit.ClubLife
-	local show = table.clone(life.Show)
-	show.Throw = range
-	return {
-		Detail = kit.Detail,
-		ClubLife = { Tempo = life.Tempo, Cues = life.Cues, Rave = life.Rave, Show = show },
-		Sound = kit.Sound,
-	}
-end
-
--- fixture f with tiltMax as its tilt cap, or f itself (warned) when its tilt floor or rest lies above it
-local function capped(f: Fixture, tiltMax: number, warn: Warner): Fixture
-	local limits = f.limits
-	if limits == nil then
-		return f
-	end
-	local rest = f.rest
-	if limits.tiltMin > tiltMax or (rest ~= nil and rest.tilt > tiltMax) then
-		warn("a head's tilt floor or rest lies above the venue's Beams.HeadTiltMax; it keeps its own tilt cap", f.id)
-		return f
-	end
-	local l = table.clone(limits)
-	l.tiltMax = tiltMax
-	local out = table.clone(f)
-	out.limits = l
-	return out
-end
-
-function VenueBeams.manifest(manifest: Manifest, beams: Beams, warn: Warner): Manifest
-	local tiltMax = beams.headTiltMax
-	if tiltMax == nil then
-		return manifest
-	end
-	local fixtures: { Fixture } = table.create(#manifest.fixtures)
-	for i, f in manifest.fixtures do
-		fixtures[i] = capped(f, tiltMax, warn)
-	end
-	local out = table.clone(manifest)
-	out.fixtures = fixtures
-	return out
-end
+VenueBeams.kit = VenueHeadLimits.kit
+VenueBeams.manifest = VenueHeadLimits.manifest
 
 function VenueBeams.laserMax(beams: Beams, built: number): number
 	local range = beams.laserRange
