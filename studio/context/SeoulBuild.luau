@@ -169,7 +169,13 @@ local function partCounts(root: Instance, breathe: () -> ()): { [Instance]: numb
 end
 
 -- Appends the steps of inst's children, inst being over limit.
-local function splitInto(plan: MovePlan, inst: Instance, counts: { [Instance]: number }, limit: number, breathe: () -> ())
+local function splitInto(
+	plan: MovePlan,
+	inst: Instance,
+	counts: { [Instance]: number },
+	limit: number,
+	breathe: () -> ()
+)
 	if inst:IsA("Model") and inst.PrimaryPart ~= nil then
 		plan.primaries[inst] = inst.PrimaryPart
 	end
