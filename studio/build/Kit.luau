@@ -8638,8 +8638,8 @@ do
 				-- the glow's texture, stretched once along it, so its edges fade
 				ConeGlowTexture = Kit.Detail.HAZE_TEXTURE,
 				-- the floor pool's transparency at a full level, uniform over its image: a glow where the cone lands,
-				-- strong since HeadLitShare keeps too many from firing at once (items 34 and 69)
-				PatchT = 0.35,
+				-- soft, so the floor still shows through, since HeadLitShare keeps too many from firing at once (items 34 and 69)
+				PatchT = 0.45,
 				-- the pool's Beam.Brightness, its own since the cone's beams run at ConeBrightness: PatchT and its image set
 				-- its look at this
 				PatchBrightness = 1,
