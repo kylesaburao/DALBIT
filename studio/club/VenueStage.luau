@@ -10,7 +10,7 @@
 --       --   every z raised by the number at Base when the entry names one; VenueRun.geometry), in the plan's own shape
 --       --   when the entry names Gates (the path to the plan's gate records: VenueGeometry.fromPlan);
 --       --   its looks (entry.Crowd.Looks, VenueLooks.list: the crowd list for the dancers, the DJ list for the cast);
---       --   the crowd (Crowd.Runner on): a VenueCrowd runner on FloorSpots.ring over the geometry's Floor, through its
+--       --   the crowd (Crowd.Runner on): a VenueCrowd runner on the geometry's Floor (VenueRun.crowd's spots), through its
 --       --   Entrances and Exits, at the venue's crowd level (VenueSignals.level), its bodies in Workspace.<Names.Crowd>,
 --       --   walked on the navmesh (NpcWalk) and dancing through the venue's controller from its arrival (VenueDance):
 --       --   its moves by ClubDance's draw at the music's tempo and on its beat, a new one every Kit.ClubLife.MoveChange,
