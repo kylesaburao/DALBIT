@@ -160,3 +160,7 @@ Capture quirks are in [captures.md](captures.md).
 - `luau-analyze` reports `Fitout.luau` as "too complex to typecheck" (a
   type-inference limit, not a syntax error); it builds and runs.
 - Studio is slower with many parts loaded (noticed at about 16,500).
+
+## `start_stop_play` stuck on "Start play hasn't finished yet"
+
+Both start and stop return this while Studio sits in Edit and still answers reads. Don't retry in a loop. Ask the user to press Play once in Studio; a `start_stop_play` stop then returns "Game Stopped" and the tool works again (2026-11-06, after a playtest kept calling tools past its report).
