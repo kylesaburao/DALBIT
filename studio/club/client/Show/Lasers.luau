@@ -121,6 +121,7 @@ export type LaserRig = {
 	litCounts: { number },
 	extras: { boolean },
 	phaseOffsets: { number },
+	fireSeeds: { number },
 	swaps: { boolean },
 	chaseOffsetsShared: { number },
 	chaseStridesShared: { number },
@@ -283,6 +284,7 @@ function Lasers.new(projectors: { Projector }): Outcome<LaserRig>
 		litCounts = table.create(n, 0),
 		extras = table.create(n, false),
 		phaseOffsets = table.create(n, 0),
+		fireSeeds = table.create(n, 0),
 		swaps = table.create(n, false),
 		chaseOffsetsShared = table.create(n, 0),
 		chaseStridesShared = table.create(n, 1),
@@ -420,6 +422,8 @@ local function refreshMemo(rig: LaserRig, variation: number, groupSize: number)
 	for j, p in rig.projectors do
 		local groups = LaserLooks.chaseGroups(p.rayCount, groupSize)
 		rig.phaseOffsets[j] = KeyedRandom.toUnit(KeyedRandom.extend(phase, p.id))
+		local drawKey = if p.pair ~= nil then p.pair else p.id
+		rig.fireSeeds[j] = KeyedRandom.toUnit(KeyedRandom.extend(phase, drawKey)) * MOD32
 		rig.swaps[j] = KeyedRandom.toUnit(KeyedRandom.extend(leader, p.id)) < LEADER_SHARE
 		rig.chaseOffsetsShared[j] = math.floor(KeyedRandom.toUnit(chase) * groups)
 		rig.chaseStridesShared[j] = pickStride(groups, KeyedRandom.toUnit(stride))
@@ -555,7 +559,7 @@ local function relate(rig: LaserRig, j: number, relationship: Relationship)
 	s.step = st.step
 	s.swap = own and rig.swaps[j]
 	s.ring = rig.projectors[j].coordinate
-	s.seed = rig.phaseOffsets[j] * MOD32
+	s.seed = rig.fireSeeds[j]
 	s.fireGroup = st.fireGroup
 	s.calm = st.calm
 	s.chaseOffset = if own then rig.chaseOffsetsOwn[j] else rig.chaseOffsetsShared[j]

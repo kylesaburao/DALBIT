@@ -1036,7 +1036,7 @@
     "studio/club/client/EclipseShow.luau": "7213c447c280257e4aa69ce235d6cf93122613e663894fa17c7e6a37ff7dd59d",
     "studio/club/client/EclipseShowNames.luau": "c805a4ebf37196ce9f92fc0baa77dc405afa12713ab1348a3ad7f03caff6652d",
     "studio/club/client/HaloShow.luau": "6d4f129b26c36d74c215b64bf013a408775f424fb523856c17be32e806c3bf23",
-    "studio/club/client/LaserGroups.luau": "d69a2b5b7ef658fe1eaa52eb77a3bfea7b211022669b88d863d69520230b8159",
+    "studio/club/client/LaserGroups.luau": "e63813b5b8c47eb1016e2e272868ee5aab8d6583d389424b7ae164a7feaad171",
     "studio/club/client/LaserScan.luau": "f973e22d7ec8b0448e6e732d3c596f6af3d65a66f94d7d8f4276fba0f2e5a76c",
     "studio/club/client/PreparedSceneData.luau": "344af5472882b4f52dcfe23d976a6dd49bee5bc0bc47568ed1f2a7788e0cb08a",
     "studio/club/client/PreparedTrackTypes.luau": "3a24ec6fbac09d7295681de4e880261eab8ae9d91d0601be703ef6ed15a5d4cd",
@@ -1066,7 +1066,7 @@
     "studio/club/client/RoomVip.luau": "11a5537a638a087f692eb69ac625c31670696e6deaf545232ca8461d63ba9eea",
     "studio/club/client/RoomWash.luau": "69e5b22e2a60e856f5df99c7c67c29b29b7c64e6edbeab4515055970ba4e8a1d",
     "studio/club/client/SeoulManifest.luau": "e201e0ed09a3668b62e6bc03bf6d46a41cce112f98d5140e6e6303ab62707e1a",
-    "studio/club/client/SeoulRoom.luau": "07e8787dcd2c0f12a9878390f6a1670604762f85231ec578b4d95ae9333d024a",
+    "studio/club/client/SeoulRoom.luau": "80777225ea37c801eb96a20b8e6a1cf72d2fe4f86850542c6338032137ea101c",
     "studio/club/client/Show/Aim.luau": "628ae9618370bc1334bcef20db35444e607ae53e3da1faaf1295a5445feded7f",
     "studio/club/client/Show/ArchFields.luau": "63cf33bd88f4089e822d1383ca924b3237487a2b47b9b04ae01533200f7aa8b0",
     "studio/club/client/Show/ArchLooks.luau": "a08bb93f5fc75e3cea2cff89c59a886f6a117432f6a8f3a49709b250baff2936",
@@ -1093,8 +1093,8 @@
     "studio/club/client/Show/HoldFamily.luau": "d43ec2fb16effe6bad19fcef30eca05187a1c9be2837520d7dcb6f467317b33e",
     "studio/club/client/Show/HoldFanFamily.luau": "867e89e7e36c96679fd1e7c573856c95039bf4b9d5ff50884727865e42c58569",
     "studio/club/client/Show/KeyedRandom.luau": "4e3ee165bc1815ef288b35a226debec7be41a75a0c88096dd5134ddee806939a",
-    "studio/club/client/Show/LaserLooks.luau": "3f4c3dcad2796959be3b18832e9a1bb6686de7249e048cee4a298e0938aab48c",
-    "studio/club/client/Show/Lasers.luau": "2143fd7b5f24de1517a4de567992be7f853c86a86abc2a8bfbf561fd9edae630",
+    "studio/club/client/Show/LaserLooks.luau": "009e9e1fbee1115f536e49c53901b2a55498922393b442e7c60285531eb0c981",
+    "studio/club/client/Show/Lasers.luau": "82e215002029bd42faf8e5b73377bcfca1e213ce1df8c1b710b39d4f3098b4d8",
     "studio/club/client/Show/Manifest.luau": "60aef458e533bd51ffdedbcf798e95ea7402c23897846185d718f083c5f93076",
     "studio/club/client/Show/MechanicalMarchFamily.luau": "1a1e997f992e441b27f51921fe7e7d91f60927b0adb18e95362b44e429b88fd7",
     "studio/club/client/Show/Mirror.luau": "8bc7d005b36178676f5c9de180dced6b6aa3addcd2cc8f5bdc5355ac7f228211",
@@ -1114,7 +1114,7 @@
     "studio/club/client/Show/RoomMath.luau": "47b90ba446d331a39a912d592d71c1332626c7adca1cc62988c206c0495d18da",
     "studio/club/client/Show/RoomNames.luau": "25d9c1926eb5acfca73d2119fd8a40780c0a21b0be444c331e719622abb52345",
     "studio/club/client/Show/RoomShow.luau": "d02e44a7dbe503d4acefaa4a48a2f87803f670a1fbb52fea0a7d3df482c09f0d",
-    "studio/club/client/Show/RoomTypes.luau": "95c7be3a76486e5855f9b71fa26223458e9e459d45ffbfd2f91510b7fe2d1a25",
+    "studio/club/client/Show/RoomTypes.luau": "511eaa8f59fad11fa2c37bac1f7c602d483794b7388a223a85d809eba597b8b5",
     "studio/club/client/Show/SceneExtras.luau": "2464e834d68db8b5b6ce71968a1c899fa5e7b2885f7136b76ddfd655eb2097a0",
     "studio/club/client/Show/ScenePlan.luau": "37747a2b67ef447cede6857c8b02ba2535a5105b584409fe91ea382cbb02d40e",
     "studio/club/client/Show/SceneRules.luau": "186c1077277d8f17147e910dcc563f83e09da59a0027578b1ae02c6108664047",
@@ -3969,7 +3969,7 @@
     "Kit.Sound.Playlists.Hanmadang": "11b3240fb2276fd3586a3d8d252ca512b3cadd05e682f789b7bbc3bbb9657208",
     "Kit.Y0": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
   },
-  "luauMode": "native",
+  "luauMode": "plain",
   "moduleBytes": 20600657,
   "modules": {
     "EclipseEclipseAcidWasteland.luau": {
@@ -4150,7 +4150,7 @@
     },
     "Index.luau": {
       "bytes": 6090,
-      "sha256": "38851badaef34197592f277f2ad90887f30d5d1ce1c9affd9f7e2aa33b9ab165"
+      "sha256": "dfe0541d6bfab1eda431f24a6363ce2002294eebe8de27d132dd275489a332ab"
     },
     "SharedFamilyScene15604287ed3a8657.luau": {
       "bytes": 73194,
@@ -4244,7 +4244,7 @@
   "scope": "all",
   "sharedBytes": 1956371,
   "sharedModuleCount": 22,
-  "sourceDigest": "a48501273d379b73cd34a3d240feff58b25a9320c4c8153c4dfebfeac0b2cada",
+  "sourceDigest": "3bef9cb5c5f8f0c4dfe0da6e57a9304b9b4bd82119d678be08844208306e7f79",
   "tracks": [
     {
       "analysisRevision": 782053453.0,
