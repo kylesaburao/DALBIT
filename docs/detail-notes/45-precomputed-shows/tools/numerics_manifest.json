@@ -1101,7 +1101,7 @@
     "studio/club/client/Show/Motion.luau": "3aa05da78d7ab1bee80a988f1ef12b4aa5890be6254081fa052a3ece1ab511f4",
     "studio/club/client/Show/Orbit.luau": "502a960e9dcc6c4c58c51407e4577b6336f6852c7cb437df8cf46f79f032bdb7",
     "studio/club/client/Show/OrbitFamily.luau": "ebc676287bd807f019c2eee1148f430697c74ad47c895081ed0450e0af1ca419",
-    "studio/club/client/Show/PathRate.luau": "34474e49256e4e0c6d6fe6ad5355bf38b1de0716dab351112e7a8054275f44fc",
+    "studio/club/client/Show/PathRate.luau": "c650a8d7f6878ccb29cdc41862721a0f463a32b973c77ff9e4bbade2ad22d5ed",
     "studio/club/client/Show/PatternPlan.luau": "72ab0cba04713c657be06c80d34f43f3c8e62604347812797d0cf728e392b875",
     "studio/club/client/Show/Patterns.luau": "db10e0aeadc67e17192ec5a339433e5a89e1e9df6bfcf32453a8d3cf782be9c7",
     "studio/club/client/Show/Pendulum.luau": "ac1eec99827d46cf85323a513238a39fcb6f370fa0421b70b7b48dfbaffaee04",
@@ -4150,7 +4150,7 @@
     },
     "Index.luau": {
       "bytes": 6090,
-      "sha256": "179edc591a24998b22d7daeccd1fa64ce0915c8228673954335246c7b06a32d1"
+      "sha256": "1f8a3aa37386205ab2bb8ed5dc112329ea2ff698def2b3791e5b278673b34e71"
     },
     "SharedFamilyScene15604287ed3a8657.luau": {
       "bytes": 73194,
@@ -4244,7 +4244,7 @@
   "scope": "all",
   "sharedBytes": 1956371,
   "sharedModuleCount": 22,
-  "sourceDigest": "db8fe2103c04fe1dcccde8855b91db0e2bb56ee8220efdf90a58ac9c366d0839",
+  "sourceDigest": "0d44a08cd72a7dcc2abccec3a12cd0c26251a37bb439caf533eb7f74e54cb2f6",
   "tracks": [
     {
       "analysisRevision": 782053453.0,
