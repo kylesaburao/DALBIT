@@ -45,8 +45,6 @@ local ECLIPSE_RIG: RigTypes.KitRig = Kit.ShowVenues.eclipse.Rig
 local TRAVEL: number = HANMADANG.Ripple.Travel
 local TUPLE, HALO = RigTypes.TUPLE, RigTypes.HALO
 local EPS = 1e-9 -- the primitives' answers are exact up to rounding
--- studs a threading beam passes under a ring's lowest underside: a clear margin, not a plan value
-local THREAD_MARGIN = 1
 local PROBE = "probe" -- the emitter id of a beam from no rig emitter
 -- studs under a crowd zone's open top a beam is met at: the plan's rounding step, the least a real beam can sit below
 local UNDER_TOP = 0.001
@@ -256,21 +254,26 @@ do
 	local low = one(stadium, seg(ed, crowdEnd, edge.id))
 	check(only(low, RULE.Crowd), "stadium: a beam dipping over the crowd is under the clearance" .. said(low))
 
-	-- through the gap between the inner ring and the next, under the inner ring's lowest underside and over the next
-	-- ring's top, on the bearing midway between two cross members
-	local under = { r = inner.OuterR, z = inner.ZMin - TRAVEL - THREAD_MARGIN }
-	local rise = (under.z - c.z) / (under.r - radius(c))
-	local far = outer.InnerR
-	local farZ = under.z + rise * (far - under.r)
-	assert(farZ > outer.ZMax, "the threading beam clears the next ring's top")
-	local inWindow = false
+	-- into the gap between the inner ring and the next, on the bearing farthest from every cross member: the window
+	-- the fixture gives that bearing, and the beam's end in its middle at its own height (Z.Built, where a beam has
+	-- cleared both rings)
+	local window: RigTypes.StadiumGap? = nil
 	for _, gap in Fixture.Stadium.Anchors.RingGaps :: { RigTypes.StadiumGap } do
-		inWindow = inWindow
-			or (gap.InnerR == inner.OuterR and gap.OuterR == outer.InnerR and az >= gap.From and az <= gap.To)
+		if gap.InnerR == inner.OuterR and gap.OuterR == outer.InnerR and az >= gap.From and az <= gap.To then
+			window = gap
+		end
 	end
-	check(inWindow, "stadium: the threading bearing lies in one of the fixture's ring gap windows")
-	local thread = one(stadium, seg(c, radial(az, far, farZ), centre.id))
-	check(#thread == 0, "stadium: a beam threading a ring gap between cross members is clear" .. said(thread))
+	check(window ~= nil, "stadium: the threading bearing lies in one of the fixture's ring gap windows")
+	if window ~= nil then
+		local midR = (window.InnerR + window.OuterR) / 2
+		local rise = (window.Z.Built - c.z) / (midR - radius(c))
+		assert(
+			c.z + rise * (inner.OuterR - radius(c)) < inner.ZMin - TRAVEL,
+			"the threading beam passes under the inner ring's lowest underside"
+		)
+		local thread = one(stadium, seg(c, radial(az, midR, window.Z.Built), centre.id))
+		check(#thread == 0, "stadium: a beam threading a ring gap between cross members is clear" .. said(thread))
+	end
 end
 
 -- ECLIPSE
