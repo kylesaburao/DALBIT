@@ -7,8 +7,9 @@
 --   LaserFan.new(deps) -> Fan
 --     deps.values the laser values (Values), deps.seq a beam's Transparency by full transparency and level step,
 --     deps.paramsFor a laser's raycast params by its model's name (StadiumLaserStops.paramsFor), deps.limit the streaming
---     limit (BeamLimit; nil: none), wrapped here once as the Drive's Limit, deps.plan the venue's plan (the rows' Aim by
---     BindingKey, the floor's centre and LaserWall); deps.warn says each reason once. With no values.scan or no plan it
+--     limit (BeamLimit; nil: none), wrapped here once as the Drive's Limit, which never cuts a beam at its laser's own
+--     ring (BeamLimit.allowed's own), deps.plan the venue's plan (the rows' Aim by BindingKey, each row's ring by its
+--     Mount, the floor's centre and LaserWall); deps.warn says each reason once. With no values.scan or no plan it
 --     warns once and every laser runs its built fan
 --   LaserFan.looks(values, levels, club, widthScale, fanHalf, sweep) -> { [string]: Values }
 --     each level's look over values, ECLIPSE's per-level beams (RaveRigRoom's beamValues), put in values.looks by the
@@ -158,6 +159,8 @@ export type Laser = {
 	drop: number,
 	-- its row's tower (nil: none), and the target column for columnOffset (NO_OFFSET: none asked yet)
 	tower: number?,
+	-- the plan ring it hangs on (nil: none), which the limit never cuts its beams at
+	ring: number?,
 	column: TowerShapes.Column?,
 	columnOffset: number,
 }
@@ -177,6 +180,8 @@ export type Fan = {
 	wallZ: number,
 	floorZ: number,
 	towers: { [string]: number },
+	-- each row's plan ring by BindingKey
+	rings: { [string]: number },
 	rootZ: number,
 	aim: LaserSystem.Aim,
 	drive: LaserSystem.Drive,
@@ -424,6 +429,26 @@ local function towersOf(plan: LaserScan.Plan?): { [string]: number }
 	return towers
 end
 
+-- each row's plan ring by BindingKey: the index of the ring whose Id is the row's Mount
+local function ringsOf(plan: LaserScan.Plan?): { [string]: number }
+	local rings: { [string]: number } = {}
+	local list = if plan ~= nil then plan.Production.Rings else nil
+	if plan == nil or list == nil then
+		return rings
+	end
+	local byId: { [string]: number } = {}
+	for i, ring in list do
+		byId[ring.Id] = i
+	end
+	for _, row in plan.Production.Fixtures do
+		local mount = row.Mount
+		if mount ~= nil and byId[mount] ~= nil then
+			rings[row.BindingKey] = byId[mount]
+		end
+	end
+	return rings
+end
+
 function LaserFan.new(deps: Deps): Fan
 	local values, seq, paramsFor, limit, plan = deps.values, deps.seq, deps.paramsFor, deps.limit, deps.plan
 	local fan: Fan
@@ -444,6 +469,7 @@ function LaserFan.new(deps: Deps): Fan
 		wallZ = if plan ~= nil then plan.Production.LaserWall.Z else 0,
 		floorZ = if plan ~= nil then plan.Production.Spots.Floor.Centre.z else 0,
 		towers = towersOf(plan),
+		rings = ringsOf(plan),
 		rootZ = if plan ~= nil then plan.Root.z else 0,
 		aim = function(out: LaserSystem.Shot, _: number, u: LaserSystem.Unit, k: number, _: number)
 			shoot(fan, fan.values, seq, out, u, k)
@@ -460,6 +486,7 @@ function LaserFan.new(deps: Deps): Fan
 			limit = if limit ~= nil
 				then function(from: Vector3, dir: Vector3, max: number): number
 					local line = dir * max
+					local l = fan.laser
 					return BeamLimit.allowed(
 						limit,
 						from.X,
@@ -468,7 +495,8 @@ function LaserFan.new(deps: Deps): Fan
 						from.X + line.X,
 						from.Y + line.Y,
 						from.Z + line.Z,
-						fan.drops
+						fan.drops,
+						if l ~= nil then l.ring else nil
 					)
 				end
 				else nil,
@@ -665,6 +693,7 @@ function LaserFan.bind(fan: Fan, model: Model, old: Laser?): Laser?
 		from = from,
 		drop = drop,
 		tower = fan.towers[model.Name],
+		ring = fan.rings[model.Name],
 		column = nil,
 		columnOffset = NO_OFFSET,
 	}
