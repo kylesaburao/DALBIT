@@ -12,7 +12,10 @@
 --     projectors  one per Production.Fixtures row whose Family is Names.Family.Laser, in the rows' order: id its
 --                 BindingKey (the built fixture model's Name), rayCount Production.LaserBeams (the built fan's Target
 --                 count), coordinate its Azimuth as a share of a turn (SeoulManifest's ring phase), side -1 for the
---                 first half turn and +1 for the second, so the bowl's two halves mirror across its 0 to 180 axis
+--                 first half turn and +1 for the second, so the bowl's two halves mirror across its 0 to 180 axis; tower
+--                 its Pylon on the first Show.TowerShapes.perTower Wall or Speaker rows (Names.LaserAim) of that Pylon,
+--                 the lasers that draw tower shapes, else nil (no TowerShapes: all of them, warned; a Pylon short of
+--                 perTower warns); group its turn among the lasers (LaserGroups.assign over the rows)
 --     domains     the Production.ArchDomains rows (the rig's LED strip runs), then the Towers.ArchDomains rows (the
 --                 tower lines), each topology narrowed through
 --                 Show/RoomNames.DomainTopology, a row naming none left out, warned; then, last, the bars' domain
@@ -39,6 +42,7 @@
 -- Values: SeoulShowPlan's Production (Names, Fixtures, LaserBeams, ArchDomains) and Towers.ArchDomains; Kit through RoomSettings.
 -- Test: studio/club/tests/show/seoul_room.luau. ModuleScript at ReplicatedStorage.DalbitClub.SeoulRoom. Mirror of
 -- studio/club/client/SeoulRoom.luau.
+local LaserGroups = require("./LaserGroups")
 local RaveBuses = require("./RaveBuses")
 local RoomBus = require("./RoomBus")
 local RoomLed = require("./RoomLed")
@@ -46,6 +50,7 @@ local RoomNames = require("./Show/RoomNames")
 local RoomSettings = require("./RoomSettings")
 local RoomTypes = require("./Show/RoomTypes")
 local StadiumBlastsPlan = require("./StadiumBlastsPlan")
+local TowerShapes = require("./TowerShapes")
 local VenueTrack = require("./VenueTrack")
 
 type Projector = RoomTypes.Projector
@@ -58,7 +63,8 @@ export type PlanInput = typeof(require("../DalbitShared/SeoulShowPlan"))
 export type FixtureRow = typeof(require("../DalbitShared/SeoulShowPlan").Production.Fixtures[1])
 export type DomainRow = typeof(require("../DalbitShared/SeoulShowPlan").Production.ArchDomains[1])
 type DomainRows = typeof(require("../DalbitShared/SeoulShowPlan").Production.ArchDomains)
-export type KitInput = RoomSettings.KitInput & { ShowVenues: { [string]: { Show: RoomSettings.ShowInput } } }
+export type VenueShow = RoomSettings.ShowInput & { TowerShapes: TowerShapes.Values? }
+export type KitInput = RoomSettings.KitInput & { ShowVenues: { [string]: { Show: VenueShow } } }
 export type Keys = { reveals: RoomBus.Bars?, washes: { string }, cabinets: { string } }
 
 local MODULE = "SeoulRoom"
@@ -84,20 +90,65 @@ local function phaseOf(azimuth: number): number
 	return (math.rad(azimuth) % TURN) / TURN
 end
 
-local function projectorsOf(plan: PlanInput): { Projector }
-	local laser, rays = plan.Production.Names.Family.Laser, plan.Production.LaserBeams
+-- how many of each pylon's lasers draw tower shapes, nil for all of them, warned
+local function shapesPerTower(show: VenueShow?, say: Warn): number?
+	local shapes = if show ~= nil then show.TowerShapes else nil
+	if shapes == nil then
+		say(MODULE .. ": the venue's Show has no TowerShapes; every Wall and Speaker laser draws tower shapes")
+		return nil
+	end
+	return shapes.perTower
+end
+
+-- warns for each pylon with fewer shape lasers than asked, which leaves its side of the shape thin
+local function warnShortTowers(found: { [number]: number }, perTower: number?, say: Warn)
+	for pylon, count in found do
+		if perTower ~= nil and count < perTower then
+			say(MODULE .. ": pylon " .. pylon .. " has " .. count .. " tower shape lasers, short of " .. perTower)
+		end
+	end
+end
+
+-- every laser's turn among the rig's lasers
+local function groupsOf(plan: PlanInput): LaserGroups.Assignment
+	local rows: { LaserGroups.Row } = {}
+	for _, row: FixtureRow in plan.Production.Fixtures do
+		table.insert(rows, {
+			BindingKey = row.BindingKey,
+			Pylon = row.Pylon,
+			Aim = row.Aim,
+			Position = { z = row.Position.z },
+		})
+	end
+	return LaserGroups.assign(rows)
+end
+
+local function projectorsOf(plan: PlanInput, perTower: number?, say: Warn): { Projector }
+	local names = plan.Production.Names
+	local laser, rays = names.Family.Laser, plan.Production.LaserBeams
 	local out: { Projector } = {}
+	local found: { [number]: number } = {}
+	local groups = groupsOf(plan)
 	for _, row: FixtureRow in plan.Production.Fixtures do
 		if row.Family == laser then
+			local tower: number? = nil
+			if row.Aim == names.LaserAim.Wall or row.Aim == names.LaserAim.Speaker then
+				local place = (found[row.Pylon] or 0) + 1
+				found[row.Pylon] = place
+				tower = if perTower == nil or place <= perTower then row.Pylon else nil
+			end
 			local phase = phaseOf(row.Azimuth)
 			table.insert(out, {
 				id = row.BindingKey,
 				rayCount = rays,
 				coordinate = phase,
 				side = if phase < HALF_TURN then SIDE_FIRST else SIDE_SECOND,
+				tower = tower,
+				group = if groups[row.BindingKey] ~= nil then groups[row.BindingKey].group else nil,
 			})
 		end
 	end
+	warnShortTowers(found, perTower, say)
 	return out
 end
 
@@ -218,7 +269,7 @@ function SeoulRoom.build(plan: PlanInput, kit: KitInput, warn: Warn?): VenueTrac
 	end
 	return RoomSettings.room(kit, say, {
 		show = if venue ~= nil then venue.Show else nil,
-		projectors = projectorsOf(plan),
+		projectors = projectorsOf(plan, shapesPerTower(if venue ~= nil then venue.Show else nil, say), say),
 		domains = domainsOf(plan, say),
 		emitters = StadiumBlastsPlan.emitters(plan),
 		zones = {},

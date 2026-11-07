@@ -33,6 +33,7 @@ import seoul_stadium_geom as geom  # noqa: E402
 import seoul_stadium_stage as stage  # noqa: E402
 import seoul_stadium_test as facade_test  # noqa: E402  (fake_heads and its grid)
 
+PAST_EDGE = 0.1           # studs: how far past the brass edge the negative test moves a part
 JET_PAST_PARAPET = 0.22   # archive metres: a stage jet stands on the parapet's centreline (Kit's Blasts.ParapetR)
 JET_TOP_OVER_DECK = 1.2   # archive metres: on the parapet's top (Kit's Blasts.ParapetTop)
 STAIR_CENTRE = (-2.6, -1.0)  # the brief's fake spiral opening (archive metres)
@@ -119,6 +120,7 @@ def test_desk(ctx: Any, r: stage.Recorder) -> None:
     centre = ctx.xy(0.0, 0.0)
     jet_r, jet_top = ctx.studs(dims.PARAPET_INNER_R + JET_PAST_PARAPET), ctx.z(dims.STAGE_TOP + JET_TOP_OVER_DECK)
     near, jet = math.inf, math.inf
+    ring = stage.dj_stand_r(ctx)
     hand, hand_tol = eclipse_hand()
     check(max(abs(a - b) for a, b in zip(stage.trackpad_from_dj(), hand)) < stage.LENGTH_TOL,
           "trackpad_from_dj %s is gear_points' %s" % (stage.trackpad_from_dj(), hand))
@@ -136,8 +138,7 @@ def test_desk(ctx: Any, r: stage.Recorder) -> None:
         out = (x - centre[0], y - centre[1])
         length = math.hypot(*out)
         pad = [p for p in mine if p["component"] == stage.C_LAPTOP_PAD][0]
-        stand = [o for o in ctx.role(stage.ROLE_STAND) if o["metadata"][stage.META_STATION] == n][0]
-        sx, sy = ctx.xy(*stand["geometry"]["position_m"][:2])
+        sx, sy = centre[0] + ring * out[0] / length, centre[1] + ring * out[1] / length
         right = (mid(pad)[0] - sx) * out[1] / length - (mid(pad)[1] - sy) * out[0] / length
         ahead = (mid(pad)[0] - sx) * out[0] / length + (mid(pad)[1] - sy) * out[1] / length
         over = min(c[2] for c in pad["corners"]) - ctx.z(dims.STAGE_TOP)
@@ -149,10 +150,28 @@ def test_desk(ctx: Any, r: stage.Recorder) -> None:
             if p["component"] in stage.C_LAPTOP_PARTS + stage.C_PHONES_PARTS:
                 near = min(near, min(math.dist(c[:2], centre) for c in p["corners"]))
                 jet = min(jet, min(math.dist(c, nozzle) for c in p["corners"]))
-    ring = ctx.studs(math.dist(ctx.role(stage.ROLE_STAND)[0]["geometry"]["position_m"][:2], (0.0, 0.0)))
     check(near - ring > 0, "the desk gear %.2f studs clear of the DJ's stand" % (near - ring))
     check(jet > 0, "the desk gear %.2f studs clear of the jet" % jet)
     print("desk gear: %.2f studs from the DJ's stand ring, %.2f from a jet" % (near - ring, jet))
+
+
+def test_laptop_on_counter(ctx: Any, r: stage.Recorder) -> None:
+    """The laptop's every part must be over the counter: each moved just past the brass edge fails the module's check,
+    as a laptop past the edge did with only its legs on the top."""
+    edge = ctx.studs(stage._geom(ctx, stage._stations(ctx)[0][1]["id"])["inner_radius_m"] + stage.EDGE_W)
+    centre = ctx.xy(0.0, 0.0)
+    n, counter, console = stage._stations(ctx)[0]
+    (x, y, _), _, _ = ctx.box(console)
+    length = math.dist((x, y), centre)
+    inward = ((centre[0] - x) / length, (centre[1] - y) / length)
+    check(stage._desk_ok(ctx, r, counter, console), "station %d's laptop as built is on the counter" % n)
+    for comp in stage.C_LAPTOP_PARTS:
+        part = [p for p in r.parts if p["source"] == console["id"] and p["component"] == comp][0]
+        kept = part["corners"]
+        shift = min(math.dist(c[:2], centre) for c in kept) - edge + PAST_EDGE
+        part["corners"] = [(c[0] + shift * inward[0], c[1] + shift * inward[1], c[2]) for c in kept]
+        check(not stage._desk_ok(ctx, r, counter, console), "a %s past the brass edge fails the check" % comp)
+        part["corners"] = kept
 
 
 def test_deck_area(ctx: Any, r: stage.Recorder, ops: dict[str, Any], label: str) -> None:
@@ -270,6 +289,7 @@ def run(ctx: Any, ops: dict[str, Any], label: str) -> dict[str, Any]:
         print("%s: %s %d parts" % (label, name, count))
     test_interpenetration(r)
     test_desk(ctx, r)
+    test_laptop_on_counter(ctx, r)
     test_deck_area(ctx, r, ops, label)
     return record
 
