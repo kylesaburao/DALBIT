@@ -755,7 +755,8 @@ do
 			for i, at in starts do
 				local inside = 0
 				for j = i, #starts do
-					inside += if starts[j] < at + 1 then 1 else 0
+					-- EPS: frame times summed over a second land a float's width either side of the window's end
+					inside += if starts[j] < at + 1 - EPS then 1 else 0
 				end
 				most = math.max(most, inside)
 			end
