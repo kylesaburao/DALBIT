@@ -34,6 +34,9 @@
 --       moved them, as BaselineScan does before its reach bound
 --   PathRate.worstSumShare(fixture, limits, worst, px, py, pz, ax, ay, az, bx, by, bz) -> number
 --       worstShare with each joint's rate the sum of its rates along the velocities a and b at one point
+--   PathRate.worstPairShare(fixture, limits, worstA, worstB, px, py, pz, ax, ay, az, bx, by, bz) -> (number, number)
+--       worstShare at one point along the velocity a from worstA and along the velocity b from worstB, the point moved
+--       and measured once. Whether the point counts doesn't depend on the velocity, so it is asked at most once
 --   PathRate.headroom(limits, panRate, tiltRate) -> number
 --       min(panVelocity / panRate, tiltVelocity / tiltRate), math.huge for a still path: a path scaled by s turns
 --       about s times as fast, so a scale up to headroom * speed share fits the caps the renderer may use (the linear
@@ -265,6 +268,56 @@ function PathRate.worstSumShare(
 		return share
 	end
 	return worst
+end
+
+function PathRate.worstPairShare(
+	fixture: Fixture,
+	limits: Limits,
+	worstA: number,
+	worstB: number,
+	px: number,
+	py: number,
+	pz: number,
+	ax: number,
+	ay: number,
+	az: number,
+	bx: number,
+	by: number,
+	bz: number
+): (number, number)
+	local footprint = fixture.footprint
+	if footprint ~= nil then
+		local scale = footprint.scale
+		px, pz = footprintXZ(footprint, px, pz)
+		ax, az, bx, bz = ax * scale, az * scale, bx * scale, bz * scale
+	end
+	-- Written out as worstShare is, for ConvergingSpiralFamily's mesh.
+	local r, l = fixture.rotation, fixture.position
+	local r00, r01, r02 = r.r00, r.r01, r.r02
+	local r10, r11, r12 = r.r10, r.r11, r.r12
+	local r20, r21, r22 = r.r20, r.r21, r.r22
+	local ox, oy, oz = px - l.x, py - l.y, pz - l.z
+	local x = r00 * ox + r10 * oy + r20 * oz
+	local y = r01 * ox + r11 * oy + r21 * oz
+	local z = r02 * ox + r12 * oy + r22 * oz
+	local flat = x * x + z * z
+	local rho = math.sqrt(flat)
+	local squared = flat + y * y
+	local mx = r00 * ax + r10 * ay + r20 * az
+	local my = r01 * ax + r11 * ay + r21 * az
+	local mz = r02 * ax + r12 * ay + r22 * az
+	local rhoRate = (x * mx + z * mz) / rho
+	local shareA = ratio(limits, math.abs(x * mz - z * mx) / flat, math.abs(rho * my - y * rhoRate) / squared)
+	mx = r00 * bx + r10 * by + r20 * bz
+	my = r01 * bx + r11 * by + r21 * bz
+	mz = r02 * bx + r12 * by + r22 * bz
+	rhoRate = (x * mx + z * mz) / rho
+	local shareB = ratio(limits, math.abs(x * mz - z * mx) / flat, math.abs(rho * my - y * rhoRate) / squared)
+	local aboveA, aboveB = shareA > worstA, shareB > worstB
+	if (aboveA or aboveB) and counts(limits, x, y, z, rho, squared) then
+		return if aboveA then shareA else worstA, if aboveB then shareB else worstB
+	end
+	return worstA, worstB
 end
 
 function PathRate.headroom(limits: Limits, panRate: number, tiltRate: number): number

@@ -21,6 +21,10 @@
 --       (PathRate.worstShare: exact, linear in the rates, so an unreachable target costs a reach check only when its
 --       share would raise worst and one inside PathRate.SINGULAR_COSINE's cone round the pan axis never counts: that
 --       pass is the renderer's caps', as Orbit's); worst without limits. Allocates nothing
+--   RingPath.worstPairShare(fixture, ring, c, s, rho, turnRateA, rhoRateA, worstA, turnRateB, rhoRateB, worstB)
+--       -> (number, number)
+--       worstShareAt for two motions through one point, each from its own worst, the point computed once
+--       (PathRate.worstPairShare); both worsts without limits. Allocates nothing
 --   RingPath.rateScale(worst, budget, motionScale) -> (number, boolean)
 --       the largest factor up to motionScale whose rates (worst share times the factor, rates being linear in the
 --       path's speed) stay within budget, and whether it is below motionScale (the caller's reason Downgraded, I12)
@@ -48,6 +52,7 @@ local TAU = 2 * math.pi
 
 -- the per-sample route, read once here instead of through PathRate's table on each sample
 local pathWorstShare = PathRate.worstShare
+local pathWorstPairShare = PathRate.worstPairShare
 
 local RingPath = {}
 
@@ -100,6 +105,32 @@ function RingPath.worstShare(
 ): number
 	local c, s = direction(turns)
 	return worstShareAt(fixture, ring, c, s, turnRate, rho, rhoRate, worst)
+end
+
+function RingPath.worstPairShare(
+	fixture: Fixture,
+	ring: Ring,
+	c: number,
+	s: number,
+	rho: number,
+	turnRateA: number,
+	rhoRateA: number,
+	worstA: number,
+	turnRateB: number,
+	rhoRateB: number,
+	worstB: number
+): (number, number)
+	local limits = fixture.limits
+	if limits == nil then
+		return worstA, worstB
+	end
+	local wA, wB = TAU * turnRateA, TAU * turnRateB
+	local center, rx, rz = ring.center, ring.radiusX, ring.radiusZ
+	-- RingPath.point's target (Patterns.orbit at height 0), with its operand order
+	local px, py, pz = center.x + rx * rho * c, center.y + 0, center.z + rz * rho * s
+	local ax, az = rx * (rhoRateA * c - rho * wA * s), rz * (rhoRateA * s + rho * wA * c)
+	local bx, bz = rx * (rhoRateB * c - rho * wB * s), rz * (rhoRateB * s + rho * wB * c)
+	return pathWorstPairShare(fixture, limits, worstA, worstB, px, py, pz, ax, 0, az, bx, 0, bz)
 end
 
 function RingPath.rateScale(worst: number, budget: number, motionScale: number): (number, boolean)
