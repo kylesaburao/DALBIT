@@ -423,3 +423,8 @@ Settled by the director so nothing is left open:
     - The line: "Very slightly thinner" (the user's own; the rec was thinner and less bright): a very small width reduction, brightness unchanged.
     ECLIPSE doesn't change. Items 62 and 64 keep their own firing inside these limits. Owner: b9, with b5 for items 62 and 64.
     Tower shapes follow the limit (the user: "3 per tower, 24 lasers", the rec): item 64's shapes use 3 lasers on each of the 8 towers, 5 beams each.
+    More answers (the user, 2026-11-06, all the rec): "At most 24 everywhere": never more than about 24 lasers at any energy, except peak-drop bursts. "Yes, mirror everywhere": every stadium look moves in mirrored pairs, which ends Hypnosis's and Tidal's ring chase and Machine's alternating swap in the stadium, not ECLIPSE. "Stays whole-rig": STAFF's LASER SWEEP lights every laser. "10% thinner": `LaserWidth` 5 to 4.5.
+    The director's call, for the user to overrule: reduce motion holds one group, with no swaps or bursts.
+72. **How much of a track the firing patterns take, and the notice's shortest text** (the user, 2026-11-06, both the rec). "About half of a hard track": rapid firing and tower shapes (items 62, 64), measured at 58% overall and 89% on
+    StadiumRave, take about half of a hard track, and calm scenes fire them only inside a drop. "Use that wording": where item 61's notice doesn't fit, including portrait phones (`ScreenOrientation` is `Sensor`), its shortest form is
+    "Flashing lights: REDUCE MOTION". If measuring shows it clips, b5 brings a shorter one to the user. Owner: b5.
