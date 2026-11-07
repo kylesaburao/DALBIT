@@ -72,3 +72,14 @@ Add nothing beyond these items. Every brief that touches Studio: never change `H
 ## The director's calls on the roof, for the user to overrule
 
 33. Deck ends butt (the 0.1 reveal goes; 120 to 220 studs up, not seen from the floor). The spines' hidden bronze web diagonals get a bronze wedge per end (option B, detail kept). The oak spines' bronze band sits flush (no 0.6 recess). The tower edges' slivers merge into chords of at least 2 studs (the edge line moves 0.4 or less). The skin's head joints are re-fitted to share end faces; if any accepted skin limit would rise, b3 stops and reports.
+
+## Answer check
+
+Rows so far (b1, brief 51 item 67); the rest of the brief's items are added as they close.
+
+| Item | What | Status | Sha | How | Play |
+|---|---|---|---|---|---|
+| 11 | Burst strobe inside rapid fire | moved to brief 51 (item 67) | | Brief 51 item 41: a peak drop's burst is the star then the sunburst. | N (superseded) |
+| 16 | Rapid fire's alternate halves | moved to brief 51 (item 67) | 9e5b419d | Today, until brief 51's engine lands: `alternateSectors` 4, 12 and 12 a turn (`laser_groups.luau`). Brief 51 item 5 folds rapid fire into ordered fan chases. | N (superseded) |
+34. **Shingle ends** (the user, 2026-11-07): "Allow it" (the rec). At the few strip ends where a cut would leave a piece under 1 stud, the piece is dropped and the neighbouring shingle grows by less than half the strip's width. An exception to brief 43 answer 3 ("No shingle is joined or enlarged") at those ends only.
+35. **No halving to dodge the gate** (the director's call): a plate halved so the gate's 4x rule stops checking it doesn't close a joint. The lap reading in `Kit.Joint.audit` is fixed to measure the real gap, as the coplanar fix (item 33's e6202fda), with tests and counts per root (b3).
