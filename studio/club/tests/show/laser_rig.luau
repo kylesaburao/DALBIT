@@ -131,11 +131,32 @@ do
 		"stadium: beams over the crowd stay the club rig's clearance over a standing head"
 	)
 	local e = ECLIPSE.Clearance
+	local under = e.Under :: number
 	check(
-		e.OverFloor == Plan.CLUB_RIG_MIN_Z - Plan.Z_LOWER
-			and e.Under == Kit.Detail.HALO_Z - Plan.Z_LOWER
-			and e.OverFloor < (e.Under :: number),
-		"ECLIPSE: beams over the crowd stay between the rig's lowest point and the halo's underside"
+		e.OverFloor == Plan.CLUB_RIG_MIN_Z + math.max(Plan.VIP_RISE, Plan.DJ_PLINTH) - Plan.Z_LOWER
+			and under == Kit.Detail.HALO_Z - Plan.Z_LOWER
+			and e.OverFloor < under,
+		"ECLIPSE: beams over the crowd stay between the rig's clearance over the highest floor and the halo's underside"
+	)
+	-- the stacks' window: from the built lens (a stack's top over the plinth, the yoke plate, half the emitter), no beam
+	-- rises past the halo's underside or dips under OverFloor before it meets the club box's walls, and the farthest
+	-- corner's beams touch both
+	local lens = Plan.DJ_PLINTH + Plan.SPEAKER_H + Kit.Detail.HEAD_YOKE_T + Kit.Detail.LASER_H / 2
+	local w = ECLIPSE.Aims[NAMES.Aim.Stack]
+	local west, south = Plan.INT_X + Plan.INT_WALL, Plan.PARTITION_Y + Plan.PARTITION_T
+	local glass = Plan.PLATE - Plan.GLASS_IN
+	local inside, touches = true, false
+	for _, q in Plan.CLUB_LASERS do
+		for _, corner in { { west, south }, { west, glass }, { glass, south }, { glass, glass } } do
+			local run = math.sqrt((corner[1] - q[1]) ^ 2 + (corner[2] - q[2]) ^ 2)
+			local hi, lo = lens + run * math.tan(math.rad(w.High)), lens + run * math.tan(math.rad(w.Low))
+			inside = inside and hi <= under + EPS and lo >= e.OverFloor - EPS
+			touches = touches or (math.abs(hi - under) < EPS and math.abs(lo - e.OverFloor) < EPS)
+		end
+	end
+	check(
+		w.Pan == Kit.Detail.LASER_SWEEP and w.Low < 0 and w.High > 0 and inside and touches,
+		"ECLIPSE stacks: the aim window keeps every beam between OverFloor and the halo's underside across the club"
 	)
 end
 

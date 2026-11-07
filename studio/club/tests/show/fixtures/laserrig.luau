@@ -24,14 +24,15 @@
 -- ECLIPSE, Plan's tuples (RigTypes.TUPLE and RigTypes.HALO), in Plan's frame (Z_LOWER 0):
 --   - Booth (4): behind the console (DJ_CLUB x 223..227), a stud in front of the LED wall (CLUB_LED_WALL x 236): x 235;
 --     evenly along the console's length (y 158..182, 6 apart): two pairs mirrored across the DJ's axis (y 170); facing
---     the floor (yaw 180); lens z 12, inside the clearance band (CLUB_RIG_MIN_Z 11 to the halo's underside HALO_Z 13.51);
---   - Walls (6): a pair on each wall, half a stud off its face, z 12 (also 11 over the VIP ledge's floor, VIP_RISE 1):
+--     the floor (yaw 180); lens z 12, at the clearance (CLUB_RIG_MIN_Z over the club's highest floor, the VIP ledge and
+--     the DJ plinth) and under the halo's underside (HALO_Z);
+--   - Walls (6): a pair on each wall, half a stud off its face, z 12, the clearance:
 --     the west wall (INT_X + INT_WALL 146) either side of the vestibule (y 156..184) at y 145 and 195, facing east, face
 --     FACE_E 270; the north glass (PLATE - GLASS_IN 237) at x 185 and 205 (the halo's centre x 195 either side), facing
 --     south, face FACE_S 180; the south partition (PARTITION_Y + PARTITION_T 82) likewise, facing north, face FACE_N 0;
 --   - anchors: the stage point over the console's centre (225, 170) at z 12; the floor's centre the dance floor's
 --     (DANCE's centre (195, 170)) on the pit's floor (Z_LOWER - PIT_DEPTH, -2); the halo the outer halo's ellipse
---     (HALO_OUTER 195, 170, 15, 30) at z 12.5, under its underside; the ceiling the clearance (CLUB_RIG_MIN_Z 11).
+--     (HALO_OUTER 195, 170, 15, 30) at z 12.5, under its underside; the ceiling the clearance (12).
 return {
 	Stadium = {
 		Names = {
@@ -525,6 +526,6 @@ return {
 		CLUB_LASER_STAGE = { 225, 170, 12 },
 		CLUB_LASER_FLOOR = { 195, 170, -2 },
 		CLUB_LASER_HALO = { 195, 170, 15, 30, 12.5 },
-		CLUB_LASER_CEILING = 11,
+		CLUB_LASER_CEILING = 12,
 	},
 }
