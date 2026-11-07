@@ -4,7 +4,7 @@ the rig and the drum, the shell it builds from them (seoul_roof_geom.Shell), the
 assembly through the roof's modules and its checks.
 
 API (seoul_plan's section contract; plan studs, z above the street):
-- section(ctx) -> dict: w = ctx.rows(); the inputs (inputs(ctx, log=print), printing a PROVISIONAL line per stand-in)
+- section(ctx) -> dict: w = ctx.rows(); the inputs (inputs(ctx, log=print), printing seoul_stadium.joints_at's lines)
   and their spine curves (spine_curves_of); then each of MODULES in order, `build(w, shell, dims, curves)`; a module
   whose file is not yet written prints `PENDING`; then every part is locked (FLAG_STRUCTURAL).
   Returns w.tables() with LOWEST_KEY (the lowest built z) and MODULE_ROWS ({module: [first, last]}, the 1-based Parts
@@ -59,14 +59,12 @@ API (seoul_plan's section contract; plan studs, z above the street):
   dims.DESIGN_CROWN_Z lowered, the centre dims.DESIGN_CENTRE_Z less the crown's drop, and each spine spring's deck line
   (s3's truss centre plus half the spine's depth) lowered (spring_z). The shell's params carry the centre and crown.
 
-Peers (each read through its owner, a stand-in printing PROVISIONAL through `log` while it is not on the branch):
-  the towers' joints (seoul_stadium.joints_at: s4's seoul_towers.joint, else s2's stand-in), each tower's outline at a
-  height (s4's seoul_towers_roof_seat.face_band(ctx, key, z0, z1)'s FB_OUTLINE_AT, the facade stepped in where it
-  recesses behind an exposed rig member (answers 117, 118, 137), with FB_EDGES_AT and the exposed members'
-  FB_MEMBER_FACES, one call per tower over roof_band's heights (face_band reads s3's rig_envelopes itself); else
-  seoul_towers_loft.loft(ctx, key, DESIGN) through seoul_towers_facade.envelope, without the recesses or members; else
-  STANDIN_FACE closed through STANDIN_CENTRE, the same at every height), the slot (seoul_towers_roof_seat.SLOT_W, else
-  dims.SLOT_W) and b3's shoes (seoul_towers_roof_seat.shoes(ctx), else boxes round each spring, checks only); the
+Peers (each read through its owner):
+  the towers' joints (seoul_stadium.joints_at, its lines through `log`), each tower's outline at a height (s4's
+  seoul_towers_roof_seat.face_band(ctx, key, z0, z1)'s FB_OUTLINE_AT, the facade stepped in where it recesses behind an
+  exposed rig member (answers 117, 118, 137), with FB_EDGES_AT and the exposed members' FB_MEMBER_FACES, one call per
+  tower over roof_band's heights (face_band reads s3's rig_envelopes itself)), the slot (seoul_towers_roof_seat.SLOT_W)
+  and b3's shoes (seoul_towers_roof_seat.shoes(ctx), checks only); the seat module missing raises ImportError; the
   trusses' lines, height and section and SKY GATE's beam 002 from the archive through ctx (trusses, seat_beam), never
   through s3's rig functions or tables, as s3's rig reads roof_springs and spine_curves (seoul_production_spines);
   s3's rig_envelopes and Production tables only in checks; the fins' radius (seoul_stadium_dims.FIN_R1).
@@ -95,7 +93,6 @@ import seoul_stadium as stadium  # noqa: E402
 import seoul_stadium_dims as sdims  # noqa: E402
 
 Log = Callable[[str], None]
-PROVISIONAL = stadium.PROVISIONAL
 
 # --- the roof's modules, in build order (each build(w, shell, dims, curves=None) and checks(ctx, tables, shell, dims))
 MODULES = ("seoul_roof_spines", "seoul_roof_ribs", "seoul_roof_deck", "seoul_roof_skin", "seoul_roof_edges",
@@ -131,30 +128,12 @@ PRODUCTION, RIG_ENVELOPES = "seoul_production", "rig_envelopes"
 RIG_MODULE = "seoul_production_rig"        # s3's rig values (its flange plates); never its functions
 TOWER_VALUES = "seoul_towers_values"       # s4's TOWERS rows: (key, letter, nameKo, nameEn, ...)
 TOWER_KEY_COL, TOWER_NAME_COL = 0, 3
-LOFT, LOFT_FN, LOFT_DESIGN = "seoul_towers_loft", "loft", "DESIGN"
-FACADE, ENVELOPE_FN = "seoul_towers_facade", "envelope"
-RING_KEY, RINGS_KEY = "key", "rings"       # the record seoul_towers_facade.envelope reads
-ROOF_SEAT, SEAT_SLOT, SEAT_SHOES = "seoul_towers_roof_seat", "SLOT_W", "shoes"
+ROOF_SEAT, SEAT_SLOT = "seoul_towers_roof_seat", "SLOT_W"
 # face_band(ctx, key, z0, z1)'s fields, each read by its name in the seat module (seat.FB_OUTLINE_AT, ...)
 SEAT_BAND, SEAT_OUTLINE_KEY = "face_band", "FB_OUTLINE_AT"
 SEAT_EDGES_KEY, SEAT_MEMBERS_KEY = "FB_EDGES_AT", "FB_MEMBER_FACES"
 SEAT_MEMBER_FIELDS = ("MF_A", "MF_B", "MF_OUT", "MF_Z0", "MF_Z1")   # a member face's fields, in Member's order
 EDGES_MODULE = "seoul_roof_edges"         # the edge beams' end frames (loaded lazily: its checks read this facade)
-
-# --- the towers' stand-in (PROVISIONAL while neither s4's face_band nor its loft is here): s4's design towers'
-# drum-side faces at the roof's lowest band height (z 115.48), their near chains between the face's end rays widened 2
-# degrees, and the lofts' centres, from seoul_towers_loft.loft(ctx, key, DESIGN) on s4-loft 058d1bc7 (plan studs)
-STANDIN_SOURCE = "s4-loft 058d1bc7 at z 115.48"
-STANDIN_CENTRE = {"Needle": (2096.34, -200.0), "Gust": (1514.021, 138.122), "SkyGate": (1504.003, -555.472)}
-STANDIN_FACE = {
-    "Needle": ((1984.39, -298.76), (1972.67, -281.36), (1958.41, -242.12), (1953.54, -200.0), (1958.41, -157.88),
-               (1972.67, -118.64), (1984.39, -101.24)),
-    "Gust": ((1648.35, 69.5), (1635.23, 60.97), (1600.99, 38.98), (1566.62, 17.19), (1532.13, -4.41),
-             (1498.12, -25.44)),
-    "SkyGate": ((1443.1, -422.13), (1462.25, -413.87), (1500.44, -408.27), (1538.86, -412.7), (1574.91, -426.87),
-                (1606.13, -449.79), (1630.39, -479.92), (1641.53, -505.06)),
-}
-
 
 class Member(NamedTuple):
     """An exposed rig member standing at a tower's facade (face_band's FB_MEMBER_FACES): its face toward the stage
@@ -224,38 +203,20 @@ def _tower_keys() -> dict[str, str]:
 
 
 def _face_band(seat: Any, ctx: Any, key: str, band: tuple[float, float]) -> OutlineSource:
-    """s4's face_band over band: the stepped outline, its facets and the exposed members standing in band."""
+    """The tower's outline at a height (for any z in band), its facets and its exposed members standing in band: s4's
+    face_band, one call over band."""
     fb = getattr(seat, SEAT_BAND)(ctx, key, band[0], band[1])
     fields = [getattr(seat, f) for f in SEAT_MEMBER_FIELDS]
     members = tuple(Member(*(m[f] for f in fields)) for m in fb[getattr(seat, SEAT_MEMBERS_KEY)])
     return fb[getattr(seat, SEAT_OUTLINE_KEY)], fb[getattr(seat, SEAT_EDGES_KEY)], members
 
 
-def _outline_source(ctx: Any, key: str, band: tuple[float, float], log: Optional[Log]) -> OutlineSource:
-    """The tower's outline at a height (for any z in band), its facets and its exposed members: s4's face_band (one
-    call over band), else its design loft's envelope without the recesses or members, else the stand-in, each fallback
-    a PROVISIONAL line."""
+def _seat() -> Any:
+    """s4's roof seat (face_band, its fields and SLOT_W)."""
     seat = _module(ROOF_SEAT)
-    if seat is not None and all(hasattr(seat, n) for n in (SEAT_BAND, SEAT_OUTLINE_KEY, SEAT_EDGES_KEY,
-                                                            SEAT_MEMBERS_KEY) + SEAT_MEMBER_FIELDS):
-        return _face_band(seat, ctx, key, band)
-    loft, facade = _module(LOFT), _module(FACADE)
-    if loft is not None and hasattr(loft, LOFT_FN) and facade is not None:
-        if log is not None:
-            log("%s roof: %s.%s is not here; %s's outline is its design loft's (%s.%s), not stepped at the facade's "
-                "recesses" % (PROVISIONAL, ROOF_SEAT, SEAT_BAND, key, LOFT, LOFT_FN))
-        _, rings = getattr(loft, LOFT_FN)(ctx, key, getattr(loft, LOFT_DESIGN))
-        ring_record = {RING_KEY: key, RINGS_KEY: rings}
-        return (lambda z: getattr(facade, ENVELOPE_FN)(ring_record, z)), None, ()
-    if log is not None:
-        log("%s roof: neither %s.%s nor %s.%s is here; %s's outline is its face from %s, closed through its centre, "
-            "the same at every height" % (PROVISIONAL, ROOF_SEAT, SEAT_BAND, LOFT, LOFT_FN, key, STANDIN_SOURCE))
-    c = STANDIN_CENTRE[key]
-    face = list(STANDIN_FACE[key])
-    poly = face + [(2 * c[0] - p[0], 2 * c[1] - p[1]) for p in face]
-    if geom.polygon_area(poly) < 0:
-        poly.reverse()
-    return (lambda z: list(poly)), None, ()
+    if seat is None:
+        raise ImportError("seoul_roof: %s is missing; the towers' outlines and the slot come from it" % ROOF_SEAT)
+    return seat
 
 
 def towers(ctx: Any, band: tuple[float, float], log: Optional[Log] = None) -> list[Tower]:
@@ -264,19 +225,14 @@ def towers(ctx: Any, band: tuple[float, float], log: Optional[Log] = None) -> li
     out = []
     for j in stadium.joints_at(ctx, log):
         key = keys[j.name]
-        outline_at, edges_at, members = _outline_source(ctx, key, band, log)
+        outline_at, edges_at, members = _face_band(_seat(), ctx, key, band)
         out.append(Tower(key, j.name, j.deg, j.record, outline_at, edges_at, members))
     return out
 
 
-def slot_w(log: Optional[Log] = None) -> float:
-    seat = _module(ROOF_SEAT)
-    if seat is not None and hasattr(seat, SEAT_SLOT):
-        return float(getattr(seat, SEAT_SLOT))
-    if log is not None:
-        log("%s roof: %s.%s is not here; the slot is dims.SLOT_W, %g studs (b3's value)"
-            % (PROVISIONAL, ROOF_SEAT, SEAT_SLOT, dims.SLOT_W))
-    return dims.SLOT_W
+def slot_w() -> float:
+    """The lit glass slot's width: the roof seat's SLOT_W."""
+    return float(getattr(_seat(), SEAT_SLOT))
 
 
 def rig_envelopes(ctx: Any) -> list[dict[str, Any]]:
@@ -579,8 +535,8 @@ def roof_band(ctx: Any, all_trusses: Sequence[Truss]) -> tuple[float, float]:
 
 def inputs(ctx: Any, log: Optional[Log] = None) -> Inputs:
     """The roof's inputs from the archive and the towers alone: never s3's rig functions or tables, which read the
-    roof's springs and spines. Built once per ctx (held on it as INPUTS_MEMO, with the PROVISIONAL lines the build
-    printed, which every call's log receives)."""
+    roof's springs and spines. Built once per ctx (held on it as INPUTS_MEMO, with the lines the build
+    logged, which every call's log receives)."""
     memo = getattr(ctx, INPUTS_MEMO, None)
     if memo is None:
         lines: list[str] = []
@@ -593,7 +549,7 @@ def inputs(ctx: Any, log: Optional[Log] = None) -> Inputs:
 
 
 def _build_inputs(ctx: Any, log: Log) -> Inputs:
-    slot, all_trusses, beam = slot_w(log), trusses(ctx), seat_beam(ctx)
+    slot, all_trusses, beam = slot_w(), trusses(ctx), seat_beam(ctx)
     seats = []
     for t in towers(ctx, roof_band(ctx, all_trusses), log):
         truss = _truss_for(ctx, all_trusses, t)
