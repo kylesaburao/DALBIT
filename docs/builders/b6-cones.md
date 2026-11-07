@@ -12,33 +12,16 @@ Owned for this item: `studio/club/client/StadiumCones.luau`, `ConeShape.luau`, t
 (b4's renderer merge), `Kit.ShowVenues.hanmadang.Haze` (changing it is the user's question). ECLIPSE doesn't change.
 
 ## State
-Worktree `<session scratchpad>/b6/wt`, branch `b6-cones`. No code changed. Options go to the director with captures, and
-the user chooses before any code is written. Play is slotted through the director.
-
-## What's known (read and measured, not yet seen)
-ECLIPSE's method: two camera-facing Beams per lens. Core 0.9 to 3.26 wide, Glow 1.62 to 5.86 with smoke on it, both Brightness
-4, each fading to fully clear at its far end, about 6.7 long and ending above heads.
-
-The first stadium version had ECLIPSE's parts without the method: flat transparency, so a hard far edge; a fixed 60-stud
-end in mid-air, 22 to 40 wide; no smoke; Brightness 1. That is the likely cause of the flat triangles, still to be seen in a
-capture.
-
-Today's six ribbons add about a ninth of ECLIPSE's light at the lens (a calculation), with no falloff along the length.
-
-## Thinning long shafts from below
-ECLIPSE's own notes say long shafts read as flat panels from below. A camera-facing quad keeps its full width while its
-length foreshortens as the view nears its axis, and ECLIPSE answers by capping the width and dimming with length. The
-stadium's shafts are about 14 times longer and reach eye level, so its cap alone would leave a beam too faint to reach the
-floor. Candidates, in the order to try:
-1. The fade itself: the wide end near the viewer is the clear end, so looking up a beam shows a narrow bright end at the
-   lens. The `fade10-up` capture shows whether this is enough.
-2. A view-dependent fade: seen from the side, a curve held stronger down the length so the beam reaches the floor; as the
-   view nears the axis (about 25 to 8 degrees) it turns into the plain fade with a narrower far end. Pure maths for
-   `ConeShape`, written in level steps as the transparency is today. The `viewthin-up` capture tests it.
-3. ECLIPSE's cap as is: width stops growing past a length and the level falls with length. It's the last resort, as it
-   works against brief 44's floor reach.
+Worktree `<session scratchpad>/b6/wt`, branch `b6-cones`. Live on main at 45ff29f5: each head draws ECLIPSE's two fading camera-facing
+beams with the raycast, floor stop and pool kept. Values are in `Kit.ShowVenues.hanmadang.Beams`: rest core T 0.72, peak core T 0.35,
+fade power 2, width cap 60 studs, close-beam dimming from 60 to 20 studs. A flash stops at peak (item 73): cones take no Brightness
+boost; other fixtures keep theirs. ECLIPSE unchanged (`ECLIPSE PROOFS SAME`, `GOLDEN SAME` at 4005552e).
 
 ## Open items
-- Fixes not chosen until the captures are seen. Lowering the bowl's haze stays the user's question, with a capture before
-  and after.
-- Probe and brief for the one Play: `<session scratchpad>/b6/cone_probe.luau`, `playtest-brief.md`.
+- The user's acceptance of the look. Only then remove `ConeBeams`, `ConeShape.ribbons`, `chord`, `apothem` and `ribbonLength`; `ConeBeams` is the corner count for the floor stop today, and the last three have no runtime reader.
+- Item 73 is delivered but unproven: no capture has caught a white flash above 0.6 of peak on it. One white-out was captured before it (`final-live-burst.jpg`, local and gitignored; a soft white blob over the stage with white cones) and its source was never isolated: sustained peak level alone doesn't make it. b3's second pass takes one capture if it comes up. If the blob returns, switch Bloom off and then the strobes at a real burst, one at a time.
+- Close-beam edges stay faint: the user chose to leave them.
+- Contrast against ECLIPSE is partly the room: the bowl's backdrop was bright in some runs and dark in others. Lowering the bowl's haze is still the user's question, with a capture before and after.
+
+## Play notes
+Bursts over 0.6 of peak can last only about 0.07 s a beat, too short for a call and a capture. Seek with `ReplicatedStorage.SoundSync` attribute `Seek_Hanmadang` from the Server. Setting `Track_Hanmadang` doesn't change the track; `Playlists.staff` is the entry point for a pick. The stadium's `ShowScene` is read from the rig model's attribute. `screen_capture` ignores its camera arguments in Play: pin with a render-step bind. Hide lasers by unparenting their Lens Beams, and stay in the bowl until they're restored.
