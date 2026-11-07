@@ -22,4 +22,4 @@
 - A refused VISIT press pulses for the 5 s beside its reason line (the director's checklist); ending it on the answer is a small change if wanted.
 - REDUCE MOTION is read at the press.
 - Tabs and list rows get a new outline only while pending (the spec otherwise has none).
-- Not seen live until a Play run is released.
+- Seen in Play (`docs/DIRECTOR-HANDOFF.md` "Seen in Play", brief 49 close-up): the pending pulse works. Not seen: a real refused VISIT press and REDUCE MOTION's 5 s pulse end. LIGHTS' pulse once took 3.8 s, unexplained, under its 5 s cap.
