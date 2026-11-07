@@ -2066,10 +2066,10 @@ ECLIPSE LIGHTS    The staff's LIGHTS cues (b4 features design item 1),
                   motion the strips and bars hold steady and the strobe
                   lights stay off), and holds the heads, cones, lasers, washes and
                   cabinets exactly as they stand (level, pose, colour) so
-                  that gate is the only flash there; LASER SWEEP lights every laser for 8 bars at the
-                  track's tempo (15 s with none), RaveLasers' unison at the
-                  Rave level (one swing, tilt and period), nothing under
-                  reduce motion. The show still steps beneath; no music or
+                  that gate is the only flash there; LASER SWEEP is the laser
+                  engine's venue sweep, forced from the next downbeat for its
+                  bars (LaserForce.read of the cue's Kind and At; brief 51
+                  item 39), nothing under reduce motion. The show still steps beneath; no music or
                   the session's end clears it, and a client arriving
                   mid-cue takes it on the next frame. It sets
                   ClubLightsRunning too, never ClubLightsSweep.
@@ -7562,104 +7562,51 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                handing back; BeamCast casts a beam and places its end; the
                aims come in from LaserAims (ECLIPSE's club sweep, rave and
                room frames) and LaserFan (the stadium). ClubRigLasers is the
-               thin forward ClubRig requires. A stadium lens follows its beams
-               by ECLIPSE's rule: Transparency LED_DIM * (1 - its brightest lit
-               beam's level), in the accent while a lit beam shows it (none lit,
-               while any of its rays' roles would), else white, and it goes dim
-               while the frame has no lasers; released, as built. A stadium beam aims far beyond
-               its built fan (LaserScan): its pan centres on the bowl's centre
-               from its lens, by the ray's x, LaserPanOut either way for Out
-               and Down and LaserPanIn for Wall and Speaker, and the ray's y
-               climbs from the lowest its lens and yaw may aim, whose line meets
-               the first inner wall's top (the plan's LaserWall: the concourse
-               roof's fascia, over the doors, where the wash LEDs sit), to its
-               class's LaserPitch high, along y to LaserPitchCurve. Nothing
-               fires into the floor. Most of a show aims low across the bowl and
-               a look's lift reaches the rings. The lens never turns: only the end
-               attachment moves, so a beam can leave a lens built facing
-               elsewhere, and a Speaker lens has no aim at a speaker. At Rave and Event a beam
-               takes that level's LaserT and LaserWidth, and its pan widens by
-               ECLIPSE's span (LaserFan.looks: LASER_FAN / 2 + LASER_SWEEP *
-               SweepScale over Club's). A coloured beam's Brightness stays
-               LaserBrightnessColour at any level, its Transparency fading it; a
-               white beam's is LaserBrightness times the frame's share. It is at
-               most LaserReach long, LaserWidth times wider at Brightness 10000 and
-               LightEmission 1; a beam showing a colour takes
-               LaserBrightnessColour instead, as a Beam washes to white at
-               high Brightness. It stops at the first thing it hits: any part
-               outside the rig, the rig's Frame (every ring, its own lens's ring
-               beyond the lens too, ring lines, hangers, columns, PaSteel), a
-               Speaker fixture or another pylon's Compound. Its own pylon's
-               speakers and Compound, and the rig's other fixtures (heads, LED
-               bars, strips, lasers), don't stop it (StadiumLaserStops). A still
-               beam recasts every ConeRefresh seconds. Only where the cast
-               hits nothing, BeamLimit stands in for what isn't streamed in:
-               the roof's dry zone outline, up to its ZTop for a lens above
-               ZMax, the floor from the plan and the rings' bands from its
-               Production.Rings. A beam passes through anyone in its
-               way. The stadium
-               plays its own laser rows and tuning (brief 46 item 39,
-               Kit.ShowVenues.hanmadang.Show: Kit.ClubLife.Show with Rooms' laser
-               rows, Lasers and Families replaced, every other field the same
-               table; ECLIPSE's unchanged). Families is the stadium's own off
-               switches (brief 46 item 54), so one moves only this venue. Each scene keeps its pulse kind and its stab
-               or heartbeat period, so the flash plan's laser onsets are the same
-               as ECLIPSE's rows'. Every look with lit lasers moves in mirrored
-               pairs (the mirrored relationship, and on BASELINE ClubRave.beam's
-               unit by the projector's side), so crossings form X and V shapes.
-               A partner stands across the bowl in the same class at the same
-               height (LaserGroups.assign). The lasers take turns: 3 groups, each
-               8 tower pairs and 4 ring pairs, so 24 of the 72 and 2 on every
-               tower, the next group on each LaserStepBeats of the heads' whole
-               beat (VenueHeadLevels.beat, counted half time above FLASH_CALM_RATE; no
-               beat holds the group). A lit laser
-               shows 1 of the rays its frame lit, the nearest the fan's middle,
-               the others off with no rebuild. On a peak drop's PeakRedBeats
-               (frame.allAccent) a burst fires every laser on all 5 rays at the
-               frame's brightest level (full with none lit), valid rays only. LASER SWEEP stays
-               whole-rig, and a frame with a tower shape or limited selects its
-               own (LaserGroups.exempt). Reduce motion holds one group: no swaps,
-               no bursts. A group swap is a laser going dark and another lit, not
-               a flash under FlashGuard's plan, which counts onsets only. ORBIT and AFTERGLOW
-               alone stay aimed up (the roof_sweep look: the pylon
-               lasers clear the rings onto the roof's underside at the top of
-               their tilt, the rest stop on the rings); VOID and NOCTURNE stay
-               slow. High-energy phrases take a pattern in place of the scene's
-               look (Show/PatternPlan, per track): inside each pattern phrase,
-               4 bars of tower_shapes then 4 of rapid_fire, repeating, counted from
-               the phrase's start and clipped to its stretches.
-               A hard track gives them about half its phrase time (hardShare),
-               peak phrases first, then drop phrases, then the rest, each kind
-               loudest first; any other track gives them a rapid row's phrases
-               (MACHINE, HAMMER, SUPERNOVA) at its minEnergy, a peak phrase, or a
-               loud drop phrase. A calm row (REST, NOCTURNE, ORBIT, VOID,
-               AFTERGLOW) takes them only inside a drop. rapid_fire fires on and
-               off while the beams keep sweeping, 16ths at high energy and 8ths
-               at lower or where 16ths would pass the flash cap, each step an
-               onset under FlashGuard: its groups change through a chase round
-               the ring, alternating groups, random individuals and all of the
-               turn's lasers, accent with white on hits, and it keeps within LaserGroups'
-               24 lasers and 1 beam each itself (its frames are limited), every
-               ray only in a peak drop's burst. Reduce
-               motion holds a steady calm sweep with no onset. tower_shapes has 3
-               Wall or Speaker lasers on each of the 8 towers (TowerShapes.perTower,
-               24 lasers) take turns firing 5 still beams, evenly spread over the
-               top third of another tower's nearest column: an octagon, two
-               squares, a star and a cross in turn, a shape changing every 2 bars,
-               so each 4-bar spell shows two and the list runs on over the track. One
-               laser per tower is lit, all 8 towers changing together on 8ths from
-               the refire (each a FlashGuard onset; a refused one keeps the laser
-               before it), so 8 lasers and 40 beams draw the shape. The beams cut
-               one beat before each change and refire white on its downbeat; every
-               other laser is dark while heads, strips and other lights keep
-               running. Reduce motion has no sequence, no cut and no white: the
-               first laser of each tower stays lit, with a dim crossfade. Its beams are
-               the show's accent (Lasers' accentRest), white only on an
-               accepted stab or heartbeat. On a BASELINE phrase they show
-               ECLIPSE's look for the level as laser frames (StadiumBaseLasers):
-               ClubRave.lasers at Rave and Event, at Club the club sweep lit only
-               through a burst; none with Families.Lasers off, under reduce
-               motion or a dark cue.
+               thin forward ClubRig requires.
+Stadium lasers The laser engine draws them in every phase (brief 51:
+               BASELINE, the room's scenes, between tracks, reduce motion);
+               the room's laser rows draw nothing (the stadium's room has no
+               laser projectors). SeoulRoom gives the room a LaserHost over
+               LaserVenueInput.stadium (the plan's laser rows through
+               RigRows, partners by Rig.Mirror's Round rule, the plan's
+               Anchors, each lens's span from the Beams' scan windows): it
+               prepares the venue once (LaserEngine.job, on the first room
+               compile) and compiles the playing track. The room's flash plan
+               takes the engine's onsets in place of the laser rows'
+               (RoomConfig.laserOnsets), so the room's laser gate is the
+               engine's flash gate. Each frame StadiumLasers evaluates the
+               engine at the song's beat (the track's beat map), with the
+               player's reduce motion, the room's laser gate (none accepts a
+               flash with no room) and the staff's force (STAFF LASERS'
+               LaserLevel and LaserAt, LASER SWEEP's Kind and At:
+               StadiumLightsCues.laserForce over LaserForce.read, read again
+               only on a press). StadiumRig writes emitter i's beams on the
+               laser named by its id (LaserFan.writeEngine); a bound laser no
+               emitter names, and every laser with no engine frame or under a
+               dark cue, is dark. A beam aims along its world direction; a
+               ring laser aims from its built origin lowered by its ring's
+               drop to the beam's target, held under its own ring's band
+               (BeamLimit.under). It casts from the lens at most
+               BeamLimit.reach long (the dry zone's diameter and the floor to
+               ZTop: the bowl's longest line) and stops at its first hit: any
+               part outside the rig, the rig's Frame, a Speaker fixture or
+               another pylon's Compound; its own pylon's speakers and
+               Compound and the rig's other fixtures don't stop it
+               (StadiumLaserStops). Only where the cast hits nothing,
+               BeamLimit stands in for what isn't streamed in (the roof's dry
+               zone, the floor, the rings' bands lowered by their drops). A
+               beam passes through anyone in its way. A still beam recasts
+               every ConeRefresh seconds. Its colour is its role in the
+               track's pair (VenueColours.laser: hero, accent or white on a
+               hit), its Transparency the level's LaserT at its bright, its
+               Brightness the Beams' (LaserBrightnessColour while it shows a
+               colour), its width the room's LaserWidth times the Beams'; at
+               Rave and Event the level's LaserT and LaserWidth
+               (LaserFan.looks). A lit beam in an accepted flash is the
+               heads' white hit (VenueColours.engineHits). The lens follows
+               its beams by ECLIPSE's rule (dim by the brightest lit level,
+               the accent while a lit beam shows a colour). The venue's
+               Show.Families.Lasers off keeps them dark, warned.
 Haze           36 emitter cells over the floor annulus, thin always and
                thicker with the set's energy (StadiumHaze, StadiumHazePlan). The
                8 cabinets' Outlet emitters run with the show (StadiumFixtures):
