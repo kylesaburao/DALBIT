@@ -400,7 +400,10 @@ function Probe.isolatedStart(): { [string]: any }
 					trackKey = N.Key,
 					songTime = data.duration / 2,
 					duration = data.duration,
-					comfort = { flashMaxRate = policy.flashMaxRate, reduceMotion = calm },
+					comfort = {
+						flashMaxRate = if calm then venue.Show.Flash.CalmRate else policy.flashMaxRate,
+						reduceMotion = calm,
+					},
 					jumped = true,
 					scene = forced,
 				})

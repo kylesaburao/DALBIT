@@ -7,6 +7,9 @@
 -- names (fromConfig): an attribute reader of ReplicatedStorage.DalbitPlayer.Config.Settings on a client, the table
 -- itself on the server. The panel's slider arithmetic: SettingsRules.fromShare(r, v) (a slider's share to its volume,
 -- on a step), SettingsRules.snaps(r) (every step's share) and SettingsRules.readout(r, v, format) ("80%").
+-- A flag (Kit.Settings.Client.Flags: FlashNotice's per-venue seen marks) is stored and carried as a setting but is no
+-- setting's row: it stays out of kinds and order, so the panel neither draws nor follows it. It starts false and a
+-- change may only turn it on.
 -- Exports: KIND (a setting's kind, the type of its value: Slider, Toggle), the types Rules,
 -- Sizes (the HUD sizes scale and panel read), Bar and Gear (gear's answer), and Scheduler.
 -- The server's change and save scheduler, one Scheduler per player, its verbs taking the clock (os.clock) as `now` so
@@ -42,6 +45,7 @@ export type Rules = {
 	max: number,
 	step: number,
 	labels: { [string]: string }, -- a setting's own label where its name's words are not its words (LEFT-HANDED)
+	flags: { [string]: boolean }, -- the hidden flags, as a set
 }
 
 -- the HUD sizes scale and panel read by name (Kit.Settings.Client's spacing system)
@@ -67,7 +71,8 @@ export type Bar = { x: number, y: number, length: number, width: number, rotatio
 export type Gear = { ring: number, bars: { Bar } }
 
 -- The rules from `get`, which reads Kit.Settings.Client's values by name (Sliders, Toggles, SettingsNames.DefaultPrefix
--- .. <name>, SettingsNames.LabelPrefix .. <name> where a setting has one, Min, Max, Step).
+-- .. <name>, SettingsNames.LabelPrefix .. <name> where a setting has one, Min, Max, Step), and the hidden flags where
+-- it has any (SettingsNames.Attr.Flags).
 function SettingsRules.fromConfig(get: (string) -> any): Rules
 	local kinds: { [string]: string }, order: { string }, defaults: { [string]: any } = {}, {}, {}
 	local labels: { [string]: string } = {}
@@ -87,10 +92,19 @@ function SettingsRules.fromConfig(get: (string) -> any): Rules
 			end
 		end
 	end
+	local flags: { [string]: boolean } = {}
+	local flagList = get(SettingsNames.Attr.Flags)
+	if type(flagList) == "string" then
+		for _, name in string.split(flagList, ",") do
+			flags[name] = true
+			defaults[name] = false
+		end
+	end
 	return {
 		kinds = kinds,
 		order = order,
 		defaults = defaults,
+		flags = flags,
 		min = get("Min"),
 		max = get("Max"),
 		step = get("Step"),
@@ -104,11 +118,14 @@ function SettingsRules.snap(r: Rules, v: number): number
 	return math.clamp(r.min + steps * r.step, r.min, r.max)
 end
 
--- Whether `value` may be setting `name` (a known name, the setting's type, a finite number), and the value it becomes
--- (a number clamped and on a step).
+-- Whether `value` may be setting `name` (a known name, the setting's type, a finite number; a flag only true), and the
+-- value it becomes (a number clamped and on a step).
 function SettingsRules.check(r: Rules, name: any, value: any): (boolean, any)
 	if type(name) ~= "string" then
 		return false, nil
+	end
+	if r.flags[name] == true then
+		return value == true, if value == true then true else nil
 	end
 	local kind = r.kinds[name]
 	if kind == nil or type(value) ~= kind then
@@ -139,6 +156,11 @@ function SettingsRules.decode(r: Rules, stored: any, version: number): { [string
 				values[name] = v
 			end
 		end
+		for name in r.flags do
+			if stored[SettingsRules.storeKey(name)] == true then
+				values[name] = true
+			end
+		end
 	end
 	return values
 end
@@ -147,6 +169,9 @@ end
 function SettingsRules.encode(r: Rules, values: { [string]: any }, version: number): { [string]: any }
 	local stored: { [string]: any } = { v = version }
 	for name in r.kinds do
+		stored[SettingsRules.storeKey(name)] = values[name]
+	end
+	for name in r.flags do
 		stored[SettingsRules.storeKey(name)] = values[name]
 	end
 	return stored
