@@ -4,10 +4,12 @@
 -- centre, the halo, the clearance plane, the ring rig's gaps). A shape that lights one beam per laser (item 1: a
 -- venue-wide shape is many lasers of one beam) lights its fan's middle beam. Mirrored shapes (item 6) are drawn by each
 -- pair's primary and mirrored to its partner; the star is symmetric by its one point (on the mirror's axis), the halo
--- runs one way round, and the roof shapes aim each beam through its own gap. Targets are held to the clearance by LaserField (LaserHeadroom). Angles and lengths are
+-- runs one way round, and the roof shapes aim each beam through its own gap. The sheets (ceiling, grid ceiling, light
+-- walls) end on the wall face (the stands band's inner radius, the halo's rim without one) at their own height, so a
+-- beam's first hit is the wall at or over the clearance plane (items 79 and 83). Targets are held to the clearance by LaserField (LaserHeadroom). Angles and lengths are
 -- Kit.LaserEngine.Shapes.Venue's; the turn the frame's (item 34). θ is an emitter's azimuth about the floor's centre.
 --   star         -- every beam meets the stage point (item 11); one beam per laser; a hit on each bar's downbeat
---   ceiling      -- each fan across the floor to the rim opposite (θ + half a turn, its beams HaloSpread apart), at the
+--   ceiling      -- each fan across the floor to the wall face opposite (θ + half a turn, its beams HaloSpread apart), at the
 --                -- clearance plane rising and dipping CeilingBob once a turn: a sheet just over heads (items 19, 26). A
 --                -- lens mounted within that band (the Edge posts) throws level or up from its own height
 --   halo         -- each fan on the halo's ring opposite, HaloSpread apart; a wave HaloWave of the ring long runs round
@@ -22,11 +24,11 @@
 --   vortex       -- each core lens's beams run across its own share of the turn, staggered, through the gap windows
 --                -- there: together a spiral over the floor turning once a turn (item 31), each beam inside its lens's
 --                -- sector
---   light_walls  -- each fan an upright curtain on the rim opposite, from the clearance plane (a lens within the
+--   light_walls  -- each fan an upright curtain on the wall face opposite, from the clearance plane (a lens within the
 --                -- ceiling's band: its own height) up Walls as seen across the floor, drifting the fan level's Drift
 --                -- once a turn
 --   grid_ceiling -- two crossed sheets at the ceiling's height: groups of odd and even place in azimuth order throw
---                -- their fans along and across the stage's axis to the rim (item 33)
+--                -- their fans along and across the stage's axis to the wall face (item 33)
 --   sweep        -- the venue sweep (item 39, STAFF's LASER SWEEP; LaserNames' sweep, drawn here at the venue level):
 --                -- one beam per laser at the halo's ring opposite, all swinging Sweep either way once a turn
 -- Roof beams that can't thread a gap, and the roof shapes in a venue without gaps, stay under the rig (item 46).
@@ -69,6 +71,18 @@ local function rim(layout: Layout, a: number): (number, number)
 	return halo.centre.x + halo.rx * math.cos(a), halo.centre.y + halo.ry * math.sin(a)
 end
 
+-- the bowl's wall face's point at an azimuth about the halo's centre: the stands band's inner radius (the first inner
+-- wall, Anchors.stands) where the venue has one, so a sheet ending there lands on the wall at its own height (item 79:
+-- its first hit the wall face, item 83); else the halo's point
+local function face(layout: Layout, a: number): (number, number)
+	local stands = layout.anchors.stands
+	if stands == nil then
+		return rim(layout, a)
+	end
+	local c = layout.anchors.halo.centre
+	return c.x + stands.innerR * math.cos(a), c.y + stands.innerR * math.sin(a)
+end
+
 -- the azimuth half a turn round from emitter i, and beam c of n's place HaloSpread apart about it
 local function opposite(layout: Layout, i: number, c: number, n: number): number
 	return layout.azimuth[i] + math.pi + (c - (n + 1) / 2) * math.rad(layout.tuning.Venue.HaloSpread)
@@ -97,11 +111,14 @@ local function spoke(layout: Layout, i: number): number
 	return if layout.emitters[i].stage then theta else theta + math.pi
 end
 
--- the far point where the line from (x, y) along (dx, dy) leaves the halo's ellipse; nil when it misses it
+-- the far point where the line from (x, y) along (dx, dy) reaches the wall face (face's circle; the halo's ellipse
+-- without stands); nil when it misses it
 local function rimAlong(layout: Layout, x: number, y: number, dx: number, dy: number): (number?, number?)
-	local halo = layout.anchors.halo
-	local px, py = (x - halo.centre.x) / halo.rx, (y - halo.centre.y) / halo.ry
-	local qx, qy = dx / halo.rx, dy / halo.ry
+	local halo, stands = layout.anchors.halo, layout.anchors.stands
+	local rx = if stands ~= nil then stands.innerR else halo.rx
+	local ry = if stands ~= nil then stands.innerR else halo.ry
+	local px, py = (x - halo.centre.x) / rx, (y - halo.centre.y) / ry
+	local qx, qy = dx / rx, dy / ry
 	local a, half, c = qx * qx + qy * qy, px * qx + py * qy, px * px + py * py - 1
 	local disc = half * half - a * c
 	if a <= 0 or disc < 0 then
@@ -128,7 +145,7 @@ local FIELDS: { [Shape]: Field } = {
 		return s.x, s.y, s.z, middle(c, n), LaserField.hit(frame, layout.tuning, true), false
 	end,
 	[SHAPE.Ceiling] = function(layout, frame, i, c, n)
-		local x, y = rim(layout, opposite(layout, i, c, n))
+		local x, y = face(layout, opposite(layout, i, c, n))
 		return x, y, ceiling(layout, frame, i), true, false, false
 	end,
 	[SHAPE.Halo] = function(layout, frame, i, c, n)
@@ -164,7 +181,7 @@ local FIELDS: { [Shape]: Field } = {
 	[SHAPE.LightWalls] = function(layout, frame, i, c, n)
 		local drift = math.rad(layout.tuning.Fan.Drift) * LaserField.swing(frame, layout.tuning)
 		local a = layout.azimuth[i] + math.pi + drift * math.sin(LaserField.turn(frame))
-		local x, y = rim(layout, a)
+		local x, y = face(layout, a)
 		local p = layout.emitters[i].position
 		local across = math.sqrt((x - p.x) ^ 2 + (y - p.y) ^ 2)
 		local share = if n > 1 then (c - 1) / (n - 1) else 0
@@ -186,7 +203,7 @@ local FIELDS: { [Shape]: Field } = {
 		local dx, dy = ux * math.cos(turn) - uy * math.sin(turn), ux * math.sin(turn) + uy * math.cos(turn)
 		local x, y = rimAlong(layout, p.x, p.y, dx, dy)
 		if x == nil or y == nil then
-			x, y = rim(layout, opposite(layout, i, c, n))
+			x, y = face(layout, opposite(layout, i, c, n))
 		end
 		return x :: number, y :: number, ceiling(layout, frame, i), true, false, false
 	end,

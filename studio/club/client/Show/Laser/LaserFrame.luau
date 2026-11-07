@@ -70,7 +70,7 @@ local function time(engine: Engine, beat: number, shapeBar: number, shapeBars: n
 		f.bar = 0
 	end
 	f.length, f.turnBars, f.barBeats, f.chaseStep = shapeBars, turnBars, rig.barBeats, engine.chaseStep
-	local x, y, z = LaserField.meetPoint(rig.layout.anchors, rig.layout.tuning, engine.hops[k])
+	local x, y, z = LaserField.meetPoint(rig.layout.anchors, rig.layout.tuning, engine.hops[k], rig.layout.meetZ)
 	f.meet.x, f.meet.y, f.meet.z = x, y, z
 end
 

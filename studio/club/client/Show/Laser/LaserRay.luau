@@ -11,6 +11,7 @@
 --     stage lens (Kit's named exception) is held only once its ray has risen to the plane;
 --   - where the venue sets Clearance.Under (ECLIPSE), it stays out of the band from Under over the floor to the room's
 --     ceiling, but for a ray that ends on the overhead rig (a halo band or the corona) from below.
+-- The floor's boxes are tried only for a ray that comes down to their top before its first hit among the rest.
 -- Obstacles a lens starts inside are its own mount (a tower's truss, a ring it hangs on) and are skipped, as are the
 -- first LaserClearance.MOUNT_SLACK studs and the last LaserClearance.END_SLACK of every ray, so the check agrees with
 -- the offline LaserClearance.check that the engine's suite runs on every lit ray.
@@ -20,8 +21,9 @@
 --     plan is SeoulShowPlan's Production fields and Roof (StadiumPlan): the ring rig's bands (Rings), each swept down
 --     its ripple's travel (Kit.ShowVenues.hanmadang.Ripple.Travel); each truss tower (Pylons) as one upright cylinder
 --     round its columns; the floor's boxes (Spots.Floor.Exclusions); the first inner wall (LaserWall) from the floor
---     to the plane (refused) and from the plane (anchors.ceiling) to the stands band (an end); the stands band (anchors.stands); the roof (Roof.DryZone's footprint, from its lowest
---     underside outside the ring rig and from its top over all)
+--     to the plane (refused) and from the plane (anchors.ceiling) to the stands band (an end); the stands band
+--     (anchors.stands); the bowl's enclosure over the band (from its outer radius and top to the roof's top: an end);
+--     the roof (Roof.DryZone's footprint, from its lowest underside outside the ring rig and from its top over all)
 --   LaserRay.eclipse(plan, detail, clearance) -> Set
 --     plan is Plan and detail Kit.Detail (ClubPlan, ClubDetail): the club's room (its walls less the glass mullions'
 --     half depth, the pit's floor to the ceiling), the halo's two bands, the corona and the columns inside the room
@@ -43,6 +45,9 @@ type Shape = LaserClearance.Shape
 export type Obstacle = { id: string, kind: string, shape: Shape, ends: boolean }
 export type Set = {
 	obstacles: { Obstacle },
+	-- obstacles low on the floor (its boxes), tried only for a ray that comes down to lowTop before its first hit
+	low: { Obstacle },
+	lowTop: number,
 	crowd: Shape,
 	crowdTop: number,
 	band: Shape?,
@@ -96,6 +101,7 @@ LaserRay.Kind = table.freeze({
 	FloorBox = "FloorBox",
 	Wall = "Wall",
 	WallFace = "WallFace",
+	Glazing = "Glazing",
 	Stands = "Stands",
 	Roof = "Roof",
 	Room = "Room",
@@ -118,9 +124,19 @@ local function crowdZone(anchors: RigTypes.Anchors, clearance: Clearance): (Shap
 	return LaserClearance.slabUnder(h.centre.x, h.centre.y, 0, 0, h.rx, h.ry, floor, top), top
 end
 
-local function newSet(obstacles: { Obstacle }, crowd: Shape, top: number, band: Shape?, reach: number): Set
+local function newSet(
+	obstacles: { Obstacle },
+	low: { Obstacle },
+	lowTop: number,
+	crowd: Shape,
+	top: number,
+	band: Shape?,
+	reach: number
+): Set
 	return {
 		obstacles = obstacles,
+		low = low,
+		lowTop = lowTop,
 		crowd = crowd,
 		crowdTop = top,
 		band = band,
@@ -181,8 +197,11 @@ function LaserRay.stadium(plan: StadiumPlan, anchors: RigTypes.Anchors, clearanc
 		local id = `{KIND.Pylon}{pylon.Index}`
 		table.insert(out, { id = id, kind = KIND.Pylon, shape = pylonShape(pylon.Columns, fz), ends = false })
 	end
+	local low: { Obstacle }, lowTop = {}, fz
 	for _, box in floor.Exclusions do
-		table.insert(out, { id = box.Id, kind = KIND.FloorBox, shape = yawBox(box), ends = false })
+		table.insert(low, { id = box.Id, kind = KIND.FloorBox, shape = yawBox(box), ends = false })
+		-- a yawed box's highest point: its centre's height and its half height
+		lowTop = math.max(lowTop, box.C.z + box.S.z / 2)
 	end
 	local stands = anchors.stands
 	assert(stands ~= nil, "LaserRay: the stadium's anchors carry no Stands band")
@@ -197,13 +216,17 @@ function LaserRay.stadium(plan: StadiumPlan, anchors: RigTypes.Anchors, clearanc
 	table.insert(out, { id = KIND.Stands, kind = KIND.Stands, shape = standsShape, ends = true })
 	local roof = plan.Roof.DryZone
 	local r = roofRadius(roof.Polygons, cx, cy)
+	-- the bowl's enclosure over the stands band, from its outer face up to the roof's top (the glazing and the roof's
+	-- edge): a ray over the drum's top ends there
+	local glazing = LaserClearance.slab(cx, cy, so, so, r, r, stands.zMax, roof.ZTop)
+	table.insert(out, { id = KIND.Glazing, kind = KIND.Glazing, shape = glazing, ends = true })
 	local outer = LaserClearance.slab(cx, cy, ringOut, ringOut, r, r, roof.ZMax, math.huge)
 	table.insert(out, { id = KIND.Roof, kind = KIND.Roof, shape = outer, ends = true })
 	local top = LaserClearance.slab(cx, cy, 0, 0, r, r, roof.ZTop, math.huge)
 	table.insert(out, { id = KIND.Roof, kind = KIND.Roof, shape = top, ends = true })
 	local crowd, crowdTop = crowdZone(anchors, clearance)
 	local reach = math.sqrt((2 * r) ^ 2 + (roof.ZTop - fz) ^ 2)
-	return newSet(out, crowd, crowdTop, nil, reach)
+	return newSet(out, low, lowTop, crowd, crowdTop, nil, reach)
 end
 
 -- a band of width w about the oval tuple o (RigTypes.HALO's places), z0 to z1
@@ -255,7 +278,7 @@ function LaserRay.eclipse(plan: ClubPlan, detail: ClubDetail, clearance: Clearan
 		band = LaserClearance.aabb({ x = x0, y = y0, z = p.Z_LOWER + under }, { x = x1, y = y1, z = ceil })
 	end
 	local reach = math.sqrt((x1 - x0) ^ 2 + (y1 - y0) ^ 2 + (ceil - pit) ^ 2)
-	return newSet(out, crowd, crowdTop, band, reach)
+	return newSet(out, {}, -math.huge, crowd, crowdTop, band, reach)
 end
 
 local function place(q: Point, from: Point, dx: number, dy: number, dz: number, t: number)
@@ -274,6 +297,15 @@ function LaserRay.cast(set: Set, from: Point, dx: number, dy: number, dz: number
 		-- an obstacle the ray starts inside is its own mount
 		if t ~= nil and t > 0 and (best == nil or t < best) then
 			best, hit = t, ob
+		end
+	end
+	local lowest = math.min(from.z, from.z + dz * (slack + (if best ~= nil then best else 1) * span))
+	if lowest <= set.lowTop then
+		for _, ob in set.low do
+			local t = ob.shape.hit(a, b)
+			if t ~= nil and t > 0 and (best == nil or t < best) then
+				best, hit = t, ob
+			end
 		end
 	end
 	if best == nil then
