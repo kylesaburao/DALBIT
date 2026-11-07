@@ -96,3 +96,14 @@ Items 1 to 57 are the spec, with the later item winning where two disagree (22 o
 66. **Offline checks** for every track in both venues: beams on screen at most 40 (stadium) and 24 (ECLIPSE) outside peak bursts; no still beam longer than its genre's hold (item 22); shapes change only on their bar lines; no random draw in the laser path; lasers on for roughly two-thirds of a hard track with the rests of item 25.
 67. **Supersessions.** This brief replaces brief 46 items 39 and 44 (roof lasers), 62 (rapid fire), 64 and 76 (tower shapes and turns), 71 (1 beam, 24 lasers, mirror everywhere), 79 (random pairs) and 82 (shape and fire spells), and brief 50 items 11 (the full strobe burst) and 16 (even halves). Their answer-check rows read "moved to 51".
 68. **Owners.** b2: the engine, the section map, per-track data, the STAFF shape row (item 53), the haze coupling (item 28), the offline checks of item 66, the movement-data procedure for the engine's landing. b1: the rig-data contract (item 62, first, so b2 can start against it), the clearance check (item 63), the new emitters' geometry in both venues, the answer-check rows of item 67, and the rebuild preparation. b3 keeps the roof. Play: a new `playtest` subagent per run, one per venue after the engine lands, then after each rebuild.
+
+## The rig-data contract (b1's survey at d5c9efeb)
+
+69. **Clearance** (refines item 26; the user, 2026-11-07): "Stadium above heads, club lower" (the rec). Stadium: beams over the crowd stay 11 studs over a standing player's head (16.5 over the floor). ECLIPSE (ceiling 16): beams over the crowd stay just under its overhead rig, at least about 11 studs over the floor. Both are named values derived from `Plan.AVATAR_H` and the rig's heights.
+70. **The director's calls, for the user to overrule:**
+    - The DJ-platform ring sits low on the deck, without tall posts: the lens-height rule (`seoul_production_checks.py` LaserMinZ) gains a named exception for stage emitters that only aim upward; the clearance check still holds every beam over the crowd at item 69's height.
+    - The ring rig's gaps reach the client as precomputed clear gap windows (radial band and azimuth ranges, at the built height and at the ripple's lowest), emitted by the generator; the cross members and hangers stay server-only.
+    - The generator emits a Stands anchor from the terrace data.
+    - The edge ring: its own 12 slim posts, evenly spaced, offset 7.5 degrees from the 24 monitor masts' 15-degree grid; the plan render comes to the director before building.
+    - A Kit switch per new set: the generator always computes positions and runs the checks and the render, but emits the rows only at that set's rebuild.
+    - b1 owns the render_plan.py edits for ECLIPSE's positions, with both plan checks passing.
