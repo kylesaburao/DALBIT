@@ -413,7 +413,8 @@ def walks(s, o):
                     return p[0] + u[0] * t + n[0] * off, p[1] + u[1] * t + n[1] * off
                 end = max(a, min(b, ln - lap) if over else b)   # flush to here, then over the next face's walk
                 if end > a:
-                    path(o, f"{walk_prefix(fi)}walk{i + 1}{k + 1}", at(a), at(end), W, "primary")
+                    path(o, f"{walk_prefix(fi)}walk{i + 1}{k + 1}", at(a), at(end), W, "primary",
+                         bed_lip=(-n[0], -n[1]))   # the bed runs on under the joint to the face
                 if end < b:
                     path(o, f"{walk_prefix(fi)}corner{i + 1}{k + 1}", at(end), at(b), W, "primary", top=L(L_WALK),
                          family="Walks")
