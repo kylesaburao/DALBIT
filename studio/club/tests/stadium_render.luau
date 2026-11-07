@@ -54,22 +54,24 @@
 --     Beams: the ring heads shown stay at the cap and the pylon heads all stay lit; a held cue writes nothing, a dark cue holds
 --     all dark and the frame after takes the cap's places at once; a flash adds none; a selection's step fades with no pop;
 --   the drawn cones (brief 44, StadiumCones over the session with hanmadang's Beams, every cone value set): every bound
---     head has its carrier with N ribbons (the Beams' ConeBeams) and 2N attachments in the client cones folder outside
---     the rig, each ribbon's Brightness the Beams' ConeBrightness, the built core and glow beams off while lit, the
+--     head has its carrier with two beams (core and glow) and their two attachments in the client cones folder outside
+--     the rig, FaceCamera on, one segment, the widths from the lens and the far radius (the glow's times ConeGlowWidth),
+--     the glow with ConeGlowTexture stretched once, each beam's Brightness the Beams' ConeBrightness and its lens end
+--     ConeShape.shaftTransparency of its ConeCoreT or ConeGlowT at ConeShaft and its far end ConeShape.SHAFT_END_T, the built core and glow beams off while lit, the
 --     SpotLight off while lit and its Angle the Beams' HeadAngle whatever an intent's beamWidth says; the raycast excludes the rig, that folder, every character and the NPC
 --     body folders, so a character under the axis isn't its hit plane; over a stubbed floor at
 --     the plan's a head at rest gets a cone whose far end reaches the hit (within ConeStep) and a pool of one Beam quad of the
 --     venue's image (a stub here) at the hit, lifted, sized from the cone, unlit and additive, its uniform Transparency PatchT
 --     at the level, one quad a head and no more; at
 --     full tilt, aimed above level with no hit, the cone is ConeReach long and the pool hidden; aimed down with no hit it
---     stops PatchLift over the plan's floor, pool hidden; at rest, 45 degrees and full down every far corner of every
---     ribbon is on or above the surface, PatchLift over the floor or on a raised hit, with a leaning head's high
---     ribbons past its axis's hit and its low ones short of it; a leaning head's pool follows it as it pans, on its
---     axis's hit, an ellipse along its lean; a stubbed vertical hit hides the pool and doesn't move it, the ribbons still
---     stop on its plane, and a following floor hit shows it again; with no Plan a venue warns once and draws no cones; a
---     dark frame turns the ribbons off and hides the pools, and under reduce motion the quad follows the same level (level 0
---     hides it); the quad is written only on a level or colour step or a moved size; a venue with no PatchImage warns once
---     and draws its ribbons with no pool; the lasers draw at the Beams' LaserWidth times today's width, the
+--     stops PatchLift over the plan's floor, pool hidden; at rest, 45 degrees and full down the cone's one length puts every
+--     sampled far corner on or above the surface, the lowest PatchLift over the floor or on a raised hit, with a leaning
+--     head's length short of its axis's hit; a leaning head's pool follows it as it pans, on its
+--     axis's hit, an ellipse along its lean; a stubbed vertical hit hides the pool and doesn't move it, the cone still
+--     stops on its plane, and a following floor hit shows it again; with no Plan a venue warns once and draws no cones; a
+--     dark frame turns both beams off and hides the pools, and under reduce motion the quad follows the same level (level 0
+--     hides it); the quad is written only on a level or colour step or a moved size, at PatchBrightness whatever the cone's;
+--     a venue with no PatchImage warns once and draws its beams with no pool; the lasers draw at the Beams' LaserWidth times today's width, the
 --     Beams' LaserBrightness and LaserEmission; stop destroys every cone, its pool, the folder, and moves none of them;
 --   the bowl's haze (brief 44, StadiumHaze over the session with hanmadang's Haze and its Plan module found in the shared
 --     folder): at start its folder is under workspace with one cell per StadiumHazePlan cell, each emitter at the thin
@@ -587,7 +589,7 @@ end
 check(forward, "tilt 0 points every lens's beam along its mount's forward (-Z)")
 check(lit, "intensity 1 lights every SpotLight and both beams")
 check(bright, "the SpotLight's Brightness is Kit.Light.ClubHead's at full")
-local seq = beamsOf(lens1)[1].Transparency.Keypoints
+local seq = beamsOf(lens1)[1].Transparency.Keypoints[1].Value
 check(type(seq) == "number" and math.abs(seq - Kit.Detail.BEAM_T) < EPS, "a full beam's transparency is its built one")
 
 StadiumRig.render(rig, aimAll(0.5, 0, 1), colours, 1)
@@ -775,7 +777,7 @@ for _, key in laserKeys do
 		if k % 2 == 1 then
 			scaled = scaled
 				and math.abs(b.Brightness - laserValues.brightness * 0.5) < EPS
-				and math.abs(b.Transparency.Keypoints - laserValues.laserT) < EPS
+				and math.abs(b.Transparency.Keypoints[1].Value - laserValues.laserT) < EPS
 		end
 	end
 end
@@ -1875,6 +1877,14 @@ check(VenueBeams.hasCones(VenueBeams.of(venue, ClubWarn.new("stadium_render", re
 -- the surface the stubbed raycast hits: level, at the plan's floor (the cones stop there whatever the cast finds), or
 -- none when floorStub is nil (the floor not streamed in); the casts' params recorded
 local Vector3Mock = Mock.load("return Vector3", "Vector3", {})
+-- the mock's NumberSequence keeps only its first value: here it also keeps its second, as End, so a cone beam's far end shows
+local NumberSequenceMock = Mock.load("return NumberSequence", "NumberSequence", {})
+local firstValueOnly = NumberSequenceMock.new
+NumberSequenceMock.new = function(first: any, second: any): any
+	local made = firstValueOnly(first)
+	made.End = second
+	return made
+end
 local UP = Vector3Mock.new(0, 1, 0)
 local FLOOR_Y = SeoulShowPlan.Root.z + SeoulShowPlan.Production.Spots.Floor.Z
 local floorStub: number? = FLOOR_Y
@@ -2078,16 +2088,21 @@ end
 -- leaning, then panned: the pool follows the axis's hit
 local LEAN = 0.4
 local function runFarRing()
-	-- the far ring's middle in the world: the mean of the carrier's far attachments (each ribbon's Attachment1)
-	local function farMiddle(carrier: any): any
-		local sum, n = Vector3Mock.new(0, 0, 0), 0
+	-- the carrier's two beams: the narrower is the core
+	local function coneBeams(carrier: any): (any, any)
+		local found: { any } = {}
 		for _, c in carrier:GetChildren() do
 			if c.ClassName == "Beam" then
-				sum += carrier.CFrame * c.Attachment1.Position
-				n += 1
+				table.insert(found, c)
 			end
 		end
-		return sum / n
+		return if found[1].Width0 <= found[2].Width0 then found[1] else found[2],
+			if found[1].Width0 <= found[2].Width0 then found[2] else found[1]
+	end
+	-- the far ring's middle in the world: the beams' shared far attachment
+	local function farMiddle(carrier: any): any
+		local core = coneBeams(carrier)
+		return carrier.CFrame * core.Attachment1.Position
 	end
 	local function allHeads(fn: (f: ShowTypes.Fixture, carrier: any) -> boolean): boolean
 		local ok = true
@@ -2108,13 +2123,44 @@ local function runFarRing()
 			atts += if c.ClassName == "Attachment" then 1 else 0
 		end
 		local pool = poolOf(carrier)
-		return beams == B.ConeBeams
-			and atts == 2 * B.ConeBeams
+		return beams == 2
+			and atts == 2
 			and not carrier:IsDescendantOf(rigModel)
 			and pool ~= nil
 			and #carrier:GetChildren() == beams + atts + 1
 	end)
-	check(shaped, `every bound head has its carrier with {B.ConeBeams} ribbons and its pool, outside the rig`)
+	check(shaped, "every bound head has its carrier with two beams, their two ends and its pool, outside the rig")
+	local dressedOk = allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
+		local core, glow = coneBeams(carrier)
+		local builtCore = coreOf(f.bindingKey)
+		local _, _, _, lens = headParts(f.bindingKey)
+		local axisStart = lens.CFrame * builtCore.Attachment0.Position
+		local from, dir = axisOf(f.bindingKey)
+		local far = carrier.CFrame * core.Attachment1.Position
+		local length = (far - from).Magnitude
+		local width1 = 2 * ConeShape.farRadius(builtCore.Width0 / 2, B.HeadAngle, length)
+		return core.Attachment0 == glow.Attachment0
+			and core.Attachment1 == glow.Attachment1
+			and (carrier.CFrame * core.Attachment0.Position - axisStart).Magnitude < 1e-4
+			and (far - (from + dir * length)).Magnitude < 1e-4
+			and core.FaceCamera == true
+			and glow.FaceCamera == true
+			and core.Segments == 1
+			and glow.Segments == 1
+			and core.LightEmission == builtCore.LightEmission
+			and glow.LightEmission == builtCore.LightEmission
+			and core.LightInfluence == builtCore.LightInfluence
+			and glow.LightInfluence == builtCore.LightInfluence
+			and math.abs(core.Width0 - builtCore.Width0) < EPS
+			and math.abs(core.Width1 - width1) < 1e-4
+			and math.abs(glow.Width0 - builtCore.Width0 * B.ConeGlowWidth) < EPS
+			and math.abs(glow.Width1 - width1 * B.ConeGlowWidth) < 1e-4
+			and glow.Texture == B.ConeGlowTexture
+			and tostring(glow.TextureMode) == "Enum.TextureMode.Stretch"
+			and glow.TextureLength == 1
+			and core.Texture == builtCore.Texture
+	end)
+	check(dressedOk, "each cone is a core and a wider glow, FaceCamera on, along the axis, widths from the far radius")
 	local quadded = allHeads(function(_, carrier: any): boolean
 		local pool, quad = poolOf(carrier), quadOf(carrier)
 		return quad ~= nil
@@ -2131,11 +2177,11 @@ local function runFarRing()
 			and quad.TextureSpeed == 0
 			and quad.LightEmission == 1
 			and quad.LightInfluence == 0
-			and quad.Brightness == B.ConeBrightness
+			and quad.Brightness == B.PatchBrightness
 	end)
 	check(
 		quadded,
-		"each pool is one flat Beam quad of the image once over, unlit and additive, at the ribbons' brightness"
+		"each pool is one flat Beam quad of the image once over, unlit and additive, at the Beams' PatchBrightness"
 	)
 	local poolBeams, poolEnds = 0, 0
 	for _, f in manifest.fixtures do
@@ -2148,6 +2194,18 @@ local function runFarRing()
 		poolBeams == #manifest.fixtures and poolEnds == 2 * poolBeams,
 		`{#manifest.fixtures} heads make {poolBeams} pool Beams and {poolEnds} of their attachments`
 	)
+	-- whether the carrier's two beams' lens ends stand at a level, each Brightness its ConeBrightness times a boost
+	local function lensEnds(carrier: any, level: number, boost: number): boolean
+		local core, glow = coneBeams(carrier)
+		local coreT = ConeShape.shaftTransparency(B.ConeCoreT, level, B.ConeShaft)
+		local glowT = ConeShape.shaftTransparency(B.ConeGlowT, level, B.ConeShaft)
+		return math.abs(core.Transparency.Keypoints[1].Value - coreT) < EPS
+			and math.abs(glow.Transparency.Keypoints[1].Value - glowT) < EPS
+			and core.Transparency.End == ConeShape.SHAFT_END_T
+			and glow.Transparency.End == ConeShape.SHAFT_END_T
+			and math.abs(core.Brightness - B.ConeBrightness * boost) < EPS
+			and math.abs(glow.Brightness - B.ConeBrightness * boost) < EPS
+	end
 	local litCones, builtOff, angled = true, true, true
 	for _, f in manifest.fixtures do
 		local _, _, _, lens = headParts(f.bindingKey)
@@ -2155,17 +2213,13 @@ local function runFarRing()
 		builtOff = builtOff and spot.Enabled == false and beams[1].Enabled == false and beams[2].Enabled == false
 		angled = angled and spot.Angle == B.HeadAngle
 		local carrier = carrierOf(f.bindingKey)
-		for _, c in if carrier ~= nil then carrier:GetChildren() else {} do
-			if c.ClassName == "Beam" then
-				litCones = litCones
-					and c.Enabled == true
-					and c.FaceCamera == false
-					and c.Brightness == B.ConeBrightness
-					and math.abs(c.Transparency.Keypoints - B.ConeT) < EPS
-			end
-		end
+		local core, glow = coneBeams(carrier)
+		litCones = litCones and core.Enabled == true and glow.Enabled == true and lensEnds(carrier, 1, 1)
 	end
-	check(litCones, "every ribbon is lit at the Beams' ConeBrightness and ConeT, FaceCamera off")
+	check(
+		litCones,
+		"both beams are lit at the Beams' ConeBrightness, their fades from each T at ConeShaft to the far end's"
+	)
 	check(builtOff, "every head's SpotLight and its built core and glow beams stay off while the head is lit")
 	check(angled, "every SpotLight's Angle is the Beams' HeadAngle")
 	-- a flash's boost: the ribbons' Transparency and Brightness take it, and it goes with the flash
@@ -2175,28 +2229,20 @@ local function runFarRing()
 	local boostedLevel = math.round(BOOST * Kit.Detail.BEAM_FADE_STEPS) / Kit.Detail.BEAM_FADE_STEPS
 	local boosted = true
 	for _, f in manifest.fixtures do
-		local carrier = carrierOf(f.bindingKey)
-		for _, c in if carrier ~= nil then carrier:GetChildren() else {} do
-			if c.ClassName == "Beam" then
-				boosted = boosted
-					and math.abs(c.Brightness - B.ConeBrightness * boostedLevel) < EPS
-					and math.abs(c.Transparency.Keypoints - (1 - (1 - B.ConeT) * boostedLevel)) < EPS
-			end
-		end
+		boosted = boosted and lensEnds(carrierOf(f.bindingKey), boostedLevel, boostedLevel)
+		boosted = boosted and quadOf(carrierOf(f.bindingKey)).Brightness == B.PatchBrightness
 	end
-	check(boosted, "a flash's boost lifts every ribbon's Brightness and Transparency by the level's FlashBoost")
+	check(
+		boosted,
+		"a flash's boost lifts both beams' Brightness and Transparency by the level's FlashBoost, not the pool's"
+	)
 	forceBoost = nil
 	render:Fire(1 / 60)
 	local unboosted = true
 	for _, f in manifest.fixtures do
-		local carrier = carrierOf(f.bindingKey)
-		for _, c in if carrier ~= nil then carrier:GetChildren() else {} do
-			if c.ClassName == "Beam" then
-				unboosted = unboosted and c.Brightness == B.ConeBrightness
-			end
-		end
+		unboosted = unboosted and lensEnds(carrierOf(f.bindingKey), 1, 1)
 	end
-	check(unboosted, "with the flash gone every ribbon is back at the Beams' ConeBrightness")
+	check(unboosted, "with the flash gone both beams are back at the Beams' ConeBrightness")
 	eventOn = true
 	render:Fire(1 / 60)
 	check(lastEvent == true, "the venue's event reaches the head levels")
@@ -2248,7 +2294,7 @@ local function runFarRing()
 		local r1 = ConeShape.farRadius(coreOf(f.bindingKey).Width0 / 2, B.HeadAngle, t)
 		local rim = r1 * B.PatchHaloScale
 		local tolerance = B.ConeStep * B.PatchHaloScale
-		patchOk = patchOk and math.abs(quad.Transparency.Keypoints - ConeShape.transparency(B.PatchT, 1)) < EPS
+		patchOk = patchOk and math.abs(quad.Transparency.Keypoints[1].Value - ConeShape.transparency(B.PatchT, 1)) < EPS
 		sizeOk = sizeOk
 			and math.abs(quad.Attachment0.Position.X + rim) <= tolerance
 			and math.abs(quad.Attachment1.Position.X - rim) <= tolerance
@@ -2335,43 +2381,38 @@ local function runFarRing()
 			render:Fire(1)
 			render:Fire(1)
 
-			-- every ribbon's far corners, from the positions alone (the mock's attachments keep no axes): its far attachment half
-			-- its far width either way across the axis; each with the ribbon's length along the axis
 			local function vdot(a: any, b: any): number
 				return a.X * b.X + a.Y * b.Y + a.Z * b.Z
 			end
-			local function vcross(a: any, b: any): any
-				return Vector3Mock.new(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X)
-			end
-			local function eachRibbon(f: ShowTypes.Fixture, carrier: any, fn: (c0: any, c1: any, length: number) -> ())
-				local from, dir = axisOf(f.bindingKey)
-				for _, c in carrier:GetChildren() do
-					if c.ClassName == "Beam" then
-						local far = carrier.CFrame * c.Attachment1.Position
-						local run = far - from
-						local length = vdot(run, dir)
-						local across = vcross(dir, (run - dir * length).Unit) * (c.Width1 / 2)
-						fn(far + across, far - across, length)
-					end
+			-- each corner the cone samples round its far ring, in the world: the corners ConeShape.ribbons gives round its axis
+			-- in the carrier's own space (where StadiumCones takes them), out by the core's far radius from the far end
+			local function eachCorner(carrier: any, fn: (corner: any) -> ())
+				local core = coneBeams(carrier)
+				local near, far = core.Attachment0.Position, core.Attachment1.Position
+				local dir = (far - near).Unit
+				local axis: ConeShape.Vec = { x = dir.X, y = dir.Y, z = dir.Z }
+				for _, r in ConeShape.ribbons(axis, B.HeadAngle, B.ConeBeams, ConeShape.Axis.Y) do
+					local out = Vector3Mock.new(r.corner.x, r.corner.y, r.corner.z) * (core.Width1 / 2)
+					fn(carrier.CFrame * (far + out))
 				end
 			end
-			-- the lowest far corner of any ribbon of any head at this frame's pose
+			-- the lowest sampled far corner of any head at this frame's pose
 			local function lowestCorner(pose: VenueShow.Frame): number
 				frame = pose
 				render:Fire(1)
 				render:Fire(1)
 				local lowest = math.huge
-				allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
-					eachRibbon(f, carrier, function(c0: any, c1: any)
-						lowest = math.min(lowest, c0.Y, c1.Y)
+				allHeads(function(_, carrier: any): boolean
+					eachCorner(carrier, function(corner: any)
+						lowest = math.min(lowest, corner.Y)
 					end)
 					return true
 				end)
 				return lowest
 			end
-			-- how far a corner may sit under its surface: floating-point error alone, since a shorter ribbon is written at once
+			-- how far a corner may sit under its surface: floating-point error alone, since a shorter length is written at once
 			local UNDER_FLOOR = 1e-6
-			-- how far the lowest corner may stay over its surface: a longer ribbon is written only once it grew ConeStep, and a corner
+			-- how far the lowest corner may stay over its surface: a longer length is written only once it grew ConeStep, and a corner
 			-- falls at most (1 + the cone's opening per stud) per stud of its length
 			local OVER_FLOOR = B.ConeStep * (1 + ConeShape.tanHalf(B.HeadAngle))
 			local TILT_45 = REST.tilt + math.pi / 4
@@ -2405,17 +2446,17 @@ local function runFarRing()
 					`{label} with no hit: the pool is hidden`
 				)
 			end
-			-- a slow sweep out to the widest lean and back: each frame a ribbon's length moves less than ConeStep, and no far corner of
-			-- any ribbon goes under the floor on any frame
+			-- a slow sweep out to the widest lean and back: each frame the cone's length moves less than ConeStep, and no sampled far
+			-- corner goes under the floor on any frame
 			local SWEEP_LEAN, SWEEP_FRAMES = math.rad(88), 150
 			floorStub = FLOOR_Y
 			local sweepLowest = math.huge
 			for i = -SWEEP_FRAMES, SWEEP_FRAMES do
 				frame = aimAll(0, REST.tilt + SWEEP_LEAN * (1 - math.abs(i) / SWEEP_FRAMES), 1)
 				render:Fire(1)
-				allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
-					eachRibbon(f, carrier, function(c0: any, c1: any)
-						sweepLowest = math.min(sweepLowest, c0.Y, c1.Y)
+				allHeads(function(_, carrier: any): boolean
+					eachCorner(carrier, function(corner: any)
+						sweepLowest = math.min(sweepLowest, corner.Y)
 					end)
 					return true
 				end)
@@ -2425,21 +2466,14 @@ local function runFarRing()
 				`a slow sweep keeps every far corner PatchLift or more over the floor ({sweepLowest - FLOOR_Y})`
 			)
 			lowestCorner(aimAll(0, TILT_45, 1))
-			local spreadOk = allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
+			local shortOk = allHeads(function(f: ShowTypes.Fixture, carrier: any): boolean
 				local from, dir = axisOf(f.bindingKey)
 				local axisLength = (FLOOR_Y - from.Y) / dir.Y
-				local shortest, longest = math.huge, 0
-				eachRibbon(f, carrier, function(_, _, length: number)
-					shortest, longest = math.min(shortest, length), math.max(longest, length)
-				end)
-				return shortest < axisLength and longest > axisLength
+				return (farMiddle(carrier) - from).Magnitude < axisLength
 			end)
-			check(
-				spreadOk,
-				"at 45 degrees each head's high ribbons run past its axis's hit and its low ones stop short of it"
-			)
+			check(shortOk, "at 45 degrees the cone's one length, its lowest corner's, stops short of its axis's hit")
 
-			-- a vertical face under the axis: the pool hides where it was, the ribbons stop on the face's plane; the floor again shows it
+			-- a vertical face under the axis: the pool hides where it was, the cone stops on the face's plane; the floor again shows it
 			local WALL_AT = 5
 			frame = aimAll(0, REST.tilt + LEAN, 1)
 			render:Fire(1)
@@ -2461,8 +2495,8 @@ local function runFarRing()
 				local face = from + dir * WALL_AT
 				local normal = Vector3Mock.new(-dir.X, 0, -dir.Z).Unit
 				local nearest = math.huge
-				eachRibbon(f, carrier, function(c0: any, c1: any)
-					nearest = math.min(nearest, vdot(c0 - face, normal), vdot(c1 - face, normal))
+				eachCorner(carrier, function(corner: any)
+					nearest = math.min(nearest, vdot(corner - face, normal))
 				end)
 				wallStops = wallStops and nearest >= -UNDER_FLOOR
 				wallReached = wallReached and nearest <= OVER_FLOOR
@@ -2470,7 +2504,7 @@ local function runFarRing()
 			end)
 			check(wallHidden, "a vertical hit hides the pool: its quad off")
 			check(wallStill, "a vertical hit doesn't move the pool")
-			check(wallStops and wallReached, "the ribbons still stop on a vertical hit's plane")
+			check(wallStops and wallReached, "the cone still stops on a vertical hit's plane")
 			wallStub = nil
 			render:Fire(1)
 			render:Fire(1)
@@ -2488,7 +2522,7 @@ local function runFarRing()
 					end
 					return poolShown(carrier)
 						and math.abs(
-								quadOf(carrier).Transparency.Keypoints - ConeShape.transparency(B.PatchT, shown)
+								quadOf(carrier).Transparency.Keypoints[1].Value - ConeShape.transparency(B.PatchT, shown)
 							)
 							< EPS
 				end)
@@ -2567,7 +2601,7 @@ local function runFarRing()
 				end
 				return poolHidden(carrier)
 			end)
-			check(darkOk, "a dark frame turns every ribbon off and hides every pool")
+			check(darkOk, "a dark frame turns both beams off and hides every pool")
 		end
 	end
 end
@@ -2590,16 +2624,16 @@ check(brightest, `the lasers' Brightness is {B.LaserBrightness} and LightEmissio
 
 -- ---------------------------------------------------------------- the session's colours
 localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
--- whether head 1 shows the colour on its SpotLight, its cone's ribbons and its pool's quad
+-- whether head 1 shows the colour on its SpotLight, its cone's two beams and its pool's quad
 local function headShows(v: ShowTypes.Vec3): boolean
 	local carrier = carrierOf(key1)
-	local ribbonsOk = true
+	local beamsOk = true
 	for _, c in carrier:GetChildren() do
 		if c.ClassName == "Beam" then
-			ribbonsOk = ribbonsOk and shows(c.Color.Color, v)
+			beamsOk = beamsOk and shows(c.Color.Color, v)
 		end
 	end
-	return ribbonsOk and shows(quadOf(carrier).Color.Color, v) and shows(spotOf(lens1).Color, v)
+	return beamsOk and shows(quadOf(carrier).Color.Color, v) and shows(spotOf(lens1).Color, v)
 end
 frame = aimAll(REST.pan, REST.tilt, 1, { color = COLOURED })
 render:Fire(1)
@@ -2758,7 +2792,7 @@ do
 	bare.scope:clean()
 	bare.release()
 end
--- a venue with no PatchImage: warned once, its ribbons with no pool, and it cleans up as any other
+-- a venue with no PatchImage: warned once, its two beams with no pool, and it cleans up as any other
 Mock.clearWarnings()
 local noImage: any = table.clone(venue)
 noImage.Beams = table.clone(venue.Beams)
@@ -2793,7 +2827,7 @@ local plainLit = 0
 for _, c in plainFolder:FindFirstChild(key1):GetChildren() do
 	plainLit += if c.ClassName == "Beam" and c.Enabled then 1 else 0
 end
-check(plainLit == B.ConeBeams, `its cone's ribbons still draw ({plainLit})`)
+check(plainLit == 2, `its cone's two beams still draw ({plainLit})`)
 plain.scope:clean()
 plain.release()
 check(
@@ -4384,7 +4418,7 @@ do
 			local neverOver, sawFade, biggest = true, false, 0
 			local capBefore: { [string]: number } = {}
 			for _, f in manifest.fixtures do
-				capBefore[f.id] = coreOf(f.bindingKey).Transparency.Keypoints
+				capBefore[f.id] = coreOf(f.bindingKey).Transparency.Keypoints[1].Value
 			end
 			for _ = 1, math.ceil(2 * capValues.fade / BEAT_FRAME) do
 				StadiumRig.render(capRig, capLit, colours, BEAT_FRAME, nil, nil, nil, nil, beat)
@@ -4392,7 +4426,7 @@ do
 				for _, f in manifest.fixtures do
 					local core = coreOf(f.bindingKey)
 					if core.Enabled and isRing[f.id] then
-						local t = core.Transparency.Keypoints
+						local t = core.Transparency.Keypoints[1].Value
 						local capMoved = math.abs(t - capBefore[f.id])
 						sawFade = sawFade or (capMoved > 0 and t > headValues.coreT)
 						biggest = math.max(biggest, if capBefore[f.id] < 1 then capMoved else 0)
@@ -4419,7 +4453,7 @@ do
 				"the stadium's Rave is the published one, so its heads have the beat grid that moves the selection"
 			)
 			local folder = Mock.workspace:FindFirstChild(StadiumRigNames.ConesFolder)
-			-- each lit cone's first ribbon by fixture id; how many ring heads and others are lit
+			-- each lit cone's first beam, its core, by fixture id; how many ring heads and others are lit
 			local function capCones(): ({ [string]: any }, number, number)
 				local out: { [string]: any } = {}
 				local capLitRings, capLitOthers = 0, 0
@@ -4451,11 +4485,14 @@ do
 				`the session keeps every pylon head's cone lit ({capLitOthers})`
 			)
 			local capFull = true
+			local capCoreT: number = assert(realBeams.coneCoreT, "the stadium has no ConeCoreT")
+			local capShaft: number = assert(realBeams.coneShaft, "the stadium has no ConeShaft")
+			local capLensT = ConeShape.shaftTransparency(capCoreT, 1, capShaft)
 			for _, c in capFirst do
 				capFull = capFull and c.Brightness == realBeams.coneBrightness
-				capFull = capFull and math.abs(c.Transparency.Keypoints - realBeams.coneT) < EPS
+				capFull = capFull and math.abs(c.Transparency.Keypoints[1].Value - capLensT) < EPS
 			end
-			check(capFull, "the session's lit cones stand at the Beams' ConeBrightness and ConeT")
+			check(capFull, "the session's lit cones stand at the Beams' ConeBrightness, ConeCoreT and ConeShaft")
 			forceBoost = venue.Rave.Levels.Event.FlashBoost
 			render:Fire(BEAT_FRAME)
 			local capBoosted = FixturePose.level(1, STEPS, forceBoost)
