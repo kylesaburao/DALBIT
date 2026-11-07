@@ -8,7 +8,8 @@
 -- API:
 --   Lasers.new(projectors: { Projector }) -> Outcome<LaserRig>: InvalidInput unless every id is unique, every
 --     rayCount an integer >= 0, every coordinate in [0, 1] and every side -1 or +1. The rig orders its projectors by
---     coordinate then id and allocates one LaserFrame per projector, one LaserRay per ray, once;
+--     coordinate then id, allocates one LaserFrame per projector, one LaserRay per ray, once, and takes each projector's
+--     place in rapid_fire's chase once (LaserGroups.chaseRings);
 --   Lasers.frames(rig) -> { LaserFrame }: the rig's frames, in its order (the same tables every frame);
 --   Lasers.evaluate(rig, row, ctx, params, gate: RoomTypes.FlashGate?) -> boolean: fills every frame in place for this
 --     frame and allocates nothing. false, with every frame dark and every ray invalid, on an invalid row, context or
@@ -65,6 +66,7 @@
 -- studio/club/client/Show/Lasers.luau.
 local Comfort = require("./Comfort")
 local KeyedRandom = require("./KeyedRandom")
+local LaserGroups = require("../LaserGroups")
 local LaserLooks = require("./LaserLooks")
 local Motion = require("./Motion")
 local RoomMath = require("./RoomMath")
@@ -122,6 +124,7 @@ export type LaserRig = {
 	extras: { boolean },
 	phaseOffsets: { number },
 	fireSeeds: { number },
+	chaseRings: { number },
 	swaps: { boolean },
 	chaseOffsetsShared: { number },
 	chaseStridesShared: { number },
@@ -227,6 +230,7 @@ local function newSample(): RaySample
 		chaseStride = 1,
 		swap = false,
 		ring = 0,
+		chaseRing = 0,
 		seed = 0,
 		fireGroup = FIRE_GROUP.Burst,
 		calm = false,
@@ -246,6 +250,15 @@ local function newFrame(p: Projector): LaserFrame
 		rays[i] = { x = 0, y = 0, intensity = 0, role = ROLE.Base, valid = false }
 	end
 	return { projectorId = p.id, rays = rays, width = 0, brightness = 0 }
+end
+
+-- each projector's place in rapid_fire's chase, by rig index
+local function chaseRingsOf(ordered: { Projector }): { number }
+	local members: { LaserGroups.ChaseMember } = table.create(#ordered)
+	for j, p in ordered do
+		members[j] = { coordinate = p.coordinate, group = p.group, pair = p.pair }
+	end
+	return LaserGroups.chaseRings(members)
 end
 
 function Lasers.new(projectors: { Projector }): Outcome<LaserRig>
@@ -285,6 +298,7 @@ function Lasers.new(projectors: { Projector }): Outcome<LaserRig>
 		extras = table.create(n, false),
 		phaseOffsets = table.create(n, 0),
 		fireSeeds = table.create(n, 0),
+		chaseRings = chaseRingsOf(ordered),
 		swaps = table.create(n, false),
 		chaseOffsetsShared = table.create(n, 0),
 		chaseStridesShared = table.create(n, 1),
@@ -559,6 +573,7 @@ local function relate(rig: LaserRig, j: number, relationship: Relationship)
 	s.step = st.step
 	s.swap = own and rig.swaps[j]
 	s.ring = rig.projectors[j].coordinate
+	s.chaseRing = rig.chaseRings[j]
 	s.seed = rig.fireSeeds[j]
 	s.fireGroup = st.fireGroup
 	s.calm = st.calm
