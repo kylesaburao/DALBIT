@@ -201,6 +201,96 @@ local function flashes(dt: number): (number, number)
 	return count, litFrames
 end
 
+-- the frames a STROBE BURST is stepped on: a frame time, or a repeating list of them
+local SIXTIETH = 1 / 60
+local UNEVEN: { { number } } = {
+	{ SIXTIETH, SIXTIETH, 4 * SIXTIETH },
+	{ SIXTIETH, 5 * SIXTIETH },
+	{ SIXTIETH, SIXTIETH, SIXTIETH, 5 * SIXTIETH },
+	{
+		SIXTIETH,
+		2 * SIXTIETH,
+		SIXTIETH,
+		3 * SIXTIETH,
+		2 * SIXTIETH,
+		2 * SIXTIETH,
+		4 * SIXTIETH,
+		SIXTIETH,
+		3 * SIXTIETH,
+	},
+}
+
+-- the rises of lit a STROBE BURST shows on the repeating frame times, its first frame phase after At, how many frames it took,
+-- and each rise's flash gap period held to one flash
+local function burstRises(frames: { number }, phase: number): (number, number)
+	local s, read = pressed(K.Strobe)
+	local seen: { [number]: boolean } = {}
+	local rises, was, count, k = 0, false, 0, 1
+	local now = AT + phase
+	while now < AT + ClubLightsConfig.Span[K.Strobe] do
+		local over = stepAt(s, read, now)
+		assert(over ~= nil and over.hold, "the burst runs")
+		local lit = over.lit == true
+		if lit and not was then
+			rises += 1
+			local period = math.floor((now - AT) / FLASH_GAP)
+			assert(seen[period] == nil, "two flashes in period " .. period)
+			seen[period] = true
+		end
+		was = lit
+		count += 1
+		now += frames[k]
+		k = k % #frames + 1
+	end
+	return rises, count
+end
+
+test(
+	"STROBE BURST: one flash a period at the cap, at any frame rate that leaves a dark frame, uneven frames too",
+	function()
+		local want = VENUE.Show.Flash.MaxRate * ClubLightsConfig.Span[K.Strobe]
+		local sets: { { number } } = table.clone(UNEVEN)
+		for _, dt in { 1 / 60, 1 / 30, 1 / 24 } do
+			table.insert(sets, { dt })
+		end
+		for i, frames in sets do
+			for _, phase in { 0, SIXTIETH / 2 } do
+				local rises = burstRises(frames, phase)
+				print(string.format("      burst, frames %d, phase %.3f: %d flashes of %d", i, phase, rises, want))
+				assert(math.abs(rises - want) <= 1, "set " .. i .. ": " .. rises .. " flashes")
+			end
+		end
+	end
+)
+
+test("STROBE BURST: frames too long for a dark frame between flashes flash every other frame, under the cap", function()
+	local want = VENUE.Show.Flash.MaxRate * ClubLightsConfig.Span[K.Strobe]
+	local dt = 1 / 15
+	assert(
+		dt > FLASH_GAP - FLASH_ON and dt > FLASH_GAP / 2,
+		"a frame this long has no room for a dark frame in each period"
+	)
+	local rises, count = burstRises({ dt }, 0)
+	print(string.format("      burst at 15: %d flashes in %d frames", rises, count))
+	assert(math.abs(rises - count / 2) <= 1, rises .. " flashes in " .. count .. " frames")
+	assert(rises <= want, rises .. " flashes")
+end)
+
+test("STROBE BURST: a new press starts its own periods, and reduce motion's held steady hands back a flash", function()
+	local s, read = pressed(K.Strobe)
+	local first = stepAt(s, read, AT)
+	assert(first ~= nil and first.lit == true, "the press's first frame lights")
+	local later = AT + 1
+	local attrsLater = reader(attrs(K.Strobe, later, later + ClubLightsConfig.Span[K.Strobe]))
+	Rules.read(s, attrsLater)
+	local again = stepAt(s, attrsLater, later)
+	assert(again ~= nil and again.lit == true, "the new press's first frame lights")
+	local held = stepAt(s, attrsLater, later + FLASH_GAP / 2 + FLASH_ON / 2, true)
+	assert(held ~= nil and held.lit == true, "held under reduce motion")
+	local back = stepAt(s, attrsLater, later + FLASH_GAP / 2 + FLASH_ON, false)
+	assert(back ~= nil and back.lit == true, "flashing again")
+end)
+
 test("STROBE BURST: the strips flash within the cap for its span, then stop", function()
 	local cap = VENUE.Show.Flash.MaxRate
 	eq(cap, Kit.Detail.FLASH_CAP_RATE, "the venue's cap is ClubRig's")

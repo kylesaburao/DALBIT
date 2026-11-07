@@ -3,7 +3,7 @@
 --   RaveMock.new(suite) -> the mock for one part (suite: RaveSuite.new's), with
 --     world(opts): workspace's Dalbit.Building with the Rig (its ClubRig script and parts), ReplicatedStorage (ClubLife
 --       with Kit's client values, SkySync, DalbitClub with the modules and RaveRig), the local player;
---     run(w, name, src), play(w, from, frames, reversed?, each?), level(t), DT and FRAMES: a script run in a world and
+--     run(w, name, src), play(w, from, frames, reversed?, each?, dt?), level(t), DT and FRAMES: a script run in a world and
 --       its frames at 60 a second;
 --     writes(opts, scripts, reversed?) and baseWrites(opts): every write of a run; openLog() and closeLog() around a
 --       test's own run;
@@ -741,17 +741,18 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		return 0.08 + 0.06 * (1 + math.sin(t / 3)) + kick
 	end
 
-	-- plays world w for `seconds` at 60 frames a second from frame `from` (the music's TimePosition with it), the connected
-	-- handlers in their connection order (or reversed), then the deferred work; `each(frame)` runs before each frame if
-	-- given
+	-- plays world w for `seconds` at 60 frames a second, or a frame time dt if given, from frame `from` (the music's
+	-- TimePosition with it), the connected handlers in their connection order (or reversed), then the deferred work;
+	-- `each(frame)` runs before each frame if given
 	local DT = 1 / 60
-	local function play(w: any, from: number, frames: number, reversed: boolean?, each: ((number) -> ())?)
+	local function play(w: any, from: number, frames: number, reversed: boolean?, each: ((number) -> ())?, dt: number?)
+		local step: number = if dt ~= nil then dt else DT
 		for f = from, from + frames - 1 do
 			state.frame = f
-			w.time = f * DT
-			put(w.music, "TimePosition", f * DT)
+			w.time = f * step
+			put(w.music, "TimePosition", f * step)
 			for _, a in w.analyzers do
-				put(a, "RmsLevel", level(f * DT))
+				put(a, "RmsLevel", level(f * step))
 			end
 			if each then
 				each(f)
@@ -762,7 +763,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 				local h = hs[reversed and n + 1 - k or k]
 				if not h.off then
 					state.writer = h.writer
-					h.fn(DT)
+					h.fn(step)
 				end
 			end
 			local queue = w.deferred
