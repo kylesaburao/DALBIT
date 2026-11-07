@@ -35,6 +35,8 @@
 --     over them, and each pan turns the head the short way;
 --   streaming: a head that leaves the rig is dropped and one that comes back is bound again;
 --   rest: every part back where built, every light and beam off, every laser end at its built place;
+--   a frame's tower shape (TowerShapes): every Wall and Speaker laser lit in the accent up the target's nearest column, white on
+--     its onset, dark in the cut, every other laser dark;
 --   a BASELINE frame's lasers (StadiumBaseLasers over StadiumRig, then the session): at Rave they light with their aims moving
 --     frame to frame, rays ClubRave's with even units mirrored and the heads' State left alone, easing up from dark and
 --     down to it, faster when the room's frames wait; at Club dark but for a burst, there the club sweep's sums; dark at once with no state
@@ -362,6 +364,7 @@ modules.StadiumCones = Mock.load(conesSrc, "StadiumCones", modules)
 modules.BeamLimit = Mock.load(limitSrc, "BeamLimit", modules)
 modules.LaserSystem = Mock.load(systemSrc, "LaserSystem", modules)
 modules.LaserScan = LaserScan
+modules.TowerShapes = require("../client/TowerShapes")
 modules.LaserFan = Mock.load(fanSrc, "LaserFan", modules)
 modules.StadiumLaserStops = Mock.load(stopsSrc, "StadiumLaserStops", modules)
 local StadiumRig = Mock.load(rigSrc, "StadiumRig", modules)
@@ -402,6 +405,7 @@ local laserValues = {
 	step = 0.1,
 	scan = scanClasses,
 	reach = laserReach,
+	shapes = Kit.ShowVenues.hanmadang.Show.TowerShapes,
 }
 local sectionAdded, sectionRemoved = signal(), signal()
 section.ChildAdded, section.ChildRemoved = sectionAdded, sectionRemoved
@@ -4517,6 +4521,79 @@ local function baselineLasers()
 	check(runSession(venue) == 0, "with no state (reduce motion, no grid) the session's lasers stay dark")
 end
 baselineLasers()
+
+-- a frame's tower shape on the real plan and Kit: every Wall and Speaker laser lit in the accent, its beams up the
+-- target's nearest column, stopped by a cast that names no clip; white on its onset; a cut leaves it dark; the others' frames
+-- stay dark and warn nothing
+local function towerShapes()
+	local TowerShapes = modules.TowerShapes
+	local PLAN = SeoulShowPlan.Production
+	local AIM = PLAN.Names.LaserAim
+	local shapes = Kit.ShowVenues.hanmadang.Show.TowerShapes
+	laserHit = nil
+	local function frameFor(level: number, white: boolean): VenueShow.Frame
+		local frame = laserFrame(function(_: number): RoomTypes.LaserRay
+			return { x = 0, y = 0, intensity = 0, role = BASE, valid = true }
+		end, 1, 1)
+		for _, f in (frame :: any).room.lasers do
+			local aim = rowOf[f.projectorId].Aim
+			if aim == AIM.Wall or aim == AIM.Speaker then
+				(f :: any).shape = { offset = 3, level = level, white = white, scan = 0.5 }
+			end
+		end
+		return frame
+	end
+	-- whether a beam's ColorSequence holds the colour, exactly as the fan writes it
+	local function holds(beam: any, v: ShowTypes.Vec3): boolean
+		local c = beam.Color.Color
+		return math.abs(c.R - v.x) < EPS and math.abs(c.G - v.y) < EPS and math.abs(c.B - v.z) < EPS
+	end
+	VenueColours.frame(colours, ACCENT_A, nil, true)
+	local warned = #Mock.warnings
+	StadiumRig.render(rig, frameFor(1, false), colours, 1 / 60)
+	local shaped, onColumn, inColour, darkOthers = 0, 0, 0, 0
+	local others = 0
+	for _, key in laserKeys do
+		local row = rowOf[key]
+		local beams = laserBeams(key)
+		if row.Aim == AIM.Wall or row.Aim == AIM.Speaker then
+			shaped += 1
+			local o, now = laserEnd(key, 1)
+			local column = assert(TowerShapes.column(PLAN.Pylons, row.Pylon, 3, o.X, -o.Z))
+			local low = TowerShapes.low(shapes, (PLAN :: any).LaserWall)
+			local z = TowerShapes.height(shapes, low, column.z, 0.5, 1, PLAN.LaserBeams)
+			local x, y, w, reach = TowerShapes.aim(o.X, o.Y, o.Z, column, SeoulShowPlan.Root.z + z, shapes.past)
+			local want = o + ScanVector.new(x, y, w) * reach
+			if (now - want).Magnitude < 1e-3 then
+				onColumn += 1
+			end
+			if beams[1].Enabled and holds(beams[1], VIOLET) then
+				inColour += 1
+			end
+		else
+			others += 1
+			if not beams[1].Enabled then
+				darkOthers += 1
+			end
+		end
+	end
+	check(shaped == 4 * #PLAN.Pylons, "a shape's frame has every Wall and Speaker laser")
+	check(onColumn == shaped, "each ends past the target's nearest column at its fan's height: " .. onColumn)
+	check(inColour == shaped, "each lit in the accent: " .. inColour)
+	check(darkOthers == others and #Mock.warnings == warned, "the other lasers dark, nothing warned")
+	StadiumRig.render(rig, frameFor(1, true), colours, 1 / 60)
+	local first = laserKeys[1]
+	for _, key in laserKeys do
+		if rowOf[key].Aim == AIM.Wall then
+			first = key
+			break
+		end
+	end
+	check(holds(laserBeams(first)[1], WHITE), "its refire shows white")
+	StadiumRig.render(rig, frameFor(0, false), colours, 1 / 60)
+	check(not laserBeams(first)[1].Enabled, "its cut leaves the beam dark")
+end
+towerShapes()
 
 if failures > 0 then
 	error(`{failures} check(s) failed`)

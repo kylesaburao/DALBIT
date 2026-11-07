@@ -8385,7 +8385,13 @@ do
 		Leak = true,
 		Vip = true,
 	})
-	-- CL.Show with the stadium's laser rows and tuning and its own Families: every other field is CL.Show's own table
+	-- the tower shapes' fan (brief 46 item 64, TowerShapes), hanmadang.Show.TowerShapes: lowZ, the lowest a beam aims, in
+	-- plan studs above the street, is a placeholder at the first inner wall's top (house.stadium.inner_glazing.*) until
+	-- item 65 names that height; fanShare, the share of the height from lowZ to a column's top that the fan's beams span,
+	-- which the scan moves it through; past, the studs a beam reaches beyond its column's axis, to meet the column in a cast
+	local STADIUM_TOWER_SHAPES = table.freeze({ lowZ = 30, fanShare = 0.5, past = 1 })
+	-- CL.Show with the stadium's laser rows and tuning, its own Families and its TowerShapes: every other field is
+	-- CL.Show's own table
 	local function stadiumShow()
 		local rooms = table.clone(CL.Show.Rooms)
 		for scene, laser in STADIUM_LASER_ROWS do
@@ -8404,6 +8410,7 @@ do
 		show.Rooms = table.freeze(rooms)
 		show.Lasers = table.freeze(lasers)
 		show.Families = STADIUM_FAMILIES
+		show.TowerShapes = STADIUM_TOWER_SHAPES
 		return table.freeze(show)
 	end
 	Kit.ShowVenues = table.freeze({

@@ -5,7 +5,9 @@ client(ctx, tables) -> dict: Names, Fixtures rows, Zones, HeadLimits, HeadRest, 
 (the LED strip runs as the Room module's architecture domains, the Production table's rows as they are) and LaserBeams
 (a laser's fan of beams, seoul_production_fixtures.LASER["BEAMS"]), LaserMinZ (Detail's) and Landings: every pylon
 landing's box {Id, C, S, Yaw} with Limit, the height a head standing on it needs (seoul_production_lasers.landing_box at
-AVATAR_H plus LASER_HEAD_CLEAR), which the client's lasers shorten at (BeamLimit). A Fixtures row's Aim, Fan,
+AVATAR_H plus LASER_HEAD_CLEAR), which the client's lasers shorten at (BeamLimit), and Pylons: per truss tower in ring
+order, its Index and each column's top as a point, the towers' lasers aim at (TowerShapes; a Fixtures row's Pylon is its
+tower's Index, its Aim its class). A Fixtures row's Aim, Fan,
 Rise, Reach and AimSpeaker are a laser's own and SP's NO_LASER on any other row, so every row has one shape. Every point
 and size here is an {x, y, z} dict (the manifest's PlanVec); the server-side tables keep tuples. A strip part finds its
 domain and sample by its ShowDomain and ShowSample attributes, not by a Parts index: SeoulPlan is server-only and a
@@ -117,6 +119,18 @@ def _client_landings(prod):
             for c in prod["Compounds"] for b in c["Pylon"]["Platforms"]]
 
 
+def _client_pylons(prod):
+    """Every truss tower as {Index, Columns}, each column's top an {x, y, z}. The list's order is the ring's, going
+    counter-clockwise, and a row's place in it is its Index: TowerShapes counts round the ring by Index."""
+    fc = prod["Spots"]["Floor"]["Centre"]
+    ordered = sorted(prod["Compounds"], key=lambda c: c["Index"])
+    azimuths = [_plan_azimuth(c["Centre"], fc) for c in ordered]
+    steps = [(b - a) % 360 for a, b in zip(azimuths, azimuths[1:] + azimuths[:1])]
+    if [c["Index"] for c in ordered] != list(range(1, len(ordered) + 1)) or round(sum(steps)) != 360:
+        raise ValueError("seoul_production_client: the compounds' Index isn't the ring's order")
+    return [dict(Index=c["Index"], Columns=[_xyz(col["B"]) for col in c["Pylon"]["Columns"]]) for c in ordered]
+
+
 def _client_spots(spots):
     """Spots with every point and box as {x, y, z} dicts."""
     floor = spots["Floor"]
@@ -144,4 +158,4 @@ def client(ctx, tables):
         HeadRest=dict(Pan=0, Tilt=-quarter),
         SoundPoints=[dict(p, Position=_xyz(p["Position"])) for p in prod["SoundPoints"]],
         Spots=_client_spots(prod["Spots"]), ArchDomains=prod["ArchDomains"], LaserBeams=FIXTURES.LASER["BEAMS"],
-        LaserMinZ=prod["Detail"]["LaserMinZ"], Landings=_client_landings(prod))
+        LaserMinZ=prod["Detail"]["LaserMinZ"], Landings=_client_landings(prod), Pylons=_client_pylons(prod))

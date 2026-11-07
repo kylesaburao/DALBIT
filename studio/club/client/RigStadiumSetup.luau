@@ -33,7 +33,7 @@
 --   laserBrightness, a coloured beam's its laserBrightnessColour (nil: the same), the lens's dim Kit.Detail.LED_DIM and
 --   LightEmission its laserEmission where set (nil: the room's, the built emission), a still beam's casts and its written
 --   lengths on the Beams' coneRefresh and coneStep, its scan and longest length the Beams' VenueBeams.laserScan and
---   laserReach (LaserFan); every level in Kit.Detail.BEAM_FADE_STEPS steps. At Rave and Event the lasers take the venue's
+--   laserReach (LaserFan), its tower shapes' fan the venue's Show.TowerShapes; every level in Kit.Detail.BEAM_FADE_STEPS steps. At Rave and Event the lasers take the venue's
 --   Rave.Levels' LaserT, LaserWidth (times the Beams' laserWidth) and SweepScale (LaserFan.looks, ECLIPSE's span from
 --   Kit.Detail.LASER_FAN and LASER_SWEEP); their two brightnesses stay the Beams'.
 --   The venue's plan is the module the entry's Plan names in ReplicatedStorage's shared folder (PlaceNames.Shared, found
@@ -186,6 +186,7 @@ local function values(
 		step = beams.coneStep,
 		scan = VenueBeams.laserScan(beams),
 		reach = beams.laserReach,
+		shapes = venue.Show.TowerShapes,
 	}
 	local levels = venue.Rave.Levels
 	laserValues.looks = LaserFan.looks(
