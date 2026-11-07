@@ -136,7 +136,7 @@ test("the cap holds in every window over keyed random multi-family streams", fun
 		local plan = compiled(stream(n, FAMILIES, false), params(CLUSTER), false)
 		check(#plan.starts > 0, "stream " .. n .. ": nothing accepted")
 		for _, s in plan.starts do
-			local inWindow = FlashGuard.count(plan, s - WINDOW + RoomMath.FLASH_SLACK, s)
+			local inWindow = FlashGuard.count(plan, s - WINDOW, s)
 			check(
 				inWindow <= MAX_RATE * WINDOW,
 				string.format("stream %d: %d starts in the window ending %g", n, inWindow, s)
@@ -156,6 +156,17 @@ test("the cap holds in every window over keyed random multi-family streams", fun
 		-- the stream is denser than the cap, so the guard must drop some
 		check(ids < STREAM_REQUESTS, "stream " .. n .. ": nothing dropped")
 	end
+end)
+
+test("the count takes the guard's window: a start on the window's edge, by float noise, isn't in it", function()
+	local late = WINDOW - RoomMath.FLASH_SLACK / 2
+	local plan = compiled({
+		request("first", 0, Family.Lasers, 0),
+		request("second", late, Family.Lasers, 0),
+	}, { maxRate = 1, window = WINDOW, clusterWindow = 0, rank = RANK }, false)
+	check(FlashGuard.accepted(plan, "first") and FlashGuard.accepted(plan, "second"), "the guard refused an edge start")
+	check(FlashGuard.count(plan, late - WINDOW, late) == 1, "the count took the edge start into the window")
+	check(FlashGuard.count(plan, -INF, INF) == 2, "not two starts")
 end)
 
 test("a heads onset displaces a laser onset in the same window", function()
