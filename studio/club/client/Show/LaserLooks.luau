@@ -267,7 +267,8 @@ end
 
 local FIRE_GROUP = RoomNames.FireGroup
 
--- the share of its look's intensity a rapid_fire ray takes on this step
+-- the share of its look's intensity a rapid_fire ray takes on this step: the one place that says which rays of which
+-- lasers a step lights
 local function fireMask(s: RaySample, p: RoomTypes.LaserPatternParams): number
 	local group = s.fireGroup
 	if s.calm or group == FIRE_GROUP.Burst then

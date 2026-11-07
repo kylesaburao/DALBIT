@@ -16,6 +16,7 @@
 --   TowerShapes.aim(fromX, fromY, fromZ, column, worldY, past) -> (x, y, z, reach)
 --     the world unit direction from a world point to the column's axis at the world height, and the beam's longest length:
 --     the distance plus past
+-- Values.perTower is SeoulRoom's, which gives that many of each tower's lasers a shape to draw.
 -- Allocation: none. State: none. Kit values: hanmadang.Show.TowerShapes (Values). ModuleScript at
 -- ReplicatedStorage.DalbitClub.TowerShapes. Mirror of studio/club/client/TowerShapes.luau.
 -- Test: studio/club/tests/show/tower_shapes.luau.
@@ -23,11 +24,8 @@ local LaserScan = require("./LaserScan")
 
 export type Column = LaserScan.Column
 export type Pylon = LaserScan.Pylon
-export type Values = { lowZ: number, fanShare: number, past: number }
+export type Values = { lowZ: number, fanShare: number, past: number, perTower: number }
 export type Wall = LaserScan.Wall
--- a frame's shape (RoomTypes.LaserFrame.shape): the rotation step to the target, the level, white on a refire's onset, and
--- the fan's place up the tower
-export type Shape = { offset: number, level: number, white: boolean, scan: number }
 
 local TowerShapes = {}
 
