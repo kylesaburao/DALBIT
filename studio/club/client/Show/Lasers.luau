@@ -8,7 +8,8 @@
 -- API:
 --   Lasers.new(projectors: { Projector }) -> Outcome<LaserRig>: InvalidInput unless every id is unique, every
 --     rayCount an integer >= 0, every coordinate in [0, 1] and every side -1 or +1. The rig orders its projectors by
---     coordinate then id and allocates one LaserFrame per projector, one LaserRay per ray, once;
+--     coordinate then id, allocates one LaserFrame per projector, one LaserRay per ray, once, and takes each projector's
+--     place in rapid_fire's chase once (LaserGroups.chaseRings);
 --   Lasers.frames(rig) -> { LaserFrame }: the rig's frames, in its order (the same tables every frame);
 --   Lasers.evaluate(rig, row, ctx, params, gate: RoomTypes.FlashGate?) -> boolean: fills every frame in place for this
 --     frame and allocates nothing. false, with every frame dark and every ray invalid, on an invalid row, context or
@@ -45,13 +46,13 @@
 --     cue fades in over its first fadeBeats and out over its last; its width is params.widths[look];
 --   - rapid_fire, a row with a span (RoomTypes.LaserSpan) and params.patterns: one onset per step of stepBeats from the
 --     anchor, inside the span. An accepted step's rays are on for fireDuty of it, at peak, and off (0, not floor) otherwise,
---     so a refused step stays dark; there is no cue-edge fade. Each groupBeats takes the next of fireGroups (the variation
---     offsets the start). A step on a whole hitEvery from the anchor is impact white. Under reduced motion: no onset
+--     so a refused step stays dark; there is no cue-edge fade. Each groupBeats takes the next of fireGroups, from
+--     span.firstGroup plus the variation's offset. A step on a whole hitEvery from the anchor is impact white. Under reduced motion: no onset
 --     counts, restShare of the rays (with groups, LaserLooks' held group and beams) hold steady at peak in the accent on a
 --     calm sweep. Its frames carry limited = true, as
 --     its look keeps a projector with a group to LaserGroups' turns and beams (LaserLooks);
 --   - tower_shapes, a row with a span and params.patterns: a shape holds stepBeats from the anchor and the next follows in
---     shapeOffsets; its refire, a flash onset, starts the span and each change inside it. One laser per tower has a turn:
+--     shapeOffsets, from span.firstShape; its refire, a flash onset, starts the span and each change inside it. One laser per tower has a turn:
 --     counting span.sequenceBeats from the shape's refire, turn t lights the towerPlace t % the tower's lasers + 1, all
 --     towers in step. That projector gets frame.shape (the rig's own record, written in place) and every other projector goes
 --     dark. Each turn is a flash onset, but for those inside the cut, and a refused one keeps the turn before it, back to
@@ -65,6 +66,7 @@
 -- studio/club/client/Show/Lasers.luau.
 local Comfort = require("./Comfort")
 local KeyedRandom = require("./KeyedRandom")
+local LaserGroups = require("../LaserGroups")
 local LaserLooks = require("./LaserLooks")
 local Motion = require("./Motion")
 local RoomMath = require("./RoomMath")
@@ -121,6 +123,8 @@ export type LaserRig = {
 	litCounts: { number },
 	extras: { boolean },
 	phaseOffsets: { number },
+	fireSeeds: { number },
+	chaseRings: { number },
 	swaps: { boolean },
 	chaseOffsetsShared: { number },
 	chaseStridesShared: { number },
@@ -226,6 +230,7 @@ local function newSample(): RaySample
 		chaseStride = 1,
 		swap = false,
 		ring = 0,
+		chaseRing = 0,
 		seed = 0,
 		fireGroup = FIRE_GROUP.Burst,
 		calm = false,
@@ -245,6 +250,15 @@ local function newFrame(p: Projector): LaserFrame
 		rays[i] = { x = 0, y = 0, intensity = 0, role = ROLE.Base, valid = false }
 	end
 	return { projectorId = p.id, rays = rays, width = 0, brightness = 0 }
+end
+
+-- each projector's place in rapid_fire's chase, by rig index
+local function chaseRingsOf(ordered: { Projector }): { number }
+	local members: { LaserGroups.ChaseMember } = table.create(#ordered)
+	for j, p in ordered do
+		members[j] = { coordinate = p.coordinate, group = p.group, pair = p.pair }
+	end
+	return LaserGroups.chaseRings(members)
 end
 
 function Lasers.new(projectors: { Projector }): Outcome<LaserRig>
@@ -283,6 +297,8 @@ function Lasers.new(projectors: { Projector }): Outcome<LaserRig>
 		litCounts = table.create(n, 0),
 		extras = table.create(n, false),
 		phaseOffsets = table.create(n, 0),
+		fireSeeds = table.create(n, 0),
+		chaseRings = chaseRingsOf(ordered),
 		swaps = table.create(n, false),
 		chaseOffsetsShared = table.create(n, 0),
 		chaseStridesShared = table.create(n, 1),
@@ -420,6 +436,8 @@ local function refreshMemo(rig: LaserRig, variation: number, groupSize: number)
 	for j, p in rig.projectors do
 		local groups = LaserLooks.chaseGroups(p.rayCount, groupSize)
 		rig.phaseOffsets[j] = KeyedRandom.toUnit(KeyedRandom.extend(phase, p.id))
+		local drawKey = if p.pair ~= nil then p.pair else p.id
+		rig.fireSeeds[j] = KeyedRandom.toUnit(KeyedRandom.extend(phase, drawKey)) * MOD32
 		rig.swaps[j] = KeyedRandom.toUnit(KeyedRandom.extend(leader, p.id)) < LEADER_SHARE
 		rig.chaseOffsetsShared[j] = math.floor(KeyedRandom.toUnit(chase) * groups)
 		rig.chaseStridesShared[j] = pickStride(groups, KeyedRandom.toUnit(stride))
@@ -555,7 +573,8 @@ local function relate(rig: LaserRig, j: number, relationship: Relationship)
 	s.step = st.step
 	s.swap = own and rig.swaps[j]
 	s.ring = rig.projectors[j].coordinate
-	s.seed = rig.phaseOffsets[j] * MOD32
+	s.chaseRing = rig.chaseRings[j]
+	s.seed = rig.fireSeeds[j]
 	s.fireGroup = st.fireGroup
 	s.calm = st.calm
 	s.chaseOffset = if own then rig.chaseOffsetsOwn[j] else rig.chaseOffsetsShared[j]
@@ -659,7 +678,7 @@ local function fillFire(rig: LaserRig, span: LaserSpan, pat: LaserPatternParams,
 	end
 	st.accepted = accepted
 	local groups = pat.fireGroups
-	local turn = math.floor(from / span.groupBeats) + math.floor(rig.selectOffset * #groups)
+	local turn = math.floor(from / span.groupBeats) + span.firstGroup + math.floor(rig.selectOffset * #groups)
 	st.fireGroup = groups[turn % #groups + 1]
 end
 

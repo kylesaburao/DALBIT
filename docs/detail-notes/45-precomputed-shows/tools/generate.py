@@ -83,7 +83,10 @@ def dependency_state() -> tuple[dict[str, str], str]:
 
 
 def run_compiler(mode: str, runner: Path = RUNNER, extra: tuple[str, ...] = ()) -> tuple[list[dict], list[dict]]:
-    """Reuse luau_bundle's source transport/mirror and luau flags; the driver lives at the test-relative import location."""
+    """Reuse luau_bundle's source transport/mirror and luau flags; the driver lives at the test-relative import location.
+
+    A failed child raises ValueError with its own stderr text; an unparsable record raises only when the child exits 0.
+    """
     source = runner.read_text()
     bundled = luau_bundle.bundle_text(source, ["kit", "studio/npc/tests/kit.luau"])
     # Mode and any extra strings are data arguments, inserted before luau_bundle's closing call.
@@ -93,14 +96,22 @@ def run_compiler(mode: str, runner: Path = RUNNER, extra: tuple[str, ...] = ()) 
         script = Path(luau_bundle.mirror(temp, VIRTUAL_RUNNER))
         script.write_text(bundled)
         coverage, prepared = [], []
-        with subprocess.Popen([luau_bundle.LUAU, *luau_bundle.luau_flags(), str(script)], cwd=REPO, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
+        parse_failure = None
+        # stderr has its own file: luau's block-buffered stdout would otherwise be split around its unbuffered error text.
+        child_stderr = Path(temp) / "compiler.stderr"
+        with child_stderr.open("wb") as stderr_file, subprocess.Popen([luau_bundle.LUAU, *luau_bundle.luau_flags(), str(script)], cwd=REPO, text=True, stdout=subprocess.PIPE, stderr=stderr_file) as process:
             assert process.stdout is not None
             for line in process.stdout:
                 if line.startswith(RECORD_PREFIX):
                     encoded = line[len(RECORD_PREFIX):].rstrip("\n")
                     started = time.monotonic()
                     print(f"PHASE parse record start transport_bytes={len(encoded.encode())}", flush=True)
-                    record = json.loads(encoded, parse_int=float)
+                    try:
+                        record = json.loads(encoded, parse_int=float)
+                    except json.JSONDecodeError as error:
+                        # Raised after exit: a child that fails has the cause, and its error goes first.
+                        parse_failure = parse_failure if parse_failure is not None else error
+                        continue
                     if "data" in record:
                         record["transportBytes"] = len(encoded.encode())
                         prepared.append(record)
@@ -109,8 +120,15 @@ def run_compiler(mode: str, runner: Path = RUNNER, extra: tuple[str, ...] = ()) 
                     print(f"PHASE parse record done seconds={time.monotonic()-started:.6f}", flush=True)
                 else:
                     print(line.rstrip("\n"), flush=True)
-            if process.wait() != 0:
-                raise ValueError("offline compiler failed; see preceding phase/error lines")
+            status = process.wait()
+        stderr_text = child_stderr.read_text(encoding="utf-8", errors="replace").strip()
+    if status != 0:
+        detail = stderr_text if stderr_text != "" else "no error text; see preceding phase lines"
+        raise ValueError(f"offline compiler failed with exit {status}: {detail}") from parse_failure
+    if parse_failure is not None:
+        raise parse_failure
+    if stderr_text != "":
+        print(stderr_text, flush=True)
     return coverage, prepared
 
 
