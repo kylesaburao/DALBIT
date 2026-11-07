@@ -673,7 +673,7 @@ def dropped_ring_heads(ctx):
 
 def _ring_fixtures(ctx, rig):
     """The rings' units: the archive's heads (every place, since each takes its number; _fixtures drops those no ring
-    keeps), LED bars and lasers under their rings' tripled undersides (each LED bar
+    keeps), LED bars and lasers under their rings' thickened undersides (each LED bar
     lowered by the depth its ring gained), the house rings' heads, and the central PA's speaker modules."""
     rings = rig["Rings"]
     fixtures = _part("seoul_production_rows")["fixtures"]  # the fixture models' heights (hang_reach)
