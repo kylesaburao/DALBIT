@@ -39,7 +39,7 @@ local deps: VenueTrack.Deps = {
 local rate = venue.Show.Flash.MaxRate
 local prepared = VenueTrack.prepare(deps, key, TrackData[key].duration, {
 	{ flashMaxRate = rate, reduceMotion = false },
-	{ flashMaxRate = rate, reduceMotion = true },
+	{ flashMaxRate = venue.Show.Flash.CalmRate, reduceMotion = true },
 })
 assert(prepared.ok, "complete first-song preparation failed")
 -- Each forced room's static data is shared across policy entries, not compiled again.
@@ -165,7 +165,7 @@ for _, id: ShowTypes.SceneId in prepared.value.heads.config.scenes do
 	reference.heads.evaluateForced(id, 3, normal, reference.out)
 	sameHeads(candidate.out, reference.out)
 end
-for _, policy in { normal, { flashMaxRate = rate, reduceMotion = true } } do
+for _, policy in { normal, { flashMaxRate = venue.Show.Flash.CalmRate, reduceMotion = true } } do
 	for _, time in { 0, 3, 17.5, 41, 56.25, 70, 99 } do
 		candidate.heads.evaluate(time, policy, candidate.out)
 		reference.heads.evaluate(time, policy, reference.out)

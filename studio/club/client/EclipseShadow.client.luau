@@ -6,8 +6,8 @@
 -- Each RenderStepped frame while the club set plays it reads the set the way RaveRig does: the ClubRig script's
 -- ObjectValue Music (an AudioPlayer), its Track attribute (a Kit.Sound.Assets key, SoundNames.Attr.Track) and its
 -- TimePosition and TimeLength. Nothing runs while there is no rig, no player or no track, or while the player carries
--- PausedAt. It builds the comfort policy from ClubRig's FlashMaxRate attribute (RaveRigNames.RigAttr, as RigCache reads
--- it) and the player's reduce motion (the attribute ClubLife's ReduceMotion names, as RaveRig reads it), then calls
+-- PausedAt. It builds the comfort policy from the player's reduce motion (the attribute ClubLife's ReduceMotion names, as
+-- RaveRig reads it) and Kit.ClubLife.Show.Flash (Comfort.flashRate), then calls
 -- EclipseShow's step in pcall with a BASELINE light source that gives intensity 0. EclipseShadowStats counts the
 -- frames, the failed steps (errors), the refused ones (skipped: a track with no show, which EclipseShow warns once),
 -- the intents with aim, each world aim point that isn't finite or lies beyond Kit.ClubLife.Show.Throw of its head
@@ -28,6 +28,7 @@ local RunService = game:GetService("RunService")
 
 local Kit = require("../DalbitShared/Kit")
 local Show = Kit.ClubLife.Show
+local Comfort = require("./Show/Comfort")
 if not Show.Shadow or Show.Heads then
 	return
 end
@@ -120,18 +121,12 @@ local function musicOf(r: Model): (AudioPlayer?, Instance?)
 	return if value ~= nil and value:IsA(CLASS.AudioPlayer) then value :: AudioPlayer else nil, cs
 end
 
--- this frame's comfort policy; false when ClubRig carries no FlashMaxRate yet
-local function readComfort(cs: Instance): boolean
-	local rate = cs:GetAttribute(N.RigAttr.FlashMaxRate)
-	if type(rate) ~= "number" then
-		warnEvery(N.RigAttr.FlashMaxRate, "ClubRig carries no " .. N.RigAttr.FlashMaxRate .. "; the shadow waits")
-		return false
-	end
+-- this frame's comfort policy
+local function readComfort()
 	local life = ReplicatedStorage:FindFirstChild(N.Life.Folder)
 	local calmName = if life ~= nil then life:GetAttribute(N.Life.ReduceMotion) else nil
-	comfort.flashMaxRate = rate
 	comfort.reduceMotion = type(calmName) == "string" and player:GetAttribute(calmName) == true
-	return true
+	comfort.flashMaxRate = Comfort.flashRate(Show.Flash, comfort.reduceMotion)
 end
 
 -- the frame's intents into the counts, and each aim point checked
@@ -208,11 +203,12 @@ end
 local function onRender(dt: number)
 	clock += dt
 	local music, cs, track = playing()
-	if music == nil or cs == nil or track == nil or not readComfort(cs) then
+	if music == nil or cs == nil or track == nil then
 		Stats.forget(stats)
 		lastTrack = nil
 		return
 	end
+	readComfort()
 	local ready = if adapter:sourceOf(track) == EclipseShow.Source.TrackData then warmed[track] else true
 	if ready == nil then
 		Stats.forget(stats)

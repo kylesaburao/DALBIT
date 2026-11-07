@@ -6,7 +6,7 @@
 --                               -- while it would come more than maxRate times a second
 --   RaveClock.newOnsets(beatLen), RaveClock.onset(c, now, slowest, fastest), RaveClock.onsetBeats(c, now),
 --   RaveClock.reanchor(c, now)  -- the fallback clock on ClubRig's Beat onsets (a track with no published tempo)
--- Every beat the rave counts comes at most FlashMaxRate (the user's flash cap) a second, so the loop's and the lasers'
+-- Every beat the rave counts comes at most Kit.Detail.FLASH_CALM_RATE (the floor, not the flash cap) a second, so the loop's and the lasers'
 -- once-a-beat flashes and pumps keep under it at any tempo: a faster track is counted half time.
 -- ClubRave re-exports all of them. Pure: plain numbers and tables.
 -- ModuleScript at ReplicatedStorage.DalbitClub.RaveClock. Mirror of studio/club/client/RaveClock.luau in the project
@@ -39,7 +39,7 @@ end
 
 -- the onset clock: count (onsets so far), last (the last onset's time), len (the beat's length: the last onset gap
 -- under `slowest`, else as it was), base (the beats at the last re-anchor), phrases (the phrase count at it). An onset
--- under `fastest` (1 / FlashMaxRate) after the last one counted is not counted, so a fast track counts half time
+-- under `fastest` (1 / FLASH_CALM_RATE) after the last one counted is not counted, so a fast track counts half time
 export type Onsets = { count: number, last: number?, len: number, base: number, phrases: number }
 
 function RaveClock.newOnsets(beatLen: number): Onsets

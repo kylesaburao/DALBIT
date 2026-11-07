@@ -20,7 +20,7 @@
 --     over RigFamilies.Stadium).
 --     The session is the venue's VenueShows entry while it runs (set at start, cleared at stop). Each RenderStepped frame: the
 --     comfort record (deps.show.comfort) takes the local player's reduce motion (Kit.House.ReduceMotion) and the
---     venue's Show.Flash.MaxRate; the frame's input is set (VenueStep.begin: the player's track, its TimePosition and
+--     venue's rate for it (Comfort.flashRate of Show.Flash); the frame's input is set (VenueStep.begin: the player's track, its TimePosition and
 --     TimeLength, whether it jumped by VenueStep.jumped at the venue's Rave.NominalBeat, the venue having no beat
 --     clock, and the forced scene: the rig model's attribute named the venue's Show.ForceScene, for a Play check, set
 --     locally on a client and read every frame, EclipseShow.sceneId of it, a value naming no scene warned once and playing
@@ -113,6 +113,7 @@ local VenueShows = require("./VenueShows")
 local VenueStep = require("./VenueStep")
 local ClubWarn = require("./ClubWarn")
 local ShowTypes = require("./Show/ShowTypes")
+local Comfort = require("./Show/Comfort")
 local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
 
@@ -273,7 +274,7 @@ local function renderer(
 		local calm = player ~= nil and player:GetAttribute(Kit.House.ReduceMotion) == true
 		local track = if type(value) == "string" then value else nil
 		comfort.reduceMotion = calm
-		comfort.flashMaxRate = venue.Show.Flash.MaxRate
+		comfort.flashMaxRate = Comfort.flashRate(venue.Show.Flash, calm)
 		local asked = deps.rig:GetAttribute(venue.Show.ForceScene)
 		local forced: ShowTypes.SceneId? = EclipseShow.sceneId(asked)
 		if asked ~= nil and forced == nil then
@@ -320,7 +321,7 @@ local function renderer(
 			beat,
 			dt,
 			Kit.Detail.LED_SMOOTH,
-			1 / venue.Show.Flash.MaxRate
+			1 / comfort.flashMaxRate
 		)
 		stripsWrite(strips, deps.bus.led, frame, colours, pos, calm, level, if over ~= nil then over.lit else nil, hit)
 		if strobes ~= nil then

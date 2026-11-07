@@ -2,7 +2,7 @@
 -- ECLIPSE's light rig: the frame's shared looks, which the heads, the haze, the pars, the strobes, the walls and the
 -- lasers each draw from.
 --   ClubRigLook.flashes(s)  -- the flashes: the strobes (s.strobing, s.flashing) and the heads (s.headStrobing,
---       s.headFlashing) flash on a drop and under the "Strobe" cue, at most FlashMaxRate a second (one gate for both,
+--       s.headFlashing) flash on a drop and under the "Strobe" cue, at most one a flash gap (one gate for both,
 --       s.lastFlash), each FlashOn seconds long; none with reduce motion on (the heads hold their wash instead). Under
 --       the rave's Rave_OwnAll (ClubRigHook) RaveRig's beat flashes join them: one the cap holds back is left out, so the
 --       heads never go dark for it, and those it starts (not a drop's or the Strobe cue's) light the heads and strobes
@@ -13,10 +13,10 @@
 --       beat flashes, or follow the bus's strobe while the room's families are set.
 --   ClubRigLook.levels(s)   -- the cue's looks: s.off, s.hold, s.steady ("Hold" or "Scan"); s.glow, every light's
 --       brightness (dark under "Off", full under "Hold" and "Scan", else the level); the lasers' fan s.fan (dark under
---       "Off"; under the default cue full through a burst, else dark; on under the other cues; it rises over a flash gap,
+--       "Off"; under the default cue full through a burst, else dark; on under the other cues; it rises over a rampGap,
 --       or LaserFade with reduce motion on, and falls over LaserFade, each a linear ramp shown through a cosine ease as
 --       s.open, the heads' and the wash's opening); the head beams' level s.beamLvl (full with the fan, BeamSoft while
---       the swell's lift is over BeamSwell, else none; rising over a flash gap to full, otherwise easing over BeamEase)
+--       the swell's lift is over BeamSwell, else none; rising over a rampGap to full, otherwise easing over BeamEase)
 --       shown as s.shaft; the wash's breath with the swell s.breath (as the halo's glow: GlowMin of full to full); the
 --       heads' and lasers' spread s.spread (SpreadMin to full with the motion)
 --   ClubRigLook.wash(s)     -- the wash's colour (item 17): one colour fills the club at a time, WashA (violet) or WashB
@@ -45,6 +45,11 @@ local function attr(x: Instance, name: string): any
 	return x:GetAttribute(name)
 end
 
+-- the frame's flash gap: rampGap with reduce motion on, else flashGap
+local function gapOf(s: State): number
+	return if s.calm then s.cfg.rampGap else s.cfg.flashGap
+end
+
 -- x moved toward target by at most step
 local function approach(x: number, target: number, step: number): number
 	return x + math.clamp(target - x, -step, step)
@@ -55,16 +60,17 @@ local function busFlashes(s: State, busDown: boolean): (boolean, number)
 	local c, cones, cue = s.cfg, s.cones, s.cue
 	local busBeat = if cones ~= nil then cones.headBoost else nil
 	local since = s.clock - s.lastFlash
-	local held = busBeat ~= nil and since < c.flashGap and since >= c.flashOn
+	local held = busBeat ~= nil and since < gapOf(s) and since >= c.flashOn
 	local headsDown = cue == CUE.Strobe or busDown and not held
 	return headsDown, if busBeat ~= nil and cue ~= CUE.Strobe then busBeat else 1
 end
 
 function ClubRigLook.flashes(s: State)
 	local c, cue, clock = s.cfg, s.cue, s.clock
+	local gap = gapOf(s)
 	local down = cue == CUE.Strobe or (cue == DEFAULT and clock < s.dropUntil)
 	local ownDown = down
-	local raveDown = s.raveFlash and (clock - s.lastFlash >= c.flashGap or clock - s.lastFlash < c.flashOn)
+	local raveDown = s.raveFlash and (clock - s.lastFlash >= gap or clock - s.lastFlash < c.flashOn)
 	down = down or raveDown
 	local boostAt = s.boostAt
 	local raveBoost = if s.raveFlash and not ownDown and boostAt ~= nil then boostAt else 1
@@ -78,11 +84,11 @@ function ClubRigLook.flashes(s: State)
 		down = cue == CUE.Strobe or room.strobe
 	end
 	local strobing = down and not s.calm
-	if strobing and clock - s.lastFlash >= c.flashGap then
+	if strobing and clock - s.lastFlash >= gap then
 		s.lastFlash = clock
 	end
 	local headStrobing = headsDown and not s.calm
-	if headStrobing and clock - s.lastFlash >= c.flashGap then
+	if headStrobing and clock - s.lastFlash >= gap then
 		s.lastFlash = clock
 	end
 	s.down, s.headsDown, s.headBoost, s.raveBoost = down, headsDown, headBoost, raveBoost
@@ -97,13 +103,13 @@ function ClubRigLook.levels(s: State)
 	s.glow = if off then 0 elseif hold or cue == CUE.Scan then 1 else s.lvl
 	local fanOn = cue ~= DEFAULT or s.burst
 	s.fanOn = fanOn
-	local fanStep = dt / (if fanOn and not s.calm then c.flashGap else c.laserFade)
+	local fanStep = dt / (if fanOn and not s.calm then c.rampGap else c.laserFade)
 	s.fan = if off then 0 else approach(s.fan, if fanOn then 1 else 0, fanStep)
 	-- item 17: the burst's opening, eased as the lasers' fade is
 	s.open = (1 - math.cos(TURN / 2 * s.fan)) / 2
 	local beamTarget = if off then 0 elseif fanOn then 1 elseif s.swellLift > c.beamSwell then c.beamSoft else 0
 	local beamRise = beamTarget == 1 and s.beamLvl < 1 and not s.calm
-	s.beamLvl = approach(s.beamLvl, beamTarget, dt / (if beamRise then c.flashGap else c.beamEase))
+	s.beamLvl = approach(s.beamLvl, beamTarget, dt / (if beamRise then c.rampGap else c.beamEase))
 	s.shaft = (1 - math.cos(TURN / 2 * s.beamLvl)) / 2
 	-- the wash's breath with the swell (as the halo's glow)
 	s.breath = if off then 0 elseif hold then 1 else c.glowMin + (1 - c.glowMin) * s.swellLift

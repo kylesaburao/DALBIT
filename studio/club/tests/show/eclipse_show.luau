@@ -16,7 +16,7 @@
 -- (hard for Kit.Sound.Party.Eclipse), and no new table per step after a track's first; and (items 14 to 16) every
 -- track's plan playing only the scenes the core can with no fallback (a SCENES line per track), its intents within the
 -- manifest's limits and the same after a seek, HAMMER's pulses (inside its cue, before its exit window) never closer
--- than 1 / flashMaxRate at FLASH_MAX_RATE and a stricter cap, under reduce motion HAMMER at its floor and every speed
+-- than 1 / flashMaxRate at FLASH_CAP_RATE and a stricter cap, under reduce motion HAMMER at its floor and every speed
 -- at most CalmShare, every forced scene on a track's own show within the limits and the same after a seek, and a
 -- forced scene an interim track's show doesn't list keeping the plan with one warning. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/eclipse_show.luau kit studio/npc/tests/kit.luau
@@ -91,7 +91,7 @@ end
 
 local manifest = EclipseManifest.build(Plan, Kit)
 local SHOW = Kit.ClubLife.Show
-local comfort: ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = false }
+local comfort: ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_CAP_RATE, reduceMotion = false }
 
 local DARK: BaselineLight = table.freeze({ intensity = 0 })
 local LIT: BaselineLight = table.freeze({ intensity = LIGHT })
@@ -733,14 +733,14 @@ local function pulseOnsets(adapter: Adapter, key: string, t0: number, t1: number
 	return onsets
 end
 
-test("HAMMER's paired pulses never flash faster than FlashMaxRate, nor a stricter cap", function()
+test("HAMMER's paired pulses never flash faster than the flash cap, nor a stricter cap", function()
 	for _, key in tracks do
 		local adapter = adapterOf(Kit)
 		local sampled = 0
 		for _, c in cuesOf(adapter, key) do
 			if c.cue.sceneId == SCENE.Hammer and sampled < PULSE_CUES then
 				sampled += 1
-				for _, rate in { Kit.Detail.FLASH_MAX_RATE, STRICT_RATE } do
+				for _, rate in { Kit.Detail.FLASH_CAP_RATE, STRICT_RATE } do
 					local policy: ComfortPolicy = { flashMaxRate = rate, reduceMotion = false }
 					-- before the exit window: inside it the next cue's light mixes in (Transitions) and its level
 					-- can cross the onset mark on a smooth ramp, which this threshold would misread as a pulse
@@ -760,7 +760,7 @@ test("HAMMER's paired pulses never flash faster than FlashMaxRate, nor a stricte
 end)
 
 test("reduce motion: HAMMER holds at its floor, ORBIT and every head move at CalmShare at most", function()
-	local calm: ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = true }
+	local calm: ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_CALM_RATE, reduceMotion = true }
 	for _, key in tracks do
 		local adapter = adapterOf(Kit)
 		for _, c in cuesOf(adapter, key) do
