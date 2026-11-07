@@ -1,14 +1,25 @@
 --!strict
 -- Run by: sh studio/club/tests/show/eclipse_proofs.sh [--plain] [ref]
 -- Prints ECLIPSE's show core as one canonical text, so two trees can be compared byte for byte: same text, same values
--- at compile level. eclipse_proofs.sh runs it on the working tree and on a ref and compares the two. The lines:
---   KITSHOW, VENUESHOW: Kit.ClubLife.Show in full, and that the venue reads that same table;
---   ROOM: every value EclipseRoom.build returns on the real Plan and Kit;
+-- at compile level. eclipse_proofs.sh runs it on the working tree and on a ref and compares the two. Each line is either
+-- laser-free or a LASER_ line that holds laser values only, so a change to the lasers alone shows as LASER_ lines (and
+-- the flash budget's lines below). A value is a laser value when its key, at any depth, names the lasers: LASER_WORD in
+-- the key in any case, or a key in LASER_KEYS. A line and its LASER_ line hold every value of the whole between them.
+-- The lines:
+--   KITSHOW and LASER_KITSHOW: Kit.ClubLife.Show in full; VENUESHOW: that the venue reads that same table;
+--   ROOM and LASER_ROOM: every value EclipseRoom.build returns on the real Plan and Kit;
 --   per track of Kit.Sound.Party.Eclipse, through VenueTrack.compile in normal motion at the venue's flash cap:
---     CUES and ONSETS: the compiled cue entries and flash onsets; ACCEPTED: the onsets the flash guard accepts;
---     FRAMES: the laser ray count and a hash of the rays' x, y and intensity, from RoomShow.evaluate at SAMPLE_RATE;
---     OUTPUT: a hash of RoomShow's whole output over the same samples (context, lasers, architecture, wash, strobe,
---     atmosphere).
+--     CUES and LASER_CUES: the compiled cue entries (the laser side their rows' laser rows);
+--     ONSETS and LASER_ONSETS: the flash onsets, the lasers' family on the laser side;
+--     ACCEPTED and LASER_ACCEPTED: the onsets the flash guard accepts, the lasers' request ids (RoomShow.requestId) on
+--     the laser side;
+--     LASER_FRAMES: the laser ray count and a hash of the rays' x, y and intensity, from RoomShow.evaluate at
+--     SAMPLE_RATE;
+--     OUTPUT and LASER_OUTPUT: a hash of RoomShow's output over the same samples, split by the output's top-level keys:
+--     the lasers' frames and hasLasers on the laser side; context, architecture, wash, strobe and atmosphere on the other.
+-- The flash budget is shared: every family's onsets go through one FlashGuard plan (RoomShow.compile), where a laser
+-- onset can start or join another family's cluster and takes budget before the events' lower rank. So a change to the
+-- lasers alone can also move ACCEPTED and, through the architecture's flash gate and the accepted events, OUTPUT.
 -- Every hash step's operand stays where % is exact, so the plain interpreter and native code print the same text.
 -- It does not cover reduced motion, forced scenes, the moving heads' evaluate or what the Roblox renderers do with these
 -- values. It compares nothing itself: it exits nonzero only on an error, and ends with DONE. To run it alone, from the
@@ -41,6 +52,14 @@ local TOKEN_NONFINITE = -1
 local TOKEN_TRUE = -2
 local TOKEN_FALSE = -3
 local TOKEN_OTHER = -4
+-- a key naming the lasers holds a laser value, matched in lower case: Kit's Lasers, Families.Lasers, Flash.Rank.Lasers
+-- and the rows' laser; the room's lasers, rows' laser and flash rank's lasers; the onsets' lasers family; the output's
+-- lasers and hasLasers
+local LASER_WORD = "laser"
+-- keys that hold laser values without LASER_WORD in their name: Kit.ClubLife.Show.RoomClub, the lasers at Club
+local LASER_KEYS: { [any]: boolean } = table.freeze({ RoomClub = true })
+local LASER_PREFIX = "LASER_"
+local LASER_REQUEST = RoomShow.requestId(RoomNames.RoomFamily.Lasers, "")
 
 local function sortedKeys(t: { [any]: any }): { any }
 	local keys = {}
@@ -152,15 +171,88 @@ local function foldRay(h: number, ray: any): number
 	return foldText(h, string.format(NUMBER_TEXT, ray.intensity))
 end
 
+-- each key's laser test, computed once
+local laserKeyOf: { [any]: boolean } = {}
+
+-- whether the key k holds a laser value
+local function isLaserKey(k: any): boolean
+	local known = laserKeyOf[k]
+	if known == nil then
+		known = LASER_KEYS[k] == true or string.find(string.lower(tostring(k)), LASER_WORD, 1, true) ~= nil
+		laserKeyOf[k] = known
+	end
+	return known
+end
+
+-- v split in two copies: the laser-free one, with every laser key at any depth left out, and the laser one, with only
+-- the laser keys and the tables that lead to them (empty when v holds none)
+local function partition(v: { [any]: any }): ({ [any]: any }, { [any]: any })
+	local free: { [any]: any }, laser: { [any]: any } = {}, {}
+	for k, x in v do
+		if isLaserKey(k) then
+			laser[k] = x
+		elseif type(x) == "table" then
+			local f, l = partition(x)
+			free[k] = f
+			if next(l) ~= nil then
+				laser[k] = l
+			end
+		else
+			free[k] = x
+		end
+	end
+	return free, laser
+end
+
+-- the name line of v's laser-free half and its LASER_ line, each after the track key when there is one
+local function printSplit(name: string, key: string?, free: any, laser: any)
+	if key ~= nil then
+		print(name, key, canon(free))
+		print(LASER_PREFIX .. name, key, canon(laser))
+	else
+		print(name, canon(free))
+		print(LASER_PREFIX .. name, canon(laser))
+	end
+end
+
+local function printPartition(name: string, key: string?, v: { [any]: any })
+	local free, laser = partition(v)
+	printSplit(name, key, free, laser)
+end
+
+-- the accepted ids split by family: the lasers' request ids, and every other family's
+local function splitAccepted(ids: { [string]: boolean }): ({ [string]: boolean }, { [string]: boolean })
+	local free: { [string]: boolean }, laser: { [string]: boolean } = {}, {}
+	for id, ok in ids do
+		if string.sub(id, 1, #LASER_REQUEST) == LASER_REQUEST then
+			laser[id] = ok
+		else
+			free[id] = ok
+		end
+	end
+	return free, laser
+end
+
+-- h folded with the output's top-level keys on one side (laser: the laser keys; otherwise the rest) and their values,
+-- as digest folds a table
+local function digestSide(h: number, output: { [any]: any }, laser: boolean): number
+	for _, k in memoSortedKeys(output) do
+		if isLaserKey(k) == laser then
+			h = digest(digest(h, k), output[k])
+		end
+	end
+	return h
+end
+
 local function warnLine(m: string)
 	print("WARN " .. m)
 end
 
 local venue = Kit.ShowVenues.eclipse
 local room = EclipseRoom.build(Plan, Kit, warnLine)
-print("KITSHOW", canon(Kit.ClubLife.Show))
+printPartition("KITSHOW", nil, Kit.ClubLife.Show)
 print("VENUESHOW", rawequal(venue.Show, Kit.ClubLife.Show))
-print("ROOM", canon(room))
+printPartition("ROOM", nil, room)
 
 local deps: any = {
 	venueId = venue.Id,
@@ -181,11 +273,12 @@ local comfort: any = { flashMaxRate = venue.Show.Flash.MaxRate, reduceMotion = f
 for _, key in Kit.Sound.Party.Eclipse do
 	local t: any = VenueTrack.compile(deps, key, TrackData[key].duration, comfort, ClubWarn.new("compile", warnLine))
 	local r = t.room
-	print("CUES", key, canon(r.cues.entries))
-	print("ONSETS", key, canon(r.onsets))
-	print("ACCEPTED", key, canon(FlashGuard.acceptedIds(r.flash)))
+	printPartition("CUES", key, r.cues.entries)
+	printPartition("ONSETS", key, r.onsets)
+	local acceptedFree, acceptedLaser = splitAccepted(FlashGuard.acceptedIds(r.flash))
+	printSplit("ACCEPTED", key, acceptedFree, acceptedLaser)
 	local sample, state, inputs = t.sample, t.state, t.inputs
-	local rays, n, whole = 0, 0, 0
+	local rays, n, free, laser = 0, 0, 0, 0
 	for i = 0, math.floor(TrackData[key].duration * SAMPLE_RATE) do
 		local song = i / SAMPLE_RATE
 		if Beat.sample(t.clock, song, sample) and Semantic.at(r.semantic, song, state) then
@@ -200,10 +293,12 @@ for _, key in Kit.Sound.Party.Eclipse do
 					n += 1
 				end
 			end
-			whole = digest(whole, r.output)
+			free = digestSide(free, r.output, false)
+			laser = digestSide(laser, r.output, true)
 		end
 	end
-	print("FRAMES", key, n, rays)
-	print("OUTPUT", key, whole)
+	print(LASER_PREFIX .. "FRAMES", key, n, rays)
+	print("OUTPUT", key, free)
+	print(LASER_PREFIX .. "OUTPUT", key, laser)
 end
 print("DONE")
