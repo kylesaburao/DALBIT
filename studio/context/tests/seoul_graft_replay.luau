@@ -113,7 +113,7 @@ for i = 2, #steps do
 			cap = cap,
 			storage = Mock.ServerStorage,
 			label = `{sha}_{section}`,
-			version = version,
+			stamp = SeoulGraft.sectionStamp(version),
 		})
 		local prefix = `{sha} {section}`
 		local fails = report(prefix, result, want, measured(plan.section))

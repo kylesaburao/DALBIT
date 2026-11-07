@@ -28,7 +28,8 @@ root), the commits being deployed, the release from the director, and the gates 
   chunks: one system, zone or props group per `execute_luau` call, with a `task.wait()` per step. Never rebuild
   the live root in place, and keep every call short.
 - **Seoul (`Workspace.DalbitSeoul`) uses the chunk route** (`docs/ops/build.md` "Seoul: swap only the chunks that
-  differ"), a section per call; other roots keep root-level swaps. The expected list is
+  differ"), a section per call; the district and the Sky Garden take the same route ("The district and the Sky
+  Garden", no stamp) and the rest of the context stays a root-level swap. Seoul's expected list is
   `python3 studio/context/seoul_plan_diff.py <last-live-sha> <new> --chunks` plus every constructor, Kit or
   `SeoulProductionSound` commit. `SeoulGraft.plan`'s `paths` and the trial diff must both fit it. Then `SeoulGraft.apply`:
   `result.equal` must be true, or stop. Its gates run on the section, and old chunks (`SeoulGraft_<label>`) stay in
