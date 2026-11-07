@@ -1012,7 +1012,7 @@
   ],
   "dependencies": {
     "docs/detail-notes/45-precomputed-shows/tools/extract_numerics.luau": "1b41d0770b880634c2e22ff0222f2eff197c369c5b4f8057bb4a3eb85d9762c0",
-    "docs/detail-notes/45-precomputed-shows/tools/generate.py": "ce9bba840383f2f6ad76530dbfcb506eff6aa5afb0eb84dfc9aa5dad7b608d2a",
+    "docs/detail-notes/45-precomputed-shows/tools/generate.py": "76cdcf8f9ae73e3cc0d2615e67fb38f756ed60797f62b3164e0735a679abcdfc",
     "docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py": "874e19293394d47ec912f44184fd5ce488d540c2d36ec0e1caad253894703f5e",
     "docs/detail-notes/45-precomputed-shows/tools/kit_reads.py": "511e5e9e95071fc6dc10b819ec7dad969d135fc0c4ecde3ebea8fe37aea568a2",
     "docs/detail-notes/45-precomputed-shows/tools/prepare_shows.luau": "6dc4a29d2705f4882dc3b1fe9d9d5386be7073c528e95fd08ed32027c0f0d3da",
@@ -1101,14 +1101,14 @@
     "studio/club/client/Show/Motion.luau": "3aa05da78d7ab1bee80a988f1ef12b4aa5890be6254081fa052a3ece1ab511f4",
     "studio/club/client/Show/Orbit.luau": "502a960e9dcc6c4c58c51407e4577b6336f6852c7cb437df8cf46f79f032bdb7",
     "studio/club/client/Show/OrbitFamily.luau": "ebc676287bd807f019c2eee1148f430697c74ad47c895081ed0450e0af1ca419",
-    "studio/club/client/Show/PathRate.luau": "34474e49256e4e0c6d6fe6ad5355bf38b1de0716dab351112e7a8054275f44fc",
+    "studio/club/client/Show/PathRate.luau": "c7c81a0f5b96a1d2c5cf31684f7743dd7879b6f28e095acd62bf29a325763ca1",
     "studio/club/client/Show/PatternPlan.luau": "72ab0cba04713c657be06c80d34f43f3c8e62604347812797d0cf728e392b875",
     "studio/club/client/Show/Patterns.luau": "db10e0aeadc67e17192ec5a339433e5a89e1e9df6bfcf32453a8d3cf782be9c7",
     "studio/club/client/Show/Pendulum.luau": "ac1eec99827d46cf85323a513238a39fcb6f370fa0421b70b7b48dfbaffaee04",
     "studio/club/client/Show/PendulumFamily.luau": "1f533e5e93fec21f84eb16d667907a37c041300125a6c78e8f56ddfd397fdd48",
     "studio/club/client/Show/PreparedShow.luau": "1f3469e285f81a5a20f2595e8b0c33a616c48fc2f129f0dab44bfce85cebd0e6",
     "studio/club/client/Show/RadialCrownFamily.luau": "4d6eab731ae0fde36e5251f9c9202b4cca8cb490fda9ce5379c97a993b7d6497",
-    "studio/club/client/Show/RingPath.luau": "e42a0222b0f213ee70426841124499c6c97e985f34974b0360f6bb9f71738ad5",
+    "studio/club/client/Show/RingPath.luau": "789081cd9daf50d1e348541c3c9ef4773f1b901431db3baaadd90a78a824d338",
     "studio/club/client/Show/RoomCue.luau": "c772491d43fba54e18c06ac96d7e1e8aefed51ea60566d9ed5c7b24961f459bd",
     "studio/club/client/Show/RoomEvents.luau": "722fd131f32777d9bff4e42af4edb774c0182df8acc0823dc329ed8d1e6a4b9e",
     "studio/club/client/Show/RoomMath.luau": "47b90ba446d331a39a912d592d71c1332626c7adca1cc62988c206c0495d18da",
@@ -1134,7 +1134,7 @@
     "studio/club/client/Show/Transitions.luau": "aef8e9d0413ade30ac399a14ac2b430d209a42e6f38148026c86c8bd6c307341",
     "studio/club/client/Show/Transport.luau": "0e99b399db53a95d16a84d676b385cceb281f629dcaa0bcf661c2c093280bb2d",
     "studio/club/client/Show/Vec.luau": "7f2f98231c255d1653bd8cbbe2847867763a976ba16b1c1ebe2a64b55d2f90e6",
-    "studio/club/client/StadiumBlastsPlan.luau": "ed40aafecb597dd955cade54e885f8c5237adba213920028b928b5c8fc44f036",
+    "studio/club/client/StadiumBlastsPlan.luau": "7a24e8647576552e81624f0ef3df033801d328cfee55ef10bdfd7876a58b45f1",
     "studio/club/client/StadiumHazePlan.luau": "28979f59296856575dd8e76ad755fabdf62194928757847ad8254ec70b079612",
     "studio/club/client/TowerShapes.luau": "cccc221fd6568e95ebe919cbe2357861e407794279620a7e61dcc8a837fda8e1",
     "studio/club/client/VenueHeadLimits.luau": "5fefa36085c2ebbe839c4eb2b48ff734533a8d62f699b6bad7ec02aeec4c1dd0",
@@ -3969,7 +3969,7 @@
     "Kit.Sound.Playlists.Hanmadang": "11b3240fb2276fd3586a3d8d252ca512b3cadd05e682f789b7bbc3bbb9657208",
     "Kit.Y0": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
   },
-  "luauMode": "plain",
+  "luauMode": "native",
   "moduleBytes": 20600657,
   "modules": {
     "EclipseEclipseAcidWasteland.luau": {
@@ -4150,7 +4150,7 @@
     },
     "Index.luau": {
       "bytes": 6090,
-      "sha256": "a1342858914db7e1cef30a761b8df8858fe053ce3e4eb3d5d1db41d29541a93c"
+      "sha256": "38851badaef34197592f277f2ad90887f30d5d1ce1c9affd9f7e2aa33b9ab165"
     },
     "SharedFamilyScene15604287ed3a8657.luau": {
       "bytes": 73194,
@@ -4244,7 +4244,7 @@
   "scope": "all",
   "sharedBytes": 1956371,
   "sharedModuleCount": 22,
-  "sourceDigest": "bf5d551313264ecac8ce8f5999fd77aa3a67005d59703f75b6de00cf194df35a",
+  "sourceDigest": "a48501273d379b73cd34a3d240feff58b25a9320c4c8153c4dfebfeac0b2cada",
   "tracks": [
     {
       "analysisRevision": 782053453.0,
