@@ -120,6 +120,7 @@ local function lineOf(d)
 	end
 	return nil
 end
+Snapshot.line = lineOf
 
 -- Sorted lines as one text, each line ending in a newline.
 local function body(sorted)

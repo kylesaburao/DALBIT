@@ -12,13 +12,22 @@
 --   Mock.warnings: every warn's message, in order (cleared by Mock.clearWarnings()); Mock.waits: the task.wait calls
 --     so far.
 -- A stand-in Instance keeps its properties, children (GetChildren, GetDescendants, FindFirstChild), attributes
--- (SetAttribute, GetAttribute), tags (AddTag, HasTag; game's CollectionService:AddTag too) and ancestry
--- (IsDescendantOf); Destroy takes it out of its parent. A CFrame keeps its position and its rotation (CFrame.new,
+-- (SetAttribute, GetAttribute, GetAttributes), tags (AddTag, RemoveTag, HasTag, GetTags; game's
+-- CollectionService:AddTag too) and ancestry (IsDescendantOf); Destroy takes it out of its parent. A part or light
+-- answers what studio/build/Snapshot.luau reads: an unset property reads as Roblox's default (a Roblox class default is
+-- the one thing these tables copy), a part's Position and Orientation follow its CFrame (a Position set by itself stays
+-- as set), and IsA("Light") holds for the three light classes. Vector3s and CFrames compare by value. A CFrame keeps its position and its rotation (CFrame.new,
 -- CFrame.Angles as Roblox composes it, products, Inverse, ToObjectSpace, PointToObjectSpace, VectorToWorldSpace,
 -- VectorToObjectSpace, RightVector, UpVector,
 -- LookVector); CFrame.lookAt and fromMatrix keep only the position. An Enum's FromName(name) answers its item for a capitalised word, else nil.
--- NumberSequence, ColorSequence, NumberRange, Vector2 and Font.new keep what they are given; RaycastParams.new() is a
--- plain table (a test stubs workspace's Raycast itself).
+-- NumberSequence and ColorSequence hold Keypoints as Roblox's do (Time, Value, a NumberSequence's Envelope), a ColorSequence
+-- from one colour keeping it as Color too; UDim2 reads as Roblox's (X and Y, each Scale and Offset) and as the list of its
+-- arguments; NumberRange and Vector2 keep what they are given, and Font.new its family and weight, in the normal style.
+-- RaycastParams.new() is a plain table (a test stubs workspace's Raycast itself). Mock.Random stands in for Roblox's
+-- Random (a seeded draw: only its range matters to these tests), and the loaded module's global Random is it.
+-- A module's typeof answers Roblox's name for each of these values and for a stand-in Instance (each value's metatable
+-- carries BRAND), and script.Parent answers a module that is a stand-in Instance as itself; script.Parent.Parent answers
+-- as script.Parent does.
 local Plan = require("../../build/Plan")
 
 local Mock = {}
@@ -26,8 +35,12 @@ local Mock = {}
 -- an Enum item's name as Roblox writes them: a capitalised word
 local ENUM_NAME = "^%u%a*$"
 
+-- where a mock value's metatable names the Roblox type typeof answers for it
+local BRAND = "__brand"
+
 local function enumProxy(path: string): any
 	return setmetatable({ Name = path }, {
+		[BRAND] = "EnumItem",
 		__index = function(t, k)
 			if k == "FromName" then
 				return function(self, name: string)
@@ -46,6 +59,7 @@ end
 
 type Vec = { X: number, Y: number, Z: number }
 local V3 = {}
+V3[BRAND] = "Vector3"
 V3.__index = function(v: Vec, k: string): (number | Vec)?
 	if k == "Magnitude" then
 		return math.sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z)
@@ -67,6 +81,9 @@ V3.__mul = function(a: Vec | number, b: Vec | number): Vec
 end
 V3.__div = function(a: Vec, b: number): Vec
 	return V3.new(a.X / b, a.Y / b, a.Z / b)
+end
+V3.__eq = function(a: Vec, b: Vec): boolean
+	return a.X == b.X and a.Y == b.Y and a.Z == b.Z
 end
 function V3.new(x: number?, y: number?, z: number?): Vec
 	local v: Vec = { X = x or 0, Y = y or 0, Z = z or 0 }
@@ -102,6 +119,7 @@ local function shift(a: Vec, b: Vec): Vec
 	return V3.new(a.X + b.X, a.Y + b.Y, a.Z + b.Z)
 end
 local CF = {}
+CF[BRAND] = "CFrame"
 local function cf(p: Vec?, r: Mat?): Frame
 	local f: Frame = { Position = p or V3.new(0, 0, 0), R = r or IDENTITY }
 	local out: Frame = f
@@ -133,6 +151,17 @@ CF.__mul = function(a: Frame, b: Frame | Vec): Frame | Vec
 	end
 	return shift(a.Position, rotate(a.R, b :: Vec))
 end
+CF.__eq = function(a: Frame, b: Frame): boolean
+	if a.Position ~= b.Position then
+		return false
+	end
+	for i, v in a.R do
+		if v ~= b.R[i] then
+			return false
+		end
+	end
+	return true
+end
 function CF.Inverse(c: Frame): Frame
 	local t = transpose(c.R)
 	local p = rotate(t, c.Position)
@@ -161,17 +190,68 @@ local function angles(rx: number, ry: number, rz: number): Frame
 	return cf(nil, matMul(matMul(x, y), z))
 end
 
+-- Roblox's Orientation of a rotation R = Ry * Rx * Rz, in degrees
+local function orientation(r: Mat): Vec
+	return V3.new(
+		math.deg(math.asin(math.clamp(-r[6], -1, 1))),
+		math.deg(math.atan2(r[3], r[9])),
+		math.deg(math.atan2(r[4], r[5]))
+	)
+end
+
+local ENUM = enumProxy("Enum")
+local ATTACHMENT = "Attachment"
 local PART_CLASSES = { Part = true, WedgePart = true, Seat = true }
+local LIGHT_CLASSES = { PointLight = true, SpotLight = true, SurfaceLight = true }
+local COLOUR = { [BRAND] = "Color3" }
+local function colour(r: number, g: number, b: number): any
+	return setmetatable({ R = r, G = g, B = b }, COLOUR)
+end
+local WHITE = colour(1, 1, 1)
+-- Roblox's class defaults for what Snapshot reads, answered when a property was never set
+local PART_DEFAULTS = {
+	Shape = ENUM.PartType.Block,
+	Material = ENUM.Material.Plastic,
+	Color = colour(163 / 255, 162 / 255, 165 / 255),
+	Transparency = 0,
+	Reflectance = 0,
+	CanCollide = true,
+	CanTouch = true,
+	CastShadow = true,
+	Locked = false,
+	Position = V3.new(0, 0, 0),
+	Orientation = V3.new(0, 0, 0),
+	Size = V3.new(4, 1.2, 2),
+}
+local LIGHT_DEFAULTS = {
+	Color = WHITE,
+	Brightness = 1,
+	Range = 16,
+	Shadows = false,
+	Angle = 90,
+	Face = ENUM.NormalId.Front,
+}
 local Inst = {}
-Inst.__index = function(t, k)
+Inst[BRAND] = "Instance"
+Inst.__index = function(t: any, k: any)
 	local m = rawget(Inst, k)
 	if m then
 		return m
 	end
-	return rawget(t, "_p")[k]
+	local props: any = rawget(t, "_p")
+	local v = props[k]
+	if v ~= nil then
+		return v
+	end
+	if PART_CLASSES[props.ClassName] then
+		return PART_DEFAULTS[k]
+	elseif LIGHT_CLASSES[props.ClassName] then
+		return LIGHT_DEFAULTS[k]
+	end
+	return nil
 end
-Inst.__newindex = function(t, k, v)
-	local props = rawget(t, "_p")
+Inst.__newindex = function(t: any, k: any, v: any)
+	local props: any = rawget(t, "_p")
 	if k == "Parent" then
 		local old = props.Parent
 		if old then
@@ -188,6 +268,9 @@ Inst.__newindex = function(t, k, v)
 		end
 	elseif k == "Size" and PART_CLASSES[props.ClassName] then
 		assert(v.X > 0 and v.Y > 0 and v.Z > 0, (props.Name or props.ClassName) .. ": a part's size must be positive")
+	elseif k == "CFrame" and (PART_CLASSES[props.ClassName] or props.ClassName == ATTACHMENT) and v.R ~= nil then
+		props.Position = v.Position
+		props.Orientation = orientation(v.R)
 	end
 	props[k] = v
 end
@@ -208,6 +291,8 @@ end
 function Inst:IsA(class)
 	if class == "BasePart" then
 		return PART_CLASSES[self.ClassName] == true
+	elseif class == "Light" then
+		return LIGHT_CLASSES[self.ClassName] == true
 	end
 	return self.ClassName == class
 end
@@ -224,14 +309,27 @@ end
 function Inst:AddTag(tag)
 	rawget(self, "_t")[tag] = true
 end
+Inst.RemoveTag = function(self: any, tag: string)
+	rawget(self, "_t")[tag] = nil
+end
 function Inst:HasTag(tag)
 	return rawget(self, "_t")[tag] == true
+end
+Inst.GetTags = function(self: any): { string }
+	local out = {}
+	for tag in rawget(self, "_t") do
+		table.insert(out, tag)
+	end
+	return out
 end
 function Inst:SetAttribute(k, v)
 	rawget(self, "_a")[k] = v
 end
 function Inst:GetAttribute(k)
 	return rawget(self, "_a")[k]
+end
+Inst.GetAttributes = function(self: any): { [string]: any }
+	return table.clone(rawget(self, "_a"))
 end
 function Inst:GetFullName()
 	local p = rawget(self, "_p")
@@ -274,6 +372,51 @@ end)
 Mock.CollectionService.Parent = Mock.game
 Mock.waits = 0
 
+-- Roblox's Random: a seeded linear congruential draw
+local LCG_A, LCG_C, LCG_M = 1103515245, 12345, 2 ^ 31
+Mock.Random = {
+	new = function(seed: number)
+		local state = math.floor(math.abs(seed)) % LCG_M
+		local function draw(): number
+			state = (LCG_A * state + LCG_C) % LCG_M
+			return state / LCG_M
+		end
+		local rng = {}
+		function rng.NextNumber(_self, lo: number?, hi: number?): number
+			local a, b = lo or 0, hi or 1
+			return a + (b - a) * draw()
+		end
+		function rng.NextInteger(_self, lo: number, hi: number): number
+			return lo + math.floor(draw() * (hi - lo + 1))
+		end
+		return rng
+	end,
+}
+
+local function branded(name: string, value: any): any
+	return setmetatable(value, { [BRAND] = name })
+end
+
+-- a sequence's two ends, or its keypoints as given
+local function keypoints(first: any, last: any, point: (time: number, value: any) -> any): { any }
+	if type(first) == "table" and getmetatable(first) == nil then
+		return first
+	end
+	return { point(0, first), point(1, if last ~= nil then last else first) }
+end
+
+local function numberPoint(time: number, value: number, envelope: number?): any
+	return { Time = time, Value = value, Envelope = envelope or 0 }
+end
+
+local function colourPoint(time: number, value: any): any
+	return { Time = time, Value = value }
+end
+
+local function udim2(xs: number, xo: number, ys: number, yo: number): any
+	return branded("UDim2", { xs, xo, ys, yo, X = { Scale = xs, Offset = xo }, Y = { Scale = ys, Offset = yo } })
+end
+
 Mock.warnings = {} :: { string }
 function Mock.clearWarnings()
 	table.clear(Mock.warnings)
@@ -301,48 +444,44 @@ local env = setmetatable({
 	},
 	Color3 = {
 		fromRGB = function(r, g, b)
-			return { R = r / 255, G = g / 255, B = b / 255 }
+			return colour(r / 255, g / 255, b / 255)
 		end,
 		new = function(r, g, b)
-			return { R = r, G = g, B = b }
+			return colour(r, g, b)
 		end,
 	},
 	UDim2 = {
 		fromScale = function(x, y)
-			return { x, y }
+			return udim2(x, 0, y, 0)
 		end,
-		new = function(xs, xo, ys, yo)
-			return { xs, xo, ys, yo }
-		end,
+		new = udim2,
 	},
 	NumberRange = {
 		new = function(a, b)
-			return { Min = a, Max = if b ~= nil then b else a }
+			return branded("NumberRange", { Min = a, Max = if b ~= nil then b else a })
 		end,
 	},
 	NumberSequence = {
-		new = function(v)
-			return { Keypoints = v }
+		new = function(first, last)
+			return branded("NumberSequence", { Keypoints = keypoints(first, last, numberPoint) })
 		end,
 	},
 	NumberSequenceKeypoint = {
-		new = function(t, v)
-			return { Time = t, Value = v }
-		end,
+		new = numberPoint,
 	},
 	ColorSequence = {
-		new = function(c)
-			return { Color = c }
+		new = function(first, last)
+			return branded("ColorSequence", { Color = first, Keypoints = keypoints(first, last, colourPoint) })
 		end,
 	},
 	Vector2 = {
 		new = function(x, y)
-			return { X = x, Y = y }
+			return branded("Vector2", { X = x, Y = y })
 		end,
 	},
 	Font = {
 		new = function(family, weight)
-			return { Family = family, Weight = weight }
+			return branded("Font", { Family = family, Weight = weight, Style = ENUM.FontStyle.Normal })
 		end,
 	},
 	RaycastParams = {
@@ -350,7 +489,13 @@ local env = setmetatable({
 			return {}
 		end,
 	},
-	Enum = enumProxy("Enum"),
+	Random = Mock.Random,
+	typeof = function(v: any): string
+		local meta = if type(v) == "table" then getmetatable(v) else nil
+		local brand = if type(meta) == "table" then rawget(meta, BRAND) else nil
+		return if brand ~= nil then brand else typeof(v)
+	end,
+	Enum = ENUM,
 	task = {
 		wait = function()
 			Mock.waits += 1
@@ -375,9 +520,17 @@ function Mock.load(src: string, name: string, modules: { [string]: any }): any
 		assert(m ~= nil, `seoul_mock: {name} requires {tostring(x)}, which this test doesn't provide`)
 		return m
 	end
-	local parent = setmetatable({}, {
+	local parent
+	parent = setmetatable({}, {
 		__index = function(_, k)
-			return if modules[k] ~= nil then k else nil
+			if k == "Parent" then
+				return parent
+			end
+			local m = modules[k]
+			if type(m) == "table" and getmetatable(m) == Inst then
+				return m
+			end
+			return if m ~= nil then k else nil
 		end,
 	})
 	local f = assert(loadstring(src, name))
@@ -392,7 +545,7 @@ end
 -- Context.Finish's stand-ins: any entry is a material and a colour
 local Finish = setmetatable({}, {
 	__index = function()
-		return { "Material", { R = 0, G = 0, B = 0 } }
+		return { "Material", colour(0, 0, 0) }
 	end,
 })
 
