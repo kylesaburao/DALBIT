@@ -420,3 +420,4 @@ Settled by the director so nothing is left open:
     - The fan: "3 beams, normal scenes": 3 beams per laser, going to 5 only for tower shapes (item 64) and peak bursts.
     - The line: "Very slightly thinner" (the user's own; the rec was thinner and less bright): a very small width reduction, brightness unchanged.
     ECLIPSE doesn't change. Items 62 and 64 keep their own firing inside these limits. Owner: b9, with b5 for items 62 and 64.
+    Tower shapes follow the limit (the user: "3 per tower, 24 lasers", the rec): item 64's shapes use 3 lasers on each of the 8 towers, 5 beams each.
