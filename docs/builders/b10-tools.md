@@ -16,13 +16,16 @@ Spec: `docs/prompts/48-tool-optimization.md`. b11 owns the show tools.
 - f01478de, d0d26f5a: `studio/gates/which_suites.py`, narrowed to the changed Kit key.
 - c567c06c: the numerics fingerprint covers the Kit values the compiler reads, with the path list in `numerics_manifest.json`. `--verify-reads` is the hand-run check of that read set.
 - 7927fe6e: the user-approved test deletions, cases moved to `laser_aims.luau`.
-- 3c7dead7: brief 48 items 1 to 4 (`_depth`, `_pair_overlap`, `_rounds`, `_row_gap`). `seoul_plan.py` write, user + sys: 377.2 to 331.3 s, loaded, one run each.
+- 3c7dead7, 7d768550, ce2581fa, b5a86b18: the Seoul plan fixes; figures in the close-out.
+- 685a9e59: the Below `layout` cache-key fix (3 chunks of sign text).
 
-## In flight
+## State
 
-Brief 48's Seoul plan section is closed by the user's stop after this round: close-out in `docs/reviews/2026-11-07-seoul-plan-tool-speed.md`. Last landing b5a86b18. Left: `b10-seoul3-item1`, the Below `layout` cache-key bug fix, which changes a generated plan and waits for the director's MOONLIGHT release.
+Brief 48's Seoul plan section is closed by the user's stop after this round: close-out in `docs/reviews/2026-11-07-seoul-plan-tool-speed.md`. Last code landing 685a9e59, the Below `layout` cache-key fix. Its three chunks (`Below > Gallery A/4`, `B/4`, `C/4`) are written into MOONLIGHT; the backup `ServerStorage.SeoulGraft_seoul3item1_Below` stays until the director says the user has saved, then it goes.
 
-Item 9 (plan-only mode): no existing suite gains; the flag for a mid-work write was never added. Item 10 (compiled code): not tried.
+Item 9 (plan-only mode): no existing suite gains; the flag for a mid-work write was never added. Item 10 (compiled code): not tried. Towers checks are the longest forked child and were left by the user's stop.
+
+Literal "Site" at `studio/context/seoul_below_checks.py:446` is left for whoever next touches that line.
 
 ## Handed to b11
 
