@@ -482,7 +482,7 @@ local function build(deps: Deps, show: RaveRigVenue.Handle, parts: RigSession.Pa
 		end)
 	end
 	local music = RigStadiumSetup.musicOf(scope, deps.venue.Zone)
-	local levels = RigStadiumSetup.levelsOf(deps, show)
+	local levels = RigStadiumSetup.levelsOf(deps, show, beams)
 	local djLights = StadiumDjLights.start(deps.rig, levels, deps.bus, scope, deps.venueId, deps.warn)
 	local colours = VenueColours.new(RigStadiumSetup.paletteOf(), deps.bus.ROLE, deps.warn)
 	local blasts = StadiumBlasts.start({
@@ -529,7 +529,9 @@ local function build(deps: Deps, show: RaveRigVenue.Handle, parts: RigSession.Pa
 		cues = cues,
 		djLights = djLights,
 		sticks = VenueStickWash.new(VenueAt.namedConfig(deps.venue), deps.warn),
-		moments = if levels ~= nil then StadiumMoments.new(show.manifest, levels.deps.params.cones, deps.warn) else nil,
+		moments = if levels ~= nil
+			then StadiumMoments.new(show.manifest, levels.deps.params.cones, beams, deps.warn)
+			else nil,
 		baseLasers = RigStadiumSetup.baseLasersOf(deps, show, levels),
 		comfort = show.comfort,
 	})
