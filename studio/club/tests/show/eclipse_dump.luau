@@ -44,11 +44,13 @@ local TOKEN_OTHER = -4
 
 local function sortedKeys(t: { [any]: any }): { any }
 	local keys = {}
+	local texts: { [any]: string } = {} -- each key's tostring, computed once
 	for k in t do
 		table.insert(keys, k)
+		texts[k] = tostring(k)
 	end
 	table.sort(keys, function(a: any, b: any): boolean
-		return tostring(a) < tostring(b)
+		return texts[a] < texts[b]
 	end)
 	return keys
 end

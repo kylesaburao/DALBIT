@@ -11,9 +11,11 @@
 -- event takes the level to Event, level reading nil with no track and under reduce motion; flashBoost's onsets on every
 -- hard track, Rave and Event, stay at or under Show.Flash.MaxRate; the flash gate and the cones' grid run on MaxRate, not
 -- on CalmRate. The special moments over them (StadiumMoments): a peak
--- drop's moment takes every head to the shape's point, computed here by hand for the circle and the fan on the plan's own
--- floor, black in the lead, in the State's pulse after the drop, blends back to the session's aim over the ease and ends;
--- none on a plain drop, under reduce motion or with no track; the writes allocate nothing. Run from the repo root:
+-- drop's moment takes every head to the shape's point, computed here by hand for the circle, the fan and the eight on the
+-- plan's own floor, black in the lead, in the State's pulse after the drop, blends back to the session's aim over the ease
+-- and ends; none on a plain drop, under reduce motion or with no track; the writes allocate nothing. The aim comes from
+-- the stadium's Beams, not ECLIPSE's values, which stay as they are: every beam lands on the floor plane inside the floor's
+-- edge over a lap of each shape, within the head's limits and ConeReach. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/venue_head_levels.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...` (KitShim). It prints
 -- one line per test and ends with the totals; it exits with an error when a test fails.
@@ -24,6 +26,7 @@ local RaveBuses = require("../../client/RaveBuses")
 local RaveShow = require("../../client/RaveShow")
 local SeoulManifest = require("../../client/SeoulManifest")
 local StadiumMoments = require("../../client/StadiumMoments")
+local VenueBeams = require("../../client/VenueBeams")
 local VenueHeadLevels = require("../../client/VenueHeadLevels")
 local VenueLevel = require("../../client/VenueLevel")
 local VenueShow = require("../../client/VenueShow")
@@ -435,7 +438,13 @@ local AIM_EPS = 1e-6
 local TURN = 2 * math.pi
 local noWarn = function() end
 local LAP_BEATS = 8
-local MOMENTS = assert(StadiumMoments.new(MANIFEST, C, noWarn), "the manifest has a floor")
+-- the stadium's two values and ECLIPSE's, stated here apart from Kit
+local STADIUM_RING, STADIUM_AIR = 0.7, 0
+local ECLIPSE_RING, ECLIPSE_AIR = 1.25, 0.5
+-- the floor's round edge, from the plan
+local FLOOR_EDGE: number = PRODUCTION.Spots.Floor.OuterR
+local BEAMS = VenueBeams.of(VENUE, ClubWarn.new("venue_head_levels", noWarn))
+local MOMENTS = assert(StadiumMoments.new(MANIFEST, C, BEAMS, noWarn), "the manifest has a floor")
 -- the phrase's beats and the ease's: a moment's whole length after its drop
 local MOMENT_BEATS: number = C.MomentPhrases * P.PhraseBeats
 
@@ -456,7 +465,7 @@ end
 
 -- the shape's point for head f at age beats, by hand from the shapes' definitions
 local function circleAt(f: ShowTypes.Fixture, age: number, lap: number): (number, number)
-	local r, th = C.MomentRing * math.min(HALF_X, HALF_Z), TURN * (bearing(f) + age / lap)
+	local r, th = STADIUM_RING * math.min(HALF_X, HALF_Z), TURN * (bearing(f) + age / lap)
 	return MID_X + r * math.cos(th), MID_Z - r * math.sin(th)
 end
 local function fanAt(f: ShowTypes.Fixture, age: number, lap: number): (number, number)
@@ -467,14 +476,18 @@ local function fanAt(f: ShowTypes.Fixture, age: number, lap: number): (number, n
 	end
 	local there = sweep((p - rank / 4) / (1 / 4))
 	local back = sweep((p - 1 / 2 - (1 - rank) / 4) / (1 / 4))
-	return MID_X + C.MomentRing * HALF_X * across, MID_Z + C.MomentRing * HALF_Z * (2 * (there - back) - 1)
+	return MID_X + STADIUM_RING * HALF_X * across, MID_Z + STADIUM_RING * HALF_Z * (2 * (there - back) - 1)
+end
+local function eightAt(f: ShowTypes.Fixture, age: number, lap: number): (number, number)
+	local th = TURN * (age / lap + C.MomentChain * bearing(f))
+	return MID_X + STADIUM_RING * HALF_X * math.sin(2 * th), MID_Z + STADIUM_RING * HALF_Z * math.sin(th)
 end
 
--- whether each intent's beam passes through the head's shape point at Air of the way up to its height
+-- whether each intent's beam passes through the head's shape point on the floor
 local function aimsAt(list: { ShowTypes.FixtureIntent }, at: (ShowTypes.Fixture) -> (number, number), what: string)
 	for i, f in MANIFEST.fixtures do
 		local x, z = at(f)
-		local y = FLOOR_Y + C.Air * (f.position.y - FLOOR_Y)
+		local y = FLOOR_Y
 		local dx, dy, dz = x - f.position.x, y - f.position.y, z - f.position.z
 		local throw = math.sqrt(dx * dx + dy * dy + dz * dz)
 		local pan: number = assert(list[i].pan, "a pan")
@@ -518,7 +531,7 @@ local function peakTrack(): (string, { ClubRave.Cue })
 	error("no hard track has a peak drop and a plain one")
 end
 local PEAK_KEY, PEAK_CUES = peakTrack()
-local FACTOR = assert(StadiumMoments.factor(MANIFEST, C, noWarn), "a factor")
+local FACTOR = assert(StadiumMoments.factor(MANIFEST, C, BEAMS, noWarn), "a factor")
 
 -- levels with the venue's factor
 local function momentLevels(): (any, VenueHeadLevels.Levels)
@@ -538,7 +551,7 @@ local function momentLevels(): (any, VenueHeadLevels.Levels)
 		})
 end
 
-test("the circle and the fan take every head to the shape's point at a known age", function()
+test("the circle, the fan and the eight take every head to the shape's point at a known age", function()
 	local session = sessionFrame(0, -1)
 	for _, age in { 0, 1.5, 3, 7 } do
 		local list = assert(StadiumMoments.write(MOMENTS, held(ClubRave.CIRCLE, age, 1), session), "a moment")
@@ -549,6 +562,10 @@ test("the circle and the fan take every head to the shape's point at a known age
 		aimsAt(list, function(f: ShowTypes.Fixture): (number, number)
 			return fanAt(f, age, LAP_BEATS)
 		end, "fan at " .. tostring(age))
+		list = assert(StadiumMoments.write(MOMENTS, held(ClubRave.EIGHT, age, 1), session), "a moment")
+		aimsAt(list, function(f: ShowTypes.Fixture): (number, number)
+			return eightAt(f, age, LAP_BEATS)
+		end, "eight at " .. tostring(age))
 	end
 	local list = assert(StadiumMoments.write(MOMENTS, held(ClubRave.CIRCLE, 1, 1), session), "a moment")
 	for i in MANIFEST.fixtures do
@@ -561,13 +578,94 @@ test("the circle and the fan take every head to the shape's point at a known age
 	truthy(session.heads[1].intensity == 0.5 and session.heads[1].pan == 0, "the session's intents stay as they are")
 end)
 
+-- where an intent's beam from head f meets the floor plane, and how far along the beam that is
+local function floorHit(f: ShowTypes.Fixture, to: ShowTypes.FixtureIntent): (number, number, number)
+	local q = Aim.worldPoint(f, assert(to.pan, "a pan"), assert(to.tilt, "a tilt"), 1)
+	local dy = q.y - f.position.y
+	truthy(dy < 0, f.id .. "'s beam aims down")
+	local along = (FLOOR_Y - f.position.y) / dy
+	return f.position.x + (q.x - f.position.x) * along, f.position.z + (q.z - f.position.z) * along, along
+end
+
+test("the moment's values are the stadium's Beams; ECLIPSE's stay as they are", function()
+	truthy(
+		VENUE.Beams.MomentRing == STADIUM_RING and VENUE.Beams.MomentAir == STADIUM_AIR,
+		"the hanmadang entry's values"
+	)
+	truthy(BEAMS.momentRing == STADIUM_RING and BEAMS.momentAir == STADIUM_AIR, "read through VenueBeams")
+	truthy(MOMENTS.cones ~= C and table.isfrozen(MOMENTS.cones), "a frozen copy, not the rave's own")
+	truthy(MOMENTS.cones.MomentRing == STADIUM_RING and MOMENTS.cones.Air == STADIUM_AIR, "the copy takes both")
+	truthy(MOMENTS.cones.MomentPanSpeed == C.MomentPanSpeed, "and keeps the rest")
+	local cones = Kit.ClubLife.Rave.Cones
+	truthy(cones.MomentRing == ECLIPSE_RING and cones.Air == ECLIPSE_AIR, "Kit.ClubLife's numbers are ECLIPSE's")
+	truthy(C.MomentRing == ECLIPSE_RING and C.Air == ECLIPSE_AIR, "the published cones values too")
+end)
+
+test("Beams with no ring or air keep the rave's, warned", function()
+	local warnings: { string } = {}
+	local function warn(message: string)
+		table.insert(warnings, message)
+	end
+	local m = assert(StadiumMoments.new(MANIFEST, C, VenueBeams.NONE, warn), "moments")
+	truthy(m.cones == C and #warnings == 1, "the rave's cones, one warning (" .. #warnings .. ")")
+	truthy(StadiumMoments.factor(MANIFEST, C, VenueBeams.NONE, warn) ~= nil and #warnings == 2, "the factor warns too")
+end)
+
+test("the lap's factor is the stadium's ring, its heads' whole height over the floor", function()
+	local ring, want = STADIUM_RING * math.min(HALF_X, HALF_Z), 0
+	for _, f in MANIFEST.fixtures do
+		local dx, dz = f.position.x - MID_X, f.position.z - MID_Z
+		local r, drop = math.sqrt(dx * dx + dz * dz), f.position.y - FLOOR_Y
+		want = math.max(want, ring / math.sqrt((r - ring) ^ 2 + drop * drop))
+	end
+	truthy(math.abs(FACTOR - want) < AIM_EPS, "factor " .. tostring(FACTOR) .. " over " .. tostring(want))
+end)
+
+test("a head's beam hits the floor plane at the expected point on the circle", function()
+	-- a quarter of a lap in: each head's point is a quarter turn on from its own bearing, on the ring
+	local radius = 154.9331 -- STADIUM_RING of the plan's floor half, worked by hand
+	local age = LAP_BEATS / 4
+	local list = assert(StadiumMoments.write(MOMENTS, held(ClubRave.CIRCLE, age, 1), sessionFrame(0, -1)), "a moment")
+	for i, f in MANIFEST.fixtures do
+		local th = TURN * (bearing(f) + 1 / 4)
+		local x, z = floorHit(f, list[i])
+		truthy(math.abs(x - (MID_X + radius * math.cos(th))) < AIM_EPS, f.id .. " x")
+		truthy(math.abs(z - (MID_Z - radius * math.sin(th))) < AIM_EPS, f.id .. " z")
+		truthy(math.sqrt((x - MID_X) ^ 2 + (z - MID_Z) ^ 2) < HALF_X, f.id .. " inside the floor's half")
+	end
+end)
+
+test("over a lap every shape's every beam lands inside the floor's edge, within the head's limits and reach", function()
+	local session = sessionFrame(0, -1)
+	local reach: number = VENUE.Beams.ConeReach
+	local steps = 48
+	for _, shape in { ClubRave.CIRCLE, ClubRave.FAN, ClubRave.EIGHT } do
+		local farthest = 0
+		for step = 0, steps - 1 do
+			local list =
+				assert(StadiumMoments.write(MOMENTS, held(shape, LAP_BEATS * step / steps, 1), session), "a moment")
+			for i, f in MANIFEST.fixtures do
+				local x, z, along = floorHit(f, list[i])
+				farthest = math.max(farthest, math.sqrt((x - MID_X) ^ 2 + (z - MID_Z) ^ 2))
+				truthy(along <= reach, f.id .. " reaches the floor within ConeReach on the " .. shape)
+				local limits = assert(f.limits, "limits")
+				truthy(assert(list[i].tilt, "a tilt") >= limits.tiltMin, f.id .. " tilt in its limits on the " .. shape)
+			end
+		end
+		truthy(
+			farthest < FLOOR_EDGE,
+			"the " .. shape .. " reaches " .. tostring(farthest) .. " of the edge's " .. FLOOR_EDGE
+		)
+	end
+end)
+
 test("the ease blends from the shape's point back to the session's aim", function()
 	local pan, tilt, age = 0.4, -1, 2
 	local session = sessionFrame(pan, tilt)
 	local list = assert(StadiumMoments.write(MOMENTS, held(ClubRave.CIRCLE, age, 0.5), session), "a moment")
 	aimsAt(list, function(f: ShowTypes.Fixture): (number, number)
 		local x, z = circleAt(f, age, LAP_BEATS)
-		local y = FLOOR_Y + C.Air * (f.position.y - FLOOR_Y)
+		local y = FLOOR_Y
 		local dx, dy, dz = x - f.position.x, y - f.position.y, z - f.position.z
 		local q = Aim.worldPoint(f, pan, tilt, math.sqrt(dx * dx + dy * dy + dz * dz))
 		-- the blended point's ray, cast back to the shape's height: x and z of the midpoint scaled to that height
@@ -621,15 +719,15 @@ test("a peak drop starts the moment through the levels: black lead, the shape, t
 	for i = 1, HEADS do
 		truthy(list[i].intensity == s.coneG[i] and list[i].intensity > 0, "lit, in the State's level")
 	end
-	if shape == ClubRave.CIRCLE or shape == ClubRave.FAN then
-		local age: number = s.momentAge
-		aimsAt(list, function(f: ShowTypes.Fixture): (number, number)
-			if shape == ClubRave.CIRCLE then
-				return circleAt(f, age, lap)
-			end
+	local age: number = s.momentAge
+	aimsAt(list, function(f: ShowTypes.Fixture): (number, number)
+		if shape == ClubRave.CIRCLE then
+			return circleAt(f, age, lap)
+		elseif shape == ClubRave.FAN then
 			return fanAt(f, age, lap)
-		end, "the real moment's " .. shape)
-	end
+		end
+		return eightAt(f, age, lap)
+	end, "the real moment's " .. shape)
 
 	s = assert(write(t + (MOMENT_BEATS + C.MomentEaseBeats / 2) * beat), "a State")
 	local mid: number = s.momentBlend

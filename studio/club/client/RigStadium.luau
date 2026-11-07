@@ -71,6 +71,10 @@
 --     the level unlifted. The colour: each panel tints toward frame.accent's colour (the rig's
 --     accents, as the heads' and lasers') in the venue's Rave.ColorSteps, on BASELINE and under reduce motion too, and shows
 --     Kit.LightColorLed on a hit (VenueColours.stripTint), the built colour with no room.
+--     The five rings' ripple (StadiumRings over RigStadiumSetup.ringsOf; RingRipple's maths): each frame before the render the
+--     rings' drops step on the track and its TimePosition, whatever the cue and all 0 under reduce motion, and StadiumRig carries
+--     them (StadiumRig.carry). Never on the session's energy or the heads' levels, so every client's drop is one function of
+--     the song position. StadiumRig.rest puts the rings back as built with no music and at release.
 --     The drum washes, haze cabinets and sensor and monitor lenses (RigStadiumSetup): each frame after the strips, on the session's colours' wash, that
 --     level, calm the reduce motion; StadiumFixtures.dark with no music and under a dark cue.
 --     The DJ front lights on the platform's counters (StadiumDjLights), on the heads' levels, on the scope; each frame after
@@ -105,6 +109,7 @@ local StadiumDjLights = require("./StadiumDjLights")
 local StadiumFixtures = require("./StadiumFixtures")
 local StadiumHaze = require("./StadiumHaze")
 local StadiumRig = require("./StadiumRig")
+local StadiumRings = require("./StadiumRings")
 local StadiumStrips = require("./StadiumStrips")
 local StadiumStrobes = require("./StadiumStrobes")
 local VenueBeams = require("./VenueBeams")
@@ -238,6 +243,7 @@ type Built = {
 	sticks: VenueStickWash.Publisher,
 	moments: StadiumMoments.Moments?,
 	baseLasers: StadiumBaseLasers.Base?,
+	rings: StadiumRings.Rings?,
 	comfort: ShowTypes.ComfortPolicy,
 }
 
@@ -248,7 +254,7 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 	local rig, levels, haze, roomBus = built.rig, built.levels, built.haze, built.roomBus
 	local colours, blasts, strips, strobes = built.colours, built.blasts, built.strips, built.strobes
 	local fixtures, cues, moments, baseLasers = built.fixtures, built.cues, built.moments, built.baseLasers
-	local djLights = built.djLights
+	local djLights, rings = built.djLights, built.rings
 	local lastPos: number? = nil
 	-- the last session frame's energy: the heads' swell
 	local energy = 0
@@ -359,6 +365,9 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 	local function render(maybe: Frame?, frameInput: Input, dt: number)
 		local frame = maybe :: Frame
 		local track, pos, calm = frameInput.track, frameInput.pos, frameInput.calm
+		if rings ~= nil then
+			StadiumRings.step(rings, track, pos, calm, dt)
+		end
 		local takes = if levels ~= nil then VenueHeadLevels.lasersTakeAccent(levels) else true
 		VenueColours.frame(colours, frame.accent, deps.bus.wash, takes)
 		VenueStickWash.write(built.sticks, colours.wash)
@@ -482,7 +491,7 @@ local function build(deps: Deps, show: RaveRigVenue.Handle, parts: RigSession.Pa
 		end)
 	end
 	local music = RigStadiumSetup.musicOf(scope, deps.venue.Zone)
-	local levels = RigStadiumSetup.levelsOf(deps, show)
+	local levels = RigStadiumSetup.levelsOf(deps, show, beams)
 	local djLights = StadiumDjLights.start(deps.rig, levels, deps.bus, scope, deps.venueId, deps.warn)
 	local colours = VenueColours.new(RigStadiumSetup.paletteOf(), deps.bus.ROLE, deps.warn)
 	local blasts = StadiumBlasts.start({
@@ -504,6 +513,10 @@ local function build(deps: Deps, show: RaveRigVenue.Handle, parts: RigSession.Pa
 	local strips = RigStadiumSetup.stripsOf(deps, show, scope, watch, keys)
 	local strobes = RigStadiumSetup.strobesOf(deps, show, watch)
 	local fixtures = RigStadiumSetup.fixturesOf(deps, watch, keys, beams.washRange)
+	local rings = RigStadiumSetup.ringsOf(deps, plan, floorY, watch, scope)
+	if rings ~= nil then
+		StadiumRig.carry(rig, rings.carry)
+	end
 	local cues = StadiumLightsCues.start({
 		venueId = deps.venueId,
 		entry = deps.venue,
@@ -529,8 +542,11 @@ local function build(deps: Deps, show: RaveRigVenue.Handle, parts: RigSession.Pa
 		cues = cues,
 		djLights = djLights,
 		sticks = VenueStickWash.new(VenueAt.namedConfig(deps.venue), deps.warn),
-		moments = if levels ~= nil then StadiumMoments.new(show.manifest, levels.deps.params.cones, deps.warn) else nil,
+		moments = if levels ~= nil
+			then StadiumMoments.new(show.manifest, levels.deps.params.cones, beams, deps.warn)
+			else nil,
 		baseLasers = RigStadiumSetup.baseLasersOf(deps, show, levels),
+		rings = rings,
 		comfort = show.comfort,
 	})
 end

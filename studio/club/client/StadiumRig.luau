@@ -24,8 +24,12 @@
 --     parent) ChildAdded and ChildRemoved, since a compound's streaming changes the lasers' stops; and Players'
 --     PlayerAdded, each player's CharacterAdded and workspace's ChildAdded of a deps.bodies folder, which list the cones
 --     (StadiumCones.relist) and the lasers' stops again, so a ray's lists cost nothing per frame
+--   StadiumRig.carry(rig, carry)
+--     the rings' ride (RingRipple.Carry, StadiumRings' record; nil, the default: no ride) on the rig: each frame every head
+--     and laser on a ring takes its ring's drop first (StadiumHeads.ride, LaserFan.ride), whatever the frame's intents and
+--     under every cue, and the ring's parts join the frame's one BulkMoveTo, so no head or laser parts from its ring
 --   StadiumRig.render(rig, frame, colours, dt, over, boost, moment, base, beat, calm)
---     binds what changed, then the frame (VenueShow.Frame) in this frame's colours (VenueColours.Colours): each head
+--     binds what changed, takes the ride, then the frame (VenueShow.Frame) in this frame's colours (VenueColours.Colours): each head
 --     intent (frame.heads, frame.headCount) on the head whose manifest fixture id it names (StadiumHeads.step and light
 --     in VenueColours.head's colour, then its cone: StadiumCones.update), every head and cone dark while the frame has
 --     none. moment (nil: none; StadiumMoments.write) is a special moment's intents, in frame.heads' order, shown in place of
@@ -34,7 +38,7 @@
 --     warned once. over (nil: none) is a staff LIGHTS cue on top of the frame (StadiumLightsCues): over.dark holds every
 --     head, cone and laser dark, each head still moving with its intent, so all come back where the show stands, and
 --     over.lasers are written in place of the room's laser frames; over.hold (STROBE BURST) writes no head, cone or laser
---     at all, so each stays exactly as it stands, its level, pose and colour, and nothing there can pulse. boost (nil:
+--     at all but the ride, so each stays exactly as it stands on its ring, its level, pose and colour, and nothing there can pulse. boost (nil:
 --     none) is this frame's head flash boost, on every head's light (StadiumHeads.light; VenueHeadLevels.flashBoost). With a
 --     cap, the intents shown (the moment's while there is one) step it and each head's light takes the boost at its gain
 --     (StadiumHeadCap.step and boost, at beat, the heads' whole beat, VenueHeadLevels.beat; nil holds the selection); a dark
@@ -48,7 +52,7 @@
 --     the lasers' look for this frame's level (LaserFan.look: VenueHeadLevels.level's; nil: Club's)
 --   StadiumRig.rest(rig)
 --     every head dark (its cone dark) and at its rest, its lens and Display as built, every laser dark with its beams' ends
---     and its lens as built: the rig as built
+--     and its lens as built, every ring part at its built frame and size (the carry's rest): the rig as built
 --   StadiumRig.close(rig)
 --     the cones' instances destroyed (StadiumCones.close), each carrier taken off its head; nothing for a rig with no
 --     cones. RigStadium's scope runs it at stop
@@ -64,6 +68,7 @@ local FixturePose = require("./FixturePose")
 local LaserFan = require("./LaserFan")
 local LaserGroups = require("./LaserGroups")
 local LaserScan = require("./LaserScan")
+local RingRipple = require("./RingRipple")
 local StadiumCones = require("./StadiumCones")
 local StadiumHeadCap = require("./StadiumHeadCap")
 local StadiumHeads = require("./StadiumHeads")
@@ -131,6 +136,8 @@ export type Rig = {
 	warned: { [string]: boolean },
 	seq: StadiumHeads.Seq,
 	warnOnce: StadiumHeads.Warn,
+	-- the rings' ride, nil with none
+	carried: RingRipple.Carry?,
 }
 
 local StadiumRig = {}
@@ -225,6 +232,7 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 		-- a beam's Transparency at a level step, made once per full transparency and step
 		seq = seq,
 		warnOnce = warnOnce,
+		carried = nil,
 	}
 	for i, f in deps.manifest.fixtures do
 		rig.byKey[f.bindingKey], rig.byId[f.id] = i, i
@@ -498,6 +506,39 @@ local function lasers(
 	end
 end
 
+-- each head and laser on a ring takes its ring's drop
+local function ride(rig: Rig)
+	local carried = rig.carried
+	if carried == nil then
+		return
+	end
+	local ringOf, drops = carried.ringOf, carried.drops
+	for _, h in rig.heads do
+		local ring = ringOf[h.model.Name]
+		if ring ~= nil then
+			StadiumHeads.ride(h, drops[ring], carried.floorY)
+		end
+	end
+	for name, l in rig.lasers do
+		local ring = ringOf[name]
+		if ring ~= nil then
+			LaserFan.ride(rig.fan, l, drops[ring])
+		end
+	end
+end
+
+-- the ride's frames: each head no step placed, and the rings' own parts
+local function land(rig: Rig)
+	local carried = rig.carried
+	if carried == nil then
+		return
+	end
+	for _, h in rig.heads do
+		StadiumHeads.settle(h, rig.parts, rig.frames)
+	end
+	carried.queue(rig.parts, rig.frames)
+end
+
 -- the frame's moved parts in one move
 local function move(rig: Rig)
 	if #rig.parts > 0 then
@@ -539,7 +580,10 @@ function StadiumRig.render(
 	calm: boolean?
 )
 	refresh(rig)
+	ride(rig)
 	if over ~= nil and over.hold == true then
+		land(rig)
+		move(rig)
 		return
 	end
 	heads(rig, frame, colours, dt, over ~= nil and over.dark, boost, if over == nil then moment else nil, beat)
@@ -549,7 +593,13 @@ function StadiumRig.render(
 	end
 	local list, gated = laserFrames(frame, over, base)
 	lasers(rig, list, colours, dt, gated, gated and frame.allAccent == true and not still)
+	land(rig)
 	move(rig)
+end
+
+function StadiumRig.carry(rig: Rig, carried: RingRipple.Carry)
+	rig.carried = carried
+	rig.fan.drops = carried.drops
 end
 
 function StadiumRig.look(rig: Rig, level: string?)
@@ -566,6 +616,10 @@ function StadiumRig.rest(rig: Rig)
 		LaserFan.rest(rig.fan, l)
 	end
 	rig.headsLit, rig.lasersLit, rig.groupBeat = false, false, nil
+	local carried = rig.carried
+	if carried ~= nil then
+		carried.rest(rig.parts, rig.frames)
+	end
 	move(rig)
 end
 
