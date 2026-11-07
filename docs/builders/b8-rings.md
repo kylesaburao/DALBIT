@@ -43,6 +43,9 @@ Matte brass: `Kit.SeoulStadium.Finish.FloorBand` (SmoothPlastic, Palette Brass's
 ## Item 77, the rings' ripple (client only)
 `RingRipple.luau` (pure: phase from song position through `ClubBeat`'s public API, drops, re-aim), `StadiumRings.luau` (glue, binds through `RigWatch`, queues into StadiumRig's one `BulkMoveTo`), `Kit.ShowVenues.hanmadang.Ripple` (Travel 6, LagCycles 1/8, CalmBarsPerCycle 16, HighBarsPerCycle 4, EnergyCalm 0, EnergyHigh 0.6, EaseBars 4, DropStep 0.02, SlewMax 8). Rings, lines, strips, heads, lasers and bars ride; 15 hangers stretch, 36 cross members follow their two rings, 10 PA carriers slant to the still PA hanger. Lasers re-aim through `LaserFan`, heads through tilt, `BeamLimit` takes each ring's drop. Reduce motion holds at the top. Tests: `show/ring_ripple`, `stadium_render_rings` (item 65 over every ring laser, yaw, y and d). Only Play can judge the carriers' clearance and look, the ride under streaming and far-end steadiness.
 
+## Item 81, the PA carriers' rams
+A ram beside each of the 10 carriers: `seoul_production_rams.py`, 40 parts in `Frame > PaSteel`, ComponentType `pa_ram_fixed_bracket`, `pa_ram_sleeve`, `pa_ram_rod`, `pa_ram_ring_bracket`, Meta source id = carrier id, attributes `PaRamSpan` and `PaRamRing`. Hood sleeve and brackets, Stainless rod. `StadiumRings` moves them: the ring bracket rides, sleeve and rod lie on the line between the brackets. Rams are optional at runtime. `_check_rams` and `test_rams` cover clashes over full travel; least gap 0.083 (ring bracket to carrier). Only Play can judge the look.
+
 ## Live
 Grafted in MOONLIGHT from main 81a92085, plan version 5e47d48c88b0, 2026-11-06: Production 100 chunks, Stadium 10. Stamps
 `BuildVersion_Production` and `BuildVersion_Stadium`; the root's `BuildVersion` stays 78a322841ac1. Below, Roof, Site and
