@@ -30,3 +30,14 @@ Not yet a spec: the user is discussing it. The director's reading of today's cod
 19. **Ceiling height:** "Just over heads" (the rec): a laser or grid ceiling sits a few studs over a standing player.
 20. **The stands:** "Yes, some shapes" (the rec): sweeps, the halo and the sunburst reach the stands and balconies; nothing is aimed into faces.
 21. **Research** (the user, 2026-11-07: "use sonnet agent to research laser patterns and firing patterns ... edm events, techno, modern"): a Sonnet research report feeds the spec; `docs/detail-notes/51-laser-research.md`.
+
+## After the research (the user, 2026-11-07; `docs/detail-notes/51-laser-research.md`)
+
+22. **Holds by genre** (replaces item 3): "Split by genre" (the rec). EDM and house tracks: a beam stays still at most about 1 bar. Techno tracks: up to 4 bars, only while another layer moves.
+23. **Build-ups:** "Yes, with the dark beat" (the rec). Speed and density rise in steps every 2 bars; the last bar narrows to one sweep; one beat of darkness; then every laser hits the drop look together on beat one.
+24. **Colour by section:** "Yes" (the rec). One colour (or white) in calm parts and build-ups; two or full colour only on drops; colour changes only on phrase lines. Techno tracks stay at one or two colours throughout. Palette and Lighting don't change.
+25. **Rest:** "Yes" (the rec). After about 16 bars of high energy, a calm look for at least 4 bars; lasers dark in some quiet stretches, on for roughly two-thirds of a hard track.
+26. **Ceiling height** (replaces item 19): "About 11 studs up", against the rec (just over heads). Every beam over the crowd, a ceiling included, stays at least about 11 studs above a standing player.
+27. **Chase timing:** "Yes" (the rec). Chases step by 1/16 of a bar on fast tracks and 1/8 on slower ones, finishing within one bar.
+28. **Haze timing:** "Yes" (the rec). Haze swells on the last bar of a build-up and eases back 2 to 4 bars after the drop, within the half density of brief 50 item 10.
+29. **Hero and accent** (refines item 17): "Yes" (the rec). In drops, one hero shape on most lasers and one accent shape on at most about a quarter of them.
