@@ -107,7 +107,9 @@ To rebuild one zone later, destroy its folder (props included) and run
 MusicRooms without UMBRA's bookcase door (the UMBRA zone adds it) and
 ClubRig's Music reference on the old player: rebuild the Lower/Eclipse and
 Lower/Umbra zones after it. Those zones need a Sound folder beside them, so
-they can't be built without the systems.
+they can't be built without the systems. A chunk graft of the whole Building
+(below) needs none of this: its kit is a full build and it repoints the
+references.
 
 **ClubRig in the live Rig** is a copy of its template: copy the Source after
 changing the template.
@@ -234,6 +236,27 @@ local plan = require(ctx.SeoulGraft).plan(live, kit,
 local result = require(ctx.SeoulGraft).apply(plan,
   { Snapshot = S, cap = plan.livePrint.cap, storage = game.ServerStorage, label = "<turn>_District" })
 ```
+
+**The Building: the same chunk route, with references kept right.** Steps 1 and 3 to 6
+and 8 of the Seoul route hold, with no stamp. The section is `Workspace.Dalbit.Building`;
+the kit is `Build.building` of a fresh clone into an unparented Folder named `Building`
+(one call per group, as "Build the fit-out and swap"), never a parented or differently
+named one, since the fingerprint compares paths from the section's name. `cap` is
+`SeoulGraft.BUILDING_CAP`. The expected list is `git log <last-live-sha>..main --
+studio/build`, plus every unit holding a union.
+
+- **Unions always swap.** A union's cut can't be read, only its bounding box, so a unit
+  holding one lists in `plan.paths` with `SeoulFingerprint.Reason.Union` on every plan,
+  and it doesn't stop `result.equal`. A changed cut is proved only by the new kit's box.
+- **References follow.** ObjectValues (and any other reference field) cross units here,
+  and a stale one fails silently at Play. `SeoulGraft.plan` works out, from the kit's
+  references, each write that keeps them right (`plan.rewire.writes`), and `apply` performs
+  them after its moves; `revert` restores the old values. A change in the Sound system is
+  no special case on this route. The compare after the moves reads a target outside the
+  section, a stale or kit one, as a difference.
+- **Fallback.** `plan.refused` (a target outside the section, a holder or target with no
+  partner or a twin no pairing can tell apart, a gap no unit holds) goes to the whole
+  swap, "Build the fit-out and swap" above.
 
 **Seoul: patch with no geometry.** A change that is only tags or Locked (with
 `Kit.STRUCTURAL`) goes through `SeoulPatch`. Build the section unparented as in

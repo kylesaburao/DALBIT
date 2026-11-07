@@ -14,35 +14,39 @@
 --     writes through SeoulGraft.stamp, and refuses a section with no root above it, a name that isn't a section's, or no
 --     version. It doesn't touch BuildVersion or a sibling section.
 --   SeoulGraft.plan(live, kit, deps) -> Plan: read-only. SeoulFingerprint.take on both, then compare.
---     Plan { section, kit, livePrint, kitPrint, comparison, refused, gapUnits, unknownClasses, units, counts, paths }.
+--     Plan { section, kit, livePrint, kitPrint, comparison, rewire, refused, gapUnits, unknownClasses, units, counts, paths }.
 --     The two prints are taken before anything moves and stay as they were.
 --     refused: readable lines, see SeoulGraft.refusals. A refused plan doesn't error; apply writes nothing for it.
 --     gapUnits: the sorted paths of units holding what the fingerprint can't read. Such a unit is changed, even against
 --       itself, so it grafts, and because a gap never passes as equal its Result stays not equal and lists it.
---     units: { path, old, new, parent, partsOut, partsIn }: each changed and one-sided unit by instance.
---     counts: { units, changed, onlyLive, onlyKit, partsOut, partsIn }; paths: the units' paths, sorted, twins repeated.
---   SeoulGraft.refusals(comparison) -> { string }: what a chunk swap can't take:
---     each cross reference (chunk swaps rely on none existing); a section that is itself a changed unit (that's
---     SeoulBuild.swap's whole-section swap); and an unknownClasses name when no unit holds a gap, so it wouldn't merely
---     change a unit.
+--     units: { path, old, new, parent, partsOut, partsIn }: each changed and one-sided unit by instance. A unit holding a
+--       union is always among them (SeoulFingerprint's header).
+--     rewire: SeoulRewire.plan's: the reference writes apply performs after its moves.
+--     counts: { units, changed, onlyLive, onlyKit, partsOut, partsIn, rewired }; paths: the units' paths, sorted, twins repeated.
+--   SeoulGraft.refusals(comparison, rewire?) -> { string }: what a chunk swap can't take: a cross reference touching a moved
+--     unit that rewire can't keep right (rewire.refused); a section that is itself a changed unit (that's SeoulBuild.swap's
+--     whole-section swap); and an unknownClasses name when no unit holds a gap, so it wouldn't merely change a unit.
+--   SeoulGraft.BUILDING_CAP: the cap of a graft of the Building, whose chunks have no plan to read one from
+--     (docs/ops/build.md "The Building").
 --   SeoulGraft.stamp(root, section, version): writes section's version attribute (SeoulNames.Attr.SectionVersion) on root,
 --     saying the section matches that plan. It errors on a name that isn't a section's.
 --   SeoulGraft.apply(plan, deps) -> Result { plan, moves, backup, stamped, refused, failed, equal, differs }.
 --     It refuses, writing nothing and returning equal false, on a refused plan, an existing backup of the label, a plan
---     gone stale (a unit no longer under its parent), or any of the stamp's refusals.
+--     gone stale (a unit no longer under its parent, a reference no longer as planned), or any of the stamp's refusals.
 --     Per unit the old unit moves out to the backup, then the kit's unit moves into the old unit's parent, so two copies
 --     never overlap in the DataModel. An onlyLive unit only moves out and an onlyKit unit only moves in. Each move is one
 --     write with a task.wait() after it; the units come from the comparison, so a move walks nothing. A write that errors
---     stops the moves and names itself in failed.
+--     stops the moves and names itself in failed. With every move done it performs the rewire's writes, a failed one
+--     also named in failed.
 --     After the moves it takes the section again and compares it with the plan's kit print: equal, and differs
 --     { path, reason } with reason a SeoulFingerprint.Reason or a Names.Only value. It never reverts by itself; the caller
 --     stops. Only an equal result writes the stamp, and stamped keeps what it replaced. A plan with no units is that case
 --     too: apply moves nothing, takes no backup and writes the stamp alone.
 --   SeoulGraft.revert(result, deps) -> Reverted { holder, failed, equal, differs }: undoes what result's moves did, last
 --     first: each kit unit moves out to holder, a new unparented Folder, then the old unit returns to its parent, one write
---     and task.wait() each. When all have moved, the emptied backup is destroyed and the stamp goes back to what it held. It
---     then compares the section with the plan's live print. Moves that haven't been undone stay recorded, so a failed revert
---     can be run again.
+--     and task.wait() each. When all have moved, each rewritten reference gets its old value back, the emptied backup is
+--     destroyed and the stamp goes back to what it held. It then compares the section with the plan's live print. Moves
+--     that haven't been undone stay recorded, so a failed revert can be run again.
 -- The backup: storage holds a Folder named Names.BackupPrefix .. label, staying until after the user saves (brief 47,
 -- decision 3). Each old unit sits in a child Folder numbered by order, with its readable path as Names.Attr.Path, so nothing
 -- depends on a name staying unique.
@@ -50,6 +54,7 @@
 -- Test: studio/context/tests/seoul_graft.luau, and on demand studio/context/tests/seoul_graft_replay.py.
 local SeoulFingerprint = require("./SeoulFingerprint")
 local SeoulNames = require("./SeoulNames")
+local SeoulRewire = require("./SeoulRewire")
 
 export type Deps = SeoulFingerprint.Deps
 
@@ -82,6 +87,7 @@ export type Counts = {
 	onlyKit: number,
 	partsOut: number,
 	partsIn: number,
+	rewired: number,
 }
 
 export type Plan = {
@@ -90,6 +96,7 @@ export type Plan = {
 	livePrint: SeoulFingerprint.Print,
 	kitPrint: SeoulFingerprint.Print,
 	comparison: SeoulFingerprint.Comparison,
+	rewire: SeoulRewire.Rewire,
 	refused: { string },
 	gapUnits: { string },
 	unknownClasses: { string },
@@ -138,6 +145,7 @@ local SectionVersion = SeoulNames.Attr.SectionVersion
 local SeoulGraft = {}
 
 SeoulGraft.Names = Names
+SeoulGraft.BUILDING_CAP = 1000
 
 local function newFolder(name: string, parent: Instance?): Instance
 	local folder = Instance.new("Folder")
@@ -165,10 +173,10 @@ local function gapUnitsOf(c: SeoulFingerprint.Comparison): { string }
 	return out
 end
 
-function SeoulGraft.refusals(c: SeoulFingerprint.Comparison): { string }
+function SeoulGraft.refusals(c: SeoulFingerprint.Comparison, rewire: SeoulRewire.Rewire?): { string }
 	local out = {}
-	for _, r in c.crossReferences do
-		table.insert(out, `a cross reference on the {r.side} side: {r.from} {r.field} to {r.to}`)
+	if rewire ~= nil then
+		table.move(rewire.refused, 1, #rewire.refused, 1, out)
 	end
 	for _, row in c.changed do
 		if row.parentLive == nil then
@@ -223,7 +231,8 @@ function SeoulGraft.plan(live: Instance, kit: Instance, deps: Deps): Plan
 	local livePrint = SeoulFingerprint.take(live, deps)
 	local kitPrint = SeoulFingerprint.take(kit, deps)
 	local c = SeoulFingerprint.compare(livePrint, kitPrint)
-	local refused = SeoulGraft.refusals(c)
+	local rewire = SeoulRewire.plan(c, live, kit, deps.Snapshot)
+	local refused = SeoulGraft.refusals(c, rewire)
 	warnRefused(refused)
 	local units = unitsOf(c)
 	local counts: Counts = {
@@ -233,6 +242,7 @@ function SeoulGraft.plan(live: Instance, kit: Instance, deps: Deps): Plan
 		onlyKit = #c.onlyKit,
 		partsOut = 0,
 		partsIn = 0,
+		rewired = #rewire.writes,
 	}
 	local paths = table.create(#units)
 	for i, unit in units do
@@ -247,6 +257,7 @@ function SeoulGraft.plan(live: Instance, kit: Instance, deps: Deps): Plan
 		livePrint = livePrint,
 		kitPrint = kitPrint,
 		comparison = c,
+		rewire = rewire,
 		refused = refused,
 		gapUnits = gapUnitsOf(c),
 		unknownClasses = c.unknownClasses,
@@ -290,11 +301,14 @@ local function forward(move: Move, order: number, backup: Instance): string?
 	return nil
 end
 
--- What differs in a comparison after moves, listed for the caller, a gap's unit included.
+-- What differs in a comparison after moves, listed for the caller, a gap's unit included. A union's row is no difference:
+-- its unit is equal in everything readable.
 local function differencesOf(c: SeoulFingerprint.Comparison): { Difference }
 	local out: { Difference } = {}
 	for _, row in c.changed do
-		table.insert(out, { path = row.path, reason = row.reason })
+		if row.reason ~= Reason.Union then
+			table.insert(out, { path = row.path, reason = row.reason })
+		end
 	end
 	for _, row in c.onlyLive do
 		table.insert(out, { path = row.path, reason = Names.Only.Live })
@@ -317,6 +331,9 @@ local function preflight(plan: Plan, deps: ApplyDeps): { string }
 		if old ~= nil and old.Parent ~= unit.parent then
 			table.insert(out, `{unit.path} is no longer under its parent: the plan is stale`)
 		end
+	end
+	for _, line in SeoulRewire.stale(plan.rewire) do
+		table.insert(out, line)
 	end
 	local stamp = deps.stamp
 	if stamp ~= nil then
@@ -379,6 +396,13 @@ function SeoulGraft.apply(plan: Plan, deps: ApplyDeps): Result
 			break
 		end
 	end
+	if result.failed == nil then
+		local err = SeoulRewire.perform(plan.rewire)
+		if err ~= nil then
+			warn(`SeoulGraft: the rewire stopped at {err}`)
+			result.failed = err
+		end
+	end
 	local c = SeoulFingerprint.compare(SeoulFingerprint.take(plan.section, deps), plan.kitPrint)
 	result.equal = c.equal and result.failed == nil
 	result.differs = differencesOf(c)
@@ -428,6 +452,12 @@ function SeoulGraft.revert(result: Result, deps: Deps): Reverted
 			failed = `{move.unit.path}: {err}`
 			warn(`SeoulGraft: the revert stopped at {failed}`)
 			break
+		end
+	end
+	if failed == nil then
+		failed = SeoulRewire.restore(plan.rewire)
+		if failed ~= nil then
+			warn(`SeoulGraft: the revert stopped at {failed}`)
 		end
 	end
 	local backup = result.backup
