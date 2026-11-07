@@ -11627,6 +11627,13 @@ Kit.SeoulSwap = {
 -- lit and driven by the stadium's show (answer 63). LiftDoor names Kit.Finish's lift leaf
 -- finish for the Seoul rows' "K:" finish keys. Each entry is shaped as a Kit.Palette swatch ({ material, colour }), so a
 -- finish resolver applies it as any swatch.
+-- The stadium floor's bands (brief 46 item 75, the user: "Brass, but not metal"): Palette Brass's colour, matte.
+Kit.SeoulStadium = {
+	Finish = {
+		FloorBand = { M.SmoothPlastic, Kit.Palette.Brass[2] },
+	},
+}
+
 Kit.SeoulTowers = {
 	Finish = {
 		TowerWhite = { M.Neon, rgb(236, 244, 255) },
