@@ -62,7 +62,7 @@ local function run(
 )
 	local f = h.frame
 	f.level, f.b, f.beatLen, f.pos, f.breath, f.base, f.phraseBase = level, pos / BEAT, BEAT, pos, 1, 0, 0
-	f.unison, f.n, f.fastest, f.forced, f.factor = false, PLACES, 1 / Kit.Detail.FLASH_MAX_RATE, forced, 1
+	f.unison, f.n, f.fastest, f.forced, f.factor = false, PLACES, 1 / Kit.Detail.FLASH_CAP_RATE, forced, 1
 	return RaveHeadCues.frame(h, list, P, f)
 end
 

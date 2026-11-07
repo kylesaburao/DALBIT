@@ -20,7 +20,7 @@
 -- lasers) and answers the scope on the attribute Rave_Yield names; only then does this script write them ("own"), so
 -- the two never write one property in the same frame. Under Rave_OwnAll it flashes the heads and strobes by setting
 -- the attribute Rave_Flash names to the level's FlashBoost for FlashOn seconds on each flash beat (ClubRig keeps
--- FlashMaxRate and lights those flashes FlashBoost times as bright); at Club it never does. With no answer after
+-- the flash cap and lights those flashes FlashBoost times as bright); at Club it never does. With no answer after
 -- Rave_HookWait seconds (a ClubRig without the hook): at Rave and Event it writes the lasers and the loop after ClubRig
 -- each frame instead ("over"), deferred from its RenderStepped handler, so they run once every RenderStepped handler
 -- has, before the frame renders, with no beat flashes; at Club it leaves ClubRig's show.
@@ -33,7 +33,7 @@
 -- map's first drop (the track's start with no drop in the map), beats = (TimePosition - anchor) * BPM / 60; any other
 -- runs on ClubRig's Beat onsets (the rig's Beat reaching 1), the beat's length the last onset gap (Rave_NominalBeat
 -- until there is one), re-anchored on each drop. A phrase is Rave_PhraseBeats beats. A beat faster than ClubRig's
--- FlashMaxRate is counted half time (ClubRave.tempoBeat, ClubRave.onset), so every once-a-beat flash keeps the cap.
+-- Kit.Detail.FLASH_CALM_RATE is counted half time (ClubRave.tempoBeat, ClubRave.onset), so a beat's flash stays on the floor.
 -- The sections come from the track's cue map (ClubLife's CueMap_<key>, ClubCues.parse, a drop's peak flag where the map
 -- carries one; ClubRig warns of the entries it can't read) against the set's TimePosition, else from ClubRig's detector
 -- (its Drop count and Burst). While the player carries PausedAt the music's TimePosition holds, so the grid and the
