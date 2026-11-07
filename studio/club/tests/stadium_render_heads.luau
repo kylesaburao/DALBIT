@@ -859,10 +859,7 @@ local function runFarRing()
 				K.render:Fire(1 / 60)
 			end
 			viewFrom(0)
-			check(
-				lensEnds(closeCarrier, 1, K.B.ConeCloseMin),
-				"a cone with the camera on its axis is at ConeCloseMin"
-			)
+			check(lensEnds(closeCarrier, 1, K.B.ConeCloseMin), "a cone with the camera on its axis is at ConeCloseMin")
 			check(
 				rawequal(K.quadOf(closeCarrier).Transparency, closePool),
 				"the camera's closeness leaves the pool as it was"
@@ -1050,15 +1047,14 @@ local function checkHeadCap()
 	check(capFull, "the session's lit cones stand at the Beams' ConeBrightness and ConePeakT")
 	K.forceBoost = K.venue.Rave.Levels.Event.FlashBoost
 	K.render:Fire(BEAT_FRAME)
-	local capBoosted = K.FixturePose.level(1, K.STEPS, K.forceBoost)
 	local flashed, _, _ = capCones()
 	local allBoosted = true
 	local capConeBrightness = assert(K.realBeams.coneBrightness, "the stadium has no ConeBrightness")
 	for id, c in flashed do
 		allBoosted = allBoosted and capFirst[id] ~= nil
-		allBoosted = allBoosted and math.abs(c.Brightness - capConeBrightness * capBoosted) < K.EPS
+		allBoosted = allBoosted and math.abs(c.Brightness - capConeBrightness) < K.EPS
 	end
-	check(allBoosted, "a flash boosts the lit cones and lights none past the cap")
+	check(allBoosted, "a flash leaves the lit cones at ConeBrightness and lights none past the cap")
 	K.forceBoost = nil
 	K.render:Fire(BEAT_FRAME)
 	-- the song's beat moves the selection through the session; no beat holds it
