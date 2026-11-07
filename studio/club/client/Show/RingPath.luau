@@ -12,14 +12,11 @@
 -- API:
 --   RingPath.of(zone) -> Ring                                                the zone's floor ring
 --   RingPath.point(ring, turns, rho) -> Vec3                                 the target (allocates Patterns.orbit's)
---   RingPath.share(fixture, ring, turns, turnRate, rho, rhoRate) -> number
---       max(pan rate / pan cap, tilt rate / tilt cap) following the moving target, by PathRate.instantRates (exact,
---       linear in the rates); 0 without limits, for an unreachable target and inside PathRate.SINGULAR_COSINE's cone
---       round the pan axis (that pass is the renderer's caps', as Orbit's). Allocates one velocity record and the
---       point: compile time only.
 --   RingPath.worstShare(fixture, ring, turns, turnRate, rho, rhoRate, worst) -> number
---       worst, or the same share when it is larger (PathRate.worstShare, so an unreachable target costs a reach check
---       only when its share would raise worst); worst without limits. Allocates nothing
+--       worst, or max(pan rate / pan cap, tilt rate / tilt cap) following the moving target when that is larger
+--       (PathRate.worstShare: exact, linear in the rates, so an unreachable target costs a reach check only when its
+--       share would raise worst and one inside PathRate.SINGULAR_COSINE's cone round the pan axis never counts: that
+--       pass is the renderer's caps', as Orbit's); worst without limits. Allocates nothing
 --   RingPath.rateScale(worst, budget, motionScale) -> (number, boolean)
 --       the largest factor up to motionScale whose rates (worst share times the factor, rates being linear in the
 --       path's speed) stay within budget, and whether it is below motionScale (the caller's reason Downgraded, I12)
@@ -54,28 +51,6 @@ end
 
 function RingPath.point(ring: Ring, turns: number, rho: number): Vec3
 	return Patterns.orbit(ring.center, ring.radiusX * rho, ring.radiusZ * rho, turns, 0)
-end
-
-function RingPath.share(
-	fixture: Fixture,
-	ring: Ring,
-	turns: number,
-	turnRate: number,
-	rho: number,
-	rhoRate: number
-): number
-	local limits = fixture.limits
-	if limits == nil then
-		return 0
-	end
-	local a, w = TAU * turns, TAU * turnRate
-	local c, s = math.cos(a), math.sin(a)
-	local velocity = Vec.new(ring.radiusX * (rhoRate * c - rho * w * s), 0, ring.radiusZ * (rhoRate * s + rho * w * c))
-	local pan, tilt, cosTilt = PathRate.instantRates(fixture, RingPath.point(ring, turns, rho), velocity)
-	if pan == nil or tilt == nil or cosTilt < PathRate.SINGULAR_COSINE then
-		return 0
-	end
-	return PathRate.ratio(limits, pan, tilt)
 end
 
 function RingPath.worstShare(
