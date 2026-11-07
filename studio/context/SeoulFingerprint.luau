@@ -10,8 +10,12 @@
 --     yields with task.wait() after every YIELD_EVERY instances, so a Studio call stays short.
 --   SeoulFingerprint.compare(livePrint, kitPrint) -> Comparison { changed, onlyLive, onlyKit, unknownClasses, total,
 --     crossReferences, equal }. It errors when the two prints' caps differ. It doesn't yield.
---     changed: { path, reason, partsLive, partsKit, loose, parent }, sorted by path; reason is a SeoulFingerprint.Reason.
---     onlyLive, onlyKit: { path, parts, loose, parent }, the units with no partner.
+--     changed: { path, reason, partsLive, partsKit, loose, parent, live, kit, parentLive }, sorted by path; reason is a
+--       SeoulFingerprint.Reason. live and kit are the unit's two instances; parentLive is the instance of the live unit's
+--       parent, nil when the section itself is the unit. A unit is addressed by these, since twins share a path.
+--     onlyLive, onlyKit: { path, parts, loose, parent, gap, live, kit, parentLive }, the units with no partner. live or kit
+--       is the one instance, and parentLive the live container of the pair it hangs under, on either side; gap says the
+--       unit holds something unreadable.
 --     unknownClasses: sorted names of what the fingerprint can't read, from both prints: a class FIELDS doesn't know, or
 --       <class>.<field> for a property that couldn't be read or an attribute or field whose value type ENCODE doesn't know.
 --     total: { live, kit }: how many units each side has.
@@ -42,6 +46,7 @@ export type Deps = { Snapshot: SnapshotApi, cap: number }
 
 export type Node = {
 	name: string,
+	instance: Instance,
 	-- the sum of the own line alone
 	own: number,
 	hash: number,
@@ -78,9 +83,22 @@ export type Changed = {
 	-- not a container, and so a loose unit of its descended parent
 	loose: boolean,
 	parent: string?,
+	live: Instance,
+	kit: Instance,
+	-- nil when the section itself is the unit
+	parentLive: Instance?,
 }
 
-export type OneSided = { path: string, parts: number, loose: boolean, parent: string? }
+export type OneSided = {
+	path: string,
+	parts: number,
+	loose: boolean,
+	parent: string?,
+	gap: boolean,
+	live: Instance?,
+	kit: Instance?,
+	parentLive: Instance,
+}
 
 export type CrossReference = { side: string, from: string, field: string, to: string }
 
@@ -479,6 +497,7 @@ local function visit(d: Instance, parent: Node?, keep: boolean, walk: Walk): Nod
 	local own = walk.snapshot.sum(line)
 	local node: Node = {
 		name = d.Name,
+		instance = d,
 		own = own,
 		hash = own,
 		parts = if d:IsA(Class.BasePart) then 1 else 0,
@@ -573,6 +592,7 @@ local function byHash(a: Node, b: Node): boolean
 end
 
 local function noteChanged(p: Partition, a: Node, b: Node, path: string, parent: string?, reason: string)
+	local holder = a.parent
 	table.insert(p.changed, {
 		path = path,
 		reason = reason,
@@ -580,6 +600,9 @@ local function noteChanged(p: Partition, a: Node, b: Node, path: string, parent:
 		partsKit = b.parts,
 		loose = isLoose(a) or isLoose(b),
 		parent = parent,
+		live = a.instance,
+		kit = b.instance,
+		parentLive = if holder ~= nil then holder.instance else nil,
 	})
 end
 
@@ -590,8 +613,17 @@ local function addUnit(p: Partition, a: Node, b: Node)
 	p.totalKit += 1
 end
 
-local function oneSided(node: Node, path: string, parent: string): OneSided
-	return { path = path, parts = node.parts, loose = isLoose(node), parent = parent }
+local function oneSided(node: Node, path: string, parent: string, parentLive: Instance, side: string): OneSided
+	return {
+		path = path,
+		parts = node.parts,
+		loose = isLoose(node),
+		parent = parent,
+		gap = node.gap,
+		live = if side == Side.Live then node.instance else nil,
+		kit = if side == Side.Kit then node.instance else nil,
+		parentLive = parentLive,
+	}
 end
 
 local function shouldDescend(a: Node, b: Node, cap: number): boolean
@@ -684,12 +716,12 @@ local function partition(a: Node, b: Node, path: string, parent: string?, p: Par
 		for _, n in onlyA do
 			p.units[n] = true
 			p.totalLive += 1
-			table.insert(p.onlyLive, oneSided(n, childPath, path))
+			table.insert(p.onlyLive, oneSided(n, childPath, path, a.instance, Side.Live))
 		end
 		for _, n in onlyB do
 			p.units[n] = true
 			p.totalKit += 1
-			table.insert(p.onlyKit, oneSided(n, childPath, path))
+			table.insert(p.onlyKit, oneSided(n, childPath, path, a.instance, Side.Kit))
 		end
 	end
 end
