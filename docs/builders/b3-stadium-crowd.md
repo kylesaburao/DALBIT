@@ -61,9 +61,9 @@ Warnings printed while the character is at spawn are warn-once startup states (`
 
 **Open from it** (with the retake in MOONLIGHT on 8f69fed7, `scratchpad/b12/playE.md`, `playR.md`, ephemeral):
 1. TestPlace2's built ECLIPSE `ClubRig` is an old full script at `FlashMaxRate` 3, so its ECLIPSE flash rates aren't evidence of main. MOONLIGHT read 9.7 a lens a second; item 61's burst is closed by b5. Sliding-second highest 11 in both venues, read by b5 as frame rounding; with the director.
-2. Item 76 passes; 1 beam passes on counts. Mirrored crossings: beam direction against the partner's reflected through the centre, median about 67 degrees, in rapid fire; with b9 and b5, the metric may be wrong.
-3. Pool: soft after b9's axis fix (cff65ee7), not seen on the bowl floor at a real level; a dark straight-edged diamond in one above shot, source unknown; with b9. T isn't a function of song time.
-4. A white-violet blob: PeakTime about 101.7, bloom-driven, gone with Bloom off; source unknown, lead haze cells or quads; with b9.
+2. Item 76 passes; 1 beam passes on counts. Mirrored crossings pass: partners' yaw offsets from their bearings to the centre sum to a median 0.0 degrees, max 3.6, over 62 pairs (reflecting through the centre is the wrong test). Lit lasers with no lit partner on `fire_random` steps, 4 to 6; pairing it is the director's decision.
+3. Pool: soft round red glows, no edge, on the bowl floor at real levels (T 0.67 at a hold; 50 of 56 on the floor at 115, 0 at 100 and 105), dim; `PatchT` with b9.
+4. The white-violet blob (item 78) is the stadium's CO2 jets: forcing `BlastsForceCo2At` draws it, fog doesn't. Remove or cap is with the director; item 37 asked for the jets. Force attributes `BlastsForceCo2At` and `BlastsForcePuffAt` on `HanmadangLife` test blasts without a held moment; Pause doesn't hold them.
 5. Item 75: dancers keep their colours; rings barely visible at floor level under a crimson wash, clear from raised; with b8 and the director.
 6. Moment's aim shape: heads swing about every 6 s, aims scattered, no one shape seen; with b4, not a proven failure.
 7. Not checked: ECLIPSE blast (`Emit` isn't readable; b4 reads the console lines as startup prints), early panel close, one-pill count, portrait, crowd throws on a peak, sticks against every peak (4 at +0.59 on 99.64, none on 133.93), bounce's per-phase curve, stadium VISIT +25.
