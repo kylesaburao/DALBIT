@@ -3,6 +3,7 @@
 
 Production: python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py
 Required validation: add --check; --first is a staging scope, never publish acceptance.
+A delivery's final generation and validation add --plain: Luau's plain interpreter instead of native code.
 Once, when the fingerprint's mechanism changes: add --verify-reads, which writes nothing.
 """
 import argparse
@@ -233,7 +234,10 @@ def main(argv=None):
     parser.add_argument('--check',action='store_true')
     parser.add_argument('--from-saved',action='store_true',help='re-emit verified saved numerics only when canonical preparation inputs are unchanged')
     parser.add_argument('--verify-reads',action='store_true',help='compile on a Kit pruned to the saved read paths and compare every module; writes nothing')
+    parser.add_argument('--plain',action='store_true',help="run on Luau's plain interpreter (a delivery's form)")
     args=parser.parse_args(argv)
+    if args.plain:
+        export.luau_bundle.use_plain()
     try:
         if args.check:
             check_package(args.first)

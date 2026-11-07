@@ -93,7 +93,7 @@ def run_compiler(mode: str, runner: Path = RUNNER, extra: tuple[str, ...] = ()) 
         script = Path(luau_bundle.mirror(temp, VIRTUAL_RUNNER))
         script.write_text(bundled)
         coverage, prepared = [], []
-        with subprocess.Popen([luau_bundle.LUAU, *luau_bundle.LUAU_FLAGS, str(script)], cwd=REPO, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
+        with subprocess.Popen([luau_bundle.LUAU, *luau_bundle.luau_flags(), str(script)], cwd=REPO, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
             assert process.stdout is not None
             for line in process.stdout:
                 if line.startswith(RECORD_PREFIX):

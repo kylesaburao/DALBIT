@@ -6,9 +6,10 @@
 A test reads its sources as `local planSrc, kitSrc = ...`. Passed as `luau <test> -a "$(cat ...)"`, their total passes
 the OS argument limit (macOS ARG_MAX) once Kit grows, so this runner hands the test the same strings,
 in the same order: it wraps the test as `return (function(...) <test> end)(<each source as a Luau long string>)` in a
-bundle file and runs luau on it with LUAU_FLAGS (optimization level 2 and native code, for every suite and for numerics
-generation). The wrapper opens on the test's first line, so line numbers in errors are the
-test's own. Each <source> is one of:
+bundle file and runs luau on it with luau_flags(): LUAU_FLAGS (optimization level 2 and native code) by default, or
+PLAIN_FLAGS (the plain interpreter) when the environment variable PLAIN_ENV is set to anything but empty, for the final
+numerics generation and proofs of a delivery. Numerics generation takes its flags from here too. The wrapper opens on the
+test's first line, so line numbers in errors are the test's own. Each <source> is one of:
 - a path (repo-relative or absolute): the file's text;
 - `kit`: kit_source.kit_chunk(), the text `python3 studio/gates/kit_source.py` writes;
 - `git:<ref>:<path>`: the file at that git revision (`git show <ref>:<path>`);
@@ -43,6 +44,11 @@ from build_mock_test import long_string  # noqa: E402
 
 LUAU = "luau"
 LUAU_FLAGS = ("-O2", "--codegen")
+PLAIN_FLAGS = ()
+PLAIN_ENV = "MOONLIGHT_LUAU_PLAIN"
+PLAIN_ON = "1"
+MODE_NATIVE = "native"
+MODE_PLAIN = "plain"
 GIT = "git"
 ENCODING = "utf-8"
 KIT_TOKEN = "kit"
@@ -66,6 +72,23 @@ FALLBACK_NOTE = "luau_bundle.py: no clone of %s (%s), making a full copy"
 
 class SourceError(Exception):
     """A source the runner could not read."""
+
+
+def is_plain():
+    return os.environ.get(PLAIN_ENV, "") != ""
+
+
+def use_plain():
+    """Makes this process's luau runs, and those of its children, plain."""
+    os.environ[PLAIN_ENV] = PLAIN_ON
+
+
+def luau_flags():
+    return PLAIN_FLAGS if is_plain() else LUAU_FLAGS
+
+
+def luau_mode():
+    return MODE_PLAIN if is_plain() else MODE_NATIVE
 
 
 def repo_path(path):
@@ -181,7 +204,7 @@ def run(test, sources):
         bundle = mirror(root, test_rel)
         with open(bundle, "w", encoding=ENCODING) as f:
             f.write(text)
-        return subprocess.run([LUAU, *LUAU_FLAGS, bundle]).returncode
+        return subprocess.run([LUAU, *luau_flags(), bundle]).returncode
     finally:
         shutil.rmtree(root)
 
