@@ -468,7 +468,11 @@ def check_shoe_fronts(ctx, roof=None):
 def shell_cut(tower, k, z, rect):
     """The plan rectangle's part in facet k's facade shell at z: SLAB_OUT outside the outline to the glass's inner
     face, along the facet grown by its two vertex margins (seoul_towers_fill_cuts.shell_cut on the loft)."""
-    poly = ST.envelope(tower, z)
+    return loft_shell_cut(ST.envelope(tower, z), k, rect)
+
+
+def loft_shell_cut(poly, k, rect):
+    """shell_cut on the loft's outline at that height, poly = ST.envelope(tower, z)."""
     return FC.shell_cut(poly, k, rect, (FC.corner_margin(poly, k), FC.corner_margin(poly, (k + 1) % len(poly))))
 
 

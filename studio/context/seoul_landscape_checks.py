@@ -13,7 +13,8 @@ from seoul_landscape_base import (  # noqa: E402
     SITE_SHARE, STREET, SURF_LAWN, SURF_OVER, TREE, door_point, head_door_point, L, L_FRAME, S5,
 )
 from seoul_landscape_geom import (  # noqa: E402
-    MIN_PIECE, Index, box_poly, convex_hull, dist_pt_poly, frange, grow_box, in_poly, overlap, poly_center,
+    MIN_PIECE, Index, box_poly, convex_hull, dist_pt_poly, frange, grow_box, in_poly, in_poly_boxed, overlap, poly_box,
+    poly_center, within_poly,
 )
 
 
@@ -130,7 +131,7 @@ def check_coverage(s, o, t):
     """No holes: every point of the plaza and the entry plaza on a 1-stud grid, and of the grounds on a walk_step grid,
     lies under a top (within hole_tol: a joint), in an opening, or inside another owner's outline or the drum."""
     tops = Index([r for r, _ in o.surfaces], 16)
-    owners = [p for _, p in s.owners()]
+    owners = [(p, poly_box(p)) for _, p in s.owners()]
     tol = D["hole_tol"]
     x0, y0, x1, y1 = s.bounds
     holes = []
@@ -140,7 +141,7 @@ def check_coverage(s, o, t):
             return
         if any(b[0] - tol <= p[0] <= b[2] + tol and b[1] - tol <= p[1] <= b[3] + tol for b in s.head_boxes):
             return
-        if any(dist_pt_poly(p, poly) <= tol for poly in owners) or sliver(s, p):
+        if any(within_poly(p, poly, box, tol) for poly, box in owners) or sliver(s, p):
             return
         holes.append(p)
     R = D["plaza_r"] + D["lawn_ring"]
@@ -171,7 +172,8 @@ def check_underside(s, o, t):
     the drum and the other owners, lies over a solid piece (a bed, the lawn, a solid overlay; within a joint), and no
     part reaches under the plate's underside (DistrictPlan GROUND road_z - ground_t)."""
     bases = Index(o.bases, 16)
-    owners = [p for _, p in s.owners()]
+    owners = [(p, poly_box(p)) for _, p in s.owners()]
+    foundations = [(f, poly_box(f)) for f in s.foundations]
     floor = ROAD_Z - G["ground_t"]
     tol = JOINT * 1.5
     out = []
@@ -182,11 +184,11 @@ def check_underside(s, o, t):
                 p = (x, y)
                 if any(e[0] <= x <= e[2] and e[1] <= y <= e[3] for e in s.cuts[:k]):
                     continue   # an earlier cut's
-                if math.dist(p, (s.cx, s.cy)) < s.drum + tol or any(in_poly(p, f) for f in s.foundations):
+                if math.dist(p, (s.cx, s.cy)) < s.drum + tol or any(in_poly_boxed(p, f, box) for f, box in foundations):
                     continue
                 if bases.covered(p, tol) or sliver(s, p):
                     continue
-                if not any(dist_pt_poly(p, poly) <= tol for poly in owners):
+                if not any(within_poly(p, poly, box, tol) for poly, box in owners):
                     open_.append(p)
         out.append((not open_, f"the plate's cut {c} is closed from below by the site outside the drum and the "
                                "towers' footprints"
