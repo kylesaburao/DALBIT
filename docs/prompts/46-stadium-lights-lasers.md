@@ -433,3 +433,16 @@ Settled by the director so nothing is left open:
     The look is accepted (the user, 2026-11-06, the rec: "Accept the look"), after seeing live, rest and held-burst captures. b6 removes the old beam code. A white flash hasn't been captured since the flash stop went in, so the white-out isn't proven gone; if the blob is seen, b6 compares Bloom and strobes then.
 74. **The DJ goes dark in the stadium's BLACKOUT DROP** (the user, 2026-11-06, the rec: "DJ goes dark"). The DJ front lights go to Brightness 0 there, as live at 881da412. ECLIPSE keeps its own behaviour, where the DJ stays lit.
 75. **The stadium's floor rings dim to a warm line** (the user, 2026-11-06, seeing `docs/46-captures/b12c-floor-rings.jpg`, "Dim to a warm line", the rec): from floor level the rings were near-white with a strong glow and dancers beside them washed to glowing white. They read as a warm line on the floor and dancers keep their colours; they stay visible from above. The DJ's laptop and deck screens stay as they are (the user: "Leave them"). Owner: b8.
+76. **Tower shapes fire in sequence instead of scanning** (the user, 2026-11-06: "replace the up and down motion with a sequence of firing on and off between lasers coming from the source tower"; all the rec). This replaces item 64's scan and its wave round the ring.
+    - Each tower's 3 lasers take turns on 8th notes, one lit at a time; all 8 towers change together, so the shape stays complete: 8 lasers and 40 beams lit at once, not 24 and 120.
+    - Every laser's 5-beam fan holds still, evenly spread across the top third of the target tower (the user, 2026-11-06: "distribute evenly across the top third of the target tower"). No beam moves.
+    - Everything else in item 64 stays: shapes rotate every 4 bars, beams cut one beat before the bar, refire white on the downbeat, then the accent. The first 8th after the refire starts with laser 1.
+    - Reduce motion: one laser per tower stays lit and steady, no sequence. Owner: b5.
+77. **The stadium's top rings ripple up and down in a sine wave** (the user, 2026-11-06: "the top rings in the stadium move up and down, and they collectively follow a sinusodial pattern"; all the rec except the travel, the user's own).
+    - Pattern: "Ripple, inner to outer": each of the five rings stays a flat, level circle and rises and falls a little behind its neighbour, so a sine wave travels outward.
+    - Travel: "About 6 studs", downward only: the rest position is the top of the movement, because the ring tops sit 0.5 studs under the roof steel.
+    - Timing: "Always, speed follows energy": about one cycle per 16 bars in calm scenes, quickening to one per 4 bars at high energy, locked to the music's beat grid so every player sees the same position.
+    - Hangers: "Stretch with the ring": the 15 hangers lengthen and shorten with their top ends fixed, so rings always look hung.
+    - What moves: rings with everything mounted on them (heads, lasers, LED bars, LED strips, underside lines). The PA, roof steel and cross members stay still.
+    - Lasers: "Beams re-aim to keep the limit": ring lasers and heads ride the ring and their angle corrects, so no laser dips under the wall top (item 65) and a beam's far end stays steady.
+    - Reduce motion: "Hold still at the top". ECLIPSE doesn't change. Owner: b8.

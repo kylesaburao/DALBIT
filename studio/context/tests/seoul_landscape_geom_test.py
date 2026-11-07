@@ -478,6 +478,37 @@ def test_dist_pt_poly():
           f"under the arc-cut footprint: {d} against sampling and the disc")
 
 
+@helper("poly_box")
+def test_poly_box():
+    check(geom.poly_box(SQ) == (0.0, 0.0, 10.0, 10.0), "a square's box")
+    xs, ys = [q[0] for q in NOTCHED], [q[1] for q in NOTCHED]
+    check(geom.poly_box(NOTCHED) == (min(xs), min(ys), max(xs), max(ys)), "a concave polygon's box")
+
+
+BOXED_POLYS = (SQ, SQ_CW, DIAMOND, NOTCHED, ARC)
+BOXED_TOLS = (0.0, 0.05, 0.1, 3.0)
+
+
+@helper("in_poly_boxed")
+def test_in_poly_boxed():
+    bad = [(p, poly) for poly in BOXED_POLYS for p in GRID
+           if geom.in_poly_boxed(p, poly, geom.poly_box(poly)) != geom.in_poly(p, poly)]
+    check(not bad, f"the same answer as in_poly over the grid ({bad[:3]})")
+    check(geom.in_poly_boxed((10.0, 10.0), SQ, geom.poly_box(SQ)), "a vertex on the box's corner is inside")
+    check(not geom.in_poly_boxed((-5.0, 5.0), SQ, geom.poly_box(SQ)), "left of the box, its ray crossing two edges")
+
+
+@helper("within_poly")
+def test_within_poly():
+    bad = [(p, tol) for poly in BOXED_POLYS for tol in BOXED_TOLS for p in GRID
+           if geom.within_poly(p, poly, geom.poly_box(poly), tol) != (geom.dist_pt_poly(p, poly) <= tol)]
+    check(not bad, f"the same answer as dist_pt_poly <= tol over the grid ({bad[:3]})")
+    box = geom.poly_box(SQ)
+    check(geom.within_poly((10.5, 5.0), SQ, box, 0.5), "exactly tol outside an edge, in the box's reach")
+    check(not geom.within_poly((10.5, 5.0), SQ, box, 0.25), "further than tol, in the box's grown reach or not")
+    check(geom.within_poly((5.0, 5.0), SQ, box, 0.0), "inside at tol 0")
+
+
 @helper("segments_meet")
 def test_segments_meet():
     sm = geom.segments_meet

@@ -125,13 +125,19 @@ def rule_hits(tower, windows, box):
     zs = sorted(set(RS.levels(tower, z0, z1)) | {z0 + i * Z_STEP for i in range(1, int((z1 - z0) / Z_STEP) + 1)
                                                 if z0 + i * Z_STEP < z1})
     rect = RS.box_rect(box)
+    polys = {}   # the loft's outline per height in zs, taken when a facet first needs it
     out = []
     for k in range(tower["sides"]):
         held = ST.window_holds(windows, k)
         for z in zs:
             if any(w[RS.W_Z0] <= z <= w[RS.W_Z1] for w in held):
                 continue
-            cut = RS.shell_cut(tower, k, z, rect)
+            poly = polys.get(z)
+            if poly is None:
+                poly = polys[z] = ST.envelope(tower, z)
+            if FC.shell_band_misses(poly, k, rect):
+                continue
+            cut = RS.loft_shell_cut(poly, k, rect)
             if len(cut) >= 3 and abs(_area(cut)) > TOUCH_TOL * TOUCH_TOL:
                 out.append((k, z))
     return out

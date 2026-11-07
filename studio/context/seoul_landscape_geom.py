@@ -12,6 +12,8 @@ one with convex_parts first.
     rect_pts(r), ccw(pts), convex_hull(pts), edges(poly), overlap(a, b, grow), in_poly(p, poly), box_poly(box),
     grow_box(box, g), poly_center(poly) (the vertex mean), poly_centroid(polys) (the area centroid),
     dist_pt_rect(p, r), dist_pt_poly(p, poly), dist_poly_poly(a, b),
+    poly_box(poly) (x0, y0, x1, y1), in_poly_boxed(p, poly, box) (in_poly), within_poly(p, poly, box, tol) (whether
+    dist_pt_poly(p, poly) <= tol): box is poly's poly_box, which answers for a point well outside it,
     band_xrange(poly, y0, y1), band_overlap_xrange(poly, y0, y1) (None where poly only touches the band),
     band_yrange(poly, x0, x1), edge_hit(poly, x, upper), frange(a, b, step),
     free_spans(a, b, cuts), clip_half(poly, n, c), strip_reach(poly, origin, u, half)
@@ -29,6 +31,8 @@ one with convex_parts first.
 import math
 
 MIN_PIECE = 1.0   # a cut piece narrower than this is left out (the site's overlays cover such cuts)
+ON_SEGMENT_EPS = 1e-9   # on_segment's default: how near a segment a point counts as on it
+BOX_SLACK = 1e-6  # in_poly_boxed, within_poly: how far outside a polygon's box a point stays undecided by the box
 BAND_EPS = 1e-6   # how near a band's edge a vertex counts as on it, and the least height a band overlap has
 
 
@@ -274,7 +278,7 @@ def dist_pt_rect(p, r):
     return math.hypot(max(abs(u) - hu, 0.0), max(abs(v) - hv, 0.0))
 
 
-def on_segment(p, a, b, eps=1e-9):
+def on_segment(p, a, b, eps=ON_SEGMENT_EPS):
     """Whether p lies on the segment a-b (within eps)."""
     if not (min(a[0], b[0]) - eps <= p[0] <= max(a[0], b[0]) + eps
             and min(a[1], b[1]) - eps <= p[1] <= max(a[1], b[1]) + eps):
@@ -284,10 +288,15 @@ def on_segment(p, a, b, eps=1e-9):
 
 def in_poly(p, poly):
     """Whether p lies inside a simple polygon (either winding, convex or not) or on its boundary: a crossing count
-    along a ray to +x."""
+    along a ray to +x. An edge wholly over or under p by more than 2 ON_SEGMENT_EPS is neither touched nor crossed; the
+    second eps is slack over on_segment's own rounding at plan sizes, so the skip only ever drops edges it would refuse."""
     inside = False
+    py = p[1]
+    above, under = py + 2 * ON_SEGMENT_EPS, py - 2 * ON_SEGMENT_EPS
     for i in range(len(poly)):
         a, b = poly[i - 1], poly[i]
+        if (a[1] > above and b[1] > above) or (a[1] < under and b[1] < under):
+            continue
         if on_segment(p, a, b):
             return True
         if (a[1] > p[1]) != (b[1] > p[1]) and p[0] < a[0] + (p[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1]):
@@ -295,16 +304,46 @@ def in_poly(p, poly):
     return inside
 
 
-def dist_pt_poly(p, poly):
-    if in_poly(p, poly):
-        return 0.0
-    best = math.inf
+def _edge_distances(p, poly):
+    """p's distance to each edge of poly, in edge order."""
     for i in range(len(poly)):
         (x0, y0), (x1, y1) = poly[i], poly[(i + 1) % len(poly)]
         dx, dy = x1 - x0, y1 - y0
         t = max(0.0, min(1.0, ((p[0] - x0) * dx + (p[1] - y0) * dy) / ((dx * dx + dy * dy) or 1.0)))
-        best = min(best, math.hypot(p[0] - x0 - t * dx, p[1] - y0 - t * dy))
-    return best
+        yield math.hypot(p[0] - x0 - t * dx, p[1] - y0 - t * dy)
+
+
+def dist_pt_poly(p, poly):
+    if in_poly(p, poly):
+        return 0.0
+    return min(_edge_distances(p, poly), default=math.inf)
+
+
+def poly_box(poly):
+    xs, ys = [q[0] for q in poly], [q[1] for q in poly]
+    return (min(xs), min(ys), max(xs), max(ys))
+
+
+def in_poly_boxed(p, poly, box):
+    """in_poly(p, poly), box being poly_box(poly). Exact: more than BOX_SLACK outside the box p is on no edge (on_segment
+    allows only its eps, far under BOX_SLACK), and its crossing count is even: above, below or to the right of the box its
+    ray crosses nothing, and to the left it crosses every edge straddling its y, an even number on a closed loop."""
+    if (p[0] < box[0] - BOX_SLACK or p[0] > box[2] + BOX_SLACK
+            or p[1] < box[1] - BOX_SLACK or p[1] > box[3] + BOX_SLACK):
+        return False
+    return in_poly(p, poly)
+
+
+def within_poly(p, poly, box, tol):
+    """dist_pt_poly(p, poly) <= tol, box being poly_box(poly), stopping at the first edge within tol. Exact: more than
+    tol + BOX_SLACK outside the box p is further than that from poly, and BOX_SLACK is far over the rounding of a
+    computed distance at plan sizes, so that distance is over tol too; min(ds) <= tol is any(d <= tol for d in ds)."""
+    reach = tol + BOX_SLACK
+    if p[0] < box[0] - reach or p[0] > box[2] + reach or p[1] < box[1] - reach or p[1] > box[3] + reach:
+        return False
+    if in_poly(p, poly):
+        return 0.0 <= tol
+    return any(d <= tol for d in _edge_distances(p, poly))
 
 
 def segments_meet(a, b, c, d):
