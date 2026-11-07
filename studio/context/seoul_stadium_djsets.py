@@ -6,8 +6,8 @@ What it owns
   dims.PODIUM_SHIFT, as the counters move with the parapet onto dims.PODIUM_R. The walk band is this ring +/- Plan.luau's
   CLEAR_AISLE / 2 (seoul_stadium.interfaces' djWalkR0 and djWalkR1).
 - The sets (dims.DJ_SETS, the main set first): each spans 2 * dims.DJ_SET_HALF_DEG round its bearing and holds
-  dims.DJ_SET_DJS stands spread evenly over that span on the stand ring, listed left to right as the DJs face (outward,
-  so left is counter-clockwise).
+  dims.DJ_SET_DJS stands on the stand ring, each on its media player's bearing (seoul_stadium_djgear.player_degs), facing
+  it, listed left to right as the DJs face (outward, so left is counter-clockwise).
 - The approach to each stand (item 13): from the spiral stair's step-off out along its open side's outward yaw by the
   floor's walking lane (seoul_stadium_floor.LANE_W, the step-off lane), straight out to the stand ring, then along the
   ring to the stand, round the dims.DJ_WALK_VIA_DEG side: the arc never crosses the bearing opposite it. Arcs are
@@ -15,7 +15,8 @@ What it owns
 
 API
 - dj_walk_r(ctx) -> float: the stand ring's radius.
-- stand_degs(deg) -> list[float]: a set's stand bearings (archive degrees), left to right as its DJs face.
+- stand_degs(ctx, deg) -> list[float]: a set's stand bearings (archive degrees), its players', left to right as its DJs
+  face.
 - dj_sets(ctx) -> list[dict]: per set {DJ_SET_ID, DJ_SET_N (1, 2), DJ_SET_DEG (archive degrees), DJ_SET_YAW (the plan
   yaw its DJs face, outward), DJ_SET_HALF_DEG, DJ_SET_X and DJ_SET_Y (its centre on the stand ring), DJ_SET_DJS,
   DJ_SET_STANDS [(x, y, z)] on the deck's top}.
@@ -59,10 +60,12 @@ def dj_walk_r(ctx: Any) -> float:
     return gear.dj_stand_r(ctx) + ctx.studs(dims.PODIUM_SHIFT)
 
 
-def stand_degs(deg: float) -> list[float]:
-    """A set's stand bearings, archive degrees, left (counter-clockwise) to right as its DJs face outward."""
-    pitch = 2 * dims.DJ_SET_HALF_DEG / dims.DJ_SET_DJS
-    return [deg + dims.DJ_SET_HALF_DEG - pitch * (k + 0.5) for k in range(dims.DJ_SET_DJS)]
+def stand_degs(ctx: Any, deg: float) -> list[float]:
+    """A set's stand bearings, archive degrees: its media players', left (counter-clockwise) to right as its DJs face
+    outward."""
+    import seoul_stadium_djgear as gear  # here: it imports this module for the stands
+
+    return gear.player_degs(ctx, deg)
 
 
 def _on_ring(ctx: Any, r: float, plan_deg: float, z: float) -> Point3:
@@ -80,7 +83,7 @@ def dj_sets(ctx: Any) -> list[dict[str, Any]]:
         x, y, _ = _on_ring(ctx, r, ctx.yaw(deg), z)
         out.append({DJ_SET_ID: set_id, DJ_SET_N: n, DJ_SET_DEG: deg, DJ_SET_YAW: ctx.yaw(deg),
                     DJ_SET_HALF_DEG: dims.DJ_SET_HALF_DEG, DJ_SET_X: x, DJ_SET_Y: y, DJ_SET_DJS: dims.DJ_SET_DJS,
-                    DJ_SET_STANDS: [_on_ring(ctx, r, ctx.yaw(a), z) for a in stand_degs(deg)]})
+                    DJ_SET_STANDS: [_on_ring(ctx, r, ctx.yaw(a), z) for a in stand_degs(ctx, deg)]})
     return out
 
 
