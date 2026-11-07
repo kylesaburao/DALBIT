@@ -2,8 +2,9 @@
 """Offline test of studio/context/seoul_roof_deck.py (the stadium roof's oak deck boards) on the real archive through
 seoul_plan's ctx and the roof's facade (seoul_roof.inputs, with whatever towers the branch has): a board's box and
 wedges where its frame puts them (seoul_rows.corners), the slicing of a board's region into pieces that fill it and
-stay inside it, build writing nothing without the spine curves and the whole deck with them (models under the chunk
-cap, ids stable, every part off the crown hub, both kinds of part), and the module's own checks all passing.
+stay inside it, consecutive bar boards butting in line as the joints gate reads them, build writing nothing without
+the spine curves and the whole deck with them (models under the chunk cap, ids stable, every part off the crown hub,
+both kinds of part), and the module's own checks all passing.
 Run from the repo root: python3 studio/context/tests/seoul_roof_deck_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -25,6 +26,7 @@ import seoul_roof_ribs as ribs  # noqa: E402
 import seoul_rows as rows  # noqa: E402
 
 TOL = 1e-6
+JOINT_SECTION = deck.sc.kit_detail("JOINT_SECTION")
 INFO_PREFIX = "roof deck"      # the start of the checks' part count line
 # a tilted test frame and a five-sided region (board coordinates s, w), the shapes a board's end meets
 TILT = (0.3, -0.2)            # the test plane's slope in x and y
@@ -104,6 +106,61 @@ def test_sizes():
           "a board's thickness leaves the share's stray and SKIN_DIP in the layer (%g)" % sz.t)
 
 
+def _bar(p):
+    """A deck box the joints gate reads as a bar: its axes (length, width, thickness) and half sizes, else None."""
+    if p.shape != rows.SHAPE_BOX or p.sx < deck.BAR_ASPECT * p.sy:
+        return None
+    t, n = _unit(p.ex), _unit(p.ey)
+    return p.c, (t, _cross(t, n), n), (p.sx / 2, p.sy / 2, p.sz / 2)
+
+
+def _dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def _butt(m, n):
+    """The joints gate's end measures from bar m's end toward bar n (Kit Joint.audit, parallel members): the open gap,
+    and the offsets of n's centre line from m's end across m's thickness (plane) and width (height)."""
+    (cm, am, hm), (cn, an, hn) = m, n
+    u = am[0] if _dot(am[0], [b - a for a, b in zip(cm, cn)]) > 0 else tuple(-x for x in am[0])
+    e = [c + x * hm[0] for c, x in zip(cm, u)]
+    reach = sum(abs(_dot(ax, u)) * h for ax, h in zip(an, hn))
+    gap = _dot([b - a for a, b in zip(e, cn)], u) - reach
+    q = [a - b for a, b in zip(e, cn)]
+    q = [x - an[0][i] * _dot(q, an[0]) for i, x in enumerate(q)]
+    return gap, abs(_dot(q, am[2])), abs(_dot(q, am[1]))
+
+
+def _family(m, n):
+    """Whether two bars' sections (width, thickness) match within Kit.Detail.JOINT_SECTION: one family, as the gate
+    pairs them."""
+    return all(abs(a - b) <= JOINT_SECTION * max(a, b) for a, b in zip(m[2][1:], n[2][1:]))
+
+
+def test_butts(d):
+    """Consecutive boards of a run whose boxes are both bars butt as one run: gap, plane and height within JOINT_TOL."""
+    by_run = {}
+    for b in d.boards:
+        by_run.setdefault(b.sid.rsplit(".", 1)[0], []).append(b)
+    worst, pairs, where = 0.0, 0, None
+    for boards in by_run.values():
+        for a, b in zip(boards, boards[1:]):
+            if int(b.sid.rsplit(".", 1)[1]) != int(a.sid.rsplit(".", 1)[1]) + 1:
+                continue
+            for pa in a.parts:
+                for pb in b.parts:
+                    m, n = _bar(pa), _bar(pb)
+                    if (m is None or n is None or not _family(m, n)
+                            or math.dist(pa.c, pb.c) > (pa.sx + pb.sx) / 2 + deck.SEAM_W):
+                        continue
+                    pairs += 1
+                    got = max(max(abs(v) for v in _butt(m, n)), max(abs(v) for v in _butt(n, m)))
+                    if got > worst:
+                        worst, where = got, (a.sid, _butt(m, n), _butt(n, m))
+    check(pairs > 0 and worst <= deck.JOINT_TOL, "consecutive bar boards butt in line (%d pairs, worst %.4f at %s)"
+          % (pairs, worst, where))
+
+
 def test_build(ctx):
     ins = roof.inputs(ctx)
     w = ctx.rows()
@@ -114,6 +171,7 @@ def test_build(ctx):
     others = [ribs.part_row(p) for p in ribs.lattice(ins.shell, dims, ins.spine_section).parts]
     others += deck._member_rows(ins.shell, dims, curves)
     check(not deck._add_lifts(d, others, {}), "no board meets a lattice part or a member's row past PEN_TOL: they lift")
+    test_butts(d)
     w = ctx.rows()
     deck.build(w, ins.shell, dims, curves)
     check(w.count() == len(d.parts) > 0, "build writes the whole deck (%d of %d)" % (w.count(), len(d.parts)))
