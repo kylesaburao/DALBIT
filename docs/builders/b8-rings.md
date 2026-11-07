@@ -37,6 +37,15 @@ the `SharedFamilyScene*` files by name first, then generate; unchanged ones retu
 (`/usr/bin/python3`): 3.15 rewrites most plan files while still printing ALL PASS. A merge of numerics inputs makes the
 data stale, so a landing needs a hold on those merges from the director.
 
+## Live
+Grafted in MOONLIGHT from main 81a92085, plan version 5e47d48c88b0, 2026-11-06: Production 100 chunks, Stadium 10. Stamps
+`BuildVersion_Production` and `BuildVersion_Stadium`; the root's `BuildVersion` stays 78a322841ac1. Below, Roof, Site and
+Towers showed 0 units. Not yet saved at this writing.
+
 ## Open
-- The rebuild in MOONLIGHT and the Play after it. TestPlace2 passed the broken samples on 053bfb12 (item 12).
-- TestPlace2 holds the backups `SeoulGraft_sync053bfb12_*`, unsaved.
+- Known small miss: pieces 10 and 30 of the secondary's strip have a dark stretch of about 0.55 at the strip's end, under
+  the 0.6 minimum run. For the user if it shows in the capture.
+- Backups until the user saves: MOONLIGHT `ServerStorage.SeoulGraft_46items67_68_Production` and `_Stadium`; TestPlace2
+  `SeoulGraft_sync053bfb12_*`, unsaved.
+- No Play yet on the MOONLIGHT build; TestPlace2 passed the broken samples on 053bfb12 (item 12).
+- A `StadiumStrips` RingLines warning was in MOONLIGHT's console before the graft; not investigated.
