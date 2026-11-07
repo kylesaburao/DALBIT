@@ -262,7 +262,7 @@ end)
 test("music slots: the panel's sections' order is unchanged, the restaurant's CROWD after MUSIC", function()
 	local S, order = PanelLayout.Section, PanelLayout.ORDER
 	eq(table.find(order, S.Crowd), table.find(order, S.Music) :: number + 1, "CROWD right after the MUSIC sections")
-	eq(#order, 10, "ten sections, none added for the venues' rows (they stand inside MUSIC)")
+	eq(#order, 9, "nine sections, none added for the venues' rows (they stand inside MUSIC); LASERS held out")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

@@ -821,13 +821,18 @@ lightsTarget.control = function(kind: string): string?
 end
 local eventValues = { E.on, E.off }
 local droneValues = { DroneConfig.On, DroneConfig.Off }
+-- the laser levels as plain strings, the request values cues compares against
+local laserLevels: { string } = {}
+for _, level in LightsNames.Laser.LEVELS do
+	table.insert(laserLevels, level)
+end
 local targets: { [string]: Target } = {
 	[REQ.Cue] = cues(skyCues, setCue),
 	[REQ.RainCue] = cues(rainCues, setRainCue),
 	[REQ.Teleport] = cues(floors, teleport),
 	[REQ.Crowd] = cues(crowdLevels, crowd),
 	[REQ.Lights] = lightsTarget,
-	[REQ.Lasers] = cues(LightsNames.Laser.LEVELS, lasers),
+	[REQ.Lasers] = cues(laserLevels, lasers),
 	[REQ.Music] = {
 		set = music,
 		control = function(value: string): string?
