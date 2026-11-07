@@ -12,7 +12,7 @@
 -- Otherwise, and on BASELINE (no row), the scene's own look plays. Patterns take turns: the track's first phrase with a pattern fires, the next draws
 -- shapes, and so on; a phrase's stretches share one pattern, so a pattern changes only on a phrase. rapid_fire's step is
 -- fastStep at fastEnergy and over, else slowStep, through Comfort.subdivision at the stretch's tempo and the flash cap, so a
--- 16th past the cap plays as an 8th. Before the first phrase start the grid runs back by the first phrase's length.
+-- 16th past the cap plays as an 8th; tower_shapes' sequenceStep goes through the same rule. Before the first phrase start the grid runs back by the first phrase's length.
 --
 -- API:
 --   PatternPlan.pick(params, rapid, drop, peak, energy, calm?) -> boolean
@@ -79,7 +79,7 @@ local function validParams(p: LaserPatternParams): boolean
 		and unit(p.randomShare)
 		and positive(p.turnBeats)
 	local shapes = #p.shapeOffsets > 0 and positive(p.shapeBars) and positive(p.cutBeats) and positive(p.whiteBeats)
-	local calm = positive(p.scanBeats) and unit(p.calmDim) and positive(p.calmFadeBeats)
+	local calm = positive(p.sequenceStep) and unit(p.calmDim) and positive(p.calmFadeBeats)
 	return energies and steps and fire and groups and shapes and calm and positive(p.minBeats)
 end
 
@@ -207,10 +207,8 @@ local function hardPhrases(input: PlanInput, phrases: { Phrase }): { [Phrase]: b
 	return chosen
 end
 
--- rapid_fire's step at the stretch's tempo, under the cap
-local function stepOf(input: PlanInput, phrase: Phrase, startBeat: number, endBeat: number): number
-	local p = input.params
-	local asked = if phrase.energy >= p.fastEnergy then p.fastStep else p.slowStep
+-- the step asked for at the stretch's tempo, under the cap
+local function stepOf(input: PlanInput, asked: number, startBeat: number, endBeat: number): number
 	local map = input.clock.map
 	local from, to = BeatMap.timeAt(map, startBeat), BeatMap.timeAt(map, endBeat)
 	if from == nil or to == nil or to <= from then
@@ -231,12 +229,14 @@ local function spanOf(
 	local p = input.params
 	local bar = input.clock.beatsPerBar
 	local fire = pattern == PATTERN.Fire
-	local stepBeats = if fire then stepOf(input, phrase, startBeat, endBeat) else p.shapeBars * bar
+	local asked = if phrase.energy >= p.fastEnergy then p.fastStep else p.slowStep
+	local stepBeats = if fire then stepOf(input, asked, startBeat, endBeat) else p.shapeBars * bar
 	local span: RoomTypes.LaserSpan = table.freeze({
 		anchorBeat = phrase.startBeat,
 		startBeat = startBeat,
 		endBeat = endBeat,
 		stepBeats = stepBeats,
+		sequenceBeats = stepOf(input, p.sequenceStep, startBeat, endBeat),
 		groupBeats = p.groupBars * bar,
 		firstShape = firstShape,
 		restShare = own.activeShare,

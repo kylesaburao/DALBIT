@@ -219,7 +219,7 @@ do
 	for _, row in K.SeoulShowPlan.Production.Fixtures do
 		for _, f in shaped.room.lasers do
 			if f.projectorId == row.BindingKey and towers[row.Pylon] ~= nil then
-				f.shape = { offset = 1, level = 1, white = false, scan = 0.5 }
+				f.shape = { offset = 1, level = 1, white = false }
 				onTowers += 1
 			end
 		end

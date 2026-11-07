@@ -16,8 +16,8 @@
 --   Lasers.onsets(row, params, startBeat, endBeat, beatTime, out) -> number: appends to out, in time order, an Onset for
 --     every intended flash onset of the row's look over the cue [startBeat, endBeat) and returns how many; smooth
 --     looks append none, and an invalid row or params or an empty cue appends none (for a span's row, pass the span's
---     own beats). Each id is the look and the onset's
---     beat, so it is stable across seeks and rebuilds; priority is params.onsetPriority. It allocates its onsets.
+--     own beats); tower_shapes appends each shape's refire and its lasers' turns outside the cut. Each id is the look and
+--     the onset's beat, so it is stable across seeks and rebuilds; priority is params.onsetPriority. It allocates its onsets.
 -- Evaluation, a pure function of (row, ctx, params) and the gate's answers (seekable, no frame dependence):
 --   - geometry phase (beat - cueStartBeat) / periodBeats; progress (beat - cueStartBeat) / (cueEndBeat - cueStartBeat)
 --     clamped to [0, 1];
@@ -50,14 +50,15 @@
 --     counts, restShare of the rays (with groups, LaserLooks' held group and beams) hold steady at peak in the accent on a
 --     calm sweep. Its frames carry limited = true, as
 --     its look keeps a projector with a group to LaserGroups' turns and beams (LaserLooks);
---   - tower_shapes, a row with a span and params.patterns: a projector with a tower gets frame.shape (the rig's own record,
---     written in place) and every other projector goes dark. A shape holds stepBeats from the anchor and the next
---     follows in shapeOffsets; its refire, a flash onset, starts the span and each change inside it. The beams are off
---     (level 0) for cutBeats before an accepted refire and white for whiteBeats after one; a refused refire has no cut and
---     no white. Under reduced motion: no cut and no white, level dims to calmDim calmFadeBeats either side of a change.
---     scan is a raised cosine of motion * beats from the anchor / scanBeats, less the tower's share of the ring. The rays
---     carry the level and role (impact white on white, else accent) and frame.brightness is 1. Any other look leaves
---     frame.shape nil.
+--   - tower_shapes, a row with a span and params.patterns: a shape holds stepBeats from the anchor and the next follows in
+--     shapeOffsets; its refire, a flash onset, starts the span and each change inside it. One laser per tower has a turn:
+--     counting span.sequenceBeats from the shape's refire, turn t lights the towerPlace t % the tower's lasers + 1, all
+--     towers in step. That projector gets frame.shape (the rig's own record, written in place) and every other projector goes
+--     dark. Each turn is a flash onset, but for those inside the cut, and a refused one keeps the turn before it, back to
+--     the refire. The beams are off (level 0) for cutBeats before an accepted refire and white for whiteBeats after one; a
+--     refused refire has no cut and no white. Under reduced motion: no onset, no cut and no white, place 1 of each tower stays
+--     lit, level dims to calmDim calmFadeBeats either side of a change. The lit rays carry the level and role (impact white
+--     on white, else accent) and frame.brightness is 1. Any other look leaves frame.shape nil.
 -- The rig memoises the KeyedRandom values (the hashes of ctx.variation) and recomputes them when the variation or the
 -- chase group size changes, so they are a pure function of the inputs and evaluation hashes no text per frame.
 -- Pure: no Roblox API, no Kit, no venue names. ModuleScript at ReplicatedStorage.DalbitClub.Show.Lasers. Mirror of
@@ -112,7 +113,8 @@ export type LaserRig = {
 	frames: { LaserFrame },
 	-- the shape records of the projectors with a tower, by rig index
 	shapes: { [number]: LaserShape },
-	towerCount: number,
+	-- how many lasers take turns on each tower, by its index
+	towerLasers: { [number]: number },
 	-- whether a projector has a turn (LaserGroups), when rapid_fire's look alone says which of its rays rest lit
 	grouped: boolean,
 	totalRays: number,
@@ -162,9 +164,6 @@ local Y_MIN, Y_MAX = 0, 1
 -- share * total rays is floored after this tolerance, so 0.29 * 100 lights 29 rays and not 28
 local SHARE_EPSILON = 1e-9
 local HALF_PI = math.pi / 2
-local TAU = 2 * math.pi
--- a raised cosine's middle and half-height: 0.5 - 0.5 cos runs from 0 to 1 and back
-local RAISED = 0.5
 -- 2^32: a keyed unit back to its hash
 local MOD32 = 4294967296
 
@@ -201,6 +200,10 @@ local function validProjectors(projectors: { Projector }): boolean
 			return false
 		end
 		if not okSide or not (p.tower == nil or (isInteger(p.tower) and p.tower >= 1)) then
+			return false
+		end
+		local place = p.towerPlace
+		if p.tower ~= nil and not (place ~= nil and isInteger(place) and place >= 1) then
 			return false
 		end
 		seen[p.id] = true
@@ -258,22 +261,23 @@ function Lasers.new(projectors: { Projector }): Outcome<LaserRig>
 	local n = #ordered
 	local frames: { LaserFrame } = table.create(n)
 	local shapes: { [number]: LaserShape } = {}
-	local total, towers = 0, 0
+	local towerLasers: { [number]: number } = {}
+	local total = 0
 	local grouped = false
 	for j, p in ordered do
 		frames[j] = newFrame(p)
 		total += p.rayCount
 		grouped = grouped or p.group ~= nil
-		if p.tower ~= nil then
-			shapes[j] = { offset = 0, level = 0, white = false, scan = 0 }
-			towers = math.max(towers, p.tower)
+		if p.tower ~= nil and p.towerPlace ~= nil then
+			shapes[j] = { offset = 0, level = 0, white = false }
+			towerLasers[p.tower] = math.max(towerLasers[p.tower] or 0, p.towerPlace)
 		end
 	end
 	local rig: LaserRig = {
 		projectors = ordered,
 		frames = frames,
 		shapes = shapes,
-		towerCount = towers,
+		towerLasers = towerLasers,
 		grouped = grouped,
 		totalRays = total,
 		litCounts = table.create(n, 0),
@@ -668,6 +672,33 @@ local function beatsToChange(span: LaserSpan, n: number, beat: number): number
 	return math.min(a, b)
 end
 
+-- shape n's refire beat
+local function refireOf(span: LaserSpan, n: number): number
+	return math.max(span.startBeat, span.anchorBeat + n * span.stepBeats)
+end
+
+-- whether a beat falls in the cut before shape n's end, where a next refire inside the span would turn the beams off
+local function inCut(span: LaserSpan, pat: LaserPatternParams, n: number, beat: number): boolean
+	local nextOnset = span.anchorBeat + (n + 1) * span.stepBeats
+	return nextOnset - beat <= pat.cutBeats and nextOnset < span.endBeat
+end
+
+-- this frame's turn in shape n: the last whose onset the gate accepts, back to the refire's
+local function litTurn(span: LaserSpan, pat: LaserPatternParams, n: number, ctx: RoomContext, gate: FlashGate?): number
+	local refire = refireOf(span, n)
+	local turn = math.floor((ctx.beat - refire) / span.sequenceBeats)
+	if gate == nil then
+		return math.max(turn, 0)
+	end
+	for t = turn, 1, -1 do
+		local onset = refire + t * span.sequenceBeats
+		if not inCut(span, pat, n, onset) and gate(ctx.songTime + (onset - ctx.beat) * ctx.beatSeconds) then
+			return t
+		end
+	end
+	return 0
+end
+
 -- this frame's tower shape level and white: a cut before an accepted refire and white after one, or reduced motion's dim
 local function shapeLevel(
 	span: LaserSpan,
@@ -686,8 +717,8 @@ local function shapeLevel(
 		return 1, false
 	end
 	local nextOnset = span.anchorBeat + (n + 1) * span.stepBeats
-	local onset = math.max(span.startBeat, nextOnset - span.stepBeats)
-	if nextOnset - beat <= pat.cutBeats and nextOnset < span.endBeat then
+	local onset = refireOf(span, n)
+	if inCut(span, pat, n, beat) then
 		local fires = gate == nil or gate(ctx.songTime + (nextOnset - beat) * ctx.beatSeconds)
 		return if fires then 0 else 1, false
 	elseif beat - onset < pat.whiteBeats then
@@ -698,13 +729,19 @@ end
 
 local function fillShapes(rig: LaserRig, span: LaserSpan, pat: LaserPatternParams, ctx: RoomContext, gate: FlashGate?)
 	local st = rig.state
-	local from = ctx.beat - span.anchorBeat
-	local n = math.floor(from / span.stepBeats)
+	local n = math.floor((ctx.beat - span.anchorBeat) / span.stepBeats)
 	local offset = pat.shapeOffsets[(span.firstShape + n) % #pat.shapeOffsets + 1]
-	local level, white = shapeLevel(span, pat, n, not Comfort.allowsPulse(rig.policy), ctx, gate)
+	local calm = not Comfort.allowsPulse(rig.policy)
+	local level, white = shapeLevel(span, pat, n, calm, ctx, gate)
+	local turn = if calm then 0 else litTurn(span, pat, n, ctx, gate)
 	local role: ColourRole = if white then ROLE.ImpactWhite else ROLE.Accent
 	for j, frame in rig.frames do
-		local shape = rig.shapes[j]
+		local shape: LaserShape? = rig.shapes[j]
+		local p = rig.projectors[j]
+		local place, tower = p.towerPlace, p.tower
+		if place ~= nil and tower ~= nil and (place - 1) ~= turn % rig.towerLasers[tower] then
+			shape = nil
+		end
 		frame.shape = shape
 		frame.limited = nil
 		frame.width = st.width
@@ -715,11 +752,8 @@ local function fillShapes(rig: LaserRig, span: LaserSpan, pat: LaserPatternParam
 			ray.intensity = if shape ~= nil then level else 0
 			ray.role = role
 		end
-		local tower = rig.projectors[j].tower
-		if shape ~= nil and tower ~= nil then
-			local phase = st.motion * from / pat.scanBeats - (tower - 1) / rig.towerCount
+		if shape ~= nil then
 			shape.offset, shape.level, shape.white = offset, level, white
-			shape.scan = RAISED - RAISED * math.cos(TAU * phase)
 		end
 	end
 end
@@ -759,6 +793,31 @@ local function appendOnset(
 	table.insert(out, { id = string.format(ONSET_ID, look, beat), time = beatTime(beat), priority = p.onsetPriority })
 end
 
+-- every shape's refire and its turns outside the cut, in time order, over the span within [startBeat, endBeat)
+local function appendShapeOnsets(
+	row: LaserRow,
+	span: LaserSpan,
+	params: LaserParams,
+	pat: LaserPatternParams,
+	startBeat: number,
+	endBeat: number,
+	beatTime: (beat: number) -> number,
+	out: { Onset }
+)
+	local n = math.floor((startBeat - span.anchorBeat) / span.stepBeats)
+	local refire = refireOf(span, n)
+	while refire < endBeat do
+		local nextRefire = span.anchorBeat + (n + 1) * span.stepBeats
+		local onset = refire
+		while onset < nextRefire and onset < endBeat and (onset == refire or not inCut(span, pat, n, onset)) do
+			appendOnset(out, row.look, onset, beatTime, params)
+			onset += span.sequenceBeats
+		end
+		n += 1
+		refire = nextRefire
+	end
+end
+
 function Lasers.onsets(
 	row: LaserRow,
 	params: LaserParams,
@@ -778,10 +837,12 @@ function Lasers.onsets(
 	local span = row.span
 	if span ~= nil then
 		local before = #out
-		local k = math.ceil((startBeat - span.anchorBeat) / span.stepBeats)
-		if kind == PULSE.Refire and span.anchorBeat + k * span.stepBeats > startBeat then
-			appendOnset(out, row.look, startBeat, beatTime, params)
+		local pat = params.patterns
+		if kind == PULSE.Refire and pat ~= nil then
+			appendShapeOnsets(row, span, params, pat, startBeat, endBeat, beatTime, out)
+			return #out - before
 		end
+		local k = math.ceil((startBeat - span.anchorBeat) / span.stepBeats)
 		while span.anchorBeat + k * span.stepBeats < endBeat do
 			appendOnset(out, row.look, span.anchorBeat + k * span.stepBeats, beatTime, params)
 			k += 1
