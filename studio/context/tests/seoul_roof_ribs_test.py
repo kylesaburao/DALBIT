@@ -22,7 +22,9 @@ sys.path.insert(0, CONTEXT)
 import seoul_roof as roof  # noqa: E402
 import seoul_roof_dims as dims  # noqa: E402
 import seoul_roof_edges as edges  # noqa: E402
+import seoul_roof_geom as geom  # noqa: E402
 import seoul_roof_ribs as ribs  # noqa: E402
+import seoul_roof_ribs_cross as cross  # noqa: E402
 import seoul_roof_ribs_follow as follow  # noqa: E402
 import seoul_roof_ribs_layout as layout  # noqa: E402
 import seoul_rows as rows  # noqa: E402
@@ -130,6 +132,52 @@ def test_follow():
     check(math.dist(base, want) < TOL, "a turned wedge's base bottom stays on the drawn back piece end")
 
 
+def _piece_ends(parts):
+    return [((p.c[0] + k * p.ex[0] * p.sx / 2, p.c[1] + k * p.ex[1] * p.sx / 2), geom.unit2((p.ex[0], p.ex[1])))
+            for p in parts for k in (-1.0, 1.0)]
+
+
+def test_uncrossed():
+    """seoul_roof_ribs_cross.uncrossed finds a stretch with no crossing and takes its bearing from a steep one."""
+    steep, shallow = (math.sqrt(0.5), math.sqrt(0.5)), (1.0, 0.0)
+    limit = cross.UNCROSSED_PITCHES * dims.RIB_PITCH
+    pts = [(10.0, steep), (10.0 + limit / 2, shallow), (10.0 + limit * 2, steep)]
+    got = cross.uncrossed((0.0, 10.0 + limit * 3), pts, limit, (1.0, 0.0), 0.5)
+    check(len(got) == 1 and got[0][2] == steep, "an uncrossed stretch is found, bearing from a steep crossing (%s)" % got)
+
+
+def check_crossed(shell, lat):
+    """No stretch of either family's ribs runs longer than UNCROSSED_PITCHES pitches with no crossing: a first
+    family rib over its built extent, a second family rib within each of its runs (seoul_roof_ribs_cross.runs)."""
+    by_sid = {}
+    for p in lat.parts:
+        if p.component == layout.C_RIB:
+            by_sid.setdefault(p.sid, []).append(p)
+    limit = cross.UNCROSSED_PITCHES * dims.RIB_PITCH
+    reach = dims.RIB_W + dims.RIB_H
+    bad = []
+    for k, families in enumerate(geom.ribs(shell, dims.EDGE_SAMPLES)):
+        for fam, lines in zip((layout.FIRST, layout.SECOND), families):
+            prefix = "house.roof.rib.%d." % k
+            others = _piece_ends([p for sid, ps in by_sid.items() if sid.startswith(prefix)
+                                  and int(sid.split(".")[4]) != fam for p in ps])
+            for line in lines:
+                own = by_sid.get(layout.RIB_ID % (k, fam, line.index), [])
+                if len(own) == 0:
+                    continue
+                r = layout.RibLine(k, fam, line.index, line, geom.unit2((line.b[0] - line.a[0], line.b[1] - line.a[1])),
+                                   math.dist(line.a, line.b), None, None)
+                extents = cross.runs(r, own, dims.RIB_W)
+                if fam == layout.FIRST:
+                    extents = [(extents[0][0], extents[-1][1])]
+                found = cross.crossings(r, others, reach)
+                for extent in extents:
+                    bad += [(k, fam, line.index, round(a), round(b)) for a, b, _ in
+                            cross.uncrossed(extent, found, limit, r.d, 0.0)]
+    check(len(bad) == 0, "no rib of either family runs %g studs with no crossing (%d stretches: %s)"
+          % (limit, len(bad), bad[:6]))
+
+
 def test_build(ctx):
     ins = roof.inputs(ctx)
     w = ctx.rows()
@@ -165,6 +213,10 @@ def test_build(ctx):
     per_node = 1 + dims.NODE_BOLTS + layout.NODE_TENONS
     check(lat.counts[layout.N_NODE_PARTS] == per_node * lat.counts[layout.N_NODES] == dims.PARTS_PER_NODE * len(lat.nodes),
           "each node is a plate, its bolt caps and two tenon ends (dims.PARTS_PER_NODE)")
+    check_crossed(ins.shell, lat)
+    check(lat.counts[layout.N_CROSS] > 0 and lat.counts[layout.N_CROSS_LEFT] == 0,
+          "the diamond-angle pieces are built, none left out (%d, %d)"
+          % (lat.counts[layout.N_CROSS], lat.counts[layout.N_CROSS_LEFT]))
     for key in (layout.N_NO_STOP, layout.N_OFF_SOLID):
         check(lat.counts[key] == 0, "no rib end left off what it meets (%s: %d)" % (key, lat.counts[key]))
     print("INFO roof lattice counts: " + ribs._counts_line(lat.counts))
@@ -182,6 +234,7 @@ def main():
     test_angles()
     test_node_clearance()
     test_follow()
+    test_uncrossed()
     test_build(make_ctx())
     if failures:
         sys.exit(1)
